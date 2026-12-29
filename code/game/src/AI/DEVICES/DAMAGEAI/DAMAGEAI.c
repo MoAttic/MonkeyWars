@@ -139,7 +139,7 @@ void DamageAI_ActivateActor(LevelActor *actor, Dest *activationContext) {
     Rec5324 *rec;
     Shared_World *pFlag;
 
-    rec = &((Hold54E0 *)(actor->definition))->r;
+    rec = &((Hold5324 *)(actor->definition))->r;
 #line 266
     pFlag = &g_world;
     Rumble_SetActorStateBit(pFlag, actor, 1);
@@ -152,8 +152,8 @@ void DamageAI_ActivateActor(LevelActor *actor, Dest *activationContext) {
     }
     mode = pFlag->mode;
     if (mode == 4) {
-        if (rec->soundIdWord.whole != -1) {
-            G_SoundAt(rec->soundIdWord.half.id, actor->position0, -1);
+        if (rec->soundId != -1) {
+            G_SoundAt(rec->soundId, actor->position0, -1);
         }
         if (rec->spawnEffectKind != -1) {
             Triple effectPosition;

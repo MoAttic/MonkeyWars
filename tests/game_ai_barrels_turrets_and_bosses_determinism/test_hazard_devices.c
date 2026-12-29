@@ -25,13 +25,15 @@ extern void Action_RaiseMotionSpeed(void *unused, char *behavior, float value);
 enum { ROW = 4, STATE_IDLE = 0, STATE_BLOWN = 1, STATE_BLOWN_ALTERNATE = 2 };
 enum : unsigned { HIT_BLAST = 0x200, TAKES_PLAIN = 1, TAKES_BLAST = 2, BLOWS_ALTERNATE = 0x40 };
 enum { LINK_BLOWN = 0x40000, WORLD_PLAYING = 4 };
+enum { CUE_BLAST = 3530, CUE_ALTERNATE = 21300, NO_CUE = -1 };
 /* The blown state of a breakable reads its damage factor one byte after the idle state does. */
 enum { IDLE_FACTOR = 0x1C, BLOWN_FACTOR = 0x1D };
 
-/* A damageable device reads one definition through two views. */
+/* A damageable device reads one definition through three views: its damage, its blast and its alternate blast. */
 typedef union DeviceDefinition {
     struct Descriptor damageable;
-    Hold54E0 trigger;
+    Hold5324 blast;
+    Hold54E0 alternate;
     unsigned char bytes[128];
 } DeviceDefinition;
 
@@ -55,10 +57,12 @@ static int g_pending[ROW];
 static void build_definition(int flags) {
     memset(&g_definition, 0, sizeof g_definition);
     Damage *damage = &g_definition.damageable.damage;
-    g_definition.trigger.r.activationMode = 0;
-    g_definition.trigger.r.spawnEffectKind = 7;
-    g_definition.trigger.r.soundIdWord.whole = 0x00050000;
-    g_definition.trigger.r.primaryEffectMask = -1; /* every blast sound of the table */
+    g_definition.blast.r.spawnEffectKind = 7;
+    g_definition.blast.r.soundId = CUE_BLAST;
+    g_definition.blast.r.primaryEffectMask = -1; /* every blast sound of the table */
+    g_definition.alternate.r.spawnEffectKind = 7;
+    g_definition.alternate.r.soundId = CUE_ALTERNATE;
+    g_definition.alternate.r.primaryEffectMask = -1;
     damage->flags = flags;
     static const u8 thresholds[4] = {75, 50, 25, 0};
     for (int i = 0; i < 4; ++i) {
@@ -154,6 +158,8 @@ static void check_thresholds(void) {
     shoot(device, 100, HIT_BLAST);
     Test_Check(device->behavior.state == STATE_BLOWN_ALTERNATE,
                "the definition picks the alternate blast state");
+    Test_Check(g_outside.calls[CALL_SOUND] == 1 && g_outside.lastCue == CUE_ALTERNATE,
+               "the alternate blast plays the sound of its own block");
 
     /* A playing world runs the whole blast. */
     Run_Reset();
@@ -164,7 +170,17 @@ static void check_thresholds(void) {
     Test_Check(g_outside.calls[CALL_SOUND] == 1 && g_outside.calls[CALL_EFFECT] == 1 &&
                    g_outside.calls[CALL_RECYCLE] == 1,
                "a blast plays its sound and effect and drops the particles of the device");
+    Test_Check(g_outside.lastCue == CUE_BLAST, "the blast plays the sound the definition names");
     Test_Check((device->behavior.flags & 4U) != 0, "the blast effects are marked as spawned");
+
+    Run_Reset();
+    build_definition(TAKES_PLAIN);
+    g_definition.blast.r.soundId = NO_CUE;
+    g_world.mode = WORLD_PLAYING;
+    place_device(device, FILL_FIRST, 0);
+    shoot(device, 100, 0);
+    Test_Check(g_outside.calls[CALL_SOUND] == 0 && g_outside.calls[CALL_EFFECT] == 1,
+               "a device without a blast sound blows in silence");
 }
 
 /* A row of devices, the first one shot until it blows. Each blast hits the next one a fixed time

@@ -187,12 +187,14 @@ void Events_DispatchCallback(void *actor, void *source, s32 event, CVector3 posi
 
 uint32_t G_SoundFlat(uint32_t cue) {
     record(CALL_SOUND, nullptr, cue);
+    g_outside.lastCue = cue;
     return cue + 1;
 }
 
 uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
     (void)owner;
     record(CALL_SOUND, nullptr, cue);
+    g_outside.lastCue = cue;
     Digest_Bytes(&position, sizeof position);
     return cue + 1;
 }

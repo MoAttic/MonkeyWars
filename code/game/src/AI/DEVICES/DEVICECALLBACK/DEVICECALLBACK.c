@@ -38,8 +38,8 @@ void Device_RespondToActivation(LevelActor *actor, struct Dest *responseContext)
         actor->flags &= ~0x100;
     }
     if (g_world.mode == 4) {
-        if (rec->soundIdWord.whole != -1) {
-            G_SoundAt(rec->soundIdWord.half.id, actor->position0, -1);
+        if (rec->soundId != -1) {
+            G_SoundAt(rec->soundId, actor->position0, -1);
         }
         if (rec->spawnEffectKind != -1) {
             Triple effectPosition;

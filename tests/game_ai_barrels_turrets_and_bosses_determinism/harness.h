@@ -37,6 +37,7 @@ typedef enum Call {
 typedef struct Outside {
     uint64_t digest;
     int calls[CALL_COUNT];
+    uint32_t lastCue; /* the cue of the last sound */
     /* The fixtures a call names by index, so no address enters the digest. */
     const void *known[16];
     int knownCount;

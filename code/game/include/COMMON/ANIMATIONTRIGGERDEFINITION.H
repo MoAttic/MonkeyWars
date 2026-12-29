@@ -132,20 +132,12 @@ struct ActorActionDescriptor;
 
 
 typedef struct {
-    s16 hi;
-    s16 id;
-} Half5324;
-typedef union {
-    s32 whole;
-    Half5324 half;
-} Word5324;
-typedef struct {
     char pad0[0x10];
     s32 sound; /* full descriptor +0x24 */
     char pad14[4];
     s32 activationMode;
     s32 spawnEffectKind;
-    Word5324 soundIdWord;
+    s32 soundId; /* full descriptor +0x34, -1 for none */
     s32 primaryEffectMask;
     s32 secondaryEffectMask;
 } Rec5324;
@@ -169,25 +161,17 @@ struct RibbonWorld;
 extern void Fx_RecycleOwnerParticles(struct RibbonWorld *, void *);
 
 typedef struct {
-    s16 hi;
-    s16 id;
-} Half54E0;
-typedef union {
-    s32 whole;
-    Half54E0 half;
-} Word54E0;
-typedef struct {
     char pad0[0x10];
     s32 sound; /* +0x10: the sound of the earlier descriptor variant */
     char pad14[4];
     s32 activationModeAlt; /* +0x18: the activation mode of the earlier descriptor variant */
     s32 spawnEffectKindAlt; /* +0x1C */
-    Word54E0 soundIdWordAlt; /* +0x20 */
+    s32 soundIdAlt; /* +0x20 */
     s32 primaryEffectMaskAlt; /* +0x24 */
     s32 secondaryEffectMaskAlt; /* +0x28 */
     s32 activationMode;
     s32 spawnEffectKind;
-    Word54E0 soundIdWord;
+    s32 soundId; /* full descriptor +0x48, -1 for none */
     s32 primaryEffectMask;
     s32 secondaryEffectMask;
 } Rec54E0;

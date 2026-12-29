@@ -119,6 +119,14 @@ static size_t times(char (*list)[NAME], size_t count, const char *name)
     return found;
 }
 
+/* How many of the told steps begin with `lead`, for one that ends in a count or a rate. */
+static size_t times_led(char (*list)[NAME], size_t count, const char *lead)
+{
+    size_t found = 0;
+    for (size_t i = 0; i < count; ++i) found += !strncmp(list[i], lead, strlen(lead));
+    return found;
+}
+
 bool Pack_Pk3Exists(const Pack_Pk3 *pk3, const char *rel_path)
 {
     (void)pk3;

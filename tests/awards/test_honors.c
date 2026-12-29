@@ -61,12 +61,18 @@ static bool award_read(int player, int index, HonorsAward *out) {
     return true;
 }
 
-static void set_player(int medals, int icons, int awards, int held) {
+/** What a player of a case has: the first medals, a count of icons, and the first awards of those there are. */
+typedef struct Earned {
+    int medals, icons, awards, held;
+} Earned;
+
+static void set_player(Earned earned) {
+    const int medals = earned.medals, awards = earned.awards, held = earned.held;
     memset(s_medals, 0, sizeof s_medals);
     for (int i = 0; i < medals; i++) {
         s_medals[i] = true;
     }
-    s_icons = icons;
+    s_icons = earned.icons;
     s_award_count = awards;
     for (int i = 0; i < awards; i++) {
         s_awards[i] = (HonorsAward){.goal = "PLAY A MATCH ONLINE", .owner = "MONKEY WARS", .picture = "0180", .held = i < held,
@@ -144,7 +150,7 @@ static void hub(void) {
     static const struct {
         int row, owner;
     } pages[] = {{0, HONORS_OWNER_AWARDS}, {1, HONORS_OWNER_CAREER}, {2, BADGES_OWNER}};
-    set_player(3, 0, 2, 1);
+    set_player((Earned){.medals = 3, .icons = 0, .awards = 2, .held = 1});
     start(-1);
     Test_Check(top() == HONORS_OWNER_HUB && UI_SceneFocus(UI_LAYER_MENU) == HONORS_ID_AWARDS, "the cursor starts on AWARDS");
     for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
@@ -159,7 +165,7 @@ static void hub(void) {
 
 static void awards_page(void) {
     HonorsModel model;
-    set_player(0, 0, 4, 0);
+    set_player((Earned){.medals = 0, .icons = 0, .awards = 4, .held = 0});
     start(0);
     Test_Check(badges_in_view() == BADGES_MEDAL_TOTAL && focus() == HONORS_ITEM_AWARD, "a new player starts on the first goal");
     Test_Check(!Honors_Model(HONORS_OWNER_AWARDS, 1920, 1080, &model), "an award that is not earned has no model");
@@ -170,7 +176,7 @@ static void awards_page(void) {
     press(MWUI_IN_LEFT);
     Test_Check(focus() == 5, "left wraps to the last column");
 
-    set_player(3, 0, 4, 2);
+    set_player((Earned){.medals = 3, .icons = 0, .awards = 4, .held = 2});
     start(0);
     Test_Check(focus() == HONORS_ITEM_AWARD + 1 && Honors_Model(HONORS_OWNER_AWARDS, 1920, 1080, &model) &&
                    model.item == HONORS_ITEM_AWARD + 1,
@@ -185,7 +191,7 @@ static void awards_page(void) {
     press(MWUI_IN_NEXT_PAGE);
     Test_Check(focus() == before, "a grid that fits does not turn");
 
-    set_player(BADGES_MEDAL_TOTAL, 0, 40, 40);
+    set_player((Earned){.medals = BADGES_MEDAL_TOTAL, .icons = 0, .awards = 40, .held = 40});
     start(0);
     const int first = focus();
     press(MWUI_IN_NEXT_PAGE);
@@ -201,11 +207,11 @@ static void awards_page(void) {
 static void career_page(void) {
     HonorsModel model;
     UI_SceneRow row;
-    set_player(0, 0, 3, 0);
+    set_player((Earned){.medals = 0, .icons = 0, .awards = 3, .held = 0});
     start(1);
     Test_Check(badges_in_view() == 0 && !drawer_in() && !Honors_Model(HONORS_OWNER_CAREER, 1920, 1080, &model),
                "with nothing earned the console shows no locked place");
-    set_player(2, 7, 3, 1);
+    set_player((Earned){.medals = 2, .icons = 7, .awards = 3, .held = 1});
     start(1);
     Test_Check(badges_in_view() == 4 && !drawer_in(), "it opens with the earned badges, one tile for the icons and no drawer");
     Test_Check(focus() == HONORS_ITEM_AWARD && row_of(HONORS_ID_ITEM_FIRST + HONORS_ITEM_ICONS, &row), "on the newest award");

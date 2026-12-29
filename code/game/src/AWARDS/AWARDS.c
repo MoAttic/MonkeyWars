@@ -79,6 +79,17 @@ static MoTechAchievements *s_catalog; /* every award with no player, for its wor
 static Badge *s_badges;
 static int s_badge_count;
 
+/**
+ * Tells whether a profile record holds a medal.
+ * @param record The record.
+ * @param medal The medal, from 0.
+ * @return True for an earned one.
+ */
+static bool holds_medal(const uint8_t record[RECORD_BYTES], int medal) {
+    const unsigned bits = record[RECORD_MEDALS + medal / 8];
+    return (bits >> ((unsigned)medal % 8u) & 1u) != 0u;
+}
+
 /* ---- the trophy rule ------------------------------------------------------------------------------------------------ */
 
 /**
@@ -89,7 +100,7 @@ static int s_badge_count;
 bool Awards_RageWarsPlatinum(const uint8_t record[RECORD_BYTES]) {
     int medals = 0;
     for (int bit = 0; bit < BADGES_MEDAL_TOTAL; bit++) {
-        medals += (record[RECORD_MEDALS + bit / 8] >> (bit % 8)) & 1;
+        medals += holds_medal(record, bit);
     }
     return medals == BADGES_MEDAL_TOTAL && record[RECORD_ICONS] >= BADGES_ICON_TOTAL;
 }
@@ -345,7 +356,7 @@ static void report_ragewars(int player) {
     motech_achievements_begin(all);
     for (int medal = 0; medal < BADGES_MEDAL_TOTAL; medal++) {
         char counter[16];
-        if (((record[RECORD_MEDALS + medal / 8] >> (medal % 8)) & 1) != 0) {
+        if (holds_medal(record, medal)) {
             Com_Text(counter, sizeof counter, "medal.%02d", medal + 1);
             name_refusal(report(all, k_ragewars, counter, 1));
         }
@@ -379,7 +390,7 @@ static const Game *game_of(const char *id) {
  * @return False past the last one.
  */
 static bool award_at(int index, MoTechAchievement *out) {
-    return index >= 0 && motech_achievement_at(s_catalog, (size_t)(BADGES_MEDAL_TOTAL + index), out, nullptr);
+    return index >= 0 && motech_achievement_at(s_catalog, (size_t)BADGES_MEDAL_TOTAL + (size_t)index, out, nullptr);
 }
 
 /**
@@ -493,7 +504,7 @@ static bool read_award(int player, int index, HonorsAward *out) {
         return false;
     }
     /* A player with no profile has earned nothing. */
-    (void)motech_achievement_at(profile_of(player), (size_t)(BADGES_MEDAL_TOTAL + index), nullptr, &state);
+    (void)motech_achievement_at(profile_of(player), (size_t)BADGES_MEDAL_TOTAL + (size_t)index, nullptr, &state);
     const Game *game = game_of(award.game);
     *out = (HonorsAward){.held = state.unlocked, .when = state.when};
     capitals(out->name, sizeof out->name, award.name);

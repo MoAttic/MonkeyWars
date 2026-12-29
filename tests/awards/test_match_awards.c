@@ -140,11 +140,13 @@ static void trophy_rule(void) {
     record[0x17] = 200;
     Test_Check(Awards_RageWarsPlatinum(record), "with no bit of the last Trial too, and with more icons");
     for (int bit = 0; bit < 50; bit++) {
-        record[COM_PROFILE_AWARDS + bit / 8] ^= (uint8_t)(1u << (bit % 8));
+        uint8_t *byte = &record[COM_PROFILE_AWARDS + bit / 8];
+        const uint8_t whole = *byte;
+        *byte = (uint8_t)(whole & ~(1u << ((unsigned)bit % 8u)));
         Test_Check(!Awards_RageWarsPlatinum(record), "every medal counts");
-        record[COM_PROFILE_AWARDS + bit / 8] ^= (uint8_t)(1u << (bit % 8));
+        *byte = whole;
     }
-    record[COM_PROFILE_AWARDS + 6] = 0x01 | 0xFC;
+    record[COM_PROFILE_AWARDS + 6] = 0xFD;
     Test_Check(!Awards_RageWarsPlatinum(record), "the bits past the last medal do not count");
 }
 
@@ -158,13 +160,15 @@ static void a_match(void) {
     name_player(1, "BETA");
     g_localPlayerProfiles[0].achievementFlags[0] = 0x05;
     g_localPlayerProfiles[0].count = 3;
-    const Profile before = g_localPlayerProfiles[0];
+    uint8_t before[RECORD], after[RECORD];
+    memcpy(before, &g_localPlayerProfiles[0], sizeof before);
     seat(16, 2);
     g_gameSettings.playerSettings[0].score = 12;
     s_winner = 0;
     boot();
     Awards_MatchEnd();
-    Test_Check(memcmp(&before, &g_localPlayerProfiles[0], sizeof before) == 0, "the record of the cartridge is only read");
+    memcpy(after, &g_localPlayerProfiles[0], sizeof after);
+    Test_Check(memcmp(before, after, sizeof before) == 0, "the record of the cartridge is only read");
     Test_Check(file_has("user/achievements/player-MO.json", "\"ragewars.medal.01\"") &&
                    file_has("user/achievements/player-MO.json", "\"ragewars.medal.03\"") &&
                    !file_has("user/achievements/player-MO.json", "\"ragewars.medal.02\"") &&

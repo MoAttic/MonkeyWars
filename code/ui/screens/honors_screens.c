@@ -201,7 +201,8 @@ static const BadgeGridIds k_ids = {.first = HONORS_ID_ITEM_FIRST,
                                    .down = HONORS_ID_DOWN};
 
 /** The words a page builds with literal keys, each in its own place. */
-enum { LINE_CAPTION, LINE_OWNER, LINE_GOAL, LINES_GOAL = 3, LINE_COUNT = LINE_GOAL + LINES_GOAL };
+enum { LINE_CAPTION, LINE_OWNER, LINE_GOAL };
+enum { LINES_GOAL = 3, LINE_COUNT = LINE_GOAL + LINES_GOAL };
 static char s_lines[LINE_COUNT][HONORS_GOAL_BYTES + 1];
 
 /**
@@ -282,8 +283,8 @@ static int build_arrows(MwuiNode nodes[4], float left, float right) {
     const float at[] = {left + EDGE, right - EDGE - WIDE};
     const char *const keys[] = {UI_ART_ARROW_LEFT, UI_ART_ARROW_RIGHT};
     for (int i = 0; i < 2; i++) {
-        nodes[2 * i] = (MwuiNode)PAGE_PICTURE(keys[i], at[i], TOP, WIDE, HIGH);
-        nodes[2 * i + 1] = (MwuiNode){.kind = MWUI_BUTTON, .id = HONORS_ID_PREV_PAGE + i, .bare = 1, .wheels = 1,
+        nodes[i] = (MwuiNode)PAGE_PICTURE(keys[i], at[i], TOP, WIDE, HIGH);
+        nodes[i + 2] = (MwuiNode){.kind = MWUI_BUTTON, .id = HONORS_ID_PREV_PAGE + i, .bare = 1, .wheels = 1,
                                       .press = MWUI_PRESS_KEEPS,
                                       .cells = {at[i] - REACH, TOP - REACH, WIDE + 2 * REACH, HIGH + 2 * REACH}};
     }

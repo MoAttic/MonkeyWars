@@ -116,7 +116,7 @@ void AwardArt_Draw(AwardMetal metal, const Pack_Image *picture, uint8_t out[AWAR
     memset(out, 0, AWARD_ART_BYTES);
     for (int row = 0; row < AWARD_ART_SIDE; row++) {
         for (int column = 0; column < AWARD_ART_SIDE; column++) {
-            draw_pixel(metal, picture, column, row, &out[4 * (row * AWARD_ART_SIDE + column)]);
+            draw_pixel(metal, picture, column, row, &out[4 * ((size_t)row * AWARD_ART_SIDE + (size_t)column)]);
         }
     }
 }

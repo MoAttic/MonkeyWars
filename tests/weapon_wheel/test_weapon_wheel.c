@@ -355,9 +355,9 @@ static void test_stick_part_of_the_turn(void) {
     assert(stick.x == 0.0 && stick.y == 0.0 && fabs(look.x - moused.x) < 1e-12);
 }
 
-/* What keeps a view from turning: a stun or a jump lock runs the cooldown, a ride or a mount locks the player, and the weapon
- * wheel takes the mouse. */
-enum { HOLD_COOLDOWN = 1, HOLD_LOCK = 2, HOLD_WHEEL = 4, HOLD_ALL = 7 };
+/* What keeps a view from turning: a stun or a jump lock runs the cooldown, the weapon panel of the cartridge locks the player, and
+ * the weapon wheel takes the mouse. */
+enum { HOLD_NONE = 0, HOLD_COOLDOWN = 1, HOLD_LOCK = 2, HOLD_WHEEL = 4, HOLD_ALL = 7 };
 
 static void hold_view(unsigned holds) {
     const int wheel = (holds & HOLD_WHEEL) != 0;
@@ -367,9 +367,11 @@ static void hold_view(unsigned holds) {
     fake_weapon_input.held = wheel;
 }
 
-/* One tick with these counts of the mouse and the frame it builds. The tick must turn the view by exactly the wanted counts. */
-static void tick_turns(NativeMouseLook counts, NativeMouseLook wanted) {
+/* One tick under these holds with these counts of the mouse, and the frame it builds. The tick must turn the view by exactly the
+ * wanted counts. The holds are set for each tick, as the closed weapon panel takes its lock off at the end of one. */
+static void tick_turns(unsigned holds, NativeMouseLook counts, NativeMouseLook wanted) {
     const NativeMouseLook turn = IN_LookMouseAngles(wanted);
+    hold_view(holds);
     IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, counts);
     step_frame();
     const NativeMouseLook look = IN_LookTakeStep(0);
@@ -385,14 +387,12 @@ static void test_held_mouse_never_turns_a_free_view(void) {
     for (unsigned holds = 1; holds <= HOLD_ALL; ++holds) {
         setup_player(40 + holds);
         for (int round = 0; round < ROUNDS; ++round) {
-            tick_turns(nudge, nudge);
-            hold_view(holds);
-            for (int tick = 0; tick < HELD_TICKS; ++tick) tick_turns(swing, none);
-            hold_view(0);
+            tick_turns(HOLD_NONE, nudge, nudge);
+            for (int tick = 0; tick < HELD_TICKS; ++tick) tick_turns(holds, swing, none);
             /* The hand rests in one round and moves in the next. */
             const NativeMouseLook first = round % 2 == 0 ? none : nudge;
-            tick_turns(first, first);
-            tick_turns(none, none);
+            tick_turns(HOLD_NONE, first, first);
+            tick_turns(HOLD_NONE, none, none);
         }
     }
 }
@@ -403,13 +403,11 @@ static void test_holds_that_overlap_leave_no_turn(void) {
     const NativeMouseLook none = {0}, swing = {-600.0, 90.0}, nudge = {1.0, 1.0};
     setup_player(50);
     for (size_t i = 0; i < sizeof steps / sizeof steps[0]; ++i) {
-        hold_view(steps[i]);
-        tick_turns(swing, none);
-        tick_turns(swing, none);
+        tick_turns(steps[i], swing, none);
+        tick_turns(steps[i], swing, none);
     }
-    hold_view(0);
-    tick_turns(nudge, nudge);
-    tick_turns(none, none);
+    tick_turns(HOLD_NONE, nudge, nudge);
+    tick_turns(HOLD_NONE, none, none);
 }
 
 /* A number key picks a weapon with no wheel, so the view turns on through the pick. */
@@ -417,9 +415,9 @@ static void test_number_key_pick_keeps_the_turn(void) {
     const NativeMouseLook swing = {15.0, 5.0};
     setup_player(51);
     fake_weapon_input.direct = 2;
-    tick_turns(swing, swing);
+    tick_turns(HOLD_NONE, swing, swing);
     assert(arena.player.requestedWeapon == 3);
-    tick_turns(swing, swing);
+    tick_turns(HOLD_NONE, swing, swing);
 }
 
 static void open_wheel(void) {

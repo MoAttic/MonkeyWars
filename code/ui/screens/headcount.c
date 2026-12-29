@@ -144,6 +144,9 @@ bool Headcount_Act(const HeadcountLimits *limits, Headcount *count, const MwuiAc
  * @return The local players, or -1 for any other action or row.
  */
 int Headcount_Chosen(const HeadcountLimits *limits, const MwuiAction *action) {
+    if (action->kind != MWUI_ACT_ACTIVATE || action->id < HEADCOUNT_ID_LOCAL) {
+        return -1; /* an id under the rows is none of them, however far under */
+    }
     const int humans = action->id - HEADCOUNT_ID_LOCAL;
-    return action->kind == MWUI_ACT_ACTIVATE && within(humans, limits->min_humans, limits->max_humans) ? humans : -1;
+    return within(humans, limits->min_humans, limits->max_humans) ? humans : -1;
 }

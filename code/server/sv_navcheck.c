@@ -20,6 +20,7 @@
 #include "assets/pack_additive.h"
 #include "client/cl_runner_match.h"
 #include "level/level_build.h"
+#include "level/level_mesh.h"
 #include "level/level_root.h"
 #include "qcommon/com_format.h"
 #include "server/sv_nav_file.h"
@@ -29,7 +30,7 @@
 
 /* The game: its graph, its route search, its collision and what a jump of a bot is made of. */
 extern CNavData g_navigationGraph;
-extern float g_playerJumpAscentSpeedScale, g_playerBotJumpAscentLimit;
+extern float g_playerJumpAscentSpeedScale, g_playerBotJumpAscentLimit, g_collisionUpwardNormalThreshold;
 extern void Route_SearchSingleGoalPath(void *graph, s32 start, s32 goal);
 extern s32 Portal_FindNearestPointIndex(CNavData *points, void *point);
 extern void *Portal_FindSearchNode(void *graph, s32 key);
@@ -67,6 +68,7 @@ static constexpr float GAIN = 1.0F;          /* units nearer that count as a gai
 static constexpr float BODY = 40.96F;        /* the radius of a fighter */
 static constexpr float RAISED = 40.0F;       /* a body starts this far over a floor, clear of a slope, and settles */
 static constexpr float DIVED = 85.0F;        /* the feet of a swimmer are this far under the surface */
+static constexpr float STEP_SLACK = 20.0F;    /* units past the reach in which a face still counts as before a body */
 static constexpr float LOST = 4000.0F;       /* a body this far under its start fell out of the arena */
 
 /** An end of a way, in game units. */
@@ -257,6 +259,41 @@ static bool travel(const Spot *from, const Spot *to, int kind, MoTechVec3 *stopp
     return arrived(&body, to);
 }
 
+/** What stands before a body. */
+typedef struct Hold {
+    const LevelTriangle *face; /* null for none */
+    float away, low, high;     /* from the middle of the body, and over its feet */
+} Hold;
+
+/**
+ * Finds the face that holds a body: the nearest one before it that is too steep to stand on.
+ *
+ * @param at The feet of the body.
+ * @param to Where it goes.
+ * @return The face.
+ */
+static Hold hold_of(CVector3 at, CVector3 to) {
+    enum { NEAR = 512 };
+    const LevelMesh *mesh = Level_Mesh(Level_InPlay());
+    const float reach = InstHdr_GetActorReach((void *)check.model) + STEP_SLACK;
+    const float tall = Gobjinst_GetActorHeight((void *)check.model);
+    const float low[3] = {at.x - reach, at.y, at.z - reach}, high[3] = {at.x + reach, at.y + tall, at.z + reach};
+    uint32_t found[NEAR];
+    const size_t count = LevelMesh_Query(mesh, low, high, true, found, NEAR);
+    Hold out = {.away = INFINITY};
+    for (size_t i = 0; i < count && i < NEAR; ++i) {
+        const LevelTriangle *face = LevelMesh_Triangle(mesh, found[i]);
+        const float *n = face->normal, *v = face->v[0];
+        const float away = n[0] * (at.x - v[0]) + n[2] * (at.z - v[2]);
+        if (fabsf(n[1]) >= g_collisionUpwardNormalThreshold || n[0] * (to.x - at.x) + n[2] * (to.z - at.z) >= 0.0F || away < 0.0F ||
+            away >= out.away)
+            continue;
+        out = (Hold){face, away, fminf(fminf(v[1], face->v[1][1]), face->v[2][1]) - at.y,
+                     fmaxf(fmaxf(v[1], face->v[1][1]), face->v[2][1]) - at.y};
+    }
+    return out;
+}
+
 /**
  * Tries one way of a link and names it when the body does not arrive.
  *
@@ -270,8 +307,11 @@ static void try_link(int32_t from, int32_t to, int kind) {
     if (travel(&start, &end, kind, &stopped))
         return;
     const MoTechVec3 a = Sv_NavMetres(place_of(from)), b = Sv_NavMetres(place_of(to));
-    fault(stopped, "%s from point %d (%.2f %.2f %.2f) to %d (%.2f %.2f %.2f) stops", KIND_NAMES[kind],
-          from, (double)a.x, (double)a.y, (double)a.z, to, (double)b.x, (double)b.y, (double)b.z);
+    const Hold hold = hold_of(units(stopped), end.at);
+    fault(stopped, "%s from point %d (%.2f %.2f %.2f) to %d (%.2f %.2f %.2f) stops %s, %.1f units away, %.0f to %.0f over the feet",
+          KIND_NAMES[kind], from, (double)a.x, (double)a.y, (double)a.z, to, (double)b.x, (double)b.y, (double)b.z,
+          !hold.face ? "before nothing" : hold.face->wall ? "at an open edge" : "at a wall", (double)hold.away, (double)hold.low,
+          (double)hold.high);
 }
 
 /**
@@ -602,9 +642,10 @@ void Sv_NavCheckTick(void) {
     check.model = living_bot();
     if (!check.model || ++check.settled < SETTLED)
         return;
-    if (check.at == 0)
-        say("navcheck: the body has the radius %.2f, the reach %.2f and the height %.2f", (double)Gobjinst_GetActorRadius((void *)check.model),
-            (double)InstHdr_GetActorReach((void *)check.model), (double)Gobjinst_GetActorHeight((void *)check.model));
+    for (const SharedPlayer *player = g_transientPlayerList; player; player = player->next)
+        say("navcheck: %s: a body has the radius %.2f, the reach %.2f and the height %.2f%s", Pack_ArenaName((int)check.levels[check.at]),
+            (double)Gobjinst_GetActorRadius((void *)&player->actor), (double)InstHdr_GetActorReach((void *)&player->actor),
+            (double)Gobjinst_GetActorHeight((void *)&player->actor), &player->actor == check.model ? ", and goes along the links" : "");
     check_arena();
     char why[256];
     if (!Runner_RequestRoundEnd(true, why, sizeof why))

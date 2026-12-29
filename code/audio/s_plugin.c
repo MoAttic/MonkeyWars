@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "audio/s_plugin.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -596,6 +597,8 @@ int S_MusicLoad(const char *pack)
  */
 static int play_song(const S_MidiBank *bank, const char *midi_path, float gain, bool loop, uint32_t fade_ms)
 {
+    if (!isfinite(gain))
+        return MOTECH_ERR_INVALID; /* a wait for room would not mend it */
     if (!S_MixerMusicRoom(state.mixer))
         return MOTECH_ERR_FULL;
     void *data = nullptr;

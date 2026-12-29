@@ -101,6 +101,7 @@ static void check_gameplay_hold(S_Mixer *mixer)
     const MoTechPlayDesc loop = {.pcm = &pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = 1.0f, .loop = true};
     size_t live = 0;
     CHECK(S_MixerGameplayHold(nullptr, true) == MOTECH_ERR_INVALID);
+    S_MixerReadVolumes(mixer); /* the conformance run put them back after its last mix */
     CHECK(S_MixerGameplayHold(mixer, true) == MOTECH_OK);
     CHECK(S_MixerPlay(mixer, &shot) > 0);
     const int waits = S_MixerPlay(mixer, &loop);

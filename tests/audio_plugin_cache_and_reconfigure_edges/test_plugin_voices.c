@@ -477,6 +477,7 @@ static void check_full_ring_loses_nothing(void) {
         CHECK(S_MusicTrack(1 + i % 2, 1.0f, true) == MOTECH_OK);
     reads = edge.reads;
     CHECK(S_MusicTrack(1, 1.0f, true) == MOTECH_ERR_FULL && edge.reads == reads);
+    CHECK(S_MusicPlay("music/a.mid", NAN, true, 0) == MOTECH_ERR_INVALID); /* room would not mend it */
     mix(BLOCK);
     S_EventsUpdate();
     CHECK(edge.reads == reads + 1 && audible(4) && edge.errors == 0);

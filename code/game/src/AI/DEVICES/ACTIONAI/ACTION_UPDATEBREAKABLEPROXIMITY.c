@@ -130,6 +130,15 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
     }
 }
 
+enum { FIRST_FLAG_BASE = 1619, LAST_FLAG_BASE = 1622, ACTOR_ACTIVE = 0x100, ACTOR_DRAWN = 0x2000 };
+
+/* A base takes the flag of Capture the Flag. The cartridge lists the arenas with bases under that match type alone and has no rule
+ * to hide them. Here such an arena plays other matches too, and a base would hang there with no use. The links of the arena ask
+ * a base for a new state when a fighter crosses its spot, and any request shows it, so an idle base takes none. */
+static bool is_idle_base(const LevelActor *actor) {
+    return actor->type >= FIRST_FLAG_BASE && actor->type <= LAST_FLAG_BASE && !G_CaptureRuns();
+}
+
 extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
 /* The early returns are gotos to one exit label: with plain early returns EU/EU-X build beqz for the flags
  * test where the ROM has beql (delay slot annulled); this shape gives the ROM word in all five versions. */
@@ -139,6 +148,9 @@ s32 Action_ShowTriggerMessage(LevelActor *object, Dest *guard, SharedPlayer *pla
     void *emitter, *fallback;
     s16 index;
     s32 callback;
+    if (is_idle_base(object)) {
+        return 0;
+    }
     record = &((struct ActorMotionResource *)(object->definition))->motion;
 #line 165
     if (record->soundEnabled == 0) goto out1;
@@ -208,14 +220,6 @@ void Actionai_InitBreakableMotion(LevelActor *actor, Dest *motionState) {
         return;
     }
     actor->flags = actor->flags & 0xFFFEFFFF;
-}
-
-enum { FIRST_FLAG_BASE = 1619, LAST_FLAG_BASE = 1622, ACTOR_ACTIVE = 0x100, ACTOR_DRAWN = 0x2000 };
-
-/* A base takes the flag of Capture the Flag. The cartridge lists the arenas with bases under that match type alone and has no rule
- * to hide them. Here such an arena plays other matches too, and a base would hang there with no use. */
-static bool is_idle_base(const LevelActor *actor) {
-    return actor->type >= FIRST_FLAG_BASE && actor->type <= LAST_FLAG_BASE && !G_CaptureRuns();
 }
 
 /** Update actor state and clear flags for the relevant actor classes. */
@@ -330,14 +334,20 @@ void Actionai_ClearMotionFlags(LevelActor *object, struct Dest *unusedBehavior) 
 }
 
 void Action_RequestStateOn(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord) {
-    Actor_RequestActorState(a, b, 1); }
+    if (!is_idle_base(a)) {
+        Actor_RequestActorState(a, b, 1);
+    }
+}
 
 void Actionai_EnableTrigger(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 1);
 }
 
 void Action_RequestStateOff(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord) {
-    Actor_RequestActorState(a, b, 0); }
+    if (!is_idle_base(a)) {
+        Actor_RequestActorState(a, b, 0);
+    }
+}
 
 void Actionai_DisableTrigger(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 0);

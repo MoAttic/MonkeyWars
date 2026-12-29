@@ -239,7 +239,13 @@ static void check_bases_show(void) {
         for (u16 base = 1619; base <= 1622; ++base) {
             Test_Check(World_StartObject(base) == (modes[i] == MODE_FLAG ? OBJECT_SHOWN : 0U),
                        "a base is there in Capture the Flag and gone in any other match");
+            Test_Check(World_LinkObject(base) == (modes[i] == MODE_FLAG ? 2 : 0),
+                       "a link of the arena wakes a base in Capture the Flag alone");
+            Test_Check(World_ObjectTakesTouch(base) == (modes[i] == MODE_FLAG),
+                       "a fighter who walks past wakes a base in Capture the Flag alone");
         }
+        Test_Check(World_LinkObject(1614) == 2 && World_ObjectTakesTouch(1614),
+                   "the links and a touch still reach a tag platform");
         Test_Check(World_StartObject(1618) == OBJECT_SHOWN && World_StartObject(1623) == OBJECT_SHOWN &&
                        World_StartObject(1614) == OBJECT_SHOWN,
                    "the objects beside them in number and a tag platform stay");

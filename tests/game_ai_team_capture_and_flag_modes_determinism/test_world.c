@@ -3,9 +3,11 @@
 #include <string.h>
 
 #include "COMMON/CHANNEL.H"
+#include "COMMON/GAMEPLAY_SOUND_TABLE.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
+#include "COMMON/REC.H"
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "PORT/GAME_AUDIO.H"
 #include "test_world.h"
@@ -16,6 +18,11 @@ extern void Player_UpdateFragTagSelection(s8 *pool);
 extern void Player_ReleaseWaitingPlayer(CPlayerPool *pool);
 extern void Action_UpdateBreakableProximity(LevelActor *self, struct Dest *hit);
 extern void Action_ActivateBreakableState(struct LevelActor *levelActor, struct Dest *state);
+extern void Action_RequestStateOn(struct LevelActor *a, struct Dest *b,
+                                  struct Trigger *unusedTriggerRecord);
+extern void Action_RequestStateOff(struct LevelActor *a, struct Dest *b,
+                                   struct Trigger *unusedTriggerRecord);
+extern s32 Action_ShowTriggerMessage(LevelActor *object, struct Dest *guard, SharedPlayer *player);
 extern void Playerai_HandlePlayerDeath(SharedPlayer *player, void *attacker, s32 flags, s32 state);
 extern void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, struct Dest *owner,
                                                 struct Params params, s32 kind);
@@ -28,6 +35,7 @@ typedef struct Event {
     uint32_t kind, seat, value;
 } Event;
 
+GameplaySoundEntry g_gameplaySoundTable[GAMEPLAY_SOUND_TABLE_COUNT];
 WeaponRecord *g_weaponInfoByType[32];
 PickupBundleRow g_pickupAmmoDefinitions[PICKUP_BUNDLE_COUNT];
 /* The display lists of the linked data point here. The sanitizer keeps them. */
@@ -303,6 +311,23 @@ uint32_t World_StartObject(u16 kind) {
     return (uint32_t)object.flags;
 }
 
+int World_LinkObject(u16 kind) {
+    LevelActor object = {.type = kind};
+    struct Dest state = {0};
+    const int before = World_Events(EVENT_ACTOR_STATE);
+    Action_RequestStateOn(&object, &state, NULL);
+    Action_RequestStateOff(&object, &state, NULL);
+    return World_Events(EVENT_ACTOR_STATE) - before;
+}
+
+bool World_ObjectTakesTouch(u16 kind) {
+    static ActorMotionResource definition;
+    LevelActor object = {.type = kind};
+    struct Dest state = {0};
+    object.definition = &definition;
+    return Action_ShowTriggerMessage(&object, &state, &g_w.players[0]) != 0;
+}
+
 /* Every object of this world waits to be used. */
 s32 Rumble_TestActorStateBit(void *world, void *actor) {
     (void)world;
@@ -352,6 +377,12 @@ CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, Gameplay
     (void)owner;
     record_event(EVENT_MESSAGE, (int)(view - g_w.views), World_TextKey((const char *)text));
     return NULL;
+}
+void Gsky_PostTargetedScreenMessage(void *owner, void *view, void *text, intptr_t target,
+                                    f32 size) {
+    (void)target;
+    (void)size;
+    (void)Camera_PostScreenMessage(owner, view, text);
 }
 void Gsky_PostScaledScreenMessage(void *owner, void *view, void *text, f32 scale) {
     (void)scale;

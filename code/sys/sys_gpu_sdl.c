@@ -1325,14 +1325,21 @@ static BatchImages batch_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan
     const R_SamplerState *wrap = &plan->state.sampler;
     const bool fades = shown->share > 0.0f;
     const bool mapped = set && shown->normal_map != 0;
-    return (BatchImages){.texture = pass->composite ? world.color : texture_of(shown->texture),
-                         .next = texture_of(fades ? shown->next_texture : R_TEXTURE_NONE),
-                         .normal = texture_of(mapped ? shown->normal_map - 1u : R_TEXTURE_NONE),
-                         .next_normal = texture_of(mapped && fades ? shown->next_normal - 1u : R_TEXTURE_NONE),
-                         .sampler = samplers[wrap->wrap_u][wrap->wrap_v][plan->shown_filter],
-                         /* Smooth under every texture filter, or the light would jump at the edge of a texel. */
-                         .relief = samplers[wrap->wrap_u][wrap->wrap_v][R_FILTER_LINEAR],
-                         .lights = set};
+    BatchImages images = {.texture = pass->composite ? world.color : texture_of(shown->texture),
+                          .next = default_white,
+                          .normal = default_white,
+                          .next_normal = default_white,
+                          .sampler = samplers[wrap->wrap_u][wrap->wrap_v][plan->shown_filter],
+                          /* Smooth under every texture filter, or the light would jump at the edge of a texel. */
+                          .relief = samplers[wrap->wrap_u][wrap->wrap_v][R_FILTER_LINEAR],
+                          .lights = set};
+    if (fades)
+        images.next = texture_of(shown->next_texture);
+    if (mapped)
+        images.normal = texture_of(shown->normal_map - 1u);
+    if (mapped && fades)
+        images.next_normal = texture_of(shown->next_normal - 1u);
+    return images;
 }
 
 /**
@@ -1344,14 +1351,16 @@ static BatchImages batch_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan
 static void bind_images(SDL_GPURenderPass *pass, const BatchImages *images) {
     const R_LightSet *set = images->lights;
     /* A frame with no shadow reads white, which is the depth of nothing in the way. */
-    const bool shaded = set && set->tile_count;
+    SDL_GPUTexture *shadow = set && set->tile_count ? shadow_atlas : default_white;
     const bool baked = set && set->linear;
+    SDL_GPUTexture *bake_light = baked ? texture_of(set->bake_light) : default_white;
+    SDL_GPUTexture *bake_visibility = baked ? texture_of(set->bake_visibility) : default_white;
     SDL_GPUSampler *smooth = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_LINEAR];
     const SDL_GPUTextureSamplerBinding bindings[MESH_IMAGES] = {
         {.texture = images->texture, .sampler = images->sampler},
-        {.texture = shaded ? shadow_atlas : default_white, .sampler = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_NEAREST]},
-        {.texture = texture_of(baked ? set->bake_light : R_TEXTURE_NONE), .sampler = smooth},
-        {.texture = texture_of(baked ? set->bake_visibility : R_TEXTURE_NONE), .sampler = smooth},
+        {.texture = shadow, .sampler = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_NEAREST]},
+        {.texture = bake_light, .sampler = smooth},
+        {.texture = bake_visibility, .sampler = smooth},
         {.texture = images->normal, .sampler = images->relief},
         {.texture = images->next, .sampler = images->sampler},
         {.texture = images->next_normal, .sampler = images->relief}};

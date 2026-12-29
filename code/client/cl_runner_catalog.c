@@ -115,20 +115,27 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Cancel keeps the settings"),                \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
 
-/* The Arena from the list of the Trials to one local player and a bot, to Player Select and back, on to Character Select and back
- * over every page to the list. The page of the humans and bots opens on Start Game, with BOTS above it. */
+/* The two screens every match asks for its players on. The first opens on the number played last, four for a match nobody has played
+ * yet. The second opens on HUMANS, over BOTS and CONTINUE. */
+#define HOW_MANY(note) OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, note)
+#define PLAYERS_AND_BOTS(note) OPEN(RUNNER_A, RUNNER_OWNER_PLAYERS_AND_BOTS, note)
+#define ONE_MORE_HUMAN PRESS(P1, RUNNER_DR, "a human in the place of a bot"), IDLE(10)
+#define TO_CONTINUE DOWN, DOWN
+
+/* The Arena from the list of the Trials to a human and a bot, to Player Select and back, on to Character Select and back over every
+ * page to the list. */
 #define TRIALS_TREE                                                                 \
-    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_LOCAL, "local players of The Arena"),        \
+    HOW_MANY("how many play The Arena"),                                           \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials"),                         \
-    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_LOCAL, "local players again"),               \
-    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_PLAYERS, "humans and bots of The Arena"),    \
-    PRESS(P1, RUNNER_DU, "up to the bots"), IDLE(10),                              \
-    PRESS(P1, RUNNER_DR, "a bot plays Player 2"), IDLE(10), DOWN,                  \
+    HOW_MANY("how many players again"), DOWN,                                      \
+    PLAYERS_AND_BOTS("a human and a bot"), TO_CONTINUE,                            \
     OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_SELECT, "Player Select for the human"),     \
-    OPEN(RUNNER_B, RUNNER_OWNER_TRIAL_PLAYERS, "back to the humans and bots"),     \
+    OPEN(RUNNER_B, RUNNER_OWNER_PLAYERS_AND_BOTS, "back to the players and bots"), \
+    TO_CONTINUE,                                                                  \
     PICK_PLAYERS(P1, "Character Select with a bot"),                               \
-    OPEN(RUNNER_B, RUNNER_OWNER_TRIAL_PLAYERS, "back to the humans and bots"),     \
-    OPEN(RUNNER_B, RUNNER_OWNER_TRIAL_LOCAL, "back to the local players"),         \
+    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_SELECT, "back to Player Select"),           \
+    OPEN(RUNNER_B, RUNNER_OWNER_PLAYERS_AND_BOTS, "back to the players and bots"), \
+    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_COUNT, "back to how many players"),         \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials")
 
 /* Quickmatch opens its match notice (screen 25) from the main menu; a press there starts the match, as a player's does. */
@@ -164,9 +171,9 @@ static const RunnerStep charselect_steps[] = {
     DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
     DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Match Setup local players"),
-    DOWN, DOWN, DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_MATCH_SETUP, "Match Setup humans and bots"),
+    HOW_MANY("four players"),
+    PLAYERS_AND_BOTS("four humans"),
+    ONE_MORE_HUMAN, ONE_MORE_HUMAN, ONE_MORE_HUMAN, TO_CONTINUE,
     PICK_PLAYERS(ALL, "4 player Character Select"),
     {RUNNER_STEP_MEASURE, ALL, RUNNER_DR, RUNNER_MEASURE_TAP, 600, "every cursor sweeps the roster"},
     OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
@@ -187,8 +194,8 @@ static const RunnerStep charselect_steps[] = {
     DOWN,                                                                         \
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),                       \
     DOWN,                                                                         \
-    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Match Setup local players"),        \
-    OPEN(RUNNER_A, RUNNER_OWNER_MATCH_SETUP, "Match Setup humans and bots"),      \
+    HOW_MANY("four players"),                                                      \
+    PLAYERS_AND_BOTS("a human and three bots"), TO_CONTINUE,                       \
     PICK_PLAYERS(P1, "Character Select")
 static const RunnerStep character_sweep_steps[] = {
     TO_CHARACTER_SELECT,
@@ -216,9 +223,9 @@ static const RunnerStep create_match_2p_steps[] = {
     DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
     DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Match Setup local players"),
-    DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_MATCH_SETUP, "Match Setup humans and bots"),
+    HOW_MANY("four players"),
+    PLAYERS_AND_BOTS("two humans and two bots"),
+    ONE_MORE_HUMAN, TO_CONTINUE,
     PICK_PLAYERS(P1_P2, "2 player Character Select"),
     PRESS(P1, RUNNER_DL, "player 1 to the left"),
     /* The character one step down keeps its own weapons. The next one turns every slot. */
@@ -260,14 +267,14 @@ static const RunnerStep menu_steps[] = {
     OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
     DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
-    OPEN(RUNNER_A, RUNNER_OWNER_QUICKMATCH_COUNT, "Quickmatch local players"),
-    OPEN(RUNNER_A, RUNNER_OWNER_QUICKMATCH_SETUP, "Quickmatch humans and bots"),
-    OPEN(RUNNER_B, RUNNER_OWNER_QUICKMATCH_COUNT, "back to the local players"),
+    HOW_MANY("how many players of a Quickmatch"),
+    PLAYERS_AND_BOTS("players and bots of a Quickmatch"),
+    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_COUNT, "back to how many players"),
     OPEN(RUNNER_B, RUNNER_OWNER_MULTIPLAYER, "back to Multiplayer"),
     DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Match Setup local players"),
-    OPEN(RUNNER_A, RUNNER_OWNER_MATCH_SETUP, "Match Setup humans and bots"),
-    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_COUNT, "back to the local players"),
+    HOW_MANY("how many players of a Create Match"),
+    PLAYERS_AND_BOTS("players and bots of a Create Match"),
+    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_COUNT, "back to how many players"),
     OPEN(RUNNER_B, RUNNER_OWNER_MULTIPLAYER, "back to Multiplayer"),
     OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
     DOWN, DOWN,

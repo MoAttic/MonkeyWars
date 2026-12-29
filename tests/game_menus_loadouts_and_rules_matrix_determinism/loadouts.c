@@ -7,6 +7,8 @@
 #include <string.h>
 
 #include "harness.h"
+#include "PORT/PLAYER_FLOW.H"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/player_select.h"
 
 enum { ARENAS = 36, FINAL_STAGE = 35 };
@@ -75,10 +77,12 @@ static void check_weapon_sets(void) {
 /** Opens the character page of Create Match and reads which roster rows are open. */
 static void read_roster(bool open[UI_SELECT_ROSTER]) {
     static UI_SelectState shown;
-    Test_Check(UI_ScreenOpen(MATCH_SCREEN_PLAYERS) == MOTECH_OK &&
-                   Harness_Match(MATCH_SCREEN_PLAYERS, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL + 1, 0) ==
-                       MOTECH_OK &&
-                   Harness_Match(MATCH_SCREEN_SETUP, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK &&
+    const MwuiAction two = {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_TOTAL + 2};
+    const MwuiAction go_on = {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_CONTINUE};
+    Match_StateGet()->count = (Headcount){1, 1};
+    Test_Check(G_PlayerFlowOpen(PLAYER_FLOW_MATCH) == MOTECH_OK &&
+                   G_MenuPlayerFlowAction(HEADCOUNT_SCREEN_TOTAL, &two) == MOTECH_OK &&
+                   G_MenuPlayerFlowAction(HEADCOUNT_SCREEN_SPLIT, &go_on) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER,
                "Create Match lets the player pick who to play as");
     Test_Check(UI_ScreenClose(PLAYER_SELECT_OWNER) == MOTECH_OK &&

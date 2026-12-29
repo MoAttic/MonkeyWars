@@ -16,6 +16,7 @@ void UI_ScreensRegisterAll(void) {
     UI_ScreensPlayers();
     UI_ScreensSelect();
     UI_ScreensMatch();
+    UI_ScreensHeadcount();
     UI_ScreensTeams();
     UI_ScreensTrials();
     UI_ScreensResults();

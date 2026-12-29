@@ -180,8 +180,10 @@ void UI_ScreensOptions(void);
 void UI_ScreensPlayers(void);
 /** Registers character and equipment select screens. */
 void UI_ScreensSelect(void);
-/** Registers scenario, arena, multiplayer, and quickmatch setup screens. */
+/** Registers scenario, arena, match options and multiplayer screens. */
 void UI_ScreensMatch(void);
+/** Registers the screens that ask how many play and who of them are bots. */
+void UI_ScreensHeadcount(void);
 /** Registers trials catalog, map, stats, and reset screens. */
 void UI_ScreensTrials(void);
 /** Registers the match results and trial results screens. */

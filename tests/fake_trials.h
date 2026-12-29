@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module A list of eight Trials for two players, for the tests that draw the real Trials pages with no game behind them.
+ * @module A list of eight Trials, for the tests that draw the real Trials pages with no game behind them.
  * Include it in one source file of a test.
  */
 #ifndef FAKE_TRIALS_H
@@ -11,11 +11,6 @@
 int G_TrialsList(bool again, TrialsList *list) {
     (void)again;
     *list = (TrialsList){.count = 8};
-    return 0;
-}
-
-int G_TrialsSeats(TrialsSeats *seats) {
-    *seats = (TrialsSeats){.title = "ABCDEFGHIJKLMNOPQRSTUVWX", .limits = Headcount_TrialLimits(2), .count = {1, 1}};
     return 0;
 }
 

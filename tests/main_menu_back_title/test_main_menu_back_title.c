@@ -25,6 +25,7 @@
 #include "../test_matrix.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_FLOW.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "ui/screens/title_state.h"
@@ -69,6 +70,8 @@ int G_MenuOpenCharacterSelect(void) {
     ++selections;
     return selection_status == MOTECH_OK ? UI_ScreenOpen(7) : selection_status;
 }
+/* Opens Player Select again. */
+int G_PlayerFlowProfiles(void) { return UI_ScreenOpen(19); }
 /* Seats the character of the profile and opens the trial map. */
 int G_MenuContinueTrials(void) {
     ++continues;
@@ -323,7 +326,7 @@ static void test_new_game(void) {
     for (size_t i = 0; i < sizeof outs / sizeof outs[0]; ++i) {
         reset_world();
         assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &outs[i]) == MOTECH_OK);
-        assert(selections == 0 && closed_count == 1 && opened_count == 1 && opened[0] == 20045);
+        assert(selections == 0 && closed_count == 1 && opened_count == 1 && opened[0] == 19);
     }
     puts("ok: new game or continue");
 }

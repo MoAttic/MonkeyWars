@@ -8,6 +8,7 @@
 #include "PORT/BOOT_SEQUENCE.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/MENU_SOUND.H"
+#include "PORT/PLAYER_FLOW.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 
@@ -27,8 +28,7 @@ enum {
     PAGE_PLAYER_STATS = 16,
     PAGE_OPTIONS = 20001,
     PAGE_MULTIPLAYER = 20018,
-    PAGE_TRIALS = 20020,
-    PAGE_TRIAL_PLAYERS = 20045
+    PAGE_TRIALS = 20020
 };
 
 /* The session mode of the title, where the mode 20 fade of the legal page lands. */
@@ -54,20 +54,6 @@ extern int Frontend_BeginModeFade(int target);
 extern int Frontend_ModeFadeLanded(int target);
 extern int Frontend_EndTitleFade(void);
 extern int Frontend_StartAttractDemo(void);
-
-/**
- * Leaves one screen for another.
- * @param from Owner to close.
- * @param to Owner to open.
- * @return MOTECH_OK or the status of the screen that refused.
- */
-static int title_go(int from, int to) {
-    int status = UI_ScreenClose(from);
-    if (status != MOTECH_OK) {
-        return status;
-    }
-    return UI_ScreenOpen(to);
-}
 
 /**
  * Sweeps the main menu to black toward an exit and sounds the whoosh.
@@ -182,7 +168,7 @@ static int title_menu(const MwuiAction *action) {
  * @param open Opens the next page.
  * @return MOTECH_OK or the first failing status.
  */
-static int title_start_trials(int (*open)(void)) {
+static int title_leave_new_game(int (*open)(void)) {
     const int closed = UI_ScreenClose(TITLE_OWNER_NEW_GAME);
     if (closed != MOTECH_OK) {
         return closed;
@@ -198,13 +184,13 @@ static int title_start_trials(int (*open)(void)) {
 /**
  * Answers an action on the new game page. CONTINUE goes to the map with the character the loaded player played last, NEW GAME
  * starts the trials over from character select: a player who has finished any is asked first. For a Trials run CONTINUE goes on
- * with it and NEW GAME starts another. GO BACK leaves for the players of the Trial.
+ * with it and NEW GAME starts another. GO BACK leaves for Player Select.
  * @param action The solved action.
  * @return MOTECH_OK or the status of the screen change.
  */
 static int title_new_game(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_BACK) {
-        return title_go(TITLE_OWNER_NEW_GAME, PAGE_TRIAL_PLAYERS);
+        return title_leave_new_game(G_PlayerFlowProfiles);
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
@@ -212,11 +198,11 @@ static int title_new_game(const MwuiAction *action) {
     const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
     switch (action->id) {
     case TITLE_ID_NEW_GAME:
-        return !run && Frontend_HasPlayedLevels() ? UI_ScreenOpen(TITLE_OWNER_PAIR) : title_start_trials(G_MenuOpenCharacterSelect);
+        return !run && Frontend_HasPlayedLevels() ? UI_ScreenOpen(TITLE_OWNER_PAIR) : title_leave_new_game(G_MenuOpenCharacterSelect);
     case TITLE_ID_NEW_CONTINUE:
-        return title_start_trials(run ? TrialsFlow_Resume : G_MenuContinueTrials);
+        return title_leave_new_game(run ? TrialsFlow_Resume : G_MenuContinueTrials);
     case TITLE_ID_NEW_BACK:
-        return title_go(TITLE_OWNER_NEW_GAME, PAGE_TRIAL_PLAYERS);
+        return title_leave_new_game(G_PlayerFlowProfiles);
     default:
         return MOTECH_ERR_INVALID;
     }
@@ -239,7 +225,7 @@ static int title_pair(const MwuiAction *action) {
     case TITLE_ID_PAIR_RESET: {
         Frontend_ResetPlayedLevels();
         const int closed = UI_ScreenClose(TITLE_OWNER_PAIR);
-        return closed != MOTECH_OK ? closed : title_start_trials(G_MenuOpenCharacterSelect);
+        return closed != MOTECH_OK ? closed : title_leave_new_game(G_MenuOpenCharacterSelect);
     }
     case TITLE_ID_PAIR_KEEP:
         return UI_ScreenClose(TITLE_OWNER_PAIR);

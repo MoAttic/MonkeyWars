@@ -30,8 +30,8 @@ With 1 to 1 human and AI actors, putting an AI controller in Player 2 makes 2P T
 
 ### Menu UX
 
-* The first Trials menu chooses the Trial. The second asks for the `LOCAL PLAYERS`, 1 or 2, and the third turns `HUMANS` and `BOTS`, which stay 1 to 2 together. A bot plays Player 2 and needs no second controller.
-* Quickmatch and Match Setup ask the same way for 0 to 8 local players and 0 to 16 bots, 2 to 16 fighters together (`code/ui/screens/headcount.h`). A turn of one row moves the other when the sum would leave the range.
+* Quickmatch, Create Match and the Trials choose their players on the same three screens. `HOW MANY PLAYERS` asks for all fighters together, 2 to 16 in a match and 1 or 2 in a Trial. `PLAYERS AND BOTS` shares that number out between `HUMANS` and `BOTS`, so a turn of one row turns the other the other way. Player Select loads a profile for each human, and Quickmatch leaves it out (`code/ui/screens/headcount.h`). Back leads through the same screens.
+* A match has 0 to 8 humans and a Trial at least one. A bot in a Trial plays Player 2 and needs no second controller.
 * Player 1 picks the character and the weapon loadout of the bot on the standard pages, after the own ones. The bot is as hard as the hardest opponent of the Trial, keeps its seat over every restart, fights on the side of Player 1 and its goals are wins of Player 1.
 * In single screen solo play, Player 1 uses the full viewport by default (no wasted half screen), with an optional picture in picture or split view toggle if the player wants to watch the AI partner.
 * Standard 2P local co op remains one click whenever two humans join, and online or LAN co op slots into the same second actor controller later.

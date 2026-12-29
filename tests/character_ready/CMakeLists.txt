@@ -13,6 +13,7 @@ set(units
     "${root}/code/game/src/MENU/SELECTION/SELECTION_DESTROYCHARACTERSELECTIONMENU.c"
     "${root}/code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c"
     "${root}/code/game/src/FRONTEND/PLAYERCOUNT/PLAYERCOUNT.c"
+    "${root}/code/game/src/FRONTEND/PLAYERCOUNT/PLAYERFLOW.c"
     "${root}/code/game/src/FRONTEND/MATCH/MATCH.c"
     "${root}/code/game/src/FRONTEND/MATCH/MATCH_OPTIONS.c"
     "${root}/code/game/src/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c"

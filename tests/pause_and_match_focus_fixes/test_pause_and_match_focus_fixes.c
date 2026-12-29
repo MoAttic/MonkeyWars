@@ -12,7 +12,8 @@
 #include "../test_text.h"
 #include "ui/prompt_line.h"
 #include "input/in_players.h"
-#include "ui/screens/match_ids.h"
+#include "qcommon/com_seat.h"
+#include "ui/screens/headcount.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
 
@@ -142,13 +143,16 @@ static void rules(void) {
 
 /** The pages that count the fighters keep the cursor on every row, Back included. */
 static void players(void) {
-    keeps(MATCH_SCREEN_PLAYERS, HEADCOUNT_ID_LOCAL, HEADCOUNT_ID_LOCAL + HEADCOUNT_LOCAL_MAX, HEADCOUNT_ID_LOCAL + 1);
-    Test_Check(focus_after(MATCH_SCREEN_PLAYERS, HEADCOUNT_ID_BACK) == HEADCOUNT_ID_BACK, "Back is kept");
-    Match_StateGet()->count = (Headcount){1, 3};
-    keeps(MATCH_SCREEN_SETUP, HEADCOUNT_ID_HUMANS, HEADCOUNT_ID_START, HEADCOUNT_ID_START);
-    Match_StateGet()->count = (Headcount){HEADCOUNT_LOCAL_MAX, 0};
-    Test_Check(HEADCOUNT_LOCAL_MAX <= IN_PLAYERS || focus_after(MATCH_SCREEN_SETUP, HEADCOUNT_ID_START) == HEADCOUNT_ID_HUMANS,
-               "a dim Start Game gives the humans");
+    HeadcountChoice *choice = Headcount_Choice();
+    *choice = (HeadcountChoice){.limits = Headcount_MatchLimits(), .count = {1, 3}};
+    keeps(HEADCOUNT_SCREEN_TOTAL, HEADCOUNT_ID_TOTAL + 2, HEADCOUNT_ID_TOTAL + COM_SEAT_MAX, HEADCOUNT_ID_TOTAL + 4);
+    Test_Check(focus_after(HEADCOUNT_SCREEN_TOTAL, HEADCOUNT_ID_BACK) == HEADCOUNT_ID_BACK, "Back is kept");
+    keeps(HEADCOUNT_SCREEN_SPLIT, HEADCOUNT_ID_HUMANS, HEADCOUNT_ID_CONTINUE, HEADCOUNT_ID_HUMANS);
+    Test_Check(focus_after(HEADCOUNT_SCREEN_SPLIT, HEADCOUNT_ID_BACK) == HEADCOUNT_ID_BACK, "Back is kept there too");
+    choice->count = (Headcount){HEADCOUNT_LOCAL_MAX, 0};
+    Test_Check(HEADCOUNT_LOCAL_MAX <= IN_PLAYERS ||
+                   focus_after(HEADCOUNT_SCREEN_SPLIT, HEADCOUNT_ID_CONTINUE) == HEADCOUNT_ID_HUMANS,
+               "a dim CONTINUE gives the humans");
 }
 
 int main(int argc, char **argv) {
@@ -158,7 +162,7 @@ int main(int argc, char **argv) {
     } cases[] = {{"match", match}, {"rules", rules}, {"players", players}};
     Test_Check(argc == 2, "one case is named");
     UI_ScreensPause();
-    UI_ScreensMatch();
+    UI_ScreensHeadcount();
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         if (strcmp(argv[1], cases[i].name) == 0) {
             cases[i].run();

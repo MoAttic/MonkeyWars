@@ -8,17 +8,17 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_FLOW.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "motech/status.h"
 #include "ui/screens/content_screen.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/title_state.h"
-#include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
-/** The play modes of a match and of a one player trial. */
-static constexpr int PAK_MODE_MATCH = 0, PAK_MODE_ONE_PLAYER_TRIAL = 1;
+/** The play mode of a one player trial. */
+static constexpr int PAK_MODE_ONE_PLAYER_TRIAL = 1;
 
 /** The profiles of the game, one for each local player. */
 static constexpr int PAK_PROFILE_SEATS = sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0];
@@ -46,13 +46,12 @@ static int open_next(bool saved) {
 }
 
 /**
- * Leaves the page for the one before. A Trial leaves no page under this one, so its humans and bots open again.
+ * Leaves the page for the humans and bots before it.
  * @return MOTECH_OK or the first failing status.
  */
 static int go_back(void) {
     const int closed = UI_ScreenClose(PLAYER_SELECT_OWNER);
-    const bool trial = g_gameSettings.controllerMode != PAK_MODE_MATCH;
-    return closed == MOTECH_OK && trial ? UI_ScreenOpen(TRIALS_OWNER_PLAYERS) : closed;
+    return closed != MOTECH_OK ? closed : G_PlayerFlowSplit();
 }
 
 /**

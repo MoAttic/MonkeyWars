@@ -24,6 +24,7 @@
 #include "FRONTEND/SCREEN.H"
 #include "MENU/TEAMMENU.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_FLOW.H"
 #include "audio/s_events.h"
 #include "det.h"
 #include "motech/engine.h"
@@ -221,7 +222,16 @@ static void act(int seat, MwuiActionKind kind, int id, int delta) {
     det_poison_stack(s_fill);
     const bool select = top == UI_SELECT_OWNER_CHARACTER || top == UI_SELECT_OWNER_EQUIPMENT ||
                         top == UI_SELECT_OWNER_JOIN;
-    det_int(s_det, select ? G_MenuSelectAction(top, &action) : G_MenuMatchAction(top, &action));
+    const bool count = top == HEADCOUNT_SCREEN_TOTAL || top == HEADCOUNT_SCREEN_SPLIT;
+    int status = MOTECH_OK;
+    if (select) {
+        status = G_MenuSelectAction(top, &action);
+    } else if (count) {
+        status = G_MenuPlayerFlowAction(top, &action);
+    } else {
+        status = top == PLAYER_SELECT_OWNER ? G_MenuPakAction(top, &action) : G_MenuMatchAction(top, &action);
+    }
+    det_int(s_det, status);
 }
 
 /** Records the page on top as its tree would show it, read into poisoned memory. */
@@ -314,8 +324,11 @@ static void scenario(const DetInput *input, Det *det) {
     (void)UI_ScreenOpen(TRIALS_NEXT_MAIN);
     (void)UI_ScreenOpen(MATCH_SCREEN_MULTIPLAYER);
     act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_VERSUS, 0);
-    act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL + players, 0);
-    act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0);
+    act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_TOTAL + UI_SELECT_PLAYERS, 0);
+    for (int human = 0; human < players; human++) {
+        act(0, MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, 1);
+    }
+    act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_CONTINUE, 0);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER, "the humans and bots open Player Select");
     for (int seat = 0; seat < players; seat++) {
         /* No player has a pak here, so each goes on as a guest. */
@@ -387,7 +400,7 @@ static void scenario(const DetInput *input, Det *det) {
     record_settings();
     team_confirm(input->seed);
 
-    for (int step = 0; step < STACK_DEPTH && UI_ScreenTop(UI_LAYER_MENU) != TRIALS_NEXT_MAIN;
+    for (int step = 0; step < 2 * STACK_DEPTH && UI_ScreenTop(UI_LAYER_MENU) != TRIALS_NEXT_MAIN;
          step++) {
         act(0, MWUI_ACT_BACK, 0, 0);
         record_page();

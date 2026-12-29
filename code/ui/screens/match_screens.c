@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Scenario, arena, match options, multiplayer and quickmatch setup screens as UI_Scene trees.
+ * @module Scenario, arena, match options and multiplayer screens as UI_Scene trees.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +10,6 @@
 #include "motech/gamemode.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/console_page.h"
-#include "ui/screens/headcount.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/mode_words.h"
 #include "ui/screens/rom_text.h"
@@ -18,7 +17,7 @@
 #include "ui/ui_assets.h"
 #include "ui/ui_screen.h"
 
-/** One human and three bots until a page of Quickmatch or Match Setup counts others. */
+/** One human and three bots until a Quickmatch or a Create Match counts others. */
 static MatchState match_state = {.count = {.humans = 1, .bots = 3}};
 
 /**
@@ -421,29 +420,6 @@ static const MwuiNode *build_multiplayer(void *state, int *focus_id) {
     (void)state;
     *focus_id = MATCH_ROW_QUICKMATCH;
     return &multiplayer_root;
-}
-
-/**
- * Builds the page that asks for the local players of Quickmatch or Match Setup.
- * @param state Unused.
- * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
- * @return The tree root.
- */
-static const MwuiNode *build_local(void *state, int *focus_id) {
-    (void)state;
-    const HeadcountLimits limits = Headcount_MatchLimits();
-    return Headcount_LocalPage(&limits, focus_id);
-}
-
-/**
- * Builds the page that turns the humans and the bots of Quickmatch or Match Setup.
- * @param state The MatchState of the screens.
- * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
- * @return The tree root.
- */
-static const MwuiNode *build_count(void *state, int *focus_id) {
-    const MatchState *match = state;
-    return Headcount_SetupPage(nullptr, match->count, focus_id);
 }
 
 /**
@@ -876,9 +852,6 @@ static const char *match_text(void *state, const char *key) {
     if (strap) {
         return strap;
     }
-    if (strncmp(key, "headcount.", 10) == 0) {
-        return Headcount_Text(match->count, key);
-    }
     if (strcmp(key, "match.prompt.press") == 0 || strcmp(key, "match.prompt.input") == 0) {
         return prompt_words(strcmp(key, "match.prompt.press") == 0);
     }
@@ -946,7 +919,7 @@ static void match_register(const UI_ScreenDef *def) {
     }
 }
 
-/** Registers scenario, arena, mode, match options, multiplayer and quickmatch setup screens. */
+/** Registers scenario, arena, mode, match options and multiplayer screens. */
 void UI_ScreensMatch(void) {
     match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_SCENARIO, .type = &UI_SCREEN_MAP,
                                          .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU,
@@ -960,20 +933,7 @@ void UI_ScreensMatch(void) {
                                          .backdrop = UI_BACKDROP_BLACK,
                                          .layer = UI_LAYER_MENU, .name = "Match options",
                                          .build = build_options, .text = match_text, .state = &match_state});
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_PLAYERS, .type = &UI_SCREEN_MENU, .backdrop = UI_BACKDROP_ROCK,
-                                         .layer = UI_LAYER_MENU, .name = "Match Setup local players",
-                                         .build = build_local, .text = match_text, .state = &match_state});
     match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_MULTIPLAYER, .type = &UI_SCREEN_MENU, .backdrop = UI_BACKDROP_ROCK,
                                          .layer = UI_LAYER_MENU, .name = "Multiplayer",
                                          .build = build_multiplayer, .text = match_text, .state = &match_state});
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_QUICKMATCH, .type = &UI_SCREEN_MENU, .backdrop = UI_BACKDROP_ROCK,
-                                         .layer = UI_LAYER_MENU, .name = "Quickmatch local players",
-                                         .build = build_local, .text = match_text, .state = &match_state});
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_QUICKMATCH_SETUP, .type = &UI_SCREEN_MENU,
-                                         .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
-                                         .name = "Quickmatch humans and bots", .build = build_count, .text = match_text,
-                                         .state = &match_state});
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_SETUP, .type = &UI_SCREEN_MENU, .backdrop = UI_BACKDROP_ROCK,
-                                         .layer = UI_LAYER_MENU, .name = "Match Setup humans and bots",
-                                         .build = build_count, .text = match_text, .state = &match_state});
 }

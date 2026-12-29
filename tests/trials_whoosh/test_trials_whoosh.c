@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Trials screens never whoosh. The seven Trials screens (map 10 and 15, list 20020, notice 20021, local players 20052, humans
- * and bots 20045 and quit 20047) are
+/* Trials screens never whoosh. The Trials screens (map 10 and 15, list 20020, notice 20021 and quit 20047) are
  * UI_Scene trees and G_MenuTrialsAction answers their actions. Every move between them is a plain
  * open and close of the screen registry with no audio event. Only screen 25, which belongs to another slice, starts the
  * match and whooshes.
@@ -29,6 +28,7 @@
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_FLOW.H"
 #include "audio/s_events.h"
 #include "input/in_pad.h"
 #include "motech/status.h"
@@ -41,7 +41,7 @@
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
-enum { MAX_DEFS = 16, MAX_OPEN = 8, PLAYER_SELECT = 19 };
+enum { MAX_DEFS = 16, MAX_OPEN = 8 };
 
 static int failures;
 static void check(int ok, const char *what) {
@@ -60,7 +60,7 @@ struct Profile g_localPlayerProfiles[4];
 Shared_World g_world;
 s32 g_selectedLevelId;
 static int all_unlocks;
-static int stage_kind, stage_level, selections, selection_status, picking, picking_slot, open_refusal;
+static int stage_kind, stage_level, selections, selection_status, open_refusal;
 void Random_SetSelectedStage(s32 kind, s32 level);
 void Random_SetSelectedStage(s32 kind, s32 level) {
     stage_kind = kind;
@@ -130,11 +130,10 @@ int G_MenuOpenCharacterSelect(void) {
     return selection_status == MOTECH_OK ? UI_ScreenOpen(TRIALS_NEXT_CHARACTER) : selection_status;
 }
 
-/* The one opener of Player Select, which leads on to character select. */
-int G_MenuOpenPlayerSelect(int players, int slot) {
-    picking = players;
-    picking_slot = slot;
-    return UI_ScreenOpen(PLAYER_SELECT);
+/* The one opener of the screens that choose the players. */
+int G_PlayerFlowOpen(PlayerFlowMode mode) {
+    assert(mode == PLAYER_FLOW_TRIAL);
+    return UI_ScreenOpen(HEADCOUNT_SCREEN_TOTAL);
 }
 
 /* The recording screen registry. */
@@ -287,12 +286,12 @@ static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
 
 static void trees(void) {
     static const int owners[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, BADGES_OWNER, TRIALS_OWNER_SUBMENU,
-                                 TRIALS_OWNER_NOTICE, TRIALS_OWNER_QUIT, TRIALS_OWNER_PLAYERS, TRIALS_OWNER_LOCAL};
+                                 TRIALS_OWNER_NOTICE, TRIALS_OWNER_QUIT};
     char why[96] = "";
     all_unlocks = 1;
     g_gameSettings.controllerMode = 1;
     UI_ScreensTrials();
-    check(def_count == 8, "seven Trials screens and the Badges screen register, and no profile reset screen");
+    check(def_count == 6, "five Trials screens and the Badges screen register, and no page of their own for the players");
     select_state.trial = (UI_SelectTrial){.campaign = {.title = "THE ARENA", .seats = 2, .installed = true, .map = true},
                                           .count = {1, 1}};
     for (int i = 0; i < def_count; ++i) {
@@ -394,10 +393,12 @@ static void choose_place(int place) {
     assert(act(TRIALS_OWNER_SUBMENU, MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + place, 0) == MOTECH_OK);
 }
 
-/* Chooses an entry and its local players. */
-static void choose(int place, int humans) {
+/* Chooses an entry and sets the game to it for its players. The page that asked for them stays under a notice. */
+static bool prepare(int place, int humans, int bots) {
+    bool ready = false;
     choose_place(place);
-    assert(top() == TRIALS_OWNER_LOCAL && act(TRIALS_OWNER_LOCAL, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL + humans, 0) == MOTECH_OK);
+    assert(top() == HEADCOUNT_SCREEN_TOTAL && open_count == 1);
+    return G_TrialsPrepare((Headcount){humans, bots}, &ready) == MOTECH_OK && ready;
 }
 
 /* The list of the Trials, who plays and where each choice leads. */
@@ -417,95 +418,48 @@ static void choices(void) {
           "notice ok returns to the list");
 
     /* The list leads to the players, who start the Trial. */
+    HeadcountChoice choice;
     choose_place(ARENA);
-    check(top() == TRIALS_OWNER_LOCAL && open_count == 1 && strcmp(words(20052, "headcount.local"), "LOCAL PLAYERS") == 0,
-          "a Trial asks for its local players first");
-    check(act(20052, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL, 0) == MOTECH_ERR_NOT_FOUND &&
-              act(20052, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_LOCAL + 3, 0) == MOTECH_ERR_NOT_FOUND && top() == TRIALS_OWNER_LOCAL,
-          "a Trial has one player at least and two at most");
-    check(act(20052, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_SUBMENU && open_count == 1, "and back to the list");
-    choose(ARENA, 1);
-    check(top() == TRIALS_OWNER_PLAYERS && open_count == 1 && strcmp(words(20045, "trials.chosen"), "THE ARENA") == 0 &&
-              strcmp(words(20045, "headcount.humans.value"), "1") == 0 && strcmp(words(20045, "headcount.bots.value"), "0") == 0,
-          "one leads to the page of the humans and bots, which names the Trial");
-    check(act(20045, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_LOCAL && open_count == 1, "and back to the number");
-    choose(ARENA, 1);
-    picking = 0;
-    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == PLAYER_SELECT && open_count == 1 &&
-              g_gameSettings.controllerMode == 1 && trial->count.humans == 1 && trial->count.bots == 0 && picking == 1 &&
-              picking_slot == 0,
-          "The Arena starts with one player, who picks who to play as");
-
-    choose(ARENA, 1);
-    check(act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, 1) == MOTECH_OK && trial->count.humans == 1 && trial->count.bots == 1 &&
-              act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, 1) == MOTECH_OK && trial->count.bots == 1,
-          "one bot joins a human and no second one");
-    check(act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, 1) == MOTECH_OK && trial->count.humans == 2 && trial->count.bots == 0 &&
-              act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, 1) == MOTECH_OK && trial->count.humans == 2,
-          "a second human takes the place of the bot");
-    check(act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, 1) == MOTECH_OK && trial->count.humans == 1 && trial->count.bots == 1 &&
-              act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, -1) == MOTECH_OK &&
-              act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, -1) == MOTECH_OK && trial->count.humans == 1 && trial->count.bots == 0,
-          "and a bot the place of the human, who never leaves a Trial empty");
-    check(act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_START, 1) == MOTECH_OK && top() == TRIALS_OWNER_PLAYERS &&
-              act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START + 1, 0) == MOTECH_ERR_NOT_FOUND,
-          "the start row does not turn and a stranger is no row");
+    check(top() == HEADCOUNT_SCREEN_TOTAL && open_count == 1, "a Trial asks how many play first");
+    check(G_TrialsSeats(&choice) == MOTECH_OK && choice.limits.min_total == 1 && choice.limits.max_total == 2 &&
+              choice.limits.min_humans == 1 && choice.count.humans == 1 && choice.count.bots == 0,
+          "one or two with a human among them, and a count nobody chose stands for one player");
+    check(prepare(ARENA, 1, 0) && open_count == 1 && g_gameSettings.controllerMode == 1 && trial->count.humans == 1 &&
+              trial->count.bots == 0,
+          "The Arena is set for one player");
+    check(prepare(ARENA, 1, 1) && g_gameSettings.controllerMode == 2 && trial->count.bots == 1, "a human and a bot play it as two");
+    check(G_TrialsSeats(&choice) == MOTECH_OK && choice.count.humans == 1 && choice.count.bots == 1, "and are there next time");
+    bool ready = true;
+    choose_place(ARENA);
     pads = 1;
-    choose(ARENA, 2);
-    pads = 1;
-    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE && open_count == 2 &&
+    check(G_TrialsPrepare((Headcount){2, 0}, &ready) == MOTECH_OK && !ready && top() == TRIALS_OWNER_NOTICE && open_count == 2 &&
               g_gameSettings.controllerMode == 0 && strcmp(words(20021, "trials.notice.body"), "NO CONTROLLER") == 0,
           "two humans with one controller raise the notice");
-    check(act(20021, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_PLAYERS, "and back returns to the humans and bots");
-    selections = 0;
-    check(act(20045, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, 1) == MOTECH_OK && trial->count.bots == 1 &&
-              act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == PLAYER_SELECT &&
-              g_gameSettings.controllerMode == 2 && picking == 1 && selections == 0,
-          "a bot needs no controller and picks nobody");
-    choose(ARENA, 2);
-    check(trial->count.bots == 0 && act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK &&
-              top() == PLAYER_SELECT && g_gameSettings.controllerMode == 2 && picking == 2,
-          "two humans both pick who to play as");
+    check(act(20021, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == HEADCOUNT_SCREEN_TOTAL, "and back returns to the page under it");
+    check(G_TrialsPrepare((Headcount){1, 1}, &ready) == MOTECH_OK && ready && g_gameSettings.controllerMode == 2,
+          "a bot needs no controller");
+    check(prepare(ARENA, 2, 0) && g_gameSettings.controllerMode == 2 && trial->count.humans == 2, "two humans play with two");
 
-    choose(CATACOMBS, 1);
-    picking = 0;
-    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == PLAYER_SELECT && picking == 1 &&
-              trial->campaign.roster == TRIALS_ROSTER_ANY && strcmp(trial->campaign.graph, "catacombs") == 0 &&
-              g_gameSettings.controllerMode == 5,
-          "The Catacombs ask for the player that keeps the run, in the play mode of a run");
+    check(prepare(CATACOMBS, 1, 0) && trial->campaign.roster == TRIALS_ROSTER_ANY &&
+              strcmp(trial->campaign.graph, "catacombs") == 0 && g_gameSettings.controllerMode == 5,
+          "The Catacombs are set in the play mode of a run");
     stand_on(TRIALS_OWNER_SUBMENU, 0);
     check(act(20020, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN, "back from the list opens the main menu");
 
     installed = 2;
     check(strcmp(titles(), "THE ARENA,LOST LAND,SEEDS OF EVIL,OBLIVION,THE ATTIC,THE CELLAR,THE CATACOMBS") == 0,
           "each map of a pack is an entry");
-    choose(LOST_LAND, 1);
-    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE &&
+    check(!prepare(LOST_LAND, 1, 0) && top() == TRIALS_OWNER_NOTICE &&
               trial->campaign.roster == TRIALS_ROSTER_PACK && strcmp(trial->campaign.pack, "turok1") == 0 &&
               strcmp(words(20021, "trials.notice.body"), "IS NOT IN THIS VERSION YET") == 0,
           "an installed pack with no map of its campaign says so");
-    choose(4, 1);
-    check(act(20045, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_START, 0) == MOTECH_OK &&
-              trial->campaign.roster == TRIALS_ROSTER_CARTRIDGE && strcmp(trial->campaign.graph, "yard:attic") == 0 && top() == PLAYER_SELECT,
+    check(prepare(4, 1, 0) && trial->campaign.roster == TRIALS_ROSTER_CARTRIDGE &&
+              strcmp(trial->campaign.graph, "yard:attic") == 0 && top() == HEADCOUNT_SCREEN_TOTAL,
           "a map of a pack with no fighter is played with those of the cartridge");
 
-    /* A count nobody chose stands for one player, and each page keeps the cursor over a refresh. */
-    select_state.trial.count = (Headcount){0};
-    int focus = 0;
-    const MwuiNode *root = page_of(TRIALS_OWNER_PLAYERS, &focus);
-    check(root && root->child_count == 5 && focus == HEADCOUNT_ID_START && root->children[1].id == HEADCOUNT_ID_HUMANS &&
-              root->children[2].id == HEADCOUNT_ID_BOTS && strcmp(words(20045, "headcount.humans.value"), "1") == 0,
-          "the title, HUMANS, BOTS, Start Game and Go Back, on Start Game");
-    focus = HEADCOUNT_ID_BOTS;
-    root = page_of(TRIALS_OWNER_PLAYERS, &focus);
-    check(root && focus == HEADCOUNT_ID_BOTS, "a refresh keeps the cursor");
-    focus = 0;
-    root = page_of(TRIALS_OWNER_LOCAL, &focus);
-    check(root && root->child_count == 4 && focus == HEADCOUNT_ID_LOCAL + 1, "the first page has one and two");
-
     /* Seven entries are one more than the page holds, so the rows follow the cursor. */
-    focus = TRIALS_ID_LIST_FIRST;
-    root = page_of(TRIALS_OWNER_SUBMENU, &focus);
+    int focus = TRIALS_ID_LIST_FIRST;
+    const MwuiNode *root = page_of(TRIALS_OWNER_SUBMENU, &focus);
     check(root && root->child_count == TRIALS_LIST_ROWS + 1 && root->children[0].id == TRIALS_ID_LIST_FIRST,
           "a long list opens at its top and holds its entries and Go Back alone");
     focus = TRIALS_ID_LIST_FIRST + 6;

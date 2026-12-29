@@ -86,7 +86,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {24, "Press any button", BACKDROP_ORIGINAL, PAUSE_NONE,
          NEEDS_TITLE_PRESS | NEEDS_BORDER_CROP, MWUI_CN, 0},
         {25, "Options transition", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {26, "Match Setup local players", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
+        {26, "How many players", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {30, "Trial reset confirmation", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {31, "Confirmation", BACKDROP_ROCK, PAUSE_CONFIRM, 0, MWUI_CN, ZOOM},
         {32, "Resident actor preview", BACKDROP_ROCK, PAUSE_CONFIRM, 0, MWUI_CN, ZOOM},
@@ -102,7 +102,6 @@ static inline const MwuiScreen *screen_find(int owner)
         {20022, "Controllers", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20023, "Mouse and keyboard", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20024, "Gamepad", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
-        {20027, "Quickmatch local players", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20028, "Audio options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20032, "Cheats", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP | NEEDS_RAW_BUTTONS, MWUI_CN, 0},
         {20033, "Credits", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
@@ -110,14 +109,11 @@ static inline const MwuiScreen *screen_find(int owner)
         {20037, "Match start wipe", BACKDROP_NONE, PAUSE_NONE, 0, MWUI_CN, 0},
         {20038, "Match results wipe", BACKDROP_NONE, PAUSE_NONE, 0, MWUI_CN, 0},
         {20043, "Teams", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {20045, "Trial humans and bots", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
         {20046, "N64 reset confirmation", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20047, "Trial map quit", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20048, "Arena modes", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20049, "Items of a run", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {20050, "Quickmatch humans and bots", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {20051, "Match Setup humans and bots", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {20052, "Trial local players", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
+        {20051, "Players and bots", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
     };
 #undef CP
 #undef CT

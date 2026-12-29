@@ -22,13 +22,13 @@
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_FLOW.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "TYPES.H"
 #include "input/in_pad.h"
 #include "motech/status.h"
 #include "ui/screens/console_frame.h"
-#include "ui/screens/headcount.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
@@ -80,25 +80,6 @@ static int trials_go(int from, int to) {
         return closed;
     }
     return UI_ScreenOpen(to);
-}
-
-/**
- * Leaves the humans and bots of a Trial for Player Select, which leads on to character select or to a kept run.
- * @param humans The people who play.
- * @param slot The controller of the one who asked, whose pak a Trial for one reads.
- * @return MOTECH_OK or the first failing status. The page opens again when Player Select refuses.
- */
-static int trials_profiles(int humans, int slot) {
-    const int closed = UI_ScreenClose(TRIALS_OWNER_PLAYERS);
-    if (closed != MOTECH_OK) {
-        return closed;
-    }
-    const int opened = G_MenuOpenPlayerSelect(humans, slot);
-    if (opened != MOTECH_OK) {
-        const int restored = UI_ScreenOpen(TRIALS_OWNER_PLAYERS);
-        return restored != MOTECH_OK ? restored : opened;
-    }
-    return MOTECH_OK;
 }
 
 /**
@@ -287,28 +268,24 @@ static const TrialsCampaign *trials_chosen(void) {
 /**
  * Reads who plays a Trial.
  * @param campaign The Trial.
- * @return The count chosen last, or one player when nobody chose or the Trial has no seat for it.
+ * @return The count played last, or one player when nobody chose or the Trial has no seat for it.
  */
 static Headcount trials_count(const TrialsCampaign *campaign) {
     const HeadcountLimits limits = Headcount_TrialLimits(campaign->seats);
     const Headcount count = UI_SelectStateGet()->trial.count;
-    return Headcount_Fits(&limits, count) ? count : Headcount_Start(&limits, 1);
+    return Headcount_Fits(&limits, count) ? count : Headcount_Split(&limits, 1, 1);
 }
 
-/**
- * Leads from the humans and bots of a Trial to Player Select, in the play mode of the Trial.
- * @param seat Seat of the player who asked.
- * @return MOTECH_OK or a negative MoTechStatus.
- */
-static int trials_begin(int seat) {
+int G_TrialsPrepare(Headcount count, bool *ready) {
     UI_SelectTrial *trial = &UI_SelectStateGet()->trial;
     const TrialsCampaign *campaign = trials_chosen();
+    *ready = false;
     if (campaign == nullptr) {
         return MOTECH_ERR_NOMEM;
     }
     trial->campaign = *campaign;
-    trial->count = trials_count(campaign);
-    if (trial->count.humans == TRIALS_FIGHTERS && trials_pads() < TRIALS_PADS_NEEDED) {
+    trial->count = count;
+    if (count.humans == TRIALS_FIGHTERS && trials_pads() < TRIALS_PADS_NEEDED) {
         return trials_tell(UI_TRIAL_NOTICE_PADS);
     }
     if (!campaign->map) {
@@ -317,10 +294,11 @@ static int trials_begin(int seat) {
     if (campaign->graph[0] != '\0') {
         g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH; /* the pak of the first player keeps the run */
     } else {
-        const bool alone = trial->count.humans + trial->count.bots == 1;
+        const bool alone = count.humans + count.bots == 1;
         g_gameSettings.controllerMode = alone ? TRIALS_MODE_ONE_PLAYER : TRIALS_MODE_TWO_PLAYER;
     }
-    return trials_profiles(trial->count.humans, seat);
+    *ready = true;
+    return MOTECH_OK;
 }
 
 /**
@@ -335,7 +313,7 @@ static bool trials_leaves(const MwuiAction *action, int row) {
 }
 
 /**
- * Answers the list of the Trials: a Trial leads to the page of its local players, and one whose pack is missing says so.
+ * Answers the list of the Trials: a Trial leads to the number of its players, and one whose pack is missing says so.
  * @param action Solved menu action.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
@@ -363,56 +341,8 @@ static int trials_list(const MwuiAction *action) {
         UI_SelectStateGet()->trial.campaign = *campaign; /* the notice names it */
         return trials_tell(UI_TRIAL_NOTICE_PACK);
     }
-    return trials_go(TRIALS_OWNER_SUBMENU, TRIALS_OWNER_LOCAL);
-}
-
-/**
- * Answers the local players of a Trial: a number leads to the page of its humans and bots.
- * @param action Solved menu action.
- * @return MOTECH_OK or a negative MoTechStatus.
- */
-static int trials_local(const MwuiAction *action) {
-    if (trials_leaves(action, HEADCOUNT_ID_BACK)) {
-        return trials_go(TRIALS_OWNER_LOCAL, TRIALS_OWNER_SUBMENU);
-    }
-    if (action->kind != MWUI_ACT_ACTIVATE) {
-        return MOTECH_OK;
-    }
-    TrialsSeats seats;
-    const int read = G_TrialsSeats(&seats);
-    if (read != MOTECH_OK) {
-        return read;
-    }
-    const int humans = Headcount_Chosen(&seats.limits, action);
-    if (humans < 0) {
-        return MOTECH_ERR_NOT_FOUND;
-    }
-    UI_SelectStateGet()->trial.count = Headcount_Start(&seats.limits, humans);
-    return trials_go(TRIALS_OWNER_LOCAL, TRIALS_OWNER_PLAYERS);
-}
-
-/**
- * Answers the humans and the bots of a Trial: two rows turn them, and Start Game leads on.
- * @param action Solved menu action.
- * @return MOTECH_OK or a negative MoTechStatus.
- */
-static int trials_players(const MwuiAction *action) {
-    if (trials_leaves(action, HEADCOUNT_ID_BACK)) {
-        return trials_go(TRIALS_OWNER_PLAYERS, TRIALS_OWNER_LOCAL);
-    }
-    TrialsSeats seats;
-    const int read = G_TrialsSeats(&seats);
-    if (read != MOTECH_OK) {
-        return read;
-    }
-    if (Headcount_Act(&seats.limits, &seats.count, action)) {
-        UI_SelectStateGet()->trial.count = seats.count;
-        return UI_ScreenRefresh(TRIALS_OWNER_PLAYERS);
-    }
-    if (action->kind != MWUI_ACT_ACTIVATE) {
-        return MOTECH_OK;
-    }
-    return action->id == HEADCOUNT_ID_START ? trials_begin(action->seat) : MOTECH_ERR_NOT_FOUND;
+    const int closed = UI_ScreenClose(TRIALS_OWNER_SUBMENU);
+    return closed != MOTECH_OK ? closed : G_PlayerFlowOpen(PLAYER_FLOW_TRIAL);
 }
 
 int G_TrialsList(bool again, TrialsList *list) {
@@ -427,16 +357,15 @@ int G_TrialsList(bool again, TrialsList *list) {
     return status;
 }
 
-int G_TrialsSeats(TrialsSeats *seats) {
-    if (!seats) {
+int G_TrialsSeats(HeadcountChoice *choice) {
+    if (!choice) {
         return MOTECH_ERR_INVALID;
     }
     const TrialsCampaign *campaign = trials_chosen();
     if (campaign == nullptr) {
         return MOTECH_ERR_NOMEM;
     }
-    *seats = (TrialsSeats){.title = campaign->title, .limits = Headcount_TrialLimits(campaign->seats),
-                           .count = trials_count(campaign)};
+    *choice = (HeadcountChoice){.limits = Headcount_TrialLimits(campaign->seats), .count = trials_count(campaign)};
     return MOTECH_OK;
 }
 
@@ -510,10 +439,6 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
         return trials_notice(action);
     case TRIALS_OWNER_QUIT:
         return trials_quit(action);
-    case TRIALS_OWNER_LOCAL:
-        return trials_local(action);
-    case TRIALS_OWNER_PLAYERS:
-        return trials_players(action);
     case BADGES_OWNER:
         return trials_badges(action);
     case UI_SELECT_OWNER_BAG:

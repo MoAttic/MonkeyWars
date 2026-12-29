@@ -233,8 +233,6 @@ static void title_pages(void) {
     Test_Check(focusable_count(open_alone(TITLE_OWNER_BACKDROP)) == 0, "the backdrop has no row");
     walk(TRIALS_OWNER_SUBMENU, false);
     walk(TRIALS_OWNER_NOTICE, false);
-    walk(TRIALS_OWNER_LOCAL, false);
-    walk(TRIALS_OWNER_PLAYERS, false);
 }
 
 static int pieces_of(TrialStage stage, int focus, int *rows) {

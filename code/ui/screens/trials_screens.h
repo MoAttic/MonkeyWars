@@ -3,8 +3,7 @@
  * @module Node ids and the game side reads shared by the trials screens and G_MenuTrialsAction.
  *
  * The mission tree or the map of a run (10, and 15 after the loadouts of two players), Badges (16), the list of the Trials
- * (20020), the Trials notice (20021), the quit question of the tree (20047), the local players of a Trial (20052) and its
- * humans and bots (20045) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ * (20020), the Trials notice (20021) and the quit question of the tree (20047) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 #ifndef TRIALS_SCREENS_H
 #define TRIALS_SCREENS_H
@@ -13,7 +12,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "ui/screens/headcount.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -25,9 +23,7 @@ enum {
     TRIALS_OWNER_OPTIONS = 15,
     TRIALS_OWNER_SUBMENU = 20020,
     TRIALS_OWNER_NOTICE = 20021,
-    TRIALS_OWNER_QUIT = 20047,
-    TRIALS_OWNER_PLAYERS = 20045,
-    TRIALS_OWNER_LOCAL = 20052
+    TRIALS_OWNER_QUIT = 20047
 };
 
 /** Owner id of the cartridge's Badges screen, the page Player Stats opens. */
@@ -55,7 +51,7 @@ constexpr int TRIALS_LEVEL_COUNT = 36;
 /** The seats a trial is played from, and the items of a loadout the console shows. */
 constexpr int TRIALS_FIGHTERS = 2;
 
-/** Node ids. The pages that count the fighters have those of headcount.h. The stages of the mission tree count up from TRIALS_ID_LEVEL_FIRST, the medals from BADGES_ID_MEDAL_FIRST. */
+/** Node ids. The stages of the mission tree count up from TRIALS_ID_LEVEL_FIRST, the medals from BADGES_ID_MEDAL_FIRST. */
 enum {
     TRIALS_ID_BACK = 1,
     TRIALS_ID_OK = 4,
@@ -83,13 +79,6 @@ typedef struct TrialsList {
     int place; /* the entry chosen last, 0 for none yet */
 } TrialsList;
 
-/** Who plays the Trial chosen from the list. */
-typedef struct TrialsSeats {
-    const char *title; /* the Trial in capitals, valid until the list is read again */
-    HeadcountLimits limits;
-    Headcount count;   /* inside the limits */
-} TrialsSeats;
-
 /** The two lines of the Trials notice. */
 typedef struct TrialsNotice {
     const char *head, *body;
@@ -100,19 +89,12 @@ typedef struct TrialsNotice {
  * @param again True to look at the installed packs again, as an opening of the page does.
  * @param list Receives it.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing destination or MOTECH_ERR_NOMEM.
- * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c, as the three below.
+ * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c, as the two below.
  */
 int G_TrialsList(bool again, TrialsList *list);
 
 /** Names an entry of the list in capitals, nullptr past its end. The words stay until the list is read again. */
 const char *G_TrialsListTitle(int place);
-
-/**
- * Reads the Trial chosen last and who plays it.
- * @param seats Receives them.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing destination or MOTECH_ERR_NOMEM.
- */
-int G_TrialsSeats(TrialsSeats *seats);
 
 /** Reads why the notice is up. */
 TrialsNotice G_TrialsNotice(void);

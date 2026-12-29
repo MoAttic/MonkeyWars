@@ -12,6 +12,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_FLOW.H"
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
@@ -374,9 +375,12 @@ static void check_badges(void) {
 }
 
 static void check_match_actions(void) {
-    static const int owners[] = {MATCH_SCREEN_PLAYERS, MATCH_SCREEN_MULTIPLAYER,
-                                 MATCH_SCREEN_QUICKMATCH, MATCH_SCREEN_SETUP,
-                                 MATCH_SCREEN_QUICKMATCH_SETUP};
+    static const struct {
+        int owner;
+        int (*handle)(int owner, const MwuiAction *action);
+    } pages[] = {{MATCH_SCREEN_MULTIPLAYER, G_MenuMatchAction},
+                 {HEADCOUNT_SCREEN_TOTAL, G_MenuPlayerFlowAction},
+                 {HEADCOUNT_SCREEN_SPLIT, G_MenuPlayerFlowAction}};
     static const int ids[] = {INT_MIN, -1, 0, MATCH_ROW_BOT_CONFIG + 1, INT_MAX};
 
     reset();
@@ -384,16 +388,17 @@ static void check_match_actions(void) {
     Test_Check(G_MenuMatchAction(MATCH_SCREEN_SCENARIO, NULL) == MOTECH_ERR_INVALID, "no action");
     MwuiAction action = {.kind = MWUI_ACT_ACTIVATE};
     for (size_t i = 0; i < HOSTILE; i++) {
-        Test_Check(G_MenuMatchAction(k_hostile[i], &action) == MOTECH_ERR_NOT_FOUND,
+        Test_Check(G_MenuMatchAction(k_hostile[i], &action) == MOTECH_ERR_NOT_FOUND &&
+                       G_MenuPlayerFlowAction(k_hostile[i], &action) == MOTECH_ERR_NOT_FOUND,
                    "no such screen");
     }
-    for (size_t o = 0; o < sizeof owners / sizeof owners[0]; o++) {
+    for (size_t o = 0; o < sizeof pages / sizeof pages[0]; o++) {
         for (size_t i = 0; i < sizeof ids / sizeof ids[0]; i++) {
             action = (MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = ids[i]};
-            Test_Check(G_MenuMatchAction(owners[o], &action) == MOTECH_ERR_NOT_FOUND,
+            Test_Check(pages[o].handle(pages[o].owner, &action) == MOTECH_ERR_NOT_FOUND,
                        "no such row");
             action.kind = MWUI_ACT_ADJUST;
-            Test_Check(G_MenuMatchAction(owners[o], &action) == MOTECH_OK,
+            Test_Check(pages[o].handle(pages[o].owner, &action) == MOTECH_OK,
                        "a screen with no sliders ignores a turn");
         }
     }

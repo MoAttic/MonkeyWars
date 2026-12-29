@@ -1,23 +1,31 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The humans and bots of a match: the turns of both rows over every count of several limits, the edges by name, the count a
- * number of local players opens on, and the rows and words of both pages. */
+/* Who plays a match: the turns of both rows over every count of several limits, the edges by name, the way a number of fighters is
+ * shared out, and the rows, the words and the places of Screen 1 and Screen 2 as they were approved. */
 #include <stdio.h>
 #include <string.h>
 
 #include "input/in_players.h"
+#include "motech/status.h"
 #include "qcommon/com_seat.h"
 #include "test_check.h"
 #include "test_text.h"
+#include "ui/archive_art.h"
+#include "ui/mwui_theme.h"
 #include "ui/screens/headcount.h"
-#include "ui/screens/rom_text.h"
+#include "ui/ui_screen.h"
 
-/** The limits of the first design, eight fighters at most, whose example is three humans and five bots. */
-static const HeadcountLimits k_eight = {.max_humans = 8, .max_bots = 8, .min_total = 2, .max_total = 8, .fill = 4};
-/** Two seats that are always both taken. */
-static const HeadcountLimits k_pair = {.min_humans = 1, .max_humans = 2, .max_bots = 1, .min_total = 2, .max_total = 2, .fill = 2};
+/** Eight fighters at most. */
+static const HeadcountLimits k_eight = {.max_humans = 8, .max_bots = 8, .min_total = 2, .max_total = 8};
+/** More fighters than bots have places, so some humans are always there. */
+static const HeadcountLimits k_few_bots = {.min_humans = 1, .max_humans = 6, .max_bots = 2, .min_total = 1, .max_total = 8};
 
-static int absolute(int value) {
-    return value < 0 ? -value : value;
+/** The two screens as they register. */
+static UI_ScreenDef s_total, s_split;
+
+int UI_ScreenRegister(const UI_ScreenDef *def) {
+    Test_Check(def->owner == HEADCOUNT_SCREEN_TOTAL || def->owner == HEADCOUNT_SCREEN_SPLIT, "no third screen registers");
+    *(def->owner == HEADCOUNT_SCREEN_TOTAL ? &s_total : &s_split) = *def;
+    return MOTECH_OK;
 }
 
 /** Turns a row and checks what it leaves. */
@@ -29,29 +37,19 @@ static void turns(const HeadcountLimits *limits, Headcount from, HeadcountRow ro
                       count.humans, count.bots, to.humans, to.bots);
     }
     Test_Check(count.humans == to.humans && count.bots == to.bots, "the turn leaves the count");
-    Test_Check(changed == (from.humans != to.humans || from.bots != to.bots), "and tells whether it changed it");
+    Test_Check(changed == (from.humans != to.humans), "and tells whether it changed it");
 }
 
-/** Checks one turn of one count: inside the limits, one step of its own row, and the other row moved no further than it had to. */
+/** Checks one turn of one count: as many fighters as before, inside the limits, and one step of its row unless it wraps. */
 static void check_turn(const HeadcountLimits *limits, Headcount from, HeadcountRow row, int delta) {
     Headcount next = from;
     const bool changed = Headcount_Turn(limits, &next, row, delta);
+    const int own = row == HEADCOUNT_HUMANS ? next.humans - from.humans : next.bots - from.bots;
     Test_Check(Headcount_Fits(limits, next), "a turn never leaves the limits");
-    if (!changed) {
-        Test_Check(next.humans == from.humans && next.bots == from.bots, "a turn with no room changes nothing");
-        return;
-    }
-    const bool humans = row == HEADCOUNT_HUMANS;
-    const int own = humans ? next.humans - from.humans : next.bots - from.bots;
-    const int other = humans ? next.bots - from.bots : next.humans - from.humans;
-    const int kept = from.humans + from.bots + own;
-    if (delta != 0) {
-        Test_Check(own == (delta > 0 ? 1 : -1), "a row turns by one, whatever the step");
-        Test_Check(other == 0 || other == -own, "the other row gives or takes one at most");
-    }
-    Test_Check((other == 0) == (kept >= limits->min_total && kept <= limits->max_total), "it moves only when the sum would leave");
-    Test_Check(other == 0 || next.humans + next.bots == (kept > limits->max_total ? limits->max_total : limits->min_total),
-               "and stops at the limit it met");
+    Test_Check(next.humans + next.bots == from.humans + from.bots, "and never changes how many play");
+    Test_Check(changed == (own != 0), "a turn with no room changes nothing");
+    Test_Check(!changed || delta == 0 || own == (delta > 0 ? 1 : -1), "a row turns by one, whatever the step");
+    Test_Check(changed || delta != 0 || !Headcount_Turns(limits, from), "an accept always turns a row that can");
 }
 
 /** Every count of the limits, both rows, up, down and accept. */
@@ -74,92 +72,55 @@ static void check_every_turn(const HeadcountLimits *limits) {
     Test_Check(counts > 0, "the limits allow a count");
 }
 
-/** Walks one row from one end to the other and back: every value comes up and the ends hold. */
-static void check_walk(const HeadcountLimits *limits, HeadcountRow row) {
-    const bool humans = row == HEADCOUNT_HUMANS;
-    const int low = humans ? limits->min_humans : 0;
-    const int high = humans ? limits->max_humans : limits->max_bots;
-    Headcount count = Headcount_Start(limits, limits->max_humans);
-    for (int i = 0; i <= high; i++) {
-        (void)Headcount_Turn(limits, &count, row, -1);
+/** Every number of fighters is shared out inside the limits, and HUMANS walks through every way to do it. */
+static void check_every_split(const HeadcountLimits *limits) {
+    for (int total = limits->min_total; total <= limits->max_total; total++) {
+        for (int wanted = -3; wanted <= limits->max_total + 3; wanted++) {
+            const Headcount count = Headcount_Split(limits, total, wanted);
+            Test_Check(Headcount_Fits(limits, count) && count.humans + count.bots == total, "a number is shared out whole");
+        }
+        Headcount count = Headcount_Split(limits, total, 0);
+        const Headcount most = Headcount_Split(limits, total, limits->max_total);
+        Test_Check(Headcount_Turns(limits, count) == (count.humans != most.humans), "a row turns when there are two ways");
+        while (count.humans < most.humans) {
+            const int before = count.humans;
+            Test_Check(Headcount_Turn(limits, &count, HEADCOUNT_HUMANS, 1) && count.humans == before + 1, "each value comes up");
+        }
+        Test_Check(!Headcount_Turn(limits, &count, HEADCOUNT_HUMANS, 1) && !Headcount_Turn(limits, &count, HEADCOUNT_BOTS, -1),
+                   "the most humans hold");
     }
-    Test_Check((humans ? count.humans : count.bots) == low, "a row turns down to its least");
-    for (int value = low + 1; value <= high; value++) {
-        Test_Check(Headcount_Turn(limits, &count, row, 1) && (humans ? count.humans : count.bots) == value, "each value comes up");
+    static const int outside[] = {-7, 0, 40, 400};
+    for (size_t i = 0; i < sizeof outside / sizeof outside[0]; i++) {
+        Test_Check(Headcount_Fits(limits, Headcount_Split(limits, outside[i], 1)), "a number outside the page still gives a match");
     }
-    Test_Check(!Headcount_Turn(limits, &count, row, 1), "the most holds");
-    Test_Check(Headcount_Turn(limits, &count, row, 0) && (humans ? count.humans : count.bots) == low, "an accept wraps to the least");
 }
 
 static void check_named_edges(void) {
-    /* Eight fighters at most. */
-    turns(&k_eight, (Headcount){3, 5}, HEADCOUNT_HUMANS, 1, (Headcount){4, 4});
-    turns(&k_eight, (Headcount){4, 4}, HEADCOUNT_BOTS, 1, (Headcount){3, 5});
-    turns(&k_eight, (Headcount){0, 8}, HEADCOUNT_HUMANS, 1, (Headcount){1, 7});
-    turns(&k_eight, (Headcount){8, 0}, HEADCOUNT_BOTS, 1, (Headcount){7, 1});
-    turns(&k_eight, (Headcount){3, 5}, HEADCOUNT_HUMANS, -1, (Headcount){2, 5});
-
-    /* Quickmatch and Match Setup: sixteen at most and two at least. */
+    /* Quickmatch and Create Match: sixteen at most and two at least. */
     const HeadcountLimits match = Headcount_MatchLimits();
     Test_Check(match.min_humans == 0 && match.max_humans == 8 && match.max_bots == 16 && match.min_total == 2 &&
                    match.max_total == 16,
                "a match has 0 to 8 humans and 0 to 16 bots, 2 to 16 together");
-    turns(&match, (Headcount){3, 5}, HEADCOUNT_HUMANS, 1, (Headcount){4, 5});
-    turns(&match, (Headcount){3, 13}, HEADCOUNT_HUMANS, 1, (Headcount){4, 12});
-    turns(&match, (Headcount){8, 8}, HEADCOUNT_BOTS, 1, (Headcount){7, 9});
-    turns(&match, (Headcount){0, 16}, HEADCOUNT_HUMANS, 1, (Headcount){1, 15});
-    turns(&match, (Headcount){1, 15}, HEADCOUNT_BOTS, 1, (Headcount){0, 16});
-    turns(&match, (Headcount){0, 16}, HEADCOUNT_BOTS, 1, (Headcount){0, 16});
+    turns(&match, (Headcount){2, 6}, HEADCOUNT_HUMANS, 1, (Headcount){3, 5});
+    turns(&match, (Headcount){2, 6}, HEADCOUNT_BOTS, 1, (Headcount){1, 7});
+    turns(&match, (Headcount){2, 6}, HEADCOUNT_BOTS, -1, (Headcount){3, 5});
+    turns(&match, (Headcount){0, 8}, HEADCOUNT_HUMANS, -1, (Headcount){0, 8});
+    turns(&match, (Headcount){0, 8}, HEADCOUNT_BOTS, 1, (Headcount){0, 8});
     turns(&match, (Headcount){8, 0}, HEADCOUNT_HUMANS, 1, (Headcount){8, 0});
-    turns(&match, (Headcount){1, 1}, HEADCOUNT_HUMANS, -1, (Headcount){0, 2});
-    turns(&match, (Headcount){1, 1}, HEADCOUNT_BOTS, -1, (Headcount){2, 0});
-    turns(&match, (Headcount){2, 0}, HEADCOUNT_HUMANS, -1, (Headcount){1, 1});
-    turns(&match, (Headcount){0, 2}, HEADCOUNT_BOTS, -1, (Headcount){1, 1});
-    turns(&match, (Headcount){0, 2}, HEADCOUNT_HUMANS, -1, (Headcount){0, 2});
-    turns(&match, (Headcount){8, 0}, HEADCOUNT_HUMANS, 0, (Headcount){0, 2});
-    turns(&match, (Headcount){0, 16}, HEADCOUNT_BOTS, 0, (Headcount){2, 0});
+    turns(&match, (Headcount){8, 0}, HEADCOUNT_HUMANS, 0, (Headcount){0, 8});
+    turns(&match, (Headcount){0, 8}, HEADCOUNT_BOTS, 0, (Headcount){8, 0});
+    turns(&match, (Headcount){8, 8}, HEADCOUNT_HUMANS, 1, (Headcount){8, 8});
+    turns(&match, (Headcount){8, 8}, HEADCOUNT_BOTS, -1, (Headcount){8, 8});
+    turns(&match, (Headcount){0, 16}, HEADCOUNT_HUMANS, 1, (Headcount){1, 15});
+    turns(&match, (Headcount){1, 1}, HEADCOUNT_HUMANS, 1, (Headcount){2, 0});
 
     /* A Trial: one or two, and never without a human. */
-    const HeadcountLimits trial = Headcount_TrialLimits(2);
-    turns(&trial, (Headcount){1, 0}, HEADCOUNT_BOTS, 1, (Headcount){1, 1});
+    const HeadcountLimits trial = Headcount_TrialLimits(2), alone = Headcount_TrialLimits(1);
     turns(&trial, (Headcount){1, 1}, HEADCOUNT_HUMANS, 1, (Headcount){2, 0});
+    turns(&trial, (Headcount){1, 1}, HEADCOUNT_HUMANS, -1, (Headcount){1, 1});
     turns(&trial, (Headcount){2, 0}, HEADCOUNT_BOTS, 1, (Headcount){1, 1});
-    turns(&trial, (Headcount){1, 1}, HEADCOUNT_BOTS, 1, (Headcount){1, 1});
-    turns(&trial, (Headcount){1, 0}, HEADCOUNT_HUMANS, -1, (Headcount){1, 0});
-    turns(&trial, (Headcount){2, 0}, HEADCOUNT_HUMANS, -1, (Headcount){1, 0});
-    turns(&trial, (Headcount){2, 0}, HEADCOUNT_HUMANS, 1, (Headcount){2, 0});
-    const HeadcountLimits alone = Headcount_TrialLimits(1);
-    turns(&alone, (Headcount){1, 0}, HEADCOUNT_HUMANS, 1, (Headcount){1, 0});
-    turns(&alone, (Headcount){1, 0}, HEADCOUNT_BOTS, 1, (Headcount){1, 0});
-
-    /* Two seats that are always taken trade one for the other. */
-    turns(&k_pair, (Headcount){1, 1}, HEADCOUNT_HUMANS, 1, (Headcount){2, 0});
-    turns(&k_pair, (Headcount){2, 0}, HEADCOUNT_HUMANS, -1, (Headcount){1, 1});
-    turns(&k_pair, (Headcount){1, 1}, HEADCOUNT_BOTS, -1, (Headcount){2, 0});
-    turns(&k_pair, (Headcount){1, 1}, HEADCOUNT_HUMANS, -1, (Headcount){1, 1});
-
-    /* A turn the other row has no room for is none. */
-    const HeadcountLimits tight = {.min_humans = 2, .max_humans = 2, .max_bots = 4, .min_total = 2, .max_total = 4, .fill = 2};
-    turns(&tight, (Headcount){2, 2}, HEADCOUNT_BOTS, 1, (Headcount){2, 2});
-}
-
-static void check_starts(void) {
-    const HeadcountLimits match = Headcount_MatchLimits();
-    static const int bots[HEADCOUNT_LOCAL_MAX + 1] = {4, 3, 2, 1, 0, 0, 0, 0, 0};
-    for (int humans = 0; humans <= HEADCOUNT_LOCAL_MAX; humans++) {
-        const Headcount count = Headcount_Start(&match, humans);
-        Test_Check(count.humans == humans && count.bots == bots[humans] && Headcount_Fits(&match, count),
-                   "bots fill a match up to four fighters");
-    }
-    static const int outside[] = {-7, 9, 400};
-    for (size_t i = 0; i < sizeof outside / sizeof outside[0]; i++) {
-        Test_Check(Headcount_Fits(&match, Headcount_Start(&match, outside[i])), "a number outside the page still gives a match");
-    }
-    const HeadcountLimits trial = Headcount_TrialLimits(2);
-    for (int humans = 1; humans <= 2; humans++) {
-        const Headcount count = Headcount_Start(&trial, humans);
-        Test_Check(count.humans == humans && count.bots == 0, "a Trial starts with no bot");
-    }
+    turns(&trial, (Headcount){1, 0}, HEADCOUNT_BOTS, 1, (Headcount){1, 0});
+    turns(&alone, (Headcount){1, 0}, HEADCOUNT_HUMANS, 0, (Headcount){1, 0});
     Test_Check(!Headcount_Fits(&match, (Headcount){0, 0}) && !Headcount_Fits(&match, (Headcount){1, 0}) &&
                    !Headcount_Fits(&match, (Headcount){8, 9}) && !Headcount_Fits(&match, (Headcount){9, 0}) &&
                    !Headcount_Fits(&match, (Headcount){-1, 4}) && !Headcount_Fits(&match, (Headcount){4, -1}) &&
@@ -167,91 +128,174 @@ static void check_starts(void) {
                "a count past a limit does not fit");
 }
 
-/** The words of a node: its own after the literal mark, else those of its key. */
-static const char *words(const MwuiNode *node, Headcount count) {
-    return node->text_key[0] == MWUI_LITERAL_PREFIX ? node->text_key + 1 : Headcount_Text(count, node->text_key);
+/* ---- the screens ------------------------------------------------------------------------------------------------- */
+
+static MwuiBox s_boxes[64];
+static int s_box_count;
+
+/** Builds a screen and solves it in a 1920 by 1080 window. */
+static void show(const UI_ScreenDef *def, int *focus) {
+    const MwuiRect window = {0.0f, 0.0f, 1920.0f, 1080.0f};
+    const MwuiNode *root = def->build(def->state, focus);
+    Test_Check(root && root->kind == MWUI_PAGE && root->square, "the screen stands on the steel page");
+    s_box_count = mwui_layout(root, mwui_theme_shared(), window, 4.5f, s_boxes, sizeof s_boxes / sizeof s_boxes[0]);
+    Test_Check(s_box_count > 0, "and solves");
 }
 
-static void check_local_page(const HeadcountLimits *limits) {
-    int focus = 0;
-    const MwuiNode *root = Headcount_LocalPage(limits, &focus);
-    const int numbers = limits->max_humans - limits->min_humans + 1;
-    Test_Check(root->child_count == numbers + 2 && focus == HEADCOUNT_ID_LOCAL + 1, "a heading, the numbers and Go Back, on one player");
-    Test_Check(root->children[0].kind == MWUI_LABEL && strcmp(words(&root->children[0], (Headcount){0}), "LOCAL PLAYERS") == 0,
-               "the page says what it asks for");
-    for (int i = 0; i < numbers; i++) {
-        const MwuiNode *row = &root->children[1 + i];
-        const int humans = limits->min_humans + i;
-        char number[12];
-        Test_Text(number, sizeof number, "%d", humans);
-        const MwuiAction press = {.kind = MWUI_ACT_ACTIVATE, .id = row->id};
-        const MwuiAction hover = {.kind = MWUI_ACT_FOCUS, .id = row->id};
-        Test_Check(row->kind == MWUI_BUTTON && strcmp(words(row, (Headcount){0}), number) == 0, "a row is its number");
-        Test_Check(Headcount_Chosen(limits, &press) == humans && Headcount_Chosen(limits, &hover) == -1, "and a press chooses it");
-    }
-    Test_Check(root->children[numbers + 1].id == HEADCOUNT_ID_BACK &&
-                   strcmp(words(&root->children[numbers + 1], (Headcount){0}), RomText(ROM_TEXT_GO_BACK)) == 0,
-               "Go Back is last");
-    const int strangers[] = {HEADCOUNT_ID_BACK, HEADCOUNT_ID_LOCAL + limits->max_humans + 1, HEADCOUNT_ID_LOCAL + limits->min_humans - 1};
-    for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++) {
-        const MwuiAction press = {.kind = MWUI_ACT_ACTIVATE, .id = strangers[i]};
-        Test_Check(Headcount_Chosen(limits, &press) == -1, "no other row is a number");
-    }
-    focus = HEADCOUNT_ID_BACK;
-    (void)Headcount_LocalPage(limits, &focus);
-    Test_Check(focus == HEADCOUNT_ID_BACK, "a rebuild keeps the row under the cursor");
-    focus = HEADCOUNT_ID_LOCAL + limits->max_humans + 1;
-    (void)Headcount_LocalPage(limits, &focus);
-    Test_Check(focus == HEADCOUNT_ID_LOCAL + 1, "a row the page does not hold gives the first cursor");
-}
-
-static const MwuiNode *row_of(const MwuiNode *root, int id) {
-    for (int i = 0; i < root->child_count; i++) {
-        if (root->children[i].id == id) {
-            return &root->children[i];
+/** Finds the row with an id, or nullptr. */
+static const MwuiBox *row_of(int id) {
+    for (int i = 0; i < s_box_count; i++) {
+        if (s_boxes[i].node->id == id && (s_boxes[i].node->kind == MWUI_BUTTON || s_boxes[i].node->kind == MWUI_CHOICE)) {
+            return &s_boxes[i];
         }
     }
     return nullptr;
 }
 
-static void check_setup_page(void) {
-    for (int humans = 0; humans <= HEADCOUNT_LOCAL_MAX; humans++) {
-        const Headcount count = {humans, COM_SEAT_MAX - humans};
-        const bool seated = humans <= IN_PLAYERS;
-        int focus = 0;
-        const MwuiNode *root = Headcount_SetupPage(nullptr, count, &focus);
-        const MwuiNode *people = row_of(root, HEADCOUNT_ID_HUMANS), *bots = row_of(root, HEADCOUNT_ID_BOTS);
-        char number[12];
-        Test_Check(root->child_count == (seated ? 4 : 5) && people == &root->children[0] && bots == &root->children[1],
-                   "HUMANS and BOTS are one row each");
-        Test_Check(strcmp(words(people, count), "HUMANS") == 0 && strcmp(words(bots, count), "BOTS") == 0, "with their words");
-        Test_Text(number, sizeof number, "%d", count.humans);
-        Test_Check(strcmp(Headcount_Text(count, people->value_key), number) == 0, "HUMANS shows the humans");
-        Test_Text(number, sizeof number, "%d", count.bots);
-        Test_Check(strcmp(Headcount_Text(count, bots->value_key), number) == 0, "BOTS shows the bots");
-        Test_Check(Headcount_Seated(count) == seated && row_of(root, HEADCOUNT_ID_START)->disabled == !seated &&
-                       focus == (seated ? HEADCOUNT_ID_START : HEADCOUNT_ID_HUMANS),
-                   "the page opens on Start Game, which is dim for more humans than pads");
-        if (!seated) {
-            Test_Check(root->children[2].kind == MWUI_LABEL && strstr(words(&root->children[2], count), "CONTROLLERS AT MOST"),
-                       "and a line says why");
+/** Finds the line that reads these words, or nullptr. */
+static const MwuiBox *line_of(const char *words) {
+    for (int i = 0; i < s_box_count; i++) {
+        const MwuiNode *node = s_boxes[i].node;
+        if (node->kind == MWUI_LABEL && node->text_key[0] == MWUI_LITERAL_PREFIX && strcmp(node->text_key + 1, words) == 0) {
+            return &s_boxes[i];
         }
     }
-    int focus = HEADCOUNT_ID_BOTS;
-    const MwuiNode *root = Headcount_SetupPage("trials.chosen", (Headcount){1, 1}, &focus);
-    Test_Check(root->child_count == 5 && strcmp(root->children[0].text_key, "trials.chosen") == 0 && focus == HEADCOUNT_ID_BOTS,
-               "a title stands above the rows and a rebuild keeps the cursor");
-    focus = HEADCOUNT_ID_START;
-    (void)Headcount_SetupPage(nullptr, (Headcount){IN_PLAYERS + 1, 0}, &focus);
-    Test_Check(focus == HEADCOUNT_ID_HUMANS, "a cursor on a Start Game that went dim goes to the humans");
-    static const char *const keys[] = {"headcount.local", "headcount.humans", "headcount.bots", "headcount.pads", "headcount.start",
-                                       "headcount.back"};
-    for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
-        const char *said = Headcount_Text((Headcount){0}, keys[i]);
-        Test_Check(said && said[0] != '\0' && !strstr(said, "SEAT"), "every line has words, and none of them is a word of the code");
+    return nullptr;
+}
+
+/** Tells whether the middle of a box is at a place of the 1280 by 720 picture that was approved. */
+static bool stands_at(const MwuiBox *box, float x, float y) {
+    if (!box) {
+        return false;
     }
-    Test_Check(Headcount_Text((Headcount){0}, "headcount.nothing") == nullptr && Headcount_Text((Headcount){0}, "") == nullptr,
-               "a stranger has no words");
+    const float at_x = (box->rect.x0 + box->rect.x1) / 3.0f, at_y = (box->rect.y0 + box->rect.y1) / 3.0f;
+    return at_x > x - 6.0f && at_x < x + 6.0f && at_y > y - 6.0f && at_y < y + 6.0f;
+}
+
+/** Counts the pictures of an arrow. */
+static int arrows(const char *key, int alpha) {
+    int found = 0;
+    for (int i = 0; i < s_box_count; i++) {
+        const MwuiNode *node = s_boxes[i].node;
+        found += node->kind == MWUI_IMAGE && strcmp(node->text_key, key) == 0 && node->alpha == alpha;
+    }
+    return found;
+}
+
+/** Screen 1 of a mode walks from its first number to its last with the cursor, and the next number is always in sight. */
+static void check_total_screen(const HeadcountLimits *limits) {
+    const int first = limits->min_total, last = limits->max_total;
+    *Headcount_Choice() = (HeadcountChoice){.limits = *limits, .count = Headcount_Split(limits, last, 0)};
+    int focus = 0;
+    show(&s_total, &focus);
+    Test_Check(focus == HEADCOUNT_ID_TOTAL + last, "an open starts on the number played last");
+    Headcount_Choice()->count = Headcount_Split(limits, first, 0);
+    focus = 0;
+    show(&s_total, &focus);
+    Test_Check(focus == HEADCOUNT_ID_TOTAL + first && stands_at(line_of("HOW MANY PLAYERS"), 640.0f, 171.0f) &&
+                   stands_at(line_of("BACK"), 640.0f, 603.0f) && row_of(HEADCOUNT_ID_BACK),
+               "the heading and BACK stand where they were approved");
+    for (int total = first; total <= last; total++) {
+        char words[24];
+        const MwuiAction press = {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_TOTAL + total};
+        const MwuiAction hover = {.kind = MWUI_ACT_FOCUS, .id = HEADCOUNT_ID_TOTAL + total};
+        focus = HEADCOUNT_ID_TOTAL + total;
+        show(&s_total, &focus);
+        Test_Text(words, sizeof words, "%d PLAYER%s", total, total == 1 ? "" : "S");
+        const MwuiBox *line = line_of(words);
+        Test_Check(focus == HEADCOUNT_ID_TOTAL + total && row_of(focus) && line && line->node->id == focus, "the row under the cursor shows");
+        Test_Check(total == first || row_of(HEADCOUNT_ID_TOTAL + total - 1), "and the one before it");
+        Test_Check(total == last || row_of(HEADCOUNT_ID_TOTAL + total + 1), "and the one after it");
+        Test_Check(Headcount_Chosen(limits, &press) == total && Headcount_Chosen(limits, &hover) == -1, "and a press chooses it");
+        const int shown = last - first + 1 < HEADCOUNT_ROWS_SHOWN ? last - first + 1 : HEADCOUNT_ROWS_SHOWN;
+        int rows = 0;
+        for (int i = 0; i < s_box_count; i++) {
+            rows += s_boxes[i].node->kind == MWUI_BUTTON && s_boxes[i].node->id != HEADCOUNT_ID_BACK;
+        }
+        Test_Check(rows == shown, "four rows show at once, or all of them");
+        const bool above = !row_of(HEADCOUNT_ID_TOTAL + first), below = !row_of(HEADCOUNT_ID_TOTAL + last);
+        const int bright = arrows(UI_ART_ARROWS_UPRIGHT, 200), dim = arrows(UI_ART_ARROWS_UPRIGHT, 100);
+        Test_Check(shown < last - first + 1 ? bright == above + below && bright + dim == 2 : bright + dim == 0,
+                   "an arrow is bright where the list goes on, and a list that fits has none");
+    }
+    const MwuiBox *under = line_of("BACK");
+    focus = HEADCOUNT_ID_BACK;
+    show(&s_total, &focus);
+    Test_Check(under && focus == HEADCOUNT_ID_BACK && row_of(HEADCOUNT_ID_TOTAL + last), "BACK leaves the list where it is");
+    const int strangers[] = {HEADCOUNT_ID_TOTAL + first - 1, HEADCOUNT_ID_TOTAL + last + 1, HEADCOUNT_ID_CONTINUE, 9999, -5};
+    for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++) {
+        const MwuiAction press = {.kind = MWUI_ACT_ACTIVATE, .id = strangers[i]};
+        focus = strangers[i];
+        show(&s_total, &focus);
+        Test_Check(focus == HEADCOUNT_ID_TOTAL + first && Headcount_Chosen(limits, &press) == -1, "a row the page lacks is none");
+    }
+}
+
+/** The list of a match opens as it was approved: four rows, the first at the top. */
+static void check_total_places(void) {
+    *Headcount_Choice() = (HeadcountChoice){.limits = Headcount_MatchLimits(), .count = {1, 1}};
+    int focus = 0;
+    show(&s_total, &focus);
+    Test_Check(stands_at(line_of("2 PLAYERS"), 640.0f, 293.0f) && stands_at(line_of("5 PLAYERS"), 640.0f, 435.0f) &&
+                   !line_of("6 PLAYERS") && !line_of("1 PLAYER"),
+               "the four rows stand where they were approved");
+}
+
+static void check_split_screen(void) {
+    const HeadcountLimits match = Headcount_MatchLimits();
+    for (int humans = 0; humans <= HEADCOUNT_LOCAL_MAX; humans++) {
+        const bool seated = humans <= IN_PLAYERS;
+        *Headcount_Choice() = (HeadcountChoice){.limits = match, .count = {humans, COM_SEAT_MAX - humans}};
+        int focus = 0;
+        show(&s_split, &focus);
+        char number[12];
+        Test_Text(number, sizeof number, "%d", humans);
+        const MwuiBox *value = line_of(number);
+        Test_Check(focus == HEADCOUNT_ID_HUMANS && value && line_of("PLAYERS AND BOTS"), "the screen opens on HUMANS");
+        Test_Text(number, sizeof number, "%d", COM_SEAT_MAX - humans);
+        Test_Check(line_of(number), "and shows both counts");
+        Test_Check(Headcount_Seated(Headcount_Choice()->count) == seated && row_of(HEADCOUNT_ID_CONTINUE)->node->disabled == !seated &&
+                       (line_of("4 CONTROLLERS AT MOST") != nullptr) == !seated,
+                   "CONTINUE is dim for more humans than pads, and a line says why");
+        focus = HEADCOUNT_ID_CONTINUE;
+        show(&s_split, &focus);
+        Test_Check(focus == (seated ? HEADCOUNT_ID_CONTINUE : HEADCOUNT_ID_HUMANS), "a dim CONTINUE takes no cursor");
+        focus = HEADCOUNT_ID_BOTS;
+        show(&s_split, &focus);
+        Test_Check(focus == HEADCOUNT_ID_BOTS, "a rebuild keeps the cursor");
+    }
+
+    /* The picture that was approved: two humans and six bots. */
+    Headcount_Choice()->count = (Headcount){2, 6};
+    int focus = 0;
+    show(&s_split, &focus);
+    Test_Check(stands_at(line_of("PLAYERS AND BOTS"), 640.0f, 171.0f) && stands_at(line_of("2"), 785.0f, 318.0f) &&
+                   stands_at(line_of("6"), 785.0f, 365.0f) && stands_at(line_of("BACK"), 513.0f, 603.0f) &&
+                   stands_at(line_of("CONTINUE"), 752.0f, 603.0f) && arrows(UI_ART_ARROW_LEFT, 100) == 2 &&
+                   arrows(UI_ART_ARROW_RIGHT, 100) == 2,
+               "every line stands where it was approved, with an arrow on each side of a value");
+    const int way[] = {HEADCOUNT_ID_BOTS, HEADCOUNT_ID_CONTINUE};
+    for (size_t i = 0; i < sizeof way / sizeof way[0]; i++) {
+        focus = mwui_focus_step(s_boxes, s_box_count, focus, MWUI_DIR_DOWN);
+        Test_Check(focus == way[i], "down leads over BOTS to CONTINUE");
+    }
+    focus = mwui_focus_step(s_boxes, s_box_count, focus, MWUI_DIR_LEFT);
+    Test_Check(focus == HEADCOUNT_ID_BACK && mwui_focus_step(s_boxes, s_box_count, focus, MWUI_DIR_UP) == HEADCOUNT_ID_BOTS &&
+                   mwui_focus_step(s_boxes, s_box_count, focus, MWUI_DIR_RIGHT) == HEADCOUNT_ID_CONTINUE,
+               "BACK stands left of it");
+
+    /* One player of a Trial can be nothing but a human, so the rows only tell it. */
+    *Headcount_Choice() = (HeadcountChoice){.limits = Headcount_TrialLimits(2), .count = {1, 0}};
+    focus = 0;
+    show(&s_split, &focus);
+    Test_Check(focus == HEADCOUNT_ID_CONTINUE && row_of(HEADCOUNT_ID_HUMANS)->node->disabled && row_of(HEADCOUNT_ID_BOTS)->node->disabled &&
+                   arrows(UI_ART_ARROW_LEFT, 100) == 0 && line_of("HUMANS") && line_of("BOTS"),
+               "with one way to share the players out the cursor is on CONTINUE");
+    Headcount_Choice()->count = (Headcount){3, 9};
+    Test_Check(s_split.build(s_split.state, &focus) == nullptr, "a count outside its limits is refused");
+    Headcount_Choice()->limits = (HeadcountLimits){.max_total = -4};
+    Test_Check(s_total.build(s_total.state, &focus) == nullptr, "and so are limits with no number");
+    Test_Check(s_split.text(s_split.state, "headcount") == nullptr, "no word of the screens has a key");
 }
 
 static void check_actions(void) {
@@ -261,29 +305,31 @@ static void check_actions(void) {
     const MwuiAction down = {.kind = MWUI_ACT_ADJUST, .id = HEADCOUNT_ID_BOTS, .delta = -1};
     const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_BOTS};
     const MwuiAction hover = {.kind = MWUI_ACT_FOCUS, .id = HEADCOUNT_ID_BOTS};
-    const MwuiAction start = {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_START};
-    Test_Check(Headcount_Act(&limits, &count, &up) && count.humans == 4 && count.bots == 12, "right turns HUMANS up and BOTS gives way");
-    Test_Check(Headcount_Act(&limits, &count, &down) && count.humans == 4 && count.bots == 11, "left turns BOTS down");
+    const MwuiAction go = {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_CONTINUE};
+    Test_Check(Headcount_Act(&limits, &count, &up) && count.humans == 4 && count.bots == 12, "right turns HUMANS up and BOTS down");
+    Test_Check(Headcount_Act(&limits, &count, &down) && count.humans == 5 && count.bots == 11, "left turns BOTS down and HUMANS up");
     Test_Check(Headcount_Act(&limits, &count, &accept) && count.humans == 4 && count.bots == 12, "an accept turns up");
-    Test_Check(!Headcount_Act(&limits, &count, &hover) && !Headcount_Act(&limits, &count, &start) && absolute(count.bots) == 12,
-               "a hover and Start Game turn nothing");
+    Test_Check(!Headcount_Act(&limits, &count, &hover) && !Headcount_Act(&limits, &count, &go) && count.bots == 12,
+               "a hover and CONTINUE turn nothing");
 }
 
 int main(void) {
-    const HeadcountLimits modes[] = {Headcount_MatchLimits(), Headcount_TrialLimits(1), Headcount_TrialLimits(2), k_eight, k_pair};
+    const HeadcountLimits modes[] = {Headcount_MatchLimits(), Headcount_TrialLimits(1), Headcount_TrialLimits(2), k_eight, k_few_bots};
+    const HeadcountChoice *fresh = Headcount_Choice();
+    Test_Check(fresh->count.humans == 1 && fresh->count.bots == 3 && Headcount_Fits(&fresh->limits, fresh->count),
+               "a fresh match has one human and three bots");
     for (size_t i = 0; i < sizeof modes / sizeof modes[0]; i++) {
         check_every_turn(&modes[i]);
+        check_every_split(&modes[i]);
     }
-    check_walk(&modes[0], HEADCOUNT_HUMANS);
-    check_walk(&modes[0], HEADCOUNT_BOTS);
-    check_walk(&k_eight, HEADCOUNT_HUMANS);
-    check_walk(&k_eight, HEADCOUNT_BOTS);
     check_named_edges();
-    check_starts();
-    check_local_page(&modes[0]);
-    check_local_page(&modes[1]);
-    check_local_page(&modes[2]);
-    check_setup_page();
+    UI_ScreensHeadcount();
+    Test_Check(s_total.build && s_split.build, "both screens register");
+    for (size_t i = 0; i < sizeof modes / sizeof modes[0]; i++) {
+        check_total_screen(&modes[i]);
+    }
+    check_total_places();
+    check_split_screen();
     check_actions();
     return 0;
 }

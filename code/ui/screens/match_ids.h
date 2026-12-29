@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Screen owners, row ids and shared state of the scenario, arena, multiplayer and quickmatch setup screens.
+ * @module Screen owners, row ids and shared state of the scenario, arena, match options and multiplayer screens.
  */
 #ifndef UI_SCREENS_MATCH_IDS_H
 #define UI_SCREENS_MATCH_IDS_H
@@ -20,15 +20,11 @@ extern "C" {
 enum {
     MATCH_SCREEN_SCENARIO = 20,
     MATCH_SCREEN_OPTIONS = 21,
-    MATCH_SCREEN_PLAYERS = 26,
     MATCH_SCREEN_MULTIPLAYER = 20018,
-    MATCH_SCREEN_QUICKMATCH = 20027,
-    MATCH_SCREEN_MODES = 20048,
-    MATCH_SCREEN_QUICKMATCH_SETUP = 20050,
-    MATCH_SCREEN_SETUP = 20051
+    MATCH_SCREEN_MODES = 20048
 };
 
-/** Row identifiers the screens hand to G_MenuMatchAction. The pages that count the fighters have those of headcount.h. */
+/** Row identifiers the screens hand to G_MenuMatchAction. */
 enum {
     MATCH_ROW_BACK = 1,
     MATCH_ROW_CONFIRM = 2,
@@ -100,7 +96,7 @@ enum { MATCH_KINDS_MAX = 4 + MOTECH_GAME_MODES_MAX };
 /** The fighters, arena category and arena entry the setup screens show. The game side owns every change. */
 typedef struct MatchState {
     MatchOptions options;
-    Headcount count; /* the humans and bots of Quickmatch and Match Setup */
+    Headcount count; /* the humans and bots of the last Quickmatch or Create Match */
     int category;
     int category_count;
     int selection;

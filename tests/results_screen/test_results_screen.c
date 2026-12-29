@@ -913,13 +913,9 @@ static void setup_words_bounds(void) {
     match->options.limit[MATCH_LIMIT_FRAG] = INT_MIN;
     match->options.limit[MATCH_LIMIT_FLAG] = INT_MAX;
     match->options.bots = INT_MIN;
-    match->count = (Headcount){INT_MIN, INT_MAX};
     Test_Check(strcmp(def->text(def->state, "match.options.value.0"), "-2147483648") == 0, "a limit is never cut");
     Test_Check(strcmp(def->text(def->state, "match.options.value.3"), "2147483647") == 0, "a limit is never cut");
     Test_Check(strcmp(def->text(def->state, "match.options.bots.value"), "-2147483648") == 0, "the bots are never cut");
-    Test_Check(strcmp(def->text(def->state, "headcount.humans.value"), "-2147483648") == 0 &&
-                   strcmp(def->text(def->state, "headcount.bots.value"), "2147483647") == 0,
-               "the humans and bots are never cut");
     static const char *const strangers[] = {"match.options.value.4", "match.options.value.", "match.options.value.00",
                                             "match.options.", "match.nothing", "", "match.options.rule.0",
                                             "match.options.rule.4", "match.options.set.0", "match.options.mode"};

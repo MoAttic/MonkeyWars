@@ -3,6 +3,7 @@
  * @module Routes declarative UI menu actions by screen owner ID to the owning slice handler.
  */
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_FLOW.H"
 #include "../../FRONTEND/RESULTS/RESULTS_ACTION.h"
 #include "MENU/MENU_MODELS.H"
 
@@ -52,11 +53,11 @@ static const struct {
     {5, G_MenuPlayersAction}, {20003, G_MenuPlayersAction}, {20013, G_MenuPlayersAction},
     {20022, G_MenuPlayersAction}, {20023, G_MenuPlayersAction}, {20024, G_MenuPlayersAction},
     {7, G_MenuSelectAction}, {8, G_MenuSelectAction}, {12, G_MenuSelectAction},
-    {20, G_MenuMatchAction}, {21, G_MenuMatchAction}, {26, G_MenuMatchAction}, {20018, G_MenuMatchAction},
-    {20027, G_MenuMatchAction}, {20043, G_MenuMatchAction}, {20048, G_MenuMatchAction}, {20050, G_MenuMatchAction},
-    {20051, G_MenuMatchAction},
+    {20, G_MenuMatchAction}, {21, G_MenuMatchAction}, {20018, G_MenuMatchAction}, {20043, G_MenuMatchAction},
+    {20048, G_MenuMatchAction},
+    {HEADCOUNT_SCREEN_TOTAL, G_MenuPlayerFlowAction}, {HEADCOUNT_SCREEN_SPLIT, G_MenuPlayerFlowAction},
     {10, G_MenuTrialsAction}, {15, G_MenuTrialsAction}, {16, G_MenuTrialsAction}, {20020, G_MenuTrialsAction},
-    {20021, G_MenuTrialsAction}, {20045, G_MenuTrialsAction}, {20047, G_MenuTrialsAction}, {20052, G_MenuTrialsAction},
+    {20021, G_MenuTrialsAction}, {20047, G_MenuTrialsAction},
     {UI_SELECT_OWNER_BAG, G_MenuTrialsAction},
     {17, G_MenuResultsAction}, {18, G_MenuResultsAction},
     {19, G_MenuPakAction},

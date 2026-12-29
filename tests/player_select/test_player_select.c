@@ -15,6 +15,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_FLOW.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "in_cpak.h"
@@ -306,8 +307,14 @@ static void open_page(int mode, int players, int slot)
     TEST_CHECK(G_MenuOpenPlayerSelect(players, slot) == MOTECH_OK);
 }
 
-/** Builds the page of the humans and bots of a Trial, which is the game's and empty here. */
-static const MwuiNode *trial_players(void *state, int *focus)
+/** Opens the humans and bots again, for a match and a Trial alike. */
+int G_PlayerFlowSplit(void)
+{
+    return UI_ScreenOpen(HEADCOUNT_SCREEN_SPLIT);
+}
+
+/** Builds the page of the humans and bots, which is empty here. */
+static const MwuiNode *humans_and_bots(void *state, int *focus)
 {
     static const MwuiNode page = {.kind = MWUI_PANEL};
     (void)state;
@@ -370,7 +377,7 @@ static void first_note_takes_any_extension(void)
     TEST_CHECK(Pak_PlayersFind(image, 1) == MOTECH_ERR_NOT_FOUND && Pak_PlayersFind(nullptr, 0) == MOTECH_ERR_INVALID);
 }
 
-/** A Trials run goes on to its first page with a saved player and with a guest alike, and back leads to its humans and bots. */
+/** A Trials run goes on to its first page with a saved player and with a guest alike, and back leads to the humans and bots, as in a match. */
 static void run_goes_on_with_anyone(void)
 {
     plug(0, "one.mpk", card);
@@ -380,7 +387,9 @@ static void run_goes_on_with_anyone(void)
     open_page(PLAY_MODE_TRIALS_GRAPH, 1, 0);
     TEST_CHECK(press(0, PLAYER_ROW_GUEST) == MOTECH_OK && !is_up() && runs == 1 && g_localPlayerProfiles[0].player == -1);
     open_page(PLAY_MODE_TRIALS_GRAPH, 1, 0);
-    TEST_CHECK(back(0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_PLAYERS && runs == 0);
+    TEST_CHECK(back(0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN_SPLIT && runs == 0);
+    open_page(0, 2, 0);
+    TEST_CHECK(back(1) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN_SPLIT && selections == 0);
 }
 
 /** One player has the large square: the players of the pak, one more row to make one, and BACK. */
@@ -441,9 +450,9 @@ static void trial_asks_for_a_new_game(void)
     TEST_CHECK(press(0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_NEW_GAME && selections == 0);
 
     open_page(1, 1, 0);
-    TEST_CHECK(back(0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_PLAYERS && selections == 0);
+    TEST_CHECK(back(0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN_SPLIT && selections == 0);
     open_page(1, 1, 0);
-    TEST_CHECK(press(0, PLAYER_ROW_BACK) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_PLAYERS);
+    TEST_CHECK(press(0, PLAYER_ROW_BACK) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN_SPLIT);
     TEST_CHECK(G_MenuOpenPlayerSelect(0, 0) == MOTECH_ERR_INVALID && G_MenuOpenPlayerSelect(1, IN_PAK_SLOTS) == MOTECH_ERR_INVALID);
     TEST_CHECK(PlayerSelect_Begin(PLAYER_SELECT_MOST + 1, 0) == MOTECH_ERR_INVALID);
 }
@@ -931,8 +940,8 @@ int main(void)
     build_card();
     build_container();
     UI_ScreensPak();
-    TEST_CHECK(UI_ScreenRegister(&(UI_ScreenDef){.owner = TRIALS_OWNER_PLAYERS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
-                                                 .name = "Trial humans and bots", .type = &UI_SCREEN_MENU, .build = trial_players,
+    TEST_CHECK(UI_ScreenRegister(&(UI_ScreenDef){.owner = HEADCOUNT_SCREEN_SPLIT, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
+                                                 .name = "Players and bots", .type = &UI_SCREEN_MENU, .build = humans_and_bots,
                                                  .text = no_words}) == MOTECH_OK);
     dexdrive_is_byte_exact();
     players_edit_through_the_checksum();

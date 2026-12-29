@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The mission tree, its quit question, the list, the players and the notice of the Trials and the Badges screen as
+ * @module The mission tree, its quit question, the list and the notice of the Trials and the Badges screen as
  * UI_Scene trees registered into the screen registry. The mission tree and Badges are cartridge pages: every box is in cells of the menu grid, read from
  * pages 10, 15 and 16 of the menu resource archive. Badges is the screen Player Stats opens: the player the page shows with the rank and
  * the counts, and the 50 medals with the cursor on one of them.
@@ -14,7 +14,6 @@
 #include "ui/prompt_line.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
-#include "ui/screens/headcount.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/trial_map.h"
 #include "ui/screens/trial_tree.h"
@@ -198,7 +197,7 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     return &root;
 }
 
-/* ---- the list, the notice, the quit question and the players, owners 20020, 20021, 20047, 20045 and 20052 ---------- */
+/* ---- the list, the notice and the quit question, owners 20020, 20021 and 20047 ------------------------------------ */
 
 static const MwuiNode notice_children[] = {
     {.kind = MWUI_LABEL, .text_key = "trials.notice.head"},
@@ -251,30 +250,6 @@ static const MwuiNode *trials_build_list(void *state, int *focus_id) {
     rows[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"};
     root = (MwuiNode){.kind = MWUI_PANEL, .children = rows, .child_count = count};
     return &root;
-}
-
-/**
- * Builds the page that asks for the local players of the Trial chosen.
- * @param state Unused.
- * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
- * @return The root, or nullptr for a list that does not read.
- */
-static const MwuiNode *trials_build_local(void *state, int *focus_id) {
-    TrialsSeats seats;
-    (void)state;
-    return G_TrialsSeats(&seats) == MOTECH_OK ? Headcount_LocalPage(&seats.limits, focus_id) : nullptr;
-}
-
-/**
- * Builds the page that turns the humans and the bots of the Trial chosen, under its name.
- * @param state Unused.
- * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
- * @return The root, or nullptr for a list that does not read.
- */
-static const MwuiNode *trials_build_players(void *state, int *focus_id) {
-    TrialsSeats seats;
-    (void)state;
-    return G_TrialsSeats(&seats) == MOTECH_OK ? Headcount_SetupPage("trials.chosen", seats.count, focus_id) : nullptr;
 }
 
 /**
@@ -535,28 +510,18 @@ static const TrialsWord trials_fixed[] = {
     {"trials.quit.ask", ROM_TEXT_QUIT_GAME_ASK},
     {"trials.quit.no", ROM_TEXT_NO},
     {"trials.quit.yes", ROM_TEXT_YES},
-    {"trials.players", ROM_TEXT_PLAYERS},
-    {"trials.second", ROM_TEXT_PLAYER_2},
-    {"trials.start", ROM_TEXT_START_GAME},
 };
 
 /**
- * Words of one key of the notice or the players that the game decides.
+ * Words of one key of the notice, which the game decides.
  * @param key Text key of a node.
- * @return The words, or nullptr for a key of another page or a list that does not read.
+ * @return The words, or nullptr for a key of another page.
  */
-static const char *trials_choice_text(const char *key) {
-    TrialsSeats seats;
+static const char *trials_notice_text(const char *key) {
     if (strcmp(key, "trials.notice.head") == 0) {
         return G_TrialsNotice().head;
     }
-    if (strcmp(key, "trials.notice.body") == 0) {
-        return G_TrialsNotice().body;
-    }
-    if (G_TrialsSeats(&seats) != MOTECH_OK) {
-        return nullptr;
-    }
-    return strcmp(key, "trials.chosen") == 0 ? seats.title : Headcount_Text(seats.count, key);
+    return strcmp(key, "trials.notice.body") == 0 ? G_TrialsNotice().body : nullptr;
 }
 
 /**
@@ -593,10 +558,10 @@ static const char *trials_text(void *state, const char *key) {
     if (strncmp(key, "badges.", 7) == 0) {
         return badges_text(key);
     }
-    return trials_choice_text(key);
+    return trials_notice_text(key);
 }
 
-/** The seven screens of this slice, registered in owner order. */
+/** The six screens of this slice, registered in owner order. */
 static const UI_ScreenDef trials_defs[] = {
     {.owner = TRIALS_OWNER_CATALOG, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU, .name = "Trial catalog",
      .type = &UI_SCREEN_MAP,
@@ -615,16 +580,10 @@ static const UI_ScreenDef trials_defs[] = {
      .type = &UI_SCREEN_DIALOG, .build = trials_build_notice, .text = trials_text},
     {.owner = TRIALS_OWNER_QUIT, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_NOTICE, .name = "Trial map quit",
      .type = &UI_SCREEN_DIALOG, .build = trials_build_quit, .text = trials_text},
-    {.owner = TRIALS_OWNER_PLAYERS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trial humans and bots",
-     .type = &UI_SCREEN_MENU,
-     .build = trials_build_players, .text = trials_text},
-    {.owner = TRIALS_OWNER_LOCAL, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trial local players",
-     .type = &UI_SCREEN_MENU,
-     .build = trials_build_local, .text = trials_text},
 };
 
 /**
- * Registers the seven trials screens.
+ * Registers the six trials screens.
  * @behavior A refused registration is reported to stderr with the screen name and the status, never skipped silently.
  */
 void UI_ScreensTrials(void) {

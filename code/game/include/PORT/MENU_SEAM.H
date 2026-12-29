@@ -35,7 +35,7 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action);
 int G_MenuPlayersAction(int owner, const MwuiAction *action);
 /** Handles character and equipment select actions. */
 int G_MenuSelectAction(int owner, const MwuiAction *action);
-/** Handles scenario, arena, multiplayer, and quickmatch setup actions. */
+/** Handles scenario, arena, match options and multiplayer actions. */
 int G_MenuMatchAction(int owner, const MwuiAction *action);
 /** Handles trials catalog, map, stats, and reset actions. */
 int G_MenuTrialsAction(int owner, const MwuiAction *action);

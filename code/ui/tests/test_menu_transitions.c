@@ -20,6 +20,7 @@
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "../screens/console_page.h"
+#include "../screens/headcount.h"
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
 #include "../screens/results_screens.h"
@@ -221,12 +222,12 @@ static bool panel_change(Change change) {
 }
 
 static void check_rumble_notice_change(void) {
-    /* Quickmatch: the player panel closes back to the Multiplayer menu and the notice opens in the same tick. */
+    /* Quickmatch: the players and bots close back to the Multiplayer menu and the notice opens in the same tick. */
     s_notice = PAUSE_NOTICE_BOX;
     stand(MATCH_SCREEN_MULTIPLAYER);
-    Test_Check(UI_ScreenOpen(MATCH_SCREEN_QUICKMATCH) == MOTECH_OK, "the player panel opens");
+    Test_Check(UI_ScreenOpen(HEADCOUNT_SCREEN_SPLIT) == MOTECH_OK, "the player panel opens");
     (void)run_change();
-    Test_Check(UI_ScreenClose(MATCH_SCREEN_QUICKMATCH) == MOTECH_OK && UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK,
+    Test_Check(UI_ScreenClose(HEADCOUNT_SCREEN_SPLIT) == MOTECH_OK && UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK,
                "the players are chosen");
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START && UI_ScreenTop(UI_LAYER_NOTICE) == -1 &&
                    !UI_SceneSettled(UI_LAYER_MENU),
@@ -306,7 +307,7 @@ static int cue_count(const uint32_t *cues, int most) {
 /** The notice arrives as its frame does, and Back leaves it with the whoosh before the page beneath comes. */
 static void check_notice_entries(void) {
     static const Entry entries[] = {
-        {"Quickmatch player panel", MATCH_SCREEN_MULTIPLAYER, MATCH_SCREEN_QUICKMATCH, true, PAUSE_NOTICE_BOX,
+        {"Quickmatch player panel", MATCH_SCREEN_MULTIPLAYER, HEADCOUNT_SCREEN_SPLIT, true, PAUSE_NOTICE_BOX,
          {3702, 3703}, {3715, 3703}},
         {"runner request on the Main Menu", -1, TITLE_OWNER_MAIN, false, PAUSE_NOTICE_BOX, {3702, 3703}, {3715, 3703}},
         {"empty menu layer", -1, -1, false, PAUSE_NOTICE_BOX, {3703}, {3715}},
@@ -647,6 +648,7 @@ int main(void) {
     UI_ScreensTitle();
     UI_ScreensCovers();
     UI_ScreensMatch();
+    UI_ScreensHeadcount();
     const UI_ScreenDef options = {.owner = PAUSE_PAGE_OPTIONS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
                                   .name = "options", .build = build_options, .text = no_text, .type = &UI_SCREEN_OPTIONS};
     Test_Check(UI_ScreenRegister(&options) == MOTECH_OK, "the Options page registers");

@@ -4,6 +4,7 @@
  * trees are built from and the actions of their rows.
  */
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_FLOW.H"
 
 #include <stdio.h>
 #include <string.h>
@@ -27,7 +28,6 @@
 #include "qcommon/com_format.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/select_state.h"
-#include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
 extern void *g_characterSelectionMenu;
@@ -39,9 +39,6 @@ extern void Equip_CycleEquipmentChoice(s32 player, s32 step);
 extern s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
 extern s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
 extern s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 eventValue);
-
-/** The main menu, which character select of a match goes back to with no page under it. */
-static constexpr int SELECT_NEXT_MAIN_MENU = 3;
 
 /** The tiers a bot of the reward table comes in, as the results name them. */
 static const char *const k_bot_tiers[] = {"EASY", "NORMAL", "HARD"};
@@ -307,14 +304,7 @@ static int leave_characters(int player) {
         (void)Selection_DestroyCharacterSelectionMenu();
     }
     const int closed = UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
-    if (closed != MOTECH_OK) {
-        return closed;
-    }
-    if (Menu_InTrial()) { /* its pages take the place of each other, so only the main menu can lie under this one */
-        return UI_ScreenOpen(TRIALS_OWNER_PLAYERS);
-    }
-    /* A match that ended leaves no page under this one. */
-    return UI_ScreenTop(UI_LAYER_MENU) >= 0 ? MOTECH_OK : UI_ScreenOpen(SELECT_NEXT_MAIN_MENU);
+    return closed != MOTECH_OK ? closed : G_PlayerFlowProfiles();
 }
 
 /**

@@ -161,8 +161,9 @@ static void check_boxes(void) {
                        "the skin touches every side of the box");
             const float volume = box->half.x * box->half.y * box->half.z;
             first[p] = step == 0 ? volume : first[p];
-            /* The torso with its five stumps is a star, whose smallest box the search finds less closely. */
-            const float grown = p == GIB_TORSO ? 1.4f : 1.15f;
+            /* A tenth on each side at most for a limb. The torso with its five stumps is a star, whose smallest box the search
+             * finds less closely. */
+            const float grown = p == GIB_TORSO ? 1.4f : 1.3f;
             if (!(volume < grown * first[p] && volume * grown > first[p])) {
                 (void)fprintf(stderr, "part %d takes %.4f where it took %.4f\n", p, (double)volume, (double)first[p]);
             }

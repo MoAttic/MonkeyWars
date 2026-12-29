@@ -115,8 +115,8 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Cancel keeps the settings"),                \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
 
-/* The Arena from the list of the Trials to one local player and a bot, on to Character Select and back over every page to the
- * list. The page of the humans and bots opens on Start Game, with BOTS above it. */
+/* The Arena from the list of the Trials to one local player and a bot, to Player Select and back, on to Character Select and back
+ * over every page to the list. The page of the humans and bots opens on Start Game, with BOTS above it. */
 #define TRIALS_TREE                                                                 \
     OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_LOCAL, "local players of The Arena"),        \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials"),                         \
@@ -124,7 +124,9 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_PLAYERS, "humans and bots of The Arena"),    \
     PRESS(P1, RUNNER_DU, "up to the bots"), IDLE(10),                              \
     PRESS(P1, RUNNER_DR, "a bot plays Player 2"), IDLE(10), DOWN,                  \
-    OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "Character Select with a bot"),  \
+    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_SELECT, "Player Select for the human"),     \
+    OPEN(RUNNER_B, RUNNER_OWNER_TRIAL_PLAYERS, "back to the humans and bots"),     \
+    PICK_PLAYERS(P1, "Character Select with a bot"),                               \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIAL_PLAYERS, "back to the humans and bots"),     \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIAL_LOCAL, "back to the local players"),         \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials")
@@ -349,7 +351,7 @@ static const RunnerScenario scenarios[] = {
      QUICK(4, 33, NO_LIMIT, SEATS(1, 2, 4, 6)), split_steps, "Main Menu, 4 views"},
     {"menus", "Every Menu Screen", "Every frontend screen", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), menu_steps,
-     "Main Menu, Trials, Trial local players, Trial humans and bots, Character Select, Multiplayer, Quickmatch local players, Quickmatch humans and bots, Match Setup local players, Match Setup humans and bots, Player Stats, Options, "
+     "Main Menu, Trials, Trial local players, Trial humans and bots, Player Select, Character Select, Multiplayer, Quickmatch local players, Quickmatch humans and bots, Match Setup local players, Match Setup humans and bots, Player Stats, Options, "
      "Video, Audio, Controls, Controllers, Key Bindings, Reset Bindings, Mouse and Keyboard, Gamepad, Game, "
      "Content Options, Cheats"},
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,

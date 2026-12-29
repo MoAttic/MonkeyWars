@@ -30,14 +30,14 @@ enum {
 #define MWUI_FLICKER_WAIT_SECONDS (100.0 / 60.0)
 
 typedef struct {
-    uint32_t seed;                   /* the state of the pane's own random stream, never zero */
     double now;                      /* the time the pane has stood */
     double next;                     /* when the next burst starts */
-    bool waits;                      /* next is set */
-    int count;                       /* the dips of the running burst, 0 at rest */
-    int heard;                       /* the dips that have been reached */
     double at[MWUI_FLICKER_DIPS];    /* when each dip starts */
     float depths[MWUI_FLICKER_DIPS]; /* how deep each dip is */
+    uint32_t seed;                   /* the state of the pane's own random stream, never zero */
+    unsigned count;                  /* the dips of the running burst, 0 at rest */
+    unsigned heard;                  /* the dips that have been reached */
+    bool waits;                      /* next is set */
 } MwuiFlicker;
 
 /* Puts a pane at rest. A burst can start at any time from here on. A seed of 0 is taken as 1. */

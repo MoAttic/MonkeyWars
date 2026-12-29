@@ -245,12 +245,12 @@ void menu_run_show(MenuRun *run)
 }
 
 /** Starts an animation at a time of its own. */
-static void run_start(MenuRun *run, MenuPhase phase, double from, unsigned due, MenuSound sound)
+static void run_start(MenuRun *run, MenuPhase phase, double from, MenuSound sound)
 {
     run->phase = phase;
     run->told = phase;
     run->seconds = run->from = from;
-    run->due = due;
+    run->due = phase == MENU_PHASE_ENTER ? MWUI_EVENT_OPEN_SOUND : MWUI_EVENT_CLOSE_SOUND;
     run->sound = sound;
     run->stepped = false;
 }
@@ -264,7 +264,7 @@ bool menu_run_open(MenuRun *run, MenuSound sound)
         const MenuPose stood = menu_anim_pose(run->out, run->seconds);
         from = nearest_time(run->in, &stood);
     }
-    run_start(run, MENU_PHASE_ENTER, from, MWUI_EVENT_OPEN_SOUND, sound);
+    run_start(run, MENU_PHASE_ENTER, from, sound);
     if (menu_anim_seconds(run->in) <= 0.0)
         run->phase = MENU_PHASE_OPEN;
     return true;
@@ -280,7 +280,7 @@ bool menu_run_close(MenuRun *run, MenuSound sound)
         const MenuPose stood = menu_anim_pose(run->in, run->seconds);
         from = run->seconds > 0.0 ? nearest_time(run->out, &stood) : takes; /* a screen that never moved is gone at once */
     }
-    run_start(run, MENU_PHASE_EXIT, from, MWUI_EVENT_CLOSE_SOUND, sound);
+    run_start(run, MENU_PHASE_EXIT, from, sound);
     if (from >= takes)
         run->phase = MENU_PHASE_CLOSED;
     return true;

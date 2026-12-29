@@ -9,7 +9,7 @@
 
 /* The pane is stepped finely enough that a step holds one dip at most. */
 #define FINE (1.0 / 240.0)
-enum { MOST_STEPS = 1 << 20 };
+enum { MOST_STEPS = 1000000 };
 
 /* Every dip crackles once, the dips of a burst lie one to three lengths apart and bursts keep their rest. */
 static void bursts_follow_the_rule(void) {
@@ -125,7 +125,9 @@ static void a_dip_is_a_hard_cut(void) {
         double dark = 0.0;
         for (int step = 0; step < (int)lround(gap / tick); step++) {
             (void)mwui_flicker_step(&pane, tick);
-            for (double lag = tick - 1.0 / renders[r]; lag > -1e-9; lag -= 1.0 / renders[r]) {
+            const int shown = (int)lround(tick * renders[r]);
+            for (int render = 1; render <= shown; render++) {
+                const double lag = fmax(tick - (double)render / renders[r], 0.0);
                 if (pane.now - lag >= from + gap - 1e-6) {
                     continue;
                 }

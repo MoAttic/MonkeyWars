@@ -32,6 +32,17 @@ static MenuPose at_picture(const MenuAnim *anim, int picture)
     return menu_anim_pose(anim, picture * MENU_STEP);
 }
 
+/** The largest change of any number of a pose. */
+static float apart(MenuPose a, MenuPose b)
+{
+    const float steps[] = {a.rows.x - b.rows.x,     a.rows.y - b.rows.y,     a.glass.x0 - b.glass.x0, a.glass.y0 - b.glass.y0,
+                           a.glass.x1 - b.glass.x1, a.glass.y1 - b.glass.y1, a.doors - b.doors};
+    float most = 0.0f;
+    for (size_t i = 0; i < sizeof steps / sizeof steps[0]; ++i)
+        most = fmaxf(most, fabsf(steps[i]));
+    return most;
+}
+
 /** How many pictures of the original each way has, up to the one at rest or gone. */
 enum { PICTURES_IN = 5, PICTURES_OUT = 5, PICTURES_DOORS_IN = 4, PICTURES_DOORS_OUT = 2 };
 
@@ -99,7 +110,7 @@ static void check_ends(void)
         Test_Check(rest.rows.x == 1.0f && rest.rows.y == 1.0f && rest.doors == 1.0f && rest.glass.x0 == 0.0f &&
                        rest.glass.y0 == 0.0f && rest.glass.x1 == 1.0f && rest.glass.y1 == 1.0f,
                    "a screen that came in stands at rest to the bit");
-        Test_Check(memcmp(&rest, &before, sizeof rest) == 0, "and leaves from there");
+        Test_Check(apart(rest, before) == 0.0f, "and leaves from there");
     }
     Test_Check(MENU_ANIM_SPRING_IN.wait == MENU_BARE_SECONDS && fabs(MENU_BARE_SECONDS - 2.0 * MENU_STEP) < 1e-9 &&
                    MENU_ANIM_DOORS_IN.wait == 0.0,
@@ -141,17 +152,6 @@ static void check_band(void)
                "it rises 5.55 percent a second");
     const double round = (double)(57.1f + MENU_BAND_HEIGHT + MENU_BAND_EDGE) / MENU_BAND_SPEED;
     Test_Check(menu_band_rise(&MENU_ANIM_MAIN_IN, 57.1f, round + 0.01) < 0.1f, "it starts again once it has left the top");
-}
-
-/** The largest change of any number of a pose. */
-static float apart(MenuPose a, MenuPose b)
-{
-    const float steps[] = {a.rows.x - b.rows.x,     a.rows.y - b.rows.y,     a.glass.x0 - b.glass.x0, a.glass.y0 - b.glass.y0,
-                           a.glass.x1 - b.glass.x1, a.glass.y1 - b.glass.y1, a.doors - b.doors};
-    float most = 0.0f;
-    for (size_t i = 0; i < sizeof steps / sizeof steps[0]; ++i)
-        most = fmaxf(most, fabsf(steps[i]));
-    return most;
 }
 
 /** Step lengths in seconds: engine ticks from 30 to 240 a second, render rates up to 1000, and uneven ones. */
@@ -224,7 +224,8 @@ static void check_turns(void)
 
     for (int w = 0; w < WAYS; ++w) {
         /* The overshoot of a spring has no pose like it on the way out, so the turn is made on the way up to it. */
-        for (double turn = 0.04; turn < 0.095; turn += 0.006) {
+        for (int ms = 40; ms < 95; ms += 6) {
+            const double turn = ms / 1000.0;
             menu_run_init(&run, k_ways[w].in, k_ways[w].out);
             (void)menu_run_open(&run, MENU_SOUND_OPEN);
             (void)menu_run_step(&run, turn);

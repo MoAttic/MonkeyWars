@@ -29,7 +29,7 @@ static int roll(MwuiFlicker *flicker, int limit) {
  * @param at When its first dip starts.
  */
 static void start(MwuiFlicker *flicker, int dips, double at) {
-    flicker->count = dips;
+    flicker->count = (unsigned)dips;
     flicker->heard = 0;
     flicker->waits = false;
     for (int i = 0; i < dips; i++) {
@@ -46,7 +46,7 @@ static void start(MwuiFlicker *flicker, int dips, double at) {
  * @param from The earliest time.
  */
 static void wait_from(MwuiFlicker *flicker, double from) {
-    enum { STEPS = 1 << 16 };
+    enum { STEPS = 65536 };
     const double share = (double)roll(flicker, STEPS) / (double)STEPS;
     flicker->next = from - log(1.0 - share) * MWUI_FLICKER_WAIT_SECONDS;
     flicker->waits = true;
@@ -88,7 +88,7 @@ bool mwui_flicker_step(MwuiFlicker *flicker, double seconds) {
 
 float mwui_flicker_depth(const MwuiFlicker *flicker, double lag) {
     const double at = flicker->now - lag;
-    for (int i = flicker->count - 1; i >= 0; i--) {
+    for (unsigned i = flicker->count; i-- > 0u;) {
         if (at >= flicker->at[i] - k_rounding_seconds) {
             return at < flicker->at[i] + MWUI_FLICKER_DIP_SECONDS - k_rounding_seconds ? flicker->depths[i] : 0.0f;
         }

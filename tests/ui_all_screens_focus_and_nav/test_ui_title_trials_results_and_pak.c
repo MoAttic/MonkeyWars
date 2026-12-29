@@ -182,49 +182,42 @@ static void sweeps_at_every_rate(void) {
 
 static void title_prompt(void) {
     static const int rates[] = {1, 37, 984};
-    static const double odd[] = {0.0, -1.0, (double)NAN, -(double)INFINITY};
-    static const double full[] = {1.0, 7.0, (double)INFINITY};
+    static const double none[] = {0.0, -1.0, (double)NAN, -(double)INFINITY};
+    enum { TICKS_PER_SECOND = 60 };
+    const double tick = 1.0 / TICKS_PER_SECOND;
     TitlePrompt_Reset();
     for (int i = 0; i < 40; ++i)
-        (void)TitlePrompt_Tick();
-    TitlePrompt_PhaseSet(0.0);
-    const float low = TitlePrompt_Alpha();
-    for (size_t i = 0; i < sizeof odd / sizeof odd[0]; ++i) {
-        TitlePrompt_PhaseSet(odd[i]);
-        menu_lag_set((1.0 - (odd[i])) * MENU_STEP);
-        Test_Check(TitlePrompt_Alpha() == low, "a phase below the tick draws the tick before");
+        TitlePrompt_Step(tick);
+    menu_lag_set(0.0);
+    const float newest = TitlePrompt_Alpha();
+    for (size_t i = 0; i < sizeof none / sizeof none[0]; ++i) {
+        menu_lag_set(none[i]);
+        Test_Check(TitlePrompt_Alpha() == newest, "a lag that is no time draws the newest step");
     }
-    TitlePrompt_PhaseSet(1.0);
-    const float high = TitlePrompt_Alpha();
-    for (size_t i = 0; i < sizeof full / sizeof full[0]; ++i) {
-        TitlePrompt_PhaseSet(full[i]);
-        menu_lag_set((1.0 - (full[i])) * MENU_STEP);
-        Test_Check(TitlePrompt_Alpha() == high, "a phase past the tick draws the newest tick");
-    }
-    (void)TitlePrompt_Tick();
-    TitlePrompt_PhaseSet(0.0);
-    Test_Check(fabsf(TitlePrompt_Alpha() - high) < 1.0e-6f, "one tick ends where the next starts");
+    TitlePrompt_Step(tick);
+    menu_lag_set(tick);
+    Test_Check(fabsf(TitlePrompt_Alpha() - newest) < 1.0e-6f, "one tick ends where the next starts");
+    menu_lag_set(1000.0);
+    const float before = TitlePrompt_Alpha();
+    TitlePrompt_Reset();
+    Test_Check(before == TitlePrompt_Alpha(), "a render from before the page draws its first picture");
 
     for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
         TitlePrompt_Reset();
-        (void)TitlePrompt_Tick();
-        TitlePrompt_PhaseSet(0.0);
+        menu_lag_set(0.0);
         float last = TitlePrompt_Alpha();
-        /* One tick moves the alpha by less than 0.07, so one frame moves it by less than that share
-         * of a tick. */
-        const float most = 0.07f * 60.0f / (float)rates[r];
+        /* A tick moves the alpha by less than 0.035, so one frame moves it by less than that share of a tick. */
+        const float most = 0.035f * (float)TICKS_PER_SECOND / (float)rates[r];
         int owed = 0;
         for (int frame = 0; frame < 2 * rates[r]; ++frame) {
-            for (owed += 60; owed >= rates[r]; owed -= rates[r])
-                (void)TitlePrompt_Tick();
-            TitlePrompt_PhaseSet((double)owed / rates[r]);
+            for (owed += TICKS_PER_SECOND; owed >= rates[r]; owed -= rates[r])
+                TitlePrompt_Step(tick);
+            menu_lag_set((1.0 - (double)owed / rates[r]) * tick);
             const float alpha = TitlePrompt_Alpha();
-            Test_Check(alpha >= 0.0f && alpha <= 1.0f && fabsf(alpha - last) <= most,
-                       "the prompt fades evenly");
+            Test_Check(alpha >= 0.0f && alpha <= 1.0f && fabsf(alpha - last) <= most, "the prompt fades evenly");
             last = alpha;
         }
     }
-    TitlePrompt_PhaseSet(1.0);
     menu_lag_set(0.0);
 }
 

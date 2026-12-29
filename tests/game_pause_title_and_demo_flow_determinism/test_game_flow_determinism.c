@@ -1105,7 +1105,7 @@ static void full_loop(void) {
         Frontend_InitMatchResultsMenu();
         Test_Check(UI_ScreenTop(UI_LAYER_MENU) != PAGE_RESULTS,
                    "the sweep comes before the results");
-        steps(SWEEP_FRAMES + 1);
+        steps(SWEEP_STEPS(MENU_SWEEP_MATCH) + 1);
         Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAGE_RESULTS, "the results are up");
         press_start(1);
         Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAGE_RESULTS, "Start cannot pause the results");

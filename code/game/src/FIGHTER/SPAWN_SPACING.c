@@ -83,69 +83,104 @@ static bool beside(const CVector3 *pad, float x, float z, const SpawnArena *aren
     return true;
 }
 
-SpawnSpot SpawnSpacing_Choose(const CVector3 *starts, int startCount, const SpawnFighter *fighters, int fighterCount,
-                              const SpawnArena *arena) {
-    static const float around[8][2] = {{1.0f, 0.0f},  {0.7071f, 0.7071f},   {0.0f, 1.0f},  {-0.7071f, 0.7071f},
-                                       {-1.0f, 0.0f}, {-0.7071f, -0.7071f}, {0.0f, -1.0f}, {0.7071f, -0.7071f}};
-    float distance[SPAWN_PADS_MAX];
+/** The start places of one choice, the farthest from its nearest opponent first. */
+typedef struct Ranked {
+    const CVector3 *starts;
+    int count;
     int order[SPAWN_PADS_MAX];
-    if (startCount > SPAWN_PADS_MAX) {
-        startCount = SPAWN_PADS_MAX;
-    }
-    /* The farthest from its nearest opponent first, the later one first on a tie. */
-    for (int i = 0; i < startCount; ++i) {
-        distance[i] = nearest_opponent(&starts[i], fighters, fighterCount);
-        int slot = i;
-        for (; slot > 0 && distance[order[slot - 1]] <= distance[i]; --slot) {
-            order[slot] = order[slot - 1];
-        }
-        order[slot] = i;
-    }
+    float distance[SPAWN_PADS_MAX]; /* by start place, to its nearest opponent */
+} Ranked;
 
+/* The farthest from its nearest opponent first, the later one first on a tie. */
+static void rank_starts(Ranked *ranked, const SpawnFighter *fighters, int fighterCount) {
+    for (int i = 0; i < ranked->count; ++i) {
+        ranked->distance[i] = nearest_opponent(&ranked->starts[i], fighters, fighterCount);
+        int slot = i;
+        for (; slot > 0 && ranked->distance[ranked->order[slot - 1]] <= ranked->distance[i]; --slot) {
+            ranked->order[slot] = ranked->order[slot - 1];
+        }
+        ranked->order[slot] = i;
+    }
+}
+
+static int rank_of(bool contested, bool seen) {
+    if (contested) {
+        return seen ? CONTESTED_SEEN : CONTESTED;
+    }
+    return seen ? SEEN : SAFE;
+}
+
+/** The best start place no fighter stands in, -1 when all are taken. */
+static int best_free_start(const Ranked *ranked, const SpawnFighter *fighters, int fighterCount,
+                           const SpawnArena *arena) {
     int best = -1;
     int bestRank = -1;
-    for (int i = 0; i < startCount && bestRank < SAFE; ++i) {
-        const int pad = order[i];
-        if (taken(&starts[pad], fighters, fighterCount)) {
+    for (int i = 0; i < ranked->count && bestRank < SAFE; ++i) {
+        const int pad = ranked->order[i];
+        if (taken(&ranked->starts[pad], fighters, fighterCount)) {
             continue;
         }
-        const bool contested = distance[pad] < SPAWN_CONTEST_DISTANCE;
+        const bool contested = ranked->distance[pad] < SPAWN_CONTEST_DISTANCE;
         /* A sight line costs a sweep, so it is asked only where it can still change the choice. */
-        if ((contested ? CONTESTED : SAFE) <= bestRank) {
+        if (rank_of(contested, false) <= bestRank) {
             continue;
         }
-        const bool seen = watched(&starts[pad], fighters, fighterCount, arena);
-        const int rank = contested ? (seen ? CONTESTED_SEEN : CONTESTED) : (seen ? SEEN : SAFE);
+        const int rank = rank_of(contested, watched(&ranked->starts[pad], fighters, fighterCount, arena));
         if (rank > bestRank) {
             best = pad;
             bestRank = rank;
         }
     }
-    if (best >= 0) {
-        return (SpawnSpot){starts[best], best, false};
-    }
+    return best;
+}
 
+/** The first free place beside a start place, the inner rings first. */
+static bool free_beside(const Ranked *ranked, const SpawnFighter *fighters, int fighterCount, const SpawnArena *arena,
+                        SpawnSpot *out) {
+    static const float around[8][2] = {{1.0f, 0.0f},  {0.7071f, 0.7071f},   {0.0f, 1.0f},  {-0.7071f, 0.7071f},
+                                       {-1.0f, 0.0f}, {-0.7071f, -0.7071f}, {0.0f, -1.0f}, {0.7071f, -0.7071f}};
     for (int ring = 1; ring <= SPAWN_RINGS; ++ring) {
         const float radius = (float)ring * SPAWN_RING_DISTANCE;
-        for (int i = 0; i < startCount; ++i) {
-            const int pad = order[i];
+        for (int i = 0; i < ranked->count; ++i) {
+            const int pad = ranked->order[i];
             for (int side = 0; side < 8; ++side) {
                 CVector3 at;
-                if (beside(&starts[pad], around[side][0] * radius, around[side][1] * radius, arena, &at) &&
+                if (beside(&ranked->starts[pad], around[side][0] * radius, around[side][1] * radius, arena, &at) &&
                     !taken(&at, fighters, fighterCount)) {
-                    return (SpawnSpot){at, pad, true};
+                    *out = (SpawnSpot){at, pad, true};
+                    return true;
                 }
             }
         }
     }
+    return false;
+}
 
+/** The start place with the most room. */
+static int roomiest_start(const Ranked *ranked, const SpawnFighter *fighters, int fighterCount) {
+    int best = ranked->order[0];
     float room = -1.0f;
-    for (int i = 0; i < startCount; ++i) {
-        const float here = room_at(&starts[order[i]], fighters, fighterCount);
+    for (int i = 0; i < ranked->count; ++i) {
+        const float here = room_at(&ranked->starts[ranked->order[i]], fighters, fighterCount);
         if (here > room) {
             room = here;
-            best = order[i];
+            best = ranked->order[i];
         }
+    }
+    return best;
+}
+
+SpawnSpot SpawnSpacing_Choose(const CVector3 *starts, int startCount, const SpawnFighter *fighters, int fighterCount,
+                              const SpawnArena *arena) {
+    Ranked ranked = {.starts = starts, .count = startCount < SPAWN_PADS_MAX ? startCount : SPAWN_PADS_MAX};
+    rank_starts(&ranked, fighters, fighterCount);
+    int best = best_free_start(&ranked, fighters, fighterCount, arena);
+    if (best < 0) {
+        SpawnSpot spot;
+        if (free_beside(&ranked, fighters, fighterCount, arena, &spot)) {
+            return spot;
+        }
+        best = roomiest_start(&ranked, fighters, fighterCount);
     }
     return (SpawnSpot){starts[best], best, false};
 }

@@ -118,13 +118,41 @@ static void place_in_crowd(LevelPlacedActorRecord *rec, SharedPlayer *const *sea
     memcpy(rec->vec4, &spot.position, sizeof(CVector3));
 }
 
+/* Writes the start place of a fighter into the record it is built from. A crowded match takes a free one, a smaller match
+   the next one in turn. */
+static void seat_fighter(Shared_World *world, LevelPlacedActorRecord *rec, const Shared_PlayerSettingsRecord *slot,
+                         SharedPlayer *const *seated, CVector3 *places, s32 index, Shared_Placed *spawns, s32 nspawns,
+                         s32 *spawnIndex) {
+    Shared_Placed extra;
+    Shared_Placed *spawn = &spawns[*spawnIndex];
+    s32 count = nspawns;
+    /* One computer fighter of level nine has a start place of its own. */
+    if (slot->character == 12 && !Player_IsHumanSeat(seated[index]) && world->level == 9 &&
+        Scene_FindPlacedObjectsByKey(world, 9, 3101, &extra, 1) != 0) {
+        spawns = spawn = &extra;
+        count = 1;
+    }
+    if (G_SpawnCrowded()) {
+        place_in_crowd(rec, seated, places, index, spawns, count);
+    } else {
+        rec->resource20 = (u16)spawn->pad12;
+        rec->amount24 = Scene_SpawnHeading(&spawn->heading);
+        memcpy(rec->vec4, &spawn->pos, sizeof(CVector3));
+        if (++*spawnIndex >= nspawns) {
+            *spawnIndex = 0;
+        }
+    }
+    world->offset.x = 0;
+    world->offset.y = 0;
+    world->offset.z = 0;
+}
+
 void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
     Shared_World *world = (Shared_World *)argument;
     struct CacheResourceBlockView **handle = (struct CacheResourceBlockView **)loadRequest;
     Shared_Placed spawns[COM_SEAT_MAX];
     SharedPlayer *seated[COM_SEAT_MAX];
     CVector3 places[COM_SEAT_MAX];
-    Shared_Placed extra;
     s32 n;
     LevelActor *objects;
     void *mode;
@@ -144,7 +172,6 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
     Shared_PlayerSettingsRecord *slot;
     LevelActor *other;
     SharedPlayer *player;
-    Shared_Placed *spawn;
     f32 best;
     f32 dist;
     s32 packSize;
@@ -215,26 +242,7 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
                         player = (SharedPlayer *)&((SharedPlayer *)g_gameSession.menu->m_Players)[playerIndex];
                         seated[playerIndex] = player;
                         if (nspawns != 0) {
-                            /* One computer fighter of level nine has a start place of its own. */
-                            const s32 ownStart = slot->character == 12 && !Player_IsHumanSeat((SharedPlayer *)player) &&
-                                                 world->level == 9 &&
-                                                 Scene_FindPlacedObjectsByKey(world, 9, 3101, &extra, 1) != 0;
-                            if (G_SpawnCrowded()) {
-                                place_in_crowd(rec, seated, places, playerIndex, ownStart ? &extra : spawns,
-                                               ownStart ? 1 : nspawns);
-                            } else {
-                                spawn = ownStart ? &extra : &spawns[spawnIndex];
-                                rec->resource20 = (u16)spawn->pad12;
-                                rec->amount24 = Scene_SpawnHeading(&spawn->heading);
-                                memcpy(rec->vec4, &spawn->pos, sizeof(CVector3));
-                                spawnIndex++;
-                                if (spawnIndex >= nspawns) {
-                                    spawnIndex = 0;
-                                }
-                            }
-                            world->offset.x = 0;
-                            world->offset.y = 0;
-                            world->offset.z = 0;
+                            seat_fighter(world, rec, slot, seated, places, playerIndex, spawns, nspawns, &spawnIndex);
                         }
                         Player_InitActorParts(player, rec, mode, i);
                         slot++;

@@ -2,6 +2,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* A sound id or a case value of 744 is no stride, and prose may say at + 744. */
+enum { FIXTURE_SOUND = 744 };
+static const char *const fixture_note = "size / 744 /*";
+void fixture_play(int sound);
+void fixture_sounds(void) { fixture_play(744); } // once at + 0x2E8
+
 typedef struct FixtureOwner {
     void *model;
     int health;

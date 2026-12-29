@@ -45,7 +45,7 @@ static void check_fixtures(const char *checkout) {
     Test_Check(*lint(checkout, FIXTURES "/clean", FIXTURES "/wire_records.txt", &status) == '\0' &&
                    status == EXIT_SUCCESS,
                "the clean fixture passes");
-    for (int rule = 1; rule <= 7; rule++) {
+    for (int rule = 1; rule <= 8; rule++) {
         char folder[PATH_ROOM];
         char own[PATH_ROOM];
         Test_Check(Com_Format(folder, sizeof folder, FIXTURES "/l%d", rule),
@@ -69,6 +69,13 @@ static void check_written_tree(const char *work) {
     refused(work, "a dir", "wire.txt", "L1 a dir/my view.c:2:");
     tool_test_text("a dir/my view.c", "int x = STORAGE_VIEW;\n");
     refused(work, "a dir", "wire.txt", "L3 a dir/my view.c:1:");
+    static const char *const strides[] = {
+        "int p = (int)(a % 744U);\n",  "at += 744;\n",         "p = base + i * 0x2E8;\n",
+        "n = (p - base) / 0x2e8u;\n", "p = 744UL * i + base;\n", "/* ends */ at -= 744;\n"};
+    for (size_t i = 0; i < sizeof strides / sizeof strides[0]; i++) {
+        tool_test_text("a dir/my view.c", strides[i]);
+        refused(work, "a dir", "wire.txt", "L8 a dir/my view.c:1:");
+    }
     tool_test_text("bad.txt", "Lonely\n");
     refused(work, "a dir", "bad.txt", "malformed line 'Lonely'");
 }

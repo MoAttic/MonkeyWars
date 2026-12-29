@@ -12,7 +12,8 @@
  * outside a wire record body. L6 (unsigned int) or (u32) of an address: a cast of &expr, or of a
  * global that is a whole initializer element. L7 a five digit 0x1XXXX literal used as an offset
  * (after +, - or [) in a file naming Shared_World or g_world. A flag constant such as 0x10000 in a
- * mask stays legal. */
+ * mask stays legal. L8 744 or 0x2E8, the actor size of the N64, as an operand of arithmetic in code:
+ * a native actor stride is sizeof. Comments, literals and uses such as a sound id stay legal. */
 #include "host_checked.h"
 #include "host_git.h"
 
@@ -22,13 +23,14 @@
 #include <unistd.h>
 
 enum { MOST_WIRE = 1024, NAME_ROOM = 256, PATH_ROOM = 1024, USAGE = 2 };
-enum { NAMED, UNNAMED, PAD, TYPEDEF_OPEN, TAIL, POINTER, L3, L4, L5, L6, WORLD, L7, PATTERNS };
+enum { NAMED, UNNAMED, PAD, TYPEDEF_OPEN, TAIL, POINTER, L3, L4, L5, L6, WORLD, L7, L8, PATTERNS };
 
 #define WORD_END "($|[^A-Za-z0-9_])"
 #define WORD_START "(^|[^A-Za-z0-9_])"
 #define IDENTIFIER "[A-Za-z_][A-Za-z0-9_]*"
 #define BYTE_CAST "\\(((const|unsigned)[[:space:]]+)?(char|u8|s8)[[:space:]]*\\*[[:space:]]*\\)"
 #define GLOBAL_WORD "\\((unsigned int|u32)\\)[[:space:]]*\\(?[[:space:]]*"
+#define N64_STRIDE "(744|0[xX]0*2[eE]8)[uUlL]*"
 
 static const char *const expressions[PATTERNS] = {
     "(struct|union)[[:space:]]+(" IDENTIFIER ")[[:space:]]*\\{",
@@ -45,7 +47,9 @@ static const char *const expressions[PATTERNS] = {
     "g_[A-Za-z0-9_]+[[:space:]]*(\\+[[:space:]]*(0[xX][0-9A-Fa-f]+|[0-9]+)[[:space:]]*)?\\)?"
     "[[:space:]]*([,}]|$)",
     WORD_START "(Shared_World|g_world)" WORD_END,
-    "[-+[][[:space:]]*0[xX]1[0-9A-Fa-f]{4}[uUlL]*" WORD_END};
+    "[-+[][[:space:]]*0[xX]1[0-9A-Fa-f]{4}[uUlL]*" WORD_END,
+    "[-+*/%]=?[[:space:]]*" N64_STRIDE "($|[^A-Za-z0-9_.])|(^|[^A-Za-z0-9_.])" N64_STRIDE
+    "[[:space:]]*[-+*/%]"};
 
 static regex_t patterns[PATTERNS];
 
@@ -372,6 +376,57 @@ static void check_lines(const char *path, const List *lines) {
     }
 }
 
+/** The closing quote of the literal that opens at quote, or the last character of the line. */
+static char *literal_end(char *quote) {
+    char *at = quote + 1;
+    while (*at != '\0' && *at != *quote) {
+        if (*at == '\\' && at[1] != '\0')
+            at++;
+        at++;
+    }
+    if (*at == '\0')
+        at--;
+    return at;
+}
+
+/** Blanks the comments and literals of a line. in_block carries an open comment to the next line. */
+static void keep_code(char *line, bool *in_block) {
+    for (char *at = line; *at != '\0'; at++) {
+        if (*in_block) {
+            if (strncmp(at, "*/", 2) == 0) {
+                *in_block = false;
+                *at++ = ' ';
+            }
+            *at = ' ';
+        } else if (strncmp(at, "//", 2) == 0) {
+            *at = '\0';
+            return;
+        } else if (strncmp(at, "/*", 2) == 0) {
+            *in_block = true;
+            *at++ = ' ';
+            *at = ' ';
+        } else if (*at == '"' || *at == '\'') {
+            char *end = literal_end(at);
+            memset(at, ' ', (size_t)(end - at) + 1);
+            at = end;
+        }
+    }
+}
+
+/** L8: no arithmetic on the actor size of the N64. */
+static void check_stride(const char *path, const List *lines) {
+    bool in_block = false;
+    for (size_t at = 0; at < lines->count; at++) {
+        char *code = strdup(lines->items[at]);
+        if (code == nullptr)
+            abort();
+        keep_code(code, &in_block);
+        if (matches(L8, code))
+            hit("L8", path, at + 1, lines->items[at]);
+        free(code);
+    }
+}
+
 static bool read_wires(const char *path) {
     List lines = {0};
     if (!is_file(path) || !read_lines(path, &lines)) {
@@ -423,13 +478,14 @@ static int scan_tree(const char *scan, const char *wire_list, bool tracked) {
         read = read_lines(files.items[i], &lines) && read;
         check_pads(files.items[i], &lines);
         check_lines(files.items[i], &lines);
+        check_stride(files.items[i], &lines);
         list_free(&lines);
     }
     list_free(&files);
     if (findings > 0)
         (void)fprintf(stderr,
                       "runtime-overlay-lint: %d finding(s). Read a runtime record through its "
-                      "owner field, keep pads only in wire records.\n",
+                      "owner field, keep pads only in wire records, stride actors by sizeof.\n",
                       findings);
     if (findings > 0 || !read)
         return EXIT_FAILURE;

@@ -13,8 +13,8 @@
 #include "motech/ragdoll_anatomy.h"
 #include "motech/status.h"
 
-/* The roll of an upper arm and of a thigh that MoTech lets the plane of a hinge have, with a little for the solver. */
-constexpr float REACH_ELBOW_ROLL = 1.40f, REACH_KNEE_ROLL = 0.80f;
+/* The roll of an upper arm and of a thigh that MoTech lets the plane of a hinge have. */
+constexpr float REACH_ELBOW_ROLL = 1.3090f, REACH_KNEE_ROLL = 0.6981f;
 constexpr float REACH_BENT = 0.15f; /* radians. A limb bent less than this shows no plane */
 /* Radians that the oval cone of a shoulder reaches over a side of its range while the arm is far to the front. A hip has 0.04. */
 constexpr float REACH_OVAL = 0.16f;
@@ -80,7 +80,12 @@ static inline float DollReach_Past(const Pack_Fighter *fighter, uint32_t index, 
     const MoTechVec3 way = motech_vec3_normalize(aside);
     const float forward = motech_vec3_dot(way, bound.bend);
     const float most = bound.anatomy == MOTECH_ANATOMY_ELBOW ? REACH_ELBOW_ROLL : REACH_KNEE_ROLL;
-    return forward < cosf(most) ? angle : angle - range.bend_most;
+    const float rolled = acosf(fminf(fmaxf(forward, -1.0f), 1.0f)) - most;
+    if (rolled <= 0.0f) {
+        return angle - range.bend_most;
+    }
+    /* to the nearest place it may take: at the edge of the roll, or straight for a bend to the back */
+    return rolled < 1.5707963f ? asinf(sinf(angle) * sinf(rolled)) : angle;
 }
 
 #endif

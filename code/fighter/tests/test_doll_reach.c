@@ -27,6 +27,9 @@ constexpr float SLACK = 0.12f;      /* radians that the solver gives a joint und
 constexpr float QUARTER = 1.57079633f;
 static const MoTechDeathMark AT_ONCE = {1, 0.0};
 static const MoTechDeathProfile MARKS = {&AT_ONCE, 1};
+/* Frames in a row that a joint may stay out of its reach in a fall. No hinge may, and no joint of a made figure. The light hand of a
+ * real one may for a tenth of a second, as the floor presses on it. */
+static int s_give;
 static int s_wrong; /* bends past the reach of a body. Each is named, and the test ends red once all have run */
 
 typedef struct Rig {
@@ -342,10 +345,12 @@ static void thrown(const MoTechPhysicsApi *api, const char *name, const Pack_Fig
                 most = past > most.past ? (DollReach){past, b} : most;
                 out[b] = past <= SLACK ? 0 : out[b] + 1;
                 longest = out[b] > longest ? out[b] : longest;
-                if (out[b] == 1) {
+                const uint32_t anatomy = fighter->bones[b].anatomy;
+                const bool hinge = anatomy == MOTECH_ANATOMY_ELBOW || anatomy == MOTECH_ANATOMY_KNEE;
+                if (out[b] == (hinge ? 1 : s_give + 1)) {
                     ++s_wrong;
                     (void)fprintf(stderr, "%s: throw %zu bends %s of anatomy %u %.0f degrees too far in frame %d\n", name, p,
-                                  fighter->joints[fighter->bones[b].joint].name, fighter->bones[b].anatomy, (double)past * 57.2958, f);
+                                  fighter->joints[fighter->bones[b].joint].name, anatomy, (double)past * 57.2958, f);
                 }
             }
         }
@@ -370,6 +375,14 @@ static void behind(const MoTechPhysicsApi *api) {
     MoTechRagdollJoint hand = {0};
     Test_Check(Pack_DollBind(&rig.fighter, HAND, &hand) == MOTECH_OK, "a hand before its joint is bound");
     Test_Check(fabsf(motech_vec3_length(hand.child_frame.position) - rig.bones[HAND].half.y) < 0.02f, "it turns at its own end");
+    /* a mark at the side of a hand, as the hands of a real pack have one, does not turn it out of its reach */
+    static Rig marked;
+    make_figure(&marked, &LAYOUTS[0]);
+    name_joint(&marked, PART_COUNT, HAND);
+    marked.stance[PART_COUNT] = marked.stance[HAND];
+    marked.stance[PART_COUNT].position.x -= 0.05f;
+    marked.fighter.joint_count = PART_COUNT + 1;
+    Test_Check(DollReach_Past(&marked.fighter, HAND, marked.stance) < 0.0f, "a hand with a mark at its side is within its reach");
     forced(api, "bodies before their joints", &rig.fighter);
     thrown(api, "bodies before their joints", &rig.fighter, rig.stance);
 }
@@ -436,6 +449,7 @@ static void refuses(void) {
 
 /* Characters of real packs, unpacked to <folder>/base. They start in their rest pose, which holds a weapon with bent arms. */
 static void real(const MoTechPhysicsApi *api, int count, char **names, const char *folder) {
+    s_give = 3;
     MoTechVfs *vfs = fx_mount(folder, nullptr);
     for (int i = 0; i + 1 < count; i += 2) {
         Pack_Character character = {0};

@@ -74,6 +74,16 @@ static bool of_limb(uint32_t anatomy) {
 }
 
 /**
+ * Answers whether a bone is a hand or a foot. What hangs on one is a finger, a toe or a mark at its side, which says nothing of
+ * the way it points.
+ * @param anatomy A MoTechAnatomy.
+ * @return True for a wrist and an ankle.
+ */
+static bool of_end(uint32_t anatomy) {
+    return anatomy == MOTECH_ANATOMY_WRIST || anatomy == MOTECH_ANATOMY_ANKLE;
+}
+
+/**
  * Finds the joint of a limb below a bone. The bone runs there, since the middle of its skin lies beside it where a sleeve or a
  * claw stands out.
  * @param fighter The fighter.
@@ -161,8 +171,8 @@ int Pack_DollBind(const Pack_Fighter *fighter, uint32_t index, MoTechRagdollJoin
     }
     if (of_trunk(bone->anatomy)) {
         follow_bone(&trunk, &place);
-    } else if (below == nullptr && of_limb(bone->anatomy)) {
-        place.bone = place.along; /* only skin shows where it runs, and the stance is straight */
+    } else if (of_end(bone->anatomy) || (below == nullptr && of_limb(bone->anatomy))) {
+        place.bone = place.along; /* no joint shows where it runs, and the stance is straight */
     }
     stand_behind(bone->half, &place);
     return motech_joint_bind(&place, out);

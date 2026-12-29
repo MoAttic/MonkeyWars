@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module MonkeyWars GameMod plugin entry points conforming to MoTechGameModApi.
+ * @module The game module of Turok: Rage Wars, which MonkeyWars loads as its MoTechGameModApi plugin. The engine and the port
+ * reach the game through this header.
  */
 #ifndef G_PUBLIC_H
 #define G_PUBLIC_H
@@ -17,13 +18,13 @@ extern "C" {
 #endif
 
 /**
- * Builds the MoTech GameMod plugin descriptor for MonkeyWars.
+ * Builds the MoTech GameMod plugin descriptor of Turok: Rage Wars, named COM_GAME_RAGEWARS.
  * @return Plugin descriptor ready for motech_engine_register_plugin.
  */
 MoTechPluginInfo G_Plugin(void);
 
 /**
- * Initializes the MonkeyWars game module with engine host services.
+ * Initializes the Turok: Rage Wars game module with engine host services.
  * @param self Opaque GameMod instance pointer.
  * @param host Engine host service table.
  * @return MOTECH_OK on success or a negative MoTechStatus error code.
@@ -31,7 +32,7 @@ MoTechPluginInfo G_Plugin(void);
 int G_Init(void *self, const MoTechHost *host);
 
 /**
- * Advances MonkeyWars simulation state by one fixed simulation step.
+ * Advances the simulation state of Turok: Rage Wars by one fixed simulation step.
  * @param self Opaque GameMod instance pointer.
  * @param fixed_dt Fixed simulation step duration in seconds.
  */
@@ -109,7 +110,7 @@ void G_OnEvent(void *self, const MoTechTickEvent *event);
 void G_SequencePress(bool any, bool confirm);
 
 /**
- * Releases all resources held by the MonkeyWars game module.
+ * Releases all resources held by the Turok: Rage Wars game module.
  * @param self Opaque GameMod instance pointer.
  */
 void G_Shutdown(void *self);

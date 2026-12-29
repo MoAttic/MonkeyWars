@@ -16,9 +16,11 @@
 #include "TRIALS/TRIALS_MATCH.H"
 #include "assets/pack_arsenal.h"
 #include "assets/pack_cast.h"
+#include "game/g_public.h"
 #include "input/in_pakfmt.h"
 #include "modes/modes.h"
 #include "motech/status.h"
+#include "qcommon/com_game.h"
 #include "test_check.h"
 
 extern void Player_InitializeProfiles(void);
@@ -387,6 +389,7 @@ static void refusals_are_told(void)
 
 int main(void)
 {
+    Test_Check(strcmp(G_Plugin().name, COM_GAME_RAGEWARS) == 0, "the game module has the name of its game");
     PlayerStore_Open("user/saves", &k_fs);
     cartridge_goes_to_the_card();
     the_rest_goes_to_the_file();

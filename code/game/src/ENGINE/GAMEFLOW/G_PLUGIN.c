@@ -1,5 +1,5 @@
 /**
- * @module MonkeyWars GameMod plugin: the MoTechGameModApi table and its eight callbacks.
+ * @module The game module of Turok: Rage Wars: the MoTechGameModApi table and its eight callbacks.
  *
  * G_Init sets the tick rate of the engine from sim_hz. G_Tick runs one simulation step as long as the engine tick,
  * synchronously on the simulation thread, builds a game frame and records it through R_FrameBegin and the R_Hud passes.
@@ -22,6 +22,7 @@
 #include "motech/interp.h"
 #include "motech/plugin.h"
 #include "motech/status.h"
+#include "qcommon/com_game.h"
 #include "qcommon/com_rng.h"
 #include "renderer/r_plugin.h"
 #include "sys/sys_cvars.h"
@@ -115,7 +116,7 @@ MoTechPluginInfo G_Plugin(void) {
         .table = G_TABLE_HEADER(MoTechPluginInfo),
         .kind = MOTECH_PLUGIN_GAMEMOD,
         .api_size = sizeof s_api,
-        .name = "monkeywars",
+        .name = COM_GAME_RAGEWARS,
         .api = &s_api,
     };
 }

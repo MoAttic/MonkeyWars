@@ -16,7 +16,8 @@ is no game by itself.
 An id with no row is a mod or a pack, and its progress goes to the save file. The Catacombs and the modes of the menus belong to
 MonkeyWars and use the save file too.
 
-`code/game` holds the rules of *Turok: Rage Wars*, which every match runs on. The files of its cartridge are in
+`code/game` is the game module of *Turok: Rage Wars*. The engine loads it through `code/game/g_public.h` as the plugin
+`ragewars`, and every match runs on its rules. The plugins of the port are named `monkeywars.renderer` and `monkeywars.audio`. The files of its cartridge are in
 `games/ragewars/`. The other games come as packs in `packs/<id>/`.
 
 ## Where progress goes

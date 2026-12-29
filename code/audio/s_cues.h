@@ -161,10 +161,10 @@ typedef struct S_PackSource {
 /** Tells whether the pack holds a file. */
 typedef bool (*S_PackHasFn)(void *user, const char *path);
 
-/** When a bot says the quip of its character, which the owner entry of the cue table holds. */
+/** How often a character speaks, which the owner entry of the cue table holds. It governs the cues quip and enemy_spot. */
 typedef struct S_PackQuip {
-    float chance;   /* over 0 to 1, the share of fights that begin with it */
-    float cooldown; /* seconds from one quip to the next, 0 to 3600 */
+    float chance;   /* over 0 to 1, the share of the occasions that it speaks at */
+    float cooldown; /* seconds from one line to the next, 0 to 3600 */
 } S_PackQuip;
 
 /** One row of a pack cue table. cue.id is S_CUE_PACK_FIRST plus the index of the row. */
@@ -175,7 +175,7 @@ typedef struct S_PackRow {
     const char *name; /* the cue name, static */
     bool cycle;       /* the pick rule: in turn, else at random */
     uint32_t turn;    /* counted on the first row of an owner and cue */
-    S_PackQuip quip;  /* of the owner, on a row of the cue quip */
+    S_PackQuip quip;  /* of the owner, on a row of the cues quip and enemy_spot */
 } S_PackRow;
 
 /** The rows of every pack table read so far. */
@@ -217,10 +217,11 @@ int S_PackCuesAdd(const char *json, size_t size, const S_PackSource *pack, S_Pac
 bool S_PackCueNamed(S_CueOwner kind, const char *name);
 
 /**
- * Tells whether a pack cue is a character's voice line, which s_voicevolume scales: the cries of pain and death.
+ * Tells whether a pack cue is a character's voice line, which s_voicevolume scales: the cries of pain and death and the line at
+ * the sight of an enemy.
  * @param kind The owner kind.
  * @param name The cue name.
- * @return True for pain or death of a character.
+ * @return True for pain, death or enemy_spot of a character.
  */
 bool S_PackCueVoice(S_CueOwner kind, const char *name);
 

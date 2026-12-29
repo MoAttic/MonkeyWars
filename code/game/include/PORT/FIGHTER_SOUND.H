@@ -2,8 +2,8 @@
 #ifndef PORT_FIGHTER_SOUND_H
 #define PORT_FIGHTER_SOUND_H
 /**
- * @module The sounds that pack characters make as they move and fight: footstep, jump, land, attack, the quip of a bot and the
- * line of a chosen character. The call sites of the game play the others through FIGHTER_BODY.H.
+ * @module The sounds that pack characters make as they move and fight: footstep, jump, land, attack, the quip of a bot, the line
+ * at the sight of an enemy and that of a chosen character. The call sites of the game play the others through FIGHTER_BODY.H.
  */
 struct SharedPlayer;
 

@@ -76,6 +76,27 @@ s32 Nav_WithinSight(const SharedPlayer *bot, const SharedPlayer *target) {
 }
 
 /**
+ * Tells whether a player could see another one, with no wall between their eyes.
+ *
+ * @param viewer The player who looks.
+ * @param target The player it looks for.
+ * @return 1 when nothing hides the target.
+ */
+s32 Nav_CanSeePlayer(SharedPlayer *viewer, const SharedPlayer *target) {
+    if (!Nav_WithinSight(viewer, target)) {
+        return 0;
+    }
+    CVector3 from = viewer->actor.position0;
+    CVector3 to = target->actor.position0;
+    from.y += g_difficultyAimHeightOffset;
+    to.y += g_difficultyAimHeightOffset;
+    if (CCollision_SweepPoint(viewer, from, to, &g_particleCollisionProbeResult) == 0) {
+        return 1;
+    }
+    return g_collisionCurrentActor->actor == (const void *)target;
+}
+
+/**
  * Tells whether a bot sees a target, with no wall between their eyes.
  *
  * @param brain The bot, or null.
@@ -83,19 +104,5 @@ s32 Nav_WithinSight(const SharedPlayer *bot, const SharedPlayer *target) {
  * @return 1 when it sees the target.
  */
 s32 Nav_CanSeeTarget(const AiController *brain, const SharedPlayer *target) {
-    if (brain == 0 || target == 0) {
-        return 0;
-    }
-    SharedPlayer *bot = brain->player;
-    if (!Nav_WithinSight(bot, target)) {
-        return 0;
-    }
-    CVector3 from = bot->actor.position0;
-    CVector3 to = target->actor.position0;
-    from.y += g_difficultyAimHeightOffset;
-    to.y += g_difficultyAimHeightOffset;
-    if (CCollision_SweepPoint(bot, from, to, &g_particleCollisionProbeResult) == 0) {
-        return 1;
-    }
-    return g_collisionCurrentActor->actor == (const void *)target;
+    return brain != 0 && target != 0 && Nav_CanSeePlayer(brain->player, target);
 }

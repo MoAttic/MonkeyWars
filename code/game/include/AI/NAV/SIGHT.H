@@ -24,6 +24,16 @@ f32 Nav_SightLimit(const SharedPlayer *player);
 s32 Nav_WithinSight(const SharedPlayer *bot, const SharedPlayer *target);
 
 /**
+ * Tells whether a player could see another one: it is within sight and no wall stands between their eyes. Where the player looks
+ * does not count.
+ *
+ * @param viewer The player who looks.
+ * @param target The player it looks for.
+ * @return 1 when nothing hides the target.
+ */
+s32 Nav_CanSeePlayer(SharedPlayer *viewer, const SharedPlayer *target);
+
+/**
  * Tells whether a bot sees a target: it is within sight and no wall stands between their eyes.
  *
  * @param brain The bot, or null.

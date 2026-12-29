@@ -161,28 +161,36 @@ static void check_pickups(void)
     CHECK(S_PackCueNamed(S_OWNER_PICKUP, "respawn") && !S_PackCueNamed(S_OWNER_LEVEL, "respawn"));
 }
 
-/** A character answers for its ten cues, and for a quip only when its entry says how often. */
+/** A character answers for its ten cues, and for a quip or an enemy_spot only when its entry says how often. */
 static void check_quip(void)
 {
 #define SCOUT "{\"kind\":\"character\",\"id\":\"scout\"}"
 #define SILENT "\"footstep\",\"jump\",\"land\",\"swim\",\"splash\",\"pain\",\"death\",\"gib\",\"select\",\"attack\""
-#define LINE                                                                                                           \
-    "{\"owner\":" SCOUT ",\"cue\":\"quip\",\"pick\":\"random\",\"path\":\"audio/fixture/a.wav\",\"gain\":1,\"falloff\":0,"      \
+#define SAID(cue, path)                                                                                                \
+    "{\"owner\":" SCOUT ",\"cue\":\"" cue "\",\"pick\":\"random\",\"path\":\"" path "\",\"gain\":1,\"falloff\":0,"            \
     "\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0}"
+#define LINE SAID("quip", "audio/fixture/a.wav")
+#define SIGHT SAID("enemy_spot", "audio/fixture/b.wav") "," SAID("enemy_spot", "audio/fixture/c.wav")
+#define OFTEN ",\"quip\":{\"chance\":0.25,\"cooldown\":12}"
 #define SPEECH(missing, quip, rows)                                                                                    \
     "{\"schema\":\"motech.cues/1\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" SCOUT ",\"missing\":[" missing "]" quip        \
     "}],\"cues\":[" rows "]}"
     static const S_PackOwner scouts[] = {{S_OWNER_CHARACTER, "scout", false}};
     const S_PackSource pack = {.id = "fixture", .owners = scouts, .owner_count = 1};
-    static const char speaks[] = SPEECH(SILENT, ",\"quip\":{\"chance\":0.25,\"cooldown\":12}", LINE),
+    static const char speaks[] = SPEECH(SILENT, OFTEN, LINE), spots[] = SPEECH(SILENT, OFTEN, SIGHT),
                       quiet[] = SPEECH(SILENT, "", "");
     char why[320];
     S_PackTable table = {0};
     CHECK(S_PackCuesAdd(speaks, strlen(speaks), &pack, nullptr, nullptr, &table, why, sizeof why) == MOTECH_OK);
     CHECK(table.count == 1 && table.rows[0].quip.chance == 0.25f && table.rows[0].quip.cooldown == 12.0f);
     S_PackCuesFree(&table);
+    CHECK(S_PackCuesAdd(spots, strlen(spots), &pack, nullptr, nullptr, &table, why, sizeof why) == MOTECH_OK);
+    CHECK(table.count == 2 && strcmp(table.rows[1].name, "enemy_spot") == 0 && table.rows[1].quip.cooldown == 12.0f);
+    S_PackCuesFree(&table);
     CHECK(S_PackCuesAdd(quiet, strlen(quiet), &pack, nullptr, nullptr, &table, why, sizeof why) == MOTECH_OK);
     S_PackCuesFree(&table);
+    CHECK(refused(SPEECH(SILENT, "", SIGHT), &pack, "has rows and no chance"));
+    CHECK(refused(SPEECH(SILENT ",\"enemy_spot\"", "", ""), &pack, "is no cue"));
     CHECK(refused(SPEECH(SILENT, "", LINE), &pack, "has rows and no chance"));
     CHECK(refused(SPEECH(SILENT, ",\"quip\":{\"chance\":1,\"cooldown\":1}", ""), &pack, "and no rows"));
     CHECK(refused(SPEECH(SILENT ",\"quip\"", "", ""), &pack, "is no cue"));
@@ -192,10 +200,45 @@ static void check_quip(void)
     CHECK(refused(SPEECH(SILENT, ",\"quip\":{\"chance\":1}", LINE), &pack, "quip needs a chance"));
     CHECK(refused(SPEECH(SILENT, ",\"quip\":{\"chance\":1,\"cooldown\":1,\"who\":1}", LINE), &pack, "quip needs a chance"));
     CHECK(S_PackCueNamed(S_OWNER_CHARACTER, "attack") && !S_PackCueNamed(S_OWNER_CHARACTER, "shoot"));
-#undef SCOUT
-#undef SILENT
 #undef LINE
-#undef SPEECH
+}
+
+/** The table that serve_sight gives: a scout with two lines at the sight of an enemy and no quip. */
+static const char sight[] = SPEECH(SILENT, OFTEN, SIGHT);
+
+/** Serves the table of the scout. */
+static int serve_sight(const MoTechHost *host, const char *path, void **data, size_t *size)
+{
+    static char table[sizeof sight];
+    (void)host;
+    CHECK(strcmp(path, "data/fixture/cues.json") == 0);
+    memcpy(table, sight, sizeof sight);
+    *data = table;
+    *size = sizeof sight - 1;
+    return MOTECH_OK;
+}
+
+/** The lines at the sight of an enemy play by their name, each at some time, and the quip of the same fighter stays unknown. */
+static void check_enemy_spot(void)
+{
+    static const S_PackOwner scouts[] = {{S_OWNER_CHARACTER, "scout", false}};
+    const S_PackSource pack = {.id = "fixture", .owners = scouts, .owner_count = 1};
+    static const MoTechHost host = {.log = count_error, .pack_read = serve_sight, .pack_free = keep};
+    const int before = errors;
+    S_EventsPacks(&pack, 1);
+    S_EventsAttach(&host);
+    S_PackQuip quip = {0};
+    CHECK(S_PackQuipOf("fixture", "scout", "enemy_spot", &quip) && quip.chance == 0.25f && quip.cooldown == 12.0f);
+    CHECK(!S_PackQuipOf("fixture", "scout", "quip", &quip));
+    bool heard[2] = {false, false};
+    for (int i = 0; i < 64; i++) {
+        const uint32_t line = S_PackCue("fixture", S_OWNER_CHARACTER, "scout", "enemy_spot");
+        CHECK(line == S_CUE_PACK_FIRST || line == S_CUE_PACK_FIRST + 1);
+        heard[line - S_CUE_PACK_FIRST] = true;
+    }
+    CHECK(heard[0] && heard[1] && errors == before);
+    S_EventsPacks(nullptr, 0);
+    S_EventsDetach();
 }
 
 /** @return 0 when every check passes. */
@@ -206,6 +249,7 @@ int main(void)
     check_faults();
     check_pickups();
     check_quip();
+    check_enemy_spot();
 
     /* a second table goes on with the numbers of the first */
     S_PackTable table = {0};
@@ -227,7 +271,7 @@ int main(void)
     CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "door") == 0 && errors == 0);
     CHECK(S_PackCue("fixture", S_OWNER_CHARACTER, "scout", "jump") == 0 && errors == 1);
     S_PackQuip quip;
-    CHECK(!S_PackQuipOf("fixture", "yard", &quip) && !S_PackQuipOf(nullptr, "yard", &quip));
+    CHECK(!S_PackQuipOf("fixture", "yard", "quip", &quip) && !S_PackQuipOf(nullptr, "yard", "quip", &quip));
     /* the row is found and the closed mixer refuses it, a number past the rows is an error */
     CHECK(S_EventPlay(S_CUE_PACK_FIRST, &flat, nullptr) == MOTECH_ERR_CONTRACT);
     CHECK(S_EventPlay(S_CUE_PACK_FIRST + 3, &flat, nullptr) == MOTECH_ERR_NOT_FOUND);

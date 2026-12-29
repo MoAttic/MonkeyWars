@@ -66,13 +66,14 @@ int S_EventsPreload(void);
 uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const char *cue);
 
 /**
- * Tells how often a bot says the quip of a pack character.
+ * Tells how often a pack character says the lines of a spoken cue.
  * @param pack The pack id.
  * @param owner The character id.
+ * @param cue The cue, quip or enemy_spot.
  * @param out Receives the chance and the cooldown.
- * @return False for a character without a quip, and then out is left alone.
+ * @return False for a character without a line for the cue, and then out is left alone.
  */
-bool S_PackQuipOf(const char *pack, const char *owner, S_PackQuip *out);
+bool S_PackQuipOf(const char *pack, const char *owner, const char *cue, S_PackQuip *out);
 
 /**
  * Picks one music track of a pack arena.

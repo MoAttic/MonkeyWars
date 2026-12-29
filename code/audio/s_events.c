@@ -253,13 +253,14 @@ uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const c
     return chosen;
 }
 
-bool S_PackQuipOf(const char *pack, const char *owner, S_PackQuip *out)
+bool S_PackQuipOf(const char *pack, const char *owner, const char *cue, S_PackQuip *out)
 {
-    if (!pack || !owner || !out || ensure_packs() != MOTECH_OK)
+    if (!pack || !owner || !cue || !out || ensure_packs() != MOTECH_OK)
         return false;
     for (size_t i = 0; i < events.pack_table.count; i++) {
         const S_PackRow *row = &events.pack_table.rows[i];
-        if (row->quip.chance > 0.0f && strcmp(row->owner, owner) == 0 && strcmp(row->pack, pack) == 0) {
+        const bool spoken = row->quip.chance > 0.0f && strcmp(row->name, cue) == 0;
+        if (spoken && strcmp(row->owner, owner) == 0 && strcmp(row->pack, pack) == 0) {
             *out = row->quip;
             return true;
         }

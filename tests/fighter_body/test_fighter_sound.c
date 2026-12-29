@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "TYPES.H"
+#include "AI/NAV/SIGHT.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -24,9 +25,15 @@ enum { STANDS = 2, WALKS = 3, RISES = 5, FALLS = 6, SWIMS = 12, IN_WATER = 0x100
 double g_tickSeconds = 1.0 / 30.0;
 float g_playerWalkingStepInterval = 6.0f, g_playerWalkingStepSpeedThreshold = 5.12f;
 GameSession g_gameSession;
+Shared_Game g_gameSettings;
+CollisionResult *g_collisionCurrentActor;
 
 static Pack_Character s_character = {.id = "scout", .pack = "fixture"};
-static bool s_speaks, s_shoots;
+static bool s_speaks, s_spots, s_shoots;
+static bool s_walled;     /* a wall stands between the two players */
+static float s_angle;     /* where the foe stands to the heading of the player */
+static int s_looks;       /* the looks across the arena */
+static CollisionResult s_contact;
 static char s_heard[256]; /* the names of the cues, each behind a space */
 
 /** Notes the name of a cue behind those heard before. */
@@ -42,10 +49,23 @@ const Pack_Character *Pack_CastByNumber(int number) {
 int Fighter_Number(const Shared_PlayerSettingsRecord *record) {
     return PACK_CHARACTER_FIRST + record->look - 1;
 }
-bool S_PackQuipOf(const char *pack, const char *owner, S_PackQuip *out) {
+bool S_PackQuipOf(const char *pack, const char *owner, const char *cue, S_PackQuip *out) {
     Test_Check(strcmp(pack, "fixture") == 0 && strcmp(owner, "scout") == 0, "the quip of the look");
+    if (strcmp(cue, "enemy_spot") == 0 ? !s_spots : !s_speaks)
+        return false;
     *out = (S_PackQuip){.chance = 1.0f, .cooldown = 60.0f};
-    return s_speaks;
+    return true;
+}
+f32 Barrel_GetSignedAngleToPoint(void *actor, CVector3 point) {
+    (void)actor;
+    (void)point;
+    return s_angle;
+}
+s32 Nav_CanSeePlayer(SharedPlayer *viewer, const SharedPlayer *target) {
+    Test_Check(viewer != target, "nobody looks for itself");
+    ++s_looks;
+    g_collisionCurrentActor->actor = &viewer->actor; /* as a sweep leaves its own contact */
+    return !s_walled;
 }
 uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const char *cue) {
     return kind == S_OWNER_CHARACTER && strcmp(cue, "select") == 0 ? 77 : 0;
@@ -95,8 +115,52 @@ static bool sees_and_hears(const SharedPlayer *player, int ticks, const char *cu
     return strcmp(s_heard, cues) == 0;
 }
 
+/** The line at the sight of an enemy, for a person: who counts as one, and when. */
+static void check_sight(SharedPlayer *player, SharedPlayer *foe) {
+    LevelActor *const touched = &foe->actor;
+    s_contact.actor = touched;
+    s_spots = true;
+    s_looks = 0;
+    Fighter_SoundReset();
+    Test_Check(hears(30, "") && s_looks == 0, "a fighter alone spots nobody");
+    player->next = foe;
+
+    s_walled = true;
+    Test_Check(hears(30, "") && s_looks == 15, "a wall hides the foe, and a tick looks at one player alone");
+    s_walled = false;
+    s_angle = -1.0f;
+    Test_Check(hears(30, ""), "one beside the fighter is not in view");
+    s_angle = -0.5f;
+    foe->fxFlags = PLAYER_FX_CLOAKED;
+    Test_Check(hears(30, ""), "nor is a cloaked one");
+    foe->fxFlags = 0;
+    foe->health = 0;
+    Test_Check(hears(30, ""), "nor a dead one");
+    foe->health = 100;
+    g_gameSettings.counters.teams = 1;
+    Test_Check(hears(30, ""), "a player of the same team is no enemy");
+    foe->record->rank = 1;
+    Test_Check(hears(2, " enemy_spot"), "one of the other team is spotted as it comes into view");
+    Test_Check(hears(3000, ""), "and never again while it stays there, even after the cooldown");
+    Test_Check(s_contact.actor == touched, "a look leaves the last contact of the match as it was");
+    s_walled = true;
+    Test_Check(hears(90, ""), "a wall comes between");
+    s_walled = false;
+    Test_Check(hears(2, " enemy_spot"), "and the foe is spotted anew");
+    s_walled = true;
+    Test_Check(hears(90, ""), "it hides again");
+    s_walled = false;
+    Test_Check(hears(90, ""), "and is back before the cooldown is over");
+    Fighter_SoundReset();
+    s_spots = false;
+    s_looks = 0;
+    Test_Check(hears(30, "") && s_looks == 0, "a fighter without the line does not look");
+    player->next = NULL;
+}
+
 int main(void) {
-    static SharedPlayer player;
+    static SharedPlayer player, foe;
+    static Shared_PlayerSettingsRecord foe_record;
     static Shared_PlayerSettingsRecord record;
     player.record = &record;
     player.health = 100;
@@ -104,6 +168,10 @@ int main(void) {
     player.actionState = WALKS;
     player.verticalSpeed = 10.0f;
     g_gameSession.menu[0].m_ActiveList.head = &player;
+    g_collisionCurrentActor = &s_contact;
+    foe.record = &foe_record;
+    foe.health = 100;
+    foe.playerIndex = 1;
 
     Test_Check(hears(60, ""), "a base character makes the sounds of the game alone");
     record.look = 1;
@@ -126,6 +194,7 @@ int main(void) {
     s_shoots = true;
     Test_Check(hears(30, " attack"), "a burst is one attack");
     s_shoots = false;
+    check_sight(&player, &foe);
 
     s_speaks = true;
     Test_Check(sees_and_hears(&player, 30, ""), "a human never says a quip");

@@ -236,10 +236,11 @@ uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const c
  *
  * @param pack Not read.
  * @param owner Not read.
+ * @param cue Not read.
  * @param out Left alone.
  * @return False, the answer for a character without one.
  */
-bool S_PackQuipOf(const char *pack, const char *owner, S_PackQuip *out) {
+bool S_PackQuipOf(const char *pack, const char *owner, const char *cue, S_PackQuip *out) {
     return false;
 }
 

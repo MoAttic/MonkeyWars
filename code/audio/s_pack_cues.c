@@ -12,9 +12,10 @@
 #include "motech/status.h"
 #include "qcommon/com_json.h"
 
-static const char *const CHARACTER_CUES[] = {"footstep", "jump", "land",   "swim",   "splash", "pain",
-                                             "death",    "gib",  "select", "attack", "quip",   nullptr};
-static const char QUIP[] = "quip";
+static const char *const CHARACTER_CUES[] = {"footstep", "jump",   "land",   "swim", "splash",     "pain", "death",
+                                             "gib",      "select", "attack", "quip", "enemy_spot", nullptr};
+static const char QUIP[] = "quip"; /* a cue, and the member that says how often the spoken cues come */
+static const char *const SPOKEN_CUES[] = {QUIP, "enemy_spot", nullptr};
 static const char *const LEVEL_CUES[] = {"ambient", "water", "door", "lift", "portal", "pickup", "hazard", nullptr};
 static const char *const PICKUP_CUES[] = {"pickup", "announce", "respawn", nullptr};
 static const char *const WEAPON_CUES[] = {"raise",   "lower",  "fire",   "alt_fire", "reload",  "empty", "charge",
@@ -24,6 +25,7 @@ static const char *const WEAPON_CUES[] = {"raise",   "lower",  "fire",   "alt_fi
 typedef struct Seen {
     bool listed;
     bool speaks;            /* the entry has a quip */
+    bool spoken;            /* a row is a line that the quip governs */
     S_PackQuip quip;
     uint32_t missing, used; /* one bit for each cue of the owner's list */
 } Seen;
@@ -84,9 +86,8 @@ bool S_PackCueNamed(S_CueOwner kind, const char *name)
 
 bool S_PackCueVoice(S_CueOwner kind, const char *name)
 {
-    if (kind != S_OWNER_CHARACTER || !name)
-        return false;
-    return strcmp(name, "pain") == 0 || strcmp(name, "death") == 0;
+    static const char *const voiced[] = {"pain", "death", "enemy_spot", nullptr};
+    return kind == S_OWNER_CHARACTER && place(voiced, name) >= 0;
 }
 
 /** @return The text of a string member that holds no NUL, or null. */
@@ -178,7 +179,7 @@ static int read_owners(Reader *reader, const Com_Json *owners)
         for (size_t j = 0; j < Com_JsonSize(missing); j++) {
             const char *name = Com_JsonGetString(Com_JsonAt(missing, j), nullptr);
             const int cue = place(cue_list(owner->kind), name);
-            if (cue < 0 || strcmp(name, QUIP) == 0 || (seen->missing & (1u << (unsigned)cue)))
+            if (cue < 0 || place(SPOKEN_CUES, name) >= 0 || (seen->missing & (1u << (unsigned)cue)))
                 return refuse(reader, "owner %s: missing[%zu] is no cue or stands twice", owner->id, j);
             seen->missing |= 1u << (unsigned)cue;
         }
@@ -266,14 +267,16 @@ static int read_row(const Reader *reader, const Com_Json *row, size_t at_row, S_
     out->kind = owner->kind;
     out->name = name;
     out->cycle = pick == 1;
-    if (strcmp(name, QUIP) == 0)
+    if (owner->kind == S_OWNER_CHARACTER && place(SPOKEN_CUES, name) >= 0) {
         out->quip = reader->seen[at].quip;
+        reader->seen[at].spoken = true;
+    }
     reader->seen[at].used |= 1u << (unsigned)cue;
     return MOTECH_OK;
 }
 
-/** Every owner of pack.json has an entry, and each of its cues is in the rows or in missing, never in both. The quip is
- * optional: it has rows when the entry of its owner says how often, and only then. */
+/** Every owner of pack.json has an entry, and each of its cues is in the rows or in missing, never in both. The spoken cues are
+ * optional: at least one of them has rows when the entry of its owner says how often, and only then. */
 static int covered(Reader *reader)
 {
     for (size_t i = 0; i < reader->pack->owner_count; i++) {
@@ -284,15 +287,14 @@ static int covered(Reader *reader)
         reader->fault = (int)i;
         if (!seen->listed)
             return refuse(reader, "owner %s has no entry", owner->id);
+        if (seen->spoken != seen->speaks)
+            return refuse(reader, "owner %s, quip %s", owner->id,
+                          seen->spoken ? "has rows and no chance and cooldown" : "has a chance and cooldown and no rows");
         const char *const *list = cue_list(owner->kind);
         for (int cue = 0; list[cue]; cue++) {
             const bool used = seen->used & (1u << (unsigned)cue);
-            if (strcmp(list[cue], QUIP) == 0) {
-                if (used != seen->speaks)
-                    return refuse(reader, "owner %s, cue quip %s", owner->id,
-                                  used ? "has rows and no chance and cooldown" : "has a chance and cooldown and no rows");
+            if (place(SPOKEN_CUES, list[cue]) >= 0)
                 continue;
-            }
             if (used == (bool)(seen->missing & (1u << (unsigned)cue)))
                 return refuse(reader, "owner %s, cue %s is %s", owner->id, list[cue],
                               used ? "in cues and in missing" : "in neither cues nor missing");

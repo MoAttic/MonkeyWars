@@ -60,7 +60,7 @@ The cue table answers for every character, level and weapon. A cue has one or mo
 
 | Owner kind | Cues |
 |---|---|
-| `character` | `footstep` `jump` `land` `swim` `splash` `pain` `death` `gib` `select` `attack`, and the optional `quip` |
+| `character` | `footstep` `jump` `land` `swim` `splash` `pain` `death` `gib` `select` `attack`, and the optional `quip` and `enemy_spot` |
 | `level` | `ambient` `water` `door` `lift` `portal` `pickup` `hazard` |
 | `weapon` | `raise` `lower` `fire` `alt_fire` `reload` `empty` `charge` `spin_up` `flight` `impact` `explode` `pickup` |
 
@@ -84,14 +84,25 @@ Every character has the same ten cues, and the game plays them by name alone.
 
 A `swim`, `splash` or `gib` in `missing` leaves the sound of the arena, which all fighters share. Any other one is silent.
 
-`quip` is a line that a bot says now and then as it gets its target in sight, before it attacks. A human never says it. The
-owner entry says how often, and the rows hold the lines. An owner without a quip leaves both out.
+Two more cues are lines that a character says now and then. A character may have either, both or none.
+
+| Cue | When it plays |
+|---|---|
+| `quip` | as a bot gets its target in sight, before it attacks. A human never says it |
+| `enemy_spot` | as an enemy comes into view of any fighter, a human too |
+
+An enemy is in view within 45 degrees of the heading, up to the end of sight and behind no wall. A cloaked one is not. One that
+stays in view is spotted once, and again after it was out of view for 2 seconds. `s_voicevolume` scales `enemy_spot`.
+
+The `quip` member of the owner entry says how often, for both cues, and the rows hold the lines. An owner without a line leaves
+it out. Neither cue ever stands in `missing`.
 
 ```json
 {"owner": {"kind": "character", "id": "scout"}, "missing": [], "quip": {"chance": 0.3, "cooldown": 20}}
 ```
 
-`chance` is over 0 and at most 1, one draw for each fight that begins. `cooldown` is 0 to 3600 seconds between two lines.
+`chance` is over 0 and at most 1, one draw for each fight that begins and each enemy that is spotted. `cooldown` is 0 to 3600
+seconds between two lines of a fighter, whichever cue they are from.
 
 ## Space and scale
 

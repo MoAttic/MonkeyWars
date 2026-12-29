@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_fighter_voice.c
- * @brief The cues that the moves of a fighter start: strides, jumps, landings, attacks and the quip of a bot.
+ * @brief The cues that the moves of a fighter start: strides, jumps, landings, attacks, the quip of a bot and the line at the
+ * sight of an enemy.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -89,10 +90,47 @@ static void check_quips(void) {
     CHECK(count(&voice, lucky, &OFTEN, 1.0f, FIGHTER_CUE_QUIP) == 1);
 }
 
+/** A foe is spotted once as it comes into view, another one anew, and all of it within one cooldown. */
+static void check_sight(void) {
+    static constexpr S_PackQuip always = {.chance = 1.0f}, rare = {.chance = 1.0f, .cooldown = 8.0f};
+    const FighterMoves none = {0}, one = {.seen = 1u}, both = {.seen = 1u | 1u << (FIGHTER_FOES - 1u)};
+    FighterVoice voice = {0};
+    CHECK(count(&voice, one, nullptr, 1.0f, ~0u) == 0); /* a fighter without a line */
+    voice = (FighterVoice){0};
+    CHECK(count(&voice, none, &always, 10.0f, ~0u) == 0);
+    CHECK(count(&voice, one, &always, 60.0f, FIGHTER_CUE_ENEMY_SPOT) == 1); /* it stays in view */
+    CHECK(count(&voice, none, &always, FIGHTER_SIGHT_GAP / 2, ~0u) == 0);
+    CHECK(count(&voice, one, &always, 1.0f, ~0u) == 0); /* it was behind a pillar */
+    CHECK(count(&voice, both, &always, 5.0f, FIGHTER_CUE_ENEMY_SPOT) == 1); /* a second foe beside it */
+    CHECK(count(&voice, none, &always, FIGHTER_SIGHT_GAP, ~0u) == 0);
+    CHECK(count(&voice, both, &always, 5.0f, FIGHTER_CUE_ENEMY_SPOT) == 1); /* two at once are one line */
+
+    voice = (FighterVoice){0};
+    CHECK(count(&voice, one, &rare, 1.0f, FIGHTER_CUE_ENEMY_SPOT) == 1);
+    CHECK(count(&voice, none, &rare, FIGHTER_SIGHT_GAP, ~0u) == 0);
+    CHECK(count(&voice, one, &rare, rare.cooldown, ~0u) == 0); /* back too soon, and in view as the cooldown ends */
+    CHECK(count(&voice, none, &rare, FIGHTER_SIGHT_GAP, ~0u) == 0);
+    CHECK(count(&voice, one, &rare, 1.0f, FIGHTER_CUE_ENEMY_SPOT) == 1);
+
+    /* a bot that spots its target says one of its two lines */
+    const FighterMoves attacks = {.seen = 1u, .targeting = true};
+    voice = (FighterVoice){0};
+    const FighterMoves first = {.seconds = STEP, .alive = true, .seen = 1u, .targeting = true};
+    CHECK(FighterVoice_Step(&voice, &first, &rare) == FIGHTER_CUE_ENEMY_SPOT);
+    CHECK(count(&voice, attacks, &rare, 5.0f, ~0u) == 0);
+    /* the draw decides, and a life starts without knowing anybody */
+    const FighterMoves unlucky = {.seen = 1u, .draw = 0.5f}, dead = {.seconds = STEP, .seen = 1u};
+    voice = (FighterVoice){0};
+    CHECK(count(&voice, unlucky, &OFTEN, 5.0f, ~0u) == 0);
+    CHECK(FighterVoice_Step(&voice, &dead, &always) == 0);
+    CHECK(count(&voice, one, &always, 1.0f, FIGHTER_CUE_ENEMY_SPOT) == 1);
+}
+
 int main(void) {
     check_steps();
     check_jumps();
     check_attacks();
     check_quips();
+    check_sight();
     return 0;
 }

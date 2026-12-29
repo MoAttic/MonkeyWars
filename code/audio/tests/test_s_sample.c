@@ -98,5 +98,6 @@ int main(void)
 
     CHECK(S_PackCueVoice(S_OWNER_CHARACTER, "pain") && S_PackCueVoice(S_OWNER_CHARACTER, "death"));
     CHECK(!S_PackCueVoice(S_OWNER_CHARACTER, "jump") && !S_PackCueVoice(S_OWNER_WEAPON, "pain"));
+    CHECK(S_PackCueVoice(S_OWNER_CHARACTER, "enemy_spot") && !S_PackCueVoice(S_OWNER_CHARACTER, nullptr));
     return 0;
 }

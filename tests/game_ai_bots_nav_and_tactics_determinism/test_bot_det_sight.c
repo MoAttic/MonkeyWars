@@ -95,9 +95,13 @@ static void test_view(int fill) {
     Test_Check(!notices(), "not even after it hit the bot");
     s_view.farPlane += 1024.0f;
     Test_Check(sees(), "a zoomed view reaches farther, and so does the bot");
+    Bot_SetPosition(1, 0.0f, -500.0f);
+    Test_Check(Nav_CanSeePlayer(&bot_players[1], &bot_players[0]), "a person sees the bot by the same rule");
     bot_wall_x = 10.0f;
     Bot_SetPosition(1, 20.0f, -500.0f);
     Test_Check(!sees(), "a wall still hides a near target");
+    Test_Check(!Nav_CanSeePlayer(&bot_players[1], &bot_players[0]), "from either side");
+    Test_Check(!Nav_CanSeeTarget(NULL, &bot_players[1]) && !Nav_CanSeeTarget(&bot_brains[0], NULL), "nobody sees nobody");
 }
 
 static void test_fog(int fill) {

@@ -2523,9 +2523,10 @@ static void place_words(const Paint *paint, const MwuiBox *box, RowWords *words)
     words->font_px = lettered ? base_px * node->letters : base_px;
     const float pad = words->row ? theme->spacing.pad * scale : 0.0f;
     if (lettered && node->bare && words->label) {
-        /* A bare row that asks for larger words has them as large as its box is wide at most. */
+        /* A bare row that asks for larger words has them as large as its box is wide at most, less a pixel, as a line that the
+         * rounding makes too wide loses a letter. */
         const float wide = UI_TextMeasure(words->font, words->label, (float)words->font->metrics.line_height * words->font_px * scale);
-        const float room = rc.x1 - rc.x0 - 2.0f * pad;
+        const float room = rc.x1 - rc.x0 - 2.0f * pad - 1.0f;
         words->font_px *= wide > room && room > 0.0f ? room / wide : 1.0f;
     }
     const float over = row_h - (float)words->font->metrics.line_height * words->font_px * scale;

@@ -585,7 +585,7 @@ static void fighters_of(const Pack_Additive *pack, int wanted, Pool *out) {
     out->count = 0;
     for (size_t i = 0; pack != nullptr && i < Pack_CastCount() && out->count < POOL_MOST - FIGHTERS; i++) {
         const Pack_Character *character = Pack_CastAt(i);
-        if (!character->hidden && strcmp(character->pack, pack->id) == 0) {
+        if (Pack_CharacterOffered(character) && strcmp(character->pack, pack->id) == 0) {
             out->value[out->count++] = PACK_CHARACTER_FIRST + (int)i;
         }
     }

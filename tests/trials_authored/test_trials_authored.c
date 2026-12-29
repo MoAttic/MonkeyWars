@@ -17,7 +17,7 @@ static const char fixture[] = {
 #embed "../../code/trials/tests/fixtures/data/fixture/trials/gauntlet.json"
     , '\0'};
 
-enum { YARD = PACK_LEVEL_FIRST, VAULT = PACK_LEVEL_FIRST + 1, TORN = PACK_LEVEL_FIRST + 2, SCOUT = PACK_CHARACTER_FIRST };
+enum { YARD = PACK_LEVEL_FIRST, VAULT = PACK_LEVEL_FIRST + 1, TORN = PACK_LEVEL_FIRST + 2, SCOUT = PACK_CHARACTER_FIRST, HULK };
 
 /* ---- the pack ---------------------------------------------------------------------------------------------------- */
 
@@ -51,11 +51,15 @@ int Pack_ArenaFind(const char *name) {
     return -1;
 }
 int Pack_CastFind(const char *name) {
+    if (strcmp(name, "fixture:hulk") == 0) {
+        return HULK;
+    }
     return strcmp(name, "fixture:scout") == 0 ? SCOUT : -1;
 }
 const Pack_Character *Pack_CastByNumber(int number) {
-    static const Pack_Character scout = {.pack = "fixture", .id = "scout"};
-    return number == SCOUT ? &scout : nullptr;
+    /* The hulk is a body for bosses alone. */
+    static const Pack_Character cast[] = {{.pack = "fixture", .id = "scout"}, {.pack = "fixture", .id = "hulk", .boss = true}};
+    return number == SCOUT || number == HULK ? &cast[number - SCOUT] : nullptr;
 }
 const char *Pack_CastName(int number) {
     return number == SCOUT ? "fixture:scout" : nullptr;
@@ -255,6 +259,7 @@ static void pack_bosses_count(void) {
     Test_Check(graph->page(graph->self, 0, 0, nullptr, &page) == MOTECH_OK && TrialsPage_Room(&page, 17)->level == YARD &&
                    TrialsBoss_Champion("fixture:scout") == SCOUT,
                "the champion of the pack stands in the yard");
+    Test_Check(TrialsBoss_Champion("fixture:hulk") == -1, "a body for bosses alone is no champion");
     Trials_GraphFree(graph);
 }
 

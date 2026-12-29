@@ -95,7 +95,7 @@ int TrialsBoss_Body(const char *id);
  * Finds a champion: a fighter as a mini-boss, "raptor" of the cartridge or "<pack>:<character>" of a pack. It has more health
  * than a bot, stays down once it falls and fights in the arena of its room. A boss of a pack goes before a fighter of its name.
  * @param id The name.
- * @return Its character number, or -1 for any other name and for a fighter that did not load.
+ * @return Its character number, or -1 for any other name, a fighter that did not load and a body for bosses alone.
  */
 int TrialsBoss_Champion(const char *id);
 

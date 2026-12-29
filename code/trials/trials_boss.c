@@ -101,13 +101,13 @@ bool TrialsBoss_IsMini(const char *id) {
  * than a bot, stays down once it falls and fights in the arena of its room. A boss of a pack goes before a fighter of its
  * name.
  * @param id The name.
- * @return Its character number, or -1 for any other name and for a fighter that did not load.
+ * @return Its character number, or -1 for any other name, a fighter that did not load and a body for bosses alone.
  */
 int TrialsBoss_Champion(const char *id) {
     if (TrialsBoss_IsPack(id)) {
         const int number = TrialsBoss_Level(id) < 0 ? Pack_CastFind(id) : -1;
         const Pack_Character *character = number >= 0 ? Pack_CastByNumber(number) : nullptr;
-        return character != nullptr && !character->hidden ? number : -1;
+        return character != nullptr && Pack_CharacterOffered(character) ? number : -1;
     }
     for (int i = 0; i < CHAMPIONS; i++) {
         if (strcmp(k_champions[i], id) == 0) {

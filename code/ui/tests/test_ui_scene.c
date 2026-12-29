@@ -2807,18 +2807,25 @@ int main(void)
     const MoTechImage picture = {8, 4, image_px};
     Test_Check(UI_AssetsAddImage(assets, "portrait", &picture) == MOTECH_OK, "a borrowed image is added under its key");
     Test_Check(UI_AssetsAddImage(assets, "portrait", &picture) == MOTECH_ERR_EXISTS, "a second add of a key is refused");
-    /* The pictures of the menu archive, which the mission tree and Badges draw. The medal socket and the glow at the
-     * sides of a console's glass have pixels of their own. */
+    /* The pictures of the menu archive, which the mission tree and Badges draw. The medal socket, the glow at the
+     * sides of a console's glass, the steel and the rack have pixels of their own. */
     static uint8_t socket_px[sizeof image_px];
     const MoTechImage socket = {8, 4, socket_px};
     static uint8_t glow_px[sizeof image_px];
     const MoTechImage glow = {8, 4, glow_px};
+    static const char *const own[] = {UI_ART_CONSOLE_LEFT, UI_ART_CONSOLE_BAR, UI_ART_RACK_LEFT_UPPER};
+    enum { OWN = sizeof own / sizeof own[0] };
+    static uint8_t own_px[OWN][sizeof image_px];
+    memset(own_px, 255, sizeof own_px);
     for (int i = 0; i < 220; ++i) {
         char key[8];
         Test_Check(snprintf(key, sizeof key, "%04d", i) == 4, "an archive key is formatted");
         const bool side = strcmp(key, UI_ART_GLASS_LEFT) == 0 || strcmp(key, UI_ART_GLASS_RIGHT) == 0;
-        const MoTechImage *art_of_key = strcmp(key, UI_ART_SOCKET) == 0 ? &socket : side ? &glow : &picture;
-        Test_Check(UI_AssetsAddImage(assets, key, art_of_key) == MOTECH_OK, "a picture of the archive is added");
+        MoTechImage art_of_key = strcmp(key, UI_ART_SOCKET) == 0 ? socket : side ? glow : picture;
+        for (int k = 0; k < OWN; ++k)
+            if (strcmp(key, own[k]) == 0)
+                art_of_key.rgba = own_px[k];
+        Test_Check(UI_AssetsAddImage(assets, key, &art_of_key) == MOTECH_OK, "a picture of the archive is added");
     }
     Test_Check(UI_AssetsImage(assets, "portrait") != nullptr && UI_AssetsImage(assets, "missing") == nullptr,
                "an image is found by its key");

@@ -22,6 +22,7 @@
 #include "level/level_build.h"
 #include "level/level_mesh.h"
 #include "level/level_root.h"
+#include "level/level_nav.h"
 #include "qcommon/com_format.h"
 #include "server/sv_nav_file.h"
 #include "sys/sys_frame.h"
@@ -55,10 +56,10 @@ enum {
 };
 
 /** The link kinds of the game. */
-enum { WALK = 1, WADE, FALL, CLIMB, LIFT, SWIM = 7, LEAP, KINDS = 12 };
+enum { WALK = 1, WADE, FALL, CLIMB, LIFT, SWIM = 7, LEAP, KINDS = 13 };
 
 static const char *const KIND_NAMES[KINDS] = {
-    "none", "walk", "wade", "fall", "climb", "lift", "six", "swim", "leap", "nine", "ten", "eleven"};
+    "none", "walk", "wade", "fall", "climb", "lift", "six", "swim", "leap", "teleporter", "ten", "eleven", "spring"};
 
 static constexpr float STEP_TIME = 0.5F; /* of the time unit of the game, a fifteenth of a second */
 static constexpr float PACE = 15.36F;    /* units of a running fighter in that time */
@@ -378,8 +379,8 @@ static void try_lift_point(int32_t index) {
 }
 
 /**
- * Takes the body along every link of the graph, both ways where a bot goes both ways. A climb is
- * counted and not tried.
+ * Takes the body along every link of the graph, both ways where a bot goes both ways. A climb and a
+ * pad are counted and not tried.
  *
  * @param tried Receives the number of each kind.
  */
@@ -390,7 +391,7 @@ static void try_links(unsigned tried[KINDS]) {
         ++tried[kind];
         if (kind == LIFT) {
             try_lift_point(link->first);
-        } else if (kind != CLIMB) {
+        } else if (kind != CLIMB && kind != LEVEL_LINK_TELEPORTER && kind != LEVEL_LINK_SPRING) {
             try_link(link->first, link->second, kind);
             if (kind == WALK || kind == SWIM)
                 try_link(link->second, link->first, kind);
@@ -631,10 +632,10 @@ static void check_arena(void) {
         fault((MoTechVec3){0}, "the navmesh does not load");
     }
     const unsigned places = try_routes(arena);
-    say("navcheck: %s: %u faults, %d points, walk %u wade %u fall %u climb %u lift %u swim %u leap %u, "
+    say("navcheck: %s: %u faults, %d points, walk %u wade %u fall %u climb %u lift %u swim %u leap %u teleporter %u spring %u, "
         "%u edges and corners, %u places, %.1f m2 in islands",
         arena->name, check.faults, g_navigationGraph.m_nNavNodes, tried[WALK], tried[WADE], tried[FALL],
-        tried[CLIMB], tried[LIFT], tried[SWIM], tried[LEAP], edges, places, (double)lost);
+        tried[CLIMB], tried[LIFT], tried[SWIM], tried[LEAP], tried[LEVEL_LINK_TELEPORTER], tried[LEVEL_LINK_SPRING], edges, places, (double)lost);
     check.total += check.faults;
     motech_nav_destroy(check.nav);
     free(check.part);

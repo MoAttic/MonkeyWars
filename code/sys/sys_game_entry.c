@@ -1558,13 +1558,15 @@ static void note_pause_reasons(void) {
 }
 
 /**
- * Runs the scenario script of the tick, which does nothing without a scenario, and the menu inputs, then the game's
- * tick, then, on a tick that built an authored frame, steps the menus one frame and plays their open and close sounds.
+ * Frees the songs that are over, runs the scenario script of the tick, which does nothing without a scenario, and the menu
+ * inputs, then the game's tick, then, on a tick that built an authored frame, steps the menus one frame and plays their open
+ * and close sounds.
  *
  * @param self The game's own state.
  * @param fixed_dt Length of the tick in seconds.
  */
 static void game_tick(void *self, double fixed_dt) {
+    S_Frame();
     RageRunner_Poll();
     if (UI_UnpackHoldActive()) {
         unpack_hold_tick(fixed_dt);

@@ -483,7 +483,7 @@ static void cadence(const S_MidiSong *song, const S_MidiBank *bank)
     CHECK(S_MixerSetEffect(mixer, FLT_TRUE_MIN) == MOTECH_OK);
     CHECK(S_MixerMusicFade(mixer, NAN, 1) == MOTECH_ERR_INVALID);
     CHECK(S_MixerMusicFade(mixer, 1.5f, 1) == MOTECH_ERR_INVALID);
-    CHECK(S_MixerMusicFade(mixer, 0.0f, UINT32_MAX) == MOTECH_OK);
+    CHECK(S_MixerMusicFade(mixer, 0.0f, UINT32_MAX) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_MixerMix(mixer, out[1], 64) == 64);
     for (int i = 0; i < 3; i++)
         CHECK(S_MixerMusicStop(mixer) == MOTECH_OK);

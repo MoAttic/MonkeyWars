@@ -538,8 +538,12 @@ static void check_music(void) {
     CHECK(S_MusicTrack(3, 1.0f, false) == MOTECH_ERR_FORMAT);
     CHECK(S_MusicTrack(4, 1.0f, false) == MOTECH_ERR_NOT_FOUND);
     for (int i = 0; i < 100; i++) {
-        CHECK(S_MusicTrack(1 + (uint32_t)(i % 2), i % 3 ? 1.0f : 0.0f, i % 5 == 0) == MOTECH_OK);
-        CHECK(S_MusicTrack(1 + (uint32_t)(i % 2), FLT_TRUE_MIN, false) == MOTECH_OK);
+        /* only so many songs live until the device mixes, so a later one may be refused */
+        const int first = S_MusicTrack(1 + (uint32_t)(i % 2), i % 3 ? 1.0f : 0.0f, i % 5 == 0);
+        CHECK(first == MOTECH_OK || first == MOTECH_ERR_FULL);
+        const int again = S_MusicTrack(1 + (uint32_t)(i % 2), FLT_TRUE_MIN, false);
+        CHECK(again == MOTECH_OK || again == MOTECH_ERR_FULL);
+        S_Frame();
         if (i % 4 == 0)
             CHECK(S_MusicEnd() == MOTECH_OK && S_MusicEnd() == MOTECH_OK);
         if (i % 9 == 0)

@@ -151,7 +151,7 @@ bool S_VoiceActive(int voice);
  * @param midi_path Virtual pack path to the MIDI sequence file.
  * @param gain Linear playback gain multiplier.
  * @param loop True to loop seamlessly at track end.
- * @param fade_ms How long a song still playing fades out before this one starts, 0 to replace it at once.
+ * @param fade_ms How long a song still playing fades out before this one starts, 0 for a few milliseconds.
  * @return MOTECH_OK on success or a negative MoTechStatus error code.
  */
 int S_MusicPlay(const char *midi_path, float gain, bool loop, uint32_t fade_ms);
@@ -163,7 +163,7 @@ int S_MusicPlay(const char *midi_path, float gain, bool loop, uint32_t fade_ms);
  * @param midi_path Virtual pack path to the MIDI sequence file.
  * @param gain Linear playback gain multiplier.
  * @param loop True to loop seamlessly at track end.
- * @param fade_ms How long a song still playing fades out before this one starts, 0 to replace it at once.
+ * @param fade_ms How long a song still playing fades out before this one starts, 0 for a few milliseconds.
  * @return MOTECH_OK on success or a negative MoTechStatus error code.
  */
 int S_PackMusicPlay(const char *pack, const char *midi_path, float gain, bool loop, uint32_t fade_ms);
@@ -173,6 +173,12 @@ int S_PackMusicPlay(const char *pack, const char *midi_path, float gain, bool lo
  * @return MOTECH_OK on success or a negative MoTechStatus error code.
  */
 int S_MusicStop(void);
+
+/**
+ * Frees the songs that are over and logs a song that failed. The game calls it once a tick, on the thread that starts the
+ * songs, so the audio thread never frees one.
+ */
+void S_Frame(void);
 
 #ifdef __cplusplus
 }

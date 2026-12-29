@@ -780,7 +780,8 @@ int S_MusicEnd(void)
     if (!events.have_track)
         return MOTECH_OK;
     events.have_track = false;
-    return S_MusicFade(0.0f, events.track_fade_ms);
+    const int faded = S_MusicFade(0.0f, events.track_fade_ms);
+    return faded == MOTECH_ERR_NOT_FOUND ? MOTECH_OK : faded; /* a track that ended needs no fade */
 }
 
 /**
@@ -810,8 +811,13 @@ int S_MusicTrack(uint32_t track, float gain, bool loop)
 {
     if (!isfinite(gain) || gain < 0.0f || gain > 1.0f)
         return MOTECH_ERR_INVALID;
-    if (events.have_track && events.track == track)
-        return S_MusicFade(gain, 0);
+    if (events.have_track && events.track == track) {
+        const int faded = S_MusicFade(gain, 0);
+        if (faded != MOTECH_ERR_NOT_FOUND)
+            return faded;
+        if (gain == 0.0f)
+            return MOTECH_OK; /* it is over and stays silent */
+    }
     int rc;
     uint32_t fade_ms;
     /* the last track may still be fading after S_MusicEnd: its fade is waited for too, and the mixer skips a silent one */

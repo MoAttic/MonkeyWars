@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The MonkeyWars pull mixer: PCM voices and the MIDI player mixed into 16 bit stereo, fed by a command ring.
+ * @module The MonkeyWars pull mixer: PCM voices and the songs of a MoTech music transport mixed into 16 bit stereo, fed by a
+ * command ring.
  */
 #ifndef S_MIXER_H
 #define S_MIXER_H
@@ -69,7 +70,7 @@ typedef struct S_VoiceStart {
 [[nodiscard]] S_Mixer *S_MixerCreate(uint32_t sample_rate, const S_MixerVolumes *volumes);
 
 /**
- * Destroys a mixer and every pending song.
+ * Destroys a mixer and every song it took. No thread mixes any more.
  * @param mixer The mixer, may be null.
  */
 void S_MixerDestroy(S_Mixer *mixer);
@@ -178,33 +179,46 @@ int S_MixerSetPitch(S_Mixer *mixer, int voice, float pitch);
 bool S_MixerVoiceActive(const S_Mixer *mixer, int voice);
 
 /**
- * Ramps the fade level over the song's own gain. While a song waits for the current one to fade out, the level is the
- * waiting song's.
+ * Fades the song asked for last to a level, over its own gain. At 0 the song is over and nothing renders it, so only a play
+ * is heard again. While the song waits for the one before it to fade out, the level is the one it starts at.
  * @param mixer The mixer.
  * @param gain Target linear level, 0 to 1.
  * @param milliseconds Ramp time, 0 for the few milliseconds that keep the change free of a pop.
- * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_FULL when the ring is full.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND once the song ended, was stopped or was faded to 0, or
+ * MOTECH_ERR_FULL when the ring is full.
  */
 int S_MixerMusicFade(S_Mixer *mixer, float gain, uint32_t milliseconds);
 
 /**
- * Starts a song. The mixer takes the song and frees it when it is replaced or stopped.
+ * Starts a song once the one still playing has faded to silence. The mixer takes the song and frees it on the thread of
+ * the producer after it ended, was replaced or was stopped.
  * @param mixer The mixer.
- * @param song The parsed song.
+ * @param midi The parsed song.
  * @param gain The linear gain, 0 to 1.
  * @param loop True to loop.
- * @param fade_ms How long a song still playing fades out before this one starts, 0 to replace it at once.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a null argument or a gain that is not finite, MOTECH_ERR_CONTRACT when
- * the song has no instrument bank, or MOTECH_ERR_FULL when the ring is full. On a failure the caller keeps the song.
+ * @param fade_ms How long a song still playing fades out before this one starts, 0 for the few milliseconds that keep the
+ * change free of a pop. A song that already fades out for another one keeps its fade.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a null argument or a gain that is not finite,
+ * MOTECH_ERR_CONTRACT when the song has no instrument bank, MOTECH_ERR_NOMEM, or MOTECH_ERR_FULL when the ring is full or
+ * MOTECH_MUSIC_DRAIN_SONGS songs are not over yet. On a failure the caller keeps the song.
  */
-int S_MixerMusicPlay(S_Mixer *mixer, S_MidiSong *song, float gain, bool loop, uint32_t fade_ms);
+int S_MixerMusicPlay(S_Mixer *mixer, S_MidiSong *midi, float gain, bool loop, uint32_t fade_ms);
 
 /**
- * Stops the song.
+ * Stops the song over a few milliseconds and drops one that waits. A song that already fades out for the waiting one keeps
+ * its fade.
  * @param mixer The mixer.
- * @return MOTECH_OK or MOTECH_ERR_FULL when the ring is full.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no mixer or MOTECH_ERR_FULL when the ring is full.
  */
 int S_MixerMusicStop(S_Mixer *mixer);
+
+/**
+ * Frees the songs the audio side has let go. The producer calls it once a tick, so no song is freed inside a mix.
+ * @param mixer The mixer.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no mixer, or the first failure of a song since the last call. A song that
+ * fails, as one with no length does, is cut and the mix goes on.
+ */
+int S_MixerMusicDrain(S_Mixer *mixer);
 
 /**
  * Mixes interleaved stereo frames. Applies every posted command first, then mixes voices and music.

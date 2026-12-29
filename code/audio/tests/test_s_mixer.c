@@ -516,7 +516,7 @@ static void check_song_change(const MoTechCvar *volume, const MoTechCvar *music)
         if (step == 1)
             CHECK(S_MixerMusicPlay(m, song[1], 0.36f, true, 100) == MOTECH_OK);
         if (step == 3) {
-            CHECK(S_MixerMusicFade(m, 0.0f, 0) == MOTECH_OK);
+            CHECK(S_MixerMusicFade(m, 0.5f, 0) == MOTECH_OK);
             CHECK(S_MixerMusicFade(m, 1.0f, 0) == MOTECH_OK);
         }
         CHECK(S_MixerMix(m, buf, 2205) == 2205);
@@ -532,10 +532,11 @@ static void check_song_change(const MoTechCvar *volume, const MoTechCvar *music)
     S_MidiBankFree(bank);
 }
 
-constexpr size_t LEAD = 4096;    /* frames of the first song before the next one is asked for, on the chunk grid */
+constexpr size_t LEAD = 4096;    /* frames of the first song before the next one is asked for */
 constexpr size_t TAIL = 8192;    /* frames rendered from that request on */
-constexpr size_t HANDOVER = 2432; /* a 100 ms fade at 22050 Hz takes 18 chunks of 128 frames and glides through one more */
-constexpr size_t CUT_TAIL = 128;  /* what a song cut off takes to fall silent */
+/* A song fades over whole frames, and the next one takes the frame where it reaches silence. */
+constexpr size_t HANDOVER = 2204; /* 100 ms at 22050 Hz are 2205 frames */
+constexpr size_t SHORTEST = 110;  /* 5 ms are 111 frames */
 
 /**
  * Parses the test song at another key.
@@ -575,9 +576,8 @@ static void render_alone(const MoTechCvar *volume, const MoTechCvar *music, S_Mi
 }
 
 /**
- * One song sounds at a time: songs asked for together leave only the last, a song that replaces another carries nothing of
- * it past the few milliseconds it takes to fall silent, and a fade hands over from the old song to the new one without ever
- * adding them.
+ * One song sounds at a time: songs asked for together leave only the last, and a song that follows another starts at its
+ * first frame once the old one is silent, after the shortest fade or a longer one, without ever adding them.
  *
  * @param volume The master volume cvar, at 1.
  * @param music The music volume cvar, at 1.
@@ -606,7 +606,9 @@ static void check_one_song(const MoTechCvar *volume, const MoTechCvar *music)
     CHECK(S_MixerMusicPlay(m, song_at(bank, 67), 1.0f, true, 0) == MOTECH_OK);
     CHECK(S_MixerMix(m, out + 2 * LEAD, TAIL) == (int)TAIL);
     CHECK(memcmp(out, first, 2 * LEAD * sizeof out[0]) == 0);
-    CHECK(memcmp(out + 2 * (LEAD + CUT_TAIL), second + 2 * CUT_TAIL, 2 * (TAIL - CUT_TAIL) * sizeof out[0]) == 0);
+    for (size_t i = 2 * LEAD; i < 2 * (LEAD + SHORTEST); i++)
+        CHECK(abs(out[i]) <= abs(first[i]));
+    CHECK(memcmp(out + 2 * (LEAD + SHORTEST), second, 2 * (TAIL - SHORTEST) * sizeof out[0]) == 0);
     S_MixerDestroy(m);
 
     /* two requests during one fade: the song asked for in between is never heard */
@@ -620,6 +622,7 @@ static void check_one_song(const MoTechCvar *volume, const MoTechCvar *music)
     for (size_t i = 2 * LEAD; i < 2 * (LEAD + HANDOVER); i++)
         CHECK(abs(out[i]) <= abs(first[i]));
     CHECK(memcmp(out + 2 * (LEAD + HANDOVER), third, 2 * (TAIL - HANDOVER) * sizeof out[0]) == 0);
+    CHECK(S_MixerMusicDrain(m) == MOTECH_OK);
     S_MixerDestroy(m);
     S_MidiBankFree(bank);
 }

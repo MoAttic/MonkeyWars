@@ -412,6 +412,21 @@ int S_MusicFade(float gain, uint32_t milliseconds)
 }
 
 /**
+ * Frees the songs that are over and logs a song that failed.
+ */
+void S_Frame(void)
+{
+    if (!state.mixer)
+        return;
+    const int status = S_MixerMusicDrain(state.mixer);
+    if (status == MOTECH_OK)
+        return;
+    char line[96];
+    if (Com_Format(line, sizeof line, "audio: a song was cut: %s", motech_status_name(status)))
+        S_HostLog(state.host, MOTECH_LOG_ERROR, line);
+}
+
+/**
  * Reads one sample of a music bank from the pack: the WAV the importer wrote for the sample.
  *
  * @param user The id of the additive pack that owns the bank, null for the bank of the cartridge.

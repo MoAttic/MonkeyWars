@@ -271,7 +271,7 @@ static void check_ring_full(void) {
     CHECK(S_MixerActiveVoices(m) == 0);
     CHECK(S_MixerSetEffect(m, 0.5f) == MOTECH_ERR_FULL);
     CHECK(S_MixerMusicStop(m) == MOTECH_ERR_FULL);
-    CHECK(S_MixerMusicFade(m, 0.5f, 1) == MOTECH_ERR_FULL);
+    CHECK(S_MixerMusicFade(m, 0.5f, 1) == MOTECH_ERR_NOT_FOUND); /* no song asks for a place in it */
     CHECK(peak(m, BLOCK) == 0);
 
     const int held = S_MixerPlay(m, &desc);

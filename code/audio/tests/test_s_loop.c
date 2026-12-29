@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Unit test of the song loop and of the seams of the music: every turn of a loop is the turn before it sample for
- * sample however long each track rests before its first note, and no wrap, pause, volume change, song change, stop or note
+ * sample however long each track rests before its first note, and no wrap, silence, volume change, song change, stop or note
  * steal makes a step in the sound.
  */
 #include <math.h>
@@ -262,11 +262,11 @@ static void check_steal(const S_MidiBank *bank)
 }
 
 /* What the seam test asks of the mixer while one low note sounds. */
-typedef enum Seam { SEAM_NONE, SEAM_PAUSE, SEAM_VOLUME, SEAM_REPLACE, SEAM_STOP, SEAM_COUNT } Seam;
+typedef enum Seam { SEAM_NONE, SEAM_SILENCE, SEAM_VOLUME, SEAM_REPLACE, SEAM_STOP, SEAM_COUNT } Seam;
 
 /**
- * A pause, a volume change, a song change with no fade and a stop make no step, and none of them clips. The gain once went to
- * its new value from one frame to the next, a pop on every pause and every resume.
+ * A fade to silence and a new start, a volume change, a song change with no fade and a stop make no step, and none of them
+ * clips. The gain once went to its new value from one frame to the next, a pop on every change.
  *
  * @param cvars The registry of the volumes.
  * @param volume The master volume cvar, at 1.
@@ -294,7 +294,7 @@ static void check_seams(MoTechCvarRegistry *cvars, const MoTechCvar *volume, con
             CHECK(m != nullptr && S_MixerMusicPlay(m, parse(&f, bank), LEVEL, true, 0) == MOTECH_OK);
             const size_t lead = LEAD + late;
             CHECK(S_MixerMix(m, out, lead) == (int)lead);
-            if (seam == SEAM_PAUSE)
+            if (seam == SEAM_SILENCE)
                 CHECK(S_MixerMusicFade(m, 0.0f, 0) == MOTECH_OK);
             if (seam == SEAM_VOLUME)
                 CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0") == MOTECH_OK);
@@ -303,11 +303,11 @@ static void check_seams(MoTechCvarRegistry *cvars, const MoTechCvar *volume, con
             if (seam == SEAM_STOP)
                 CHECK(S_MixerMusicStop(m) == MOTECH_OK);
             CHECK(S_MixerMix(m, out + 2 * lead, REST) == (int)REST);
-            const bool silent = seam == SEAM_PAUSE || seam == SEAM_VOLUME || seam == SEAM_STOP;
+            const bool silent = seam == SEAM_SILENCE || seam == SEAM_VOLUME || seam == SEAM_STOP;
             for (size_t i = lead + 256; silent && i < lead + REST; i++)
                 CHECK(out[2 * i] == 0 && out[2 * i + 1] == 0);
-            if (seam == SEAM_PAUSE)
-                CHECK(S_MixerMusicFade(m, 1.0f, 0) == MOTECH_OK);
+            if (seam == SEAM_SILENCE)
+                CHECK(S_MixerMusicPlay(m, parse(&f, bank), LEVEL, true, 0) == MOTECH_OK);
             if (seam == SEAM_VOLUME)
                 CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "1") == MOTECH_OK);
             CHECK(S_MixerMix(m, out + 2 * (lead + REST), REST) == (int)REST);

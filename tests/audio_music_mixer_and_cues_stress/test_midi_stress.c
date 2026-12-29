@@ -12,6 +12,7 @@
 #include "audio/s_mixer.h"
 #include "check.h"
 #include "motech/cvar.h"
+#include "motech/music.h"
 #include "motech/status.h"
 #include "test_bank.h"
 
@@ -462,7 +463,7 @@ static S_MidiSong *held_song(const S_MidiBank *bank) {
  * @param bank The bank.
  */
 static void check_mixer_music_churn(const S_MidiBank *bank) {
-    static const uint32_t fades[] = {0, 1, 37, 984, UINT32_MAX};
+    static const uint32_t fades[] = {0, 1, 37, 984, 5000};
     static const float gains[] = {0.0f, 1.0f, -FLT_MAX, FLT_MAX, FLT_TRUE_MIN};
     const MoTechCvar full = {.value = 1.0f};
     S_Mixer *m = test_mixer(RATE, &full, &full);
@@ -482,13 +483,19 @@ static void check_mixer_music_churn(const S_MidiBank *bank) {
         CHECK(S_MixerMix(m, out, i % 4 * 128) == (int)(i % 4 * 128));
     }
     CHECK(S_MixerMusicStop(m) == MOTECH_OK);
-    CHECK(S_MixerMix(m, out, 384) == 384);
-    /* one song playing, one waiting for its fade and a few still in the ring */
-    for (int i = 0; i < 8; i++) {
-        CHECK(S_MixerMusicPlay(m, held_song(bank), 1.0f, true, 1000) == MOTECH_OK);
+    /* the stop drops the song that waits, and the one before it ends its fade */
+    for (size_t frames = 0; frames < (size_t)5 * RATE + 384; frames += 384)
+        CHECK(S_MixerMix(m, out, 384) == 384);
+    CHECK(S_MixerMusicDrain(m) == MOTECH_OK);
+    /* one song playing, one waiting for a fade without end and the rest still in the ring, up to the most that live */
+    for (size_t i = 0; i < MOTECH_MUSIC_DRAIN_SONGS; i++) {
+        CHECK(S_MixerMusicPlay(m, held_song(bank), 1.0f, true, UINT32_MAX) == MOTECH_OK);
         if (i < 2)
             CHECK(S_MixerMix(m, out, 128) == 128);
     }
+    song = held_song(bank);
+    CHECK(S_MixerMusicPlay(m, song, 1.0f, true, 0) == MOTECH_ERR_FULL);
+    S_MidiFree(song);
     S_MixerDestroy(m);
 }
 

@@ -26,3 +26,12 @@ target_link_libraries(s_test_pack_cues PRIVATE motech_conformance)
 target_sources(s_test_pack_cues PRIVATE "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c")
 target_sources(s_test_music PRIVATE "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c")
 target_link_libraries(s_test_music PRIVATE motech_conformance SDL3::SDL3-static)
+# It mixes on a second thread and counts where a song is freed, through a symbol the GNU style linkers can wrap.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(s_test_songs test_s_songs.c)
+    target_link_libraries(s_test_songs PRIVATE rw_audio SDL3::SDL3-static)
+    target_link_options(s_test_songs PRIVATE "LINKER:--wrap=S_MidiFree")
+    rw_warnings(s_test_songs)
+    add_test(NAME s_test_songs COMMAND s_test_songs)
+    set_tests_properties(s_test_songs PROPERTIES LABELS slice TIMEOUT 10) # it waits on a real thread
+endif()

@@ -192,8 +192,9 @@ static void check_music(void) {
     CHECK(S_MusicFade(0.0f, 0) == MOTECH_OK);
     mix(BLOCK);
     CHECK(!audible(2));
-    CHECK(S_MusicFade(1.0f, 0) == MOTECH_OK);
-    CHECK(audible(2));
+    CHECK(S_MusicFade(1.0f, 0) == MOTECH_ERR_NOT_FOUND); /* a fade to 0 ends the song */
+    CHECK(!audible(2));
+    CHECK(S_MusicPlay("music/a.mid", 1.0f, false, 0) == MOTECH_OK && audible(2));
     CHECK(S_MusicPlay("music/b.mid", 1.0f, true, 30) == MOTECH_OK); /* a switch through a fade */
     CHECK(S_MusicPlay("music/a.mid", 1.0f, true, 30) ==
           MOTECH_OK); /* and a second one over the waiting song */
@@ -240,6 +241,38 @@ static void check_hold(void) {
     CHECK(!S_VoiceActive(loop) && !audible(4));
     CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true) > 0 && S_GameplayHold(true) == MOTECH_OK);
     close_plugin(); /* a held voice goes with the plugin */
+}
+
+/** A track that is over starts again when it is asked for, and one that plays or stays silent does not. */
+static void check_track_starts_again(void) {
+    open_plugin();
+    CHECK(S_MusicTrack(2, 1.0f, false) == MOTECH_OK && audible(4));
+    size_t reads = edge.reads;
+    CHECK(S_MusicTrack(2, 1.0f, false) == MOTECH_OK && edge.reads == reads);
+    for (int b = 0; b < 130; b++) /* three seconds, past the two of the song */
+        mix(BLOCK);
+    CHECK(!audible(2));
+    CHECK(S_MusicTrack(2, 0.0f, false) == MOTECH_OK && edge.reads == reads && !audible(2));
+    CHECK(S_MusicTrack(2, 1.0f, false) == MOTECH_OK && edge.reads == reads + 1 && audible(4));
+
+    /* a gain of 0 ends even a looping track */
+    CHECK(S_MusicTrack(1, 1.0f, true) == MOTECH_OK && audible(8));
+    reads = edge.reads;
+    CHECK(S_MusicTrack(1, 0.0f, true) == MOTECH_OK);
+    mix(BLOCK);
+    CHECK(!audible(4) && edge.reads == reads);
+    CHECK(S_MusicTrack(1, 0.5f, true) == MOTECH_OK && edge.reads == reads + 1 && audible(4));
+
+    /* an ended track needs no fade, and a pause of the match leaves the music playing */
+    CHECK(S_MusicTrack(2, 1.0f, false) == MOTECH_OK);
+    CHECK(S_GameplayHold(true) == MOTECH_OK && audible(8));
+    for (int b = 0; b < 130; b++)
+        mix(BLOCK);
+    CHECK(S_MusicEnd() == MOTECH_OK && !audible(2));
+    S_Frame();
+    CHECK(edge.errors == 0);
+    close_plugin();
+    S_Frame(); /* nothing to do while the plugin is closed */
 }
 
 static void check_tracks(void) {
@@ -399,6 +432,7 @@ int main(void) {
     check_music();
     check_hold();
     check_tracks();
+    check_track_starts_again();
     check_commands();
     edge_free();
     return 0;

@@ -86,8 +86,8 @@ int main(void)
     CHECK(S_MixerMusicFade(mixer, 1.5f, 10) == MOTECH_ERR_INVALID);
     CHECK(S_MixerMusicFade(mixer, -0.1f, 10) == MOTECH_ERR_INVALID);
     CHECK(S_MixerMusicFade(nullptr, 0.5f, 10) == MOTECH_ERR_INVALID);
-    CHECK(S_MixerMusicFade(mixer, 0.5f, 10) == MOTECH_OK);
-    CHECK(S_MixerMusicFade(mixer, 0.0f, 0) == MOTECH_OK);
+    CHECK(S_MixerMusicFade(mixer, 0.5f, 10) == MOTECH_ERR_NOT_FOUND); /* no song plays */
+    CHECK(S_MixerMusicFade(mixer, 0.0f, 0) == MOTECH_ERR_NOT_FOUND);
     (void)peak(mixer, 64, 0);
 
     /* numbers that are not finite, missing arguments and impossible sounds are refused */

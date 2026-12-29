@@ -126,7 +126,8 @@ void S_EventsUpdate(void);
 
 /**
  * Plays a numbered music track, of data/audio/cues.json or, from S_CUE_PACK_FIRST up, of a pack. Another one still playing
- * fades out first, over its own fade time. The track already in force is not started again, it only takes the new gain.
+ * fades out first, over its own fade time. A track that still plays is not started again, it only takes the new
+ * gain. One that ended, or that a gain of 0 silenced, starts again at its first note.
  * @param track Numeric music track identifier.
  * @param gain Linear gain from 0.0 to 1.0, multiplied into the track gain.
  * @param loop True to loop playback continuously. The track loops when this or its loop field is true.
@@ -161,10 +162,12 @@ int S_EffectMix(float mix);
 int S_GameplayHold(bool held);
 
 /**
- * Ramps the active music track gain over a duration in milliseconds.
+ * Ramps the active music track gain over a duration in milliseconds. At 0 the song is over, and a later fade up does not
+ * bring it back.
  * @param gain Target linear gain from 0.0 to 1.0.
  * @param milliseconds Fade duration in milliseconds.
- * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_FULL or MOTECH_ERR_CONTRACT while the plugin is closed.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND when no song is left to fade, MOTECH_ERR_FULL or
+ * MOTECH_ERR_CONTRACT while the plugin is closed.
  */
 int S_MusicFade(float gain, uint32_t milliseconds);
 

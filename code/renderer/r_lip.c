@@ -31,7 +31,7 @@ typedef struct Search {
     uint32_t *point; /* of each vertex */
     uint32_t *shell; /* of each point, the way to the point that names its shell */
     Side *sides;
-    size_t side_count;
+    size_t side_count, side_room;
     float (*sum)[3]; /* of each point, the summed ways off its rims */
 } Search;
 
@@ -108,6 +108,27 @@ static uint32_t shell_of(Search *s, uint32_t point) {
 }
 
 /**
+ * Lists the sides of a face with an area and joins its points into one shell.
+ * @param s Search.
+ * @param face Index its corners begin at.
+ */
+static void face_sides(Search *s, uint32_t face) {
+    const uint16_t *corners = &s->model->indices[face];
+    const uint32_t at[3] = {s->point[corners[0]], s->point[corners[1]], s->point[corners[2]]};
+    if (at[0] == at[1] || at[1] == at[2] || at[2] == at[0])
+        return;
+    for (uint32_t k = 0; k < 3u && s->side_count < s->side_room; ++k) {
+        Side side = {.low = at[k], .high = at[(k + 1u) % 3u], .face = face, .turn = k};
+        s->shell[shell_of(s, side.low)] = shell_of(s, side.high);
+        if (side.low > side.high) {
+            side.low = side.high;
+            side.high = at[k];
+        }
+        s->sides[s->side_count++] = side;
+    }
+}
+
+/**
  * Lists the sides of every face with an area and joins the faces that share a point into shells.
  * @param s Search to fill.
  * @return True when the faces form more than one shell.
@@ -116,18 +137,8 @@ static bool sides_find(Search *s) {
     const Pack_Model *model = s->model;
     for (uint32_t p = 0; p < model->part_count; ++p) {
         const Pack_ModelPart *part = &model->parts[p];
-        for (uint32_t i = part->first_index; i < part->first_index + part->index_count; i += 3u) {
-            const uint32_t at[3] = {s->point[model->indices[i]], s->point[model->indices[i + 1u]],
-                                    s->point[model->indices[i + 2u]]};
-            if (at[0] == at[1] || at[1] == at[2] || at[2] == at[0])
-                continue;
-            for (uint32_t k = 0; k < 3u; ++k) {
-                const uint32_t from = at[k], to = at[(k + 1u) % 3u];
-                s->sides[s->side_count++] =
-                    (Side){.low = from < to ? from : to, .high = from < to ? to : from, .face = i, .turn = k};
-                s->shell[shell_of(s, from)] = shell_of(s, to);
-            }
-        }
+        for (uint32_t i = 0; i < part->index_count; i += 3u)
+            face_sides(s, part->first_index + i);
     }
     qsort(s->sides, s->side_count, sizeof *s->sides, side_order);
     for (size_t i = 1; i < s->side_count; ++i)
@@ -333,20 +344,23 @@ static bool rims_find(Search *s, R_Lips *out) {
  */
 bool R_LipsFind(const Pack_Model *model, R_Lips *out) {
     *out = (R_Lips){0};
-    if (model->bone_count < 2u)
-        return true;
     const size_t vertices = model->vertex_count;
     size_t corners = 0;
     for (uint32_t p = 0; p < model->part_count; ++p)
         corners += model->parts[p].index_count;
+    if (model->bone_count < 2u || corners == 0)
+        return true;
     Search s = {.model = model,
                 .corners = malloc(vertices * sizeof *s.corners),
                 .bone = calloc(vertices, sizeof *s.bone),
                 .point = malloc(vertices * sizeof *s.point),
                 .shell = malloc(vertices * sizeof *s.shell),
                 .sides = malloc(corners * sizeof *s.sides),
+                .side_room = corners,
                 .sum = calloc(vertices, sizeof *s.sum)};
-    bool ok = s.corners && s.bone && s.point && s.shell && s.sides && s.sum;
+    const bool by_vertex = s.corners && s.bone && s.point;
+    const bool by_side = s.shell && s.sides && s.sum;
+    bool ok = by_vertex && by_side;
     bool any = false;
     if (ok) {
         points_find(&s);

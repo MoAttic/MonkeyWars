@@ -885,6 +885,7 @@ typedef struct PartBuild {
     uint32_t *from; /* the pack vertex of each compact vertex */
     uint32_t *next; /* the next compact vertex split from the same pack vertex */
     bool faceted;   /* its faces keep their own flat normals */
+    uint32_t rims;  /* how many get a lip, which takes two vertices and two faces */
     ModelPart part;
 } PartBuild;
 
@@ -925,8 +926,8 @@ static bool part_index(PartBuild *b) {
     const size_t corners = source->index_count;
     b->from = malloc(corners * sizeof *b->from);
     b->next = malloc(corners * sizeof *b->next);
-    b->part.indices = malloc(corners * sizeof *b->part.indices);
-    b->part.normals = calloc(corners, sizeof *b->part.normals);
+    b->part.indices = malloc((corners + (size_t)b->rims * 6u) * sizeof *b->part.indices);
+    b->part.normals = calloc(corners + (size_t)b->rims * 2u, sizeof *b->part.normals);
     if (!b->from || !b->next || !b->part.indices || !b->part.normals)
         return false;
     memset(b->head, 0xff, (size_t)b->model->vertex_count * sizeof *b->head);
@@ -950,10 +951,11 @@ static bool part_copy(PartBuild *b) {
     const Pack_Model *model = b->model;
     ModelPart *part = &b->part;
     const uint32_t used = part->vertex_count;
-    part->vertices = malloc((size_t)used * sizeof *part->vertices);
-    part->shade_normals = calloc(used, sizeof *part->shade_normals);
-    part->lit = malloc(used);
-    part->slots = malloc((size_t)used * sizeof *part->slots);
+    const size_t room = (size_t)used + (size_t)b->rims * 2u;
+    part->vertices = malloc(room * sizeof *part->vertices);
+    part->shade_normals = calloc(room, sizeof *part->shade_normals);
+    part->lit = malloc(room);
+    part->slots = malloc(room * sizeof *part->slots);
     if (!part->vertices || !part->shade_normals || !part->lit || !part->slots)
         return false;
     bool multi_bone = false;
@@ -965,7 +967,7 @@ static bool part_copy(PartBuild *b) {
     }
     if (!multi_bone)
         return true;
-    part->bones = malloc((size_t)used * sizeof *part->bones);
+    part->bones = malloc(room * sizeof *part->bones);
     if (!part->bones)
         return false;
     for (uint32_t i = 0; i < used; ++i)
@@ -1007,53 +1009,18 @@ static void part_shade(PartBuild *b) {
 /**
  * Turns the flat normals of a part round for a placement that mirrors it.
  *
- * @param part Part being built.
+ * @param b Part being built.
  * @return False when there was no memory.
  */
-static bool part_mirror(ModelPart *part) {
-    part->mirrored = malloc((size_t)part->vertex_count * sizeof *part->mirrored);
+static bool part_mirror(PartBuild *b) {
+    ModelPart *part = &b->part;
+    part->mirrored = malloc(((size_t)part->vertex_count + (size_t)b->rims * 2u) * sizeof *part->mirrored);
     if (!part->mirrored)
         return false;
     for (uint32_t i = 0; i < part->vertex_count; ++i)
         for (int axis = 0; axis < 3; ++axis)
             part->mirrored[i][axis] = -part->normals[i][axis];
     return true;
-}
-
-/**
- * Makes an array of a part longer.
- *
- * @param slot Address of the pointer to the array. A part without the array keeps none.
- * @param bytes Its new length.
- * @return False when there was no memory. The array then stays as it was.
- */
-static bool array_grow(void *slot, size_t bytes) {
-    void *array;
-    memcpy(&array, slot, sizeof array);
-    if (!array)
-        return true;
-    void *grown = realloc(array, bytes);
-    if (grown)
-        memcpy(slot, &grown, sizeof grown);
-    return grown != nullptr;
-}
-
-/**
- * Makes room for more vertices behind those of a part.
- *
- * @param part Part being built.
- * @param more How many.
- * @return False when there was no memory.
- */
-static bool part_grow(ModelPart *part, uint32_t more) {
-    const size_t count = (size_t)part->vertex_count + more;
-    return array_grow((void *)&part->vertices, count * sizeof *part->vertices) &&
-           array_grow((void *)&part->normals, count * sizeof *part->normals) &&
-           array_grow((void *)&part->mirrored, count * sizeof *part->mirrored) &&
-           array_grow((void *)&part->shade_normals, count * sizeof *part->shade_normals) &&
-           array_grow((void *)&part->lit, count * sizeof *part->lit) &&
-           array_grow((void *)&part->slots, count * sizeof *part->slots) &&
-           array_grow((void *)&part->bones, count * sizeof *part->bones);
 }
 
 /**
@@ -1083,24 +1050,13 @@ static uint32_t lip_corner(ModelPart *part, uint32_t from, const float push[3]) 
 /**
  * Adds a lip of two faces to every rim of a part that meets a rim of another shell, wound as the face it goes on from.
  *
- * @param b Part being built, its own faces done.
+ * @param b Part being built, its own faces done and with room for its rims.
  * @param lips Rims of the model.
- * @return False when there was no memory.
  */
-static bool part_lips(PartBuild *b, const R_Lips *lips) {
+static void part_lips(PartBuild *b, const R_Lips *lips) {
     const Pack_ModelPart *source = b->source;
     ModelPart *part = &b->part;
-    uint32_t rims = 0;
-    for (uint32_t i = 0; i < source->index_count; ++i)
-        rims += lips->rim[source->first_index + i] ? 1u : 0u;
-    if (rims == 0)
-        return true;
-    uint32_t *indices = realloc(part->indices, ((size_t)source->index_count + (size_t)rims * 6u) * sizeof *indices);
-    if (!indices)
-        return false;
-    part->indices = indices;
-    if (!part_grow(part, rims * 2u))
-        return false;
+    uint32_t *indices = part->indices;
     for (uint32_t i = 0; i < source->index_count; ++i) {
         if (!lips->rim[source->first_index + i])
             continue;
@@ -1113,7 +1069,23 @@ static bool part_lips(PartBuild *b, const R_Lips *lips) {
         memcpy(&indices[part->index_count + part->lip_index_count], faces, sizeof faces);
         part->lip_index_count += 6u;
     }
-    return true;
+}
+
+/**
+ * Counts the rims of a part that get a lip. Where the eye sees through a surface, a lip would show through the next shell.
+ *
+ * @param model Pack model.
+ * @param source Its part.
+ * @param lips Rims of the model.
+ * @return How many.
+ */
+static uint32_t part_rims(const Pack_Model *model, const Pack_ModelPart *source, const R_Lips *lips) {
+    const R_MaterialDef *material = &model->materials[source->material];
+    const bool opaque = material->blend_mode == R_BLEND_NONE && material->alpha_mode != PACK_ALPHA_BLEND;
+    uint32_t rims = 0;
+    for (uint32_t i = 0; lips->rim && opaque && i < source->index_count; ++i)
+        rims += lips->rim[source->first_index + i];
+    return rims;
 }
 
 /**
@@ -1131,7 +1103,7 @@ static bool part_lips(PartBuild *b, const R_Lips *lips) {
  */
 static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, const R_Lips *lips, uint32_t *head,
                        ModelPart *out) {
-    PartBuild b = {.model = model, .source = source, .head = head,
+    PartBuild b = {.model = model, .source = source, .head = head, .rims = part_rims(model, source, lips),
                    .faceted = ((uint32_t)source->flags & ((uint32_t)PACK_PART_CPU_LIT | (uint32_t)PACK_PART_UNSHADED)) != 0,
                    .part = {.index_count = source->index_count, .first_index = source->first_index,
                             .material = source->material, .bone = source->bone}};
@@ -1144,11 +1116,9 @@ static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, co
         ok = !hard || crease_smooth(b.part.vertices, b.part.vertex_count, b.part.normals);
     }
     if (ok && b.faceted)
-        ok = part_mirror(&b.part);
-    /* Where the eye sees through a surface, a lip would show through the next shell. */
-    const R_MaterialDef *material = &model->materials[source->material];
-    if (ok && lips->rim && material->blend_mode == R_BLEND_NONE && material->alpha_mode != PACK_ALPHA_BLEND)
-        ok = part_lips(&b, lips);
+        ok = part_mirror(&b);
+    if (ok && b.rims != 0)
+        part_lips(&b, lips);
     free(b.from);
     free(b.next);
     if (!ok) {
@@ -1201,7 +1171,8 @@ static bool model_build(const Pack_Model *model, Model *built) {
     uint32_t *remap = malloc((size_t)model->vertex_count * sizeof *remap);
     const bool surfaces = built->materials && built->variations && built->states;
     R_Lips lips;
-    bool ok = R_LipsFind(model, &lips) && built->parts && surfaces && remap;
+    const bool found = R_LipsFind(model, &lips) && remap;
+    bool ok = built->parts && surfaces && found;
     for (uint32_t i = 0; ok && i < model->material_count; ++i)
         ok = material_build(&model->materials[i], built, i);
     for (uint32_t i = 0; ok && i < part_count; ++i) {
@@ -3897,13 +3868,14 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
     /* The bones of one part share their handedness, so the first vertex speaks for all. */
     const bool mirrored = at->mirrored[at->bones ? at->bones[0] : 0u] != 0;
     const bool bodily = draw_bodily(state, &kind) && !elevated_draws;
+    const uint32_t lip_indices = state->level ? 0u : p->lip_index_count;
     DrawArgs args = {.vertices = mesh.vertices,
                      .caster = use.caster,
                      .own_light = use.own_light,
                      .normals = (const float(*)[3])mesh.normals,
                      .indices = p->indices,
                      .vertex_count = p->vertex_count,
-                     .index_count = p->index_count + (state->level ? 0u : p->lip_index_count),
+                     .index_count = p->index_count + lip_indices,
                      .material = &material,
                      .base = &model->states[p->material],
                      .sky = false,

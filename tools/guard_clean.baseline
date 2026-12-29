@@ -84,7 +84,6 @@ clean.boolean-chain code/game/src/ENGINE/EVENTS/EVENTS_APPLYDAMAGEEVENT.c 6
 clean.boolean-chain code/game/src/ENGINE/EVENTS/EVENTS_COMPUTEDAMAGESCALE.c 2
 clean.boolean-chain code/game/src/ENGINE/EVENTS/EVENTS_SPAWNATTACHEDEFFECT.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/BOOT_SEQUENCE.c 1
-clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/DRAWMODE4BACKDROP.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/DRAWSESSIONWITHATTRACTTIMEOUT.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/GAMEFLOW.c 3
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/G_PLUGIN.c 2

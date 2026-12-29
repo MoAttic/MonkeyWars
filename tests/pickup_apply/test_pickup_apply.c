@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The pickup handlers of the game library: the thirteen random powers, the bonus items, the caps of health and lives, and
- * rows or seats past the player's records, which must write nothing outside them. */
+/* The pickup handlers of the game library: the thirteen random powers, the flag claim, the bonus items, the caps of
+ * health and lives, and rows or seats past the player's records, which must write nothing outside them. */
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
+#include "COMMON/CHANNEL.H"
+#include "COMMON/VIEWFLAGS.H"
 #include "test_check.h"
 
 #include <limits.h>
@@ -38,6 +40,26 @@ s32 Track_RequestTrackByKey(s32 key)
 {
     s_tracks = key;
     return 0;
+}
+
+/* One stand-in view per player and the "Flag was claimed" messages each one got. */
+static char s_views[PLAYERS];
+static int s_claimed[PLAYERS];
+
+/** Stands in for a screen message. */
+CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, GameplayCamera *view, u8 *text)
+{
+    (void)owner;
+    if (strcmp((const char *)text, "Flag was claimed") == 0)
+        s_claimed[(char *)view - s_views]++;
+    return NULL;
+}
+
+/** Stands in for a view flash. */
+void Gsky_StartFade(struct GameplayCamera *view, s32 red, s32 green, s32 blue, s32 mode, s32 alpha, s32 duration,
+                    s32 delay)
+{
+    (void)view, (void)red, (void)green, (void)blue, (void)mode, (void)alpha, (void)duration, (void)delay;
 }
 
 static union {
@@ -137,6 +159,43 @@ static void check_match_switches(void)
     Test_Check(g_gameSettings.counters.m_CTFMode == 0 && g_gameSettings.counters.m_CTFPlayerWithFlag == 1 &&
                    settings[0].fragTagEnabled == 1,
                "the claimer carries the flag");
+    g_gameSession.menu[0].m_ActiveList.head = nullptr;
+}
+
+/** Whether every player's view got exactly this many claim messages. */
+static bool claims_shown(int count)
+{
+    return s_claimed[0] == count && s_claimed[1] == count && s_claimed[2] == count;
+}
+
+static void check_flag_claim(void)
+{
+    SharedPlayer *player = reset();
+    const PickupSpecialRow *flag = Pickup_FindSpecial(3031);
+    memset(s_claimed, 0, sizeof s_claimed);
+    for (int p = 0; p < PLAYERS; p++)
+        players[p].view = (void *)&s_views[p];
+    players[0].next = &players[1];
+    players[1].next = &players[2];
+    g_gameSession.menu[0].m_ActiveList.head = (void *)player;
+
+    Test_Check(Pickup_ApplySpecialPickup(player, flag) == 1, "a free flag is claimed");
+    Test_Check(claims_shown(1), "each player is told of a claim once");
+
+    g_gameSettings.counters.m_CTFMode = 2;
+    for (int touch = 0; touch < 30; touch++) {
+        Test_Check(Pickup_ApplySpecialPickup(player, flag) == 0, "the carrier cannot claim the flag again");
+        Test_Check(Pickup_ApplySpecialPickup(&players[1], flag) == 0, "nobody else can claim a carried flag");
+    }
+    Test_Check(claims_shown(1), "a refused claim posts no message");
+    Test_Check(g_gameSettings.counters.m_CTFMode == 2 && g_gameSettings.counters.m_CTFPlayerWithFlag == 1 &&
+                   settings[1].fragTagEnabled == 0,
+               "a refused claim changes nothing");
+
+    g_gameSettings.counters.m_CTFPlayerWithFlag = 0;
+    Test_Check(Pickup_ApplySpecialPickup(&players[1], flag) == 1 && settings[1].fragTagEnabled == 1,
+               "a returned flag is claimed again");
+    Test_Check(claims_shown(2), "the next claim is told once");
     g_gameSession.menu[0].m_ActiveList.head = nullptr;
 }
 
@@ -261,6 +320,7 @@ int main(void)
 {
     check_random_powers();
     check_match_switches();
+    check_flag_claim();
     check_bonus_items();
     check_caps();
     check_powerups();

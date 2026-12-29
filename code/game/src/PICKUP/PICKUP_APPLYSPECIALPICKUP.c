@@ -122,10 +122,14 @@ static s32 apply_retaliation(SharedPlayer *recipient) {
     return 1;
 }
 
-/** Gives the recipient the flag and tells every other player. */
-static void apply_flag_claim(SharedPlayer *recipient) {
+/** Gives the recipient the free flag and tells every other player. Returns 0, changing nothing, while a player has the
+ * flag: a capture, a dead carrier or a new match frees it. */
+static s32 apply_flag_claim(SharedPlayer *recipient) {
     CGameStatus *match = &g_gameSettings.counters;
 
+    if (match->m_CTFPlayerWithFlag != 0) {
+        return 0;
+    }
     match->m_CTFMode = 0;
     match->m_CTFPlayerWithFlag = 1;
     if (recipient->record != nullptr) {
@@ -137,6 +141,7 @@ static void apply_flag_claim(SharedPlayer *recipient) {
             post_message(other, g_pickupFlagCarriedText);
         }
     }
+    return 1;
 }
 
 /** Slows every opponent of the recipient. Every player, the recipient included, is told. */
@@ -269,7 +274,7 @@ s32 Pickup_ApplySpecialPickup(SharedPlayer *recipientActor, const PickupSpecialR
         handled = apply_retaliation(recipientActor);
         break;
     case SPECIAL_FLAG_CLAIMED:
-        apply_flag_claim(recipientActor);
+        handled = apply_flag_claim(recipientActor);
         break;
     case SPECIAL_RANDOM_POWER:
         apply_random_power(recipientActor);

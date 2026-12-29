@@ -49,6 +49,20 @@ metres of body need room.
 Bots take both, and walk round a pad that they do not want. The floor under the middle of each box and the place a pad
 leads to must lie on the navmesh, and that place lies outside the box, or the arena is refused.
 
+## Flag and bases
+
+`flag` and `bases` of `spawns.json` place what [Capture the Flag](ArenaModes.md#capture-the-flag) needs: one flag and 1 to 4
+bases, positions in metres on the floor. Both stand together or not at all.
+
+```json
+"flag": {"position": [0, 2, -20]},
+"bases": [{"position": [-12, 0, 14]}, {"position": [12, 0, 14]}]
+```
+
+The flag belongs to nobody. Who reaches it carries it, and scores at any base within 2.46 metres of its position. No base
+belongs to a team, so place them equally far from the flag. Bots go for both, so each lies on the navmesh, or the arena is
+refused.
+
 ## Camera tour
 
 `camera-tour.json` flies the camera before the match. It ends after one pass, or on the click or the confirm that ends the

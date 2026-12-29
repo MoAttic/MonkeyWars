@@ -12,7 +12,7 @@ An entry of `arenas` in `pack.json`:
 | `portrait` | optional picture |
 | `music` | optional tracks with `path`, `gain` (0 to 1) and `fade_ms`. Each match plays one of them in a loop |
 
-`modes` takes `frag`, which stands for every match type without a flag. The game refuses any other name.
+[ArenaModes.md](ArenaModes.md) lists the words that `modes` takes.
 
 | File in `levels/<pack>/<level>/` | Schema | Content |
 |---|---|---|
@@ -20,7 +20,7 @@ An entry of `arenas` in `pack.json`:
 | `level.glb` | glTF | the drawn level |
 | `collision.bin` | `MTLM` version 1 | the solid mesh |
 | `navmesh.bin` | the bake of MoTech | where a fighter can walk |
-| `spawns.json` | `motech.spawns/1` | bounds, starts, items, kill boxes |
+| `spawns.json` | `motech.spawns/1` | bounds, starts, items, kill boxes, [flag and bases](PackArenas.md#flag-and-bases) |
 | `waypoints.json` | `motech.waypoints/1` | what the bots go for |
 | `atmosphere.json`, `lights.json` | `motech.atmosphere/1`, `motech.lights/1` | fog, sky colours, lights |
 | `sky.json` | `motech.sky/1` | optional, the sky |

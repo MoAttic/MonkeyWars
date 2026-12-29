@@ -8,22 +8,28 @@ An arena entry in the `pack.json` of an [additive pack](Modding.md#additive-pack
 | `frag` | Blood Lust | Yes |
 | `team` | Team Blood Lust | Yes |
 | `tag` | Frag Tag | Yes |
-| `flag` | Capture the Flag | No |
+| `flag` | Capture the Flag | Yes |
 | `monkey` | Ape Tag | No |
 | `boss` | The arena of a story boss | No |
 
 ```json
-"modes": ["frag", "team", "tag"]
+"modes": ["frag", "team", "tag", "flag"]
 ```
 
 After you confirm the arena on Arena Select, a page offers the modes from the list. It also offers Golden Arrow, Last Stand,
 Color Tag and Arsenal of War, which need only start points. Quickmatch draws the arena for Blood Lust and Frag Tag when it
 lists them, and the attract demo for every offered mode on its list.
 
-An arena that lists none of `frag`, `team` and `tag` is not on Arena Select. The log names each listed mode that no menu
+An arena that lists none of `frag`, `team`, `tag` and `flag` is not on Arena Select. The log names each listed mode that no menu
 offers.
+
+## Capture the Flag
+
+An arena lists `flag` exactly when its `spawns.json` places a flag and its bases. An arena with one and not the other is
+hidden, with the reason in the log. [PackArenas.md](PackArenas.md#flag-and-bases) says how to place them.
 
 ## Limits
 
-- `spawns.json` cannot place a flag and a base, so Capture the Flag does not start on a pack arena.
+- The flag and the bases stand in every mode of the arena, as in the levels of the cartridge. Only Capture the Flag lets a
+  fighter take the flag.
 - `spawns.json` cannot place the pads that free the tagged player, so in Frag Tag that player stays the monkey.

@@ -2,7 +2,7 @@
 # The bodies of the dead over the real ragdolls, and where a pack character stands, in a match and in its bay of the menu, what it holds and hears and when it falls: the real
 # glue and the real lens over a fake rig and renderer.
 set(lens "${PROJECT_SOURCE_DIR}/code/game/src/CAMERA/CAMERA/CAMERA_LENS.c")
-foreach(part body ground)
+foreach(part body ground sound)
     string(TOUPPER ${part} file)
     set(unit "${PROJECT_SOURCE_DIR}/code/game/src/FIGHTER/FIGHTER_${file}.c")
     set_source_files_properties("${unit}" "${lens}" PROPERTIES
@@ -31,6 +31,7 @@ foreach(part body ground)
     add_test(NAME fighter_${part} COMMAND ${name})
     set_tests_properties(fighter_${part} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
+target_sources(test_fighter_sound PRIVATE "${PROJECT_SOURCE_DIR}/code/fighter/fighter_voice.c")
 
 # The bodies of the dead: the real glue, push table and physics over a fake model of the cartridge.
 if(TARGET motech_jolt)

@@ -484,6 +484,7 @@ int main(void) {
     record.look = 1;
     player.actor.type = 999;
     Test_Check(!Fighter_BodyOf(&player, &body), "the frag tag body is drawn as the game draws it");
+    Test_Check(!Fighter_PlayCue(&player, "death") && s_sounds == 0, "the frag tag body keeps the sounds of the game");
     player.actor.type = 0;
     Fighter_Placed(&player);
     g_gameFrameCounter++;
@@ -506,7 +507,13 @@ int main(void) {
     s_aim = (MoTechQuat){0, 0, 0, 1};
 
     Test_Check(Fighter_PlayCue(&player, "pain") && s_sounds == 0, "a cue the pack lacks is silent");
+    Test_Check(!Fighter_PlayContact(&player, "splash") && s_sounds == 0, "a splash the pack lacks is that of the arena");
     Test_Check(Fighter_PlayCue(&player, "death") && s_sounds == 1 && fabsf(s_heard.y - 320) < 0.01f, "a cue at the chest");
+    Test_Check(Fighter_PlayContact(&player, "death") && s_sounds == 2, "a sound of the look takes the place of the other");
+    player.weapon.behavior.state = 8;
+    Test_Check(Fighter_Shoots(&player), "a gun that fires shoots");
+    player.weapon.behavior.state = 0;
+    Test_Check(!Fighter_Shoots(&player), "a gun at rest does not");
 
     player.health = 60;
     g_gameFrameCounter++;

@@ -16,7 +16,7 @@ archive is the pack id.
 | File | Content |
 |---|---|
 | `data/<pack>/pack.json` | the envelope, `motech.pack/2` |
-| `data/<pack>/cue-table.json` | the sounds of every character, level and weapon, `motech.cues/1` |
+| `data/<pack>/cue-table.json` | the sounds of every character, level and weapon, `motech.cues/2` |
 | `data/<pack>/music.bin` | optional, the instruments of the level music |
 | `data/<pack>/trials/<id>.json` | optional, a campaign, `monkeywars.trials/1` |
 | `models/`, `images/`, `textures/`, `audio/`, `music/`, each with `<pack>/` | `.glb`, `.png`, `.png`, `.wav`, `.mid` |
@@ -45,7 +45,7 @@ The cue table answers for every character, level and weapon. A cue has one or mo
 
 ```json
 {
-  "schema": "motech.cues/1", "pack": "fixture",
+  "schema": "motech.cues/2", "pack": "fixture",
   "owners": [{"owner": {"kind": "weapon", "id": "zapper"},
               "missing": ["raise", "lower", "alt_fire", "reload", "empty", "charge", "spin_up", "flight", "explode", "pickup"]}],
   "cues": [
@@ -59,13 +59,38 @@ The cue table answers for every character, level and weapon. A cue has one or mo
 
 | Owner kind | Cues |
 |---|---|
-| `character` | `footstep` `jump` `land` `shoot` `pain` `death` `gib` `idle` `select` `swim` `splash` |
+| `character` | `footstep` `jump` `land` `swim` `splash` `pain` `death` `gib` `select` `attack`, and the optional `quip` |
 | `level` | `ambient` `water` `door` `lift` `portal` `pickup` `hazard` |
 | `weapon` | `raise` `lower` `fire` `alt_fire` `reload` `empty` `charge` `spin_up` `flight` `impact` `explode` `pickup` |
 
 `pick` is `random` or `cycle`, one for all rows of a cue. `gain` runs from 0 to 4 and `falloff` from 0 (steep) over 1 and 2 to
 3 (the same everywhere) and 4 (never heard at a place). `cents` is the pitch, and a start adds `swing_base` and a random part
 of `swing_reach`.
+
+### The sounds of a character
+
+Every character has the same ten cues, and the game plays them by name alone.
+
+| Cue | When it plays |
+|---|---|
+| `footstep` | once for each stride on the ground |
+| `jump`, `land` | as a jump starts, and as it ends on the ground |
+| `swim`, `splash` | at a stroke, and as the body enters or leaves the water |
+| `pain`, `death` | at a hit that hurts, and at the end |
+| `gib` | as the body comes apart |
+| `select` | as a player chooses the character |
+| `attack` | at the first shot or blow after a pause of 0.75 seconds |
+
+A `swim`, `splash` or `gib` in `missing` leaves the sound of the arena, which all fighters share. Any other one is silent.
+
+`quip` is a line that a bot says now and then as it gets its target in sight, before it attacks. A human never says it. The
+owner entry says how often, and the rows hold the lines. An owner without a quip leaves both out.
+
+```json
+{"owner": {"kind": "character", "id": "scout"}, "missing": [], "quip": {"chance": 0.3, "cooldown": 20}}
+```
+
+`chance` is over 0 and at most 1, one draw for each fight that begins. `cooldown` is 0 to 3600 seconds between two lines.
 
 ## Space and scale
 

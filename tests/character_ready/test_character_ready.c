@@ -104,6 +104,9 @@ _Noreturn void G_Fatal(const char *format, ...) {
     abort();
 }
 
+void Fighter_PlaySelect(int number) {
+    (void)number;
+}
 bool Fighter_Ready(int number) {
     if (s_look_broken) {
         Pack_CastHide(number, "torn");

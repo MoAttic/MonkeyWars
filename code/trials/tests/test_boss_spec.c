@@ -69,7 +69,7 @@ static void parts_and_phases(const BossSpec *spec) {
                "the weak points");
     const BossAttack *shot = &spec->attack[0], *burst = &spec->attack[1];
     Test_Check(spec->attack_count == 2 && shot->kind == BOSS_SHOT && shot->weapon == 10 && near(shot->from[0], 40.0f) &&
-                   strcmp(shot->cue, "shoot") == 0,
+                   strcmp(shot->cue, "attack") == 0,
                "the shot");
     Test_Check(burst->kind == BOSS_BURST && !burst->on_target && near(burst->radius, 250.0f), "the burst");
 }

@@ -107,6 +107,10 @@ const DollSkeleton *DollSkeleton_Find(const int32_t *parents, uint32_t count) {
 /* The gib sheet of the fake model, in its own units from the ground: the hip is the torso, the chest the head and the leg a leg. The
  * test says whether a fighter has one and whether it is a machine. */
 static bool s_comes_apart = true, s_machine;
+bool Fighter_PlayContact(SharedPlayer *player, const char *cue) {
+    (void)player, (void)cue;
+    return false; /* no look here brings a gib sound */
+}
 bool Fighter_ComesApart(const SharedPlayer *player) {
     (void)player;
     return s_comes_apart;

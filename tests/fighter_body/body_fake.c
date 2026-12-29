@@ -64,6 +64,10 @@ bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue) {
     return false;
 }
 
+bool Fighter_PlayContact(struct SharedPlayer *player, const char *cue) {
+    return Fighter_PlayCue(player, cue);
+}
+
 bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
     (void)low;
     (void)high;

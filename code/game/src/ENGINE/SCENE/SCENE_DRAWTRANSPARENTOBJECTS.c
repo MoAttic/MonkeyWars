@@ -23,6 +23,7 @@
 #include "WEAPONS/PLAYER_UPDATEFRAGTAGSELECTION.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "PORT/FIGHTER_FALLEN.H"
+#include "PORT/FIGHTER_SOUND.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include <stdint.h>
@@ -80,6 +81,7 @@ void Scene_StepWorld(void *world) {
     Particle_UpdateSystem(&state->batchSlotPool);
     if ((state->frozen == 0) && (g_gameSession.simFrozen == 0) && IsModeThirteen()) {
         Fighter_FallenStep();
+        Fighter_SoundStep();
         PackArms_Step();
     }
     if (state->frozen == 0) {

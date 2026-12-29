@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The reader of data/<pack>/cue-table.json (motech.cues/1). A table is taken whole or refused whole. What it says
+ * @module The reader of data/<pack>/cue-table.json (motech.cues/2). A table is taken whole or refused whole. What it says
  * about a hidden owner is read over.
  */
 #include <stdarg.h>
@@ -12,8 +12,9 @@
 #include "motech/status.h"
 #include "qcommon/com_json.h"
 
-static const char *const CHARACTER_CUES[] = {"footstep", "jump", "land",   "shoot", "pain",  "death",
-                                             "gib",      "idle", "select", "swim",  "splash", nullptr};
+static const char *const CHARACTER_CUES[] = {"footstep", "jump", "land",   "swim",   "splash", "pain",
+                                             "death",    "gib",  "select", "attack", "quip",   nullptr};
+static const char QUIP[] = "quip";
 static const char *const LEVEL_CUES[] = {"ambient", "water", "door", "lift", "portal", "pickup", "hazard", nullptr};
 static const char *const PICKUP_CUES[] = {"pickup", "announce", "respawn", nullptr};
 static const char *const WEAPON_CUES[] = {"raise",   "lower",  "fire",   "alt_fire", "reload",  "empty", "charge",
@@ -22,6 +23,8 @@ static const char *const WEAPON_CUES[] = {"raise",   "lower",  "fire",   "alt_fi
 /** What the table says about one owner of pack.json. */
 typedef struct Seen {
     bool listed;
+    bool speaks;            /* the entry has a quip */
+    S_PackQuip quip;
     uint32_t missing, used; /* one bit for each cue of the owner's list */
 } Seen;
 
@@ -122,10 +125,33 @@ static int owner_of(const Reader *reader, const Com_Json *owner)
     return -1;
 }
 
+/** @return True when a member is a number from low to high, which out receives. */
+static bool share_of(const Com_Json *object, const char *key, double low, double high, float *out)
+{
+    const Com_Json *value = Com_JsonMember(object, key);
+    const double number = Com_JsonIsNumber(value) ? Com_JsonGetNumber(value) : -1.0;
+    *out = (float)number;
+    return number >= low && number <= high;
+}
+
+/** Reads the optional quip of a character. An owner without one never speaks. */
+static int read_quip(const Reader *reader, const Com_Json *entry, const S_PackOwner *owner, Seen *seen)
+{
+    static const char *const members[] = {"chance", "cooldown", nullptr};
+    if (!Com_JsonContains(entry, QUIP))
+        return MOTECH_OK;
+    const Com_Json *quip = Com_JsonMember(entry, QUIP);
+    if (owner->kind != S_OWNER_CHARACTER || !only(quip, members) || !share_of(quip, "chance", 0.0, 1.0, &seen->quip.chance) ||
+        seen->quip.chance <= 0.0f || !share_of(quip, "cooldown", 0.0, 3600.0, &seen->quip.cooldown))
+        return refuse(reader, "owner %s: quip needs a chance over 0 to 1 and a cooldown of 0 to 3600 seconds", owner->id);
+    seen->speaks = true;
+    return MOTECH_OK;
+}
+
 /** Reads the owners array: who is listed and which cues are missing by intent. */
 static int read_owners(Reader *reader, const Com_Json *owners)
 {
-    static const char *const members[] = {"owner", "missing", nullptr};
+    static const char *const members[] = {"owner", "missing", QUIP, nullptr};
     for (size_t i = 0; i < Com_JsonSize(owners); i++) {
         const Com_Json *entry = Com_JsonAt(owners, i);
         const Com_Json *missing = Com_JsonMember(entry, "missing");
@@ -140,10 +166,13 @@ static int read_owners(Reader *reader, const Com_Json *owners)
         if (seen->listed)
             return refuse(reader, "owner %s is listed twice", owner->id);
         seen->listed = true;
+        const int status = read_quip(reader, entry, owner, seen);
+        if (status != MOTECH_OK)
+            return status;
         for (size_t j = 0; j < Com_JsonSize(missing); j++) {
             const char *name = Com_JsonGetString(Com_JsonAt(missing, j), nullptr);
             const int cue = place(cue_list(owner->kind), name);
-            if (cue < 0 || (seen->missing & (1u << (unsigned)cue)))
+            if (cue < 0 || strcmp(name, QUIP) == 0 || (seen->missing & (1u << (unsigned)cue)))
                 return refuse(reader, "owner %s: missing[%zu] is no cue or stands twice", owner->id, j);
             seen->missing |= 1u << (unsigned)cue;
         }
@@ -205,11 +234,14 @@ static int read_row(const Reader *reader, const Com_Json *row, size_t at_row, S_
     out->kind = owner->kind;
     out->name = name;
     out->cycle = pick == 1;
+    if (strcmp(name, QUIP) == 0)
+        out->quip = reader->seen[at].quip;
     reader->seen[at].used |= 1u << (unsigned)cue;
     return MOTECH_OK;
 }
 
-/** Every owner of pack.json has an entry, and each of its cues is in the rows or in missing, never in both. */
+/** Every owner of pack.json has an entry, and each of its cues is in the rows or in missing, never in both. The quip is
+ * optional: it has rows when the entry of its owner says how often, and only then. */
 static int covered(Reader *reader)
 {
     for (size_t i = 0; i < reader->pack->owner_count; i++) {
@@ -223,6 +255,12 @@ static int covered(Reader *reader)
         const char *const *list = cue_list(owner->kind);
         for (int cue = 0; list[cue]; cue++) {
             const bool used = seen->used & (1u << (unsigned)cue);
+            if (strcmp(list[cue], QUIP) == 0) {
+                if (used != seen->speaks)
+                    return refuse(reader, "owner %s, cue quip %s", owner->id,
+                                  used ? "has rows and no chance and cooldown" : "has a chance and cooldown and no rows");
+                continue;
+            }
             if (used == (bool)(seen->missing & (1u << (unsigned)cue)))
                 return refuse(reader, "owner %s, cue %s is %s", owner->id, list[cue],
                               used ? "in cues and in missing" : "in neither cues nor missing");
@@ -240,9 +278,9 @@ static int read_table(Reader *reader, const Com_Json *doc, S_PackTable *table)
     const char *id = text_of(doc, "pack");
     const Com_Json *owners = Com_JsonMember(doc, "owners");
     const Com_Json *cues = Com_JsonMember(doc, "cues");
-    if (!only(doc, members) || !schema || strcmp(schema, "motech.cues/1") != 0 || !id ||
+    if (!only(doc, members) || !schema || strcmp(schema, "motech.cues/2") != 0 || !id ||
         strcmp(id, reader->pack->id) != 0 || !Com_JsonIsArray(owners) || !Com_JsonIsArray(cues))
-        return refuse(reader, "not a motech.cues/1 table of this pack");
+        return refuse(reader, "not a motech.cues/2 table of this pack. Make the pack again");
     int status = read_owners(reader, owners);
     if (status != MOTECH_OK)
         return status;

@@ -1,3 +1,4 @@
+#include "PORT/FIGHTER_BODY.H"
 #include "PORT/GAME_AUDIO.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/INTEGERSTATE244.H"
@@ -55,6 +56,9 @@ void Player_AbsorbImpact(struct SharedPlayer *player, LevelActor *actor) {
     Gsky_ResetHeadBob(((struct GameplayCamera *)(((SharedPlayer *)player)->view)));
 #line 60
 
+    if (Fighter_PlayContact(player, "splash")) {
+        return;
+    }
     if ((u32)actor->motionState & 0x8000u) {
         G_SoundAt(730, actor->position0, -1);
     } else {

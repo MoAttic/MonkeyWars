@@ -21,6 +21,7 @@ static const char *const module_labels[COM_RNG_MODULE_COUNT] = {
     [COM_RNG_SPRITE] = "monkeywars.sprite",
     [COM_RNG_RIBBON] = "monkeywars.ribbon",
     [COM_RNG_CAMERA] = "monkeywars.camera",
+    [COM_RNG_QUIP] = "monkeywars.quip",
 };
 
 static MoTechSharedRandom shared_random;

@@ -701,21 +701,36 @@ CVector3 Fighter_GunPlace(const LevelActor *actor, int bone, CVector3 place) {
     return place;
 }
 
-bool Fighter_PlayCue(SharedPlayer *player, const char *cue) {
-    if (player->record->look == 0)
-        return false;
+bool Fighter_Shoots(const SharedPlayer *player) {
+    return (uint8_t)player->weapon.behavior.state == GUN_FIRING || fire_animation(player->animationId);
+}
+
+/* What came of a cue: the player shows no look, the look has no such sound, or it plays. */
+typedef enum Heard { HEARD_NO_LOOK, HEARD_NOTHING, HEARD_CUE } Heard;
+
+static Heard play_cue(SharedPlayer *player, const char *cue) {
+    if (player->record->look == 0 || player->actor.type == g_fragTagModelId)
+        return HEARD_NO_LOOK;
     const Look *look;
     Seat *seat = worn_by(player, &look);
     if (seat == NULL)
-        return false;
+        return HEARD_NO_LOOK;
     const Pack_Character *character = Pack_CastByNumber(seat->number);
     const uint32_t sound = S_PackCue(character->pack, S_OWNER_CHARACTER, character->id, cue);
-    if (sound != 0) { /* a cue the pack lists as missing is silent */
-        float world[16];
-        const MoTechPose *joints = shown(seat, world);
-        G_SoundAt(sound, tag_place(look, joints, world, PACK_TAG_CHEST), -1);
-    }
-    return true;
+    if (sound == 0)
+        return HEARD_NOTHING;
+    float world[16];
+    const MoTechPose *joints = shown(seat, world);
+    G_SoundAt(sound, tag_place(look, joints, world, PACK_TAG_CHEST), -1);
+    return HEARD_CUE;
+}
+
+bool Fighter_PlayCue(SharedPlayer *player, const char *cue) {
+    return play_cue(player, cue) != HEARD_NO_LOOK;
+}
+
+bool Fighter_PlayContact(SharedPlayer *player, const char *cue) {
+    return play_cue(player, cue) == HEARD_CUE;
 }
 
 /* The place of a fighter that fills its bay. The bay is a panel of the menu grid, which the fit of the page lays over it, so

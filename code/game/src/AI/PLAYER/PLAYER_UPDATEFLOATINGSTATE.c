@@ -1,3 +1,4 @@
+#include "PORT/FIGHTER_BODY.H"
 #include "PORT/GAME_AUDIO.H"
 #include <math.h>
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
@@ -36,7 +37,9 @@ void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body, f32 fram
     Player_UpdateFlyingThrustAndBoost(player, body, &g_playerSwimMovementParameters, frameStep);
     if (!((u32)body->motionState & 0x1000u) && 2.0f < player->stateTime) {
         body->position1.y = 0.0f;
-        G_SoundAt(734, body->position0, -1);
+        if (!Fighter_PlayContact(player, "splash")) {
+            G_SoundAt(734, body->position0, -1);
+        }
         player->surfaced = 0;
         if ((u32)body->motionState & 3u) {
             Player_SetPlayerState(player, body, 2);
@@ -62,7 +65,9 @@ void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body, f32 fram
     player->soundTime += frameStep;
     if (5.12f < player->verticalSpeed && 45.0f < player->soundTime) {
         player->soundTime = Graphu64_RandomFloat(15.0f);
-        G_SoundAt(g_playerSwimMovementParameters.strokeSound, body->position0, -1);
-        G_SoundAt(736, body->position0, -1);
+        if (!Fighter_PlayContact(player, "swim")) {
+            G_SoundAt(g_playerSwimMovementParameters.strokeSound, body->position0, -1);
+            G_SoundAt(736, body->position0, -1);
+        }
     }
 }

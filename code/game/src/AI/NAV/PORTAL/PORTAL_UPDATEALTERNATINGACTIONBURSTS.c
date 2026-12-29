@@ -12,6 +12,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "AI/NAV/PORTAL_LOADCOLLISIONTABLE.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "PORT/FIGHTER_SOUND.H"
 #include "PORT/PACK_ARMS.H"
 
 AiConfig g_actorBehaviorActionConfigs[22];
@@ -77,6 +78,7 @@ void Portal_DispatchActorBehavior(void *controller)
         return;
     }
 
+    Fighter_SeesTarget(actor);
     if (PackArms_BotFires(state)) {
         return;
     }

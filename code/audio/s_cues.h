@@ -161,6 +161,12 @@ typedef struct S_PackSource {
 /** Tells whether the pack holds a file. */
 typedef bool (*S_PackHasFn)(void *user, const char *path);
 
+/** When a bot says the quip of its character, which the owner entry of the cue table holds. */
+typedef struct S_PackQuip {
+    float chance;   /* over 0 to 1, the share of fights that begin with it */
+    float cooldown; /* seconds from one quip to the next, 0 to 3600 */
+} S_PackQuip;
+
 /** One row of a pack cue table. cue.id is S_CUE_PACK_FIRST plus the index of the row. */
 typedef struct S_PackRow {
     S_Cue cue;
@@ -169,6 +175,7 @@ typedef struct S_PackRow {
     const char *name; /* the cue name, static */
     bool cycle;       /* the pick rule: in turn, else at random */
     uint32_t turn;    /* counted on the first row of an owner and cue */
+    S_PackQuip quip;  /* of the owner, on a row of the cue quip */
 } S_PackRow;
 
 /** The rows of every pack table read so far. */

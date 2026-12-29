@@ -14,6 +14,7 @@ extern void Scene_InitPreview(void *, int);
 #include "COMMON/ROUND_STATE_VARIANTS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAME_SESSION.H"
+#include "PORT/FIGHTER_SOUND.H"
 #include "PORT/FRAGTAG_CALL.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "TRIALS/BOSS_MATCH.H"
@@ -86,6 +87,7 @@ void Session_ResumeSelectedSession(GameSession *unused) {
     /* The scene registers its resources while the count is 0. */
     g_gameLoopFrameCount = 0;
     FragTag_CallsReset();
+    Fighter_SoundReset();
     CommitSessionInputs(unused);
     CCollision_Initialize();
 #if defined(VERSION_US_REV1)
@@ -117,6 +119,7 @@ void Session_StartRound(GameSession *session) {
     /* The scene registers its resources while the count is 0. */
     g_gameLoopFrameCount = 0;
     FragTag_CallsReset();
+    Fighter_SoundReset();
     CommitSessionInputs(session);
     if (Control_IsSnapshotActive() != 0) {
         session->selector = Control_GetSnapshotActorId();

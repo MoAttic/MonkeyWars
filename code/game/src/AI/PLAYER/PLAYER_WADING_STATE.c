@@ -1,3 +1,4 @@
+#include "PORT/FIGHTER_BODY.H"
 #include "PORT/GAME_AUDIO.H"
 #include <math.h>
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
@@ -74,7 +75,9 @@ void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body, f32 frameS
         player->soundTime += frameStep;
         if (5.12f < player->verticalSpeed && 11.25f < player->soundTime) {
             player->soundTime = 0.0f;
-            G_SoundAt(g_playerClimbMovementParameters.strokeSound, body->position0, -1);
+            if (!Fighter_PlayContact(player, "swim")) {
+                G_SoundAt(g_playerClimbMovementParameters.strokeSound, body->position0, -1);
+            }
         }
     }
 }

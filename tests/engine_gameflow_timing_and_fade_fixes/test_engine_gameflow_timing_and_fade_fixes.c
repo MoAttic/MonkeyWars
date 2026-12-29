@@ -424,6 +424,8 @@ static void countInitialize(GameSession *session) {
 
 static int s_calls_reset;
 
+void Fighter_SoundReset(void) {
+}
 void FragTag_CallsReset(void) {
     s_calls_reset++;
 }

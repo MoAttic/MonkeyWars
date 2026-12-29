@@ -27,7 +27,7 @@
   ],
   "attacks": [
     {"id": "volley", "kind": "shot", "warn": 0.5, "rest": 1, "count": 3, "gap": 0.25, "weapon": "Grenade Launcher",
-     "from": [-0.4, 1.4, 0.8], "spread": 30, "cue": "shoot"},
+     "from": [-0.4, 1.4, 0.8], "spread": 30, "cue": "attack"},
     {"id": "slam", "kind": "burst", "warn": 1, "rest": 2, "count": 1, "gap": 0, "at": "self", "radius": 5, "damage": 40}
   ],
   "phases": [

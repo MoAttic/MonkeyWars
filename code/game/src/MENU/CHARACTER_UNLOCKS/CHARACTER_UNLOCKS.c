@@ -33,6 +33,7 @@ MoTechSubViewportFit g_selectPreviewFit;
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "PORT/FIGHTER_SOUND.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
@@ -715,6 +716,9 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
         if (!Defs_TestBit(unlocked, Key_FindCharacterPreviewRow(entry->kind))) {
             return MOTECH_ERR_INVALID;
         }
+    }
+    if (pack >= 0) {
+        Fighter_PlaySelect(pack);
     }
     entry->selectionState = SELECT_STATE_CONFIRMED;
     entry->tintFramesLeft = 1;

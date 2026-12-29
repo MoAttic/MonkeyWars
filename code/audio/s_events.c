@@ -240,6 +240,20 @@ uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const c
     return chosen;
 }
 
+bool S_PackQuipOf(const char *pack, const char *owner, S_PackQuip *out)
+{
+    if (!pack || !owner || !out || ensure_packs() != MOTECH_OK)
+        return false;
+    for (size_t i = 0; i < events.pack_table.count; i++) {
+        const S_PackRow *row = &events.pack_table.rows[i];
+        if (row->quip.chance > 0.0f && strcmp(row->owner, owner) == 0 && strcmp(row->pack, pack) == 0) {
+            *out = row->quip;
+            return true;
+        }
+    }
+    return false;
+}
+
 uint32_t S_PackTrack(const char *pack, const char *arena, uint32_t draw)
 {
     if (!pack || !arena)

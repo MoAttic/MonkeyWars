@@ -341,7 +341,7 @@ block_17:
             }
             if (!Fighter_PlayCue(player, "death"))
                 G_SoundAt(deathSound, player->actor.position0, -1);
-        } else {
+        } else if (!Fighter_PlayContact(player, "gib")) {
             G_SoundAt(2555, player->actor.position0, -1);
         }
         G_SoundFlat(530);

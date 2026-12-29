@@ -52,8 +52,14 @@ void Fighter_DrawPortrait(int number, int seat);
 /* True while a heavy overkill still shows the burst of the cartridge: g_gibs ORIGINAL, or a fighter that never comes apart
  * at a level that splits. FIGHTER_FALLEN.c answers it. */
 bool Fighter_KeepsGibBurst(const struct SharedPlayer *player);
-/* Plays a character cue of the look at its chest. False for a base character, so the caller plays the sound of the game. */
+/* Plays a voice cue of the look at its chest. A cue the pack lists as missing is silent. False for a base character and for one
+ * that wears the frag tag body, so the caller plays the sound of the game. */
 bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue);
+/* Plays a cue of the look for what its body does to the arena: swim, splash or gib. False when the look brings no such sound,
+ * so the caller plays that of the arena, which every fighter makes. */
+bool Fighter_PlayContact(struct SharedPlayer *player, const char *cue);
+/* True while the gun of a player fires or its arms strike. */
+bool Fighter_Shoots(const struct SharedPlayer *player);
 /* The solid triangles whose box meets a box, in metres, counter clockwise from outside. The arrays live until the next call. */
 bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *out);
 

@@ -14,7 +14,7 @@
     "{\"owner\":" YARD ",\"cue\":\"" cue "\",\"pick\":\"" pick "\",\"path\":\"" path "\",\"gain\":1,\"falloff\":0,"     \
     "\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0}"
 #define TABLE(missing, rows)                                                                                          \
-    "{\"schema\":\"motech.cues/1\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" YARD ",\"missing\":[" missing "]}],"   \
+    "{\"schema\":\"motech.cues/2\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" YARD ",\"missing\":[" missing "]}],"   \
     "\"cues\":[" rows "]}"
 /* every level cue but pickup and lift */
 #define REST "\"ambient\",\"water\",\"door\",\"portal\",\"hazard\""
@@ -76,7 +76,7 @@ static void check_weapon_owner(void)
 {
 #define GUN "{\"kind\":\"weapon\",\"id\":\"zapper\"}"
 #define GUN_TABLE(missing, cue)                                                                                        \
-    "{\"schema\":\"motech.cues/1\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" GUN ",\"missing\":[" missing "]}],"   \
+    "{\"schema\":\"motech.cues/2\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" GUN ",\"missing\":[" missing "]}],"   \
     "\"cues\":[{\"owner\":" GUN ",\"cue\":\"" cue "\",\"pick\":\"random\",\"path\":\"audio/fixture/a.wav\",\"gain\":1,"   \
     "\"falloff\":0,\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0}]}"
 #define SILENT "\"raise\",\"lower\",\"alt_fire\",\"reload\",\"empty\",\"charge\",\"spin_up\",\"flight\",\"impact\",\"explode\""
@@ -102,7 +102,7 @@ static void check_refusals(void)
     int fault = 0;
     CHECK(S_PackCuesCheck(good, strlen(good), &fixture, has, nullptr, why, sizeof why, &fault) == MOTECH_OK && fault == -1);
     CHECK(S_PackCuesCheck(good, strlen(good), &fixture, nullptr, nullptr, why, sizeof why, &fault) == MOTECH_ERR_INVALID);
-    CHECK(refused("[]", &fixture, "motech.cues/1"));
+    CHECK(refused("[]", &fixture, "motech.cues/2"));
     CHECK(refused(TABLE(REST ",\"lift\"", ""), &fixture, "cue pickup is in neither"));
     CHECK(refused(TABLE(REST ",\"lift\",\"pickup\"", ROW("lift", "random", "audio/fixture/a.wav")), &fixture,
                   "cue lift is in cues and in missing"));
@@ -149,7 +149,7 @@ static void check_pickups(void)
 {
 #define SOLO "{\"kind\":\"pickup\",\"id\":\"health_25.singleplayer\"}"
 #define SOLO_TABLE(missing)                                                                                            \
-    "{\"schema\":\"motech.cues/1\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" SOLO ",\"missing\":[" missing "]}],\"cues\":[]}"
+    "{\"schema\":\"motech.cues/2\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" SOLO ",\"missing\":[" missing "]}],\"cues\":[]}"
     static const S_PackOwner looks[] = {{S_OWNER_PICKUP, "health_25.singleplayer", false}};
     const S_PackSource pack = {.id = "fixture", .owners = looks, .owner_count = 1};
     char why[320];
@@ -161,6 +161,43 @@ static void check_pickups(void)
     CHECK(S_PackCueNamed(S_OWNER_PICKUP, "respawn") && !S_PackCueNamed(S_OWNER_LEVEL, "respawn"));
 }
 
+/** A character answers for its ten cues, and for a quip only when its entry says how often. */
+static void check_quip(void)
+{
+#define SCOUT "{\"kind\":\"character\",\"id\":\"scout\"}"
+#define SILENT "\"footstep\",\"jump\",\"land\",\"swim\",\"splash\",\"pain\",\"death\",\"gib\",\"select\",\"attack\""
+#define LINE                                                                                                           \
+    "{\"owner\":" SCOUT ",\"cue\":\"quip\",\"pick\":\"random\",\"path\":\"audio/fixture/a.wav\",\"gain\":1,\"falloff\":0,"      \
+    "\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0}"
+#define SPEECH(missing, quip, rows)                                                                                    \
+    "{\"schema\":\"motech.cues/2\",\"pack\":\"fixture\",\"owners\":[{\"owner\":" SCOUT ",\"missing\":[" missing "]" quip        \
+    "}],\"cues\":[" rows "]}"
+    static const S_PackOwner scouts[] = {{S_OWNER_CHARACTER, "scout", false}};
+    const S_PackSource pack = {.id = "fixture", .owners = scouts, .owner_count = 1};
+    static const char speaks[] = SPEECH(SILENT, ",\"quip\":{\"chance\":0.25,\"cooldown\":12}", LINE),
+                      quiet[] = SPEECH(SILENT, "", "");
+    char why[320];
+    S_PackTable table = {0};
+    CHECK(S_PackCuesAdd(speaks, strlen(speaks), &pack, nullptr, nullptr, &table, why, sizeof why) == MOTECH_OK);
+    CHECK(table.count == 1 && table.rows[0].quip.chance == 0.25f && table.rows[0].quip.cooldown == 12.0f);
+    S_PackCuesFree(&table);
+    CHECK(S_PackCuesAdd(quiet, strlen(quiet), &pack, nullptr, nullptr, &table, why, sizeof why) == MOTECH_OK);
+    S_PackCuesFree(&table);
+    CHECK(refused(SPEECH(SILENT, "", LINE), &pack, "has rows and no chance"));
+    CHECK(refused(SPEECH(SILENT, ",\"quip\":{\"chance\":1,\"cooldown\":1}", ""), &pack, "and no rows"));
+    CHECK(refused(SPEECH(SILENT ",\"quip\"", "", ""), &pack, "is no cue"));
+    CHECK(refused(SPEECH(SILENT ",\"idle\"", "", ""), &pack, "is no cue"));
+    CHECK(refused(SPEECH(SILENT, ",\"quip\":{\"chance\":0,\"cooldown\":1}", LINE), &pack, "quip needs a chance"));
+    CHECK(refused(SPEECH(SILENT, ",\"quip\":{\"chance\":2,\"cooldown\":1}", LINE), &pack, "quip needs a chance"));
+    CHECK(refused(SPEECH(SILENT, ",\"quip\":{\"chance\":1}", LINE), &pack, "quip needs a chance"));
+    CHECK(refused(SPEECH(SILENT, ",\"quip\":{\"chance\":1,\"cooldown\":1,\"who\":1}", LINE), &pack, "quip needs a chance"));
+    CHECK(S_PackCueNamed(S_OWNER_CHARACTER, "attack") && !S_PackCueNamed(S_OWNER_CHARACTER, "shoot"));
+#undef SCOUT
+#undef SILENT
+#undef LINE
+#undef SPEECH
+}
+
 /** @return 0 when every check passes. */
 int main(void)
 {
@@ -168,6 +205,7 @@ int main(void)
     check_weapon_owner();
     check_faults();
     check_pickups();
+    check_quip();
 
     /* a second table goes on with the numbers of the first */
     S_PackTable table = {0};
@@ -188,6 +226,8 @@ int main(void)
     CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "pickup") == S_CUE_PACK_FIRST);
     CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "door") == 0 && errors == 0);
     CHECK(S_PackCue("fixture", S_OWNER_CHARACTER, "scout", "jump") == 0 && errors == 1);
+    S_PackQuip quip;
+    CHECK(!S_PackQuipOf("fixture", "yard", &quip) && !S_PackQuipOf(nullptr, "yard", &quip));
     /* the row is found and the closed mixer refuses it, a number past the rows is an error */
     CHECK(S_EventPlay(S_CUE_PACK_FIRST, &flat, nullptr) == MOTECH_ERR_CONTRACT);
     CHECK(S_EventPlay(S_CUE_PACK_FIRST + 3, &flat, nullptr) == MOTECH_ERR_NOT_FOUND);

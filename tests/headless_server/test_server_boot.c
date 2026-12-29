@@ -417,7 +417,7 @@ static void write_weapons(void) {
         "{\"id\":\"mute\",\"title\":\"Mute\",\"order\":2,"
         "\"weapon\":\"data/zest/mute/weapon.json\"}]}";
     static const char cues[] =
-        "{\"schema\":\"motech.cues/1\",\"pack\":\"zest\",\"owners\":[{\"owner\":"
+        "{\"schema\":\"motech.cues/2\",\"pack\":\"zest\",\"owners\":[{\"owner\":"
         "{\"kind\":\"weapon\",\"id\":\"zapper\"},\"missing\":[\"raise\",\"lower\",\"fire\","
         "\"alt_fire\",\"reload\",\"empty\",\"charge\",\"spin_up\",\"flight\",\"impact\","
         "\"explode\",\"pickup\"]}],\"cues\":[]}";

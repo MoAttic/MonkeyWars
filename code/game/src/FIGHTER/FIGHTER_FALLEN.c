@@ -1089,7 +1089,7 @@ static bool come_apart(SharedPlayer *player, Life *life, const GoreTier *tier) {
     throw_parts(slot, &cut, &blow);
     gibbed->color[3] = MARK_ALPHA; /* the flesh is solid and its marks are not */
     burst(gibbed, &cut);
-    if (player->roundResetWordB == 0) /* the game played it already for a heavy overkill */
+    if (player->roundResetWordB == 0 && !Fighter_PlayContact(player, "gib")) /* a heavy overkill had it already */
         G_SoundAt(SOUND_GIB, player->actor.position0, -1);
     life->hidden = true;
     return true;

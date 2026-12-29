@@ -224,6 +224,18 @@ uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const c
 }
 
 /**
+ * Finds the quip of a pack character, which no one hears here.
+ *
+ * @param pack Not read.
+ * @param owner Not read.
+ * @param out Left alone.
+ * @return False, the answer for a character without one.
+ */
+bool S_PackQuipOf(const char *pack, const char *owner, S_PackQuip *out) {
+    return false;
+}
+
+/**
  * Finds a song of a pack arena, which has none.
  *
  * @param pack Not read.

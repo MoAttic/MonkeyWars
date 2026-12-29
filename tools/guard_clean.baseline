@@ -262,7 +262,7 @@ clean.boolean-chain packaging/native/inst_catalog_cart.c 9
 clean.boolean-chain packaging/native/inst_export.c 1
 clean.boolean-chain packaging/native/inst_i18n.c 8
 clean.boolean-chain packaging/native/inst_icon.c 4
-clean.boolean-chain packaging/native/inst_import.c 9
+clean.boolean-chain packaging/native/inst_import.c 8
 clean.boolean-chain packaging/native/inst_level.c 1
 clean.boolean-chain packaging/native/inst_media.c 12
 clean.boolean-chain packaging/native/inst_midi.c 6
@@ -498,14 +498,14 @@ clean.function-complexity code/ui/ui_console.c 9
 clean.function-complexity code/ui/ui_scene.c 129
 clean.function-complexity code/ui/ui_screen.c 1
 clean.function-complexity code/ui/ui_text.c 10
-clean.function-complexity packaging/native/inst_assets.c 67
+clean.function-complexity packaging/native/inst_assets.c 62
 clean.function-complexity packaging/native/inst_audio.c 17
 clean.function-complexity packaging/native/inst_cart_layouts.c 10
 clean.function-complexity packaging/native/inst_catalog_cart.c 48
-clean.function-complexity packaging/native/inst_export.c 13
+clean.function-complexity packaging/native/inst_export.c 11
 clean.function-complexity packaging/native/inst_i18n.c 56
 clean.function-complexity packaging/native/inst_icon.c 21
-clean.function-complexity packaging/native/inst_import.c 75
+clean.function-complexity packaging/native/inst_import.c 34
 clean.function-complexity packaging/native/inst_level.c 7
 clean.function-complexity packaging/native/inst_light.c 7
 clean.function-complexity packaging/native/inst_light_scene.c 3
@@ -540,7 +540,7 @@ clean.no-void-error-discard code/assets/tests/test_pack_model.c 2
 clean.no-void-error-discard code/assets/tests/test_pack_texture.c 3
 clean.no-void-error-discard code/assets/tests/test_particle_sounds_rom.c 1
 clean.no-void-error-discard code/assets/tests/test_pk3_bounds.c 1
-clean.no-void-error-discard code/assets/tests/test_pk3_vfs_inbox.c 32
+clean.no-void-error-discard code/assets/tests/test_pk3_vfs_inbox.c 29
 clean.no-void-error-discard code/audio/s_cues.c 4
 clean.no-void-error-discard code/audio/s_events.c 8
 clean.no-void-error-discard code/audio/s_output.c 1

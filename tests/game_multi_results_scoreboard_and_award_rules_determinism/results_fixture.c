@@ -17,11 +17,13 @@ FixtureLog g_log;
 Preset *g_preset;
 s32 g_preset_row, g_preset_column;
 
-static UI_ScreenDef s_screens[3];
+/** The two results screens and the three covers. */
+enum { SCREENS = 5 };
+static UI_ScreenDef s_screens[SCREENS];
 static int s_screen_count;
 
 int UI_ScreenRegister(const UI_ScreenDef *def) {
-    Test_Check(s_screen_count < 3, "the results register two screens and their sweep");
+    Test_Check(s_screen_count < SCREENS, "the results register two screens, and the covers three");
     s_screens[s_screen_count++] = *def;
     return MOTECH_OK;
 }

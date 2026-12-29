@@ -27,6 +27,8 @@ Shared_Game g_gameSettings;
 GameSession g_gameSession;
 CVector3 g_spawnReferencePosition;
 void *g_spawnReferenceFloorPolygon;
+/* The crowd units name it and the floor height below. No match here is crowded. */
+Shared_World g_world;
 
 static Shared_World world;
 static SharedPlayer players[PLAYERS];
@@ -95,6 +97,12 @@ void *Scene_FindFloorPolygon(Shared_World *scene, CVector3 *position) {
     (void)scene;
     (void)position;
     return NULL;
+}
+f32 Region_GetPolygonHeight(void *polygon, f32 x, f32 z) {
+    (void)polygon;
+    (void)x;
+    (void)z;
+    return 0.0f;
 }
 void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *record, void *mode,
                            s32 index) {

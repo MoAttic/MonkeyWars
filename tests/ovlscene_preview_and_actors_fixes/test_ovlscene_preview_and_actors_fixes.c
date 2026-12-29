@@ -40,6 +40,8 @@ GameSession g_gameSession;
 struct Shared_Game g_gameSettings;
 CVector3 g_spawnReferencePosition;
 void *g_spawnReferenceFloorPolygon;
+/* The crowd units name it and the floor height below. No match here is crowded. */
+Shared_World g_world;
 int g_defaultCameraSurfaceType;
 s32 g_screenImageResourcesEnabled;
 float k_sceneDefinitionFieldScale_de = 1.0f;
@@ -248,6 +250,10 @@ void Gobjinst_InitializePlacedActor(void *actor, void *record, s32 mode, s32 ind
 void *Scene_FindFloorPolygon(struct Shared_World *scene, struct CVector3_t *position) {
     (void)scene, (void)position;
     return NULL;
+}
+f32 Region_GetPolygonHeight(void *polygon, f32 x, f32 z) {
+    (void)polygon, (void)x, (void)z;
+    return 0.0f;
 }
 void Player_InitActorParts(void *player, void *record, s32 mode, s32 index) {
     (void)player, (void)record, (void)mode, (void)index;

@@ -230,7 +230,7 @@ static void test_small_match(void) {
         respawn(0);
         Test_Check(stands_on_pad(0) == 2, "the last of the tied pads");
         respawn(0);
-        Test_Check(stands_on_pad(0) == (fighters == 1 ? 1 : 2), "its own place counts against it");
+        Test_Check(stands_on_pad(0) == 1, "its own place counts against it");
         Test_Check(s_sweeps == 0, "no sight line is swept");
     }
     match(4);

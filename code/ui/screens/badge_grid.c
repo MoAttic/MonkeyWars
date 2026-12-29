@@ -364,7 +364,8 @@ MwuiNode BadgeGrid_Build(const BadgeGrid *grid, const BadgeGridLook *look, const
                 add(&nodes, drawn[i]);
             }
             if (wrapped(grid, column) == grid->column && row == grid->row) {
-                add_cursor(&nodes, at, share);
+                const float out = look->cursor;
+                add_cursor(&nodes, (MwuiCells){at.x - out, at.y - out, at.w + 2.0f * out, at.h + 2.0f * out}, share);
             }
             add(&nodes, (MwuiNode){.kind = MWUI_BUTTON, .id = ids->first + item, .bare = 1, .wheels = 1, .swipes = scrolls,
                                    .say = MWUI_SAY_STRAP, .step = &nodes.step, .cells = at});

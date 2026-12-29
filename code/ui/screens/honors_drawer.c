@@ -45,20 +45,33 @@ static void add(Drawer *drawer, MwuiNode node) {
 }
 
 /**
- * Adds a line of words.
+ * Adds words in a part of a line.
  * @param drawer The drawer.
  * @param words The words. Empty words add nothing.
  * @param align Where they stand.
+ * @param x The left end of the part, from that of the line.
  * @param y The top of the line.
+ * @param width The width of the part, which longer words shrink into.
  */
-static void add_words(Drawer *drawer, const char *words, MwuiAlign align, float y) {
+static void add_words_in(Drawer *drawer, const char *words, MwuiAlign align, float x, float y, float width) {
     if (drawer->lines == LINES_MOST || words[0] == '\0') {
         return;
     }
     char *line = drawer->line[drawer->lines++];
     Com_Text(line, sizeof drawer->line[0], "%c%s", MWUI_LITERAL_PREFIX, words);
     add(drawer, (MwuiNode){.kind = MWUI_LABEL, .text_key = line, .bare = 1, .thin = 1, .fits = 1,
-                           .bank = UI_FONT_STYLE_THIN_GOLD, .align = align, .cells = {WORDS_X, y, WORDS_W, LINE_H}});
+                           .bank = UI_FONT_STYLE_THIN_GOLD, .align = align, .cells = {WORDS_X + x, y, width, LINE_H}});
+}
+
+/**
+ * Adds a line of words.
+ * @param drawer The drawer.
+ * @param words The words.
+ * @param align Where they stand.
+ * @param y The top of the line.
+ */
+static void add_words(Drawer *drawer, const char *words, MwuiAlign align, float y) {
+    add_words_in(drawer, words, align, 0.0f, y, WORDS_W);
 }
 
 /**
@@ -145,8 +158,9 @@ static void add_bar(Drawer *drawer, int value, int total, float y) {
 static void add_count(Drawer *drawer, const char *name, int value, int total, float y) {
     char number[32];
     Com_Text(number, sizeof number, total > 0 ? "%d/%d" : "%d", value, total);
-    add_words(drawer, name, MWUI_ALIGN_LEFT, y);
-    add_words(drawer, number, MWUI_ALIGN_RIGHT, y);
+    static constexpr float NAME_W = 34.0f, GAP = 3.0f;
+    add_words_in(drawer, name, MWUI_ALIGN_LEFT, 0.0f, y, NAME_W);
+    add_words_in(drawer, number, MWUI_ALIGN_RIGHT, NAME_W + GAP, y, WORDS_W - NAME_W - GAP);
 }
 
 /* ---- the contents --------------------------------------------------------------------------------------------------- */

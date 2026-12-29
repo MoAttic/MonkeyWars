@@ -1495,6 +1495,20 @@ static MoTechRect cover_part(float image_w, float image_h, float box_w, float bo
 }
 
 /**
+ * Holds a stretch of a picture inside it. The renderer refuses a source that leaves the picture by the last bit of a float.
+ * @param from where the stretch starts
+ * @param length how long it is
+ * @param whole the width or height of the picture
+ * @return the length, no longer than what is left of the picture
+ */
+static float held_length(float from, float length, float whole)
+{
+    while (length > 0.0f && from + length > whole && from + length < whole + 0.01f)
+        length = nextafterf(length, 0.0f);
+    return length;
+}
+
+/**
  * Draws a picture zoomed to cover a box.
  * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a missing picture
  * @param r the r
@@ -1508,9 +1522,10 @@ static int draw_part(const MoTechRendererApi *r, const MoTechImage *image, MoTec
 {
     if (!image || image->width == 0 || image->height == 0)
         return MOTECH_ERR_NOT_FOUND;
+    const float iw = (float)image->width, ih = (float)image->height;
+    const float x = part.x * iw, y = part.y * ih;
     const MoTechQuad q = {.dst = {box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0},
-                          .src = {part.x * (float)image->width, part.y * (float)image->height,
-                                  part.w * (float)image->width, part.h * (float)image->height},
+                          .src = {x, y, held_length(x, part.w * iw, iw), held_length(y, part.h * ih, ih)},
                           .image = image,
                           .color = color};
     return r->draw_quad(r->self, &q);
@@ -1820,10 +1835,7 @@ static int draw_tiled_down(const MoTechRendererApi *r, const MoTechImage *image,
         return MOTECH_ERR_CONTRACT;
     const float cell = (rc.y1 - rc.y0) / rows, image_w = (float)image->width;
     const float from = box->cut_left * image_w;
-    float across = image_w - box->cut_right * image_w - from;
-    /* The renderer refuses a source that leaves the picture by the last bit of a float. */
-    while (from + across > image_w)
-        across = nextafterf(across, 0.0f);
+    const float across = held_length(from, image_w - box->cut_right * image_w - from, image_w);
     for (int i = 0; i < (int)copies; ++i) {
         const float at = (float)i * image_h;
         const float used = fminf(image_h, rows - at);

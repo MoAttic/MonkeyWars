@@ -107,7 +107,8 @@ bool BadgeGrid_Step(BadgeGrid *grid, double seconds);
 typedef struct BadgeGridLook {
     float y;                /* the top of the first row */
     float pitch_x, pitch_y; /* from one badge to the next */
-    float side;             /* of the box of a badge, which the cursor stands around */
+    float side;             /* of the box of a badge */
+    float cursor;           /* how far outside that box the corners of the cursor stand */
     int rows;
 } BadgeGridLook;
 

@@ -475,8 +475,10 @@ static const MwuiNode *build_awards(void *state, int *focus_id) {
 /* ---- the CAREER CONSOLE, owner 20055 -------------------------------------------------------------------------------- */
 
 /** The tiles of the console and the badge in one. */
-static const BadgeGridLook k_career_look = {.y = 24.0f, .pitch_x = 27.6f, .pitch_y = 27.6f, .side = 23.0f, .rows = 6};
-static constexpr float CAREER_BADGE = 16.0f;
+static const BadgeGridLook k_career_look = {.y = 25.0f, .pitch_x = 27.6f, .pitch_y = 27.6f, .side = 21.0f, .cursor = 2.0f, .rows = 6};
+static constexpr float CAREER_BADGE = 15.0f;
+/** The frame of a tile is faint, so the cursor around it is the brightest thing on the glass. */
+static constexpr float FRAME_ALPHA = 90.0f;
 /** The free glass at the right end of the console, and the cells of the glass a page as wide as the menu grid keeps. */
 static constexpr float CAREER_EDGE = 6.0f;
 /** The bay takes this share of the columns a window has past 4:3, up to a bay twice as wide. */
@@ -533,7 +535,7 @@ static int draw_career(void *user, int item, MwuiCells at, float share, MwuiNode
     static char icons[16];
     bool held = false;
     (void)user;
-    out[0] = badge_picture(UI_ART_CELL, at, at.w, WHOLE_ALPHA * share);
+    out[0] = badge_picture(UI_ART_CELL, at, at.w, FRAME_ALPHA * share);
     if (item == HONORS_ITEM_ICONS) {
         Com_Text(icons, sizeof icons, "%c%d", MWUI_LITERAL_PREFIX, s_page.career.icons);
         out[1] = (MwuiNode)PAGE_WORDS(icons, UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, at.x, at.y + 0.5f * (at.h - 9.0f), at.w, 9);
@@ -604,11 +606,13 @@ static int build_track(MwuiNode nodes[3], float x, float width) {
  * @param width Its width.
  * @return How many there are.
  */
-static int build_career_words(MwuiNode nodes[3], float left, float width) {
+static int build_career_words(MwuiNode nodes[4], float left, float width) {
     const int item = BadgeGrid_Under(&s_page.grid);
     int count = 0;
-    nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = HONORS_ID_STRAP, .text_key = "honors.career", .bare = 1, .strap = 1,
-                                .press = MWUI_PRESS_KEEPS, .align = MWUI_ALIGN_CENTRE, .cells = {left, 5, width, 12}};
+    nodes[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "honors.career", .bare = 1, .align = MWUI_ALIGN_CENTRE,
+                                .bank = UI_FONT_STYLE_HIGHLIGHT, .cells = {left, 5, width, 12}};
+    nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = HONORS_ID_STRAP, .bare = 1, .strap = 1, .press = MWUI_PRESS_KEEPS,
+                                .cells = {left, 5, width, 12}};
     nodes[count] = (MwuiNode)PAGE_WORDS(keep_line(LINE_CAPTION, item_name(item)), UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, left,
                                         204, width, 9);
     nodes[count++].fits = 1;
@@ -625,7 +629,7 @@ static int build_career_words(MwuiNode nodes[3], float left, float width) {
  * @return The root, or nullptr for a player the game does not hold.
  */
 static const MwuiNode *build_career(void *state, int *focus_id) {
-    static MwuiNode glass[CAREER_GLASS_LAYERS], arrows[4], track[3], words[3], bay[1 + LINES_GOAL], pages[8], root;
+    static MwuiNode glass[CAREER_GLASS_LAYERS], arrows[4], track[3], words[4], bay[1 + LINES_GOAL], pages[8], root;
     static HonorsAward award;
     (void)state;
     if (read_player() != MOTECH_OK) {

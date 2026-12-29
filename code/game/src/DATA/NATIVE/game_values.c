@@ -34,7 +34,6 @@ float g_actorSceneMaskTwentySecondaryLevel = 255.0f;
 f32 k_barrelEffectQuaternionValues[2] = {
     0.5f, 1.0f,
 };
-float g_teamWheelChoiceScale = 1.57079649f;
 float g_playerAnimatedSpriteScaleYZ = 1.0f;
 const float g_playerDamageStunIncrement[4] = {
     0.0500000007f, 0.300000012f, -0.707099974f, 0.707099974f,
@@ -544,9 +543,6 @@ s32 g_actionStateTransitionPending = 0;
 f32 g_weaponWheelScalePoolPrefix[2] = {
     130.0f, 0.25f,
 };
-f32 g_teamWheelScalePoolPrefix[2] = {
-    130.0f, 0.25f,
-};
 f32 g_playerReserveBounds_de[2] = {
     4.5f, 0.5f,
 };
@@ -751,10 +747,6 @@ void *g_weaponLockedNoticeText = "Function Not Available";
 void *g_forceMarkerRemovedText = "ATTRACT REMOVED";
 void *g_forceMarkerAttractText = "ATTRACT MARKED";
 void *g_forceMarkerRepulseText = "REPULSE MARKED";
-void *g_team0SelectedNotice = "Joined Team Coyote";
-void *g_team1SelectedNotice = "Joined Team Bear";
-void *g_team2SelectedNotice = "Joined Team Cougar";
-void *g_team3SelectedNotice = "Joined Team Viper";
 void *g_resultsFourPlayerHeadingText = "FRAG FEST";
 void *g_resultsThreePlayerHeadingText = "TIME TRIAL";
 void *g_tagKillerMessage = "tagged by ";

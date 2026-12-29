@@ -8,6 +8,7 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/LABEL.H"
 #include "trials/trials_roster.h"
+#include "ui/screens/select_corners.h"
 
 
 
@@ -81,6 +82,38 @@ s32 Menu_DrivenSeat(s32 player);
 bool Menu_FighterIsIdle(s32 fighter);
 
 /**
+ * Takes what a fighter stands on and goes on to its next step: the level of a bot, the team where the match plays in teams, and then
+ * the fighter is ready, as by Menu_ConfirmPlayerCharacter.
+ * @param fighter Fighter of the match.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for one who is ready or whose character may not be chosen, or the refusal of the confirm.
+ */
+int Menu_AcceptStep(s32 fighter);
+
+/**
+ * Goes back to the step before the one a fighter is in.
+ * @param fighter Fighter of the match.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND on the first step and for a fighter who is ready.
+ */
+int Menu_StepBack(s32 fighter);
+
+/** Finds the step of a fighter, SELECT_STEP_DONE for one who is ready. */
+SelectStep Menu_FighterStep(s32 fighter);
+
+/**
+ * Takes a fighter back to the choice of its character, for a press on a portrait.
+ * @param fighter Fighter of the match, not ready.
+ */
+void Menu_ReturnToGrid(s32 fighter);
+
+/**
+ * Moves the cursor of a fighter to a team.
+ * @param fighter Fighter of the match, in its team step.
+ * @param team The team.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for no such team or a fighter in another step.
+ */
+int Menu_SetFighterTeam(s32 fighter, s32 team);
+
+/**
  * Takes back the last choice of the player who chooses for a fighter or made it ready. That player chooses for the fighter of that
  * choice again.
  * @param fighter Fighter of the match.
@@ -95,13 +128,6 @@ int Menu_TakeChoiceBack(s32 fighter);
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for no such bot or a level its character does not play on.
  */
 int Menu_SetBotLevel(s32 fighter, s32 level);
-
-/**
- * Turns the level of a bot of a match to the next one its character plays on.
- * @param fighter Fighter of the match.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for no such bot.
- */
-int Menu_StepBotLevel(s32 fighter);
 
 /**
  * Finds the number the match settings give the character of a fighter.

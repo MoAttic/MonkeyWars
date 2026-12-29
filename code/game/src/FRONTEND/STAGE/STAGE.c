@@ -25,6 +25,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/SCREEN_SWITCH.H"
+#include "PORT/TEAM_ASSIGN.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
@@ -72,6 +73,27 @@ static Preset *stage_of(int mode, int character) {
         return TrialsMatch_Start();
     default:
         return nullptr;
+    }
+}
+
+/**
+ * Gives the seats of a team match of the cartridge their teams, which nobody chooses in the match: those of character select, and for
+ * a match that was started another way the first two in turn, for each fighter who has none.
+ */
+static void side_fighters(void) {
+    enum { CAPTURE_THE_FLAG = 0, TEAM_BLOOD_LUST = 3, NO_TEAM = 0xFF, SPLIT = 2 };
+    const int kind = g_currentResultMode.kind;
+    if (g_gameSettings.controllerMode != 0 || (kind != CAPTURE_THE_FLAG && kind != TEAM_BLOOD_LUST)) {
+        return;
+    }
+    for (u32 i = 0; i < COM_SEAT_MAX; i++) {
+        Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        const uint32_t team = G_TeamOfSeat(i);
+        if (team != TEAM_ASSIGN_NONE) {
+            seat->rank = (u8)team;
+        } else if (seat->enabled == 1 && seat->rank == NO_TEAM) {
+            seat->rank = (u8)(i % SPLIT);
+        }
     }
 }
 
@@ -147,8 +169,8 @@ void Stage_StartConfiguredMatch(void) {
             status->controllerFlag = g_localPlayerProfiles[i].setting[4];
         }
     }
-    /* After both places above that clear the team of a person: a mode of the menus gives each seat the team it was dealt, and a
-     * match type of the cartridge lets the person choose one at the wheel. */
+    /* After both places above that clear the team of a person. A mode gives each seat its team itself. */
+    side_fighters();
     G_GameModeStart(g_currentResultMode.kind);
     PackArms_Reset();
     if (g_gameSettings.resolution == 2 && views >= 2) {

@@ -23,6 +23,8 @@
 #include "TRIALS/TRIALS_MATCH.H"
 #include "TYPES.H"
 #include "motech/status.h"
+#include "ui/screens/select_state.h"
+#include "ui/ui_screen.h"
 
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 
@@ -37,6 +39,9 @@ static constexpr s32 EQUIP_COLUMN_OK = 5;
 
 extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
 
+/** The page of the play mode of a match, whose options follow the loadouts. */
+static constexpr int EQUIP_NEXT_OPTIONS = 21;
+
 /**
  * Finds the page a play mode opens after the loadouts.
  * @param mode Play mode of the game settings.
@@ -45,7 +50,7 @@ extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
 static int equip_next_page(u8 mode) {
     switch (mode) {
     case 0:
-        return 20; /* scenario and arena */
+        return EQUIP_NEXT_OPTIONS;
     case 2:
         return 15; /* trial options */
     case 3:
@@ -116,7 +121,9 @@ int Equip_BeginSelection(void) {
     }
     memset(g_equipmentAndResultsScreen, 0, sizeof *g_equipmentAndResultsScreen);
     for (s32 player = 0; player < EQUIP_PLAYERS; player++) {
-        if (g_gameSettings.playerSettings[player].enabled != 1) {
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[player];
+        /* A bot of a match that was about to start has no rack. The bot of a Trial has one. */
+        if (seat->enabled != 1 || (seat->locked && !seat->partner)) {
             continue;
         }
         const int status = equip_seat(player);
@@ -179,6 +186,10 @@ int Equip_ConfirmSelection(s32 player) {
     }
     Equip_ApplySelectedPlayerLoadouts();
     Equip_EndSelection();
+    if (next == EQUIP_NEXT_OPTIONS) {
+        const int closed = UI_ScreenClose(UI_SELECT_OWNER_EQUIPMENT);
+        return closed != MOTECH_OK ? closed : G_MenuOpenMatchOptions();
+    }
     G_ScreenSwitch(next);
     return MOTECH_OK;
 }

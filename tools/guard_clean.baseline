@@ -236,7 +236,6 @@ clean.boolean-chain code/ui/preview_spin.h 1
 clean.boolean-chain code/ui/screens/match_screens.c 1
 clean.boolean-chain code/ui/screens/results_screens.c 1
 clean.boolean-chain code/ui/screens/select_screens.c 5
-clean.boolean-chain code/ui/screens/team_select.c 3
 clean.boolean-chain code/ui/steel_caps.c 4
 clean.boolean-chain code/ui/steel_pack.c 6
 clean.boolean-chain code/ui/ui_assets.c 5
@@ -282,7 +281,6 @@ clean.boolean-chain tools/ci/tidy_gate.c 4
 clean.boolean-chain tools/gen_prompt_marks.c 3
 clean.boolean-chain tools/pak_fixture.c 1
 clean.duplicate-code code/game/src/AI/CTEAMSELECT/CTEAMSELECT.c 129
-clean.duplicate-code code/game/src/AI/CTEAMSELECT/CTEAMSELECT_DRAWTEAMICONS.c 129
 clean.duplicate-code code/game/src/AI/DEVICES/PLAYERMATRIX/PLAYERMATRIX.c 544
 clean.duplicate-code code/game/src/AI/NAV/BALLISTIC/BALLISTIC.c 268
 clean.duplicate-code code/game/src/AI/NAV/PLAYER/PLAYER.c 1010
@@ -351,7 +349,6 @@ clean.function-complexity code/game/src/AI/BARREL/BARREL_GETIMPACTSLOT.c 20
 clean.function-complexity code/game/src/AI/BARREL/CBARREL_RESOLVETRACKGOAL.c 18
 clean.function-complexity code/game/src/AI/BARREL/CBARREL_SELECTCOMBATTARGET.c 17
 clean.function-complexity code/game/src/AI/CTEAMSELECT/CTEAMSELECT.c 16
-clean.function-complexity code/game/src/AI/CTEAMSELECT/CTEAMSELECT_UPDATETEAMWHEEL.c 9
 clean.function-complexity code/game/src/AI/DEVICES/ACTIONAI/ACTION_UPDATEBREAKABLEPROXIMITY.c 12
 clean.function-complexity code/game/src/AI/DEVICES/ACTIONHIT/ACTIONHIT.c 2
 clean.function-complexity code/game/src/AI/DEVICES/MOVINGAI/TRIGGERED_UPDATETRIGGEREDMOTION.c 23

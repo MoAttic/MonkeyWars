@@ -512,7 +512,6 @@ float g_skyRotorMaximumThrottle = 1.0f;
 float g_spatialEffectCenterGain = 1.0f;
 float g_spatialEffectFalloffUnitGain = 1.0f;
 float g_spriteExtentAndUnitConstants[2] = {32.0f, 1.0f};
-float g_teamWheelPlayerShieldDuration = 2.0f;
 float g_trackStartTargetFallbackX = 10.0f;
 float g_weaponPermissionNoticeDuration = 1.0f;
 float g_weaponTriggerStunThreshold = 0.100000001f;

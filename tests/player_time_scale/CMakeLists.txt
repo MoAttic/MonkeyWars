@@ -17,7 +17,7 @@ target_link_libraries(${target} PRIVATE rw_engine)
 foreach(seam Cinema_IsSequenceInWindow Portal_UpdateActorCurrentNode InstHdr_GetActorMotionState
         InstHdr_FindActorModelEntry Scene_UpdateMovementTriggers G_LevelThingsKill G_EffectMix
         Player_UpdatePlayerEffectLights Playerai_UpdateModelBlend TeamSelect_UpdateDraftPanel
-        Cteamselect_UpdateTeamWheel ItemMenu_UpdateToggleMenu ContPad_PlaceController Scene_ChangeInstanceModel
+        ItemMenu_UpdateToggleMenu ContPad_PlaceController Scene_ChangeInstanceModel
         Gobjinst_UpdateActorGroundRotation Playerai_UpdateHeldWeaponModel Actor_RequestActorState
         use_hd_weapon_models use_hd_actor_weapon_models)
     target_link_options(${target} PRIVATE "LINKER:--wrap=${seam}")

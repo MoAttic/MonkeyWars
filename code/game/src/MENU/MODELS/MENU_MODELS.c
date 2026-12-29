@@ -57,7 +57,6 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/select_state.h"
-#include "ui/screens/team_select.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_screen.h"
@@ -453,11 +452,10 @@ static void draw_bag_items(void) {
 /**
  * Tells whether a screen is a page of the match setup.
  * @param owner The screen.
- * @return True for the arena page, the mode page, the match options and the TEAMS page.
+ * @return True for the arena page, the mode page and the match options.
  */
 static bool setup_page(int owner) {
-    const bool arena = owner == MATCH_SCREEN_SCENARIO || owner == MATCH_SCREEN_MODES;
-    return arena || owner == MATCH_SCREEN_OPTIONS || owner == TEAM_SELECT_OWNER;
+    return owner == MATCH_SCREEN_SCENARIO || owner == MATCH_SCREEN_MODES || owner == MATCH_SCREEN_OPTIONS;
 }
 
 /**

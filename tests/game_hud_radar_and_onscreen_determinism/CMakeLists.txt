@@ -11,7 +11,7 @@ set(wrapped
     Scene_StartWorldEffect Cache_UnlockResource Camera_PlayerOf
     Cinema_IsSequenceActive Cinema_IsSequenceInWindow IsModeThirteen Frontend_GetScreenMode G_FrontendActive
     Playerai_GetSelectedAmmoIcon Particle_CountOwnerListOneEffects
-    TeamSelect_DrawWeaponWheelSprites TeamSelect_DrawTeamWheelSprites ItemMenu_DrawEntries)
+    TeamSelect_DrawWeaponWheelSprites ItemMenu_DrawEntries)
 list(TRANSFORM wrapped PREPEND "-Wl,--wrap=")
 
 add_executable(test_game_hud_determinism test_hud_determinism.c hud_record.c)

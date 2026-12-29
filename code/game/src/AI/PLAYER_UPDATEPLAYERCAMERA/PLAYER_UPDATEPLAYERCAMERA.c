@@ -92,7 +92,6 @@ extern s32 Player_TryThrowSelectedActor(void *, void *, s32 *);
 extern int use_hd_weapon_models(int player_weapon_class_mode);
 extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 void TeamSelect_DrawWeaponWheelSprites(void *, void *, void *);
-void TeamSelect_DrawTeamWheelSprites(void *, void *, void *);
 void Playerai_DrawAnimatedSprite(Shared_Effect *, void *);
 void Playerai_DrawAimHud(SharedPlayer *, GameplayCamera *);
 void Playerai_DrawAmmoCounters(SharedPlayer *, GameplayCamera *);
@@ -187,7 +186,6 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
         }
         if (!((g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0) && UI_ScreenTop(UI_LAYER_MENU) >= 0)) {
         TeamSelect_DrawWeaponWheelSprites(&((SharedPlayer *)player)->weaponWheel, view, player);
-        TeamSelect_DrawTeamWheelSprites(&((SharedPlayer *)player)->teamWheel, view, player);
         }
         ItemMenu_DrawEntries(&((SharedPlayer *)player)->toggleMenu, player);
         sx = ((GameplayCamera *)view)->viewWidth / (f32) g_hudReferenceViewportWidth;
@@ -709,7 +707,6 @@ void Player_UpdateHealthRegeneration(SharedPlayer *p, f32 frameStep) {
 extern void Portal_UpdateActorCurrentNode(void *, void *, f32);
 extern void Actor_ApplySupportingPlatformMotion(void *, void *, f32);
 extern void TeamSelect_UpdateDraftPanel(void *, void *, int);
-extern void Cteamselect_UpdateTeamWheel(void *, void *, void *);
 extern void Player_UpdatePlayerEffectLights(void *);
 extern void Player_UpdateMovementSpeedFactor(void *actorView, void *bodyActor, PlayerGroundContactView *ground);
 extern void Playerai_UpdateReactionReserve(void *, f32);
@@ -1481,7 +1478,6 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     }
   }
   TeamSelect_UpdateDraftPanel(&((SharedPlayer *)player)->weaponWheel, player, 0);
-  Cteamselect_UpdateTeamWheel(&((SharedPlayer *)player)->teamWheel, player, &((SharedPlayer *)player)->weapon.behavior);
   if (((SharedPlayer *)player)->selectedWeapon == 0)
   {
     ((((SharedPlayer *)player)->character) = (g_playerSpecialAnimationTable));

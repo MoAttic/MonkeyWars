@@ -40,7 +40,6 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/select_state.h"
-#include "ui/screens/team_select.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
@@ -597,10 +596,6 @@ static void check_arena(void) {
     s_top = MATCH_SCREEN_OPTIONS;
     s_plays = true;
     Test_Check(arenas_in(3) == 0 && !s_waits, "the arena stands under the options");
-    s_top = TEAM_SELECT_OWNER;
-    Test_Check(arenas_in(30) == 0 && s_releases == 1 && !s_waits, "the TEAMS page over the options keeps the arena in the bay");
-    s_top = MATCH_SCREEN_OPTIONS;
-    Test_Check(arenas_in(30) == 0 && s_releases == 1 && !s_waits, "and so does the way back");
     s_top = MATCH_SCREEN_SCENARIO;
     s_match.selection = 0;
     Test_Check(arenas_in(30) == 0 && s_releases == 2 && s_waits, "a Gauntlet shows no arena and lets the last one go");

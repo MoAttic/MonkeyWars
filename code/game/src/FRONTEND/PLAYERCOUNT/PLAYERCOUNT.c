@@ -12,12 +12,15 @@
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/TEAM_ASSIGN.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "TYPES.H"
 #include "assets/pack_cast.h"
+#include "modes/modes.h"
 #include "motech/status.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/team_look.h"
 #include "ui/ui_screen.h"
 
 extern void Frontend_PrepareCustomGame(void);
@@ -81,8 +84,21 @@ int PlayerCount_Begin(Headcount count) {
     Frontend_PrepareCustomGame(); /* a trial played before leaves its own play mode, which has another page order */
     clear_seats();
     MatchOptions_DealBots(count.bots);
-    /* Bots have no profile to load, so a match of them alone starts on its characters. */
-    return count.humans > 0 ? G_MenuOpenPlayerSelect(count.humans, 0) : G_MenuOpenCharacterSelect();
+    G_TeamsClear();
+    G_FrontendSetModeOne(2); /* the map page stands on its own */
+    return UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+}
+
+/**
+ * Counts the teams a match may be split over: the four of the cartridge, and in a mode of code/modes one for each fighter when there
+ * are more.
+ * @param fighters How many fight.
+ * @return The teams.
+ */
+static int team_choices(int fighters) {
+    const MatchState *state = Match_StateGet();
+    const bool own = state->extra.title || (state->category == MATCH_CATEGORY_PACK && state->kind[state->kind_chosen].type >= MODES_KIND_FIRST);
+    return own && fighters > TEAM_LOOK_CARTRIDGE ? fighters : TEAM_LOOK_CARTRIDGE;
 }
 
 /** Tells whether the character a bot was dealt is one the page offers. */
@@ -147,10 +163,12 @@ int G_MenuOpenCharacterSelect(void) {
     if (match) {
         seat_bots(menu, players);
     }
+    menu->teams = match && Match_HasSides(Match_StateGet()) ? team_choices(players + Join_CountUsedSlots()) : 0;
     for (int i = 0; i < COM_SEAT_MAX; i++) {
         if (menu->players[i].selectionState == 0) {
             continue;
         }
+        menu->players[i].team = i % 2; /* two teams until somebody chooses another one */
         status = Menu_LoadCharacterPreview(&menu->players[i], i);
         if (status != MOTECH_OK) {
             (void)fprintf(stderr, "character select: no preview model for character %d of fighter %d: status %d\n",

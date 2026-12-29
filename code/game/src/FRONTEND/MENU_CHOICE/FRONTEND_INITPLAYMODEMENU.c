@@ -124,6 +124,7 @@ void G_MenuTitleEnter(void) {
 #include "client/cl_quick_match.h"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/RUNNER_MATCH.H"
+#include "PORT/TEAM_ASSIGN.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "assets/pack_cast.h"
 #include "ui/menu_transition.h"
@@ -360,6 +361,7 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
     for (i = 0; i < 9; i++) {
         g_gameSettings.menuToggles[i] = setup.weapons[i + 1];
     }
+    G_TeamsClear(); /* those of the Create Match before are not of this one */
     menu_sweep_reset(MENU_COVER_MAIN);
     ScenarioSetup_SetCupCategory(-1);
     Random_SetSelectedStage(setup.kind, level >= 0 ? level : quickmatch_arena_level(setup.kind, setup.arena));

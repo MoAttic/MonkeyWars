@@ -78,11 +78,6 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     return MOTECH_OK;
 }
 
-/** No page here opens TEAMS. */
-void G_TeamSelectSnapshot(TeamSelectView *view) {
-    memset(view, 0, sizeof *view);
-}
-
 void G_MenuOpened(int owner) {
     (void)owner;
 }

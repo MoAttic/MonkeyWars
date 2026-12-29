@@ -13,7 +13,7 @@ extern "C" {
 #endif
 
 /**
- * Puts the game settings in the custom game mode, deals the bots and opens Player Select, or character select for bots alone.
+ * Puts the game settings in the custom game mode, deals the bots and opens the map page.
  * @param count The humans and bots of the match.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a count no match has or more humans than character select seats, or the refusal of
  *         the page.
@@ -73,7 +73,7 @@ int MatchOptions_Open(void);
 
 /**
  * Changes a setting of the match options screen by one and refreshes it. Every number wraps at its ends.
- * @param row MATCH_ROW_LIMIT + a MatchLimit, MATCH_ROW_TEAMS or MATCH_ROW_KILL_FRIEND.
+ * @param row MATCH_ROW_LIMIT + a MatchLimit or MATCH_ROW_KILL_FRIEND.
  * @param delta Below zero turns back, any other value turns forward.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for another row, MOTECH_ERR_INVALID for a row the match type does not use, or the
  *         refusal of the cue or the refresh.

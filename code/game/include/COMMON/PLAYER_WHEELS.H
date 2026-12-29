@@ -30,26 +30,6 @@ typedef struct CBarrel_t {
     s32 m_WheelIndexLastFrame;
 } CBarrel;
 
-typedef struct TeamMenuSlotView {
-    s32 team;
-    s32 enabled;
-    f32 angle;
-    s32 image;
-    f32 scale;
-} TeamMenuSlotView;
-
-typedef struct TeamMenu {
-    s32 state;
-    s32 unused;
-    f32 open;
-    s32 reset;
-    f32 spin;
-    s32 count;
-    TeamMenuSlotView slots[4];
-    s32 cursor;
-    s32 hover;
-} TeamMenu;
-
 typedef struct CItem {
     int active;
     int state;

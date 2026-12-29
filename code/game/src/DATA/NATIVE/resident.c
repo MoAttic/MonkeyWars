@@ -22,7 +22,6 @@ float g_behaviorInitialPlayerDistance = 100.0f;
 float g_behaviorInitialPlayerLevel = 307.200012f;
 double g_actorAnimationUnsignedConversionBias = 4294967296.0;
 float g_weaponWheelResetAngleStep = 0.17453295f;
-float g_teamWheelResetAngleStep = 1.57079649f;
 float g_playerInitialMotionScale = 1.0f;
 float g_playerInitialAimScale = 1.0f;
 float g_respawnPlayerInitialFade = 1.0f;
@@ -287,7 +286,6 @@ float g_maskedImageTextureCoordinateScale = 4.0f;
 float g_maskedImageRectangleCoordinateScale = 4.0f;
 
 float g_weaponWheelInitialSlotScale = 0.25f;
-float g_teamWheelInitialSlotScale = 0.25f;
 int g_baseAmmoCapacities[AMMO_CLASS_COUNT] = {
     50, 50, 5, 1, 3, 1, 1,
 };

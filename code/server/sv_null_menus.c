@@ -18,7 +18,6 @@
 #include "ui/screens/results_screens.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/select_state.h"
-#include "ui/screens/team_select.h"
 #include "ui/screens/trial_map.h"
 #include "ui/ui_boot_notice.h"
 #include "ui/ui_fade.h"
@@ -603,24 +602,4 @@ bool Players_CaptureCell(int row, int slot) {
  * Stops the wait for a key.
  */
 void Players_CaptureCancel(void) {
-}
-
-/**
- * Takes the pictures of a team page.
- *
- * @param view Not read.
- * @return MOTECH_OK.
- */
-int TeamSelect_HoldPage(const TeamSelectView *view) {
-    return MOTECH_OK;
-}
-
-/**
- * Takes the pictures of the team rows.
- *
- * @param teams Not read.
- * @return MOTECH_OK.
- */
-int TeamSelect_HoldOptions(uint32_t teams) {
-    return MOTECH_OK;
 }

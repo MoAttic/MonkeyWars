@@ -22,7 +22,6 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "FRONTEND/EQUIP_LOADEQUIPMENTSELECTIONS.H"
 #include "FRONTEND/SCREEN.H"
-#include "MENU/TEAMMENU.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
 #include "audio/s_events.h"
@@ -36,9 +35,8 @@
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
-enum { STACK_DEPTH = 8, WEAPON_BASE = 1219, SEATS = 8, TEAM_ACCEPT = 0x8000 };
+enum { STACK_DEPTH = 8, WEAPON_BASE = 1219, SEATS = 8 };
 
-extern s32 Cteamselect_TryConfirmTeamChoice(TeamMenu *menu, SharedPlayer *player);
 extern void Join_ResetJoinRequestEntries(void);
 extern void Player_InitializeProfiles(void);
 
@@ -287,23 +285,6 @@ static void record_settings(void) {
     det_int(s_det, g_currentResultMode.kind);
 }
 
-/** The team wheel of every player: it confirms a chosen team once accept is held. */
-static void team_confirm(int seed) {
-    static SharedPlayer player;
-    static struct ControllerProfile pad;
-    static Shared_PlayerSettingsRecord record;
-    for (int i = 0; i < SEATS; i++) {
-        TeamMenu menu = {.cursor = i % 3};
-        pad.buttons = (i + seed) % 3 == 0 ? TEAM_ACCEPT : 0;
-        record.rank = (u8)((i * 3 + seed) % 5 == 4 ? 0xFF : (i + seed) % 4);
-        record.team = 0xFF;
-        player.controller = (void *)&pad;
-        player.record = (void *)&record;
-        det_int(s_det, Cteamselect_TryConfirmTeamChoice(&menu, &player));
-        det_int(s_det, menu.cursor);
-    }
-}
-
 /** Plays one match setup for the seed's number of players and characters, then walks back to the
  * main menu. */
 static void scenario(const DetInput *input, Det *det) {
@@ -402,7 +383,6 @@ static void scenario(const DetInput *input, Det *det) {
     det_int(det, s_match.options.kill_friend);
     act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0);
     record_settings();
-    team_confirm(input->seed);
 
     for (int step = 0; step < 2 * STACK_DEPTH && UI_ScreenTop(UI_LAYER_MENU) != TRIALS_NEXT_MAIN;
          step++) {

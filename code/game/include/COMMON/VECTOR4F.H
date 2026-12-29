@@ -174,7 +174,6 @@ struct SharedPlayer {
     s32 previousAnimationId;
     struct Shared_Effect effect;
     CBarrel weaponWheel;
-    TeamMenu teamWheel;
     CItemMenu toggleMenu;
     s32 selection;
     s32 choice;

@@ -60,8 +60,6 @@ int main(void) {
                           "SplitText_Uniform") == 1, "HUD text, names and sprite numbers use the uniform scale");
     Test_Check(source_has("code/game/include/PORT/HUD_COUNTER.H", "SplitText_Uniform") == 1,
                "ammo numbers use the uniform scale");
-    Test_Check(source_has("code/game/src/AI/CTEAMSELECT/CTEAMSELECT_DRAWTEAMICONS.c",
-                          "SplitText_Uniform") == 1, "team select title uses the uniform scale");
     puts("split_text_scale: glyph aspect kept across 2P, 3P and 4P");
     return 0;
 }

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Limits, teams and kill friend of the match options screen (screen 21), and the deal and the seats of the bots.
+ * @module Limits and kill friend of the match options screen (screen 21), and the deal and the seats of the bots.
  *
  * The game settings hold the rules and the join requests hold the bots. The screen shows a copy of the rules in the shared match
  * state, taken when it opens and after every change.
@@ -19,7 +19,6 @@
 #include "motech/gamemode.h"
 #include "motech/status.h"
 #include "ui/screens/mode_words.h"
-#include "ui/screens/team_select.h"
 #include "ui/ui_screen.h"
 
 extern LevelGoal g_currentResultMode;
@@ -101,7 +100,7 @@ static int step_wrapped(int value, int delta, int low, int high) {
     return value >= high ? low : value + 1;
 }
 
-/** Copies the rules into the state the screen shows. The choice of teams takes the people and bots there are now. */
+/** Copies the rules into the state the screen shows. */
 static void read_rules(MatchOptions *options) {
     const int type = g_currentResultMode.kind;
     const MoTechGameModeDef *mode = Modes_OfKind(type);
@@ -114,14 +113,12 @@ static void read_rules(MatchOptions *options) {
         options->rule[i] = ruled ? mode->rules[i].label : nullptr;
         options->rule_kind[i] = ruled ? mode->rules[i].kind : 0;
     }
-    G_TeamsFollow();
+    const bool sides = Match_HasSides(Match_StateGet());
     options->mode = mode ? mode->title : ModeTypeTitle(type);
+    options->teamed = mode && sides;
     options->head = type_head(type);
-    options->team_row = mode && (mode->traits & MOTECH_GAME_TRAIT_TEAMS) != 0;
-    options->teams = options->team_row ? G_TeamsCount() : 0;
-    options->one_holds_all = options->team_row && TeamAssign_OneHoldsAll(G_Teams());
-    const bool sides = type == MATCH_TYPE_TEAM_BLOOD_LUST || type == MATCH_TYPE_CAPTURE_THE_FLAG;
-    options->friend_off = mode ? options->teams == 0 : !sides;
+    options->one_holds_all = sides && G_TeamsOneHoldsAll();
+    options->friend_off = !sides;
     options->kill_friend = g_gameSettings.multiplayerRuleBytes[0] != 0;
 }
 
@@ -139,16 +136,6 @@ static void deal_bots(const MatchOptions *options) {
     }
 }
 
-/**
- * Shows the screen as the state is now, with the swatches of the teams it names.
- * @param show UI_ScreenOpen or UI_ScreenRefresh.
- * @return MOTECH_OK or the refusal of a picture or of the screen.
- */
-static int show_options(int (*show)(int owner)) {
-    const int held = TeamSelect_HoldOptions(Match_StateGet()->options.teams);
-    return held != MOTECH_OK ? held : show(MATCH_SCREEN_OPTIONS);
-}
-
 void MatchOptions_DealBots(int bots) {
     MatchOptions *options = &Match_StateGet()->options;
 
@@ -164,8 +151,9 @@ int MatchOptions_Open(void) {
     const int bots = Join_CountUsedSlots(), least = Join_LeastBots(Join_CountOpenPlayerSlots());
     options->bots = bots < least ? least : bots;
     options->skill = Join_GetJoinRequestRank();
+    deal_bots(options);
     read_rules(options);
-    return show_options(UI_ScreenOpen);
+    return UI_ScreenOpen(MATCH_SCREEN_OPTIONS);
 }
 
 int MatchOptions_Step(int row, int delta) {
@@ -185,11 +173,6 @@ int MatchOptions_Step(int row, int delta) {
             s8 *setting = limit_setting(limit);
             *setting = (s8)step_wrapped(*setting, delta, 0, MATCH_LIMIT_MAX);
         }
-    } else if (row == MATCH_ROW_TEAMS) {
-        if (!options->team_row) {
-            return MOTECH_ERR_INVALID;
-        }
-        TeamAssign_TurnTeams(G_Teams(), delta);
     } else if (row == MATCH_ROW_KILL_FRIEND) {
         if (options->friend_off) {
             return MOTECH_ERR_INVALID;
@@ -199,7 +182,7 @@ int MatchOptions_Step(int row, int delta) {
         return MOTECH_ERR_NOT_FOUND;
     }
     read_rules(options);
-    return show_options(UI_ScreenRefresh);
+    return UI_ScreenRefresh(MATCH_SCREEN_OPTIONS);
 }
 
 /** Gives a match of bots alone the view of its first bot. */

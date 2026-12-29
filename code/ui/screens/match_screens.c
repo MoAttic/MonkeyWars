@@ -13,7 +13,6 @@
 #include "ui/screens/match_heads.h"
 #include "ui/screens/mode_words.h"
 #include "ui/screens/rom_text.h"
-#include "ui/screens/team_select.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
@@ -56,7 +55,7 @@ static const MwuiHold k_map_hold[2] = {MWUI_HOLD_LEFT_CENTRE, MWUI_HOLD_CENTRE_R
 static constexpr float MAP_PITCH = 12.3f;
 /** The width of a letter of the thin font in cells, how much larger the maps may be written on a 16:9 page and the name of a mode
  * at most, and the room between its two arrows. */
-static constexpr float LETTER_W = 5.4f, MAP_LETTERS = 1.35f, MODE_LETTERS = 2.0f, MODE_ROOM = 160.0f;
+static constexpr float LETTER_W = 7.0f, MAP_LETTERS = 1.35f, MODE_LETTERS = 2.0f, MODE_ROOM = 160.0f;
 
 /** The chrome of the arena and match options pages: the glass, the left console and the narrow bar. */
 static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap.title")};
@@ -195,6 +194,24 @@ static MwuiNode heads_page(void) {
     return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
 }
 
+/** Bytes of the name of a mode played in teams, with its terminator. */
+enum { MODE_NAME_BYTES = 40 };
+
+/**
+ * Names a mode of code/modes that is played in teams, as Blood Lust and Team Blood Lust are named.
+ * @param title Its word key.
+ * @param name Receives the name.
+ * @return The name, or nullptr for a key without words or a name with no room.
+ */
+static const char *team_name(const char *title, char name[MODE_NAME_BYTES]) {
+    const char *words = ModeWords(title);
+    if (!words) {
+        return nullptr;
+    }
+    const int length = snprintf(name, MODE_NAME_BYTES, "TEAM %s", words);
+    return length > 0 && length < MODE_NAME_BYTES ? name : nullptr;
+}
+
 /**
  * Answers the name of the mode in force: that of the chosen head, of a mode past the four, or of the list of the pack arenas.
  * @param match The state.
@@ -203,8 +220,9 @@ static MwuiNode heads_page(void) {
 static const char *mode_name(const MatchState *match) {
     static const char *const heads[MATCH_CATEGORY_COUNT] = {"mode_blood_lust", "mode_team_blood_lust", "mode_frag_tag",
                                                             "mode_capture_the_flag"};
+    static char name[MODE_NAME_BYTES];
     if (match->extra.title) {
-        return ModeWords(match->extra.title);
+        return match->extra.sides ? team_name(match->extra.title, name) : ModeWords(match->extra.title);
     }
     if (match->category == MATCH_CATEGORY_PACK) {
         return "PACK ARENAS";
@@ -335,12 +353,6 @@ static const MwuiNode options_rules[MATCH_LIMIT_COUNT][2] = {
     OPTION_RULE(2, 0, "match.options.rule.2", "match.options.set.2"),
     OPTION_RULE(3, 0, "match.options.rule.3", "match.options.set.3"),
 };
-static const MwuiNode options_teams[] = {
-    OPTION_WORDS(MATCH_ROW_TEAMS, "=TEAMS:", MWUI_ALIGN_RIGHT, 103, 0, 82),
-    OPTION_WORDS(MATCH_ROW_TEAMS, "match.options.teams", MWUI_ALIGN_CENTRE, 194, 0, 22),
-    OPTION_ARROW(MATCH_ROW_TEAMS, MATCH_ROW_TEAMS, UI_ART_ARROW_LEFT, 189, 0),
-    OPTION_ARROW(MATCH_ROW_TEAMS, 0, UI_ART_ARROW_RIGHT, 217, 0),
-};
 static const MwuiNode options_friend[] = {
     OPTION_WORDS(MATCH_ROW_KILL_FRIEND, "match.options.friend", MWUI_ALIGN_LEFT, 121, 0, 68),
     OPTION_WORDS(MATCH_ROW_KILL_FRIEND, "match.options.friend.value", MWUI_ALIGN_RIGHT, 195, 0, 22),
@@ -353,6 +365,12 @@ static const MwuiNode options_ends[] = {
      .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_LEFT, .cells = {166, 182, 38, 12}},
     PAGE_WORDS("match.scenario.arena.value", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 105, 203, 160, 10),
 };
+
+/** The notice of a match whose fighters are all in one team, over START GAME, and the alpha of START GAME meanwhile. */
+static const MwuiNode options_notice = {.kind = MWUI_LABEL, .text_key = "=ONE TEAM HOLDS EVERYONE", .bare = 1, .thin = 1,
+                                        .bank = UI_FONT_STYLE_THIN_WHITE, .refusal = 1, .align = MWUI_ALIGN_CENTRE,
+                                        .cells = {98, 160, 170, 10}};
+enum { START_REFUSED_ALPHA = 77 };
 
 /** The rows of the settings: the middle of the group, the cells from one row to the next with few of them and with many, and how
  * many are few. */
@@ -435,7 +453,8 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
 /* ---- the mode page of a pack arena, screen 20048 ------------------------------------------------------------------ */
 
 /** The row of the first mode and the way to the next one. */
-enum { KIND_FIRST_Y = 32, KIND_PITCH_Y = 14 };
+enum { KIND_FIRST_Y = 30 };
+static constexpr float KIND_PITCH_Y = 12.5f;
 
 /* The words over the rows, the arena under them and the way back. */
 static const MwuiNode modes_words[] = {
@@ -457,9 +476,10 @@ static const MwuiNode modes_goal[MODE_GOAL_LINES] = {
  */
 static const MwuiNode *build_modes(void *state, int *focus_id) {
     static const char *const names[] = {"match.kind.0", "match.kind.1", "match.kind.2", "match.kind.3", "match.kind.4",
-                                        "match.kind.5", "match.kind.6", "match.kind.7", "match.kind.8", "match.kind.9"};
+                                        "match.kind.5", "match.kind.6", "match.kind.7", "match.kind.8", "match.kind.9",
+                                        "match.kind.10", "match.kind.11"};
     static_assert(sizeof names / sizeof names[0] == MATCH_KIND_ROWS, "each row has a name");
-    static_assert(KIND_FIRST_Y + KIND_PITCH_Y * MATCH_KIND_ROWS <= 182, "the last row stands over GO BACK");
+    static_assert((float)KIND_FIRST_Y + KIND_PITCH_Y * (float)MATCH_KIND_ROWS <= 182.0f, "the last row stands over GO BACK");
     static MwuiNode rows[2 * MATCH_KIND_ROWS];
     static MwuiNode pages[5];
     static MwuiNode root;
@@ -475,7 +495,7 @@ static const MwuiNode *build_modes(void *state, int *focus_id) {
         return nullptr;
     }
     for (int i = 0; i < modes; i++) {
-        const float y = (float)(KIND_FIRST_Y + KIND_PITCH_Y * i);
+        const float y = (float)KIND_FIRST_Y + KIND_PITCH_Y * (float)i;
         rows[2 * i] = (MwuiNode)OPTION_BUTTON(MATCH_ROW_KIND + i, y);
         rows[2 * i + 1] = (MwuiNode)OPTION_WORDS(MATCH_ROW_KIND + i, names[i], MWUI_ALIGN_CENTRE, 93, y, 180);
     }
@@ -495,13 +515,10 @@ static const MwuiNode *build_modes(void *state, int *focus_id) {
 #define NODES_OF(table) ((int)(sizeof(table) / sizeof(table)[0]))
 /** The most settings of a page, the most words of one and the nodes the page has in every mode. */
 enum {
-    OPTION_SETTINGS = MATCH_LIMIT_COUNT + 2,
-    OPTION_SETTING_NODES = NODES_OF(options_teams) + TEAM_SELECT_OPTION_SWATCHES + 1,
+    OPTION_SETTINGS = MATCH_LIMIT_COUNT + 1,
+    OPTION_SETTING_NODES = NODES_OF(options_limits[0]) + 1,
     OPTION_NODES = OPTION_SETTINGS * OPTION_SETTING_NODES + NODES_OF(options_ends) + 3
 };
-
-/** The row the swatches of TEAMS are placed for. */
-enum { SWATCH_ROW_Y = 88 };
 
 /** The nodes of the options page as it is built. */
 typedef struct OptionNodes {
@@ -534,7 +551,7 @@ static bool limit_shown(const MatchOptions *options, int limit) {
 
 /** Counts the settings the mode in force has. */
 static int setting_count(const MatchOptions *options) {
-    int count = options->team_row + !options->friend_off;
+    int count = !options->friend_off;
     for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
         count += limit_shown(options, i);
     }
@@ -563,18 +580,6 @@ static MwuiNode option_page(const MatchOptions *options) {
                     ruled ? NODES_OF(options_rules[i]) : NODES_OF(options_limits[i]), y);
         y += pitch;
     }
-    if (options->team_row) {
-        MwuiNode row = OPTION_ROW(MATCH_ROW_TEAMS, 0);
-        MwuiNode swatches[TEAM_SELECT_OPTION_SWATCHES];
-        row.say = MWUI_SAY_PRESS; /* a press opens the TEAMS page */
-        add_setting(&page, row, options_teams, NODES_OF(options_teams), y);
-        const int teams = TeamSelect_OptionSwatches(swatches, options->teams);
-        for (int i = 0; i < teams; i++) {
-            swatches[i].cells.y += y - (float)SWATCH_ROW_Y;
-            page.node[page.count++] = swatches[i];
-        }
-        y += pitch;
-    }
     if (!options->friend_off) {
         add_setting(&page, (MwuiNode)OPTION_ROW(MATCH_ROW_KILL_FRIEND, 0), options_friend, NODES_OF(options_friend), y);
     }
@@ -586,11 +591,11 @@ static MwuiNode option_page(const MatchOptions *options) {
         MwuiNode *node = &page.node[page.count++];
         *node = options_ends[i];
         if (node->id == MATCH_ROW_START && options->one_holds_all) {
-            node->alpha = TEAM_SELECT_REFUSED_ALPHA;
+            node->alpha = START_REFUSED_ALPHA;
         }
     }
     if (options->one_holds_all) {
-        page.node[page.count++] = TEAM_SELECT_OPTION_NOTICE;
+        page.node[page.count++] = options_notice;
     }
     return (MwuiNode){.kind = MWUI_PAGE, .children = page.node, .child_count = page.count};
 }
@@ -608,7 +613,8 @@ static constexpr float NAME_LETTERS = 1.3f, NAME_ROOM = 64.0f;
 static MwuiNode name_page(const MatchOptions *options) {
     static char lines[NAME_LINES][NAME_LINE_BYTES];
     static MwuiNode nodes[NAME_LINES + 1];
-    const char *words = ModeWords(options->mode);
+    static char name[MODE_NAME_BYTES];
+    const char *words = options->teamed ? team_name(options->mode, name) : ModeWords(options->mode);
     int count = 0, used = 0;
     while (words && *words != '\0' && used < NAME_LINES) {
         /* The last line takes the rest. THE goes with the word after it. */
@@ -743,15 +749,22 @@ static const char *kind_words(const MatchState *match, const char *key) {
     if (!name && !goal) {
         return nullptr;
     }
-    const int digit = key[11] - '0', place = name ? digit : match->kind_chosen;
-    const bool one_digit = digit >= 0 && digit <= 9;
-    if (!one_digit || key[12] != '\0') {
+    char *end = nullptr;
+    const long number = strtol(key + 11, &end, 10);
+    if (end == key + 11 || *end != '\0' || number < 0 || number >= MATCH_KIND_ROWS) {
         return nullptr;
     }
+    const int place = name ? (int)number : match->kind_chosen;
     if (place < 0 || place >= match->kind_count) {
         return nullptr;
     }
-    return name ? ModeWords(match->kind[place].title) : ModeGoal(match->kind[place].title, digit);
+    const MatchKind *kind = &match->kind[place];
+    if (goal) {
+        return ModeGoal(kind->title, (int)number);
+    }
+    /* The types of the cartridge have a name of their own in teams. */
+    static char names[MATCH_KIND_ROWS][MODE_NAME_BYTES];
+    return kind->sides && kind->type >= MATCH_CATEGORY_COUNT ? team_name(kind->title, names[number]) : ModeWords(kind->title);
 }
 
 /**
@@ -812,9 +825,6 @@ static const char *option_value(const MatchOptions *options, const char *key) {
     }
     if (set >= 0) {
         return rule_value(options, set);
-    }
-    if (strcmp(key, "teams") == 0) {
-        return TeamSelect_OptionValue(options->teams);
     }
     if (strcmp(key, "friend.value") == 0) {
         return RomText(options->kill_friend ? ROM_TEXT_YES : ROM_TEXT_NO);

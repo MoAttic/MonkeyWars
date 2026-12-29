@@ -70,6 +70,13 @@ int G_MenuOpenPlayerSelect(int players, int slot);
 int G_MenuOpenCharacterSelect(void);
 
 /**
+ * Leads Create Match on to its last page, the match options, from the weapons or for bots alone from their characters. The page it
+ * is opened from has closed.
+ * @return MOTECH_OK or the refusal of the page.
+ */
+int G_MenuOpenMatchOptions(void);
+
+/**
  * Plays the one player trials of the first profile on: seats the character it played last and opens the trial map.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a profile whose character plays no trial, or the refusal of the page.
  */

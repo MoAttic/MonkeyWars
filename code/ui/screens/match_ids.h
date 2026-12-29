@@ -34,12 +34,11 @@ enum {
     MATCH_ROW_LIMIT = 15, /* + a MatchLimit */
     MATCH_ROW_KILL_FRIEND = MATCH_ROW_LIMIT + 4,
     MATCH_ROW_MODE = MATCH_ROW_KILL_FRIEND + 1, /* the name of the mode over the maps, which left and right turn */
-    MATCH_ROW_TEAMS = MATCH_ROW_KILL_FRIEND + 2,
     MATCH_ROW_HEAD = 60 /* + a category, or MATCH_CATEGORY_PACK: the head that stands for the mode */
 };
 
 /** The mode page of a pack arena: the row of the mode at place n is MATCH_ROW_KIND + n, and the page has room for so many. */
-enum { MATCH_ROW_KIND = 40, MATCH_KIND_ROWS = 10 };
+enum { MATCH_ROW_KIND = 40, MATCH_KIND_ROWS = 12 };
 
 /**
  * The maps of the scenario screen belong to four heads, one for each mode of the cartridge. Entry 0 of a category is its Gauntlet
@@ -67,8 +66,8 @@ enum { MATCH_VIEW_PROMPT = 2011, MATCH_VIEW_ARENA };
 /** Longest arena name the scenario screen shows, with its terminator. */
 enum { MATCH_ARENA_NAME_CAPACITY = 64 };
 
-/** The rules the match options screen shows, and the bots that were dealt. A mode past the four of the cartridge puts its own rules in the first
- * limit slots, each with its label, and the TEAMS row in the last one. */
+/** The rules the match options screen shows, and the bots that were dealt. A mode past the four of the cartridge puts its own rules in
+ * the first limit slots, each with its label. */
 typedef struct MatchOptions {
     int limit[MATCH_LIMIT_COUNT];     /* 0 to MATCH_LIMIT_MAX */
     int limit_off[MATCH_LIMIT_COUNT]; /* 1 for a limit the match type does not use, which has no row */
@@ -80,19 +79,19 @@ typedef struct MatchOptions {
     const char *rule[MATCH_LIMIT_COUNT];  /* the word key of the rule in a slot, nullptr for a limit of the cartridge */
     uint32_t rule_kind[MATCH_LIMIT_COUNT]; /* its MoTechGameRuleKind */
     bool friend_off;                  /* no teams play, so kill friend does not count and has no row */
-    bool team_row;                    /* the mode lets teams be chosen */
-    uint32_t teams;                   /* 0 for off */
+    bool teamed;                      /* a mode of code/modes that is played in teams, whose name starts with TEAM */
     bool one_holds_all;               /* one team holds everyone, so the match may not start */
 } MatchOptions;
 
-/** One mode a pack arena can play. */
+/** One mode of a match. A mode of code/modes that plays with and without teams is there twice, as Blood Lust is on the cartridge. */
 typedef struct MatchKind {
     int type;          /* the match type of the game, or that of a mode of code/modes */
     const char *title; /* its word key, for ModeWords */
+    bool sides;        /* it plays in teams */
 } MatchKind;
 
-/** The most modes one arena can play: the four of the cartridge and every mode of code/modes. */
-enum { MATCH_KINDS_MAX = 4 + MOTECH_GAME_MODES_MAX };
+/** The most modes one arena can play: the four of the cartridge and every mode of code/modes, alone and in teams. */
+enum { MATCH_KINDS_MAX = 4 + 2 * MOTECH_GAME_MODES_MAX };
 
 /** The fighters, arena category and arena entry the setup screens show. The game side owns every change. */
 typedef struct MatchState {
@@ -114,6 +113,22 @@ typedef struct MatchState {
     int kind_count;                        /* 0 for an arena of the cartridge, whose column is its mode */
     int kind_chosen;                       /* the place of the mode the match starts in */
 } MatchState;
+
+/**
+ * Tells whether the match being set up plays in teams.
+ * @param match The state.
+ * @return True for Team Blood Lust, Capture the Flag and a mode of code/modes chosen with teams.
+ */
+static inline bool Match_HasSides(const MatchState *match) {
+    enum { TEAM_BLOOD_LUST = 1, CAPTURE_THE_FLAG = 3 }; /* the heads of the two */
+    if (match->extra.title) {
+        return match->extra.sides;
+    }
+    if (match->category == MATCH_CATEGORY_PACK) {
+        return match->kind_chosen < match->kind_count && match->kind[match->kind_chosen].sides;
+    }
+    return match->category == TEAM_BLOOD_LUST || match->category == CAPTURE_THE_FLAG;
+}
 
 /**
  * The one match setup state both the screen text and the game action read.

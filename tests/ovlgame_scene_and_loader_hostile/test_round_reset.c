@@ -41,9 +41,6 @@ void *Pools_RecycleModel(void *pool) {
 void TeamSelect_ResetWeaponWheel(void *wheel) {
     (void)wheel;
 }
-void TeamSelect_ResetTeamWheel(void *wheel) {
-    (void)wheel;
-}
 int Player_GetLevelProgress(void *profile, s32 character) {
     (void)character;
     Test_Check((char *)profile >= (char *)g_localPlayerProfiles &&

@@ -16,14 +16,6 @@ extern float g_weaponWheelNegativeAnglePeriod;
 struct Item;
 typedef struct Item Item;
 
-struct TeamMenuSlotView;
-typedef struct TeamMenuSlotView TeamMenuSlotView;
-
-
-struct TeamMenuIconView;
-typedef struct TeamMenuIconView TeamMenuIconView;
-
-
 struct Item;
 struct Item {
     s32 slot;
@@ -34,15 +26,6 @@ struct Item {
     f32 height;
 };
 
-
-struct TeamMenuIconView;
-struct TeamMenuIconView {
-    s32 slot;
-    CVector3 position;
-    s32 icon;
-    f32 width;
-    f32 height;
-};
 
 extern float g_barrelEffectSoundMaximumPitch;
 
@@ -61,11 +44,6 @@ struct StateInfo;
 struct TeamInfo;
 
 extern float g_barrelApproachClearance;
-
-extern float g_teamWheelPlayerShieldDuration;
-
-
-extern char s_selectTeamText[];
 
 extern void TeamSelect_InitWeaponChoices(CBarrel *barrel, s32 buttonAWheel, SharedPlayer *player);
 

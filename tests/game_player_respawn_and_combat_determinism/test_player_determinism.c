@@ -289,9 +289,6 @@ void ItemMenu_ResetEntries(void *menu) {
 void TeamSelect_ResetWeaponWheel(void *wheel) {
     (void)wheel;
 }
-void TeamSelect_ResetTeamWheel(void *wheel) {
-    (void)wheel;
-}
 int Weapon_HoldPinned(void *player) {
     (void)player;
     return 0;

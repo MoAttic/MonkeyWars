@@ -6,11 +6,10 @@
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
 #include "PORT/SCREEN_SWITCH.H"
-#include "PORT/TEAM_ASSIGN.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
 #include "motech/status.h"
-#include "ui/screens/mode_words.h"
 #include "ui/screens/pause_ids.h"
-#include "ui/screens/team_select.h"
+#include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
 
 /**
@@ -51,18 +50,38 @@ static int match_multiplayer(const MwuiAction *action) {
 }
 
 /**
- * Leaves the scenario and arena screen (20). Bots alone came straight from character select, so it leads back there. A match that
- * ended leaves no page under it, and character select opens then too.
+ * Leaves the map page (20) for the humans and bots before it. A match that ended leads here too.
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 static int match_scenario_back(void) {
     Setup_Release();
     const int closed = UI_ScreenClose(MATCH_SCREEN_SCENARIO);
+    return closed != MOTECH_OK ? closed : G_PlayerFlowSplit();
+}
+
+/**
+ * Sets the match to the map and mode chosen and leads on to who plays it. The map page opens again when the next one refuses.
+ * @param from The page the choice was made on: the map page, or the mode page over it.
+ * @return MOTECH_OK or the first failing status.
+ */
+static int match_chosen(int from) {
+    const int set = Setup_Confirm();
+    if (set != MOTECH_OK) {
+        return set;
+    }
+    int closed = UI_ScreenClose(from);
+    if (closed == MOTECH_OK && from != MATCH_SCREEN_SCENARIO) {
+        closed = UI_ScreenClose(MATCH_SCREEN_SCENARIO);
+    }
     if (closed != MOTECH_OK) {
         return closed;
     }
-    const bool stays = Match_StateGet()->count.humans > 0 && UI_ScreenTop(UI_LAYER_MENU) >= 0;
-    return stays ? MOTECH_OK : G_MenuOpenCharacterSelect();
+    const int opened = G_PlayerFlowFighters();
+    if (opened == MOTECH_OK) {
+        return MOTECH_OK;
+    }
+    const int restored = UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+    return restored != MOTECH_OK ? restored : opened;
 }
 
 /**
@@ -96,8 +115,7 @@ static int match_scenario(const MwuiAction *action) {
     if (Match_StateGet()->category == MATCH_CATEGORY_PACK) {
         return UI_ScreenOpen(MATCH_SCREEN_MODES);
     }
-    const int status = Setup_Confirm();
-    return status != MOTECH_OK ? status : MatchOptions_Open();
+    return match_chosen(MATCH_SCREEN_SCENARIO);
 }
 
 /**
@@ -115,11 +133,28 @@ static int match_modes(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
-    int status = Setup_ChooseKind(action->id);
-    if (status == MOTECH_OK) {
-        status = Setup_Confirm();
+    const int status = Setup_ChooseKind(action->id);
+    return status != MOTECH_OK ? status : match_chosen(MATCH_SCREEN_MODES);
+}
+
+int G_MenuOpenMatchOptions(void) {
+    return MatchOptions_Open();
+}
+
+/**
+ * Leaves the match options for the weapons before them, or for bots alone for their characters.
+ * @return MOTECH_OK or the first failing status.
+ */
+static int match_options_back(void) {
+    const int closed = UI_ScreenClose(MATCH_SCREEN_OPTIONS);
+    if (closed != MOTECH_OK) {
+        return closed;
     }
-    return status != MOTECH_OK ? status : MatchOptions_Open();
+    if (Match_StateGet()->count.humans == 0) {
+        return G_MenuOpenCharacterSelect();
+    }
+    const int begun = Equip_BeginSelection();
+    return begun != MOTECH_OK ? begun : UI_ScreenOpen(UI_SELECT_OWNER_EQUIPMENT);
 }
 
 /**
@@ -129,7 +164,7 @@ static int match_modes(const MwuiAction *action) {
  */
 static int match_options(const MwuiAction *action) {
     if (goes_back(action)) {
-        return UI_ScreenClose(MATCH_SCREEN_OPTIONS);
+        return match_options_back();
     }
     if (action->kind == MWUI_ACT_ADJUST) {
         return MatchOptions_Step(action->id, action->delta);
@@ -138,9 +173,6 @@ static int match_options(const MwuiAction *action) {
         return MOTECH_OK;
     }
     const MatchOptions *options = &Match_StateGet()->options;
-    if (action->id == MATCH_ROW_TEAMS) { /* without teams there is nothing to choose */
-        return options->teams > 0 ? G_TeamSelectOpen(ModeWords(options->mode)) : MOTECH_OK;
-    }
     if (action->id != MATCH_ROW_START) {
         return MatchOptions_Step(action->id, 1);
     }
@@ -152,19 +184,7 @@ static int match_options(const MwuiAction *action) {
 }
 
 /**
- * Handles one action of the TEAMS page. The match options under it show the teams as they are when it closes.
- * @param action Solved menu action.
- * @return MOTECH_OK or a negative MoTechStatus code.
- */
-static int match_teams(const MwuiAction *action) {
-    const int status = G_TeamSelectAction(action);
-    MatchOptions *options = &Match_StateGet()->options;
-    options->one_holds_all = options->team_row && TeamAssign_OneHoldsAll(G_Teams());
-    return status;
-}
-
-/**
- * Handles scenario, arena, mode page, match options, teams and multiplayer actions.
+ * Handles scenario, arena, mode page, match options and multiplayer actions.
  * @param owner Screen owner identifier of the match setup slice.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a null action, or MOTECH_ERR_NOT_FOUND for an owner or row this slice lacks.
@@ -182,8 +202,6 @@ int G_MenuMatchAction(int owner, const MwuiAction *action) {
         return match_options(action);
     case MATCH_SCREEN_MULTIPLAYER:
         return match_multiplayer(action);
-    case TEAM_SELECT_OWNER:
-        return match_teams(action);
     default:
         return MOTECH_ERR_NOT_FOUND;
     }

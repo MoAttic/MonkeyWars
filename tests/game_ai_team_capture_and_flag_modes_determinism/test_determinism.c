@@ -3,10 +3,8 @@
  * tick rates. The two runs leave the same bytes. Another seed or rate leaves others. */
 #include "test_world.h"
 
-extern void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unused);
 extern s32 Nav_CollectEnemyTargets(AiController *brain);
 extern s32 Nav_SelectPlayerState(AiController *brain);
-extern float g_frameElapsedTime;
 extern s32 g_ctfWaitingPlayerFlag;
 
 /** Leaves the fill byte in the stack the next calls use. */
@@ -49,36 +47,10 @@ static uint64_t think(uint64_t hash) {
     return hash;
 }
 
-/** What one run is made of. */
-typedef struct Run {
-    uint8_t fill;
-    int rate;
-    uint32_t seed;
-} Run;
-
-static uint64_t pick_teams(uint64_t hash, const Run *run_of) {
-    for (int i = 0; i < SEATS; ++i) {
-        TeamMenu *menu = &g_w.menus[i];
-        int frames = 0;
-        /* The seats take turns on two of the four teams, the seed says which two. */
-        g_stick_slot = (int)(((uint32_t)i + run_of->seed) % 2u + 2u * (run_of->seed / 2u % 2u));
-        g_w.pads[i].buttons = 0x8000;
-        do {
-            fill_stack(run_of->fill);
-            g_frameElapsedTime = 15.0f / (float)run_of->rate;
-            Cteamselect_UpdateTeamWheel(menu, &g_w.players[i], NULL);
-            Test_Check(++frames < 10000, "the team wheel closes");
-        } while (menu->state != 0);
-        hash = World_Hash(hash, &frames, sizeof frames);
-        hash = World_Hash(hash, &menu->cursor, sizeof menu->cursor);
-        hash = World_Hash(hash, &menu->spin, sizeof menu->spin);
-        for (int s = 0; s < 4; ++s) {
-            hash = World_Hash(hash, &menu->slots[s].team, sizeof menu->slots[s].team);
-            hash = World_Hash(hash, &menu->slots[s].scale, sizeof menu->slots[s].scale);
-            hash = World_Hash(hash, &menu->slots[s].angle, sizeof menu->slots[s].angle);
-        }
-    }
-    return hash;
+/** Puts the seats in turn on two of the four teams, and the seed says which two. */
+static void pick_teams(uint32_t seed) {
+    const uint32_t pair = 2u * (seed / 2u % 2u);
+    World_Teams((u8)(seed % 2u + pair), (u8)((1u + seed) % 2u + pair), (u8)(seed % 2u + pair), (u8)((1u + seed) % 2u + pair));
 }
 
 static uint64_t run(uint8_t fill, int rate, uint32_t seed) {
@@ -88,7 +60,7 @@ static uint64_t run(uint8_t fill, int rate, uint32_t seed) {
     uint64_t hash = 14695981039346656037u;
 
     World_Boot(fill, MODE_FLAG, seed);
-    hash = pick_teams(hash, &(Run){.fill = fill, .rate = rate, .seed = seed});
+    pick_teams(seed);
     CGameStatus *rules = World_Rules();
     rules->timeLimit = 30.0f;
     int frame = 0;

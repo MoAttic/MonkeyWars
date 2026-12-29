@@ -2,7 +2,6 @@
 /**
  * @module Registers all declarative UI screen slices in deterministic order.
  */
-#include "ui/screens/team_select.h"
 #include "ui/ui_screen.h"
 
 /**
@@ -17,7 +16,6 @@ void UI_ScreensRegisterAll(void) {
     UI_ScreensSelect();
     UI_ScreensMatch();
     UI_ScreensHeadcount();
-    UI_ScreensTeams();
     UI_ScreensTrials();
     UI_ScreensResults();
     UI_ScreensPak();

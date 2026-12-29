@@ -269,11 +269,17 @@ static void fall(int victim, int killer) {
     Test_Check(frame(), "the mode runs");
 }
 
-/** The cartridge types start as before: no team for a person, the wheel gives it, and no call of the bridge changes them. */
+/** The team types of the cartridge start with the teams of character select, or with two when nobody chose. */
 static void check_cartridge(void) {
     start_match(TEAM_KIND);
-    Test_Check(g_gameSettings.playerSettings[0].rank == NO_TEAM && g_gameSettings.counters.teams != 0,
-               "Team Blood Lust still lets a person choose at the wheel");
+    Test_Check(g_gameSettings.playerSettings[0].rank == 0 && g_gameSettings.playerSettings[1].rank == 1 &&
+                   g_gameSettings.counters.teams != 0, "nobody starts Team Blood Lust without a team");
+    G_TeamsTake((const uint32_t[]){3, 2, 1, 0}, FIGHTERS, FIGHTERS);
+    start_match(TEAM_KIND);
+    for (int i = 0; i < FIGHTERS; i++) {
+        Test_Check(g_gameSettings.playerSettings[i].rank == 3 - i, "a chosen team stands from the first frame");
+    }
+    G_TeamsClear();
     Test_Check(!frame() && G_GameModeMayEnter(&s_players[0]), "no mode runs");
     Player_PlacePlayerForRound(&s_players[0]);
     Test_Check(s_placed[0] == 1, "the cartridge places its players");
@@ -308,12 +314,12 @@ static void check_music(void) {
     s_draw = 0;
 }
 
-/** Teams off: nobody has a team and the wheel stays closed. */
+/** Without teams nobody has one. */
 static void check_solo(void) {
     const int kind = Modes_KindOf("last-stand");
 
-    G_TeamsFollow();
-    Test_Check(G_TeamsCount() == 0, "teams start off");
+    G_TeamsClear();
+    Test_Check(G_TeamsCount() == 0, "no teams were chosen");
     start_match(kind);
     Test_Check(g_gameSettings.counters.teams == 0 && g_gameSettings.counters.mode == 0, "no teams and no frag limit");
     for (int i = 0; i < FIGHTERS; i++) {
@@ -323,30 +329,29 @@ static void check_solo(void) {
                "the clock of the game shows the round");
 }
 
-/** The team wheel opens for a rank of 0xFF in a team match. Each fighter has the team it was dealt or chose instead. */
+/** In a team match each fighter has the team it chose. */
 static void check_teams(void) {
     const int kind = Modes_KindOf("last-stand");
 
-    G_TeamsFollow();
-    TeamAssign_TurnTeams(G_Teams(), 1);
+    G_TeamsTake((const uint32_t[]){0, 1, 0, 1}, FIGHTERS, FIGHTERS);
     Test_Check(G_TeamsCount() == 2, "two teams");
     start_match(kind);
     Test_Check(g_gameSettings.counters.teams != 0, "a team match");
     for (int i = 0; i < FIGHTERS; i++) {
-        Test_Check(s_players[i].record->rank == i % 2, "a dealt team passes the start");
+        Test_Check(s_players[i].record->rank == i % 2, "a chosen team passes the start");
     }
-    Test_Check(TeamAssign_TurnFighter(G_Teams(), 0, 1) == MOTECH_OK, "a person turns its team");
+    G_TeamsTake((const uint32_t[]){1, 1, 0, 1}, FIGHTERS, FIGHTERS);
     start_match(kind);
     Test_Check(s_players[0].record->rank == 1 && s_players[1].record->rank == 1 && s_players[2].record->rank == 0,
-               "a chosen team passes the start");
+               "and so does another choice");
     g_gameSettings.playerSettings[5] = (Shared_PlayerSettingsRecord){.enabled = 1, .locked = 1, .rank = NO_TEAM};
     g_currentResultMode.kind = kind;
     Stage_StartConfiguredMatch();
     Test_Check(g_gameSettings.counters.teams == 0 && s_players[0].record->rank == NO_TEAM,
                "a fighter the menu never saw makes a match without teams");
     g_gameSettings.playerSettings[5] = (Shared_PlayerSettingsRecord){0};
-    TeamAssign_TurnTeams(G_Teams(), -1);
-    Test_Check(G_TeamsCount() == 0, "teams are off again");
+    G_TeamsClear();
+    Test_Check(G_TeamsCount() == 0, "the teams are gone");
 }
 
 /** A whole match: the fallen stay out against the respawn of the game, rounds follow each other and the match ends once. */

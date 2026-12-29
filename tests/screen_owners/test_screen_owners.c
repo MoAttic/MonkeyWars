@@ -50,7 +50,7 @@ int main(void) {
                    listed("PLAYER_SELECT_OWNER") && listed("CONTENT_SCREEN_OWNER") &&
                    listed("BADGES_OWNER") && listed("MATCH_SCREEN_OPTIONS") &&
                    listed("HEADCOUNT_SCREEN_TOTAL") && listed("HEADCOUNT_SCREEN_SPLIT") &&
-                   listed("OPT_PAGE_CREDITS") && listed("Video options") && listed("TEAM_SELECT_OWNER"),
+                   listed("OPT_PAGE_CREDITS") && listed("Video options"),
                "sweeps, pages of a run, enums, defines and option pages are all in it");
     Test_Check(shared == 0, "every owner number is used once");
     return 0;

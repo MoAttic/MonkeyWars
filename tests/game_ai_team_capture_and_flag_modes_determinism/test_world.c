@@ -41,7 +41,6 @@ PickupBundleRow g_pickupAmmoDefinitions[PICKUP_BUNDLE_COUNT];
 /* The display lists of the linked data point here. The sanitizer keeps them. */
 unsigned char g_playerModelLighting[24];
 World g_w;
-int g_stick_slot;
 int g_cinema_active;
 int g_behaviour_filter;
 float g_random_between;
@@ -181,7 +180,6 @@ void World_Boot(uint8_t fill, MatchMode mode, uint32_t seed) {
     s_event_count = 0;
     s_random = seed * 2654435761u + 1u;
     s_music = 7;
-    g_stick_slot = -1;
     g_cinema_active = 0;
     g_behaviour_filter = 0;
     g_random_between = 1.0f;
@@ -189,19 +187,13 @@ void World_Boot(uint8_t fill, MatchMode mode, uint32_t seed) {
     memset(&g_w, 0, sizeof g_w);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(&g_gameSession, 0, sizeof g_gameSession);
-    /* The match start and the team wheel write these themselves: they start out as the fill byte.
-     */
+    /* The match start writes these itself: they start out as the fill byte. */
     memset(rules, fill, sizeof *rules);
-    memset(g_w.menus, fill, sizeof g_w.menus);
     for (int i = 0; i < SEATS; ++i) {
         memset((void *)g_w.brains[i].candidates, fill, sizeof g_w.brains[i].candidates);
         memset(g_w.brains[i].candidateAccepted, fill, sizeof g_w.brains[i].candidateAccepted);
         memset(g_w.brains[i].candidateDistances, fill, sizeof g_w.brains[i].candidateDistances);
         memset(&g_w.brains[i].candidateCount, fill, sizeof g_w.brains[i].candidateCount);
-        g_w.menus[i].state = 0;
-        g_w.menus[i].open = 0.0f;
-        g_w.menus[i].spin = 0.0f;
-        g_w.menus[i].hover = -1;
     }
 
     /* The words of the status block that a level load leaves at zero. */
@@ -509,13 +501,6 @@ s32 Nav_GetWeaponPickupGoalClass(void *brain) {
     return 0;
 }
 
-s32 Cteamselect_GetFourWayStickSlot(void *player) {
-    (void)player;
-    return g_stick_slot;
-}
-void TeamSelect_CloseTeamWheel(void *menu) {
-    ((TeamMenu *)menu)->state = 3;
-}
 float Hud_TextAspectScale(void) {
     return 1.0f;
 }

@@ -278,7 +278,6 @@ extern int ContPad_NativeWeaponWheelHeld(const void *);
 void TeamSelect_UpdateDraftPanel(CBarrel *state, SharedPlayer *player, s32 unused2)
 {
     if ((u32)(((SharedPlayer *)player)->slot - 17) < 2) return;
-    if (player->teamWheel.state) return;
     if (((SharedPlayer *)player)->jumpCooldown > 0.0f) return;
     if (Cinema_IsSequenceActive()) return;
     state->m_QuickSelect = ((Shared_PlayerSettingsRecord *)((SharedPlayer *)player)->record)->controllerFlag == 1;

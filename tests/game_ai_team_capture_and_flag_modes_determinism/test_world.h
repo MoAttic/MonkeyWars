@@ -42,14 +42,12 @@ typedef struct World {
     AiController brains[SEATS];
     struct ControllerProfile pads[SEATS];
     GameplayCamera views[SEATS];
-    TeamMenu menus[SEATS];
     LevelActor objective;
 } World;
 
 extern World g_w;
 
 /* What the stubs answer. */
-extern int g_stick_slot;
 extern int g_cinema_active;
 extern int g_behaviour_filter;
 extern float g_random_between;

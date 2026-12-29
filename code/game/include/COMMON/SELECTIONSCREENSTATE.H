@@ -37,6 +37,8 @@ struct SelectionScreenPlayer {
     s32 level;    /* that level, 0 to 2 */
     s32 wanted;   /* the level chosen last, which stands again on a character that plays on it */
     s32 request;  /* its join request */
+    SelectStep step; /* what is chosen for it now */
+    s32 team;     /* its team, or the one the cursor stands on */
 };
 typedef struct SelectionScreenPlayer SelectionScreenPlayer;
 
@@ -48,6 +50,7 @@ struct SelectionScreenState {
     SelectionScreenPlayer players[COM_SEAT_MAX]; /* every fighter of the match, the people first */
     SelectCrew crew;
     s32 first; /* the first fighter of the set on show */
+    s32 teams; /* the teams to choose from, 0 for a match without them */
     void *header;
 #line 29
     s32 headerStep;

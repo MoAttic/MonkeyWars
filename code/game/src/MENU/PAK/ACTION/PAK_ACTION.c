@@ -45,12 +45,12 @@ static int open_next(bool saved) {
 }
 
 /**
- * Leaves the page for the humans and bots before it.
+ * Leaves the page for the one before it.
  * @return MOTECH_OK or the first failing status.
  */
 static int go_back(void) {
     const int closed = UI_ScreenClose(PLAYER_SELECT_OWNER);
-    return closed != MOTECH_OK ? closed : G_PlayerFlowSplit();
+    return closed != MOTECH_OK ? closed : G_PlayerFlowBeforeProfiles();
 }
 
 /**

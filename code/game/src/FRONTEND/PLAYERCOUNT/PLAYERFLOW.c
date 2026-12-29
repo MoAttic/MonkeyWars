@@ -99,6 +99,14 @@ int G_PlayerFlowProfiles(void) {
     return G_MenuOpenPlayerSelect(count.humans, match ? 0 : s_slot);
 }
 
+int G_PlayerFlowBeforeProfiles(void) {
+    return mode_in_force() == PLAYER_FLOW_MATCH ? UI_ScreenOpen(MATCH_SCREEN_SCENARIO) : G_PlayerFlowSplit();
+}
+
+int G_PlayerFlowFighters(void) {
+    return Match_StateGet()->count.humans > 0 ? G_PlayerFlowProfiles() : G_MenuOpenCharacterSelect();
+}
+
 /**
  * Handles an action of Screen 1. A number leads to Screen 2 with as many humans as before, and back leads to the page that asked.
  * @param action The solved action.
@@ -155,7 +163,7 @@ static int start_quickmatch(void) {
 }
 
 /**
- * Leads Create Match on to Player Select, or to its arena for bots alone.
+ * Leads Create Match on to its map page.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
 static int begin_match(void) {

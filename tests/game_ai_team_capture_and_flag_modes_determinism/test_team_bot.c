@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Teams and bots: the team wheel, the leading team, the team score limit, whom a bot may attack,
+/* Teams and bots: the leading team, the team score limit, whom a bot may attack,
  * how its goal moves with the mode and a clean next match. No unit balances the teams: each player
  * takes the team they choose. */
 #include "test_world.h"
 
-extern void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unused);
 extern s32 Playerai_FindHighestScoringPlayerIndex(CPlayerPool *pool);
 extern s32 Nav_CollectEnemyTargets(AiController *brain);
 extern s32 Target_UpdateTargetSelection(void *brain);
@@ -12,46 +11,8 @@ extern s32 Nav_SelectPlayerState(AiController *brain);
 extern void Nav_FollowMarkerCarrierRoute(SharedPlayer *player);
 extern void Nav_SeekUnclaimedMarker(SharedPlayer *player);
 extern void Nav_UpdateTransientJumpRoute(SharedPlayer *player);
-extern float g_frameElapsedTime;
 
 enum { STATE_FIGHT = 1, STATE_ROAM = 2, STATE_SEEK_FLAG = 9, STATE_CARRY = 10, STATE_TAG = 11 };
-
-/** Runs the wheel of a seat with its stick on a slot until the wheel is shut again. */
-static int choose_team(int seat, int slot) {
-    TeamMenu *menu = &g_w.menus[seat];
-    int frames = 0;
-    g_stick_slot = slot;
-    g_w.pads[seat].buttons = 0x8000;
-    g_frameElapsedTime = 0.5f;
-    do {
-        Cteamselect_UpdateTeamWheel(menu, &g_w.players[seat], NULL);
-        Test_Check(++frames < 100, "the team wheel closes");
-    } while (menu->state != 0);
-    return frames;
-}
-
-static void check_team_wheel(void) {
-    static const uint32_t cues[] = {742, 740, 744, 748};
-    for (int slot = 0; slot < 4; ++slot) {
-        World_Boot(0xA5, MODE_TEAM, 1);
-        (void)choose_team(1, slot);
-        Test_Check(World_Record(1)->rank == slot, "the player joins the chosen team");
-        Test_Check(World_Last(EVENT_SOUND) == cues[slot] && World_Events(EVENT_MESSAGE) == 1,
-                   "and is told");
-        Test_Check(g_w.players[1].locked == 0 && g_w.players[1].frozen == 0, "and may move again");
-        Test_Check(World_Record(0)->rank == NO_TEAM, "no other player is moved");
-        World_ForgetEvents();
-        g_stick_slot = (slot + 1) % 4;
-        Cteamselect_UpdateTeamWheel(&g_w.menus[1], &g_w.players[1], NULL);
-        Test_Check(World_Record(1)->rank == slot && g_w.menus[1].state == 0, "a chosen team stays");
-    }
-    World_Boot(0xA5, MODE_SOLO, 1);
-    g_stick_slot = 2;
-    g_w.pads[0].buttons = 0x8000;
-    Cteamselect_UpdateTeamWheel(&g_w.menus[0], &g_w.players[0], NULL);
-    Test_Check(World_Record(0)->rank == NO_TEAM && g_w.menus[0].state == 0,
-               "a match without teams has no wheel");
-}
 
 static void check_leading_team(void) {
     World_Boot(0xA5, MODE_TEAM, 1);
@@ -211,7 +172,6 @@ static void check_next_match(void) {
 }
 
 void Test_TeamBot(void) {
-    check_team_wheel();
     check_leading_team();
     check_team_limit();
     check_targets();

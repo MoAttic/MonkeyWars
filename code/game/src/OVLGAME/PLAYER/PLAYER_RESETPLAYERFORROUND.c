@@ -202,7 +202,6 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
         ((SharedPlayer *)actor)->view = 0;
     }
     TeamSelect_ResetWeaponWheel(&((SharedPlayer *)actor)->weaponWheel);
-    TeamSelect_ResetTeamWheel(&((SharedPlayer *)actor)->teamWheel);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
     for (s32 i = 1; i < 22; i++) {
         ((SharedPlayer *)actor)->slots[i].kind = 0;

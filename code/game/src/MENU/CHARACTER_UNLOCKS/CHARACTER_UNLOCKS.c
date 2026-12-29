@@ -32,6 +32,7 @@ PreviewBay g_selectPreviewBay;
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/SCREEN_SWITCH.H"
+#include "PORT/TEAM_ASSIGN.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/FIGHTER_SOUND.H"
@@ -686,19 +687,6 @@ int Menu_SetBotLevel(s32 fighter, s32 level) {
     return MOTECH_OK;
 }
 
-int Menu_StepBotLevel(s32 fighter) {
-    const SelectionScreenPlayer *entry = choosing_entry(fighter);
-    if (entry == nullptr || !entry->leveled) {
-        return MOTECH_ERR_INVALID;
-    }
-    s32 level = entry->level;
-    do {
-        level = (level + 1) % UI_SELECT_LEVELS;
-    } while (level != entry->level && !Join_PlaysTier(kind_character(entry->kind), level));
-    /* the one level of a character stays, and so does the level the bot was set to */
-    return level == entry->level ? MOTECH_OK : Menu_SetBotLevel(fighter, level);
-}
-
 int Menu_ChoosePlayerCharacter(s32 player, s32 row) {
     SelectionScreenPlayer *entry = choosing_entry(player);
     u8 unlocked[4] = {0};
@@ -803,8 +791,33 @@ static void seat_roster(const SelectionScreenState *menu) {
     }
 }
 
-/** The map page, which follows a match of bots alone, since bots choose no weapons here. */
-static constexpr int SELECT_NEXT_MAP = 20;
+/**
+ * Tells whether the character a fighter stands on may be locked in: it is open, and the look of a pack character loads.
+ * @param entry The fighter.
+ * @return True for such a character.
+ */
+static bool may_lock(const SelectionScreenPlayer *entry) {
+    const int pack = Menu_PackNumber(entry->kind);
+    if (pack >= 0) {
+        return pack - PACK_CHARACTER_FIRST < Menu_OfferedPacks() && pack_open(pack - PACK_CHARACTER_FIRST) && Fighter_Ready(pack);
+    }
+    u8 unlocked[4] = {0};
+    character_unlock_bits(unlocked);
+    return Defs_TestBit(unlocked, Key_FindCharacterPreviewRow(entry->kind)) != 0;
+}
+
+/** Hands the teams the fighters chose to the match, or none for a match without teams. */
+static void take_teams(const SelectionScreenState *menu) {
+    uint32_t teams[COM_SEAT_MAX] = {0};
+    uint32_t people = 0, count = 0;
+    for (int i = 0; menu->teams > 0 && i < COM_SEAT_MAX; i++) {
+        if (menu->players[i].selectionState == SELECT_STATE_CONFIRMED) {
+            teams[count++] = (uint32_t)menu->players[i].team;
+            people += !menu->players[i].leveled;
+        }
+    }
+    G_TeamsTake(teams, people, count);
+}
 
 /**
  * Finds the player who chooses for a fighter or made it ready. Anybody else's own fighter answers for itself.
@@ -829,22 +842,13 @@ static s32 player_of(const SelectionScreenState *menu, s32 fighter) {
  */
 int Menu_ConfirmPlayerCharacter(s32 player) {
     SelectionScreenPlayer *entry = choosing_entry(player);
-    u8 unlocked[4] = {0};
 
     if (entry == nullptr) {
         return MOTECH_ERR_INVALID;
     }
     const int pack = Menu_PackNumber(entry->kind);
-    if (pack >= 0) {
-        if (pack - PACK_CHARACTER_FIRST >= Menu_OfferedPacks() || !pack_open(pack - PACK_CHARACTER_FIRST) ||
-            !Fighter_Ready(pack)) {
-            return MOTECH_ERR_INVALID;
-        }
-    } else {
-        character_unlock_bits(unlocked);
-        if (!Defs_TestBit(unlocked, Key_FindCharacterPreviewRow(entry->kind))) {
-            return MOTECH_ERR_INVALID;
-        }
+    if (!may_lock(entry)) {
+        return MOTECH_ERR_INVALID;
     }
     if (pack >= 0) {
         Fighter_PlaySelect(pack);
@@ -858,22 +862,24 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     SelectionScreenState *menu = g_characterSelectionMenu;
     SelectCrew_Confirmed(&menu->crew, player_of(menu, player), player);
     entry->selectionState = SELECT_STATE_CONFIRMED;
+    entry->step = SELECT_STEP_DONE;
     entry->tintFramesLeft = 1;
     Preview_SetPreviewTransformUpdate(&entry->model, 0);
     if (Menu_CountPendingCharacterSelections() != 0) {
         Menu_AssignPicks();
         return MOTECH_OK;
     }
-    seat_roster(g_characterSelectionMenu);
+    seat_roster(menu);
+    take_teams(menu);
     if (g_gameSettings.controllerMode == SELECT_MODE_ONE_PLAYER_TRIAL) {
         (void)Selection_DestroyCharacterSelectionMenu();
         G_ScreenSwitch(SELECT_NEXT_TRIAL_CATALOG);
         return MOTECH_OK;
     }
-    if (menu->players[0].leveled) { /* the people come first, so there are none */
+    if (menu->players[0].leveled) { /* the people come first, so there are none, and bots choose no weapons */
         (void)Selection_DestroyCharacterSelectionMenu();
-        G_ScreenSwitch(SELECT_NEXT_MAP);
-        return MOTECH_OK;
+        const int closed = UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
+        return closed != MOTECH_OK ? closed : G_MenuOpenMatchOptions();
     }
     const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
     const int status = run ? TrialsFlow_Begin() : Equip_BeginSelection();
@@ -921,9 +927,55 @@ int Menu_ReopenPlayerCharacter(s32 player) {
         menu->players[player].selectionState != SELECT_STATE_CONFIRMED) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    menu->players[player].selectionState = SELECT_STATE_CHOOSING;
-    menu->players[player].choice = 0;
+    SelectionScreenPlayer *entry = &menu->players[player];
+    entry->selectionState = SELECT_STATE_CHOOSING;
+    entry->step = SelectStep_Before(SELECT_STEP_DONE, entry->leveled, menu->teams > 0);
+    entry->choice = 0;
     Preview_SetPreviewTransformUpdate(&menu->players[player].model, 1);
+    return MOTECH_OK;
+}
+
+int Menu_AcceptStep(s32 fighter) {
+    SelectionScreenPlayer *entry = choosing_entry(fighter);
+    if (entry == nullptr || !may_lock(entry)) {
+        return MOTECH_ERR_INVALID;
+    }
+    const SelectionScreenState *menu = g_characterSelectionMenu;
+    const SelectStep next = SelectStep_After(entry->step, entry->leveled, menu->teams > 0);
+    if (next == SELECT_STEP_DONE) {
+        return Menu_ConfirmPlayerCharacter(fighter);
+    }
+    entry->step = next;
+    return MOTECH_OK;
+}
+
+int Menu_StepBack(s32 fighter) {
+    SelectionScreenPlayer *entry = choosing_entry(fighter);
+    if (entry == nullptr || entry->step == SELECT_STEP_FIGHTER) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    entry->step = SelectStep_Before(entry->step, entry->leveled, true);
+    return MOTECH_OK;
+}
+
+SelectStep Menu_FighterStep(s32 fighter) {
+    const SelectionScreenPlayer *entry = choosing_entry(fighter);
+    return entry != nullptr ? entry->step : SELECT_STEP_DONE;
+}
+
+void Menu_ReturnToGrid(s32 fighter) {
+    SelectionScreenPlayer *entry = choosing_entry(fighter);
+    if (entry != nullptr) {
+        entry->step = SELECT_STEP_FIGHTER;
+    }
+}
+
+int Menu_SetFighterTeam(s32 fighter, s32 team) {
+    SelectionScreenPlayer *entry = choosing_entry(fighter);
+    if (entry == nullptr || entry->step != SELECT_STEP_TEAM || team < 0 || team >= ((SelectionScreenState *)g_characterSelectionMenu)->teams) {
+        return MOTECH_ERR_INVALID;
+    }
+    entry->team = team;
     return MOTECH_OK;
 }
 

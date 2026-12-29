@@ -459,13 +459,6 @@ void wrap_TeamSelect_DrawWeaponWheelSprites(void *menu, void *view, void *player
     (void)player;
 }
 
-void wrap_TeamSelect_DrawTeamWheelSprites(void *menu, void *view, void *player) __asm__(
-    "__wrap_TeamSelect_DrawTeamWheelSprites");
-void wrap_TeamSelect_DrawTeamWheelSprites(void *menu, void *view, void *player) {
-    (void)menu;
-    (void)view;
-    (void)player;
-}
 
 void wrap_ItemMenu_DrawEntries(void *menu, void *player) __asm__("__wrap_ItemMenu_DrawEntries");
 void wrap_ItemMenu_DrawEntries(void *menu, void *player) {

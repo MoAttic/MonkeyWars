@@ -19,7 +19,7 @@ foreach(seam Sys_Engine motech_engine_cvars Pack_ArenaByLevel Scene_LevelsVfs Le
         Nav_UpdateComputerPlayerStatus Portal_UpdateActorCurrentNode InstHdr_GetActorMotionState
         InstHdr_FindActorModelEntry Scene_UpdateMovementTriggers G_LevelThingsKill G_EffectMix G_SoundAt
         Player_UpdatePlayerEffectLights Playerai_UpdateModelBlend TeamSelect_UpdateDraftPanel
-        Cteamselect_UpdateTeamWheel ItemMenu_UpdateToggleMenu ContPad_PlaceController Scene_ChangeInstanceModel
+        ItemMenu_UpdateToggleMenu ContPad_PlaceController Scene_ChangeInstanceModel
         Gobjinst_UpdateActorGroundRotation Gobjinst_UpdateActorRootDisplacement Gobjinst_RequestAnimationKind
         Gobjinst_ChooseAnimationVariant Actor_ApplySupportingPlatformMotion Unicol_MoveActorWithCollision
         use_hd_weapon_models use_hd_actor_weapon_models)

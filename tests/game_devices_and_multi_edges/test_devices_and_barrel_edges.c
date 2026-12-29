@@ -27,11 +27,7 @@
 extern void Barrel_ApplyClampedTurn(void *actor, void *state, f32 turnLimit, f32 desiredTurn);
 extern f32 Barrel_GetSignedAngleToPoint(void *actor, CVector3 point);
 extern s32 Barrel_GetImpactSlot(void *actor);
-extern s32 Cteamselect_GetFourWayStickSlot(void *player);
 extern s32 TeamSelect_GetEightWayStickSlot(SharedPlayer *player);
-extern void Cteamselect_InitTeamChoices(TeamMenu *menu);
-extern s32 Cteamselect_TryConfirmTeamChoice(TeamMenu *menu, SharedPlayer *player);
-extern void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unused);
 extern void AI_DynTurretGetTargetInfo(SharedPlayer *player, Dest *rider, CTargetInfo *result);
 extern void Turret_Move(LevelActor *owner, Dest *rider, s32 mode, SharedPlayer *target);
 extern int Turret_Anim_ACTIVATE(LevelActor *owner, Dest *behavior);
@@ -144,12 +140,12 @@ static void check_impact_slot(void)
 
 static void check_stick_slots(void)
 {
-    static const struct { s8 x, y; s32 four, eight; } sticks[] = {
-        {0, 0, -1, -1},        {59, 0, -1, -1},      {0, -59, -1, -1},     {60, 0, 1, 2},
-        {-60, 0, 3, 6},        {0, 60, 0, 0},        {0, -60, 2, 4},       {127, 0, 1, 2},
-        {-128, 0, 3, 6},       {0, 127, 0, 0},       {0, -128, 2, 4},      {127, 127, -1, 1},
-        {127, -128, -1, 3},    {-128, -128, -1, 5},  {-128, 127, -1, 7},   {100, 55, -1, 1},
-        {100, 54, 1, 2},       {54, 100, 0, 0},      {-100, -54, 3, 6},    {54, -100, 2, 4},
+    static const struct { s8 x, y; s32 eight; } sticks[] = {
+        {0, 0, -1},        {59, 0, -1},      {0, -59, -1},     {60, 0, 2},
+        {-60, 0, 6},        {0, 60, 0},        {0, -60, 4},       {127, 0, 2},
+        {-128, 0, 6},       {0, 127, 0},       {0, -128, 4},      {127, 127, 1},
+        {127, -128, 3},    {-128, -128, 5},  {-128, 127, 7},   {100, 55, 1},
+        {100, 54, 2},       {54, 100, 0},      {-100, -54, 6},    {54, -100, 4},
     };
     static SharedPlayer player;
     static ControllerProfile controller;
@@ -159,55 +155,8 @@ static void check_stick_slots(void)
     for (size_t i = 0; i < sizeof sticks / sizeof sticks[0]; i++) {
         controller.previousStickX = sticks[i].x;
         controller.previousStickY = sticks[i].y;
-        Test_Check(Cteamselect_GetFourWayStickSlot(&player) == sticks[i].four, "the four way slot of the stick");
         Test_Check(TeamSelect_GetEightWayStickSlot(&player) == sticks[i].eight, "the eight way slot of the stick");
     }
-}
-
-static void check_team_wheel(void)
-{
-    static SharedPlayer player;
-    static ControllerProfile controller;
-    static Shared_PlayerSettingsRecord record;
-    TeamMenu menu;
-
-    memset(&player, 0, sizeof player);
-    memset(&controller, 0, sizeof controller);
-    memset(&record, 0, sizeof record);
-    memset(&menu, 0x7F, sizeof menu);
-    player.controller = &controller;
-    player.record = &record;
-
-    Cteamselect_InitTeamChoices(&menu);
-    Test_Check(menu.cursor == -1, "a new wheel has no cursor");
-    for (s32 i = 0; i < 4; i++)
-        Test_Check(menu.slots[i].team == i && menu.slots[i].enabled == 1, "each of the four slots offers its team");
-
-    record.rank = 0xFF;
-    controller.buttons = 0x8000;
-    Test_Check(Cteamselect_TryConfirmTeamChoice(&menu, &player) == 0, "no team cannot be confirmed");
-    record.rank = 3;
-    controller.buttons = 0x7FFF;
-    Test_Check(Cteamselect_TryConfirmTeamChoice(&menu, &player) == 0, "a team needs the accept button");
-    controller.buttons = 0x8000;
-    menu.cursor = 2;
-    Test_Check(Cteamselect_TryConfirmTeamChoice(&menu, &player) == 1 && menu.cursor == -1, "the last team confirms");
-
-    memset(&g_gameSession, 0, sizeof g_gameSession);
-    memset(&g_gameSettings, 0, sizeof g_gameSettings);
-    controller.buttons = 0;
-    menu.state = 1;
-    menu.open = 0.9f;
-    menu.hover = -1;
-    g_frameElapsedTime = 100.0f;
-    Cteamselect_UpdateTeamWheel(&menu, &player, nullptr);
-    Test_Check(menu.state == 2 && menu.open == 1.0f, "a long frame opens the wheel no further than one");
-    Test_Check(player.locked == 1 && player.frozen == 1, "an open wheel holds its player");
-    Cteamselect_UpdateTeamWheel(&menu, &player, nullptr);
-    Test_Check(menu.state == 2, "the wheel stays open without a confirm");
-    menu.state = 3;
-    Cteamselect_UpdateTeamWheel(&menu, &player, nullptr);
-    Test_Check(menu.state == 0 && menu.open == 0.0f, "a long frame closes the wheel no further than zero");
 }
 
 static void place(SharedPlayer *other, Shared_PlayerSettingsRecord *record, f32 x, u8 team)
@@ -472,7 +421,6 @@ int main(void)
     check_signed_angle();
     check_impact_slot();
     check_stick_slots();
-    check_team_wheel();
     check_turret_targets();
     check_turret_segment();
     check_damage();

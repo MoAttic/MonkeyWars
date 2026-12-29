@@ -162,14 +162,12 @@ extern int g_profileRank0LocalizedTitles[];
 extern const f32 g_playerImpactHorizontalDamping;
 
 
-extern void *g_team1SelectedNotice;
 
 extern void *g_matchResult5002UnplayedTextDe;
 
 
 extern char g_sceneUnpackRequestSpare[];
 
-extern f32 g_teamWheelScalePoolPrefix[2];
 
 
 extern int g_profileRank8LocalizedTitles[];
@@ -510,7 +508,6 @@ extern int g_profileRank13LocalizedTitles[];
 extern f32 g_ribbonNodeTransformDecayConstants[];
 
 
-extern void *g_team0SelectedNotice;
 
 
 extern char g_playerFloatMovementParameters;
@@ -823,7 +820,6 @@ extern char g_worldSnapshotNoteData;
 extern void *g_matchResult5024TextDe;
 
 
-extern void *g_team2SelectedNotice;
 
 
 extern s32 g_textBatchCount;
@@ -838,7 +834,6 @@ extern int g_profileRank7LocalizedTitles[];
 extern CharacterScreenCell g_characterSelectionMenuOptionCells[][9];
 
 
-extern void *g_team3SelectedNotice;
 
 
 extern s32 g_playerSettingsSecondChoiceText[];

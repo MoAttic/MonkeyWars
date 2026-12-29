@@ -53,7 +53,7 @@ static const struct {
     {5, G_MenuPlayersAction}, {20003, G_MenuPlayersAction}, {20013, G_MenuPlayersAction},
     {20022, G_MenuPlayersAction}, {20023, G_MenuPlayersAction}, {20024, G_MenuPlayersAction},
     {7, G_MenuSelectAction}, {8, G_MenuSelectAction}, {12, G_MenuSelectAction},
-    {20, G_MenuMatchAction}, {21, G_MenuMatchAction}, {20018, G_MenuMatchAction}, {20043, G_MenuMatchAction},
+    {20, G_MenuMatchAction}, {21, G_MenuMatchAction}, {20018, G_MenuMatchAction},
     {20048, G_MenuMatchAction},
     {HEADCOUNT_SCREEN_TOTAL, G_MenuPlayerFlowAction}, {HEADCOUNT_SCREEN_SPLIT, G_MenuPlayerFlowAction},
     {10, G_MenuTrialsAction}, {15, G_MenuTrialsAction}, {16, G_MenuTrialsAction}, {20020, G_MenuTrialsAction},

@@ -140,7 +140,6 @@ void *Pools_RecycleModel(void *state)
     return &s_view;
 }
 void TeamSelect_ResetWeaponWheel(void *menu) { (void)menu; }
-void TeamSelect_ResetTeamWheel(void *menu) { (void)menu; }
 int Player_GetLevelProgress(void *profile, s32 character)
 {
     (void)profile;

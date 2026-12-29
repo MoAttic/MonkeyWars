@@ -49,6 +49,27 @@ const Pack_Arena *Setup_PackArena(int index) {
 }
 
 /**
+ * Finds a mode that plays on every map with places to start from. One that takes teams follows itself a second time with them.
+ * @param place Its place among them, from 0.
+ * @return The mode, with no title past the last one.
+ */
+static MatchKind setup_extra(int place) {
+    const MoTechGameModes *modes = Modes_All();
+    for (uint32_t i = 0; i < modes->count; i++) {
+        const MoTechGameModeDef *mode = modes->defs[i];
+        const int ways = (mode->traits & MOTECH_GAME_TRAIT_TEAMS) != 0 ? 2 : 1;
+        if (!Modes_PlaysAnywhere(mode)) {
+            continue;
+        }
+        if (place < ways) {
+            return (MatchKind){MODES_KIND_FIRST + (int)i, mode->title, place == 1};
+        }
+        place -= ways;
+    }
+    return (MatchKind){0};
+}
+
+/**
  * Lists the modes of the pack arena the state names: those of the cartridge that the arena lists, then every mode that needs
  * nothing but places to start from. An arena of the cartridge has no such list, since its column is its mode.
  * @param match Shared setup state.
@@ -56,19 +77,17 @@ const Pack_Arena *Setup_PackArena(int index) {
 static void setup_load_kinds(MatchState *match) {
     static const Pack_Mode order[] = {PACK_MODE_FRAG, PACK_MODE_TEAM, PACK_MODE_TAG, PACK_MODE_FLAG};
     const Pack_Arena *arena = match->category == MATCH_CATEGORY_PACK ? Setup_PackArena(match->selection - 1) : nullptr;
-    const MoTechGameModes *modes = Modes_All();
 
     match->kind_count = 0;
     match->kind_chosen = 0;
     for (size_t i = 0; arena && i < sizeof order / sizeof order[0]; i++) {
         if (Pack_ArenaPlays(arena, order[i])) {
-            match->kind[match->kind_count++] = (MatchKind){(int)order[i], ModeTypeTitle((int)order[i])};
+            const bool sides = order[i] == PACK_MODE_TEAM || order[i] == PACK_MODE_FLAG;
+            match->kind[match->kind_count++] = (MatchKind){(int)order[i], ModeTypeTitle((int)order[i]), sides};
         }
     }
-    for (uint32_t i = 0; arena && i < modes->count; i++) {
-        if (Modes_PlaysAnywhere(modes->defs[i])) {
-            match->kind[match->kind_count++] = (MatchKind){MODES_KIND_FIRST + (int)i, modes->defs[i]->title};
-        }
+    for (int place = 0; arena && setup_extra(place).title; place++) {
+        match->kind[match->kind_count++] = setup_extra(place);
     }
 }
 
@@ -228,21 +247,6 @@ int Setup_Choose(int row) {
 }
 
 /**
- * Finds a mode that plays on every map with places to start from.
- * @param place Its place among them, from 0.
- * @return The mode, with no title past the last one.
- */
-static MatchKind setup_extra(int place) {
-    const MoTechGameModes *modes = Modes_All();
-    for (uint32_t i = 0; i < modes->count; i++) {
-        if (Modes_PlaysAnywhere(modes->defs[i]) && place-- == 0) {
-            return (MatchKind){MODES_KIND_FIRST + (int)i, modes->defs[i]->title};
-        }
-    }
-    return (MatchKind){0};
-}
-
-/**
  * Sets the match to a mode of the map page: the four heads, the modes past them and the pack arenas, in the order the page turns
  * through. The map the mode was left on stands again.
  * @param match Shared setup state.
@@ -263,7 +267,8 @@ int Setup_TurnMode(int delta) {
     MatchState *match = Match_StateGet();
     int extras = 0, place = match->category;
     while (setup_extra(extras).title) {
-        if (match->extra.title && setup_extra(extras).type == match->extra.type) {
+        const MatchKind extra = setup_extra(extras);
+        if (match->extra.title && extra.type == match->extra.type && extra.sides == match->extra.sides) {
             place = MATCH_CATEGORY_COUNT + extras;
         }
         extras++;

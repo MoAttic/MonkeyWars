@@ -13,7 +13,6 @@ typedef struct SceneActor SceneActor;
 typedef struct ControllerProfile ControllerProfile;
 typedef struct GameplayCamera GameplayCamera;
 typedef struct WeightedTable WeightedTable;
-typedef struct TeamMenu TeamMenu;
 typedef struct CBarrel_t CBarrel;
 typedef struct CCameraText_t CCameraText;
 
@@ -44,7 +43,6 @@ extern s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id);
 extern int Pickup_HandleItemUpdate(void);
 extern s32 Pickup_ToggleEffectAndFlash(SharedPlayer *actorView);
 extern void *Pools_RecycleModel(void *state);
-extern void TeamSelect_ResetTeamWheel(TeamMenu *menu);
 extern void TeamSelect_ResetWeaponWheel(CBarrel *menu);
 extern void Weaponai_ApplyWeaponSwitch(void *part, void *body);
 #endif

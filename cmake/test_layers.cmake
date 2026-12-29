@@ -150,7 +150,7 @@ rage_test_layer_runs("slice;sanitize" tests/game_frontend_menus_saves_and_profil
 rage_test_layer_runs("slice;sanitize" tests/ui_console_keycaps_and_binding_determinism ui_determinism_rates)
 # 6250 loadouts for each fighter of a match, so that the shares of all weapons can be judged.
 rage_test_layer("slice;sanitize" code/client/tests client_test_quick_match)
-# The mixer at every rate and size of a device.
+# A quarter of a second of sound at 48 kHz, mixed at four tick rates in three block sizes.
 rage_test_layer("slice;sanitize" tests/audio_midi_reverb_and_dsp_determinism audio_determinism_matrix_device)
 # Every new key label copies the whole sheet of caps: 390 MB of fresh pages, over 100 ms of CPU where a page fault is dear.
 rage_test_layer("slice;sanitize" code/ui/tests ui_test_steel_caps)

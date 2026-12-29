@@ -99,10 +99,18 @@ int G_PlayerFlowProfiles(void) {
     return G_MenuOpenPlayerSelect(count.humans, match ? 0 : s_slot);
 }
 
+/**
+ * Opens the page before Player Select again: the map page of Create Match, or Screen 2 of a Trial.
+ * @return MOTECH_OK or the refusal of the page.
+ */
 int G_PlayerFlowBeforeProfiles(void) {
     return mode_in_force() == PLAYER_FLOW_MATCH ? UI_ScreenOpen(MATCH_SCREEN_SCENARIO) : G_PlayerFlowSplit();
 }
 
+/**
+ * Leads Create Match on from its map page: to Player Select, or for bots alone, who have no profile, to character select.
+ * @return MOTECH_OK or the refusal of the page.
+ */
 int G_PlayerFlowFighters(void) {
     return Match_StateGet()->count.humans > 0 ? G_PlayerFlowProfiles() : G_MenuOpenCharacterSelect();
 }

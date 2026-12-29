@@ -1043,6 +1043,10 @@ static void check_catacombs(void) {
     Test_Check(G_MenuOpenCharacterSelect() == MOTECH_OK && shown(UI_SELECT_OWNER_CHARACTER)->seat[0].cell == UI_SELECT_ROSTER &&
                    !s_select.pack_shut(0) && !s_select.pack_hidden(0),
                "the page starts on the first fighter of the pack");
+    Pack_Character *const body = (Pack_Character *)Pack_CastAt(0); /* the cast is a stand in that may change */
+    body->boss = true;
+    Test_Check(Menu_PackShow(0) == TRIALS_SHOW_HIDDEN, "a body for bosses alone is on no page, not even faded");
+    body->boss = false;
     for (int row = 0; row < UI_SELECT_ROSTER; row++) {
         Test_Check(!s_select.open[row], "no fighter of the cartridge is open");
     }

@@ -47,13 +47,13 @@ static int add(const TrialsCampaign *campaign) {
 }
 
 /**
- * Tells whether a pack has a character that loaded.
+ * Tells whether a pack has a character that loaded and that is no body for bosses alone.
  * @param pack The pack.
  * @return True for at least one.
  */
 static bool has_fighter(const Pack_Additive *pack) {
     for (size_t i = 0; i < pack->character_count; i++) {
-        if (!pack->characters[i].hidden) {
+        if (Pack_CharacterOffered(&pack->characters[i])) {
             return true;
         }
     }

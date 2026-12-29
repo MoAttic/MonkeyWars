@@ -562,8 +562,8 @@ int Menu_OfferedPacks(void) {
 
 TrialsShow Menu_PackShow(int place) {
     const Pack_Character *character = Pack_CastAt((size_t)place);
-    if (character == nullptr || character->hidden) {
-        return TRIALS_SHOW_HIDDEN; /* it did not load */
+    if (character == nullptr || !Pack_CharacterOffered(character)) {
+        return TRIALS_SHOW_HIDDEN; /* it did not load, or it is a body for bosses alone */
     }
     return TrialsRoster_Show(roster_in_force(), UI_SelectStateGet()->trial.campaign.pack, character->pack,
                              Pack_CastOpen((size_t)place));

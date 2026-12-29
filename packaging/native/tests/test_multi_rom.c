@@ -159,11 +159,11 @@ static void tell(float fraction, const char *stage, void *ctx)
     Told *told = ctx;
     Test_Check(fraction >= told->last && fraction <= 1.0f, "the progress of the inbox only grows");
     told->last = fraction;
-    const bool lighting = !strncmp(stage, "Lighting level ", strlen("Lighting level "));
+    const bool lighting = !strncmp(stage, "Building index  ", strlen("Building index  "));
     told->lights += lighting && !told->lighting;
     told->lighting = lighting;
-    told->checksums += !strcmp(stage, "Validating checksums");
-    told->installed += !strncmp(stage, "Installed ", strlen("Installed "));
+    told->checksums += !strcmp(stage, "Checking checksums  (0 / 1)");
+    told->installed += !strncmp(stage, "Checking ", strlen("Checking ")) && strstr(stage, ".pk3  (") != nullptr;
 }
 
 static void run_inbox(const char *user, size_t installed, size_t current, Told *told)

@@ -79,13 +79,13 @@ static void test_registration(void) {
     }
     assert(find(TITLE_OWNER_MAIN)->layer == UI_LAYER_MENU);
     UI_ScreensCovers();
-    static const int covers[] = {COVER_OWNER_MATCH, COVER_OWNER_RESULTS, COVER_OWNER_BOOT};
+    static const int covers[] = {COVER_OWNER_MATCH, COVER_OWNER_RESULTS};
     assert(def_count == (int)(sizeof owners / sizeof owners[0] + sizeof covers / sizeof covers[0]));
     for (size_t i = 0; i < sizeof covers / sizeof covers[0]; ++i) {
         /* a cover stands above every other screen and lets it show through */
         assert(find(covers[i])->layer == UI_LAYER_COVER && find(covers[i])->backdrop == UI_BACKDROP_CLEAR);
     }
-    puts("ok: six title screens and three covers register once each");
+    puts("ok: six title screens and two covers register once each");
 }
 
 static void test_descriptors(void) {

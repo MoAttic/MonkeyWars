@@ -17,6 +17,7 @@
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "../../renderer/r_text_shadow.h"
 #include "../../sys/sys_boot_bar.h"
+#include "../../sys/sys_extract_paint.h"
 #include "../ui_assets.h"
 #include "../ui_boot.h"
 #include "../ui_boot_notice.h"
@@ -263,39 +264,56 @@ static void check_bar_inputs(const UI_Assets *assets)
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "a hidden bar draws nothing");
 }
 
-/* The quads of the held screen: the black, the track, the fill, then each line and its shadow. */
-static int hold_quads(const char *rom)
+static void silent_whoosh(void *user)
 {
-    char lines[256];
-    Test_Text(lines, sizeof lines,
-                   "VERIFYINGROMPACKSCOMPLETE EXTRACTING%sCOMPLETE LOADINGGAMEASSETSCOMPLETE PREPARINGSHADERSCOMPLETE READY PRESSANYBUTTON 100%%",
-                   rom);
-    int glyphs = 0;
-    for (const char *c = lines; *c; ++c)
-        glyphs += *c != ' ';
-    return OVERLAY_HEAD + 2 * glyphs;
+    (void)user;
+}
+
+/* A boot font of solid cells, and a screen that has extracted one ROM and asks for the press. */
+static void extraction(MoTechExtractScreen *screen, SysBootFont *font)
+{
+    static uint8_t rgba[16 * 6 * 6 * 10 * 4];
+    uint8_t widths[SYS_BOOT_FONT_COUNT];
+    memset(rgba, 255, sizeof rgba);
+    memset(widths, CELL_W, sizeof widths);
+    Test_Check(sys_boot_font_init(font, rgba, 16 * 6, 6 * 10, 1, widths, 0), "a font for the screen");
+    const MoTechExtractTheme theme = sys_extract_theme();
+    const MoTechExtractSummary summary = {.assets = 2u, .bytes = 4096u, .seconds = 1.0};
+    Test_Check(motech_extract_screen_init(screen, (MoTechExtractSounds){silent_whoosh, nullptr}) == MOTECH_OK &&
+                   motech_extract_screen_fonts_ready(screen, &theme) == MOTECH_OK &&
+                   motech_extract_screen_advance(screen, MOTECH_EXTRACT_PAUSE_SECONDS) == MOTECH_OK &&
+                   motech_extract_screen_add_rom(screen, "NUS-NRWE-USA") == MOTECH_OK &&
+                   motech_extract_screen_complete(screen, &summary) == MOTECH_OK,
+               "a completed screen");
 }
 
 /**
- * Checks the held bar of a start that unpacked a ROM: opaque black over the target, the bar full, its percentage and the
- * press prompt, and nothing once it is dropped or the UI is taken down.
+ * Checks the held screen of a start that extracted a ROM: opaque black over the target, its lines in the given font and the
+ * wordmark, and nothing once it is dropped or the UI is taken down.
  * @param assets the assets
  */
 static void check_hold(const UI_Assets *assets)
 {
     static Recorder rec;
-    UI_BootHoldSet(true);
-    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK, "the held bar draws");
-    Test_Check(rec.quads == hold_quads("ROM"), "the black, the track, the fill, every step complete and the prompt draw");
-    const MoTechQuad *under = &rec.quad[0], *track = &rec.quad[1], *fill = &rec.quad[2];
-    Test_Check(under->dst.w == 640.0f && under->dst.h == 480.0f && under->color.a == 255, "the black is opaque");
-    Test_Check(fabsf(fill->dst.w - (track->dst.w - 2.0f * (fill->dst.x - track->dst.x))) <= 1.0f, "the bar is full");
-    UI_BootHoldSet(false);
+    static MoTechExtractScreen screen;
+    static SysBootFont font;
+    extraction(&screen, &font);
+    UI_BootExtractSet(&screen, &font);
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK, "the held screen draws");
+    const MoTechQuad *under = &rec.quad[0];
+    Test_Check(under->dst.w == 640.0f && under->dst.h == 480.0f && under->color.a == 255 && under->color.r == 0 &&
+                   !under->image,
+               "the black is opaque");
+    int text = 0, wordmark = 0;
+    for (int i = 1; i < rec.quads && i < MAX_QUADS; ++i) {
+        const MoTechImage *image = rec.quad[i].image;
+        text += image && image->rgba == font.rgba;
+        wordmark += image && image->rgba != font.rgba;
+    }
+    Test_Check(text > 0 && (rec.quads > MAX_QUADS || wordmark == 2), "lines in the font and the wordmark");
+    UI_BootExtractSet(nullptr, nullptr);
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "a dropped hold draws nothing");
-    UI_BootHoldRomSet("NUS-NRWE-USA");
-    UI_BootHoldSet(true);
-    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == hold_quads("NUS-NRWE-USA"),
-               "the held log names the ROM");
+    UI_BootExtractSet(&screen, &font);
     UI_Shutdown();
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "shutdown drops the hold");
 }
@@ -346,7 +364,7 @@ static void check_port_notice_at(const UI_Assets *assets, const TestMatrixSize *
 }
 
 /**
- * Checks the port notice: its lines at every matrix size, the held loading bar in front of it, the veil of the session fade
+ * Checks the port notice: its lines at every matrix size, the held extraction screen in front of it, the veil of the session fade
  * over it, and nothing once it or the UI is taken down.
  * @param assets the assets
  */
@@ -356,10 +374,14 @@ static void check_port_notice(const UI_Assets *assets)
     UI_BootNoticeSet(true);
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i)
         check_port_notice_at(assets, &test_matrix_sizes[i]);
-    UI_BootHoldSet(true);
-    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == hold_quads("ROM"),
-               "the held loading bar draws alone, before the notice");
-    UI_BootHoldSet(false);
+    static MoTechExtractScreen screen;
+    static SysBootFont font;
+    extraction(&screen, &font);
+    UI_BootExtractSet(&screen, &font);
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quad[0].color.a == 255 && !rec.quad[0].image &&
+                   (rec.quads > MAX_QUADS || rec.quad[rec.quads - 1].image),
+               "the held screen draws alone, before the notice");
+    UI_BootExtractSet(nullptr, nullptr);
     rec.refuse_at = 2;
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_ERR_FULL && rec.quads == 2, "a refused quad is reported");
     rec.refuse_at = 0;

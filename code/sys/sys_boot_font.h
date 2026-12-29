@@ -42,6 +42,12 @@ bool Sys_BootFontDefault(float ink_h);
  */
 const SysBootFont *Sys_BootFontNow(void);
 
+/**
+ * The built in font, which the opening extraction screen sets its font step in.
+ * @return The default font, or nullptr when none was made.
+ */
+const SysBootFont *Sys_BootFontBuiltin(void);
+
 /** Frees both fonts. */
 void Sys_BootFontRelease(void);
 

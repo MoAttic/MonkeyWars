@@ -77,20 +77,15 @@ static void check_percent(void) {
 }
 
 static void check_plan(void) {
-    for (int unpack = 0; unpack < 2; ++unpack) {
-        const SysBootPlan plan = sys_boot_plan(unpack != 0);
-        check(plan.start[SYS_BOOT_STAGE_VERIFY] == 0.0f, "the first stage starts the bar at 0");
-        check(plan.end[SYS_BOOT_STAGE_SHADERS] == 1.0f, "the last stage ends the bar at 100 percent");
-        for (int s = 0; s < SYS_BOOT_STAGE_COUNT; ++s) {
-            check(plan.end[s] >= plan.start[s], "a stage never runs backwards");
-            check(s == 0 || plan.start[s] == plan.end[s - 1], "the stages follow each other without a gap");
-        }
-        check(plan.end[SYS_BOOT_STAGE_SHADERS] - plan.start[SYS_BOOT_STAGE_SHADERS] > 0.2f,
-              "Preparing Shaders fills the end of the one bar");
-        check((plan.end[SYS_BOOT_STAGE_UNPACK] == plan.start[SYS_BOOT_STAGE_UNPACK]) == !unpack,
-              "the unpack stage is empty on a start that finds the packs installed");
+    const SysBootPlan plan = sys_boot_plan();
+    check(plan.start[SYS_BOOT_STAGE_VERIFY] == 0.0f, "the first stage starts the bar at 0");
+    check(plan.end[SYS_BOOT_STAGE_SHADERS] == 1.0f, "the last stage ends the bar at 100 percent");
+    for (int s = 0; s < SYS_BOOT_STAGE_COUNT; ++s) {
+        check(plan.end[s] > plan.start[s], "a stage runs forwards");
+        check(s == 0 || plan.start[s] == plan.end[s - 1], "the stages follow each other without a gap");
     }
-    const SysBootPlan plan = sys_boot_plan(true);
+    check(plan.end[SYS_BOOT_STAGE_SHADERS] - plan.start[SYS_BOOT_STAGE_SHADERS] > 0.2f,
+          "Preparing Shaders fills the end of the one bar");
     float last = 0.0f;
     for (int s = 0; s < SYS_BOOT_STAGE_COUNT; ++s)
         for (int i = 0; i <= 10; ++i) {
@@ -100,7 +95,6 @@ static void check_plan(void) {
         }
     check(last == 1.0f, "the bar ends full after Preparing Shaders");
     check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_SHADERS), "Preparing shaders") == 0, "the last stage is Preparing Shaders");
-    check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK), "Extracting") == 0, "the unpack stage extracts");
     check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_VERIFY), "Verifying ROM packs") == 0, "the first stage verifies the packs");
     check(strcmp(sys_boot_stage_label(SYS_BOOT_STAGE_ASSETS), "Loading game assets") == 0, "the assets stage is named");
     check(sys_boot_stage_label(SYS_BOOT_STAGE_COUNT) == nullptr, "a stage past the last has no name");
@@ -113,38 +107,34 @@ static bool line_is(const SysBootLog *log, uint32_t i, const char *name, SysBoot
 }
 
 static void check_log(void) {
-    const SysBootPlan plan = sys_boot_plan(true);
+    const SysBootPlan plan = sys_boot_plan();
     SysBootLog log;
-    sys_boot_log(&plan, 0.0f, nullptr, &log);
+    sys_boot_log(&plan, 0.0f, &log);
     check(log.count == 1 && line_is(&log, 0, "Verifying ROM packs", SYS_BOOT_STEP_RUNNING),
           "the start lists the first step alone");
-    sys_boot_log(&plan, sys_boot_fraction(&plan, SYS_BOOT_STAGE_UNPACK, 0.455f), "NUS-NRWE-USA", &log);
+    sys_boot_log(&plan, sys_boot_fraction(&plan, SYS_BOOT_STAGE_ASSETS, 0.455f), &log);
     check(log.count == 2 && line_is(&log, 0, "Verifying ROM packs", SYS_BOOT_STEP_DONE) &&
-              line_is(&log, 1, "Extracting NUS-NRWE-USA", SYS_BOOT_STEP_RUNNING),
+              line_is(&log, 1, "Loading game assets", SYS_BOOT_STEP_RUNNING),
           "a step past is done, one is running and a step to come has no line");
     check(!strcmp(sys_boot_step_state(SYS_BOOT_STEP_RUNNING), "") &&
               !strcmp(sys_boot_step_state(SYS_BOOT_STEP_DONE), "Complete") &&
               !strcmp(sys_boot_step_state(SYS_BOOT_STEP_FAILED), "Failed"),
           "only a finished step has a state");
     SysBootPlan broken = plan;
-    broken.failed[SYS_BOOT_STAGE_UNPACK] = true;
+    broken.failed[SYS_BOOT_STAGE_VERIFY] = true;
     for (int i = 0; i <= 1; ++i) {
-        const SysBootStage stage = i ? SYS_BOOT_STAGE_ASSETS : SYS_BOOT_STAGE_UNPACK;
-        sys_boot_log(&broken, sys_boot_fraction(&broken, stage, 0.5f), "NUS-NRWE-USA", &log);
-        check(line_is(&log, 0, "Verifying ROM packs", SYS_BOOT_STEP_DONE) &&
-                  line_is(&log, 1, "Extracting NUS-NRWE-USA", SYS_BOOT_STEP_FAILED),
+        const SysBootStage stage = i ? SYS_BOOT_STAGE_ASSETS : SYS_BOOT_STAGE_VERIFY;
+        sys_boot_log(&broken, sys_boot_fraction(&broken, stage, 0.5f), &log);
+        check(line_is(&log, 0, "Verifying ROM packs", SYS_BOOT_STEP_FAILED),
               "a failed step says so at once and for the rest of the start");
     }
-    sys_boot_log(&plan, 1.0f, "NUS-NRWD-NOE", &log);
+    sys_boot_log(&plan, 1.0f, &log);
     for (uint32_t i = 0; i < log.count; ++i)
         check(log.line[i].step == SYS_BOOT_STEP_DONE, "a full bar has every step done");
     sys_boot_log_add(&log, "ONE TOO MANY", SYS_BOOT_STEP_RUNNING);
-    check(log.count == SYS_BOOT_LOG_LINES && line_is(&log, 3, "Preparing shaders", SYS_BOOT_STEP_DONE),
+    check(log.count == SYS_BOOT_LOG_LINES && line_is(&log, 2, "Preparing shaders", SYS_BOOT_STEP_DONE),
           "a full log takes no more");
-    const SysBootPlan installed = sys_boot_plan(false);
-    sys_boot_log(&installed, 1.0f, nullptr, &log);
-    check(log.count == 3, "a start with installed packs has no extract line");
-    sys_boot_log(nullptr, 0.5f, nullptr, &log);
+    sys_boot_log(nullptr, 0.5f, &log);
     check(log.count == 0, "no plan has no lines");
     uint8_t done[3];
     sys_boot_color(SYS_BOOT_STEP_DONE, true, done);
@@ -212,13 +202,12 @@ static int check_size(const TestMatrixSize *size, void *user) {
     const SysBootFont *font = user;
     const uint32_t w = size->width, h = size->height;
     const SysBarRect track = sys_progress_boot_track(w, h);
-    const SysBootPlan plan = sys_boot_plan(true);
+    const SysBootPlan plan = sys_boot_plan();
     float first_top = -1.0f, column = -1.0f;
     for (int percent = 0; percent <= 100; percent += 5) {
         SysBootLog log;
-        sys_boot_log(&plan, (float)percent / 100.0f, "NUS-NRWE-USA", &log);
+        sys_boot_log(&plan, (float)percent / 100.0f, &log);
         sys_boot_log_live(&log, "Writing textures/world/0123456789abcdef_0123456789abcdef.png", (uint64_t)percent * 60u);
-        log.prompt = percent == 100 ? SYS_BOOT_HOLD_PROMPT : nullptr;
         static SysBootScene scene;
         check(sys_boot_scene(font, w, h, &log, &scene), size->label);
         check(scene.bar.track.x == track.x && scene.bar.track.width == track.width, "the bar is the boot track");
@@ -251,15 +240,10 @@ static int check_size(const TestMatrixSize *size, void *user) {
             check(scene.activity.count > 0 && scene.activity.left > (float)track.x && scene.activity.top >= foot &&
                       scene.activity.right <= (float)w - (float)track.x + 0.51f,
                   "the live text stands under the bar, set in and inside the margin");
-            check((scene.prompt.count > 0) == (percent == 100), "the prompt shows when there is one");
-            check(!scene.prompt.count || (scene.prompt.top > scene.activity.bottom && scene.prompt.bottom <= (float)h &&
-                                          absf(scene.prompt.left - (float)track.x) <= 0.01f),
-                  "the prompt stands under the live text, left aligned with the bar");
             const SysBarRect under = scene.live_patch;
             const float patch_right = (float)under.x + (float)under.width, patch_foot = (float)under.y + (float)under.height;
             check((float)under.y <= scene.percent.top && under.y <= track.y && patch_right >= scene.percent.right &&
-                      patch_right >= scene.activity.right && patch_foot >= scene.activity.bottom &&
-                      patch_foot >= scene.prompt.bottom,
+                      patch_right >= scene.activity.right && patch_foot >= scene.activity.bottom,
                   "one patch covers the texts of the bar");
             if (first_top < 0.0f)
                 first_top = scene.rows[0].name.top;

@@ -210,6 +210,10 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
                             InstExtractProgressFn cb, void *cb_ctx, char *out_pk3_path, size_t out_pk3_cap,
                             char *err, size_t capacity);
 
+/* Draws the menu font of a supported ROM in memory (inst_images_build_font), before and without its extraction. 0 ok, the
+ * caller frees *rgba; -1 failed, with errno set, also for a dump without a recipe (ENOENT). */
+int inst_assets_hud_font(const InstRom *rom, uint8_t **rgba, uint32_t *width, uint32_t *height, uint8_t widths[96]);
+
 /* Makes <user>/games/<game_id>/ragewars-light.pk3, the baked light of the levels, for the edition whose levels the game shows: the first
  * whole pack in catalog order. It keeps one that was made for that edition by the same light files. The game mounts it below every edition,
  * pack, override and mod, so any other light of a level wins. The inbox ends a run that installed a pack with it, and a start of the game

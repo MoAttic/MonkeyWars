@@ -5,9 +5,12 @@
 #include <stdint.h>
 
 #include "motech/console.h"
+#include "motech/extract_screen.h"
 #include "motech/pack.h"
 #include "motech/render.h"
 #include "ui_assets.h"
+
+struct SysBootFont;
 
 /**
  * @module The UI plugin's lifecycle: load the pictures once, draw the scene and the console every frame.
@@ -47,17 +50,12 @@ void UI_ProgressOverlaySet(bool active, float fraction, const char *stage);
 void UI_ProgressOverlayLive(const char *activity, uint64_t milliseconds);
 
 /**
- * Controls the held loading bar of a start that unpacked a ROM.
- * @behavior While active every frame draws, under the scenes, black with the boot bar at 100 percent and the press prompt.
- * @param active True to hold the bar, false to drop it.
+ * Holds the opening extraction screen of a start that extracted a ROM.
+ * @behavior While a screen is set every frame draws it under the scenes, its lines in the font, until it is dropped.
+ * @param screen The screen, borrowed. nullptr drops it.
+ * @param font The boot font of its lines, borrowed. nullptr drops it.
  */
-void UI_BootHoldSet(bool active);
-
-/**
- * Names the ROM the held log of a start says it extracted.
- * @param rom the name, nullptr or "" for none
- */
-void UI_BootHoldRomSet(const char *rom);
+void UI_BootExtractSet(const MoTechExtractScreen *screen, const struct SysBootFont *font);
 
 /**
  * Releases the menu pictures.

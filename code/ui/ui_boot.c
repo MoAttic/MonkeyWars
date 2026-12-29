@@ -13,6 +13,7 @@
 #include "renderer/r_text_shadow.h"
 #include "steel_pack.h"
 #include "sys/sys_boot_bar.h"
+#include "sys/sys_extract_paint.h"
 #include "ui_assets.h"
 #include "ui_boot_notice.h"
 #include "ui_console.h"
@@ -33,9 +34,9 @@ static struct {
     uint64_t milliseconds;
 } g_overlay;
 
-/* The held bar of a start that unpacked a ROM (ui_unpack_hold.h). */
-static bool g_hold;
-static char g_hold_rom[SYS_BOOT_TEXT_MAX + 1];
+/* The held extraction screen of a start that extracted a ROM (ui_unpack_hold.h). */
+static const MoTechExtractScreen *g_extract;
+static const SysBootFont *g_extract_font;
 
 /**
  * Copies a caption into what the boot font sets: capitals, a character outside the atlas as a question mark, cut to the
@@ -122,20 +123,15 @@ void UI_ProgressOverlayLive(const char *activity, uint64_t milliseconds)
     g_overlay.milliseconds = milliseconds;
 }
 
-void UI_BootHoldSet(bool active)
+void UI_BootExtractSet(const MoTechExtractScreen *screen, const SysBootFont *font)
 {
-    g_hold = active;
-}
-
-void UI_BootHoldRomSet(const char *rom)
-{
-    Com_Text(g_hold_rom, sizeof g_hold_rom, "%s", rom ? rom : "");
+    g_extract = font ? screen : nullptr;
+    g_extract_font = screen ? font : nullptr;
 }
 
 void UI_Shutdown(void)
 {
-    g_hold = false;
-    g_hold_rom[0] = '\0';
+    UI_BootExtractSet(nullptr, nullptr);
     UI_BootNoticeSet(false);
     g_overlay.active = false;
     g_overlay.stage[0] = '\0';
@@ -270,21 +266,53 @@ static int draw_progress_overlay(const UI_Assets *assets, const MoTechRendererAp
     }
     uint8_t white[3];
     sys_boot_color(SYS_BOOT_STEP_RUNNING, false, white);
-    const SysBootText *const texts[] = {&scene.percent, &scene.activity, &scene.prompt};
+    const SysBootText *const texts[] = {&scene.percent, &scene.activity};
     for (size_t i = 0; status == MOTECH_OK && i < sizeof texts / sizeof texts[0]; ++i)
         status = emit_boot_text(renderer, atlas, &font, texts[i], (MoTechColor){white[0], white[1], white[2], 255}, target_h);
     return status;
 }
 
-/** The held screen of a start that unpacked a ROM: every step complete, then the press prompt. */
-static int draw_hold(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w, float target_h)
+/** The color of the screen as the renderer takes it. */
+static MoTechColor extract_color(MoTechExtractColor color)
 {
-    const SysBootPlan plan = sys_boot_plan(true);
-    SysBootLog log;
-    sys_boot_log(&plan, 1.0f, g_hold_rom, &log);
-    sys_boot_log_live(&log, SYS_BOOT_READY, 0);
-    log.prompt = SYS_BOOT_HOLD_PROMPT;
-    return draw_progress_overlay(assets, renderer, target_w, target_h, 255, &log);
+    return (MoTechColor){(uint8_t)(color.r * 255.0f + 0.5f), (uint8_t)(color.g * 255.0f + 0.5f),
+                         (uint8_t)(color.b * 255.0f + 0.5f), (uint8_t)(color.a * 255.0f + 0.5f)};
+}
+
+/**
+ * Draws the held extraction screen: the rectangles of sys_extract_paint.h.
+ * @param renderer the renderer
+ * @param target_w the target width, checked by the caller
+ * @param target_h the target height, checked by the caller
+ * @return MOTECH_OK or the status the screen or the renderer refused with
+ */
+static int draw_extract(const MoTechRendererApi *renderer, float target_w, float target_h)
+{
+    static MoTechExtractFrame frame;
+    static SysExtractPaint paint;
+    static uint8_t wordmark[4u * SYS_EXTRACT_WORDMARK_MAX_W * SYS_EXTRACT_WORDMARK_MAX_H];
+    static MoTechImage atlas, mark;
+    int status = motech_extract_screen_frame(g_extract, target_w, target_h, &frame);
+    if (status != MOTECH_OK)
+        return status;
+    uint32_t wide = 0, high = 0;
+    sys_extract_wordmark_size(&frame, &wide, &high);
+    if (mark.width != wide) {
+        sys_extract_wordmark_draw(wordmark, wide, high);
+        mark = (MoTechImage){.width = wide, .height = high, .rgba = wordmark};
+    }
+    atlas = (MoTechImage){.width = g_extract_font->width, .height = g_extract_font->height, .rgba = g_extract_font->rgba};
+    sys_extract_paint(&frame, g_extract_font, (uint32_t)target_w, (uint32_t)target_h, &paint);
+    for (uint32_t i = 0; status == MOTECH_OK && i < paint.count; ++i) {
+        const SysExtractQuad *q = &paint.quad[i];
+        const MoTechImage *image = q->skin == SYS_EXTRACT_TEXT ? &atlas : q->skin == SYS_EXTRACT_WORDMARK ? &mark : nullptr;
+        MoTechQuad quad = {.dst = {q->x, q->y, q->w, q->h}, .image = image, .color = extract_color(q->color)};
+        if (image)
+            quad.src = (MoTechRect){q->u0 * (float)image->width, q->v0 * (float)image->height,
+                                    (q->u1 - q->u0) * (float)image->width, (q->v1 - q->v0) * (float)image->height};
+        status = renderer->draw_quad(renderer->self, &quad);
+    }
+    return status;
 }
 
 /** The bar over the menus: one line naming the work, and its live text under the bar. */
@@ -379,10 +407,10 @@ int UI_FrameEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, con
 {
     if (!frame_side(target_w) || !frame_side(target_h))
         return MOTECH_ERR_INVALID;
-    /* The held bar lies under the scenes, so the whoosh sweep passes over it. The port notice follows it. */
+    /* The held extraction screen lies under the scenes. The port notice follows it. */
     int status = MOTECH_OK;
-    if (g_hold)
-        status = draw_hold(assets, renderer, target_w, target_h);
+    if (g_extract)
+        status = draw_extract(renderer, target_w, target_h);
     else if (UI_BootNoticeShown())
         status = draw_port_notice(assets, renderer, target_w, target_h);
     if (status == MOTECH_OK)

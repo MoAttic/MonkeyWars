@@ -213,6 +213,10 @@ bool Sys_BootFontDefault(float ink_h) {
     return true;
 }
 
+const SysBootFont *Sys_BootFontBuiltin(void) {
+    return default_ready ? &default_font : nullptr;
+}
+
 const SysBootFont *Sys_BootFontNow(void) {
     if (boot_ready)
         return &boot_font;

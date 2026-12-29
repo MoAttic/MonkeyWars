@@ -18,6 +18,7 @@
 #include "sys_prewarm_budget.h"
 #include "sys_prewarm_pace.h"
 #include "sys_boot_bar.h"
+#include "sys_extract_paint.h"
 #include "sys_video_policy.h"
 #include <fenv.h>
 #include <math.h>
@@ -70,7 +71,11 @@ static bool startup_ended;
 /* The steps of the start and its ROM. With none set the whole bar is the shader prewarm. */
 static const SysBootPlan whole_bar_prewarm = {.end = {[SYS_BOOT_STAGE_SHADERS] = 1.0f}};
 static SysBootPlan boot_plan = {.end = {[SYS_BOOT_STAGE_SHADERS] = 1.0f}};
-static char boot_rom[SYS_BOOT_TEXT_MAX + 1];
+/* The opening extraction screen of a start that reads a ROM, which the prewarm draws in place of the bar. */
+static MoTechExtractScreen *boot_extract;
+static const SysBootFont *boot_extract_font;
+/* The part of the screen's bar that the reading of the ROM fills; the shader prewarm fills the rest. */
+static constexpr float EXTRACT_PREWARM_FROM = SYS_EXTRACT_PREWARM_FROM;
 static bool hold_windowed;
 
 void Sys_VideoSetStartupTask(Sys_StartupTaskFn fn, void *ctx) {
@@ -82,9 +87,13 @@ void Sys_VideoSetStartupTask(Sys_StartupTaskFn fn, void *ctx) {
 
 bool Sys_VideoStartupEnded(void) { return startup_ended; }
 
-void Sys_VideoSetBootSteps(const SysBootPlan *plan, const char *rom) {
+void Sys_VideoSetBootSteps(const SysBootPlan *plan) {
     boot_plan = plan ? *plan : whole_bar_prewarm;
-    Com_Text(boot_rom, sizeof boot_rom, "%s", rom ? rom : "");
+}
+
+void Sys_VideoSetBootExtract(MoTechExtractScreen *screen, const SysBootFont *font) {
+    boot_extract = screen;
+    boot_extract_font = font;
 }
 
 void Sys_VideoHoldWindowed(void) { hold_windowed = true; }
@@ -815,6 +824,9 @@ static void prewarm_quad(R_Vertex out[4], SysBarRect rect, uint32_t w, uint32_t 
 static const SysBootFont *boot_font;
 static const SysBootFont *boot_font_uploaded;
 static R_Texture boot_texture;
+/* The atlas and the wordmark of the extraction screen that the device holds. */
+static const uint8_t *extract_uploaded_font;
+static uint32_t extract_uploaded_wide;
 
 void Sys_VideoSetBootFont(const SysBootFont *font) {
     boot_font = font;
@@ -840,6 +852,7 @@ static bool boot_font_upload(void) {
     if (!Sys_SetRenderResources(&resources))
         return false;
     boot_font_uploaded = boot_font;
+    extract_uploaded_font = nullptr; /* the device holds the bar's atlas now */
     return true;
 }
 
@@ -900,7 +913,7 @@ static void boot_glyph_quad(R_Vertex out[4], const SysBootGlyph *glyph, float dx
  */
 static bool boot_submit_text(R_CommandList *commands, const SysBootText *text, const uint8_t rgb[3], unsigned slot,
                              uint32_t w, uint32_t h) {
-    enum { kGlyphs = 2 * SYS_BOOT_TEXT_MAX, kSlots = 2 * SYS_BOOT_LOG_LINES + 3 };
+    enum { kGlyphs = 2 * SYS_BOOT_TEXT_MAX, kSlots = 2 * SYS_BOOT_LOG_LINES + 2 };
     static R_Vertex vertices[kSlots][kGlyphs * 4];
     static uint32_t indices[kGlyphs * 6];
     static R_Batch batches[kSlots];
@@ -961,7 +974,7 @@ static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene
         sys_boot_color(SYS_BOOT_STEP_RUNNING, false, white);
         prewarm_quad(erase[SYS_BOOT_LOG_LINES], scene->live_patch, w, h, black, black);
         ok = boot_submit_quad(commands, erase[SYS_BOOT_LOG_LINES]);
-        const SysBootText *const texts[] = {&scene->percent, &scene->activity, &scene->prompt};
+        const SysBootText *const texts[] = {&scene->percent, &scene->activity};
         for (unsigned i = 0; ok && i < sizeof texts / sizeof texts[0]; ++i)
             ok = boot_submit_text(commands, texts[i], white, 2 * SYS_BOOT_LOG_LINES + i, w, h);
     }
@@ -973,6 +986,102 @@ static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene
     if (ok && scene->bar.fill.width > 0)
         ok = boot_submit_quad(commands, fill_vertices);
     return ok;
+}
+
+/* The materials of the extraction screen: flat, the font's atlas and the wordmark, all blended for the whoosh. */
+static const R_Material extract_materials[SYS_EXTRACT_SKINS] = {
+    {.texture_index = R_TEXTURE_NONE, .alpha_mode = R_ALPHA_BLEND},
+    {.texture_index = 0, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP, .filter = R_FILTER_LINEAR,
+     .alpha_mode = R_ALPHA_BLEND},
+    {.texture_index = 1, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP, .filter = R_FILTER_LINEAR,
+     .alpha_mode = R_ALPHA_BLEND},
+};
+
+/** Puts the atlas of the screen's font and its wordmark on the device, once for each pair of them. */
+static bool extract_upload(const SysBootFont *font, const MoTechExtractFrame *frame, R_Texture textures[2]) {
+    static uint8_t wordmark[4u * SYS_EXTRACT_WORDMARK_MAX_W * SYS_EXTRACT_WORDMARK_MAX_H];
+    uint32_t wide = 0, high = 0;
+    sys_extract_wordmark_size(frame, &wide, &high);
+    textures[0] = (R_Texture){.width = font->width, .height = font->height, .rgba8 = font->rgba};
+    textures[1] = (R_Texture){.width = wide, .height = high, .rgba8 = wordmark};
+    if (extract_uploaded_font == font->rgba && extract_uploaded_wide == wide)
+        return true;
+    sys_extract_wordmark_draw(wordmark, wide, high);
+    static R_Vertex triangle[3];
+    static const uint32_t triangle_indices[3] = {0, 1, 2};
+    static const R_Batch batch = {.first_index = 0, .index_count = 3, .material_index = 1, .draw_state_index = 0};
+    const R_Mesh resources = {.vertices = triangle, .vertex_count = 3, .indices = triangle_indices, .index_count = 3,
+                              .textures = textures, .texture_count = 2, .materials = extract_materials,
+                              .material_count = SYS_EXTRACT_SKINS, .batches = &batch, .batch_count = 1};
+    if (!Sys_SetRenderResources(&resources))
+        return false;
+    extract_uploaded_font = font->rgba;
+    extract_uploaded_wide = wide;
+    boot_font_uploaded = nullptr; /* the device holds the screen's textures now */
+    return true;
+}
+
+/** Submits one picture of the extraction screen on a w by h target. */
+static bool extract_submit(R_CommandList *commands, uint32_t w, uint32_t h) {
+    static MoTechExtractFrame frame;
+    static SysExtractPaint paint;
+    static R_Vertex vertices[SYS_EXTRACT_QUADS * 4];
+    static uint32_t indices[SYS_EXTRACT_QUADS * 6];
+    static R_Batch batches[SYS_EXTRACT_QUADS];
+    static R_Texture textures[2];
+    static R_DrawState states[SYS_EXTRACT_SKINS];
+    const SysBootFont *font = boot_extract_font;
+    if (!font || motech_extract_screen_frame(boot_extract, (float)w, (float)h, &frame) != MOTECH_OK)
+        return Sys_VideoFail("lay out the extraction screen");
+    if (!extract_upload(font, &frame, textures))
+        return false;
+    sys_extract_paint(&frame, font, w, h, &paint);
+    uint32_t batch_count = 0;
+    for (uint32_t i = 0; i < paint.count; ++i) {
+        const SysExtractQuad *q = &paint.quad[i];
+        const float x0 = 2.0f * q->x / (float)w - 1.0f, x1 = 2.0f * (q->x + q->w) / (float)w - 1.0f;
+        const float y0 = 1.0f - 2.0f * q->y / (float)h, y1 = 1.0f - 2.0f * (q->y + q->h) / (float)h;
+        const float xs[4] = {x0, x1, x1, x0}, ys[4] = {y0, y0, y1, y1};
+        const float us[4] = {q->u0, q->u1, q->u1, q->u0}, vs[4] = {q->v0, q->v0, q->v1, q->v1};
+        for (int k = 0; k < 4; ++k)
+            vertices[4u * i + (uint32_t)k] = (R_Vertex){.position = {xs[k], ys[k], 0.5f}, .uv = {us[k], vs[k]},
+                                                        .color = {q->color.r, q->color.g, q->color.b, q->color.a}};
+        static const uint32_t corners[6] = {0, 1, 2, 0, 2, 3};
+        for (int k = 0; k < 6; ++k)
+            indices[6u * i + (uint32_t)k] = 4u * i + corners[k];
+        /* Neighbours of one skin share a batch, which keeps the order of the picture. */
+        if (batch_count && batches[batch_count - 1u].material_index == (uint32_t)q->skin)
+            batches[batch_count - 1u].index_count += 6u;
+        else
+            batches[batch_count++] = (R_Batch){.first_index = 6u * i, .index_count = 6u,
+                                               .material_index = (uint32_t)q->skin, .draw_state_index = (uint32_t)q->skin};
+    }
+    for (int i = 0; i < SYS_EXTRACT_SKINS; ++i) {
+        states[i] = R_DrawStateFromMaterial(&extract_materials[i]);
+        states[i].depth_test = false;
+        states[i].depth_write = false;
+    }
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.mesh = (R_Mesh){.vertices = vertices, .vertex_count = (size_t)4 * paint.count, .indices = indices,
+                         .index_count = (size_t)6 * paint.count, .textures = textures, .texture_count = 2,
+                         .materials = extract_materials, .material_count = SYS_EXTRACT_SKINS,
+                         .batches = batches, .batch_count = batch_count};
+    pass.has_mesh = true;
+    pass.draw_states = states;
+    pass.draw_state_count = SYS_EXTRACT_SKINS;
+    return R_SubmitPass(commands, &pass);
+}
+
+/** Tells the extraction screen that a shader of the prewarm is built now. */
+static void extract_prewarm_step(uint32_t drawn, uint32_t of) {
+    const uint32_t at = drawn < of ? drawn : of;
+    const float part = of ? (float)at / (float)of : 1.0f;
+    const MoTechExtractProgress step = {.activity = MOTECH_EXTRACT_INDEXING, .file = nullptr, .done = at,
+                                        .total = of ? of : 1u,
+                                        .fraction = EXTRACT_PREWARM_FROM + (1.0f - EXTRACT_PREWARM_FROM) * part};
+    if (motech_extract_screen_progress(boot_extract, &step) != MOTECH_OK)
+        Sys_Log("video: the extraction screen refused a step of the prewarm");
 }
 
 uint64_t Sys_MemoryLimit(void) {
@@ -1083,15 +1192,17 @@ static bool prewarm_pipelines(void) {
             first || out_of_time ? 0 : sys_prewarm_batch(SYS_PREWARM_STEP_NS, took_ns, in_frame, stop - drawn);
         last = !first && count == 0;
         const float raw_shown = !last && prepared ? (float)drawn / (float)prepared : 1.0f;
+        if (boot_extract)
+            extract_prewarm_step(last ? prepared : drawn, prepared);
         SysBootLog log;
-        sys_boot_log(&boot_plan, sys_boot_fraction(&boot_plan, SYS_BOOT_STAGE_SHADERS, raw_shown), boot_rom, &log);
+        sys_boot_log(&boot_plan, sys_boot_fraction(&boot_plan, SYS_BOOT_STAGE_SHADERS, raw_shown), &log);
         char activity[SYS_BOOT_TEXT_MAX + 1] = SYS_BOOT_READY;
         if (!last)
             Com_Text(activity, sizeof activity, "Shader %u of %u: %s", (unsigned)drawn + 1u, (unsigned)kStates,
                      sys_pipeline_state_name(drawn < kStates ? drawn : kStates - 1u));
         sys_boot_log_live(&log, activity, Sys_Nanoseconds() / 1000000u);
         SysBootScene scene;
-        if (!boot_scene(&scene, w, h, &log)) {
+        if (!boot_extract && !boot_scene(&scene, w, h, &log)) {
             ok = false;
             break;
         }
@@ -1117,7 +1228,7 @@ static bool prewarm_pipelines(void) {
             }
             ok = R_SubmitPass(&commands, &pass);
         }
-        ok = ok && boot_submit_scene(&commands, &scene, w, h);
+        ok = ok && (boot_extract ? extract_submit(&commands, w, h) : boot_submit_scene(&commands, &scene, w, h));
         const uint64_t frame_start_ns = Sys_Nanoseconds();
         if (first && wait_start_ns == 0)
             Sys_Log("video: pipeline prewarm first frame begins");
@@ -1182,6 +1293,31 @@ bool Sys_VideoDrawLoadingBar(const SysBootLog *log) {
     clear.clear_flags = R_CLEAR_ALL;
     memcpy(clear.clear_color, black, sizeof black);
     bool ok = R_SubmitPass(&commands, &clear) && boot_submit_scene(&commands, &scene, w, h);
+    prewarm_no_wait = true;
+    frame_skipped = false;
+    SDL_PumpEvents();
+    ok = ok && Sys_Render(&commands);
+    prewarm_no_wait = false;
+    R_Free(&commands);
+    return ok;
+}
+
+bool Sys_VideoDrawExtract(void) {
+    if (sys_headless || !gpu_ready || !sys_window || !boot_extract)
+        return true;
+    int window_w = 0, window_h = 0;
+    uint32_t w = 0, h = 0;
+    if (!SDL_GetWindowSizeInPixels(sys_window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
+        !render_size_for((uint32_t)window_w, (uint32_t)window_h, &w, &h))
+        return false;
+    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    R_CommandList commands;
+    R_Begin(&commands, black);
+    R_Pass clear;
+    R_PassInit(&clear);
+    clear.clear_flags = R_CLEAR_ALL;
+    memcpy(clear.clear_color, black, sizeof black);
+    bool ok = R_SubmitPass(&commands, &clear) && extract_submit(&commands, w, h);
     prewarm_no_wait = true;
     frame_skipped = false;
     SDL_PumpEvents();
@@ -1625,7 +1761,9 @@ static bool video_init_masked(const char *title, int width, int height, Sys_Wind
     const uint64_t prewarm_ns = Sys_Nanoseconds();
     if (!Sys_PrewarmPipelines())
         Sys_Log("video: pipeline prewarm did not finish");
-    Sys_VideoSetBootSteps(nullptr, nullptr);
+    Sys_VideoSetBootSteps(nullptr);
+    Sys_VideoSetBootExtract(nullptr, nullptr);
+    extract_uploaded_font = nullptr;
     char note[96];
     if (snprintf(note, sizeof note, "video: pipeline prewarm took %llu ms",
                  (unsigned long long)((Sys_Nanoseconds() - prewarm_ns) / 1000000u)) > 0)

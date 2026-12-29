@@ -18,7 +18,8 @@ function(sys_edge_test name)
     endforeach()
 endfunction()
 
-sys_edge_test(test_entry_edges LINK rage_install WRAP inst_rom_load inst_assets_extract_pk3 inst_assets_verify_pk3
+sys_edge_test(test_entry_edges LINK rage_install WRAP inst_rom_load inst_assets_extract_pk3 inst_assets_hud_font
+    inst_assets_verify_pk3
     inst_assets_check Sys_TeeStderr Sys_PrepackNotice Sys_FirstRunPromptRom Sys_VideoSetStartupTask Sys_FrameOpen
     SysLive_Reconcile)
 # The composition root is included ahead of the test unit, its main renamed, as the Android build renames it.

@@ -156,7 +156,7 @@ static void walk(int owner, bool keeps) {
 /* Every sweep over every cover stands black for half a second at every step rate and has no row to press. A step is the grain the
  * black can start and end on, so it is off by no more than one. */
 static void sweeps_at_every_rate(void) {
-    static const int owners[MENU_COVERS] = {TITLE_OWNER_MAIN, COVER_OWNER_MATCH, COVER_OWNER_RESULTS, COVER_OWNER_BOOT};
+    static const int owners[MENU_COVERS] = {TITLE_OWNER_MAIN, COVER_OWNER_MATCH, COVER_OWNER_RESULTS};
     for (int c = 0; c < MENU_COVERS; ++c) {
         const MenuCover cover = (MenuCover)c;
         for (int s = 0; s < MENU_SWEEP_KINDS; ++s) {

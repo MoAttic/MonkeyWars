@@ -2,36 +2,37 @@
 #ifndef UI_UNPACK_HOLD_H
 #define UI_UNPACK_HOLD_H
 
+#include "motech/extract_screen.h"
+
+struct SysBootFont;
+
 /**
- * @module The hold after a start that unpacked a ROM: the loading bar stays at 100 percent with a press prompt, a press runs
- *         the whoosh sweep over it, and the boot sequence starts once the sweep has covered it. A start that unpacked nothing
- *         never holds.
+ * @module The hold after a start that extracted a ROM: the completed extraction screen stays with its press prompt, a press
+ *         dismisses it with the whoosh, and the boot sequence starts once it has left. A start that extracted nothing never
+ *         holds.
  */
 
-/** Plays the cue of the sweep. Answers MOTECH_OK or the status of the refused play. */
-typedef int (*UI_UnpackHoldCue)(void);
-
 /**
- * Starts the hold for a start that unpacked a ROM.
- * @param unpacked True when this start unpacked a ROM and has a screen to show the prompt on.
- * @behavior Shows the held loading bar. Does nothing when unpacked is false.
+ * Starts the hold.
+ * @param screen A completed screen, borrowed until the hold ends. nullptr holds nothing.
+ * @param font The boot font the screen's lines are set in, borrowed as long.
  */
-void UI_UnpackHoldArm(bool unpacked);
+void UI_UnpackHoldArm(MoTechExtractScreen *screen, const struct SysBootFont *font);
 
 /**
- * Whether the hold or its sweep still runs, so the boot sequence must wait.
- * @return True from a taken arm until the sweep has covered the screen and held its black.
+ * Whether the screen still holds or leaves, so the boot sequence must wait.
+ * @return True from a taken arm until the screen is dismissed.
  */
 bool UI_UnpackHoldActive(void);
 
 /**
  * Advances the hold one engine tick.
  * @param pressed True when a key or button was pressed since the last tick.
- * @param cue Plays the cue of the sweep as it starts.
- * @param seconds Length of the tick, which the running sweep advances by.
- * @return MOTECH_OK, or the first status the cue or a screen change refused with. A refused cue leaves the sweep running.
- * @behavior The first tick drops its press, which was made while the ROM unpacked. Does nothing when no hold is active.
+ * @param seconds Length of the tick, which the dismiss advances by.
+ * @return MOTECH_OK, or the status the screen refused the tick with.
+ * @behavior The first tick drops its press, which was made while the ROM was extracted. A press sounds the screen's whoosh.
+ *           Does nothing when no hold is active.
  */
-int UI_UnpackHoldTick(bool pressed, UI_UnpackHoldCue cue, double seconds);
+int UI_UnpackHoldTick(bool pressed, double seconds);
 
 #endif

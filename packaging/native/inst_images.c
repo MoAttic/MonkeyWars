@@ -1286,6 +1286,19 @@ static int hud_font_build(const uint8_t *world, size_t size, InstFontCapture *ca
     return -1;
 }
 
+int inst_images_build_font(const uint8_t *world, size_t size, uint8_t **rgba, uint32_t *width, uint32_t *height,
+                           uint8_t widths[96])
+{
+    if (!world || !rgba || !width || !height || !widths) return invalid();
+    InstFontCapture font;
+    if (hud_font_build(world, size, &font)) return -1;
+    *rgba = font.rgba;
+    *width = font.width;
+    *height = font.height;
+    memcpy(widths, font.widths, sizeof font.widths);
+    return 0;
+}
+
 int inst_images_export_font(const char *stage, const uint8_t *world, size_t size, InstWriteFile write)
 {
     if (!stage || !world || !write) return invalid();

@@ -16,6 +16,7 @@
 #include "packaging/native/inst_light_scene.h"
 #include "packaging/native/inst_light_tiles.h"
 #include "packaging/native/inst_light_walls.h"
+#include "packaging/native/inst_step.h"
 #include "packaging/native/inst_zip.h"
 #include "qcommon/com_json.h"
 #include "qcommon/com_sha256.h"
@@ -302,9 +303,9 @@ static void take_levels(Work *work, InstLightProgressFn progress, void *progress
         if (!good) atomic_store(&work->failed, true);
         const size_t done = atomic_fetch_add(&work->done, 1) + 1;
         if (progress) {
-            char text[64];
-            if (snprintf(text, sizeof text, "Lighting level %zu of %zu", done, inst_light_file_count) > 0)
-                progress((float)done / (float)inst_light_file_count, text, progress_ctx);
+            char text[INST_STEP_TEXT_CAP];
+            inst_step_counted(text, INST_STEP_INDEXING, nullptr, done, inst_light_file_count);
+            progress((float)done / (float)inst_light_file_count, text, progress_ctx);
         }
     }
     inst_light_shelf_close(shelf);

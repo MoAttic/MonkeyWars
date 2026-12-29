@@ -6,6 +6,7 @@
 #include "motech/pack.h"
 #include "qcommon/com_sha256.h"
 #include "packaging/native/inst.h"
+#include "packaging/native/inst_images.h"
 #include "packaging/native/inst_import.h"
 #include "packaging/native/inst_light.h"
 #include "packaging/native/inst_zip.h"
@@ -838,6 +839,35 @@ static int extract_recipe(const Extraction *x, const RageWarsPackRecipe *recipe)
                                          x->cb, x->cb_ctx, NULL, x->err, x->capacity);
     if (normalized.bytes != x->rom->bytes)
         free(normalized.bytes);
+    return rc;
+}
+
+int inst_assets_hud_font(const InstRom *rom, uint8_t **rgba, uint32_t *width, uint32_t *height, uint8_t widths[96]) {
+    if (!rom || rom->kind != INST_ROM_SUPPORTED || !rom->dump || !rom->bytes) {
+        errno = EINVAL;
+        return -1;
+    }
+    const RageWarsPackRecipe *recipe = ragewars_recipe(rom->dump->id);
+    const InstPackSlice *world = NULL;
+    for (size_t i = 0; recipe && i < recipe->count; ++i)
+        if (!strcmp(recipe->layout[i].name, "world"))
+            world = &recipe->layout[i];
+    if (!world) {
+        errno = ENOENT;
+        return -1;
+    }
+    if (world->offset > rom->size || world->size > rom->size - world->offset) {
+        errno = EINVAL;
+        return -1;
+    }
+    uint8_t *normalized = recipe->initializer_count ? normalize_initializers(rom, recipe) : NULL;
+    if (recipe->initializer_count && !normalized)
+        return -1;
+    const uint8_t *bytes = normalized ? normalized : rom->bytes;
+    const int rc = inst_images_build_font(bytes + world->offset, world->size, rgba, width, height, widths);
+    const int saved = errno;
+    free(normalized);
+    errno = saved;
     return rc;
 }
 

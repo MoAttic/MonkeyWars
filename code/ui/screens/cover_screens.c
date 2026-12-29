@@ -14,16 +14,16 @@ const MwuiNode *UI_CoverTree(MenuCover cover) {
 #define COVER_SWEEP(name) [(name)] = {.kind = MWUI_FILL, .weight = 1.0f, .sweep = (name) + 1}
 #define COVER_ROOT(name) [(name)] = {.kind = MWUI_VBOX, .children = &sweeps[(name)], .child_count = 1}
     static const MwuiNode sweeps[MENU_COVERS] = {COVER_SWEEP(MENU_COVER_MAIN), COVER_SWEEP(MENU_COVER_MATCH),
-                                                 COVER_SWEEP(MENU_COVER_RESULTS), COVER_SWEEP(MENU_COVER_BOOT)};
+                                                 COVER_SWEEP(MENU_COVER_RESULTS)};
     static const MwuiNode roots[MENU_COVERS] = {COVER_ROOT(MENU_COVER_MAIN), COVER_ROOT(MENU_COVER_MATCH),
-                                                COVER_ROOT(MENU_COVER_RESULTS), COVER_ROOT(MENU_COVER_BOOT)};
+                                                COVER_ROOT(MENU_COVER_RESULTS)};
 #undef COVER_SWEEP
 #undef COVER_ROOT
     return &roots[cover];
 }
 
 /** What each cover screen stands for. */
-static const MenuCover k_match = MENU_COVER_MATCH, k_results = MENU_COVER_RESULTS, k_boot = MENU_COVER_BOOT;
+static const MenuCover k_match = MENU_COVER_MATCH, k_results = MENU_COVER_RESULTS;
 
 /**
  * Builds a cover screen.
@@ -55,8 +55,7 @@ void UI_ScreensCovers(void) {
         const char *name;
         const MenuCover *cover;
     } covers[] = {{COVER_OWNER_MATCH, "Match start wipe", &k_match},
-                  {COVER_OWNER_RESULTS, "Match results wipe", &k_results},
-                  {COVER_OWNER_BOOT, "Unpack hold wipe", &k_boot}};
+                  {COVER_OWNER_RESULTS, "Match results wipe", &k_results}};
     for (size_t i = 0; i < sizeof covers / sizeof covers[0]; ++i) {
         const UI_ScreenDef def = {.owner = covers[i].owner,
                                   .backdrop = UI_BACKDROP_CLEAR,

@@ -172,10 +172,18 @@ typedef Sys_StartupResult (*Sys_StartupTaskFn)(void *ctx);
 void Sys_VideoSetStartupTask(Sys_StartupTaskFn fn, void *ctx);
 /* True when the task set last answered SYS_STARTUP_ENDED, so the failed start it caused needs no error dialog. */
 bool Sys_VideoStartupEnded(void);
-/* Sets the steps of this start and the name of the ROM it extracted, "" for none, so the shader prewarm fills the last
- * step of the one bar under the lines of the steps before it. With none set the prewarm is the whole bar. */
+/* Sets the steps of this start, so the shader prewarm fills the last step of the one bar under the lines of the steps
+ * before it. With none set the prewarm is the whole bar. */
 struct SysBootPlan;
-void Sys_VideoSetBootSteps(const struct SysBootPlan *plan, const char *rom);
+void Sys_VideoSetBootSteps(const struct SysBootPlan *plan);
+/* Binds the opening extraction screen of a start that reads a ROM (motech/extract_screen.h) and the boot font of the frame
+ * it shows now. While one is bound the shader prewarm draws it in place of the bar. Both stay borrowed. Nullptr unbinds. */
+struct MoTechExtractScreen;
+struct SysBootFont;
+void Sys_VideoSetBootExtract(struct MoTechExtractScreen *screen, const struct SysBootFont *font);
+/* Draws one picture of the bound extraction screen and pumps SDL events. False when it cannot be drawn. Safe no-op
+ * returning true with no screen bound and in headless or dummy video mode. */
+bool Sys_VideoDrawExtract(void);
 /* The next window opens windowed, whatever mode it asks for. The install screen holds it so that the file picker never
  * takes the player out of fullscreen. The saved display is applied once the window is open. */
 void Sys_VideoHoldWindowed(void);

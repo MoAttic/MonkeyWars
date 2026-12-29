@@ -192,20 +192,20 @@ static void default_font_at_every_size(void) {
     Test_Check(tall >= 31 && tall <= 34, "a capital is as tall as the text it sets");
 }
 
-/* A start that unpacks its first ROM, over the default font held before: that font sets every frame until the menu font is
+/* A start whose menu font comes late, over the default font held before: that font sets every frame until the menu font is
  * held, wherever the bar is, and the menu font every frame after. No frame of either is without the whole of its text. */
 static void the_font_changes_when_it_is_held(void) {
-    const SysBootPlan plan = sys_boot_plan(true);
+    const SysBootPlan plan = sys_boot_plan();
     const SysBootFont *const before = Sys_BootFontNow();
     Test_Check(before && Sys_BootFontGet() == NULL, "the default font alone is held");
     for (int held = 0; held < 2; ++held) {
         if (held)
-            Test_Check(Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, widths), "the font of the first pack");
+            Test_Check(Sys_BootFontSet(atlas, ATLAS_W, ATLAS_H, widths), "the font of a pack");
         for (int percent = 0; percent <= 100; ++percent) {
             const SysBootFont *font = Sys_BootFontNow();
             Test_Check(font == (held ? Sys_BootFontGet() : before) && (font != before) == (held != 0), "the change is at once");
             SysBootLog log;
-            sys_boot_log(&plan, (float)percent / 100.0f, "NUS-NRWE-USA", &log);
+            sys_boot_log(&plan, (float)percent / 100.0f, &log);
             static SysBootScene scene;
             Test_Check(sys_boot_scene(font, 1920, 1080, &log, &scene) && scene.count == log.count && scene.count > 0,
                        "every frame has its text");

@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "assets/pack_pk3.h"
@@ -27,6 +28,7 @@
 #include "packaging/native/inst_level.h"
 #include "packaging/native/inst_media.h"
 #include "packaging/native/inst_midi.h"
+#include "packaging/native/inst_step.h"
 #include "packaging/native/inst_text.h"
 #include "packaging/native/inst_texture.h"
 #include "packaging/native/inst_wav.h"
@@ -96,7 +98,19 @@ typedef struct {
     InstImportProgressFn progress;
     void *progress_ctx;
     size_t files; /* streamed or left out so far */
+    size_t bytes; /* streamed so far */
+    double began; /* when the first file was asked for, in seconds */
 } ImportSink;
+
+/* The parts of the cartridge an import reads, as its steps count them. */
+enum { PARTS = 5 };
+
+static double seconds_now(void)
+{
+    struct timespec now = {0};
+    (void)clock_gettime(CLOCK_MONOTONIC, &now);
+    return (double)now.tv_sec + 1e-9 * (double)now.tv_nsec;
+}
 
 /* The packs of the supported ROMs hold 23112 to 23315 files. */
 static constexpr float PACK_FILES = 23315.0f;
@@ -105,14 +119,36 @@ static constexpr float WRITE_SPAN = 0.85f;
 
 static ImportSink *g_active_sink;
 
-/* Tells the receiver what the import works on now, at the place its file count has reached. */
-static void sink_report(const ImportSink *sink, const char *verb, const char *what)
+/* Tells the receiver the step the import is at (inst_step.h), at the place its file count has reached. */
+static void sink_tell(const ImportSink *sink, const char *text)
 {
-    if (!sink->progress) return;
-    char text[320];
-    snprintf(text, sizeof text, "%s%s", verb, what);
     const float written = (float)sink->files / PACK_FILES;
     emit_progress(sink->progress, sink->progress_ctx, WRITE_SPAN * (written < 1.0f ? written : 1.0f), text);
+}
+
+/* Tells that part `part` of PARTS of the cartridge is read now. */
+static void sink_read(const ImportSink *sink, const char *what, size_t part)
+{
+    if (!sink->progress) return;
+    char text[INST_STEP_TEXT_CAP];
+    inst_step_counted(text, INST_STEP_READING, what, part, PARTS);
+    sink_tell(sink, text);
+}
+
+/* The MB a second the pack has taken its files at. */
+static double sink_rate(const ImportSink *sink)
+{
+    const double passed = seconds_now() - sink->began;
+    return passed > 0.0 ? (double)sink->bytes / 1e6 / passed : 0.0;
+}
+
+/* Tells that a file was written. */
+static void sink_wrote(const ImportSink *sink, const char *rel)
+{
+    if (!sink->progress) return;
+    char text[INST_STEP_TEXT_CAP];
+    inst_step_written(text, rel, sink_rate(sink));
+    sink_tell(sink, text);
 }
 
 /* Tells whether the pack that this one stands beside holds the same file. */
@@ -133,7 +169,14 @@ static int sink_stream(ImportSink *sink, const char *rel, const uint8_t *bytes, 
     if (!held && inst_zip_writer_add(sink->zip, rel, bytes, size) != 0) return -1;
     if (sink->catalog && inst_catalog_file(sink->catalog, rel, bytes, size)) return -1;
     ++sink->files;
-    sink_report(sink, held ? "Comparing " : "Writing ", rel);
+    if (!held) {
+        sink->bytes += size;
+        sink_wrote(sink, rel);
+    } else if (sink->progress) {
+        char text[INST_STEP_TEXT_CAP];
+        inst_step_counted(text, INST_STEP_CHECKING, rel, sink->files, (size_t)PACK_FILES);
+        sink_tell(sink, text);
+    }
     return 0;
 }
 
@@ -351,7 +394,9 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress
         errno = EBADMSG;
         return -1;
     }
-    emit_progress(progress, progress_ctx, 0.0f, "Validating checksums");
+    char step[INST_STEP_TEXT_CAP];
+    inst_step_counted(step, INST_STEP_CHECKING, "checksums", 0, 1);
+    emit_progress(progress, progress_ctx, 0.0f, step);
     if (Pack_Pk3Verify(pk3, reason, sizeof reason) != MOTECH_OK) {
         Pack_Pk3Close(pk3);
         if (err && err_cap) snprintf(err, err_cap, "pk3 verification failed: %s", reason);
@@ -369,9 +414,8 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress
     for (size_t i = 0; i < n; ++i) {
         const char *path = Pack_Pk3Name(pk3, i);
         if (progress) {
-            char text[320];
-            snprintf(text, sizeof text, "Verifying %s", path);
-            emit_progress(progress, progress_ctx, (float)i / (float)n, text);
+            inst_step_counted(step, INST_STEP_CHECKING, path, i + 1, n);
+            emit_progress(progress, progress_ctx, (float)i / (float)n, step);
         }
         const MoTechAssetKind kind = (MoTechAssetKind)inst_import_classify_path(path);
         if (kind == MOTECH_ASSET_UNKNOWN) {
@@ -491,7 +535,7 @@ static bool find_source(ImportSource *source, const InstRom *rom, const uint8_t 
 static int import_sounds(const ImportSource *source, const char *scratch, ImportSink *sink, InstImportCounts *counts)
 {
     InstCueList cues = {0}, tracks = {0};
-    sink_report(sink, "Reading ", "the sounds and songs");
+    sink_read(sink, "the sounds and songs", 1);
     int result = import_audio_into(source->rom, source->audio, sink, counts, &cues, &tracks);
     const bool silent = !counts->sounds || !counts->songs;
     if (!result && silent) {
@@ -510,17 +554,17 @@ static int import_looks(const ImportSource *source, const char *scratch, ImportS
     const InstRom *rom = source->rom;
     const uint8_t *graphics = rom->bytes + source->graphics->offset, *world = rom->bytes + source->world->offset;
     InstExportCounts exported = {0};
-    sink_report(sink, "Reading ", "the menu textures");
+    sink_read(sink, "the menu textures", 2);
     if (import_images_into(rom, source->graphics, sink, counts)) return -1;
     if (!counts->images) {
         errno = EILSEQ;
         return -1;
     }
-    sink_report(sink, "Reading ", "the boot art and text");
+    sink_read(sink, "the boot art and text", 3);
     if (inst_images_export_boot(scratch, rom->bytes, rom->size, sink_write_full)) return -1;
     if (inst_text_export(scratch, source->facts, source->cart, rom->size, graphics, source->graphics->size, sink_write_full))
         return -1;
-    sink_report(sink, "Reading ", "the world textures");
+    sink_read(sink, "the world textures", 4);
     if (inst_export_world(scratch, world, source->world->size, sink_write_full, &exported)) return -1;
     counts->world_images = exported.images;
     counts->models = exported.models;
@@ -533,12 +577,16 @@ static int import_levels(const ImportSource *source, const char *scratch, Import
                          char *err, size_t err_cap)
 {
     const InstRom *rom = source->rom;
-    sink_report(sink, "Reading ", "the levels");
+    sink_read(sink, "the levels", PARTS);
     if (inst_export_levels(scratch, rom->bytes + source->world->offset, source->world->size, sink_write_full, &counts->levels))
         return -1;
     const InstCatalogSource tables = {.rom = rom->bytes, .cart = source->cart, .size = rom->size, .audio = source->audio,
                                       .graphics = source->graphics, .world = source->world, .facts = source->facts};
-    sink_report(sink, "Checking ", "every cartridge table");
+    if (sink->progress) {
+        char step[INST_STEP_TEXT_CAP];
+        inst_step_counted(step, INST_STEP_CHECKING, "every cartridge table", 1, 1);
+        sink_tell(sink, step);
+    }
     char *text = nullptr;
     size_t size = 0;
     if (inst_catalog_cart(sink->catalog, &tables, err, err_cap) ||
@@ -559,7 +607,7 @@ static int import_files(const ImportSource *source, const char *scratch, ImportS
     if (import_looks(source, scratch, sink, counts)) return -1;
     if (whole && import_levels(source, scratch, sink, counts, err, err_cap)) return -1;
     if (!manifest->text || !manifest->size) return 0;
-    sink_report(sink, "Writing ", INST_PACK_FILE);
+    sink_wrote(sink, INST_PACK_FILE);
     return inst_zip_writer_add(sink->zip, INST_PACK_FILE, manifest->text, manifest->size);
 }
 
@@ -584,7 +632,9 @@ static int write_pack(const ImportSource *source, const char *scratch, ImportSin
         errno = saved;
         return -1;
     }
-    emit_progress(sink->progress, sink->progress_ctx, WRITE_SPAN, "Flushing the pack to the disk");
+    char flushing[INST_STEP_TEXT_CAP];
+    inst_step_written(flushing, "the pack to the disk", sink_rate(sink));
+    emit_progress(sink->progress, sink->progress_ctx, WRITE_SPAN, flushing);
     if (inst_zip_writer_finish(sink->zip, why, sizeof why) == 0) return 0;
     if (err && err_cap) snprintf(err, err_cap, "cannot finalize pk3: %s", why);
     return -1;
@@ -642,7 +692,8 @@ int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPac
         if (err && err_cap) snprintf(err, err_cap, "cannot create scratch dir: %s", strerror(errno));
         return -1;
     }
-    ImportSink sink = {.stage_root = scratch, .stage_len = strlen(scratch), .progress = progress, .progress_ctx = progress_ctx};
+    ImportSink sink = {.stage_root = scratch, .stage_len = strlen(scratch), .progress = progress, .progress_ctx = progress_ctx,
+                       .began = seconds_now()};
     const int written = write_into(&source, scratch, &sink, manifest, pk3_path, counts, err, err_cap);
     int saved = errno;
     remove_scratch_tree(scratch);
@@ -656,6 +707,8 @@ int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPac
         errno = saved;
         return -1;
     }
-    emit_progress(progress, progress_ctx, 1.0f, "Pack verified");
+    char verified[INST_STEP_TEXT_CAP];
+    inst_step_counted(verified, INST_STEP_CHECKING, "pack", 1, 1);
+    emit_progress(progress, progress_ctx, 1.0f, verified);
     return 0;
 }

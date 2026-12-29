@@ -145,7 +145,7 @@ static char g_first[256], g_text[256];
 static void progress(float fraction, const char *stage, void *ctx) {
     const InstInboxResult *seen = ctx;
     CHECK(stage && fraction >= g_last && fraction <= 1.0f);
-    if (seen && !strncmp(stage, "Installed ", 10))
+    if (seen && !strncmp(stage, "Checking edge.pk3  ", 19))
         CHECK(seen->installed_count == 1 && exists(seen->installed[0].pk3_path) && !strcmp(seen->working, "edge"));
     if (!g_calls)
         Test_Text(g_first, sizeof g_first, "%s", stage);
@@ -254,7 +254,7 @@ static void install(const MoTechPackImporter *importer, const uint8_t rom[TINY_R
     g_last = 0;
     CHECK(inst_inbox_process(user, nullptr, importer, 1, progress, &r, &r) == 0);
     CHECK(r.installed_count == 1 && !r.rejected_count && !r.io_error && g_calls > 0);
-    CHECK(!strcmp(g_first, "Checking good.z64") && !strcmp(g_text, "Installed edge.pk3") && g_last == 1.0f);
+    CHECK(!strcmp(g_first, "Reading good.z64  (0 / 1)") && !strcmp(g_text, "Checking edge.pk3  (1 / 1)") && g_last == 1.0f);
     CHECK(!strcmp(r.installed[0].edition_id, "edge") && !strcmp(r.installed[0].game_id, "edges"));
     CHECK(has(user, "games/edges/edge.pk3") && has(user, "roms/good.z64"));
 

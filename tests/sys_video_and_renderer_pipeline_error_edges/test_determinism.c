@@ -14,8 +14,8 @@ typedef struct {
 } Outcome;
 
 static Sys_StartupResult loading(void *context) {
-    const SysBootPlan plan = sys_boot_plan(false);
-    Sys_VideoSetBootSteps(&plan, "");
+    const SysBootPlan plan = sys_boot_plan();
+    Sys_VideoSetBootSteps(&plan);
     return harness_loading(0.1f) && context == NULL ? SYS_STARTUP_READY : SYS_STARTUP_FAILED;
 }
 

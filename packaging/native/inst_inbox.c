@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 #include "packaging/native/inst_light.h"
+#include "packaging/native/inst_step.h"
 
 /** Whether a caller gave a text that is not empty. */
 static bool given(const char *text)
@@ -630,13 +631,13 @@ typedef struct {
     return -1;
 }
 
-/** Shows how far the run is, part of the next file included, with a name after the text. */
-static void show_progress(const Inbox *in, float part, const char *text, const char *name)
+/** Tells the step of the run at a name, at how far the run is with part of the next file included. */
+static void show_progress(const Inbox *in, float part, InstStepActivity activity, const char *name)
 {
     if (!in->progress) return;
-    char msg[INST_PATH + 32];
-    snprintf(msg, sizeof msg, "%s%s", text, name);
-    in->progress(((float)in->done + part) / (float)in->total, msg, in->progress_ctx);
+    char step[INST_STEP_TEXT_CAP];
+    inst_step_counted(step, activity, name, in->done + (part > 0.0f ? 1u : 0u), in->total);
+    in->progress(((float)in->done + part) / (float)in->total, step, in->progress_ctx);
 }
 
 /** Moves a file to roms/rejected/ and lists it with the reason. */
@@ -658,7 +659,7 @@ static void reject(const Inbox *in, const Candidate *file, const char *kind, con
 static void take_cpak(const Inbox *in, const Candidate *file)
 {
     char saved_path[INST_PATH] = "", why[512] = "";
-    show_progress(in, 0.5f, "Importing Controller Pak: ", file->filename);
+    show_progress(in, 0.5f, INST_STEP_READING, file->filename);
     if (inst_inbox_import_cpak(in->user_dir, file->path, saved_path, sizeof saved_path, why, sizeof why) != 0) {
         reject(in, file, "Controller Pak ", why);
         return;
@@ -736,7 +737,7 @@ static int install(Inbox *in, const Candidate *file)
     fprintf(stderr, "inbox: installed %s from %s\n", pk3_path, file->filename);
     list_installed(result, file, pk3_path);
     ++in->done;
-    show_progress(in, 0.0f, "Installed ", basename_of(pk3_path));
+    show_progress(in, 0.0f, INST_STEP_CHECKING, basename_of(pk3_path));
     return 0;
 }
 
@@ -802,7 +803,7 @@ static int take_rom(Inbox *in, Candidate *file)
         ++in->done;
         return 0;
     }
-    show_progress(in, 0.0f, "Checking ", file->filename);
+    show_progress(in, 0.0f, INST_STEP_READING, file->filename);
     if (!identify(in, file, reason, sizeof reason)) {
         refuse_rom(in, file, reason);
         return 0;

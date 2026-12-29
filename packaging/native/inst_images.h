@@ -224,4 +224,19 @@ int inst_images_export_archive_font(const char *stage, const uint8_t *rom, size_
  *         a cell is EILSEQ.
  */
 int inst_images_export_font(const char *stage, const uint8_t *world, size_t size, InstWriteFile write);
+
+/**
+ * Draws the HUD banner font of inst_images_export_font in memory, with no file made, so a start can set its text in it
+ * before the extraction.
+ *
+ * @param world The world slice, big endian.
+ * @param size Its length.
+ * @param rgba Receives the atlas, which the caller frees.
+ * @param width Receives its width.
+ * @param height Receives its height.
+ * @param widths Receives the inked columns of each character.
+ * @return 0 on success, -1 with errno set, the outputs unchanged. A slice with no font sprite is EILSEQ.
+ */
+int inst_images_build_font(const uint8_t *world, size_t size, uint8_t **rgba, uint32_t *width, uint32_t *height,
+                           uint8_t widths[96]);
 #endif

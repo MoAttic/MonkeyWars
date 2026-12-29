@@ -226,7 +226,6 @@ typedef enum MenuCover {
     MENU_COVER_MAIN = 0, /* the main menu, left for the title or the desktop */
     MENU_COVER_MATCH,    /* the pages of a match: its start, its pause and the ways out of it */
     MENU_COVER_RESULTS,  /* a finished match that gives way to its results */
-    MENU_COVER_BOOT,     /* the held loading bar, before the boot */
     MENU_COVERS
 } MenuCover;
 

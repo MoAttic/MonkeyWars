@@ -60,9 +60,21 @@ EDGE_STUB(int, inst_assets_extract_pk3, const InstGame *game, const char *user, 
           size_t out_cap, char *err, size_t capacity) {
     (void)game, (void)user, (void)rom, (void)progress, (void)out_path, (void)out_cap;
     if (cb)
-        cb(0.5f, "Verifying", cb_ctx);
+        cb(0.5f, "Checking a.z64  (1 / 2)", cb_ctx);
     Test_Text(err, capacity, "stub extraction failed");
     return -1;
+}
+
+/* The stubbed dump holds no font: it gets a plain one. */
+EDGE_STUB(int, inst_assets_hud_font, const InstRom *rom, uint8_t **rgba, uint32_t *width, uint32_t *height,
+          uint8_t widths[96]) {
+    (void)rom;
+    *width = 192;
+    *height = 72;
+    *rgba = calloc((size_t)192 * 72, 4);
+    memset(*rgba, 255, (size_t)192 * 72 * 4);
+    memset(widths, 5, 96);
+    return 0;
 }
 
 EDGE_REAL(InstAssetsStatus, inst_assets_verify_pk3, const InstGame *game, const char *path,
@@ -562,42 +574,42 @@ static void font_pack(char *path, const char *name, bool whole) {
     Test_Check(!inst_zip_writer_finish(writer, err, sizeof err), err);
 }
 
-/* The startup bar against an inbox that reports: the ROM's name, the font of the first pack and a step that fails. */
+/* The reports of an inbox: under the bar of a start with no ROM, and on the extraction screen of one with a ROM. */
 static int bar_step(void *context) {
     (void)context;
-    static InstInboxResult inbox;
-    StartupBarProgress bar = {.plan = sys_boot_plan(true), .inbox = &inbox};
+    StartupBarProgress bar = {.plan = sys_boot_plan()};
     Sys_BootFontRelease();
     Test_Check(Sys_BootFontDefault(20.0f), "the built in font");
-    const SysBootFont *built_in = Sys_BootFontNow();
-    startup_bar_progress(0.0f, "Checking a.z64", &bar);
-    Test_Check(!bar.rom[0] && !bar.font_asked, "nothing is known at first");
-    Test_Text(inbox.working, sizeof inbox.working, "%s", inst_game.dumps[0].id);
-    startup_bar_progress(0.1f, "Writing a.png", &bar);
-    Test_Check(bar.rom[0] && !bar.font_asked && Sys_BootFontNow() == built_in, "a ROM in work has a name and no font yet");
-
-    /* The first pack has only the widths: the built in font stays, and no later pack is asked. */
-    char half[EDGE_PATH], whole[EDGE_PATH];
-    font_pack(half, "half.pk3", false);
-    font_pack(whole, "whole.pk3", true);
-    inbox.installed_count = 1;
-    Test_Text(inbox.installed[0].pk3_path, sizeof inbox.installed[0].pk3_path, "%s", half);
-    startup_bar_progress(0.2f, "Installed half.pk3", &bar);
-    Test_Check(bar.font_asked && Sys_BootFontNow() == built_in, "a pack with no font picture keeps the built in font");
-
-    /* A whole first pack gives its font in the same call, far below half of the bar. */
-    bar.font_asked = false;
-    Test_Text(inbox.installed[0].pk3_path, sizeof inbox.installed[0].pk3_path, "%s", whole);
-    startup_bar_progress(0.2f, "Installed whole.pk3", &bar);
-    Test_Check(Sys_BootFontNow() != built_in && Sys_BootFontNow() == Sys_BootFontGet(), "the game font takes over at once");
-
+    startup_bar_progress(0.5f, "Reading a.z64  (0 / 1)", &bar);
+    Test_Check(!extract_start.open && bar.local == 0.5f, "with no screen the bar takes the report");
     startup_bar_fail(&bar, "disk full");
-    Test_Check(bar.plan.failed[SYS_BOOT_STAGE_UNPACK] && bar.local == 0.2f, "the extraction failed where it was");
-    StartupBarProgress unknown = {.plan = sys_boot_plan(true)};
-    startup_bar_fail(&unknown, "no ROM");
-    Test_Check(unknown.plan.failed[SYS_BOOT_STAGE_VERIFY] &&
-                   unknown.plan.start[SYS_BOOT_STAGE_UNPACK] == unknown.plan.end[SYS_BOOT_STAGE_UNPACK],
-               "with no ROM recognized the verification failed and nothing was extracted");
+    Test_Check(bar.plan.failed[SYS_BOOT_STAGE_VERIFY], "the check of the packs failed");
+
+    extract_open();
+    Test_Check(extract_start.open && extract_start.screen.phase == MOTECH_EXTRACT_FONTS, "a screen at its font step");
+    startup_bar_progress(0.5f, "Reading a.z64  (0 / 1)", &bar);
+    Test_Check(!strcmp(extract_start.screen.status, "Reading a.z64  (0 / 1)") &&
+                   fabsf(extract_start.screen.fraction - 0.35f) < 1e-6f,
+               "the step stands under the bar, which the reading fills in part");
+    startup_bar_progress(0.6f, "not a step", &bar);
+    Test_Check(!strcmp(extract_start.screen.status, "Reading a.z64  (0 / 1)"), "a text that is no step changes nothing");
+    extract_take_font();
+    Test_Check(extract_start.screen.phase == MOTECH_EXTRACT_FONTS, "no menu font, no swap");
+    char whole[EDGE_PATH];
+    font_pack(whole, "whole.pk3", true);
+    Test_Check(startup_font_from_pack(whole), "the font of a pack");
+    extract_take_font();
+    Test_Check(extract_start.screen.phase == MOTECH_EXTRACT_ROMS &&
+                   extract_start.screen.theme.font == SYS_EXTRACT_MENU_FONT,
+               "the pause ends with the menu font on the screen");
+    Test_Check(motech_extract_screen_add_rom(&extract_start.screen, "NUS-NRWE-USA") == MOTECH_OK, "a row");
+    extract_finish(false);
+    Test_Check(!extract_start.open && extract_start.screen.phase == MOTECH_EXTRACT_COMPLETE, "a completed screen");
+
+    extract_open();
+    extract_finish(false);
+    Test_Check(!extract_start.open && extract_start.screen.phase != MOTECH_EXTRACT_COMPLETE,
+               "a screen with no ROM completes nothing");
     Sys_VideoSetBootFont(nullptr);
     Sys_BootFontRelease();
     return 0;

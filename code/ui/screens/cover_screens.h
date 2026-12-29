@@ -16,8 +16,7 @@ extern "C" {
 /** Screen owners of the covers that lie on a layer of their own. The main menu shows its cover in place of its rows. */
 enum {
     COVER_OWNER_MATCH = 20037,
-    COVER_OWNER_RESULTS = 20038,
-    COVER_OWNER_BOOT = 20039
+    COVER_OWNER_RESULTS = 20038
 };
 
 /**

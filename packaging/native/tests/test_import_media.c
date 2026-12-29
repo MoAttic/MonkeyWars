@@ -462,13 +462,14 @@ static void import_packs_every_export(const char *pk3, const char *scratch)
         Test_Check(times(packed, packed_count, files[i]) == 1, files[i]);
         Test_Check(times(cataloged, cataloged_count, files[i]) == 1, files[i]);
         char text[NAME];
-        snprintf(text, sizeof text, "Writing %s", files[i]);
-        Test_Check(times(told, told_count, text) == 1, "every file is told as it is written");
+        snprintf(text, sizeof text, "Writing %s  ", files[i]);
+        Test_Check(times_led(told, told_count, text) == 1, "every file is told as it is written");
     }
-    Test_Check(times(told, told_count, "Writing pack.json") == 1 && times(told, told_count, "Verifying pack.json") == 1 &&
-                   !strcmp(told[told_count - 1], "Pack verified") && told_last == 1.0f,
+    Test_Check(times_led(told, told_count, "Writing pack.json  ") == 1 &&
+                   times_led(told, told_count, "Checking pack.json  ") == 1 &&
+                   !strcmp(told[told_count - 1], "Checking pack  (1 / 1)") && told_last == 1.0f,
                "the read back is told for every entry and the import ends full");
-    Test_Check(times(told, told_count, "Validating checksums") == 1, "the checksums are told as they are read");
+    Test_Check(times(told, told_count, "Checking checksums  (0 / 1)") == 1, "the checksums are told as they are read");
     Test_Check(times(packed, packed_count, INST_CATALOG_FILE) == 1, "the catalog is packed");
     Test_Check(times(packed, packed_count, INST_PACK_FILE) == 1, "pack.json is packed");
     Test_Check(packed_count == count + 2 && !times(packed, packed_count, "rom.z64"), "nothing else is packed");
@@ -490,8 +491,8 @@ static void import_beside_packs_what_differs(const char *pk3, const char *scratc
     Test_Check(import(pk3, k_whole, &counts) == 0, "the import beside a whole pack succeeds");
     for (size_t i = 0; i < count; ++i) Test_Check(times(packed, packed_count, files[i]) == 1, files[i]);
     Test_Check(packed_count == count && !cataloged_count, "nothing that the whole pack holds is packed again");
-    Test_Check(times(told, told_count, "Comparing fonts/menu_font.png") == 1, "a file that is left out is told too");
-    Test_Check(times(told, told_count, "Validating checksums") == 1 && told_last == 1.0f, "the pack is verified once");
+    Test_Check(times_led(told, told_count, "Checking fonts/menu_font.png  ") == 1, "a file that is left out is told too");
+    Test_Check(times(told, told_count, "Checking checksums  (0 / 1)") == 1 && told_last == 1.0f, "the pack is verified once");
     Test_Check(finished && !aborted && !counts.sounds && !counts.levels && counts.models == 2, "the pack is counted");
     Test_Check(access(scratch, F_OK) != 0, "no scratch folder is left");
 }

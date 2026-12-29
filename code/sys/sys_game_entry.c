@@ -15,6 +15,7 @@
 #include <SDL3/SDL_video.h>
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_time.h>
+#include <SDL3/SDL_timer.h>
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
@@ -81,6 +82,7 @@
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_import.h"
 #include "packaging/native/inst_inbox.h"
+#include "packaging/native/inst_step.h"
 #include "packaging/native/inst_portable.h"
 #include "packaging/native/inst_shimmy.h"
 #include "packaging/native/inst_zip.h"
@@ -96,6 +98,7 @@
 #include "sys_crash.h"
 #include "sys_cvars.h"
 #include "sys_engine.h"
+#include "sys_extract_paint.h"
 #include "sys_first_run.h"
 #include "sys_prepack.h"
 #include "sys_frame.h"
@@ -298,16 +301,193 @@ static bool startup_font_from_pack(const char *pk3) {
     return found;
 }
 
-/* The one startup bar: every stage of the start fills a range of it (sys_boot_bar.h), from the first check of the packs to
- * the last shader, under a log of the steps and with the live text of the work. */
+/* The one startup bar of a start that reads no ROM: every stage of it fills a range of the bar (sys_boot_bar.h), from the
+ * first check of the packs to the last shader, under a log of the steps and with the live text of the work. */
 typedef struct {
     SysBootPlan plan;
-    const InstInboxResult *inbox; /* what the inbox has done so far, nullptr when it does not run */
-    float local;                  /* the progress of the stage drawn last */
-    uint64_t last_ns, cost_ns;    /* when the last frame ended and what it took */
-    bool font_asked;              /* the first pack of this start was asked for its font */
-    char rom[SYS_ROM_SERIAL_MAX]; /* the ROM being extracted, "" before it is known */
+    float local;              /* the progress of the stage drawn last */
+    uint64_t last_ns, cost_ns; /* when the last frame ended and what it took */
 } StartupBarProgress;
+
+/* The opening extraction screen of a start that reads a ROM (motech/extract_screen.h), from its font step to the press
+ * that dismisses it. */
+typedef struct {
+    MoTechExtractScreen screen;
+    bool open;
+    uint64_t began_ns, last_ns, cost_ns;
+    MoTechExtractSummary summary;
+} StartupExtract;
+
+static StartupExtract extract_start;
+
+static int menu_cue_play(uint32_t cue);
+
+/* Sounds the menu whoosh as the screen is dismissed. */
+static void extract_whoosh(void *user) {
+    (void)user;
+    const int status = menu_cue_play(MENU_SOUND_WHOOSH);
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "%s: the whoosh was refused: %s\n", inst_game.game, motech_status_name(status));
+}
+
+/* The boot font of the frame the screen shows now. */
+static const SysBootFont *extract_font(void) {
+    return extract_start.screen.theme.font == MOTECH_EXTRACT_BUILTIN_FONT ? Sys_BootFontBuiltin() : Sys_BootFontGet();
+}
+
+static void extract_draw(void) {
+    const uint64_t began = Sys_Nanoseconds();
+    Sys_VideoSetBootExtract(&extract_start.screen, extract_font());
+    if (!Sys_VideoDrawExtract())
+        (void)fprintf(stderr, "%s: the extraction screen could not be drawn\n", inst_game.game);
+    extract_start.last_ns = Sys_Nanoseconds();
+    extract_start.cost_ns = extract_start.last_ns > began ? extract_start.last_ns - began : 0;
+}
+
+static void extract_close(void) {
+    extract_start.open = false;
+    Sys_VideoSetBootExtract(nullptr, nullptr);
+}
+
+/* Makes the built in font, sized to the target. A run with no window draws nothing. */
+static void startup_font_default(void) {
+    if (Sys_BootFontBuiltin() || !Sys_Window())
+        return;
+    uint32_t width = 0, height = 0;
+    if (!Sys_RenderTargetSize(&width, &height) || !Sys_BootFontDefault(sys_boot_text_height(height)))
+        (void)fprintf(stderr, "%s: the built in font of the loading screen could not be made\n", inst_game.game);
+}
+
+/* Once the menu font is held, hands it to a screen at its font step, waits out the pause and swaps font and bar color. */
+static void extract_take_font(void) {
+    if (!extract_start.open || extract_start.screen.phase != MOTECH_EXTRACT_FONTS || !Sys_BootFontGet())
+        return;
+    const MoTechExtractTheme theme = sys_extract_theme();
+    if (motech_extract_screen_fonts_ready(&extract_start.screen, &theme) != MOTECH_OK) {
+        (void)fprintf(stderr, "%s: the extraction screen refused its theme\n", inst_game.game);
+        return;
+    }
+    while (extract_start.screen.phase == MOTECH_EXTRACT_PAUSE &&
+           motech_extract_screen_advance(&extract_start.screen, SYS_EXTRACT_STEP_SECONDS) == MOTECH_OK) {
+        extract_draw();
+        SDL_Delay(16);
+    }
+    extract_draw();
+}
+
+static void extract_open(void) {
+    extract_start = (StartupExtract){.began_ns = Sys_Nanoseconds()};
+    const MoTechExtractSounds sounds = {.whoosh = extract_whoosh};
+    if (motech_extract_screen_init(&extract_start.screen, sounds) != MOTECH_OK) {
+        (void)fprintf(stderr, "%s: the extraction screen did not start\n", inst_game.game);
+        return;
+    }
+    extract_start.open = true;
+    startup_font_default();
+    extract_draw();
+}
+
+/* Writes a step of the import (inst_step.h) under the bar of the screen. */
+static void extract_progress(float fraction, const char *text) {
+    const MoTechExtractPhase phase = extract_start.screen.phase;
+    if (phase != MOTECH_EXTRACT_FONTS && phase != MOTECH_EXTRACT_ROMS)
+        return;
+    InstStep step;
+    if (!inst_step_parse(text, &step)) {
+        (void)fprintf(stderr, "%s: not a step of an extraction: %s\n", inst_game.game, text);
+        return;
+    }
+    const MoTechExtractProgress progress = {
+        .activity = (MoTechExtractActivity)step.activity,
+        .file = step.activity == INST_STEP_INDEXING ? nullptr : step.file,
+        .done = step.done,
+        .total = step.total,
+        .rate = step.rate,
+        .fraction = sys_progress_clamp(fraction) * SYS_EXTRACT_PREWARM_FROM,
+    };
+    if (motech_extract_screen_progress(&extract_start.screen, &progress) != MOTECH_OK)
+        (void)fprintf(stderr, "%s: the extraction screen refused: %s\n", inst_game.game, text);
+}
+
+/* Takes the menu font from the ROM itself before it is extracted, unless an installed pack gave it already. */
+static bool extract_rom_font(const InstRom *rom, char *err, size_t err_cap) {
+    if (Sys_BootFontGet())
+        return true;
+    uint8_t *rgba = nullptr;
+    uint32_t width = 0, height = 0;
+    uint8_t widths[SYS_BOOT_FONT_COUNT];
+    if (inst_assets_hud_font(rom, &rgba, &width, &height, widths) != 0) {
+        Com_Text(err, err_cap, "cannot read the menu font of the ROM: %s", strerror(errno));
+        return false;
+    }
+    const bool held = Sys_BootFontSet(rgba, width, height, widths);
+    free(rgba);
+    if (!held)
+        Com_Text(err, err_cap, "the menu font of the ROM cannot be set");
+    return held;
+}
+
+/* Adds an installed pack to what the screen says was extracted. */
+static void extract_count(const char *pk3) {
+    InstZip *zip = inst_zip_open(pk3, nullptr, 0);
+    if (zip) {
+        extract_start.summary.assets += (uint32_t)inst_zip_count(zip);
+        inst_zip_close(zip);
+    }
+    SDL_PathInfo info;
+    if (SDL_GetPathInfo(pk3, &info))
+        extract_start.summary.bytes += info.size;
+}
+
+/* The importer's own extraction, which the screen's one stands in front of. */
+static int (*rom_extract)(const void *media, const char *user, InstImportProgressFn progress, void *progress_ctx,
+                          char *out_pk3, size_t out_cap, char *err, size_t err_cap, void *ctx);
+
+/* Extracts one ROM with its row on the screen. The first one gives the screen its font first. */
+static int extract_rom(const void *media, const char *user, InstImportProgressFn progress, void *progress_ctx,
+                       char *out_pk3, size_t out_cap, char *err, size_t err_cap, void *ctx) {
+    const InstRom *rom = media;
+    if (!extract_rom_font(rom, err, err_cap))
+        return -1;
+    extract_take_font();
+    char serial[SYS_ROM_SERIAL_MAX];
+    Sys_RomSerial(rom->dump, serial, sizeof serial);
+    const int added = motech_extract_screen_add_rom(&extract_start.screen, serial);
+    if (added != MOTECH_OK)
+        (void)fprintf(stderr, "%s: the extraction screen lists no row for %s: %s\n", inst_game.game, serial,
+                      motech_status_name(added));
+    extract_draw();
+    const int result = rom_extract(media, user, progress, progress_ctx, out_pk3, out_cap, err, err_cap, ctx);
+    if (result == 0)
+        extract_count(out_pk3);
+    return result;
+}
+
+/* The importer of a start: the game's, with the screen in front of each extraction. */
+static MoTechPackImporter startup_importer(void) {
+    MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    rom_extract = importer.extract_pk3;
+    importer.extract_pk3 = extract_rom;
+    return importer;
+}
+
+/* Ends the extraction on the screen and holds it for the press, where there is a screen to show it on. */
+static void extract_finish(bool hold) {
+    if (!extract_start.open)
+        return;
+    extract_start.summary.seconds = (double)(Sys_Nanoseconds() - extract_start.began_ns) * 1e-9;
+    const int completed = motech_extract_screen_complete(&extract_start.screen, &extract_start.summary);
+    if (completed != MOTECH_OK) {
+        (void)fprintf(stderr, "%s: the extraction screen did not complete: %s\n", inst_game.game,
+                      motech_status_name(completed));
+        extract_close();
+        return;
+    }
+    extract_draw();
+    extract_close();
+    if (hold)
+        UI_UnpackHoldArm(&extract_start.screen, Sys_BootFontGet());
+}
 
 /* Draws the bar at a stage's own progress with the live text of the work, in the font held now. False when the frame could
  * not be drawn. */
@@ -315,7 +495,7 @@ static bool startup_bar_draw(StartupBarProgress *p, SysBootStage stage, float lo
     const uint64_t began = Sys_Nanoseconds();
     p->local = local;
     SysBootLog log;
-    sys_boot_log(&p->plan, sys_boot_fraction(&p->plan, stage, local), p->rom, &log);
+    sys_boot_log(&p->plan, sys_boot_fraction(&p->plan, stage, local), &log);
     sys_boot_log_live(&log, activity, began / 1000000u);
     Sys_VideoSetBootFont(Sys_BootFontNow());
     const bool drawn = Sys_VideoDrawLoadingBar(&log);
@@ -324,98 +504,58 @@ static bool startup_bar_draw(StartupBarProgress *p, SysBootStage stage, float lo
     return drawn;
 }
 
-/* Names the ROM the inbox works on. True when it is another one than before. */
-static bool startup_bar_name_rom(StartupBarProgress *p) {
-    const InstDump *dump = p->inbox ? inst_dump_by_id(&inst_game, p->inbox->working) : nullptr;
-    if (!dump)
-        return false;
-    char serial[SYS_ROM_SERIAL_MAX];
-    Sys_RomSerial(dump, serial, sizeof serial);
-    if (!strcmp(serial, p->rom))
-        return false;
-    Com_Text(p->rom, sizeof p->rom, "%s", serial);
-    return true;
-}
-
-/* Asks the first pack this start extracts for the menu font, once, as soon as it is installed. True when the bar changes to
- * it. A pack without the font leaves the default one. */
-static bool startup_bar_take_font(StartupBarProgress *p) {
-    if (p->font_asked || !p->inbox || p->inbox->installed_count == 0)
-        return false;
-    p->font_asked = true;
-    return !Sys_BootFontGet() && startup_font_from_pack(p->inbox->installed[0].pk3_path);
-}
-
 static void startup_bar_progress(float frac, const char *stage, void *ctx) {
     StartupBarProgress *p = (StartupBarProgress *)ctx;
-    const bool named = startup_bar_name_rom(p), font = startup_bar_take_font(p);
-    if (!named && !font && !sys_boot_frame_due(Sys_Nanoseconds(), p->last_ns, p->cost_ns))
+    if (extract_start.open) {
+        extract_progress(frac, stage);
+        if (sys_boot_frame_due(Sys_Nanoseconds(), extract_start.last_ns, extract_start.cost_ns))
+            extract_draw();
         return;
-    /* Until the inbox knows its first ROM it verifies files. Every later file is inside the unpack range, so the bar never
-     * runs backwards. */
-    (void)startup_bar_draw(p, p->rom[0] ? SYS_BOOT_STAGE_UNPACK : SYS_BOOT_STAGE_VERIFY, frac, stage);
+    }
+    if (sys_boot_frame_due(Sys_Nanoseconds(), p->last_ns, p->cost_ns))
+        (void)startup_bar_draw(p, SYS_BOOT_STAGE_VERIFY, frac, stage);
 }
 
-/* Shows the step the inbox ended in as failed, with the reason in the live text. An extraction that failed keeps its line,
- * and with no ROM recognized there is none. */
+/* Shows the check of the packs as failed, with the reason in the live text. */
 static void startup_bar_fail(StartupBarProgress *p, const char *reason) {
-    const SysBootStage stage = p->rom[0] ? SYS_BOOT_STAGE_UNPACK : SYS_BOOT_STAGE_VERIFY;
-    if (stage == SYS_BOOT_STAGE_VERIFY)
-        p->plan = sys_boot_plan(false);
-    p->plan.failed[stage] = true;
-    (void)startup_bar_draw(p, stage, p->local, reason);
-}
-
-/* Makes the built in font for a bar that has no font yet, sized to the target. A run with no window draws no bar. */
-static void startup_font_default(void) {
-    if (Sys_BootFontNow() || !Sys_Window())
-        return;
-    uint32_t width = 0, height = 0;
-    if (!Sys_RenderTargetSize(&width, &height) || !Sys_BootFontDefault(sys_boot_text_height(height)))
-        (void)fprintf(stderr, "%s: the built in font of the loading bar could not be made\n", inst_game.game);
+    p->plan.failed[SYS_BOOT_STAGE_VERIFY] = true;
+    (void)startup_bar_draw(p, SYS_BOOT_STAGE_VERIFY, p->local, reason);
 }
 
 typedef struct {
     const SysOptions *options;
     const char *base;
     int exit_code;
-    bool unpacked; /* this start unpacked a ROM */
-    char rom[SYS_ROM_SERIAL_MAX]; /* the ROM it unpacked */
 } StartupInboxCtx;
 
 static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap, void *ctx) {
-    StartupInboxCtx *startup = (StartupInboxCtx *)ctx;
+    (void)ctx;
     InstRom rom;
     if (inst_rom_load(&rom, &inst_game, rom_path) != INST_ROM_SUPPORTED) {
         Com_Text(err, err_cap, "%s", rom.message[0] ? rom.message : "Unsupported ROM file");
         inst_rom_free(&rom);
         return false;
     }
-    StartupBarProgress bar = {.plan = sys_boot_plan(true)};
-    Sys_RomSerial(rom.dump, bar.rom, sizeof bar.rom);
     inst_rom_free(&rom);
     if (inst_inbox_stage_rom(user_dir, rom_path, nullptr, 0, err, err_cap) != 0)
         return false;
-    const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    const MoTechPackImporter importer = startup_importer();
     InstInboxResult res = {0};
-    bar.inbox = &res;
-    startup_font_default();
-    (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_VERIFY, 0.0f, "Looking through the ROM folder");
+    StartupBarProgress bar = {.plan = sys_boot_plan()};
+    extract_open();
     if (inst_inbox_process(user_dir, nullptr, &importer, 1, startup_bar_progress, &bar, &res) != 0) {
-        startup_bar_fail(&bar, res.error);
+        extract_close();
         Com_Text(err, err_cap, "%s", res.error[0] ? res.error : "Extraction failed");
         return false;
     }
     if (res.installed_count + res.current_count == 0) {
-        startup_bar_fail(&bar, res.rejected_count ? res.rejected[0].reason : "No supported ROM");
+        extract_close();
         Com_Text(err, err_cap, "%s",
                  res.rejected_count ? res.rejected[0].reason : "Selected file is not a supported ROM");
         return false;
     }
-    startup->unpacked = true;
-    (void)snprintf(startup->rom, sizeof startup->rom, "%s", bar.rom);
-    (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_ASSETS, 0.0f, "Opening the extracted game pack");
-    Sys_VideoSetBootSteps(&bar.plan, bar.rom);
+    if (res.installed_count == 0)
+        extract_close();
     return true;
 }
 
@@ -425,13 +565,12 @@ static char boot_cpak_path[INST_PATH];
  * Ends a start whose ROM could not be extracted, unless a pack that plays is installed. A failed update leaves that whole.
  *
  * @param s The start. Receives its exit code.
- * @param bar The loading bar.
  * @param error Why the extraction failed.
  * @param playable True when an installed pack plays.
  * @return True when the start goes on.
  */
-static bool startup_unpack_failed(StartupInboxCtx *s, StartupBarProgress *bar, const char *error, bool playable) {
-    startup_bar_fail(bar, error);
+static bool startup_unpack_failed(StartupInboxCtx *s, const char *error, bool playable) {
+    extract_close();
     (void)fprintf(stderr, "%s: %s\n", inst_game.game, error);
     if (playable)
         return true;
@@ -442,34 +581,35 @@ static bool startup_unpack_failed(StartupInboxCtx *s, StartupBarProgress *bar, c
 }
 
 /**
- * Installs the ROMs of the inbox.
+ * Installs the ROMs of the inbox behind the extraction screen.
  *
- * @param s The start. Receives the ROM that was unpacked, or the exit code.
- * @param bar The loading bar, which holds the result of the inbox.
+ * @param s The start. Receives the exit code.
+ * @param bar The loading bar, which takes over when no ROM was extracted.
  * @param res Receives the result.
  * @param playable True when an installed pack plays.
  * @return False when the start ends here.
  */
 static bool startup_unpack(StartupInboxCtx *s, StartupBarProgress *bar, InstInboxResult *res, bool playable) {
-    const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    const MoTechPackImporter importer = startup_importer();
+    extract_open();
+    extract_take_font();
     const bool failed =
         inst_inbox_process(user_dir, extra_rom_dir(), &importer, 1, startup_bar_progress, bar, res) != 0;
-    if (failed && !startup_unpack_failed(s, bar, res->error, playable))
+    if (failed && !startup_unpack_failed(s, res->error, playable))
         return false;
-    const bool unpacked = res->installed_count > 0;
-    s->unpacked = unpacked && !failed;
-    Com_Text(s->rom, sizeof s->rom, "%s", bar->rom);
     if (res->last_cpak_path[0])
         Com_Text(boot_cpak_path, sizeof boot_cpak_path, "%s", res->last_cpak_path);
-    if (!unpacked && !failed) {
-        bar->plan = sys_boot_plan(false);
+    if (failed) {
+        startup_bar_fail(bar, res->error);
+    } else if (res->installed_count == 0) {
+        extract_close();
         bar->plan.failed[SYS_BOOT_STAGE_VERIFY] = res->rejected_count > 0 && res->current_count == 0;
     }
     return true;
 }
 
 /**
- * Opens an installed pack: its levels get their light and the loading bar goes on to the assets.
+ * Opens an installed pack: its levels get their light and the start goes on to the assets.
  *
  * @param bar The loading bar.
  * @param assets The installed pack.
@@ -480,11 +620,19 @@ static void startup_open(StartupBarProgress *bar, const InstAssets *assets) {
     char unlit[512] = "";
     if (inst_assets_light(&inst_game, user_dir, startup_bar_progress, bar, unlit, sizeof unlit) != 0)
         (void)fprintf(stderr, "%s: the levels keep their original light: %s\n", inst_game.game, unlit);
-    char opening[SYS_BOOT_TEXT_MAX + 1];
     const char *slash = strrchr(assets->cart, '/');
-    Com_Text(opening, sizeof opening, "Opening %.48s", slash ? slash + 1 : assets->cart);
+    const char *cart = slash ? slash + 1 : assets->cart;
+    if (extract_start.open) {
+        char step[INST_STEP_TEXT_CAP];
+        inst_step_counted(step, INST_STEP_CHECKING, cart, 1, 1);
+        extract_progress(1.0f, step);
+        extract_draw();
+        return;
+    }
+    char opening[SYS_BOOT_TEXT_MAX + 1];
+    Com_Text(opening, sizeof opening, "Opening %.48s", cart);
     (void)startup_bar_draw(bar, SYS_BOOT_STAGE_ASSETS, 0.0f, opening);
-    Sys_VideoSetBootSteps(&bar->plan, bar->rom);
+    Sys_VideoSetBootSteps(&bar->plan);
 }
 
 /**
@@ -529,27 +677,28 @@ static Sys_StartupResult startup_inbox_task(void *ctx) {
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
     InstInboxResult res = {0};
     const bool pending = inst_inbox_has_pending(user_dir, extra_rom_dir(), &importer, 1);
-    StartupBarProgress bar = {.plan = sys_boot_plan(pending), .inbox = &res};
+    StartupBarProgress bar = {.plan = sys_boot_plan()};
 
-    /* The bar has text from its first frame: an installed pack gives the menu font now, and a start with no such pack uses
-     * the built in font until its first ROM is extracted. Packs and ROM both missing show no bar, the first run screen
-     * follows. */
+    /* The screen has text from its first frame: the built in font, and an installed pack gives the menu font now. Packs
+     * and ROM both missing show nothing, the first run screen follows. */
     InstAssets assets;
     InstAssetsStatus st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
     const bool playable = st == INST_ASSETS_OK;
-    if (playable || pending) {
-        if (!playable || !startup_font_from_pack(assets.cart))
-            startup_font_default();
-        (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_VERIFY, 0.0f,
-                               pending ? "Looking through the ROM folder" : "Checking the installed game packs");
-    }
+    if (playable)
+        (void)startup_font_from_pack(assets.cart);
+    if (playable || pending)
+        startup_font_default();
     if (pending) {
         if (!startup_unpack(s, &bar, &res, playable))
             return SYS_STARTUP_ENDED;
         st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
+    } else if (playable) {
+        (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_VERIFY, 0.0f, "Checking the installed game packs");
     }
-    if (st != INST_ASSETS_OK)
+    if (st != INST_ASSETS_OK) {
+        extract_close();
         return startup_first_run(s, st, &assets, &res);
+    }
     startup_open(&bar, &assets);
     return SYS_STARTUP_READY;
 }
@@ -1029,7 +1178,7 @@ static const MoTechGameModApi *game_inner;
 static double tick_seconds; /* the length of the newest tick, 0 before the first */
 
 /**
- * Draws one picture of the held loading bar. The game has built no frame yet, so this one is opened and ended here.
+ * Draws one picture of the held extraction screen. The game has built no frame yet, so this one is opened and ended here.
  */
 static void unpack_hold_render(void) {
     uint32_t width = 0, height = 0;
@@ -1490,7 +1639,7 @@ static void import_pending_roms(void) {
     if (!inst_inbox_has_pending(user_dir, extra, &importer, 1))
         return;
     BackdropProgressState prog = {0};
-    Com_Text(prog.caption, sizeof prog.caption, "%s", sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK));
+    Com_Text(prog.caption, sizeof prog.caption, "Extracting");
     UI_ProgressOverlaySet(true, 0.0f, prog.caption);
     InstInboxResult res = {0};
     if (inst_inbox_process(user_dir, extra, &importer, 1, backdrop_progress_cb, &prog, &res) != 0)
@@ -1518,22 +1667,17 @@ static void expansions_refresh(void *ctx) {
 
 static void menu_poll_inputs(void);
 
-/** Sounds the cue of the sweep over the held loading bar. */
-static int unpack_hold_cue(void) {
-    return menu_cue_play(MENU_SOUND_WHOOSH);
-}
-
 /**
- * Steps the held loading bar. The press that dismisses it is taken here, so neither the menus nor the game read it.
+ * Steps the held extraction screen. The press that dismisses it is taken here, so neither the menus nor the game read it.
  */
 static void unpack_hold_tick(double fixed_dt) {
     const MoTechConsole *con = motech_engine_console(engine);
     const bool pressed = IN_ConsumeAnyButtonPress() && !(con && motech_console_is_open(con));
     IN_ClearMenuInputs();
     IN_PadClearPending();
-    const int status = UI_UnpackHoldTick(pressed, unpack_hold_cue, fixed_dt);
+    const int status = UI_UnpackHoldTick(pressed, fixed_dt);
     if (status != MOTECH_OK)
-        (void)fprintf(stderr, "tick: the held loading bar was refused: %s\n", motech_status_name(status));
+        (void)fprintf(stderr, "tick: the held extraction screen was refused: %s\n", motech_status_name(status));
 }
 
 /** Tells the pause of the game about the console and the window. A scripted run has no player to wait for a focus. */
@@ -2312,9 +2456,8 @@ static int run_engine(const SysOptions *options, const char *base) {
         (void)fprintf(stderr, "live: the live apply seam did not start\n");
         goto done;
     }
-    /* A start that unpacked a ROM holds its full loading bar until a press. A run with no screen has nobody to press. */
-    UI_BootHoldRomSet(inbox_ctx.rom);
-    UI_UnpackHoldArm(inbox_ctx.unpacked && !Sys_CrashDetectHeadless());
+    /* A start that extracted a ROM holds its screen until a press. A run with no screen has nobody to press. */
+    extract_finish(!Sys_CrashDetectHeadless());
     result = engine_play();
 done:
     return engine_teardown(window, booted, result);

@@ -281,14 +281,16 @@ static void check_character_page(const UI_Assets *assets)
         for (int i = 0; i < UI_SELECT_ROSTER; i++)
             s_game.open[i] = true;
         for (int i = 0; i < UI_SELECT_PLAYERS; i++)
-            s_game.seat[i] = (UI_SelectSeat){true, true, cells[c], costumes[c], costumes[c]};
+            s_game.seat[i] = (UI_SelectSeat){
+                .seated = true, .choosing = true, .cell = cells[c], .costume = costumes[c], .costumes = costumes[c]};
         open_screen(assets, UI_SELECT_OWNER_CHARACTER);
         walk_page(UI_SELECT_PLAYERS);
     }
 
     /* A full table walks every row. */
     for (int i = 0; i < UI_SELECT_PLAYERS; i++)
-        s_game.seat[i] = (UI_SelectSeat){true, true, i == 0 ? 0 : UI_SELECT_ROSTER - 1, 0, UI_SELECT_COSTUMES};
+        s_game.seat[i] = (UI_SelectSeat){
+            .seated = true, .choosing = true, .cell = i == 0 ? 0 : UI_SELECT_ROSTER - 1, .costumes = UI_SELECT_COSTUMES};
     open_screen(assets, UI_SELECT_OWNER_CHARACTER);
     walk_page(UI_SELECT_PLAYERS);
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++)

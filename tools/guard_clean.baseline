@@ -441,7 +441,7 @@ clean.function-complexity code/game/src/ENGINE/UNICOL/UNICOL/CCINEMA_UPDATESEQUE
 clean.function-complexity code/game/src/ENGINE/UNICOL/UNICOL/UNICOL.c 41
 clean.function-complexity code/game/src/ENGINE/VISDATA/VISDATA.c 3
 clean.function-complexity code/game/src/FRONTEND/ACHIEVEMENT/ACHIEVEMENT.c 17
-clean.function-complexity code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c 6
+clean.function-complexity code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c 4
 clean.function-complexity code/game/src/FRONTEND/PREVIEW/PREVIEW.c 1
 clean.function-complexity code/game/src/FRONTEND/STAGE/STAGE.c 9
 clean.function-complexity code/game/src/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c 4

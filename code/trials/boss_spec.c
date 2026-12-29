@@ -314,7 +314,8 @@ static BossAttack read_attack(Reader *r, const Com_Json *object, const char *whe
         char weapon[48];
         text(r, object, where, "weapon", weapon, sizeof weapon);
         out.weapon = Com_MatchWeaponFind(weapon);
-        if (out.weapon < 0)
+        /* The number of a pack weapon lies past the table of the cartridge, whose effects a boss fires. */
+        if (out.weapon < 0 || out.weapon >= COM_MATCH_WEAPONS)
             fault(r, where, "weapon", "Rage Wars has no such weapon");
         point(r, Com_JsonMember(object, "from"), where, "from", BODY_METRES_MOST, BOSS_UNITS_PER_METRE, out.from);
         out.from[0] = -out.from[0];

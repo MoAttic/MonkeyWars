@@ -54,6 +54,6 @@ stun, which makes a cycle. One that does not is gone for good, as a rotor or an 
 ## Attacks
 
 An attack warns for `warn` seconds, strikes `count` times with `gap` seconds between, and rests for `rest`. A `shot` fires a
-weapon of Rage Wars, whose damage it does, at the nearest player. `spread` fans its strikes out from side to side: at once
+weapon of Rage Wars, whose damage it does, at the nearest player. It fires no weapon of a pack. `spread` fans its strikes out from side to side: at once
 with a `gap` of 0, else as a sweep. A `burst` hurts everyone within `radius`, less the farther out, around the boss or `at`
 the `target`. The difficulty of the match scales both. `cue` plays a sound of the character as the warning.

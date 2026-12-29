@@ -98,7 +98,7 @@
         "rest": {"$ref": "#/$defs/some_seconds"},
         "count": {"type": "integer", "minimum": 1, "maximum": 64},
         "gap": {"$ref": "#/$defs/seconds", "description": "Seconds between two shots, 0 for all at once."},
-        "weapon": {"type": "string", "description": "A Rage Wars weapon, which sets the damage."},
+        "weapon": {"type": "string", "description": "A weapon of Rage Wars and none of a pack, which sets the damage."},
         "from": {"$ref": "#/$defs/point", "description": "The muzzle, as at of a weak point."},
         "spread": {"type": "number", "minimum": 0, "maximum": 360, "description": "Degrees from the first shot to the last."}
       }

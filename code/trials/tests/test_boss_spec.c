@@ -5,6 +5,7 @@
 
 #include "motech/status.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_matchspec.h"
 #include "test_check.h"
 #include "trials/boss_spec.h"
 
@@ -113,6 +114,15 @@ typedef struct Fault {
     const char *find, *put, *why;
 } Fault;
 
+/**
+ * Finds the one weapon of a pack, as the row of the pack weapons does.
+ * @param name The name.
+ * @return Its number, past those of the cartridge, or -1.
+ */
+static int pack_weapon(const char *name) {
+    return strcmp(name, "fixture:blaster") == 0 ? COM_MATCH_WEAPONS + 42 : -1;
+}
+
 /** Each broken rule is refused and names its member. */
 static void faults_are_named(void) {
     static const Fault faults[] = {
@@ -134,6 +144,7 @@ static void faults_are_named(void) {
         {"\"id\": \"back\"", "\"id\": \"eye\"", "share an id"},
         {"\"kind\": \"shot\"", "\"kind\": \"beam\"", "attacks[0].kind"},
         {"Grenade Launcher", "Spoon", "attacks[0].weapon"},
+        {"Grenade Launcher", "fixture:blaster", "attacks[0].weapon"},
         {"\"at\": \"self\"", "\"at\": \"moon\"", "attacks[1].at"},
         {"\"count\": 3", "\"count\": 2.5", "attacks[0].count"},
         {"\"weak_points\": [\"eye\"]", "\"weak_points\": [\"toe\"]", "phases[0].weak_points"},
@@ -144,6 +155,8 @@ static void faults_are_named(void) {
         {"\"kind\": \"leap\"", "\"kind\": \"swim\"", "phases[1].kind"},
         {"\"speed\": 12, ", "", "phases[1].speed"},
     };
+    Com_MatchWeaponsSet(pack_weapon, nullptr);
+    Test_Check(Com_MatchWeaponFind("fixture:blaster") >= COM_MATCH_WEAPONS, "a match knows the weapon of the pack");
     for (size_t i = 0; i < sizeof faults / sizeof faults[0]; i++) {
         char text[sizeof warden + 64], why[256] = "";
         const char *at = strstr(warden, faults[i].find);
@@ -159,6 +172,7 @@ static void faults_are_named(void) {
         Test_Check(status == MOTECH_ERR_FORMAT && spec == nullptr && strstr(why, faults[i].why) != nullptr,
                    "a broken rule is refused by name");
     }
+    Com_MatchWeaponsSet(nullptr, nullptr);
 }
 
 /** A story boss needs its pan, and a mini-boss that brings one keeps it. */

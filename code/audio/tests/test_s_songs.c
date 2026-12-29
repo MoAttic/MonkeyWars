@@ -43,6 +43,11 @@ static _Atomic size_t freed_inside; /* songs freed on another one */
 void real_midi_free(S_MidiSong *song) __asm__("__real_S_MidiFree");
 void counted_midi_free(S_MidiSong *song) __asm__("__wrap_S_MidiFree");
 
+/**
+ * Counts a freed song by the thread it was freed on, then frees it.
+ *
+ * @param song The song.
+ */
 void counted_midi_free(S_MidiSong *song)
 {
     if (SDL_GetCurrentThreadID() == game_thread)
@@ -146,7 +151,7 @@ static void check_over(const MoTechCvar *volume, const S_MidiBank *bank)
     (void)audible(m, 2205);
     const size_t before = freed;
     CHECK(S_MixerMusicDrain(m) == MOTECH_OK && freed == before + 1);
-    (void)audible(m, 10 * RATE); /* the echo dies away */
+    (void)audible(m, (size_t)10 * RATE); /* the echo dies away */
     CHECK(!audible(m, SONG_FRAMES));
     CHECK(S_MixerMusicPlay(m, song_of(bank), GAIN, true, 0) == MOTECH_OK && audible(m, SONG_FRAMES));
     S_MixerDestroy(m);

@@ -137,9 +137,12 @@ static void pointer(int owner) {
         const int before = UI_SceneFocus(layer);
         const MoTechPointerEventKind kinds[] = {MOTECH_POINTER_MOVE, MOTECH_POINTER_PRESS,
                                                 MOTECH_POINTER_RELEASE};
-        for (size_t k = 0; k < sizeof kinds / sizeof kinds[0]; ++k)
-            Test_Check(send(kinds[k], -3.0f * w, -3.0f * h, w, h) == MOTECH_OK && g_calls == 0,
-                       "a pointer outside the window reaches nothing");
+        for (size_t k = 0; k < sizeof kinds / sizeof kinds[0]; ++k) {
+            /* A click anywhere continues the match start notice. */
+            const int calls = owner == PAUSE_SCREEN_START && kinds[k] == MOTECH_POINTER_RELEASE;
+            Test_Check(send(kinds[k], -3.0f * w, -3.0f * h, w, h) == MOTECH_OK && g_calls == calls,
+                       "a pointer outside the window reaches only the notice");
+        }
         Test_Check(UI_SceneFocus(layer) == before, "a miss leaves the cursor");
     }
     static const float bad[][2] = {{0, 0}, {-1, 480}, {NAN, 480}, {640, INFINITY}};

@@ -435,7 +435,8 @@ static void check_row(int owner, int layer, const UI_SceneRow *row, const Window
 }
 
 /**
- * Proves the back click, the replayed serial and the bars of an open screen.
+ * Proves the back click, the replayed serial and the bars of an open screen. The bars hit nothing, save on the match start
+ * notice, which a click anywhere continues.
  * @param owner the screen owner
  * @param window the window
  */
@@ -451,7 +452,9 @@ static void check_back(int owner, const Window *window)
         MoTechPointerEvent press = {.serial = ++g_serial, .kind = MOTECH_POINTER_PRESS, .point = {bx, by}};
         check(to_game(window, &press) == MOTECH_OK && g_calls == 0, "a press in the bars of screen %d hits nothing", owner);
         MoTechPointerEvent release = {.serial = ++g_serial, .kind = MOTECH_POINTER_RELEASE, .point = {bx, by}};
-        check(to_game(window, &release) == MOTECH_OK && g_calls == 0, "a release in the bars of screen %d hits nothing", owner);
+        const int continues = owner == PAUSE_SCREEN_START;
+        check(to_game(window, &release) == MOTECH_OK && g_calls == continues, "a release in the bars of screen %d answers %d",
+              owner, continues);
     }
 }
 

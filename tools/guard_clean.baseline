@@ -4,7 +4,6 @@ clean.boolean-chain cmake/tools/host_run.c 2
 clean.boolean-chain cmake/tools/pointer_truncation.c 1
 clean.boolean-chain code/assets/builtin_art.c 2
 clean.boolean-chain code/assets/model_events.c 3
-clean.boolean-chain code/assets/pack_additive.c 11
 clean.boolean-chain code/assets/pack_level.c 2
 clean.boolean-chain code/assets/pack_manifest.c 2
 clean.boolean-chain code/assets/pack_overlay.c 7
@@ -16,7 +15,6 @@ clean.boolean-chain code/assets/ui/gen/skin_pixels.c 7
 clean.boolean-chain code/audio/s_cues.c 2
 clean.boolean-chain code/audio/s_events.c 7
 clean.boolean-chain code/audio/s_output.c 2
-clean.boolean-chain code/audio/s_pack_cues.c 4
 clean.boolean-chain code/audio/s_plugin.c 5
 clean.boolean-chain code/audio/s_thread.c 1
 clean.boolean-chain code/client/cl_framerate.c 5
@@ -158,7 +156,6 @@ clean.boolean-chain code/game/src/OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMETRY.c 2
 clean.boolean-chain code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 2
 clean.boolean-chain code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c 2
 clean.boolean-chain code/game/src/PICKUP/PICKUP_APPLYSPECIALPICKUP.c 4
-clean.boolean-chain code/game/src/PICKUP/PICKUP_CANCOLLECT.c 1
 clean.boolean-chain code/input/in_capture.c 1
 clean.boolean-chain code/input/in_look.c 1
 clean.boolean-chain code/input/in_mouse.c 1
@@ -229,7 +226,6 @@ clean.boolean-chain code/sys/sys_perf.c 1
 clean.boolean-chain code/sys/sys_prepack.c 8
 clean.boolean-chain code/sys/sys_process.c 1
 clean.boolean-chain code/sys/sys_video.c 21
-clean.boolean-chain code/sys/sys_video_policy.h 3
 clean.boolean-chain code/sys/sys_video_window.h 1
 clean.boolean-chain code/sys/win32/win_posix.c 1
 clean.boolean-chain code/trials/trials_page.c 4
@@ -237,7 +233,7 @@ clean.boolean-chain code/ui/binding_menu.c 1
 clean.boolean-chain code/ui/button_icons.c 2
 clean.boolean-chain code/ui/menu_rock.c 2
 clean.boolean-chain code/ui/mwui_input.c 3
-clean.boolean-chain code/ui/mwui_menu.c 12
+clean.boolean-chain code/ui/mwui_menu.c 10
 clean.boolean-chain code/ui/mwui_theme.c 3
 clean.boolean-chain code/ui/name_entry.c 2
 clean.boolean-chain code/ui/preview_spin.h 1
@@ -338,7 +334,6 @@ clean.duplicate-code code/game/src/MENU/TRACK/TRACK_UPDATETRACKCAMERA.c 128
 clean.duplicate-code code/game/src/MENU/TRACK_ANGLES/TRACK_ANGLES.c 216
 clean.function-complexity cmake/tools/deb_record.c 1
 clean.function-complexity code/assets/model_events.c 9
-clean.function-complexity code/assets/pack_additive.c 7
 clean.function-complexity code/assets/pack_arena.c 3
 clean.function-complexity code/assets/pack_fighter.c 2
 clean.function-complexity code/assets/pack_level.c 10
@@ -349,7 +344,6 @@ clean.function-complexity code/assets/particle_sounds.c 19
 clean.function-complexity code/assets/ui/gen/skin_pixels.c 20
 clean.function-complexity code/audio/s_cues.c 6
 clean.function-complexity code/audio/s_events.c 6
-clean.function-complexity code/audio/s_pack_cues.c 8
 clean.function-complexity code/audio/s_plugin.c 3
 clean.function-complexity code/client/cl_runner_catalog.c 4
 clean.function-complexity code/fighter/fighter_doll.c 1
@@ -458,7 +452,7 @@ clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMET
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 21
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c 7
 clean.function-complexity code/game/src/PICKUP/PICKUP_APPLYSPECIALPICKUP.c 3
-clean.function-complexity code/game/src/PICKUP/PICKUP_CANCOLLECT.c 18
+clean.function-complexity code/game/src/PICKUP/PICKUP_CANCOLLECT.c 16
 clean.function-complexity code/input/in_keymap.c 14
 clean.function-complexity code/input/in_map.c 1
 clean.function-complexity code/input/in_pad.c 13
@@ -481,7 +475,6 @@ clean.function-complexity code/sys/sys_video.c 72
 clean.function-complexity code/trials/trials_page.c 16
 clean.function-complexity code/ui/menu_rock.c 1
 clean.function-complexity code/ui/mwui_input.c 24
-clean.function-complexity code/ui/mwui_menu.c 73
 clean.function-complexity code/ui/mwui_theme.c 38
 clean.function-complexity code/ui/screens/options_rows.c 61
 clean.function-complexity code/ui/screens/players_screens.c 5
@@ -491,7 +484,7 @@ clean.function-complexity code/ui/steel_pack.c 8
 clean.function-complexity code/ui/ui_assets.c 11
 clean.function-complexity code/ui/ui_console.c 9
 clean.function-complexity code/ui/ui_text.c 7
-clean.function-complexity packaging/native/inst_assets.c 62
+clean.function-complexity packaging/native/inst_assets.c 57
 clean.function-complexity packaging/native/inst_audio.c 17
 clean.function-complexity packaging/native/inst_cart_layouts.c 10
 clean.function-complexity packaging/native/inst_catalog_cart.c 48
@@ -543,7 +536,6 @@ clean.no-void-error-discard code/client/cl_capture.c 3
 clean.no-void-error-discard code/client/cl_framerate.c 4
 clean.no-void-error-discard code/client/cl_quick_match.c 2
 clean.no-void-error-discard code/client/cl_resolution.c 4
-clean.no-void-error-discard code/client/cl_runner.c 12
 clean.no-void-error-discard code/client/cl_runner_match.c 2
 clean.no-void-error-discard code/client/cl_runner_script.c 5
 clean.no-void-error-discard code/client/cl_update_check.c 1

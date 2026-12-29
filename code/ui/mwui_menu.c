@@ -148,8 +148,9 @@ static Size measure_grid(const MwuiNode *n, const MwuiTheme *theme, float scale,
     }
     const int rows = n->columns > 0 ? grid_rows(n) : 0;
     const int cols = n->child_count < n->columns ? n->child_count : n->columns;
-    return (Size){(float)cols * cell_w + (cols > 1 ? gap * (float)(cols - 1) : 0.0f) + b.l + b.r,
-                  (float)rows * cell_h + (rows > 1 ? gap * (float)(rows - 1) : 0.0f) + b.t + b.b};
+    const float gaps_w = cols > 1 ? gap * (float)(cols - 1) : 0.0f;
+    const float gaps_h = rows > 1 ? gap * (float)(rows - 1) : 0.0f;
+    return (Size){(float)cols * cell_w + gaps_w + b.l + b.r, (float)rows * cell_h + gaps_h + b.t + b.b};
 }
 
 /* The size of a VBOX, HBOX or panel: its children in a line. */
@@ -171,7 +172,9 @@ static Size measure_line(const MwuiNode *n, const MwuiTheme *theme, float scale,
     }
     if (count > 1)
         main += gap * (float)(count - 1);
-    return (Size){(horizontal ? main : cross) + b.l + b.r, (horizontal ? cross : main) + b.t + b.b};
+    const float width = horizontal ? main : cross;
+    const float height = horizontal ? cross : main;
+    return (Size){width + b.l + b.r, height + b.t + b.b};
 }
 
 /* The size of a node without children. A spacer and a viewport have none of their own. */

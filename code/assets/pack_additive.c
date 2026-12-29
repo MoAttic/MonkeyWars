@@ -755,12 +755,17 @@ static const char *arena_fault(Loaded *pack, const Com_Json *item, size_t place)
     return nullptr;
 }
 
+/** Why a list hides an entry that its reader refused. The reader of a weapon says it itself, in reason. */
+static const char *refusal_of(Pack_List list, const char *reason)
+{
+    if (list == PACK_LIST_CHARACTERS) return "it is malformed in pack.json or misses a file";
+    return list == PACK_LIST_ARENAS ? "it is malformed in pack.json or misses its level.json" : reason;
+}
+
 /** Reads one list of pack.json. An entry that is malformed or clashes with one before it is hidden. Returns MOTECH_OK or
  * MOTECH_ERR_NOMEM. */
 static int read_list(Loaded *pack, const Com_Json *items, Pack_List list)
 {
-    static const char *const bad[PACK_LIST_COUNT] = {"it is malformed in pack.json or misses a file",
-                                                     "it is malformed in pack.json or misses its level.json", nullptr};
     char reason[WHY_BYTES];
     Pack_Additive *info = &pack->info;
     size_t *count;
@@ -772,7 +777,7 @@ static int read_list(Loaded *pack, const Com_Json *items, Pack_List list)
         const Com_Json *item = Com_JsonAt(items, i);
         const int status = read_entry(pack, item, list, *count, reason, sizeof reason);
         if (status == MOTECH_ERR_NOMEM) return status;
-        const char *why = clash_or(info, list, *count, status == MOTECH_OK, list == PACK_LIST_WEAPONS ? reason : bad[list]);
+        const char *why = clash_or(info, list, *count, status == MOTECH_OK, refusal_of(list, reason));
         if (!why && list == PACK_LIST_ARENAS) why = arena_fault(pack, item, *count);
         if (!why) {
             if (list == PACK_LIST_ARENAS) report_modes(&info->arenas[*count]);

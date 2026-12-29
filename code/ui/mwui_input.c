@@ -56,6 +56,19 @@ static void press_on(MwuiNav *nav, int id)
 }
 
 /**
+ * Puts the pointer on the row a wheel turned, which takes the focus when it is a plain one.
+ * @param nav the navigation
+ * @param id the row id
+ * @param focuses true for a row that takes the focus from the pointer
+ */
+static void wheel_on(MwuiNav *nav, int id, bool focuses)
+{
+    nav->hover = id;
+    if (focuses)
+        focus_to(nav, id);
+}
+
+/**
  * Follows a move of the pointer. Coming onto a row is heard, leaving every row is not, and the focus stays on the row left.
  * @param nav the navigation
  * @param id the row under the pointer, 0 for none
@@ -441,9 +454,7 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
         *out = act(MWUI_ACT_ADJUST, id, turn_of(boxes, count, theme, scale, id, event->point.x));
         break;
     case MOTECH_GESTURE_WHEEL_TURN:
-        nav->hover = id;
-        if (focuses)
-            focus_to(nav, id);
+        wheel_on(nav, id, focuses);
         if (takes_wheel(find(boxes, count, id)))
             *out = act(MWUI_ACT_ADJUST, id, gesture.turn);
         break;

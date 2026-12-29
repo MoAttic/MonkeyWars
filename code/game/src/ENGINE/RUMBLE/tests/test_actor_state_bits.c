@@ -51,12 +51,12 @@ static void level_begin(void) {
 
 static void each_actor_has_the_bit_of_its_own_number(void) {
     level_begin();
-    for (int i = 0; i < ACTORS; i++) {
+    for (unsigned i = 0; i < ACTORS; i++) {
         memset(s_bits, 0, sizeof s_bits);
         Test_Check(Rumble_TestActorStateBit(&s_world, &s_actors[i]) == 0, "a clear bit reads as clear");
         Rumble_SetActorStateBit(&s_world, &s_actors[i], 1);
-        Test_Check(s_bits[i / 8] == 1U << (i % 8) && s_bits[1 - i / 8] == 0, "an actor sets the bit of its number alone");
-        for (int k = 0; k < ACTORS; k++) {
+        Test_Check(s_bits[i / 8] == (1U << (i % 8)) && s_bits[1 - i / 8] == 0, "an actor sets the bit of its number alone");
+        for (unsigned k = 0; k < ACTORS; k++) {
             Test_Check(Rumble_TestActorStateBit(&s_world, &s_actors[k]) == (k == i), "the bit reads back for its actor alone");
         }
         Rumble_SetActorStateBit(&s_world, &s_actors[i], 0);

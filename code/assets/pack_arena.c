@@ -193,7 +193,25 @@ static bool read_leaves(const Com_Json *leaves, Pack_Lift *lift)
     if (!first || !second) return false;
     lift->ridden = strcmp(first, "ridden") == 0;
     lift->empty = strcmp(second, "empty") == 0;
-    return (lift->ridden || strcmp(first, "timed") == 0) && (lift->empty || strcmp(second, "timed") == 0);
+    const bool first_known = lift->ridden || strcmp(first, "timed") == 0;
+    const bool second_known = lift->empty || strcmp(second, "timed") == 0;
+    return first_known && second_known;
+}
+
+/**
+ * Reads the way of a lift: its two stops, its speed and its two rests.
+ * @param entry The lift.
+ * @param lift The lift being filled.
+ * @return true when all are numbers a lift can have.
+ */
+static bool read_way(const Com_Json *entry, Pack_Lift *lift)
+{
+    const Com_Json *stops = Com_JsonMember(entry, "stops");
+    if (!Com_JsonIsArray(stops) || Com_JsonSize(stops) != 2) return false;
+    for (size_t i = 0; i < 2; ++i)
+        if (!numbers(Com_JsonAt(stops, i), lift->stops[i], 3)) return false;
+    if (!number(Com_JsonMember(entry, "speed"), &lift->speed) || !numbers(Com_JsonMember(entry, "rest"), lift->rest, 2)) return false;
+    return lift->speed >= 0.0f && lift->rest[0] >= 0.0f && lift->rest[1] >= 0.0f;
 }
 
 /**
@@ -212,15 +230,9 @@ static int read_lift(MoTechVfs *vfs, const char *json, const Com_Json *entry, Pa
     Pack_Lift *lift = &out->lifts[out->lift_count++];
     const char *node = Com_JsonGetString(Com_JsonMember(entry, "node"), nullptr);
     const char *mesh = path_member(entry, "collision");
-    const Com_Json *stops = Com_JsonMember(entry, "stops");
     if (!members_within(entry, "object actor instance node collision stops speed rest leaves ") || !node || !mesh)
         return refuse(why, capacity, json, "a lift is not as the schema has it", MOTECH_ERR_FORMAT);
-    const bool paired = node[0] && Com_JsonIsArray(stops) && Com_JsonSize(stops) == 2;
-    const bool placed = paired && numbers(Com_JsonAt(stops, 0), lift->stops[0], 3) &&
-                        numbers(Com_JsonAt(stops, 1), lift->stops[1], 3);
-    const bool paced = number(Com_JsonMember(entry, "speed"), &lift->speed) && lift->speed >= 0.0f;
-    const bool rested = numbers(Com_JsonMember(entry, "rest"), lift->rest, 2) && lift->rest[0] >= 0.0f && lift->rest[1] >= 0.0f;
-    if (!placed || !paced || !rested)
+    if (!node[0] || !read_way(entry, lift))
         return refuse(why, capacity, json, "a lift is not as the schema has it", MOTECH_ERR_FORMAT);
     if (!read_leaves(Com_JsonMember(entry, "leaves"), lift))
         return refuse(why, capacity, json,

@@ -175,8 +175,9 @@ static bool lift_values(const Pack_Lift *lift, Lift *out) {
     out->trip = length / lift->speed * TIME_UNITS_PER_SECOND;
     out->rest[0] = lift->rest[0] * TIME_UNITS_PER_SECOND;
     out->rest[1] = lift->rest[1] * TIME_UNITS_PER_SECOND;
-    out->moves = (uint32_t)LIFT_MOVES | (lift->ridden ? (uint32_t)LIFT_RIDDEN : 0U) |
-                 (lift->empty ? (uint32_t)LIFT_EMPTY | (uint32_t)LIFT_HALTS : 0U);
+    out->moves = (uint32_t)LIFT_MOVES;
+    if (lift->ridden) out->moves |= (uint32_t)LIFT_RIDDEN;
+    if (lift->empty) out->moves |= (uint32_t)LIFT_EMPTY | (uint32_t)LIFT_HALTS;
     out->even = lift->ridden ? 0 : 1; /* as the platforms of the cartridges have it */
     return length > 0 && out->width > 0 && out->height > 0 && out->depth > 0;
 }

@@ -329,7 +329,6 @@ clean.duplicate-code code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORT
 clean.duplicate-code code/game/src/ENGINE/LIGHTING/LIGHTING.c 212
 clean.duplicate-code code/game/src/ENGINE/LISTS/LISTS.c 256
 clean.duplicate-code code/game/src/ENGINE/PARTICLE/PARTICLE_UPDATESYSTEM.c 202
-clean.duplicate-code code/game/src/ENGINE/SCENE/SCENE_DRAWTRANSITIONCOLOROVERLAY.c 278
 clean.duplicate-code code/game/src/ENGINE/SCENE/SCENE_FINDTRACKEDACTORS.c 370
 clean.duplicate-code code/game/src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c 216
 clean.duplicate-code code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 111
@@ -344,7 +343,7 @@ clean.duplicate-code code/game/src/MENU/TRACK_ANGLES/TRACK_ANGLES.c 216
 clean.function-complexity cmake/tools/deb_record.c 1
 clean.function-complexity code/assets/model_events.c 9
 clean.function-complexity code/assets/pack_additive.c 7
-clean.function-complexity code/assets/pack_arena.c 5
+clean.function-complexity code/assets/pack_arena.c 3
 clean.function-complexity code/assets/pack_fighter.c 2
 clean.function-complexity code/assets/pack_level.c 10
 clean.function-complexity code/assets/pack_overlay.c 10

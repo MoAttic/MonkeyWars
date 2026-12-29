@@ -29,6 +29,7 @@ static void test_load(void)
     CHECK(model.vertex_bones == nullptr);
     CHECK(model.material_count == 1);
     CHECK(model.materials[0].image_count == 2 && model.materials[0].frame_ticks == 5);
+    CHECK(model.materials[0].interp == PACK_INTERP_BLEND);
     CHECK(strcmp(model.materials[0].images[0], "textures/ui/skin.png") == 0);
     CHECK(strcmp(model.materials[0].images[1], "textures/ui/skin_1.png") == 0);
     CHECK(model.materials[0].wrap_u == PACK_WRAP_CLAMP && model.materials[0].wrap_v == PACK_WRAP_REPEAT);
@@ -156,7 +157,7 @@ static void test_joints(void)
 
 /**
  * Checks the texture variations of a material: a pack from before them, a first image that is not the base color image,
- * a list on an untextured material, images with no time to show and a colour that is missing or no four bytes are all
+ * a list or an interp mode on an untextured material, a mode with no meaning, images with no time to show and a colour that is missing or no four bytes are all
  * refused. So is a normal map with a strength or coordinates of its own, with no texture behind it or on no image.
  */
 static void test_variation_refusals(void)
@@ -169,6 +170,9 @@ static void test_variation_refusals(void)
         "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":0,"
         "\"variations\":[\"a.png\",\"b.png\"]}}",
         "{\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":1,\"variations\":[\"a.png\"]}}",
+        "{\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"interp\":\"step\"}}",
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":1,"
+        "\"interp\":\"BLEND\",\"variations\":[\"a.png\"]}}",
         "{}", "{\"extras\":{\"prim\":[1,2,3,4]}}", "{\"extras\":{\"prim\":[1,2,3],\"env\":[5,6,7,8]}}",
         "{\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,256]}}",
         "{\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,-1,8]}}",

@@ -35,6 +35,13 @@ enum {
     PACK_ALPHA_BLEND = 2
 };
 
+/** How a material passes from one image to the next while a draw cycles them, from the extras member interp. */
+enum {
+    PACK_INTERP_AUTO = 0,  /* as the setting r_texAnimInterp says */
+    PACK_INTERP_BLEND = 1, /* always fades each image into the next */
+    PACK_INTERP_STEP = 2   /* always shows one whole image at a time */
+};
+
 /** Face culling of a material, from the glTF doubleSided flag. Matches R_CullMode so R_ModelRegister forwards it directly. */
 enum {
     PACK_CULL_NONE = R_CULL_NONE,
@@ -58,6 +65,7 @@ typedef struct Com_Json Com_Json;
  * images holds the pack path of every variation of the texture, image_count of them, null for an untextured material.
  * A draw asks for one by number (R_ModelState variation), so one wall model is stone in one arena and metal in another.
  * The first is the glTF base color image. frame_ticks is how many game frames each image shows when a draw cycles them.
+ * interp says whether such a draw fades each image into the next, PACK_INTERP_AUTO when the extras name no mode.
  * prim and env are the two colours of the material in the cartridge. The part flags say how the draw mixes them.
  * normal_image is the pack path of the glTF normalTexture, empty for a material that names none. It then takes the map beside
  * each image, if there is one (Pack_NormalLoad).
@@ -68,6 +76,7 @@ typedef struct R_MaterialDef {
     char normal_image[PACK_IMAGE_PATH_BYTES];
     uint32_t image_count;
     uint32_t frame_ticks;
+    uint32_t interp;
     uint32_t wrap_u;
     uint32_t wrap_v;
     uint32_t filter;

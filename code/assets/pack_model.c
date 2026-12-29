@@ -388,7 +388,28 @@ static int read_images(const Com_Json *list, const char *base, R_MaterialDef *de
 }
 
 /**
- * Reads the texture variations of a textured material: the image paths and how long each shows when a draw cycles them.
+ * Reads how a material passes from one image to the next.
+ * @param extras The extras of the material.
+ * @param def The material being filled, whose mode stays PACK_INTERP_AUTO when the extras name none.
+ * @return true for no mode and for one the reader knows.
+ */
+static bool read_interp(const Com_Json *extras, R_MaterialDef *def)
+{
+    static const char *const names[] = {
+        [PACK_INTERP_AUTO] = "auto", [PACK_INTERP_BLEND] = "blend", [PACK_INTERP_STEP] = "step"};
+    if (!Com_JsonContains(extras, "interp")) return true;
+    const char *mode = Com_JsonGetString(Com_JsonMember(extras, "interp"), nullptr);
+    for (uint32_t i = 0; mode && i < sizeof names / sizeof *names; ++i)
+        if (strcmp(mode, names[i]) == 0) {
+            def->interp = i;
+            return true;
+        }
+    return false;
+}
+
+/**
+ * Reads the texture variations of a textured material: the image paths, how long each shows when a draw cycles them and how
+ * one passes to the next.
  * A pack from before the variations has no list, and its walls would all wear the first image, so it is refused.
  * @param material The glTF material object.
  * @param base The path of the base color image, which must be the first variation.
@@ -402,6 +423,7 @@ static int read_variations(const Com_Json *material, const char *base, R_Materia
     const size_t count = Com_JsonIsArray(list) ? Com_JsonSize(list) : 0;
     if (!get_uint(extras, "frame_ticks", &def->frame_ticks)) return MOTECH_ERR_FORMAT;
     if (count > 1 && def->frame_ticks == 0) return MOTECH_ERR_FORMAT;
+    if (!read_interp(extras, def)) return MOTECH_ERR_FORMAT;
     return read_images(list, base, def);
 }
 
@@ -485,8 +507,9 @@ static int read_sampler(const Com_Json *doc, const Com_Json *texture, R_Material
 static int read_material_image(const Com_Json *doc, const Com_Json *material, R_MaterialDef *def)
 {
     const Com_Json *pbr = Com_JsonMember(material, "pbrMetallicRoughness");
+    const Com_Json *extras = Com_JsonMember(material, "extras");
     if (!Com_JsonContains(pbr, "baseColorTexture"))
-        return Com_JsonContains(Com_JsonMember(material, "extras"), "variations") ? MOTECH_ERR_FORMAT : MOTECH_OK;
+        return Com_JsonContains(extras, "variations") || Com_JsonContains(extras, "interp") ? MOTECH_ERR_FORMAT : MOTECH_OK;
     uint32_t index = 0;
     if (!get_uint(Com_JsonMember(pbr, "baseColorTexture"), "index", &index)) return MOTECH_ERR_FORMAT;
     const char *uri = texture_uri(doc, index, nullptr);
@@ -578,7 +601,7 @@ static int read_material_state(const Com_Json *material, R_MaterialDef *def)
  */
 static bool extras_known(const Com_Json *extras, uint32_t source, char *why, size_t capacity)
 {
-    static const char *const known[] = {"image", "variations", "frame_ticks", "mirror_s", "source_flags"};
+    static const char *const known[] = {"image", "variations", "frame_ticks", "interp", "mirror_s", "source_flags"};
     for (size_t i = 0; i < Com_JsonSize(extras); ++i) {
         const char *key = Com_JsonKeyAt(extras, i, nullptr);
         size_t k = 0;
@@ -630,7 +653,8 @@ static int read_level_image(const Com_Json *material, const Com_Json *extras, R_
         const char *image = Com_JsonGetString(Com_JsonMember(extras, "image"), nullptr);
         return image ? read_variations(material, image, def) : MOTECH_ERR_FORMAT;
     }
-    const bool stray = Com_JsonContains(extras, "variations") || Com_JsonContains(extras, "frame_ticks");
+    const bool stray = Com_JsonContains(extras, "variations") || Com_JsonContains(extras, "frame_ticks") ||
+                       Com_JsonContains(extras, "interp");
     return stray ? MOTECH_ERR_FORMAT : MOTECH_OK;
 }
 

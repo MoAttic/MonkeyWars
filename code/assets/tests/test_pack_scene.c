@@ -83,6 +83,28 @@ static void test_load(void)
     Pack_SceneFree(&scene);
 }
 
+/** Checks each way from one image to the next that a material may name, and that no name means auto. */
+static void test_interp_modes(void)
+{
+    static const struct {
+        const char *json;
+        uint32_t interp;
+    } modes[] = {
+        {SCENE_JSON(PLAIN "," TEXTURED(TWO ",\"frame_ticks\":3"), TREE), PACK_INTERP_AUTO},
+        {SCENE_JSON(PLAIN "," TEXTURED(TWO ",\"frame_ticks\":3,\"interp\":\"auto\""), TREE), PACK_INTERP_AUTO},
+        {SCENE_JSON(PLAIN "," TEXTURED(TWO ",\"frame_ticks\":3,\"interp\":\"blend\""), TREE), PACK_INTERP_BLEND},
+        {SCENE_JSON(PLAIN "," TEXTURED(TWO ",\"frame_ticks\":3,\"interp\":\"step\""), TREE), PACK_INTERP_STEP},
+    };
+    for (size_t i = 0; i < sizeof modes / sizeof *modes; ++i) {
+        Pack_Scene scene;
+        char why[256];
+        CHECK(load(modes[i].json, &scene, why, sizeof why) == MOTECH_OK && scene.model_count == 2);
+        if (scene.model_count != 2) return;
+        CHECK(scene.models[1].materials[0].interp == modes[i].interp);
+        Pack_SceneFree(&scene);
+    }
+}
+
 /** Checks that two nodes of one mesh keep their own pick: a wall stands still on an image while water runs through all. */
 static void test_still_beside_moving(void)
 {
@@ -116,6 +138,9 @@ static void test_material_refusals(void)
         SCENE_JSON(PLAIN ",{\"extras\":{\"image\":\"a.png\"}}", TREE),
         SCENE_JSON(PLAIN ",{\"extras\":{\"variations\":[\"a.png\"]}}", TREE),
         SCENE_JSON(PLAIN ",{\"extras\":{\"frame_ticks\":1}}", TREE),
+        SCENE_JSON(PLAIN ",{\"extras\":{\"interp\":\"blend\"}}", TREE),
+        SCENE_JSON(PLAIN "," TEXTURED(TWO ",\"frame_ticks\":3,\"interp\":\"smooth\""), TREE),
+        SCENE_JSON(PLAIN "," TEXTURED(TWO ",\"frame_ticks\":3,\"interp\":1"), TREE),
         SCENE_JSON(PLAIN "," TEXTURED(TWO), TREE),
         SCENE_JSON(PLAIN "," TEXTURED(TWO ",\"frame_ticks\":0"), TREE),
         SCENE_JSON(PLAIN ",{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}", TREE),
@@ -190,6 +215,7 @@ static void test_node_refusals(void)
 int main(void)
 {
     test_load();
+    test_interp_modes();
     test_still_beside_moving();
     test_material_refusals();
     test_unknown_extra_refusals();

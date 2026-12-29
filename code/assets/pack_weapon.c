@@ -508,6 +508,15 @@ static bool throws(Pack_FireKind kind) {
 }
 
 /**
+ * Tells whether a mode shows a flash, a light or a beam.
+ * @param mode The mode.
+ * @return True when it shows one of them.
+ */
+static bool flashes(const Pack_WeaponMode *mode) {
+    return mode->muzzle_fx.seconds > 0.0f || mode->muzzle_light.radius > 0.0f || mode->beam.seconds > 0.0f;
+}
+
+/**
  * Checks what the kind and the trigger of a mode ask of its other fields.
  * @param reader The reader.
  * @param mode The mode, which stands in the weapon.
@@ -528,8 +537,7 @@ static bool mode_fits(const Reader *reader, const Pack_WeaponMode *mode, const P
         return wrong(reader, "turn_rate is over 0 for homing and for a boomerang alone");
     if (waits != (mode->windup > 0.0f))
         return wrong(reader, "windup does not fit the trigger %s", TRIGGERS[mode->trigger]);
-    const bool flashes = mode->muzzle_fx.seconds > 0.0f || mode->muzzle_light.radius > 0.0f || mode->beam.seconds > 0.0f;
-    if (spec->suppressed && flashes)
+    if (spec->suppressed && flashes(mode))
         return wrong(reader, "a suppressed weapon has no muzzle_fx, no muzzle_light and no beam");
     return spec->ammo.store != PACK_AMMO_NONE || mode->cost == 0 || wrong(reader, "cost is over 0 without ammunition");
 }
@@ -644,6 +652,21 @@ static const Pack_AmmoPool *pool_of(const Pack_WeaponSource *source, const Com_J
 }
 
 /**
+ * Checks the members of ammo. A weapon fed from a store of the game also names its start and pickup rounds.
+ * @param reader The reader.
+ * @param value The ammo object.
+ * @param of_game Whether a store of the game feeds the weapon.
+ * @return True when they are the ones asked.
+ */
+static bool ammo_members(const Reader *reader, const Com_Json *value, bool of_game) {
+    static const char *const fed_keys[] = {"magazine", "reload_seconds", "start", "pickup", nullptr};
+    static const char *const keys[] = {"magazine", "reload_seconds", nullptr};
+    if (of_game)
+        return members(reader, value, "ammo", fed_keys, 4);
+    return members(reader, value, "ammo", keys, 2);
+}
+
+/**
  * Reads the ammunition.
  * @param reader The reader.
  * @param doc The document.
@@ -651,8 +674,6 @@ static const Pack_AmmoPool *pool_of(const Pack_WeaponSource *source, const Com_J
  * @return True when it is good.
  */
 static bool read_ammo(const Reader *reader, const Com_Json *doc, Pack_WeaponAmmo *out) {
-    static const char *const fed_keys[] = {"magazine", "reload_seconds", "start", "pickup", nullptr};
-    static const char *const keys[] = {"magazine", "reload_seconds", nullptr};
     const Com_Json *value = Com_JsonMember(doc, "ammo"), *id = Com_JsonMember(doc, "ammo_pool");
     const int store = word(STORES, id);
     out->pool = store < 0 ? pool_of(reader->source, id) : nullptr;
@@ -660,14 +681,15 @@ static bool read_ammo(const Reader *reader, const Com_Json *doc, Pack_WeaponAmmo
         return wrong(reader, "ammo_pool is no store of the game and no pool of the pack");
     out->store = out->pool ? PACK_AMMO_POOL : (Pack_AmmoStore)store;
     const bool of_game = out->store != PACK_AMMO_NONE && out->store != PACK_AMMO_POOL;
-    if (!members(reader, value, "ammo", of_game ? fed_keys : keys, of_game ? 4 : 2))
+    if (!ammo_members(reader, value, of_game))
         return false;
     const Whole rows[] = {{"magazine", 0, ROUNDS_MOST, &out->magazine}, {"start", 0, ROUNDS_MOST, &out->start}, {"pickup", 0, ROUNDS_MOST, &out->pickup}};
     const Number reload = {"reload_seconds", 0, 30, &out->reload_seconds};
     if (!wholes(reader, value, "ammo", rows, of_game ? 3 : 1) || !numbers(reader, value, "ammo", &reload, 1))
         return false;
     const bool over = out->pool && out->magazine > out->pool->max;
-    if (over || (out->store == PACK_AMMO_NONE && out->magazine > 0))
+    const bool unfed = out->store == PACK_AMMO_NONE && out->magazine > 0;
+    if (over || unfed)
         return wrong(reader, "ammo.magazine is over what the ammo_pool holds");
     return (out->magazine > 0) == (out->reload_seconds > 0.0f) || wrong(reader, "ammo.magazine and ammo.reload_seconds do not fit");
 }
@@ -881,7 +903,8 @@ int Pack_WeaponParse(const void *json, size_t size, const char *id, const Pack_W
     if (!out)
         return MOTECH_ERR_INVALID;
     *out = (Pack_WeaponSpec){};
-    const bool asked = json && id && source && source->has;
+    const bool named = json && id && source;
+    const bool asked = named && source->has;
     if (!asked || !why || capacity == 0)
         return MOTECH_ERR_INVALID;
     why[0] = '\0';

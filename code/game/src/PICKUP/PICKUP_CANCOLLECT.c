@@ -20,6 +20,11 @@ static inline s32 is_special_model(const SharedPlayer *player) {
     return player->actor.type == g_playerSpecialModelIds[0] || player->actor.type == g_playerSpecialModelIds[1];
 }
 
+/* Returns whether the item gives a power-up, a weapon or a bundle. */
+static bool arms_item(s32 id) {
+    return Pickup_FindPowerup(id) != 0 || Pickup_FindWeapon(id) != 0 || Pickup_FindBundle(id) != 0;
+}
+
 /* Returns whether a player actor can use the item picked up through InstHdr_GetActorType: never for non-players or disabled actors, always during a team round when the model says so, and otherwise by the item's table: a g_pickupPowerupDefinitions power-up when the actor's team matches a g_playerSpecialModelIds entry or its slot is free while not both states 3 and 7 are in use, a g_pickupWeaponDefinitions weapon when on those teams or below the level from Player_GetAmmoCapacity, a g_pickupHealthDefinitions item when Player_GetMaxHealth exceeds the actor's health, any g_pickupAmmoDefinitions item, and a g_pickupSpecialDefinitions item unless it is item 0xBD6. A life or timed item is refused: only a tagged player of a Frag Tag match touches one. */
 s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     const PickupPowerupRow *powerup;
@@ -41,8 +46,7 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     if (G_IsMonkey(actor->record)) {
         return 1;
     }
-    if (actor->record != nullptr && !G_GameModeMayTakeWeapons(actor) &&
-        (Pickup_FindPowerup(id) != 0 || Pickup_FindWeapon(id) != 0 || Pickup_FindBundle(id) != 0)) {
+    if (actor->record != nullptr && !G_GameModeMayTakeWeapons(actor) && arms_item(id)) {
         return 0;
     }
     powerup = Pickup_FindPowerup(id);
@@ -68,8 +72,10 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
         if (is_special_model(actor)) {
             return 1;
         }
-        return weapon->ammoSlot >= 0 && weapon->ammoSlot < (s32)(sizeof actor->ammo / sizeof actor->ammo[0]) &&
-               (actor->ammo[weapon->ammoSlot] < level || Weapon_PoolsWant(actor, weapon->ammoSlot));
+        if (weapon->ammoSlot < 0 || weapon->ammoSlot >= (s32)(sizeof actor->ammo / sizeof actor->ammo[0])) {
+            return 0;
+        }
+        return actor->ammo[weapon->ammoSlot] < level || Weapon_PoolsWant(actor, weapon->ammoSlot);
     }
     if (Pickup_FindHealth(id) != 0) {
         return actor->health < Player_GetMaxHealth(actor);

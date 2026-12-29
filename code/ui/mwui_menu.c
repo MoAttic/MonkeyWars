@@ -133,53 +133,69 @@ float mwui_panel_cross(const MwuiNode *panel, const MwuiTheme *theme, float scal
     return w > box ? box : w;
 }
 
+static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int depth);
+
+/* The size of a grid: every cell as large as its largest child. */
+static Size measure_grid(const MwuiNode *n, const MwuiTheme *theme, float scale, int depth)
+{
+    const Border b = border_of(n, theme, scale);
+    const float gap = theme->spacing.gap * scale;
+    float cell_w = 0, cell_h = 0;
+    for (int i = 0; i < n->child_count && n->columns > 0; i++) {
+        const Size c = measure(&n->children[i], theme, scale, depth + 1);
+        cell_w = c.w > cell_w ? c.w : cell_w;
+        cell_h = c.h > cell_h ? c.h : cell_h;
+    }
+    const int rows = n->columns > 0 ? grid_rows(n) : 0;
+    const int cols = n->child_count < n->columns ? n->child_count : n->columns;
+    return (Size){(float)cols * cell_w + (cols > 1 ? gap * (float)(cols - 1) : 0.0f) + b.l + b.r,
+                  (float)rows * cell_h + (rows > 1 ? gap * (float)(rows - 1) : 0.0f) + b.t + b.b};
+}
+
+/* The size of a VBOX, HBOX or panel: its children in a line. */
+static Size measure_line(const MwuiNode *n, const MwuiTheme *theme, float scale, int depth)
+{
+    const Border b = border_of(n, theme, scale);
+    const int count = n->child_count < MAX_CHILDREN ? n->child_count : MAX_CHILDREN;
+    const float gap = theme->spacing.gap * scale;
+    float main = 0, cross = 0;
+    const int horizontal = n->kind == MWUI_HBOX;
+    for (int i = 0; i < count; i++) {
+        Size c = measure(&n->children[i], theme, scale, depth + 1);
+        if (n->kind == MWUI_VBOX && is_free_panel(n, &n->children[i]))
+            c.w = mwui_panel_cross(&n->children[i], theme, scale, c.w, FLT_MAX);
+        main += horizontal ? c.w : c.h;
+        const float x = horizontal ? c.h : c.w;
+        if (x > cross)
+            cross = x;
+    }
+    if (count > 1)
+        main += gap * (float)(count - 1);
+    return (Size){(horizontal ? main : cross) + b.l + b.r, (horizontal ? cross : main) + b.t + b.b};
+}
+
+/* The size of a node without children. A spacer and a viewport have none of their own. */
+static Size measure_leaf(const MwuiNode *n, const MwuiTheme *theme, float scale)
+{
+    if (n->kind == MWUI_SPACER || n->kind == MWUI_VIEWPORT)
+        return (Size){0, 0};
+    const bool track = n->kind == MWUI_SLIDER || n->kind == MWUI_BAR;
+    const float height = !track && n->caption ? theme->spacing.caption_h : theme->spacing.row_h;
+    return (Size){theme->spacing.slider_w * scale, height * scale};
+}
+
 static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int depth)
 {
     Size s = {0, 0};
     if (depth > MAX_DEPTH)
         return s;
-    if (n->kind == MWUI_PAGE) { /* a page fills the room it is given: its cells follow from that room */
-        s.w = 0;
-        s.h = 0;
-    } else if (n->kind == MWUI_GRID) {
-        const Border b = border_of(n, theme, scale);
-        const float gap = theme->spacing.gap * scale;
-        float cell_w = 0, cell_h = 0;
-        for (int i = 0; i < n->child_count && n->columns > 0; i++) {
-            const Size c = measure(&n->children[i], theme, scale, depth + 1);
-            cell_w = c.w > cell_w ? c.w : cell_w;
-            cell_h = c.h > cell_h ? c.h : cell_h;
-        }
-        const int rows = n->columns > 0 ? grid_rows(n) : 0;
-        const int cols = n->child_count < n->columns ? n->child_count : n->columns;
-        s.w = (float)cols * cell_w + (cols > 1 ? gap * (float)(cols - 1) : 0.0f) + b.l + b.r;
-        s.h = (float)rows * cell_h + (rows > 1 ? gap * (float)(rows - 1) : 0.0f) + b.t + b.b;
-    } else if (is_container(n)) {
-        const Border b = border_of(n, theme, scale);
-        const int count = n->child_count < MAX_CHILDREN ? n->child_count : MAX_CHILDREN;
-        const float gap = theme->spacing.gap * scale;
-        float main = 0, cross = 0;
-        const int horizontal = n->kind == MWUI_HBOX;
-        for (int i = 0; i < count; i++) {
-            Size c = measure(&n->children[i], theme, scale, depth + 1);
-            if (n->kind == MWUI_VBOX && is_free_panel(n, &n->children[i]))
-                c.w = mwui_panel_cross(&n->children[i], theme, scale, c.w, FLT_MAX);
-            main += horizontal ? c.w : c.h;
-            const float x = horizontal ? c.h : c.w;
-            if (x > cross)
-                cross = x;
-        }
-        if (count > 1)
-            main += gap * (float)(count - 1);
-        s.w = (horizontal ? main : cross) + b.l + b.r;
-        s.h = (horizontal ? cross : main) + b.t + b.b;
-    } else if (n->kind == MWUI_SLIDER || n->kind == MWUI_BAR) {
-        s.w = theme->spacing.slider_w * scale;
-        s.h = theme->spacing.row_h * scale;
-    } else if (n->kind != MWUI_SPACER && n->kind != MWUI_VIEWPORT) {
-        s.w = theme->spacing.slider_w * scale;
-        s.h = (n->caption ? theme->spacing.caption_h : theme->spacing.row_h) * scale;
-    }
+    /* A page fills the room it is given: its cells follow from that room. */
+    if (n->kind == MWUI_GRID)
+        s = measure_grid(n, theme, scale, depth);
+    else if (!is_container(n))
+        s = measure_leaf(n, theme, scale);
+    else if (n->kind != MWUI_PAGE)
+        s = measure_line(n, theme, scale, depth);
     if (n->min_w * scale > s.w)
         s.w = n->min_w * scale;
     if (n->min_h * scale > s.h)
@@ -305,6 +321,161 @@ typedef struct {
     MwuiHold hold;
 } PageHold;
 
+static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, PageHold page);
+
+/* Places the children of a page, each by its own cells. */
+static void place_page(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, PageHold page)
+{
+    PageHold here = page;
+    if (n->square)
+        here.square = n->square;
+    if (n->hold != MWUI_HOLD_PAGE)
+        here.hold = n->hold;
+    for (int i = 0; i < n->child_count; i++) {
+        const MwuiNode *child = &n->children[i];
+        MwuiRect child_rect = rect;
+        if (child->kind != MWUI_PAGE)
+            child_rect = here.square ? square_child(rect, here.square, child, here.hold)
+                                     : mwui_page_box(rect, child->cells);
+        MwuiBox *placed = &s->out[s->written];
+        place(s, child, child_rect, depth + 1, here);
+        cut_box(rect, here.square, placed);
+    }
+}
+
+/* The room inside the border of a container. */
+static MwuiRect content_box(const Solve *s, const MwuiNode *n, MwuiRect rect)
+{
+    const Border b = border_of(n, s->theme, s->scale);
+    MwuiRect in = {rect.x0 + b.l, rect.y0 + b.t, rect.x1 - b.r, rect.y1 - b.b};
+    if (in.x1 < in.x0)
+        in.x1 = in.x0;
+    if (in.y1 < in.y0)
+        in.y1 = in.y0;
+    return in;
+}
+
+/* Places the children of a grid in equal cells. */
+static void place_grid(Solve *s, const MwuiNode *n, MwuiRect in, int depth, PageHold page)
+{
+    const int cols = n->columns;
+    const int rows = grid_rows(n);
+    const float gap_x = cols > 1 ? s->theme->spacing.gap * s->scale : 0.0f;
+    const float gap_y = rows > 1 ? s->theme->spacing.gap * s->scale : 0.0f;
+    const float cell_w = (in.x1 - in.x0 - gap_x * (float)(cols > 1 ? cols - 1 : 0)) / (float)cols;
+    const float cell_h = rows > 0 ? (in.y1 - in.y0 - gap_y * (float)(rows - 1)) / (float)rows : 0.0f;
+    for (int i = 0; i < n->child_count; i++) {
+        const int column = i % cols, row = i / cols;
+        const float x = in.x0 + (float)column * (cell_w + gap_x);
+        const float y = in.y0 + (float)row * (cell_h + gap_y);
+        const float right_edge = x + (cell_w > 0.0f ? cell_w : 0.0f);
+        place(s, &n->children[i], (MwuiRect){x, y, right_edge, y + (cell_h > 0.0f ? cell_h : 0.0f)}, depth + 1, page);
+    }
+}
+
+/* The children of a line: their sizes along and across it, and the sums of the fixed and the weighted ones along it. */
+typedef struct {
+    float size[MAX_CHILDREN], cross[MAX_CHILDREN];
+    float fixed, weighted, weight_sum;
+} Line;
+
+static void measure_children(const Solve *s, const MwuiNode *n, int depth, bool horizontal, Line *line)
+{
+    for (int i = 0; i < n->child_count; i++) {
+        const Size c = measure(&n->children[i], s->theme, s->scale, depth + 1);
+        line->size[i] = horizontal ? c.w : c.h;
+        line->cross[i] = horizontal ? c.h : c.w;
+        if (n->children[i].weight > 0.0f) {
+            line->weighted += line->size[i];
+            line->weight_sum += n->children[i].weight;
+        } else {
+            line->fixed += line->size[i];
+        }
+    }
+}
+
+/* Shares the free room of a line among the weighted children. */
+static void grow_line(const MwuiNode *n, Line *line, float free_room)
+{
+    for (int i = 0; i < n->child_count; i++)
+        if (n->children[i].weight > 0.0f)
+            line->size[i] += free_room * n->children[i].weight / line->weight_sum;
+}
+
+/* Takes what a line lacks from the weighted children first, then from the fixed ones. */
+static void shrink_line(const MwuiNode *n, Line *line, float deficit)
+{
+    const float take = deficit < line->weighted ? deficit : line->weighted;
+    if (line->weighted > 0.0f)
+        for (int i = 0; i < n->child_count; i++)
+            if (n->children[i].weight > 0.0f)
+                line->size[i] *= 1.0f - take / line->weighted;
+    const float left = deficit - take;
+    if (left > 0.0f && line->fixed > 0.0f) {
+        const float k = left < line->fixed ? 1.0f - left / line->fixed : 0.0f;
+        for (int i = 0; i < n->child_count; i++)
+            if (n->children[i].weight <= 0.0f)
+                line->size[i] *= k;
+    }
+}
+
+/* The box of a child that starts at a place along a line, cut at the end of the room. */
+static MwuiRect line_slot(MwuiRect in, bool horizontal, float at, float size)
+{
+    MwuiRect r = in;
+    if (horizontal) {
+        r.x0 = at > in.x1 ? in.x1 : at;
+        r.x1 = at + size > in.x1 ? in.x1 : at + size;
+    } else {
+        r.y0 = at > in.y1 ? in.y1 : at;
+        r.y1 = at + size > in.y1 ? in.y1 : at + size;
+    }
+    return r;
+}
+
+/* Centres a free panel on the cross axis of its line at its own size. */
+static MwuiRect centred_slot(const Solve *s, const MwuiNode *child, MwuiRect in, MwuiRect r, bool horizontal, float cross)
+{
+    if (horizontal) { /* the cross axis is the height: the panel keeps its own, centred */
+        const float room_y = in.y1 - in.y0;
+        const float h = cross > room_y ? room_y : cross;
+        r.y0 = in.y0 + (room_y - h) * 0.5f;
+        r.y1 = r.y0 + h;
+    } else {
+        const float room_x = in.x1 - in.x0;
+        const float w = mwui_panel_cross(child, s->theme, s->scale, cross, room_x);
+        r.x0 = in.x0 + (room_x - w) * 0.5f;
+        r.x1 = r.x0 + w;
+    }
+    return r;
+}
+
+/* Places the children of a VBOX, HBOX or panel one after the other. */
+static void place_line(Solve *s, const MwuiNode *n, MwuiRect in, int depth, PageHold page)
+{
+    const int count = n->child_count;
+    const bool horizontal = n->kind == MWUI_HBOX;
+    const float room = horizontal ? in.x1 - in.x0 : in.y1 - in.y0;
+    Line line = {.fixed = 0};
+    measure_children(s, n, depth, horizontal, &line);
+    float gap = count > 1 ? s->theme->spacing.gap * s->scale : 0.0f;
+    if (count > 1 && gap * (float)(count - 1) > room)
+        gap = room / (float)(count - 1);
+    const float free_room = room - line.fixed - line.weighted - gap * (float)(count > 1 ? count - 1 : 0);
+    if (free_room >= 0.0f)
+        grow_line(n, &line, free_room);
+    else
+        shrink_line(n, &line, -free_room);
+    float at = horizontal ? in.x0 : in.y0;
+    for (int i = 0; i < count; i++) {
+        MwuiRect r = line_slot(in, horizontal, at, line.size[i]);
+        if (is_free_panel(n, &n->children[i]))
+            r = centred_slot(s, &n->children[i], in, r, horizontal, line.cross[i]);
+        at += line.size[i] + gap;
+        place(s, &n->children[i], r, depth + 1, page);
+    }
+}
+
 static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, PageHold page)
 {
     MwuiBox *box = &s->out[s->written++];
@@ -315,135 +486,59 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, PageHol
     box->cut_left = box->cut_right = 0.0f;
     if (!is_container(n))
         return;
-    if (n->kind == MWUI_PAGE) {
-        PageHold here = page;
-        if (n->square)
-            here.square = n->square;
-        if (n->hold != MWUI_HOLD_PAGE)
-            here.hold = n->hold;
-        for (int i = 0; i < n->child_count; i++) {
-            const MwuiNode *child = &n->children[i];
-            MwuiRect child_rect = rect;
-            if (child->kind != MWUI_PAGE)
-                child_rect = here.square ? square_child(rect, here.square, child, here.hold)
-                                         : mwui_page_box(rect, child->cells);
-            MwuiBox *placed = &s->out[s->written];
-            place(s, child, child_rect, depth + 1, here);
-            cut_box(rect, here.square, placed);
-        }
-        return;
-    }
-    const Border b = border_of(n, s->theme, s->scale);
-    MwuiRect in = {rect.x0 + b.l, rect.y0 + b.t, rect.x1 - b.r, rect.y1 - b.b};
-    if (in.x1 < in.x0)
-        in.x1 = in.x0;
-    if (in.y1 < in.y0)
-        in.y1 = in.y0;
-    if (n->kind == MWUI_GRID) {
-        const int cols = n->columns;
-        const int rows = grid_rows(n);
-        const float gap_x = cols > 1 ? s->theme->spacing.gap * s->scale : 0.0f;
-        const float gap_y = rows > 1 ? s->theme->spacing.gap * s->scale : 0.0f;
-        const float cell_w = (in.x1 - in.x0 - gap_x * (float)(cols > 1 ? cols - 1 : 0)) / (float)cols;
-        const float cell_h = rows > 0 ? (in.y1 - in.y0 - gap_y * (float)(rows - 1)) / (float)rows : 0.0f;
-        for (int i = 0; i < n->child_count; i++) {
-            const int column = i % cols, row = i / cols;
-            const float x = in.x0 + (float)column * (cell_w + gap_x);
-            const float y = in.y0 + (float)row * (cell_h + gap_y);
-            const float right_edge = x + (cell_w > 0.0f ? cell_w : 0.0f);
-            place(s, &n->children[i], (MwuiRect){x, y, right_edge, y + (cell_h > 0.0f ? cell_h : 0.0f)},
-                  depth + 1, page);
-        }
-        return;
-    }
-    const int count = n->child_count;
-    const int horizontal = n->kind == MWUI_HBOX;
-    const float room = horizontal ? in.x1 - in.x0 : in.y1 - in.y0;
-    float size[MAX_CHILDREN], cross[MAX_CHILDREN];
-    float fixed = 0, weighted = 0, weight_sum = 0;
-    for (int i = 0; i < count; i++) {
-        const Size c = measure(&n->children[i], s->theme, s->scale, depth + 1);
-        size[i] = horizontal ? c.w : c.h;
-        cross[i] = horizontal ? c.h : c.w;
-        if (n->children[i].weight > 0.0f) {
-            weighted += size[i];
-            weight_sum += n->children[i].weight;
-        } else {
-            fixed += size[i];
-        }
-    }
-    float gap = count > 1 ? s->theme->spacing.gap * s->scale : 0.0f;
-    if (count > 1 && gap * (float)(count - 1) > room)
-        gap = room / (float)(count - 1);
-    const float free_room = room - fixed - weighted - gap * (float)(count > 1 ? count - 1 : 0);
-    if (free_room >= 0.0f) {
-        for (int i = 0; i < count; i++)
-            if (n->children[i].weight > 0.0f)
-                size[i] += free_room * n->children[i].weight / weight_sum;
-    } else {
-        float deficit = -free_room;
-        const float take = deficit < weighted ? deficit : weighted;
-        if (weighted > 0.0f)
-            for (int i = 0; i < count; i++)
-                if (n->children[i].weight > 0.0f)
-                    size[i] *= 1.0f - take / weighted;
-        deficit -= take;
-        if (deficit > 0.0f && fixed > 0.0f) {
-            const float k = deficit < fixed ? 1.0f - deficit / fixed : 0.0f;
-            for (int i = 0; i < count; i++)
-                if (n->children[i].weight <= 0.0f)
-                    size[i] *= k;
-        }
-    }
-    float at = horizontal ? in.x0 : in.y0;
-    for (int i = 0; i < count; i++) {
-        MwuiRect r = in;
-        if (horizontal) {
-            r.x0 = at > in.x1 ? in.x1 : at;
-            r.x1 = at + size[i] > in.x1 ? in.x1 : at + size[i];
-        } else {
-            r.y0 = at > in.y1 ? in.y1 : at;
-            r.y1 = at + size[i] > in.y1 ? in.y1 : at + size[i];
-        }
-        if (is_free_panel(n, &n->children[i])) {
-            if (horizontal) { /* the cross axis is the height: the panel keeps its own, centred */
-                const float room_y = in.y1 - in.y0;
-                const float h = cross[i] > room_y ? room_y : cross[i];
-                r.y0 = in.y0 + (room_y - h) * 0.5f;
-                r.y1 = r.y0 + h;
-            } else {
-                const float room_x = in.x1 - in.x0;
-                const float w = mwui_panel_cross(&n->children[i], s->theme, s->scale, cross[i], room_x);
-                r.x0 = in.x0 + (room_x - w) * 0.5f;
-                r.x1 = r.x0 + w;
-            }
-        }
-        at += size[i] + gap;
-        place(s, &n->children[i], r, depth + 1, page);
-    }
+    if (n->kind == MWUI_PAGE)
+        place_page(s, n, rect, depth, page);
+    else if (n->kind == MWUI_GRID)
+        place_grid(s, n, content_box(s, n, rect), depth, page);
+    else
+        place_line(s, n, content_box(s, n, rect), depth, page);
 }
 
-int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, float scale, MwuiBox *out, int capacity)
+/* Tells whether a scale is a finite number above zero. */
+static bool scale_ok(float scale)
 {
-    if (!root || !theme || !out || !isfinite(scale) || !(scale > 0.0f))
-        return -1;
-    if (!isfinite(view.x0) || !isfinite(view.y0) || !isfinite(view.x1) || !isfinite(view.y1) ||
-        !(view.x1 > view.x0) || !(view.y1 > view.y0))
-        return -1;
-    const int need = count_nodes(root, 0);
-    if (need < 0 || need > capacity)
-        return -1;
-    Solve s = {theme, scale, out, 0};
-    place(&s, root, view, 0, (PageHold){NULL, MWUI_HOLD_CENTRE});
-    /* Boxes stand in tree order, so a pane holds every box after it that is deeper than it is. */
+    return isfinite(scale) && scale > 0.0f;
+}
+
+/* Tells whether a box has an area. */
+static bool has_area(MwuiRect r)
+{
+    return r.x1 > r.x0 && r.y1 > r.y0;
+}
+
+/* Tells whether a view has finite edges and an area. */
+static bool view_ok(MwuiRect view)
+{
+    const bool left_top = isfinite(view.x0) && isfinite(view.y0);
+    const bool right_bottom = isfinite(view.x1) && isfinite(view.y1);
+    return left_top && right_bottom && has_area(view);
+}
+
+/* Boxes stand in tree order, so a pane holds every box after it that is deeper than it is. */
+static void mark_glass(MwuiBox *out, int written)
+{
     int pane = -1;
-    for (int i = 0; i < s.written; i++) {
+    for (int i = 0; i < written; i++) {
         if (pane >= 0 && out[i].depth <= pane)
             pane = -1;
         if (pane < 0 && mwui_node_is_glass(out[i].node))
             pane = out[i].depth;
         out[i].glass = pane >= 0;
     }
+}
+
+int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, float scale, MwuiBox *out, int capacity)
+{
+    if (!root || !theme || !out)
+        return -1;
+    if (!scale_ok(scale) || !view_ok(view))
+        return -1;
+    const int need = count_nodes(root, 0);
+    if (need < 0 || need > capacity)
+        return -1;
+    Solve s = {theme, scale, out, 0};
+    place(&s, root, view, 0, (PageHold){NULL, MWUI_HOLD_CENTRE});
+    mark_glass(out, s.written);
     return s.written;
 }
 
@@ -465,6 +560,37 @@ float mwui_slider_track(const MwuiTheme *theme, float scale, float row_w)
 /* Half the side of the box of a button that a pointer anywhere is on: past every window and the point a bar press maps to. */
 static constexpr float ANYWHERE_EDGE = 2.0e9f;
 
+/* The kind of pointer box of a focusable node. */
+static MoTechPointerBoxKind pointer_kind(MwuiKind kind)
+{
+    switch (kind) {
+    case MWUI_SLIDER:
+        return MOTECH_POINTER_SLIDER;
+    case MWUI_CHOICE:
+        return MOTECH_POINTER_STEPPER;
+    case MWUI_TABS:
+        return MOTECH_POINTER_TAB;
+    default:
+        return MOTECH_POINTER_BUTTON;
+    }
+}
+
+/* The pointer box of a solved box, with the track of a slider when there is a theme. */
+static MoTechPointerBox pointer_box(const MwuiBox *b, const MwuiTheme *theme, float scale)
+{
+    const MoTechPointerBoxKind kind = pointer_kind(b->node->kind);
+    const MwuiRect on = b->node->anywhere ? (MwuiRect){-ANYWHERE_EDGE, -ANYWHERE_EDGE, ANYWHERE_EDGE, ANYWHERE_EDGE} : b->rect;
+    const MoTechViewportRect rect = {on.x0, on.y0, on.x1 - on.x0, on.y1 - on.y0};
+    MoTechViewportRect track = rect;
+    if (kind == MOTECH_POINTER_SLIDER && theme) {
+        const float right = b->rect.x1 - theme->spacing.pad * scale;
+        const float left = fmaxf(right - mwui_slider_track(theme, scale, rect.w), b->rect.x0);
+        if (right > left)
+            track = (MoTechViewportRect){left, rect.y, right - left, rect.h};
+    }
+    return (MoTechPointerBox){(uint32_t)b->node->id, kind, rect, track, true};
+}
+
 int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, MoTechPointerBox *out,
                        int capacity)
 {
@@ -477,31 +603,7 @@ int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, 
             continue;
         if (written >= capacity)
             return -1;
-        MoTechPointerBoxKind kind;
-        switch (b->node->kind) {
-        case MWUI_SLIDER:
-            kind = MOTECH_POINTER_SLIDER;
-            break;
-        case MWUI_CHOICE:
-            kind = MOTECH_POINTER_STEPPER;
-            break;
-        case MWUI_TABS:
-            kind = MOTECH_POINTER_TAB;
-            break;
-        default:
-            kind = MOTECH_POINTER_BUTTON;
-            break;
-        }
-        const MwuiRect on = b->node->anywhere ? (MwuiRect){-ANYWHERE_EDGE, -ANYWHERE_EDGE, ANYWHERE_EDGE, ANYWHERE_EDGE} : b->rect;
-        const MoTechViewportRect rect = {on.x0, on.y0, on.x1 - on.x0, on.y1 - on.y0};
-        MoTechViewportRect track = rect;
-        if (kind == MOTECH_POINTER_SLIDER && theme) {
-            const float right = b->rect.x1 - theme->spacing.pad * scale;
-            const float left = fmaxf(right - mwui_slider_track(theme, scale, rect.w), b->rect.x0);
-            if (right > left)
-                track = (MoTechViewportRect){left, rect.y, right - left, rect.h};
-        }
-        out[written++] = (MoTechPointerBox){(uint32_t)b->node->id, kind, rect, track, true};
+        out[written++] = pointer_box(b, theme, scale);
     }
     return written;
 }
@@ -514,18 +616,6 @@ int mwui_hit(const MwuiBox *boxes, int count, float x, float y)
     if (n <= 0 || motech_pointer_hit(solved, (size_t)n, (MoTechPointerPoint){x, y}, &at) != MOTECH_OK)
         return 0;
     return (int)solved[at].id;
-}
-
-/* Tells whether a scale is a finite number above zero. */
-static bool scale_ok(float scale)
-{
-    return isfinite(scale) && scale > 0.0f;
-}
-
-/* Tells whether a box has an area. */
-static bool has_area(MwuiRect r)
-{
-    return r.x1 > r.x0 && r.y1 > r.y0;
 }
 
 /* The square of the distance from a point to a box, 0 on it, or infinity when it is further than reach across or down. */
@@ -621,33 +711,47 @@ int mwui_focus_first(const MwuiBox *boxes, int count)
     return 0;
 }
 
+/* The row that the named steps of a box give for a direction, or the current one when that row is not there. */
+static int named_step(const MwuiBox *boxes, int count, const MwuiStep *step, MwuiDir dir, int current)
+{
+    int next;
+    if (dir == MWUI_DIR_RIGHT)
+        next = step->right;
+    else if (dir == MWUI_DIR_LEFT)
+        next = step->left;
+    else
+        next = dir == MWUI_DIR_UP ? step->up : step->down;
+    return next != 0 && row_box(boxes, count, next) ? next : current;
+}
+
+/* How a box stands from another in a direction: whether it is in line with it, and its score, the lower the nearer.
+ * False for a box that does not lie that way. */
+static bool toward(const MwuiBox *from, const MwuiBox *b, MwuiDir dir, int *in_line, float *score)
+{
+    const float dx = (b->rect.x0 + b->rect.x1) * 0.5f - (from->rect.x0 + from->rect.x1) * 0.5f;
+    const float dy = (b->rect.y0 + b->rect.y1) * 0.5f - (from->rect.y0 + from->rect.y1) * 0.5f;
+    const bool vertical = dir == MWUI_DIR_UP || dir == MWUI_DIR_DOWN;
+    const float main = vertical ? dy : dx;
+    const float cross = vertical ? dx : dy;
+    const float along = (dir == MWUI_DIR_DOWN || dir == MWUI_DIR_RIGHT) ? main : -main;
+    /* Two boxes with one middle stand apart by the rounding of the layout at most, which is no direction. */
+    if (!(along > FOCUS_SAME_PLACE))
+        return false;
+    const float overlap = vertical ? fminf(from->rect.x1, b->rect.x1) - fmaxf(from->rect.x0, b->rect.x0)
+                                   : fminf(from->rect.y1, b->rect.y1) - fmaxf(from->rect.y0, b->rect.y0);
+    *in_line = overlap > FOCUS_SAME_PLACE;
+    /* In line the middle only parts two boxes as near as each other: the cells of one row under a full width row. */
+    *score = along + (*in_line ? FOCUS_TIE_WEIGHT : FOCUS_CROSS_WEIGHT) * fabsf(cross);
+    return true;
+}
+
 int mwui_focus_step(const MwuiBox *boxes, int count, int current, MwuiDir dir)
 {
-    const MwuiBox *from = NULL;
-    for (int i = 0; boxes && i < count; i++)
-        if (boxes[i].focusable && boxes[i].node->id == current && current != 0) {
-            from = &boxes[i];
-            break;
-        }
+    const MwuiBox *from = boxes && current != 0 ? row_box(boxes, count, current) : NULL;
     if (!from)
         return mwui_focus_first(boxes, count);
-    if (from->node->step) {
-        const MwuiStep *step = from->node->step;
-        int next;
-        if (dir == MWUI_DIR_RIGHT)
-            next = step->right;
-        else if (dir == MWUI_DIR_LEFT)
-            next = step->left;
-        else
-            next = dir == MWUI_DIR_UP ? step->up : step->down;
-        for (int i = 0; next != 0 && i < count; i++)
-            if (boxes[i].focusable && boxes[i].node->id == next)
-                return next;
-        return current;
-    }
-    const float fx = (from->rect.x0 + from->rect.x1) * 0.5f;
-    const float fy = (from->rect.y0 + from->rect.y1) * 0.5f;
-    const int vertical = dir == MWUI_DIR_UP || dir == MWUI_DIR_DOWN;
+    if (from->node->step)
+        return named_step(boxes, count, from->node->step, dir, current);
     int best = current;
     int best_inline = 0;
     float best_score = 0;
@@ -655,19 +759,10 @@ int mwui_focus_step(const MwuiBox *boxes, int count, int current, MwuiDir dir)
         const MwuiBox *b = &boxes[i];
         if (!b->focusable || b->node->id == 0 || b == from)
             continue;
-        const float dx = (b->rect.x0 + b->rect.x1) * 0.5f - fx;
-        const float dy = (b->rect.y0 + b->rect.y1) * 0.5f - fy;
-        const float main = vertical ? dy : dx;
-        const float cross = vertical ? dx : dy;
-        const float along = (dir == MWUI_DIR_DOWN || dir == MWUI_DIR_RIGHT) ? main : -main;
-        /* Two boxes with one middle stand apart by the rounding of the layout at most, which is no direction. */
-        if (!(along > FOCUS_SAME_PLACE))
+        int in_line = 0;
+        float score = 0;
+        if (!toward(from, b, dir, &in_line, &score))
             continue;
-        const float overlap = vertical ? fminf(from->rect.x1, b->rect.x1) - fmaxf(from->rect.x0, b->rect.x0)
-                                       : fminf(from->rect.y1, b->rect.y1) - fmaxf(from->rect.y0, b->rect.y0);
-        const int in_line = overlap > FOCUS_SAME_PLACE;
-        /* In line the middle only parts two boxes as near as each other: the cells of one row under a full width row. */
-        const float score = along + (in_line ? FOCUS_TIE_WEIGHT : FOCUS_CROSS_WEIGHT) * fabsf(cross);
         if (best == current || in_line > best_inline || (in_line == best_inline && score < best_score)) {
             best = b->node->id;
             best_inline = in_line;

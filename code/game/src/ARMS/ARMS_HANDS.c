@@ -196,7 +196,8 @@ static void drop_spent(SharedPlayer *player, const Arm *arm) {
         const WeaponOperations *use = held->record->operations;
         const bool shares = pool != NULL && use->pool != NULL && strcmp(use->pool->id, pool->id) == 0;
         const bool fires = use->armed(player, held->record, 1) || use->armed(player, held->record, 2);
-        if (!fires && (shares || held->number == arm->number))
+        const bool takes = shares || held->number == arm->number;
+        if (!fires && takes)
             Weapon_Drop(player, held->number);
     }
 }
@@ -291,6 +292,21 @@ static unsigned needs_of(const Pack_WeaponSpec *spec) {
 }
 
 /**
+ * Leaves one round less than the alternate fire of a weapon costs, in its pool or its store.
+ * @param player The player.
+ * @param arm The weapon.
+ * @param pooled The pool of the weapon, NULL when a store feeds it.
+ */
+static void leave_short(SharedPlayer *player, const Arm *arm, PoolHeld *pooled)
+{
+    const s16 left = (s16)(arm->spec->modes[1].cost - 1);
+    if (pooled != NULL)
+        pooled->rounds = left;
+    else if (arm->spec->ammo.store != PACK_AMMO_NONE)
+        player->ammo[arm->shared[0].store] = left;
+}
+
+/**
  * Counts what a seat pinned to a pack weapon did since the last tick and gives it the rounds of the condition.
  * @param player The player.
  * @param number The weapon number.
@@ -308,7 +324,6 @@ void PackArms_Check(SharedPlayer *player, s32 number, int condition, int restart
         return;
     const s32 at = player->playerIndex;
     const int shots = g_playerCountedShots[at];
-    const s32 store = arm->shared[0].store;
     const Pack_AmmoPool *pool = arm->spec->ammo.pool;
     const s32 row = pool == NULL ? -1 : Weapon_PoolPlace(player, pool);
     PoolHeld *pooled = row < 0 ? NULL : &player->pools[row];
@@ -325,13 +340,8 @@ void PackArms_Check(SharedPlayer *player, s32 number, int condition, int restart
         held->loaded = 0;
     if (condition == RUNNER_ARMS_EMPTY && pooled != NULL)
         pooled->rounds = 0;
-    if (condition == RUNNER_ARMS_SHORT && arm->spec->mode_count == 2 && arm->spec->modes[1].cost != 0) {
-        const s16 left = (s16)(arm->spec->modes[1].cost - 1);
-        if (pooled != NULL)
-            pooled->rounds = left;
-        else if (arm->spec->ammo.store != PACK_AMMO_NONE)
-            player->ammo[store] = left;
-    }
+    if (condition == RUNNER_ARMS_SHORT && arm->spec->mode_count == 2 && arm->spec->modes[1].cost != 0)
+        leave_short(player, arm, pooled);
     last[at].shots = shots;
     last[at].rounds = arm->operations.rounds(player, &arm->record);
 }

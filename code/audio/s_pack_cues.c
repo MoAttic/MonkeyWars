@@ -134,15 +134,21 @@ static bool share_of(const Com_Json *object, const char *key, double low, double
     return number >= low && number <= high;
 }
 
+/** @return True for a quip object with a chance over 0 to 1 and a cooldown, which out receives. */
+static bool quip_of(const Com_Json *quip, S_PackQuip *out)
+{
+    static const char *const members[] = {"chance", "cooldown", nullptr};
+    if (!only(quip, members) || !share_of(quip, "chance", 0.0, 1.0, &out->chance) || out->chance <= 0.0f)
+        return false;
+    return share_of(quip, "cooldown", 0.0, 3600.0, &out->cooldown);
+}
+
 /** Reads the optional quip of a character. An owner without one never speaks. */
 static int read_quip(const Reader *reader, const Com_Json *entry, const S_PackOwner *owner, Seen *seen)
 {
-    static const char *const members[] = {"chance", "cooldown", nullptr};
     if (!Com_JsonContains(entry, QUIP))
         return MOTECH_OK;
-    const Com_Json *quip = Com_JsonMember(entry, QUIP);
-    if (owner->kind != S_OWNER_CHARACTER || !only(quip, members) || !share_of(quip, "chance", 0.0, 1.0, &seen->quip.chance) ||
-        seen->quip.chance <= 0.0f || !share_of(quip, "cooldown", 0.0, 3600.0, &seen->quip.cooldown))
+    if (owner->kind != S_OWNER_CHARACTER || !quip_of(Com_JsonMember(entry, QUIP), &seen->quip))
         return refuse(reader, "owner %s: quip needs a chance over 0 to 1 and a cooldown of 0 to 3600 seconds", owner->id);
     seen->speaks = true;
     return MOTECH_OK;
@@ -186,8 +192,48 @@ static bool inside(const char *path, const char *pack)
 {
     char prefix[sizeof "audio//" + S_CUE_PACK_ID];
     (void)snprintf(prefix, sizeof prefix, "audio/%s/", pack);
-    return strncmp(path, prefix, strlen(prefix)) == 0 && !strstr(path, "/.") && !strstr(path, "//") &&
-           !strchr(path, '\\') && path[strlen(path) - 1] != '/';
+    if (strncmp(path, prefix, strlen(prefix)) != 0)
+        return false;
+    const bool odd = strstr(path, "/.") || strstr(path, "//") || strchr(path, '\\');
+    return !odd && path[strlen(path) - 1] != '/';
+}
+
+/** @return The field of a row that is missing or out of range, or null. out receives the sound. */
+static const char *row_fault(const Com_Json *row, S_Cue *out, int pick)
+{
+    static const char *const tags[] = {"tag_weapon", "tag_muzzle", "tag_head", "tag_chest", "tag_flag", nullptr};
+    const char *bad = S_CuesReadSound(row, out);
+    if (bad)
+        return bad;
+    bad = S_CuesReadCue(row, out);
+    if (bad)
+        return bad;
+    if (out->gain > 4.0f)
+        return "gain";
+    if (pick < 0)
+        return "pick";
+    return Com_JsonContains(row, "tag") && place(tags, text_of(row, "tag")) < 0 ? "tag" : nullptr;
+}
+
+/** Checks that the path of a row is a file of the pack that is there. */
+static int check_path(const Reader *reader, const S_PackOwner *owner, const char *name, const char *path)
+{
+    if (!inside(path, reader->pack->id))
+        return refuse(reader, "owner %s, cue %s: %s is outside audio/%s/", owner->id, name, path, reader->pack->id);
+    if (reader->has && !reader->has(reader->user, path))
+        return refuse(reader, "owner %s, cue %s: %s is not there", owner->id, name, path);
+    return MOTECH_OK;
+}
+
+/** @return True when a kept row of the same cue picks another way. */
+static bool picks_differ(const S_PackRow *rows, size_t kept, const S_PackOwner *owner, const char *name, bool cycle)
+{
+    for (size_t i = 0; i < kept; i++) {
+        const bool alike = rows[i].kind == owner->kind && rows[i].name == name;
+        if (alike && strcmp(rows[i].owner, owner->id) == 0 && rows[i].cycle != cycle)
+            return true;
+    }
+    return false;
 }
 
 /** Reads the row at a place of the document behind the kept rows of this table, whose pick rules it has to share. */
@@ -197,7 +243,6 @@ static int read_row(const Reader *reader, const Com_Json *row, size_t at_row, S_
     static const char *const members[] = {"owner", "cue",        "tag",      "pick",  "path",       "gain",
                                           "falloff", "loop",     "loop_start", "loop_end", "cents", "swing_base",
                                           "swing_reach", nullptr};
-    static const char *const tags[] = {"tag_weapon", "tag_muzzle", "tag_head", "tag_chest", "tag_flag", nullptr};
     static const char *const picks[] = {"random", "cycle", nullptr};
     const int at = owner_of(reader, Com_JsonMember(row, "owner"));
     if (!only(row, members) || at < 0 || !reader->seen[at].listed)
@@ -208,27 +253,14 @@ static int read_row(const Reader *reader, const Com_Json *row, size_t at_row, S_
         return refuse(reader, "owner %s: cues[%zu] names no cue of its kind", owner->id, at_row);
     const char *name = cue_list(owner->kind)[cue];
     const int pick = place(picks, text_of(row, "pick"));
-    const char *bad = S_CuesReadSound(row, &out->cue);
-    if (!bad)
-        bad = S_CuesReadCue(row, &out->cue);
-    if (!bad && out->cue.gain > 4.0f)
-        bad = "gain";
-    if (!bad && pick < 0)
-        bad = "pick";
-    if (!bad && Com_JsonContains(row, "tag") && place(tags, text_of(row, "tag")) < 0)
-        bad = "tag";
+    const char *bad = row_fault(row, &out->cue, pick);
     if (bad)
         return refuse(reader, "owner %s, cue %s: %s is missing or out of range", owner->id, name, bad);
-    if (!inside(out->cue.path, reader->pack->id))
-        return refuse(reader, "owner %s, cue %s: %s is outside audio/%s/", owner->id, name, out->cue.path,
-                      reader->pack->id);
-    if (reader->has && !reader->has(reader->user, out->cue.path))
-        return refuse(reader, "owner %s, cue %s: %s is not there", owner->id, name, out->cue.path);
-    for (size_t i = 0; i < kept; i++) {
-        if (rows[i].kind == owner->kind && rows[i].name == name && strcmp(rows[i].owner, owner->id) == 0 &&
-            rows[i].cycle != (pick == 1))
-            return refuse(reader, "owner %s, cue %s has two pick rules", owner->id, name);
-    }
+    const int status = check_path(reader, owner, name, out->cue.path);
+    if (status != MOTECH_OK)
+        return status;
+    if (picks_differ(rows, kept, owner, name, pick == 1))
+        return refuse(reader, "owner %s, cue %s has two pick rules", owner->id, name);
     (void)snprintf(out->pack, sizeof out->pack, "%s", reader->pack->id);
     (void)snprintf(out->owner, sizeof out->owner, "%s", owner->id);
     out->kind = owner->kind;
@@ -270,18 +302,26 @@ static int covered(Reader *reader)
     return MOTECH_OK;
 }
 
-/** Reads a parsed table and appends its rows. */
-static int read_table(Reader *reader, const Com_Json *doc, S_PackTable *table)
+/** @return True for a motech.cues/1 table of the pack that is read, with its two arrays. */
+static bool is_table(const Reader *reader, const Com_Json *doc)
 {
     static const char *const members[] = {"schema", "pack", "owners", "cues", nullptr};
     const char *schema = text_of(doc, "schema");
     const char *id = text_of(doc, "pack");
-    const Com_Json *owners = Com_JsonMember(doc, "owners");
-    const Com_Json *cues = Com_JsonMember(doc, "cues");
-    if (!only(doc, members) || !schema || strcmp(schema, "motech.cues/1") != 0 || !id ||
-        strcmp(id, reader->pack->id) != 0 || !Com_JsonIsArray(owners) || !Com_JsonIsArray(cues))
+    if (!only(doc, members) || !schema || strcmp(schema, "motech.cues/1") != 0)
+        return false;
+    if (!id || strcmp(id, reader->pack->id) != 0)
+        return false;
+    return Com_JsonIsArray(Com_JsonMember(doc, "owners")) && Com_JsonIsArray(Com_JsonMember(doc, "cues"));
+}
+
+/** Reads a parsed table and appends its rows. */
+static int read_table(Reader *reader, const Com_Json *doc, S_PackTable *table)
+{
+    if (!is_table(reader, doc))
         return refuse(reader, "not a motech.cues/1 table of this pack. Make the pack again");
-    int status = read_owners(reader, owners);
+    const Com_Json *cues = Com_JsonMember(doc, "cues");
+    int status = read_owners(reader, Com_JsonMember(doc, "owners"));
     if (status != MOTECH_OK)
         return status;
     const size_t added = Com_JsonSize(cues);
@@ -318,7 +358,10 @@ static int read_document(Reader *reader, const char *json, size_t size, S_PackTa
     reader->fault = -1;
     if (reader->why && reader->capacity)
         reader->why[0] = '\0';
-    if (!json || !pack || !pack->id || (pack->owner_count && !pack->owners) || !table)
+    if (!json || !pack || !table)
+        return MOTECH_ERR_INVALID;
+    const bool unlisted = pack->owner_count && !pack->owners;
+    if (!pack->id || unlisted)
         return MOTECH_ERR_INVALID;
     reader->seen = calloc(pack->owner_count + 1, sizeof *reader->seen);
     if (!reader->seen)

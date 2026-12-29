@@ -14,6 +14,7 @@
 #include "cl_runner_rig.h"
 #include "input/in_runner.h"
 #include "input/in_script.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_rng.h"
 #include "motech/status.h"
 #include "ui/screens.h"
@@ -242,7 +243,7 @@ static char *read_text(const char *path, int *missing)
             break;
         }
     }
-    (void)fclose(f); /* nothing was written */
+    if (fclose(f) != 0) whole = 0;
     if (!whole || !text || memchr(text, 0, length)) {
         free(text);
         return NULL;
@@ -279,7 +280,7 @@ static int whole_object(const char *text)
 static int report_number(const char *text, const char *key, double *value)
 {
     char pattern[64];
-    (void)snprintf(pattern, sizeof pattern, "\"%s\": ", key);
+    if (!Com_Format(pattern, sizeof pattern, "\"%s\": ", key)) return 0;
     const char *at = strstr(text, pattern);
     if (!at) return 0;
     at += strlen(pattern);
@@ -298,7 +299,7 @@ static int summarize(const char *dir)
         say("runner: the report folder name is too long\n");
         return 1;
     }
-    (void)snprintf(path, sizeof path, "%s/summary.json", dir);
+    Com_Text(path, sizeof path, "%s/summary.json", dir);
     FILE *out = fopen(path, "w");
     if (!out) {
         say("runner: cannot write %s\n", path);
@@ -310,7 +311,7 @@ static int summarize(const char *dir)
         "max fps", "p1", "p5", "median", "mean", "p99 ms", "frames", "rss MiB");
     for (size_t i = 0; i < runner_scenario_count(); ++i) {
         const RunnerScenario *s = runner_scenario(i);
-        (void)snprintf(path, sizeof path, "%s/%s.json", dir, s->id);
+        Com_Text(path, sizeof path, "%s/%s.json", dir, s->id);
         int missing = 0;
         char *text = read_text(path, &missing);
         if (!text && missing) continue;
@@ -639,7 +640,7 @@ static void print_match_rng(void) {
     }
     char hex[2 * COM_RNG_SNAPSHOT_BYTES + 1];
     for (size_t i = 0; i < COM_RNG_SNAPSHOT_BYTES; ++i)
-        (void)snprintf(hex + 2 * i, 3, "%02x", bytes[i]);
+        Com_Text(hex + 2 * i, 3, "%02x", bytes[i]);
     say("rng: step %d %s\n", RNG_REPORT_STEP, hex);
 }
 
@@ -675,9 +676,9 @@ static const char *level_label(int level)
     static char label[192];
     const char *name = runner_level_name(level);
     if (level >= 0 && level < RUNNER_LEVELS)
-        (void)snprintf(label, sizeof label, "%d %s", level, name ? name : "?");
+        Com_Text(label, sizeof label, "%d %s", level, name ? name : "?");
     else
-        (void)snprintf(label, sizeof label, "%s", name ? name : "?");
+        Com_Text(label, sizeof label, "%s", name ? name : "?");
     return label;
 }
 
@@ -773,7 +774,7 @@ static void seat_pack_entries(void)
         if (!value || runner_seed_apply(&seeded.match, (RunnerSeedKind)kind, value, err, sizeof err)) continue;
         say("runner: %s\n", err);
         run.script.status = RUNNER_FAILED;
-        (void)snprintf(run.script.failure, sizeof run.script.failure, "%s", err);
+        Com_Text(run.script.failure, sizeof run.script.failure, "%s", err);
         atomic_store(&run.ended, 1);
     }
 }
@@ -1000,7 +1001,7 @@ static const RunnerFloor *scenario_floor(int *passed, char *why, size_t why_size
     free(text);
     if (count < 0) {
         *passed = 0;
-        (void)snprintf(why, why_size, "floor policy %s unreadable (line %d)", run.floors_path, bad);
+        Com_Text(why, why_size, "floor policy %s unreadable (line %d)", run.floors_path, bad);
         return NULL;
     }
     return runner_floor_find(floors, count, run.scenario->id);
@@ -1018,15 +1019,15 @@ typedef struct {
 static Verdict judge_run(const RunnerStats *stats)
 {
     Verdict verdict = {.passed = run.script.status == RUNNER_PASSED};
-    (void)snprintf(verdict.why, sizeof verdict.why, "%s", run.script.failure);
+    Com_Text(verdict.why, sizeof verdict.why, "%s", run.script.failure);
     if (verdict.passed && run.scenario->gated && stats->frames == 0) {
         verdict.passed = 0;
-        (void)snprintf(verdict.why, sizeof verdict.why, "no frame was measured");
+        Com_Text(verdict.why, sizeof verdict.why, "no frame was measured");
     }
     const RunnerFloor *floor = scenario_floor(&verdict.passed, verdict.why, sizeof verdict.why);
     if (verdict.passed && run.scenario->gated && floor && !runner_floor_met(floor, stats)) {
         verdict.passed = 0;
-        (void)snprintf(verdict.why, sizeof verdict.why, "FPS under the floor: min %.1f (floor %.1f), p1 %.1f (floor %.1f)",
+        Com_Text(verdict.why, sizeof verdict.why, "FPS under the floor: min %.1f (floor %.1f), p1 %.1f (floor %.1f)",
                        stats->min_fps, floor->min_fps, stats->p1_fps, floor->p1_fps);
     }
     verdict.floor = floor;
@@ -1265,7 +1266,7 @@ void RageRunner_LiveClose(void)
         /* The game ended before the script did. */
         if (run.script.status == RUNNER_RUNNING) {
             run.script.status = RUNNER_FAILED;
-            (void)snprintf(run.script.failure, sizeof run.script.failure, "the game ended at step %zu",
+            Com_Text(run.script.failure, sizeof run.script.failure, "the game ended at step %zu",
                            run.script.step + 1);
         }
         atomic_store(&run.reported, 1);

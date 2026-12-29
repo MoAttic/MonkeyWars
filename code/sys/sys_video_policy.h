@@ -89,7 +89,8 @@ static inline uint32_t Sys_PickedDeviceEdge(const Sys_DeviceEdge *devices, size_
     Sys_DeviceRank best = SYS_DEVICE_OTHER;
     uint32_t edge = 0;
     for (size_t i = 0; devices && i < count; ++i) {
-        if (!devices[i].edge || (edge && devices[i].rank < best))
+        const bool outranked = edge && devices[i].rank < best;
+        if (!devices[i].edge || outranked)
             continue;
         if (!edge || devices[i].rank > best || devices[i].edge < edge)
             edge = devices[i].edge;
@@ -125,7 +126,8 @@ typedef struct {
 } Sys_PresentRect;
 static inline bool Sys_PresentFit(uint32_t source_width, uint32_t source_height, uint32_t window_width,
                                   uint32_t window_height, Sys_PresentRect *rect) {
-    if (!source_width || !source_height || !window_width || !window_height || !rect)
+    const bool sized = source_width && source_height && window_width;
+    if (!sized || !window_height || !rect)
         return false;
     const uint64_t wide = (uint64_t)source_width * window_height; /* source aspect over window aspect, cross multiplied */
     const uint64_t tall = (uint64_t)window_width * source_height;
@@ -152,8 +154,9 @@ static inline bool Sys_PresentInto(uint32_t source_width, uint32_t source_height
                                    uint32_t window_height, uint32_t swap_width, uint32_t swap_height,
                                    Sys_PresentRect *rect) {
     Sys_PresentRect shown;
-    if (!swap_width || !swap_height || !rect ||
-        !Sys_PresentFit(source_width, source_height, window_width, window_height, &shown))
+    if (!swap_width || !swap_height || !rect)
+        return false;
+    if (!Sys_PresentFit(source_width, source_height, window_width, window_height, &shown))
         return false;
     const uint32_t x = (uint32_t)((uint64_t)shown.x * swap_width / window_width);
     const uint32_t y = (uint32_t)((uint64_t)shown.y * swap_height / window_height);
@@ -207,7 +210,8 @@ static inline bool Sys_PadAxisUsed(int value) { return value > SYS_PAD_USE_AXIS 
  * was not last driven with a pad. Boot, a demo and play have no menu up, so they never show it, with or without the
  * keyboard focus. */
 static inline bool Sys_SystemCursorShown(bool capture_shows, bool fullscreen, bool menu_open, bool pad_used_last) {
-    return capture_shows && !(fullscreen && (!menu_open || pad_used_last));
+    const bool unpointed = !menu_open || pad_used_last;
+    return capture_shows && !(fullscreen && unpointed);
 }
 
 /* The mode a window is in, read back from SDL: whether it is fullscreen and whether it holds a display mode of its own. */

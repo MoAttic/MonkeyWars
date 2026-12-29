@@ -35,7 +35,9 @@ static uint32_t walk(FighterVoice *voice, float stride) {
 static uint32_t provoke(FighterVoice *voice, const FighterMoves *moves, const S_PackQuip *quip) {
     const bool begins = moves->targeting && voice->fight <= 0.0f;
     voice->fight = moves->targeting ? FIGHTER_FIGHT_GAP : run_down(voice->fight, moves->seconds);
-    if (!begins || !quip || voice->cooldown > 0.0f || moves->draw >= quip->chance)
+    if (!begins || !quip)
+        return 0;
+    if (voice->cooldown > 0.0f || moves->draw >= quip->chance)
         return 0;
     voice->cooldown = quip->cooldown;
     return FIGHTER_CUE_QUIP;

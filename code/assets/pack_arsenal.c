@@ -136,8 +136,10 @@ static int following(Pack_Keys keys, int after) {
             if (!offered(pack, weapon, keys))
                 continue;
             const int order = last ? by_group(weapon, last) : 1;
-            const bool past = order > 0 || (order == 0 && number > after);
-            if (past && (!best || by_group(weapon, best) < 0)) {
+            const bool tied = order == 0 && number > after;
+            const bool past = order > 0 || tied;
+            const bool better = !best || by_group(weapon, best) < 0;
+            if (past && better) {
                 best = weapon;
                 found = number;
             }

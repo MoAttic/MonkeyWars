@@ -160,7 +160,9 @@ void MatchOptions_DealBots(int bots) {
 int MatchOptions_Open(void) {
     MatchOptions *options = &Match_StateGet()->options;
 
-    options->bots = Join_CountUsedSlots();
+    /* two fighters make a match */
+    const int bots = Join_CountUsedSlots(), least = Join_LeastBots(Join_CountOpenPlayerSlots());
+    options->bots = bots < least ? least : bots;
     options->skill = Join_GetJoinRequestRank();
     read_rules(options);
     return show_options(UI_ScreenOpen);

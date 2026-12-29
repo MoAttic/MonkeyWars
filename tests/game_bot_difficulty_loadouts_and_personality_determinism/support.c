@@ -24,10 +24,6 @@ static struct Model models[CHARACTERS];
 static MatchState match_state;
 static UI_SelectState select_state;
 
-void Fixture_SelectRequest(int row) {
-    select_state.bot = row;
-}
-
 s32 Fixture_ModelSlot(int character, int slot) {
     if (slot == 0) {
         return FIRST_WEAPON_MODEL + character % WEAPONS;

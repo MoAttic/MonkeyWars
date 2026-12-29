@@ -12,6 +12,9 @@
 #include <math.h>
 
 
+/** The skills bots are dealt at. */
+enum { BOT_SKILLS = 5 };
+
 /** Tells whether a seat takes one of the first bots that join beside the humans. */
 static bool bot_joins(int seat, int humans, int bots) {
     for (int order = 0; bots > 0; order++) {
@@ -50,12 +53,11 @@ static void check_bot_matrix(void) {
         const int most = COM_SEAT_MAX - humans;
         const int least = humans == 1;
         for (int bots = least; bots <= most; bots++) {
-            for (int skill = 0; skill < MATCH_SKILL_COUNT; skill++) {
+            for (int skill = 0; skill < BOT_SKILLS; skill++) {
                 Harness_Fresh(POISON_A, 100u + (uint32_t)(humans * 40 + bots * 8 + skill));
                 Harness_SeatHumans(humans);
                 Harness_OpenOptions(0, 1);
-                Test_Check(options->bots_min == least && options->bots_max == most,
-                           "the bot row has its bounds");
+                Test_Check(options->bots == least, "one local player has a bot at least");
                 Harness_ChooseBots(bots, skill);
                 if (bots > 0) {
                     Test_Check(Join_ScoreJoinRequestEntries() <=
@@ -69,16 +71,6 @@ static void check_bot_matrix(void) {
                 check_seated(humans, bots);
             }
         }
-        Harness_Fresh(POISON_B, 1);
-        Harness_SeatHumans(humans);
-        Harness_OpenOptions(0, 1);
-        for (int step = 0; step <= most - least; step++) {
-            Test_Check(Harness_Match(MATCH_SCREEN_OPTIONS, MWUI_ACT_ADJUST, MATCH_ROW_BOTS, -1) ==
-                               MOTECH_OK &&
-                           options->bots >= least && options->bots <= most,
-                       "the bot row wraps inside its bounds");
-        }
-        Test_Check(options->bots == least, "a full turn comes back");
     }
 }
 

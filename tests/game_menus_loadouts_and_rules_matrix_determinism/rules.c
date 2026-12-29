@@ -73,12 +73,13 @@ static void check_type(int type, int humans) {
     check_limit(MATCH_LIMIT_TAG, type == TYPE_TAG);
     check_limit(MATCH_LIMIT_FLAG, type == TYPE_FLAG);
 
+    const bool sides = type == TYPE_TEAM_BLOOD || type == TYPE_FLAG;
     for (int press = 1; press <= 2; press++) {
-        Test_Check(Harness_Match(MATCH_SCREEN_OPTIONS, MWUI_ACT_ACTIVATE, MATCH_ROW_KILL_FRIEND,
-                                 0) == MOTECH_OK &&
-                       options->kill_friend == (press == 2) &&
-                       g_gameSettings.multiplayerRuleBytes[0] == (press == 2),
-                   "friendly fire turns off and on");
+        Test_Check(Harness_Match(MATCH_SCREEN_OPTIONS, MWUI_ACT_ACTIVATE, MATCH_ROW_KILL_FRIEND, 0) ==
+                           (sides ? MOTECH_OK : MOTECH_ERR_INVALID) &&
+                       options->friend_off == !sides && options->kill_friend == (!sides || press == 2) &&
+                       g_gameSettings.multiplayerRuleBytes[0] == (!sides || press == 2),
+                   "friendly fire turns off and on where teams play");
     }
 
     static const int bad_rows[] = {

@@ -325,7 +325,7 @@ static void check_sounds(void)
 {
     static const MenuSound all[] = {MENU_SOUND_LEVEL, MENU_SOUND_TICK,  MENU_SOUND_STATIC, MENU_SOUND_CLOSE,   MENU_SOUND_OPEN,
                                     MENU_SOUND_SLIDE, MENU_SOUND_LAND,  MENU_SOUND_ITEM,   MENU_SOUND_STRAP,   MENU_SOUND_PLACE,
-                                    MENU_SOUND_MEDAL, MENU_SOUND_FIGHTER, MENU_SOUND_BOT,  MENU_SOUND_TURN,    MENU_SOUND_WHOOSH};
+                                    MENU_SOUND_MEDAL, MENU_SOUND_FIGHTER, MENU_SOUND_TURN,    MENU_SOUND_WHOOSH};
     MenuSounds sounds = {.count = 0};
     for (int twice = 0; twice < 2; ++twice)
         for (size_t i = 0; i < sizeof all / sizeof all[0]; ++i) {

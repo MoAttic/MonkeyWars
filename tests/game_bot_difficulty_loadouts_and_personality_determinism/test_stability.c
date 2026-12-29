@@ -97,9 +97,10 @@ static void check_options_rematches(void) {
     Test_Check(MatchOptions_Open() == MOTECH_OK, "the options screen opens");
     const MatchOptions *options = &Match_StateGet()->options;
     for (int match = 0; match < MATCHES; ++match) {
-        const int row = match % 3 == 0 ? MATCH_ROW_BOT_SKILL : MATCH_ROW_BOTS;
-        Test_Check(MatchOptions_Step(row, match % 5 == 0 ? -1 : 1) == MOTECH_OK, "a row turns");
-        Test_Check(options->skill >= 0 && options->skill < MATCH_SKILL_COUNT, "the skill wraps");
+        /* another set of bots from character select, then the options again */
+        Join_ResetJoinRequestEntries();
+        Join_RandomizeJoinRequestEntries(match % (COM_SEAT_MAX - 1), match % 5);
+        Test_Check(MatchOptions_Open() == MOTECH_OK && options->bots == match % (COM_SEAT_MAX - 1), "the options keep the bots");
         MatchOptions_SeatBots();
         Test_Check(locked_seats() == options->bots, "no bot of an earlier match stays seated");
         for (int i = 2; i < COM_SEAT_MAX; ++i) {

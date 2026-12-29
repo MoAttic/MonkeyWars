@@ -318,30 +318,20 @@ static void check_equipment_page(const UI_Assets *assets)
                "and accepts");
 }
 
-static void check_join_page(const UI_Assets *assets)
+static void check_level_plates(const UI_Assets *assets)
 {
-    /* Bots with no words still have their rows. */
-    s_game = (UI_SelectState){.bots = UI_SELECT_BOTS};
-    open_screen(assets, UI_SELECT_OWNER_JOIN);
-    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_JOIN_ROW, "the cursor starts on the first bot");
-    Test_Check(press(MWUI_IN_UP, 0) == 0, "up from the first row does not wrap");
-    Test_Check(press(MWUI_IN_LEFT, 0) == 1 && s_action.kind == MWUI_ACT_ADJUST && s_action.delta == -1,
-               "left turns the character back");
-    Test_Check(press(MWUI_IN_RIGHT, 0) == 1 && s_action.kind == MWUI_ACT_ADJUST && s_action.delta == 1,
-               "right turns the character on");
-    for (int bot = 1; bot < UI_SELECT_BOTS; bot++) {
-        Test_Check(press(MWUI_IN_DOWN, 0) == 1 && s_action.id == UI_SELECT_ID_JOIN_ROW + bot, "down steps one bot");
-        s_game.bot = bot; /* as the game does with each action */
-        Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_JOIN) == MOTECH_OK, "and the rows follow");
-    }
-    Test_Check(press(MWUI_IN_DOWN, 0) == 0, "down from the last row does not wrap");
-
-    s_game.bot = 0;
-    Test_Text(s_game.join[0].name, sizeof s_game.join[0].name, "ADON");
-    Test_Text(s_game.join[0].tier, sizeof s_game.join[0].tier, "EASY");
-    Test_Text(s_game.join[1].name, sizeof s_game.join[1].name, "CAMPAIGNER");
-    open_screen(assets, UI_SELECT_OWNER_JOIN);
-    Test_Check(spelled("ADON") && spelled("EASY") && spelled("CAMPAIGNER"), "the values show");
+    /* One player who is ready chooses for a bot, whose plates name its levels. */
+    s_game = (UI_SelectState){0};
+    s_game.seat[0] = (UI_SelectSeat){.seated = true, .number = 1, .costumes = 1, .name = "ADON"};
+    s_game.seat[2] = (UI_SelectSeat){.seated = true, .choosing = true, .number = 3, .leveled = true, .level = 1,
+                                     .levels = {true, true, true}, .costumes = 1, .name = "BASTILLE"};
+    s_game.drives[0] = 2;
+    open_screen(assets, UI_SELECT_OWNER_CHARACTER);
+    Test_Check(spelled("READY") && spelled("EASY") && spelled("NORMAL") && spelled("HARD"), "the badge and the plates show their words");
+    Test_Check(row_focusable(UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * 2), "a plate takes a press");
+    Test_Check(press(MWUI_IN_OPTIONS, 0) == 1 && s_action.id == UI_SELECT_ID_CHARACTER_COSTUME && s_action.seat == 2,
+               "the options input presses the strap for the bot");
+    s_game = (UI_SelectState){0};
 }
 
 /* ---- the expansions page ----------------------------------------------------------------------------------------- */
@@ -588,7 +578,7 @@ int main(void)
     check_select_viewports();
     check_character_page(assets);
     check_equipment_page(assets);
-    check_join_page(assets);
+    check_level_plates(assets);
     check_expansions_lists(assets);
     check_expansions_actions(assets);
     check_icon_scales();

@@ -59,7 +59,6 @@ extern void Track_BuildWeightedSpline(s32 count, CVector3 *points, f32 *weights,
 extern void Random_SetupRandomTeams(void);
 extern s32 Random_AddStageOpponent(u8 *request);
 extern void Join_ResetJoinRequestEntries(void);
-extern s32 Join_CycleJoinRequestRank(s32 a, s32 b, u32 c, s32 d);
 extern s32 ScenarioSetup_StartRandomCupStage(void);
 extern void ItemMenu_ResetEntries(CItemMenu *menu);
 extern void Track_DrawLetterboxBands(void);
@@ -573,10 +572,9 @@ static void case_join(void) {
                 MIX(Join_ScoreJoinRequestEntries());
                 MIX(Join_GetJoinRequestRank());
                 for (int row = -1; row <= 3; row++) {
-                    UI_SelectStateGet()->bot = row;
-                    MIX(Join_CycleJoinRequestRank(0, 0, 0, 0));
+                    MIX(Join_SeatBot(row, row + 1, level % 3));
                 }
-                MIX(g_joinRequestEntries[0].word8);
+                mix_text(g_joinRequestEntries[0].name);
             }
         }
     }

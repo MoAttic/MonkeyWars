@@ -19,6 +19,8 @@
 
 extern int Setup_Choose(int row);
 extern int Setup_ChooseKind(int row);
+extern int Setup_TurnMode(int delta);
+extern int Setup_ChooseHead(int row);
 extern int Setup_Confirm(void);
 extern void Setup_Release(void);
 extern const Pack_Arena *Setup_PackArena(int index);
@@ -141,6 +143,40 @@ static void check_modes(void) {
                "a row past the modes is refused");
 }
 
+/** The mode of the map page turns through the four heads, the modes past them and the pack arenas, around both ends. */
+static void check_turns(void) {
+    const MoTechGameModes *modes = Modes_All();
+    Test_Check(Setup_Choose(MATCH_ROW_ENTRY + 2) == MOTECH_OK && s_match.map_first == 0 && s_match.map_count == 5 &&
+                   s_match.map_end == 5 && strcmp(s_match.map[0], "GAUNTLET") == 0 && strcmp(s_match.map[2], "BASE") == 0,
+               "the page lists the Gauntlet and every map of the mode");
+    for (int category = 1; category < MATCH_CATEGORY_COUNT; category++)
+        Test_Check(Setup_TurnMode(1) == MOTECH_OK && s_match.category == category && s_match.selection == 0, "the next head");
+    int extras = 0;
+    for (uint32_t i = 0; i < modes->count; i++) {
+        if (!Modes_PlaysAnywhere(modes->defs[i]))
+            continue;
+        extras++;
+        Test_Check(Setup_TurnMode(1) == MOTECH_OK && s_match.category == 0 && s_match.selection == 2 && s_match.extra.title &&
+                       s_match.extra.type == MODES_KIND_FIRST + (int)i,
+                   "a mode past the four stands on the map of the first head that was chosen last");
+        Test_Check(s_match.map_first == 1 && s_match.map_count == 4, "and lists its maps with no Gauntlet");
+        Test_Check(Setup_Confirm() == MOTECH_OK && s_cup == -1 && s_kind == s_match.extra.type && s_level == 2, "it starts as that mode there");
+    }
+    Test_Check(extras > 0, "the game has modes past the four");
+    Test_Check(Setup_Choose(MATCH_ROW_ENTRY + 3) == MOTECH_OK && s_match.extra.title, "another map keeps the mode");
+    Test_Check(Setup_TurnMode(1) == MOTECH_OK && s_match.category == MATCH_CATEGORY_PACK && !s_match.extra.title, "the pack arenas come last");
+    Test_Check(Setup_TurnMode(1) == MOTECH_OK && s_match.category == 0 && s_match.selection == 3 && !s_match.extra.title &&
+                   Setup_TurnMode(-1) == MOTECH_OK && s_match.category == MATCH_CATEGORY_PACK,
+               "and the first head follows them, on the map it was left on");
+    Test_Check(Setup_ChooseHead(MATCH_ROW_HEAD + 2) == MOTECH_OK && s_match.category == 2 &&
+                   Setup_ChooseHead(MATCH_ROW_HEAD + MATCH_CATEGORY_PACK) == MOTECH_OK && s_match.category == MATCH_CATEGORY_PACK &&
+                   Setup_ChooseHead(MATCH_ROW_HEAD) == MOTECH_OK && s_match.category == 0,
+               "a press on a head chooses its mode");
+    Test_Check(Setup_ChooseHead(MATCH_ROW_HEAD - 1) == MOTECH_ERR_NOT_FOUND &&
+                   Setup_ChooseHead(MATCH_ROW_HEAD + MATCH_CATEGORY_PACK + 1) == MOTECH_ERR_NOT_FOUND && s_match.category == 0,
+               "a row that is no head is refused");
+}
+
 /**
  * Runs the checks of the pack rows.
  * @return 0 when every check passed.
@@ -160,10 +196,11 @@ int main(void) {
     Test_Check(Setup_Choose(MATCH_ROW_PACK + 3) == MOTECH_ERR_NOT_FOUND && s_match.selection == 2,
                "a row past the last arena is no entry");
     Test_Check(Setup_Choose(MATCH_ROW_ENTRY + 1) == MOTECH_OK && s_match.category == 0 && strcmp(s_match.arena, "BASE") == 0,
-               "the chains of the cartridge are as before");
+               "the maps of the cartridge are as before");
     Test_Check(s_match.kind_count == 0 && Setup_ChooseKind(MATCH_ROW_KIND) == MOTECH_ERR_NOT_FOUND,
                "and an arena of the cartridge has no mode page");
     check_modes();
+    check_turns();
 
     Setup_Release();
     s_yard[0].hidden = true;
@@ -172,7 +209,9 @@ int main(void) {
                "a hidden arena has no row");
     Setup_Release();
     s_packs = 0;
-    Test_Check(Setup_Prepare() == MOTECH_OK && s_match.packs == 0 && Setup_Choose(MATCH_ROW_PACK) == MOTECH_ERR_NOT_FOUND,
-               "with no pack there is no pack row");
+    Test_Check(Setup_Prepare() == MOTECH_OK && s_match.packs == 0 && Setup_Choose(MATCH_ROW_PACK) == MOTECH_ERR_NOT_FOUND &&
+                   Setup_ChooseHead(MATCH_ROW_HEAD + MATCH_CATEGORY_PACK) == MOTECH_ERR_NOT_FOUND,
+               "with no pack there is no pack row and no mark");
+    Test_Check(Setup_TurnMode(-1) == MOTECH_OK && s_match.extra.title, "and back from the first head is the last mode");
     return 0;
 }

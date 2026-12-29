@@ -224,7 +224,8 @@ static MwuiRect item_picture(void) {
 }
 
 /** The picture of the arena heads: the page box of the case. Where it stands on a window is the arena page's test. */
-int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
+int UI_MatchHeadPicture(int category, float target_w, float target_h, MwuiRect *out) {
+    Test_Check(category >= 0 && category < MATCH_CATEGORY_COUNT, "each head has a category");
     if (!(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }
@@ -234,12 +235,17 @@ int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
 
 /** The picture of the trial reward: the page box of the case, as the heads take theirs. */
 int UI_ResultsModelPicture(float target_w, float target_h, MwuiRect *out) {
-    return UI_MatchHeadPicture(target_w, target_h, out);
+    return UI_MatchHeadPicture(0, target_w, target_h, out);
+}
+
+/** The picture of the head in the bay of the options: the page box of the case, as the heads take theirs. */
+int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
+    return UI_MatchHeadPicture(0, target_w, target_h, out);
 }
 
 /** The picture of the question mark: the page box of the case, as the heads take theirs. */
 int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
-    return UI_MatchHeadPicture(target_w, target_h, out);
+    return UI_MatchHeadPicture(0, target_w, target_h, out);
 }
 
 int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, Pack_Model *out) {
@@ -718,7 +724,7 @@ static void check_pause(void) {
     player->look = 1;
     Menu_StepArenaView();
     Test_Check(s_upper.pack == PACK_CHARACTER_FIRST, "a pack character shows its own look");
-    static const int bare[] = {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, PAUSE_SCREEN_SKIP, UI_SELECT_OWNER_JOIN, -1};
+    static const int bare[] = {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, PAUSE_SCREEN_SKIP, -1};
     for (size_t i = 0; i < sizeof bare / sizeof bare[0]; i++) {
         s_top = PAUSE_PAGE_OPTIONS;
         Menu_StepArenaView();
@@ -830,7 +836,20 @@ static void check_window(void) {
     Menu_DrawModels();
     Test_Check(s_draws == MATCH_CATEGORY_COUNT, "the arena page draws the category heads alone");
 
-    /* With pack arenas the question mark turns over their chain. It loads once, and again after its model was released. */
+    /* The options stand the one head of the mode in their upper bay, and a mode past the four has none. */
+    s_top = MATCH_SCREEN_OPTIONS;
+    Menu_StepArenaView();
+    for (int head = -1; head < MATCH_CATEGORY_COUNT; head++) {
+        s_match.options.head = head;
+        s_draws = 0;
+        Menu_DrawModels();
+        Test_Check(s_draws == (head >= 0), "the options draw the head of their mode");
+    }
+    s_match.options.head = 0;
+    s_top = MATCH_SCREEN_SCENARIO;
+    Menu_StepArenaView();
+
+    /* With pack arenas the question mark turns beside the heads. It loads once, and again after its model was released. */
     s_match.packs = 1;
     const int draws = s_mark_draws;
     Menu_DrawModels();

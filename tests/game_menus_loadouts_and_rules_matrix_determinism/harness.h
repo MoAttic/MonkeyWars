@@ -85,6 +85,7 @@ void Bots_Run(void);
 void Determinism_Run(void);
 
 extern void Join_ResetJoinRequestEntries(void);
+extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
 extern s32 Join_CountUsedSlots(void);
 extern s32 Join_GetJoinRequestRank(void);
 extern s32 Join_GetJoinRankThreshold(s32 column, s32 row);

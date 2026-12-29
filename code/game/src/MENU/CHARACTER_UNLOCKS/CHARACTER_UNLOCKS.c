@@ -861,6 +861,7 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     entry->tintFramesLeft = 1;
     Preview_SetPreviewTransformUpdate(&entry->model, 0);
     if (Menu_CountPendingCharacterSelections() != 0) {
+        Menu_AssignPicks();
         return MOTECH_OK;
     }
     seat_roster(g_characterSelectionMenu);
@@ -939,7 +940,9 @@ int Menu_TakeChoiceBack(s32 fighter) {
         return MOTECH_ERR_NOT_FOUND;
     }
     SelectCrew_Reopened(&menu->crew, player, last);
-    return Menu_ReopenPlayerCharacter(last);
+    const int status = Menu_ReopenPlayerCharacter(last);
+    Menu_AssignPicks();
+    return status;
 }
 
 /** Finds the greatest number that divides both of two numbers over zero. */

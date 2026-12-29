@@ -90,7 +90,6 @@ static void snapshot_characters(UI_SelectState *state) {
 
     memset(state->seat, 0, sizeof state->seat);
     memset(state->waiting, 0, sizeof state->waiting);
-    Menu_AssignPicks();
     for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
         state->drives[player] = Menu_DrivenSeat(player);
     }

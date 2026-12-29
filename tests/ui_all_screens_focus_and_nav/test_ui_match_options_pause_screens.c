@@ -276,6 +276,7 @@ static void refused_state(void) {
     for (int category = 0; category < MATCH_CATEGORY_COUNT; ++category) {
         match->category = category;
         match->selection = last[category];
+        match->map_count = match->map_end = last[category] + 1;
         const int layer = open_alone(MATCH_SCREEN_SCENARIO);
         Test_Check(UI_SceneFocus(layer) ==
                        MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + last[category],
@@ -283,7 +284,6 @@ static void refused_state(void) {
     }
     match->category = 0;
     match->selection = 0;
-    match->options.skill = INT_MAX;
     for (int i = 0; i < MATCH_LIMIT_COUNT; ++i)
         match->options.limit_off[i] = 1;
     Test_Check(on_a_row(open_alone(MATCH_SCREEN_OPTIONS)), "every limit off leaves the other rows");

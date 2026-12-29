@@ -116,7 +116,7 @@ static long g_cues;
 static int play(uint32_t cue) {
     static const MenuSound cues[] = {MENU_SOUND_LEVEL, MENU_SOUND_TICK,  MENU_SOUND_STATIC, MENU_SOUND_CLOSE, MENU_SOUND_OPEN,
                                      MENU_SOUND_SLIDE, MENU_SOUND_LAND,  MENU_SOUND_ITEM,   MENU_SOUND_STRAP, MENU_SOUND_PLACE,
-                                     MENU_SOUND_MEDAL, MENU_SOUND_FIGHTER, MENU_SOUND_BOT,  MENU_SOUND_TURN,  MENU_SOUND_WHOOSH};
+                                     MENU_SOUND_MEDAL, MENU_SOUND_FIGHTER, MENU_SOUND_TURN,  MENU_SOUND_WHOOSH};
     bool known = false;
     for (size_t i = 0; i < sizeof cues / sizeof cues[0]; ++i)
         known = known || cue == (uint32_t)cues[i];

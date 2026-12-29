@@ -15,6 +15,7 @@
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "TYPES.H"
+#include "assets/pack_cast.h"
 #include "motech/status.h"
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
@@ -161,6 +162,7 @@ int G_MenuOpenCharacterSelect(void) {
     g_characterSelectionMenu = menu;
     memset(UI_SelectStateGet()->cursor, 0, sizeof UI_SelectStateGet()->cursor); /* every cursor starts on its character */
     UI_SelectStateGet()->ring = (UI_SelectRing){0}; /* and the ring follows the cursors anew */
+    Menu_AssignPicks();
     G_FrontendSetModeOne(1);
     return UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER);
 }

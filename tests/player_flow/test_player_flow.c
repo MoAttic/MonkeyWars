@@ -264,11 +264,11 @@ static void create_match(void) {
         back_to(TITLE_OWNER_MAIN, 1);
     }
 
-    /* Bots alone have no profile to load, so the arena page follows Screen 2 and leads back to it. */
+    /* Bots alone have no profile to load, so character select follows Screen 2 and leads back to it. */
     enter(PLAYER_FLOW_MATCH);
     choose(0, 9);
     press(HEADCOUNT_ID_CONTINUE);
-    Test_Check(top() == MATCH_SCREEN_SCENARIO, "bots alone go on to the arena");
+    Test_Check(top() == UI_SELECT_OWNER_CHARACTER, "bots alone go on to their characters");
     back_to(HEADCOUNT_SCREEN_SPLIT, 3);
     back_to(HEADCOUNT_SCREEN_TOTAL, 3);
 

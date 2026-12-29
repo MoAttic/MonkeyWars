@@ -288,7 +288,10 @@ static void play_bays(int players) {
     memset(&menu, g_seam.fill, sizeof menu);
     fresh_match();
     menu.phase = 3;
-    for (int i = 0; i < SEAM_PLAYERS; i++) {
+    menu.first = 0;
+    menu.crew = (SelectCrew){0};
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
+        menu.players[i].bot = menu.players[i].leveled = false;
         menu.players[i].selectionState = i < players ? 1 : 0;
         menu.players[i].kind = 0;
         menu.players[i].tintFramesLeft = 0;

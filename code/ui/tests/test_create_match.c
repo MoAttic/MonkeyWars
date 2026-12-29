@@ -81,11 +81,32 @@ static MwuiAction s_action;
 
 /* ---- the game behind the pages ----------------------------------------------------------------------------------- */
 
+/** The seat each player chooses for, as the game answers it. */
+static int s_drives[UI_SELECT_PLAYERS] = {0, 1, 2, 3};
+
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
     (void)owner;
     const UI_SelectRing ring = state->ring; /* the page's own */
     *state = s_game;
     state->ring = ring;
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+        state->drives[i] = s_drives[i];
+    for (int i = 0; i < UI_SELECT_SEATS; i++)
+        state->seat[i].number = i + 1;
+    if (state->second_is_bot) {
+        state->drives[0] = state->seat[0].choosing ? 0 : 1;
+        state->drives[1] = SELECT_NOBODY;
+    }
+}
+
+/** Lists the maps of the state as the game does: the Gauntlet of a mode and its maps. */
+static void list_maps(void) {
+    static const int entries[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
+    MatchState *match = Match_StateGet();
+    match->map_first = 0;
+    match->map_count = match->map_end = entries[match->category];
+    for (int i = 0; i < match->map_count; i++) /* the longest name of a level */
+        (void)snprintf(match->map[i], sizeof match->map[i], "%s", i == 0 ? "GAUNTLET" : "PROVING GROUNDS");
 }
 
 int Setup_Prepare(void) {
@@ -544,7 +565,7 @@ static void check_player_badges(const UI_Assets *assets) {
     for (int players = 1; players <= UI_SELECT_PLAYERS; players++) {
         s_game = (UI_SelectState){0};
         for (int i = 0; i < players; i++) {
-            s_game.seat[i] = (UI_SelectSeat){.seated = true, .costumes = 1};
+            s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1};
             s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152}};
         }
         for (size_t o = 0; o < sizeof owners / sizeof owners[0]; o++) {
@@ -1517,85 +1538,87 @@ static void check_arenas(const UI_Assets *assets) {
         for (int entry = 0; entry < entries[category]; entry += entry == 0 ? 1 : entries[category] - 2) {
             match->category = category;
             match->selection = entry;
-            /* The longest name of a level. */
-            Test_Text(match->arena, sizeof match->arena, "%s", entry == 0 ? "GAUNTLET" : "PROVING GROUNDS");
+            list_maps();
             open_page(MATCH_SCREEN_SCENARIO);
-            draw_everywhere(assets, "arena select");
+            draw_everywhere(assets, "map select");
             Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_BAR) && !shows(UI_ART_CONSOLE_RIGHT),
-                       "one console and the narrow bar frame the chains");
-            /* draw_everywhere ends at 1920 by 1080, where all four ghost chains of ten links stand beside the arenas. */
-            const int links = 36 + 10 * PAGE_GHOSTS;
-            Test_Check(s_drawn.picture[picture_of(UI_ART_LINK_LEFT)] == links &&
-                           s_drawn.picture[picture_of(UI_ART_LINK_RIGHT)] == links,
-                       "the chains have a link for each of the 36 arenas and the ghost chains theirs");
-            Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + entry,
-                       "the cursor stands on the chosen entry");
-            Test_Check(row_of(MATCH_VIEW_ARENA, &row) == (entry != 0), "one arena shows live and a Gauntlet shows glass");
+                       "one console and the narrow bar frame the maps");
+            Test_Check(!shows(UI_ART_LINK_LEFT) && s_drawn.picture[picture_of(UI_ART_LINK_BAR)] == 8,
+                       "no chain hangs there and one head stands between four corners");
+            const int first = MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE;
+            Test_Check(UI_SceneFocus(UI_LAYER_MENU) == first + entry, "the cursor stands on the chosen entry");
+            Test_Check(row_of(MATCH_VIEW_ARENA, &row) == (entry != 0), "one map shows live and a Gauntlet shows glass");
+            for (int other = 0; other < MATCH_ENTRY_STRIDE; other++)
+                Test_Check(row_of(first + other, &row) == (other < entries[category]), "every map of the mode is a row and nothing past it");
+            const int beside = MATCH_ROW_ENTRY + (category + 1) % MATCH_CATEGORY_COUNT * MATCH_ENTRY_STRIDE;
+            Test_Check(!row_of(beside, &row), "and no map of another mode is");
+            check_reach(first + entry);
         }
     }
-    for (int category = 0; category < MATCH_CATEGORY_COUNT; category++) {
-        for (int entry = 0; entry < MATCH_ENTRY_STRIDE; entry++)
-            Test_Check(row_of(MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + entry, &row) == (entry < entries[category]),
-                       "every entry of a category is a row and nothing past it");
-    }
-    check_reach(MATCH_ROW_ENTRY);
+    match->category = 0;
+    match->selection = 0;
+    list_maps();
 }
 
-/** The options page: the mode, its eight settings, START GAME and GO BACK, and the cursor passes over the limits that do not count. */
+/** Checks that the options page has these rows in their order, each one the cursor takes, and no other setting. */
+static void check_option_rows(const int *rows, int count) {
+    static const int all[] = {MATCH_ROW_MODE, MATCH_ROW_LIMIT + MATCH_LIMIT_FRAG, MATCH_ROW_LIMIT + MATCH_LIMIT_TIME,
+                              MATCH_ROW_LIMIT + MATCH_LIMIT_TAG, MATCH_ROW_LIMIT + MATCH_LIMIT_FLAG, MATCH_ROW_KILL_FRIEND,
+                              MATCH_ROW_TEAMS, MATCH_ROW_START, MATCH_ROW_BACK};
+    UI_SceneRow row;
+    float last = -1.0f;
+    for (int i = 0; i < count; i++) {
+        Test_Check(row_of(rows[i], &row) && row.focusable && row.y0 >= last, "the rows of the mode stand in their order");
+        last = row.y1 - 0.002f;
+    }
+    int shown = 0;
+    for (size_t i = 0; i < sizeof all / sizeof all[0]; i++)
+        shown += row_of(all[i], &row);
+    Test_Check(shown == count, "and the page has no other");
+}
+
+/** The options of each mode of the cartridge: its own limit, the time, kill friend where teams play, START GAME and GO BACK. */
 static void check_options(const UI_Assets *assets) {
-    static const int rows[] = {MATCH_ROW_MODE,
-                               MATCH_ROW_LIMIT + MATCH_LIMIT_FRAG, MATCH_ROW_LIMIT + MATCH_LIMIT_TIME,
-                               MATCH_ROW_LIMIT + MATCH_LIMIT_TAG,  MATCH_ROW_LIMIT + MATCH_LIMIT_FLAG,
-                               MATCH_ROW_KILL_FRIEND,              MATCH_ROW_BOTS,
-                               MATCH_ROW_BOT_SKILL,                MATCH_ROW_BOT_CONFIG,
-                               MATCH_ROW_START,                    MATCH_ROW_BACK};
+    enum { FRAG = MATCH_ROW_LIMIT + MATCH_LIMIT_FRAG, TIME = MATCH_ROW_LIMIT + MATCH_LIMIT_TIME,
+           TAG = MATCH_ROW_LIMIT + MATCH_LIMIT_TAG, FLAG = MATCH_ROW_LIMIT + MATCH_LIMIT_FLAG };
+    static const struct {
+        MatchOptions options;
+        int row[5], rows;
+    } modes[MATCH_CATEGORY_COUNT] = {
+        {{.limit_off = {0, 0, 1, 1}, .mode = "mode_blood_lust", .head = 0, .friend_off = true}, {FRAG, TIME, MATCH_ROW_START, MATCH_ROW_BACK}, 4},
+        {{.limit_off = {0, 0, 1, 1}, .mode = "mode_team_blood_lust", .head = 1},
+         {FRAG, TIME, MATCH_ROW_KILL_FRIEND, MATCH_ROW_START, MATCH_ROW_BACK}, 5},
+        {{.limit_off = {1, 0, 0, 1}, .mode = "mode_frag_tag", .head = 2, .friend_off = true}, {TIME, TAG, MATCH_ROW_START, MATCH_ROW_BACK}, 4},
+        {{.limit_off = {1, 0, 1, 0}, .mode = "mode_capture_the_flag", .head = 3},
+         {TIME, FLAG, MATCH_ROW_KILL_FRIEND, MATCH_ROW_START, MATCH_ROW_BACK}, 5}};
     MatchState *match = Match_StateGet();
+    UI_SceneRow start, back, row;
     match->selection = 1;
-    for (int skill = 0; skill < MATCH_SKILL_COUNT; skill++) {
-        match->options = (MatchOptions){.limit = {100, 100, 100, 100}, .limit_off = {0, 0, 1, 1}, .kill_friend = skill % 2,
-                                        .bots = 3, .bots_min = 1, .bots_max = 3, .skill = skill,
-                                        .mode = "mode_capture_the_flag", .modes = 6};
+    (void)snprintf(match->arena, sizeof match->arena, "GRIM RETREAT");
+    for (int mode = 0; mode < MATCH_CATEGORY_COUNT; mode++) {
+        match->options = modes[mode].options;
+        for (int i = 0; i < MATCH_LIMIT_COUNT; i++)
+            match->options.limit[i] = MATCH_LIMIT_MAX;
         open_page(MATCH_SCREEN_OPTIONS);
         draw_everywhere(assets, "match options");
+        check_option_rows(modes[mode].row, modes[mode].rows);
+        Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_START, "the page opens on START GAME");
+        check_reach(MATCH_ROW_START);
+        Test_Check(row_of(MATCH_ROW_START, &row) && row_of(MATCH_ROW_BACK, &back), "the two buttons are there");
+        if (mode == 0)
+            start = row;
+        Test_Check(start.y0 == row.y0, "and stand still from mode to mode");
     }
-    float last = -1.0f;
-    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
-        UI_SceneRow row;
-        Test_Check(row_of(rows[i], &row) && row.y0 > last, "the eleven rows stand in the order of the page");
-        Test_Check(row.focusable == (rows[i] != MATCH_ROW_LIMIT + MATCH_LIMIT_TAG && rows[i] != MATCH_ROW_LIMIT + MATCH_LIMIT_FLAG),
-                   "the cursor takes the rows of the match type alone");
-        last = row.y0;
-    }
-    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_START, "the page opens on START GAME");
-    check_reach(MATCH_ROW_START);
-    Test_Check(UI_ScreenInput(MWUI_IN_UP, 0, 0.0f, 0.0f) == MOTECH_OK && UI_ScreenInput(MWUI_IN_UP, 0, 0.0f, 0.0f) == MOTECH_OK &&
-                   s_action.id == MATCH_ROW_BOT_SKILL && UI_ScreenInput(MWUI_IN_LEFT, 0, 0.0f, 0.0f) == MOTECH_OK &&
-                   s_action.kind == MWUI_ACT_ADJUST && s_action.delta == -1,
+    match->options = modes[0].options;
+    open_page(MATCH_SCREEN_OPTIONS);
+    Test_Check(UI_ScreenInput(MWUI_IN_UP, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.id == TIME &&
+                   UI_ScreenInput(MWUI_IN_LEFT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ADJUST && s_action.delta == -1,
                "left turns the row under the cursor");
-}
-
-/** Capture the Flag shows no tag limit, and the arrows of the mode stand 2.25 cells inside the glass on 4:3. */
-static void check_capture_options(const UI_Assets *assets) {
-    MatchOptions *options = &Match_StateGet()->options;
-    int words[2];
-    for (int capture = 0; capture < 2; capture++) {
-        *options = (MatchOptions){.limit = {10, 10, 10, 10}, .limit_off = {capture, 0, 1, !capture}, .bots = 1,
-                                  .bots_max = 3, .mode = "mode_capture_the_flag", .modes = 6};
-        open_page(MATCH_SCREEN_OPTIONS);
-        draw_everywhere(assets, "match options of the flag limit");
-        words[capture] = s_drawn.glyphs;
-    }
-    Test_Check(words[1] < words[0], "the words of the tag limit leave the page in Capture the Flag");
-    memset(&s_drawn, 0, sizeof s_drawn);
-    Test_Check(UI_SceneEmit(assets, &k_api, 1440.0f, 1080.0f) == MOTECH_OK, "the page draws on 4:3");
-    check_spans(UI_ART_ARROW_LEFT, (MwuiCells){182.75f, 30, 3.5f, 7}, SIDE_MIDDLE, 1440.0f, 1080.0f);
-    check_spans(UI_ART_ARROW_RIGHT, (MwuiCells){270.75f, 30, 3.5f, 7}, SIDE_MIDDLE, 1440.0f, 1080.0f);
 }
 
 /** Gives the options of Last Stand with a number of teams. */
 static MatchOptions last_stand_of(uint32_t teams) {
-    return (MatchOptions){.limit = {20, 570}, .limit_off = {0, 0, 1, 1}, .bots = 3, .bots_min = 1, .bots_max = 3,
-                          .mode = "mode_last_stand", .modes = 6, .rule = {"mode_rule_rounds", "mode_rule_round_time"},
+    return (MatchOptions){.limit = {20, 570}, .limit_off = {0, 0, 1, 1}, .bots = 3, .mode = "mode_last_stand", .head = -1, .rule = {"mode_rule_rounds", "mode_rule_round_time"},
                           .rule_kind = {MOTECH_GAME_RULE_ROUNDS, MOTECH_GAME_RULE_SECONDS}, .friend_off = teams == 0,
                           .team_row = true, .teams = teams};
 }
@@ -1605,7 +1628,7 @@ static void check_mode_options(UI_Assets *assets) {
     static uint8_t pixels[128 * 120 * 4]; /* as large as the page draws them */
     static MoTechImage swatches[TEAM_SELECT_OPTION_SWATCHES];
     MatchOptions *options = &Match_StateGet()->options;
-    UI_SceneRow row, friends;
+    UI_SceneRow row;
     for (int i = 0; i < TEAM_SELECT_OPTION_SWATCHES; i++) {
         char key[16];
         Test_Text(key, sizeof key, "team/%d", i);
@@ -1616,12 +1639,11 @@ static void check_mode_options(UI_Assets *assets) {
         *options = last_stand_of(teams);
         open_page(MATCH_SCREEN_OPTIONS);
         draw_everywhere(assets, "match options of a mode");
-        Test_Check(row_of(MATCH_ROW_TEAMS, &row) && row.focusable && row_of(MATCH_ROW_KILL_FRIEND, &friends) &&
-                       friends.y0 > row.y0 && (friends.focusable != 0) == (teams > 0),
-                   "TEAMS stands over KILL FRIEND, which the cursor skips without teams");
-        Test_Check(!row_of(MATCH_ROW_LIMIT + MATCH_LIMIT_FLAG, &row), "and in the slot of the last limit");
-        Test_Check(s_drawn.picture[picture_of(UI_ART_ARROW_LEFT)] == 2 && s_drawn.picture[picture_of(UI_ART_ARROW_RIGHT)] == 2,
-                   "the mode and the teams turn");
+        const int rows[] = {MATCH_ROW_LIMIT, MATCH_ROW_LIMIT + 1, MATCH_ROW_TEAMS, MATCH_ROW_KILL_FRIEND, MATCH_ROW_START, MATCH_ROW_BACK};
+        const int without[] = {MATCH_ROW_LIMIT, MATCH_ROW_LIMIT + 1, MATCH_ROW_TEAMS, MATCH_ROW_START, MATCH_ROW_BACK};
+        check_option_rows(teams > 0 ? rows : without, teams > 0 ? 6 : 5);
+        Test_Check(s_drawn.picture[picture_of(UI_ART_ARROW_LEFT)] == 1 && s_drawn.picture[picture_of(UI_ART_ARROW_RIGHT)] == 1,
+                   "the teams turn");
         check_reach(MATCH_ROW_START);
     }
     const int words = s_drawn.glyphs;
@@ -1631,12 +1653,6 @@ static void check_mode_options(UI_Assets *assets) {
     Test_Check(s_drawn.glyphs > words, "the notice of one team stands over START GAME");
     Test_Check(row_of(MATCH_ROW_START, &row) && row.focusable, "which the cursor still reaches");
 
-    *options = (MatchOptions){.limit = {100, 100, 0, 0}, .limit_off = {0, 0, 1, 1}, .mode = "mode_blood_lust", .modes = 1};
-    open_page(MATCH_SCREEN_OPTIONS);
-    draw_everywhere(assets, "match options of a Gauntlet");
-    Test_Check(row_of(MATCH_ROW_MODE, &row) && !row.focusable && !shows(UI_ART_ARROW_LEFT) && !shows(UI_ART_ARROW_RIGHT),
-               "a mode that stands alone does not turn");
-    Test_Check(!row_of(MATCH_ROW_TEAMS, &row), "and a type of the cartridge has no TEAMS row");
     *options = (MatchOptions){0};
 }
 
@@ -1775,47 +1791,67 @@ static void check_steel(const UI_Assets *assets) {
     Test_Check(fabsf((wide.x1 - wide.x0) - 1920.0f) <= 2.0f, "a console page stops widening at 16:9");
 }
 
-/** The bot configuration page: a portrait, a plate and a badge for each bot, and arrows on the row under the cursor. */
-static void check_bots(const UI_Assets *assets) {
-    memset(&s_game, 0, sizeof s_game);
-    s_game.bots = UI_SELECT_BOTS;
-    s_game.join[0] = (UI_SelectBot){.cell = 6, .team = 2, .name = "FIREBORN", .tier = "EASY"};
-    s_game.join[1] = (UI_SelectBot){.cell = 4, .team = 1, .name = "SOLDIER", .tier = "EASY"};
-    s_game.join[2] = (UI_SelectBot){.cell = 9, .team = 1, .name = "JUGGNAUT", .tier = "EASY"};
-    open_page(UI_SELECT_OWNER_JOIN);
-    draw_everywhere(assets, "bot configuration");
-    check_steel(assets);
-    Test_Check(shows(UI_ART_PLATE) && shows("0023") && shows("0020") && shows("0024"), "each bot has its plate and portrait");
-    Test_Check(!shows("0100") && !shows("0101"), "the bot page's strap draws no C-up medallion");
-    Test_Check(shows("0041") && shows("0048") && shows("0097") && shows("0096"), "each bot wears the frame and badge of its team");
-    Test_Check(s_drawn.picture[picture_of(UI_ART_ARROW_LEFT)] == 1 && s_drawn.picture[picture_of(UI_ART_ARROW_RIGHT)] == 1,
-               "the arrows stand on one row");
-    check_held(UI_ART_ARROW_LEFT, (MwuiCells){105, 48, 4, 10}, MWUI_HOLD_CENTRE, 2560.0f, 1080.0f);
+/** Two fighters share a corner of character select, each with an own READY badge, and a bot who has it alone has the plates of its
+ * level beside it. */
+static void check_corners(const UI_Assets *assets) {
+    enum { READY_FACE = 0x17784F };
+    MwuiRect whole[UI_SELECT_PLAYERS], bay[UI_SELECT_SEATS], found;
     UI_SceneRow row;
-    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_JOIN_ROW && row_of(UI_SELECT_ID_JOIN_ROW + 2, &row) &&
-                   !row_of(UI_SELECT_ID_JOIN_ROW + UI_SELECT_BOT_ROWS, &row),
-               "the cursor starts on the first of three rows");
-    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.id == UI_SELECT_ID_JOIN_ROW + 1,
-               "down is the next bot");
-    Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ADJUST &&
-                   s_action.delta == 1,
-               "right turns the character of the row");
-    Test_Check(UI_ScreenInput(MWUI_IN_OPTIONS, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.id == UI_SELECT_ID_JOIN_TEAM,
-               "the options input presses the strap");
-    /* The rows follow the cursor through every bot, three at a time with the one before and after it. */
-    for (int bot = 0; bot < UI_SELECT_BOTS; bot++) {
-        s_game.bot = bot;
-        open_page(UI_SELECT_OWNER_JOIN);
-        int shown = 0;
-        for (int other = 0; other < UI_SELECT_BOTS; other++) {
-            shown += row_of(UI_SELECT_ID_JOIN_ROW + other, &row);
-        }
-        Test_Check(shown == UI_SELECT_BOT_ROWS && UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_JOIN_ROW + bot, "three rows, on the bot");
-        Test_Check((bot == 0 || row_of(UI_SELECT_ID_JOIN_ROW + bot - 1, &row)) &&
-                       (bot == UI_SELECT_BOTS - 1 || row_of(UI_SELECT_ID_JOIN_ROW + bot + 1, &row)),
-                   "with its neighbours");
+    memset(&s_game, 0, sizeof s_game);
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+        s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = i, .costumes = 1, .name = "TUROK"};
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+        Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, 1920.0f, 1080.0f, &whole[i]) == MOTECH_OK, "a player has the whole bay");
+
+    /* Two players who are ready and the bots that share their corners, one of them chosen now. */
+    for (int i = 0; i < UI_SELECT_SEATS; i++)
+        s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i == 5 || i == 6, .idle = i == 6, .cell = i, .costumes = 1,
+                                         .leveled = i >= 2, .level = 1, .levels = {true, true, true}, .name = "TUROK"};
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    draw_everywhere(assets, "character select with eight fighters");
+    for (int i = 0; i < UI_SELECT_SEATS; i++)
+        Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, 1920.0f, 1080.0f, &bay[i]) == MOTECH_OK, "every seat has a box");
+    Test_Check(row_of(UI_SELECT_ID_CHARACTER_VIEW, &row) && row_of(UI_SELECT_ID_CHARACTER_VIEW + 4, &row) &&
+                   bay[0].x0 == whole[0].x0 && bay[4].x1 == whole[0].x1 && bay[0].x1 < bay[4].x0 &&
+                   fabsf((bay[0].x1 - bay[0].x0) - (bay[4].x1 - bay[4].x0)) <= 1.0f,
+               "two who are ready stand side by side in halves of their corner");
+    Test_Check(!row_of(UI_SELECT_ID_CHARACTER_VIEW + 1, &row) && row_of(UI_SELECT_ID_CHARACTER_VIEW + 5, &row) &&
+                   bay[5].x1 == whole[1].x1 && bay[5].x0 > whole[1].x0,
+               "a bot that is chosen has the corner alone, its portrait at the edge of the page");
+    Test_Check(row_of(UI_SELECT_ID_CHARACTER_VIEW + 2, &row) && !row_of(UI_SELECT_ID_CHARACTER_VIEW + 6, &row),
+               "and one nobody chooses for yet waits");
+    static const int ready[] = {0, 4, 2, 3, 7};
+    for (size_t i = 0; i < sizeof ready / sizeof ready[0]; i++) {
+        const MwuiRect *at = &bay[ready[i]];
+        Test_Check(fills_in(*at, READY_FACE, &found) == 1 && found.x1 <= at->x1 && found.y1 <= at->y1 &&
+                       at->y1 - found.y1 < 4.0f && found.y0 > at->y1 - 0.2f * (at->y1 - at->y0),
+                   "a fighter who is ready has one badge along the foot of the own portrait");
     }
-    s_game.bot = 0;
+    Test_Check(fills_in(bay[5], READY_FACE, &found) == 0, "and one who is not has none");
+    for (int level = 0; level < UI_SELECT_LEVELS; level++) {
+        const int plate = UI_SELECT_ID_CHARACTER_LEVEL + level;
+        Test_Check(row_of(plate + UI_SELECT_LEVELS * 5, &row) && row.x1 * 1920.0f <= bay[5].x0, "a bot alone has its plates beside it");
+        Test_Check(!row_of(plate + UI_SELECT_LEVELS * 4, &row) && !row_of(plate, &row), "a bot beside another and a player have none");
+        s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+    }
+    s_game.seat[5].levels[0] = s_game.seat[5].levels[1] = false;
+    s_game.seat[5].level = 2;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    Test_Check(!row_of(UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * 5, &row) &&
+                   row_of(UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * 5 + 2, &row),
+               "a level the character does not play on takes no press");
+    /* The input of a player moves the bot it chooses for, and that of one with nobody left moves nothing. */
+    s_drives[0] = 5;
+    s_drives[1] = SELECT_NOBODY;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS && s_action.seat == 5,
+               "a player chooses for the bot");
+    s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+    Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 1, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_NONE, "and a free hand for none");
+    s_drives[0] = 0;
+    s_drives[1] = 1;
+    memset(&s_game, 0, sizeof s_game);
 }
 
 /** Presses the primary button at a point given as fractions of a full HD window and gives the action the page answers. */
@@ -1873,25 +1909,21 @@ static void check_presses(int id, MwuiRect left, MwuiRect right) {
     }
 }
 
-/** The arrows of the mode of a match stand still under its shortest and its longest title and turn it both ways, and so do those
- * of a bot, which stand beside its plate. */
+/** The arrows of the mode of a match stand still under its shortest and its longest title and turn it both ways. */
 static void check_page_arrows(const UI_Assets *assets) {
-    static const char *const modes[] = {"mode_frag_tag", "mode_capture_the_flag", "mode_team_blood_lust"};
-    MwuiRect left[3], right[3];
-    for (int i = 0; i < 3; i++) {
-        Match_StateGet()->options = (MatchOptions){.limit = {10, 10, 10, 10}, .bots = 1, .bots_max = 3, .mode = modes[i], .modes = 6};
-        open_page(MATCH_SCREEN_OPTIONS);
+    MatchState *match = Match_StateGet();
+    MwuiRect left[MATCH_CATEGORY_COUNT], right[MATCH_CATEGORY_COUNT];
+    match->selection = 0;
+    for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
+        match->category = i;
+        list_maps();
+        open_page(MATCH_SCREEN_SCENARIO);
         arrows_of(assets, &left[i], &right[i]);
         Test_Check(same_box(left[i], left[0], 0.01f) && same_box(right[i], right[0], 0.01f), "no title moves the arrows");
         check_presses(MATCH_ROW_MODE, left[i], right[i]);
     }
-    Match_StateGet()->options = (MatchOptions){0};
-    memset(&s_game, 0, sizeof s_game);
-    s_game.bots = 1;
-    s_game.join[0] = (UI_SelectBot){.cell = 6, .team = 2, .name = "FIREBORN", .tier = "EASY"};
-    open_page(UI_SELECT_OWNER_JOIN);
-    arrows_of(assets, &left[0], &right[0]);
-    check_presses(UI_SELECT_ID_JOIN_ROW, left[0], right[0]);
+    match->category = 0;
+    list_maps();
 }
 
 /** The pages of the two screens this test adds: a tab row, and a pause panel. */
@@ -1999,11 +2031,10 @@ int main(int argc, char **argv) {
     check_arenas(assets);
     check_mode_options(assets);
     check_options(assets);
-    check_capture_options(assets);
     check_steel(assets);
     open_page(MATCH_SCREEN_SCENARIO);
     check_steel(assets);
-    check_bots(assets);
+    check_corners(assets);
     check_page_arrows(assets);
     check_notice(assets);
     check_notice_click();

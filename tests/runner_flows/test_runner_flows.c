@@ -438,21 +438,22 @@ static void arena_select(void)
     int arenas = 0;
     for (int category = 0; category < MATCH_CATEGORY_COUNT; ++category) {
         for (int entry = 0; entry < MATCH_ENTRY_STRIDE; ++entry) {
-            const int before = s_names;
             const MwuiAction focus = {.kind = MWUI_ACT_FOCUS, .id = MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + entry};
+            s_names = 0;
             const int status = G_MenuMatchAction(MATCH_SCREEN_SCENARIO, &focus);
             if (status != MOTECH_OK) break;
             Test_Check(Match_StateGet()->category == category && Match_StateGet()->selection == entry,
                        "the cursor chooses the arena it stands on");
             if (entry == 0) continue;
-            Test_Check(s_names == before + 1, "each arena is named");
-            const s32 level = s_named[s_names - 1];
+            /* the chosen map is named first, then every map on the page */
+            Test_Check(s_names > 0, "each arena is named");
+            const s32 level = s_named[0];
             Test_Check(level >= 0 && level < 36 && !seen[level], "each arena of the cartridge once");
             seen[level] = 1;
             ++arenas;
         }
     }
-    Test_Check(arenas == 36, "the four chains reach all 36 arenas");
+    Test_Check(arenas == 36, "the four heads reach all 36 arenas");
 }
 
 /* ---- the four bot demo on Hopeless seats four locked bots on that arena */

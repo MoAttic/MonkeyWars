@@ -282,19 +282,11 @@ void Harness_OpenOptions(int category, int entry) {
 }
 
 void Harness_ChooseBots(int bots, int skill) {
-    const MatchOptions *options = &s_match.options;
-    for (int turn = 0; turn <= BOT_REQUESTS && options->bots != bots; turn++) {
-        Test_Check(Harness_Match(MATCH_SCREEN_OPTIONS, MWUI_ACT_ADJUST, MATCH_ROW_BOTS, 1) ==
-                       MOTECH_OK,
-                   "the bot row turns");
-    }
-    for (int turn = 0; turn < MATCH_SKILL_COUNT && options->skill != skill; turn++) {
-        Test_Check(Harness_Match(MATCH_SCREEN_OPTIONS, MWUI_ACT_ADJUST, MATCH_ROW_BOT_SKILL, 1) ==
-                       MOTECH_OK,
-                   "the skill row turns");
-    }
-    Test_Check(options->bots == bots && options->skill == skill,
-               "the rows show the chosen bots and skill");
+    MatchOptions *options = &s_match.options;
+    Join_ResetJoinRequestEntries();
+    Join_RandomizeJoinRequestEntries(bots, skill);
+    options->bots = bots;
+    options->skill = skill;
 }
 
 int Harness_BotSeats(void) {

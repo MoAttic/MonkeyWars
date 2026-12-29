@@ -39,9 +39,6 @@ extern void Join_ResetJoinRequestEntries(void);
 extern s32 Join_CountUsedSlots(void);
 extern s32 Join_GetJoinRankThreshold(s32 column, s32 row);
 extern s32 Join_GetJoinRequestRank(void);
-extern s32 Join_CycleJoinRequestRank(s32 a, s32 b, u32 c, s32 d);
-extern s32 Frontend_SelectNextJoinModel(void *a, void *b, void *c, s32 d);
-extern s32 Frontend_SelectPreviousJoinModel(void *a, void *b, void *c, s32 d);
 extern s32 Random_AddStageOpponent(u8 *request);
 extern void Random_SetupRandomTeams(void);
 
@@ -171,7 +168,7 @@ static void check_note_status(void) {
     Test_Check(Note_GetStatus(0) == -2, "a card that left is no card");
 }
 
-/** Saved join requests with any id, tier or rank score, rank and step inside their tables. */
+/** Saved join requests with any id or tier score and rank inside their tables, and a bot is seated on what they hold alone. */
 static void check_join_requests(void) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     for (int i = 0; i < HOSTILE; i++) {
@@ -184,22 +181,11 @@ static void check_join_requests(void) {
                        (value == -1 || Join_FindJoinModelIndex(0, value) == 0),
                    "no such model");
 
-        UI_SelectStateGet()->bot = value;
-        Test_Check(Join_CycleJoinRequestRank(0, 0, 0, 0) == MOTECH_ERR_INVALID &&
-                       Frontend_SelectNextJoinModel(NULL, NULL, NULL, 0) == MOTECH_ERR_INVALID &&
-                       Frontend_SelectPreviousJoinModel(NULL, NULL, NULL, 0) == MOTECH_ERR_INVALID,
-                   "no such request");
-
-        UI_SelectStateGet()->bot = 1;
         Join_ResetJoinRequestEntries();
-        g_joinRequestEntries[1].variant = value;
-        g_joinRequestEntries[1].word8 = value;
-        Test_Check(Frontend_SelectNextJoinModel(NULL, NULL, NULL, 0) == MOTECH_ERR_INVALID &&
-                       Frontend_SelectPreviousJoinModel(NULL, NULL, NULL, 0) == MOTECH_ERR_INVALID,
-                   "no such tier");
-        Test_Check(Join_CycleJoinRequestRank(0, 0, 0, 0) == 0 &&
-                       g_joinRequestEntries[1].word8 >= 0 && g_joinRequestEntries[1].word8 < 5,
-                   "a hostile rank steps back into range");
+        Test_Check(Join_SeatBot(value, 0, 0) == MOTECH_ERR_INVALID && Join_SeatBot(1, 0, value) == MOTECH_ERR_INVALID &&
+                       Join_SeatBot(1, value, 0) == MOTECH_ERR_INVALID && !Join_PlaysTier(value, 0) && !Join_PlaysTier(0, value),
+                   "no such request, tier or character");
+        Test_Check(Join_CountUsedSlots() == 0, "a refused bot is not seated");
 
         for (int e = 0; e < 3; e++) {
             g_joinRequestEntries[e].id = e == 0 ? value : INT_MAX;
@@ -211,17 +197,18 @@ static void check_join_requests(void) {
 
     Join_ResetJoinRequestEntries();
     Test_Check(Join_CountUsedSlots() == 0 && Join_GetJoinRequestRank() == 0, "no request");
-    UI_SelectStateGet()->bot = 2;
-    g_joinRequestEntries[2].variant = 0;
-    for (int step = 0; step < 2 * 3 * 17; step++) {
-        const int status = step < 3 * 17 ? Frontend_SelectNextJoinModel(NULL, NULL, NULL, step)
-                                         : Frontend_SelectPreviousJoinModel(NULL, NULL, NULL, step);
-        Test_Check(status == 0 && g_joinRequestEntries[2].id != -1 &&
-                       g_joinRequestEntries[2].variant >= 0 &&
-                       g_joinRequestEntries[2].variant < 3 &&
-                       memchr(g_joinRequestEntries[2].name, 0, sizeof g_joinRequestEntries[2].name),
-                   "every step lands on a real model");
+    int seated = 0;
+    for (int tier = 0; tier < 3; tier++) {
+        for (s32 id = 0; id < 19; id++) {
+            const bool plays = Join_PlaysTier(id, tier);
+            Test_Check((Join_SeatBot(2, id, tier) == MOTECH_OK) == plays, "a bot takes the characters of its tier");
+            Test_Check(!plays || (g_joinRequestEntries[2].id == id && g_joinRequestEntries[2].variant == tier &&
+                                  memchr(g_joinRequestEntries[2].name, 0, sizeof g_joinRequestEntries[2].name)),
+                       "and the name the tier gives it");
+            seated += plays;
+        }
     }
+    Test_Check(seated == 13 + 13 + 17, "four characters play on the hardest tier alone");
 }
 
 /** A full table takes no opponent, hostile team and rank bytes are bounded, and the demo seats two

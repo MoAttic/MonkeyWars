@@ -55,7 +55,7 @@ static const MwuiCells k_map_column[2] = {{106, 87, 82, 11}, {193, 87, 80, 11}};
 static const MwuiHold k_map_hold[2] = {MWUI_HOLD_LEFT_CENTRE, MWUI_HOLD_CENTRE_RIGHT};
 static constexpr float MAP_PITCH = 12.3f;
 /** The width of a letter of the thin font in cells, how much larger the maps may be written on a 16:9 page and the name of a mode
- * at most, and the room that name has on a 4:3 page. */
+ * at most, and the room between its two arrows. */
 static constexpr float LETTER_W = 5.4f, MAP_LETTERS = 1.35f, MODE_LETTERS = 2.0f, MODE_ROOM = 160.0f;
 
 /** The chrome of the arena and match options pages: the glass, the left console and the narrow bar. */
@@ -220,8 +220,7 @@ static MwuiNode mode_page(void) {
     static MwuiNode nodes[5];
     static MwuiStep turn, strap;
     const char *name = mode_name(&match_state);
-    const float open = page_opens() * (k_console_widen.most - (float)PICTURE_W);
-    const float fits = (MODE_ROOM + open) / (LETTER_W * (float)(name && name[0] != '\0' ? strlen(name) : 1));
+    const float fits = MODE_ROOM / (LETTER_W * (float)(name && name[0] != '\0' ? strlen(name) : 1));
     const int chosen = entry_row(match_state.selection);
 
     turn = (MwuiStep){.up = MATCH_ROW_HEAD + (chosen_head() < head_count() ? chosen_head() : 0), .down = chosen};

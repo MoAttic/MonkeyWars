@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Pickup lookup, collection and respawn, a full item menu with a hostile cursor, the join rank step
- * and the match start timers. The real units run. */
+/* Pickup lookup, collection and respawn, a full item menu with a hostile cursor and the match
+ * start timers. The real units run. */
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LONE/g_currentStagePreset.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
@@ -22,7 +22,6 @@
 
 extern void Pickup_TryCollectActor(void *actor, void *pickup);
 extern void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, SharedPlayer *input);
-extern s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 eventValue);
 extern void Random_BeginMatch(bool teams, bool by_frags);
 
 static int s_taken, s_dispatches, s_recycled, s_marked, s_links, s_started;
@@ -200,30 +199,6 @@ static void check_menu_timers(void) {
                "the bounce settles on zero");
 }
 
-static void check_join_rank(void) {
-    memset(g_joinRequestEntries, 0, 3 * sizeof g_joinRequestEntries[0]);
-    const int rows[] = {INT_MIN, -1, JOIN_REQUESTS, INT_MAX};
-    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
-        s_select.bot = rows[i];
-        Test_Check(Join_CycleJoinRequestRank(0, 0, 0, 0) == MOTECH_ERR_INVALID,
-                   "a row past the requests is refused");
-    }
-    for (int row = 0; row < 3; row++)
-        Test_Check(g_joinRequestEntries[row].word8 == 0, "a refused row writes nothing");
-    s_select.bot = 2;
-    for (int i = 1; i <= 11; i++)
-        Test_Check(Join_CycleJoinRequestRank(0, 0, 0, 0) == 0 &&
-                       g_joinRequestEntries[2].word8 == i % 5,
-                   "the rank wraps after the fifth");
-    const s32 hostile[] = {INT_MIN, -1, INT_MAX};
-    for (size_t i = 0; i < sizeof hostile / sizeof hostile[0]; i++) {
-        g_joinRequestEntries[2].word8 = hostile[i];
-        Join_CycleJoinRequestRank(0, 0, 0, 0);
-        Test_Check(g_joinRequestEntries[2].word8 >= 0 && g_joinRequestEntries[2].word8 < 5,
-                   "a damaged rank returns to the five");
-    }
-}
-
 static void check_match_timers(void) {
     static const struct {
         s8 controllerMode, laps;
@@ -259,7 +234,6 @@ int main(void) {
     check_collect_and_respawn();
     check_full_menu();
     check_menu_timers();
-    check_join_rank();
     check_match_timers();
     puts("frontend_pickup_and_itemmenu_edges: ok");
     return 0;

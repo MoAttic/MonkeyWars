@@ -1659,14 +1659,11 @@ int G_MenuAction(int owner, const MwuiAction *action)
 }
 void G_MenuOpened(int owner) { (void)owner; }
 void G_MenuClosed(int owner) { (void)owner; }
-/** The bots the configuration page shows. */
+/** No page here has a fighter to choose. */
 void G_SelectSnapshot(int owner, UI_SelectState *state)
 {
     (void)owner;
-    state->bot = 0;
-    state->bots = UI_SELECT_BOTS;
-    for (int i = 0; i < UI_SELECT_BOTS; ++i)
-        state->join[i] = (UI_SelectBot){.cell = i, .team = 1, .name = "TUROK", .tier = "NORMAL"};
+    (void)state;
 }
 static int s_trial_fighters = 1; /* 2 for a two player trial */
 
@@ -1974,7 +1971,6 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
     } screens[] = {
         {TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_UPPER, 2},
         {TRIALS_OWNER_OPTIONS, TRIALS_ID_VIEW_UPPER, 2},
-        {UI_SELECT_OWNER_JOIN, 0, 0},
         {BADGES_OWNER, 0, 0},
         {TRIALS_OWNER_SUBMENU, 0, 0},
         {TRIALS_OWNER_NOTICE, 0, 0},
@@ -2020,18 +2016,6 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
                 (void)fprintf(stderr, "screen %d at %gx%g answered %d\n", screens[k].owner, (double)tiny[s][0],
                               (double)tiny[s][1], status);
             Test_Check(status == MOTECH_OK, "a registered screen draws at the smallest and the oddest sizes");
-        }
-        /* The game refreshes a select screen after every action, so a refresh must leave the cursor on the row it is on. */
-        if (screens[k].owner == UI_SELECT_OWNER_JOIN) {
-            const int layer = UI_SceneTopLayer();
-            const int first = UI_SceneFocus(layer);
-            MwuiAction moved;
-            reset(-1);
-            Test_Check(UI_SceneEmit(assets, api, 640.0f, 480.0f) == MOTECH_OK, "a select screen draws");
-            Test_Check(UI_SceneInput(MWUI_IN_DOWN, 0.0f, 0.0f, &moved) && moved.kind == MWUI_ACT_FOCUS && moved.id != first,
-                       "down moves the cursor of a select screen");
-            Test_Check(UI_ScreenRefresh(screens[k].owner) == MOTECH_OK && UI_SceneFocus(layer) == moved.id,
-                       "a refresh keeps the cursor of a select screen");
         }
         UI_ScreenReset();
         UI_SceneClearAll();

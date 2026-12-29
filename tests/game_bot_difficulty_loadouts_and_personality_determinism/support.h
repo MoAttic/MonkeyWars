@@ -37,7 +37,6 @@ extern void Join_SpreadJoinRequestEntries(s32 count);
 extern void Join_SeatJoinRequests(void);
 extern s32 Join_CountOpenPlayerSlots(void);
 extern s32 Join_CountUsedSlots(void);
-extern s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 eventValue);
 extern s32 Key_FindKeyIndex(s32 key);
 extern s32 Random_AddStageOpponent(u8 *request);
 extern void Random_SetupRandomTeams(void);
@@ -48,9 +47,6 @@ extern void G_MenuTitleEnter(void);
 extern int MatchOptions_Open(void);
 extern int MatchOptions_Step(int row, int delta);
 extern void MatchOptions_SeatBots(void);
-
-/* The row of the bot being edited on the join screen, which Join_CycleJoinRequestRank reads. */
-void Fixture_SelectRequest(int row);
 
 /* Fills every game global the units read with one byte, then applies only the state a fresh main
  * menu holds: the first language, no seat taken and no profile in use. */

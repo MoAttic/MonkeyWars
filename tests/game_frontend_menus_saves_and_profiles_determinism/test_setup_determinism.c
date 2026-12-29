@@ -220,8 +220,7 @@ static void act(int seat, MwuiActionKind kind, int id, int delta) {
     const MwuiAction action = {.kind = kind, .id = id, .delta = delta, .seat = seat};
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     det_poison_stack(s_fill);
-    const bool select = top == UI_SELECT_OWNER_CHARACTER || top == UI_SELECT_OWNER_EQUIPMENT ||
-                        top == UI_SELECT_OWNER_JOIN;
+    const bool select = top == UI_SELECT_OWNER_CHARACTER || top == UI_SELECT_OWNER_EQUIPMENT;
     const bool count = top == HEADCOUNT_SCREEN_TOTAL || top == HEADCOUNT_SCREEN_SPLIT;
     int status = MOTECH_OK;
     if (select) {
@@ -355,6 +354,13 @@ static void scenario(const DetInput *input, Det *det) {
     for (int seat = last; seat >= 0; seat--) {
         act(seat, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + rows[input->seed][seat], 0);
     }
+    record_page();
+    /* The bots of the match, each on the level after the one it was dealt. */
+    for (int bot = 0; bot < COM_SEAT_MAX && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER; bot++) {
+        const int seat = Menu_DrivenSeat(0);
+        act(seat, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0);
+        act(seat, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + rows[input->seed][0], 0);
+    }
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
                "the last ready opens the loadouts");
     record_page();
@@ -391,8 +397,6 @@ static void scenario(const DetInput *input, Det *det) {
         det_int(det, s_match.options.limit_off[limit]);
     }
     act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_KILL_FRIEND, 0);
-    act(0, MWUI_ACT_ADJUST, MATCH_ROW_BOTS, -1);
-    act(0, MWUI_ACT_ADJUST, MATCH_ROW_BOT_SKILL, 1);
     det_int(det, s_match.options.bots);
     det_int(det, s_match.options.skill);
     det_int(det, s_match.options.kill_friend);

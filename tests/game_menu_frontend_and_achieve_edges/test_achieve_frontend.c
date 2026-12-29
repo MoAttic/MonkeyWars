@@ -381,7 +381,7 @@ static void check_match_actions(void) {
     } pages[] = {{MATCH_SCREEN_MULTIPLAYER, G_MenuMatchAction},
                  {HEADCOUNT_SCREEN_TOTAL, G_MenuPlayerFlowAction},
                  {HEADCOUNT_SCREEN_SPLIT, G_MenuPlayerFlowAction}};
-    static const int ids[] = {INT_MIN, -1, 0, MATCH_ROW_BOT_CONFIG + 1, INT_MAX};
+    static const int ids[] = {INT_MIN, -1, 0, MATCH_ROW_TEAMS + 1, INT_MAX};
 
     reset();
     Setup_Release();

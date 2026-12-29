@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "COMMON/CHARACTERSELECTIONROOT.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
@@ -46,7 +47,7 @@ static int s_clears;
 static int s_portraits;
 static int s_loads;
 static bool s_model_missing;
-static MwuiRect s_fill[UI_SELECT_PLAYERS];
+static MwuiRect s_fill[UI_SELECT_SEATS];
 
 /** One portrait as the preview drawer saw it. */
 static struct {
@@ -56,7 +57,7 @@ static struct {
     s32 fill;
     int clears;
     f32 yaw, angle;
-} s_portrait[UI_SELECT_PLAYERS];
+} s_portrait[UI_SELECT_SEATS];
 
 /** The last model the loader asked for. */
 static struct Load {
@@ -88,9 +89,10 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
     Test_Check(target_w == (float)TARGET_W && target_h == (float)TARGET_H, "the bays are asked for at the target size");
     static const int first[] = {UI_SELECT_ID_TREE_VIEW, UI_SELECT_ID_EQUIP_VIEW, UI_SELECT_ID_CHARACTER_VIEW};
     for (size_t i = 0; i < sizeof first / sizeof first[0]; i++) {
-        if (node_id >= first[i] && node_id < first[i] + UI_SELECT_PLAYERS) {
+        const int count = first[i] == UI_SELECT_ID_CHARACTER_VIEW ? UI_SELECT_SEATS : UI_SELECT_PLAYERS;
+        if (node_id >= first[i] && node_id < first[i] + count) {
             s_view = first[i];
-            *out = bay_of(node_id - first[i]);
+            *out = bay_of((node_id - first[i]) % UI_SELECT_PLAYERS);
             return MOTECH_OK;
         }
     }
@@ -103,7 +105,7 @@ void Hud_TargetSize(uint32_t *width, uint32_t *height) {
 }
 
 void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-    Test_Check(s_fills < UI_SELECT_PLAYERS && s_portraits == 0, "every bay is filled before the first portrait");
+    Test_Check(s_fills < UI_SELECT_SEATS && s_portraits == 0, "every bay is filled before the first portrait");
     Test_Check(r == 0 && g == 0 && b == 0 && a == 255, "a bay is opaque black behind its portrait");
     s_fill[s_fills++] = (MwuiRect){x0, y0, x1, y1};
 }
@@ -147,7 +149,7 @@ bool Preview_Measure(ModelPreview *self, const PreviewBay *bay) {
 }
 
 void Preview_DrawModelPreview(ModelPreview *self) {
-    Test_Check(s_portraits < UI_SELECT_PLAYERS, "no more portraits than players");
+    Test_Check(s_portraits < UI_SELECT_SEATS, "no more portraits than seats");
     s_portrait[s_portraits].model = self;
     s_portrait[s_portraits].state = g_selectPreviewState;
     s_portrait[s_portraits].fit = g_selectPreviewBay.fit;
@@ -181,7 +183,7 @@ static struct {
 } s_looks;
 
 static int s_resting; /* the pack character whose look is not there yet, 0 for none */
-static int s_left[UI_SELECT_PLAYERS]; /* how often each bay took a pose down */
+static int s_left[UI_SELECT_SEATS]; /* how often each bay took a pose down */
 static UI_SelectState s_select;
 static int s_refreshes;
 
@@ -193,10 +195,22 @@ UI_SelectState *UI_SelectStateGet(void) {
 int UI_ScreenRefresh(int owner) {
     Test_Check(owner == s_top && s_fills == 0, "the page is built again before a bay is drawn");
     s_refreshes++;
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    for (int i = 0; i < UI_SELECT_SEATS; i++) {
         s_select.waiting[i] = Menu_BayWaits(i);
     }
     return MOTECH_OK;
+}
+
+/* Whether the built frame is one of the thirty a second of the cartridge. */
+static bool s_authored = true;
+
+bool Game_AuthoredFrameDue(void) {
+    return s_authored;
+}
+
+bool Join_PlaysTier(s32 id, s32 tier) {
+    (void)id;
+    return tier >= 0 && tier < UI_SELECT_LEVELS;
 }
 
 bool Fighter_Ready(int number) {
@@ -556,7 +570,7 @@ static int watch(SelectionScreenState *menu, int frames, int shown[UI_SELECT_ROS
     return changes;
 }
 
-/** On the question mark the bay runs through every fighter who may be played, a new one in every built frame. */
+/** On the question mark the bay runs through every fighter who may be played, a new one in every frame of the cartridge. */
 static void check_random(void) {
     static SelectionScreenState menu;
     memset(&menu, 0, sizeof menu);
@@ -589,6 +603,15 @@ static void check_random(void) {
     }
     Test_Check(menu.players[1].kind == g_frontendKeyEntries[2].key, "the bay of another player keeps its fighter");
 
+    /* A build at 60 frames a second changes the fighter in every other one, as the cartridge does at 30. */
+    int turned = 0;
+    for (int f = 0; f < 60; f++) {
+        s_authored = f % 2 == 0;
+        turned += watch(&menu, 1, shown);
+    }
+    s_authored = true;
+    Test_Check(turned == 30, "a faster build does not run through the fighters faster");
+
     s_resting = PACK_CHARACTER_FIRST;
     memset(shown, 0, sizeof shown);
     Test_Check(watch(&menu, 3 * FIGHTERS, shown) == 3 * FIGHTERS && shown[UI_SELECT_ROSTER] == 0,
@@ -613,14 +636,48 @@ static void check_random(void) {
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
 }
 
+/** Two fighters who are ready share a corner and both are drawn, and one who is still chosen has it alone. */
+static void check_pairs(void) {
+    static SelectionScreenState menu;
+    memset(&menu, 0, sizeof menu);
+    menu.phase = 3;
+    for (int i = 0; i < UI_SELECT_SEATS; i++) {
+        menu.players[i].selectionState = 3;
+        menu.players[i].kind = g_frontendKeyEntries[i].key;
+        frame(&menu.players[i].model, 1.0f);
+    }
+    g_characterSelectionMenu = &menu;
+    s_top = UI_SELECT_OWNER_CHARACTER;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_portraits == UI_SELECT_SEATS && s_fills == UI_SELECT_SEATS, "eight who are ready are all on show");
+    menu.players[4].selectionState = 1;
+    menu.players[4].bot = true;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_portraits == UI_SELECT_SEATS - 1, "a bot nobody chooses for yet does not show");
+    Menu_AssignPicks();
+    Test_Check(menu.crew.picks[0] == 4 && Menu_DrivenSeat(0) == 4 && !Menu_FighterIsIdle(4), "the first player chooses for it");
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    bool first = false, second = false;
+    for (int i = 0; i < s_portraits; i++) {
+        first = first || s_portrait[i].model == &menu.players[0].model;
+        second = second || s_portrait[i].model == &menu.players[4].model;
+    }
+    Test_Check(s_portraits == UI_SELECT_SEATS - 1 && second && !first, "and it takes the corner from the one who is ready");
+    g_characterSelectionMenu = NULL;
+}
+
 /** The loader takes the model and the placement of the character's row, and stops on a character it cannot load. */
 static void check_load(void) {
     static SelectionScreenPlayer entry;
     for (int i = 0; i < 17; i++) {
         const CharacterRosterRow *row = &g_frontendKeyEntries[i];
         entry.kind = row->key;
-        for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
-            Test_Check(Menu_LoadCharacterPreview(&entry, player) == MOTECH_OK, "a roster character loads");
+        for (int fighter = 0; fighter < COM_SEAT_MAX; fighter++) {
+            const int player = fighter % UI_SELECT_PLAYERS; /* the corner it stands in */
+            Test_Check(Menu_LoadCharacterPreview(&entry, fighter) == MOTECH_OK, "a roster character loads");
             Test_Check(s_load.kind == 9 && s_load.character == row->characterIndex + 911 && s_load.model == 75 && s_load.extra == 24000,
                        "the preview is the character's own model");
             const CVector3 *spot = &row->position[player];
@@ -632,7 +689,7 @@ static void check_load(void) {
     }
     reset();
     entry.kind = 9999;
-    Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_ERR_INVALID && Menu_LoadCharacterPreview(&entry, 4) == MOTECH_ERR_INVALID &&
+    Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_ERR_INVALID && Menu_LoadCharacterPreview(&entry, COM_SEAT_MAX) == MOTECH_ERR_INVALID &&
                    Menu_LoadCharacterPreview(NULL, 0) == MOTECH_ERR_INVALID && s_loads == 0,
                "a key outside the roster or a slot out of range loads nothing");
     entry.kind = 146;
@@ -663,6 +720,7 @@ int main(void) {
     check_draw();
     check_occupancy();
     check_random();
+    check_pairs();
     check_looks();
     check_load();
     check_names();

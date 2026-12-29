@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_arena_page.c
- * @brief The arena page with pack arenas: the fifth chain shows ten links around the chosen one, the cursor reaches every row,
- *        and the lower bay holds glass until the plan is there.
+ * @brief The map page: every map of a mode in two columns under the heads, a long list of pack arenas in pages, the name of the mode
+ *        between its arrows, and glass in the lower bay until the plan is there.
  */
 #include <math.h>
 #include <stdio.h>
@@ -33,31 +33,26 @@ static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
 static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CELL) * 4];
 static const UI_Font *s_menu_font; /* the font of the assets, over copies of s_font */
 static uint8_t s_plan[PICTURE * PICTURE * 4];
-static int s_plan_quads, s_link_quads;
-/* What the last frame drew of each ghost chain, known by its alpha: the links, their centre and the top upright. */
-static int s_ghost_links[PAGE_GHOSTS];
-static float s_ghost_centre[PAGE_GHOSTS], s_ghost_first_link, s_ghost_first_upright;
-/* The alpha of a live chain link, as the screen draws it. */
-enum { LIVE_ALPHA = 65 };
-static bool s_bar_drawn, s_ghost_over_bar;
-/* The veiled totems of the last frame in draw order, and whether one came before a ghost link or after the bar. */
+static int s_plan_quads;
+static bool s_bar_drawn;
+/* The veiled totems of the last frame in draw order, and whether one came after the bar. */
 static const uint8_t *s_totem_rgba;
 static int s_totems, s_totem_alphas[PAGE_TOTEMS];
 static MoTechRect s_totem_boxes[PAGE_TOTEMS];
 static bool s_totem_misplaced;
-/* The sides of the glyphs drawn under the glass, where the name of the arena stands. */
-static float s_name_left, s_name_right;
-/* The sides of the glyphs drawn over the glass, where the name of the mode stands, and how many there are. */
-static float s_mode_left, s_mode_right, s_mode_bottom;
+/* The sides of the glyphs drawn in the row of the name of the mode, and how many there are. */
+static float s_mode_left, s_mode_right;
 static int s_mode_glyphs;
 
 int Setup_Prepare(void) {
     return MOTECH_OK;
 }
 
+static MwuiAction s_action; /* the last action of the page */
+
 int G_MenuAction(int owner, const MwuiAction *action) {
     (void)owner;
-    (void)action;
+    s_action = *action;
     return MOTECH_OK;
 }
 
@@ -74,8 +69,13 @@ void G_MenuClosed(int owner) {
     (void)owner;
 }
 
+/* The rows of the name of the mode, and the column the left console ends before, in cells of the page. */
+static constexpr float MODE_TOP = 60.0f, MODE_END = 82.0f, CONSOLE_END = 90.0f;
+static float s_frame_h; /* the height of the frame that is drawn */
+
 static int r_begin(void *self, uint32_t w, uint32_t h) {
-    (void)self, (void)w, (void)h;
+    (void)self, (void)w;
+    s_frame_h = (float)h;
     return MOTECH_OK;
 }
 static int r_clear(void *self, MoTechColor color) {
@@ -92,19 +92,12 @@ static int r_camera(void *self, const MoTechCamera *camera) {
 }
 static int r_quad(void *self, const MoTechQuad *quad) {
     (void)self;
-    const long link = strtol(UI_ART_LINK_LEFT, nullptr, 10);
     const bool glyph = ui_test_is_bank(quad->image, s_menu_font);
+    const float cell = s_frame_h / 222.0f;
     s_plan_quads += quad->image && quad->image->rgba == s_plan;
-    s_link_quads += quad->image && quad->image->rgba == s_pictures[link];
-    const long upright = strtol(UI_ART_LINK_UPRIGHT, nullptr, 10);
-    if (glyph && quad->dst.y >= 975.0f && quad->dst.y < 1040.0f) {
-        s_name_left = fminf(s_name_left, quad->dst.x);
-        s_name_right = fmaxf(s_name_right, quad->dst.x + quad->dst.w);
-    }
-    if (glyph && quad->dst.y < 88.0f) {
+    if (glyph && quad->dst.y >= MODE_TOP * cell && quad->dst.y < MODE_END * cell && quad->dst.x > CONSOLE_END * cell) {
         s_mode_left = fminf(s_mode_left, quad->dst.x);
         s_mode_right = fmaxf(s_mode_right, quad->dst.x + quad->dst.w);
-        s_mode_bottom = fmaxf(s_mode_bottom, quad->dst.y + quad->dst.h);
         s_mode_glyphs++;
     }
     s_bar_drawn = s_bar_drawn || (quad->image && quad->image->rgba == s_pictures[strtol(UI_ART_CONSOLE_BAR, nullptr, 10)]);
@@ -115,19 +108,6 @@ static int r_quad(void *self, const MoTechQuad *quad) {
             s_totem_alphas[s_totems] = quad->color.a;
         }
         s_totems++;
-    }
-    for (int i = 0; i < PAGE_GHOSTS && quad->image; i++) {
-        if (quad->color.a != PageGhostAlpha(i, LIVE_ALPHA))
-            continue;
-        s_ghost_over_bar = s_ghost_over_bar || (s_bar_drawn && quad->image->rgba == s_pictures[link]);
-        if (quad->image->rgba == s_pictures[link]) {
-            s_totem_misplaced = s_totem_misplaced || s_totems > 0;
-            s_ghost_links[i]++;
-            s_ghost_centre[i] = quad->dst.x + quad->dst.w * 8.0f / 7.0f; /* 8 of the 16 cells, the half being 7 */
-            s_ghost_first_link = fminf(s_ghost_first_link, quad->dst.y);
-        }
-        if (quad->image->rgba == s_pictures[upright])
-            s_ghost_first_upright = fminf(s_ghost_first_upright, quad->dst.y);
     }
     return MOTECH_OK;
 }
@@ -185,15 +165,30 @@ static UI_Assets *fixture_assets(void) {
     return assets;
 }
 
-/** Opens the arena page on the state of the case and draws it once. */
+/** Lists the maps of the state as the game does: a mode of its own maps has its Gauntlet first, and pack arenas come in pages. */
+static void list_maps(void) {
+    static const int entries[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
+    MatchState *match = Match_StateGet();
+    const bool pack = match->category == MATCH_CATEGORY_PACK;
+    const int start = pack || match->extra.title ? 1 : 0;
+    const int chosen = match->selection > start ? match->selection - start : 0;
+    match->map_first = start + chosen / MATCH_MAPS_SHOWN * MATCH_MAPS_SHOWN;
+    match->map_end = pack ? match->packs + 1 : entries[match->category];
+    match->map_count = 0;
+    for (int entry = match->map_first; entry < match->map_end && match->map_count < MATCH_MAPS_SHOWN; entry++) {
+        (void)snprintf(match->map[match->map_count++], sizeof match->map[0], "%s", entry == 0 ? "GAUNTLET" : "PROVING GROUNDS");
+    }
+}
+
+/** Opens the map page on the state of the case and draws it once. */
 static void draw_page(const UI_Assets *assets) {
+    list_maps();
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(MATCH_SCREEN_SCENARIO) == MOTECH_OK, "the page opens");
     for (int i = 0; i < 2 * STEPS_IN; i++)
         UI_SceneStep(MENU_STEP, nullptr);
     s_plan_quads = 0;
-    s_link_quads = 0;
     Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws");
 }
 
@@ -208,17 +203,17 @@ static void check_rows(int first, int count) {
         if (rows[i].id >= MATCH_ROW_PACK && rows[i].focusable) {
             packs++;
             Test_Check(rows[i].id >= MATCH_ROW_PACK + first && rows[i].id < MATCH_ROW_PACK + first + count,
-                       "the chain shows the links around the chosen arena");
+                       "the list shows the page of the chosen arena and the arenas beside it");
         }
-        if (!rows[i].focusable)
-            continue;
+        if (!rows[i].focusable || rows[i].x1 <= rows[i].x0)
+            continue; /* a step off the page has a button with no area */
         nodes[total] = (MwuiNode){.kind = MWUI_BUTTON, .id = rows[i].id};
         boxes[total] = (MwuiBox){.node = &nodes[total], .focusable = 1,
                                  .rect = {rows[i].x0 * 1920.0f, rows[i].y0 * 1080.0f, rows[i].x1 * 1920.0f, rows[i].y1 * 1080.0f}};
         total++;
     }
-    Test_Check(packs == count, "every shown link is a row");
-    queue[0] = MATCH_ROW_ENTRY;
+    Test_Check(packs == count, "every arena of them is a row");
+    queue[0] = MATCH_ROW_MODE;
     for (int at = 0; at < length; at++) {
         for (int dir = MWUI_DIR_UP; dir <= MWUI_DIR_RIGHT; dir++) {
             const int next = mwui_focus_step(boxes, total, queue[at], (MwuiDir)dir);
@@ -244,141 +239,162 @@ static MwuiRect row_box(int id) {
     return (MwuiRect){0};
 }
 
-/** Draws the page at a size and counts the ghost chains it shows. */
-static int ghosts_at(const UI_Assets *assets, float w, float h) {
-    memset(s_ghost_links, 0, sizeof s_ghost_links);
-    s_ghost_first_link = s_ghost_first_upright = 1e9f;
-    s_bar_drawn = s_ghost_over_bar = false;
+/** The pixels of a cell on a frame 1080 lines high. */
+static constexpr float CELL = 1080.0f / 222.0f;
+
+/** Draws the page at a size and counts the veiled totems it shows. */
+static int totems_at(const UI_Assets *assets, float w, float h) {
+    s_bar_drawn = false;
     s_totems = 0;
     s_totem_misplaced = false;
-    s_name_left = 1e9f;
-    s_name_right = -1e9f;
     Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
-    int shown = 0;
-    for (int i = 0; i < PAGE_GHOSTS; i++) {
-        Test_Check(s_ghost_links[i] == 0 || s_ghost_links[i] == 10, "a ghost chain shows all ten links or none");
-        shown += s_ghost_links[i] > 0;
-    }
-    return shown;
+    Test_Check(!s_totem_misplaced, "a totem is drawn under the bar");
+    return s_totems;
 }
 
 /**
- * With no pack arena three veiled totems stand over the first three ghost chains, fading 26, 16 and 9 in 100. Each comes and
- * goes with its chain, and a pack arena takes all of them away.
+ * Three veiled totems stand past the heads for the modes to come, fading 26, 16 and 9 in 100. Each stands whole or not at all. The
+ * mark of the pack arenas takes the first place, and the totem of a mode in force is lit.
  */
 static void check_totems(const UI_Assets *assets) {
     MatchState *match = Match_StateGet();
     *match = (MatchState){.count = {1, 1}, .arena = "GAUNTLET"};
     draw_page(assets);
-    static const float centres[PAGE_TOTEMS] = {1309.0f, 1474.0f, 1639.0f};
+    static const float middles[PAGE_TOTEMS] = {258.0f, 294.0f, 330.0f};
     static const int alphas[PAGE_TOTEMS] = {66, 41, 23};
-    Test_Check(ghosts_at(assets, 1920.0f, 1080.0f) == PAGE_GHOSTS && s_totems == 3, "three totems stand with no pack arena");
-    Test_Check(!s_totem_misplaced, "the totems are drawn over the ghost links and under the bar");
+    Test_Check(totems_at(assets, 1920.0f, 1080.0f) == PAGE_TOTEMS, "three totems stand with no pack arena");
     for (int i = 0; i < PAGE_TOTEMS; i++) {
         const MoTechRect box = s_totem_boxes[i];
         Test_Check(s_totem_alphas[i] == alphas[i], "each totem is fainter than the one before it");
-        Test_Check(fabsf(box.x + box.w * 0.5f - centres[i]) <= 1.5f, "each totem is centred on its ghost chain");
-        Test_Check(fabsf(box.w - 190.0f) <= 1.0f && fabsf(box.h - 190.0f) <= 1.0f && fabsf(box.y - 90.0f) <= 1.0f,
-                   "a totem is 190 pixels square with its top at 90");
+        Test_Check(fabsf(box.x + box.w * 0.5f - middles[i] * CELL) <= 1.5f && fabsf(box.w - box.h) <= 1.0f,
+                   "each totem stands one pitch on and keeps its shape");
     }
-    for (int width = 1420; width <= 2560; width += 7) {
-        const int chains = ghosts_at(assets, (float)width, 1080.0f);
-        Test_Check(s_totems == (chains < PAGE_TOTEMS ? chains : PAGE_TOTEMS), "a totem comes and goes with its chain");
+    int before = 0;
+    for (int width = 1420; width <= 1920; width += 7) {
+        const int shown = totems_at(assets, (float)width, 1080.0f);
+        Test_Check(shown >= before && shown <= PAGE_TOTEMS, "a wider window shows more of them");
+        before = shown;
     }
-    match->packs = 1;
+    match->extra = (MatchKind){.type = 5, .title = "mode_last_stand"};
+    match->selection = 1;
     draw_page(assets);
-    Test_Check(ghosts_at(assets, 1920.0f, 1080.0f) == 3 && s_totems == 0, "a pack arena hides the totems");
+    Test_Check(totems_at(assets, 1920.0f, 1080.0f) == PAGE_TOTEMS && s_totem_alphas[0] == 66 && s_totem_alphas[1] > 200,
+               "the totem of a mode past the four is lit while it is chosen");
+    *match = (MatchState){.count = {1, 1}, .packs = 1};
+    draw_page(assets);
+    Test_Check(totems_at(assets, 1920.0f, 1080.0f) == 2 &&
+                   fabsf(s_totem_boxes[0].x + s_totem_boxes[0].w * 0.5f - middles[1] * CELL) <= 1.5f,
+               "the mark of the pack arenas takes the place of the first totem");
     *match = (MatchState){.count = {1, 1}};
 }
 
 /**
- * The layout at 1920 by 1080: the four chains stand 64 pixels from the lip of the console at 456, the name of the arena and
- * the heads move with them and four ghost chains carry on at the pitch of the chains. The chain of the pack arenas stands
- * one pitch past the fourth chain, under the question mark, and the ghost chains carry on past it.
+ * The heads stand one pitch apart at every window shape, the game draws each where its button is, the mark of the pack arenas is one
+ * pitch on, and all five stay on the glass of a 4:3 window. The head of the options stands in the upper bay.
  */
 static void check_layout(const UI_Assets *assets) {
     MatchState *match = Match_StateGet();
-    *match = (MatchState){.count = {1, 1}, .arena = "GAUNTLET"};
+    static const float widths[] = {1440.0f, 1920.0f, 2520.0f};
+    *match = (MatchState){.count = {1, 1}, .arena = "GAUNTLET", .packs = 3};
     draw_page(assets);
-    /* The side chain of the first category holds its entries 11 and up, left of entry 1. */
-    const float left = row_box(MATCH_ROW_ENTRY + 11).x0;
-    const float right = row_box(MATCH_ROW_ENTRY + 3 * MATCH_ENTRY_STRIDE + 1).x1;
-    Test_Check(fabsf(left - 520.0f) <= 1.0f, "the first chain stands 64 pixels from the console");
-    Test_Check(fabsf((left + right) * 0.5f - 850.0f) <= 2.0f, "the chains centre on 850");
-
-
-    static const float centres[PAGE_GHOSTS] = {1307.0f, 1473.0f, 1638.0f, 1804.0f};
-    Test_Check(PageGhostAlpha(0, LIVE_ALPHA) == 18 && PageGhostAlpha(1, LIVE_ALPHA) == 9 &&
-                   PageGhostAlpha(2, LIVE_ALPHA) == 4 && PageGhostAlpha(3, LIVE_ALPHA) == 1 && PageGhostAlpha(3, 1) == 1,
-               "the ghost chains keep 27.5, 14.5, 6.7 and 0.5 in 100 of a live link, as near as a whole alpha goes");
-    Test_Check(ghosts_at(assets, 1920.0f, 1080.0f) == PAGE_GHOSTS, "a 16:9 window shows four ghost chains");
-    Test_Check(fabsf((s_name_left + s_name_right) * 0.5f - 850.0f) <= 8.0f, "the name of the arena centres under the chains");
-    for (int i = 0; i < PAGE_GHOSTS; i++)
-        Test_Check(fabsf(s_ghost_centre[i] - centres[i]) <= 3.0f, "each ghost chain stands one pitch on");
-    Test_Check(s_ghost_first_upright > s_ghost_first_link, "no upright stands above the first link of a ghost chain");
-    Test_Check(s_bar_drawn && !s_ghost_over_bar, "the bar is drawn over the ghost chains");
-    for (int width = 1440; width < 1920; width += 7)
-        (void)ghosts_at(assets, (float)width, 1080.0f); /* whole chains at every width between */
-    Test_Check(ghosts_at(assets, 1420.0f, 1110.0f) == 0, "the shape of the cartridge has no room for a ghost chain");
-
-    MwuiRect head;
-    Test_Check(UI_MatchHeadPicture(1920.0f, 1080.0f, &head) == MOTECH_OK && fabsf(head.x0 + 14.0f * 1080.0f / 222.0f) <= 1.0f,
-               "the heads move with their chains");
-    Test_Check(UI_MatchHeadPicture(0.0f, 1080.0f, &head) == MOTECH_ERR_INVALID &&
-                   UI_MatchHeadPicture(1920.0f, 1080.0f, nullptr) == MOTECH_ERR_INVALID,
-               "a head picture needs a target and a box");
-
-    match->packs = 3;
-    draw_page(assets);
-    const float cell = 1080.0f / 222.0f;
-    const float full = 222.0f * 16.0f / 9.0f; /* the cells of a 16:9 page */
-    Test_Check(fabsf(row_box(MATCH_ROW_ENTRY + 11).x0 - 520.0f) <= 1.0f,
-               "the four chains stand beside the console with pack arenas too");
-    Test_Check(ghosts_at(assets, 1920.0f, 1080.0f) == 3, "three ghost chains have room past the chain of the pack arenas");
-    for (int i = 0; i < 3; i++)
-        Test_Check(fabsf(s_ghost_centre[i] - centres[i + 1]) <= 3.0f, "the ghost chains start past the chain of the pack arenas");
-    for (int width = 1440; width < 1920; width += 7)
-        (void)ghosts_at(assets, (float)width, 1080.0f);
-    Test_Check(UI_MatchHeadPicture(1920.0f, 1080.0f, &head) == MOTECH_OK && fabsf(head.x0 + 14.0f * cell) <= 1.0f,
-               "the heads stay over their chains");
-    MwuiRect mark;
-    Test_Check(UI_MatchMarkPicture(1920.0f, 0.0f, &mark) == MOTECH_ERR_INVALID &&
-                   UI_MatchMarkPicture(1920.0f, 1080.0f, nullptr) == MOTECH_ERR_INVALID,
-               "a picture of the mark needs a target and a box");
-    /* The fifth chain stands in cell 261, one pitch past the fourth, on a 4:3 page and on a 16:9 one. A wider window leaves
-     * half of its rest free left of the page. */
-    const struct {
-        float width, column; /* the target width, and the cells of the window left of the chain */
-    } columns[] = {{1440.0f, 261.0f}, {1920.0f, 261.0f}, {2520.0f, 261.0f + (2520.0f / cell - full) * 0.5f}};
-    for (size_t i = 0; i < sizeof columns / sizeof columns[0]; i++) {
-        const float width = columns[i].width;
-        const int chains = ghosts_at(assets, width, 1080.0f);
-        const float to_window = width / 1920.0f; /* row_box answers on a frame 1920 wide */
-        const float chain = row_box(MATCH_ROW_PACK).x0 * to_window;
-        const float chain_end = row_box(MATCH_ROW_PACK).x1 * to_window;
-        /* The box of the last head ends 9 cells before the fifth chain. */
-        const float head_end = row_box(MATCH_ROW_ENTRY + 3 * MATCH_ENTRY_STRIDE).x1 * to_window;
-        Test_Check(fabsf(chain - columns[i].column * cell) <= 1.0f, "the chain of the pack arenas stands in its column");
-        Test_Check(fabsf(chain - head_end - 9.0f * cell) <= 1.0f, "the last head ends before the chain of the pack arenas");
-        for (int ghost = 0; ghost < chains; ghost++)
-            Test_Check(s_ghost_centre[ghost] - 8.0f * cell > chain_end, "no ghost chain reaches the chain of the pack arenas");
-        Test_Check(UI_MatchMarkPicture(width, 1080.0f, &mark) == MOTECH_OK &&
-                       fabsf((mark.x0 + mark.x1) * 0.5f - (chain + 8.0f * cell)) <= 1.0f &&
-                       fabsf((mark.x1 - mark.x0) * 3.0f - (mark.y1 - mark.y0) * 4.0f) <= 4.0f,
-                   "the picture of the mark is 4:3 with the middle of the fifth chain in its middle");
+    for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
+        (void)totems_at(assets, widths[i], 1080.0f);
+        const float to_window = widths[i] / 1920.0f; /* row_box answers on a frame 1920 wide */
+        float last = 0.0f;
+        for (int head = 0; head <= MATCH_CATEGORY_PACK; head++) {
+            const MwuiRect box = row_box(MATCH_ROW_HEAD + head);
+            const float middle = 0.5f * (box.x0 + box.x1) * to_window;
+            MwuiRect picture;
+            const int status = head == MATCH_CATEGORY_PACK ? UI_MatchMarkPicture(widths[i], 1080.0f, &picture)
+                                                           : UI_MatchHeadPicture(head, widths[i], 1080.0f, &picture);
+            Test_Check(status == MOTECH_OK && fabsf(0.5f * (picture.x0 + picture.x1) - middle) <= 1.0f &&
+                           fabsf((picture.x1 - picture.x0) * 3.0f - (picture.y1 - picture.y0) * 4.0f) <= 4.0f,
+                       "the picture of a head is 4:3 with its button in the middle");
+            Test_Check(head == 0 || fabsf(middle - last - 36.0f * CELL) <= 1.0f, "the heads stand one pitch apart");
+            last = middle;
+        }
+        Test_Check(i > 0 || row_box(MATCH_ROW_HEAD + MATCH_CATEGORY_PACK).x1 * to_window <= 277.0f * CELL,
+                   "all five stand on the glass of a 4:3 window");
     }
+    MwuiRect bay;
+    Test_Check(UI_MatchBayHeadPicture(1920.0f, 1080.0f, &bay) == MOTECH_OK && fabsf(0.5f * (bay.x0 + bay.x1) - 51.0f * CELL) <= 1.0f &&
+                   bay.y0 > 0.0f,
+               "the head of the options stands in the middle of the upper bay, lower than on the map page");
+    Test_Check(UI_MatchHeadPicture(0, 0.0f, 1080.0f, &bay) == MOTECH_ERR_INVALID &&
+                   UI_MatchHeadPicture(0, 1920.0f, 1080.0f, nullptr) == MOTECH_ERR_INVALID &&
+                   UI_MatchHeadPicture(-1, 1920.0f, 1080.0f, &bay) == MOTECH_ERR_INVALID &&
+                   UI_MatchHeadPicture(MATCH_CATEGORY_COUNT, 1920.0f, 1080.0f, &bay) == MOTECH_ERR_INVALID &&
+                   UI_MatchBayHeadPicture(1920.0f, 0.0f, &bay) == MOTECH_ERR_INVALID &&
+                   UI_MatchBayHeadPicture(1920.0f, 1080.0f, nullptr) == MOTECH_ERR_INVALID &&
+                   UI_MatchMarkPicture(1920.0f, 0.0f, &bay) == MOTECH_ERR_INVALID &&
+                   UI_MatchMarkPicture(1920.0f, 1080.0f, nullptr) == MOTECH_ERR_INVALID,
+               "a picture needs a head, a target and a box");
     *match = (MatchState){.count = {1, 1}};
 }
 
-/** Opens a page, draws it once and measures the words over its glass. */
+/** Every map of Blood Lust and its Gauntlet stand on the page at once: nine down the first column and eight down the second. */
+static void check_columns(const UI_Assets *assets) {
+    MatchState *match = Match_StateGet();
+    *match = (MatchState){.count = {1, 1}, .arena = "GAUNTLET"};
+    draw_page(assets);
+    for (int entry = 0; entry < 17; entry++) {
+        const MwuiRect box = row_box(MATCH_ROW_ENTRY + entry), head = row_box(MATCH_ROW_ENTRY + entry / 9 * 9);
+        Test_Check(fabsf(box.x0 - head.x0) <= 1.0f && box.y1 <= 202.0f * CELL, "a map stands under the head of its column, on the glass");
+        if (entry % 9 != 0)
+            Test_Check(box.y0 >= row_box(MATCH_ROW_ENTRY + entry - 1).y1 - 1.0f, "and under the map before it");
+    }
+    Test_Check(row_box(MATCH_ROW_ENTRY).x1 <= row_box(MATCH_ROW_ENTRY + 9).x0, "the columns do not meet");
+}
+
+/** Presses one direction on the open page and gives the row the cursor goes to. */
+static int step_to(MwuiInput way) {
+    s_action = (MwuiAction){0};
+    Test_Check(UI_ScreenInput(way, 0, 0.0f, 0.0f) == MOTECH_OK, "the page takes a direction");
+    return s_action.id;
+}
+
+/** Opens the page on an entry and steps once. */
+static int step_from(const UI_Assets *assets, int selection, MwuiInput way) {
+    Match_StateGet()->selection = selection;
+    draw_page(assets);
+    return step_to(way);
+}
+
+/** The directions walk the two columns, the name of the mode over them, the heads and the strap, and on past a page of arenas. */
+static void check_steps(const UI_Assets *assets) {
+    MatchState *match = Match_StateGet();
+    *match = (MatchState){.count = {1, 1}, .packs = 32};
+    Test_Check(step_from(assets, 0, MWUI_IN_RIGHT) == MATCH_ROW_ENTRY + 9 && step_to(MWUI_IN_LEFT) == MATCH_ROW_ENTRY,
+               "right leads to the map beside it and left back");
+    Test_Check(step_from(assets, 8, MWUI_IN_RIGHT) == MATCH_ROW_ENTRY + 16, "a row with no map beside it leads to the last one");
+    Test_Check(step_from(assets, 8, MWUI_IN_DOWN) == MATCH_ROW_ENTRY + 9, "the foot of the first column leads on to the second");
+    Test_Check(step_from(assets, 0, MWUI_IN_LEFT) == MATCH_ROW_CONFIRM && step_to(MWUI_IN_RIGHT) == MATCH_ROW_ENTRY,
+               "left of the maps is the strap");
+    Test_Check(step_from(assets, 0, MWUI_IN_UP) == MATCH_ROW_MODE, "over the maps is the name of the mode");
+    Test_Check(step_to(MWUI_IN_LEFT) == MATCH_ROW_MODE && s_action.kind == MWUI_ACT_ADJUST && s_action.delta < 0 &&
+                   step_to(MWUI_IN_RIGHT) == MATCH_ROW_MODE && s_action.kind == MWUI_ACT_ADJUST && s_action.delta > 0,
+               "which left and right turn");
+    Test_Check(step_to(MWUI_IN_UP) == MATCH_ROW_HEAD && step_to(MWUI_IN_RIGHT) == MATCH_ROW_HEAD + 1 &&
+                   step_to(MWUI_IN_DOWN) == MATCH_ROW_MODE,
+               "over it are the heads");
+    match->category = MATCH_CATEGORY_PACK;
+    match->kind_count = 1;
+    Test_Check(step_from(assets, 18, MWUI_IN_DOWN) == MATCH_ROW_PACK + 18, "down from the last arena on show is the next one");
+    Test_Check(step_from(assets, 19, MWUI_IN_UP) == MATCH_ROW_PACK + 17, "and up from the first one on show the one before");
+    Test_Check(step_from(assets, 1, MWUI_IN_UP) == MATCH_ROW_MODE, "up from the first arena of all is the mode");
+    *match = (MatchState){.count = {1, 1}};
+}
+
+/** Opens a page, draws it once and measures the words in the row of the name of the mode. */
 static void draw_over_glass(const UI_Assets *assets, int owner, float w) {
+    list_maps();
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the page opens");
     for (int i = 0; i < 2 * STEPS_IN; i++)
         UI_SceneStep(MENU_STEP, nullptr);
     s_mode_left = 1e9f;
-    s_mode_right = s_mode_bottom = -1e9f;
+    s_mode_right = -1e9f;
     s_mode_glyphs = 0;
     Test_Check(UI_SceneEmit(assets, &k_api, w, 1080.0f) == MOTECH_OK, "the page draws");
 }
@@ -391,22 +407,27 @@ static int letters(const char *words) {
     return count;
 }
 
-/** The mode of the chosen column stands over the heads, centred on the chains and clear of the console and the heads. */
+/** The name of the mode stands whole between its two arrows, in the middle of the glass, at every window shape. */
 static void check_mode_names(const UI_Assets *assets) {
-    static const char *const names[MATCH_CATEGORY_COUNT] = {"BLOOD LUST", "TEAM BLOOD LUST", "FRAG TAG", "CAPTURE THE FLAG"};
-    MatchState *match = Match_StateGet();
+    static const struct {
+        MatchState state;
+        const char *name;
+    } cases[] = {{{.category = 0}, "BLOOD LUST"},
+                 {{.category = 1}, "TEAM BLOOD LUST"},
+                 {{.category = 2}, "FRAG TAG"},
+                 {{.category = 3}, "CAPTURE THE FLAG"},
+                 {{.selection = 1, .extra = {.type = 7, .title = "mode_arsenal_of_war"}}, "ARSENAL OF WAR"},
+                 {{.category = MATCH_CATEGORY_PACK, .selection = 1, .packs = 1, .kind_count = 1}, "PACK ARENAS"}};
     static const float widths[] = {1440.0f, 1920.0f, 2520.0f};
-    for (int category = 0; category < MATCH_CATEGORY_COUNT; category++) {
-        for (int entry = 0; entry < 2; entry++) {
-            *match = (MatchState){.count = {1, 0}, .category = category, .selection = entry, .arena = "HOPELESS"};
-            for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
-                draw_over_glass(assets, MATCH_SCREEN_SCENARIO, widths[i]);
-                Test_Check(s_mode_glyphs >= letters(names[category]), "the name of the mode is drawn whole");
-                Test_Check(s_mode_bottom <= 21.0f * 1080.0f / 222.0f + 1.0f, "over the heads");
-            }
-            draw_over_glass(assets, MATCH_SCREEN_SCENARIO, 1920.0f);
-            Test_Check(fabsf((s_mode_left + s_mode_right) * 0.5f - 850.0f) <= 8.0f && s_mode_left > 456.0f,
-                       "centred on the chains and beside the console");
+    MatchState *match = Match_StateGet();
+    for (size_t c = 0; c < sizeof cases / sizeof cases[0]; c++) {
+        for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
+            *match = cases[c].state;
+            draw_over_glass(assets, MATCH_SCREEN_SCENARIO, widths[i]);
+            Test_Check(s_mode_glyphs >= letters(cases[c].name), "the name of the mode is drawn whole");
+            const float middle = 0.5f * widths[i]; /* the arrows keep their place beside the middle of the window */
+            Test_Check(s_mode_left >= middle + (102.0f - 142.0f) * CELL - 1.0f && s_mode_right <= middle + (268.0f - 142.0f) * CELL + 1.0f,
+                       "between its arrows");
         }
     }
     *match = (MatchState){.count = {1, 0}};
@@ -429,7 +450,7 @@ static void check_mode_page(const UI_Assets *assets) {
     for (int count = 1; count <= MATCH_KIND_ROWS; count++) {
         set_kinds(count);
         draw_over_glass(assets, MATCH_SCREEN_SCENARIO, 1920.0f);
-        Test_Check(s_mode_glyphs > 0, "Arena Select says how many modes the arena plays");
+        Test_Check(s_mode_glyphs > 0, "the map page names the list of the pack arenas");
         for (match->kind_chosen = 0; match->kind_chosen < count; match->kind_chosen++) {
             draw_over_glass(assets, MATCH_SCREEN_MODES, match->kind_chosen % 2 == 0 ? 1440.0f : 1920.0f);
             UI_SceneRow rows[MAX_IDS];
@@ -472,32 +493,23 @@ static void check_goals(void) {
             Test_Check(ModeGoal(modes[i], line) && strlen(ModeGoal(modes[i], line)) <= 12, "a line fits the bay");
 }
 
-/** Walks the states of the arena page. */
-static void check_chain(UI_Assets *assets) {
+/** Walks the lists of the map page. */
+static void check_lists(UI_Assets *assets) {
     MatchState *match = Match_StateGet();
     static const MoTechImage plan = {PICTURE, PICTURE, s_plan};
 
-    (void)snprintf(match->arena, sizeof match->arena, "GAUNTLET");
+    *match = (MatchState){.count = {1, 0}, .arena = "GAUNTLET", .packs = 32};
     draw_page(assets);
     check_rows(0, 0);
-    Test_Check(s_link_quads == 36 + 10 * PAGE_GHOSTS, "with no pack arena the page has the 36 links of the cartridge and four ghost chains");
-
-    match->packs = 3;
-    draw_page(assets);
-    check_rows(0, 3);
-
-    match->packs = 32;
-    draw_page(assets);
-    check_rows(0, 10);
-    Test_Check(s_link_quads == 46 + 10 * 3, "the chain shows ten links");
 
     match->category = MATCH_CATEGORY_PACK;
     match->kind_count = 5;
-    static const int chosen[][2] = {{0, 0}, {5, 0}, {6, 1}, {20, 15}, {31, 22}};
+    /* The arena, the first one with a row and how many have one: a page of eighteen, and the arena before and after it. */
+    static const int chosen[][3] = {{0, 0, 19}, {17, 0, 19}, {18, 17, 15}, {31, 17, 15}};
     for (size_t i = 0; i < sizeof chosen / sizeof chosen[0]; i++) {
         match->selection = chosen[i][0] + 1;
         draw_page(assets);
-        check_rows(chosen[i][1], 10);
+        check_rows(chosen[i][1], chosen[i][2]);
         Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_PACK + chosen[i][0], "the cursor stands on the chosen arena");
     }
     Test_Check(s_plan_quads == 0, "the bay holds glass until the plan is drawn");
@@ -539,7 +551,9 @@ int main(void) {
     check_mode_names(assets);
     check_mode_page(assets);
     check_goals();
-    check_chain(assets);
+    check_columns(assets);
+    check_steps(assets);
+    check_lists(assets);
     UI_ScreenReset();
     UI_SceneClearAll();
     UI_AssetsFree(assets);

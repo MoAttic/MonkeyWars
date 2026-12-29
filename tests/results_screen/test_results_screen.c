@@ -918,10 +918,8 @@ static void setup_words_bounds(void) {
     MatchState *match = Match_StateGet();
     match->options.limit[MATCH_LIMIT_FRAG] = INT_MIN;
     match->options.limit[MATCH_LIMIT_FLAG] = INT_MAX;
-    match->options.bots = INT_MIN;
     Test_Check(strcmp(def->text(def->state, "match.options.value.0"), "-2147483648") == 0, "a limit is never cut");
     Test_Check(strcmp(def->text(def->state, "match.options.value.3"), "2147483647") == 0, "a limit is never cut");
-    Test_Check(strcmp(def->text(def->state, "match.options.bots.value"), "-2147483648") == 0, "the bots are never cut");
     static const char *const strangers[] = {"match.options.value.4", "match.options.value.", "match.options.value.00",
                                             "match.options.", "match.nothing", "", "match.options.rule.0",
                                             "match.options.rule.4", "match.options.set.0", "match.options.mode"};
@@ -929,14 +927,10 @@ static void setup_words_bounds(void) {
         Test_Check(def->text(def->state, strangers[i]) == nullptr, "a key that names no value has no words");
     }
     Test_Check(def->text(def->state, nullptr) == nullptr, "no key has no words");
-    match->options.skill = MATCH_SKILL_COUNT;
-    Test_Check(def->text(def->state, "match.options.skill.value") == nullptr, "a skill past the last has no words");
-    match->options.skill = -1;
-    Test_Check(def->text(def->state, "match.options.skill.value") == nullptr, "a negative skill has no words");
     match->options = (MatchOptions){.limit = {60, 570, 0}, .mode = "mode_golden_arrow",
                                     .rule = {"mode_rule_rounds", "mode_rule_hold_time", "mode_rule_match_time"},
                                     .rule_kind = {MOTECH_GAME_RULE_ROUNDS, MOTECH_GAME_RULE_HOLD_SECONDS, MOTECH_GAME_RULE_SECONDS}};
-    static const char *const ruled[][2] = {{"match.options.mode", "GOLDEN ARROW"}, {"match.options.rule.0", "ROUNDS:"},
+    static const char *const ruled[][2] = {{"match.options.rule.0", "ROUNDS:"},
                                            {"match.options.rule.2", "TIME LIMIT:"}, {"match.options.set.0", "60"},
                                            {"match.options.set.1", "9:30"},         {"match.options.set.2", "OFF"}};
     for (size_t i = 0; i < sizeof ruled / sizeof ruled[0]; i++) {
@@ -967,9 +961,11 @@ static void setup_prompt(void) {
 /** The arena page is the plain setup page, with nothing of a finished match on it. */
 static void arena_page(void) {
     int focus = 0;
+    MatchState *match = Match_StateGet();
+    match->map_count = match->map_end = 17; /* the maps of the first head, with no names */
     const MwuiNode *setup = build(MATCH_SCREEN_SCENARIO, &focus);
     Test_Check(find(setup, MATCH_ROW_ENTRY) != nullptr && focus >= MATCH_ROW_ENTRY && count_kind(setup, MWUI_LABEL, "match.results") == 0,
-               "the arena page opens on its arenas");
+               "the map page opens on its maps");
     setup_pages_at_every_size();
     setup_state_bounds();
     setup_words_bounds();

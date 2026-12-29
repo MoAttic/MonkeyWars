@@ -159,14 +159,20 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
 }
 
 /** The picture of the arena heads: the whole target. */
-int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
+int UI_MatchHeadPicture(int category, float target_w, float target_h, MwuiRect *out) {
+    (void)category;
     *out = (MwuiRect){0.0f, 0.0f, target_w, target_h};
     return MOTECH_OK;
 }
 
-/** No case here has pack arenas, so the question mark over their chain is never asked for. */
+/** The picture of the head of the options: the whole target. */
+int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
+    return UI_MatchHeadPicture(0, target_w, target_h, out);
+}
+
+/** No case here has pack arenas, so their question mark is never asked for. */
 int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
-    return UI_MatchHeadPicture(target_w, target_h, out);
+    return UI_MatchHeadPicture(0, target_w, target_h, out);
 }
 
 int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, struct Pack_Model *out) {

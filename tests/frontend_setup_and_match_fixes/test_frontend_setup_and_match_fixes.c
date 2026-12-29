@@ -2,11 +2,10 @@
 /**
  * @file test_frontend_setup_and_match_fixes.c
  * @brief Rows and node ids at the ends of the int range are refused by the setup, match, trials,
- * equipment and bot configuration pages, over the real game library.
+ * and equipment pages, over the real game library.
  */
 #include <limits.h>
 
-#include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "PORT/MENU_SEAM.H"
@@ -61,32 +60,9 @@ static void check_equipment_rows(void) {
     g_equipmentAndResultsScreen = nullptr;
 }
 
-/** The bot configuration page takes the rows of the seated bots and no other id. */
-static void check_bot_rows(void) {
-    enum { SEATED = 3 };
-    static const int ids[] = {INT_MIN, -1, UI_SELECT_ID_JOIN_ROW - 1, UI_SELECT_ID_JOIN_ROW + SEATED, INT_MAX};
-
-    for (int i = 0; i < SEATED; i++) {
-        g_joinRequestEntries[i].id = 0;
-    }
-    UI_SelectStateGet()->bot = 1;
-    for (size_t i = 0; i < sizeof ids / sizeof ids[0]; i++) {
-        const MwuiAction action = {.kind = MWUI_ACT_FOCUS, .id = ids[i]};
-        Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_JOIN, &action) == MOTECH_ERR_NOT_FOUND,
-                   "the bot page refuses a row it does not own");
-        Test_Check(UI_SelectStateGet()->bot == 1, "a refused row leaves the chosen bot");
-    }
-    for (int bot = 0; bot < SEATED; bot++) {
-        const MwuiAction action = {.kind = MWUI_ACT_FOCUS, .id = UI_SELECT_ID_JOIN_ROW + bot};
-        (void)G_MenuSelectAction(UI_SELECT_OWNER_JOIN, &action);
-        Test_Check(UI_SelectStateGet()->bot == bot, "the row under the cursor is the bot the page edits");
-    }
-}
-
 int main(void) {
     check_setup_rows();
     check_trial_nodes();
     check_equipment_rows();
-    check_bot_rows();
     return 0;
 }

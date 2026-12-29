@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Rosters and teams: one to four humans with bots filling the match, the match options bot range,
+/* Rosters and teams: one to four humans with bots filling the match, every number of bots at the match options,
  * the dealt team colors, the joining player path with random teams and characters, and the demo
  * seating. */
 #include "support.h"
@@ -37,21 +37,20 @@ static void seat_humans(int humans) {
     }
 }
 
-/* The options screen allows 0 to the open seats, and keeps at least one bot with one local player.
- */
+/* The options keep the bots that character select left, and give one local player a bot at least. */
 static void check_bot_range(void) {
     for (int humans = 1; humans <= PLAYERS; ++humans) {
-        Fixture_Poison(0x5A);
-        Com_RngReseed((uint64_t)humans);
-        seat_humans(humans);
-        g_currentResultMode.kind = 2;
-        Test_Check(MatchOptions_Open() == MOTECH_OK, "the options screen opens");
-        const MatchOptions *options = &Match_StateGet()->options;
         const int open = COM_SEAT_MAX - humans;
         const int least = humans == 1 ? 1 : 0;
-        Test_Check(options->bots_max == open && options->bots_min == least, "the bot range");
-
-        for (int step = 0; step <= open - least; ++step) {
+        for (int dealt = 0; dealt <= open; ++dealt) {
+            Fixture_Poison(0x5A);
+            Com_RngReseed((uint64_t)humans);
+            seat_humans(humans);
+            g_currentResultMode.kind = 2;
+            Join_RandomizeJoinRequestEntries(dealt, 2);
+            Test_Check(MatchOptions_Open() == MOTECH_OK, "the options screen opens");
+            const MatchOptions *options = &Match_StateGet()->options;
+            Test_Check(options->bots == (dealt < least ? least : dealt), "the bots dealt stay");
             MatchOptions_SeatBots();
             int bots = 0;
             for (int i = 0; i < COM_SEAT_MAX; ++i) {
@@ -59,10 +58,7 @@ static void check_bot_range(void) {
                 bots += seat->enabled == 1 && seat->locked;
                 Test_Check(i >= humans || (seat->enabled == 1 && !seat->locked), "a human stays");
             }
-            Test_Check(bots == options->bots, "the seated bots are the shown bots");
-            const int before = options->bots;
-            Test_Check(MatchOptions_Step(MATCH_ROW_BOTS, 1) == MOTECH_OK, "the bot row turns");
-            Test_Check(options->bots == (before == open ? least : before + 1), "the count wraps");
+            Test_Check(bots == options->bots, "and all of them are seated");
         }
     }
 }
@@ -72,20 +68,14 @@ static void check_team_colors(void) {
     Com_RngReseed(11);
     Join_RandomizeJoinRequestEntries(REQUESTS, 2);
     for (int row = 0; row < REQUESTS; ++row) {
-        Fixture_SelectRequest(row);
-        for (int step = 0; step <= row; ++step) {
-            Test_Check(Join_CycleJoinRequestRank(0, 0, 0, 0) == 0, "a color steps");
-        }
+        Test_Check(g_joinRequestEntries[row].word8 == 4, "a dealt bot has no color yet");
+        g_joinRequestEntries[row].word8 = row % 5;
     }
     Join_SeatJoinRequests();
     for (int row = 0; row < REQUESTS; ++row) {
         const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[Runner_JoinSlot(row)];
-        Test_Check(seat->rank == (4 + row + 1) % 5, "a bot is seated in its team color");
+        Test_Check(seat->rank == row % 5, "a bot is seated in its team color");
     }
-    Fixture_SelectRequest(REQUESTS);
-    Test_Check(Join_CycleJoinRequestRank(0, 0, 0, 0) == MOTECH_ERR_INVALID, "no request past the last");
-    Fixture_SelectRequest(-1);
-    Test_Check(Join_CycleJoinRequestRank(0, 0, 0, 0) == MOTECH_ERR_INVALID, "no negative request");
 }
 
 /* Kind 20 draws a random character and team 3 a random team. A team above 3 is clamped to the last.

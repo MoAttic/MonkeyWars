@@ -205,7 +205,10 @@ static const RunnerStep character_sweep_steps[] = {
 };
 static const RunnerStep arena_sweep_steps[] = {
     TO_CHARACTER_SELECT,
-    OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select"),
+    PRESS(P1, RUNNER_A, "the own fighter"), IDLE(40),
+    PRESS(P1, RUNNER_A, "the first bot"), IDLE(40),
+    PRESS(P1, RUNNER_A, "the second bot"), IDLE(40),
+    OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select once the third bot is locked in"),
     /* A slow machine draws less than two pictures a second here, and a press between two of them is lost. */
     DOWN, IDLE(40), DOWN, IDLE(40), DOWN, IDLE(40), DOWN, IDLE(40), DOWN, IDLE(40),
     OPEN(RUNNER_A, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select"),
@@ -234,7 +237,9 @@ static const RunnerStep create_match_2p_steps[] = {
     PRESS(P2, RUNNER_B, "player 2 takes the confirm back"), IDLE(30),
     OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
     PRESS(P2, RUNNER_A, "player 2 confirms again"), IDLE(30),
-    OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select once player 1 confirms"),
+    PRESS(P2, RUNNER_A, "player 2 locks in the first bot"), IDLE(30),
+    PRESS(P1, RUNNER_A, "player 1 confirms"), IDLE(30),
+    OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select once player 1 locks in the second bot"),
     {RUNNER_STEP_PRESS, P2, RUNNER_DU, 12, 4, "player 2 has no slot above the first"},
     PRESS(P1, RUNNER_DD, "player 1 down one slot"),
     PRESS(P2, RUNNER_DR, "player 2 turns the first item"), IDLE(60),

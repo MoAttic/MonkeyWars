@@ -60,6 +60,17 @@ static Row row(const float position[3], uint16_t object, uint16_t type, uint16_t
     return out;
 }
 
+/* Writes the bases, then the flag. The game looks for bases until it meets the flag, so the flag is the last actor. */
+static void put_capture(Row *rows, const LevelSpawns *spawns) {
+    for (uint32_t i = 0; i < spawns->base_count; i++) {
+        rows[i] = row(spawns->bases[i], (uint16_t)(LEVEL_BASE_OBJECT + i), (uint16_t)(LEVEL_BASE_TYPE + i),
+                      LEVEL_BASE_DEFINITION, 5);
+    }
+    if (spawns->base_count) {
+        rows[spawns->base_count] = row(spawns->flag, LEVEL_FLAG_OBJECT, LEVEL_FLAG_TYPE, LEVEL_FLAG_DEFINITION, 1);
+    }
+}
+
 /* Writes the one line of a refusal and hands the status back. */
 static int refuse(const LevelSource *source, const char *reason, int status, char *why, size_t capacity) {
     if (snprintf(why, capacity, "%s: %s", source->arena->name, reason) < 0 && capacity) why[0] = '\0';
@@ -78,7 +89,7 @@ int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, 
     if (lifts > LEVEL_ROOT_LIFTS || first + spawns.item_count + lifts > UINT16_MAX) {
         return refuse(source, "too many lifts or definitions", MOTECH_ERR_INVALID, why, capacity);
     }
-    const uint32_t count = 1 + spawns.item_count + lifts;
+    const uint32_t count = LevelRoot_ActorCount(&spawns, lifts);
     Row *rows = calloc(count, sizeof *rows);
     if (!rows) return refuse(source, "no memory", MOTECH_ERR_NOMEM, why, capacity);
     /* Actor 0 is the start: every fighter is built from it. Its heading is radians in 16 bits of a turn. */
@@ -91,6 +102,7 @@ int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, 
         const uint32_t at = spawns.item_count + i;
         rows[1 + at] = row(source->file->lifts[i].stops[0], 297, 1602, (uint16_t)(first + at), 1);
     }
+    put_capture(rows + 1 + spawns.item_count + lifts, &spawns);
     Level_Leaf(actors, rows, sizeof *rows, count, true);
     free(rows);
     if (actors->failed) return refuse(source, "no memory", MOTECH_ERR_NOMEM, why, capacity);

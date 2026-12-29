@@ -514,6 +514,35 @@ static void test_dense(void) {
     drop(&built);
 }
 
+/* The flag and the bases of an arena are points that bots know by the numbers of the cartridge, and one off the mesh is
+ * refused. */
+static void test_capture(void) {
+    static const char *const base[] = {"[15,0,5]", "[15,30,5]"};
+    for (int i = 0; i < 2; i++) {
+        char spawns[400];
+        CHECK(snprintf(spawns, sizeof(spawns),
+                       "{\"schema\":\"motech.spawns/1\",\"starts\":[{\"position\":[2,0,2]},{\"position\":[8,0,2]}],"
+                       "\"items\":[],\"flag\":{\"position\":[12,0,2]},\"bases\":[{\"position\":[5,3,17]},"
+                       "{\"position\":%s}]}",
+                       base[i]) > 0);
+        const Arena yard = {FLOORS, BASE, CONS, spawns,
+                            "{\"schema\":\"motech.waypoints/1\",\"points\":[{\"kind\":\"roam\",\"position\":[8,0,2]}]}", nullptr};
+        Built built = build_arena(&yard, sizeof(collision_bytes));
+        CHECK((built.status == MOTECH_OK) == (i == 0));
+        if (built.status == MOTECH_OK) {
+            uint32_t n = 0;
+            memcpy(&n, built.out[0].data + 4, sizeof(n));
+            const uint8_t *p = built.out[0].data + 8;
+            CHECK(attributes(p, find(p, n, 12, 0, 2)) == (0x00010000U | 3031U));
+            CHECK(attributes(p, find(p, n, 5, 3, 17)) == (0x00010000U | 1619U));
+            CHECK(attributes(p, find(p, n, 15, 0, 5)) == (0x00010000U | 1619U));
+        } else {
+            CHECK(strstr(built.why, "spawns.json") != nullptr);
+        }
+        drop(&built);
+    }
+}
+
 static void test_refusals(void) {
     Built trapped = build(CONS - 1, "health", sizeof(collision_bytes));
     CHECK(trapped.status != MOTECH_OK && !trapped.nav && strstr(trapped.why, "no way"));
@@ -556,6 +585,7 @@ int main(int argc, char **argv) {
         test_pads();
         test_raised_pad();
         test_bend();
+        test_capture();
         test_refusals();
     }
     return failures ? 1 : 0;

@@ -86,10 +86,27 @@ static bool box(const Com_Json *value, float low[3], float high[3]) {
            vec3(Com_JsonMember(value, "high"), high) && low[0] <= high[0] && low[1] <= high[1] && low[2] <= high[2];
 }
 
+/* Reads the flag and the bases of Capture the Flag. An arena has both or none. */
+static const char *capture_read(const Com_Json *root, LevelSpawns *out) {
+    const Com_Json *flag = Com_JsonMember(root, "flag");
+    const Com_Json *bases = Com_JsonMember(root, "bases");
+    if (!flag && !bases) return nullptr;
+    if (!flag || !bases) return "a flag needs bases and bases need a flag";
+    if (!only(flag, "position ") || !vec3(Com_JsonMember(flag, "position"), out->flag)) return "bad flag";
+    const size_t count = Com_JsonSize(bases);
+    if (!Com_JsonIsArray(bases) || count < 1 || count > LEVEL_ROOT_BASES) return "needs 1 to 4 bases";
+    for (size_t i = 0; i < count; i++) {
+        const Com_Json *row = Com_JsonAt(bases, i);
+        if (!only(row, "position ") || !vec3(Com_JsonMember(row, "position"), out->bases[i])) return "bad base";
+    }
+    out->base_count = (uint32_t)count;
+    return nullptr;
+}
+
 /* Fills out from a parsed document and returns null, or returns what is wrong with it. */
 static const char *spawns_read(const Com_Json *root, LevelSpawns *out) {
     static const char *const kinds[] = {"health", "ammo", "weapon"}; /* in the order of LevelPickupKind */
-    if (!only(root, "schema bounds starts items kill ")) return "is no object of motech.spawns/1";
+    if (!only(root, "schema bounds starts items kill flag bases ")) return "is no object of motech.spawns/1";
     const char *schema = Com_JsonGetString(Com_JsonMember(root, "schema"), nullptr);
     if (!schema || strcmp(schema, "motech.spawns/1") != 0) return "the schema is not motech.spawns/1";
     if (!box(Com_JsonMember(root, "bounds"), out->low, out->high)) return "bad bounds";
@@ -127,7 +144,7 @@ static const char *spawns_read(const Com_Json *root, LevelSpawns *out) {
     for (uint32_t i = 0; i < out->kill_count; i++) {
         if (!box(Com_JsonAt(kills, i), out->kills[i].low, out->kills[i].high)) return "bad kill box";
     }
-    return nullptr;
+    return capture_read(root, out);
 }
 
 int LevelRoot_Spawns(MoTechVfs *vfs, const char *directory, LevelSpawns *out, char *why, size_t capacity) {
@@ -182,8 +199,12 @@ static bool lift_values(const Pack_Lift *lift, Lift *out) {
     return length > 0 && out->width > 0 && out->height > 0 && out->depth > 0;
 }
 
-/* Says which list of an arena is longer than the tables of the game hold, or gives null when all fit. */
-static const char *over_limit(const Pack_ArenaFile *file) {
+/* Says why the game cannot play an arena: a list longer than its tables hold, or a mode list that does not go with the flag.
+ * Gives null for a sound one. */
+static const char *arena_fault(const Pack_Arena *info, const LevelSpawns *spawns, const Pack_ArenaFile *file) {
+    const bool lists_flag = (info->modes & 1U << PACK_MODE_FLAG) != 0;
+    if (lists_flag && spawns->base_count == 0) return "lists the mode flag and spawns.json places no flag";
+    if (!lists_flag && spawns->base_count > 0) return "places a flag and does not list the mode flag";
     if (file->lift_count > LEVEL_ROOT_LIFTS) return "more than 30 lifts";
     const bool many_pads = file->teleporter_count > LEVEL_ROOT_PADS || file->spring_count > LEVEL_ROOT_PADS;
     return many_pads ? "more than 32 teleporters or springs" : nullptr;
@@ -222,7 +243,7 @@ static int arena_of(MoTechVfs *vfs, const Pack_Arena *info, Arena **out, char *w
     if (status == MOTECH_OK) status = Pack_ArenaLoad(vfs, info->directory, &file, why, capacity);
     if (status == MOTECH_OK) {
         arena->lift_count = file.lift_count;
-        const char *reason = over_limit(&file);
+        const char *reason = arena_fault(info, &arena->spawns, &file);
         if (reason) status = refuse(why, capacity, info->name, reason);
         for (uint32_t i = 0; status == MOTECH_OK && i < file.lift_count; i++) {
             if (!lift_values(&file.lifts[i], &arena->lifts[i])) {
@@ -360,7 +381,7 @@ static const char *add_bit_sets(MoTechVfs *vfs, int group, const uint8_t *data, 
         for (uint32_t i = 0; i < sets; i++) {
             uint32_t bits = 0;
             if (arena && group == 7) bits = LEVEL_ROOT_REGIONS;
-            if (arena && group == 6 && i == 0) bits = 1 + arena->spawns.item_count + arena->lift_count;
+            if (arena && group == 6 && i == 0) bits = LevelRoot_ActorCount(&arena->spawns, arena->lift_count);
             bit_set(&set[i], bits, group == 6 && i == 0);
         }
         Level_Directory(&levels[level], set, sets);

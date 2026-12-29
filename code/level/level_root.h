@@ -14,6 +14,7 @@ enum {
     LEVEL_ROOT_ITEMS = 256,
     LEVEL_ROOT_LIFTS = 30,    /* the nav graph of the game collects at most 30 platforms */
     LEVEL_ROOT_KILLS = 32,
+    LEVEL_ROOT_BASES = 4,     /* the game knows four types of base */
     LEVEL_ROOT_PADS = 32,     /* of each kind */
     LEVEL_ROOT_REGIONS = 21844 /* the most region triangles of one arena */
 };
@@ -31,10 +32,18 @@ typedef struct LevelSpawns {
     uint32_t item_count;
     LevelSpawnKill kills[LEVEL_ROOT_KILLS];
     uint32_t kill_count;
+    float flag[3], bases[LEVEL_ROOT_BASES][3]; /* metres, for Capture the Flag */
+    uint32_t base_count;                       /* 0 for an arena without a flag */
 } LevelSpawns;
 
+/** Counts the placed actors of an arena: the start, the items, the lifts, the bases and the flag. */
+static inline uint32_t LevelRoot_ActorCount(const LevelSpawns *spawns, uint32_t lifts) {
+    return 1 + spawns->item_count + lifts + spawns->base_count + (spawns->base_count ? 1 : 0);
+}
+
 /**
- * Reads <directory>/spawns.json. A member outside the schema, a kind "armor" or a count over the limits refuses it.
+ * Reads <directory>/spawns.json. A member outside the schema, a kind "armor", a count over the limits or a flag without a
+ * base refuses it.
  * @return MOTECH_OK, or a negative status with the file and the reason in why.
  */
 int LevelRoot_Spawns(MoTechVfs *vfs, const char *directory, LevelSpawns *out, char *why, size_t capacity);

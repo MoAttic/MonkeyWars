@@ -54,6 +54,7 @@ static const char k_spawns[] =
     "{\"position\":[1,0,2],\"yaw\":1.5707964},{\"position\":[2,0,2],\"yaw\":0},{\"position\":[3,0,2],\"yaw\":0},"
     "{\"position\":[4,0,2],\"yaw\":0},{\"position\":[5,0,2],\"yaw\":0},{\"position\":[6,0,2],\"yaw\":0}],"
     "\"items\":[{\"kind\":\"health\",\"position\":[0,0,1],\"seconds\":10}],"
+    "\"flag\":{\"position\":[7,1,8]},\"bases\":[{\"position\":[-7,0,8]},{\"position\":[7,0,-8]}],"
     "\"kill\":[{\"low\":[4,-4,4],\"high\":[6,0,6]}]}";
 
 /* Row number of a leaf in byte planes. */
@@ -86,7 +87,7 @@ static void test_actors(MoTechVfs *vfs) {
     uint32_t count = 0;
     CHECK(LevelThings_Build(&source, &actors, why, sizeof why) == MOTECH_OK);
     memcpy(&count, actors.data + 4, sizeof count);
-    CHECK(count == 3 && actors.size >= 8 + 3 * 40);
+    CHECK(count == 6 && actors.size >= 8 + 6 * 40);
     /* The fields of LevelPlacedActorRecord: object 28, type 30, region 32, definition 34, angle 36, flags 38. */
     row_of(&actors, count, 0, row);
     CHECK(half(row + 28) == 174 && half(row + 30) == 1120 && half(row + 32) == 0xFFFF && half(row + 34) == 79);
@@ -97,6 +98,15 @@ static void test_actors(MoTechVfs *vfs) {
     row_of(&actors, count, 2, row);
     CHECK(half(row + 28) == 297 && half(row + 30) == 1602 && half(row + 34) == 153);
     CHECK(real(row + 4) == 100 && real(row + 8) == 50 && real(row + 12) == 150);
+    /* The rows of the cartridge levels 16, 23 and 33: each base, then the flag. */
+    for (uint32_t i = 0; i < 2; i++) {
+        row_of(&actors, count, 3 + i, row);
+        CHECK(half(row + 28) == 148 + i && half(row + 30) == 1619 + i && half(row + 34) == 76 && row[38] == 5);
+        CHECK(real(row + 4) == (i ? 350 : -350) && real(row + 12) == (i ? -400 : 400));
+    }
+    row_of(&actors, count, 5, row);
+    CHECK(half(row + 28) == 184 && half(row + 30) == 1603 && half(row + 34) == 122 && row[38] == 1);
+    CHECK(real(row + 4) == 350 && real(row + 8) == 50 && real(row + 12) == 400);
     Level_BytesFree(&actors);
 }
 

@@ -11,7 +11,7 @@
 
 /** Reads the bounds of spawns.json, in metres. */
 int LevelThings_Bounds(MoTechVfs *vfs, const char *directory, float low[3], float high[3], char *why, size_t capacity);
-/** Writes section 3: the start, then the items, then the lifts. It also keeps the kill boxes and the pads of the arena. */
+/** Writes section 3: the start, the items, the lifts, the bases and the flag. It also keeps the kill boxes and the pads. */
 int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, size_t capacity);
 bool LevelThings_Kills(const float feet[3]);                    /* in the arena in play, false on a cartridge level */
 void LevelThings_LiftSet(uint32_t lift, const float offset[3]); /* the platform glue writes how far a lift moved */

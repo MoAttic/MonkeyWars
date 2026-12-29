@@ -18,13 +18,14 @@
 static int failures;
 #define CHECK(x) do { if (!(x)) { (void)fprintf(stderr, "level_root:%d: %s\n", __LINE__, #x); failures++; } } while (0)
 
-static const Pack_Arena s_yard = {.level = 64, .pack = "fixture", .id = "yard", .name = "fixture:yard",
+static Pack_Arena s_yard = {.level = 64, .pack = "fixture", .id = "yard", .name = "fixture:yard",
                                   .directory = "levels/fixture/yard"};
 /* An arena with no spawns.json. */
 static const Pack_Arena s_pit = {.level = 65, .pack = "fixture", .id = "pit", .name = "fixture:pit",
                                  .directory = "levels/fixture/pit"};
 static bool s_installed, s_broken;
 static int s_hides;
+static char s_reason[256];
 static float s_deck[2][3] = {{-1, -0.5f, -2}, {1, 0, 2}};
 
 const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
@@ -33,8 +34,8 @@ const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
 }
 
 void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why) {
-    CHECK(!strcmp(pack, "fixture") && list == PACK_LIST_ARENAS && !strcmp(id, "pit"));
-    CHECK(strstr(why, "levels/fixture/pit/spawns.json") != nullptr);
+    CHECK(!strcmp(pack, "fixture") && list == PACK_LIST_ARENAS && id != nullptr);
+    CHECK(snprintf(s_reason, sizeof s_reason, "%s", why) > 0);
     s_hides++;
 }
 
@@ -194,7 +195,7 @@ static void test_warps(MoTechVfs *vfs) {
 static void test_broken(MoTechVfs *vfs) {
     s_broken = true;
     uint8_t *definitions = extended(vfs, 1, "scene_geometry");
-    CHECK(s_hides == 1 && word(definitions) == 156);
+    CHECK(s_hides == 1 && word(definitions) == 156 && strstr(s_reason, "levels/fixture/pit/spawns.json"));
     free(definitions);
     uint8_t *six = extended(vfs, 6, "section_06");
     const uint8_t *levels = child(six, 0);
@@ -234,6 +235,65 @@ static void test_carried(MoTechVfs *vfs) {
     free(fresh);
 }
 
+/* The yard with these members in place of the end of its spawns.json. */
+static void with_members(char *out, size_t size, const char *members) {
+    CHECK(snprintf(out, size, "%.*s,%s}", (int)strlen(k_spawns) - 1, k_spawns, members) > 0);
+}
+
+/* A flag comes with 1 to 4 bases and every row is a place and nothing else. */
+static void test_capture(MoTechVfs *vfs, const char *root) {
+    static const char *const bad[] = {
+        "\"flag\":{\"position\":[0,0,5]}",
+        "\"bases\":[{\"position\":[0,0,5]}]",
+        "\"flag\":{\"position\":[0,0,5]},\"bases\":[]",
+        "\"flag\":{\"position\":[0,0,5]},\"bases\":{\"position\":[0,0,5]}",
+        "\"flag\":{\"position\":[0,0]},\"bases\":[{\"position\":[0,0,5]}]",
+        "\"flag\":{\"position\":[0,0,5],\"yaw\":0},\"bases\":[{\"position\":[0,0,5]}]",
+        "\"flag\":{\"position\":[0,0,5]},\"bases\":[{\"position\":[0,0,5],\"team\":1}]",
+        "\"flag\":{\"position\":[0,0,5]},\"bases\":[{\"position\":[0,0,1]},{\"position\":[0,0,2]},"
+        "{\"position\":[0,0,3]},{\"position\":[0,0,4]},{\"position\":[0,0,5]}]"};
+    char why[256] = "", text[sizeof k_spawns + 256];
+    LevelSpawns spawns;
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        with_members(text, sizeof text, bad[i]);
+        put(root, "bad/spawns.json", text, strlen(text));
+        CHECK(LevelRoot_Spawns(vfs, "bad", &spawns, why, sizeof why) != MOTECH_OK);
+    }
+    with_members(text, sizeof text, "\"flag\":{\"position\":[1,2,3]},\"bases\":[{\"position\":[4,5,6]},{\"position\":[7,8,9]}]");
+    put(root, "levels/fixture/yard/spawns.json", text, strlen(text));
+    CHECK(LevelRoot_Spawns(vfs, s_yard.directory, &spawns, why, sizeof why) == MOTECH_OK);
+    CHECK(spawns.base_count == 2 && spawns.flag[2] == 3 && spawns.bases[1][0] == 7);
+    CHECK(LevelRoot_ActorCount(&spawns, 1) == 8);
+}
+
+/* Reads the arenas through a vfs that no read used before, with these modes. Gives the actor bits of the yard. */
+static uint32_t actors_with(MoTechVfs *vfs, const char *root, uint32_t modes) {
+    CHECK(motech_vfs_add_layer(vfs, "base", root) == MOTECH_OK);
+    s_yard.modes = modes;
+    s_hides = 0;
+    uint8_t *definitions = extended(vfs, 1, "scene_geometry");
+    uint8_t *six = extended(vfs, 6, "section_06");
+    /* The flag and the bases use definitions of the cartridge and add none. */
+    CHECK(word(definitions) == (s_hides ? 152u : 156u));
+    const uint32_t actors = word(child(child(child(child(six, 0), 64), 0), 0));
+    free(definitions);
+    free(six);
+    return actors;
+}
+
+/* An arena lists the mode flag exactly when it places one. Runs after test_capture gave the yard a flag. */
+static void test_flag_mode(const char *root) {
+    const uint32_t frag = 1u << PACK_MODE_FRAG, flag = 1u << PACK_MODE_FLAG;
+    MoTechVfs *fresh[4];
+    for (int i = 0; i < 4; i++) fresh[i] = motech_vfs_create();
+    CHECK(actors_with(fresh[0], root, frag | flag) == 8 && s_hides == 0);
+    CHECK(actors_with(fresh[1], root, frag) == 1 && s_hides == 1 && strstr(s_reason, "does not list the mode flag"));
+    put(root, "levels/fixture/yard/spawns.json", k_spawns, strlen(k_spawns));
+    CHECK(actors_with(fresh[2], root, frag | flag) == 1 && s_hides == 1 && strstr(s_reason, "places no flag"));
+    CHECK(actors_with(fresh[3], root, frag) == 5 && s_hides == 0);
+    for (int i = 0; i < 4; i++) motech_vfs_destroy(fresh[i]);
+}
+
 static void test_refusals(MoTechVfs *vfs, const char *root) {
     char why[256] = "", text[sizeof k_spawns];
     LevelSpawns spawns;
@@ -267,6 +327,8 @@ int main(void) {
     test_broken(vfs);
     test_carried(vfs);
     test_refusals(vfs, root);
+    test_capture(vfs, root);
+    test_flag_mode(root);
     motech_vfs_destroy(vfs);
     return failures != 0;
 }

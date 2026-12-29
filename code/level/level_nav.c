@@ -774,6 +774,22 @@ static int add_items(Graph *g, const Com_Json *items) {
 }
 
 /**
+ * Adds the flag and the bases of spawns.json, which bots go for in Capture the Flag.
+ * @param g The graph.
+ * @param doc The document, whose flag and bases LevelRoot_Spawns has checked.
+ * @return MOTECH_OK or a negative status.
+ */
+static int add_capture(Graph *g, const Com_Json *doc) {
+    const Com_Json *flag = Com_JsonMember(doc, "flag"), *bases = Com_JsonMember(doc, "bases");
+    if (flag && add_row(g, "spawns.json", flag, MOTECH_NAV_ANY_AREA, POINT_ITEM | LEVEL_FLAG_PICKUP) < 0)
+        return MOTECH_ERR_FORMAT;
+    for (size_t i = 0; i < Com_JsonSize(bases); i++)
+        if (add_row(g, "spawns.json", Com_JsonAt(bases, i), MOTECH_NAV_ANY_AREA, POINT_ITEM | LEVEL_BASE_TYPE) < 0)
+            return MOTECH_ERR_FORMAT;
+    return MOTECH_OK;
+}
+
+/**
  * Tells whether an object holds only the named members.
  * @param object The object.
  * @param names The allowed names, null terminated.
@@ -836,7 +852,7 @@ static int add_waypoints(Graph *g) {
 }
 
 /**
- * Adds the items, then the waypoints, then the starts.
+ * Adds the items, the flag and the bases, then the waypoints, then the starts.
  * @param g The graph.
  * @return MOTECH_OK or a negative status.
  */
@@ -846,6 +862,8 @@ static int add_places(Graph *g) {
     if (status != MOTECH_OK)
         return status;
     status = add_items(g, Com_JsonMember(doc, "items"));
+    if (status == MOTECH_OK)
+        status = add_capture(g, doc);
     if (status == MOTECH_OK)
         status = add_waypoints(g);
     const Com_Json *starts = Com_JsonMember(doc, "starts");

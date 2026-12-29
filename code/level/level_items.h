@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/** @module The one rule from a pack item to a base item. The actor builder and the nav builder share it. */
+/** @module The base things that the rows of spawns.json become. The actor builder and the nav builder share them. */
 #ifndef LEVEL_ITEMS_H
 #define LEVEL_ITEMS_H
 
@@ -10,6 +10,18 @@ typedef enum LevelPickupKind { LEVEL_PICKUP_HEALTH, LEVEL_PICKUP_AMMO, LEVEL_PIC
 
 /** The base actor definition of an item and the object id it hands out. */
 typedef struct LevelPickup { uint16_t definition, object; } LevelPickup;
+
+/** The flag and the first base of Capture the Flag, as the cartridge places them in the four levels it plays on. The other
+ * bases count on from the first one in object and type and share its definition. Bots know every base by the first type. */
+enum {
+    LEVEL_FLAG_OBJECT = 184,
+    LEVEL_FLAG_TYPE = 1603,
+    LEVEL_FLAG_DEFINITION = 122,
+    LEVEL_FLAG_PICKUP = 3031, /* the object id it hands out */
+    LEVEL_BASE_OBJECT = 148,
+    LEVEL_BASE_TYPE = 1619,
+    LEVEL_BASE_DEFINITION = 76
+};
 
 /**
  * Picks the base item of one pack item.

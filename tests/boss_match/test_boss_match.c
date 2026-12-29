@@ -231,7 +231,9 @@ static void hero_swap(void) {
     Test_Check(first == &s_players[0] && second == &s_players[2] && second->next == nullptr, "player 2 stays out of the pan");
     s_players[0].actor.position0 = (CVector3){900.0f, 900.0f, 900.0f};
     s_players[0].movementSpeed = 5.0f;
+    s_players[0].eyeLag = 40.0f;
     BossMatch_IntroFrame();
+    Test_Check(first->eyeLag == 0.0f, "a jump leaves no lag of the eye, which would lift the body");
     Test_Check(Fighter_Number(first->record) == HERO_PACK_CHARACTER && first->actor.position0.x == 0.0f &&
                    first->actor.position0.y == 0.0f && first->actor.position0.z == 200.0f && first->actor.yaw == 0.0f &&
                    first->movementSpeed == 0.0f,

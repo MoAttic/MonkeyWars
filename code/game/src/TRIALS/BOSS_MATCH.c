@@ -21,6 +21,7 @@
 #include "COMMON/WORLD.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "PORT/PLAYER_EYE.H"
 #include "SYSTEM/LIST.H"
 #include "assets/pack_cast.h"
 #include "motech/status.h"
@@ -145,6 +146,7 @@ static void hold(SharedPlayer *player, const BossPlace *place, bool cut) {
     player->movementSpeed = player->sideSpeed = player->verticalSpeed = player->lastVerticalSpeed = 0.0f;
     player->velocity = (CVector3){0.0f, 0.0f, 0.0f};
     if (cut) {
+        Player_EyeReset(player);
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)player);
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&player->weapon);
     }

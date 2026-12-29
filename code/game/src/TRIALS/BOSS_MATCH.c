@@ -68,11 +68,18 @@ static struct {
     BossFight fight;
 } s_boss;
 
+/**
+ * Gives the record of the seat of the boss.
+ * @return The record.
+ */
 static Shared_PlayerSettingsRecord *boss_record(void) {
     return &g_gameSettings.playerSettings[s_boss.seat];
 }
 
-/** Tells whether the match that is set up is the one of the boss. Another match seats others or takes another arena. */
+/**
+ * Tells whether the match that is set up is the one of the boss. Another match seats others or takes another arena.
+ * @return True when it is.
+ */
 static bool live(void) {
     if (s_boss.spec == nullptr || g_selectedLevelId != s_boss.level) {
         return false;
@@ -81,16 +88,28 @@ static bool live(void) {
     return record->enabled == 1 && record->locked != 0 && Fighter_Number(record) == s_boss.body;
 }
 
-/** Tells whether the fight of a round runs. */
+/**
+ * Tells whether the fight of a round runs.
+ * @return True when it does.
+ */
 static bool fighting(void) {
     return s_boss.opened && g_gameSession.mode == MATCH_MODE && live();
 }
 
+/**
+ * Tells whether a player is the boss.
+ * @param player The player.
+ * @return True for the boss.
+ */
 static bool is_boss(const SharedPlayer *player) {
     return player != nullptr && player->record == boss_record();
 }
 
-/** Gives the boss behind an actor, or nullptr for any other actor. The gun it holds is no part of it. */
+/**
+ * Gives the boss behind an actor, or nullptr for any other actor. The gun it holds is no part of it.
+ * @param actor The actor.
+ * @return The boss, or null.
+ */
 static const SharedPlayer *boss_of(const LevelActor *actor) {
     if (!fighting() || actor->kind != KIND_ACTOR || ((u32)actor->flags & PLAYER_ACTOR) == 0) {
         return nullptr;
@@ -99,7 +118,11 @@ static const SharedPlayer *boss_of(const LevelActor *actor) {
     return is_boss(player) && actor == &player->actor ? player : nullptr;
 }
 
-/** Finds an active player by the seat of its record. */
+/**
+ * Finds an active player by the seat of its record.
+ * @param record The record of its seat.
+ * @return The player, or null.
+ */
 static SharedPlayer *player_of(const Shared_PlayerSettingsRecord *record) {
     for (SharedPlayer *player = g_gameSession.menu[0].m_ActiveList.head; player != nullptr; player = player->next) {
         if (player->record == record) {
@@ -109,7 +132,12 @@ static SharedPlayer *player_of(const Shared_PlayerSettingsRecord *record) {
     return nullptr;
 }
 
-/** Puts a body on a place with no speed of its own. */
+/**
+ * Puts a body on a place with no speed of its own.
+ * @param player The player.
+ * @param place The place.
+ * @param cut True for a jump, which the pictures between two frames do not blend.
+ */
 static void hold(SharedPlayer *player, const BossPlace *place, bool cut) {
     CVector3 at = {place->position[0], place->position[1], place->position[2]};
     (void)Playerai_SetPositionAndFloor(player, &at);
@@ -122,7 +150,11 @@ static void hold(SharedPlayer *player, const BossPlace *place, bool cut) {
     }
 }
 
-/** Gives the effect a weapon fires from the hands of a bot, or 0 for a weapon that fires none. */
+/**
+ * Gives the effect a weapon fires from the hands of a bot, or 0 for a weapon that fires none.
+ * @param weapon The weapon id.
+ * @return The effect, or 0.
+ */
 static s32 shot_effect(int weapon) {
     const s16 *mode = g_weaponInfoByType[weapon]->classes.computerClasses[0]; /* ammunition, tag, effect */
     return mode != nullptr ? mode[2] : 0;
@@ -130,6 +162,11 @@ static s32 shot_effect(int weapon) {
 
 /* ---- the launch ---- */
 
+/**
+ * Prepares a fight. TRIALS/BOSS_MATCH.H says more.
+ * @param setup What the fight starts with.
+ * @return MOTECH_OK or the refusal.
+ */
 int BossMatch_Begin(const BossMatchSetup *setup) {
     BossMatch_End();
     const BossSpec *spec = BossCatalog_Find(setup->name);
@@ -164,6 +201,9 @@ int BossMatch_Begin(const BossMatchSetup *setup) {
     return MOTECH_OK;
 }
 
+/**
+ * Ends the fight and forgets the boss.
+ */
 void BossMatch_End(void) {
     s_boss.spec = nullptr;
     s_boss.opened = false;
@@ -171,19 +211,34 @@ void BossMatch_End(void) {
 
 /* ---- the intro ---- */
 
-/** Tells whether the boss of this match has a pan of its own. A mini-boss without one waits in its arena. */
+/**
+ * Tells whether the boss of this match has a pan of its own. A mini-boss without one waits in its arena.
+ * @return True when it has.
+ */
 static bool has_intro(void) {
     return live() && s_boss.spec->tour != nullptr;
 }
 
+/**
+ * Gives the pan of the boss.
+ * @return The pan, or null.
+ */
 const LevelTour *BossMatch_Tour(void) {
     return live() ? s_boss.spec->tour : nullptr;
 }
 
+/**
+ * Gives the number of players the intro loads.
+ * @return Their count.
+ */
 s32 BossMatch_IntroSeats(void) {
     return has_intro() ? s_boss.seat + 1 : 1;
 }
 
+/**
+ * Leaves player 1 and the boss in the intro.
+ * @param session The session in the intro.
+ */
 void BossMatch_IntroCast(GameSession *session) {
     if (!has_intro()) {
         return;
@@ -203,11 +258,19 @@ void BossMatch_IntroCast(GameSession *session) {
                  Fighter_Label(&g_gameSettings.playerSettings[0]));
 }
 
+/**
+ * Tells whether the pan of a boss plays.
+ * @return True while it plays.
+ */
 bool BossMatch_ShowsIntro(void) {
     return g_gameSession.mode == INTRO_MODE && has_intro();
 }
 
-/** Stands a body on its mark and moves its idle animation on. No other code moves a player in an intro. */
+/**
+ * Stands a body on its mark and moves its idle animation on. No other code moves a player in an intro.
+ * @param player The player.
+ * @param mark Its mark.
+ */
 static void stand(SharedPlayer *player, const BossPlace *mark) {
     LevelActor *body = &player->actor;
     if (!s_boss.placed && Gobjinst_RequestAnimationKind(body, player->animationId, 0) == 0) {
@@ -217,6 +280,9 @@ static void stand(SharedPlayer *player, const BossPlace *mark) {
     hold(player, mark, !s_boss.placed);
 }
 
+/**
+ * Holds both bodies on their marks.
+ */
 void BossMatch_IntroFrame(void) {
     if (!has_intro() || g_world.frozen != 0) {
         return;
@@ -234,6 +300,9 @@ void BossMatch_IntroFrame(void) {
 
 /* ---- the round ---- */
 
+/**
+ * Opens the fight as a round starts.
+ */
 void BossMatch_RoundStart(void) {
     s_boss.opened = false;
     if (!live()) {
@@ -262,7 +331,11 @@ void BossMatch_RoundStart(void) {
                  s_boss.spec->phase[0].id);
 }
 
-/** Collects what the fight sees. */
+/**
+ * Collects what the fight sees.
+ * @param boss The boss.
+ * @param sight Receives what the fight sees.
+ */
 static void look(const SharedPlayer *boss, BossSight *sight) {
     *sight = (BossSight){.health = (f32)boss->health / POINT,
                          .at = {{boss->actor.position0.x, boss->actor.position0.y, boss->actor.position0.z}, boss->actor.yaw}};
@@ -279,7 +352,10 @@ static void look(const SharedPlayer *boss, BossSight *sight) {
     }
 }
 
-/** Shows a blast that hurts nobody by itself. It has no owner, so no fighter carries it. */
+/**
+ * Shows a blast that hurts nobody by itself. It has no owner, so no fighter carries it.
+ * @param at Its middle.
+ */
 static void show_blast(const float at[3]) {
     static LevelActor place;
     f32 up[3] = {0.0f, 1.0f, 0.0f};
@@ -289,7 +365,11 @@ static void show_blast(const float at[3]) {
                                     Graphu64_BuildDirectionQuaternion(up), place.position0, 0, -1, 0);
 }
 
-/** Hurts every enemy around a place, less the farther out it stands. */
+/**
+ * Hurts every enemy around a place, less the farther out it stands.
+ * @param boss The boss.
+ * @param event What the fight asked for.
+ */
 static void do_burst(SharedPlayer *boss, const BossEvent *event) {
     show_blast(event->at);
     SharedPlayer *next = nullptr;
@@ -313,7 +393,11 @@ static void do_burst(SharedPlayer *boss, const BossEvent *event) {
     }
 }
 
-/** Fires a weapon of the game from the body of the boss. */
+/**
+ * Fires a weapon of the game from the body of the boss.
+ * @param boss The boss.
+ * @param event What the fight asked for.
+ */
 static void do_shot(SharedPlayer *boss, const BossEvent *event) {
     f32 way[3] = {event->way[0], event->way[1], event->way[2]};
     const CVector3 still = {0.0f, 0.0f, 0.0f};
@@ -324,7 +408,11 @@ static void do_shot(SharedPlayer *boss, const BossEvent *event) {
                                     Graphu64_BuildDirectionQuaternion(way), from, &aim, -1, 1);
 }
 
-/** Carries out what a step of the fight asked for. @return True when the boss jumped. */
+/**
+ * Carries out what a step of the fight asked for.
+ * @param boss The boss.
+ * @return True when the boss jumped.
+ */
 static bool carry_out(SharedPlayer *boss) {
     const BossFight *fight = &s_boss.fight;
     const BossSpec *spec = s_boss.spec;
@@ -367,7 +455,10 @@ static bool carry_out(SharedPlayer *boss) {
     return jumped;
 }
 
-/** Counts the falls of the players. @return True once they lose the match. */
+/**
+ * Counts the falls of the players.
+ * @return True once they lose the match.
+ */
 static bool count_falls(void) {
     for (SharedPlayer *player = g_gameSession.menu[0].m_ActiveList.head; player != nullptr; player = player->next) {
         const u32 bit = 1U << (u32)(player->record - g_gameSettings.playerSettings);
@@ -382,6 +473,11 @@ static bool count_falls(void) {
 }
 static_assert(COM_SEAT_MAX <= 32, "each seat has a bit");
 
+/**
+ * Runs the fight for one frame.
+ * @param world The players of the match.
+ * @return True when the players just lost.
+ */
 bool BossMatch_Frame(CPlayerPool *world) {
     const bool frozen = g_gameSession.simFrozen != 0 || g_world.frozen != 0;
     /* The end of a round sets elapsed. The results then clear it and set state. */
@@ -420,6 +516,11 @@ bool BossMatch_Frame(CPlayerPool *world) {
     return true;
 }
 
+/**
+ * Tells whether a bot may not act now.
+ * @param player The player.
+ * @return True when it may not.
+ */
 bool BossMatch_HoldsInput(const SharedPlayer *player) {
     if (g_gameSession.mode == INTRO_MODE) {
         return live();
@@ -429,14 +530,30 @@ bool BossMatch_HoldsInput(const SharedPlayer *player) {
 
 /* ---- the body ---- */
 
+/**
+ * Gives the most health of the boss.
+ * @param player The player.
+ * @return It in 256ths of a point, or 0 for anyone else.
+ */
 s32 BossMatch_MaxHealth(const SharedPlayer *player) {
     return live() && is_boss(player) ? (s32)(s_boss.spec->health * POINT) : 0;
 }
 
+/**
+ * Gives the title of the boss.
+ * @param player The player.
+ * @return The title, or null for anyone else.
+ */
 const char *BossMatch_Title(const SharedPlayer *player) {
     return live() && is_boss(player) ? s_boss.spec->title : nullptr;
 }
 
+/**
+ * Gives the boxes a shot meets.
+ * @param actor The actor.
+ * @param out Receives the boxes.
+ * @return Their count, or 0 for anyone else.
+ */
 int BossMatch_Boxes(const LevelActor *actor, Box out[BOSS_MATCH_BOXES]) {
     static_assert(BOSS_MATCH_BOXES == BOSS_WEAK_MOST + 1, "the hull and every weak point");
     if (boss_of(actor) == nullptr) {
@@ -459,6 +576,10 @@ int BossMatch_Boxes(const LevelActor *actor, Box out[BOSS_MATCH_BOXES]) {
     return count;
 }
 
+/**
+ * Puts the box around all parts into the bounds of a boss.
+ * @param actor The actor.
+ */
 void BossMatch_Bounds(LevelActor *actor) {
     Box box[BOSS_MATCH_BOXES];
     const int count = BossMatch_Boxes(actor, box);
@@ -477,6 +598,13 @@ void BossMatch_Bounds(LevelActor *actor) {
     actor->bounds = all;
 }
 
+/**
+ * Notes where a hit met the boss.
+ * @param victim Who is hit.
+ * @param source The shot or the fighter that hits.
+ * @param place Where.
+ * @return True for a boss.
+ */
 bool BossMatch_NoteHit(const LevelActor *victim, const LevelActor *source, CVector3 place) {
     if (boss_of(victim) == nullptr) {
         return false;
@@ -494,6 +622,13 @@ bool BossMatch_NoteHit(const LevelActor *victim, const LevelActor *source, CVect
     return true;
 }
 
+/**
+ * Scales damage to a boss.
+ * @param player The player.
+ * @param amount The damage in 256ths of a point.
+ * @param kind The kind of death.
+ * @return The damage that counts.
+ */
 s32 BossMatch_Damage(const SharedPlayer *player, s32 amount, s32 kind) {
     if (!fighting() || !is_boss(player)) {
         return amount;

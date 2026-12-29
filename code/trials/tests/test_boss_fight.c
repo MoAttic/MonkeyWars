@@ -28,7 +28,12 @@ typedef struct Arena {
     BossSight sight;
 } Arena;
 
-/** Opens a boss against one enemy 8 metres in front of it, whose middle is 1 metre above its feet. */
+/**
+ * Opens a boss against one enemy 8 metres in front of it, whose middle is 1 metre above its feet.
+ * @param arena Receives the fight.
+ * @param name The name of the boss.
+ * @param text Its file.
+ */
 static void open_arena(Arena *arena, const char *name, const char *text) {
     char why[256] = "";
     memset(arena, 0, sizeof *arena);
@@ -41,12 +46,22 @@ static void open_arena(Arena *arena, const char *name, const char *text) {
     arena->sight.enemy[0][1] = 92.0f;
 }
 
-/** Tells whether two points are one. */
+/**
+ * Tells whether two points are one.
+ * @param a One point.
+ * @param b The other.
+ * @return True when they are.
+ */
 static bool same(const float a[3], const float b[3]) {
     return a[0] == b[0] && a[1] == b[1] && a[2] == b[2];
 }
 
-/** Counts the events of a kind in the last step. */
+/**
+ * Counts the events of a kind in the last step.
+ * @param arena The fight.
+ * @param kind The kind of event.
+ * @return Their count.
+ */
 static int told(const Arena *arena, BossEventKind kind) {
     int count = 0;
     for (int i = 0; i < arena->fight.events; i++) {
@@ -55,7 +70,13 @@ static int told(const Arena *arena, BossEventKind kind) {
     return count;
 }
 
-/** Runs the fight and counts the events of a kind on the way. */
+/**
+ * Runs the fight and counts the events of a kind on the way.
+ * @param arena The fight.
+ * @param seconds How long.
+ * @param kind The kind of event.
+ * @return Their count.
+ */
 static int run(Arena *arena, float seconds, BossEventKind kind) {
     const long ticks = lroundf(seconds / TICK);
     int count = 0;
@@ -66,7 +87,12 @@ static int run(Arena *arena, float seconds, BossEventKind kind) {
     return count;
 }
 
-/** Hurts the boss through the fight, as the game does. */
+/**
+ * Hurts the boss through the fight, as the game does.
+ * @param arena The fight.
+ * @param weak The weak point, or BOSS_NOWHERE.
+ * @param damage The points.
+ */
 static void hurt(Arena *arena, int weak, float damage) {
     arena->sight.health -= BossFight_Hit(&arena->fight, weak, damage);
 }

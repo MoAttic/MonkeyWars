@@ -188,7 +188,8 @@ static bool trace_boss(ActorMotion *ray, LevelActor *actor, CVector3 *origin) {
 /** Tells whether the parts of an actor are taken half as large again for this ray. */
 static bool widens(const ActorMotion *ray, const LevelActor *actor) {
     const s32 kind = *((const s32 *)(actor->definition));
-    return (ray->motionSettings->dwFlags & 0x20000u) != 0 && (kind == 1 || kind == 4);
+    const bool body = kind == 1 || kind == 4;
+    return body && (ray->motionSettings->dwFlags & 0x20000u) != 0;
 }
 
 void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CVector3 *origin) {

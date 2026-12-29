@@ -14,6 +14,12 @@ static constexpr float PHASE_REST = 1.0f;
 
 static_assert(BOSS_WEAK_MOST <= 32 && BOSS_ATTACKS_MOST <= 32, "a set of them is one bit each of 32");
 
+/**
+ * Tells whether a set holds an entry.
+ * @param set The set, one bit for each entry.
+ * @param bit The entry.
+ * @return True when it does.
+ */
 static bool in(uint32_t set, int bit) { return (set >> (unsigned)bit & 1u) != 0; }
 
 static const BossPhase *phase_of(const BossFight *fight) { return &fight->spec->phase[fight->phase]; }
@@ -24,7 +30,13 @@ static float distance(const float a[3], const float b[3]) {
     return sqrtf((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 }
 
-/** Adds an event. Its caller fills what the kind uses. */
+/**
+ * Adds an event. Its caller fills what the kind uses.
+ * @param fight The fight.
+ * @param kind What happens.
+ * @param number The phase, weak point or attack.
+ * @return The event, to fill.
+ */
 static BossEvent *tell(BossFight *fight, BossEventKind kind, int number) {
     /* The limit is above what one step can tell. A step that met it would lose the last events and nothing else. */
     BossEvent *event = &fight->event[fight->events < BOSS_EVENTS_MOST ? fight->events++ : BOSS_EVENTS_MOST - 1];
@@ -32,6 +44,14 @@ static BossEvent *tell(BossFight *fight, BossEventKind kind, int number) {
     return event;
 }
 
+/**
+ * Asks for a burst around a place.
+ * @param fight The fight.
+ * @param number The attack, or BOSS_NOWHERE for a landing.
+ * @param at Its middle.
+ * @param radius Its radius.
+ * @param damage The points at its middle.
+ */
 static void burst(BossFight *fight, int number, const float at[3], float radius, float damage) {
     BossEvent *event = tell(fight, BOSS_EVENT_BURST, number);
     copy(event->at, at);
@@ -39,12 +59,23 @@ static void burst(BossFight *fight, int number, const float at[3], float radius,
     event->damage = damage;
 }
 
-/** Draws a number from 0 to count - 1. */
+/**
+ * Draws a number from 0 to count - 1.
+ * @param fight The fight.
+ * @param count The number of choices.
+ * @return The choice, from 0.
+ */
 static int draw(BossFight *fight, int count) {
     uint32_t out = 0;
     return count > 0 && motech_rng_range_u32(&fight->random, 0, (uint32_t)count, &out) == MOTECH_OK ? (int)out : 0;
 }
 
+/**
+ * Turns a place on the body into one of the arena.
+ * @param fight The fight.
+ * @param local The place on the body.
+ * @param out Receives the place in the arena.
+ */
 void BossFight_Place(const BossFight *fight, const float local[3], float out[3]) {
     const float s = sinf(fight->at.yaw), c = cosf(fight->at.yaw);
     out[0] = fight->at.position[0] + c * local[0] - s * local[2];
@@ -52,7 +83,12 @@ void BossFight_Place(const BossFight *fight, const float local[3], float out[3])
     out[2] = fight->at.position[2] - s * local[0] - c * local[2];
 }
 
-/** Finds the nearest enemy, or BOSS_NOWHERE. */
+/**
+ * Finds the nearest enemy, or BOSS_NOWHERE.
+ * @param fight The fight.
+ * @param sight What the fight sees.
+ * @return Its place in the sight, or BOSS_NOWHERE.
+ */
 static int nearest(const BossFight *fight, const BossSight *sight) {
     int best = BOSS_NOWHERE;
     float least = INFINITY;
@@ -66,7 +102,12 @@ static int nearest(const BossFight *fight, const BossSight *sight) {
     return best;
 }
 
-/** Turns the way to look by at most a step, the short way round. */
+/**
+ * Turns the way to look by at most a step, the short way round.
+ * @param fight The fight.
+ * @param target The place aimed at.
+ * @param most The greatest turn in radians.
+ */
 static void turn_to(BossFight *fight, const float target[3], float most) {
     const float x = target[0] - fight->at.position[0], z = target[2] - fight->at.position[2];
     if (x * x + z * z < SMALLEST)
@@ -77,6 +118,11 @@ static void turn_to(BossFight *fight, const float target[3], float most) {
 
 /* ---- phases and stuns ---- */
 
+/**
+ * Begins a phase.
+ * @param fight The fight.
+ * @param phase The phase.
+ */
 static void enter_phase(BossFight *fight, int phase) {
     fight->phase = phase;
     fight->stage = BOSS_REST;
@@ -87,6 +133,12 @@ static void enter_phase(BossFight *fight, int phase) {
     (void)tell(fight, BOSS_EVENT_PHASE, phase);
 }
 
+/**
+ * Tells whether the phase that runs is over.
+ * @param fight The fight.
+ * @param health The points the boss has.
+ * @return True when it is.
+ */
 static bool phase_over(const BossFight *fight, float health) {
     const BossPhase *phase = phase_of(fight);
     if (fight->phase == fight->spec->phase_count - 1)
@@ -96,7 +148,11 @@ static bool phase_over(const BossFight *fight, float health) {
     return health <= phase->until_health * fight->spec->health;
 }
 
-/** Runs the stun down. At its end the weak points that mend are whole again. */
+/**
+ * Runs the stun down. At its end the weak points that mend are whole again.
+ * @param fight The fight.
+ * @param seconds The time of the step.
+ */
 static void step_stun(BossFight *fight, float seconds) {
     fight->stun -= seconds;
     if (fight->stun > 0.0f)
@@ -115,7 +171,12 @@ static void step_stun(BossFight *fight, float seconds) {
 
 /* ---- moves ---- */
 
-/** Moves toward a mark and takes the next one from there, for all the way that the time allows. */
+/**
+ * Moves toward a mark and takes the next one from there, for all the way that the time allows.
+ * @param fight The fight.
+ * @param move How the boss moves.
+ * @param seconds The time of the step.
+ */
 static void step_path(BossFight *fight, const BossMove *move, float seconds) {
     float way = move->speed * seconds;
     for (int i = 0; i <= move->marks && way > 0.0f; ++i) {
@@ -132,6 +193,12 @@ static void step_path(BossFight *fight, const BossMove *move, float seconds) {
     }
 }
 
+/**
+ * Puts the boss on another mark when its time has come.
+ * @param fight The fight.
+ * @param move How the boss moves.
+ * @param seconds The time of the step.
+ */
 static void step_teleport(BossFight *fight, const BossMove *move, float seconds) {
     fight->move_clock -= seconds;
     if (fight->move_clock > 0.0f)
@@ -143,7 +210,13 @@ static void step_teleport(BossFight *fight, const BossMove *move, float seconds)
     copy(tell(fight, BOSS_EVENT_JUMP, fight->mark)->at, fight->at.position);
 }
 
-/** Leaps to where the nearest enemy stood at the start of the leap, over an arc, and strikes the ground there. */
+/**
+ * Leaps to where the nearest enemy stood at the start of the leap, over an arc, and strikes the ground there.
+ * @param fight The fight.
+ * @param sight What the fight sees.
+ * @param move How the boss moves.
+ * @param seconds The time of the step.
+ */
 static void step_leap(BossFight *fight, const BossSight *sight, const BossMove *move, float seconds) {
     if (!fight->leaping) {
         fight->move_clock -= seconds;
@@ -169,6 +242,12 @@ static void step_leap(BossFight *fight, const BossSight *sight, const BossMove *
     burst(fight, BOSS_NOWHERE, fight->at.position, move->radius, move->damage);
 }
 
+/**
+ * Moves the boss as its phase says.
+ * @param fight The fight.
+ * @param sight What the fight sees.
+ * @param seconds The time of the step.
+ */
 static void step_move(BossFight *fight, const BossSight *sight, float seconds) {
     const BossMove *move = &phase_of(fight)->move;
     if (move->kind == BOSS_HUNT)
@@ -186,7 +265,11 @@ static void step_move(BossFight *fight, const BossSight *sight, float seconds) {
 
 /* ---- attacks ---- */
 
-/** Picks an attack of the phase, another than the last one when it has two or more. */
+/**
+ * Picks an attack of the phase, another than the last one when it has two or more.
+ * @param fight The fight.
+ * @return The attack, or BOSS_NOWHERE.
+ */
 static int pick_attack(BossFight *fight) {
     const uint32_t set = phase_of(fight)->attacks;
     int choice[BOSS_ATTACKS_MOST];
@@ -199,7 +282,12 @@ static int pick_attack(BossFight *fight) {
     return count ? choice[draw(fight, count)] : BOSS_NOWHERE;
 }
 
-/** Fixes the way of a shot from the muzzle to an enemy. */
+/**
+ * Fixes the way of a shot from the muzzle to an enemy.
+ * @param fight The fight.
+ * @param attack The attack.
+ * @param target The place aimed at.
+ */
 static void aim_shot(BossFight *fight, const BossAttack *attack, const float target[3]) {
     float from[3];
     BossFight_Place(fight, attack->from, from);
@@ -208,7 +296,11 @@ static void aim_shot(BossFight *fight, const BossAttack *attack, const float tar
         fight->aim[i] = (target[i] - from[i]) / length;
 }
 
-/** Strikes once. The strikes of a shot fan out from one side of its spread to the other. */
+/**
+ * Strikes once. The strikes of a shot fan out from one side of its spread to the other.
+ * @param fight The fight.
+ * @param attack The attack.
+ */
 static void strike(BossFight *fight, const BossAttack *attack) {
     if (attack->kind == BOSS_BURST) {
         burst(fight, fight->attack, attack->on_target ? fight->aim : fight->at.position, attack->radius, attack->damage);
@@ -223,7 +315,12 @@ static void strike(BossFight *fight, const BossAttack *attack) {
     event->way[2] = c * fight->aim[2] - s * fight->aim[0];
 }
 
-/** Runs the attack through its rest, its warning and its strikes. Time left over from one goes to the next. */
+/**
+ * Runs the attack through its rest, its warning and its strikes. Time left over from one goes to the next.
+ * @param fight The fight.
+ * @param sight What the fight sees.
+ * @param seconds The time of the step.
+ */
 static void step_attack(BossFight *fight, const BossSight *sight, float seconds) {
     fight->clock -= seconds;
     while (fight->clock <= 0.0f) {
@@ -266,6 +363,12 @@ static void step_attack(BossFight *fight, const BossSight *sight, float seconds)
 
 /* ---- the fight ---- */
 
+/**
+ * Begins a fight. boss_fight.h says more.
+ * @param fight The fight.
+ * @param spec The boss.
+ * @param seed The seed of its draws.
+ */
 void BossFight_Start(BossFight *fight, const BossSpec *spec, uint64_t seed) {
     *fight = (BossFight){.spec = spec, .at = spec->start, .attack = BOSS_NOWHERE};
     motech_rng_seed(&fight->random, seed, motech_rng_key("monkeywars.boss"));
@@ -275,10 +378,20 @@ void BossFight_Start(BossFight *fight, const BossSpec *spec, uint64_t seed) {
     fight->events = 0; /* the start of the match tells of the first phase */
 }
 
+/**
+ * Tells whether the bot plays the body.
+ * @param fight The fight.
+ * @return True in a hunt.
+ */
 bool BossFight_Hunts(const BossFight *fight) {
     return fight->stun == 0.0f && phase_of(fight)->move.kind == BOSS_HUNT;
 }
 
+/**
+ * Tells whether the fight moves the body.
+ * @param fight The fight.
+ * @return True when it does.
+ */
 bool BossFight_Drives(const BossFight *fight) { return phase_of(fight)->move.kind != BOSS_HUNT; }
 
 void BossFight_Step(BossFight *fight, const BossSight *sight, float seconds) {
@@ -308,6 +421,13 @@ void BossFight_Step(BossFight *fight, const BossSight *sight, float seconds) {
         step_attack(fight, sight, seconds);
 }
 
+/**
+ * Finds the weak point a hit meets.
+ * @param fight The fight.
+ * @param place Its place in the order of the names.
+ * @param way The way of the hit.
+ * @return The weak point, or BOSS_NOWHERE.
+ */
 int BossFight_Aim(const BossFight *fight, const float place[3], const float way[3]) {
     static const float still[3] = {0};
     const float length = distance(way, still);
@@ -335,6 +455,13 @@ int BossFight_Aim(const BossFight *fight, const float place[3], const float way[
     return best;
 }
 
+/**
+ * Counts a hit.
+ * @param fight The fight.
+ * @param weak The weak point it met, or BOSS_NOWHERE.
+ * @param damage The points of the hit.
+ * @return The points that count.
+ */
 float BossFight_Hit(BossFight *fight, int weak, float damage) {
     if (weak == BOSS_NOWHERE)
         return damage * (fight->stun > 0.0f ? 1.0f : phase_of(fight)->body);

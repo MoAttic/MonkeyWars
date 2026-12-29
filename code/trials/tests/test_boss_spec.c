@@ -42,7 +42,10 @@ static BossSpec *whole(const char *name, const char *text) {
     return spec;
 }
 
-/** Places of the arena take 50 units a metre and places of the body 100. */
+/**
+ * Places of the arena take 50 units a metre and places of the body 100.
+ * @param spec The boss.
+ */
 static void names_and_places(const BossSpec *spec) {
     Test_Check(spec->rank == BOSS_STORY, "a story boss");
     Test_Check(strcmp(spec->pack, "fixture") == 0 && strcmp(spec->id, "warden") == 0 &&
@@ -55,7 +58,10 @@ static void names_and_places(const BossSpec *spec) {
     Test_Check(spec->tour != nullptr && near(LevelTour_Seconds(spec->tour), 5.0f), "the pan");
 }
 
-/** The left of a pack is the right of the game. */
+/**
+ * The left of a pack is the right of the game.
+ * @param spec The boss.
+ */
 static void parts_and_phases(const BossSpec *spec) {
     Test_Check(spec->weak_count == 2 && near(spec->weak[0].at[1], 160.0f) && near(spec->weak[0].health, 40.0f) &&
                    spec->weak[0].mends && spec->weak[1].health == 0.0f,
@@ -67,6 +73,10 @@ static void parts_and_phases(const BossSpec *spec) {
     Test_Check(burst->kind == BOSS_BURST && !burst->on_target && near(burst->radius, 250.0f), "the burst");
 }
 
+/**
+ * The phases of the warden.
+ * @param spec The boss.
+ */
 static void phases_read(const BossSpec *spec) {
     Test_Check(spec->phase_count == 2 && near(spec->phase[0].until_health, 0.5f) && spec->phase[0].weak == 1U &&
                    spec->phase[1].weak == 3U && spec->phase[1].attacks == 3U && spec->phase[1].move.kind == BOSS_LEAP &&
@@ -74,6 +84,9 @@ static void phases_read(const BossSpec *spec) {
                "the phases");
 }
 
+/**
+ * The three whole bosses read.
+ */
 static void whole_files_read(void) {
     BossSpec *spec = whole("fixture:warden", warden);
     names_and_places(spec);

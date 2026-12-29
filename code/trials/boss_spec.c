@@ -33,7 +33,13 @@ typedef struct Reader {
     bool bad;
 } Reader;
 
-/** Keeps the first fault: the object, the member and the reason. */
+/**
+ * Keeps the first fault: the object, the member and the reason.
+ * @param r The read in progress.
+ * @param where The place of the object.
+ * @param key The member.
+ * @param reason The reason.
+ */
 static void fault(Reader *r, const char *where, const char *key, const char *reason) {
     if (!r->bad)
         Com_Text(r->why, r->capacity, "%s%s%s: %s", where, key[0] && where[0] ? "." : "", key, reason);
@@ -42,6 +48,9 @@ static void fault(Reader *r, const char *where, const char *key, const char *rea
 
 /**
  * Checks that an object holds each required member, and no member that is neither required nor optional.
+ * @param r The read in progress.
+ * @param object The JSON object.
+ * @param where The place of the object, for a reason.
  * @param required The required members, separated by one space each.
  * @param optional The optional ones, the same way.
  */
@@ -67,7 +76,16 @@ static void members(Reader *r, const Com_Json *object, const char *where, const 
         fault(r, where, "", "it holds a member that does not belong here");
 }
 
-/** Reads a number from low to high. */
+/**
+ * Reads a number from low to high.
+ * @param r The read in progress.
+ * @param object The JSON object.
+ * @param where The place of the object, for a reason.
+ * @param key The member.
+ * @param low The least value.
+ * @param high The greatest value.
+ * @return The number, or 0 after a fault.
+ */
 static float number(Reader *r, const Com_Json *object, const char *where, const char *key, double low, double high) {
     const Com_Json *value = Com_JsonMember(object, key);
     const double read = Com_JsonIsNumber(value) ? Com_JsonGetNumber(value) : (double)NAN;
@@ -77,7 +95,16 @@ static float number(Reader *r, const Com_Json *object, const char *where, const 
     return 0.0f;
 }
 
-/** Reads a whole number from low to high. */
+/**
+ * Reads a whole number from low to high.
+ * @param r The read in progress.
+ * @param object The JSON object.
+ * @param where The place of the object, for a reason.
+ * @param key The member.
+ * @param low The least value.
+ * @param high The greatest value.
+ * @return The number, or 0 after a fault.
+ */
 static int whole(Reader *r, const Com_Json *object, const char *where, const char *key, int low, int high) {
     const Com_Json *value = Com_JsonMember(object, key);
     if (Com_JsonIsInteger(value) && Com_JsonGetNumber(value) >= low && Com_JsonGetNumber(value) <= high)
@@ -86,6 +113,14 @@ static int whole(Reader *r, const Com_Json *object, const char *where, const cha
     return 0;
 }
 
+/**
+ * Reads true or false.
+ * @param r The read in progress.
+ * @param object The JSON object.
+ * @param where The place of the object, for a reason.
+ * @param key The member.
+ * @return The value.
+ */
 static bool truth(Reader *r, const Com_Json *object, const char *where, const char *key) {
     const Com_Json *value = Com_JsonMember(object, key);
     if (!Com_JsonIsBool(value))
@@ -93,7 +128,15 @@ static bool truth(Reader *r, const Com_Json *object, const char *where, const ch
     return Com_JsonGetBool(value);
 }
 
-/** Copies a text of 1 to capacity - 1 bytes. */
+/**
+ * Copies a text of 1 to capacity - 1 bytes.
+ * @param r The read in progress.
+ * @param object The JSON object.
+ * @param where The place of the object, for a reason.
+ * @param key The member.
+ * @param out Receives the text.
+ * @param capacity Its size in bytes.
+ */
 static void text(Reader *r, const Com_Json *object, const char *where, const char *key, char *out, size_t capacity) {
     size_t length = 0;
     const char *value = Com_JsonGetString(Com_JsonMember(object, key), &length);
@@ -106,6 +149,11 @@ static void text(Reader *r, const Com_Json *object, const char *where, const cha
     memcpy(out, value, length + 1);
 }
 
+/**
+ * Tells whether a text is a valid id.
+ * @param id The text.
+ * @return True when it is.
+ */
 static bool id_valid(const char *id) { return motech_pack_name_valid(id) && id[0] != '_' && id[0] != '-'; }
 
 static void identity(Reader *r, const Com_Json *object, const char *where, char out[PACK_ID_BYTES]) {
@@ -114,7 +162,13 @@ static void identity(Reader *r, const Com_Json *object, const char *where, char 
         fault(r, where, "id", "it is no valid id");
 }
 
-/** Splits "<pack>:<entry>" and checks both ids. */
+/**
+ * Splits "<pack>:<entry>" and checks both ids.
+ * @param name The name.
+ * @param pack Receives the id of the pack.
+ * @param id Receives the id of the entry.
+ * @return True for a name of two valid ids.
+ */
 static bool split(const char *name, char pack[PACK_ID_BYTES], char id[PACK_ID_BYTES]) {
     const char *colon = strchr(name, ':');
     if (!colon || !Com_Format(pack, PACK_ID_BYTES, "%.*s", (int)(colon - name), name))
@@ -122,7 +176,13 @@ static bool split(const char *name, char pack[PACK_ID_BYTES], char id[PACK_ID_BY
     return Com_Format(id, PACK_ID_BYTES, "%s", colon + 1) && id_valid(pack) && id_valid(id);
 }
 
-/** Reads the name of an entry of a pack. */
+/**
+ * Reads the name of an entry of a pack.
+ * @param r The read in progress.
+ * @param object The JSON object.
+ * @param key The member.
+ * @param out Receives the name.
+ */
 static void entry(Reader *r, const Com_Json *object, const char *key, char out[PACK_NAME_BYTES]) {
     char pack[PACK_ID_BYTES], id[PACK_ID_BYTES];
     text(r, object, "", key, out, PACK_NAME_BYTES);
@@ -130,7 +190,16 @@ static void entry(Reader *r, const Com_Json *object, const char *key, char out[P
         fault(r, "", key, "it is no <pack>:<id>");
 }
 
-/** Reads three numbers as units. */
+/**
+ * Reads three numbers as units.
+ * @param r The read in progress.
+ * @param value The JSON value.
+ * @param where The place of the object, for a reason.
+ * @param key The member.
+ * @param most The greatest size of a number.
+ * @param units The units of a metre.
+ * @param out Receives the point.
+ */
 static void point(Reader *r, const Com_Json *value, const char *where, const char *key, double most, double units,
                   float out[3]) {
     if (Com_JsonIsArray(value) && Com_JsonSize(value) == 3) {
@@ -147,6 +216,13 @@ static void point(Reader *r, const Com_Json *value, const char *where, const cha
     fault(r, where, key, "it is no point of three numbers in range");
 }
 
+/**
+ * Reads a place on the floor plan of the arena.
+ * @param r The read in progress.
+ * @param object The JSON object.
+ * @param where The place of the object, for a reason.
+ * @return The place in units.
+ */
 static BossPlace place(Reader *r, const Com_Json *object, const char *where) {
     BossPlace out = {0};
     members(r, object, where, "position yaw", "");
@@ -155,7 +231,16 @@ static BossPlace place(Reader *r, const Com_Json *object, const char *where) {
     return out;
 }
 
-/** Gives the items of a list of 1 to most entries, and 0 with a fault for any other value. */
+/**
+ * Gives the items of a list of 1 to most entries, and 0 with a fault for any other value.
+ * @param r The read in progress.
+ * @param object The JSON object.
+ * @param where The place of the object, for a reason.
+ * @param key The member.
+ * @param least The least entries.
+ * @param most The most entries.
+ * @return The entries.
+ */
 static int list(Reader *r, const Com_Json *object, const char *where, const char *key, int least, int most) {
     const Com_Json *value = Com_JsonMember(object, key);
     const size_t count = Com_JsonSize(value);
@@ -165,6 +250,13 @@ static int list(Reader *r, const Com_Json *object, const char *where, const char
     return 0;
 }
 
+/**
+ * Reads a weak point.
+ * @param r The read in progress.
+ * @param object The JSON object.
+ * @param where The place of the object, for a reason.
+ * @return The weak point.
+ */
 static BossWeakPoint read_weak(Reader *r, const Com_Json *object, const char *where) {
     BossWeakPoint out = {0};
     members(r, object, where, "id at radius scale", "breaks");
@@ -185,6 +277,13 @@ static BossWeakPoint read_weak(Reader *r, const Com_Json *object, const char *wh
     return out;
 }
 
+/**
+ * Reads an attack.
+ * @param r The read in progress.
+ * @param object The JSON object.
+ * @param where The place of the object, for a reason.
+ * @return The attack.
+ */
 static BossAttack read_attack(Reader *r, const Com_Json *object, const char *where) {
     static const char shot[] = "id kind warn rest count gap weapon from spread";
     static const char burst[] = "id kind warn rest count gap at radius damage";
@@ -223,6 +322,13 @@ static BossAttack read_attack(Reader *r, const Com_Json *object, const char *whe
     return out;
 }
 
+/**
+ * Reads how the boss moves in a phase.
+ * @param r The read in progress.
+ * @param object The JSON object.
+ * @param where The place of the object, for a reason.
+ * @return The move.
+ */
 static BossMove read_move(Reader *r, const Com_Json *object, const char *where) {
     static const struct {
         const char *name, *members;
@@ -266,7 +372,13 @@ static BossMove read_move(Reader *r, const Com_Json *object, const char *where) 
     return out;
 }
 
-/** Finds an id among the weak points, or among the attacks. */
+/**
+ * Finds an id among the weak points, or among the attacks.
+ * @param spec The boss.
+ * @param attacks True for the attacks.
+ * @param id The id, or null.
+ * @return Its place, or -1.
+ */
 static int find(const BossSpec *spec, bool attacks, const char *id) {
     const int count = attacks ? spec->attack_count : spec->weak_count;
     for (int i = 0; id && i < count; ++i)
@@ -275,7 +387,17 @@ static int find(const BossSpec *spec, bool attacks, const char *id) {
     return -1;
 }
 
-/** Reads a list of ids, each named once, as one bit for each. */
+/**
+ * Reads a list of ids, each named once, as one bit for each.
+ * @param r The read in progress.
+ * @param spec The boss.
+ * @param object The JSON object.
+ * @param where The place of the object, for a reason.
+ * @param key The member.
+ * @param attacks True for ids of attacks.
+ * @param least The least ids.
+ * @return One bit for each entry named.
+ */
 static uint32_t mask(Reader *r, const BossSpec *spec, const Com_Json *object, const char *where, const char *key,
                      bool attacks, int least) {
     uint32_t out = 0;
@@ -291,7 +413,11 @@ static uint32_t mask(Reader *r, const BossSpec *spec, const Com_Json *object, co
     return out;
 }
 
-/** Tells whether a weak point is gone once it breaks. */
+/**
+ * Tells whether a weak point is gone once it breaks.
+ * @param weak The weak point.
+ * @return True when it is.
+ */
 static bool breaks_for_good(const BossWeakPoint *weak) { return weak->health != 0.0f && !weak->mends; }
 
 /** Tells whether a weak point of a set takes hits for as long as the fight lasts. */
@@ -302,7 +428,12 @@ static bool lasting(const BossSpec *spec, uint32_t weak) {
     return false;
 }
 
-/** Checks that every weak point of a set breaks for good, so a phase that waits for them ends. */
+/**
+ * Checks that every weak point of a set breaks for good, so a phase that waits for them ends.
+ * @param spec The boss.
+ * @param weak The set, one bit for each.
+ * @return True when all do.
+ */
 static bool all_break(const BossSpec *spec, uint32_t weak) {
     for (int i = 0; i < spec->weak_count; ++i)
         if ((weak >> (unsigned)i & 1u) != 0 && !breaks_for_good(&spec->weak[i]))
@@ -312,6 +443,12 @@ static bool all_break(const BossSpec *spec, uint32_t weak) {
 
 /**
  * Reads a phase. The last one has no until and ends with the boss. Any other says what ends it, and it has to be possible.
+ * @param r The read in progress.
+ * @param spec The boss.
+ * @param object The JSON object.
+ * @param where The place of the object, for a reason.
+ * @param last True for the last phase.
+ * @return The phase.
  */
 static BossPhase read_phase(Reader *r, const BossSpec *spec, const Com_Json *object, const char *where, bool last) {
     BossPhase out = {0};
@@ -338,6 +475,13 @@ static BossPhase read_phase(Reader *r, const BossSpec *spec, const Com_Json *obj
     return out;
 }
 
+/**
+ * Reads the pan and the marks of the hero and the boss.
+ * @param r The read in progress.
+ * @param object The JSON object.
+ * @param spec The boss.
+ * @param status Receives the status of a refusal.
+ */
 static void read_intro(Reader *r, const Com_Json *object, BossSpec *spec, int *status) {
     members(r, object, "intro", "tour hero boss", "");
     spec->hero = place(r, Com_JsonMember(object, "hero"), "intro.hero");
@@ -351,7 +495,11 @@ static void read_intro(Reader *r, const Com_Json *object, BossSpec *spec, int *s
         fault(r, "intro", "tour", "the pan of a boss ends, so it cannot loop");
 }
 
-/** Checks that no id stands twice in the weak points, the attacks or the phases. */
+/**
+ * Checks that no id stands twice in the weak points, the attacks or the phases.
+ * @param r The read in progress.
+ * @param spec The boss.
+ */
 static void check_twins(Reader *r, const BossSpec *spec) {
     bool twins = false;
     for (int i = 0; i < spec->weak_count; ++i)
@@ -365,7 +513,11 @@ static void check_twins(Reader *r, const BossSpec *spec) {
         fault(r, "", "", "two entries of one list share an id");
 }
 
-/** Checks that the phases ask for less and less health. */
+/**
+ * Checks that the phases ask for less and less health.
+ * @param r The read in progress.
+ * @param spec The boss.
+ */
 static void check_order(Reader *r, const BossSpec *spec) {
     float above = 1.0f;
     for (int i = 0; i < spec->phase_count; ++i) {
@@ -378,7 +530,12 @@ static void check_order(Reader *r, const BossSpec *spec) {
     }
 }
 
-/** Reads whether the boss is one of a story or a mini-boss. */
+/**
+ * Reads whether the boss is one of a story or a mini-boss.
+ * @param r The read in progress.
+ * @param doc The document.
+ * @return The rank.
+ */
 static BossRank read_rank(Reader *r, const Com_Json *doc) {
     char word[16];
     text(r, doc, "", "rank", word, sizeof word);
@@ -388,6 +545,13 @@ static BossRank read_rank(Reader *r, const Com_Json *doc) {
     return mini ? BOSS_MINI : BOSS_STORY;
 }
 
+/**
+ * Reads the whole document.
+ * @param r The read in progress.
+ * @param doc The document.
+ * @param spec The boss.
+ * @param status Receives the status of a refusal.
+ */
 static void read_boss(Reader *r, const Com_Json *doc, BossSpec *spec, int *status) {
     static const char all[] =
         "schema id rank title body arena health hull start weak_points attacks phases";
@@ -434,6 +598,16 @@ static void read_boss(Reader *r, const Com_Json *doc, BossSpec *spec, int *statu
         fault(r, "", "intro", "it is missing, and only a mini-boss goes without");
 }
 
+/**
+ * Reads the text of one boss. boss_spec.h says more.
+ * @param name The name, "<pack>:<boss>".
+ * @param source The text of the file.
+ * @param length Its bytes.
+ * @param out Receives the boss.
+ * @param why Receives the reason of a refusal.
+ * @param capacity The size of why.
+ * @return MOTECH_OK or the refusal.
+ */
 int BossSpec_Read(const char *name, const char *source, size_t length, BossSpec **out, char *why, size_t capacity) {
     *out = nullptr;
     BossSpec *spec = calloc(1, sizeof *spec);
@@ -462,6 +636,15 @@ int BossSpec_Read(const char *name, const char *source, size_t length, BossSpec 
     return MOTECH_OK;
 }
 
+/**
+ * Reads one boss from the packs. boss_spec.h says more.
+ * @param vfs The mounted VFS.
+ * @param name The name, "<pack>:<boss>".
+ * @param out Receives the boss.
+ * @param why Receives the reason of a refusal.
+ * @param capacity The size of why.
+ * @return MOTECH_OK or the refusal.
+ */
 int BossSpec_Load(MoTechVfs *vfs, const char *name, BossSpec **out, char *why, size_t capacity) {
     char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], path[PACK_NAME_BYTES + 24], reason[256] = "";
     *out = nullptr;
@@ -483,6 +666,10 @@ int BossSpec_Load(MoTechVfs *vfs, const char *name, BossSpec **out, char *why, s
     return status;
 }
 
+/**
+ * Releases a boss. Null does nothing.
+ * @param spec The boss.
+ */
 void BossSpec_Free(BossSpec *spec) {
     if (!spec)
         return;

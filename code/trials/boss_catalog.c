@@ -20,12 +20,21 @@ typedef struct Walk {
     const char *pack;
 } Walk;
 
-/** Says why a boss is left out. */
+/**
+ * Says why a boss is left out.
+ * @param pack The id of the pack.
+ * @param file The file.
+ * @param why The reason.
+ */
 static void leave_out(const char *pack, const char *file, const char *why) {
     (void)fprintf(stderr, "pack: %s leaves out the boss %s: %s\n", pack, file, why);
 }
 
-/** Names what a boss needs and no pack holds, or null. */
+/**
+ * Names what a boss needs and no pack holds, or null.
+ * @param spec The boss.
+ * @return What is missing, or null.
+ */
 static const char *lacks(const BossSpec *spec) {
     const Pack_Character *body = Pack_CastByNumber(Pack_CastFind(spec->body));
     if (!body || body->hidden)
@@ -35,7 +44,12 @@ static const char *lacks(const BossSpec *spec) {
     return arena && !arena->hidden ? nullptr : "no pack holds its arena";
 }
 
-/** Takes one file of a bosses folder. */
+/**
+ * Takes one file of a bosses folder.
+ * @param user The Walk.
+ * @param file The name of the file.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
 static int take_file(void *user, const char *file) {
     static const char suffix[] = ".json";
     const Walk *walk = user;
@@ -66,10 +80,21 @@ static int take_file(void *user, const char *file) {
     return MOTECH_OK;
 }
 
+/**
+ * Orders two bosses by their names.
+ * @param a One boss.
+ * @param b The other.
+ * @return The order, as strcmp gives it.
+ */
 static int by_name(const void *a, const void *b) {
     return strcmp((*(BossSpec *const *)a)->name, (*(BossSpec *const *)b)->name);
 }
 
+/**
+ * Reads the bosses of all packs.
+ * @param vfs The mounted VFS.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
 int BossCatalog_Open(MoTechVfs *vfs) {
     BossCatalog_Close();
     for (size_t i = 0; i < Pack_AdditiveCount(); ++i) {
@@ -88,6 +113,9 @@ int BossCatalog_Open(MoTechVfs *vfs) {
     return MOTECH_OK;
 }
 
+/**
+ * Drops every boss.
+ */
 void BossCatalog_Close(void) {
     for (size_t i = 0; i < s_count; ++i)
         BossSpec_Free(s_bosses[i]);
@@ -96,6 +124,11 @@ void BossCatalog_Close(void) {
     s_count = 0;
 }
 
+/**
+ * Gives a boss by its place.
+ * @param place Its place in the order of the names.
+ * @return The boss, or null past the last one.
+ */
 const BossSpec *BossCatalog_At(size_t place) { return place < s_count ? s_bosses[place] : nullptr; }
 
 const BossSpec *BossCatalog_Find(const char *name) {
@@ -105,16 +138,31 @@ const BossSpec *BossCatalog_Find(const char *name) {
     return nullptr;
 }
 
+/**
+ * Gives the level of the arena of a boss.
+ * @param name The name, "<pack>:<boss>".
+ * @return The level, or -1.
+ */
 int BossCatalog_Level(const char *name) {
     const BossSpec *spec = BossCatalog_Find(name);
     return spec ? Pack_ArenaFind(spec->arena) : -1;
 }
 
+/**
+ * Tells whether a boss is a mini-boss.
+ * @param name The name, "<pack>:<boss>".
+ * @return True for a mini-boss.
+ */
 bool BossCatalog_IsMini(const char *name) {
     const BossSpec *spec = BossCatalog_Find(name);
     return spec && spec->rank == BOSS_MINI;
 }
 
+/**
+ * Gives the character number of the body of a boss.
+ * @param name The name, "<pack>:<boss>".
+ * @return The number, or -1.
+ */
 int BossCatalog_Body(const char *name) {
     const BossSpec *spec = BossCatalog_Find(name);
     return spec ? Pack_CastFind(spec->body) : -1;

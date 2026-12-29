@@ -433,7 +433,7 @@ clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.
 clean.function-complexity code/game/src/ENGINE/TENGINE/TENGINE.c 7
 clean.function-complexity code/game/src/ENGINE/TEXTLOAD/TEXTLOAD_LOADTEXTUREFRAME.c 4
 clean.function-complexity code/game/src/ENGINE/UNICOL/INSTCOL/INSTCOL.c 16
-clean.function-complexity code/game/src/ENGINE/UNICOL/INSTCOL/INSTCOL_PROCESSENTITYCONTACTS.c 27
+clean.function-complexity code/game/src/ENGINE/UNICOL/INSTCOL/INSTCOL_PROCESSENTITYCONTACTS.c 25
 clean.function-complexity code/game/src/ENGINE/UNICOL/PLANE/PLANE.c 3
 clean.function-complexity code/game/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEGEOMETRY.c 8
 clean.function-complexity code/game/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEMESHTRIANGLE.c 11

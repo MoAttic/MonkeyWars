@@ -197,6 +197,10 @@ uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
     return cue + 1;
 }
 
+bool G_SoundVoicePlays(uint32_t voice, uint32_t cue) {
+    return voice != 0 && voice == cue + 1;
+}
+
 void G_SoundStop(uint32_t voice) {
     record(CALL_SOUND_STOP, nullptr, voice);
 }

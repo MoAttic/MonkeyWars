@@ -6,6 +6,8 @@
 #include "COMMON/INTEGERSTATE1250.H"
 #include "COMMON/ITEMRECAT20V1.H"
 extern void Playerai_StopPrimaryAttachedSound(void *);
+/** Moves both weapon loops of a player to its camera, or to its body when it has none. */
+extern void Playerai_MoveAttachedSounds(const SharedPlayer *player);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

@@ -106,6 +106,11 @@ int S_EventStop(uint32_t voice) {
     return 0;
 }
 
+int S_EventSet(uint32_t voice, const S_EventSource *source) {
+    (void)source;
+    return S_EventState(voice) ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+}
+
 int S_EventState(uint32_t voice) {
     return voice < VOICES && s_playing[voice];
 }

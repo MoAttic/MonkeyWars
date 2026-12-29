@@ -106,6 +106,7 @@ int S_EventStop(uint32_t voice) {
     (void)voice;
     return MOTECH_OK;
 }
+void Playerai_MoveAttachedSounds(const SharedPlayer *player) { (void)player; }
 uint32_t G_PackArenaTrack(int32_t level, uint32_t draw) {
     (void)level;
     (void)draw;

@@ -2,6 +2,7 @@
 /* A looping sound belongs to its owner by a voice handle, a number of the audio module and never an address. A steered
  * particle keeps its loop while the voice still plays it and starts it again when the voice ended or plays something else,
  * as the cartridge does. The real owners run over the real game side audio calls. Only the event player is a stand in. */
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -9,6 +10,7 @@
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/WORLD.H"
+#include "PORT/GAME_AUDIO.H"
 #include "audio/s_events.h"
 #include "test_check.h"
 
@@ -23,6 +25,7 @@ extern void Playerai_StartPrimaryAttachedSound(SharedPlayer *player, s32 cue);
 extern void Playerai_StopPrimaryAttachedSound(void *player);
 extern void Playerai_StartSecondaryAttachedSound(SharedPlayer *player, s32 cue);
 extern void Playerai_StopSecondaryAttachedSound(void *player);
+extern void Playerai_MoveAttachedSounds(const SharedPlayer *player);
 
 enum { RAZOR_CUE = 2220, TRACKER_CUE = 1840, OTHER_CUE = 3135, FIRST_VOICE = 15, VOICES = 64, RIDING = 0x10000 };
 
@@ -32,12 +35,13 @@ GameSession g_gameSession;
 /* The event player: numbered voices from FIRST_VOICE on, each with the cue it plays, 0 once it ended. */
 static uint32_t playing[VOICES];
 static uint32_t next_voice = FIRST_VOICE;
-static int plays;
+static int plays, stops, moves;
+static S_EventSource sources[VOICES]; /* where each voice plays */
 static bool silent;
 
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
-    (void)source;
     if (silent) return MOTECH_ERR_NOT_FOUND;
+    sources[next_voice] = *source;
     playing[next_voice] = cue;
     *voice = next_voice++;
     ++plays;
@@ -47,6 +51,13 @@ int S_EventState(uint32_t voice) { return voice < VOICES && playing[voice] != 0;
 int S_EventStop(uint32_t voice) {
     Test_Check(voice >= FIRST_VOICE && voice < next_voice, "only a voice that was started is stopped");
     playing[voice] = 0;
+    ++stops;
+    return MOTECH_OK;
+}
+int S_EventSet(uint32_t voice, const S_EventSource *source) {
+    if (!S_EventState(voice)) return MOTECH_ERR_NOT_FOUND;
+    sources[voice] = *source;
+    ++moves;
     return MOTECH_OK;
 }
 
@@ -154,9 +165,9 @@ static void owners(void) {
     static SharedPlayer player;
 
     turret.kind = 1;
+    Barrel_SetLoopingSound(&turret, &turret.behavior, TRACKER_CUE);
     Barrel_SetLoopingSound(&turret, &turret.behavior, OTHER_CUE);
-    Barrel_SetLoopingSound(&turret, &turret.behavior, OTHER_CUE);
-    Test_Check(playing[next_voice - 2] == 0 && (uintptr_t)turret.behavior.sound == next_voice - 1, "a new turret loop replaces the old one");
+    Test_Check(playing[next_voice - 2] == 0 && (uintptr_t)turret.behavior.sound == next_voice - 1, "another turret loop replaces the old one");
     const uint32_t held = next_voice - 1;
     g_gameSession.simFrozen = 1;
     Barrel_SetLoopingSound(&turret, &turret.behavior, OTHER_CUE);
@@ -176,9 +187,66 @@ static void owners(void) {
     Test_Check((uintptr_t)player.firstHandle == 0 && (uintptr_t)player.startupSoundNode == 0, "a stopped weapon loop leaves no voice");
 }
 
+/* A turret that turns asks for its loop on every step. The one voice goes on, and a loop that ended starts again. */
+static void turning_turret(void) {
+    static LevelActor turret;
+
+    turret.kind = 1;
+    plays = stops = 0;
+    for (int step = 0; step < 120; ++step)
+        Barrel_SetLoopingSound(&turret, &turret.behavior, OTHER_CUE);
+    const uint32_t loop = turret.behavior.sound;
+    Test_Check(plays == 1 && stops == 0 && playing[loop] == OTHER_CUE, "a turning turret starts its loop once");
+    playing[loop] = 0;
+    Barrel_SetLoopingSound(&turret, &turret.behavior, OTHER_CUE);
+    Test_Check(plays == 2 && turret.behavior.sound != loop && playing[turret.behavior.sound] == OTHER_CUE,
+               "a turret loop that ended starts again");
+    Barrel_StopActorLoopingSound(&turret, &turret.behavior);
+}
+
+/** Tells whether a voice plays at a place. */
+static bool plays_at(uint32_t voice, float x, float y, float z) {
+    const float *at = sources[voice].position;
+    return at[0] == x && at[1] == y && at[2] == z;
+}
+
+/* A placed voice follows its owner and keeps its gain. A flat voice, an ended one and no voice at all stay as they are. */
+static void moved(void) {
+    static SharedPlayer player;
+    static GameplayCamera view;
+    const CVector3 start = {1.0f, 2.0f, 3.0f}, end = {4.0f, 5.0f, 6.0f};
+
+    const uint32_t placed = G_SoundAtGain(OTHER_CUE, start, 7, 0.5f);
+    moves = 0;
+    G_SoundMove(placed, end);
+    Test_Check(moves == 1 && plays_at(placed, 4.0f, 5.0f, 6.0f) && sources[placed].gain == 0.5f, "a placed voice moves");
+    const uint32_t flat = G_SoundFlat(OTHER_CUE);
+    G_SoundMove(flat, end);
+    G_SoundMove(0, end);
+    G_SoundStop(placed);
+    G_SoundMove(placed, start);
+    Test_Check(moves == 1 && !sources[flat].spatial, "no other voice moves");
+    G_SoundStop(flat);
+
+    Playerai_StartPrimaryAttachedSound(&player, OTHER_CUE);
+    Playerai_StartSecondaryAttachedSound(&player, OTHER_CUE);
+    player.actor.position0 = end;
+    Playerai_MoveAttachedSounds(&player);
+    Test_Check(plays_at(player.firstHandle, 4.0f, 5.0f, 6.0f) && plays_at(player.startupSoundNode, 4.0f, 5.0f, 6.0f),
+               "the loops of a weapon follow a body with no camera");
+    view.position = start;
+    player.view = (void *)&view;
+    Playerai_MoveAttachedSounds(&player);
+    Test_Check(plays_at(player.firstHandle, 1.0f, 2.0f, 3.0f) && plays_at(player.startupSoundNode, 1.0f, 2.0f, 3.0f),
+               "and the camera of a player who looks through one");
+    Playerai_StopPrimaryAttachedSound(&player);
+    Playerai_StopSecondaryAttachedSound(&player);
+}
+
 int main(int argc, char **argv) {
     static const struct { const char *name; void (*run)(void); } cases[] = {
-        {"razor_wind", razor_wind}, {"tracker", tracker}, {"owners", owners}};
+        {"razor_wind", razor_wind}, {"tracker", tracker}, {"owners", owners},
+        {"turning_turret", turning_turret}, {"moved", moved}};
 
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i)
         if (argc < 2 || strcmp(argv[1], cases[i].name) == 0)

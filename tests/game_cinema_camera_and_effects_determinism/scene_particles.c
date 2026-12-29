@@ -11,6 +11,7 @@
 #include "COMMON/SCENE_RESOURCE_STATE.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WORLD.H"
+#include "PORT/GAME_AUDIO.H"
 #include "SCENE/SCENE_STEP.H"
 #include "SYSTEM/LIST.H"
 #include "TYPES.H"
@@ -29,6 +30,15 @@ float g_particleSimulationTimeScale = 1.0f, g_particleLightColorFadeScale = 1.0f
 float g_particleLightMovementDistanceSquared = 100.0f;
 
 static Shared_ReactionFlags s_surface;
+
+enum { FIRST_LOOP = 100 };
+static CVector3 s_heardAt[64]; /* where the loop of each particle was last moved to */
+
+void G_SoundMove(uint32_t voice, CVector3 position) {
+    if (voice >= FIRST_LOOP && voice < FIRST_LOOP + sizeof s_heardAt / sizeof s_heardAt[0]) {
+        s_heardAt[voice - FIRST_LOOP] = position;
+    }
+}
 
 const Shared_Surface *Scene_GetModelRecordByIndexPointer(const Shared_World *world,
                                                          const u16 *modelIndex) {
@@ -198,6 +208,7 @@ static void particles(Run run, uint64_t *hash) {
         p->ownerId = &owned;
         p->owner = nullptr;
         p->activeSwooshes = 0;
+        p->sound = (uint32_t)(FIRST_LOOP + i);
         p->alpha = 1.0f;
         p->list = &world->lists[i % 3];
         List_AppendIntrusive(&world->lists[i % 3], p);
@@ -211,6 +222,9 @@ static void particles(Run run, uint64_t *hash) {
         digest_int(hash, world->free.count);
         for (int l = 0; l < 3; l++) {
             for (Shared_Particle *p = world->lists[l].head; p; p = p->next) {
+                const CVector3 heard = s_heardAt[p->sound - FIRST_LOOP];
+                Test_Check(heard.x == p->inst.pos.x && heard.y == p->inst.pos.y && heard.z == p->inst.pos.z,
+                           "the loop of a particle flies with it");
                 digest_float(hash, p->time);
                 digest_int(hash, p->life);
                 DIGEST(hash, p->inst.pos);

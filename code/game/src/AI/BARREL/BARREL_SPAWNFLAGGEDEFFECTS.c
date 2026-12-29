@@ -132,7 +132,11 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
     if (g_gameSession.simFrozen != 0) {
         return;
     }
-    /* The sound field holds the voice handle of the loop playing now, which a new loop replaces. */
+    /* The sound field holds the voice handle of the loop playing now. A turret asks for its loop on every step it turns, so
+     * the loop goes on while it plays, and only another cue replaces it. */
+    if (G_SoundVoicePlays(((Dest *)stateController)->sound, sixth)) {
+        return;
+    }
     fallback = -1;
     G_SoundStop(((Dest *)stateController)->sound);
 

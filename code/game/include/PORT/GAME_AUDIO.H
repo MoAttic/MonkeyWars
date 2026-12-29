@@ -36,6 +36,13 @@ uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner);
 uint32_t G_SoundAtGain(uint32_t cue, CVector3 position, intptr_t owner, float gain);
 
 /**
+ * Moves one placed voice to where its owner is now. The next placing of the tick pans it.
+ * @param voice Handle from G_SoundAt. 0, a flat voice and a voice that ended are ignored.
+ * @param position World position of the source.
+ */
+void G_SoundMove(uint32_t voice, CVector3 position);
+
+/**
  * Stops one voice.
  * @param voice Handle from G_SoundFlat or G_SoundAt, 0 is ignored.
  */

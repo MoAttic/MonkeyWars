@@ -146,6 +146,11 @@ static void openRoundResults(void) {
     }
 }
 
+/** Keeps the loop of an actor where the actor is. */
+static void moveActorSound(const LevelActor *actor) {
+    G_SoundMove(actor->behavior.sound, actor->position0);
+}
+
 void Scene_UpdateActorsAndRoundState(void *world) {
     s32 count;
     s32 total;
@@ -184,6 +189,7 @@ void Scene_UpdateActorsAndRoundState(void *world) {
             if (((u32)((LevelActor *)object)->flags & remove_mask) == remove_value) {
                 Gobjinst_UpdateActorRootDisplacement(object, animationStep);
             }
+            moveActorSound(object);
         } while (count < total);
     }
 first_pass_done:
@@ -205,6 +211,7 @@ first_pass_done:
             if ((u32)((LevelActor *)object)->flags & 0x2000u) {
                 Gobjinst_UpdateActorRootDisplacement(object, animationStep);
             }
+            moveActorSound(object);
         } while (count < total);
     }
 }

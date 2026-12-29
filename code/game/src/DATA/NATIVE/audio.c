@@ -13,6 +13,7 @@ typedef struct VoiceSlot {
     uint32_t voice;
     uint32_t cue;
     intptr_t owner;
+    S_EventSource source;
 } VoiceSlot;
 
 static VoiceSlot s_slots[VOICE_SLOTS];
@@ -24,8 +25,9 @@ static uint32_t s_arena_music; /* the track the match loops, 0 before the first 
  * @param voice Handle from S_EventPlay.
  * @param cue Cue the voice plays.
  * @param owner Owner key.
+ * @param source Where and how it plays.
  */
-static void slot_keep(uint32_t voice, uint32_t cue, intptr_t owner) {
+static void slot_keep(uint32_t voice, uint32_t cue, intptr_t owner, const S_EventSource *source) {
     VoiceSlot *free_slot = nullptr;
 
     for (int i = 0; i < VOICE_SLOTS; ++i) {
@@ -38,7 +40,7 @@ static void slot_keep(uint32_t voice, uint32_t cue, intptr_t owner) {
         }
     }
     if (free_slot != nullptr) {
-        *free_slot = (VoiceSlot){voice, cue, owner};
+        *free_slot = (VoiceSlot){voice, cue, owner, *source};
     }
 }
 
@@ -59,7 +61,7 @@ static uint32_t play(uint32_t cue, const S_EventSource *source, intptr_t owner) 
     if (S_EventPlay(cue, source, &voice) != MOTECH_OK || voice == 0) {
         return 0;
     }
-    slot_keep(voice, cue, owner);
+    slot_keep(voice, cue, owner, source);
     return voice;
 }
 
@@ -78,6 +80,27 @@ uint32_t G_SoundAtGain(uint32_t cue, CVector3 position, intptr_t owner, float ga
         .position = {position.x, position.y, position.z}, .gain = gain, .pitch = 1.0f, .player = -1, .spatial = true};
 
     return play(cue, &source, owner);
+}
+
+void G_SoundMove(uint32_t voice, CVector3 position) {
+    if (voice == 0) {
+        return;
+    }
+    for (int i = 0; i < VOICE_SLOTS; ++i) {
+        VoiceSlot *slot = &s_slots[i];
+        if (slot->voice != voice || !slot->source.spatial) {
+            continue;
+        }
+        S_EventSource moved = slot->source;
+        moved.position[0] = position.x;
+        moved.position[1] = position.y;
+        moved.position[2] = position.z;
+        /* An owner at no place and a voice that ended are refused, and the sound stays where it was. */
+        if (S_EventSet(voice, &moved) == MOTECH_OK) {
+            slot->source = moved;
+        }
+        return;
+    }
 }
 
 void G_SoundStop(uint32_t voice) {

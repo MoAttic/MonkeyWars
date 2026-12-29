@@ -60,6 +60,14 @@ void Playerai_StopSecondaryAttachedSound(void *player) {
     (((SharedPlayer *)(player))->startupSoundNode) = 0;
 }
 
+void Playerai_MoveAttachedSounds(const SharedPlayer *player) {
+    const GameplayCamera *view = (const GameplayCamera *)player->view;
+    const CVector3 place = view != NULL ? view->position : player->actor.position0;
+
+    G_SoundMove(player->firstHandle, place);
+    G_SoundMove(player->startupSoundNode, place);
+}
+
 void Playerai_StartTransitionState(void *player, s32 transitionParameter) {
     Player_SetPlayerState(player, player, 16);
 }

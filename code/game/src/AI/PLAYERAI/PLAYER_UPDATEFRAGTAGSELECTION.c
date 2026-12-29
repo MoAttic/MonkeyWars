@@ -35,6 +35,7 @@
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "WEAPONS/WEAPONAI_DRAWREDMARKERQUAD.H"
+#include "RENDER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GETPACKSECTION.H"
@@ -935,6 +936,8 @@ void Playerai_StopInactivePlayerSounds(char *game) {
 #line 898
             actor->startupSoundNode = 0;
         } else if (g_gameSession.simFrozen == 0) {
+            /* The players and their cameras have moved in this step. */
+            Playerai_MoveAttachedSounds(actor);
             void *owner = ((void *)(actor->view));
 #line 901
             s32 blocked;

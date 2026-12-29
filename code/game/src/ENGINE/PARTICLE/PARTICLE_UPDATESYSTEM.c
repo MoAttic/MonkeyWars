@@ -144,6 +144,7 @@ void Particle_UpdateSystem(EffectSystem *world) {
         if (p->time < (f32)p->life && p->life != 1 && !(p->flags & 0x1000)) {
             if (Scene_StepVolumeHolds(&p->inst.pos) || p->inst.type == 1054) {
                 Particle_Update(p, frameStep);
+                G_SoundMove(p->sound, p->inst.pos);
                 light = ((CDLight_t *)(uintptr_t)(p->handle));
                 if (light) {
                     light->m_bEnabled = 1;

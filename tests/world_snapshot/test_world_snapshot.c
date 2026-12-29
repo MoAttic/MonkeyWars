@@ -133,6 +133,8 @@ static void test_tables(void) {
     for (size_t i = 0; i < count; i++) {
         Test_Check(World_EffectHurts(rows[i].effect), "every shot and blast of a weapon is replicated");
     }
+    Test_Check(World_EffectHurts(1034) && World_EffectHurts(1078) && World_EffectHurts(1035),
+               "a mine is replicated from the throw to the blast");
     Test_Check(!World_EffectHurts(5) && !World_EffectHurts(1283), "an effect that hurts nobody is not");
 }
 

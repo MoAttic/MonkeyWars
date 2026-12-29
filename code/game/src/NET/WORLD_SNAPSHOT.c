@@ -28,12 +28,13 @@ static_assert(sizeof g_world.batchSlotPool.effects / sizeof g_world.batchSlotPoo
 /* A particle with one of these flags starts its age again each frame: it sticks in a surface or rides an actor. */
 static const uint32_t age_held_flags = (uint32_t)PARTICLE_FLAG_STUCK | (uint32_t)PARTICLE_FLAG_RIDING;
 
-/* The effect types that can hurt a fighter, rising: each shot and blast of a weapon, then what a bot fires. */
+/* The effect types that can hurt a fighter, rising: each shot and blast of a weapon, then what a bot fires. A PFM Mine is
+ * 1034 in flight, 1078 as it arms and 1035 armed, so all three stand here and it is there from the throw to the blast. */
 static const uint16_t hurting_effects[] = {
     7,    86,   294,  297,  1000, 1001, 1002, 1003, 1004, 1006, 1007, 1009, 1013, 1015, 1017, 1019, 1021, 1022,
-    1023, 1025, 1027, 1029, 1032, 1034, 1036, 1038, 1039, 1044, 1046, 1049, 1051, 1054, 1061, 1069, 1070, 1072,
-    1073, 1074, 1075, 1079, 1081, 1200, 1201, 1204, 1211, 1212, 1217, 1218, 1220, 1221, 1225, 1226, 1227, 1229,
-    1231, 1232, 1233, 1235, 1242, 1245, 1248, 1251,
+    1023, 1025, 1026, 1027, 1028, 1029, 1032, 1034, 1035, 1036, 1038, 1039, 1044, 1046, 1049, 1051, 1054, 1061,
+    1063, 1069, 1070, 1072, 1073, 1074, 1075, 1078, 1079, 1081, 1084, 1200, 1201, 1204, 1211, 1212, 1217, 1218,
+    1220, 1221, 1225, 1226, 1227, 1229, 1231, 1232, 1233, 1235, 1242, 1245, 1248, 1251,
 };
 
 /* The input bits of a player. */

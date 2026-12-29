@@ -12,8 +12,17 @@
 
 #include "motech/gamemode.h"
 
-/** The kind of the first mode. */
-enum { MODES_KIND_FIRST = 4 };
+/** The kinds of the two match types of the cartridge that have a table, and the kind of the first mode of the menus. */
+enum { MODES_KIND_CAPTURE_THE_FLAG = 0, MODES_KIND_FRAG_TAG = 1, MODES_KIND_FIRST = 4 };
+
+/** The objects of Capture the Flag. */
+enum { CAPTURE_FLAG = 0, CAPTURE_BASE = 1 };
+
+/** Frag Tag of the cartridge: the marked seat is the monkey. It is not in the registry, as the game plays its rules. */
+extern const MoTechGameModeDef g_mode_frag_tag;
+
+/** Capture the Flag of the cartridge: one seat at a time carries the flag. It is not in the registry either. */
+extern const MoTechGameModeDef g_mode_capture_the_flag;
 
 /** Golden Arrow: the side that holds the arrow for the chosen time first wins, and its holder cannot shoot. */
 extern const MoTechGameModeDef g_mode_golden_arrow;

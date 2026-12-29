@@ -16,6 +16,10 @@ foreach(source IN LISTS sources)
     set_tests_properties(${test} PROPERTIES TIMEOUT 10)
 endforeach()
 
+# The roles read the settings records of the game. -idirafter makes their older headers system headers.
+target_compile_options(modes_test_roles PRIVATE -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
+target_compile_definitions(modes_test_roles PRIVATE ${RAGE_GAME_DEFINITIONS})
+
 target_sources(modes_test_modes PRIVATE "${PROJECT_SOURCE_DIR}/code/qcommon/com_matchspec.c")
 
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")

@@ -8,10 +8,11 @@
 
 #include "motech/status.h"
 
-/* The share of the surface of a model its head has at least. A lower bay tilts its fighter, so long legs stand in the picture
- * too, and the head of the Mantid Drone falls under 4 percent there. Its middle is at most the reach from the
- * axis, in panels. */
-static constexpr float HEAD_SHARE = 0.03f, HEAD_REACH = 1.0f / 3.0f;
+/* The share of the surface of a bust its head has at least, and how far from the axis its middle is at most, in panels. */
+static constexpr float HEAD_SHARE = 0.04f, HEAD_REACH = 1.0f / 3.0f;
+/* A lower bay tilts its fighter, so long legs stand in the picture too, and the head of the Mantid Drone falls to 3.4 percent of
+ * it. A part wider than these panels is a torso where a part with this smaller share stands before it. */
+static constexpr float SMALL_SHARE = 0.03f, TORSO_WIDTH = 1.75f;
 /* A bust that stands higher than its head by this share of its own height has no head of its own. Then this upper share of it
  * counts as the head, as far to the sides as these panels. */
 static constexpr float OVER = 0.1f, BAND = 0.38f, BAND_REACH = 1.2f;
@@ -92,17 +93,17 @@ static float sum_parts(const PreviewMesh *bust, Part parts[PREVIEW_BONES]) {
 }
 
 /**
- * Finds the bone of the head: of those that show enough near the axis, the one that stands highest.
+ * Finds the highest part near the axis of those that show enough.
  * @param parts The parts.
- * @param whole The whole surface.
+ * @param least The least surface.
  * @param axis The axis.
  * @param panel The width of the panel.
  * @return The bone, or -1 for none.
  */
-static int find_head(const Part parts[PREVIEW_BONES], float whole, float axis, float panel) {
+static int find_highest(const Part parts[PREVIEW_BONES], float least, float axis, float panel) {
     int head = -1;
     for (int i = 0; i < PREVIEW_BONES; ++i) {
-        const bool large = parts[i].any && parts[i].area >= HEAD_SHARE * whole;
+        const bool large = parts[i].any && parts[i].area >= least;
         const bool central = fabsf(parts[i].x - axis) < HEAD_REACH * panel;
         if (!large || !central)
             continue;
@@ -110,6 +111,21 @@ static int find_head(const Part parts[PREVIEW_BONES], float whole, float axis, f
             head = i;
     }
     return head;
+}
+
+/**
+ * Finds the bone of the head. A small one counts only before a torso, so an eye or a jaw never takes the place of a head.
+ * @param parts The parts.
+ * @param whole The whole surface.
+ * @param axis The axis.
+ * @param panel The width of the panel.
+ * @return The bone, or -1 for none.
+ */
+static int find_head(const Part parts[PREVIEW_BONES], float whole, float axis, float panel) {
+    const int head = find_highest(parts, HEAD_SHARE * whole, axis, panel);
+    if (head < 0 || parts[head].x1 - parts[head].x0 <= TORSO_WIDTH * panel)
+        return head;
+    return find_highest(parts, SMALL_SHARE * whole, axis, panel);
 }
 
 /**

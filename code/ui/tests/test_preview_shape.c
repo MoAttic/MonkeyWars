@@ -249,6 +249,18 @@ static void check_legs(void)
     Test_Check(near(first.height, narrow.height) && near(first.y, narrow.y), "the two players of a Trial are framed alike");
 }
 
+/** A small part high on a head of a common width never takes its place, as a plate on the brow would: it only sits on it. */
+static void check_brow(void)
+{
+    Boxes bust = {0};
+    PreviewShape shape;
+    add(&bust, TORSO, 0.0f, 0.30f, 0.38f, 0.78f);
+    add(&bust, HEAD, 0.0f, 0.12f, 0.18f, 0.38f);
+    add(&bust, JAW, 0.0f, 0.10f, 0.19f, 0.24f); /* 3.4 percent of the surface */
+    (void)frame_of(&bust, NARROW, &shape);
+    Test_Check(near(shape.top, 0.18f) && near(shape.chin, 0.38f) && near(shape.width, 0.12f), "the whole head is the head");
+}
+
 /** Horns or a crest wider than the head sit on it, so they are a part of it. */
 static void check_horns(void)
 {
@@ -387,6 +399,7 @@ int main(void)
     check_slide();
     check_weapon();
     check_legs();
+    check_brow();
     check_horns();
     check_lean();
     check_headless();

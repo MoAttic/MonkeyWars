@@ -20,6 +20,13 @@ void Nav_ResetStall(AiController *controller);
 s32 Nav_SteerStallEscape(AiController *controller);
 
 /**
+ * Gives a bot that stands on another floor than its point the nearest point it can walk to, and drops its route.
+ *
+ * @param controller The bot, read and written.
+ */
+void Nav_RejoinGraph(AiController *controller);
+
+/**
  * Counts one routed think frame of a bot against the ground it has covered. A bot that stays in one place drops its route
  * and steps away, and it does not jump again until it has moved.
  *

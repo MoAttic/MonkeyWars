@@ -422,6 +422,7 @@ static void navigationFollowRoute(AiController *controller) {
 
 /* Steers a bot along its route, or away from the place it stalled at, and watches that it gets on. */
 void Nav_SteerAlongRoute(AiController *controller) {
+    Nav_RejoinGraph(controller);
     if (Nav_SteerStallEscape(controller) == 0) {
         navigationFollowRoute(controller);
     }

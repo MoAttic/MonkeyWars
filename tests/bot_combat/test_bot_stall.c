@@ -2,6 +2,7 @@
 /* A bot that hops against a corner stops hopping, steps to clear ground and takes another way. The real route search,
  * route steering and progress watch run over a small level. The test moves the body and holds it at the corner. */
 #include "AI/NAV/STALL.H"
+#include "COMMON/CCOLLISIONINFO2_T.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/WORLD.H"
@@ -39,6 +40,18 @@ static int hops;
 void Nav_SetLinkedActorNodeCosts(void *controller) { (void)controller; }
 void Nav_AccumulateNodeTickCosts(void) {}
 void Nav_AddPickupCategoryCosts(void) {}
+struct CCollisionInfo2_t g_portalAlternateCollisionQuery, g_portalModeCollisionQuery, g_portalNoModelFlagCollisionQuery,
+    g_portalDefaultCollisionQuery;
+f32 g_frameElapsedTime = 0.5f;
+static bool way_shut;
+s32 Insthdr_GetModelCollisionFlag1(void *body) { (void)body; return 0; }
+s32 Insthdr_IsInactiveOrCollisionOption4(void *body) { (void)body; return 0; }
+s32 Insthdr_GetModelCollisionFlag8(void *body) { (void)body; return 0; }
+s32 Unicol_MoveActorWithCollision(LevelActor *body, CVector3 to, u32 *query, f32 step)
+{
+    (void)body, (void)to, (void)query, (void)step;
+    return way_shut;
+}
 void *InstHdr_GetEnabledItemValue(SharedPlayer *body) { (void)body; return 0; }
 f32 Graphu64_ArcCos(f32 value) { return acosf(value); }
 void Graphu64_SubtractVectors(CVector3 *out, CVector3 *a, CVector3 *b)
@@ -230,8 +243,33 @@ static void test_leaves_alone(void)
     Test_Check(brain.stallAttempts == 0, "a climb is progress");
 }
 
+/** A bot on the lower floor whose point is on the upper one. */
+static void test_fell(void)
+{
+    enum { UP = 0, UP_NEXT = 1, DOWN = 2, GROUND = 4 };
+    for (int kind = 0; kind < 5; ++kind) {
+        reset(WALK);
+        points.records[UP].position.y = points.records[UP_NEXT].position.y = 300.0f;
+        player.actor.position0 = (CVector3){10, 0, 200};
+        player.actor.motionState = GROUND;
+        brain.current = UP;
+        brain.queue[0] = UP_NEXT;
+        brain.routeGoal = UP_NEXT;
+        way_shut = kind == 1;
+        if (kind == 2) player.actor.motionState = 0;
+        if (kind == 3) brain.linkTraversalPhase = 3;
+        if (kind == 4) player.actor.position0.y = 200.0f;
+        Nav_RejoinGraph(&brain);
+        const bool joins = kind == 0;
+        Test_Check(brain.current == (joins ? DOWN : UP) && (brain.queue[0] == -1) == joins && (brain.routeGoal == -1) == joins,
+                   "only a bot that stands on another floor with a free way to a point there takes that point");
+    }
+    way_shut = false;
+}
+
 int main(void)
 {
+    test_fell();
     test_recovers(WALK);
     test_recovers(JUMP_LINK);
     test_shut_in();

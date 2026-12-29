@@ -11,6 +11,8 @@
 extern CNavData g_navigationGraph;
 extern CVector3 g_actorRadialDirections[8];
 extern NavigationSearchNode *Portal_FindSearchNode(void *graph, s32 key);
+extern s32 Portal_FindNearestPointIndex(CNavData *graph, void *position);
+extern s32 Portal_IsNodeMovementBlocked(void *graph, void *actor, s32 node); /* answers 1 for a free way */
 extern s32 Wheel_GetDirectionSector(f32 angle);
 extern void Scaled_ClearNodeQueue(AiController *controller);
 extern void Wheel_MeasureWheelReach(SharedPlayer *player, s32 wheel);
@@ -27,11 +29,13 @@ enum {
     ESCAPE_TURNS = 5,
     PRESS_JUMP = 0x10,
     CLIMB_OR_SWIM = 0x3000,
+    ON_GROUND = 7,
     STATE_CLIMB = 15,
     STATE_DEAD = 18
 };
 
 static const f32 PROGRESS_RADIUS = 100.0f;
+static const f32 OTHER_FLOOR = 125.0f; /* over a jump and a step. A point this far over or under a bot is not where it stands */
 static const f32 ESCAPE_CLEARANCE = 100.0f;
 static const f32 ESCAPE_DISTANCE = 200.0f;
 static const f32 STALLED_LINK_COST = 51200.0f;
@@ -47,6 +51,38 @@ void Nav_ResetStall(AiController *controller) {
     controller->stalledFrom = -1;
     controller->stalledTo = -1;
     controller->stalled = 0;
+}
+
+static f32 stallHeightTo(const SharedPlayer *player, s32 node) {
+    const NavigationPoint *point = navigationRecord(g_navigationGraph.points, node);
+    return fabsf(point->position.y - player->actor.position0.y);
+}
+
+/* The point of a bot is the nearest one of its links seen from above, so a bot that a fight pushed off a ledge keeps the
+ * point over it and walks the way of the upper floor into a wall. A bot on a lift or in a jump is between two points. */
+void Nav_RejoinGraph(AiController *controller) {
+    SharedPlayer *player = controller->player;
+    const u32 motion = (u32)player->actor.motionState;
+    s32 nearest;
+    s32 i;
+
+    if (controller->current < 0 || controller->linkTraversalPhase != 0 || (motion & (u32)ON_GROUND) == 0U ||
+        (motion & (u32)CLIMB_OR_SWIM) != 0U || player->actionState == STATE_CLIMB ||
+        stallHeightTo(player, controller->current) < OTHER_FLOOR) {
+        return;
+    }
+    nearest = Portal_FindNearestPointIndex(&g_navigationGraph, &player->actor.position0);
+    if (nearest < 0 || nearest == controller->current || stallHeightTo(player, nearest) >= OTHER_FLOOR ||
+        Portal_IsNodeMovementBlocked(&g_navigationGraph, player, nearest) == 0) {
+        return;
+    }
+    controller->current = nearest;
+    controller->previous = nearest;
+    controller->routeGoal = -1;
+    controller->previousPortalLink = -1;
+    for (i = 0; i < 4; i++) {
+        controller->queue[i] = -1;
+    }
 }
 
 /* Whether the bot left the circle it was last seen to move in. Height counts only for a bot that climbs or swims, because

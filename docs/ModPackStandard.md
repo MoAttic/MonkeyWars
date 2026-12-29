@@ -18,7 +18,7 @@ archive is the pack id.
 | `data/<pack>/pack.json` | the envelope, `motech.pack/2` |
 | `data/<pack>/cue-table.json` | the sounds of every character, level and weapon, `motech.cues/1` |
 | `data/<pack>/music.bin` | optional, the instruments of the level music |
-| `data/<pack>/trials/<id>.json` | optional, a campaign, `motech.trials_graph.v1` |
+| `data/<pack>/trials/<id>.json` | optional, a campaign, `monkeywars.trials/1` |
 | `models/`, `images/`, `textures/`, `audio/`, `music/`, each with `<pack>/` | `.glb`, `.png`, `.png`, `.wav`, `.mid` |
 | `levels/<pack>/<level>/` | the files of one level |
 
@@ -106,7 +106,7 @@ An entry of `characters` has `model`, `moves` (the clips it brings), the optiona
 
 A campaign is authored: its rooms play the arenas of a game in a fixed order, with the bosses and mechanisms of its story.
 The Trials list shows Rage Wars and each campaign that a pack brings in the form of
-[motech.trials_graph.v1](../code/assets/schemas/motech.trials_graph.v1.schema.json). The Catacombs stands beside them, an
+[monkeywars.trials/1](../code/assets/schemas/monkeywars.trials.1.schema.json). The Catacombs stands beside them, an
 endless climb that mixes the arenas, fighters and weapons of all packs at random.
 
 ## Before a pack ships

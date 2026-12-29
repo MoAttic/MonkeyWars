@@ -134,13 +134,13 @@ static void apply_capture(void)
 {
     const SDL_WindowFlags flags = SDL_GetWindowFlags(sys_window);
     const bool active = (flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN)) == 0 && (flags & SDL_WINDOW_INPUT_FOCUS) != 0;
-    last_decision = IN_LookCaptureDecide(SDL_HasMouse(), SDL_GetKeyboardFocus() == sys_window, active,
-                                         UI_ScreenTop(UI_LAYER_MENU) >= 0);
+    const bool menu_open = UI_ScreenTop(UI_LAYER_MENU) >= 0;
+    last_decision = IN_LookCaptureDecide(SDL_HasMouse(), SDL_GetKeyboardFocus() == sys_window, active, menu_open);
     (void)IN_SdlMouseRaw();
     (void)set_relative(last_decision.capture_relative);
     menu_pointer();
     const bool show = Sys_SystemCursorShown(last_decision.show_system_cursor, (flags & SDL_WINDOW_FULLSCREEN) != 0,
-                                            pad_used_last);
+                                            menu_open, pad_used_last);
     if (show != cursor_shown || cursor_stale) {
         if (show ? SDL_ShowCursor() : SDL_HideCursor())
             cursor_shown = show;

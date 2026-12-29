@@ -413,6 +413,43 @@ static void test_menu_cursor(void) {
     sys_window = NULL;
 }
 
+/* The launch of a fullscreen game with a mouse and no pad used: boot and a demo come up without the keyboard focus,
+ * then play takes it. */
+static void test_launch_cursor(void) {
+    sys_window = (SDL_Window *)(uintptr_t)8; /* never touched: every call that takes it is a fake */
+    real_Sys_InputShutdown();
+    desk.has_mouse = true;
+    desk.flags = SDL_WINDOW_FULLSCREEN;
+    system_cursor = true;
+    push(SDL_EVENT_MOUSE_BUTTON_DOWN); /* no pad in use, whatever an earlier test left */
+    poll_once();
+    check(!system_cursor, "boot shows no cursor");
+
+    desk.mouse_focus = true;
+    push(SDL_EVENT_WINDOW_MOUSE_ENTER);
+    poll_once();
+    check(!system_cursor, "a demo launch shows no cursor with the pointer over it");
+
+    desk.keyboard_focus = true;
+    desk.flags = SDL_WINDOW_FULLSCREEN | SDL_WINDOW_INPUT_FOCUS;
+    poll_once();
+    check(!system_cursor, "gameplay shows no cursor");
+
+    desk.menu_open = true;
+    poll_once();
+    check(system_cursor, "a menu shows the cursor");
+
+    desk.menu_open = false;
+    desk.keyboard_focus = false;
+    desk.flags = SDL_WINDOW_FULLSCREEN;
+    poll_once();
+    check(!system_cursor, "gameplay that lost the focus shows no cursor");
+
+    real_Sys_InputShutdown();
+    memset(&desk, 0, sizeof desk);
+    sys_window = NULL;
+}
+
 static void test_auto_window_size(void) {
     uint32_t w = 0, h = 0;
     check(Sys_AutoWindowSize(3840, 2160, &w, &h) && w == 2160 && h == 1620,
@@ -431,10 +468,11 @@ static void test_auto_window_size(void) {
 }
 
 static void test_cursor_policy(void) {
-    check(!Sys_SystemCursorShown(true, true, true), "fullscreen play with a pad hides the cursor");
-    check(Sys_SystemCursorShown(true, true, false), "fullscreen with the mouse in use shows it");
-    check(Sys_SystemCursorShown(true, false, true), "a plain window shows it whatever was used");
-    check(!Sys_SystemCursorShown(false, false, false) && !Sys_SystemCursorShown(false, true, false),
+    check(!Sys_SystemCursorShown(true, true, true, true), "a fullscreen menu driven with a pad hides the cursor");
+    check(Sys_SystemCursorShown(true, true, true, false), "a fullscreen menu with the mouse in use shows it");
+    check(!Sys_SystemCursorShown(true, true, false, false), "fullscreen with no menu up hides it");
+    check(Sys_SystemCursorShown(true, false, false, true), "a plain window shows it whatever was used");
+    check(!Sys_SystemCursorShown(false, false, true, false) && !Sys_SystemCursorShown(false, true, true, false),
           "a captured or missing mouse never shows it");
     check(!Sys_PadAxisUsed(0) && !Sys_PadAxisUsed(SYS_PAD_USE_AXIS) &&
               !Sys_PadAxisUsed(-SYS_PAD_USE_AXIS),
@@ -489,6 +527,7 @@ int main(void) {
     test_window_modes();
     test_event_hook();
     test_menu_cursor();
+    test_launch_cursor();
     if (failures)
         (void)fprintf(stderr, "%d checks failed\n", failures);
     else

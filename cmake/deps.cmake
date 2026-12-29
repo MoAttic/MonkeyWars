@@ -4,8 +4,8 @@
 # first use and then only read, so a fresh build tree configures without any clone. The key is the pin, so another pin of
 # the same dependency gets its own directory. With no folder (or -DFETCHCONTENT_BASE_DIR=) each build tree fetches its
 # own copy. FetchContent's build and subbuild folders always stay in the build tree: trees never write the same output.
-if(DEFINED RAGE_DEPS_DIR OR DEFINED ENV{RAGE_DEPS_DIR} OR DEFINED ENV{SHARED_SOURCES})
-    message(FATAL_ERROR "RAGE_DEPS_DIR and SHARED_SOURCES are not read: name the shared sources in FETCHCONTENT_BASE_DIR")
+if(DEFINED RAGE_DEPS_DIR OR DEFINED ENV{RAGE_DEPS_DIR})
+    message(FATAL_ERROR "RAGE_DEPS_DIR is not read: name the shared sources in FETCHCONTENT_BASE_DIR")
 endif()
 set(rage_tree_base "${CMAKE_BINARY_DIR}/_deps")
 # include(FetchContent) caches the tree's own folder when the caller named none.

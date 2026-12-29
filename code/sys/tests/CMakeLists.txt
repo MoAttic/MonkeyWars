@@ -92,6 +92,8 @@ foreach(module commands file frame_pace options prepack)
     add_test(NAME sys_test_${module} COMMAND sys_test_${module})
     set_tests_properties(sys_test_${module} PROPERTIES TIMEOUT 10)
 endforeach()
+# The glyphs are read from a second atlas too, whose letter A stands among solid texels.
+target_link_options(sys_test_prepack PRIVATE "LINKER:--wrap=motech_font_atlas")
 # The frame loop runs over a faked clock and engine.
 foreach(symbol Sys_Nanoseconds Sys_SleepUntil Sys_Init Sys_SetRenderAspect Sys_Shutdown Sys_GetDisplayInfo Sys_GetTopology Sys_PollInput
         Sys_VideoPaused Sys_WakeRequested Sys_CrashSetActivity Sys_CrashSetGraphics Sys_CrashFrame SysLive_ReadDisplay

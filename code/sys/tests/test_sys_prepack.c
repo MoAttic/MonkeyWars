@@ -1,13 +1,24 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The prepack screen (sys/sys_prepack.h) with no window: the same frame twice at odd sizes, the install screen left
- * aligned on its flat ground, the sizes and text it refuses, the hit areas of a very large frame and the calls with nothing to work on. */
+ * aligned on its flat ground, the letter A alone among the glyphs that touch it in the font atlas, the sizes and text it
+ * refuses, the hit areas of a very large frame and the calls with nothing to work on. */
 #include "sys/sys_prepack.h"
 #include "sys/sys_boot_bar.h"
+#include "motech/font.h"
 #include "test_check.h"
 
+#include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* The atlas the glyphs are read from, the one of the font when it is null. */
+static const uint8_t *stand_in;
+const uint8_t *font_atlas(void) __asm__("__real_motech_font_atlas");
+const uint8_t *fake_font_atlas(void) __asm__("__wrap_motech_font_atlas");
+const uint8_t *fake_font_atlas(void) {
+    return stand_in ? stand_in : font_atlas();
+}
 
 static const SysPrepackScreen screen = {
     .title = "Game data needed",
@@ -80,7 +91,43 @@ static void install_is_left_aligned(void) {
     free(rgba);
 }
 
+/* Reads the letter A at many sizes from the font atlas and from one whose every texel outside of the A is solid. The two
+ * give the same coverage to the bit, in the middle of each pixel and on its edges. */
+static void a_reads_no_neighbour(void) {
+    enum { W = MOTECH_FONT_ATLAS_W, H = MOTECH_FONT_ATLAS_H };
+    static uint8_t solid[W * H];
+    MoTechFontGlyph a;
+    Test_Check(motech_font_glyph('A', &a) == MOTECH_OK && a.w > 0 && a.h > 0, "the font has the letter A");
+    memset(solid, 255, sizeof solid);
+    for (size_t y = a.y; y < (size_t)a.y + a.h; ++y)
+        memcpy(&solid[y * W + a.x], &font_atlas()[y * W + a.x], a.w);
+    static const float sizes[] = {1.5f, 4.0f, 8.6f, 20.0f, 46.3f, 137.5f};
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
+        MoTechFontQuad quad;
+        size_t count = 0;
+        const MoTechFontPen pen = {.size = sizes[i], .x = 3.3f, .baseline_y = 150.7f};
+        Test_Check(motech_font_layout("A", pen, &quad, 1, &count) == MOTECH_OK && count == 1, "the letter lays out");
+        const float range = motech_font_sdf_range(sizes[i]);
+        const int columns = (int)ceilf((quad.x1 - quad.x0) * 2.0f), rows = (int)ceilf((quad.y1 - quad.y0) * 2.0f);
+        float ink = 0.0f;
+        for (int y = 0; y <= rows; ++y)
+            for (int x = 0; x <= columns; ++x) {
+                const float px = quad.x0 + (quad.x1 - quad.x0) * (float)x / (float)columns;
+                const float py = quad.y0 + (quad.y1 - quad.y0) * (float)y / (float)rows;
+                stand_in = nullptr;
+                const float alone = Sys_PrepackGlyphCoverage(&quad, px, py, range);
+                stand_in = solid;
+                Test_Check(Sys_PrepackGlyphCoverage(&quad, px, py, range) == alone,
+                           "the letter A reads its own texels alone");
+                ink += alone;
+            }
+        Test_Check(ink > 0.0f, "the letter has ink");
+    }
+    stand_in = nullptr;
+}
+
 int main(void) {
+    a_reads_no_neighbour();
     install_is_left_aligned();
     draws_the_same(1337, 777);
     draws_the_same(419, 1999);

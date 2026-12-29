@@ -63,10 +63,10 @@ static float clamp01(float v) {
     return v > 1.0f ? 1.0f : v;
 }
 
-static int clamp_atlas_index(int value, int end) {
-    if (value < 0)
-        return 0;
-    return value > end ? end : value;
+static int clamp_index(int value, int first, int last) {
+    if (value < first)
+        return first;
+    return value > last ? last : value;
 }
 
 /** Blends a color over one pixel with a coverage 0..1. */
@@ -111,18 +111,31 @@ static void draw_backdrop(uint8_t *rgba, uint32_t w, uint32_t h) {
     }
 }
 
-static float sample_atlas(const uint8_t *atlas, float ax, float ay) {
+/** The texels of the font atlas that one glyph owns, the last ones included. */
+typedef struct GlyphTexels {
+    int x0, y0, x1, y1;
+} GlyphTexels;
+
+/** Reads the texels a quad shows back from its texture corners. */
+static GlyphTexels glyph_texels(const MoTechFontQuad *quad) {
+    return (GlyphTexels){.x0 = (int)lroundf(quad->u0 * (float)MOTECH_FONT_ATLAS_W),
+                         .y0 = (int)lroundf(quad->v0 * (float)MOTECH_FONT_ATLAS_H),
+                         .x1 = (int)lroundf(quad->u1 * (float)MOTECH_FONT_ATLAS_W) - 1,
+                         .y1 = (int)lroundf(quad->v1 * (float)MOTECH_FONT_ATLAS_H) - 1};
+}
+
+/** Blends the four texels around a place in the atlas. The glyphs of the atlas touch, so no texel of another one is read. */
+static float sample_atlas(const uint8_t *atlas, GlyphTexels own, float ax, float ay) {
     ax -= 0.5f;
     ay -= 0.5f;
     const float fx = floorf(ax), fy = floorf(ay);
     const float tx = ax - fx, ty = ay - fy;
     int x0 = (int)fx, y0 = (int)fy;
     int x1 = x0 + 1, y1 = y0 + 1;
-    const int maxx = (int)MOTECH_FONT_ATLAS_W - 1, maxy = (int)MOTECH_FONT_ATLAS_H - 1;
-    x0 = clamp_atlas_index(x0, maxx);
-    x1 = clamp_atlas_index(x1, maxx);
-    y0 = clamp_atlas_index(y0, maxy);
-    y1 = clamp_atlas_index(y1, maxy);
+    x0 = clamp_index(x0, own.x0, own.x1);
+    x1 = clamp_index(x1, own.x0, own.x1);
+    y0 = clamp_index(y0, own.y0, own.y1);
+    y1 = clamp_index(y1, own.y0, own.y1);
     const float a = atlas[y0 * MOTECH_FONT_ATLAS_W + x0], b = atlas[y0 * MOTECH_FONT_ATLAS_W + x1];
     const float c = atlas[y1 * MOTECH_FONT_ATLAS_W + x0], d = atlas[y1 * MOTECH_FONT_ATLAS_W + x1];
     return (a + (b - a) * tx) * (1.0f - ty) + (c + (d - c) * tx) * ty;
@@ -137,7 +150,7 @@ float Sys_PrepackGlyphCoverage(const MoTechFontQuad *quad, float x, float y, flo
         return 0.0f;
     const float ax = (quad->u0 + (quad->u1 - quad->u0) * u) * (float)MOTECH_FONT_ATLAS_W;
     const float ay = (quad->v0 + (quad->v1 - quad->v0) * v) * (float)MOTECH_FONT_ATLAS_H;
-    return Sys_PrepackSdfAlpha(sample_atlas(motech_font_atlas(), ax, ay), range);
+    return Sys_PrepackSdfAlpha(sample_atlas(motech_font_atlas(), glyph_texels(quad), ax, ay), range);
 }
 
 /** Draws one laid out string with smooth distance field coverage. Returns the quads drawn, or -1 on a font refusal. */

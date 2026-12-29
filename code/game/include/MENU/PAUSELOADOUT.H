@@ -5,7 +5,9 @@
 #ifndef MENU_PAUSELOADOUT_H
 #define MENU_PAUSELOADOUT_H
 
-struct Shared_PlayerSettingsRecord;
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "TRIALS/TRIALS_FLOW.H"
+#include "TRIALS/TRIALS_MATCH.H"
 
 /**
  * Reads the weapon icons of the player who paused: the weapons the settings name, else those the character starts with.
@@ -25,5 +27,33 @@ int UI_Options_GetPauseLoadout(const struct Shared_PlayerSettingsRecord *record,
  * @return How many icons were written.
  */
 int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons);
+
+/** The most fighters a trial is played with. */
+enum { MENU_TRIAL_FIGHTERS = 2 };
+
+/**
+ * Tells whether the trial in play is one for two, which stands a fighter in each bay of its console.
+ * @return True in a two player trial and in a run for two.
+ */
+static inline bool Menu_TrialPair(void) {
+    const TrialsRun *run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TrialsFlow_Run() : nullptr;
+    return g_gameSettings.controllerMode == 2 || (run != nullptr && run->seats == MENU_TRIAL_FIGHTERS);
+}
+
+/**
+ * Finds the seats a trial is played from.
+ * @param seats Receives them in seat order.
+ * @return How many there are: at most one, or two in a trial for two.
+ */
+static inline int Menu_TrialSeats(int seats[MENU_TRIAL_FIGHTERS]) {
+    const int wanted = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1;
+    int count = 0;
+    for (int i = 0; i < 4 && count < wanted; i++) {
+        if (g_gameSettings.playerSettings[i].enabled == 1) {
+            seats[count++] = i;
+        }
+    }
+    return count;
+}
 
 #endif

@@ -1459,6 +1459,7 @@ static int s_notice;
 void G_PauseSnapshot(PauseView *view) {
     memset(view, 0, sizeof *view);
     view->notice = s_notice;
+    view->fighters = 1;
 }
 
 /** Tells whether any fill of the last frame lies over a point. */

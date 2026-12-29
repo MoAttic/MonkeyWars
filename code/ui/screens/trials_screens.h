@@ -9,6 +9,7 @@
 #ifndef TRIALS_SCREENS_H
 #define TRIALS_SCREENS_H
 
+#include "ui/screens/console_frame.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -53,7 +54,6 @@ constexpr int TRIALS_LEVEL_COUNT = 36;
 
 /** The seats a trial is played from, and the items of a loadout the console shows. */
 constexpr int TRIALS_FIGHTERS = 2;
-constexpr int TRIALS_BADGES = 5;
 
 /** Node ids. The pages that count the fighters have those of headcount.h. The stages of the mission tree count up from TRIALS_ID_LEVEL_FIRST, the medals from BADGES_ID_MEDAL_FIRST. */
 enum {
@@ -129,12 +129,6 @@ typedef struct TrialNeighbours {
     int right, left, up, down;
 } TrialNeighbours;
 
-/** The loadout of a fighter as the archive pictures of its items. */
-typedef struct TrialLoadout {
-    int badge[TRIALS_BADGES];
-    int badges;
-} TrialLoadout;
-
 struct TrialMap;
 
 /** What the mission tree shows. */
@@ -144,7 +138,7 @@ typedef struct TrialsCatalog {
     TrialNeighbours next[TRIALS_LEVEL_COUNT];
     int focus;                            /* the trial the cursor starts on, always an open one */
     int fighters;                         /* 1 with the arena in the lower bay, 2 with a fighter in each */
-    TrialLoadout loadout[TRIALS_FIGHTERS];
+    ConsoleLoadout loadout[TRIALS_FIGHTERS];
 } TrialsCatalog;
 
 /**

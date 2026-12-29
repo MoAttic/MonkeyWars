@@ -780,6 +780,7 @@ static void dialog_churn(void) {
 
 static void notice_variants(void) {
     open_settled(PAUSE_SCREEN_ROOT);
+    s_view.fighters = 1;
     for (int kind = PAUSE_NOTICE_BOX; kind <= PAUSE_NOTICE_TRIAL; ++kind) {
         s_view.notice = kind;
         const UI_ScreenDef *def = def_of(PAUSE_SCREEN_START);

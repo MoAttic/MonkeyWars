@@ -63,6 +63,7 @@ static struct {
 void G_PauseSnapshot(PauseView *view) {
     memset(view, 0, sizeof *view);
     view->notice = s_notice;
+    view->fighters = 1;
     view->notice_leaves = G_PauseNoticeLeaves();
     view->skip_row = PAUSE_SKIP_HIDDEN;
 }

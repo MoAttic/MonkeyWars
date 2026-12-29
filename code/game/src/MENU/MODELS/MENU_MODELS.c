@@ -26,6 +26,7 @@
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
+#include "MENU/PAUSELOADOUT.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
@@ -175,8 +176,7 @@ static struct Drawing {
     Sys_JobFence fence;
 } s_drawing;
 
-/** The seats of a match that can hold a player of the mission tree, and the roster placement of each of its two bays. */
-static constexpr int TREE_SEATS = 4;
+/** The roster placement of each of the two bays of the mission tree. */
 static const s32 k_fighter_placement[TRIALS_FIGHTERS] = {0, 2};
 /** The fighters of the mission tree, and which of them the loaded world has given a model. */
 static ModelPreview s_fighters[TRIALS_FIGHTERS];
@@ -622,43 +622,31 @@ static void step_pause(int top) {
                           (BayFighter){});
 }
 
-/** Tells whether two fighters stand in the bays: in a two player trial and in a run for two. */
-static bool shows_pair(void) {
-    const TrialsRun *run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TrialsFlow_Run() : nullptr;
-    const bool climbs = run != nullptr && run->seats == TRIALS_FIGHTERS;
-    return g_gameSettings.controllerMode == 2 || climbs;
-}
-
-/**
- * Shows the fighters of the mission tree: the first seated player in the upper bay, and in a two player trial the second one
- * in the lower.
- * @param alone True under the notice of the trial and in the console of the options over the tree. The upper bay keeps the
- *        first fighter and the lower one shows the arena.
- */
-static void show_fighters(bool alone) {
-    const int wanted = shows_pair() ? TRIALS_FIGHTERS : 1;
+/** Shows the fighters of the mission tree: the first seated player in the upper bay, and in a trial for two the second one in
+ * the lower. */
+static void show_fighters(void) {
     BayFighter fighters[TRIALS_FIGHTERS] = {};
-    int shown = 0;
-    for (int seat = 0; seat < TREE_SEATS && shown < wanted; seat++) {
-        if (g_gameSettings.playerSettings[seat].enabled != 1) {
-            continue;
-        }
-        fighters[shown] = stand_fighter(&s_fighters[shown], &s_fighter_loaded[shown], &g_gameSettings.playerSettings[seat],
-                                        k_fighter_placement[shown]);
-        shown++;
+    int seats[MENU_TRIAL_FIGHTERS];
+    const int seated = Menu_TrialSeats(seats);
+    for (int i = 0; i < seated; i++) {
+        fighters[i] = stand_fighter(&s_fighters[i], &s_fighter_loaded[i], &g_gameSettings.playerSettings[seats[i]],
+                                    k_fighter_placement[i]);
     }
-    Menu_ShowTreeFighters(fighters[0], alone ? (BayFighter){} : fighters[1]);
+    Menu_ShowTreeFighters(fighters[0], fighters[1]);
 }
 
 /**
  * Finds the arena the page on top shows.
- * @param framed True under the options over the mission tree, where the arena shows for two players too.
+ * @param framed True under the options over the mission tree.
  * @param tree True on the mission tree.
  * @param notice True under the match start notice of a trial.
- * @return The level, or -1 for a page that shows none: a Gauntlet, or a two player trial with a fighter in each bay.
+ * @return The level, or -1 for a page that shows none: a Gauntlet, or a trial for two with a fighter in each bay.
  */
 static int view_level(bool framed, bool tree, bool notice) {
     const MatchState *match = Match_StateGet();
+    if ((framed || tree || notice) && Menu_TrialPair()) {
+        return -1;
+    }
     if (framed && g_gameSettings.controllerMode != PLAY_MODE_TRIALS_GRAPH) {
         return g_trialCatalogue.selection;
     }
@@ -667,10 +655,10 @@ static int view_level(bool framed, bool tree, bool notice) {
     }
     if (tree && g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
         const int level = TrialsFlow_Level();
-        return shows_pair() || level >= CARTRIDGE_LEVELS ? -1 : level; /* a pack arena has no camera track */
+        return level >= CARTRIDGE_LEVELS ? -1 : level; /* a pack arena has no camera track */
     }
     if (tree) {
-        return g_gameSettings.controllerMode == 2 ? -1 : g_trialCatalogue.selection;
+        return g_trialCatalogue.selection;
     }
     if (match->selection == 0 || match->category == MATCH_CATEGORY_PACK) {
         return -1; /* a pack arena shows its plan, it has no camera track */
@@ -871,7 +859,7 @@ void Menu_StepArenaView(void) {
         memset(s_fighter_loaded, 0, sizeof s_fighter_loaded);
     }
     if (trial) {
-        show_fighters(framed || notice);
+        show_fighters();
     } else {
         step_plan(top);
     }

@@ -715,7 +715,8 @@ static void tree_options(void) {
               act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS, 0) == MOTECH_OK && top() == TRIALS_NEXT_OPTIONS && open_count == 2,
           "the strap opens the Options page over the tree");
     const ConsoleFrame *frame = ConsoleFrame_Get();
-    check(frame->up && frame->badges == 2 && frame->badge[0] == 205 && frame->badge[1] == 206,
+    check(frame->up && frame->fighters == 1 && frame->loadout[0].badges == 2 && frame->loadout[0].badge[0] == 205 &&
+              frame->loadout[0].badge[1] == 206,
           "in the steel console with the loadout of the seated player");
     check(UI_ScreenClose(TRIALS_NEXT_OPTIONS) == MOTECH_OK && tree->build(tree->state, &focus) &&
               focus == TRIALS_ID_LEVEL_FIRST + 7,

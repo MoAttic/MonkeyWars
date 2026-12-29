@@ -182,31 +182,16 @@ static int trials_pads(void) {
 }
 
 /**
- * Finds the seats a trial is played from.
- * @param seats Receives them in seat order.
- * @return How many there are: at most one, or two in a two player trial.
- */
-static int trials_seats(int seats[TRIALS_FIGHTERS]) {
-    const int wanted = g_gameSettings.controllerMode == TRIALS_MODE_TWO_PLAYER ? TRIALS_FIGHTERS : 1;
-    int count = 0;
-    for (int i = 0; i < TRIALS_SEATS && count < wanted; i++) {
-        if (g_gameSettings.playerSettings[i].enabled == 1) {
-            seats[count++] = i;
-        }
-    }
-    return count;
-}
-
-/**
- * Opens the Options page over the mission tree, on the glass of the steel console with the loadout of the first seated
- * player beside their fighter. The cursor of the tree stands on the same trial when the page closes.
+ * Opens the Options page over the mission tree, on the glass of the steel console with the loadout of each fighter of the
+ * trial beside them. The cursor of the tree stands on the same trial when the page closes.
  * @return MOTECH_OK or the refusal of the Options page, which leaves the tree as it was.
  */
 static int trials_options(void) {
-    ConsoleFrame frame = {.up = true};
-    int seats[TRIALS_FIGHTERS];
-    if (trials_seats(seats) > 0) {
-        frame.badges = Menu_TrialLoadout(seats[0], frame.badge, CONSOLE_FRAME_BADGES);
+    ConsoleFrame frame = {.up = true, .fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1};
+    int seats[MENU_TRIAL_FIGHTERS];
+    const int seated = Menu_TrialSeats(seats);
+    for (int i = 0; i < seated; i++) {
+        frame.loadout[i].badges = Menu_TrialLoadout(seats[i], frame.loadout[i].badge, CONSOLE_FRAME_BADGES);
     }
     ConsoleFrame_Set(&frame); /* before the open, which builds the page */
     const int opened = UI_ScreenOpen(TRIALS_NEXT_OPTIONS);
@@ -616,11 +601,11 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
             catalog->stage[i] = drawn[i] ? TRIAL_STAGE_SHUT : TRIAL_STAGE_HIDDEN;
         catalog->next[i] = (TrialNeighbours){next[STAGE_RIGHT], next[STAGE_LEFT], next[STAGE_UP], next[STAGE_DOWN]};
     }
-    int seats[TRIALS_FIGHTERS];
-    const int seated = trials_seats(seats);
-    catalog->fighters = g_gameSettings.controllerMode == TRIALS_MODE_TWO_PLAYER ? TRIALS_FIGHTERS : 1;
+    int seats[MENU_TRIAL_FIGHTERS];
+    const int seated = Menu_TrialSeats(seats);
+    catalog->fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1;
     for (int i = 0; i < seated; i++) {
-        catalog->loadout[i].badges = Menu_TrialLoadout(seats[i], catalog->loadout[i].badge, TRIALS_BADGES);
+        catalog->loadout[i].badges = Menu_TrialLoadout(seats[i], catalog->loadout[i].badge, CONSOLE_FRAME_BADGES);
     }
     return trials_read_name(catalog->focus);
 }

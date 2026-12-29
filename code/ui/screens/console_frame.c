@@ -10,7 +10,7 @@
 #include "ui/screens/console_page.h"
 
 /** The slots of a rack, and the pages that can wear the console: every options page and every player page. */
-enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = 2 + CONSOLE_RACK_NODES, ROOT_PAGES = 4 };
+enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = 2 * (1 + CONSOLE_RACK_NODES), ROOT_PAGES = 4 };
 
 /** One page on the glass. A page that closes and the one that follows it are drawn at once, so each keeps its own nodes. */
 typedef struct WrappedPage {
@@ -78,16 +78,21 @@ int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, in
 }
 
 /**
- * Builds the two bays: the window on the turning fighter with the rack beside it, and the window on the arena.
+ * Builds the two bays: the window on the turning fighter with the rack beside it, and below it the window on the arena or on
+ * the second fighter with their rack.
  * @param out Receives the nodes.
  * @return How many there are.
  */
 static int build_bays(MwuiNode out[BAY_NODES]) {
     int count = 0;
     out[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .window = 1, .cells = CONSOLE_BAY_FIGHTER};
-    count = ConsoleFrame_Rack(out, count, false, s_frame.badge, s_frame.badges);
-    out[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .window = 1, .cells = CONSOLE_BAY_ARENA};
-    return count;
+    count = ConsoleFrame_Rack(out, count, false, s_frame.loadout[0].badge, s_frame.loadout[0].badges);
+    if (s_frame.fighters == 1) {
+        out[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .window = 1, .cells = CONSOLE_BAY_ARENA};
+        return count;
+    }
+    out[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .window = 1, .cells = CONSOLE_BAY_SECOND};
+    return ConsoleFrame_Rack(out, count, true, s_frame.loadout[1].badge, s_frame.loadout[1].badges);
 }
 
 void ConsoleFrame_Set(const ConsoleFrame *frame) {
@@ -101,6 +106,10 @@ const ConsoleFrame *ConsoleFrame_Get(void) {
 const MwuiNode *ConsoleFrame_Wrap(const MwuiNode *page) {
     if (!page || !s_frame.up) {
         return page;
+    }
+    if (s_frame.fighters < 1 || s_frame.fighters > CONSOLE_FRAME_FIGHTERS) {
+        (void)fprintf(stderr, "console frame: no bays for %d fighters\n", s_frame.fighters);
+        return nullptr;
     }
     WrappedPage *wrapped = nullptr;
     for (int i = 0; i < WRAPPED_PAGES && !wrapped; i++) {

@@ -19,6 +19,7 @@
 #include "ui_test_pack.h"
 #include "../screens/console_frame.h"
 #include "../screens/console_page.h"
+#include "../screens/pause_ids.h"
 #include "../screens/results_screens.h"
 #include "../screens/rom_text.h"
 #include "../screens/select_state.h"
@@ -1671,10 +1672,24 @@ void G_SelectSnapshot(int owner, UI_SelectState *state)
     for (int i = 0; i < UI_SELECT_BOTS; ++i)
         state->join[i] = (UI_SelectBot){.cell = i, .team = 1, .name = "TUROK", .tier = "NORMAL"};
 }
+static int s_trial_fighters = 1; /* 2 for a two player trial */
+
+/** The notice of a trial, with the fighters of its mission tree. */
+void G_PauseSnapshot(PauseView *view)
+{
+    *view = (PauseView){.notice = PAUSE_NOTICE_TRIAL, .fighters = s_trial_fighters,
+                        .loadout = {{.badge = {205, 206}, .badges = 2}, {.badge = {207}, .badges = 1}}};
+}
+/** The words of the confirm line with no input plugin to name its key. */
+int prompt_press_confirm(char *out, size_t capacity)
+{
+    return snprintf(out, capacity, "PRESS") < (int)capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
+}
 int G_TrialsCatalog(TrialsCatalog *catalog)
 {
     /* Every third trial is still shut and the others are open or finished, so a stage of each light is drawn. */
-    *catalog = (TrialsCatalog){.focus = 4, .fighters = 1, .loadout = {{.badge = {205, 206}, .badges = 2}}};
+    *catalog = (TrialsCatalog){.focus = 4, .fighters = s_trial_fighters,
+                               .loadout = {{.badge = {205, 206}, .badges = 2}, {.badge = {207}, .badges = 1}}};
     for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i)
         catalog->stage[i] = i % 3 == 2 ? TRIAL_STAGE_SHUT : i % 3 == 1 ? TRIAL_STAGE_PENDING : TRIAL_STAGE_FINISHED;
     return MOTECH_OK;
@@ -2013,6 +2028,76 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
         UI_ScreenReset();
         UI_SceneClearAll();
     }
+}
+
+/** Tells whether two boxes of cells are the same. */
+static bool same_cells(MwuiCells a, MwuiCells b)
+{
+    return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
+}
+
+/** Opens a screen and checks that its two views lie on the upper bay and on the lower box given. */
+static void check_views(const UI_Assets *assets, const MoTechRendererApi *api, int owner, int upper, int lower,
+                        MwuiCells lower_bay)
+{
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "a trial screen opens");
+    for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick)
+        UI_SceneTick(nullptr);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 1920.0f, 1080.0f) == MOTECH_OK, "a trial screen draws");
+    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
+    const MwuiCells first = CONSOLE_BAY_FIGHTER;
+    int found = 0;
+    for (int i = 0; i < count; ++i) {
+        if (rows[i].id != upper && rows[i].id != lower)
+            continue;
+        const MwuiRect bay = mwui_square_box((MwuiRect){0, 0, 1920.0f, 1080.0f}, &k_console_widen,
+                                             rows[i].id == upper ? first : lower_bay, MWUI_HOLD_LEFT);
+        Test_Check(rows[i].kind == MWUI_VIEWPORT && near(rows[i].x0 * 1920.0f, bay.x0, 0.5f) &&
+                       near(rows[i].y0 * 1080.0f, bay.y0, 0.5f) && near(rows[i].x1 * 1920.0f, bay.x1, 0.5f) &&
+                       near(rows[i].y1 * 1080.0f, bay.y1, 0.5f),
+                   "a view lies on its bay");
+        ++found;
+    }
+    Test_Check(found == 2, "both bays have their view");
+}
+
+/**
+ * Checks the left console of a trial on the mission tree, on the options over it and on the Rumble Pak notice: one player has
+ * the fighter above the arena, two players have a fighter and a rack in each bay.
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_trial_bays(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 1, .text_key = "back"}};
+    static const MwuiNode panel = {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)};
+    UI_ScreensPause();
+    for (s_trial_fighters = 1; s_trial_fighters <= 2; ++s_trial_fighters) {
+        const bool pair = s_trial_fighters == 2;
+        const MwuiCells lower = pair ? (MwuiCells)CONSOLE_BAY_SECOND : (MwuiCells)CONSOLE_BAY_ARENA;
+        check_views(assets, api, TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_UPPER, TRIALS_ID_VIEW_LOWER, lower);
+        check_views(assets, api, PAUSE_SCREEN_START, PAUSE_VIEW_NOTICE_FIGHTER,
+                    pair ? PAUSE_VIEW_NOTICE_SECOND : PAUSE_VIEW_NOTICE_ARENA, lower);
+
+        ConsoleFrame_Set(&(ConsoleFrame){.up = true, .fighters = s_trial_fighters});
+        const MwuiNode *framed = ConsoleFrame_Wrap(&panel);
+        Test_Check(framed != nullptr, "the options over the tree wear the console");
+        const MwuiNode *bays = &framed->children[2];
+        const int second = 1 + CONSOLE_RACK_NODES; /* the node after the first fighter and his rack */
+        Test_Check(bays->child_count == second + (pair ? 1 + CONSOLE_RACK_NODES : 1) &&
+                       bays->children[second].kind == MWUI_VIEWPORT && same_cells(bays->children[second].cells, lower),
+                   "the lower bay of the options holds the arena or the second fighter");
+        Test_Check(!pair || strcmp(bays->children[second + 1].text_key, UI_ART_RACK_LEFT_LOWER) == 0,
+                   "the second fighter has a rack");
+        ConsoleFrame_Set(nullptr);
+    }
+    s_trial_fighters = 1;
+    UI_ScreenReset();
+    UI_SceneClearAll();
 }
 
 /**
@@ -2721,6 +2806,7 @@ int main(void)
     ui_test_pack_load(); /* a strap of a registered screen draws a keycap, up to the last results check */
     check_registered_screens(assets, &api);
     check_strap_socket(assets, &api);
+    check_trial_bays(assets, &api);
     check_title_prompt(assets, &api);
     check_awards(assets, &api);
     check_results_words(theme, assets, &api);

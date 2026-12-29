@@ -68,10 +68,10 @@ static void pause_end(void) {
  * @return MOTECH_OK or the status of UI_ScreenOpen.
  */
 int G_PauseOpen(const Shared_PlayerSettingsRecord *record) {
-    ConsoleFrame frame = {.up = true};
+    ConsoleFrame frame = {.up = true, .fighters = 1};
     Control_SaveControllerSetup();
     G_PauseReason(MOTECH_PAUSE_MENU, true);
-    frame.badges = UI_Options_GetPauseLoadout(record, frame.badge, CONSOLE_FRAME_BADGES);
+    frame.loadout[0].badges = UI_Options_GetPauseLoadout(record, frame.loadout[0].badge, CONSOLE_FRAME_BADGES);
     ConsoleFrame_Set(&frame);
     Menu_ShowPauseFighter(record);
     return UI_ScreenOpen(PAUSE_SCREEN_ROOT);

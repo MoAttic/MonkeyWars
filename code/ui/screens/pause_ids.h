@@ -70,14 +70,15 @@ enum { PAUSE_MATCH_VALUE_MAX = 100 };
 
 /** What the match start notice stands in: a box on the rock for a Quickmatch, which has no setup page, or the steel console of
  * the setup pages with the arena of the match or the trial, or the glass of a Gauntlet, in its lower bay. A trial keeps the
- * upper bay of its mission tree, with the fighter turning beside the rack of its loadout. */
+ * bays of its mission tree: the fighter turning beside the rack of their loadout, with the arena below or, in a trial for two,
+ * the second fighter and their rack. */
 enum { PAUSE_NOTICE_BOX = 0, PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET, PAUSE_NOTICE_TRIAL };
 
 /** The node id of the arena view of the match start notice. */
 enum { PAUSE_VIEW_NOTICE_ARENA = 181 };
 
-/** The node id of the fighter view of the match start notice of a trial. */
-enum { PAUSE_VIEW_NOTICE_FIGHTER = 182 };
+/** The node ids of the fighter views of the match start notice of a trial, the second one in a trial for two. */
+enum { PAUSE_VIEW_NOTICE_FIGHTER = 182, PAUSE_VIEW_NOTICE_SECOND = 183 };
 
 /**
  * Tells whether the HUD of a paused match shows under a menu. It stands beside the pause bay and its confirmations, as on the
@@ -105,8 +106,8 @@ typedef struct PauseView {
     int cheat_total;
     int notice;                          /* PAUSE_NOTICE_* */
     bool notice_leaves;                  /* the match starts: the box of the notice folds away and leaves the rock */
-    int badge[CONSOLE_FRAME_BADGES];     /* the archive pictures of the loadout of a trial's notice */
-    int badges;                          /* how many of them there are */
+    int fighters;                        /* of a trial's notice: 1 with the arena below, 2 with a fighter in each bay */
+    ConsoleLoadout loadout[CONSOLE_FRAME_FIGHTERS]; /* their racks */
 } PauseView;
 
 /**

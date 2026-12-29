@@ -419,11 +419,11 @@ static void check_frame(void)
     static const MwuiNode empty = {.kind = MWUI_PANEL};
 
     ConsoleFrame_Set(nullptr);
-    Test_Check(!ConsoleFrame_Get()->up && ConsoleFrame_Get()->badges == 0, "no frame is all clear");
+    Test_Check(!ConsoleFrame_Get()->up && ConsoleFrame_Get()->fighters == 0, "no frame is all clear");
     Test_Check(ConsoleFrame_Wrap(&panel) == &panel && ConsoleFrame_Wrap(nullptr) == nullptr,
                "without a console a page is itself");
 
-    ConsoleFrame frame = {.up = true, .badges = -3};
+    ConsoleFrame frame = {.up = true, .fighters = 1, .loadout = {{.badges = -3}}};
     ConsoleFrame_Set(&frame);
     frame.up = false;
     Test_Check(ConsoleFrame_Get()->up, "the frame is copied");
@@ -433,9 +433,21 @@ static void check_frame(void)
     Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == BAYS, "a frame with no badge keeps its plates");
     Test_Check(check_wrapped(ConsoleFrame_Wrap(&empty)) == BAYS, "a panel with no rows wraps");
 
-    frame = (ConsoleFrame){.up = true, .badges = INT_MAX, .badge = {1, 2, 3, 4, 5}};
+    frame = (ConsoleFrame){.up = true, .fighters = 1, .loadout = {{.badges = INT_MAX, .badge = {1, 2, 3, 4, 5}}}};
     ConsoleFrame_Set(&frame);
     Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == BAYS, "badges past the bay are not shown");
+
+    frame.fighters = 2;
+    ConsoleFrame_Set(&frame);
+    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == 2 * (1 + CONSOLE_RACK_NODES), "two fighters have a rack each");
+    static const int wrong[] = {INT_MIN, 0, CONSOLE_FRAME_FIGHTERS + 1};
+    for (size_t i = 0; i < sizeof wrong / sizeof wrong[0]; i++) {
+        frame.fighters = wrong[i];
+        ConsoleFrame_Set(&frame);
+        Test_Check(ConsoleFrame_Wrap(&panel) == nullptr, "a count of fighters with no bays is refused");
+    }
+    frame.fighters = 1;
+    ConsoleFrame_Set(&frame);
 
     /* The console keeps 32 pages: the two above and thirty more. */
     static MwuiNode pages[31];

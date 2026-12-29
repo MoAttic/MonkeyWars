@@ -2,7 +2,7 @@
 /**
  * @module The steel console an options page wears when it opens over the pause of a running match or over the mission tree.
  * The rows of the page stand on the glass, the player's fighter turns in the upper bay beside a rack with the loadout, and the
- * arena shows through the lower bay. Nothing else of it shows: the rock stands behind the glass and black around it. An
+ * lower bay shows the arena, or the second fighter and their rack in a trial for two. Nothing else of it shows: the rock stands behind the glass and black around it. An
  * options page opened from the main menu wears no console.
  */
 #ifndef UI_SCREENS_CONSOLE_FRAME_H
@@ -19,16 +19,27 @@ extern "C" {
 /** The most badges the upper bay shows, the slots of a rack less the one of its OK. */
 enum { CONSOLE_FRAME_BADGES = 5 };
 
+/** The most fighters the bays of a console hold. */
+enum { CONSOLE_FRAME_FIGHTERS = 2 };
+
+/** The rack of one fighter. */
+typedef struct ConsoleLoadout {
+    int badge[CONSOLE_FRAME_BADGES]; /* the archive pictures of the loadout */
+    int badges;                      /* how many of them there are */
+} ConsoleLoadout;
+
 /** What the console shows. */
 typedef struct ConsoleFrame {
-    bool up;       /* the options pages wear the console */
-    int badge[CONSOLE_FRAME_BADGES]; /* the archive pictures of the loadout */
-    int badges;    /* how many of them there are */
+    bool up;      /* the options pages wear the console */
+    int fighters; /* 1 with the arena in the lower bay, 2 with a fighter in each */
+    ConsoleLoadout loadout[CONSOLE_FRAME_FIGHTERS];
 } ConsoleFrame;
 
-/** The boxes of the two bays, in cells of the menu grid. The game draws the turning fighter and the arena in them. */
+/** The boxes of the bays, in cells of the menu grid: the first fighter above, and below the arena or the second fighter. The
+ * game draws them in these. */
 #define CONSOLE_BAY_FIGHTER {18, 15, 34, 79}
 #define CONSOLE_BAY_ARENA {18, 128, 66, 79}
+#define CONSOLE_BAY_SECOND {18, 128, 34, 79}
 
 /**
  * Sets what the options pages wear from their next build on.
@@ -46,7 +57,7 @@ const ConsoleFrame *ConsoleFrame_Get(void);
  * Puts a page on the glass of the console in force.
  * @param page The root panel of the page, in storage of its own that outlives the scene.
  * @return The page itself when no console is in force, else a cartridge page with the rows of the panel on its glass, or
- *         nullptr for a missing page or more pages than the console keeps.
+ *         nullptr for a missing page, more pages than the console keeps or a count of fighters it has no bays for.
  */
 const MwuiNode *ConsoleFrame_Wrap(const MwuiNode *page);
 

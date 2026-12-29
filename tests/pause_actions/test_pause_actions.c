@@ -137,9 +137,10 @@ int G_PauseNoticeKind(void) {
 }
 
 static int s_seated_player;
+static int s_second_player = -1; /* the other seat of a trial for two */
 
 int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons) {
-    Test_Check(player == s_seated_player && max_weapons == CONSOLE_FRAME_BADGES,
+    Test_Check((player == s_seated_player || player == s_second_player) && max_weapons == CONSOLE_FRAME_BADGES,
                "the notice reads the loadout of the seated player");
     weapons_out[0] = BADGE;
     return 1;
@@ -433,7 +434,7 @@ static void the_console_stands_with_the_pause(void) {
     Test_Check(ConsoleFrame_Wrap(&panel) == &panel, "a page of the main menu wears no console");
     Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK, "the pause opens");
     const ConsoleFrame *frame = ConsoleFrame_Get();
-    Test_Check(frame->up && frame->badges == 2 && frame->badge[1] == BADGE + 1 && s_fighter == &g_gameSettings.playerSettings[SEAT] &&
+    Test_Check(frame->up && frame->fighters == 1 && frame->loadout[0].badges == 2 && frame->loadout[0].badge[1] == BADGE + 1 && s_fighter == &g_gameSettings.playerSettings[SEAT] &&
                    s_loadout == s_fighter,
                "the console holds the fighter and the loadout of the player who paused");
     const MwuiNode *framed = ConsoleFrame_Wrap(&panel);
@@ -568,17 +569,28 @@ static void the_trial_notice_holds_the_loadout(void) {
     g_gameSettings.playerSettings[0].enabled = 1;
     s_notice_kind = PAUSE_NOTICE_TRIAL;
     G_PauseSnapshot(&view);
-    Test_Check(view.notice == PAUSE_NOTICE_TRIAL && view.badges == 1 && view.badge[0] == BADGE, "a trial has its rack");
+    Test_Check(view.notice == PAUSE_NOTICE_TRIAL && view.fighters == 1 && view.loadout[0].badges == 1 &&
+                   view.loadout[0].badge[0] == BADGE && view.loadout[1].badges == 0,
+               "a trial has its rack");
     s_notice_kind = PAUSE_NOTICE_ARENA;
     G_PauseSnapshot(&view);
-    Test_Check(view.badges == 0, "a match set up by hand has none");
+    Test_Check(view.fighters == 0 && view.loadout[0].badges == 0, "a match set up by hand has none");
     s_notice_kind = PAUSE_NOTICE_BOX;
     g_gameSettings.playerSettings[0].enabled = 0;
     s_seated_player = COM_SEAT_MAX - 1;
     g_gameSettings.playerSettings[s_seated_player].enabled = 1;
     s_notice_kind = PAUSE_NOTICE_TRIAL;
     G_PauseSnapshot(&view);
-    Test_Check(view.badges == 1, "a player in the last seat has a rack");
+    Test_Check(view.loadout[0].badges == 1, "a player in the last seat has a rack");
+    g_gameSettings.controllerMode = 2;
+    g_gameSettings.playerSettings[0].enabled = 1;
+    s_second_player = 0;
+    G_PauseSnapshot(&view);
+    Test_Check(view.fighters == 2 && view.loadout[0].badges == 1 && view.loadout[1].badges == 1,
+               "a two player trial has a rack for each fighter");
+    g_gameSettings.controllerMode = 0;
+    g_gameSettings.playerSettings[0].enabled = 0;
+    s_second_player = -1;
     s_notice_kind = PAUSE_NOTICE_BOX;
     g_gameSettings.playerSettings[s_seated_player].enabled = 0;
     s_seated_player = 0;

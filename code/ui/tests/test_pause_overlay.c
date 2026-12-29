@@ -265,6 +265,7 @@ void G_PauseSnapshot(PauseView *view)
     memset(view, 0, sizeof *view);
     view->skip_row = s_skip_row;
     view->notice = s_notice;
+    view->fighters = 1;
     view->notice_leaves = s_notice_leaves;
 }
 

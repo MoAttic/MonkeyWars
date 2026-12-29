@@ -101,8 +101,13 @@ static void strap(void)
     press(TRIALS_OWNER_CATALOG, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS);
     Test_Check(top() == TRIALS_NEXT_OPTIONS, "the strap opens the standard Options page");
     const ConsoleFrame *frame = ConsoleFrame_Get();
-    Test_Check(frame->up && frame->badges == 1 && frame->badge[0] == 205, "in the console with the loadout of the player");
-    Test_Check(bays(TRIALS_NEXT_OPTIONS) == 2, "with the fighter bay and the arena bay");
+    const int fighters = g_gameSettings.controllerMode == 2 ? 2 : 1;
+    Test_Check(frame->up && frame->fighters == fighters, "in the console, with a fighter for each player of the trial");
+    for (int i = 0; i < CONSOLE_FRAME_FIGHTERS; ++i) {
+        Test_Check(frame->loadout[i].badges == (i < fighters) && (i >= fighters || frame->loadout[i].badge[0] == 205),
+                   "with the loadout of each");
+    }
+    Test_Check(bays(TRIALS_NEXT_OPTIONS) == 2, "with its two bays");
 }
 
 static void tree_again(void)
@@ -152,5 +157,11 @@ int main(void)
 
     Test_Check(UI_ScreenOpen(TRIALS_NEXT_OPTIONS) == MOTECH_OK && bays(TRIALS_NEXT_OPTIONS) == 0,
                "Options opened elsewhere afterwards is the plain pane");
+
+    press(TRIALS_NEXT_OPTIONS, MWUI_ACT_BACK, 0);
+    g_gameSettings.controllerMode = 2;
+    g_gameSettings.playerSettings[1].enabled = 1;
+    Test_Check(UI_ScreenOpen(TRIALS_OWNER_CATALOG) == MOTECH_OK, "the tree of a two player trial opens");
+    strap();
     return 0;
 }

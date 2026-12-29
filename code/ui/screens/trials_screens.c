@@ -75,7 +75,7 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     bays[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_UPPER, .window = 1, .cells = CONSOLE_BAY_FIGHTER};
     count = ConsoleFrame_Rack(bays, count, false, catalog.loadout[0].badge, catalog.loadout[0].badges);
     if (catalog.fighters == TRIALS_FIGHTERS) {
-        bays[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_LOWER, .window = 1, .cells = {18, 128, 34, 79}};
+        bays[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_LOWER, .window = 1, .cells = CONSOLE_BAY_SECOND};
         count = ConsoleFrame_Rack(bays, count, true, catalog.loadout[1].badge, catalog.loadout[1].badges);
     } else {
         static const MwuiNode arena[] = {PAGE_ARENA_BAY(TRIALS_ID_VIEW_LOWER)};

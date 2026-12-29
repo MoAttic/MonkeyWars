@@ -436,7 +436,8 @@ void Cache_SetResourceActivityState(unsigned int state) {
 }
 
 int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 player) {
-    Test_Check(model != nullptr && character == 7 && player == 0, "the bay loads the fighter of the player at its own place");
+    Test_Check(model != nullptr && character == 7 && (player == 0 || player == 2),
+               "a bay loads the fighter of its player at its own place");
     ++s_previews;
     return s_no_model ? MOTECH_ERR_NOT_FOUND : MOTECH_OK;
 }
@@ -610,21 +611,23 @@ static void check_arena(void) {
     g_gameSettings.controllerMode = 1;
     g_trialCatalogue.selection = 3;
     g_selectedLevelId = 3;
+    /* A second seat is taken, which a one player trial shows nowhere. */
+    for (int seat = 0; seat < 2; seat++) {
+        g_gameSettings.playerSettings[seat].enabled = 1;
+        g_gameSettings.playerSettings[seat].character = 7;
+    }
     s_top = TRIALS_OWNER_CATALOG;
     Test_Check(arenas_in(2) == 1, "the mission tree asks for its arena at once");
+    Test_Check(s_upper.model != nullptr && s_lower.model == nullptr, "with its fighter in the upper bay alone");
     s_resets = 0;
     s_top = PAUSE_SCREEN_START;
-    g_gameSettings.playerSettings[0].enabled = 1;
-    g_gameSettings.playerSettings[0].character = 7;
     Test_Check(arenas_in(30) == 0 && s_resets == 0, "the notice of the trial keeps the arena of the tree");
     Test_Check(s_upper.model != nullptr && s_lower.model == nullptr, "and its fighter, so no bay is empty on the way back");
-    g_gameSettings.playerSettings[0].enabled = 0;
     s_top = TRIALS_OWNER_CATALOG;
     Test_Check(arenas_in(30) == 0 && s_resets == 0, "and so does the way back");
 
     /* The options over the tree wear the console, whose bays keep the fighter and the arena of the tree. */
-    g_gameSettings.playerSettings[0].enabled = 1;
-    ConsoleFrame_Set(&(ConsoleFrame){.up = true});
+    ConsoleFrame_Set(&(ConsoleFrame){.up = true, .fighters = 1});
     static const int framed[] = {PAUSE_PAGE_OPTIONS, 20002};
     for (size_t i = 0; i < sizeof framed / sizeof framed[0]; i++) {
         s_top = framed[i];
@@ -636,15 +639,20 @@ static void check_arena(void) {
     s_top = TRIALS_OWNER_CATALOG;
     Test_Check(arenas_in(30) == 0 && s_resets == 0, "back on the tree nothing was taken down");
 
-    /* A two player tree has a fighter in each bay, so the console over it asks for the arena of the cursor. */
+    /* A two player trial has a fighter in each bay on the tree, under its options and under its notice, and no arena. */
+    s_top = -1;
+    Menu_StepArenaView();
     g_gameSettings.controllerMode = 2;
-    s_top = TRIALS_OWNER_OPTIONS;
-    Test_Check(arenas_in(30) == 0, "the tree of two players shows no arena");
-    ConsoleFrame_Set(&(ConsoleFrame){.up = true});
-    s_top = PAUSE_PAGE_OPTIONS;
-    Test_Check(arenas_in(30) == 1 && s_lower.model == nullptr, "its options show the arena in the lower bay");
-    ConsoleFrame_Set(nullptr);
-    g_gameSettings.playerSettings[0].enabled = 0;
+    static const int pair[] = {TRIALS_OWNER_CATALOG, PAUSE_PAGE_OPTIONS, TRIALS_OWNER_CATALOG, PAUSE_SCREEN_START};
+    for (size_t i = 0; i < sizeof pair / sizeof pair[0]; i++) {
+        s_top = pair[i];
+        ConsoleFrame_Set(pair[i] == PAUSE_PAGE_OPTIONS ? &(ConsoleFrame){.up = true, .fighters = 2} : nullptr);
+        s_upper = s_lower = (BayFighter){};
+        Test_Check(arenas_in(30) == 0, "a two player trial asks for no arena");
+        Test_Check(s_upper.model != nullptr && s_lower.model != nullptr && s_upper.model != s_lower.model,
+                   "a fighter stands in each bay");
+    }
+    memset(g_gameSettings.playerSettings, 0, 2 * sizeof g_gameSettings.playerSettings[0]);
     g_gameSettings.controllerMode = 0;
     s_match = (MatchState){0};
     s_top = -1;

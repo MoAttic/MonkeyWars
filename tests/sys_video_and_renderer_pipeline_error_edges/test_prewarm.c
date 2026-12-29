@@ -2,6 +2,7 @@
 /* The pipeline prewarm of code/sys/sys_video.c: its order, its progress bar and every way it stops
  * or fails. */
 #include "harness.h"
+#include "sys/sys_extract_paint.h"
 #include "sys/sys_progress_bar.h"
 #include <math.h>
 
@@ -47,11 +48,39 @@ static void progress_range(void) {
         harness_reset();
         const SysBootPlan plan = {.start = {[SYS_BOOT_STAGE_SHADERS] = ranges[i][0]},
                                   .end = {[SYS_BOOT_STAGE_SHADERS] = ranges[i][1]}};
-        Sys_VideoSetBootSteps(&plan, "");
+        Sys_VideoSetBootSteps(&plan);
         CHECK(again());
         CHECK(fabsf(harness_seen.fill_right - fill_edge(ranges[i][2])) < 1e-6f);
     }
-    Sys_VideoSetBootSteps(NULL, NULL);
+    Sys_VideoSetBootSteps(NULL);
+}
+
+static void silent_whoosh(void *user) {
+    (void)user;
+}
+
+/* With an extraction screen bound, its picture draws on its own and the prewarm reports under its bar. */
+static void extraction(void) {
+    static uint8_t rgba[16 * 10 * 6 * 10 * 4];
+    uint8_t widths[SYS_BOOT_FONT_COUNT];
+    memset(rgba, 255, sizeof rgba);
+    memset(widths, 8, sizeof widths);
+    static SysBootFont font;
+    CHECK(sys_boot_font_init(&font, rgba, 16 * 10, 6 * 10, 1, widths, 0));
+    static MoTechExtractScreen screen;
+    const MoTechExtractTheme theme = sys_extract_theme();
+    CHECK(motech_extract_screen_init(&screen, (MoTechExtractSounds){silent_whoosh, NULL}) == MOTECH_OK);
+    CHECK(motech_extract_screen_fonts_ready(&screen, &theme) == MOTECH_OK);
+    CHECK(motech_extract_screen_advance(&screen, MOTECH_EXTRACT_PAUSE_SECONDS) == MOTECH_OK);
+    CHECK(motech_extract_screen_add_rom(&screen, "NUS-NRWE-USA") == MOTECH_OK);
+    harness_reset();
+    Sys_VideoSetBootExtract(&screen, &font);
+    CHECK(Sys_VideoDrawExtract());
+    CHECK(again());
+    CHECK(!strncmp(screen.status, "Building index  (", 17));
+    CHECK(screen.fraction == 1.0f);
+    Sys_VideoSetBootExtract(NULL, NULL);
+    CHECK(Sys_VideoDrawExtract());
 }
 
 static void stops(void) {
@@ -161,6 +190,7 @@ int main(void) {
     CHECK(!Sys_PrewarmPipelines()); /* before any window */
     healthy();
     progress_range();
+    extraction();
     stops();
     failures();
     init_survives_a_failed_prewarm();

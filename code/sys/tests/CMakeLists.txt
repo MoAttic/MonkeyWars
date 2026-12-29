@@ -45,6 +45,8 @@ foreach(module boot_font core engine extract_paint live split_finite)
     set_tests_properties(sys_test_${module} PROPERTIES TIMEOUT 10)
 endforeach()
 target_link_options(sys_test_engine PRIVATE "LINKER:--wrap=motech_engine_host")
+# The step texts are read from the importer's header, named from the source root.
+target_include_directories(sys_test_extract_paint PRIVATE "${PROJECT_SOURCE_DIR}")
 set_tests_properties(sys_test_core PROPERTIES
     ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/core/config;XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/core/data")
 add_executable(sys_test_platform_ticks test_platform_ticks.c)

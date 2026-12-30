@@ -661,10 +661,10 @@ static void run_map(void) {
     g_ticked = 0;
     check(TrialMap_Step(MENU_STEP) == MOTECH_OK && g_ticked == 0, "a map that stands draws nothing anew");
 
-    /* Up and down with no room that way peek. The camera stays between the ground and the fog. */
+    /* Up with no room that way peeks and down goes to the steel bar. The camera stays between the ground and the fog. */
     const MwuiNode *row = room_row(pages, 0);
-    check(row && row->step->up == TRIALS_ID_PEEK_UP && row->step->down == TRIALS_ID_PEEK_DOWN && row->step->left == 0,
-          "a step past the last open room peeks");
+    check(row && row->step->up == TRIALS_ID_PEEK_UP && row->step->down == TRIALS_ID_LOADOUT && row->step->left == 0,
+          "a step up past the last open room peeks, and one down leaves the map for its buttons");
     TrialMap_Peek(-1);
     check(TrialMap_Step(MENU_STEP) == MOTECH_OK && g_ticked == 0, "nothing lies under the ground");
 
@@ -687,13 +687,15 @@ static void run_map(void) {
     float same = 0.0f;
     (void)glide(&map, pages, &same, 4, &back);
     check(peeked > end + 20.0f && same == peeked, "a peek rises one floor and no farther than the fog lets it");
+    check(room_row(pages, 4)->step->down == TRIALS_ID_PEEK_DOWN, "a step down brings the camera back first");
     TrialMap_EndPeek();
     (void)glide(&map, pages, &same, 4, &back);
     check(same == end, "and the camera comes back to the cursor");
-    /* Under the bar of two fighters the strip stands on the lower pane. */
+    /* Under the bar of two fighters the strip has less room above and ends over the same steel bar. */
     map.barred = true;
     (void)TrialMap_Build(&map, pages);
-    check(room_row(pages, 4)->cells.y == end + 12.0f && pages[1].children[0].soft.bottom == 213.0f, "a run for two stands lower");
+    check(room_row(pages, 4)->cells.y == end && pages[1].children[0].soft.bottom == 201.0f && pages[1].children[0].soft.top >= 63.0f,
+          "a run for two stands between its two bars");
     int cleared = 0, open = 0;
     for (int i = 0; i < pages[3].child_count; ++i) {
         const MwuiNode *mark = &pages[3].children[i];

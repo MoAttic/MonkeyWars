@@ -50,7 +50,7 @@ constexpr size_t UI_SELECT_TEXT = 48;
 enum {
     UI_SELECT_ID_NONE = 0,
     UI_SELECT_ID_BAG_CELL = 60,          /* + item: its square on the page of the items */
-    UI_SELECT_ID_BAG_GO = 80,            /* the strap of that page, which goes on to the match */
+    UI_SELECT_ID_BAG_GO = 80,            /* the strap of that page, which goes back to the map */
     UI_SELECT_ID_BAG_VIEW = 90,          /* + item: the room of its 3D model */
     UI_SELECT_ID_CHARACTER_CELL = 100,   /* + roster row: the portrait of a character that may be chosen */
     UI_SELECT_ID_CHARACTER_RANDOM = 120, /* the question mark */

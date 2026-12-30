@@ -58,15 +58,17 @@ enum {
     BADGES_ID_PLAYER = 5,
     TRIALS_ID_VIEW_UPPER = 6, /* the upper bay: the fighter of the first player */
     TRIALS_ID_VIEW_LOWER = 7, /* the lower bay: the arena, or the fighter of the second player */
-    TRIALS_ID_OPTIONS = 8,    /* the button on the strap, which opens the options over the tree */
+    TRIALS_ID_OPTIONS = 8,    /* the button on the strap or on the steel bar of a run, which opens the options over the tree */
     TRIALS_ID_YES = 9,        /* leaves the tree for the main menu */
     TRIALS_ID_NO = 10,        /* stays on the tree */
     TRIALS_ID_VIEW_BAR = 11,  /* the window on the arena in the bar of two fighters */
+    TRIALS_ID_LOADOUT = 12,   /* on the steel bar of a run: opens the weapon chooser over the map */
+    TRIALS_ID_ITEMS = 13,     /* on the steel bar of a run: opens the items over the map */
     TRIALS_ID_LEVEL_FIRST = 100,
     BADGES_ID_MEDAL_FIRST = 200,
     TRIALS_ID_LIST_FIRST = 1000, /* plus the place in the list of the Trials */
-    TRIALS_ID_PEEK_UP = 2000,    /* the map of a run: a step past the last open room moves the camera */
-    TRIALS_ID_PEEK_DOWN = 2001,
+    TRIALS_ID_PEEK_UP = 2000,    /* the map of a run: a step up past the last open room moves the camera */
+    TRIALS_ID_PEEK_DOWN = 2001,  /* and a step down brings it back */
     TRIALS_ID_ROOM_FIRST = 100000 /* plus the number of a room of a run */
 };
 

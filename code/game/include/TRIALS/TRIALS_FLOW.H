@@ -97,8 +97,8 @@ int TrialsFlow_Level(void);
 const char *TrialsFlow_Theme(void);
 
 /**
- * Answers the map of a run. The cursor moves to a room, a step past the last one or the wheel peeks, and a chosen room leads to the weapon chooser, the items or the notice of the
- * match, whichever has something to show first.
+ * Answers the map of a run. The cursor moves to a room, a step up past the last one or the wheel peeks, and a chosen room leads
+ * to the notice of its match. The weapon chooser and the items open from their own buttons alone.
  * @param action The action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the map does not own, or a refusal.
  */
@@ -108,19 +108,26 @@ int TrialsFlow_MapAction(const MwuiAction *action);
 /** Tells whether a player may carry a weapon in the chooser. Outside a run every weapon goes. */
 bool TrialsFlow_WeaponOpen(s32 player, s32 weapon);
 
-/** Shows in the chooser what a player carries. @param values Receives the entry of each column, -1 for an empty one. */
+/**
+ * Shows in the chooser what a player carries.
+ * @param values Receives the entry of each column, -1 for an empty one and for every one outside a run.
+ */
 void TrialsFlow_ReadRack(s32 player, s32 values[5]);
 
-/** Takes the rack a player chose. @return MOTECH_OK or MOTECH_ERR_INVALID. */
+/**
+ * Takes the rack a player chose.
+ * @param values The entry of each column, below 0 for an empty one.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a rack the run refuses.
+ */
 int TrialsFlow_TakeRack(s32 player, const s32 values[5]);
 
-/** Leaves the weapon chooser for the page that follows. */
+/** Keeps the run with the racks it took and closes the weapon chooser, so the map stands again. */
 int TrialsFlow_AfterRacks(void);
 
 /** Fills the page of the items. */
 void TrialsFlow_ReadBag(UI_SelectBag *bag);
 
-/** Answers the page of the items: a square uses its item, the strap goes on to the match and back returns to the map. */
+/** Answers the page of the items: a square uses its item, and the strap and back return to the map. */
 int TrialsFlow_BagAction(const MwuiAction *action);
 
 /** Enters the room under the cursor and keeps the run. @return MOTECH_OK or the refusal of the run. */

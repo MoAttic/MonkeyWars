@@ -17,10 +17,10 @@
  * over the foot of the pane and one floor to the next. */
 static constexpr float COLUMN_X = 117.0f, COLUMN_STEP = 22.5f, FLOOR_UP = 15.0f, FLOOR_STEP = 30.0f;
 /** The pane of glass the strip stands on, alone and under the bar of two fighters, and the rows its two ends clear in. The fog
- * clears over as many. */
+ * clears over as many. Both end over the steel bar of the buttons. */
 static const struct Pane {
     float top, foot;
-} k_panes[2] = {{19.0f, 201.0f}, {CONSOLE_BAR_GLASS_TOP + 1.0f, CONSOLE_BAR_GLASS_FOOT - 1.0f}};
+} k_panes[2] = {{19.0f, 201.0f}, {CONSOLE_BAR_GLASS_TOP + 1.0f, 201.0f}};
 static constexpr float PANE_SOFT = 14.0f;
 /** The floors over the frontier that show, and how far over the last of them the edge of the fog lies. */
 static constexpr float SIGHT_FLOORS = 2.0f, FOG_EDGE = 0.75f;
@@ -320,8 +320,9 @@ static MwuiNode build_marks(const TrialMap *map) {
 }
 
 /**
- * Gives every open room a row. One out of view keeps a row with no area, so the cursor can go to it. Up and down with no open room
- * that way peek, and during a peek they always do.
+ * Gives every open room a row. One out of view keeps a row with no area, so the cursor can go to it. Up with no open room that way
+ * peeks, and during a peek it always does. Down brings a camera that peeks up back, and with no open room that way it goes to the
+ * steel bar under the map.
  * @param map The strip.
  * @return The page.
  */
@@ -338,13 +339,14 @@ static MwuiNode build_rows(const TrialMap *map) {
         const Point at = middle_of(room);
         const float w = k_half[room->look].w, h = k_half[room->look].h;
         const bool shown = at.y > ends.top && at.y < ends.bottom;
-        const bool peeks = s_view.peek != 0;
         steps[i] = (MwuiStep){.right = row_of(room->next[0]), .left = row_of(room->next[1]), .up = TRIALS_ID_PEEK_UP,
-                              .down = TRIALS_ID_PEEK_DOWN};
-        if (!peeks && room->next[2] >= 0) {
+                              .down = TRIALS_ID_LOADOUT};
+        if (s_view.peek == 0 && room->next[2] >= 0) {
             steps[i].up = row_of(room->next[2]);
         }
-        if (!peeks && room->next[3] >= 0) {
+        if (s_view.peek > 0) {
+            steps[i].down = TRIALS_ID_PEEK_DOWN;
+        } else if (room->next[3] >= 0) {
             steps[i].down = row_of(room->next[3]);
         }
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = row_of(room->number), .bare = 1, .wheels = 1,

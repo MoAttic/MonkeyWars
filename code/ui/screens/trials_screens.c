@@ -36,6 +36,11 @@ static const MwuiNode k_tree_words[] = {
     PAGE_WORDS("trials.name", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 104, 204, 160, 9),
 };
 
+/** The words over the map of a run. The name of its room stands beside the steel bar under it. */
+static const MwuiNode k_run_words[] = {
+    PAGE_WORDS("trials.heading", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 106, 8, 160, 9),
+};
+
 /** The steel of the bar of two fighters from its edge inward: the width of each frame in cells and its colours above and to the
  * left and below and to the right. The last one is the rim of the picture. */
 static const struct BarFrame {
@@ -61,14 +66,37 @@ static const MwuiNode k_bar_words[] = {
 /** The strap of the mission tree, held with the left console. */
 static const MwuiNode k_tree_strap[] = {STRAP("trials.strap", TRIALS_ID_OPTIONS)};
 
+/** The strap of the map of a run, whose options stand on the steel bar: who plays, with the number in the round socket. */
+#define RUN_STRAP(words, number)                                                                                        \
+    PAGE_STRAP_WORDS(words),                                                                                            \
+        {.kind = MWUI_LABEL, .text_key = (number), .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,              \
+         .align = MWUI_ALIGN_CENTRE, .hold = MWUI_HOLD_LEFT, .cells = {62, 105, 15, 13}}
+static const MwuiNode k_run_strap[] = {RUN_STRAP("=PLAYER", "=1")};
+static const MwuiNode k_run_pair_strap[] = {RUN_STRAP("=PLAYERS", "=2")};
+
+/** The buttons on the steel bar under the map of a run, from the left. */
+static const struct RunButton {
+    int id;
+    const char *words;
+} k_run_buttons[] = {{TRIALS_ID_LOADOUT, "=LOADOUT"}, {TRIALS_ID_ITEMS, "=ITEMS"}, {TRIALS_ID_OPTIONS, "trials.strap"}};
+enum { RUN_BUTTONS = sizeof k_run_buttons / sizeof k_run_buttons[0] };
+/** The box of the bar, how far its first button stands in from its corner, the box of a button and the cells from one to the next. */
+static const MwuiCells k_run_bar = {143.0f, 202.5f, 119.0f, 13.0f};
+static constexpr float RUN_INSET = 1.5f, RUN_BUTTON_W = 38.0f, RUN_BUTTON_H = 10.0f, RUN_BUTTON_STEP = 39.0f;
+/** The steel of the bar and of a button: the frame of each and the face inside it. */
+static const struct BarFrame k_run_frame = {0.6f, 0x69656A, 0x2A292B}, k_run_edge = {0.8f, 0xA29DA4, 0x3C3A3E};
+static constexpr uint32_t RUN_PLATE = 0x3C3A3E, RUN_FACE = 0x565358;
+/** The name of the room, the plate and the frame of the bar, and the face, the frame and the words of each button. */
+enum { RUN_NODES = 1 + 1 + BAR_SIDES + RUN_BUTTONS * (1 + BAR_SIDES + 1) };
+
 /** The pages of the tree screen: the console, the bays, the tree and the words. */
 enum {
     TREE_BAYS = CONSOLE_FRAME_PAGES,
     TREE_FIRST = TREE_BAYS + 1,
     TREE_WORDS = TREE_FIRST + TRIAL_TREE_PAGES,
     TREE_STRAP = TREE_WORDS + 1,
-    TREE_BAR = TREE_STRAP + 1, /* of two fighters alone */
-    TREE_PAGES = TREE_BAR + 1
+    TREE_MORE = TREE_STRAP + 1, /* the bar of two fighters and the steel bar of a run, each where it stands */
+    TREE_PAGES = TREE_MORE + 2
 };
 
 /**
@@ -88,18 +116,65 @@ static MwuiNode bar_part(MwuiCells cells, MwuiHold hold, uint32_t rgb) {
  * @param count How many there are.
  * @param at The outer box of the frame.
  * @param frame Its width and colours.
- * @param wide True for a frame that widens with the window.
+ * @param hold The side of the window it stays at, or MWUI_HOLD_SPAN for a frame that widens with the window.
  * @return The new count.
  */
-static int add_bar_frame(MwuiNode *out, int count, MwuiCells at, const struct BarFrame *frame, bool wide) {
-    const MwuiHold flat = wide ? MWUI_HOLD_SPAN : MWUI_HOLD_LEFT;
-    const MwuiHold right = wide ? MWUI_HOLD_RIGHT : MWUI_HOLD_LEFT;
+static int add_bar_frame(MwuiNode *out, int count, MwuiCells at, const struct BarFrame *frame, MwuiHold hold) {
+    const bool wide = hold == MWUI_HOLD_SPAN;
+    const MwuiHold left = wide ? MWUI_HOLD_LEFT : hold, right = wide ? MWUI_HOLD_RIGHT : hold;
     const float width = frame->width;
-    out[count++] = bar_part((MwuiCells){at.x, at.y + at.h - width, at.w, width}, flat, frame->shade);
+    out[count++] = bar_part((MwuiCells){at.x, at.y + at.h - width, at.w, width}, hold, frame->shade);
     out[count++] = bar_part((MwuiCells){at.x + at.w - width, at.y, width, at.h}, right, frame->shade);
-    out[count++] = bar_part((MwuiCells){at.x, at.y, at.w - width, width}, flat, frame->light);
-    out[count++] = bar_part((MwuiCells){at.x, at.y, width, at.h - width}, MWUI_HOLD_LEFT, frame->light);
+    out[count++] = bar_part((MwuiCells){at.x, at.y, at.w - width, width}, hold, frame->light);
+    out[count++] = bar_part((MwuiCells){at.x, at.y, width, at.h - width}, left, frame->light);
     return count;
+}
+
+/**
+ * Tells whether a row stands on the steel bar of a run.
+ * @param id The row.
+ * @return True when it is so.
+ */
+static bool on_run_bar(int id) {
+    bool found = false;
+    for (int i = 0; i < RUN_BUTTONS; i++) {
+        found = found || k_run_buttons[i].id == id;
+    }
+    return found;
+}
+
+/**
+ * Builds the steel bar under the map of a run. Its buttons press at the first click and leave the cursor on its room. Left and
+ * right step between them and up goes back to the room.
+ * @param room The row of the room under the cursor.
+ * @param named True to show the name of the room beside the bar, which the bar of two fighters shows for itself.
+ * @return The page.
+ */
+static MwuiNode build_run_bar(int room, bool named) {
+    static MwuiNode nodes[RUN_NODES];
+    static MwuiStep steps[RUN_BUTTONS];
+    int count = 0;
+    if (named) {
+        /* It has the room between the bays, which widen with the window, and the bar. */
+        nodes[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "trials.name", .bare = 1, .thin = 1,
+                                    .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_LEFT, .letters = 1.0f, .fits = 1,
+                                    .hold = MWUI_HOLD_SPAN, .grow = {.x = 1.0f, .w = -1.0f}, .cells = {104, 204, 37, 9}};
+    }
+    nodes[count++] = bar_part(k_run_bar, MWUI_HOLD_RIGHT, RUN_PLATE);
+    count = add_bar_frame(nodes, count, k_run_bar, &k_run_frame, MWUI_HOLD_RIGHT);
+    for (int i = 0; i < RUN_BUTTONS; i++) {
+        const int id = k_run_buttons[i].id;
+        const MwuiCells at = {k_run_bar.x + RUN_INSET + RUN_BUTTON_STEP * (float)i, k_run_bar.y + RUN_INSET, RUN_BUTTON_W, RUN_BUTTON_H};
+        steps[i] = (MwuiStep){.right = i + 1 < RUN_BUTTONS ? k_run_buttons[i + 1].id : 0, .left = i > 0 ? k_run_buttons[i - 1].id : 0,
+                              .up = room};
+        nodes[count++] = bar_part(at, MWUI_HOLD_RIGHT, RUN_FACE);
+        count = add_bar_frame(nodes, count, at, &k_run_edge, MWUI_HOLD_RIGHT);
+        nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = id, .text_key = k_run_buttons[i].words, .bare = 1, .thin = 1,
+                                    .bank = UI_FONT_STYLE_THIN_STRAP, .align = MWUI_ALIGN_CENTRE, .letters = 1.0f,
+                                    .strap = id == TRIALS_ID_OPTIONS, .say = MWUI_SAY_STRAP, .press = MWUI_PRESS_KEEPS, .step = &steps[i],
+                                    .pane = 1, .hold = MWUI_HOLD_RIGHT, .cells = at};
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
 }
 
 /**
@@ -114,13 +189,13 @@ static MwuiNode build_bar(MwuiNode *words) {
     int count = 0;
     for (int i = 0; i < BAR_FRAMES; i++) {
         const float width = k_bar_frames[i].width;
-        count = add_bar_frame(nodes, count, at, &k_bar_frames[i], true);
+        count = add_bar_frame(nodes, count, at, &k_bar_frames[i], MWUI_HOLD_SPAN);
         at = (MwuiCells){at.x + width, at.y + width, at.w - 2.0f * width, at.h - 2.0f * width};
     }
     const float rim = k_bar_rim.width;
     const MwuiCells picture = {view.x - rim, view.y - rim, view.w + 2.0f * rim, view.h + 2.0f * rim};
     const float end = picture.x + picture.w, foot = picture.y + picture.h;
-    count = add_bar_frame(nodes, count, picture, &k_bar_rim, false);
+    count = add_bar_frame(nodes, count, picture, &k_bar_rim, MWUI_HOLD_LEFT);
     nodes[count++] = bar_part((MwuiCells){at.x, at.y, picture.x - at.x, at.h}, MWUI_HOLD_LEFT, BAR_PLATE);
     nodes[count++] = bar_part((MwuiCells){picture.x, at.y, picture.w, picture.y - at.y}, MWUI_HOLD_LEFT, BAR_PLATE);
     nodes[count++] = bar_part((MwuiCells){picture.x, foot, picture.w, at.y + at.h - foot}, MWUI_HOLD_LEFT, BAR_PLATE);
@@ -145,7 +220,8 @@ static MwuiNode build_bar(MwuiNode *words) {
 }
 
 /**
- * Gives the mission tree or the map of a run and puts the cursor on the stage the game suggests, or keeps it where it is.
+ * Gives the mission tree or the map of a run and puts the cursor on the stage the game suggests. On the steel bar of a run it
+ * stays where it is, also while the map glides under it.
  * @param state Unused.
  * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
  * @return The root, or nullptr when the game holds no mission tree.
@@ -177,22 +253,27 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     ConsoleFrame_Console(pair, pages);
     pages[TREE_BAYS] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
     static_assert((int)TRIAL_MAP_PAGES == (int)TRIAL_TREE_PAGES, "the map of a run takes the pages of the tree");
+    int page = TREE_MORE;
+    pages[TREE_WORDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_tree_words)};
+    pages[TREE_STRAP] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_tree_strap)};
     if (catalog.map != nullptr) {
-        *focus_id = TrialMap_Build(catalog.map, &pages[TREE_FIRST]);
+        const int room = TrialMap_Build(catalog.map, &pages[TREE_FIRST]);
+        *focus_id = on_run_bar(*focus_id) ? *focus_id : room;
+        pages[TREE_WORDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_run_words)};
+        pages[TREE_STRAP].children = pair ? k_run_pair_strap : k_run_strap;
+        pages[TREE_STRAP].child_count = sizeof k_run_strap / sizeof k_run_strap[0];
+        pages[page++] = build_run_bar(room, !pair);
     } else {
         TrialTree_Build(&catalog, &pages[TREE_FIRST]);
         *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;
     }
     if (pair) {
-        pages[TREE_BAR] = build_bar(&pages[TREE_WORDS]);
-    } else {
-        pages[TREE_WORDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_tree_words)};
+        pages[page++] = build_bar(&pages[TREE_WORDS]);
     }
     for (int i = TREE_FIRST; i <= TREE_WORDS; i++) {
         pages[i].grow = (MwuiGrow)PAGE_MIDDLE_GROWS;
     }
-    pages[TREE_STRAP] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_tree_strap)};
-    root = (MwuiNode)PAGE_SETUP_ROOT(.children = pages, .child_count = pair ? TREE_PAGES : TREE_BAR);
+    root = (MwuiNode)PAGE_SETUP_ROOT(.children = pages, .child_count = page);
     root.square = PageConsoleWiden(pair);
     return &root;
 }

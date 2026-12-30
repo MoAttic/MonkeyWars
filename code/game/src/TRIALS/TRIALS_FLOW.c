@@ -586,17 +586,16 @@ static int open_notice(void) {
 }
 
 /**
- * Opens the items when the bag holds any that work, else the notice of the match.
+ * Opens the items over the map, with the cursor on the first kind the bag holds.
  * @return MOTECH_OK or the refusal of the page.
  */
 static int open_bag(void) {
-    for (int i = 0; i < TRIALS_ITEMS; i++) {
-        if (s_run.bag[i] > 0) {
-            UI_SelectStateGet()->bag.cursor = i;
-            return UI_ScreenOpen(UI_SELECT_OWNER_BAG);
-        }
+    int first = 0;
+    while (first < TRIALS_ITEMS && s_run.bag[first] == 0) {
+        first++;
     }
-    return open_notice();
+    UI_SelectStateGet()->bag.cursor = first < TRIALS_ITEMS ? first : 0;
+    return UI_ScreenOpen(UI_SELECT_OWNER_BAG);
 }
 
 /**
@@ -612,24 +611,24 @@ static int peek_of(const MwuiAction *action) {
 }
 
 /**
- * Opens the weapon chooser, or what comes after it when there is nothing to choose.
+ * Opens the weapon chooser over the map.
  * @return MOTECH_OK or the refusal of the page.
  */
 static int open_racks(void) {
-    bool chooses = false;
-    for (int i = 0; i < s_run.seats; i++) {
-        chooses = chooses || !s_run.seat[i].kit.fixed;
-    }
-    if (s_run.arsenal == 0 || !chooses) {
-        return open_bag(); /* with the own weapon alone there is nothing to choose */
-    }
     const int begun = Equip_BeginSelection();
-    return begun == MOTECH_OK ? UI_ScreenOpen(UI_SELECT_OWNER_EQUIPMENT) : begun;
+    if (begun != MOTECH_OK) {
+        return begun;
+    }
+    const int opened = UI_ScreenOpen(UI_SELECT_OWNER_EQUIPMENT);
+    if (opened != MOTECH_OK) {
+        Equip_EndSelection();
+    }
+    return opened;
 }
 
 /**
- * Answers the map of a run. The cursor moves to a room, a step past the last one or the wheel peeks, and a chosen room leads
- * to the weapon chooser, the items or the notice of the match, whichever has something to show first.
+ * Answers the map of a run. The cursor moves to a room, a step up past the last one or the wheel peeks, and a chosen room leads
+ * to the notice of its match. The weapon chooser and the items open from their own buttons alone.
  * @param action The action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the map does not own, or a refusal.
  */
@@ -642,6 +641,12 @@ int TrialsFlow_MapAction(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_FOCUS) {
         return MOTECH_OK;
     }
+    if (action->id == TRIALS_ID_LOADOUT || action->id == TRIALS_ID_ITEMS) {
+        if (action->kind == MWUI_ACT_FOCUS) {
+            return MOTECH_OK;
+        }
+        return action->id == TRIALS_ID_LOADOUT ? open_racks() : open_bag();
+    }
     if (action->id < TRIALS_ID_ROOM_FIRST) {
         return MOTECH_ERR_NOT_FOUND;
     }
@@ -650,7 +655,7 @@ int TrialsFlow_MapAction(const MwuiAction *action) {
     if (status != MOTECH_OK || action->kind != MWUI_ACT_ACTIVATE) {
         return status == MOTECH_OK ? UI_ScreenRefresh(TRIALS_OWNER_CATALOG) : status;
     }
-    return open_racks();
+    return open_notice();
 }
 
 /* ---- the weapon chooser ------------------------------------------------------------------------------------------------- */
@@ -683,20 +688,20 @@ bool TrialsFlow_WeaponOpen(s32 player, s32 weapon) {
 /**
  * Shows in the chooser what a player carries.
  * @param player The player.
- * @param values Receives the entry of each column, -1 for an empty one.
+ * @param values Receives the entry of each column, -1 for an empty one and for every one outside a run.
  */
 void TrialsFlow_ReadRack(s32 player, s32 values[EQUIP_ITEM_COLUMNS]) {
     const int seat = run_seat(player);
-    for (int column = 0; seat >= 0 && column < EQUIP_ITEM_COLUMNS; column++) {
-        values[column] = Equip_ColumnEntry(column, s_run.seat[seat].weapon[column + 1]);
+    for (int column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
+        values[column] = seat >= 0 ? Equip_ColumnEntry(column, s_run.seat[seat].weapon[column + 1]) : -1;
     }
 }
 
 /**
  * Takes the rack a player chose.
  * @param player The player.
- * @param values The item of each column.
- * @return MOTECH_OK or MOTECH_ERR_INVALID.
+ * @param values The item of each column, below 0 for an empty one.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for an item no weapon of the run stands for or a rack that TrialsRun_Arm refuses.
  */
 int TrialsFlow_TakeRack(s32 player, const s32 values[EQUIP_ITEM_COLUMNS]) {
     const int seat = run_seat(player);
@@ -708,18 +713,21 @@ int TrialsFlow_TakeRack(s32 player, const s32 values[EQUIP_ITEM_COLUMNS]) {
     weapon[0] = s_run.seat[seat].kit.melee;
     for (int column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
         const EquipEntry *item = Equip_ColumnItem(column, values[column]);
+        if (item == nullptr && values[column] >= 0) {
+            return MOTECH_ERR_INVALID;
+        }
         weapon[column + 1] = item != nullptr ? (int8_t)item->kind : TRIALS_NO_WEAPON;
     }
     return TrialsRun_Arm(&s_run, seat, weapon);
 }
 
 /**
- * Leaves the weapon chooser for the page that follows.
+ * Keeps the run with the racks it took and closes the weapon chooser, so the map stands again.
  * @return MOTECH_OK or the refusal of the page.
  */
 int TrialsFlow_AfterRacks(void) {
-    const int closed = UI_ScreenClose(UI_SELECT_OWNER_EQUIPMENT);
-    return closed == MOTECH_OK ? open_bag() : closed;
+    keep_run();
+    return UI_ScreenClose(UI_SELECT_OWNER_EQUIPMENT);
 }
 
 /* ---- the items ---------------------------------------------------------------------------------------------------------- */
@@ -737,7 +745,7 @@ void TrialsFlow_ReadBag(UI_SelectBag *bag) {
 }
 
 /**
- * Answers the page of the items: a square uses its item, the strap goes on to the match and back returns to the map.
+ * Answers the page of the items: a square uses its item, and the strap and back return to the map.
  * @param action The action.
  * @return MOTECH_OK or the refusal of the page or the run.
  */
@@ -747,7 +755,7 @@ int TrialsFlow_BagAction(const MwuiAction *action) {
         return UI_ScreenClose(UI_SELECT_OWNER_BAG);
     }
     if (action->id == UI_SELECT_ID_BAG_GO) {
-        return action->kind == MWUI_ACT_ACTIVATE ? open_notice() : MOTECH_OK;
+        return action->kind == MWUI_ACT_ACTIVATE ? UI_ScreenClose(UI_SELECT_OWNER_BAG) : MOTECH_OK;
     }
     if (item < 0 || item >= TRIALS_ITEMS) {
         return MOTECH_ERR_NOT_FOUND;

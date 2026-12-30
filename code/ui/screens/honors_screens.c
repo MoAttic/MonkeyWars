@@ -183,10 +183,13 @@ static int read_career(void) {
 
 /* ---- the steel of both pages ---------------------------------------------------------------------------------------- */
 
+/** The glass, and the button of the strap, which draws nothing. It leaves the cursor where it stands. */
 static const MwuiNode k_glass[] = {
     PAGE_WIDE_GLASS(90, 18, 187, 183),
     PAGE_WIDE_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 18, 0, 183, 18, 201),
     PAGE_WIDE_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, 255, 18, 0, 183, 18, 201),
+    {.kind = MWUI_BUTTON, .id = HONORS_ID_STRAP, .bare = 1, .strap = 1, .press = MWUI_PRESS_KEEPS, .hold = MWUI_HOLD_LEFT,
+     .cells = {15, 103, 62, 15}},
 };
 static const MwuiNode k_steel[] = {
     PAGE_PICTURE(UI_ART_CONSOLE_LEFT, 2, 2, 100, 217),
@@ -194,22 +197,20 @@ static const MwuiNode k_steel[] = {
 };
 static const MwuiNode k_upper_bay[] = {PAGE_BAY_GLASS(18, 15, 66, 80)};
 static const MwuiNode k_lower_bay[] = {PAGE_BAY_GLASS(18, 128, 66, 79)};
-/** The strap, which leaves the cursor where it stands. */
+/** The words of the strap and its keycap. */
 static const MwuiNode k_strap[] = {
     PAGE_STRAP_WORDS("honors.players"),
     PAGE_STRAP_KEYCAP,
-    {.kind = MWUI_BUTTON, .id = HONORS_ID_STRAP, .bare = 1, .strap = 1, .press = MWUI_PRESS_KEEPS, .hold = MWUI_HOLD_LEFT,
-     .cells = {15, 103, 62, 15}},
 };
 
 /** The pages the steel takes. */
 constexpr int STEEL_PAGES = 3;
 
-/** The glass, which lies under all else. */
+/** The glass, which lies under all else. The button in it comes before every badge, so it is the row a lost focus goes back to. */
 static const MwuiNode k_glass_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(k_glass)};
 
 /**
- * Builds the steel, the lower bay and the strap.
+ * Builds the steel, the lower bay and the words of the strap.
  * @param pages Receives STEEL_PAGES pages.
  * @return STEEL_PAGES.
  */

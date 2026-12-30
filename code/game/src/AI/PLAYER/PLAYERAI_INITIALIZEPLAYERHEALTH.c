@@ -2,6 +2,7 @@
 #include "COMMON/WORLD.H"
 #include "PORT/MATCH_ROLES.H"
 #include "PORT/HUMAN_SEAT.H"
+#include "PORT/PLAYER_BODY.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/PARTICLE_COLLISION_PROBE_RESULT.H"
 #include "include_asm.h"
@@ -160,16 +161,11 @@ positive:
 
 typedef struct { u8 pad0[0x18]; s32 health; u8 pad1C[0xE0]; f32 x, y, z; } ActorTemplate;
 _Static_assert(sizeof(ActorTemplate) == 264, "pack record");
-struct Shared_World;
-extern void *Scene_FindActorDefinition(struct Shared_World *, s32, s32);
 
 /* enabled of g_gameSettings.counters is a game option word, read through an option view. */
 typedef struct { s32 enabled; } GameOption;
 static inline s32 optionEnabled(GameOption *option) {
     return option->enabled;
-}
-static inline ActorTemplate *findModel(s32 kind, s32 id) {
-    return Scene_FindActorDefinition(&g_world, kind, id);
 }
 static inline s32 startHealth(SharedPlayer *player) {
     s32 health;
@@ -187,16 +183,8 @@ static inline s32 startHealth(SharedPlayer *player) {
     return health;
 }
 void Playerai_InitializePlayerHealth(SharedPlayer *player) {
-    ActorTemplate *model;
-    s32 id;
-    id = player->slot;
-    if (G_IsMonkey(player->record)) id = FRAG_TAG_CHARACTER;
-    model = findModel(11, id);
-    if (model == 0) {
-        model = findModel(11, -1);
-        if (model == 0) model = findModel(-1, -1);
-    }
-    ((player->actor.definition) = (model));
+    Player_TakeBody(player);
+    const ActorTemplate *const model = player->actor.definition;
     player->actor.scale.x = model->x; player->actor.scale.y = model->y; player->actor.scale.z = model->z;
     if (G_IsMonkey(player->record)) {
         player->health = 2560;

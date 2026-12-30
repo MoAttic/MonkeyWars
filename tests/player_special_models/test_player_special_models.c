@@ -11,6 +11,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/PLAYER_CALLS.H"
+#include "COMMON/WORLD.H"
 #include "AI/PLAYER/PLAYER_MODEL_AND_HELD_WEAPON_RENDERING.H"
 #include "LEVEL/ACTION_UPDATEBREAKABLEPROXIMITY.H"
 #include "test_check.h"
@@ -23,6 +24,7 @@ extern float g_playerWalkAnimationSwapTime;
 extern float g_playerWalkFireFA0Duration;
 extern s32 Pickup_CanCollect(void *prop, SharedPlayer *actor);
 extern s32 Playerai_SelectCharacterSound(SharedPlayer *player, s32 baseSoundId);
+extern void Playerai_LoadActorModel(void *actor);
 extern void Playerai_DrawAimHud(SharedPlayer *player, void *view);
 extern void Playerai_UpdateWalkingMovement(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor, f32 frameStep);
 
@@ -160,6 +162,52 @@ static void check_freed_monkey(void)
     g_gameSession.menu[0].m_ActiveList.head = NULL;
 }
 
+/** A player has the body of the character in the seat from the moment the seat is filled and before anything draws it, as the pose, the
+ * hit test and the dead body of a first person player read it with no draw before them. */
+static void check_body_before_a_draw(void)
+{
+    enum { FIGHTER = 11, NUMBERS = 21, SKIN = 2 };
+    static _Alignas(8) struct {
+        s32 head[NUMBERS + 1]; /* the count, the place of each definition and the end */
+        union {
+            ActorDefinitionHeader header;
+            u8 bytes[264];
+        } of[NUMBERS - 1];
+    } pack;
+    void *const before = g_world.actorDefinitions;
+    static_assert(sizeof pack.of / sizeof pack.of[0] == CHARACTER_BODIES, "a definition for each character and the monkey");
+    pack.head[0] = CHARACTER_BODIES;
+    for (int i = 0; i < CHARACTER_BODIES; i++) {
+        pack.head[1 + i] = (s32)((char *)&pack.of[i] - (char *)&pack);
+        /* the parts run against the numbers, so neither stands for the other */
+        pack.of[i].header = (ActorDefinitionHeader){.kind = FIGHTER, .character = (s16)i, .first = (s8)(CHARACTER_BODIES - i)};
+    }
+    pack.head[1 + CHARACTER_BODIES] = sizeof pack;
+    g_world.actorDefinitions = (void *)&pack;
+    for (int i = 0; i < FRAG_TAG_CHARACTER; i++) {
+        reset_player(BODY_MODEL);
+        player.slot = i;
+        player.actor.team = 0;
+        Playerai_InitializePlayerHealth(&player);
+        Test_Check(player.actor.definition == &pack.of[i] && player.actor.team == CHARACTER_BODIES - i, "a new life has the body of the seat");
+        player.actor.team = 0;
+        Playerai_LoadActorModel(&player);
+        Test_Check(player.actor.definition == &pack.of[i] && player.actor.team == CHARACTER_BODIES - i, "and so has a new level");
+        settings.character = (s8)i;
+        (void)Playerai_SelectCharacterSound(&player, VOICE);
+        Test_Check(settings.character == i, "and its voice leaves the seat as it is");
+    }
+    reset_player(FRAG_TAG_MODEL);
+    player.record = &g_gameSettings.playerSettings[0];
+    Test_Roles(ROLES_FRAG_TAG);
+    G_MonkeyMark(player.record);
+    g_matchRoundCounters.m_nFragTagSkin = SKIN;
+    Playerai_InitializePlayerHealth(&player);
+    Test_Check(player.actor.definition == &pack.of[FRAG_TAG_CHARACTER] && player.actor.team == SKIN, "a monkey has its own body in its palette");
+    G_RolesEnd();
+    g_world.actorDefinitions = before;
+}
+
 /** The first two models collect what an ordinary full player leaves. */
 static void check_pickups(void)
 {
@@ -256,6 +304,7 @@ int main(void)
 {
     check_table();
     check_freed_monkey();
+    check_body_before_a_draw();
     check_pickups();
     check_voices();
     check_aim_hud();

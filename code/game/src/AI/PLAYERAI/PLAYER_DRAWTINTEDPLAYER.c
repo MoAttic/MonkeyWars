@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "PORT/MATCH_ROLES.H"
+#include "PORT/PLAYER_BODY.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
@@ -55,13 +56,7 @@ void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Lookup *
         player = ((SharedPlayer *)(actor->behavior.animation));
 #line 56
         if (player != 0) {
-            if (G_IsMonkey(player->record)) {
-#line 60
-                actor->team = (s8)MatchRules_GetFragTagPalette(&g_matchRoundCounters);
-            } else {
-                actor->team = (s8)((struct ActorDefinitionHeader *)(actor->definition))->first;
-#line 63
-            }
+            actor->team = Player_BodyPart(player);
             if (player->fxStage == 0) {
                 CQuatern *colour;
 

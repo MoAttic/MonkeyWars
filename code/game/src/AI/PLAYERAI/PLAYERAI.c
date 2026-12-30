@@ -68,6 +68,7 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "renderer/r_model.h"
+#include "PORT/PLAYER_BODY.H"
 #include "PORT/PLAYER_EYE.H"
 #include "AI/PLAYERAI/PLAYERAI.H"
 
@@ -636,9 +637,7 @@ static void draw_body_and_weapon(LevelActor *actor,
         else g_menuModelFillColor[3] = (u8)((struct GameplayCamera *)(player->view))->fadeState;
 #line 681
         g_menuModelFillColor[4] = 128.0f;
-        if (G_IsMonkey(player->record)) actor->team = (s8)MatchRules_GetFragTagPalette(&g_matchRoundCounters);
-#line 683
-        else actor->team = (s8)((struct ActorDefinitionHeader *)(actor->definition))->first;
+        actor->team = Player_BodyPart(player);
 #line 684
         Geometry_DrawActorModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 685
@@ -654,9 +653,7 @@ static void draw_body_and_weapon(LevelActor *actor,
         }
         if ((u32)player->fxFlags & 0x20u) Player_DrawTintedPlayer(actor, animationContext, context);
         else {
-            if (G_IsMonkey(player->record)) actor->team = (s8)MatchRules_GetFragTagPalette(&g_matchRoundCounters);
-#line 707
-            else actor->team = (s8)((struct ActorDefinitionHeader *)(actor->definition))->first;
+            actor->team = Player_BodyPart(player);
 #line 708
             Geometry_DrawActorModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 709

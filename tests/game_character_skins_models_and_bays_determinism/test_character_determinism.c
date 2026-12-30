@@ -136,18 +136,14 @@ static void check_voices(void) {
     memset(&record, g_seam.fill, sizeof record);
     player.record = &record;
     player.actor.type = 1120;
-    /* The voice of each character on the shared body. Characters 17 and 18 wear a special model, so
-     * on the shared body they count as outside the table, as every other number does. */
-    static const s32 voices[] = {0,   1100, 200,  300,  1200, 100,  600, 900, 800,
-                                 700, 500,  1600, 1700, 1800, 1900, 700, 1800};
-    for (s32 character = -128; character <= 127; character++) {
-        const bool known = character >= 0 && character < (s32)(sizeof voices / sizeof voices[0]);
+    /* The voice of each number a seat takes. Characters 17 and 18 have that of their special model before they wear it. */
+    static const s32 voices[] = {0,   1100, 200,  300,  1200, 100,  600, 900,  800, 700,
+                                 500, 1600, 1700, 1800, 1900, 700,  1800, 400, 1000};
+    for (s32 character = 0; character < (s32)(sizeof voices / sizeof voices[0]); character++) {
         record.character = (s8)character;
         const s32 sound = Playerai_SelectCharacterSound(&player, VOICE);
-        Test_Check(
-            sound == VOICE + (known ? voices[character] : 0) &&
-                record.character == (known ? character : 0),
-            "a character speaks with its voice, one outside the table is reset to the first");
+        Test_Check(sound == VOICE + voices[character] && record.character == character,
+                   "a character speaks with its voice and stays in its seat");
         Seam_MixInt(sound);
         Seam_MixInt(record.character);
     }

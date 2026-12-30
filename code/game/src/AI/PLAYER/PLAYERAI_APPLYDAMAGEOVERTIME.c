@@ -3,6 +3,7 @@
 #include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/HUMAN_SEAT.H"
+#include "PORT/PLAYER_BODY.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -32,7 +33,6 @@
 #include "AI/PLAYER/PLAYERAI_APPLYDAMAGEOVERTIME.H"
 
 
-extern void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKind);
 
 
 extern int use_hd_weapon_models(int player_weapon_class_mode);
@@ -56,32 +56,10 @@ int Playerai_HasActiveView(void *object) {
 /** Report whether the global state word is nonzero. */
 
 void Playerai_LoadActorModel(void *actor) {
-    s32 modelKind;
-    void *result;
-
-    modelKind = ((SharedPlayer *)actor)->slot;
-    if (G_IsMonkey(((SharedPlayer *)actor)->record)) {
-#line 65
-        modelKind = FRAG_TAG_CHARACTER;
-    }
-    result = Scene_FindActorDefinition(&g_world, 11, modelKind);
-    if (result != 0) {
-        ((((SharedPlayer *)actor)->actor.definition) = (result));
-#line 70
-    } else {
-        result = Scene_FindActorDefinition(&g_world, 11, -1);
-        if (result != 0) {
-            ((((SharedPlayer *)actor)->actor.definition) = (result));
-#line 74
-        } else {
-            result = Scene_FindActorDefinition(&g_world, -1, -1);
-            ((((SharedPlayer *)actor)->actor.definition) = (result));
-#line 77
-        }
-    }
-    ((LevelActor *)actor)->scale.x = ((PlayerSequenceResourceView *)result)->scaleX;
-    ((LevelActor *)actor)->scale.y = ((PlayerSequenceResourceView *)result)->scaleY;
-    ((LevelActor *)actor)->scale.z = ((PlayerSequenceResourceView *)result)->scaleZ;
+    SharedPlayer *const player = actor;
+    Player_TakeBody(player);
+    const PlayerSequenceResourceView *const body = player->actor.definition;
+    player->actor.scale = (CVector3){body->scaleX, body->scaleY, body->scaleZ};
 }
 
 void Playerai_UpdateCharacterModel(void *actor) {

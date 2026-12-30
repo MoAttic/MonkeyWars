@@ -5,13 +5,13 @@
 
 #include "input/in_ranges.h"
 
-/* The speed in counts a second at which the gain has grown by the whole strength, and the most times it grows by it. */
-static const double k_accel_knee = 2000.0;
+/* The speed in counts a second at which the gain has grown its most, and the most times it grows by the strength. */
+static const double k_accel_full = 4000.0;
 static const double k_accel_most = 2.0;
 /* The shortest time a speed is measured over, one tick in seconds. */
 static const double k_accel_window = 1.0 / 60.0;
 /* The window of full smoothing in seconds. */
-static const double k_smooth_window = 0.050;
+static const double k_smooth_window = 0.030;
 
 double IN_MouseSensitivityScale(int sensitivity)
 {
@@ -23,7 +23,9 @@ double IN_MouseSensitivityScale(int sensitivity)
 double IN_MouseAccelGain(int strength, double speed)
 {
     if (strength <= 0 || !(speed > 0.0)) return 1.0;
-    return 1.0 + (double)strength / 100.0 * fmin(speed / k_accel_knee, k_accel_most);
+    /* Flat at both ends, so a slow aim keeps the count nearly as it is and the gain has no corner at any speed. */
+    const double t = fmin(speed / k_accel_full, 1.0);
+    return 1.0 + (double)strength / 100.0 * k_accel_most * t * t * (3.0 - 2.0 * t);
 }
 
 double IN_MouseSmoothWindow(int percent)

@@ -139,16 +139,24 @@ static void acceleration(void)
 {
     Test_Check(IN_MouseAccelGain(30, 0.0) == 1.0 && IN_MouseAccelGain(0, 5000.0) == 1.0 && IN_MouseAccelGain(30, NAN) == 1.0,
                "rest and no strength are a gain of 1");
-    Test_Check(NEAR(IN_MouseAccelGain(30, 1000.0), 1.15) && NEAR(IN_MouseAccelGain(30, 2000.0), 1.30) &&
+    Test_Check(NEAR(IN_MouseAccelGain(30, 1000.0), 1.09375) && NEAR(IN_MouseAccelGain(30, 2000.0), 1.30) &&
                    NEAR(IN_MouseAccelGain(30, 4000.0), 1.60) && NEAR(IN_MouseAccelGain(30, 1e9), 1.60),
                "the gain grows by the strength at 2000 counts a second and stops at twice that");
+    double before = 1.0, slope = 0.0;
+    for (int speed = 10; speed <= 6000; speed += 10) {
+        const double gain = IN_MouseAccelGain(100, speed), step = gain - before;
+        Test_Check(step >= 0.0 && fabs(step - slope) < 1e-4, "the gain never falls and its slope has no corner");
+        before = gain;
+        slope = step;
+    }
+    Test_Check(IN_MouseAccelGain(20, 200.0) < 1.005, "a careful aim is the count within half a percent");
     IN_MouseFilter filter = {0};
     const IN_MouseTune tune = {.vertical_ratio = 100, .acceleration = 1, .accel_strength = 30};
     const NativeMouseLook fast = IN_MouseShape(&filter, &tune, 24.0, 32.0, 0.020);
     Test_Check(NEAR(fast.x, 24.0 * 1.3) && NEAR(fast.y, 32.0 * 1.3), "both axes take the one gain of the motion");
     filter = (IN_MouseFilter){0};
     const NativeMouseLook slow = IN_MouseShape(&filter, &tune, 1.0, 0.0, 0.0001);
-    Test_Check(NEAR(slow.x, 1.0 + 0.3 * 60.0 / 2000.0), "one count is as slow in a short picture as in a tick");
+    Test_Check(NEAR(slow.x, IN_MouseAccelGain(30, 60.0)), "one count is as slow in a short picture as in a tick");
     const NativeMouseLook untimed = IN_MouseShape(&filter, &tune, 12.0, 16.0, 0.0);
     Test_Check(untimed.x == 12.0 && untimed.y == 16.0, "no time passed is no speed");
 }
@@ -161,7 +169,7 @@ static int smooth_rate(const TestMatrixRate *rate, void *user)
     const IN_MouseTune tune = {.vertical_ratio = 100, .smoothing = 100};
     const double dt = TestMatrix_FrameSeconds(rate);
     const NativeMouseLook first = IN_MouseShape(&filter, &tune, 10.0, -4.0, dt);
-    Test_Check(NEAR(first.x, 10.0 * (1.0 - exp(-dt / 0.050))) && first.x > 0.0 && first.x < 10.0, "a count starts to show at once");
+    Test_Check(NEAR(first.x, 10.0 * (1.0 - exp(-dt / 0.030))) && first.x > 0.0 && first.x < 10.0, "a count starts to show at once");
     double x = first.x, y = first.y;
     for (unsigned i = 0; i < 2 * rate->hz; ++i) {
         const NativeMouseLook rest = IN_MouseShape(&filter, &tune, 0.0, 0.0, dt);
@@ -174,9 +182,9 @@ static int smooth_rate(const TestMatrixRate *rate, void *user)
 
 static void smoothing(void)
 {
-    Test_Check(IN_MouseSmoothWindow(0) == 0.0 && NEAR(IN_MouseSmoothWindow(50), 0.025) && NEAR(IN_MouseSmoothWindow(100), 0.050) &&
-                   NEAR(IN_MouseSmoothWindow(INT_MAX), 0.050) && IN_MouseSmoothWindow(INT_MIN) == 0.0,
-               "the window is a share of 50 ms");
+    Test_Check(IN_MouseSmoothWindow(0) == 0.0 && NEAR(IN_MouseSmoothWindow(50), 0.015) && NEAR(IN_MouseSmoothWindow(100), 0.030) &&
+                   NEAR(IN_MouseSmoothWindow(INT_MAX), 0.030) && IN_MouseSmoothWindow(INT_MIN) == 0.0,
+               "the window is a share of 30 ms");
     Test_Check(TestMatrix_EachRate(smooth_rate, NULL) == 0, "every rate of the matrix passed");
     IN_MouseFilter filter = {0};
     IN_MouseTune tune = {.vertical_ratio = 100, .smoothing = 80};

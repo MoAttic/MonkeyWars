@@ -30,10 +30,10 @@ static void fresh_table(void)
     MoTechCvarRegistry *registry = motech_cvar_registry_create();
     TEST_CHECK(registry && IN_TuneRegister(registry) == MOTECH_OK);
     TEST_CHECK(value_of(registry, "in_mouseRaw") == 1 && value_of(registry, "in_mouseAccel") == 0 &&
-               value_of(registry, "in_mouseAccelStrength") == 30 && value_of(registry, "in_mouseSmoothing") == 0);
+               value_of(registry, "in_mouseAccelStrength") == 20 && value_of(registry, "in_mouseSmoothing") == 0);
     TEST_CHECK(motech_cvar_find(registry, "in_mouseRaw")->flags & MOTECH_CVAR_ARCHIVE);
     const IN_MouseTune mouse = IN_TuneMouse();
-    TEST_CHECK(!mouse.acceleration && mouse.accel_strength == 30 && !mouse.smoothing && mouse.vertical_ratio == 100);
+    TEST_CHECK(!mouse.acceleration && mouse.accel_strength == 20 && !mouse.smoothing && mouse.vertical_ratio == 100);
     TEST_CHECK(value_of(registry, "in_touch") == 0 && IN_TuneGet(0, IN_TUNE_TOUCH) == 0);
     TEST_CHECK(motech_cvar_find(registry, "in_touch")->flags & MOTECH_CVAR_ARCHIVE);
     for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {

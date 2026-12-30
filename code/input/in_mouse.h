@@ -16,8 +16,8 @@ extern "C" {
 typedef struct {
     int vertical_ratio; /* 25..200 percent of horizontal */
     int acceleration;   /* 0 off, 1 on. Off is a gain of exactly 1 */
-    int accel_strength; /* 0..100 percent the gain has grown by at the knee speed */
-    int smoothing;      /* 0..100 percent, 0 off, 100 a window of 50 ms */
+    int accel_strength; /* 0..100 percent the gain has grown by at 2000 counts a second */
+    int smoothing;      /* 0..100 percent, 0 off, 100 a window of 30 ms */
 } IN_MouseTune;
 
 /* What the smoothing still holds back, and the highest gain of the acceleration since the counts were last taken. All zero is
@@ -30,11 +30,11 @@ typedef struct {
 /* Convert a stored mouse sensitivity (tenths: 1..320 for 0.1..32.0) to look units per count. */
 double IN_MouseSensitivityScale(int sensitivity);
 
-/* The gain of the acceleration for a speed in counts a second: 1 at rest, 1 plus the strength at 2000 counts a second and
-   never more than 1 plus twice the strength. */
+/* The gain of the acceleration for a speed in counts a second, a smooth step: 1 at rest and hardly more at the speed of a
+   careful aim, 1 plus the strength at 2000 counts a second and 1 plus twice the strength from 4000 on. */
 double IN_MouseAccelGain(int strength, double speed);
 
-/* The window of the smoothing in seconds for a percent, 0.050 at 100. */
+/* The window of the smoothing in seconds for a percent, 0.030 at 100. */
 double IN_MouseSmoothWindow(int percent);
 
 /* Accelerates, then smooths the raw counts since the last take. seconds is the time since that take. With both settings off, or

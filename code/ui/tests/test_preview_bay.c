@@ -110,7 +110,10 @@ static void check_stand(void)
         const MwuiRect box = {100.0f, 100.0f, 100.0f + 1080.0f * shares[i / 4], 478.0f};
         PreviewBay bay;
         PreviewStand small, large, moved, near_by;
-        Test_Check(PreviewBay_Open((MoTechViewportSize){1920, 1080}, box, k_panels[i % 4], &bay) == MOTECH_OK, "the bay opens");
+        Test_Check(PreviewBay_Open((MoTechViewportSize){1920, 1080}, box, k_panels[i % 4], &bay) == MOTECH_OK &&
+                       PreviewBay_Show(&bay, &(PreviewSubject){.aside = 0.0f}) == MOTECH_OK,
+                   "the bay opens");
+        const PreviewFrame still = bay.frame;
         Test_Check(PreviewBay_Stand(&bay, &(PreviewFigure){.head = 1.6f, .crown = 0.2f, .zoom = 1.0f}, &small) == MOTECH_OK &&
                        PreviewBay_Stand(&bay, &(PreviewFigure){.head = 3.2f, .crown = 0.4f, .zoom = 1.0f}, &large) == MOTECH_OK &&
                        PreviewBay_Stand(&bay, &(PreviewFigure){1.6f, 0.2f, 1.0f, 0.25f, 0.125f}, &moved) == MOTECH_OK &&
@@ -121,6 +124,11 @@ static void check_stand(void)
         Test_Check(fabsf(small.x - 0.5f * (bay.panel.x0 + bay.panel.x1)) < 1e-5f && fabsf(moved.x - small.x - 0.25f * across) < 1e-5f &&
                        fabsf(small.y - moved.y - 0.125f * down) < 1e-5f,
                    "its pack moves it in shares of the panel");
+        Test_Check(PreviewBay_Show(&bay, &(PreviewSubject){.aside = 0.25f, .up = 0.125f}) == MOTECH_OK, "the bay shows the moved one");
+        const float closer = PreviewBay_Closer(&bay);
+        Test_Check(fabsf((moved.x - bay.frame.x) - (small.x - still.x) - 0.25f * across / closer) < 1e-5f &&
+                       fabsf((small.y - still.y) - (moved.y - bay.frame.y) - 0.125f * down / closer) < 1e-5f,
+                   "and the move is as long in a wide bay as in a narrow one");
         const float top = small.y - 0.2f * small.metre;
         Test_Check(fabsf(top - bay.panel.y0 - 0.05f * down) < 1e-5f && fabsf(near_by.y - 0.2f * near_by.metre - top) < 1e-5f,
                    "a zoom keeps the room over it");

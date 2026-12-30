@@ -163,11 +163,15 @@ static void test_surface_aspect(void) {
            "the column layout is refused");
     check_surface(1920, 1080, 4, 16.0f / 9.0f);
 
-    /* The preview camera has no owner and stays on the authored frame whatever the surface is. */
-    view_world(1, (ViewSurface){320, 240}, 1.0f);
-    Camera_UpdateViewProjectionAndEffects(&g_gameSession.players[0].rendering);
-    EXPECT(close_to(g_gameSession.players[0].rendering.aspect, 4.0f / 3.0f, 1e-4f),
-           "the preview camera is %g", g_gameSession.players[0].rendering.aspect);
+    /* The preview camera has no owner and stays on the authored frame, whatever the surface is and however many views share
+     * it. */
+    for (int count = 1; count <= VIEW_PLAYERS; count++) {
+        GameplayCamera *preview = &g_gameSession.players[0].rendering;
+        view_world(count, (ViewSurface){320, 240}, 1.0f);
+        Camera_UpdateViewProjectionAndEffects(preview);
+        EXPECT(close_to(preview->aspect, 4.0f / 3.0f, 1e-4f) && close_to(projected_aspect(preview), 4.0f / 3.0f, 2e-3f),
+               "%d views: the preview camera is %g and draws %g", count, preview->aspect, projected_aspect(preview));
+    }
     view_target_width = 640;
     view_target_height = 480;
 }

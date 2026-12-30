@@ -105,7 +105,8 @@ static bool show_in_bay(ModelPreview *model, int pack, int seat, MoTechViewportS
     if (status == MOTECH_OK) {
         PreviewSubject subject = {.bust = &model->shape};
         if (pack != 0) {
-            subject = (PreviewSubject){.aside = Pack_CastByNumber(pack)->preview.right};
+            const Pack_Preview *const own = &Pack_CastByNumber(pack)->preview;
+            subject = (PreviewSubject){.aside = own->right, .up = own->up};
         } else if (!Preview_Measure(model, &g_selectPreviewBay)) {
             return false;
         }

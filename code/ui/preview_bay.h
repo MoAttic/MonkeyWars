@@ -56,7 +56,7 @@ typedef struct PreviewBay {
 /** The fighter of a bay: the bust of one of the cartridge, or a pack character. */
 typedef struct PreviewSubject {
     const PreviewShape *bust; /* nullptr for a pack character, which stands to its size in the panel (PreviewBay_Stand) */
-    float aside;              /* how far a pack character stands right of the middle of the panel, in its widths */
+    float aside, up;          /* how far its pack moves a pack character right and up, in widths and heights of the panel */
 } PreviewSubject;
 
 /** A pack character on its feet, in metres, and what its pack adds to its crop. */

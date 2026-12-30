@@ -557,14 +557,15 @@ static void check_occupancy(void) {
     Test_Check(same_fit(&s_looks.fit, &pack.fit) && fabsf(pack.frame.height * closer - down) < 1e-3f,
                "a pack character is as much larger, alike across and down");
     s_cast[0].preview.right = 0.25f;
+    s_cast[0].preview.up = 0.125f;
     reset();
     Menu_DrawCharacterPreviews(true);
     /* Where its head stands from the middle of the bay, in heights of the bay, beside that in a bay that shows the whole panel. */
-    const PreviewBay aside = bay_with(0, &(PreviewSubject){.aside = 0.25f});
+    const PreviewBay aside = bay_with(0, &(PreviewSubject){.aside = 0.25f, .up = 0.125f});
     const float head = 0.5f * (pack.panel.x0 + pack.panel.x1) + 0.25f * across;
     Test_Check(same_fit(&s_looks.fit, &aside.fit) && fabsf((head - aside.frame.x) / aside.frame.height - 0.25f * across / down) < 1e-3f,
                "and its head keeps the place across the bay its pack gave it");
-    s_cast[0].preview.right = 0.0f;
+    s_cast[0].preview.right = s_cast[0].preview.up = 0.0f;
     g_characterSelectionMenu = NULL;
 }
 

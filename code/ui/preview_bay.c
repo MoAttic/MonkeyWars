@@ -160,17 +160,17 @@ static PreviewFrame frame_bust(const PreviewBay *bay, const PreviewShape *shape)
 
 /**
  * Finds the part of the picture that frames a pack character: its panel, and in a wider bay the part of it around the head. The
- * head keeps the place across the bay its pack gave it.
+ * move its pack gave it is as long in a wide bay as in a narrow one.
  * @param bay The bay.
- * @param aside How far the head stands right of the middle of the panel, in its widths.
+ * @param subject The character.
  * @return The part.
  */
-static PreviewFrame frame_pack(const PreviewBay *bay, float aside) {
+static PreviewFrame frame_pack(const PreviewBay *bay, const PreviewSubject *subject) {
     const float part = 1.0f / PreviewBay_Closer(bay);
-    const float across = bay->panel.x1 - bay->panel.x0, down = (bay->panel.y1 - bay->panel.y0) * part;
-    return (PreviewFrame){.x = 0.5f * (bay->panel.x0 + bay->panel.x1) + aside * across * (1.0f - part),
-                          .y = bay->panel.y0 + 0.5f * down,
-                          .height = fmaxf(down, across * part * bay->box.h / bay->box.w)};
+    const float across = bay->panel.x1 - bay->panel.x0, down = bay->panel.y1 - bay->panel.y0;
+    return (PreviewFrame){.x = 0.5f * (bay->panel.x0 + bay->panel.x1) + subject->aside * across * (1.0f - part),
+                          .y = bay->panel.y0 + 0.5f * down * part - subject->up * down * (1.0f - part),
+                          .height = part * fmaxf(down, across * bay->box.h / bay->box.w)};
 }
 
 /** Tells whether a bust can be framed. */
@@ -186,7 +186,7 @@ int PreviewBay_Show(PreviewBay *bay, const PreviewSubject *subject) {
     if (!bay || !subject || !above_zero(bay->rule.across))
         return MOTECH_ERR_INVALID;
     if (!subject->bust)
-        return PreviewBay_ShowFrame(bay, frame_pack(bay, subject->aside));
+        return PreviewBay_ShowFrame(bay, frame_pack(bay, subject));
     if (!framable(subject->bust))
         return MOTECH_ERR_INVALID;
     return PreviewBay_ShowFrame(bay, frame_bust(bay, subject->bust));

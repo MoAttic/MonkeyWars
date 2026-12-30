@@ -875,8 +875,12 @@ static int Camera_SharedViews(const struct ScreenMessageOwner *state) {
 }
 
 /* The aspect the projection of a camera is built for: the base aspect of a seat with a surface of its own, the contract
- * of a dedicated target, and the grid cell shape of the shared views for every other seat. */
+ * of a dedicated target, and the grid cell shape of the shared views for every other seat. The ownerless rendering camera has
+ * the whole picture, however many views divide a paused match. */
 static float Camera_SeatAspect(const GameplayCamera *camera) {
+    if (camera == &g_gameSession.players->rendering) {
+        return CAMERA_BASE_ASPECT;
+    }
     const int seat = camera_owner_port(find_owner(camera));
     if (s_seatSurfaces[seat].window != 0) {
         return CAMERA_BASE_ASPECT;

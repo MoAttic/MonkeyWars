@@ -57,6 +57,9 @@ float R_Smoke_Alpha(float age, float life);
 /** The share of its alpha a puff keeps at a depth before the eye: none up close, so no puff is cut off by the near plane or
  * covers the whole view, and all of it from a few steps away. */
 float R_Smoke_NearShare(float depth);
+/** How far a puff is drawn toward the eye, by its depth and that of its blast: a puff behind the blast would stand in the
+ * wall or the floor that was hit, so it is shown just before that. */
+float R_Smoke_Pull(float depth, float blast_depth);
 /** The corners of a puff that faces a view with the unit vectors right and up, from the top left, clockwise. */
 void R_Smoke_Corners(const R_SmokePuff *puff, const float right[3], const float up[3], float corners[4][3]);
 /** A picture of the smoke, made once. */

@@ -324,16 +324,21 @@ static bool ReadView(FxView *view) {
 static u32 PlaceSmoke(const R_SmokeCloud *cloud, const FxView *view, FxRecord records[R_SMOKE_PUFFS * 4]) {
     const f32 full = (f32)(R_SMOKE_MASK_SIZE * FX_UV_ONE);
     const f32 uv[4][2] = {{0.0f, 0.0f}, {full, 0.0f}, {full, full}, {0.0f, full}};
+    const f32 blastDepth = ViewDepth(view, cloud->origin);
     u32 count = 0;
 
     for (size_t i = 0; i < cloud->puff_count; i++) {
-        const R_SmokePuff *puff = &cloud->puffs[i];
-        const u8 alpha = FxByte(puff->alpha * R_Smoke_NearShare(ViewDepth(view, puff->position)));
+        R_SmokePuff puff = cloud->puffs[i];
+        const f32 depth = ViewDepth(view, puff.position), pull = R_Smoke_Pull(depth, blastDepth);
+        const u8 alpha = FxByte(puff.alpha * R_Smoke_NearShare(depth - pull));
         f32 corners[4][3];
         if (alpha == 0) {
             continue;
         }
-        R_Smoke_Corners(puff, view->right, view->up, corners);
+        for (u32 k = 0; k < 3; k++) {
+            puff.position[k] -= view->ahead[k] * pull;
+        }
+        R_Smoke_Corners(&puff, view->right, view->up, corners);
         for (u32 c = 0; c < 4; c++) {
             FxRecord *record = &records[count * 4 + c];
             *record = RecordAt(corners[c], cloud->origin, FX_SMOKE_STEPS, uv[c][0], uv[c][1]);

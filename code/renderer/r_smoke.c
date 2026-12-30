@@ -15,12 +15,14 @@ static constexpr float SHORTEST_END = 2.5f, LONGEST_END = 4.0f; /* when the last
 static constexpr float PUFF_STAGGER = 0.06f;
 /* The fire of a small blast on the cartridge ends 3.2 metres from its middle to the edge of its picture, and the picture
  * fills six tenths of that. The puffs reach as far. */
-static constexpr float FIRST_RADIUS_METRES = 0.8f, GROWTH_METRES = 1.3f, SPREAD_METRES = 1.15f;
-static constexpr float RISE_METRES = 1.5f, LIFT_METRES = 0.5f;
+static constexpr float FIRST_RADIUS_METRES = 0.8f, GROWTH_METRES = 1.6f, SPREAD_METRES = 1.15f;
+static constexpr float RISE_METRES = 1.1f, LIFT_METRES = 0.5f;
 /* A puff stands this share of its radius above its place, so the floor cuts little of it. */
 static constexpr float FOOT_SHARE = 0.55f;
 static constexpr float GOLDEN_TURN = 0.381966f; /* of a whole turn, from one puff to the next */
 static constexpr float SAME_BLAST_METRES = 1.0f, SAME_BLAST_SECONDS = 0.3f;
+static constexpr float OFF_WALL_METRES = 0.4f; /* as the cartridge stands its blasts off the surface */
+static constexpr float HOLD = 1.4f;            /* above 1 a puff keeps its full alpha for the first part of its life */
 static constexpr float NEAR_GONE_METRES = 0.4f, NEAR_FULL_METRES = 1.8f;
 static constexpr float COOL_SECONDS = 0.7f, SOOT_SECONDS = 2.4f;
 
@@ -135,7 +137,7 @@ float R_Smoke_Alpha(float age, float life) {
     const float in = fminf(age / SWELL_SECONDS, 1.0f);
     const float left = 1.0f - age / life;
     /* Each factor eases both ways: the plume still reads at half its life and leaves with no step. */
-    return PEAK_ALPHA * Com_Smoothstep(in) * Com_Smoothstep(left);
+    return PEAK_ALPHA * Com_Smoothstep(in) * Com_Smoothstep(fminf(left * HOLD, 1.0f));
 }
 
 /* From 0 to 1 while a value goes from one place to another. */
@@ -144,6 +146,8 @@ static float ramp(float value, float from, float to) {
 }
 
 float R_Smoke_NearShare(float depth) { return ramp(depth, NEAR_GONE_METRES * UNITS, NEAR_FULL_METRES * UNITS); }
+
+float R_Smoke_Pull(float depth, float blast_depth) { return fmaxf(depth - (blast_depth - OFF_WALL_METRES * UNITS), 0.0f); }
 
 static float between(float from, float to, float share) { return from + (to - from) * share; }
 

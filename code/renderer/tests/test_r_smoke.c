@@ -30,6 +30,7 @@ static void check_alpha(void) {
         }
         Test_Check(peak > 0.25f && last == 0.0f, "it shows and ends at nothing");
         Test_Check(R_Smoke_Alpha(life * 0.5f, life) > 0.25f, "it still reads at half its life");
+        Test_Check(R_Smoke_Alpha(life * 0.6f, life) > 0.25f, "and past it");
         Test_Check(R_Smoke_Alpha(life - 0.01f, life) < 0.001f, "the end is smooth");
     }
     Test_Check(R_Smoke_Alpha(0.0f, 3.0f) == 0.0f && R_Smoke_Alpha(NAN, 3.0f) == 0.0f, "nothing at the start");
@@ -147,6 +148,16 @@ static void check_near(void) {
     }
 }
 
+/* A wall that faces the view hides no puff of a blast on it. */
+static void check_pull(void) {
+    const float wall = 20.0f * METRE;
+    for (float depth = wall - 3.0f * METRE; depth < wall + 3.0f * METRE; depth += 1.0f) {
+        const float shown = depth - R_Smoke_Pull(depth, wall);
+        Test_Check(shown < wall && shown <= depth, "before the wall and never pushed away");
+        Test_Check(depth > wall - METRE || shown == depth, "one that stands clear stays");
+    }
+}
+
 static void check_shape(void) {
     const R_SmokePuff puff = {.position = {1.0f, 2.0f, 3.0f}, .radius = 2.0f, .alpha = 1.0f};
     const float right[3] = {1.0f, 0.0f, 0.0f}, up[3] = {0.0f, 1.0f, 0.0f};
@@ -198,6 +209,7 @@ int main(void) {
     check_size();
     check_pool();
     check_near();
+    check_pull();
     check_shape();
     return 0;
 }

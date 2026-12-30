@@ -1341,6 +1341,17 @@ float R_Smoke_NearShare(float depth) {
 }
 
 /**
+ * Gives how far a puff is drawn toward the eye, which is nothing.
+ *
+ * @param depth Not read.
+ * @param blast_depth Not read.
+ * @return 0.
+ */
+float R_Smoke_Pull(float depth, float blast_depth) {
+    return 0.0f;
+}
+
+/**
  * Gives the corners of a puff, which has no size.
  *
  * @param puff Not read.

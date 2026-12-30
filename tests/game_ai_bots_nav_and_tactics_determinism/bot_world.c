@@ -139,11 +139,11 @@ static void build_graph(int fill) {
 }
 
 /* The game clears players and brains when it allocates them (Player_AllocPlayerList) and
- * Nav_ResetPlayerState then sets a brain up. The brain is filled first, and only what the reset
- * leaves to the allocator is cleared here. */
-static void build_brain(int fill, int seat) {
+ * Nav_ResetPlayerState then sets a brain up. All brains are filled before the
+ * first reset, because a reset looks at where the other bots head for. Only what the reset leaves to
+ * the allocator is cleared here. */
+static void build_brain(int seat) {
     AiController *brain = &bot_brains[seat];
-    memset(brain, fill, sizeof *brain);
     brain->player = &bot_players[seat];
     brain->goal = 0;
     brain->combat = 0;
@@ -216,8 +216,9 @@ void Bot_WorldInit(int fill, int seats, uint64_t seed) {
     g_gameSession.menu[0].m_ActiveList.head = &bot_players[0];
     g_gameSession.menu[0].m_ActiveList.count = seats;
     g_gameSession.menu[0].m_Players = bot_players;
+    memset(bot_brains, fill, sizeof bot_brains);
     for (int i = 0; i < BOT_SEATS; ++i)
-        build_brain(fill, i);
+        build_brain(i);
     for (int i = 0; i < BOT_SEATS; ++i)
         bot_brains[i].current = i * 5 % BOT_NODES;
     Bot_PoisonStack(fill);

@@ -404,7 +404,7 @@ static bool upload_geometry(const R_CommandList *commands) {
             const uint64_t bytes = stream_bytes(&commands->passes[p], stream);
             const void *const from[STREAM_COUNT] = {mesh->vertices, mesh->indices, mesh->normals};
             if (bytes)
-                glBufferSubData(kind, gl.offsets[p].at[stream], (GLsizeiptr)bytes, from[stream]);
+                glBufferSubData(kind, (GLintptr)gl.offsets[p].at[stream],(GLsizeiptr)bytes, from[stream]);
         }
     }
     return true;
@@ -424,7 +424,7 @@ static void turn_composite(const R_CommandList *commands, size_t at) {
     for (size_t v = 0; v < mesh->vertex_count; ++v) {
         R_Vertex turned = mesh->vertices[v];
         turned.uv[1] = 1.0f - turned.uv[1];
-        glBufferSubData(GL_ARRAY_BUFFER, gl.offsets[at].at[STREAM_VERTICES] + (GLintptr)(v * sizeof turned), sizeof turned, &turned);
+        glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)(gl.offsets[at].at[STREAM_VERTICES] + v * sizeof turned), sizeof turned, &turned);
     }
 }
 

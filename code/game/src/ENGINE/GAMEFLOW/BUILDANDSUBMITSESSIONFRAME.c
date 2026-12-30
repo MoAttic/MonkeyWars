@@ -67,6 +67,16 @@ static void BootFrame_Open(int mode) {
     }
     Hud_FitBegin((uint32_t)width, (uint32_t)height);
 }
+/* The alpha of the veil for the time its fade stands at: full below zero, gone past the limit. */
+static u8 veil_alpha(f32 timer) {
+    if (timer < 0.0f) {
+        return 0xFF;
+    }
+    if (g_sessionFrameFadeLimit < timer) {
+        return 0;
+    }
+    return (u8)(-1 - (s32)lroundf(timer * g_sessionFrameFadeAlphaScale));
+}
 void BuildAndSubmitSessionFrame(GameSession *world) {
     SessionCallback *draw;
     f32 updatedFade;
@@ -77,7 +87,6 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     f32 fadeOutSpeed;
     f32 nextFade;
     f32 elapsed;
-    s32 alpha;
     u32 previousMode;
     u64 start;
     u64 end;
@@ -134,19 +143,8 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     {
         /* The veil is not drawn into the built frame, which would step it at the build rate: the build reports its alpha
          * and every render draws the veil at the phase it stands at. */
-        fadeLimit = world->timer;
-        alpha = 0xFF;
-        if (!(fadeLimit < 0.0f)) {
-            alpha = 0;
-            if (!(g_sessionFrameFadeLimit < fadeLimit)) {
-                alpha = 0xFF;
-                if (!(fadeLimit < 0.0f)) {
-                    alpha = -1 - (s32) lroundf(fadeLimit * g_sessionFrameFadeAlphaScale);
-                }
-            }
-        }
         /* Between the wipe of the match start notice and the match's own fade in nothing of the menu shows. */
-        UI_FadeBuilt(G_PauseStartBlack() ? 255 : (u8)alpha);
+        UI_FadeBuilt(G_PauseStartBlack() ? 255 : veil_alpha(world->timer));
     }
     if (g_selectionMessageStage != 0) {
         ClearDepthRect(world, 0, g_hudReferenceViewportWidth, 0, g_hudReferenceViewportHeight, 0);

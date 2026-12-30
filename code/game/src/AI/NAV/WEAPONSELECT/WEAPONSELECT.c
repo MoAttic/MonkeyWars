@@ -148,6 +148,22 @@ static void Weapon_ArmChecked(SharedPlayer *actor, s32 weapon, int restart, Runn
     }
 }
 
+/* Counts what a pinned seat did in one tick of a check: which mode it fired, what it spent and whether it fell. */
+static void Weapon_CountArms(const SharedPlayer *actor, s32 weapon, const s16 given[AMMO_CLASS_COUNT], RunnerArms *seat) {
+    const struct Dest *state = &actor->weapon.behavior;
+    const bool winds = state->state == ARMS_STATE_WIND_UP || state->state == ARMS_STATE_ALTERNATE || state->state == ARMS_STATE_HELD;
+    const bool second = state->fireMode == 2 || state->triggered != 0 || (actor->fxFlags & (u32)ARMS_SHIELD) != 0;
+    s32 i;
+
+    seat->held += actor->selectedWeapon == weapon;
+    seat->primary += state->state == ARMS_STATE_PRIMARY;
+    seat->alternate += winds || second;
+    for (i = 0; i < AMMO_CLASS_COUNT && actor->ammo[i] >= given[i]; i++) {
+    }
+    seat->spent += i < AMMO_CLASS_COUNT;
+    seat->down += actor->health <= 0 || actor->jumpCooldown > 0.0f;
+}
+
 void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS]) {
     static s16 given[RUNNER_SEATS][AMMO_CLASS_COUNT];
     SharedPlayer *actor;
@@ -155,7 +171,6 @@ void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS])
     RunnerArms *seat;
     s32 weapon;
     s32 slot;
-    s32 i;
 
     if (condition == RUNNER_ARMS_NONE) {
         if (armsCondition != RUNNER_ARMS_NONE) {
@@ -196,15 +211,7 @@ void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS])
             actor->zoom = 0;
             actor->fxFlags &= ~(u32)ARMS_SHIELD_FLAGS;
         } else {
-            seat->held += actor->selectedWeapon == weapon;
-            seat->primary += state->state == ARMS_STATE_PRIMARY;
-            seat->alternate += state->state == ARMS_STATE_WIND_UP || state->state == ARMS_STATE_ALTERNATE ||
-                               state->state == ARMS_STATE_HELD || state->fireMode == 2 || state->triggered != 0 ||
-                               (actor->fxFlags & (u32)ARMS_SHIELD) != 0;
-            for (i = 0; i < AMMO_CLASS_COUNT && actor->ammo[i] >= given[slot][i]; i++) {
-            }
-            seat->spent += i < AMMO_CLASS_COUNT;
-            seat->down += actor->health <= 0 || actor->jumpCooldown > 0.0f;
+            Weapon_CountArms(actor, weapon, given[slot], seat);
         }
         if (actor->health > 0) {
             actor->health = Player_GetMaxHealth(actor);

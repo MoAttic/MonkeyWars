@@ -128,6 +128,60 @@ static void draw_flash(GameplayCamera *view, u32 tint) {
     }
 }
 
+/* A counter under the kills whose picture turns once when its number changes: the Frag Tag time and the captured flags. */
+typedef struct {
+    s32 mover;        /* its mover */
+    s32 picture;      /* its picture */
+    f32 high;         /* how high the picture stands, in its own height */
+    s32 *turned;      /* the frames it has turned */
+    s32 *moves;       /* the script its mover starts with a new number */
+} HudTurningCounter;
+
+/* The images of a picture that turns, one at least. */
+static s32 picture_images(s32 picture) {
+    struct CacheResourceNode *const res = (void *)Scene_StartWorldEffect(&g_world, picture, 0, 1);
+    if (res == NULL) {
+        return 1;
+    }
+    const s16 *const images = *(s16 *const *)(void *)res;
+    const s32 count = images != NULL && *images > 0 ? *images : 1;
+    Cache_UnlockResource(0, res);
+    return count;
+}
+
+/* Steps a turning counter to its number and draws it. */
+static void draw_turning_counter(SharedPlayer *player, const HudCounterView *area, const HudTurningCounter *counter, s32 number) {
+    COverlay *const mover = &player->hudMovers[counter->mover];
+    if (mover->handle != number) {
+        OnScreen_StartMoverScript(&mover->active, counter->moves);
+        if (mover->handle == -1) {
+            mover->state = 1;
+        }
+        mover->handle = number;
+    }
+    if (mover->state == 0) {
+        mover->state = 1;
+    }
+    mover->active = 1;
+    const s32 images = picture_images(counter->picture);
+    const u32 tint = 0xffffff00u | (u8)player->hudMovers[9].fade;
+    const HudScorePlace place = Hud_ScorePlace(area, mover->x, mover->y);
+    const HudSpritePlace picture = {place.x + place.across * 8.0f, place.y + place.scale * 16.0f, place.scale,
+                                    place.scale * counter->high};
+    HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT, HUD_ANCHOR_TOP);
+    OnScreen_DrawSpriteNumber(number, place.x + place.across * 48.0f, place.y + place.scale * 20.0f, place.scale, place.scale, 1, 0, 0, tint);
+    if (mover->state < 2) {
+        OnScreen_DrawSpriteResource(counter->picture, 0, picture.x, picture.y, picture.scaleX, picture.scaleY, 1, tint);
+    } else {
+        if (Game_AuthoredFrameDue() && ++*counter->turned >= images * HUD_TURN_ROUNDS) {
+            *counter->turned = 0;
+            mover->state = 1;
+        }
+        OnScreen_DrawSpriteTurn(counter->picture, *counter->turned, images, picture, tint);
+    }
+    HUD_ANCHOR_END();
+}
+
 void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
     char text[16];
     f32 sx;
@@ -425,47 +479,9 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                 } HUD_ANCHOR_END();
             }
             if (G_FragTagRuns()) {
-                n = Seat_SideTags(((SharedPlayer *)player)->record);
-#line 384
-                if (((SharedPlayer *)player)->hudMovers[10].handle != n) {
-                    OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[10].active, g_hudCountMoverScript);
-                    if (((SharedPlayer *)player)->hudMovers[10].handle == -1) {
-                        ((SharedPlayer *)player)->hudMovers[10].state = 1;
-                    }
-                    ((SharedPlayer *)player)->hudMovers[10].handle = n;
-                }
-                if (((SharedPlayer *)player)->hudMovers[10].state == 0) {
-                    ((SharedPlayer *)player)->hudMovers[10].state = 1;
-                }
-                ((SharedPlayer *)player)->hudMovers[10].active = 1;
-                if (((SharedPlayer *)player)->hudMovers[10].state != 0) {
-                    n = 1;
-                    res = ((void *)(Scene_StartWorldEffect(&g_world, 509, 0, 1)));
-                    if (res != NULL) {
-                        s16 *resData = ((s16 *)(*(void **)res));
-                        if (resData != NULL && *resData > 0) {
-                            n = *resData;
-                        }
-                        Cache_UnlockResource(0, res);
-                    }
-                    place = Hud_ScorePlace(&area, ((SharedPlayer *)player)->hudMovers[10].x, ((SharedPlayer *)player)->hudMovers[10].y);
-                    x = place.x;
-                    y = place.y; HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT, HUD_ANCHOR_TOP);
-                    OnScreen_DrawSpriteNumber(((SharedPlayer *)player)->hudMovers[10].handle, x + across * 48.0f, y + scaleY * 20.0f, scaleX, scaleY, 1,
-#line 411
-                                  0, 0, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
-                    if (((SharedPlayer *)player)->hudMovers[10].state < 2) {
-                        OnScreen_DrawSpriteResource(509, 0, x + across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY, 1, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
-                    } else {
-                        if (Game_AuthoredFrameDue() && ++((SharedPlayer *)player)->countFrame >= n * HUD_TURN_ROUNDS) {
-                            ((SharedPlayer *)player)->countFrame = 0;
-                            ((SharedPlayer *)player)->hudMovers[10].state = 1;
-                        }
-                        OnScreen_DrawSpriteTurn(509, ((SharedPlayer *)player)->countFrame, n,
-                                      (HudSpritePlace){x + across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY},
-                                      (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
-                    } HUD_ANCHOR_END();
-                }
+                draw_turning_counter(player, &area,
+                                     &(HudTurningCounter){10, 509, 1.0f, &player->countFrame, g_hudCountMoverScript},
+                                     Seat_SideTags(player->record));
             } else if (G_CaptureRuns()) {
                 if (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->rank < sizeof hudRules()->counts / sizeof hudRules()->counts[0]) {
 #line 425
@@ -474,43 +490,8 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                 } else {
                     score = 0;
                 }
-                if (((SharedPlayer *)player)->hudMovers[11].handle != score) {
-                    OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[11].active, g_hudSquadMoverScript);
-                    if (((SharedPlayer *)player)->hudMovers[11].handle == -1) {
-                        ((SharedPlayer *)player)->hudMovers[11].state = 1;
-                    }
-                    ((SharedPlayer *)player)->hudMovers[11].handle = score;
-                }
-                if (((SharedPlayer *)player)->hudMovers[11].state == 0) {
-                    ((SharedPlayer *)player)->hudMovers[11].state = 1;
-                }
-                ((SharedPlayer *)player)->hudMovers[11].active = 1;
-                if (((SharedPlayer *)player)->hudMovers[11].state != 0) {
-                    frames = 1;
-                    res = ((void *)(Scene_StartWorldEffect(&g_world, 513, 0, 1)));
-                    if (res != NULL) {
-                        s16 *resData = ((s16 *)(*(void **)res));
-                        if (resData != NULL && *resData > 0) {
-                            frames = *resData;
-                        }
-                        Cache_UnlockResource(0, res);
-                    }
-                    place = Hud_ScorePlace(&area, ((SharedPlayer *)player)->hudMovers[11].x, ((SharedPlayer *)player)->hudMovers[11].y);
-                    x = place.x;
-                    y = place.y; HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT, HUD_ANCHOR_TOP);
-                    OnScreen_DrawSpriteNumber(score, x + across * 48.0f, y + scaleY * 20.0f, scaleX, scaleY, 1, 0, 0, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
-                    if (((SharedPlayer *)player)->hudMovers[11].state < 2) {
-                        OnScreen_DrawSpriteResource(513, 0, x + across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
-                    } else {
-                        if (Game_AuthoredFrameDue() && ++((SharedPlayer *)player)->squadFrame >= frames * HUD_TURN_ROUNDS) {
-                            ((SharedPlayer *)player)->squadFrame = 0;
-                            ((SharedPlayer *)player)->hudMovers[11].state = 1;
-                        }
-                        OnScreen_DrawSpriteTurn(513, ((SharedPlayer *)player)->squadFrame, frames,
-                                      (HudSpritePlace){x + across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f},
-                                      (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
-                    } HUD_ANCHOR_END();
-                }
+                draw_turning_counter(player, &area,
+                                     &(HudTurningCounter){11, 513, 1.5f, &player->squadFrame, g_hudSquadMoverScript}, score);
             }
         }
         if (((SharedPlayer *)player)->fxFlags & 0x10000) {
@@ -2155,15 +2136,36 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
 
 extern void Graphu64_AddVec3(CVector3 *,CVector3 *,CVector3 *),Graphu64_ScaleVector(CVector3 *,CVector3 *,f32);
 
+/* How a player speeds up and slows down along one direction. */
+typedef struct {
+    f32 acceleration, limit, decay;
+    f32 share; /* the part of the limit a full stick reaches */
+} ThrustAxis;
+
+/* The next speed along a direction: too much speed falls at half the rate, a held stick speeds up and a free one slows down. */
+static f32 thrust_step(f32 speed, f32 stick, bool held, ThrustAxis axis, f32 frameStep) {
+    if (axis.limit < fabsf(speed)) {
+        return Graphu64_DecayToZero(speed, axis.decay * 0.5f, frameStep);
+    }
+    if (held) {
+        return Graphu64_IntegrateBoundedValue(speed, stick * axis.acceleration, fabsf(stick) * axis.limit * axis.share, frameStep);
+    }
+    return Graphu64_DecayToZero(speed, axis.decay, frameStep);
+}
+
+/* Counts the wait between two boosts down. Answers 1 when the player may boost. */
+static s32 boost_ready(SharedPlayer *player, f32 frameStep) {
+    if (player->boostCooldown <= 0.0f) {
+        return 1;
+    }
+    player->boostCooldown -= frameStep;
+    return 0;
+}
+
 void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, LevelActor *body, Tuning *movementProfile, f32 frameStep) {
     CVector3 motion;
-    f32 forwardSpeed;
     f32 updatedForwardSpeed;
-    f32 boostCooldown;
-    f32 forwardSpeedLimit;
     f32 forwardMotionX;
-    f32 strafeSpeed;
-    f32 strafeSpeedLimit;
     f32 forwardBoostSpeed;
     f32 strafeSpeedMagnitude;
     s32 boostButtons;
@@ -2174,32 +2176,17 @@ void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, LevelActor *body, T
     if (!Player_FlyoverFlies()) {
         boostApplied = 0;
         if (player->frozen == 0) {
-            boostCooldown = ((SharedPlayer *)player)->boostCooldown;
-            boostReady = 1;
-            if (!(boostCooldown <= 0.0f)) {
-                boostReady = 0;
-                ((SharedPlayer *)player)->boostCooldown = (f32) (boostCooldown - frameStep);
-            }
-            forwardSpeed=((SharedPlayer *)player)->movementSpeed; forwardSpeedLimit=movementProfile->speedLimit;
-            if (forwardSpeed < 0.0f ? forwardSpeedLimit < -forwardSpeed : forwardSpeedLimit < forwardSpeed) {
-                ((SharedPlayer *)player)->movementSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed,movementProfile->speedDecay*0.5f, frameStep);
-            } else if(((SharedPlayer *)player)->liftInput != 0.0f && ((SharedPlayer *)player)->zoomed != 2) {
-                ((SharedPlayer *)player)->movementSpeed=Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->movementSpeed,((SharedPlayer *)player)->liftInput*movementProfile->acceleration,(((SharedPlayer *)player)->liftInput<0.0f?-((SharedPlayer *)player)->liftInput:((SharedPlayer *)player)->liftInput)*movementProfile->speedLimit, frameStep);
-            } else {
-                ((SharedPlayer *)player)->movementSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed,movementProfile->speedDecay, frameStep);
-            }
+            boostReady = boost_ready(player, frameStep);
+            player->movementSpeed = thrust_step(player->movementSpeed, player->liftInput, player->liftInput != 0.0f && player->zoomed != 2,
+                                                (ThrustAxis){movementProfile->acceleration, movementProfile->speedLimit,
+                                                             movementProfile->speedDecay, 1.0f}, frameStep);
             forwardMotionX = ((SharedPlayer *)player)->movementSpeed * sinf(body->yaw + 3.1415927f);
             motion.y = 0;
             motion.x = forwardMotionX;
             motion.z = ((SharedPlayer *)player)->movementSpeed * cosf(body->yaw + 3.1415927f);
-            strafeSpeed=((SharedPlayer *)player)->sideSpeed; strafeSpeedLimit=movementProfile->strafeLimitOrBoostDecay;
-            if (strafeSpeed < 0.0f ? strafeSpeedLimit < -strafeSpeed : strafeSpeedLimit < strafeSpeed) {
-                ((SharedPlayer *)player)->sideSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed,movementProfile->strafeDecayOrLiftAcceleration*0.5f, frameStep);
-            } else if(((SharedPlayer *)player)->strafe != 0.0f) {
-                ((SharedPlayer *)player)->sideSpeed=Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->sideSpeed,((SharedPlayer *)player)->strafe*movementProfile->strafeAccelerationOrBoostSpeed,(((SharedPlayer *)player)->strafe<0.0f?-((SharedPlayer *)player)->strafe:((SharedPlayer *)player)->strafe)*movementProfile->strafeLimitOrBoostDecay, frameStep);
-            } else {
-                ((SharedPlayer *)player)->sideSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed,movementProfile->strafeDecayOrLiftAcceleration, frameStep);
-            }
+            player->sideSpeed = thrust_step(player->sideSpeed, player->strafe, player->strafe != 0.0f,
+                                            (ThrustAxis){movementProfile->strafeAccelerationOrBoostSpeed, movementProfile->strafeLimitOrBoostDecay,
+                                                         movementProfile->strafeDecayOrLiftAcceleration, 1.0f}, frameStep);
             motion.x += ((SharedPlayer *)player)->sideSpeed * sinf(body->yaw - 1.5707964f);
             motion.z += ((SharedPlayer *)player)->sideSpeed * cosf(body->yaw - 1.5707964f);
             strafeSpeedMagnitude = ((SharedPlayer *)player)->sideSpeed;
@@ -2271,13 +2258,8 @@ void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, LevelActor *body, T
     CVector3 v18,v28,v38,v48,v58;
     MatrixF rotationMatrix;
     CQuatern bodyRotation;
-    f32 forwardSpeed;
     f32 upwardSpeedLimit;
     f32 verticalSpeed;
-    f32 boostCooldown;
-    f32 forwardSpeedLimit;
-    f32 strafeSpeed;
-    f32 strafeSpeedLimit;
     f32 forwardBoostSpeed;
     s32 boostButtons;
     s32 boostReady;
@@ -2287,28 +2269,11 @@ void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, LevelActor *body, T
         return;
     }
     boostApplied = 0;
-    boostCooldown = ((SharedPlayer *)player)->boostCooldown;
-    boostReady = 1;
-    if (!(boostCooldown <= 0.0f)) {
-        boostReady = 0;
-        ((SharedPlayer *)player)->boostCooldown = (f32) (boostCooldown - frameStep);
-    }
-    forwardSpeed=((SharedPlayer *)player)->movementSpeed; forwardSpeedLimit=movementProfile->speedLimit;
-    if (forwardSpeed<0.0f ? forwardSpeedLimit < -forwardSpeed : forwardSpeedLimit < forwardSpeed) {
-        ((SharedPlayer *)player)->movementSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed,movementProfile->speedDecay*0.5f, frameStep);
-    } else if(((SharedPlayer *)player)->liftInput != 0.0f) {
-        ((SharedPlayer *)player)->movementSpeed=Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->movementSpeed,((SharedPlayer *)player)->liftInput*movementProfile->acceleration,(((SharedPlayer *)player)->liftInput<0.0f?-((SharedPlayer *)player)->liftInput:((SharedPlayer *)player)->liftInput)*movementProfile->speedLimit, frameStep);
-    } else {
-        ((SharedPlayer *)player)->movementSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed,movementProfile->speedDecay, frameStep);
-    }
-    strafeSpeed=((SharedPlayer *)player)->sideSpeed; strafeSpeedLimit=movementProfile->speedLimit;
-    if (strafeSpeed<0.0f ? strafeSpeedLimit < -strafeSpeed : strafeSpeedLimit < strafeSpeed) {
-        ((SharedPlayer *)player)->sideSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed,movementProfile->speedDecay*0.5f, frameStep);
-    } else if(((SharedPlayer *)player)->strafe != 0.0f) {
-        ((SharedPlayer *)player)->sideSpeed=Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->sideSpeed,((SharedPlayer *)player)->strafe*movementProfile->acceleration,(((SharedPlayer *)player)->strafe<0.0f?-((SharedPlayer *)player)->strafe:((SharedPlayer *)player)->strafe)*movementProfile->speedLimit*0.75f, frameStep);
-    } else {
-        ((SharedPlayer *)player)->sideSpeed=Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed,movementProfile->speedDecay, frameStep);
-    }
+    boostReady = boost_ready(player, frameStep);
+    ThrustAxis axis = {movementProfile->acceleration, movementProfile->speedLimit, movementProfile->speedDecay, 1.0f};
+    player->movementSpeed = thrust_step(player->movementSpeed, player->liftInput, player->liftInput != 0.0f, axis, frameStep);
+    axis.share = 0.75f;
+    player->sideSpeed = thrust_step(player->sideSpeed, player->strafe, player->strafe != 0.0f, axis, frameStep);
     if (boostReady != 0) {
         boostButtons = player->actionFlags;
         if (boostButtons & 8) {

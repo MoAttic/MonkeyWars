@@ -128,8 +128,9 @@ static bool spare_start(const CPlayerPool *world) {
         bool moves = false;
         for (const SharedPlayer *player = (const SharedPlayer *)world->m_ActiveList.head; player;
              player = (const SharedPlayer *)player->next) {
-            const bool own = (const struct ControllerProfile *)player->controller == pad;
-            moves = moves || (own && !player->computerControlled);
+            if ((const struct ControllerProfile *)player->controller == pad && !player->computerControlled) {
+                moves = true;
+            }
         }
         if (!moves && Control_IsStartPressed(&g_controllerProfiles[port]) != 0) {
             return true;
@@ -147,12 +148,16 @@ static bool spare_start(const CPlayerPool *world) {
  */
 static bool may_pause(const SharedPlayer *player, bool watched) {
     const struct GameplayCamera *const camera = (const struct GameplayCamera *)player->view;
-    const bool covered = g_netSeam != NULL /* no one stops a network match */ || G_FrontendActive() ||
-                         menu_sweep_stage(MENU_COVER_RESULTS) != MENU_SWEEP_IDLE ||
+    const bool held = g_netSeam != NULL /* no one stops a network match */ || G_FrontendActive();
+    const bool written = menu_sweep_stage(MENU_COVER_RESULTS) != MENU_SWEEP_IDLE ||
                          Menu_CountLiveNodes(&g_gameSession.match.messages) != 0;
     const bool runs = g_gameSettings.counters.state == 0 || g_gameSettings.local == 0;
     const bool shown = camera != NULL && camera->messageList.list.count == 0;
-    return !covered && runs && shown && (watched || player->health != 0);
+    const bool lives = watched || player->health != 0;
+    if (held || written) {
+        return false;
+    }
+    return runs && shown && lives;
 }
 
 /* Hands the turn of a mouse, a gyro or a modern stick to the command of its player. */
@@ -208,7 +213,9 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
 #line 97
             /* A pad that moves nobody speaks for the people, and for the bots with a view where there are none. */
             const bool own = Control_IsStartPressed((struct ControllerProfile *)(player->controller)) != 0;
-            const bool asked = own || (spare && player->view && (watched || !player->computerControlled));
+            const bool speaks = watched || !player->computerControlled;
+            const bool spoken = spare && player->view && speaks;
+            const bool asked = own || spoken;
             if (Cinema_IsSequenceActive() != 0 && ((u32)player->actionFlags & 0x8000u)) {
                 Cinema_RequestSequenceFade();
             } else if (asked) {

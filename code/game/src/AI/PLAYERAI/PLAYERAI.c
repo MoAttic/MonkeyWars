@@ -855,6 +855,16 @@ static __inline__ s32 containsFire(const WeaponRecordClasses *classes, bool ownC
     }
     return 0;
 }
+/* Whether an effect of a weapon's animation belongs to its second mode. */
+static bool effect_of_second_mode(s32 effect) {
+    static const s16 effects[] = {1081, 1220, 1074, 1251, 1049, 1235, 1061, 1226};
+    for (size_t i = 0; i < sizeof effects / sizeof effects[0]; i++) {
+        if (effects[i] == effect) {
+            return true;
+        }
+    }
+    return false;
+}
 #line 864
 void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
 
@@ -872,11 +882,10 @@ void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
     /* The animations of the carrier name effects of its own weapon. */
     if (Weapon_Operations(aimPlayer, aimPlayer->selectedWeapon) != NULL) return;
     aim = Gobjinst_BuildActorAimQuaternion(aimPlayer);
-    if (effect == 1081 || effect == 1220 || effect == 1074 || effect == 1251 ||
-        effect == 1049 || effect == 1235 || effect == 1061 || effect == 1226) aimPlayer->weapon.behavior.fireMode = 2;
+    const bool second = effect_of_second_mode(effect);
+    if (second) aimPlayer->weapon.behavior.fireMode = 2;
     mode = (s16 *)Playerai_GetWeaponFireMode(aimPlayer, aimPlayer->selectedWeapon);
-    if (effect == 1081 || effect == 1220 || effect == 1074 || effect == 1251 ||
-        effect == 1049 || effect == 1235 || effect == 1061 || effect == 1226) aimPlayer->weapon.behavior.fireMode = 1;
+    if (second) aimPlayer->weapon.behavior.fireMode = 1;
     if (mode) {
         WeaponRecord *table = Weapon_Info(aimPlayer, aimPlayer->selectedWeapon);
         const bool ownClasses =

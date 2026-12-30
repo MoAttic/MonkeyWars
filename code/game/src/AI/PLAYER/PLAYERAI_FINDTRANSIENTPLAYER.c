@@ -141,10 +141,19 @@ s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game) {
     return leader;
 }
 
+/* Where the sounds of each character start. */
+static s32 character_sounds(s32 character) {
+    static const s16 starts[] = {0,   1100, 200,  300,  1200, 100,  600,  900, 800, 700,
+                                 500, 1600, 1700, 1800, 1900, 700, 1800, 400, 1000};
+    if (character < 0 || character >= (s32)(sizeof starts / sizeof starts[0])) {
+        G_Fatal("character %d has no voice", character);
+    }
+    return starts[character];
+}
+
 /** Return the animation-table offset selected by the actor state. */
 s32 Playerai_SelectCharacterSound(struct SharedPlayer *player, s32 baseSoundId) {
     u16 type = player->actor.type;
-    char *state;
     s32 offset;
 
     if (type == g_playerSpecialModelIds[2]) {
@@ -168,65 +177,7 @@ s32 Playerai_SelectCharacterSound(struct SharedPlayer *player, s32 baseSoundId) 
     } else if (type == g_playerSpecialModelIds[1]) {
         offset = 1000;
     } else {
-        state = ((char *)(player->record));
-#line 168
-        switch (((Shared_PlayerSettingsRecord *)(void *)(state))->character) {
-        default:
-            G_Fatal("character %d has no voice", ((Shared_PlayerSettingsRecord *)(void *)(state))->character);
-        case 0:
-            offset = 0;
-            break;
-        case 1:
-            offset = 1100;
-            break;
-        case 2:
-            offset = 200;
-            break;
-        case 3:
-            offset = 300;
-            break;
-        case 4:
-            offset = 1200;
-            break;
-        case 5:
-            offset = 100;
-            break;
-        case 6:
-            offset = 600;
-            break;
-        case 7:
-            offset = 900;
-            break;
-        case 8:
-            offset = 800;
-            break;
-        case 9:
-        case 15:
-            offset = 700;
-            break;
-        case 10:
-            offset = 500;
-            break;
-        case 11:
-            offset = 1600;
-            break;
-        case 12:
-            offset = 1700;
-            break;
-        case 13:
-        case 16:
-            offset = 1800;
-            break;
-        case 14:
-            offset = 1900;
-            break;
-        case 17:
-            offset = 400;
-            break;
-        case 18:
-            offset = 1000;
-            break;
-        }
+        offset = character_sounds(((const Shared_PlayerSettingsRecord *)player->record)->character);
     }
     return baseSoundId + offset;
 }
@@ -265,6 +216,21 @@ void Playerai_DrawAimMarker(SharedPlayer *player, uint32_t rgb) {
     Effect_SetVertexColor(true);
     Effect_SetUntextured();
     Effect_Check(Effect_DrawTriangles(corners, CORNERS, sides, INDICES));
+}
+
+/* Whether a player spares the one it hits. In a team match with friendly fire off, a side with a person in the hit takes no damage of
+ * its own. Without teams the human of a Trial and the partner are one side. The partner never hurts the human: the friendly fire rule
+ * starts on and has no row to turn it off without teams. With it off the human spares the partner too. */
+static bool spares(const SharedPlayer *by, const SharedPlayer *hurt) {
+    const bool rule = g_gameSettings.multiplayerRuleBytes[0] == 0;
+    const bool by_person = Player_IsHumanSeat(by) != 0;
+    if (g_gameSettings.counters.teams == 0) {
+        const bool holds = rule || !by_person;
+        return holds && by != hurt && Player_AreTrialPair(by, hurt);
+    }
+    const bool person = by_person || Player_IsHumanSeat(hurt);
+    return rule && person &&
+           ((const Shared_PlayerSettingsRecord *)hurt->record)->rank == ((const Shared_PlayerSettingsRecord *)by->record)->rank;
 }
 
 void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDamagePacket *damagePacket) {
@@ -327,16 +293,9 @@ void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDam
                 break;
             }
         }
-        { CGameStatus *state=(&g_gameSettings.counters);
-        if ((state->teams != 0) && (g_gameSettings.multiplayerRuleBytes[0] == 0) && (Player_IsHumanSeat(creditedPlayer) || Player_IsHumanSeat(damagedPlayer)) && (((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank == ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->rank)) {
-#line 355
+        if (spares(creditedPlayer, damagedPlayer)) {
             damagePacket->amount = 0;
         }
-        /* Without teams the human of a Trial and the partner are one side. The partner never hurts the human: the friendly fire
-         * rule starts on and has no row to turn it off without teams. With it off the human spares the partner too. */
-        if ((state->teams == 0) && (creditedPlayer != damagedPlayer) && Player_AreTrialPair(creditedPlayer, damagedPlayer) && ((g_gameSettings.multiplayerRuleBytes[0] == 0) || !Player_IsHumanSeat(creditedPlayer))) {
-            damagePacket->amount = 0;
-        }}
     }
 }
 

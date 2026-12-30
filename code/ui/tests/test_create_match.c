@@ -55,6 +55,13 @@ static struct {
     MwuiRect span[RECORDS]; /* the box around every quad of each archive picture */
     MwuiRect rock;          /* the box around every quad of the rock */
     MwuiRect icon[PORTRAITS]; /* the box of the portrait of each pack character */
+    struct {
+        MwuiRect at;
+        int number, alpha;
+    } tile;                   /* the last grey tile, the number of its quad and its alpha */
+    int tiles, icons;         /* how many tiles and how many portraits of pack characters were drawn */
+    int icon_alpha;           /* the alpha of the last of these portraits */
+    bool backed[PORTRAITS];   /* the portrait came right after a tile with its own box and alpha */
     MwuiRect veil[2];         /* the box around every quad of the left and the right veil */
     MwuiRect tab[4];          /* the boxes of the two tabs of the ring and of their lights */
     bool narrow;              /* a tab is a narrow one */
@@ -78,6 +85,7 @@ static MwuiRect s_words_in;
 
 static const uint8_t *s_rock; /* the pixels of the rock the backdrop draws */
 static const uint8_t *s_veil[2]; /* the pixels of the two veils */
+static const uint8_t *s_tile; /* the pixels of the tile behind the portrait of a pack character */
 static const uint8_t *s_tab[8]; /* the pixels of the two tabs and of their lights, then those of the narrow ones */
 static const uint8_t *s_square; /* the pixels of an empty square of character select */
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
@@ -184,6 +192,26 @@ static void keep_letter(const MoTechQuad *quad) {
     }
 }
 
+/** Keeps a grey tile, and the portrait that has to stand on it. */
+static void keep_portrait(const MoTechQuad *quad) {
+    const MwuiRect at = {quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
+    if (quad->image->rgba == s_tile) {
+        s_drawn.tile.at = at;
+        s_drawn.tile.number = s_drawn.quads;
+        s_drawn.tile.alpha = quad->color.a;
+        s_drawn.tiles++;
+    }
+    const uintptr_t icon = (uintptr_t)quad->image->rgba - (uintptr_t)s_icons;
+    if (icon >= sizeof s_icons)
+        return;
+    const size_t i = icon / sizeof s_icons[0];
+    const bool next = s_drawn.tile.number == s_drawn.quads - 1, alike = s_drawn.tile.alpha == quad->color.a;
+    s_drawn.backed[i] = next && alike && memcmp(&s_drawn.tile.at, &at, sizeof at) == 0;
+    s_drawn.icon_alpha = quad->color.a;
+    s_drawn.icons++;
+    cover(&s_drawn.icon[i], quad);
+}
+
 static int r_quad(void *self, const MoTechQuad *quad) {
     (void)self;
     /* A letter of a line a few pixels long can round to no width. */
@@ -238,9 +266,7 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         s_drawn.alphas[i][quad->color.a] = true;
         cover(&s_drawn.span[i], quad);
     }
-    const uintptr_t icon = (uintptr_t)quad->image->rgba - (uintptr_t)s_icons;
-    if (icon < sizeof s_icons)
-        cover(&s_drawn.icon[icon / sizeof s_icons[0]], quad);
+    keep_portrait(quad);
     return MOTECH_OK;
 }
 static int r_slice(void *self, const MoTech9Slice *slice) {
@@ -292,6 +318,7 @@ static UI_Assets *fixture_assets(void) {
     }
     Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK, "the assets wrap the fixture");
     s_rock = UI_AssetsRock(assets)->rgba;
+    s_tile = UI_AssetsImage(assets, UI_SHADE_PORTRAIT)->rgba;
     s_veil[0] = UI_AssetsImage(assets, UI_SHADE_VEIL_LEFT)->rgba;
     s_veil[1] = UI_AssetsImage(assets, UI_SHADE_VEIL_RIGHT)->rgba;
     static const char *const tabs[] = {UI_SHADE_TAB_LEFT,            UI_SHADE_TAB_RIGHT,           UI_SHADE_TAB_LIT_LEFT,
@@ -1133,6 +1160,15 @@ static void cast_game(int packs) {
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = 9, .costumes = 1};
 }
 
+/** Every portrait of a pack character of the last draw stands on a grey tile of its own, and nobody else has one. */
+static void check_tiles(int least) {
+    Test_Check(s_drawn.icons >= least && s_drawn.tiles == s_drawn.icons, "there is one tile for each portrait of a pack character");
+    for (int i = 0; i < PORTRAITS; i++) {
+        const bool drawn = s_drawn.icon[i].x1 > s_drawn.icon[i].x0;
+        Test_Check(!drawn || s_drawn.backed[i], "it lies right under its portrait, as large and as faded");
+    }
+}
+
 /** The fills of one colour in the last draw. */
 static int fills_of(uint32_t rgb) {
     int count = 0;
@@ -1605,6 +1641,7 @@ static void check_cast_light(const UI_Assets *assets) {
             open_page(UI_SELECT_OWNER_CHARACTER);
             show_at(assets, w, h);
             check_squares(w, h);
+            check_tiles(sizes[s].sides > 0 ? 1 : 0);
             check_veils(sizes[s].sides, w, h);
             check_spans(UI_ART_CONSOLE_LEFT, (MwuiCells){2, 2, 100, 217}, SIDE_LEFT, w, h);
             check_spans(UI_ART_CONSOLE_RIGHT, (MwuiCells){182, 2, 100, 217}, SIDE_RIGHT, w, h);
@@ -1701,6 +1738,8 @@ static void check_trial_seats(const UI_Assets *assets) {
     draw_everywhere(assets, "character select with shut fighters");
     UI_SceneRow row;
     Test_Check(s_drawn.icon[0].x1 > s_drawn.icon[0].x0 && !row_of(UI_SELECT_ID_PACK_CELL, &row), "a shut fighter is seen and is no row");
+    check_tiles(1);
+    Test_Check(s_drawn.icon_alpha > 0 && s_drawn.icon_alpha < 128 && s_drawn.tile.alpha == s_drawn.icon_alpha, "and fades with its tile");
     bool seen[MAX_IDS] = {0};
     (void)walk_row(UI_SELECT_ID_CHARACTER_CELL + 9, MWUI_IN_RIGHT, seen);
     Test_Check(!seen[UI_SELECT_ID_PACK_CELL] && seen[UI_SELECT_ID_PACK_CELL + 6], "the cursor steps over it");

@@ -122,6 +122,33 @@ static void check_narrow_tab(void) {
         free(made[i]);
 }
 
+/** The tile of a portrait has the size, the cut corners and the quiet warm grey of the backgrounds of the cartridge, with a grain. */
+static void check_portrait_tile(void) {
+    uint8_t *tile = nullptr, *again = nullptr;
+    uint32_t w = 0, h = 0;
+    Test_Check(UI_ShadeCompose(UI_SHADE_PORTRAIT, &tile, &w, &h) == MOTECH_OK && w == 27 && h == 30, "the tile is as large as a portrait");
+    Test_Check(UI_ShadeCompose(UI_SHADE_PORTRAIT, &again, &w, &h) == MOTECH_OK && memcmp(tile, again, (size_t)w * h * 4) == 0,
+               "and the same on every run");
+    int clear = 0, darkest = 255, lightest = 0;
+    long sum = 0;
+    for (uint32_t i = 0; i < w * h; i++) {
+        const uint8_t *texel = tile + 4 * (size_t)i;
+        if (texel[3] == 0) {
+            clear++;
+            continue;
+        }
+        Test_Check(texel[3] == 255 && texel[0] >= texel[1] && texel[1] >= texel[2] && texel[0] - texel[2] < 8, "a solid grey, a little warm");
+        darkest = texel[1] < darkest ? texel[1] : darkest;
+        lightest = texel[1] > lightest ? texel[1] : lightest;
+        sum += texel[1];
+    }
+    const long mean = sum / (long)(w * h - (uint32_t)clear);
+    Test_Check(clear == 4 * 3 && tile[3] == 0 && tile[4 * 2 + 3] == 255 && tile[4 * (size_t)(w * h - 1) + 3] == 0, "three texels are cut off each corner");
+    Test_Check(mean > 36 && mean < 52 && lightest - darkest > 16 && lightest < 72, "it is as dark as the stone of the cartridge and mottled");
+    free(tile);
+    free(again);
+}
+
 /**
  * Runs the checks of the shades.
  * @return 0 when every check passed.
@@ -131,5 +158,6 @@ int main(void) {
     check_pictures();
     check_tab();
     check_narrow_tab();
+    check_portrait_tile();
     return 0;
 }

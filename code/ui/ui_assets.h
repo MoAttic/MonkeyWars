@@ -55,7 +55,7 @@ constexpr int UI_ASSETS_PLANS = 12;
 constexpr int UI_ASSETS_AWARDS = 256;
 /** The most images, beyond the skins and the font, one asset set holds: the 201 pictures of the menu archive, the port's, the
  * portraits, the plans, the badges, the totem and the shades of UI_ShadeCompose. */
-constexpr int UI_ASSETS_MAX_IMAGES = 256 + UI_ASSETS_PORTRAITS + UI_ASSETS_PLANS + UI_ASSETS_AWARDS + 7;
+constexpr int UI_ASSETS_MAX_IMAGES = 256 + UI_ASSETS_PORTRAITS + UI_ASSETS_PLANS + UI_ASSETS_AWARDS + 8;
 
 /** The longest image key, with its NUL. */
 constexpr int UI_ASSETS_KEY_MAX = 64;

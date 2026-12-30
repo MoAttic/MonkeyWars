@@ -83,8 +83,8 @@ void UI_SelectBaysTake(int owner) {
     }
 }
 
-/** The slots of a rack, and the most nodes one page of a select tree builds. */
-enum { RACK_SLOTS = 6, PAGE_NODES_MAX = 384 };
+/** The slots of a rack, and the most nodes one page of a select tree builds: the ring of a 32:9 window full of pack characters. */
+enum { RACK_SLOTS = 6, PAGE_NODES_MAX = 512 };
 /** The steps of a button the pointer alone presses. */
 static const MwuiStep k_no_step = {0};
 /** The alpha of a badge out of the cursor, of one under it and of the name of an item. */
@@ -1305,7 +1305,9 @@ static MwuiNode ring_picture(const char *key, MwuiCells cells) {
 }
 
 /**
- * Adds the portrait of a square of the ring, a grey one for a character that is shut here.
+ * Adds the portrait of a square of the ring, a faded one for a character that is shut here. The portraits of the cartridge bring a grey
+ * background and those of pack characters are clear around the head, so a grey tile lies right under each of these. It moves, is cut and
+ * fades with its portrait.
  * @param page The page.
  * @param state The select state.
  * @param window The window.
@@ -1318,8 +1320,15 @@ static void add_portrait(PageNodes *page, const UI_SelectState *state, SelectWin
     if (cell < 0 && shut < 0) {
         return;
     }
-    MwuiNode shown = ring_picture(cell_portrait(cell >= 0 ? cell : CELL_PACK + shut, key), portrait_cells(at.column, at.row));
-    shown.alpha = cell >= 0 ? 0 : SHUT_ALPHA;
+    const int owner = cell >= 0 ? cell : CELL_PACK + shut, alpha = cell >= 0 ? 0 : SHUT_ALPHA;
+    const MwuiCells cells = portrait_cells(at.column, at.row);
+    if (owner >= CELL_PACK) {
+        MwuiNode tile = ring_picture(UI_SHADE_PORTRAIT, cells);
+        tile.alpha = alpha;
+        add(page, tile);
+    }
+    MwuiNode shown = ring_picture(cell_portrait(owner, key), cells);
+    shown.alpha = alpha;
     add(page, shown);
 }
 

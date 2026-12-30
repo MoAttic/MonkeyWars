@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The veil of character select and the tab of a grid that scrolls.
+ * @module The veil of character select, the tab of a grid that scrolls and the tile behind a portrait.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -185,7 +185,65 @@ static void draw_tab(uint8_t *rgba, const TabShape *tab, bool right, bool light)
     }
 }
 
+/* ---- the tile of a portrait --------------------------------------------------------------------------------------------
+ * The portraits of the cartridge bring their background: a dark grey with a soft grain, two texels cut off each corner. The tile is that
+ * background alone, for a portrait that brings none. */
+
+/** The mean light of the tile, how far the grain moves it and how much darker its outer texels are. */
+static constexpr float TILE_LIGHT = 45.0f, TILE_GRAIN = 26.0f, TILE_EDGE = 9.0f;
+/** What red and blue have of that light: the grey is a little warm, as the stone of the cartridge is. */
+static constexpr float TILE_RED = 1.05f, TILE_BLUE = 0.96f;
+/** The texels of a blot of the grain, and its share beside the grain of single texels. */
+constexpr int TILE_BLOT = 5;
+static constexpr float TILE_BLOTS = 0.6f;
+/** The texels cut off a corner along each side. */
+constexpr int TILE_CORNER = 2;
+
+/** Gives a value from 0 to 1 that looks drawn at random and is the same for a place on every run. */
+static float noise_at(int x, int y) {
+    uint32_t mixed = (uint32_t)x * 374761393U + (uint32_t)y * 668265263U;
+    mixed = (mixed ^ mixed >> 13U) * 1274126177U;
+    return (float)((mixed ^ mixed >> 16U) & 255U) / 255.0f;
+}
+
+/** Gives the soft blots of the grain at a texel, from 0 to 1. */
+static float blot_at(int x, int y) {
+    const int column = x / TILE_BLOT, row = y / TILE_BLOT;
+    const float across = (float)(x % TILE_BLOT) / (float)TILE_BLOT, down = (float)(y % TILE_BLOT) / (float)TILE_BLOT;
+    const float over = noise_at(column, row) * (1.0f - across) + noise_at(column + 1, row) * across;
+    const float under = noise_at(column, row + 1) * (1.0f - across) + noise_at(column + 1, row + 1) * across;
+    return over * (1.0f - down) + under * down;
+}
+
+/**
+ * Makes the tile behind a portrait.
+ * @param rgba Receives the pixels, which the caller frees.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int compose_portrait(uint8_t **rgba) {
+    constexpr int WIDE = UI_SHADE_PORTRAIT_WIDE, HIGH = UI_SHADE_PORTRAIT_HIGH;
+    uint8_t *pixels = calloc((size_t)WIDE * (size_t)HIGH, 4);
+    if (!pixels) {
+        return MOTECH_ERR_NOMEM;
+    }
+    for (int i = 0; i < WIDE * HIGH; i++) {
+        const int x = i % WIDE, y = i / WIDE;
+        const int side = x < WIDE - 1 - x ? x : WIDE - 1 - x, end = y < HIGH - 1 - y ? y : HIGH - 1 - y;
+        const float grain = TILE_BLOTS * blot_at(x, y) + (1.0f - TILE_BLOTS) * noise_at(x + WIDE, y + HIGH);
+        const float edge = side == 0 || end == 0 ? TILE_EDGE : 0.0f;
+        const float light = TILE_LIGHT + TILE_GRAIN * (grain - 0.5f) - edge;
+        put(pixels + 4 * (size_t)i, (Colour){light * TILE_RED, light, light * TILE_BLUE}, 1.0f, side + end < TILE_CORNER ? 0.0f : 1.0f);
+    }
+    *rgba = pixels;
+    return MOTECH_OK;
+}
+
 int UI_ShadeCompose(const char *key, uint8_t **rgba, uint32_t *width, uint32_t *height) {
+    if (strcmp(key, UI_SHADE_PORTRAIT) == 0) {
+        *width = (uint32_t)UI_SHADE_PORTRAIT_WIDE;
+        *height = (uint32_t)UI_SHADE_PORTRAIT_HIGH;
+        return compose_portrait(rgba);
+    }
     static const char *const keys[] = UI_SHADE_KEYS;
     constexpr int count = sizeof keys / sizeof keys[0];
     int at = 0;

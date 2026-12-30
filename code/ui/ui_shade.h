@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The pictures of the wide menu pages that no archive picture holds, made at load: the veil that covers the glass and
- * the empty squares beside the portrait grid, and the steel tab beside a grid that scrolls sideways.
+ * the empty squares beside the portrait grid, the steel tab beside a grid that scrolls sideways, and the grey tile behind the portrait of
+ * a pack character.
  */
 #ifndef UI_SHADE_H
 #define UI_SHADE_H
@@ -21,17 +22,22 @@
 #define UI_SHADE_TAB_NARROW_RIGHT "shade/tab/narrow/right"
 #define UI_SHADE_TAB_NARROW_LIT_LEFT "shade/tab/narrow/lit/left"
 #define UI_SHADE_TAB_NARROW_LIT_RIGHT "shade/tab/narrow/lit/right"
+/** The image key of the grey tile a portrait with a clear background stands on. */
+#define UI_SHADE_PORTRAIT "shade/portrait"
 /** All the keys above, the shades an asset set holds from its creation. */
 #define UI_SHADE_KEYS                                                                                                   \
     {UI_SHADE_VEIL_LEFT,        UI_SHADE_VEIL_RIGHT,        UI_SHADE_TAB_LEFT,            UI_SHADE_TAB_RIGHT,            \
      UI_SHADE_TAB_LIT_LEFT,     UI_SHADE_TAB_LIT_RIGHT,     UI_SHADE_TAB_NARROW_LEFT,     UI_SHADE_TAB_NARROW_RIGHT,     \
-     UI_SHADE_TAB_NARROW_LIT_LEFT, UI_SHADE_TAB_NARROW_LIT_RIGHT}
+     UI_SHADE_TAB_NARROW_LIT_LEFT, UI_SHADE_TAB_NARROW_LIT_RIGHT, UI_SHADE_PORTRAIT}
 
 /** The size of a tab in cells of the menu grid, and the width of the narrow one, which is as high. */
 constexpr int UI_SHADE_TAB_WIDE = 11, UI_SHADE_TAB_HIGH = 38, UI_SHADE_TAB_NARROW = 8;
 /** The cells its shadow and its light reach past it: above, under and toward the grid. The picture is larger by them. That of the
  * narrow tab ends with its steel toward the grid, where a picture of the page begins. */
 constexpr int UI_SHADE_TAB_FADE = 6;
+
+/** The size of the tile in texels, that of a portrait of the cartridge, so it is as soft on the screen as one. */
+constexpr int UI_SHADE_PORTRAIT_WIDE = 27, UI_SHADE_PORTRAIT_HIGH = 30;
 
 /**
  * Gives how far the veil covers what lies under it.

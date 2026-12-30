@@ -73,15 +73,15 @@ extern s16 g_strideSoundHalfwords_us_rev1[];
 /* An entry is a word of the cartridge whose low half is the sound, so the sounds are the even halfwords. */
 static inline s32 strideSound(s32 index) {
 #if defined(VERSION_DE)
-    return g_strideSoundHalfwords_de[index * 2];
+    return g_strideSoundHalfwords_de[(size_t)index * 2];
 #elif defined(VERSION_EU)
-    return g_strideSoundHalfwords_eu[index * 2];
+    return g_strideSoundHalfwords_eu[(size_t)index * 2];
 #elif defined(VERSION_EU_X)
-    return g_strideSoundHalfwords_eu_x[index * 2];
+    return g_strideSoundHalfwords_eu_x[(size_t)index * 2];
 #elif defined(VERSION_US)
-    return g_strideSoundHalfwords_us[index * 2];
+    return g_strideSoundHalfwords_us[(size_t)index * 2];
 #else
-    return g_strideSoundHalfwords_us_rev1[index * 2];
+    return g_strideSoundHalfwords_us_rev1[(size_t)index * 2];
 #endif
 }
 

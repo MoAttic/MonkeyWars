@@ -403,7 +403,7 @@ u8 g_geometryMaterialIntensityTexture[256] = {
 };
 float k_damageEffectFirstScale = 10.2399998f;
 unsigned char g_primitiveAlphaOverride;
-Shared_ParticleLighting g_defaultParticleLighting = {{56,56,56},0,{56,56,56},0,{255,255,255},0,{255,255,255},0,{-42,30,-36},{0}};
+Shared_ParticleLighting g_defaultParticleLighting = {{56,56,56},0,{56,56,56},0,{255,255,255},0,{255,255,255},0,{-42,30,-36},0,{0,0,0},0};
 #include "COMMON/PLAYER_ACTION_STATE.H"
 struct ActionState g_playerSpecialAnimationTable[] = {
     {Player_ZeroBodyVelocity, Player_UpdateFlyMode, &g_collisionProfiles[COLLISION_PROFILE_FLY], {0, 1, 131072}},

@@ -136,15 +136,13 @@ static void light_validation_and_shading(void) {
     R_LightShadeVertex(&light, (const float[3]){0.0f, 0.0f, 100.0f}, color);
     Test_Check(color[0] == 1.0f, "a long normal saturates at one");
 
-    /* A light behind adds its grey to what faces it, and nothing to the front. */
+    /* A light behind is no part of a vertex colour, which is held at one: the shader draws it. */
     R_LightState bay = light;
     bay.rim = 0.5f;
     bay.rim_direction[2] = -1.0f;
-    float back[4] = {1.0f, 1.0f, 1.0f, 1.0f}, front[4] = {1.0f, 1.0f, 1.0f, 1.0f}, plain[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    float back[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     R_LightShadeVertex(&bay, (const float[3]){0.0f, 0.0f, -2.0f}, back);
-    R_LightShadeVertex(&bay, (const float[3]){0.0f, 1.0f, 0.5f}, front);
-    R_LightShadeVertex(&light, (const float[3]){0.0f, 1.0f, 0.5f}, plain);
-    Test_Check(R_ValidateLight(&bay) && back[0] == 0.75f && front[0] == plain[0], "the light behind lights the back alone");
+    Test_Check(R_ValidateLight(&bay) && back[0] == 0.25f, "the light behind stays out of the vertex colour");
     bay.rim = -0.1f;
     Test_Check(!R_ValidateLight(&bay), "a light behind below zero");
     bay.rim = 0.5f;
@@ -164,6 +162,23 @@ static void lights_of_a_pass(void) {
     pass.weapon_pass = false;
     pass.ui = true;
     Test_Check(Sys_GpuLightsUsed(&set, &pass) == 0 && Sys_GpuLightRows(&set) == 6, "a preview takes none and keeps the row of its shadow");
+}
+
+/** The shader gets the light behind a preview and the eye of its bay. Any other pass keeps the camera of the level. */
+static void light_behind_a_pass(void) {
+    float block[SYS_MATERIAL_FLOATS] = {[16] = 7.0f};
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.lit = true;
+    pass.eye[0] = 3.0f;
+    pass.lighting = (R_LightState){.enabled = true, .rim_direction = {0.6f, 0.0f, -0.8f}};
+    Sys_GpuBehindUniforms(block, &pass);
+    Test_Check(block[16] == 7.0f && block[SYS_MATERIAL_BEHIND + 3] == 0.0f, "a pass with no light behind it keeps the camera");
+    pass.lighting.rim = 0.5f;
+    Sys_GpuBehindUniforms(block, &pass);
+    Test_Check(block[16] == 3.0f && block[SYS_MATERIAL_BEHIND] == 0.6f && block[SYS_MATERIAL_BEHIND + 2] == -0.8f &&
+                   block[SYS_MATERIAL_BEHIND + 3] == 0.5f,
+               "one with it is seen from the eye of its bay");
 }
 
 static void pass_validation(void) {
@@ -448,6 +463,7 @@ int main(void) {
         fog_levels_and_validation,
         light_validation_and_shading,
         lights_of_a_pass,
+        light_behind_a_pass,
         pass_validation,
         mesh_validation,
         batch_limits_and_stats,

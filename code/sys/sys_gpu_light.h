@@ -13,20 +13,22 @@
 #include "renderer/r_shots.h"
 
 /* The floats of the material block of triangle.frag, and where its rig fields (rig_sky), the size of the image
- * (room.zw, OpenGL ES 2.0 alone), the light of the draw (own_ambient), the fade of its image (fade) and the size of the next
- * image (fade.zw, OpenGL ES 2.0 alone) start. */
+ * (room.zw, OpenGL ES 2.0 alone), the light of the draw (own_ambient), the fade of its image (fade), the size of the next
+ * image (fade.zw, OpenGL ES 2.0 alone) and the light behind a preview (own_behind) start. */
 enum {
-    SYS_MATERIAL_FLOATS = 200,
+    SYS_MATERIAL_FLOATS = 204,
     SYS_MATERIAL_RIG = 56,
     SYS_MATERIAL_IMAGE = 182,
     SYS_MATERIAL_OWN = 184,
     SYS_MATERIAL_FADE = 196,
-    SYS_MATERIAL_NEXT = 198
+    SYS_MATERIAL_NEXT = 198,
+    SYS_MATERIAL_BEHIND = 200
 };
 
 static_assert(SYS_MATERIAL_RIG + 32 + R_LEVEL_LIGHTS + 24 + 4 == SYS_MATERIAL_OWN);
 static_assert(SYS_MATERIAL_OWN + 12 == SYS_MATERIAL_FADE);
-static_assert(SYS_MATERIAL_FADE + 4 == SYS_MATERIAL_FLOATS);
+static_assert(SYS_MATERIAL_FADE + 4 == SYS_MATERIAL_BEHIND);
+static_assert(SYS_MATERIAL_BEHIND + 4 == SYS_MATERIAL_FLOATS);
 
 /**
  * Gives how the shader tells the parts of bodies from walls.
@@ -113,6 +115,20 @@ static inline void Sys_GpuOwnLightUniforms(float *out, const R_Pass *pass, const
     own[7] = 1.0f;
     memcpy(own + 8, pass->lighting.diffuse_direction, sizeof pass->lighting.diffuse_direction);
     own[11] = (float)pass->own_shadow;
+}
+
+/**
+ * Fills the fields of the material block for the light behind a preview, and puts the eye of its bay in the place of the camera,
+ * which stands in the level.
+ * @param out The block, SYS_MATERIAL_FLOATS floats, whose camera is set already.
+ * @param pass A lit pass.
+ */
+static inline void Sys_GpuBehindUniforms(float *out, const R_Pass *pass) {
+    if (!pass->lighting.enabled || !(pass->lighting.rim > 0.0f))
+        return;
+    memcpy(out + 16, pass->eye, sizeof pass->eye);
+    memcpy(out + SYS_MATERIAL_BEHIND, pass->lighting.rim_direction, sizeof pass->lighting.rim_direction);
+    out[SYS_MATERIAL_BEHIND + 3] = pass->lighting.rim;
 }
 
 /**

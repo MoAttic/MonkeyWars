@@ -138,6 +138,9 @@ static struct {
     float toward[3];
 } own_marks;
 
+/* The light of the lit passes of the next frame as previews with a light behind them, seen from the front, or NULL. */
+static const R_LightState *behind_light;
+
 /* The normal map of every pass of the next frames, counted from 1, or 0, and the light of a relief pass. */
 static struct {
     uint32_t map;
@@ -179,6 +182,12 @@ static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t 
         pass->lighting = (R_LightState){.enabled = true, .ambient = {0.2f, 0.2f, 0.2f}, .diffuse_color = {0.6f, 0.6f, 0.6f}};
         memcpy(pass->lighting.diffuse_direction, own_marks.toward, sizeof own_marks.toward);
     }
+    for (size_t i = 0; ok && behind_light && i < list.pass_count; ++i) {
+        R_Pass *pass = &list.passes[i];
+        pass->ui = true;
+        pass->lighting = *behind_light;
+        memcpy(pass->eye, (const float[3]){0.0f, 0.0f, 100000.0f}, sizeof pass->eye);
+    }
     static R_Material mapped;
     for (size_t i = 0; ok && map_marks.map && i < list.pass_count; ++i) {
         R_Pass *pass = &list.passes[i];
@@ -209,6 +218,85 @@ static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t 
     R_Free(&list);
     check(ok, "the native draws render and the frame is captured");
     return ok ? read_ppm(path, width, height) : NULL;
+}
+
+enum { SLICES = 32 };
+
+/* The mean and the most brightness of the rows of a picture between two heights of clip space, in its middle column. */
+typedef struct {
+    float mean, most;
+} Band;
+
+static Band band(const unsigned char *pixels, unsigned width, unsigned height, float low, float high) {
+    const unsigned from = (unsigned)((1.0f - high) * 0.5f * (float)height), to = (unsigned)((1.0f - low) * 0.5f * (float)height);
+    float sum = 0.0f, most = 0.0f;
+    for (unsigned y = from; y < to; ++y) {
+        const unsigned char *p = pixels + ((size_t)y * width + width / 2u) * 3u;
+        const float bright = 0.2126f * (float)p[0] + 0.7152f * (float)p[1] + 0.0722f * (float)p[2];
+        sum += bright;
+        most = fmaxf(most, bright);
+    }
+    return (Band){to > from ? sum / (float)(to - from) : 0.0f, most};
+}
+
+/* A shoulder under the light of a bay: half of a round bar that lies across the picture. The light is that of Preview_BayLight and the
+ * skin shows as bright as in the picture of the design, 130. Its edge there is 1.64 times as bright at its peak, where the light of the
+ * draw alone gives about the brightness of the skin. The front and the foot of the bar keep their colour. */
+static void check_shoulder(R_Build *build, const char *prefix) {
+    static const uint8_t skin[4] = {195, 142, 112, 255};
+    static constexpr float RADIUS = 0.6f;
+    R_LightState bay = {.enabled = true, .ambient = {64.0f / 255.0f, 70.0f / 255.0f, 82.0f / 255.0f},
+                        .diffuse_color = {182.0f / 255.0f, 174.0f / 255.0f, 162.0f / 255.0f},
+                        .diffuse_direction = {0.282f, 0.763f, 0.581f}, .rim_direction = {0.351f, 0.619f, -0.702f}};
+    const R_MaterialSpec spec = R_MaterialDefault(R_RegisterTexture(1, 1, skin));
+    R_Vertex vertices[(SLICES + 1) * 2];
+    float normals[(SLICES + 1) * 2][3];
+    uint32_t indices[SLICES * 6];
+    for (int i = 0; i < (SLICES + 1) * 2; ++i) {
+        const float turn = ((float)(i / 2) / (float)SLICES - 0.5f) * 3.14159265f;
+        const float normal[3] = {0.0f, sinf(turn), cosf(turn)};
+        vertices[i] = (R_Vertex){.position = {i % 2 ? 0.9f : -0.9f, RADIUS * normal[1], 0.0f}, .color = {1.0f, 1.0f, 1.0f, 1.0f}};
+        R_LightShadeVertex(&bay, normal, vertices[i].color);
+        memcpy(normals[i], normal, sizeof normals[i]);
+    }
+    for (int i = 0; i < SLICES * 6; ++i) {
+        static const uint32_t corners[6] = {0, 1, 3, 0, 3, 2};
+        indices[i] = (uint32_t)(i / 6) * 2u + corners[i % 6];
+    }
+    R_Draw draw;
+    R_DrawInit(&draw);
+    draw.vertices = vertices;
+    draw.vertex_count = (SLICES + 1) * 2;
+    draw.indices = indices;
+    draw.index_count = SLICES * 6;
+    draw.material = R_RegisterMaterial(&spec);
+    draw.normals = (const float (*)[3])normals;
+    draw.lit = true;
+    const R_Draw *one[1] = {&draw};
+    static const R_LightSet none = {0};
+    R_BuildSetLights(build, &none);
+    Band edge[2] = {0}, under[2] = {0}, front[2] = {0}, foot[2] = {0};
+    for (int on = 0; on < 2; ++on) {
+        char path[1024];
+        unsigned w = 0, h = 0;
+        bay.rim = on ? 1.0f : 0.0f;
+        behind_light = &bay;
+        check(motech_text_format(path, sizeof(path), "%s-shoulder%d.ppm", prefix, on) == MOTECH_OK, "the frame path fits");
+        unsigned char *pixels = render(build, one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
+        behind_light = NULL;
+        if (!pixels)
+            return;
+        edge[on] = band(pixels, w, h, 0.9f * RADIUS, 0.99f * RADIUS);
+        under[on] = band(pixels, w, h, 0.4f * RADIUS, 0.6f * RADIUS);
+        front[on] = band(pixels, w, h, -0.2f * RADIUS, 0.2f * RADIUS);
+        foot[on] = band(pixels, w, h, -0.99f * RADIUS, -0.8f * RADIUS);
+        free(pixels);
+    }
+    const float before = edge[0].most / under[0].mean, after = edge[1].most / under[1].mean;
+    printf("shoulder to skin: %.2f without the light behind, %.2f with it\n", (double)before, (double)after);
+    check(fabsf(under[0].mean - 130.0f) < 15.0f && before < 1.25f, "the light of the draw alone draws no edge");
+    check(after >= 1.55f && after <= 1.9f, "the light behind draws the edge of the design");
+    check(fabsf(front[1].mean - front[0].mean) < 1.0f && fabsf(foot[1].mean - foot[0].mean) < 1.0f, "and leaves the front and the foot");
 }
 
 int main(int argc, char **argv) {
@@ -779,6 +867,8 @@ int main(int argc, char **argv) {
             free(pixels);
         }
     }
+    map_marks.map = 0;
+    check_shoulder(&build, argv[1]);
     /* Under the level's own sun the map leans the normal in that light. The sun of 0.6 stands at a cosine of 0.8 to the face
      * and 0.965 to the leaning normal, over a sky of 0.2: 0.4 * 0.68 is 69 and 0.4 * 0.779 is 79. */
     const MoTechLightRow low_sun = {.radiance = {1.8849556f, 1.8849556f, 1.8849556f}, .direction = {-0.6f, 0.0f, -0.8f},

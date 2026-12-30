@@ -82,7 +82,7 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 fog_color;
     vec4 combiner;
     vec4 light_info;  /* x lit, y the noise seed of this frame, z body pass, 2 for a pickup, w weapon pass */
-    vec4 camera_pos;  /* xyz the eye, w the draw adds its light onto the frame */
+    vec4 camera_pos;  /* xyz the eye, that of its bay for a preview with a light behind it, w the draw adds its light onto the frame */
     vec4 counts;      /* x and y the lights that shine on this pass, as low 16 bits then high bits, z a bit for each light
                          that the body of this pass fired itself, w the light of the first bit */
     vec4 extra;       /* x fog mix, y two cycle combiner, z and w the tile shift scale of s and t */
@@ -108,6 +108,7 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 own_direction; /* xyz the way to that light, w the row, from 1, whose tile holds it off a preview, or 0 */
     vec4 fade;          /* x how much of the next image of an animation shows, 0 to 1, z and w the size of that image on
                            OpenGL ES 2.0 */
+    vec4 own_behind;    /* xyz the way to the light behind a preview, w its grey, or 0 for none */
 } material;
 #if RW_SHADER_LIT
 /* The lights that a level has of its own: those that shine on its walls, and the lamps that its bake holds. */
@@ -400,6 +401,14 @@ vec3 own_light(vec3 N, float open) {
     float facing = max(dot(N, material.own_direction.xyz), 0.0) * open;
     return min(material.own_ambient.rgb + material.own_diffuse.rgb * facing, vec3(1.0));
 }
+/* The light behind a preview on a surface that is shaded already: a thin edge where the surface turns away from the eye and faces
+ * that light. It fills what the colour leaves under white, so it shows on a shoulder that the light of the draw lit fully. A
+ * normal far behind the outline is the back of a thin surface, which shows none. */
+vec3 behind_light(vec3 shaded, vec3 tex, vec3 N, vec3 V) {
+    float edge = 1.0 - abs(dot(N, V));
+    float facing = smoothstep(0.0, 0.5, dot(N, material.own_behind.xyz));
+    return shaded + (vec3(1.0) - shaded) * mix(tex, vec3(1.0), 0.7) * (material.own_behind.w * edge * edge * facing);
+}
 /* The relief of a surface whose light is in its colour already, and the shadow that a preview casts on itself: `open` is what
  * passes it. The small term keeps a face without light from flaring. */
 vec3 relief(vec3 shaded, vec3 N, float open) {
@@ -551,6 +560,7 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
     if (!flat_draw) {
         light = gather_lights(path, own_end, shots_first, N, smooth_side, around);
         if (material.own_diffuse.w > 0.5) shaded = relief(shaded, vertex_normal * inversesqrt(len2), light.open);
+        if (material.own_behind.w > 0.0) shaded = behind_light(shaded, tex.rgb, N, V);
     }
     if (path == LIT_SELF) return shaded;
     if (!textured) albedo = shaded;

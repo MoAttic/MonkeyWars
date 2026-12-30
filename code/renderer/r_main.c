@@ -382,23 +382,18 @@ bool R_ValidateLight(const R_LightState *light) {
     return rim_valid(light);
 }
 
-/* How much a surface with a normal of some length faces a light, 0 for one that faces away. */
-static float facing_of(const float normal[3], float length, const float toward[3]) {
-    return fmaxf((normal[0] * toward[0] + normal[1] * toward[1] + normal[2] * toward[2]) / length, 0.0f);
-}
-
 void R_LightShadeVertex(const R_LightState *light, const float normal[3], float color[4]) {
     if (!light || !normal || !color)
         return;
     const float length = sqrtf(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
-    float facing = 0.0f, rim = 0.0f;
+    float facing = 0.0f;
     /* A normal that is not finite, or whose length overflows, gets the ambient term alone: inf / inf is NaN. */
     if (length > 1e-12f && isfinite(length)) {
-        facing = facing_of(normal, length, light->diffuse_direction);
-        rim = light->rim > 0.0f ? light->rim * facing_of(normal, length, light->rim_direction) : 0.0f;
+        const float *d = light->diffuse_direction;
+        facing = fmaxf((normal[0] * d[0] + normal[1] * d[1] + normal[2] * d[2]) / length, 0.0f);
     }
     for (int k = 0; k < 3; ++k) {
-        float shade = light->ambient[k] + light->diffuse_color[k] * facing + rim;
+        float shade = light->ambient[k] + light->diffuse_color[k] * facing;
         if (shade > 1.0f)
             shade = 1.0f;
         color[k] *= shade;
@@ -619,7 +614,8 @@ static bool same_light_use(const R_Pass *last, const R_Pass *next) {
         return false;
     if (last->own_shots != next->own_shots || last->relief != next->relief)
         return false;
-    const bool reads_light = next->relief || next->own_shadow;
+    const bool outlined = next->lit && (last->lighting.rim > 0.0f || next->lighting.rim > 0.0f);
+    const bool reads_light = next->relief || next->own_shadow || outlined;
     return !reads_light || light_equal(&last->lighting, &next->lighting);
 }
 
@@ -642,7 +638,7 @@ static bool same_place(const R_Pass *last, const R_Pass *next) {
            fog_equal(&last->fog, &next->fog);
 }
 
-/* True when next draws exactly as it would at the end of last. lighting is compared for relief and for
+/* True when next draws exactly as it would at the end of last. lighting is compared for relief, for a rim and for
  * a pass that shades itself: the light state of any other pass is already in its vertex colours and no backend reads it. */
 static bool joins(const R_Pass *last, const R_Pass *next) {
     if (!last->has_mesh || !next->has_mesh || !same_kind(last, next))

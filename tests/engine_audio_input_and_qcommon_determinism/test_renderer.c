@@ -174,9 +174,7 @@ static void shade_scenario(Det *det, int poison, uint32_t index) {
         light.ambient[k] = 0.1f * (float)(k + 1);
         light.diffuse_color[k] = 0.3f * (float)(k + 1);
         light.diffuse_direction[k] = det_unit(&state);
-        light.rim_direction[k] = -light.diffuse_direction[k];
     }
-    light.rim = 0.25f;
     for (uint32_t tick = 0; tick < hz; ++tick) {
         float normal[3], color[4];
         for (int k = 0; k < 3; ++k)

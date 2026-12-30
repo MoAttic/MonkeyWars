@@ -231,7 +231,9 @@ typedef struct {
     float ambient[3];
     float diffuse_color[3];
     float diffuse_direction[3];
-    float rim; /* the grey of a second light, which stands behind what it lights, 0 for none */
+    /* The grey of a second light, which stands behind what it lights, 0 for none, and the way to it. The shader draws it on the
+     * outline of a preview. It is in no vertex colour: the light above fills those at the shoulders and leaves it no room. */
+    float rim;
     float rim_direction[3];
 } R_LightState;
 /* The frame's lights and the shadow tiles that shade them, as MoTech's light_surface.glsl reads them (motech/shadow.h).
@@ -371,6 +373,9 @@ typedef struct R_Pass {
     /* The row of the light set, counted from 1, whose tile holds the light of lighting off this pass, or 0. The vertex colours
      * hold that light already. Only a lit pass of a preview may set it. */
     uint32_t own_shadow;
+    /* The eye that a preview with a rim in lighting is seen from, in the space model writes. The camera of the light set stands
+     * in the level. Only a lit pass has that rim, and without one nothing reads the eye. */
+    float eye[3];
     /* The lights that this body fired itself, of which it takes R_SHOT_SELF_SHARE: bit n for the light n after the rig_count and
      * room_count lights of the set. Only a lit pass may set it. */
     uint32_t own_shots;
@@ -441,8 +446,8 @@ int R_FogGetLevel(void);
  * the fog changes, so a screen or underwater tint, which is not fog, stays whole. */
 R_FogState R_FogResolve(const R_FogState *submitted);
 bool R_ValidateLight(const R_LightState *light);
-/* Multiplies the rgb of a vertex colour by the light's ambient plus diffuse term and its rim for a normal in the space of
- * diffuse_direction and rim_direction, which point at their lights. A normal of zero length gets the ambient term alone. */
+/* Multiplies the rgb of a vertex colour by the light's ambient plus diffuse term for a normal in the space of
+ * diffuse_direction, which points at the light. A normal of zero length gets the ambient term alone. The rim is no part of it. */
 void R_LightShadeVertex(const R_LightState *light, const float normal[3], float color[4]);
 bool R_ValidatePass(const R_Pass *pass);
 /* Validates what the pass's checked mark leaves open and marks it R_CHECKED_ALL. table_known says that the caller validated

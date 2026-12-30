@@ -1944,17 +1944,13 @@ static void lamp_shares(const float low[3], const float high[3], float share[R_L
 }
 
 /**
- * Finds the eye of a view: the one point that its matrix sends to the middle of the picture with no depth. The game folds
- * its camera into the projection, so the modelview alone does not hold it.
+ * Finds the eye of a matrix from the world to clip space: the one point that it sends to the middle of the picture with no depth.
  *
- * @param view The view.
+ * @param m The matrix, column major.
  * @param out Receives the eye in world units.
- * @return False for a view that showed no wall in this frame, or without an eye, such as a flat menu.
+ * @return False for a matrix without an eye, such as that of a flat menu.
  */
-static bool view_eye(const View *view, MoTechVec3 *out) {
-    const float *m = view->world;
-    if (!view->has_world)
-        return false;
+static bool matrix_eye(const float m[16], MoTechVec3 *out) {
     const MoTechVec3 x = {m[0], m[4], m[8]}, y = {m[1], m[5], m[9]}, w = {m[3], m[7], m[11]};
     const MoTechVec3 yw = motech_vec3_cross(y, w), wx = motech_vec3_cross(w, x), xy = motech_vec3_cross(x, y);
     const float det = motech_vec3_dot(x, yw);
@@ -1963,6 +1959,15 @@ static bool view_eye(const View *view, MoTechVec3 *out) {
     *out = motech_vec3_scale(sum, -1.0f / det);
     return isfinite(out->x) && isfinite(out->y) && isfinite(out->z);
 }
+
+/**
+ * Finds the eye of a view. The game folds its camera into the projection, so the modelview alone does not hold it.
+ *
+ * @param view The view.
+ * @param out Receives the eye in world units.
+ * @return False for a view that showed no wall in this frame, or without an eye, such as a flat menu.
+ */
+static bool view_eye(const View *view, MoTechVec3 *out) { return view->has_world && matrix_eye(view->world, out); }
 
 /**
  * Reads the weak light around a place from the probes of the level, weighed by its style.
@@ -3007,10 +3012,10 @@ static void pass_rig(const DrawArgs *args, const R_DrawState *ds, R_Pass *pass) 
 }
 
 /**
- * Sets how a pass shades itself: by the light of its preview and by the relief of its normal map.
+ * Sets how a pass shades itself: by the light of its preview, by the light behind that and by the relief of its normal map.
  *
  * @param args What to draw.
- * @param pass Pass to set. Its rig members are set already.
+ * @param pass Pass to set. Its projection and its rig members are set already.
  */
 static void pass_own(const DrawArgs *args, R_Pass *pass) {
     const R_ModelState *s = args->state;
@@ -3020,6 +3025,11 @@ static void pass_own(const DrawArgs *args, R_Pass *pass) {
      * it. A mapped surface that the level lights takes the map in that light instead. */
     const bool mapped = args->material->normal_map != 0 && keyed;
     pass->relief = mapped && (!pass->rig || pass->self_lit);
+    MoTechVec3 eye = {0};
+    if (s->preview && keyed && s->lights.rim > 0.0f && matrix_eye(pass->projection.matrix, &eye))
+        memcpy(pass->eye, (const float[3]){eye.x, eye.y, eye.z}, sizeof pass->eye);
+    else
+        pass->lighting.rim = 0.0f;
 }
 
 /**
@@ -3038,7 +3048,8 @@ static void pass_light(const DrawArgs *args, const R_DrawState *ds, R_Pass *pass
     pass_own(args, pass);
     /* The weapon keeps its key light with no light in the frame, so its shade does not jump with the first one. */
     const bool reached = frame_lights.set.light_count > 0 || pass->rig || weapon_pass;
-    if (!reached && !pass->relief && !pass->own_shadow)
+    const bool shades = pass->relief || pass->own_shadow || pass->lighting.rim > 0.0f;
+    if (!reached && !shades)
         return;
     pass->lit = true;
     pass->weapon_pass = weapon_pass;
@@ -3360,7 +3371,7 @@ static uint64_t placed_hash(size_t model, uint32_t part, const float m[16]) {
 }
 
 /**
- * Tells whether two lights are the same bit for bit: a changed bit is a changed light.
+ * Tells whether two lights shade a vertex the same, bit for bit: a changed bit is a changed light. The rim is in no vertex.
  *
  * @param a One light, which is on.
  * @param b The other light, which is on.
@@ -3372,9 +3383,7 @@ static bool lights_same(const R_LightState *a, const R_LightState *b) {
         size_t bytes;
     } terms[] = {{a->ambient, b->ambient, sizeof a->ambient},
                  {a->diffuse_color, b->diffuse_color, sizeof a->diffuse_color},
-                 {a->diffuse_direction, b->diffuse_direction, sizeof a->diffuse_direction},
-                 {&a->rim, &b->rim, sizeof a->rim},
-                 {a->rim_direction, b->rim_direction, sizeof a->rim_direction}};
+                 {a->diffuse_direction, b->diffuse_direction, sizeof a->diffuse_direction}};
     for (size_t i = 0; i < sizeof terms / sizeof terms[0]; ++i) {
         if (memcmp((const unsigned char *)terms[i].a, (const unsigned char *)terms[i].b, terms[i].bytes) != 0)
             return false;
@@ -3720,8 +3729,9 @@ static bool draw_lit(const R_Material *material, const R_ModelState *state) {
         return true;
     if (weapon_pass && frame_lights.weapon_lighting)
         return true;
-    /* A preview shades itself by its own light, also in a frame that holds no other. */
-    return state->preview && state->caster != 0 && state->lights.enabled && frame_lights.casting;
+    /* A preview shades itself by its own light, also in a frame that holds no other. The light behind it needs no shadows. */
+    const bool shades = state->caster != 0 && frame_lights.casting;
+    return state->preview && state->lights.enabled && (shades || state->lights.rim > 0.0f);
 }
 
 /**

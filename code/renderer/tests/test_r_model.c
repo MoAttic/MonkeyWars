@@ -1383,6 +1383,76 @@ static void test_self_shadow(void) {
 }
 
 /**
+ * The light behind a preview reaches the shader with the eye of the bay, also under Authentic with the shadows off, and no vertex
+ * colour holds it. A draw of the world, a surface that is its own light and a flat view have none.
+ */
+static void test_light_behind(void) {
+    static const struct {
+        bool preview, eye;
+        R_ColorMix mix;
+        float rim, want;
+        const char *what;
+    } rows[] = {{true, true, R_MIX_MODULATE, 0.75f, 0.75f, "a preview keeps the light behind it"},
+                {true, true, R_MIX_MODULATE, 0.0f, 0.0f, "a preview with none has none"},
+                {false, true, R_MIX_MODULATE, 0.75f, 0.0f, "a draw of the world has none"},
+                {true, true, R_MIX_TEXEL, 0.75f, 0.0f, "a surface that is its own light has none"},
+                {true, false, R_MIX_MODULATE, 0.75f, 0.0f, "a view without an eye has none"}};
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    float bones[2][16], flat[16], modelview[16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    R_MatrixIdentity(flat);
+    const float deep[16] = {[0] = 1.0f, [5] = 1.0f, [10] = -1.0f, [11] = -1.0f, [14] = -2.0f};
+    translation(modelview, -3.0f, -4.0f, -500.0f);
+    R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
+    R_LightsSetShadowQuality(R_SHADOW_OFF);
+    float plain = 0.0f;
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        Test_Check(R_ViewSet(0, rows[i].eye ? deep : flat, modelview) == MOTECH_OK, "a view is set");
+        R_ModelState bay = plain_state(0);
+        bay.preview = rows[i].preview;
+        bay.mix = rows[i].mix;
+        bay.lights = (R_LightState){.enabled = true, .ambient = {0.2f, 0.2f, 0.2f}, .diffuse_color = {0.5f, 0.5f, 0.5f},
+                                    .diffuse_direction = {0.0f, 0.6f, 0.8f}, .rim = rows[i].rim, .rim_direction = {0.0f, 0.6f, -0.8f}};
+        frame_open();
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &bay) == MOTECH_OK, "a draw");
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        const R_Pass *pass = packet.list.passes;
+        Test_Check(near(pass->lighting.rim, rows[i].want), rows[i].what);
+        if (rows[i].want > 0.0f) {
+            Test_Check(pass->lit && pass->ui && pass->mesh.normals && pass->own_shadow == 0, "it is lit with no light and no shadow in the frame");
+            Test_Check(fabsf(pass->eye[0] - 3.0f) < 0.01f && fabsf(pass->eye[1] - 4.0f) < 0.01f && fabsf(pass->eye[2] - 500.0f) < 0.01f,
+                       "and seen from where its bay is");
+            plain = pass->mesh.vertices[0].color[0];
+        } else if (i == 1) {
+            Test_Check(!pass->lit && near(pass->mesh.vertices[0].color[0], plain), "the vertex colours are those of no light behind");
+        }
+        R_FramePacketFree(&packet);
+    }
+    /* The shader reads the light behind from the pass, so draws with other ones do not join. */
+    Test_Check(R_ViewSet(0, deep, modelview) == MOTECH_OK, "a view is set");
+    R_ModelState bay = plain_state(0);
+    bay.preview = true;
+    bay.lights = (R_LightState){.enabled = true, .ambient = {0.2f, 0.2f, 0.2f}, .rim_direction = {0.0f, 0.6f, -0.8f}};
+    frame_open();
+    for (int i = 0; i < 3; ++i) {
+        bay.lights.rim = i == 2 ? 0.25f : 0.75f;
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &bay) == MOTECH_OK, "a draw");
+    }
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 2 && near(packet.list.passes[1].lighting.rim, 0.25f), "only draws of one light behind join");
+    R_FramePacketFree(&packet);
+    view_with(0, 0.0f, 0.0f);
+    R_LightsReset();
+    R_ModelRelease(model);
+}
+
+/**
  * A solid preview takes no alpha blend from its state or its material, so it writes depth and casts on itself. Its texels
  * with no alpha stay open, and a part that adds its light keeps doing so.
  */
@@ -3261,6 +3331,7 @@ static void run(bool smp) {
     test_gib_parts_cast();
     test_elevated_throws_far();
     test_self_shadow();
+    test_light_behind();
     test_solid_preview();
     test_level_light();
     test_level_light_needs_its_bake();

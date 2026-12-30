@@ -53,6 +53,10 @@ const char *UI_BindingError(void) {
  * @return An empty box.
  */
 MwuiRect mwui_square_box(MwuiRect page, const MwuiWiden *widen, MwuiCells cells, MwuiHold hold) {
+    (void)page;
+    (void)widen;
+    (void)cells;
+    (void)hold;
     return (MwuiRect){0};
 }
 
@@ -66,6 +70,10 @@ MwuiRect mwui_square_box(MwuiRect page, const MwuiWiden *widen, MwuiCells cells,
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int PreviewShape_Measure(const PreviewMesh *bust, float axis, float panel, PreviewShape *out) {
+    (void)bust;
+    (void)axis;
+    (void)panel;
+    (void)out;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -79,6 +87,10 @@ int PreviewShape_Measure(const PreviewMesh *bust, float axis, float panel, Previ
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int PreviewBay_Open(MoTechViewportSize target, MwuiRect box, MwuiRect panel, PreviewBay *out) {
+    (void)target;
+    (void)box;
+    (void)panel;
+    (void)out;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -91,6 +103,9 @@ int PreviewBay_Open(MoTechViewportSize target, MwuiRect box, MwuiRect panel, Pre
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int PreviewBay_OpenPage(MoTechViewportSize target, MwuiRect box, PreviewBay *out) {
+    (void)target;
+    (void)box;
+    (void)out;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -102,6 +117,8 @@ int PreviewBay_OpenPage(MoTechViewportSize target, MwuiRect box, PreviewBay *out
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int PreviewBay_Show(PreviewBay *bay, const PreviewSubject *subject) {
+    (void)bay;
+    (void)subject;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -114,6 +131,9 @@ int PreviewBay_Show(PreviewBay *bay, const PreviewSubject *subject) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int PreviewBay_Stand(const PreviewBay *bay, const PreviewFigure *figure, PreviewStand *out) {
+    (void)bay;
+    (void)figure;
+    (void)out;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -123,6 +143,7 @@ int PreviewBay_Stand(const PreviewBay *bay, const PreviewFigure *figure, Preview
  * @param frame Not read.
  */
 void ConsoleFrame_Set(const ConsoleFrame *frame) {
+    (void)frame;
 }
 
 /**
@@ -142,6 +163,7 @@ const ConsoleFrame *ConsoleFrame_Get(void) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int Content_Action(const MwuiAction *action) {
+    (void)action;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -164,6 +186,10 @@ unsigned Content_TakeSwapped(void) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int UI_MatchHeadPicture(int category, float target_w, float target_h, MwuiRect *out) {
+    (void)category;
+    (void)target_w;
+    (void)target_h;
+    (void)out;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -176,6 +202,9 @@ int UI_MatchHeadPicture(int category, float target_w, float target_h, MwuiRect *
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
+    (void)target_w;
+    (void)target_h;
+    (void)out;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -188,6 +217,9 @@ int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
+    (void)target_w;
+    (void)target_h;
+    (void)out;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -200,6 +232,9 @@ int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int UI_ResultsModelPicture(float target_w, float target_h, MwuiRect *out) {
+    (void)target_w;
+    (void)target_h;
+    (void)out;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -213,6 +248,10 @@ int UI_ResultsModelPicture(float target_w, float target_h, MwuiRect *out) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect *out) {
+    (void)node_id;
+    (void)target_w;
+    (void)target_h;
+    (void)out;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -225,6 +264,9 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
+    (void)target_w;
+    (void)target_h;
+    (void)out;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -235,6 +277,7 @@ int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
  * @return A square with no size.
  */
 MwuiCells UI_SelectBagCells(int item) {
+    (void)item;
     return (MwuiCells){0};
 }
 
@@ -244,6 +287,7 @@ MwuiCells UI_SelectBagCells(int item) {
  * @param floors Not read.
  */
 void TrialMap_Peek(int floors) {
+    (void)floors;
 }
 
 /** Ends a peek at the map of a run, which has no picture. */
@@ -258,6 +302,8 @@ void TrialMap_EndPeek(void) {
  * @return MOTECH_OK.
  */
 int UI_ScreenImageAdd(const char *key, const MoTechImage *image) {
+    (void)key;
+    (void)image;
     return MOTECH_OK;
 }
 
@@ -268,6 +314,7 @@ int UI_ScreenImageAdd(const char *key, const MoTechImage *image) {
  * @return MOTECH_OK.
  */
 int UI_ScreenImageRemove(const char *key) {
+    (void)key;
     return MOTECH_OK;
 }
 
@@ -277,6 +324,7 @@ int UI_ScreenImageRemove(const char *key) {
  * @param alpha Not read.
  */
 void UI_FadeBuilt(uint8_t alpha) {
+    (void)alpha;
 }
 
 /**
@@ -285,6 +333,7 @@ void UI_FadeBuilt(uint8_t alpha) {
  * @param active Not read.
  */
 void UI_BootNoticeSet(bool active) {
+    (void)active;
 }
 
 /**
@@ -294,6 +343,7 @@ void UI_BootNoticeSet(bool active) {
  * @return Null.
  */
 const OptPage *Options_PageFind(int owner) {
+    (void)owner;
     return nullptr;
 }
 
@@ -304,6 +354,7 @@ const OptPage *Options_PageFind(int owner) {
  * @return Null.
  */
 const OptRow *Options_RowFind(const char *cvar) {
+    (void)cvar;
     return nullptr;
 }
 
@@ -314,6 +365,7 @@ const OptRow *Options_RowFind(const char *cvar) {
  * @return 0.
  */
 float Options_RowLevel(const OptRow *row) {
+    (void)row;
     return 0.0f;
 }
 
@@ -324,6 +376,7 @@ float Options_RowLevel(const OptRow *row) {
  * @return 0.
  */
 int Options_TabCount(const OptPage *page) {
+    (void)page;
     return 0;
 }
 
@@ -335,6 +388,8 @@ int Options_TabCount(const OptPage *page) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int Options_RowAdjust(const OptRow *row, int delta) {
+    (void)row;
+    (void)delta;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -346,6 +401,8 @@ int Options_RowAdjust(const OptRow *row, int delta) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int Options_RowSetLevel(const OptRow *row, float level) {
+    (void)row;
+    (void)level;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -356,6 +413,7 @@ int Options_RowSetLevel(const OptRow *row, float level) {
  * @return -1.
  */
 int Options_RowIndex(const OptRow *row) {
+    (void)row;
     return -1;
 }
 
@@ -367,6 +425,8 @@ int Options_RowIndex(const OptRow *row) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int Options_TabSet(const OptPage *page, int index) {
+    (void)page;
+    (void)index;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -378,6 +438,8 @@ int Options_TabSet(const OptPage *page, int index) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int Options_TabAdjust(const OptPage *page, int delta) {
+    (void)page;
+    (void)delta;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -387,6 +449,7 @@ int Options_TabAdjust(const OptPage *page, int delta) {
  * @param page Not read.
  */
 void Options_TabReset(const OptPage *page) {
+    (void)page;
 }
 
 /**
@@ -401,6 +464,7 @@ void Options_CreditsReset(void) {
  * @param seconds Length of the step.
  */
 void Options_CreditsStep(double seconds) {
+    (void)seconds;
 }
 
 /**
@@ -420,6 +484,8 @@ int Options_Save(void) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int PlayerSelect_Begin(int players, int slot) {
+    (void)players;
+    (void)slot;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -431,6 +497,7 @@ int PlayerSelect_Begin(int players, int slot) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int PlayerSelect_Act(const MwuiAction *action, PlayerSelectAnswer *answer) {
+    (void)action;
     *answer = (PlayerSelectAnswer){0};
     return MOTECH_ERR_UNSUPPORTED;
 }
@@ -442,6 +509,8 @@ int PlayerSelect_Act(const MwuiAction *action, PlayerSelectAnswer *answer) {
  * @param pick Not read.
  */
 void PlayerSelect_Ready(int player, int pick) {
+    (void)player;
+    (void)pick;
 }
 
 /**
@@ -451,6 +520,8 @@ void PlayerSelect_Ready(int player, int pick) {
  * @param why Not read.
  */
 void PlayerSelect_Refuse(int player, const char *why) {
+    (void)player;
+    (void)why;
 }
 
 /**
@@ -471,6 +542,9 @@ bool PlayerSelect_AllReady(void) {
  * @return MOTECH_ERR_NOT_FOUND.
  */
 int Pak_PlayerRead(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
+    (void)player;
+    (void)place;
+    (void)record;
     return MOTECH_ERR_NOT_FOUND;
 }
 
@@ -483,6 +557,9 @@ int Pak_PlayerRead(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES
  * @return MOTECH_ERR_NOT_FOUND.
  */
 int Pak_PlayerSave(int player, int place, const uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
+    (void)player;
+    (void)place;
+    (void)record;
     return MOTECH_ERR_NOT_FOUND;
 }
 
@@ -492,6 +569,7 @@ int Pak_PlayerSave(int player, int place, const uint8_t record[IN_PAKFMT_PROFILE
  * @param in_match Not read.
  */
 void Players_PageEnter(bool in_match) {
+    (void)in_match;
 }
 
 /**
@@ -510,6 +588,8 @@ int Players_Player(void) {
  * @param delta Not read.
  */
 void Players_PlayerTurn(int owner, int delta) {
+    (void)owner;
+    (void)delta;
 }
 
 /**
@@ -528,6 +608,7 @@ int Players_PlugTurn(void) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int Players_InputTurn(int delta) {
+    (void)delta;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -563,6 +644,8 @@ int Players_DeviceRows(void) {
  * @return False.
  */
 bool Players_DeviceAdjust(int row, int delta) {
+    (void)row;
+    (void)delta;
     return false;
 }
 
@@ -572,6 +655,7 @@ bool Players_DeviceAdjust(int row, int delta) {
  * @param delta Not read.
  */
 void Players_CategoryTurn(int delta) {
+    (void)delta;
 }
 
 /**
@@ -597,6 +681,8 @@ bool Players_Capturing(void) {
  * @return False.
  */
 bool Players_CaptureCell(int row, int slot) {
+    (void)row;
+    (void)slot;
     return false;
 }
 

@@ -60,6 +60,10 @@ int Runner_TakeCheats(void) {
  * @return 0.
  */
 int Runner_TakePreview(int owner, int count, int shown, int *place) {
+    (void)owner;
+    (void)count;
+    (void)shown;
+    (void)place;
     return 0;
 }
 
@@ -83,6 +87,9 @@ void Runner_NoteMatch(const RunnerMatch *seated) {
  * @param shield Not read.
  */
 void Runner_NoteStageOpponent(int kind, int control_mode, int shield) {
+    (void)kind;
+    (void)control_mode;
+    (void)shield;
 }
 
 /**
@@ -94,6 +101,10 @@ void Runner_NoteStageOpponent(int kind, int control_mode, int shield) {
  * @param name Not read.
  */
 void Runner_NoteWeapon(int seat, int pinned, int selected, const char *name) {
+    (void)seat;
+    (void)pinned;
+    (void)selected;
+    (void)name;
 }
 
 /**
@@ -103,6 +114,8 @@ void Runner_NoteWeapon(int seat, int pinned, int selected, const char *name) {
  * @param flags Not read.
  */
 void Runner_NoteCheats(int matched, int flags) {
+    (void)matched;
+    (void)flags;
 }
 
 /**
@@ -124,6 +137,10 @@ int Capture_FixedStep(void) {
  */
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 void Capture_FrameBuilt(int flyover, float seconds, int playing, int drawn) {
+    (void)flyover;
+    (void)seconds;
+    (void)playing;
+    (void)drawn;
 }
 
 /**
@@ -142,4 +159,6 @@ int Capture_StillDue(void) {
  * @param profile Not written.
  */
 void Capture_SeedProfile(int slot, void *profile) {
+    (void)slot;
+    (void)profile;
 }

@@ -42,6 +42,7 @@ bool Sys_FrameQuitRequested(void) {
  * @param number Not read.
  */
 static void on_signal(int number) {
+    (void)number;
     Sys_FrameRequestQuit();
 }
 

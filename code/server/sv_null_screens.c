@@ -170,6 +170,7 @@ int UI_ScreenTop(int layer) {
  * @param layer Not read.
  */
 void UI_SceneClear(int layer) {
+    (void)layer;
 }
 
 /**
@@ -179,6 +180,7 @@ void UI_SceneClear(int layer) {
  * @return False.
  */
 bool UI_SceneChanging(int layer) {
+    (void)layer;
     return false;
 }
 
@@ -200,6 +202,7 @@ bool UI_SceneSettled(int layer) {
  * @return UI_STAGE_MOVING.
  */
 UI_SceneStage UI_SceneNextStage(int layer) {
+    (void)layer;
     return UI_STAGE_MOVING;
 }
 
@@ -219,6 +222,8 @@ bool UI_SceneActive(void) {
  * @param events Not read.
  */
 void UI_SceneRaise(int layer, int events) {
+    (void)layer;
+    (void)events;
 }
 
 /**
@@ -227,6 +232,7 @@ void UI_SceneRaise(int layer, int events) {
  * @param layer Not read.
  */
 void UI_SceneCrackle(int layer) {
+    (void)layer;
 }
 
 /**
@@ -235,6 +241,7 @@ void UI_SceneCrackle(int layer) {
  * @param live Not read.
  */
 void UI_SceneSetWorld(bool live) {
+    (void)live;
 }
 
 /**
@@ -243,6 +250,7 @@ void UI_SceneSetWorld(bool live) {
  * @param waits Not read.
  */
 void UI_SceneArenaWaits(bool waits) {
+    (void)waits;
 }
 
 /**

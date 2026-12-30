@@ -57,6 +57,7 @@ static void *thread_main(void *record) {
  * @return The thread, or null without a body or when the system refused it.
  */
 Sys_Thread *Sys_ThreadStart(const char *name, Sys_ThreadFn run, void *context) {
+    (void)name;
     Sys_Thread *thread = run ? malloc(sizeof *thread) : nullptr;
     if (!thread)
         return nullptr;

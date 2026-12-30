@@ -23,6 +23,8 @@
  * @return 0.
  */
 static int api_poll(void *self, MoTechInputEvent *event) {
+    (void)self;
+    (void)event;
     return 0;
 }
 
@@ -77,6 +79,7 @@ uint8_t IN_PadPresence(void) {
  * @return A wheel at rest.
  */
 WeaponWheelInput IN_TakeWeaponInput(int port) {
+    (void)port;
     return (WeaponWheelInput){0};
 }
 
@@ -89,6 +92,9 @@ WeaponWheelInput IN_TakeWeaponInput(int port) {
  * @return MOTECH_ERR_NOT_FOUND.
  */
 int IN_Rumble(int player, float strength, uint32_t milliseconds) {
+    (void)player;
+    (void)strength;
+    (void)milliseconds;
     return MOTECH_ERR_NOT_FOUND;
 }
 
@@ -99,6 +105,7 @@ int IN_Rumble(int player, float strength, uint32_t milliseconds) {
  * @return Levels at rest.
  */
 IN_ModernInput IN_ModernInputRead(int player) {
+    (void)player;
     return (IN_ModernInput){0};
 }
 
@@ -110,6 +117,9 @@ IN_ModernInput IN_ModernInputRead(int player) {
  * @param stick Not read.
  */
 void IN_LookStage(int player, NativeMouseLook angles, NativeMouseLook stick) {
+    (void)player;
+    (void)angles;
+    (void)stick;
 }
 
 /**
@@ -119,6 +129,7 @@ void IN_LookStage(int player, NativeMouseLook angles, NativeMouseLook stick) {
  * @return No turn.
  */
 NativeMouseLook IN_LookStagedStick(int player) {
+    (void)player;
     return (NativeMouseLook){0};
 }
 
@@ -129,6 +140,8 @@ NativeMouseLook IN_LookStagedStick(int player) {
  * @param step Not read.
  */
 void IN_LookViewStepSet(int seat, NativeMouseLook step) {
+    (void)seat;
+    (void)step;
 }
 
 /**
@@ -138,6 +151,7 @@ void IN_LookViewStepSet(int seat, NativeMouseLook step) {
  * @return No turn.
  */
 NativeMouseLook IN_LookViewStep(int seat) {
+    (void)seat;
     return (NativeMouseLook){0};
 }
 
@@ -148,6 +162,7 @@ NativeMouseLook IN_LookViewStep(int seat) {
  * @return No turn.
  */
 NativeMouseLook IN_LookTakeStep(int player) {
+    (void)player;
     return (NativeMouseLook){0};
 }
 
@@ -164,6 +179,8 @@ void IN_LookFrameBuilt(void) {
  * @param room Not read.
  */
 void IN_LookViewTurned(int player, IN_LookRoom room) {
+    (void)player;
+    (void)room;
 }
 
 /**
@@ -173,6 +190,7 @@ void IN_LookViewTurned(int player, IN_LookRoom room) {
  * @return No turn.
  */
 NativeMouseLook IN_LookLateOffset(int player) {
+    (void)player;
     return (NativeMouseLook){0};
 }
 
@@ -193,6 +211,8 @@ float IN_TurnSpringScaleNow(void) {
  * @return 0, the normal scheme.
  */
 int IN_LookScheme(int player, int scheme) {
+    (void)player;
+    (void)scheme;
     return 0;
 }
 
@@ -203,6 +223,7 @@ int IN_LookScheme(int player, int scheme) {
  * @return PFS_ERR_NOPACK, the answer of an empty slot.
  */
 int32_t IN_PfsInit(int player) {
+    (void)player;
     return PFS_ERR_NOPACK;
 }
 
@@ -215,6 +236,9 @@ int32_t IN_PfsInit(int player) {
  * @return PFS_ERR_NOPACK, the answer of an empty slot.
  */
 int32_t IN_PfsFileState(int player, int file_no, IN_PfsState *state) {
+    (void)player;
+    (void)file_no;
+    (void)state;
     return PFS_ERR_NOPACK;
 }
 
@@ -226,6 +250,8 @@ int32_t IN_PfsFileState(int player, int file_no, IN_PfsState *state) {
  * @return PFS_ERR_NOPACK, the answer of an empty slot.
  */
 int32_t IN_PfsFreeBytes(int player, int32_t *bytes_not_used) {
+    (void)player;
+    (void)bytes_not_used;
     return PFS_ERR_NOPACK;
 }
 
@@ -241,6 +267,11 @@ int32_t IN_PfsFreeBytes(int player, int32_t *bytes_not_used) {
  */
 int32_t IN_PfsDeleteFile(int player, uint16_t company_code, uint32_t game_code,
                          const uint8_t *game_name, const uint8_t *ext_name) {
+    (void)player;
+    (void)company_code;
+    (void)game_code;
+    (void)game_name;
+    (void)ext_name;
     return PFS_ERR_NOPACK;
 }
 
@@ -259,6 +290,13 @@ int32_t IN_PfsDeleteFile(int player, uint16_t company_code, uint32_t game_code,
 int32_t IN_PfsAllocateFile(int player, uint16_t company_code, uint32_t game_code,
                            const uint8_t *game_name, const uint8_t *ext_name, int nbytes,
                            int32_t *file_no) {
+    (void)player;
+    (void)company_code;
+    (void)game_code;
+    (void)game_name;
+    (void)ext_name;
+    (void)nbytes;
+    (void)file_no;
     return PFS_ERR_NOPACK;
 }
 
@@ -276,6 +314,12 @@ int32_t IN_PfsAllocateFile(int player, uint16_t company_code, uint32_t game_code
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 int32_t IN_PfsReadWriteFile(int player, int32_t file_no, uint8_t write, int offset, int nbytes,
                             uint8_t *buffer) {
+    (void)player;
+    (void)file_no;
+    (void)write;
+    (void)offset;
+    (void)nbytes;
+    (void)buffer;
     return PFS_ERR_NOPACK;
 }
 
@@ -286,6 +330,7 @@ int32_t IN_PfsReadWriteFile(int player, int32_t file_no, uint8_t write, int offs
  * @return PFS_ERR_NOPACK, the answer of an empty slot.
  */
 int32_t IN_PfsCheckId(int player) {
+    (void)player;
     return PFS_ERR_NOPACK;
 }
 
@@ -296,6 +341,7 @@ int32_t IN_PfsCheckId(int player) {
  * @return PFS_ERR_NOPACK, the answer of an empty slot.
  */
 int32_t IN_PfsMotorProbe(int player) {
+    (void)player;
     return PFS_ERR_NOPACK;
 }
 
@@ -306,5 +352,6 @@ int32_t IN_PfsMotorProbe(int player) {
  * @return An empty text, since the server has no pak.
  */
 const char *IN_PakShelfPath(int player) {
+    (void)player;
     return "";
 }

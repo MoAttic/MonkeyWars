@@ -60,8 +60,6 @@ function(rage_server_options target)
     # The server calls POSIX and Linux by their own names.
     target_compile_definitions(${target} PRIVATE ${RAGE_GAME_DEFINITIONS} _GNU_SOURCE)
 endfunction()
-# A null seam names each parameter for its doc comment and reads few of them.
-set_source_files_properties(${RAGE_SERVER_SEAMS} PROPERTIES COMPILE_OPTIONS -Wno-unused-parameter)
 
 add_executable(monkeywars_server "${PROJECT_SOURCE_DIR}/code/server/sv_main.c" ${RAGE_SERVER_SEAMS} ${RAGE_SERVER_SHARED})
 rage_server_options(monkeywars_server)

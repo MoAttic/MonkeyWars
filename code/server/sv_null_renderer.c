@@ -50,6 +50,7 @@ static const uint8_t glow_mask[R_GLOW_MASK_SIZE * R_GLOW_MASK_SIZE];
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for an empty frame.
  */
 static int api_begin_frame(void *self, uint32_t width, uint32_t height) {
+    (void)self;
     return R_FrameBegin(width, height);
 }
 
@@ -61,6 +62,8 @@ static int api_begin_frame(void *self, uint32_t width, uint32_t height) {
  * @return MOTECH_OK.
  */
 static int api_clear(void *self, MoTechColor color) {
+    (void)self;
+    (void)color;
     return MOTECH_OK;
 }
 
@@ -72,6 +75,8 @@ static int api_clear(void *self, MoTechColor color) {
  * @return MOTECH_OK.
  */
 static int api_set_viewport(void *self, MoTechViewport viewport) {
+    (void)self;
+    (void)viewport;
     return MOTECH_OK;
 }
 
@@ -83,6 +88,8 @@ static int api_set_viewport(void *self, MoTechViewport viewport) {
  * @return MOTECH_OK.
  */
 static int api_set_camera(void *self, const MoTechCamera *camera) {
+    (void)self;
+    (void)camera;
     return MOTECH_OK;
 }
 
@@ -94,6 +101,8 @@ static int api_set_camera(void *self, const MoTechCamera *camera) {
  * @return MOTECH_OK.
  */
 static int api_draw_quad(void *self, const MoTechQuad *quad) {
+    (void)self;
+    (void)quad;
     return MOTECH_OK;
 }
 
@@ -105,6 +114,8 @@ static int api_draw_quad(void *self, const MoTechQuad *quad) {
  * @return MOTECH_OK.
  */
 static int api_draw_9slice(void *self, const MoTech9Slice *slice) {
+    (void)self;
+    (void)slice;
     return MOTECH_OK;
 }
 
@@ -116,6 +127,8 @@ static int api_draw_9slice(void *self, const MoTech9Slice *slice) {
  * @return MOTECH_OK.
  */
 static int api_draw_mesh(void *self, const MoTechMesh *mesh) {
+    (void)self;
+    (void)mesh;
     return MOTECH_OK;
 }
 
@@ -126,6 +139,7 @@ static int api_draw_mesh(void *self, const MoTechMesh *mesh) {
  * @return MOTECH_OK.
  */
 static int api_end_frame(void *self) {
+    (void)self;
     return MOTECH_OK;
 }
 
@@ -141,6 +155,11 @@ static int api_end_frame(void *self) {
  */
 static int api_readback(void *self, uint8_t *out, size_t capacity, uint32_t *width,
                         uint32_t *height) {
+    (void)self;
+    (void)out;
+    (void)capacity;
+    (void)width;
+    (void)height;
     return MOTECH_ERR_INVALID;
 }
 
@@ -197,6 +216,8 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int R_FrameReplay(uint32_t width, uint32_t height) {
+    (void)width;
+    (void)height;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -218,6 +239,9 @@ bool R_FrameReplayable(void) {
  * @return MOTECH_OK.
  */
 int R_FrameLatch(int player, double yaw, double pitch) {
+    (void)player;
+    (void)yaw;
+    (void)pitch;
     return MOTECH_OK;
 }
 
@@ -310,6 +334,7 @@ R_ModelHandle R_ModelRegister(const Pack_Model *model) {
  * @param model Not read.
  */
 void R_ModelRelease(R_ModelHandle model) {
+    (void)model;
 }
 
 /**
@@ -324,6 +349,11 @@ void R_ModelRelease(R_ModelHandle model) {
  */
 int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], uint32_t bone_count,
                 const R_ModelState *state) {
+    (void)model;
+    (void)part;
+    (void)bones;
+    (void)bone_count;
+    (void)state;
     return MOTECH_OK;
 }
 
@@ -338,6 +368,10 @@ int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], ui
  */
 int R_RibbonDraw(const R_Vertex *vertices, uint32_t count, R_MaterialHandle material,
                  const R_ModelState *state) {
+    (void)vertices;
+    (void)count;
+    (void)material;
+    (void)state;
     return MOTECH_OK;
 }
 
@@ -352,6 +386,10 @@ int R_RibbonDraw(const R_Vertex *vertices, uint32_t count, R_MaterialHandle mate
  */
 int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture,
               const R_ModelState *state) {
+    (void)fan;
+    (void)count;
+    (void)texture;
+    (void)state;
     return MOTECH_OK;
 }
 
@@ -364,6 +402,9 @@ int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture,
  * @return MOTECH_OK.
  */
 int R_ViewSet(int player, const float projection[16], const float modelview[16]) {
+    (void)player;
+    (void)projection;
+    (void)modelview;
     return MOTECH_OK;
 }
 
@@ -376,6 +417,9 @@ int R_ViewSet(int player, const float projection[16], const float modelview[16])
  * @return MOTECH_OK.
  */
 int R_ViewStepSet(int player, const float step[3], const float turn[2]) {
+    (void)player;
+    (void)step;
+    (void)turn;
     return MOTECH_OK;
 }
 
@@ -388,6 +432,9 @@ int R_ViewStepSet(int player, const float step[3], const float turn[2]) {
  * @return MOTECH_ERR_NOT_FOUND.
  */
 int R_ViewGet(int player, float projection[16], float modelview[16]) {
+    (void)player;
+    (void)projection;
+    (void)modelview;
     return MOTECH_ERR_NOT_FOUND;
 }
 
@@ -412,6 +459,7 @@ bool R_ModelTextureInterp(void) {
  * @param weapon Not read.
  */
 void R_ModelWeaponSet(bool weapon) {
+    (void)weapon;
 }
 
 /**
@@ -420,6 +468,7 @@ void R_ModelWeaponSet(bool weapon) {
  * @param held Not read.
  */
 void R_ModelHeldSet(bool held) {
+    (void)held;
 }
 
 /**
@@ -428,6 +477,7 @@ void R_ModelHeldSet(bool held) {
  * @param shooter Not read.
  */
 void R_ModelShooter(uint64_t shooter) {
+    (void)shooter;
 }
 
 /**
@@ -436,6 +486,7 @@ void R_ModelShooter(uint64_t shooter) {
  * @param on Not read.
  */
 void R_ModelElevated(bool on) {
+    (void)on;
 }
 
 /**
@@ -457,6 +508,9 @@ void R_ModelWeaponLight(R_WeaponLight *out) {
  * @return MOTECH_OK.
  */
 int R_ModelWallsAdd(R_ModelHandle handle, const float world[16], uint32_t bake) {
+    (void)handle;
+    (void)world;
+    (void)bake;
     return MOTECH_OK;
 }
 
@@ -468,6 +522,8 @@ int R_ModelWallsAdd(R_ModelHandle handle, const float world[16], uint32_t bake) 
  * @return MOTECH_OK.
  */
 int R_HudBegin(int player, const R_Viewport *view) {
+    (void)player;
+    (void)view;
     return MOTECH_OK;
 }
 
@@ -500,6 +556,11 @@ int R_HudDepthClear(void) {
  * @return MOTECH_OK.
  */
 int R_HudFill(float x0, float y0, float x1, float y1, const uint8_t rgba[4]) {
+    (void)x0;
+    (void)y0;
+    (void)x1;
+    (void)y1;
+    (void)rgba;
     return MOTECH_OK;
 }
 
@@ -511,6 +572,8 @@ int R_HudFill(float x0, float y0, float x1, float y1, const uint8_t rgba[4]) {
  * @return MOTECH_OK.
  */
 int R_HudGlyphRegister(int language, unsigned code) {
+    (void)language;
+    (void)code;
     return MOTECH_OK;
 }
 
@@ -525,6 +588,10 @@ int R_HudGlyphRegister(int language, unsigned code) {
  */
 int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4],
                R_BlendMode blend) {
+    (void)texture;
+    (void)quad;
+    (void)rgba;
+    (void)blend;
     return MOTECH_OK;
 }
 
@@ -537,6 +604,9 @@ int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4
  * @return MOTECH_OK.
  */
 int R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4]) {
+    (void)texture;
+    (void)quad;
+    (void)rgba;
     return MOTECH_OK;
 }
 
@@ -551,6 +621,10 @@ int R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba
  */
 int R_HudPicturePlay(R_TextureHandle texture, const R_ImagePlay *play, const R_Quad *quad,
                      const uint8_t rgba[4]) {
+    (void)texture;
+    (void)play;
+    (void)quad;
+    (void)rgba;
     return MOTECH_OK;
 }
 
@@ -567,6 +641,12 @@ int R_HudPicturePlay(R_TextureHandle texture, const R_ImagePlay *play, const R_Q
  */
 int R_HudTextXY(const char *utf8, float x, float y, float scale_x, float scale_y,
                 const uint8_t rgba[4]) {
+    (void)utf8;
+    (void)x;
+    (void)y;
+    (void)scale_x;
+    (void)scale_y;
+    (void)rgba;
     return MOTECH_OK;
 }
 
@@ -580,6 +660,11 @@ int R_HudTextXY(const char *utf8, float x, float y, float scale_x, float scale_y
  * @param height Not read.
  */
 void R_FontRemember(int language, unsigned code, const uint8_t *texels, int width, int height) {
+    (void)language;
+    (void)code;
+    (void)texels;
+    (void)width;
+    (void)height;
 }
 
 /**
@@ -594,6 +679,12 @@ void R_FontRemember(int language, unsigned code, const uint8_t *texels, int widt
  */
 void R_FontRememberCell(int language, unsigned code, const uint8_t *texels, int width, int height,
                         int cell_width) {
+    (void)language;
+    (void)code;
+    (void)texels;
+    (void)width;
+    (void)height;
+    (void)cell_width;
 }
 
 /**
@@ -605,6 +696,8 @@ void R_FontRememberCell(int language, unsigned code, const uint8_t *texels, int 
  * @return 1.
  */
 int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
+    (void)language;
+    (void)code;
     if (out)
         *out = (R_FontGlyph){0};
     return 1;
@@ -616,6 +709,7 @@ int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
  * @param language Not read.
  */
 void R_FontLanguageSet(int language) {
+    (void)language;
 }
 
 /**
@@ -627,6 +721,7 @@ void R_FontLanguageSet(int language) {
  * @return 0.
  */
 size_t R_FontMissingGlyphs(int language, char *out, size_t cap) {
+    (void)language;
     if (out && cap)
         out[0] = '\0';
     return 0;
@@ -650,6 +745,7 @@ void R_InterpGlobalBeginTick(void) {
  * @param owner Not read.
  */
 void R_InterpGlobalCutOwner(uint64_t owner) {
+    (void)owner;
 }
 
 /**
@@ -666,6 +762,13 @@ void R_InterpGlobalCutOwner(uint64_t owner) {
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 void R_InterpGlobalRecord(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag, uintptr_t addr,
                           const float curr[16], uint32_t flags) {
+    (void)owner;
+    (void)kind;
+    (void)sub;
+    (void)tag;
+    (void)addr;
+    (void)curr;
+    (void)flags;
 }
 
 /**
@@ -682,6 +785,13 @@ void R_InterpGlobalRecord(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t 
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
                                      uintptr_t addr, const void *packed_fixed_64b, uint32_t flags) {
+    (void)owner;
+    (void)kind;
+    (void)sub;
+    (void)tag;
+    (void)addr;
+    (void)packed_fixed_64b;
+    (void)flags;
 }
 
 /**
@@ -695,6 +805,11 @@ void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub
  */
 void R_InterpGlobalRecordHeld(uint64_t owner, uint32_t sub, uint64_t tag, const float eye[16],
                               const float curr[16]) {
+    (void)owner;
+    (void)sub;
+    (void)tag;
+    (void)eye;
+    (void)curr;
 }
 
 /**
@@ -704,6 +819,7 @@ void R_InterpGlobalRecordHeld(uint64_t owner, uint32_t sub, uint64_t tag, const 
  * @return False.
  */
 bool R_InterpGlobalOwnerCut(uint64_t owner) {
+    (void)owner;
     return false;
 }
 
@@ -717,6 +833,10 @@ bool R_InterpGlobalOwnerCut(uint64_t owner) {
  * @return False.
  */
 bool R_InterpGlobalLookupOwner(uint64_t owner, uint32_t kind, uint32_t sub, R_InterpSample *out) {
+    (void)owner;
+    (void)kind;
+    (void)sub;
+    (void)out;
     return false;
 }
 
@@ -728,6 +848,9 @@ bool R_InterpGlobalLookupOwner(uint64_t owner, uint32_t kind, uint32_t sub, R_In
  * @param place Not read.
  */
 void R_InterpGlobalRecordPlace(uint64_t owner, uint64_t tag, const float place[3]) {
+    (void)owner;
+    (void)tag;
+    (void)place;
 }
 
 /**
@@ -738,6 +861,7 @@ void R_InterpGlobalRecordPlace(uint64_t owner, uint64_t tag, const float place[3
  * @return False.
  */
 bool R_InterpGlobalStep(uint64_t owner, float step[3]) {
+    (void)owner;
     memset(step, 0, 3 * sizeof *step);
     return false;
 }
@@ -782,6 +906,8 @@ void R_LightsBeginFrame(void) {
  * @param forward Not read.
  */
 void R_LightsSetCamera(const float position[3], const float forward[3]) {
+    (void)position;
+    (void)forward;
 }
 
 /**
@@ -800,6 +926,15 @@ void R_LightsSetCamera(const float position[3], const float forward[3]) {
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 void R_LightsAdd(float x, float y, float z, float radius, float r, float g, float b, float intensity,
                  unsigned flags) {
+    (void)x;
+    (void)y;
+    (void)z;
+    (void)radius;
+    (void)r;
+    (void)g;
+    (void)b;
+    (void)intensity;
+    (void)flags;
 }
 
 /**
@@ -823,6 +958,19 @@ void R_LightsAdd(float x, float y, float z, float radius, float r, float g, floa
 void R_LightsAddWorld(uintptr_t source, float x, float y, float z, float radius, float r, float g,
                       float b, float intensity, float falloff, float wrap, float spec_scale,
                       unsigned flags) {
+    (void)source;
+    (void)x;
+    (void)y;
+    (void)z;
+    (void)radius;
+    (void)r;
+    (void)g;
+    (void)b;
+    (void)intensity;
+    (void)falloff;
+    (void)wrap;
+    (void)spec_scale;
+    (void)flags;
 }
 
 /**
@@ -837,6 +985,12 @@ void R_LightsAddWorld(uintptr_t source, float x, float y, float z, float radius,
  */
 void R_LightsAddShot(uintptr_t source, uint64_t shooter, const float position[3],
                      const R_Shot *shot, const float color[3], float share) {
+    (void)source;
+    (void)shooter;
+    (void)position;
+    (void)shot;
+    (void)color;
+    (void)share;
 }
 
 /**
@@ -845,6 +999,7 @@ void R_LightsAddShot(uintptr_t source, uint64_t shooter, const float position[3]
  * @param source Not read.
  */
 void R_LightsDropSource(uintptr_t source) {
+    (void)source;
 }
 
 /**
@@ -860,6 +1015,7 @@ void R_LightsCommitFrame(void) {
  * @return Null, the answer for an effect that shines nothing.
  */
 const R_ParticleLight *R_ParticleLightFor(unsigned type) {
+    (void)type;
     return nullptr;
 }
 
@@ -870,6 +1026,7 @@ const R_ParticleLight *R_ParticleLightFor(unsigned type) {
  * @return 0.
  */
 int R_ParticleLightDark(unsigned type) {
+    (void)type;
     return 0;
 }
 
@@ -892,6 +1049,8 @@ const R_WorldLightProfile *R_WorldLightProfileFor(unsigned kind) {
  * @param radius_scale Receives 0.
  */
 void R_FlareLifetimeDecay(float elapsed, float total, float *intensity_scale, float *radius_scale) {
+    (void)elapsed;
+    (void)total;
     *intensity_scale = 0.0f;
     *radius_scale = 0.0f;
 }
@@ -903,6 +1062,7 @@ void R_FlareLifetimeDecay(float elapsed, float total, float *intensity_scale, fl
  * @return Null, the answer for an effect that gives no light.
  */
 const R_Shot *R_ShotFor(unsigned type) {
+    (void)type;
     return nullptr;
 }
 
@@ -913,6 +1073,7 @@ const R_Shot *R_ShotFor(unsigned type) {
  * @return False.
  */
 bool R_ShotIsBlast(unsigned type) {
+    (void)type;
     return false;
 }
 
@@ -933,6 +1094,8 @@ const R_Shot *R_ShotCarriedLamp(void) {
  * @return 0.
  */
 float R_ShotShare(const R_Shot *shot, float seconds) {
+    (void)shot;
+    (void)seconds;
     return 0.0f;
 }
 
@@ -945,6 +1108,8 @@ float R_ShotShare(const R_Shot *shot, float seconds) {
  * @param out Receives the place of the effect.
  */
 void R_ShotPlace(const R_Shot *shot, const float at[3], const float toward[3], float out[3]) {
+    (void)shot;
+    (void)toward;
     memcpy(out, at, 3 * sizeof *out);
 }
 
@@ -956,6 +1121,8 @@ void R_ShotPlace(const R_Shot *shot, const float at[3], const float toward[3], f
  * @return False.
  */
 bool R_ShotInHand(const R_Shot *shot, R_Shot *out) {
+    (void)shot;
+    (void)out;
     return false;
 }
 
@@ -967,6 +1134,8 @@ bool R_ShotInHand(const R_Shot *shot, R_Shot *out) {
  * @return 0.
  */
 float R_ShotGlow(const R_Shot *shot, int frames) {
+    (void)shot;
+    (void)frames;
     return 0.0f;
 }
 
@@ -978,6 +1147,7 @@ float R_ShotGlow(const R_Shot *shot, int frames) {
  * @return The channel.
  */
 unsigned char R_ShotLift(unsigned char channel, float glow) {
+    (void)glow;
     return channel;
 }
 
@@ -989,6 +1159,7 @@ unsigned char R_ShotLift(unsigned char channel, float glow) {
  * @return The alpha.
  */
 float R_ShotFade(float alpha, float glow) {
+    (void)glow;
     return alpha;
 }
 
@@ -999,6 +1170,7 @@ float R_ShotFade(float alpha, float glow) {
  * @return False.
  */
 bool R_ShotTracer(unsigned type) {
+    (void)type;
     return false;
 }
 
@@ -1014,6 +1186,11 @@ bool R_ShotTracer(unsigned type) {
  */
 bool R_ShotStreak(const float from[3], const float to[3], const float eye[3], float half_width,
                   float matrix[16]) {
+    (void)from;
+    (void)to;
+    (void)eye;
+    (void)half_width;
+    (void)matrix;
     return false;
 }
 
@@ -1024,6 +1201,7 @@ bool R_ShotStreak(const float from[3], const float to[3], const float eye[3], fl
  * @param linear Receives zeros.
  */
 void R_ShotLinear(const float shown[3], float linear[3]) {
+    (void)shown;
     memset(linear, 0, 3 * sizeof *linear);
 }
 
@@ -1034,6 +1212,7 @@ void R_ShotLinear(const float shown[3], float linear[3]) {
  * @return 0.
  */
 int R_LavaNeedsScan(unsigned key) {
+    (void)key;
     return 0;
 }
 
@@ -1043,6 +1222,7 @@ int R_LavaNeedsScan(unsigned key) {
  * @param key Not read.
  */
 void R_LavaScanBegin(unsigned key) {
+    (void)key;
 }
 
 /**
@@ -1053,6 +1233,9 @@ void R_LavaScanBegin(unsigned key) {
  * @param c Not read.
  */
 void R_LavaAddTriangle(const float a[3], const float b[3], const float c[3]) {
+    (void)a;
+    (void)b;
+    (void)c;
 }
 
 /**
@@ -1083,6 +1266,10 @@ const R_LavaCluster *R_LavaClusters(int *count) {
  * @return 0.
  */
 int R_LavaSelect(float x, float y, float z, int out[R_LAVA_MAX_LIGHTS]) {
+    (void)x;
+    (void)y;
+    (void)z;
+    (void)out;
     return 0;
 }
 
@@ -1097,6 +1284,10 @@ int R_LavaSelect(float x, float y, float z, int out[R_LAVA_MAX_LIGHTS]) {
  */
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the game's own signature. */
 int R_LavaEmit(float x, float y, float z, float t) {
+    (void)x;
+    (void)y;
+    (void)z;
+    (void)t;
     return 0;
 }
 
@@ -1119,6 +1310,7 @@ float R_LavaClock(void) {
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a missing argument.
  */
 int R_LevelLightMake(uint32_t level, const Pack_LightProfile *profile, Pack_BakedLight *bake, R_LevelLight **out) {
+    (void)level;
     if (!profile || !bake || !out)
         return MOTECH_ERR_INVALID;
     Pack_BakedLightFree(bake);
@@ -1133,6 +1325,7 @@ int R_LevelLightMake(uint32_t level, const Pack_LightProfile *profile, Pack_Bake
  * @param light Null, as R_LevelLightMake gives it.
  */
 void R_LevelLightShow(R_LevelLight *light) {
+    (void)light;
 }
 
 /**
@@ -1142,6 +1335,7 @@ void R_LevelLightShow(R_LevelLight *light) {
  * @return False.
  */
 bool R_LevelLightShowKept(uint32_t level) {
+    (void)level;
     return false;
 }
 
@@ -1152,6 +1346,7 @@ bool R_LevelLightShowKept(uint32_t level) {
  * @return False.
  */
 bool R_LevelLightHeld(uint32_t level) {
+    (void)level;
     return false;
 }
 
@@ -1161,6 +1356,7 @@ bool R_LevelLightHeld(uint32_t level) {
  * @param light Null, as R_LevelLightMake gives it.
  */
 void R_LevelLightFree(R_LevelLight *light) {
+    (void)light;
 }
 
 /**
@@ -1177,6 +1373,8 @@ void R_LevelLightClear(void) {
  * @return 0.
  */
 uint32_t R_LevelLightPiece(uint32_t sector, uint32_t prop) {
+    (void)sector;
+    (void)prop;
     return 0;
 }
 
@@ -1187,6 +1385,7 @@ uint32_t R_LevelLightPiece(uint32_t sector, uint32_t prop) {
  * @return False.
  */
 bool R_LevelLightWallsWanted(uint32_t piece) {
+    (void)piece;
     return false;
 }
 
@@ -1211,6 +1410,9 @@ size_t R_LevelLightWallsLeft(size_t *all) {
  * @return 0.
  */
 int R_PropLightsEmit(const float eye[3], const R_PropPlace *places, int count) {
+    (void)eye;
+    (void)places;
+    (void)count;
     return 0;
 }
 
@@ -1222,6 +1424,9 @@ int R_PropLightsEmit(const float eye[3], const R_PropPlace *places, int count) {
  * @param count Not read.
  */
 void R_PropGlow_Keep(const float eye[3], const R_PropPlace *places, int count) {
+    (void)eye;
+    (void)places;
+    (void)count;
 }
 
 /**
@@ -1232,6 +1437,8 @@ void R_PropGlow_Keep(const float eye[3], const R_PropPlace *places, int count) {
  * @return 0.
  */
 size_t R_PropGlow_Kept(R_GlowShape *out, size_t room) {
+    (void)out;
+    (void)room;
     return 0;
 }
 
@@ -1242,6 +1449,7 @@ size_t R_PropGlow_Kept(R_GlowShape *out, size_t room) {
  * @return A mask that covers nothing.
  */
 const uint8_t *R_PropGlow_Mask(R_GlowKind kind) {
+    (void)kind;
     return glow_mask;
 }
 
@@ -1251,6 +1459,7 @@ const uint8_t *R_PropGlow_Mask(R_GlowKind kind) {
  * @param ground Not read.
  */
 void R_Decals_Reset(R_DecalGround ground) {
+    (void)ground;
 }
 
 /**
@@ -1264,6 +1473,10 @@ void R_Decals_Reset(R_DecalGround ground) {
  */
 bool R_Decals_Add(const float point[3], const float normal[3], const R_DecalShape *shape,
                   const float color[4]) {
+    (void)point;
+    (void)normal;
+    (void)shape;
+    (void)color;
     return false;
 }
 
@@ -1281,6 +1494,8 @@ void R_Decals_Advance(void) {
  * @return False.
  */
 bool R_Decals_Get(uint32_t place, R_DecalMark *out) {
+    (void)place;
+    (void)out;
     return false;
 }
 
@@ -1308,6 +1523,8 @@ float R_Smoke_BlastScale(unsigned type) {
  * @return False.
  */
 bool R_Smoke_Spawn(const float position[3], float scale) {
+    (void)position;
+    (void)scale;
     return false;
 }
 
@@ -1317,6 +1534,7 @@ bool R_Smoke_Spawn(const float position[3], float scale) {
  * @param seconds Not read.
  */
 void R_Smoke_Advance(float seconds) {
+    (void)seconds;
 }
 
 /**
@@ -1327,6 +1545,8 @@ void R_Smoke_Advance(float seconds) {
  * @return 0.
  */
 size_t R_Smoke_Clouds(R_SmokeCloud *out, size_t capacity) {
+    (void)out;
+    (void)capacity;
     return 0;
 }
 
@@ -1361,6 +1581,9 @@ float R_Smoke_Pull(float depth, float blast_depth) {
  */
 void R_Smoke_Corners(const R_SmokePuff *puff, const float right[3], const float up[3],
                      float corners[4][3]) {
+    (void)puff;
+    (void)right;
+    (void)up;
     memset(corners, 0, 4 * sizeof *corners);
 }
 
@@ -1384,6 +1607,8 @@ const uint8_t *R_Smoke_Mask(R_SmokeMask kind) {
  */
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the seam takes the renderer's own signature. */
 float R_FogVisibleRange(float fog_start, float near_clip, float far_clip) {
+    (void)fog_start;
+    (void)near_clip;
     return far_clip;
 }
 
@@ -1393,6 +1618,7 @@ float R_FogVisibleRange(float fog_start, float near_clip, float far_clip) {
  * @param rig Not read.
  */
 void R_RigSet(const R_Rig *rig) {
+    (void)rig;
 }
 
 /**

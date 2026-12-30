@@ -19,6 +19,8 @@
  * @return MOTECH_ERR_FULL, the answer of a mixer with no free voice.
  */
 static int api_play_pcm(void *self, const MoTechPlayDesc *desc) {
+    (void)self;
+    (void)desc;
     return MOTECH_ERR_FULL;
 }
 
@@ -30,6 +32,8 @@ static int api_play_pcm(void *self, const MoTechPlayDesc *desc) {
  * @return MOTECH_ERR_NOT_FOUND.
  */
 static int api_stop_voice(void *self, int voice) {
+    (void)self;
+    (void)voice;
     return MOTECH_ERR_NOT_FOUND;
 }
 
@@ -42,6 +46,9 @@ static int api_stop_voice(void *self, int voice) {
  * @return MOTECH_ERR_NOT_FOUND.
  */
 static int api_set_gain(void *self, int voice, float gain) {
+    (void)self;
+    (void)voice;
+    (void)gain;
     return MOTECH_ERR_NOT_FOUND;
 }
 
@@ -54,6 +61,7 @@ static int api_set_gain(void *self, int voice, float gain) {
  * @return The frames written, or MOTECH_ERR_INVALID without a buffer.
  */
 static int api_mix_frames(void *self, int16_t *out, size_t frames) {
+    (void)self;
     if (!out && frames)
         return MOTECH_ERR_INVALID;
     if (frames)
@@ -69,6 +77,8 @@ static int api_mix_frames(void *self, int16_t *out, size_t frames) {
  * @return MOTECH_OK.
  */
 static int api_set_hold(void *self, bool held) {
+    (void)self;
+    (void)held;
     return MOTECH_OK;
 }
 
@@ -111,6 +121,8 @@ int S_EventsPreload(void) {
  * @return MOTECH_OK.
  */
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
+    (void)cue;
+    (void)source;
     if (voice)
         *voice = 0;
     return MOTECH_OK;
@@ -123,6 +135,7 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
  * @return MOTECH_ERR_NOT_FOUND.
  */
 int S_EventStop(uint32_t voice) {
+    (void)voice;
     return MOTECH_ERR_NOT_FOUND;
 }
 
@@ -133,6 +146,7 @@ int S_EventStop(uint32_t voice) {
  * @return 0.
  */
 int S_EventState(uint32_t voice) {
+    (void)voice;
     return 0;
 }
 
@@ -144,6 +158,8 @@ int S_EventState(uint32_t voice) {
  * @return MOTECH_ERR_NOT_FOUND.
  */
 int S_EventSet(uint32_t voice, const S_EventSource *source) {
+    (void)voice;
+    (void)source;
     return MOTECH_ERR_NOT_FOUND;
 }
 
@@ -162,6 +178,9 @@ void S_EventsUpdate(void) {
  * @return MOTECH_OK.
  */
 int S_MusicTrack(uint32_t track, float gain, bool loop) {
+    (void)track;
+    (void)gain;
+    (void)loop;
     return MOTECH_OK;
 }
 
@@ -181,6 +200,7 @@ int S_MusicEnd(void) {
  * @return MOTECH_OK.
  */
 int S_EffectMix(float mix) {
+    (void)mix;
     return MOTECH_OK;
 }
 
@@ -191,10 +211,13 @@ int S_EffectMix(float mix) {
  * @return MOTECH_OK.
  */
 int S_GameplayHold(bool held) {
+    (void)held;
     return MOTECH_OK;
 }
 
 int S_MusicGain(float gain, uint32_t milliseconds) {
+    (void)gain;
+    (void)milliseconds;
     return MOTECH_OK;
 }
 
@@ -210,6 +233,9 @@ int S_MusicStop(void) {
  * @param forward Not read.
  */
 void S_ListenerSet(int player, const float position[3], const float forward[3]) {
+    (void)player;
+    (void)position;
+    (void)forward;
 }
 
 /**
@@ -228,6 +254,10 @@ void S_ListenersClear(void) {
  * @return 0, the answer for a cue that is silent.
  */
 uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const char *cue) {
+    (void)pack;
+    (void)kind;
+    (void)owner;
+    (void)cue;
     return 0;
 }
 
@@ -241,6 +271,10 @@ uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const c
  * @return False, the answer for a character without one.
  */
 bool S_PackQuipOf(const char *pack, const char *owner, const char *cue, S_PackQuip *out) {
+    (void)pack;
+    (void)owner;
+    (void)cue;
+    (void)out;
     return false;
 }
 
@@ -253,5 +287,8 @@ bool S_PackQuipOf(const char *pack, const char *owner, const char *cue, S_PackQu
  * @return 0, the answer for an arena without music.
  */
 uint32_t S_PackTrack(const char *pack, const char *arena, uint32_t draw) {
+    (void)pack;
+    (void)arena;
+    (void)draw;
     return 0;
 }

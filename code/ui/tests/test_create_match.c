@@ -28,6 +28,7 @@
 #include "../portrait_key.h"
 #include "../preview_bay.h"
 #include "../bay_motion.h"
+#include "../grid_shift.h"
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
 #include "../screens/select_state.h"
@@ -1216,20 +1217,26 @@ enum { NAME_PLATE = 0x0B0D11 };
  */
 static void check_under_grid(const UI_Assets *assets) {
     static const float sizes[][2] = {{1024.0f, 768.0f}, {1920.0f, 1080.0f}, {2560.0f, 1080.0f}};
-    s_game.named = 0;
     Test_Text(s_game.named_title, sizeof s_game.named_title, "SCOUT");
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
         const float w = sizes[s][0], h = sizes[s][1];
-        open_page(UI_SELECT_OWNER_CHARACTER);
         const MwuiRect strip = square_of((MwuiCells){91, 212, 102, 10}, SIDE_MIDDLE, w, h);
         s_words_in = strip;
+        s_game.named = -1;
+        open_page(UI_SELECT_OWNER_CHARACTER);
+        show_at(assets, w, h);
+        Test_Check(s_drawn.words.x1 <= s_drawn.words.x0, "no prompt stands where the title goes");
+        s_game.named = 0;
+        Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "a cursor names a character");
         show_at(assets, w, h);
         Test_Check(s_drawn.tab_at[0] > 0 && s_drawn.tab_at[1] > 0, "the ring turns");
         Test_Check(s_drawn.words.x1 > s_drawn.words.x0, "the title stands under the grid");
         for (int i = 0; i < s_drawn.fills; i++) {
             const MwuiRect at = s_drawn.fill[i].at;
-            const float x = 0.5f * (at.x0 + at.x1), y = 0.5f * (at.y0 + at.y1);
-            Test_Check(x < strip.x0 || x > strip.x1 || y < strip.y0, "no square is drawn under the grid");
+            /* the band of the prompts runs the whole width of the window behind the title */
+            const bool band = at.x0 <= 0.0f && at.x1 >= w;
+            const bool apart = at.x1 <= strip.x0 || at.x0 >= strip.x1 || at.y1 <= strip.y0 + 1.0f;
+            Test_Check(band || apart, "no square is drawn under the grid");
         }
         UI_SceneRow rows[MAX_IDS];
         const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);

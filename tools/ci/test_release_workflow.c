@@ -303,6 +303,27 @@ static size_t job_names(const char *text, char names[JOB_ROOM][NAME_ROOM]) {
     return count;
 }
 
+static void ci_triggers(void) {
+    static char text[TEXT_ROOM], block[TEXT_ROOM];
+    static char names[JOB_ROOM][NAME_ROOM];
+    /* Every push to main runs the gate, and a newer push never cancels the one that runs. */
+    static const char *const lines[] = {
+        "^  push:$",
+        "^    branches: \\[main\\]$",
+        "^  cancel-in-progress: \\$\\{\\{ github\\.event_name == 'pull_request' \\}\\}$",
+        "^  GIT_CONFIG_KEY_0: safe\\.directory$",
+    };
+    for (size_t i = 0; i < sizeof lines / sizeof *lines; i++)
+        need(CI_WORKFLOW, lines[i], lines[i]);
+    /* Another server mirrors main and has no runner for these jobs, so it must skip each one. */
+    read_file(CI_WORKFLOW, text);
+    const size_t jobs = job_names(text, names);
+    for (size_t i = 0; i < jobs; i++)
+        if (!job_block(text, names[i], block) ||
+            !holds(block, "^    if: github\\.server_url == 'https://github\\.com'$"))
+            bad(names[i], "the job is not limited to github.com");
+}
+
 /** Whether the container of a job is Debian trixie. */
 static bool trixie_container(const char *block) {
     char line[LINE_ROOM];
@@ -349,6 +370,7 @@ int main(int argc, char **argv) {
     mingw_packages();
     release_jobs();
     release_triggers();
+    ci_triggers();
     debian_only(CI_WORKFLOW);
     debian_only(RELEASE_WORKFLOW);
     debian_only(WIKI_WORKFLOW);

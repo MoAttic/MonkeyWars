@@ -167,13 +167,13 @@ static int count_key(const MwuiNode *node, const char *key) {
 /** The pages as they register, so a case can look at the tree of the one that is open. */
 static UI_ScreenDef s_defs[3];
 static int s_def_count;
-int __real_UI_ScreenRegister(const UI_ScreenDef *def);
-int __wrap_UI_ScreenRegister(const UI_ScreenDef *def);
-int __wrap_UI_ScreenRegister(const UI_ScreenDef *def) {
+int real_register(const UI_ScreenDef *def) __asm__("__real_UI_ScreenRegister");
+int noted_register(const UI_ScreenDef *def) __asm__("__wrap_UI_ScreenRegister");
+int noted_register(const UI_ScreenDef *def) {
     if (def->owner >= HONORS_OWNER_HUB && def->owner <= HONORS_OWNER_CAREER) {
         s_defs[s_def_count++] = *def;
     }
-    return __real_UI_ScreenRegister(def);
+    return real_register(def);
 }
 
 /** Counts them on the page that is open, which a build leaves as it is. */

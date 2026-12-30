@@ -128,12 +128,15 @@ void AwardArt_Draw(AwardMetal metal, const Pack_Image *picture, uint8_t out[AWAR
 void AwardArt_Glow(uint8_t out[AWARD_ART_BYTES]) {
     static const uint8_t gold[3] = {255, 196, 48};
     static constexpr float MIDDLE = 0.5f * AWARD_ART_SIDE, CORE = 7.0f, WHOLE = 255.0f;
-    for (int i = 0; i < AWARD_ART_SIDE * AWARD_ART_SIDE; i++) {
-        const float x = (float)(i % AWARD_ART_SIDE) + 0.5f - MIDDLE, y = (float)(i / AWARD_ART_SIDE) + 0.5f - MIDDLE;
-        const float out_of_core = fmaxf(hypotf(x, y) - CORE, 0.0f) / (MIDDLE - CORE);
-        const float left = fmaxf(1.0f - out_of_core, 0.0f);
-        memcpy(&out[4 * i], gold, sizeof gold);
-        out[4 * i + 3] = (uint8_t)(WHOLE * left * left);
+    for (size_t row = 0; row < AWARD_ART_SIDE; row++) {
+        for (size_t column = 0; column < AWARD_ART_SIDE; column++) {
+            const float x = (float)column + 0.5f - MIDDLE, y = (float)row + 0.5f - MIDDLE;
+            const float out_of_core = fmaxf(hypotf(x, y) - CORE, 0.0f) / (MIDDLE - CORE);
+            const float left = fmaxf(1.0f - out_of_core, 0.0f);
+            uint8_t *pixel = &out[4 * (row * AWARD_ART_SIDE + column)];
+            memcpy(pixel, gold, sizeof gold);
+            pixel[3] = (uint8_t)(WHOLE * left * left);
+        }
     }
 }
 

@@ -254,7 +254,10 @@ static constexpr float BADGE_SIDE = 14.0f, GLOW_SIDE = 26.0f;
 static constexpr float SOCKET_ALPHA = 110.0f, LOCKED_ALPHA = 60.0f, WHOLE_ALPHA = 255.0f;
 
 /** The words a page builds with literal keys, each in its own place. */
-enum { LINES_GOAL = 3, LINE_CAPTION = 0, LINE_OWNER, LINE_DAY, LINE_NAME, LINE_GOAL, LINE_COUNT = LINE_GOAL + LINES_GOAL };
+enum { LINE_CAPTION, LINE_OWNER, LINE_DAY, LINE_NAME, LINE_GOAL };
+/** The most lines of a goal. */
+constexpr int LINES_GOAL = 3;
+constexpr int LINE_COUNT = LINE_GOAL + LINES_GOAL;
 static char s_lines[LINE_COUNT][HONORS_GOAL_BYTES + 1];
 
 /**
@@ -317,6 +320,15 @@ static const char *item_picture(int item) {
 }
 
 /**
+ * Tells whether an item glows.
+ * @param item The item.
+ * @return True for one that is new and that the cursor has not reached.
+ */
+static bool item_glows(int item) {
+    return item >= 0 && item < ITEMS_MOST && s_page.glows[item];
+}
+
+/**
  * Draws a badge: an earned one in colour, a medal that is not earned as its empty socket, and any other award that is not earned as a
  * faint mark. A new one has a light behind it.
  * @param user Unused.
@@ -338,7 +350,7 @@ static int draw_award(void *user, int item, MwuiCells at, float share, MwuiNode 
     if (key == nullptr) {
         return 0;
     }
-    if (s_page.glows[item]) {
+    if (item_glows(item)) {
         out[count++] = badge_picture(HONORS_GLOW_KEY, at, GLOW_SIDE, WHOLE_ALPHA * share);
     }
     out[count++] = badge_picture(key, at, BADGE_SIDE, (held ? WHOLE_ALPHA : LOCKED_ALPHA) * share);
@@ -354,7 +366,7 @@ static void find_new(bool *left, bool *right) {
     *left = false;
     *right = false;
     for (int item = 0; item < HONORS_ITEM_AWARD + s_page.awards; item++) {
-        const int way = s_page.glows[item] ? BadgeGrid_WayTo(&s_page.grid, item) : 0;
+        const int way = item_glows(item) ? BadgeGrid_WayTo(&s_page.grid, item) : 0;
         *left = *left || way < 0;
         *right = *right || way > 0;
     }

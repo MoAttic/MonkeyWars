@@ -374,7 +374,7 @@ static void career_page(void) {
     static const char *const words[] = {
         "=COMBAT",   "=KILLS",         "=DEATHS",   "=K/D RATIO",          "=ENEMIES KILLED", "=ENEMIES GIBBED", "=ACCURACY",
         "=RECORD",   "=WINS",          "=WIN RATE", "=MATCHES PLAYED",     "=SNIPE KILLS",    "=MONKEYS KILLED", "=CHICKENS KILLED",
-        "=SPECIALS", "=SUICIDES",      "=ASSASSIN", "=LONGEST KILLSTREAK", "=SEAT1",          "=MOST PLAYED",    "=TUROK",
+        "=SPECIALS", "=SUICIDES",      "=ASSASSIN", "=LONGEST KILLSTREAK", "=SEAT1",        "=MOST PLAYED",    "=TUROK",
         "=1.40",     "=41%",           "=80%",           "=1204",     "=142 MATCHES",        "=17",             "=834"};
     static const char *const unlocks[] = {"=UNLOCKS", "=MEDALS", "=ICONS", "=COSTUMES", UI_ART_SOCKET, "=RANK"};
     HonorsModel model;
@@ -423,6 +423,46 @@ static void career_columns(void) {
         }
         Test_Check(count_even(&rows) == 2 * HONORS_CAREER_ROWS && left == 14 && right == 14,
                    "seven rows stand whole on each side of the middle, sized with all others");
+    }
+}
+
+/** The label and the number of each row of CAREER STATS, in the order of the rows. */
+static void row_nodes(const MwuiNode *rows, const MwuiNode *out[2 * HONORS_CAREER_ROWS]) {
+    int count = 0;
+    for (int i = 0; i < rows->child_count && count < 2 * HONORS_CAREER_ROWS; i++) {
+        if (rows->children[i].even != 0) {
+            out[count++] = &rows->children[i];
+        }
+    }
+    Test_Check(count == 2 * HONORS_CAREER_ROWS, "every row has a label and a number");
+}
+
+/** A 4:3 glass stacks each number under its label at the letter sizes of a wide one, and shortens the longest label there alone. */
+static void stacked_career(void) {
+    const HonorsCareerView view = {.name = "NEW", .rank = "NOVICE"};
+    const MwuiNode *nodes[2 * HONORS_CAREER_ROWS];
+    float label_letters = 0.0f, number_letters = 0.0f;
+    MwuiNode rows = HonorsCareer_Rows(&view, 0, 272.0f);
+    row_nodes(&rows, nodes);
+    Test_Check(count_key(&rows, "=LONGEST KILLSTREAK") == 1 && count_key(&rows, "=BEST STREAK") == 0, "a wide glass has room");
+    Test_Check(nodes[0]->cells.y == nodes[1]->cells.y && nodes[1]->cells.x >= nodes[0]->cells.x + nodes[0]->cells.w,
+               "for a number beside its label");
+    label_letters = nodes[0]->letters;
+    number_letters = nodes[1]->letters;
+
+    rows = HonorsCareer_Rows(&view, 0, 174.0f);
+    row_nodes(&rows, nodes);
+    Test_Check(count_key(&rows, "=BEST STREAK") == 1 && count_key(&rows, "=LONGEST KILLSTREAK") == 0, "a narrow glass does not");
+    const float pitch = nodes[2]->cells.y - nodes[0]->cells.y; /* from the first line to the second */
+    for (int i = 0; i < 2 * HONORS_CAREER_ROWS; i += 2) {
+        const MwuiNode *label = nodes[i], *number = nodes[i + 1];
+        Test_Check(label->letters == label_letters && number->letters == number_letters, "the letters are those of a wide glass");
+        Test_Check(number->cells.x == label->cells.x && number->cells.w == label->cells.w && number->align == label->align,
+                   "each number stands under its label");
+        const float apart = number->cells.y - label->cells.y;
+        Test_Check(apart > 0.5f * label->cells.h && apart < 0.5f * pitch &&
+                       fabsf(apart - (nodes[1]->cells.y - nodes[0]->cells.y)) < 0.001f,
+                   "nearer to it than to the next row, and as far in every row");
     }
 }
 
@@ -491,6 +531,7 @@ int main(void) {
     bay_of_awards();
     even_career();
     career_columns();
+    stacked_career();
     arrows();
     career_page();
     new_career();

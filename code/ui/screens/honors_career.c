@@ -21,10 +21,13 @@ static constexpr float RULE_H = 0.8f;
 static constexpr int RULE_ALPHA = 170;
 /** The free glass at each side and between the two columns, as shares of the glass. */
 static constexpr float SIDE_SHARE = 0.063f, GAP_SHARE = 0.045f;
-/** The same on a glass as narrow as that of a 4:3 window, whose columns take more of it so that their letters stay larger. */
+/** The same on a glass as narrow as that of a 4:3 window, whose columns take more of it. */
 static constexpr float NARROW_GLASS = 200.0f, NARROW_SIDE_SHARE = 0.04f, NARROW_GAP_SHARE = 0.035f;
 /** The height of a line, how large its label and its number are, and the part of the line the label takes. */
 static constexpr float LINE_H = 12.0f, LABEL_LETTERS = 0.9f, NUMBER_LETTERS = 1.25f, LABEL_SHARE = 0.78f;
+/** A narrow glass has no room for a label beside its number, so the number stands under it: from the middle of the line, how far up
+ * the middle of the label is and how far down that of the number. */
+static constexpr float STACK_LABEL_UP = 4.2f, STACK_NUMBER_DOWN = 3.6f;
 
 /** The bays of the left console. */
 static constexpr MwuiCells k_upper_bay = {18, 15, 66, 80};
@@ -38,6 +41,7 @@ typedef struct Glass {
     int count;
     char label[HONORS_CAREER_ROWS][WORDS_BYTES], value[HONORS_CAREER_ROWS][WORDS_BYTES];
     int rows;
+    bool stacked; /* each number stands under its label */
 } Glass;
 
 /** One group: where its first line stands and how wide its lines are. */
@@ -84,7 +88,7 @@ static void add_heading(Glass *glass, Group group, const char *key) {
 }
 
 /**
- * Adds a row: its label at the left and its value at the right.
+ * Adds a row: its label at the left and its value at the right, or under it on a stacked glass.
  * @param glass The glass.
  * @param group The group.
  * @param line The line of the group, from 0.
@@ -96,12 +100,17 @@ static void add_row(Glass *glass, Group group, int line, const char *label, cons
         return;
     }
     const int row = glass->rows++;
-    const float top = group.y + LINE_PITCH * (float)line - 0.5f * LINE_H, wide = group.w * LABEL_SHARE;
+    const float top = group.y + LINE_PITCH * (float)line - 0.5f * LINE_H;
+    const float wide = glass->stacked ? group.w : group.w * LABEL_SHARE;
     Com_Text(glass->label[row], WORDS_BYTES, "%c%s", MWUI_LITERAL_PREFIX, label);
     Com_Text(glass->value[row], WORDS_BYTES, "%c%s", MWUI_LITERAL_PREFIX, value);
-    MwuiNode name = PAGE_WORDS(glass->label[row], UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_LEFT, group.x, top, wide, LINE_H);
-    MwuiNode number = PAGE_WORDS(glass->value[row], UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_RIGHT, group.x + wide, top,
-                                 group.w - wide, LINE_H);
+    MwuiNode name = PAGE_WORDS(glass->label[row], UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_LEFT, group.x,
+                               glass->stacked ? top - STACK_LABEL_UP : top, wide, LINE_H);
+    MwuiNode number = glass->stacked
+                          ? (MwuiNode)PAGE_WORDS(glass->value[row], UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_LEFT, group.x,
+                                                 top + STACK_NUMBER_DOWN, group.w, LINE_H)
+                          : (MwuiNode)PAGE_WORDS(glass->value[row], UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_RIGHT, group.x + wide,
+                                                 top, group.w - wide, LINE_H);
     name.fits = 1;
     number.fits = 1;
     name.even = 1; /* all rows shrink by one share where the glass is narrow, so their letters stay one size */
@@ -175,6 +184,7 @@ MwuiNode HonorsCareer_Rows(const HonorsCareerView *view, float left, float width
 
     glass.count = 0;
     glass.rows = 0;
+    glass.stacked = narrow;
     add_heading(&glass, (Group){combat.x, combat.y, 2.0f * column + gap}, "=COMBAT");
     add_count(&glass, combat, 0, "KILLS", career->kills);
     add_count(&glass, combat, 1, "DEATHS", career->deaths);
@@ -187,7 +197,7 @@ MwuiNode HonorsCareer_Rows(const HonorsCareerView *view, float left, float width
     add_count(&glass, record, 0, "WINS", career->wins);
     add_count(&glass, record, 1, "MATCHES PLAYED", career->matches);
     add_percent(&glass, record, 2, "WIN RATE", HonorsCareer_Percent(career->wins, career->matches));
-    add_count(&glass, record, 3, "LONGEST KILLSTREAK", career->streak);
+    add_count(&glass, record, 3, narrow ? "BEST STREAK" : "LONGEST KILLSTREAK", career->streak);
 
     add_heading(&glass, specials, "=SPECIALS");
     add_count(&glass, specials, 0, "SNIPE KILLS", career->snipes);

@@ -305,15 +305,27 @@ int S_OutSdlSetGain(S_OutSdl *device, float gain)
     return MOTECH_OK;
 }
 
+int S_OutSdlStop(S_OutSdl *device)
+{
+    if (!device)
+        return MOTECH_ERR_INVALID;
+    /* SDL pauses under the lock of the device, which its thread holds across a callback. */
+    if (!SDL_PauseAudioStreamDevice(device->stream)) {
+        note_error("SDL_PauseAudioStreamDevice");
+        return MOTECH_ERR_IO;
+    }
+    return MOTECH_OK;
+}
+
 /**
- * Starts to feed an open stream.
+ * Sets up an open stream and starts to feed it, unless it is to stay stopped.
  *
  * @param device The device, its stream open and its output stage made.
  * @param sample_rate The stream rate in Hz.
- * @param muted True to start silent.
+ * @param config Whether to start silent and whether to start at all.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a rate the limiter refuses or MOTECH_ERR_IO, with the reason noted.
  */
-static int start_stream(S_OutSdl *device, uint32_t sample_rate, bool muted)
+static int start_stream(S_OutSdl *device, uint32_t sample_rate, const S_OutSdlConfig *config)
 {
     device->src_channels = device->stage ? (int)motech_spatial_output_channels(device->stage) : 2;
     const int limited = S_FinalStageOpen(&device->final, (uint32_t)device->src_channels, sample_rate);
@@ -330,9 +342,10 @@ static int start_stream(S_OutSdl *device, uint32_t sample_rate, bool muted)
         note_error("SDL_SetAudioStreamGetCallback");
         return MOTECH_ERR_IO;
     }
-    if (muted && S_OutSdlSetGain(device, 0.0f) != MOTECH_OK)
+    if (config->muted && S_OutSdlSetGain(device, 0.0f) != MOTECH_OK)
         return MOTECH_ERR_IO;
-    if (!SDL_ResumeAudioStreamDevice(device->stream)) {
+    /* SDL opens a stream paused. */
+    if (!config->stopped && !SDL_ResumeAudioStreamDevice(device->stream)) {
         note_error("SDL_ResumeAudioStreamDevice");
         return MOTECH_ERR_IO;
     }
@@ -375,7 +388,7 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
     if (status == MOTECH_OK && config->spatial)
         status = open_stage(device, sample_rate, config->channels);
     if (status == MOTECH_OK)
-        status = start_stream(device, sample_rate, config->muted);
+        status = start_stream(device, sample_rate, config);
     if (status == MOTECH_OK) {
         *out = device;
         return MOTECH_OK;

@@ -38,6 +38,15 @@ typedef struct S_Output S_Output;
 void S_OutputClose(S_Output *output);
 
 /**
+ * Hands the clock of the mix to a host that pulls it itself.
+ * @behavior Stops the open stream and leaves every later one stopped, so no device thread pulls again.
+ * @invariant On MOTECH_OK the pull function runs no more. The mixer behind it takes one mixing thread.
+ * @param output The backend.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID without a backend or the status of the refused stop.
+ */
+[[nodiscard]] int S_OutputHostClock(S_Output *output);
+
+/**
  * Takes the first failure of the stream since the last call, see S_OutSdlStatus.
  * @param output The backend.
  * @return MOTECH_OK, the status of the failure, or MOTECH_ERR_INVALID when no stream is open.

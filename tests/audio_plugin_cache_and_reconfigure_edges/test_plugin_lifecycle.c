@@ -159,6 +159,41 @@ static bool in_force(const S_Output *output, const MoTechAudioOutputConfig *want
            fake_out.spatial == want->spatial && fake_out.frames == frames;
 }
 
+/** The mixer takes one mixing thread, so a host driven mix stops the device before it mixes. */
+static void check_host_clock(void) {
+    edge_reset();
+    fake_out = (FakeOut){0};
+    CHECK(S_Open(edge_host()) == MOTECH_OK);
+    CHECK(!fake_out.stopped);
+    const MoTechAudioApi *api = audio_api();
+    int16_t block[8] = {0};
+    fake_out.refuse_stop = true;
+    CHECK(api->mix_frames(api->self, block, 4) == MOTECH_ERR_IO);
+    fake_out.refuse_stop = false;
+    CHECK(api->mix_frames(api->self, block, 4) == 4);
+    CHECK(fake_out.stopped && fake_out.live == 1);
+    CHECK(api->mix_frames(api->self, block, 4) == 4);
+    S_Close();
+
+    /* every stream the backend opens afterwards stays stopped, also the one a refused apply brings
+     * back */
+    fake_out = (FakeOut){0};
+    S_Output *output = nullptr;
+    int context = 0;
+    CHECK(S_OutputHostClock(nullptr) == MOTECH_ERR_INVALID);
+    CHECK(S_OutputOpen(&output, 22050, silence, &context) == MOTECH_OK);
+    const MoTechAudioOutputApi *out = S_OutputApi(output);
+    CHECK(S_OutputHostClock(output) == MOTECH_OK && fake_out.stopped);
+    const MoTechAudioOutputConfig safe = {"auto", MOTECH_SPEAKERS_AUTO, false,
+                                          MOTECH_AUDIO_LATENCY_SAFE};
+    CHECK(out->apply(out->self, &safe) == MOTECH_OK && fake_out.opens == 2 && fake_out.stopped);
+    fake_out.refuse = 1;
+    const MoTechAudioOutputConfig low = {"auto", MOTECH_SPEAKERS_AUTO, false,
+                                         MOTECH_AUDIO_LATENCY_LOW};
+    CHECK(out->apply(out->self, &low) == MOTECH_ERR_IO && fake_out.live == 1 && fake_out.stopped);
+    S_OutputClose(output);
+}
+
 static void check_output(void) {
     fake_out = (FakeOut){0};
     S_Output *output = nullptr;
@@ -252,6 +287,7 @@ int main(void) {
     check_refused_opens();
     check_open_close();
     check_output();
+    check_host_clock();
     edge_free();
     return 0;
 }

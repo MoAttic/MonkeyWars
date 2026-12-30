@@ -27,6 +27,7 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
     fake_out.spatial = config->spatial;
     fake_out.frames = config->frames;
     fake_out.gain = config->muted ? 0.0f : 1.0f;
+    fake_out.stopped = config->stopped;
     if (fake_out.refuse) {
         fake_out.refuse--;
         last_error = fake_out.error ? fake_out.error : "";
@@ -49,6 +50,15 @@ void S_OutSdlClose(S_OutSdl *device) {
     fake_out.closes++;
     fake_out.live--;
     free(device);
+}
+
+int S_OutSdlStop(S_OutSdl *device) {
+    if (!device)
+        return MOTECH_ERR_INVALID;
+    if (fake_out.refuse_stop)
+        return MOTECH_ERR_IO;
+    fake_out.stopped = true;
+    return MOTECH_OK;
 }
 
 const char *S_OutSdlError(void) {

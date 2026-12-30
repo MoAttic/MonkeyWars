@@ -34,10 +34,11 @@ typedef struct S_OutSdlConfig {
     bool spatial;
     int frames; /* the device's buffer in sample frames, 0 for the system's own */
     bool muted; /* the stream starts at a gain of 0 */
+    bool stopped; /* the stream is not started, so it never pulls: a host drives the clock of the mix */
 } S_OutSdlConfig;
 
 /**
- * Opens a playback device in 16 bit at the given rate and starts it. The device must have the speakers of the layout
+ * Opens a playback device in 16 bit at the given rate and starts it, unless the config says stopped. The device must have the speakers of the layout
  * asked for and the layout must suit spatial audio, or the open is refused.
  * @param out Receives the device, null on failure.
  * @param sample_rate The stream rate in Hz.
@@ -76,6 +77,15 @@ int S_OutSdlNativeChannels(const S_OutSdl *device);
  * @return MOTECH_OK, MOTECH_ERR_INVALID with no device or MOTECH_ERR_IO.
  */
 [[nodiscard]] int S_OutSdlSetGain(S_OutSdl *device, float gain);
+
+/**
+ * Stops the pulls of a device for good.
+ * @behavior Returns once no callback runs, and none runs after it.
+ * @invariant The caller is not the device thread.
+ * @param device The device.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID with no device or MOTECH_ERR_IO.
+ */
+[[nodiscard]] int S_OutSdlStop(S_OutSdl *device);
 
 /**
  * Closes the device and waits for the callback to end.

@@ -21,6 +21,7 @@ struct S_Output {
     bool spatial;
     uint32_t latency;
     bool muted;
+    bool host_clock; /* a host drives the mix, so no stream of this backend pulls */
     int native_channels; /* of the device in force */
     int listed;          /* names in the list below, read at each device_count */
     char names[DEVICES_MAX][S_OUT_DEVICE_NAME];
@@ -58,7 +59,8 @@ static int stream_open(S_Output *output, const MoTechAudioOutputConfig *config, 
                                    .channels = layout_channels(config->speakers),
                                    .spatial = config->spatial,
                                    .frames = S_OutputFrames(config->latency),
-                                   .muted = output->muted};
+                                   .muted = output->muted,
+                                   .stopped = output->host_clock};
     const int status = S_OutSdlOpen(stream, output->sample_rate, &wanted, output->pull, output->context);
     if (status != MOTECH_OK) {
         S_OutSdlClose(*stream);
@@ -166,6 +168,17 @@ int S_OutputOpen(S_Output **out, uint32_t sample_rate, S_OutPullFn pull, void *c
     keep(output, &first);
     *out = output;
     return MOTECH_OK;
+}
+
+int S_OutputHostClock(S_Output *output)
+{
+    if (!output)
+        return MOTECH_ERR_INVALID;
+    if (output->host_clock)
+        return MOTECH_OK;
+    const int status = output->stream ? S_OutSdlStop(output->stream) : MOTECH_OK;
+    output->host_clock = status == MOTECH_OK;
+    return status;
 }
 
 int S_OutputStatus(S_Output *output)

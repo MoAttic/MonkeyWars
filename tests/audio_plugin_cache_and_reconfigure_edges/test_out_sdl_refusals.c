@@ -18,8 +18,9 @@ struct SDL_AudioStream {
 /** What the fake SDL answers, and what it was asked. */
 static struct {
     bool init_fails, hint_fails, open_fails, format_fails, set_format_fails, set_callback_fails,
-        resume_fails, gain_fails, put_fails;
+        resume_fails, pause_fails, gain_fails, put_fails;
     bool audio_up;
+    int resumes, pauses;
     int device_channels;
     const char *const *names; /* the playback devices */
     int count;
@@ -162,7 +163,14 @@ bool SDL_SetAudioStreamGetCallback(SDL_AudioStream *stream, SDL_AudioStreamCallb
 bool SDL_ResumeAudioStreamDevice(SDL_AudioStream *stream) {
     CHECK(stream == &the_stream);
     sdl.resumed_gain = sdl.gain;
+    sdl.resumes++;
     return !sdl.resume_fails;
+}
+
+bool SDL_PauseAudioStreamDevice(SDL_AudioStream *stream) {
+    CHECK(stream == &the_stream);
+    sdl.pauses++;
+    return !sdl.pause_fails;
 }
 
 void SDL_DestroyAudioStream(SDL_AudioStream *stream) {
@@ -313,6 +321,27 @@ static void check_muted_open(void) {
     reset(2);
     sdl.gain_fails = true;
     refused(&muted, MOTECH_ERR_IO, "SDL_SetAudioStreamGain: fake cause");
+}
+
+/** A stopped open never starts the device, and a stop pauses a started one. */
+static void check_stop(void) {
+    reset(2);
+    Source source = {0};
+    const S_OutSdlConfig stopped = {.device = "auto", .stopped = true};
+    S_OutSdl *device = nullptr;
+    CHECK(S_OutSdlOpen(&device, 22050, &stopped, pull, &source) == MOTECH_OK);
+    CHECK(sdl.resumes == 0 && sdl.pauses == 0);
+    S_OutSdlClose(device);
+
+    reset(2);
+    device = open_device(0, false, &source);
+    CHECK(sdl.resumes == 1);
+    CHECK(S_OutSdlStop(nullptr) == MOTECH_ERR_INVALID && sdl.pauses == 0);
+    CHECK(S_OutSdlStop(device) == MOTECH_OK && sdl.pauses == 1);
+    sdl.pause_fails = true;
+    CHECK(S_OutSdlStop(device) == MOTECH_ERR_IO);
+    CHECK(strcmp(S_OutSdlError(), "SDL_PauseAudioStreamDevice: fake cause") == 0);
+    S_OutSdlClose(device);
 }
 
 static void check_devices(void) {
@@ -503,6 +532,7 @@ int main(void) {
     check_invalid();
     check_refusals();
     check_muted_open();
+    check_stop();
     check_devices();
     check_callback();
     check_music_on_headphones();

@@ -24,6 +24,8 @@ typedef struct FakeOut {
     int frames;        /* of the latest open */
     int native;        /* channels the fake system reports, 0 for 2 */
     float gain;        /* of the open device */
+    bool stopped;      /* the open device pulls no more */
+    bool refuse_stop;  /* S_OutSdlStop fails */
     int status;        /* the failure S_OutSdlStatus tells next */
     S_OutPullFn pull;  /* of the latest accepted open */
     void *context;     /* of the latest accepted open */

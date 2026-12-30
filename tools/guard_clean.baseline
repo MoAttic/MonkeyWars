@@ -123,7 +123,6 @@ clean.boolean-chain code/game/src/ENGINE/UNICOL/UNICOL/CCINEMA_UPDATESEQUENCE.c 
 clean.boolean-chain code/game/src/ENGINE/UNICOL/UNICOL/UNICOL.c 2
 clean.boolean-chain code/game/src/ENGINE/VISDATA/VISDATA.c 1
 clean.boolean-chain code/game/src/FIGHTER/FIGHTER_GROUND.c 2
-clean.boolean-chain code/game/src/FRONTEND/ACHIEVEMENT/ACHIEVEMENT.c 1
 clean.boolean-chain code/game/src/FRONTEND/EQUIP/EQUIP_SELECTION.c 2
 clean.boolean-chain code/game/src/FRONTEND/JOIN/JOIN_RANDOMIZEJOINREQUESTENTRIES.c 1
 clean.boolean-chain code/game/src/FRONTEND/PREVIEW/PREVIEW.c 1

@@ -109,6 +109,20 @@ static inline bool SelectCrew_OwnFirst(const SelectFighter fighters[COM_SEAT_MAX
 }
 
 /**
+ * Finds the fighter a player goes on with: the own one until it is ready, once its corner is free, and then the bot chosen for now.
+ * @param crew The hands.
+ * @param fighters The fighters.
+ * @param player A player who chooses.
+ * @return The fighter, or SELECT_NOBODY for a player who waits for a corner and for one who needs another bot.
+ */
+static inline int SelectCrew_Kept(const SelectCrew *crew, const SelectFighter fighters[COM_SEAT_MAX], int player) {
+    if (SelectCrew_OwnFirst(fighters, player)) {
+        return SelectCrew_CornerFree(fighters, player) ? player : SELECT_NOBODY;
+    }
+    return SelectCrew_Open(fighters, crew->picks[player]) ? crew->picks[player] : SELECT_NOBODY;
+}
+
+/**
  * Hands every player a fighter to choose for. One who already has an open bot keeps it. One whose own fighter shares a corner that is
  * still taken waits for it and chooses no bot meanwhile.
  * @param crew The hands.
@@ -118,15 +132,11 @@ static inline void SelectCrew_Assign(SelectCrew *crew, const SelectFighter fight
     const int hands = SelectCrew_Hands(fighters);
     bool taken[COM_SEAT_MAX] = {false};
     for (int player = 0; player < SELECT_HANDS; player++) {
-        int pick = player < hands ? crew->picks[player] : SELECT_NOBODY;
-        if (player < hands && SelectCrew_OwnFirst(fighters, player)) {
-            pick = SelectCrew_CornerFree(fighters, player) ? player : SELECT_NOBODY;
-        } else if (pick < 0 || !SelectCrew_Open(fighters, pick) || taken[pick]) {
-            pick = SELECT_NOBODY;
-        }
-        crew->picks[player] = pick;
-        if (pick != SELECT_NOBODY) {
-            taken[pick] = true;
+        const int kept = player < hands ? SelectCrew_Kept(crew, fighters, player) : SELECT_NOBODY;
+        const bool free = kept != SELECT_NOBODY && !taken[kept];
+        crew->picks[player] = free ? kept : SELECT_NOBODY;
+        if (free) {
+            taken[kept] = true;
         }
     }
     for (int player = 0; player < hands; player++) {

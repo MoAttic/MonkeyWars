@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The coverage of each file that a fuzz program covers. Usage: sh tools/ci/coverage-report.sh <build dir>
-# It runs nothing: it reads the counters that the last run of tools/ci/fuzz-gate.sh left in the build. It writes
+# It runs nothing: it reads the counters that the last local motech_fuzz_cold run left in the build. It writes
 # <build dir>/fuzz/files.txt, the files that no input reached first and then the least covered. MoTech's list of the single
 # functions stands beside it in cold.txt.
 set -eu
@@ -10,7 +10,7 @@ cd "$(dirname "$0")/../.."
 fuzz=$1/fuzz
 shown=40
 counters=$fuzz/cold/all.profdata
-[ -s "$counters" ] || { echo "coverage-report: $counters is missing: run tools/ci/fuzz-gate.sh first" >&2; exit 1; }
+[ -s "$counters" ] || { echo "coverage-report: $counters is missing: run the linux-x86_64-fuzz motech_fuzz_cold target first" >&2; exit 1; }
 cov=$(clang -print-prog-name=llvm-cov)
 rows=$fuzz/cold/files.lcov
 : > "$rows"

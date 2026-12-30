@@ -1,14 +1,17 @@
 # Fuzzing and cold spots
 
 `tests/fuzz` holds the libFuzzer programs of the game. They are thin adapters on the fuzz contract of MoTech
-(`docs/Fuzzing.md` there), which brings the sanitizers, the runs and the report.
+(`tests/harness/fuzz.h`, `cmake/MoTechFuzz.cmake`, `MOTECH_FUZZ=ON`, `docs/Fuzzing.md` there), which brings the sanitizers,
+the runs and the report. Fuzz targets are a local on-demand unit test class and do not run in CI.
 
 ```sh
 JOBS=8
-sh tools/ci/fuzz-gate.sh build/linux-x86_64-fuzz "$JOBS"
+cmake --preset linux-x86_64-fuzz -B build/linux-x86_64-fuzz
+cmake --build build/linux-x86_64-fuzz --parallel "$JOBS" --target motech_fuzz_cold
+sh tools/ci/coverage-report.sh build/linux-x86_64-fuzz
 ```
 
-- Each program runs for 10 seconds. `-DMOTECH_FUZZ_SECONDS=600` after the jobs makes a long run. One finding fails the gate, and
+- Each program runs for 10 seconds. `-DMOTECH_FUZZ_SECONDS=600` on configure makes a long run. One finding fails the run, and
   its input lies in `fuzz/work/<program>/findings` of the build. Give that path to the program to play it again.
 - `documents`, `models`, `pk3`, `saves`, `console` and `cartridge` read bytes that nobody checked. The first byte of an input
   names the reader in all but `pk3` and `console`.

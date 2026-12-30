@@ -393,6 +393,18 @@ static void trials(void) {
         back_to(TRIALS_OWNER_SUBMENU, 2);
     }
 
+    /* Two humans fill a Trial, so one press leads past the bots, and back finds the humans with no bots to fold. */
+    enter(PLAYER_FLOW_TRIAL);
+    act(MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, -1);
+    Test_Check(Headcount_Choice()->count.humans == 1, "a Trial keeps one human");
+    act(MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, 1);
+    press(HEADCOUNT_ID_HUMANS);
+    Test_Check(top() == PLAYER_SELECT_OWNER && UI_SelectStateGet()->trial.count.humans == 2 &&
+                   UI_SelectStateGet()->trial.count.bots == 0,
+               "two humans go straight to their profiles");
+    back_to(HEADCOUNT_SCREEN, 2);
+    back_to(TRIALS_OWNER_SUBMENU, 2);
+
     /* The question of a saved player stands between Player Select and the map, and leads back to it. */
     enter(PLAYER_FLOW_TRIAL);
     choose(1, 0);

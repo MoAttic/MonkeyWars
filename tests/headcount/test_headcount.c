@@ -106,6 +106,37 @@ static void check_named_edges(void) {
     Test_Check(!Headcount_Turns(&choice, 0), "no way is no turn");
 }
 
+/** The rules of a match and of a Trial by name: what each number of humans leads to and how few bots it lets stand. */
+static void check_rules(void) {
+    static const struct {
+        bool trial;
+        int humans;
+        bool asks;         /* for bots */
+        int starts, least; /* the bots it starts with and the fewest left takes them down to */
+    } rules[] = {{false, 0, true, 2, 2}, {false, 1, true, 1, 1}, {false, 2, true, 1, 0}, {false, 3, true, 1, 0},
+                 {false, 4, false, 0, 0}, {true, 1, true, 1, 0}, {true, 2, false, 0, 0}};
+    const MwuiAction left = {.kind = MWUI_ACT_ADJUST, .id = HEADCOUNT_ID_HUMANS, .delta = -1};
+    const MwuiAction right = {.kind = MWUI_ACT_ADJUST, .id = HEADCOUNT_ID_HUMANS, .delta = 1};
+    const MwuiAction fewer = {.kind = MWUI_ACT_ADJUST, .id = HEADCOUNT_ID_BOTS, .delta = -1};
+    for (size_t i = 0; i < sizeof rules / sizeof rules[0]; i++) {
+        HeadcountChoice choice = {.limits = rules[i].trial ? Headcount_TrialLimits(2) : Headcount_MatchLimits(4)};
+        Headcount_Start(&choice);
+        Test_Check(choice.count.humans == 1, "every mode starts on one human");
+        while (choice.count.humans != rules[i].humans) {
+            Test_Check(Headcount_Act(&choice, choice.count.humans < rules[i].humans ? &right : &left), "the humans turn to the rule");
+        }
+        Test_Check(Headcount_AcceptHumans(&choice) == rules[i].asks && choice.count.bots == rules[i].starts, "the bots start as ruled");
+        for (int press = 0; press < 20; press++) {
+            Test_Check(Headcount_Act(&choice, &fewer) == rules[i].asks, "left turns the bots while they are asked for");
+        }
+        Test_Check(choice.count.bots == rules[i].least && choice.count.humans == rules[i].humans, "and stops at the fewest allowed");
+    }
+    HeadcountChoice match = {.limits = Headcount_MatchLimits(4)}, trial = {.limits = Headcount_TrialLimits(2)};
+    Headcount_Start(&match);
+    Headcount_Start(&trial);
+    Test_Check(Headcount_Turns(&match, -1) && !Headcount_Turns(&trial, -1), "a match goes down to no human and a Trial never does");
+}
+
 /* ---- the screen -------------------------------------------------------------------------------------------------- */
 
 static MwuiBox s_boxes[160];
@@ -320,6 +351,7 @@ int main(void) {
                    fresh->limits.max_total == HEADCOUNT_MOST_DEFAULT,
                "a fresh match has one human and three bots, which fill it");
     check_named_edges();
+    check_rules();
     UI_ScreensHeadcount();
     Test_Check(s_def.build && s_def.type == &UI_SCREEN_CONSOLE, "the screen has the doors and the sounds of a steel console");
     check_steel();

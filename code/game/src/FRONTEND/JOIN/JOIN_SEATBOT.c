@@ -42,8 +42,10 @@ int Join_SeatBot(s32 row, s32 id, s32 tier) {
     if (row < 0 || row >= JOIN_REQUESTS || !Join_PlaysTier(id, tier)) {
         return MOTECH_ERR_INVALID;
     }
-    const char *name = id >= PACK_CHARACTER_FIRST ? Pack_CastByNumber((int)id)->title
-                                                  : g_rewardItemTiers[Key_FindKeyIndex(id)].text[g_gameSettings.language];
+    /* The characters stand in one order in every tier, and the first tier has the names of the first costume. */
+    const char *name = id >= PACK_CHARACTER_FIRST
+                           ? Pack_CastByNumber((int)id)->title
+                           : g_rewardItemTiers[Join_FindJoinModelIndex(tier, id)].text[g_gameSettings.language];
     struct PlayerJoinRequestEntry *entry = &g_joinRequestEntries[row];
     entry->id = id;
     entry->variant = tier;

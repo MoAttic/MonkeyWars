@@ -89,8 +89,6 @@ static int s_blocks;
 static int s_starts;
 static int s_seat;
 static int s_random;
-static int s_poses;
-static int s_posed;
 static int s_audio_status = MOTECH_OK;
 static int s_refreshes;
 static bool s_unlocked[CHARACTERS];
@@ -625,18 +623,18 @@ static void check_random_locks(void) {
         (void)act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_RANDOM, 0);
         const s32 number = entry_of(0)->number;
         const bool cast = number >= PACK_CHARACTER_FIRST;
-        s_poses = 0;
         Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK && entry_of(0)->number == number &&
-                       entry_of(0)->selectionState == 3 && s_poses == 1 && s_posed == 0,
-                   "accept confirms the fighter on show");
+                       entry_of(0)->selectionState == 3 && entry_of(0)->blink > 0.0,
+                   "accept confirms the fighter on show, who blinks");
         const UI_SelectState *page = shown(UI_SELECT_OWNER_CHARACTER);
         Test_Check(page->cursor[0] == UI_SELECT_ID_NONE && page->seat[0].cell == Fighter_Cell(number) && page->named == (cast ? 0 : -1),
                    "the cursor stands on his square and a pack character is named");
         Test_Check(entry_of(1)->selectionState == 1, "the other player still chooses");
         roster = roster || !cast;
         pack = pack || cast;
-        Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(0)->selectionState == 1 && entry_of(0)->number == number,
-                   "back takes the confirm back and keeps the fighter");
+        Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(0)->selectionState == 1 && entry_of(0)->number == number &&
+                       !(entry_of(0)->blink > 0.0),
+                   "back takes the confirm back, keeps the fighter and ends the blink");
         Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "back leaves the page");
     }
     Test_Check(roster && pack, "both the roster and the packs are drawn");
@@ -676,16 +674,15 @@ static void check_seats_choose(void) {
             Test_Check(s_select.cursor[seat] == (seat == last ? UI_SELECT_ID_CHARACTER_RANDOM : UI_SELECT_ID_NONE),
                        "one cursor on the question mark moves no other");
         }
-        s_poses = 0;
-        Test_Check(confirm_character(last, rows[last]) == MOTECH_OK && entry_of(last)->selectionState == 3 && s_poses == 1 && s_posed == 0 &&
+        Test_Check(confirm_character(last, rows[last]) == MOTECH_OK && entry_of(last)->selectionState == 3 && entry_of(last)->blink > 0.0 &&
                        s_select.cursor[last] == UI_SELECT_ID_NONE,
-                   "the last player may confirm first and holds the pose");
+                   "the last player may confirm first");
         for (int seat = 0; seat < last; seat++) {
             Test_Check(Menu_PlayerIsChoosing(seat), "the others still choose");
         }
         Test_Check(act_as(last, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && stands_on(last, rows[last]),
                    "a confirmed player moves no more");
-        Test_Check(act_as(last, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(last)->selectionState == 1 && s_posed == 1 &&
+        Test_Check(act_as(last, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(last)->selectionState == 1 && !(entry_of(last)->blink > 0.0) &&
                        UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
                    "back takes the own confirm back and stays on the page");
         (void)confirm_character(last, rows[last]);

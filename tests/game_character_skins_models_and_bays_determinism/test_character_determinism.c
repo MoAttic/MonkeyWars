@@ -324,6 +324,7 @@ static void play_bays(int players) {
 
     /* The last player is ready: it blinks and breathes on beside the others. */
     if (players > 1) {
+        const s32 worn = menu.players[players - 1].choice;
         Test_Check(Menu_ConfirmPlayerCharacter(players - 1) == MOTECH_OK &&
                        !Menu_PlayerIsChoosing(players - 1),
                    "ready");
@@ -341,6 +342,7 @@ static void play_bays(int players) {
         Test_Check(Menu_ReopenPlayerCharacter(players - 1) == MOTECH_OK &&
                        Menu_ReopenPlayerCharacter(players - 1) == MOTECH_ERR_NOT_FOUND,
                    "a choice is taken back once");
+        Test_Check(menu.players[players - 1].choice == worn, "and the fighter keeps its skin");
         mix_selection(&menu);
     }
     for (int i = 0; i < players; i++) {

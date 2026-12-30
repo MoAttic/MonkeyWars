@@ -1173,7 +1173,8 @@ static void check_tabs_clear(const UI_Assets *assets) {
         const bool pressed = rows && tab[0].x1 > tab[0].x0 && tab[1].x1 > tab[1].x0;
         Test_Check(pressed == sizes[s].pressed, "a tab that is seen takes a press");
         int first_id = 0, last_id = 0, portraits = 0;
-        const float middle = 0.5f * (s_drawn.tab[0].y0 + s_drawn.tab[0].y1) / h;
+        /* The middle of a tab lies between two rows of portraits, so the clicks go a quarter of its picture lower. */
+        const float middle = (0.25f * s_drawn.tab[0].y0 + 0.75f * s_drawn.tab[0].y1) / h;
         for (int id = 0; id < MAX_IDS; id++) {
             if (!is_portrait(id) || !on_screen(id) || !row_of(id, &at))
                 continue;

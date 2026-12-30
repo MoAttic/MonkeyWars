@@ -31,7 +31,7 @@ u32 g_gameFrameCounter;
 
 /** The light of a bay: the fill, the key and the way to it, then the light behind the fighter and the way to that. */
 static const unsigned char k_menu_lights[24] = {64,  70,  82,  0, 64, 70, 82, 0,   182, 174, 162,  0,
-                                                182, 174, 162, 0, 34, 92, 70, 190, 42,  74,  0xAC, 0};
+                                                182, 174, 162, 0, 34, 92, 70, 255, 42,  74,  0xAC, 0};
 static const void *s_owner;
 static int s_draws, s_built, s_tilted;
 

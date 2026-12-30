@@ -3026,10 +3026,10 @@ static void pass_own(const DrawArgs *args, R_Pass *pass) {
     const bool mapped = args->material->normal_map != 0 && keyed;
     pass->relief = mapped && (!pass->rig || pass->self_lit);
     MoTechVec3 eye = {0};
-    if (s->preview && keyed && s->lights.rim > 0.0f && matrix_eye(pass->projection.matrix, &eye))
+    if (s->preview && keyed && s->lights.rim > 0.0f && matrix_eye(pass->projection.matrix, &eye)) {
         memcpy(pass->eye, (const float[3]){eye.x, eye.y, eye.z}, sizeof pass->eye);
-    else
-        pass->lighting.rim = 0.0f;
+        pass->lighting.rim = s->lights.rim;
+    }
 }
 
 /**
@@ -3136,6 +3136,7 @@ static int submit(const DrawArgs *args) {
     pass.scissor = s->scissor;
     pass.fog = R_FogResolve(&s->fog);
     pass.lighting = s->lights;
+    pass.lighting.rim = 0.0f; /* pass_own gives it to a preview */
     pass.clear_flags = R_CLEAR_NONE;
     pass.overlay = s->overlay;
     pass.ui = s->overlay || s->preview;

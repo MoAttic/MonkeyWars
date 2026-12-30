@@ -86,7 +86,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {24, "Press any button", BACKDROP_ORIGINAL, PAUSE_NONE,
          NEEDS_TITLE_PRESS | NEEDS_BORDER_CROP, MWUI_CN, 0},
         {25, "Options transition", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {26, "How many players", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
+        {26, "Warriors", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {30, "Trial reset confirmation", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {31, "Confirmation", BACKDROP_ROCK, PAUSE_CONFIRM, 0, MWUI_CN, ZOOM},
         {32, "Resident actor preview", BACKDROP_ROCK, PAUSE_CONFIRM, 0, MWUI_CN, ZOOM},
@@ -112,7 +112,6 @@ static inline const MwuiScreen *screen_find(int owner)
         {20047, "Trial map quit", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20048, "Arena modes", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20049, "Items of a run", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {20051, "Players and bots", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
     };
 #undef CP
 #undef CT

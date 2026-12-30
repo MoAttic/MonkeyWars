@@ -11,7 +11,6 @@
 #include "../test_check.h"
 #include "../test_text.h"
 #include "ui/prompt_line.h"
-#include "input/in_players.h"
 #include "qcommon/com_seat.h"
 #include "ui/screens/headcount.h"
 #include "ui/screens/pause_ids.h"
@@ -144,15 +143,17 @@ static void rules(void) {
 /** The pages that count the fighters keep the cursor on every row, Back included. */
 static void players(void) {
     HeadcountChoice *choice = Headcount_Choice();
-    *choice = (HeadcountChoice){.limits = Headcount_MatchLimits(), .count = {1, 3}};
-    keeps(HEADCOUNT_SCREEN_TOTAL, HEADCOUNT_ID_TOTAL + 2, HEADCOUNT_ID_TOTAL + COM_SEAT_MAX, HEADCOUNT_ID_TOTAL + 4);
-    Test_Check(focus_after(HEADCOUNT_SCREEN_TOTAL, HEADCOUNT_ID_BACK) == HEADCOUNT_ID_BACK, "Back is kept");
-    keeps(HEADCOUNT_SCREEN_SPLIT, HEADCOUNT_ID_HUMANS, HEADCOUNT_ID_CONTINUE, HEADCOUNT_ID_HUMANS);
-    Test_Check(focus_after(HEADCOUNT_SCREEN_SPLIT, HEADCOUNT_ID_BACK) == HEADCOUNT_ID_BACK, "Back is kept there too");
-    choice->count = (Headcount){HEADCOUNT_LOCAL_MAX, 0};
-    Test_Check(HEADCOUNT_LOCAL_MAX <= IN_PLAYERS ||
-                   focus_after(HEADCOUNT_SCREEN_SPLIT, HEADCOUNT_ID_CONTINUE) == HEADCOUNT_ID_HUMANS,
-               "a dim CONTINUE gives the humans");
+    *choice = (HeadcountChoice){.limits = Headcount_MatchLimits(COM_SEAT_MAX), .count = {1, 0}};
+    Test_Check(focus_after(HEADCOUNT_SCREEN, 0) == HEADCOUNT_ID_HUMANS &&
+                   focus_after(HEADCOUNT_SCREEN, HEADCOUNT_ID_BOTS) == HEADCOUNT_ID_HUMANS,
+               "the humans come first");
+    Test_Check(focus_after(HEADCOUNT_SCREEN, HEADCOUNT_ID_BACK) == HEADCOUNT_ID_BACK, "Back is kept");
+    Test_Check(Headcount_AcceptHumans(choice) && focus_after(HEADCOUNT_SCREEN, HEADCOUNT_ID_CONTINUE) == HEADCOUNT_ID_BOTS,
+               "bots that appear take the cursor from CONTINUE");
+    keeps(HEADCOUNT_SCREEN, HEADCOUNT_ID_BOTS, HEADCOUNT_ID_CONTINUE, HEADCOUNT_ID_BOTS);
+    Test_Check(focus_after(HEADCOUNT_SCREEN, HEADCOUNT_ID_BACK) == HEADCOUNT_ID_BACK, "Back is kept there too");
+    Headcount_FoldBots(choice);
+    Test_Check(focus_after(HEADCOUNT_SCREEN, HEADCOUNT_ID_BACK) == HEADCOUNT_ID_HUMANS, "and give it to the humans as they fold");
 }
 
 int main(int argc, char **argv) {

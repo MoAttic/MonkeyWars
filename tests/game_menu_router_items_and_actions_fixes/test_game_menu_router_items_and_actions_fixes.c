@@ -420,8 +420,7 @@ static void check_router(void) {
     Test_Check(G_MenuAction(-1, &none) == MOTECH_ERR_NOT_FOUND, "a negative owner has no slice");
     Test_Check(G_MenuAction(INT_MAX, &none) == MOTECH_ERR_NOT_FOUND,
                "an unknown owner has no slice");
-    Test_Check(G_MenuAction(HEADCOUNT_SCREEN_TOTAL, &none) == HEADCOUNT_SCREEN_TOTAL &&
-                   G_MenuAction(HEADCOUNT_SCREEN_SPLIT, &none) == HEADCOUNT_SCREEN_SPLIT,
+    Test_Check(G_MenuAction(HEADCOUNT_SCREEN, &none) == HEADCOUNT_SCREEN,
                "both screens that count the players go to the player flow");
     s_depth = 0;
     Test_Check(UI_ScreenOpen(5) == MOTECH_OK && UI_ScreenOpen(20022) == MOTECH_OK,

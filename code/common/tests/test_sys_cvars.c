@@ -134,6 +134,12 @@ int main(void) {
                    takes(registry, "g_trialBotSplit", "0") && takes(registry, "g_trialBotSplit", "1") &&
                    !takes(registry, "g_trialBotSplit", "2") && !takes(registry, "g_trialBotSplit", ""),
                "the Trial bot split screen is a toggle that starts on");
+    int warriors = -1;
+    Test_Check(Sys_CvarInt(registry, "g_maxWarriors", &warriors) == MOTECH_OK && warriors == 4 &&
+                   takes(registry, "g_maxWarriors", "2") && takes(registry, "g_maxWarriors", COM_SEAT_MAX_TEXT) &&
+                   !takes(registry, "g_maxWarriors", "1") && !takes(registry, "g_maxWarriors", "33") &&
+                   !takes(registry, "g_maxWarriors", ""),
+               "a match holds four warriors at first and as many as there are seats at most");
     int gibs = -1;
     Test_Check(Sys_CvarInt(registry, "g_gibs", &gibs) == MOTECH_OK && gibs == 3 && takes(registry, "g_gibs", "0") &&
                    takes(registry, "g_gibs", "1") && takes(registry, "g_gibs", "2") && takes(registry, "g_gibs", "3") &&

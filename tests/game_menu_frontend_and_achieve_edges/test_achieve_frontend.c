@@ -379,8 +379,7 @@ static void check_match_actions(void) {
         int owner;
         int (*handle)(int owner, const MwuiAction *action);
     } pages[] = {{MATCH_SCREEN_MULTIPLAYER, G_MenuMatchAction},
-                 {HEADCOUNT_SCREEN_TOTAL, G_MenuPlayerFlowAction},
-                 {HEADCOUNT_SCREEN_SPLIT, G_MenuPlayerFlowAction}};
+                 {HEADCOUNT_SCREEN, G_MenuPlayerFlowAction}};
     static const int ids[] = {INT_MIN, -1, 0, MATCH_ROW_MODE + 1, INT_MAX};
 
     reset();

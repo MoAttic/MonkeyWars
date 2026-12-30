@@ -186,11 +186,16 @@ static void create_match_options_back(void)
 
 static void create_match_arena_back(void)
 {
+    MoTechEngine *engine = motech_engine_create(nullptr);
+    Test_Check(engine && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "the options hold the most warriors");
+    Sys_EngineBind(engine);
     reset();
     (void)UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
     (void)G_MenuMatchAction(MATCH_SCREEN_SCENARIO, &back);
-    Test_Check(s_setup_releases == 1 && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN_SPLIT,
+    Test_Check(s_setup_releases == 1 && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN,
                "back releases a lone Arena Select and opens the humans and bots");
+    Sys_EngineBind(nullptr);
+    motech_engine_destroy(engine);
 }
 
 static void create_match_notice_back(void)

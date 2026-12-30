@@ -1,15 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Leads through the three screens that choose the players of Quickmatch, Create Match and the Trials. See PLAYER_FLOW.H.
+ * @module Leads through the two screens that choose the players of Quickmatch, Create Match and the Trials. See PLAYER_FLOW.H.
  */
 #include "PORT/PLAYER_FLOW.H"
 
 #include "../MATCH/MATCH_INTERNAL.h"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
 #include "motech/status.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
 extern void Frontend_StartQuickmatchPlayers(int humans, int bots);
@@ -17,12 +19,21 @@ extern void Frontend_StartQuickmatchPlayers(int humans, int bots);
 /** The play mode of a match. Every other one that chooses players is a Trial. */
 static constexpr int FLOW_PLAY_MODE_MATCH = 0;
 
+/** What an action on the screen that asks who plays wants. */
+typedef enum Wish {
+    WISH_NOTHING = 0, /* the cursor moved */
+    WISH_TURN,        /* one warrior more or less in the row in force */
+    WISH_ON,          /* the row or CONTINUE is pressed */
+    WISH_BACK,        /* the back button or GO BACK */
+    WISH_UNKNOWN      /* a press on a row the screen does not have now */
+} Wish;
+
 /** What the players are chosen for, and the controller whose pak a Trial for one player reads. */
 static PlayerFlowMode s_mode = PLAYER_FLOW_MATCH;
 static int s_slot;
 
 /**
- * Finds the mode of the play mode in force. Quickmatch has no page after Screen 2, so nothing leads back to it.
+ * Finds the mode of the play mode in force. Quickmatch has no page after the count, so nothing leads back to it.
  * @return PLAYER_FLOW_MATCH or PLAYER_FLOW_TRIAL.
  */
 static PlayerFlowMode mode_in_force(void) {
@@ -30,7 +41,7 @@ static PlayerFlowMode mode_in_force(void) {
 }
 
 /**
- * Hands the two screens the limits of a mode and the count its last match had.
+ * Hands the screen the limits of a mode and the count its last match had.
  * @param mode The mode.
  * @return MOTECH_OK or the refusal of the list of the Trials.
  */
@@ -40,57 +51,44 @@ static int choose_for(PlayerFlowMode mode) {
     if (mode == PLAYER_FLOW_TRIAL) {
         return G_TrialsSeats(choice);
     }
-    const Headcount last = Match_StateGet()->count;
-    choice->limits = Headcount_MatchLimits();
-    choice->count = Headcount_Split(&choice->limits, last.humans + last.bots, last.humans);
+    choice->limits = Headcount_MatchLimits(G_OptionInt(HEADCOUNT_MOST_CVAR));
+    choice->count = Headcount_Keep(&choice->limits, Match_StateGet()->count);
     return MOTECH_OK;
 }
 
 /**
- * Puts one page in the place of another. A page that lies under the closed one is not opened twice.
- * @param from The owner to close.
- * @param to The owner to stand on.
- * @return MOTECH_OK or the first failing status.
- */
-static int go(int from, int to) {
-    const int closed = UI_ScreenClose(from);
-    if (closed != MOTECH_OK || UI_ScreenTop(UI_LAYER_MENU) == to) {
-        return closed;
-    }
-    return UI_ScreenOpen(to);
-}
-
-/**
- * Tells whether an action leaves a page: the back button or a press on BACK.
- * @param action The solved action.
- * @return True when it does.
- */
-static bool goes_back(const MwuiAction *action) {
-    const bool pressed = action->kind == MWUI_ACT_ACTIVATE && action->id == HEADCOUNT_ID_BACK;
-    return pressed || action->kind == MWUI_ACT_BACK;
-}
-
-/**
- * Opens Screen 1 for a mode, on the count its last match had.
+ * Opens the screen that asks who plays for a mode, on one human.
  * @param mode The mode.
  * @return MOTECH_OK or the refusal of the count or the page.
  */
 int G_PlayerFlowOpen(PlayerFlowMode mode) {
     const int chosen = choose_for(mode);
-    return chosen != MOTECH_OK ? chosen : UI_ScreenOpen(HEADCOUNT_SCREEN_TOTAL);
+    if (chosen != MOTECH_OK) {
+        return chosen;
+    }
+    Headcount_Start(Headcount_Choice());
+    return UI_ScreenOpen(HEADCOUNT_SCREEN);
 }
 
 /**
- * Opens Screen 2 again for the play mode of the game settings.
+ * Opens that screen for the play mode of the game settings with the count chosen last on it, on the step that chose it.
  * @return MOTECH_OK or the refusal of the count or the page.
  */
-int G_PlayerFlowSplit(void) {
+int G_PlayerFlowReturn(void) {
     const int chosen = choose_for(mode_in_force());
-    return chosen != MOTECH_OK ? chosen : UI_ScreenOpen(HEADCOUNT_SCREEN_SPLIT);
+    if (chosen != MOTECH_OK) {
+        return chosen;
+    }
+    HeadcountChoice *choice = Headcount_Choice();
+    choice->step = HEADCOUNT_STEP_BOTS;
+    if (choice->count.bots == 0 && !Headcount_Turns(choice, 1)) {
+        choice->step = HEADCOUNT_STEP_HUMANS; /* the humans filled the match, so no bot was asked for */
+    }
+    return UI_ScreenOpen(HEADCOUNT_SCREEN);
 }
 
 /**
- * Opens Player Select, Screen 3, for the play mode of the game settings.
+ * Opens Player Select for the play mode of the game settings.
  * @return MOTECH_OK or the refusal of the page.
  */
 int G_PlayerFlowProfiles(void) {
@@ -100,11 +98,11 @@ int G_PlayerFlowProfiles(void) {
 }
 
 /**
- * Opens the page before Player Select again: the map page of Create Match, or Screen 2 of a Trial.
+ * Opens the page before Player Select again: the map page of Create Match, or the humans and bots of a Trial.
  * @return MOTECH_OK or the refusal of the page.
  */
 int G_PlayerFlowBeforeProfiles(void) {
-    return mode_in_force() == PLAYER_FLOW_MATCH ? UI_ScreenOpen(MATCH_SCREEN_SCENARIO) : G_PlayerFlowSplit();
+    return mode_in_force() == PLAYER_FLOW_MATCH ? UI_ScreenOpen(MATCH_SCREEN_SCENARIO) : G_PlayerFlowReturn();
 }
 
 /**
@@ -116,38 +114,12 @@ int G_PlayerFlowFighters(void) {
 }
 
 /**
- * Handles an action of Screen 1. A number leads to Screen 2 with as many humans as before, and back leads to the page that asked.
- * @param action The solved action.
- * @return MOTECH_OK or a negative MoTechStatus.
- */
-static int act_total(const MwuiAction *action) {
-    HeadcountChoice *choice = Headcount_Choice();
-    if (goes_back(action)) {
-        return go(HEADCOUNT_SCREEN_TOTAL, s_mode == PLAYER_FLOW_TRIAL ? (int)TRIALS_OWNER_SUBMENU : (int)MATCH_SCREEN_MULTIPLAYER);
-    }
-    if (action->kind == MWUI_ACT_FOCUS) {
-        /* A long list turns with the cursor. */
-        const bool turns = choice->limits.max_total - choice->limits.min_total >= HEADCOUNT_ROWS_SHOWN;
-        return turns ? UI_ScreenRefresh(HEADCOUNT_SCREEN_TOTAL) : MOTECH_OK;
-    }
-    if (action->kind != MWUI_ACT_ACTIVATE) {
-        return MOTECH_OK;
-    }
-    const int total = Headcount_Chosen(&choice->limits, action);
-    if (total < 0) {
-        return MOTECH_ERR_NOT_FOUND;
-    }
-    choice->count = Headcount_Split(&choice->limits, total, choice->count.humans);
-    return go(HEADCOUNT_SCREEN_TOTAL, HEADCOUNT_SCREEN_SPLIT);
-}
-
-/**
- * Leaves Screen 2 for the page that follows. Screen 2 opens again when that one refuses.
+ * Puts the page that follows the count in place of the screen, which opens again when that page refuses.
  * @param open Opens the page.
  * @return MOTECH_OK or the first failing status.
  */
-static int leave_split(int (*open)(void)) {
-    const int closed = UI_ScreenClose(HEADCOUNT_SCREEN_SPLIT);
+static int follow_with(int (*open)(void)) {
+    const int closed = UI_ScreenClose(HEADCOUNT_SCREEN);
     if (closed != MOTECH_OK) {
         return closed;
     }
@@ -155,7 +127,7 @@ static int leave_split(int (*open)(void)) {
     if (opened == MOTECH_OK) {
         return MOTECH_OK;
     }
-    const int restored = UI_ScreenOpen(HEADCOUNT_SCREEN_SPLIT);
+    const int restored = UI_ScreenOpen(HEADCOUNT_SCREEN);
     return restored != MOTECH_OK ? restored : opened;
 }
 
@@ -179,16 +151,16 @@ static int begin_match(void) {
 }
 
 /**
- * Takes a press on CONTINUE.
+ * Starts what the players were chosen for.
  * @param seat The seat of the player who pressed.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-static int go_on(int seat) {
+static int begin(int seat) {
     if (s_mode == PLAYER_FLOW_QUICKMATCH) {
-        return leave_split(start_quickmatch);
+        return follow_with(start_quickmatch);
     }
     if (s_mode == PLAYER_FLOW_MATCH) {
-        return leave_split(begin_match);
+        return follow_with(begin_match);
     }
     bool ready = false;
     const int prepared = G_TrialsPrepare(Headcount_Choice()->count, &ready);
@@ -196,47 +168,88 @@ static int go_on(int seat) {
         return prepared;
     }
     s_slot = seat;
-    return leave_split(G_PlayerFlowProfiles);
+    return follow_with(G_PlayerFlowProfiles);
 }
 
 /**
- * Handles an action of Screen 2: HUMANS and BOTS turn, CONTINUE leads on and back leads to Screen 1.
- * @param action The solved action.
+ * Takes an accept: the humans lead to the bots on the same screen, which light up with the static of steel that has landed, and the
+ * bots lead on. Humans that fill the match lead on at once.
+ * @param seat The seat of the player who pressed.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-static int act_split(const MwuiAction *action) {
+static int accept(int seat) {
     HeadcountChoice *choice = Headcount_Choice();
-    if (goes_back(action)) {
-        return go(HEADCOUNT_SCREEN_SPLIT, HEADCOUNT_SCREEN_TOTAL);
+    if (choice->step == HEADCOUNT_STEP_HUMANS && Headcount_AcceptHumans(choice)) {
+        UI_SceneCrackle(UI_LAYER_MENU);
+        return UI_ScreenRefresh(HEADCOUNT_SCREEN);
     }
-    if (Headcount_Act(&choice->limits, &choice->count, action)) {
-        return UI_ScreenRefresh(HEADCOUNT_SCREEN_SPLIT);
-    }
-    if (action->kind != MWUI_ACT_ACTIVATE) {
-        return MOTECH_OK;
-    }
-    if (action->id != HEADCOUNT_ID_CONTINUE) {
-        return MOTECH_ERR_NOT_FOUND;
-    }
-    return Headcount_Seated(choice->count) ? go_on(action->seat) : MOTECH_OK; /* the row is dim */
+    return begin(seat);
 }
 
 /**
- * Handles the actions of Screen 1 and Screen 2.
- * @param owner HEADCOUNT_SCREEN_TOTAL or HEADCOUNT_SCREEN_SPLIT.
+ * Undoes one step: the bots fold away with the tick of a row, and from the humans the page that asked comes back. A page that lies
+ * under the closed screen is not opened twice.
+ * @return MOTECH_OK or the first failing status.
+ */
+static int undo(void) {
+    HeadcountChoice *choice = Headcount_Choice();
+    if (choice->step == HEADCOUNT_STEP_BOTS) {
+        Headcount_FoldBots(choice);
+        UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_MOVE_SOUND);
+        return UI_ScreenRefresh(HEADCOUNT_SCREEN);
+    }
+    const int asked = s_mode == PLAYER_FLOW_TRIAL ? (int)TRIALS_OWNER_SUBMENU : (int)MATCH_SCREEN_MULTIPLAYER;
+    const int closed = UI_ScreenClose(HEADCOUNT_SCREEN);
+    if (closed != MOTECH_OK || UI_ScreenTop(UI_LAYER_MENU) == asked) {
+        return closed;
+    }
+    return UI_ScreenOpen(asked);
+}
+
+/**
+ * Reads what an action wants of the screen as it stands. A turn is applied by this.
+ * @param choice The choice.
  * @param action The solved action.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for no action, or MOTECH_ERR_NOT_FOUND for another owner or a row neither page has.
+ * @return The wish.
+ */
+static Wish wish_of(HeadcountChoice *choice, const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_BACK) {
+        return WISH_BACK;
+    }
+    if (action->kind != MWUI_ACT_ACTIVATE) {
+        return Headcount_Act(choice, action) ? WISH_TURN : WISH_NOTHING;
+    }
+    if (action->id == HEADCOUNT_ID_BACK) {
+        return WISH_BACK;
+    }
+    const int row = choice->step == HEADCOUNT_STEP_BOTS ? HEADCOUNT_ID_BOTS : HEADCOUNT_ID_HUMANS;
+    return action->id == HEADCOUNT_ID_CONTINUE || action->id == row ? WISH_ON : WISH_UNKNOWN;
+}
+
+/**
+ * Handles the actions of the screen that asks who plays.
+ * @param owner HEADCOUNT_SCREEN.
+ * @param action The solved action.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no action, or MOTECH_ERR_NOT_FOUND for another owner or a row the screen does not have.
  */
 int G_MenuPlayerFlowAction(int owner, const MwuiAction *action) {
     if (!action) {
         return MOTECH_ERR_INVALID;
     }
-    switch (owner) {
-    case HEADCOUNT_SCREEN_TOTAL:
-        return act_total(action);
-    case HEADCOUNT_SCREEN_SPLIT:
-        return act_split(action);
-    default:
+    if (owner != HEADCOUNT_SCREEN) {
         return MOTECH_ERR_NOT_FOUND;
     }
+    switch (wish_of(Headcount_Choice(), action)) {
+    case WISH_TURN:
+        return UI_ScreenRefresh(HEADCOUNT_SCREEN);
+    case WISH_ON:
+        return accept(action->seat);
+    case WISH_BACK:
+        return undo();
+    case WISH_UNKNOWN:
+        return MOTECH_ERR_NOT_FOUND;
+    case WISH_NOTHING:
+        break;
+    }
+    return MOTECH_OK;
 }

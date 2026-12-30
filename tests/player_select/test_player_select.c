@@ -310,7 +310,7 @@ static void open_page(int mode, int players, int slot)
 /** Opens the page before again, here the humans and bots for a match and a Trial alike. */
 int G_PlayerFlowBeforeProfiles(void)
 {
-    return UI_ScreenOpen(HEADCOUNT_SCREEN_SPLIT);
+    return UI_ScreenOpen(HEADCOUNT_SCREEN);
 }
 
 /** Builds the page of the humans and bots, which is empty here. */
@@ -387,9 +387,9 @@ static void run_goes_on_with_anyone(void)
     open_page(PLAY_MODE_TRIALS_GRAPH, 1, 0);
     TEST_CHECK(press(0, PLAYER_ROW_GUEST) == MOTECH_OK && !is_up() && runs == 1 && g_localPlayerProfiles[0].player == -1);
     open_page(PLAY_MODE_TRIALS_GRAPH, 1, 0);
-    TEST_CHECK(back(0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN_SPLIT && runs == 0);
+    TEST_CHECK(back(0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN && runs == 0);
     open_page(0, 2, 0);
-    TEST_CHECK(back(1) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN_SPLIT && selections == 0);
+    TEST_CHECK(back(1) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN && selections == 0);
 }
 
 /** One player has the large square: the players of the pak, one more row to make one, and BACK. */
@@ -450,9 +450,9 @@ static void trial_asks_for_a_new_game(void)
     TEST_CHECK(press(0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_NEW_GAME && selections == 0);
 
     open_page(1, 1, 0);
-    TEST_CHECK(back(0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN_SPLIT && selections == 0);
+    TEST_CHECK(back(0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN && selections == 0);
     open_page(1, 1, 0);
-    TEST_CHECK(press(0, PLAYER_ROW_BACK) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN_SPLIT);
+    TEST_CHECK(press(0, PLAYER_ROW_BACK) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN);
     TEST_CHECK(G_MenuOpenPlayerSelect(0, 0) == MOTECH_ERR_INVALID && G_MenuOpenPlayerSelect(1, IN_PAK_SLOTS) == MOTECH_ERR_INVALID);
     TEST_CHECK(PlayerSelect_Begin(PLAYER_SELECT_MOST + 1, 0) == MOTECH_ERR_INVALID);
 }
@@ -782,7 +782,7 @@ static void page_folds_open_and_shut(void)
     int closing = 0;
     for (; !UI_SceneSettled(UI_LAYER_MENU) && closing < 1000; ++closing)
         TEST_CHECK(UI_ScreenStep(MENU_STEP, silent) == MOTECH_OK);
-    TEST_CHECK(closing > 1 && closing < 1000 && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN_SPLIT);
+    TEST_CHECK(closing > 1 && closing < 1000 && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN);
 }
 
 /** A broken state builds no page. */
@@ -940,7 +940,7 @@ int main(void)
     build_card();
     build_container();
     UI_ScreensPak();
-    TEST_CHECK(UI_ScreenRegister(&(UI_ScreenDef){.owner = HEADCOUNT_SCREEN_SPLIT, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
+    TEST_CHECK(UI_ScreenRegister(&(UI_ScreenDef){.owner = HEADCOUNT_SCREEN, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
                                                  .name = "Players and bots", .type = &UI_SCREEN_MENU, .build = humans_and_bots,
                                                  .text = no_words}) == MOTECH_OK);
     dexdrive_is_byte_exact();

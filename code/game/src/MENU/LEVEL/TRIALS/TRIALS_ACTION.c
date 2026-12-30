@@ -252,7 +252,7 @@ static int trials_catalog(int owner, const MwuiAction *action) {
 static Headcount trials_count(const TrialsCampaign *campaign) {
     const HeadcountLimits limits = Headcount_TrialLimits(campaign->seats);
     const Headcount count = UI_SelectStateGet()->trial.count;
-    return Headcount_Fits(&limits, count) ? count : Headcount_Split(&limits, 1, 1);
+    return Headcount_Fits(&limits, count) ? count : (Headcount){.humans = 1};
 }
 
 int G_TrialsPrepare(Headcount count, bool *ready) {

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Who plays a match: every turn of every count a mode allows keeps the fighters as many as they are, and the two screens that ask
-# for them show their rows. The unit is pure, so no game unit and no renderer is linked.
+# Who plays a match: every turn of every count a mode allows stays inside its limits, and the screen that asks shows each count. The
+# unit is pure, so no game unit and no renderer is linked.
 add_executable(test_headcount test_headcount.c
     "${PROJECT_SOURCE_DIR}/code/ui/screens/headcount.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/headcount_page.c"

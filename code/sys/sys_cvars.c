@@ -13,6 +13,7 @@
 #include "motech/session.h"
 #include "motech/status.h"
 #include "net/net_match.h"
+#include "qcommon/com_seat.h"
 
 static_assert(SYS_NET_NAME_MAX < MOTECH_SESSION_NAME_BYTES, "a session carries every accepted player name");
 static_assert(SYS_NET_PEERS_MAX == NET_PEERS_MAX, "a match holds every accepted peer limit");
@@ -183,6 +184,8 @@ static const SysCvarRow table[] = {
     /* The amount of blood: 0 off, 1 original, 2 high, where a shot into a fighter also marks the level around it. */
     RANGE("g_blood", "1", 0, 2),
     RANGE("g_twoPlayerLayout", "0", 0, 1),
+    /* The most warriors of Quickmatch and Create Match, humans and bots together (ui/screens/headcount.h). */
+    RANGE("g_maxWarriors", "4", 2, COM_SEAT_MAX),
     /* The bot chosen for Player 2 of a Trial is shown in a split screen beside the human. */
     TOGGLE("g_trialBotSplit", "1"),
     {SYS_CVAR_CONTROLLER_PAK, "default", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},

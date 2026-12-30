@@ -133,7 +133,7 @@ int G_MenuOpenCharacterSelect(void) {
 /* The one opener of the screens that choose the players. */
 int G_PlayerFlowOpen(PlayerFlowMode mode) {
     assert(mode == PLAYER_FLOW_TRIAL);
-    return UI_ScreenOpen(HEADCOUNT_SCREEN_TOTAL);
+    return UI_ScreenOpen(HEADCOUNT_SCREEN);
 }
 
 /* The recording screen registry. */
@@ -383,7 +383,7 @@ static void choose_place(int place) {
 static bool prepare(int place, int humans, int bots) {
     bool ready = false;
     choose_place(place);
-    assert(top() == HEADCOUNT_SCREEN_TOTAL && open_count == 1);
+    assert(top() == HEADCOUNT_SCREEN && open_count == 1);
     return G_TrialsPrepare((Headcount){humans, bots}, &ready) == MOTECH_OK && ready;
 }
 
@@ -408,7 +408,7 @@ static void choices(void) {
     /* The list leads to the players, who start the Trial. */
     HeadcountChoice choice;
     choose_place(ARENA);
-    check(top() == HEADCOUNT_SCREEN_TOTAL && open_count == 1, "a Trial asks how many play first");
+    check(top() == HEADCOUNT_SCREEN && open_count == 1, "a Trial asks how many play first");
     check(G_TrialsSeats(&choice) == MOTECH_OK && choice.limits.min_total == 1 && choice.limits.max_total == 2 &&
               choice.limits.min_humans == 1 && choice.count.humans == 1 && choice.count.bots == 0,
           "one or two with a human among them, and a count nobody chose stands for one player");
@@ -423,7 +423,7 @@ static void choices(void) {
     check(G_TrialsPrepare((Headcount){2, 0}, &ready) == MOTECH_OK && !ready && top() == TRIALS_OWNER_NOTICE && open_count == 2 &&
               g_gameSettings.controllerMode == 0 && strcmp(words(20021, "trials.notice.body"), "NO CONTROLLER") == 0,
           "two humans with one controller raise the notice");
-    check(act(20021, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == HEADCOUNT_SCREEN_TOTAL, "and back returns to the page under it");
+    check(act(20021, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == HEADCOUNT_SCREEN, "and back returns to the page under it");
     check(G_TrialsPrepare((Headcount){1, 1}, &ready) == MOTECH_OK && ready && g_gameSettings.controllerMode == 2,
           "a bot needs no controller");
     check(prepare(ARENA, 2, 0) && g_gameSettings.controllerMode == 2 && trial->count.humans == 2, "two humans play with two");

@@ -4,9 +4,13 @@
  * @brief The engine the option reads go through: no engine runs and every option the character page reads is off. One pack
  * brings an arena while a test asks for it.
  */
+#include <string.h>
+
 #include "assets/pack_additive.h"
 #include "assets/pack_pk3.h"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
+#include "ui/screens/headcount.h"
 
 extern bool g_seam_pack;
 bool g_seam_pack; /* true while the pack is there */
@@ -81,15 +85,24 @@ void *motech_engine_cvars(void *engine) {
 /**
  * Reads an option.
  * @param registry Ignored.
- * @param name Ignored.
- * @param value Receives 0.
+ * @param name The option.
+ * @param value Receives a warrior for every seat for the most warriors, and 0 for any other option.
  * @return MOTECH_OK.
  */
 int Sys_CvarInt(const void *registry, const char *name, int *value) {
     (void)registry;
-    (void)name;
-    *value = 0;
+    *value = strcmp(name, HEADCOUNT_MOST_CVAR) == 0 ? COM_SEAT_MAX : 0;
     return MOTECH_OK;
+}
+
+void UI_SceneCrackle(int layer);
+
+/**
+ * Starts the static of a page, which no menu draws here.
+ * @param layer Ignored.
+ */
+void UI_SceneCrackle(int layer) {
+    (void)layer;
 }
 
 int motech_engine_reset_rng(void *engine);

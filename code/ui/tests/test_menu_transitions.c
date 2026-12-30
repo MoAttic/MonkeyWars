@@ -219,15 +219,15 @@ static void check_rumble_notice_change(void) {
     /* Quickmatch: the players and bots close back to the Multiplayer menu and the notice opens in the same tick. */
     s_notice = PAUSE_NOTICE_BOX;
     stand(MATCH_SCREEN_MULTIPLAYER);
-    Test_Check(UI_ScreenOpen(HEADCOUNT_SCREEN_SPLIT) == MOTECH_OK, "the player panel opens");
+    Test_Check(UI_ScreenOpen(HEADCOUNT_SCREEN) == MOTECH_OK, "the player panel opens");
     (void)run_change();
-    Test_Check(UI_ScreenClose(HEADCOUNT_SCREEN_SPLIT) == MOTECH_OK && UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK,
+    Test_Check(UI_ScreenClose(HEADCOUNT_SCREEN) == MOTECH_OK && UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK,
                "the players are chosen");
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START && UI_ScreenTop(UI_LAYER_NOTICE) == -1 &&
                    !UI_SceneSettled(UI_LAYER_MENU),
                "the notice is a change of the menu and waits for the panel to close");
     const Change quickmatch = run_change();
-    Test_Check(quickmatch.ticks >= STEPS_OUT + STEPS_BARE + STEPS_IN,
+    Test_Check(quickmatch.ticks >= STEPS_DOORS_OUT + STEPS_BARE + STEPS_IN,
                "the menu panel closes, holds and the Rumble Pak panel opens");
 
     /* Create Match: the notice stands in the console of the match options and takes the page's place in it. */
@@ -301,8 +301,8 @@ static int cue_count(const uint32_t *cues, int most) {
 /** The notice arrives as its frame does, and Back leaves it with the whoosh before the page beneath comes. */
 static void check_notice_entries(void) {
     static const Entry entries[] = {
-        {"Quickmatch player panel", MATCH_SCREEN_MULTIPLAYER, HEADCOUNT_SCREEN_SPLIT, true, PAUSE_NOTICE_BOX,
-         {3702, 3703}, {3715, 3703}},
+        {"Quickmatch player panel", MATCH_SCREEN_MULTIPLAYER, HEADCOUNT_SCREEN, true, PAUSE_NOTICE_BOX,
+         {3704, 3703}, {3715, 3703}},
         {"runner request on the Main Menu", -1, TITLE_OWNER_MAIN, false, PAUSE_NOTICE_BOX, {3702, 3703}, {3715, 3703}},
         {"empty menu layer", -1, -1, false, PAUSE_NOTICE_BOX, {3703}, {3715}},
         {"match results", -1, RESULTS_OWNER_RESULTS, false, PAUSE_NOTICE_BOX, {3702, 3703}, {3715, 3703}},
@@ -425,6 +425,18 @@ static void check_steel_lands(void) {
     Test_Check(s_heard.tick[1] == STEPS_DOORS_OUT - 1 && s_heard.tick[2] == s_heard.tick[1] + 4 &&
                    s_static.count == MWUI_FLICKER_LAND_DIPS - 1,
                "each slide, the thud and its static sound once and apart");
+}
+
+/** The bots of a match light up under its humans with the static of a landing, while the steel stands. */
+static void check_bots_crackle(void) {
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    stand_quiet(HEADCOUNT_SCREEN);
+    listen();
+    UI_SceneCrackle(UI_LAYER_MENU);
+    Test_Check(heard(nullptr, 0) && s_static.count == MWUI_FLICKER_LAND_DIPS, "each dip of the burst crackles and nothing else sounds");
+    listen();
+    Test_Check(heard(nullptr, 0) && s_static.count == 0 && UI_SceneSettled(UI_LAYER_MENU), "and the steel is silent after it");
 }
 
 /** The Options of a paused match in steel stand up in silence: no slide, no thud and no static, then or later. */
@@ -664,6 +676,7 @@ int main(void) {
     check_notice_start_whoosh();
     check_frame_table();
     check_steel_lands();
+    check_bots_crackle();
     check_quiet_steel();
     check_glass_folds();
     check_rows_sound_apart();

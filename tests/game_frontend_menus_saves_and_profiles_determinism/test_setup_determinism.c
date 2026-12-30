@@ -7,6 +7,7 @@
  * the model previews are stand ins.
  */
 #include <stdarg.h>
+#include <string.h>
 
 #include "../test_text.h"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
@@ -28,6 +29,7 @@
 #include "det.h"
 #include "motech/engine.h"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 #include "sys/sys_engine.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/match_ids.h"
@@ -190,7 +192,7 @@ int G_PauseOpenMatchStart(void) {
     return MOTECH_OK;
 }
 
-/* No engine runs, and every option the pages read is off. */
+/* No engine runs, a match may seat a warrior in every seat, and every other option the pages read is off. */
 MoTechEngine *Sys_Engine(void) {
     return nullptr;
 }
@@ -208,8 +210,7 @@ int motech_engine_reset_rng(MoTechEngine *engine) {
 int Sys_CvarInt(const void *registry, const char *name, int *value);
 int Sys_CvarInt(const void *registry, const char *name, int *value) {
     (void)registry;
-    (void)name;
-    *value = 0;
+    *value = strcmp(name, HEADCOUNT_MOST_CVAR) == 0 ? COM_SEAT_MAX : 0;
     return MOTECH_OK;
 }
 
@@ -219,7 +220,7 @@ static void act(int seat, MwuiActionKind kind, int id, int delta) {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     det_poison_stack(s_fill);
     const bool select = top == UI_SELECT_OWNER_CHARACTER || top == UI_SELECT_OWNER_EQUIPMENT;
-    const bool count = top == HEADCOUNT_SCREEN_TOTAL || top == HEADCOUNT_SCREEN_SPLIT;
+    const bool count = top == HEADCOUNT_SCREEN;
     int status = MOTECH_OK;
     if (select) {
         status = G_MenuSelectAction(top, &action);
@@ -305,10 +306,11 @@ static void scenario(const DetInput *input, Det *det) {
     (void)UI_ScreenOpen(TRIALS_NEXT_MAIN);
     (void)UI_ScreenOpen(MATCH_SCREEN_MULTIPLAYER);
     act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_VERSUS, 0);
-    act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_TOTAL + UI_SELECT_PLAYERS, 0);
-    for (int human = 0; human < players; human++) {
+    for (int human = 1; human < players; human++) {
         act(0, MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, 1);
     }
+    act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_HUMANS, 0);
+    act(0, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, players < UI_SELECT_PLAYERS ? 1 : -1); /* four fighters in all */
     act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_CONTINUE, 0);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK, "the humans and bots open the map page");
     act(0, MWUI_ACT_FOCUS, MATCH_ROW_ENTRY + 1 + input->seed, 0);

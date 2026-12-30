@@ -139,10 +139,10 @@ static void check_setup_rows(void) {
     }
 
     const MwuiAction action = {.kind = MWUI_ACT_ACTIVATE, .id = INT_MAX};
-    const int owners[] = {MATCH_SCREEN_MULTIPLAYER, HEADCOUNT_SCREEN_TOTAL, HEADCOUNT_SCREEN_SPLIT, INT_MIN,
+    const int owners[] = {MATCH_SCREEN_MULTIPLAYER, HEADCOUNT_SCREEN, INT_MIN,
                           INT_MAX};
     Test_Check(G_MenuMatchAction(MATCH_SCREEN_MULTIPLAYER, nullptr) == MOTECH_ERR_INVALID &&
-                   G_MenuPlayerFlowAction(HEADCOUNT_SCREEN_TOTAL, nullptr) == MOTECH_ERR_INVALID,
+                   G_MenuPlayerFlowAction(HEADCOUNT_SCREEN, nullptr) == MOTECH_ERR_INVALID,
                "a null action is refused");
     for (size_t i = 0; i < COUNT_OF(owners); i++) {
         Test_Check(G_MenuMatchAction(owners[i], &action) == MOTECH_ERR_NOT_FOUND &&

@@ -56,7 +56,7 @@ static int match_multiplayer(const MwuiAction *action) {
 static int match_scenario_back(void) {
     Setup_Release();
     const int closed = UI_ScreenClose(MATCH_SCREEN_SCENARIO);
-    return closed != MOTECH_OK ? closed : G_PlayerFlowSplit();
+    return closed != MOTECH_OK ? closed : G_PlayerFlowReturn();
 }
 
 /**

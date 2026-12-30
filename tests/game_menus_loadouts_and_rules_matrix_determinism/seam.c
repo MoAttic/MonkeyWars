@@ -12,7 +12,9 @@
 #include "../test_menu_steps.h"
 #include "../test_text.h"
 #include "harness.h"
+#include "qcommon/com_seat.h"
 #include "sys/sys_engine.h"
+#include "ui/screens/headcount.h"
 #include <math.h>
 
 
@@ -98,8 +100,7 @@ MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
 
 int Sys_CvarInt(const void *registry, const char *name, int *value) {
     (void)registry;
-    (void)name;
-    *value = 0;
+    *value = strcmp(name, HEADCOUNT_MOST_CVAR) == 0 ? COM_SEAT_MAX : 0;
     return MOTECH_OK;
 }
 

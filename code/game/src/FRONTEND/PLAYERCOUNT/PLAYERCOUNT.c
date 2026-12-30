@@ -76,8 +76,7 @@ static void clear_seats(void) {
 }
 
 int PlayerCount_Begin(Headcount count) {
-    const HeadcountLimits limits = Headcount_MatchLimits();
-    if (!Headcount_Fits(&limits, count) || count.humans > UI_SELECT_PLAYERS) {
+    if (!Headcount_Fits(&Headcount_Choice()->limits, count) || count.humans > UI_SELECT_PLAYERS) {
         return MOTECH_ERR_INVALID;
     }
     Match_StateGet()->count = count;

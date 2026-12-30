@@ -23,7 +23,7 @@
 static const int k_picking[] = {
     PAUSE_SCREEN_ROOT,        PAUSE_SCREEN_MATCH, PAUSE_SCREEN_RULES,
     PAUSE_SCREEN_START,       PAUSE_SCREEN_QUIT,      PAUSE_SCREEN_SKIP,
-    MATCH_SCREEN_MULTIPLAYER, HEADCOUNT_SCREEN_TOTAL, HEADCOUNT_SCREEN_SPLIT};
+    MATCH_SCREEN_MULTIPLAYER, HEADCOUNT_SCREEN};
 /* The screens that build from the row the cursor is on, besides the options pages. */
 static const int k_keeping[] = {
     MATCH_SCREEN_SCENARIO, MATCH_SCREEN_OPTIONS,  PLAYERS_SCREEN_HUB,     PLAYERS_SCREEN_BINDINGS,

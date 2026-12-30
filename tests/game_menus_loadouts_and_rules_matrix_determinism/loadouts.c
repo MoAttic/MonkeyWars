@@ -77,12 +77,12 @@ static void check_weapon_sets(void) {
 /** Opens the character page of Create Match and reads which roster rows are open. */
 static void read_roster(bool open[UI_SELECT_ROSTER]) {
     static UI_SelectState shown;
-    const MwuiAction two = {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_TOTAL + 2};
+    const MwuiAction one = {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_HUMANS};
     const MwuiAction go_on = {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_CONTINUE};
     Match_StateGet()->count = (Headcount){1, 1};
     Test_Check(G_PlayerFlowOpen(PLAYER_FLOW_MATCH) == MOTECH_OK &&
-                   G_MenuPlayerFlowAction(HEADCOUNT_SCREEN_TOTAL, &two) == MOTECH_OK &&
-                   G_MenuPlayerFlowAction(HEADCOUNT_SCREEN_SPLIT, &go_on) == MOTECH_OK &&
+                   G_MenuPlayerFlowAction(HEADCOUNT_SCREEN, &one) == MOTECH_OK &&
+                   G_MenuPlayerFlowAction(HEADCOUNT_SCREEN, &go_on) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK,
                "Create Match lets the player pick a map");
     Test_Check(UI_ScreenClose(MATCH_SCREEN_SCENARIO) == MOTECH_OK &&

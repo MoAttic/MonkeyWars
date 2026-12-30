@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The screens that choose the players of a match, one way for Quickmatch, Create Match and the Trials: how many players
- * (ui/screens/headcount.h), players and bots, and Player Select, which Quickmatch leaves out. Create Match has the map page between the
- * players and bots and Player Select, so character select knows whether the match plays in teams. Each page takes the place of the one
- * before and back opens that one again.
+ * @module The screens that choose the players of a match, one way for Quickmatch, Create Match and the Trials: the one that asks
+ * for the humans and then for the bots under them (ui/screens/headcount.h), and Player Select, which Quickmatch leaves out. Create
+ * Match has the map page between the two, so character select knows whether the match plays in teams. Each page takes the place of the
+ * one before and back opens that one again.
  */
 #ifndef PORT_PLAYER_FLOW_H
 #define PORT_PLAYER_FLOW_H
@@ -21,26 +21,27 @@ extern "C" {
 typedef enum PlayerFlowMode { PLAYER_FLOW_QUICKMATCH, PLAYER_FLOW_MATCH, PLAYER_FLOW_TRIAL } PlayerFlowMode;
 
 /**
- * Opens Screen 1 for a mode, on the count its last match had.
+ * Opens the screen that asks who plays for a mode, on one human.
  * @param mode The mode.
  * @return MOTECH_OK or the refusal of the count or the page.
  */
 int G_PlayerFlowOpen(PlayerFlowMode mode);
 
 /**
- * Opens Screen 2 again for the play mode of the game settings, from the page it led to, which has closed.
+ * Opens that screen for the play mode of the game settings with the count chosen last on it, on the step that chose it. The page it
+ * led to leads back this way once it has closed.
  * @return MOTECH_OK or the refusal of the count or the page.
  */
-int G_PlayerFlowSplit(void);
+int G_PlayerFlowReturn(void);
 
 /**
- * Opens Player Select, Screen 3, again for the play mode of the game settings, from the page it led to, which has closed.
+ * Opens Player Select again for the play mode of the game settings, from the page it led to, which has closed.
  * @return MOTECH_OK or the refusal of the page.
  */
 int G_PlayerFlowProfiles(void);
 
 /**
- * Opens the page before Player Select again: the map page of Create Match, or Screen 2 of a Trial.
+ * Opens the page before Player Select again: the map page of Create Match, or the humans and bots of a Trial.
  * @return MOTECH_OK or the refusal of the page.
  */
 int G_PlayerFlowBeforeProfiles(void);
@@ -52,10 +53,10 @@ int G_PlayerFlowBeforeProfiles(void);
 int G_PlayerFlowFighters(void);
 
 /**
- * Handles the actions of Screen 1 and Screen 2.
- * @param owner HEADCOUNT_SCREEN_TOTAL or HEADCOUNT_SCREEN_SPLIT.
+ * Handles the actions of the screen that asks who plays.
+ * @param owner HEADCOUNT_SCREEN.
  * @param action The solved action.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for no action, or MOTECH_ERR_NOT_FOUND for another owner or a row neither page has.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no action, or MOTECH_ERR_NOT_FOUND for another owner or a row the screen does not have.
  */
 int G_MenuPlayerFlowAction(int owner, const MwuiAction *action);
 

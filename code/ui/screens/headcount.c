@@ -6,21 +6,22 @@
 #include "ui/screens/headcount.h"
 
 #include "input/in_players.h"
-#include "qcommon/com_seat.h"
 
-/** The limits of a match: 0 to 8 humans, up to 16 bots and 2 to 16 fighters together. */
-#define MATCH_LIMITS                                                                                                    \
-    {.max_humans = HEADCOUNT_LOCAL_MAX, .max_bots = COM_SEAT_MAX, .min_total = 2, .max_total = COM_SEAT_MAX}
+/** The limits of a match of so many warriors at most. */
+#define MATCH_LIMITS(most)                                                                                              \
+    {.max_humans = (most) < IN_PLAYERS ? (most) : IN_PLAYERS, .max_bots = (most), .min_total = 2, .max_total = (most)}
 
-/** One human against three bots, as the cartridge seats a match, until the game opens Screen 1 for a mode. */
-static HeadcountChoice s_choice = {.limits = MATCH_LIMITS, .count = {.humans = 1, .bots = 3}};
+/** One human against three bots, as the cartridge seats a match, until the game opens the screen for a mode. */
+static HeadcountChoice s_choice = {.limits = MATCH_LIMITS(HEADCOUNT_MOST_DEFAULT), .count = {.humans = 1, .bots = 3},
+                                   .step = HEADCOUNT_STEP_BOTS};
 
 /**
- * The limits of Quickmatch and Create Match: 2 to 16 fighters, and a match of bots alone is one.
+ * The limits of Quickmatch and Create Match: two warriors at least, no more humans than pads, and a match of bots alone is one.
+ * @param most The most warriors, 2 or more.
  * @return The limits.
  */
-HeadcountLimits Headcount_MatchLimits(void) {
-    return (HeadcountLimits)MATCH_LIMITS;
+HeadcountLimits Headcount_MatchLimits(int most) {
+    return (HeadcountLimits)MATCH_LIMITS(most);
 }
 
 /**
@@ -33,7 +34,7 @@ HeadcountLimits Headcount_TrialLimits(int seats) {
 }
 
 /**
- * Gives what the two screens show.
+ * Gives what the screen shows.
  * @return Process wide state, never null.
  */
 HeadcountChoice *Headcount_Choice(void) {
@@ -55,35 +56,36 @@ static int clamped(int value, int low, int high) {
 }
 
 /**
- * Tells whether a value is inside a range.
- * @param value The value.
- * @param low The least.
- * @param high The most.
- * @return True when it is.
+ * Finds the fewest bots some humans need.
+ * @param limits The limits.
+ * @param humans The humans.
+ * @return The bots.
  */
-static bool within(int value, int low, int high) {
-    return value >= low && value <= high;
+static int fewest_bots(const HeadcountLimits *limits, int humans) {
+    const int needed = limits->min_total - humans;
+    return needed > 0 ? needed : 0;
 }
 
 /**
- * Finds the fewest humans a number of fighters has: the bots fill no more than their own places.
+ * Finds the most bots there is room for beside some humans.
  * @param limits The limits.
- * @param total The fighters.
- * @return The humans.
+ * @param humans The humans.
+ * @return The bots.
  */
-static int fewest_humans(const HeadcountLimits *limits, int total) {
-    const int left = total - limits->max_bots;
-    return left > limits->min_humans ? left : limits->min_humans;
+static int most_bots(const HeadcountLimits *limits, int humans) {
+    const int room = limits->max_total - humans;
+    return room < limits->max_bots ? room : limits->max_bots;
 }
 
 /**
- * Finds the most humans a number of fighters has.
+ * Brings a count inside limits that may have changed since it was chosen.
  * @param limits The limits.
- * @param total The fighters.
- * @return The humans.
+ * @param count The count.
+ * @return The nearest count inside them.
  */
-static int most_humans(const HeadcountLimits *limits, int total) {
-    return total < limits->max_humans ? total : limits->max_humans;
+Headcount Headcount_Keep(const HeadcountLimits *limits, Headcount count) {
+    const int humans = clamped(count.humans, limits->min_humans, limits->max_humans);
+    return (Headcount){.humans = humans, .bots = clamped(count.bots, fewest_bots(limits, humans), most_bots(limits, humans))};
 }
 
 /**
@@ -93,96 +95,72 @@ static int most_humans(const HeadcountLimits *limits, int total) {
  * @return True when it is.
  */
 bool Headcount_Fits(const HeadcountLimits *limits, Headcount count) {
-    const bool rows = within(count.humans, limits->min_humans, limits->max_humans) && within(count.bots, 0, limits->max_bots);
-    return rows && within(count.humans + count.bots, limits->min_total, limits->max_total);
+    const Headcount kept = Headcount_Keep(limits, count);
+    return kept.humans == count.humans && kept.bots == count.bots;
 }
 
 /**
- * Shares a number of fighters out between humans and bots.
- * @param limits The limits.
- * @param total The fighters, brought inside the limits.
- * @param humans The humans wanted, brought inside what the total leaves.
- * @return The humans, with bots in every other place.
+ * Starts the screen over: one human and no bot yet.
+ * @param choice The choice, its limits set.
  */
-Headcount Headcount_Split(const HeadcountLimits *limits, int total, int humans) {
-    const int fighters = clamped(total, limits->min_total, limits->max_total);
-    const int seated = clamped(humans, fewest_humans(limits, fighters), most_humans(limits, fighters));
-    return (Headcount){.humans = seated, .bots = fighters - seated};
+void Headcount_Start(HeadcountChoice *choice) {
+    choice->count = (Headcount){.humans = 1};
+    choice->step = HEADCOUNT_STEP_HUMANS;
 }
 
 /**
- * Tells whether the rows of Screen 2 have more than one way to share a count out.
- * @param limits The limits.
- * @param count The count.
- * @return True when a row turns.
+ * Accepts the humans. The bots start at one, or at as many as the match needs.
+ * @param choice The choice, on the step of the humans. Its step is that of the bots after this unless there is no place for one.
+ * @return True when there is a bot to choose, false when the count stands as it is.
  */
-bool Headcount_Turns(const HeadcountLimits *limits, Headcount count) {
-    const int total = count.humans + count.bots;
-    return fewest_humans(limits, total) < most_humans(limits, total);
-}
-
-/**
- * Turns one row by one and the other the other way, so the fighters stay as many as they are.
- * @param limits The limits.
- * @param count The count, left alone by a turn that finds no room.
- * @param row The row.
- * @param delta Below zero turns down and above zero up, both held at the ends. Zero turns up and wraps, as an accept does.
- * @return True when the count changed.
- */
-bool Headcount_Turn(const HeadcountLimits *limits, Headcount *count, HeadcountRow row, int delta) {
-    const int total = count->humans + count->bots;
-    const int fewest = fewest_humans(limits, total), most = most_humans(limits, total);
-    const int up = row == HEADCOUNT_HUMANS ? 1 : -1; /* one more of the row, in humans */
-    const int turned = count->humans + (delta < 0 ? -up : up);
-    int humans = clamped(turned, fewest, most);
-    if (delta == 0 && humans != turned) {
-        humans = up > 0 ? fewest : most;
-    }
-    if (humans == count->humans) {
+bool Headcount_AcceptHumans(HeadcountChoice *choice) {
+    choice->count = Headcount_Keep(&choice->limits, (Headcount){.humans = choice->count.humans, .bots = 1});
+    if (choice->count.bots == 0) {
         return false;
     }
-    *count = (Headcount){.humans = humans, .bots = total - humans};
+    choice->step = HEADCOUNT_STEP_BOTS;
     return true;
 }
 
 /**
- * Tells whether every human of a count has a pad of its own in this build.
- * @param count The count.
- * @return True when the match may start.
+ * Goes back to the humans. The bots go, because another number of humans changes how many fit.
+ * @param choice The choice.
  */
-bool Headcount_Seated(Headcount count) {
-    return count.humans <= IN_PLAYERS;
+void Headcount_FoldBots(HeadcountChoice *choice) {
+    choice->count.bots = 0;
+    choice->step = HEADCOUNT_STEP_HUMANS;
 }
 
 /**
- * Applies an action of Screen 2 to a count.
- * @param limits The limits.
- * @param count The count.
- * @param action The solved action.
- * @return True for a turn of the HUMANS or the BOTS row, whether it found room or not.
+ * Tells whether a turn of the row in force finds room.
+ * @param choice The choice.
+ * @param delta Below zero to take a warrior away, above zero to add one.
+ * @return True when it does.
  */
-bool Headcount_Act(const HeadcountLimits *limits, Headcount *count, const MwuiAction *action) {
-    const bool turns = action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE;
-    const bool humans = action->id == HEADCOUNT_ID_HUMANS;
-    const bool row = humans || action->id == HEADCOUNT_ID_BOTS;
-    if (!turns || !row) {
+bool Headcount_Turns(const HeadcountChoice *choice, int delta) {
+    const HeadcountLimits *limits = &choice->limits;
+    const int humans = choice->count.humans;
+    const bool bots = choice->step == HEADCOUNT_STEP_BOTS;
+    const int value = bots ? choice->count.bots : humans;
+    if (delta < 0) {
+        return value > (bots ? fewest_bots(limits, humans) : limits->min_humans);
+    }
+    return delta > 0 && value < (bots ? most_bots(limits, humans) : limits->max_humans);
+}
+
+/**
+ * Applies a turn of the row in force, which takes one warrior away or adds one.
+ * @param choice The choice, left alone by a turn that finds no room.
+ * @param action The solved action.
+ * @return True for a turn of that row, whether it found room or not.
+ */
+bool Headcount_Act(HeadcountChoice *choice, const MwuiAction *action) {
+    const bool bots = choice->step == HEADCOUNT_STEP_BOTS;
+    if (action->kind != MWUI_ACT_ADJUST || action->id != (bots ? HEADCOUNT_ID_BOTS : HEADCOUNT_ID_HUMANS)) {
         return false;
     }
-    const int delta = action->kind == MWUI_ACT_ADJUST ? action->delta : 0;
-    (void)Headcount_Turn(limits, count, humans ? HEADCOUNT_HUMANS : HEADCOUNT_BOTS, delta);
-    return true;
-}
-
-/**
- * Reads the fighters a press on Screen 1 chose.
- * @param limits The limits.
- * @param action The solved action.
- * @return The fighters, or -1 for any other action or row.
- */
-int Headcount_Chosen(const HeadcountLimits *limits, const MwuiAction *action) {
-    if (action->kind != MWUI_ACT_ACTIVATE || action->id < HEADCOUNT_ID_TOTAL) {
-        return -1; /* an id under the rows is none of them, however far under */
+    if (Headcount_Turns(choice, action->delta)) {
+        *(bots ? &choice->count.bots : &choice->count.humans) += action->delta < 0 ? -1 : 1;
     }
-    const int total = action->id - HEADCOUNT_ID_TOTAL;
-    return within(total, limits->min_total, limits->max_total) ? total : -1;
+    return true;
 }

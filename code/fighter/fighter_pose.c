@@ -85,7 +85,7 @@ static int refuse(char *why, size_t capacity, const char *reason, int status) {
 }
 
 /* The way of the body in a clip that steps over the ground, 0 for any other clip. */
-static MoTechVec3 way_of(Pack_ClipId id) {
+static MoTechVec3 way_of(int id) {
     switch (id) {
     case PACK_CLIP_RUN:
         return motech_vec3(0.0f, 0.0f, 1.0f);
@@ -117,7 +117,7 @@ static MoTechVec3 joint_place(const Pack_Fighter *source, const Pack_Clip *clip,
  * goes back as fast as the body would go on. A foot is what an ankle carries. */
 static float ground_of(const Pack_Fighter *source, Pack_ClipId id, float seconds) {
     const Pack_Clip *clip = &source->clips[id];
-    const MoTechVec3 way = way_of(id);
+    const MoTechVec3 way = way_of((int)id);
     if (motech_vec3_length(way) == 0.0f) {
         return 0.0f;
     }

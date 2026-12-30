@@ -117,95 +117,6 @@ static void stride(FighterPose *pose) {
     CHECK(run > 0.0f && back < -0.2f); /* past the 0.0 of the first frame of the clip */
 }
 
-/* A walker of two feet over the fixture. A foot stands for ten of sixteen frames and goes back
- * evenly, then it comes forward through the air. The other foot is half a cycle behind. */
-enum { WALK_FRAMES = 16, WALK_STANDS = 10 };
-constexpr float WALK_RATE = 30.0f;
-
-typedef struct Walker {
-    FighterFixture fixture;
-    float keys[4][WALK_FRAMES * FIXTURE_JOINTS][7];
-} Walker;
-
-/* A clip whose standing feet go against the way at the pace, in metres a second. */
-static void walk(Walker *w, int slot, Pack_ClipId id, MoTechVec3 way, float pace) {
-    const MoTechVec3 hips = w->fixture.bind[FIXTURE_HIPS].position;
-    const float half = pace / WALK_RATE * (float)WALK_STANDS / 2.0f;
-    for (int k = 0; k < WALK_FRAMES; k++) {
-        float(*frame)[7] = &w->keys[slot][(size_t)k * FIXTURE_JOINTS];
-        memcpy(frame, w->fixture.keys[PACK_CLIP_IDLE_BREATH], FIXTURE_JOINTS * sizeof(*frame));
-        for (int side = 0; side < 2; side++) {
-            const int at = (k + side * WALK_FRAMES / 2) % WALK_FRAMES;
-            const float air = (float)(at - WALK_STANDS) / (float)(WALK_FRAMES - WALK_STANDS);
-            const float gone = at <= WALK_STANDS ? half - (float)at * pace / WALK_RATE
-                                                 : half * (2.0f * air - 1.0f);
-            const float lift = at <= WALK_STANDS ? 0.0f : 0.2f;
-            float *row = frame[side == 0 ? FIXTURE_LEG_LEFT : FIXTURE_LEG_RIGHT];
-            row[0] = way.x * gone;
-            row[1] = lift - hips.y;
-            row[2] = way.z * gone;
-        }
-    }
-    w->fixture.fighter.clips[id] = (Pack_Clip){WALK_FRAMES, WALK_RATE, true, w->keys[slot]};
-}
-
-/* The most that a standing foot slides, as a share of the speed of the body, over two seconds. */
-static float slide(FighterPose *pose, float along, float side) {
-    constexpr float STEP = 1.0f / 120.0f;
-    const FighterInput input = {.along = along, .side = side, .grounded = true};
-    float most = 0.0f;
-    int stood = 0;
-    FighterPose_Reset(pose);
-    for (int i = 0; i < 240; i++) {
-        CHECK(FighterPose_Step(pose, &input, STEP) == MOTECH_OK);
-        if ((float)i * STEP < 2.0f * BLEND) {
-            continue;
-        }
-        for (int leg = FIXTURE_LEG_LEFT; leg <= FIXTURE_LEG_RIGHT; leg++) {
-            const MoTechVec3 was = FighterPose_Before(pose)[leg].position;
-            const MoTechVec3 is = FighterPose_Joints(pose)[leg].position;
-            if (was.y < 0.0001f && is.y < 0.0001f) {
-                const float x = (is.x - was.x) / STEP + side, z = (is.z - was.z) / STEP + along;
-                most = fmaxf(most, hypotf(x, z) / hypotf(along, side));
-                stood++;
-            }
-        }
-    }
-    CHECK(stood > 100);
-    return most;
-}
-
-/* The stride goes as fast as the ground, so a foot that stands stays where it is. */
-static void feet_hold_the_ground(const MoTechAnimationApi *api) {
-    static Walker w;
-    FighterFixture_Make(&w.fixture);
-    w.fixture.bones[3].anatomy = MOTECH_ANATOMY_ANKLE;
-    w.fixture.bones[4].anatomy = MOTECH_ANATOMY_ANKLE;
-    float(*idle)[7] = w.fixture.keys[PACK_CLIP_IDLE_BREATH];
-    for (int k = 0; k < FIXTURE_FRAMES; k++) {
-        for (int leg = FIXTURE_LEG_LEFT; leg <= FIXTURE_LEG_RIGHT; leg++) {
-            idle[k * FIXTURE_JOINTS + leg][1] = -w.fixture.bind[FIXTURE_HIPS].position.y;
-        }
-    }
-    walk(&w, 0, PACK_CLIP_RUN, motech_vec3(0.0f, 0.0f, 1.0f), 6.6f);
-    walk(&w, 1, PACK_CLIP_RUN_BACK, motech_vec3(0.0f, 0.0f, -1.0f), 3.3f);
-    walk(&w, 2, PACK_CLIP_STRAFE_LEFT, motech_vec3(-1.0f, 0.0f, 0.0f), 3.4f);
-    walk(&w, 3, PACK_CLIP_STRAFE_RIGHT, motech_vec3(1.0f, 0.0f, 0.0f), 3.4f);
-    char why[128] = "";
-    FighterRig *rig = nullptr;
-    CHECK(whole_rig(api, &w.fixture.fighter, &rig, why, sizeof(why)) == MOTECH_OK);
-    FighterPose *pose = nullptr;
-    CHECK(FighterPose_Create(rig, &pose) == MOTECH_OK);
-    static const float ways[][2] = {{4.6f, 0.0f},  {2.3f, 0.0f}, {0.5f, 0.0f},  {-4.6f, 0.0f},
-                                    {0.0f, 5.4f},  {0.0f, -5.4f}, {3.3f, 3.3f}, {-3.3f, 3.3f},
-                                    {3.3f, -3.3f}, {7.0f, 0.0f}};
-    for (size_t i = 0; i < sizeof(ways) / sizeof(*ways); i++) {
-        CHECK(slide(pose, ways[i][0], ways[i][1]) < 0.02f);
-    }
-    FighterPose_Destroy(pose);
-    FighterRig_Destroy(rig);
-}
-
 static void ladder_and_water(FighterPose *pose) {
     FighterInput input = STANDING;
     input.grounded = false;
@@ -339,6 +250,95 @@ static void death_and_refusals(const MoTechAnimationApi *api, FighterFixture *f,
     f->fighter.clips[PACK_CLIP_PAIN].frames = 0;
     CHECK(whole_rig(api, &f->fighter, &refused, why, sizeof(why)) == MOTECH_ERR_INVALID);
     CHECK(refused == nullptr && strstr(why, "pain") != nullptr);
+}
+
+/* A walker of two feet over the fixture. A foot stands for ten of sixteen frames and goes back
+ * evenly, then it comes forward through the air. The other foot is half a cycle behind. */
+enum { WALK_FRAMES = 16, WALK_STANDS = 10 };
+constexpr float WALK_RATE = 30.0f;
+
+typedef struct Walker {
+    FighterFixture fixture;
+    float keys[4][WALK_FRAMES * FIXTURE_JOINTS][7];
+} Walker;
+
+/* A clip whose standing feet go against the way at the pace, in metres a second. */
+static void walk(Walker *w, int slot, Pack_ClipId id, MoTechVec3 way, float pace) {
+    const MoTechVec3 hips = w->fixture.bind[FIXTURE_HIPS].position;
+    const float half = pace / WALK_RATE * (float)WALK_STANDS / 2.0f;
+    for (int k = 0; k < WALK_FRAMES; k++) {
+        float(*frame)[7] = &w->keys[slot][(size_t)k * FIXTURE_JOINTS];
+        memcpy(frame, w->fixture.keys[PACK_CLIP_IDLE_BREATH], FIXTURE_JOINTS * sizeof(*frame));
+        for (int side = 0; side < 2; side++) {
+            const int at = (k + side * WALK_FRAMES / 2) % WALK_FRAMES;
+            const float air = (float)(at - WALK_STANDS) / (float)(WALK_FRAMES - WALK_STANDS);
+            const float gone = at <= WALK_STANDS ? half - (float)at * pace / WALK_RATE
+                                                 : half * (2.0f * air - 1.0f);
+            const float lift = at <= WALK_STANDS ? 0.0f : 0.2f;
+            float *row = frame[side == 0 ? FIXTURE_LEG_LEFT : FIXTURE_LEG_RIGHT];
+            row[0] = way.x * gone;
+            row[1] = lift - hips.y;
+            row[2] = way.z * gone;
+        }
+    }
+    w->fixture.fighter.clips[id] = (Pack_Clip){WALK_FRAMES, WALK_RATE, true, w->keys[slot]};
+}
+
+/* The most that a standing foot slides, as a share of the speed of the body, over two seconds. */
+static float slide(FighterPose *pose, float along, float side) {
+    constexpr float STEP = 1.0f / 120.0f;
+    const FighterInput input = {.along = along, .side = side, .grounded = true};
+    float most = 0.0f;
+    int stood = 0;
+    FighterPose_Reset(pose);
+    for (int i = 0; i < 240; i++) {
+        CHECK(FighterPose_Step(pose, &input, STEP) == MOTECH_OK);
+        if ((float)i * STEP < 2.0f * BLEND) {
+            continue;
+        }
+        for (int leg = FIXTURE_LEG_LEFT; leg <= FIXTURE_LEG_RIGHT; leg++) {
+            const MoTechVec3 was = FighterPose_Before(pose)[leg].position;
+            const MoTechVec3 is = FighterPose_Joints(pose)[leg].position;
+            if (was.y < 0.0001f && is.y < 0.0001f) {
+                const float x = (is.x - was.x) / STEP + side, z = (is.z - was.z) / STEP + along;
+                most = fmaxf(most, hypotf(x, z) / hypotf(along, side));
+                stood++;
+            }
+        }
+    }
+    CHECK(stood > 100);
+    return most;
+}
+
+/* The stride goes as fast as the ground, so a foot that stands stays where it is. */
+static void feet_hold_the_ground(const MoTechAnimationApi *api) {
+    static Walker w;
+    FighterFixture_Make(&w.fixture);
+    w.fixture.bones[3].anatomy = MOTECH_ANATOMY_ANKLE;
+    w.fixture.bones[4].anatomy = MOTECH_ANATOMY_ANKLE;
+    float(*idle)[7] = w.fixture.keys[PACK_CLIP_IDLE_BREATH];
+    for (int k = 0; k < FIXTURE_FRAMES; k++) {
+        for (int leg = FIXTURE_LEG_LEFT; leg <= FIXTURE_LEG_RIGHT; leg++) {
+            idle[k * FIXTURE_JOINTS + leg][1] = -w.fixture.bind[FIXTURE_HIPS].position.y;
+        }
+    }
+    walk(&w, 0, PACK_CLIP_RUN, motech_vec3(0.0f, 0.0f, 1.0f), 6.6f);
+    walk(&w, 1, PACK_CLIP_RUN_BACK, motech_vec3(0.0f, 0.0f, -1.0f), 3.3f);
+    walk(&w, 2, PACK_CLIP_STRAFE_LEFT, motech_vec3(-1.0f, 0.0f, 0.0f), 3.4f);
+    walk(&w, 3, PACK_CLIP_STRAFE_RIGHT, motech_vec3(1.0f, 0.0f, 0.0f), 3.4f);
+    char why[128] = "";
+    FighterRig *rig = nullptr;
+    CHECK(whole_rig(api, &w.fixture.fighter, &rig, why, sizeof(why)) == MOTECH_OK);
+    FighterPose *pose = nullptr;
+    CHECK(FighterPose_Create(rig, &pose) == MOTECH_OK);
+    static const float ways[][2] = {{4.6f, 0.0f},  {2.3f, 0.0f}, {0.5f, 0.0f},  {-4.6f, 0.0f},
+                                    {0.0f, 5.4f},  {0.0f, -5.4f}, {3.3f, 3.3f}, {-3.3f, 3.3f},
+                                    {3.3f, -3.3f}, {7.0f, 0.0f}};
+    for (size_t i = 0; i < sizeof(ways) / sizeof(*ways); i++) {
+        CHECK(slide(pose, ways[i][0], ways[i][1]) < 0.02f);
+    }
+    FighterPose_Destroy(pose);
+    FighterRig_Destroy(rig);
 }
 
 int main(void) {

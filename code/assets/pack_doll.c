@@ -17,25 +17,6 @@ constexpr float ACROSS_LEAST = 0.3f;
 constexpr float AHEAD_LEAST = 0.01f;
 
 /**
- * Finds the anatomy that a ragdoll.json names.
- * @param name Such as "knee".
- * @return A MoTechAnatomy, 0 for a name that is none.
- */
-uint32_t Pack_DollAnatomy(const char *name) {
-    static const char *const names[] = {
-        [MOTECH_ANATOMY_SPINE] = "spine",       [MOTECH_ANATOMY_NECK] = "neck",   [MOTECH_ANATOMY_CLAVICLE] = "clavicle",
-        [MOTECH_ANATOMY_SHOULDER] = "shoulder", [MOTECH_ANATOMY_ELBOW] = "elbow", [MOTECH_ANATOMY_WRIST] = "wrist",
-        [MOTECH_ANATOMY_HIP] = "hip",           [MOTECH_ANATOMY_KNEE] = "knee",   [MOTECH_ANATOMY_ANKLE] = "ankle",
-        [MOTECH_ANATOMY_TAIL] = "tail"};
-    for (uint32_t i = MOTECH_ANATOMY_SPINE; i < sizeof names / sizeof names[0]; ++i) {
-        if (strcmp(names[i], name) == 0) {
-            return i;
-        }
-    }
-    return 0;
-}
-
-/**
  * Places the body of a bone as the fighter stands straight.
  * @param fighter The fighter.
  * @param bone One of its bones.

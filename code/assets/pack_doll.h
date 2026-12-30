@@ -16,12 +16,6 @@ extern "C" {
 #endif
 
 /**
- * Finds the anatomy that a ragdoll.json names.
- * @param name Such as "knee".
- * @return A MoTechAnatomy, 0 for a name that is none.
- */
-uint32_t Pack_DollAnatomy(const char *name);
-/**
  * Binds the joint between a bone and its parent in the stance of the fighter.
  * @param fighter The fighter, with its joints, stance and bones.
  * @param index A bone that has a parent.

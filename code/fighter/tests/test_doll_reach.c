@@ -449,7 +449,6 @@ static void refuses(void) {
     rig.bones[5].box.position = motech_vec3(0.3f, -0.1f, 0.0f);
     rig.joints[6].parent = 4;
     Test_Check(Pack_DollBind(&rig.fighter, 5, &none) == MOTECH_OK, "a forearm without a hand goes on along its upper arm");
-    Test_Check(Pack_DollAnatomy("knee") == MOTECH_ANATOMY_KNEE && Pack_DollAnatomy("wing") == 0, "names of anatomies");
 }
 
 /* Characters of real packs, unpacked to <folder>/base. They start in their rest pose, which holds a weapon with bent arms. */

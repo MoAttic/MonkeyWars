@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * The reader of one pack character: data/<pack>/<id>/rig.json, clips.json, its tracks, ragdoll.json and gibs.json beside the
- * model. The forms are those of motech.rig/1, motech.clips/1, motech.ragdoll/1 and motech.gibs/1. A character without a
- * gibs.json never comes apart. Every other defect refuses the character.
+ * model. MoTech reads motech.rig/1, motech.clips/1 and motech.ragdoll/1, and motech.gibs/1 is read here. A character without
+ * a gibs.json never comes apart. Every other defect refuses the character.
  *
  * A pack is right handed, as glTF is: a character faces +z and its left is +x. The space of the game is the mirror of that,
  * since its camera turns x over. So everything is read with x turned over, and the right hand stays the right hand.
@@ -19,16 +19,19 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "motech/character_doll.h"
+#include "motech/character_rig.h"
 #include "qcommon/com_json.h"
 
 enum { BOX_TURNS = 24 }; /* the turns about a bone that its box is tried in, over a quarter circle */
-enum { KEY_FLOATS = 7, KEY_BYTES = KEY_FLOATS * 4, TRACK_HEADER_BYTES = 16, FILE_BYTES = 256 };
+enum { KEY_FLOATS = 7, FILE_BYTES = 256 };
 
 #define UNIT_SLACK 0.001f
 #define BOX_LEAST_HALF 0.02f        /* metres, so a flat piece of skin still gets a solid box */
 
 static_assert((int)PACK_CLIP_COUNT == (int)PACK_MOVE_NAMES, "a clip for each named move");
-static const char *const tag_names[PACK_TAG_COUNT] = {"tag_weapon", "tag_muzzle", "tag_head", "tag_chest", "tag_flag"};
+static_assert((int)PACK_TAG_COUNT == (int)MOTECH_TAG_COUNT && (int)PACK_TAG_FLAG == (int)MOTECH_TAG_FLAG, "the tags of a rig");
+static_assert(MOTECH_CLIP_KEY_FLOATS == KEY_FLOATS && MOTECH_RIG_NAME_MAX <= PACK_ID_BYTES, "the keys and the names of a rig");
 
 typedef struct {
     const MoTechVfs *vfs;
@@ -100,13 +103,6 @@ static bool number(const Com_Json *value, double low, double high, float *out)
     return isfinite(*out);
 }
 
-static bool integer(const Com_Json *value, long long low, long long high, long long *out)
-{
-    if (!Com_JsonIsInteger(value)) return false;
-    *out = Com_JsonGetInteger(value);
-    return *out >= low && *out <= high;
-}
-
 static bool numbers(const Com_Json *list, float *out, size_t count)
 {
     if (!Com_JsonIsArray(list) || Com_JsonSize(list) != count) return false;
@@ -115,48 +111,49 @@ static bool numbers(const Com_Json *list, float *out, size_t count)
     return true;
 }
 
-static bool is_unit(const float q[4])
-{
-    const float norm = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-    return fabsf(norm - 1.0f) <= UNIT_SLACK;
-}
-
-/** A place and a turn of a pack in the space of the game. */
+/** A place of a pack in the space of the game. */
 static MoTechVec3 game_place(const float p[3])
 {
     return motech_vec3(-p[0], p[1], p[2]);
 }
 
-static MoTechQuat game_turn(const float q[4])
+/** A place and a turn that MoTech read, in the space of the game. */
+static MoTechPose game_pose(MoTechVec3 position, MoTechQuat rotation)
 {
-    return motech_quat_normalize(motech_quat(q[0], -q[1], -q[2], q[3]));
+    return (MoTechPose){motech_vec3(-position.x, position.y, position.z),
+                        motech_quat_normalize(motech_quat(rotation.x, -rotation.y, -rotation.z, rotation.w))};
 }
 
-/** An object that places something: its two own members, a position and a turn of unit length, and no other. */
-static bool place(const Com_Json *object, const char *first, const char *second, MoTechVec3 *position,
-                  MoTechQuat *rotation)
+/** The bytes of a file. The caller frees them with motech_vfs_free. A refusal names the file. */
+static int slurp(Reader *r, void **bytes, size_t *size)
 {
-    const char *const keys[] = {first, second, "position", "rotation"};
-    float p[3], q[4];
-    if (!exactly(object, keys, 4) || !numbers(Com_JsonMember(object, "position"), p, 3)) return false;
-    if (!numbers(Com_JsonMember(object, "rotation"), q, 4) || !is_unit(q)) return false;
-    *position = game_place(p);
-    *rotation = game_turn(q);
-    return true;
+    const int status = motech_vfs_read(r->vfs, r->file, bytes, size);
+    if (status != MOTECH_OK) (void)refuse(r, "cannot be read (%s)", motech_status_name(status));
+    return status;
+}
+
+/** Names the document of a character that is read next. */
+static void turn_to(Reader *r, const char *directory, const char *name)
+{
+    format_text(r->file, sizeof r->file, "%s/%s", directory, name);
+}
+
+/** Passes on the reason that MoTech gave for a refusal. */
+static int told(Reader *r, int status, const MoTechPackFault *fault)
+{
+    if (status == MOTECH_OK || status == MOTECH_ERR_NOMEM) return status;
+    return refuse(r, "%s", fault->text[0] ? fault->text : motech_status_name(status));
 }
 
 /** Reads one document of the character and checks its schema and its members. The last member may be spare, null for none. */
 static int document(Reader *r, const char *directory, const char *name, const char *schema, const char *const *keys,
                     size_t count, const char *spare, Com_Json **out)
 {
-    format_text(r->file, sizeof r->file, "%s/%s", directory, name);
+    turn_to(r, directory, name);
     void *bytes = nullptr;
     size_t size = 0;
-    const int status = motech_vfs_read(r->vfs, r->file, &bytes, &size);
-    if (status != MOTECH_OK) {
-        (void)refuse(r, "cannot be read (%s)", motech_status_name(status));
-        return status;
-    }
+    const int status = slurp(r, &bytes, &size);
+    if (status != MOTECH_OK) return status;
     *out = Com_JsonParse(bytes, size);
     motech_vfs_free(bytes);
     const char *held = string(Com_JsonMember(*out, "schema"), 64);
@@ -185,107 +182,65 @@ static MoTechPose placed(MoTechPose parent, MoTechVec3 position, MoTechQuat rota
                         motech_quat_normalize(motech_quat_mul(parent.rotation, rotation))};
 }
 
-/** The joints as the fighter stands straight, with their names, which point into the document until the storage holds them. */
-static int read_joints(Reader *r, const Com_Json *list)
+/** Takes the joints as the fighter stands straight, the tags and the half of the body that aims. The names stay with the rig until
+ *  the storage holds them. */
+static int take_rig(Reader *r, const MoTechRig *rig)
 {
     Pack_Fighter *f = r->out;
-    const size_t listed = Com_JsonIsArray(list) ? Com_JsonSize(list) : 0;
-    if (!listed || listed > MOTECH_SKELETON_MAX_JOINTS) return refuse(r, "needs 1 to %d joints", MOTECH_SKELETON_MAX_JOINTS);
-    f->joints = calloc(listed, sizeof *f->joints);
-    f->bind = calloc(listed, sizeof *f->bind);
-    f->stance = calloc(listed, sizeof *f->stance);
-    f->upper = calloc(listed, sizeof *f->upper);
+    if (rig->joint_count > MOTECH_SKELETON_MAX_JOINTS) return refuse(r, "needs 1 to %d joints", MOTECH_SKELETON_MAX_JOINTS);
+    f->joints = calloc(rig->joint_count, sizeof *f->joints);
+    f->bind = calloc(rig->joint_count, sizeof *f->bind);
+    f->stance = calloc(rig->joint_count, sizeof *f->stance);
+    f->upper = calloc(rig->joint_count, sizeof *f->upper);
     const bool placed_all = f->joints && f->bind && f->stance;
     if (!placed_all || !f->upper) return MOTECH_ERR_NOMEM;
-    f->joint_count = (uint32_t)listed;
-    for (size_t i = 0; i < listed; ++i) {
-        const Com_Json *joint = Com_JsonAt(list, i);
-        const char *name = string(Com_JsonMember(joint, "name"), PACK_ID_BYTES);
-        long long parent = 0;
-        MoTechVec3 position;
-        MoTechQuat rotation;
-        if (!name || !place(joint, "name", "parent", &position, &rotation) ||
-            !integer(Com_JsonMember(joint, "parent"), -1, MOTECH_SKELETON_MAX_JOINTS - 1, &parent))
-            return refuse(r, "joint %zu is malformed or its turn is not of unit length", i);
-        if (parent >= (long long)i) return refuse(r, "joint %s comes before its parent", name);
-        f->joints[i] = (MoTechSkeletonJoint){.name = name, .parent = (int32_t)parent};
-        f->stance[i] = parent < 0 ? (MoTechPose){position, rotation} : placed(f->stance[parent], position, rotation);
+    f->joint_count = (uint32_t)rig->joint_count;
+    for (size_t i = 0; i < rig->joint_count; ++i) {
+        const MoTechRigJoint *joint = &rig->joints[i];
+        const MoTechPose own = game_pose(joint->position, joint->rotation);
+        f->joints[i] = (MoTechSkeletonJoint){.name = joint->name, .parent = joint->parent};
+        f->stance[i] = joint->parent < 0 ? own : placed(f->stance[joint->parent], own.position, own.rotation);
+        f->upper[i] = joint->half_upper ? 1.0f : 0.0f;
+    }
+    for (size_t t = 0; t < PACK_TAG_COUNT; ++t) {
+        const MoTechPose own = game_pose(rig->tags[t].position, rig->tags[t].rotation);
+        f->tags[t] = (Pack_Tag){rig->tags[t].joint, own.position, own.rotation};
     }
     return MOTECH_OK;
 }
 
-static int read_tags(Reader *r, const Com_Json *list)
+static int read_rig(Reader *r, const char *directory, MoTechRig *rig)
 {
-    bool held[PACK_TAG_COUNT] = {0};
-    for (size_t i = 0; i < Com_JsonSize(list); ++i) {
-        const Com_Json *item = Com_JsonAt(list, i);
-        const char *name = string(Com_JsonMember(item, "tag"), 32);
-        size_t t = 0;
-        while (name && t < PACK_TAG_COUNT && strcmp(name, tag_names[t]) != 0) ++t;
-        if (!name || t == PACK_TAG_COUNT) return refuse(r, "tag %zu is malformed", i);
-        if (held[t]) return refuse(r, "%s stands twice", tag_names[t]);
-        const int joint = joint_index(r->out, Com_JsonMember(item, "joint"));
-        Pack_Tag *tag = &r->out->tags[t];
-        if (joint < 0 || !place(item, "tag", "joint", &tag->position, &tag->rotation))
-            return refuse(r, "%s names no joint or its place is malformed", tag_names[t]);
-        tag->joint = (uint32_t)joint;
-        held[t] = true;
-    }
-    for (size_t t = 0; t < PACK_TAG_COUNT; ++t)
-        if (!held[t]) return refuse(r, "%s is missing", tag_names[t]);
-    return MOTECH_OK;
-}
-
-static int read_half(Reader *r, const Com_Json *rig, const char *key, float *weights)
-{
-    const Com_Json *list = Com_JsonMember(rig, key);
-    if (!Com_JsonIsArray(list)) return refuse(r, "%s is no list", key);
-    for (size_t i = 0; i < Com_JsonSize(list); ++i) {
-        const int joint = joint_index(r->out, Com_JsonAt(list, i));
-        if (joint < 0) return refuse(r, "%s names no joint at %zu", key, i);
-        if (weights) weights[joint] = 1.0f;
-    }
-    return MOTECH_OK;
-}
-
-static int read_rig(Reader *r, const Com_Json *rig)
-{
-    int status = read_joints(r, Com_JsonMember(rig, "joints"));
-    if (status == MOTECH_OK) status = read_tags(r, Com_JsonMember(rig, "tags"));
-    if (status == MOTECH_OK) status = read_half(r, rig, "upper", r->out->upper);
-    if (status == MOTECH_OK) status = read_half(r, rig, "lower", nullptr);
-    return status;
+    void *bytes = nullptr;
+    size_t size = 0;
+    turn_to(r, directory, "rig.json");
+    int status = slurp(r, &bytes, &size);
+    if (status != MOTECH_OK) return status;
+    MoTechPackFault fault = {0};
+    status = told(r, motech_rig_read(bytes, size, rig, &fault), &fault);
+    motech_vfs_free(bytes);
+    return status == MOTECH_OK ? take_rig(r, rig) : status;
 }
 
 /* ---- clips.json and its tracks ---- */
 
-static uint32_t le32(const uint8_t *p)
-{
-    return (uint32_t)p[0] | (uint32_t)p[1] << 8u | (uint32_t)p[2] << 16u | (uint32_t)p[3] << 24u;
-}
-
-/** Puts the names of the joints and all keys into one block. offsets are those of the clips in the tracks. */
-static int store(Reader *r, const uint8_t *tracks, const size_t offsets[PACK_CLIP_COUNT])
+/** Puts the names of the joints and the keys of the named moves into one block, in the space of the game. */
+static int store(Reader *r, const MoTechClip *const sources[PACK_CLIP_COUNT])
 {
     Pack_Fighter *f = r->out;
     size_t rows = 0;
-    for (size_t c = 0; c < PACK_CLIP_COUNT; ++c) rows += (size_t)f->clips[c].frames * f->joint_count;
-    f->storage = malloc(rows * KEY_BYTES + (size_t)f->joint_count * PACK_ID_BYTES);
+    for (size_t c = 0; c < PACK_CLIP_COUNT; ++c) rows += (size_t)sources[c]->frames * f->joint_count;
+    f->storage = malloc(rows * sizeof(float[KEY_FLOATS]) + (size_t)f->joint_count * PACK_ID_BYTES);
     if (!f->storage) return MOTECH_ERR_NOMEM;
     float (*keys)[KEY_FLOATS] = f->storage;
     for (size_t c = 0; c < PACK_CLIP_COUNT; ++c) {
-        f->clips[c].keys = (const float (*)[KEY_FLOATS])keys;
-        const size_t poses = (size_t)f->clips[c].frames * f->joint_count;
+        f->clips[c] = (Pack_Clip){sources[c]->frames, sources[c]->rate, sources[c]->loop, (const float (*)[KEY_FLOATS])keys};
+        const size_t poses = (size_t)sources[c]->frames * f->joint_count;
         for (size_t k = 0; k < poses; ++k, ++keys) {
-            float *key = *keys;
-            memcpy(key, tracks + offsets[c] + k * KEY_BYTES, KEY_BYTES);
-            const bool placed = isfinite(key[0]) && isfinite(key[1]) && isfinite(key[2]);
-            if (!placed || !is_unit(key + 3))
-                return refuse(r, "a key of %s has a turn off unit length", Pack_MoveNames[c]);
-            const MoTechVec3 at = game_place(key);
-            const MoTechQuat turn = game_turn(key + 3);
-            memcpy(key, &at, sizeof at);
-            memcpy(key + 3, &turn, sizeof turn);
+            const float *from = sources[c]->keys + k * KEY_FLOATS;
+            const MoTechPose pose = game_pose(motech_vec3(from[0], from[1], from[2]), motech_quat(from[3], from[4], from[5], from[6]));
+            memcpy(*keys, &pose.position, sizeof pose.position);
+            memcpy(*keys + 3, &pose.rotation, sizeof pose.rotation);
         }
     }
     char (*names)[PACK_ID_BYTES] = (char (*)[PACK_ID_BYTES])keys;
@@ -296,86 +251,58 @@ static int store(Reader *r, const uint8_t *tracks, const size_t offsets[PACK_CLI
     return MOTECH_OK;
 }
 
-/** One row of clips.json. */
-typedef struct {
-    Pack_Clip clip;
-    size_t offset; /* of its keys in the tracks */
-    int slot;      /* its PACK_CLIP, or PACK_CLIP_COUNT and up for a move that the game does not play by itself */
-} Row;
-
-/** Reads row i of clips.json against tracks of size bytes. */
-static int read_row(Reader *r, const Com_Json *row, size_t i, size_t size, Row *out)
+/** Finds the clip of each named move. A source move with only a number is no move of the game, and a named one that the fighter
+ *  lacks takes his first clip. */
+static int take_clips(Reader *r, const MoTechClips *clips)
 {
-    static const char *const keys[] = {"name", "source_clip", "frames", "rate", "loop", "offset"};
-    const size_t frame_bytes = (size_t)r->out->joint_count * KEY_BYTES;
-    const Com_Json *loop = Com_JsonMember(row, "loop");
-    const char *name = string(Com_JsonMember(row, "name"), 32);
-    const int slot = name ? Pack_MoveSlot(name) : -1;
-    long long source = 0, frames = 0, offset = 0;
-    float rate = 0;
-    if (name && slot < 0) return refuse(r, "%s is no clip of a fighter", name);
-    const bool counted = integer(Com_JsonMember(row, "source_clip"), 0, INT32_MAX, &source) &&
-                         integer(Com_JsonMember(row, "frames"), 1, INT32_MAX, &frames) &&
-                         integer(Com_JsonMember(row, "offset"), TRACK_HEADER_BYTES, INT32_MAX, &offset);
-    const bool timed = Com_JsonIsBool(loop) && number(Com_JsonMember(row, "rate"), 1, 240, &rate);
-    if (!name || !counted || !timed) return refuse(r, "clip %zu is malformed", i);
-    if (!exactly(row, keys, 6)) return refuse(r, "clip %zu is malformed", i);
-    if (slot < PACK_CLIP_COUNT && r->out->clips[slot].frames) return refuse(r, "clip %s stands twice", name);
-    if ((size_t)offset > size || (size_t)frames > (size - (size_t)offset) / frame_bytes)
-        return refuse(r, "clip %s has keys past the file", name);
-    *out = (Row){.clip = {.frames = (uint32_t)frames, .rate = rate, .loop = Com_JsonGetBool(loop)},
-                 .offset = (size_t)offset,
-                 .slot = slot};
-    return MOTECH_OK;
-}
-
-/** Reads the rows of clips.json against tracks of size bytes. A move that the fighter lacks takes its first row. */
-static int read_rows(Reader *r, const Com_Json *list, size_t size, size_t offsets[PACK_CLIP_COUNT])
-{
-    Row first = {0};
-    for (size_t i = 0; i < Com_JsonSize(list); ++i) {
-        Row row = {0};
-        const int status = read_row(r, Com_JsonAt(list, i), i, size, &row);
-        if (status != MOTECH_OK) return status;
-        if (i == 0) first = row;
-        if (row.slot < PACK_CLIP_COUNT) {
-            r->out->clips[row.slot] = row.clip;
-            offsets[row.slot] = row.offset;
-        }
+    const MoTechClip *sources[PACK_CLIP_COUNT] = {0};
+    for (size_t i = 0; i < clips->clip_count; ++i) {
+        const int slot = Pack_MoveSlot(clips->clips[i].name);
+        if (slot < 0) return refuse(r, "%s is no clip of a fighter", clips->clips[i].name);
+        if (slot < PACK_CLIP_COUNT) sources[slot] = &clips->clips[i];
     }
-    if (!first.clip.frames) return refuse(r, "%s", "a fighter has at least one clip");
     for (size_t c = 0; c < PACK_CLIP_COUNT; ++c)
-        if (!r->out->clips[c].frames) {
-            r->out->clips[c] = first.clip;
-            offsets[c] = first.offset;
-        }
-    return MOTECH_OK;
+        if (!sources[c]) sources[c] = &clips->clips[0];
+    return store(r, sources);
 }
 
-static int read_clips(Reader *r, const Com_Json *clips)
+/** Reads the tracks that a clip document names and then its clips. */
+static int read_tracks(Reader *r, const MoTechRig *rig, const void *document, size_t size)
 {
-    const Com_Json *list = Com_JsonMember(clips, "clips");
-    const char *path = string(Com_JsonMember(clips, "tracks"), FILE_BYTES);
-    long long joints = 0;
-    if (!path || !Com_JsonIsArray(list) ||
-        !integer(Com_JsonMember(clips, "joints"), 1, MOTECH_SKELETON_MAX_JOINTS, &joints))
-        return refuse(r, "tracks, joints or clips is malformed");
-    if (joints != r->out->joint_count)
-        return refuse(r, "%lld joints where the rig has %u", joints, (unsigned)r->out->joint_count);
+    char tracks[MOTECH_RIG_PATH_MAX], listing[FILE_BYTES];
+    int status = motech_clips_tracks(document, size, tracks, sizeof tracks);
+    void *keys = nullptr;
+    size_t keys_size = 0;
+    format_text(listing, sizeof listing, "%s", r->file);
+    if (status == MOTECH_OK) {
+        format_text(r->file, sizeof r->file, "%s", tracks);
+        status = slurp(r, &keys, &keys_size);
+        if (status != MOTECH_OK) return status;
+        format_text(r->file, sizeof r->file, "%s", listing);
+    }
+    /* A document that names no track file is refused for its own fault. An empty run of its bytes stands in for the tracks then. */
+    MoTechClipFiles files = {document, size, document, 0};
+    if (keys) {
+        files.tracks = keys;
+        files.tracks_size = keys_size;
+    }
+    MoTechPackFault fault = {0};
+    MoTechClips clips = {0};
+    status = told(r, motech_clips_read(&files, rig, &clips, &fault), &fault);
+    motech_vfs_free(keys);
+    if (status == MOTECH_OK) status = take_clips(r, &clips);
+    motech_clips_free(&clips);
+    return status;
+}
+
+static int read_clips(Reader *r, const char *directory, const MoTechRig *rig)
+{
     void *bytes = nullptr;
     size_t size = 0;
-    int status = motech_vfs_read(r->vfs, path, &bytes, &size);
-    if (status != MOTECH_OK) {
-        (void)refuse(r, "%s cannot be read (%s)", path, motech_status_name(status));
-        return status;
-    }
-    const uint8_t *tracks = bytes;
-    size_t offsets[PACK_CLIP_COUNT] = {0};
-    const bool headed = size >= TRACK_HEADER_BYTES && memcmp(tracks, "MTCL", 4) == 0 && le32(tracks + 4) == 1;
-    if (!headed || le32(tracks + 8) != r->out->joint_count || le32(tracks + 12) != Com_JsonSize(list))
-        status = refuse(r, "%s is no MTCL version 1 file of these joints and clips", path);
-    if (status == MOTECH_OK) status = read_rows(r, list, size, offsets);
-    if (status == MOTECH_OK) status = store(r, tracks, offsets);
+    turn_to(r, directory, "clips.json");
+    int status = slurp(r, &bytes, &size);
+    if (status != MOTECH_OK) return status;
+    status = read_tracks(r, rig, bytes, size);
     motech_vfs_free(bytes);
     return status;
 }
@@ -439,59 +366,33 @@ static void still(Pack_Fighter *f)
 
 /* ---- ragdoll.json ---- */
 
-/** Reads bone i, which must stand after its parent. */
-static int read_bone(Reader *r, const Com_Json *item, size_t i)
+/** Takes the bones that MoTech read. Their shape comes from the model. */
+static int take_bones(Pack_Fighter *f, const MoTechDoll *doll)
 {
-    static const char *const keys[] = {"bone", "parent", "anatomy", "mass", "strength"};
-    Pack_Fighter *f = r->out;
-    Pack_DollBone *bone = &f->bones[i];
-    const char *name = string(Com_JsonMember(item, "bone"), PACK_ID_BYTES);
-    if (name && strlen(name) >= MOTECH_RAGDOLL_BONE_BYTES)
-        return refuse(r, "the bone name %s has %d bytes or more", name, MOTECH_RAGDOLL_BONE_BYTES);
-    const int joint = joint_index(f, Com_JsonMember(item, "bone"));
-    const char *anatomy = string(Com_JsonMember(item, "anatomy"), 16);
-    long long parent = 0;
-    const bool linked = joint >= 0 && integer(Com_JsonMember(item, "parent"), -1, MOTECH_RAGDOLL_MAX_JOINTS - 1, &parent);
-    const bool measured = number(Com_JsonMember(item, "mass"), 0.001, 1e6, &bone->mass) &&
-                          number(Com_JsonMember(item, "strength"), 0, 1, &bone->strength);
-    const bool formed = exactly(item, keys, 5) && anatomy && measured;
-    if (!linked || !formed) return refuse(r, "bone %zu is malformed or names no joint", i);
-    if (i && parent < 0) return refuse(r, "the doll has two roots, %s is the second", name);
-    if (parent >= (long long)i) return refuse(r, "bone %s comes before its parent", name);
-    for (size_t k = 0; k < i; ++k)
-        if (f->bones[k].joint == (uint32_t)joint) return refuse(r, "bone %s stands twice", name);
-    bone->joint = (uint32_t)joint;
-    bone->parent = (int32_t)parent;
-    bone->anatomy = Pack_DollAnatomy(anatomy);
-    const bool known = parent < 0 ? strcmp(anatomy, "root") == 0 : bone->anatomy != 0;
-    if (!known) return refuse(r, "%s is no anatomy of bone %s", anatomy, name);
-    return MOTECH_OK;
-}
-
-static int read_bones(Reader *r, const Com_Json *list)
-{
-    Pack_Fighter *f = r->out;
-    const size_t listed = Com_JsonIsArray(list) ? Com_JsonSize(list) : 0;
-    if (!listed || listed > MOTECH_RAGDOLL_MAX_JOINTS) return refuse(r, "needs 1 to %d bones", MOTECH_RAGDOLL_MAX_JOINTS);
-    f->bones = calloc(listed, sizeof *f->bones);
+    f->bones = calloc(doll->bone_count, sizeof *f->bones);
     if (!f->bones) return MOTECH_ERR_NOMEM;
-    f->bone_count = (uint32_t)listed;
-    for (size_t i = 0; i < listed; ++i) {
-        const int status = read_bone(r, Com_JsonAt(list, i), i);
-        if (status != MOTECH_OK) return status;
+    f->bone_count = (uint32_t)doll->bone_count;
+    for (size_t i = 0; i < doll->bone_count; ++i) {
+        const MoTechDollBone *bone = &doll->bones[i];
+        f->bones[i] = (Pack_DollBone){.joint = bone->joint, .parent = bone->parent, .anatomy = bone->anatomy, .mass = bone->mass,
+                                      .strength = bone->strength};
     }
     return MOTECH_OK;
 }
 
 /** Reads ragdoll.json. */
-static int read_doll(Reader *r, const char *directory)
+static int read_doll(Reader *r, const char *directory, const MoTechRig *rig)
 {
-    static const char *const keys[] = {"schema", "joints"};
-    Com_Json *doll = nullptr;
-    int status = document(r, directory, "ragdoll.json", "motech.ragdoll/1", keys, 2, nullptr, &doll);
-    if (status == MOTECH_OK) status = read_bones(r, Com_JsonMember(doll, "joints"));
-    Com_JsonFree(doll);
-    return status;
+    void *bytes = nullptr;
+    size_t size = 0;
+    turn_to(r, directory, "ragdoll.json");
+    int status = slurp(r, &bytes, &size);
+    if (status != MOTECH_OK) return status;
+    MoTechPackFault fault = {0};
+    MoTechDoll doll = {0};
+    status = told(r, motech_doll_read(bytes, size, rig, &doll, &fault), &fault);
+    motech_vfs_free(bytes);
+    return status == MOTECH_OK ? take_bones(r->out, &doll) : status;
 }
 
 /** The middle of the box of the vertices that follow a joint, the joint itself when none does. */
@@ -793,23 +694,18 @@ int Pack_FighterLoad(const MoTechVfs *vfs, const Pack_Character *character, Pack
     *out = (Pack_Fighter){0};
     const bool told = why && capacity;
     if (!vfs || !character || !told) return MOTECH_ERR_INVALID;
-    static const char *const rig_keys[] = {"schema", "joints", "tags", "upper", "lower"};
-    static const char *const clip_keys[] = {"schema", "tracks", "joints", "clips"};
     Reader r = {.vfs = vfs, .why = why, .capacity = capacity, .out = out};
     char directory[2 * PACK_ID_BYTES + 8];
     format_text(directory, sizeof directory, "data/%s/%s", character->pack, character->id);
-    Com_Json *rig = nullptr, *clips = nullptr;
-    int status = document(&r, directory, "rig.json", "motech.rig/1", rig_keys, 5, nullptr, &rig);
-    if (status == MOTECH_OK) status = read_rig(&r, rig);
-    if (status == MOTECH_OK) status = document(&r, directory, "clips.json", "motech.clips/1", clip_keys, 4, nullptr, &clips);
-    if (status == MOTECH_OK) status = read_clips(&r, clips);
+    MoTechRig rig = {0};
+    int status = read_rig(&r, directory, &rig);
+    if (status == MOTECH_OK) status = read_clips(&r, directory, &rig);
     if (status == MOTECH_OK) status = read_rest(&r);
     if (status == MOTECH_OK) status = read_model(&r, character->model);
-    if (status == MOTECH_OK) status = read_doll(&r, directory);
+    if (status == MOTECH_OK) status = read_doll(&r, directory, &rig);
     if (status == MOTECH_OK) status = read_body(&r, directory);
     if (status == MOTECH_OK) still(out);
-    Com_JsonFree(rig);
-    Com_JsonFree(clips);
+    motech_rig_free(&rig);
     if (status == MOTECH_ERR_NOMEM) format_text(why, capacity, "%s: out of memory", directory);
     if (status != MOTECH_OK) Pack_FighterFree(out);
     return status;

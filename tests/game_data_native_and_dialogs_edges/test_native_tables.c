@@ -20,7 +20,7 @@ enum {
     ACTION_STATES = 47,
     STAGES = 36,
     WEAPONS = 22,
-    /* The rows the table holds. Three tiers of the 17 roster rows would make 51. */
+    /* Three tiers of the 17 roster rows. */
     JOIN_NAMES = 51
 };
 

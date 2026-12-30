@@ -5,11 +5,12 @@
 #include "input/in_pfs.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/CACHE_ALLOCATERESOURCE.H"
+#include "MENU/PAK_DIRECTORY_VIEWS.H"
 #include "TYPES.H"
 #include <string.h>
 
-/* Ports of the console. */
-enum { PAK_CHANNELS = IN_PLAYERS };
+/* One pak port and one directory for each local player. */
+enum { PAK_CHANNELS = IN_PLAYERS, DIRECTORY_BYTES = PAK_CHANNELS * (int)sizeof(PakDirectory) };
 
 extern void Cache_ReleaseResource(void *cache, void *resource);
 extern void Cache_DrainAndCompactResources(int);
@@ -19,19 +20,19 @@ extern PakRecord g_controllerPakChannelRecords[];
 extern s32 Note_UpdateStatus(s32 a0);
 extern void Control_ReleasePakLock(void);
 
-/* Claims the directory buffer of the four cards. A failed claim leaves no buffer. */
+/* Claims the directory buffer of every card. A failed claim leaves no buffer. */
 void Note_AllocateScratchBuffer(void) {
     struct CacheResourceBlockView *block;
     void *buffer;
 
-    block = Cache_AllocateResource(0, 2064, 35, &g_pakPakStateNoteName);
+    block = Cache_AllocateResource(0, DIRECTORY_BYTES, 35, &g_pakPakStateNoteName);
     if (block == 0) {
         return;
     }
     buffer = block->data;
     ((g_controllerPakProbeResource) = ((s32 *)block));
     ((g_controllerPakNoteLists) = (void *)(buffer));
-    memset(((void *)(buffer)), 0, 2064);
+    memset(buffer, 0, DIRECTORY_BYTES);
     g_controllerPakProbeActive = 1;
 }
 

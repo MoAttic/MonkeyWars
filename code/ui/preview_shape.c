@@ -37,20 +37,26 @@ bool PreviewShape_HasSize(const PreviewShape *shape) {
     return stands && shape->width > 0.0f;
 }
 
+/** Gives the point at a corner of a triangle. Points are read this way alone, so one no triangle uses counts for nothing. */
+static const PreviewPoint *corner(const PreviewMesh *bust, uint32_t index) {
+    return &bust->points[bust->indices[index]];
+}
+
 /**
  * Tells whether a bust can be read.
  * @param bust The bust.
- * @return True when every point is finite and every index and bone is in range.
+ * @return True when every index is in range, and every point a triangle uses is finite and has its bone in range.
  */
 static bool readable(const PreviewMesh *bust) {
     if (!bust->points || !bust->indices || bust->index_count < 3)
         return false;
-    for (uint32_t i = 0; i < bust->count; ++i)
-        if (!isfinite(bust->points[i].x) || !isfinite(bust->points[i].y) || bust->points[i].bone >= PREVIEW_BONES)
-            return false;
-    for (uint32_t i = 0; i < bust->index_count; ++i)
+    for (uint32_t i = 0; i < bust->index_count; ++i) {
         if (bust->indices[i] >= bust->count)
             return false;
+        const PreviewPoint *point = corner(bust, i);
+        if (!isfinite(point->x) || !isfinite(point->y) || point->bone >= PREVIEW_BONES)
+            return false;
+    }
     return true;
 }
 
@@ -64,8 +70,8 @@ static float sum_parts(const PreviewMesh *bust, Part parts[PREVIEW_BONES]) {
     float whole = 0.0f;
     for (int i = 0; i < PREVIEW_BONES; ++i)
         parts[i] = (Part){.x0 = INFINITY, .x1 = -INFINITY, .y0 = INFINITY, .y1 = -INFINITY};
-    for (uint32_t i = 0; i < bust->count; ++i) {
-        const PreviewPoint *point = &bust->points[i];
+    for (uint32_t i = 0; i < bust->index_count; ++i) {
+        const PreviewPoint *point = corner(bust, i);
         Part *part = &parts[point->bone];
         part->x0 = fminf(part->x0, point->x);
         part->x1 = fmaxf(part->x1, point->x);
@@ -73,8 +79,7 @@ static float sum_parts(const PreviewMesh *bust, Part parts[PREVIEW_BONES]) {
         part->y1 = fmaxf(part->y1, point->y);
     }
     for (uint32_t i = 0; i + 2 < bust->index_count; i += 3) {
-        const PreviewPoint *a = &bust->points[bust->indices[i]], *b = &bust->points[bust->indices[i + 1]],
-                            *c = &bust->points[bust->indices[i + 2]];
+        const PreviewPoint *a = corner(bust, i), *b = corner(bust, i + 1), *c = corner(bust, i + 2);
         const float area = 0.5f * fabsf((b->x - a->x) * (c->y - a->y) - (b->y - a->y) * (c->x - a->x));
         Part *part = &parts[a->bone];
         part->area += area;
@@ -165,8 +170,8 @@ static bool read_edges(const PreviewMesh *bust, float left, float right, float *
         float lowest = -INFINITY;
         for (uint32_t i = 0; i + 2 < bust->index_count; i += 3) {
             for (uint32_t side = 0; side < 3; ++side) {
-                const PreviewPoint *a = &bust->points[bust->indices[i + side]];
-                const PreviewPoint *b = &bust->points[bust->indices[i + (side + 1) % 3]];
+                const PreviewPoint *a = corner(bust, i + side);
+                const PreviewPoint *b = corner(bust, i + (side + 1) % 3);
                 const float span = b->x - a->x;
                 const float along = span != 0.0f ? (x - a->x) / span : -1.0f;
                 if (!(along >= 0.0f) || !(along <= 1.0f))
@@ -199,10 +204,11 @@ static void find_sides(const PreviewMesh *bust, PreviewShape *shape) {
     const float end = fminf(shape->floor, shape->top + PREVIEW_HEADS * (shape->chin - shape->top));
     shape->left = shape->middle - 0.5f * shape->width;
     shape->right = shape->middle + 0.5f * shape->width;
-    for (uint32_t i = 0; i < bust->count; ++i) {
-        if (bust->points[i].y <= end) {
-            shape->left = fminf(shape->left, bust->points[i].x);
-            shape->right = fmaxf(shape->right, bust->points[i].x);
+    for (uint32_t i = 0; i < bust->index_count; ++i) {
+        const PreviewPoint *point = corner(bust, i);
+        if (point->y <= end) {
+            shape->left = fminf(shape->left, point->x);
+            shape->right = fmaxf(shape->right, point->x);
         }
     }
 }
@@ -220,8 +226,8 @@ static bool take_band(const PreviewMesh *bust, float axis, float panel, PreviewS
     if (!read_edges(bust, axis - HEAD_REACH * panel, axis + HEAD_REACH * panel, &shape->top, &shape->floor))
         return false;
     shape->chin = shape->top + BAND * (shape->floor - shape->top);
-    for (uint32_t i = 0; i < bust->count; ++i) {
-        const PreviewPoint *point = &bust->points[i];
+    for (uint32_t i = 0; i < bust->index_count; ++i) {
+        const PreviewPoint *point = corner(bust, i);
         if (point->y > shape->chin || fabsf(point->x - axis) >= BAND_REACH * panel)
             continue;
         left = fminf(left, point->x);

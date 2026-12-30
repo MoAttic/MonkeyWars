@@ -347,6 +347,25 @@ static void check_wide(void)
     }
 }
 
+/** A part that is not shown keeps its points and has no triangle. Its place and even a broken point of it change nothing. */
+static void check_unseen(void)
+{
+    Boxes bust = {0};
+    add(&bust, TORSO, 0.0f, 0.3f, 0.3f, 0.6f);
+    add(&bust, HEAD, 0.0f, 0.1f, 0.2f, 0.3f);
+    PreviewShape seen, shape;
+    (void)frame_of(&bust, NARROW, &seen);
+    const uint32_t shown = bust.index_count;
+    add(&bust, HEAD, 0.0f, 0.4f, 0.0f, 0.3f);
+    (void)frame_of(&bust, NARROW, &shape);
+    Test_Check(shape.top < seen.top && shape.width > seen.width, "a part that is shown counts");
+    bust.index_count = shown;
+    bust.points[bust.count - 1].x = INFINITY;
+    (void)frame_of(&bust, NARROW, &shape);
+    Test_Check(shape.top == seen.top && shape.width == seen.width && shape.left == seen.left && shape.right == seen.right,
+               "a part with no triangle counts for nothing");
+}
+
 /** Says what is refused, and that a refusal writes nothing. */
 static void check_refusals(void)
 {
@@ -404,6 +423,7 @@ int main(void)
     check_lean();
     check_headless();
     check_wide();
+    check_unseen();
     check_refusals();
     return 0;
 }

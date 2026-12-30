@@ -25,7 +25,7 @@ enum { PREVIEW_BONES = 256 };
 /** The heads a bay of the cartridge is tall, as it frames a fighter of a common build. */
 #define PREVIEW_HEADS 2.4f
 
-/** A bust as the camera sees it. The triangles are the indices, three at a time. */
+/** A bust as the camera sees it. The triangles are the indices, three at a time. A point none of them uses counts for nothing. */
 typedef struct PreviewMesh {
     const PreviewPoint *points;
     const uint16_t *indices;

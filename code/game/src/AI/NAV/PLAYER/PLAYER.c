@@ -107,8 +107,9 @@ static void hold_input(AiController *brain) {
 }
 
 /**
- * Sets the gauges of one boss from its health and, for Bastille, its shield. The first gauge is the shield of Bastille or the
- * health of a boss that fights in the first control mode, the second is the health of every other boss.
+ * Sets the gauges of one boss from its health and, for Bastille, its shield. The first gauge is the
+ * shield of Bastille or the health of a boss that fights in the first control mode, the second is
+ * the health of every other boss.
  * @param boss A player with a gauge, in a boss fight.
  */
 static void show_boss_gauges(SharedPlayer *boss) {
@@ -182,7 +183,8 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
     if (brain->attackedTimer > 0) {
         brain->attackedTimer--;
     }
-    if (((SharedPlayer *)brain->player)->record->controlMode != 0 && g_gameSettings.counters.enabled != 0) {
+    if (((SharedPlayer *)brain->player)->record->controlMode != 0 &&
+        g_gameSettings.counters.enabled != 0) {
         CGameStatus *const fight = &g_gameSettings.counters;
         show_boss_gauges(brain->player);
         if (((SharedPlayer *)brain->player)->record->character == 11) {
@@ -192,7 +194,8 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
                 brain->actionFlagFrames = 0;
             }
             if (Boss_BastilleRestore(fight, ((SharedPlayer *)brain->player)->health)) {
-                Player_SetPlayerState(((SharedPlayer *)(brain->player)), ((void *)(brain->player)), 2);
+                Player_SetPlayerState(((SharedPlayer *)(brain->player)), ((void *)(brain->player)),
+                                      2);
             }
         }
     }

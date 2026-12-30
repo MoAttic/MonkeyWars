@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The botwatch command: matches of bots on one arena, played as fast as the machine runs
- * them, with a line for each stall of a bot and a sum at the end. A line names the place, the
- * hops on it, the polygon of the navmesh, the two points of the graph with their link and the off
- * mesh link of the file. It reads the game and changes nothing in it.
+ * them, with a line for each stall of a bot and a sum at the end. The sum also says how far all
+ * fighters kept apart, how long bodies blocked each other and how many fighters fell. A line names
+ * the place, the hops on it, the polygon of the navmesh, the two points of the graph with their link
+ * and the off mesh link of the file. It reads the game and changes nothing in it.
  */
 #ifndef SV_BOTWATCH_H
 #define SV_BOTWATCH_H

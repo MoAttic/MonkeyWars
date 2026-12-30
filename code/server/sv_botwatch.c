@@ -15,6 +15,7 @@
 #include "qcommon/com_format.h"
 #include "qcommon/com_matchspec.h"
 #include "qcommon/com_seat.h"
+#include "server/sv_bot_spread.h"
 #include "server/sv_bot_track.h"
 #include "server/sv_nav_file.h"
 #include "sys/sys_frame.h"
@@ -60,6 +61,7 @@ static struct Watch {
     uint64_t alive;        /* ticks of all bots */
     Sum sums[SV_BOT_DEEDS];
     Sv_BotTrack tracks[COM_SEAT_MAX];
+    Sv_BotSpread spread;
     int32_t last[COM_SEAT_MAX]; /* the point each bot was at */
     uint64_t crossed[LINK_KINDS];
     bool *visited; /* one for each point of the graph */
@@ -213,6 +215,22 @@ static Sv_BotSample sample_of(const SharedPlayer *player) {
 }
 
 /**
+ * Prints how far the fighters kept apart and how many of them fell.
+ */
+static void print_spread(void) {
+    char line[MOTECH_CONSOLE_LINE_MAX];
+    const Sv_BotSpreadMeans means = Sv_BotSpreadRead(&watch.spread);
+    Com_Text(line, sizeof line,
+             "botwatch: spread: %.2f fighters, nearest %.2f m, largest cluster %.2f, in a pack %.2f%%, zones %.2f",
+             means.fighters, means.nearest, means.largest, 100.0 * means.packed, means.zones);
+    motech_console_print(watch.console, line);
+    Com_Text(line, sizeof line, "botwatch: bodies: %llu blocks, %.1f s in touch, %llu deaths",
+             (unsigned long long)watch.spread.blocks, (double)watch.spread.contact / (double)TICKS_A_SECOND,
+             (unsigned long long)watch.spread.deaths);
+    motech_console_print(watch.console, line);
+}
+
+/**
  * Prints the sum of the watch.
  */
 static void print_sums(void) {
@@ -241,6 +259,7 @@ static void print_sums(void) {
                  (unsigned long long)watch.crossed[i]);
         motech_console_print(watch.console, line);
     }
+    print_spread();
 }
 
 /**
@@ -285,13 +304,28 @@ static void take_graph(void) {
 }
 
 /**
- * Looks at every bot of the match.
+ * Reads where a fighter is.
+ *
+ * @param player The fighter, a bot or a human.
+ * @return Its place.
+ */
+static Sv_BotPlace place_of(const SharedPlayer *player) {
+    const CVector3 *at = &player->actor.position0;
+    return (Sv_BotPlace){.alive = player->health > 0 && player->actionState != STATE_DEAD,
+                         .at = {at->x, at->y, at->z}};
+}
+
+/**
+ * Looks at every bot of the match and at how far all fighters keep apart.
  */
 static void watch_bots(void) {
+    Sv_BotPlace places[COM_SEAT_MAX] = {0};
     for (const SharedPlayer *player = g_transientPlayerList; player; player = player->next) {
         const int seat = player->playerIndex;
         const bool driven = player->computerControlled && player->aiController;
         const bool seated = seat >= 0 && seat < COM_SEAT_MAX;
+        if (seated)
+            places[seat] = place_of(player);
         if (!driven || !seated)
             continue;
         const Sv_BotSample sample = sample_of(player);
@@ -304,6 +338,7 @@ static void watch_bots(void) {
         else
             watch.last[seat] = -1;
     }
+    Sv_BotSpreadStep(&watch.spread, places);
 }
 
 /**

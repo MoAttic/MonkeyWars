@@ -253,7 +253,8 @@ static inline void SelectCorner_Places(const SelectPair pair[2], SelectPlace pla
     const bool second_chosen = pair[1].seated && pair[1].chosen;
     const bool left = !pair[0].seated || first_ready; /* the first fighter leaves the corner */
     const int alone = left && second_chosen && !second_ready ? 1 : 0;
-    const bool shows = pair[alone].seated && (pair[alone].ready || pair[alone].chosen);
+    const bool picked = pair[alone].ready || pair[alone].chosen;
+    const bool shows = pair[alone].seated && picked;
     places[0] = places[1] = SELECT_PLACE_NONE;
     if (first_ready && second_ready) {
         places[0] = SELECT_PLACE_LEFT;

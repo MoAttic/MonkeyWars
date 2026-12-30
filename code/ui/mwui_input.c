@@ -441,7 +441,9 @@ static bool takes_sides(MwuiKind kind)
 static MwuiAction secondary_on(MwuiNav *nav, const MwuiBox *boxes, int count, float scale, MoTechPointerPoint at)
 {
     const MwuiBox *row = find(boxes, count, mwui_reach(boxes, count, scale, at.x, at.y));
-    if (!row || (row->node->kind != MWUI_CHOICE && row->node->kind != MWUI_TABS))
+    if (!row)
+        return act(MWUI_ACT_BACK, 0, 0);
+    if (row->node->kind != MWUI_CHOICE && row->node->kind != MWUI_TABS)
         return act(MWUI_ACT_BACK, 0, 0);
     press_on(nav, row->node->id);
     return act(MWUI_ACT_ADJUST, row->node->id, -1);

@@ -421,13 +421,25 @@ static int row_act(const MwuiAction *action, PlayerSelectAnswer *answer)
     return MOTECH_OK;
 }
 
+/**
+ * Tells whether a controller has to wait. The registry sends no input of one that does, so an action of the first seat out of its turn
+ * is the pointer.
+ * @param seat The seat of the controller.
+ * @return True for one that has to wait.
+ */
+static bool seat_waits(int seat)
+{
+    if (player_count() == 0)
+        return true;
+    return seat != 0 && !drives(seat);
+}
+
 int PlayerSelect_Act(const MwuiAction *action, PlayerSelectAnswer *answer)
 {
     if (!action || !answer)
         return MOTECH_ERR_INVALID;
     *answer = (PlayerSelectAnswer){0};
-    /* The registry sends no input of a controller that waits, so an action of the first seat out of its turn is the pointer. */
-    const bool waits = player_count() == 0 || (action->seat != 0 && !drives(action->seat));
+    const bool waits = seat_waits(action->seat);
     switch (action->kind) {
     case MWUI_ACT_NONE:
         return MOTECH_OK;

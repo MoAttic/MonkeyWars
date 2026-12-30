@@ -265,7 +265,8 @@ static const MwuiNode *build(void *state, int *focus_id) {
     s_step = choice->step;
     s_page.count = SteelSquare_Build(s_page.node);
     add_small(0, STEEL_HEADING, "WARRIORS", STEEL_HEADING_LETTERS);
-    add_turned(choice, row, bots ? k_bots_looks : k_humans_looks, bots ? count.bots : count.humans, &steps[0]);
+    const RowLook *turned = bots ? k_bots_looks : k_humans_looks;
+    add_turned(choice, row, turned, bots ? count.bots : count.humans, &steps[0]);
     const RowLook *humans = look_for(k_humans_looks, count.humans);
     add_row(humans, bots ? &STEEL_SLOT_HUMAN_DIM : &STEEL_SLOT_HUMAN, count.humans);
     add_count(bots ? 0 : row, count_y(humans), count.humans, "HUMAN");

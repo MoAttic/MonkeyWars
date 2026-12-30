@@ -3138,7 +3138,8 @@ static bool shows_bar(const Paint *paint, const MwuiBox *box)
     if (node->bar != MWUI_BAR_CURSOR)
         return node->bar == MWUI_BAR_STANDS;
     const bool pointed = node->id != 0 && node->id == paint->frame->marked;
-    return box->focusable && (pointed || in_focus(paint->scene, node));
+    const bool aimed = pointed || in_focus(paint->scene, node);
+    return box->focusable && aimed;
 }
 
 /**
@@ -3450,6 +3451,19 @@ static int draw_folding(const Paint *paint, const MoTechRendererApi *r, const Mw
 }
 
 /**
+ * Tells whether the steel doors of a page slide. Doors that have gone stay out in the picture that ends their slide, before the step
+ * that closes the page.
+ * @return true while they do
+ * @param frame the frame
+ */
+static bool doors_slide(const Frame *frame)
+{
+    const bool parted = frame->view.pose.doors < 1.0f || frame->holding;
+    const bool apart = frame->view.moving || parted;
+    return frame->moves == MENU_FRAME_STEEL && apart;
+}
+
+/**
  * Draws one scene: the backdrop and then its parts as its run has them.
  * @return a MoTechStatus
  * @param given the paint of the scene, whose scale is not set yet
@@ -3459,9 +3473,7 @@ static int draw_folding(const Paint *paint, const MoTechRendererApi *r, const Mw
 static int emit_scene(const Paint *given, const MoTechRendererApi *r, bool world_live)
 {
     const Frame *frame = given->frame;
-    /* Doors that have gone stay out in the picture that ends their slide, before the step that closes the page. */
-    const bool parted = frame->view.pose.doors < 1.0f || frame->holding;
-    const bool steel = frame->moves == MENU_FRAME_STEEL, sliding = steel && (frame->view.moving || parted);
+    const bool steel = frame->moves == MENU_FRAME_STEEL, sliding = doors_slide(frame);
     UI_Scene drawn = *given->scene;
     if (sliding && drawn.backdrop == UI_BACKDROP_BLACK)
         drawn.backdrop = UI_BACKDROP_ROCK; /* the cartridge shows its rock between the parted consoles */

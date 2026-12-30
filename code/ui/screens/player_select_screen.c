@@ -442,30 +442,54 @@ static void page_ready(void)
 }
 
 /**
+ * Tells whether every name of a panel ends.
+ * @param panel The panel.
+ * @return True when each does.
+ */
+static bool names_end(const PlayerSelectPanel *panel)
+{
+    for (int place = 0; place < PAK_PLAYERS; ++place)
+        if (!memchr(panel->pak.name[place], '\0', sizeof panel->pak.name[place]))
+            return false;
+    return memchr(panel->name, '\0', sizeof panel->name) != nullptr;
+}
+
+/**
+ * Tells whether the page can show a panel: every index is inside its table and its phase fits the turn.
+ * @param panel The panel.
+ * @param player Its player, zero based.
+ * @param turn The player whose turn it is.
+ * @return True for a panel the page can show.
+ */
+static bool panel_valid(const PlayerSelectPanel *panel, int player, int turn)
+{
+    const bool phase_ok = (unsigned)panel->phase <= PLAYER_READY;
+    const bool cursor_ok = panel->cursor >= 0 && panel->cursor < PAK_NAME_CHARS;
+    const bool row_ok = panel->row >= PLAYER_ROW_NONE && panel->row < PLAYER_ROW_COUNT;
+    const bool pick_ok = panel->pick >= PLAYER_PICK_GUEST && panel->pick < PAK_PLAYERS;
+    const bool top_ok = panel->top >= 0 && panel->top <= PAK_PLAYERS;
+    const bool ready_ok = (panel->phase == PLAYER_READY) == (player < turn);
+    const bool turn_ok = ready_ok && (panel->phase == PLAYER_WAITING) == (player > turn);
+    const bool places_ok = cursor_ok && row_ok && pick_ok;
+    if (!phase_ok || !places_ok || !top_ok)
+        return false;
+    return turn_ok && names_end(panel);
+}
+
+/**
  * Tells whether the page can show the state: every index is inside its table and every string ends.
  * @param state The state.
  * @return True for a state the page can show.
  */
 static bool state_valid(const PlayerSelectState *state)
 {
-    if (state->players < 1 || state->players > PLAYER_SELECT_MOST || state->turn < 0 || state->turn > state->players)
+    const bool players_ok = state->players >= 1 && state->players <= PLAYER_SELECT_MOST;
+    const bool turn_ok = state->turn >= 0 && state->turn <= state->players;
+    if (!players_ok || !turn_ok)
         return false;
-    for (int player = 0; player < state->players; ++player) {
-        const PlayerSelectPanel *panel = &state->panel[player];
-        const bool phase_ok = (unsigned)panel->phase <= PLAYER_READY;
-        const bool cursor_ok = panel->cursor >= 0 && panel->cursor < PAK_NAME_CHARS;
-        const bool row_ok = panel->row >= PLAYER_ROW_NONE && panel->row < PLAYER_ROW_COUNT;
-        const bool pick_ok = panel->pick >= PLAYER_PICK_GUEST && panel->pick < PAK_PLAYERS;
-        const bool ready_ok = (panel->phase == PLAYER_READY) == (player < state->turn);
-        const bool turn_ok = ready_ok && (panel->phase == PLAYER_WAITING) == (player > state->turn);
-        if (!phase_ok || !cursor_ok || !row_ok || !pick_ok || !turn_ok)
+    for (int player = 0; player < state->players; ++player)
+        if (!panel_valid(&state->panel[player], player, state->turn))
             return false;
-        if (panel->top < 0 || panel->top > PAK_PLAYERS || !memchr(panel->name, '\0', sizeof panel->name))
-            return false;
-        for (int place = 0; place < PAK_PLAYERS; ++place)
-            if (!memchr(panel->pak.name[place], '\0', sizeof panel->pak.name[place]))
-                return false;
-    }
     return true;
 }
 

@@ -11,7 +11,7 @@
     "\"pickups\":[]" more "}"
 #define SURFACES "{\"solid\":true},{\"solid\":false,\"water_y\":-0.5,\"damage\":2}"
 
-/* The parts of the member lighting as MonkeyWarsModInstaller writes them. */
+/* The parts of the member lighting as ModInstaller writes them. */
 #define NORMALS "{\"form\":\"vertex\"}"
 #define LIGHT(type, color, intensity, shadow, direction)                                                           \
     "{\"type\":" type ",\"color\":" color ",\"intensity\":" intensity ",\"shadow\":" shadow                        \

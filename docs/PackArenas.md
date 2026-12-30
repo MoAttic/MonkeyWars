@@ -20,7 +20,7 @@ refused too, and so is a `navmesh.bin` with a lift link. Make such a pack again 
 
 ## Lighting
 
-`level.json` may hold `lighting`, the light of the source game as MonkeyWarsModInstaller writes it by its normalization
+`level.json` may hold `lighting`, the light of the source game as ModInstaller writes it by its normalization
 contract. An arena without it is valid. One with it must be whole, or the arena is refused. Colors run from 0 to 1, distances
 are metres.
 

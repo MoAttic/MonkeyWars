@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The baked light of a level, motech.baked-light/1: the light of lamps, sky and bounce on every surface, the share
- * of each live light that the walls let through, and the weak light in the air for things that move. MonkeyWarsModInstaller
+ * of each live light that the walls let through, and the weak light in the air for things that move. ModInstaller
  * writes it. A cartridge level holds it in the pack ragewars-light and an imported level in its own pack.
  *
  * All light is linear and has no division by pi. A stored byte is the square root of the light over a scale. The reader is

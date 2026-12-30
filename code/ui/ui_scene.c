@@ -1957,28 +1957,26 @@ static int place_pane(const MwuiBox *box, SoftPane *out)
 }
 
 /**
- * Draws one picture of a sweep in black through its own alpha, over the whole box with one uniform scale, so no bar shows at any
+ * Draws one image of a sweep in black through its own alpha, over the whole box with one uniform scale, so no bar shows at any
  * aspect.
- * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a picture the assets do not hold
- * @param paint the paint
+ * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for an image the assets do not hold
  * @param r the r
  * @param box the box
- * @param picture the picture, under MENU_SWEEP_SOLID
- * @param share how much of it is drawn, 0 to 1
+ * @param image a picture of the sweep or a part of a blend
+ * @param share how much of it is drawn, 0 to 255
  */
-static int draw_sweep_picture(const Paint *paint, const MoTechRendererApi *r, MwuiRect box, int picture, float share)
+static int draw_sweep_image(const MoTechRendererApi *r, MwuiRect box, const MoTechImage *image, uint8_t share)
 {
-    const MoTechImage *image = UI_AssetsImage(paint->assets, menu_sweep_key(picture));
     if (!image || image->width == 0 || image->height == 0)
         return MOTECH_ERR_NOT_FOUND;
     const MoTechRect part =
         cover_part((float)image->width, (float)image->height, box.x1 - box.x0, box.y1 - box.y0, 0.5f);
-    return draw_part(r, image, part, box, (MoTechColor){0, 0, 0, (uint8_t)lroundf(255.0f * share)});
+    return draw_part(r, image, part, box, (MoTechColor){0, 0, 0, share});
 }
 
 /**
- * Draws the sweep of a cover as it stands now. The next picture comes in over the one before, which goes only once the next one
- * is whole, so what is black under both never lightens on the way.
+ * Draws the sweep of a cover as it stands now. Between two pictures every texel is as black as the two mixed by how far the next
+ * one has come, so the light left only moves from the one to the other. The solid black comes over the last picture.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -1989,15 +1987,21 @@ static int draw_sweep(const Paint *paint, const MoTechRendererApi *r, const Mwui
     const MenuSweepLook look = menu_sweep_shown((MenuCover)(box->node->sweep - 1));
     if (look.picture == MENU_SWEEP_SOLID)
         return draw_solid(r, box->rect, (MoTechColor){0, 0, 0, 255});
+    const uint8_t comes = (uint8_t)lroundf(255.0f * look.next);
     const bool last = look.picture + 1 == MENU_SWEEP_SOLID;
-    const float stands = last ? 1.0f : fminf(2.0f - 2.0f * look.next, 1.0f);
-    const float comes = last ? look.next : fminf(2.0f * look.next, 1.0f);
-    const int status = draw_sweep_picture(paint, r, box->rect, look.picture, stands);
-    if (status != MOTECH_OK || !(comes > 0.0f))
-        return status;
-    if (last)
-        return draw_solid(r, box->rect, (MoTechColor){0, 0, 0, (uint8_t)lroundf(255.0f * comes)});
-    return draw_sweep_picture(paint, r, box->rect, look.picture + 1, comes);
+    if (comes == 0 || last) {
+        const int status = draw_sweep_image(r, box->rect, UI_AssetsImage(paint->assets, menu_sweep_key(look.picture)), 255);
+        if (status != MOTECH_OK || comes == 0)
+            return status;
+        return draw_solid(r, box->rect, (MoTechColor){0, 0, 0, comes});
+    }
+    const UI_SweepBlend *blend = UI_AssetsSweepBlend(paint->assets, look.picture);
+    if (!blend)
+        return MOTECH_ERR_NOT_FOUND;
+    int status = draw_sweep_image(r, box->rect, &blend->shared, 255);
+    if (status == MOTECH_OK)
+        status = draw_sweep_image(r, box->rect, &blend->arriving, comes);
+    return status == MOTECH_OK ? draw_sweep_image(r, box->rect, &blend->leaving, (uint8_t)(255 - comes)) : status;
 }
 
 /**

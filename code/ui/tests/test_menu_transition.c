@@ -294,6 +294,7 @@ static void check_sweeps(void)
 /** Each cover has a sweep of its own, which ends after the same time at every rate and keeps its black until it is lifted. */
 static void check_covers(void)
 {
+    menu_sweep_blend_set(true);
     for (int pace = 0; pace < PACES; ++pace) {
         const double takes = menu_sweep_seconds(MENU_SWEEP_TRIALS);
         Test_Check(menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_IDLE && menu_sweep_step(MENU_COVER_MATCH, 9.0) == MENU_SWEEP_IDLE,

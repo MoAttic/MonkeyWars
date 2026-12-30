@@ -268,7 +268,10 @@ MenuSweepStage menu_sweep_stage(MenuCover cover);
 /* Lifts a cover. */
 void menu_sweep_reset(MenuCover cover);
 
-/* What a render draws of a cover now, menu_lag behind its newest step. */
+/* Whether a sweep blends each picture into the next, as r_texAnimInterp says. Off until it is set, and then a sweep steps. */
+void menu_sweep_blend_set(bool on);
+
+/* What a render draws of a cover now, menu_lag behind its newest step. next is 0 while sweeps do not blend. */
 MenuSweepLook menu_sweep_shown(MenuCover cover);
 
 #ifdef __cplusplus

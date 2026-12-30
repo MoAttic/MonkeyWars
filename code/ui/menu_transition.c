@@ -372,6 +372,13 @@ const char *menu_sweep_key(int picture)
     return keys[picture];
 }
 
+static bool g_sweep_blend; /* see menu_sweep_blend_set */
+
+void menu_sweep_blend_set(bool on)
+{
+    g_sweep_blend = on;
+}
+
 /** The sweep of each cover. */
 static struct {
     MenuSweep sweep;
@@ -411,5 +418,8 @@ void menu_sweep_reset(MenuCover cover)
 
 MenuSweepLook menu_sweep_shown(MenuCover cover)
 {
-    return menu_sweep_look(g_covers[cover].sweep, g_covers[cover].seconds - g_lag);
+    MenuSweepLook look = menu_sweep_look(g_covers[cover].sweep, g_covers[cover].seconds - g_lag);
+    if (!g_sweep_blend)
+        look.next = 0.0f;
+    return look;
 }

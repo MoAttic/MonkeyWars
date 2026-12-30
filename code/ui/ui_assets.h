@@ -150,6 +150,23 @@ void UI_AssetsFree(UI_Assets *assets);
 const MoTechImage *UI_AssetsSkin(const UI_Assets *assets, MwuiSkin skin);
 
 /**
+ * Two neighbouring sweep pictures taken apart: the black both hold, the black only the later one holds and the black only the
+ * earlier one holds. No texel is in both of the last two.
+ * @behavior Drawn over one another at shares 1, t and 1 - t they cover exactly as much as the two pictures mixed at t.
+ * @invariant The three have the size of the pictures.
+ */
+typedef struct UI_SweepBlend {
+    MoTechImage shared, arriving, leaving;
+} UI_SweepBlend;
+
+/**
+ * The blend of a sweep picture into the next one.
+ * @behavior Returns it for a picture under MENU_SWEEP_SOLID - 1, once a tree with a sweep was prepared.
+ * @invariant The images live as long as the assets. nullptr before that, and for any other picture.
+ */
+const UI_SweepBlend *UI_AssetsSweepBlend(const UI_Assets *assets, int picture);
+
+/**
  * The image of a key.
  * @behavior Returns the image an MWUI_IMAGE node of that key draws, or nullptr when the key is not held.
  * @invariant The image lives until the next change of the images.

@@ -45,6 +45,9 @@ typedef struct FontBanks {
     MoTechImage image[UI_FONT_BANKS_MAX];
 } FontBanks;
 
+/** The pairs of neighbouring sweep pictures. */
+enum { SWEEP_PAIRS = MENU_SWEEP_SOLID - 1 };
+
 struct UI_Assets {
     Pack_Image skin_pixels[MWUI_SKIN_COUNT];
     MoTechImage skin[MWUI_SKIN_COUNT];
@@ -65,6 +68,8 @@ struct UI_Assets {
     MoTechImage rock_image;
     uint8_t *vignette_rgba;
     MoTechImage vignette_image;
+    uint8_t *sweep_rgba; /* the pixels of every image of sweep_blend, nullptr until they are built */
+    UI_SweepBlend sweep_blend[SWEEP_PAIRS];
     ImageSlot images[UI_ASSETS_MAX_IMAGES];
     uint32_t image_hashes[UI_ASSETS_MAX_IMAGES]; /* of the key of each slot, side by side for the search */
     int image_count;
@@ -434,6 +439,7 @@ void UI_AssetsFree(UI_Assets *assets)
     free(assets->rock_rgba);
     free(assets->vignette_rgba);
     free(assets->ink_rgba);
+    free(assets->sweep_rgba);
     for (int i = 0; i < assets->image_count; i++) {
         Pack_ImageFree(&assets->images[i].pixels);
         free(assets->images[i].composed);
@@ -810,7 +816,59 @@ static int ready_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
 }
 
 /**
- * Loads the pictures of the sweeps.
+ * Takes the alpha of two sweep pictures apart, texel by texel, into the three images of their blend.
+ * @param from the picture that stands
+ * @param to the picture that comes, of the same size
+ * @param rgba room for the three images, cleared
+ */
+static void split_sweep_pair(const MoTechImage *from, const MoTechImage *to, uint8_t *rgba)
+{
+    const size_t texels = (size_t)from->width * (size_t)from->height;
+    for (size_t i = 0; i < texels; ++i) {
+        const size_t alpha = i * 4u + 3u;
+        const unsigned a = from->rgba[alpha], b = to->rgba[alpha];
+        const unsigned shared = a < b ? a : b, open = 255u - shared;
+        rgba[alpha] = (uint8_t)shared;
+        if (open == 0)
+            continue;
+        rgba[texels * 4u + alpha] = (uint8_t)(((b - shared) * 255u + open / 2u) / open);
+        rgba[texels * 8u + alpha] = (uint8_t)(((a - shared) * 255u + open / 2u) / open);
+    }
+}
+
+/**
+ * Builds the blend of every pair of neighbouring sweep pictures, once.
+ * @param assets the assets, holding every picture of the sweep
+ * @return MOTECH_OK, MOTECH_ERR_NOMEM, or MOTECH_ERR_FORMAT for pictures of unlike sizes
+ */
+static int build_sweep_blend(UI_Assets *assets)
+{
+    if (assets->sweep_rgba)
+        return MOTECH_OK;
+    const MoTechImage *first = &slot_of(assets, menu_sweep_key(0))->image;
+    const uint32_t width = first->width, height = first->height;
+    for (int picture = 1; picture < MENU_SWEEP_SOLID; ++picture) {
+        const MoTechImage *image = &slot_of(assets, menu_sweep_key(picture))->image;
+        if (image->width != width || image->height != height)
+            return MOTECH_ERR_FORMAT;
+    }
+    const size_t bytes = (size_t)width * (size_t)height * 4u;
+    uint8_t *rgba = calloc((size_t)SWEEP_PAIRS * 3u, bytes);
+    if (!rgba)
+        return MOTECH_ERR_NOMEM;
+    for (int pair = 0; pair < SWEEP_PAIRS; ++pair) {
+        uint8_t *at = rgba + (size_t)pair * 3u * bytes;
+        split_sweep_pair(&slot_of(assets, menu_sweep_key(pair))->image, &slot_of(assets, menu_sweep_key(pair + 1))->image, at);
+        assets->sweep_blend[pair] = (UI_SweepBlend){.shared = {width, height, at},
+                                                    .arriving = {width, height, at + bytes},
+                                                    .leaving = {width, height, at + 2u * bytes}};
+    }
+    assets->sweep_rgba = rgba;
+    return MOTECH_OK;
+}
+
+/**
+ * Loads the pictures of the sweeps and builds their blends.
  * @param assets the assets
  * @param vfs the vfs
  * @return MOTECH_OK or a negative MoTechStatus
@@ -820,7 +878,7 @@ static int ready_sweep(UI_Assets *assets, MoTechVfs *vfs)
     int status = MOTECH_OK;
     for (int picture = 0; status == MOTECH_OK && picture < MENU_SWEEP_SOLID; ++picture)
         status = ready_key(assets, vfs, menu_sweep_key(picture));
-    return status;
+    return status == MOTECH_OK ? build_sweep_blend(assets) : status;
 }
 
 /**
@@ -903,6 +961,13 @@ const MoTechImage *UI_AssetsImage(const UI_Assets *assets, const char *key)
 {
     const ImageSlot *slot = slot_of(assets, key);
     return slot ? &slot->image : nullptr;
+}
+
+const UI_SweepBlend *UI_AssetsSweepBlend(const UI_Assets *assets, int picture)
+{
+    if (!assets || !assets->sweep_rgba || picture < 0 || picture >= SWEEP_PAIRS)
+        return nullptr;
+    return &assets->sweep_blend[picture];
 }
 
 /**

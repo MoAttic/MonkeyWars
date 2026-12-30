@@ -1452,6 +1452,7 @@ static void live_fog(void *user, int level) {
 static void live_texture_interp(void *user, bool on) {
     (void)user;
     R_ModelTextureInterpSet(on);
+    menu_sweep_blend_set(on);
 }
 
 static void live_fov(void *user, int player, int degrees) {

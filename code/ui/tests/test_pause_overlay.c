@@ -328,7 +328,9 @@ static void check_match_wipe(void)
         whoosh[i] = (MoTechImage){1, 1, whoosh_px[i]};
         Test_Check(UI_AssetsAddImage(g_assets, key, &whoosh[i]) == MOTECH_OK, "a sweep picture is held");
     }
+    Test_Check(UI_AssetsPrepare(g_assets, nullptr, UI_CoverTree(MENU_COVER_MATCH)) == MOTECH_OK, "the sweep is prepared");
     const Recorder notice = draw_alone(PAUSE_SCREEN_START);
+    menu_sweep_blend_set(true);
     menu_sweep_reset(MENU_COVER_MATCH);
     (void)menu_sweep_start(MENU_COVER_MATCH, MENU_SWEEP_MATCH);
     Test_Check(UI_ScreenCut(COVER_OWNER_MATCH, UI_CUT_SETTLED) == MOTECH_OK, "the wipe opens over the notice");
@@ -338,12 +340,12 @@ static void check_match_wipe(void)
         const MenuSweepLook look = menu_sweep_shown(MENU_COVER_MATCH);
         draw_frame();
         const bool solid = frame * MENU_STEP >= menu_sweep_dark_seconds(MENU_SWEEP_MATCH) - 1e-6;
-        const int pictures = solid ? 0 : 1 + (look.next > 1e-4f);
+        const int pictures = solid ? 0 : look.next > 1.0f / 510.0f ? 3 : 1;
         Test_Check(rec.glyphs == notice.glyphs && rec.seen.panel_quads == notice.seen.panel_quads &&
                        notice.seen.panel_quads > 0 && rec.rock_quads == 1 && notice.rock_quads == 1,
                    "the notice on its one rock shows through the clear backdrop");
         Test_Check(rec.sweep_quads == pictures && rec.black_quads == (solid ? 1 : 0),
-                   "the picture of the sweep and the one that comes in draw, or the solid black of the hold");
+                   "the picture of the sweep or its three part blend draws, or the solid black of the hold");
         Test_Check(rec.cover_last, "the wipe draws above everything");
         if (frame < SWEEP_STEPS(MENU_SWEEP_MATCH) - 1) {
             Test_Check(menu_sweep_step(MENU_COVER_MATCH, MENU_STEP) == MENU_SWEEP_RUNS, "the wipe moves on");
@@ -356,6 +358,7 @@ static void check_match_wipe(void)
     draw_frame();
     Test_Check(!UI_SceneActive() && rec.glyphs == 0 && rec.slices == 0 && rec.sweep_quads == 0 && rec.black_quads == 0,
                "nothing is left on the screen");
+    menu_sweep_blend_set(false);
 }
 
 /**

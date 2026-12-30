@@ -1219,47 +1219,123 @@ static void check_presented_hold(const UI_Assets *assets, const MoTechRendererAp
     UI_SceneClearAll();
 }
 
+/* The texels of each test picture of the sweep. Black leaves one as it arrives in another, while each picture as a whole is
+ * blacker than the one before. */
+enum { SWEEP_TEXELS = 4 };
+static uint8_t sweep_px[MENU_SWEEP_SOLID][SWEEP_TEXELS * 4];
+
+/** The alpha of a texel of a test picture, and 255 for the solid black after the last one. */
+static float sweep_alpha(int picture, int texel)
+{
+    return picture == MENU_SWEEP_SOLID ? 1.0f : (float)sweep_px[picture][texel * 4 + 3] / 255.0f;
+}
+
+/** Fills the test pictures: one texel darkens, one clears, one darkens slowly and one turns black half way. */
+static void fill_sweep_pictures(void)
+{
+    for (int i = 0; i < MENU_SWEEP_SOLID; ++i) {
+        const int alpha[SWEEP_TEXELS] = {23 * i, 253 - 23 * i, 10 * i, i < 6 ? 0 : 255};
+        for (int t = 0; t < SWEEP_TEXELS; ++t)
+            sweep_px[i][t * 4 + 3] = (uint8_t)alpha[t];
+    }
+}
+
+/** The light the recorded draws leave of a white texel, after checking that each of them only darkens the whole target. */
+static float sweep_light(int texel)
+{
+    float light = 1.0f;
+    for (int d = 0; d < rec.count; ++d) {
+        const Draw *drawn_now = &rec.log[d];
+        Test_Check(drawn_now->color[0] == 0 && drawn_now->color[1] == 0 && drawn_now->color[2] == 0,
+                   "a sweep only darkens a white target");
+        Test_Check(near(drawn_now->dst.w, 640.0f, 1e-3f) && near(drawn_now->dst.h, 480.0f, 1e-3f), "and covers all of it");
+        const float alpha = drawn_now->pixels ? (float)drawn_now->pixels[texel * 4 + 3] / 255.0f : 1.0f;
+        light *= 1.0f - alpha * (float)drawn_now->color[3] / 255.0f;
+    }
+    return light;
+}
+
 /**
- * Checks that a sweep only darkens what it covers, that it draws the picture it stands at and the next one, and that it and a fill
- * end on solid black over the whole target.
+ * Checks one frame of a sweep: blended, every texel stands between its two pictures by how far the next one has come, and
+ * stepping, one whole picture stands.
+ * @param look what the cover shows
+ * @param blend whether sweeps blend
+ * @return the mean light the frame leaves
+ */
+static float check_sweep_frame(MenuSweepLook look, bool blend)
+{
+    const bool solid = look.picture == MENU_SWEEP_SOLID;
+    float mean = 0.0f;
+    for (int t = 0; t < SWEEP_TEXELS; ++t) {
+        const float light = sweep_light(t);
+        const float from = 1.0f - sweep_alpha(look.picture, t);
+        const float to = solid ? 0.0f : 1.0f - sweep_alpha(look.picture + 1, t);
+        Test_Check(near(light, from + (to - from) * look.next, 2.5f / 255.0f), "a texel moves straight to the next picture");
+        mean += light / (float)SWEEP_TEXELS;
+    }
+    if (!blend)
+        Test_Check(look.next == 0.0f && rec.count == 1 && rec.log[0].color[3] == 255 &&
+                       rec.log[0].pixels == (solid ? nullptr : sweep_px[look.picture]),
+                   "a stepping sweep draws the one picture it stands at, whole");
+    return mean;
+}
+
+/**
+ * Checks every frame of every sweep, stepping and blended: the light left never rises, and the sweep is solid black for its hold.
+ * @param assets the assets, holding the pictures of the sweep
+ * @param api the renderer
+ * @param cover the cover scene
+ */
+static void check_sweep_frames(const UI_Assets *assets, const MoTechRendererApi *api, const UI_Scene *cover)
+{
+    for (int s = 0; s < MENU_SWEEP_KINDS * 2; ++s) {
+        const MenuSweep sweep = (MenuSweep)(s / 2);
+        const bool blend = s % 2 != 0;
+        const double dark = menu_sweep_dark_seconds(sweep), step = 1.0 / 240.0;
+        menu_sweep_blend_set(blend);
+        UI_SceneClearAll();
+        menu_sweep_reset(MENU_COVER_MATCH);
+        Test_Check(menu_sweep_start(MENU_COVER_MATCH, sweep) && UI_SceneShow(UI_LAYER_COVER, cover), "a cover shows");
+        float last = 1.0f;
+        int blended = 0;
+        for (int i = 0; menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS; ++i) {
+            const MenuSweepLook look = menu_sweep_shown(MENU_COVER_MATCH);
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "a cover draws");
+            const float mean = check_sweep_frame(look, blend);
+            Test_Check(mean <= last + 1.0f / 255.0f, "the light left never rises, between the pictures either");
+            last = mean;
+            blended += rec.count > 1;
+            const bool solid = rec.count == 1 && rec.log[0].pixels == nullptr;
+            Test_Check(solid == (i * step >= dark - 1e-6), "it is solid black for its hold and not before");
+            (void)menu_sweep_step(MENU_COVER_MATCH, step);
+        }
+        Test_Check(blend == (blended > 0), "a sweep blends exactly while the setting says so");
+    }
+    menu_sweep_blend_set(false);
+}
+
+/**
+ * Checks the sweeps frame by frame, and that they and a fill end on solid black over the whole target.
  * @param theme the theme
  * @param assets the assets, holding the pictures of the sweep
  * @param api the renderer
  */
 static void check_sweep_and_fill(const MwuiTheme *theme, UI_Assets *assets, const MoTechRendererApi *api)
 {
-    static uint8_t sweep_px[MENU_SWEEP_SOLID][4];
     MoTechImage pictures[MENU_SWEEP_SOLID];
+    fill_sweep_pictures();
     for (int i = 0; i < MENU_SWEEP_SOLID; ++i) {
-        pictures[i] = (MoTechImage){1, 1, sweep_px[i]};
+        pictures[i] = (MoTechImage){SWEEP_TEXELS, 1, sweep_px[i]};
         Test_Check(UI_AssetsAddImage(assets, menu_sweep_key(i), &pictures[i]) == MOTECH_OK, "a picture of the sweep is added");
     }
     const UI_Scene cover = {.root = UI_CoverTree(MENU_COVER_MATCH), .theme = theme, .type = &UI_SCREEN_COVER,
                             .design_w = theme->design_w, .design_h = theme->design_h, .backdrop = UI_BACKDROP_CLEAR, .text = words};
-    for (int s = 0; s < MENU_SWEEP_KINDS; ++s) {
-        const double dark = menu_sweep_dark_seconds((MenuSweep)s), step = 1.0 / 240.0;
-        UI_SceneClearAll();
-        menu_sweep_reset(MENU_COVER_MATCH);
-        Test_Check(menu_sweep_start(MENU_COVER_MATCH, (MenuSweep)s) && UI_SceneShow(UI_LAYER_COVER, &cover), "a cover shows");
-        for (int i = 0; menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS; ++i) {
-            const MenuSweepLook look = menu_sweep_shown(MENU_COVER_MATCH);
-            reset(-1);
-            Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "a cover draws");
-            const bool two = look.picture < MENU_SWEEP_SOLID && look.next > 0.0f;
-            int whole = 0;
-            for (int d = 0; d < rec.count; ++d) {
-                const Draw *drawn_now = &rec.log[d];
-                Test_Check(drawn_now->color[0] == 0 && drawn_now->color[1] == 0 && drawn_now->color[2] == 0,
-                           "a sweep only darkens a white target");
-                Test_Check(near(drawn_now->dst.w, 640.0f, 1e-3f) && near(drawn_now->dst.h, 480.0f, 1e-3f), "and covers all of it");
-                whole += drawn_now->color[3] == 255;
-            }
-            Test_Check(rec.count >= 1 && rec.count <= (two ? 2 : 1) && whole >= 1, "one of its two pictures always stands whole");
-            const bool solid = rec.count == 1 && rec.log[0].pixels == nullptr;
-            Test_Check(solid == (i * step >= dark - 1e-6), "it is solid black for its hold and not before");
-            (void)menu_sweep_step(MENU_COVER_MATCH, step);
-        }
-    }
+    Test_Check(UI_AssetsSweepBlend(assets, 0) == nullptr, "no blend is built before a sweep is prepared");
+    Test_Check(UI_AssetsPrepare(assets, nullptr, cover.root) == MOTECH_OK, "a sweep is prepared");
+    Test_Check(UI_AssetsSweepBlend(assets, 0) != nullptr && UI_AssetsSweepBlend(assets, MENU_SWEEP_SOLID - 1) == nullptr,
+               "every picture but the last has a blend");
+    check_sweep_frames(assets, api, &cover);
     menu_sweep_reset(MENU_COVER_MATCH);
     static const MwuiNode fill = {.kind = MWUI_FILL};
     const UI_Scene solid = {.root = &fill, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,

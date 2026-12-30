@@ -58,6 +58,7 @@ void R_LightsSetCamera(const float position[3], const float forward[3]) {
     (void)position;
     (void)forward;
 }
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the renderer's own signature. */
 void R_LightsAddWorld(uintptr_t source, float x, float y, float z, float radius, float r, float g,
                       float b, float intensity, float falloff, float wrap, float spec_scale,
                       unsigned flags) {

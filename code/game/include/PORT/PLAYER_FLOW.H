@@ -62,7 +62,7 @@ int G_MenuPlayerFlowAction(int owner, const MwuiAction *action);
 /**
  * Reads who may play the Trial chosen from the list and who did last.
  * @param choice Receives the limits and the count, one player when nobody chose yet.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing destination or MOTECH_ERR_NOMEM for a list that does not read.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a missing destination.
  * @behavior Implemented in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c, as the one below.
  */
 int G_TrialsSeats(HeadcountChoice *choice);
@@ -71,7 +71,7 @@ int G_TrialsSeats(HeadcountChoice *choice);
  * Sets the game to the Trial chosen from the list. A Trial that cannot start says why in a notice over the page.
  * @param count Who plays.
  * @param ready Receives whether it can start.
- * @return MOTECH_OK, MOTECH_ERR_NOMEM for a list that does not read, or the refusal of the notice.
+ * @return MOTECH_OK or the refusal of the notice.
  */
 int G_TrialsPrepare(Headcount count, bool *ready);
 

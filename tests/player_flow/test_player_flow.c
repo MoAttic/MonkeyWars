@@ -192,7 +192,7 @@ static void enter(PlayerFlowMode mode) {
     if (mode == PLAYER_FLOW_TRIAL) {
         TrialsList list;
         press(TITLE_ID_MAIN_TRIALS);
-        Test_Check(top() == TRIALS_OWNER_SUBMENU && G_TrialsList(true, &list) == MOTECH_OK && list.count > 0, "the Trials list");
+        Test_Check(top() == TRIALS_OWNER_SUBMENU && G_TrialsList(&list) == MOTECH_OK && list.count == 2, "the Trials list");
         press(TRIALS_ID_LIST_FIRST);
     } else {
         press(TITLE_ID_MAIN_ARCADE);

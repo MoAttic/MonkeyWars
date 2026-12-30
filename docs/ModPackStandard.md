@@ -142,8 +142,8 @@ An entry of `characters` has `model`, `moves` (the clips it brings), the optiona
 ## Trials
 
 A campaign is authored: its rooms play the arenas of a game in a fixed order, with the bosses and mechanisms of its story.
-The Trials list shows Rage Wars and each campaign that a pack brings in the form of
-[monkeywars.trials/1](../code/assets/schemas/monkeywars.trials.1.schema.json). The Catacombs stands beside them, an
+A pack brings one in the form of [monkeywars.trials/1](../code/assets/schemas/monkeywars.trials.1.schema.json). The game
+checks it at the start and does not offer it: the Trials list shows The Arena and The Catacombs alone. The Catacombs is an
 endless climb that mixes the arenas, fighters and weapons of all packs at random.
 
 ## Before a pack ships

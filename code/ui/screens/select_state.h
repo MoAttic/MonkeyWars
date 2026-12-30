@@ -78,18 +78,10 @@ static inline int UI_SelectEquipRow(int player, int row) {
     return UI_SELECT_ID_EQUIP_ROW + UI_SELECT_EQUIP_ROWS * player + row;
 }
 
-/** Why the Trials notice is up. */
-typedef enum UI_TrialNotice {
-    UI_TRIAL_NOTICE_PADS, /* Player 2 has no controller */
-    UI_TRIAL_NOTICE_PACK, /* the pack of the campaign is not installed */
-    UI_TRIAL_NOTICE_MAP   /* this build has no map of the campaign */
-} UI_TrialNotice;
-
 /** The Trial chosen from the list. All zeros is the campaign of the cartridge, and a count nobody chose yet stands for one player. */
 typedef struct UI_SelectTrial {
     TrialsCampaign campaign;
     Headcount count; /* a bot, when there is one, plays Player 2 */
-    UI_TrialNotice notice;
 } UI_SelectTrial;
 
 /** The kinds of items the bag of a Trials run holds. */

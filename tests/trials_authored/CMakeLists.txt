@@ -3,6 +3,7 @@
 add_executable(test_trials_authored test_trials_authored.c
     "${PROJECT_SOURCE_DIR}/code/trials/trials_authored.c"
     "${PROJECT_SOURCE_DIR}/code/trials/trials_boss.c"
+    "${PROJECT_SOURCE_DIR}/code/trials/trials_campaign.c"
     "${PROJECT_SOURCE_DIR}/code/trials/trials_page.c"
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c")
 target_compile_features(test_trials_authored PRIVATE c_std_23)

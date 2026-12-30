@@ -245,27 +245,6 @@ static int trials_catalog(int owner, const MwuiAction *action) {
 }
 
 /**
- * Puts the notice over the page that stands.
- * @param why What it says.
- * @return MOTECH_OK or the refusal of the page.
- */
-static int trials_tell(UI_TrialNotice why) {
-    UI_SelectStateGet()->trial.notice = why;
-    return UI_ScreenOpen(TRIALS_OWNER_NOTICE);
-}
-
-/**
- * Finds the Trial chosen last. A Trial started from the console opens the page of its players before any list was read.
- * @return The Trial, or nullptr for a list that does not read.
- */
-static const TrialsCampaign *trials_chosen(void) {
-    if (TrialsCampaign_Count() == 0 && TrialsCampaign_Read() != MOTECH_OK) {
-        return nullptr;
-    }
-    return TrialsCampaign_At(trials_place);
-}
-
-/**
  * Reads who plays a Trial.
  * @param campaign The Trial.
  * @return The count played last, or one player when nobody chose or the Trial has no seat for it.
@@ -278,18 +257,12 @@ static Headcount trials_count(const TrialsCampaign *campaign) {
 
 int G_TrialsPrepare(Headcount count, bool *ready) {
     UI_SelectTrial *trial = &UI_SelectStateGet()->trial;
-    const TrialsCampaign *campaign = trials_chosen();
+    const TrialsCampaign *campaign = TrialsCampaign_At(trials_place);
     *ready = false;
-    if (campaign == nullptr) {
-        return MOTECH_ERR_NOMEM;
-    }
     trial->campaign = *campaign;
     trial->count = count;
     if (count.humans == TRIALS_FIGHTERS && trials_pads() < TRIALS_PADS_NEEDED) {
-        return trials_tell(UI_TRIAL_NOTICE_PADS);
-    }
-    if (!campaign->map) {
-        return trials_tell(UI_TRIAL_NOTICE_MAP);
+        return UI_ScreenOpen(TRIALS_OWNER_NOTICE);
     }
     if (campaign->graph[0] != '\0') {
         g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH; /* the save file of the first player keeps the run */
@@ -313,7 +286,7 @@ static bool trials_leaves(const MwuiAction *action, int row) {
 }
 
 /**
- * Answers the list of the Trials: a Trial leads to the number of its players, and one whose pack is missing says so.
+ * Answers the list of the Trials: a Trial leads to the number of its players.
  * @param action Solved menu action.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
@@ -332,39 +305,28 @@ static int trials_list(const MwuiAction *action) {
     if (action->id < TRIALS_ID_LIST_FIRST) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    const TrialsCampaign *campaign = TrialsCampaign_At(action->id - TRIALS_ID_LIST_FIRST);
-    if (campaign == nullptr) {
+    const int place = action->id - TRIALS_ID_LIST_FIRST;
+    if (TrialsCampaign_At(place) == nullptr) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    trials_place = action->id - TRIALS_ID_LIST_FIRST;
-    if (!campaign->installed) {
-        UI_SelectStateGet()->trial.campaign = *campaign; /* the notice names it */
-        return trials_tell(UI_TRIAL_NOTICE_PACK);
-    }
+    trials_place = place;
     const int closed = UI_ScreenClose(TRIALS_OWNER_SUBMENU);
     return closed != MOTECH_OK ? closed : G_PlayerFlowOpen(PLAYER_FLOW_TRIAL);
 }
 
-int G_TrialsList(bool again, TrialsList *list) {
+int G_TrialsList(TrialsList *list) {
     if (!list) {
         return MOTECH_ERR_INVALID;
     }
-    const int status = again ? TrialsCampaign_Read() : MOTECH_OK;
-    if (trials_place >= TrialsCampaign_Count()) {
-        trials_place = 0; /* its pack is gone */
-    }
     *list = (TrialsList){.count = TrialsCampaign_Count(), .place = trials_place};
-    return status;
+    return MOTECH_OK;
 }
 
 int G_TrialsSeats(HeadcountChoice *choice) {
     if (!choice) {
         return MOTECH_ERR_INVALID;
     }
-    const TrialsCampaign *campaign = trials_chosen();
-    if (campaign == nullptr) {
-        return MOTECH_ERR_NOMEM;
-    }
+    const TrialsCampaign *campaign = TrialsCampaign_At(trials_place);
     *choice = (HeadcountChoice){.limits = Headcount_TrialLimits(campaign->seats), .count = trials_count(campaign)};
     return MOTECH_OK;
 }
@@ -375,15 +337,7 @@ const char *G_TrialsListTitle(int place) {
 }
 
 TrialsNotice G_TrialsNotice(void) {
-    const UI_SelectTrial *trial = &UI_SelectStateGet()->trial;
-    switch (trial->notice) {
-    case UI_TRIAL_NOTICE_PACK:
-        return (TrialsNotice){trial->campaign.title, "NEEDS ITS GAME PACK"};
-    case UI_TRIAL_NOTICE_MAP:
-        return (TrialsNotice){trial->campaign.title, "IS NOT IN THIS VERSION YET"};
-    default:
-        return (TrialsNotice){RomText(ROM_TEXT_PLAYER_2), RomText(ROM_TEXT_NO_CONTROLLER)};
-    }
+    return (TrialsNotice){RomText(ROM_TEXT_PLAYER_2), RomText(ROM_TEXT_NO_CONTROLLER)};
 }
 
 /**

@@ -312,7 +312,7 @@ static const MwuiNode *trials_build_list(void *state, int *focus_id) {
     TrialsList list;
     int count = 0;
     (void)state;
-    if (G_TrialsList(*focus_id == 0, &list) != MOTECH_OK || list.count < 1) {
+    if (G_TrialsList(&list) != MOTECH_OK || list.count < 1) {
         return nullptr;
     }
     if (*focus_id == 0) {

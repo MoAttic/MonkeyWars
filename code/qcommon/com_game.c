@@ -6,22 +6,15 @@
 
 #include <string.h>
 
-static const Com_Game k_games[COM_GAMES] = {
-    {COM_GAME_RAGEWARS, "Turok: Rage Wars", "THE ARENA", COM_GAME_STORE_CONTROLLER_PAK},
-    {"turok1", "Turok: Dinosaur Hunter", "LOST LAND", COM_GAME_STORE_NATIVE},
-    {"turok2", "Turok 2: Seeds of Evil", "SEEDS OF EVIL", COM_GAME_STORE_NATIVE},
-    {"turok3", "Turok 3: Shadow of Oblivion", "OBLIVION", COM_GAME_STORE_NATIVE},
-};
+/** How many games there are. */
+enum { GAMES = 4 };
 
-/**
- * Gives a game.
- * @param place The place, from 0 to COM_GAMES minus one, in the order of the menus.
- * @return The game, or nullptr for another number.
- */
-const Com_Game *Com_GameAt(int place)
-{
-    return place >= 0 && place < COM_GAMES ? &k_games[place] : nullptr;
-}
+static const Com_Game k_games[GAMES] = {
+    {COM_GAME_RAGEWARS, "Turok: Rage Wars", COM_GAME_STORE_CONTROLLER_PAK},
+    {"turok1", "Turok: Dinosaur Hunter", COM_GAME_STORE_NATIVE},
+    {"turok2", "Turok 2: Seeds of Evil", COM_GAME_STORE_NATIVE},
+    {"turok3", "Turok 3: Shadow of Oblivion", COM_GAME_STORE_NATIVE},
+};
 
 /**
  * Finds a game.
@@ -30,7 +23,7 @@ const Com_Game *Com_GameAt(int place)
  */
 const Com_Game *Com_GameFind(const char *id)
 {
-    for (int i = 0; id && i < COM_GAMES; ++i)
+    for (int i = 0; id && i < GAMES; ++i)
         if (strcmp(k_games[i].id, id) == 0)
             return &k_games[i];
     return nullptr;

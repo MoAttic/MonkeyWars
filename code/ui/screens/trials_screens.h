@@ -88,17 +88,16 @@ typedef struct TrialsNotice {
 
 /**
  * Reads the list of the Trials.
- * @param again True to look at the installed packs again, as an opening of the page does.
  * @param list Receives it.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing destination or MOTECH_ERR_NOMEM.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a missing destination.
  * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c, as the two below.
  */
-int G_TrialsList(bool again, TrialsList *list);
+int G_TrialsList(TrialsList *list);
 
-/** Names an entry of the list in capitals, nullptr past its end. The words stay until the list is read again. */
+/** Names an entry of the list in capitals, nullptr past its end. */
 const char *G_TrialsListTitle(int place);
 
-/** Reads why the notice is up. */
+/** Reads the words of the notice, which says that Player 2 has no controller. */
 TrialsNotice G_TrialsNotice(void);
 
 /** How a stage stands on the mission tree, dimmest first. */

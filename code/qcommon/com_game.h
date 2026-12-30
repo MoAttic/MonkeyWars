@@ -24,21 +24,10 @@ typedef enum Com_GameStore {
 
 /** One game. */
 typedef struct Com_Game {
-    const char *id;       /* the id of its packs */
-    const char *title;    /* the name of the game */
-    const char *campaign; /* what the list of the Trials calls its campaign, in capitals */
+    const char *id;    /* the id of its packs */
+    const char *title; /* the name of the game */
     Com_GameStore store;
 } Com_Game;
-
-/** How many games there are. */
-enum { COM_GAMES = 4 };
-
-/**
- * Gives a game.
- * @param place The place, from 0 to COM_GAMES minus one, in the order of the menus.
- * @return The game, or nullptr for another number.
- */
-const Com_Game *Com_GameAt(int place);
 
 /**
  * Finds a game.

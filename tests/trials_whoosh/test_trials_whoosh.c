@@ -230,22 +230,9 @@ s32 Key_FindKeyIndex(s32 key) {
     return 0;
 }
 
-/* The state the Trial chosen goes to, and the installed packs. The first has a fighter and no map, the second two maps. */
+/* The state the Trial chosen goes to. */
 static UI_SelectState select_state;
 UI_SelectState *UI_SelectStateGet(void) { return &select_state; }
-static const Pack_Character fighters[] = {{.pack = "turok1", .id = "scout"}};
-static const Pack_Additive packs[] = {{.id = "turok1", .characters = fighters, .character_count = 1}, {.id = "yard"}};
-static size_t installed;
-size_t Pack_AdditiveCount(void) { return installed; }
-const Pack_Additive *Pack_AdditiveAt(size_t index) { return index < installed ? &packs[index] : nullptr; }
-const TrialsProvider *Trials_AuthoredAt(size_t index) {
-    static const TrialsProvider maps[] = {{.key = "yard:attic", .title = "The Attic"}, {.key = "yard:cellar", .title = "The Cellar"}};
-    return installed && index < sizeof maps / sizeof maps[0] ? &maps[index] : nullptr;
-}
-const TrialsProvider *Trials_Endless(void) {
-    static const TrialsProvider climb = {.key = TRIALS_ENDLESS_KEY, .title = "THE CATACOMBS"};
-    return &climb;
-}
 static bool settled = true;
 bool UI_SceneSettled(int layer) {
     (void)layer;
@@ -292,8 +279,7 @@ static void trees(void) {
     g_gameSettings.controllerMode = 1;
     UI_ScreensTrials();
     check(def_count == 6, "five Trials screens and the Badges screen register, and no page of their own for the players");
-    select_state.trial = (UI_SelectTrial){.campaign = {.title = "THE ARENA", .seats = 2, .installed = true, .map = true},
-                                          .count = {1, 1}};
+    select_state.trial = (UI_SelectTrial){.campaign = {.title = "THE ARENA", .seats = 2}, .count = {1, 1}};
     for (int i = 0; i < def_count; ++i) {
         int focus = 0, rows = 0;
         char line[160];
@@ -373,7 +359,7 @@ static const char *titles(void) {
     static char line[256];
     TrialsList list;
     size_t used = 0;
-    assert(G_TrialsList(true, &list) == MOTECH_OK);
+    assert(G_TrialsList(&list) == MOTECH_OK);
     line[0] = '\0';
     for (int i = 0; i < list.count; ++i)
         used += (size_t)snprintf(line + used, sizeof line - used, "%s%s", i ? "," : "", G_TrialsListTitle(i));
@@ -404,18 +390,19 @@ static bool prepare(int place, int humans, int bots) {
 /* The list of the Trials, who plays and where each choice leads. */
 static void choices(void) {
     const UI_SelectTrial *trial = &select_state.trial;
-    enum { ARENA, LOST_LAND, SEEDS, OBLIVION, CATACOMBS };
-    installed = 0;
+    enum { ARENA, CATACOMBS, TRIALS };
     select_state.trial = (UI_SelectTrial){0};
-    check(strcmp(titles(), "THE ARENA,LOST LAND,SEEDS OF EVIL,OBLIVION,THE CATACOMBS") == 0, "the list names the five Trials");
+    check(strcmp(titles(), "THE ARENA,THE CATACOMBS") == 0, "the list names The Arena and The Catacombs alone");
+    int focus = 0;
+    const MwuiNode *root = page_of(TRIALS_OWNER_SUBMENU, &focus);
+    check(root && focus == TRIALS_ID_LIST_FIRST && root->child_count == TRIALS + 1 &&
+              root->children[ARENA].id == TRIALS_ID_LIST_FIRST && root->children[CATACOMBS].id == TRIALS_ID_LIST_FIRST + CATACOMBS &&
+              root->children[TRIALS].id == TRIALS_ID_BACK,
+          "the page opens on The Arena and holds the two Trials and Go Back alone");
     stand_on(TRIALS_OWNER_SUBMENU, 0);
-    check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + 5, 0) == MOTECH_ERR_NOT_FOUND, "the list refuses a row past its end");
-    check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + LOST_LAND, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE &&
-              open_count == 2 && strcmp(words(20021, "trials.notice.head"), "LOST LAND") == 0 &&
-              strcmp(words(20021, "trials.notice.body"), "NEEDS ITS GAME PACK") == 0,
-          "a campaign with no pack says what it needs");
-    check(act(20021, MWUI_ACT_ACTIVATE, TRIALS_ID_OK, 0) == MOTECH_OK && top() == TRIALS_OWNER_SUBMENU && open_count == 1,
-          "notice ok returns to the list");
+    check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + TRIALS, 0) == MOTECH_ERR_NOT_FOUND && top() == TRIALS_OWNER_SUBMENU &&
+              open_count == 1,
+          "the list refuses a row past its end and opens nothing");
 
     /* The list leads to the players, who start the Trial. */
     HeadcountChoice choice;
@@ -446,30 +433,11 @@ static void choices(void) {
     stand_on(TRIALS_OWNER_SUBMENU, 0);
     check(act(20020, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN, "back from the list opens the main menu");
 
-    installed = 2;
-    check(strcmp(titles(), "THE ARENA,LOST LAND,SEEDS OF EVIL,OBLIVION,THE ATTIC,THE CELLAR,THE CATACOMBS") == 0,
-          "each map of a pack is an entry");
-    check(!prepare(LOST_LAND, 1, 0) && top() == TRIALS_OWNER_NOTICE &&
-              trial->campaign.roster == TRIALS_ROSTER_PACK && strcmp(trial->campaign.pack, "turok1") == 0 &&
-              strcmp(words(20021, "trials.notice.body"), "IS NOT IN THIS VERSION YET") == 0,
-          "an installed pack with no map of its campaign says so");
-    check(prepare(4, 1, 0) && trial->campaign.roster == TRIALS_ROSTER_CARTRIDGE &&
-              strcmp(trial->campaign.graph, "yard:attic") == 0 && top() == HEADCOUNT_SCREEN_TOTAL,
-          "a map of a pack with no fighter is played with those of the cartridge");
-
-    /* Seven entries are one more than the page holds, so the rows follow the cursor. */
-    int focus = TRIALS_ID_LIST_FIRST;
-    const MwuiNode *root = page_of(TRIALS_OWNER_SUBMENU, &focus);
-    check(root && root->child_count == TRIALS_LIST_ROWS + 1 && root->children[0].id == TRIALS_ID_LIST_FIRST,
-          "a long list opens at its top and holds its entries and Go Back alone");
-    focus = TRIALS_ID_LIST_FIRST + 6;
+    focus = 0;
     root = page_of(TRIALS_OWNER_SUBMENU, &focus);
-    check(root && root->children[0].id == TRIALS_ID_LIST_FIRST + 1 && root->children[TRIALS_LIST_ROWS - 1].id == focus &&
-              root->children[TRIALS_LIST_ROWS].id == TRIALS_ID_BACK,
-          "and shows its last entry over Go Back");
-    installed = 0;
-    check(titles()[0] != '\0' && G_TrialsList(false, nullptr) == MOTECH_ERR_INVALID &&
-              G_TrialsSeats(nullptr) == MOTECH_ERR_INVALID, "a missing destination is refused");
+    check(root && focus == TRIALS_ID_LIST_FIRST + CATACOMBS, "the page opens again on the Trial chosen last");
+    check(G_TrialsList(nullptr) == MOTECH_ERR_INVALID && G_TrialsSeats(nullptr) == MOTECH_ERR_INVALID,
+          "a missing destination is refused");
     check(sounds == 0, "no choice plays an audio event");
 }
 

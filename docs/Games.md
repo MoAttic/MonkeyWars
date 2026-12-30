@@ -6,12 +6,15 @@ is no game by itself.
 *Turok: Rage Wars* is a game on MonkeyWars. It stands beside *Turok 1*, *Turok 2* and *Turok 3* as an equal.
 `code/qcommon/com_game.c` holds one row for each:
 
-| Id | Game | Campaign in the Trials | Progress |
-|---|---|---|---|
-| `ragewars` | Turok: Rage Wars | THE ARENA | Controller Pak |
-| `turok1` | Turok: Dinosaur Hunter | LOST LAND | save file |
-| `turok2` | Turok 2: Seeds of Evil | SEEDS OF EVIL | save file |
-| `turok3` | Turok 3: Shadow of Oblivion | OBLIVION | save file |
+| Id | Game | Progress |
+|---|---|---|
+| `ragewars` | Turok: Rage Wars | Controller Pak |
+| `turok1` | Turok: Dinosaur Hunter | save file |
+| `turok2` | Turok 2: Seeds of Evil | save file |
+| `turok3` | Turok 3: Shadow of Oblivion | save file |
+
+The Trials list holds THE ARENA, the campaign of *Turok: Rage Wars*, and THE CATACOMBS. No other game, mod or pack adds an
+entry.
 
 An id with no row is a mod or a pack, and its progress goes to the save file. The Catacombs and the modes of the menus belong to
 MonkeyWars and use the save file too.

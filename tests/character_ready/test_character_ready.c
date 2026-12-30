@@ -314,14 +314,6 @@ int TrialsFlow_Begin(void) {
     }
     return MOTECH_OK;
 }
-const TrialsProvider *Trials_AuthoredAt(size_t index) {
-    (void)index;
-    return nullptr;
-}
-const TrialsProvider *Trials_Endless(void) {
-    static const TrialsProvider climb = {.key = TRIALS_ENDLESS_KEY, .title = "THE CATACOMBS"};
-    return &climb;
-}
 
 /* Player Select, which goes on once everyone_picks. */
 int G_MenuOpenPlayerSelect(int players, int slot) {
@@ -1117,8 +1109,8 @@ static void check_pack_modes(void) {
     Setup_Release();
 }
 
-/** The places of two Trials in the list with no pack. */
-enum { TRIAL_ARENA = 0, TRIAL_CATACOMBS = 4 };
+/** The places of the two Trials in the list, which the pack of this test does not lengthen. */
+enum { TRIAL_ARENA, TRIAL_CATACOMBS, TRIALS };
 
 /** Chooses a Trial from the list and starts it with its players, the second of them a bot when asked. */
 static void open_trial(int place, int players, bool bot) {
@@ -1127,7 +1119,7 @@ static void open_trial(int place, int players, bool bot) {
     const Headcount count = {bot ? 1 : players, bot ? players - 1 : 0};
     s_select.trial = (UI_SelectTrial){0};
     (void)UI_ScreenOpen(TRIALS_OWNER_SUBMENU);
-    Test_Check(G_TrialsList(true, &list) == MOTECH_OK && list.count == 5 &&
+    Test_Check(G_TrialsList(&list) == MOTECH_OK && list.count == TRIALS &&
                    act(MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + place, 0) == MOTECH_OK,
                "the list leads to how many play the Trial");
     choose_count(count);

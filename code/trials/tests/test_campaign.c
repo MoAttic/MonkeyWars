@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The list of the Trials: The Arena and The Catacombs in this order, who plays each, and nothing outside the two. */
+#include <string.h>
+
+#include "test_check.h"
+#include "trials/trials_campaign.h"
+
+int main(void) {
+    Test_Check(TrialsCampaign_Count() == 2, "the list holds two Trials");
+
+    const TrialsCampaign *arena = TrialsCampaign_At(0);
+    Test_Check(arena != nullptr && strcmp(arena->title, "THE ARENA") == 0 && arena->roster == TRIALS_ROSTER_CARTRIDGE,
+               "The Arena is first and is played with the fighters of the cartridge");
+    Test_Check(arena->graph[0] == '\0' && arena->pack[0] == '\0' && arena->seats == 2, "it climbs no map, needs no pack and seats two");
+
+    const TrialsCampaign *catacombs = TrialsCampaign_At(1);
+    Test_Check(catacombs != nullptr && strcmp(catacombs->title, "THE CATACOMBS") == 0 && catacombs->roster == TRIALS_ROSTER_ANY,
+               "The Catacombs are second and are played with any fighter");
+    Test_Check(strcmp(catacombs->graph, TRIALS_ENDLESS_KEY) == 0 && catacombs->pack[0] == '\0' && catacombs->seats == 2,
+               "they climb the endless map, need no pack and seat two");
+
+    Test_Check(TrialsCampaign_At(-1) == nullptr && TrialsCampaign_At(2) == nullptr, "no Trial stands outside the list");
+    return 0;
+}

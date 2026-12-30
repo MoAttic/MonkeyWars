@@ -29,7 +29,8 @@
 /* The portrait grid: its empty cell, the random choice and the cursor of each seat. */
 #define UI_ART_CELL "0043"
 #define UI_ART_PORTRAIT_RANDOM "0053"
-#define UI_ART_CURSORS {"0047", "0045", "0044", "0042"}
+/* The four cursors of the cartridge are one frame in four colours, so the first serves as an ink for the colour of every player. */
+#define UI_ART_INK_CURSOR "ink/ui/0047"
 
 /* The costume badges of each seat. */
 #define UI_ART_COSTUMES {{"0160", "0161", "0156"}, {"0157", "0158", "0159"}, {"0166", "0167", "0168"}, {"0163", "0164", "0165"}}
@@ -41,10 +42,15 @@
 #define UI_ART_OK "0178"
 #define UI_ART_DOT "0199"
 #define UI_ART_WIRE "0190"
+/* The shapes of the badges of a rack as inks, for a tile that has them cut into steel: any record, and OK. */
+#define UI_ART_INK_RECORD "ink/ui/%04d"
+#define UI_ART_INK_OK "ink/ui/" UI_ART_OK
 
 /* The arrows of a selector, pointing left and right: 4 cells wide and 10 tall. */
 #define UI_ART_ARROW_LEFT "0195"
 #define UI_ART_ARROW_RIGHT "0196"
+#define UI_ART_INK_ARROW_LEFT "ink/ui/" UI_ART_ARROW_LEFT
+#define UI_ART_INK_ARROW_RIGHT "ink/ui/" UI_ART_ARROW_RIGHT
 
 /* The Controller Pak pages: the two halves of the steel square with the bar on each side of it, the lined glow inside its left
  * and right edge, the boxed icons and the arrows of the name entry. The two upright arrows are one picture. */

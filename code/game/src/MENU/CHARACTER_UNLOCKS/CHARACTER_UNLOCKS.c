@@ -18,6 +18,7 @@ extern s32 Graphu64_NextRandom(void);
 #include "motech/status.h"
 
 #include "ui/preview_bay.h"
+#include "ui/preview_blink.h"
 
 /** Model state the player preview draws with: its scissor is the solved MWUI_VIEWPORT box of the player being drawn. */
 R_ModelState g_selectPreviewState;
@@ -65,22 +66,21 @@ extern s32 Defs_TestBit(void *bitArray, s32 index);
 
 extern void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
 
+#include "COMMON/AIPROFILE.H"
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileCharacterSelections ((unsigned char *)(ProfileStorage() + 0xf))
 
 /**
- * Turns the fill the model drawers put over a preview to opaque white, or to the red flash of a choice just confirmed.
- * @param flash True for the flash.
+ * Lays the light of a blink over what the model drawers draw next.
+ * @param alpha Its alpha, 0 to 255, 0 for no light.
  */
-static void preview_fill(bool flash) {
-    g_menuModelFillEnabled = flash ? 3 : 0;
-    g_menuModelFillColor[0] = flash ? 150.0f : 255.0f;
-    g_menuModelFillColor[1] = flash ? 0.0f : 255.0f;
-    g_menuModelFillColor[2] = flash ? 0.0f : 255.0f;
-    g_menuModelFillColor[3] = flash ? 100.0f : 255.0f;
-    if (flash) {
-        g_menuModelFillColor[4] = 100.0f;
-    }
+static void preview_fill(float alpha) {
+    const bool lit = alpha > 0.0f;
+    g_menuModelFillEnabled = lit ? 3 : 0;
+    g_menuModelFillColor[0] = lit ? PREVIEW_BLINK_RED : 255.0f;
+    g_menuModelFillColor[1] = lit ? PREVIEW_BLINK_GREEN : 255.0f;
+    g_menuModelFillColor[2] = lit ? PREVIEW_BLINK_BLUE : 255.0f;
+    g_menuModelFillColor[3] = lit ? alpha : 255.0f;
 }
 
 /** The roster row of the character that every play mode with pack characters keeps open. */
@@ -118,10 +118,10 @@ static bool show_in_bay(ModelPreview *model, int pack, int seat, MoTechViewportS
     return true;
 }
 
-/** One portrait to draw: the model of a seated player, and the frames its flash has left. */
+/** One portrait to draw: the model of a seated player, and the light over it. */
 typedef struct Portrait {
     ModelPreview *model;
-    s32 *flash; /* nullptr for a portrait that never flashes */
+    float light; /* the alpha of its blink, 0 for none */
     int pack;   /* the number of a pack character, drawn from its look and not from the model, 0 for none */
 } Portrait;
 
@@ -260,7 +260,7 @@ static void collect_fighters(SelectionScreenState *menu, Portrait out[UI_SELECT_
         const bool drawn = entry->selectionState == 1 || entry->selectionState == 3;
         if (drawn && stands_in_corner(menu, i)) {
             const int pack = entry->number >= PACK_CHARACTER_FIRST ? entry->number : 0;
-            out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, pack};
+            out[i] = (Portrait){.model = &entry->model, .light = preview_blink_alpha(entry->blink), .pack = pack};
         }
     }
 }
@@ -415,11 +415,7 @@ static void draw_portrait(const Portrait *portrait, int seat, MoTechViewportSize
     g_selectPreviewState.preview = true;
     g_selectPreviewState.slides = slides;
     g_selectPreviewState.owner = (uint64_t)seat + 1u;
-    const bool flashes = portrait->flash != NULL && *portrait->flash > 0;
-    preview_fill(flashes);
-    if (flashes) {
-        (*portrait->flash)--;
-    }
+    preview_fill(portrait->light);
     /* The parts of a portrait share one depth, cleared of the world and of the portrait before. */
     Hud_DepthClear();
     if (portrait->pack != 0) {
@@ -471,38 +467,51 @@ void Menu_DrawCharacterPreviews(bool fighters) {
             draw_portrait(&portraits[i], i, (MoTechViewportSize){target_w, target_h}, bays[i], slides);
         }
     }
-    preview_fill(false);
+    preview_fill(0.0f);
     g_selectPreviewState = (R_ModelState){0};
 }
 
+/** The class of the definitions of the fighters, and the animation of one who stands. */
+enum { FIGHTER_CLASS = 11, FIGHTER_STANDS = 1 };
+/** How large a fighter stands before the camera of the menu, and how high its head is over its feet there. The bay finds the head and
+ * frames it (Preview_Measure), so one size and one place serve every fighter. */
+static constexpr float FIGHTER_SCALE = 0.55f, FIGHTER_HEAD = 90.0f;
+/** Where the heads stand in the picture of that camera: how far aside, the row of the upper and of the lower bays, and how deep. */
+static constexpr float HEAD_ASIDE = 40.0f, HEAD_UPPER = 34.0f, HEAD_LOWER = -40.0f, HEAD_DEPTH = -100.0f;
+
 /**
- * Loads the preview model of a roster row, placed by the roster table for a player's panel.
+ * Loads the fighter of a roster row as it plays in a match, with its face where the panel of a corner is. The roster table turns it.
  * @param model Receives the preview.
  * @param row Row of the roster table.
- * @param player Player slot below UI_SELECT_PLAYERS.
+ * @param corner The corner.
+ * @param skin The skin it wears.
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when the loaded world holds no such model.
  */
-static int load_portrait(ModelPreview *model, const CharacterRosterRow *row, s32 player) {
-    const CVector3 scale = {row->scale[player], row->scale[player], row->scale[player]};
-    return Preview_InitModelPreview(model, 9, row->characterIndex + 911, 75, 24000, scale, row->position[player],
-                                    row->rotationY[player], row->flags[player]) != NULL
-               ? MOTECH_OK
-               : MOTECH_ERR_NOT_FOUND;
+static int load_portrait(ModelPreview *model, const CharacterRosterRow *row, s32 corner, s32 skin) {
+    const CVector3 scale = {FIGHTER_SCALE, FIGHTER_SCALE, FIGHTER_SCALE};
+    const float head = corner < 2 ? HEAD_UPPER : HEAD_LOWER;
+    const CVector3 feet = {corner % 2 == 0 ? HEAD_ASIDE : -HEAD_ASIDE, head - FIGHTER_HEAD, HEAD_DEPTH};
+    if (Preview_InitModelPreview(model, FIGHTER_CLASS, row->characterIndex, Character_ModelId(row->characterIndex), FIGHTER_STANDS, scale,
+                                 feet, row->rotationY[corner], 0) == NULL) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    Preview_SetSkin(model, skin);
+    return MOTECH_OK;
 }
 
-int Menu_LoadLoadoutPreview(ModelPreview *model, s32 character, s32 player) {
+int Menu_LoadLoadoutPreview(ModelPreview *model, s32 character, s32 player, s32 skin) {
     if (model == NULL || player < 0 || player >= UI_SELECT_PLAYERS) {
         return MOTECH_ERR_INVALID;
     }
     if (!Fighter_OnRoster(character)) {
         return MOTECH_ERR_INVALID;
     }
-    return load_portrait(model, &g_frontendKeyEntries[Fighter_RosterRow(character)], player % SELECT_CORNERS);
+    return load_portrait(model, &g_frontendKeyEntries[Fighter_RosterRow(character)], player % SELECT_CORNERS, skin);
 }
 
 /**
- * Loads the preview model of the character a fighter's entry names, placed by the roster table for the panel of its corner.
- * @param entry Entry of the fighter, with the number of its character set.
+ * Loads the preview model of the character a fighter's entry names, in the skin it wears, placed for the panel of its corner.
+ * @param entry Entry of the fighter, with the number of its character and its skin set.
  * @param player Fighter of the match.
  * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND.
  */
@@ -513,7 +522,7 @@ int Menu_LoadCharacterPreview(SelectionScreenPlayer *entry, s32 player) {
     if (entry->number >= PACK_CHARACTER_FIRST) {
         return Pack_CastByNumber(entry->number) != nullptr ? MOTECH_OK : MOTECH_ERR_INVALID;
     }
-    return Menu_LoadLoadoutPreview(&entry->model, entry->number, player % SELECT_CORNERS);
+    return Menu_LoadLoadoutPreview(&entry->model, entry->number, player % SELECT_CORNERS, entry->choice);
 }
 
 /** Play modes of the two trials of the cartridge. */
@@ -682,15 +691,16 @@ int Menu_SetBotLevel(s32 fighter, s32 level) {
  * @return MOTECH_OK, or the refusal of the bust.
  */
 static int stand_on(SelectionScreenPlayer *entry, s32 player, s32 number) {
-    const s32 before = entry->number;
+    const s32 before = entry->number, worn = entry->choice;
     entry->number = number;
+    entry->choice = 0;
     const int status = Menu_LoadCharacterPreview(entry, player);
     if (status != MOTECH_OK) {
         entry->number = before;
+        entry->choice = worn;
         (void)Menu_LoadCharacterPreview(entry, player); /* the bust it had, or an empty bay */
         return status;
     }
-    entry->choice = 0;
     fit_level(entry);
     return MOTECH_OK;
 }
@@ -743,18 +753,28 @@ s32 Menu_CountCostumes(s32 player, s32 number) {
     return earned > 0 ? earned : 1;
 }
 
+/** Dresses a fighter who is not ready in a skin of its character, in the match and in its bay. */
+static void wear(SelectionScreenPlayer *entry, s32 skin) {
+    entry->choice = skin;
+    if (entry->number < PACK_CHARACTER_FIRST) {
+        Preview_SetSkin(&entry->model, skin);
+    }
+}
+
 /**
- * Steps a choosing player's costume to the next one the profile unlocked for the character.
+ * Turns a choosing player's costume through those the profile unlocked for the character.
  * @param player Player slot below UI_SELECT_PLAYERS.
+ * @param way 1 for the next one, -1 for the one before.
  * @return MOTECH_OK or MOTECH_ERR_INVALID.
  */
-int Menu_StepPlayerCostume(s32 player) {
+int Menu_StepPlayerCostume(s32 player, s32 way) {
     SelectionScreenPlayer *entry = choosing_entry(player);
 
     if (entry == nullptr) {
         return MOTECH_ERR_INVALID;
     }
-    entry->choice = (entry->choice + 1) % Menu_CountCostumes(player, entry->number);
+    const s32 count = Menu_CountCostumes(player, entry->number);
+    wear(entry, (entry->choice + count + way) % count);
     return MOTECH_OK;
 }
 
@@ -856,8 +876,7 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     SelectCrew_Confirmed(&menu->crew, player_of(menu, player), player);
     entry->selectionState = SELECT_STATE_CONFIRMED;
     entry->step = SELECT_STEP_DONE;
-    entry->tintFramesLeft = 1;
-    Preview_SetPreviewTransformUpdate(&entry->model, 0);
+    entry->blink = PREVIEW_BLINK_SECONDS;
     Menu_AssignPicks();
     return MOTECH_OK;
 }
@@ -895,11 +914,21 @@ static int leave_ready(const SelectionScreenState *menu) {
     return MOTECH_OK;
 }
 
+/** Runs the blinks of the fighters who were just locked in. */
+static void step_blinks(SelectionScreenState *menu, double seconds) {
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
+        menu->players[i].blink = preview_blink_step(menu->players[i].blink, seconds);
+    }
+}
+
+static_assert(PREVIEW_BLINK_SECONDS < MENU_READY_SECONDS, "the last blink ends on the page");
+
 int G_MenuReadyStep(double seconds) {
     SelectionScreenState *menu = g_characterSelectionMenu;
     if (menu == nullptr || UI_ScreenTop(UI_LAYER_MENU) != UI_SELECT_OWNER_CHARACTER) {
         return MOTECH_OK;
     }
+    step_blinks(menu, seconds);
     menu->all_ready = Menu_CountPendingCharacterSelections() == 0 ? menu->all_ready + seconds : 0.0;
     if (menu->all_ready < MENU_READY_SECONDS) {
         return MOTECH_OK;
@@ -939,8 +968,7 @@ int Menu_ReopenPlayerCharacter(s32 player) {
     SelectionScreenPlayer *entry = &menu->players[player];
     entry->selectionState = SELECT_STATE_CHOOSING;
     entry->step = SelectStep_Before(SELECT_STEP_DONE, entry->leveled, menu->teams > 0);
-    entry->choice = 0;
-    Preview_SetPreviewTransformUpdate(&menu->players[player].model, 1);
+    entry->blink = 0.0;
     return MOTECH_OK;
 }
 
@@ -1073,7 +1101,7 @@ void Menu_RandomizeCharacterPreview(s32 player) {
         }
     }
     if (entry->number != before) {
-        entry->choice = entry->leveled ? 0 : (s32)((u32)Graphu64_NextRandom() % (u32)Menu_CountCostumes(player, entry->number));
+        wear(entry, entry->leveled ? 0 : (s32)((u32)Graphu64_NextRandom() % (u32)Menu_CountCostumes(player, entry->number)));
     }
 }
 

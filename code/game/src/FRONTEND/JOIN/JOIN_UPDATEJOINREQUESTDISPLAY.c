@@ -59,7 +59,7 @@ void Join_TakeFirstJoinRequestModel(Shared_PlayerSettingsRecord *player) {
 }
 
 /* Applies Quickmatch rolled character ids to the pending join requests, refreshing each bot name from the full
- * 17 character table regardless of tier or profile unlock state. */
+ * 17 character table by the skin it was dealt, regardless of tier or profile unlock state. */
 void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count) {
     s32 i;
     if (Quickmatch_BotsOrStop(count) < 0) {
@@ -67,9 +67,9 @@ void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count) {
     }
     for (i = 0; i < count; i++) {
         s32 id = characters[i];
-        s32 tier = Quickmatch_TierOrStop(g_joinRequestEntries[i].variant);
+        const s32 skin = g_joinRequestEntries[i].variantC;
         s32 col;
-        if (tier < 0) {
+        if (Quickmatch_TierOrStop(g_joinRequestEntries[i].variant) < 0) {
             return;
         }
         g_joinRequestEntries[i].id = id;
@@ -81,10 +81,10 @@ void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count) {
         col = Fighter_RosterRow(id);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
         (void)snprintf(g_joinRequestEntries[i].name, sizeof g_joinRequestEntries[i].name, "%s",
-                       (const char *)((void **)g_joinPlayerNamesLocalized[tier * 17 + col].names)[g_gameSettings.language]);
+                       (const char *)((void **)g_joinPlayerNamesLocalized[skin * 17 + col].names)[g_gameSettings.language]);
 #else
         (void)snprintf(g_joinRequestEntries[i].name, sizeof g_joinRequestEntries[i].name, "%s",
-                       g_rewardItemTiers[tier * 17 + col].text[g_gameSettings.language]);
+                       g_rewardItemTiers[skin * 17 + col].text[g_gameSettings.language]);
 #endif
     }
 }

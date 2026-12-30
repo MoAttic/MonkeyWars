@@ -13,18 +13,23 @@
 
 extern s32 Graphu64_NextRandom(void);
 
-/* Fills a join request with a tier and a random model of that tier that exists. */
+/* The skins of a character. The name table has a row of seventeen names for each. */
+enum { JOIN_SKINS = 3 };
+
+/* Fills a join request with a tier, a random model of that tier that exists and a random skin, whose name it takes. The skin says
+   nothing of the tier. */
 static void deal_request(struct PlayerJoinRequestEntry *entry, s32 tier) {
+    const s32 skin = Graphu64_NextRandom() % JOIN_SKINS;
     s32 pick;
 
     entry->word8 = 4;
     entry->variant = tier;
-    entry->variantC = tier;
+    entry->variantC = skin;
     do {
         pick = Graphu64_NextRandom() % 17;
         entry->id = g_rewardItemTiers[tier * 17 + pick].id;
         (void)snprintf(entry->name, sizeof entry->name, "%s",
-                       g_rewardItemTiers[tier * 17 + pick].text[g_gameSettings.language]);
+                       g_rewardItemTiers[skin * 17 + pick].text[g_gameSettings.language]);
     } while (entry->id == -1);
 }
 

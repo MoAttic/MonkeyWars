@@ -15,7 +15,7 @@ struct SelectionScreenPlayer {
     s32 selectionState;
     s32 choice;
     ModelPreview model;
-    s32 tintFramesLeft;
+    double blink; /* the seconds left of the blink of a fighter who was just locked in (ui/preview_blink.h) */
     bool bot;     /* somebody else chooses for it */
     bool leveled; /* a bot of a match, which plays on a level and waits in a join request */
     s32 level;    /* that level, 0 to 2 */

@@ -237,7 +237,7 @@ static void check_colours(MoTechCvarRegistry *cvars)
         for (int viewer = 0; viewer < COM_SEAT_MAX; ++viewer) {
             Test_Check(MateArrow_Rgb((MateArrowAsk){MATE_ARROW_CARTRIDGE, team, viewer}) == 0x00C800, "the cartridge is green for all");
             Test_Check(MateArrow_Rgb((MateArrowAsk){MATE_ARROW_TEAM, team, viewer}) == Team_Look((uint32_t)team).rgb, "a team has its own");
-            Test_Check(MateArrow_Rgb((MateArrowAsk){MATE_ARROW_VIEW, team, viewer}) == Seat_Rgb((uint32_t)viewer), "and so has a view");
+            Test_Check(MateArrow_Rgb((MateArrowAsk){MATE_ARROW_VIEW, team, viewer}) == Seat_Colours((uint32_t)viewer).light, "and so has a view");
         }
     }
     Test_Check(MateArrow_Rgb((MateArrowAsk){MATE_ARROW_TEAM, -1, 0}) == MATE_ARROW_GREEN &&
@@ -252,7 +252,7 @@ static void check_colours(MoTechCvarRegistry *cvars)
     Test_Check(arrows(PARTNER_MODE_RUN, false, 0, NOBODY), "a room without teams stays green");
     Test_Check(motech_cvar_set(cvars, "g_mateArrow", "2") == MOTECH_OK, "the option sets");
     for (int viewer = 0; viewer < 2; ++viewer) {
-        arrow_rgb = Seat_Rgb((uint32_t)viewer);
+        arrow_rgb = Seat_Colours((uint32_t)viewer).light;
         Test_Check(arrows(PARTNER_MODE_RUN, false, viewer, NOBODY), "each view has the colour of its player");
     }
     Test_Check(motech_cvar_set(cvars, "g_mateArrow", "0") == MOTECH_OK, "the option sets");

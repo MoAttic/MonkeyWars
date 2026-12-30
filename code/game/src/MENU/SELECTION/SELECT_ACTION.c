@@ -326,7 +326,7 @@ static int press_strap(int seat, bool press) {
     const SelectionScreenPlayer *entry = &((const SelectionScreenState *)g_characterSelectionMenu)->players[fighter];
     if (press) {
         const bool plain = entry->leveled || state->cursor[seat] == UI_SELECT_ID_CHARACTER_RANDOM;
-        return plain ? MOTECH_OK : Menu_StepPlayerCostume(fighter);
+        return plain ? MOTECH_OK : Menu_StepPlayerCostume(fighter, 1);
     }
     state->cursor[seat] = UI_SELECT_ID_CHARACTER_COSTUME;
     state->named = -1;
@@ -334,7 +334,7 @@ static int press_strap(int seat, bool press) {
 }
 
 /**
- * Answers an action on a plate of the level of a bot. In the level step the cursor sets the level and accept takes it.
+ * Answers an action on a level of the selector of a bot. In the level step the cursor sets the level and accept takes it.
  * @param seat The seat the player chooses for.
  * @param plate The plate, counted through every seat.
  * @param accept True for a press.
@@ -365,6 +365,34 @@ static int press_emblem(int seat, int emblem, bool accept) {
     }
     const bool set = Menu_SetFighterTeam(fighter, emblem % UI_SELECT_TEAMS) == MOTECH_OK;
     return set && accept ? lock_in(fighter) : MOTECH_OK;
+}
+
+/**
+ * Answers a press on an arrow of a selector: it turns the level or the skin of the fighter by one and moves no cursor.
+ * @param seat The seat the player of the action chooses for, or SELECT_NOBODY.
+ * @param action Solved menu action.
+ * @return True for an action of an arrow.
+ */
+static bool press_arrow(int seat, const MwuiAction *action) {
+    const int level = action->id - UI_SELECT_ID_CHARACTER_LEVEL_TURN, skin = action->id - UI_SELECT_ID_CHARACTER_SKIN_TURN;
+    const bool levels = level >= 0 && level < 2 * UI_SELECT_SEATS, skins = skin >= 0 && skin < 2 * UI_SELECT_SEATS;
+    if (!levels && !skins) {
+        return false;
+    }
+    const int arrow = levels ? level : skin, way = arrow % 2 != 0 ? 1 : -1;
+    const int fighter = Menu_FirstOnShow() + seat;
+    const bool own = seat != SELECT_NOBODY && arrow / 2 == seat;
+    const SelectStep step = levels ? SELECT_STEP_LEVEL : SELECT_STEP_FIGHTER;
+    if (!own || action->kind != MWUI_ACT_ACTIVATE || Menu_FighterStep(fighter) != step) {
+        return true;
+    }
+    if (skins) {
+        (void)Menu_StepPlayerCostume(fighter, way);
+        return true;
+    }
+    const UI_SelectSeat *entry = &UI_SelectStateGet()->seat[seat];
+    (void)Menu_SetBotLevel(fighter, UI_SelectLevelBeside(entry->levels, entry->level, way));
+    return true;
 }
 
 /**
@@ -489,7 +517,7 @@ static int select_character_action(const MwuiAction *action) {
         return MOTECH_ERR_INVALID;
     }
     int status = MOTECH_OK;
-    if (turn_ring(UI_SelectStateGet(), action)) {
+    if (turn_ring(UI_SelectStateGet(), action) || press_arrow(seat, action)) {
         return MOTECH_OK;
     }
     if (press_step(seat, action, &status)) {
@@ -523,6 +551,26 @@ static int leave_racks(int player) {
 }
 
 /**
+ * Answers a turn of the model of the item under the cursor, which the pointer turns as it turns the slot of that item.
+ * @param player The player.
+ * @param action Solved menu action.
+ * @return True for an action of a model.
+ */
+static bool turn_item(int player, const MwuiAction *action) {
+    const int corner = action->id - UI_SELECT_ID_EQUIP_ITEM_TURN;
+    if (corner < 0 || corner >= SELECT_CORNERS) {
+        return false;
+    }
+    const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
+    const bool own = corner == player % SELECT_CORNERS && Equip_PlayerIsChoosing(player);
+    const bool item = panel->mode == EQUIP_MODE_FREE && panel->selection < UI_SELECT_EQUIP_COLUMNS;
+    if (own && item && action->kind == MWUI_ACT_ADJUST) {
+        Equip_CycleEquipmentChoice(player, action->delta);
+    }
+    return true;
+}
+
+/**
  * Handles one equipment select action of the player it came from, on that player's rack. Back takes the player's own confirm
  * back, and leaves the page for a player who has none. A player who confirmed only goes back.
  * @param action Solved menu action.
@@ -542,6 +590,9 @@ static int select_equipment_action(const MwuiAction *action) {
     }
     if (g_equipmentAndResultsScreen == nullptr) {
         return MOTECH_ERR_INVALID;
+    }
+    if (turn_item(player, action)) {
+        return MOTECH_OK;
     }
     if (action->id < UI_SELECT_ID_EQUIP_ROW ||
         action->id >= UI_SELECT_ID_EQUIP_ROW + SELECT_CORNERS * UI_SELECT_EQUIP_ROWS) {

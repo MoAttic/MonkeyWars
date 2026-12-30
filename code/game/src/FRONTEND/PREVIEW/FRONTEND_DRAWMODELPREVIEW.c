@@ -14,62 +14,9 @@ extern void Cache_UnlockResource(void *, void *);
 #include "COMMON/WORLD.H"
 #include "COMMON/SCENERECAT10C0.H"
 #include "COMMON/ACTOR_DEFINITION.H"
-extern s32 GetDirectoryEntry(void *, s32, s32);
-extern s32 LocatePackSection(void *, s32, s32, s32 *);
-#include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
-extern void *GetPackSection(void *, s32);
-extern void *Scene_GetActorDefinition(void *, int);
 extern void Gobjinst_LoadModel(void *, void *, s32, s32);
-typedef struct FrontendModelHeader {
-    u8 prefix[28];
-    u16 definitionIndex;
-} FrontendModelHeader;
-_Static_assert(sizeof(FrontendModelHeader) == 30, "the model header is 28 prefix bytes and a halfword");
-/* Scans the world's preview model id table for entries equal to id. For each one it loads the model's index and info
- * resources; when the model's actor definition has the expected character and the preview's kind, it binds model i to
- * the preview (Gobjinst_LoadModel with extra) and stops. False when no model matches. */
-bool Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra, s32 expected) {
-    LevelActor *previewState = &preview->sub190;
-    Shared_World *scene = &g_world;
-    struct SceneModelIdTable *list = ((struct SceneModelIdTable *)(scene->modelIds));
-#line 28
-    s32 count = list->count;
-    u16 *entries = list->entries;
-    s32 i;
-    s32 found = 0;
-    void **indexResource;
-    void **modelResource;
-    ActorDefinitionHeader *definition;
-    s32 modelSize;
-
-    for (i = 0; i < count && !found; i++) {
-        Shared_World *world = &g_world;
-
-        if (entries[i] == id) {
-            {
-                s32 modelOffset = GetDirectoryEntry(((void *)(world->indexedDirectory)), world->indexedBank, i);
-                indexResource = (void **)Cache_RequestResource(0,(u32)modelOffset, (u32)modelOffset, 24, 0, 0, 0, "anim object index", 1);
-                if (indexResource != 0) {
-                    s32 modelDataOffset = LocatePackSection(((void *)(*(void **)indexResource)), modelOffset, 0, &modelSize);
-                    modelResource = (void **)Cache_RequestResource(0,(u32)modelDataOffset, (u32)modelDataOffset, (u32)modelSize, 0, 0, 0, "anim object info", 1);
-                    if (modelResource != 0) {
-                        definition = Scene_GetActorDefinition(world, ((FrontendModelHeader *)GetPackSection(((void *)(*(void **)modelResource)), 0))->definitionIndex);
-                        if (definition->character == expected && definition->kind == preview->actorKind) {
-                            previewState->modelIndex = (s16)i;
-                            previewState->type = (u16)id;
-                            Gobjinst_LoadModel(previewState, ((void *)(world->indexedDirectory)), world->indexedBank, extra);
-                            found = 1;
-                        }
-                        Cache_UnlockResource(0, (struct CacheResourceNode *)modelResource);
-                    }
-                    Cache_UnlockResource(0, (struct CacheResourceNode *)indexResource);
-                }
-            }
-        }
-    }
-    return found != 0;
-}
+extern s32 Scene_FindModelIdIndex(void *world, s32 id);
 #include "COMMON/GLOBALS.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -170,16 +117,14 @@ static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
         Gobjinst_RotatePoseMatrixBuffers(draw);
         draw->position0 = local20;
         draw->behavior.previousPosition = local20;
-        if (self->updatePose != 0 || draw->currentTrack.blending == 0) {
-            /* The menu runs with no elapsed time and the actor unflagged for menu mode, so the idle pose never moved:
-             * give the preview its own step (ui/preview_idle.h). */
-            const float idleStep = preview_idle_step(&s_preview_idle, (uintptr_t)self, (int32_t)g_gameFrameCounter,
-                                                      g_frameElapsedTime);
-            draw->flags = (s32)preview_idle_flags((uint32_t)draw->flags);
-            Gobjinst_UpdateActorRootDisplacement(draw, idleStep);
-            if (self->pitchDegrees != 0) {
-                PitchMatrixLocal(&draw->transform, (f32)self->pitchDegrees * 0.017453294f);
-            }
+        /* The menu runs with no elapsed time and the actor unflagged for menu mode, so the idle pose never moved:
+         * give the preview its own step (ui/preview_idle.h). */
+        const float idleStep = preview_idle_step(&s_preview_idle, (uintptr_t)self, (int32_t)g_gameFrameCounter,
+                                                  g_frameElapsedTime);
+        draw->flags = (s32)preview_idle_flags((uint32_t)draw->flags);
+        Gobjinst_UpdateActorRootDisplacement(draw, idleStep);
+        if (self->pitchDegrees != 0) {
+            PitchMatrixLocal(&draw->transform, (f32)self->pitchDegrees * 0.017453294f);
         }
         draw->yaw = self->angleDegrees * 0.017453294f;
         draw->position0 = local20;
@@ -220,8 +165,9 @@ extern void *Scene_FindActorDefinition(void *, s32, s32);
 extern void Gobjinst_InitializeActor(void *, s32, s32, s32, void *, s32, void *, f32, CVector3, s32, CVector3, CVector3);
 extern void Gobjinst_DispatchActorTypeUpdate(char *actor);
 /* Starts a menu model preview: spawns the model through Scene_FindActorDefinition, keeps a copy
- * of its record, places it scaled to the screen and runs its first update. Returns the copy, or 0 when no model. */
-void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 previewModelId, s32 extra, CVector3 position, CVector3 facing,
+ * of its record, places it scaled to the screen, runs its first update and starts an animation of the given kind. Returns the copy,
+ * or 0 when no model. */
+void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 previewModelId, s32 animation, CVector3 position, CVector3 facing,
                        f32 scale, s32 pitchDegrees) {
     CVector3 scales;
     CVector3 local60;
@@ -233,13 +179,14 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     PreviewActorDefinition *source;
     memset(&local60, 0, sizeof(local60));
     view = &g_gameSession.players->rendering;
-    self->updatePose = 1;
     self->measured = false;
     self->pitchDegrees = pitchDegrees;
     draw = &self->sub190;
     source = Scene_FindActorDefinition(&g_world, id, modelKind);
+    const bool modelled = source != 0 && Scene_FindModelIdIndex(&g_world, previewModelId) != -1;
     /* The scale divides by both reference sizes, so a view with none places no model. */
-    if (source == 0 || g_hudReferenceViewportWidth <= 0 || g_hudReferenceViewportHeight <= 0) {
+    const bool sized = g_hudReferenceViewportWidth > 0 && g_hudReferenceViewportHeight > 0;
+    if (!modelled || !sized) {
         self->modelLoaded = 0;
         return 0;
     }
@@ -265,26 +212,15 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     Gobjinst_InitializeActor(draw, -1, previewModelId, g_defaultCameraSurfaceType, &self->copy4, -1, 0, self->angleDegrees * 0.017453294f, local80, 0,
                      self->position, local60);
     Gobjinst_DispatchActorTypeUpdate((char *)draw);
-    /* The actor starts with the first bust of the world. Without the one of the character it would show somebody else. */
-    if (self->actorKind == 9 && !Preview_SelectPreviewModel(self, previewModelId, extra, modelKind)) {
-        self->modelLoaded = 0;
-        return 0;
+    draw->renderPass = 0;
+    if (animation > 0) { /* the actor starts in its first animation, and this load picks one of the kind asked for */
+        Gobjinst_LoadModel(draw, g_world.indexedDirectory, g_world.indexedBank, animation);
     }
     return &self->copy4;
 }
 
-/* Stores a value into the word at offset 0x49C of an object; Menu_ConfirmPlayerCharacter calls
-   it with zero, Menu_ReopenPlayerCharacter with one, Preview_InitModelPreview writes the same word directly and Preview_DrawModelPreview reads it. */
-
-
-void Preview_SetPreviewTransformUpdate(ModelPreview *preview, s32 value) {
-    preview->updatePose = value;
-}
-
-/* Clears the preview model type (sub190.type = 0xFFFF), then selects the matching preview model. */
-bool Preview_SelectPreviewModel(ModelPreview *preview, s32 id, s32 extra, s32 expected) {
-    preview->sub190.type = 0xFFFF;
-    return Preview_SelectMatchingPreviewModel(preview, id, extra, expected);
+void Preview_SetSkin(ModelPreview *preview, s32 skin) {
+    preview->sub190.renderPass = (s8)skin; /* the images of a model go round by it */
 }
 
 #if defined(__has_include)

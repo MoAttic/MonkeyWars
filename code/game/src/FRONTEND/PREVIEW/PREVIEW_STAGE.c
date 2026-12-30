@@ -8,6 +8,13 @@
 
 #include "PORT/GAME_FAIL.H"
 
+/** The steel light of the previews, 0 to 255: a neutral key, a dark cool fill and the strength of the edge from behind. Every gun and
+ * every fighter keeps the colours of its own art under it. The light behind is cool in the shader (behind_light in triangle.frag). */
+static constexpr u8 k_key[3] = {186, 189, 194}, k_fill[3] = {62, 68, 79};
+static constexpr u8 EDGE_ITEM = 200, EDGE_FIGHTER = 255;
+/** The way to the light behind a preview: above, a little behind and at the left of the picture. */
+static constexpr s8 k_edge[3] = {42, 74, -84};
+
 /** The length of the direction in a light record, whose parts are signed bytes. */
 static constexpr float DIRECTION_LENGTH = 120.0f;
 
@@ -19,9 +26,11 @@ Shared_ParticleLighting *Preview_StageLight(void) {
     if (!motech_preview_light(&screen, &light))
         G_Fatal("Preview_StageLight: MoTech refuses the view of the menus");
     for (int i = 0; i < 3; ++i) {
-        record.ambient[i] = record.ambientCopy[i] = light.ambient[i];
-        record.diffuse[i] = record.diffuseCopy[i] = light.diffuse[i];
+        record.ambient[i] = record.ambientCopy[i] = k_fill[i];
+        record.diffuse[i] = record.diffuseCopy[i] = k_key[i];
+        record.rimDirection[i] = k_edge[i];
     }
+    record.rim = EDGE_ITEM;
     record.direction[0] = (s8)lroundf(light.to_light.x * DIRECTION_LENGTH);
     record.direction[1] = (s8)lroundf(light.to_light.y * DIRECTION_LENGTH);
     record.direction[2] = (s8)lroundf(light.to_light.z * DIRECTION_LENGTH);
@@ -31,10 +40,7 @@ Shared_ParticleLighting *Preview_StageLight(void) {
 Shared_ParticleLighting *Preview_BayLight(void) {
     static Shared_ParticleLighting record;
     record = *Preview_StageLight();
-    record.rim = 255;
-    record.rimDirection[0] = 42; /* the left of the picture */
-    record.rimDirection[1] = 74;
-    record.rimDirection[2] = -84;
+    record.rim = EDGE_FIGHTER;
     return &record;
 }
 

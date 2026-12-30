@@ -190,21 +190,23 @@ s32 Menu_CountCostumes(s32 player, s32 number);
 struct ModelPreview;
 
 /**
- * Loads the portrait of a seated player's character for the loadout page.
+ * Loads the portrait of a seated player's character, the fighter of the match itself.
  * @param model Receives the preview.
  * @param character Character number of the match settings.
  * @param player Player slot below UI_SELECT_PLAYERS.
+ * @param skin The skin it wears, from 0.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a slot out of range or a character the roster lacks, or MOTECH_ERR_NOT_FOUND when
  *         the loaded world holds no such model.
  */
-int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 player);
+int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 player, s32 skin);
 
 /**
- * Steps a choosing player's costume to the next one the profile unlocked for the character.
+ * Turns a choosing player's costume through those the profile unlocked for the character. The bay shows it at once.
  * @param player Player slot below UI_SELECT_PLAYERS.
+ * @param way 1 for the next one, -1 for the one before.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a player who is not choosing.
  */
-int Menu_StepPlayerCostume(s32 player);
+int Menu_StepPlayerCostume(s32 player, s32 way);
 
 /**
  * Makes a fighter ready. A bot of a match goes back into its join request. G_MenuReadyStep leaves the page after the last one.

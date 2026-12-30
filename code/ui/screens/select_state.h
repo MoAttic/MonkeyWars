@@ -55,11 +55,14 @@ enum {
     UI_SELECT_ID_CHARACTER_RANDOM = 120, /* the question mark */
     UI_SELECT_ID_CHARACTER_COSTUME = 121, /* the strap: turns the costume of the player whose cursor is on it */
     UI_SELECT_ID_CHARACTER_VIEW = 130,   /* + seat: the 3D preview box of that seat */
-    UI_SELECT_ID_CHARACTER_LEVEL = 140,  /* + UI_SELECT_LEVELS * seat + level: a plate of the level of that bot */
+    UI_SELECT_ID_CHARACTER_LEVEL = 140,  /* + UI_SELECT_LEVELS * seat + level: that level on the selector of that bot */
+    UI_SELECT_ID_CHARACTER_LEVEL_TURN = 170, /* + 2 * seat + side: the arrow that turns the level back or on */
+    UI_SELECT_ID_CHARACTER_SKIN_TURN = 330,  /* + 2 * seat + side: the arrow that turns the skin back or on */
     UI_SELECT_ID_CHARACTER_TEAM = 260,   /* + UI_SELECT_TEAMS * corner + team: the emblem of a team for the seat that chooses one */
     UI_SELECT_ID_EQUIP_ROW = 200,        /* + UI_SELECT_EQUIP_ROWS * corner + row, see UI_SelectEquipRow */
     UI_SELECT_ID_EQUIP_VIEW = 230,       /* + corner: the 3D preview box of the character there */
     UI_SELECT_ID_EQUIP_ITEM_VIEW = 240,  /* + corner: the 3D preview box of the item under the cursor there */
+    UI_SELECT_ID_EQUIP_ITEM_TURN = 245,  /* + corner: the turning model of that item, a choice for the pointer */
     UI_SELECT_ID_TREE_VIEW = 250,        /* + corner: the same bay on the mission tree */
     UI_SELECT_ID_CAREER_VIEW = 350,      /* + player: the window on the fighter of CAREER STATS, which has one */
     UI_SELECT_ID_RING_PREV = 390,        /* the tab that turns the ring one column back */
@@ -156,9 +159,6 @@ typedef struct UI_SelectState {
     int named;                                 /* the pack character the last cursor move chose, -1 for none */
     char named_title[40];                      /* its title */
     UI_SelectRing ring;
-    /* The room the plates of a level take beside the portrait of each seat of the character screen: BAY_WIDTH_CLASSIC for none and
-     * BAY_WIDTH_WIDE for their half of the bay. A new visit starts from all zeros, which is none. */
-    BayMotion plates[UI_SELECT_SEATS];
     /* The seats whose bay waits for the look of a pack character, on the character and the equipment screen. */
     bool waiting[UI_SELECT_SEATS];
     bool second_is_bot; /* a bot plays Player 2 of a Trial, so the first player chooses its weapons after the own ones */
@@ -186,12 +186,26 @@ static inline SelectPlace UI_SelectSeatPlace(const UI_SelectState *state, int se
     SelectPlace places[2];
     for (int i = 0; i < 2; i++) {
         const UI_SelectSeat *of = &state->seat[seat % SELECT_CORNERS + SELECT_CORNERS * i];
-        const bool picks = of->choosing && of->step == SELECT_STEP_FIGHTER;
-        pair[i] = (SelectPair){.seated = of->seated, .ready = of->seated && !of->choosing, .chosen = of->choosing && !of->idle,
-                               .leveled = of->leveled && !picks};
+        pair[i] = (SelectPair){.seated = of->seated, .ready = of->seated && !of->choosing, .chosen = of->choosing && !of->idle};
     }
     SelectCorner_Places(pair, places);
     return places[seat / SELECT_CORNERS];
+}
+
+/**
+ * Finds the next level a bot plays on, past those its character does not play on.
+ * @param levels The levels the character plays on.
+ * @param level The level to go from.
+ * @param way -1 for an easier one, 1 for a harder one.
+ * @return That level, or the one to go from at the end.
+ */
+static inline int UI_SelectLevelBeside(const bool levels[UI_SELECT_LEVELS], int level, int way) {
+    for (int next = level + way; next >= 0 && next < UI_SELECT_LEVELS; next += way) {
+        if (levels[next]) {
+            return next;
+        }
+    }
+    return level;
 }
 
 /**

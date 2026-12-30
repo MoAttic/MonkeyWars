@@ -95,7 +95,7 @@ static int equip_seat(s32 player) {
     if (Fighter_Number(record) >= PACK_CHARACTER_FIRST) {
         return MOTECH_OK;
     }
-    return Menu_LoadLoadoutPreview(&panel->preview, record->character, player);
+    return Menu_LoadLoadoutPreview(&panel->preview, record->character, player, record->variant);
 }
 
 /** Releases the loadout state. */

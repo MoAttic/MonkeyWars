@@ -9,6 +9,7 @@
 
 #include <stdint.h>
 
+#include "ui/screens/seat_colours.h"
 #include "ui/screens/team_look.h"
 
 /** The half width and the height of the arrow in units of the world, and its alpha. */
@@ -41,7 +42,7 @@ static inline uint32_t MateArrow_Rgb(MateArrowAsk ask) {
         return Team_Look((uint32_t)ask.team).rgb;
     }
     if (ask.source == MATE_ARROW_VIEW && ask.viewer >= 0) {
-        return Seat_Rgb((uint32_t)ask.viewer);
+        return Seat_Colours((uint32_t)ask.viewer).light;
     }
     return MATE_ARROW_GREEN;
 }

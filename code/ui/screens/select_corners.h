@@ -45,7 +45,6 @@ typedef struct SelectCrew {
 typedef enum SelectPlace {
     SELECT_PLACE_NONE,  /* the other fighter of the corner is on show, or its turn has not come */
     SELECT_PLACE_WHOLE, /* it has the bay to itself */
-    SELECT_PLACE_OUTER, /* the half of the bay at the edge of the page, beside the plates of its level */
     SELECT_PLACE_LEFT,  /* the left half, beside the other fighter */
     SELECT_PLACE_RIGHT  /* the right half */
 } SelectPlace;
@@ -237,8 +236,7 @@ static inline int SelectCrew_Player(const SelectCrew *crew, const SelectFighter 
 /** What the page knows of the two fighters of a corner. */
 typedef struct SelectPair {
     bool seated, ready;
-    bool chosen;  /* a player chooses for it now */
-    bool leveled; /* a bot whose fighter is chosen, so its level shows on plates beside it */
+    bool chosen; /* a player chooses for it now */
 } SelectPair;
 
 /**
@@ -260,7 +258,7 @@ static inline void SelectCorner_Places(const SelectPair pair[2], SelectPlace pla
         places[0] = SELECT_PLACE_LEFT;
         places[1] = SELECT_PLACE_RIGHT;
     } else if (shows) {
-        places[alone] = pair[alone].leveled ? SELECT_PLACE_OUTER : SELECT_PLACE_WHOLE;
+        places[alone] = SELECT_PLACE_WHOLE;
     }
 }
 
@@ -277,17 +275,6 @@ static inline int SelectCorner_Rack(int corner, bool first_chooses, bool second_
 
 /** The cells between the two halves of a bay. */
 static constexpr float SELECT_HALF_GAP = 1.0f;
-
-/**
- * Tells whether a place is the right half of its bay.
- * @param place The place.
- * @param right Whether the bay is on the right side of the page.
- * @return True for the right half.
- */
-static inline bool SelectPlace_IsRight(SelectPlace place, bool right) {
-    const bool outer = place == SELECT_PLACE_OUTER && right;
-    return place == SELECT_PLACE_RIGHT || outer;
-}
 
 /** Cuts one half out of a bay. */
 static inline MwuiCells SelectHalf_Cells(MwuiCells bay, bool right) {

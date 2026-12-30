@@ -10,7 +10,8 @@
 #include "ui/preview_spin.h"
 
 /**
- * Gives the light record of every preview: the light of motech_preview_light, seen through the mirror of this game.
+ * Gives the light record of every preview: a neutral steel key from the side of motech_preview_light, seen through the mirror of this
+ * game, a dark cool fill and a cool edge from behind.
  *
  * A preview stands at a negative z before the camera of the menu, so +z points at the viewer. The game mirrors the picture
  * after the lens, so the right of the picture is -x here.
@@ -19,8 +20,8 @@
 Shared_ParticleLighting *Preview_StageLight(void);
 
 /**
- * Gives the light record of a fighter in a bay: the light of every preview, and a second one a little behind him, above and to the
- * left. It draws a thin bright edge on his hair and his shoulders and leaves his face as it is.
+ * Gives the light record of a fighter in a bay: the light of every preview with a stronger edge. It draws a thin bright line on his
+ * hair and his shoulders and leaves his face as it is.
  * @return The record, which lives as long as the game.
  */
 Shared_ParticleLighting *Preview_BayLight(void);

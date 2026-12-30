@@ -180,7 +180,8 @@ static struct Drawing {
 typedef struct StandIn {
     ModelPreview model;
     bool loaded;
-    int number; /* whose bust it is, once it is loaded */
+    int number; /* whose model it is, once it is loaded, and the skin it wears */
+    int skin;
 } StandIn;
 static StandIn s_fighters[TRIALS_FIGHTERS];
 /** The player who paused the running match, nullptr while none has, and that player's fighter. */
@@ -614,9 +615,11 @@ static BayFighter stand_fighter(StandIn *place, const Shared_PlayerSettingsRecor
     if (number >= PACK_CHARACTER_FIRST) {
         return (BayFighter){&place->model, number};
     }
-    if (!place->loaded || place->number != number) {
-        place->loaded = Menu_LoadLoadoutPreview(&place->model, number, (s32)bay) == MOTECH_OK;
+    const bool same = place->number == number && place->skin == record->variant;
+    if (!place->loaded || !same) {
+        place->loaded = Menu_LoadLoadoutPreview(&place->model, number, (s32)bay, record->variant) == MOTECH_OK;
         place->number = number;
+        place->skin = record->variant;
     }
     return place->loaded ? (BayFighter){&place->model, 0} : (BayFighter){};
 }

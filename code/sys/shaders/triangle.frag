@@ -435,11 +435,12 @@ float outline_open(vec3 N, vec3 V) {
 /* The light behind a preview on a surface that is shaded already: a thin edge where the surface turns away from the eye, faces
  * that light and ends the picture of the body. It fills what the colour leaves under white, so it shows on a shoulder that the
  * light of the draw lit fully. A normal far behind the outline is the back of a thin surface, which shows none. */
+const vec3 COOL_EDGE = vec3(0.70, 0.86, 1.0); /* the light behind a preview, a cool line on the steel of the menus */
 vec3 behind_light(vec3 shaded, vec3 tex, vec3 N, vec3 V) {
     float edge = 1.0 - abs(dot(N, V));
     float amount = material.own_behind.w * edge * edge * smoothstep(0.0, 0.5, dot(N, material.own_behind.xyz));
     if (amount <= 0.0) return shaded;
-    return shaded + (vec3(1.0) - shaded) * mix(tex, vec3(1.0), 0.7) * (amount * outline_open(N, V));
+    return shaded + (vec3(1.0) - shaded) * mix(tex, COOL_EDGE, 0.7) * (amount * outline_open(N, V));
 }
 /* The relief of a surface whose light is in its colour already, and the shadow that a preview casts on itself: `open` is what
  * passes it. The small term keeps a face without light from flaring. */

@@ -33,14 +33,4 @@ static inline TeamLook Team_Look(uint32_t team) {
     return looks[team % TEAM_LOOK_MOST];
 }
 
-/**
- * Finds the colour of a player: the bar of the badge in the bay, the pins of character select and what stands in the own view.
- * @param seat The seat from 0. The seats that share a corner of a page share its colour.
- * @return The colour as 0xRRGGBB.
- */
-static inline uint32_t Seat_Rgb(uint32_t seat) {
-    static const uint32_t rgb[] = {0xE03A44, 0x2EC27E, 0x4092F5, 0xF2B830};
-    return rgb[seat % (sizeof rgb / sizeof rgb[0])];
-}
-
 #endif

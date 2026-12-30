@@ -230,7 +230,7 @@ static int ring_columns(const UI_SelectState *state) {
 }
 
 /**
- * Turns the ring of the character page for its pointer: the wheel over a portrait, the two arrows and the track. None of them
+ * Turns the ring of the character page for its pointer: the wheel over a portrait and the two arrows. None of them
  * chooses a character, so a player who confirmed may turn it too.
  * @param state Shared select state.
  * @param action Solved menu action.
@@ -239,9 +239,6 @@ static int ring_columns(const UI_SelectState *state) {
 static bool turn_ring(UI_SelectState *state, const MwuiAction *action) {
     const int id = action->id;
     const int columns = ring_columns(state);
-    const int segments = columns < UI_SELECT_TRACK ? columns : UI_SELECT_TRACK;
-    const bool arrow = id == UI_SELECT_ID_RING_PREV || id == UI_SELECT_ID_RING_NEXT;
-    const bool track = id >= UI_SELECT_ID_RING_TRACK && id < UI_SELECT_ID_RING_TRACK + segments;
     if (action->kind == MWUI_ACT_ADJUST) {
         state->ring.turn = SelectRing_Wrap(state->ring.turn + (action->delta > 0 ? -1 : 1), columns);
         return true;
@@ -250,17 +247,11 @@ static bool turn_ring(UI_SelectState *state, const MwuiAction *action) {
         state->ring.turn = SelectRing_Wrap(state->ring.turn + action->delta, columns);
         return true;
     }
-    if (!arrow && !track) {
+    if (id != UI_SELECT_ID_RING_PREV && id != UI_SELECT_ID_RING_NEXT) {
         return false;
     }
-    if (action->kind != MWUI_ACT_ACTIVATE) {
-        return true;
-    }
-    if (arrow) {
+    if (action->kind == MWUI_ACT_ACTIVATE) {
         state->ring.turn = SelectRing_Wrap(state->ring.turn + (id == UI_SELECT_ID_RING_NEXT ? 1 : -1), columns);
-    } else {
-        /* The first column of the segment comes to the middle of the grid. */
-        state->ring.turn = SelectRing_Wrap((id - UI_SELECT_ID_RING_TRACK) * columns / segments - 1, columns);
     }
     return true;
 }

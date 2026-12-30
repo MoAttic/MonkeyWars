@@ -35,8 +35,6 @@ constexpr int UI_SELECT_SEATS = SELECT_SET;
 constexpr int UI_SELECT_LEVELS = 3;
 /** The most teams of a match. */
 constexpr int UI_SELECT_TEAMS = TEAM_LOOK_MOST;
-/** The most pips of the ring track: a longer ring has several columns to a pip. */
-constexpr int UI_SELECT_TRACK = 12;
 /** Costumes of a character the rack of a seat has room for. */
 constexpr int UI_SELECT_COSTUMES = 3;
 /** Equipment columns a player turns: two of the first kind, two weapons and one of the last kind. */
@@ -62,7 +60,6 @@ enum {
     UI_SELECT_ID_EQUIP_VIEW = 230,       /* + corner: the 3D preview box of the character there */
     UI_SELECT_ID_EQUIP_ITEM_VIEW = 240,  /* + corner: the 3D preview box of the item under the cursor there */
     UI_SELECT_ID_TREE_VIEW = 250,        /* + corner: the same bay on the mission tree */
-    UI_SELECT_ID_RING_TRACK = 330,       /* + pip: the ring track, which jumps to its columns */
     UI_SELECT_ID_CAREER_VIEW = 350,      /* + player: the window on the fighter of CAREER STATS, which has one */
     UI_SELECT_ID_RING_PREV = 390,        /* the tab that turns the ring one column back */
     UI_SELECT_ID_RING_NEXT = 391,        /* the tab that turns it one column on */

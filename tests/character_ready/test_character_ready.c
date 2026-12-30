@@ -1650,7 +1650,7 @@ static void check_seat_names(void) {
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
 }
 
-/** The wheel, the arrows and the track turn the ring of one pack column after the three of the grid, and choose nobody. A
+/** The wheel and the arrows turn the ring of one pack column after the three of the grid, and choose nobody. A
  * locked character leaves its square to the pack character, whose column is gone then. */
 static void check_ring_turns(void) {
     open_characters(1);
@@ -1673,10 +1673,6 @@ static void check_ring_turns(void) {
                "so do the arrows");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_RING_NEXT, 0) == MOTECH_OK && s_select.ring.turn == 3,
                "a pointer over an arrow turns nothing");
-    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_RING_TRACK + 2, 0) == MOTECH_OK && s_select.ring.turn == 1,
-               "a segment of the track brings its column to the middle of the grid");
-    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_RING_TRACK + 4, 0) == MOTECH_ERR_NOT_FOUND,
-               "a ring of four columns has four segments");
     Test_Check(entry_of(0)->kind == kind && entry_of(0)->selectionState == 1, "no turn chooses a character");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
     s_select.ring.seen[0] = UI_SELECT_ID_PACK_CELL;

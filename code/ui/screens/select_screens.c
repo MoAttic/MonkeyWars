@@ -15,8 +15,8 @@
  * Character select is a ring of columns of six squares (select_ring.h): the three of the grid and after them those of the pack
  * characters the grid has no square to spare for (select_slots.h). A window that holds every column shows them around the
  * grid with nothing to turn it. A narrower one shows part of the ring to all players at once, and the next column on each side runs
- * on behind the steel. It turns with the cursors, the tabs at its sides (scroll_arrows.h), the pips under it, the wheel and a swipe,
- * and a pin at its edge stands for each seat past it. The bay of a seated player always names the character of the seat.
+ * on behind the steel. It turns with the cursors, the tabs at its sides (scroll_arrows.h), the wheel and a swipe, the squares slide
+ * with it, and a pin at its edge stands for each seat past it. The bay of a seated player always names the character of the seat.
  *
  * The bays of the fighters have a width of their own on every menu. They stand twice as wide on
  * character select and cover the rack beside them. The change from one menu to the next is a motion of bay_motion.h, and the
@@ -931,10 +931,6 @@ enum { GRID_X = 91, GRID_Y = 8, GRID_COLUMNS = 3, GRID_ROWS = 6, GRID_FRAME = 2,
 static_assert(GRID_COLUMNS == SELECT_RING_HOME && GRID_ROWS == SELECT_RING_ROWS, "the ring turns the grid");
 /** The box of a pin, its bar on the side it points to and the rows from the pin of a seat to the next. */
 enum { PIN_WIDTH = 13, PIN_HEIGHT = 8, PIN_BAR = 3, PIN_STEP = 8 };
-/** The rows the pips of the ring track stand in under the grid, the most cells from one to the next and their sides. */
-enum { TRACK_Y = 212, TRACK_HIGH = 10, PIP_PITCH = 12, PIP_LIT = 7, PIP_DARK = 5 };
-/** The colours of the ring track, as 0xRRGGBB. */
-enum { TRACK_LIT = 0xF2C14E, TRACK_DARK = 0x767C86 };
 
 /* The words of each strap and, in its round socket, the keycap of the input that presses it. */
 static const MwuiNode k_character_strap_left[] = {
@@ -1005,30 +1001,26 @@ static void add_veils(PageNodes *page, int clear, MwuiSoft ends) {
 
 /**
  * Builds the empty squares of the portrait grid, the columns that run on beside it to the consoles and the veils that fade
- * them.
+ * them. The squares slide with the ring and the veils stand still.
  * @param clear The columns beside each side of the grid that keep their light.
+ * @param aside How far right of its place the ring stands, in columns.
  * @return The page.
  */
-static MwuiNode build_grid(int clear) {
+static MwuiNode build_grid(int clear, float aside) {
     static PageNodes page;
     page.count = 0;
     /* The squares run the whole height of the glass, so they clear at its two ends with it. */
     const MwuiSoft ends = {GLASS_TOP, GLASS_END, PAGE_SOFT_ROWS};
-    for (int i = 0; i < GRID_COLUMNS * GRID_ROWS; i++) {
-        MwuiNode square = picture(UI_ART_CELL, square_cells(i % GRID_COLUMNS, i / GRID_COLUMNS), GRID_ALPHA);
-        square.soft = ends;
-        add(&page, square);
-    }
-    /* One more than the widest page has room for stands behind the steel. */
-    for (int ring = 0; ring <= RINGS_MAX; ring++) {
-        const int beside[] = {-1 - ring, GRID_COLUMNS + ring};
-        for (size_t side = 0; side < sizeof beside / sizeof beside[0]; side++) {
-            /* One column of squares: the picture of a square repeats down it, a square to its 34 rows. */
-            MwuiCells column = square_cells(beside[side], 0);
-            column.h = GRID_CELL * GRID_ROWS;
-            add(&page, (MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_CELL, .fit = MWUI_FIT_TILE_DOWN, .cut = 1,
-                                  .alpha = GRID_ALPHA, .cells = column, .soft = ends});
-        }
+    /* All columns look alike, so whole columns of the slide change nothing and the rest moves them by half of one at most. */
+    const float part = (aside - roundf(aside)) * (float)GRID_CELL;
+    /* One more on each side than the widest page has room for covers that half and stands behind the steel. */
+    for (int i = -1 - RINGS_MAX; i <= GRID_COLUMNS + RINGS_MAX; i++) {
+        /* One column of squares: the picture of a square repeats down it, a square to its 34 rows. */
+        MwuiCells column = square_cells(i, 0);
+        column.x += part;
+        column.h = GRID_CELL * GRID_ROWS;
+        add(&page, (MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_CELL, .fit = MWUI_FIT_TILE_DOWN, .cut = 1,
+                              .alpha = GRID_ALPHA, .cells = column, .soft = ends});
     }
     add_veils(&page, clear, ends);
     return page_of(&page);
@@ -1045,9 +1037,8 @@ enum {
 /** The alpha of the portrait of a character that may not be chosen here. */
 enum { SHUT_ALPHA = 70 };
 
-/** The title under the grid, and over it while the pips of a ring stand under it. It widens with the page, so a long title has
- * room. */
-static const MwuiCells k_pack_title = {91, 212, 102, 10}, k_ring_title = {91, 0, 102, 8};
+/** The title under the grid. It widens with the page, so a long title has room. */
+static const MwuiCells k_pack_title = {91, 212, 102, 10};
 /** The row of the costume button, and the rows of a column from the one beside it outward. */
 static const int k_strap_rows[SELECT_RING_ROWS] = {3, 2, 4, 1, 5, 0};
 
@@ -1528,7 +1519,7 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
     if (line != nullptr) {
         add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = line, .bare = 1, .thin = 1,
                               .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .hold = MWUI_HOLD_SPAN,
-                              .cells = turns ? k_ring_title : k_pack_title});
+                              .cells = k_pack_title});
     }
     return page_of(&page);
 }
@@ -1582,33 +1573,8 @@ static MwuiNode build_tabs(SelectWindow window) {
 }
 
 /**
- * Adds the track of pips under the grid, whose lit pips are the columns shown.
- * @param page The page.
- * @param window The window.
- */
-static void add_track(PageNodes *page, SelectWindow window) {
-    const int pips = window.columns < UI_SELECT_TRACK ? window.columns : UI_SELECT_TRACK;
-    const float grid = (float)(GRID_CELL * SELECT_RING_HOME);
-    const float pitch = fminf(grid / (float)pips, (float)PIP_PITCH);
-    const float start = (float)GRID_X + 0.5f * (grid - pitch * (float)pips);
-    for (int i = 0; i < pips; i++) {
-        bool lit = false;
-        for (int column = i * window.columns / pips; column < (i + 1) * window.columns / pips; column++) {
-            int slot = 0;
-            lit = lit || SelectRing_Slot(window, column, &slot);
-        }
-        const float x = start + pitch * (float)i;
-        const float side = lit ? PIP_LIT : PIP_DARK;
-        add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = lit ? TRACK_LIT : TRACK_DARK, .alpha = BADGE_ALPHA_CHOSEN,
-                             .cells = {x + 0.5f * (pitch - side), (float)TRACK_Y + 0.5f * ((float)TRACK_HIGH - side), side, side}});
-        add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_RING_TRACK + i, .bare = 1, .say = MWUI_SAY_SHIFT, .wheels = 1,
-                             .cells = {x, TRACK_Y, pitch, TRACK_HIGH}});
-    }
-}
-
-/**
- * Builds what stands over the consoles: the button of the costume strap, and for a ring the window does not hold whole its
- * pips and the pins of the seats past it.
+ * Builds what stands over the consoles: the button of the costume strap, and for a ring the window does not hold whole the
+ * pins of the seats past it.
  * @param state The select state.
  * @param window The window.
  * @return The page.
@@ -1629,7 +1595,6 @@ static MwuiNode build_controls(const UI_SelectState *state, SelectWindow window)
                           .strap = 1, .say = MWUI_SAY_STRAP, .hold = MWUI_HOLD_LEFT,
                           .step = &strap, .cells = {28, 104, 50, 14}});
     if (window.shown < window.columns) {
-        add_track(&page, window);
         add_pins(&page, state, window);
     }
     return page_of(&page);
@@ -1765,7 +1730,7 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     s_tab_room = window_tab_room(s_sides);
     const SelectWindow window = follow_cursors(select, s_sides);
     pages[0] = build_glass(bay_motion_width(&s_bays));
-    pages[1] = build_grid(s_slots.shown > 0 ? s_sides : 0);
+    pages[1] = build_grid(s_slots.shown > 0 ? s_sides : 0, ring_aside());
     pages[2] = build_ring(select, window);
     pages[3] = build_tabs(window);
     build_consoles(bay_motion_width(&s_bays), &pages[4]);
@@ -2050,7 +2015,7 @@ static const MwuiNode *select_build_bag(void *state, int *focus_id) {
     }
     *focus_id = UI_SELECT_ID_BAG_CELL + select->bag.cursor;
     pages[0] = (MwuiNode)SELECT_GLASS;
-    pages[1] = build_grid(0);
+    pages[1] = build_grid(0, 0.0f);
     pages[2] = build_bag(&select->bag);
     pages[3] = (MwuiNode)SELECT_LEFT(k_console_left);
     pages[4] = (MwuiNode)SELECT_RIGHT(k_console_right);

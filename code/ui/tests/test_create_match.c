@@ -1134,8 +1134,113 @@ static void check_shift_sound(const UI_Assets *assets) {
     memset(&s_game, 0, sizeof s_game);
 }
 
-/** The colours of the ring chrome and of the plate behind the name of a bay. */
-enum { RING_LIT = 0xF2C14E, RING_DARK = 0x767C86, NAME_PLATE = 0x0B0D11 };
+/** Tells whether a square starts within a pixel of a place in a row of squares. */
+static bool square_near(float x, float y) {
+    for (int i = 0; i < s_drawn.squares; i++) {
+        const MwuiRect at = s_drawn.square[i].at;
+        if (fabsf(at.x0 - x) <= 1.01f && at.y0 <= y && at.y1 > y)
+            return true;
+    }
+    return false;
+}
+
+/**
+ * Checks one frame of a slide: the squares cover the glass from edge to edge, and each whole portrait stands in the middle of one.
+ * @param w Window width.
+ * @param h Window height.
+ * @return Whether the squares stand off their places at rest.
+ */
+static bool check_slide_frame(float w, float h) {
+    const MwuiRect home = square_of((MwuiCells){91, 127, 34, 34}, SIDE_MIDDLE, w, h);
+    const float cell = (home.x1 - home.x0) / 34.0f, end = floorf(square_of((MwuiCells){195, 0, 0, 0}, SIDE_RIGHT, w, h).x0 + 0.5f);
+    const float start = floorf(square_of((MwuiCells){90, 0, 0, 0}, SIDE_LEFT, w, h).x0 + 0.5f);
+    for (float x = start; x < end;) {
+        const int i = square_from(x, home.y0);
+        Test_Check(i >= 0 && s_drawn.square[i].at.x1 > x && s_drawn.square[i].at.x1 <= end, "no bare glass shows during a slide");
+        x = s_drawn.square[i].at.x1;
+    }
+    int whole = 0;
+    for (int i = 0; i < CAST; i++) {
+        const MwuiRect at = s_drawn.icon[i];
+        const float x = at.x0 - 2.0f * cell;
+        if (fabsf(at.x1 - at.x0 - 30.0f * cell) > 1.01f || x < start)
+            continue;
+        whole++;
+        Test_Check(square_near(x, 0.5f * (at.y0 + at.y1)), "the square of a portrait moves with it");
+    }
+    Test_Check(whole >= SELECT_RING_ROWS, "whole portraits are on the glass during a slide");
+    return !square_near(home.x0, home.y0);
+}
+
+/**
+ * The squares of the grid slide with the portraits, by one column and by several, either way, and come to rest at their places.
+ * @param assets The assets.
+ */
+static void check_grid_slides(const UI_Assets *assets) {
+    static const float sizes[][2] = {{1024.0f, 768.0f}, {1920.0f, 1080.0f}, {2560.0f, 1080.0f}};
+    static const int turns[] = {1, -1, 3}; /* from a part of the ring that holds pack characters alone */
+    cast_game(CAST);
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+        const float w = sizes[s][0], h = sizes[s][1];
+        open_page(UI_SELECT_OWNER_CHARACTER);
+        show_at(assets, w, h);
+        UI_SelectStateGet()->ring.turn = 6;
+        Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the ring turns");
+        settle_ring();
+        for (size_t t = 0; t < sizeof turns / sizeof turns[0]; t++) {
+            UI_SelectStateGet()->ring.turn += turns[t];
+            Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the ring turns");
+            int off = 0;
+            for (double at = 0.0; at < GRID_SHIFT_SECONDS; at += MENU_STEP) {
+                memset(&s_drawn, 0, sizeof s_drawn);
+                Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "a frame of the slide draws");
+                off += check_slide_frame(w, h);
+                Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK, "the ring slides on");
+            }
+            Test_Check(off >= 3, "the squares leave their places on the way");
+            settle_ring();
+            show_at(assets, w, h);
+            Test_Check(!check_slide_frame(w, h), "and stand at them again");
+            check_squares(w, h);
+        }
+    }
+    memset(&s_game, 0, sizeof s_game);
+}
+
+/** The colour of the plate behind the name of a bay. */
+enum { NAME_PLATE = 0x0B0D11 };
+
+/**
+ * Nothing but the title stands under the grid of a ring that turns: no fill and nothing that takes a press.
+ * @param assets The assets, with a cast on show that no window holds whole.
+ */
+static void check_under_grid(const UI_Assets *assets) {
+    static const float sizes[][2] = {{1024.0f, 768.0f}, {1920.0f, 1080.0f}, {2560.0f, 1080.0f}};
+    s_game.named = 0;
+    Test_Text(s_game.named_title, sizeof s_game.named_title, "SCOUT");
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+        const float w = sizes[s][0], h = sizes[s][1];
+        open_page(UI_SELECT_OWNER_CHARACTER);
+        const MwuiRect strip = square_of((MwuiCells){91, 212, 102, 10}, SIDE_MIDDLE, w, h);
+        s_words_in = strip;
+        show_at(assets, w, h);
+        Test_Check(s_drawn.tab_at[0] > 0 && s_drawn.tab_at[1] > 0, "the ring turns");
+        Test_Check(s_drawn.words.x1 > s_drawn.words.x0, "the title stands under the grid");
+        for (int i = 0; i < s_drawn.fills; i++) {
+            const MwuiRect at = s_drawn.fill[i].at;
+            const float x = 0.5f * (at.x0 + at.x1), y = 0.5f * (at.y0 + at.y1);
+            Test_Check(x < strip.x0 || x > strip.x1 || y < strip.y0, "no square is drawn under the grid");
+        }
+        UI_SceneRow rows[MAX_IDS];
+        const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
+        for (int i = 0; i < count; i++) {
+            const float x = 0.5f * (rows[i].x0 + rows[i].x1) * w, y = 0.5f * (rows[i].y0 + rows[i].y1) * h;
+            Test_Check(!rows[i].focusable || x < strip.x0 || x > strip.x1 || y < strip.y0, "nothing under the grid takes a press");
+        }
+    }
+    s_words_in = (MwuiRect){0};
+    s_game.named = -1;
+}
 
 /**
  * The tabs of a ring stand under the steel at both sides of the window at every shape of it, and one lights up under the pointer.
@@ -1238,8 +1343,8 @@ static void check_tabs_clear(const UI_Assets *assets) {
 }
 
 /**
- * A ring the window holds shows nothing that turns it. One past the window has its tabs and pips, a pin stuck to an edge
- * for each seat past it, and takes a swipe. Every seated bay names its character in both.
+ * A ring the window holds shows nothing that turns it. One past the window has its tabs, a pin stuck to an edge for
+ * each seat past it, and takes a swipe. Every seated bay names its character in both.
  * @param assets The assets.
  */
 static void check_ring_chrome(const UI_Assets *assets) {
@@ -1249,8 +1354,7 @@ static void check_ring_chrome(const UI_Assets *assets) {
         Test_Text(s_game.seat[i].name, sizeof s_game.seat[i].name, "ADON");
     open_page(UI_SELECT_OWNER_CHARACTER);
     show_at(assets, 1024.0f, 768.0f);
-    Test_Check(fills_of(RING_LIT) == 0 && fills_of(RING_DARK) == 0 && s_drawn.tab_at[0] == 0 && s_drawn.tab_at[1] == 0,
-               "a roster that fits has no tabs and no pips");
+    Test_Check(s_drawn.tab_at[0] == 0 && s_drawn.tab_at[1] == 0, "a roster that fits has no tabs");
     Test_Check(fills_of(NAME_PLATE) == SELECT_CORNERS, "and every seated bay has its nameplate");
 
     s_game.seat[3] = (UI_SelectSeat){0};
@@ -1268,14 +1372,8 @@ static void check_ring_chrome(const UI_Assets *assets) {
     }
     open_page(UI_SELECT_OWNER_CHARACTER);
     show_at(assets, 1024.0f, 768.0f);
-    Test_Check(s_drawn.tab_at[0] > 0 && s_drawn.tab_at[1] > 0 && fills_of(RING_LIT) > 0 && fills_of(RING_DARK) > 0,
-               "a ring has two tabs, lit pips and dark pips");
+    Test_Check(s_drawn.tab_at[0] > 0 && s_drawn.tab_at[1] > 0, "a ring has two tabs");
     Test_Check(fills_of(NAME_PLATE) == SELECT_CORNERS, "a ring keeps every nameplate");
-    UI_SceneRow pip;
-    Test_Check(row_of(UI_SELECT_ID_RING_TRACK + UI_SELECT_TRACK - 1, &pip) && !row_of(UI_SELECT_ID_RING_TRACK + UI_SELECT_TRACK, &pip),
-               "a long ring has as many pips as the track holds");
-    UI_SceneRow cell;
-    Test_Check(row_of(UI_SELECT_ID_PACK_CELL, &cell) && pip.y0 >= cell.y1, "the pips stand under the grid");
 
     int before[SELECT_CORNERS];
     for (int i = 0; i < SELECT_CORNERS; i++)
@@ -1298,12 +1396,14 @@ static void check_ring_chrome(const UI_Assets *assets) {
     }
 
     cast_game(CAST);
+    check_under_grid(assets);
     open_page(UI_SELECT_OWNER_CHARACTER);
     check_tabs(assets);
     check_tabs_clear(assets);
 
     /* A swipe over a portrait turns the ring and chooses nothing. */
     show_at(assets, 1024.0f, 768.0f);
+    UI_SceneRow cell;
     Test_Check(row_of(UI_SELECT_ID_CHARACTER_CELL + 9, &cell), "the first portrait has a box");
     const float x = (cell.x0 + cell.x1) * 512.0f, y = (cell.y0 + cell.y1) * 384.0f, wide = (cell.x1 - cell.x0) * 1024.0f;
     const MoTechPointerEvent press = {.serial = 1, .kind = MOTECH_POINTER_PRESS, .button = MOTECH_POINTER_PRIMARY, .point = {x, y}};
@@ -1340,9 +1440,8 @@ static void check_cast(const UI_Assets *assets) {
             show_at(assets, w, h);
             const bool turns = SelectRing_Columns(packs) > SELECT_RING_HOME + 2 * sizes[s].sides;
             UI_SceneRow row;
-            Test_Check(row_of(UI_SELECT_ID_RING_PREV, &row) == turns && row_of(UI_SELECT_ID_RING_NEXT, &row) == turns &&
-                           row_of(UI_SELECT_ID_RING_TRACK, &row) == turns,
-                       "a ring has arrows and a track, a roster that fits has none");
+            Test_Check(row_of(UI_SELECT_ID_RING_PREV, &row) == turns && row_of(UI_SELECT_ID_RING_NEXT, &row) == turns,
+                       "a ring has arrows, a roster that fits has none");
             for (int i = 0; i < packs; i++) {
                 const MwuiRect at = s_drawn.icon[i];
                 /* Past the window stands the next column, cut at the steel. */
@@ -2264,6 +2363,7 @@ int main(int argc, char **argv) {
         if (cast) {
             check_cast(assets);
             check_shift_sound(assets);
+            check_grid_slides(assets);
             check_ring_chrome(assets);
             check_cast_light(assets);
             check_unlock_square(assets);

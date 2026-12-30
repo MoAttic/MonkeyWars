@@ -39,6 +39,7 @@
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
+#include "ui/screens/honors_screens.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/trials_screens.h"
@@ -288,6 +289,10 @@ void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t key) {
 MwuiCells UI_SelectBagCells(int item) {
     const int row = item / 3;
     return (MwuiCells){(float)(34 * (item - 3 * row)), (float)(34 * row), 34, 34};
+}
+static int s_career_fighter = 1;
+int Honors_Fighter(void) {
+    return s_career_fighter;
 }
 UI_SelectState *UI_SelectStateGet(void) {
     static UI_SelectState state;
@@ -706,6 +711,23 @@ static void check_arena(void) {
     Test_Check(!s_waits, "no page, no glass: a paused match has the bay next");
 }
 
+/** CAREER STATS stands its fighter in the upper bay of a scene of its own, with no arena, and takes both down as it closes. */
+static void check_career(void) {
+    s_top = -1;
+    Menu_StepArenaView();
+    s_resets = s_releases = 0;
+    s_upper = s_lower = (BayFighter){};
+    s_top = HONORS_OWNER_CAREER;
+    Test_Check(arenas_in(30) == 0 && s_resets == 1, "the page opens a scene for the camera and asks for no arena");
+    Test_Check(s_upper.model != nullptr && s_lower.model == nullptr && !UI_SelectStateGet()->tree_pair, "one fighter stands in it");
+    s_career_fighter = 2;
+    Test_Check(arenas_in(2) == 0 && s_upper.model != nullptr, "another player brings another fighter");
+    s_career_fighter = 1;
+    s_top = -1;
+    Menu_StepArenaView();
+    Test_Check(s_upper.model == nullptr && s_releases == 1, "and the scene closes with the page");
+}
+
 /** The options over a paused match show the fighter of the player who paused, and nothing of the match is taken down for it. */
 static void check_pause(void) {
     Shared_PlayerSettingsRecord *player = &g_gameSettings.playerSettings[1];
@@ -938,6 +960,7 @@ int main(void) {
     check_arms();
     check_plan();
     check_arena();
+    check_career();
     check_pause();
     check_flight();
     s_match = (MatchState){0};

@@ -7,7 +7,6 @@
 #include <ctype.h>
 
 #include "COMMON/EFFECTRENDER.H"
-#include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/FIGHTER_SEAT.H"
@@ -20,6 +19,8 @@ extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
 
 /** The game the counters stand under, the one of the port. */
 static const char k_port[] = "monkeywars";
+/** The rows of the heading table, its last one, the mites, who have no number of their own there, and where a row keeps the number. */
+enum { HEADING_ROWS = 17, HEADING_MITES = HEADING_ROWS - 1, HEADING_NUMBER = 7 };
 /** The last character number of the cartridge, and Turok, who stands on the page before the first match. */
 enum { CARTRIDGE_LAST = 18, FIGHTER_TUROK = 1 };
 
@@ -106,14 +107,26 @@ static void take_fighter(const MoTechAchievements *all, int number, HonorsCareer
 }
 
 /**
+ * Finds the name of a fighter of the cartridge.
+ * @param number The fighter.
+ * @return The name.
+ */
+static const char *cartridge_name(int number) {
+    int row = 0;
+    while (row < HEADING_MITES && g_resultCharacterHeadings[row].parameters[HEADING_NUMBER] != number) {
+        row++;
+    }
+    return *(const char *const *)g_resultCharacterHeadings[row].name;
+}
+
+/**
  * Names a fighter in capitals.
  * @param number The fighter.
  * @param out Receives the name.
  */
 static void name_fighter(int number, char out[HONORS_NAME_BYTES]) {
     const Pack_Character *character = number >= PACK_CHARACTER_FIRST ? Pack_CastByNumber(number) : nullptr;
-    const char *name = character != nullptr ? character->title
-                                            : *(const char *const *)g_resultCharacterHeadings[Key_FindKeyIndex(number)].name;
+    const char *name = character != nullptr ? character->title : cartridge_name(number);
     Com_Text(out, HONORS_NAME_BYTES, "%s", name);
     for (char *at = out; *at != '\0'; at++) {
         *at = (char)toupper((unsigned char)*at);

@@ -772,12 +772,6 @@ static void trial_map(void) {
     all_unlocks = 1;
 }
 
-static const UI_ScreenDef *def_of(int owner) {
-    for (int i = 0; i < def_count; ++i)
-        if (defs[i].owner == owner) return &defs[i];
-    return nullptr;
-}
-
 /* PLAYER AWARDS and CAREER STATS step through the local players and come round to the first. */
 static void players(void) {
     int player = -1;

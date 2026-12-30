@@ -52,6 +52,7 @@
 #include "sys/sys_jobs.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/honors_screens.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
@@ -174,7 +175,7 @@ static struct Drawing {
     Sys_JobFence fence;
 } s_drawing;
 
-/** The fighters of the mission tree, and which of them the loaded world has given a model. */
+/** The fighters of the mission tree, the first of them that of CAREER STATS too, and which of them the loaded world has given a model. */
 static ModelPreview s_fighters[TRIALS_FIGHTERS];
 static bool s_fighter_loaded[TRIALS_FIGHTERS];
 /** The player who paused the running match, nullptr while none has, and that player's fighter. */
@@ -693,6 +694,18 @@ static void show_fighters(void) {
     Menu_ShowTreeFighters(fighters[0], fighters[1]);
 }
 
+/** Shows the most played fighter of the player on CAREER STATS in the upper bay. */
+static void show_career(void) {
+    static Shared_PlayerSettingsRecord s_seat;
+    const int number = Honors_Fighter();
+    if (number != Fighter_Number(&s_seat)) {
+        Fighter_Seat(&s_seat, number);
+        s_fighter_loaded[0] = false;
+    }
+    UI_SelectStateGet()->tree_pair = false;
+    Menu_ShowTreeFighters(stand_fighter(&s_fighters[0], &s_fighter_loaded[0], &s_seat, PREVIEW_BAY_UPPER), (BayFighter){});
+}
+
 /**
  * Finds the arena the page on top shows.
  * @param framed True under the options over the mission tree.
@@ -891,7 +904,9 @@ void Menu_StepArenaView(void) {
     }
     /* No match is paused here, so a console in force is that of the options over the mission tree. */
     const bool framed = ConsoleFrame_Get()->up;
-    const bool tree = framed || top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS;
+    /* CAREER STATS has a fighter in the upper bay as the tree has, and no arena. */
+    const bool career = top == HONORS_OWNER_CAREER;
+    const bool tree = framed || career || top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS;
     const bool notice = trial_notice();
 
     /* The notice of a match set up by hand keeps the view its setup page opened, a Quickmatch notice never opens one. */
@@ -912,14 +927,16 @@ void Menu_StepArenaView(void) {
         open_view();
         memset(s_fighter_loaded, 0, sizeof s_fighter_loaded);
     }
-    if (trial) {
+    if (career) {
+        show_career();
+    } else if (trial) {
         show_fighters();
     } else {
         step_plan(top);
     }
     const bool fresh = s_view_fresh;
     s_view_fresh = false;
-    const int level = view_level(framed, tree, notice);
+    const int level = career ? -1 : view_level(framed, tree, notice);
     if (level != s_view_level) {
         /* A page that opens shows an arena no cursor moved to, so it is asked for at once. The glass of the empty bay stands over
          * the arena before from the frame the cursor moves on, as on the cartridge. */

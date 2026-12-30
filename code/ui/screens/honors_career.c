@@ -22,7 +22,7 @@ static constexpr int RULE_ALPHA = 170;
 /** The free glass at each side and between the two columns, as shares of the glass. */
 static constexpr float SIDE_SHARE = 0.063f, GAP_SHARE = 0.045f;
 /** The height of a line, how much larger than its label a number is, and the part of a line the label takes. */
-static constexpr float LINE_H = 12.0f, NUMBER_LETTERS = 1.3f, LABEL_SHARE = 0.72f;
+static constexpr float LINE_H = 12.0f, NUMBER_LETTERS = 1.3f, LABEL_SHARE = 0.78f;
 
 /** The bays of the left console. */
 static constexpr MwuiCells k_upper_bay = {18, 15, 66, 80};
@@ -154,7 +154,7 @@ static uint32_t whole(int count) {
 static void add_ratio(Glass *glass, Group group, int line, const HonorsCareerView *view) {
     char value[WORDS_BYTES];
     const uint64_t deaths = view->deaths > 0 ? (uint64_t)view->deaths : 1u;
-    const uint64_t hundredths = (uint64_t)whole(view->kills) * 100u / deaths;
+    const uint64_t hundredths = ((uint64_t)whole(view->kills) * 100u + deaths / 2u) / deaths;
     Com_Text(value, sizeof value, "%u.%02u", (unsigned)(hundredths / 100u), (unsigned)(hundredths % 100u));
     add_row(glass, group, line, "K/D RATIO", value);
 }

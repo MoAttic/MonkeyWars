@@ -82,6 +82,7 @@ static const MwuiNode *build_hub(void *state, int *focus_id) {
     static const MwuiNode rows[] = {
         HUB_ROW(HONORS_ID_AWARDS, "honors.awards"),
         HUB_ROW(HONORS_ID_CAREER, "honors.career"),
+        {.kind = MWUI_SPACER, .min_h = 22.1f},
         HUB_ROW(HONORS_ID_BACK, "honors.back"),
     };
     static const MwuiNode column[] = {
@@ -154,6 +155,9 @@ static int read_player(void) {
     int status = G_BadgesChoices(&s_page.player);
     if (status == MOTECH_OK) {
         status = G_BadgesPlayer(s_page.player, &s_page.shown);
+    }
+    if (s_page.shown.name[0] == '\0') { /* a seat nobody has named */
+        Com_Text(s_page.shown.name, sizeof s_page.shown.name, "PLAYER%d", s_page.player + 1);
     }
     const int awards = s_source.count != nullptr ? s_source.count() : 0;
     s_page.awards = awards < AWARD_SLOTS_AWARDS ? awards : AWARD_SLOTS_AWARDS;
@@ -470,7 +474,7 @@ static MwuiNode build_badge_bay(void) {
  */
 static MwuiNode build_goal_bay(void) {
     static constexpr float GOAL_Y = 136.0f, GOAL_PITCH = 11.0f, OWNER_Y = 173.0f, DAY_Y = 189.0f;
-    static constexpr size_t GOAL_WIDTH = 16;
+    static constexpr size_t GOAL_WIDTH = 12;
     static MwuiNode nodes[LINES_GOAL + 2];
     const int item = BadgeGrid_Under(&s_page.grid);
     const HonorsWhen when = item_when(item);
@@ -566,7 +570,7 @@ static const MwuiNode *build_career(void *state, int *focus_id) {
     pages[count++] = HonorsCareer_Words(&s_page.career);
     pages[count++] = HonorsCareer_Rows(&s_page.career, glass.left, width);
     title = (MwuiNode){.kind = MWUI_LABEL, .text_key = "honors.career", .bare = 1, .align = MWUI_ALIGN_CENTRE,
-                       .bank = UI_FONT_STYLE_HIGHLIGHT, .cells = {glass.left, 3.5f, width, 12}};
+                       .cells = {glass.left, 3.5f, width, 12}};
     pages[count++] = (MwuiNode){.kind = MWUI_PAGE, .children = &title, .child_count = 1};
     root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_honors_widen, .chrome = PAGE_CHROME_CAREER, .children = pages,
                       .child_count = count};

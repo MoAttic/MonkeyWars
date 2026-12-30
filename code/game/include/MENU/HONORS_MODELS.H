@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The turning badge of PLAYER AWARDS and the fighter of CAREER STATS.
+ * @module The turning badge of PLAYER AWARDS.
  */
 #ifndef MENU_HONORS_MODELS_H
 #define MENU_HONORS_MODELS_H
@@ -10,8 +10,5 @@
  * not earned. Call it once a built frame, after the world.
  */
 void Menu_DrawHonorsModel(void);
-
-/** Stands the most played fighter in the bay of CAREER STATS while the page is on top. Call it once an authored frame. */
-void Menu_StepCareerFighter(void);
 
 #endif

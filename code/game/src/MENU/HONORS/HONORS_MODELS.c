@@ -1,30 +1,25 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The turning badge of PLAYER AWARDS and the fighter of CAREER STATS.
+ * @module The turning badge of PLAYER AWARDS.
  *
  * The cartridge stands the medal under the cursor in a bay of its page: the 36 medals of the maps share one model with a picture
  * each, and each of the 14 others has its own. PLAYER AWARDS stands the same models in its bay, and the plate of an award in the
- * place of the medal. The fighter of CAREER STATS is the preview of Character Select.
+ * place of the medal.
  */
 #include "MENU/HONORS_MODELS.H"
 
 #include <math.h>
 #include <stdio.h>
 
-#include "COMMON/CHARACTERSELECTIONROOT.H"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/OBJECTRECAT28.H"
 #include "COMMON/MENU_SCREEN_SETUP.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
 #include "MENU/MENU_MODELS.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/ACHIEVEMENTS.H"
-#include "PORT/FIGHTER_SEAT.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/GEOMETRY_PART_LOOK.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
-#include "assets/pack_cast.h"
 #include "assets/pack_model.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
@@ -133,41 +128,4 @@ void Menu_DrawHonorsModel(void) {
     Menu_DrawModelIn(&s_item, shown.picture, w, h, key, award);
     g_menuModelFillEnabled = GEOMETRY_FILL_OFF;
     g_menuModelFillColor[3] = opaque;
-}
-
-/** The fighter of CAREER STATS: the seat it is loaded for, its preview, and whether the preview holds it. */
-static struct Career {
-    bool open;
-    int number;
-    Shared_PlayerSettingsRecord seat;
-    ModelPreview preview;
-    bool loaded;
-} s_career;
-
-/**
- * Stands the most played fighter in the upper bay of CAREER STATS and takes it out when the page closes. A model the world does not
- * hold yet is asked for again at the next step.
- */
-void Menu_StepCareerFighter(void) {
-    const bool open = UI_ScreenTop(UI_LAYER_MENU) == HONORS_OWNER_CAREER;
-    if (!open && !s_career.open) {
-        return;
-    }
-    if (!open) {
-        s_career.open = false;
-        Menu_ShowTreeFighters((BayFighter){}, (BayFighter){});
-        return;
-    }
-    const int number = Honors_Fighter();
-    if (!s_career.open || number != s_career.number) {
-        s_career.open = true;
-        s_career.number = number;
-        s_career.loaded = false;
-        Fighter_Seat(&s_career.seat, number);
-    }
-    if (!s_career.loaded) {
-        s_career.loaded = Menu_LoadLoadoutPreview(&s_career.preview, s_career.seat.character, 0) == MOTECH_OK;
-    }
-    const int pack = number >= PACK_CHARACTER_FIRST ? number : 0;
-    Menu_ShowTreeFighters(s_career.loaded ? (BayFighter){&s_career.preview, pack} : (BayFighter){}, (BayFighter){});
 }

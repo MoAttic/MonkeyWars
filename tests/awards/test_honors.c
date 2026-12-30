@@ -38,12 +38,14 @@ void G_BadgesNext(void) {
 }
 int G_BadgesPlayer(int player, BadgesPlayer *out) {
     *out = (BadgesPlayer){.rank = "ASSASSIN"};
-    Com_Text(out->name, sizeof out->name, "SEAT%d", player + 1);
+    if (player != 3) {
+        Com_Text(out->name, sizeof out->name, "SEAT%d", player + 1);
+    }
     memcpy(out->medal, s_medals, sizeof out->medal);
     return MOTECH_OK;
 }
 int G_BadgesStat(int player, int stat, int *value) {
-    *value = 100 * player + stat;
+    *value = stat == BADGES_STAT_KILLS ? 681 : stat == BADGES_STAT_DEATHS ? 488 : 100 * player + stat;
     return MOTECH_OK;
 }
 const char *G_BadgesMedalName(int medal) {
@@ -279,7 +281,7 @@ static void career_page(void) {
         "=COMBAT",   "=KILLS",         "=DEATHS",   "=K/D RATIO",          "=ENEMIES KILLED", "=ENEMIES GIBBED", "=ACCURACY",
         "=RECORD",   "=WINS",          "=WIN RATE", "=MATCHES PLAYED",     "=SNIPE KILLS",    "=MONKEYS KILLED", "=CHICKENS KILLED",
         "=SPECIALS", "=SUICIDES",      "=ASSASSIN", "=LONGEST KILLSTREAK", "=SEAT1",          "=MOST PLAYED",    "=TUROK",
-        "=41%",      "=80%",           "=1204",     "=142 MATCHES",        "=17"};
+        "=1.40",     "=41%",           "=80%",           "=1204",     "=142 MATCHES",        "=17"};
     static const char *const unlocks[] = {"=UNLOCKS", "=MEDALS", "=ICONS", "=COSTUMES", UI_ART_SOCKET, "=RANK"};
     HonorsModel model;
     set_player((Earned){.medals = 5, .awards = 3, .held = 3});
@@ -304,6 +306,9 @@ static void career_page(void) {
     Test_Check(s_player == 1 && Honors_Fighter() == 2 && shown("=SEAT2") == 1 && top() == HONORS_OWNER_CAREER, "a press shows the next player");
     press(MWUI_IN_NEXT_PAGE);
     Test_Check(top() == HONORS_OWNER_CAREER, "the page does not scroll");
+    press(MWUI_IN_OPTIONS);
+    press(MWUI_IN_OPTIONS);
+    Test_Check(s_player == 3 && shown("=PLAYER4") == 1, "a seat with no name is called by its number");
     s_player = 0;
     press(MWUI_IN_BACK);
     Test_Check(top() == HONORS_OWNER_HUB, "back leaves");

@@ -5,7 +5,6 @@
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
 #include "../../FRONTEND/RESULTS/RESULTS_ACTION.h"
-#include "MENU/HONORS_MODELS.H"
 #include "MENU/MENU_MODELS.H"
 
 #include <stdint.h>
@@ -135,7 +134,6 @@ void G_MenuFrameTick(double seconds, bool authored) {
     }
     if (authored) {
         Menu_StepArenaView();
-        Menu_StepCareerFighter();
     }
 }
 

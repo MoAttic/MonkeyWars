@@ -339,7 +339,7 @@ clean.function-complexity code/game/src/AI/NAV/PLAYER/PLAYER.c 22
 clean.function-complexity code/game/src/AI/NAV/PLAYERSTATE/PLAYERSTATE.c 21
 clean.function-complexity code/game/src/AI/NAV/PORTAL/PORTAL.c 29
 clean.function-complexity code/game/src/AI/NAV/PORTAL/PORTAL_SEARCHPATH.c 14
-clean.function-complexity code/game/src/AI/NAV/WEAPONSELECT/WEAPONSELECT.c 13
+clean.function-complexity code/game/src/AI/NAV/WEAPONSELECT/WEAPONSELECT.c 8
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_COMPUTEAIMROTATION.c 10
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_ENTERMOVINGSEQUENCESTATE_DATA.c 2
 clean.function-complexity code/game/src/AI/PLAYER/PLAYERAI_FINDTRANSIENTPLAYER.c 2

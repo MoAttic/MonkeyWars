@@ -359,22 +359,43 @@ static void request_any(AiController *brain) {
     }
 }
 
+/**
+ * Tells whether nothing is left to choose for a bot.
+ * @param brain The bot.
+ * @return True for a pinned seat, which reaches for its weapon here, and for a bot that stays with its weapon.
+ */
+static bool is_settled(AiController *brain) {
+    return Nav_HoldPinnedWeapon(brain) || commits(brain);
+}
+
+/**
+ * Draws the next weapon of a bot, from its pack weapons first.
+ * @param brain The bot.
+ * @param choices The loaded weapons of the cartridge it may take.
+ * @param count How many there are.
+ */
+static void draw_weapon(AiController *brain, const s32 *choices, u32 count) {
+    const s32 arms = PackArms_BotChoice(brain, count);
+
+    if (arms >= 0) {
+        Nav_RequestWeapon(brain, arms);
+    } else if (count > 0) {
+        Nav_RequestWeapon(brain, choices[(u32)Graphu64_NextRandom() % count]);
+    }
+}
+
 void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
     s32 choices[8];
     u32 count;
     s32 holding;
     u32 i;
     s32 weapon;
-    s32 pick;
 
     if (((SharedPlayer *)(brain->player))->computerControlled == 0) {
 #line 41
         return;
     }
-    if (Nav_HoldPinnedWeapon(brain)) {
-        return;
-    }
-    if (commits(brain)) {
+    if (is_settled(brain)) {
         return;
     }
     if (((SharedPlayer *)(brain->player))->slot == 14) {
@@ -437,16 +458,7 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
 #line 85
         return;
     }
-    const s32 arms = PackArms_BotChoice(brain, count);
-    if (arms >= 0) {
-        Nav_RequestWeapon(brain, arms);
-        return;
-    }
-    if (count == 0) {
-        return;
-    }
-    pick = choices[(u32)Graphu64_NextRandom() % count];
-    Nav_RequestWeapon(brain, pick);
+    draw_weapon(brain, choices, count);
 }
 
 int Nav_SelectWeaponFromFirstAmmoGroup(void *controller) {

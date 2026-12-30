@@ -3135,6 +3135,45 @@ static void test_picture_phase(void) {
     R_ModelRelease(model);
 }
 
+/**
+ * A picture after a tick that no picture showed stands on the way from that tick's pose to the newest one: the unseen tick
+ * records its poses as every tick does, and only its draws are left out.
+ */
+static void test_pose_after_unseen(void) {
+    enum { OWNER = 4002 };
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    const R_ModelState owned = plain_state(OWNER);
+    float bones[2][16];
+    view_with(0, 0.0f, 0.0f);
+    R_InterpGlobalReset();
+    for (int unseen = 0; unseen <= 3; ++unseen) {
+        for (int tick = 0; tick < unseen + 2; ++tick) {
+            const bool hidden = tick > 0 && tick <= unseen;
+            R_InterpGlobalBeginTick();
+            for (uint32_t b = 0; b < 2; ++b) {
+                translation(bones[b], (float)tick * 10.0f, 0.0f, 0.0f);
+                R_InterpGlobalRecord(OWNER, R_INTERP_ACTOR_BONE, b, 1, 0, bones[b], tick == 0 ? R_INTERP_FLAG_SNAP : R_INTERP_FLAG_NONE);
+            }
+            frame_open();
+            Test_Check(!hidden || R_FrameUnseen() == MOTECH_OK, "a tick that no picture shows");
+            Test_Check(R_ModelDraw(model, 0, bones, 2, &owned) == MOTECH_OK, "a moving model in every tick");
+            if (hidden) {
+                Test_Check(R_FrameDrop() == MOTECH_OK, "the unseen tick goes");
+                continue;
+            }
+            R_FramePacket packet = {0};
+            Test_Check(R_FramePhaseSet(0.25) == MOTECH_OK, "a picture a quarter of the way");
+            frame_close(&packet);
+            const float place = tick == 0 ? 0.0f : ((float)tick - 0.75f) * 10.0f;
+            Test_Check(near(packet.list.passes[0].mesh.vertices[0].position[0], place), "the model is on its way from the tick before");
+            R_FramePacketFree(&packet);
+        }
+    }
+    R_ModelRelease(model);
+}
+
 /** What one picture of an animated draw shows. */
 typedef struct Shown {
     uint32_t image, next; /* numbers of the images in the material */
@@ -3557,6 +3596,7 @@ static void run(bool smp) {
     test_normal_maps();
     test_owner_poses();
     test_picture_phase();
+    test_pose_after_unseen();
     test_picture_eye();
     test_picture_slide();
     test_texture_interp();

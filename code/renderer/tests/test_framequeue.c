@@ -81,7 +81,8 @@ static void check_capture(void) {
     const R_CommandList *list = &packet.list;
     Test_Check(list->pass_count == 3 && list->clear[0] == 10, "header copied");
     Test_Check(inside(&packet, list->passes) && list->passes != scene.passes, "passes live in the packet");
-    const R_Pass *a = &list->passes[0], *b = &list->passes[1], *c = &list->passes[2];
+    const R_Pass *a = &list->passes[0];
+    const R_Pass *b = &list->passes[1], *c = &list->passes[2];
     Test_Check(inside(&packet, a->mesh.vertices) && inside(&packet, a->mesh.indices) &&
                    inside(&packet, a->mesh.textures) && inside(&packet, a->mesh.materials) &&
                    inside(&packet, a->mesh.batches) && inside(&packet, a->mesh.normals),
@@ -98,6 +99,17 @@ static void check_capture(void) {
                    a->lights->lights[2].radiance[0] == 12 &&
                    a->draw_states[1].blend_mode == R_BLEND_ALPHA && a->mesh.normals[1][2] == 1,
                "values copied");
+    static MoTechLightRow rows[3 + R_OUTLINE_ROWS];
+    memcpy(rows, scene.lights, 3 * sizeof *rows);
+    rows[2 + R_OUTLINE_ROWS].radiance[0] = 8;
+    scene.light_set.lights = rows;
+    scene.light_set.outline_count = 1;
+    Test_Check(R_FramePacketCapture(&packet, &scene.list, R_TEXELS_BORROW) &&
+                   packet.list.passes[0].lights->lights[2 + R_OUTLINE_ROWS].radiance[0] == 8,
+               "the outlines behind the rows are copied too");
+    build_scene(&scene, 10);
+    Test_Check(R_FramePacketCapture(&packet, &scene.list, R_TEXELS_BORROW), "capture again");
+    a = &packet.list.passes[0];
 
     unsigned char *storage = packet.storage;
     build_scene(&scene, 50);

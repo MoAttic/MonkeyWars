@@ -23,6 +23,7 @@
 #include "renderer/r_interp.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_lip.h"
+#include "renderer/r_outline.h"
 #include "renderer/r_plugin.h"
 #include "renderer/r_level_light.h"
 #include "renderer/r_normals.h"
@@ -180,7 +181,6 @@ typedef struct ShadowBody {
     bool weapon;                 /* the weapon in the hand of its player */
     bool pickup;                 /* an item, which takes its tiles after the other bodies */
     uint32_t own_light;          /* of a menu preview, the light row that shades it alone, counted from 1, else 0 */
-    uint32_t behind_light;       /* of a menu preview, the light row of the light behind it, counted from 1, else 0 */
     float level;                 /* what it takes of the light of the level */
     float air[6][4];             /* of a weapon, the even light on it in place of that of the probes */
 } ShadowBody;
@@ -202,10 +202,19 @@ typedef struct LightNote {
 } LightNote;
 
 static_assert(PACK_LIGHT_NAMED_MAX + PACK_LAMPS_MAX <= R_LEVEL_LIGHTS + 8, "eight lamps count on both sides");
-enum { PREVIEW_LIGHTS_MAX = 16 }; /* light rows of the previews of a frame: two each for the bays of a menu and signs */
+enum { PREVIEW_LIGHTS_MAX = 8 }; /* previews of one frame that shade themselves: the bays of a menu and a few signs */
 enum { FRAME_LIGHTS_MAX = R_LEVEL_LIGHTS + R_RIG_MAX_LIGHTS + R_MAX_DYNAMIC_LIGHTS + PREVIEW_LIGHTS_MAX };
 
-/** The level's lights and the dynamic lights of the frame, and the shadow tiles of its bodies. */
+/** The outline of a preview with a light behind it. */
+typedef struct BodyOutline {
+    struct BodyOutline *next;
+    uint64_t caster;            /* whose body it is */
+    float view[16];             /* the matrix it is seen through */
+    uint32_t number;            /* counted from 1 */
+    const R_OutlinePart *parts; /* what covers the background, the newest first */
+} BodyOutline;
+
+/** The level's lights and the dynamic lights of the frame, the shadow tiles of its bodies and the outlines of its previews. */
 typedef struct FrameLights {
     R_LightSet set;
     MoTechLight lights[FRAME_LIGHTS_MAX];
@@ -220,8 +229,8 @@ typedef struct FrameLights {
     bool dynamic;         /* the level lighting is Dynamic, so pickups shade themselves too */
     bool weapon_lighting; /* off, the first person weapon takes no dynamic light and keeps its baked shade */
     uint64_t shooters[R_MAX_DYNAMIC_LIGHTS]; /* who fired each light after those of the level, or 0 */
+    BodyOutline *outlines; /* of the previews with a light behind them, the newest first */
     bool ready;
-    uint32_t rear_tiles; /* tiles of the light behind previews, which come on top of those of the tier */
 } FrameLights;
 
 /** What the shadows of each tier may cost, by R_SHADOW_*. Lengths are world units, 50 a metre. Every tile of a tier has one
@@ -267,7 +276,6 @@ typedef struct DrawArgs {
     bool body;   /* the mesh is a part of a body that moves, in every view */
     uint32_t caster; /* the body the mesh belongs to, counted from 1, or 0 when it casts nothing */
     uint32_t own_light; /* the light row that shades a preview, counted from 1, or 0 */
-    uint32_t behind_light; /* the light row of the light behind a preview, counted from 1, or 0 */
     bool baked;      /* the vertex colours hold places in the baked images */
     const R_BodyLight *body_light;
 } DrawArgs;
@@ -308,21 +316,11 @@ static size_t placed_buckets, placed_count;
 static uint64_t frame_serial = 1;
 static Motion *motions; /* the moving draws of the frame */
 
-/**
- * Gives what the shadows of the frame may cost. The tiles of the light behind previews come on top of those of the tier, so no
- * preview loses its own shadow to them, up to what the atlas holds.
- */
-static MoTechShadowBudget shadow_budget(void) {
+/** Gives what the shadows of the frame may cost. */
+static const MoTechShadowBudget *shadow_budget(void) {
     const uint32_t tier = frame_lights.set.shadow_quality;
     const bool shared = frame_lights.dynamic || frame_lights.set.preview_count > 0;
-    MoTechShadowBudget budget = tier == R_SHADOW_LOW && shared ? shared_low_budget : shadow_budgets[tier];
-    if (frame_lights.rear_tiles > 0) {
-        const uint32_t across = budget.atlas_side / budget.tile_side_max;
-        const uint32_t slots = across * across < MOTECH_SHADOW_MAX_TILES ? across * across : MOTECH_SHADOW_MAX_TILES;
-        const uint32_t wanted = budget.tile_count + frame_lights.rear_tiles;
-        budget.tile_count = wanted < slots ? wanted : slots;
-    }
-    return budget;
+    return tier == R_SHADOW_LOW && shared ? &shared_low_budget : &shadow_budgets[tier];
 }
 
 /**
@@ -1884,25 +1882,8 @@ static int body_note(uint64_t key, const R_Vertex *vertices, uint32_t count, siz
 }
 
 /**
- * Names the tile of one light of a preview in a row of its own. The row only names the tile: the light itself is in the colours
- * of the vertices or in the pass. The caller holds the lock.
- *
- * @param row Row of the frame's lights to fill.
- * @param to The way to the light, of some length.
- */
-static void preview_row(size_t row, const float to[3]) {
-    const MoTechVec3 toward = {to[0], to[1], to[2]};
-    frame_lights.lights[row] = (MoTechLight){.type = MOTECH_LIGHT_DIRECTIONAL,
-                                             .flags = MOTECH_LIGHT_EFFECT,
-                                             .direction = motech_vec3_scale(motech_vec3_normalize(toward), -1.0f),
-                                             .color = {1.0f, 1.0f, 1.0f},
-                                             .intensity = 1.0e-6f};
-}
-
-/**
- * Counts the vertices of a preview to its body, and gives that body the light rows whose tiles hold the light of the preview,
- * and the light behind it if it has one, off the preview itself. Every preview stands in a space of its own, so no two of them
- * share a row. A preview takes both of its rows or none. The caller holds the lock.
+ * Counts the vertices of a preview to its body, and gives that body the light row whose tile holds the light of the preview off
+ * the preview alone. Every preview stands in a space of its own, so no two of them share a row. The caller holds the lock.
  *
  * @param state Draw state with the light of the preview.
  * @param vertices Vertices as the draw places them.
@@ -1916,20 +1897,19 @@ static int preview_note(const R_ModelState *state, const R_Vertex *vertices, uin
         return status;
     ShadowBody *own = &bodies[*out - 1u];
     const float *to = state->lights.diffuse_direction;
-    const size_t rows = state->lights.rim > 0.0f ? 2u : 1u;
+    const MoTechVec3 toward = {to[0], to[1], to[2]};
     R_LightSet *set = &frame_lights.set;
-    if (own->own_light != 0 || !state->lights.enabled || set->preview_count + rows > PREVIEW_LIGHTS_MAX ||
-        !(motech_vec3_length((MoTechVec3){to[0], to[1], to[2]}) > 0.0f))
+    if (own->own_light != 0 || !state->lights.enabled || set->preview_count >= PREVIEW_LIGHTS_MAX ||
+        !(motech_vec3_length(toward) > 0.0f))
         return MOTECH_OK;
-    const size_t row = set->light_count + set->preview_count;
-    set->preview_count += rows;
-    preview_row(row, to);
+    const size_t row = set->light_count + set->preview_count++;
+    /* It only names the tile. The light itself is in the colours of the vertices. */
+    frame_lights.lights[row] = (MoTechLight){.type = MOTECH_LIGHT_DIRECTIONAL,
+                                             .flags = MOTECH_LIGHT_EFFECT,
+                                             .direction = motech_vec3_scale(motech_vec3_normalize(toward), -1.0f),
+                                             .color = {1.0f, 1.0f, 1.0f},
+                                             .intensity = 1.0e-6f};
     own->own_light = (uint32_t)row + 1u;
-    if (rows == 2u) {
-        preview_row(row + 1u, state->lights.rim_direction);
-        own->behind_light = (uint32_t)row + 2u;
-        ++frame_lights.rear_tiles;
-    }
     return MOTECH_OK;
 }
 
@@ -2417,7 +2397,7 @@ static BodyLamp lamp_choose(const ShadowBody *b, MoTechVec3 middle, float air) {
 static int tiles_plan(const MoTechShadowCaster *caster, const MoTechVec3 *eyes, size_t eye_count, const MoTechLight *lights,
                       const uint32_t *numbers, uint32_t count, uint32_t tiles, float throw_length) {
     MoTechShadowPlan *plan = &frame_lights.plan;
-    MoTechShadowBudget budget = shadow_budget();
+    MoTechShadowBudget budget = *shadow_budget();
     const uint32_t left = budget.tile_count - plan->tile_count, across = budget.atlas_side / budget.tile_side_max;
     const float side = (float)budget.tile_side_max / (float)budget.atlas_side;
     if (count == 0 || tiles == 0 || left == 0)
@@ -2488,7 +2468,7 @@ static int level_tiles_plan(const ShadowBody *b, const MoTechShadowCaster *caste
                             size_t level, float thrown) {
     /* Weak light has no far shadow, and a longer one would show on the floor below. */
     static constexpr float SHORT_THROW = 100.0f;
-    const uint32_t before = frame_lights.plan.tile_count, most = shadow_budget().tiles_per_caster;
+    const uint32_t before = frame_lights.plan.tile_count, most = shadow_budget()->tiles_per_caster;
     float air = 0.0f;
     const MoTechVec3 way = air_way(caster->center, &air);
     const BodyLamp lamp = lamp_choose(b, caster->center, air);
@@ -2523,19 +2503,17 @@ static int level_tiles_plan(const ShadowBody *b, const MoTechShadowCaster *caste
 static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count, MoTechLight *lights, uint32_t *numbers) {
     const ShadowBody *b = turn->body;
     const size_t level = frame_lights.level ? frame_lights.set.rig_count + frame_lights.set.room_count : 0u;
-    const MoTechShadowBudget budget = shadow_budget();
+    const MoTechShadowBudget *budget = shadow_budget();
     const uint32_t before = frame_lights.plan.tile_count;
     const MoTechVec3 low = {b->low[0], b->low[1], b->low[2]}, high = {b->high[0], b->high[1], b->high[2]};
     const MoTechShadowCaster caster = {.center = motech_vec3_scale(motech_vec3_add(low, high), 0.5f),
                                        .radius = motech_vec3_length(motech_vec3_sub(high, low)) * 0.5f,
                                        .id = turn->number};
-    const float thrown = b->elevated ? fmaxf(budget.throw_length, ELEVATED_THROW) : budget.throw_length;
+    const float thrown = b->elevated ? fmaxf(budget->throw_length, ELEVATED_THROW) : budget->throw_length;
     if (b->own_light != 0) {
-        /* Nothing behind a preview takes its shadow, so the tiles end close behind it and keep their depth fine. The row of the
-         * light behind follows that of the light of the preview. */
+        /* Nothing behind a preview takes its shadow, so the tile ends close behind it and keeps its depth fine. */
         const uint32_t row = b->own_light - 1u;
-        const uint32_t rows[2] = {row, row + 1u}, held = b->behind_light != 0 ? 2u : 1u;
-        return tiles_plan(&caster, eyes, eye_count, &frame_lights.lights[row], rows, held, held, caster.radius);
+        return tiles_plan(&caster, eyes, eye_count, &frame_lights.lights[row], &row, 1, 1, caster.radius);
     }
     const int status = level > 0 ? level_tiles_plan(b, &caster, eyes, eye_count, level, thrown) : MOTECH_OK;
     uint32_t count = 0;
@@ -2548,7 +2526,7 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
     const uint32_t used = frame_lights.plan.tile_count - before;
     return status != MOTECH_OK ? status
                                : tiles_plan(&caster, eyes, eye_count, lights, numbers, count,
-                                            budget.tiles_per_caster - used, thrown);
+                                            budget->tiles_per_caster - used, thrown);
 }
 
 /**
@@ -2658,7 +2636,7 @@ static int shadows_plan(void) {
     const size_t eye_count = eyes_find(eyes);
     const size_t count = turns_find(eyes, eye_count, turns);
     int status = MOTECH_OK;
-    for (size_t i = 0; status == MOTECH_OK && i < count && plan->tile_count < shadow_budget().tile_count; ++i)
+    for (size_t i = 0; status == MOTECH_OK && i < count && plan->tile_count < shadow_budget()->tile_count; ++i)
         status = body_plan(&turns[i], eyes, eye_count, lights, numbers);
     tiles_sort(plan);
     return status;
@@ -2835,6 +2813,26 @@ static int lights_pack(void) {
     return MOTECH_OK;
 }
 
+/**
+ * Puts the outlines of the previews behind the light rows of the frame. The caller holds the lock.
+ *
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int outlines_pack(void) {
+    R_LightSet *set = &frame_lights.set;
+    if (set->outline_count == 0)
+        return MOTECH_OK;
+    const size_t before = set->light_count + set->preview_count;
+    MoTechLightRow *rows = arena_alloc(R_LightRows(set) * sizeof *rows);
+    if (!rows)
+        return fail(MOTECH_ERR_NOMEM, "no memory for the outlines of the previews");
+    memcpy(rows, frame_lights.rows, before * sizeof *rows);
+    for (const BodyOutline *own = frame_lights.outlines; own; own = own->next)
+        R_OutlineDraw(own->view, own->parts, rows + before + (size_t)(own->number - 1u) * R_OUTLINE_ROWS);
+    set->lights = rows;
+    return MOTECH_OK;
+}
+
 int R_ModelFrameFinish(void) {
     pthread_mutex_lock(&lock);
     int status = MOTECH_OK;
@@ -2847,9 +2845,11 @@ int R_ModelFrameFinish(void) {
             bodies_light();
         R_LightSet *set = &frame_lights.set;
         set->tile_count = frame_lights.plan.tile_count;
-        set->atlas_side = set->tile_count ? shadow_budget().atlas_side : 0u;
+        set->atlas_side = set->tile_count ? shadow_budget()->atlas_side : 0u;
         if (status == MOTECH_OK)
             status = lights_pack();
+        if (status == MOTECH_OK)
+            status = outlines_pack();
     }
     pthread_mutex_unlock(&lock);
     return status;
@@ -3045,16 +3045,38 @@ static void pass_rig(const DrawArgs *args, const R_DrawState *ds, R_Pass *pass) 
 }
 
 /**
+ * Finds the outline of a preview, or starts one. All draws of one caster through one view are one body. The caller holds the
+ * lock.
+ *
+ * @param caster The body.
+ * @param view Matrix it is seen through, which has an eye.
+ * @return The outline, or nullptr when memory ran out.
+ */
+static BodyOutline *outline_of(uint64_t caster, const float view[16]) {
+    for (BodyOutline *own = frame_lights.outlines; own; own = own->next)
+        if (own->caster == caster && memcmp(own->view, view, sizeof own->view) == 0)
+            return own;
+    BodyOutline *own = arena_alloc(sizeof *own);
+    if (!own)
+        return nullptr;
+    *own = (BodyOutline){.next = frame_lights.outlines, .caster = caster};
+    memcpy(own->view, view, sizeof own->view);
+    own->number = (uint32_t)++frame_lights.set.outline_count;
+    frame_lights.outlines = own;
+    return own;
+}
+
+/**
  * Sets how a pass shades itself: by the light of its preview, by the light behind that and by the relief of its normal map.
  *
  * @param args What to draw.
- * @param pass Pass to set. Its projection and its rig members are set already.
+ * @param pass Pass to set. Its projection, its draw state and its rig members are set already.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
  */
-static void pass_own(const DrawArgs *args, R_Pass *pass) {
+static int pass_own(const DrawArgs *args, R_Pass *pass) {
     const R_ModelState *s = args->state;
     const bool keyed = s->lights.enabled && !s->vertex_light && mix_shaded(s->mix);
     pass->own_shadow = s->preview && keyed ? args->own_light : 0u;
-    pass->behind_shadow = 0;
     /* A preview has the shade of its own light in its colours, and the clear parts of a pickup show their paint as if under
      * it. A mapped surface that the level lights takes the map in that light instead. */
     const bool mapped = args->material->normal_map != 0 && keyed;
@@ -3064,9 +3086,20 @@ static void pass_own(const DrawArgs *args, R_Pass *pass) {
     const bool rimmed = s->preview && keyed && s->lights.rim > 0.0f;
     if (rimmed && matrix_eye(pass->projection.matrix, &eye)) {
         memcpy(pass->eye, (const float[3]){eye.x, eye.y, eye.z}, sizeof pass->eye);
+        BodyOutline *own = outline_of(s->caster, pass->projection.matrix);
+        R_OutlinePart *part = arena_alloc(sizeof *part);
+        if (!own || !part)
+            return fail(MOTECH_ERR_NOMEM, "no memory for the outline of a preview");
+        /* What shows through covers no background. */
+        if (pass->draw_states[0].blend_mode == R_BLEND_NONE) {
+            *part = (R_OutlinePart){.next = own->parts, .vertices = args->vertices, .indices = args->indices,
+                                    .index_count = args->index_count};
+            own->parts = part;
+        }
         pass->lighting.rim = s->lights.rim;
-        pass->behind_shadow = args->behind_light;
+        pass->outline = own->number;
     }
+    return MOTECH_OK;
 }
 
 /**
@@ -3074,20 +3107,23 @@ static void pass_own(const DrawArgs *args, R_Pass *pass) {
  *
  * @param args What to draw.
  * @param ds Draw state of the pass.
- * @param pass Pass to light.
+ * @param pass Pass to light. Its projection and its draw state are set already.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
  */
-static void pass_light(const DrawArgs *args, const R_DrawState *ds, R_Pass *pass) {
+static int pass_light(const DrawArgs *args, const R_DrawState *ds, R_Pass *pass) {
     const R_ModelState *s = args->state;
     lights_fill();
     if (weapon_pass && !frame_lights.weapon_lighting)
-        return;
+        return MOTECH_OK;
     pass_rig(args, ds, pass);
-    pass_own(args, pass);
+    const int status = pass_own(args, pass);
+    if (status != MOTECH_OK)
+        return status;
     /* The weapon keeps its key light with no light in the frame, so its shade does not jump with the first one. */
     const bool reached = frame_lights.set.light_count > 0 || pass->rig || weapon_pass;
     const bool shades = pass->relief || pass->own_shadow || pass->lighting.rim > 0.0f;
     if (!reached && !shades)
-        return;
+        return MOTECH_OK;
     pass->lit = true;
     pass->weapon_pass = weapon_pass;
     pass->body = args->body && !weapon_pass;
@@ -3097,6 +3133,7 @@ static void pass_light(const DrawArgs *args, const R_DrawState *ds, R_Pass *pass
     pass->body_light = pass->rig ? args->body_light : nullptr;
     pass->lights = &frame_lights.set;
     pass->mesh.normals = args->normals;
+    return MOTECH_OK;
 }
 
 /**
@@ -3192,8 +3229,9 @@ static int submit(const DrawArgs *args) {
     pass.draw_states = &slot->state;
     pass.draw_state_count = 1;
     if (args->normals)
-        pass_light(args, ds, &pass);
-    status = R_FramePass(&pass);
+        status = pass_light(args, ds, &pass);
+    if (status == MOTECH_OK)
+        status = R_FramePass(&pass);
     if (status == MOTECH_OK && args->known)
         *args->known = true;
     return status;
@@ -3723,7 +3761,6 @@ typedef struct BodyUse {
     size_t body;        /* its number, counted from 1, or 0 */
     uint32_t caster;    /* the same for a draw that casts, else 0 */
     uint32_t own_light; /* the light row that shades a preview, counted from 1, or 0 */
-    uint32_t behind_light; /* the light row of the light behind that preview, counted from 1, or 0 */
 } BodyUse;
 
 /** The vertices of a draw in the world. */
@@ -3869,7 +3906,6 @@ static int preview_use(const R_ModelState *state, const R_Vertex *vertices, uint
         }
     }
     use->own_light = use->body != 0 ? bodies[use->body - 1u].own_light : 0u;
-    use->behind_light = use->body != 0 ? bodies[use->body - 1u].behind_light : 0u;
     return MOTECH_OK;
 }
 
@@ -3995,7 +4031,6 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
     DrawArgs args = {.vertices = mesh.vertices,
                      .caster = use.caster,
                      .own_light = use.own_light,
-                     .behind_light = use.behind_light,
                      .normals = (const float(*)[3])mesh.normals,
                      .indices = p->indices,
                      .vertex_count = p->vertex_count,

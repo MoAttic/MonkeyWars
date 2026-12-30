@@ -18,6 +18,7 @@ set(RW_RENDERER_SOURCES
     code/renderer/r_lip.c
     code/renderer/r_main.c
     code/renderer/r_model.c
+    code/renderer/r_outline.c
     code/renderer/r_particle_lights.c
     code/renderer/r_plugin.c
     code/renderer/r_present.c

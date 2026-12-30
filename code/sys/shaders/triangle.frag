@@ -106,8 +106,8 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 own_ambient;   /* rgb the even light of the draw, w the material has a normal map */
     vec4 own_diffuse;   /* rgb the light of the draw from one side, w the colour takes relief or a shadow under these two */
     vec4 own_direction; /* xyz the way to that light, w the row, from 1, whose tile holds it off a preview, or 0 */
-    vec4 fade;          /* x how much of the next image of an animation shows, 0 to 1, y the row, from 1, whose tile holds the
-                           light behind a preview off it, or 0, z and w the size of that image on OpenGL ES 2.0 */
+    vec4 fade;          /* x how much of the next image of an animation shows, 0 to 1, y the first light row of the outline of
+                           a preview with a light behind it, z and w the size of that image on OpenGL ES 2.0 */
     vec4 own_behind;    /* xyz the way to the light behind a preview, w its grey, or 0 for none */
 } material;
 #if RW_SHADER_LIT
@@ -294,28 +294,24 @@ struct Gathered {
     vec3 held;   /* what bodies take of the lamps that the bake of a wall holds */
     float dark;  /* the deepest shadow of a body on a wall */
     float open;  /* how much of the light of the draw passes the preview itself */
-    float rear;  /* the same of the light behind it */
 };
 /* Adds up the lights on a surface with the normal N: as own up to own_end, and as shots from shots_first on. around is the baked
  * light of a wall. N has the relief of the normal map and shades the surface. smooth_side has none, and a body looks the shadows
- * of its own lights up along it, or each bump would push its lookup another way and the body would speckle itself. The turns
- * after the lights are none: they read the tiles of the light of the draw and of the light behind it. Every lit path takes its
- * light and its shadows from this one loop: a device without hardware compiles the light and its shadow again for each place
- * that calls them, which took seconds for each body. */
+ * of its own lights up along it, or each bump would push its lookup another way and the body would speckle itself. The last
+ * turn is no light: it reads the tile that holds the light of the draw off a preview. Every lit path takes its light and its
+ * shadows from this one loop: a device without hardware compiles the light and its shadow again for each place that calls them,
+ * which took seconds for each body. */
 Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smooth_side, vec3 around) {
-    Gathered sum = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0, 1.0);
+    Gathered sum = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0);
     bool weapon = material.light_info.w > 0.5;
     bool wall = path == LIT_WALL;
     bool baked = path == LIT_BAKED;
     int total = path == LIT_SELF ? 0 : max(light_total(), max(own_end, wall ? shots_first : 0));
     int preview_row = int(material.own_direction.w);
     bool preview = material.own_diffuse.w > 0.5 && preview_row > 0 && dot(vertex_normal, material.own_direction.xyz) > 0.0;
-    int rear_row = material.own_behind.w > 0.0 ? int(material.fade.y) : 0;
-    bool rear = rear_row > 0 && dot(vertex_normal, material.own_behind.xyz) > 0.0;
-    for (int turn = 0; turn < total + (preview ? 1 : 0) + (rear ? 1 : 0); ++turn) {
-        bool itself = turn >= total;
-        bool behind = itself && (turn > total || !preview);
-        int light = !itself ? turn : (behind ? rear_row : preview_row) - 1;
+    for (int turn = 0; turn < total + (preview ? 1 : 0); ++turn) {
+        bool itself = turn == total;
+        int light = itself ? preview_row - 1 : turn;
         int row = light * MOTECH_LIGHT_ROWS;
         bool shot = light >= shots_first && light < light_total();
         if (!itself && baked && !shot) continue;
@@ -329,8 +325,7 @@ Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smoo
         vec3 along = itself ? normalize(vertex_normal) : !shot && !wall && !baked ? smooth_side : N;
         float visible = motech_shadow(light, vertex_world, along);
         if (itself) {
-            if (behind) sum.rear = visible;
-            else sum.open = visible;
+            sum.open = visible;
             continue;
         }
         vec3 whole = reach * (dot(N, toward) / MOTECH_PI) * own_share(light);
@@ -406,14 +401,47 @@ vec3 own_light(vec3 N, float open) {
     float facing = max(dot(N, material.own_direction.xyz), 0.0) * open;
     return min(material.own_ambient.rgb + material.own_diffuse.rgb * facing, vec3(1.0));
 }
-/* The light behind a preview on a surface that is shaded already: a thin edge where the surface turns away from the eye and faces
- * that light. It fills what the colour leaves under white, so it shows on a shoulder that the light of the draw lit fully. A
- * normal far behind the outline is the back of a thin surface, which shows none. `open` is what of that light passes the preview
- * itself: a surface edge on to the eye inside the outline, as the side of a strap, has the body between it and the light. */
-vec3 behind_light(vec3 shaded, vec3 tex, vec3 N, vec3 V, float open) {
+/* How much of a cell of the outline of a preview its body covers (r_outline.h). */
+float outline_cell(int first, ivec2 at) {
+    ivec2 inside = clamp(at, ivec2(0), ivec2(63));
+    int cell = inside.y * 64 + inside.x;
+    return motech_light_at(first + (cell >> 2))[cell & 3];
+}
+/* The same at any place, softly between the cells. Off the mask is the background. */
+float outline_covered(int first, vec2 place) {
+    vec2 low = floor(place - vec2(0.5));
+    vec2 share = place - vec2(0.5) - low;
+    ivec2 cell = ivec2(low);
+    return mix(mix(outline_cell(first, cell), outline_cell(first, cell + ivec2(1, 0)), share.x),
+               mix(outline_cell(first, cell + ivec2(0, 1)), outline_cell(first, cell + ivec2(1, 1)), share.x), share.y);
+}
+/* How open the background is beside a surface with the normal N, from 0 inside the picture of the body to 1. The places looked at
+ * lie in a row off the surface on the side that it faces in the picture, and all have to be open. Beside a shoulder they are.
+ * Beside a strap on the chest lies the chest, and behind a small gap between the strap and the neck lies the neck. */
+float outline_open(vec3 N, vec3 V) {
+    int first = int(material.fade.y) * MOTECH_LIGHT_ROWS;
+    vec4 across = motech_light_at(first);
+    vec4 up = motech_light_at(first + 1);
+    vec4 depth = motech_light_at(first + 2);
+    vec4 here = vec4(vertex_world, 1.0);
+    vec2 at = vec2(dot(across, here), dot(up, here)) / dot(depth, here);
+    vec3 side = N - V * dot(N, V);
+    vec2 way = vec2(dot(across.xyz, side), dot(up.xyz, side)) - at * dot(depth.xyz, side);
+    float len2 = dot(way, way);
+    if (len2 < 1e-12) return 0.0;
+    way *= inversesqrt(len2) * motech_light_at(first + 3).x;
+    float covered = 0.0;
+    for (int far = 1; far <= 3; ++far) covered = max(covered, outline_covered(first + 4, at + way * float(far)));
+    return 1.0 - smoothstep(0.15, 0.6, covered);
+}
+/* The light behind a preview on a surface that is shaded already: a thin edge where the surface turns away from the eye, faces
+ * that light and ends the picture of the body. It fills what the colour leaves under white, so it shows on a shoulder that the
+ * light of the draw lit fully. A normal far behind the outline is the back of a thin surface, which shows none. */
+vec3 behind_light(vec3 shaded, vec3 tex, vec3 N, vec3 V) {
     float edge = 1.0 - abs(dot(N, V));
-    float facing = smoothstep(0.0, 0.5, dot(N, material.own_behind.xyz));
-    return shaded + (vec3(1.0) - shaded) * mix(tex, vec3(1.0), 0.7) * (material.own_behind.w * edge * edge * facing * open);
+    float amount = material.own_behind.w * edge * edge * smoothstep(0.0, 0.5, dot(N, material.own_behind.xyz));
+    if (amount <= 0.0) return shaded;
+    return shaded + (vec3(1.0) - shaded) * mix(tex, vec3(1.0), 0.7) * (amount * outline_open(N, V));
 }
 /* The relief of a surface whose light is in its colour already, and the shadow that a preview casts on itself: `open` is what
  * passes it. The small term keeps a face without light from flaring. */
@@ -562,11 +590,11 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
             around = pickup_floor(around * exposure, N, tint) / max(exposure, 1e-6);
         }
     }
-    Gathered light = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0, 1.0);
+    Gathered light = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0);
     if (!flat_draw) {
         light = gather_lights(path, own_end, shots_first, N, smooth_side, around);
         if (material.own_diffuse.w > 0.5) shaded = relief(shaded, vertex_normal * inversesqrt(len2), light.open);
-        if (material.own_behind.w > 0.0) shaded = behind_light(shaded, tex.rgb, N, V, light.rear);
+        if (material.own_behind.w > 0.0) shaded = behind_light(shaded, tex.rgb, N, V);
     }
     if (path == LIT_SELF) return shaded;
     if (!textured) albedo = shaded;

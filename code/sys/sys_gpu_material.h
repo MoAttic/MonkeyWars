@@ -119,7 +119,7 @@ static inline void Sys_GpuMaterialUniforms(float *out, const R_Pass *pass, const
         return;
     Sys_GpuRigUniforms(out, set, pass);
     Sys_GpuOwnLightUniforms(out, pass, material);
-    Sys_GpuBehindUniforms(out, pass);
+    Sys_GpuBehindUniforms(out, pass->lights, pass);
 }
 
 #endif

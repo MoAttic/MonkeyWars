@@ -4,6 +4,7 @@
  * needed to judge them. Needs a device, like test_gpu. */
 #include "renderer/r_draw.h"
 #include "renderer/r_lights.h"
+#include "renderer/r_outline.h"
 #include "sys/sys_public.h"
 #include "glyph_golden.h"
 #include "motech/text.h"
@@ -140,8 +141,9 @@ static struct {
 
 /* The light of the lit passes of the next frame as previews with a light behind them, seen from the front, or NULL. */
 static const R_LightState *behind_light;
-/* The row whose tile holds that light off those passes, which then all cast into it, or 0. */
-static uint32_t behind_row;
+/* The light set of that frame: the one outline that the light behind shows on. */
+static MoTechLightRow outline_rows[R_OUTLINE_ROWS];
+static const R_LightSet outlined = {.lights = outline_rows, .outline_count = 1};
 
 /* The normal map of every pass of the next frames, counted from 1, or 0, and the light of a relief pass. */
 static struct {
@@ -188,8 +190,7 @@ static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t 
         R_Pass *pass = &list.passes[i];
         pass->ui = true;
         pass->lighting = *behind_light;
-        pass->behind_shadow = behind_row;
-        pass->shadow_caster = behind_row ? 1u : 0u;
+        pass->outline = behind_light->rim > 0.0f ? 1u : 0u;
         memcpy(pass->eye, (const float[3]){0.0f, 0.0f, 100000.0f}, sizeof pass->eye);
     }
     static R_Material mapped;
@@ -226,6 +227,16 @@ static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t 
 
 enum { SLICES = 32 };
 
+/* Draws the outline of a body as the model renderer does, all of its parts through the view of the first. */
+static void outline_draw(const R_Draw *const *parts, size_t count) {
+    R_OutlinePart own[2] = {0};
+    check(count <= 2, "a body of the test has one part or two");
+    for (size_t i = 0; i < count; ++i)
+        own[i] = (R_OutlinePart){.next = i + 1 < count ? &own[i + 1] : NULL, .vertices = parts[i]->vertices,
+                                 .indices = parts[i]->indices, .index_count = (uint32_t)parts[i]->index_count};
+    R_OutlineDraw(parts[0]->projection, own, outline_rows);
+}
+
 /* The mean and the most brightness of the rows of a picture between two heights of clip space, in its middle column. */
 typedef struct {
     float mean, most;
@@ -243,9 +254,22 @@ static Band band(const unsigned char *pixels, unsigned width, unsigned height, f
     return (Band){to > from ? sum / (float)(to - from) : 0.0f, most};
 }
 
+/* The most that one pixel of a row of a picture differs from the one before it, in the middle half of the row. */
+static float unevenness(const unsigned char *pixels, unsigned width, unsigned height, float at) {
+    const unsigned y = (unsigned)((1.0f - at) * 0.5f * (float)height);
+    float most = 0.0f;
+    for (unsigned x = width / 4u + 1u; x < width * 3u / 4u; ++x) {
+        const unsigned char *p = pixels + ((size_t)y * width + x) * 3u;
+        for (int k = 0; k < 3; ++k)
+            most = fmaxf(most, fabsf((float)p[k] - (float)p[k - 3]));
+    }
+    return most;
+}
+
 /* A shoulder under the light of a bay: half of a round bar that lies across the picture. The light is that of Preview_BayLight and the
  * skin shows as bright as in the picture of the design, 130. Its edge there is 1.64 times as bright at its peak, where the light of the
- * draw alone gives about the brightness of the skin. The front and the foot of the bar keep their colour. */
+ * draw alone gives about the brightness of the skin. That edge has no notch along its length. The front and the foot of the bar
+ * keep their colour. */
 static void check_shoulder(R_Build *build, const char *prefix) {
     static const uint8_t skin[4] = {195, 142, 112, 255};
     static constexpr float RADIUS = 0.6f;
@@ -277,8 +301,9 @@ static void check_shoulder(R_Build *build, const char *prefix) {
     draw.normals = (const float (*)[3])normals;
     draw.lit = true;
     const R_Draw *one[1] = {&draw};
-    static const R_LightSet none = {0};
-    R_BuildSetLights(build, &none);
+    outline_draw(one, 1);
+    R_BuildSetLights(build, &outlined);
+    float uneven = 0.0f;
     Band edge[2] = {0}, under[2] = {0}, front[2] = {0}, foot[2] = {0};
     for (int on = 0; on < 2; ++on) {
         char path[1024];
@@ -294,6 +319,8 @@ static void check_shoulder(R_Build *build, const char *prefix) {
         under[on] = band(pixels, w, h, 0.4f * RADIUS, 0.6f * RADIUS);
         front[on] = band(pixels, w, h, -0.2f * RADIUS, 0.2f * RADIUS);
         foot[on] = band(pixels, w, h, -0.99f * RADIUS, -0.8f * RADIUS);
+        for (float at = 0.8f; at < 0.99f; at += 0.02f)
+            uneven = fmaxf(uneven, unevenness(pixels, w, h, at * RADIUS));
         free(pixels);
     }
     const float before = edge[0].most / under[0].mean, after = edge[1].most / under[1].mean;
@@ -301,6 +328,7 @@ static void check_shoulder(R_Build *build, const char *prefix) {
     check(fabsf(under[0].mean - 130.0f) < 15.0f && before < 1.25f, "the light of the draw alone draws no edge");
     check(after >= 1.55f && after <= 1.9f, "the light behind draws the edge of the design");
     check(fabsf(front[1].mean - front[0].mean) < 1.0f && fabsf(foot[1].mean - foot[0].mean) < 1.0f, "and leaves the front and the foot");
+    check(uneven <= 1.0f, "the edge has no notch along its length");
 }
 
 /* A quad that faces the eye, between two heights, with the colour of the skin under the light of a bay. */
@@ -314,8 +342,8 @@ static void chest_quad(R_Vertex v[4], float normals[4][3], const R_LightState *b
 }
 
 /* A strap across a chest: a thin half round bar just ahead of a flat chest that reaches well over it. Its upper side is edge on
- * to the eye and faces the light behind, as the outline of a shoulder does, but the chest stands between it and that light. With
- * the tile of that light it draws no edge. Without the chest it is an outline and keeps its edge. */
+ * to the eye and faces the light behind, as the outline of a shoulder does, but beside it in the picture is the chest. So it
+ * looks as with no light behind. Without the chest it is an outline and has its edge. */
 static void check_strap(R_Build *build, const char *prefix) {
     static const uint8_t skin[4] = {195, 142, 112, 255};
     static constexpr float RADIUS = 0.12f, AHEAD = 0.02f;
@@ -356,52 +384,31 @@ static void check_strap(R_Build *build, const char *prefix) {
         parts[i].projection[14] = 0.5f;
     }
     const R_Draw *both[2] = {&parts[0], &parts[1]};
-    /* The light behind, as the model renderer states it: a row that only names the tile. */
-    const MoTechLight rear = {.type = MOTECH_LIGHT_DIRECTIONAL, .flags = MOTECH_LIGHT_EFFECT,
-                              .direction = {-0.351f, -0.619f, 0.702f}, .color = {1.0f, 1.0f, 1.0f}, .intensity = 1.0e-6f};
-    const MoTechShadowCaster body = {.center = {0.0f, 0.0f, 0.0f}, .radius = 1.25f, .id = 1};
-    const MoTechVec3 eye = {0.0f, 0.0f, 100.0f};
-    const MoTechShadowRequest request = {.lights = &rear, .casters = &body, .eyes = &eye, .light_count = 1, .caster_count = 1,
-                                         .eye_count = 1,
-                                         .budget = {.atlas_side = 1024, .tile_side_max = 256, .tile_side_min = 256,
-                                                    .tile_count = 8, .tiles_per_caster = 1, .throw_length = 1.25f}};
-    MoTechShadowPlan plan = {0};
-    MoTechLightRow row;
-    check(motech_shadow_plan(&request, &plan) == MOTECH_OK && plan.tile_count == 1 &&
-              motech_light_pack(&rear, 0, NULL, &plan, &row) == MOTECH_OK,
-          "the light behind has a tile");
-    const R_LightSet held = {.lights = &row, .preview_count = 1, .tiles = plan.tiles, .tile_count = plan.tile_count,
-                             .atlas_side = 1024, .shadow_quality = R_SHADOW_LOW};
-    R_BuildSetLights(build, &held);
-    /* No light behind, the light behind with nothing held off, with its tile, and with its tile and no chest. */
+    R_BuildSetLights(build, &outlined);
+    /* No light behind, the light behind, and the light behind with no chest. */
     static const struct {
         float rim;
-        uint32_t row, parts;
-    } runs[4] = {{0.0f, 0, 2}, {1.0f, 0, 2}, {1.0f, 1, 2}, {1.0f, 1, 1}};
-    float most[4] = {0};
-    for (int i = 0; i < 4; ++i) {
+        uint32_t parts;
+    } runs[3] = {{0.0f, 2}, {1.0f, 2}, {1.0f, 1}};
+    float most[3] = {0};
+    for (int i = 0; i < 3; ++i) {
         char path[1024];
         unsigned w = 0, h = 0;
         bay.rim = runs[i].rim;
         behind_light = &bay;
-        behind_row = runs[i].row;
+        outline_draw(both, runs[i].parts);
         check(motech_text_format(path, sizeof(path), "%s-strap%d.ppm", prefix, i) == MOTECH_OK, "the frame path fits");
         unsigned char *pixels = render(build, both, runs[i].parts, R_TEXFILTER_HARDWARE, path, &w, &h);
         behind_light = NULL;
-        behind_row = 0;
         if (!pixels)
             break;
         most[i] = band(pixels, w, h, 0.85f * RADIUS, 0.99f * RADIUS).most;
         free(pixels);
     }
-    /* The row and the plan end with this call, so the build keeps none of them. */
-    static const R_LightSet none = {0};
-    R_BuildSetLights(build, &none);
-    printf("strap edge: %.0f plain, %.0f lit through the chest, %.0f held off, %.0f with no chest\n", (double)most[0],
-           (double)most[1], (double)most[2], (double)most[3]);
-    check(most[1] > most[0] + 30.0f, "with nothing held off the strap draws a streak");
-    check(fabsf(most[2] - most[0]) < 4.0f, "the chest holds the light behind off the strap");
-    check(most[3] > most[0] + 30.0f, "with no chest behind it the strap is an outline");
+    printf("strap edge: %.0f with no light behind, %.0f on the chest, %.0f with no chest\n", (double)most[0], (double)most[1],
+           (double)most[2]);
+    check(fabsf(most[1] - most[0]) < 1.0f, "a strap on the chest takes nothing of the light behind");
+    check(most[2] > most[0] + 30.0f, "with no chest beside it the strap is an outline");
 }
 
 int main(int argc, char **argv) {

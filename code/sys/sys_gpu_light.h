@@ -91,11 +91,11 @@ static inline void Sys_GpuFogUniforms(float *out, const R_Pass *pass, const R_Li
 }
 
 /**
- * Gives how many light rows a frame uploads: its lights and the rows of its previews.
+ * Gives how many light rows a frame uploads: its lights, the rows of its previews and their outlines.
  * @param set Light set of the frame, or NULL.
  * @return The number of rows.
  */
-static inline size_t Sys_GpuLightRows(const R_LightSet *set) { return set ? set->light_count + set->preview_count : 0; }
+static inline size_t Sys_GpuLightRows(const R_LightSet *set) { return set ? R_LightRows(set) : 0; }
 
 /**
  * Fills the fields of the material block for the light of the draw: whether the batch has a normal map and, for relief or a
@@ -118,18 +118,20 @@ static inline void Sys_GpuOwnLightUniforms(float *out, const R_Pass *pass, const
 }
 
 /**
- * Fills the fields of the material block for the light behind a preview, and puts the eye of its bay in the place of the camera,
- * which stands in the level.
+ * Fills the fields of the material block for the light behind a preview and the outline it shows on, and puts the eye of its bay
+ * in the place of the camera, which stands in the level.
  * @param out The block, SYS_MATERIAL_FLOATS floats, whose camera is set already.
+ * @param set Light set of the pass.
  * @param pass A lit pass.
  */
-static inline void Sys_GpuBehindUniforms(float *out, const R_Pass *pass) {
+static inline void Sys_GpuBehindUniforms(float *out, const R_LightSet *set, const R_Pass *pass) {
     if (!pass->lighting.enabled || !(pass->lighting.rim > 0.0f))
         return;
     memcpy(out + 16, pass->eye, sizeof pass->eye);
     memcpy(out + SYS_MATERIAL_BEHIND, pass->lighting.rim_direction, sizeof pass->lighting.rim_direction);
     out[SYS_MATERIAL_BEHIND + 3] = pass->lighting.rim;
-    out[SYS_MATERIAL_FADE + 1] = (float)pass->behind_shadow;
+    out[SYS_MATERIAL_FADE + 1] =
+        (float)(set->light_count + set->preview_count + (size_t)(pass->outline - 1u) * R_OUTLINE_ROWS);
 }
 
 /**

@@ -255,7 +255,7 @@ static bool note_pass(CopyMap *map, const R_Pass *pass, R_TexelCapture texels) {
         return false;
     if (!set)
         return true;
-    return note(map, set->lights, set->light_count + set->preview_count, sizeof *set->lights) &&
+    return note(map, set->lights, R_LightRows(set), sizeof *set->lights) &&
            note(map, set->tiles, set->tile_count, sizeof *set->tiles);
 }
 

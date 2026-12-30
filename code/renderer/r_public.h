@@ -258,9 +258,11 @@ typedef struct {
      * stands in the way of one, its shadow takes that lamp's light off a wall again. In the row of a level light, flags holds
      * how dark the shadows of its tiles are, from 0 to 1. */
     size_t room_count;
-    /* The preview_count rows after all lights shine on nothing. Each names the tile of one menu preview, which holds one light
-     * of the preview's own light state off the preview itself: its light or the one behind it. */
+    /* The preview_count rows after all lights shine on nothing. Each names the tile of one menu preview, which holds the light
+     * of the preview's own light state off the preview itself. */
     size_t preview_count;
+    /* Behind them lie the outlines of the menu previews with a light behind them, R_OUTLINE_ROWS rows each (r_outline.h). */
+    size_t outline_count;
     float rig_sky[3];    /* light on a surface that faces up */
     float rig_ground[3]; /* light on a surface that faces down */
     float rig_shadow_tint[3];
@@ -284,6 +286,12 @@ typedef struct {
     float channels[R_LEVEL_LIGHTS];       /* the visibility channel of each level light, 0 to 3 */
     float weapon_lift; /* how much more light of shots the weapon in the hand shows, while a light shines on it alone */
 } R_LightSet;
+/* The rows of one outline: one that places it, and 64 by 64 cells of one float. */
+enum { R_OUTLINE_ROWS = 257 };
+/* Gives how many rows lights holds: the lights, the rows of the previews and their outlines. */
+static inline size_t R_LightRows(const R_LightSet *set) {
+    return set->light_count + set->preview_count + set->outline_count * R_OUTLINE_ROWS;
+}
 
 /* What reaches a body of a level with a light profile: the weak light from +x, -x, +y, -y, +z and -z, and the share of each
  * level light that no wall holds off. */
@@ -373,9 +381,9 @@ typedef struct R_Pass {
     /* The row of the light set, counted from 1, whose tile holds the light of lighting off this pass, or 0. The vertex colours
      * hold that light already. Only a lit pass of a preview may set it. */
     uint32_t own_shadow;
-    /* The same for the light behind in lighting: what its tile holds off draws no outline, so a strap on a chest stays dark with
-     * the body between it and that light. 0 without shadows. Only a lit pass of a preview with a rim may set it. */
-    uint32_t behind_shadow;
+    /* The outline of the light set, counted from 1, that says where the background beside this pass is open, so the light behind
+     * in lighting shows there alone. A lit pass with a rim names one, and any other pass has 0. */
+    uint32_t outline;
     /* The eye that a preview with a rim in lighting is seen from, in the space model writes. The camera of the light set stands
      * in the level. Only a lit pass has that rim, and without one nothing reads the eye. */
     float eye[3];

@@ -152,7 +152,7 @@ static void light_validation_and_shading(void) {
 
 /** A menu and its previews take no light of the level behind them, the level takes those of the world and the weapon all of them. */
 static void lights_of_a_pass(void) {
-    const R_LightSet set = {.light_count = 5, .world_light_count = 3, .preview_count = 1};
+    const R_LightSet set = {.light_count = 5, .world_light_count = 3, .preview_count = 1, .outline_count = 2};
     R_Pass pass;
     R_PassInit(&pass);
     pass.lit = true;
@@ -161,26 +161,28 @@ static void lights_of_a_pass(void) {
     Test_Check(Sys_GpuLightsUsed(&set, &pass) == 5, "the weapon in the hand takes its own ones too");
     pass.weapon_pass = false;
     pass.ui = true;
-    Test_Check(Sys_GpuLightsUsed(&set, &pass) == 0 && Sys_GpuLightRows(&set) == 6, "a preview takes none and keeps the row of its shadow");
+    Test_Check(Sys_GpuLightsUsed(&set, &pass) == 0 && Sys_GpuLightRows(&set) == 6 + 2 * R_OUTLINE_ROWS,
+               "a preview takes none and keeps the row of its shadow and its outline");
 }
 
 /** The shader gets the light behind a preview and the eye of its bay. Any other pass keeps the camera of the level. */
 static void light_behind_a_pass(void) {
     float block[SYS_MATERIAL_FLOATS] = {[16] = 7.0f};
+    const R_LightSet set = {.light_count = 2, .world_light_count = 2, .preview_count = 1, .outline_count = 2};
     R_Pass pass;
     R_PassInit(&pass);
     pass.lit = true;
     pass.eye[0] = 3.0f;
     pass.lighting = (R_LightState){.enabled = true, .rim_direction = {0.6f, 0.0f, -0.8f}};
-    Sys_GpuBehindUniforms(block, &pass);
+    Sys_GpuBehindUniforms(block, &set, &pass);
     Test_Check(block[16] == 7.0f && block[SYS_MATERIAL_BEHIND + 3] == 0.0f, "a pass with no light behind it keeps the camera");
     pass.lighting.rim = 0.5f;
-    pass.behind_shadow = 2;
-    Sys_GpuBehindUniforms(block, &pass);
+    pass.outline = 2;
+    Sys_GpuBehindUniforms(block, &set, &pass);
     Test_Check(block[16] == 3.0f && block[SYS_MATERIAL_BEHIND] == 0.6f && block[SYS_MATERIAL_BEHIND + 2] == -0.8f &&
                    block[SYS_MATERIAL_BEHIND + 3] == 0.5f,
                "one with it is seen from the eye of its bay");
-    Test_Check(block[SYS_MATERIAL_FADE + 1] == 2.0f, "and names the row whose tile holds that light off");
+    Test_Check(block[SYS_MATERIAL_FADE + 1] == 3.0f + (float)R_OUTLINE_ROWS, "and names the first row of its outline");
 }
 
 static void pass_validation(void) {

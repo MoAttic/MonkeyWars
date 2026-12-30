@@ -429,7 +429,7 @@ static bool pass_state_ok(const R_Pass *pass) {
         return false;
     if (pass->texture_filter > R_TEXFILTER_POINT)
         return false;
-    const bool shadowed = pass->own_shadow || pass->behind_shadow || pass->own_shots;
+    const bool shadowed = pass->own_shadow || pass->own_shots;
     const bool shaded = pass->relief || pass->pickup || shadowed;
     if (shaded && !pass->lit)
         return false;
@@ -438,7 +438,7 @@ static bool pass_state_ok(const R_Pass *pass) {
 
 /* How many lights and tiles a light set names, and that it holds them. */
 static bool light_counts_ok(const R_LightSet *set) {
-    const bool lights = set->light_count || set->preview_count;
+    const bool lights = set->light_count || set->preview_count || set->outline_count;
     if (set->world_light_count > set->light_count || (lights && !set->lights))
         return false;
     const bool tiles = set->tiles && set->atlas_side;
@@ -462,24 +462,19 @@ static bool light_values_ok(const R_LightSet *set) {
     return isfinite(set->rig_fog_near) && isfinite(set->rig_fog_far);
 }
 
-/* Whether a row is one of those of the previews, after the lights of the frame. */
-static bool preview_row_ok(uint32_t row, const R_LightSet *set) {
-    return row > set->light_count && row <= set->light_count + set->preview_count;
-}
-
-/* A preview that shades itself or its light behind names a light row of its own for each. */
+/* A preview that shades itself names a light row of its own, after the lights of the frame. */
 static bool own_shadow_ok(const R_Pass *pass, const R_LightSet *set) {
-    if (!pass->own_shadow && !pass->behind_shadow)
+    if (!pass->own_shadow)
         return true;
     if (pass->rig || !pass->lighting.enabled)
         return false;
-    const bool held = pass->behind_shadow != 0;
-    const bool rimmed = pass->lighting.rim > 0.0f;
-    if (held && !rimmed)
-        return false;
-    if (held && !preview_row_ok(pass->behind_shadow, set))
-        return false;
-    return !pass->own_shadow || preview_row_ok(pass->own_shadow, set);
+    return pass->own_shadow > set->light_count && pass->own_shadow <= set->light_count + set->preview_count;
+}
+
+/* The light behind a preview shows on the outline of its body alone, so a lit pass has both or none. */
+static bool outline_ok(const R_Pass *pass, const R_LightSet *set) {
+    const bool rimmed = pass->lighting.enabled && pass->lighting.rim > 0.0f;
+    return rimmed ? pass->outline > 0 && pass->outline <= set->outline_count : pass->outline == 0;
 }
 
 /* What a pass takes from the rig and from the baked images of its level. */
@@ -501,7 +496,7 @@ static bool pass_lit_ok(const R_Pass *pass, R_Checked known) {
         return false;
     if (!finite_array(pass->model, 16) || !light_counts_ok(set) || !light_values_ok(set))
         return false;
-    if (!pass_rig_ok(pass, set) || !own_shadow_ok(pass, set))
+    if (!pass_rig_ok(pass, set) || !own_shadow_ok(pass, set) || !outline_ok(pass, set))
         return false;
     for (size_t i = 0; known == R_CHECKED_NONE && i < pass->mesh.vertex_count; ++i)
         if (!finite_array(pass->mesh.normals[i], 3))
@@ -628,7 +623,7 @@ static bool same_light_use(const R_Pass *last, const R_Pass *next) {
         return false;
     if (last->rig != next->rig || last->rig_inward != next->rig_inward || last->self_lit != next->self_lit)
         return false;
-    if (last->pickup != next->pickup || last->own_shadow != next->own_shadow || last->behind_shadow != next->behind_shadow)
+    if (last->pickup != next->pickup || last->own_shadow != next->own_shadow || last->outline != next->outline)
         return false;
     if (last->own_shots != next->own_shots || last->relief != next->relief)
         return false;

@@ -10,6 +10,7 @@
 #include "renderer/r_lights.h"
 #include "renderer/r_rig.h"
 #include "renderer/r_model.h"
+#include "renderer/r_outline.h"
 #include "renderer/r_plugin.h"
 #include "renderer/r_weld.h"
 #include "test_check.h"
@@ -1423,6 +1424,8 @@ static void test_light_behind(void) {
         frame_close(&packet);
         const R_Pass *pass = packet.list.passes;
         Test_Check(near(pass->lighting.rim, rows[i].want), rows[i].what);
+        const bool outlined = pass->outline == 1u && pass->lights && pass->lights->outline_count == 1;
+        Test_Check(rows[i].want > 0.0f ? outlined : pass->outline == 0, "and the light behind has an outline to show on");
         if (rows[i].want > 0.0f) {
             Test_Check(pass->lit && pass->ui && pass->mesh.normals && pass->own_shadow == 0, "it is lit with no light and no shadow in the frame");
             Test_Check(fabsf(pass->eye[0] - 3.0f) < 0.01f && fabsf(pass->eye[1] - 4.0f) < 0.01f && fabsf(pass->eye[2] - 500.0f) < 0.01f,
@@ -1452,49 +1455,61 @@ static void test_light_behind(void) {
     R_ModelRelease(model);
 }
 
-/** A preview with a light behind has a tile for that light too, so the body holds it off itself. With the shadows off it has none. */
-static void test_light_behind_shadow(void) {
+/**
+ * Each preview with a light behind it has one outline, which all of its draws share. The outline is the same bit for bit with the
+ * shadows on and off and under both kinds of light, so no setting changes where the light behind shows. It takes no shadow tile.
+ */
+static void test_outline_settings(void) {
+    static const struct {
+        int mode, shadows;
+    } settings[] = {{R_LIGHT_MODE_AUTHENTIC, R_SHADOW_OFF}, {R_LIGHT_MODE_AUTHENTIC, R_SHADOW_HIGH},
+                    {R_LIGHT_MODE_DYNAMIC, R_SHADOW_OFF}, {R_LIGHT_MODE_DYNAMIC, R_SHADOW_LOW},
+                    {R_LIGHT_MODE_DYNAMIC, R_SHADOW_HIGH}};
+    static constexpr uint32_t BAYS = 3;
+    static MoTechLightRow first[BAYS * R_OUTLINE_ROWS];
     Fixture f;
     fixture_init(&f);
     const R_ModelHandle model = R_ModelRegister(&f.model);
     float bones[2][16], modelview[16];
-    translation(bones[0], 0.0f, 0.0f, 0.0f);
     translation(bones[1], 0.0f, 0.0f, 0.0f);
     const float deep[16] = {[0] = 1.0f, [5] = 1.0f, [10] = -1.0f, [11] = -1.0f, [14] = -2.0f};
-    translation(modelview, -3.0f, -4.0f, -500.0f);
+    translation(modelview, 0.0f, 0.0f, -5.0f);
     R_ModelState bay = plain_state(0);
     bay.preview = true;
     bay.lights = (R_LightState){.enabled = true, .ambient = {0.2f, 0.2f, 0.2f}, .diffuse_color = {0.5f, 0.5f, 0.5f},
                                 .diffuse_direction = {0.0f, 0.6f, 0.8f}, .rim = 0.75f, .rim_direction = {0.0f, 0.6f, -0.8f}};
-    R_LightsReset();
-    R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
-    /* Five previews take ten tiles, more than the eight of Low. */
-    static constexpr uint32_t BAYS = 5;
-    for (int on = 1; on >= 0; --on) {
-        R_LightsSetShadowQuality(on ? R_SHADOW_LOW : R_SHADOW_OFF);
+    for (size_t i = 0; i < sizeof settings / sizeof settings[0]; ++i) {
+        R_LightsReset();
+        R_LightsSetMode(settings[i].mode);
+        R_LightsSetShadowQuality(settings[i].shadows);
         Test_Check(R_ViewSet(0, deep, modelview) == MOTECH_OK, "a view is set");
         frame_open();
-        for (uint64_t n = 0; n < BAYS; ++n) {
-            bay.caster = 700 + n;
-            Test_Check(R_ModelDraw(model, 0, bones, 2, &bay) == MOTECH_OK, "a preview");
+        for (uint32_t n = 0; n < 2 * BAYS; ++n) {
+            bay.caster = 700 + n / 2;
+            translation(bones[0], (float)(n / 2), 0.0f, 0.0f);
+            Test_Check(R_ModelDraw(model, 0, bones, 2, &bay) == MOTECH_OK, "a preview in two draws");
         }
         R_FramePacket packet = {0};
         frame_close(&packet);
-        const R_Pass *pass = packet.list.passes;
-        const R_LightSet *set = pass[0].lights;
-        Test_Check(set && set->preview_count == (on ? 2u * BAYS : 0u) && set->tile_count == (on ? 2u * BAYS : 0u),
-                   "each preview has two rows and two tiles with the shadows on");
-        /* With no row to tell them apart, previews with one light join into fewer passes. */
-        Test_Check(!on || packet.list.pass_count == BAYS, "each preview with a row of its own has a pass");
-        for (uint32_t n = 0; n < packet.list.pass_count; ++n) {
-            Test_Check(pass[n].own_shadow == (on ? 1u + 2u * n : 0u) && pass[n].behind_shadow == (on ? 2u + 2u * n : 0u),
-                       "and names both");
-        }
-        for (uint32_t t = 0; on && set && t < set->tile_count; ++t)
-            Test_Check(set->tiles[t].light == (float)t && set->tiles[t].caster == (float)(1u + (t >> 1u)),
-                       "each tile holds its own preview");
+        const R_LightSet *set = packet.list.passes[0].lights;
+        Test_Check(set && set->outline_count == BAYS && packet.list.pass_count == BAYS,
+                   "each preview has one outline and joins its draws");
+        for (uint32_t n = 0; n < BAYS; ++n)
+            Test_Check(packet.list.passes[n].outline == 1u + n, "and names it");
+        const bool casts = settings[i].shadows != R_SHADOW_OFF;
+        Test_Check(set->preview_count == (casts ? BAYS : 0u) && set->tile_count == (casts ? BAYS : 0u),
+                   "it has the tile of its own light and no second one");
+        const MoTechLightRow *outlines = set->lights + set->light_count + set->preview_count;
+        if (i == 0)
+            memcpy(first, outlines, sizeof first);
+        Test_Check(memcmp(first, outlines, sizeof first) == 0, "the outlines are the same at every setting");
         R_FramePacketFree(&packet);
     }
+    float cells[R_OUTLINE_CELLS * R_OUTLINE_CELLS], most = 0.0f;
+    memcpy(cells, first + 1, sizeof cells);
+    for (size_t i = 0; i < sizeof cells / sizeof cells[0]; ++i)
+        most = fmaxf(most, cells[i]);
+    Test_Check(most > 0.0f, "and the body covers a part of the picture");
     view_with(0, 0.0f, 0.0f);
     R_LightsReset();
     R_ModelRelease(model);
@@ -3380,7 +3395,7 @@ static void run(bool smp) {
     test_elevated_throws_far();
     test_self_shadow();
     test_light_behind();
-    test_light_behind_shadow();
+    test_outline_settings();
     test_solid_preview();
     test_level_light();
     test_level_light_needs_its_bake();

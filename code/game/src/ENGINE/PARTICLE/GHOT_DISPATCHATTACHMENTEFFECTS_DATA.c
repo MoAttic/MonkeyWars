@@ -411,6 +411,9 @@ static void spawn_identify(const EffectSpawn *spawn, Shared_Particle *effect) {
         (*spawn->refCount)++;
     }
     effect->target = spawn->followTarget;
+    /* The pool hands the slot of the last released effect out first. A Razor Wind that kept the fighter its predecessor struck
+     * would pass through that fighter. The cartridge clears this word when it allocates an effect. */
+    effect->lastHit = NULL;
     effect->flags = (__typeof__(effect->flags))(((u32)effect->flags & ~0xE600U) | (u32)spawn->spawnFlags | (u32)spawn->extraFlags);
     effect->activeSwooshes = 0;
 }

@@ -62,8 +62,8 @@ static int settle_buttons(void)
 {
     uint32_t due = owed_releases;
     for (size_t i = 0; i < state.count; ++i)
-        if (state.fingers[i].role == MOTECH_TOUCH_ROLE_BUTTON)
-            due &= ~(1u << state.fingers[i].button);
+        if (state.fingers[i].kind == MOTECH_TOUCH_ZONE_BUTTON)
+            due &= ~(1u << (state.fingers[i].code - MOTECH_TOUCH_BUTTON_0));
     int status = MOTECH_OK;
     for (uint32_t index = 0; index < MOTECH_TOUCH_BUTTONS; ++index) {
         if (!(due & (1u << index)))
@@ -136,7 +136,7 @@ static int deliver(const MoTechTouchEvents *events)
 static int settle_stick(void)
 {
     for (size_t i = 0; i < state.count; ++i)
-        if (state.fingers[i].role == MOTECH_TOUCH_ROLE_STICK)
+        if (state.fingers[i].kind == MOTECH_TOUCH_ZONE_STICK)
             return MOTECH_OK;
     const int x = push_axis(LEFT_X_AXIS, 0.0f, &sent_x);
     const int y = push_axis(LEFT_Y_AXIS, 0.0f, &sent_y);

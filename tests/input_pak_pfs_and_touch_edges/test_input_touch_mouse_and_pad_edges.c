@@ -26,6 +26,7 @@
 #include "in_touch.h"
 #include "in_tune.h"
 #include "motech/touch.h"
+#include "touch_zones.h"
 
 enum { DRAIN_MAX = 64, FAKE_PADS = IN_PLAYERS + 1 };
 
@@ -194,13 +195,13 @@ static void saturation(float width, float height) {
     TEST_CHECK(motech_viewport_orientation(width, height, &orientation) == MOTECH_OK);
     TEST_CHECK(motech_touch_layout(width, height, orientation, &layout) == MOTECH_OK);
     TEST_CHECK(IN_TouchSurface(width, height) == MOTECH_OK);
-    const float sx = (layout.stick.x + layout.stick.w / 2) / width;
-    const float sy = (layout.stick.y + layout.stick.h / 2) / height;
+    const float sx = (Touch_Stick(&layout).x + Touch_Stick(&layout).w / 2) / width;
+    const float sy = (Touch_Stick(&layout).y + Touch_Stick(&layout).h / 2) / height;
     Drained events;
 
     TEST_CHECK(IN_TouchFinger(0, sx, sy, true) == MOTECH_OK);
     for (uint32_t i = 0; i < MOTECH_TOUCH_BUTTONS; ++i) {
-        const MoTechViewportRect b = layout.buttons[i];
+        const MoTechViewportRect b = Touch_Button(&layout, i);
         TEST_CHECK(IN_TouchFinger(i + 1, (b.x + b.w / 2) / width, (b.y + b.h / 2) / height, true) ==
                    MOTECH_OK);
     }

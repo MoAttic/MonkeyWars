@@ -11,6 +11,7 @@
 #include "e2e_check.h"
 #include "motech/touch.h"
 #include "test_matrix.h"
+#include "touch_zones.h"
 
 typedef struct Pair {
     const TestMatrixRate *rate;
@@ -62,13 +63,18 @@ static void check_layout(const TestMatrixSize *size, MoTechViewportOrientation o
     E2E_CHECK(motech_touch_layout((float)size->width, (float)size->height, orientation, l) == MOTECH_OK,
               "layout %s orientation %d refused", size->label, (int)orientation);
     E2E_CHECK(l->width == (float)size->width && l->height == (float)size->height, "layout size");
-    E2E_CHECK(inside_surface(l->stick, l) && inside_surface(l->look, l), "%s: a zone leaves the surface", size->label);
-    E2E_CHECK(!overlaps(l->stick, l->look), "%s: the stick and look zones overlap", size->label);
-    for (int b = 0; b < MOTECH_TOUCH_BUTTONS; ++b) {
-        E2E_CHECK(inside_surface(l->buttons[b], l), "%s: button %d leaves the surface", size->label, b);
-        E2E_CHECK(!overlaps(l->buttons[b], l->stick), "%s: button %d overlaps the stick zone", size->label, b);
-        for (int o = 0; o < b; ++o)
-            E2E_CHECK(!overlaps(l->buttons[b], l->buttons[o]), "%s: buttons %d and %d overlap", size->label, b, o);
+    E2E_CHECK(inside_surface(Touch_Stick(l), l) && inside_surface(Touch_Look(l), l),
+              "%s: a zone leaves the surface", size->label);
+    E2E_CHECK(!overlaps(Touch_Stick(l), Touch_Look(l)), "%s: the stick and look zones overlap",
+              size->label);
+    for (uint32_t b = 0; b < MOTECH_TOUCH_BUTTONS; ++b) {
+        E2E_CHECK(inside_surface(Touch_Button(l, b), l), "%s: button %u leaves the surface",
+                  size->label, b);
+        E2E_CHECK(!overlaps(Touch_Button(l, b), Touch_Stick(l)),
+                  "%s: button %u overlaps the stick zone", size->label, b);
+        for (uint32_t o = 0; o < b; ++o)
+            E2E_CHECK(!overlaps(Touch_Button(l, b), Touch_Button(l, o)),
+                      "%s: buttons %u and %u overlap", size->label, b, o);
     }
 }
 
@@ -81,17 +87,19 @@ static void check_placement(const TestMatrixSize *size, const MoTechTouchLayout 
 {
     const double w = size->width;
     const double h = size->height;
-    for (int b = 0; b < MOTECH_TOUCH_BUTTONS; ++b) {
-        const double cx = l->buttons[b].x + l->buttons[b].w / 2.0;
-        const double cy = l->buttons[b].y + l->buttons[b].h / 2.0;
-        E2E_CHECK(cx > w / 2.0 && cy > h / 2.0, "%s: button %d is not in the lower right", size->label, b);
+    for (uint32_t b = 0; b < MOTECH_TOUCH_BUTTONS; ++b) {
+        const double cx = Touch_Button(l, b).x + Touch_Button(l, b).w / 2.0;
+        const double cy = Touch_Button(l, b).y + Touch_Button(l, b).h / 2.0;
+        E2E_CHECK(cx > w / 2.0 && cy > h / 2.0, "%s: button %u is not in the lower right",
+                  size->label, b);
     }
     if (size->width >= size->height) {
-        E2E_CHECK(l->stick.x == 0.0f && E2E_Near(l->stick.w, w / 2.0, 1e-3) && E2E_Near(l->stick.h, h, 1e-3),
+        E2E_CHECK(Touch_Stick(l).x == 0.0f && E2E_Near(Touch_Stick(l).w, w / 2.0, 1e-3) &&
+                      E2E_Near(Touch_Stick(l).h, h, 1e-3),
                   "%s: the landscape stick zone is the left half", size->label);
     } else {
-        const double cx = l->stick.x + l->stick.w / 2.0;
-        const double cy = l->stick.y + l->stick.h / 2.0;
+        const double cx = Touch_Stick(l).x + Touch_Stick(l).w / 2.0;
+        const double cy = Touch_Stick(l).y + Touch_Stick(l).h / 2.0;
         E2E_CHECK(cx < w / 2.0 && cy > h / 2.0, "%s: the portrait stick zone is not the lower left", size->label);
     }
 }
@@ -160,9 +168,9 @@ static void check_stick(const Pair *p, const MoTechTouchLayout *l)
     MoTechTouchState state;
     MoTechTouchEvents ev;
     E2E_CHECK(motech_touch_state_init(&state) == MOTECH_OK, "state init");
-    const double cx = l->stick.x + l->stick.w / 2.0;
-    const double cy = l->stick.y + l->stick.h / 2.0;
-    const double radius = fmin(l->stick.w, l->stick.h) / 2.0;
+    const double cx = Touch_Stick(l).x + Touch_Stick(l).w / 2.0;
+    const double cy = Touch_Stick(l).y + Touch_Stick(l).h / 2.0;
+    const double radius = fmin(Touch_Stick(l).w, Touch_Stick(l).h) / 2.0;
     const double w = l->width;
     const double h = l->height;
     MoTechTouchPoint f = finger(1, cx / w, cy / h, true);
@@ -205,7 +213,7 @@ static void check_buttons(const Pair *p, const MoTechTouchLayout *l)
     E2E_CHECK(motech_touch_state_init(&state) == MOTECH_OK, "state init");
     MoTechTouchPoint all[MOTECH_TOUCH_BUTTONS + 1];
     for (uint32_t b = 0; b < MOTECH_TOUCH_BUTTONS; ++b) {
-        const MoTechViewportRect r = l->buttons[b];
+        const MoTechViewportRect r = Touch_Button(l, b);
         all[b] = finger(10 + b, (r.x + r.w / 2.0) / l->width, (r.y + r.h / 2.0) / l->height, true);
         E2E_CHECK(step(&state, l, &all[b], 1, &ev) == MOTECH_OK && ev.count == 1 &&
                       ev.items[0].type == MOTECH_INPUT_BUTTON && ev.items[0].code == MOTECH_TOUCH_BUTTON_0 + b &&
@@ -217,8 +225,8 @@ static void check_buttons(const Pair *p, const MoTechTouchLayout *l)
                       ev.items[0].code == MOTECH_TOUCH_BUTTON_0 + b && ev.items[0].value == 0.0f,
                   "%s: button %u release", p->size->label, b);
     }
-    const double cx = l->stick.x + l->stick.w / 2.0;
-    const double cy = l->stick.y + l->stick.h / 2.0;
+    const double cx = Touch_Stick(l).x + Touch_Stick(l).w / 2.0;
+    const double cy = Touch_Stick(l).y + Touch_Stick(l).h / 2.0;
     for (uint32_t b = 0; b < MOTECH_TOUCH_BUTTONS; ++b)
         all[b].down = true;
     all[MOTECH_TOUCH_BUTTONS] = finger(50, cx / l->width, cy / l->height, true);
@@ -249,9 +257,9 @@ static bool free_look_spot(const MoTechTouchLayout *l, double *x, double *y)
                 const double px = (fx + (k % 3 - 1) * 0.004) * l->width;
                 const int row = k / 3; /* the probes are a three by three grid */
                 const double py = (fy + (row - 1) * 0.004) * l->height;
-                clear = contains(l->look, px, py) && !contains(l->stick, px, py);
-                for (int b = 0; b < MOTECH_TOUCH_BUTTONS && clear; ++b)
-                    clear = !contains(l->buttons[b], px, py);
+                clear = contains(Touch_Look(l), px, py) && !contains(Touch_Stick(l), px, py);
+                for (uint32_t b = 0; b < MOTECH_TOUCH_BUTTONS && clear; ++b)
+                    clear = !contains(Touch_Button(l, b), px, py);
             }
             if (clear) {
                 *x = fx;

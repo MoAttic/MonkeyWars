@@ -12,6 +12,7 @@
 #include "in_tune.h"
 #include "motech/touch.h"
 #include "test_matrix.h"
+#include "touch_zones.h"
 
 enum { DRAIN_MAX = 64 };
 
@@ -88,8 +89,8 @@ static void one_surface(unsigned width, unsigned height)
 
     /* Off: a finger on every button is ignored. */
     set_touch(false);
-    for (int i = 0; i < MOTECH_TOUCH_BUTTONS; ++i) {
-        const MoTechViewportRect b = layout.buttons[i];
+    for (uint32_t i = 0; i < MOTECH_TOUCH_BUTTONS; ++i) {
+        const MoTechViewportRect b = Touch_Button(&layout, i);
         const uint32_t id = (uint32_t)next_id++;
         TEST_CHECK(IN_TouchFinger(id, (b.x + b.w / 2) / w, (b.y + b.h / 2) / h, true) == MOTECH_OK);
         TEST_CHECK(IN_TouchFinger(id, 0, 0, false) == MOTECH_OK);
@@ -99,8 +100,8 @@ static void one_surface(unsigned width, unsigned height)
 
     /* On: each button presses and releases the south, east, west and north key of seat 1 and of its menu actions. */
     set_touch(true);
-    for (int i = 0; i < MOTECH_TOUCH_BUTTONS; ++i) {
-        const MoTechViewportRect b = layout.buttons[i];
+    for (uint32_t i = 0; i < MOTECH_TOUCH_BUTTONS; ++i) {
+        const MoTechViewportRect b = Touch_Button(&layout, i);
         const uint32_t id = (uint32_t)next_id++;
         const float x = (b.x + b.w / 2) / w, y = (b.y + b.h / 2) / h;
         TEST_CHECK(IN_TouchFinger(id, x, y, true) == MOTECH_OK);
@@ -117,7 +118,7 @@ static void one_surface(unsigned width, unsigned height)
     }
 
     /* The stick: up on the screen is a negative left y axis of the pad, and the lift zeroes it. */
-    const MoTechViewportRect s = layout.stick;
+    const MoTechViewportRect s = Touch_Stick(&layout);
     const uint32_t stick_id = (uint32_t)next_id++;
     const float sx = (s.x + s.w / 2) / w, sy = (s.y + s.h / 2) / h;
     TEST_CHECK(IN_TouchFinger(stick_id, sx, sy, true) == MOTECH_OK);
@@ -132,10 +133,11 @@ static void one_surface(unsigned width, unsigned height)
     TEST_CHECK(rest && rest->value == 0.0f);
 
     /* The look finger: raw motion in surface units, so the same fraction moves further on a larger surface. */
-    const float lx = (layout.look.x + layout.look.w * 0.05f) / w, ly = (layout.look.y + layout.look.h * 0.05f) / h;
-    TEST_CHECK(!inside(layout.stick, lx * w, ly * h));
-    for (int i = 0; i < MOTECH_TOUCH_BUTTONS; ++i)
-        TEST_CHECK(!inside(layout.buttons[i], lx * w, ly * h));
+    const float lx = (Touch_Look(&layout).x + Touch_Look(&layout).w * 0.05f) / w,
+                ly = (Touch_Look(&layout).y + Touch_Look(&layout).h * 0.05f) / h;
+    TEST_CHECK(!inside(Touch_Stick(&layout), lx * w, ly * h));
+    for (uint32_t i = 0; i < MOTECH_TOUCH_BUTTONS; ++i)
+        TEST_CHECK(!inside(Touch_Button(&layout, i), lx * w, ly * h));
     const uint32_t look_id = (uint32_t)next_id++;
     TEST_CHECK(IN_TouchFinger(look_id, lx, ly, true) == MOTECH_OK);
     const float step_x = 0.004f, step_y = 0.003f;
@@ -203,10 +205,11 @@ static void full_ring(unsigned width, unsigned height)
     TEST_CHECK(IN_TouchSurface(w, h) == MOTECH_OK);
     set_touch(true);
     Drained events;
-    const MoTechViewportRect b = layout.buttons[0], s = layout.stick;
+    const MoTechViewportRect b = Touch_Button(&layout, 0), s = Touch_Stick(&layout);
     const float bx = (b.x + b.w / 2) / w, by = (b.y + b.h / 2) / h;
     const float sx = (s.x + s.w / 2) / w, sy = (s.y + s.h / 2) / h, up = sy - s.h / 4 / h;
-    const float lx = (layout.look.x + layout.look.w * 0.05f) / w, ly = (layout.look.y + layout.look.h * 0.05f) / h;
+    const float lx = (Touch_Look(&layout).x + Touch_Look(&layout).w * 0.05f) / w,
+                ly = (Touch_Look(&layout).y + Touch_Look(&layout).h * 0.05f) / h;
     const uint32_t axis = IN_CODE_PAD(0, IN_PAD_ANALOG_BASE + 1);
 
     const uint32_t button_id = (uint32_t)next_id++;

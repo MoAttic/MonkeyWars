@@ -10,7 +10,7 @@ foreach(test ${edge_tests})
     add_executable(${test} ${test}.c "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c")
     target_link_libraries(${test} PRIVATE "$<LINK_GROUP:RESCAN,rw_input,rw_sys>")
     target_include_directories(${test} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/input"
-        "${PROJECT_SOURCE_DIR}/code/input/tests")
+        "${PROJECT_SOURCE_DIR}/code/input/tests" "${PROJECT_SOURCE_DIR}/tests")
     rw_warnings(${test})
     add_test(NAME ${test} COMMAND ${test})
     set_tests_properties(${test} PROPERTIES LABELS unit TIMEOUT 10)

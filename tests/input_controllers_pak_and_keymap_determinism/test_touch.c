@@ -8,6 +8,7 @@
 #include "in_touch.h"
 #include "motech/touch.h"
 #include "motech/viewport.h"
+#include "touch_zones.h"
 
 enum { DURATION_MS = 600, SIZE_COUNT = 4, FINGER_STICK = 7, FINGER_BUTTON = 8, FINGER_LOOK = 9 };
 
@@ -40,8 +41,8 @@ static Point middle(MoTechViewportRect rect, float width, float height) {
  */
 static void hit_test(DetHash *hash, const MoTechTouchLayout *layout) {
     const float w = layout->width, h = layout->height;
-    for (int i = 0; i < MOTECH_TOUCH_BUTTONS; ++i) {
-        const MoTechViewportRect b = layout->buttons[i];
+    for (uint32_t i = 0; i < MOTECH_TOUCH_BUTTONS; ++i) {
+        const MoTechViewportRect b = Touch_Button(layout, i);
         const Point at[] = {middle(b, w, h), {(b.x + b.w * 0.02f) / w, (b.y + b.h * 0.02f) / h}};
         for (size_t p = 0; p < sizeof at / sizeof at[0]; ++p) {
             TEST_CHECK(IN_TouchFinger(1, at[p].x, at[p].y, true) == MOTECH_OK);
@@ -56,8 +57,8 @@ static void hit_test(DetHash *hash, const MoTechTouchLayout *layout) {
             (void)Det_Frame(hash);
         }
     }
-    const Point none = {(layout->look.x + layout->look.w * 0.05f) / w,
-                        (layout->look.y + layout->look.h * 0.05f) / h};
+    const Point none = {(Touch_Look(layout).x + Touch_Look(layout).w * 0.05f) / w,
+                        (Touch_Look(layout).y + Touch_Look(layout).h * 0.05f) / h};
     TEST_CHECK(IN_TouchFinger(1, none.x, none.y, true) == MOTECH_OK);
     TEST_CHECK(Det_Frame(hash) == 0);
     TEST_CHECK(IN_TouchFinger(1, none.x, none.y, false) == MOTECH_OK);
@@ -74,10 +75,10 @@ static void hit_test(DetHash *hash, const MoTechTouchLayout *layout) {
  */
 static void drag(DetHash *hash, const MoTechTouchLayout *layout, const DetRun *run) {
     const float w = layout->width, h = layout->height;
-    const Point stick = middle(layout->stick, w, h);
-    const Point button = middle(layout->buttons[0], w, h);
-    const Point look = {(layout->look.x + layout->look.w * 0.05f) / w,
-                        (layout->look.y + layout->look.h * 0.05f) / h};
+    const Point stick = middle(Touch_Stick(layout), w, h);
+    const Point button = middle(Touch_Button(layout, 0), w, h);
+    const Point look = {(Touch_Look(layout).x + Touch_Look(layout).w * 0.05f) / w,
+                        (Touch_Look(layout).y + Touch_Look(layout).h * 0.05f) / h};
     bool full_up = false;
     for (unsigned frame = 0; frame <= Det_Frames(run->hz, DURATION_MS); ++frame) {
         const unsigned ms = frame * 1000u / run->hz;
@@ -121,7 +122,7 @@ static DetResult scenario(const DetRun *run) {
     TEST_CHECK(motech_touch_layout(w, h, orientation, &layout) == MOTECH_OK);
     TEST_CHECK(IN_TouchSurface(w, h) == MOTECH_OK);
     /* The console switch is off until it is set, and an ignored finger makes no event. */
-    const Point button = middle(layout.buttons[0], w, h);
+    const Point button = middle(Touch_Button(&layout, 0), w, h);
     TEST_CHECK(IN_TouchFinger(1, button.x, button.y, true) == MOTECH_OK);
     TEST_CHECK(Det_Frame(&trace) == 0);
     Det_Cvar("in_touch", "1");

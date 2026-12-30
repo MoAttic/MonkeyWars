@@ -12,7 +12,7 @@ foreach(module keymap pak touch seats)
     add_executable(${target} test_${module}.c det_support.c "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c")
     target_link_libraries(${target} PRIVATE "$<LINK_GROUP:RESCAN,rw_input,rw_sys>")
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/input"
-        "${PROJECT_SOURCE_DIR}/code/input/tests")
+        "${PROJECT_SOURCE_DIR}/code/input/tests" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${target} PRIVATE _DEFAULT_SOURCE)
     rw_warnings(${target})
     # Every run of the matrix is one entry, and input_determinism_<module> compares what they wrote. A run that is not

@@ -15,6 +15,7 @@
 #include "in_touch.h"
 #include "in_tune.h"
 #include "motech/touch.h"
+#include "touch_zones.h"
 
 static MoTechCvarRegistry *registry;
 
@@ -56,7 +57,7 @@ static void drain(void) {
  * Checks that nothing is held.
  */
 static void all_released(void) {
-    for (int i = 0; i < MOTECH_TOUCH_BUTTONS; ++i)
+    for (uint32_t i = 0; i < MOTECH_TOUCH_BUTTONS; ++i)
         TEST_CHECK(pad.button[i] == 0.0f && pad.menu[i] == 0.0f);
     TEST_CHECK(pad.axis[0] == 0.0f && pad.axis[1] == 0.0f);
 }
@@ -106,25 +107,25 @@ static int tap(const MoTechTouchLayout *layout, uint32_t id, MoTechViewportRect 
 static void many_fingers(float width, float height) {
     const MoTechTouchLayout l = surface(width, height);
     static const uint32_t ids[MOTECH_TOUCH_MAX_FINGERS] = {0, UINT32_MAX, 1, 2, 3, 4, 5, 6, 7, 8};
-    for (int i = 0; i < MOTECH_TOUCH_BUTTONS; ++i)
-        TEST_CHECK(tap(&l, ids[i], l.buttons[i], true) == MOTECH_OK);
-    TEST_CHECK(tap(&l, ids[4], l.stick, true) == MOTECH_OK);
+    for (uint32_t i = 0; i < MOTECH_TOUCH_BUTTONS; ++i)
+        TEST_CHECK(tap(&l, ids[i], Touch_Button(&l, i), true) == MOTECH_OK);
+    TEST_CHECK(tap(&l, ids[4], Touch_Stick(&l), true) == MOTECH_OK);
     for (int i = 5; i < MOTECH_TOUCH_MAX_FINGERS; ++i)
-        TEST_CHECK(tap(&l, ids[i], l.buttons[0], true) == MOTECH_OK);
+        TEST_CHECK(tap(&l, ids[i], Touch_Button(&l, 0), true) == MOTECH_OK);
     drain();
-    for (int i = 0; i < MOTECH_TOUCH_BUTTONS; ++i)
+    for (uint32_t i = 0; i < MOTECH_TOUCH_BUTTONS; ++i)
         TEST_CHECK(pad.button[i] == 1.0f && pad.menu[i] == 1.0f);
-    TEST_CHECK(tap(&l, 100, l.look, true) == MOTECH_ERR_FULL);
-    TEST_CHECK(tap(&l, 101, l.look, false) == MOTECH_OK);
+    TEST_CHECK(tap(&l, 100, Touch_Look(&l), true) == MOTECH_ERR_FULL);
+    TEST_CHECK(tap(&l, 101, Touch_Look(&l), false) == MOTECH_OK);
     drain();
     TEST_CHECK(pad.button[0] == 1.0f);
     /* A second finger on a taken button never pressed it, so lifting it releases nothing. */
-    TEST_CHECK(tap(&l, ids[5], l.buttons[0], false) == MOTECH_OK);
+    TEST_CHECK(tap(&l, ids[5], Touch_Button(&l, 0), false) == MOTECH_OK);
     drain();
     TEST_CHECK(pad.button[0] == 1.0f);
     for (int i = 0; i < MOTECH_TOUCH_MAX_FINGERS; ++i) {
-        TEST_CHECK(tap(&l, ids[i], l.stick, false) == MOTECH_OK);
-        TEST_CHECK(tap(&l, ids[i], l.stick, false) == MOTECH_OK);
+        TEST_CHECK(tap(&l, ids[i], Touch_Stick(&l), false) == MOTECH_OK);
+        TEST_CHECK(tap(&l, ids[i], Touch_Stick(&l), false) == MOTECH_OK);
     }
     drain();
     all_released();
@@ -137,7 +138,7 @@ static void hostile_coordinates(void) {
     const MoTechTouchLayout l = surface(1337.0f, 777.0f);
     static const float bad[] = {NAN,   -NAN,     INFINITY,           -INFINITY,
                                 -1.0f, -FLT_MIN, 1.0f + FLT_EPSILON, FLT_MAX};
-    TEST_CHECK(tap(&l, 1, l.buttons[2], true) == MOTECH_OK);
+    TEST_CHECK(tap(&l, 1, Touch_Button(&l, 2), true) == MOTECH_OK);
     drain();
     for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i)
         for (uint32_t id = 1; id <= 2; ++id) {
@@ -163,7 +164,7 @@ static void hostile_coordinates(void) {
         TEST_CHECK(IN_TouchSurface(1337.0f, sizes[i]) == MOTECH_ERR_INVALID);
     }
     /* The refused sizes kept the layout. */
-    TEST_CHECK(tap(&l, 9, l.buttons[3], true) == MOTECH_OK);
+    TEST_CHECK(tap(&l, 9, Touch_Button(&l, 3), true) == MOTECH_OK);
     drain();
     TEST_CHECK(pad.button[3] == 1.0f);
     IN_TouchReset();
@@ -217,23 +218,23 @@ static void saturated_ring(void) {
     MoTechInputEvent held[8];
     const unsigned dropped = IN_SdlDropped();
     fill_ring();
-    TEST_CHECK(tap(&l, 1, l.buttons[0], true) == MOTECH_ERR_FULL);
+    TEST_CHECK(tap(&l, 1, Touch_Button(&l, 0), true) == MOTECH_ERR_FULL);
     TEST_CHECK(IN_SdlHeld(held, 8) == 0 && IN_SdlDropped() >= dropped + 3);
     drain();
-    TEST_CHECK(tap(&l, 1, l.buttons[0], false) == MOTECH_OK);
+    TEST_CHECK(tap(&l, 1, Touch_Button(&l, 0), false) == MOTECH_OK);
     drain();
     all_released();
 
-    TEST_CHECK(tap(&l, 2, l.buttons[1], true) == MOTECH_OK);
+    TEST_CHECK(tap(&l, 2, Touch_Button(&l, 1), true) == MOTECH_OK);
     drain();
     for (int cycle = 0; cycle < 4; ++cycle) {
         fill_ring();
-        TEST_CHECK(tap(&l, 3, l.stick, true) != MOTECH_ERR_INVALID);
-        TEST_CHECK(tap(&l, 3, l.stick, false) != MOTECH_ERR_INVALID);
+        TEST_CHECK(tap(&l, 3, Touch_Stick(&l), true) != MOTECH_ERR_INVALID);
+        TEST_CHECK(tap(&l, 3, Touch_Stick(&l), false) != MOTECH_ERR_INVALID);
         drain();
     }
     fill_ring();
-    TEST_CHECK(tap(&l, 2, l.buttons[1], false) == MOTECH_ERR_FULL);
+    TEST_CHECK(tap(&l, 2, Touch_Button(&l, 1), false) == MOTECH_ERR_FULL);
     drain();
     TEST_CHECK(pad.button[1] == 1.0f && IN_SdlHeld(held, 8) == 2);
     IN_SdlEvent(&(SDL_Event){.type = SDL_EVENT_WINDOW_FOCUS_LOST});

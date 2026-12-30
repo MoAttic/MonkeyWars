@@ -24,6 +24,7 @@
 #include "in_touch.h"
 #include "in_tune.h"
 #include "motech/touch.h"
+#include "touch_zones.h"
 
 static MoTechCvarRegistry *registry;
 
@@ -258,7 +259,7 @@ static void touch_release_survives_a_full_ring(bool by_reset) {
     TEST_CHECK(motech_cvar_set(registry, "in_touch", "1") == MOTECH_OK);
     TEST_CHECK(motech_touch_layout(w, h, MOTECH_VIEWPORT_LANDSCAPE, &layout) == MOTECH_OK);
     TEST_CHECK(IN_TouchSurface(w, h) == MOTECH_OK);
-    const MoTechViewportRect b = layout.buttons[1];
+    const MoTechViewportRect b = Touch_Button(&layout, 1);
     const float x = (b.x + b.w / 2) / w, y = (b.y + b.h / 2) / h;
     MoTechInputEvent held[4];
     TEST_CHECK(IN_TouchFinger(2, 0.9f, 0.1f, true) == MOTECH_OK);

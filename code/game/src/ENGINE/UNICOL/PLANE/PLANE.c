@@ -11,6 +11,7 @@
 #include "ANIM/RAY180.H"
 #include "ANIM/CPLANE_RESETCONTACT.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
+#include "COMMON/GEOMETRY_CALLS.H"
 
 /* 8023EEF0_13.CPP */
 extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
@@ -145,7 +146,7 @@ static inline void quad_normal(SurfaceHit *quad) {
     Graphu64_SubtractVectors(&first, &quad->vertices[1], &quad->vertices[0]);
     Graphu64_SubtractVectors(&second, &quad->vertices[2], &quad->vertices[1]);
     Graphu64_CrossVectors(&quad->normal, &second, &first);
-    Graphu64_NormalizeVec3(&quad->normal);
+    Graphu64_NormalizeVec3(&quad->normal.x);
 }
 
 void CPlane_BuildTriangleNormal(SurfaceHit *object) {
@@ -159,7 +160,7 @@ void CPlane_BuildTriangleNormal(SurfaceHit *object) {
     Graphu64_SubtractVectors(&secondEdge, &object->vertices[2], middleVertex);
     outputNormal = &object->normal;
     Graphu64_CrossVectors(outputNormal, &secondEdge, &firstEdge);
-    Graphu64_NormalizeVec3(outputNormal);
+    Graphu64_NormalizeVec3(&outputNormal->x);
 }
 
 void Plane_BuildBoxFace0(SurfaceHit *quad, CVector3 *points) {

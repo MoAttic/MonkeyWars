@@ -53,6 +53,8 @@ extern void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress);
 
 CachedResource *Cache_RequestPairedResource(s32 unused, s32 key, CachedResource *first, CachedResource *second, s32 mode, void *owner,
                     void *tag, void *spare, s32 async) {
+    (void)unused;
+    (void)spare;
     extern Manager g_resourceRequestManager;
     const ResourceHashEntry *node;
     ResourceLoadRequest *found;

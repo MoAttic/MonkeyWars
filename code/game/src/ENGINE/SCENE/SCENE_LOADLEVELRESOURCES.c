@@ -4,6 +4,8 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/GAME_SESSION.H"
+#include "SCENE/SCENE_LOADLEVELRESOURCES.H"
+#include "ENGINE/SCENE_LOADLEVELRESOURCES.H"
 extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include <stddef.h>
@@ -112,6 +114,7 @@ void Scene_CollectLevelSwitches(Shared_World *world) {
 #line 102
                         break;
                     }
+                    [[fallthrough]];
                 default:
                     ((struct SceneSwitchDescriptor *)(object->definition))->flags = (__typeof__(((struct SceneSwitchDescriptor *)0)->flags))((u32)((struct SceneSwitchDescriptor *)(object->definition))->flags & ~4U);
 #line 106
@@ -155,10 +158,10 @@ extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *stat
 extern void Gobjinst_UpdateActorRootDisplacement(void *, f32);
 extern void Gobjinst_DispatchActorTypeUpdate(void *);
 extern f32 Gobjinst_UpdateActorController(void *, f32);
-extern struct CacheResourceBlockView * Cache_AllocateResource(s32 unusedCache, s32 byteCount, u32 allocationFlags, void *context);
+extern struct CacheResourceBlockView * Cache_AllocateResource(s32 unusedCache, s32 byteCount, u32 allocationFlags, const void *context);
 extern void Cache_DrainAndCompactResources(s32);
-extern void *Cache_RequestWordCountedResourcePinned(s32, void *, s32, void *);
-extern void **Cache_RequestPackSection(s32 cacheAddress, void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag);
+extern void *Cache_RequestWordCountedResourcePinned(s32, void *, s32, const void *);
+extern void **Cache_RequestPackSection(s32 cacheAddress, void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, const void *loadTag);
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "COMMON/GAMEPLAY_REACTION_RULES.H"
 
@@ -240,10 +243,8 @@ extern s32 g_gameLoopFrameCount;                          /* const */
 /* Initializes scene resources, actors, and game mode state. */
 void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     Shared_World *world = table;
-    s32 *unusedPointer3;
     struct CacheResourceBlockView *resourceResult;
     s32 actorCount;
-    s32 unusedInteger4;
     s32 previousStageId;
     s32 navigationPointCount;
     s32 primaryDefinitionType;
@@ -254,7 +255,6 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     s32 levelCount;
     s32 stageIdForFlags;
     s32 stageIdForPoolSize;
-    s32 unusedInteger5;
     intptr_t actorScanCursor;
     s32 i;
     s32 j;
@@ -267,19 +267,11 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     s32 second_type10;
     s32 second_kind_bd6;
     s32 second_kind_64e;
-    s32 header_copy0;
-    s32 header_copy1;
-    s32 header_copy2;
-    s32 header_copy3;
-    s32 header_copy4;
-    s32 header_copy5;
     NavigationSearchNode *record;
-    s32 loop_buffer;
     s32 actorByteOffset;
     s32 actorIndex;
     s32 k;
     s32 initializationIndex;
-    s32 unusedInteger6;
     s32 finalActorByteOffset;
     s32 transitionAllowed;
     s32 levelSelection;
@@ -292,7 +284,6 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     s32 actor_kind_bd7;
     s32 first_actor_kind;
     s32 actor_type3;
-    s32 unusedInteger7;
     s32 kind;
     u8 statusBarKind;
     void **sceneResourceHandle;
@@ -303,8 +294,6 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     void **skyLayersHandle;
     void **collisionHandle;
     void **gridBoundsHandle;
-    void *unusedPointer8;
-    void *unusedPointer9;
     struct ScreenMessageOwner *group;
     NavigationBuffer *navigationPoints;
     NavigationBuffer *navigationLinks;
@@ -316,10 +305,8 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     void *skyLayerTable;
     ActorDefinitionModelRecord *primaryActorDefinition;
     ActorDefinitionModelRecord *secondaryActorDefinition;
-    void *unusedPointer1;
 
     void *secondaryActor;
-    void *unusedPointer2;
     SharedPlayer *playerActor;
 
     levelSelection = target;
@@ -364,12 +351,12 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     initializationIndex = 0;
     Effect_InitEffectPool(&world->system11778);
     Ovlgame_InitializeSceneEffectPool(&world->effectPool[0]);
-    Hud_InitializeWorldActorPools((struct RibbonWorld *)&g_actorParticleScene);
+    Hud_InitializeWorldActorPools((struct RibbonWorld *)(void *)&g_actorParticleScene);
     CCollision_Initialize();
     Ovlgame_InitializeDynamicLightPool(&world->resources.dynamicLightPool);
     Hud_StartPanelMovers(&g_gameSession.hud);
     do {
-        playerActor = Playerai_GetPlayerByIndex(g_gameSession.menu, initializationIndex);
+        playerActor = Playerai_GetPlayerByIndex(g_gameSession.menu, (u32)initializationIndex);
         if (playerActor != 0) {
             if ((playerActor->record->enabled == 1) && (playerActor->record->locked == 1)) {
                 Nav_ResetPlayerState(((s32 *)(playerActor->aiController)));
@@ -505,13 +492,13 @@ scene_size_done:
     G_SoundPreload();
     (world->resources.levelIndexResourceHandle) = 0;
     ((world->sceneResources) = (levelSet));
-    collisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_COLLISION, table, &Scene_BuildCollisionGeometry, &s_collisionText);
+    collisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_COLLISION, table, (void *)&Scene_BuildCollisionGeometry, &s_collisionText);
 #line 453
     (((world->resources.collisionResourceHandle)) = (void *)(collisionHandle));
 #line 454
     (((world->modelSections)) = (void *)(((uintptr_t)(*(void **)collisionHandle))));
 #line 455
-    gridBoundsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_GRID_BOUNDS, table, &CResource_UnpackRequest, &g_gridBoundsAndSectionsIndexText);
+    gridBoundsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_GRID_BOUNDS, table, (void *)&CResource_UnpackRequest, &g_gridBoundsAndSectionsIndexText);
 #line 456
     (((world->resources.gridBoundsResourceHandle)) = (void *)(gridBoundsHandle));
 #line 457
@@ -548,9 +535,9 @@ scene_size_done:
             (world->resources.hasVisibilityPayload) = 0;
         }
     }
-    (((world->resources.actorLinksResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_ACTOR_LINKS, table, &Scene_UnpackVisibilityGeometry, &s_linksText)));
+    (((world->resources.actorLinksResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_ACTOR_LINKS, table, (void *)&Scene_UnpackVisibilityGeometry, &s_linksText)));
 #line 478
-    (((world->resources.levelPathsResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_LEVEL_PATHS, table, &Scene_ResolveFrameItemReferences, &s_levelPathsText)));
+    (((world->resources.levelPathsResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_LEVEL_PATHS, table, (void *)&Scene_ResolveFrameItemReferences, &s_levelPathsText)));
 #line 479
     /* The level info text is served from the native heap: the node's data word is an asset handle, read through GUEST_GET. */
     levelInfoHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_INFO, table, 0, &s_levelInfoText);
@@ -563,12 +550,12 @@ scene_size_done:
     g_geometryFogEffectEnabled = (s32)(((u32)(u8)((((struct CROMLevel_t *)((world->levelInfo))))->flags) >> 2U) & 1U);
     {
         /* The navigation sections are served from the native heap, unpacked once per node: the guest unpack entry is not run. */
-        navigationPointsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_POINTS, table, &CResource_UnpackRequest, &g_levelNavigationResourceNames);
+        navigationPointsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_POINTS, table, (void *)&CResource_UnpackRequest, &g_levelNavigationResourceNames);
         (((world->resources.navPointsResourceHandle)) = (void *)(navigationPointsHandle));
         navigationPoints = *(void **)navigationPointsHandle;
         (((g_navigationGraph.points)) = (void *)(((uintptr_t)(*(void **)navigationPointsHandle))));
         (g_navigationGraph.m_nNavNodes) = navigation_record_count(navigationPoints);
-        navigationLinksHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_LINKS, table, &CResource_UnpackRequest, &g_navigationLinksResourceName);
+        navigationLinksHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_LINKS, table, (void *)&CResource_UnpackRequest, &g_navigationLinksResourceName);
         (((world->resources.navLinksResourceHandle)) = (void *)(navigationLinksHandle));
         navigationLinks = *(void **)navigationLinksHandle;
         (((g_navigationGraph.m_pusNavLinks)) = (void *)(((uintptr_t)(*(void **)navigationLinksHandle))));
@@ -589,12 +576,12 @@ scene_size_done:
             }
         }
     }
-    navigationVisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_VISION, table, &CResource_UnpackRequest, &s_levelNavVisionText);
+    navigationVisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_VISION, table, (void *)&CResource_UnpackRequest, &s_levelNavVisionText);
     (((world->resources.navVisionResourceHandle)) = (void *)(navigationVisionHandle));
     navigationVision = *(void **)navigationVisionHandle;
     (((g_navigationGraph.links)) = (void *)(((uintptr_t)(*(void **)navigationVisionHandle))));
     (g_navigationGraph.visionCount) = navigation_record_count(navigationVision);
-    skyLayersHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_SKY_LAYERS, table, &CResource_UnpackRequest, &s_skyLayersText);
+    skyLayersHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_SKY_LAYERS, table, (void *)&CResource_UnpackRequest, &s_skyLayersText);
 #line 519
     (((world->resources.skyLayersResourceHandle)) = (void *)(skyLayersHandle));
 #line 520
@@ -607,7 +594,7 @@ scene_size_done:
     (((world->actors)) = (void *)(0));
 #line 525
     (world->actorCount) = 0;
-    (((world->resources.animatedInstancesResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_ANIMATED_INSTANCES, table, &Scene_BuildPlacedActors, &s_animatedInstancesText)));
+    (((world->resources.animatedInstancesResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_ANIMATED_INSTANCES, table, (void *)&Scene_BuildPlacedActors, &s_animatedInstancesText)));
 #line 527
     Scene_CollectLevelSwitches(table);
 
@@ -649,7 +636,7 @@ loop_81:
     ((g_sceneSpecialActorTables.primaryModelActor) = (void *)(0));
 #line 572
     do {
-        ((*(void **)((char *)g_sceneSpecialActorTables.primaryActors + primarySlotByteOffset)) = (void *)(0));
+        ((*(void **)(void *)((char *)g_sceneSpecialActorTables.primaryActors + primarySlotByteOffset)) = (void *)(0));
         actorIndex -= 1;
         primarySlotByteOffset -= sizeof(void *);
     } while (actorIndex >= 0);
@@ -668,7 +655,7 @@ loop_89:
             if (Scene_GetModelIdAtIndex(&g_world, primaryActorDefinition->flags) != actor_kind_bd7) {
                 goto block_108;
             }
-            ((g_sceneSpecialActorTables.primaryModelActor) = (scene_actor_ptr));
+            ((g_sceneSpecialActorTables.primaryModelActor) = (LevelActor *)(scene_actor_ptr));
 #line 593
             goto block_109;
         } else {
@@ -691,23 +678,23 @@ loop_89:
                 }
                 goto block_108;
 actor_kind_653:
-                ((g_sceneSpecialActorTables.primaryActors[0]) = (scene_actor_ptr));
+                ((g_sceneSpecialActorTables.primaryActors[0]) = (LevelActor *)(scene_actor_ptr));
 #line 615
                 goto block_108;
 actor_kind_654:
-                ((g_sceneSpecialActorTables.primaryActors[1]) = (scene_actor_ptr));
+                ((g_sceneSpecialActorTables.primaryActors[1]) = (LevelActor *)(scene_actor_ptr));
 #line 618
                 goto block_108;
 actor_kind_655:
-                ((g_sceneSpecialActorTables.primaryActors[2]) = (scene_actor_ptr));
+                ((g_sceneSpecialActorTables.primaryActors[2]) = (LevelActor *)(scene_actor_ptr));
 #line 621
                 goto block_108;
 actor_kind_656:
-                ((g_sceneSpecialActorTables.primaryActors[3]) = (scene_actor_ptr));
+                ((g_sceneSpecialActorTables.primaryActors[3]) = (LevelActor *)(scene_actor_ptr));
 #line 624
             }
 block_108:
-            scene_actor_ptr = ((LevelActor *)(scene_actor_ptr) + 1);
+            scene_actor_ptr = (struct ScenePlayerResourceView *)((LevelActor *)(scene_actor_ptr) + 1);
             actorIndex += 1;
             if (actorIndex >= (world->actorCount)) {
                 goto block_109;
@@ -727,7 +714,7 @@ block_109:
     ((g_sceneSpecialActorTables.secondaryModelActor) = (void *)(0));
 #line 644
     do {
-        ((*(void **)((char *)g_sceneSpecialActorTables.platformActors + secondarySlotByteOffset)) = (void *)(0));
+        ((*(void **)(void *)((char *)g_sceneSpecialActorTables.platformActors + secondarySlotByteOffset)) = (void *)(0));
         actorScanCursor -= 1;
         secondarySlotByteOffset -= sizeof(void *);
     } while (actorScanCursor >= 0);
@@ -775,7 +762,7 @@ block_122:
         actorByteOffset = (s32)((size_t)actorIndex * sizeof(LevelActor));
         do {
             actorIndex += 1;
-            Gobjinst_DispatchActorTypeUpdate(((void *)((world->actors)))+ actorByteOffset);
+            Gobjinst_DispatchActorTypeUpdate((u8 *)world->actors + actorByteOffset);
 #line 693
             actorByteOffset += sizeof(LevelActor);
         } while (actorIndex < actorCount);
@@ -794,7 +781,7 @@ block_122:
         do {
             k += 1;
 
-            levelActor = ((void *)((world->actors)))+ finalActorByteOffset;
+            levelActor = (void *)((u8 *)world->actors + finalActorByteOffset);
 #line 720
             /* The pace of one actor stays with it. */
             Gobjinst_UpdateActorRootDisplacement(levelActor, Gobjinst_UpdateActorController(levelActor, g_frameElapsedTime));
@@ -847,7 +834,7 @@ void Scene_DispatchEnabledEntityTrigger(Shared_World *world, LevelItem *entity) 
                 return;
             }
         }
-        Link_DispatchTrigger(entity);
+        Link_DispatchTrigger((struct Trigger *)entity);
     }
 }
 
@@ -952,18 +939,18 @@ void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *
         efficientCount = efficientSet->count;
         staticSet = GetPackSection(source, 1);
         staticCount = staticSet->count;
-        staticSize = ALIGN8((efficientCount + staticCount) * sizeof(PlacedProp) + sizeof(RecordSet));
+        staticSize = ALIGN8((size_t)(efficientCount + staticCount) * sizeof(PlacedProp) + sizeof(RecordSet));
         simpleSet = GetPackSection(source, 2);
         simpleCount = simpleSet->count;
-        simpleSize = ALIGN8(simpleCount * sizeof(StaticObject) + sizeof(RecordSet));
+        simpleSize = ALIGN8((size_t)simpleCount * sizeof(StaticObject) + sizeof(RecordSet));
         volumeSet = GetPackSection(source, 3);
         volumeCount = volumeSet->count;
         if (volumeCount < 0 || volumeCount > VOLUMES_PER_SECTOR) {
             G_Fatal("a sector holds %d light volumes, outside 0 to %d", (int)volumeCount, VOLUMES_PER_SECTOR);
         }
-        volumeSize = ALIGN8(volumeCount * sizeof(SceneLightVolume) + sizeof(RecordSet));
+        volumeSize = ALIGN8((size_t)volumeCount * sizeof(SceneLightVolume) + sizeof(RecordSet));
         bitSet = GetPackSection(source, 4);
-        bitSize = ALIGN8(bitSet->count * sizeof(s32) + sizeof(RecordSet));
+        bitSize = ALIGN8((size_t)bitSet->count * sizeof(s32) + sizeof(RecordSet));
         block = (void **)Cache_AllocResourceBlock(0, (void *)handle, staticSize + 24 + simpleSize + volumeSize + bitSize);
         if (block != 0) {
             n = 0;
@@ -975,13 +962,13 @@ void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *
             blocks->offsets[blocks->count] = offset;
             TransposeRecords(efficientSet, dst, 1);
             TransposeRecords(staticSet, dst, 1);
-            ((RecordSet *)dst)->size = sizeof(PlacedProp);
-            ((RecordSet *)dst)->count = efficientCount + staticCount;
+            ((RecordSet *)(void *)dst)->size = sizeof(PlacedProp);
+            ((RecordSet *)(void *)dst)->count = efficientCount + staticCount;
             efficient = (PackedPlacedPropDefinition *)(efficientSet + 1);
             objects = GetPackSection(((void *)(world->modelSections)), 2);
 #line 901
             statics = (PlacedPropRecord *)(staticSet + 1);
-            props = (PlacedProp *)(dst + 8);
+            props = (PlacedProp *)(void *)(dst + 8);
             base = (char *)blocks;
             segments = (char *)(objects + 1);
             for (i = 0; i < efficientCount; i++) {
@@ -1002,10 +989,10 @@ void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *
             blocks->count = n++;
             blocks->offsets[blocks->count] = offset;
             TransposeRecords(simpleSet, base + offset, 1);
-            ((RecordSet *)(base + offset))->size = sizeof(StaticObject);
-            ((RecordSet *)(base + offset))->count = simpleCount;
+            ((RecordSet *)(void *)(base + offset))->size = sizeof(StaticObject);
+            ((RecordSet *)(void *)(base + offset))->count = simpleCount;
             simpleRecords = (CROMSimpleInstance *)(simpleSet + 1);
-            simples = (StaticObject *)(base + offset + 8);
+            simples = (StaticObject *)(void *)(base + offset + 8);
             for (k = 0; k < simpleCount; k++) {
                 Simple_InitSimpleInstance(&simples[k], &simpleRecords[k],
                                  GetDirectoryEntry(((int *)(world->indexedDirectory)), world->indexedBank, simpleRecords[k].type),
@@ -1020,10 +1007,10 @@ void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *
             blocks->count = n++;
             blocks->offsets[blocks->count] = offset;
             TransposeRecords(volumeSet, base + offset, 1);
-            ((RecordSet *)(base + offset))->size = sizeof(SceneLightVolume);
-            ((RecordSet *)(base + offset))->count = volumeCount;
+            ((RecordSet *)(void *)(base + offset))->size = sizeof(SceneLightVolume);
+            ((RecordSet *)(void *)(base + offset))->count = volumeCount;
             volumeRecords = (LightVolumeRecord *)(volumeSet + 1);
-            volumes = (SceneLightVolume *)(base + offset + 8);
+            volumes = (SceneLightVolume *)(void *)(base + offset + 8);
             for (i = 0; i < volumeCount; i++) {
                 Lighting_DecodeBoxTransform(&volumes[i], &volumeRecords[i]);
             }
@@ -1031,7 +1018,7 @@ void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *
             offset += volumeSize;
             blocks->count = n++;
             blocks->offsets[blocks->count] = offset;
-            memcpy(base + offset, bitSet, GetPackSize(bitSet));
+            memcpy(base + offset, bitSet, (size_t)GetPackSize(bitSet));
 
             blocks->count = n++;
             offset += bitSize;

@@ -159,7 +159,7 @@ void *Heap_AllocateAtAddress(HeapArena_Heap *arena, void *requestedAddress, s32 
     }
     freeSpanStart = (u8 *)containing + containing->offset;
     freeSpanEnd = freeSpanStart + containing->size;
-    header = (HeapArenaBlock *)((u8 *)requestedAddress - sizeof(HeapArenaBlock));
+    header = (HeapArenaBlock *)(void *)((u8 *)requestedAddress - sizeof(HeapArenaBlock));
     allocationEnd = (u8 *)header + alignedBlockBytes;
     if ((u8 *)header < freeSpanStart || freeSpanEnd < allocationEnd) {
         return NULL;
@@ -240,7 +240,7 @@ void *Heap_AllocateFromFront(HeapFreeBlockList *heap, s32 request) {
     }
     for (block = (HeapArenaBlock *)heap->free; block != NULL; block = (HeapArenaBlock *)block->next) {
         if ((u32)block->size >= size) {
-            split = (HeapArenaBlock *)((u8 *)block + block->offset);
+            split = (HeapArenaBlock *)(void *)((u8 *)block + block->offset);
             split->offset = (s32)size;
             split->size = (s32)((u32)block->size - size);
             if (split->size != 0) {
@@ -271,7 +271,7 @@ void *Heap_AllocateFromBack(HeapFreeBlockList *heap, s32 request)
     }
     for (block = (HeapArenaBlock *)heap->last; block != NULL; block = (HeapArenaBlock *)block->prev) {
         if ((u32)block->size >= size) {
-            split = (HeapArenaBlock *)((u8 *)block + (u32)block->offset + (u32)block->size - size);
+            split = (HeapArenaBlock *)(void *)((u8 *)block + (u32)block->offset + (u32)block->size - size);
             split->offset = (s32)size;
             split->size = 0;
             block->size = (s32)((u32)block->size - size);
@@ -288,7 +288,7 @@ void *Heap_AllocateFromBack(HeapFreeBlockList *heap, s32 request)
 }
 
 s32 Heap_FreeAllocation(HeapArena_Entryrecat18v3 *arena, void *dataToFree) {
-    HeapArenaBlock *header = (HeapArenaBlock *)((u8 *)dataToFree - sizeof(HeapArenaBlock));
+    HeapArenaBlock *header = (HeapArenaBlock *)(void *)((u8 *)dataToFree - sizeof(HeapArenaBlock));
 
     return merge_into_previous(arena, header)->size - (s32)sizeof(HeapArenaBlock);
 }

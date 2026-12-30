@@ -16,4 +16,26 @@ extern void Playerai_UpdateSequence12Wait(struct SharedPlayer *sharedPlayer, str
 extern void Playerai_UpdateSequence14Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor, f32 frameStep);
 extern void Playerai_UpdateSequence11Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor, f32 frameStep);
 extern void Playerai_UpdateSequence30Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor, f32 frameStep);
+
+#include "TYPES.H"
+struct SharedPlayer;
+struct LevelActor;
+void Playerai_EnterMovingSequenceState(struct SharedPlayer *player, struct LevelActor *body, f32 frameStep);
+void Playerai_EnterStoppedSequenceState(struct SharedPlayer *player, struct LevelActor *body, f32 frameStep);
+void Playerai_InitializeActorModelEffect(struct SharedPlayer *effectPlayerState, struct LevelActor *sourceActor);
+void Playerai_StartPlayerSequence60(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartPlayerSequence71(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartPlayerSequence72(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartPlayerSequence73(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartPlayerSequence74(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartSequence11(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartSequence12(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartSequence13(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartSequence14(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartSequence15(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartSequence20(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartSequence30(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartSequence40(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartSequence50(struct SharedPlayer *player, struct LevelActor *sequenceActor);
+void Playerai_StartSequence70(struct SharedPlayer *player, struct LevelActor *sequenceActor);
 #endif

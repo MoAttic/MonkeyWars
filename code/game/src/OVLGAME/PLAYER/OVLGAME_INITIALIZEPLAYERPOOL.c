@@ -25,6 +25,7 @@
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "CINEMA/CINEMA.H"
 #include "PORT/GAME_FAIL.H"
+#include "COMMON/SHARED_MENUREPLY.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
 enum { PLAYER_POOL_LIMIT = sizeof(g_gameSettings.playerSettings) / sizeof(g_gameSettings.playerSettings[0]) };
@@ -128,7 +129,7 @@ static void initialize_player(SharedPlayer *player, s32 slot, CPlayerOptions *op
     player->pendingItem = 0;
     player->actor.behavior.animation = player;
     player->actor.renderPass = options->characterSkin;
-    Scaled_InitPlayerState(player->aiController, player);
+    Scaled_InitPlayerState((int *)player->aiController, player);
     clear_match_state(player, slot);
     player->character = g_playerActionStateHandlers;
     Playerai_InitializeMovementAndAim(player);

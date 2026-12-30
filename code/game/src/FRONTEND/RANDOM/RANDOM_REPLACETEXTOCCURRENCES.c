@@ -8,6 +8,9 @@
 #include "COMMON/STATERECAT91.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "TYPES.H"
+#include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
+#include "COMMON/MENULISTSCREEN.H"
+#include "COMMON/SELECTIONSCREENSTATE.H"
 
 /* Marks g_selectionMessageReply ready with its result value. */
 void Random_SetMenuChoiceResult(s32 value) {

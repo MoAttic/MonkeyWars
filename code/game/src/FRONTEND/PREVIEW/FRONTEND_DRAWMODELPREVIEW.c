@@ -38,10 +38,8 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
     u16 *entries = list->entries;
     s32 i;
     s32 found = 0;
-    void *modelName;
     void **indexResource;
     void **modelResource;
-    void *modelData;
     ActorDefinitionHeader *definition;
     s32 modelSize;
 
@@ -54,12 +52,12 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
                 indexResource = (void **)Cache_RequestResource(0,(u32)modelOffset, (u32)modelOffset, 24, 0, 0, 0, "anim object index", 1);
                 if (indexResource != 0) {
                     s32 modelDataOffset = LocatePackSection(((void *)(*(void **)indexResource)), modelOffset, 0, &modelSize);
-                    modelResource = (void **)Cache_RequestResource(0,(u32)modelDataOffset, (u32)modelDataOffset, modelSize, 0, 0, 0, "anim object info", 1);
+                    modelResource = (void **)Cache_RequestResource(0,(u32)modelDataOffset, (u32)modelDataOffset, (u32)modelSize, 0, 0, 0, "anim object info", 1);
                     if (modelResource != 0) {
                         definition = Scene_GetActorDefinition(world, ((FrontendModelHeader *)GetPackSection(((void *)(*(void **)modelResource)), 0))->definitionIndex);
                         if (definition->character == expected && definition->kind == preview->actorKind) {
                             previewState->modelIndex = (s16)i;
-                            previewState->type = id;
+                            previewState->type = (u16)id;
                             Gobjinst_LoadModel(previewState, ((void *)(world->indexedDirectory)), world->indexedBank, extra);
                             found = 1;
                         }
@@ -265,7 +263,7 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     Graphu64_TransformPoint(view->viewOrient, &local70, &local80);
     Gobjinst_InitializeActor(draw, -1, previewModelId, g_defaultCameraSurfaceType, &self->copy4, -1, 0, self->angleDegrees * 0.017453294f, local80, 0,
                      self->position, local60);
-    Gobjinst_DispatchActorTypeUpdate(draw);
+    Gobjinst_DispatchActorTypeUpdate((char *)draw);
     if (self->actorKind == 9) {
         Preview_SelectPreviewModel(self, previewModelId, extra, modelKind);
     }

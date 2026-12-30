@@ -15,6 +15,7 @@
 #include "PORT/GAME_OPTIONS.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "assets/pack_arsenal.h"
+#include "MENU/SETTINGS/MENU_PAUSELOADOUT.H"
 
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern s32 Player_HasProfileUnlockFlag(char *, s32);

@@ -10,4 +10,12 @@ extern void Session_ResetMode12Items(struct GameSession *gameSession);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */
+
+#include "COMMON/GAME_SESSION.H"
+struct GameSession;
+void Session_HandleMode10Input(struct GameSession *session);
+void Session_HandleMode11Input(struct GameSession *session);
+void Session_HandleMode12Input(struct GameSession *session);
+void Session_ResumeSelectedSession(GameSession *unused);
+void Session_StartRound(GameSession *session);
 #endif

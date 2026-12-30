@@ -8,6 +8,7 @@
 #include "TYPES.H"
 #include "input/in_players.h"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "FRONTEND/JOIN/JOIN_CYCLEJOINREQUESTRANK.H"
 
 /** Menu choice the scenario setup reads after the join screen closes. */
 static constexpr s32 JOIN_CHOICE_DONE = 21;

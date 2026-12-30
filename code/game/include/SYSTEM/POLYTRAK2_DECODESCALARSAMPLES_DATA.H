@@ -63,4 +63,8 @@ extern void Polytrak2_InitializeUnsignedArray(void *decodeArray, uint64_t baseBi
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */
+
+#include <stdint.h>
+#include "TYPES.H"
+f32 Polytrak2_ReadQuantizedFloatAndAdvance(uint64_t *stream, Polytrak2QuantizationRange range);
 #endif

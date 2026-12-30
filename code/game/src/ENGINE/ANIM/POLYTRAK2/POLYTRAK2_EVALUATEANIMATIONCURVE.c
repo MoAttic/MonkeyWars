@@ -9,6 +9,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "SYSTEM/POLYTRAK2_INTERPOLATEJOINTQUATERNION.H"
 #include "SYSTEM/POLYTRAK2_DECODESCALARSAMPLES_DATA.H"
+#include "ENGINE/ANIM/POLYTRAK2/POLYTRAK2_EVALUATEANIMATIONCURVE.H"
 
 /* Reads one envelope segment from a bitstream, either as raw floats or as scaled table values. */
 
@@ -56,7 +57,7 @@ void Polytrak2_InitializePackedCurve(PackedCurveSegment *curve, uint64_t *stream
     curve->segmentIndex = 0;
     curve->segmentStartSample = 0;
     curve->bitStreamAddress = bits;
-    Polytrak2_DecodeCubicSegment(curve);
+    Polytrak2_DecodeCubicSegment((Curve *)curve);
     *stream = bits;
 }
 

@@ -4,6 +4,7 @@
 #include "COMMON/OUTPUT.H"
 #include "TYPES.H"
 #include "ENGINE/UNICOL/PLANE.H"
+#include "ANIM/CCOLLISION_TESTOFFSETPOLYGON.H"
 
 /* Tests a swept sphere against a polygon: shifts the ray from 0x44 to 0x50 back along the polygon normal by
  * the radius (plus an optional offset), intersects the shifted ray with the polygon's plane through

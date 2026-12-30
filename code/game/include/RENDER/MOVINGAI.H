@@ -30,4 +30,21 @@ extern void MovingAI_RequestMotionAnimation(void *a, struct Dest *b, s32 c);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */
+
+#include "TYPES.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/ITEMRECAT20V1.H"
+struct LevelActor;
+struct Dest;
+struct Trigger;
+void MovingAI_ClearActorStateActive(struct LevelActor *actor, struct Dest *unusedBehavior, struct Trigger *unusedTriggerRecord);
+void MovingAI_InitializeDeviceHealth(LevelActor *actor, Dest *deviceState);
+int MovingAI_IsActorStateActive(void *actor);
+void MovingAI_RequestInactiveOnEvent(struct LevelActor *a, struct Dest *b);
+void MovingAI_SetActorStateActive(struct LevelActor *actor, struct Dest *unusedBehavior, struct Trigger *unusedTriggerRecord);
+void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, Dest *owner, Params params, s32 kind);
+void MovingAI_SpawnConfiguredSceneEffect(LevelActor *actor, Dest *spawnState, Triple spawnPosition, Triple spawnColor, void *spawnOwner, s32 spawnId, void *spawnCount);
+void MovingAI_SpawnSceneEffectAtPosition(void *actor, Dest *spawnState, Triple effectPosition, s32 unused5, s32 effectKind);
+void MovingAI_UpdateTriggerDelay(LevelActor *actor, Dest *motionState);
 #endif

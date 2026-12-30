@@ -15,7 +15,7 @@ void Items_ResetGameOptions(COptions *options) {
     options->sfxVolume = 250;
     options->speechVolume = 0xFF;
     options->realOpacity = 128;
-    options->opacity = options->realOpacity;
+    options->opacity = (u8)options->realOpacity;
     options->lightingGamma = 0;
     options->difficulty = 16;
     options->cheatFlags = 0;
@@ -75,7 +75,7 @@ extern void *g_defaultPlayerNameFour;
 
 void Items_SetDefaultPlayerName(u8 *record) {
     enum { CONTROLLERS = 4 };
-    CPlayerOptions *player = (CPlayerOptions *)record;
+    CPlayerOptions *player = (CPlayerOptions *)(void *)record;
     const void *const names[CONTROLLERS] = {g_defaultPlayerNameOne, g_defaultPlayerNameTwo, g_defaultPlayerNameThree,
                                             g_defaultPlayerNameFour};
 

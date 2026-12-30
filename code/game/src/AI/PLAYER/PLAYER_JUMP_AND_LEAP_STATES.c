@@ -18,6 +18,7 @@
 #include "TYPES.H"
 #include "COMMON/FIXED_STEP.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "AI/PLAYER/PLAYER_JUMP_AND_LEAP_STATES.H"
 extern s32 Player_SetPlayerState(void *, void *, s32);
 extern void Player_UpdateGroundThrustAndBoost(void *, void *, void *, f32);
 extern void Player_UpdateViewAngles(void *, void *, void *, f32);
@@ -65,7 +66,7 @@ void Player_UpdateGroundMoveState(struct SharedPlayer *player, struct LevelActor
     Player_UpdateGroundThrustAndBoost(player, bodyActor, &g_playerGroundMovementParameters, frameStep);
     if (!((u32)player->inputFlags & 0x10u)) {
         Player_SetPlayerState(player, bodyActor, 2);
-        if (((s32 *)(player->character))== &g_playerSpecialAnimationTable) {
+        if (player->character == g_playerSpecialAnimationTable) {
 #line 78
             player->animationId = 24100;
         } else {
@@ -175,7 +176,6 @@ finish:
 }
 
 void Player_UpdateJumpAirMotion(struct SharedPlayer *player, struct LevelActor *body, f32 frameStep) {
-    s32 value;
 
     Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f, frameStep);
     Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
@@ -194,7 +194,7 @@ void Player_UpdateJumpAirMotion(struct SharedPlayer *player, struct LevelActor *
             }
         } else if (InstHdr_GetShadowGroundHeight(body, 0) < g_playerJumpLandingHeightLimits[1]) {
 set_value:
-            if (((s32 *)(((SharedPlayer *)player)->character))== &g_playerSpecialAnimationTable) {
+            if (((SharedPlayer *)player)->character == g_playerSpecialAnimationTable) {
 #line 207
                 ((SharedPlayer *)player)->animationId = 24110;
             } else {
@@ -242,6 +242,8 @@ void Player_UpdateLeapMotion(struct SharedPlayer *player, struct LevelActor *bod
 }
 
 void Player_ClearGlobalFlagBit(struct SharedPlayer *unusedSharedPlayer, struct LevelActor *unusedBodyActor) {
+    (void)unusedSharedPlayer;
+    (void)unusedBodyActor;
     int *p = &g_globalGameplayFlags;
     *p = (int)((u32)*p & 0xFFEFFFFFu);
 }

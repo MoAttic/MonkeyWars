@@ -18,4 +18,14 @@ _Static_assert(sizeof(AnimationPoseFrameSet) == 8, "animation pose frame set rec
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */
+
+#include "COMMON/WORLD.H"
+void Scene_DecrementTriggerCounter(void *world, s32 triggerIndex);
+void *Scene_RequestBinaryResourceByKey(Shared_World *world, s32 resourceId, s32 mode, s32 direct);
+void Scene_SetRecordBitForLevel(Shared_World *worldState, s32 index, s32 recordBitIndex, s32 enabled);
+void Scene_SetTriggerBitForLevel(Shared_World *worldState, s32 index, s32 triggerBitIndex, s32 enabled);
+void Scene_SetTriggerStateBit(void *world, void *trigger, s32 triggerIndex);
+void *Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra);
+s32 Scene_TestTriggerCounterZero(void *world, s32 triggerIndex);
+s32 Scene_TestTriggerStateBit(Shared_World *world, void *trigger);
 #endif

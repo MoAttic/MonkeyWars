@@ -42,12 +42,12 @@ void *Menu_RequestTrackBundle(void) {
     u32 res;
     Shared_World *menu = &g_world;
 
-    res = LocatePackSection(menu->trackBundle, menu->trackLookup, 0, &size);
+    res = (u32)LocatePackSection(menu->trackBundle, menu->trackLookup, 0, &size);
 #line 45
     if (res == 0) {
         return 0;
     }
-    void *directory = Cache_RequestResource(0, res, res, size, 51, 0, 0, g_cinemaDirectoryText, 1);
+    void *directory = Cache_RequestResource(0, res, res, (u32)size, 51, 0, 0, g_cinemaDirectoryText, 1);
     if (directory == 0) {
         G_Fatal("the cinema directory at %#x of %d bytes did not load", (unsigned)res, (int)size);
     }

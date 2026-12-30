@@ -4,6 +4,7 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/VIEWFLAGS.H"
 #include "TYPES.H"
+#include "CAMERA/GSKY/GSKY_PROJECTTOSCREEN.H"
 
 extern void Graphu64_ProjectPoint(void *, void *, CVector3 *);
 

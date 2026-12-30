@@ -18,4 +18,11 @@ struct MenuPlayerPoolRecord {
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */
+
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
+struct MenuPlayerPoolRecord;
+void Player_ActivatePlayerAtSpawn(SharedPlayer *actor, s32 character);
+void Player_RefreshActivePlayerSceneState(CPlayerPool *pool);
+void Player_ResetMenuPool(struct MenuPlayerPoolRecord *record);
 #endif

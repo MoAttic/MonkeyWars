@@ -6,6 +6,7 @@
 #include "COMMON/OBJRECAT4V6.H"
 #include "PORT/CINEMA_MESSAGE_FIT.H"
 #include "PORT/SHOWCASE.H"
+#include "ENGINE/UNICOL/UNICOL/CCINEMA_DRAWMESSAGES.H"
 
 void CCinema_DrawMessages(void)
 {
@@ -74,9 +75,9 @@ s32 CCinema_RequestTrackWithCallbacks(s32 requestId, ContextCallback requestCont
 
     result = Track_RequestTrackByKey(requestId);
     if (((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0 == requestId) {
-        ((((Shared_MenuContext *)(g_cinemaSequenceState))->callbackE4) = (requestContextCallback));
+        ((((Shared_MenuContext *)(g_cinemaSequenceState))->callbackE4) = (void *)requestContextCallback);
 #line 79
-        ((((Shared_MenuContext *)(g_cinemaSequenceState))->callbackE8) = (completionCallback));
+        ((((Shared_MenuContext *)(g_cinemaSequenceState))->callbackE8) = (void *)completionCallback);
 #line 80
     } else {
         if (requestContextCallback != 0) {

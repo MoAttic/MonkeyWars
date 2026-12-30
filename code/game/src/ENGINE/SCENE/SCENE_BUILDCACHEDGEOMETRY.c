@@ -31,6 +31,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "level/level_draw.h"
 #include "renderer/r_level_light.h"
+#include "ENGINE/SCENE/SCENE_BUILDCACHEDGEOMETRY.H"
 extern void Statinst_GiveWalls(PlacedProp *owner);
 #include "motech/status.h"
 /* SCENE_3.CPP */
@@ -42,7 +43,7 @@ const char s_gridSectionText[] = "grid section";
 extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
-extern void **Cache_RequestPackSection(s32, void *, s32, s32, void *, void *, void *);
+extern void **Cache_RequestPackSection(s32, void *, s32, s32, void *, void *, const void *);
 extern void Cache_LockResource(void *, CacheResourceNode *);
 /* The box of the grid that is loaded: the step volume, and what a camera shows past it. */
 static Box section_volume(const GameplayCamera *viewers) {
@@ -80,9 +81,9 @@ static void load_visibility_region(Shared_World *world, GameplayCamera *viewers,
     }
     world->visibilityRegionPresent = 1;
     ((world->visibilityRegion) = ((void *)Cache_RequestPackSection(0, ((void *)(world->visibilityRegionTable)), focusX + focusZ * xCount + 1,
-        world->visibilityResourceKey, world, CResource_UnpackRequest, "Vis Info")));
+        world->visibilityResourceKey, world, (void *)CResource_UnpackRequest, "Vis Info")));
     Cache_LockResource(0, ((void *)(world->visibilityRegion)));
-    Visdata_DecodeRegionGrid(world->visibilityRegionGrid, focusX, focusZ, ((DraftStreamData *)(((DraftStreamHandle *)(world->visibilityRegion))->data)), &viewers->position);
+    Visdata_DecodeRegionGrid((struct ResourceBitGrid *)(void *)world->visibilityRegionGrid, focusX, focusZ, ((DraftStreamData *)(((DraftStreamHandle *)(world->visibilityRegion))->data)), &viewers->position);
 }
 
 /* Whether a grid cell with something in it reaches into a volume. */
@@ -96,8 +97,8 @@ static bool cell_is_wanted(const DraftStreamCell *cell, const Box *volume) {
 static bool load_sector(Shared_World *world, WorldSector *entry, DraftStreamCell *cell, s32 x, s32 z, s32 slot) {
     s32 size;
     const s32 loaded = LocatePackSection(((void *)(world->sceneIndexData)), world->sceneDirectoryKey, slot, &size);
-    DraftStreamHandle *resource = Cache_RequestResource(0, loaded, loaded, size, 8, ((uintptr_t)(world)),
-                                                        Scene_BuildPlacedInstances, s_gridSectionText, 0);
+    DraftStreamHandle *resource = Cache_RequestResource(0, (u32)loaded, (u32)loaded, (u32)size, 8, ((uintptr_t)(world)),
+                                                        (void *)Scene_BuildPlacedInstances, s_gridSectionText, 0);
     if (!resource) {
         return false;
     }
@@ -107,8 +108,8 @@ static bool load_sector(Shared_World *world, WorldSector *entry, DraftStreamCell
     }
     entry->resource = resource;
     entry->bounds = cell;
-    entry->ids[0] = x;
-    entry->ids[1] = z;
+    entry->ids[0] = (u16)x;
+    entry->ids[1] = (u16)z;
     return true;
 }
 
@@ -131,11 +132,11 @@ void Scene_RequestVisibleGridSections(Shared_World *world)
     xHigh = GetPackSection(((void *)(world->gridBoundsAndSections)), 1);
     zLow = GetPackSection(((void *)(world->gridBoundsAndSections)), 2);
     zHigh = GetPackSection(((void *)(world->gridBoundsAndSections)), 3);
-    cells = ((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 4))->data.cells;
+    cells = (DraftStreamCell *)(void *)((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 4))->data;
     xCount = xLow->count;
     zCount = zLow->count;
-    clip_spans(xLow->data.coordinates, xHigh->data.coordinates, volume.min.x, volume.max.x, xCount, &firstX, &lastX);
-    clip_spans(zLow->data.coordinates, zHigh->data.coordinates, volume.min.z, volume.max.z, zCount, &firstZ, &lastZ);
+    clip_spans((f32 *)(void *)xLow->data, (f32 *)(void *)xHigh->data, volume.min.x, volume.max.x, xCount, &firstX, &lastX);
+    clip_spans((f32 *)(void *)zLow->data, (f32 *)(void *)zHigh->data, volume.min.z, volume.max.z, zCount, &firstZ, &lastZ);
     load_visibility_region(world, viewers, xCount, zCount);
     for (s32 z = firstZ; z <= lastZ && count < WORLD_SECTORS_MAX; z++) {
         for (s32 x = firstX; x <= lastX && count < WORLD_SECTORS_MAX; x++) {
@@ -150,7 +151,7 @@ void Scene_RequestVisibleGridSections(Shared_World *world)
 }
 /* One geometry vertex of a prop's collision mesh (stride from its section header). */
 typedef struct ScenePoint { s16 x, y, z; } ScenePoint;
-extern struct CacheResourceBlockView *Cache_AllocateResource(s32, s32, u32, void *);
+extern struct CacheResourceBlockView *Cache_AllocateResource(s32, s32, u32, const void *);
 extern s32 Statinst_GetPropModelIndex(PlacedProp *object);
 extern signed char Statinst_GetPropGeometryIndex(PlacedProp *object);
 extern DraftStreamHandle **Statinst_CollectPropResources(PlacedProp *object, s32 model, s32 index, DraftStreamHandle **nextResource);
@@ -167,9 +168,6 @@ static void requireResourceSlot(void *const *list, void *const *next) {
 }
 
 void Scene_BuildCachedGeometry(Shared_World *world) {
-    f32 matrix[16];
-    CVector3 position;
-    CVector3 transformed;
     void * resources[CACHED_RESOURCE_SLOTS];
     void * props[512];
     s32 resourceSize;
@@ -185,27 +183,21 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     void * *nextResource;
     DraftStreamHandle *resource;
     struct CacheResourceBlockView *handle;
-    DraftStreamHandle *geometry;
     DraftStreamTable *table;
     DraftStreamData *resourceData;
-    DraftStreamTable *points;
     PlacedProp *prop;
     PlacedProp *objects;
-    ScenePoint *point;
     s32 zCount;
     s32 x;
     s32 slot;
     s32 key;
     s32 p;
-    s32 i;
     s32 count;
     s32 model;
     s32 resourceBytes;
     s32 propBytes;
     s32 offset;
     s32 *cache;
-    f32 height;
-    f32 maximum;
     s32 firstX;
     s32 size;
     nextResource = resources;
@@ -214,7 +206,7 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     z = 0;
     xCount = ((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 0))->count;
     zCount = ((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 2))->count;
-    cells = ((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 4))->data.cells;
+    cells = (DraftStreamCell *)(void *)((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 4))->data;
     lastZ = zCount - 1;
     lastX = xCount - 1;
     if (z <= lastZ && xCount > 0) {
@@ -225,7 +217,7 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
                 cell = &cells[slot];
                 if (cell->occupied == 0) {
                     key = LocatePackSection(((void *)(world->sceneIndexData)), world->sceneDirectoryKey, slot, &resourceSize);
-                    resource = Cache_RequestResource(0, key, key, resourceSize, 4, ((uintptr_t)(world)), Scene_BuildPlacedInstances, s_gridSectionText, 1);
+                    resource = Cache_RequestResource(0, (u32)key, (u32)key, (u32)resourceSize, 4, ((uintptr_t)(world)), (void *)Scene_BuildPlacedInstances, s_gridSectionText, 1);
                     if (resource != 0) {
                         resourceData = ((DraftStreamData *)(resource->data));
                         if (resourceData->count != 0) {
@@ -234,7 +226,7 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
                             ((*nextResource++) = (resource));
                             table = GetPackSection(resourceData, 0);
                             propCount = table->count;
-                            objects = (PlacedProp *)table->data.bytes;
+                            objects = (PlacedProp *)(void *)table->data;
                             for (p = 0; p < propCount; p++) {
                                 prop = &objects[p];
                                 if (!((u32)prop->flags & 0x40u)) {
@@ -287,10 +279,11 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     cache[1] = 24;
     ((s32 *)(world->geometryCache))[2] = count;
     ((s32 *)(world->geometryCache))[3] = offset;
-    memcpy(GetPackSection(((void *)(world->geometryCache)), 0), (const void *)resources, resourceBytes);
-    memcpy(GetPackSection(((void *)(world->geometryCache)), 1), (const void *)props, propBytes);
+    memcpy(GetPackSection(((void *)(world->geometryCache)), 0), (const void *)resources, (size_t)resourceBytes);
+    memcpy(GetPackSection(((void *)(world->geometryCache)), 1), (const void *)props, (size_t)propBytes);
 }
 void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera) {
+    (void)camera;
     PlacedProp *object;
     s32 pass;
     if (scene->geometryHandle == 0) {
@@ -380,10 +373,10 @@ void Scene_QueueEventProps(Shared_World *world) {
     }
     const s32 ship = SceneFindShip((SceneModelIdTable *)world->modelIds);
     for (s32 i = 0; i < world->sectorCount; i++) {
-        const ScenePropSection *section =
+        ScenePropSection *section =
             GetPackSection(((struct CacheResourceNode *)world->sectors[i].resource)->data, 0);
         for (s32 p = 0; p < section->count; p++) {
-            PlacedProp *prop = (PlacedProp *)&section->props[p];
+            PlacedProp *prop = &section->props[p];
             const ActorDefinitionHeader *definition = (const ActorDefinitionHeader *)prop->model;
             if (((u32)definition->gate & (u32)g_gameSettings.sceneMask) == 0 || ((u32)prop->flags & 8u) == 0 ||
                 (prop->id == ship && g_gameSettings.local != 0)) {

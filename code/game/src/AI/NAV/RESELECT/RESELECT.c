@@ -6,6 +6,7 @@
 #include "TYPES.H"
 #include "include_asm.h"
 #include "GAME/ATTACK_SELECTWEIGHTEDATTACKBEHAVIOR.H"
+#include "AI/NAV/RESELECT/RESELECT.H"
 
 s32 Reselect_ChooseWeightedAttackBehavior(WeightSource *weights);
 extern s32 Scaled_SetBehaviourState(void *, s32);

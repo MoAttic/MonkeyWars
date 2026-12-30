@@ -34,7 +34,7 @@ extern ControllerProfile g_combinedControllerProfile;
 s16 Ovlgame_InitializeControllerSession(void) {
     s32 i;
 
-    Rumble_InitPoolNodes(&g_controllerRumblePool, g_controllerRumbleNodes, 8);
+    Rumble_InitPoolNodes((char *)&g_controllerRumblePool, g_controllerRumbleNodes, 8);
     g_controllerPakFrontendState = 2;
     IN_PadStatusAll(g_controllerQueryStatus);
     g_controllerPresenceBits[0] = IN_PadPresence();

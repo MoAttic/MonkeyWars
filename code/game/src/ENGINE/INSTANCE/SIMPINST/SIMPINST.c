@@ -10,6 +10,7 @@
 #include "COMMON/OBJB.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "PORT/GAME_FAIL.H"
+#include "ENGINE/INSTANCE/SIMPINST/SIMPINST.H"
 
 extern CachedResource *Cache_RequestPairedResource(s32, s32, CachedResource *, CachedResource *, s32, void *, void *, void *, s32);
 extern s32 GetDirectoryEntry(s32 *, s32, s32);
@@ -17,16 +18,16 @@ extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
 #include "RENDER/GEOMETRY_MODEL.H"
 void Simpinst_RegisterModelVariantResources(StaticObject *obj, void *unused) {
+    (void)unused;
     void *header;
     s32 *table;
     void **resource;
     void **found;
-    CachedResource *block;
     s32 key;
     s32 index;
     index = obj->model + 0; /* promoted with its sign */
     if (index != obj->animation) {
-        resource = (void **)Cache_RequestResource(0, obj->animationKey, obj->animationKey, 24, 0, 0, 0, g_simpObjectIndexText, 1);
+        resource = (void **)Cache_RequestResource(0, (u32)obj->animationKey, (u32)obj->animationKey, 24, 0, 0, 0, g_simpObjectIndexText, 1);
         if (resource != 0) {
             key = GetDirectoryEntry(((s32 *)(*(void **)resource)), obj->animationKey, 1);
 #line 34
@@ -46,7 +47,7 @@ void Simpinst_RegisterModelVariantResources(StaticObject *obj, void *unused) {
         }
     }
     if (obj->resource != 0) {
-        resource = (void **)Cache_RequestResource(0, obj->resource, obj->resource, obj->resourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, g_simpModelText, 0);
+        resource = (void **)Cache_RequestResource(0, (u32)obj->resource, (u32)obj->resource, (u32)obj->resourceSize, 0, 0, (void *)&Geometry_ExpandModelWithSentinel, g_simpModelText, 0);
     } else {
         resource = 0;
     }

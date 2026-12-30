@@ -17,7 +17,7 @@ void Pickup_DrawIntensityTileGrid(u16 *grid, s16 x0, s32 y) {
     s32 w;
     s32 h;
 
-    tile = (s32 *)(grid + 4);
+    tile = (s32 *)(void *)(grid + 4);
     h = 0;
     rows = grid[1];
     while (--rows != -1) {
@@ -28,7 +28,7 @@ void Pickup_DrawIntensityTileGrid(u16 *grid, s16 x0, s32 y) {
             h = tile[1];
             OnScreen_DrawIntensityTexture(tile + 2, x, y, w, h);
             x += w;
-            tile = (s32 *)((char *)tile + ((u32)(w * h) >> 1u));
+            tile = (s32 *)(void *)((char *)tile + ((u32)(w * h) >> 1u));
             tile += 2;
         }
         y += h;
@@ -50,7 +50,7 @@ void Pickup_DrawScaledIntensityTileGrid(u16 *grid, f32 x0, f32 y, f32 sx, f32 sy
     u32 w;
     u32 h;
 
-    tile = (u32 *)(grid + 4);
+    tile = (u32 *)(void *)(grid + 4);
     h = 0;
     rows = grid[1];
     while (rows-- != 0.0f) {
@@ -61,7 +61,7 @@ void Pickup_DrawScaledIntensityTileGrid(u16 *grid, f32 x0, f32 y, f32 sx, f32 sy
             h = tile[1];
             OnScreen_DrawScaledIntensityTexture(tile + 2, x, y, w, h, sx, sy);
             x += (f32)w * sx;
-            tile = (u32 *)((char *)tile + ((w * h) >> 1u));
+            tile = (u32 *)(void *)((char *)tile + ((w * h) >> 1u));
             tile += 2;
         }
         y += (f32)h * sy;
@@ -71,6 +71,7 @@ void Pickup_DrawScaledIntensityTileGrid(u16 *grid, f32 x0, f32 y, f32 sx, f32 sy
 /* Builds a 256-entry byte lookup table: every entry becomes 0xFF, then each of the count
    (key, value) byte pairs stores value at table[key]. */
 void Pickup_BuildByteLookup(int unused, unsigned char *pairs, int count, unsigned char *table) {
+    (void)unused;
     int i;
     unsigned char *p;
     unsigned char fill = 0xFF;

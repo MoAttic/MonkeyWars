@@ -54,6 +54,7 @@
 #include "motech/status.h"
 #include "qcommon/com_seat.h"
 #include "renderer/r_interp.h"
+#include "qcommon/com_opaque.h"
 
 extern void GraphU64_PackFixedMatrix(float *source, void *record);
 extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
@@ -390,7 +391,7 @@ static const Record *records_of(SharedPlayer *player) {
 }
 
 static const BoxContactTransform *part_of(const BoxContactPartTable *table, uint32_t i) {
-    return (const BoxContactTransform *)((const uint8_t *)(table + 1) + (size_t)i * (size_t)table->stride);
+    return (const BoxContactTransform *)(const void *)((const uint8_t *)(table + 1) + (size_t)i * (size_t)table->stride);
 }
 
 /* Which parts of a model the dead fighter shows. The caller frees it. */
@@ -458,7 +459,7 @@ static float base_box(Base *base, Pack_DollBone *bone, const Skin *skin) {
 /* Reads where bone i stands, and the size that is left once its place is taken out of the record. */
 static void base_place(const Record record, MoTechPose *place, float shape[9]) {
     float m[16];
-    Graphu64_UnpackFixedMatrix(m, (void *)record);
+    Graphu64_UnpackFixedMatrix(m, Com_Opaque(record));
     *place = (MoTechPose){motech_vec3(m[12] / UNITS, m[13] / UNITS, m[14] / UNITS), turn_of(m)};
     const MoTechQuat back = motech_quat_inverse(place->rotation);
     for (size_t column = 0; column < 3; ++column) {
@@ -942,7 +943,7 @@ static void mark(const Gibbed *gibbed, const MoTechRayHit *hit, float scale) {
     if (!gibbed->marks || scale <= 0.0f)
         return;
     /* A place whose level holds too many triangles for a mark takes none. */
-    (void)Fx_LayMark((RibbonWorld *)&g_actorParticleScene, units(hit->point), normal, Fx_BloodKind(gibbed->oil), scale,
+    (void)Fx_LayMark((RibbonWorld *)(void *)&g_actorParticleScene, units(hit->point), normal, Fx_BloodKind(gibbed->oil), scale,
                      Fx_BloodInk(gibbed->oil));
 }
 
@@ -1018,7 +1019,7 @@ static void cut_fighter(const Fallen *shape, SharedPlayer *player, GibSource sou
     else
         shown = records_of(player);
     for (uint32_t i = 0; i < count; ++i)
-        Graphu64_UnpackFixedMatrix(posed[i], (void *)shown[i]);
+        Graphu64_UnpackFixedMatrix(posed[i], Com_Opaque(shown[i]));
     source.model = Geometry_ModelPack(shape->key);
     bool *drawn = shown_parts(player->record, source.model);
     source.drawn = drawn;
@@ -1124,7 +1125,7 @@ static bool splits(SharedPlayer *player, const Life *life, const GoreTier *tier)
     if (player->roundResetWordB != 0)
         return tier->split;
     const float past = life->taken * 256.0f - (float)life->health; /* health counts in 256ths of a point */
-    return Gore_Splits(tier, life->reaction, past / (float)Player_GetMaxHealth(player));
+    return Gore_Splits(tier, life->reaction, past / (float)(Player_GetMaxHealth(player)));
 }
 
 /* Counts a body in pieces for whoever the fall was credited to. A fall that was credited to nobody counts for nobody. */

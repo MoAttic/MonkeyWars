@@ -9,6 +9,8 @@
 /* 8043D54C_2.CPP */
 #if defined(VERSION_US_REV1)
 s32 Menu_ForwardRulesLock(MenuBuildEntry *unusedEntry, MenuBuildState *menu, struct MessageList *unusedList) {
+    (void)unusedEntry;
+    (void)unusedList;
     Player_PlacePlayerForRound(menu->selectionPlayer);
     return 1;
 }
@@ -23,6 +25,8 @@ s32 Menu_ForwardRulesLock(MenuBuildEntry *unusedEntry, MenuBuildState *menu, str
 extern void Match_ResetMatchControllerState(void *);
 
 s32 Menu_HandleSessionOptionPage(MenuBuildEntry *unusedEntry, MenuBuildState *menu, struct MessageList *unusedList) {
+    (void)unusedEntry;
+    (void)unusedList;
     if (g_sessionOptionResetMode == 1) {
         Match_ResetMatchControllerState(&g_gameSession);
     } else {

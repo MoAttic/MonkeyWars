@@ -152,7 +152,7 @@ static void apply_slow_opponents(const SharedPlayer *recipient) {
         if (other != recipient &&
             (g_gameSettings.counters.teams == 0 ||
              (other->record != nullptr && recipient->record != nullptr && other->record->rank != recipient->record->rank))) {
-            other->fxFlags = (s32)((u32)other->fxFlags | PLAYER_FX_SLOWMO);
+            other->fxFlags = ((u32)other->fxFlags | PLAYER_FX_SLOWMO);
             other->timeScaleCountdown += 195.0f;
         }
         post_message(other, g_pickupReactionOneText);
@@ -177,12 +177,12 @@ static void apply_random_power(SharedPlayer *recipient) {
     const u32 choice = (u32)Graphu64_NextEventRandom() % REACTION_COUNT;
     const Reaction *reaction = &k_reactions[choice];
 
-    recipient->fxFlags = (s32)(1U << choice);
+    recipient->fxFlags = (u32)(s32)(1U << choice);
     if (choice == 5) {
         recipient->fxStage = -1;
     }
     recipient->fxTime = reaction->duration;
-    G_SoundFlat(reaction->sound);
+    G_SoundFlat((uint32_t)reaction->sound);
     if (choice == 0) {
         apply_slow_opponents(recipient);
     } else {
@@ -195,7 +195,7 @@ static void apply_random_power(SharedPlayer *recipient) {
         recipient->fxLevel = 255.0f;
         recipient->rightAxisValue = 255.0f / reaction->duration;
     }
-    recipient->fxFlags = (s32)((u32)recipient->fxFlags | kept);
+    recipient->fxFlags = ((u32)recipient->fxFlags | kept);
 }
 
 /** The profile of the recipient, or null for a seat that holds none and for a match that does not count for its record. */

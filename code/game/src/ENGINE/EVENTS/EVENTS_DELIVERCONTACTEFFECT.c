@@ -7,6 +7,7 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "SYSTEM/CONTACT_EFFECT.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "SYSTEM/EVENTS_DELIVERCONTACTEFFECT.H"
 extern void Events_PushFallen(void *damager, CVector3 position, ContactEffectStyle style);
 static inline void dispatchEffect(void *object, void *source, s32 effect, CVector3 position, ContactEffectStyle style) {
     if (((uintptr_t)(g_effectCallbackFlags[effect].handler))!= 0) {
@@ -21,9 +22,9 @@ static inline void dispatchEffect(void *object, void *source, s32 effect, CVecto
  * and then the player list chained at 0x16E0 -- skipping the target.
  * Byte-exact for us-rev1 (index-addressed actor loop). */
 void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 unused, CVector3 position, ContactEffectStyle style) {
+    (void)unused;
     s32 i;
     s32 count;
-    LevelActor *actor;
     LevelActor *objects;
     void *other;
     SharedPlayer *node;

@@ -3,6 +3,7 @@
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/VECTOR4F.H"
 #include "TYPES.H"
+#include "AI/NAV/STRAFE/STRAFE.H"
 
 extern void Nav_RunBehaviorHandler(AiController *aiController);
 extern s32 Scaled_SetBehaviourState(AiController *controller, s32 state);

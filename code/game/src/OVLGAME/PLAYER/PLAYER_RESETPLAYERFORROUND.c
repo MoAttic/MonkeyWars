@@ -23,6 +23,7 @@
 #include "PORT/TRIAL_FALLS.H"
 
 #include <string.h>
+#include "OVLGAME/PLAYER/PLAYER_RESETPLAYERFORROUND.H"
 
 enum {
     SCOREBOARD_SEATS = COM_SEAT_MAX, /* g_playerHitCounts */
@@ -112,6 +113,7 @@ extern u8 g_Player_BuildWeaponHandTransformAddressEuX[];
 /* Initialises an actor and its embedded part at 0x2E8: sets the shared table pointers and flag bits (one flag
  * depends on g_gameSettings.local), runs the part setup calls, then copies the view's position into the actor. */
 void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, void *mode, s32 index) {
+    (void)index;
     char *actor = (char *)player;
     SharedPlayer *record = (SharedPlayer *)player;
     LevelActor *part[2] = { (LevelActor *)player, &record->weapon };
@@ -155,7 +157,7 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, vo
     part[0]->scale.y = (((InitView *)(part[0]->definition)))->y;
     part[0]->scale.z = (((InitView *)(part[0]->definition)))->z;
     view = ((InitView *)(part[0]->definition));
-    view->flags = (s32)((u32)view->flags & ~4U);
+    view->flags = ((u32)view->flags & ~4U);
 }
 
 #include "COMMON/LONE/g_currentStagePreset.H"
@@ -294,32 +296,32 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     actor->effectLights[2] = 0;
     widget = (char *)&((SharedPlayer *)actor)->hudMovers[0];
     OnScreen_InitMover(widget, 120, 96);
-    OnScreen_StartMoverScript(widget, g_hudStatusWidgetMoverScriptOne);
+    OnScreen_StartMoverScript(widget, (s32 *)(void *)g_hudStatusWidgetMoverScriptOne);
     widget = (char *)&((SharedPlayer *)actor)->hudMovers[1];
     OnScreen_InitMover(widget, 190, 96);
-    OnScreen_StartMoverScript(widget, g_hudStatusWidgetMoverScriptTwo);
+    OnScreen_StartMoverScript(widget, (s32 *)(void *)g_hudStatusWidgetMoverScriptTwo);
     widget = (char *)&((SharedPlayer *)actor)->hudMovers[2];
     OnScreen_InitMover(widget, 260, 96);
-    OnScreen_StartMoverScript(widget, g_hudStatusWidgetMoverScriptThree);
+    OnScreen_StartMoverScript(widget, (s32 *)(void *)g_hudStatusWidgetMoverScriptThree);
     widget = (char *)&((SharedPlayer *)actor)->hudMovers[3];
     OnScreen_InitMover(widget, 28, 96);
-    OnScreen_StartMoverScript(widget, g_hudStatusWidgetMoverScriptFour);
+    OnScreen_StartMoverScript(widget, (s32 *)(void *)g_hudStatusWidgetMoverScriptFour);
     widget = (char *)&((SharedPlayer *)actor)->hudMovers[4];
     OnScreen_InitMover(widget, -64, 16);
-    OnScreen_StartMoverScript(widget, g_hudLivesInitialMoverScript);
+    OnScreen_StartMoverScript(widget, (s32 *)(void *)g_hudLivesInitialMoverScript);
     widget = (char *)&((SharedPlayer *)actor)->hudMovers[5];
     OnScreen_InitMover(widget, 40, 16);
-    OnScreen_StartMoverScript(widget, k_PlaceplayerlightEncodedWords);
+    OnScreen_StartMoverScript(widget, (s32 *)(void *)k_PlaceplayerlightEncodedWords);
     widget = (char *)&((SharedPlayer *)actor)->hudMovers[9];
     OnScreen_InitMover(widget, -82, 16);
-    OnScreen_StartMoverScript(widget, g_hudScoreInitialMoverScript);
+    OnScreen_StartMoverScript(widget, (s32 *)(void *)g_hudScoreInitialMoverScript);
     widget = (char *)&((SharedPlayer *)actor)->hudMovers[10];
     ((SharedPlayer *)actor)->hudMovers[9].fade = 255.0f;
     OnScreen_InitMover(widget, -82, 68);
-    OnScreen_StartMoverScript(widget, g_hudCountInitialMoverScript);
+    OnScreen_StartMoverScript(widget, (s32 *)(void *)g_hudCountInitialMoverScript);
     widget = (char *)&((SharedPlayer *)actor)->hudMovers[11];
     OnScreen_InitMover(widget, -82, 68);
-    OnScreen_StartMoverScript(widget, g_hudSquadInitialMoverScript);
+    OnScreen_StartMoverScript(widget, (s32 *)(void *)g_hudSquadInitialMoverScript);
     OnScreen_InitMover((char *)&((SharedPlayer *)actor)->hudMovers[7], 24, (s16)((u16)g_hudReferenceViewportHeight + 96));
     OnScreen_InitMover((char *)&((SharedPlayer *)actor)->hudMovers[8], 24, (s16)((u16)g_hudReferenceViewportHeight + 96));
     OnScreen_InitMover((char *)&((SharedPlayer *)actor)->hudMovers[12], 100, 100);
@@ -402,7 +404,7 @@ void Player_ResetRespawnedPlayer(SharedPlayer *player) {
     player->held = 0;
     player->toggleState = 0;
     if (IsModeThirteen() != 0 && g_gameSettings.local == 0 && g_gameLoopFrameCount > 10 && (u32)player->runType < DIALOG_GROUPS) {
-        G_SoundFlat(g_playerStateDialogGroups[player->runType]);
+        G_SoundFlat((uint32_t)g_playerStateDialogGroups[player->runType]);
     }
     if (isOnline()) {
         Player_ResetPlayerWeapons(player);
@@ -422,7 +424,7 @@ void Player_ResetRespawnedPlayer(SharedPlayer *player) {
     player->packs[3].owned = player->packs[7].owned = 0; /* the power weapons */
     carried = ((LevelActor *)(player->attachedEffect));
     if (carried != 0) {
-        releaseState(carried, &carried->behavior.flags);
+        releaseState(carried, (s32 *)&carried->behavior.flags);
         carried->flags = (s32)((u32)carried->flags & ~(0x2000U | 0x100U));
         Animpool_ReleaseSceneEffect(((SceneActor *)(player->attachedEffect)));
         player->attachedEffect = 0;

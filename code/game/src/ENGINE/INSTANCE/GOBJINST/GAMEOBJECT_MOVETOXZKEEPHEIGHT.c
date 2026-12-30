@@ -8,6 +8,7 @@
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/AIPROFILE.H"
 #include "TYPES.H"
+#include "COMMON/ACTOR_CALLS.H"
 
 /* 800C891C.CPP */
 /* ROM-grounded data: rodata/unresolved/800C891C */
@@ -42,19 +43,12 @@ void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfa
     f32 currentTargetYaw;
     f32 strength;
     f32 currentHeading;
-    f32 unusedFloat;
-    f32 unusedFloat1;
     f32 previousVerticalCurrent;
     f32 actorYaw;
-    f32 unusedFloat2;
-    f32 unusedFloat3;
     f32 currentBlend;
-    f32 unusedFloat4;
     f32 currentYawStep;
     f32 wrappedTargetYaw;
     f32 targetAngle,oldAngle;
-    s32 unusedValue;
-    s32 unusedValue1;
     s32 riderMotionFlags;
     s32 actorCurrentEnabled;
     u16 flags;
@@ -187,9 +181,9 @@ void GameObject_MoveToXZKeepHeight(Shared_ParticleInstance *actor, f32 x, f32 z)
     position.x = x;
     position.y = actor->pos.y;
     position.z = z;
-    keep = g_portalAlternateCollisionQuery.dwFlags;
-    Unicol_MoveActorWithCollision(actor, position, &g_portalAlternateCollisionQuery, g_frameElapsedTime);
-    g_portalAlternateCollisionQuery.dwFlags = keep;
+    keep = (s32)g_portalAlternateCollisionQuery.dwFlags;
+    Unicol_MoveActorWithCollision(actor, position, (s32 *)&g_portalAlternateCollisionQuery, g_frameElapsedTime);
+    g_portalAlternateCollisionQuery.dwFlags = (u32)keep;
     actor->velocity = saved;
     actor->pos.y = Region_GetPolygonHeight(((void *)(actor->region)), actor->pos.x, actor->pos.z) + height;
 }

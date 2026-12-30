@@ -25,12 +25,12 @@ static __inline__ MenuBuildDefinition *rw_pak_load_error_dialog(void) { return &
 extern void *g_pakProfileGameNameFixed, *g_pakSnapshotGameNameFixed, *g_pakLegacySnapshotGameNameFixed, *g_pakDefaultNoteNameFixed;
 extern void *g_pakCompanyCodeFixed;
 extern MenuBuildDefinition g_pakLoadedBlockDialog, g_pakSelectedBlockDialog, g_pakLoadedProfileDialog, g_pakSelectedProfileDialog, g_pakOtherNoteDialog, g_pakLoadErrorDialog;
-static __inline__ char *rw_pak_profile_name(Shared_Game *settings) { return ((char *)(g_pakProfileGameNameFixed)); }
-static __inline__ char *rw_pak_block_name(Shared_Game *settings) { return ((char *)(g_pakSnapshotGameNameFixed)); }
-static __inline__ char *rw_pak_company(Shared_Game *settings) { return ((char *)(g_pakCompanyCodeFixed)); }
-static __inline__ char *rw_pak_game_code(Shared_Game *settings) { return ((char *)(g_pakLegacySnapshotGameNameFixed)); }
-static __inline__ char *rw_pak_invalid_name(Shared_Game *settings) { return ((char *)(g_pakDefaultNoteNameFixed)); }
-static __inline__ u8 *rw_pak_note_text(Shared_Game *settings) { return ((u8 *)(g_pakDefaultPreviewTypeLabel)); }
+static __inline__ char *rw_pak_profile_name(Shared_Game *settings) { (void)settings; return ((char *)(g_pakProfileGameNameFixed)); }
+static __inline__ char *rw_pak_block_name(Shared_Game *settings) { (void)settings; return ((char *)(g_pakSnapshotGameNameFixed)); }
+static __inline__ char *rw_pak_company(Shared_Game *settings) { (void)settings; return ((char *)(g_pakCompanyCodeFixed)); }
+static __inline__ char *rw_pak_game_code(Shared_Game *settings) { (void)settings; return ((char *)(g_pakLegacySnapshotGameNameFixed)); }
+static __inline__ char *rw_pak_invalid_name(Shared_Game *settings) { (void)settings; return ((char *)(g_pakDefaultNoteNameFixed)); }
+static __inline__ u8 *rw_pak_note_text(Shared_Game *settings) { (void)settings; return ((u8 *)(g_pakDefaultPreviewTypeLabel)); }
 static __inline__ MenuBuildDefinition *rw_pak_loaded_block_dialog(void) { return &g_pakLoadedBlockDialog; }
 static __inline__ MenuBuildDefinition *rw_pak_selected_block_dialog(void) { return &g_pakSelectedBlockDialog; }
 static __inline__ MenuBuildDefinition *rw_pak_loaded_profile_dialog(void) { return &g_pakLoadedProfileDialog; }

@@ -5,6 +5,7 @@
 #include "RENDER/RUMBLE_EXPANDMESHMATERIAL.H"
 #include "qcommon/com_rng.h"
 #include <string.h>
+#include "ENGINE/MATTABLE/MATTABLE.H"
 
 extern void Textload_LocateTextureResource(s32 *resourceId, s32 sectionIndex);
 

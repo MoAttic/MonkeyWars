@@ -33,8 +33,6 @@ void Menu_DrawStyledMenuText(MenuBuildEntry *option, CItemInfo *entry, CItemInfo
     s32 scaledGreen;
     s32 scaledBlue;
     s32 scaledShadowRed;
-    s32 unusedScaledShadowGreen;
-    s32 unusedScaledShadowBlue;
     s32 styleIndex;
     s32 red;
     s32 green;

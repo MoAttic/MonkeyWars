@@ -13,6 +13,10 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/OBJB.H"
 #include "include_asm.h"
+#include "GREGION/GREGION.H"
+#include "COMMON/ACTORRESOURCEHEADER.H"
+#include "COMMON/GEOMETRY_CALLS.H"
+#include "ENGINE/GREGION/GREGION.H"
 
 /* The three vertices of a region polygon in guest order. */
 static inline CVector3 *region_vertex(Node75 *polygon, s32 index) {
@@ -41,7 +45,7 @@ static inline void edge(CVector3 *out, CVector3 *a, CVector3 *b) {
 
 static inline void normalize_copy(CVector3 *out, CVector3 *in) {
     *out = *in;
-    Graphu64_NormalizeVec3(out);
+    Graphu64_NormalizeVec3(&out->x);
 }
 
 extern CVector3 *Graphu64_GetCachedSurfaceNormal(CVector3 *out, Node75 *node);
@@ -295,6 +299,7 @@ void Region_ScaleWordsToFloats(void *wordStorage) {
 _Static_assert(sizeof(Node75) == sizeof(CGameRegion), "Node75 and CGameRegion share terrain record stride");
 
 void Region_DecodePackedRegion(CGameRegion *dst, Packed *src, char *base, int unused, char *extra) {
+    (void)unused;
     int i;
 
     dst->kind = (s16)src->kind;
@@ -369,7 +374,7 @@ CVector3 *Region_GetNodeNormal(CVector3 *out, Node75 *node) {
         g_regionCachedUnitNormal.y = g_regionNormalDefaultUp;
     } else if (node != g_regionCachedNormalPolygon) {
         cross_edges(&g_regionCachedUnitNormal, node);
-        Graphu64_NormalizeVec3(&g_regionCachedUnitNormal);
+        Graphu64_NormalizeVec3(&g_regionCachedUnitNormal.x);
     }
     *out = g_regionCachedUnitNormal;
     g_regionCachedNormalPolygon = node;

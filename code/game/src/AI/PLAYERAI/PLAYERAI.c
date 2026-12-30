@@ -69,6 +69,7 @@
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "renderer/r_model.h"
 #include "PORT/PLAYER_EYE.H"
+#include "AI/PLAYERAI/PLAYERAI.H"
 
 /* 802192C0.CPP */
 /* Steps an animation cursor one frame: looks up the clip in g_world_AchieveUpdateresultsscreen, keeps the previous frame,
@@ -82,7 +83,7 @@ void Playerai_AdvanceRouteCursor(Cursor *cursor) {
     s32 frames;
     s32 state;
 
-    clip = Scene_GetPlatformRoute(&g_world, cursor->clip);
+    clip = Scene_GetPlatformRoute((char *)&g_world, cursor->clip);
     frames = clip->frames;
     state = (u8)cursor->state;
     cursor->previous = cursor->frame;
@@ -142,11 +143,11 @@ void Playerai_InitializeRouteCursor(RouteCursorState *cursorState, s32 initialSt
 extern void *Scene_GetPlatformRoutePoint(char *a, int b, int c);
 
 ApproachLocation *Playerai_GetRouteCursorPoint(Cursor *cursor) {
-    return Scene_GetPlatformRoutePoint(&g_world, cursor->clip, cursor->frame);
+    return Scene_GetPlatformRoutePoint((char *)&g_world, cursor->clip, cursor->frame);
 }
 
 void *Playerai_GetRouteCursorNextPoint(Cursor *cursor) {
-    return Scene_GetPlatformRoutePoint(&g_world, cursor->clip, cursor->previous);
+    return Scene_GetPlatformRoutePoint((char *)&g_world, cursor->clip, cursor->previous);
 }
 
 /** Initialize the compact state record to its default values. */
@@ -234,6 +235,7 @@ static inline char *killMessage(SharedPlayer *player) {
 }
 
 void Player_PostKillMessages(SharedPlayer *a,SharedPlayer *b,Shared_ReactionInteraction *unused) {
+    (void)unused;
     Shared_Game *settings = &g_gameSettings;
     if (!settings->local) return;
     if (a!=b) {
@@ -278,6 +280,7 @@ void Particle_ReleaseOwnerListOneEffects(void *, void *);
 void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
                                 struct Dest *damageState,
                                 struct CDamageInfo_t *damageInfo) {
+    (void)damageState;
     SharedPlayer *attacker = (SharedPlayer *)levelActor;
     struct Shared_ReactionInteraction *packet = (struct Shared_ReactionInteraction *)damageInfo;
     f32 facingSine;
@@ -433,7 +436,7 @@ block_47:
 #line 444
                                 }
                             }
-                            projectileType = reaction_source->modelIndex;
+                            projectileType = (u16)reaction_source->modelIndex;
                             /* An owner that is no player, such as a device, has no statistics to credit. */
                             if (creditedPlayer != 0 && ((projectileType == 1003) || (projectileType == 1046)) && (wasAlive != 0) && (Playerai_IsPlayerInactive(damagedPlayer) != 0)) {
                                 specialHitStatistics = ((void *)(creditedPlayer->record));
@@ -619,7 +622,7 @@ static void draw_body_and_weapon(LevelActor *actor,
     if (0.0f < player->jumpCooldown) {
         temporaryFlag = 1;
         if ((u32)player->fxFlags & 0x8000u) temporaryFlag = 0;
-        else player->fxFlags = (s32)((u32)player->fxFlags | 0x8000u);
+        else player->fxFlags = ((u32)player->fxFlags | 0x8000u);
         g_menuModelFillColor[0] = 0.0f;
         g_menuModelFillEnabled = 3;
         if ((u32)player->fxFlags & 0x4000u) {
@@ -641,7 +644,7 @@ static void draw_body_and_weapon(LevelActor *actor,
 #line 685
                        &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
         g_menuModelFillEnabled = 0;
-        if (temporaryFlag) player->fxFlags = (s32)((u32)player->fxFlags & ~0x8000u);
+        if (temporaryFlag) player->fxFlags = ((u32)player->fxFlags & ~0x8000u);
     } else {
         if (g_gameSettings.local) {
             if (G_IsMonkey(player->record) && player->health == 0) return;
@@ -662,7 +665,7 @@ static void draw_body_and_weapon(LevelActor *actor,
                 Geometry_DrawTintedModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 712
                     &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass, player->fxColor[0],
-                    player->fxColor[1], player->fxColor[2], (s32)((u32)(s32)player->fxLevel & 255u));
+                    player->fxColor[1], player->fxColor[2], (u8)(s32)((u32)(s32)player->fxLevel & 255u));
             }
         }
     }
@@ -863,7 +866,7 @@ void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
     CVector3 direction;
     CVector3 position;
     CQuatern aim;
-    s32 value; void *extra; f32 timer;
+     void *extra; f32 timer;
     f32 amount;
     s16 *ammo;
     weapon = ((GameplayCamera *)(aimPlayer->view));
@@ -953,7 +956,7 @@ spawn:
     extra = 0;
     if (aimPlayer->icons == 2) extra = ((void *)(aimPlayer->controllerOwner));
 #line 946
-    Particle_SpawnEffectGroup(&g_world.batchSlotPool, aimPlayer, aimPlayer, 0, extra, effect, position, aim,
+    Particle_SpawnEffectGroup(&g_world.batchSlotPool, (LevelActor *)aimPlayer, (LevelActor *)aimPlayer, 0, extra, effect, position, aim,
 #line 947
                      direction, &aimPlayer->aimPoint, -1, ((u32)aimPlayer->actor.motionState & 0x1000u) ? 5 : 1);
     if (effect == 1044 || effect == 1069) {
@@ -1086,7 +1089,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
         if (!Player_IsTrialSide(actor)) {
             definition = ((AiCharacterDefinition *)(actor->actor.definition));
 #line 1026
-            if (definition != 0 && definition->loadout != 0) {
+            if (definition != 0) {
                 /* The level data names the weapon. A name outside the weapon table starts with the first one. */
                 s32 loadoutWeapon = (s32)(u16)definition->loadout[1] - 1219;
                 if (loadoutWeapon < 0 || loadoutWeapon >= (s32)(sizeof actor->slots / sizeof actor->slots[0])) {

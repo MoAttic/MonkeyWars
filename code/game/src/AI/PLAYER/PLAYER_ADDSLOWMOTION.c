@@ -7,6 +7,8 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
 #include "RENDER/S1.H"
+#include "RENDER/PLAYER_ADDSLOWMOTION.H"
+#include "COMMON/PLAYER_CALLS.H"
 
 /* Decreases a float field at offset 0x12C0 by the given amount, clamps it from below at a floor, and when it reaches the floor builds and dispatches an event. Adapted from Playerai_AddReactionReserve, with the add, the clamp direction, the constant, the third argument (a field plus 0x1900), and a duplicated clamp assignment (which keeps the constant reloaded rather than held in a register) changed. */
 
@@ -30,7 +32,7 @@ void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource) {
     ((SharedPlayer *)actor)->reserve = clampedReserve;
     if (clampedReserve <= reserveValue) {
         Barrel_FillDamagePacket(&damage, damageSource, ((LevelActor *)actor)->behavior.health + 6400, 25.599998f, 128, 0);
-        Playerai_ApplyDamagePacket(actor, &((LevelActor *)actor)->behavior.flags, &damage);
+        Playerai_ApplyDamagePacket(actor, (struct Dest *)(void *)&((LevelActor *)actor)->behavior.flags, &damage);
     }
 }
 

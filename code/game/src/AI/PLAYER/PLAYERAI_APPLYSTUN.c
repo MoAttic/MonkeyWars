@@ -38,7 +38,7 @@ void Playerai_ApplyStun(SharedPlayer *player, f32 amount) {
 #line 48
             if ((((GameplayCamera *)(player->view)))->fadeEnabled == 0) {
 #line 49
-                Gsky_StartFade(((GameplayCamera *)(player->view)), 128, 0, 0, 250, (u8) (u32) Graphu64_RandomFloat(7.5f), 0,
+                Gsky_StartFade(((GameplayCamera *)(player->view)), 128, 0, 0, 250, (u8) (u32) (Graphu64_RandomFloat(7.5f)), 0,
                               (u8) (s32) ((player->jumpCooldown * 0.06666667f - 1.5f) * 15.0f));
 #line 51
             } else {

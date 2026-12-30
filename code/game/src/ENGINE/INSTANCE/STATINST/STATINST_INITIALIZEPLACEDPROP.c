@@ -6,6 +6,7 @@
 #include "COMMON/MANAGER.H"
 #include "TYPES.H"
 #include "GAME/BUILDDIRECTIONMATRIX.H"
+#include "ENGINE/INSTANCE/STATINST/STATINST_INITIALIZEPLACEDPROP.H"
 extern s32 g_gameFrameCounter;
 
 /* Initialises a placed prop from its compact record: resets its state and owner, loads its model and
@@ -74,7 +75,7 @@ void Statinst_InitializePlacedProp(PlacedProp *prop, PackedPlacedPropDefinition 
     prop->animationTimer = 0;
     model = ((PropGeometry *)(prop->model));
 #line 78
-    model->radiusSquared = model->radius * model->radius;
+    model->radiusSquared = (u32)(model->radius * model->radius);
     x = record->cellX * spacing;
     position.x = x;
     if (record->placement & 0x10) {

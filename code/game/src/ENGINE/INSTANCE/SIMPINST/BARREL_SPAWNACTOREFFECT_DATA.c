@@ -12,6 +12,7 @@
 #include "WORLD/BARREL_SPAWNACTOREFFECT_DATA.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "include_asm.h"
+#include "COMMON/ACTOR_CALLS.H"
 
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
@@ -34,32 +35,32 @@ void Simpinst_UpdateModelAndScale(void *staticObject) {
     f32 threshold;
     f32 final_value;
 
-    ((StaticObject *)(o))->model = Simpinst_SelectModelVariant(staticObject);
-    ((StaticObject *)(o))->material = (((PropGeometry *)((((StaticObject *)(o))->type))))->material;
+    ((StaticObject *)(void *)(o))->model = (s8)Simpinst_SelectModelVariant(staticObject);
+    ((StaticObject *)(void *)(o))->material = (s8)(((PropGeometry *)((((StaticObject *)(void *)(o))->type))))->material;
 #line 45
 
     if (g_gameSession.simFrozen == 0) {
-        char *state = ((char *)(((StaticObject *)(o))->type));
+        char *state = ((char *)(((StaticObject *)(void *)(o))->type));
 #line 48
-        if (*(s32 *)state == 12) {
-            ((StaticObject *)(o))->frameDelta = g_frameElapsedTime * ((PropGeometry *)(state))->speed;
-        } else if (((StaticObject *)(o))->flags & 0x10) {
-            elapsedScaleTime = ((StaticObject *)(o))->scaleTime + g_frameElapsedTime * g_simpleObjectScaleTransitionTiming[0];
+        if (*(s32 *)(void *)state == 12) {
+            ((StaticObject *)(void *)(o))->frameDelta = g_frameElapsedTime * ((PropGeometry *)(void *)(state))->speed;
+        } else if (((StaticObject *)(void *)(o))->flags & 0x10) {
+            elapsedScaleTime = ((StaticObject *)(void *)(o))->scaleTime + g_frameElapsedTime * g_simpleObjectScaleTransitionTiming[0];
             threshold = g_simpleObjectScaleTransitionTiming[1];
-            ((StaticObject *)(o))->scaleTime = elapsedScaleTime;
+            ((StaticObject *)(void *)(o))->scaleTime = elapsedScaleTime;
             if (elapsedScaleTime < threshold) {
-                ((StaticObject *)(o))->scale = elapsedScaleTime * g_simpleObjectScaleTransitionFactor.value;
+                ((StaticObject *)(void *)(o))->scale = elapsedScaleTime * g_simpleObjectScaleTransitionFactor.value;
             } else {
                 final_value = g_simpleObjectScaleTransitionTarget.value;
-                ((StaticObject *)(o))->flags &= 0xFFEF;
-                ((StaticObject *)(o))->scale = final_value;
+                ((StaticObject *)(void *)(o))->flags &= 0xFFEF;
+                ((StaticObject *)(void *)(o))->scale = final_value;
             }
         }
 
-        if (((StaticObject *)(o))->room != NULL) {
-            ((StaticObject *)(o))->scene = ((Node75 *)(((StaticObject *)(o))->room))->mask;
+        if (((StaticObject *)(void *)(o))->room != NULL) {
+            ((StaticObject *)(void *)(o))->scene = ((Node75 *)(((StaticObject *)(void *)(o))->room))->mask;
         } else {
-            ((StaticObject *)(o))->scene = g_defaultCameraSurfaceType;
+            ((StaticObject *)(void *)(o))->scene = g_defaultCameraSurfaceType;
         }
     }
 }
@@ -123,8 +124,8 @@ void **Simpinst_RequestModelVariant(StaticObject *staticObject, s32 modelVariant
     void **found;
 
     if (modelVariant != staticObject->animation) {
-        resource = Cache_RequestResource(0, staticObject->animationKey,
-                                staticObject->animationKey, 24,
+        resource = Cache_RequestResource(0, (u32)staticObject->animationKey,
+                                (u32)staticObject->animationKey, 24,
                                 0, 0, 0, &g_simpleObjectModelResourceTagData + 4, 1);
         if (resource != 0) {
             key = GetDirectoryEntry(((s32 *)(*(void **)resource)), staticObject->animationKey, 1);
@@ -146,9 +147,9 @@ void **Simpinst_RequestModelVariant(StaticObject *staticObject, s32 modelVariant
         }
     }
     if (staticObject->resource != 0) {
-        return Cache_RequestResource(0, staticObject->resource,
-                             staticObject->resource, staticObject->resourceSize,
-                             0, 0, &Geometry_ExpandModelWithSentinel, g_simpModelText, 0);
+        return Cache_RequestResource(0, (u32)staticObject->resource,
+                             (u32)staticObject->resource, (u32)staticObject->resourceSize,
+                             0, 0, (void *)&Geometry_ExpandModelWithSentinel, g_simpModelText, 0);
     }
     return 0;
 }

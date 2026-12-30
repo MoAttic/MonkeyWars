@@ -2,6 +2,7 @@
 #include "include_asm.h"
 #include "TYPES.H"
 #include "ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
+#include "OVLGAME/HUD/HUD.H"
 
 extern void Lists_InitFromPool(void *lists, void *pool, s32 stride, s32 count);
 extern void Lists_ClearHeader(void *list);
@@ -20,10 +21,6 @@ extern s32 g_hudSecondPanelMoverScript;
 
 extern u8 g_fontGlyphLookup[256], g_fontAlternateGlyphLookup[256];
 
-typedef struct HudTables {
-    Hud panel;
-    s32 words[4];                              /* follows the two panel bars */
-} HudTables;
 
 
 /* Initialises the actor world: builds the two list pools (0x20 shapes of 0x54 bytes, 3 tails of 0x1C), links the

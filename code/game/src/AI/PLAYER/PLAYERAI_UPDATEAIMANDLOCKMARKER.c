@@ -13,6 +13,7 @@
 #include "WEAPONS/WEAPON_RACK.H"
 
 #include "WEAPONS/AIM_TYPES.H"
+#include "AI/PLAYER/PLAYERAI_UPDATEAIMANDLOCKMARKER.H"
 
 
 
@@ -55,11 +56,11 @@ void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
     CQuatern probeHigh;
     CVector3 direction;
     LevelActor *lockedTarget, *probeTarget;
-    CVector3 *aimOffsetOutput, *smoothPosition, *outputPosition, *unusedAimOffset, *smoothVelocity, *outputVelocity;
+    CVector3 *aimOffsetOutput, *smoothPosition, *outputPosition, *smoothVelocity, *outputVelocity;
     f32 smoothingFactor, springAcceleration, springDamping, hitDistance, lockElapsed, targetSwitchDelay, initialLockDelay;
-    s16 selectedWeapon, unusedWeaponVariant;
+    s16 selectedWeapon;
     s32 aimIcon;
-    s32 unusedWeaponFlags, allowFallbackLock, lockedIcon;
+    s32 allowFallbackLock, lockedIcon;
     LevelActor *rayHitActor, *target;
     GameplayCamera *view;
     lockedTarget = NULL;
@@ -99,7 +100,7 @@ void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
                     Graphu64_SubtractVectors((CVector3 *)&aimRotation, &rayHitActor->position0, &actor->actor.position0);
                     hitDistance = sqrtf((aimRotation.x * aimRotation.x) + (aimRotation.y * aimRotation.y) + (aimRotation.z * aimRotation.z));
                     direction = localForward;
-                    Graphu64_NormalizeVec3(&direction);
+                    Graphu64_NormalizeVec3(&direction.x);
                     Graphu64_ScaleVector(&probeLow.xyz, &direction, hitDistance);
                     Graphu64_TransformPoint(matrix, &probeLow.xyz, (CVector3 *)&probeHigh);
                     actor->aim = (*(CVector3 *)&probeHigh);

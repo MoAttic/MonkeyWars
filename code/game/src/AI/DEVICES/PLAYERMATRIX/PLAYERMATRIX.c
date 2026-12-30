@@ -43,7 +43,7 @@ static __inline__ s32 flagsWithout(s32 flags, u32 bits) { return (s32)((u32)flag
 static __inline__ s32 hasFlag(s32 flags, u32 bits) { return ((u32)flags & bits) != 0U; }
 
 void Device_BuildPlayerMatrix(struct LevelActor *object, struct Dest *state) {
-    SharedPlayer *player = object;
+    SharedPlayer *player = (SharedPlayer *)object;
     Dest *motionState = state;
     f32 orientationMatrix[16];
     f32 *matrix;
@@ -99,7 +99,7 @@ extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
 extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
 void PlayerMatrix_UpdateOpeningDelay(struct LevelActor *object, struct Dest *state) {
-    SharedPlayer *player = object;
+    SharedPlayer *player = (SharedPlayer *)object;
     Dest *motionState = state;
     ActorMotionResource *resource = ((ActorMotionResource *)(player->actor.definition));
     ActorMotionDefinition *motionDefinition = &resource->motion;
@@ -125,7 +125,7 @@ void PlayerMatrix_UpdateOpeningDelay(struct LevelActor *object, struct Dest *sta
 }
 
 void PlayerMatrix_DispatchOpenLinks(struct LevelActor *object, struct Dest *behavior) {
-    SharedPlayer *player = object;
+    SharedPlayer *player = (SharedPlayer *)object;
 
     Link_DispatchActorLinks(player, 0x10000, player);
     if (!hasFlag(transitionFlagsOf(object), 0x40U)) {
@@ -134,7 +134,7 @@ void PlayerMatrix_DispatchOpenLinks(struct LevelActor *object, struct Dest *beha
 }
 
 void PlayerMatrix_AdvanceOpening(struct LevelActor *object, struct Dest *state) {
-    SharedPlayer *player = object;
+    SharedPlayer *player = (SharedPlayer *)object;
     Dest *motionState = state;
     ActorMotionResource *resource = ((ActorMotionResource *)(player->actor.definition));
     ActorMotionDefinition *motionDefinition = &resource->motion;
@@ -170,7 +170,7 @@ void PlayerMatrix_ClearUnsupportedCloseFlag(struct LevelActor *actor, struct Des
 }
 
 void PlayerMatrix_UpdateClosingDelay(struct LevelActor *object, struct Dest *state) {
-    SharedPlayer *player = object;
+    SharedPlayer *player = (SharedPlayer *)object;
     Dest *motionState = state;
     ActorMotionResource *resource = ((ActorMotionResource *)(player->actor.definition));
     ActorMotionDefinition *motionDefinition = &resource->motion;
@@ -196,7 +196,7 @@ void PlayerMatrix_UpdateClosingDelay(struct LevelActor *object, struct Dest *sta
 }
 
 void PlayerMatrix_DispatchCloseLinks(struct LevelActor *object, struct Dest *behavior) {
-    SharedPlayer *player = object;
+    SharedPlayer *player = (SharedPlayer *)object;
 
     Link_DispatchActorLinks(player, 0x20000, player);
     if (!hasFlag(transitionFlagsOf(object), 0x80U)) {
@@ -205,7 +205,7 @@ void PlayerMatrix_DispatchCloseLinks(struct LevelActor *object, struct Dest *beh
 }
 
 void PlayerMatrix_AdvanceClosing(struct LevelActor *object, struct Dest *state) {
-    SharedPlayer *player = object;
+    SharedPlayer *player = (SharedPlayer *)object;
     Dest *motionState = state;
     ActorMotionResource *resource = ((ActorMotionResource *)(player->actor.definition));
     ActorMotionDefinition *motionDefinition = &resource->motion;
@@ -234,18 +234,22 @@ void PlayerMatrix_AdvanceClosing(struct LevelActor *object, struct Dest *state) 
 }
 
 void PlayerMatrix_RequestOpen(LevelActor *actor, struct Dest *behavior, struct Trigger *unusedTriggerRecord) {
+    (void)unusedTriggerRecord;
     actor->flags = flagsWith(actor->flags, 0x2100U);
     behavior->flags |= 0x10000U;
     Actor_RequestActorState(actor, behavior, 1);
 }
 
 void PlayerMatrix_RequestClose(LevelActor *actor, struct Dest *behavior, struct Trigger *unusedTriggerRecord) {
+    (void)unusedTriggerRecord;
     actor->flags = flagsWith(actor->flags, 0x2100U);
     behavior->flags |= 0x20000U;
     Actor_RequestActorState(actor, behavior, 3);
 }
 
 void PlayerMatrix_ActivateMotion(LevelActor *actor, struct Dest *unusedBehavior, struct Trigger *unusedTriggerRecord) {
+    (void)unusedBehavior;
+    (void)unusedTriggerRecord;
     Rumble_SetActorStateBit(&g_world, actor, 1);
     actor->flags = flagsWith(actor->flags, 0x100U);
 }
@@ -258,6 +262,8 @@ void PlayerMatrix_EnableEventActor(struct Trigger *event) {
 void PlayerMatrix_DeactivateMotion(LevelActor *actor,
                                    struct Dest *unusedBehavior,
                                    struct Trigger *unusedTriggerRecord) {
+    (void)unusedBehavior;
+    (void)unusedTriggerRecord;
     Rumble_SetActorStateBit(&g_world, actor, 0);
     actor->flags = flagsWithout(actor->flags, 0x100U);
 }
@@ -271,11 +277,14 @@ void PlayerMatrix_DisableEventActor(struct Trigger *event) {
 void PlayerMatrix_EnableCollisionFlags(struct LevelActor *object,
                                        struct Dest *unusedBehavior,
                                        struct Trigger *unusedTriggerRecord) {
-    SharedPlayer *player = object;
+    (void)unusedBehavior;
+    (void)unusedTriggerRecord;
+    SharedPlayer *player = (SharedPlayer *)object;
     player->actor.flags = flagsWith(player->actor.flags, 0x2100U);
 }
 
 void PlayerMatrix_MarkOpenAndResetTimer(LevelActor *actor, Dest *motionState, struct Trigger *unusedTriggerRecord) {
+    (void)unusedTriggerRecord;
     motionState->flags |= 0x10000U;
     actor->flags = flagsWith(actor->flags, 0x2100U);
     motionState->openTimer = 0;
@@ -285,6 +294,7 @@ void PlayerMatrix_MarkOpenAndResetTimer(LevelActor *actor, Dest *motionState, st
 void PlayerMatrix_MarkCloseRequested(struct LevelActor *levelActor,
                                      struct Dest *behavior,
                                      struct Trigger *unusedTriggerRecord) {
+    (void)unusedTriggerRecord;
     behavior->flags |= 0x20000U;
     levelActor->flags = flagsWith(levelActor->flags, 0x2100U);
 }
@@ -292,5 +302,7 @@ void PlayerMatrix_MarkCloseRequested(struct LevelActor *levelActor,
 void PlayerMatrix_ClearCollisionBit(struct LevelActor *actor,
                                     struct Dest *unusedBehavior,
                                     struct Trigger *unusedTriggerRecord) {
+    (void)unusedBehavior;
+    (void)unusedTriggerRecord;
     actor->flags = flagsWithout(actor->flags, 0x2000U);
 }

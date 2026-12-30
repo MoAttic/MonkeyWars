@@ -15,6 +15,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "CAMERA/GSKY/SKY_DRAWLENSFLARE.H"
 
 enum { SKY_FLARE_MAX_QUADS = 7 };
 
@@ -146,6 +147,7 @@ void Sky_InitializeLensFlareState(GameplayCamera *camera) {
 extern s32 g_hudReferenceViewportWidth;
 extern void OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32 scaleY, const u8 env[4]);
 void Sky_DrawLensFlare(const GameplayCamera *camera, f32 x, f32 y, f32 intensity, s32 special, s32 unused) {
+    (void)unused;
     FlareRadii radii = k_lensFlareRadii;
     FlareAlphas alphas = k_lensFlareAlphas;
     FlareColors colors = k_lensFlareColors;

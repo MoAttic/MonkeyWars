@@ -1,5 +1,6 @@
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "CAMERA/GSKY/GSKY_RESETFADESTATE.H"
 
 extern float k_cameraFadeResetValue[2];
 

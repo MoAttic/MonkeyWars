@@ -2,6 +2,7 @@
 #include "PORT/MATCH_ROLES.H"
 #include <math.h>
 #include "WEAPONS/WEAPON_RACK.H"
+#include "AI/CTEAMSELECT/CTEAMSELECT.H"
 extern int TeamSelect_TryCloseWeaponWheel(void *, void *);
 extern int Weapon_PickRandomArmedWeapon(void *);
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -91,6 +92,7 @@ extern void Graphu64_IdentityMatrix(Matrix *);
 extern void RollMatrix(Matrix *, f32);
 
 void TeamSelect_DrawWeaponWheel(CBarrel *menu, void *unusedView, void *viewPlayer) {
+    (void)unusedView;
     Matrix matrix;
     CVector3 position;
     Item items[36];
@@ -200,7 +202,8 @@ s32 TeamSelect_GetEightWayStickSlot(SharedPlayer *player) {
    slot's weapon at 0x770 unless it is current, switching the slot to the weapon's alternate at 0xC of
    its g_weaponInfoByType record when the player holds that one and input bit 0x1000 is clear. */
 
-void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
+static void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
+    (void)unused2;
     s32 held;
     s32 slot;
     s32 category;
@@ -218,46 +221,46 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
         held = 0;
         menu[0] = 3;
     }
-    if (held && ((CBarrel *)menu)->m_Time > 0.0f) {
+    if (held && ((CBarrel *)(void *)menu)->m_Time > 0.0f) {
         menu[0] = 3;
     }
     if (menu[0] == 0 || menu[0] == 3) {
         if (!held) {
-            if (((CBarrel *)menu)->m_DisplaySlot != -1 && ((CBarrel *)menu)->m_DisplaySlot != 8) {
-                TeamSelect_InitWeaponChoices((CBarrel *)menu, 0, player);
+            if (((CBarrel *)(void *)menu)->m_DisplaySlot != -1 && ((CBarrel *)(void *)menu)->m_DisplaySlot != 8) {
+                TeamSelect_InitWeaponChoices((CBarrel *)(void *)menu, 0, player);
                 menu[0] = 1;
             }
             return;
         }
-        ((CBarrel *)menu)->m_DisplaySlot = -1;
-        TeamSelect_InitWeaponChoices((CBarrel *)menu, held, player);
+        ((CBarrel *)(void *)menu)->m_DisplaySlot = -1;
+        TeamSelect_InitWeaponChoices((CBarrel *)(void *)menu, held, player);
         ((SharedPlayer *)player)->locked = 1;
         menu[0] = 1;
     }
-    category = ((CBarrel *)menu)->m_DisplaySlot;
+    category = ((CBarrel *)(void *)menu)->m_DisplaySlot;
     if (category != -1) {
         return;
     }
     slot = TeamSelect_GetEightWayStickSlot(player);
-    if (slot == ((CBarrel *)menu)->m_WheelIndexLastFrame) {
+    if (slot == ((CBarrel *)(void *)menu)->m_WheelIndexLastFrame) {
         return;
     }
     if (slot != category) {
-        entry = &((CBarrel *)menu)->m_WeaponList[slot];
+        entry = &((CBarrel *)(void *)menu)->m_WeaponList[slot];
         weapon = entry->m_Weapon;
         if (entry->m_bEnabled == 0) {
             G_SoundFlat(3405);
             return;
         }
         if (weapon < 0) {
-            ((CBarrel *)menu)->m_WheelIndexLastFrame = category;
+            ((CBarrel *)(void *)menu)->m_WheelIndexLastFrame = category;
             return;
         }
-        if (slot != ((CBarrel *)menu)->m_Selected) {
-            ((CBarrel *)menu)->m_Selected = slot;
+        if (slot != ((CBarrel *)(void *)menu)->m_Selected) {
+            ((CBarrel *)(void *)menu)->m_Selected = slot;
         }
         if (weapon == ((SharedPlayer *)player)->selectedWeapon) {
-            ((CBarrel *)menu)->m_WheelIndexLastFrame = slot;
+            ((CBarrel *)(void *)menu)->m_WheelIndexLastFrame = slot;
             return;
         }
         ((SharedPlayer *)player)->requestedWeapon = (s16)weapon;
@@ -268,7 +271,7 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
             }
         }
     }
-    ((CBarrel *)menu)->m_WheelIndexLastFrame = slot;
+    ((CBarrel *)(void *)menu)->m_WheelIndexLastFrame = slot;
 }
 
 
@@ -312,6 +315,7 @@ void TeamSelect_UpdateDraftPanel(CBarrel *state, SharedPlayer *player, s32 unuse
         if (nativeHeld) break;
         if (!TeamSelect_TryCloseWeaponWheel(state, player)) break;
         state->m_DisplaySlot = -1; ((SharedPlayer *)player)->locked = 0; state->m_Mode = 3;
+        [[fallthrough]];
     case 3:
         state->m_Alpha -= g_frameElapsedTime * 0.25f;
         if (state->m_Alpha <= 0.0f) { state->m_Alpha = 0.0f; state->m_Mode = 0; }

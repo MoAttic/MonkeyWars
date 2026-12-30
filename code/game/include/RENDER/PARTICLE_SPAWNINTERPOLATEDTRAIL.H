@@ -21,4 +21,14 @@ extern void Particle_AdvanceRandomWhenNonzero(f32 value);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */
+
+#include "TYPES.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/VECTOR3.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
+void Particle_AverageOwnerEffectPositions(EffectSystem *effectSystem, void *ownerId, CVector3 *averagePositionOut);
+void Particle_FindNearestForeignEffectDistance(EffectSystem *effectSystem, LevelActor *actor, f32 *distanceOut);
+void Particle_SpawnInterpolatedTrail(Shared_Particle *actor);
+void Particle_UpdateMatrix(Shared_Particle *particle);
 #endif

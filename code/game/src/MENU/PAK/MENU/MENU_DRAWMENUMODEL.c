@@ -3,6 +3,7 @@
 #include "COMMON/LONE/g_defaultCameraSurfaceType.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "COMMON/LONE/MENU_TINT_ALPHA.H"
+#include "MENU/PAK/MENU_INITIALIZEMENU.H"
 
 /** Tint alpha the wobbling menu model draw leaves for the red menu actor effect. */
 s32 g_menuTintAlpha;
@@ -83,7 +84,7 @@ extern void Gobjinst_UpdateActorRootDisplacement(u8 *, f32);
 extern void Gobjinst_DrawVisibleCachedActor(void *object, void *camera);
 static inline PreviewWidget *pakLoadModel(MenuBuildEntry *entry, s32 id, s32 variant) {
     MenuCharacterPreviewState *owner = entry->extra;
-    PreviewWidget *source = (PreviewWidget *)Scene_FindActorDefinition(&g_world, id, variant);
+    PreviewWidget *source = (PreviewWidget *)(void *)Scene_FindActorDefinition(&g_world, id, variant);
     if (source == 0) {
         owner->active = 0;
         return 0;
@@ -103,6 +104,7 @@ static inline PreviewWidget *pakLoadModel(MenuBuildEntry *entry, s32 id, s32 var
 /* Draws the 3D preview model of a menu entry: scales it to the menu screen, loads and places the model once, pulses the
  * global opacity, picks the selected or idle draw for the row of the cursor, then draws it. */
 void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unusedBounds, MenuBuildState *context) {
+    (void)unusedBounds;
     CVector3 zero;
     CVector3 offset;
     CVector3 placed;
@@ -146,17 +148,17 @@ void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unu
     offset.y = offset.y - widget->size * scaled.y * 0.8f;
     Graphu64_TransformPoint(&((MenuModelScreen *)(context->context))->camera, &offset, &placed);
     if (link != 0 && (entry->flags & 0x2000000u) == 0) {
-        Gobjinst_InitializeActor(draw, -1, def->kind, g_defaultCameraSurfaceType, link, -1, 0,
+        Gobjinst_InitializeActor((u8 *)draw, -1, def->kind, g_defaultCameraSurfaceType, (u8 *)link, -1, 0,
                          ((MenuModelScreen *)(context->context))->heading + RW_PI_F6, placed, 0,
                          def->scale, zero);
-        Gobjinst_DispatchActorTypeUpdate(draw);
+        Gobjinst_DispatchActorTypeUpdate((u8 *)draw);
         widget->spinStart = (u32)g_gameLoopFrameCount;
         entry->flags |= 0x2000000u;
     }
     /* The first picture of the model has turned one step. */
-    const PreviewSpinPose spin = Preview_StageSpin((PreviewSpinRate){.turn = def->rotationSpeed},
+    const PreviewSpinPose spin = Preview_StageSpin((PreviewSpinRate){.turn = (double)def->rotationSpeed},
                                                    (u32)g_gameLoopFrameCount - widget->spinStart + 1.0);
-    const f32 pulse = Preview_StageSpin((PreviewSpinRate){.wobble = PULSE_RATE}, (u32)g_gameLoopFrameCount).wave + 1.0f;
+    const f32 pulse = Preview_StageSpin((PreviewSpinRate){.wobble = (double)PULSE_RATE}, (u32)g_gameLoopFrameCount).wave + 1.0f;
     opacity = context->openA * context->openB;
     g_menuTintAlpha = (s32)(opacity * (pulse * 50.0f + 50.0f));
     if (context->selected == cursor->entryIndex) {
@@ -179,10 +181,10 @@ void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unu
     draw->scale = scaled;
     draw->position0 = placed;
     draw->behavior.previousPosition = placed;
-    Gobjinst_RotatePoseMatrixBuffers(draw);
+    Gobjinst_RotatePoseMatrixBuffers((u8 *)draw);
     draw->position0 = placed;
     draw->behavior.previousPosition = placed;
-    Gobjinst_UpdateActorRootDisplacement(draw, g_frameElapsedTime);
+    Gobjinst_UpdateActorRootDisplacement((u8 *)draw, g_frameElapsedTime);
     draw->yaw = ((MenuModelScreen *)(context->context))->heading + RW_PI_F6 + spin.turn;
     draw->position0 = placed;
     draw->behavior.previousPosition = placed;
@@ -223,7 +225,7 @@ static inline void initializeMenuEntry(MenuBuildEntry *entry, MenuBuildItem *def
     ((entry->menu) = (menu));
     if (menuItemExtraSize(definition) != 0) {
         ((entry->extra) = (*extra));
-        if (definition->type == 3) ((MenuCharacterPreviewState *)*extra)->active = 1;
+        if (definition->type == 3) ((MenuCharacterPreviewState *)(void *)*extra)->active = 1;
         *extra += menuItemExtraSize(definition);
     }
 }
@@ -242,7 +244,7 @@ void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefin
     ((menu->entries) = ((MenuBuildEntry *)(menu + 1)));
     menu->count = definition->count;
     extra = (u8 *)(menu + 1);
-    extra += definition->count * sizeof(MenuBuildEntry);
+    extra += (size_t)definition->count * sizeof(MenuBuildEntry);
     i = 0;
     if (definition->count > 0) {
         do {
@@ -255,7 +257,7 @@ void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefin
     ((menu->input) = (input));
     menu->value24 = value24;
     menu->state = 0;
-    menu->ownerSlot = owner->rotation;
+    menu->ownerSlot = (u16)owner->rotation;
     menu->fade = 0.0f;
     menu->openA = 0.0f;
     menu->openB = 0.0f;
@@ -268,9 +270,9 @@ void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefin
             menu->vertices[bank][i].ob[0] = (s16)g_menuBoxCorners[i].x;
             menu->vertices[bank][i].ob[1] = (s16)g_menuBoxCorners[i].y;
             menu->vertices[bank][i].ob[2] = (s16)g_menuBoxCorners[i].z;
-            menu->vertices[bank][i].cn[0] = g_menuBoxCorners[i].red;
-            menu->vertices[bank][i].cn[1] = g_menuBoxCorners[i].green;
-            menu->vertices[bank][i].cn[2] = g_menuBoxCorners[i].blue;
+            menu->vertices[bank][i].cn[0] = (u8)g_menuBoxCorners[i].red;
+            menu->vertices[bank][i].cn[1] = (u8)g_menuBoxCorners[i].green;
+            menu->vertices[bank][i].cn[2] = (u8)g_menuBoxCorners[i].blue;
             menu->vertices[bank][i].cn[3] = 0xFF;
             menu->vertices[bank][i].tc[0] = 0;
             menu->vertices[bank][i].tc[1] = 0;

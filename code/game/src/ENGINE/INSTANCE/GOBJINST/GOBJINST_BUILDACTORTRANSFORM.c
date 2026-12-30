@@ -11,6 +11,7 @@
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "LISTS/LISTS.H"
+#include "ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORTRANSFORM.H"
 
 extern s32 Cinema_IsSequenceInWindow(void);
 extern CQuatern Gobjinst_BuildActorDirectionTilt(void *input);
@@ -25,6 +26,7 @@ extern void SwapMatrixUpForward(void *);
 
 
 void Gobjinst_BuildActorTransform(struct LevelActor *levelActor, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     CQuatern trig;
     CQuatern product;
     CQuatern copy;
@@ -53,8 +55,8 @@ void Gobjinst_BuildActorTransform(struct LevelActor *levelActor, struct Dest *un
 
     product_ptr = &product;
     MultiplyQuaternions(product_ptr, &trig, copy_ptr);
-    transform = &((struct LevelActor *)(levelActor))->transform[0];
-    MatrixFromQuaternion(product_ptr, transform);
+    transform = (char *)&((struct LevelActor *)(levelActor))->transform[0];
+    MatrixFromQuaternion(&product_ptr->x, (f32 *)(void *)transform);
     ScaleMatrixLocal(transform, ((struct LevelActor *)(levelActor))->scale.x,
                     ((struct LevelActor *)(levelActor))->scale.y,
                     ((struct LevelActor *)(levelActor))->scale.z);
@@ -69,7 +71,7 @@ void Gobjinst_QueueAnimation(void *actorStorage, unsigned int animationIndex)
 {
   ((struct LevelActor *)(actorStorage))->currentTrack.next = (s16)animationIndex;
   ((struct LevelActor *)(actorStorage))->currentTrack.blending = 0;
-  if ((((struct LevelActor *)(actorStorage))->currentTrack.current) != animationIndex)
+  if (((u32)((struct LevelActor *)(actorStorage))->currentTrack.current) != animationIndex)
   {
     ((struct LevelActor *)(actorStorage))->currentTrack.active = 1;
   }
@@ -139,7 +141,7 @@ s32 Gobjinst_BuildAnimatedPose(void *actorStorage, s32 resourceRequestMode)
   result = 0;
   if ((u32)(((struct LevelActor *)(actorStorage))->flags) & 0x40000U)
   {
-    resource = Cache_RequestResource(0, ((struct LevelActor *)(actorStorage))->resource, ((struct LevelActor *)(actorStorage))->resource, ((struct LevelActor *)(actorStorage))->resourceFlags, 0, 0, 0, (&g_actorAnimatedModelResourceTuning) + 4, resourceRequestMode);
+    resource = Cache_RequestResource(0, (u32)((struct LevelActor *)(actorStorage))->resource, (u32)((struct LevelActor *)(actorStorage))->resource, (u32)((struct LevelActor *)(actorStorage))->resourceFlags, 0, 0, 0, (&g_actorAnimatedModelResourceTuning) + 4, (u32)resourceRequestMode);
     if (resource == 0)
     {
       return result;
@@ -171,6 +173,7 @@ extern s32 g_lightingBufferIndex;
 void Gobjinst_DrawMaskedModel(struct LevelActor *actor,
                               struct Dest *unusedShadowContext,
                               struct ActorRenderSettings *renderSettings) {
+    (void)unusedShadowContext;
     s8 index;
 
     index = ((struct LevelActor *)(actor))->team;
@@ -190,6 +193,7 @@ void Gobjinst_DrawMaskedModel(struct LevelActor *actor,
 
 
 void Gobjinst_DrawMaskedModelWithLighting(void *actor, void *unusedShadowContext, void *renderSettings, Block24 *lighting) {
+    (void)unusedShadowContext;
     s8 index;
 
     _Static_assert(sizeof(Block24) == sizeof(Shared_ParticleLighting), "lighting block size");

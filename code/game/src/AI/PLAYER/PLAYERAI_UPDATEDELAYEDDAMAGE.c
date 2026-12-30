@@ -4,6 +4,7 @@
 #include "COMMON/INTEGERSTATE1250.H"
 #include "RENDER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.H"
 #include "TYPES.H"
+#include "AI/PLAYER/PLAYERAI_UPDATEDELAYEDDAMAGE.H"
 
 
 
@@ -25,7 +26,7 @@ void Playerai_UpdateDelayedDamage(SharedPlayer *player, f32 frameStep) {
                           ((void *)(player->parent)),
                           player->actor.behavior.health + 6400,
                           25.599998f, 0x4000, 0);
-            Playerai_ApplyDamagePacket(player, &player->actor.behavior, &damage);
+            Playerai_ApplyDamagePacket((struct LevelActor *)player, &player->actor.behavior, &damage);
         }
     }
 }

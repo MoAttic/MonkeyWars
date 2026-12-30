@@ -3,6 +3,7 @@
 #include "COMMON/SELF.H"
 #include "TYPES.H"
 #include "include_asm.h"
+#include "AI/NAV/BEHAVIOUR/BEHAVIOUR.H"
 
 extern int Nav_AdvancePickupRouteSelection(AiController *);
 static int runAdvancePickupRouteSelection(void *controller) { return Nav_AdvancePickupRouteSelection(controller); }

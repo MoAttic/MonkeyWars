@@ -1,4 +1,5 @@
 #include "RESMGR/resmgr_stream_callbacks.H"
+#include "DATA/GAME_TEXT.H"
 /* Resident values from the US revision 1 data segment. */
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
@@ -244,7 +245,6 @@ char g_sceneLevelNameRequestTagDe[4] = {
 };
 char g_sceneResourceRequestSpareDe[] = "CScene__GetBLLevelData: bllevel data index";
 char g_sceneUnpackRequestSpare[] = "CScene__GetBLLevelData: bllevel data";
-char g_resultsNameFormat_de[] = "%s";
 float g_triggerTimerFrameScale = 15.0f;
 f32 g_sceneTransitionCinemaResponseDe = 75.0f;
 float g_effectDefinitionDefaultBounds = 122.879997f;
@@ -481,77 +481,58 @@ u32 g_secondStatusBarMoverScript[12] = {
     0x00000002, 0x00000000, 0x454e5420, 0x4f4e2053,
 };
 char g_screenMessageSubstitutionSource[] = "<use this to fade out cinema text>";
-void *g_pickupFlagCarriedText = "Flag was claimed";
-void *g_pickupReactionOneText = "Slow Time...";
-void *g_pickupReactionTwoText = "Blast Shield...";
-void *g_pickupReactionFourText = "Regeneration...";
-void *g_pickupReactionEightText = "Petrify...";
-void *g_pickupReactionSixteenText = "Damage Reversal...";
-void *g_pickupReactionThirtyTwoText = "Invisibility...";
-void *g_pickupReactionSixtyFourText = "Life Force Vampire...";
-void *g_pickupReactionOneTwentyEightText = "Speed Burst...";
-void *g_pickupReactionTwoFiftySixText = "Teleportation...";
-void *g_pickupReactionFiveTwelveText = "Massive Damage...";
-void *g_pickupReactionOneThousandTwentyFourText = "Invunerability...";
-void *g_pickupReactionTwoThousandFortyEightText = "Bullet Shield...";
-void *g_pickupReactionFourThousandNinetySixText = "Energy Absorption...";
-void *g_pickupReactionDefaultText = "Something Else...";
-void *g_firstStatusBarTarget = "Shield";
-void *g_pickupEffectClearedText = "Embryo Destroyed";
+void *g_pickupFlagCarriedText = GAME_TEXT("Flag was claimed");
+void *g_pickupReactionOneText = GAME_TEXT("Slow Time...");
+void *g_pickupReactionTwoText = GAME_TEXT("Blast Shield...");
+void *g_pickupReactionFourText = GAME_TEXT("Regeneration...");
+void *g_pickupReactionEightText = GAME_TEXT("Petrify...");
+void *g_pickupReactionSixteenText = GAME_TEXT("Damage Reversal...");
+void *g_pickupReactionThirtyTwoText = GAME_TEXT("Invisibility...");
+void *g_pickupReactionSixtyFourText = GAME_TEXT("Life Force Vampire...");
+void *g_pickupReactionOneTwentyEightText = GAME_TEXT("Speed Burst...");
+void *g_pickupReactionTwoFiftySixText = GAME_TEXT("Teleportation...");
+void *g_pickupReactionFiveTwelveText = GAME_TEXT("Massive Damage...");
+void *g_pickupReactionOneThousandTwentyFourText = GAME_TEXT("Invunerability...");
+void *g_pickupReactionTwoThousandFortyEightText = GAME_TEXT("Bullet Shield...");
+void *g_pickupReactionFourThousandNinetySixText = GAME_TEXT("Energy Absorption...");
+void *g_pickupReactionDefaultText = GAME_TEXT("Something Else...");
+void *g_firstStatusBarTarget = GAME_TEXT("Shield");
+void *g_pickupEffectClearedText = GAME_TEXT("Embryo Destroyed");
 void * g_slotSelectionTextReferenceShared1[29] = {
-    "<EMPTY>", "<NEW PLAYER>", "TUROK",
-    "WARRIOR", "MASTER", "ADON",
-    "SEEKER", "HUNTRESS", "CAMPAIN",
-    "SLAVER", "TYRANT", "FIREBORN",
-    "ICELORD", "ENTRAIL", "MITES",
-    "COMPIES", "TEDDIES", "JUGGNAUT",
-    "SLOTH", "MAULER", "DRONE",
-    "GRUNT", "SLAVE", "SOLDIER",
-    "CAPTAIN", "KING", "BASTILLE",
-    "TAL SET", "SYRA",
+    GAME_TEXT("<EMPTY>"), GAME_TEXT("<NEW PLAYER>"), GAME_TEXT("TUROK"),
+    GAME_TEXT("WARRIOR"), GAME_TEXT("MASTER"), GAME_TEXT("ADON"),
+    GAME_TEXT("SEEKER"), GAME_TEXT("HUNTRESS"), GAME_TEXT("CAMPAIN"),
+    GAME_TEXT("SLAVER"), GAME_TEXT("TYRANT"), GAME_TEXT("FIREBORN"),
+    GAME_TEXT("ICELORD"), GAME_TEXT("ENTRAIL"), GAME_TEXT("MITES"),
+    GAME_TEXT("COMPIES"), GAME_TEXT("TEDDIES"), GAME_TEXT("JUGGNAUT"),
+    GAME_TEXT("SLOTH"), GAME_TEXT("MAULER"), GAME_TEXT("DRONE"),
+    GAME_TEXT("GRUNT"), GAME_TEXT("SLAVE"), GAME_TEXT("SOLDIER"),
+    GAME_TEXT("CAPTAIN"), GAME_TEXT("KING"), GAME_TEXT("BASTILLE"),
+    GAME_TEXT("TAL SET"), GAME_TEXT("SYRA"),
 };
 void * g_slotSelectionTextReferenceShared3[16] = {
-    "SYMBIONT", "GUARDIAN", "RAVAGE",
-    "CYCLOPS", "LORDDEAD", "MAGGOT",
-    "VILE", "ELITE", "BIOBOT",
-    "KILLBOT", "DEATH", "REAPER",
-    "MAW", "RAPTOR", "SLAG",
-    "CLAW",
+    GAME_TEXT("SYMBIONT"), GAME_TEXT("GUARDIAN"), GAME_TEXT("RAVAGE"),
+    GAME_TEXT("CYCLOPS"), GAME_TEXT("LORDDEAD"), GAME_TEXT("MAGGOT"),
+    GAME_TEXT("VILE"), GAME_TEXT("ELITE"), GAME_TEXT("BIOBOT"),
+    GAME_TEXT("KILLBOT"), GAME_TEXT("DEATH"), GAME_TEXT("REAPER"),
+    GAME_TEXT("MAW"), GAME_TEXT("RAPTOR"), GAME_TEXT("SLAG"),
+    GAME_TEXT("CLAW"),
 };
 void * g_characterPreviewTextReferenceShared1[12] = {
-    "WARCLUBS", "TUROK", "MANTID DRONE",
-    "CAMPAIGNER", "FIREBORN", "MANTID SOLDIER",
-    "ADON", "LORD OF THE DEAD", "ELITE GUARD",
-    "GUARDIAN", "JUGGERNAUT", "OBLIVION SPAWN",
+    GAME_TEXT("WARCLUBS"), GAME_TEXT("TUROK"), GAME_TEXT("MANTID DRONE"),
+    GAME_TEXT("CAMPAIGNER"), GAME_TEXT("FIREBORN"), GAME_TEXT("MANTID SOLDIER"),
+    GAME_TEXT("ADON"), GAME_TEXT("LORD OF THE DEAD"), GAME_TEXT("ELITE GUARD"),
+    GAME_TEXT("GUARDIAN"), GAME_TEXT("JUGGERNAUT"), GAME_TEXT("OBLIVION SPAWN"),
 };
-void *g_characterPreviewTextReferenceShared2 = "BASTILLE";
-void *g_characterPreviewTextReferenceShared3 = "SYRA";
-void *g_characterPreviewTextReferenceShared4 = "SYMBIONT";
-void *g_characterPreviewTextReferenceShared5 = "TAL SET";
-void *g_resultsRoundsOneFormat = "capture the flag %d time";
-void *g_resultsRoundsTwoFormat = "capture the flag %d times";
-void *g_resultsRoundsThreeFormat = "acquire %d team captures";
-void *g_resultsLapsOneFormat = "tag the monkey %d time";
-void *g_resultsLapsTwoFormat = "tag the monkey %d times";
-void *g_resultsLapsThreeFormat = "acquire %d creature tags";
-void *g_resultsLapsFourFormat = "acquire %d frag";
-void *g_resultsLapsFiveFormat = "acquire %d frags";
-void *g_resultsGoalOneFormat = "acquire %d team frag";
-void *g_resultsGoalTwoFormat = "acquire %d team frags";
-void *g_resultsTimeLimitFormat = "in %02d seconds or less";
-void *g_resultsMinutesSecondsOneFormat = "in %d minute and %02d seconds or less";
-void *g_resultsMinutesSecondsTwoFormat = "in %d minutes and %02d seconds or less";
-void *g_resultsMinutesOneFormat = "in %d minute or less";
-void *g_resultsMinutesTwoFormat = "in %d minutes or less";
-void *g_resultsPlayerOrLivesOneFormat = "with %d life";
-void *g_pakDialogTextReferenceShared1 = "with %d lives";
-void *g_resultsGoalLabelFormat = "defeat %s";
-void *g_resultsGoalValueFormat = "defeat both %s and %s";
-void *g_slotSelectionTextReferenceShared4 = "every man for themselves";
-void *g_defaultPlayerNameOne = "player 1";
-void *g_defaultPlayerNameTwo = "player 2";
-void *g_defaultPlayerNameThree = "player 3";
-void *g_defaultPlayerNameFour = "player 4";
+void *g_characterPreviewTextReferenceShared2 = GAME_TEXT("BASTILLE");
+void *g_characterPreviewTextReferenceShared3 = GAME_TEXT("SYRA");
+void *g_characterPreviewTextReferenceShared4 = GAME_TEXT("SYMBIONT");
+void *g_characterPreviewTextReferenceShared5 = GAME_TEXT("TAL SET");
+void *g_slotSelectionTextReferenceShared4 = GAME_TEXT("every man for themselves");
+void *g_defaultPlayerNameOne = GAME_TEXT("player 1");
+void *g_defaultPlayerNameTwo = GAME_TEXT("player 2");
+void *g_defaultPlayerNameThree = GAME_TEXT("player 3");
+void *g_defaultPlayerNameFour = GAME_TEXT("player 4");
 char s_cinemaText[] = "Cinema";
 float g_trackInitialYawOffset = 1.57079637f;
 f32 g_trackSplineOutputBounds[2] = {

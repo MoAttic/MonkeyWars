@@ -44,6 +44,8 @@ void Triggered_StartTriggerAnimation(struct LevelActor *actor, struct Dest *moti
 void Triggered_ClearCollisionAndActivate(LevelActor *actor,
                                          struct Dest *unusedBehavior,
                                          struct Trigger *unusedTriggerRecord) {
+    (void)unusedBehavior;
+    (void)unusedTriggerRecord;
     extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
     s32 v = actor->flags;
     v &= ~0x2000;
@@ -57,6 +59,7 @@ void Triggered_EnableTriggeredActorState(Trigger *trigger) {
 }
 
 void Triggered_DeactivateForSequence(LevelActor *actor, struct Dest *behavior, struct Trigger *unusedTriggerRecord) {
+    (void)unusedTriggerRecord;
     s32 *sequenceFlags = (s32 *)&behavior->flags;
     extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
     actor->flags |= 0x2100;
@@ -86,6 +89,7 @@ void Triggered_RequestTrackById(void *trackRequest) {
 
 /** Copy the source byte at offset 7 into two fields under object offset 0x18. */
 void Triggered_SetPairedDefinitionBytes(LevelActor *actor, struct Dest *unusedContext, Trigger *triggerRecord) {
+    (void)unusedContext;
     void *inner = ((void *)(actor->definition));
 #line 84
     ((ActorDefinitionHeader *)inner)->first = (s8)triggerRecord->trackArgument;
@@ -97,18 +101,18 @@ void Triggered_SetPairedDefinitionBytes(LevelActor *actor, struct Dest *unusedCo
 void Triggered_DrawAnimatedVariants(struct LevelActor *levelActor,
                                     struct Dest *renderContext,
                                     struct ActorRenderSettings *settingsRecord) {
+    (void)renderContext;
+    (void)settingsRecord;
     char *actor = (char *)levelActor;
-    struct Rec *info = (struct Rec *)settingsRecord;
-    struct ActorRenderSettings *settings = (struct ActorRenderSettings *)info;
     int i;
     int n;
     void *child;
 
-    n = (s8)((LevelActor *)actor)->stateE7;
+    n = (s8)((LevelActor *)(void *)actor)->stateE7;
     for (i = 0; i < n; i++) {
         child = Gobjinst_RequestAnimatedModelVariant(actor, i);
         if (child != 0) {
-            Geometry_DrawModelResource(child, ((void *)(((LevelActor *)actor)->animationMatrices)), 1, &((LevelActor *)actor)->lighting[g_lightingBufferIndex], 0, ((LevelActor *)actor)->renderPass);
+            Geometry_DrawModelResource(child, ((void *)(((LevelActor *)(void *)actor)->animationMatrices)), 1, &((LevelActor *)(void *)actor)->lighting[g_lightingBufferIndex], 0, ((LevelActor *)(void *)actor)->renderPass);
 #line 102
         }
     }
@@ -270,6 +274,7 @@ extern f32 Region_SetNodeGroupHeight(void *, f32);
 
 void Playerai_AdvanceRouteCursor(void *);
 
+struct Cursor;
 void * Playerai_GetRouteCursorPoint(struct Cursor *);
 
 void *Playerai_GetRouteCursorNextPoint(struct Cursor *);
@@ -345,6 +350,7 @@ void Triggered_PositionPlatformRider(SharedPlayer *actor, Dest *rider) {
         if (rider->entry_flags & 0x400) {
             break;
         }
+        [[fallthrough]];
     case 2:
         owner->yaw += segmentYaw * 0.06666667f;
         break;
@@ -368,7 +374,6 @@ void Triggered_AdvancePathMotion(struct LevelActor *levelActor, Dest *pathState)
     f32 advancedBlend;
     f32 remainingPause;
     f32 previousBlend;
-    f32 unusedPathInterpolationOne;
     f32 previousDirectionY;
     f32 previousDirectionZ;
     f32 pauseOrDirectionZ;
@@ -377,7 +382,6 @@ void Triggered_AdvancePathMotion(struct LevelActor *levelActor, Dest *pathState)
     f32 currentTertiaryAngle;
     f32 blendRate;
     f32 targetDistance;
-    f32 unusedPathInterpolationTwo;
     f32 segmentDirectionY;
     f32 segmentDirectionZ;
     f32 arg0_2;
@@ -428,26 +432,26 @@ void Triggered_AdvancePathMotion(struct LevelActor *levelActor, Dest *pathState)
         } else {
             Graphu64_SubtractVectors(&vec1, targetNode, segmentNode);
         }
-        Graphu64_NormalizeVec3(&vec1);
+        Graphu64_NormalizeVec3(&vec1.x);
         ;
         vec1.x = path->previousDirection.x + path->directionBlend * (vec1.x - path->previousDirection.x);
         segmentDirectionY = path->previousDirection.y;
         vec1.y = segmentDirectionY + path->directionBlend * (vec1.y - segmentDirectionY);
         segmentDirectionZ = path->previousDirection.z;
         vec1.z = segmentDirectionZ + path->directionBlend * (vec1.z - segmentDirectionZ);
-        Graphu64_NormalizeVec3(&vec1);
+        Graphu64_NormalizeVec3(&vec1.x);
         if (path->directionBlend >= 1.0f) {
             goto block_17;
         }
     } else {
-        Graphu64_NormalizeVec3(&vec0);
+        Graphu64_NormalizeVec3(&vec0.x);
         ;
         vec1.x = path->previousDirection.x + blendRate * (vec0.x - path->previousDirection.x);
         previousDirectionY = path->previousDirection.y;
         vec1.y = previousDirectionY + blendRate * (vec0.y - previousDirectionY);
         previousDirectionZ = path->previousDirection.z;
         vec1.z = previousDirectionZ + blendRate * (vec0.z - previousDirectionZ);
-        Graphu64_NormalizeVec3(&vec1);
+        Graphu64_NormalizeVec3(&vec1.x);
         block_17:
         path->previousDirection = vec1;
     }
@@ -519,6 +523,7 @@ void Triggered_AdvancePathMotion(struct LevelActor *levelActor, Dest *pathState)
 
 /* Picks the motion sound from the behavior record's platform phase and, at rest, its action state. */
 s32 Triggered_SelectMotionSound(struct LevelActor *context, Dest *option) {
+    (void)context;
     s32 result;
     switch (option->motionPhase) {
     case 3:
@@ -553,7 +558,7 @@ void Triggered_TestActorStateCallback(void *actorHandle) {
 
 void Triggered_InitializeMotionState(struct LevelActor *object, struct Dest *state)
 {
-    SharedPlayer *actor = object;
+    SharedPlayer *actor = (SharedPlayer *)object;
     Dest *motionState = state;
     f32 k;
     f32 value;
@@ -592,7 +597,7 @@ void Triggered_InitializeMotionState(struct LevelActor *object, struct Dest *sta
 }
 
 void Triggered_ResetMotionState(struct LevelActor *object, struct Dest *state) {
-    SharedPlayer *player = object;
+    SharedPlayer *player = (SharedPlayer *)object;
     Dest *motionState = state;
     motionState->state = 0;
     Actor_RequestActorState(player, motionState, 0);

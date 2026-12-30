@@ -281,13 +281,13 @@ void Player_RefreshActivePlayerSceneState(void *players) {
 void Cache_DrainAndCompactResources(s32 heap) {
     (void)heap;
 }
-void *Cache_RequestWordCountedResourcePinned(s32 cache, void **out, s32 key, void *tag) {
+void *Cache_RequestWordCountedResourcePinned(s32 cache, void **out, s32 key, const void *tag) {
     (void)cache, (void)key, (void)tag;
     *out = NULL;
     return NULL;
 }
 void **Cache_RequestSection(const CacheSectionSet *set, s32 index, void *scene, void *decoder,
-                            void *tag) {
+                            const void *tag) {
     static void *nodes[CACHE_SECTION_MAX];
     (void)scene, (void)decoder, (void)tag;
     nodes[index] = set->root_data[index];
@@ -297,7 +297,7 @@ void **Cache_RequestSection(const CacheSectionSet *set, s32 index, void *scene, 
 void Menu_RequestTrackBundle(void) {
     longjmp(stop, ACCEPTED);
 }
-void *Cache_RequestWordCountedResource(s32 cache, void **out, s32 key, void *tag, s32 count) {
+void *Cache_RequestWordCountedResource(s32 cache, void **out, s32 key, const void *tag, s32 count) {
     (void)cache, (void)out, (void)key, (void)tag, (void)count;
     return NULL;
 }

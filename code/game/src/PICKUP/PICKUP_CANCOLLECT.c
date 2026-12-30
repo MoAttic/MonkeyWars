@@ -12,6 +12,8 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "PORT/PACK_ARMS.H"
 #include "WEAPONS/WEAPON_POOLS.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
+#include "PICKUP/PICKUP_CANCOLLECT.H"
 
 extern s32 InstHdr_GetActorType(void *prop);
 extern s32 Player_GetMaxHealth(SharedPlayer *actor);

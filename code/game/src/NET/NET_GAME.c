@@ -619,7 +619,7 @@ static const MoTechSimOps s_sim = {
 
 static double seconds(void *user) {
     (void)user;
-    return (double)Sys_Nanoseconds() / 1e9;
+    return (double)(Sys_Nanoseconds()) / 1e9;
 }
 
 NetService *Net_GameOpen(MoTechConsole *console, int step_hz) {

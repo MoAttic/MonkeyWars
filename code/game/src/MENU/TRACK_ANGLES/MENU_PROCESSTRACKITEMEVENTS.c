@@ -101,7 +101,7 @@ void Menu_ProcessTrackItemEvents(void) {
                 break;
         }
         if (hit) {
-            Track_RequestTrackByIds(0, item);
+            Track_RequestTrackByIds(0, (TrackRequestIds *)item);
             context->pendingTrackId = 0;
         } else {
             Link_ActivateTrigger(item);

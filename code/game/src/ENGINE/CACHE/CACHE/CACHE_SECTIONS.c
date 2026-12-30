@@ -477,7 +477,7 @@ s32 Cache_SectionSize(const CacheSectionSet *set, s32 index) {
  * @param tag Spare tag passed to the request.
  * @return The cache node handle. A request that yields no node stops the run.
  */
-void **Cache_RequestSection(const CacheSectionSet *set, s32 index, void *world, void *decoder, void *tag) {
+void **Cache_RequestSection(const CacheSectionSet *set, s32 index, void *world, void *decoder, const void *tag) {
     const u32 key = (u32)Cache_SectionKey(set, index);
     const u32 size = (u32)Cache_SectionSize(set, index);
     void **node = (void **)Cache_RequestResource(0, key, key, size, REQUEST_MODE_SECTION, (uintptr_t)world, decoder, tag, 1);

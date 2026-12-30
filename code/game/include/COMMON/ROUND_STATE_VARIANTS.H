@@ -42,10 +42,10 @@ static inline u8 *gameplayResetMessage(u8 language) { return ((u8 *)(g_gameplayR
 static inline u8 *gameplayReleaseMessage(u8 language) { return ((u8 *)(g_pickupEffectClearedText))[language]; }
 static inline void *gameplayMessageContext(s32 *context) { return context; }
 #else
-static inline s32 gameplayTransitionEnabled(u8 flag) { return 1; }
+static inline s32 gameplayTransitionEnabled(u8 flag) { (void)flag; return 1; }
 extern void *g_gameplayResetMessage, *g_pickupEffectClearedText;
-static inline u8 *gameplayResetMessage(u8 language) { return ((u8 *)(g_gameplayResetMessage)); }
-static inline u8 *gameplayReleaseMessage(u8 language) { return ((u8 *)(g_pickupEffectClearedText)); }
+static inline u8 *gameplayResetMessage(u8 language) { (void)language; return ((u8 *)(g_gameplayResetMessage)); }
+static inline u8 *gameplayReleaseMessage(u8 language) { (void)language; return ((u8 *)(g_pickupEffectClearedText)); }
 static inline void *gameplayMessageContext(s32 *context) { (void)context; return g_gameSession.players; }
 #endif
 #endif

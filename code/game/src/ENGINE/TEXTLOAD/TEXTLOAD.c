@@ -15,6 +15,7 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "TEXTURE/ARTSEND_BUTTON_MASKS.H"
+#include "ENGINE/TEXTLOAD/TEXTLOAD.H"
 
 /* 80294C64_5.CPP */
 
@@ -282,8 +283,6 @@ int TextLoad_GetArtsendModeMask(void) {
     sw_mode_0:
         return 8;
     sw_mode_1:
-    sw_mode_3:
-    sw_mode_5:
         return 4;
     sw_mode_2:
         return 32;

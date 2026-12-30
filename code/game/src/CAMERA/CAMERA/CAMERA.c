@@ -160,7 +160,7 @@ extern s32 IsModeThirteen(void);
 extern void Playerai_UpdateViewPlayerProjection(void *, GameplayCamera *);
 extern void Cinema_DrawSequenceOverlay(GameplayCamera *view);
 
-static inline SharedPlayer *find_owner(GameplayCamera *entity) {
+static inline SharedPlayer *find_owner(const GameplayCamera *entity) {
     SharedPlayer *player;
 
     for (player = ((SharedPlayer *)g_gameSession.menu->m_ActiveList.head); player != 0; player = ((SharedPlayer *)(((SharedPlayer *)player)->next))) {
@@ -218,7 +218,7 @@ void Camera_SeatSurfaceSet(int seat, int window, float width, float height) {
     /* The scissor of a view is 16 bit, so a surface beyond that range has no rectangle. */
     if (seat < 0 || seat >= COM_SEAT_MAX || window < 0 ||
         (window != 0 && !(width > 0.0f && height > 0.0f && width <= (float)INT16_MAX && height <= (float)INT16_MAX))) {
-        G_Fatal("seat %d refuses the surface of window %d size %gx%g", seat, window, width, height);
+        G_Fatal("seat %d refuses the surface of window %d size %gx%g", seat, window, (double)width, (double)height);
     }
     const f32 surfaceWidth = window ? width : 0.0f;
     s_seatSurfaces[seat] = (Com_SplitSeatSurface){window, surfaceWidth, window ? height : 0.0f};
@@ -248,7 +248,7 @@ const CameraViewState *Camera_ActiveViewState(void) {
  * @return Zero based player index.
  */
 int Camera_PlayerOf(const void *camera) {
-    return camera_owner_port(find_owner((GameplayCamera *)camera));
+    return camera_owner_port(find_owner(camera));
 }
 
 /**
@@ -362,17 +362,17 @@ void Camera_AnimateViewColorsAndLight(GameplayCamera *actor) {
         ambient = (ambientScale * (sinf(
             phaseScale * (f32) g_gameLoopFrameCount * ((f32) (channel + 2) * 4.0f) *
             0.01745329424738884f) * 16.0f)) + 16.0f + 48.0f;
-        g_playerModelLighting[0].ambientCopy[channel] = g_playerModelLighting[0].ambient[channel] = (u32)ambient;
+        g_playerModelLighting[0].ambientCopy[channel] = g_playerModelLighting[0].ambient[channel] = (u8)(u32)ambient;
         diffuse = (((sinf(
             phaseScale * (f32) g_gameLoopFrameCount * ((f32) (channel + 2) * 4.0f) *
             0.01745329424738884f) * 64.0f) + 255.0f) - 64.0f) - 1.0f;
-        g_playerModelLighting[0].diffuseCopy[channel] = g_playerModelLighting[0].diffuse[channel] = (u32)diffuse;
+        g_playerModelLighting[0].diffuseCopy[channel] = g_playerModelLighting[0].diffuse[channel] = (u8)(u32)diffuse;
         channel += 1;
     } while (channel < 3);
     direction.x = sinf((f32) (g_gameLoopFrameCount * 6) * 0.01745329424738884f);
     direction.y = sinf((f32) (g_gameLoopFrameCount * 8) * 0.01745329424738884f);
     direction.z = cosf((f32) (g_gameLoopFrameCount * 10) * 0.01745329424738884f);
-    Graphu64_NormalizeVec3(&direction);
+    Graphu64_NormalizeVec3(&direction.x);
     direction.x *= 120.0f;
     direction.y *= 120.0f;
     direction.z *= 120.0f;
@@ -383,16 +383,16 @@ void Camera_AnimateViewColorsAndLight(GameplayCamera *actor) {
     }
     red = (sinf(2.0f * (phaseScale * (f32) g_gameLoopFrameCount) * 0.06981317698955536f) * 64.0f) + 128.0f;
     redByte = (s8)((u32)red & 0xF8U);
-    actor->color[0] = redByte;
-    actor->secondaryColor[0] = redByte;
+    actor->color[0] = (u8)redByte;
+    actor->secondaryColor[0] = (u8)redByte;
     green = (sinf(phaseScale * (f32) g_gameLoopFrameCount * 0.20943953096866608f) * 64.0f) + 128.0f;
     greenByte = (s8)((u32)green & 0xF8U);
-    actor->color[1] = greenByte;
-    actor->secondaryColor[1] = greenByte;
+    actor->color[1] = (u8)greenByte;
+    actor->secondaryColor[1] = (u8)greenByte;
     blue = (sinf(phaseScale * (f32) g_gameLoopFrameCount * 0.27925270795822144f) * 64.0f) + 128.0f;
     blueByte = (s8)((u32)blue & 0xF8U);
-    actor->color[2] = blueByte;
-    actor->secondaryColor[2] = blueByte;
+    actor->color[2] = (u8)blueByte;
+    actor->secondaryColor[2] = (u8)blueByte;
 }
 
 /* 80233920_3.CPP */
@@ -419,7 +419,7 @@ void Camera_BlendEnvironmentColors(GameplayCamera *self) {
         if (g_world.mode == 0) {
             return;
         }
-        rec = (void *)(GetPackSection(((void *)(g_world.modelSections)), 0) + 8);
+        rec = (void *)((u8 *)GetPackSection(((void *)(g_world.modelSections)), 0) + 8);
 #line 332
     } else {
         rec = (const ColorBlendRecord *)Scene_GetModelRecordByIndexPointer(&g_world, key);
@@ -510,7 +510,7 @@ found:
     for (i = 0; i < 4; i++) {
         const f32 channel = (f32)self->secondaryColor[i] + k * ((f32)target[i] - (f32)self->secondaryColor[i]);
         const f32 bounded = 255.0f < channel ? 255.0f : channel;
-        self->color[i] = (u32)(bounded < 0.0f ? 0.0f : bounded);
+        self->color[i] = (u8)(u32)(bounded < 0.0f ? 0.0f : bounded);
     }
     const f32 fogNear = (f32)self->previousFogNear + k * ((f32)endN - (f32)self->previousFogNear);
     const f32 boundedNear = 995.0f < fogNear ? 995.0f : fogNear;
@@ -869,7 +869,7 @@ static int Camera_SharedViews(const struct ScreenMessageOwner *state) {
     int shared = 0;
     for (const GameplayCamera *view = (const GameplayCamera *)state->active.head; view != 0;
          view = (const GameplayCamera *)view->next) {
-        shared += s_seatSurfaces[camera_owner_port(find_owner((GameplayCamera *)view))].window == 0;
+        shared += s_seatSurfaces[camera_owner_port(find_owner(view))].window == 0;
     }
     return shared;
 }
@@ -877,7 +877,7 @@ static int Camera_SharedViews(const struct ScreenMessageOwner *state) {
 /* The aspect the projection of a camera is built for: the base aspect of a seat with a surface of its own, the contract
  * of a dedicated target, and the grid cell shape of the shared views for every other seat. */
 static float Camera_SeatAspect(const GameplayCamera *camera) {
-    const int seat = camera_owner_port(find_owner((GameplayCamera *)camera));
+    const int seat = camera_owner_port(find_owner(camera));
     if (s_seatSurfaces[seat].window != 0) {
         return CAMERA_BASE_ASPECT;
     }
@@ -891,7 +891,7 @@ static float Camera_FilledAspect(const GameplayCamera *camera) {
     if (camera == &g_gameSession.players->rendering) {
         return CAMERA_BASE_ASPECT;
     }
-    const int seat = camera_owner_port(find_owner((GameplayCamera *)camera));
+    const int seat = camera_owner_port(find_owner(camera));
     float width = s_seatSurfaces[seat].width;
     float height = s_seatSurfaces[seat].height;
     if (s_seatSurfaces[seat].window == 0) {
@@ -903,7 +903,7 @@ static float Camera_FilledAspect(const GameplayCamera *camera) {
         height = (float)targetH;
     }
     if (!(width > 0.0f) || !(height > 0.0f)) {
-        G_Fatal("a %g by %g surface has no aspect", width, height);
+        G_Fatal("a %g by %g surface has no aspect", (double)width, (double)height);
     }
     return width / height;
 }
@@ -993,8 +993,6 @@ void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     f32 farPlaneDistance;
     f32 projectionOrFloorScale;
     f32 baseHorizontalSlope;
-    f32 neutralVerticalSlope;
-    f32 div_stage;
     f32 horizontalSlope;
     f32 floorSampleZ;
     f32 fovSine;
@@ -1061,9 +1059,9 @@ actor_found:
     }
     viewOrientationMatrix = (s8 *)camera->viewOrient;
     Graphu64_GetMatrixTranslation(viewOrientationMatrix, &camera->position.x);
-    Graphu64_InvertAffineMatrix(camera->inverseViewOrient, (f32 *) viewOrientationMatrix);
+    Graphu64_InvertAffineMatrix(camera->inverseViewOrient, (f32 *) (void *)viewOrientationMatrix);
     BuildYawMatrix(halfTurnMatrix, 3.1415927f);
-    Graphu64_MultiplyAffineMatrices(composedViewMatrix, halfTurnMatrix, (f32 *) viewOrientationMatrix);
+    Graphu64_MultiplyAffineMatrices(composedViewMatrix, halfTurnMatrix, (f32 *) (void *)viewOrientationMatrix);
     Graphu64_InvertAffineMatrix(inverseRotatedView, composedViewMatrix);
     Graphu64_MultiplyAffineMatrices(worldToViewMatrix, inverseRotatedView, referenceViewMatrix);
     CopyMatrix(camera->worldToView, worldToViewMatrix);
@@ -1122,7 +1120,6 @@ actor_found:
     verticalSlope = fovSine / cosf(fovy);
     baseHorizontalSlope = verticalSlope * CAMERA_FOVY_SHAPE;
     verticalSlope = baseHorizontalSlope / aspect;
-    neutralVerticalSlope = verticalSlope;
     verticalSlope = verticalSlope / camera->stretchY;
     horizontalSlope = baseHorizontalSlope / camera->stretchX;
     projectionOrFloorScale = 1.0f;
@@ -1172,7 +1169,7 @@ actor_found:
     camera->farHalfWidth = (f32) (farPlaneDistance * horizontalSlope);
     camera->farHalfHeight = (f32) (farPlaneDistance * verticalSlope);
     if (Cinema_IsSequenceInWindow() != 0) {
-        sequenceFarPlane = (s32) Cinema_GetScaledSequenceValue();
+        sequenceFarPlane = (s32) (Cinema_GetScaledSequenceValue());
         if (sequenceFarPlane > 0) {
             camera->farPlane = (f32) sequenceFarPlane;
         }
@@ -1181,15 +1178,15 @@ actor_found:
     Graphu64_BuildScaleMatrix(horizontalFlipMatrix, -1.0f, 1.0f, 1.0f);
     Graphu64_MultiplyMatrices(composedViewMatrix, worldToViewMatrix, (f32 *) right);
     viewProjectionMatrix = (s8 *)camera->viewProjection;
-    Graphu64_MultiplyMatrices((f32 *) viewProjectionMatrix, composedViewMatrix, horizontalFlipMatrix);
-    Graphu64_ClampMatrixToFixedRange((f32 *) viewProjectionMatrix);
-    GraphU64_PackFixedMatrix((f32 *) viewProjectionMatrix, camera->projection[g_lightingBufferIndex]);
+    Graphu64_MultiplyMatrices((f32 *) (void *)viewProjectionMatrix, composedViewMatrix, horizontalFlipMatrix);
+    Graphu64_ClampMatrixToFixedRange((f32 *) (void *)viewProjectionMatrix);
+    GraphU64_PackFixedMatrix((f32 *) (void *)viewProjectionMatrix, camera->projection[g_lightingBufferIndex]);
     /* Entering or leaving a cinematic window is a cut, and so is a view passed to another bot: the tag carries the window
      * bit and the pass count so the track snaps. */
     const uint64_t shot = (uint64_t)(uint32_t)camera->mode | ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32U) |
                           ((uint64_t)G_ShowcaseViewCut() << 33U);
     R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_PROJ, 0, shot,
-                         (uintptr_t)camera->projection[g_lightingBufferIndex], (const float *)viewProjectionMatrix,
+                         (uintptr_t)camera->projection[g_lightingBufferIndex], (const float *)(void *)viewProjectionMatrix,
                          R_INTERP_FLAG_NONE);
     const float eye[3] = {camera->position.x, camera->position.y, camera->position.z};
     R_InterpGlobalRecordPlace((uint64_t)(uintptr_t)camera, shot, eye);
@@ -1253,7 +1250,7 @@ actor_found:
                            (float)targetH * camera->viewHeight / (float)g_hudReferenceViewportHeight, camera->aspect);
     }
     camera_update_frustum_bounds(camera, custom_fov);
-    MatrixFromQuaternion(&camera->billboardQuaternion, camera->faceScreen);
+    MatrixFromQuaternion(&camera->billboardQuaternion.x, camera->faceScreen);
     BuildYawMatrix(camera->faceScreenUpright, camera->cached.y);
     {
         Camera_Perspective(right, &camera->hudPerspNorm, 47.5f, Com_SplitAspect((f32) g_hudReferenceViewportWidth, (f32) g_hudReferenceViewportHeight), CAMERA_NEAR_PLANE, 7168.0f, 1.0f);
@@ -1271,7 +1268,7 @@ actor_found:
     Sky_UpdateSceneEffects(&camera->sceneEffects, camera);
     Menu_UpdateDialogList(&camera->messageList);
     if (Cinema_IsSequenceInWindow() != 0) {
-        ((camera->floorPoly) = (((void *)(Scene_FindFloorPolygon(&g_world, &camera->floorSampleX)))));
+        ((camera->floorPoly) = (((void *)(Scene_FindFloorPolygon(&g_world, (struct CVector3_t *)(void *)&camera->floorSampleX)))));
 #line 1022
     }
     captured_state = g_defaultCameraSurfaceType;
@@ -1426,9 +1423,9 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
             }
             state->fog = (R_FogState){.enabled = true,
                                       .mode = R_FOG_LINEAR_DEPTH,
-                                      .color = {(f32)Camera_WidenFiveBits(fogRed) / 255.0f,
-                                                (f32)Camera_WidenFiveBits(fogGreen) / 255.0f,
-                                                (f32)Camera_WidenFiveBits(fogBlue) / 255.0f, 1.0f},
+                                      .color = {(f32)(Camera_WidenFiveBits(fogRed)) / 255.0f,
+                                                (f32)(Camera_WidenFiveBits(fogGreen)) / 255.0f,
+                                                (f32)(Camera_WidenFiveBits(fogBlue)) / 255.0f, 1.0f},
                                       .near_plane = (f32)view->fogNear / CAMERA_FOG_DEPTH_UNITS,
                                       .far_plane = 1.0f,
                                       .mix = R_FOG_MIX_COLOR};
@@ -1437,7 +1434,7 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
     }
     Geometry_SetViewEffect(view->monochrome);
     if (view != (GameplayCamera *)&g_gameSession.players->rendering) {
-        Textload_SetTextureEffect(view->monochrome);
+        Textload_SetTextureEffect((unsigned int)view->monochrome);
     }
     TextLoad_ResetTextureCache();
     flag = 0;
@@ -1520,13 +1517,13 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
     Fx_DrawBoundedParticleQuads(&g_actorParticleScene);
     PackArms_DrawLines();
     if (Cinema_IsSequenceInWindow() == 0) {
-        DrawVisibleEffects(&((Shared_World *)world)->system11778, view);
+        DrawVisibleEffects((char *)&((Shared_World *)(void *)world)->system11778, view);
     }
     Scene_DrawTransparentObjects(world, view);
     ContactShadow_Flush();
     Playerai_DrawPlayerModelsForView((void *)g_gameSession.menu, view);
-    Sky_DrawDepthSortedSceneEffects((char *)&((GameplayCamera *)view)->sceneEffects, view);
-    const GameplayCamera *particleCamera = (const GameplayCamera *)view;
+    Sky_DrawDepthSortedSceneEffects((char *)&((GameplayCamera *)(void *)view)->sceneEffects, view);
+    const GameplayCamera *particleCamera = (const GameplayCamera *)(void *)view;
     CameraWeaponProjection *particleWeaponProj =
         (Cinema_IsSequenceInWindow() == 0 && IsModeThirteen() != 0)
             ? Camera_GetWeaponProjection(particleCamera) : 0;
@@ -1538,12 +1535,12 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
     }
     Scene_DrawWorldParticlesPass(world, view, worldPass);
     Fx_DrawLinkedGeometry(&g_actorParticleScene, view);
-    Gsky_DrawObjectFlares((GameplayCamera *)view);
+    Gsky_DrawObjectFlares((GameplayCamera *)(void *)view);
     if (Cinema_IsSequenceInWindow() == 0 && IsModeThirteen() != 0) {
-        const GameplayCamera *camera = (const GameplayCamera *)view;
+        const GameplayCamera *camera = (const GameplayCamera *)(void *)view;
         CameraWeaponProjection *weaponProjection = Camera_GetWeaponProjection(camera);
         static _Alignas(u32) char weaponRecord[64]; /* a fixed matrix, written as words */
-        const int player = camera_owner_port(find_owner((GameplayCamera *)view));
+        const int player = camera_owner_port(find_owner((GameplayCamera *)(void *)view));
         bool weaponActive = false;
         if (weaponProjection != 0 && weaponProjection->camera == camera) {
             GraphU64_PackFixedMatrix(weaponProjection->matrix, weaponRecord);

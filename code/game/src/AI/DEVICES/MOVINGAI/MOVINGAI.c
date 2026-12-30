@@ -113,6 +113,8 @@ int MovingAI_IsActorStateActive(void *actor) {
 void MovingAI_SetActorStateActive(struct LevelActor *actor,
                                   struct Dest *unusedBehavior,
                                   struct Trigger *unusedTriggerRecord) {
+    (void)unusedBehavior;
+    (void)unusedTriggerRecord;
     Rumble_SetActorStateBit(&g_world, actor, 1);
 }
 
@@ -135,6 +137,8 @@ void MovingAI_EnableTriggerActor(Trigger *trigger) {
 void MovingAI_ClearActorStateActive(struct LevelActor *actor,
                                     struct Dest *unusedBehavior,
                                     struct Trigger *unusedTriggerRecord) {
+    (void)unusedBehavior;
+    (void)unusedTriggerRecord;
     Rumble_SetActorStateBit(&g_world, actor, 0);
 }
 
@@ -179,6 +183,7 @@ void MovingAI_SpawnConfiguredSceneEffect(LevelActor *actor, Dest *spawnState, Tr
 
 void MovingAI_SpawnSceneEffectAtPosition(void *actor, Dest *spawnState, Triple effectPosition,
                    s32 unused5, s32 effectKind) {
+    (void)unused5;
     s32 result;
 
     result = Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, (LevelActor *)actor, (LevelActor *)actor,
@@ -250,6 +255,7 @@ void MovingAI_InvokeOwnerCallback(struct LevelActor *callbackContext, Dest *call
 }
 
 int MovingAI_GetDeviceHealth(struct LevelActor *unused0, Dest *deviceState) {
+    (void)unused0;
     return deviceState->actionTimer;
 }
 

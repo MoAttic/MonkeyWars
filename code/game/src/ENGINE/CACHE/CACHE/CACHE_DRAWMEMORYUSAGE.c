@@ -1,3 +1,4 @@
+#include "ENGINE/CACHE/CACHE/CACHE_DRAWMEMORYUSAGE.H"
 extern void *g_resourceAllocationCandidate;
 #include <stddef.h>
 #include <stdint.h>
@@ -30,14 +31,14 @@ extern void HashTable_SetResourceByKey(s32, ResourceLoadRequest *);
 static inline void find(s32 key, ResourceLoadRequest **out) {
     CacheHashEntry *node = ((CacheHashEntry *)(g_resourceHashBuckets)) + ((((u32)key << 5U) ^ ((u32)key >> 1U) ^ ((u32)key >> 9U) ^ ((u32)key >> 17U)) & g_resourceHashEvenIndexMask);
 
-    if (node->key == key) {
+    if (node->key == (u32)key) {
         *out = ((ResourceLoadRequest *)(node->value));
 #line 41
         return;
     }
     *out = 0;
     while (node != 0) {
-        if (node->key == key) {
+        if (node->key == (u32)key) {
             *out = ((ResourceLoadRequest *)(node->value));
 #line 47
             return;
@@ -64,6 +65,7 @@ static inline void release(void *node) {
 }
 
 ResourceLoadRequest *Cache_FinalizeResourceLoad(s32 unused, ResourceLoadRequest *request, s32 dropReference) {
+    (void)unused;
     ResourceLoadRequest *existing;
     CachedResource *node;
 
@@ -152,6 +154,7 @@ static s32 bar_row(s32 bottom, s32 height, int64_t offset, u32 total) {
  * first pass and locked ones in the second; an entry that is not locked or loading and was unused for 5+ frames
  * also gets a white inset band. Runs under the resource lock. */
 void Cache_DrawMemoryUsage(s32 unused, s32 left, s32 top, s32 right, s32 bottom) {
+    (void)unused;
     HeapArenaBlock *span;
     CacheEvictionNode *node;
     u32 total;

@@ -397,7 +397,7 @@ static void draw_loadout_items(void) {
                           ITEM_SEAT_ANGLE * (f32)i, picture, (float)target_w, (float)target_h);
                 continue;
             }
-            Menu_DrawModelIn((MenuModelItem *)g_equipmentAndResultsScreen->badges[player], picture, (float)target_w,
+            Menu_DrawModelIn((MenuModelItem *)(void *)g_equipmentAndResultsScreen->badges[player], picture, (float)target_w,
                           (float)target_h, 0, true);
         }
     }
@@ -599,7 +599,7 @@ void Menu_CloseArenaView(void) {
  */
 static BayFighter stand_fighter(ModelPreview *model, bool *loaded, const Shared_PlayerSettingsRecord *record, PreviewBaySeat bay) {
     if (!*loaded) {
-        *loaded = Menu_LoadLoadoutPreview(model, record->character, bay) == MOTECH_OK;
+        *loaded = Menu_LoadLoadoutPreview(model, record->character, (s32)bay) == MOTECH_OK;
     }
     const int number = Fighter_Number(record);
     if (!*loaded)

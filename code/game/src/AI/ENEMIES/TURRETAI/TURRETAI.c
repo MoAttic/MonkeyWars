@@ -34,7 +34,7 @@ static inline void alignment_from_rider(f32 *matrix, Dest *rider) {
     aim.y = rider->tilt.y;
     aim.z = rider->tilt.z;
     q = CVector3_GetDirectionRotation2(&aim);
-    MatrixFromQuaternion(&q, matrix);
+    MatrixFromQuaternion(&q.x, matrix);
 }
 
 CQuatern CVector3_GetDirectionRotation2(CVector3 *dir) {
@@ -45,7 +45,7 @@ CQuatern CVector3_GetDirectionRotation2(CVector3 *dir) {
     f32 turn;
 
     up = k_turretUpDirection;
-    Graphu64_NormalizeVec3(dir);
+    Graphu64_NormalizeVec3(&dir->x);
     /* A direction that is no number would index past the arc cosine table, so it turns nothing. */
     if (!isfinite(dir->x) || !isfinite(dir->y) || !isfinite(dir->z) || dir->y > k_turretVerticalAimUpperLimit) {
         q.x = q.y = q.z = 0.0f;
@@ -59,7 +59,7 @@ CQuatern CVector3_GetDirectionRotation2(CVector3 *dir) {
     } else {
         turn = Graphu64_ArcCos(dir->x * up.x + dir->y * up.y + dir->z * up.z);
         Graphu64_CrossVectors(&axis, &up, dir);
-        Graphu64_NormalizeVec3(&axis);
+        Graphu64_NormalizeVec3(&axis.x);
         angle = turn * k_turretTurnAngleScale;
         g_turretAimSine = sinf(angle);
         q.x = axis.x * g_turretAimSine;
@@ -100,12 +100,12 @@ void Turret_CalcOrientMtx(LevelActor *owner, Dest *rider) {
     rotation.y = g_turretAimSine;
     rotation.w = cosf(rider->height9C * k_turretHeadingCosineScale);
     MultiplyQuaternions(&combined, &rotation, &owner->rotation);
-    MatrixFromQuaternion(&combined, model);
+    MatrixFromQuaternion(&combined.x, model);
     ScaleMatrixLocal(model, owner->scale.x, owner->scale.y, owner->scale.z);
     Graphu64_LimitVectorLength(&owner->position0.x, 20000.0f);
     TranslateMatrix((char *)model, owner->position0.x, owner->position0.y, owner->position0.z);
     Graphu64_MultiplyAffineMatrices(owner->transform, alignment, model);
-    SwapMatrixUpForward(&owner->transform);
+    SwapMatrixUpForward((struct Mtx *)(void *)&owner->transform);
 }
 
 /* 800C6B18.CPP */

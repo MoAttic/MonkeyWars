@@ -10,6 +10,7 @@
 #include "COMMON/SELF.H"
 #include "AI/NAV/PORTAL_INITSEARCHNODE.H"
 #include "COMMON/POOLED_FLOATS.H"
+#include "AI/NAV/PORTAL/PORTAL_ISNODEMOVEMENTBLOCKED.H"
 
 extern CNavData g_navigationGraph;
 #line 15
@@ -50,7 +51,7 @@ extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, Collis
 /** Return an indexed record from the table referenced by the input. */
 void *Portal_GetGraphPoint(void *table, int index) {
     char *base = ((char *)(*(void **)table));
-    int stride = *(int *)base;
+    int stride = *(int *)(void *)base;
     return base + (index * stride + 8);
 }
 
@@ -100,7 +101,7 @@ void Portal_InitSearchNode(void *searchNode, s32 nodeKey)
   base = ((s32 *)(g_navigationGraph.points));
 #line 105
   nodeStorage = (char *)base + ((nodeKey * (*base)) + 8);
-  entry = (NavigationPoint *)nodeStorage;
+  entry = (NavigationPoint *)(void *)nodeStorage;
   flags = navigation_point_flags(entry);
   if (((u32)flags & 2U) != 0U)
   {
@@ -206,7 +207,7 @@ s32 Portal_IsNodeMovementBlocked(s32 **nodeStorage, ActorInstanceHeader *instanc
     position = *(CVector3 *)entry;
     position.y += g_portalNodeWaitAndHeightOffset[1];
 
-    if ((((LevelActor *)instance)->kind == 1) && ((u32)((LevelActor *)instance)->flags & 0x300000U) != 0U) {
+    if ((((LevelActor *)(void *)instance)->kind == 1) && ((u32)((LevelActor *)(void *)instance)->flags & 0x300000U) != 0U) {
         collision = *(CollisionQuery *)&g_portalAlternateCollisionQuery;
     } else {
         first_test = Insthdr_GetModelCollisionFlag1(instance);
@@ -230,7 +231,7 @@ s32 Portal_IsNodeMovementBlocked(s32 **nodeStorage, ActorInstanceHeader *instanc
 }
 
 void *Portal_FindSearchNode(char *object, s32 current) {
-    CNavData *graph = (CNavData *)object;
+    CNavData *graph = (CNavData *)(void *)object;
     NavigationSearchNode *record = ((NavigationSearchNode *)(graph->nodes));
 #line 254
     if (record != 0) {

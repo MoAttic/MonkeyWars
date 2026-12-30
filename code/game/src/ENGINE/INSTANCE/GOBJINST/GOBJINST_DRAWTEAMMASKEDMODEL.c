@@ -6,6 +6,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "ENGINE/INSTANCE/GOBJINST/GOBJINST_DRAWTEAMMASKEDMODEL.H"
 struct CacheResourceNode;
 extern void Cache_MarkResourceInUse(s32 heap, struct CacheResourceNode *resource);
 
@@ -25,6 +26,7 @@ extern struct Shared_Particle *Particle_GetLastSpawnedEffect(void *system);
 void Gobjinst_DrawTeamMaskedModel(LevelActor *actor,
                                   struct Dest *unusedShadowContext,
                                   struct ActorRenderSettings *settings) {
+    (void)unusedShadowContext;
     Lookup *params = (Lookup *)settings;
 
     /* A team of -1 or past the mask's bits selects no team. */

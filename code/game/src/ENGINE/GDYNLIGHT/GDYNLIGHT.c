@@ -10,6 +10,7 @@
 #include "SYSTEM/LIST.H"
 #include "include_asm.h"
 #include "PORT/GAME_FAIL.H"
+#include "ENGINE/GDYNLIGHT/GDYNLIGHT.H"
 
 extern void Graphu64_ScaleVector(void *, void *, f32);
 
@@ -60,7 +61,7 @@ void Gdynlight_AccumulateLightDirections(CDLight **lightList, CVector3 position,
                     delta.y = (f32)node->y - position.y;
                     delta.z = (f32)node->z - position.z;
                     falloffFraction = g_dynamicLightFalloffUnit - (distanceXYZ / lightRadius);
-                    Graphu64_NormalizeVec3(&delta);
+                    Graphu64_NormalizeVec3(&delta.x);
                     directionWeight = falloffFraction * g_dynamicLightDirectionScale;
                     Graphu64_ScaleVector(&delta, &delta, directionWeight);
                     Graphu64_AddVec3(left, left, &delta);
@@ -109,6 +110,7 @@ void *Gdynlight_GetFirstLight(void *intrusiveList) {
 }
 
 void *Gdynlight_GetNextLight(void *unused0, void *rangeNode) {
+    (void)unused0;
     CDLight *node = rangeNode;
     return node->m_pNext;
 }

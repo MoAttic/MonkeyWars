@@ -11,6 +11,8 @@
 #include "RENDER/UPDATEFADETRANSITION.H"
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/FIXED_STEP.H"
+#include "PORT/GAME_LOOP.H"
+#include "PORT/RUNNER_MATCH.H"
 
 extern void DrawColorRectangle(void *unused, s8 *color, s32 left, s32 top,
                           s32 right, s32 bottom);
@@ -105,7 +107,7 @@ int Runner_BotsSeated(void) {
  * Writes the build version text shown on the debug overlay.
  */
 void Game_FormatVersion(void) {
-    (void)snprintf(g_buildVersionTextBuffer, sizeof(g_buildVersionTextBuffer), g_buildVersionFormat, g_buildDateTimeTextRev1, g_buildVersionSuffix);
+    (void)snprintf(g_buildVersionTextBuffer, sizeof(g_buildVersionTextBuffer), "%s %s", g_buildDateTimeTextRev1, g_buildVersionSuffix);
 }
 
 /** Reset three large-offset fields and mark the record active. */

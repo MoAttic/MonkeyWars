@@ -10,6 +10,7 @@
 #include "AI/NAV/NAV_SETPICKUPGOALWEIGHTS.H"
 #include "AI/NAV/STALL.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
+#include "AI/NAV/PICKUPGOAL/PICKUPGOAL.H"
 
 /* 8020EAE0.CPP */
 /* Commits a pending selection to the controller g_navigationGraph: returns at once when nothing is
@@ -95,7 +96,7 @@ extern s32 Portal_FindNearestPointIndex(s32 *, void *);
 extern void *Portal_FindSearchNode(void *, s32);
 /* Finds the nav node of obj and stores weight as its goal weight (+0x18). */
 #define navigationNodeOf(graph, obj, out) do { (out) = Portal_FindSearchNode((graph), Portal_FindNearestPointIndex((graph), (obj))); } while (0)
-#define navigationSetGoalWeight(graph, obj, weight) do { u8 *node_; navigationNodeOf(graph, obj, node_); ((NavigationSearchNode *)node_)->extra = (weight); } while (0)
+#define navigationSetGoalWeight(graph, obj, weight) do { u8 *node_; navigationNodeOf(graph, obj, node_); ((NavigationSearchNode *)(void *)node_)->extra = (weight); } while (0)
 void Nav_SetPickupGoalWeights(void *arg) {
     s32 *ctrl = (void *)&g_navigationGraph;
     u8 *node;
@@ -106,20 +107,21 @@ void Nav_SetPickupGoalWeights(void *arg) {
         return;
     }
     for (i = 0; i < 3; i++) {
-        for (node = effects->lists[i].head; node != 0; node = ((u8 *)(((Shared_Particle *)node)->next))) {
+        for (node = effects->lists[i].head; node != 0; node = ((u8 *)(((Shared_Particle *)(void *)node)->next))) {
 #line 98
-            switch (((Shared_Particle *)node)->inst.type) {
+            switch (((Shared_Particle *)(void *)node)->inst.type) {
             case 1054:
-                link = ((u8 *)(((Shared_Particle *)node)->owner));
+                link = ((u8 *)(((Shared_Particle *)(void *)node)->owner));
 #line 101
-                if (link == 0 || *link != 1 || !((u32)((LevelActor *)link)->flags & 0x300000U) || link == ((u8 *)(*(void **)arg))) {
+                if (link == 0 || *link != 1 || !((u32)((LevelActor *)(void *)link)->flags & 0x300000U) || link == ((u8 *)(*(void **)arg))) {
                     break;
                 }
+                [[fallthrough]];
             case 1026:
             case 1028:
             case 1035:
             case 1039:
-                navigationSetGoalWeight(ctrl, &((Shared_Particle *)node)->inst.pos, 51200.0f);
+                navigationSetGoalWeight(ctrl, &((Shared_Particle *)(void *)node)->inst.pos, 51200.0f);
                 break;
             default:
                 break;

@@ -14,6 +14,7 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "PORT/FIGHTER_SOUND.H"
 #include "PORT/PACK_ARMS.H"
+#include "AI/NAV/PORTAL/PORTAL_UPDATEALTERNATINGACTIONBURSTS.H"
 
 AiConfig g_actorBehaviorActionConfigs[22];
 
@@ -218,7 +219,7 @@ void Portal_UpdateCountedEffectAction(AiController *controller, AiConfig *config
         return;
     }
     if (controller->actionDelay == 0) {
-        count = Particle_CountOwnerListOneEffects(&g_world.batchSlotPool, controller->player);
+        count = Particle_CountOwnerListOneEffects((char *)&g_world.batchSlotPool, controller->player);
         if (count == 3) {
             controller->actionDuration = count;
         }

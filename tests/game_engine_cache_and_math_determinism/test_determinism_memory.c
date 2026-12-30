@@ -21,7 +21,7 @@ extern void HashTable_SetResourceByKey(u32 key, struct ResourceLoadRequest *valu
 extern void Cache_InitializeResourceCache(s32 unused, s32 count);
 extern void Cache_RunCompactionPasses(s32 unused);
 extern struct CacheResourceBlockView *Cache_AllocateResource(s32 unused, s32 bytes, u32 flags,
-                                                             void *context);
+                                                             const void *context);
 extern void Cache_UnlockResource(void *unused, CacheResourceNode *resource);
 extern void Cache_TouchResource(void *unused, void *resource);
 

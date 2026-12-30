@@ -31,4 +31,9 @@ _Static_assert(sizeof(struct AttachmentTable) == 112, "attachment table record")
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */
+
+#include "COMMON/OBJRECAT4V7.H"
+#include "COMMON/LEVEL_ACTOR.H"
+struct MatrixF;
+void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s32 attachmentsRemaining, struct MatrixF *attachmentMatrices, LevelActor *actor, AttachmentTable *attachmentNodes);
 #endif

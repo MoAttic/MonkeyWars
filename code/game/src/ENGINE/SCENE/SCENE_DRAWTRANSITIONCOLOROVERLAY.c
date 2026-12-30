@@ -19,6 +19,8 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/GAME_SESSION.H"
 #include "renderer/r_plugin.h"
+#include "COMMON/SCENE_CALLS.H"
+#include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
 
 /* SCENE_12.CPP */
 /* Draws each selected entry in the object range with shared position and scale. */
@@ -82,7 +84,7 @@ void CScene_StartEventClips(Shared_World *scene,void *resource,s32 group,CVector
  firstValue=scaleFirst;secondValue=scaleSecond;
 #line 103
  data=clipGroups->data;count=clipGroups->count;
- if(Defs_FindSortedGroupRange(data,count,group,&groupFirstIndex,&groupLastIndex)) {
+ if(Defs_FindSortedGroupRange(data,count,(u32)group,&groupFirstIndex,&groupLastIndex)) {
   for(i=groupFirstIndex;i<=groupLastIndex;i++) {
    clipRecords=((StridedTable *)(scene->rumbleLabels));
    /* A group that names a clip outside the table starts no such clip. */
@@ -189,6 +191,6 @@ void Scene_DrawTransitionColorOverlay(Shared_World *world) {
 
 /* SCENE_13.CPP */
 char *Scene_GetPlatformRoute(void *world, s32 index) {
-    return GetPackSection(GetPackSection((((void *)(((Shared_World *) ((s8 *) world))->routeCount))), index), 0);
+    return GetPackSection(GetPackSection((((void *)(((Shared_World *) (void *)((s8 *) world))->routeCount))), index), 0);
 #line 213
 }

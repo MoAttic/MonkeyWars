@@ -2,6 +2,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/VIEWFLAGS.H"
 #include "TYPES.H"
+#include "CAMERA/GSKY/GSKY_CONTAINSVISIBLEPOINT.H"
 
 extern s32 Visdata_ContainsPoint(f32 (*planes)[4], f32 *point);
 

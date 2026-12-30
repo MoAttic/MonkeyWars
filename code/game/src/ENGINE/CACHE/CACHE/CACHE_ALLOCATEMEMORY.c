@@ -9,6 +9,7 @@
 #include "SCENE/CACHE_INITIALIZERESOURCECACHE.H"
 #include "SCENE/CACHE_ALLOCATEMEMORY.H"
 #include "TYPES.H"
+#include "COMMON/SELECTIONSCREENSTATE.H"
 
 
 extern struct CacheResourceBlockView *Cache_AllocateResourceNodeStorage(s32, s32, u32);
@@ -41,7 +42,7 @@ void *Cache_AllocateMemory(s32 size) {
     if (current != 0) {
         payload = current->data;
         result = ((void *)((payload + 16)));
-        ((*((void **)(payload))) = (current));
+        ((*((void **)(void *)(payload))) = (current));
 #line 108
         return result;
     }

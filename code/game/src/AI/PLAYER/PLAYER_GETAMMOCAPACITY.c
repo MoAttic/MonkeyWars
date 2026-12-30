@@ -37,6 +37,7 @@
 #include "COMMON/GAME_SYSTEM_CALLS.H"
 #include "COMMON/PLAYER_CALLS.H"
 #include "COMMON/SCENE_CALLS.H"
+#include "AI/PLAYER/PLAYER_GETAMMOCAPACITY.H"
 
 
 
@@ -125,7 +126,7 @@ s32 Player_GetPlayerIndex(void *world, void *playerAddress)
 }
 
 void *Playerai_FindPlayerByController(char *object, void *controllerAddress) {
-    SharedPlayer *record = (SharedPlayer *)(((CPlayerPool *)object)->m_ActiveList.head);
+    SharedPlayer *record = (SharedPlayer *)(((CPlayerPool *)(void *)object)->m_ActiveList.head);
     if (record != 0) {
         do {
             if (((void *)(record->controller)) == controllerAddress) {
@@ -160,7 +161,7 @@ int Playerai_BeginRoundEnd(char *forcePlayerList) {
         return 0;
     }
     count = 0;
-    for (p = (SharedPlayer *)(((CPlayerPool *)forcePlayerList)->m_ActiveList.head); p != 0; p = ((SharedPlayer *)(p->next))) {
+    for (p = (SharedPlayer *)(((CPlayerPool *)(void *)forcePlayerList)->m_ActiveList.head); p != 0; p = ((SharedPlayer *)(p->next))) {
         if (((Shared_PlayerSettingsRecord *)(p->record))->roundEnded == 1) {
             count++;
         }
@@ -172,7 +173,7 @@ int Playerai_BeginRoundEnd(char *forcePlayerList) {
     s->state = 1;
     s->elapsed = 0;
     /* The results open in this frame, so the gauges have no frames left to walk. */
-    Nav_SettleBossGauges((const CPlayerPool *)forcePlayerList);
+    Nav_SettleBossGauges((const CPlayerPool *)(void *)forcePlayerList);
     return 1;
 }
 
@@ -216,7 +217,7 @@ void Playerai_EndRound(void *roundContext) {
 
 /** Find the first linked record whose nested flags include either type marker. */
 void *Playerai_FindPlayerWithMarker(char *object) {
-    SharedPlayer *record = ((void *)(((CPlayerPool *)object)->m_ActiveList.head));
+    SharedPlayer *record = ((void *)(((CPlayerPool *)(void *)object)->m_ActiveList.head));
     while (record != 0) {
         Shared_PlayerSettingsRecord *nested = ((Shared_PlayerSettingsRecord *)(record->record));
         if (G_IsHunted(nested) ||
@@ -240,7 +241,7 @@ void Playerai_ResetPlayerControllers(CPlayerPool *object) {
 }
 
 void Playerai_SetAllPlayerShields(char *object, f32 shield) {
-    SharedPlayer *record = (SharedPlayer *)(((CPlayerPool *)object)->m_ActiveList.head);
+    SharedPlayer *record = (SharedPlayer *)(((CPlayerPool *)(void *)object)->m_ActiveList.head);
     if (record != 0) {
         do {
             record->shield = shield;
@@ -407,21 +408,21 @@ s32 Player_GetMaxHealth(void *player) {
     s32 value;
     s8 type;
 
-    if (g_gameSettings.counters.enabled != 0 && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)o)->record)))->controlMode != 0) {
-        type = (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)o)->record)))->character;
+    if (g_gameSettings.counters.enabled != 0 && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(void *)o)->record)))->controlMode != 0) {
+        type = (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(void *)o)->record)))->character;
         if (type == 11 || type == 12) {
             value = 0x19000;
         } else if (type == 14 || type == 13) {
             value = 76800;
         } else {
-            value = (((ActorHealthDefinition *)(((LevelActor *)o)->definition)))->health * 256;
+            value = (((ActorHealthDefinition *)(((LevelActor *)(void *)o)->definition)))->health * 256;
         }
     } else {
-        value = (((ActorHealthDefinition *)(((LevelActor *)o)->definition)))->health * 256;
+        value = (((ActorHealthDefinition *)(((LevelActor *)(void *)o)->definition)))->health * 256;
     }
-    value += value * ((SharedPlayer *)o)->record->stamina;
-    if (g_gameSettings.controllerMode == 1 && Player_IsHumanSeat((SharedPlayer *)o)) {
-        value += g_localPlayerProfiles[((SharedPlayer *)o)->playerIndex].progress;
+    value += value * ((SharedPlayer *)(void *)o)->record->stamina;
+    if (g_gameSettings.controllerMode == 1 && Player_IsHumanSeat((SharedPlayer *)(void *)o)) {
+        value += g_localPlayerProfiles[((SharedPlayer *)(void *)o)->playerIndex].progress;
     }
     return value;
 }
@@ -451,6 +452,7 @@ int Player_GetAmmoCapacity(SharedPlayer *player, int slot) {
 
 /** Report whether the signed word at byte offset 0x5E4 is below 0x6400. */
 int Playerai_IsHealthBelowThreshold(struct SharedPlayer *object, s32 unused1) {
+    (void)unused1;
     return object->health < 25600;
 }
 

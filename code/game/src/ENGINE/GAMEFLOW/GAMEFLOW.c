@@ -173,7 +173,7 @@ void TransposeRecords(void *sourceBlock, void *destinationBlock, s32 copyBack)
   u8 *destinationByte;
   first_column = 0;
   memcpy(destinationBlock, sourceBlock, 8);
-  destinationByte = destinationBlock + 8;
+  destinationByte = (u8 *)destinationBlock + 8;
   columnCount = ((struct IntPair *) sourceBlock)->second;
   rowCount = ((struct IntPair *) sourceBlock)->first;
   columnIndex = first_column;
@@ -203,7 +203,7 @@ void TransposeRecords(void *sourceBlock, void *destinationBlock, s32 copyBack)
   }
   if (copyBack != 0)
   {
-    memcpy(sourceBlock, destinationBlock, (columnCount * rowCount) + 8);
+    memcpy(sourceBlock, destinationBlock, (size_t)((columnCount * rowCount) + 8));
   }
 }
 
@@ -312,7 +312,7 @@ SceneEffect *SpawnModelEffect(EffectSlotPool *pool, s32 *referenceCounter, s32 m
   center.x = effect->position.x;
   center.y = effect->position.y + (Gobjinst_GetActorHeight(effect) * 0.5f);
   center.z = effect->position.z;
-  Scene_SampleWorldLighting(&g_world, &center, (Shared_ParticleLighting *)&((StaticObject *)effect)->lights);
+  Scene_SampleWorldLighting(&g_world, &center, (Shared_ParticleLighting *)(void *)&((StaticObject *)effect)->lights);
   return effect;
 }
 

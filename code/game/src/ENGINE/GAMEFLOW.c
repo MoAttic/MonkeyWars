@@ -100,7 +100,7 @@ static double s_clockOrigin;
  * Sets up the frame ring: the three frames, their surfaces and the session counters.
  * @param state Render state of the session.
  */
-void InitFrameRing(GameSession *state) {
+static void InitFrameRing(GameSession *state) {
     u32 i, count, previous, next;
     CGameStatus *counters;
     Frame *view;
@@ -113,7 +113,7 @@ void InitFrameRing(GameSession *state) {
     }
     if (g_systemBootMarkerComparison) {
         Control_ResetActorSnapshot();
-        Items_ResetGameOptions(&g_gameSettings);
+        Items_ResetGameOptions((struct COptions *)&g_gameSettings);
     }
     i = 0;
     CCinema_ResetSequenceContext();

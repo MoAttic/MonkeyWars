@@ -5,6 +5,7 @@
 __attribute__((warn_unused_result)) int gate_result(void);
 void gate_use(long long value);
 void gate_use_pointer(const void *value);
+void gate(int *typed, void *untyped, short narrow, int count);
 
 void gate(int *typed, void *untyped, short narrow, int count) {
 #if GATE_CASE == 0

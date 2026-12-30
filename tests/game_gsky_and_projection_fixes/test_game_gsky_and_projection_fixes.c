@@ -122,7 +122,7 @@ f32 Region_GetPolygonHeight(void *node, f32 x, f32 z) {
     (void)z;
     return s_polygonHeight;
 }
-void *Cache_AllocateResource(int cache, int bytes, int flags, void *label) {
+void *Cache_AllocateResource(int cache, int bytes, int flags, const void *label) {
     (void)cache;
     (void)bytes;
     (void)flags;

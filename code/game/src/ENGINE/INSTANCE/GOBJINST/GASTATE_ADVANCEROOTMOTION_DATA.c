@@ -25,6 +25,8 @@
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "AI/ENEMIES/TURRETAI.H"
 #include "include_asm.h"
+#include "COMMON/ACTOR_CALLS.H"
+#include "GOBJINST/GASTATE_ADVANCEROOTMOTION_DATA.H"
 
 /* GOBJINST_4.CPP */
 extern void Gastate_SwitchRequestedAnimation(void *, uintptr_t, s32, s32, s32 *, void *);
@@ -127,7 +129,7 @@ void Gobjinst_AdvanceActorRootMotion(void *actor, f32 frameStep) {
             return;
     }
 
-    resource = Cache_RequestResource(0, ((LevelActor *)actor)->resourceKey, ((LevelActor *)actor)->resourceKey,
+    resource = Cache_RequestResource(0, (u32)((LevelActor *)actor)->resourceKey, (u32)((LevelActor *)actor)->resourceKey,
         ((((LevelActor *)actor)->stateE6 * 4) + 15) & ~7, 4, 0, 0,
         &g_actorRotationBlendAndResourceTuning + 4, 0);
     if (resource == 0)
@@ -149,7 +151,7 @@ void Gobjinst_AdvanceActorRootMotion(void *actor, f32 frameStep) {
                 ((LevelActor *)actor)->flags |= 0x400;
                 count = ((AnimationBlendEntry *)entry)->frames;
                 ((LevelActor *)actor)->blendTime = 0.0f;
-                ((LevelActor *)actor)->blendFrames = count;
+                ((LevelActor *)actor)->blendFrames = (s16)count;
                 ((LevelActor *)actor)->state138 = ((AnimationBlendEntry *)entry)->start;
                 ((LevelActor *)actor)->state139 = ((AnimationBlendEntry *)entry)->end;
             } else {
@@ -197,7 +199,7 @@ void Gobjinst_AdvanceActorRootMotion(void *actor, f32 frameStep) {
             Graphu64_WrapPeriodicValue(&((LevelActor *)(actor))->yaw);
         }
     }
-    Cache_UnlockResource(0, resource);
+    Cache_UnlockResource(0, (struct CacheResourceNode *)resource);
 }
 
 void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f32 to) {
@@ -212,10 +214,10 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
     void **resource;
     struct ActorAnimationEventTable *table;
 
-    if (!(((LevelActor *) obj)->flags & 0x4000000) && anim != &((LevelActor *)obj)->currentTrack.time) {
+    if (!(((LevelActor *) (void *)obj)->flags & 0x4000000) && anim != &((LevelActor *)(void *)obj)->currentTrack.time) {
         return;
     }
-    switch (((LevelActor *) obj)->type) {
+    switch (((LevelActor *) (void *)obj)->type) {
     case 1102:
     case 1105:
     case 1107:
@@ -236,11 +238,11 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
                 local.x = events[i].local.x;
                 local.y = events[i].local.z;
                 local.z = events[i].local.y;
-                Graphu64_TransformPoint(&((LevelActor *)obj)->transform, &local, &pos);
+                Graphu64_TransformPoint(&((LevelActor *)(void *)obj)->transform, &local, &pos);
             } else {
                 if (checkMask && (g_animationEventEffectDescriptors[events[i].effect].offset & 4)) {
                     if (resource == 0) {
-                        resource = Gobjinst_RequestAnimatedModelVariant(obj, ((LevelActor *) obj)->team);
+                        resource = Gobjinst_RequestAnimatedModelVariant(obj, ((LevelActor *) (void *)obj)->team);
                         if (resource != 0) {
                             table = Geometry_ModelHitboxes(Geometry_ModelBlockKey(*resource));
                         }
@@ -248,19 +250,19 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
                     }
                     /* A model with no hit boxes has no bone mask to test, so its events all fire. */
                     if (table != 0) {
-                        fire = ((struct AnimationEventMaskView *) (((char *) table) + ((events[i].bone * table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & ((LevelActor *) obj)->behavior.handle;
+                        fire = ((struct AnimationEventMaskView *) (void *)(((char *) table) + ((events[i].bone * table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & ((LevelActor *) (void *)obj)->behavior.handle;
                     }
                 }
                 if (fire == 0) {
                     continue;
                 }
-                if (((uintptr_t)(((LevelActor *) obj)->alternateAnimationMatrices))!= 0) {
+                if (((uintptr_t)(((LevelActor *) (void *)obj)->alternateAnimationMatrices))!= 0) {
 #line 249
-                    Graphu64_ConvertMatrixToFloat(matrix, ((char *)(((LevelActor *) obj)->alternateAnimationMatrices))+ (events[i].bone << 6));
+                    Graphu64_ConvertMatrixToFloat(matrix, ((char *)(((LevelActor *) (void *)obj)->alternateAnimationMatrices))+ (events[i].bone << 6));
 #line 250
                     Graphu64_TransformPoint(matrix, &events[i].local, &pos);
                 } else {
-                    pos = ((LevelActor *) obj)->position0;
+                    pos = ((LevelActor *) (void *)obj)->position0;
                 }
             }
             if (fire != 0) {
@@ -270,7 +272,7 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
         }
     }
     if (resource != 0) {
-        Cache_UnlockResource(0, resource);
+        Cache_UnlockResource(0, (struct CacheResourceNode *)resource);
     }
 }
 
@@ -286,10 +288,10 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
     f32 angle;
     f32 sine;
 
-    if (((LevelActor *)actor)->flags & 0x300000) {
-        player = ((char *)(((LevelActor *)actor)->behavior.animation));
+    if (((LevelActor *)(void *)actor)->flags & 0x300000) {
+        player = ((char *)(((LevelActor *)(void *)actor)->behavior.animation));
 #line 280
-        weapon = ((char *)(((SharedPlayer *)player)->view));
+        weapon = ((char *)(((SharedPlayer *)(void *)player)->view));
 #line 281
         if (weapon != 0) {
             angle = 1.5707964f;
@@ -298,7 +300,7 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
             yaw.y = g_turretAimSine;
             yaw.z = 0.0f;
             yaw.w = cosf(angle);
-            MultiplyQuaternions(&result, &yaw, &((GameplayCamera *)weapon)->orientation);
+            MultiplyQuaternions(&result, &yaw, &((GameplayCamera *)(void *)weapon)->orientation);
         } else {
             angle = 1.5707964f;
             Player_BuildPlayerOrientation(player, &own);
@@ -309,20 +311,20 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
             yaw.w = cosf(angle);
             MultiplyQuaternions(&result, &yaw, &own);
         }
-    } else if (((struct ActorDefinitionFlagsView *)(((LevelActor *)actor)->definition))->kind == 4) {
+    } else if (((struct ActorDefinitionFlagsView *)(((LevelActor *)(void *)actor)->definition))->kind == 4) {
 #line 300
-        sine = sinf(((LevelActor *)actor)->behavior.pitch * 0.5f);
+        sine = sinf(((LevelActor *)(void *)actor)->behavior.pitch * 0.5f);
         pitch.x = sine;
         pitch.y = 0.0f;
         pitch.z = 0.0f;
-        angle = ((LevelActor *)actor)->behavior.pitch * 0.5f;
+        angle = ((LevelActor *)(void *)actor)->behavior.pitch * 0.5f;
         g_turretAimSine = sine;
         pitch.w = cosf(angle);
-        sine = sinf((((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f);
+        sine = sinf((((LevelActor *)(void *)actor)->yaw + 3.1415927f) * 0.5f);
         yaw.x = 0.0f;
         yaw.y = sine;
         yaw.z = 0.0f;
-        angle = (((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f;
+        angle = (((LevelActor *)(void *)actor)->yaw + 3.1415927f) * 0.5f;
         g_turretAimSine = sine;
         yaw.w = cosf(angle);
         MultiplyQuaternions(&both, &pitch, &yaw);
@@ -330,18 +332,18 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
         base.y = 0.0f;
         base.z = 0.0f;
         base.w = 0.0f;
-        Turret_BuildPlaneRot(&base, actor, &((LevelActor *)actor)->behavior);
+        Turret_BuildPlaneRot(&base, actor, &((LevelActor *)(void *)actor)->behavior);
 #line 316
         MultiplyQuaternions(&result, &both, &base);
     } else {
-        sine = sinf((((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f);
+        sine = sinf((((LevelActor *)(void *)actor)->yaw + 3.1415927f) * 0.5f);
         yaw.x = 0.0f;
         yaw.y = sine;
         yaw.z = 0.0f;
-        angle = (((LevelActor *)actor)->yaw + 3.1415927f) * 0.5f;
+        angle = (((LevelActor *)(void *)actor)->yaw + 3.1415927f) * 0.5f;
         g_turretAimSine = sine;
         yaw.w = cosf(angle);
-        MultiplyQuaternions(&result, &yaw, &((LevelActor *)actor)->rotation);
+        MultiplyQuaternions(&result, &yaw, &((LevelActor *)(void *)actor)->rotation);
     }
     return result;
 }
@@ -376,7 +378,7 @@ CQuatern Gobjinst_BuildAssistedAimQuaternion(char *actor, CVector3 point, CQuate
         }
         return base;
     }
-    MatrixFromQuaternion(&base, matrix);
+    MatrixFromQuaternion(&base.x, matrix);
     Graphu64_TransformPoint(matrix, &local, &aim);
     i = 0;
     target = 0;
@@ -384,14 +386,14 @@ CQuatern Gobjinst_BuildAssistedAimQuaternion(char *actor, CVector3 point, CQuate
     count = g_world.registeredCount;
     for (; i < count; i++) {
         entity = ((char *)(g_world.registered[i]));
-        if (entity == actor || (((LevelActor *)(entity))->flags & 1) || ((LevelActor *)(entity))->behavior.health == 0) {
+        if (entity == actor || (((LevelActor *)(void *)(entity))->flags & 1) || ((LevelActor *)(void *)(entity))->behavior.health == 0) {
             continue;
         }
-        center = ((LevelActor *)(entity))->position0;
-        center.y += ((LevelActor *)(entity))->eyeHeight;
+        center = ((LevelActor *)(void *)(entity))->position0;
+        center.y += ((LevelActor *)(void *)(entity))->eyeHeight;
         center.y += Gobjinst_GetActorHeight(entity) * 0.5f;
         Graphu64_SubtractVectors(&dir, &center, &point);
-        Graphu64_NormalizeVec3(&dir);
+        Graphu64_NormalizeVec3(&dir.x);
         dot = aim.x * dir.x + aim.y * dir.y + aim.z * dir.z;
         if (bestDot < dot) {
             bestDot = dot;
@@ -401,7 +403,7 @@ CQuatern Gobjinst_BuildAssistedAimQuaternion(char *actor, CVector3 point, CQuate
     }
     if (target != 0) {
         Graphu64_CrossVectors(&axis, &aim, &best);
-        Graphu64_NormalizeVec3(&axis);
+        Graphu64_NormalizeVec3(&axis.x);
         angle = Graphu64_ArcCos(bestDot);
         angle *= sqrtf(sqrtf(1.0f - angle / (cone * 0.008726647f)));
         angle *= 0.5f;
@@ -440,41 +442,41 @@ void Gobjinst_ApplyImpactBoneTwist(char *actor, char *twistState, char *boneMatr
        if (modelResource != 0) {
         boneTable = Geometry_ModelHitboxes(Geometry_ModelBlockKey(*modelResource));
         if (boneTable == 0) {
-            Cache_UnlockResource(0, modelResource);
+            Cache_UnlockResource(0, (struct CacheResourceNode *)modelResource);
             return;
         }
 #line 423
         boneEntry = (char *)boneTable + ((hitBoneIndex * *boneTable) + 8);
         ancestorBoneIndex = hitBoneIndex;
-        if ((((ModelBoneRecord *)boneEntry)->flags & 3) == 3) {
-            Cache_UnlockResource(0, modelResource);
+        if ((((ModelBoneRecord *)(void *)boneEntry)->flags & 3) == 3) {
+            Cache_UnlockResource(0, (struct CacheResourceNode *)modelResource);
             return;
         }
         chainSlot = 0;
         do {
-            *(twistState + chainSlot + 0x14) = ancestorBoneIndex;
+            *(twistState + chainSlot + 0x14) = (char)ancestorBoneIndex;
             ancestorBoneIndex = boneEntry[100];
             chainSlot++;
             if (ancestorBoneIndex != -1) {
                 boneEntry = (char *)boneTable + ((ancestorBoneIndex * *boneTable) + 8);
             }
         } while (chainSlot < 4);
-        Cache_UnlockResource(0, modelResource);
+        Cache_UnlockResource(0, (struct CacheResourceNode *)modelResource);
         twistState[18] = 25;
-        boneOrigin.x = ((Matrix *)boneMatrix)->m[12];
-        boneOrigin.y = ((Matrix *)boneMatrix)->m[13];
-        boneOrigin.z = ((Matrix *)boneMatrix)->m[14];
+        boneOrigin.x = ((Matrix *)(void *)boneMatrix)->m[12];
+        boneOrigin.y = ((Matrix *)(void *)boneMatrix)->m[13];
+        boneOrigin.z = ((Matrix *)(void *)boneMatrix)->m[14];
         Graphu64_SubtractVectors(&impactPosition, &impactPosition, &boneOrigin);
         Graphu64_CrossVectors(&twistAxis, &impactPosition, &impactDirection);
-        Graphu64_NormalizeVec3(&twistAxis);
-        Graphu64_NormalizeVec3(&impactPosition);
-        Graphu64_NormalizeVec3(&impactDirection);
+        Graphu64_NormalizeVec3(&twistAxis.x);
+        Graphu64_NormalizeVec3(&impactPosition.x);
+        Graphu64_NormalizeVec3(&impactDirection.x);
         Graphu64_CrossVectors(&perpendicularDirection, &twistAxis, &impactPosition);
         Graphu64_ScaleVector(&twistAxis, &twistAxis,
                       (perpendicularDirection.x * impactDirection.x) + (perpendicularDirection.y * impactDirection.y) +
                           (perpendicularDirection.z * impactDirection.z));
-        Graphu64_NormalizeVec3(&twistAxis);
-        ((Dest *)twistState)->twistAxis = twistAxis;
+        Graphu64_NormalizeVec3(&twistAxis.x);
+        ((Dest *)(void *)twistState)->twistAxis = twistAxis;
        }
       }
     }
@@ -491,7 +493,7 @@ void Gobjinst_ApplyTimedMatrixWobble(void *actor, s32 flags, f32 *matrix) {
     s32 mode;
     const uintptr_t seed = (uintptr_t)actor;
 
-    t = g_gameLoopFrameCount;
+    t = (u32)g_gameLoopFrameCount;
     t += (flags & 0x38) * 50;
     t += (u32)(seed & 0xFFFF) / 113;
     if (!(flags & 4)) {
@@ -524,7 +526,7 @@ void Gobjinst_ApplyTimedMatrixWobble(void *actor, s32 flags, f32 *matrix) {
     } else {
         return;
     }
-    Graphu64_NormalizeVec3(&axis);
+    Graphu64_NormalizeVec3(&axis.x);
     origin.x = matrix[12];
     origin.y = matrix[13];
     origin.z = matrix[14];

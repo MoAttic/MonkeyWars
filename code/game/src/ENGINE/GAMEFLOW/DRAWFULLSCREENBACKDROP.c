@@ -13,6 +13,7 @@
 #include "RENDER/RECORD_OUTPUT_AND_TIMED_SESSION_VIEWS.H"
 #include "RENDER/VIEW_MATRICES.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
+#include "ENGINE/GAMEFLOW/DRAWFULLSCREENBACKDROP.H"
 
 extern void ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly, s32 lry, s32 interlaced);
 

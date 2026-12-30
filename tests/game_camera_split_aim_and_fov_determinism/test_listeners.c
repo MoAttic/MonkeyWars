@@ -86,7 +86,7 @@ void ClearDepthRect(void *, s32, s32, s32, s32, s32) {
 /* The cache heap: a block is a handle that points at zeroed memory. */
 static void *cache_blocks[CACHE_BLOCKS];
 
-struct CacheResourceBlockView *Cache_AllocateResource(s32, s32 bytes, u32, void *) {
+struct CacheResourceBlockView *Cache_AllocateResource(s32, s32 bytes, u32, const void *) {
     for (int i = 0; i < CACHE_BLOCKS; i++) {
         if (cache_blocks[i] == nullptr) {
             cache_blocks[i] = calloc(1, (size_t)bytes);

@@ -245,19 +245,17 @@ s32 ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey, s32 imageResourc
     s32 entryIndex;
     u32 key;
     char *entryStorage;
-    CItem *unusedPointer;
-    CItem *unusedPointer1;
     /* An entry holds the key in one byte, so the search compares that byte. */
     key = (u32)entryKey & 0xFFU;
     for (entryIndex = 0; entryIndex < 4; entryIndex++) {
-        if (((CItemMenu *)menu)->entries[entryIndex].active != 0 &&
-            ((CItemMenu *)menu)->entries[entryIndex].key == key) {
+        if (((CItemMenu *)(void *)menu)->entries[entryIndex].active != 0 &&
+            ((CItemMenu *)(void *)menu)->entries[entryIndex].key == key) {
             break;
         }
     }
     if (entryIndex == 4) {
         for (entryIndex = 0; entryIndex < 4; entryIndex++) {
-            if (((CItemMenu *)menu)->entries[entryIndex].active == 0) {
+            if (((CItemMenu *)(void *)menu)->entries[entryIndex].active == 0) {
                 break;
             }
         }
@@ -265,18 +263,18 @@ s32 ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey, s32 imageResourc
             return 0;
         }
     }
-    entryStorage = (char *)&((CItemMenu *)menu)->entries[entryIndex];
-    ((CItemMenu *)menu)->m_LastItemPos = (short)entryIndex;
-    ((CItem *)(entryStorage))->active = 1;
-    ((CItem *)(entryStorage))->resource = entryValue;
-    ((CItem *)(entryStorage))->key = entryKey;
-    ((CItem *)(entryStorage))->imageResource = imageResource;
-    ((CItem *)(entryStorage))->imageFrameOrTextureHandle = imageFrame;
-    ((CItem *)(entryStorage))->restoreValue = restoreValue;
-    ((CItem *)(entryStorage))->restoreExtra = restoreExtra;
-    ((CItem *)(entryStorage))->selectCallback = selectCallback;
-    ((CItem *)(entryStorage))->generation = (u8) (((CItem *)(entryStorage))->generation + 1);
-    ((CItem *)(entryStorage))->updateCallback = updateCallback;
+    entryStorage = (char *)&((CItemMenu *)(void *)menu)->entries[entryIndex];
+    ((CItemMenu *)(void *)menu)->m_LastItemPos = (short)entryIndex;
+    ((CItem *)(void *)(entryStorage))->active = 1;
+    ((CItem *)(void *)(entryStorage))->resource = entryValue;
+    ((CItem *)(void *)(entryStorage))->key = (u8)entryKey;
+    ((CItem *)(void *)(entryStorage))->imageResource = imageResource;
+    ((CItem *)(void *)(entryStorage))->imageFrameOrTextureHandle = imageFrame;
+    ((CItem *)(void *)(entryStorage))->restoreValue = restoreValue;
+    ((CItem *)(void *)(entryStorage))->restoreExtra = restoreExtra;
+    ((CItem *)(void *)(entryStorage))->selectCallback = selectCallback;
+    ((CItem *)(void *)(entryStorage))->generation = (u8) (((CItem *)(void *)(entryStorage))->generation + 1);
+    ((CItem *)(void *)(entryStorage))->updateCallback = updateCallback;
     return 1;
 }
 

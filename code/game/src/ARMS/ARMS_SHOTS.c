@@ -20,6 +20,7 @@
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 #include "pack_arms.h"
 #include "renderer/r_lights.h"
+#include "qcommon/com_opaque.h"
 
 extern CCollisionInfo2_t g_particleCollisionProbeResult;
 extern s32 CCollision_SweepPoint(void *actor, CVector3 from, CVector3 to, void *profile);
@@ -141,7 +142,7 @@ static void hurt(LevelActor *victim, SharedPlayer *owner, CVector3 place, float 
         const float left = points - (float)blow * BLOW_MOST;
         if (!(left > 0.0f))
             return;
-        const Shared_DamageParameters params = {.radius = (u16)fminf(radius * LEVEL_UNITS_PER_METRE, UINT16_MAX),
+        const Shared_DamageParameters params = {.radius = (u16)(fminf(radius * LEVEL_UNITS_PER_METRE, UINT16_MAX)),
                                                 .damage = (u16)(fminf(left, BLOW_MOST) * HEALTH_UNITS)};
         Events_ApplyDamageEvent(victim, &owner->actor, 0, place, params, 0, 0, flags);
     }
@@ -455,7 +456,7 @@ static void step_shot(Shot *shot) {
     MoTechVec3 goal = {0.0f, 0.0f, 0.0f};
     if (shot->target != NULL) {
         goal = Arms_Metres(shot->target->actor.position0);
-        goal.y += 0.5f * Gobjinst_GetActorHeight((void *)&shot->target->actor) / LEVEL_UNITS_PER_METRE;
+        goal.y += 0.5f * Gobjinst_GetActorHeight(Com_Opaque(&shot->target->actor)) / LEVEL_UNITS_PER_METRE;
     }
     const MoTechVec3 next = Arms_Fly(&shot->flight, &mode->projectile, shot->target != NULL ? &goal : NULL, seconds);
     /* The sweep reaches past the step by the radius, so a wide shot hits before its middle does. */

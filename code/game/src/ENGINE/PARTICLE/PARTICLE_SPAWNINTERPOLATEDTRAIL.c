@@ -26,6 +26,7 @@
 #include "particle/PARTICLE_SPAWNINTERPOLATEDTRAIL.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/FIXED_STEP.H"
+#include "particle/PARTICLE_UPDATETYPEDMOTION.H"
 
 /* Particle_UpdateMatrix_ParticleSpawninterpolatedtrail.CPP */
 
@@ -70,14 +71,14 @@ void Particle_SpawnInterpolatedTrail(Shared_Particle *actor) {
         if (count > 0) {
                 position = actor->inst.velocity;
                 rotation = Graphu64_BuildDirectionQuaternion((f32 *)&position);
-                Graphu64_SubtractVectors(&delta, &actor->inst.pos, &actor->prevPos);
+                Graphu64_SubtractVectors((CVector3 *)&delta, &actor->inst.pos, &actor->prevPos);
                 system = &g_world.batchSlotPool;
                 i = 1;
                 hasTrailSegments = i <= count;
                 if (hasTrailSegments) {
                         divisor = (f32) count + g_particleAveragePositionConstants[1];
                         do {
-    do { Graphu64_ScaleVector(&step, &delta, (f32) i / divisor); Graphu64_AddVec3(&step, &step, &actor->prevPos); actor_2 = actor->inst.type; Particle_SpawnEffectGroup((struct EffectSystem *)system, actor, ((actor->owner)), ((s32 *)(actor->ownerId)), actor->target, actor_2, *(CVector3 *)&position, *(CQuatern *)&rotation, *(CVector3 *)&step, 0, -1, 0x20E001); i++; } while (0);
+    do { Graphu64_ScaleVector((CVector3 *)&step, (CVector3 *)&delta, (f32) i / divisor); Graphu64_AddVec3((CVector3 *)&step, (CVector3 *)&step, &actor->prevPos); actor_2 = actor->inst.type; Particle_SpawnEffectGroup((struct EffectSystem *)system, actor, ((actor->owner)), ((s32 *)(actor->ownerId)), actor->target, (s32)actor_2, *(CVector3 *)&position, *(CQuatern *)&rotation, *(CVector3 *)&step, 0, -1, 0x20E001); i++; } while (0);
 #line 76
                         } while (count >= i);
                 }
@@ -90,11 +91,11 @@ void Particle_SpawnInterpolatedTrail(Shared_Particle *actor) {
 void Particle_PlayAttachedSound(void *soundParticle, s32 soundId) {
     Shared_Particle *p = soundParticle;
 
-    if (G_SoundVoicePlays(p->sound, soundId)) {
+    if (G_SoundVoicePlays(p->sound, (uint32_t)soundId)) {
         return;
     }
     Particle_StopSound(p);
-    p->sound = G_SoundAt(soundId, p->inst.pos, -1);
+    p->sound = G_SoundAt((uint32_t)soundId, p->inst.pos, -1);
 }
 
 void Particle_StopSound(void *a) {
@@ -125,7 +126,7 @@ void Particle_Release(EffectSystem *owner, Shared_Particle *releasedEffect) {
             }
             releasedLight = releasedEffect->handle;
             if (releasedLight != 0) {
-                Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct CDLight_t *)releasedLight);
+                Gdynlight_ReleaseLight((IntrusiveList *)&g_world.resources.dynamicLightPool, (struct CDLight_t *)releasedLight);
                 releasedEffect->handle = NULL;
             }
             releaseReferenceCount = releasedEffect->ownerId;
@@ -134,7 +135,7 @@ void Particle_Release(EffectSystem *owner, Shared_Particle *releasedEffect) {
                 *releaseReferenceCount -= 1;
             }
             releasedEffect->flags =
-                releasedEffect->flags & 0xFDFFFEFF;
+                (s32)((unsigned int)releasedEffect->flags & 0xFDFFFEFF);
             List_RemoveIntrusive(((void *)(releasedEffect->list)), releasedEffect);
 #line 184
             ((releasedEffect->list) = (void *)(0));
@@ -465,17 +466,17 @@ void Particle_AverageOwnerEffectPositions(EffectSystem *effectSystem, void *owne
     count = 0;
     if (record != 0) {
         do {
-            v = ((Shared_Particle *)record)->inst.type;
+            v = ((Shared_Particle *)(void *)record)->inst.type;
             if (((v == 1054) || (v == 1007)) &&
-                (((Shared_Particle *)record)->owner == ownerId) &&
+                (((Shared_Particle *)(void *)record)->owner == ownerId) &&
 #line 564
-                (((Shared_Particle *)record)->flags & 0x100)) {
-                averagePositionOut->x += ((Shared_Particle *)record)->inst.pos.x;
-                averagePositionOut->y += ((Shared_Particle *)record)->inst.pos.y;
+                (((Shared_Particle *)(void *)record)->flags & 0x100)) {
+                averagePositionOut->x += ((Shared_Particle *)(void *)record)->inst.pos.x;
+                averagePositionOut->y += ((Shared_Particle *)(void *)record)->inst.pos.y;
                 count += 1;
-                averagePositionOut->z += ((Shared_Particle *)record)->inst.pos.z;
+                averagePositionOut->z += ((Shared_Particle *)(void *)record)->inst.pos.z;
             }
-            record = ((s8 *)(((Shared_Particle *)record)->next));
+            record = ((s8 *)(((Shared_Particle *)(void *)record)->next));
 #line 571
         } while (record != 0);
     }

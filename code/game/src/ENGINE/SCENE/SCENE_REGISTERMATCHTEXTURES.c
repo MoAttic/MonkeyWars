@@ -108,13 +108,13 @@ static void register_object(Shared_World *world, s32 object) {
         return;
     }
     const s32 key = GetDirectoryEntry(directory, world->indexedBank, object);
-    void **header = (void **)Cache_RequestResource(0, key, key, OBJECT_HEADER_BYTES, 0, 0, 0, (void *)s_simpObjectIndexText, 1);
+    void **header = (void **)Cache_RequestResource(0, (u32)key, (u32)key, OBJECT_HEADER_BYTES, 0, 0, 0, s_simpObjectIndexText, 1);
     if (header == NULL) {
         return;
     }
     const s32 models = GetDirectoryEntry(*header, key, OBJECT_MODELS);
     Cache_UnlockResource(0, (void *)header);
-    void **found = Cache_RequestWordCountedResource(0, (void **)&variants, models, (void *)s_simpModelsIndexText, 1);
+    void **found = Cache_RequestWordCountedResource(0, (void **)&variants, models, s_simpModelsIndexText, 1);
     if (found == NULL) {
         return;
     }
@@ -177,15 +177,15 @@ static void register_level(Shared_World *world) {
     }
     const s32 columns = ((DraftStreamTable *)GetPackSection(world->gridBoundsAndSections, 0))->count;
     const s32 rows = ((DraftStreamTable *)GetPackSection(world->gridBoundsAndSections, 2))->count;
-    const DraftStreamCell *cells = ((DraftStreamTable *)GetPackSection(world->gridBoundsAndSections, 4))->data.cells;
+    const DraftStreamCell *cells = (DraftStreamCell *)(void *)((DraftStreamTable *)GetPackSection(world->gridBoundsAndSections, 4))->data;
     for (s32 slot = 0; slot < columns * rows; ++slot) {
         s32 bytes;
         if (cells[slot].occupied) {
             continue;
         }
         const s32 key = LocatePackSection(world->sceneIndexData, world->sceneDirectoryKey, slot, &bytes);
-        void **cell = (void **)Cache_RequestResource(0, key, key, bytes, 4, (uintptr_t)world, Scene_BuildPlacedInstances,
-                                                     (void *)s_gridSectionText, 1);
+        void **cell = (void **)Cache_RequestResource(0, (u32)key, (u32)key, (u32)bytes, 4, (uintptr_t)world, (void *)Scene_BuildPlacedInstances,
+                                                     s_gridSectionText, 1);
         if (cell == NULL) {
             continue;
         }

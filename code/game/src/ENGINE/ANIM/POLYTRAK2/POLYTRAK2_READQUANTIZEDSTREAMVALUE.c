@@ -9,6 +9,7 @@
 #include "TYPES.H"
 #include "SYSTEM/POLYTRAK2_INTERPOLATEJOINTQUATERNION.H"
 #include "SYSTEM/POLYTRAK2_READQUANTIZEDSTREAMVALUE.H"
+#include "COMMON/ENTRYRECAT8V4.H"
 
 /** The mark of an offset slot of an output pack that no section fills yet. */
 #define OUTPUT_PACK_EMPTY ((s32)0xDEADBEEFU)
@@ -37,6 +38,8 @@ void Polytrak2_SkipCursorBits(uint64_t *bitCursor, int bitCount) {
 
 /** Samples the parsed animation track at the supplied frame time. */
 f32 Polytrak2_SampleAnimationCurve(TrackBitarrayExpandCurveSamples *track, f32 time, s32 unusedFirst, s32 unusedSecond) {
+    (void)unusedFirst;
+    (void)unusedSecond;
     return Polytrak2_EvaluateAnimationCurve((Stream *)track, time);
 }
 

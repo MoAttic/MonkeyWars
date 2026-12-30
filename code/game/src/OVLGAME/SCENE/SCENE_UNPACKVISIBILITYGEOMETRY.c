@@ -18,6 +18,7 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/GAME_SESSION.H"
 #include "renderer/r_rig.h"
+#include "OVLGAME/SCENE/SCENE_UNPACKVISIBILITYGEOMETRY.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 extern struct Node75 *g_regionCachedEdgePolygon;
 extern struct Node75 *g_regionCachedNormalPolygon;
@@ -44,7 +45,7 @@ void Scene_LoadSceneLight(Shared_World *scene) {
 #line 36
         light[i + 8] = c;
         g_savedSecondaryMenuByteOptions[i] = c;
-        g_sceneLightDirection[i] = ((struct CROMLevel_t *)(scene->levelInfo))->m_Direction[i];
+        g_sceneLightDirection[i] = (u8)((struct CROMLevel_t *)(scene->levelInfo))->m_Direction[i];
 #line 39
     }
     v[0] = ((struct CROMLevel_t *)(scene->levelInfo))->m_Direction[0];
@@ -94,12 +95,9 @@ void Scene_FreeSceneResources(Shared_World *sceneToFree) {
     g_cachedCeilingCrossProductNode = NULL;
     g_cachedSurfaceNormalNode = NULL;
     g_spawnReferenceFloorPolygon = NULL;
-    if (g_gameSession.players != NULL) {
-        s32 cam;
-        g_gameSession.players->rendering.floorPoly = NULL;
-        for (cam = 0; cam < g_gameSession.players->count; cam++) {
-            g_gameSession.players->actors[cam].floorPoly = NULL;
-        }
+    g_gameSession.players->rendering.floorPoly = NULL;
+    for (s32 cam = 0; cam < g_gameSession.players->count; cam++) {
+        g_gameSession.players->actors[cam].floorPoly = NULL;
     }
     /* The level section mapping goes once every node that reads it is released. */
     Cache_LevelClose((CacheSectionSet *)sceneToFree->sceneResources);

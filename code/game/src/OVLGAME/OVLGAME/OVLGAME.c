@@ -4,6 +4,7 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/OBJRECAT5F14.H"
 #include "COMMON/S1.H"
+#include "OVLGAME/OVLGAME/OVLGAME.H"
 
 void Ovlgame_InitializeSceneEffectPool(struct CAnimPool *animationPool) {
     SceneActor *sceneEffect;

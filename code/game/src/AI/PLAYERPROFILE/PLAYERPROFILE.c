@@ -22,6 +22,7 @@
 #include "PORT/CAPTURE.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "WEAPONS/WEAPON_RACK.H"
+#include "COMMON/PLAYER_CALLS.H"
 
 void Player_SetProfileValue14(void *profileStorage, unsigned char value);
 void Player_SetProfileValue15(void *object, unsigned char value);
@@ -40,7 +41,6 @@ void Player_InitializeProfile(void *profileStorage) {
     u8 *object = (u8 *)profileStorage;
     Profile *profile = profileStorage;
     s32 i;
-    u8 *cursor;
 
     memset(object, 0, 8);
     object[14] = 0;
@@ -70,17 +70,17 @@ void Player_InitializeProfile(void *profileStorage) {
     profile->time = 0;
     object[12] = 0;
     profile->player = -1;
-    memset(((Profile *)object)->plays, 0, 36);
-    memset(&((Profile *)object)->groupFlags, 0, 1);
-    memset(&((Profile *)object)->achievementFlags[7], 0, 3);
-    memset(((Profile *)object)->slotLevels, 0, 100);
+    memset(((Profile *)(void *)object)->plays, 0, 36);
+    memset(&((Profile *)(void *)object)->groupFlags, 0, 1);
+    memset(&((Profile *)(void *)object)->achievementFlags[7], 0, 3);
+    memset(((Profile *)(void *)object)->slotLevels, 0, 100);
     Player_SetAchievementFlag7(((Profile *)(((uintptr_t)(object)))), 0);
     Player_SetAchievementFlag7(((Profile *)(((uintptr_t)(object)))), 5);
     Player_SetAchievementFlag7(((Profile *)(((uintptr_t)(object)))), 7);
 #line 73
-    memset(&((Profile *)object)->kindFlags[3], 0, 20);
-    memset(((Profile *)object)->kindFlags, 0, 3);
-    memset(((Profile *)object)->achievementFlags, 0, 7);
+    memset(&((Profile *)(void *)object)->kindFlags[3], 0, 20);
+    memset(((Profile *)(void *)object)->kindFlags, 0, 3);
+    memset(((Profile *)(void *)object)->achievementFlags, 0, 7);
     profile->statisticsTail = 0;
     memset(profile->unlockFlags, 0, 2);
     Player_SetAchievementFlag2F(((Profile *)(((uintptr_t)(object)))), 0);
@@ -89,16 +89,16 @@ void Player_InitializeProfile(void *profileStorage) {
     Player_SetAchievementFlag2F(((Profile *)(((uintptr_t)(object)))), 4);
 #line 82
     memset(&profile->unlockFlags[2], 0, 2);
-    memset(((Profile *)object)->levelFlags[0], 0, 5);
-    memset(((Profile *)object)->levelFlags[2], 0, 5);
-    memset(((Profile *)object)->levelFlags[3], 0, 5);
-    memset(((Profile *)object)->levelFlags[1], 0, 5);
+    memset(((Profile *)(void *)object)->levelFlags[0], 0, 5);
+    memset(((Profile *)(void *)object)->levelFlags[2], 0, 5);
+    memset(((Profile *)(void *)object)->levelFlags[3], 0, 5);
+    memset(((Profile *)(void *)object)->levelFlags[1], 0, 5);
     i = 35;
     do {
         profile->times[i] = 0;
         i--;
     } while (i >= 0);
-    memset(&((Profile *)object)->trackFlags, 0, 1);
+    memset(&((Profile *)(void *)object)->trackFlags, 0, 1);
     object[394] = 1;
     object[395] = 134;
     object[393] = 0;
@@ -152,7 +152,7 @@ void Player_InitializeProfileSlot(s32 profileSlot) {
     offset = profileSlot * (s32)sizeof(Profile);
     entry = (u8 *)g_localPlayerProfiles + offset;
     Player_InitializeProfile(entry);
-    *(s32 *)(g_profileSlotResetWord + offset) = 0;
+    *(s32 *)(void *)(g_profileSlotResetWord + offset) = 0;
     g_profileSlotIndices[offset] = (s8)profileSlot;
     g_profileSlotResetFlags[offset] = 0;
     g_profileSlotEnabledFlags[offset] = 1;
@@ -239,7 +239,7 @@ void Player_AdvanceProfileProgress(void *object) {
 
 /** Return the progress word. */
 unsigned int Player_GetProfileProgress(Profile *object) {
-    return object->progress;
+    return (unsigned int)object->progress;
 }
 
 /* Stores a byte into the object's slot table at 0x18: indices 0 to 10 directly, 17 and 18 into
@@ -271,7 +271,7 @@ is18:
 is17:
     index = 11;
 store:
-    obj->levelProgress[index] = value;
+    obj->levelProgress[index] = (u8)value;
 }
 
 /* Increments the object's byte counter for a slot in the table at 0x18: indices 0 to 10 directly,
@@ -365,7 +365,7 @@ s32 Player_HasProfileUnlockFlag(u8 *profileBytes, s32 unlockIndex)
   {
     return 1;
   }
-  return Defs_TestBit(((Profile *)profileBytes)->unlockFlags, unlockIndex);
+  return Defs_TestBit(((Profile *)(void *)profileBytes)->unlockFlags, unlockIndex);
 }
 
 void Player_SetAchievementFlagByIndex(Profile *player, s32 achievementIndex) {
@@ -418,6 +418,7 @@ s32 Player_TestAchievementFlag7(Profile *record, s32 index) {
 }
 
 void Player_BuildWeaponHandTransform(struct LevelActor *levelActor, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     char *weaponActor = (char *)levelActor;
     CVector3 position;
     Matrix worldMatrix;
@@ -429,9 +430,9 @@ void Player_BuildWeaponHandTransform(struct LevelActor *levelActor, struct Dest 
     char *object;
     char *orientation;
 
-    object = ((char *)(((LevelActor *)weaponActor)->behavior.animation));
+    object = ((char *)(((LevelActor *)(void *)weaponActor)->behavior.animation));
 #line 394
-    handOffset = Weapon_Info(((SharedPlayer *)object), ((SharedPlayer *)object)->selectedWeapon)->bounds.handOffset;
+    handOffset = Weapon_Info(((SharedPlayer *)(void *)object), ((SharedPlayer *)(void *)object)->selectedWeapon)->bounds.handOffset;
     if (g_weaponHandMirrorX != 0) {
         handOffset.x = -handOffset.x;
     }
@@ -441,26 +442,26 @@ void Player_BuildWeaponHandTransform(struct LevelActor *levelActor, struct Dest 
     if (g_weaponHandMirrorZ != 0) {
         handOffset.z = -handOffset.z;
     }
-    Graphu64_ScaleVector(&scaledOffset, &((LevelActor *)weaponActor)->scale, 0.1f);
+    Graphu64_ScaleVector(&scaledOffset, &((LevelActor *)(void *)weaponActor)->scale, 0.1f);
     Graphu64_BuildScaleMatrix(&offsetMatrix, scaledOffset.x, scaledOffset.y, scaledOffset.z);
     Graphu64_ScaleVector(&handOffset, &handOffset, -10.24f);
-    if (((SharedPlayer *)object)->view != 0) {
-        Graphu64_GetMatrixTranslation(&(((GameplayCamera *)(((SharedPlayer *)object)->view)))->viewOrient, &position);
+    if (((SharedPlayer *)(void *)object)->view != 0) {
+        Graphu64_GetMatrixTranslation(&(((GameplayCamera *)(((SharedPlayer *)(void *)object)->view)))->viewOrient, &position);
 #line 409
-        MatrixFromQuaternion((CQuatern *)(&(((GameplayCamera *)(((SharedPlayer *)object)->view)))->orientation),
-                      &worldMatrix);
+        MatrixFromQuaternion((f32 *)(CQuatern *)(&(((GameplayCamera *)(((SharedPlayer *)(void *)object)->view)))->orientation),
+                      (f32 *)&worldMatrix);
 #line 411
     } else {
         Player_BuildPlayerViewTransform(object, &viewMatrix);
         Player_BuildPlayerOrientation(object, &viewOrientation);
         Graphu64_GetMatrixTranslation((char *)&viewMatrix, &position);
-        MatrixFromQuaternion(&viewOrientation, &worldMatrix);
+        MatrixFromQuaternion(&viewOrientation.x, (f32 *)&worldMatrix);
     }
-    orientation = (char *)&((LevelActor *)weaponActor)->transform;
+    orientation = (char *)&((LevelActor *)(void *)weaponActor)->transform;
     TranslateMatrix(&offsetMatrix, handOffset.x, handOffset.y, handOffset.z);
     SwapMatrixUpForward(&offsetMatrix);
-    Graphu64_MultiplyAffineMatrices((Matrix *)orientation, &offsetMatrix, &worldMatrix);
-    TranslateMatrix((Matrix *)orientation, position.x, position.y, position.z);
+    Graphu64_MultiplyAffineMatrices((Matrix *)(void *)orientation, &offsetMatrix, &worldMatrix);
+    TranslateMatrix((Matrix *)(void *)orientation, position.x, position.y, position.z);
 }
 
 /* The award console's view of a profile (PORT/AWARDS.H). Badges and medals share the achievement bits: the first 36 are
@@ -481,7 +482,7 @@ static u8 *Award_Bits(int profile, int bank, int index, int *bit) {
     if (profile < 0 || profile >= AWARD_PROFILES || index < 0 || !Award_Present(profile)) {
         return 0;
     }
-    record = (Profile *)((u8 *)g_localPlayerProfiles + (ptrdiff_t)profile * AWARD_PROFILE_STRIDE);
+    record = (Profile *)(void *)((u8 *)g_localPlayerProfiles + (ptrdiff_t)profile * AWARD_PROFILE_STRIDE);
     *bit = index;
     switch (bank) {
     case AWARD_BADGE:

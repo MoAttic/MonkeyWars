@@ -9,6 +9,8 @@
 #include "COMMON/WORLD.H"
 #include "TYPES.H"
 #include "COMMON/CHANNEL.H"
+#include "AI/PLAYER/PLAYER_FLY_AND_STANDING_STATES.H"
+#include "qcommon/com_opaque.h"
 
 
 
@@ -154,7 +156,7 @@ void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyAc
         data = ((void *)(((SharedPlayer *)player)->view));
 #line 153
         if (data != 0) {
-            Camera_PostScreenMessage(g_gameSession.players, data, &s_flyModeOffText);
+            Camera_PostScreenMessage(g_gameSession.players, data, Com_Opaque(s_flyModeOffText));
         }
     }
 }
@@ -203,7 +205,7 @@ void Player_UpdateStandingState(SharedPlayer *player, LevelActor *body, f32 fram
             }
         } else if ((u32)body->motionState & 0xC0000u) {
             player->animationId = 2600;
-        } else if (((char *)(player->character))== &g_playerSpecialAnimationTable) {
+        } else if (player->character == g_playerSpecialAnimationTable) {
             if (0.017453294f < heading) {
                 player->animationId = 24102;
             } else if (heading < -0.017453294f) {

@@ -2,6 +2,7 @@
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
 #include "COMMON/S1.H"
 #include "TYPES.H"
+#include "MENU/ITEMS/POOL/POOL.H"
 
 void Pool_InitEntryPool(void *storage) {
     struct Scene *pool = storage;

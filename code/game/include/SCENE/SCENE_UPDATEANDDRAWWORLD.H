@@ -28,7 +28,7 @@ _Static_assert(offsetof(FloorPolygonTable, polygons) == 8, "floor polygon table 
 _Static_assert(sizeof(FloorPolygonTable) == 8, "floor polygon table record");
 typedef struct DraftStreamTable {
     s32 stride, count;
-    union { f32 coordinates[]; DraftStreamCell cells[]; u8 bytes[]; } data;
+    u8 data[]; /* coordinates, cells or placed objects, stride bytes each */
 } DraftStreamTable;
 /* Header = stride + count = 8, then the stream. A DraftStreamCell is 4 * f32 + s32 = 20. */
 _Static_assert(sizeof(DraftStreamCell) == 20, "draft stream table record");

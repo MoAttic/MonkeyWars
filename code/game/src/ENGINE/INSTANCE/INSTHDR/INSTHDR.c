@@ -35,7 +35,7 @@
 
 
 static inline s32 is_held(char *obj) {
-    return (*(u8 *)obj != 1) ? 0 : (((LevelActor *)(obj))->flags & 1);
+    return (*(u8 *)obj != 1) ? 0 : (((LevelActor *)(void *)(obj))->flags & 1);
 }
 
 /* Plays a sound effect for an actor at a position: snaps the position to the nearest registered emitter
@@ -75,17 +75,17 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
     f32 half;
     char *self;
 
-    if (((LevelActor *)(obj))->model != 0 && is_held(obj) == 0) {
+    if (((LevelActor *)(void *)(obj))->model != 0 && is_held(obj) == 0) {
         if (*(u8 *)obj == 1) {
             self = obj;
-            if (((LevelActor *)(obj))->motionState & 3) {
+            if (((LevelActor *)(void *)(obj))->motionState & 3) {
                 goto identity;
             }
-            if (((LevelActor *)(obj))->flags & 0x300000) {
-                if (Region_TestPolygonSlopeFlag(((Node75 *)(((LevelActor *)(obj))->model))) != 0) {
+            if (((LevelActor *)(void *)(obj))->flags & 0x300000) {
+                if (Region_TestPolygonSlopeFlag(((Node75 *)(((LevelActor *)(void *)(obj))->model))) != 0) {
                     goto identity;
                 }
-                Region_GetNodeNormal(&normal, ((Node75 *)(((LevelActor *)(obj))->model)));
+                Region_GetNodeNormal(&normal, ((Node75 *)(((LevelActor *)(void *)(obj))->model)));
                 up.x = 0.0f;
                 up.y = 1.0f;
                 up.z = 0.0f;
@@ -97,15 +97,15 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
                 tilt.y = axis.y * g_turretAimSine;
                 tilt.z = axis.z * g_turretAimSine;
                 tilt.w = cosf(RW_MIN(slope, 0.43633235f) * 0.375f);
-                tilt = Gobjinst_BuildActorDirectionTilt((LevelActor *)obj);
-                sine = sinf(((LevelActor *)(self))->yaw);
-                cosine = cosf(((LevelActor *)(self))->yaw);
-                probe.normal = ((LevelActor *)(self))->floorDirection;
-                probe.vertices[0].x = ((LevelActor *)(self))->position0.x;
-                probe.vertices[0].y = ((LevelActor *)(self))->floorHeight;
-                probe.vertices[0].z = ((LevelActor *)(self))->position0.z;
-                slope = CPlane_GetSlopeAngle(&probe, ((LevelActor *)(obj))->position0.x, ((LevelActor *)(obj))->position0.z, ((LevelActor *)(obj))->position0.x - sine,
-                                      ((LevelActor *)(obj))->position0.z - cosine);
+                tilt = Gobjinst_BuildActorDirectionTilt((LevelActor *)(void *)obj);
+                sine = sinf(((LevelActor *)(void *)(self))->yaw);
+                cosine = cosf(((LevelActor *)(void *)(self))->yaw);
+                probe.normal = ((LevelActor *)(void *)(self))->floorDirection;
+                probe.vertices[0].x = ((LevelActor *)(void *)(self))->position0.x;
+                probe.vertices[0].y = ((LevelActor *)(void *)(self))->floorHeight;
+                probe.vertices[0].z = ((LevelActor *)(void *)(self))->position0.z;
+                slope = CPlane_GetSlopeAngle(&probe, ((LevelActor *)(void *)(obj))->position0.x, ((LevelActor *)(void *)(obj))->position0.z, ((LevelActor *)(void *)(obj))->position0.x - sine,
+                                      ((LevelActor *)(void *)(obj))->position0.z - cosine);
                 slope = RW_MIN(slope, 25.0f) * 0.75f;
                 half = 0.5f;
                 angle = slope * half;
@@ -118,7 +118,7 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
                 return result;
             }
         }
-        return Gobjinst_BuildActorDirectionTilt((LevelActor *)obj);
+        return Gobjinst_BuildActorDirectionTilt((LevelActor *)(void *)obj);
     }
 identity:
     tilt.x = tilt.y = tilt.z = 0.0f;
@@ -195,7 +195,7 @@ int Insthdr_GetModelPropertyFlag1(void *other) {
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
-        return defaultResult;
+        return (s32)defaultResult;
     }
     if (defaultResult) {
         return resource->flags14 & 1;
@@ -209,7 +209,7 @@ int Insthdr_GetModelPropertyFlag2(void *actorStorage) {
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
-        return defaultResult;
+        return (s32)defaultResult;
     }
     if (defaultResult) {
         return resource->flags14 & 2;
@@ -255,7 +255,7 @@ int Insthdr_GetModelPropertyFlag200(void *actorStorage) {
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
-        return defaultResult;
+        return (int)defaultResult;
     }
     if (defaultResult) {
         return resource->flags14 & 0x200;
@@ -285,9 +285,9 @@ s32 Insthdr_HasActorTerritory(void *actorStorage)
 s32 Insthdr_IsKindElevenEnabledForLocalMode(void *actorStorage) {
     void *actorDefinition;
     actorDefinition = ((void *)((((LevelActor *)actorStorage)->definition)));
-    if ((((struct ActorDefinitionFlagsView *) ((s8 *) actorDefinition))->kind) == 11) {
+    if ((((struct ActorDefinitionFlagsView *) (void *)((s8 *) actorDefinition))->kind) == 11) {
         if (g_gameSettings.local != 0) {
-            return (((struct ActorDefinitionFlagsView *) ((s8 *) actorDefinition))->flags) & 1;
+            return (((struct ActorDefinitionFlagsView *) (void *)((s8 *) actorDefinition))->flags) & 1;
         }
         return 1;
     }
@@ -299,7 +299,7 @@ int Insthdr_GetModelCollisionFlag1(void *actorStorage) {
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
-        return defaultResult;
+        return (int)defaultResult;
     }
     if (defaultResult) {
         return resource->flags4C & 1;
@@ -349,7 +349,7 @@ int Insthdr_GetModelCollisionFlag8(void *actorStorage) {
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
-        return defaultResult;
+        return (int)defaultResult;
     }
     if (defaultResult) {
         return resource->flags4C & 8;
@@ -382,7 +382,7 @@ s32 Insthdr_GetModelCollisionFlag1000(void *actorStorage)
   defaultResult = 0;
   if ((actorDefinition->kind) != 1)
   {
-    return defaultResult;
+    return (s32)defaultResult;
   }
   if (defaultResult)
   {
@@ -414,7 +414,7 @@ int Insthdr_GetModelCollisionFlag20(void *actorStorage) {
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
-        return defaultResult;
+        return (int)defaultResult;
     }
     if (defaultResult) {
         return resource->flags4C & 0x20;
@@ -446,7 +446,7 @@ int Insthdr_GetModelCollisionFlag400(void *actorStorage) {
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
-        return defaultResult;
+        return (int)defaultResult;
     }
     if (defaultResult) {
         return resource->flags4C & 0x400;
@@ -459,7 +459,6 @@ s32 Insthdr_GetModelCollisionFlag2000(void *actorStorage)
 {
     LevelActor *actor = actorStorage;
   Resource_u1 *modelDefinition;
-  int propertyByteOffset;
   Resource_u1 *actorDefinition;
   actorDefinition = ((Resource_u1 *)(actor->definition));
   modelDefinition = actorDefinition;
@@ -467,7 +466,6 @@ s32 Insthdr_GetModelCollisionFlag2000(void *actorStorage)
   {
     return 0;
   }
-  propertyByteOffset = 76;
   return (actorDefinition->flags4C) & 0x2000;
 }
 
@@ -476,7 +474,7 @@ int Insthdr_GetModelCollisionFlag4000(void *actorStorage) {
     Resource_u1 *resource = ((Resource_u1 *)(actor->definition));
     unsigned int defaultResult = 0;
     if (resource->kind != 1) {
-        return defaultResult;
+        return (int)defaultResult;
     }
     if (defaultResult) {
         return resource->flags4C & 0x4000;

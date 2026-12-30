@@ -11,6 +11,7 @@
 #include "FRONTEND/SCREEN_VIDEO_MODE.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/MULTIPLAYEROPTIONS.H"
 
 /* 8040B45C_21.CPP */
 /* Selects the screen mode: its render configuration and its viewport size. */

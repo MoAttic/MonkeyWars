@@ -6,6 +6,7 @@
 #include "COMMON/NAVIGATION_ACTOR_SEARCH_VIEWS.H"
 #include "COMMON/SELF.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "AI/NAV/RANDOMWEAPON/RANDOMWEAPON.H"
 
 extern int Nav_HoldPinnedWeapon(void *brain);
 

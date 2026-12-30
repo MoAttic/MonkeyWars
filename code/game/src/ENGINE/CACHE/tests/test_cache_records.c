@@ -24,7 +24,7 @@ struct Manager g_resourceRequestManager;
 extern void *g_resourceAllocationCandidate;
 extern void Cache_InitializeResourceCache(s32 unused, s32 count);
 extern void Cache_RunCompactionPasses(s32 unused);
-extern struct CacheResourceBlockView *Cache_AllocateResource(s32 unused, s32 bytes, u32 flags, void *context);
+extern struct CacheResourceBlockView *Cache_AllocateResource(s32 unused, s32 bytes, u32 flags, const void *context);
 extern struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 unused, void *request, s32 bytes);
 extern void Cache_LockResource(void *unused, CacheResourceNode *resource);
 extern void Cache_UnlockResource(void *unused, CacheResourceNode *resource);

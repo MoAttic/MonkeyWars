@@ -19,6 +19,7 @@
 #include "qcommon/com_rng.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_shots.h"
+#include "ENGINE/PARTICLE/PARTICLE_DRAWSPRITE.H"
 
 struct Shared_AnimInfo;
 
@@ -319,7 +320,7 @@ void Particle_BindFrame(void *texture, const struct Shared_AnimFrame *format, u3
     const s32 shiftS = (s32)(1U << (u32)(((flags & 0x100U) != 0U ? 7 : 6) + format->shiftS));
     const s32 shiftT = (s32)(1U << (u32)(((flags & 0x200U) != 0U ? 7 : 6) + format->shiftT));
 
-    Textload_BindEffectFrame(texture, frame, shiftS, shiftT, 1);
+    Textload_BindEffectFrame(texture, (unsigned int)frame, (unsigned int)shiftS, (unsigned int)shiftT, 1);
 }
 
 /* Binds the frame of the texture and sets how its texels take the two colours. */
@@ -452,7 +453,7 @@ static void draw_frame(Shared_Particle *particle, GameplayCamera *view, void *mo
         alpha = 255;
     else if (alpha < 0)
         alpha = 0;
-    particle->alpha = (f32)((u32)((s32)R_ShotFade((f32)alpha, glow) * particle->opacity) >> 8U);
+    particle->alpha = (f32)((u32)((s32)(R_ShotFade((f32)alpha, glow)) * particle->opacity) >> 8U);
     if (!shows) {
         return;
     }

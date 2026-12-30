@@ -9,6 +9,8 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/ACTOR_CALLS.H"
+#include "ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDTARGETAIMORIENTATION.H"
 
 /* Returns the rotation that turns an actor's aim toward a target point: a player's forward axis is its
  * aiming orientation from Gobjinst_BuildActorAimQuaternion applied to +z, anyone else looks along +z; the target is the
@@ -59,10 +61,10 @@ CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point) {
 
     target = 0;
     if (actor != 0 && *(u8 *)actor == 1) {
-        target = ((char *)(((LevelActor *)(actor))->behavior.lockOn));
+        target = ((char *)(((LevelActor *)(void *)(actor))->behavior.lockOn));
 #line 62
         aim = Gobjinst_BuildActorAimQuaternion(actor);
-        MatrixFromQuaternion(&aim, matrix);
+        MatrixFromQuaternion(&aim.x, matrix);
         local.x = 0.0f;
         local.y = 0.0f;
         local.z = 1.0f;
@@ -83,13 +85,13 @@ CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point) {
             return result;
         }
     }
-    origin = ((LevelActor *)(target))->position0;
-    origin.y += ((LevelActor *)(target))->eyeHeight;
+    origin = ((LevelActor *)(void *)(target))->position0;
+    origin.y += ((LevelActor *)(void *)(target))->eyeHeight;
     origin.y += Gobjinst_GetActorHeight(target) * 0.75f;
     Graphu64_SubtractVectors(&dir, &origin, &point);
-    Graphu64_NormalizeVec3(&dir);
+    Graphu64_NormalizeVec3(&dir.x);
     Graphu64_CrossVectors(&axis, &forward, &dir);
-    Graphu64_NormalizeVec3(&axis);
+    Graphu64_NormalizeVec3(&axis.x);
     angle = forward.x * dir.x + forward.y * dir.y + forward.z * dir.z;
     /* A NaN here would index the arc cosine table out of bounds. A target on the point has no direction. */
     if (!isfinite(angle) || (dir.x == 0.0f && dir.y == 0.0f && dir.z == 0.0f)) {
@@ -104,7 +106,7 @@ CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point) {
         if (axis.y == 0.0f && axis.z == 0.0f) {
             axis.y = 1.0f;
         }
-        Graphu64_NormalizeVec3(&axis);
+        Graphu64_NormalizeVec3(&axis.x);
     }
     angle = Graphu64_ArcCos(angle) * 0.5f;
     scale = sinf(angle);
@@ -153,7 +155,7 @@ source_ready:
     up.y = g_actorBoneAimUpY;
     up.z = 0.0f;
     Graphu64_CrossVectors(&axis, &up, &source);
-    Graphu64_NormalizeVec3(&axis);
+    Graphu64_NormalizeVec3(&axis.x);
 
     angle = (up.x * source.x) +
             (up.y * source.y) +

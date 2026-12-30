@@ -22,4 +22,19 @@ extern void PlayerMatrix_MarkOpenAndResetTimer(struct LevelActor *levelActor,
 extern void PlayerMatrix_ClearCollisionBit(struct LevelActor *levelActor,
                                            struct Dest *behavior,
                                            struct Trigger *triggerRecord);
+
+#include "COMMON/LEVEL_ACTOR.H"
+struct Dest;
+struct Trigger;
+struct LevelActor;
+void PlayerMatrix_ActivateMotion(LevelActor *actor, struct Dest *unusedBehavior, struct Trigger *unusedTriggerRecord);
+void PlayerMatrix_AdvanceClosing(struct LevelActor *object, struct Dest *state);
+void PlayerMatrix_AdvanceOpening(struct LevelActor *object, struct Dest *state);
+void PlayerMatrix_DeactivateMotion(LevelActor *actor, struct Dest *unusedBehavior, struct Trigger *unusedTriggerRecord);
+void PlayerMatrix_DispatchCloseLinks(struct LevelActor *object, struct Dest *behavior);
+void PlayerMatrix_DispatchOpenLinks(struct LevelActor *object, struct Dest *behavior);
+void PlayerMatrix_RequestClose(LevelActor *actor, struct Dest *behavior, struct Trigger *unusedTriggerRecord);
+void PlayerMatrix_RequestOpen(LevelActor *actor, struct Dest *behavior, struct Trigger *unusedTriggerRecord);
+void PlayerMatrix_UpdateClosingDelay(struct LevelActor *object, struct Dest *state);
+void PlayerMatrix_UpdateOpeningDelay(struct LevelActor *object, struct Dest *state);
 #endif

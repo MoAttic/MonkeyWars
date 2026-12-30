@@ -13,6 +13,7 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "renderer/r_level_light.h"
+#include "ENGINE/INSTANCE/STATINST/STATINST_DRAWGEOMETRYVARIANT.H"
 extern s32 g_gameFrameCounter;
 
 /* Returns the matching resource entry index, or minus one when absent. */
@@ -67,10 +68,10 @@ void Statinst_RegisterGeometryResources(void *owner) {
 
 /** Return the nested signed byte unless flag 0x40 suppresses it. */
 int Statinst_GetPropModelIndex(char *object) {
-    if (((PlacedProp *)object)->flags & 0x40) {
+    if (((PlacedProp *)(void *)object)->flags & 0x40) {
         return 0;
     }
-    return (((struct GeometryVariantByteView *)(((PlacedProp *)object)->model)))->propModelIndex;
+    return (((struct GeometryVariantByteView *)(((PlacedProp *)(void *)object)->model)))->propModelIndex;
 #line 78
 }
 

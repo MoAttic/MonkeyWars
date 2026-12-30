@@ -2,6 +2,7 @@
 #include "TYPES.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "WEAPONS/BARREL_ADDACTORYAW.H"
+#include "WEAPONS/BARREL_APPLYCLAMPEDTURN.H"
 
 void Barrel_ApplyClampedTurn(void *actor, void *state, f32 turnLimit, f32 desiredTurn) {
     f32 step;

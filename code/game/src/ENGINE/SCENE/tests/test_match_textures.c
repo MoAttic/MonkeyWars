@@ -474,7 +474,7 @@ void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size, u32 mode,
  * @param direct Not read.
  * @return The handle.
  */
-void **Cache_RequestWordCountedResource(s32 unused, void **data, s32 key, void *tag, s32 direct) {
+void **Cache_RequestWordCountedResource(s32 unused, void **data, s32 key, const void *tag, s32 direct) {
     (void)unused, (void)tag, (void)direct;
     *data = &variant_tables[key - KEY_MODELS];
     return (void **)lock(SETS + TEXTURES + CELLS + (size_t)(key - KEY_MODELS), *data);

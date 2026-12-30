@@ -45,6 +45,7 @@
 #include "sys/sys_jobs.h"
 #include "sys/sys_public.h"
 #include "ui/preview_bay.h"
+#include "qcommon/com_opaque.h"
 
 extern void GraphU64_PackFixedMatrix(float *source, void *record);
 extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
@@ -535,7 +536,7 @@ static void gun_matrix(float out[16], const LevelActor *actor, const Look *look,
     MoTechPose tag;
     FighterRig_Tag(look->rig, joints, PACK_TAG_WEAPON, &tag);
     base_bone(out, actor, BASE_GUN_BONE);
-    const float size = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]) / FIGHTER_UNITS_PER_METRE;
+    const float size = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]) / (f32)FIGHTER_UNITS_PER_METRE;
     const CVector3 at = apply(world, tag.position);
     for (size_t axis = 0; axis < 3; ++axis) {
         float along[3] = {0.0f, 0.0f, 0.0f};
@@ -563,8 +564,8 @@ static bool match_paused(void) {
 /* Joint places of the model, moved to where the player stands, in metres. */
 static void to_world(const MoTechPose *model, uint32_t count, CVector3 feet, float yaw, MoTechPose *out) {
     const MoTechQuat turn = motech_quat(0.0f, sinf((yaw + HALF_TURN) * 0.5f), 0.0f, cosf((yaw + HALF_TURN) * 0.5f));
-    const MoTechVec3 at = motech_vec3(feet.x / FIGHTER_UNITS_PER_METRE, feet.y / FIGHTER_UNITS_PER_METRE,
-                                      feet.z / FIGHTER_UNITS_PER_METRE);
+    const MoTechVec3 at = motech_vec3(feet.x / (f32)FIGHTER_UNITS_PER_METRE, feet.y / (f32)FIGHTER_UNITS_PER_METRE,
+                                      feet.z / (f32)FIGHTER_UNITS_PER_METRE);
     for (uint32_t j = 0; j < count; ++j) {
         out[j].position = motech_vec3_add(at, motech_quat_rotate(turn, model[j].position));
         out[j].rotation = motech_quat_mul(turn, model[j].rotation);
@@ -754,7 +755,7 @@ static void stand_portrait(float world[16], const GameplayCamera *view, int seat
     /* The camera shows x mirrored. */
     CVector3 local = {(0.5f - stand.x / PREVIEW_PICTURE) * picture * view->aspect, (0.5f - stand.y) * picture, -PORTRAIT_DEPTH};
     CVector3 at;
-    Graphu64_TransformPoint((void *)view->viewOrient, &local, &at);
+    Graphu64_TransformPoint(Com_Opaque(view->viewOrient), &local, &at);
     place_matrix(world, (CVector3){0, 0, 0}, yaw, picture * stand.metre);
     const CVector3 off = apply(world, head);
     world[12] = at.x - off.x;

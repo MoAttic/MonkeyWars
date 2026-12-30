@@ -1,0 +1,4 @@
+#ifndef CAMERA_GSKY_GSKY_LOADPROJECTIONMATRIX_H
+#define CAMERA_GSKY_GSKY_LOADPROJECTIONMATRIX_H
+void Gsky_LoadProjectionMatrix(void *cameraAddress);
+#endif

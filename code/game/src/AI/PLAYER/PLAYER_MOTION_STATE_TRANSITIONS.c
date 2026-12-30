@@ -9,6 +9,7 @@
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
 #include "TYPES.H"
+#include "AI/PLAYER/PLAYER_MOTION_STATE_TRANSITIONS.H"
 
 
 s32 Playerai_TryEnterMotionFlagState(void *player, void *bodyActor) {
@@ -90,6 +91,7 @@ s32 Player_TryStartJump(void *player, LevelActor *actor) {
 }
 
 void Player_ZeroBodyVelocity(struct SharedPlayer *unusedPlayer, LevelActor *actor) {
+    (void)unusedPlayer;
     actor->position1.x = 0;
     actor->position1.y = 0;
     actor->position1.z = 0;

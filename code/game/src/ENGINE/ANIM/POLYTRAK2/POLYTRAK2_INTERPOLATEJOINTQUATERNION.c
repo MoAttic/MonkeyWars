@@ -211,7 +211,7 @@ Polytrak2QuantizationRange Polytrak2_ComputeQuantizationRange(f32 minimumValue, 
     if (result.delta > 0.0f) {
         ratio = result.delta / (maximumError + maximumError);
         if (maximumError > 0.0f && ratio < 1073741824.0f) {
-            levels = (u32)ceilf(ratio) + 1U;
+            levels = (u32)(ceilf(ratio)) + 1U;
             while ((1U << width) < levels) {
                 width++;
             }

@@ -5,9 +5,6 @@
 int g_geometryOverrideMaterial[7];
 int g_sessionOptionResetMode;
 
-char g_debugVariableValueFormat[] = "%3.2f";
-char g_debugVariableNamedFormat[] = "%s %s";
-char g_debugVariableUnnamedFormat[] = "%s";
 char g_debugVariableLabelBuffer[64];
 char g_debugVariableValueBuffer[42];
 

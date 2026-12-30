@@ -14,6 +14,7 @@
 #include "WEAPONS/G_PLAYERSWIMCONSTANTS.H"
 #include "COMMON/FIXED_STEP.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "AI/PLAYER/PLAYER_UPDATESWIMMINGSTATE.H"
 
 s32 InstHdr_GetActorMotionState(void *);
 extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
@@ -161,13 +162,13 @@ block_25:
 #line 151
                 surfaceFlagsOrActorKind = player->actor.motionState;
                 if ((u32)surfaceFlagsOrActorKind & 0x200u) {
-                    G_SoundAt(strideSound(PLAYER_CLIMB_STEP_SOUND_ENTRY), body->actor.position0, -1);
+                    G_SoundAt((uint32_t)strideSound(PLAYER_CLIMB_STEP_SOUND_ENTRY), body->actor.position0, -1);
                 } else if ((u32)surfaceFlagsOrActorKind & 0x400u) {
-                    G_SoundAt(strideSound(PLAYER_CLIMB_RELEASE_SOUND_ENTRY), body->actor.position0, -1);
+                    G_SoundAt((uint32_t)strideSound(PLAYER_CLIMB_RELEASE_SOUND_ENTRY), body->actor.position0, -1);
                 } else if ((u32)surfaceFlagsOrActorKind & 0x800u) {
-                    G_SoundAt(strideSound(PLAYER_CLIMB_JUMP_SOUND_ENTRY), body->actor.position0, -1);
+                    G_SoundAt((uint32_t)strideSound(PLAYER_CLIMB_JUMP_SOUND_ENTRY), body->actor.position0, -1);
                 } else {
-                    G_SoundAt(strideSound(player->slot), body->actor.position0, -1);
+                    G_SoundAt((uint32_t)strideSound(player->slot), body->actor.position0, -1);
                 }
             }
         }
@@ -189,6 +190,6 @@ block_25:
     *eyey = motionIntermediate;
     actorKindOrAnimation = g_fragTagModelId;
     surfaceFlagsOrActorKind = player->actor.type;
-    if (surfaceFlagsOrActorKind != actorKindOrAnimation) { if (player->movementSpeed > 0.0f) { if (((char *)(player->character))!= &g_playerSpecialAnimationTable) player->animationId = 2630; else player->animationId = 24104; } else { if (((char *)(player->character))!= &g_playerSpecialAnimationTable) player->animationId = 2620; else player->animationId = 24103; } } else { actorKindOrAnimation = 2630; player->animationId = actorKindOrAnimation; }
+    if (surfaceFlagsOrActorKind != actorKindOrAnimation) { if (player->movementSpeed > 0.0f) { if (player->character != g_playerSpecialAnimationTable) player->animationId = 2630; else player->animationId = 24104; } else { if (player->character != g_playerSpecialAnimationTable) player->animationId = 2620; else player->animationId = 24103; } } else { actorKindOrAnimation = 2630; player->animationId = actorKindOrAnimation; }
 #line 182
 }}

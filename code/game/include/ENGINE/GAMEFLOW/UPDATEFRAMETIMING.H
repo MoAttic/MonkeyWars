@@ -1,0 +1,6 @@
+#ifndef ENGINE_GAMEFLOW_UPDATEFRAMETIMING_H
+#define ENGINE_GAMEFLOW_UPDATEFRAMETIMING_H
+#include "COMMON/GAME_SESSION.H"
+
+void UpdateFrameTiming(GameSession *world);
+#endif

@@ -17,6 +17,8 @@
 #include "TYPES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/RENDERCOUNTERS.H"
+#include "AI/NAV/SCALED_INITPLAYERSTATE.H"
+#include "AI/NAV/PLAYER/SCALED_UPDATETARGETPITCH.H"
 
 extern void Player_GetPlayerViewTranslation(void *, f32 *);
 
@@ -91,7 +93,7 @@ void Scaled_UpdateTargetPitch(AiController *brain) {
 
 /* Stores the player, then resets its AI state using the same pointer. */
 void Scaled_InitPlayerState(int *state, void *player) {
-    ((AiController *)state)->player = player;
+    ((AiController *)(void *)state)->player = player;
     Nav_ResetPlayerState(state);
 }
 
@@ -246,6 +248,7 @@ f32 Scaled_GetDifficultyEngagementAdjustment(AiController *controller)
       ((SharedPlayer *)controller->player)->record->team = 0;
 #line 246
 
+        [[fallthrough]];
     case 0:
       difficultyMultiplier = g_difficultyEngagementFirstMultiplier;
       break;
@@ -282,6 +285,7 @@ f32 Scaled_GetScaledAggression(AiController *controller) {
     default:
         ((SharedPlayer *)controller->player)->record->team = 0;
 #line 279
+        [[fallthrough]];
     case 0:
         value *= g_aiAggressionEasyScale;
         break;
@@ -313,6 +317,7 @@ f32 Scaled_ScaleCharacterSettingByDifficulty(AiController *controller) {
     default:
         ((SharedPlayer *)controller->player)->record->team = 0;
 #line 306
+        [[fallthrough]];
     case 0:
         difficultyScale = g_aiCharacterSettingEasyScale;
         goto multiply;
@@ -346,6 +351,7 @@ f32 Scaled_GetScaledAttackRange(AiController *controller) {
     default:
         ((SharedPlayer *)controller->player)->record->team = 0;
 #line 335
+        [[fallthrough]];
     case 0:
         difficultyScale = g_aiAttackRangeEasyScale;
         goto multiply;
@@ -409,6 +415,7 @@ f32 Scaled_UpdateDifficultyAimJitter(void *aiController) {
     default:
         ((SharedPlayer *)brain->player)->record->team = 0;
 #line 396
+        [[fallthrough]];
     case 0:
         aimLimit = (1.2217305898666382f);
         break;

@@ -12,4 +12,6 @@ extern s32 Lists_Append(void *listHeader, void *newNode);
 extern ListLink *Lists_MoveHeadToInactiveList(Lists18 *lists);
 extern s32 Lists_AppendWeightedEntry(WeightedTable *table, s16 value, s16 weight);
 extern s16 Lists_ChooseWeightedTableEntry(WeightedTable *weightedTable);
+
+void Lists_PrependNode(void *listHeader, void *listNode);
 #endif

@@ -80,6 +80,7 @@ static inline float getYaw(void) {
 extern void Playerai_InitializePlayerHealth(void *player);
 
 void Playerai_ApplyPeriodicHazardDamage(void *player, void *unused) {
+    (void)unused;
     Playerai_ApplyPeriodicDamage(player, 5, 27);
 }
 
@@ -134,10 +135,10 @@ void Playerai_InitializeLivesAndRespawn(SharedPlayer *player) {
 }
 
 void Playerai_DrawHudSprite1FC(char *player, char *view) {
-    const HudCounterView area = Hud_ViewOf((GameplayCamera *)view);
+    const HudCounterView area = Hud_ViewOf((GameplayCamera *)(void *)view);
     const HudSpritePlace place = Hud_CornerSprite(&area, g_playerHudSprite1FCOffset);
 
-    OnScreen_DrawSpriteResource(508, (s32)((SharedPlayer *)player)->targetTimer, place.x, place.y, place.scaleX, place.scaleY,
+    OnScreen_DrawSpriteResource(508, (s32)((SharedPlayer *)(void *)player)->targetTimer, place.x, place.y, place.scaleX, place.scaleY,
                                 1, (0xffffff00u | g_gameSettings.hudFade));
 }
 
@@ -151,10 +152,10 @@ void Playerai_DrawHudSprite1FB(void *unusedPlayer, GameplayCamera *viewport)
 }
 
 void Playerai_DrawHudSprite201(char *player, char *view) {
-    const HudCounterView area = Hud_ViewOf((GameplayCamera *)view);
+    const HudCounterView area = Hud_ViewOf((GameplayCamera *)(void *)view);
     const HudSpritePlace place = Hud_CornerSprite(&area, g_playerHudSprite201Offset);
 
-    OnScreen_DrawSpriteResource(513, (s32)((SharedPlayer *)player)->targetTimer, place.x, place.y, place.scaleX,
+    OnScreen_DrawSpriteResource(513, (s32)((SharedPlayer *)(void *)player)->targetTimer, place.x, place.y, place.scaleX,
                                 place.scaleY * g_playerHudSprite201HeightScale, 1,
                                 (0xffffff00u | g_gameSettings.hudFade));
 }
@@ -201,7 +202,7 @@ void *Playerai_GetEligiblePlayerByIndex(void *playerWorld, u32 eligiblePlayerInd
 }
 
 void Playerai_ClearPlayerResetFlags(char *object) {
-    CPlayerPool *world = (CPlayerPool *)object;
+    CPlayerPool *world = (CPlayerPool *)(void *)object;
     SharedPlayer *record = (SharedPlayer *)(world->m_ActiveList.head);
     while (record != 0) {
         Shared_PlayerSettingsRecord *nested = ((Shared_PlayerSettingsRecord *)(record->record));
@@ -225,7 +226,7 @@ void Playerai_ResetAllPlayerHealth(void *object) {
 }
 
 s32 Playerai_CountEligiblePlayers(char *object) {
-    CPlayerPool *world = (CPlayerPool *)object;
+    CPlayerPool *world = (CPlayerPool *)(void *)object;
     SharedPlayer *record = (SharedPlayer *)(world->m_ActiveList.head);
     s32 count = 0;
     while (record != 0) {
@@ -239,7 +240,7 @@ s32 Playerai_CountEligiblePlayers(char *object) {
 }
 
 s32 Playerai_CountActivePlayers(char *object) {
-    CPlayerPool *world = (CPlayerPool *)object;
+    CPlayerPool *world = (CPlayerPool *)(void *)object;
     SharedPlayer *record = (SharedPlayer *)(world->m_ActiveList.head);
     s32 count = 0;
     while (record != 0) {

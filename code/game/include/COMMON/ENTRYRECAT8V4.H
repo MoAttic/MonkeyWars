@@ -123,9 +123,9 @@ extern f32 g_trackSplineOutputBounds[];
 
 
 
-typedef struct SplineSource { s32 stride,count; union { char data[]; CVector3 points[]; f32 weights[]; }; } SplineSource;
+typedef struct SplineSource { s32 stride,count; char data[]; } SplineSource; /* the points or the weights, stride bytes each */
 typedef struct SplineTable { s32 count; } SplineTable;
-/* SplineSource is the stride and count words (8 bytes) before its zero length data union. SplineTable is one word. */
+/* SplineSource is the stride and count words (8 bytes) before its data. SplineTable is one word. */
 _Static_assert(sizeof(SplineSource) == 8, "cinema spline source header");
 _Static_assert(sizeof(SplineTable) == 4, "cinema spline table header");
 extern int GetRecordBlockSize(int *);

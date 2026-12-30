@@ -13,6 +13,7 @@
 #include "COMMON/SHARED_WORLDFUNC.H"
 #include "TYPES.H"
 #include "stddef.h"
+#include "AI/NAV/ATTACKTARGET/ATTACKTARGET.H"
 
 extern CNavData g_navigationGraph;
 extern SharedPlayer *Playerai_GetPlayerByIndex(void *pool, u32 playerIndex);
@@ -56,7 +57,7 @@ s32 Nav_CollectEnemyTargets(AiController *self) {
         if (g_gameSettings.counters.teams && other->record->rank == player->record->rank) continue;
         if (Player_AreTrialPair(player, other)) continue;
         self->candidates[count] = other;
-        self->candidateDistances[count] = (s32)Graphu64_GetPointDistance(&player->actor.position0, &other->actor.position0);
+        self->candidateDistances[count] = (s32)(Graphu64_GetPointDistance(&player->actor.position0, &other->actor.position0));
         self->candidateAccepted[count] = Nav_EvaluateAttackTarget(self, count);
         ++count;
     }

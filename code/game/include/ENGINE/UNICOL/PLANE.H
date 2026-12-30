@@ -7,4 +7,12 @@
 #include "TYPES.H"
 extern s32 Plane_TestPointNearPolygon(SurfaceHit *polygon, CVector3 *point, f32 radius);
 extern void CPlane_ResetContact(ActorMotion *motion);
+
+void CPlane_BuildTriangleNormal(SurfaceHit *object);
+void Plane_BuildBoxFace0(SurfaceHit *quad, CVector3 *points);
+void Plane_BuildBoxFace1(SurfaceHit *quad, CVector3 *points);
+void Plane_BuildBoxFace2(SurfaceHit *quad, CVector3 *points);
+void Plane_BuildBoxFace3(SurfaceHit *quad, CVector3 *points);
+void Plane_BuildBoxFace4(SurfaceHit *quad, CVector3 *points);
+void Plane_BuildBoxFace5(SurfaceHit *quad, CVector3 *points);
 #endif

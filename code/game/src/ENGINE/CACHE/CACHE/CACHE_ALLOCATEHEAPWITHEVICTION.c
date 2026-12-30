@@ -30,6 +30,7 @@ extern void Cache_ReleasePendingResourceEntry(s32 unusedCache, void *entryAddres
 
 
 void Cache_ReleaseResourceCompletely(void *unused, void *address) {
+    (void)unused;
     CMemEntry *resource = address;
 
     resource->references = 0;
@@ -43,6 +44,7 @@ void Cache_ReleaseResourceCompletely(void *unused, void *address) {
 }
 
 void *Cache_AcquirePendingResourceEntry(s32 unused0, s32 requestFlags) {
+    (void)unused0;
     extern void *g_resourceFreeNodeStack;
     struct CMemEntry *cacheEntry;
 
@@ -70,6 +72,7 @@ void *Cache_AcquirePendingResourceEntry(s32 unused0, s32 requestFlags) {
 }
 
 void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress) {
+    (void)unused0;
     extern void *g_resourceFreeNodeStack;
     {
         /* The node leaves the cache: the native animation clip decoded from its block goes with it. */
@@ -92,6 +95,7 @@ void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress) {
 }
 
 int Cache_SelectAllocationCandidate(int unused, int keepRecent, int allocationFlags) {
+    (void)unused;
     int effectiveKeepRecent = keepRecent;
     if ((u32)allocationFlags & 0x10U) {
         effectiveKeepRecent = 0;
@@ -131,6 +135,7 @@ void *Cache_AllocateHeapWithEviction(s32 unusedCache, u32 byteCount, s32 allocat
 }
 
 void Cache_InsertResourceByAddress(s32 unused, void *object) {
+    (void)unused;
     CacheEvictionNode *node = object;
     CacheEvictionNode *scan;
 

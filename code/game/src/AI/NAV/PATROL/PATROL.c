@@ -9,6 +9,7 @@
 #include "TYPES.H"
 #include "COMMON/SELF.H"
 #include "include_asm.h"
+#include "AI/NAV/PATROL/PATROL.H"
 
 /* Runs a computer player's patrol step: starts its route at 0x224 on the first route of g_world_AchieveUpdateresultsscreen,
    or random roaming (-2) when there are none; once within g_patrolGoalArrivalDistance of its goal node it advances the
@@ -79,7 +80,7 @@ void Nav_UpdatePatrolRoute(struct SharedPlayer *sharedPlayer)
 
 /* Reset the two bot state words reached through the actor and player records. */
 void Nav_ResetPatrolRouteSelection(struct SharedPlayer *object) {
-    LevelActor *actor = object;
+    LevelActor *actor = (LevelActor *)object;
     AiController *bot = ((AiController *)(((SharedPlayer *)(actor->behavior.animation))->aiController));
 #line 92
     bot->handlerIndex = 0;

@@ -94,7 +94,7 @@ void G_Fatal(const char *format, ...) {
  */
 static double frameClock(void *user) {
     (void)user;
-    return (double)Sys_Nanoseconds() / 1e9;
+    return (double)(Sys_Nanoseconds()) / 1e9;
 }
 
 /**

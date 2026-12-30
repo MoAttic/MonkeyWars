@@ -134,7 +134,6 @@ extern ScalarFloatView g_controllerEffectTimeRetreatScale;
 
 extern ScalarFloatView g_directionVerticalThreshold;
 
-extern char s_hudPlayerNameFormat[];
 
 
 extern ImageTableEntry g_animationEventEffectDescriptors[];
@@ -234,7 +233,7 @@ extern int g_profileRank17LocalizedTitles[];
 
 
 #include "COMMON/PROFILE_FIELDS.H"
-#define g_playerStatisticsAccumulatedKills ((s32 (*)[100])(ProfileStorage() + 0x6c))
+#define g_playerStatisticsAccumulatedKills ((s32 (*)[100])(void *)(ProfileStorage() + 0x6c))
 
 
 extern char g_pakPortOnePrompt_de[];
@@ -1203,7 +1202,7 @@ extern s32 g_creditsSelectSpawnOnExit;
 
 
 #include "COMMON/PROFILE_FIELDS.H"
-#define g_playerStatisticsAccumulatedDeaths ((s32 (*)[100])(ProfileStorage() + 0x74))
+#define g_playerStatisticsAccumulatedDeaths ((s32 (*)[100])(void *)(ProfileStorage() + 0x74))
 
 
 extern const f64 k_xmathCeilIntegralBias;
@@ -1667,7 +1666,6 @@ struct Attachment {
     u16 type;
     char pad4[4];
     Triple offset;
-    char pad14[0];
     ResourceManagerState params;
 };
 /* The actor attachment record of the actor definition pack section: 2 + 2 + 4 + 12 + 8 = 28 bytes. */

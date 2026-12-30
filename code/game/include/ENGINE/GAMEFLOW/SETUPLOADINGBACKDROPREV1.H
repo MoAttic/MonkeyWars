@@ -1,0 +1,6 @@
+#ifndef ENGINE_GAMEFLOW_SETUPLOADINGBACKDROPREV1_H
+#define ENGINE_GAMEFLOW_SETUPLOADINGBACKDROPREV1_H
+#include "COMMON/GAME_SESSION.H"
+
+void Session_SetupLoadingBackdropRev1(GameSession *state);
+#endif

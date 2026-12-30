@@ -11,6 +11,7 @@
 #include "AI/NAV/PORTAL_LINKNAVIGATIONOBJECTS.H"
 #include "COMMON/LISTHEADER.H"
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
+#include "AI/NAV/PORTAL/PORTAL.H"
 
 /* 800C6E58.CPP */
 #if !(defined(VERSION_US_REV1))
@@ -103,7 +104,7 @@ void Portal_LinkNavigationObjects(CNavData *graph) {
             if (id != 1614) {
                 if (candidate != 1603 && candidate != 1604) continue;
                 struct ActorModelIndexView *model = actor->definition;
-                candidate = Scene_GetModelIdAtIndex(&g_world, model->modelIndex);
+                candidate = (u32)Scene_GetModelIdAtIndex(&g_world, model->modelIndex);
             }
             if (candidate != id) continue;
             f32 distance = Graphu64_GetPointDistance(&point->position, &actor->position0);

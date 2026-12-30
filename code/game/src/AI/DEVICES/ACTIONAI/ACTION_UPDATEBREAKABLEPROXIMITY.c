@@ -42,15 +42,13 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
     SharedPlayer *player;
     Shared_PlayerSettingsRecord *profile;
     CGameStatus *rules;
-    u8 *record;
     SharedPlayer *node;
     LvDelta d;
-    u8 *settings, *status, *list;
     f32 distance;
     u32 t1;
     switch (kind) {
     case 1614:
-        player = (SharedPlayer *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
+        player = (SharedPlayer *)(void *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
         if (player != 0 && player->health != 0 && hit->requestedState != hit->state) {
             rules = &g_gameSettings.counters;
             profile = player->record;
@@ -73,7 +71,7 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
         if (hit->requestedState == hit->state) {
             return;
         }
-        player = (SharedPlayer *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
+        player = (SharedPlayer *)(void *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
         if (player == 0 || !G_HasFlag(player->record)) {
 #line 80
             return;
@@ -107,7 +105,7 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
             }
             for (node = ((SharedPlayer *)(*(void **)&g_transientPlayerList)); node != 0; node = (SharedPlayer *)node->next) {
                 if (node->view != 0) {
-                    Camera_PostScreenMessage((u8 *)g_gameSession.players, node->view, ((void *)(g_breakableNotificationText)));
+                    Camera_PostScreenMessage((struct ScreenMessageOwner *)(void *)(u8 *)g_gameSession.players, node->view, ((void *)(g_breakableNotificationText)));
                 }
             }
 #line 129
@@ -117,9 +115,9 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
         break;
     }
     if (hit->busy != 0) {
-        if (*(u32 *)state & 2) {
-            t1 = self->flags & ~0x2000;
-            self->flags = t1 & ~0x100;
+        if (*(u32 *)(void *)state & 2) {
+            t1 = (u32)(self->flags & ~0x2000);
+            self->flags = (s32)(t1 & (u32)~0x100);
         }
         if (hit->actionDuration != 0) {
             Actor_RequestActorState(self, hit, 0);
@@ -166,7 +164,7 @@ s32 Action_ShowTriggerMessage(LevelActor *object, Dest *guard, SharedPlayer *pla
         Gsky_PostTargetedScreenMessage(g_gameSession.players, fallback, gameplaySoundValue(index), (intptr_t)object, gameplaySoundWeight());
         index = record->soundIndex;
         callback = gameplaySoundHook(index);
-        if (callback != 0) G_SoundFlat(callback);
+        if (callback != 0) G_SoundFlat((uint32_t)callback);
     }
     return 0;
 out1:
@@ -192,7 +190,7 @@ extern void Gobjinst_DrawActorModelWithViewEffects(LevelActor *, void *, Lookup 
 /** Run the object's optional update hook, then copy one of two byte pairs into the record header. */
 
 void Actionai_CopyTrackBytes(LevelActor *owner, Dest *event) {
-    char *base = &(((struct NavigationTrack *)(owner->definition)))->segment;
+    char *base = (char *)&(((struct NavigationTrack *)(owner->definition)))->segment;
     StateEntry *hook = ((StateEntry *)(event->entry));
 
     if (hook != 0 && hook->update != 0) {
@@ -219,7 +217,7 @@ void Actionai_InitBreakableMotion(LevelActor *actor, Dest *motionState) {
         actor->flags = actor->flags | 0x10000;
         return;
     }
-    actor->flags = actor->flags & 0xFFFEFFFF;
+    actor->flags = (s32)((unsigned int)actor->flags & 0xFFFEFFFF);
 }
 
 /** Update actor state and clear flags for the relevant actor classes. */
@@ -252,6 +250,7 @@ void Action_ActivateBreakableState(struct LevelActor *levelActor, struct Dest *s
 
 /* The kind-10 actor initializer installs the state table containing this callback. */
 s32 Actionai_UpdateTriggerFlag(LevelActor *actor, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     void *resource = ((void *)(actor->definition));
 #line 266
     BreakableDefinition *definition = resource;
@@ -267,12 +266,13 @@ s32 Actionai_UpdateTriggerFlag(LevelActor *actor, struct Dest *unusedBehavior) {
 }
 
 void Action_ClearBreakableState(struct LevelActor *actor, struct Dest *actorMotionState) {
-    Dest *state = actorMotionState;
+    (void)actorMotionState;
     Rumble_SetActorStateBit(&g_world, actor, 0);
     Link_DispatchActorLinks(actor, 0x200000, actor);
 }
 
 s32 Actionai_UpdateHealthFlag(LevelActor *actor, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     s32 val;
 
     val = (((BreakableDefinition *)(actor->definition)))->health;
@@ -288,6 +288,7 @@ s32 Actionai_UpdateHealthFlag(LevelActor *actor, struct Dest *unusedBehavior) {
 }
 
 void Action_SetBreakableState(struct LevelActor *actor, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     BreakableDefinition *breakableDefinition;
     s32 hitFlags;
     s32 masked;
@@ -300,7 +301,7 @@ void Action_SetBreakableState(struct LevelActor *actor, struct Dest *unusedBehav
     if (g_actionStateTransitionPending == 0) {
         Link_DispatchActorLinks(actor, 0x80000, actor);
     }
-    Fx_RecycleOwnerParticles(&g_actorParticleScene, actor);
+    Fx_RecycleOwnerParticles((struct RibbonWorld *)(void *)&g_actorParticleScene, actor);
 #line 312
     if (pFlag->mode != 4) {
         hitFlags = ((LevelActor *)actor)->flags | 0x08000000;
@@ -318,6 +319,7 @@ void Action_SetBreakableState(struct LevelActor *actor, struct Dest *unusedBehav
 }
 
 void Actionai_SetDrawHandler(struct LevelActor *unused0, struct Dest *motionState) {
+    (void)unused0;
     Dest *state = motionState;
     ((state->draw) = (&Actionai_DrawFadedActor));
 #line 329
@@ -325,6 +327,7 @@ void Actionai_SetDrawHandler(struct LevelActor *unused0, struct Dest *motionStat
 
 /** Clears two flags of an actor once it has been in its state for longer than the motion threshold. */
 void Actionai_ClearMotionFlags(LevelActor *object, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     if (object->behavior.stateTimer > k_actionMotionThreshold) {
         int flags = object->flags;
         flags &= ~0x2000;
@@ -334,6 +337,7 @@ void Actionai_ClearMotionFlags(LevelActor *object, struct Dest *unusedBehavior) 
 }
 
 void Action_RequestStateOn(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord) {
+    (void)unusedTriggerRecord;
     if (!is_idle_base(a)) {
         Actor_RequestActorState(a, b, 1);
     }
@@ -344,6 +348,7 @@ void Actionai_EnableTrigger(Trigger *trigger) {
 }
 
 void Action_RequestStateOff(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord) {
+    (void)unusedTriggerRecord;
     if (!is_idle_base(a)) {
         Actor_RequestActorState(a, b, 0);
     }
@@ -360,7 +365,7 @@ void Actionai_DrawFadedActor(LevelActor *actor, Dest *input, struct ActorRenderS
         remaining = 0.0f;
     }
     g_menuModelFillColor[3] = remaining;
-    Gobjinst_DrawActorModelWithViewEffects(actor, input, lookup);
+    Gobjinst_DrawActorModelWithViewEffects(actor, input, (Lookup *)lookup);
 }
 
 

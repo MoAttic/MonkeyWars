@@ -12,12 +12,12 @@
 #include "COMMON/CHANNEL.H"
 #include "COMMON/KILL_LINE.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "COMMON/PLAYER_CALLS.H"
 
 /** Start the actor effect and attach optional source-specific resources; the European cartridges pick
     each resource from a per-language table. */
 
 extern void *g_playerSourceEffectStartMessage;
-extern void *g_playerSourceEffectOwnerFormat;
 extern void *g_playerSourceEffectFinalMessage;
 
 
@@ -58,7 +58,7 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
     }
 
     payload = state->effectPayload;
-    (void)snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormat)),
+    (void)snprintf((char *)payload, sizeof state->effectPayload, "Smack %s",
                   Fighter_Label((Shared_PlayerSettingsRecord *)(source->record)));
     Player_CollapseKillSpaces((char *)payload);
 #line 107

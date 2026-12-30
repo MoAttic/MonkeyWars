@@ -20,6 +20,7 @@
 #include "WEAPONS/BARREL_APPLYCLAMPEDTURN.H"
 #include "WEAPONS/BARREL_UPDATETRACKGOALS.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
+#include "AI/ENEMIES/TURRETAI/TURRET_TRACKTARGET.H"
 
 void AI_DynTurretGetTargetInfo(SharedPlayer *player, Dest *rider, CTargetInfo *result);
 
@@ -176,6 +177,7 @@ changed:
 }
 
 void *Turret_BuildPlaneRot(void *out, void *actor, Dest *rotation) {
+    (void)actor;
     CVector3 angles;
     angles.x = rotation->tilt.x;
     angles.y = rotation->tilt.y;
@@ -236,9 +238,9 @@ void Turret_Setup(LevelActor *actor, Dest *turret) {
 void Turret_Advance(struct LevelActor *levelActor, Dest *state) {
     char *actor = (char *)levelActor;
     if (state->entry != 0 && ((StateEntry *)(state->entry))->update != 0) {
-        ((StateEntry *)(state->entry))->update((LevelActor *)actor, state);
+        ((StateEntry *)(state->entry))->update((LevelActor *)(void *)actor, state);
     }
-    if (((LevelActor *)(actor))->type == 1036) {
+    if (((LevelActor *)(void *)(actor))->type == 1036) {
         state->restPitch += g_frameElapsedTime;
         if (k_turretStateTimeout < state->restPitch || state->actionDuration <= 0) {
             Actor_RequestActorState(actor, state, 64);
@@ -248,6 +250,7 @@ void Turret_Advance(struct LevelActor *levelActor, Dest *state) {
 
 /** Return the nested record's field, or a fallback constant when zero. */
 int Turret_Anim_ACTIVATE(LevelActor *owner, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     int activationAnimation = (((struct MenuRules *)(owner->definition)))->locked;
 #line 244
     if (activationAnimation != 0) {

@@ -57,17 +57,18 @@ f32 *Particle_ParentTransform(Shared_Particle *particle, GameplayCamera *camera)
         value = Region_GetPolygonHeight(0, particle->inst.pos.x, particle->inst.pos.z);
         if (particle->inst.pos.y - value <= 0.01f) {
             Region_GetPolygonUpQuat(&up, 0);
-            MatrixFromQuaternion(&up, tilt);
+            MatrixFromQuaternion(&up.x, tilt);
             matrix = g_particleYawMatrixScratch;
             Graphu64_MultiplyAffineMatrices(matrix, g_particlePitchMatrixScratch, tilt);
             return matrix;
         }
         /* off the floor it lies flat */
+        [[fallthrough]];
     case PARTICLE_ALIGN_FLAT:
         return g_particlePitchMatrixScratch;
     case PARTICLE_ALIGN_CEILING:
         Region_GetCachedUpQuat(&up, 0);
-        MatrixFromQuaternion(&up, tilt);
+        MatrixFromQuaternion(&up.x, tilt);
         matrix = g_particleYawMatrixScratch;
         Graphu64_MultiplyAffineMatrices(matrix, g_particlePitchMatrixScratch, tilt);
         return matrix;

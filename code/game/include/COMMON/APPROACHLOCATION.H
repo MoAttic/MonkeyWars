@@ -35,7 +35,7 @@ static inline void approach(LevelActor *actor,LevelActor *target,LevelActor *ref
         if (referenceActor != 0) {
             Graphu64_SubtractVectors(&delta, &target->position0, &referenceActor->position0);
             delta.y = 0;
-            Graphu64_NormalizeVec3(&delta);
+            Graphu64_NormalizeVec3(&delta.x);
         } else {
             delta.x = 0;
             delta.y = 0;

@@ -6,6 +6,7 @@
 #include "RENDER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include "AI/PLAYER/WEAPON_UPDATEHELDALTERNATEFIRE_DATA.H"
 
 /* 8022AE90_10.CPP */
 void Playerai_BeginHeldAlternateFire(struct SharedPlayer *actor) {

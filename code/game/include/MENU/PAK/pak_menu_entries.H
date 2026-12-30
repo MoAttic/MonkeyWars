@@ -16,4 +16,8 @@ extern MenuEntryDrawCallback Menu_DrawMenuModel;
 extern void Menu_MeasureMenuText(MenuBuildEntry *text, CItemInfo *metrics);
 extern void Menu_DrawStyledMenuText(MenuBuildEntry *entry, CItemInfo *placed, CItemInfo *bounds, MenuBuildState *menu,
                                     void *text, s32 forceTileMode);
+
+#include "TYPES.H"
+void Menu_DrawMenuPanel(MenuBuildState *menu, MenuBuildEntry *text, s32 relative);
+void Menu_MoveMenuCursor(MenuBuildState *menu, u8 dir);
 #endif

@@ -16,13 +16,14 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "ONSCRN/PACK_PICTURE.H"
 #include "WEAPONS/WEAPON_RACK.H"
+#include "AI/PLAYER/PLAYER_UPDATEPLAYEREFFECTLIGHTS.H"
 
 /* Puts the crosshair of a pack weapon in place of the one of the game. */
 static void own_crosshair(const SharedPlayer *player, s32 *icon, f32 *scale) {
     const WeaponOperations *const operations = Weapon_Operations(player, player->selectedWeapon);
     if (operations != NULL && operations->crosshair >= 0) {
         *icon = operations->crosshair;
-        *scale = 0.5f * PACK_PICTURE_SIDE;
+        *scale = 0.5f * (f32)PACK_PICTURE_SIDE;
     }
 }
 
@@ -183,7 +184,7 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
         player->powerupCountdown = 0.0f;
     } else if (player->effectLights[2] != 0) {
 #line 186
-        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, player->effectLights[2]);
+        Gdynlight_ReleaseLight((IntrusiveList *)&g_world.resources.dynamicLightPool, player->effectLights[2]);
 #line 187
         player->effectLights[2] = 0;
 #line 188
@@ -232,14 +233,14 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
     } else {
         if (player->effectLights[0] != 0) {
 #line 224
-            Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, player->effectLights[0]);
+            Gdynlight_ReleaseLight((IntrusiveList *)&g_world.resources.dynamicLightPool, player->effectLights[0]);
 #line 225
             player->effectLights[0] = 0;
 #line 226
         }
         if (player->effectLights[1] != 0) {
 #line 228
-            Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, player->effectLights[1]);
+            Gdynlight_ReleaseLight((IntrusiveList *)&g_world.resources.dynamicLightPool, player->effectLights[1]);
 #line 229
             player->effectLights[1] = 0;
 #line 230

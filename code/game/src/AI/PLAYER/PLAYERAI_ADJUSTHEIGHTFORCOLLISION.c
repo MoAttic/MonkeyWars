@@ -17,6 +17,7 @@
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
 #include "COMMON/RESOURCELOADSTATE.H"
+#include "AI/PLAYER/PLAYERAI_ADJUSTHEIGHTFORCOLLISION.H"
 
 /* Eases a player's crouch depth at 0x718: the target is g_playerCrouchDepthAndMinimumFall[0] while input bits 0xC0000 are
    held or crouching is forced at 0x71C (which also enters state 4 unless already in it) and zero
@@ -83,6 +84,7 @@ s32 Playerai_IsSpeedAboveThreshold(SharedPlayer *actor) {
 }
 
 void Playerai_UpdateCrouchClearance(SharedPlayer *player, LevelActor *actor, s32 unused, s32 *flags, f32 frameStep) {
+    (void)unused;
     s32 held;
     s32 crouch;
     f32 target;

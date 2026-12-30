@@ -11,6 +11,7 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "MENU/MENU_BUILD_STATE.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "MENU/PAK/pak_menu_entries.H"
 
 int IsModeThirteen(void);
 u8 *Menu_GetDynamicItemText(MenuBuildEntry *);

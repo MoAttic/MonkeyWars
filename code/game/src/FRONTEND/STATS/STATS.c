@@ -54,7 +54,7 @@ int G_BadgesStat(int player, int stat, int *value) {
         *value = g_playerStatisticsAccumulatedDeaths[player][0];
         return MOTECH_OK;
     case BADGES_STAT_WINS:
-        *value = *(const s32 *)(record + PROFILE_WINS_OFFSET);
+        *value = *(const s32 *)(const void *)(record + PROFILE_WINS_OFFSET);
         return MOTECH_OK;
     case BADGES_STAT_MEDALS: {
         int medals = 0;

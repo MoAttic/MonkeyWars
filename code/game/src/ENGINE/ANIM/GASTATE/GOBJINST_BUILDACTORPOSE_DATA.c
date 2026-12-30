@@ -14,6 +14,7 @@
 #include "GAME/SOUNDINFO.H"
 #include "COMMON/RESULTS.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
+#include "ENGINE/ANIM/GASTATE/GOBJINST_BUILDACTORPOSE_DATA.H"
 
 /* GASTATE_3.CPP */
 /** Initialize the compact record fields written by the VRAM 0x802624A0 leaf. */
@@ -56,7 +57,7 @@ char *Gastate_GetAnimationPoseSection(void *animationState) {
 }
 
 void *Gastate_GetAnimationEventEntries(void *animationState) {
-    return GetPackSection(Polytrak2_GetResidentResource(animationState), 4) + 8;
+    return (u8 *)GetPackSection(Polytrak2_GetResidentResource(animationState), 4) + 8;
 }
 #line 57
 
@@ -83,9 +84,9 @@ s32 Gastate_RequestAnimationResource(void *animationState, void *resourceTable, 
     }
 
     key = LocatePackSection(resourceTable, resourceGroup, animationId, &resourceBytes);
-    resource = Cache_RequestResource(0, key, key, resourceBytes, 4, (uintptr_t)animationState,
+    resource = Cache_RequestResource(0, (u32)key, (u32)key, (u32)resourceBytes, 4, (uintptr_t)animationState,
 #line 104
-                            &Polytrak2_RebuildExpandedAnimationResource, g_animationText, 0);
+                            (void *)&Polytrak2_RebuildExpandedAnimationResource, g_animationText, 0);
     ((out->resource) = (resource));
 #line 106
     if (!Gastate_IsAnimationResourceRetained(animationState)) {

@@ -15,6 +15,7 @@
 #include "COMMON/PACKEDMESHMATERIAL.H"
 #include "PORT/GAME_FAIL.H"
 #include "assets/particle_sounds.h"
+#include "OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.H"
 
 /* Spawns the pickups of a level: between Cinema_ClearPlaybackFlag and Cinema_SetPlaybackFlag it passes every item of both item tables whose kind is 1, 2, 4 or 10 to Scene_DispatchEnabledEntityTrigger. */
 
@@ -100,6 +101,7 @@ void Scene_RelocateParticleEffectData(uintptr_t world, struct ResourceLoadReques
 }
 
 void Scene_ScaleDefinitionFields(uintptr_t unusedArgument, struct ResourceLoadRequest *loadRequest) {
+    (void)unusedArgument;
     void ***handle = (void ***)loadRequest;
     f32 scale;
     void *obj;

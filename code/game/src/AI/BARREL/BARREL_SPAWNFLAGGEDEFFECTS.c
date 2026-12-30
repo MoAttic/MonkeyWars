@@ -22,6 +22,8 @@
 #include "MENU/TEAMMENU.H"
 #include "MENU/TEAM/BARREL_CLEARTARGETINFO.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
+#include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
 
 /* 80213ED4_19.CPP */
 void Barrel_AddActorYaw(LevelActor *actor, f32 yawDelta) {
@@ -134,7 +136,7 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
     }
     /* The sound field holds the voice handle of the loop playing now. A turret asks for its loop on every step it turns, so
      * the loop goes on while it plays, and only another cue replaces it. */
-    if (G_SoundVoicePlays(((Dest *)stateController)->sound, sixth)) {
+    if (G_SoundVoicePlays(((Dest *)stateController)->sound, (uint32_t)sixth)) {
         return;
     }
     fallback = -1;
@@ -152,7 +154,7 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
 #line 148
     }
 
-    ((Dest *)stateController)->sound = G_SoundAt(sixth, ((LevelActor *)actor)->position0, fallback);
+    ((Dest *)stateController)->sound = G_SoundAt((uint32_t)sixth, ((LevelActor *)actor)->position0, fallback);
 #line 153
 }
 
@@ -199,6 +201,7 @@ extern void InstHdr_CopyActorPositionAndModel(void *levelActor, struct Triple va
 
 void Barrel_FindOffsetApproachPosition(void *actor, s32 unused, void *target, SharedPlayer *player,
                    void *positionOut, void **modelFlagsOut) {
+    (void)unused;
     CVector3 offset;
     CVector3 position;
     f32 distance;
@@ -221,6 +224,7 @@ void Barrel_FindOffsetApproachPosition(void *actor, s32 unused, void *target, Sh
 }
 
 void Barrel_ClearTargetInfo(SharedPlayer *actorView, void *unused1, CTargetInfo *targetInfo) {
+    (void)unused1;
     CVector3 position = actorView->actor.position0;
     CVector3 zero = {0.0f, 0.0f, 0.0f};
 
@@ -237,6 +241,7 @@ void Barrel_ClearTargetInfo(SharedPlayer *actorView, void *unused1, CTargetInfo 
 }
 
 void Barrel_SpawnEffectsFromMask(SharedPlayer *actor, s32 unused1, s32 effectMask, s32 *entry) {
+    (void)unused1;
     if (entry[0] != 0) {
         do {
             if (((u32)effectMask & (u32)entry[0]) != 0U) {

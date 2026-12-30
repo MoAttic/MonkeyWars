@@ -8,6 +8,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
 #endif
+#include "ENGINE/DEFS/DEFS_IMAGE.H"
 #include <stddef.h>
 #include <stdint.h>
 #ifdef _WIN32

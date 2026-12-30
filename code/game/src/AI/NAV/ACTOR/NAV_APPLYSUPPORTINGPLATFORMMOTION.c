@@ -5,6 +5,7 @@
 #include "GAME/BUILDDIRECTIONMATRIX.H"
 #include "COMMON/CCOLLISIONINFO2_T.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "AI/NAV/ACTOR/NAV_APPLYSUPPORTINGPLATFORMMOTION.H"
 
 
 extern u8 *InstHdr_GetEnabledItemValue(LevelActor *item);
@@ -16,6 +17,7 @@ extern int Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, CColli
 
 
 void Actor_ApplySupportingPlatformMotion(LevelActor *player, void *unused1, f32 frameStep) {
+    (void)unused1;
     CVector3 saved_velocity;
     CVector3 position;
     CVector3 transformed;
@@ -24,7 +26,7 @@ void Actor_ApplySupportingPlatformMotion(LevelActor *player, void *unused1, f32 
     f32 amount;
 
     object = InstHdr_GetEnabledItemValue(player);
-    if ((object != 0) && (((struct ActorDefinitionFlagsView *)(((LevelActor *)object)->definition))->kind == 2)) {
+    if ((object != 0) && (((struct ActorDefinitionFlagsView *)(((LevelActor *)(void *)object)->definition))->kind == 2)) {
 #line 32
         position = player->position0;
         InstHdr_GetActorTargetOffset(object, &saved_velocity);
@@ -35,11 +37,11 @@ void Actor_ApplySupportingPlatformMotion(LevelActor *player, void *unused1, f32 
         player->position1.x = 0.0f;
         player->position1.y = 0.0f;
         player->position1.z = 0.0f;
-        Graphu64_SubtractVectors(&transformed, &position, &((LevelActor *)object)->position0);
+        Graphu64_SubtractVectors(&transformed, &position, &((LevelActor *)(void *)object)->position0);
         amount = InstHdr_GetActorTargetHeight(object);
         BuildYawMatrix(&matrix, amount);
         Graphu64_TransformPoints(&matrix, &transformed, &transformed, 1);
-        Graphu64_AddVec3(&transformed, &transformed, &((LevelActor *)object)->position0);
+        Graphu64_AddVec3(&transformed, &transformed, &((LevelActor *)(void *)object)->position0);
         Graphu64_SubtractVectors(&transformed, &transformed, &position);
         player->yaw += amount;
         Graphu64_AddVec3(&position, &position, &transformed);

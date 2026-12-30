@@ -22,7 +22,7 @@ extern void Graphu64_ConvertMatrixToFloat(f32 *, PackedMatrixWords *);
 extern void Graphu64_TransformPoint(void *, void *, void *);
 extern void Graphu64_TransformDirection(void *, void *, void *);
 extern void Graphu64_NormalizeVec3(f32 *);
-extern struct CacheResourceBlockView *Cache_AllocateResource(s32, s32, u32, void *);
+extern struct CacheResourceBlockView *Cache_AllocateResource(s32, s32, u32, const void *);
 extern void Cache_MarkResourceInUse(s32, struct CacheResourceNode *);
 extern void Cache_UnlockResource(void *, struct CacheResourceNode *);
 extern u32 Game_F32ToU32(f32);

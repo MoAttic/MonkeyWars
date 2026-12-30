@@ -13,6 +13,7 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "TYPES.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
+#include "AI/PLAYER/PLAYERAI_TOGGLEFORCEMARKER.H"
 
 
 
@@ -55,7 +56,7 @@ void Player_TransformPointByViewOrOwnerMatrix(void *player, CVector3 *point) {
 void Playerai_AddCappedEventCounter(void *player, s32 increment) {
     u16 wrappedSum;
     u16 cappedCounter;
-    wrappedSum = (((SharedPlayer *)player)->forceMarkerCounter) + increment;
+    wrappedSum = (u16)((((SharedPlayer *)player)->forceMarkerCounter) + increment);
     cappedCounter = wrappedSum;
     (((SharedPlayer *)player)->forceMarkerCounter) = wrappedSum;
     if (cappedCounter >= 101U) {
@@ -96,6 +97,7 @@ extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 /* Copy of Playerai_BuildForceMarkerTransform: orients the marker matrix along the aim normal, moves it to the marker origin
  * pushed 5.12 units off the surface and packs it into the player's marker transform. */
 static inline void buildForceMarkerTransform(SharedPlayer *player, s32 attract, CVector3 *normal) {
+    (void)attract;
     Matrix matrix;
     CVector3 offset;
     BuildDirectionMatrix(&matrix, normal);

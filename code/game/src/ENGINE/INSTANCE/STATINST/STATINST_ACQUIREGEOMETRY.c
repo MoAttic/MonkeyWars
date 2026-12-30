@@ -8,6 +8,7 @@
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "PORT/GAME_FAIL.H"
+#include "ENGINE/INSTANCE/STATINST/STATINST_ACQUIREGEOMETRY.H"
 
 extern s32 GetDirectoryEntry(s32 *,s32,s32);
 extern s32 LocatePackSection(void *,s32,s32,s32 *);
@@ -26,7 +27,7 @@ void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index) {
 #line 23
     }
     if (index != owner->index) {
-        block = (void **)Cache_RequestResource(0,owner->owner,owner->owner,24,0,0,0,g_statObjectIndexText,1);
+        block = (void **)Cache_RequestResource(0,(u32)owner->owner,(u32)owner->owner,24,0,0,0,g_statObjectIndexText,1);
         if (block != 0) {
             key = GetDirectoryEntry(((s32 *)(*(void **)block)),owner->owner,1);
 #line 31
@@ -46,6 +47,6 @@ void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index) {
         }
     }
     if (owner->selected != 0) {
-        return Cache_RequestResource(0,owner->selected,owner->selected,owner->size,0,0,Geometry_ExpandBasicModel,s_statModelText,1);
+        return Cache_RequestResource(0,(u32)owner->selected,(u32)owner->selected,(u32)owner->size,0,0,(void *)Geometry_ExpandBasicModel,s_statModelText,1);
     } else { return 0; }
 }

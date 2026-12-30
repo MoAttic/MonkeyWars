@@ -12,6 +12,7 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/OBJB.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
+#include "AI/PLAYER/PLAYERAI_OFFSETACTORFORSTATE15_DATA.H"
 extern void Player_ReleaseObjectHandles(SharedPlayer *object);
 
 
@@ -26,10 +27,11 @@ extern void Player_UpdateViewAngles(void *, void *, void *, f32);
 
 extern void ContPad_ClearControllerInput(void *object);
 
-s32 CCinema_RequestTrackWithCallbacks(s32, void *, s32 *);
+s32 CCinema_RequestTrackWithCallbacks(s32, ContextCallback, VoidCallback);
 
 
 void Playerai_BeginRoundEndWait(SharedPlayer *widget, struct LevelActor *unusedBodyActor) {
+    (void)unusedBodyActor;
     s32 clearedActorFlags;
 
     widget->roundEndWait = 0;
@@ -43,7 +45,7 @@ void Playerai_BeginRoundEndWait(SharedPlayer *widget, struct LevelActor *unusedB
     widget->jumpCooldown = 0.0f;
     widget->zoom = 0;
     widget->actor.flags = (s32)((u32)clearedActorFlags | 0x01000000u);
-    if (((s32 *)(widget->character))== &g_playerSpecialAnimationTable) {
+    if (widget->character == g_playerSpecialAnimationTable) {
 #line 53
         widget->animationId = 24100;
     } else {
@@ -52,6 +54,7 @@ void Playerai_BeginRoundEndWait(SharedPlayer *widget, struct LevelActor *unusedB
 }
 
 void Playerai_UpdateRoundEndWait(SharedPlayer *player, struct LevelActor *unusedBodyActor, f32 frameStep) {
+    (void)unusedBodyActor;
     f32 wait;
     f32 waitLimit;
     CGameStatus *mode;
@@ -63,7 +66,7 @@ void Playerai_UpdateRoundEndWait(SharedPlayer *player, struct LevelActor *unused
     player->jumpCooldown = 0.0f;
     player->zoom = 0;
     player->actor.flags = (s32)((u32)player->actor.flags | 0x01000000u);
-    if (((s32 *)(player->character))== &g_playerSpecialAnimationTable) {
+    if (player->character == g_playerSpecialAnimationTable) {
 #line 72
         player->animationId = 24100;
     } else {
@@ -87,6 +90,7 @@ void Playerai_UpdateRoundEndViewAngles(struct SharedPlayer *player, struct Level
 }
 
 void Playerai_UpdateShortSequenceWait(struct SharedPlayer *player, struct LevelActor *unusedBodyActor, f32 frameStep) {
+    (void)unusedBodyActor;
     SharedPlayer *actor = player;
     if (actor->sequenceBusy == 0) {
         if (((u32)actor->stateTimer & 0x8000u) == 0) {
@@ -100,11 +104,14 @@ void Playerai_UpdateShortSequenceWait(struct SharedPlayer *player, struct LevelA
 
 /** Set bit 0x20 in the word at object offset 0x122C. */
 void Playerai_SetRunEndFlag(struct SharedPlayer *player, struct LevelActor *unusedBodyActor) {
-    player->fxFlags = (s32)((u32)player->fxFlags | 0x20u);
+    (void)unusedBodyActor;
+    player->fxFlags = ((u32)player->fxFlags | 0x20u);
 }
 
 void Playerai_UpdateRunEndTransition(struct SharedPlayer *runEndPlayer, struct LevelActor *unusedBodyActor, f32 unusedFrameStep)
 {
+    (void)unusedBodyActor;
+    (void)unusedFrameStep;
   f32 elapsedTime;
   elapsedTime = ((SharedPlayer *)(runEndPlayer))->stateTime;
   if (g_playerRunEndTransitionDelay < elapsedTime)
@@ -112,7 +119,7 @@ void Playerai_UpdateRunEndTransition(struct SharedPlayer *runEndPlayer, struct L
     ((SharedPlayer *)(runEndPlayer))->roundResetWordB = 1;
     ((SharedPlayer *)(runEndPlayer))->fxStage = -1;
     ((SharedPlayer *)(runEndPlayer))->fxTime = 0;
-    ((SharedPlayer *)(runEndPlayer))->fxFlags = (s32)((u32)((SharedPlayer *)(runEndPlayer))->fxFlags & ~0x20u);
+    ((SharedPlayer *)(runEndPlayer))->fxFlags = ((u32)((SharedPlayer *)(runEndPlayer))->fxFlags & ~0x20u);
     Player_UpdateRunEndPlayer(runEndPlayer);
     ((SharedPlayer *)(runEndPlayer))->actor.scale.x = g_playerRunEndModelScale;
     ((SharedPlayer *)(runEndPlayer))->actor.scale.y = g_playerRunEndModelScale;
@@ -127,6 +134,7 @@ void Playerai_UpdateRunEndTransition(struct SharedPlayer *runEndPlayer, struct L
 }
 
 void Playerai_RequestTrackFifty(struct SharedPlayer *requestValue, struct LevelActor *unusedBodyActor) {
+    (void)unusedBodyActor;
     g_playerTrackFiftyRequest = requestValue;
     CCinema_RequestTrackWithCallbacks(80, 0, &Playerai_UpdateStoredRunEndPlayer);
 }

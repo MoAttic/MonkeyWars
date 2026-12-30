@@ -6,6 +6,7 @@
 #include "TYPES.H"
 #include "COMMON/SELF.H"
 #include "LISTS/LISTS.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
 
 /* Initializes an empty linked-list header by clearing its two links and count. */
 void Lists_ClearHeader(ListHeader *list) {

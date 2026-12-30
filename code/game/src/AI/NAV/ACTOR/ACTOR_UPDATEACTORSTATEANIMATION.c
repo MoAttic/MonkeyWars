@@ -9,6 +9,7 @@
 
 
 #include "COMMON/GOBJINST_ANIMATION_KIND.H"
+#include "AI/NAV/ACTOR/ACTOR_UPDATEACTORSTATEANIMATION.H"
 extern int Defs_IsAddressInStaticRanges(uintptr_t);
 extern int Defs_IsAddressInCodeRanges(uintptr_t);
 extern s32 Gobjinst_ChooseAnimationVariant(void *, s32, s32);

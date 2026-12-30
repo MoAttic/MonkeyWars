@@ -141,9 +141,7 @@ struct PlayerSequenceResourceView {
     u32 resourceFlagBits;
     char pad44[0xFC - 0x44 - sizeof(u32)];
     f32 scaleX;
-    char padFC[0x100 - 0xFC - sizeof(f32)];
     f32 scaleY;
-    char pad100[0x104 - 0x100 - sizeof(f32)];
     f32 scaleZ;
 };
 /* The player sequence resource of the character pack (character pack section): 264 bytes. */

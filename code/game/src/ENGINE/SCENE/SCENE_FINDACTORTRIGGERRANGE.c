@@ -15,6 +15,8 @@
 
 #include "COMMON/TRIPLE_VECTOR.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
+#include "ENGINE/SCENE_LOCATETEXTURERESOURCE.H"
+#include "ENGINE/SCENE/SCENE_FINDACTORTRIGGERRANGE.H"
 
 
 
@@ -95,12 +97,12 @@ s32 Scene_FindAlternateTriggerRange(char *world, u16 *triggerIds, uintptr_t *fir
     uintptr_t alternateRecordIndex;
     s32 alternateRecordCount;
 
-    alternateRecordIndex = ((uintptr_t)((Shared_World *)world)->alternateRecordIndex);
-    alternateRecordCount = ((Shared_World *)world)->alternateRecordCount;
+    alternateRecordIndex = ((uintptr_t)((Shared_World *)(void *)world)->alternateRecordIndex);
+    alternateRecordCount = ((Shared_World *)(void *)world)->alternateRecordCount;
     matchCount = Defs_FindSortedGroupRange(((u32 *)(alternateRecordIndex)), alternateRecordCount, *triggerIds,
         &groupFirst, &groupLast);
     if (matchCount != 0) {
-        *firstIndex = ((uintptr_t)((Shared_World *)world)->alternateRecordArray) + (groupFirst * sizeof(Record14));
+        *firstIndex = ((uintptr_t)((Shared_World *)(void *)world)->alternateRecordArray) + ((size_t)groupFirst * sizeof(Record14));
         matchCount = (groupLast - groupFirst) + 1;
         *lastIndex = matchCount;
     } else {
@@ -121,8 +123,8 @@ void Scene_FindActorTriggerRange(char *world, void *levelActor, uintptr_t *first
     s32 recordCount;
 
     if (!((u32)((LevelActor *)levelActor)->flags & 0x80000u)) {
-        first = ((uintptr_t)((Shared_World *)world)->actors);
-        actorCount = ((Shared_World *)world)->actorCount;
+        first = ((uintptr_t)((Shared_World *)(void *)world)->actors);
+        actorCount = ((Shared_World *)(void *)world)->actorCount;
         index = -1;
         if (actorCount > 0 && ((uintptr_t)(levelActor)) >= first) {
             if (first + (size_t)(actorCount - 1) * sizeof(LevelActor) >= ((uintptr_t)(levelActor))) {
@@ -136,12 +138,12 @@ void Scene_FindActorTriggerRange(char *world, void *levelActor, uintptr_t *first
         *lastIndex = 0;
         return;
     }
-    recordIndex = ((uintptr_t)((Shared_World *)world)->recordIndex);
-    recordCount = ((Shared_World *)world)->recordCount;
-    sortedGroupRangeResult = Defs_FindSortedGroupRange(((u32 *)(recordIndex)), recordCount, index,
+    recordIndex = ((uintptr_t)((Shared_World *)(void *)world)->recordIndex);
+    recordCount = ((Shared_World *)(void *)world)->recordCount;
+    sortedGroupRangeResult = Defs_FindSortedGroupRange(((u32 *)(recordIndex)), recordCount, (u32)index,
         &groupFirst, &last);
     if (sortedGroupRangeResult != 0) {
-        *firstIndex = ((uintptr_t)((Shared_World *)world)->recordArray) + (groupFirst * sizeof(Record14));
+        *firstIndex = ((uintptr_t)((Shared_World *)(void *)world)->recordArray) + ((size_t)groupFirst * sizeof(Record14));
         *lastIndex = (last - groupFirst) + 1;
     } else {
         *firstIndex = 0;
@@ -185,8 +187,8 @@ s32 Scene_TestTriggerKindFlags(char *object, s32 type) {
     s32 index;
     Record14 *record;
 
-    index = ((Shared_World *)object)->recordCount;
-    record = ((Record14 *)(((Shared_World *)object)->recordArray));
+    index = ((Shared_World *)(void *)object)->recordCount;
+    record = ((Record14 *)(((Shared_World *)(void *)object)->recordArray));
     index--;
     if (index != -1) {
         do {
@@ -199,8 +201,8 @@ s32 Scene_TestTriggerKindFlags(char *object, s32 type) {
         } while (index != -1);
     }
 
-    index = ((Shared_World *)object)->alternateRecordCount;
-    record = ((Record14 *)(((Shared_World *)object)->alternateRecordArray));
+    index = ((Shared_World *)(void *)object)->alternateRecordCount;
+    record = ((Record14 *)(((Shared_World *)(void *)object)->alternateRecordArray));
     index--;
     if (index != -1) {
         do {

@@ -8,6 +8,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "TYPES.H"
+#include "ENGINE/EVENTS/EVENTS_POSTGAMEPLAYMESSAGE.H"
 
 extern float k_eventEmitterAngleConstants[2];
 extern void Gsky_StartEmitter(void *obj, f32 amplitudeX, f32 amplitudeY, f32 amplitudeZ, f32 scale, s32 value, CVector3 pos);
@@ -15,6 +16,9 @@ extern void Gsky_StartEmitter(void *obj, f32 amplitudeX, f32 amplitudeY, f32 amp
 
 
 void Events_StartEnabledCameraEmitter(void *unused0, void *unused1, s32 unused2, CVector3 t, ContactEffectStyle vBits) {
+    (void)unused0;
+    (void)unused1;
+    (void)unused2;
     Vec4s v;
     __builtin_memcpy(&v, &vBits, sizeof v);
     Gsky_StartEmitter(g_gameSession.players, (f32) v.x, (f32) v.y, (f32) v.z, (f32) v.w * k_eventEmitterAngleConstants[0], 1, t);
@@ -22,6 +26,9 @@ void Events_StartEnabledCameraEmitter(void *unused0, void *unused1, s32 unused2,
 
 _Static_assert(sizeof(Vec4s) == sizeof(ContactEffectStyle), "Events_StartDisabledCameraEmitter payload has the size of the handler payload");
 void Events_StartDisabledCameraEmitter(void *unused0, void *unused1, s32 unused2, CVector3 t, ContactEffectStyle vBits) {
+    (void)unused0;
+    (void)unused1;
+    (void)unused2;
     Vec4s v;
     __builtin_memcpy(&v, &vBits, sizeof v);
     Gsky_StartEmitter(g_gameSession.players, (f32) v.x, (f32) v.y, (f32) v.z, (f32) v.w * k_eventEmitterAngleConstants[0], 0, t);
@@ -33,6 +40,9 @@ void Events_StartDisabledCameraEmitter(void *unused0, void *unused1, s32 unused2
 
 _Static_assert(sizeof(ResourceManagerState) == sizeof(ContactEffectStyle), "Events_PostGameplayMessage payload has the size of the handler payload");
 void Events_PostGameplayMessage(void *owner, void *actorArg, s32 event, CVector3 position, ContactEffectStyle paramsBits) {
+    (void)owner;
+    (void)event;
+    (void)position;
     LevelActor * actor = actorArg;
     ResourceManagerState params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
@@ -56,6 +66,6 @@ void Events_PostGameplayMessage(void *owner, void *actorArg, s32 event, CVector3
 #endif
     }
     if (gameplaySoundHook(params.active) != 0) {
-        G_SoundFlat(gameplaySoundHook(params.active));
+        G_SoundFlat((uint32_t)gameplaySoundHook(params.active));
     }
 }

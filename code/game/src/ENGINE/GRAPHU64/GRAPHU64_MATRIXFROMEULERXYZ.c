@@ -6,6 +6,9 @@
 #include "TYPES.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/POOLED_FLOATS.H"
+#include "COMMON/BALLISTICPARAMS.H"
+#include "COMMON/OUTPUT.H"
+#include "ENGINE/GRAPHU64/GRAPHU64_MATRIXFROMEULERXYZ.H"
 
 
 static __inline__ CVector3 project(CVector3 *vector, CVector3 *planeNormal) {

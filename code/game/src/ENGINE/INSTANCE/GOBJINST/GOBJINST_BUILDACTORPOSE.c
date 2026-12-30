@@ -22,6 +22,7 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "renderer/r_interp.h"
 #include "renderer/r_lights.h"
+#include "ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORPOSE.H"
 
 _Static_assert(__builtin_offsetof(Shared_PosePartEntry, u.b.flags) == 0x65, "model part flag offset");
 
@@ -387,7 +388,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
     isRoot = actor->flags & 1;
     isKind9 = ((Shared_PoseModel *)(actor->definition))->kind == 9;
 #line 304
-    mem = Cache_RequestResource(0, actor->resourceKey, actor->resourceKey, ((actor->stateE6 * 4) + 15) & ~7, 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
+    mem = Cache_RequestResource(0, (u32)actor->resourceKey, (u32)actor->resourceKey, ((actor->stateE6 * 4) + 15) & ~7, 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
     skip = ret;
     if (mem != 0) {
         animA = &actor->currentTrack;
@@ -492,7 +493,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
             mtx[0][3][3] = 65536.0f;
             out = ((void *)(uintptr_t)(actor->animationMatrices));
             if (!out) {
-                Cache_UnlockResource(0, mem);
+                Cache_UnlockResource(0, (struct CacheResourceNode *)mem);
                 actor->animationMatrices = 0;
                 return 0;
             }
@@ -504,7 +505,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                 s32 partFlags;
 
                 ctx.index = i;
-                entry = (Shared_PosePartEntry *)&((Shared_PosePartTable *)(ctx.parts))->data[i * ((Shared_PosePartTable *)(ctx.parts))->stride];
+                entry = (Shared_PosePartEntry *)(void *)&((Shared_PosePartTable *)(ctx.parts))->data[i * ((Shared_PosePartTable *)(ctx.parts))->stride];
 #line 411
                 ((ctx.part) = (entry));
 #line 412
@@ -665,7 +666,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                 }
             }
             if (actor->state13B && !s_shadowOnly && !s_forPicture) {
-                Fx_AddActorRibbonSamples(&g_actorParticleScene, actor, &mtx[1]);
+                Fx_AddActorRibbonSamples((RibbonWorld *)(void *)&g_actorParticleScene, actor, (char *)&mtx[1]);
 #line 558
             }
             if (!(actor->flags & 8)) {
@@ -677,7 +678,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
             ret = 1;
             actor->flags |= 0x200;
         }
-        Cache_UnlockResource(0, mem);
+        Cache_UnlockResource(0, (struct CacheResourceNode *)mem);
     }
     if (!ret) {
         actor->animationMatrices = 0;
@@ -797,7 +798,6 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
     void *model;
     void *first;
     s32 visible;
-    s32 spare[6];
     ActorRenderSettings context;
 
 
@@ -808,7 +808,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
         object->flags &= ~0x200;
         return;
     }
-    mem = Cache_RequestResource(0, object->resource, object->resource, object->resourceFlags, 0, 0, 0, s_actorModelVariantResourceTag, 1);
+    mem = Cache_RequestResource(0, (u32)object->resource, (u32)object->resource, (u32)object->resourceFlags, 0, 0, 0, s_actorModelVariantResourceTag, 1);
     if (mem == 0) {
         return;
     }
@@ -835,21 +835,21 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
         if (casts_into_view(object, camera)) {
             draw_shadow_only(object, camera, model);
         }
-        Cache_UnlockResource(0, mem);
+        Cache_UnlockResource(0, (struct CacheResourceNode *)mem);
         return;
     }
     Geometry_InvalidateMaterialKeys();
     TextLoad_ResetTextureCache();
     first = Gobjinst_RequestAnimatedModelVariant(object, object->team);
     if (first == 0) {
-        Cache_UnlockResource(0, mem);
+        Cache_UnlockResource(0, (struct CacheResourceNode *)mem);
         return;
     }
     if (!(object->flags & 0x200) &&
         !Gobjinst_BuildActorPose((LevelActor *)object, ((void *)(*(void **)first)), model)) {
 #line 686
         Cache_UnlockResource(0, first);
-        Cache_UnlockResource(0, mem);
+        Cache_UnlockResource(0, (struct CacheResourceNode *)mem);
         return;
     }
     context.drawModel = visible;
@@ -859,7 +859,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
     draw_actor(object, &context);
 #line 710
     Cache_UnlockResource(0, first);
-    Cache_UnlockResource(0, mem);
+    Cache_UnlockResource(0, (struct CacheResourceNode *)mem);
 }
 #if defined(__has_include)
 #endif

@@ -1,6 +1,7 @@
 #include "COMMON/OBJRECAT5F14.H"
 #include "TYPES.H"
 #include "PORT/GAME_FAIL.H"
+#include "ENGINE/ANIMPOOL/ANIMPOOL_READSIGNEDBITS.H"
 
 void AnimPool_InitializeBitReader(BitReader *reader, void *data) {
     reader->data = data;

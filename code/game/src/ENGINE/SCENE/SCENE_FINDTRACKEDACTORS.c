@@ -25,6 +25,8 @@
 /* SCENE_14.CPP */
 
 #include "SCENE/LEVEL_SECTIONS.H"
+#include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
+#include "RENDER/TIMED_SESSION_TRANSITIONS.H"
 extern s32 g_hudReferenceViewportWidth;
 extern s32 g_hudReferenceViewportHeight;
 
@@ -83,7 +85,7 @@ s32 Scene_FindNearestRouteFrame(void *worldPointer, s32 routeIndex, void *queryP
     item = list->frames;
     if (count > 0) {
         do {
-            Graphu64_SubtractVectors(&position, queryPosition, item);
+            Graphu64_SubtractVectors(&position, queryPosition, (CVector3 *)item);
             distSq = (position.x * position.x) +
                      (position.y * position.y) +
                      (position.z * position.z);
@@ -122,17 +124,17 @@ void *Scene_GetBlLevelData(Shared_World *world, s32 record) {
         if (world->challengeFile != 0) {
             size = 16;
             one = 1;
-            resource = (void **)Cache_RequestResource(0, world->challengeFile,
-                                     world->challengeFile,
-                                     world->challengeFileSize, size, 0, 0,
-                                     g_sceneResourceRequestSpareDe, one);
+            resource = (void **)Cache_RequestResource(0, (u32)world->challengeFile,
+                                     (u32)world->challengeFile,
+                                     (u32)world->challengeFileSize, (u32)size, 0, 0,
+                                     g_sceneResourceRequestSpareDe, (u32)one);
             if (resource != 0) {
                 key = LocatePackSection(((void *)(((uintptr_t)(*(void **)resource)))), world->challengeFile,
 #line 135
                                     record, &sectionSize);
                 Cache_ReleaseResource(0, (void *)resource);
-                world->resourceHandle = Cache_RequestResource(0, key, key, sectionSize, size, 0,
-                                   &CResource_UnpackRequest, g_sceneUnpackRequestSpare, one);
+                world->resourceHandle = Cache_RequestResource(0, (u32)key, (u32)key, (u32)sectionSize, (u32)size, 0,
+                                   (void *)&CResource_UnpackRequest, g_sceneUnpackRequestSpare, (u32)one);
                 if (world->resourceHandle != 0) {
                     world->resourceKey = record;
 #line 141
@@ -249,20 +251,20 @@ void Scene_FindSelectedTriggerRange(char *world, s32 useAlternateRecords, s32 gr
     s32 offset;
 
     if (useAlternateRecords != 0) {
-        recordIndex = ((Shared_World *)world)->alternateRecordIndex;
-        recordCount = ((Shared_World *)world)->alternateRecordCount;
+        recordIndex = ((Shared_World *)(void *)world)->alternateRecordIndex;
+        recordCount = ((Shared_World *)(void *)world)->alternateRecordCount;
     } else {
-        recordIndex = ((Shared_World *)world)->recordIndex;
+        recordIndex = ((Shared_World *)(void *)world)->recordIndex;
 #line 262
-        recordCount = ((Shared_World *)world)->recordCount;
+        recordCount = ((Shared_World *)(void *)world)->recordCount;
     }
-    if (Defs_FindSortedGroupRange((u32 *)recordIndex, recordCount, group, &firstRecordIndex, &lastRecordIndex) != 0) {
+    if (Defs_FindSortedGroupRange((u32 *)recordIndex, recordCount, (u32)group, &firstRecordIndex, &lastRecordIndex) != 0) {
 #line 265
         offset = firstRecordIndex * 20;
         if (useAlternateRecords != 0) {
-            *recordsOutput = (char *)((Shared_World *)world)->alternateRecordArray + offset;
+            *recordsOutput = (char *)((Shared_World *)(void *)world)->alternateRecordArray + offset;
         } else {
-            *recordsOutput = (char *)((Shared_World *)world)->recordArray + offset;
+            *recordsOutput = (char *)((Shared_World *)(void *)world)->recordArray + offset;
 #line 270
         }
         *countOutput = (lastRecordIndex - firstRecordIndex) + 1;
@@ -302,17 +304,17 @@ void Scene_CacheBlLevelData(Shared_World *world, s32 sectionIndex) {
         if (world->challengeFile != 0) {
             size = 16;
             one = 1;
-            resource = (void **)Cache_RequestResource(0, world->challengeFile,
-                                     world->challengeFile,
-                                     world->challengeFileSize, size, 0, 0,
-                                     g_sceneResourceRequestSpareDe, one);
+            resource = (void **)Cache_RequestResource(0, (u32)world->challengeFile,
+                                     (u32)world->challengeFile,
+                                     (u32)world->challengeFileSize, (u32)size, 0, 0,
+                                     g_sceneResourceRequestSpareDe, (u32)one);
             if (resource != 0) {
                 key = LocatePackSection(((void *)(((uintptr_t)(*(void **)resource)))), world->challengeFile,
 #line 331
                                     sectionIndex, &sectionSize);
                 Cache_ReleaseResource(0, (void *)resource);
-                world->resourceHandle = Cache_RequestResource(0, key, key, sectionSize, size, 0,
-                                   &CResource_UnpackRequest, g_sceneUnpackRequestSpare, one);
+                world->resourceHandle = Cache_RequestResource(0, (u32)key, (u32)key, (u32)sectionSize, (u32)size, 0,
+                                   (void *)&CResource_UnpackRequest, g_sceneUnpackRequestSpare, (u32)one);
                 if (world->resourceHandle != 0) {
                     world->resourceKey = sectionIndex;
 #line 337

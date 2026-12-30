@@ -15,6 +15,7 @@
 #include "MATH/DOUBLEBITS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
+#include "AI/NAV/BALLISTIC/BALLISTIC.H"
 
 
 
@@ -173,7 +174,6 @@ s32 Nav_RefineBallisticAim(AiController *actor) {
                 goto block_88;
             }
             {
-block_43:
                 if (actor->trajectoryInitialized < 21) {
                     ballisticResource = (s32 *)(g_world.batchSlotPool.resource);
                     resourceKeys = (void *)GetPackSection(ballisticResource, 1);
@@ -223,7 +223,6 @@ block_43:
                                 } else {
                                     actor->trajectoryInitialized = 11;
                                 }
-block_54:
                                 return 0;
                             }
                         }
@@ -350,7 +349,7 @@ s32 Nav_IsBallisticArcObstructed(AiController *actor, f32 scale, f32 lateral) {
         return 0;
     }
     /* A target almost on the shooter asks for more sweeps than a frame has time for, or than an int holds. */
-    count = (s32)fminf(fmaxf(total * g_ballisticArcSampleRate, -NAV_ARC_SAMPLE_LIMIT), NAV_ARC_SAMPLE_LIMIT);
+    count = (s32)(fminf(fmaxf(total * g_ballisticArcSampleRate, -NAV_ARC_SAMPLE_LIMIT), NAV_ARC_SAMPLE_LIMIT));
     if (count == 0) {
         return 0;
     }

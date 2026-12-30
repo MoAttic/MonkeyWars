@@ -19,6 +19,8 @@
 #include "RENDER/CONTROL_CYCLEACTORSNAPSHOTMODE.H"
 #include "SYSTEM/LIST.H"
 #include "ENGINE/SCENE_DRAWTRANSITIONCOLOROVERLAY.H"
+#include "COMMON/SCENE_CALLS.H"
+#include "COMMON/PAKQUEUESTATE.H"
 
 static inline f32 distanceToNode(RumbleEffectNode *node, CVector3 from) {
     f32 x = from.x - node->position.x;
@@ -152,8 +154,8 @@ f32 Rumble_EvaluateSpatialEffectNode(f32 *effectNode, u32 positionXBits, u32 pos
         }
     }
     factor *= effectNode[7];
-    first = Control_SampleEffectCurve(&effectNode[8]);
-    return factor * first * Control_SampleEffectCurve(&effectNode[11]);
+    first = Control_SampleEffectCurve((SampledEffectCurveState *)(void *)&effectNode[8]);
+    return factor * first * Control_SampleEffectCurve((SampledEffectCurveState *)(void *)&effectNode[11]);
 }
 
 void Rumble_InitPoolNodes(void *effectPool, void *nodeStorage, s32 nodeCount) {
@@ -194,7 +196,6 @@ void Rumble_RecycleFinishedEffectNodes(void *pool) {
     RumbleEffectNode *node;
     RumbleEffectNode *next;
     s32 flag;
-    RumbleEffectNode **inner;
 
     for (node = ((RumbleEffectNode *)((*active_list(pool)).head)); node != 0; node = next) {
 #line 209

@@ -15,4 +15,8 @@ extern s32 Achieve_MatchQualifies(void);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */
+
+#include "COMMON/SHAREDPLAYER.H"
+void Achieve_ApplyPlayerOptionOverrides(SharedPlayer *player);
+void Achieve_EnableLevelWeapons(SharedPlayer *player);
 #endif

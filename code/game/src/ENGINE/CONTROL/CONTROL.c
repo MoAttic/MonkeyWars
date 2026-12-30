@@ -15,6 +15,8 @@
 #include "COMMON/THREAD_IDENTIFIER_VIEW.H"
 #include "COMMON/FIXED_STEP.H"
 #include "PORT/GAME_FAIL.H"
+#include "COMMON/RECORDRECATCV1.H"
+#include "ENGINE/CONTROL/CONTROL.H"
 extern float g_controllerInputScale;
 #include "TYPES.H"
 #include "ui/ui_scene.h"

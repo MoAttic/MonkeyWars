@@ -15,6 +15,7 @@
 #include "qcommon/com_format.h"
 #include "ui/screens/mode_words.h"
 #include "ui/ui_screen.h"
+#include "FRONTEND/SETUP/SETUP.H"
 
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
 extern int ScenarioSetup_CategoryToList(int category);

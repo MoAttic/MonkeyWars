@@ -14,4 +14,13 @@ extern void InitializeEffectSlot(struct EffectSlot *effectSlot);
 extern void UpdateEffectMotionAndBounds(SceneEffect *effect);
 extern void DrawVisibleEffects(char *effectPool, char *view);
 extern void *AllocateActorFromPool(EffectSlotPool *);
+
+#include "TYPES.H"
+#include "COMMON/WORLD.H"
+void CollectVisibleEffectNodes(EffectSlotPool *effectPool, Shared_World *world);
+s32 GetPackSectionSize(s32 *table, s32 index);
+s32 GetPackSize(s32 *bitSet);
+int GetDirectoryEntry(int *directory, int bankOffset, int level);
+s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
+void *GetSizedPackSection(void * packAddress, s32 sectionIndex, s32 *sectionSizeOut);
 #endif

@@ -18,9 +18,11 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "stddef.h"
+#include "LIGHTING/LIGHTING.H"
+#include "ENGINE/LIGHTING/LIGHTING.H"
 
 /* 80275E44_12.CPP */
-#define SK_FIELD(base, type, offset) (*(type *)((u8 *)(base) + (offset)))
+#define SK_FIELD(base, type, offset) (*(type *)(void *)((u8 *)(base) + (offset)))
 
 extern void Graphu64_IdentityMatrix(void *);
 extern void RollMatrix(void *, f32);
@@ -44,25 +46,25 @@ void Lighting_DecodeBoxTransform(u8 *self, u8 *src) {
     f32 y;
     f32 z;
     SK_FIELD(self, u8, 187) = SK_FIELD(src, u8, 47);
-    translation.x = SK_FIELD(src, s32, 0) * 2.38418579e-05f;
-    translation.y = SK_FIELD(src, s32, 4) * 2.38418579e-05f;
-    translation.z = SK_FIELD(src, s32, 8) * 2.38418579e-05f;
+    translation.x = (f32)SK_FIELD(src, s32, 0) * 2.38418579e-05f;
+    translation.y = (f32)SK_FIELD(src, s32, 4) * 2.38418579e-05f;
+    translation.z = (f32)SK_FIELD(src, s32, 8) * 2.38418579e-05f;
     if (SK_FIELD(self, u8, 187) != 1) {
-        rotation.x = SK_FIELD(src, s32, 12) * 9.31322575e-09f;
-        rotation.y = SK_FIELD(src, s32, 16) * 9.31322575e-09f;
-        rotation.z = SK_FIELD(src, s32, 20) * 9.31322575e-09f;
+        rotation.x = (f32)SK_FIELD(src, s32, 12) * 9.31322575e-09f;
+        rotation.y = (f32)SK_FIELD(src, s32, 16) * 9.31322575e-09f;
+        rotation.z = (f32)SK_FIELD(src, s32, 20) * 9.31322575e-09f;
     } else {
         up.x = 0;
         up.y = (-1.0f);
         up.z = 0;
-        tilt.x = SK_FIELD(src, s32, 12) * 9.31322575e-09f;
-        tilt.y = SK_FIELD(src, s32, 16) * 9.31322575e-09f;
-        tilt.z = SK_FIELD(src, s32, 20) * 9.31322575e-09f;
-        matrix = &((SceneLightVolume *)self)->transform;
+        tilt.x = (f32)SK_FIELD(src, s32, 12) * 9.31322575e-09f;
+        tilt.y = (f32)SK_FIELD(src, s32, 16) * 9.31322575e-09f;
+        tilt.z = (f32)SK_FIELD(src, s32, 20) * 9.31322575e-09f;
+        matrix = (u8 *)&((SceneLightVolume *)(void *)self)->transform;
         Graphu64_IdentityMatrix(matrix);
         RollMatrix(matrix, tilt.x);
         YawMatrix(matrix, tilt.y);
-        Graphu64_ProjectPoint(matrix, &up, &((SceneLightVolume *)self)->axis);
+        Graphu64_ProjectPoint(matrix, &up, &((SceneLightVolume *)(void *)self)->axis);
         rotation.x = 0;
         rotation.y = 0;
         rotation.z = 0;
@@ -81,9 +83,9 @@ void Lighting_DecodeBoxTransform(u8 *self, u8 *src) {
     if (inside != 0) {
         SK_FIELD(self, u8, 185) = 1;
     }
-    scale.x = SK_FIELD(src, s32, 24) * 2.38418579e-05f;
-    scale.y = SK_FIELD(src, s32, 28) * 2.38418579e-05f;
-    scale.z = SK_FIELD(src, s32, 32) * 2.38418579e-05f;
+    scale.x = (f32)SK_FIELD(src, s32, 24) * 2.38418579e-05f;
+    scale.y = (f32)SK_FIELD(src, s32, 28) * 2.38418579e-05f;
+    scale.z = (f32)SK_FIELD(src, s32, 32) * 2.38418579e-05f;
     SK_FIELD(self, f32, 0) = (f32)SK_FIELD(src, s32, 36) * 2 * 4.65661287e-10f;
     SK_FIELD(self, f32, 4) = (f32)SK_FIELD(src, s32, 40) * 2 * 4.65661287e-10f;
     if (((u32)g_gameSettings.flags & 0x4000U) != 0U) {
@@ -95,7 +97,7 @@ void Lighting_DecodeBoxTransform(u8 *self, u8 *src) {
         SK_FIELD(self, f32, 12) = (f32)SK_FIELD(src, u32, 64) * 2.37487257e-06f;
         SK_FIELD(self, f32, 16) = (f32)SK_FIELD(src, u32, 68) * 2.37487257e-06f;
     }
-    matrix = &((SceneLightVolume *)self)->transform;
+    matrix = (u8 *)&((SceneLightVolume *)(void *)self)->transform;
     SK_FIELD(self, u8, 184) = SK_FIELD(src, u8, 55);
     SK_FIELD(self, u8, 186) = SK_FIELD(src, u8, 59);
     SK_FIELD(self, u8, 189) = SK_FIELD(src, u8, 75);
@@ -105,7 +107,7 @@ void Lighting_DecodeBoxTransform(u8 *self, u8 *src) {
     YawMatrix(matrix, rotation.y);
     PitchMatrix(matrix, rotation.x);
     TranslateMatrix(matrix, translation.x, translation.y, translation.z);
-    Graphu64_InvertAffineMatrix(&((SceneLightVolume *)self)->inverse, matrix);
+    Graphu64_InvertAffineMatrix(&((SceneLightVolume *)(void *)self)->inverse, matrix);
     for (i = 0; i < 8; i++) {
         x = 1.0f;
         y = 1.0f;
@@ -122,9 +124,9 @@ void Lighting_DecodeBoxTransform(u8 *self, u8 *src) {
         probe.x = x;
         probe.y = y;
         probe.z = z;
-        Graphu64_ProjectPoint(&((SceneLightVolume *)self)->transform, &probe, &corners[i]);
+        Graphu64_ProjectPoint(&((SceneLightVolume *)(void *)self)->transform, &probe, &corners[i]);
     }
-    Region_ComputePointBounds(&((SceneLightVolume *)self)->bounds, 8, corners);
+    Region_ComputePointBounds(&((SceneLightVolume *)(void *)self)->bounds, 8, corners);
 }
 
 s32 Lighting_EvaluateLocalVolume(SceneLightVolume *lightVolume, CVector3 localPosition,
@@ -203,7 +205,7 @@ shared:
         } else {
             *vectorComponents = localPosition;
         }
-        Graphu64_NormalizeVec3(vectorComponents);
+        Graphu64_NormalizeVec3(&vectorComponents->x);
         *intensity = volumeDistance;
         return 1;
     } else {
@@ -276,14 +278,6 @@ s32 Lighting_EvaluateLightVolume(SceneLightVolume *lightVolume, CVector3 worldPo
     return 1;
 }
 
-typedef struct Bounds {
-    f32 minX;
-    f32 minY;
-    f32 minZ;
-    f32 maxX;
-    f32 maxY;
-    f32 maxZ;
-} Bounds;
 
 typedef struct HitBox {
     u8 pad0[0x60];

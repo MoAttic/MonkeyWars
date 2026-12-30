@@ -24,6 +24,7 @@
 #include "COMMON/ACTOR_CALLS.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
 #include "PORT/PACK_ARMS.H"
+#include "ENGINE/INSTANCE/SIMPINST/SIMPLE_DRAWCACHEDMODEL.H"
 void *Scene_GetActorDefinition(void *world, s32 index);
 void Simple_InitSimpleInstance(StaticObject *inst, CROMSimpleInstance *rec, s32 owner, char *segments) {
     CVector3 v;
@@ -99,7 +100,7 @@ void Simple_DrawCachedModel(StaticObject *obj) {
         }
         Geometry_PoseOwner(NULL);
     }
-    Cache_UnlockResource(0, resource);
+    Cache_UnlockResource(0, (struct CacheResourceNode *)resource);
 }
 #if defined(__has_include)
 #endif

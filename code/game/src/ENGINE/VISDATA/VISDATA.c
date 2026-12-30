@@ -12,6 +12,7 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/OBJRECAT3CV2.H"
+#include "COMMON/GEOMETRY_CALLS.H"
 
 s32 CBitReader_ReadBits(BitReader *, s32);
 
@@ -85,7 +86,7 @@ static inline void make_plane(PlaneEquation *plane, CVector3 *from, CVector3 *th
     Graphu64_SubtractVectors(&a, through, from);
     Graphu64_SubtractVectors(&b, to, through);
     Graphu64_CrossVectors(&plane->normal, &b, &a);
-    Graphu64_NormalizeVec3(&plane->normal);
+    Graphu64_NormalizeVec3(&plane->normal.x);
     plane->distance = plane->normal.x * point->x + plane->normal.y * point->y + plane->normal.z * point->z;
 }
 

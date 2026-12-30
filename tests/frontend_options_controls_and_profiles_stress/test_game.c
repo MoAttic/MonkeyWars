@@ -93,7 +93,7 @@ static struct CacheResourceBlockView s_block;
 static int s_resources_held;
 
 struct CacheResourceBlockView *Cache_AllocateResource(s32 unused, s32 bytes, u32 flags,
-                                                      void *context) {
+                                                      const void *context) {
     (void)unused, (void)flags, (void)context;
     Test_Check(bytes > 0 && s_resources_held == 0, "one scratch buffer of a real size at a time");
     s_resource_data = malloc((size_t)bytes);

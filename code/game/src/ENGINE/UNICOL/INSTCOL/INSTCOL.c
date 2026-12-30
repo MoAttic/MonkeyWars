@@ -7,6 +7,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RENDERSORTRECORD.H"
 #include "TYPES.H"
+#include "ENGINE/UNICOL/INSTCOL/INSTCOL.H"
 
 extern f32 Gobjinst_GetActorRadius(void *);
 extern f32 InstHdr_GetActorBaseOffset(void *);
@@ -230,7 +231,7 @@ void CInstanceCollision_TraceInteractiveActors(ActorMotion *obj) {
         case 2:
             break;
         case 1:
-            if ((shape->dwFlags & 1u) && ((LevelActor *)entity)->behavior.health == 0) {
+            if ((shape->dwFlags & 1u) && ((LevelActor *)(void *)entity)->behavior.health == 0) {
                 continue;
             }
             break;
@@ -242,7 +243,7 @@ void CInstanceCollision_TraceInteractiveActors(ActorMotion *obj) {
         default:
             break;
         }
-        Instcol_TestEntityContact(obj, &query, entity);
+        Instcol_TestEntityContact(obj, &query, (LevelActor *)(void *)entity);
     }
 }
 

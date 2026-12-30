@@ -1,0 +1,7 @@
+#ifndef MENU_TRACK_TRACK_GETTRACKTARGETPOSITION_H
+#define MENU_TRACK_TRACK_GETTRACKTARGETPOSITION_H
+#include "TYPES.H"
+#include "COMMON/VECTOR3.H"
+
+CVector3 Track_GetTrackTargetPosition(f32 t);
+#endif

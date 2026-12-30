@@ -9,7 +9,7 @@
 /* A node carries two links at byte offsets its list names: one to the node before it and one to the node after it.
  * Every link is a pointer. */
 static inline void **link_at(void *node, s32 offset) {
-    return (void **)((u8 *)node + offset);
+    return (void **)(void *)((u8 *)node + offset);
 }
 
 /** Initialize a five-word record. */

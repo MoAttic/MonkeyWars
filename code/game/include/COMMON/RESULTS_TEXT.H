@@ -11,7 +11,6 @@ static inline Shared_Game *currentGame(void) {
 }
 #define RESULTS_LANGUAGE 0
 #define RESULTS_CHARACTERS g_resultCharacterHeadings
-#define RESULTS_NAME_FORMAT g_resultsNameFormat_de
 /* A results text in the language the game settings select. */
 #define RESULTS_TEXT(fixed, table) ((char *)(RW_LOCALIZED_TEXT(fixed, table, table, RESULTS_LANGUAGE)))
 #endif

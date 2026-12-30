@@ -28,6 +28,8 @@
 #include "include_asm.h"
 #include "PORT/FIGHTER_BODY.H"
 #include "renderer/r_smoke.h"
+#include "FX/FX_SPAWNIMPACTMARK.H"
+#include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 
 /* The number of mark records of a scene and the number of its surface lists. */
 enum { FX_MARK_RECORDS = 100, FX_MARK_SURFACES = 10 };
@@ -323,7 +325,7 @@ void Fx_UpdateTimedCallbacks(void *owner) {
     if (world == 0) {
         return;
     }
-    timer = world->timerLists.inactive.head;
+    timer = (TimedEffect *)world->timerLists.inactive.head;
     while (timer) {
         TimedEffect *next = timer->next;
         timer->remainingTime -= g_frameElapsedTime;

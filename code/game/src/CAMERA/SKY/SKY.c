@@ -166,7 +166,7 @@ static R_MaterialHandle sky_pack_material(const char *path) {
  * @return True for an arena with a sky. A sky.json that breaks motech.sky/1 stops the run.
  */
 static bool sky_pack_read(const Pack_Arena *arena) {
-    const uint32_t generation = motech_vfs_generation(Scene_LevelsVfs());
+    const uint32_t generation = (uint32_t)motech_vfs_generation(Scene_LevelsVfs());
     char why[200];
     if (s_packSky.read && s_packSky.level == arena->level && s_packSky.generation == generation) {
         return s_packSky.present;
@@ -546,7 +546,7 @@ void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host) {
             if (object != 0) {
                 ((object->descriptor) = (descriptor));
 #line 328
-                object->mask = bit;
+                object->mask = (u16)bit;
                 Textload_LocateTextureResource(object->texture, descriptor->texture);
                 object->offsetS = 0.0f;
                 object->offsetT = 0.0f;
@@ -615,8 +615,8 @@ void Sky_DrawDepthSortedSceneEffects(Scene *scene, GameplayCamera *view) {
             ((far[farCount++]) = (object));
         }
     }
-    PpDecom_QuickSortRecords((char *)near, nearCount, sizeof near[0], Sky_CompareRotorSpeedsDescending, Sky_SwapEntries);
-    PpDecom_QuickSortRecords((char *)far, farCount, sizeof far[0], Sky_CompareRotorSpeeds, Sky_SwapEntries);
+    PpDecom_QuickSortRecords((char *)near, (u32)nearCount, sizeof near[0], Sky_CompareRotorSpeedsDescending, Sky_SwapEntries);
+    PpDecom_QuickSortRecords((char *)far, (u32)farCount, sizeof far[0], Sky_CompareRotorSpeeds, Sky_SwapEntries);
     for (i = 0; i < nearCount; i++) {
         Sky_DrawClippedEffectFan(((SkyLayerRuntimeView *)(near[i])), view);
     }

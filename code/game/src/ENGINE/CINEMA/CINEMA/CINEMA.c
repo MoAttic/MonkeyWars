@@ -18,6 +18,9 @@
 #include "PORT/GAME_FAIL.H"
 #include "PORT/LEVEL_TOUR.H"
 #include "PORT/SHOWCASE.H"
+#include "COMMON/SESSIONHANDLERROW.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
+#include "ENGINE/CINEMA/CINEMA/CINEMA.H"
 
 /* 80243A80_8.CPP */
 /** Read the word at offset 0x38 from the globally selected record. */
@@ -125,7 +128,7 @@ s32 Cinema_IsSequenceIdle(void) {
 
 /** Return the word at offset 0x3C of the current global object. */
 unsigned int Cinema_GetPlaybackPauseState(void) {
-    return ((Shared_MenuContext *)(g_cinemaSequenceState))->state3C;
+    return (unsigned int)((Shared_MenuContext *)(g_cinemaSequenceState))->state3C;
 }
 
 void Cinema_UpdateSequenceTrack(void *camera) {
@@ -145,7 +148,7 @@ extern void CCinema_DrawMessages(void);
 void Cinema_DrawSequenceOverlay(struct ScreenRectangle *view) {
     Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     if (record->active != 0) {
-        Track_DrawTrackOverlay(view);
+        Track_DrawTrackOverlay((struct GameplayCamera *)view);
     } else if (G_LevelTourFlies(nullptr)) {
         CCinema_DrawMessages();
     }
@@ -162,7 +165,7 @@ void Cinema_ClearPlaybackFlag(void) {
 
 /** Return the current global object word. */
 unsigned int Cinema_GetPlaybackFlag(void) {
-    return g_cinemaPlaybackFlag;
+    return (unsigned int)g_cinemaPlaybackFlag;
 }
 
 void Cinema_ClearPlaybackPauseState(void) {
@@ -361,6 +364,7 @@ void Cinema_ReleaseSequenceContext(void) {
 
 /* 80243A80_10.CPP */
 void Cinema_InitializeSequenceOnce(s32 unused) {
+    (void)unused;
     Shared_MenuContext *record;
     Shared_MenuVoidCallback fn;
 

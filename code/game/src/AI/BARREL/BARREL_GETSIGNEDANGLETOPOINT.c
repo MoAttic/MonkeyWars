@@ -4,6 +4,7 @@
 #include "TYPES.H"
 #include "COMMON/MATH_HELPERS.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/APPROACHLOCATION.H"
 
 /* 80213ED4_18.CPP */
 /* Returns the signed angle between an actor's facing and the direction to a point on the ground plane:

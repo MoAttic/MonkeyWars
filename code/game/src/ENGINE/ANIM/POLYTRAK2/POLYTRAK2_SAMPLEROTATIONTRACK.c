@@ -16,6 +16,7 @@
 #include "SYSTEM/POLYTRAK2_DECODESCALARSAMPLES_DATA.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "PORT/ANIM_CLIP.H"
+#include "ENGINE/ANIM/POLYTRAK2/POLYTRAK2_SAMPLEROTATIONTRACK.H"
 
 extern s32 GetPackSectionSize(s32 *table, s32 index);
 
@@ -71,7 +72,7 @@ void Polytrak2_SampleVectorTrack(struct Anim *anim, s32 index, f32 time, CVector
 
     if (key == -1) {
         u8 *table = GetPackSection(root, 2);
-        const s32 offset = index * *(s32 *)table + 8;
+        const s32 offset = index * *(s32 *)(void *)table + 8;
 
         memcpy(out, table + offset, sizeof *out);
         return;
@@ -87,7 +88,7 @@ void Polytrak2_SampleVectorTrack(struct Anim *anim, s32 index, f32 time, CVector
     if (span == 0xFFFF) {
         span = 0;
     }
-    first = (s32)floorf(position);
+    first = (s32)(floorf(position));
     if (length <= (f32)first) {
         first = loop_frame(span, rate);
     }
@@ -109,7 +110,7 @@ void Polytrak2_SampleRotationTrack(struct Anim *anim, s32 index, f32 time, CQuat
     void *root = *(void **)anim->resource;
     void *tracks = GetPackSection(root, 5);
     AnimTrack *track = GetPackSection(tracks, 0);
-    const s32 key = ((KeyIndex *)((u8 *)GetPackSection(root, 1) + (size_t)index * 4U))->rotation;
+    const s32 key = ((KeyIndex *)(void *)((u8 *)GetPackSection(root, 1) + (size_t)index * 4U))->rotation;
     const f32 rate = track->rate;
     const f32 length = track->length;
     const f32 position = play_position(time * rate);
@@ -122,8 +123,8 @@ void Polytrak2_SampleRotationTrack(struct Anim *anim, s32 index, f32 time, CQuat
 
     if (key == -1) {
         u8 *table = GetPackSection(root, 2);
-        const s32 offset = index * *(s32 *)table + 8;
-        const s16 *entry = (const s16 *)(table + offset);
+        const s32 offset = index * *(s32 *)(void *)table + 8;
+        const s16 *entry = (const s16 *)(void *)(table + offset);
         const f32 scale = g_rotationTrackQuantizedComponentScale;
 
         out->x = (f32)entry[6] * scale;
@@ -141,7 +142,7 @@ void Polytrak2_SampleRotationTrack(struct Anim *anim, s32 index, f32 time, CQuat
         return;
     }
     span = (u32)anim->length;
-    first = (s32)floorf(position);
+    first = (s32)(floorf(position));
     if (span == 0xFFFF) {
         if (length <= (f32)first) {
             first = 0;
@@ -184,8 +185,8 @@ void Polytrak2_DecodeScalarSamples(uint64_t *stream, float *samples, s32 count) 
         first = read_float(&cursor);
         second = read_float(&cursor);
     } else {
-        first = Polytrak2_UnpackUnitValue((f32)Polytrak2_ReadBitsAndAdvance(&cursor, 6), 6);
-        second = Polytrak2_UnpackUnitValue((f32)Polytrak2_ReadBitsAndAdvance(&cursor, 6), 6);
+        first = Polytrak2_UnpackUnitValue((f32)(Polytrak2_ReadBitsAndAdvance(&cursor, 6)), 6);
+        second = Polytrak2_UnpackUnitValue((f32)(Polytrak2_ReadBitsAndAdvance(&cursor, 6)), 6);
         first = Polytrak2_ScaleToRange(first, g_motionTrackDecodeRangeStart, g_motionTrackDecodeRangeEnd);
         second = Polytrak2_ScaleToRange(second, g_motionTrackDecodeRangeStart, g_motionTrackDecodeRangeEnd);
     }
@@ -201,10 +202,6 @@ void Polytrak2_DecodeScalarSamples(uint64_t *stream, float *samples, s32 count) 
 /* Expand each encoded track, optionally smooth its four channels in place,
  * then normalize quaternion samples. */
 extern void Bitarray_ExpandCurveSamples(uint64_t *stream, float *samples, int count);
-typedef struct {
-    s32 count;
-    s32 offsets[];
-} AnimationSampleTable;
 
 /** Gives 1 when the request names a decoder's shape and the frame counts fit the buffer it sizes. */
 static int expansion_valid(const void *source, const AnimationSampleTable *buffer, s32 tracks, s32 channels, s32 radius) {

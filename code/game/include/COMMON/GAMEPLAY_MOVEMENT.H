@@ -80,7 +80,7 @@ static inline s32 strideSound(s32 index) {
 #elif defined(VERSION_US)
     return (s16)((s32 *)((char *)g_strideSoundHalfwords_us - 2))[index];
 #else
-    return (s16)((s32 *)((char *)g_strideSoundHalfwords_us_rev1 - 2))[index];
+    return (s16)((s32 *)(void *)((char *)g_strideSoundHalfwords_us_rev1 - 2))[index];
 #endif
 }
 

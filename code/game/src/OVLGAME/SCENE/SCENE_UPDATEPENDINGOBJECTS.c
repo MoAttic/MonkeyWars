@@ -5,6 +5,7 @@
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
 #include "COMMON/LEVEL.H"
 #include "TYPES.H"
+#include "OVLGAME/SCENE/SCENE_UPDATEPENDINGOBJECTS.H"
 
 /* Sets the resource transition state and sound, while its adjacent helper refreshes the controller-option bit. */
 

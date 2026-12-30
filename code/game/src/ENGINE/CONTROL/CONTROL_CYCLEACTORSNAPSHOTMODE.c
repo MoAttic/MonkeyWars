@@ -15,6 +15,8 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/FIXED_STEP.H"
+#include "COMMON/MENURECAT20V1.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
 
 /* 80263760_8.CPP */
 extern void Rumble_FreeAllPoolNodes(s32 *);
@@ -76,7 +78,7 @@ void Control_SetControllerMode(s32 a) {
         slot += 1;
     } while (i < IN_PLAYERS);
     if (a == 0) {
-        Rumble_FreeAllPoolNodes(&g_controllerRumblePool);
+        Rumble_FreeAllPoolNodes((s32 *)&g_controllerRumblePool);
     }
 }
 
@@ -93,7 +95,7 @@ void Control_SaveControllerSetup(void) {
     for (s32 port = 0; port < CONTROL_PORTS; port++) {
         g_controllerSnapshotProfileValues[port] = g_controllerProfiles[port].mode;
     }
-    Rumble_FreeAllPoolNodes(&g_controllerRumblePool);
+    Rumble_FreeAllPoolNodes((s32 *)&g_controllerRumblePool);
     Control_ResetControllerProfiles();
     g_controllerSetupSaved = 1;
 }
@@ -105,7 +107,7 @@ void Control_RestoreControllerSetup(void) {
         for (s32 port = 0; port < CONTROL_PORTS; port++) {
             g_controllerProfiles[port].mode = g_controllerSnapshotProfileValues[port];
         }
-        Rumble_FreeAllPoolNodes(&g_controllerRumblePool);
+        Rumble_FreeAllPoolNodes((s32 *)&g_controllerRumblePool);
         g_controllerSetupSaved = 0;
     }
 }

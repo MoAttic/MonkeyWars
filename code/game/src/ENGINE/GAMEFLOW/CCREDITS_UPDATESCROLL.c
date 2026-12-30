@@ -11,6 +11,7 @@
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/FIXED_STEP.H"
+#include "ENGINE/GAMEFLOW/CCREDITS_UPDATESCROLL.H"
 
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 extern void *Playerai_GetFirstPlayer(void *world);

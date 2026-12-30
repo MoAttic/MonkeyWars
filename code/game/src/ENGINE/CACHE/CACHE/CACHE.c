@@ -14,6 +14,7 @@
 #include "PORT/LOAD_SOURCE.H"
 #include "PORT/GAME_FAIL.H"
 #include <stdint.h>
+#include "ENGINE/CACHE/CACHE/CACHE.H"
 
 /* Locates one section inside a pack directory held in memory (GAMEFLOW.c). */
 extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
@@ -49,6 +50,7 @@ extern void * g_resourceHashBuckets;
  * @param replacement Node the handle holds afterwards.
  */
 void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **handle, struct CacheResourceBlockView *replacement) {
+    (void)unused;
     struct CacheResourceBlockView *node;
 
     node = *handle;
@@ -68,6 +70,7 @@ void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **hand
 }
 
 void Cache_ReplaceResourcePairFirst(s32 unusedCache, ResourceNodePair *resourcePair, CacheResourceNode *replacementResource) {
+    (void)unusedCache;
     ResourceNodePair *pairToUpdate;
     CacheResourceNode *newFirstResource;
     CacheResourceNode *node;
@@ -97,6 +100,7 @@ void Cache_ReplaceResourcePairFirst(s32 unusedCache, ResourceNodePair *resourceP
 }
 
 void Cache_TouchResourceByKey(s32 unusedCache, s32 resourceKey) {
+    (void)unusedCache;
     HashNode *node;
     void *value;
     void **out;
@@ -160,7 +164,8 @@ static u32 word_counted_size(s32 resourceKey, s32 *words) {
     return ((u32)*words * 4U + 15U) & ~7U;
 }
 
-void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, s32 resourceKey, void *loadTag, s32 direct) {
+void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, s32 resourceKey, const void *loadTag, s32 direct) {
+    (void)unusedCache;
     void **resource;
     s32 words;
     const u32 size = word_counted_size(resourceKey, &words);
@@ -168,7 +173,7 @@ void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, 
     if (size == 0U) {
         return 0;
     }
-    resource = (void **)Cache_RequestResource(0, resourceKey, resourceKey, size, 0, 0, 0, loadTag, direct);
+    resource = (void **)Cache_RequestResource(0, (u32)resourceKey, (u32)resourceKey, size, 0, 0, 0, loadTag, (u32)direct);
     if (resource != 0) {
         *resourceHandle = *resource;
         return resource;
@@ -185,12 +190,13 @@ void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, 
  * @param loadTag Spare tag passed to the request.
  * @return The cache node handle.
  */
-void *Cache_RequestWordCountedResourcePinned(s32 unusedCache, void **handle, s32 resourceKey, void *loadTag) {
+void *Cache_RequestWordCountedResourcePinned(s32 unusedCache, void **handle, s32 resourceKey, const void *loadTag) {
+    (void)unusedCache;
     void **resource;
     s32 words;
     const u32 size = word_counted_size(resourceKey, &words);
 
-    resource = size != 0U ? (void **)Cache_RequestResource(0, resourceKey, resourceKey, size, 27, 0, 0, loadTag, 1) : 0;
+    resource = size != 0U ? (void **)Cache_RequestResource(0, (u32)resourceKey, (u32)resourceKey, size, 27, 0, 0, loadTag, 1) : 0;
     if (resource == 0) {
         G_Fatal("the pinned resource at %#x of %d words did not load", (unsigned)resourceKey, (int)words);
     }
@@ -211,13 +217,13 @@ void *Cache_RequestWordCountedResourcePinned(s32 unusedCache, void **handle, s32
  * @param loadTag Spare tag passed to the request.
  * @return The cache node handle.
  */
-void **Cache_RequestPackSection(s32 unusedCache, void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag) {
+void **Cache_RequestPackSection(s32 unusedCache, void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, const void *loadTag) {
     s32 sectionByteCount;
     s32 sectionSource;
 
     (void)unusedCache;
     sectionSource = LocatePackSection(handle, resourceKey, sectionSelector, &sectionByteCount);
-    void **section = (void **)Cache_RequestResource(0, sectionSource, sectionSource, sectionByteCount, 27, (uintptr_t)world, resourceTag, loadTag, 1);
+    void **section = (void **)Cache_RequestResource(0, (u32)sectionSource, (u32)sectionSource, (u32)sectionByteCount, 27, (uintptr_t)world, resourceTag, loadTag, 1);
     if (section == 0) {
         G_Fatal("pack section %d at %#x of %d bytes did not load", (int)sectionSelector, (unsigned)sectionSource, (int)sectionByteCount);
     }

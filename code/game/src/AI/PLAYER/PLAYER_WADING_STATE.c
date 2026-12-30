@@ -6,6 +6,7 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "TYPES.H"
+#include "AI/PLAYER/PLAYER_WADING_STATE.H"
 
 /* Runs a player's wading state for its body: sets the movement mode at 0x650 to 9 when still and 10
    when moving, settles the roll kick at 0x72C, turns the view and moves the body through Player_UpdateViewAngles
@@ -76,7 +77,7 @@ void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body, f32 frameS
         if (5.12f < player->verticalSpeed && 11.25f < player->soundTime) {
             player->soundTime = 0.0f;
             if (!Fighter_PlayContact(player, "swim")) {
-                G_SoundAt(g_playerClimbMovementParameters.strokeSound, body->position0, -1);
+                G_SoundAt((uint32_t)g_playerClimbMovementParameters.strokeSound, body->position0, -1);
             }
         }
     }

@@ -4,6 +4,7 @@
 #include "COMMON/WORLD.H"
 #include "ENGINE/SCENE_LOCATETEXTURERESOURCE.H"
 #include "TEXTURE/TEXTLOAD_SETRESOURCELOCATION.H"
+#include "ENGINE/TEXTLOAD/TEXTLOAD_LOCATETEXTURERESOURCE.H"
 
 /** Store two words into a two-word value. */
 void Textload_SetResourceLocation(int *value, int first, int second) {

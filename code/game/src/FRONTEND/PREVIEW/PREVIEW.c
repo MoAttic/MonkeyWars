@@ -21,6 +21,8 @@
 #include "renderer/r_model.h"
 #include "motech/viewport.h"
 #include "ui/preview_bay.h"
+#include "COMMON/MENU_SCREEN_SETUP.H"
+#include "FRONTEND/PREVIEW/PREVIEW.H"
 
 /** The model state and the fit a Create Match page publishes for the model it draws. */
 extern R_ModelState g_selectPreviewState;
@@ -68,7 +70,7 @@ const unsigned int g_menuModelPreviewAngleScale[1] = {
  * @return The angle in radians.
  */
 static f32 turned(f32 speed) {
- return Preview_StageSpin((PreviewSpinRate){.turn=speed},(u32)g_gameLoopFrameCount).turn;
+ return Preview_StageSpin((PreviewSpinRate){.turn=(double)speed},(u32)g_gameLoopFrameCount).turn;
 }
 /**
  * Draws a menu model item: the model of the world it names, or the pack model of a key.
@@ -192,7 +194,7 @@ s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTransform *p
     preview->rotationSpeedYBits = 0;
     preview->rotationSpeedZBits = 0;
     Model_SetPreviewModel(preview, modelId);
-    Model_SetPreviewRenderFlags(preview, 0);
+    Model_SetPreviewRenderFlags((struct MenuModelItem *)preview, 0);
     return preview->modelId;
 }
 

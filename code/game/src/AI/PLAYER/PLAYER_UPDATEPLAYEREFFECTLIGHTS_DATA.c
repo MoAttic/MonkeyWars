@@ -6,6 +6,7 @@
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "ONSCRN/PACK_PICTURE.H"
+#include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 
 /* Draws an icon sprite for a view: icons 0x2DA, 0x2E4, 0x2BC and 0x2EF to 0x2F2 sit at the centre of
    the view's viewport, any other icon is placed at a world point projected through Gsky_ProjectToScreen_PlayerUpdateplayereffectlightsData when

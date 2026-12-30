@@ -59,6 +59,7 @@ extern void CPolyCollision_TraceElementMesh(ContextB0 *);
 #include "ANIM/PPDECOM_SELECTIONSORTRANGE.H"
 
 s32 CPolyCollision_TraceBoxFaces(ActorMotion *ray, void *unusedPlatform, void *corners, s32 *quad) {
+    (void)unusedPlatform;
     s32 result;
 
     result = 0;
@@ -160,7 +161,7 @@ void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
             rect.y < ray->horizontalBounds[3] &&CCollision_IntersectSegmentRectangle(ray, &rect, &t) != 0) {
             model = GetPackSection(((void *)(*((void **)(table[i].resource)))), 0);
             remaining = model->count;
-            element = (PlacedProp *)(model + 1);
+            element = (PlacedProp *)(void *)(model + 1);
             /* A count below zero in the pack holds no prop. */
             while (remaining-- > 0) {
                 if (hitCount >= 128) {
@@ -188,7 +189,7 @@ void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
     }
     if (hitCount != 0) {
         Graphu64_ComputeViewMatrix(&ctx.matrix, start, end, &g_collisionTraceViewUpVector);
-        PpDecom_QuickSortRecords((char *) hits, hitCount, sizeof(Hit8), CPolyCollision_CompareHitFractions, CPolyCollision_SwapHits);
+        PpDecom_QuickSortRecords((char *) hits, (u32)hitCount, sizeof(Hit8), CPolyCollision_CompareHitFractions, CPolyCollision_SwapHits);
         hit = hits;
         for (j = 0; j < hitCount; j++, hit++) {
             if (!(hit->t < ray->blend)) {

@@ -6,6 +6,7 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "TYPES.H"
+#include "AI/PLAYER/PLAYER_UPDATEFLOATINGSTATE.H"
 
 /* Runs a player's floating movement state for its body: sets the movement mode at 0x650 to 11 when
    still and 12 when moving (speed at 0x6C8), turns the view through Player_UpdateViewAngles with tuning
@@ -66,7 +67,7 @@ void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body, f32 fram
     if (5.12f < player->verticalSpeed && 45.0f < player->soundTime) {
         player->soundTime = Graphu64_RandomFloat(15.0f);
         if (!Fighter_PlayContact(player, "swim")) {
-            G_SoundAt(g_playerSwimMovementParameters.strokeSound, body->position0, -1);
+            G_SoundAt((uint32_t)g_playerSwimMovementParameters.strokeSound, body->position0, -1);
             G_SoundAt(736, body->position0, -1);
         }
     }

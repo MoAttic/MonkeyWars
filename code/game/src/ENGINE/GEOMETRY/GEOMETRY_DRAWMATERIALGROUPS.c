@@ -12,9 +12,10 @@
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "PORT/GAME_FAIL.H"
 #include "assets/pack_model.h"
+#include "ENGINE/GEOMETRY/GEOMETRY_DRAWMATERIALGROUPS.H"
 extern void Cache_MarkResourceInUse(s32 heap, void **resource);
 void Cache_UnlockResource(void *, void *);
-void **Cache_RequestWordCountedResource(s32, void **, s32, void *, s32);
+void **Cache_RequestWordCountedResource(s32, void **, s32, const void *, s32);
 int GetDirectoryEntry(int *, int, int);
 s32 LocatePackSection(void *, s32, s32, s32 *);
 extern s32 Scene_FindIndexedModelObject(const Shared_World *world, s32 resourceKey);
@@ -140,7 +141,7 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
     s32 directoryEntryResult;
     void **modelIndexResource;
     s32 modelVariantCount;
-    objectIndexResource = (s32 **)Cache_RequestResource(0, modelIndex, modelIndex, 24, 0, 0, 0, &s_simpObjectIndexText, 1);
+    objectIndexResource = (s32 **)Cache_RequestResource(0, (u32)modelIndex, (u32)modelIndex, 24, 0, 0, 0, s_simpObjectIndexText, 1);
     if (objectIndexResource == 0)
         return;
     directoryEntryResult = GetDirectoryEntry(((s32 *)(*(void * *)objectIndexResource)), modelIndex, 1);
@@ -155,7 +156,7 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
     modelResourceKey = LocatePackSection(modelVariantTable, directoryEntryResult, (s32)variantIndex, &modelResourceSize);
     Cache_UnlockResource(0, (void *)modelIndexResource);
     Geometry_ModelKeyRegisterIndexedVariant((uint32_t)modelResourceKey, modelIndex, variantIndex);
-    resource = (s32 **)Cache_RequestResource(0, modelResourceKey,modelResourceKey, modelResourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, &s_simpModelText, direct);
+    resource = (s32 **)Cache_RequestResource(0, (u32)modelResourceKey,(u32)modelResourceKey, (u32)modelResourceSize, 0, 0, (void *)&Geometry_ExpandModelWithSentinel, s_simpModelText, (u32)direct);
     if (resource != 0) {
         /* A model that is asked for directly is a sign, a shield or a picture of the menu and no body of the level, so it casts nothing there. */
         Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights, NULL, variation, false,

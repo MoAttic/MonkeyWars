@@ -13,6 +13,7 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/GAME_SESSION.H"
+#include "OVLGAME/MATCH/MATCH.H"
 
 s32 Match_InitParticleQuad(void) {
     Vtx *vertices = (Vtx *)&g_particleQuadVertices;
@@ -71,8 +72,8 @@ void Match_ResetMatchControllerState(char *match) {
     G_RolesEnd();
     state->first = 0;
     state->transitionActive = 0;
-    ((GameSession *)match)->phase = 2;
-    ((GameSession *)match)->target = 1;
+    ((GameSession *)(void *)match)->phase = 2;
+    ((GameSession *)(void *)match)->target = 1;
 }
 
 /* Asks Scene_FindPlacedObjectsByKey_Match about g_world_AchieveUpdateresultsscreen with a minus-one selector, clears the words of g_matchRoundCounters and puts the object at gameSession into state 0xC with byte 0x26DC1 set to two and the selector, or zero when the lookup failed, stored at 0x26DD8. Adapted from SelectSpawnAndStartSession with the selector fixed at minus one, the word at 0x26DDC cleared before the last word of g_matchRoundCounters instead of set after the selector, and the state 0xC instead of 0xD changed. */

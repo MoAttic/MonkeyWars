@@ -36,7 +36,7 @@ static inline void Weapons_PlaceGoalBeside(LevelActor *actor, LevelActor *target
     if (anchor != 0) {
         Graphu64_SubtractVectors(&dir, &target->position0, &anchor->position0);
         dir.y = 0.0f;
-        Graphu64_NormalizeVec3(&dir);
+        Graphu64_NormalizeVec3(&dir.x);
     } else {
         dir.x = 0.0f;
         dir.y = 0.0f;
@@ -75,7 +75,7 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, struct Dest *tracker, CTargetIn
 #line 67
             if (Cbarrel_UpdateTrackerAim(actor, tracker, ((LevelActor *)(tracker->combatTarget))) == 0) {
 #line 68
-                tracker->flags = (s32)((u32)tracker->flags & ~0x40000U);
+                tracker->flags = ((u32)tracker->flags & ~0x40000U);
             }
         } else {
             ((tracker->combatTarget) = (Cbarrel_SelectCombatTarget(actor, tracker, 0, 1)));

@@ -1,3 +1,4 @@
+#include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 extern void Scene_SetSelection(void *, int, int);
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include <stddef.h>

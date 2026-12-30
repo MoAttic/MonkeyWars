@@ -111,7 +111,7 @@ void Cache_LevelClose(CacheSectionSet *set);
  * @param tag Spare tag passed to the request.
  * @return The cache node handle. A request that yields no node stops the run.
  */
-[[nodiscard]] void **Cache_RequestSection(const CacheSectionSet *set, s32 index, void *world, void *decoder, void *tag);
+[[nodiscard]] void **Cache_RequestSection(const CacheSectionSet *set, s32 index, void *world, void *decoder, const void *tag);
 
 /**
  * Reads one section of any level straight from the pack without opening the level geometry.

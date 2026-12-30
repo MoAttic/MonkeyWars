@@ -6,6 +6,7 @@
 #include "COMMON/VIEWFLAGS.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "CAMERA/GSKY/GSKY_SETPLAYERVIEWINPUTS.H"
 
 /* Stores its parameters into the object at camera offsets 0x24 through 0x60, then refreshes the object's ground reference and picks its surface value at 0x64 from the ground under it. Adapted from Gsky_UpdateFloorSurface with the parameter block stores added and the k_cameraInputSurfaceDistanceScale thresholds changed. */
 
@@ -49,7 +50,7 @@ void Gsky_SetPlayerViewInputs(GameplayCamera *camera, s32 bobSuppression, f32 le
     camera->zoomBlend = requestedZoomBlend;
     camera->zoomFov = requestedZoomFov;
     if (Cinema_IsSequenceInWindow() != 0) {
-        ((camera->floorPoly) = (((void *)(Scene_FindFloorPolygon(&g_world, &camera->floorSampleX)))));
+        ((camera->floorPoly) = (((void *)(Scene_FindFloorPolygon(&g_world, (struct CVector3_t *)(void *)&camera->floorSampleX)))));
     }
     object = camera->floorPoly;
 #line 53

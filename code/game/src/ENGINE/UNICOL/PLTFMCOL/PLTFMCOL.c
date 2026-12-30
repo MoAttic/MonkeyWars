@@ -56,8 +56,8 @@ void CPlatformCollision_BuildWorldBounds(char *obj, CVector3 *corners, char *flo
     f32 sine;
     f32 angle;
 
-    anim = &((LevelActor *)obj)->behavior.flags;
-    shape = (CollisionShapeDefinition *)(&((struct ActorDefinitionFlagsView *)(((LevelActor *)obj)->definition))->flags);
+    anim = (char *)&((LevelActor *)(void *)obj)->behavior.flags;
+    shape = (CollisionShapeDefinition *)(&((struct ActorDefinitionFlagsView *)(((LevelActor *)(void *)obj)->definition))->flags);
 #line 59
     if (attachment != NULL) {
         grow = Gobjinst_GetActorRadius(attachment);
@@ -109,21 +109,21 @@ void CPlatformCollision_BuildWorldBounds(char *obj, CVector3 *corners, char *flo
     corners[7].x = minX;
     corners[7].y = bottom;
     corners[7].z = minZ;
-    BuildPitchMatrix(rest, ((Dest *)anim)->restPitch);
-    sine = sinf(((LevelActor *)obj)->yaw * 0.5f);
+    BuildPitchMatrix(rest, ((Dest *)(void *)anim)->restPitch);
+    sine = sinf(((LevelActor *)(void *)obj)->yaw * 0.5f);
     yaw.x = 0.0f;
     yaw.y = sine;
     yaw.z = 0.0f;
-    angle = ((LevelActor *)obj)->yaw * 0.5f;
+    angle = ((LevelActor *)(void *)obj)->yaw * 0.5f;
     g_turretAimSine = sine;
     yaw.w = cosf(angle);
-    MultiplyQuaternions(&orient, &yaw, &((LevelActor *)obj)->rotation);
-    MatrixFromQuaternion(&orient, turn);
+    MultiplyQuaternions(&orient, &yaw, &((LevelActor *)(void *)obj)->rotation);
+    MatrixFromQuaternion(&orient.x, turn);
     Graphu64_MultiplyAffineMatrices(matrix, rest, turn);
-    TranslateMatrix(matrix, ((LevelActor *)obj)->position0.x, ((LevelActor *)obj)->position0.y, ((LevelActor *)obj)->position0.z);
+    TranslateMatrix(matrix, ((LevelActor *)(void *)obj)->position0.x, ((LevelActor *)(void *)obj)->position0.y, ((LevelActor *)(void *)obj)->position0.z);
     Graphu64_TransformPoints(matrix, corners, corners, 8);
     if ((u32)shape->flags & 1u) {
-        bottom = ((ActorMotion *)floor)->end.y - ((ActorMotion *)floor)->height;
+        bottom = ((ActorMotion *)(void *)floor)->end.y - ((ActorMotion *)(void *)floor)->height;
         corners[4].y = bottom;
         corners[5].y = bottom;
         corners[6].y = bottom;
@@ -282,7 +282,7 @@ void CPlatformCollision_TraceShape(ActorMotion *actor, LevelActor *owner) {
         f32 value;
         CVector3 *owner_data;
 
-        CPlatformCollision_BuildWorldBounds(owner, &bounds, actor, ((LevelActor *)(actor->actor)));
+        CPlatformCollision_BuildWorldBounds((char *)owner, (CVector3 *)&bounds, (char *)actor, ((LevelActor *)(actor->actor)));
         query.response = 0.0f;
         query.kind = 2;
         query.category = 0;
@@ -375,7 +375,7 @@ void CPlatformCollision_ProcessRiderMotion(ActorMotion *actor, LevelActor *input
         ((query.input) = (input));
 #line 401
         query.index = -1;
-        CPlatformCollision_BuildWorldBounds(owner, &bounds, actor, input);
+        CPlatformCollision_BuildWorldBounds((char *)owner, (CVector3 *)&bounds, (char *)actor, input);
 #line 403
         switch (definition->kind) {
         case 1:

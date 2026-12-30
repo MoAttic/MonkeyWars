@@ -30,6 +30,7 @@ extern s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType
 
 /* Draws the red beam of a weapon's holder, the player at 0x1D8 of the weapon, and the dot where the beam ends. */
 void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
+    (void)unused;
     LevelActor *actor=object;
     SharedPlayer *node;
     s32 red, alpha;
@@ -53,40 +54,40 @@ void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
         g_weaponRedMarkerVertices[0].flag=0;
         g_weaponRedMarkerVertices[0].s=0;
         g_weaponRedMarkerVertices[0].t=0;
-        g_weaponRedMarkerVertices[0].r=red;
+        g_weaponRedMarkerVertices[0].r=(u8)red;
         g_weaponRedMarkerVertices[0].g=0;
         g_weaponRedMarkerVertices[0].b=0;
-        g_weaponRedMarkerVertices[0].a=red;
+        g_weaponRedMarkerVertices[0].a=(u8)red;
         g_weaponRedMarkerVertices[1].x=-1;
         g_weaponRedMarkerVertices[1].y=1;
         g_weaponRedMarkerVertices[1].z=0;
         g_weaponRedMarkerVertices[1].flag=0;
         g_weaponRedMarkerVertices[1].s=0;
         g_weaponRedMarkerVertices[1].t=0;
-        g_weaponRedMarkerVertices[1].r=red;
+        g_weaponRedMarkerVertices[1].r=(u8)red;
         g_weaponRedMarkerVertices[1].g=0;
         g_weaponRedMarkerVertices[1].b=0;
-        g_weaponRedMarkerVertices[1].a=red;
+        g_weaponRedMarkerVertices[1].a=(u8)red;
         g_weaponRedMarkerVertices[2].x=15;
         g_weaponRedMarkerVertices[2].y=1;
         g_weaponRedMarkerVertices[2].z=-1;
         g_weaponRedMarkerVertices[2].flag=0;
         g_weaponRedMarkerVertices[2].s=0;
         g_weaponRedMarkerVertices[2].t=0;
-        g_weaponRedMarkerVertices[2].r=red;
+        g_weaponRedMarkerVertices[2].r=(u8)red;
         g_weaponRedMarkerVertices[2].g=0;
         g_weaponRedMarkerVertices[2].b=0;
-        g_weaponRedMarkerVertices[2].a=alpha;
+        g_weaponRedMarkerVertices[2].a=(u8)alpha;
         g_weaponRedMarkerVertices[3].x=-15;
         g_weaponRedMarkerVertices[3].y=1;
         g_weaponRedMarkerVertices[3].z=-1;
         g_weaponRedMarkerVertices[3].flag=0;
         g_weaponRedMarkerVertices[3].s=0;
         g_weaponRedMarkerVertices[3].t=0;
-        g_weaponRedMarkerVertices[3].r=red;
+        g_weaponRedMarkerVertices[3].r=(u8)red;
         g_weaponRedMarkerVertices[3].g=0;
         g_weaponRedMarkerVertices[3].b=0;
-        g_weaponRedMarkerVertices[3].a=alpha;
+        g_weaponRedMarkerVertices[3].a=(u8)alpha;
         static const uint16_t indices[] = {0, 1, 2, 1, 2, 3};
         Effect_Check(Effect_DrawTriangles(g_weaponRedMarkerVertices, 4, indices, 6));
         if(node->aimTarget) {

@@ -184,7 +184,7 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
         }
 #line 106
         n = node->count;
-        block = Cache_AllocResourceBlock(0, (void *)handle, (s32)(n * (sizeof(LevelActor)) + 8));
+        block = Cache_AllocResourceBlock(0, (void *)handle, (s32)((size_t)n * (sizeof(LevelActor)) + 8));
         if (block != 0) {
             TransposeRecords(node, ((void *)(block->data)), 1);
 #line 110
@@ -230,7 +230,7 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
                 world->actorCapacity++;
                 memcpy(&g_spawnReferencePosition, rec->vec4, sizeof(CVector3));
                 g_spawnReferencePosition.y += 204.79998779296875f;
-                g_spawnReferenceFloorPolygon = Scene_FindFloorPolygon(world, rec->vec4);
+                g_spawnReferenceFloorPolygon = Scene_FindFloorPolygon(world, (struct CVector3_t *)(void *)rec->vec4);
                 playerIndex = 0;
                 seated.count = 0;
                 if (playerIndex < g_gameSession.menu->count) {
@@ -284,6 +284,7 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
 }
 
 void Scene_InitPreview(Shared_World *world, s32 level) {
+    (void)level;
     Scene_LoadPreviewBufferA(world);
     Scene_LoadPreviewBufferB(world);
     world->previewState = 0;
@@ -304,11 +305,12 @@ extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadReque
 
 
 void Scene_LoadPreviewBufferA(Shared_World *previewToLoad) {
+    (void)previewToLoad;
     void **persistentDataResource;
     s32 bufferSize;
 
     if (Control_IsSnapshotActive() == 0) {
-        persistentDataResource = (void **)Cache_RequestResource(0, Cache_SectionKey(Cache_RootSections(), 6), Cache_SectionKey(Cache_RootSections(), 6), Cache_SectionSize(Cache_RootSections(), 6), 0, 0, &CResource_UnpackRequest, &g_loadSavePersistentData, 1);
+        persistentDataResource = (void **)Cache_RequestResource(0, (u32)Cache_SectionKey(Cache_RootSections(), 6), (u32)Cache_SectionKey(Cache_RootSections(), 6), (u32)Cache_SectionSize(Cache_RootSections(), 6), 0, 0, (void *)&CResource_UnpackRequest, g_loadSavePersistentData, 1);
         if (persistentDataResource == 0) {
             G_Fatal("the persistent data at %#x of %d bytes did not load", (unsigned)Cache_SectionKey(Cache_RootSections(), 6), (int)Cache_SectionSize(Cache_RootSections(), 6));
         }

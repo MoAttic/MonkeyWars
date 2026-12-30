@@ -9,4 +9,12 @@
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */
+
+#include "COMMON/SHAREDPLAYER.H"
+void Playerai_ApplyPeriodicHazardDamage(void *player, void *unused);
+void Playerai_BuildEyeMarkerTransform(SharedPlayer *player);
+s32 Playerai_CountActivePlayers(char *object);
+void Playerai_DrawHudSprite1FC(char *player, char *view);
+void Playerai_DrawHudSprite201(char *player, char *view);
+void Playerai_UpdateModelBlend(void *actorView, void *bodyActor);
 #endif

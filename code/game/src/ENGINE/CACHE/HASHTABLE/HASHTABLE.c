@@ -5,6 +5,7 @@
 #include "COMMON/ENTRYRECAT18V3.H"
 #include "TYPES.H"
 #include "ENGINE/CACHE_HASHTABLE.H"
+#include "ENGINE/CACHE/HASHTABLE/HASHTABLE.H"
 
 /* The home slot of a key: an even slot of the table. */
 static u32 home_slot(u32 key)

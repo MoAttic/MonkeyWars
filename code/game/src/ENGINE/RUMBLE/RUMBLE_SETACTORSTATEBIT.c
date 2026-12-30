@@ -8,6 +8,8 @@
 #include "TYPES.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "PORT/GAME_FAIL.H"
+#include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
+#include "COMMON/SCENE_CALLS.H"
 
 
 extern s32 GetPackSectionSize(s32 *table, s32 index);

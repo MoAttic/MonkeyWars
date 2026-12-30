@@ -8,6 +8,9 @@
 #include "TYPES.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "SYSTEM/LIST.H"
+#include "COMMON/GLOBALS.H"
+#include "COMMON/SHARED_MENUREPLY.H"
+#include "ENGINE/CACHE/CACHE/CACHE_ALLOCRESOURCEBLOCK.H"
 
 extern struct CacheResourceBlockView *Cache_AcquireResourceNodeWithEviction(s32, u32);
 
@@ -42,12 +45,14 @@ static struct CacheResourceBlockView *allocate_node(s32 byteCount, s32 fromBack,
 }
 
 struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 unusedCache, void *handle, s32 total) {
+    (void)unusedCache;
     const u32 flags = (u32)((ResourceLoadRequest *)handle)->mode;
 
     return allocate_node(total, (s32)((flags >> 5U) & 1U), flags, flags);
 }
 
 struct CacheResourceBlockView *Cache_AllocatePinnedResourceBlock(s32 unused0, s32 byteCount) {
+    (void)unused0;
     return allocate_node(byteCount, 1, 34U, 0x22U);
 }
 
@@ -94,10 +99,11 @@ void Cache_FreeMemory(void *allocation) {
     if (allocation == NULL) {
         return;
     }
-    resource = *(void **)((unsigned char *)allocation - 16);
+    resource = *(void **)(void *)((unsigned char *)allocation - 16);
     Cache_ReleaseResourceCompletely(0, resource);
 }
 
 struct CacheResourceBlockView *Cache_AllocateResourceNodeStorage(s32 arg0_unused, s32 byteCount, u32 allocationFlags) {
+    (void)arg0_unused;
     return allocate_node(byteCount, (s32)((allocationFlags >> 5U) & 1U), allocationFlags, allocationFlags);
 }

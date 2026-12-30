@@ -25,6 +25,7 @@
 #include "WEAPONS/WEAPON_POOLS.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "pack_arms.h"
+#include "qcommon/com_opaque.h"
 
 extern s32 Weaponai_FindNextUsableWeapon(void *player);
 extern s32 Graphu64_NextRandom(void);
@@ -250,7 +251,7 @@ void PackArms_Tick(struct LevelActor *actor, struct Dest *fireState) {
     SharedPlayer *player = (SharedPlayer *)actor->behavior.animation;
     Arm *arm;
     ArmsSeat *seat = Arms_SeatOf(player, &arm);
-    WeaponHeld *held = (WeaponHeld *)Weapon_Held(player, player->selectedWeapon);
+    WeaponHeld *held = (WeaponHeld *)Com_Opaque(Weapon_Held(player, player->selectedWeapon));
     if (seat == NULL || held == NULL || held->owned == 0) {
         player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
         return;
@@ -316,7 +317,7 @@ static void leave_short(SharedPlayer *player, const Arm *arm, PoolHeld *pooled)
  */
 void PackArms_Check(SharedPlayer *player, s32 number, int condition, int restart, RunnerArms *seat) {
     static struct { int shots; s32 rounds; } last[ARMS_SEATS];
-    WeaponHeld *held = (WeaponHeld *)Weapon_Held(player, number);
+    WeaponHeld *held = (WeaponHeld *)Com_Opaque(Weapon_Held(player, number));
     if (held == NULL)
         return;
     const Arm *arm = Arms_Of(number);
@@ -510,7 +511,7 @@ bool PackArms_Take(SharedPlayer *player, const void *pickup, s32 number) {
     player->weaponWheel.m_DisplaySlot = place;
     if (player->view != NULL) {
         Gsky_StartFade(player->view, 128, 50, 50, 75, 0, 0, 2);
-        (void)Camera_PostScreenMessage(g_gameSession.players, player->view, (u8 *)arm->title);
+        (void)Camera_PostScreenMessage(g_gameSession.players, player->view, (u8 *)Com_Opaque(arm->title));
     }
     (void)Arms_Cue(arm, "pickup", player->actor.position0);
     return true;

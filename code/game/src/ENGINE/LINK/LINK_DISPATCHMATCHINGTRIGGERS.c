@@ -19,6 +19,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "TYPES.H"
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
+#include "ENGINE/LINK/LINK_DISPATCHMATCHINGTRIGGERS.H"
 
 extern s32 g_gameLoopFrameCount;
 
@@ -65,7 +66,7 @@ void Link_DispatchTrigger(Trigger *trigger) {
 #endif
                                              g_gameLoopFrameCount, triggerSoundWeight());
                 callback = gameplaySoundHook(trigger->sound);
-                if (callback != 0) G_SoundFlat(callback);
+                if (callback != 0) G_SoundFlat((uint32_t)callback);
             }
             if (trigger->action >= 2) Track_RequestTrackByKey(trigger->action);
         }
@@ -98,7 +99,7 @@ void Link_DispatchActorLinks(struct LevelActor *actor, s32 event, void *context)
     s32 triggerCount;
 
     if (((u32)actor->flags & 0x80000U) == 0U) {
-        Scene_FindActorTriggerRange(&g_world, actor, &triggers, &triggerCount);
+        Scene_FindActorTriggerRange((char *)&g_world, actor, &triggers, &triggerCount);
         if (triggerCount != 0) {
             Link_DispatchMatchingTriggers(((Trigger *)(triggers)), triggerCount, 0, (s32)((u32)event & 0x3FC1FFU),
                                           (s32)((u32)event & 0x400000U), 0x400000, context);
@@ -113,7 +114,7 @@ void Link_DispatchObjectLinks(void *actorAddress, s32 event, void *actor) {
 
     if (actorAddress != 0) {
         u16 *triggerIds = actorAddress;
-        Scene_FindAlternateTriggerRange(&g_world, triggerIds, &triggers, &triggerCount);
+        Scene_FindAlternateTriggerRange((char *)&g_world, triggerIds, &triggers, &triggerCount);
         if (triggerCount != 0) {
             Link_DispatchMatchingTriggers(((Trigger *)(triggers)), triggerCount, 0, (s32)((u32)event & 0x7FFU),
                                           (s32)((u32)event & 0x3800U), 14336, actor);
@@ -143,7 +144,7 @@ void Link_DispatchTriggerExit(Record14 *trigger) {
         copy = *trigger;
         copy.mode = 2;
         copy.state = 0;
-        Link_DispatchTrigger(&copy);
+        Link_DispatchTrigger((struct Trigger *)&copy);
     }
 }
 
@@ -152,11 +153,15 @@ void Link_DispatchTriggerExit(Record14 *trigger) {
 void Link_ClearActorFlagMask(struct LevelActor *object,
                              struct Dest *unusedBehavior,
                              struct Trigger *unusedTriggerRecord) {
+    (void)unusedBehavior;
+    (void)unusedTriggerRecord;
     object->flags = (s32)((u32)object->flags & ~0x2000U);
     object->flags = (s32)((u32)object->flags & ~0x100U);
 }
 
 void Link_SetActorFlagMask(LevelActor *actor, struct Dest *unusedBehavior, struct Trigger *unusedTriggerRecord) {
+    (void)unusedBehavior;
+    (void)unusedTriggerRecord;
     Gobjinst_AdvanceActorRootMotion(actor, g_frameElapsedTime);
     actor->flags = (s32)((u32)actor->flags | 0x2100U);
 }
@@ -178,6 +183,7 @@ void Link_RequestGlobalTrack(struct Trigger *trackId) {
 #line 166
 
 void Link_CaptureActorTransform(struct LevelActor *actor, struct Dest *transform, struct Trigger *unusedTriggerRecord) {
+    (void)unusedTriggerRecord;
     LevelActor *source = actor;
     Dest *behavior = transform;
 
@@ -189,6 +195,8 @@ void Link_CaptureActorTransform(struct LevelActor *actor, struct Dest *transform
 }
 
 void Link_DispatchTriggerAudio(struct LevelActor *actorAddress, struct Dest *event, Trigger *trigger) {
+    (void)actorAddress;
+    (void)event;
     if (trigger->trackArgument >= 256) {
         G_SoundFlat(trigger->trackArgument);
         return;
@@ -197,6 +205,7 @@ void Link_DispatchTriggerAudio(struct LevelActor *actorAddress, struct Dest *eve
 }
 
 void Link_DeactivateActorState(struct LevelActor *actor, struct Dest *behavior, struct Trigger *unusedTriggerRecord) {
+    (void)unusedTriggerRecord;
     s32 *stateFlags = (s32 *)&behavior->flags;
     s32 flags;
 
@@ -212,6 +221,8 @@ void Link_DeactivateActorState(struct LevelActor *actor, struct Dest *behavior, 
 }
 
 void Link_PlayTriggerSoundCallback(struct LevelActor *unused0, struct Dest *unused1, struct Trigger *trigger) {
+    (void)unused0;
+    (void)unused1;
     Trigger *triggerRecord = trigger;
     G_SoundFlat(triggerRecord->trackArgument);
 }
@@ -240,6 +251,8 @@ extern s32 Scene_TestTriggerCounterZero(Shared_World *world, s32 id);
 extern void Scene_ActivateTriggersOfKind(Shared_World *world, s32 id);
 
 void Link_SetTriggerTrackCallback(struct LevelActor *unused0, struct Dest *unused1, struct Trigger *trigger) {
+    (void)unused0;
+    (void)unused1;
     Trigger *triggerRecord = trigger;
     G_MusicPlay(triggerRecord->trackArgument);
 }
@@ -251,6 +264,8 @@ void Link_SetTriggerTrack(struct Trigger *trigger) {
 void Link_ClearActorStateBit(struct LevelActor *actor,
                              struct Dest *unusedBehavior,
                              struct Trigger *unusedTriggerRecord) {
+    (void)unusedBehavior;
+    (void)unusedTriggerRecord;
     actor->flags = (s32)((u32)actor->flags & ~0x10000U);
 }
 
@@ -258,6 +273,8 @@ void Link_ClearActorStateBit(struct LevelActor *actor,
 void Link_SetActorStateBit(struct LevelActor *object,
                            struct Dest *unusedBehavior,
                            struct Trigger *unusedTriggerRecord) {
+    (void)unusedBehavior;
+    (void)unusedTriggerRecord;
     LevelActor *actor = object;
     actor->flags = (s32)((u32)actor->flags | 0x10000U);
 }
@@ -286,7 +303,7 @@ void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s3
                     Scene_DispatchSecondaryTriggersOfKind(world, trigger->flags.bytes.id);
                 }
             } else {
-                Link_DispatchTriggerExit(trigger);
+                Link_DispatchTriggerExit((Record14 *)trigger);
             }
         }
         /* A trigger is active when its mask meets every mask that was asked for. */

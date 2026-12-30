@@ -3,6 +3,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "TYPES.H"
 #include "client/cl_quick_match.h"
+#include "ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.H"
 extern s32 GetPackSectionSize(s32 *table, s32 index);
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
@@ -53,7 +54,7 @@ void Scene_FindLightVolumes(Shared_World *world, CVector3 *point, SceneLightVolu
         /* The record block of section 2 is the stride, the count and count * stride bytes. A block that does not fit
          * its section stops the game. */
         void *pack = (void *)((WorldSectorModel *)(sector->resource))->pack;
-        const unsigned int *block = GetPackSection(pack, 2);
+        unsigned int *block = GetPackSection(pack, 2);
         const unsigned int blockStride = block[0];
         const unsigned int blockCount = block[1];
         (void)list;
@@ -69,7 +70,7 @@ void Scene_FindLightVolumes(Shared_World *world, CVector3 *point, SceneLightVolu
 #line 45
         for (i = 0; i < volumeCount; i++) {
             Box *bounds;
-            volume = (SceneLightVolume *)((char *)base + (size_t)i * blockStride);
+            volume = (SceneLightVolume *)(void *)((char *)base + (size_t)i * blockStride);
 #line 48
             bounds = &volume->bounds;
             if (bounds->max.x > point->x && bounds->max.y > point->y && bounds->max.z > point->z &&
@@ -172,7 +173,7 @@ void Scene_SampleVolumeLighting(SceneLightVolume **volumes, s32 count, CVector3 
             if (Lighting_EvaluateLocalVolume(volume, transformed, &localDirection, &weights[sampleIndex]) != 0) {
                 Graphu64_AddVec3(&translatedDirection, &localDirection, &transformed);
                 Graphu64_ProjectPoint(volume->transform, &translatedDirection, &localDirection);
-                Graphu64_SubtractVectors(sampleDirection, position, &localDirection);
+                Graphu64_SubtractVectors((CVector3 *)(void *)sampleDirection, position, &localDirection);
                 Graphu64_NormalizeVec3(sampleDirection);
                 color = volume->direction;
                 if (volume->animatedLight != 0) {
@@ -198,7 +199,7 @@ void Scene_SampleVolumeLighting(SceneLightVolume **volumes, s32 count, CVector3 
                 amount = color.x; if (amount < 0.0f) amount = -amount;
                 if (color.y < 0.0f) amount = amount - color.y; else amount = amount + color.y;
                 if (color.z < 0.0f) scale = amount - color.z; else scale = amount + color.z;
-                Graphu64_ScaleVector(&contribution, sampleDirection, weights[sampleIndex]);
+                Graphu64_ScaleVector(&contribution, (CVector3 *)(void *)sampleDirection, weights[sampleIndex]);
                 Graphu64_ScaleVector(&contribution, &contribution, scale);
                 Graphu64_AddVec3(&combinedDirection, &combinedDirection, &contribution);
                 if (volume->flagB8 != 0) {
@@ -216,7 +217,7 @@ void Scene_SampleVolumeLighting(SceneLightVolume **volumes, s32 count, CVector3 
 
         } while (sampleIndex < count);
     }
-    Graphu64_NormalizeVec3(&combinedDirection);
+    Graphu64_NormalizeVec3(&combinedDirection.x);
     sampleIndex = 0;
     if (sampleIndex < count) {
         one = 1.0f;
@@ -286,12 +287,12 @@ void Scene_SampleVolumeLighting(SceneLightVolume **volumes, s32 count, CVector3 
     if (!(diffuseBlue <= 255.0f)) diffuseBlue = 255.0f;
     if (!(5.0f <= diffuseBlue)) diffuseBlue = 5.0f;
     diffuse.z = diffuseBlue * (1.0f - brightness) + brightness * 255.0f;
-    lighting->ambient[0] = lighting->ambientCopy[0] = (u32)ambient.x;
-    lighting->ambient[1] = lighting->ambientCopy[1] = (u32)ambient.y;
-    lighting->ambient[2] = lighting->ambientCopy[2] = (u32)ambient.z;
-    lighting->diffuse[0] = lighting->diffuseCopy[0] = (u32)diffuse.x;
-    lighting->diffuse[1] = lighting->diffuseCopy[1] = (u32)diffuse.y;
-    lighting->diffuse[2] = lighting->diffuseCopy[2] = (u32)diffuse.z;
+    lighting->ambient[0] = lighting->ambientCopy[0] = (u8)(u32)ambient.x;
+    lighting->ambient[1] = lighting->ambientCopy[1] = (u8)(u32)ambient.y;
+    lighting->ambient[2] = lighting->ambientCopy[2] = (u8)(u32)ambient.z;
+    lighting->diffuse[0] = lighting->diffuseCopy[0] = (u8)(u32)diffuse.x;
+    lighting->diffuse[1] = lighting->diffuseCopy[1] = (u8)(u32)diffuse.y;
+    lighting->diffuse[2] = lighting->diffuseCopy[2] = (u8)(u32)diffuse.z;
     lighting->direction[0] = directionByte(combinedDirection.x);
     lighting->direction[1] = directionByte(combinedDirection.y);
     lighting->direction[2] = directionByte(combinedDirection.z);
@@ -549,14 +550,10 @@ typedef struct LevelChallenge {
 _Static_assert(sizeof(LevelChallenge) == 22, "level challenge record");
 #include "COMMON/LONE/g_currentStagePreset.H"
 extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
-extern char g_resultsNameFormat_de[];
 
 extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
-extern void *g_characterPreviewTextReferenceShared1, *g_characterPreviewTextReferenceShared2, *g_characterPreviewTextReferenceShared3, *g_characterPreviewTextReferenceShared4, *g_characterPreviewTextReferenceShared5, *g_resultsRoundsOneFormat, *g_resultsRoundsTwoFormat,
-    *g_resultsRoundsThreeFormat, *g_resultsLapsOneFormat, *g_resultsLapsTwoFormat, *g_resultsLapsThreeFormat, *g_resultsLapsFourFormat, *g_resultsLapsFiveFormat, *g_resultsGoalOneFormat,
-    *g_resultsGoalTwoFormat, *g_resultsTimeLimitFormat, *g_resultsMinutesSecondsOneFormat, *g_resultsMinutesSecondsTwoFormat, *g_resultsMinutesOneFormat, *g_resultsMinutesTwoFormat, *g_resultsPlayerOrLivesOneFormat,
-    *g_pakDialogTextReferenceShared1, *g_resultsGoalLabelFormat, *g_resultsGoalValueFormat, *g_slotSelectionTextReferenceShared4;
+extern void *g_characterPreviewTextReferenceShared1, *g_characterPreviewTextReferenceShared2, *g_characterPreviewTextReferenceShared3, *g_characterPreviewTextReferenceShared4, *g_characterPreviewTextReferenceShared5, *g_slotSelectionTextReferenceShared4;
 extern void Cinema_AddMessage(char *);
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 
@@ -578,13 +575,13 @@ static inline LevelChallenge *findLevelChallenge(Shared_World *world, s32 level)
         if (world->challengeFile != 0) {
             mode = 16;
             direct = 1;
-            index = (void **)Cache_RequestResource(0, world->challengeFile, world->challengeFile, world->challengeFileSize, mode,
-                                     0, 0, g_sceneResourceRequestSpareDe, direct);
+            index = (void **)Cache_RequestResource(0, (u32)world->challengeFile, (u32)world->challengeFile, (u32)world->challengeFileSize, (u32)mode,
+                                     0, 0, g_sceneResourceRequestSpareDe, (u32)direct);
             if (index != 0) {
                 file = LocatePackSection(((void *)(((uintptr_t)(*(void **)index)))), world->challengeFile, level, &size);
 #line 584
                 Cache_ReleaseResource(0, (void *)index);
-                world->resourceHandle = Cache_RequestResource(0, file, file, size, mode, 0, CResource_UnpackRequest, g_sceneUnpackRequestSpare, direct);
+                world->resourceHandle = Cache_RequestResource(0, (u32)file, (u32)file, (u32)size, (u32)mode, 0, (void *)CResource_UnpackRequest, g_sceneUnpackRequestSpare, (u32)direct);
                 if (world->resourceHandle == 0) {
 #line 587
                     goto missing;
@@ -607,9 +604,9 @@ missing:
 static void addLives(void) {
     char line[40] = "";
     if (g_currentStagePreset->lives < 2) {
-        (void)snprintf(line, sizeof line, RESULTS_TEXT(g_resultsPlayerOrLivesOneFormat, g_resultsPlayerOrLivesOneFormatLocalized), g_currentStagePreset->lives);
+        (void)snprintf(line, sizeof line, "with %d life", g_currentStagePreset->lives);
     } else {
-        (void)snprintf(line, sizeof line, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), g_currentStagePreset->lives);
+        (void)snprintf(line, sizeof line, "with %d lives", g_currentStagePreset->lives);
     }
     Cinema_AddMessage(line);
 }
@@ -642,50 +639,50 @@ void Scene_GoalLine(const LevelGoal *levelGoal, const struct Preset *preset, s32
     switch (levelGoal->kind) {
     case 0:
         if (playMode == 2) {
-            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsRoundsThreeFormat, g_resultsRoundsThreeFormatLocalized), preset->rounds);
+            (void)snprintf(goal, size, "acquire %d team captures", preset->rounds);
         } else if (preset->rounds < 2) {
-            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsRoundsOneFormat, g_resultsRoundsOneFormatLocalized), preset->rounds);
+            (void)snprintf(goal, size, "capture the flag %d time", preset->rounds);
         } else {
-            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsRoundsTwoFormat, g_resultsRoundsTwoFormatLocalized), preset->rounds);
+            (void)snprintf(goal, size, "capture the flag %d times", preset->rounds);
         }
         break;
     case 1:
         if (playMode == 2) {
-            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsLapsThreeFormat, g_resultsLapsThreeFormatLocalized), preset->laps);
+            (void)snprintf(goal, size, "acquire %d creature tags", preset->laps);
         } else if (preset->laps < 2) {
-            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsLapsOneFormat, g_resultsLapsOneFormatLocalized), preset->laps);
+            (void)snprintf(goal, size, "tag the monkey %d time", preset->laps);
         } else {
-            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsLapsTwoFormat, g_resultsLapsTwoFormatLocalized), preset->laps);
+            (void)snprintf(goal, size, "tag the monkey %d times", preset->laps);
         }
         break;
     case 2:
         if (preset->laps < 2) {
-            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsLapsFourFormat, g_resultsLapsFourFormatLocalized), preset->laps);
+            (void)snprintf(goal, size, "acquire %d frag", preset->laps);
         } else {
-            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsLapsFiveFormat, g_resultsLapsFiveFormatLocalized), preset->laps);
+            (void)snprintf(goal, size, "acquire %d frags", preset->laps);
         }
         break;
     case 3:
         switch (levelGoal->goal) {
         case 4:
-            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared2, g_characterPreviewTextReferenceShared6));
+            (void)snprintf(goal, size, "defeat %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared2, g_characterPreviewTextReferenceShared6));
             break;
         case 9:
-            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsGoalValueFormat, g_resultsGoalValueFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared3, g_characterPreviewTextReferenceEu3),
+            (void)snprintf(goal, size, "defeat both %s and %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared3, g_characterPreviewTextReferenceEu3),
                              RESULTS_TEXT(g_characterPreviewTextReferenceShared1, g_characterPreviewTextReferenceEu1));
             break;
         case 22:
-            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared4, g_characterPreviewTextReferenceShared7));
+            (void)snprintf(goal, size, "defeat %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared4, g_characterPreviewTextReferenceShared7));
             break;
         case 35:
-            (void)snprintf(goal, size, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared5, g_characterPreviewTextReferenceShared8));
+            (void)snprintf(goal, size, "defeat %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared5, g_characterPreviewTextReferenceShared8));
             break;
         default:
             if (preset->targetCount < 2) {
-                (void)snprintf(goal, size, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalOneFormat, g_resultsGoalOneFormatLocalized, g_resultsGoalOneFormatLocalized, g_languageIndex))),
+                (void)snprintf(goal, size, "acquire %d team frag",
                                  preset->targetCount);
             } else {
-                (void)snprintf(goal, size, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalTwoFormat, g_resultsGoalTwoFormatLocalized, g_resultsGoalTwoFormatLocalized, g_languageIndex))),
+                (void)snprintf(goal, size, "acquire %d team frags",
                                  preset->targetCount);
             }
             break;
@@ -728,31 +725,31 @@ void Scene_ShowResultsGoal(void) {
         Cinema_AddMessage(goal);
         players = (s32)((u32)Player_GetLevelProgress(g_localPlayerProfiles, g_localPlayerProfiles[0].slot) >> 1u) + 1;
         if (players < 2) {
-            (void)snprintf(name, sizeof name, RESULTS_TEXT(g_resultsPlayerOrLivesOneFormat, g_resultsPlayerOrLivesOneFormatLocalized), players);
+            (void)snprintf(name, sizeof name, "with %d life", players);
         } else {
-            (void)snprintf(name, sizeof name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), players);
+            (void)snprintf(name, sizeof name, "with %d lives", players);
         }
         Cinema_AddMessage(name);
         break;
     case 3:
         Cinema_AddMessage(goal);
         if (g_currentStagePreset->timeLimit <= 60) {
-            (void)snprintf(name, sizeof name, RESULTS_TEXT(g_resultsTimeLimitFormat, g_resultsTimeLimitFormatLocalized), g_currentStagePreset->timeLimit);
+            (void)snprintf(name, sizeof name, "in %02d seconds or less", g_currentStagePreset->timeLimit);
         } else {
             minutes = g_currentStagePreset->timeLimit / 60;
             if (minutes < 2) {
                 seconds = g_currentStagePreset->timeLimit % 60;
                 if (seconds == 0) {
-                    (void)snprintf(name, sizeof name, RESULTS_TEXT(g_resultsMinutesOneFormat, g_resultsMinutesOneFormatLocalized), minutes);
+                    (void)snprintf(name, sizeof name, "in %d minute or less", minutes);
                 } else {
-                    (void)snprintf(name, sizeof name, RESULTS_TEXT(g_resultsMinutesSecondsOneFormat, g_resultsMinutesSecondsOneFormatLocalized), minutes, seconds);
+                    (void)snprintf(name, sizeof name, "in %d minute and %02d seconds or less", minutes, seconds);
                 }
             } else {
                 seconds = g_currentStagePreset->timeLimit % 60;
                 if (seconds == 0) {
-                    (void)snprintf(name, sizeof name, RESULTS_TEXT(g_resultsMinutesTwoFormat, g_resultsMinutesTwoFormatLocalized), minutes);
+                    (void)snprintf(name, sizeof name, "in %d minutes or less", minutes);
                 } else {
-                    (void)snprintf(name, sizeof name, RESULTS_TEXT(g_resultsMinutesSecondsTwoFormat, g_resultsMinutesSecondsTwoFormatLocalized), minutes, seconds);
+                    (void)snprintf(name, sizeof name, "in %d minutes and %02d seconds or less", minutes, seconds);
                 }
             }
         }
@@ -763,7 +760,7 @@ void Scene_ShowResultsGoal(void) {
         /* A level with no challenge row names no opponent. */
         if (challenge != 0) {
             character = &RESULTS_CHARACTERS[Key_FindKeyIndex(challenge->character)];
-            (void)snprintf(name, sizeof name, RESULTS_NAME_FORMAT, ((char *)(((struct ResultsHeadingName *)(character->name))[RESULTS_LANGUAGE].text)));
+            (void)snprintf(name, sizeof name, "%s", ((char *)(((struct ResultsHeadingName *)(character->name))[RESULTS_LANGUAGE].text)));
 #line 712
             Cinema_AddMessage(name);
         }

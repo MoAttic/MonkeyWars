@@ -34,6 +34,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "SCENE/SCENE_STEP.H"
 #include "PORT/PACK_ARMS.H"
+#include "ENGINE/SCENE/SCENE_DRAWTRANSPARENTOBJECTS.H"
 extern s32 IsModeThirteen(void);
 extern void Gobjinst_PoseForPicture(bool on);
 void Scene_StepWorld(void *world) {
@@ -183,7 +184,7 @@ void Scene_UpdateActorsAndRoundState(void *world) {
             }
             object = next_object;
             objectp++;
-            flags = ((LevelActor *)object)->flags;
+            flags = (u32)((LevelActor *)object)->flags;
             animationStep = g_frameElapsedTime;
             count++;
             if (!(flags & skip_mask)) {
@@ -218,8 +219,8 @@ first_pass_done:
         } while (count < total);
     }
 }
-extern void Scene_SwapDistanceSortEntries();
-extern s32 Scene_CompareDistanceDescending();
+extern void Scene_SwapDistanceSortEntries(void *, void *);
+extern s32 Scene_CompareDistanceDescending(void *, void *);
 typedef struct SortEntry { void * object; f32 distance; } SortEntry;
 extern void Gsky_GetObjectPositionAt260(void *, void *);
 #include "ANIM/PPDECOM_SELECTIONSORTRANGE.H"
@@ -273,7 +274,7 @@ void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
         ((entries[i].object) = (object));
         entries[i].distance = x * x + y * y + z * z;
     }
-    PpDecom_QuickSortRecords(entries, count, sizeof entries[0], Scene_CompareDistanceDescending, Scene_SwapDistanceSortEntries);
+    PpDecom_QuickSortRecords((char *)entries, (u32)count, sizeof entries[0], Scene_CompareDistanceDescending, Scene_SwapDistanceSortEntries);
     Geometry_BeginModelBatch();
     for (i = 0; i < count; i++) {
         object = ((LevelActor *)(entries[i].object));
@@ -349,7 +350,7 @@ void *Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
                         if ((u32)poly->flags & 0x40u) {
                             ceiling = Graphu64_GetTrianglePlaneHeight(poly, pos->x, pos->z);
                             if (floor <= pos->y && pos->y <= ceiling) {
-                                return ((uintptr_t)(poly));
+                                return poly;
                             }
                         } else {
                             dist = pos->y - floor;
@@ -374,7 +375,7 @@ void *Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
             i++;
         } while (i < cellCount);
     }
-    return ((uintptr_t)(best));
+    return best;
 }
 #include "renderer/r_lava_lights.h"
 /* The region record a floor polygon names (Scene_GetModelRecordByIndexPointer, the record InstHdr_FindActorModelEntry

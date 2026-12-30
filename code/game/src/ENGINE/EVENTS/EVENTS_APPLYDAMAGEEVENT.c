@@ -18,6 +18,7 @@
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/FIGHTER_FALLEN.H"
+#include "ENGINE/EVENTS/EVENTS_APPLYDAMAGEEVENT.H"
 
 typedef struct DamageDefinition { s32 kind; } DamageDefinition;
 
@@ -42,10 +43,10 @@ static inline s32 canDamage(LevelActor *source, LevelActor *actor) {
     if (actor->type == source->type) {
         return 0;
     }
-    if (!has_any(source->flags, 0x310000U)) {
+    if (!has_any((u32)source->flags, 0x310000U)) {
         return 0;
     }
-    if (g_world.visibilityEnabled && !has_any(actor->flags, 0x300000U) && !has_any(source->flags, 0x300000U)) {
+    if (g_world.visibilityEnabled && !has_any((u32)actor->flags, 0x300000U) && !has_any((u32)source->flags, 0x300000U)) {
         return 0;
     }
     switch (((DamageDefinition *)(source->definition))->kind) {
@@ -64,7 +65,7 @@ s32 Events_CanDamageActor(LevelActor *source, LevelActor *target) {
     if (source == target) {
         return 0;
     }
-    if (has_any(source->flags, 0x300000U) && !InstHdr_CanActorReceiveInteraction(source)) {
+    if (has_any((u32)source->flags, 0x300000U) && !InstHdr_CanActorReceiveInteraction(source)) {
         return 0;
     }
     if (target->kind != 1) {
@@ -150,13 +151,13 @@ static inline void applyShieldReaction(LevelActor *target,SharedPlayer *player, 
 /* Applies a hit's reaction: a player victim gets its hit flag, the attacker's screen shake, and (when the hit is
  * absorbed) a reflect-shield spark plus sound with the impulse cancelled; walking/flying attackers then take the
  * impulse and optionally turn toward the target. */
-void Events_ApplyDamageReaction(LevelActor *source, LevelActor *target, s32 absorbImpulse, CVector3 position, CVector3 impulse,
+static void Events_ApplyDamageReaction(LevelActor *source, LevelActor *target, s32 absorbImpulse, CVector3 position, CVector3 impulse,
                       s32 applyTurn, struct Shield *shield, u32 hitFlags) {
     s32 absorb = absorbImpulse;
     f32 angle;
     if (target->kind == 1) {
-        target->behavior.flags = (s32)((u32)target->behavior.flags | 0x8000U);
-        if (has_any(source->flags, 0x300000U) && ((SharedPlayer *)(source->behavior.animation))->view) {
+        target->behavior.flags = ((u32)target->behavior.flags | 0x8000U);
+        if (has_any((u32)source->flags, 0x300000U) && ((SharedPlayer *)(source->behavior.animation))->view) {
             if (has_any(target->behavior.entry_flags, 0x4000U)) {
                 Gsky_StartScaledShake(((SharedPlayer *)(source->behavior.animation))->view, k_damagePrimaryShakeLevel,
                                  100.0f, k_damagePrimaryShakeLevel, k_damagePrimaryShakeScale, 1, position);
@@ -166,13 +167,13 @@ void Events_ApplyDamageReaction(LevelActor *source, LevelActor *target, s32 abso
             }
         }
         if (absorb) {
-            if (shield && has_any(target->flags, 0x300000U) &&
+            if (shield && has_any((u32)target->flags, 0x300000U) &&
                 isReflectShield(shield)) {
                 applyShieldReaction(target, ((SharedPlayer *)(target->behavior.animation)), position, impulse, shield->effectKind);
             }
             impulse.x = 0.0f; impulse.y = 0.0f; impulse.z = 0.0f;
         }
-        if (has_any(target->flags, 0x300000U) && has_any(hitFlags, 0x200U)) {
+        if (has_any((u32)target->flags, 0x300000U) && has_any(hitFlags, 0x200U)) {
             Link_DispatchActorLinks(source, 16, target);
         }
     }
@@ -228,7 +229,7 @@ static inline s32 adjustHit(LevelActor *target, CVector3 *position) {
     SharedPlayer *owner;
     CVector3 body, origin;
         adjusted = 0;
-        if ((target->kind == 1) && has_any(target->flags, 0x300000U)) {
+        if ((target->kind == 1) && has_any((u32)target->flags, 0x300000U)) {
             owner = ((SharedPlayer *)(target->behavior.animation));
 #line 268
             ownerState = owner->selectedWeapon;
@@ -247,10 +248,7 @@ static inline f32 hitSize(LevelActor *target) {
     else return k_damageEventScaleConstants[2];
 }
 static inline void hitImpulse(LevelActor *source, LevelActor *target, Shared_DamageParameters copied, CVector3 *out) {
-    CVector3 delta;
     CVector3 direction;
-    CVector3 push;
-    f32 orientation[4][4];
     f32 radius, distance;
     radius = (f32)copied.radius * k_damageEventScaleConstants[6];
     radius *= Events_GetActorSizeScale(&target->kind);
@@ -260,7 +258,7 @@ static inline void hitImpulse(LevelActor *source, LevelActor *target, Shared_Dam
     if (target->kind == 2) {
         Graphu64_SubtractVectors(&direction, &source->position0, &target->position0);
         distance = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
-        Graphu64_NormalizeVec3(&direction);
+        Graphu64_NormalizeVec3(&direction.x);
         if (!(radius <= distance)) {
             Graphu64_ScaleVector(out, &direction, (f32)copied.impulse * (((radius - distance) / radius) * k_damageEventScaleConstants[7]));
         }
@@ -284,11 +282,11 @@ static inline f32 scaleHit(LevelActor *self, LevelActor *target, CVector3 positi
     player = 0;
     scale = k_damageEventScaleConstants[3];
     scaled = 1;
-    if (has_any(self->flags, 0x300000U)) {
+    if (has_any((u32)self->flags, 0x300000U)) {
         player = ((SharedPlayer *)(self->behavior.animation));
 #line 327
     }
-    if (g_gameSettings.local != 0 && has_any(flags, 0x200U)) {
+    if (g_gameSettings.local != 0 && has_any((u32)flags, 0x200U)) {
         shielded = 0;
     }
     if (target->kind == 2) {
@@ -308,7 +306,7 @@ have:
         scale *= shield->factor;
     }
     if (falloff != 0) {
-        if (player != 0 && has_any(player->fxFlags, 2U) && scale == k_damageEventScaleConstants[4] && has_any(flags, 0x200U)) {
+        if (player != 0 && has_any(player->fxFlags, 2U) && scale == k_damageEventScaleConstants[4] && has_any((u32)flags, 0x200U)) {
             scale = 0.0f;
         } else {
             body = self->position0;
@@ -347,6 +345,7 @@ void Events_PushFallen(void *damager, CVector3 position, ContactEffectStyle styl
 }
 
 void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, CVector3 position, Shared_DamageParameters params, s32 falloff, s32 knockback, s32 flags) {
+    (void)kind;
     s32 restored2;
     s32 restored;
     f32 damage;
@@ -369,7 +368,7 @@ void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, C
     SharedPlayer *victim;
 
     attacker = NULL;
-    if (has_any(source->flags, 0x300000U)) {
+    if (has_any((u32)source->flags, 0x300000U)) {
         attacker = ((SharedPlayer *)(source->behavior.animation));
 #line 399
     }
@@ -389,7 +388,7 @@ void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, C
                 owner = ((Shared_Particle *)target)->owner;
 #line 414
                 if ((owner != NULL) && (owner->kind == 1)) {
-                    if (has_any(owner->flags, 0x300000U)) {
+                    if (has_any((u32)owner->flags, 0x300000U)) {
                         ownerPlayer = ((SharedPlayer *)(owner->behavior.animation));
 #line 417
                         if (attacker != NULL) {
@@ -419,7 +418,7 @@ void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, C
                             }
                         }
                         if ((damage > 0.0f) && (attacker != NULL) && has_any(ownerPlayer->fxFlags, 8U) && (ownerPlayer != attacker)) {
-                            attacker->fxFlags = (s32)((u32)attacker->fxFlags | 0x4000U);
+                            attacker->fxFlags = ((u32)attacker->fxFlags | 0x4000U);
                             attacker->jumpCooldown = (f32) k_damageEventScaleConstants[10];
                         }
                         if (has_any(ownerPlayer->fxFlags, 0x200U)) {
@@ -447,7 +446,7 @@ void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, C
                     }
                 }
             } else if (category == 1) {
-                if (has_any(target->flags, 0x300000U)) {
+                if (has_any((u32)target->flags, 0x300000U)) {
                     victim = ((SharedPlayer *)(target->behavior.animation));
 #line 473
                     if (attacker != NULL) {
@@ -468,7 +467,7 @@ void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, C
                         }
                     }
                     if ((damage > 0.0f) && (attacker != NULL) && (attacker != victim) && has_any(victim->fxFlags, 8U)) {
-                        attacker->fxFlags = (s32)((u32)attacker->fxFlags | 0x4000U);
+                        attacker->fxFlags = ((u32)attacker->fxFlags | 0x4000U);
                         attacker->jumpCooldown = (f32) k_damageEventScaleConstants[14];
                     }
                     if (has_any(victim->fxFlags, 0x200U)) {
@@ -489,7 +488,7 @@ void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, C
                     Fighter_NoteHit(attacker, &blow);
                 }
                 Barrel_RunDamageHook(source, &source->behavior, &hit);
-                Events_ApplyDamageReaction(source, target, adjusted, position, impulse, knockback, shield, flags);
+                Events_ApplyDamageReaction(source, target, adjusted, position, impulse, knockback, shield, (u32)flags);
             }
         }
     }
@@ -592,16 +591,22 @@ void Events_PlayClipEvent(void *unusedSource, void *targetActorArg, s32 unusedEv
         }
     }
 
-    G_SoundAtGain(clipParams.frames, soundPosition, selected, scale);
+    G_SoundAtGain((uint32_t)clipParams.frames, soundPosition, selected, scale);
 }
 
 void Events_StopClipEvent(void *unused0, void *unused1, s32 unused2, CVector3 unusedPosition, ContactEffectStyle paramsBits) {
+    (void)unused0;
+    (void)unused1;
+    (void)unused2;
+    (void)unusedPosition;
     struct IntPair params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
-    G_SoundFlat(params.first);
+    G_SoundFlat((uint32_t)params.first);
 }
 
 void Events_SpawnActorEffect(void *actor, void *unused1, s32 unused2, CVector3 input, ContactEffectStyle paramsBits) {
+    (void)unused1;
+    (void)unused2;
     struct IntPair params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
     Triple position;
@@ -618,7 +623,7 @@ s32 Events_AdjustWeaponHitPosition(void *levelActor, CVector3 *hitPosition) {
     s32 result;
 
     result = 0;
-    if ((object->kind == 1) && has_any(object->flags, 0x300000U)) {
+    if ((object->kind == 1) && has_any((u32)object->flags, 0x300000U)) {
         actor = ((SharedPlayer *)(object->behavior.animation));
 #line 618
         if (levelActor == &actor->weapon) {
@@ -637,8 +642,8 @@ s32 Events_AdjustWeaponHitPosition(void *levelActor, CVector3 *hitPosition) {
 
 s32 Events_CanAffectActor(char *actor, char *target)
 {
-    LevelActor *source = (LevelActor *)actor;
-    LevelActor *destination = (LevelActor *)target;
+    LevelActor *source = (LevelActor *)(void *)actor;
+    LevelActor *destination = (LevelActor *)(void *)target;
     s32 flags;
 
     if (g_gameSettings.local != 0) {
@@ -648,10 +653,10 @@ s32 Events_CanAffectActor(char *actor, char *target)
         return 0;
     }
     flags = destination->flags;
-    if (!has_any(flags, 0x310000U)) {
+    if (!has_any((u32)flags, 0x310000U)) {
         return 0;
     }
-    if (g_world.visibilityEnabled != 0 && !has_any(source->flags, 0x300000U) && !has_any(flags, 0x300000U)) {
+    if (g_world.visibilityEnabled != 0 && !has_any((u32)source->flags, 0x300000U) && !has_any((u32)flags, 0x300000U)) {
         return 0;
     }
     switch (((struct ActorDefinitionFlagsView *)(destination->definition))->kind) {
@@ -668,20 +673,16 @@ s32 Events_CanAffectActor(char *actor, char *target)
 
 #include "TYPES.H"
 #include "COMMON/AIPROFILE.H"
-typedef struct PushStrength { u16 value; u16 pad; } PushStrength;
-typedef struct PushScale { s8 value; } PushScale;
 extern f32 k_damageRadiusScale;
 void Events_ComputeRadialImpulse(struct SharedPlayer *actor, u8 *other, PushStrength strength, PushScale scale, CVector3 *out) {
-    char frame[16];
     CVector3 offset;
-    char scratch[80];
     f32 radius;
     f32 distance;
     radius = (f32)strength.value * k_damageRadiusScale;
     radius *= Events_GetActorSizeScale(other);
     out->x = out->y = out->z = 0.0f;
     if (*other == 2) {
-        Graphu64_SubtractVectors(&offset, &actor->actor.position0, &((struct SharedPlayer *)other)->actor.position0);
+        Graphu64_SubtractVectors(&offset, &actor->actor.position0, &((struct SharedPlayer *)(void *)other)->actor.position0);
         distance = sqrtf(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
         Graphu64_NormalizeVec3(&offset.x);
         if (!(radius <= distance)) {

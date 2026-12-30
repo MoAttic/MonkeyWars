@@ -3,6 +3,7 @@
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "TYPES.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
+#include "AI/PLAYER/PLAYER_AIM_MARKER_MATRICES.H"
 
 /* Builds a player's aiming marker matrices for the current view g_lightingBufferIndex and turns the marker on at
    0x1214: a beam from the eye (the view position at 0x128, or Player_GetPlayerViewTranslation without a view) toward the
@@ -10,7 +11,6 @@
    laser from the weapon muzzle at 0x260 to the aim point at 0x1464 (lowered by the view's height above
    the muzzle) in the table at 0x1500; and with a surface normal given, a dot flattened against the
    surface and lifted along the normal is stored in the table at 0x1580. */
-static inline f32 aimAbs(f32 value) { return value < 0.0f ? -value : value; }
 
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/OBJ.H"
@@ -61,7 +61,7 @@ void Player_BuildAimMarkerMatrices(SharedPlayer *player, CVector3 *target, CVect
     eye = origin;
     to = *target;
     Graphu64_SubtractVectors(&direction, &to, &eye);
-    Graphu64_NormalizeVec3(&direction);
+    Graphu64_NormalizeVec3(&direction.x);
     Graphu64_IdentityMatrix(&matrix);
     if (0.99999899f <= direction.y) {
         Graphu64_MatrixFromEulerXYZ(&matrix, -1.57079649f, player->actor.yaw, 0.0f);
@@ -85,7 +85,7 @@ void Player_BuildAimMarkerMatrices(SharedPlayer *player, CVector3 *target, CVect
         aim.y = height;
     }
     Graphu64_SubtractVectors(&direction, &aim, &player->actor.behavior.muzzle);
-    Graphu64_NormalizeVec3(&direction);
+    Graphu64_NormalizeVec3(&direction.x);
     Graphu64_IdentityMatrix(&matrix);
     BuildDirectionMatrix(&matrix, &direction);
     {
@@ -99,9 +99,9 @@ void Player_BuildAimMarkerMatrices(SharedPlayer *player, CVector3 *target, CVect
     if (normal != 0) {
         lift = *normal;
         turn = Graphu64_BuildDirectionQuaternion(&lift);
-        MatrixFromQuaternion(&turn, &matrix);
+        MatrixFromQuaternion(&turn.x, (f32 *)&matrix);
         PitchMatrixLocal(&matrix, 1.57079649f);
-        Graphu64_NormalizeVec3(&lift);
+        Graphu64_NormalizeVec3(&lift.x);
         Graphu64_ScaleVector(&lift, &lift, 2.048f);
         Graphu64_AddVec3(&eye, &eye, &lift);
         TranslateMatrix((char *)&matrix, to.x, to.y, to.z);

@@ -13,6 +13,10 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "TYPES.H"
 #include "qcommon/com_rng.h"
+#include "COMMON/INTEGERSTATE244.H"
+#include "COMMON/GEOMETRY_CALLS.H"
+#include "COMMON/GAMEPLAY_REACTION_RULES.H"
+#include "ENGINE/GRAPHU64/GRAPHU64_BUILDLOOKATMATRIX.H"
 extern f32 g_boundedIntegrationAndEaseConstants[2];
 
 
@@ -324,7 +328,7 @@ void Graphu64_NormalizeEdgeHorizontal(GeometryEdge *o)
     const f32 lengthSquared = (o->direction.x * o->direction.x) +
                               (o->direction.z * o->direction.z);
 
-    set_unit_direction(o, lengthSquared, *(f32 *)&g_horizontalEdgeNormalizeScale);
+    set_unit_direction(o, lengthSquared, *(f32 *)(void *)&g_horizontalEdgeNormalizeScale);
 }
 
 void Graphu64_NormalizeEdgeDirection(GeometryEdge *o)
@@ -453,7 +457,7 @@ CVector3 *Graphu64_GetCachedSurfaceNormal(CVector3 *out, Node75 *node) {
     } else if ((void *)node != g_cachedSurfaceNormalNode) {
 #line 522
         cross_edges((CVector3 *)&g_cachedSurfaceNormal, node);
-        Graphu64_NormalizeVec3((CVector3 *)&g_cachedSurfaceNormal);
+        Graphu64_NormalizeVec3((f32 *)((CVector3 *)&g_cachedSurfaceNormal));
     }
     *out = *(CVector3 *)&g_cachedSurfaceNormal;
     g_cachedSurfaceNormalNode = node;
@@ -485,13 +489,13 @@ f32 Graphu64_GetTrianglePlaneHeight(Node75 *node, f32 x, f32 z) {
     }
     p = ((char *)(node->prev));
 #line 570
-    point.x = ((CollisionBuildVertex *)p)->x;
+    point.x = ((CollisionBuildVertex *)(void *)p)->x;
     p = ((char *)(node->prev));
 #line 572
-    point.y = ((CollisionBuildVertex *)p)->ceiling;
+    point.y = ((CollisionBuildVertex *)(void *)p)->ceiling;
     p = ((char *)(node->prev));
 #line 574
-    point.z = ((CollisionBuildVertex *)p)->z;
+    point.z = ((CollisionBuildVertex *)(void *)p)->z;
     return (((point.z - z) * normal.z) +
             ((point.x - x) * normal.x) + (point.y * normal.y)) /
            normal.y;

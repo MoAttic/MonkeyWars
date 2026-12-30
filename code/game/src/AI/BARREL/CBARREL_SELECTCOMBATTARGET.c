@@ -12,6 +12,7 @@
 #include "GAME/CCOLLISION_COPYPOSITIONANDGETMODELFLAGS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "AI/BARREL/CBARREL_SELECTCOMBATTARGET.H"
 
 /* Tests target visibility against range and horizontal and vertical angles. */
 
@@ -55,7 +56,7 @@ s32 Cbarrel_IsTargetInViewCone(LevelActor *viewer, LevelActor *target, f32 range
     return 0;
   }
   rotation = Gobjinst_BuildActorAimQuaternion(viewer);
-  MatrixFromQuaternion(&rotation, &matrix);
+  MatrixFromQuaternion(&rotation.x, (f32 *)&matrix);
   ahead.x = 0.0f;
   ahead.y = 0.0f;
   ahead.z = distance;
@@ -98,11 +99,11 @@ s32 Cbarrel_IsTargetInViewCone(LevelActor *viewer, LevelActor *target, f32 range
   pitchDir.x = 0.0f;
   pitchDir.z = dirLength;
   pitchDir.y = dir.y;
-  Graphu64_NormalizeVec3(&pitchDir);
+  Graphu64_NormalizeVec3(&pitchDir.x);
   pitchForward.x = 0.0f;
   pitchForward.z = forwardLength;
   pitchForward.y = forward.y;
-  Graphu64_NormalizeVec3(&pitchForward);
+  Graphu64_NormalizeVec3(&pitchForward.x);
   dot = ((pitchDir.x * pitchForward.x) + (pitchDir.y * pitchForward.y)) + (pitchDir.z * pitchForward.z);
   if (!isfinite(dot))
   {
@@ -178,6 +179,7 @@ s32 Cbarrel_UpdateTrackerAim(LevelActor *actor, Dest *tracker, LevelActor *candi
 #line 164
         room = (void *)(intptr_t)resolvedRoom;
         if (resolvedRoom == 0) {
+            [[fallthrough]];
         default:
             pos = candidate->position0;
             room = candidate->model;

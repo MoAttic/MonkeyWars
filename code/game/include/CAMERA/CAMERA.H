@@ -22,4 +22,9 @@ extern void Camera_DrawWorldViewLayers(char *view, char *world);
 extern const unsigned char k_CameraEncodedBytes[13];
 extern void Camera_EaseViewportRectangle(GameplayCamera *camera, f32 a, f32 b, f32 c, f32 d);
 extern void Camera_DrawActiveViews(void *owner, void *world);
+
+#include "COMMON/GAMEPLAY_CAMERA.H"
+struct ScreenMessageOwner;
+void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera);
+void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state);
 #endif

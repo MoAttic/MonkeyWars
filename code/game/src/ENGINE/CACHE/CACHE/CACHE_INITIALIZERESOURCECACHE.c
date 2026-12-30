@@ -17,6 +17,7 @@
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 #include "COMMON/ENTRYRECAT18V3.H"
+#include "ENGINE/CACHE/CACHE/CACHE_INITIALIZERESOURCECACHE.H"
 
 /* One declaration per symbol for the whole unit; the functions below used to redeclare them locally with
  * conflicting types, which only the MIPS compiler accepted. */
@@ -51,7 +52,7 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     List_InitializeIntrusive(&g_resourceRecencyList, (s32)offsetof(struct CMemEntry, next), (s32)offsetof(struct CMemEntry, key));
     List_InitializeIntrusive(&g_resourcesByAddress, (s32)offsetof(struct CMemEntry, pending), (s32)offsetof(struct CMemEntry, callback));
     g_resourceFreeNodeCount = 0;
-    for (i = 0; i < g_resourceCacheNodeCapacity; i++) {
+    for (i = 0; i < (u32)g_resourceCacheNodeCapacity; i++) {
         struct CMemEntry *node = &((struct CMemEntry *)(g_resourceCacheManager.nodes))[i];
         node->flags = 0;
         ((((void **)(g_resourceFreeNodeStack))[i]) = (node));
@@ -66,7 +67,7 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     List_InitializeIntrusive(&g_resourceAvailableRequests, (s32)offsetof(struct ResourceLoadRequest, prev), (s32)offsetof(struct ResourceLoadRequest, next));
     List_InitializeIntrusive(&g_resourcePendingRequests, (s32)offsetof(struct ResourceLoadRequest, prev), (s32)offsetof(struct ResourceLoadRequest, next));
     List_InitializeIntrusive(&g_resourceCompletionRequests, (s32)offsetof(struct ResourceLoadRequest, prev), (s32)offsetof(struct ResourceLoadRequest, next));
-    for (i = 0; i < g_resourceCacheNodeCapacity; i++) {
+    for (i = 0; i < (u32)g_resourceCacheNodeCapacity; i++) {
         struct ResourceLoadRequest *link = &((struct ResourceLoadRequest *)(g_resourceCacheManager.links))[i];
         link->owner = 0;
         List_AppendIntrusive(&g_resourceAvailableRequests, link);
@@ -162,6 +163,8 @@ void Cache_WaitForResourceSlotRelease(void) {
 }
 
 s32 Cache_EvictResource(s32 unused0, s32 unused1, s32 keep_recent) {
+    (void)unused0;
+    (void)unused1;
     CMemEntry *recent;
     CMemEntry *node;
     s32 result;
@@ -195,6 +198,7 @@ s32 Cache_EvictResource(s32 unused0, s32 unused1, s32 keep_recent) {
 }
 
 void *Cache_AcquireResourceNodeWithEviction(s32 unused0, s32 flags) {
+    (void)unused0;
     void *node;
 
     node = pool_alloc(flags);
@@ -209,6 +213,7 @@ void *Cache_AcquireResourceNodeWithEviction(s32 unused0, s32 flags) {
 }
 
 void Cache_CompactResourceHeap(s32 unused, s32 compactAll) {
+    (void)unused;
     IntrusiveList queue;
     CacheEvictionNode *node;
     CacheEvictionNode *next;
@@ -273,8 +278,7 @@ drain:
 }
 
 void *Cache_RetainResourceByKey(s32 unusedCache, s32 resourceKey) {
-    s32 lockClaimCount;
-    s32 lockReleaseCount;
+    (void)unusedCache;
     HashNode *node;
     void *value;
     void **out;

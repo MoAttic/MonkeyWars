@@ -18,6 +18,7 @@
 /* 80265370.CPP */
 #include "renderer/r_lights.h"
 #include "renderer/r_particle_lights.h"
+#include "DEFS/DEFS.H"
 /* The R_WorldLightKind of a pool light descriptor (PLAYER_UPDATEPLAYEREFFECTLIGHTS.c). */
 extern s32 Player_EffectLightKind(const void *pattern);
 /* Adds the lava lights of a camera (SCENE_DRAWTRANSPARENTOBJECTS.c). */
@@ -70,7 +71,7 @@ void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount) {
             if (split < source) {
                 byteCount /= 4;
                 do {
-                    *(u32 *)split = *(u32 *)source;
+                    *(u32 *)(void *)split = *(u32 *)(void *)source;
                     source += 4;
                     byteCount--;
                     split += 4;
@@ -80,7 +81,7 @@ void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount) {
                 split += (byteCount * 4) - 4;
                 source += (byteCount * 4) - 4;
                 do {
-                    *(u32 *)split = *(u32 *)source;
+                    *(u32 *)(void *)split = *(u32 *)(void *)source;
                     source -= 4;
                     byteCount--;
                     split -= 4;
@@ -218,25 +219,6 @@ f32 Defs_CosineEase(f32 fraction)
   return (g_cosineEaseOutputConstants[0] - cosf(clampedFraction * g_cosineEaseAngleScale)) * (g_cosineEaseOutputConstants[1]);
 }
 
-/** Most bytes one formatted menu value takes, terminator included. */
-enum { DEFS_FORMAT_BYTES = 32 };
-
-/** Formats one value into buffer. */
-void Defs_FormatIntegerValue(char *buffer, const char *format, s32 value) {
-    (void)snprintf(buffer, DEFS_FORMAT_BYTES, format, value);
-}
-/** Formats one value into buffer. */
-void Defs_FormatSingleInteger(char *buffer, const char *format, s32 value) {
-    (void)snprintf(buffer, DEFS_FORMAT_BYTES, format, value);
-}
-/** Formats three values into buffer. */
-void Defs_FormatThreeIntegers(char *buffer, const char *format, s32 a, s32 b, s32 c) {
-    (void)snprintf(buffer, DEFS_FORMAT_BYTES, format, a, b, c);
-}
-/** Formats four values into buffer. */
-void Defs_FormatFourIntegers(char *buffer, const char *format, s32 a, s32 b, s32 c, s32 d) {
-    (void)snprintf(buffer, DEFS_FORMAT_BYTES, format, a, b, c, d);
-}
 
 /**
  * Gives the resource address of the root world data, the only word the game reads from the old header table.
@@ -275,7 +257,7 @@ void Defs_SetupPointLights(char *view) {
     s32 i;
 
     {
-        const GameplayCamera *cam = (const GameplayCamera *)view;
+        const GameplayCamera *cam = (const GameplayCamera *)(void *)view;
         R_LightsBeginFrame();
         R_LightsSetCamera((const float[3]){cam->position.x, cam->position.y, cam->position.z}, (const float[3]){-cam->worldToView[2], -cam->worldToView[6], -cam->worldToView[10]});
         /* The red glow of the lava nearest this camera (SCENE_DRAWTRANSPARENTOBJECTS.c, r_lava_lights.h). */
@@ -300,7 +282,7 @@ void Defs_SetupPointLights(char *view) {
             position[0] = node->x;
             position[1] = node->y;
             position[2] = node->z;
-            Graphu64_TransformPoint((char *)&((GameplayCamera *)view)->worldToView, position, out);
+            Graphu64_TransformPoint((char *)&((GameplayCamera *)(void *)view)->worldToView, position, out);
             g_pointLightBuffer[i + g_pointLightBufferOffset].dir[0] = light_coordinate(-out[0]);
             g_pointLightBuffer[i + g_pointLightBufferOffset].dir[1] = light_coordinate(out[1]);
             g_pointLightBuffer[i + g_pointLightBufferOffset].dir[2] = light_coordinate(-out[2]);

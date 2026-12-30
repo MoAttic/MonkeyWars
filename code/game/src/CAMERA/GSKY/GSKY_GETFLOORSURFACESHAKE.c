@@ -26,7 +26,7 @@
 
 extern f32 Region_GetPolygonHeight(void *node, f32 positionX, f32 positionZ);
 
-extern void *Cache_AllocateResource(int a, int b, int c, void *d);
+extern void *Cache_AllocateResource(int a, int b, int c, const void *d);
 
 extern void Cache_DrainAndCompactResources(s32 a);
 
@@ -76,7 +76,7 @@ void Gsky_UpdateFloorSurface(void *gameplayCamera) {
     f32 w;
 
     if (Cinema_IsSequenceInWindow() != 0) {
-        camera->floorPoly = Scene_FindFloorPolygon(&g_world, &camera->floorSampleX);
+        camera->floorPoly = Scene_FindFloorPolygon(&g_world, (struct CVector3_t *)(void *)&camera->floorSampleX);
     }
     object = (Node75 *)(camera->floorPoly);
     x = camera->floorSampleX;
@@ -114,7 +114,7 @@ void Gsky_AllocateMessageBuffer(void *messageBuffer, s32 count) {
 #line 113
     firstBlock = *allocation;
     buffer->first = firstBlock;
-    memset(((void *)(firstBlock)), 0, bytes);
+    memset(((void *)(firstBlock)), 0, (size_t)bytes);
 #line 116
 }
 
@@ -133,7 +133,7 @@ void Gsky_AllocateScreenMessageStorage(void *screenMessageOwner, int count) {
 #line 127
     firstBlock = *allocation;
     owner->storage.first = firstBlock;
-    memset(((void *)(firstBlock)), 0, bytes);
+    memset(((void *)(firstBlock)), 0, (size_t)bytes);
 #line 130
 }
 

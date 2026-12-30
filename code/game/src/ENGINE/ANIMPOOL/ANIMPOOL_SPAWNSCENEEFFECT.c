@@ -10,6 +10,8 @@
 #include "TYPES.H"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
+#include "ENGINE/ANIMPOOL/ANIMPOOL_SPAWNSCENEEFFECT.H"
 
 /* Spawns an effect in a scene when effects are enabled and a count is given: resolves a missing effect id
  * from the variant (Scene_FindModelIdIndex, giving up when unknown) and a default variant from the id

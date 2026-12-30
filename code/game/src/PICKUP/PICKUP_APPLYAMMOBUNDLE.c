@@ -17,6 +17,7 @@
 #include "COMMON/MENU_ABBDC_VERSIONS.H"
 #include "PORT/PICKUP_LOOK.H"
 #include "WEAPONS/WEAPON_POOLS.H"
+#include "qcommon/com_opaque.h"
 
 /* 802ABDBC_16.CPP */
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -46,7 +47,7 @@ void Pickup_ShowFeedback(SharedPlayer *player, const PickupHeader *head) {
     if (player->view != 0) {
         Gsky_StartFade((void *)player->view, 128, 50, 50, 75, 0, 0, 2);
         if (head->label != 0) {
-            Camera_PostScreenMessage(g_gameSession.players, (void *)player->view, (void *)head->label[MENU_LANGUAGE]);
+            Camera_PostScreenMessage(g_gameSession.players, (void *)player->view, Com_Opaque(head->label[MENU_LANGUAGE]));
         }
     }
     Pickup_SoundTaken(head->id, player->actor.position0);
@@ -55,7 +56,6 @@ void Pickup_ShowFeedback(SharedPlayer *player, const PickupHeader *head) {
 s32 Pickup_ToggleEffectAndFlash(SharedPlayer *actorView) {
     f32 value;
     f32 input;
-    f32 threshold;
     u32 converted;
 
     if (actorView == nullptr) {
@@ -71,7 +71,7 @@ s32 Pickup_ToggleEffectAndFlash(SharedPlayer *actorView) {
         value = Graphu64_RandomFloat(input);
         {
             extern u32 Game_F32ToU32(f32);
-            converted = (s32)Game_F32ToU32(value);
+            converted = (u32)(s32)Game_F32ToU32(value);
         }
         Gsky_StartFade(((void *)(actorView->view)), 0xFF, 0xFF, 0xFF,
 #line 121

@@ -8,6 +8,7 @@
 #include "TYPES.H"
 #include "TEXTURE/CACHE_RECYCLELOADREQUEST.H"
 #include "SYSTEM/LIST.H"
+#include "ENGINE/CACHE/CACHE/CACHE_REQUESTRESOURCE.H"
 
 extern Manager g_resourceRequestManager;
 extern void *g_resourceHashBuckets;

@@ -5,6 +5,7 @@
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
 #include "TYPES.H"
 #include "AI/NAV/SEARCH_NODE_STATE.H"
+#include "AI/NAV/SEARCHNODE/SEARCHNODE.H"
 
 /* A goal is both an entry in the graph and a flag on its search node. The list holds 64 goals, and a level with more
  * candidate nodes than that searches for the first 64, as the cartridge does. */

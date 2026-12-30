@@ -14,6 +14,7 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "GAME/BUILDDIRECTIONMATRIX.H"
+#include "AI/PLAYER/PLAYERAI_ENTERMOVINGSEQUENCESTATE_DATA.H"
 extern s32 Actor_RequestActorState(void *actor, void *stateController, s32 action);
 extern void Graphu64_TransformPoint(void *matrix, void *inputPoint, void *transformedPoint);
 
@@ -28,7 +29,7 @@ extern f32 g_playerTravelPositiveYawPeriod, g_playerTravelNegativeYawPeriod, g_p
 extern void Player_UpdateViewAngles(void *, void *, void *, f32);
 
 void Playerai_UpdateTravelSequence(SharedPlayer *player, struct LevelActor *body, f32 frameStep) {
-    f32 yaw, targetYaw, distance, otherDistance, alternate, duration, t;
+    f32 yaw, targetYaw, alternate, duration, t;
     CVector3 pos;
     ModelBlend *travel;
     Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
@@ -81,7 +82,6 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body, f32 f
     Matrix rotation;
     LevelActor *mount;
     CVector3 *offset;
-    Tuning *movement;
     f32 wave,yaw,unit,forward,side,bump,result,force,absolute,sway,rawForward,rawSide,time;
     mount=player->mount;
 #line 82

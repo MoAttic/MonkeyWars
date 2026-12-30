@@ -8,6 +8,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "TYPES.H"
+#include "FRONTEND/ACHIEVEMENT/ACHIEVEMENT.H"
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern void Defs_SetBitValue(u8 *, s32, s32);

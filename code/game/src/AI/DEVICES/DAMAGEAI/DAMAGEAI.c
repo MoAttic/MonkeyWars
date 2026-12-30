@@ -23,6 +23,7 @@
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 #include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "AI/DEVICES/DAMAGEAI/DAMAGEAI.H"
 
 
 
@@ -60,7 +61,7 @@ void DamageAI_ApplyHitEuropeanExtended(LevelActor *obj, struct Dest *health, CDa
         health->health = remaining;
         /* A definition without health would divide by zero, and a healing hit would leave the byte's range. */
         percent = health->maxHealth > 0
-                      ? (u8)fminf(((f32)remaining / (f32)health->maxHealth) * 100.0f, 100.0f)
+                      ? (u8)(fminf(((f32)remaining / (f32)health->maxHealth) * 100.0f, 100.0f))
                       : 0U;
         for (i = 0; i < 4; i++) {
             if (damage->threshold[i] < best && damage->threshold[i] != 0 &&
@@ -121,6 +122,7 @@ void DamageAI_InvokeOwnerCallback(struct LevelActor *callbackContext, Dest *call
 
 /** Return the nested record's field, or a fallback constant when zero. */
 int DamageAI_GetActivationSound(struct LevelActor *owner, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     int activationSound = (((Hold5324 *)(((LevelActor *)owner)->definition)))->r.sound;
 #line 250
     if (activationSound != 0) {
@@ -130,6 +132,7 @@ int DamageAI_GetActivationSound(struct LevelActor *owner, struct Dest *unusedBeh
 }
 
 int DamageAI_GetActivationMode(struct LevelActor *actor, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     return ((Hold54E0 *)(((LevelActor *)actor)->definition))->r.activationMode;
 #line 258
 }
@@ -153,16 +156,16 @@ void DamageAI_ActivateActor(LevelActor *actor, Dest *activationContext) {
     mode = pFlag->mode;
     if (mode == 4) {
         if (rec->soundId != -1) {
-            G_SoundAt(rec->soundId, actor->position0, -1);
+            G_SoundAt((uint32_t)rec->soundId, actor->position0, -1);
         }
         if (rec->spawnEffectKind != -1) {
             Triple effectPosition;
             __builtin_memcpy(&effectPosition, &actor->position0, sizeof effectPosition);
             Barrel_SpawnActorEffect(actor, rec->spawnEffectKind, effectPosition, 0);
         }
-        Barrel_SpawnFlaggedEffects(actor, activationContext, 4, rec->primaryEffectMask, rec->secondaryEffectMask);
+        Barrel_SpawnFlaggedEffects((struct SharedPlayer *)actor, (s32 *)activationContext, 4, rec->primaryEffectMask, rec->secondaryEffectMask);
         /* Fx_RecycleOwnerParticles unlinks the walker by the object pointer. */
-        Fx_RecycleOwnerParticles(&g_actorParticleScene, actor);
+        Fx_RecycleOwnerParticles((struct RibbonWorld *)(void *)&g_actorParticleScene, actor);
 #line 288
         if (pFlag->mode != mode) {
             goto block_10;
@@ -178,13 +181,14 @@ void DamageAI_ClearCollisionFlagsOnHit(LevelActor *breakableHitContext, struct D
     char *nested = ((char *)(breakableHitContext->definition));
 #line 300
     if (hitState->busy != 0 &&
-        ((u32)((struct Descriptor *)nested)->damage.flags & 0x4U) != 0U) {
+        ((u32)((struct Descriptor *)(void *)nested)->damage.flags & 0x4U) != 0U) {
         breakableHitContext->flags = (s32)((u32)breakableHitContext->flags & ~0x2100U);
     }
 }
 
 /** Return the word at offset 0x40 through the pointer stored at offset 0x18. */
 int DamageAI_GetDefinitionValue(struct LevelActor *object, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     return (((struct Access_s32_40 *)(((LevelActor *) object)->definition)))->field;
 #line 312
 }

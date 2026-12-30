@@ -18,6 +18,8 @@
 #include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/REC.H"
 #include "COMMON/OBJ.H"
+#include "COMMON/ACTOR_CALLS.H"
+#include "qcommon/com_opaque.h"
 
 /* 8024E130_2.CPP */
 /** Return the vertical offset selected by the actor's current state. */
@@ -209,6 +211,7 @@ int InstHdr_GetActorMotionState(void *levelActor) {
 }
 
 float InstHdr_GetShadowGroundHeight(LevelActor *object, s32 mode) {
+    (void)mode;
     if (object->kind != 1) {
         return object->position0.y;
     }
@@ -227,7 +230,7 @@ void InstHdr_GetActorTargetOffset(u8 *player, void *vector) {
     CAIMovementInfo offset;
 
     if (*player == 1) {
-        Barrel_ComputeTargetOffset(player, (char *)&((SharedPlayer *)player)->actor.behavior.flags, &offset);
+        Barrel_ComputeTargetOffset(player, (char *)&((SharedPlayer *)(void *)player)->actor.behavior.flags, &offset);
         *(CVector3 *)vector = offset.first;
         return;
     }
@@ -239,7 +242,7 @@ void InstHdr_GetActorTargetOffset(u8 *player, void *vector) {
 f32 InstHdr_GetActorTargetHeight(u8 *player) {
     CAIMovementInfo offset;
     if (*player == 1) {
-        Barrel_ComputeTargetOffset(player, (char *)&((SharedPlayer *)player)->actor.behavior.flags, &offset);
+        Barrel_ComputeTargetOffset(player, (char *)&((SharedPlayer *)(void *)player)->actor.behavior.flags, &offset);
         return offset.height;
     }
     return 0.0f;
@@ -260,15 +263,16 @@ int InstHdr_GetActorMotionFlags(void *levelActor) {
    key at 0x14, when the key's flag halfword at 2 has bit 0 set; zero otherwise. */
 
 void InstHdr_CopyActorPositionAndModel(LevelActor *levelActor, struct Triple t, CVector3 *positionOut, void **modelOut, s32 unused6, s32 unused7) {
-    char unused[0x150];
-    Triple *output = positionOut;
+    (void)unused6;
+    (void)unused7;
+    Triple *output = (Triple *)positionOut;
     *output = t;
     *modelOut = levelActor->model;
 }
 
 void *InstHdr_FindActorModelEntry(void *actorStorage) {
     void *model = ((LevelActor *)actorStorage)->model;
-    return model ? (void *)Scene_GetModelRecordByIndexPointer(&g_world, model) : 0;
+    return model ? Com_Opaque(Scene_GetModelRecordByIndexPointer(&g_world, model)) : 0;
 }
 
 f32 InstHdr_GetModelRecordValue20(void *actorStorage) {
@@ -394,7 +398,7 @@ extern s32 Cinema_IsSequenceInWindow(void);
 
 s32 InstHdr_IsActorControllerActive(char *actor)
 {
-    switch (((struct ActorDefinitionFlagsView *)(((LevelActor *)actor)->definition))->kind) {
+    switch (((struct ActorDefinitionFlagsView *)(((LevelActor *)(void *)actor)->definition))->kind) {
 #line 455
     case 1:
     case 5:
@@ -403,10 +407,10 @@ s32 InstHdr_IsActorControllerActive(char *actor)
         if (*(u8 *)actor != 1) {
             return 0;
         }
-        if (!(((LevelActor *)actor)->flags & 0x300000)) {
+        if (!(((LevelActor *)(void *)actor)->flags & 0x300000)) {
             return 0;
         }
-        if ((((SharedPlayer *)(((LevelActor *)actor)->behavior.animation)))->mount != 0 || Cinema_IsSequenceInWindow() != 0) {
+        if ((((SharedPlayer *)(((LevelActor *)(void *)actor)->behavior.animation)))->mount != 0 || Cinema_IsSequenceInWindow() != 0) {
 #line 466
             return 1;
         }
@@ -417,7 +421,7 @@ s32 InstHdr_IsActorControllerActive(char *actor)
 
 /** Return bit two of the nested state word. */
 unsigned int InstHdr_UsesGroundRotation(char *object) {
-    return ((((struct NavigationTrack *)(((LevelActor *)object)->definition)))->flags >> 2) & 1;
+    return ((((struct NavigationTrack *)(((LevelActor *)(void *)object)->definition)))->flags >> 2) & 1;
 #line 476
 }
 

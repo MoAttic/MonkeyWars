@@ -15,6 +15,7 @@
 #include "RENDER/RECORD_OUTPUT_AND_TIMED_SESSION_VIEWS.H"
 #include "RENDER/VIEW_MATRICES.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
+#include "ENGINE/GAMEFLOW/SETUPLOADINGBACKDROPREV1.H"
 
 #if defined(VERSION_US_REV1)
 /* Sets up the loading-screen scene: resets the camera globals, loads the 0xE10 resource, builds a
@@ -72,7 +73,7 @@ void Session_SetupLoadingBackdropRev1(GameSession *state) {
         Camera_SetupViewportAndFog(&g_gameSession.players->rendering);
         CVector3 place = {0.0f, -100.0f, -500.0f};
         Item_Place(VIEW_MATRICES + (size_t)g_lightingBufferIndex * 64U, &place, 0.0f,
-                   Preview_StageSpin((PreviewSpinRate){.turn = g_backdropYawRate}, state->transitionTime).turn, 1.0f);
+                   Preview_StageSpin((PreviewSpinRate){.turn = (double)g_backdropYawRate}, (double)state->transitionTime).turn, 1.0f);
         h2 = Scene_GetIndexedModelResource(&g_world, handle);
         Geometry_PreviewOwner(state);
         Geometry_BeginModelBatch();

@@ -2,6 +2,7 @@
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
+#include "FRONTEND/JOIN_GETJOINREQUESTRANK.H"
 
 /* Scores the entries (5, 10 or 20 points by kind for each active one, repeating the previous award for other kinds) and returns the first of five ranks whose threshold for the active-entry count reaches the score, 4 when none does, or zero with no active entry. */
 

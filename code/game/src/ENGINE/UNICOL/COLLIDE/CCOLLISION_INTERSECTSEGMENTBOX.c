@@ -12,6 +12,7 @@
 #include "TYPES.H"
 #include "ANIM/CCOLLISION_TESTSEGMENTDISK.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
+#include "ENGINE/UNICOL/COLLIDE/CCOLLISION_INTERSECTSEGMENTBOX.H"
 
 /* 8023A284_26.CPP */
 extern void Graphu64_InterpolateVector(CVector3 *,f32,void *,void *);
@@ -72,8 +73,8 @@ static void pass_through(ActorMotion *a, bool active) {
     if(a->orientationActive!=0)a->projectedOrientation=a->orientation;
     if(active)a->position=a->end;
     if(a->transitionActive!=0) {
-        if(a->collisionState==5){a->flags^=0x1000u;CCollision_UpdateMaterialFlags(a,&a->collisionState);}
-        if(a->collisionState==6){a->flags^=0x4000u;CCollision_UpdateMaterialFlags(a,&a->collisionState);}
+        if(a->collisionState==5){a->flags^=0x1000u;CCollision_UpdateMaterialFlags(a,(struct MotionContactResult *)(void *)&a->collisionState);}
+        if(a->collisionState==6){a->flags^=0x4000u;CCollision_UpdateMaterialFlags(a,(struct MotionContactResult *)(void *)&a->collisionState);}
     }
 }
 

@@ -2,6 +2,7 @@
 #include "PORT/MENU_SEAM.H"
 #include "TYPES.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
+#include "MENU/SELECTION/SELECTION_DESTROYCHARACTERSELECTIONMENU.H"
 
 extern void *g_characterSelectionMenu;
 

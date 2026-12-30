@@ -3,6 +3,7 @@
 #include "COMMON/VIEWFLAGS.H"
 #include "CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H"
 #include "TYPES.H"
+#include "COMMON/MULTIPLAYEROPTIONS.H"
 
 /* Configures an emitter: stores a position vector, a shared value in three channels, a scale, and three rates converted by the constant in k_cameraInitialBobRateY. */
 

@@ -13,6 +13,8 @@
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "PORT/GAME_FAIL.H"
+#include "FX/EXTERNS.H"
+#include "ENGINE/INSTANCE/GOBJINST/GOBJINST_REQUESTANIMATEDMODELVARIANT.H"
 
 
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
@@ -31,7 +33,7 @@ f32 Gobjinst_GetModelParticleScale(void *actor) {
 
     result = g_defaultModelParticleScale;
     if (((u32)((LevelActor *)actor)->flags & 0x40000U) != 0U) {
-        modelResource = (void **)Cache_RequestResource(0, ((LevelActor *)actor)->resource, ((LevelActor *)actor)->resource, ((LevelActor *)actor)->resourceFlags, 4, 0, 0, &g_unitScaleMultiplierAnimObjectInfoRev1Text, 1);
+        modelResource = (void **)Cache_RequestResource(0, (u32)((LevelActor *)actor)->resource, (u32)((LevelActor *)actor)->resource, (u32)((LevelActor *)actor)->resourceFlags, 4, 0, 0, g_unitScaleMultiplierAnimObjectInfoRev1Text, 1);
         if (modelResource != 0) {
             result = RW_BITS_TO_FLOAT((s32) ((ActorResourceHeader *)GetPackSection(((void *)(*(void **)modelResource)), 0))->particleScale);
 #line 37
@@ -48,8 +50,8 @@ void **Gobjinst_RequestAnimatedModelVariant(LevelActor *actor, s32 variantIndex)
         return 0;
     }
     if (variantIndex != actor->resourceHandle) {
-        resource = (void **)Cache_RequestResource(0, actor->animationKey,
-                                 actor->animationKey, actor->resourceAlignment,
+        resource = (void **)Cache_RequestResource(0, (u32)actor->animationKey,
+                                 (u32)actor->animationKey, (u32)actor->resourceAlignment,
                                  0, 0, 0, &s_animModelIndexText, 1);
         if (resource != 0) {
             const s32 variantCount = *(s32 *)((void *)(*(void **)resource));
@@ -68,9 +70,9 @@ void **Gobjinst_RequestAnimatedModelVariant(LevelActor *actor, s32 variantIndex)
         }
     }
     if (actor->resourceState != 0) {
-        return (void **)Cache_RequestResource(0, actor->resourceState,
-                             actor->resourceState, actor->resourceWindow,
-                             0, 0, &Geometry_ExpandExtendedModel, &s_animatedModelText, 0);
+        return (void **)Cache_RequestResource(0, (u32)actor->resourceState,
+                             (u32)actor->resourceState, (u32)actor->resourceWindow,
+                             0, 0, (void *)&Geometry_ExpandExtendedModel, &s_animatedModelText, 0);
     }
     return 0;
 }

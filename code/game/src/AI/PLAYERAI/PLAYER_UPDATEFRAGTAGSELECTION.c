@@ -47,6 +47,7 @@
 #include "PORT/HUD_VIEW.H"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
+#include "AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.H"
 
 extern void Playerai_EndRound(void *);
 static uint32_t people_of(const CPlayerPool *world);
@@ -148,9 +149,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
     CGameStatus *rules;
     u32 state;
     s32 restoredHealth;
-    s32 unusedRotatingWord;
-    s32 unusedChosenWord;
-    s32 unusedFlippedWord;
     s32 nextRotatingPosition;
     s32 nextChosenPosition;
     s32 selectionMode;
@@ -160,8 +158,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
     s32 randomPlayerQuotient;
     s32 nextChosenIndex;
     s32 selectedPlayerIndex;
-    s8 unusedRotatingByte;
-    s8 unusedChosenByte;
     s8 initialCharacter;
     s8 flippedCharacter;
     s32 playerIndex;
@@ -181,17 +177,17 @@ void Player_UpdateFragTagSelection(s8 *world) {
 
     if ((Cinema_IsSequenceActive() == 0) && (Cinema_IsSequenceInWindow() == 0) && G_FragTagRuns()) {
         initial_rules = &g_gameSettings.counters;
-        if (G_MatchReached(people_of((const CPlayerPool *)world)) && (initial_rules->elapsed == 0)) {
+        if (G_MatchReached(people_of((const CPlayerPool *)(void *)world)) && (initial_rules->elapsed == 0)) {
             Playerai_EndRound(world);
             return;
         }
-        eligiblePlayerCount = Playerai_CountEligiblePlayers(world);
+        eligiblePlayerCount = Playerai_CountEligiblePlayers((char *)world);
         if (eligiblePlayerCount > 0) {
-            state = g_gameSettings.counters.m_FragTagMode;
+            state = (u32)g_gameSettings.counters.m_FragTagMode;
             switch (state) {
             case 0:
             default:
-                Playerai_ClearPlayerResetFlags(world);
+                Playerai_ClearPlayerResetFlags((char *)world);
                 Playerai_ResetAllPlayerHealth(world);
                 g_gameSettings.counters.m_FragTagMode = 1;
                 return;
@@ -205,7 +201,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                         if (eligiblePlayerCount == 0) {
 
                         }
-                        if ((eligiblePlayerCount == -1) && (randomPlayerQuotient == 0x80000000)) {
+                        if ((eligiblePlayerCount == -1) && ((u32)randomPlayerQuotient == 0x80000000)) {
 
                         }
                         selectedPlayerIndex = ruleOrRandomValue % eligiblePlayerCount;
@@ -218,7 +214,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                         if (eligiblePlayerCount == 0) {
 
                         }
-                        if ((eligiblePlayerCount == -1) && ((nextChosenIndex / eligiblePlayerCount) == 0x80000000)) {
+                        if ((eligiblePlayerCount == -1) && (((u32)(nextChosenIndex / eligiblePlayerCount)) == 0x80000000)) {
 
                         }
                         selectedPlayerIndex = nextChosenIndex % eligiblePlayerCount;
@@ -241,7 +237,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 playerIndex = 0;
                 if (eligiblePlayerCount >= 0) {
                     do {
-                        player = Playerai_GetPlayerByIndex(world, playerIndex);
+                        player = Playerai_GetPlayerByIndex(world, (u32)playerIndex);
                         if (player != 0) {
                             playerProfile = ((Shared_PlayerSettingsRecord *)(player->record));
 #line 212
@@ -299,7 +295,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                         playerIndex += 1;
                     } while (eligiblePlayerCount >= (s32) playerIndex);
                 }
-                Playerai_ClearPlayerResetFlags(world);
+                Playerai_ClearPlayerResetFlags((char *)world);
                 g_gameSettings.counters.m_FragTagMode = 6;
                 return;
             case 3:
@@ -307,7 +303,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 if (eligiblePlayerCount == 0) {
 
                 }
-                if ((eligiblePlayerCount == -1) && (((s32) case3_entry->m_FragTagPlayerPos / eligiblePlayerCount) == 0x80000000)) {
+                if ((eligiblePlayerCount == -1) && (((u32)((s32) case3_entry->m_FragTagPlayerPos / eligiblePlayerCount)) == 0x80000000)) {
 
                 }
                 case3_entry->m_FragTagFlipTimer = 0;
@@ -321,7 +317,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 nextRotatingPosition = rules->m_FragTagPlayerPos + 1;
                 rules->m_FragTagPlayerPos = nextRotatingPosition;
                 if (nextRotatingPosition >= (FragTag_WheelSteps(eligiblePlayerCount) - rules->m_FragTagPlayerChosen)) {
-                    Playerai_ClearPlayerResetFlags(world);
+                    Playerai_ClearPlayerResetFlags((char *)world);
                     rules->m_FragTagMode = 7;
                     G_MonkeyMark(rotatingPlayer->record);
 #line 299
@@ -387,7 +383,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 if (eligiblePlayerCount == 0) {
 
                 }
-                if ((eligiblePlayerCount == -1) && (((s32) case4_entry->m_FragTagPlayerPos / eligiblePlayerCount) == 0x80000000)) {
+                if ((eligiblePlayerCount == -1) && (((u32)((s32) case4_entry->m_FragTagPlayerPos / eligiblePlayerCount)) == 0x80000000)) {
 
                 }
                 case4_entry->m_FragTagFlipTimer = 0;
@@ -401,7 +397,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 nextChosenPosition = rules->m_FragTagPlayerPos + 1;
                 rules->m_FragTagPlayerPos = nextChosenPosition;
                 if (nextChosenPosition >= (FragTag_WheelSteps(eligiblePlayerCount) - rules->m_FragTagPlayerChosen)) {
-                    Playerai_ClearPlayerResetFlags(world);
+                    Playerai_ClearPlayerResetFlags((char *)world);
                     rules->m_FragTagMode = 7;
                     G_MonkeyMark(chosenPlayer->record);
 #line 380
@@ -469,11 +465,11 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 if (remainingFlipTicks <= 0) {
                     case6_entry->m_FragTagFlipTimer = 0;
                     if (g_pickupSavedMusicPlaybackEnabled != 0) {
-                        G_MusicPlay(g_pickupSavedMusicPlaybackEnabled);
+                        G_MusicPlay((uint32_t)g_pickupSavedMusicPlaybackEnabled);
                     }
                     playerIndex = 0;
                     do {
-                        flippedPlayer = Playerai_GetPlayerByIndex(world, playerIndex);
+                        flippedPlayer = Playerai_GetPlayerByIndex(world, (u32)playerIndex);
                         if (flippedPlayer != 0) {
                             priorFlipProfile = ((Shared_PlayerSettingsRecord *)(flippedPlayer->record));
 #line 450
@@ -792,7 +788,7 @@ void Playerai_UpdateRoundLimits(CPlayerPool *world) {
             out = 0;
             special = 0;
             for (i = 0; i < COM_SEAT_MAX; i++) {
-                player = player_at(world, i);
+                player = player_at(world, (u32)i);
                 if (player != 0 && ((Shared_PlayerSettingsRecord *)(player->record))->controlMode != 0) {
                     active++;
                     if (player->health == 0) {
@@ -824,7 +820,7 @@ void Playerai_StopInactivePlayerSounds(char *game) {
     if (g_gameSettings.state == 11 || g_gameSettings.state == 8) {
         return;
     }
-    actor = ((CPlayerPool *)game)->m_ActiveList.head;
+    actor = ((CPlayerPool *)(void *)game)->m_ActiveList.head;
 #line 889
     while (actor != 0) {
         /* The camera that flies over a paused match is no intro: the loops the pause holds go on with the match. */
@@ -900,9 +896,9 @@ void Playerai_UpdateViewModelBounds(void *game, void *view) {
                             void *resource;
 
                             resource = Cache_RequestResource(
-                                0, ((LevelActor *)(actor))->resource,
-                                ((LevelActor *)(actor))->resource,
-                                ((LevelActor *)(actor))->resourceFlags,
+                                0, (u32)((LevelActor *)(actor))->resource,
+                                (u32)((LevelActor *)(actor))->resource,
+                                (u32)((LevelActor *)(actor))->resourceFlags,
                                 4, 0, 0, g_playerModelResourceTag, 1);
                             if (resource != 0) {
                                 Gobjinst_UpdateModelBounds(actor, GetPackSection(((void *)(*(void **)resource)), 0));
@@ -919,9 +915,9 @@ generic:
                         void *resource;
 
                         resource = Cache_RequestResource(
-                            0, ((SharedPlayer *)(node))->actor.resource,
-                            ((SharedPlayer *)(node))->actor.resource,
-                            ((SharedPlayer *)(node))->actor.resourceFlags,
+                            0, (u32)((SharedPlayer *)(node))->actor.resource,
+                            (u32)((SharedPlayer *)(node))->actor.resource,
+                            (u32)((SharedPlayer *)(node))->actor.resourceFlags,
                             4, 0, 0, g_playerModelResourceTag, 1);
                         if (resource != 0) {
                             Gobjinst_UpdateModelBounds(node, GetPackSection(((void *)(*(void **)resource)), 0));
@@ -964,7 +960,7 @@ void Playerai_DrawPlayerModelsForView(CPlayerPool *game, void *view) {
             if (model != -1) {
                 /* The sight marker moves with the aim, so it glides like any model that does. */
                 Geometry_PoseOwner(player->markerTransform);
-                Geometry_QueueDirectModel(Scene_GetIndexedModelResource(&g_world, model), (char *)&((SharedPlayer *)player)->markerTransform, &g_defaultParticleLighting, 0, -1);
+                Geometry_QueueDirectModel(Scene_GetIndexedModelResource((char *)&g_world, model), (char *)&((SharedPlayer *)player)->markerTransform, (char *)&g_defaultParticleLighting, 0, -1);
                 Geometry_PoseOwner(NULL);
             }
         }
@@ -980,6 +976,7 @@ void Playerai_DrawPlayerModelsForView(CPlayerPool *game, void *view) {
 }
 
 void Player_DrawMatchCountdown(void *unusedPlayer, const GameplayCamera *view) {
+    (void)unusedPlayer;
     f32 x;
     f32 position;
 
@@ -1000,7 +997,7 @@ void Player_DrawMatchCountdown(void *unusedPlayer, const GameplayCamera *view) {
     x = (f32)(s32)(position * g_playerMatchCountdownDigitScales[0]);
     position -= x * g_playerMatchCountdownDigitScales[1];
     if ((x < g_playerMatchCountdownDigitLimit) && (position < g_playerMatchCountdownFractionLimit) &&
-        ((g_gameLoopFrameCount % 15U) < 5U)) {
+        (((unsigned int)g_gameLoopFrameCount % 15U) < 5U)) {
         return;
     }
 
@@ -1081,14 +1078,14 @@ void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject, f32 frameSte
         if (player->controlKind != 0 && playerHasForce(player, zero)) {
             Graphu64_SubtractVectors(&delta, &player->aimPosition, &body->inst.pos);
             distance = (delta.x * delta.x + delta.y * delta.y) + delta.z * delta.z;
-            Graphu64_NormalizeVec3(&delta);
+            Graphu64_NormalizeVec3(&delta.x);
             changed = 1;
             if (g_playerForceMarkerMaximumDistance < distance) {
                 force = g_playerForceMarkerStrength / distance;
                 if (frameStep < one) force *= frameStep;
                 if (player->zoomMode == 0) force = -force;
                 direction = body->inst.velocity;
-                Graphu64_NormalizeVec3(&direction);
+                Graphu64_NormalizeVec3(&direction.x);
                 dot = delta.x * direction.x + delta.y * direction.y;
                 dot += delta.z * direction.z;
                 if (dot < zero) dot = -dot;
@@ -1105,7 +1102,7 @@ void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject, f32 frameSte
     }
     if (changed != 0) {
         delta = body->inst.velocity;
-        Graphu64_NormalizeVec3(&delta);
+        Graphu64_NormalizeVec3(&delta.x);
         body->direction = delta;
     }
 }

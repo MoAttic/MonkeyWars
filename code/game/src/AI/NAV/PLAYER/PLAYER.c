@@ -25,6 +25,8 @@
 #include "ANIM/RAY180.H"
 #include "level/level_nav.h"
 #include "PORT/BOSS_GAUGES.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
+#include "AI/NAV/PLAYER/PLAYER.H"
 
 /* 80208000.CPP */
 /* Resets a player controller: marks the active, requested and committed selections empty, sets the
@@ -42,7 +44,7 @@ extern void Scaled_ClearAuxiliaryBehaviorState(void *);
 void Nav_ResetPlayerState(s32 *state) {
     s32 i;
 
-    AiController *ai = (AiController *)state;
+    AiController *ai = (AiController *)(void *)state;
     ai->current = ai->previous = ai->fallback = ai->routeGoal = -1;
     ai->mode = 11;
     __builtin_memset(&ai->destination, 0, sizeof ai->destination);
@@ -60,7 +62,7 @@ void Nav_ResetPlayerState(s32 *state) {
         ai->candidateAccepted[i] = ai->candidateDistances[i] = 0;
     }
     ai->arrived = 0;
-    Scaled_SetBehaviorTable(state, &g_playerDefaultBehaviorTable);
+    Scaled_SetBehaviorTable(state, (char *)&g_playerDefaultBehaviorTable);
     Scaled_SetBehaviourState(state, 2);
     ai->aim = 0.0f;
     ai->fireRequested = 0;
@@ -103,7 +105,7 @@ extern void Scaled_HandlePlayerTimeout(AiController *);
  */
 static void show_boss_gauges(SharedPlayer *boss) {
     const CGameStatus *fight = &g_gameSettings.counters;
-    const s32 health = (s32)floorf((f32)boss->health / 256.0f); /* health is 24.8 fixed point */
+    const s32 health = (s32)(floorf((f32)boss->health / 256.0f)); /* health is 24.8 fixed point */
     const s32 kind = (u8)boss->record->character;
     s32 maximum;
     if (kind == 11 || kind == 12) {
@@ -177,7 +179,7 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
         show_boss_gauges(brain->player);
         if (((SharedPlayer *)brain->player)->record->character == 11) {
             if (Boss_BastilleStunTick(fight)) {
-                ContPad_ClearControllerInput(((SharedPlayer *)brain->player)->tuning);
+                ContPad_ClearControllerInput((char *)((SharedPlayer *)brain->player)->tuning);
                 brain->fireRequested = 0;
                 brain->actionFlagFrames = 0;
             }
@@ -303,7 +305,6 @@ static void navigationFollowRoute(AiController *controller) {
     f32 offset;
     f32 reach;
     f32 gap;
-    s32 from;
     s32 link;
     s32 riding;
     s32 moving;
@@ -700,7 +701,7 @@ void Nav_UpdateTargetSteering(AiController *controller) {
             steer.x = desired.x + tangent.x;
             steer.y = 0.0f;
             steer.z = desired.z + tangent.z;
-            Graphu64_NormalizeVec3(&steer);
+            Graphu64_NormalizeVec3(&steer.x);
             ((SharedPlayer *)player)->liftInput = steer.x * facing.x + steer.y * facing.y + steer.z * facing.z;
             navigationTurnRight(&facing);
             ((SharedPlayer *)player)->strafe = steer.x * facing.x + steer.z * facing.z;

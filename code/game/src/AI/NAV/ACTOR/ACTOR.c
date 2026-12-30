@@ -8,6 +8,7 @@
 #include "TYPES.H"
 #include "stddef.h"
 #include "RESMGR/X_PLUS.H"
+#include "AI/NAV/ACTOR/ACTOR.H"
 
 /* 80212C90_18.CPP */
 /* Seeds an actor record from its definition: clears the sound handle, pending flag and channel, copies the
@@ -15,7 +16,8 @@
    definition (unsigned for kinds 1 and 4, with kind 1's two levels; signed short for kind 7). For kinds 1
    and 4 the scene mask scales it: 8 by g_actorSceneMaskEightHealthLimits with a floor and no second level, 0x20 by
    g_actorSceneMaskTwentyHealthScale with second level g_actorSceneMaskTwentySecondaryLevel. The health is kept as 24.8 fixed point. */
-void Actor_ApplyActorDefinition(Dest *actor, void *def, CVector3 position, LevelActor *source) {
+static void Actor_ApplyActorDefinition(Dest *actor, void *def, CVector3 position, LevelActor *source) {
+    (void)position;
     s8 send;
     s8 first;
     s8 second;

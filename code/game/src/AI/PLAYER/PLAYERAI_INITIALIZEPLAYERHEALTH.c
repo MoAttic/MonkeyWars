@@ -34,6 +34,7 @@
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "DATA/WEAPON_CALLBACKS/PLAYERAI_INITIALIZEPLAYERHEALTH.H"
+#include "COMMON/PLAYER_CALLS.H"
 
 /* The callee takes the position as a CVector3, in XMM registers. The Triple holds the same three words. */
 extern void Gsky_StartEmitter(char *, f32, f32, f32, f32, s32, CVector3);
@@ -42,6 +43,7 @@ extern void Gsky_StartEmitter(char *, f32, f32, f32, f32, s32, CVector3);
 #line 36
 
 void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *unusedBodyActor, f32 frameStep) {
+    (void)unusedBodyActor;
     CDamageInfo hit;
     GameplayCamera *view;
     SharedPlayer *owner;
@@ -78,7 +80,7 @@ void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *unused
         }
         ((player->held) = (void *)(0));
 #line 67
-        Playerai_ApplyDamagePacket(player, &player->actor.behavior, &hit);
+        Playerai_ApplyDamagePacket((struct LevelActor *)player, &player->actor.behavior, &hit);
     }
 }
 

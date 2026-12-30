@@ -11,6 +11,8 @@
 #include "MENU/BUILD/DIALOGS.H"
 #include "MENU/PAK/MENU_CREATEMENUFROMTEMPLATE.H"
 #include "TYPES.H"
+#include "COMMON/INTEGERSTATE244.H"
+#include "AI/PLAYER/PLAYERAI_RESETPLAYERAFTERDEATH.H"
 
 /* Handles a player's death: stops the body's motion at 0x1C to 0x24 and runs Player_ReleaseObjectHandles_PlayeraiResetplayerafterdeath; in a
    single player game (g_gameSettings.local) a player with limited lives at 0x1450 gets the death menu for its
@@ -72,7 +74,7 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
             out = 0;
             leader = 0;
             for (i = 0; i < COM_SEAT_MAX; i++) {
-                other = Playerai_GetPlayerByIndex(g_gameSession.menu, i);
+                other = Playerai_GetPlayerByIndex(g_gameSession.menu, (u32)i);
                 if (other != 0) {
                     if (((Shared_PlayerSettingsRecord *)(other->record))->active != 0) {
 #line 72
@@ -90,7 +92,7 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
             if (out == active) {
                 if (g_gameSettings.counters.m_nTalsetLives == 2 && leader != 0 && leader->health == 0) {
                     for (i = 0; i < COM_SEAT_MAX; i++) {
-                        other = Playerai_GetPlayerByIndex(g_gameSession.menu, i);
+                        other = Playerai_GetPlayerByIndex(g_gameSession.menu, (u32)i);
                         if (other != 0 && ((Shared_PlayerSettingsRecord *)(other->record))->active != 0) {
 #line 87
                             Player_PlacePlayerForRound(other);
@@ -132,6 +134,7 @@ extern void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 m
 
 void Playerai_TryStartPlayerSequence(SharedPlayer *playerActor, void *bodyActor, s32 sequenceType)
 {
+    (void)bodyActor;
     s32 enabled;
     u32 resource_flags;
     void *resource;
@@ -146,7 +149,7 @@ void Playerai_TryStartPlayerSequence(SharedPlayer *playerActor, void *bodyActor,
         modelRecord = Scene_GetModelRecordByIndexPointer(&g_world, ((u16 *)(playerActor->actor.model)));
 #line 134
         if (modelRecord != 0) {
-            resource_flags = modelRecord->flags;
+            resource_flags = (u32)modelRecord->flags;
         }
     }
 

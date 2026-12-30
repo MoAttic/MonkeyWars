@@ -23,6 +23,8 @@
 #include "PORT/GAME_FAIL.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "motech/status.h"
+#include "ui/screens/title_state.h"
+#include "FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.H"
 extern void BeginModeTransition(GameSession *, s32);
 extern int UI_ScreenOpen(int owner);
 extern void Join_ResetJoinRequestEntries(void);
@@ -110,10 +112,10 @@ void G_MenuTitleEnter(void) {
         entry->watched = 0; }
     }
     for (i = 0; i < IN_PLAYERS; i++) {
-        if (g_localPlayerProfiles[i].player >= 0 && g_profileSlotEnabledFlags[i * sizeof(Profile)] == 1) {
+        if (g_localPlayerProfiles[i].player >= 0 && g_profileSlotEnabledFlags[(size_t)i * sizeof(Profile)] == 1) {
             Player_InitializeProfile((char *)&g_localPlayerProfiles[i]);
             g_localPlayerProfiles[i].player = -1;
-            g_profileSlotEnabledFlags[i * sizeof(Profile)] = 0;
+            g_profileSlotEnabledFlags[(size_t)i * sizeof(Profile)] = 0;
         }
         memset((char *)&g_localPlayerProfiles[i] + ((ptrdiff_t)offsetof(Profile, levelFlags[1])), 0, 5);
         Capture_SeedProfile(i, &g_localPlayerProfiles[i]);
@@ -324,7 +326,7 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
     for (i = 0; i < humans; i++) {
         Shared_PlayerSettingsRecord *human = &g_gameSettings.playerSettings[i];
         human->enabled = 1;
-        human->slot = i;
+        human->slot = (u8)i;
         human->locked = 0;
         if (g_localPlayerProfiles[i].player < 0) {
             Player_InitializeProfileSlot(i);

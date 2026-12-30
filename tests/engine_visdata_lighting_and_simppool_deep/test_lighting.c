@@ -56,7 +56,7 @@ const struct Pack_Model *Geometry_ModelPack(uint32_t key) {
 static void *g_block;
 static void *g_handle;
 static int g_allocationFails;
-void *Cache_AllocateResource(s32 unused, s32 size, u32 flags, void *tag) {
+void *Cache_AllocateResource(s32 unused, s32 size, u32 flags, const void *tag) {
     (void)unused;
     (void)flags;
     (void)tag;

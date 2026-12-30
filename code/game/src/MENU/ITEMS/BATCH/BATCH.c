@@ -2,6 +2,7 @@
 #include "include_asm.h"
 #include "TYPES.H"
 #include "COMMON/LONE/PARTICLE_PITCH_MATRIX_SCRATCH.H"
+#include "MENU/ITEMS/BATCH/BATCH.H"
 
 extern void Graphu64_IdentityMatrix(void *matrix);
 extern void List_InitializeIntrusive(void *list, s32 nextOffset, s32 prevOffset);
@@ -74,7 +75,7 @@ void Batch_InitSlotPool(SlotPool *pool, void *resource) {
     }
     Playerai_InitializeCompactAnimationState(&g_particleActorDefinition.header);
     for (corner = 0; corner < 4; corner++) {
-        PoolVertex *v = &g_particleSpriteVertices[corner];
+        PoolVertex *v = (PoolVertex *)&g_particleSpriteVertices[corner];
         switch (corner) {
         case 0:
             v->x = -1;

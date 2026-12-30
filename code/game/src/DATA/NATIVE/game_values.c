@@ -1,5 +1,6 @@
 /* Resident values from the US revision 1 data segment. */
 #include "COMMON/ITEMRECAT20V1.H"
+#include "DATA/GAME_TEXT.H"
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
 #include "COMMON/TRACK_OVERLAY_SCALES.H"
 #include "RESMGR/STATEPAIR.H"
@@ -80,7 +81,6 @@ float g_playerAmmoSecondNumberYOffset = 4.0f;
 float g_playerAmmoThirdIconYOffset = 8.0f;
 float g_playerAmmoThirdNumberXOffset = 6.0f;
 float g_playerAmmoThirdNumberYOffset = 4.0f;
-char s_hudPlayerNameFormat[] = "%s";
 float g_movementHealthRegenerationSpeedThreshold = 0.100000001f;
 float g_movementHealthRegenerationSpeedScale = 256.0f;
 f32 g_playerBaseAndEasyMovementFactors[2] = {
@@ -731,44 +731,44 @@ f32 k_xmathAtanQuadrantOffsets[4] = {
 };
 int g_uiFrameCounter = 0;
 /* A line, a closed pentagon and a short line, each before the point it shrinks to. */
-static const RibbonCorner ribbonLine[2] = {{{5.0f, 0.0f, 0.0f}}, {{-5.0f, 0.0f, 0.0f}}};
+static const RibbonCorner ribbonLine[2] = {{{5.0f, 0.0f, 0.0f}, {0.0f, 0.0f}}, {{-5.0f, 0.0f, 0.0f}, {0.0f, 0.0f}}};
 static const RibbonCorner ribbonPentagon[6] = {
-    {{5.0f, 0.0f, 0.0f}}, {{1.54508460f, 4.75528240f, 0.0f}}, {{-4.04508448f, 2.93892598f, 0.0f}},
-    {{-4.04508448f, -2.93892598f, 0.0f}}, {{1.54508460f, -4.75528240f, 0.0f}}, {{5.0f, 0.0f, 0.0f}},
+    {{5.0f, 0.0f, 0.0f}, {0.0f, 0.0f}}, {{1.54508460f, 4.75528240f, 0.0f}, {0.0f, 0.0f}}, {{-4.04508448f, 2.93892598f, 0.0f}, {0.0f, 0.0f}},
+    {{-4.04508448f, -2.93892598f, 0.0f}, {0.0f, 0.0f}}, {{1.54508460f, -4.75528240f, 0.0f}, {0.0f, 0.0f}}, {{5.0f, 0.0f, 0.0f}, {0.0f, 0.0f}},
 };
-static const RibbonCorner ribbonShortLine[2] = {{{0.0f, 1.0f, 0.0f}}, {{0.0f, -1.0f, 0.0f}}};
+static const RibbonCorner ribbonShortLine[2] = {{{0.0f, 1.0f, 0.0f}, {0.0f, 0.0f}}, {{0.0f, -1.0f, 0.0f}, {0.0f, 0.0f}}};
 static const RibbonCorner ribbonPoint[6];
 const RibbonCorner *const g_ribbonBlendResourceTable[RIBBON_SHAPES] = {
     ribbonLine, ribbonPoint, ribbonPentagon, ribbonPoint, ribbonShortLine, ribbonPoint,
 };
-void *g_introTextLines = "";
-void *g_gameplayResetMessage = "Flag returned";
-void *g_weaponLockedNoticeText = "Function Not Available";
-void *g_forceMarkerRemovedText = "ATTRACT REMOVED";
-void *g_forceMarkerAttractText = "ATTRACT MARKED";
-void *g_forceMarkerRepulseText = "REPULSE MARKED";
-void *g_resultsFourPlayerHeadingText = "FRAG FEST";
-void *g_resultsThreePlayerHeadingText = "TIME TRIAL";
-void *g_tagKillerMessage = "tagged by ";
-void *g_tagVictimMessage = "you tagged ";
+void *g_introTextLines = GAME_TEXT("");
+void *g_gameplayResetMessage = GAME_TEXT("Flag returned");
+void *g_weaponLockedNoticeText = GAME_TEXT("Function Not Available");
+void *g_forceMarkerRemovedText = GAME_TEXT("ATTRACT REMOVED");
+void *g_forceMarkerAttractText = GAME_TEXT("ATTRACT MARKED");
+void *g_forceMarkerRepulseText = GAME_TEXT("REPULSE MARKED");
+void *g_resultsFourPlayerHeadingText = GAME_TEXT("FRAG FEST");
+void *g_resultsThreePlayerHeadingText = GAME_TEXT("TIME TRIAL");
+void *g_tagKillerMessage = GAME_TEXT("tagged by ");
+void *g_tagVictimMessage = GAME_TEXT("you tagged ");
 void * g_captureFlagKillerMessage[3] = {
-    "killed by ", "you killed ", "you killed yourself",
+    GAME_TEXT("killed by "), GAME_TEXT("you killed "), GAME_TEXT("you killed yourself"),
 };
-void *g_captureFlagKillerFollowupMessage = "you lost the flag!!!";
-void *g_captureFlagVictimFollowupMessage = "He dropped the flag!!!";
+void *g_captureFlagKillerFollowupMessage = GAME_TEXT("you lost the flag!!!");
+void *g_captureFlagVictimFollowupMessage = GAME_TEXT("He dropped the flag!!!");
 void * g_optionFlagsChangedMessageText[28] = {
-    "new cheat enabled", "invincibility activated", "infinite lives activated",
-    "all weapons activated", "unlimited ammo activated", "all keys activated",
-    "big head mode activated", "tiny mode activated", "stick mode activated",
-    "big hands and feet mode activated", "pen and ink mode activated", "gouraud mode activated",
-    "juans cheat activated", "zach attack cheat activated", "all map activated",
-    "blackout mode activated", "mmmm... tasty frooty stripes", "warp level 1 activated",
-    "warp level 2 activated", "warp level 3 activated", "warp level 4 activated",
-    "warp level 5 activated", "warp level 6 activated", "warp queen boss activated",
-    "warp blind one boss activated", "warp mother boss activated", "warp primagen boss activated",
-    "warp credits activated",
+    GAME_TEXT("new cheat enabled"), GAME_TEXT("invincibility activated"), GAME_TEXT("infinite lives activated"),
+    GAME_TEXT("all weapons activated"), GAME_TEXT("unlimited ammo activated"), GAME_TEXT("all keys activated"),
+    GAME_TEXT("big head mode activated"), GAME_TEXT("tiny mode activated"), GAME_TEXT("stick mode activated"),
+    GAME_TEXT("big hands and feet mode activated"), GAME_TEXT("pen and ink mode activated"), GAME_TEXT("gouraud mode activated"),
+    GAME_TEXT("juans cheat activated"), GAME_TEXT("zach attack cheat activated"), GAME_TEXT("all map activated"),
+    GAME_TEXT("blackout mode activated"), GAME_TEXT("mmmm... tasty frooty stripes"), GAME_TEXT("warp level 1 activated"),
+    GAME_TEXT("warp level 2 activated"), GAME_TEXT("warp level 3 activated"), GAME_TEXT("warp level 4 activated"),
+    GAME_TEXT("warp level 5 activated"), GAME_TEXT("warp level 6 activated"), GAME_TEXT("warp queen boss activated"),
+    GAME_TEXT("warp blind one boss activated"), GAME_TEXT("warp mother boss activated"), GAME_TEXT("warp primagen boss activated"),
+    GAME_TEXT("warp credits activated"),
 };
-void *g_playerHealthDropMessage = "low health";
+void *g_playerHealthDropMessage = GAME_TEXT("low health");
 float g_trackLinearInterpolationConstants[2] = {
     1.0f, 1.0f,
 };

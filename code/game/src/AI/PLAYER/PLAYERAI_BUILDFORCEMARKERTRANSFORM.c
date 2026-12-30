@@ -9,6 +9,9 @@
 #include "COMMON/OBJRECV5.H"
 #include "TYPES.H"
 #include <math.h>
+#include "COMMON/PLAYER_CALLS.H"
+#include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
+#include "AI/PLAYER/PLAYERAI_BUILDFORCEMARKERTRANSFORM.H"
 
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 
@@ -47,8 +50,8 @@ void *Playerai_FindNearestForceMarker(CPlayerPool *forcePlayerList, void *positi
             if (node->controlKind != 0 &&
                 node->zoom != 0.0f) {
                 Graphu64_SubtractVectors(&markerDelta, position, &node->aimPosition);
-                distSq = (double)markerDelta.x * markerDelta.x + (double)markerDelta.y * markerDelta.y +
-                         (double)markerDelta.z * markerDelta.z;
+                distSq = (double)markerDelta.x * (double)markerDelta.x + (double)markerDelta.y * (double)markerDelta.y +
+                         (double)markerDelta.z * (double)markerDelta.z;
                 if (!isnan(distSq) && (bestNode == 0 || distSq < bestDist)) {
                     bestNode = node;
                     bestDist = distSq;
@@ -62,7 +65,8 @@ void *Playerai_FindNearestForceMarker(CPlayerPool *forcePlayerList, void *positi
 }
 
 void Playerai_BuildForceMarkerTransform(char *actorView, s32 unused1, CVector3 *direction) {
-    SharedPlayer *actor = (SharedPlayer *)actorView;
+    (void)unused1;
+    SharedPlayer *actor = (SharedPlayer *)(void *)actorView;
     Matrix matrix;
     CVector3 offset;
 
@@ -81,7 +85,7 @@ int Playerai_HasForceMarker(char *object) {
 }
 
 void Playerai_DrawForceMarker(char *player) {
-    SharedPlayer *object = (SharedPlayer *)player;
+    SharedPlayer *object = (SharedPlayer *)(void *)player;
     s32 index;
 
     if (object->zoomMode != 0) {
@@ -91,7 +95,7 @@ void Playerai_DrawForceMarker(char *player) {
     }
     if (index != -1) {
         Geometry_QueueDirectModel(Scene_GetIndexedModelResource(&g_world, index),
-                      ((SharedPlayer *)player)->markerTransform, &g_defaultParticleLighting, 0, -1);
+                      ((SharedPlayer *)(void *)player)->markerTransform, &g_defaultParticleLighting, 0, -1);
 #line 89
     }
 }

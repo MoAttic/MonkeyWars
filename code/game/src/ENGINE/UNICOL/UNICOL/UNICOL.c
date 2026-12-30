@@ -11,6 +11,7 @@
 #include "TYPES.H"
 #include "CAMERA/COLLISION_SWEEP_VIEWS.H"
 #include "GAME/BUILDDIRECTIONMATRIX.H"
+#include "ENGINE/UNICOL/UNICOL/UNICOL.H"
 
 /* 80243A80.CPP */
 void CCollision_StoreContactResult(ActorMotion *);

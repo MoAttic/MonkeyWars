@@ -2,6 +2,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/MODEL_TREE_REGION_OPERATIONS.H"
 #include "TYPES.H"
+#include "ENGINE/GREGION/GREGION_EXPANDHORIZONTALBOUNDS.H"
 
 /** Expand the four-float X/Z bounds in bounds over pointCount packed vectors. A coordinate that is not a number is
  * passed over, and a bound seeded with one takes the next coordinate. */

@@ -8,6 +8,7 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/BOX_CONTACT.H"
 #include "GAME/ATTACK_SELECTWEIGHTEDATTACKBEHAVIOR.H"
+#include "AI/NAV/ATTACK/ATTACK.H"
 
 extern void ReselectCloseAttack(void *);
 

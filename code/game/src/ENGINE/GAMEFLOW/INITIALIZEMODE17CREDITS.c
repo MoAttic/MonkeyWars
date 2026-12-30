@@ -13,6 +13,7 @@
 #include "RENDER/INITIALIZEMODE17CREDITS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/SESSIONHANDLERROW.H"
 extern s32 g_hudReferenceViewportWidth;
 
 

@@ -36,6 +36,8 @@
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
+#include "COMMON/INTEGERSTATE244.H"
+#include "AI/PLAYER/PLAYER_DEATH.H"
 /* Apply player transitions, regional control gates, and localized linked-actor notifications. */
 
 
@@ -95,22 +97,18 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     s16 thirdAmmoCount;
     s32 previousAction;
     s16 deathSound;
-    s16 unusedShort;
     void *resetMessageTarget;
     void *releaseMessageTarget;
     void *spawnedAmmoPickup;
-    s32 unusedDeathWord;
     s32 firstAmmoRandom;
     s32 secondAmmoRandom;
     s32 thirdAmmoRandom;
-    s32 unusedEffectWord;
     s32 motionRandomX;
     s32 motionRandomY;
     s32 motionRandomZ;
     s32 firstAmmoDrop;
     s32 secondAmmoDrop;
     s32 thirdAmmoDrop;
-    s32 unusedPickupWord;
     s32 ammoPickupType;
     s32 deathEffectFlags;
     s32 i;
@@ -171,7 +169,6 @@ settings_loop:
                         Player_PlacePlayerForRound(roundPlayer);
                     }
                 }
-block_13:
                 do {
                     playerSettingsRecord++;
                 } while (0);
@@ -325,7 +322,7 @@ block_17:
         ((struct SharedPlayer *)player)->fxTime = 0;
         ((struct SharedPlayer *)player)->fxSpeed = 0;
         ((struct SharedPlayer *)player)->fxLevel = 0;
-        ((struct SharedPlayer *)player)->fxFlags = (s32) ((u32)((struct SharedPlayer *)player)->fxFlags & 0xFFFF0000u);
+        ((struct SharedPlayer *)player)->fxFlags = ((u32)((struct SharedPlayer *)player)->fxFlags & 0xFFFF0000u);
         if ((u32)damageFlags & 0x4000u) {
             if ((u32) (((struct SharedPlayer *)player)->slot - 17) < 2U) {
                 ((struct SharedPlayer *)player)->roundResetWordB = 1;
@@ -337,7 +334,7 @@ block_17:
                 deathSound = (s16) Playerai_SelectCharacterSound(player, 5015);
             }
             if (!Fighter_PlayCue(player, "death"))
-                G_SoundAt(deathSound, player->actor.position0, -1);
+                G_SoundAt((uint32_t)deathSound, player->actor.position0, -1);
         } else if (!Fighter_PlayContact(player, "gib")) {
             G_SoundAt(2555, player->actor.position0, -1);
         }
@@ -503,8 +500,8 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     if ((roll % 2) == 1) {
         if (((SharedPlayer *)player)->health > 0) {
             s32 id = Playerai_SelectCharacterSound((struct SharedPlayer *)player, 5005);
-            if (!Fighter_PlayCue((struct SharedPlayer *)player, "pain") && G_SoundPlaying(id) == 0) {
-                G_SoundAt((s16)id, ((SharedPlayer *)player)->actor.position0, -1);
+            if (!Fighter_PlayCue((struct SharedPlayer *)player, "pain") && G_SoundPlaying((uint32_t)id) == 0) {
+                G_SoundAt((uint32_t)(s16)id, ((SharedPlayer *)player)->actor.position0, -1);
             }
         }
     }

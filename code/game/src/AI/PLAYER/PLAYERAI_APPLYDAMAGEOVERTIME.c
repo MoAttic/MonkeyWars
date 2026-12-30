@@ -28,6 +28,8 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "TYPES.H"
 #include "WEAPONS/WEAPON_RACK.H"
+#include "COMMON/PLAYER_CALLS.H"
+#include "AI/PLAYER/PLAYERAI_APPLYDAMAGEOVERTIME.H"
 
 
 extern void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKind);
@@ -127,7 +129,7 @@ void Playerai_RefreshCachedModelBounds(void *actorIn) {
     LevelActor *object = actorIn;
 
     if ((u32)object->flags & 0x40000u) {
-        animationResource = Cache_RequestResource(0, object->resource, object->resource, object->resourceFlags, 4, 0, 0, g_playerModelResourceTag, 1);
+        animationResource = Cache_RequestResource(0, (u32)object->resource, (u32)object->resource, (u32)object->resourceFlags, 4, 0, 0, g_playerModelResourceTag, 1);
         if (animationResource != 0) {
             Gobjinst_UpdateModelBounds(actorIn, GetPackSection(((void *)(*(void **)animationResource)), 0));
 #line 128

@@ -26,6 +26,7 @@
 
 
 #include "COMMON/LONE/g_currentStagePreset.H"
+#include "OVLGAME/PLAYER/PLAYER_PLACEPLAYERFORROUND.H"
 
 extern s32 Player_GetLevelProgress(char *, s32);
 extern void Player_ResetRespawnedPlayer(SharedPlayer *);
@@ -58,7 +59,7 @@ void Player_PlacePlayerForRound(SharedPlayer *player) {
         /* Each local pad has its own profile. */
         if (g_gameControllerMode == 1 && Player_IsHumanSeat(player) &&
             (u32)player->playerIndex < IN_PLAYERS) {
-            player->laps = (s32)(((u32)Player_GetLevelProgress(&g_localPlayerProfiles[player->playerIndex], player->record->character) & 0xFFU) >> 1U) + 1;
+            player->laps = (s32)(((u32)Player_GetLevelProgress((char *)&g_localPlayerProfiles[player->playerIndex], player->record->character) & 0xFFU) >> 1U) + 1;
 #line 38
         }
         if (g_gameControllerMode == 4 && Player_IsHumanSeat(player) && g_currentStagePreset != 0) {

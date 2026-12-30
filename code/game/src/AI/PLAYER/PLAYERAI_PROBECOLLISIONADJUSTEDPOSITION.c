@@ -19,6 +19,7 @@
 #include "FX/CONTPAD_INITCONTROLLERINPUT.H"
 #include "PORT/PLAYER_EYE.H"
 #include "WEAPONS/WEAPON_RACK.H"
+#include "AI/PLAYER/PLAYERAI_PROBECOLLISIONADJUSTEDPOSITION.H"
 extern f32 g_playerMotionResetAndProbeScales[2];
 
 
@@ -37,6 +38,7 @@ extern f32 Graphu64_GetPointDistance(f32 *a, f32 *b);
 void Playerai_ApplyLinkedProjectileStatus(struct LevelActor *actor,
                                           struct Dest *unusedBehavior,
                                           void *projectileEvent) {
+    (void)unusedBehavior;
     Playerai_ApplyProjectileStatus(actor->behavior.animation, projectileEvent);
 #line 34
 }
@@ -126,7 +128,7 @@ s32 Playerai_ProbeCollisionAdjustedPosition(LevelActor *actor, CVector3 *positio
     saved = *actor;
     actor->position0.y += Gobjinst_GetActorHeight(actor) * g_playerMotionResetAndProbeScales[1];
     actor->position0.y += actor->eyeHeight;
-    Unicol_MoveActorWithCollision(actor, *position, (ActorMotion *)&g_defaultProbeMotionSettings, g_frameElapsedTime);
+    Unicol_MoveActorWithCollision(actor, *position, (u32 *)((ActorMotion *)(void *)&g_defaultProbeMotionSettings), g_frameElapsedTime);
 
     moved = (position->x != actor->position0.x) ||
             (position->y != actor->position0.y) ||

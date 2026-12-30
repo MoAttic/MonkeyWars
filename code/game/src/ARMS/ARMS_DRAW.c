@@ -13,6 +13,7 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "pack_arms.h"
+#include "qcommon/com_opaque.h"
 
 extern int InstHdr_GetActorType(void *prop);
 extern void GraphU64_PackFixedMatrix(float *source, void *record);
@@ -139,7 +140,7 @@ void Arms_DrawView(SharedPlayer *player, const void *lights) {
         GraphU64_PackFixedMatrix(out, seat->records[j]);
     }
     Arms_NodeSet(&seat->view, key);
-    Geometry_DrawModelResource((void **)&seat->view.node, seat->records, 1, (void *)lights, NULL, 0);
+    Geometry_DrawModelResource((void **)&seat->view.node, seat->records, 1, Com_Opaque(lights), NULL, 0);
 }
 
 /**
@@ -155,7 +156,7 @@ void Arms_DrawHeld(SharedPlayer *player, const void *hand, const void *lights) {
     if (key == 0)
         return;
     float gun[16], out[16];
-    Graphu64_UnpackFixedMatrix(gun, (void *)hand);
+    Graphu64_UnpackFixedMatrix(gun, Com_Opaque(hand));
     const float size = sqrtf(gun[0] * gun[0] + gun[1] * gun[1] + gun[2] * gun[2]);
     if (!(size > 0.0f))
         return; /* the hand is not posed yet */
@@ -165,7 +166,7 @@ void Arms_DrawHeld(SharedPlayer *player, const void *hand, const void *lights) {
     GraphU64_PackFixedMatrix(out, seat->held);
     seat->in_hand = true;
     Arms_NodeSet(&seat->body, key);
-    Geometry_DrawModelResource((void **)&seat->body.node, seat->held, 1, (void *)lights, NULL, 0);
+    Geometry_DrawModelResource((void **)&seat->body.node, seat->held, 1, Com_Opaque(lights), NULL, 0);
 }
 
 /**
@@ -219,7 +220,7 @@ bool PackArms_DrawLying(const struct StaticObject *pickup, void *lights) {
     if (key == 0)
         return false;
     /* The item that the arena places gives the motion, so a pack weapon turns with every other pickup of the match. */
-    const PickupPose pose = Pickup_PoseOf(InstHdr_GetActorType((void *)pickup), g_world.elapsed);
+    const PickupPose pose = Pickup_PoseOf(InstHdr_GetActorType(Com_Opaque(pickup)), g_world.elapsed);
     const float size = (float)FIGHTER_UNITS_PER_METRE * pickup->scale / GROWN * pose.scale;
     const float c = cosf(pose.yaw) * size, s = sinf(pose.yaw) * size;
     const float world[16] = {-c, 0, s, 0, 0, size, 0, 0, s, 0, c, 0,

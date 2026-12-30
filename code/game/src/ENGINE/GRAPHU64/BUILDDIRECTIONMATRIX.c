@@ -11,6 +11,10 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/BALLISTICPARAMS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/LIBSN_AND_RESIDENT_CALLBACKS.H"
+#include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
+#include "WEAPONS/PLAYERRECAT1450V1.H"
+#include "ENGINE/GRAPHU64/BUILDDIRECTIONMATRIX.H"
 
 /* Builds an orientation matrix whose third row is the given direction: the first row is the cross product of the up vector g_directionMatrixUnitConstants_us_rev1 with it, or the X axis when the direction is within the vertical thresholds, the second row is the cross product of the first row with it, all three rows are normalised and the rest is identity. */
 
@@ -92,7 +96,7 @@ void Graphu64_TransposeMatrixBasis(f32 *destination, f32 *source) {
         a2 = a0;
         v1 = (char *)source;
         do {
-            *(f32 *)a2 = *((f32 *)(v1 + coloff));
+            *(f32 *)(void *)a2 = *((f32 *)(void *)(v1 + coloff));
 #line 95
             v1 += sizeof(CQuatern);
             row += 1;
@@ -150,9 +154,9 @@ void BuildDirectionMatrix(Mtx *m, CVector3 *direction) {
     }
     Graphu64_CrossVectors(&m->up, &m->right, direction);
     m->forward = *direction;
-    Graphu64_NormalizeVec3(&m->right);
-    Graphu64_NormalizeVec3(&m->up);
-    Graphu64_NormalizeVec3(&m->forward);
+    Graphu64_NormalizeVec3(&m->right.x);
+    Graphu64_NormalizeVec3(&m->up.x);
+    Graphu64_NormalizeVec3(&m->forward.x);
     m->m03 = m->m13 = m->m23 = m->m30 = m->m31 = m->m32 = 0.0f;
     m->m33 = g_directionMatrixHomogeneousScale;
 }
@@ -282,7 +286,7 @@ void BuildPitchMatrix(void *rest, f32 pitchAngle) {
 
 void BuildYawMatrix(void *matrixStorage, f32 yawAngle)
 {
-  struct Mtx *m = (char *) matrixStorage;
+  struct Mtx *m = (struct Mtx *)(void *)(char *) matrixStorage;
   f32 sin_v;
   f32 cos_v;
   f32 zero;
@@ -339,7 +343,7 @@ void BuildRollMatrix(void *matrix, f32 rollAngle) {
 }
 
 void PitchMatrixLocal(void *matrixStorage, f32 pitchAngle) {
-    struct Mtx *m = (char *) matrixStorage;
+    struct Mtx *m = (struct Mtx *)(void *)(char *) matrixStorage;
     f32 sin_v;
     f32 cos_v;
     f32 neg_sin;
@@ -363,7 +367,7 @@ void PitchMatrixLocal(void *matrixStorage, f32 pitchAngle) {
 }
 
 void PitchMatrix(void *matrixStorage, f32 pitchAngle) {
-    struct Mtx *m = (char *) matrixStorage;
+    struct Mtx *m = (struct Mtx *)(void *)(char *) matrixStorage;
     f32 sin_v;
     f32 cos_v;
     f32 neg_sin;
@@ -391,7 +395,7 @@ void PitchMatrix(void *matrixStorage, f32 pitchAngle) {
 }
 
 void YawMatrixLocal(void *matrix, f32 yawAngle) {
-    struct Mtx *m = (char *) matrix;
+    struct Mtx *m = (struct Mtx *)(void *)(char *) matrix;
     f32 sin_v;
     f32 cos_v;
     f32 neg_sin;
@@ -415,7 +419,7 @@ void YawMatrixLocal(void *matrix, f32 yawAngle) {
 }
 
 void YawMatrix(void *matrix, f32 yawAngle) {
-    struct Mtx *m = (char *) matrix;
+    struct Mtx *m = (struct Mtx *)(void *)(char *) matrix;
     f32 sin_v;
     f32 cos_v;
     f32 neg_sin;
@@ -443,7 +447,7 @@ void YawMatrix(void *matrix, f32 yawAngle) {
 }
 
 void RollMatrixLocal(void *matrix, f32 rollAngle) {
-    struct Mtx *m = (char *) matrix;
+    struct Mtx *m = (struct Mtx *)(void *)(char *) matrix;
     f32 sin_v;
     f32 cos_v;
     f32 neg_sin;
@@ -467,7 +471,7 @@ void RollMatrixLocal(void *matrix, f32 rollAngle) {
 }
 
 void RollMatrix(void *matrixStorage, f32 rollAngle) {
-    struct Mtx *m = (char *) matrixStorage;
+    struct Mtx *m = (struct Mtx *)(void *)(char *) matrixStorage;
     f32 sin_v;
     f32 cos_v;
     f32 neg_sin;

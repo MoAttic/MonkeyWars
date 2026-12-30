@@ -16,6 +16,10 @@
 #include "include_asm.h"
 #include "RENDER/NATIVE_EFFECT.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
+#include "COMMON/PROPGEOMETRY.H"
+#include "COMMON/ACTORRESOURCEHEADER.H"
+#include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
+#include "ENGINE/GEOMETRY/GEOMETRY_DRAWBLENDPARTS.H"
 
 /** Part filter of the tint draw: only the parts whose mode bits are all set. */
 static bool blend_parts(uint32_t mode, uint32_t part, void *context) {
@@ -32,6 +36,8 @@ enum { TINT_VARIATIONS = 18 };
  * body wears.
  */
 void Geometry_DrawTintedModelParts(void **resource, void *unused, void *matrix, s32 segment, void *lights, void *textures, s32 variation, u8 r, u8 g, u8 b, u8 a) {
+    (void)unused;
+    (void)textures;
     const f32 tint[4] = {(f32)r, (f32)g, (f32)b, (f32)a};
     g_menuModelFillEnabled = GEOMETRY_FILL_TINT;
     __builtin_memcpy(g_menuModelFillColor, tint, sizeof tint);

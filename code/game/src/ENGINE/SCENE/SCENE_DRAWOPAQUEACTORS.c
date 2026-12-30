@@ -12,6 +12,7 @@
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
 #include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "COMMON/SCENE_CALLS.H"
 
 char *Scene_GetLinkedResourceSection(void *world, s32 resourceId) {
     return GetPackSection((((void *)(((Shared_World *)world)->objectSections))), resourceId);
@@ -22,7 +23,7 @@ char *Scene_GetLinkedResourceSection(void *world, s32 resourceId) {
 void *Scene_GetStridedWorldRecord(struct Shared_World *object, int index) {
     char *base = ((char *)(object->records));
 #line 21
-    int stride = *(int *)base;
+    int stride = *(int *)(void *)base;
     return base + (index * stride + 8);
 }
 
@@ -33,7 +34,6 @@ void Scene_DrawOpaqueActors(Shared_World *scene, void *camera) {
     s32 count;
     s32 i;
     s32 late;
-    LevelActor **objects;
 
     Geometry_BeginModelBatch();
     count = scene->registeredCount;
@@ -123,10 +123,10 @@ static inline s32 find(SceneModelIdTable *table,u16 id) {
 void Scene_ChangeInstanceModel(Shared_World *world, void *drawnActor, s32 modelId, s32 extra) {
     LevelActor *actor = drawnActor;
     if (actor->type == modelId) return;
-    s32 index = find(world->modelIds, modelId);
+    s32 index = find(world->modelIds, (u16)modelId);
     if (index == -1) return;
     actor->modelIndex = (s16)index;
-    actor->type = modelId;
+    actor->type = (u16)modelId;
     Gobjinst_LoadModel(actor, world->indexedDirectory, world->indexedBank, extra);
 }
 
@@ -142,10 +142,10 @@ const Shared_Surface *Scene_GetModelRecordByIndexPointer(const Shared_World *wor
     if (!sections) return 0;
     /* Section 0 is the stride word, the record count word and then the records. */
     section = GetPackSection(sections, 0);
-    recordCount = ((const u32 *)section)[1];
+    recordCount = ((const u32 *)(const void *)section)[1];
     end = 8u + ((size_t)*modelIndex + 1u) * SCENE_MODEL_RECORD_STRIDE;
     if (*modelIndex >= recordCount || end > (size_t)GetPackSectionSize((s32 *)sections, 0)) return 0;
-    return (const Shared_Surface *)(section + end - SCENE_MODEL_RECORD_STRIDE);
+    return (const Shared_Surface *)(const void *)(section + end - SCENE_MODEL_RECORD_STRIDE);
 #line 153
 }
 
@@ -179,7 +179,7 @@ static void writeStateBit(void *table, s32 bitIndex, s32 enabled) {
     *byte = (u8)(enabled ? (u32)*byte | mask : (u32)*byte & ~mask);
 }
 
-void Scene_SetSecondaryLevelBit(struct Shared_World *world, s32 index, s32 bitIndex, s32 enabled) {
+static void Scene_SetSecondaryLevelBit(struct Shared_World *world, s32 index, s32 bitIndex, s32 enabled) {
     void *table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->secondaryLevels)), 0), index), 0);
 #line 200
     writeStateBit(table, bitIndex, enabled);

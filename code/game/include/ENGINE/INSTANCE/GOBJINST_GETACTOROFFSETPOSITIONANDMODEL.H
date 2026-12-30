@@ -5,4 +5,7 @@ extern CVector3 *Gobjinst_TransformVectorByActorAim(CVector3 *out, void *actor, 
 extern float Gobjinst_GetActorOffsetDefault(void);
 extern void Gobjinst_SetAttachmentEffectBitTwo(void *object, int enabled);
 extern s32 Gobjinst_TestActorTriangleVerticalClearance(struct LevelActor *actor);
+
+#include "COMMON/VECTOR3.H"
+void Gobjinst_GetActorOffsetPositionAndModel(char *actor, CVector3 offset, void *positionOut, void **modelOut);
 #endif

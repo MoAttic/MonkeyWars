@@ -4,6 +4,8 @@
 #include "ONSCRN/HUD_DRAW.H"
 #include "TYPES.H"
 #include "COMMON/TRIPLE.H"
+#include "MENU/TRACK_DRAWLETTERBOXBANDS.H"
+#include "MENU/TRACK/TRACK_DRAWLETTERBOXBORDER.H"
 
 /* Draw the inset viewport border with black bands and a one-pixel outline. */
 void Geometry_InvalidateMaterialKeys(void);

@@ -51,6 +51,7 @@ static inline void setTimes(f32 *a,f32 *b,f32 *c,f32 *t) {
 }
 
 static void track_build_resource_splines(uintptr_t unusedArgument, struct ResourceLoadRequest *loadRequest) {
+    (void)unusedArgument;
     struct CacheResourceBlockView **handle = (struct CacheResourceBlockView **)loadRequest;
     struct CacheResourceBlockView *output;
     void *source, *a, *b, *c, *part, *extra;
@@ -72,7 +73,6 @@ static void track_build_resource_splines(uintptr_t unusedArgument, struct Resour
     for (i = 0; i < parts->count; i++) {
         SplineSource *firstP,*firstR;
         void *firstPart;
-        s32 byteP,byteR;
         firstPart = GetPackSection(parts, i);
         firstP = GetPackSection(firstPart, 0);
         firstR = GetPackSection(firstPart, 2);
@@ -92,7 +92,6 @@ static void track_build_resource_splines(uintptr_t unusedArgument, struct Resour
     packAppend(pack, c, sc);
     Polytrak2_InitializeOutputPack(table, count);
     for (i = 0; i < count; i++) {
-        s32 byteP,byteR;
         SplineSource *sizeP,*sizeR;
         part = GetPackSection(parts, i);
         sizeP = GetPackSection(part, 0);
@@ -114,10 +113,10 @@ static void track_build_resource_splines(uintptr_t unusedArgument, struct Resour
         dp = packAppend(dest, 0, pointBytes);
         dr = packAppend(dest, 0, otherBytes);
         }
-        p.points = p.header->points;
-        q.weights = q.header->weights;
-        r.points = r.header->points;
-        s.weights = s.header->weights;
+        p.points = (CVector3 *)(void *)p.header->data;
+        q.weights = (f32 *)(void *)q.header->data;
+        r.points = (CVector3 *)(void *)r.header->data;
+        s.weights = (f32 *)(void *)s.header->data;
         packAppend(dest, extra, 8);
         Track_BuildWeightedSpline(np, p.points, q.weights, dp);
         Track_BuildWeightedSpline(nr, r.points, s.weights, dr);
@@ -150,7 +149,7 @@ s32 Track_LoadTrackSequence(s32 index) {
         if(((Shared_MenuContext *)(g_cinemaSequenceState))->active!=0)Cinema_ReleaseSequenceContext();
         loaded=LocatePackSection(((void *)(resources->trackBundle)),resources->trackLookup,index+1,&size);
 #line 144
-        owner=(void **)Cache_RequestResource(0,loaded,loaded,size,51,0,track_build_resource_splines,s_cinemaText,1);
+        owner=(void **)Cache_RequestResource(0,(u32)loaded,(u32)loaded,(u32)size,51,0,(void *)track_build_resource_splines,s_cinemaText,1);
         if(owner==0)goto failed;
         ((((Shared_MenuContext *)(g_cinemaSequenceState))->owner) = (void *)(owner));
 #line 147
@@ -189,7 +188,7 @@ s32 Track_LoadTrackSequence(s32 index) {
         previous=((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8;
         loaded=LocatePackSection(((s32 *)(g_world.trackBundle)),g_world.trackLookup,0,&size2);
         if(loaded==0)table=0;
-        else table=(void **)Cache_RequestResource(0,loaded,loaded,size2,51,0,0,g_cinemaDirectoryText,1);
+        else table=(void **)Cache_RequestResource(0,(u32)loaded,(u32)loaded,(u32)size2,51,0,0,g_cinemaDirectoryText,1);
         if(table==0)G_Fatal("the cinema directory at %#x of %d bytes did not load",(unsigned)loaded,(int)size2);
          {
             Shared_TrackTable *entries=((Shared_TrackTable *)(*(void **)table));
@@ -239,12 +238,12 @@ s32 Track_LoadTrackSequence(s32 index) {
             ((context->callbackE8) = (void *)(0));
 #line 221
             context->mode=(s32)((u32)context->spec.flags&8u);
-            ((context->onClose) = (first));
+            ((context->onClose) = (void *)first);
 #line 223
-            ((context->callback10) = (second));
+            ((context->callback10) = (void *)second);
 #line 224
-            if(context->requestE0-10U<71U)context->mode=0;
-            if(((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0-400U<4U)((Shared_MenuContext *)(g_cinemaSequenceState))->mode=0;
+            if((unsigned int)context->requestE0-10U<71U)context->mode=0;
+            if((unsigned int)((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0-400U<4U)((Shared_MenuContext *)(g_cinemaSequenceState))->mode=0;
         }
         else {
             if(((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8<3)((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0=previous;

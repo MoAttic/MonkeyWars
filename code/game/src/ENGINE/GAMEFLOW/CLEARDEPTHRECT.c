@@ -9,6 +9,8 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
+#include "RENDER/DRAWTEXTLINES.H"
+#include "ENGINE/GAMEFLOW/CLEARDEPTHRECT.H"
 
 void ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly, s32 lry, s32 interlaced) {
     /* The renderer clears depth for the open HUD pass, which is the view being drawn. */

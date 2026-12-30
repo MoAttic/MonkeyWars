@@ -1,5 +1,7 @@
 #include <math.h>
 #include "COMMON/WORLD.H"
+#include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
+#include "ENGINE/SCENE/SCENE_REGISTERACTORINSCENELISTS.H"
 extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
 #include "include_asm.h"
 #include "COMMON/TRIPLE.H"
@@ -454,7 +456,6 @@ LevelActor *Scene_ResolveActorLinkGroup(Shared_World *obj, int id) {
 void Scene_ClearActorLinksById(void *scene, s32 linkId) {
     s32 count;
     s32 i;
-    void **arr;
     void *entry;
 
     i = 0;
@@ -478,7 +479,6 @@ void Scene_ClearActorLinksById(void *scene, s32 linkId) {
 extern void Barrel_RunDamageHook(LevelActor *actor, s32 *behavior, CDamageInfo *event);
 void Scene_ApplyDamageToTypeOneActors(Shared_World *world, s32 damage, s32 flags) {
     CDamageInfo event;
-    LevelActor **actors;
     s32 count;
     s32 i;
 
@@ -488,7 +488,7 @@ void Scene_ApplyDamageToTypeOneActors(Shared_World *world, s32 damage, s32 flags
         void **gactors = world->kind1;
         for (i = 0; i < count; i++) {
             LevelActor *a = ((LevelActor *)(gactors[i]));
-            Barrel_RunDamageHook(a, &a->behavior.flags, &event);
+            Barrel_RunDamageHook(a, (s32 *)&a->behavior.flags, &event);
         }
     }
 #line 453

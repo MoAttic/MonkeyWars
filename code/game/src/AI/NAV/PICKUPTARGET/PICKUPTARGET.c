@@ -152,9 +152,9 @@ s32 Nav_SelectChaseObjectGoal(void *actor) {
         return 1;
     }
     value = -1;
-    ((CNavData *)global)->result = value;
+    ((CNavData *)(void *)global)->result = value;
     Route_SearchPathByKey(global, controller->current);
-    current = ((CNavData *)global)->result;
+    current = ((CNavData *)(void *)global)->result;
     if (current != value) {
         controller->mode = current;
         Route_ReconstructSearchPath(global, &controller->queue[0], 4);
@@ -205,7 +205,7 @@ s32 Nav_SelectStationaryObjectGoal(AiController *controller) {
     current = global->result;
     if (current != value) {
         controller->mode = current;
-        Route_ReconstructSearchPath(global, &controller->queue, 4);
+        Route_ReconstructSearchPath(global, controller->queue, 4);
     }
     return 1;
 }

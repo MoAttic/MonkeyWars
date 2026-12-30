@@ -8,6 +8,7 @@
 #include "stddef.h"
 #include "COMMON/PACKEDMESHMATERIAL.H"
 #include "PORT/GAME_FAIL.H"
+#include "ENGINE/PPDECOM/PPDECOM_UNPACKRESOURCE.H"
 
 void Cache_ReplaceResourceBlock(s32, void **, void *);
 void * Cache_AllocResourceBlock(s32, void *, s32);
@@ -32,7 +33,7 @@ s32 Ppdecom_UnpackResource(void **handle, s32 retainUncompressed) {
         if (block != NULL) {
             copySourceBlock = ((ResourcePayloadSizeView *)(*(void **)handle));
             succeeded = 1;
-            memcpy(*block, ((const void *)(copySourceBlock->payload)), copySourceBlock->byteCount);
+            memcpy(*block, ((const void *)(copySourceBlock->payload)), (size_t)copySourceBlock->byteCount);
 #line 56
         } else {
             succeeded = 0;

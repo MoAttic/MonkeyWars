@@ -13,6 +13,7 @@
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 #include "COMMON/DESCRIPTORRECAT29.H"
+#include "CAMERA/GSKY/SKY_POSTTARGETEDSCREENMESSAGE.H"
 
 /* Posts a text as on-screen messages for a target: the target's messages still in the pool's list at 0xE40
  * are unlinked and returned to the owner's list at 0xF24, then the text (or g_screenMessageSubstitutionReplacement when given g_screenMessageSubstitutionSource)

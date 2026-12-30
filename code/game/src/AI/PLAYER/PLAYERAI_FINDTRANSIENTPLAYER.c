@@ -25,6 +25,7 @@
 #include "renderer/r_interp.h"
 #include "PORT/SHOWCASE.H"
 #include "PORT/PACK_ARMS.H"
+#include "AI/PLAYER/PLAYERAI_FINDTRANSIENTPLAYER.H"
 
 /* Draws the marker over a player that is alive at 0x5E4: loads the player's matrix from its table at
    0x1640 (the first entry while G_FrontendActive reports a shared view, otherwise the entry for the current
@@ -84,33 +85,33 @@ s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game) {
     total2 = 0;
     total1 = 0;
     total0 = 0;
-    for (player = ((char *)(game->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)player)->next) {
+    for (player = ((char *)(game->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(void *)player)->next) {
 #line 86
-        self = (s32)((SharedPlayer *)player - (SharedPlayer *)game->m_Players);
+        self = (s32)((SharedPlayer *)(void *)player - (SharedPlayer *)game->m_Players);
 #line 87
         for (other = 0; other < COM_SEAT_MAX; other++) {
             if (other == self) {
                 continue;
             }
-            stats = ((char *)(((struct SharedPlayer *)(player))->record));
+            stats = ((char *)(((struct SharedPlayer *)(void *)(player))->record));
 #line 92
-            switch (((Shared_PlayerSettingsRecord *)(stats))->rank) {
+            switch (((Shared_PlayerSettingsRecord *)(void *)(stats))->rank) {
             case 0xFF:
                 return 0;
             case 0:
-                total0 += ((Shared_PlayerSettingsRecord *) stats)->deathsNormal[other];
+                total0 += ((Shared_PlayerSettingsRecord *) (void *)stats)->deathsNormal[other];
                 break;
             case 1:
-                total1 += ((Shared_PlayerSettingsRecord *) stats)->deathsNormal[other];
+                total1 += ((Shared_PlayerSettingsRecord *) (void *)stats)->deathsNormal[other];
                 break;
             case 2:
-                total2 += ((Shared_PlayerSettingsRecord *) stats)->deathsNormal[other];
+                total2 += ((Shared_PlayerSettingsRecord *) (void *)stats)->deathsNormal[other];
                 break;
             case 3:
-                total3 += ((Shared_PlayerSettingsRecord *) stats)->deathsNormal[other];
+                total3 += ((Shared_PlayerSettingsRecord *) (void *)stats)->deathsNormal[other];
                 break;
             case 4:
-                total4 += ((Shared_PlayerSettingsRecord *) stats)->deathsNormal[other];
+                total4 += ((Shared_PlayerSettingsRecord *) (void *)stats)->deathsNormal[other];
                 break;
             default:
                 break;
@@ -171,9 +172,10 @@ s32 Playerai_SelectCharacterSound(struct SharedPlayer *player, s32 baseSoundId) 
     } else {
         state = ((char *)(player->record));
 #line 168
-        switch (((Shared_PlayerSettingsRecord *)(state))->character) {
+        switch (((Shared_PlayerSettingsRecord *)(void *)(state))->character) {
         default:
-            ((Shared_PlayerSettingsRecord *)(state))->character = 0;
+            ((Shared_PlayerSettingsRecord *)(void *)(state))->character = 0;
+            [[fallthrough]];
         case 0:
             offset = 0;
             break;
@@ -253,9 +255,9 @@ void Playerai_DrawAimMarker(SharedPlayer *player) {
         g_playerAimMarkerVertices[0].s = 0;
         g_playerAimMarkerVertices[0].t = 0;
         g_playerAimMarkerVertices[0].r = 0;
-        g_playerAimMarkerVertices[0].g = green;
+        g_playerAimMarkerVertices[0].g = (u8)green;
         g_playerAimMarkerVertices[0].b = 0;
-        g_playerAimMarkerVertices[0].a = alpha;
+        g_playerAimMarkerVertices[0].a = (u8)alpha;
         g_playerAimMarkerVertices[1].x = 20;
         g_playerAimMarkerVertices[1].y = 40;
         g_playerAimMarkerVertices[1].z = 20;
@@ -263,9 +265,9 @@ void Playerai_DrawAimMarker(SharedPlayer *player) {
         g_playerAimMarkerVertices[1].s = 0;
         g_playerAimMarkerVertices[1].t = 0;
         g_playerAimMarkerVertices[1].r = 0;
-        g_playerAimMarkerVertices[1].g = green;
+        g_playerAimMarkerVertices[1].g = (u8)green;
         g_playerAimMarkerVertices[1].b = 0;
-        g_playerAimMarkerVertices[1].a = alpha;
+        g_playerAimMarkerVertices[1].a = (u8)alpha;
         g_playerAimMarkerVertices[2].x = -20;
         g_playerAimMarkerVertices[2].y = 40;
         g_playerAimMarkerVertices[2].z = 20;
@@ -273,9 +275,9 @@ void Playerai_DrawAimMarker(SharedPlayer *player) {
         g_playerAimMarkerVertices[2].s = 0;
         g_playerAimMarkerVertices[2].t = 0;
         g_playerAimMarkerVertices[2].r = 0;
-        g_playerAimMarkerVertices[2].g = green;
+        g_playerAimMarkerVertices[2].g = (u8)green;
         g_playerAimMarkerVertices[2].b = 0;
-        g_playerAimMarkerVertices[2].a = alpha;
+        g_playerAimMarkerVertices[2].a = (u8)alpha;
         g_playerAimMarkerVertices[3].x = -20;
         g_playerAimMarkerVertices[3].y = 40;
         g_playerAimMarkerVertices[3].z = -20;
@@ -283,9 +285,9 @@ void Playerai_DrawAimMarker(SharedPlayer *player) {
         g_playerAimMarkerVertices[3].s = 0;
         g_playerAimMarkerVertices[3].t = 0;
         g_playerAimMarkerVertices[3].r = 0;
-        g_playerAimMarkerVertices[3].g = green;
+        g_playerAimMarkerVertices[3].g = (u8)green;
         g_playerAimMarkerVertices[3].b = 0;
-        g_playerAimMarkerVertices[3].a = alpha;
+        g_playerAimMarkerVertices[3].a = (u8)alpha;
         g_playerAimMarkerVertices[4].x = 20;
         g_playerAimMarkerVertices[4].y = 40;
         g_playerAimMarkerVertices[4].z = -20;
@@ -293,16 +295,15 @@ void Playerai_DrawAimMarker(SharedPlayer *player) {
         g_playerAimMarkerVertices[4].s = 0;
         g_playerAimMarkerVertices[4].t = 0;
         g_playerAimMarkerVertices[4].r = 0;
-        g_playerAimMarkerVertices[4].g = green;
+        g_playerAimMarkerVertices[4].g = (u8)green;
         g_playerAimMarkerVertices[4].b = 0;
-        g_playerAimMarkerVertices[4].a = alpha;
+        g_playerAimMarkerVertices[4].a = (u8)alpha;
         static const uint16_t indices[] = {0, 1, 2, 0, 1, 4, 0, 2, 3, 0, 3, 4};
         Effect_Check(Effect_DrawTriangles(g_playerAimMarkerVertices, 5, indices, 12));
     }
 }
 
 void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDamagePacket *damagePacket) {
-    f32 damageScale;
     f32 scaledDamage;
     u8 sourceKind;
     u8 difficulty;
@@ -349,6 +350,7 @@ void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDam
                 ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->team = 0U;
 #line 340
                 /* fallthrough */
+                [[fallthrough]];
             case 0:
                 scaledDamage = (f32) damagePacket->amount * g_playerDamagePrimaryFixedPointScale;
                 scaledDamage *= g_playerDamagePrimaryModeScale;

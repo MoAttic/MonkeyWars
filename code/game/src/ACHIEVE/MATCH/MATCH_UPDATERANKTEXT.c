@@ -9,7 +9,8 @@
 #include "TYPES.H"
 
 #include "COMMON/PROFILE_FIELDS.H"
-#define g_profileAchievementCountRows ((s32 (*)[100])(ProfileStorage() + 0x70))
+#include "ACHIEVE/MATCH/MATCH_UPDATERANKTEXT.H"
+#define g_profileAchievementCountRows ((s32 (*)[100])(void *)(ProfileStorage() + 0x70))
 
 
 #include "COMMON/PROFILE_FIELDS.H"
@@ -63,7 +64,7 @@ void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
             if (value >= 6) {
                 g_profileAchievementCounters[counterIndex + playerIndex * 400] = 5;
             } else {
-                g_profileAchievementCounters[counterIndex + playerIndex * 400] = value;
+                g_profileAchievementCounters[counterIndex + playerIndex * 400] = (u8)value;
             }
         }
     }
@@ -137,7 +138,7 @@ char *Match_UpdateRankText(s32 index) {
         }
     }
     const s32 rank = rank_for(count);
-    g_localPlayerProfiles[index].rank = rank;
+    g_localPlayerProfiles[index].rank = (u8)rank;
     return rank_title(rank);
 }
 #if defined(__has_include)

@@ -48,14 +48,14 @@ s32 Random_AddStageOpponent(u8 *request) {
         player->locked = 1;
         player->enabled = 1;
         player->watched = 0;
-        player->slot = i;
+        player->slot = (u8)i;
         kind = request[0] - 1;
         Fighter_Seat(player, kind == 19 ? Random_ChooseRandomCharacter() : kind);
         team = request[1];
         if (team == 3) {
-            player->team = Graphu64_NextRandom() % 3;
+            player->team = (u8)(Graphu64_NextRandom() % 3);
         } else {
-            player->team = team;
+            player->team = (u8)team;
         }
         if ((u8)player->team >= 3) {
             player->team = 2;
@@ -145,7 +145,7 @@ void Random_SetupRandomTeams(void) {
             player->rank = 0xFF;
         }
         player->team = 2;
-        player->variant = Graphu64_NextRandom() % 3;
+        player->variant = (u8)(Graphu64_NextRandom() % 3);
         copy_name(player->name, joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character)));
     }
     Random_EnterDemo();

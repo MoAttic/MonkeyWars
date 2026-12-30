@@ -44,6 +44,7 @@ extern void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransitio
 
 
 void Session_ResetMode4Effects(struct GameSession *unusedGameSession) {
+    (void)unusedGameSession;
     g_mode4TextureEffectState = 0;
     Textload_SetTextureEffect(0U);
 }
@@ -55,6 +56,7 @@ void Session_AdvanceToModeEight(struct GameSession *session) {
 }
 
 void Session_DrawMode4Backdrop(struct GameSession *unusedGameSession) {
+    (void)unusedGameSession;
     s32 width;
     s32 height;
 
@@ -90,6 +92,7 @@ void Session_UpdateMode6(struct GameSession *session) {
 
 /** Thin wrapper calling SoundElement_SetMusicPlaybackEnabled with a fixed argument. */
 void Session_SetMode7AudioState(struct GameSession *unusedGameSession) {
+    (void)unusedGameSession;
     G_MusicPlay(MUSIC_TRACK_TITLE);
 }
 

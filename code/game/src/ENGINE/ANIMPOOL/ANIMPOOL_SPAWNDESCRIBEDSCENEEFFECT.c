@@ -5,6 +5,7 @@
 #include "COMMON/S1.H"
 #include "TYPES.H"
 #include "SYSTEM/LIST.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
 
 /* Returns a scene actor to the free list of the world's pool and takes it off its spawner's count. An actor that is
  * already free stays as it is: the update frees one that left the view while its holder still points at it. */

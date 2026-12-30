@@ -7,6 +7,7 @@
 #include "COMMON/AIPROFILE.H"
 #include "RENDER/RANGENODE.H"
 #include "TYPES.H"
+#include "ENGINE/EVENTS/EVENTS_INCREMENTNEARBYPLAYERCOUNTER.H"
 
 /* Calls Barrel_SetLoopingSound_EventsIncrementnearbyplayercounter on an object, its block at offset 0x170 and a stack argument when the pause word is clear, the object exists and its first byte is one. Adapted from Events_StopActorLoopingSound with the pause-word test, the callee and the extra stack argument changed, and the call wrapped in do-while(0) so the stack argument loads at entry. */
 
@@ -14,12 +15,15 @@
 extern void Barrel_SetLoopingSound(u8 *, u8 *, s32);
 
 void Events_SetActorLoopingSound(void *unused, void *objectArg, s32 third, CVector3 unusedPosition, ContactEffectStyle paramsBits) {
+    (void)unused;
+    (void)third;
+    (void)unusedPosition;
     u8 * object = objectArg;
     struct IntPair params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
     if (g_gameSession.simFrozen == 0 && object != 0 && object[0] == 1) {
         do {
-            Barrel_SetLoopingSound(object, &((LevelActor *)object)->behavior.flags, params.first);
+            Barrel_SetLoopingSound(object, (u8 *)&((LevelActor *)(void *)object)->behavior.flags, params.first);
         } while (0);
     }
 }
@@ -32,8 +36,11 @@ void Events_SetActorLoopingSound(void *unused, void *objectArg, s32 third, CVect
 extern void Barrel_StopActorLoopingSound(u8 *, u8 *);
 
 void Events_StopActorLoopingSound(void *unused, u8 *object, s32 third, struct IntPair pair) {
+    (void)unused;
+    (void)third;
+    (void)pair;
     if (object != 0 && object[0] == 1) {
-        Barrel_StopActorLoopingSound(object, &((LevelActor *)object)->behavior.flags);
+        Barrel_StopActorLoopingSound(object, (u8 *)&((LevelActor *)(void *)object)->behavior.flags);
     }
 }
 
@@ -57,6 +64,8 @@ extern void Playerai_AddCappedEventCounter(void *, s32);
 
 _Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_IncrementNearbyPlayerCounter payload has the size of the handler payload");
 void Events_IncrementNearbyPlayerCounter(void *sourceActorArg, void *playerArg, s32 unusedKind, CVector3 unusedPosition, ContactEffectStyle blastParamsBits) {
+    (void)unusedKind;
+    (void)unusedPosition;
     LevelActor * sourceActor = sourceActorArg;
     SharedPlayer * player = playerArg;
     struct IntPair blastParams;
@@ -83,6 +92,9 @@ void Events_IncrementNearbyPlayerCounter(void *sourceActorArg, void *playerArg, 
 }
 
 void Events_SetActorEffectMode(void *actorArg, void *unusedTarget, s32 unusedKind, CVector3 unusedPosition, ContactEffectStyle blastParamsBits) {
+    (void)unusedTarget;
+    (void)unusedKind;
+    (void)unusedPosition;
     LevelActor * actor = actorArg;
     struct IntPair blastParams;
     __builtin_memcpy(&blastParams, &blastParamsBits, sizeof blastParams);
@@ -98,10 +110,13 @@ extern void Animpool_ReleaseSceneEffect(void *node);
 
 
 void Events_DeactivateActor(u8 *object, s32 second, s32 third, struct IntPair pair) {
-    Barrel_StopActorLoopingSound(object, &((LevelActor *)object)->behavior.flags);
-    ((LevelActor *)object)->behavior.flags = (s32)((u32)((LevelActor *)object)->behavior.flags | 0x20U);
-    ((LevelActor *)object)->flags = (s32)((u32)((LevelActor *)object)->flags & ~(0x10000U | 0x2000U | 0x100U));
-    if ((u32)((LevelActor *)object)->flags & 0x80000U) {
+    (void)second;
+    (void)third;
+    (void)pair;
+    Barrel_StopActorLoopingSound(object, (u8 *)&((LevelActor *)(void *)object)->behavior.flags);
+    ((LevelActor *)(void *)object)->behavior.flags = ((u32)((LevelActor *)(void *)object)->behavior.flags | 0x20U);
+    ((LevelActor *)(void *)object)->flags = (s32)((u32)((LevelActor *)(void *)object)->flags & ~(0x10000U | 0x2000U | 0x100U));
+    if ((u32)((LevelActor *)(void *)object)->flags & 0x80000U) {
         Animpool_ReleaseSceneEffect(object);
     }
 }

@@ -13,6 +13,8 @@
 #include "COMMON/REC.H"
 #include "COMMON/AIPROFILE.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
+#include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
+#include "AI/BARREL/BARREL_SPAWNACTOREFFECT.H"
 
 /* 80213ED4_6.CPP */
 /* The call sites in Events_SpawnFilteredActorEffect, Ghot_DispatchAttachmentEffects and Events_SpawnActorEffect
@@ -27,6 +29,7 @@ extern s32 Gobjinst_GetModelRenderMode(LevelActor *actor);
 extern CQuatern Simpinst_BuildGroundRotation(LevelActor *actor);
 
 void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
+    (void)unused0;
     Triple copiedInput;
     CVector3 position;
     CQuatern rotation;

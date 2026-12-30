@@ -12,6 +12,7 @@
 #include "COMMON/OBJRECAT30.H"
 #include "AI/ENEMIES/TURRETAI.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
+#include "AI/ENEMIES/TURRETAI/AI_DYNTURRETCANSEEPLAYER.H"
 
 extern s32 Rumble_TestActorStateBit(void *worldState, void *actorPointer);
 

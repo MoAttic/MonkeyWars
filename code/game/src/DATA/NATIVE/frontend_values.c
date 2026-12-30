@@ -1,5 +1,6 @@
 /* Resident values from the US revision 1 data segment. */
 #include "COMMON/ITEMRECAT20V1.H"
+#include "DATA/GAME_TEXT.H"
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
 #include "COMMON/PROFILE_RANK_TITLES.H"
 #include "RESMGR/STATEPAIR.H"
@@ -9,73 +10,73 @@ float k_actionFadeMaximum = 255.0f;
 float g_defaultMusicGain = 1.0f;
 s32 g_controllerSetupSaved = 0;
 char *g_profileRankTitles[PROFILE_RANK_COUNT] = {
-    "NOVICE", "NEWCOMER", "GRUNT", "SCOUT",
-    "BRAVE", "TRACKER", "HUNTER", "WARRIOR",
-    "DARKLING", "SEEKER", "ASSASSIN", "BANE",
-    "WARLORD", "DEATHWIND", "CONQUEROR", "MASTER",
-    "TYRANT", "WARSLAVE", "GODHAND", "CHIEFTAIN",
+    GAME_TEXT("NOVICE"), GAME_TEXT("NEWCOMER"), GAME_TEXT("GRUNT"), GAME_TEXT("SCOUT"),
+    GAME_TEXT("BRAVE"), GAME_TEXT("TRACKER"), GAME_TEXT("HUNTER"), GAME_TEXT("WARRIOR"),
+    GAME_TEXT("DARKLING"), GAME_TEXT("SEEKER"), GAME_TEXT("ASSASSIN"), GAME_TEXT("BANE"),
+    GAME_TEXT("WARLORD"), GAME_TEXT("DEATHWIND"), GAME_TEXT("CONQUEROR"), GAME_TEXT("MASTER"),
+    GAME_TEXT("TYRANT"), GAME_TEXT("WARSLAVE"), GAME_TEXT("GODHAND"), GAME_TEXT("CHIEFTAIN"),
 };
-void *g_toggleListClearLabel = "OFF";
-void *g_toggleListSetLabel = "ON";
-void *g_optionsFirstListPrimaryLabel = "RED";
-void *g_optionsFirstListSecondaryLabel = "GREEN";
-void *g_optionsPrimaryLocalizedLabels = "HORIZONTAL";
-void *g_optionsSecondaryLocalizedLabels = "VERTICAL";
-void *g_optionsResolutionFirstChoiceLabels = "LOREZ";
-void *g_optionsResolutionSecondChoiceLabels = "HIREZ";
-void *g_optionsResolutionThirdChoiceLabels = "LETTERBOX";
-void *g_matchOptionsCursorLabelThird = "NORMAL";
-void *g_playerSettingsPrimaryListLabels = "ARCADE";
-void *g_playerSettingsSecondaryListLabels = "WHEEL";
-void *g_playerSettingsFirstChoiceText = "TAP";
-void *g_playerSettingsSecondChoiceText = "MIXED";
-void *g_playerSettingsSlotNumberFormat = "CONTROLLER %d";
-void *g_matchResult5001TextDe = "ACQUIRED EAGLE TALISMAN. 1 UP!";
-void *g_matchResult5002PlayedTextDe = "ACQUIRED HALF EAGLE TALISMAN. ANoTHER GIVES 1 UP";
-void *g_matchResult5002UnplayedTextDe = "ACQUIRED THE OTHER EAGLE TALISMAN, GAINED 1 UP!";
-void *g_matchResult5016TextDe = "ACQUIRED BEAR TALISMAN. EXPLOSIVE AMMO UP 5";
-void *g_matchResult5024TextDe = "ACQUIRED COYOTE TALISMAN. BULLET AMMO UP 50";
-void *g_matchResult5023TextDe = "ACQUIRED COUGAR TALISMAN. ENERGY AMMO UP 50";
-void *g_matchResult5057TextDe = "ACQUIRED VIPER TALISMAN. HEAlTH MAX UP 5";
-void *g_matchResult5052TextDe = "ACQUIRED COOPERATIVE TALISMAN";
-void *g_matchResult5053TextDe = "ACQUIRED MINIGAME ICON";
-void *g_matchResult5031TextDe = "ACQUIRED ASSAULT RIFLE";
-void *g_matchResult5009TextDe = "ACQUIRED ASSAULT RIFLE RAPID FIRE UPGRADE";
-void *g_matchResult5004TextDe = "ACQUIRED TEK CROSS BOW SNIPER SCOPE";
-void *g_matchResult5015TextDe = "ACQUIRED GRENADE LAUNCHER";
-void *g_matchResult5021TextDe = "ACQUIRED GRENADE LAUNCHER UPGRADE";
-void *g_matchResult5007TextDe = "ACQUIRED PLASMA RIFLE";
-void *g_matchResult5029TextDe = "ACQUIRED PLASMA RIFLE SCOPE";
-void *g_matchResult5010TextDe = "ACQUIRED ACID SPIT ATTACK";
-void *g_matchResult5008TextDe = "ACQUIRED JUMP CLAW ATTACK";
-void *g_matchResult5026TextDe = "ACQUIRED RADIOACTIVE FLARE GUN";
-void *g_matchResult5028TextDe = "ACQUIRED RADIOACTIVE FLARE GUN UPGRADE";
-void *g_matchResult5037TextDe = "ACQUIRED SCORPION LAUNCHER";
-void *g_matchResult5020TextDe = "ACQUIRED SCORPION LAUNCHER MAGNET UPGRADE";
-void *g_matchResult5018TextDe = "ACQUIRED FREEZE GUN";
-void *g_matchResult5017TextDe = "ACQUIRED FREEZE GUN UPGRADE";
-void *g_matchResult5014TextDe = "ACQUIRED NAPALM GEL";
-void *g_matchResult5022TextDe = "ACQUIRED MAG 60 LASER SIGHT UPGRADE";
-void *g_matchResult5019TextDe = "ACQUIRED CHESTBURSTER";
-void *g_matchResult5005TextDe = "ACQUIRED INFLATOR";
-void *g_matchResult5012TextDe = "ACQUIRED INFLATOR UPGRADE";
-void *g_matchResult5033TextDe = "ACQUIRED BOOMERANG";
-void *g_matchResult5027TextDe = "ACQUIRED BOOMERANG UPGRADE";
-void *g_matchResult5011TextDe = "ACQUIRED MINIGUN";
-void *g_matchResult5006TextDe = "ACQUIRED MINIGUN PERSONAL SHIELD UPGRADE";
-void *g_matchResult5013TextDe = "ACQUIRED SHOTGUN STREETSWEEPER UPGRADE";
-void *g_matchResult5025TextDe = "ACQUIRED EMACIATOR";
-void *g_matchResult5030TextDe = "ACQUIRED EMACIATOR UPGRADE";
-void *g_matchResult5034TextDe = "ACQUIRED WARHAMMER ROCKET UPGRADE";
-void *g_resultUnavailableText = "MISSION FAILED";
-void *g_resultFirstHeadingText = "TEAM";
-void *g_resultModeHeadingText = "HIT%";
-void *g_resultTrialModeText = "TAGS";
-void *g_resultChallengeModeText = "FLAGS";
-void *g_pakProfileGameNameFixed = "RAGE WARS";
-void *g_pakCompanyCodeFixed = "51";
-void *g_pakLegacySnapshotGameNameFixed = "NRWE";
-void *g_pakDefaultNoteNameFixed = "OTHER GAME";
+void *g_toggleListClearLabel = GAME_TEXT("OFF");
+void *g_toggleListSetLabel = GAME_TEXT("ON");
+void *g_optionsFirstListPrimaryLabel = GAME_TEXT("RED");
+void *g_optionsFirstListSecondaryLabel = GAME_TEXT("GREEN");
+void *g_optionsPrimaryLocalizedLabels = GAME_TEXT("HORIZONTAL");
+void *g_optionsSecondaryLocalizedLabels = GAME_TEXT("VERTICAL");
+void *g_optionsResolutionFirstChoiceLabels = GAME_TEXT("LOREZ");
+void *g_optionsResolutionSecondChoiceLabels = GAME_TEXT("HIREZ");
+void *g_optionsResolutionThirdChoiceLabels = GAME_TEXT("LETTERBOX");
+void *g_matchOptionsCursorLabelThird = GAME_TEXT("NORMAL");
+void *g_playerSettingsPrimaryListLabels = GAME_TEXT("ARCADE");
+void *g_playerSettingsSecondaryListLabels = GAME_TEXT("WHEEL");
+void *g_playerSettingsFirstChoiceText = GAME_TEXT("TAP");
+void *g_playerSettingsSecondChoiceText = GAME_TEXT("MIXED");
+void *g_playerSettingsSlotNumberFormat = GAME_TEXT("CONTROLLER %d");
+void *g_matchResult5001TextDe = GAME_TEXT("ACQUIRED EAGLE TALISMAN. 1 UP!");
+void *g_matchResult5002PlayedTextDe = GAME_TEXT("ACQUIRED HALF EAGLE TALISMAN. ANoTHER GIVES 1 UP");
+void *g_matchResult5002UnplayedTextDe = GAME_TEXT("ACQUIRED THE OTHER EAGLE TALISMAN, GAINED 1 UP!");
+void *g_matchResult5016TextDe = GAME_TEXT("ACQUIRED BEAR TALISMAN. EXPLOSIVE AMMO UP 5");
+void *g_matchResult5024TextDe = GAME_TEXT("ACQUIRED COYOTE TALISMAN. BULLET AMMO UP 50");
+void *g_matchResult5023TextDe = GAME_TEXT("ACQUIRED COUGAR TALISMAN. ENERGY AMMO UP 50");
+void *g_matchResult5057TextDe = GAME_TEXT("ACQUIRED VIPER TALISMAN. HEAlTH MAX UP 5");
+void *g_matchResult5052TextDe = GAME_TEXT("ACQUIRED COOPERATIVE TALISMAN");
+void *g_matchResult5053TextDe = GAME_TEXT("ACQUIRED MINIGAME ICON");
+void *g_matchResult5031TextDe = GAME_TEXT("ACQUIRED ASSAULT RIFLE");
+void *g_matchResult5009TextDe = GAME_TEXT("ACQUIRED ASSAULT RIFLE RAPID FIRE UPGRADE");
+void *g_matchResult5004TextDe = GAME_TEXT("ACQUIRED TEK CROSS BOW SNIPER SCOPE");
+void *g_matchResult5015TextDe = GAME_TEXT("ACQUIRED GRENADE LAUNCHER");
+void *g_matchResult5021TextDe = GAME_TEXT("ACQUIRED GRENADE LAUNCHER UPGRADE");
+void *g_matchResult5007TextDe = GAME_TEXT("ACQUIRED PLASMA RIFLE");
+void *g_matchResult5029TextDe = GAME_TEXT("ACQUIRED PLASMA RIFLE SCOPE");
+void *g_matchResult5010TextDe = GAME_TEXT("ACQUIRED ACID SPIT ATTACK");
+void *g_matchResult5008TextDe = GAME_TEXT("ACQUIRED JUMP CLAW ATTACK");
+void *g_matchResult5026TextDe = GAME_TEXT("ACQUIRED RADIOACTIVE FLARE GUN");
+void *g_matchResult5028TextDe = GAME_TEXT("ACQUIRED RADIOACTIVE FLARE GUN UPGRADE");
+void *g_matchResult5037TextDe = GAME_TEXT("ACQUIRED SCORPION LAUNCHER");
+void *g_matchResult5020TextDe = GAME_TEXT("ACQUIRED SCORPION LAUNCHER MAGNET UPGRADE");
+void *g_matchResult5018TextDe = GAME_TEXT("ACQUIRED FREEZE GUN");
+void *g_matchResult5017TextDe = GAME_TEXT("ACQUIRED FREEZE GUN UPGRADE");
+void *g_matchResult5014TextDe = GAME_TEXT("ACQUIRED NAPALM GEL");
+void *g_matchResult5022TextDe = GAME_TEXT("ACQUIRED MAG 60 LASER SIGHT UPGRADE");
+void *g_matchResult5019TextDe = GAME_TEXT("ACQUIRED CHESTBURSTER");
+void *g_matchResult5005TextDe = GAME_TEXT("ACQUIRED INFLATOR");
+void *g_matchResult5012TextDe = GAME_TEXT("ACQUIRED INFLATOR UPGRADE");
+void *g_matchResult5033TextDe = GAME_TEXT("ACQUIRED BOOMERANG");
+void *g_matchResult5027TextDe = GAME_TEXT("ACQUIRED BOOMERANG UPGRADE");
+void *g_matchResult5011TextDe = GAME_TEXT("ACQUIRED MINIGUN");
+void *g_matchResult5006TextDe = GAME_TEXT("ACQUIRED MINIGUN PERSONAL SHIELD UPGRADE");
+void *g_matchResult5013TextDe = GAME_TEXT("ACQUIRED SHOTGUN STREETSWEEPER UPGRADE");
+void *g_matchResult5025TextDe = GAME_TEXT("ACQUIRED EMACIATOR");
+void *g_matchResult5030TextDe = GAME_TEXT("ACQUIRED EMACIATOR UPGRADE");
+void *g_matchResult5034TextDe = GAME_TEXT("ACQUIRED WARHAMMER ROCKET UPGRADE");
+void *g_resultUnavailableText = GAME_TEXT("MISSION FAILED");
+void *g_resultFirstHeadingText = GAME_TEXT("TEAM");
+void *g_resultModeHeadingText = GAME_TEXT("HIT%");
+void *g_resultTrialModeText = GAME_TEXT("TAGS");
+void *g_resultChallengeModeText = GAME_TEXT("FLAGS");
+void *g_pakProfileGameNameFixed = GAME_TEXT("RAGE WARS");
+void *g_pakCompanyCodeFixed = GAME_TEXT("51");
+void *g_pakLegacySnapshotGameNameFixed = GAME_TEXT("NRWE");
+void *g_pakDefaultNoteNameFixed = GAME_TEXT("OTHER GAME");
 float g_fadeWidgetInitialScale = 0.333333343f;
 float g_fadeWidgetInitialProgress = 0.0500000007f;
 char g_profileStatisticsNumberFormat[] = "%d";

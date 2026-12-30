@@ -5,4 +5,7 @@
 struct SharedPlayer;
 extern void Nav_InitRangedCombat(struct SharedPlayer *sharedPlayer);
 extern void Nav_InitVisiblePursuit(struct SharedPlayer *sharedPlayer);
+
+#include "COMMON/SHAREDPLAYER.H"
+void Nav_InitCloseCombat(SharedPlayer *actor);
 #endif

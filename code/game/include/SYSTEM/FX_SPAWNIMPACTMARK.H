@@ -29,4 +29,8 @@ extern void Fx_SpatterBlood(RibbonWorld *scene, CVector3 place, CVector3 way, bo
 extern void Fx_SpawnBlastSmoke(RibbonWorld *scene, CVector3 position, float scale);
 /** Drops every mark and plume, for a scene that was set up anew. */
 extern void Fx_ResetImpactEffects(void);
+
+void Fx_DetachEffectObject(ItemMenuRenderNode *state);
+void Fx_UpdateAttachedEffects(RibbonWorld *owner);
+void Fx_UpdateTimedCallbacks(void *owner);
 #endif

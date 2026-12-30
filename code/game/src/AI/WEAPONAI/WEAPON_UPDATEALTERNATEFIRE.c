@@ -2,6 +2,7 @@
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/WEAPON_RACK.H"
+#include "AI/WEAPONAI/WEAPON_UPDATEALTERNATEFIRE.H"
 extern int Weaponai_FindNextUsableWeapon(void *);
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "include_asm.h"
@@ -53,20 +54,20 @@ extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32
 static inline s32 can_fire(char *player) {
     s32 ammo;
 
-    if (((SharedPlayer *)(player))->jumpCooldown > 0.0f) {
+    if (((SharedPlayer *)(void *)(player))->jumpCooldown > 0.0f) {
         return 0;
     }
-    if (((SharedPlayer *)(player))->computerControlled != 0) {
+    if (((SharedPlayer *)(void *)(player))->computerControlled != 0) {
         return 1;
     }
     if (g_gameSettings.controllerMode != 1) {
         return 1;
     }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->playerIndex], ((SharedPlayer *)(player))->selectedWeapon);
+    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(void *)(player))->playerIndex], ((SharedPlayer *)(void *)(player))->selectedWeapon);
     if (ammo == 0) {
         G_SoundFlat(3405);
-        if (((void *)(((SharedPlayer *)(player))->view)) != 0) {
-            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
+        if (((void *)(((SharedPlayer *)(void *)(player))->view)) != 0) {
+            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(void *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))),
                           Player_GetPlayerIndex(&g_gameSession.menu[0], player), g_alternateFireMessageDuration);
         }
     }
@@ -79,15 +80,15 @@ s32 Weaponai_TryRequestFiringState(void *actor, void *attack) {
     AiController *control;
 
     player = ((char *)(((LevelActor *)(actor))->behavior.animation));
-    if (((SharedPlayer *)(player))->jumpCooldown > g_weaponTriggerCooldownLimit) {
+    if (((SharedPlayer *)(void *)(player))->jumpCooldown > g_weaponTriggerCooldownLimit) {
         return 0;
     }
-    if (((u32)((LevelActor *)(actor))->flags & 0x300000u) &&((SharedPlayer *)(player))->computerControlled != 0) {
-        control = (AiController *)(((SharedPlayer *)(player))->aiController);
+    if (((u32)((LevelActor *)(actor))->flags & 0x300000u) &&((SharedPlayer *)(void *)(player))->computerControlled != 0) {
+        control = (AiController *)(((SharedPlayer *)(void *)(player))->aiController);
         trigger = control->fireRequested;
         control->fireRequested = 0;
     } else {
-        trigger = (s32)((u32)((SharedPlayer *)(player))->inputFlags & 0x2000u);
+        trigger = (s32)((u32)((SharedPlayer *)(void *)(player))->inputFlags & 0x2000u);
     }
     if (trigger != 0 && Weaponai_CanStartFiring(actor, attack) != 0) {
         if (((struct Dest *)(attack))->fireMode == 2 && can_fire(player)) {

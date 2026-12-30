@@ -1,0 +1,7 @@
+#ifndef ENGINE_INSTANCE_STATINST_STATINST_ACQUIREGEOMETRY_H
+#define ENGINE_INSTANCE_STATINST_STATINST_ACQUIREGEOMETRY_H
+#include "TYPES.H"
+#include "COMMON/PROPGEOMETRY.H"
+
+void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index);
+#endif

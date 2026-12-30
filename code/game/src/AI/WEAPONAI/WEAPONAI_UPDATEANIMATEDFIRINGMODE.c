@@ -29,6 +29,7 @@
 #include "COMMON/FIXED_STEP.H"
 #include "PORT/IMAGE_PLAY.H"
 #include "WEAPONS/WEAPON_RACK.H"
+#include "AI/WEAPONAI/WEAPONAI_UPDATEANIMATEDFIRINGMODE.H"
 
 /* Advances a player's charging action: when the trigger is released (controller latch for a controlled
  * player, otherwise flag 0x2000 with no hold and a disallowed action) or the cooldown is past g_weaponChargeCooldownLimit, it

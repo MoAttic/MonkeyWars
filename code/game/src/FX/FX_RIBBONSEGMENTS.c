@@ -31,6 +31,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "COMMON/FIXED_STEP.H"
 #include "renderer/r_interp.h"
+#include "FX/FX_RIBBONSEGMENTS.H"
 
 /* The largest texel shift of an animation frame: the cartridge field holds four bits. */
 enum { FX_TEXEL_SHIFT_MAX = 15 };
@@ -355,7 +356,7 @@ void Fx_BuildRibbonSegmentMatrix(RibbonSegment *firstSegment, RibbonSegment *sec
         return;
     }
     Graphu64_SubtractVectors(&first, &firstSegment->position, &secondSegment->position);
-    Graphu64_NormalizeVec3(&first);
+    Graphu64_NormalizeVec3(&first.x);
     setup[0] = 0;
     setup[1] = 0;
     setup[2] = g_ribbonNodeTransformCutoffConstants[1];
@@ -367,9 +368,9 @@ void Fx_BuildRibbonSegmentMatrix(RibbonSegment *firstSegment, RibbonSegment *sec
     basis.z = neg_z;
     Graphu64_ScaleVector(&cross, &basis, basis.x * first.x + neg_y * first.y + neg_z * first.z);
     Graphu64_SubtractVectors(&cross, &first, &cross);
-    Graphu64_NormalizeVec3(&cross);
+    Graphu64_NormalizeVec3(&cross.x);
     Graphu64_CrossVectors(&result, &basis, &cross);
-    Graphu64_NormalizeVec3(&result);
+    Graphu64_NormalizeVec3(&result.x);
     Graphu64_ScaleVector(&result, &result, firstSegment->scale);
     Graphu64_ScaleVector(&cross, &cross, firstSegment->scaleB);
     Graphu64_ScaleVector(&basis, &basis, firstSegment->scaleC);
@@ -606,7 +607,7 @@ void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gamepla
     count = track->count;
     next = segment->prev;
     frame = Fx_SelectAnimationFrame(actor, (AnimationFrameDefinition *)track, &info.count);
-    Textload_BindEffectFrame(model, frame, 0xFFFF, 0xFFFF, 0);
+    Textload_BindEffectFrame(model, (unsigned int)frame, 0xFFFF, 0xFFFF, 0);
     R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)segment, R_INTERP_RIBBON, 1, (uint64_t)(uintptr_t)actor,
                                     (uintptr_t)&segment->matrices[g_lightingBufferIndex],
                                     &segment->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);

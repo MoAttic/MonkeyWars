@@ -4,6 +4,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/VECTOR4F.H"
 #include "PORT/FLYOVER.H"
+#include "AI/PLAYER/PLAYERAI_UPDATEWALKINGMOVEMENT.H"
 
 extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
 extern void Player_UpdateViewAngles(SharedPlayer *,LevelActor *,char *, f32);

@@ -107,6 +107,8 @@ static int row_press(int owner, const OptRow *row, const MwuiAction *action) {
     case OPT_ROW_ANTIALIAS:
     case OPT_ROW_AUDIO:
         return row_turn(owner, row, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
+    case OPT_ROW_LABEL:
+    case OPT_ROW_CREDIT:
     default:
         return MOTECH_OK;
     }
@@ -125,6 +127,7 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     case MWUI_ACT_ADJUST:
     case MWUI_ACT_ACTIVATE:
         break;
+    case MWUI_ACT_LEVEL:
     default:
         return MOTECH_ERR_INVALID;
     }

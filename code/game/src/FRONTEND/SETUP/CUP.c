@@ -5,6 +5,8 @@
 #include "COMMON/CONTROL.H"
 #include "COMMON/SELF.H"
 #include "TYPES.H"
+#include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
+#include "FRONTEND/SETUP/CUP.H"
 
 /** One arena of the catalogue: the screen key, an alternate key, a reserved word and the arena value. */
 struct ArenaCatalogueEntry {

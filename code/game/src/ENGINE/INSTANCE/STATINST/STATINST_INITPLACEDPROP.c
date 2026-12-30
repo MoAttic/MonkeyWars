@@ -5,6 +5,7 @@
 #include "TYPES.H"
 #include "COMMON.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "ENGINE/INSTANCE/STATINST/STATINST_INITPLACEDPROP.H"
 extern s32 g_gameFrameCounter;
 
 /* Initialises a placed prop from its record: resets its state and owner, loads its model and caches the squared model radius, builds its rotation from the record's packed quaternion, scale and position into a matrix copied into the object, sets its bounding box either as a fixed cube for flag 0x40 or from the record's six extents through Menu_ExpandFloatHighWord with a half-unit margin, copies the position, links its path segment and takes the next colour key and colour frame. The fixed cube is written through do-while(0) vector macros, which the stores' order needs, and 102.4 is the cartridge's rounded 0x42CCCCCC. */
@@ -52,14 +53,14 @@ void Statinst_InitPlacedProp(PlacedProp *prop, PlacedPropRecord *record, s32 own
     prop->animationTimer = 0;
     model = ((PropGeometry *)(prop->model));
 #line 55
-    model->radiusSquared = model->radius * model->radius;
+    model->radiusSquared = (u32)(model->radius * model->radius);
     prop->flags = record->flags;
     rotation[0] = record->rotation[0] * 0.007874016f;
     rotation[1] = record->rotation[1] * 0.007874016f;
     rotation[2] = record->rotation[2] * 0.007874016f;
     rotation[3] = record->rotation[3] * 0.007874016f;
     Graphu64_NormalizeQuaternion(rotation);
-    MatrixFromQuaternion(rotation, matrix);
+    MatrixFromQuaternion(rotation, (f32 *)(void *)matrix);
     ScaleMatrixLocal(matrix, record->scale.x, record->scale.y, record->scale.z);
     TranslateMatrix(matrix, record->position.x, record->position.y, record->position.z);
     SwapMatrixUpForward(matrix);

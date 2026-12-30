@@ -19,15 +19,15 @@
 
 extern void *g_sceneSpecialModelBd6Actor;
 void Scene_CollectSecondarySpecialActors(Shared_World *scene) {
- s32 count=0,i=9,offset=36;LevelActor *actor=((LevelActor *)(scene->actors));
+ s32 count=0,i=9;LevelActor *actor=((LevelActor *)(scene->actors));
 #line 25
  ((g_sceneSpecialModelBd6Actor) = (0));
- do {g_sceneSpecialActorTables.platformActors[i] = 0;i--;offset-=4;} while(i>=0);
+ do {g_sceneSpecialActorTables.platformActors[i] = 0;i--;} while(i>=0);
  i=0;
  if(scene->actorCount>0)do {
-  if((((ActorDefinitionModelRecord *)(actor->definition)))->kind==3) {if((((ActorDefinitionModelRecord *)(actor->definition)))->modelIndex==3030){if(scene->actorCount)((LevelActor *)ptr_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));else ((LevelActor *)ptr_set_ret(&g_sceneSpecialModelBd6Actor, (void *)(actor)));}}
+  if((((ActorDefinitionModelRecord *)(actor->definition)))->kind==3) {if((((ActorDefinitionModelRecord *)(actor->definition)))->modelIndex==3030){g_sceneSpecialModelBd6Actor = actor;}}
 #line 30
-  else if((((ActorDefinitionModelRecord *)(actor->definition)))->kind==10) {if(actor->type==1614)((LevelActor *)ptr_set_ret((void **)&g_sceneSpecialActorTables.platformActors[count++], (void *)(actor)));}
+  else if((((ActorDefinitionModelRecord *)(actor->definition)))->kind==10) {if(actor->type==1614)g_sceneSpecialActorTables.platformActors[count++] = actor;}
 #line 31
   if(count>=10)return;
   actor++;
@@ -49,7 +49,7 @@ static void remapImageTable(void *table, const u8 *remap) {
             continue;
         }
         const ImageSet *set = data;
-        struct IntPair *image = (struct IntPair *)((ImageSet *)data + 1);
+        struct IntPair *image = (struct IntPair *)(void *)((ImageSet *)data + 1);
         for (s32 row = 0; row < set->rows; row++) {
             for (s32 column = 0; column < set->columns; column++) {
                 const u32 bytes = ((u32)image->first * (u32)image->second) >> 1u;
@@ -58,7 +58,7 @@ static void remapImageTable(void *table, const u8 *remap) {
                     const u32 value = *pixel;
                     *pixel = (u8)(((u32)remap[value >> 4u] << 4u) | (u32)remap[value & 0xFu]);
                 }
-                image = (struct IntPair *)((u8 *)image + bytes) + 1;
+                image = (struct IntPair *)(void *)((u8 *)image + bytes) + 1;
             }
         }
     }
@@ -112,7 +112,7 @@ s32 Scene_TestSectorSectionTwoEntries(Shared_World *world)
 void *Scene_GetStridedActorRecord(struct Shared_World *object, int index) {
     char *base = ((char *)(object->actorRecords));
 #line 277
-    int stride = *(int *)base;
+    int stride = *(int *)(void *)base;
     return base + (index * stride + 8);
 }
 

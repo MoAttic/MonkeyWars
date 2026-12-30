@@ -10,6 +10,7 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "ENGINE/PARTICLE/PARTICLE_SPAWNCHILDEFFECT.H"
 
 extern void *Particle_GetEffectResource(void *particle);
 extern s32 Playerai_IsPlayerInactive(void *player);
@@ -35,9 +36,9 @@ void Particle_FinishActorEffects(void *actorStorage) {
         if (actor->inst.type == 1069) {
             state = (char *)Particle_GetEffectResource(actor);
 #line 35
-            if (((SharedPlayer *)(state))->weapon.behavior.alternate != 0 && Playerai_IsPlayerInactive(state) == 0) {
-                Player_GiveAmmoWithMessage(state, ((SharedPlayer *)(state))->weapon.behavior.triggered,
-                               ((SharedPlayer *)(state))->weapon.behavior.alternate);
+            if (((SharedPlayer *)(void *)(state))->weapon.behavior.alternate != 0 && Playerai_IsPlayerInactive(state) == 0) {
+                Player_GiveAmmoWithMessage(state, ((SharedPlayer *)(void *)(state))->weapon.behavior.triggered,
+                               ((SharedPlayer *)(void *)(state))->weapon.behavior.alternate);
             }
             goto reset_state;
         }
@@ -45,9 +46,9 @@ void Particle_FinishActorEffects(void *actorStorage) {
 reset_state:
         state = (char *)Particle_GetEffectResource(actor);
 #line 44
-        ((SharedPlayer *)(state))->weapon.behavior.alternate = 0;
+        ((SharedPlayer *)(void *)(state))->weapon.behavior.alternate = 0;
         if (Playerai_IsPlayerInactive(state) == 0) {
-            ((SharedPlayer *)(state))->weapon.behavior.fireEnabled = 1;
+            ((SharedPlayer *)(void *)(state))->weapon.behavior.fireEnabled = 1;
         }
     }
 
@@ -57,8 +58,8 @@ reset_state:
         resource = ((char *)(actor->owner));
 #line 54
         if (resource != 0 && *(u8 *)resource == 1 &&
-            (((LevelActor *)(resource))->flags & 0x300000) != 0) {
-            Player_SetPlayerState(((SharedPlayer *)(((LevelActor *)(resource))->behavior.animation)), resource, 2);
+            (((LevelActor *)(void *)(resource))->flags & 0x300000) != 0) {
+            Player_SetPlayerState(((SharedPlayer *)(((LevelActor *)(void *)(resource))->behavior.animation)), resource, 2);
 #line 57
         }
     }

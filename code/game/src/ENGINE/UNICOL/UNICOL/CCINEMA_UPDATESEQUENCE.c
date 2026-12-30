@@ -114,7 +114,7 @@ void CCinema_EnterSequenceScene(void) {
             Scene_LoadLevelResources(table, target, found != 0);
         }
     }
-    ((Shared_MenuContext *)(g_cinemaSequenceState))->noPendingTrackRequests = Track_HasNoTrackRequestItems();
+    ((Shared_MenuContext *)(g_cinemaSequenceState))->noPendingTrackRequests = (u32)Track_HasNoTrackRequestItems();
     ((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceAdvanceRequested = 1;
     ((Shared_MenuContext *)(g_cinemaSequenceState))->targetD8 = -1;
     ((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceStarted = 1;

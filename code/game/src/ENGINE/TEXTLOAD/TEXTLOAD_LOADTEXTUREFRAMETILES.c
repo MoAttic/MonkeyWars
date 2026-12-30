@@ -20,9 +20,9 @@ void *GetSizedPackSection(void *packAddress, s32 sectionIndex, s32 *sectionSizeO
  * @param size Receives the readable size in bytes.
  * @return Pointer to the section bytes.
  */
-static const uint8_t *section_bytes(void *pack, s32 index, size_t *size) {
+static uint8_t *section_bytes(void *pack, s32 index, size_t *size) {
     s32 bytes = 0;
-    const uint8_t *data = GetSizedPackSection(pack, index, &bytes);
+    uint8_t *data = GetSizedPackSection(pack, index, &bytes);
     const s32 count = *(const s32 *)pack;
     *size = (index + 1 >= count || bytes <= 0) ? TEXTLOAD_OPEN_SECTION_BYTES : (size_t)bytes;
     return data;
@@ -45,12 +45,12 @@ static FrameKeys frame_keys(void *pack, u32 frame, u32 palette) {
     const uint8_t *info = section_bytes(pack, 0, &info_size);
     if (info_size < 4)
         G_Fatal("Textload: texture info is %zu bytes", info_size);
-    void *frames = (void *)section_bytes(pack, 1, &frames_size);
+    void *frames = section_bytes(pack, 1, &frames_size);
     const uint8_t *frame_data = section_bytes(frames, (s32)frame, &frame_size);
     FrameKeys keys = {.frame = Texture_FrameKey(info, frame_data, frame_size)};
     if (Texture_FormatPaletted(info[0])) {
         size_t palettes_size = 0, palette_size = 0;
-        void *palettes = (void *)section_bytes(pack, 2, &palettes_size);
+        void *palettes = section_bytes(pack, 2, &palettes_size);
         const uint8_t *colours = section_bytes(palettes, (s32)palette, &palette_size);
         keys.palette = Texture_PaletteKey(colours, palette_size);
     }
@@ -78,7 +78,7 @@ bool Textload_FrameBlank(void *resource, unsigned int frame) {
         G_Fatal("Textload_FrameBlank: texture resource %p has no pack", resource);
     size_t info_size = 0, frames_size = 0, frame_size = 0;
     const uint8_t *info = section_bytes(pack, 0, &info_size);
-    void *frames = (void *)section_bytes(pack, 1, &frames_size);
+    void *frames = section_bytes(pack, 1, &frames_size);
     const uint8_t *texels = section_bytes(frames, (s32)frame, &frame_size);
     return Texture_FrameUniform(info, texels, frame_size) != 0;
 }

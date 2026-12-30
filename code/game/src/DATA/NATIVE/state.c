@@ -8,6 +8,7 @@
 #include "COMMON/CONTREADFORMAT.H"
 #include "COMMON/INTEGERSTATE530.H"
 #include "COMMON/CONTROLLER_STATUS.H"
+#include "COMMON/PROFILE_FIELDS.H"
 
 Shared_World g_world;
 char g_systemBootMarker;
@@ -28,7 +29,6 @@ void *g_cinemaSequenceState = &cinema;
 ScreenManager *g_screenManager;
 s32 g_selectedLevelId;
 
-#include "COMMON/PROFILE_FIELDS.H"
 #include <stddef.h>
 struct Profile g_localPlayerProfiles[IN_PLAYERS];
 

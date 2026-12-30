@@ -1,4 +1,5 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "qcommon/com_opaque.h"
 #include "SCENE/SCENE_STEP.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -16,6 +17,7 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "SYSTEM/EVENTS_DELIVERCONTACTEFFECT.H"
 #include "COMMON/WORLD.H"
+#include "ENGINE/PARTICLE/PARTICLE_UPDATESYSTEM.H"
 extern char g_actorParticleScene;
 
 /* Sets an actor's field 0x14C to 1 when something is near it: a world object from g_world_AchieveUpdateresultsscreen whose field 0x174 is positive within 256 units, a player from the g_transientPlayerList list other than the actor's owner whose field 0x5E4 is positive within 256 units, or another actor of type 0xC or 0x22 from the given list within 512 units (all compared as squared distances). */
@@ -67,7 +69,7 @@ void Particle_MarkCrowdedActor(s32 unused, Shared_Particle *actor, Shared_Partic
 #include "COMMON/SHAREDPLAYER.H"
 typedef struct CDLight_t CDLight_t;
 extern const f32 g_particleLightColorFadeScale,g_particleLightMovementDistanceSquared;
-extern void Particle_Update(void *, f32),Particle_FinishActorEffects(void *),Particle_UpdateMatrix(void *);
+extern void Particle_FinishActorEffects(void *),Particle_UpdateMatrix(void *);
 extern void Fx_DetachParticleSwooshes(void *,void *);
 extern void Particle_SpawnChildEffect(void *,s32,s32,s32);
 extern void Graphu64_SubtractVectors(CVector3 *,CVector3 *,CVector3 *);
@@ -81,7 +83,7 @@ static __inline__ void Particle_Free(EffectSystem *world, Shared_Particle *p) {
         Fx_DetachParticleSwooshes(&g_actorParticleScene, p);
     }
     if (p->handle != NULL) {
-        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct CDLight_t *)(p->handle));
+        Gdynlight_ReleaseLight((IntrusiveList *)&g_world.resources.dynamicLightPool, (struct CDLight_t *)(p->handle));
         p->handle = NULL;
     }
     if (p->ownerId != NULL) {
@@ -123,7 +125,7 @@ void Particle_UpdateSystem(EffectSystem *world) {
     for (idx = 0; idx < 3; idx++) {
         for (node = ((Shared_Particle *)((world->lists + idx)->head)); node != 0; node = ((struct Shared_Particle *)(node->next))) {
 #line 180
-            node->flags = (node->flags & 0xFFEFFFFF) | 0x02000000;
+            node->flags = (s32)(((unsigned int)node->flags & 0xFFEFFFFF) | 0x02000000);
             stepped[count++] = node;
         }
     }
@@ -148,9 +150,9 @@ void Particle_UpdateSystem(EffectSystem *world) {
                 light = ((CDLight_t *)(uintptr_t)(p->handle));
                 if (light) {
                     light->m_bEnabled = 1;
-                    light->x = p->inst.pos.x;
-                    light->y = p->inst.pos.y;
-                    light->z = p->inst.pos.z;
+                    light->x = (s16)p->inst.pos.x;
+                    light->y = (s16)p->inst.pos.y;
+                    light->z = (s16)p->inst.pos.z;
                     light->m_ColorFade = p->alpha * g_particleLightColorFadeScale;
                 }
                 p->time += frameStep;
@@ -171,10 +173,10 @@ void Particle_UpdateSystem(EffectSystem *world) {
             value = events->parameters[event];
             soundType = events->sounds[event];
             if (eventType != 0xFFFF) {
-                Events_DeliverContactEffect(p, p, eventType, -1, p->inst.pos, VALUE_BITS(ContactEffectStyle, value));
+                Events_DeliverContactEffect(p, p, (s32)eventType, -1, p->inst.pos, VALUE_BITS(ContactEffectStyle, value));
             }
             if (particleType != 0xFFFF) {
-                Particle_SpawnChildEffect(p, particleType, p->space, 1);
+                Particle_SpawnChildEffect(p, (s32)particleType, p->space, 1);
             }
             if (soundType != 0xFFFF) {
                 G_SoundAt(soundType, p->inst.pos, -1);
@@ -346,7 +348,7 @@ static void particle_step_begin(const Shared_Particle *particle, bool held) {
     f32 world[16];
     CVector3 place;
     float step[3] = {0.0f, 0.0f, 0.0f};
-    Graphu64_ConvertMatrixToFloat(world, &particle->mtx[g_lightingBufferIndex]);
+    Graphu64_ConvertMatrixToFloat(world, Com_Opaque(&particle->mtx[g_lightingBufferIndex]));
     Graphu64_GetMatrixTranslation((char *)world, &place);
     R_InterpGlobalRecordPlace(owner, (uint64_t)particle->inst.type, (const float[3]){place.x, place.y, place.z});
     if (!held) (void)R_InterpGlobalStep(owner, step);
@@ -447,7 +449,7 @@ void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, Part
                     skipAttached = ((EffectEntry *)(node->desc))->flags & 0x10000;
                 }
                 if (!skipAttached) {
-                    Fx_AddParticleRibbonSamples((struct RibbonWorld *)&g_actorParticleScene, node, &node->mtx[g_lightingBufferIndex]);
+                    Fx_AddParticleRibbonSamples((struct RibbonWorld *)(void *)&g_actorParticleScene, node, &node->mtx[g_lightingBufferIndex]);
                 }
             } while (0);
         }
@@ -500,7 +502,7 @@ void Particle_ReleaseOwnerEmitters(EffectSystem *world, void *owner)
       }
       if (sound != 0xFFFF)
       {
-        G_SoundAt((s16) sound, actor->inst.pos, -1);
+        G_SoundAt((uint32_t)(s16) sound, actor->inst.pos, -1);
       }
       actor->flags |= 0x100;
       if (actor->flags & 0x100)
@@ -515,7 +517,7 @@ void Particle_ReleaseOwnerEmitters(EffectSystem *world, void *owner)
         }
         if (actor->handle != NULL)
         {
-          Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct CDLight_t *)(actor->handle));
+          Gdynlight_ReleaseLight((IntrusiveList *)&g_world.resources.dynamicLightPool, (struct CDLight_t *)(actor->handle));
           actor->handle = NULL;
         }
         if (actor->ownerId != NULL)
@@ -568,7 +570,7 @@ void Particle_RetireOwnedActors(EffectSystem *world, void *owner) {
             if (animation != 0xFFFF)
                 Particle_SpawnChildEffect(actor, animation, actor->space, 1);
             if (sound != 0xFFFF)
-                G_SoundAt((s16)sound, actor->inst.pos, -1);
+                G_SoundAt((uint32_t)(s16)sound, actor->inst.pos, -1);
             if (actor->flags & 0x100) {
                 if (!(actor->flags & 0x800)) {
                     Particle_FinishActorEffects(actor);
@@ -577,7 +579,7 @@ void Particle_RetireOwnedActors(EffectSystem *world, void *owner) {
                         Fx_DetachParticleSwooshes(&g_actorParticleScene, actor);
                     }
                     if (actor->handle != NULL) {
-                        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct CDLight_t *)(actor->handle));
+                        Gdynlight_ReleaseLight((IntrusiveList *)&g_world.resources.dynamicLightPool, (struct CDLight_t *)(actor->handle));
                         actor->handle = NULL;
                     }
                     if (actor->ownerId != NULL) --*(actor->ownerId);

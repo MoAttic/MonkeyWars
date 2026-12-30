@@ -1,0 +1,6 @@
+#ifndef MULTI_VARIABLE_MULTI_ADJUSTTYPEDMENUVARIABLE_H
+#define MULTI_VARIABLE_MULTI_ADJUSTTYPEDMENUVARIABLE_H
+#include "MENU/MENU_BUILD_STATE.H"
+
+char *Menu_GetDynamicItemText(MenuBuildEntry *widget);
+#endif

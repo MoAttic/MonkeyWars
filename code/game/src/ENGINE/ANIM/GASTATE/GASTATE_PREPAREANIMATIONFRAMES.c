@@ -7,10 +7,12 @@
 #include "SCENE/CACHE_ALLOCATEMEMORY.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/ANIMATION_TRACK.H"
+#include "ENGINE/ANIM/GASTATE/GASTATE_PREPAREANIMATIONFRAMES.H"
 
 typedef StridedTable ObjRecV1;
 
 #include "PORT/ANIM_CLIP.H"
+#include "qcommon/com_opaque.h"
 
 /* The native animation clip of the handle (code/assets/anim_clip.h) is decoded once, when the resource is first posed, and
  * the pose reads it through the pointer AnimInfo keeps in its first word. The other three pointer words are zero and
@@ -35,7 +37,7 @@ void Gastate_PrepareAnimationFrames(struct Anim *state, AnimInfo *frames) {
     if (clip == 0) {
         return;
     }
-    ((frames->boneIndexPairs) = (void *)(clip));
+    ((frames->boneIndexPairs) = Com_Opaque(clip));
 
     ((frames->initialOrientations) = (void *)(0));
     ((frames->translationFrames) = (void *)(0));

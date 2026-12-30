@@ -15,6 +15,7 @@
 #include "TYPES.H"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
+#include "ENGINE/CACHE/CACHE/CACHE_ACQUIRELOADREQUESTWITHEVICTION.H"
 
 
 
@@ -51,6 +52,7 @@ static void clear_slot_flag(s32 slot) {
 
 void Cache_ClearResourceSlotProtection(s32 unusedCache, s32 resourceSlot)
 {
+    (void)unusedCache;
   if (resourceSlot != 0 && resourceSlot != 1)
   {
     return;
@@ -60,6 +62,7 @@ void Cache_ClearResourceSlotProtection(s32 unusedCache, s32 resourceSlot)
 }
 
 void Cache_TouchResource(void *unused0, void *resource) {
+    (void)unused0;
     CMemEntry *animationResource = resource;
     animationResource->lastUsed = g_resourceActivityState.count;
     List_MoveIntrusiveToHead(&g_resourceRecencyList, resource);
@@ -67,6 +70,7 @@ void Cache_TouchResource(void *unused0, void *resource) {
 }
 
 void Cache_DetachResourceRequest(void *unused0, void *resourceCacheEntry) {
+    (void)unused0;
     void *ownerRequest;
     void *requestToRecycle;
 
@@ -94,12 +98,14 @@ void *Cache_AcquireLoadRequest(void) {
 }
 
 void Cache_RecycleLoadRequest(s32 unused0, void *request) {
+    (void)unused0;
     List_RemoveIntrusive(&g_resourcePendingRequests, request);
     ((RequestCacheRunResourceCompletionWorker *)request)->flags = 0;
     List_PrependIntrusive(&g_resourceAvailableRequests, request);
 }
 
 void *Cache_AcquireLoadRequestWithEviction(s32 unused,s32 flags) {
+    (void)unused;
  ResourceLoadRequest *node=take(1);
  if (!node) {
   s32 active=1;
@@ -115,6 +121,7 @@ void *Cache_AcquireLoadRequestWithEviction(s32 unused,s32 flags) {
  * @param request Frame slot number to release.
  */
 void Cache_AcknowledgeResourceSlotRelease(s32 unused, s32 request) {
+    (void)unused;
     if (request != 0 && request != 1) {
         return;
     }
@@ -125,6 +132,7 @@ void Cache_AcknowledgeResourceSlotRelease(s32 unused, s32 request) {
 
 CacheEvictionNode *Cache_FindEvictableResource(s32 unused, EntryList *list, CacheEvictionNode **recent)
 {
+    (void)unused;
     CacheEvictionNode *e = ((CacheEvictionNode *)(list->first));
 #line 154
 

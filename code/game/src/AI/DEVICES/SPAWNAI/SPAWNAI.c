@@ -44,6 +44,7 @@
 #include "COMMON/TRIPLE_VECTOR.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 #include "PORT/PICKUP_LOOK.H"
+#include "AI/DEVICES/SPAWNAI/SPAWNAI.H"
 
 
 static inline SpawnChoice *spawnTable0(void) {
@@ -263,13 +264,13 @@ void SpawnAI_DispatchSpawnChoice(LevelActor *object, Dest *owner) {
         }
         Lists_ClearWeightedTable(&picker);
         if (first != -1) {
-            Lists_AppendWeightedEntry(&picker, first, 100);
+            Lists_AppendWeightedEntry(&picker, (s16)first, 100);
         }
         if (second != -1) {
-            Lists_AppendWeightedEntry(&picker, second, 100);
+            Lists_AppendWeightedEntry(&picker, (s16)second, 100);
         }
         if (third != -1) {
-            Lists_AppendWeightedEntry(&picker, third, 100);
+            Lists_AppendWeightedEntry(&picker, (s16)third, 100);
         }
         if (!picker.count) {
             return;

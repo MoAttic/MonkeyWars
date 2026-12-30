@@ -4,6 +4,7 @@
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "RENDER/EFFECT_POOL_OPERATIONS.H"
 #include "COMMON/TRIPLE.H"
+#include "OVLGAME/EFFECT/EFFECT.H"
 
 extern void Playerai_InitializeCompactAnimationState(void *definition);
 /* Initialises the pool of 32 effect slots in a world record: threads them into a free list (slot 0 has no
@@ -12,7 +13,7 @@ extern void Playerai_InitializeCompactAnimationState(void *definition);
 void Effect_InitEffectPool(EffectSlotPool *world) {
     s32 i;
 
-    ((world->free) = (world->slots));
+    ((world->free) = (SceneEffect *)(world->slots));
 #line 16
     ((world->tail) = (void *)(0));
 #line 17

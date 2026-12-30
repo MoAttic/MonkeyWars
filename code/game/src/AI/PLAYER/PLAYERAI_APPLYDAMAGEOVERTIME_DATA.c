@@ -11,6 +11,7 @@
 #include "COMMON/VIEWFLAGS.H"
 #include "TYPES.H"
 #include "WEAPONS/WEAPON_RACK.H"
+#include "AI/PLAYER/PLAYERAI_APPLYDAMAGEOVERTIME_DATA.H"
 
 /* Drains a player's ammunition over time: unless Cinema_IsSequenceActive reports a pause, Playerai_IsRoundEndState blocks
    the player, g_worldFrozenFlag is set, bit 1 of g_gameSettings is set or the player's state is below 2, it

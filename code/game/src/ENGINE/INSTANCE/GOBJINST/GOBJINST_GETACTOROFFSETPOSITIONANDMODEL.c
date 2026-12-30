@@ -18,6 +18,7 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "renderer/r_interp.h"
+#include "ENGINE/INSTANCE/GOBJINST/GOBJINST_GETACTOROFFSETPOSITIONANDMODEL.H"
 
 /* GOBJINST_12.CPP */
 /* Moves an actor toward a point given relative to it: the offset is turned by the actor's facing and added to its position (or, for a mirrored actor with a parent, negated in x and z and transformed by the parent's matrix at 0x160), then passed to InstHdr_CopyActorPositionAndModel with both final flags set. */
@@ -35,22 +36,22 @@ void Gobjinst_GetActorOffsetPositionAndModel(char *actor, CVector3 offset, void 
     CVector3 turned;
     CVector3 target;
 
-    if (((LevelActor *)(actor))->flags & 0x300000) {
+    if (((LevelActor *)(void *)(actor))->flags & 0x300000) {
         char *parent;
 
         offset.x = -offset.x;
         offset.z = -offset.z;
-        parent = ((char *)(((SharedPlayer *)(((LevelActor *) actor)->behavior.animation))->view));
+        parent = ((char *)(((SharedPlayer *)(((LevelActor *) (void *)actor)->behavior.animation))->view));
 #line 73
         if (parent != 0) {
-            Graphu64_TransformPoint((char *)&((GameplayCamera *)parent)->viewOrient, &offset, &target);
+            Graphu64_TransformPoint((char *)&((GameplayCamera *)(void *)parent)->viewOrient, &offset, &target);
         } else {
             Gobjinst_TransformVectorByActorAim(&turned, actor, offset);
-            Graphu64_AddVec3(&target, &((LevelActor *)(actor))->position0, &turned);
+            Graphu64_AddVec3(&target, &((LevelActor *)(void *)(actor))->position0, &turned);
         }
     } else {
         Gobjinst_TransformVectorByActorAim(&turned, actor, offset);
-        Graphu64_AddVec3(&target, &((LevelActor *)(actor))->position0, &turned);
+        Graphu64_AddVec3(&target, &((LevelActor *)(void *)(actor))->position0, &turned);
     }
     InstHdr_CopyActorPositionAndModel(actor, target, positionOut, modelOut, 1, 1);
 }
@@ -72,7 +73,7 @@ CVector3 *Gobjinst_TransformVectorByActorAim(CVector3 *outVector, void *actor, C
     CVector3 transformedVector;
 
     aimOrientation = Gobjinst_BuildActorAimQuaternion(actor);
-    MatrixFromQuaternion(&aimOrientation, aimMatrix);
+    MatrixFromQuaternion(&aimOrientation.x, (f32 *)aimMatrix);
     Graphu64_TransformPoint(aimMatrix, &localVector, &transformedVector);
     *outVector = transformedVector;
     return outVector;

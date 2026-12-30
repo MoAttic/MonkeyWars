@@ -27,6 +27,7 @@ static bool owner_filter(uint32_t mode, uint32_t part, void *context) {
 /* Draws every part of a model resource with the one untextured material g_geometryOverrideMaterial and the fill set to the
  * fade, skipping parts whose mode bits are all set unless the owner's flag 0x400 is set. */
 void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 variation) {
+    (void)textures;
     const MeshMaterial *shared = &g_geometryOverrideMaterial;
     GeometrySurface surface = {.flags = (uint32_t)shared->flags};
     GeometryTint tint;

@@ -237,7 +237,7 @@ static void next_spot(int32_t after) {
     const int32_t turns = (int32_t)g_navigationGraph.m_nNavNodes * TURNS;
     for (int32_t place = after + 1; place < turns; ++place) {
         const NavigationPoint *const point = navigationRecord(g_navigationGraph.points, place / TURNS);
-        const float angle = FULL_TURN * (float)(place % TURNS) / TURNS;
+        const float angle = FULL_TURN * (float)(place % TURNS) / (f32)TURNS;
         Spot spot = {.middle = {point->position.x / UNITS, point->position.y / UNITS, point->position.z / UNITS},
                      .along = {cosf(angle), 0.0f, sinf(angle)},
                      .back = {-sinf(angle), 0.0f, cosf(angle)}};

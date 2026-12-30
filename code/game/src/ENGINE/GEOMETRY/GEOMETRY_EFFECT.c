@@ -17,6 +17,7 @@
 #include "motech/status.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_model.h"
+#include "qcommon/com_opaque.h"
 
 /** Unpacks one packed matrix record into 16 floats. Defined by the matrix code of the game. */
 extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
@@ -153,7 +154,7 @@ void Effect_SetOwner(uint64_t owner) {
  * @param matrix One packed matrix record, 64 bytes.
  */
 void Effect_SetModelview(const void *matrix) {
-    Graphu64_UnpackFixedMatrix(s_effect.matrix, (void *)matrix);
+    Graphu64_UnpackFixedMatrix(s_effect.matrix, Com_Opaque(matrix));
 }
 
 /**
@@ -337,8 +338,8 @@ int Effect_DrawRibbon(const void *first, const void *second, const void *matrix_
     if (first == NULL || second == NULL || matrix_first == NULL || matrix_second == NULL || count < 2)
         return MOTECH_ERR_INVALID;
     float m0[16], m1[16];
-    Graphu64_UnpackFixedMatrix(m0, (void *)matrix_first);
-    Graphu64_UnpackFixedMatrix(m1, (void *)matrix_second);
+    Graphu64_UnpackFixedMatrix(m0, Com_Opaque(matrix_first));
+    Graphu64_UnpackFixedMatrix(m1, Com_Opaque(matrix_second));
     const uint32_t points = closed ? count + 1u : count;
     reserve(&s_strip, &s_strip_capacity, (size_t)points * 2u);
     for (uint32_t i = 0; i < points; ++i) {

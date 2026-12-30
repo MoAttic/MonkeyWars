@@ -89,7 +89,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     startTime = start;
     ((g_currentTaskFrame) = (((Frame *)(g_gameSession.ring.current))));
 #line 65
-    ((Frame *)(g_currentTaskFrame))->resourceSlot = g_lightingBufferIndex;
+    ((Frame *)(g_currentTaskFrame))->resourceSlot = (u32)g_lightingBufferIndex;
     Cache_SelectResourceSlot(0, g_lightingBufferIndex);
     TextLoad_ResetTextureCache();
     Geometry_InitializeModelRenderState();
@@ -181,7 +181,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
                     world->timer = fade - g_sessionFrameFadeHoldStep * Game_StepScale(g_frameElapsedTime);
                 }
                 if (world->timer < g_sessionFrameFadeTransitionThreshold) {
-                    previousMode = world->mode;
+                    previousMode = (u32)world->mode;
                     world->mode = 20;
                     world->timer = 0;
                     world->phase = 1;

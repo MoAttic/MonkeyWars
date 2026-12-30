@@ -22,56 +22,57 @@ extern f32 Graphu64_GetHorizontalAngle(CVector3 *direction);
 extern void Playerai_UpdateMountedMovement(void *, void *, f32);
 
 
-void Playerai_UpdateSequence50Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
+void Playerai_UpdateSequence50Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { (void)unusedBodyActor; Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
 
 void Playerai_StartSequence50(struct SharedPlayer *player, struct LevelActor *sequenceActor) { Playerai_TryStartPlayerSequence(player, sequenceActor, 50); }
 
-void Playerai_UpdateSequence30Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
+void Playerai_UpdateSequence30Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { (void)unusedBodyActor; Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
 
 void Playerai_StartSequence30(struct SharedPlayer *player, struct LevelActor *sequenceActor) { Playerai_TryStartPlayerSequence(player, sequenceActor, 30); }
 
-void Playerai_UpdateSequence40Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
+void Playerai_UpdateSequence40Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { (void)unusedBodyActor; Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
 
 void Playerai_StartSequence40(struct SharedPlayer *player, struct LevelActor *sequenceActor) { Playerai_TryStartPlayerSequence(player, sequenceActor, 40); }
 
-void Playerai_UpdateSequence11Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
+void Playerai_UpdateSequence11Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { (void)unusedBodyActor; Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
 
 void Playerai_StartSequence11(struct SharedPlayer *player, struct LevelActor *sequenceActor) { Playerai_TryStartPlayerSequence(player, sequenceActor, 11); }
 
-void Playerai_UpdateSequence12Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
+void Playerai_UpdateSequence12Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { (void)unusedBodyActor; Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
 
 void Playerai_StartSequence12(struct SharedPlayer *player, struct LevelActor *sequenceActor) { Playerai_TryStartPlayerSequence(player, sequenceActor, 12); }
 
-void Playerai_UpdateSequence13Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
+void Playerai_UpdateSequence13Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { (void)unusedBodyActor; Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
 
 void Playerai_StartSequence13(struct SharedPlayer *player, struct LevelActor *sequenceActor) { Playerai_TryStartPlayerSequence(player, sequenceActor, 13); }
 
-void Playerai_UpdateSequence14Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
+void Playerai_UpdateSequence14Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { (void)unusedBodyActor; Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
 
 void Playerai_StartSequence14(struct SharedPlayer *player, struct LevelActor *sequenceActor) { Playerai_TryStartPlayerSequence(player, sequenceActor, 14); }
 
-void Playerai_UpdateSequence15Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
+void Playerai_UpdateSequence15Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { (void)unusedBodyActor; Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
 
 void Playerai_StartSequence15(struct SharedPlayer *player, struct LevelActor *sequenceActor) { Playerai_TryStartPlayerSequence(player, sequenceActor, 15); }
 
-void Playerai_UpdateSequence20Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
+void Playerai_UpdateSequence20Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { (void)unusedBodyActor; Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
 
 void Playerai_StartSequence20(struct SharedPlayer *player, struct LevelActor *sequenceActor) { Playerai_TryStartPlayerSequence(player, sequenceActor, 20); }
 
-void Playerai_UpdateSequence70Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
+void Playerai_UpdateSequence70Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { (void)unusedBodyActor; Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
 
 void Playerai_StartSequence70(struct SharedPlayer *player, struct LevelActor *sequenceActor) { Playerai_TryStartPlayerSequence(player, sequenceActor, 70); }
 
-void Playerai_UpdateSequence60Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
+void Playerai_UpdateSequence60Wait(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { (void)unusedBodyActor; Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
 
 void Playerai_StartPlayerSequence60(struct SharedPlayer *player, struct LevelActor *sequenceActor) { Playerai_TryStartPlayerSequence(player, sequenceActor, 60); }
 
-void Playerai_UpdateSequence60RunEndPose(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
+void Playerai_UpdateSequence60RunEndPose(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) { (void)unusedBodyActor; Playerai_UpdateSequenceWait(sequencePlayer, frameStep); }
 
 void Playerai_StartPlayerSequence71(struct SharedPlayer *player, struct LevelActor *sequenceActor) { Playerai_TryStartPlayerSequence(player, sequenceActor, 71); }
 
 /** Thin wrapper around Playerai_UpdateSequenceWait. */
 void Playerai_UpdateSequence71RunEndPose(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) {
+    (void)unusedBodyActor;
     Playerai_UpdateSequenceWait(sequencePlayer, frameStep);
 }
 
@@ -82,6 +83,7 @@ void Playerai_StartPlayerSequence72(struct SharedPlayer *player, struct LevelAct
 
 /** Thin wrapper around Playerai_UpdateSequenceWait. */
 void Playerai_UpdateSequence72RunEndPose(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) {
+    (void)unusedBodyActor;
     Playerai_UpdateSequenceWait(sequencePlayer, frameStep);
 }
 
@@ -92,6 +94,7 @@ void Playerai_StartPlayerSequence73(struct SharedPlayer *player, struct LevelAct
 
 /** Thin wrapper around Playerai_UpdateSequenceWait. */
 void Playerai_UpdateSequence73RunEndPose(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) {
+    (void)unusedBodyActor;
     Playerai_UpdateSequenceWait(sequencePlayer, frameStep);
 }
 
@@ -102,6 +105,7 @@ void Playerai_StartPlayerSequence74(struct SharedPlayer *player, struct LevelAct
 
 /** Thin wrapper around Playerai_UpdateSequenceWait. */
 void Playerai_UpdateSequence74RunEndPose(struct SharedPlayer *sequencePlayer, struct LevelActor *unusedBodyActor, f32 frameStep) {
+    (void)unusedBodyActor;
     Playerai_UpdateSequenceWait(sequencePlayer, frameStep);
 }
 
@@ -113,24 +117,25 @@ void Playerai_InitializeActorModelEffect(struct SharedPlayer *effectPlayerState,
     CVector3 effectDisplacement;
 
     actorModelEntry = InstHdr_FindActorModelEntry(sourceActor);
-    ((((SharedPlayer *)o)->effectModel) = (((void *)(actorModelEntry))));
+    ((((SharedPlayer *)(void *)o)->effectModel) = (((void *)(actorModelEntry))));
 #line 119
     if (actorModelEntry != 0) {
-        ((SharedPlayer *)o)->modelState = 0.0f;
-        ((SharedPlayer *)o)->effectPosition.x = ((LevelActor *)a1)->position0.x;
-        ((SharedPlayer *)o)->effectPosition.y = ((LevelActor *)a1)->position0.y;
-        ((SharedPlayer *)o)->effectPosition.z = ((LevelActor *)a1)->position0.z;
+        ((SharedPlayer *)(void *)o)->modelState = 0.0f;
+        ((SharedPlayer *)(void *)o)->effectPosition.x = ((LevelActor *)(void *)a1)->position0.x;
+        ((SharedPlayer *)(void *)o)->effectPosition.y = ((LevelActor *)(void *)a1)->position0.y;
+        ((SharedPlayer *)(void *)o)->effectPosition.z = ((LevelActor *)(void *)a1)->position0.z;
         modelEffectOffset.x = (((ModelBlend *)(actorModelEntry)))->effectOffset.x;
         modelEffectOffset.y = (((ModelBlend *)(actorModelEntry)))->effectOffset.y;
         modelEffectOffset.z = (((ModelBlend *)(actorModelEntry)))->effectOffset.z;
 #line 127
-        Graphu64_SubtractVectors(&effectDisplacement, &modelEffectOffset, &((SharedPlayer *)o)->effectPosition);
+        Graphu64_SubtractVectors(&effectDisplacement, &modelEffectOffset, &((SharedPlayer *)(void *)o)->effectPosition);
         effectDisplacement.y = 0.0f;
-        ((SharedPlayer *)o)->modelDistance = Graphu64_GetHorizontalAngle(&effectDisplacement);
+        ((SharedPlayer *)(void *)o)->modelDistance = Graphu64_GetHorizontalAngle(&effectDisplacement);
     }
 }
 
 void Playerai_ClearPlayerWeaponLock(struct SharedPlayer *lockedPlayerState, struct LevelActor *unusedBodyActor) {
+    (void)unusedBodyActor;
     SharedPlayer *player = lockedPlayerState;
     player->locked = 0;
 }
@@ -146,6 +151,7 @@ void Playerai_EnterMovingSequenceState(struct SharedPlayer *player, struct Level
 }
 
 void Playerai_ResetPlayerWeaponLock(struct SharedPlayer *lockedPlayerState, struct LevelActor *unusedBodyActor) {
+    (void)unusedBodyActor;
     SharedPlayer *player = lockedPlayerState;
     player->locked = 0;
 }

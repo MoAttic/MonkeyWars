@@ -31,6 +31,7 @@ extern Shared_ParticleLighting g_playerModelLighting[];
 #include "renderer/r_model.h"
 #include "sys/sys_crash.h"
 #include "sys/sys_jobs.h"
+#include "qcommon/com_opaque.h"
 
 /** Unpacks one packed matrix record into 16 floats. Defined by the matrix code of the game. */
 extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
@@ -621,7 +622,7 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
         R_InterpGlobalCutOwner(state.owner);
     for (uint32_t i = 0; i < wanted; ++i) {
         const uint8_t *record = (const uint8_t *)draw->matrix + (size_t)i * GEOMETRY_MATRIX_RECORD_BYTES;
-        Graphu64_UnpackFixedMatrix(bones[i], (void *)record);
+        Graphu64_UnpackFixedMatrix(bones[i], Com_Opaque(record));
         bones[i][13] += s_lift;
         if (state.owner == 0)
             continue;
@@ -658,7 +659,7 @@ void Geometry_ModelBlockWrite(void *pack, uint32_t key) {
 
 void Geometry_LevelWallsAdd(uint32_t key, const void *matrix, uint32_t bake) {
     float world[16];
-    Graphu64_UnpackFixedMatrix(world, (void *)matrix);
+    Graphu64_UnpackFixedMatrix(world, Com_Opaque(matrix));
     const int status = R_ModelWallsAdd(loaded_entry(key)->handle, world, bake);
     if (status != MOTECH_OK)
         G_Fatal("Geometry: the walls of model key %u were refused, status %d", key, status);

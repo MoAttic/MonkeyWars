@@ -25,4 +25,10 @@ extern s32 Scene_CompareDistanceAscending(WorldSortEntry *, WorldSortEntry *);
 extern s32 Scene_CompareDistanceDescending(void *, void *);
 extern void Scene_CollectTypeFourteenActors(Shared_World *world);
 extern void Scene_FindTrackedActors(Shared_World *world);
+
+#include "TYPES.H"
+void Scene_CopyLevelName(Shared_World *world, s32 type, void *levelName, s32 maximumBytes);
+s32 Scene_FindNearestRouteFrame(void *worldPointer, s32 routeIndex, void *queryPosition);
+void *Scene_GetBlLevelData(Shared_World *world, s32 record);
+void *Scene_GetPlatformRoutePoint(void *a, s32 b, s32 c);
 #endif

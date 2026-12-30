@@ -25,6 +25,7 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/MATH_HELPERS.H"
 #include "particle/CAMERA_SCALE.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
 extern void Particle_UpdateMatrix(void *);
 
 extern void Particle_FinishActorEffects(void *actor);
@@ -91,7 +92,7 @@ static void release_owner_effects(struct EffectSystem *effectSystem, s32 list, c
         if (referenceCount != 0) {
             *referenceCount -= 1;
         }
-        effect->flags = effect->flags & 0xFDFFFEFF;
+        effect->flags = (s32)((unsigned int)effect->flags & 0xFDFFFEFF);
         List_RemoveIntrusive(((void *)(effect->list)), effect);
         effect->list = NULL;
         List_PrependIntrusive(&effectSystem->free, effect);
@@ -169,7 +170,6 @@ void Particle_InitializeAttachmentsAndSound(Shared_Particle *actor, EffectEntry 
     s32 soundId;
     s8 lightType;
     s8 resourceId;
-    u16 unusedValue;
     Particle_Attach((Shared_Particle *)actor, 0, 0);
     resourceId = parameters->ribbonId;
     if (resourceId != -1) {
@@ -182,7 +182,7 @@ void Particle_InitializeAttachmentsAndSound(Shared_Particle *actor, EffectEntry 
         case 34: case 95: case 96:
             Particle_PlayAttachedSound(actor,soundId); break;
         default:
-            G_SoundAt(soundId, actor->inst.pos, -1); break;
+            G_SoundAt((uint32_t)soundId, actor->inst.pos, -1); break;
         }
     }
 }
@@ -196,7 +196,7 @@ void Particle_ReleaseAttachments(void *particle) {
     }
     attachmentLightHandle = ((Shared_Particle *)particle)->handle;
     if (attachmentLightHandle != 0) {
-        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct CDLight_t *)attachmentLightHandle);
+        Gdynlight_ReleaseLight((IntrusiveList *)&g_world.resources.dynamicLightPool, (struct CDLight_t *)attachmentLightHandle);
         ((Shared_Particle *)particle)->handle = NULL;
     }
 }
@@ -204,7 +204,6 @@ void Particle_ReleaseAttachments(void *particle) {
 void Particle_ApplyDirectionalAcceleration(Shared_Particle *particle) {
  CVector3 delta, direction;
  CVector3 *velocity, *dir;
- int condition;
  f32 accel, length, limit;
  struct ParamsParticleApplyDirectionalAcceleration *params = Effect_PackRef(g_world.batchSlotPool.resource, particle->desc->physicsRef);
  accel=RW_BITS_TO_FLOAT(params->accel);
@@ -261,7 +260,7 @@ static void run_particle_events(Shared_Particle *particle, s32 slot, intptr_t so
         Particle_SpawnChildEffect(particle, model, particle->space, 1);
     }
     if (soundId != 0xFFFF) {
-        G_SoundAt((s16)soundId, particle->inst.pos, soundOwner);
+        G_SoundAt((uint32_t)(s16)soundId, particle->inst.pos, soundOwner);
     }
 }
 

@@ -15,6 +15,7 @@
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "PORT/GAME_FAIL.H"
+#include "OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMETRY.H"
 struct CacheResourceBlockView;
 extern struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 cache, void *handle, s32 total);
 extern void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **handle, struct CacheResourceBlockView *replacement);
@@ -61,7 +62,7 @@ static void checkMesh(const void *mesh, s32 size) {
         if (words[1 + i] > end || end > (u32)size || end - words[1 + i] < 8U) {
             G_Fatal("collision section %d does not fit the mesh of %d bytes", i, size);
         }
-        dimensions = (const s32 *)((const u8 *)mesh + words[1 + i]);
+        dimensions = (const s32 *)(const void *)((const u8 *)mesh + words[1 + i]);
         if (dimensions[0] < 0 || dimensions[1] < 0 ||
             (s64)dimensions[0] * dimensions[1] > (s64)(end - words[1 + i] - 8U)) {
             G_Fatal("collision section %d is shorter than its records", i);
@@ -116,7 +117,7 @@ void Scene_BuildCollisionGeometry(uintptr_t argument, struct ResourceLoadRequest
         flist = (void*)GetPackSection(node, 2);
         ntris = flist->count;
         chunk = ((void *)(GetSizedPackSection(node, 3, &size3)));
-        tableSize = (s32)(ntris * sizeof(*tris) + 8);
+        tableSize = (s32)((size_t)ntris * sizeof(*tris) + 8);
         /* The sections fit the mesh, but the built triangles are larger than the packed faces. */
         if ((s64)ntris * (s64)sizeof(*tris) + size0 + size1 + size3 > (s64)INT32_MAX - 32) {
             G_Fatal("the collision mesh of %d faces is too large", ntris);

@@ -11,6 +11,8 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/TRIPLE.H"
 #include "renderer/r_interp.h"
+#include "RENDER/TIMED_SESSION_TRANSITIONS.H"
+#include "ENGINE/GAMEFLOW/UPDATEGAMEMODE.H"
 extern f32 g_snapshotModeTransitionTimer;
 
 void BeginModeTransition(GameSession *session, s32 targetMode) {

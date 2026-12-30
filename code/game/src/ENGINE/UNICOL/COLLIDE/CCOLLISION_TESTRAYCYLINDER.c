@@ -6,6 +6,8 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "TYPES.H"
 #include "COMMON/BALLISTICPARAMS.H"
+#include "CAMERA/COLLISION_SWEEP_VIEWS.H"
+#include "ENGINE/UNICOL/COLLIDE/CCOLLISION_TESTRAYCYLINDER.H"
 
 /* Tests a motion against a vertical cylinder: projects the center onto the motion's horizontal direction from its start,
  * finds the entry parameter from the radius, accepts it under the same rules as CCollision_TestSegmentPolygon, places the
@@ -81,13 +83,6 @@ s32 CCollision_TestRayCylinder(ActorMotion *ray, CVector3 *center, f32 radius, f
         return 1;
     }
     return 0;
-}
-
-static inline Triple TripleBits(CVector3 vector) {
-    Triple bits;
-    _Static_assert(sizeof(bits) == sizeof(vector), "a triple carries the bits of a vector");
-    __builtin_memcpy(&bits, &vector, sizeof(bits));
-    return bits;
 }
 
 /* The model key the actor of a contact is placed in, 0 when the contact has no actor. */

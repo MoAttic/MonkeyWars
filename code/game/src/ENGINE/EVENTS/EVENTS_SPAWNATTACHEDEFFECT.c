@@ -37,9 +37,11 @@
 #include "COMMON/TRIPLE_VECTOR.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 #include "PORT/CENSORED_EFFECTS.H"
+#include "ENGINE/EVENTS/EVENTS_SPAWNATTACHEDEFFECT.H"
 
 _Static_assert(sizeof(Extra) == sizeof(ContactEffectStyle), "Events_SpawnAttachedEffect payload has the size of the handler payload");
 void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVector3 position, ContactEffectStyle spawnParamsBits) {
+    (void)unused;
     LevelActor * source = sourceArg;
     LevelActor * host = hostArg;
     Extra spawnParams;
@@ -96,6 +98,9 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
 
 _Static_assert(sizeof(Extra) == sizeof(ContactEffectStyle), "Events_SpawnPositionedEffect payload has the size of the handler payload");
 void Events_SpawnPositionedEffect(void *unused0, void *targetActorArg, s32 unused2, CVector3 unused3, ContactEffectStyle effectParamsBits) {
+    (void)unused0;
+    (void)unused2;
+    (void)unused3;
     BarrelTrackActorView *targetActor = targetActorArg;
     Extra effectParams;
     __builtin_memcpy(&effectParams, &effectParamsBits, sizeof effectParams);
@@ -140,7 +145,7 @@ void Events_PlayTeamEffect(void *actorArg, void *sourceArg, s32 unused,
         default:
             break;
         }
-        G_SoundAtGain(params.value, position, owner, gain);
+        G_SoundAtGain((uint32_t)params.value, position, owner, gain);
     }
 }
 #if defined(__has_include)

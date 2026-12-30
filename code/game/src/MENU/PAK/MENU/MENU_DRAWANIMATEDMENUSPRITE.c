@@ -143,7 +143,7 @@ void Menu_InitMenuItemFromDescriptor(MenuBuildEntry *w, MenuBuildItem *d, char *
  size=0; if(d->type==3) size=1152;
  if(size) {
  w->extra=*arena;
- extra=*arena; if(d->type==3) ((struct MenuCharacterPreviewState *)(extra))->active=1;
+ extra=*arena; if(d->type==3) ((struct MenuCharacterPreviewState *)(void *)(extra))->active=1;
  { int step=0; if(d->type==3) step=1152;
  *arena+=step; }
  }

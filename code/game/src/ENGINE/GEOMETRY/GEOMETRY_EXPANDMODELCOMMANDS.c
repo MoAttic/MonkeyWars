@@ -8,6 +8,7 @@
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "ENGINE/GEOMETRY/GEOMETRY_EXPANDMODELCOMMANDS.H"
 
 extern void *GetSizedPackSection(void *packAddress, s32 sectionIndex, s32 *sectionSizeOut);
 extern struct CacheResourceBlockView *Cache_AllocResourceBlock(s32, void *, s32);
@@ -56,5 +57,6 @@ void Geometry_ExpandModelCommands(uintptr_t unused, struct CacheResourceBlockVie
  * 0x10 groups are drawn only when the matching flag is set.
  */
 void Geometry_DrawActorModelParts(void **resource, void *owner, void *matrix, s32 segment, void *lights, void *textures, s32 variation) {
+    (void)textures;
     Geometry_DrawCharacterParts(resource, owner, matrix, segment, lights, variation);
 }

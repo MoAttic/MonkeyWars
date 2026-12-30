@@ -8,6 +8,8 @@
 #include "MENU/PAK_DIRECTORY_VIEWS.H"
 #include "TYPES.H"
 #include <string.h>
+#include "COMMON/RECORDRECATCV1.H"
+#include "MENU/PAK/NOTE/PAK_PROBESTATUS.H"
 
 /* One pak port and one directory for each local player. */
 enum { PAK_CHANNELS = IN_PLAYERS, DIRECTORY_BYTES = PAK_CHANNELS * (int)sizeof(PakDirectory) };

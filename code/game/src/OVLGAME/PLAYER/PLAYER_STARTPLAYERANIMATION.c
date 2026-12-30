@@ -11,6 +11,7 @@
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
 #include "COMMON/ACTOR_DEFINITION.H"
+#include "OVLGAME/PLAYER/PLAYER_STARTPLAYERANIMATION.H"
 
 /* Releases the two handles at offsets 0x11BC and 0x11C0 of an object: each goes to SoundVoicePool_StopNode
    with what SoundVoicePool_GetGlobalState returns, and each is then cleared. */

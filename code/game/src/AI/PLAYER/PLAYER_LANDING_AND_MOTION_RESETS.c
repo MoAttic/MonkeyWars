@@ -13,6 +13,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "CAMERA/GSKY_RESETHEADBOB.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
+#include "AI/PLAYER/PLAYER_LANDING_AND_MOTION_RESETS.H"
 
 extern const f32 g_playerImpactMinimumVerticalSpeed;
 
@@ -128,6 +129,7 @@ void Player_ResetMovementInput(struct SharedPlayer *motionPlayerState, LevelActo
 }
 
 void Player_ResetObjectVelocity(struct SharedPlayer *unused, struct LevelActor *object) {
+    (void)unused;
     LevelActor *actor = object;
     actor->position1.x = 0.0f;
     actor->position1.y = 0.0f;
@@ -135,18 +137,21 @@ void Player_ResetObjectVelocity(struct SharedPlayer *unused, struct LevelActor *
 }
 
 void Player_AimPreviousPositionAtReset(struct SharedPlayer *aimPlayerState, struct LevelActor *unusedBodyActor, f32 unusedFrameStep) {
+    (void)unusedBodyActor;
+    (void)unusedFrameStep;
     CVector3 vector;
     CVector3 *weaponAimPositionPtr;
 
     weaponAimPositionPtr = &((SharedPlayer *)aimPlayerState)->weapon.behavior.initialPosition;
     Graphu64_SubtractVectors(&vector, &((SharedPlayer *)aimPlayerState)->resetPosition, weaponAimPositionPtr);
-    Graphu64_NormalizeVec3(&vector);
+    Graphu64_NormalizeVec3(&vector.x);
     Graphu64_ScaleVector(&vector, &vector, 30.0f);
     Graphu64_AddVec3(&((SharedPlayer *)aimPlayerState)->movementPosition, weaponAimPositionPtr, &vector);
 }
 
 void Player_ResetStunAndReleaseHandles(struct SharedPlayer *widget, struct LevelActor *unusedBodyActor) {
-    LevelActor *actor = widget;
+    (void)unusedBodyActor;
+    LevelActor *actor = (LevelActor *)widget;
     SharedPlayer *player = widget;
     actor->flags = (s32)((u32)actor->flags & 0xFF7FFFFFu);
     player->jumpCooldown = 0;
@@ -158,6 +163,7 @@ void Player_ResetStunAndReleaseHandles(struct SharedPlayer *widget, struct Level
 
 /** Reset two object fields and replace the control word's mode bit. */
 void Player_ResetStunFlags(struct SharedPlayer *actorState, struct LevelActor *unusedBodyActor) {
+    (void)unusedBodyActor;
     SharedPlayer *actor = actorState;
     actor->actor.flags = (s32)((u32)actor->actor.flags & 0xFF7FFFFFu);
     actor->jumpCooldown = 0;

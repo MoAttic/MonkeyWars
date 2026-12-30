@@ -65,22 +65,22 @@ void Weaponai_InitializeSwitchForSingleRound(struct LevelActor *actor, struct De
     player = ((char *)(((LevelActor *)actor)->behavior.animation));
 #line 61
     Weapon_HoldPinned(player);
-    nextWeapon = ((SharedPlayer *)player)->requestedWeapon;
-    nextWeaponUnsigned = (u16)((SharedPlayer *)player)->requestedWeapon;
-    if ((((SharedPlayer *)player)->selectedWeapon != nextWeapon) || (g_world.mode != 4)) {
+    nextWeapon = ((SharedPlayer *)(void *)player)->requestedWeapon;
+    nextWeaponUnsigned = (u16)((SharedPlayer *)(void *)player)->requestedWeapon;
+    if ((((SharedPlayer *)(void *)player)->selectedWeapon != nextWeapon) || (g_world.mode != 4)) {
         if (Weapon_IsPrimarySwitchGroup(nextWeapon) != 0) {
-            ((SharedPlayer *)player)->weaponChanged = 1;
+            ((SharedPlayer *)(void *)player)->weaponChanged = 1;
         } else if (Weapon_IsSecondarySwitchGroup(nextWeapon) != 0) {
-            ((SharedPlayer *)player)->secondaryChanged = 1;
+            ((SharedPlayer *)(void *)player)->secondaryChanged = 1;
         } else if (Weapon_IsSpecialSwitchGroup(nextWeapon) != 0) {
-            ((SharedPlayer *)player)->specialChanged = 1;
+            ((SharedPlayer *)(void *)player)->specialChanged = 1;
         }
-        ((SharedPlayer *)player)->selectedWeapon = (s16)nextWeaponUnsigned;
-        Weapon_Bind((SharedPlayer *)player, fireState);
-        messageOwner = ((void *)(((SharedPlayer *)player)->view));
+        ((SharedPlayer *)(void *)player)->selectedWeapon = (s16)nextWeaponUnsigned;
+        Weapon_Bind((SharedPlayer *)(void *)player, fireState);
+        messageOwner = ((void *)(((SharedPlayer *)(void *)player)->view));
 #line 75
         if ((messageOwner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
-            Camera_PostScreenMessage(g_gameSession.players, messageOwner, Weapon_Title((SharedPlayer *)player));
+            Camera_PostScreenMessage(g_gameSession.players, messageOwner, Weapon_Title((SharedPlayer *)(void *)player));
         }
         fireState->pitch = 0;
         fireState->charge = 0;
@@ -117,7 +117,7 @@ s32 Weaponai_CanStartFiring(void *owner, void *slot) {
         }
         break;
     case 11:
-        if (Particle_CountOwnerListOneEffects(&g_world.batchSlotPool, player) >= 3) return 0;
+        if (Particle_CountOwnerListOneEffects((s32 *)&g_world.batchSlotPool, player) >= 3) return 0;
         break;
     case 0:
         if (weaponSlot->fireEnabled == 0) return 0;

@@ -7,6 +7,7 @@
 #include "TYPES.H"
 #include "particle/GAMEOBJECT_BUILDQUATERNIONTRANSLATIONMATRIX.H"
 #include "INSTHDR/INSTHDR_GETACTORSHADOWRADIUS.H"
+#include "ENGINE/INSTANCE/GOBJINST/GAMEOBJECT_GETACTORHEIGHT.H"
 
 /* 8024D018.CPP */
 /* Builds a 4x4 transform from a rotation quaternion (x, y, z, w) and a translation, with a zero fourth column and the corner set to the constant at g_actorAffineMatrixHomogeneousUnit. */
@@ -56,7 +57,6 @@ void GameObject_BuildLitActorResource(uintptr_t argument, struct ResourceLoadReq
     void *levelActor = (void *)argument;
     int **resourcePair = (int **)loadRequest;
     struct LevelActor *object = levelActor;
-    int *deref1;
     void *deref2;
     void *ret;
 
@@ -80,6 +80,7 @@ s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {
             player = ((SharedPlayer *)(actor->behavior.animation));
             if (g_gameSettings.local != 0 && player->roundResetWordA != 0) return 0;
         }
+        [[fallthrough]];
     case 8: return 1;
     case 0: return ((InteractionDescriptor *)(actor->definition))->flags & 2;
     case 2:

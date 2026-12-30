@@ -10,6 +10,8 @@
 
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SESSIONHANDLERROW.H"
+#include "MENU/TRACK_ANGLES/TRACK_ANGLES.H"
 extern CVector3 Track_EvaluateCameraSpline(SplineNode *nodes, s32 count, f32 w);
 extern void Graphu64_SubtractVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 extern f32 Graphu64_GetVerticalAngle(CVector3 *direction);
@@ -28,7 +30,7 @@ static inline CVector3 TrackStartEye(void) {
     }
     path = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), 0), 0);
 #line 29
-    point = Track_EvaluateCameraSpline((SplineNode *)path->data, path->count, 0.0f);
+    point = Track_EvaluateCameraSpline((SplineNode *)(void *)path->data, path->count, 0.0f);
     return point;
 }
 
@@ -45,7 +47,7 @@ static inline CVector3 TrackStartTarget(void) {
     }
     path = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), 0), 1);
 #line 45
-    point = Track_EvaluateCameraSpline((SplineNode *)path->data, path->count, 0.0f);
+    point = Track_EvaluateCameraSpline((SplineNode *)(void *)path->data, path->count, 0.0f);
     return point;
 }
 
@@ -133,8 +135,8 @@ void Menu_TriggerTrackEvent(int event) {
     if (g_cinemaPlaybackFlag != 0) {
         index = event - 601;
         if ((unsigned int)index < 6 && bits != 0) {
-            if (test_bit((u8 *)&((SharedPlayer *)bits)->trackEventBits, (u32)index)) return;
-            set_bit((u8 *)&((SharedPlayer *)bits)->trackEventBits, (u32)index);
+            if (test_bit((u8 *)&((SharedPlayer *)(void *)bits)->trackEventBits, (u32)index)) return;
+            set_bit((u8 *)&((SharedPlayer *)(void *)bits)->trackEventBits, (u32)index);
         }
         Track_RequestTrackByKey(event);
     }
@@ -152,7 +154,7 @@ CVector3 Menu_GetTrackStartEye(void) {
     }
     table = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), 0), 0);
 #line 161
-    splinePoint = Track_EvaluateCameraSpline((SplineNode *)table->data, table->count, 0.0f);
+    splinePoint = Track_EvaluateCameraSpline((SplineNode *)(void *)table->data, table->count, 0.0f);
     return splinePoint;
 }
 
@@ -168,7 +170,7 @@ CVector3 Menu_GetTrackStartTarget(void) {
     }
     table = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), 0), 1);
 #line 176
-    splinePoint = Track_EvaluateCameraSpline((SplineNode *)table->data, table->count, 0.0f);
+    splinePoint = Track_EvaluateCameraSpline((SplineNode *)(void *)table->data, table->count, 0.0f);
     return splinePoint;
 }
 
@@ -187,7 +189,7 @@ loop_1:
 #line 191
         /* A clip with no keys lasts no time. */
         if (finalKey[1] > 0) {
-            finalKey = (s32 *)((char *)finalKey + finalKey[1] * sizeof(TrackTransformKey));
+            finalKey = (s32 *)(void *)((char *)finalKey + (size_t)finalKey[1] * sizeof(TrackTransformKey));
             clipDuration = *(f32 *)finalKey;
             result += clipDuration;
         }

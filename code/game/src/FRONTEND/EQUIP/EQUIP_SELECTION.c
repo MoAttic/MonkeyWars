@@ -89,7 +89,7 @@ static int equip_seat(s32 player) {
     } else {
         Equip_LoadEquipmentSelections(player);
     }
-    Menu_PlaceLoadoutItem((struct MenuModelItem *)g_equipmentAndResultsScreen->badges[player], player);
+    Menu_PlaceLoadoutItem((struct MenuModelItem *)(void *)g_equipmentAndResultsScreen->badges[player], player);
     Equip_SelectEquipmentColumn(player, panel->mode == EQUIP_MODE_FIXED ? EQUIP_COLUMN_OK : 0);
     /* The bay of a pack character is drawn from its look, so the model of its base body is not loaded. */
     if (Fighter_Number(record) >= PACK_CHARACTER_FIRST) {

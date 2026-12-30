@@ -14,4 +14,8 @@ extern Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column);
  * @param player Player with a definition and a settings record. A bot and an empty seat are left as they are.
  */
 extern void Achieve_ApplyProfileWeaponUnlocks(SharedPlayer *player);
+
+s32 Achieve_AwardCharacterCompletionUnlock(s32 p);
+s32 Achieve_CountEarnedAchievements(s32 index);
+void Achieve_MarkLevelPlayed(s32 slot);
 #endif

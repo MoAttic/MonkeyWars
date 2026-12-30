@@ -22,6 +22,7 @@
 
 #include "assets/pack_model.h"
 #include "PORT/GAME_FAIL.H"
+#include "qcommon/com_opaque.h"
 #include <stdlib.h>
 
 /**
@@ -51,7 +52,7 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
             const float *source = model->vertices[v].position;
             CollisionVertex *vertex = triangle[corner];
             CVector3 point;
-            ((vertex->position) = ((void *)source));
+            ((vertex->position) = Com_Opaque(source));
             point.x = source[0];
             point.y = source[1];
             point.z = source[2];
@@ -110,7 +111,7 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
         vertex.x=position[0];
         vertex.y=position[1];
         vertex.z=position[2];
-        Graphu64_TransformPoint((f32 *)((PlacedProp *)(mesh->element))->matrix,&vertex,&base->vertices[i]);
+        Graphu64_TransformPoint((f32 *)(void *)((PlacedProp *)(mesh->element))->matrix,&vertex,&base->vertices[i]);
 #line 126
         cursor++;
         i++;
@@ -118,7 +119,7 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
     Graphu64_SubtractVectors(&edgeA,&polygon.vertices[1],&polygon.vertices[0]);
     Graphu64_SubtractVectors(&edgeB,&polygon.vertices[2],&polygon.vertices[1]);
     Graphu64_CrossVectors(&polygon.normal,&edgeB,&edgeA);
-    Graphu64_NormalizeVec3(&polygon.normal);
+    Graphu64_NormalizeVec3(&polygon.normal.x);
     surface=ray->motionSettings;
     polygon.input=mesh->element;
     polygon.index=-1;

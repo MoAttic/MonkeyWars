@@ -17,4 +17,11 @@ _Static_assert(sizeof(struct HorizontalMovementSurfaceView) == 98, "horizontal m
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */
+
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/ACCESS_S8_10F.H"
+#include "COMMON/VECTOR3.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
+void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfaceView *material, CVector3 *movement, s32 applyDirectionalCurrent, f32 frameStep);
+void GameObject_MoveToXZKeepHeight(Shared_ParticleInstance *actor, f32 x, f32 z);
 #endif

@@ -26,6 +26,9 @@
 #include "renderer/r_interp.h"
 #include "PORT/GAME_FAIL.H"
 #include "qcommon/com_rng.h"
+#include "SCENE/MATCH_TEXTURES.H"
+#include "FX/FX_DRAWCOLOREDRIBBON.H"
+#include "qcommon/com_opaque.h"
 
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 extern void Graphu64_ConvertMatrixToFloat(void *, void *);
@@ -252,8 +255,8 @@ static ItemMenuRenderNode *ribbon_create(RibbonWorld *world, Shared_Particle *ac
         node->contextId = -1;
     }
     node->node = resource;
-    node->first = (void *)g_ribbonBlendResourceTable[resource->first];
-    node->second = (void *)g_ribbonBlendResourceTable[resource->second];
+    node->first = Com_Opaque(g_ribbonBlendResourceTable[resource->first]);
+    node->second = Com_Opaque(g_ribbonBlendResourceTable[resource->second]);
     node->value = resource->value;
     node->phase = 0;
     node->renderMode = resource->attachment;

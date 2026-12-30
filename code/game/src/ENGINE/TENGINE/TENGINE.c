@@ -19,6 +19,7 @@
 #include "COMMON/HOST_LIBC.H"
 #include "TYPES.H"
 #include "stddef.h"
+#include "qcommon/com_opaque.h"
 u32 LocatePackSection(void *, s32, s32, u32 *);
 
 /* Separate-object views of the menu state words (each access has its own lui; DATA-FRAME-O1 F2b). */
@@ -47,7 +48,7 @@ void Tengine_LoadSelectedTexture(void) {
     g_artsendTextureResetWordTwo = 0;
     g_artsendActionMappingSelection = 0;
     key = LocatePackSection(((void *)(world->textureDirectory)), world->textureBank, g_artsendTextureViewer.selectionIndex, &size);
-    resource = Cache_RequestResource(0, key - 1, key, size, 9, -1, &Textload_PrepareTextureVariation, "Artsend Texture", 1);
+    resource = Cache_RequestResource(0, key - 1, key, size, 9, (uintptr_t)-1, (void *)&Textload_PrepareTextureVariation, "Artsend Texture", 1);
     if (resource == NULL) {
         G_Fatal("texture resource %d at %#x of %d bytes did not load", (int)key - 1, (unsigned)key, (int)size);
     }
@@ -132,16 +133,13 @@ void Tengine_UpdateArtsendTexturePreview(void) {
     s32 count_3;
     s32 count_4;
     s32 count_5;
-    s32 unusedSelectionValue;
     s32 previousTextureWrappedInput;
     s32 previousPageWrappedInput;
     s32 previousFrameHold;
-    s32 unusedPageIndex;
     s32 nextFrameHold;
     s32 previousTextureHold;
     s32 nextTextureHold;
     s32 nextTextureIndex;
-    s32 unusedTextureIndex;
     s32 previousPageHold;
     s32 nextPageHold;
     s32 nextPageIndex;
@@ -157,7 +155,7 @@ void Tengine_UpdateArtsendTexturePreview(void) {
         if ((buttons & 0x10U) != 0U) {
             if (g_artsendToggleButtonHeld == 0) {
                 if (g_artsendTextureViewer.alternateTitle == 0) {
-                    Camera_PostScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, s_artsendActivatedText);
+                    Camera_PostScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, Com_Opaque(s_artsendActivatedText));
                     g_artsendTextureViewer.titleWasShown = 1;
                 } else {
                     Camera_PostScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, s_artsendDeactivatedText);

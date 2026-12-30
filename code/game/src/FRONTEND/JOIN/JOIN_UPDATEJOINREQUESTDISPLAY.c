@@ -13,6 +13,7 @@
 #include "assets/pack_cast.h"
 
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
+#include "FRONTEND/JOIN/JOIN_UPDATEJOINREQUESTDISPLAY.H"
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 struct JoinNameEntry { void *names; s32 pad; };
 extern struct JoinNameEntry g_joinPlayerNamesLocalized[];
@@ -38,10 +39,10 @@ void Join_SeatJoinRequests(void) {
         Shared_PlayerSettingsRecord *player = &g_gameSettings.playerSettings[slot];
         player->locked = 1;
         player->enabled = 1;
-        player->slot = slot;
-        player->team = entry->variant;
-        player->rank = entry->word8;
-        player->variant = entry->variantC;
+        player->slot = (u8)slot;
+        player->team = (u8)entry->variant;
+        player->rank = (u8)entry->word8;
+        player->variant = (u8)entry->variantC;
         (void)snprintf((char *)player->name, sizeof player->name, "%s", entry->name);
         /* After the name: a pack character names its seat itself. */
         Fighter_Seat(player, entry->id);
@@ -53,7 +54,7 @@ void Join_SeatJoinRequests(void) {
 void Join_TakeFirstJoinRequestModel(Shared_PlayerSettingsRecord *player) {
     if (g_joinRequestEntries[0].id >= 0) {
         Fighter_Seat(player, g_joinRequestEntries[0].id);
-        player->variant = g_joinRequestEntries[0].variantC;
+        player->variant = (u8)g_joinRequestEntries[0].variantC;
     }
 }
 

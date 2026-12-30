@@ -7,6 +7,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "motech/status.h"
 #include "renderer/r_model.h"
+#include "CAMERA/GSKY/GSKY_LOADPROJECTIONMATRIX.H"
 
 /* The modelview that goes with the HUD projection: the matrix already holds the whole view. */
 static const float k_identityModelview[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};

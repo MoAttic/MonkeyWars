@@ -6,6 +6,7 @@
 #include "TYPES.H"
 
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
+#include "ENGINE/EVENTS/EVENTS_APPLYFLAG100RADIALDAMAGE.H"
 extern void Events_ApplyDamageEvent(void *, void *, s32, CVector3, Shared_DamageParameters, s32, s32, s32);
 
 _Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_ApplyFlag100RadialDamage payload has the size of the handler payload");

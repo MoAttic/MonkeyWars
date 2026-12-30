@@ -5,6 +5,7 @@
 #include "COMMON/FIELD_VEC_B0.H"
 #include "TYPES.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "AI/BARREL/CBARREL_TESTTARGETEYEOBSTRUCTION.H"
 
 
 
@@ -22,19 +23,20 @@ extern s32 CCollision_SweepPoint(ActorInstanceHeader *actorStorage, CVector3 cur
 
 
 s32 Cbarrel_TestTargetEyeObstruction(ActorInstanceHeader *attacker, void *unused, ActorInstanceHeader *target) {
+    (void)unused;
     ActorInstanceHeader saved;
     CVector3 desired;
     s32 collisions;
 
     saved = *attacker;
-    ((LevelActor *)attacker)->position0.y += Gobjinst_GetActorHeight(attacker);
-    ((LevelActor *)attacker)->position0.y += ((LevelActor *)(target))->eyeHeight;
+    ((LevelActor *)(void *)attacker)->position0.y += Gobjinst_GetActorHeight(attacker);
+    ((LevelActor *)(void *)attacker)->position0.y += ((LevelActor *)(void *)(target))->eyeHeight;
 
-    desired = ((LevelActor *)(target))->position0;
+    desired = ((LevelActor *)(void *)(target))->position0;
     desired.y += Gobjinst_GetActorHeight(target);
-    desired.y += ((LevelActor *)(target))->eyeHeight;
+    desired.y += ((LevelActor *)(void *)(target))->eyeHeight;
 
-    collisions = CCollision_SweepPoint(attacker, ((LevelActor *)attacker)->position0, desired, &g_defaultProbeMotionSettings);
+    collisions = CCollision_SweepPoint(attacker, ((LevelActor *)(void *)attacker)->position0, desired, &g_defaultProbeMotionSettings);
     if (((ActorInstanceHeader *)(g_currentActorInstance.actor)) == target)
         collisions = 0;
 

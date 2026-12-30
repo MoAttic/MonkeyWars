@@ -5,6 +5,7 @@
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
 #include "TYPES.H"
 #include <stddef.h>
+#include "AI/NAV/ROUTE/ROUTE.H"
 
 extern void Portal_ResetSearchState(void *graph);
 

@@ -12,6 +12,7 @@
 #include "MENU/PAK/MENU_INITIALIZEMENU.H"
 #include "MENU/PAK/pak_menu_entries.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/SESSIONHANDLERROW.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
 /* Returns the address sizeof(Profile) bytes into the block at offset 0x20 of an object, or null when the
@@ -43,6 +44,7 @@ f32 Menu_GetGlyphAdvance(s32 ch, u8 next_ch, f32 scale, f32 special_advance) {
     case 73:
     case 105:
         factor = 0.5f;
+        [[fallthrough]];
     default:
         break;
     case 76:
@@ -89,6 +91,7 @@ f32 Menu_MeasureLine(u8 *p, f32 sx, f32 sy) {
 extern void *Menu_CreateMenuFromParameters(void *, void *);
 
 s32 Menu_TryCreateMenu(void *first, void *second, void *third) {
+    (void)first;
     return Menu_CreateMenuFromParameters(third, second) != 0;
 }
 

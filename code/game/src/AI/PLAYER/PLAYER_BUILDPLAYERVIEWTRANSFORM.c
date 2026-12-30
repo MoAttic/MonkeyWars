@@ -11,6 +11,7 @@
 #include "input/in_look.h"
 #include "COMMON/FIXED_STEP.H"
 #include <math.h>
+#include "AI/PLAYER/PLAYER_BUILDPLAYERVIEWTRANSFORM.H"
 extern void ContPad_BuildControllerState(void *, void *);
 #include "COMMON/BRAIN.H"
 #include "COMMON/SHAREDCALLBACK5.H"
@@ -62,11 +63,11 @@ void Player_AllocPlayerList(PlayerList *list, int count) {
 #line 38
     states = ((char *)(list->players)) + playerSize;
 #line 39
-    memset(((void *)(list->players)), 0, playerSize);
+    memset(((void *)(list->players)), 0, (size_t)playerSize);
 #line 40
-    memset(states, 0, stateSize);
+    memset(states, 0, (size_t)stateSize);
     for (i = 0; i < count; i++) {
-        ((SharedPlayer *)list->players)[i].aiController = states + i * sizeof(AiController);
+        ((SharedPlayer *)list->players)[i].aiController = (struct AiController *)(void *)(states + (size_t)i * sizeof(AiController));
 #line 43
     }
 }
@@ -281,9 +282,9 @@ void Player_BuildPlayerViewTransform(SharedPlayer *player, f32 out[4][4])
     yawRotation.w = cosf(yawAngle);
     MultiplyQuaternions(&pitchYaw, &pitchRotation, &yawRotation);
     MultiplyQuaternions(&rotation, &rollRotation, &pitchYaw);
-    MatrixFromQuaternion(&rotation, viewRotation);
+    MatrixFromQuaternion(&rotation.x, (f32 *)viewRotation);
     Graphu64_BuildTranslationMatrix(lift, 0.0f, height, 0.0f);
-    MatrixFromQuaternion(&orientation, bodyRotation);
+    MatrixFromQuaternion(&orientation.x, (f32 *)bodyRotation);
     Graphu64_MultiplyAffineMatrices(lifted, viewRotation, lift);
     Graphu64_MultiplyAffineMatrices(oriented, lifted, bodyRotation);
     Graphu64_BuildTranslationMatrix(placement, x, y, z);

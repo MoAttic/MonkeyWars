@@ -17,6 +17,7 @@
 #include "TYPES.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
+#include "AI/DEVICES/DEVICECALLBACK/DEVICECALLBACK.H"
 
 struct LitModel;
 extern void Geometry_QueueModelInstance(void **, void *, s32, void *, struct LitModel *, s32, uint64_t caster);
@@ -31,7 +32,7 @@ void Device_RespondToActivation(LevelActor *actor, struct Dest *responseContext)
 
     rec = &((Hold54E0 *)(actor->definition))->r;
 #line 31
-    actor->flags = actor->flags & 0xFFFEFFFF;
+    actor->flags = (s32)((unsigned int)actor->flags & 0xFFFEFFFF);
     Link_DispatchActorLinks(actor, 0x40000, actor);
     if (rec->activationMode == 0) {
         actor->flags &= ~0x2000;
@@ -39,14 +40,14 @@ void Device_RespondToActivation(LevelActor *actor, struct Dest *responseContext)
     }
     if (g_world.mode == 4) {
         if (rec->soundId != -1) {
-            G_SoundAt(rec->soundId, actor->position0, -1);
+            G_SoundAt((uint32_t)rec->soundId, actor->position0, -1);
         }
         if (rec->spawnEffectKind != -1) {
             Triple effectPosition;
             __builtin_memcpy(&effectPosition, &actor->position0, sizeof effectPosition);
             Barrel_SpawnActorEffect(actor, rec->spawnEffectKind, effectPosition, 0);
         }
-        Barrel_SpawnFlaggedEffects(actor, responseContext, 8, rec->primaryEffectMask, rec->secondaryEffectMask);
+        Barrel_SpawnFlaggedEffects((struct SharedPlayer *)actor, (s32 *)responseContext, 8, rec->primaryEffectMask, rec->secondaryEffectMask);
     }
 }
 
@@ -58,10 +59,10 @@ void Device_ClearCollisionFlagsOnHit(struct LevelActor *levelActor, struct Dest 
     Dest *state = hitState;
     if (state->busy != 0 &&
         (nested->flags & 0x20) != 0) {
-        unsigned int flags = object->flags;
-        flags &= ~0x2000;
-        flags &= ~0x100;
-        object->flags = flags;
+        unsigned int flags = (unsigned int)object->flags;
+        flags &= (unsigned int)~0x2000;
+        flags &= (unsigned int)~0x100;
+        object->flags = (s32)flags;
     }
 }
 
@@ -80,6 +81,7 @@ void Device_DrawSpawnedModel(LevelActor *actor, Dest *owner, ActorRenderSettings
 void Device_RequestAndSetActiveState(struct LevelActor *actor,
                                      struct Dest *requestContext,
                                      struct Trigger *unusedTriggerRecord) {
+    (void)unusedTriggerRecord;
     Actor_RequestActorState(actor, requestContext, 1);
     Rumble_SetActorStateBit(&g_world, actor, 1);
 }

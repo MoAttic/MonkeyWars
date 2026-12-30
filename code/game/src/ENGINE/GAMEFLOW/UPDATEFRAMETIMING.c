@@ -27,6 +27,7 @@
 #include "PORT/LEVEL_TOUR.H"
 #include "PORT/SHOWCASE.H"
 #include "PORT/PAUSE_STATE.H"
+#include "ENGINE/GAMEFLOW/UPDATEFRAMETIMING.H"
 extern u32 g_gameFrameCounter;
 #line 15
 

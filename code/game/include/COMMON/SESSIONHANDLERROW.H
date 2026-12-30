@@ -48,7 +48,6 @@ extern void Cache_SelectResourceSlot(s32,s32);
 extern void CommitSessionInputs(void *);
 
 extern char g_buildVersionTextBuffer[32];
-extern char g_buildVersionFormat[];
 extern char g_buildDateTimeTextRev1[];
 extern char g_buildVersionSuffix[];
 

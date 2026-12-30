@@ -1,5 +1,6 @@
 /* Resident values from the US revision 1 data segment. */
 #include "COMMON/ITEMRECAT20V1.H"
+#include "DATA/GAME_TEXT.H"
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
 #include "RESMGR/STATEPAIR.H"
 
@@ -52,31 +53,31 @@ s32 g_barrelSecondaryFlagSoundTable[16] = {
     1, 2200, 0, 0, 8, 2304200, 65536, 327680,
     262144, 786432, 524288, 655360, 131072, 196608, 1106247680, 1111490560,
 };
-void *g_breakableNotificationText = "Flag was captured";
-void *g_playerStatusMessage0 = "You fragged yourself.";
-void *g_playerStatusMessage1 = "Mangled by %s.";
-void *g_playerStatusMessage2 = "Fragged by %s.";
-void *g_playerStatusMessage3 = "Smacked  by %s.";
-void *g_playerStatusMessage4 = "%s obliterated you.";
-void *g_playerStatusMessage5 = "%s butchered you.";
-void *g_playerStatusMessage6 = "%s crushed you.";
-void *g_playerStatusMessage7 = "Pounded by %s.";
-void *g_playerStatusMessage8 = "your other left.";
-void *g_playerStatusMessage9 = "Oops...";
-void *g_playerStatusMessage10 = "Bad move...";
-void *g_playerStatusMessage11 = "Um...  Watch your step?";
-void *g_playerStatusMessage12 = "Munch.";
-void *g_playerStatusMessage13 = "Oops...";
-void *g_playerStatusMessage14 = "You were bested.";
-void *g_playerSourceEffectStartMessage = "Embryo Implanted";
-void *g_playerSourceEffectOwnerFormat = "Smack %s";
+void *g_breakableNotificationText = GAME_TEXT("Flag was captured");
+void *g_playerStatusMessage0 = GAME_TEXT("You fragged yourself.");
+void *g_playerStatusMessage1 = GAME_TEXT("Mangled by %s.");
+void *g_playerStatusMessage2 = GAME_TEXT("Fragged by %s.");
+void *g_playerStatusMessage3 = GAME_TEXT("Smacked  by %s.");
+void *g_playerStatusMessage4 = GAME_TEXT("%s obliterated you.");
+void *g_playerStatusMessage5 = GAME_TEXT("%s butchered you.");
+void *g_playerStatusMessage6 = GAME_TEXT("%s crushed you.");
+void *g_playerStatusMessage7 = GAME_TEXT("Pounded by %s.");
+void *g_playerStatusMessage8 = GAME_TEXT("your other left.");
+void *g_playerStatusMessage9 = GAME_TEXT("Oops...");
+void *g_playerStatusMessage10 = GAME_TEXT("Bad move...");
+void *g_playerStatusMessage11 = GAME_TEXT("Um...  Watch your step?");
+void *g_playerStatusMessage12 = GAME_TEXT("Munch.");
+void *g_playerStatusMessage13 = GAME_TEXT("Oops...");
+void *g_playerStatusMessage14 = GAME_TEXT("You were bested.");
+void *g_playerSourceEffectStartMessage = GAME_TEXT("Embryo Implanted");
+void *g_playerSourceEffectOwnerFormat = GAME_TEXT("Smack %s");
 void * g_playerSourceEffectFinalMessage[16] = {
-    "or find Power Core", "Energy rounds", "Energy rounds",
-    "Bullet rounds", "Bullet rounds", "Explosive rounds",
-    "Explosive rounds", "Ammo pack", "bullet",
-    "energy round", "explosive round", "cerebral bore",
-    "pfm mine", "sentry turret", "iron claw",
-    "teleport mine",
+    GAME_TEXT("or find Power Core"), GAME_TEXT("Energy rounds"), GAME_TEXT("Energy rounds"),
+    GAME_TEXT("Bullet rounds"), GAME_TEXT("Bullet rounds"), GAME_TEXT("Explosive rounds"),
+    GAME_TEXT("Explosive rounds"), GAME_TEXT("Ammo pack"), GAME_TEXT("bullet"),
+    GAME_TEXT("energy round"), GAME_TEXT("explosive round"), GAME_TEXT("cerebral bore"),
+    GAME_TEXT("pfm mine"), GAME_TEXT("sentry turret"), GAME_TEXT("iron claw"),
+    GAME_TEXT("teleport mine"),
 };
 float g_fadeProgressTarget = 1.0f;
 f32 g_fadeProgressRetreatStep = 0.00999999978f;

@@ -1,5 +1,6 @@
 #include <string.h>
 #include <stddef.h>
+#include "OVLGAME/SCENE/OVLSCENE_FINDPLACEDOBJECTSBYKEY.H"
 extern void Cache_ReleaseResource(void *, void *);
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
@@ -28,11 +29,11 @@ extern char g_sceneCollisionStorage[];
 extern int Control_IsSnapshotActive(void);
 
 void Scene_LoadPreviewBufferB(Shared_World *state) {
+    (void)state;
  void **resource;
- int id;
  s32 size;
  if(Control_IsSnapshotActive()==0) {
-  resource=(void **)Cache_RequestResource(0,Cache_SectionKey(Cache_RootSections(), 7),Cache_SectionKey(Cache_RootSections(), 7),Cache_SectionSize(Cache_RootSections(), 7),0,0,CResource_UnpackRequest,g_gamePersistentData,1);
+  resource=(void **)Cache_RequestResource(0,(u32)Cache_SectionKey(Cache_RootSections(), 7),(u32)Cache_SectionKey(Cache_RootSections(), 7),(u32)Cache_SectionSize(Cache_RootSections(), 7),0,0,(void *)CResource_UnpackRequest,g_gamePersistentData,1);
   if(resource==0)G_Fatal("the persistent data at %#x of %d bytes did not load",(unsigned)Cache_SectionKey(Cache_RootSections(), 7),(int)Cache_SectionSize(Cache_RootSections(), 7));
   /* The section may be shorter than the buffer: the rest of the buffer is zero. */
   size=Cache_SectionSize(Cache_RootSections(), 7);
@@ -47,14 +48,14 @@ void Scene_LoadPreviewBufferB(Shared_World *state) {
 /* Resets part of a large state block: sets its word at offset 0x1B410 to 2 and clears the words
    at 0x1B414 to 0x1B41C and 0x1B434 to 0x1B440. */
 void Scene_ResetSelectionState(char *state) {
-    ((Shared_World *)state)->selectionState = 2;
-    ((Shared_World *)state)->frozen = 0;
-    ((Shared_World *)state)->selectionTimer = 0;
-    ((Shared_World *)state)->selectionFlags = 0;
-    ((Shared_World *)state)->selectionValues[0] = 0;
-    ((Shared_World *)state)->selectionValues[1] = 0;
-    ((Shared_World *)state)->selectionValues[2] = 0;
-    ((Shared_World *)state)->selectionValues[3] = 0;
+    ((Shared_World *)(void *)state)->selectionState = 2;
+    ((Shared_World *)(void *)state)->frozen = 0;
+    ((Shared_World *)(void *)state)->selectionTimer = 0;
+    ((Shared_World *)(void *)state)->selectionFlags = 0;
+    ((Shared_World *)(void *)state)->selectionValues[0] = 0;
+    ((Shared_World *)(void *)state)->selectionValues[1] = 0;
+    ((Shared_World *)(void *)state)->selectionValues[2] = 0;
+    ((Shared_World *)(void *)state)->selectionValues[3] = 0;
 }
 
 /* Copies up to max of a track's placed objects whose key matches into out: finds the key's index range in the track's sorted key table through Defs_FindSortedGroupRange, queues each object in that range of the given kind (any kind for -1) on a local list through List_InitializeIntrusive and List_PrependIntrusive, then takes them back off through List_CountIntrusiveNodes and List_RemoveIntrusive, copying each 20-byte object, and returns how many were copied. */
@@ -122,7 +123,7 @@ s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *
     objectTable = GetPackSection(((void *)(track->placedObjectTable)), 1);
 #line 89
     objects = (Shared_Placed *)(objectTable + 2);
-    if (Defs_FindSortedGroupRange(keys, count, key, &first, &last) != 0) {
+    if (Defs_FindSortedGroupRange((u32 *)keys, count, (u32)key, &first, &last) != 0) {
         List_InitializeIntrusive(&list, offsetof(Node_Items_FindPlacedObjectsByKey, previous),
                                  offsetof(Node_Items_FindPlacedObjectsByKey, next));
         node = nodes;

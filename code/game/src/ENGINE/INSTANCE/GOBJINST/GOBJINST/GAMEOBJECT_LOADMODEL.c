@@ -21,6 +21,7 @@
 #include "stddef.h"
 #include "ENGINE/INSTANCE/GAMEOBJECT_LOADMODEL.H"
 #include "GAME/BUILDDIRECTIONMATRIX.H"
+#include "COMMON/ACTOR_CALLS.H"
 
 /* GOBJINST_2.CPP */
 extern s32 GetDirectoryEntry(s32 *directory, s32 bankOffset, s32 level);
@@ -44,23 +45,23 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
     ((LevelActor *)actorStorage)->resourceWindow = 0;
     ((LevelActor *)actorStorage)->flags &= 0xFFFBFFFF;
     key = GetDirectoryEntry(modelDirectory, directoryBank, (u16)((LevelActor *)actorStorage)->modelIndex);
-    resource1 = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &g_gameObjectAnimIndexText, 1);
+    resource1 = Cache_RequestResource(0, (u32)key, (u32)key, 24, 0, 0, 0, g_gameObjectAnimIndexText, 1);
     if (resource1 != 0) {
         entry = ((s32 *)(*(void **)resource1));
 #line 48
         ((LevelActor *)actorStorage)->animationKey = GetDirectoryEntry(entry, key, 1);
-        found = Cache_RequestWordCountedResource(0, &animationMetadata, ((LevelActor *)actorStorage)->animationKey, &s_animModelsIndexText, 1);
+        found = Cache_RequestWordCountedResource(0, (void **)&animationMetadata, ((LevelActor *)actorStorage)->animationKey, &s_animModelsIndexText, 1);
 #line 49
         if (found != 0) {
             ((LevelActor *)actorStorage)->stateE7 = (u8)*animationMetadata;
             ((LevelActor *)actorStorage)->resourceAlignment = ((*animationMetadata * 4) + 15) & ~7;
-            Cache_UnlockResource(0, found);
+            Cache_UnlockResource(0, (struct CacheResourceNode *)found);
         }
         ((LevelActor *)actorStorage)->resource = LocatePackSection(entry, key, 0, &((LevelActor *)actorStorage)->resourceFlags);
 #line 55
         ((LevelActor *)actorStorage)->resourceKey = GetDirectoryEntry(entry, key, 2);
-        resource2 = Cache_RequestResource(0, ((LevelActor *)actorStorage)->resource,
-                                 ((LevelActor *)actorStorage)->resource, ((LevelActor *)actorStorage)->resourceFlags,
+        resource2 = Cache_RequestResource(0, (u32)((LevelActor *)actorStorage)->resource,
+                                 (u32)((LevelActor *)actorStorage)->resource, (u32)((LevelActor *)actorStorage)->resourceFlags,
                                  0, 0, 0, &g_gameObjectResetAnimInfoText, 1);
         if (resource2 != 0) {
             node = ((void *)(*(void **)resource2));
@@ -68,7 +69,7 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
             modelBounds = GetPackSection(node, 0);
             ((LevelActor *)actorStorage)->behavior.callback11C(actorStorage, &((LevelActor *)actorStorage)->behavior);
 #line 63
-            Graphu64_TransformBoundingBox(&((LevelActor *)actorStorage)->transform, modelBounds, &((LevelActor *)actorStorage)->bounds);
+            Graphu64_TransformBoundingBox((f32 (*)[4])(void *)&((LevelActor *)actorStorage)->transform, modelBounds, (ModelBoundingBox *)&((LevelActor *)actorStorage)->bounds);
 #line 64
             Gastate_ResetAnimationReference(&((LevelActor *)actorStorage)->currentTrack.time);
             Gastate_ResetAnimationReference((char *)&((LevelActor *)actorStorage)->previousTrack.time);
@@ -82,16 +83,16 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
             if (extra == -1) {
                 extra = 0;
             }
-            ((LevelActor *)actorStorage)->currentTrack.next = extra;
+            ((LevelActor *)actorStorage)->currentTrack.next = (s16)extra;
             ((LevelActor *)actorStorage)->currentTrack.blending = 0;
             if (((LevelActor *)actorStorage)->currentTrack.current != extra) {
                 ((LevelActor *)actorStorage)->currentTrack.active = 1;
             }
             ((LevelActor *)actorStorage)->behavior.old_state = -1;
-            ((LevelActor *)actorStorage)->behavior.state_result = extra;
-            Cache_UnlockResource(0, resource2);
+            ((LevelActor *)actorStorage)->behavior.state_result = (s8)extra;
+            Cache_UnlockResource(0, (struct CacheResourceNode *)resource2);
         }
-        Cache_UnlockResource(0, resource1);
+        Cache_UnlockResource(0, (struct CacheResourceNode *)resource1);
     }
 }
 
@@ -110,19 +111,19 @@ void Gobjinst_PrefetchModel(void *modelDirectory, s32 directoryBank, s32 modelIn
     s32 resourceFlags;
 
     key = GetDirectoryEntry(modelDirectory, directoryBank, (u16)modelIndex);
-    resource1 = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &g_gameObjectAnimIndexText, 1);
+    resource1 = Cache_RequestResource(0, (u32)key, (u32)key, 24, 0, 0, 0, g_gameObjectAnimIndexText, 1);
     if (resource1 == 0) {
         return;
     }
     pins[(*pinCount)++] = resource1;
     entry = ((s32 *)(*(void **)resource1));
     animationKey = GetDirectoryEntry(entry, key, 1);
-    found = Cache_RequestWordCountedResource(0, &animationMetadata, animationKey, &s_animModelsIndexText, 1);
+    found = Cache_RequestWordCountedResource(0, (void **)&animationMetadata, animationKey, &s_animModelsIndexText, 1);
     if (found != 0) {
         pins[(*pinCount)++] = found;
     }
     resource = LocatePackSection(entry, key, 0, &resourceFlags);
-    resource2 = Cache_RequestResource(0, resource, resource, resourceFlags, 0, 0, 0, &g_gameObjectResetAnimInfoText, 1);
+    resource2 = Cache_RequestResource(0, (u32)resource, (u32)resource, (u32)resourceFlags, 0, 0, 0, &g_gameObjectResetAnimInfoText, 1);
     if (resource2 != 0) {
         pins[(*pinCount)++] = resource2;
     }
@@ -178,7 +179,7 @@ void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor, f32 frameStep) {
         }
     }
     Gobjinst_UpdateActorGroundRotation(actor, frameStep);
-    resource = Cache_RequestResource(0, actor->resource, actor->resource, actor->resourceFlags, 0, 0, 0, s_actorModelAllocationTag, 1);
+    resource = Cache_RequestResource(0, (u32)actor->resource, (u32)actor->resource, (u32)actor->resourceFlags, 0, 0, 0, (const char *)s_actorModelAllocationTag, 1);
     if (resource != 0) {
         box = GetPackSection(((void *)(*(void **)resource)), 0);
         actor->behavior.callback11C(actor, &actor->behavior);
@@ -219,7 +220,7 @@ void Gobjinst_UpdateActorGroundRotation(LevelActor *actor, f32 frameStep) {
             if (rotationBlend > g_actorRotationBlendAndResourceTuning[0]) {
                 rotationBlend = g_actorRotationBlendAndResourceTuning[0];
             }
-            Graphu64_InterpolateQuaternionWithLinearFallback(rotation, rotationBlend, rotation, &vec);
+            Graphu64_InterpolateQuaternionWithLinearFallback(rotation, rotationBlend, rotation, &vec.x);
         }
     }
 }
@@ -232,8 +233,8 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination, f
     s32 collided;
     f32 saved;
 
-    if ((((LevelActor *)(actor))->flags & 0x10000) && ((LevelActor *)(actor))->behavior.entry != 0) {
-        LevelActor *view = (LevelActor *)actor;
+    if ((((LevelActor *)(void *)(actor))->flags & 0x10000) && ((LevelActor *)(void *)(actor))->behavior.entry != 0) {
+        LevelActor *view = (LevelActor *)(void *)actor;
         StateEntry *state = view->behavior.entry;
         void *previous = view->model;
         u16 *current;
@@ -244,7 +245,7 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination, f
             collision = &g_defaultActorCollisionInfo;
         }
         saved = collision->GravityAcceleration;
-        if ((u32)(((LevelActor *)(actor))->behavior.result - 11020) < 8) {
+        if ((u32)(((LevelActor *)(void *)(actor))->behavior.result - 11020) < 8) {
             collision->GravityAcceleration = 0.0f;
         }
         old_contact = previous;
@@ -267,6 +268,6 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination, f
             view->behavior.updateStatus(view, &view->behavior, collision);
         }
     } else {
-        ((LevelActor *)(actor))->position0 = *destination;
+        ((LevelActor *)(void *)(actor))->position0 = *destination;
     }
 }

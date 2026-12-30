@@ -16,6 +16,7 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/WEAPON_POOLS.H"
+#include "PICKUP/PICKUP_APPLYPOWERUP.H"
 
 
 void Pickup_TryCollectActor(void *actor, void *pickup) {

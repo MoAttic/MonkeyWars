@@ -8,6 +8,8 @@
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "TYPES.H"
 #include "AI/NAV/PICKUPTARGET.H"
+#include "AI/NAV/SEARCH_NODE_STATE.H"
+#include "AI/NAV/ROUTECOST/ROUTECOST.H"
 
 extern s32 Route_GetRouteRelation(void *relationTable, s32 sourceNode, s32 destinationNode);
 
@@ -24,7 +26,7 @@ extern void *Portal_GetGraphPoint(void *, s32);
 s32 Nav_UpdateRouteIntermediateGoal(AiController *owner) {
     s32 *base;
 
-    base = &g_navigationGraph;
+    base = (s32 *)&g_navigationGraph;
     if (base != 0) {
         if (owner->fallback == -1) {
             return 1;
@@ -47,7 +49,7 @@ void Nav_SetLinkedActorNodeCosts(char *actor) {
     if (table != 0) {
         value = g_linkedActorNodeDefaultCost;
         for (i = 0; i < AI_CANDIDATE_SLOTS; i++) {
-            LevelActor *a = ((AiController *)actor)->candidates[i];
+            LevelActor *a = ((AiController *)(void *)actor)->candidates[i];
             if (a) {
                 SharedPlayer *player = a->behavior.animation;
                 AiController *other = player->aiController;

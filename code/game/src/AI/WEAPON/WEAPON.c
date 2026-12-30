@@ -47,6 +47,9 @@
 #include "WEAPONS/WEAPON_RACK.H"
 #include "PORT/IMAGE_PLAY.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
+#include "COMMON/NAVIGATION_ACTOR_SEARCH_VIEWS.H"
+#include "COMMON/TARGET.H"
+#include "AI/WEAPON/WEAPON.H"
 
 extern void Player_ReleaseObjectHandles(void *);
 extern int use_hd_weapon_models(int player_weapon_class_mode);
@@ -54,6 +57,7 @@ extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode
 
 /* 80231F5C_5.CPP */
 void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, void *unused1, s32 effect) {
+    (void)unused1;
     LevelActor *target = aiTarget;
     Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(target->behavior.animation)), effect);
 #line 48
@@ -353,6 +357,7 @@ void Weapon_ResetControllerAndSpin(LevelActor *actor, struct Dest *fireState) {
 }
 
 s32 Weapon_IsTriggerReleasedOrBlocked(LevelActor *actor, void *unusedFireState, SharedPlayer *actorView) {
+    (void)unusedFireState;
     s32 wasFireRequested;
     AiController *control;
 
@@ -379,6 +384,7 @@ s32 Weapon_IsTriggerReleasedOrBlocked(LevelActor *actor, void *unusedFireState, 
 }
 
 void Weapon_ReleaseLinkedActorHandles(struct LevelActor *weaponActor, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     Player_ReleaseObjectHandles(((void *)((((LevelActor *)(weaponActor))->behavior.animation))));
 #line 352
 }
@@ -411,6 +417,7 @@ void Weapon_UpdateTriggerReleaseState(struct LevelActor *actor, struct Dest *att
             case 8:
                 G_SoundAt(2622, state->actor.position0, -1);
 #line 379
+                [[fallthrough]];
             case 0:
             case 14:
                 Playerai_StopSecondaryAttachedSound(state);
@@ -440,6 +447,7 @@ extern int Weaponai_FindNextUsableWeapon(void *player);
 
 
 void Weapon_ReleaseHandlesAndExitState39(struct LevelActor *weaponActor, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     void *weaponOwner = ((LevelActor *)weaponActor)->behavior.animation;
     Player_ReleaseObjectHandles(weaponOwner);
 #line 411
@@ -450,6 +458,7 @@ void Weapon_ReleaseHandlesAndExitState39(struct LevelActor *weaponActor, struct 
 }
 
 void Weapon_PlayStartupCue9E2(struct LevelActor *weaponActor, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     void *weaponOwner;
     weaponOwner = ((void *)((((LevelActor *)(weaponActor))->behavior.animation)));
 #line 419
@@ -515,7 +524,7 @@ void Weapon_UpdateNormalFireAction(struct LevelActor *actor, struct Dest *attack
     s16 idx;
     s32 action;
 
-    weaponOwner = ((void *)(((LevelActor *)o)->behavior.animation));
+    weaponOwner = ((void *)(((LevelActor *)(void *)o)->behavior.animation));
 #line 475
     idx = ((SharedPlayer *)weaponOwner)->actionState;
     action = g_weaponActionRecords[idx].action;
@@ -524,7 +533,7 @@ void Weapon_UpdateNormalFireAction(struct LevelActor *actor, struct Dest *attack
         ((SharedPlayer *)weaponOwner)->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(weaponOwner);
     } else {
         attack->fireMode = 1;
-        if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !((u32)((SharedPlayer *)o)->actor.flags & 0x400u)) {
+        if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !((u32)((SharedPlayer *)(void *)o)->actor.flags & 0x400u)) {
             Actor_RequestActorState(actor, attack, action);
         }
     }
@@ -702,6 +711,7 @@ void Weapon_RequestReleaseOnEnabledEvent(struct LevelActor *a, struct Dest *b) {
 }
 
 void Weapon_PlayStartupCue80C(struct LevelActor *weaponActor, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     void *weaponOwner;
     weaponOwner = ((void *)((((LevelActor *)(weaponActor))->behavior.animation)));
 #line 655

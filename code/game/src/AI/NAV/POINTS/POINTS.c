@@ -6,6 +6,7 @@
 #include "COMMON/ACTORREC.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "TYPES.H"
+#include "AI/NAV/POINTS/POINTS.H"
 
 extern void *Portal_FindSearchNode(void *, s32);
 

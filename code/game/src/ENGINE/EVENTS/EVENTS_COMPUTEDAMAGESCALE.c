@@ -187,22 +187,34 @@ void Events_ApplyRadialDamageWithKnockback(void *source, void *target, s32 kind,
 }
 
 void Events_PreserveEventArgument(int unused0, int unused1, int unused2, int eventArgument) {
+    (void)unused0;
+    (void)unused1;
+    (void)unused2;
     int *p = &eventArgument;
     *p = eventArgument;
 }
 
 _Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_RunFirstNodeOperation payload has the size of the handler payload");
 void Events_RunFirstNodeOperation(void *actor, void *unusedTarget, s32 unusedKind, CVector3 input, ContactEffectStyle unusedParamsBits) {
+    (void)unusedTarget;
+    (void)unusedKind;
+    (void)unusedParamsBits;
   Events_UpdateNodeAtPosition(actor, input, 1);
 }
 
 _Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_RunSecondNodeOperation payload has the size of the handler payload");
 void Events_RunSecondNodeOperation(void *actor, void *unusedTarget, s32 unusedKind, CVector3 input, ContactEffectStyle unusedParamsBits) {
+    (void)unusedTarget;
+    (void)unusedKind;
+    (void)unusedParamsBits;
   Events_UpdateNodeAtPosition(actor, input, 0);
 }
 
 _Static_assert(sizeof(CEventValueFormat7a) <= sizeof(ContactEffectStyle), "Events_StartCameraFadeAtPoint payload fits in the handler payload");
 void Events_StartCameraFadeAtPoint(void *unused0, void *unused1, s32 unused2, CVector3 testPoint, ContactEffectStyle fadeParamsBits) {
+    (void)unused0;
+    (void)unused1;
+    (void)unused2;
     CEventValueFormat7a fadeParams;
     __builtin_memcpy(&fadeParams, &fadeParamsBits, sizeof fadeParams);
     NodeEventsStartCameraFadeAtPoint *node;
@@ -210,7 +222,7 @@ void Events_StartCameraFadeAtPoint(void *unused0, void *unused1, s32 unused2, CV
     node = g_gameSession.players->active.head;
     while (node != 0) {
         if (Gsky_ContainsVisiblePoint(node, testPoint) != 0) {
-            Gsky_StartFade(node, fadeParams.a, fadeParams.b, fadeParams.c, fadeParams.m_u8_Value4,
+            Gsky_StartFade((struct GameplayCamera *)node, fadeParams.a, fadeParams.b, fadeParams.c, fadeParams.m_u8_Value4,
                           fadeParams.m_u8_Value5, fadeParams.f, fadeParams.m_u8_Value7);
         }
         node = ((NodeEventsStartCameraFadeAtPoint *)(node->next));
@@ -219,6 +231,9 @@ void Events_StartCameraFadeAtPoint(void *unused0, void *unused1, s32 unused2, CV
 }
 
 void Events_ConsumeEventArgument(int unused0, int unused1, int unused2, int eventArgument) {
+    (void)unused0;
+    (void)unused1;
+    (void)unused2;
     int *p = &eventArgument;
     *p = eventArgument;
 }
@@ -226,6 +241,8 @@ void Events_ConsumeEventArgument(int unused0, int unused1, int unused2, int even
 /* Moves the target actor's linked player to the requested position, then raises the event on the actor. */
 _Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_RequestActorPosition payload has the size of the handler payload");
 void Events_RequestActorPosition(void *source, void *target, s32 kind, CVector3 position, ContactEffectStyle positionParamsBits) {
+    (void)source;
+    (void)kind;
     struct IntPair positionParams;
     __builtin_memcpy(&positionParams, &positionParamsBits, sizeof positionParams);
     s32 mode = positionParams.first;

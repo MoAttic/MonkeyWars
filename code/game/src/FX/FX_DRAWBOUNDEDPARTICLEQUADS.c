@@ -20,6 +20,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "FX/FX_LINE.H"
+#include "FX/FX_DRAWBOUNDEDPARTICLEQUADS.H"
 extern Box g_cameraVolumeBounds;
 #include "RENDER/NATIVE_EFFECT.H"
 #include "COMMON/S1.H"
@@ -441,7 +442,7 @@ void Fx_DrawLine(CVector3 from, CVector3 to, f32 width, const f32 color[3], f32 
     if (!(across > 0.0f)) {
         return; /* it runs straight away from the eye */
     }
-    const s32 wanted = (s32)ceilf(length / FX_LINE_PIECE), pieces = wanted < FX_LINE_PIECES ? wanted : FX_LINE_PIECES;
+    const s32 wanted = (s32)(ceilf(length / FX_LINE_PIECE)), pieces = wanted < FX_LINE_PIECES ? wanted : FX_LINE_PIECES;
     BeginTintedDraws();
     Effect_SetBlend(R_BLEND_ADDITIVE);
     Effect_SetIntensity(R_Smoke_Mask(R_SMOKE_MASK_STROKE), R_SMOKE_MASK_SIZE, R_SMOKE_MASK_SIZE);

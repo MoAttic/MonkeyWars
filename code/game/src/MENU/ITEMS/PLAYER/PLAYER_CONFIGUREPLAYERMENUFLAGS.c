@@ -10,6 +10,7 @@ char g_fmtDec4Pad[] = "%04d";
 /* The setup of the four death dialogs: marks the player and shows the respawn prompt, the last of the three entries.
    The cartridge also writes the flags of entries 7, 11 and 13 to 15, which no death dialog has. */
 void Player_ConfigurePlayerMenuFlags(MenuBuildState *menu, MessageList *unusedList) {
+    (void)unusedList;
     enum { RESPAWN_PROMPT_ENTRY = 2 };
     if (menu->selectionPlayer != 0) {
         menu->selectionPlayer->roundResetWordA = 1;

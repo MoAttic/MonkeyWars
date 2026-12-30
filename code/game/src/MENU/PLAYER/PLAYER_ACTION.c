@@ -140,6 +140,7 @@ int G_MenuPlayersAction(int owner, const MwuiAction *action)
     case MWUI_ACT_BACK: Players_CaptureCancel(); return UI_ScreenClose(owner);
     case MWUI_ACT_ADJUST: delta = action->delta < 0 ? -1 : 1; break;
     case MWUI_ACT_ACTIVATE: break;
+    case MWUI_ACT_LEVEL:
     default: return MOTECH_ERR_INVALID;
     }
     if (Players_Capturing())

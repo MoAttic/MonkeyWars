@@ -22,6 +22,7 @@
 
 
 #include "COMMON/RESOURCELOADSTATE.H"
+#include "ENGINE/PARTICLE/PARTICLE_HASKINDZEROENTRY.H"
 
 /* Whether a weapon record lists, in its primary three modes or its three computer classes, an entry of the given kind for the id. */
 static s32 weaponListsKind(const WeaponRecord *weapon, u16 id, s32 kind) {
@@ -116,15 +117,12 @@ extern void Particle_Release(void *, void *);
 void Particle_HandlePlayerContact(void *particle, void *player) {
     Triple scratch;
     struct IntPair pair;
-    s32 eventHalfwordOffset;
     struct Shared_ParticleEvents *events;
     s32 contactEventIndex;
     s32 contactEffectId;
     s32 model;
     s32 contactSoundId;
     EffectEntry *particleDescription;
-    void *eventParameterAddress;
-    void *eventHalfwordAddress;
 
     memset(&scratch, 0, 12);
     if (((Shared_Particle *)particle)->inst.type == 1039) {
@@ -148,13 +146,10 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
     } else {
         contactEventIndex = 10;
     }
-    eventHalfwordOffset = contactEventIndex * 2;
     events = ((struct Shared_ParticleEvents *)(Effect_PackRef(g_world.batchSlotPool.resource, particleDescription->impactRef)));
 #line 161
-    eventHalfwordAddress = (char *)events + eventHalfwordOffset;
     model = events->particles[contactEventIndex];
     contactEffectId = events->effects[contactEventIndex];
-    eventParameterAddress = (char *)events + (contactEventIndex * 8);
     pair = events->parameters[contactEventIndex];
     contactSoundId = events->sounds[contactEventIndex];
 #line 167
@@ -166,7 +161,7 @@ void Particle_HandlePlayerContact(void *particle, void *player) {
         Particle_SpawnChildEffect(particle, model, ((Shared_Particle *)particle)->space, 1);
     }
     if (contactSoundId != 0xFFFF) {
-        G_SoundAt((s16)contactSoundId, ((Shared_Particle *)particle)->inst.pos, -1);
+        G_SoundAt((uint32_t)(s16)contactSoundId, ((Shared_Particle *)particle)->inst.pos, -1);
     }
     Particle_Release(&g_world.batchSlotPool, particle);
     Particle_StopSound(particle);

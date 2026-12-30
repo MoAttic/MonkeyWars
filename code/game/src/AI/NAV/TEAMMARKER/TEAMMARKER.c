@@ -18,6 +18,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "AI/NAV/NAV_EVALUATECAPTUREFLAGMARKERSEARCH.H"
 #include "include_asm.h"
+#include "AI/NAV/TEAMMARKER/TEAMMARKER.H"
 
 extern f32 Scaled_GetScaledAggression(void *controller);
 

@@ -14,6 +14,7 @@
 #include "GFX/TEXT/ONSCREEN_GETFONTTEXTURE.H"
 #include "include_asm.h"
 #include "COMMON/FIXED_STEP.H"
+#include "ONSCRN/ONSCRN_DECLARATIONS.H"
 
 /* 802A6AC0_9.CPP */
 
@@ -98,7 +99,7 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
     fade = &g_gameSettings.hudFade;
     OnScreen_FillRectangle(left, (s32) ((f32) y + scale * 9.0f),
                   (s32) (left + ((int64_t) (right - left) * bar->mover.handle) / 100),
-                  (s32) ((f32) y + scale * 15.0f), red, green, blue,
+                  (s32) ((f32) y + scale * 15.0f), (unsigned char)red, (unsigned char)green, (unsigned char)blue,
                   (u8) (*fade * 180 / 255));
     if (which == 1) {
         shift = scale * 27.0f;
@@ -252,7 +253,7 @@ void OnScreen_UpdateMoverScript(COverlay *m) {
 }
 
 void OnScreen_DrawBevelBox(s32 x0,s32 y0,s32 x1,s32 y1,s32 border,s32 invert,s32 red,s32 green,s32 blue,s32 alpha) {
-    u8 r=red,g=green,b=blue,a=alpha;
+    u8 r=(u8)red,g=(u8)green,b=(u8)blue,a=(u8)alpha;
     s32 lightR,lightG,lightB,darkR,darkG,darkB;
     lightR=(s32)(invert ? (u32)r>>1U : (u32)r<<1U);
     lightG=(s32)(invert ? (u32)g>>1U : (u32)g<<1U);

@@ -13,6 +13,7 @@
 #include "PORT/HUD_ANCHOR.H"
 #include "debug/dbg_probe.h"
 #include "WEAPONS/WEAPON_RACK.H"
+#include "AI/PLAYER/PLAYERAI_DRAWAMMOCOUNTERS.H"
 
 /** Words of one mover script. The tables hold the script of the small screen, then the script of the match grid. */
 enum { AMMO_SCRIPT_WORDS = 12 };

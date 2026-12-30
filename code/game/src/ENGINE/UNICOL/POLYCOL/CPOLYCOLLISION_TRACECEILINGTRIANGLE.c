@@ -19,6 +19,7 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "assets/pack_model.h"
+#include "qcommon/com_opaque.h"
 
 extern void Graphu64_MultiplyAffineMatrices(void *, void *, void *);
 
@@ -51,12 +52,12 @@ void CPolyCollision_TraceElementMesh(void *contextAddress) {
     PlacedProp *collisionElement = (PlacedProp *)ctx->element;
     void **meshResource = (void **)collisionElement->loadedResource;
     if (meshResource != 0) {
-        Graphu64_MultiplyAffineMatrices(&ctx->transform, (f32 *)collisionElement->matrix, &ctx->matrix);
+        Graphu64_MultiplyAffineMatrices(&ctx->transform, (f32 *)(void *)collisionElement->matrix, &ctx->matrix);
         const uint32_t key = Geometry_ModelBlockKey(*(void **)meshResource);
         const Pack_Model *meshData = Geometry_ModelPack(key);
         const s32 partCount = (s32)meshData->part_count;
         for (s32 index = 0; index < partCount; index++) {
-            PolyCol_TraceMeshPart(contextAddress, (void *)meshData, (u32)index);
+            PolyCol_TraceMeshPart(contextAddress, Com_Opaque(meshData), (u32)index);
         }
     }
 }
@@ -81,7 +82,7 @@ void CPolyCollision_TraceCeilingTriangle(ActorMotion *actor) {
            if ((flags->dwFlags & 0x100000u) == 0) {
             query.vertexCount = 3;
             for (i = 0; i < 3; i++) {
-                CollisionBuildVertex *vtx = ((CollisionBuildVertex *)(((CollisionBuildTriangle *)data)->fields.v[i]));
+                CollisionBuildVertex *vtx = ((CollisionBuildVertex *)(((CollisionBuildTriangle *)(void *)data)->fields.v[i]));
                 query.vertices[2 - i].x = vtx->x;
                 query.vertices[2 - i].y = vtx->ceiling +
                                          actor->heightMargin;

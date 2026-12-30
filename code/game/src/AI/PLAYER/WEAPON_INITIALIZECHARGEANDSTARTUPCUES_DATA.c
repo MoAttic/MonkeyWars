@@ -9,6 +9,7 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "TYPES.H"
+#include "WEAPONS/PLAYERRECAT1450V1.H"
 
 
 
@@ -25,7 +26,7 @@ void Playerai_StartPrimaryAttachedSound(SharedPlayer *actor, s32 soundId) {
     }
     if (g_world.frozen == 0 && g_gameSession.simFrozen == 0) {
         G_SoundStop(actor->firstHandle);
-        actor->firstHandle = G_SoundAt(soundId, *(CVector3 *)soundPosition, (intptr_t)actor);
+        actor->firstHandle = G_SoundAt((uint32_t)soundId, *(CVector3 *)soundPosition, (intptr_t)actor);
 #line 29
     }
 }
@@ -49,7 +50,7 @@ void Playerai_StartSecondaryAttachedSound(SharedPlayer *actor, s32 soundId) {
             soundPosition = &actor->actor.position0;
         }
         G_SoundStop(actor->startupSoundNode);
-        actor->startupSoundNode = G_SoundAt(soundId, *(CVector3 *)soundPosition, (intptr_t)actor);
+        actor->startupSoundNode = G_SoundAt((uint32_t)soundId, *(CVector3 *)soundPosition, (intptr_t)actor);
 #line 50
     }
 }
@@ -69,5 +70,6 @@ void Playerai_MoveAttachedSounds(const SharedPlayer *player) {
 }
 
 void Playerai_StartTransitionState(void *player, s32 transitionParameter) {
+    (void)transitionParameter;
     Player_SetPlayerState(player, player, 16);
 }

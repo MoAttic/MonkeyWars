@@ -582,7 +582,7 @@ static int open_notice(void) {
     }
     keep_run();
     g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
-    Random_SetSelectedStage(room->mode, room->level);
+    Random_SetSelectedStage((s32)room->mode, room->level);
     return UI_ScreenOpen(TRIALS_NEXT_MATCH_START);
 }
 

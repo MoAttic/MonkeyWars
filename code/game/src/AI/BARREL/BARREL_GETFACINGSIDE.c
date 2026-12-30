@@ -12,6 +12,7 @@
 #include "COMMON/PROBE.H"
 #include "COMMON/MATH_HELPERS.H"
 #include "ENGINE/INSTANCE/GOBJINST_GETACTOROFFSETPOSITIONANDMODEL.H"
+#include "AI/BARREL/BARREL_GETFACINGSIDE.H"
 
 /* 800C6E84_25.CPP */
 /* ROM-grounded data: src/k_BarrelGetfacingsideOneWords_BarrelGetfacingside.c */
@@ -186,6 +187,7 @@ extern f32 Gobjinst_GetActorHeight(void *);
  * clamped to the target's aim point) to the target is compared with the target's forward vector: 0 when the angle
  * between them is not under half the cone, else -1 or 1 for the side. */
 s32 Barrel_GetFacingSide(LevelActor *self, void *unused, LevelActor *target, f32 cone) {
+    (void)unused;
     CVector3 dir;
     CVector3 facing;
     CVector3 forward;

@@ -57,7 +57,7 @@ static void seat_players(int players) {
         Shared_PlayerSettingsRecord *slot = &g_gameSettings.playerSettings[i];
 
         slot->enabled = 1;
-        slot->slot = i;
+        slot->slot = (u8)i;
         if (g_localPlayerProfiles[i].player < 0) {
             Player_InitializeProfileSlot(i);
         }

@@ -17,6 +17,7 @@
 #include "COMMON/TRIPLE.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "WEAPONS/WEAPON_RACK.H"
+#include "AI/PLAYER/PLAYERAI_COMPUTEAIMROTATION.H"
 
 s32 Cbarrel_TestTargetEyeObstruction(void *, void *, void *);
 /* Whether the target's view reports an active shield. */
@@ -105,8 +106,7 @@ CQuatern Playerai_ComputeAimRotation(SharedPlayer *player, SharedPlayer **target
     CVector3 axis;
     CQuatern correction, facing, result;
     SharedPlayer *other, *best;
-    u8 *enable;
-    f32 angle, dot, threshold, half, amount, scale;
+    f32 angle, dot, threshold, amount, scale;
     s32 count, i, firstSpecial, secondSpecial;
 
     bestPosition.x = 0.0f;

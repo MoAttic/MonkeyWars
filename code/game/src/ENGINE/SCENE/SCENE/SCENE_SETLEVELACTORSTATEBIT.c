@@ -13,6 +13,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
+#include "COMMON/SCENE_CALLS.H"
 
 /* SCENE_7.CPP */
 extern s32 GetPackSectionSize(s32 *table, s32 index);
@@ -131,7 +132,7 @@ void *Scene_RequestBinaryResourceByKey(Shared_World *world, s32 resourceId, s32 
     }
     result = LocatePackSection(((void *)(world->lookupDirectory)), world->lookupBank, idx, &resourceSize);
 #line 294
-    return Cache_RequestResource(0, result, result, resourceSize, mode, 0, &CResource_UnpackRequest, &s_binaryBlockText, direct);
+    return Cache_RequestResource(0, (u32)result, (u32)result, (u32)resourceSize, (u32)mode, 0, (void *)&CResource_UnpackRequest, s_binaryBlockText, (u32)direct);
 }
 
 /* Starts a sound effect from the world's sound table: looks the id up (0 or unknown returns 0),
@@ -140,12 +141,12 @@ void *Scene_RequestBinaryResourceByKey(Shared_World *world, s32 resourceId, s32 
 
 extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
-extern void Scene_UnpackImagesWithLowBoost();
-extern void Scene_UnpackImagesWithHighBoost();
+extern void Scene_UnpackImagesWithLowBoost(void *, void **);
+extern void Scene_UnpackImagesWithHighBoost(void *, void **);
 extern s32 s_graphicsetText;
 void *Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra) {
     s32 index;
-    s32 *behaviour;
+    void *behaviour;
     s32 handle;
     s32 out;
 
@@ -159,13 +160,13 @@ void *Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra) 
     }
     switch (id) {
     case 5:
-        behaviour = &Scene_UnpackImagesWithLowBoost;
+        behaviour = (void *)&Scene_UnpackImagesWithLowBoost;
         break;
     case 7:
-        behaviour = &Scene_UnpackImagesWithHighBoost;
+        behaviour = (void *)&Scene_UnpackImagesWithHighBoost;
         break;
     default:
-        behaviour = &CResource_UnpackRequest;
+        behaviour = (void *)&CResource_UnpackRequest;
         break;
     }
     switch (id) {
@@ -189,6 +190,6 @@ void *Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra) 
     }
     handle = LocatePackSection(((void *)(world->resourceKindDirectory)), world->resourceKindBank, index, &out);
 #line 346
-    return Cache_RequestResource(0, handle, handle, out, flags, (uintptr_t)world, behaviour, &s_graphicsetText, extra);
+    return Cache_RequestResource(0, (u32)handle, (u32)handle, (u32)out, (u32)flags, (uintptr_t)world, behaviour, (const char *)&s_graphicsetText, (u32)extra);
 #line 347
 }

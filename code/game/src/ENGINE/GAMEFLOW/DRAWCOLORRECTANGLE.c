@@ -7,6 +7,7 @@
 #include "COMMON/PAKQUEUESTATE.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "TYPES.H"
+#include "ENGINE/GAMEFLOW/DRAWCOLORRECTANGLE.H"
 
 
 void Pools_ResetActorPools(void *owner, s32 count);
@@ -22,6 +23,7 @@ void DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s
 
 /** Thin wrapper around Control_CommitControllerInputs. */
 void CommitSessionInputs(void *unused) {
+    (void)unused;
     Control_CommitControllerInputs();
 }
 

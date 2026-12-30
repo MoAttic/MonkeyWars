@@ -84,6 +84,7 @@ void Session_AdvanceIntroForMemorySize(GameSession *session) {
 }
 
 void Session_DrawIntroBackdrop(struct GameSession *unusedGameSession) {
+    (void)unusedGameSession;
     s32 width;
     s32 height;
 

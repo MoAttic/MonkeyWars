@@ -46,8 +46,8 @@ static void add_triangle(const float a[3], const float b[3], const float c[3]) {
     const float *corners[3] = {a, b, c};
     for (uint32_t i = 0; i < 3; ++i) {
         const uint32_t v = s_triangles * 3 + i;
-        s_vertices[v] = motech_vec3(corners[i][0] / FIGHTER_UNITS_PER_METRE, corners[i][1] / FIGHTER_UNITS_PER_METRE,
-                                    corners[i][2] / FIGHTER_UNITS_PER_METRE);
+        s_vertices[v] = motech_vec3(corners[i][0] / (f32)FIGHTER_UNITS_PER_METRE, corners[i][1] / (f32)FIGHTER_UNITS_PER_METRE,
+                                    corners[i][2] / (f32)FIGHTER_UNITS_PER_METRE);
         s_indices[v] = v;
     }
     s_surfaces[s_triangles++] = 0;
@@ -115,7 +115,7 @@ static void level_ground(const float low[3], const float high[3]) {
         if (rect->x > high[0] || rect->z < low[0] || rect->y > high[2] || rect->w < low[2])
             continue;
         PropSet *set = GetPackSection(*(void **)sector->resource, 0);
-        PlacedProp *prop = (PlacedProp *)(set + 1);
+        PlacedProp *prop = (PlacedProp *)(void *)(set + 1);
         for (s32 n = 0; n < set->count; ++n, ++prop) {
             if (!((uint32_t)prop->flags & PROP_OPEN) && prop->min.x <= high[0] && prop->max.x >= low[0] && prop->min.y <= high[1] &&
                 prop->max.y >= low[1] && prop->min.z <= high[2] && prop->max.z >= low[2])
@@ -160,8 +160,8 @@ static void volume_ground(const float low[3], const float high[3]) {
 bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
     float low_units[3], high_units[3];
     for (int k = 0; k < 3; ++k) {
-        low_units[k] = low[k] * FIGHTER_UNITS_PER_METRE;
-        high_units[k] = high[k] * FIGHTER_UNITS_PER_METRE;
+        low_units[k] = low[k] * (f32)FIGHTER_UNITS_PER_METRE;
+        high_units[k] = high[k] * (f32)FIGHTER_UNITS_PER_METRE;
     }
     s_triangles = 0;
     const Level *level = Level_InPlay();

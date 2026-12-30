@@ -12,6 +12,7 @@
 #include "assets/pack_model.h"
 #include "motech/status.h"
 #include "ui/preview_bay.h"
+#include "qcommon/com_opaque.h"
 
 /** Unpacks one packed matrix record into 16 floats. Defined by the matrix code of the game. */
 extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
@@ -73,7 +74,7 @@ static void measure(struct LevelActor *actor, struct Dest *behavior, struct Acto
     for (uint32_t i = 0; i < model->vertex_count; i++) {
         const uint32_t carries = model->vertex_bones != NULL ? model->vertex_bones[i] : 0;
         if (carries != held) {
-            Graphu64_UnpackFixedMatrix(bone, (void *)(records + carries * MATRIX_BYTES));
+            Graphu64_UnpackFixedMatrix(bone, Com_Opaque(records + carries * MATRIX_BYTES));
             held = carries;
         }
         see(g_gameSession.players->rendering.viewProjection, bone, model->vertices[i].position, &points[i]);

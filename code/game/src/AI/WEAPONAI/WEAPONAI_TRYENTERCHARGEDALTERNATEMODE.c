@@ -13,6 +13,7 @@
 #include "TYPES.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
+#include "AI/WEAPONAI/WEAPONAI_TRYENTERCHARGEDALTERNATEMODE.H"
 
 /* Handles a player's charged secondary action: refreshes the idle state when the action is not allowed and
  * picks the effect position (the weapon's at 0x128, else the player's); a player flagged 0x4000 that may
@@ -38,21 +39,21 @@ extern s32 Weaponai_TryRequestFiringState(void *, void *);
 static inline s32 can_fire(char *player) {
     s32 ammo;
 
-    if (((SharedPlayer *)(player))->jumpCooldown > 0.0f) {
+    if (((SharedPlayer *)(void *)(player))->jumpCooldown > 0.0f) {
         return 0;
     }
-    if (((SharedPlayer *)(player))->computerControlled != 0) {
+    if (((SharedPlayer *)(void *)(player))->computerControlled != 0) {
         return 1;
     }
     if (g_gameSettings.controllerMode != 1) {
         return 1;
     }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->playerIndex], ((SharedPlayer *)(player))->selectedWeapon);
+    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(void *)(player))->playerIndex], ((SharedPlayer *)(void *)(player))->selectedWeapon);
     if (ammo == 0) {
         G_SoundFlat(3405);
-        if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
+        if (((uintptr_t)(((SharedPlayer *)(void *)(player))->view))!= 0) {
 #line 54
-            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
+            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(void *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #line 55
                           g_chargedAlternateFirstMessageDuration);
         }
@@ -68,21 +69,21 @@ void Weaponai_TryEnterChargedAlternateMode(LevelActor *actor, struct Dest *fireS
 
     player = ((char *)(actor->behavior.animation));
 #line 68
-    action = g_weaponActionRecords[((SharedPlayer *)(player))->actionState].action;
-    if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
-        ((SharedPlayer *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
+    action = g_weaponActionRecords[((SharedPlayer *)(void *)(player))->actionState].action;
+    if (Player_HasAmmoForMode(player, ((SharedPlayer *)(void *)(player))->selectedWeapon) == 0) {
+        ((SharedPlayer *)(void *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
     }
-    if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
+    if (((uintptr_t)(((SharedPlayer *)(void *)(player))->view))!= 0) {
 #line 73
-        pos = (s32 *)(&((GameplayCamera *)(((SharedPlayer *)(player))->view))->position);
+        pos = (s32 *)(&((GameplayCamera *)(((SharedPlayer *)(void *)(player))->view))->position);
 #line 74
     } else {
-        pos = (s32 *)&((SharedPlayer *)(player))->actor.position0;
+        pos = (s32 *)&((SharedPlayer *)(void *)(player))->actor.position0;
     }
-    if (((u32)((SharedPlayer *)(player))->actionFlags & 0x4000u) && can_fire(player) && fireState->fireMode == 1) {
+    if (((u32)((SharedPlayer *)(void *)(player))->actionFlags & 0x4000u) && can_fire(player) && fireState->fireMode == 1) {
         type = fireState->fireMode;
         fireState->fireMode = 2;
-        if (((SharedPlayer *)(player))->ammo[1] >= 50) {
+        if (((SharedPlayer *)(void *)(player))->ammo[1] >= 50) {
             {
                 /* the three position words are f32 bits: the callee takes them as one CVector3 in XMM registers. */
                 CVector3 soundPosition;
@@ -93,9 +94,9 @@ void Weaponai_TryEnterChargedAlternateMode(LevelActor *actor, struct Dest *fireS
             Actor_RequestActorState(actor, fireState, 5);
         } else {
             G_SoundFlat(3405);
-            if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
+            if (((uintptr_t)(((SharedPlayer *)(void *)(player))->view))!= 0) {
 #line 85
-                Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)&g_gameSession.menu[0][6153]))),
+                Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(void *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)&g_gameSession.menu[0][6153]))),
 #line 86
                               Player_GetPlayerIndex(&g_gameSession.menu[0], player), g_chargedAlternateSecondMessageDuration);
             }

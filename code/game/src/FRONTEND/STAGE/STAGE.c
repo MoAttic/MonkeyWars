@@ -29,6 +29,7 @@
 #include "PORT/TRIAL_PARTNER.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
+#include "COMMON/STATEPAIR.H"
 
 /** Owner id of the in match screen the stage start opens. */
 constexpr int STAGE_GAME_SCREEN = 2;
@@ -274,7 +275,7 @@ void Stage_PlaceStageOpponents(void) {
             break;
         case 13:
             match->enabled = on;
-            (game->playerSettings + slot)->controlMode = on;
+            (game->playerSettings + slot)->controlMode = (u8)on;
             break;
         case 16:
             (game->playerSettings + slot)->controlMode = 2;
@@ -283,7 +284,7 @@ void Stage_PlaceStageOpponents(void) {
             if (boss == 0) {
                 boss = 1;
                 match->enabled = on;
-                (game->playerSettings + slot)->controlMode = on;
+                (game->playerSettings + slot)->controlMode = (u8)on;
             } else {
                 (game->playerSettings + slot)->controlMode = 0;
             }
@@ -292,12 +293,12 @@ void Stage_PlaceStageOpponents(void) {
             escorted = 1;
             match->enabled = on;
             match->m_nTalsetLives = 0;
-            (game->playerSettings + slot)->controlMode = on;
+            (game->playerSettings + slot)->controlMode = (u8)on;
             break;
         default:
             game->playerSettings[slot].controlMode = 0;
             if (escorted) {
-                game->playerSettings[slot].active = on;
+                game->playerSettings[slot].active = (u8)on;
             }
             break;
         }

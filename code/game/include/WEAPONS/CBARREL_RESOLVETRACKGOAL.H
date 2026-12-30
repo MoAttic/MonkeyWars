@@ -5,4 +5,8 @@ extern float g_trackGoalTargetHeightFactor;
 extern float k_barrelKindTwoApproachPadding;
 extern float k_barrelClearAimSearchRange;
 extern const float g_goalBesideActorClearance;
+
+#include "COMMON/LEVEL_ACTOR.H"
+struct Dest;
+void Cbarrel_ResolveTrackGoal(LevelActor *actor, struct Dest *tracker, CTargetInfo *out);
 #endif

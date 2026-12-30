@@ -7,4 +7,13 @@ extern void Menu_InitMenuItemFromDescriptor(MenuBuildEntry *w, MenuBuildItem *d,
 extern void Menu_StepSpriteFrame(MenuBuildState *object);
 extern s32 Menu_GetMirroredMenuFrame(MenuBuildState *object);
 extern s32 Menu_GetMenuItemExtraSize(s16 *record);
+
+#include "TYPES.H"
+#include "COMMON/SESSION_STATE.H"
+void Menu_ClearMenuItemList(MessageList *list);
+void *Menu_GetListContext(s8 *member);
+void *Menu_GetWidgetStyle(MenuBuildEntry *widget);
+void Menu_MeasureMenuItemText(MenuBuildEntry *object, f32 scale);
+void Menu_StartMenuPulse(MenuBuildState *object);
+void Menu_StopMenuPulse(MenuBuildState *object);
 #endif

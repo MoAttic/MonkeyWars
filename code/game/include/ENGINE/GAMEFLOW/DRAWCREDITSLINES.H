@@ -1,0 +1,4 @@
+#ifndef ENGINE_GAMEFLOW_DRAWCREDITSLINES_H
+#define ENGINE_GAMEFLOW_DRAWCREDITSLINES_H
+void DrawCreditsLines(void);
+#endif

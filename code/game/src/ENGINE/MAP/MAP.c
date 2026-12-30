@@ -12,6 +12,7 @@
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 
 #include "COMMON/WORLD.H"
+#include "ENGINE/MAP/MAP.H"
 
 void Map_ResetFramePool(void *batch) {
     EntryBlock *pool = batch;

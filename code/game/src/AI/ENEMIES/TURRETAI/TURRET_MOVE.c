@@ -9,6 +9,7 @@
 #include "GAME/BUILDDIRECTIONMATRIX.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "AI/ENEMIES/TURRETAI/TURRET_MOVE.H"
 
 /* Moves a rider along its path segment: limits the throttle change by the segment's length over its radius, then either rocks the throttle back and forth between 0 and 1 (mode 1, flipping direction at the ends) or steers it toward a target's projected distance along the segment (mode 2), eases the change through Graphu64_ApproachValue_TurretMove, clamps the throttle to 0..1 and places the rider at the segment's circle point for that throttle through Graphu64_InterpolateVector. */
 
@@ -163,10 +164,10 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, Dest *rider, CTargetInfo *r
                     from.y += Gobjinst_GetActorHeight(player) * lift;
                     to = other->actor.position0;
                     to.y += Gobjinst_GetActorHeight(other) * lift;
-                    blocked = CCollision_SweepPoint(player, from, to, &g_particleCollisionProbeResult);
+                    blocked = CCollision_SweepPoint(player, from, to, (char *)&g_particleCollisionProbeResult);
                     valid = 1;
                     if (blocked != 0) {
-                        valid = g_collisionCurrentActor->actor == other;
+                        valid = g_collisionCurrentActor->actor == (LevelActor *)other;
                     }
                     if (valid && (best == 0 || distance < nearest)) {
                         best = other;

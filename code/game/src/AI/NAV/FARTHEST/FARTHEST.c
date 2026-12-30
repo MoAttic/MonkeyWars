@@ -25,7 +25,7 @@ extern f32 Graphu64_GetSquaredDistance(f32 *, f32 *);
 
 /* Choose the farthest reachable neighbor linked by kinds 1, 2 or 7
  * from the actor that this state is following. */
-void Nav_SelectFarthestReachableNeighbor(AiController *object)
+static void Nav_SelectFarthestReachableNeighbor(AiController *object)
 {
     s32 neighbors[64];
     s32 links[64];
@@ -233,7 +233,7 @@ void Nav_SeekNearbyUnrestrictedGoal(struct SharedPlayer *sharedPlayer)
         if (table->m_nNavNodes > 0) {
             do {
                 entry = Portal_GetGraphPoint(table, index);
-                if (Graphu64_GetSquaredDistance(&((SharedPlayer *)(state->player))->actor.position0.x, entry) < threshold &&
+                if (Graphu64_GetSquaredDistance(&((SharedPlayer *)(state->player))->actor.position0.x, (f32 *)entry) < threshold &&
 #line 216
                     !(navigation_attributes(entry) & 0x04300000U)) {
                     Nav_AddGoalNode(table, index);
@@ -242,7 +242,7 @@ void Nav_SeekNearbyUnrestrictedGoal(struct SharedPlayer *sharedPlayer)
             } while (index < table->m_nNavNodes);
         }
         Route_SearchPathByKey(table, state->current);
-        Route_ReconstructSearchPath(table, &state->queue, 4);
+        Route_ReconstructSearchPath(table, state->queue, 4);
         value = table->result;
         state->mode = value;
         state->routeGoal = value;
@@ -271,7 +271,7 @@ void Nav_SeekUnclaimedMarker(struct SharedPlayer *actorStorage) {
     AiController *brain;
     void *v0;
 
-    LevelActor *object = actorStorage;
+    LevelActor *object = (LevelActor *)actorStorage;
     SharedPlayer *actor = ((SharedPlayer *)(object->behavior.animation));
 #line 252
 

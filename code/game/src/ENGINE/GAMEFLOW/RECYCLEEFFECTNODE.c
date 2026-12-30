@@ -1,5 +1,6 @@
 #include "include_asm.h"
 #include "COMMON/RESULTS.H"
+#include "COMMON/SCENE_CALLS.H"
 
 /** Unlink an active node and return it to the container's free list. */
 void RecycleEffectNode(void *container, EffectPoolNode *node) {

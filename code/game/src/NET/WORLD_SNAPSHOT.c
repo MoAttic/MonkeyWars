@@ -186,6 +186,8 @@ static size_t record_of(const Entity *entity, void *state) {
         memcpy(state, &record, sizeof record);
         return sizeof record;
     }
+    case WORLD_CLASS_MOVER:
+    case WORLD_CLASS_COUNT:
     default: {
         const LevelActor *actor = entity->object;
         WorldMoverState record = {.yaw = turn_of(actor->yaw), .state = actor->behavior.state};

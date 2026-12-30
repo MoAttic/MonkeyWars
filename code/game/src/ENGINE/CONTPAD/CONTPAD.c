@@ -486,13 +486,13 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
                 input->strafe = modern.has_sample ? modern.move.x : (f32)controller->previousStickX * 0.0125f;
                 /* A view that cannot turn this tick loses what the mouse moved in it, so it goes on from where it stood. */
                 if (!selectingWeapon && !(0.0f < player->jumpCooldown)) {
-                    const NativeMouseLook turn = modern.turn;
-                    const double stick_step = IN_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * IN_LOOK_RAD_PER_DEGREE * g_frameElapsedTime;
+                    const NativeMouseLook moved = modern.turn;
+                    const double stick_step = IN_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * IN_LOOK_RAD_PER_DEGREE * (double)g_frameElapsedTime;
                     const double digital_x = IN_LOOK_DIGITAL_LEVEL * (has_bits(buttons, 1U) - has_bits(buttons, 2U));
                     const double digital_y = IN_LOOK_DIGITAL_LEVEL * (has_bits(buttons, 4U) - has_bits(buttons, 8U));
-                    const NativeMouseLook stick = {(modern.aim.x + digital_x) * stick_step,
-                                                   (modern.aim.y + digital_y) * stick_step};
-                    IN_LookStage(nativePort, (NativeMouseLook){turn.x + stick.x, turn.y + stick.y}, stick);
+                    const NativeMouseLook stick = {((double)modern.aim.x + digital_x) * stick_step,
+                                                   ((double)modern.aim.y + digital_y) * stick_step};
+                    IN_LookStage(nativePort, (NativeMouseLook){moved.x + stick.x, moved.y + stick.y}, stick);
                 }
             }
             input->shapedStrafe = input->strafe;
@@ -508,10 +508,10 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
             f32 yawStep = g_frameElapsedTime * (sensitivity * 0.1f) * 0.75f;
             input->forward = (f32)controller->previousStickY * 0.0125f;
             input->strafe = (f32)controller->previousStickX * 0.0125f;
-            input->turn += (f32)has_bits(buttons, 1U) * yawStep * yawScale;
-            input->turn -= (f32)has_bits(buttons, 2U) * yawStep * yawScale;
-            input->pitch += (f32)has_bits(buttons, 4U) * pitchStep * 0.75f;
-            input->pitch -= (f32)has_bits(buttons, 8U) * pitchStep * 0.75f;
+            input->turn += (f32)(has_bits(buttons, 1U)) * yawStep * yawScale;
+            input->turn -= (f32)(has_bits(buttons, 2U)) * yawStep * yawScale;
+            input->pitch += (f32)(has_bits(buttons, 4U)) * pitchStep * 0.75f;
+            input->pitch -= (f32)(has_bits(buttons, 8U)) * pitchStep * 0.75f;
             if (input->pitch > 1.0f) input->pitch = 1.0f;
             if (input->pitch < -1.0f) input->pitch = -1.0f;
         }

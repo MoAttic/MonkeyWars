@@ -35,7 +35,7 @@ void Nav_FollowMarkerCarrierRoute(struct SharedPlayer *sharedPlayer) {
 
     controller = ((SharedPlayer *)(actor->behavior.animation))->aiController;
 #line 35
-    v0 = Playerai_FindPlayerWithMarker(&g_gameSession.menu[0]);
+    v0 = Playerai_FindPlayerWithMarker((char *)&g_gameSession.menu[0]);
     if (v0 == 0 || v0 != ((void *)(controller->player))) {
 #line 37
         Scaled_SetBehaviourState(controller, 2);
@@ -45,7 +45,7 @@ void Nav_FollowMarkerCarrierRoute(struct SharedPlayer *sharedPlayer) {
 #line 41
     Nav_RunBehaviorHandler(controller);
     Nav_SteerAlongRoute(controller);
-    Nav_UpdateTargetSteering(controller);
+    Nav_UpdateTargetSteering((s32 *)controller);
 }
 
 #if defined(VERSION_EU_X)

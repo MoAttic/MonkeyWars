@@ -44,15 +44,15 @@ typedef struct EffectCallbackRow {
     unsigned int flags;
 } EffectCallbackRow;
 EffectCallbackRow g_effectCallbackFlags[37] = {
-    (void *)Events_PlayClipEvent, 0x00000000, (void *)Events_SpawnActorEffect, 0x00000000, (void *)Events_ApplyDirectDamage, 0x00000004, (void *)Events_ApplyRadialDamage, 0x00000006,
-    (void *)Events_ApplyRadialDamageWithKnockback, 0x00000006, (void *)Events_PreserveEventArgument, 0x0000000A, (void *)Events_RunFirstNodeOperation, 0x00000010, (void *)Events_RunSecondNodeOperation, 0x00000010,
-    (void *)Events_SpawnActorEffect, 0x00000000, (void *)Events_StartCameraFadeAtPoint, 0x00000000, (void *)Events_ConsumeEventArgument, 0x00000000, (void *)Events_RequestActorPosition, 0x00000000,
-    (void *)Events_StartEnabledCameraEmitter, 0x00000000, (void *)Events_StartDisabledCameraEmitter, 0x00000000, (void *)Events_PostGameplayMessage, 0x00000000, (void *)Events_ApplyFlag100RadialDamage, 0x00000006,
-    (void *)Events_ApplyFlag100RadialKnockback, 0x00000006, (void *)Events_ApplyFlag200RadialDamage, 0x00000007, (void *)Events_ApplyFlag200RadialKnockback, 0x00000007, (void *)Events_ApplyFlag400RadialDamage, 0x00000006,
-    (void *)Events_ApplyFlag400RadialKnockback, 0x00000006, (void *)Events_StartActorEmitter, 0x00000000, NULL, 0x00000000, (void *)Events_PlayTeamClip, 0x00000000,
-    (void *)Events_SpawnFilteredActorEffect, 0x00000000, (void *)Events_FireWithinHeightRange, 0x00000007, (void *)Events_SetActorEventBit, 0x00000000, (void *)Events_ClearActorEventBit, 0x00000000,
-    (void *)Events_SpawnAttachedEffect, 0x00000000, (void *)Events_PlayTeamEffect, 0x00000000, (void *)Events_StopClipEvent, 0x00000000, (void *)Events_SetActorLoopingSound, 0x00000000,
-    (void *)Events_StopActorLoopingSound, 0x00000000, (void *)Events_IncrementNearbyPlayerCounter, 0x00000002, (void *)Events_SpawnPositionedEffect, 0x00000000, (void *)Events_SetActorEffectMode, 0x00000000,
-    (void *)Events_DeactivateActor, 0x00000000,
+    {(void *)Events_PlayClipEvent, 0x00000000}, {(void *)Events_SpawnActorEffect, 0x00000000}, {(void *)Events_ApplyDirectDamage, 0x00000004}, {(void *)Events_ApplyRadialDamage, 0x00000006},
+    {(void *)Events_ApplyRadialDamageWithKnockback, 0x00000006}, {(void *)Events_PreserveEventArgument, 0x0000000A}, {(void *)Events_RunFirstNodeOperation, 0x00000010}, {(void *)Events_RunSecondNodeOperation, 0x00000010},
+    {(void *)Events_SpawnActorEffect, 0x00000000}, {(void *)Events_StartCameraFadeAtPoint, 0x00000000}, {(void *)Events_ConsumeEventArgument, 0x00000000}, {(void *)Events_RequestActorPosition, 0x00000000},
+    {(void *)Events_StartEnabledCameraEmitter, 0x00000000}, {(void *)Events_StartDisabledCameraEmitter, 0x00000000}, {(void *)Events_PostGameplayMessage, 0x00000000}, {(void *)Events_ApplyFlag100RadialDamage, 0x00000006},
+    {(void *)Events_ApplyFlag100RadialKnockback, 0x00000006}, {(void *)Events_ApplyFlag200RadialDamage, 0x00000007}, {(void *)Events_ApplyFlag200RadialKnockback, 0x00000007}, {(void *)Events_ApplyFlag400RadialDamage, 0x00000006},
+    {(void *)Events_ApplyFlag400RadialKnockback, 0x00000006}, {(void *)Events_StartActorEmitter, 0x00000000}, {NULL, 0x00000000}, {(void *)Events_PlayTeamClip, 0x00000000},
+    {(void *)Events_SpawnFilteredActorEffect, 0x00000000}, {(void *)Events_FireWithinHeightRange, 0x00000007}, {(void *)Events_SetActorEventBit, 0x00000000}, {(void *)Events_ClearActorEventBit, 0x00000000},
+    {(void *)Events_SpawnAttachedEffect, 0x00000000}, {(void *)Events_PlayTeamEffect, 0x00000000}, {(void *)Events_StopClipEvent, 0x00000000}, {(void *)Events_SetActorLoopingSound, 0x00000000},
+    {(void *)Events_StopActorLoopingSound, 0x00000000}, {(void *)Events_IncrementNearbyPlayerCounter, 0x00000002}, {(void *)Events_SpawnPositionedEffect, 0x00000000}, {(void *)Events_SetActorEffectMode, 0x00000000},
+    {(void *)Events_DeactivateActor, 0x00000000},
 };
 #endif

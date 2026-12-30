@@ -20,6 +20,7 @@
 #include "COMMON/OBJRECAT5F14.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 #include "COMMON/TARGET.H"
+#include "ENGINE/EVENTS/EVENTS_PLAYTEAMCLIP.H"
 extern f32 k_eventEmitterAndClipScaleConstants[2];
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 extern void Events_ApplyDamageEvent(void *, void *, s32, CVector3, Shared_DamageParameters, s32, s32, s32);
@@ -49,6 +50,7 @@ void Events_ApplyFlag400RadialKnockback(void *source, void *target, s32 kind, CV
 
 _Static_assert(sizeof(ParamsEventsStartActorEmitter) == sizeof(ContactEffectStyle), "Events_StartActorEmitter payload has the size of the handler payload");
 void Events_StartActorEmitter(void *sourceActorArg, void *targetContextArg, s32 unused2, CVector3 emitterPosition, ContactEffectStyle emitterParamsBits) {
+    (void)unused2;
     LevelActor * sourceActor = sourceActorArg;
     LevelActor *targetContext = targetContextArg;
     ParamsEventsStartActorEmitter emitterParams;
@@ -114,10 +116,11 @@ void Events_PlayTeamClip(void *sourceActorArg, void *targetActorArg, s32 unusedE
         break;
     }
 
-    G_SoundAtGain(clipParams.value, soundPosition, selected, scale);
+    G_SoundAtGain((uint32_t)clipParams.value, soundPosition, selected, scale);
 }
 
 void Events_SpawnFilteredActorEffect(void *actor, void *filterArg, s32 unusedEventKind, CVector3 position, ContactEffectStyle effectParamsBits) {
+    (void)unusedEventKind;
     LevelActor *filter = filterArg;
     struct IntPair effectParams;
     __builtin_memcpy(&effectParams, &effectParamsBits, sizeof effectParams);
@@ -146,7 +149,7 @@ void Events_FireWithinHeightRange(void *sourceActorArg, void *target, s32 kind, 
     char * sourceActor = sourceActorArg;
     struct IntPair params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
-    LevelActor *actor = (LevelActor *)sourceActor;
+    LevelActor *actor = (LevelActor *)(void *)sourceActor;
     f32 d = actor->position0.y - eventPosition.y;
 
     if (d < 0.0f ? -d <= k_eventLowerHeightRange : d <= k_eventUpperHeightRange) {
@@ -155,6 +158,9 @@ void Events_FireWithinHeightRange(void *sourceActorArg, void *target, s32 kind, 
 }
 
 void Events_SetActorEventBit(void *sourceActor, void *unused1, s32 unused2, CVector3 unusedPosition, ContactEffectStyle paramsBits) {
+    (void)unused1;
+    (void)unused2;
+    (void)unusedPosition;
     struct IntPair params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
     u8 actorKind = *(u8 *)sourceActor;
@@ -164,6 +170,9 @@ void Events_SetActorEventBit(void *sourceActor, void *unused1, s32 unused2, CVec
 }
 
 void Events_ClearActorEventBit(void *actor, void *unused1, s32 unused2, CVector3 unusedPosition, ContactEffectStyle paramsBits) {
+    (void)unused1;
+    (void)unused2;
+    (void)unusedPosition;
     struct IntPair params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
     u8 actorKind = *(u8 *)actor;

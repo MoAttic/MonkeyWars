@@ -12,7 +12,6 @@ float g_attachedTransformModelScale = 0.292571425f;
 float g_barrelApproachClearance = 51.1999969f;
 float g_barrelEffectSoundMaximumPitch = 600.0f;
 f32 g_barrelEffectSoundMinimumPitch = 450.0f;
-char g_buildVersionFormat[] = "%s %s";
 char g_buildVersionSuffix[] = "14:57:39";
 float g_childTransformAlternateScale = 0.292571425f;
 float g_childTransformDefaultScale = 0.00999999978f;

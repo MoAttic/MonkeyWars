@@ -202,7 +202,7 @@ void Playerai_ResetMotionAndSelectIdleAnimation(SharedPlayer *player)
   player->jumpCooldown = 0.0f;
   player->zoom = 0;
   player->actor.flags = (s32)((u32)clearedActorFlags | 0x01000000u);
-  if (player->character == (&g_playerSpecialAnimationTable))
+  if (player->character == g_playerSpecialAnimationTable)
   {
     player->animationId = 24100;
     return;

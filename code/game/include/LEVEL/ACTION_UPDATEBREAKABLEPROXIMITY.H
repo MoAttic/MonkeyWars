@@ -20,4 +20,16 @@ void Actionai_DrawFadedActor(struct LevelActor *levelActor,
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */
+
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+struct LevelActor;
+struct Dest;
+struct Trigger;
+void Action_ActivateBreakableState(struct LevelActor *levelActor, struct Dest *state);
+void Action_ClearBreakableState(struct LevelActor *actor, struct Dest *actorMotionState);
+void Action_RequestStateOff(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord);
+void Action_RequestStateOn(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord);
+void Action_SetBreakableState(struct LevelActor *actor, struct Dest *unusedBehavior);
+void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit);
 #endif

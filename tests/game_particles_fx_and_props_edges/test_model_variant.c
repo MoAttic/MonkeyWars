@@ -34,7 +34,7 @@ void *Cache_RequestResource(s32, u32, u32, u32, u32, uintptr_t, void *, const ch
     return (void *)&model;
 }
 
-void **Cache_RequestWordCountedResource(s32 cache, void **out, s32 key, void *tag, s32 flags) {
+void **Cache_RequestWordCountedResource(s32 cache, void **out, s32 key, const void *tag, s32 flags) {
     (void)cache;
     (void)key;
     (void)tag;

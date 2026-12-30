@@ -80,11 +80,14 @@ s32 Playerai_IsPlayerInactive(void *);
 
 
 s32 Player_SetNestedItemFlag(void *unused, MenuBuildState *menu) {
+    (void)unused;
     ((Shared_PlayerSettingsRecord *)(menu->selectionPlayer->record))->roundEnded = 1;
     return 1;
 }
 
 s32 Player_RespawnItemPlayer(MenuBuildEntry *unusedEntry, MenuBuildState *menu, MessageList *unusedList) {
+    (void)unusedEntry;
+    (void)unusedList;
     if (menu->selectionPlayer != 0) {
         Player_PlacePlayerForRound(menu->selectionPlayer);
     }
@@ -166,6 +169,7 @@ void Player_DrawPulsingMenuSprite(MenuBuildEntry *spriteState, CItemInfo *captio
 }
 
 int Player_ResumePlayerFromMenu(int unused, MenuBuildState *menu) {
+    (void)unused;
     CGameStatus *sync = &g_gameSettings.counters;
     SharedPlayer *player = menu->selectionPlayer;
 
@@ -173,7 +177,7 @@ int Player_ResumePlayerFromMenu(int unused, MenuBuildState *menu) {
         sync->m_FragTagMode = 1;
     }
     if (g_sessionOptionResetMode == 1) {
-        Match_ResetMatchControllerState(&g_gameSession);
+        Match_ResetMatchControllerState((char *)&g_gameSession);
     } else {
         player->controlKind = 0;
     }
@@ -181,6 +185,7 @@ int Player_ResumePlayerFromMenu(int unused, MenuBuildState *menu) {
 }
 
 s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *unusedList) {
+    (void)unusedList;
     CGameStatus *state;
     s32 respawnFrames;
     s32 roundFinished;

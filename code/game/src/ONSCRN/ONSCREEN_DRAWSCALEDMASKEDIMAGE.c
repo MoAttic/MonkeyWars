@@ -9,6 +9,7 @@
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/HUD_COUNTER.H"
 #include "renderer/r_font.h"
+#include "ONSCRN/ONSCREEN_DRAWSCALEDMASKEDIMAGE.H"
 
 /* 802A8A94_3.CPP */
 void Onscrn_DrawTextF(void *text, f32 x, f32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY) {

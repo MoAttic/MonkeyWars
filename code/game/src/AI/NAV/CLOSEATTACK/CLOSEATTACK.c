@@ -2,6 +2,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "TYPES.H"
+#include "AI/NAV/CLOSEATTACK/CLOSEATTACK.H"
 
 extern void UpdateCloseAttack(AiController *brainAddress);
 extern void *Scaled_GetControllerPosition(AiController *controller);
@@ -25,7 +26,7 @@ s32 Nav_CheckCloseAttackRoute(AiController *brain) {
         return 1;
     }
     void *position = Scaled_GetControllerPosition(brain);
-    if (Graphu64_GetPointDistance(position, Portal_GetGraphPoint(&g_navigationGraph, brain->mode)) < NODE_REACH) {
+    if (Graphu64_GetPointDistance(position, Portal_GetGraphPoint((char *)&g_navigationGraph, brain->mode)) < NODE_REACH) {
         UpdateCloseAttack(brain);
     }
     return 1;

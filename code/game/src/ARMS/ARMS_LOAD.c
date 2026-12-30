@@ -204,7 +204,7 @@ static s32 shared_store(Pack_AmmoStore store) {
  * @return The weapon.
  */
 static const Arm *arm_of(const WeaponRecord *record) {
-    return (const Arm *)((const char *)record - offsetof(Arm, record));
+    return (const Arm *)(const void *)((const char *)record - offsetof(Arm, record));
 }
 
 /**

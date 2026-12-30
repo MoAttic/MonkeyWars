@@ -12,6 +12,7 @@
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "RENDER/RANGENODE.H"
 extern s32 GetDirectoryEntry(void *, s32, s32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void *Scene_GetActorDefinition(void *, s32);
@@ -84,10 +85,10 @@ SceneActor *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant, 
     id = Scene_FindModelIdIndex(&g_world, variant);
     if (id != -1) {
         key = GetDirectoryEntry(((void *)(((uintptr_t)((uintptr_t)(g_world.indexedDirectory))))), g_world.indexedBank, id);
-        descriptor = (void **)Cache_RequestResource(0, key, key, 24,0, 0, 0, &s_animObjectIndexText, 1);
+        descriptor = (void **)Cache_RequestResource(0, (u32)key, (u32)key, 24,0, 0, 0, s_animObjectIndexText, 1);
         if (descriptor != 0) {
             if (Anim_LocateSection(*descriptor, key, 0, &clipKey, &size) != 0) {
-                resource = (void **)Cache_RequestResource(0, clipKey, clipKey, size, 0, 0, 0, &s_animObjectInfoText, 1);
+                resource = (void **)Cache_RequestResource(0, (u32)clipKey, (u32)clipKey, (u32)size, 0, 0, 0, s_animObjectInfoText, 1);
                 if (resource != 0) {
                     if (Anim_ObjectInfoForResource(*resource, info) != 0) {
                         count = Scene_GetActorDefinition(&g_world, info[0]);

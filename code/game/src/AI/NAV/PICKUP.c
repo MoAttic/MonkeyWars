@@ -109,7 +109,7 @@ s32 Nav_AppendDirectionalRouteStage(AiController *sel) {
 #line 95
         sel->stageDirections[stage].z = node->z - ((SharedPlayer *)(sel->candidates[i]))->actor.position0.z;
 #line 96
-        Graphu64_NormalizeVec3(&sel->stageDirections[stage]);
+        Graphu64_NormalizeVec3(&sel->stageDirections[stage].x);
         facing.x *= sel->stageDirections[stage].x;
         facing.y *= sel->stageDirections[stage].y;
         facing.z *= sel->stageDirections[stage].z;

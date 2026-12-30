@@ -13,6 +13,7 @@
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "include_asm.h"
+#include "ENGINE/INSTANCE/STATINST/STATINST.H"
 
 /* STATINST.CPP */
 extern s32 g_gameFrameCounter;
@@ -61,7 +62,6 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
     GameplayCamera *camera = (GameplayCamera *)cameraAddress;
     CVector3 cameraOffset;
     f32 distanceSquared;
-    f32 threshold;
     s32 unsignedDistanceSquared;
     s8 nextFade;
     s32 selectedResourceKey;
@@ -100,7 +100,7 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
             return 0;
         }
         nextFade = (u8)owner->fade - 1;
-        owner->fade = nextFade;
+        owner->fade = (u8)nextFade;
         if (nextFade < 0) {
             owner->fade = 0;
         }
@@ -130,9 +130,6 @@ void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
     s32 variation;
     s32 key;
     void *instance;
-    CachedResource *resource;
-    s32 *header;
-    char *data;
     f32 alpha;
 
     if (owner->flags & 0x40) {
@@ -141,19 +138,19 @@ void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
     descriptor = ((StaticModelAnimationDescriptor *)(owner->model));
 #line 146
     variation = descriptor->variation;
-    key = select_key(descriptor, owner->animationTimer);
+    key = select_key(descriptor, (u32)owner->animationTimer);
     if (key == -1) {
         if (owner->fade <= 0) {
             return;
         }
         g_menuModelFillEnabled = 1;
-        g_menuModelFillColor[3] = owner->fade << 5;
+        g_menuModelFillColor[3] = (f32)(owner->fade << 5);
         key = ((StaticModelAnimationDescriptor *)(owner->model))->key;
 #line 155
     } else {
         if (owner->fade < 8) {
             g_menuModelFillEnabled = 1;
-            alpha = owner->fade << 5;
+            alpha = (f32)(owner->fade << 5);
         } else {
             alpha = g_staticObjectFadeThresholdAndAlpha[1];
             g_menuModelFillEnabled = 0;
@@ -178,9 +175,6 @@ void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
 void Statinst_DrawModel(PlacedProp *owner) {
     s32 variation;
     void *instance;
-    CachedResource *resource;
-    s32 *header;
-    char *data;
 
     if (owner->flags & 0x40) {
         return;
@@ -213,14 +207,14 @@ void Statinst_DispatchAttachmentEvents(void *object, s32 all) {
     s32 count;
     s32 i;
 
-    model = Cache_RequestResource(0, ((PlacedProp *)object)->owner, ((PlacedProp *)object)->owner, 24, 4, 0, 0,
-                          &g_statObjectIndexText, 0);
+    model = Cache_RequestResource(0, (u32)((PlacedProp *)object)->owner, (u32)((PlacedProp *)object)->owner, 24, 4, 0, 0,
+                          g_statObjectIndexText, 0);
     if (model == 0) {
         return;
     }
     name = LocatePackSection(((void *)(*(void **)model)), ((PlacedProp *)object)->owner, 3, &size);
 #line 275
-    table = Cache_RequestResource(0, name, name, size, 0, 0, 0, s_staticPropResourceTag, 0);
+    table = Cache_RequestResource(0, (u32)name, (u32)name, (u32)size, 0, 0, 0, s_staticPropResourceTag, 0);
     if (table != 0) {
         header = ((s32 *)(*(void **)table));
 #line 288
@@ -240,9 +234,9 @@ void Statinst_DispatchAttachmentEvents(void *object, s32 all) {
                 Events_DeliverContactEffect(object, object, attachment->type, -1, position, attachment->params);
             }
         }
-        Cache_UnlockResource(0, table);
+        Cache_UnlockResource(0, (struct CacheResourceNode *)(void *)table);
     }
-    Cache_UnlockResource(0, model);
+    Cache_UnlockResource(0, (struct CacheResourceNode *)(void *)model);
 }
 
 /* 800C8F30.CPP */

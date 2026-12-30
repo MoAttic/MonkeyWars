@@ -24,6 +24,7 @@
 #include "ENGINE/GRAPHU64_MATH.H"
 #include "renderer/r_interp.h"
 #include "renderer/r_model.h"
+#include "AI/PLAYER/PLAYER_MODEL_AND_HELD_WEAPON_RENDERING.H"
 
 
 

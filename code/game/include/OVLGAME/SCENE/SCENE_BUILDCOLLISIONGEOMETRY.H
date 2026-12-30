@@ -1,0 +1,6 @@
+#ifndef OVLGAME_SCENE_SCENE_BUILDCOLLISIONGEOMETRY_H
+#define OVLGAME_SCENE_SCENE_BUILDCOLLISIONGEOMETRY_H
+struct ResourceLoadRequest;
+
+void Scene_BuildCollisionGeometry(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
+#endif

@@ -36,21 +36,21 @@ extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32
 
 static inline s32 can_fire(char *player) {
     s32 ammo;
-    if (((SharedPlayer *)(player))->jumpCooldown > 0.0f) {
+    if (((SharedPlayer *)(void *)(player))->jumpCooldown > 0.0f) {
         return 0;
     }
-    if (((SharedPlayer *)(player))->computerControlled != 0) {
+    if (((SharedPlayer *)(void *)(player))->computerControlled != 0) {
         return 1;
     }
     if (g_gameSettings.controllerMode != 1) {
         return 1;
     }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(player))->playerIndex], ((SharedPlayer *)(player))->selectedWeapon);
+    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(void *)(player))->playerIndex], ((SharedPlayer *)(void *)(player))->selectedWeapon);
     if (ammo == 0) {
         G_SoundFlat(3405);
-        if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
+        if (((uintptr_t)(((SharedPlayer *)(void *)(player))->view))!= 0) {
 #line 51
-            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
+            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(void *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
 #line 52
                           1.0f);
         }
@@ -61,31 +61,31 @@ void Weaponai_DecaySpinAndActivateEffect(LevelActor *actor, struct Dest *weapon)
     char *player;
     char *model;
     player = ((char *)(actor->behavior.animation));
-    const f32 frameStep = Player_WeaponFrameStep((const SharedPlayer *)player, g_frameElapsedTime);
+    const f32 frameStep = Player_WeaponFrameStep((const SharedPlayer *)(void *)player, g_frameElapsedTime);
 #line 61
     if (weapon->state != 4) {
         weapon->charge = Graphu64_DecayToZero(weapon->charge, 0.013613569f, frameStep);
     }
     weapon->pitch += weapon->charge * frameStep * 2.0f;
-    model = ((char *)(((SharedPlayer *)(player))->controller));
+    model = ((char *)(((SharedPlayer *)(void *)(player))->controller));
 #line 66
     if (model != 0) {
         if (!(weapon->charge < 0.0f ? 1.0f < -weapon->charge * 1.7904929f
                                                        : 1.0f < weapon->charge * 1.7904929f)) {
             if (weapon->charge < 0.0f) {
-                ((ControllerProfile *)(model))->effectPool.baseLevel = -weapon->charge * 1.7904929f;
+                ((ControllerProfile *)(void *)(model))->effectPool.baseLevel = -weapon->charge * 1.7904929f;
             } else {
-                ((ControllerProfile *)(model))->effectPool.baseLevel = weapon->charge * 1.7904929f;
+                ((ControllerProfile *)(void *)(model))->effectPool.baseLevel = weapon->charge * 1.7904929f;
             }
         } else {
-            ((ControllerProfile *)(model))->effectPool.baseLevel = 1.0f;
+            ((ControllerProfile *)(void *)(model))->effectPool.baseLevel = 1.0f;
         }
     }
-    if (((u32)((SharedPlayer *)(player))->inputFlags & 0x4000u) && can_fire(player) && ((SharedPlayer *)(player))->ammo[1] > 0) {
-        if (!((u32)((SharedPlayer *)(player))->fxFlags & 0x18400u)) {
+    if (((u32)((SharedPlayer *)(void *)(player))->inputFlags & 0x4000u) && can_fire(player) && ((SharedPlayer *)(void *)(player))->ammo[1] > 0) {
+        if (!((u32)((SharedPlayer *)(void *)(player))->fxFlags & 0x18400u)) {
             G_SoundFlat(1980);
         }
-        ((SharedPlayer *)(player))->fxFlags = (s32)((u32)((SharedPlayer *)(player))->fxFlags | 0x18400u);
-        ((SharedPlayer *)(player))->fxTime = 25.0f;
+        ((SharedPlayer *)(void *)(player))->fxFlags = ((u32)((SharedPlayer *)(void *)(player))->fxFlags | 0x18400u);
+        ((SharedPlayer *)(void *)(player))->fxTime = 25.0f;
     }
 }

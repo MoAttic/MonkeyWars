@@ -67,9 +67,9 @@ void Particle_DrawModel(Shared_Particle *particle, GameplayCamera *view) {
     }
 
     if (particle->resource == 0) {
-        resource = Cache_RequestResource(0, ((EffectEntry *)(particle->desc))->rangeModeFlag,
+        resource = Cache_RequestResource(0, (u32)((EffectEntry *)(particle->desc))->rangeModeFlag,
 #line 180
-                                ((EffectEntry *)(particle->desc))->rangeModeFlag, 24,
+                                (u32)((EffectEntry *)(particle->desc))->rangeModeFlag, 24,
 #line 181
                                 0, 0, 0, &s_particleModelResourceTag, 1);
         if (resource != 0) {
@@ -94,9 +94,9 @@ void Particle_DrawModel(Shared_Particle *particle, GameplayCamera *view) {
         }
     }
 
-    resource = Cache_RequestResource(0, particle->resource,
-                            particle->resource, particle->resourceSize,
-                            0, 0, &Geometry_ExpandModelWithSentinel, &s_simpPartModelText, 1);
+    resource = Cache_RequestResource(0, (u32)particle->resource,
+                            (u32)particle->resource, (u32)particle->resourceSize,
+                            0, 0, (void *)&Geometry_ExpandModelWithSentinel, s_simpPartModelText, 1);
     if (resource != 0) {
         Geometry_QueueModelInstance(resource, matrix, 0,
                       &particle->lighting[g_lightingBufferIndex], 0, -1, (uint64_t)(uintptr_t)particle);

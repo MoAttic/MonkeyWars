@@ -2,6 +2,7 @@
 #include "COMMON/VIEWFLAGS.H"
 #include "TYPES.H"
 #include "PORT/GAME_FAIL.H"
+#include "CAMERA/GSKY/GSKY_SETGAMEPLAYMODE.H"
 
 extern CameraModeCallback *g_cameraGameplayModeCallbacks[][2];
 

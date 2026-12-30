@@ -9,4 +9,7 @@ extern void Sky_ReleaseEffectNode(Scene *scene, void *effectNode);
 extern void Sky_SwapEntries(void *leftRecord, void *rightRecord);
 extern s32 Sky_CompareRotorSpeedsDescending(void *leftRecord, void *rightRecord);
 extern int Sky_CompareRotorSpeeds(void *first, void *second);
+
+void Sky_DrawDepthSortedSceneEffects(Scene *scene, GameplayCamera *view);
+void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host);
 #endif

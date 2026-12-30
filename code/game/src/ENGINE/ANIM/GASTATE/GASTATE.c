@@ -17,6 +17,7 @@
 #include "SYSTEM/POLYTRAK2_INTERPOLATEJOINTQUATERNION.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "ENGINE/ANIM/GASTATE/GASTATE.H"
 
 /* Switches an animation track to its pending clip when asked and the clip differs: keeps a copy of the track, loads the pending clip's resource and, when it is ready, reads its frame count and length, hands the old state to the previous track slot, restarts the track on the new clip and reports the switch; otherwise, or when not switching, it reloads the current clip and reports no switch. */
 
@@ -37,7 +38,7 @@ static inline s32 load(Anim *anim, uintptr_t table, s32 key, s32 id) {
         return 0;
     }
     clip = LocatePackSection(((void *)(table)), key, id, &size);
-    ((anim->resource) = (Cache_RequestResource(0, clip, clip, size, 4, (uintptr_t)anim, &Polytrak2_RebuildExpandedAnimationResource, &g_animationText, 0)));
+    ((anim->resource) = (Cache_RequestResource(0, (u32)clip, (u32)clip, (u32)size, 4, (uintptr_t)anim, (void *)&Polytrak2_RebuildExpandedAnimationResource, g_animationText, 0)));
 #line 41
     if (Gastate_IsAnimationResourceRetained(anim) == 0) {
         return 0;

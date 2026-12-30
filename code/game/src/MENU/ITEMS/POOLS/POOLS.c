@@ -14,6 +14,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "audio/s_events.h"
 #include "qcommon/com_seat.h"
+#include "MENU/ITEMS/POOLS/POOLS.H"
 
 /* Initializes camera transforms, viewport state, clipping records, and resource lists. */
 
@@ -43,9 +44,6 @@ void Pools_InitializeGameplayCamera(GameplayCamera *camera) {
     s16 viewportExtent;
     s32 viewportIndex;
     Floats *orientationValues;
-    Floats *firstEffectDefaults;
-    Floats *secondEffectDefaults;
-    Floats *thirdEffectDefaults;
 
     Sky_InitializeLensFlareState(camera);
     Graphu64_IdentityMatrix(((GameplayCamera *)camera)->viewOrient);

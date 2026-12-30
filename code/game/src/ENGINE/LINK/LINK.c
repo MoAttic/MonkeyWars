@@ -14,6 +14,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "GAMECORE/LINK_SUMWORLDSECTIONCOUNTS.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "ENGINE/LINK/LINK.H"
 
 extern s32 g_gameLoopFrameCount;
 

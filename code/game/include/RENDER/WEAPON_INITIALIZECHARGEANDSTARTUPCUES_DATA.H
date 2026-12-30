@@ -11,4 +11,9 @@ extern void Playerai_MoveAttachedSounds(const SharedPlayer *player);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */
+
+#include "TYPES.H"
+#include "COMMON/SHAREDPLAYER.H"
+void Playerai_StartSecondaryAttachedSound(SharedPlayer *actor, s32 soundId);
+void Playerai_StartTransitionState(void *player, s32 transitionParameter);
 #endif

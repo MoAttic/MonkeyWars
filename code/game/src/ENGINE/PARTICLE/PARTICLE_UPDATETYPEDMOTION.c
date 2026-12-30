@@ -74,14 +74,14 @@ void Particle_SteerSoundTrackingParticle(void *particle, f32 frameStep) {
         target = ((LevelActor *)(steeringParticle->target));
         if ((target != 0) && (steeringParticle->time > g_particleAttractionDelay)) {
             direction = &steeringParticle->direction;
-            currentDirectionQuaternion = Graphu64_BuildDirectionQuaternion(direction);
+            currentDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&direction->x);
             initialSpeed = length_of(&steeringParticle->inst.velocity);
 
             targetPosition = target->behavior.attachmentPosition;
             Graphu64_SubtractVectors(&offsetToTarget, &targetPosition, &steeringParticle->inst.pos);
             amount = sqrtf((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y) + (offsetToTarget.z * offsetToTarget.z));
             if (amount < g_particleAttractionMinimumDistance) {
-                steeredDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&offsetToTarget);
+                steeredDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&offsetToTarget.x);
                 MatrixFromQuaternion(&steeredDirectionQuaternion.x, steeringMatrix.m);
                 basisPoint.x = 0;
                 basisPoint.y = 0;
@@ -96,7 +96,7 @@ void Particle_SteerSoundTrackingParticle(void *particle, f32 frameStep) {
                 amount = sqrtf((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y) + (offsetToTarget.z * offsetToTarget.z));
             }
             Graphu64_NormalizeVec3(&offsetToTarget.x);
-            wantedDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&offsetToTarget);
+            wantedDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&offsetToTarget.x);
             if (amount < g_particleAttractionNearDistance) {
                 attractionDistanceOffset = amount - g_particleAttractionDistanceOffset;
                 if (attractionDistanceOffset < 0.0f) {
@@ -150,7 +150,7 @@ void Particle_SteerHoming(void *particle, f32 frameStep) {
     f32 angle;
     f32 rate;
     CVector3 *velocity;
-    q78 = Graphu64_BuildDirectionQuaternion(&homing->direction);
+    q78 = Graphu64_BuildDirectionQuaternion(&homing->direction.x);
     speed = sqrtf(homing->inst.velocity.x * homing->inst.velocity.x + homing->inst.velocity.y * homing->inst.velocity.y +
                              homing->inst.velocity.z * homing->inst.velocity.z);
     owner = ((LevelActor *)(homing->owner))->behavior.animation;
@@ -179,13 +179,13 @@ void Particle_SteerHoming(void *particle, f32 frameStep) {
         Graphu64_SubtractVectors(&v68, &v18, &homing->inst.pos);
     }
     v28 = v68;
-    Graphu64_NormalizeVec3(&v28);
-    q88 = Graphu64_BuildDirectionQuaternion(&v28);
-    Graphu64_NormalizeQuaternion(&q88);
-    Graphu64_NormalizeQuaternion(&q78);
-    Graphu64_NormalizeVec3(&v28);
+    Graphu64_NormalizeVec3(&v28.x);
+    q88 = Graphu64_BuildDirectionQuaternion(&v28.x);
+    Graphu64_NormalizeQuaternion(&q88.x);
+    Graphu64_NormalizeQuaternion(&q78.x);
+    Graphu64_NormalizeVec3(&v28.x);
     v38 = homing->direction;
-    Graphu64_NormalizeVec3(&v38);
+    Graphu64_NormalizeVec3(&v38.x);
     angle = Graphu64_ArcCos(v28.x * v38.x + v28.y * v38.y + v28.z * v38.z);
     rate = 0.0f;
     if (!(homing->time < g_homingParticleTrackingDelay)) {
@@ -195,7 +195,7 @@ void Particle_SteerHoming(void *particle, f32 frameStep) {
         }
     }
     Graphu64_InterpolateQuaternionWithLinearFallback(&q98, Game_StepBlend(rate, frameStep), &q78, &q88);
-    MatrixFromQuaternion(&q98, mA8.m);
+    MatrixFromQuaternion(&q98.x, mA8.m);
     direction = &homing->direction;
     v48.x = 0;
     v48.y = 0;
@@ -379,11 +379,11 @@ static void turn_to_target(Shared_Particle *particle, LevelActor *target, f32 fr
     targetPosition.y += baseOffset;
     targetPosition.y += Gobjinst_GetActorHeight(target) * g_particleTrackingTargetHeightScale;
     Graphu64_SubtractVectors(&directionToTarget, &targetPosition, &particle->inst.pos);
-    Graphu64_NormalizeVec3(&directionToTarget);
-    wantedDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&directionToTarget);
-    currentDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&particle->direction);
+    Graphu64_NormalizeVec3(&directionToTarget.x);
+    wantedDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&directionToTarget.x);
+    currentDirectionQuaternion = Graphu64_BuildDirectionQuaternion(&particle->direction.x);
     currentDirection = particle->direction;
-    Graphu64_NormalizeVec3(&currentDirection);
+    Graphu64_NormalizeVec3(&currentDirection.x);
     speed = length_of(&particle->inst.velocity);
     angle = Graphu64_ArcCos(((currentDirection.x * directionToTarget.x) + (currentDirection.y * directionToTarget.y)) + (currentDirection.z * directionToTarget.z));
     angleLimit = ((f32) ((EffectEntry *)(particle->desc))->steeringAngleLimit) * g_particleBallisticParameterScale * Game_StepScale(frameStep);
@@ -392,7 +392,7 @@ static void turn_to_target(Shared_Particle *particle, LevelActor *target, f32 fr
         blend = angleLimit / angle;
     }
     Graphu64_InterpolateQuaternionWithLinearFallback(&steeredDirectionQuaternion, blend, &currentDirectionQuaternion, &wantedDirectionQuaternion);
-    MatrixFromQuaternion(&steeredDirectionQuaternion, &steeringMatrix);
+    MatrixFromQuaternion(&steeredDirectionQuaternion.x, (f32 *)&steeringMatrix);
     basisPoint.x = 0;
     basisPoint.y = 0;
     basisPoint.z = g_particleBallisticBasisZ;

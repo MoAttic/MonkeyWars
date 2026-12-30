@@ -14,6 +14,8 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/OBJRECV5.H"
+#include "ENGINE/INSTANCE/GOBJINST/GOBJINST_FINDNEARESTBONEBOUNDS.H"
 
 /* Finds the hit box of an object nearest a point: with the object's bone matrices (0xB4, else 0xB8) and its
  * hit-box resource from Gobjinst_RequestAnimatedModelVariant, each box whose mask matches the object's mask 0x17C has the average
@@ -73,22 +75,22 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, struct Shield *out
     f32 dist;
     f32 bestDist;
 
-    bones = ((char *)(((LevelActor *) obj)->animationMatrices));
+    bones = ((char *)(((LevelActor *) (void *)obj)->animationMatrices));
 #line 71
     if (bones == 0) {
-        bones = ((char *)(((LevelActor *) obj)->alternateAnimationMatrices));
+        bones = ((char *)(((LevelActor *) (void *)obj)->alternateAnimationMatrices));
 #line 73
         if (bones == 0) {
             return 0;
         }
     }
-    resource = Gobjinst_RequestAnimatedModelVariant(obj, ((LevelActor *) obj)->team);
+    resource = Gobjinst_RequestAnimatedModelVariant(obj, ((LevelActor *) (void *)obj)->team);
     if (resource == 0) {
         return 0;
     }
     table = Geometry_ModelHitboxes(Geometry_ModelBlockKey(*resource));
     if (table == 0) {
-        Cache_UnlockResource(0, resource);
+        Cache_UnlockResource(0, (struct CacheResourceNode *)resource);
         return 0;
     }
 #line 82
@@ -96,14 +98,14 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, struct Shield *out
     bestDist = 3.4028235e38f;
     best = 0;
     for (i = 0; i < count; i++) {
-        box = (BoneBoundsEntry *)((char *)table + (i * table->entrySize + 8));
-        if (box->mask & ((LevelActor *) obj)->behavior.handle) {
+        box = (BoneBoundsEntry *)(void *)((char *)table + (i * table->entrySize + 8));
+        if (box->mask & ((LevelActor *) (void *)obj)->behavior.handle) {
             center = box->shield.corners[0];
             for (j = 1; j < 8; j++) {
                 Graphu64_AddVec3(&center, &center, &box->shield.corners[j]);
             }
             Graphu64_ScaleVector(&center, &center, 0.125f);
-            Graphu64_ConvertMatrixToFloat(matrix, &((Matrix *)bones)[i]);
+            Graphu64_ConvertMatrixToFloat(matrix, (char *)&((Matrix *)(void *)bones)[i]);
             Graphu64_TransformPoint(matrix, &center, &diff);
             Graphu64_SubtractVectors(&diff, &diff, &point);
             dist = diff.x * diff.x + diff.y * diff.y + diff.z * diff.z;
@@ -115,11 +117,11 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, struct Shield *out
     }
     if (best != 0) {
         *out = best->shield;
-        if ((((LevelActor *) obj)->flags & 0x300000) && g_gameSettings.local == 0) {
+        if ((((LevelActor *) (void *)obj)->flags & 0x300000) && g_gameSettings.local == 0) {
             out->factor = 1.0f;
         }
     }
-    Cache_UnlockResource(0, resource);
+    Cache_UnlockResource(0, (struct CacheResourceNode *)resource);
     return best != 0;
 }
 
@@ -132,7 +134,7 @@ void Gobjinst_DispatchActorTypeUpdate(char *actor)
     char *object;
     struct ActorKindOperations *entry;
 
-    type = ((struct ActorDefinitionFlagsView *)(((struct LevelActor *)(actor))->definition))->kind;
+    type = ((struct ActorDefinitionFlagsView *)(((struct LevelActor *)(void *)(actor))->definition))->kind;
 #line 123
     if ((u32)type < 15) {
         goto valid_type;
@@ -154,7 +156,7 @@ valid_type:
                 if (object == actor) {
                     goto zero_entry;
                 }
-                if ((char *)&((SharedPlayer *)object)->weapon == actor) {
+                if ((char *)&((SharedPlayer *)(void *)object)->weapon == actor) {
                     goto special_entry;
                 }
                 i++;
@@ -166,14 +168,16 @@ valid_type:
 
 selected:
     if (entry != 0 && entry->start != 0) {
-        entry->start((LevelActor *)actor, &((LevelActor *)actor)->behavior);
+        entry->start((LevelActor *)(void *)actor, &((LevelActor *)(void *)actor)->behavior);
     }
-    if ((((struct LevelActor *)(actor))->flags & 0x08000000) != 0) {
-        (((struct LevelActor *)(actor))->behavior.busy)++;
+    if ((((struct LevelActor *)(void *)(actor))->flags & 0x08000000) != 0) {
+        (((struct LevelActor *)(void *)(actor))->behavior.busy)++;
     }
 }
 
 void Gobjinst_InitializePlacedActor(void *actorStorage, LevelPlacedActorRecord *placement, void *mode, s32 index) {
+    (void)mode;
+    (void)index;
     void *resource0;
     void *resource1;
     s32 amountRaw;
@@ -189,7 +193,7 @@ void Gobjinst_InitializePlacedActor(void *actorStorage, LevelPlacedActorRecord *
     }
     amountRaw = placement->amount24;
     fzero = 0.0f;
-    amount = amountRaw * g_actorOffsetTransformConstants[1];
+    amount = (f32)amountRaw * g_actorOffsetTransformConstants[1];
     zero.x = zero.y = zero.z = fzero;
     /* The console tests the actor's state bit here (Rumble_TestActorStateBit) and drops the answer. The test only reads,
        and it would read actor->flags before Gobjinst_InitializeActor writes that word, so it is left out. */

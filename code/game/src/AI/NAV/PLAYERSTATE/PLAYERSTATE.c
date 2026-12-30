@@ -13,6 +13,7 @@
 #include "stddef.h"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include "AI/NAV/PLAYERSTATE/PLAYERSTATE.H"
 s32 Scaled_SetBehaviourState(void *, s32);
 s32 Scaled_MatchesBehaviorStateFilter(void *);
 s32 Scaled_IsBehaviorStateEight(void *);
@@ -41,7 +42,7 @@ s32 Nav_SelectPlayerState(AiController *controller) {
     SharedPlayer *carrier;
     CGameStatus *gameStatus;
 
-    health = (s32)floorf((f32)((SharedPlayer *)controller->player)->health / 256.0f); /* health is 24.8 fixed point */
+    health = (s32)(floorf((f32)((SharedPlayer *)controller->player)->health / 256.0f)); /* health is 24.8 fixed point */
 #line 41
     maxHealth = Player_GetMaxHealth(((void *)(controller->player))) / 256;
 #line 42

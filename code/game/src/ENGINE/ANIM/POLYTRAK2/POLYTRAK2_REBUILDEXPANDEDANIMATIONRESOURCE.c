@@ -7,6 +7,8 @@
 #include "SYSTEM/POLYTRAK2_INTERPOLATEJOINTQUATERNION.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "PORT/ANIM_CLIP.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "ENGINE/ANIM/POLYTRAK2/POLYTRAK2_REBUILDEXPANDEDANIMATIONRESOURCE.H"
 
 /* Resource blocks store a count and relative offsets; unused entries carry
  * the resource builder's DEADBEEF sentinel. */
@@ -90,6 +92,7 @@ static inline int motion_counts_valid(const CAnimCompInfo *header) {
 
 /* Rebuild the resource motion blocks, then replace the original handle. */
 void Polytrak2_RebuildExpandedAnimationResource(uintptr_t unusedArgument, struct ResourceLoadRequest *loadRequest) {
+    (void)unusedArgument;
     ResourceHandle **handle = (ResourceHandle **)loadRequest;
     s32 bytes0, bytes1, bytes2, bytes3, bytes4, bytes5, bytes6;
     s32 fetchedRotationBytes, fetchedTranslationBytes;
@@ -145,7 +148,7 @@ void Polytrak2_RebuildExpandedAnimationResource(uintptr_t unusedArgument, struct
             resource_copy(result, section2, bytes2);
             resource_copy(result, section3, bytes3);
             resource_copy(result, section4, bytes4);
-            newMotion = (ResourceBlock *)resource_reserve(result, motionBytes);
+            newMotion = (ResourceBlock *)(void *)resource_reserve(result, motionBytes);
             resource_begin(newMotion, 3, 24);
             resource_copy(newMotion, header, 32);
             resource_reserve(newMotion, rotationBytes);

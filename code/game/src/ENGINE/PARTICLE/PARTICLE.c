@@ -146,7 +146,7 @@ static bool ends_in_fallen(Shared_Particle *particle) {
         Particle_SpawnChildEffect(particle, model, -8, 1);
     }
     if (sound != 0xFFFF) {
-        G_SoundAt((s16)sound, place, (intptr_t)particle);
+        G_SoundAt((uint32_t)(s16)sound, place, (intptr_t)particle);
     }
     Particle_Release(&g_world.batchSlotPool, particle);
     Particle_StopSound(particle);
@@ -172,7 +172,7 @@ static void lay_mark(const Shared_Particle *particle, const EffectEntry *desc) {
         kind = Fx_BloodKind(oil);
         color = Fx_BloodInk(oil);
     }
-    (void)Fx_SpawnImpactMark((RibbonWorld *)&g_actorParticleScene, g_currentActorInstance.origin,
+    (void)Fx_SpawnImpactMark((RibbonWorld *)(void *)&g_actorParticleScene, g_currentActorInstance.origin,
                              g_currentActorInstance.normal, kind, color);
 }
 
@@ -386,7 +386,7 @@ static void turn_from_hit(Shared_Particle *particle) {
     if (struck != NULL) {
         Graphu64_SubtractVectors(&particle->direction, &particle->inst.pos, struck);
     }
-    Graphu64_NormalizeVec3(&particle->direction);
+    Graphu64_NormalizeVec3(&particle->direction.x);
 }
 
 /* A descriptor flag asks for a particle that ends at its first hit. */
@@ -567,7 +567,7 @@ static void run_surface_events(Shared_Particle *particle, s32 slot, const CVecto
         spawn_contact_group(particle, kind, place, space);
     }
     if (sound != 0xFFFF) {
-        G_SoundAt((s16)sound, *place, -1);
+        G_SoundAt((uint32_t)(s16)sound, *place, -1);
     }
 }
 
@@ -671,7 +671,7 @@ static __inline__ void attachParticle(Shared_Particle *particle, f32 *transform,
     scene=&g_currentActorInstance;
     Graphu64_TransformPoint(inverse, &scene->origin, &particle->attachmentPosition);
     direction=scene->direction;
-    Graphu64_NormalizeVec3(&direction);
+    Graphu64_NormalizeVec3(&direction.x);
     Graphu64_TransformDirection(inverse, &direction, &particle->inst.velocity);
     BITS_SET(particle->flags, 0x10000U);
     ((particle->target) = (attached));
@@ -686,7 +686,7 @@ static void drop_attachments(Shared_Particle *particle) {
         Fx_DetachParticleSwooshes(&g_actorParticleScene, particle);
     }
     if (particle->handle) {
-        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, particle->handle);
+        Gdynlight_ReleaseLight((IntrusiveList *)&g_world.resources.dynamicLightPool, particle->handle);
         particle->handle = 0;
     }
 }
@@ -853,7 +853,7 @@ static void spatter(const Shared_Particle *particle, const LevelActor *struck, b
         return;
     }
     const bool oil = BITS_HAS(particle->flags, MACHINE_BLOOD) || Fighter_BleedsOil(struck->behavior.animation);
-    Fx_SpatterBlood((RibbonWorld *)&g_actorParticleScene, g_currentActorInstance.origin, g_currentActorInstance.direction, oil);
+    Fx_SpatterBlood((RibbonWorld *)(void *)&g_actorParticleScene, g_currentActorInstance.origin, g_currentActorInstance.direction, oil);
 }
 
 void Particle_HitTarget(void *particle) {
@@ -901,7 +901,7 @@ void Particle_HitTarget(void *particle) {
         spatter(&actor->particle, source, enabled && action == FLESH);
     }
     if (sound != 0xffff) {
-        G_SoundAt((s16)sound, g_currentActorInstance.origin, (intptr_t)actor);
+        G_SoundAt((uint32_t)(s16)sound, g_currentActorInstance.origin, (intptr_t)actor);
     }
     if (BITS_HAS(actor->particle.flags, 0x30000U)) {
         return;
@@ -933,7 +933,7 @@ static void run_controlled_events(Shared_Particle *particle) {
         Particle_SpawnChildEffect(particle, model, particle->space, 1);
     }
     if (sound != 0xFFFF) {
-        G_SoundAt(sound, particle->inst.pos, -1);
+        G_SoundAt((uint32_t)sound, particle->inst.pos, -1);
     }
 }
 
@@ -951,7 +951,7 @@ static void run_impact_events(Shared_Particle *particle, const EffectEntry *desc
         Particle_SpawnChildEffect(particle, model, -8, 1);
     }
     if (sound != 0xFFFF) {
-        G_SoundAt(sound, g_currentActorInstance.origin, (intptr_t)particle);
+        G_SoundAt((uint32_t)sound, g_currentActorInstance.origin, (intptr_t)particle);
     }
 }
 

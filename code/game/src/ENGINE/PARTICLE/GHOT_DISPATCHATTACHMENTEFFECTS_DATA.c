@@ -29,6 +29,7 @@
 /* These canonical scalar owners are immutable ROM rodata. */
 
 #include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
+#include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 
 
 
@@ -218,7 +219,7 @@ static bool spawn_owner_is_free(const EffectSpawn *spawn) {
     if (!EFFECT_HAS(spawn->entry->flags, 0x80U) || spawn->ownerId == 0) {
         return true;
     }
-    IntrusiveList *list = &spawn->sys->lists[effect_spawn_list_index(spawn_general(spawn)->listIndex)];
+    IntrusiveList *list = &spawn->sys->lists[effect_spawn_list_index((u8)spawn_general(spawn)->listIndex)];
     return effect_spawn_find_owned(list, spawn->ownerId, spawn->entry) == 0;
 }
 
@@ -396,7 +397,7 @@ static void spawn_identify(const EffectSpawn *spawn, Shared_Particle *effect) {
     GameObject_ResetActorMotion(effect);
     effect->resource = 0;
     effect->resourceSize = 0;
-    effect->inst.type = spawn->kind;
+    effect->inst.type = (u16)spawn->kind;
     effect->desc = spawn->entry;
     effect->space = (__typeof__(effect->space))spawn->mode;
     effect->source = NULL;
@@ -422,7 +423,7 @@ static void spawn_set_timing(const EffectSpawn *spawn, Shared_Particle *effect, 
     if (spread < 0) {
         effect->time = (f32)spread;
     } else {
-        effect->time = -(f32) effect_spawn_random_count(spread);
+        effect->time = -(f32) (effect_spawn_random_count(spread));
     }
     effect->sineAngleX = spawn_sample(spawn, wave, 2) * g_particleAngularVelocityScale;
     effect->sineAngleSpeedX = spawn_sample(spawn, wave, 1) * 0.41887906f;
@@ -431,7 +432,7 @@ static void spawn_set_timing(const EffectSpawn *spawn, Shared_Particle *effect, 
     effect->sineAngleSpeedY = spawn_sample(spawn, wave, 4) * 0.41887906f;
     effect->sineAmplitudeY = spawn_sample(spawn, wave, 3);
     if (EFFECT_HAS(spawn->entry->flags, 2U)) {
-        effect->frame = (f32)effect_spawn_random_count(life);
+        effect->frame = (f32)(effect_spawn_random_count(life));
     } else {
         effect->frame = 0.0f;
     }
@@ -654,7 +655,7 @@ static void spawn_attach(const EffectSpawn *spawn, Shared_Particle *effect) {
             Particle_PlayAttachedSound(effect, sound);
             break;
         default:
-            G_SoundAt(sound, effect->inst.pos, -1);
+            G_SoundAt((uint32_t)sound, effect->inst.pos, -1);
             break;
     }
 }
@@ -708,7 +709,7 @@ static s32 spawn_template(EffectSpawn *spawn) {
         if (life == 0) {
             continue;
         }
-        Shared_Particle *effect = effect_spawn_allocate(spawn->sys, general->listIndex);
+        Shared_Particle *effect = effect_spawn_allocate(spawn->sys, (u8)general->listIndex);
         if (effect == 0) {
             break;
         }
@@ -758,7 +759,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
     g_collisionCurrentActor = &target;
     sys->last = NULL;
     block = GetPackSection(spawn.resource, 1);
-    if (Defs_FindSortedGroupRange(block->entries, block->count, kind, &first, &last) != 0) {
+    if (Defs_FindSortedGroupRange((u32 *)block->entries, block->count, (u32)kind, &first, &last) != 0) {
         EffectEntry *entries = ((EffectBlock *)GetPackSection(spawn.resource, 2))->entries;
         spawn.anchor = (const SharedPlayer *)g_transientPlayerList;
         spawn.playerMask = g_gameSettings.local != 0 ? 2 : 1;

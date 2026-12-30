@@ -129,6 +129,7 @@ void Action_ResolveBreakableHit(LevelActor *breakableHitContext, Dest *hitState)
 }
 
 void Action_SetEnterHandler(struct LevelActor *unused0, Dest *dispatchState) {
+    (void)unused0;
     ((dispatchState->table) = (&g_actionEnterDispatchTable));
 #line 140
     ((dispatchState->enter) = (&Action_InvokeOwnerCallback));
@@ -162,7 +163,7 @@ void Action_ActivateActorAndClearMotion(struct LevelActor *actor, Dest *motionSt
     Rumble_SetActorStateBit(flag, actor, 1);
     Link_DispatchActorLinks(actor, 0x4000, actor);
     motionState->cueTimer = 0;
-    Fx_RecycleOwnerParticles(&g_actorParticleScene, actor);
+    Fx_RecycleOwnerParticles((struct RibbonWorld *)(void *)&g_actorParticleScene, actor);
 #line 173
     if (flag->mode != 4) {
         Events_DispatchCallback(actor, actor, 6,
@@ -172,13 +173,14 @@ void Action_ActivateActorAndClearMotion(struct LevelActor *actor, Dest *motionSt
 }
 
 void Action_DeactivateBreakable(LevelActor *breakableHitContext, struct Dest *unusedBehavior) {
+    (void)unusedBehavior;
     ResourceManagerState local = {0};
     Shared_World *flag;
 
     flag = &g_world;
     Rumble_SetActorStateBit(flag, breakableHitContext, 0);
     Link_DispatchActorLinks(breakableHitContext, 0x8000, breakableHitContext);
-    Fx_RecycleOwnerParticles(&g_actorParticleScene, breakableHitContext);
+    Fx_RecycleOwnerParticles((struct RibbonWorld *)(void *)&g_actorParticleScene, breakableHitContext);
 #line 189
     if (flag->mode != 4) {
         Events_DispatchCallback(breakableHitContext, breakableHitContext, 7,
@@ -188,6 +190,7 @@ void Action_DeactivateBreakable(LevelActor *breakableHitContext, struct Dest *un
 }
 
 void Action_RequestInactiveState(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord) {
+    (void)unusedTriggerRecord;
     Actor_RequestActorState(a, b, 0); }
 
 void Action_EnableTriggerActor(Trigger *trigger) {
@@ -195,6 +198,7 @@ void Action_EnableTriggerActor(Trigger *trigger) {
 }
 
 void Action_RequestActiveState(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord) {
+    (void)unusedTriggerRecord;
     Actor_RequestActorState(a, b, 1); }
 
 void Action_DisableTriggerActor(Trigger *trigger) {
@@ -227,6 +231,7 @@ void Action_NotifyActorDeactivated(LevelActor *actor) {
 
 /** Update the floating state at offsets 0x40 and 0x64 under its range rules. */
 void Action_RaiseMotionSpeed(void *unused, char *object, float value) {
+    (void)unused;
     Dest *state = (void *)object;
     if (value == 0.0f || state->cueTimer < value) {
         if (state->cueTimer == 0.0f) {

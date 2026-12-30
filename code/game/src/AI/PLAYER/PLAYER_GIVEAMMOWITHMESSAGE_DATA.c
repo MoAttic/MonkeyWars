@@ -2,6 +2,7 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/INTEGERSTATE1250.H"
 #include "TYPES.H"
+#include "AI/PLAYER/PLAYER_GIVEAMMOWITHMESSAGE_DATA.H"
 
 extern void Gsky_PostScaledScreenMessage(void *, void *, void *, f32);
 #include "COMMON/MENU_MATCH_GLOBALS.H"
@@ -11,7 +12,6 @@ extern void Gsky_PostScaledScreenMessage(void *, void *, void *, f32);
 
 void Playerai_PostMessageHistoryEntry(void *player, u8 *message, f32 size) {
     s32 count;
-    s32 messageCameraAddress;
 
     count = ((SharedPlayer *)player)->historyIndex + 1;
     ((SharedPlayer *)player)->historyIndex = count;

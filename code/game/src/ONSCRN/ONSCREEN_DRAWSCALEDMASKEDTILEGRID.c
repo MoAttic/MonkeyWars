@@ -30,6 +30,7 @@
 #include "PORT/HUD_ANCHOR.H"
 #include "PORT/BOSS_GAUGES.H"
 #include "ONSCRN/PACK_PICTURE.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
 
 /* 802A8A94_4.CPP */
 void OnScreen_UpdateMoverScript(COverlay *mover);
@@ -256,7 +257,7 @@ void OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f3
     OnScreen_GetImageEntry(((OnScreenImageTableView **)(resourceHandle)), 0, &resource, &intensity);
     grid = resource;
     if (grid != 0 && intensity != 0) {
-        tile = (TextureTileBlock *)grid->blocks;
+        tile = (TextureTileBlock *)(void *)grid->blocks;
         py = (f32)y;
         row = (f32)grid->rows;
         while (row-- != 0.0f) {
@@ -269,7 +270,7 @@ void OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f3
                 height = tile->height;
                 Hud_Tile(tile->pixels, NULL, (int)width, (int)height, px, py, drawn, (f32)height * scaleY, tint);
                 px += drawn;
-                tile = (TextureTileBlock *)((u8 *)tile + ((width * height >> 1U)));
+                tile = (TextureTileBlock *)(void *)((u8 *)tile + ((width * height >> 1U)));
                 tile++;
             }
             py += (f32)height * scaleY;
@@ -300,7 +301,7 @@ void OnScreen_LoadFontTexture(void) {
         ((view.data) = (0));
         entry = &table->entries[0];
         base = table;
-        result = base + entry->offset;
+        result = (u8 *)base + entry->offset;
         entryTag = entry->tag;
         view.type = entryTag;
         ((view.data) = (result));
@@ -336,7 +337,7 @@ void OnScreen_DrawMaskedTileGrid(u16 *grid, s16 x0, s32 y) {
     s32 h;
     u32 area;
 
-    tile = (s32 *)(grid + 4);
+    tile = (s32 *)(void *)(grid + 4);
     h = 0;
     rows = grid[1];
     while (--rows != -1) {
@@ -345,10 +346,10 @@ void OnScreen_DrawMaskedTileGrid(u16 *grid, s16 x0, s32 y) {
         while (--cols != -1) {
             w = tile[0];
             h = tile[1];
-            area = w * h;
+            area = (u32)(w * h);
             OnScreen_DrawTextureWithOpacity(tile + 2, (char *)tile + (area * 2 + 8), x, y, w, h);
             x += w;
-            tile = (s32 *)((char *)tile + (area * 2 + (area >> 1U)));
+            tile = (s32 *)(void *)((char *)tile + (area * 2 + (area >> 1U)));
             tile += 2;
         }
         y += h;
@@ -370,7 +371,7 @@ void OnScreen_DrawScaledMaskedTileGrid(u16 *grid, f32 x0, f32 y, f32 sx, f32 sy)
     u32 h;
     u32 area;
 
-    tile = (u32 *)(grid + 4);
+    tile = (u32 *)(void *)(grid + 4);
     h = 0;
     rows = grid[1];
     while (rows-- != 0.0f) {
@@ -382,7 +383,7 @@ void OnScreen_DrawScaledMaskedTileGrid(u16 *grid, f32 x0, f32 y, f32 sx, f32 sy)
             area = w * h;
             OnScreen_DrawScaledMaskedImage(tile + 2, (char *)tile + (area * 2 + 8), x, y, (int)w, (int)h, sx, sy);
             x += (f32)w * sx;
-            tile = (u32 *)((char *)tile + (area * 2 + (area >> 1U)));
+            tile = (u32 *)(void *)((char *)tile + (area * 2 + (area >> 1U)));
             tile += 2;
         }
         y += (f32)h * sy;

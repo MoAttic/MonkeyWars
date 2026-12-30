@@ -4,6 +4,7 @@
 #include "COMMON/MATH_HELPERS.H"
 #include "COMMON/MODEL_TREE_REGION_OPERATIONS.H"
 #include "COMMON/TRIPLE.H"
+#include "ENGINE/GREGION/GREGION_SHIFTCOLORHUE.H"
 
 const float g_regionHueFirstWeightScale_StorageWords[3] = {
     0.011764706f, 0.011764706f, 0.011764706f,
@@ -71,9 +72,9 @@ void Gregion_ShiftColorHue(u8 hue, u8 red_arg, u8 green_arg, u8 blue_arg,
         if (largest < mixed_red) largest = mixed_red;
         mixed_max = (f32)largest;
         if (mixed_max != 0.0f) {
-            *(u8 *)red_out = (u32)((f32)mixed_red * original_max / mixed_max);
-            *(u8 *)green_out = (u32)((f32)mixed_green * original_max / mixed_max);
-            *(u8 *)blue_out = (u32)((f32)mixed_blue * original_max / mixed_max);
+            *(u8 *)red_out = (u8)(u32)((f32)mixed_red * original_max / mixed_max);
+            *(u8 *)green_out = (u8)(u32)((f32)mixed_green * original_max / mixed_max);
+            *(u8 *)blue_out = (u8)(u32)((f32)mixed_blue * original_max / mixed_max);
         } else {
             *(u8 *)red_out = red_arg;
             *(u8 *)green_out = green_arg;

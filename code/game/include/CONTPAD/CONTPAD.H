@@ -7,4 +7,6 @@
 extern void ContPad_BuildControllerState(ControllerInput *input, struct SharedPlayer *player);
 extern void ContPad_PlaceController(void *input, CVector3 position);
 extern s32 ContPad_SwapButtonPairs(s32);
+
+int ContPad_NativeWeaponWheelHeld(const void *player);
 #endif

@@ -1,0 +1,4 @@
+#ifndef ENGINE_GAMEFLOW_CCREDITS_UPDATESCROLL_H
+#define ENGINE_GAMEFLOW_CCREDITS_UPDATESCROLL_H
+void CCredits_UpdateScroll(void *session);
+#endif

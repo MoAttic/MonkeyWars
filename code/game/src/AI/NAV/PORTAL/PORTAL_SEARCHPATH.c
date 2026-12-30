@@ -8,6 +8,7 @@
 #include "TYPES.H"
 #include "AI/NAV/NAV_SETPICKUPGOALWEIGHTS.H"
 #include "AI/NAV/PORTAL.H"
+#include "AI/NAV/PORTAL/PORTAL_SEARCHPATH.H"
 
 f32 Graphu64_GetSquaredDistance(void *a, void *b);
 

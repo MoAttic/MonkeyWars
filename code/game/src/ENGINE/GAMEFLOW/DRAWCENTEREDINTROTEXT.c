@@ -4,6 +4,7 @@
 #include "TYPES.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "RENDER/DRAWTEXTLINES.H"
+#include "ENGINE/GAMEFLOW/DRAWCENTEREDINTROTEXT.H"
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 /* The EU builds pick the text for the current menu language. */

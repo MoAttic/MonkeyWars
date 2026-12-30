@@ -14,6 +14,8 @@
 extern void Match_ResetMatchControllerState(void *);
 
 s32 Multi_CompleteGameOverDelay(struct MenuBuildState *unusedMenu, struct MessageList *unusedList) {
+    (void)unusedMenu;
+    (void)unusedList;
     if (g_gameSettings.counters.m_GameOverTimer <= 0.0f) {
         Match_ResetMatchControllerState(&g_gameSession);
         return 1;
@@ -24,6 +26,9 @@ s32 Multi_CompleteGameOverDelay(struct MenuBuildState *unusedMenu, struct Messag
 /* Counts the timer m_GameOverTimer down by g_frameElapsedTime, stopping at zero. */
 
 void Multi_DecreaseGameOverTimer(struct MenuBuildEntry *unusedEntry, struct MenuBuildState *unusedMenu, struct MessageList *unusedList) {
+    (void)unusedEntry;
+    (void)unusedMenu;
+    (void)unusedList;
     CGameStatus *state = &g_gameSettings.counters;
     f32 timer = state->m_GameOverTimer - g_frameElapsedTime;
 

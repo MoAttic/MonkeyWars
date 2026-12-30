@@ -1,0 +1,6 @@
+#ifndef AI_PLAYER_PLAYERAI_UPDATEAIMANDLOCKMARKER_H
+#define AI_PLAYER_PLAYERAI_UPDATEAIMANDLOCKMARKER_H
+#include "COMMON/SHAREDPLAYER.H"
+
+void Playerai_UpdateAimAndLockMarker(SharedPlayer *player);
+#endif

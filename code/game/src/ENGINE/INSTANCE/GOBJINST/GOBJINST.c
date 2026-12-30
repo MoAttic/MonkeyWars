@@ -20,6 +20,7 @@
 #include "COMMON/LEVEL_INPUT.H"
 #include "ENGINE/INSTANCE/GOBJINST_INITIALIZEPLACEDACTOR.H"
 #include "COMMON/GAME_SESSION.H"
+#include "ENGINE/INSTANCE/GOBJINST/GOBJINST.H"
 
 /* Returns the collisions an object would meet moving to a position, without committing the move: picks the collision set for the object
  * (g_portalAlternateCollisionQuery for flagged players; otherwise by Insthdr_IsInactiveOrCollisionOption4 and then Insthdr_GetModelCollisionFlag8 or Insthdr_GetModelCollisionFlag1 among
@@ -90,7 +91,7 @@ static inline struct ActorKindOperations *body_setup(char *obj) {
     s32 i;
     char *player;
 
-    kind = ((struct ActorDefinitionFlagsView *)(((LevelActor *)obj)->definition))->kind;
+    kind = (u32)((struct ActorDefinitionFlagsView *)(((LevelActor *)(void *)obj)->definition))->kind;
 #line 96
     if (kind >= 15) {
         return 0;
@@ -98,11 +99,11 @@ static inline struct ActorKindOperations *body_setup(char *obj) {
     if (kind == 11) {
         const s32 count = g_gameSession.menu[0].count;
         for (i = 0; i < count; i++) {
-            player = ((char *)(g_gameSession.menu[0].m_Players)) + i * sizeof(SharedPlayer);
+            player = ((char *)(g_gameSession.menu[0].m_Players)) + (size_t)i * sizeof(SharedPlayer);
             if (player == obj) {
                 return 0;
             }
-            if ((char *)&((SharedPlayer *)player)->weapon == obj) {
+            if ((char *)&((SharedPlayer *)(void *)player)->weapon == obj) {
                 return &g_actorDefinitionTable;
             }
         }
@@ -125,28 +126,28 @@ s32 Gobjinst_ProbeActorMovement(ActorInstanceHeader *actorState, CVector3 positi
     char *set;
     s32 grounded;
     s32 collisions;
-    LevelActor *actor = (LevelActor *)actorState;
+    LevelActor *actor = (LevelActor *)(void *)actorState;
 
     if (actor->kind == 1 && (actor->flags & 0x300000) != 0) {
-        set = &g_portalAlternateCollisionQuery;
+        set = (char *)&g_portalAlternateCollisionQuery;
     } else {
         grounded = Insthdr_GetModelCollisionFlag1(actorState);
         if (Insthdr_IsInactiveOrCollisionOption4(actorState) == 0) {
-            set = &g_portalAlternateCollisionQuery;
+            set = (char *)&g_portalAlternateCollisionQuery;
             if (grounded != 0) {
-                set = &g_portalModeCollisionQuery;
+                set = (char *)&g_portalModeCollisionQuery;
             }
         } else if (Insthdr_GetModelCollisionFlag8(actorState) == 0) {
-            set = &g_portalNoModelFlagCollisionQuery;
+            set = (char *)&g_portalNoModelFlagCollisionQuery;
         } else {
-            set = &g_portalDefaultCollisionQuery;
+            set = (char *)&g_portalDefaultCollisionQuery;
         }
     }
     if (out != 0) {
         *out = set;
     }
     saved = *actorState;
-    collisions = Unicol_MoveActorWithCollision(actorState, position, set, g_frameElapsedTime);
+    collisions = Unicol_MoveActorWithCollision((LevelActor *)(void *)actorState, position, (u32 *)(void *)set, g_frameElapsedTime);
     *actorState = saved;
     return collisions;
 }
@@ -160,10 +161,10 @@ s32 Gobjinst_HasClearPathToActor(ActorInstanceHeader *from, ActorInstanceHeader 
 
     savedFrom = *from;
     scale = g_actorVisibilityProbeHeightScale;
-    ((LevelActor *)from)->position0.y += Gobjinst_GetActorHeight(from) * scale;
-    desired = ((LevelActor *)to)->position0;
+    ((LevelActor *)(void *)from)->position0.y += Gobjinst_GetActorHeight(from) * scale;
+    desired = ((LevelActor *)(void *)to)->position0;
     desired.y += Gobjinst_GetActorHeight(to) * scale;
-    collisions = Unicol_MoveActorWithCollision(from, desired, &g_particleCollisionProbeResult, g_frameElapsedTime);
+    collisions = Unicol_MoveActorWithCollision((LevelActor *)(void *)from, desired, (u32 *)&g_particleCollisionProbeResult, g_frameElapsedTime);
     *from = savedFrom;
 
     return collisions == 0;
@@ -178,7 +179,7 @@ s32 Gobjinst_HasClearInstancePath(ActorInstanceHeader *actorState, CVector3 posi
     collision_info = *collisionSettings;
     collision_info.ground_behavior = 0;
     collision_info.instance_behavior = 1;
-    Unicol_MoveActorWithCollision(actorState, position, &collision_info, g_frameElapsedTime);
+    Unicol_MoveActorWithCollision((LevelActor *)(void *)actorState, position, (u32 *)&collision_info, g_frameElapsedTime);
     *actorState = saved;
 
     collisions = g_currentActorInstance.actor || g_currentActorInstance.materialHit;
@@ -192,11 +193,12 @@ void Gobjinst_ReadActorMotionIndex(void *record) {
 
 void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *info, s32 effect, void *owner, f32 heading,
                    CVector3 pos, s32 flags, CVector3 extent, CVector3 offset) {
+    (void)unused;
     s32 lean;
     s32 delay;
     Shared_World *world;
 
-    ((LevelActor *)obj)->flags &= ~0x40000;
+    ((LevelActor *)(void *)obj)->flags &= ~0x40000;
     if (model == -1) {
         model = Scene_FindModelIdIndex(&g_world, kind);
         if (model == -1) {
@@ -205,66 +207,66 @@ void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *
     }
     GameObject_ResetActorMotion(obj);
     *(u8 *)obj = 1;
-    ((LevelActor *)obj)->modelIndex = model;
-    ((((LevelActor *)obj)->definition) = (info));
+    ((LevelActor *)(void *)obj)->modelIndex = (s16)model;
+    ((((LevelActor *)(void *)obj)->definition) = (info));
 #line 210
-    ((LevelActor *)obj)->model = owner;
-    ((LevelActor *)obj)->yaw = heading;
-    ((LevelActor *)obj)->position0 = pos;
-    ((LevelActor *)obj)->flags = flags;
-    ((LevelActor *)obj)->scale = extent;
-    ((LevelActor *)obj)->position1 = offset;
-    ((LevelActor *)obj)->type = kind;
-    ((LevelActor *)obj)->rotation = Insthdr_BuildActorGroundRotation(obj);
-    ((LevelActor *)obj)->eyeHeight = 0;
-    ((LevelActor *)obj)->stateE6 = 0;
-    ((LevelActor *)obj)->stateE7 = 0;
-    ((LevelActor *)obj)->state139 = 0;
-    ((LevelActor *)obj)->state138 = 0;
-    ((LevelActor *)obj)->renderFlags = 0x17800074;
-    Gastate_ResetAnimationReference(&((LevelActor *)obj)->currentTrack.time);
-    Gastate_ResetAnimationReference((char *)&((LevelActor *)obj)->previousTrack.time);
+    ((LevelActor *)(void *)obj)->model = owner;
+    ((LevelActor *)(void *)obj)->yaw = heading;
+    ((LevelActor *)(void *)obj)->position0 = pos;
+    ((LevelActor *)(void *)obj)->flags = flags;
+    ((LevelActor *)(void *)obj)->scale = extent;
+    ((LevelActor *)(void *)obj)->position1 = offset;
+    ((LevelActor *)(void *)obj)->type = (u16)kind;
+    ((LevelActor *)(void *)obj)->rotation = Insthdr_BuildActorGroundRotation(obj);
+    ((LevelActor *)(void *)obj)->eyeHeight = 0;
+    ((LevelActor *)(void *)obj)->stateE6 = 0;
+    ((LevelActor *)(void *)obj)->stateE7 = 0;
+    ((LevelActor *)(void *)obj)->state139 = 0;
+    ((LevelActor *)(void *)obj)->state138 = 0;
+    ((LevelActor *)(void *)obj)->renderFlags = 0x17800074;
+    Gastate_ResetAnimationReference((char *)&((LevelActor *)(void *)obj)->currentTrack.time);
+    Gastate_ResetAnimationReference((char *)&((LevelActor *)(void *)obj)->previousTrack.time);
     Gobjinst_QueueAnimation(obj, 0);
-    ((LevelActor *)obj)->flags = (((LevelActor *)obj)->flags & ~0x400) | 0x2100;
-    Graphu64_IdentityMatrix(&((LevelActor *)obj)->transform);
-    ((((LevelActor *)obj)->animationMatrices) = (void *)(0));
+    ((LevelActor *)(void *)obj)->flags = (((LevelActor *)(void *)obj)->flags & ~0x400) | 0x2100;
+    Graphu64_IdentityMatrix((char *)&((LevelActor *)(void *)obj)->transform);
+    ((((LevelActor *)(void *)obj)->animationMatrices) = (void *)(0));
 #line 230
-    ((LevelActor *)obj)->alternateAnimationMatrices = 0;
-    ((((LevelActor *)obj)->shadow) = (void *)(0));
+    ((LevelActor *)(void *)obj)->alternateAnimationMatrices = 0;
+    ((((LevelActor *)(void *)obj)->shadow) = (void *)(0));
 #line 232
-    ((LevelActor *)obj)->state13B = 0;
-    ((LevelActor *)obj)->flags |= 0x10000;
-    ((LevelActor *)obj)->flags |= 0x20000;
-    if (((struct ActorDefinitionFlagsView *)(((LevelActor *)obj)->definition))->kind == 0 || (((LevelActor *)obj)->flags & 1)) {
+    ((LevelActor *)(void *)obj)->state13B = 0;
+    ((LevelActor *)(void *)obj)->flags |= 0x10000;
+    ((LevelActor *)(void *)obj)->flags |= 0x20000;
+    if (((struct ActorDefinitionFlagsView *)(((LevelActor *)(void *)obj)->definition))->kind == 0 || (((LevelActor *)(void *)obj)->flags & 1)) {
 #line 236
-        ((LevelActor *)obj)->flags &= ~0x20000;
+        ((LevelActor *)(void *)obj)->flags &= ~0x20000;
     }
     lean = 0;
     delay = 0;
 
-    Actor_InitSpawnedActor((LevelActor *)obj, &((LevelActor *)obj)->behavior, body_setup(obj));
-    if (((LevelActor *)obj)->behavior.entry != 0) {
-        lean = -((LevelActor *)obj)->behavior.state_result;
+    Actor_InitSpawnedActor((LevelActor *)(void *)obj, &((LevelActor *)(void *)obj)->behavior, body_setup(obj));
+    if (((LevelActor *)(void *)obj)->behavior.entry != 0) {
+        lean = -((LevelActor *)(void *)obj)->behavior.state_result;
     }
-    ((((LevelActor *)obj)->behavior.animation) = (void *)(0));
+    ((((LevelActor *)(void *)obj)->behavior.animation) = (void *)(0));
 #line 247
     if (effect != -1) {
-        Playerai_InitializeRouteCursor(&((LevelActor *)obj)->behavior.routeCursor, effect, &((LevelActor *)obj)->position0);
+        Playerai_InitializeRouteCursor(&((LevelActor *)(void *)obj)->behavior.routeCursor, effect, &((LevelActor *)(void *)obj)->position0);
     }
     world = &g_world;
     Gobjinst_LoadModel(obj, world->indexedDirectory, world->indexedBank, lean);
 #line 252
     if (delay != 0) {
-        ((LevelActor *)obj)->currentTrack.time = delay;
-        ((LevelActor *)obj)->flags &= ~0x400;
+        ((LevelActor *)(void *)obj)->currentTrack.time = (f32)delay;
+        ((LevelActor *)(void *)obj)->flags &= ~0x400;
     }
-    ((LevelActor *)obj)->lightSerial = (s32)((u32)Statinst_AdvanceResourceKey() << 10);
-    ((LevelActor *)obj)->litModel = 0;
-    if (((LevelActor *)obj)->flags & 8) {
-        ((((LevelActor *)obj)->behavior.draw) = (Gobjinst_DrawTeamMaskedModel));
+    ((LevelActor *)(void *)obj)->lightSerial = (s32)((u32)Statinst_AdvanceResourceKey() << 10);
+    ((LevelActor *)(void *)obj)->litModel = 0;
+    if (((LevelActor *)(void *)obj)->flags & 8) {
+        ((((LevelActor *)(void *)obj)->behavior.draw) = (Gobjinst_DrawTeamMaskedModel));
 #line 259
-        ((LevelActor *)obj)->lighting[0] = g_defaultParticleLighting;
-        ((LevelActor *)obj)->lighting[1] = g_defaultParticleLighting;
+        ((LevelActor *)(void *)obj)->lighting[0] = g_defaultParticleLighting;
+        ((LevelActor *)(void *)obj)->lighting[1] = g_defaultParticleLighting;
     }
 }
 
@@ -295,9 +297,9 @@ s32 Gobjinst_ChooseAnimationVariant(LevelActor *owner, s32 animationKind, s32 ex
     if (!(owner->flags & 0x40000)) {
         goto fail;
     }
-    resource = Cache_RequestResource(0, owner->resource,
-                             owner->resource, owner->resourceFlags,
-                             0, 0, 0, g_lookupAIAnimTypeAnimObjectInfoText, 1);
+    resource = Cache_RequestResource(0, (u32)owner->resource,
+                             (u32)owner->resource, (u32)owner->resourceFlags,
+                             0, 0, 0, (const char *)g_lookupAIAnimTypeAnimObjectInfoText, 1);
     if (resource == 0) {
         goto fail;
     }
@@ -318,22 +320,22 @@ s32 Gobjinst_ChooseAnimationVariant(LevelActor *owner, s32 animationKind, s32 ex
         Lists_ClearWeightedTable(&table);
         if (excludedEntry == -1) {
             while (count < total && entries[count] == animationKind) {
-                Lists_AppendWeightedEntry(&table, count++, 10);
+                Lists_AppendWeightedEntry(&table, (s16)count++, 10);
             }
         } else {
             while (count < total && entries[count] == animationKind) {
                 if (excludedEntry != count) {
-                    Lists_AppendWeightedEntry(&table, count, 10);
+                    Lists_AppendWeightedEntry(&table, (s16)count, 10);
                 }
                 count++;
             }
         }
         if (table.count == 0) {
-            Lists_AppendWeightedEntry(&table, original, 10);
+            Lists_AppendWeightedEntry(&table, (s16)original, 10);
         }
         count = Lists_ChooseWeightedTableEntry(&table);
     }
-    Cache_UnlockResource(0, resource);
+    Cache_UnlockResource(0, (struct CacheResourceNode *)resource);
     return count;
 
 fail:

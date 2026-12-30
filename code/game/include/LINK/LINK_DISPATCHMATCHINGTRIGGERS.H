@@ -41,4 +41,6 @@ extern void Link_SetActorStateBit(struct LevelActor *levelActor,
                                   struct Trigger *triggerRecord);
 extern void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s32 enter, s32 exclude, s32 group, struct SharedPlayer *arg);
 extern s32 Link_CheckTriggerMessage(void *trigger, struct SharedPlayer *player);
+
+void Link_DispatchTriggerExit(Record14 *trigger);
 #endif

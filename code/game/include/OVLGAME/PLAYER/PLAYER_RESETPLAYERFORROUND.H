@@ -1,0 +1,6 @@
+#ifndef OVLGAME_PLAYER_PLAYER_RESETPLAYERFORROUND_H
+#define OVLGAME_PLAYER_PLAYER_RESETPLAYERFORROUND_H
+#include "COMMON/GAME_SYSTEM_CALLS.H"
+
+void Player_InitActorHudState(SharedPlayer *actor);
+#endif

@@ -6,6 +6,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "COMMON/MANAGER.H"
 #include "TEXTURE/TEXTURE_PALETTE.H"
+#include "ENGINE/TENGINE.H"
 
 extern s32 g_texturePaletteOverrideEnabled;
 
@@ -70,7 +71,7 @@ void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadReq
         if (kind < 2) if (kind >= 0) {
             for (i = 0; i < count; i++) {
                 /* The palette entries are big endian RGBA5551 pixels, the bytes the installer wrote and keyed its PNGs by. */
-                u8 *data = ((u8 *)(GetSizedPackSection(list2, i, &size)));
+                u8 *data = ((u8 *)(GetSizedPackSection(list2, i, (s32 *)&size)));
                 n = (s32)((u32)size >> 1U);
                 for (j = 0; j < n; j++) {
                     u8 *const texel = data + (size_t)j * 2;
@@ -124,18 +125,18 @@ void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadReq
         hdr[2] = off1;
         hdr[3] = off2;
         hdr[4] = total;
-        memcpy(GetPackSection(hdr, 0), GetPackSection(obj, 0), GetPackSectionSize(obj, 0));
+        memcpy(GetPackSection(hdr, 0), GetPackSection(obj, 0), (size_t)GetPackSectionSize(obj, 0));
         entry = GetPackSection(hdr, 1);
         entry[0] = 1;
         entry[1] = 16;
         entry[2] = len1;
-        memcpy(GetPackSection(entry, 0), GetPackSection(list1, rem1), GetPackSectionSize(list1, rem1));
+        memcpy(GetPackSection(entry, 0), GetPackSection(list1, rem1), (size_t)GetPackSectionSize(list1, rem1));
         entry = GetPackSection(hdr, 2);
         if (count != 0) {
             entry[0] = 1;
             entry[1] = 16;
             entry[2] = len2;
-            memcpy(GetPackSection(entry, 0), GetPackSection(list2, rem2), GetPackSectionSize(list2, rem2));
+            memcpy(GetPackSection(entry, 0), GetPackSection(list2, rem2), (size_t)GetPackSectionSize(list2, rem2));
         } else {
             entry[0] = 0;
             entry[1] = len2;

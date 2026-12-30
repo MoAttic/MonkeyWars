@@ -2,7 +2,6 @@
   "game": "monkeywars",
   "achievements": [
     {"id": "monkeywars.packed_arena", "name": "PACKED ARENA", "goal": "FINISH A MATCH WITH 16 FIGHTERS", "badge": "textures/awards/packed_arena.png", "metal": "gold", "counter": "match.fighters", "target": 16},
-    {"id": "monkeywars.first_contact", "name": "FIRST CONTACT", "goal": "FINISH A MATCH ONLINE", "badge": "textures/awards/first_contact.png", "metal": "steel", "counter": "match.online", "target": 1},
     {"id": "monkeywars.four_pads", "name": "FOUR PADS", "goal": "FINISH A MATCH WITH 4 PLAYERS ON ONE SCREEN", "badge": "textures/awards/four_pads.png", "metal": "bronze", "counter": "match.humans", "target": 4},
     {"id": "monkeywars.world_tour", "name": "WORLD TOUR", "goal": "WIN A MATCH IN 4 DIFFERENT GAMES", "badge": "textures/awards/world_tour.png", "metal": "gold", "counter": "games.won", "target": 4}
   ]

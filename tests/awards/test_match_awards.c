@@ -363,9 +363,10 @@ static void a_mod(void) {
     seat(2, 1);
     s_winner = 0;
     Awards_MatchEnd();
-    Test_Check(s_shown[0] == 2 && strcmp(s_keys[0][0], "award/2") == 0 && strcmp(s_keys[0][1], "award/5") == 0,
-               "FIRST CONTACT and the award of the mod are new");
+    Test_Check(s_shown[0] == 1 && strcmp(s_keys[0][0], "award/4") == 0, "only the award of the mod is new after an online match");
     Test_Check(file_has("user/achievements/player-MO.json", "\"arcade.first_win\"") &&
+                   file_has("user/achievements/player-MO.json", "\"monkeywars.packed_arena\"") &&
+                   !file_has("user/achievements/player-MO.json", "monkeywars.first_contact") &&
                    file_has("user/achievements/player-MO.json", "\"ragewars.platinum\""),
                "one file holds them all");
 }

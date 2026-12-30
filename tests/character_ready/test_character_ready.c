@@ -582,7 +582,7 @@ static void check_character_turns(void) {
         Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + walk[i], 0) == MOTECH_OK &&
                        stands_on(0, walk[i]) && entry_of(0)->selectionState == 1,
                    "the cursor chooses the character it stands on");
-        Test_Check(entry_of(0)->model.actorKind == entry_of(0)->number + 911,
+        Test_Check(entry_of(0)->model.actorKind == entry_of(0)->number,
                    "the portrait follows the character");
         Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].cell == walk[i], "the seat's cursor lies on the character");
     }

@@ -180,9 +180,10 @@ static void bad_runs_are_refused(void) {
         int status;
     } bad[] = {{"{\"generator\": 99}", MOTECH_ERR_VERSION},
                {"{}", MOTECH_ERR_VERSION},
-               {"{\"generator\": 1}", MOTECH_ERR_FORMAT},
-               {"{\"generator\": 1, \"seed\": \"-1\", \"page\": 0}", MOTECH_ERR_FORMAT},
-               {"{\"generator\": 1, \"seed\": \"1\", \"page\": 0, \"at\": 1, \"lives\": 9}", MOTECH_ERR_FORMAT}};
+               {"{\"generator\": 1}", MOTECH_ERR_VERSION}, /* a climb with three to five doors at its start */
+               {"{\"generator\": 2}", MOTECH_ERR_FORMAT},
+               {"{\"generator\": 2, \"seed\": \"-1\", \"page\": 0}", MOTECH_ERR_FORMAT},
+               {"{\"generator\": 2, \"seed\": \"1\", \"page\": 0, \"at\": 1, \"lives\": 9}", MOTECH_ERR_FORMAT}};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
         char text[256];
         TrialsRun run;

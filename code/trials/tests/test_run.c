@@ -94,11 +94,32 @@ static void keeps_the_own_start(void) {
     Test_Check(TrialsRun_Owns(&run, 0, 3) && !TrialsRun_Owns(&run, 0, 1), "and each keeps the own weapon to itself");
 }
 
-/** A start opens the doors alone. */
+/** Every climb stands on its start node, the one room that is open. A win there opens its one to three branches and nothing else. */
+static void starts_at_one_node(void) {
+    enum { SEEDS = 200 };
+    for (uint64_t seed = 1; seed <= SEEDS; seed++) {
+        TrialsRun run;
+        Test_Check(TrialsRun_Start(&run, Trials_Endless(), seed, k_kits, 1) == MOTECH_OK, "a climb starts");
+        const TrialsRoom start = *TrialsPage_Room(&run.page, run.at);
+        Test_Check(TrialsRoom_Floor(start.id) == 1 && TrialsRun_Choices(&run) == UINT64_C(1) << (unsigned)TrialsRoom_Cell(start.id),
+                   "the start node alone is open");
+        Test_Check(TrialsRun_Sight(&run, start.id) == TRIALS_SIGHT_OPEN, "and it shows so with nothing won");
+        uint64_t branches = 0;
+        for (int i = 0; i < start.opens; i++) {
+            Test_Check(TrialsRun_Sight(&run, start.open[i]) == TRIALS_SIGHT_DIM, "its branches are seen ahead");
+            branches |= UINT64_C(1) << (unsigned)TrialsRoom_Cell(start.open[i]);
+        }
+        play(&run, &k_won);
+        const int open = __builtin_popcountll(TrialsRun_Choices(&run));
+        Test_Check(TrialsRun_Choices(&run) == branches && open >= 1 && open <= 3, "a win opens one, two or three branches");
+    }
+}
+
+/** A start opens the first floor alone. */
 static void starts(void) {
     TrialsRun run = climb(2);
     Test_Check(run.phase == TRIALS_PHASE_MAP && run.lives == 3 && run.page.number == 0, "the climb stands on its map");
-    Test_Check((TrialsRun_Choices(&run) & ~UINT64_C(0x7F)) == 0 && TrialsRun_Choices(&run) != 0, "the doors are open alone");
+    Test_Check((TrialsRun_Choices(&run) & ~UINT64_C(0x7F)) == 0 && TrialsRun_Choices(&run) != 0, "the first floor is open alone");
     Test_Check(TrialsRun_Focus(&run, run.page.room[run.page.rooms - 1].id) == MOTECH_ERR_INVALID, "the gate is shut");
     Test_Check(TrialsRun_Finish(&run, &k_won) == MOTECH_ERR_CONTRACT, "a map has no result");
     Test_Check(TrialsRun_Start(&run, Trials_Endless(), 1, k_kits, 3) == MOTECH_ERR_INVALID && run.phase == TRIALS_PHASE_NONE,
@@ -135,7 +156,7 @@ static void wins(void) {
                "the won room is over and the next one is open");
 }
 
-/** The first door of a climb gives the same weapon each time. */
+/** The start node of a climb gives the same weapon each time. */
 static void draws_the_same_weapon(void) {
     TrialsRun run = climb(1);
     const TrialsRoomId at = run.at;
@@ -296,6 +317,7 @@ static void scores(void) {
  */
 int main(void) {
     starts();
+    starts_at_one_node();
     draws_the_start();
     keeps_the_own_start();
     wins();

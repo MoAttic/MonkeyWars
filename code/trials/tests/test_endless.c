@@ -112,6 +112,33 @@ static int in_reach(const TrialsPage *page, uint64_t doors) {
     return count;
 }
 
+/** Every climb starts at one node, which leads to all the rooms of the second floor: one, two or three. No later page has a start. */
+static void a_climb_starts_at_one_node(void) {
+    enum { CLIMBS = 2000, BRANCHES_MOST = 3 };
+    int seen[BRANCHES_MOST + 1] = {0};
+    for (uint64_t seed = 1; seed <= CLIMBS; seed++) {
+        const TrialsPage page = climb_page(seed, 0, nullptr);
+        int floor[3] = {0};
+        for (int i = 0; i < page.rooms; i++) {
+            const int at = TrialsRoom_Floor(page.room[i].id);
+            floor[at < 3 ? at : 0]++;
+        }
+        Test_Check(page.starts == 1 && floor[1] == 1 && page.start[0] == page.room[0].id, "one start node stands alone on the first floor");
+        const TrialsRoom *start = &page.room[0];
+        Test_Check(start->kind == TRIALS_MATCH && start->mode == TRIALS_BLOODLUST, "the start node is a plain match");
+        Test_Check(start->opens >= 1 && start->opens <= BRANCHES_MOST, "it leads to one, two or three rooms");
+        Test_Check(floor[2] == start->opens, "and nothing else stands on the second floor");
+        for (int i = 0; i < start->opens; i++) {
+            Test_Check(TrialsRoom_Floor(start->open[i]) == 2, "each of them stands on the second floor");
+        }
+        seen[start->opens]++;
+        Test_Check(climb_page(seed, 1, nullptr).starts == 0, "a later page has no start of its own");
+    }
+    for (int i = 1; i <= BRANCHES_MOST; i++) {
+        Test_Check(seen[i] * 4 > CLIMBS, "each count of branches comes about as often");
+    }
+}
+
 /** A reroll changes what its own room holds and leaves every other room and every link as they are. */
 static void a_reroll_stays_in_its_room(void) {
     for (uint64_t seed = 1; seed <= SEEDS; seed++) {
@@ -337,6 +364,7 @@ int main(int argc, char **argv) {
         write_golden();
         return 0;
     }
+    a_climb_starts_at_one_node();
     many_climbs_keep_the_rules();
     a_reroll_stays_in_its_room();
     golden_pages_come_out();

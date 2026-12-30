@@ -108,8 +108,8 @@ static void read_page(const Com_Json *item, TrialsPage *page) {
 
     memset(page, 0, sizeof *page);
     page->number = number(item, "section");
-    Test_Check(Com_JsonSize(rooms) <= TRIALS_PAGE_ROOMS && (Com_JsonSize(doors) == 0) == (page->number > 0) && Com_JsonSize(doors) <= 5,
-               "a golden page fits, and the first one has its doors");
+    Test_Check(Com_JsonSize(rooms) <= TRIALS_PAGE_ROOMS && Com_JsonSize(doors) == (page->number == 0 ? 1 : 0),
+               "a golden page fits, and the first one alone has its start node");
     for (size_t i = 0; i < Com_JsonSize(rooms); i++) {
         page->room[page->rooms++] = read_room(page->number, Com_JsonAt(rooms, i));
     }

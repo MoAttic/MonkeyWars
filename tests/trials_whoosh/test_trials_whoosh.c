@@ -663,6 +663,42 @@ static void run_map(void) {
     check(TrialMap_Step(MENU_STEP) == MOTECH_OK && g_ticked == 0, "another run stands at once");
 }
 
+/* The foot of a climb: the start node is bright and alone takes the cursor, and one link leads to each of its one to three branches. A
+ * win hands the cursor to the branches. */
+static void run_start(void) {
+    static MwuiNode pages[TRIAL_MAP_PAGES];
+    static TrialMap map;
+    static const int columns[] = {1, 3, 5};
+    enum { PEEKS = 2, HALVES = 2 }; /* the rows of a peek, and the pictures of a ring */
+    stand_on(TRIALS_OWNER_CATALOG, 0);
+    for (int branches = 1; branches <= 3; ++branches) {
+        map = (TrialMap){.climb = 20 + (uint64_t)branches, .rooms = 1 + branches, .links = branches};
+        map.room[0] = (TrialMapRoom){.number = 0, .column = 3, .stage = TRIAL_STAGE_PENDING, .look = TRIAL_MAP_ROOM, .next = {-1, -1, -1, -1}};
+        for (int i = 1; i <= branches; ++i) {
+            map.room[i] = (TrialMapRoom){.number = i, .floor = 1, .column = columns[i - 1], .stage = TRIAL_STAGE_SHUT,
+                                         .look = TRIAL_MAP_ROOM, .next = {i < branches ? i + 1 : -1, i > 1 ? i - 1 : -1, -1, -1}};
+            map.link[i - 1] = (TrialMapLink){0, (int16_t)i};
+        }
+        check(TrialMap_Build(&map, pages) == TRIALS_ID_ROOM_FIRST && pages[2].child_count == 1 + PEEKS && room_row(pages, 0) &&
+                  room_row(pages, 0)->cells.w > 0.0f,
+              "the start node is in view and alone takes the cursor");
+        check(pages[0].child_count == branches && pages[1].child_count == HALVES * (1 + branches) &&
+                  pages[1].children[0].alpha == TRIAL_MAP_ALPHA_OPEN && pages[1].children[HALVES].alpha == TRIAL_MAP_ALPHA_DIM,
+              "it is bright, and a link leads to each dim branch");
+        map.room[0].stage = TRIAL_STAGE_FINISHED;
+        for (int i = 1; i <= branches; ++i) map.room[i].stage = TRIAL_STAGE_PENDING;
+        map.frontier = map.focus = 1;
+        check(TrialMap_Build(&map, pages) == TRIALS_ID_ROOM_FIRST + 1 && pages[2].child_count == branches + PEEKS && !room_row(pages, 0),
+              "a win hands the cursor to the branches");
+        for (int i = 1; i <= branches; ++i) {
+            const MwuiNode *row = room_row(pages, i);
+            check(row && row->cells.w > 0.0f && row->step->right == (i < branches ? TRIALS_ID_ROOM_FIRST + i + 1 : 0) &&
+                      row->step->left == (i > 1 ? TRIALS_ID_ROOM_FIRST + i - 1 : 0),
+                  "and it steps from one to the next");
+        }
+    }
+}
+
 /* The strap opens the Options page over the tree in the steel console with the loadout of the seated player, and the cursor
  * is back on its trial when the page closes. The pages themselves and the way back run in trials_options_frame. */
 static void tree_options(void) {
@@ -800,6 +836,7 @@ int main(void) {
     mission_tree();
     tree_strap();
     run_map();
+    run_start();
     tree_options();
     trial_map();
     players();

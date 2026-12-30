@@ -18,8 +18,10 @@
 #include "trials/trials_boss.h"
 #include "trials/trials_graph.h"
 
-/** The floor of the gates, the most doors a page opens with and the lives of a climb. */
+/** The floor of the gates, the doors a page after the first opens with and the lives of a climb. */
 enum { GATE_ROW = TRIALS_FLOORS - 1, DOORS_FEWEST = 3, DOORS_MOST = 5, LIVES = 3 };
+/** The most rooms the start node leads to, and the columns to either side of it they stand in. */
+enum { BRANCHES_MOST = 3, BRANCH_REACH = 2 };
 /** The floors of a block, and a cell with no room. */
 enum { BLOCK_ROWS = 3, NO_KIND = -1 };
 /** The gates of a page, the bosses between its doors and its gates, and the fighters of the cartridge that are bots. */
@@ -30,7 +32,8 @@ enum { POOL_MOST = 128 };
 /** The rooms and links of a page. */
 typedef struct Layout {
     int kind[TRIALS_CELLS]; /* a TrialsKind, or NO_KIND */
-    int door[DOORS_MOST], doors;
+    int door[DOORS_MOST], doors; /* the first page has one, the start node */
+    int base; /* the row the routes start on: 1 over the start node, else 0 */
     int gate[GATES_MOST], gates; /* the cells of the bosses that lead on, from the left */
     int from[TRIALS_PAGE_LINKS], to[TRIALS_PAGE_LINKS], links;
 } Layout;
@@ -246,7 +249,7 @@ static int cell_of(int from, const Way *way) {
  * @param rng The stream of the layout.
  * @param out The layout.
  * @param here The room the route stands on.
- * @param turned The last step went to the side, so this one goes up.
+ * @param turned The route starts here or came from the side, so this step goes up.
  * @return The cell, or -1 when no way is free.
  */
 static int next_cell(MoTechRng *rng, const Layout *out, int here, bool turned) {
@@ -256,8 +259,7 @@ static int next_cell(MoTechRng *rng, const Layout *out, int here, bool turned) {
 
     for (int i = 0; i < WAYS; i++) {
         cell[i] = cell_of(here, &ways[i]);
-        const bool level = turned || row_of(here) == 0; /* no step to the side from here */
-        const bool shut = level && ways[i].up == 0;
+        const bool shut = turned && ways[i].up == 0;
         if (cell[i] < 0 || shut || !is_free(out, here, cell[i])) {
             cell[i] = -1;
         }
@@ -295,19 +297,19 @@ static bool link_gate(Layout *out, int here) {
 }
 
 /**
- * Climbs one route from its door to a gate, to a route before it or to a dead end.
+ * Climbs one route from its first room to a gate, to a route before it or to a dead end.
  * @param rng The stream of the layout.
  * @param out The layout.
- * @param door The cell of the door.
- * @param may_end The route may end in a hard room.
+ * @param first The cell of its first room, a door or a branch of the start node.
+ * @param may_end The route may end in a hard room, but not in its first one.
  * @return False for a route that finds no way on.
  */
-static bool climb(MoTechRng *rng, Layout *out, int door, bool may_end) {
-    int here = door;
-    bool turned = false;
+static bool climb(MoTechRng *rng, Layout *out, int first, bool may_end) {
+    int here = first;
+    bool turned = true; /* the first step goes up */
 
     while (row_of(here) < GATE_ROW - 1) {
-        if (may_end && row_of(here) > 0 && chance(rng, 1, 5)) {
+        if (may_end && here != first && chance(rng, 1, 5)) {
             out->kind[here] = TRIALS_CHALLENGE;
             return true;
         }
@@ -327,7 +329,7 @@ static bool climb(MoTechRng *rng, Layout *out, int door, bool may_end) {
 
 /**
  * Draws one more link: from a room of a route to another room, which closes a ring of the web, or to a new room that hangs
- * beside the route, a bonus or a hard one.
+ * beside the route, a bonus or a hard one. None hangs on the floor of the branches, so the start node alone leads there.
  * @param rng The stream of the layout.
  * @param out The layout.
  * @param hang True for a new room.
@@ -341,7 +343,8 @@ static bool add_link(MoTechRng *rng, Layout *out, bool hang) {
     for (int cell = TRIALS_COLUMNS; cell < GATE_ROW * TRIALS_COLUMNS; cell++) {
         for (int i = 0; i < WAYS && out->kind[cell] == TRIALS_MATCH; i++) {
             const int next = cell_of(cell, &ways[i]);
-            if (next >= 0 && (out->kind[next] == NO_KIND) == hang && is_free(out, cell, next)) {
+            const bool beside_branch = hang && next >= 0 && row_of(next) == out->base;
+            if (next >= 0 && !beside_branch && (out->kind[next] == NO_KIND) == hang && is_free(out, cell, next)) {
                 from[count] = cell;
                 to[count++] = next;
             }
@@ -439,6 +442,53 @@ static void drop_gates(Layout *out) {
 }
 
 /**
+ * Draws the doors of a page after the first, in any columns.
+ * @param rng The stream of the layout.
+ * @param out The layout, which receives them.
+ * @param first Receives the first room of each route: the doors, from the left.
+ * @return How many routes there are.
+ */
+static int add_doors(MoTechRng *rng, Layout *out, int first[TRIALS_COLUMNS]) {
+    static_assert(TRIALS_COLUMNS == 7, "every column may hold a door");
+    Pool doors = {.value = {0, 1, 2, 3, 4, 5, 6}, .count = TRIALS_COLUMNS};
+    for (int shut = TRIALS_COLUMNS - draw(rng, DOORS_FEWEST, DOORS_MOST + 1); shut > 0; shut--) {
+        (void)take(rng, &doors);
+    }
+    for (int i = 0; i < doors.count; i++) {
+        out->door[out->doors++] = first[i] = doors.value[i];
+        out->kind[doors.value[i]] = TRIALS_MATCH;
+    }
+    return doors.count;
+}
+
+/**
+ * Draws the start of the climb: one start node, and one to three branches on the floor over it.
+ * @param rng The stream of the layout.
+ * @param out The layout, which receives them and their links.
+ * @param first Receives the first room of each route: the branches, from the left.
+ * @return How many routes there are.
+ */
+static int add_start(MoTechRng *rng, Layout *out, int first[TRIALS_COLUMNS]) {
+    const int start = draw(rng, BRANCH_REACH, TRIALS_COLUMNS - BRANCH_REACH);
+    Pool branches = {.count = 0};
+    for (int across = -BRANCH_REACH; across <= BRANCH_REACH; across++) {
+        branches.value[branches.count++] = TRIALS_COLUMNS + start + across;
+    }
+    for (int shut = branches.count - draw(rng, 1, BRANCHES_MOST + 1); shut > 0; shut--) {
+        (void)take(rng, &branches);
+    }
+    out->base = 1;
+    out->door[out->doors++] = start;
+    out->kind[start] = TRIALS_MATCH;
+    for (int i = 0; i < branches.count; i++) {
+        first[i] = branches.value[i];
+        out->kind[first[i]] = TRIALS_MATCH;
+        (void)link_rooms(out, start, first[i]); /* a page with no link yet has room for three */
+    }
+    return branches.count;
+}
+
+/**
  * Lays out a page once.
  * @param rng The stream of the layout, which goes on from one try to the next.
  * @param number The page.
@@ -446,21 +496,13 @@ static void drop_gates(Layout *out) {
  * @return False for a page with a route that found no way on.
  */
 static bool try_layout(MoTechRng *rng, int number, Layout *out) {
-    static_assert(TRIALS_COLUMNS == 7, "every column may hold a door");
-    Pool doors = {.value = {0, 1, 2, 3, 4, 5, 6}, .count = TRIALS_COLUMNS};
     int order[TRIALS_COLUMNS];
 
     *out = (Layout){0};
     for (int i = 0; i < TRIALS_CELLS; i++) {
         out->kind[i] = NO_KIND;
     }
-    for (int shut = TRIALS_COLUMNS - draw(rng, DOORS_FEWEST, DOORS_MOST + 1); shut > 0; shut--) {
-        (void)take(rng, &doors);
-    }
-    for (int i = 0; i < doors.count; i++) {
-        out->door[out->doors++] = order[i] = doors.value[i];
-        out->kind[doors.value[i]] = TRIALS_MATCH;
-    }
+    const int routes = number == 0 ? add_start(rng, out, order) : add_doors(rng, out, order);
     /* One gate anywhere but in a corner, or two of them, one on each side. The climb starts with one. */
     if (number > 0 && chance(rng, 1, 3)) {
         out->gate[out->gates++] = GATE_ROW * TRIALS_COLUMNS + draw(rng, 0, 3);
@@ -471,9 +513,9 @@ static bool try_layout(MoTechRng *rng, int number, Layout *out) {
     for (int i = 0; i < out->gates; i++) {
         out->kind[out->gate[i]] = TRIALS_BOSS;
     }
-    /* The first route always reaches a gate, and it is a drawn one, so no door is known to be safe. */
-    shuffle(rng, order, doors.count);
-    for (int i = 0; i < doors.count; i++) {
+    /* The first route always reaches a gate, and it is a drawn one, so nobody knows which one is safe. */
+    shuffle(rng, order, routes);
+    for (int i = 0; i < routes; i++) {
         if (!climb(rng, out, order[i], i > 0)) {
             return false;
         }
@@ -859,7 +901,7 @@ static void fill_room(uint64_t seed, const Layout *layout, TrialsRoom *room, int
     }
     const int roll = draw(&rng, 0, 10);
     const bool first = number == 0 && cell < TRIALS_COLUMNS;
-    /* A pack arena plays Bloodlust alone, and so do the doors of the climb. */
+    /* A pack arena plays Bloodlust alone, and so does the start node of the climb. */
     room->mode = pack != nullptr || first ? TRIALS_BLOODLUST : pick_mode(room->kind, roll);
     room->level = pick_arena(seed, pack, room, place, rerolls);
     int bots = 2;

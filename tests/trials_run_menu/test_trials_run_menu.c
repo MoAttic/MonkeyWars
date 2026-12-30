@@ -345,6 +345,37 @@ static const MwuiBox *row_of(const Page *page, int id) {
 /** Presses a key or a pad button on the page. */
 static MwuiAction key(Page *page, MwuiInput input) { return mwui_nav_input(&page->nav, page->boxes, page->count, input, 0.0f, 0.0f); }
 
+/** Counts the rooms that take the cursor on the page. */
+static int open_rooms(const Page *page) {
+    int count = 0;
+    for (int i = 0; i < page->count; i++) {
+        count += page->boxes[i].focusable && page->boxes[i].node->id >= TRIALS_ID_ROOM_FIRST;
+    }
+    return count;
+}
+
+/** The map of a new climb has one row, its start node, under the cursor. A win there gives one to three rows, one for each branch. */
+static void map_starts_at_one_node(void) {
+    static Page page;
+    for (unsigned seed = 1; seed <= SEEDS; seed++) {
+        TrialsRun *run = climb(seed, 1 + (int)(seed % 2), FIGHTER);
+        const TrialsRoom start = *TrialsPage_Room(&run->page, run->at);
+        lay_out(&page, 1280, 960, 0);
+        Test_Check(open_rooms(&page) == 1 && page.nav.focus == TRIALS_ID_ROOM_FIRST + start.id, "the start node alone takes the cursor");
+        for (int i = 0; i < start.opens; i++) {
+            Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_ROOM_FIRST + start.open[i], 0) == MOTECH_ERR_INVALID && s_opened == 0,
+                       "a branch is shut until the start node is won");
+        }
+        const TrialsResult won = {.won = true};
+        Test_Check(TrialsRun_Enter(run) == MOTECH_OK && TrialsRun_Finish(run, &won) == MOTECH_OK, "the start node is won");
+        lay_out(&page, 1280, 960, 0);
+        Test_Check(open_rooms(&page) == start.opens && start.opens >= 1 && start.opens <= 3, "one, two or three branches take the cursor");
+        for (int i = 0; i < start.opens; i++) {
+            (void)row_of(&page, TRIALS_ID_ROOM_FIRST + start.open[i]);
+        }
+    }
+}
+
 /** Keys and a pad walk from the room to every button and back, and the options input presses the options. */
 static void keys_reach_the_bar(void) {
     static Page page;
@@ -418,6 +449,7 @@ int main(void) {
     refusal_opens_the_racks();
     fixed_weapons_show();
     items_come_back();
+    map_starts_at_one_node();
     keys_reach_the_bar();
     clicks_reach_the_bar();
     TrialsFlow_Shutdown();

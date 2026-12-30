@@ -39,12 +39,15 @@ packs draw nothing.
 
 A page has six floors of seven columns. The gates stand on the sixth floor.
 
-1. Three to five doors stand on the first floor, in any columns.
+1. The climb starts at one node on the first floor, in one of the three middle columns. It is open from the start and is a match
+   as any other. `range(1, 4)` branches stand on the second floor, at most two columns aside, and the start node leads to each
+   of them. No other room stands on these two floors. Every page after the first has three to five doors on its first floor
+   instead, in any columns.
 2. One gate stands in any column but the two outer ones. After the first page there are two of them with `odds(1, 3)`, one in
    the three columns on the left and one in the three on the right.
-3. The doors are shuffled and each sends a route up. A route takes one of the ways below by weight. A way counts only when its
+3. The branches, or the doors, are shuffled and each sends a route up. A route takes one of the ways below by weight. A way counts only when its
    line is free: no link crosses another one, runs through a room or doubles one. A route that meets another one joins it. Any
-   route but the first may end in a challenge from the second floor on (`odds(1, 5)`). The fifth floor leads to the nearest gate.
+   route but the first may end in a challenge on any floor over its first room (`odds(1, 5)`). The fifth floor leads to the nearest gate.
 4. A gate that no route reached is linked to the nearest room of the fifth floor with a free line. Without one it goes away.
 5. `range(2, 5)` rooms hang beside plain rooms: a bonus (`odds(3, 5)`) or else a challenge. `range(1, 4)` more links join rooms
    that are there, so the web has rings.
@@ -58,7 +61,7 @@ A page has six floors of seven columns. The gates stand on the sixth floor.
 | one floor up, two columns aside | 2 each |
 | two floors up | 1 |
 | two floors up, one column aside | 1 each |
-| one column aside, never twice in a row and never on the first floor | 2 each |
+| one column aside, never twice in a row and never as the first step of a route | 2 each |
 
 When the web leaves a route no way, the page is drawn again with the next numbers of its stream. Each door of the next page
 belongs to the nearest gate. The rooms and links depend on the seed alone, so a saved climb goes on when a pack is installed

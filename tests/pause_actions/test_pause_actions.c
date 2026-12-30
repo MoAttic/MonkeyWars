@@ -446,13 +446,14 @@ static void the_console_stands_with_the_pause(void) {
     Test_Check(ConsoleFrame_Wrap(&panel) == &panel, "a page of the main menu wears no console");
     Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK, "the pause opens");
     const ConsoleFrame *frame = ConsoleFrame_Get();
-    Test_Check(frame->up && frame->fighters == 1 && frame->loadout[0].badges == 2 && frame->loadout[0].badge[1] == BADGE + 1 && s_fighter == &g_gameSettings.playerSettings[SEAT] &&
+    Test_Check(frame->up && frame->narrow && frame->fighters == 1 && frame->loadout[0].badges == 2 && frame->loadout[0].badge[1] == BADGE + 1 && s_fighter == &g_gameSettings.playerSettings[SEAT] &&
                    s_loadout == s_fighter,
                "the console holds the fighter and the loadout of the player who paused");
     const MwuiNode *framed = ConsoleFrame_Wrap(&panel);
     Test_Check(framed && framed != &panel && framed->kind == MWUI_PAGE && ConsoleFrame_Wrap(&panel) == framed,
                "a page of the pause stands on the glass and keeps its nodes over a rebuild");
     Test_Check(framed->black_surround == 1 && framed->chrome == PAGE_CHROME_SETUP, "it stands in the frame of the setup pages, black around");
+    Test_Check(framed->square->consoles == 1 && framed->square->extra == 0, "its bays are narrow in every window");
     check_glass_ends(&framed->children[0]);
     check_bays(&framed->children[2]);
     Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && !ConsoleFrame_Get()->up && s_fighter == nullptr,

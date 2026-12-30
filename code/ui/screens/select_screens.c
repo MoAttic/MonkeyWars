@@ -2128,7 +2128,7 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
         MwuiCells cells = views[i].cells[seat_corner(player)];
         switch (views[i].first) {
         case UI_SELECT_ID_TREE_VIEW: { /* its console has the two bays of the left side alone */
-            const MwuiWiden *widen = PageConsoleWiden(s_state.tree_pair);
+            const MwuiWiden *widen = PageConsoleWiden(s_state.narrow_bays);
             if (!seat_is_right(player)) {
                 cells = bay_extra_cells(target, widen, cells, (MwuiGrow)PAGE_BAY_GROWS);
             }

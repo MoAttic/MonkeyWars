@@ -63,12 +63,13 @@ static void pause_end(void) {
 
 /**
  * Opens the pause bay over the running match. Every options page opened from it wears the steel console, with the turning
- * fighter and the loadout of the player who paused in its upper bay and the match in its lower one.
+ * fighter and the loadout of the player who paused in its upper bay and the match in its lower one. Its bays are narrow in
+ * every window, so the weapons stand right beside the fighter and the rows keep the rest of the screen.
  * @param record The settings of the player who paused.
  * @return MOTECH_OK or the status of UI_ScreenOpen.
  */
 int G_PauseOpen(const Shared_PlayerSettingsRecord *record) {
-    ConsoleFrame frame = {.up = true, .fighters = 1};
+    ConsoleFrame frame = {.up = true, .narrow = true, .fighters = 1};
     Control_SaveControllerSetup();
     G_PauseReason(MOTECH_PAUSE_MENU, true);
     frame.loadout[0].badges = UI_Options_GetPauseLoadout(record, frame.loadout[0].badge, CONSOLE_FRAME_BADGES);

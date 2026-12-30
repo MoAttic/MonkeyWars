@@ -30,17 +30,17 @@ enum { PAGE_SPARE_RIGHT = 12 };
                                                           .consoles = 1,
                                                           .extra = BAY_EXTRA_MOST};
 
-/** The same page for two fighters. Their bays keep the width of the cartridge in every window, so a bar with the arena, its name and
- * its goal has room beside them. */
-[[maybe_unused]] static const MwuiWiden k_pair_widen = {.most = (float)MWUI_PAGE_ROWS * 16.0f / 9.0f, .right = PAGE_SPARE_RIGHT, .consoles = 1};
+/** The same page with narrow bays, which keep the width of the cartridge in every window: for two fighters, so a bar with the arena,
+ * its name and its goal has room beside them, and for the options over a paused match. */
+[[maybe_unused]] static const MwuiWiden k_narrow_widen = {.most = (float)MWUI_PAGE_ROWS * 16.0f / 9.0f, .right = PAGE_SPARE_RIGHT, .consoles = 1};
 
 /** The pages of HONORS take every width. Their glass stands between the console and the bar, and a grid that scrolls runs on
  * behind both. */
 [[maybe_unused]] static const MwuiWiden k_honors_widen = {.left = 102, .right = 20, .behind = 10};
 
-/** The bays of a console are as wide as this page lets them, for one fighter or for two. */
-static inline const MwuiWiden *PageConsoleWiden(bool pair) {
-    return pair ? &k_pair_widen : &k_console_widen;
+/** The bays of a console are as wide as this page lets them, narrow or as wide as the window has room for. */
+static inline const MwuiWiden *PageConsoleWiden(bool narrow) {
+    return narrow ? &k_narrow_widen : &k_console_widen;
 }
 
 /** What the bays beside a rack do with the cells they gain, and what stands in the middle of the glass: its left end moves by all

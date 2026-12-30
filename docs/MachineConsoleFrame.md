@@ -26,6 +26,8 @@ Loadout. This is its canonical name in code, comments and docs.
 - Every box is a span of grid cells mapped to pixels by `mwui_page_box`. No fixed pixel size appears in the layout.
 - Boxes that share a cell edge share the pixel edge. No gap and no overlap.
 - The rock behind the frame fills the window and never moves a box.
+- A bay beside a weapon rack widens with the window. The bays of two fighters and of the options over a paused match are
+  narrow: they keep the width of the cartridge in every window.
 
 ## Code and tests
 

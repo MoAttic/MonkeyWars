@@ -708,7 +708,7 @@ static void check_arena(void) {
         s_upper = s_lower = (BayFighter){};
         const bool tree = pair[i] == TRIALS_OWNER_CATALOG;
         Test_Check(arenas_in(30) == (i == 0) && s_releases <= 1, "a two player trial asks for its arena once and keeps it");
-        Test_Check(UI_SelectStateGet()->tree_pair, "and its bays keep the width of the cartridge");
+        Test_Check(UI_SelectStateGet()->narrow_bays, "and its bays keep the width of the cartridge");
         static const uint32_t shapes[][2] = {{1440, 1080}, {1920, 1080}, {3344, 2074}};
         for (size_t s = 0; tree && s < sizeof shapes / sizeof shapes[0]; s++) {
             s_width = shapes[s][0];
@@ -737,7 +737,7 @@ static void check_career(void) {
     s_upper = s_lower = (BayFighter){};
     s_top = HONORS_OWNER_CAREER;
     Test_Check(arenas_in(30) == 0 && s_resets == 1, "the page opens a scene for the camera and asks for no arena");
-    Test_Check(s_upper.model != nullptr && s_lower.model == nullptr && s_upper.pack == 0 && !UI_SelectStateGet()->tree_pair,
+    Test_Check(s_upper.model != nullptr && s_lower.model == nullptr && s_upper.pack == 0 && !UI_SelectStateGet()->narrow_bays,
                "one fighter stands in it");
     s_career_fighter = PACK_CHARACTER_FIRST;
     Test_Check(arenas_in(2) == 0 && s_upper.model != nullptr && s_upper.pack == PACK_CHARACTER_FIRST && s_resets == 1,
@@ -822,6 +822,7 @@ static void check_flight(void) {
     g_gameSession.players->active.head = &camera;
     g_selectedLevelId = 7;
     s_track = 0;
+    ConsoleFrame_Set(&(ConsoleFrame){.up = true, .narrow = true, .fighters = 1}); /* as G_PauseOpen does */
     Menu_ShowPauseFighter(&g_gameSettings.playerSettings[1]);
     g_gameSettings.playerSettings[1].character = 7;
     s_top = PAUSE_SCREEN_ROOT;
@@ -831,6 +832,16 @@ static void check_flight(void) {
     Menu_StepArenaView();
     Test_Check(s_track == 601 + 7 && s_loop == 1 && s_lens == 45.0f, "the options fly the track of the level in a loop, with the lens of the menus");
     Test_Check(s_lower_bay, "the flight fills the lower bay alone");
+    Test_Check(UI_SelectStateGet()->narrow_bays, "the fighter stands in a narrow bay");
+    static const uint32_t shapes[][2] = {{1440, 1080}, {1920, 1080}, {3344, 2074}, {2560, 1080}, {1920, 1080}};
+    for (size_t i = 0; i < sizeof shapes / sizeof shapes[0]; i++) {
+        s_width = shapes[i][0];
+        s_height = shapes[i][1];
+        Menu_StepArenaView();
+        const MwuiRect page = page_of_window();
+        const float share = (page.x1 - page.x0) / (float)s_width * 66.0f / (float)MWUI_PAGE_COLUMNS;
+        Test_Check(fabsf((float)s_view_width - share * (float)g_hudReferenceViewportWidth) <= 1.0f, "the flight is as wide as the narrow bay in every window");
+    }
     Test_Check(s_context.targetD8 == -1 && s_context.pendingTrackId == 0 && s_context.resourceDC == 5,
                "the track loads, and neither a scene nor a reset of the players with it");
     s_track = 0;
@@ -860,6 +871,7 @@ static void check_flight(void) {
     g_gameSession.players->active.head = nullptr;
     Menu_ShowPauseFighter(nullptr);
     Test_Check(camera.floorSampleX == 900.0f && s_loop == 0, "a match torn down takes its camera along");
+    ConsoleFrame_Set(nullptr);
 
     g_gameSession.players->active.head = &camera;
     g_selectedLevelId = PACK_LEVEL_FIRST;

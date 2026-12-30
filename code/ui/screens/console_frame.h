@@ -31,12 +31,13 @@ typedef struct ConsoleLoadout {
 /** What the console shows. */
 typedef struct ConsoleFrame {
     bool up;      /* the options pages wear the console */
+    bool narrow;  /* the bays keep the width of the cartridge in every window, as those of two fighters always do */
     int fighters; /* 1 with the arena in the lower bay, 2 with a fighter in each */
     ConsoleLoadout loadout[CONSOLE_FRAME_FIGHTERS];
 } ConsoleFrame;
 
 /** The boxes of the bays at 4:3, in cells of the menu grid: the first fighter above, and below the arena or the second fighter.
- * On a wider window every one of them, except on a console of two fighters (PageConsoleWiden), gains the cells bay_extra.h gives, and the rack, the inner end of the steel and the glass
+ * On a wider window every one of them, except on a narrow console and on one of two fighters (PageConsoleWiden), gains the cells bay_extra.h gives, and the rack, the inner end of the steel and the glass
  * move to the right by as many. The game draws its 3D in the same boxes. */
 #define CONSOLE_BAY_FIGHTER {18, 15, 34, 79}
 #define CONSOLE_BAY_ARENA {18, 128, 66, 79}

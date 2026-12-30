@@ -2461,7 +2461,7 @@ static void check_trial_bays(const UI_Assets *assets, const MoTechRendererApi *a
     UI_ScreensPause();
     for (s_trial_fighters = 1; s_trial_fighters <= 2; ++s_trial_fighters) {
         const bool pair = s_trial_fighters == 2;
-        UI_SelectStateGet()->tree_pair = pair; /* as the game says in every frame of the tree */
+        UI_SelectStateGet()->narrow_bays = pair; /* as the game says in every frame of the tree */
         const MwuiCells lower = pair ? (MwuiCells)CONSOLE_BAY_SECOND : (MwuiCells)CONSOLE_BAY_ARENA;
         check_views(assets, api, TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_UPPER, TRIALS_ID_VIEW_LOWER, lower);
         check_views(assets, api, PAUSE_SCREEN_START, PAUSE_VIEW_NOTICE_FIGHTER,
@@ -2480,7 +2480,7 @@ static void check_trial_bays(const UI_Assets *assets, const MoTechRendererApi *a
         ConsoleFrame_Set(nullptr);
     }
     s_trial_fighters = 1;
-    UI_SelectStateGet()->tree_pair = false;
+    UI_SelectStateGet()->narrow_bays = false;
     UI_ScreenReset();
     UI_SceneClearAll();
 }
@@ -2573,8 +2573,9 @@ static MwuiRect drawn_box(const uint8_t *pixels)
  * @param api the renderer
  * @param upper the id of the view on the first fighter, 0 for one the page does not name
  * @param first_row the first id of the rows on the glass
+ * @param narrow the bays keep the width of the cartridge
  */
-static void check_console_shapes(const UI_Assets *assets, const MoTechRendererApi *api, int upper, int first_row)
+static void check_console_shapes(const UI_Assets *assets, const MoTechRendererApi *api, int upper, int first_row, bool narrow)
 {
     const uint8_t *rack = UI_AssetsImage(assets, UI_ART_RACK_LEFT_UPPER)->rgba;
     const uint8_t *steel = UI_AssetsImage(assets, UI_ART_CONSOLE_LEFT)->rgba;
@@ -2582,7 +2583,7 @@ static void check_console_shapes(const UI_Assets *assets, const MoTechRendererAp
     for (int s = 0; s < 2 * SHAPES; ++s) {
         /* up through the shapes and back down */
         const int at = s < SHAPES ? s : 2 * SHAPES - 1 - s;
-        const float w = g_shapes[at].w, h = g_shapes[at].h, extra = s_trial_fighters == 2 ? 0.0f : g_shapes[at].extra;
+        const float w = g_shapes[at].w, h = g_shapes[at].h, extra = narrow ? 0.0f : g_shapes[at].extra;
         const float cell = fminf(w / (float)MWUI_PAGE_COLUMNS, h / (float)MWUI_PAGE_ROWS);
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "the page draws in the new window");
@@ -2643,24 +2644,28 @@ static void check_wide_consoles(const UI_Assets *assets, const MoTechRendererApi
                                  .build = build_framed, .text = no_words, .type = &UI_SCREEN_MENU, .console_type = &UI_SCREEN_OPTIONS_STEEL};
     static const struct {
         int owner, view, first_row;
-    } pages[] = {{TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_UPPER, TRIALS_ID_LEVEL_FIRST},
-                 {PAUSE_SCREEN_START, PAUSE_VIEW_NOTICE_FIGHTER, 1},
-                 {FRAMED_OWNER, 0, 1}};
+        bool paused; /* the options stand over a paused match, not over the mission tree */
+    } pages[] = {{TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_UPPER, TRIALS_ID_LEVEL_FIRST, false},
+                 {PAUSE_SCREEN_START, PAUSE_VIEW_NOTICE_FIGHTER, 1, false},
+                 {FRAMED_OWNER, 0, 1, false},
+                 {FRAMED_OWNER, 0, 1, true}};
     Test_Check(UI_ScreenRegister(&framed) == MOTECH_OK, "the options page registers");
     for (s_trial_fighters = 1; s_trial_fighters <= 2; ++s_trial_fighters) {
-        UI_SelectStateGet()->tree_pair = s_trial_fighters == 2;
         for (size_t p = 0; p < sizeof pages / sizeof pages[0]; ++p) {
-            ConsoleFrame_Set(&(ConsoleFrame){.up = pages[p].owner == FRAMED_OWNER, .fighters = s_trial_fighters});
+            const bool narrow = pages[p].paused || s_trial_fighters == 2;
+            UI_SelectStateGet()->narrow_bays = narrow; /* as the game says in every frame */
+            ConsoleFrame_Set(&(ConsoleFrame){
+                .up = pages[p].owner == FRAMED_OWNER, .narrow = pages[p].paused, .fighters = s_trial_fighters});
             UI_ScreenReset();
             UI_SceneClearAll();
             Test_Check(UI_ScreenOpen(pages[p].owner) == MOTECH_OK, "a page with a rack opens");
             for (int step = 0; step < 2 * STEPS_IN; ++step)
                 UI_SceneStep(MENU_STEP, nullptr);
-            check_console_shapes(assets, api, pages[p].view, pages[p].first_row);
+            check_console_shapes(assets, api, pages[p].view, pages[p].first_row, narrow);
         }
     }
     s_trial_fighters = 1;
-    UI_SelectStateGet()->tree_pair = false;
+    UI_SelectStateGet()->narrow_bays = false;
     ConsoleFrame_Set(nullptr);
     UI_ScreenReset();
     UI_SceneClearAll();

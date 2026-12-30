@@ -207,6 +207,6 @@ const MwuiNode *ConsoleFrame_Wrap(const MwuiNode *page) {
                                    .child_count = build_bays(wrapped->bays)};
     wrapped->pages[3] = (MwuiNode){.kind = MWUI_PAGE, .children = &wrapped->glass, .child_count = 1};
     wrapped->root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(wrapped->pages));
-    wrapped->root.square = PageConsoleWiden(s_frame.fighters == CONSOLE_FRAME_FIGHTERS);
+    wrapped->root.square = PageConsoleWiden(s_frame.narrow || s_frame.fighters == CONSOLE_FRAME_FIGHTERS);
     return &wrapped->root;
 }

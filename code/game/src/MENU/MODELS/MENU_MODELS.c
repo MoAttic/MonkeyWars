@@ -487,8 +487,8 @@ void Menu_DrawModels(void) {
 /** The target the arena view was last placed on. */
 static uint32_t s_placed_w, s_placed_h;
 
-/** Puts the arena view over the bar of a trial for two or over the lower bay, which is wider on the pages with a rack: the mission tree, its notice and the options
- * over it and over a match. The camera takes its box on the reference screen the target stretches. */
+/** Puts the arena view over the bar of a trial for two or over the lower bay, which widens with the window on the mission tree, its
+ * notice and the options over it, and stays narrow under the options over a match. The camera takes its box on the reference screen the target stretches. */
 static void place_view(void) {
     uint32_t target_w = 0, target_h = 0;
 
@@ -501,11 +501,12 @@ static void place_view(void) {
     const MwuiRect target = {0.0f, 0.0f, (float)target_w, (float)target_h};
     const bool racked = s_view_trial || s_flight.camera != nullptr;
     const bool barred = s_view_trial && Menu_TrialPair();
+    const MwuiWiden *widen = PageConsoleWiden(barred || ConsoleFrame_Get()->narrow);
     MwuiCells cells = barred ? k_arena_bar : k_arena_bay;
-    if (racked && !barred) {
-        cells = bay_extra_cells(target, &k_console_widen, cells, (MwuiGrow)PAGE_BAY_GROWS);
+    if (racked) {
+        cells = bay_extra_cells(target, widen, cells, (MwuiGrow)PAGE_BAY_GROWS);
     }
-    const MwuiRect bay = mwui_square_box(target, PageConsoleWiden(barred), cells, MWUI_HOLD_LEFT);
+    const MwuiRect bay = mwui_square_box(target, widen, cells, MWUI_HOLD_LEFT);
     const float to_x = (float)g_hudReferenceViewportWidth / (float)target_w;
     const float to_y = (float)g_hudReferenceViewportHeight / (float)target_h;
     Cinema_SetViewport((int)((bay.x1 - bay.x0) * to_x + 0.5f), (int)((bay.y1 - bay.y0) * to_y + 0.5f),
@@ -675,7 +676,7 @@ static void step_pause(int top) {
     } else {
         close_flight();
     }
-    UI_SelectStateGet()->tree_pair = false;
+    UI_SelectStateGet()->narrow_bays = ConsoleFrame_Get()->narrow;
     Menu_ShowTreeFighters(console ? stand_fighter(&s_paused_fighter, &s_paused_loaded, s_paused, PREVIEW_BAY_UPPER)
                                   : (BayFighter){},
                           (BayFighter){});
@@ -697,7 +698,7 @@ static void show_career(void) {
         Fighter_Seat(&s_seat, number);
         s_fighter_loaded[0] = false;
     }
-    UI_SelectStateGet()->tree_pair = false;
+    UI_SelectStateGet()->narrow_bays = false;
     Menu_ShowCareerFighter(stand_fighter(&s_fighters[0], &s_fighter_loaded[0], &s_seat, PREVIEW_BAY_UPPER));
 }
 
@@ -715,7 +716,7 @@ static void show_fighters(void) {
         fighters[i] = stand_fighter(&s_fighters[i], &s_fighter_loaded[i], &g_gameSettings.playerSettings[seats[i]],
                                     i == 0 ? PREVIEW_BAY_UPPER : PREVIEW_BAY_LOWER);
     }
-    UI_SelectStateGet()->tree_pair = Menu_TrialPair();
+    UI_SelectStateGet()->narrow_bays = Menu_TrialPair();
     Menu_ShowTreeFighters(fighters[0], fighters[1]);
 }
 

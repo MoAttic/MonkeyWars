@@ -115,6 +115,19 @@ static void show(const UI_Assets *assets, const MoTechConsole *console, float wi
     Test_Check(UI_ConsoleEmit(assets, &k_api, console, width, height, DESIGN_H) == MOTECH_OK, what);
 }
 
+/** Tells whether the console ended with its caret: the flat rectangle drawn over the prompt row. */
+static bool caret_drawn_last(void)
+{
+    return s_drawn.quads > 0 && s_drawn.last.image == nullptr;
+}
+
+/** Tells whether the inked letters end with the given ones. */
+static bool text_ends(const char *end)
+{
+    const size_t length = strlen(s_drawn.text), tail = strlen(end);
+    return length >= tail && strcmp(s_drawn.text + length - tail, end) == 0;
+}
+
 static UI_Assets *fixture_assets(void)
 {
     static uint8_t pixel[4] = {200, 200, 200, 200};
@@ -157,20 +170,20 @@ static void check_console_refusals(const UI_Assets *assets, const MoTechConsole 
 static void check_command_lines(const UI_Assets *assets, MoTechConsole *console)
 {
     show(assets, console, 1920, 1080, "an empty console draws");
-    Test_Check(s_drawn.slices == 1 && strcmp(s_drawn.text, ">_") == 0, "an empty line is the prompt and the caret");
+    Test_Check(s_drawn.slices == 1 && strcmp(s_drawn.text, ">") == 0 && caret_drawn_last(),
+               "an empty line is the prompt and the caret");
 
     motech_console_input_text(console, nullptr);
     motech_console_input_text(console, "");
     motech_console_input_backspace(console);
     show(assets, console, 1920, 1080, "nothing typed draws");
-    Test_Check(strcmp(s_drawn.text, ">_") == 0, "nothing typed leaves the prompt alone");
+    Test_Check(strcmp(s_drawn.text, ">") == 0 && caret_drawn_last(), "nothing typed leaves the prompt alone");
 
     motech_console_input_text(console, "a\x01\t\n\x1b\x7f\x80\xff");
     motech_console_input_text(console, "z");
     show(assets, console, 1920, 1080, "control bytes draw");
-    const size_t drawn = strlen(s_drawn.text);
-    Test_Check(drawn > 3 && strchr(s_drawn.text, '?') != nullptr && strcmp(s_drawn.text + drawn - 2, "Z_") == 0 &&
-                   strncmp(s_drawn.text, ">A", 2) == 0,
+    Test_Check(strlen(s_drawn.text) > 3 && strchr(s_drawn.text, '?') != nullptr && text_ends("Z") &&
+                   strncmp(s_drawn.text, ">A", 2) == 0 && caret_drawn_last(),
                "a byte with no glyph shows as a question mark between its neighbours");
     for (int i = 0; i < 16; i++)
         motech_console_input_backspace(console);
@@ -187,11 +200,11 @@ static void check_command_lines(const UI_Assets *assets, MoTechConsole *console)
         const TestMatrixSize *size = &test_matrix_sizes[s];
         show(assets, console, (float)size->width, (float)size->height, size->label);
         Test_Check(s_drawn.slices == 1, size->label);
-        const size_t length = strlen(s_drawn.text);
-        Test_Check(length == 0 || s_drawn.text[length - 1] == '_', "a cut line keeps its caret");
+        Test_Check(text_ends("TAIL") && caret_drawn_last(), "a cut line keeps its caret");
     }
     show(assets, console, 1920, 1080, "the longest line draws");
-    Test_Check(strstr(s_drawn.text, "WTAIL_") != nullptr && strchr(s_drawn.text, '>') == nullptr,
+    Test_Check(strncmp(s_drawn.text, ">W", 2) == 0 && text_ends("WTAIL") &&
+                   strlen(s_drawn.text) < MOTECH_CONSOLE_LINE_MAX - 1,
                "a line wider than the drawer keeps its end");
     for (size_t i = 0; i < MOTECH_CONSOLE_LINE_MAX; i++)
         motech_console_input_backspace(console);
@@ -212,13 +225,14 @@ static void check_scrollback(const UI_Assets *assets, MoTechConsole *console)
                    strcmp(motech_console_log_line(console, 0), "MID") == 0,
                "one line more drops the oldest");
     show(assets, console, 1920, 1080, "a wrapped log draws");
-    Test_Check(strncmp(s_drawn.text, ">_NEWESTMID", 11) == 0, "the newest line stands nearest the prompt");
+    Test_Check(strncmp(s_drawn.text, "NEWESTMID", 9) == 0 && text_ends("MID>"),
+               "the newest line stands nearest the prompt");
     Test_Check(strstr(s_drawn.text, "OLDEST") == nullptr && s_drawn.length < 240,
                "only the rows of the drawer are drawn");
     for (int i = 0; i < 1000; i++)
         motech_console_print(console, "");
     show(assets, console, 1920, 1080, "empty lines draw");
-    Test_Check(strcmp(s_drawn.text, ">_") == 0, "empty lines ink nothing");
+    Test_Check(strcmp(s_drawn.text, ">") == 0 && caret_drawn_last(), "empty lines ink nothing");
 
     static char filler[3900], wide[4000];
     memset(filler, 'Q', sizeof filler - 1);

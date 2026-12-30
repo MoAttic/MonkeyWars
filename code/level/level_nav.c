@@ -437,6 +437,16 @@ static MoTechVec3 centre(const MoTechNavPoly *poly) {
 }
 
 /**
+ * Tells whether there is a polygon and it is of an area.
+ * @param poly The polygon, null for none.
+ * @param area The area.
+ * @return True when it is so.
+ */
+static bool lies_in(const MoTechNavPoly *poly, MoTechNavArea area) {
+    return poly && poly->area == area;
+}
+
+/**
  * Where shallow floor and water share an edge there is no off mesh link, and no straight way
  * crosses the change of area. Such an edge is a shore: a point on each side, at most one pair each
  * four metres.
@@ -449,12 +459,12 @@ static int add_shallows(Graph *g) {
     int status = MOTECH_OK;
     for (int p = 0; status == MOTECH_OK && p < g->polys; p++) {
         const MoTechNavPoly *dry = motech_nav_poly(g->nav, p);
-        if (!dry || dry->area != MOTECH_NAV_WALK)
+        if (!lies_in(dry, MOTECH_NAV_WALK))
             continue;
         for (int e = 0; status == MOTECH_OK && e < dry->vert_count; e++) {
             const int n = dry->neighbours[e];
             const MoTechNavPoly *wet = motech_nav_poly(g->nav, n);
-            if (!wet || wet->area != MOTECH_NAV_SWIM)
+            if (!lies_in(wet, MOTECH_NAV_SWIM))
                 continue;
             const MoTechVec3 mid = motech_vec3_scale(
                 motech_vec3_add(dry->verts[e], dry->verts[(e + 1) % dry->vert_count]), 0.5F);

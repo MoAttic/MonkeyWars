@@ -239,7 +239,7 @@ static int act(int owner, MwuiActionKind kind, int id, int delta) {
 }
 static int top(void) { return open_count ? open_stack[open_count - 1] : -1; }
 
-/* Every node of a tree: its words come back, and each focusable row is answered. */
+/* Every node of a tree: its words come back, each focusable row is answered and a disabled one is refused. */
 static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
     int ok = 1;
     if (node->kind != MWUI_IMAGE && node->text_key && node->text_key[0] != MWUI_LITERAL_PREFIX && !def->text(def->state, node->text_key)) ok = 0;
@@ -247,7 +247,8 @@ static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
     if (node->kind == MWUI_BUTTON || node->kind == MWUI_CHOICE || node->kind == MWUI_TABS) {
         ++*rows;
         stand_on(def->owner, 1);
-        ok = ok && act(def->owner, MWUI_ACT_ACTIVATE, node->id, 0) == MOTECH_OK && sounds == 0;
+        ok = ok && act(def->owner, MWUI_ACT_ACTIVATE, node->id, 0) == (node->disabled ? MOTECH_ERR_UNSUPPORTED : MOTECH_OK) &&
+             sounds == 0;
     }
     for (int i = 0; i < node->child_count; ++i) ok = walk(def, &node->children[i], rows) && ok;
     return ok;
@@ -355,10 +356,12 @@ static const MwuiNode *page_of(int owner, int *focus) {
     return nullptr;
 }
 
-/* Chooses an entry of the list, which stands alone. */
+/* Chooses an entry of the list, which stands alone. A disabled one is taken behind its row. */
 static void choose_place(int place) {
     stand_on(TRIALS_OWNER_SUBMENU, 0);
-    assert(act(TRIALS_OWNER_SUBMENU, MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + place, 0) == MOTECH_OK);
+    const int chosen = G_TrialsListDisabled(place) ? G_TrialsChoose(place)
+                                                   : act(TRIALS_OWNER_SUBMENU, MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + place, 0);
+    assert(chosen == MOTECH_OK);
 }
 
 /* Chooses an entry and sets the game to it for its players. The page that asked for them stays under a notice. */
@@ -418,10 +421,86 @@ static void choices(void) {
 
     focus = 0;
     root = page_of(TRIALS_OWNER_SUBMENU, &focus);
-    check(root && focus == TRIALS_ID_LIST_FIRST + CATACOMBS, "the page opens again on the Trial chosen last");
+    check(root && focus == TRIALS_ID_LIST_FIRST + ARENA, "after a disabled Trial the page opens on the first one that can be chosen");
     check(G_TrialsList(nullptr) == MOTECH_ERR_INVALID && G_TrialsSeats(nullptr) == MOTECH_ERR_INVALID,
           "a missing destination is refused");
     check(sounds == 0, "no choice plays an audio event");
+}
+
+/* Sends a pointer event to the middle of a row. */
+static MwuiAction point(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiBox *row, MoTechPointerEventKind kind) {
+    static uint64_t serial;
+    const MoTechPointerEvent event = {.serial = ++serial, .kind = kind, .button = MOTECH_POINTER_PRIMARY,
+                                      .point = {(row->rect.x0 + row->rect.x1) * 0.5f, (row->rect.y0 + row->rect.y1) * 0.5f},
+                                      .wheel = kind == MOTECH_POINTER_WHEEL};
+    MwuiAction action;
+    check(mwui_nav_pointer(nav, boxes, count, mwui_theme_shared(), 2.0f, &event, &action) == MOTECH_OK, "the list takes the pointer");
+    return action;
+}
+
+/* The Catacombs stand greyed in the list: no key, button or pointer focuses or starts them, and The Arena starts as before. */
+static void disabled_trial(void) {
+    static MwuiBox boxes[MWUI_HIT_MAX_BOXES];
+    enum { ARENA_ID = TRIALS_ID_LIST_FIRST, CATACOMBS_ID };
+    static const MoTechPointerEventKind clicks[] = {MOTECH_POINTER_MOVE, MOTECH_POINTER_PRESS, MOTECH_POINTER_RELEASE, MOTECH_POINTER_WHEEL};
+    choose_place(0);
+    stand_on(TRIALS_OWNER_SUBMENU, 0);
+    int focus = 0;
+    const MwuiNode *root = page_of(TRIALS_OWNER_SUBMENU, &focus);
+    const int count = root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1280, 960}, 2.0f, boxes, MWUI_HIT_MAX_BOXES) : -1;
+    const MwuiBox *arena = nullptr, *catacombs = nullptr;
+    for (int i = 0; i < count; ++i) {
+        arena = boxes[i].node->id == ARENA_ID ? &boxes[i] : arena;
+        catacombs = boxes[i].node->id == CATACOMBS_ID ? &boxes[i] : catacombs;
+    }
+    assert(arena && catacombs);
+    check(focus == ARENA_ID && arena->focusable && !arena->node->disabled && catacombs->node->disabled && !catacombs->focusable &&
+              strcmp(catacombs->node->text_key + 1, "THE CATACOMBS") == 0 && catacombs->rect.y1 > catacombs->rect.y0,
+          "The Catacombs are in view as a disabled row under The Arena");
+
+    MwuiNav nav = {.focus = focus};
+    MwuiAction action = mwui_nav_input(&nav, boxes, count, MWUI_IN_DOWN, 0.0f, 0.0f);
+    check(action.kind == MWUI_ACT_FOCUS && nav.focus == TRIALS_ID_BACK, "a step down from The Arena passes them to Go Back");
+    action = mwui_nav_input(&nav, boxes, count, MWUI_IN_UP, 0.0f, 0.0f);
+    check(action.kind == MWUI_ACT_FOCUS && nav.focus == ARENA_ID, "and a step up from Go Back passes them to The Arena");
+    static const int from[] = {ARENA_ID, CATACOMBS_ID, TRIALS_ID_BACK};
+    const float x = (catacombs->rect.x0 + catacombs->rect.x1) * 0.5f, y = (catacombs->rect.y0 + catacombs->rect.y1) * 0.5f;
+    bool passed = true;
+    for (size_t i = 0; i < sizeof from / sizeof from[0]; ++i) {
+        for (int in = MWUI_IN_UP; in <= MWUI_IN_NEXT_PAGE; ++in) {
+            nav = (MwuiNav){.focus = from[i]};
+            action = mwui_nav_input(&nav, boxes, count, (MwuiInput)in, x, y);
+            passed = passed && nav.focus != CATACOMBS_ID && action.id != CATACOMBS_ID;
+        }
+    }
+    check(passed, "no input of a keyboard or a gamepad reaches them, even from a cursor that stood there");
+
+    nav = (MwuiNav){.focus = ARENA_ID};
+    passed = true;
+    for (size_t i = 0; i < sizeof clicks / sizeof clicks[0]; ++i)
+        passed = point(&nav, boxes, count, catacombs, clicks[i]).kind == MWUI_ACT_NONE && nav.focus == ARENA_ID && passed;
+    check(passed, "a mouse over them, a click and a wheel do nothing and leave the cursor on The Arena");
+
+    TrialsList list;
+    check(act(TRIALS_OWNER_SUBMENU, MWUI_ACT_ACTIVATE, CATACOMBS_ID, 0) == MOTECH_ERR_UNSUPPORTED && top() == TRIALS_OWNER_SUBMENU &&
+              open_count == 1 && G_TrialsList(&list) == MOTECH_OK && list.place == 0,
+          "the list refuses to start them, stays open and keeps the Trial chosen last");
+
+    nav = (MwuiNav){.focus = TRIALS_ID_BACK};
+    action = point(&nav, boxes, count, arena, MOTECH_POINTER_MOVE);
+    check(action.kind == MWUI_ACT_FOCUS && nav.focus == ARENA_ID, "a mouse over The Arena focuses it");
+    (void)point(&nav, boxes, count, arena, MOTECH_POINTER_PRESS);
+    action = point(&nav, boxes, count, arena, MOTECH_POINTER_RELEASE);
+    check(action.kind == MWUI_ACT_ACTIVATE && action.id == ARENA_ID && G_MenuTrialsAction(TRIALS_OWNER_SUBMENU, &action) == MOTECH_OK &&
+              top() == HEADCOUNT_SCREEN && open_count == 1,
+          "a click on The Arena asks who plays it");
+    stand_on(TRIALS_OWNER_SUBMENU, 0);
+    action = mwui_nav_input(&nav, boxes, count, MWUI_IN_ACCEPT, 0.0f, 0.0f);
+    bool ready = false;
+    check(action.kind == MWUI_ACT_ACTIVATE && action.id == ARENA_ID && G_MenuTrialsAction(TRIALS_OWNER_SUBMENU, &action) == MOTECH_OK &&
+              top() == HEADCOUNT_SCREEN && G_TrialsPrepare((Headcount){1, 0}, &ready) == MOTECH_OK && ready &&
+              g_gameSettings.controllerMode == 1 && select_state.trial.campaign.graph[0] == '\0',
+          "and accept on it sets the game to the campaign of the cartridge");
 }
 
 /* Who stands on character select: the three rules of the rosters. */
@@ -832,6 +911,7 @@ int main(void) {
     backdrops();
     moves();
     choices();
+    disabled_trial();
     rosters();
     mission_tree();
     tree_strap();

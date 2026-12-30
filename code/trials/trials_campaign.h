@@ -21,6 +21,7 @@ typedef struct TrialsCampaign {
     char graph[TRIALS_KEY_BYTES];   /* the key of the map a run climbs, empty for the campaign of the cartridge */
     TrialsRoster roster;
     int seats;                      /* the most players */
+    bool disabled;                  /* the list shows it greyed and nobody can choose it there */
 } TrialsCampaign;
 
 /** Counts the entries of the list. */

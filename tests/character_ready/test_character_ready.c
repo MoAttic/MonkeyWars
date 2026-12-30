@@ -1120,15 +1120,18 @@ static void check_pack_modes(void) {
 /** The places of the two Trials in the list, which the pack of this test does not lengthen. */
 enum { TRIAL_ARENA, TRIAL_CATACOMBS, TRIALS };
 
-/** Chooses a Trial from the list and starts it with its players, the second of them a bot when asked. */
+/** Chooses a Trial from the list and starts it with its players, the second of them a bot when asked. The list refuses a disabled
+ * Trial, which is then taken behind its row. */
 static void open_trial(int place, int players, bool bot) {
     TrialsList list;
     fresh_game();
     const Headcount count = {bot ? 1 : players, bot ? players - 1 : 0};
     s_select.trial = (UI_SelectTrial){0};
     (void)UI_ScreenOpen(TRIALS_OWNER_SUBMENU);
+    const int chosen = act(MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + place, 0);
     Test_Check(G_TrialsList(&list) == MOTECH_OK && list.count == TRIALS &&
-                   act(MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + place, 0) == MOTECH_OK,
+                   (G_TrialsListDisabled(place) ? chosen == MOTECH_ERR_UNSUPPORTED && G_TrialsChoose(place) == MOTECH_OK
+                                                : chosen == MOTECH_OK),
                "the list leads to how many play the Trial");
     choose_count(count);
     Test_Check(act(MWUI_ACT_ACTIVATE, HEADCOUNT_ID_CONTINUE, 0) == MOTECH_OK && s_select.trial.count.humans == count.humans &&

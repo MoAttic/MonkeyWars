@@ -14,7 +14,7 @@ is no game by itself.
 | `turok3` | Turok 3: Shadow of Oblivion | save file |
 
 The Trials list holds THE ARENA, the campaign of *Turok: Rage Wars*, and THE CATACOMBS. No other game, mod or pack adds an
-entry.
+entry. In 1.1 THE CATACOMBS is a greyed row that nobody can choose.
 
 An id with no row is a mod or a pack, and its progress goes to the save file. The Catacombs and the modes of the menus belong to
 MonkeyWars and use the save file too.

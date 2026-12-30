@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ui/mwui_theme.h"
 #include "ui/screens/honors_screens.h"
 #include "ui/screens/cover_screens.h"
 #include "../test_menu_steps.h"
@@ -27,10 +28,11 @@
 static ResultsView g_results;
 static TrialsCatalog g_catalog;
 static int g_catalog_status, g_badges_status;
+static MwuiAction g_action; /* the last action the game was sent */
 
 int G_MenuAction(int owner, const MwuiAction *action) {
     (void)owner;
-    (void)action;
+    g_action = *action;
     return MOTECH_OK;
 }
 
@@ -227,6 +229,60 @@ static void title_pages(void) {
     Test_Check(focusable_count(open_alone(TITLE_OWNER_BACKDROP)) == 0, "the backdrop has no row");
     walk(TRIALS_OWNER_SUBMENU, false);
     walk(TRIALS_OWNER_NOTICE, false);
+}
+
+/* Clicks the middle of a row through the registry. */
+static void click(const UI_SceneRow *row) {
+    static const MoTechPointerEventKind kinds[] = {MOTECH_POINTER_MOVE, MOTECH_POINTER_PRESS, MOTECH_POINTER_RELEASE};
+    const float width = mwui_theme_shared()->design_w, height = mwui_theme_shared()->design_h; /* no bar beside the picture */
+    static uint64_t serial;
+    for (size_t i = 0; i < sizeof kinds / sizeof kinds[0]; ++i) {
+        const MoTechPointerEvent event = {.serial = ++serial,
+                                          .kind = kinds[i],
+                                          .button = MOTECH_POINTER_PRIMARY,
+                                          .point = {0.5f * (row->x0 + row->x1) * width, 0.5f * (row->y0 + row->y1) * height}};
+        Test_Check(UI_ScreenPointer(&event, width, height) == MOTECH_OK, "the screen takes the pointer");
+    }
+}
+
+/* The last of the eight Trials is disabled. The cursor walks the seven others and Go Back both ways, and a click finds them alone. */
+static void disabled_trial(void) {
+    enum { OPEN = 7, SHUT_ID = TRIALS_ID_LIST_FIRST + OPEN };
+    const int layer = open_alone(TRIALS_OWNER_SUBMENU);
+    for (int way = 0; way < 2; ++way) {
+        for (int i = 0; i <= OPEN; ++i) {
+            const int place = way ? OPEN - i : i;
+            Test_Check(UI_SceneFocus(layer) == (place == OPEN ? TRIALS_ID_BACK : TRIALS_ID_LIST_FIRST + place),
+                       "the cursor passes the disabled Trial alone");
+            if (i < OPEN) {
+                press(way ? MWUI_IN_UP : MWUI_IN_DOWN);
+                Test_Check(UI_ScreenRefresh(TRIALS_OWNER_SUBMENU) == MOTECH_OK, "the list turns with the cursor");
+            }
+        }
+    }
+    for (int i = 0; i < OPEN; ++i) {
+        press(MWUI_IN_DOWN);
+        Test_Check(UI_ScreenRefresh(TRIALS_OWNER_SUBMENU) == MOTECH_OK, "the list turns with the cursor");
+    }
+    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    const int count = UI_SceneRows(layer, rows, UI_SCENE_MAX_BOXES);
+    int shut = 0, open = 0;
+    for (int i = 0; i < count; ++i) {
+        const int before = UI_SceneFocus(layer);
+        g_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+        if (rows[i].id == SHUT_ID) {
+            click(&rows[i]);
+            Test_Check(!rows[i].focusable && g_action.kind == MWUI_ACT_NONE && UI_SceneFocus(layer) == before,
+                       "a click on the disabled Trial reaches nothing and moves no cursor");
+            ++shut;
+        } else if (rows[i].id >= TRIALS_ID_LIST_FIRST) {
+            click(&rows[i]);
+            Test_Check(rows[i].focusable && g_action.kind == MWUI_ACT_ACTIVATE && g_action.id == rows[i].id,
+                       "a click on any other Trial chooses it");
+            ++open;
+        }
+    }
+    Test_Check(shut == 1 && open == TRIALS_LIST_ROWS - 1, "the page shows the disabled Trial among the others");
 }
 
 static int pieces_of(TrialStage stage, int focus, int *rows) {
@@ -426,6 +482,7 @@ int main(void) {
     sweeps_at_every_rate();
     title_prompt();
     title_pages();
+    disabled_trial();
     trials();
     results();
     cartridge_text();

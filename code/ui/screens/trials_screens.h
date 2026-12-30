@@ -86,12 +86,15 @@ typedef struct TrialsNotice {
  * Reads the list of the Trials.
  * @param list Receives it.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a missing destination.
- * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c, as the two below.
+ * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c, as the three below.
  */
 int G_TrialsList(TrialsList *list);
 
 /** Names an entry of the list in capitals, nullptr past its end. */
 const char *G_TrialsListTitle(int place);
+
+/** Tells whether nobody can choose an entry of the list, which is so for one that is disabled and for a place past its end. */
+bool G_TrialsListDisabled(int place);
 
 /** Reads the words of the notice, which says that Player 2 has no controller. */
 TrialsNotice G_TrialsNotice(void);

@@ -301,8 +301,25 @@ static const MwuiNode quit_children[] = {
 static const MwuiNode quit_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(quit_children)};
 
 /**
- * Builds the list of the Trials. A list longer than the page shows the rows around the cursor, so the entry before and after
- * it is always a row.
+ * Finds the row the list opens on.
+ * @param list The list.
+ * @return The entry chosen last, or the first one that can be chosen when that one is disabled, or Go Back when all are.
+ */
+static int first_list_row(const TrialsList *list) {
+    if (!G_TrialsListDisabled(list->place)) {
+        return TRIALS_ID_LIST_FIRST + list->place;
+    }
+    for (int i = 0; i < list->count; i++) {
+        if (!G_TrialsListDisabled(i)) {
+            return TRIALS_ID_LIST_FIRST + i;
+        }
+    }
+    return TRIALS_ID_BACK;
+}
+
+/**
+ * Builds the list of the Trials. A disabled entry keeps its place as a greyed row that takes no cursor. A list longer than the
+ * page shows the rows around the cursor, so the entry before and after it is always a row.
  * @param state Unused.
  * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
  * @return The root, or nullptr for a list that does not read.
@@ -317,7 +334,7 @@ static const MwuiNode *trials_build_list(void *state, int *focus_id) {
         return nullptr;
     }
     if (*focus_id == 0) {
-        *focus_id = TRIALS_ID_LIST_FIRST + list.place;
+        *focus_id = first_list_row(&list);
     }
     /* From Go Back the cursor returns to the end of the list. */
     const int under = *focus_id >= TRIALS_ID_LIST_FIRST ? *focus_id - TRIALS_ID_LIST_FIRST : list.count - 1;
@@ -331,7 +348,8 @@ static const MwuiNode *trials_build_list(void *state, int *focus_id) {
             return nullptr;
         }
         Com_Text(keys[i], sizeof keys[i], "%c%s", MWUI_LITERAL_PREFIX, title);
-        rows[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_LIST_FIRST + first + i, .text_key = keys[i]};
+        rows[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_LIST_FIRST + first + i, .text_key = keys[i],
+                                  .disabled = G_TrialsListDisabled(first + i)};
     }
     rows[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP};
     rows[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"};

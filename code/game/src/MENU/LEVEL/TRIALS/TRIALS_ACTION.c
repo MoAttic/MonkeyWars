@@ -283,8 +283,17 @@ static bool trials_leaves(const MwuiAction *action, int row) {
     return pressed || action->kind == MWUI_ACT_BACK;
 }
 
+int G_TrialsChoose(int place) {
+    if (TrialsCampaign_At(place) == nullptr) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    trials_place = place;
+    const int closed = UI_ScreenClose(TRIALS_OWNER_SUBMENU);
+    return closed != MOTECH_OK ? closed : G_PlayerFlowOpen(PLAYER_FLOW_TRIAL);
+}
+
 /**
- * Answers the list of the Trials: a Trial leads to the number of its players.
+ * Answers the list of the Trials: a Trial leads to the number of its players, and a disabled one is refused.
  * @param action Solved menu action.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
@@ -304,12 +313,8 @@ static int trials_list(const MwuiAction *action) {
         return MOTECH_ERR_NOT_FOUND;
     }
     const int place = action->id - TRIALS_ID_LIST_FIRST;
-    if (TrialsCampaign_At(place) == nullptr) {
-        return MOTECH_ERR_NOT_FOUND;
-    }
-    trials_place = place;
-    const int closed = UI_ScreenClose(TRIALS_OWNER_SUBMENU);
-    return closed != MOTECH_OK ? closed : G_PlayerFlowOpen(PLAYER_FLOW_TRIAL);
+    const TrialsCampaign *campaign = TrialsCampaign_At(place);
+    return campaign != nullptr && campaign->disabled ? MOTECH_ERR_UNSUPPORTED : G_TrialsChoose(place);
 }
 
 int G_TrialsList(TrialsList *list) {
@@ -332,6 +337,11 @@ int G_TrialsSeats(HeadcountChoice *choice) {
 const char *G_TrialsListTitle(int place) {
     const TrialsCampaign *campaign = TrialsCampaign_At(place);
     return campaign != nullptr ? campaign->title : nullptr;
+}
+
+bool G_TrialsListDisabled(int place) {
+    const TrialsCampaign *campaign = TrialsCampaign_At(place);
+    return campaign == nullptr || campaign->disabled;
 }
 
 TrialsNotice G_TrialsNotice(void) {

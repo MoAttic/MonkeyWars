@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module A list of eight Trials, more than the page shows at once, for the tests that draw the real Trials pages with no game behind them.
+ * @module A list of eight Trials, more than the page shows at once and the last of them disabled, for the tests that draw the real Trials pages with no game behind them.
  * Include it in one source file of a test.
  */
 #ifndef FAKE_TRIALS_H
@@ -17,6 +17,10 @@ const char *G_TrialsListTitle(int place) {
     static const char *const titles[] = {"THE ARENA", "SECOND TRIAL", "THIRD TRIAL", "FOURTH TRIAL",
                                          "ABCDEFGHIJKLMNOPQRSTUVWX", "SIXTH TRIAL", "SEVENTH TRIAL", "THE CATACOMBS"};
     return place >= 0 && place < 8 ? titles[place] : nullptr;
+}
+
+bool G_TrialsListDisabled(int place) {
+    return place < 0 || place >= 7;
 }
 
 TrialsNotice G_TrialsNotice(void) {

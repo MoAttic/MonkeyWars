@@ -327,6 +327,20 @@ static void check_hold(const UI_Assets *assets)
                        "every part lies in its image");
         }
     }
+    /* The menu draws the bar and the wordmark where the start drew them, and nothing of the loading bar. */
+    static MoTechExtractFrame start;
+    Test_Check(motech_extract_screen_frame(&screen, 1280.0f, 720.0f, &start) == MOTECH_OK &&
+                   frame(assets, &rec, 1280.0f, 720.0f) == MOTECH_OK && rec.quads <= MAX_QUADS,
+               "the held screen at the size of the start");
+    int flat = 0;
+    for (int i = 1; i < rec.quads; ++i) {
+        const MoTechQuad *q = &rec.quad[i];
+        if (q->image)
+            continue;
+        const MoTechRect at = flat++ ? start.fill : start.track;
+        Test_Check(q->dst.x == at.x && q->dst.y == at.y && q->dst.w == at.w && q->dst.h == at.h, "the bar has not moved");
+    }
+    Test_Check(flat == 2, "the track and the fill are the only bar");
     UI_BootExtractSet(nullptr, nullptr);
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "a dropped hold draws nothing");
     UI_BootExtractSet(&screen, &font);

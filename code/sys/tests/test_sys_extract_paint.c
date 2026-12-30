@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The opening extraction screen as this game draws it: the step texts an import reports read back, and the frame of the
- * screen turns into white and grey rectangles on a black target, which a press leaves black. */
+ * screen turns into white and grey rectangles on a black target, which a press leaves black. The swap to the menu font
+ * changes the letters alone. */
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -116,8 +117,86 @@ static void frames_become_rectangles(void) {
     Test_Check(paint.count == 1u && paint.quad[0].color.a == 1.0f, "only the black is left, at once");
 }
 
+static bool same_rect(MoTechRect a, MoTechRect b) {
+    return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
+}
+
+static bool same_color(MoTechExtractColor a, MoTechExtractColor b) {
+    return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+}
+
+/* Checks that two frames differ in their font and the case of their letters at most. */
+static void same_layout(const MoTechExtractFrame *a, const MoTechExtractFrame *b) {
+    Test_Check(same_rect(a->track, b->track) && same_rect(a->fill, b->fill), "the bar keeps its place and size");
+    for (int i = 0; i < MOTECH_EXTRACT_WORDMARK_PARTS; ++i)
+        Test_Check(same_rect(a->wordmark[i].dst, b->wordmark[i].dst), "the wordmark keeps its place");
+    Test_Check(a->line_count == 2 && b->line_count == 2, "the row and the line under the bar, before and after");
+    for (size_t i = 0; i < a->line_count; ++i) {
+        const MoTechExtractLine *one = &a->lines[i], *two = &b->lines[i];
+        Test_Check(one->x == two->x && one->baseline_y == two->baseline_y && one->size == two->size, "a line keeps its place");
+        Test_Check(one->centered == two->centered && same_color(one->color, two->color), "a line keeps its look");
+    }
+}
+
+/* Checks that two pictures have the same rectangles, where a letter may differ in its width and place on the line. */
+static void same_picture(const SysExtractPaint *a, const SysExtractPaint *b) {
+    Test_Check(a->count == b->count, "as many rectangles");
+    for (uint32_t i = 0; i < a->count; ++i) {
+        const SysExtractQuad *one = &a->quad[i], *two = &b->quad[i];
+        Test_Check(one->skin == two->skin && same_color(one->color, two->color), "of the same kind and color");
+        const bool rows = fabsf(one->y - two->y) <= 1.0f && fabsf(one->h - two->h) <= 0.01f;
+        const bool columns = one->skin == SYS_EXTRACT_TEXT || (one->x == two->x && one->w == two->w);
+        Test_Check(rows && columns, "in the same place");
+    }
+}
+
+/* The font swap in place: the built in font and the menu font set one screen, from the font step past the pause. */
+static void the_font_swaps_in_place(void) {
+    enum { WIDE = CELL + 5, WIDE_W = 16 * (WIDE + 2), WIDE_H = 6 * (WIDE + 2) };
+    static uint8_t narrow_rgba[ATLAS_W * ATLAS_H * 4], wide_rgba[WIDE_W * WIDE_H * 4];
+    uint8_t narrow_widths[SYS_BOOT_FONT_COUNT], wide_widths[SYS_BOOT_FONT_COUNT];
+    memset(narrow_rgba, 255, sizeof narrow_rgba);
+    memset(wide_rgba, 255, sizeof wide_rgba);
+    memset(narrow_widths, CELL - 3, sizeof narrow_widths);
+    memset(wide_widths, WIDE, sizeof wide_widths);
+    SysBootFont builtin, menu;
+    Test_Check(sys_boot_font_init(&builtin, narrow_rgba, ATLAS_W, ATLAS_H, 1, narrow_widths, 0) &&
+                   sys_boot_font_init(&menu, wide_rgba, WIDE_W, WIDE_H, 1, wide_widths, 2),
+               "two fonts of other cells and widths");
+    static const float sizes[][2] = {{640.0f, 480.0f}, {1280.0f, 720.0f}, {1920.0f, 1080.0f}, {3440.0f, 1440.0f}};
+    const MoTechExtractTheme theme = sys_extract_theme();
+    const MoTechExtractProgress work = {
+        .activity = MOTECH_EXTRACT_READING, .file = "a.z64", .done = 0u, .total = 1u, .fraction = 0.25f};
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        const float w = sizes[s][0], h = sizes[s][1];
+        static MoTechExtractScreen screen;
+        static MoTechExtractFrame before, paused, after;
+        static SysExtractPaint first, last;
+        Test_Check(motech_extract_screen_init(&screen, 2u, (MoTechExtractSounds){silent, nullptr}) == MOTECH_OK &&
+                       motech_extract_screen_progress(&screen, &work) == MOTECH_OK &&
+                       motech_extract_screen_add_rom(&screen, "NUS-NRWE-USA") == MOTECH_OK &&
+                       motech_extract_screen_frame(&screen, w, h, &before) == MOTECH_OK,
+                   "the row stands at the font step");
+        Test_Check(motech_extract_screen_fonts_ready(&screen, &theme) == MOTECH_OK &&
+                       motech_extract_screen_frame(&screen, w, h, &paused) == MOTECH_OK,
+                   "the pause");
+        Test_Check(motech_extract_screen_advance(&screen, MOTECH_EXTRACT_PAUSE_SECONDS) == MOTECH_OK &&
+                       motech_extract_screen_frame(&screen, w, h, &after) == MOTECH_OK,
+                   "the swap");
+        Test_Check(before.font == MOTECH_EXTRACT_BUILTIN_FONT && paused.font == before.font &&
+                       after.font == SYS_EXTRACT_MENU_FONT,
+                   "the font changes after the pause");
+        same_layout(&before, &paused);
+        same_layout(&before, &after);
+        sys_extract_paint(&before, &builtin, (uint32_t)w, (uint32_t)h, &first);
+        sys_extract_paint(&after, &menu, (uint32_t)w, (uint32_t)h, &last);
+        same_picture(&first, &last);
+    }
+}
+
 int main(void) {
     steps_read_back();
     frames_become_rectangles();
+    the_font_swaps_in_place();
     return 0;
 }

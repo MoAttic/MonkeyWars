@@ -694,11 +694,11 @@ static void show_new(int player) {
  */
 void Awards_MatchEnd(void) {
     Finished match = {0};
-    const int winner = G_ResultsWinner();
     const bool trial = g_gameSettings.controllerMode != 0;
     if (s_fs == nullptr) {
         return;
     }
+    const int winner = trial ? -1 : G_ResultsWinner(); /* a trial is won by its goal and has no ranking */
     load_badges();
     for (int i = 0; i < RESULTS_MAX_SEATS; i++) {
         const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[i];

@@ -552,8 +552,9 @@ static void check_shadow_reach(const uint8_t *ink, float th)
     Test_Check(face && count > 0 && count % COPIES == 0, "the first line is drawn over its eight copies");
     /* every copy is the whole line, so its first letter leads each eighth of the draws */
     const Draw *copies[COPIES];
-    for (int i = 0; i < COPIES; ++i)
-        copies[i] = under[i * (count / COPIES)];
+    const size_t letters = (size_t)count / COPIES;
+    for (size_t i = 0; i < COPIES; ++i)
+        copies[i] = under[i * letters];
     const float inner = copies[1]->dst.x - face->dst.x, outer = copies[COPIES - 1]->dst.x - face->dst.x;
     Test_Check(inner >= 1.0f && outer > inner && inner == roundf(inner) && outer == roundf(outer), "each ring is whole pixels out");
     Test_Check(inner <= fmaxf(1.0f, 2.0f * th / 1080.0f + 0.5f) && outer <= fmaxf(2.0f, 4.0f * th / 1080.0f + 0.5f),
@@ -2953,9 +2954,10 @@ static void check_level_in_bar(const UI_Assets *assets, const MoTechRendererApi 
         Test_Check(UI_SceneEmit(assets, api, (float)size->width, (float)size->height) == MOTECH_OK && rec.count <= MAX_DRAWS,
                    size->label);
         MoTechRect frame = {0};
-        const int draws = rec.count < MAX_DRAWS ? rec.count : MAX_DRAWS;
-        for (int i = 0; i < draws; ++i) {
+        int inked = 0;
+        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
             const MoTechRect part = rec.log[i].dst;
+            inked += rec.log[i].pixels == ink;
             if (!is_flat(&rec.log[i], theme->color[MWUI_COLOR_GLASS_TEXT]))
                 continue;
             if (!(frame.w > 0.0f))
@@ -2964,9 +2966,9 @@ static void check_level_in_bar(const UI_Assets *assets, const MoTechRendererApi 
         }
         Test_Check(frame.w > 0.0f, "the bar has its outline");
         /* The level is the last line in ink. In another font its place here is taken by the label, which stands off the bar. */
-        int glyphs = 0;
-        for (int i = draws - 1; i >= 0 && glyphs < LEVEL_GLYPHS; --i) {
-            if (rec.log[i].pixels != ink)
+        int seen = 0, glyphs = 0;
+        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+            if (rec.log[i].pixels != ink || ++seen <= inked - LEVEL_GLYPHS)
                 continue;
             const MoTechRect g = rec.log[i].dst;
             Test_Check(g.x >= frame.x && g.y >= frame.y && g.x + g.w <= frame.x + frame.w && g.y + g.h <= frame.y + frame.h,

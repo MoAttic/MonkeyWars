@@ -176,8 +176,8 @@ static const MwuiNode k_glass[] = {
     PAGE_WIDE_GLASS(90, 18, 187, 183),
     PAGE_WIDE_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 18, 0, 183, 18, 201),
     PAGE_WIDE_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, 255, 18, 0, 183, 18, 201),
-    {.kind = MWUI_BUTTON, .id = HONORS_ID_STRAP, .bare = 1, .strap = 1, .press = MWUI_PRESS_KEEPS, .hold = MWUI_HOLD_LEFT,
-     .cells = {15, 103, 62, 15}},
+    {.kind = MWUI_BUTTON, .id = HONORS_ID_STRAP, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .press = MWUI_PRESS_KEEPS,
+     .hold = MWUI_HOLD_LEFT, .cells = {15, 103, 62, 15}},
 };
 static const MwuiNode k_steel[] = {
     PAGE_PICTURE(UI_ART_CONSOLE_LEFT, 2, 2, 100, 217),

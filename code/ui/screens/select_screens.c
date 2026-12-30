@@ -1625,8 +1625,8 @@ static MwuiNode build_controls(const UI_SelectState *state, SelectWindow window)
         inward = cell >= 0 ? cell_id(cell) : 0;
     }
     strap = (MwuiStep){.right = inward, .up = inward};
-    add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_COSTUME, .bare = 1, .strap = 1,
-                          .say = MWUI_SAY_STRAP, .hold = MWUI_HOLD_LEFT,
+    add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_COSTUME, .bare = 1, .bar = MWUI_BAR_CURSOR,
+                          .strap = 1, .say = MWUI_SAY_STRAP, .hold = MWUI_HOLD_LEFT,
                           .step = &strap, .cells = {28, 104, 50, 14}});
     if (window.shown < window.columns) {
         add_track(&page, window);
@@ -1982,7 +1982,8 @@ static const MwuiNode *select_build_equipment(void *state, int *focus_id) {
 
 static const MwuiNode k_bag_strap_left[] = {
     PAGE_WORDS("select.bag.go", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_LEFT, 18, 108, 64, 9),
-    {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_BAG_GO, .bare = 1, .strap = 1, .cells = {15, 103, 66, 15}},
+    {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_BAG_GO, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1,
+     .cells = {15, 103, 66, 15}},
 };
 
 MwuiCells UI_SelectBagCells(int item) {

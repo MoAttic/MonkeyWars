@@ -701,6 +701,22 @@ static void check_plain(const MwuiBox *box)
     TEST_CHECK(!strstr(node->text_key, "SEAT") && !strstr(node->text_key, ".PAK") && !strstr(node->text_key, ".MPK"));
 }
 
+/** The highlight bar goes around the row under the cursor of each player who has a corner, and around nothing else. */
+static void check_bars(int players, int count)
+{
+    int bars = 0, cursors = 0;
+    for (int player = 0; player < players; ++player)
+        cursors += PlayerSelect_Focus(player) != 0;
+    for (int i = 1; i < count; ++i) {
+        const MwuiNode *node = boxes[i].node;
+        if (node->bar == MWUI_BAR_NONE)
+            continue;
+        TEST_CHECK(node->bar == MWUI_BAR_STANDS && node->id == PlayerSelect_Focus(node->seat > 0 ? node->seat - 1 : 0));
+        ++bars;
+    }
+    TEST_CHECK(bars == cursors && bars > 0);
+}
+
 /** At every count of players the page draws with the art and the fonts of the cartridge, and no line of words leaves the window or
  * crosses into the square in the middle. */
 static void every_count_is_plain_and_apart(void)
@@ -712,6 +728,7 @@ static void every_count_is_plain_and_apart(void)
             if (naming)
                 PlayerSelect_State()->panel[0].phase = PLAYER_NAMING;
             const int count = solve();
+            check_bars(players, count);
             for (int i = 1; i < count; ++i) {
                 check_plain(&boxes[i]);
                 const MwuiRect r = boxes[i].rect;

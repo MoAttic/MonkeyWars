@@ -194,8 +194,8 @@ static MwuiNode heads_page(void) {
         const MwuiCells at = {head_middle(i, opens) - 0.5f * (float)HEAD_W, HEAD_Y, HEAD_W, HEAD_H};
         steps[i] = (MwuiStep){.left = i > 0 ? MATCH_ROW_HEAD + i - 1 : 0, .down = MATCH_ROW_MODE};
         steps[i].right = i + 1 < heads ? MATCH_ROW_HEAD + i + 1 : 0;
-        nodes[count++] = on_glass((MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_HEAD + i, .bare = 1, .say = MWUI_SAY_TURN,
-                                             .step = &steps[i], .cells = at}, MWUI_HOLD_LEFT);
+        nodes[count++] = on_glass((MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_HEAD + i, .bare = 1, .bar = MWUI_BAR_CURSOR,
+                                             .say = MWUI_SAY_TURN, .step = &steps[i], .cells = at}, MWUI_HOLD_LEFT);
     }
     for (int i = 0; i < PAGE_TOTEMS; i++) {
         const float x = head_middle(heads + i, opens) - 0.5f * k_page_totem_side;
@@ -263,7 +263,7 @@ static MwuiNode mode_page(void) {
 
     turn = (MwuiStep){.up = MATCH_ROW_HEAD + (chosen_head() < head_count() ? chosen_head() : 0), .down = chosen};
     strap = (MwuiStep){.right = chosen, .up = MATCH_ROW_MODE};
-    nodes[0] = on_glass((MwuiNode){.kind = MWUI_CHOICE, .id = MATCH_ROW_MODE, .bare = 1, .step = &turn,
+    nodes[0] = on_glass((MwuiNode){.kind = MWUI_CHOICE, .id = MATCH_ROW_MODE, .bare = 1, .bar = MWUI_BAR_CURSOR, .step = &turn,
                                    .cells = {93, MODE_Y, 180, MODE_H}}, MWUI_HOLD_CENTRE);
     nodes[1] = on_glass((MwuiNode){.kind = MWUI_LABEL, .text_key = "match.scenario.mode", .bare = 1, .thin = 1,
                                    .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE,
@@ -274,8 +274,8 @@ static MwuiNode mode_page(void) {
     nodes[2].turns_back = MATCH_ROW_MODE;
     nodes[3] = on_glass(page_picture(UI_ART_ARROW_RIGHT, (MwuiCells){MODE_ARROW_RIGHT, MODE_Y + 4, 5, 10}, ARROW_ALPHA_IDLE), MWUI_HOLD_CENTRE);
     nodes[3].id = MATCH_ROW_MODE;
-    nodes[4] = (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .strap = 1, .say = MWUI_SAY_STRAP,
-                          .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}};
+    nodes[4] = (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1,
+                          .say = MWUI_SAY_STRAP, .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}};
     return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
 }
 
@@ -326,7 +326,8 @@ static MwuiNode maps_page(void) {
         at.x += MAP_IN[column] * opens;
         at.w -= MAP_IN[column] * opens;
         steps[i] = map_step(i);
-        nodes[count++] = on_glass((MwuiNode){.kind = MWUI_BUTTON, .id = entry_row(first + i), .bare = 1, .step = &steps[i], .cells = at},
+        nodes[count++] = on_glass((MwuiNode){.kind = MWUI_BUTTON, .id = entry_row(first + i), .bare = 1, .bar = MWUI_BAR_CURSOR,
+                                             .step = &steps[i], .cells = at},
                                   k_map_hold[column]);
         nodes[count++] = on_glass((MwuiNode){.kind = MWUI_LABEL, .text_key = names[i], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
                                              .align = MWUI_ALIGN_LEFT, .letters = letters,
@@ -351,11 +352,14 @@ static MwuiNode maps_page(void) {
  * from one to the other, so they meet and never overlap. */
 static constexpr float ACTION_H = (STEEL_GO_BACK - STEEL_CONTINUE) / STEEL_GRID_PX;
 static constexpr float ACTION_START_Y = STEEL_CONTINUE / STEEL_GRID_PX - 0.5f * ACTION_H, ACTION_BACK_Y = ACTION_START_Y + ACTION_H;
-#define ACTION_BUTTON(row, y) {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .cells = {93, (y), 180, ACTION_H}}
+#define ACTION_BUTTON(row, y)                                                                                           \
+    {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .bar = MWUI_BAR_CURSOR, .cells = {93, (y), 180, ACTION_H}}
 
 /** A row of the options page is the box that takes the cursor. Its words carry the id of the row and light up with it. */
-#define OPTION_ROW(row, y) {.kind = MWUI_CHOICE, .id = (row), .bare = 1, .cells = {93, (y), 180, 12}}
-#define OPTION_BUTTON(row, y) {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .cells = {93, (y), 180, 12}}
+#define OPTION_ROW(row, y)                                                                                              \
+    {.kind = MWUI_CHOICE, .id = (row), .bare = 1, .bar = MWUI_BAR_CURSOR, .cells = {93, (y), 180, 12}}
+#define OPTION_BUTTON(row, y)                                                                                           \
+    {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .bar = MWUI_BAR_CURSOR, .cells = {93, (y), 180, 12}}
 #define OPTION_WORDS(row, key, place, x, y, w)                                                                          \
     {.kind = MWUI_LABEL, .id = (row), .text_key = (key), .bare = 1, .align = (place), .cells = {(x), (y), (w), 12}}
 #define OPTION_LIMIT(limit, x, y, label, value, unit)                                                                   \

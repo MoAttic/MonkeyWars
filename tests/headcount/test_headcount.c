@@ -267,6 +267,30 @@ static int check_slots(void) {
     return slots;
 }
 
+/** The row that turns, CONTINUE and GO BACK have a highlight bar and nothing else has. The bar of the row goes around all its slots,
+ * and stands clear of the words and of the other row. */
+static void check_bars(int row, const char *symbol, const MwuiBox *words) {
+    int bars = 0;
+    for (int i = 0; i < s_box_count; i++) {
+        const MwuiNode *node = s_boxes[i].node;
+        const bool turns = node->kind == MWUI_BUTTON || node->kind == MWUI_CHOICE;
+        Test_Check(node->bar == (turns ? MWUI_BAR_CURSOR : MWUI_BAR_NONE), "a row has a bar, and words and pictures have none");
+        bars += node->bar != MWUI_BAR_NONE;
+    }
+    Test_Check(bars == 3 && row_of(HEADCOUNT_ID_CONTINUE) && row_of(HEADCOUNT_ID_BACK), "three rows take the cursor");
+    const MwuiRect bar = row_of(row)->rect;
+    for (int i = 0; i < s_box_count; i++) {
+        const MwuiNode *node = s_boxes[i].node;
+        const MwuiRect at = s_boxes[i].rect;
+        if (node->kind != MWUI_IMAGE || strcmp(node->text_key, symbol) != 0) {
+            continue;
+        }
+        Test_Check(at.x0 > bar.x0 && at.x1 < bar.x1 && at.y0 > bar.y0 && at.y1 < bar.y1, "the bar goes around every warrior of its row");
+    }
+    Test_Check(bar.y1 <= words->rect.y0 + 8.0f && row_of(HEADCOUNT_ID_CONTINUE)->rect.y1 <= row_of(HEADCOUNT_ID_BACK)->rect.y0 + 1.0f,
+               "no bar lies over the words of another row");
+}
+
 /** Every count of a full match on both steps: its symbols, its words and its arrows. */
 static void check_every_picture(const HeadcountLimits *limits) {
     for (int humans = limits->min_humans; humans <= limits->max_humans; humans++) {
@@ -277,6 +301,7 @@ static void check_every_picture(const HeadcountLimits *limits) {
         Test_Check(lit(UI_ART_ARROW_LEFT, HEADCOUNT_ID_HUMANS) == (humans > limits->min_humans) &&
                        lit(UI_ART_ARROW_RIGHT, HEADCOUNT_ID_HUMANS) == (humans < limits->max_humans),
                    "an arrow is dark when it has nothing more to do");
+        check_bars(HEADCOUNT_ID_HUMANS, UI_ART_FIGURE, count_of(humans, "HUMAN"));
         const float top = picture(UI_ART_SCANLINE, 0)->rect.y0;
         for (int bots = 0; bots <= limits->max_bots; bots++) {
             const Headcount count = {humans, bots};
@@ -291,6 +316,7 @@ static void check_every_picture(const HeadcountLimits *limits) {
             Test_Check(upper && under && centred(upper->rect) && centred(under->rect) && under->rect.y0 > upper->rect.y0 &&
                            upper->node->align == MWUI_ALIGN_CENTRE && under->node->align == MWUI_ALIGN_CENTRE,
                        "the bots are counted in the middle under the humans");
+            check_bars(HEADCOUNT_ID_BOTS, UI_ART_SKULL, upper);
             Test_Check(lit(UI_ART_ARROW_LEFT, HEADCOUNT_ID_BOTS) == Headcount_Turns(Headcount_Choice(), -1) &&
                            lit(UI_ART_ARROW_RIGHT, HEADCOUNT_ID_BOTS) == Headcount_Turns(Headcount_Choice(), 1),
                        "and the arrows stand around the bots");

@@ -41,6 +41,9 @@ static constexpr float HEADING_LETTERS = 1.2f, LINE_LETTERS = 1.3f;
 /** The room of a full row of slots and the gap between two of them, in pixels of the reference window. */
 static constexpr float ROW_WIDE = 984.0f, SLOT_GAP = 15.0f;
 
+/** The rows of cells the highlight bar stands clear of the slots, above and under them. */
+static constexpr float BAR_CLEAR = 3.0f;
+
 /** How a row of warriors stands while it has at most so many: its columns, the rows of cells of a slot and the tops of its lines.
  * Every top is an even row, so the scanlines on a slot run on from those of the page. */
 typedef struct RowLook {
@@ -150,7 +153,7 @@ static void add_count(int id, float y, int count, const char *kind) {
  */
 static void add_button(int id, float y, const char *words, const MwuiStep *step) {
     const float half = 0.5f * (STEEL_GO_BACK - STEEL_CONTINUE);
-    (void)add((MwuiNode){.kind = MWUI_BUTTON, .id = id, .bare = 1, .step = step,
+    (void)add((MwuiNode){.kind = MWUI_BUTTON, .id = id, .bare = 1, .bar = MWUI_BAR_CURSOR, .step = step,
                          .cells = Steel_Px(STEEL_MIDDLE - 170.0f, y - half, STEEL_MIDDLE + 170.0f, y + half)});
     add_small(id, y, words, LINE_LETTERS);
 }
@@ -232,16 +235,20 @@ static void add_arrow(int id, const RowLook *look, int delta, bool turns) {
  * Appends the row left and right turn, with its arrows. A press on it leads on.
  * @param choice The choice.
  * @param id The row.
- * @param look Where a large row stands.
+ * @param looks The looks of the row. The arrows stand beside the first one.
+ * @param count How many warriors it has. Its box holds every line of them, so its highlight bar goes around them all.
  * @param step The rows its directions lead to.
  */
-static void add_turned(const HeadcountChoice *choice, int id, const RowLook *look, const MwuiStep *step) {
+static void add_turned(const HeadcountChoice *choice, int id, const RowLook *looks, int count, const MwuiStep *step) {
+    const RowLook *now = look_for(looks, count);
+    const int last = count > now->columns ? 1 : 0;
     MwuiCells cells = Steel_Px(STEEL_MIDDLE - STEEL_WIDE_HALF, 0.0f, STEEL_MIDDLE + STEEL_WIDE_HALF, 0.0f);
-    cells.y = (float)look->top[0];
-    cells.h = (float)look->high;
-    (void)add((MwuiNode){.kind = MWUI_CHOICE, .id = id, .bare = 1, .say = MWUI_SAY_PRESS, .step = step, .cells = cells});
-    add_arrow(id, look, -1, Headcount_Turns(choice, -1));
-    add_arrow(id, look, 1, Headcount_Turns(choice, 1));
+    cells.y = (float)now->top[0] - BAR_CLEAR;
+    cells.h = (float)(now->top[last] + now->high) + BAR_CLEAR - cells.y;
+    (void)add((MwuiNode){.kind = MWUI_CHOICE, .id = id, .bare = 1, .bar = MWUI_BAR_CURSOR, .say = MWUI_SAY_PRESS, .step = step,
+                         .cells = cells});
+    add_arrow(id, looks, -1, Headcount_Turns(choice, -1));
+    add_arrow(id, looks, 1, Headcount_Turns(choice, 1));
 }
 
 /**
@@ -274,7 +281,7 @@ static const MwuiNode *build(void *state, int *focus_id) {
     s_step = choice->step;
     s_page.count = SteelSquare_Build(STEEL_SQUARE_WIDE, s_page.node);
     add_small(0, HEADING_Y, "WARRIORS", HEADING_LETTERS);
-    add_turned(choice, row, bots ? k_bots_looks : k_humans_looks, &steps[0]);
+    add_turned(choice, row, bots ? k_bots_looks : k_humans_looks, bots ? count.bots : count.humans, &steps[0]);
     add_row(look_for(k_humans_looks, count.humans), bots ? &k_human_dim : &k_human, count.humans);
     add_count(row, HUMANS_Y, count.humans, "HUMAN");
     if (bots) {

@@ -1875,6 +1875,121 @@ static void check_focus_bar(const UI_Assets *assets, const MoTechRendererApi *ap
     UI_SceneClearAll();
 }
 
+/**
+ * Counts the outlines of highlight bars in the last draws, by their upper sides.
+ * @param id the row an outline has to go around, 0 for any
+ * @return the outlines
+ */
+static int outlines(int id)
+{
+    UI_SceneRow row = {0};
+    uint8_t amber[4];
+    rgba_of(mwui_theme_shared()->color[MWUI_COLOR_GLASS_TEXT_FOCUS], amber);
+    Test_Check(id == 0 || row_of(UI_LAYER_MENU, id, &row), "the row is listed");
+    int sides = 0, tops = 0;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+        const Draw *d = &rec.log[i];
+        if (d->pixels != nullptr || memcmp(d->color, amber, 3) != 0)
+            continue;
+        ++sides;
+        tops += near(d->dst.x, row.x0 * 640.0f, 1.0f) && near(d->dst.y, row.y0 * 480.0f, 1.0f) &&
+                near(d->dst.x + d->dst.w, row.x1 * 640.0f, 1.0f);
+    }
+    return id == 0 ? sides / 4 : tops;
+}
+
+/**
+ * Draws the open page again after an input.
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void draw_again(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "the page of bare rows draws");
+}
+
+/**
+ * Moves the pointer to the middle of a row and draws the page.
+ * @param assets the assets
+ * @param api the renderer
+ * @param id the row
+ */
+static void point_to(const UI_Assets *assets, const MoTechRendererApi *api, int id)
+{
+    static uint64_t serial = 1u << 20u;
+    UI_SceneRow row;
+    MwuiAction action;
+    Test_Check(row_of(UI_LAYER_MENU, id, &row), "the row to point to is listed");
+    const MoTechPointerEvent move = {.serial = ++serial,
+                                     .kind = MOTECH_POINTER_MOVE,
+                                     .point = {(row.x0 + row.x1) * 320.0f, (row.y0 + row.y1) * 240.0f}};
+    Test_Check(UI_ScenePointer(&move, 640.0f, 480.0f, &action) == MOTECH_OK, "the pointer moves");
+    draw_again(assets, api);
+}
+
+/**
+ * Checks the highlight bar of the bare rows of a page. It goes around the row under the focus of a pad and around the one under
+ * the pointer, also where the pointer leaves the focus alone. A row without a bar, a disabled one, words and pictures stay clean.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ * @param bar_px the pixels of the focus bar skin
+ */
+static void check_bare_bar(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api, const uint8_t *bar_px)
+{
+    enum { FIRST = 401, SECOND, KEEPS, CLEAN, SHUT, SEATED };
+    const MwuiNode rows[] = {
+        {.kind = MWUI_CHOICE, .id = FIRST, .bare = 1, .bar = MWUI_BAR_CURSOR, .cells = {40, 10, 200, 24}},
+        {.kind = MWUI_LABEL, .id = FIRST, .text_key = "=GO", .bare = 1, .cells = {40, 10, 200, 24}},
+        {.kind = MWUI_BUTTON, .id = SECOND, .bare = 1, .bar = MWUI_BAR_CURSOR, .cells = {40, 50, 200, 12}},
+        {.kind = MWUI_BUTTON, .id = KEEPS, .bare = 1, .bar = MWUI_BAR_CURSOR, .press = MWUI_PRESS_KEEPS, .cells = {40, 80, 200, 12}},
+        {.kind = MWUI_BUTTON, .id = CLEAN, .bare = 1, .cells = {40, 110, 200, 12}},
+        {.kind = MWUI_BUTTON, .id = SHUT, .bare = 1, .bar = MWUI_BAR_CURSOR, .disabled = 1, .cells = {40, 140, 200, 12}},
+        {.kind = MWUI_LABEL, .text_key = "=GO", .bare = 1, .cells = {40, 170, 200, 12}},
+    };
+    const MwuiNode root = {.kind = MWUI_PAGE, MWUI_CHILDREN(rows)};
+    UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                      .design_h = theme->design_h, .focus_id = FIRST, .text = words};
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page of bare rows sets");
+    draw_again(assets, api);
+    MwuiRect bar;
+    UI_SceneRow row;
+    Test_Check(outlines(0) == 1 && outlines(FIRST) == 1, "one bar goes around the focused choice");
+    Test_Check(bounds(bar_px, &bar) > 0 && row_of(UI_LAYER_MENU, FIRST, &row) && near(bar.y0, row.y0 * 480.0f, 1.0f) &&
+                   near(bar.y1, row.y1 * 480.0f, 1.0f),
+               "and the focus bar fills it");
+    MwuiAction action;
+    Test_Check(UI_SceneInput(MWUI_IN_DOWN, 0, 0, &action) && action.id == SECOND, "a pad steps down");
+    draw_again(assets, api);
+    Test_Check(outlines(0) == 1 && outlines(SECOND) == 1, "and the bar goes with the focus");
+
+    point_to(assets, api, FIRST);
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == FIRST && outlines(0) == 1 && outlines(FIRST) == 1, "a hover brings the bar with the focus");
+    point_to(assets, api, KEEPS);
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == FIRST && outlines(0) == 2 && outlines(FIRST) == 1 && outlines(KEEPS) == 1,
+               "a row that leaves the focus alone has a bar under the pointer");
+    point_to(assets, api, SHUT);
+    Test_Check(outlines(0) == 1 && outlines(SHUT) == 0, "a disabled row has none");
+    point_to(assets, api, CLEAN);
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == CLEAN && outlines(0) == 0 && drawn(bar_px) == 0, "a row that asks for no bar stays clean");
+
+    /* A page with a cursor for every seat names the rows itself, wherever the focus of the scene is. */
+    const MwuiNode seats[] = {
+        {.kind = MWUI_BUTTON, .id = FIRST, .bare = 1, .bar = MWUI_BAR_STANDS, .seat = 1, .cells = {10, 10, 100, 12}},
+        {.kind = MWUI_BUTTON, .id = SEATED, .bare = 1, .bar = MWUI_BAR_STANDS, .seat = 2, .cells = {150, 10, 100, 12}},
+        {.kind = MWUI_BUTTON, .id = CLEAN, .bare = 1, .seat = 2, .cells = {150, 40, 100, 12}},
+    };
+    const MwuiNode seated = {.kind = MWUI_PAGE, MWUI_CHILDREN(seats)};
+    scene.root = &seated;
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page of seats sets");
+    draw_again(assets, api);
+    Test_Check(outlines(0) == 2 && outlines(FIRST) == 1 && outlines(SEATED) == 1, "the cursor of every seat has its bar");
+    UI_SceneClearAll();
+}
+
 static float half_alpha(void *user, int id)
 {
     (void)user;
@@ -3389,6 +3504,7 @@ int main(void)
     check_digit_in_tall_label(theme, assets, &api);
     check_text_fit(theme, assets, &api);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
+    check_bare_bar(theme, assets, &api, skin_px[MWUI_SKIN_FOCUS_BAR]);
     ui_test_pack_load(); /* a strap of a registered screen draws a keycap, up to the last results check */
     check_registered_screens(assets, &api);
     check_strap_socket(assets, &api);

@@ -153,6 +153,7 @@ static MwuiStep *add_row(MwuiKind kind, int player, int row, MwuiCells cells)
     MwuiStep *step = &s_page.step[s_page.steps++];
     *step = (MwuiStep){0};
     (void)add((MwuiNode){.kind = kind, .id = PlayerSelect_Id(player, row), .bare = 1, .cells = cells, .step = step,
+                         .bar = PlayerSelect_Focus(player) == PlayerSelect_Id(player, row) ? MWUI_BAR_STANDS : MWUI_BAR_NONE,
                          .seat = PlayerSelect_State()->players == 1 ? 0 : player + 1,
                          .disabled = !PlayerSelect_Can(player, row) && PlayerSelect_Focus(player) != PlayerSelect_Id(player, row)});
     return step;

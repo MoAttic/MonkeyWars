@@ -3096,15 +3096,62 @@ static int draw_overs(const Paint *paint, const MoTechRendererApi *r, const Mwui
 }
 
 /**
- * Tells whether a box wears a skin or a focus bar.
+ * Tells whether a box wears the skins of a row.
  * @param box the solved box
- * @return false for a row that shows its focus in the light of its words alone, as one in glass does
+ * @return false for a row in glass, which shows its focus in the light of its words, and for a bare one, which may have a
+ *         highlight bar
  */
 static bool wears_skin(const MwuiBox *box)
 {
     const MwuiNode *node = box->node;
-    const bool words_alone = node->plain || node->caption || node->bare;
-    return !words_alone && !box->glass;
+    const bool skinless = node->plain || node->caption || node->bare;
+    return !skinless && !box->glass;
+}
+
+/**
+ * Tells whether a bare row shows its highlight bar now.
+ * @param paint the paint
+ * @param box the solved box
+ * @return true for a row whose page puts a cursor on it, and for one that takes the focus and has it or is under the pointer
+ */
+static bool shows_bar(const Paint *paint, const MwuiBox *box)
+{
+    const MwuiNode *node = box->node;
+    if (node->bar != MWUI_BAR_CURSOR)
+        return node->bar == MWUI_BAR_STANDS;
+    const bool pointed = node->id != 0 && node->id == paint->frame->marked;
+    return box->focusable && (pointed || in_focus(paint->scene, node));
+}
+
+/** The width of the outline of a highlight bar in design units, and its alpha at the top of the pulse. */
+static constexpr float BAR_LINE = 0.5f;
+enum { BAR_LINE_ALPHA = 200 };
+
+/**
+ * Draws the highlight bar of a bare row: the focus bar and a thin amber outline on whole pixels inside its box. The outline shows
+ * where the soft light of the bar is lost, as over the bright slots of the Warriors page.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the r
+ * @param rect the solved box of the row
+ */
+static int draw_highlight(const Paint *paint, const MoTechRendererApi *r, MwuiRect rect)
+{
+    const MwuiTheme *theme = paint->scene->theme;
+    int status = draw_skin(paint->assets, r, theme, MWUI_SKIN_FOCUS_BAR, rect, paint->scale, paint->pulse);
+    const MwuiRect at = glass_box(rect);
+    const float line = fmaxf(1.0f, floorf(BAR_LINE * paint->scale + 0.5f));
+    if (status != MOTECH_OK || at.x1 - at.x0 <= 2.0f * line || at.y1 - at.y0 <= 2.0f * line)
+        return status;
+    MoTechColor amber = color_of(theme->color[MWUI_COLOR_GLASS_TEXT_FOCUS]);
+    amber.a = (uint8_t)(BAR_LINE_ALPHA * paint->pulse / 255);
+    const MwuiRect sides[] = {{at.x0, at.y0, at.x1, at.y0 + line},
+                              {at.x0, at.y1 - line, at.x1, at.y1},
+                              {at.x0, at.y0 + line, at.x0 + line, at.y1 - line},
+                              {at.x1 - line, at.y0 + line, at.x1, at.y1 - line}};
+    for (size_t i = 0; status == MOTECH_OK && i < sizeof sides / sizeof sides[0]; ++i)
+        status = draw_solid(r, sides[i], amber);
+    return status;
 }
 
 /**
@@ -3140,7 +3187,7 @@ static int draw_row_skin(const Paint *paint, const MoTechRendererApi *r, const M
 }
 
 /**
- * Draws the skins of the boxes and the panels of glass.
+ * Draws the skins of the boxes, the highlight bars of the bare rows and the panels of glass.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -3157,6 +3204,8 @@ static int draw_skins(const Paint *paint, const MoTechRendererApi *r, const Mwui
             status = UI_GlassDraw(r, &paint->scene->theme->glass, glass_box(boxes[i].rect), paint->scale, paint->frame->dip);
         if (status == MOTECH_OK && wears_skin(&boxes[i]))
             status = draw_row_skin(paint, r, &boxes[i]);
+        else if (status == MOTECH_OK && shows_bar(paint, &boxes[i]))
+            status = draw_highlight(paint, r, boxes[i].rect);
         if (status != MOTECH_OK)
             return status;
     }

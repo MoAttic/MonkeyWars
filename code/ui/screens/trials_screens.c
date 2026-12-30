@@ -25,7 +25,8 @@ constexpr int TRIALS_TEXT_SIZE = 64;
 /** The strap: its words, its keycap and the button the options input presses, which leaves the cursor where it stands. */
 #define STRAP(key, row)                                                                                                 \
     PAGE_STRAP_WORDS(key), PAGE_STRAP_KEYCAP,                                                                           \
-        {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .strap = 1, .press = MWUI_PRESS_KEEPS, .hold = MWUI_HOLD_LEFT, .cells = {15, 103, 62, 15}}
+        {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .press = MWUI_PRESS_KEEPS,    \
+         .hold = MWUI_HOLD_LEFT, .cells = {15, 103, 62, 15}}
 
 /* ---- the mission tree, owners 10 and 15 -------------------------------------------------------------------------- */
 
@@ -171,8 +172,9 @@ static MwuiNode build_run_bar(int room, bool named) {
         }
         nodes[count++] = bar_part(at, MWUI_HOLD_RIGHT, RUN_FACE);
         count = add_bar_frame(nodes, count, at, &k_run_edge, MWUI_HOLD_RIGHT);
-        nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = id, .text_key = k_run_buttons[i].words, .bare = 1, .thin = 1,
-                                    .bank = UI_FONT_STYLE_THIN_STRAP, .align = MWUI_ALIGN_CENTRE, .letters = 1.0f,
+        nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = id, .text_key = k_run_buttons[i].words, .bare = 1,
+                                    .bar = MWUI_BAR_CURSOR, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,
+                                    .align = MWUI_ALIGN_CENTRE, .letters = 1.0f,
                                     .strap = id == TRIALS_ID_OPTIONS, .say = MWUI_SAY_STRAP, .press = MWUI_PRESS_KEEPS, .step = &steps[i],
                                     .pane = 1, .hold = MWUI_HOLD_RIGHT, .cells = at};
     }

@@ -127,6 +127,14 @@ typedef enum {
     MWUI_SAY_SHIFT    /* a row that scrolls a grid, which sounds its own shift (grid_shift.h) */
 } MwuiSay;
 
+/* When a bare row shows the highlight bar, which is the focus bar in a thin amber outline. NONE is for a row whose page draws a
+ * cursor of its own, as the corners on a grid, and for words and artwork. */
+typedef enum {
+    MWUI_BAR_NONE = 0,
+    MWUI_BAR_CURSOR, /* while the row has the focus or the pointer is on it */
+    MWUI_BAR_STANDS  /* always, for a page that keeps a cursor for every seat and names the row each one is on */
+} MwuiBar;
+
 typedef struct MwuiNode MwuiNode;
 struct MwuiNode {
     const char *text_key; /* the string table key of the text, or NULL */
@@ -164,8 +172,9 @@ struct MwuiNode {
                              skin's or the theme's */
     float pad_y;          /* the same, above and below */
     float letters;        /* a row of glass or a plain row: how many times larger its words are than the theme's, 0 for 1 */
-    int bare;            /* 1 draws a row or label with no skin and no focus bar: the focus shows in the light of its words.
+    int bare;            /* 1 draws a row or label with no skin: the focus shows in the light of its words and in its bar.
                              letters sizes its words too, never past the height or the width of its box */
+    MwuiBar bar;          /* a bare row: when it shows the highlight bar over its box */
     int even;             /* a bare label: 1 draws it with the other such labels of its page at one share of their letters, the
                              one the widest of them needs, so no line of them is smaller than its neighbors */
     MwuiAlign align;      /* a label or button: where its words stand */

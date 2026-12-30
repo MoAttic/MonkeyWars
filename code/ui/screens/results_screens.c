@@ -369,6 +369,7 @@ static MwuiNode action_row(bool can_save) {
     for (int i = 0; i < RESULTS_ACTIONS; i++) {
         actions[i].kind = MWUI_BUTTON;
         actions[i].bare = 1;
+        actions[i].bar = MWUI_BAR_CURSOR;
         actions[i].bank = UI_FONT_STYLE_HIGHLIGHT;
         actions[i].weight = 1.0f;
     }

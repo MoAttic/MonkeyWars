@@ -1338,6 +1338,28 @@ static size_t tiles_of(float span, float step)
     return count > 0 ? count : 1;
 }
 
+/** The pixels of the target one texel of a skin covers. */
+typedef struct TexelPx {
+    float across, down;
+} TexelPx;
+
+/**
+ * Finds the texel of a skin in a box. The highlight fades in from the top and the foot of its row over a share of the height of an
+ * option row. A taller row stretches that fade with its height, so the light stays as soft on it. No other skin stretches.
+ * @param theme the theme
+ * @param skin the skin
+ * @param height the height of the box in pixels
+ * @param scale the scale
+ * @return the texel
+ */
+static TexelPx texel_in(const MwuiTheme *theme, MwuiSkin skin, float height, float scale)
+{
+    const float texel = mwui_skin_texel(mwui_theme_skin(theme, skin)) * scale;
+    const bool light = skin == MWUI_SKIN_FOCUS_BAR || skin == MWUI_SKIN_BUTTON_FOCUS;
+    const float rows = light ? height / (theme->spacing.row_h * scale) : 1.0f;
+    return (TexelPx){texel, texel * fmaxf(rows, 1.0f)};
+}
+
 /**
  * Draws one cell of a skin, tiled along the axes the skin repeats.
  * @return a MoTechStatus
@@ -1347,13 +1369,13 @@ static size_t tiles_of(float span, float step)
  * @param src the src
  * @param tile_x the tile x
  * @param tile_y the tile y
- * @param texel_px the texel px
+ * @param texel the pixels of a texel
  * @param alpha the alpha
  */
 static int draw_cell(const MoTechRendererApi *r, const MoTechImage *image, MoTechRect dst, MoTechRect src,
-                     bool tile_x, bool tile_y, float texel_px, uint8_t alpha)
+                     bool tile_x, bool tile_y, TexelPx texel, uint8_t alpha)
 {
-    const float step_x = src.w * texel_px, step_y = src.h * texel_px;
+    const float step_x = src.w * texel.across, step_y = src.h * texel.down;
     const size_t nx = tile_x ? tiles_of(dst.w, step_x) : 1;
     const size_t ny = tile_y ? tiles_of(dst.h, step_y) : 1;
     for (size_t j = 0; j < ny; ++j) {
@@ -1362,12 +1384,12 @@ static int draw_cell(const MoTechRendererApi *r, const MoTechImage *image, MoTec
             if (tile_x) {
                 q.dst.x = dst.x + (float)i * step_x;
                 q.dst.w = fminf(step_x, dst.x + dst.w - q.dst.x);
-                q.src.w = q.dst.w / texel_px;
+                q.src.w = q.dst.w / texel.across;
             }
             if (tile_y) {
                 q.dst.y = dst.y + (float)j * step_y;
                 q.dst.h = fminf(step_y, dst.y + dst.h - q.dst.y);
-                q.src.h = q.dst.h / texel_px;
+                q.src.h = q.dst.h / texel.down;
             }
             const int status = r->draw_quad(r->self, &q);
             if (status != MOTECH_OK)
@@ -1435,12 +1457,12 @@ static int draw_skin(const UI_Assets *assets, const MoTechRendererApi *r, const 
         return MOTECH_ERR_NOT_FOUND;
     if (!has_area(box))
         return MOTECH_OK;
-    const float texel_px = mwui_skin_texel(spec) * scale;
+    const TexelPx texel = texel_in(theme, skin, box.y1 - box.y0, scale);
     const MoTechRect dst = {box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0};
     const MoTechInsets src_ins = {(float)spec->inset_left, (float)spec->inset_top, (float)spec->inset_right,
                                   (float)spec->inset_bottom};
-    const MoTechInsets dst_ins = {src_ins.left * texel_px, src_ins.top * texel_px, src_ins.right * texel_px,
-                                  src_ins.bottom * texel_px};
+    const MoTechInsets dst_ins = {src_ins.left * texel.across, src_ins.top * texel.down, src_ins.right * texel.across,
+                                  src_ins.bottom * texel.down};
     if (spec->tile == 0 && skin != MWUI_SKIN_SIDEBAR) {
         const MoTech9Slice slice = {.dst = dst, .dst_border = dst_ins, .image = image, .src_border = src_ins,
                                     .color = {255, 255, 255, alpha}};
@@ -1454,7 +1476,7 @@ static int draw_skin(const UI_Assets *assets, const MoTechRendererApi *r, const 
         if (!cell_drawn(skin, c, dcell[c], scell[c]))
             continue;
         const int status = draw_cell(r, image, dcell[c], scell[c], cell_tiles(tile, c, across, MWUI_TILE_CENTRE_X),
-                                     cell_tiles(tile, c, down, MWUI_TILE_CENTRE_Y), texel_px, alpha);
+                                     cell_tiles(tile, c, down, MWUI_TILE_CENTRE_Y), texel, alpha);
         if (status != MOTECH_OK)
             return status;
     }

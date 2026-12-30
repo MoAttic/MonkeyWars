@@ -51,6 +51,7 @@ typedef struct Draw {
     MoTechRect dst, src;
     uint8_t color[4];
     bool slice;
+    MoTechInsets border; /* the insets of a slice in the target */
     MoTechViewport viewport; /* the part of the target the draw is cut to, all zero for the whole target */
 } Draw;
 
@@ -166,7 +167,7 @@ static int r_slice(void *self, const MoTech9Slice *s)
     const int status = count_draw();
     if (status != MOTECH_OK)
         return status;
-    Draw d = {.pixels = s->image ? s->image->rgba : nullptr, .dst = s->dst, .slice = true};
+    Draw d = {.pixels = s->image ? s->image->rgba : nullptr, .dst = s->dst, .slice = true, .border = s->dst_border};
     memcpy(d.color, &s->color, sizeof d.color);
     keep(d);
     return MOTECH_OK;
@@ -2019,6 +2020,87 @@ static void check_bare_highlight(const MwuiTheme *theme, const UI_Assets *assets
     UI_SceneClearAll();
 }
 
+/** The parts of the highlight of one row as they were drawn, and the box they fill. */
+typedef struct Light {
+    Draw part[96];
+    int count;
+    MwuiRect box;
+} Light;
+
+/**
+ * Draws a page of one focused bare row and keeps its highlight.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ * @param skin_px the pixels of every skin
+ * @param rows the height of the row on the menu grid
+ * @return the highlight
+ */
+static Light light_of(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api, uint8_t *const *skin_px,
+                      float rows)
+{
+    enum { ROW = 411 };
+    const MwuiNode node[] = {{.kind = MWUI_CHOICE, .id = ROW, .bare = 1, .bar = MWUI_BAR_CURSOR, .cells = {40, 10, 200, rows}}};
+    const MwuiNode root = {.kind = MWUI_PAGE, MWUI_CHILDREN(node)};
+    const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                            .design_h = theme->design_h, .focus_id = ROW, .text = words};
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page of one row sets");
+    draw_again(assets, api);
+    Light light = {.count = 0};
+    UI_SceneRow row;
+    Test_Check(row_of(UI_LAYER_MENU, ROW, &row), "its row is listed");
+    light.box = (MwuiRect){row.x0 * 640.0f, row.y0 * 480.0f, row.x1 * 640.0f, row.y1 * 480.0f};
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+        const Draw *d = &rec.log[i];
+        if (d->pixels != skin_px[MWUI_SKIN_FOCUS_BAR] && d->pixels != skin_px[MWUI_SKIN_BUTTON_FOCUS])
+            continue;
+        Test_Check(light.count < (int)(sizeof light.part / sizeof light.part[0]), "the parts of a highlight fit");
+        light.part[light.count++] = *d;
+    }
+    UI_SceneClearAll();
+    return light;
+}
+
+/**
+ * Checks that a tall row has the highlight of an option row, stretched down with it: the same parts of the same pictures, each over
+ * the same share of the height, and the same fade at its sides. A row lower than an option row keeps the fade of four texels.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ * @param skin_px the pixels of every skin
+ */
+static void check_tall_highlight(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api,
+                                 uint8_t *const *skin_px)
+{
+    const float scale = 480.0f / theme->design_h, grid = 480.0f / (float)MWUI_PAGE_ROWS;
+    const float option = theme->spacing.row_h * scale / grid;
+    const Light low = light_of(theme, assets, api, skin_px, 0.5f * option), row = light_of(theme, assets, api, skin_px, option);
+    const Light tall = light_of(theme, assets, api, skin_px, 4.0f * option);
+    const float row_h = row.box.y1 - row.box.y0, tall_h = tall.box.y1 - tall.box.y0;
+    Test_Check(near(row_h, theme->spacing.row_h * scale, 0.1f) && near(tall_h, 4.0f * row_h, 0.1f), "the tall row is four option rows high");
+    Test_Check(row.count > 1 && tall.count == row.count, "a tall row has the parts of an option row");
+    const float texel = mwui_skin_texel(mwui_theme_skin(theme, MWUI_SKIN_BUTTON_FOCUS)) * scale;
+    for (int i = 0; i < row.count; ++i) {
+        const Draw *a = &row.part[i], *b = &tall.part[i];
+        Test_Check(a->pixels == b->pixels && a->slice == b->slice && near(a->src.y, b->src.y, 0.01f) && near(a->src.h, b->src.h, 0.1f),
+                   "each from the same place of the same picture");
+        Test_Check(near(a->dst.x, b->dst.x, 0.01f) && near(a->dst.w, b->dst.w, 0.01f) &&
+                       near((a->dst.y - row.box.y0) / row_h, (b->dst.y - tall.box.y0) / tall_h, 0.01f) &&
+                       near(a->dst.h / row_h, b->dst.h / tall_h, 0.01f),
+                   "over the same share of its height");
+        Test_Check(!a->slice || (near(a->border.top, 4.0f * texel, 0.1f) && near(b->border.top, 16.0f * texel, 0.1f) &&
+                                 near(b->border.bottom, b->border.top, 0.01f) && near(a->border.left, b->border.left, 0.01f)),
+                   "and its light fades in over four times as much");
+    }
+    int slices = 0;
+    for (int i = 0; i < low.count; ++i) {
+        slices += low.part[i].slice;
+        Test_Check(!low.part[i].slice || near(low.part[i].border.top, 4.0f * texel, 0.1f), "a low row keeps its fade");
+    }
+    Test_Check(slices == 1, "and has the light");
+}
+
 static float half_alpha(void *user, int id)
 {
     (void)user;
@@ -3610,6 +3692,7 @@ int main(void)
     check_text_fit(theme, assets, &api);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
     check_bare_highlight(theme, assets, &api, skin_px);
+    check_tall_highlight(theme, assets, &api, skin_px);
     ui_test_pack_load(); /* a strap of a registered screen draws a keycap, up to the last results check */
     check_registered_screens(assets, &api);
     check_strap_socket(assets, &api);

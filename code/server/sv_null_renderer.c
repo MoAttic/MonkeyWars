@@ -1512,6 +1512,7 @@ void R_Smoke_Reset(void) {
  * @return 0.
  */
 float R_Smoke_BlastScale(unsigned type) {
+    (void)type;
     return 0.0f;
 }
 
@@ -1557,6 +1558,7 @@ size_t R_Smoke_Clouds(R_SmokeCloud *out, size_t capacity) {
  * @return 0.
  */
 float R_Smoke_NearShare(float depth) {
+    (void)depth;
     return 0.0f;
 }
 
@@ -1568,6 +1570,8 @@ float R_Smoke_NearShare(float depth) {
  * @return 0.
  */
 float R_Smoke_Pull(float depth, float blast_depth) {
+    (void)depth;
+    (void)blast_depth;
     return 0.0f;
 }
 
@@ -1594,6 +1598,7 @@ void R_Smoke_Corners(const R_SmokePuff *puff, const float right[3], const float 
  * @return A mask that covers nothing.
  */
 const uint8_t *R_Smoke_Mask(R_SmokeMask kind) {
+    (void)kind;
     return smoke_mask;
 }
 

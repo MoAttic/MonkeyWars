@@ -2,7 +2,7 @@
 /**
  * @module The body of a player: the definition of the character in the seat and the part of the shared fighter model it names. The pose,
  * the hit test, the shadow and the dead body read the part too, and the player of a first person view is not drawn before any of them.
- * So the part comes with the definition and never waits for a draw, which would leave it at 0, the body of Turok.
+ * So the part comes with the definition and never waits for a draw, which would leave it at 0, the body of the Oblivion Spawn.
  */
 #ifndef PORT_PLAYER_BODY_H
 #define PORT_PLAYER_BODY_H

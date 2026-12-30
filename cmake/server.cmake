@@ -65,6 +65,7 @@ set_source_files_properties(${RAGE_SERVER_SEAMS} PROPERTIES COMPILE_OPTIONS -Wno
 
 add_executable(monkeywars_server "${PROJECT_SOURCE_DIR}/code/server/sv_main.c" ${RAGE_SERVER_SEAMS} ${RAGE_SERVER_SHARED})
 rage_server_options(monkeywars_server)
+rage_safety(monkeywars_server)
 rage_release_lto(monkeywars_server)
 set(server_archives "")
 # Of shimmy it takes only the packer of the light images, which the import holds.

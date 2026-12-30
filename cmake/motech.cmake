@@ -36,6 +36,15 @@ function(rage_profiler_attach target)
     endif()
 endfunction()
 
+# A sanitizer build puts its sanitizers into the engine too, and reports a bad array index instead of trapping.
+set(rage_sanitize_flags "")
+if(RAGE_SANITIZERS)
+    set(rage_sanitize_flags -fsanitize=address,undefined -fno-omit-frame-pointer)
+elseif(RAGE_THREAD_SANITIZER)
+    set(rage_sanitize_flags -fsanitize=thread -fno-omit-frame-pointer)
+endif()
+set(MOTECH_SANITIZE_FLAGS "${rage_sanitize_flags}" CACHE STRING "" FORCE)
+
 rage_dep(MoTech "${MOTECH_GIT_URL}" "${MOTECH_GIT_TAG}" GIT_SHALLOW FALSE)
 set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
 FetchContent_MakeAvailable(MoTech)

@@ -39,7 +39,8 @@ endfunction()
 # One static C23 library per slice. GLOB patterns are relative to the source root and name the units the slice owns,
 # so a slice adds or deletes a unit by touching only its own directory. An empty match is a configure error: a slice
 # that lost every unit is a plan defect, never a silent empty library. EXCLUDE regexes match the path relative to the
-# source root. PLAIN keeps the strict warning set off (the game units).
+# source root. PLAIN keeps the strict warning set off (the game units), which leaves the bounds traps of the safety
+# profile (cmake/safety.cmake).
 function(rage_slice_library name)
     cmake_parse_arguments(PARSE_ARGV 1 slice "RECURSE;PLAIN" "" "GLOB;EXCLUDE;LINK")
     if(NOT slice_GLOB)
@@ -66,8 +67,11 @@ function(rage_slice_library name)
     if(slice_LINK)
         target_link_libraries(${name} PUBLIC ${slice_LINK})
     endif()
-    if(NOT slice_PLAIN)
+    if(slice_PLAIN)
+        rage_safety_traps(${name})
+    else()
         rw_warnings(${name})
+        rage_safety(${name})
     endif()
 endfunction()
 

@@ -111,6 +111,7 @@ option(RAGE_INSTALL_TEST "Also build the installer test variants (fixture dump r
     ${RAGE_INSTALL_TEST_DEFAULT})
 # MoTech is the engine core: its targets exist before the installer and every slice.
 include(cmake/motech.cmake)
+include(cmake/safety.cmake)
 include(cmake/fighter.cmake)
 include(cmake/install.cmake)
 

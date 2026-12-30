@@ -965,7 +965,6 @@ extern float g_playerReactionReserveApproachRate;
 
 
 struct UnitVtx;
-extern struct UnitVtx g_playerAimMarkerVertices[];
 
 extern f32 g_particleYawMatrixScratch[16];
 

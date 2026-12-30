@@ -30,7 +30,6 @@
 struct LevelActor *g_fragTagObjectiveActor;
 s32 g_ctfWaitingPlayerFlag;
 void *g_playerSequenceActor;
-UnitVtx g_playerAimMarkerVertices[5];
 void *g_playerTrackFiftyRequest;
 UnitVtx g_playerDeathEffectVertices[8];
 u8 g_playerSequenceSavedViewBytes[4];

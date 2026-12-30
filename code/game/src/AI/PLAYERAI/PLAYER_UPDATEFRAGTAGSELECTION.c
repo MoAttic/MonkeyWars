@@ -45,6 +45,7 @@
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/HUD_ANCHOR.H"
 #include "PORT/HUD_VIEW.H"
+#include "PORT/MATE_ARROW.H"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
 #include "AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.H"
@@ -701,7 +702,7 @@ extern int Scene_GetIndexedModelResource(char *, s32);
 extern void Geometry_QueueDirectModel(int, void *, char *, s32, s32);
 extern void Geometry_PoseOwner(const void *owner);
 
-extern void Playerai_DrawAimMarker(void *);
+extern void Playerai_DrawAimMarker(SharedPlayer *player, uint32_t rgb);
 
 extern s32 g_gameLoopFrameCount;
 
@@ -924,6 +925,20 @@ static bool marks_mate(const SharedPlayer *viewer, const SharedPlayer *player) {
     return (gameStatus()->teams != 0 || G_CaptureRuns()) && viewer->record->rank == player->record->rank;
 }
 
+/**
+ * Finds the colour of the arrow over a teammate in one view.
+ * @param viewer The player of the view.
+ * @param mate The teammate.
+ * @return The colour as 0xRRGGBB.
+ */
+static uint32_t mate_rgb(const SharedPlayer *viewer, const SharedPlayer *mate) {
+    const bool sides = gameStatus()->teams != 0 || G_CaptureRuns();
+    const int source = G_OptionInt("g_mateArrow");
+    return MateArrow_Rgb((MateArrowAsk){.source = (MateArrowColour)source,
+                                        .team = sides ? mate->record->rank : -1,
+                                        .viewer = (int)(viewer->record - g_gameSettings.playerSettings)});
+}
+
 void Playerai_DrawPlayerModelsForView(CPlayerPool *game, void *view) {
     SharedPlayer *player;
     s32 zoomed;
@@ -953,7 +968,7 @@ void Playerai_DrawPlayerModelsForView(CPlayerPool *game, void *view) {
             Weaponai_DrawRedMarkerQuad((char *)&((SharedPlayer *)player)->weapon, (char *)&((SharedPlayer *)player)->weapon.behavior);
         }
         if (marks_mate(viewer, player)) {
-            Playerai_DrawAimMarker(player);
+            Playerai_DrawAimMarker(player, mate_rgb(viewer, player));
         }
     }
     Geometry_FlushModelBatch();

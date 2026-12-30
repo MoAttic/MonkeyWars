@@ -188,6 +188,9 @@ static const SysCvarRow table[] = {
     RANGE("g_maxWarriors", "4", 2, COM_SEAT_MAX),
     /* The bot chosen for Player 2 of a Trial is shown in a split screen beside the human. */
     TOGGLE("g_trialBotSplit", "1"),
+    /* The colour of the arrow over a teammate: 0 the green of the cartridge, 1 its team, 2 the player of the view
+     * (game PORT/MATE_ARROW.H). */
+    RANGE("g_mateArrow", "0", 0, 2),
     {SYS_CVAR_CONTROLLER_PAK, "default", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     {SYS_CVAR_FS_GAME, "", MOTECH_CVAR_ARCHIVE, SYS_KIND_MOD_NAME, 0, 0, nullptr},
     RANGE(SYS_CVAR_WORKER_THREADS, "-1", -1, 16),

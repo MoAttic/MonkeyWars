@@ -9,11 +9,15 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/MATE_ARROW.H"
 #include "PORT/TRIAL_PARTNER.H"
+#include "motech/status.h"
 #include "qcommon/com_threads.h"
 #include "renderer/r_interp.h"
 #include "renderer/r_model.h"
 #include "renderer/r_plugin.h"
+#include "sys/sys_cvars.h"
+#include "sys/sys_engine.h"
 #include "test_check.h"
 
 #include <math.h>
@@ -143,6 +147,18 @@ static void check_hidden(void)
     draw(&other_view, 0, "another view does not draw the marker");
 }
 
+/** The colour the arrow is to have, as 0xRRGGBB. */
+static uint32_t arrow_rgb = MATE_ARROW_GREEN;
+
+/** Tells whether a corner has a colour. */
+static bool coloured(const R_Vertex *corner, uint32_t rgb)
+{
+    for (unsigned i = 0; i < 3; ++i)
+        if (fabsf(corner->color[i] - (float)(rgb >> (16u - 8u * i) & 0xFFu) / 255.0f) > 0.001f)
+            return false;
+    return true;
+}
+
 /** Seats two people and an opponent, the arrows of the three at places of their own, and tells whether a view draws the arrow of the other
  * person and nothing else. */
 static bool arrows(int mode, bool teams, int viewer, int fallen)
@@ -182,12 +198,19 @@ static bool arrows(int mode, bool teams, int viewer, int fallen)
     const R_Mesh *mesh = &packet.list.passes[0].mesh;
     Test_Check(mesh->index_count >= ARROW_CORNERS, "the arrow has its four sides");
     const float mate = 100.0f * (float)(viewer == 0 ? 2 : 1);
+    float least[3] = {INFINITY, INFINITY, INFINITY}, most[3] = {-INFINITY, -INFINITY, -INFINITY};
     for (size_t i = 0; i < mesh->index_count; ++i) {
         const R_Vertex *corner = &mesh->vertices[mesh->indices[i]];
         Test_Check(fabsf(corner->position[0] - mate) < 20.001f, "the arrow stands over the other player");
-        Test_Check(corner->color[0] == 0.0f && fabsf(corner->color[1] - 200.0f / 255.0f) < 0.001f && corner->color[2] == 0.0f,
-                   "and is green");
+        Test_Check(coloured(corner, arrow_rgb) && fabsf(corner->color[3] - 150.0f / 255.0f) < 0.001f, "in its colour");
+        for (int axis = 0; axis < 3; ++axis) {
+            least[axis] = fminf(least[axis], corner->position[axis]);
+            most[axis] = fmaxf(most[axis], corner->position[axis]);
+        }
     }
+    /* Whole units of the world, so the camera alone makes it larger or smaller, as it does the fighter. */
+    Test_Check(most[0] - least[0] == 40.0f && most[1] - least[1] == 40.0f && most[2] - least[2] == 40.0f && least[1] == 0.0f,
+               "as large as on the cartridge, on its tip");
     return true;
 }
 
@@ -206,6 +229,36 @@ static void check_arrow(void)
     Test_Check(!arrows(PARTNER_MODE_RUN, false, FOE, NOBODY), "an opponent of a run sees no arrow");
 }
 
+/** The resolver names the green of the cartridge, the team or the player of the view, and green where the last two name nothing. */
+static void check_colours(MoTechCvarRegistry *cvars)
+{
+    enum { NOBODY = -1 };
+    for (int team = 0; team < TEAM_LOOK_MOST; ++team) {
+        for (int viewer = 0; viewer < COM_SEAT_MAX; ++viewer) {
+            Test_Check(MateArrow_Rgb((MateArrowAsk){MATE_ARROW_CARTRIDGE, team, viewer}) == 0x00C800, "the cartridge is green for all");
+            Test_Check(MateArrow_Rgb((MateArrowAsk){MATE_ARROW_TEAM, team, viewer}) == Team_Look((uint32_t)team).rgb, "a team has its own");
+            Test_Check(MateArrow_Rgb((MateArrowAsk){MATE_ARROW_VIEW, team, viewer}) == Seat_Rgb((uint32_t)viewer), "and so has a view");
+        }
+    }
+    Test_Check(MateArrow_Rgb((MateArrowAsk){MATE_ARROW_TEAM, -1, 0}) == MATE_ARROW_GREEN &&
+                   MateArrow_Rgb((MateArrowAsk){MATE_ARROW_TEAM, 0xFF, 0}) == MATE_ARROW_GREEN &&
+                   MateArrow_Rgb((MateArrowAsk){MATE_ARROW_VIEW, 0, -1}) == MATE_ARROW_GREEN,
+               "no team and no view fall to green");
+
+    Test_Check(motech_cvar_set(cvars, "g_mateArrow", "1") == MOTECH_OK, "the option sets");
+    arrow_rgb = Team_Look(0).rgb;
+    Test_Check(arrows(PARTNER_MODE_TWO_PLAYER, true, 0, NOBODY), "a team match shows the colour of the team");
+    arrow_rgb = MATE_ARROW_GREEN;
+    Test_Check(arrows(PARTNER_MODE_RUN, false, 0, NOBODY), "a room without teams stays green");
+    Test_Check(motech_cvar_set(cvars, "g_mateArrow", "2") == MOTECH_OK, "the option sets");
+    for (int viewer = 0; viewer < 2; ++viewer) {
+        arrow_rgb = Seat_Rgb((uint32_t)viewer);
+        Test_Check(arrows(PARTNER_MODE_RUN, false, viewer, NOBODY), "each view has the colour of its player");
+    }
+    Test_Check(motech_cvar_set(cvars, "g_mateArrow", "0") == MOTECH_OK, "the option sets");
+    arrow_rgb = MATE_ARROW_GREEN;
+}
+
 /**
  * Runs the marker checks.
  *
@@ -222,12 +275,19 @@ int main(void)
     Test_Check(Com_ThreadsStart(&(Com_ThreadingSettings){.worker_threads = 0}), "the job pool starts");
     Test_Check(R_ViewSet(0, identity, identity) == MOTECH_OK, "a view is set");
 
+    MoTechEngine *engine = motech_engine_create(NULL);
+    Test_Check(engine && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "the option table registers");
+    Sys_EngineBind(engine);
+
     check_beam(NULL);
     check_beam(floor);
     check_dot();
     check_hidden();
     check_arrow();
+    check_colours(motech_engine_cvars(engine));
 
+    Sys_EngineBind(NULL);
+    motech_engine_destroy(engine);
     R_FramePacketFree(&packet);
     R_ModelShutdown();
     R_PluginShutdown();

@@ -792,20 +792,40 @@ static void halve(Pack_Image *picture)
     picture->height = (uint32_t)height;
 }
 
+/**
+ * Tells how much of a colour a texel has: the least share of its three channels, by the alpha of the texel.
+ * @param px the texel
+ * @param colour the colour. A channel it lacks counts for nothing
+ * @return 0 for none to 255 for all
+ */
+static uint8_t share_of(const uint8_t *px, const uint8_t colour[3])
+{
+    int least = 255;
+    for (size_t c = 0; c < 3; ++c) {
+        const int share = colour[c] > 0 ? px[c] * 255 / colour[c] : 255;
+        least = share < least ? share : least;
+    }
+    return (uint8_t)(least * px[3] / 255);
+}
+
 void UI_AssetsInk(Pack_Image *picture)
 {
     const size_t texels = (size_t)picture->width * picture->height;
-    int whitest = 1;
+    uint8_t brightest[3] = {0, 0, 0};
+    int light = 0;
+    for (size_t i = 0; i < texels; ++i) {
+        const uint8_t *px = picture->rgba + 4u * i;
+        const int sum = (px[0] + px[1] + px[2]) * px[3];
+        if (sum > light) {
+            light = sum;
+            memcpy(brightest, px, sizeof brightest);
+        }
+    }
     for (size_t i = 0; i < texels; ++i) {
         uint8_t *px = picture->rgba + 4u * i;
-        const int warm = px[0] < px[1] ? px[0] : px[1];
-        const int white = (warm < px[2] ? warm : px[2]) * px[3] / 255;
-        whitest = white > whitest ? white : whitest;
+        px[3] = light > 0 ? share_of(px, brightest) : 0;
         px[0] = px[1] = px[2] = 255;
-        px[3] = (uint8_t)white;
     }
-    for (size_t i = 0; i < texels; ++i)
-        picture->rgba[4u * i + 3u] = (uint8_t)(picture->rgba[4u * i + 3u] * 255 / whitest);
     while (picture->height > UI_ASSETS_INK_LINES && picture->width > 1)
         halve(picture);
 }

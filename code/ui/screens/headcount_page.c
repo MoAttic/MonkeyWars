@@ -21,7 +21,7 @@
 #include "ui/ui_text.h"
 
 /** The alpha of an arrow that leads on while the cursor is elsewhere, of one that leads nowhere, and of the scanlines on a slot. */
-enum { ALPHA_ARROW = 200, ALPHA_ARROW_IDLE = 70, ALPHA_LINES = 97 };
+enum { ALPHA_ARROW = 200, ALPHA_ARROW_IDLE = 70, ALPHA_LINES = 64 };
 /** The nodes of one slot, which are its ground, the light on it, its symbol and its scanlines, and those beside the slots: the
  * heading, the row in force with two arrows, two counts, and CONTINUE and GO BACK with their words. */
 enum { SLOT_NODES = 4, OTHER_NODES = 10 };
@@ -33,6 +33,10 @@ enum { PAGE_NODES = STEEL_SQUARE_NODES + SLOT_NODES * COM_SEAT_MAX + OTHER_NODES
 #define BOTS_Y 766.0f
 #define ARROW_LEFT_X 412.0f
 #define ARROW_RIGHT_X 1508.0f
+
+/** How many times larger the words are than those of a page of the archive, for the room of the wide square: the heading, and the
+ * counts and the buttons. */
+static constexpr float HEADING_LETTERS = 1.2f, LINE_LETTERS = 1.3f;
 
 /** The room of a full row of slots and the gap between two of them, in pixels of the reference window. */
 static constexpr float ROW_WIDE = 984.0f, SLOT_GAP = 15.0f;
@@ -58,11 +62,12 @@ typedef struct Kind {
     uint32_t ink, light, ground;
 } Kind;
 
-/** The picture of the figure has a frame around it, which the part leaves out. It is drawn through a grey, so it is dark. */
-static const Kind k_human = {UI_ART_PAK_CREATE, {4, 2, 22, 20}, 23.0f, 22.0f, 0x333333, 0xEB9D00, 0xAC7200};
+/** The picture of the figure has a frame around it. The part leaves it out, with a clear texel to spare on every side. The colours are
+ * those under the scanlines, which take a fourth of the light. */
+static const Kind k_human = {UI_ART_FIGURE, {5, 3, 20, 18}, 23.0f, 22.0f, 0x2C1A00, 0xFFAB00, 0xC88500};
 /** The same slots once the humans are accepted and the bots turn in their place. */
-static const Kind k_human_dim = {UI_ART_PAK_CREATE, {4, 2, 22, 20}, 23.0f, 22.0f, 0x222222, 0xA06B00, 0x754E00};
-static const Kind k_bot = {UI_ART_SKULL, {0, 0, 32, 32}, 32.0f, 32.0f, 0xE6EDF6, 0x5E656F, 0x42474E};
+static const Kind k_human_dim = {UI_ART_FIGURE, {5, 3, 20, 18}, 23.0f, 22.0f, 0x261600, 0xB07600, 0x8A5C00};
+static const Kind k_bot = {UI_ART_SKULL, {0, 0, 32, 32}, 32.0f, 32.0f, 0xF8FBFF, 0x666E7A, 0x505862};
 
 /** The page being built. It stays until the next build. */
 typedef struct Page {
@@ -93,24 +98,17 @@ static MwuiNode *add(MwuiNode node) {
 }
 
 /**
- * Gives the box of a line in the middle of the page.
- * @param y The middle down in pixels of the reference window.
- * @param half Half its width.
- * @return The box on the menu grid.
- */
-static MwuiCells line_box(float y, float half) {
-    return Steel_Px(STEEL_MIDDLE - half, y - STEEL_LINE, STEEL_MIDDLE + half, y + STEEL_LINE);
-}
-
-/**
- * Appends a line of words in the large font. A line with the id of a row lights up with it.
+ * Appends a line of words in the large font in the middle of the page. A line with the id of a row lights up with it.
  * @param id The row, 0 for none.
- * @param cells Its box, with the words in the middle.
+ * @param y The middle down in pixels of the reference window.
  * @param words The words.
+ * @param letters How many times larger they are than those of the archive.
  * @return The line.
  */
-static MwuiNode *add_words(int id, MwuiCells cells, const char *words) {
-    MwuiNode *node = add((MwuiNode){.kind = MWUI_LABEL, .id = id, .bare = 1, .align = MWUI_ALIGN_CENTRE, .cells = cells});
+static MwuiNode *add_words(int id, float y, const char *words, float letters) {
+    const float half = STEEL_LINE * letters;
+    MwuiNode *node = add((MwuiNode){.kind = MWUI_LABEL, .id = id, .bare = 1, .align = MWUI_ALIGN_CENTRE, .letters = letters,
+                                    .cells = Steel_Px(STEEL_MIDDLE - STEEL_WIDE_HALF, y - half, STEEL_MIDDLE + STEEL_WIDE_HALF, y + half)});
     char *held = s_page.words[s_page.count - 1];
     Com_Text(held, WORD_BYTES, "%c%s", MWUI_LITERAL_PREFIX, words);
     node->text_key = held;
@@ -120,11 +118,12 @@ static MwuiNode *add_words(int id, MwuiCells cells, const char *words) {
 /**
  * Appends a line of words in the small gold font of the headings.
  * @param id The row, 0 for none.
- * @param cells Its box.
+ * @param y The middle down in pixels of the reference window.
  * @param words The words.
+ * @param letters How many times larger they are than those of the archive.
  */
-static void add_small(int id, MwuiCells cells, const char *words) {
-    MwuiNode *node = add_words(id, cells, words);
+static void add_small(int id, float y, const char *words, float letters) {
+    MwuiNode *node = add_words(id, y, words, letters);
     node->thin = 1;
     node->bank = UI_FONT_STYLE_THIN_GOLD;
 }
@@ -139,7 +138,7 @@ static void add_small(int id, MwuiCells cells, const char *words) {
 static void add_count(int id, float y, int count, const char *kind) {
     char words[WORD_BYTES - 1];
     Com_Text(words, sizeof words, "%d %s%s", count, kind, count == 1 ? "" : "S");
-    (void)add_words(id, line_box(y, STEEL_WIDE_HALF), words);
+    (void)add_words(id, y, words, LINE_LETTERS);
 }
 
 /**
@@ -150,9 +149,10 @@ static void add_count(int id, float y, int count, const char *kind) {
  * @param step The rows its directions lead to.
  */
 static void add_button(int id, float y, const char *words, const MwuiStep *step) {
-    const MwuiCells cells = line_box(y, 170.0f);
-    (void)add((MwuiNode){.kind = MWUI_BUTTON, .id = id, .bare = 1, .cells = cells, .step = step});
-    add_small(id, cells, words);
+    const float half = 0.5f * (STEEL_GO_BACK - STEEL_CONTINUE);
+    (void)add((MwuiNode){.kind = MWUI_BUTTON, .id = id, .bare = 1, .step = step,
+                         .cells = Steel_Px(STEEL_MIDDLE - 170.0f, y - half, STEEL_MIDDLE + 170.0f, y + half)});
+    add_small(id, y, words, LINE_LETTERS);
 }
 
 /**
@@ -236,7 +236,7 @@ static void add_arrow(int id, const RowLook *look, int delta, bool turns) {
  * @param step The rows its directions lead to.
  */
 static void add_turned(const HeadcountChoice *choice, int id, const RowLook *look, const MwuiStep *step) {
-    MwuiCells cells = line_box(0.0f, STEEL_WIDE_HALF);
+    MwuiCells cells = Steel_Px(STEEL_MIDDLE - STEEL_WIDE_HALF, 0.0f, STEEL_MIDDLE + STEEL_WIDE_HALF, 0.0f);
     cells.y = (float)look->top[0];
     cells.h = (float)look->high;
     (void)add((MwuiNode){.kind = MWUI_CHOICE, .id = id, .bare = 1, .say = MWUI_SAY_PRESS, .step = step, .cells = cells});
@@ -273,7 +273,7 @@ static const MwuiNode *build(void *state, int *focus_id) {
     }
     s_step = choice->step;
     s_page.count = SteelSquare_Build(STEEL_SQUARE_WIDE, s_page.node);
-    add_small(0, line_box(HEADING_Y, STEEL_WIDE_HALF), "WARRIORS");
+    add_small(0, HEADING_Y, "WARRIORS", HEADING_LETTERS);
     add_turned(choice, row, bots ? k_bots_looks : k_humans_looks, &steps[0]);
     add_row(look_for(k_humans_looks, count.humans), bots ? &k_human_dim : &k_human, count.humans);
     add_count(row, HUMANS_Y, count.humans, "HUMAN");

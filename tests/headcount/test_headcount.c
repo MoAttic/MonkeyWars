@@ -271,7 +271,7 @@ static int check_slots(void) {
 static void check_every_picture(const HeadcountLimits *limits) {
     for (int humans = limits->min_humans; humans <= limits->max_humans; humans++) {
         Test_Check(open_on(limits, (Headcount){humans, 0}, HEADCOUNT_STEP_HUMANS) == HEADCOUNT_ID_HUMANS, "an open starts on the humans");
-        Test_Check(check_slots() == humans && pictures(UI_ART_PAK_CREATE) == humans && pictures(UI_ART_SKULL) == 0,
+        Test_Check(check_slots() == humans && pictures(UI_ART_FIGURE) == humans && pictures(UI_ART_SKULL) == 0,
                    "only the humans are drawn, and no free place");
         Test_Check(count_of(humans, "HUMAN") && !count_of(0, "BOT") && !row_of(HEADCOUNT_ID_BOTS), "and nothing speaks of bots yet");
         Test_Check(lit(UI_ART_ARROW_LEFT, HEADCOUNT_ID_HUMANS) == (humans > limits->min_humans) &&
@@ -285,7 +285,7 @@ static void check_every_picture(const HeadcountLimits *limits) {
             }
             Test_Check(open_on(limits, count, HEADCOUNT_STEP_BOTS) == HEADCOUNT_ID_BOTS && !row_of(HEADCOUNT_ID_HUMANS),
                        "the bots take the cursor from the humans");
-            Test_Check(check_slots() == humans + bots && pictures(UI_ART_PAK_CREATE) == humans && pictures(UI_ART_SKULL) == bots,
+            Test_Check(check_slots() == humans + bots && pictures(UI_ART_FIGURE) == humans && pictures(UI_ART_SKULL) == bots,
                        "each warrior has the symbol of its kind");
             const MwuiBox *upper = count_of(humans, "HUMAN"), *under = count_of(bots, "BOT");
             Test_Check(upper && under && centred(upper->rect) && centred(under->rect) && under->rect.y0 > upper->rect.y0 &&
@@ -303,17 +303,17 @@ static void check_every_picture(const HeadcountLimits *limits) {
 static void check_steps(void) {
     const HeadcountLimits limits = Headcount_MatchLimits(4);
     (void)open_on(&limits, (Headcount){2, 0}, HEADCOUNT_STEP_HUMANS);
-    const MwuiRect human = picture(UI_ART_PAK_CREATE, 0)->rect, words = line_of("2 HUMANS")->rect, on = line_of("CONTINUE")->rect,
+    const MwuiRect human = picture(UI_ART_FIGURE, 0)->rect, words = line_of("2 HUMANS")->rect, on = line_of("CONTINUE")->rect,
                    back = line_of("GO BACK")->rect, head = line_of("WARRIORS")->rect;
-    const uint32_t bright = picture(UI_ART_PAK_CREATE, 0)->node->rgb;
+    const uint32_t bright = picture(UI_ART_FIGURE, 0)->node->rgb;
     Test_Check(centred(on) && centred(back) && centred(head) && head.y1 <= human.y0 + 8.0f, "every line stands in the middle");
     (void)open_on(&limits, (Headcount){2, 1}, HEADCOUNT_STEP_BOTS);
     const MwuiRect bots = line_of("1 BOT")->rect;
-    Test_Check(same(human, picture(UI_ART_PAK_CREATE, 0)->rect) && same(words, line_of("2 HUMANS")->rect) &&
+    Test_Check(same(human, picture(UI_ART_FIGURE, 0)->rect) && same(words, line_of("2 HUMANS")->rect) &&
                    same(on, line_of("CONTINUE")->rect) && same(back, line_of("GO BACK")->rect),
                "nothing that stands moves when the bots appear");
-    Test_Check(picture(UI_ART_PAK_CREATE, 0)->node->rgb < bright, "the humans turn dimmer");
-    Test_Check(back.y0 > on.y0 && on.y0 - bots.y0 > 1.4f * (back.y0 - on.y0) && back.y1 < 985.0f,
+    Test_Check(picture(UI_ART_FIGURE, 0)->node->rgb < bright, "the humans turn dimmer");
+    Test_Check(back.y0 > on.y0 && on.y0 - bots.y0 > 1.4f * (back.y0 - on.y0) && back.y1 < 995.0f,
                "CONTINUE stands over GO BACK, the two together and apart from the counts");
 
     const struct {

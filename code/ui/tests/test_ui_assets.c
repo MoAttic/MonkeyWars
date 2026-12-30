@@ -150,7 +150,9 @@ static void check_edge_fill(void)
  */
 static void check_ink(void)
 {
-    static const size_t side = 64, last = 4 * (31 * 32 + 15); /* the texel left of the middle in the last line of the ink */
+    static const size_t side = 64;
+    /* The first texel of the glow in the ink, and the last of the white in its last line. */
+    static const size_t glow = (size_t)4 * 16, last = (size_t)4 * (size_t)1007;
     static uint8_t px[64 * 64 * 4];
     for (size_t i = 0; i < side * side; ++i)
         memcpy(px + 4 * i, i % side < side / 2 ? (const uint8_t[4]){231, 231, 231, 255} : (const uint8_t[4]){99, 148, 41, 170}, 4);
@@ -162,11 +164,17 @@ static void check_ink(void)
     Test_Check(memcmp(px + 4, (const uint8_t[4]){255, 255, 255, 255}, 4) == 0 &&
                    memcmp(px + last, (const uint8_t[4]){255, 255, 255, 255}, 4) == 0,
                "the white is solid to the last line");
-    Test_Check(px[4 * 16 + 3] < 32 && px[4 * 16] == 255, "the glow is all but gone");
+    Test_Check(px[glow + 3] < 32 && px[glow] == 255, "the glow is all but gone");
+    /* The amber figure of the archive: its edge is opaque and only darker. */
+    uint8_t amber[] = {239, 156, 0, 255, 115, 74, 0, 255, 24, 16, 0, 255, 0, 255, 0, 0};
+    Pack_Image figure = {4, 1, amber};
+    UI_AssetsInk(&figure);
+    Test_Check(amber[3] == 255 && amber[7] > 115 && amber[7] < 125 && amber[11] < 30 && amber[15] == 0 && amber[4] == 255,
+               "a darker edge is a softer one");
     uint8_t dark[4] = {0, 0, 0, 255};
     Pack_Image one = {1, 1, dark};
     UI_AssetsInk(&one);
-    Test_Check(one.width == 1 && one.height == 1 && dark[3] == 0, "a picture with no white has no ink");
+    Test_Check(one.width == 1 && one.height == 1 && dark[3] == 0, "a black picture has no ink");
 }
 
 /* A cast whose first is fixture:scout, with a portrait that is a picture of the port's own. The last one names a portrait that

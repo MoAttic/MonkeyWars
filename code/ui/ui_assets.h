@@ -129,8 +129,9 @@ int UI_AssetsRemoveImage(UI_Assets *assets, const char *key);
 void UI_AssetsEdgeFill(uint8_t *rgba, uint32_t width, uint32_t height);
 
 /**
- * Turns a picture into its ink: white all over, as solid as the picture was white there. A glow of any one hue goes nearly clear,
- * because one of its channels is dark. A picture taller than UI_ASSETS_INK_LINES is halved until it is not.
+ * Turns a picture into its ink: white all over, as solid as the picture had its brightest colour there. The soft edge of a shape
+ * that darkens stays soft, and a glow of another hue goes nearly clear, because it lacks a part of that colour. A picture taller than
+ * UI_ASSETS_INK_LINES is halved until it is not.
  * @param picture The picture, changed in place.
  */
 void UI_AssetsInk(struct Pack_Image *picture);
@@ -142,8 +143,8 @@ void UI_AssetsInk(struct Pack_Image *picture);
  *           the scene draws it from the pack's sheet and the assets never hold it. An
  *           "icon/<number>" key is the portrait of a pack character. At most UI_ASSETS_PORTRAITS of them stay loaded, and
  *           none that this tree names is dropped. A portrait that does not decode hides its character with the reason and
- *           leaves a clear picture. An "ink/<path>" key is the white of textures/<path>.png with nothing around it, no
- *           taller than UI_ASSETS_INK_LINES, for a node to draw through a colour of its own.
+ *           leaves a clear picture. An "ink/<path>" key is the shape in textures/<path>.png that UI_AssetsInk leaves, for a
+ *           node to draw through a colour of its own.
  * @invariant A missing image is MOTECH_ERR_NOT_FOUND and nothing is substituted. The VFS may be nullptr only when every
  *            key is held already.
  */

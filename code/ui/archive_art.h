@@ -59,7 +59,9 @@
 #define UI_ART_PAK_LOAD "0063"
 #define UI_ART_ARROWS_UPRIGHT "0184"
 
-/* The skull of the sprite sheets, as an ink: its white alone, without the green glow around it (ui_assets.h). */
+/* The leaping figure of UI_ART_PAK_CREATE with its frame, and the skull of the sprite sheets without its green glow, as inks a page
+ * draws in a colour of its own (UI_AssetsInk). */
+#define UI_ART_FIGURE "ink/ui/" UI_ART_PAK_CREATE
 #define UI_ART_SKULL "ink/sprites/0022/f01"
 
 /* The two halves of a chain link, its upright and its cross bar. */

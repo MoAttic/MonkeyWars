@@ -160,7 +160,8 @@ bool Headcount_Act(HeadcountChoice *choice, const MwuiAction *action) {
         return false;
     }
     if (Headcount_Turns(choice, action->delta)) {
-        *(bots ? &choice->count.bots : &choice->count.humans) += action->delta < 0 ? -1 : 1;
+        int *turned = bots ? &choice->count.bots : &choice->count.humans;
+        *turned += action->delta < 0 ? -1 : 1;
     }
     return true;
 }

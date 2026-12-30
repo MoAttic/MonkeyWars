@@ -215,10 +215,17 @@ static void add_arrow(int id, const RowLook *look, int delta, bool turns) {
     const float middle = delta < 0 ? ARROW_LEFT_X : ARROW_RIGHT_X;
     const float y = STEEL_GRID_PX * ((float)look->top[0] + 0.5f * (float)look->high);
     const float half_w = 0.75f * STEEL_TEXEL * (float)STEEL_ARROW_DEEP, half_h = 0.75f * STEEL_TEXEL * (float)STEEL_ARROW_LONG;
-    (void)add((MwuiNode){.kind = MWUI_IMAGE, .id = turns ? id : 0, .turns_back = delta < 0 ? id : 0,
-                         .text_key = delta < 0 ? UI_ART_ARROW_LEFT : UI_ART_ARROW_RIGHT, .fit = MWUI_FIT_STRETCH,
-                         .alpha = turns ? ALPHA_ARROW : ALPHA_ARROW_IDLE,
-                         .cells = Steel_Px(middle - half_w, y - half_h, middle + half_w, y + half_h)});
+    MwuiNode *arrow = add((MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_ARROW_RIGHT, .fit = MWUI_FIT_STRETCH,
+                                     .alpha = ALPHA_ARROW_IDLE,
+                                     .cells = Steel_Px(middle - half_w, y - half_h, middle + half_w, y + half_h)});
+    if (delta < 0) {
+        arrow->text_key = UI_ART_ARROW_LEFT;
+        arrow->turns_back = id;
+    }
+    if (turns) {
+        arrow->id = id;
+        arrow->alpha = ALPHA_ARROW;
+    }
 }
 
 /**
@@ -260,8 +267,10 @@ static const MwuiNode *build(void *state, int *focus_id) {
     steps[0] = (MwuiStep){.down = HEADCOUNT_ID_CONTINUE};
     steps[1] = (MwuiStep){.up = row, .down = HEADCOUNT_ID_BACK};
     steps[2] = (MwuiStep){.up = HEADCOUNT_ID_CONTINUE};
-    const bool stands = choice->step == s_step && (*focus_id == HEADCOUNT_ID_BACK || *focus_id == HEADCOUNT_ID_CONTINUE);
-    *focus_id = stands ? *focus_id : row;
+    const bool on_button = *focus_id == HEADCOUNT_ID_BACK || *focus_id == HEADCOUNT_ID_CONTINUE;
+    if (!on_button || choice->step != s_step) {
+        *focus_id = row;
+    }
     s_step = choice->step;
     s_page.count = SteelSquare_Build(STEEL_SQUARE_WIDE, s_page.node);
     add_small(0, line_box(STEEL_HEAD, STEEL_WIDE_HALF), "WARRIORS");

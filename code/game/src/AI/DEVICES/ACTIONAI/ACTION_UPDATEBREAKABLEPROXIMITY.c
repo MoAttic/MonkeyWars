@@ -190,7 +190,7 @@ extern void Gobjinst_DrawActorModelWithViewEffects(LevelActor *, void *, Lookup 
 /** Run the object's optional update hook, then copy one of two byte pairs into the record header. */
 
 void Actionai_CopyTrackBytes(LevelActor *owner, Dest *event) {
-    char *base = (char *)&(((struct NavigationTrack *)(owner->definition)))->segment;
+    const s8 *base = (const s8 *)&(((struct NavigationTrack *)(owner->definition)))->segment;
     StateEntry *hook = ((StateEntry *)(event->entry));
 
     if (hook != 0 && hook->update != 0) {

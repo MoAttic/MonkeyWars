@@ -80,7 +80,7 @@ static uint64_t spline_scenario(int input, int hz, int poison) {
     Digest_Start(&digest);
     start_heap(poison);
     const s32 idle = free_bytes();
-    const s32 bytes = (s32)(sizeof(Spline) + (size_t)last * sizeof(SplineNode));
+    const s32 bytes = (s32)(sizeof(Spline) + (size_t)path.count * sizeof(SplineNode));
     Spline *spline = Cache_AllocateMemory(bytes);
     Test_Check(spline != NULL, "the spline has storage");
     memset(spline, poison, (size_t)bytes);

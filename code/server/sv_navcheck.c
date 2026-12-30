@@ -16,6 +16,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/WORLD.H"
+#include "PORT/GAME_FAIL.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "assets/pack_additive.h"
 #include "client/cl_runner_match.h"
@@ -383,6 +384,19 @@ static MoTechVec3 middle_of(const MoTechNavPoly *poly) {
 }
 
 /**
+ * Finds a polygon that the mesh has.
+ *
+ * @param p Its number, below the count of the mesh or a neighbour of one.
+ * @return The polygon. A mesh that names one it does not have ends the check.
+ */
+static const MoTechNavPoly *poly_of(int p) {
+    const MoTechNavPoly *poly = motech_nav_poly(check.nav, p);
+    if (!poly)
+        G_Fatal("navcheck: the mesh has no polygon %d", p);
+    return poly;
+}
+
+/**
  * The area of a polygon seen from above.
  *
  * @param poly The polygon.
@@ -404,7 +418,7 @@ static float area_of(const MoTechNavPoly *poly) {
  * @return True when its number changed.
  */
 static bool lower_part(int p) {
-    const MoTechNavPoly *poly = motech_nav_poly(check.nav, p);
+    const MoTechNavPoly *poly = poly_of(p);
     const int before = check.part[p];
     for (int e = 0; e < poly->vert_count; ++e) {
         const int next = poly->neighbours[e];
@@ -445,9 +459,9 @@ static bool find_parts(void) {
  * @return 1 when the edge was tried.
  */
 static unsigned try_edge(int p, int edge) {
-    const MoTechNavPoly *poly = motech_nav_poly(check.nav, p);
+    const MoTechNavPoly *poly = poly_of(p);
     const int n = poly->neighbours[edge];
-    const MoTechNavPoly *next = motech_nav_poly(check.nav, n);
+    const MoTechNavPoly *next = poly_of(n);
     if (n < p || next->area != poly->area)
         return 0;
     const bool wet = poly->area == MOTECH_NAV_SWIM;
@@ -472,7 +486,7 @@ static unsigned try_edge(int p, int edge) {
  */
 static unsigned try_corner(int p, int corner) {
     static constexpr float INSIDE = 0.95F; /* of the way to the corner */
-    const MoTechNavPoly *poly = motech_nav_poly(check.nav, p);
+    const MoTechNavPoly *poly = poly_of(p);
     if (poly->area != MOTECH_NAV_WALK)
         return 0;
     const MoTechVec3 middle = middle_of(poly);
@@ -512,7 +526,7 @@ static unsigned try_mesh(float *lost) {
     if (used && size) {
         mark_used(used);
         for (int p = 0; p < check.polys; ++p) {
-            const MoTechNavPoly *poly = motech_nav_poly(check.nav, p);
+            const MoTechNavPoly *poly = poly_of(p);
             size[check.part[p]] += area_of(poly);
             for (int e = 0; used[check.part[p]] && e < poly->vert_count; ++e)
                 tried += (poly->neighbours[e] >= 0 ? try_edge(p, e) : 0) + try_corner(p, e);
@@ -520,7 +534,7 @@ static unsigned try_mesh(float *lost) {
         for (int p = 0; p < check.polys; ++p) {
             if (check.part[p] != p || used[p])
                 continue;
-            const MoTechVec3 at = middle_of(motech_nav_poly(check.nav, p));
+            const MoTechVec3 at = middle_of(poly_of(p));
             *lost += size[p];
             say("island: %s: %.1f m2 around %.2f %.2f %.2f, polygon %d",
                 Pack_ArenaName((int)check.levels[check.at]), (double)size[p], (double)at.x,

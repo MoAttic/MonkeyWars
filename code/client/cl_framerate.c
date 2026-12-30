@@ -178,10 +178,11 @@ static void settings_command(MoTechConsole *console, void *context, int argc, co
     const char *effective = "unknown";
     if (settings->effective_known)
         effective = settings->effective ? "1" : "0";
+    const char *unlock_text = var ? var->string : "unsupported";
     const char *cap_text = cap ? cap->string : "unsupported";
     const char *vsync_text = vsync ? vsync->string : "unsupported";
     (void)snprintf(line, sizeof(line), "fps: requested unlock=%s effective unlock=%s cap=%.16s vsync=%.16s",
-                   var->string, effective, cap_text, vsync_text);
+                   unlock_text, effective, cap_text, vsync_text);
     motech_console_print(console, line);
 }
 

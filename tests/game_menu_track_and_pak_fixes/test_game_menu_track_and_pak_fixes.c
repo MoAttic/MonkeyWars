@@ -183,7 +183,7 @@ void Graphu64_SubtractVectors(CVector3 *out, CVector3 *a, CVector3 *b) {
 static void test_splines(void) {
     CVector3 points[4] = {{1, 2, 3}, {4, 5, 6}, {4, 5, 6}, {7, 8, 9}};
     f32 weights[4] = {0.0f, 1.0f, 1.0f, 2.0f};
-    Spline *spline = calloc(1, sizeof *spline + 3 * sizeof(SplineNode));
+    Spline *spline = calloc(1, sizeof *spline + 4 * sizeof(SplineNode));
 
     for (s32 count = 0; count <= 4; count++) {
         s_blocks = 0;

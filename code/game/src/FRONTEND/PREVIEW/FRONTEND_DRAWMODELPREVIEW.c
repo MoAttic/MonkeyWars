@@ -14,6 +14,7 @@ extern void Cache_UnlockResource(void *, void *);
 #include "COMMON/WORLD.H"
 #include "COMMON/SCENERECAT10C0.H"
 #include "COMMON/ACTOR_DEFINITION.H"
+#include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 extern void Gobjinst_LoadModel(void *, void *, s32, s32);
 extern s32 Scene_FindModelIdIndex(void *world, s32 id);
@@ -86,10 +87,36 @@ static void keep_transform(struct LevelActor *actor, struct Dest *behavior) {
     (void)behavior;
 }
 
+/** Names the fighter of a preview as a match does, with its character and the skin it wears and no role. */
+static Shared_PlayerSettingsRecord fighter_of(const LevelActor *actor) {
+    return (Shared_PlayerSettingsRecord){.character = (u8)((const ActorDefinitionHeader *)actor->definition)->character,
+                                         .variant = (u8)actor->renderPass};
+}
+
+bool Preview_PartShows(const LevelActor *actor, uint32_t mode) {
+    const Shared_PlayerSettingsRecord fighter = fighter_of(actor);
+    return Geometry_FallenPartShows(&fighter, mode);
+}
+
+/**
+ * Draws the parts of a fighter that Preview_PartShows names, and none of the flag, the shield and the glow its model holds too.
+ * @param actor The actor of the preview, posed.
+ * @param behavior Its behavior.
+ * @param settings The model it is drawn with.
+ */
+static void draw_body(struct LevelActor *actor, struct Dest *behavior, struct ActorRenderSettings *settings) {
+    (void)behavior;
+    const Shared_PlayerSettingsRecord fighter = fighter_of(actor);
+    if (settings->drawModel != 0) {
+        Geometry_DrawFallenParts((void **)settings->view, &fighter, actor->animationMatrices, &actor->lighting[g_lightingBufferIndex],
+                                 actor->renderPass);
+    }
+}
+
 /**
  * Poses a preview and draws it.
  * @param self The preview.
- * @param drawer The drawer that takes the place of its own, or nullptr to draw it into the view of its bay.
+ * @param drawer The drawer that takes the points of the body, or nullptr to draw it into the view of its bay.
  */
 static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
     CVector3 local10;
@@ -137,9 +164,7 @@ static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
         ActorStateCallback *const build = draw->behavior.callback11C;
         draw->behavior.callback11C = keep_transform;
         ActorDrawCallback *const own = draw->behavior.draw;
-        if (drawer != NULL) {
-            draw->behavior.draw = drawer;
-        }
+        draw->behavior.draw = drawer != NULL ? drawer : draw_body;
         Geometry_PreviewOwner(self);
         Geometry_BeginModelBatch();
         Gobjinst_DrawVisibleCachedActor(draw, view);

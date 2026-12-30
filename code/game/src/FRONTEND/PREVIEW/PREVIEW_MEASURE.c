@@ -1,7 +1,8 @@
 /**
- * @module Measures the bust of a fighter for its bay: the points of its model as they are posed, seen by the camera of the menu.
+ * @module Measures the bust of a fighter for its bay: the points of the parts it shows as they are posed, seen by the camera of the menu.
  */
 #include <stdlib.h>
+#include <string.h>
 
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
@@ -47,6 +48,35 @@ static void see(const float camera[16], const float bone[16], const float at[3],
 }
 
 /**
+ * Lists the corners of the triangles a bay shows of a model.
+ * @param actor The actor of the bust.
+ * @param model Its model.
+ * @param count Receives how many there are.
+ * @return The corners, which stay until the next call.
+ */
+static const uint16_t *shown_corners(const struct LevelActor *actor, const Pack_Model *model, uint32_t *count) {
+    static uint16_t *corners;
+    static uint32_t capacity;
+    if (model->index_count > capacity) {
+        uint16_t *grown = realloc(corners, model->index_count * sizeof *grown);
+        if (grown == NULL) {
+            G_Fatal("Preview_Measure: no memory for %u corners", (unsigned)model->index_count);
+        }
+        corners = grown;
+        capacity = model->index_count;
+    }
+    *count = 0;
+    for (uint32_t i = 0; i < model->part_count; i++) {
+        const Pack_ModelPart *part = &model->parts[i];
+        if (Preview_PartShows(actor, part->mode)) {
+            memcpy(corners + *count, model->indices + part->first_index, part->index_count * sizeof *corners);
+            *count += part->index_count;
+        }
+    }
+    return corners;
+}
+
+/**
  * Takes the place of the drawer of a bust: it measures the points and draws nothing.
  * @param actor The actor of the bust, posed.
  * @param behavior Its behavior.
@@ -80,8 +110,8 @@ static void measure(struct LevelActor *actor, struct Dest *behavior, struct Acto
         see(g_gameSession.players->rendering.viewProjection, bone, model->vertices[i].position, &points[i]);
         points[i].bone = carries;
     }
-    const PreviewMesh bust = {.points = points, .count = model->vertex_count, .indices = model->indices,
-                              .index_count = model->index_count};
+    PreviewMesh bust = {.points = points, .count = model->vertex_count};
+    bust.indices = shown_corners(actor, model, &bust.index_count);
     s_measure.measured = PreviewShape_Measure(&bust, s_measure.axis, s_measure.panel, &s_measure.shape) == MOTECH_OK;
 }
 

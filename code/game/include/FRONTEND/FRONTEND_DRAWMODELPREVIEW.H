@@ -51,6 +51,14 @@ extern void Preview_DrawThrough(ModelPreview *self, ActorDrawCallback *drawer);
  */
 extern bool Preview_Measure(ModelPreview *self, const struct PreviewBay *bay);
 /**
+ * Tells whether a bay shows a part of a fighter. The model of the match also holds a flag, a shield and a glow, which a match shows at
+ * times, and for one fighter a body for each skin.
+ * @param actor The actor of the preview.
+ * @param mode The mode word of the part.
+ * @return True for a part of the body in the skin it wears.
+ */
+extern bool Preview_PartShows(const LevelActor *actor, uint32_t mode);
+/**
  * Dresses a fighter in one of the skins of its model. The skin of the match is the same number.
  * @param preview The preview, whose model is loaded. A new model wears the first skin.
  * @param skin The skin from 0.

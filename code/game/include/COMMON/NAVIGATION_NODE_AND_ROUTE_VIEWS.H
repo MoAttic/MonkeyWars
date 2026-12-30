@@ -52,7 +52,7 @@ typedef struct NavigationStridedTableView NavigationStridedTableView;
 struct NavigationStridedTableView;
 struct NavigationStridedTableView {
     s32 stride;
-    char data[4];
+    char data[]; /* one record for each pair of nodes, stride bytes apart */
 };
 
 extern float g_portalResetSearchValue;

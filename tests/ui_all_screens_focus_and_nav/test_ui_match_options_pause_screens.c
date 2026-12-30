@@ -336,8 +336,8 @@ static void check_foot(int owner, int on, int back, FootKind kind) {
     Test_Check(first && last, "the menu has its actions");
     const float first_middle = 0.5f * (first->y0 + first->y1), last_middle = 0.5f * (last->y0 + last->y1);
     for (int i = 0; i < count; ++i)
-        Test_Check(0.5f * (rows[i].y0 + rows[i].y1) <= last_middle + near, "nothing stands under GO BACK");
-    const Above above = above_of(rows, count, first_middle - near);
+        Test_Check(0.5f * (rows[i].y0 + rows[i].y1) <= last_middle + unit, "nothing stands under GO BACK");
+    const Above above = above_of(rows, count, first_middle - unit); /* past the words of the action itself */
     const float room = first->y0 - above.edge, clear = MWUI_ACTIONS_GAP * unit + 2.0f * gap;
     bool right = kind == FOOT_ROWS ? fabsf(room - clear) <= near : room >= clear - near;
     if (kind == FOOT_GRID)

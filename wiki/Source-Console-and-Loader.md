@@ -68,7 +68,7 @@ game registers its own commands and settings on them.
 
 ## Loader
 
-- `Pack_Mount` (`code/assets/pack_plugin.h`) builds the MoTech virtual file
+- `Pack_MountGame` (`code/assets/pack_plugin.h`) builds the MoTech virtual file
   system. Highest priority wins:
   1. loose files in the active mod folder under `mods/`
   2. `.pk3` archives in that folder, later names override earlier ones

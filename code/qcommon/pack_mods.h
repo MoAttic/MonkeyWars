@@ -2,7 +2,7 @@
 /**
  * @module The mod list: which mods lie below <user>/mods and which one the next start mounts.
  *
- * Mounting is not done here. Pack_Mount (code/assets/pack_plugin.h) puts base and the active mod into the
+ * Mounting is not done here. Pack_MountGame (code/assets/pack_plugin.h) puts base and the active mod into the
  * MoTech virtual file system, where a mod file overrides the base file of the same pack path. This module only
  * lists the mod folders and keeps the choice the player makes in the options.
  */

@@ -10,6 +10,7 @@
 
 #include "assets/pack_pk3.h"
 #include "assets/pack_plugin.h"
+#include "qcommon/com_game.h"
 #include "motech/pack.h"
 #include "qcommon/pack_mods.h"
 
@@ -181,8 +182,8 @@ static void scenario(Transcript *t, const char *root) {
     MoTechVfs *vfs = motech_vfs_create();
     if (!vfs)
         exit(2);
-    note(t, "mount", "missing", Pack_Mount(vfs, root, "absent"));
-    note(t, "mount", "vanilla", Pack_Mount(vfs, root, nullptr));
+    note(t, "mount", "missing", Pack_MountGame(vfs, root, COM_GAME_RAGEWARS, "absent"));
+    note(t, "mount", "vanilla", Pack_MountGame(vfs, root, COM_GAME_RAGEWARS, nullptr));
     note_vfs(t, vfs, "vanilla");
     static const char *const mods[] = {"alpha", "beta", "gamma", "Bad", "absent", ""};
     for (size_t i = 0; i < sizeof mods / sizeof mods[0]; ++i) {

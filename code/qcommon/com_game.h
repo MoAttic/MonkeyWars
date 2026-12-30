@@ -16,6 +16,13 @@ extern "C" {
 /** The id of Turok: Rage Wars, which is also its folder below <user>/games and <user>/overrides. */
 #define COM_GAME_RAGEWARS "ragewars"
 
+/** What the name of a cartridge level starts with. The name of an arena starts with the id of its pack. */
+#define COM_GAME_LEVEL_PREFIX COM_GAME_RAGEWARS ":"
+
+/** The name of a cartridge level and the folder of its light. PRIu32 for the number of the level stands behind each. */
+#define COM_GAME_LEVEL_NAME COM_GAME_LEVEL_PREFIX "%04"
+#define COM_GAME_LEVEL_LIGHT "levels/" COM_GAME_RAGEWARS "-light/%04"
+
 /** Where the progress of a game is kept. */
 typedef enum Com_GameStore {
     COM_GAME_STORE_NATIVE,        /* the save files of MonkeyWars */

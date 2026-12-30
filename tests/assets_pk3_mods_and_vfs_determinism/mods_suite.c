@@ -5,6 +5,7 @@
 
 #include "../test_text.h"
 #include "assets/pack_plugin.h"
+#include "qcommon/com_game.h"
 #include "motech/pack.h"
 #include "qcommon/pack_mods.h"
 
@@ -155,7 +156,7 @@ static void precedence(const char *root) {
     MoTechVfs *vfs = motech_vfs_create();
     if (!vfs)
         exit(2);
-    CHECK(Pack_Mount(vfs, root, "top") == MOTECH_OK);
+    CHECK(Pack_MountGame(vfs, root, COM_GAME_RAGEWARS, "top") == MOTECH_OK);
     expect_top(vfs);
     /* The mod's archives are layers, not files of its loose folder. */
     Listing listing = {""};

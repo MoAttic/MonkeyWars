@@ -11,6 +11,7 @@
 
 #include "assets/pack_additive.h"
 #include "assets/pack_json.h"
+#include "qcommon/com_game.h"
 #include "qcommon/com_sha256.h"
 
 enum {
@@ -560,9 +561,9 @@ static int read_document(const Load *load, const Com_Json *doc, const Files *fil
 static int name_files(const Load *load, uint32_t level, Files *files) {
     bool fits;
     if (level < PACK_LEVEL_FIRST) {
-        fits = snprintf(files->path, PATH_BYTES, "levels/ragewars-light/%04" PRIu32 "/baked-light.json", level) < PATH_BYTES &&
+        fits = snprintf(files->path, PATH_BYTES, COM_GAME_LEVEL_LIGHT PRIu32 "/baked-light.json", level) < PATH_BYTES &&
                snprintf(files->source, PATH_BYTES, "levels/%04" PRIu32 "/scene_index.bin", level) < PATH_BYTES &&
-               snprintf(files->level, PATH_BYTES, "ragewars:%04" PRIu32, level) < PATH_BYTES;
+               snprintf(files->level, PATH_BYTES, COM_GAME_LEVEL_NAME PRIu32, level) < PATH_BYTES;
     } else {
         const Pack_Arena *arena = Pack_ArenaByLevel(level);
         if (!arena)

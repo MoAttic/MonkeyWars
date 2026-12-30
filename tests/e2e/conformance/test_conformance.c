@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "assets/pack_plugin.h"
+#include "qcommon/com_game.h"
 #include "audio/s_plugin.h"
 #include "game/g_public.h"
 #include "input/in_plugin.h"
@@ -487,9 +488,9 @@ int main(int argc, char **argv)
         motech_vfs_destroy(vfs);
         return 1;
     }
-    status = Pack_Mount(vfs, work, nullptr);
+    status = Pack_MountGame(vfs, work, COM_GAME_RAGEWARS, nullptr);
     if (status != MOTECH_OK) {
-        (void)fprintf(stderr, "conformance: Pack_Mount failed with status %d\n", status);
+        (void)fprintf(stderr, "conformance: Pack_MountGame failed with status %d\n", status);
         motech_vfs_destroy(vfs);
         return 1;
     }

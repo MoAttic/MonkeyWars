@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * Pack_Mount over a generated user tree: base and a mod mount through motech_vfs_mount, a mod PNG overrides the
+ * Pack_MountGame over a generated user tree: base and a mod mount through motech_vfs_mount, a mod PNG overrides the
  * base PNG, the validator accepts the canonical files and names a damaged one, the mod list reads
  * <user>/mods, and the ROM zip reader refuses what is not a zip.
  */
@@ -11,6 +11,7 @@
 #include "../test_check.h"
 #include "assets/pack_additive.h"
 #include "assets/pack_plugin.h"
+#include "qcommon/com_game.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "packaging/native/inst_zip.h"
@@ -83,9 +84,9 @@ static void mounts(const char *user)
 
     MoTechVfs *vfs = motech_vfs_create();
     Test_Check(vfs != NULL, "vfs");
-    Test_Check(Pack_Mount(vfs, user, "nomod") == MOTECH_ERR_NOT_FOUND, "a missing mod fails the mount");
+    Test_Check(Pack_MountGame(vfs, user, COM_GAME_RAGEWARS, "nomod") == MOTECH_ERR_NOT_FOUND, "a missing mod fails the mount");
     Test_Check(motech_vfs_layer_count(vfs) == 0, "a failed mount leaves no layer");
-    Test_Check(Pack_Mount(vfs, user, "over") == MOTECH_OK && motech_vfs_layer_count(vfs) == 1, "layered vfs mounts");
+    Test_Check(Pack_MountGame(vfs, user, COM_GAME_RAGEWARS, "over") == MOTECH_OK && motech_vfs_layer_count(vfs) == 1, "layered vfs mounts");
 
     void *data = NULL;
     size_t size = 0;
@@ -118,10 +119,10 @@ static void additive(const char *user)
 
     MoTechVfs *vfs = motech_vfs_create();
     Test_Check(vfs != NULL, "vfs");
-    Test_Check(Pack_Mount(vfs, user, "fixture") == MOTECH_ERR_NOT_FOUND, "a pack is no mod");
+    Test_Check(Pack_MountGame(vfs, user, COM_GAME_RAGEWARS, "fixture") == MOTECH_ERR_NOT_FOUND, "a pack is no mod");
     put(user, "mods/stray/stray.rompack", "never read", 10);
-    Test_Check(Pack_Mount(vfs, user, "stray") == MOTECH_ERR_INVALID, "a pack in mods/ is refused");
-    Test_Check(Pack_Mount(vfs, user, NULL) == MOTECH_OK && Pack_AdditiveCount() == 1, "the pack is read");
+    Test_Check(Pack_MountGame(vfs, user, COM_GAME_RAGEWARS, "stray") == MOTECH_ERR_INVALID, "a pack in mods/ is refused");
+    Test_Check(Pack_MountGame(vfs, user, COM_GAME_RAGEWARS, NULL) == MOTECH_OK && Pack_AdditiveCount() == 1, "the pack is read");
     Test_Check(motech_vfs_exists(vfs, "data/fixture/pack.json"), "and mounted");
     put(user, "packs/late/late.rompack", "not read", 8);
     Test_Check(Pack_Reload(vfs, user, "ragewars", "over") == MOTECH_OK && Pack_AdditiveCount() == 1 &&

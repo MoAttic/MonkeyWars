@@ -578,11 +578,6 @@ int Pack_MountGame(MoTechVfs *vfs, const char *user_dir, const char *game_id, co
     return MOTECH_OK;
 }
 
-int Pack_Mount(MoTechVfs *vfs, const char *user_dir, const char *fs_game)
-{
-    return Pack_MountGame(vfs, user_dir, COM_GAME_RAGEWARS, fs_game);
-}
-
 int Pack_Reload(MoTechVfs *vfs, const char *user_dir, const char *game_id, const char *fs_game)
 {
     if (!vfs || !given(user_dir) || !given(game_id)) return MOTECH_ERR_INVALID;

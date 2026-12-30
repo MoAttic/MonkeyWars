@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The life of a Pack_Mount stack: stat, read, listing, live loose files, reload, unmount and
+/* The life of a Pack_MountGame stack: stat, read, listing, live loose files, reload, unmount and
  * symbolic links. */
 #include "fixture.h"
 
 #include <unistd.h>
 
 #include "assets/pack_plugin.h"
+#include "qcommon/com_game.h"
 #include "motech/pack.h"
 
 static void count_path(void *user, const char *path, size_t layer) {
@@ -80,7 +81,7 @@ static void reload(MoTechVfs *vfs, const char *root) {
     const FxEntry extra = {.name = "data/extra.json", .body = "{}"};
     fx_pk3(root, "games/ragewars/eu.pk3", &extra, 1);
     CHECK(!motech_vfs_exists(vfs, "data/extra.json"));
-    CHECK(Pack_Mount(vfs, root, nullptr) ==
+    CHECK(Pack_MountGame(vfs, root, COM_GAME_RAGEWARS, nullptr) ==
           MOTECH_OK); /* a second mount of a live vfs reloads it */
     CHECK(motech_vfs_exists(vfs, "data/extra.json") && motech_vfs_layer_count(vfs) == 1);
     for (int i = 0; i < 8; ++i)
@@ -99,11 +100,11 @@ static void teardown(const char *root) {
     MoTechVfs *second = motech_vfs_create();
     if (!first || !second)
         exit(2);
-    CHECK(Pack_Mount(first, root, nullptr) == MOTECH_OK);
+    CHECK(Pack_MountGame(first, root, COM_GAME_RAGEWARS, nullptr) == MOTECH_OK);
     /* The additive packs belong to the process, so one tree is mounted at a time. */
-    CHECK(Pack_Mount(second, root, nullptr) == MOTECH_ERR_EXISTS);
+    CHECK(Pack_MountGame(second, root, COM_GAME_RAGEWARS, nullptr) == MOTECH_ERR_EXISTS);
     Pack_Unmount(first);
-    CHECK(Pack_Mount(second, root, nullptr) == MOTECH_OK);
+    CHECK(Pack_MountGame(second, root, COM_GAME_RAGEWARS, nullptr) == MOTECH_OK);
     CHECK(Pack_MountedEditions(first, nullptr, 0) == 0 &&
           Pack_MountedEditions(second, nullptr, 0) == 2);
     CHECK(read_status(second, "data/a.json") == MOTECH_OK);
@@ -113,7 +114,7 @@ static void teardown(const char *root) {
     /* Unmount leaves the virtual layer behind, so a remount of the same vfs stacks a second one. */
     (void)printf("observed: %zu layer(s) after unmount\n", motech_vfs_layer_count(first));
     Pack_Unmount(second);
-    CHECK(Pack_Mount(first, root, nullptr) == MOTECH_OK &&
+    CHECK(Pack_MountGame(first, root, COM_GAME_RAGEWARS, nullptr) == MOTECH_OK &&
           read_status(first, "data/a.json") == MOTECH_OK);
     (void)printf("observed: %zu layer(s) after remount\n", motech_vfs_layer_count(first));
     Pack_Unmount(second);
@@ -125,10 +126,10 @@ static void teardown(const char *root) {
     if (!fresh)
         exit(2);
     Pack_Unmount(fresh);
-    CHECK(Pack_Mount(nullptr, root, nullptr) == MOTECH_ERR_INVALID);
-    CHECK(Pack_Mount(fresh, "", nullptr) == MOTECH_ERR_INVALID);
+    CHECK(Pack_MountGame(nullptr, root, COM_GAME_RAGEWARS, nullptr) == MOTECH_ERR_INVALID);
+    CHECK(Pack_MountGame(fresh, "", COM_GAME_RAGEWARS, nullptr) == MOTECH_ERR_INVALID);
     CHECK(Pack_Reload(fresh, root, nullptr, nullptr) == MOTECH_ERR_INVALID);
-    CHECK(Pack_Mount(fresh, root, "absent") == MOTECH_ERR_NOT_FOUND &&
+    CHECK(Pack_MountGame(fresh, root, COM_GAME_RAGEWARS, "absent") == MOTECH_ERR_NOT_FOUND &&
           motech_vfs_layer_count(fresh) == 0);
     CHECK(Pack_Reload(fresh, root, "ragewars", nullptr) ==
           MOTECH_OK); /* reload of an unmounted vfs mounts */
@@ -160,7 +161,7 @@ void vfs_suite(void) {
     MoTechVfs *vfs = motech_vfs_create();
     if (!vfs)
         exit(2);
-    CHECK(Pack_Mount(vfs, root, nullptr) == MOTECH_OK);
+    CHECK(Pack_MountGame(vfs, root, COM_GAME_RAGEWARS, nullptr) == MOTECH_OK);
     stat_and_read(vfs);
     plugin_table(vfs);
     reload(vfs, root);

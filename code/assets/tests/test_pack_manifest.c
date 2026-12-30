@@ -8,6 +8,7 @@
 
 #include "assets/pack_additive.h"
 #include "assets/pack_plugin.h"
+#include "qcommon/com_game.h"
 #include "motech/fs.h"
 #include "packaging/native/inst_zip.h"
 #include "qcommon/com_format.h"
@@ -81,7 +82,7 @@ static void additive(const char *folder, const char *id, const char *kind)
  */
 static Com_ContentManifest content(const char *mod)
 {
-    Test_Check(Pack_Mount(vfs, root, mod) == MOTECH_OK, "the user folder mounts");
+    Test_Check(Pack_MountGame(vfs, root, COM_GAME_RAGEWARS, mod) == MOTECH_OK, "the user folder mounts");
     Com_ContentManifest header;
     char why[256] = "";
     const int status = Pack_ContentManifest(&header, why, sizeof why);

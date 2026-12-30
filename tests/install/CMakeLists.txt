@@ -34,7 +34,7 @@ rw_warnings(test_portable)
 add_test(NAME install_portable COMMAND test_portable "${scratch}/portable")
 # The test empties its own work folder, so it needs no other test before it and passes on every repeat.
 set_tests_properties(install_portable PROPERTIES LABELS "install;unit" TIMEOUT 60)
-# Pack_Mount over a generated user tree: base and a mod mount into the MoTech VFS, a mod PNG override wins, the
+# Pack_MountGame over a generated user tree: base and a mod mount into the MoTech VFS, a mod PNG override wins, the
 # validator names a damaged file, the mod list and the ROM zip reader refuse what they must.
 add_executable(test_pack_mount test_pack_mount.c
     "${CMAKE_SOURCE_DIR}/code/assets/pack_plugin.c"

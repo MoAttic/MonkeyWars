@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * The mod list and the choice of the next start. A mod is a folder below <user>/mods that Pack_Mount mounts over
+ * The mod list and the choice of the next start. A mod is a folder below <user>/mods that Pack_MountGame mounts over
  * base. The folder name is the mod id, the optional mod.json of the folder (version 1.1) gives the display name.
  */
 #include "pack_mods.h"

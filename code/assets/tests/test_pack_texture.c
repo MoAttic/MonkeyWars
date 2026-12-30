@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Pack_ImageLoad and Pack_TextureLoad over a mounted .pk3 + mod stack: the key path, a missing file, a bad file,
- * and a mod layer overriding a .pk3 image through Pack_Mount. */
+ * and a mod layer overriding a .pk3 image through Pack_MountGame. */
 #include "assets/pack_plugin.h"
+#include "qcommon/com_game.h"
 #include "assets/pack_texture.h"
 #include "pack_fixture.h"
 #include "packaging/native/inst_zip.h"
@@ -88,7 +89,7 @@ static void test_mod_override(void)
     size = pixel(file, 99);
     fx_write(root, "mods/skin", "textures/ui/a.png", file, size);
     MoTechVfs *vfs = motech_vfs_create();
-    CHECK(Pack_Mount(vfs, root, "skin") == MOTECH_OK);
+    CHECK(Pack_MountGame(vfs, root, COM_GAME_RAGEWARS, "skin") == MOTECH_OK);
     Pack_Image image;
     CHECK(Pack_ImageLoad(vfs, "textures/ui/a.png", &image) == MOTECH_OK && image.rgba[0] == 99);
     Pack_ImageFree(&image);

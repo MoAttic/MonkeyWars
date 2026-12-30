@@ -52,15 +52,6 @@ typedef struct Pack_MountedLayer {
 bool Pack_MountedLayerAt(size_t index, Pack_MountedLayer *out);
 
 /**
- * Mounts the layered VFS stack of Turok: Rage Wars, COM_GAME_RAGEWARS (games/ragewars/ packs, overrides/ragewars/, optional mods/<fs_game>).
- * @param vfs Virtual file system receiving the layered mount.
- * @param user_dir Writable user root directory.
- * @param fs_game Optional active mod name, or nullptr/empty for vanilla.
- * @return MOTECH_OK on success or a negative MoTechStatus error code.
- */
-int Pack_Mount(MoTechVfs *vfs, const char *user_dir, const char *fs_game);
-
-/**
  * Mounts any MoTech game's layered VFS stack under <user_dir>/games/<game_id>/.
  * @param vfs Virtual file system receiving the layered mount.
  * @param user_dir Writable user root directory.

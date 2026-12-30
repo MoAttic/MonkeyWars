@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "assets/pack_plugin.h"
+#include "qcommon/com_game.h"
 #include "assets/pack_texture.h"
 #include "audio/s_plugin.h"
 #include "game/g_public.h"
@@ -154,9 +155,9 @@ int main(int argc, char **argv)
         return fail("motech_vfs_create failed");
     }
     motech_vfs_set_fs(vfs, fs);
-    if (Pack_Mount(vfs, user, nullptr) != MOTECH_OK) {
+    if (Pack_MountGame(vfs, user, COM_GAME_RAGEWARS, nullptr) != MOTECH_OK) {
         motech_vfs_destroy(vfs);
-        return fail("Pack_Mount failed");
+        return fail("Pack_MountGame failed");
     }
     Geometry_ModelsBind(vfs);
     if (Scene_LevelsBind(vfs) != MOTECH_OK) {

@@ -9,6 +9,7 @@
 
 #include "assets/pack_additive.h"
 #include "assets/pack_json.h"
+#include "qcommon/com_game.h"
 #include "qcommon/com_sha256.h"
 #include "renderer/r_rig.h"
 
@@ -325,7 +326,8 @@ static bool read_profile(Reading *in, const Com_Json *doc, const char *level) {
     if (!Pack_JsonOnly(doc, names) || !Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.light-profile/1") ||
         !Pack_JsonIs(Com_JsonMember(doc, "level"), level))
         return fault(in, "document", "it is no motech.light-profile/1 of this level");
-    return read_scene(in, Com_JsonMember(doc, "scene"), strncmp(level, "ragewars:", 9) == 0) &&
+    const bool cartridge = strncmp(level, COM_GAME_LEVEL_PREFIX, sizeof COM_GAME_LEVEL_PREFIX - 1) == 0;
+    return read_scene(in, Com_JsonMember(doc, "scene"), cartridge) &&
            read_baked(in, Com_JsonMember(doc, "baked")) && read_look(in, Com_JsonMember(doc, "look"));
 }
 
@@ -377,9 +379,9 @@ int Pack_LightProfileLoad(MoTechVfs *vfs, uint32_t level, Pack_LightProfile *out
     char path[PACK_DIR_BYTES + 32], name[PACK_NAME_BYTES];
     bool fits;
     if (level < PACK_LEVEL_FIRST) {
-        fits = snprintf(path, sizeof path, "levels/ragewars-light/%04" PRIu32 "/light-profile.json", level) <
+        fits = snprintf(path, sizeof path, COM_GAME_LEVEL_LIGHT PRIu32 "/light-profile.json", level) <
                    (int)sizeof path &&
-               snprintf(name, sizeof name, "ragewars:%04" PRIu32, level) < (int)sizeof name;
+               snprintf(name, sizeof name, COM_GAME_LEVEL_NAME PRIu32, level) < (int)sizeof name;
     } else {
         const Pack_Arena *arena = Pack_ArenaByLevel(level);
         if (!arena)

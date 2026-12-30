@@ -4,6 +4,7 @@
 #include "../test_text.h"
 #include "assets/pack_pk3.h"
 #include "assets/pack_plugin.h"
+#include "qcommon/com_game.h"
 #include "fixture.h"
 #include "motech/fs.h"
 #include "qcommon/pack_mods.h"
@@ -235,10 +236,10 @@ static void put_text_pk3(const Tree *tree, const char *rel, const char *path, co
 static void test_layer_priority(void) {
     const Tree tree = tree_make();
     MoTechVfs *vfs = motech_vfs_create();
-    CHECK(Pack_Mount(vfs, tree.path, nullptr) == MOTECH_ERR_NOT_FOUND); /* no games folder */
+    CHECK(Pack_MountGame(vfs, tree.path, COM_GAME_RAGEWARS, nullptr) == MOTECH_ERR_NOT_FOUND); /* no games folder */
     char path[128];
     tree_path(&tree, GAME "keep", path, sizeof path);
-    CHECK(Pack_Mount(vfs, tree.path, nullptr) == MOTECH_ERR_NOT_FOUND); /* zero packs */
+    CHECK(Pack_MountGame(vfs, tree.path, COM_GAME_RAGEWARS, nullptr) == MOTECH_ERR_NOT_FOUND); /* zero packs */
     CHECK(motech_vfs_layer_count(vfs) == 0);
     CHECK(read_status(vfs, "data/who.txt") == MOTECH_ERR_NOT_FOUND);
     char editions[8][64];
@@ -250,7 +251,7 @@ static void test_layer_priority(void) {
         char file[64];
         Test_Text(file, sizeof file, GAME "%s.pk3", order[i]);
         put_text_pk3(&tree, file, "data/who.txt", order[i]);
-        CHECK(Pack_Mount(vfs, tree.path, nullptr) == MOTECH_OK);
+        CHECK(Pack_MountGame(vfs, tree.path, COM_GAME_RAGEWARS, nullptr) == MOTECH_OK);
         CHECK(strcmp(read_text(vfs, "data/who.txt"), order[i]) == 0);
         CHECK(Pack_MountedEditions(vfs, editions, 8) == i + 1);
         CHECK(strcmp(editions[0], order[i]) == 0);
@@ -265,7 +266,7 @@ static void test_layer_priority(void) {
     CHECK(strcmp(read_text(vfs, "data/who.txt"), "override") == 0);
     put_text_pk3(&tree, "mods/m/b.pk3", "data/who.txt", "mod-b");
     put_text_pk3(&tree, "mods/m/a.pk3", "data/who.txt", "mod-a");
-    CHECK(Pack_Mount(vfs, tree.path, "m") == MOTECH_OK);
+    CHECK(Pack_MountGame(vfs, tree.path, COM_GAME_RAGEWARS, "m") == MOTECH_OK);
     CHECK(strcmp(read_text(vfs, "data/who.txt"), "mod-b") == 0);
     put_text_pk3(&tree, "mods/m/c.PK3", "data/who.txt", "mod-c"); /* the extension ignores case */
     CHECK(Pack_Reload(vfs, tree.path, "ragewars", "m") == MOTECH_OK);
@@ -288,9 +289,9 @@ static void test_layer_priority(void) {
     }
     CHECK(strcmp(read_text(vfs, "data/who.txt"), "loose") == 0);
 
-    CHECK(Pack_Mount(nullptr, tree.path, nullptr) == MOTECH_ERR_INVALID);
-    CHECK(Pack_Mount(vfs, nullptr, nullptr) == MOTECH_ERR_INVALID);
-    CHECK(Pack_Mount(vfs, "", nullptr) == MOTECH_ERR_INVALID);
+    CHECK(Pack_MountGame(nullptr, tree.path, COM_GAME_RAGEWARS, nullptr) == MOTECH_ERR_INVALID);
+    CHECK(Pack_MountGame(vfs, nullptr, COM_GAME_RAGEWARS, nullptr) == MOTECH_ERR_INVALID);
+    CHECK(Pack_MountGame(vfs, "", COM_GAME_RAGEWARS, nullptr) == MOTECH_ERR_INVALID);
     CHECK(Pack_MountGame(vfs, tree.path, nullptr, nullptr) == MOTECH_ERR_INVALID);
     CHECK(Pack_Reload(vfs, tree.path, "", nullptr) == MOTECH_ERR_INVALID);
     char overlong[5000];
@@ -334,7 +335,7 @@ static void test_paths_and_caps(void) {
     tree_write(&tree, OVER "data/.x.txt", "h", 1);
 
     MoTechVfs *vfs = motech_vfs_create();
-    CHECK(Pack_Mount(vfs, tree.path, "") == MOTECH_OK);
+    CHECK(Pack_MountGame(vfs, tree.path, COM_GAME_RAGEWARS, "") == MOTECH_OK);
     CHECK(strlen(longest) == 255 && strcmp(read_text(vfs, longest), "255") == 0);
     CHECK(strlen(over) == 256 && read_status(vfs, over) == MOTECH_ERR_INVALID);
     CHECK(read_status(vfs, "data/nul.txt") == MOTECH_ERR_FORMAT);
@@ -391,7 +392,7 @@ static void test_many_layers_and_churn(void) {
         tree_pk3(&tree, file, entries, i % 2 ? 2 : 1);
     }
     MoTechVfs *vfs = motech_vfs_create();
-    CHECK(Pack_Mount(vfs, tree.path, "many") == MOTECH_OK);
+    CHECK(Pack_MountGame(vfs, tree.path, COM_GAME_RAGEWARS, "many") == MOTECH_OK);
     CHECK(strcmp(read_text(vfs, "data/who.txt"), "39") == 0);
     CHECK(strcmp(read_text(vfs, "data/own00.txt"), "00") == 0);
     CHECK(Pack_MountedEditions(vfs, nullptr, 0) == LAYERS);
@@ -404,7 +405,7 @@ static void test_many_layers_and_churn(void) {
     const size_t before = open_descriptors();
     for (int i = 0; i < CHURN; ++i) {
         MoTechVfs *one = motech_vfs_create();
-        CHECK(Pack_Mount(one, tree.path, i % 2 ? "many" : nullptr) == MOTECH_OK);
+        CHECK(Pack_MountGame(one, tree.path, COM_GAME_RAGEWARS, i % 2 ? "many" : nullptr) == MOTECH_OK);
         Pack_Unmount(one);
         motech_vfs_destroy(one);
     }
@@ -413,7 +414,7 @@ static void test_many_layers_and_churn(void) {
     /* the same VFS taken down and put up again */
     vfs = motech_vfs_create();
     for (int i = 0; i < CHURN; ++i) {
-        CHECK(Pack_Mount(vfs, tree.path, i % 2 ? "many" : nullptr) == MOTECH_OK);
+        CHECK(Pack_MountGame(vfs, tree.path, COM_GAME_RAGEWARS, i % 2 ? "many" : nullptr) == MOTECH_OK);
         CHECK(strcmp(read_text(vfs, "data/who.txt"), "39") == 0);
         Pack_Unmount(vfs);
     }
@@ -423,10 +424,10 @@ static void test_many_layers_and_churn(void) {
     /* the additive packs hold one stack, so a second one is refused until the first is released */
     MoTechVfs *first = motech_vfs_create();
     MoTechVfs *second = motech_vfs_create();
-    CHECK(Pack_Mount(first, tree.path, nullptr) == MOTECH_OK);
-    CHECK(Pack_Mount(second, tree.path, "many") == MOTECH_ERR_EXISTS);
+    CHECK(Pack_MountGame(first, tree.path, COM_GAME_RAGEWARS, nullptr) == MOTECH_OK);
+    CHECK(Pack_MountGame(second, tree.path, COM_GAME_RAGEWARS, "many") == MOTECH_ERR_EXISTS);
     Pack_Unmount(first);
-    CHECK(Pack_Mount(second, tree.path, "many") == MOTECH_OK);
+    CHECK(Pack_MountGame(second, tree.path, COM_GAME_RAGEWARS, "many") == MOTECH_OK);
     CHECK(strcmp(read_text(second, "data/who.txt"), "39") == 0);
     Pack_Unmount(second);
     motech_vfs_destroy(first);

@@ -3,6 +3,7 @@
  */
 #include "assets/pack_pk3.h"
 #include "assets/pack_plugin.h"
+#include "qcommon/com_game.h"
 
 #include <ftw.h>
 #include <sys/stat.h>
@@ -224,25 +225,25 @@ static void mounts(const char *root) {
     for (size_t i = 0; i < sizeof bad_ids / sizeof *bad_ids; ++i) {
         EXPECT(Pack_MountGame(vfs, user, bad_ids[i], NULL) == MOTECH_ERR_INVALID);
         if (bad_ids[i][0])
-            EXPECT(Pack_Mount(vfs, user, bad_ids[i]) == MOTECH_ERR_INVALID);
+            EXPECT(Pack_MountGame(vfs, user, COM_GAME_RAGEWARS, bad_ids[i]) == MOTECH_ERR_INVALID);
     }
     char huge[8192];
     memset(huge, 'u', sizeof huge - 1u);
     huge[sizeof huge - 1u] = '\0';
-    EXPECT(Pack_Mount(vfs, huge, NULL) == MOTECH_ERR_INVALID);
-    EXPECT(Pack_Mount(NULL, user, NULL) == MOTECH_ERR_INVALID &&
-           Pack_Mount(vfs, NULL, NULL) == MOTECH_ERR_INVALID);
-    EXPECT(Pack_Mount(vfs, user, NULL) == MOTECH_ERR_NOT_FOUND);
+    EXPECT(Pack_MountGame(vfs, huge, COM_GAME_RAGEWARS, NULL) == MOTECH_ERR_INVALID);
+    EXPECT(Pack_MountGame(NULL, user, COM_GAME_RAGEWARS, NULL) == MOTECH_ERR_INVALID &&
+           Pack_MountGame(vfs, NULL, COM_GAME_RAGEWARS, NULL) == MOTECH_ERR_INVALID);
+    EXPECT(Pack_MountGame(vfs, user, COM_GAME_RAGEWARS, NULL) == MOTECH_ERR_NOT_FOUND);
     make_dir(user, "games");
     make_dir(user, "games/ragewars");
-    EXPECT(Pack_Mount(vfs, user, NULL) == MOTECH_ERR_NOT_FOUND);
+    EXPECT(Pack_MountGame(vfs, user, COM_GAME_RAGEWARS, NULL) == MOTECH_ERR_NOT_FOUND);
 
     static const char *const served[] = {"data/a.txt", "data/b.txt", "maps/x.y"};
     Archive a;
     build(&a, served, 3);
     Test_Text(path, sizeof path, "%s/games/ragewars/us.pk3", user);
     save(path, a.bytes, a.size);
-    EXPECT(Pack_Mount(vfs, user, NULL) == MOTECH_OK);
+    EXPECT(Pack_MountGame(vfs, user, COM_GAME_RAGEWARS, NULL) == MOTECH_OK);
     void *data = NULL;
     size_t size = 0;
     EXPECT(motech_vfs_read(vfs, "data/a.txt", &data, &size) == MOTECH_OK && size == 10);

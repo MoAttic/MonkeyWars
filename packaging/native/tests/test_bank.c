@@ -130,7 +130,8 @@ int main(void) {
     size_t size = 0;
     Test_Check(!inst_al_bank_pack(ctl, CTL_BYTES, 0, 0, SAMPLE_BASE, &file, &size) && size == 16 + 2 * 48,
                "the bank packs to a header and two records");
-    Test_Check(!memcmp(file, "MWIB", 4) && le32(file + 4) == 3 && le32(file + 8) == 2 && le32(file + 12) == 2,
+    Test_Check(!memcmp(file, "MWIB", 4) && le32(file + 4) == 1 && le32(file + 8) == 2 &&
+                   le32(file + 12) == 2,
                "the header names the version, instruments and sounds and no rate");
     const uint8_t *drum = file + 16, *note = file + 16 + 48;
     Test_Check(le32(drum) == INST_AL_PERCUSSION && le32(drum + 4) == SAMPLE_BASE + 36 && drum[10] == 35 && drum[11] == 81,

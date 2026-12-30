@@ -320,7 +320,7 @@ static void put_le32(uint8_t *p, uint32_t v)
     p[3] = (uint8_t)(v >> 24);
 }
 
-enum { BANK_HEAD = 16, BANK_RECORD = 48, BANK_VERSION = 3 };
+enum { BANK_HEAD = 16, BANK_RECORD = 48, BANK_VERSION = 1 };
 
 int inst_al_bank_pack(const uint8_t *ctl, int32_t len, int32_t file, int32_t bank, uint32_t sample_base, uint8_t **out,
                       size_t *size)

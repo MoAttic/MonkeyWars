@@ -80,7 +80,7 @@ static void bank_file(uint8_t *out)
 {
     static const uint8_t tag[4] = {'M', 'W', 'I', 'B'};
     memcpy(out, tag, sizeof tag);
-    bank_put32(out + 4, 3);
+    bank_put32(out + 4, 1);
     bank_put32(out + 8, 2);
     bank_put32(out + 12, 3);
     bank_record(out + TEST_BANK_HEAD_BYTES, 0, 7, 24, 96, true);

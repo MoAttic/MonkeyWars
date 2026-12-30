@@ -167,7 +167,7 @@ void det_bank_file(uint8_t file[DET_BANK_BYTES]) {
     memset(file, 0, DET_BANK_BYTES);
     static const uint8_t tag[4] = {'M', 'W', 'I', 'B'};
     memcpy(file, tag, sizeof tag);
-    put32le(file + 4, 3);
+    put32le(file + 4, 1);
     put32le(file + 8, 2);
     put32le(file + 12, 3);
     static const uint32_t instruments[3] = {0, 1, 0xffff};

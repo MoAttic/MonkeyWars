@@ -353,9 +353,9 @@ static int write_music(const MoTechFs *fs, const char *base) {
     static const unsigned char song[] = {'M', 'T', 'h', 'd', 0,    0,    0,    6,   0,
                                          0,   0,   1,   0,   96,   'M',  'T',  'r', 'k',
                                          0,   0,   0,   4,   0x60, 0xFF, 0x2F, 0x00};
-    /* MWIB version 3, one instrument, one sound: sample 0, every velocity and key, root key 60,
+    /* MWIB version 1, one instrument, one sound: sample 0, every velocity and key, root key 60,
      * full volume, an instrument of full volume at the centre. */
-    static const unsigned char bank[64] = {'M', 'W', 'I', 'B', 3, 0,   0,  0, 1, 0,  0,
+    static const unsigned char bank[64] = {'M', 'W', 'I', 'B', 1, 0,   0,  0, 1, 0,  0,
                                            0,   1,   0,   0,   0, 0,   0,  0, 0, 0,  0,
                                            0,   0,   0,   127, 0, 127, 60, 0, 0, 127,
                                            [60] = 127, 64, 200};

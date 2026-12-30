@@ -432,10 +432,14 @@ static void bank_checks(void)
     memcpy(bad, file, sizeof bad);
     bank_put32(bad + TEST_BANK_HEAD_BYTES + 4, 10);
     CHECK(S_MidiBankLoad(bad, sizeof bad, bank_load, nullptr, &bank) == MOTECH_ERR_NOT_FOUND && bank == nullptr);
-    /* a version 2 bank, whose records lack the instrument's volume, pan and bend range, is refused: import again */
-    memcpy(bad, file, sizeof bad);
-    bank_put32(bad + 4, 2);
-    CHECK(S_MidiBankLoad(bad, sizeof bad, bank_load, nullptr, &bank) == MOTECH_ERR_FORMAT && bank == nullptr);
+    /* a bank of any other version is refused: import again */
+    static const uint32_t others[] = {0, 2, 3};
+    for (size_t i = 0; i < sizeof others / sizeof *others; i++) {
+        memcpy(bad, file, sizeof bad);
+        bank_put32(bad + 4, others[i]);
+        CHECK(S_MidiBankLoad(bad, sizeof bad, bank_load, nullptr, &bank) == MOTECH_ERR_FORMAT &&
+              bank == nullptr);
+    }
     CHECK(S_MidiBankLoad(file, sizeof file, bank_load_low_rate, nullptr, &bank) == MOTECH_ERR_FORMAT && bank == nullptr);
     CHECK(S_MidiBankLoad(nullptr, 4, bank_load, nullptr, &bank) == MOTECH_ERR_INVALID);
 }

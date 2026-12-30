@@ -62,7 +62,7 @@ int32_t inst_al_sounds(const uint8_t *ctl, int32_t len, int32_t file, int32_t ba
                        int32_t max);
 
 /**
- * Packs a bank into the music bank file of the pack: a "MWIB" version 3 header (magic, version, instrument count, sound
+ * Packs a bank into the music bank file of the pack: a "MWIB" version 1 header (magic, version, instrument count, sound
  * count) and one fixed record for each sound, little endian, which the game's player reads. Every sound must name an
  * ADPCM sample, which the importer writes as a WAV file named by the sample's id (sample_base plus its offset in the
  * sample table) at INST_WAV_RATE, the cartridge synth's output rate that every sample plays at for its root key. The

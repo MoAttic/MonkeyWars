@@ -155,7 +155,7 @@ TrialsRoomId TrialsPage_Step(const TrialsPage *page, uint64_t open, TrialsRoomId
 #define TRIALS_ENDLESS_KEY "catacombs"
 
 /** The version of the generator. A change of any drawn value raises it, and a saved run of another version ends. */
-enum { TRIALS_GENERATOR = 2 };
+enum { TRIALS_GENERATOR = 1 };
 
 /**
  * The Catacombs, the endless climb. docs/TrialsGenerator.md states every draw and code/trials/tests/endless_vectors.json holds

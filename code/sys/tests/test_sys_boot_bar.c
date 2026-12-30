@@ -117,17 +117,8 @@ static void check_log(void) {
               line_is(&log, 1, "Loading game assets", SYS_BOOT_STEP_RUNNING),
           "a step past is done, one is running and a step to come has no line");
     check(!strcmp(sys_boot_step_state(SYS_BOOT_STEP_RUNNING), "") &&
-              !strcmp(sys_boot_step_state(SYS_BOOT_STEP_DONE), "Complete") &&
-              !strcmp(sys_boot_step_state(SYS_BOOT_STEP_FAILED), "Failed"),
+              !strcmp(sys_boot_step_state(SYS_BOOT_STEP_DONE), "Complete"),
           "only a finished step has a state");
-    SysBootPlan broken = plan;
-    broken.failed[SYS_BOOT_STAGE_VERIFY] = true;
-    for (int i = 0; i <= 1; ++i) {
-        const SysBootStage stage = i ? SYS_BOOT_STAGE_ASSETS : SYS_BOOT_STAGE_VERIFY;
-        sys_boot_log(&broken, sys_boot_fraction(&broken, stage, 0.5f), &log);
-        check(line_is(&log, 0, "Verifying ROM packs", SYS_BOOT_STEP_FAILED),
-              "a failed step says so at once and for the rest of the start");
-    }
     sys_boot_log(&plan, 1.0f, &log);
     for (uint32_t i = 0; i < log.count; ++i)
         check(log.line[i].step == SYS_BOOT_STEP_DONE, "a full bar has every step done");
@@ -139,7 +130,7 @@ static void check_log(void) {
     uint8_t done[3];
     sys_boot_color(SYS_BOOT_STEP_DONE, true, done);
     check(done[0] == 204 && done[2] == 210, "done is a muted white");
-    for (int step = SYS_BOOT_STEP_RUNNING; step <= SYS_BOOT_STEP_FAILED; ++step)
+    for (int step = SYS_BOOT_STEP_RUNNING; step <= SYS_BOOT_STEP_DONE; ++step)
         for (int state = 0; state < 2; ++state) {
             uint8_t rgb[3];
             sys_boot_color((SysBootStep)step, state != 0, rgb);

@@ -11,7 +11,7 @@
 #include "sys_progress_bar.h"
 
 /* The one loading screen of the start: a left aligned log with one line for each step that has begun, dots that grow behind
- * its name while it runs and Complete or Failed in a column of their own after it, over a single bar from 0 to 100 percent
+ * its name while it runs and Complete in a column of its own after it, over a single bar from 0 to 100 percent
  * that the whole start fills, with the steps as ranges of it. The whole percent stands on the middle of the bar, and under
  * the bar the live text of what is being worked on. The text is set in a boot font, a 16 by 6 atlas of cells of the characters 32 to
  * 127 whose glyphs sit left aligned in their cell, each cell in a clear gutter (r_glyph_atlas.h): Sprite 2, the bold menu
@@ -278,7 +278,8 @@ static inline bool sys_boot_left_layout(const SysBootFont *font, const char *tex
     return true;
 }
 
-/* The stages of a start that reads no ROM, in order. A start that reads one shows the extraction screen instead. */
+/* The stages of a start with nothing in its inbox, in order. Any other start shows the extraction screen alone, from its
+ * first frame to the last shader. */
 typedef enum {
     SYS_BOOT_STAGE_VERIFY = 0,
     SYS_BOOT_STAGE_ASSETS,
@@ -304,7 +305,6 @@ static inline const char *sys_boot_stage_label(SysBootStage stage) {
 typedef struct SysBootPlan {
     float start[SYS_BOOT_STAGE_COUNT];
     float end[SYS_BOOT_STAGE_COUNT];
-    bool failed[SYS_BOOT_STAGE_COUNT]; /* the stage ended without its result, and the start went on */
 } SysBootPlan;
 
 static inline SysBootPlan sys_boot_plan(void) {
@@ -353,13 +353,11 @@ static inline float sys_boot_text_height(uint32_t height) {
 enum { SYS_BOOT_LOG_LINES = SYS_BOOT_STAGE_COUNT };
 
 /* Where a step of the log stands. A step that has not begun has no line. */
-typedef enum { SYS_BOOT_STEP_RUNNING = 0, SYS_BOOT_STEP_DONE, SYS_BOOT_STEP_FAILED } SysBootStep;
+typedef enum { SYS_BOOT_STEP_RUNNING = 0, SYS_BOOT_STEP_DONE } SysBootStep;
 
 /* What the state column says of a step: nothing while it runs. */
 static inline const char *sys_boot_step_state(SysBootStep step) {
-    if (step == SYS_BOOT_STEP_DONE)
-        return "Complete";
-    return step == SYS_BOOT_STEP_FAILED ? "Failed" : "";
+    return step == SYS_BOOT_STEP_DONE ? "Complete" : "";
 }
 
 /* One line of the log: what the step does and where it stands. */
@@ -406,7 +404,7 @@ static inline void sys_boot_log_add(SysBootLog *log, const char *name, SysBootSt
 }
 
 /* The log at a fraction of the whole bar: one line for each stage of the plan that holds a part of the bar and that
- * the bar has reached, running while the bar is in it, then complete, or failed where the plan says so. */
+ * the bar has reached, running while the bar is in it, then complete. */
 static inline void sys_boot_log(const SysBootPlan *plan, float fraction, SysBootLog *out) {
     *out = (SysBootLog){.fraction = sys_progress_clamp(fraction), .dots = 1u};
     for (int s = 0; plan && s < SYS_BOOT_STAGE_COUNT; ++s) {
@@ -415,10 +413,7 @@ static inline void sys_boot_log(const SysBootPlan *plan, float fraction, SysBoot
             continue;
         char name[SYS_BOOT_TEXT_MAX + 1];
         Com_Text(name, sizeof name, "%s", sys_boot_stage_label((SysBootStage)s));
-        SysBootStep step = out->fraction >= plan->end[s] ? SYS_BOOT_STEP_DONE : SYS_BOOT_STEP_RUNNING;
-        if (plan->failed[s])
-            step = SYS_BOOT_STEP_FAILED;
-        sys_boot_log_add(out, name, step);
+        sys_boot_log_add(out, name, out->fraction >= plan->end[s] ? SYS_BOOT_STEP_DONE : SYS_BOOT_STEP_RUNNING);
     }
 }
 

@@ -5,6 +5,10 @@
 #include "test_check.h"
 #include "trials/trials_campaign.h"
 
+/**
+ * Checks both entries of the list and its ends.
+ * @return 0. A failed check ends the program.
+ */
 int main(void) {
     Test_Check(TrialsCampaign_Count() == 2, "the list holds two Trials");
 

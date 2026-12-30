@@ -986,7 +986,9 @@ static bool part_index(PartBuild *b) {
     b->next = malloc(corners * sizeof *b->next);
     b->part.indices = malloc((corners + (size_t)b->rims * 6u) * sizeof *b->part.indices);
     b->part.normals = calloc(corners + (size_t)b->rims * 2u, sizeof *b->part.normals);
-    if (!b->from || !b->next || !b->part.indices || !b->part.normals)
+    const bool no_map = !b->from || !b->next;
+    const bool no_mesh = !b->part.indices || !b->part.normals;
+    if (no_map || no_mesh)
         return false;
     memset(b->head, 0xff, (size_t)b->model->vertex_count * sizeof *b->head);
     for (uint32_t i = 0; i < source->index_count; ++i) {
@@ -1014,14 +1016,17 @@ static bool part_copy(PartBuild *b) {
     part->shade_normals = calloc(room, sizeof *part->shade_normals);
     part->lit = malloc(room);
     part->slots = malloc(room * sizeof *part->slots);
-    if (!part->vertices || !part->shade_normals || !part->lit || !part->slots)
+    const bool no_points = !part->vertices || !part->shade_normals;
+    const bool no_tables = !part->lit || !part->slots;
+    if (no_points || no_tables)
         return false;
     bool multi_bone = false;
     for (uint32_t i = 0; i < used; ++i) {
         const uint32_t v = b->from[i];
         part->vertices[i] = model->vertices[v];
         part->slots[i] = model->lit_slots ? model->lit_slots[v] : PACK_LIT_NONE;
-        multi_bone = multi_bone || (model->vertex_bones && model->vertex_bones[v] != b->source->bone);
+        const bool other_bone = model->vertex_bones && model->vertex_bones[v] != b->source->bone;
+        multi_bone = multi_bone || other_bone;
     }
     if (!multi_bone)
         return true;
@@ -1461,7 +1466,8 @@ void R_ModelShutdown(void) {
  * @return MOTECH_OK, or MOTECH_ERR_INVALID when a source lacks load or release.
  */
 int R_ModelBindImages(const R_ModelImageSource *source) {
-    if (source && (!source->load || !source->release))
+    const bool complete = source && source->load && source->release;
+    if (source && !complete)
         return fail(MOTECH_ERR_INVALID, "an image source needs both load and release");
     pthread_mutex_lock(&lock);
     images = source ? *source : (R_ModelImageSource){0};
@@ -1570,7 +1576,8 @@ static uint32_t cull_on_screen(uint32_t mode, bool turned) {
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a negative player, a missing matrix or a value that is not finite.
  */
 int R_ViewSet(int player, const float projection[16], const float modelview[16]) {
-    if (player < 0 || !projection || !modelview || !all_finite(projection, 16) || !all_finite(modelview, 16))
+    const bool missing = player < 0 || !projection || !modelview;
+    if (missing || !all_finite(projection, 16) || !all_finite(modelview, 16))
         return fail(MOTECH_ERR_INVALID, "a view needs a player index and two finite matrices");
     pthread_mutex_lock(&lock);
     View *view = view_of(player);
@@ -1930,8 +1937,8 @@ static int preview_note(const R_ModelState *state, const R_Vertex *vertices, uin
     const float *to = state->lights.diffuse_direction;
     const MoTechVec3 toward = {to[0], to[1], to[2]};
     R_LightSet *set = &frame_lights.set;
-    if (own->own_light != 0 || !state->lights.enabled || set->preview_count >= PREVIEW_LIGHTS_MAX ||
-        !(motech_vec3_length(toward) > 0.0f))
+    const bool closed = own->own_light != 0 || !state->lights.enabled || set->preview_count >= PREVIEW_LIGHTS_MAX;
+    if (closed || !(motech_vec3_length(toward) > 0.0f))
         return MOTECH_OK;
     const size_t row = set->light_count + set->preview_count++;
     /* It only names the tile. The light itself is in the colours of the vertices. */
@@ -2000,8 +2007,8 @@ static void lamps_follow(void) {
         now[i].type = (uint32_t)light->type;
         now[i].flags = light->flags;
     }
-    if (count == lamp_place_count && frame_lights.level->serial == lamp_level && frame_lights.level->wall_count == lamp_walls &&
-        memcmp(now, lamp_places, sizeof now) == 0)
+    const bool same_level = frame_lights.level->serial == lamp_level && frame_lights.level->wall_count == lamp_walls;
+    if (count == lamp_place_count && same_level && memcmp(now, lamp_places, sizeof now) == 0)
         return;
     memcpy(lamp_places, now, sizeof now);
     lamp_place_count = count;
@@ -2713,7 +2720,9 @@ static int shadows_plan(void) {
     MoTechVec3 *eyes = arena_alloc(view_count * sizeof *eyes);
     MoTechLight *lights = arena_alloc((world + 1u) * sizeof *lights);
     uint32_t *numbers = arena_alloc((world + 1u) * sizeof *numbers);
-    if (!turns || !eyes || !lights || !numbers)
+    const bool no_places = !turns || !eyes;
+    const bool no_lamps = !lights || !numbers;
+    if (no_places || no_lamps)
         return fail(MOTECH_ERR_NOMEM, "no memory for the shadows of the frame");
     const size_t eye_count = eyes_find(eyes);
     const size_t count = turns_find(eyes, eye_count, turns);
@@ -3021,7 +3030,9 @@ static bool mix_takes_fill(R_ColorMix mix) {
  * @return True for the mixes whose colour has a shade term.
  */
 static bool mix_shaded(R_ColorMix mix) {
-    return mix == R_MIX_MODULATE || mix == R_MIX_FLAT_LIT || mix == R_MIX_TEXEL_LIT || mix == R_MIX_DUOTONE_LIT;
+    const bool plain = mix == R_MIX_MODULATE || mix == R_MIX_FLAT_LIT;
+    const bool textured = mix == R_MIX_TEXEL_LIT || mix == R_MIX_DUOTONE_LIT;
+    return plain || textured;
 }
 
 /**
@@ -3042,6 +3053,16 @@ static void cycle_set(R_DrawState *ds, uint32_t cycle, const Cycle *from, bool t
 }
 
 /**
+ * Tells whether no colour of the draw makes the surface clear or fills it.
+ *
+ * @param s Draw state of the caller.
+ * @return True for an opaque draw with no fill.
+ */
+static bool mix_opaque(const R_ModelState *s) {
+    return s->prim[3] == 255 && s->fill == R_FILL_NONE;
+}
+
+/**
  * Tells whether a draw shows its texel times the shade and nothing else, which the plain fragment bodies do.
  *
  * @param s Draw state of the caller.
@@ -3049,7 +3070,9 @@ static void cycle_set(R_DrawState *ds, uint32_t cycle, const Cycle *from, bool t
  */
 static bool mix_plain(const R_ModelState *s) {
     const bool white = s->prim[0] == 255 && s->prim[1] == 255 && s->prim[2] == 255;
-    return s->prim[3] == 255 && s->fill == R_FILL_NONE && (s->mix == R_MIX_TEXEL_LIT || (s->mix == R_MIX_MODULATE && white));
+    const bool modulated_white = s->mix == R_MIX_MODULATE && white;
+    const bool lit_texel = s->mix == R_MIX_TEXEL_LIT || modulated_white;
+    return mix_opaque(s) && lit_texel;
 }
 
 /**
@@ -3069,7 +3092,7 @@ static void mix_set(const R_ModelState *s, bool textured, R_DrawState *ds) {
     }
     if (mix_plain(s))
         return;
-    if (s->mix == R_MIX_TEXEL && s->prim[3] == 255 && s->fill == R_FILL_NONE && textured) {
+    if (s->mix == R_MIX_TEXEL && mix_opaque(s) && textured) {
         ds->combiner_mode = R_COMBINER_TEXTURE_ONLY;
         return;
     }
@@ -3344,11 +3367,16 @@ static int submit(const DrawArgs *args) {
  * @return True when it is present, its colors and enums are in range and its mix takes its fill.
  */
 static bool state_ok(const R_ModelState *state) {
-    return state && all_finite(state->step, 3) && R_ImagePlayOk(&state->play) && state->blend <= R_BLEND_SCREEN &&
-           (uint32_t)state->mix < R_MIX_COUNT &&
-           (uint32_t)state->fill < R_FILL_COUNT && (state->fill == R_FILL_NONE || mix_takes_fill(state->mix)) &&
-           R_ValidateViewport(&state->view) &&
-           R_ValidateScissor(&state->scissor) && R_ValidateFog(&state->fog) && R_ValidateLight(&state->lights);
+    if (!state || !all_finite(state->step, 3) || !R_ImagePlayOk(&state->play))
+        return false;
+    const bool known = state->blend <= R_BLEND_SCREEN && (uint32_t)state->mix < R_MIX_COUNT &&
+                       (uint32_t)state->fill < R_FILL_COUNT;
+    if (!known)
+        return false;
+    if (state->fill != R_FILL_NONE && !mix_takes_fill(state->mix))
+        return false;
+    const bool framed = R_ValidateViewport(&state->view) && R_ValidateScissor(&state->scissor);
+    return framed && R_ValidateFog(&state->fog) && R_ValidateLight(&state->lights);
 }
 
 /**
@@ -3374,7 +3402,8 @@ static void vertex_shade(const ModelPart *p, uint32_t v, const float m[16], cons
     const float *n = p->shade_normals[v];
     /* The original gives a vertex with no normal the ambient light alone, which stands out as a dark corner beside a mapped
      * face. Where maps show, it takes the mean of the faces around it, each by its area. */
-    if (frame_lights.relief && !state->level && n[0] == 0.0f && n[1] == 0.0f && n[2] == 0.0f)
+    const bool blank = n[0] == 0.0f && n[1] == 0.0f && n[2] == 0.0f;
+    if (frame_lights.relief && !state->level && blank)
         n = p->normals[v];
     const float n_world[3] = {m[0] * n[0] + m[4] * n[1] + m[8] * n[2], m[1] * n[0] + m[5] * n[1] + m[9] * n[2],
                               m[2] * n[0] + m[6] * n[1] + m[10] * n[2]};
@@ -3506,7 +3535,9 @@ static bool motion_keep(const ModelPart *p, const Placement *at, const R_ModelSt
     motion->at.before = arena_copy(at->before, bytes);
     motion->at.mirrored = arena_copy(at->mirrored, at->count);
     motion->now = arena_alloc(bytes);
-    if (!motion->at.matrices || !motion->at.before || !motion->at.mirrored || !motion->now)
+    const bool no_poses = !motion->at.matrices || !motion->at.before;
+    const bool no_turns = !motion->at.mirrored || !motion->now;
+    if (no_poses || no_turns)
         return false;
     motions = motion;
     return true;
@@ -3578,7 +3609,8 @@ static bool lights_same(const R_LightState *a, const R_LightState *b) {
 static bool placed_shade_same(const Placed *at, const R_ModelState *state, bool painted) {
     const bool lit = state->vertex_light != nullptr;
     const bool repainted = at->shaded && at->painted;
-    if (painted || repainted)
+    const bool either_painted = painted || repainted;
+    if (either_painted)
         return at->shaded && at->painted == painted;
     if (!at->shaded || at->vertex_lit != lit || at->lights.enabled != state->lights.enabled)
         return false;
@@ -3767,7 +3799,8 @@ static Placed *placed_level(const Model *model, uint32_t part, const Placement *
  *         saw.
  */
 static const Pack_LightPiece *baked_piece(const Model *model, const R_ModelState *state) {
-    if (!frame_lights.level || !state->level || state->bake == 0 || state->bake > frame_lights.level->bake.piece_count)
+    const bool unbaked = !frame_lights.level || !state->level;
+    if (unbaked || state->bake == 0 || state->bake > frame_lights.level->bake.piece_count)
         return nullptr;
     const Pack_LightPiece *piece = &frame_lights.level->bake.pieces[state->bake - 1u];
     uint32_t corners = 0;
@@ -3931,7 +3964,8 @@ static DrawKind draw_kind(const Model *model, const ModelPart *p, const R_Materi
      * hue and its dark corners from it and all brightness from the rig. A level with a light profile holds both in its bake. */
     const bool pane = state->pickup && !kind.solid;
     const bool textured = model->variations[p->material].count != 0;
-    const bool shaded = pane || (!kind.linear && textured && mix_plain(state));
+    const bool matte = !kind.linear && textured && mix_plain(state);
+    const bool shaded = pane || matte;
     kind.painted = kind.leveled && !shaded;
     return kind;
 }
@@ -3961,7 +3995,8 @@ static bool draw_mesh(const Model *model, uint32_t part, const Placement *at, co
     out->vertices = arena_alloc((size_t)p->vertex_count * sizeof *out->vertices);
     if (kind->lit)
         out->normals = arena_alloc((size_t)p->vertex_count * sizeof *out->normals);
-    if (!out->vertices || (kind->lit && !out->normals))
+    const bool no_normals = kind->lit && !out->normals;
+    if (!out->vertices || no_normals)
         return false;
     part_place(p, at, state, kind->painted, out->vertices, out->normals);
     return true;
@@ -4049,7 +4084,8 @@ static int world_use(const R_ModelState *state, const R_Vertex *vertices, uint32
  * @return True for a part of a body.
  */
 static bool draw_bodily(const R_ModelState *state, const DrawKind *kind) {
-    return state->caster != 0 && (!state->pickup || kind->leveled);
+    const bool worn = !state->pickup || kind->leveled;
+    return state->caster != 0 && worn;
 }
 
 /**
@@ -4186,7 +4222,9 @@ static int draw_part_skinned(const Model *model, uint32_t part, const float (*bo
     float (*before)[16] = arena_alloc(bytes);
     uint8_t *ready = arena_alloc((size_t)bone_count);
     uint8_t *mirrored = arena_alloc((size_t)bone_count);
-    if (!world_bones || !before || !ready || !mirrored)
+    const bool no_matrices = !world_bones || !before;
+    const bool no_marks = !ready || !mirrored;
+    if (no_matrices || no_marks)
         return fail(MOTECH_ERR_NOMEM, "no memory for the bone matrices");
     /* A bone no vertex of the part names keeps zeros. */
     memset(world_bones, 0, bytes);
@@ -4259,7 +4297,8 @@ int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], ui
  *         a missing view or an owner that published no pose, or MOTECH_ERR_NOMEM.
  */
 int R_ModelDrawStatic(R_ModelHandle model, const float world[16], const R_ModelState *state) {
-    if (!state_ok(state) || !variation_ok(state) || !world || !all_finite(world, 16))
+    const bool bad_state = !state_ok(state) || !variation_ok(state);
+    if (bad_state || !world || !all_finite(world, 16))
         return fail(MOTECH_ERR_INVALID, "a static model draw needs a state, a known texture variation and a finite world matrix");
     pthread_mutex_lock(&lock);
     const Model *m = model_at(model);
@@ -4271,7 +4310,8 @@ int R_ModelDrawStatic(R_ModelHandle model, const float world[16], const R_ModelS
         status = fail(MOTECH_ERR_INVALID, "the vertex light does not cover the lit vertices of the model");
     else if (!frame_unseen)
         status = pose_for(state->owner, R_INTERP_SIMPLE, 0, world, &pose);
-    for (uint32_t i = 0; status == MOTECH_OK && !frame_unseen && m && i < m->part_count; ++i)
+    const bool drawn = !frame_unseen && m;
+    for (uint32_t i = 0; status == MOTECH_OK && drawn && i < m->part_count; ++i)
         status = draw_part(m, i, &pose, state);
     pthread_mutex_unlock(&lock);
     return status;

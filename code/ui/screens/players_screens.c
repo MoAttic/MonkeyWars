@@ -48,10 +48,8 @@ enum {
 #define BIND_SIDE_W 86.0f
 #define BIND_MIDDLE_W 68.0f
 
-/* The room above and under the rows of the short pages, so the hub and Controllers stand equally tall. */
-#define HUB_TOP_H 17.5f
-#define HUB_FOOT_H 20.5f
-#define SELECT_GAP_H 23.0f
+/* The room over the settings of the two short pages, so the hub and Controllers stand equally tall. */
+#define SHORT_HEAD_H 17.5f
 
 /** Display words of the fixed keys. A row with rom_id 0 is a port word: the cartridge has no such string. */
 static const struct {
@@ -559,12 +557,12 @@ static float level_of(void *state, int id)
 
 /* The trees. A constant tree never holds a position, an inset or a color. */
 static const MwuiNode hub_rows[] = {
-    {.kind = MWUI_SPACER, .min_h = HUB_TOP_H},
+    {.kind = MWUI_SPACER, .min_h = SHORT_HEAD_H},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_SELECT, .text_key = "hub.select"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BINDINGS, .text_key = "hub.bindings"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_KEYBOARD, .text_key = "hub.keyboard"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_GAMEPAD, .text_key = "hub.gamepad"},
-    {.kind = MWUI_SPACER, .min_h = HUB_FOOT_H},
+    {.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BACK, .text_key = "players.back"},
 };
 static const MwuiNode hub_root = {.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1,
@@ -613,16 +611,15 @@ static MwuiNode player_row(int owner)
  */
 static const MwuiNode *build_select(void)
 {
-    const MwuiNode gap = {.kind = MWUI_SPACER, .min_h = SELECT_GAP_H};
     int count = 0;
     select_nodes[count++] = player_row(PLAYERS_SCREEN_SELECT);
-    select_nodes[count++] = gap;
+    select_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = SHORT_HEAD_H};
     select_nodes[count++] = (MwuiNode){.kind = MWUI_CHOICE, .id = PLAYERS_ID_PLUGGED, .text_key = "select.plugged",
                                        .value_key = "select.plugged.value", .disabled = roster_fixed || player == 0};
     select_nodes[count++] = (MwuiNode){.kind = MWUI_CHOICE, .id = PLAYERS_ID_INPUT, .text_key = "select.input",
                                        .value_key = "select.input.value", .disabled = roster_fixed || !plugged(player)};
     select_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_REFRESH, .text_key = "select.refresh"};
-    select_nodes[count++] = gap;
+    select_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP};
     select_nodes[count++] = back_row;
     select_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, .children = select_nodes,
                              .child_count = count};
@@ -662,7 +659,7 @@ static const MwuiNode *build_device(int owner)
                                            .id = PLAYERS_ID_ROW_FIRST + i, .text_key = device_keys[i][0],
                                            .value_key = device_keys[i][1]};
     }
-    float room = MWUI_SUBPAGE_FOOT_GAP;
+    float room = MWUI_ACTIONS_GAP;
     if (shown_device == PLAYERS_DEVICE_PAD) {
         /* Both tabs are as tall as the longer one, so BACK stays in place. */
         const MwuiSpacing *spacing = &mwui_theme_shared()->spacing;
@@ -707,7 +704,7 @@ static const MwuiNode *build_bindings(void)
     bind_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_RESET, .text_key = "bind.reset"};
     const float missing = (float)(IN_BINDING_PAGE_ROWS - listed);
     bind_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER,
-                                     .min_h = MWUI_SUBPAGE_FOOT_GAP + missing * (spacing->compact_h + spacing->gap)};
+                                     .min_h = MWUI_ACTIONS_GAP + missing * (spacing->compact_h + spacing->gap)};
     bind_nodes[count++] = back_row;
     bind_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, .children = bind_nodes,
                            .child_count = count};

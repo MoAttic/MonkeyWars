@@ -151,7 +151,7 @@ const MwuiNode *Content_Build(void *state, int *focus_id)
     }
     const MwuiSpacing *spacing = &mwui_theme_shared()->spacing;
     const float free = lines < TAB_ROWS ? (float)(TAB_ROWS - lines) * (spacing->compact_h + spacing->gap) : 0.0f;
-    nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_SUBPAGE_FOOT_GAP + free};
+    nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP + free};
     if (asks)
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_CANCEL, .text_key = "pak.cancel"};
     else

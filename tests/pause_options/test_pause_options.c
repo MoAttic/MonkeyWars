@@ -362,7 +362,8 @@ static void match_rows(void) {
         Test_Check(find(root, ids[i]) && find(root, ids[i])->disabled == s_view.match_row_off[i], "row is greyed by the match kind");
     }
     Test_Check(find(root, PAUSE_ROW_COUNT) != nullptr, "the player count row stays");
-    Test_Check(root->child_count == 7, "the match menu holds the four limits, the count, start and back, no rules or seating");
+    Test_Check(root->child_count == 8 && root->children[5].kind == MWUI_SPACER,
+               "the match menu holds the four limits and the count, then start and back apart from them, no rules or seating");
     Test_Check(focus == PAUSE_ROW_MATCH_START, "focus starts on start");
 }
 
@@ -386,8 +387,9 @@ static void rules_locked(void) {
     const UI_ScreenDef *def = def_of(23);
     Test_Check(strcmp(def->text(def->state, "value.cheat2"), "YES") == 0, "an open cheat that is on shows the cartridge's YES");
     Test_Check(strcmp(def->text(def->state, "value.cheat0"), "NO") == 0, "a locked cheat shows the cartridge's NO");
-    Test_Check(find(root, PAUSE_ROW_RULES_BACK) != nullptr && root->child_count == PAUSE_CHEAT_COUNT + 1,
-               "the cheats page holds the four cheats and back, no code entry row");
+    Test_Check(find(root, PAUSE_ROW_RULES_BACK) != nullptr && root->child_count == PAUSE_CHEAT_COUNT + 2 &&
+                   root->children[PAUSE_CHEAT_COUNT].kind == MWUI_SPACER,
+               "the cheats page holds the four cheats and back apart from them, no code entry row");
 }
 
 /** Screen 25 is the cartridge's Rumble Pak notice in one menu panel: its five lines, a blank, its press the A button prompt

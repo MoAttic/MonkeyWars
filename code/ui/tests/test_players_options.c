@@ -177,7 +177,7 @@ static void check_margin(void)
     Test_Check(root && root->child_count > 2, "the device tree builds");
     const MwuiNode *back = &root->children[root->child_count - 1];
     const MwuiNode *gap = &root->children[root->child_count - 2];
-    Test_Check(back->id == PLAYERS_ID_BACK && gap->kind == MWUI_SPACER && gap->min_h >= MWUI_SUBPAGE_FOOT_GAP,
+    Test_Check(back->id == PLAYERS_ID_BACK && gap->kind == MWUI_SPACER && gap->min_h >= MWUI_ACTIONS_GAP,
                "a bottom margin stands above BACK");
 }
 

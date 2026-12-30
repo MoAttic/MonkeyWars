@@ -287,6 +287,7 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
 static const MwuiNode notice_children[] = {
     {.kind = MWUI_LABEL, .text_key = "trials.notice.head"},
     {.kind = MWUI_LABEL, .text_key = "trials.notice.body"},
+    {.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP},
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_OK, .text_key = "trials.ok"},
 };
 static const MwuiNode notice_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(notice_children)};
@@ -308,7 +309,7 @@ static const MwuiNode quit_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(quit_childr
  */
 static const MwuiNode *trials_build_list(void *state, int *focus_id) {
     static char keys[TRIALS_LIST_ROWS][TRIALS_TEXT_SIZE];
-    static MwuiNode rows[TRIALS_LIST_ROWS + 1], root;
+    static MwuiNode rows[TRIALS_LIST_ROWS + 2], root;
     TrialsList list;
     int count = 0;
     (void)state;
@@ -332,6 +333,7 @@ static const MwuiNode *trials_build_list(void *state, int *focus_id) {
         Com_Text(keys[i], sizeof keys[i], "%c%s", MWUI_LITERAL_PREFIX, title);
         rows[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_LIST_FIRST + first + i, .text_key = keys[i]};
     }
+    rows[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP};
     rows[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"};
     root = (MwuiNode){.kind = MWUI_PANEL, .children = rows, .child_count = count};
     return &root;

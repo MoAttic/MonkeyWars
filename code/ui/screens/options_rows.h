@@ -115,7 +115,6 @@ typedef struct OptPage {
     int count;
     float row_h;                    /**< Height of a row in design units, 0 for the row height of the theme. */
     float letters;                  /**< How many times larger the words are than the theme's, 0 for 1. */
-    float back_gap;                 /**< Room in design units above the group at the foot, 0 for none. */
     bool by_mod;                    /**< Its tabs are the game and each bound mod, and it has none while no mod is bound. */
     bool start_on_back;             /**< The cursor opens on the last row, GO BACK or CANCEL, in place of the first. */
 } OptPage;

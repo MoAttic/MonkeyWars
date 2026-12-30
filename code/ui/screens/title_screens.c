@@ -79,6 +79,7 @@ static float title_level(void *state, int id) {
 static const MwuiNode *legal_notice(void *state, int *focus_id) {
     static const MwuiNode rows[] = {
         {.kind = MWUI_LABEL, .text_key = "legal_text"},
+        {.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_LEGAL_CONTINUE, .text_key = "continue"},
     };
     static const MwuiNode column[] = {
@@ -182,11 +183,8 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
     return &root;
 }
 
-/** The room above GO BACK on the new game page in design units: 9 rows of the menu grid between it and CONTINUE. */
-#define NEW_GAME_GAP_H (9.0f * 240.0f / 222.0f)
-
 /**
- * Builds the page a loaded player of the trials starts from: NEW GAME, CONTINUE and, apart from them, GO BACK.
+ * Builds the page a loaded player of the trials starts from: NEW GAME and, apart from it, CONTINUE and GO BACK.
  * @param state Unused.
  * @param focus_id Receives CONTINUE, the row the page opens on.
  * @return The root of the tree.
@@ -194,8 +192,8 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
 static const MwuiNode *new_game_choice(void *state, int *focus_id) {
     static const MwuiNode rows[] = {
         {.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_GAME, .text_key = "new_game"},
+        {.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_CONTINUE, .text_key = "continue"},
-        {.kind = MWUI_SPACER, .min_h = NEW_GAME_GAP_H},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_BACK, .text_key = "back"},
     };
     static const MwuiNode column[] = {

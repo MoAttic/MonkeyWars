@@ -17,10 +17,12 @@ extern "C" {
 
 /* The one width of every page under Options, in design units of the 426 by 240 design. */
 #define MWUI_SUBPAGE_W 260.0f
-/* The room in design units under the title and tab selector of such a page, and above the group at its foot, which GO BACK
- * ends. The gap of the theme stands on both sides of each. */
+/* The room in design units under the title and tab selector of such a page. The gap of the theme stands on both sides. */
 #define MWUI_SUBPAGE_HEAD_GAP 4.0f
-#define MWUI_SUBPAGE_FOOT_GAP 8.0f
+/* The room in design units above the actions that end a menu, on every menu: the one that leads on, as CONTINUE, and GO BACK right
+ * under it. With the gap of the theme it sets them 56 pixels of a picture 1080 high farther down than the next row would stand, as
+ * STEEL_ACTIONS_CLEAR does on the pages of the menu grid. */
+#define MWUI_ACTIONS_GAP 10.4f
 
 /* The skins a node can wear. MWUI_SKIN_NONE draws no texture. */
 typedef enum {

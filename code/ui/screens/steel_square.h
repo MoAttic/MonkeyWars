@@ -31,9 +31,11 @@ extern "C" {
 #define STEEL_LIST 440.0f
 #define STEEL_PITCH 71.0f
 #define STEEL_FOOT 905.0f
-/** The two ways off a page of the wide square, one under the other and apart from what stands above: CONTINUE, then GO BACK. */
+/** The two ways off a page of the menu grid, one under the other: the one that leads on, as CONTINUE, then GO BACK. The middle of
+ * the last line above them is at least STEEL_ACTIONS_CLEAR over the first. */
 #define STEEL_CONTINUE 876.0f
 #define STEEL_GO_BACK 930.0f
+#define STEEL_ACTIONS_CLEAR 110.0f
 
 /** The size of an arrow of the archive in its own pixels. */
 enum { STEEL_ARROW_LONG = 10, STEEL_ARROW_DEEP = 4 };

@@ -292,24 +292,22 @@ static_assert(sizeof k_credits_rows / sizeof k_credits_rows[0] == OPT_CREDITS_SH
 
 /* The number of entries of a table. */
 #define ENTRIES(table) ((int)(sizeof(table) / sizeof((table)[0])))
-/* The first page of the options: a pane 1060 by 708 pixels large at 1080 lines, with larger words. */
+/* The first page of the options: a pane 1060 by 736 pixels large at 1080 lines, with larger words. */
 #define ROOT_PAGE(id, label, table)                                                                      \
     {.owner = (id), .name = (label), .min_w = 235.6f, .rows = (table), .count = ENTRIES(table), .row_h = 17.6f, \
-     .letters = 1.15f, .back_gap = 3.8f}
+     .letters = 1.15f}
 /* What every page under the first one shares: its rows and the one width of the sub pages. */
 #define SUB_ROWS(id, label, table) \
     .owner = (id), .name = (label), .min_w = MWUI_SUBPAGE_W, .rows = (table), .count = ENTRIES(table)
 
 static const OptPage k_pages[] = {
     ROOT_PAGE(20001, "Options", k_options_rows),
-    {SUB_ROWS(20002, "Video options", k_video_rows), .tabs = k_video_tabs, .tab_count = ENTRIES(k_video_tabs),
-     .back_gap = MWUI_SUBPAGE_FOOT_GAP},
-    {SUB_ROWS(20005, "Game options", k_game_rows), .tabs = k_game_tabs, .tab_count = ENTRIES(k_game_tabs),
-     .back_gap = MWUI_SUBPAGE_FOOT_GAP},
-    {SUB_ROWS(20028, "Audio options", k_audio_rows), .back_gap = MWUI_SUBPAGE_FOOT_GAP},
+    {SUB_ROWS(20002, "Video options", k_video_rows), .tabs = k_video_tabs, .tab_count = ENTRIES(k_video_tabs)},
+    {SUB_ROWS(20005, "Game options", k_game_rows), .tabs = k_game_tabs, .tab_count = ENTRIES(k_game_tabs)},
+    {SUB_ROWS(20028, "Audio options", k_audio_rows)},
     /* A tab for the game and one for each mod. The cursor opens on GO BACK. */
-    {SUB_ROWS(20032, "Cheats", k_cheats_rows), .back_gap = MWUI_SUBPAGE_FOOT_GAP, .by_mod = true, .start_on_back = true},
-    {SUB_ROWS(OPT_PAGE_CREDITS, "Credits", k_credits_rows), .back_gap = MWUI_SUBPAGE_FOOT_GAP, .start_on_back = true},
+    {SUB_ROWS(20032, "Cheats", k_cheats_rows), .by_mod = true, .start_on_back = true},
+    {SUB_ROWS(OPT_PAGE_CREDITS, "Credits", k_credits_rows), .start_on_back = true},
     /* A question whose cursor opens on its last answer. It has no group at its foot. */
     {SUB_ROWS(OPT_PAGE_N64_RESET, "N64 reset confirmation", k_n64_reset_rows), .start_on_back = true},
 };
@@ -1380,9 +1378,9 @@ static int tab_rows(const OptPage *page, int tab) {
 }
 
 /**
- * Gives the room above the group at the foot of a page: its gap and, on a tab with fewer rows than the longest one, the room
+ * Gives the room above the group at the foot of a page: that of every menu and, on a tab with fewer rows than the longest one, the room
  * of the missing rows, so the box is as tall on every tab.
- * @param page Page table with a gap.
+ * @param page Page table.
  * @param tab The tab that shows.
  * @return The room in design units.
  */
@@ -1395,7 +1393,7 @@ static float foot_room(const OptPage *page, int tab) {
         longest = rows > longest ? rows : longest;
     }
     const float row_h = page->row_h > 0.0f ? page->row_h : spacing->compact_h;
-    return page->back_gap + (float)(longest - shown) * (row_h + spacing->gap);
+    return MWUI_ACTIONS_GAP + (float)(longest - shown) * (row_h + spacing->gap);
 }
 
 /**
@@ -1481,7 +1479,7 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         const OptRow *row = &page->rows[i];
         if (!tab_shows(page, row, active_tab))
             continue;
-        if (row->foot && !footed && page->back_gap > 0.0f) {
+        if (row->foot && !footed) {
             built->kids[written++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = foot_room(page, active_tab)};
             footed = true;
         }

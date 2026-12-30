@@ -180,8 +180,16 @@ static bool pause_snapshot(PauseTree *tree) {
 }
 
 /**
+ * Makes the room that stands above the actions at the foot of a flat page.
+ * @return The node by value.
+ */
+static MwuiNode pause_actions_gap(void) {
+    return (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP};
+}
+
+/**
  * Keeps the cursor over a rebuild of a flat page.
- * @param rows The rows written, each with an id.
+ * @param rows The rows written. One that is only room has no id.
  * @param count The rows written.
  * @param focus The row under the cursor, 0 for none.
  * @param fallback The default row.
@@ -189,7 +197,7 @@ static bool pause_snapshot(PauseTree *tree) {
  */
 static int pause_keep_focus(const MwuiNode *rows, int count, int focus, int fallback) {
     for (int i = 0; i < count; i++) {
-        if (rows[i].id == focus && !rows[i].disabled) {
+        if (focus != 0 && rows[i].id == focus && !rows[i].disabled) {
             return focus;
         }
     }
@@ -278,10 +286,11 @@ static const MwuiNode *pause_build_match(void *state, int *focus_id) {
         tree->rows[i].disabled = tree->view.match_row_off[i];
     }
     tree->rows[4] = pause_node(MWUI_CHOICE, PAUSE_ROW_COUNT, "match.count", "value.count");
-    tree->rows[5] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_START, "match.start", nullptr);
-    tree->rows[6] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_BACK, "match.back", nullptr);
-    *focus_id = pause_keep_focus(tree->rows, 7, *focus_id, PAUSE_ROW_MATCH_START);
-    return pause_panel(tree, 7);
+    tree->rows[5] = pause_actions_gap();
+    tree->rows[6] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_START, "match.start", nullptr);
+    tree->rows[7] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_BACK, "match.back", nullptr);
+    *focus_id = pause_keep_focus(tree->rows, 8, *focus_id, PAUSE_ROW_MATCH_START);
+    return pause_panel(tree, 8);
 }
 
 /**
@@ -309,10 +318,11 @@ static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
             first = PAUSE_ROW_CHEAT0 + i;
         }
     }
-    tree->rows[PAUSE_CHEAT_COUNT] = pause_node(MWUI_BUTTON, PAUSE_ROW_RULES_BACK, "rules.back", nullptr);
-    *focus_id = pause_keep_focus(tree->rows, PAUSE_CHEAT_COUNT + 1, *focus_id,
+    tree->rows[PAUSE_CHEAT_COUNT] = pause_actions_gap();
+    tree->rows[PAUSE_CHEAT_COUNT + 1] = pause_node(MWUI_BUTTON, PAUSE_ROW_RULES_BACK, "rules.back", nullptr);
+    *focus_id = pause_keep_focus(tree->rows, PAUSE_CHEAT_COUNT + 2, *focus_id,
                                  first > 0 ? first : PAUSE_ROW_RULES_BACK);
-    return pause_panel(tree, PAUSE_CHEAT_COUNT + 1);
+    return pause_panel(tree, PAUSE_CHEAT_COUNT + 2);
 }
 
 /** The text keys of the five Rumble Pak lines, in the order the cartridge shows them. */

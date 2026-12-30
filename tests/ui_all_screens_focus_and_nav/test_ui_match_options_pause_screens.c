@@ -6,17 +6,22 @@
 #include <limits.h>
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
 
+#include "../fake_trials.h"
 #include "game/include/PORT/MENU_SEAM.H"
 #include "motech/pointer.h"
 #include "motech/viewport.h"
 #include "test_check.h"
 #include "ui/mwui_theme.h"
+#include "ui/screens/content_screen.h"
 #include "ui/screens/headcount.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/players_state.h"
+#include "ui/screens/steel_square.h"
+#include "ui/screens/title_state.h"
 #include "ui/ui_screen.h"
 
 /* The pause, match and count screens choose their own row on every build. */
@@ -295,6 +300,85 @@ static void refused_state(void) {
     match->options = (MatchOptions){0};
 }
 
+/* How the actions at the foot of a page are placed: under the last row, under the longest tab, or at a height of the menu grid. */
+typedef enum FootKind { FOOT_ROWS = 0, FOOT_TABS, FOOT_GRID } FootKind;
+
+/* The lowest edge and middle of the rows over a height, as shares of the picture. */
+typedef struct Above {
+    float edge, middle;
+} Above;
+
+static Above above_of(const UI_SceneRow *rows, int count, float y) {
+    Above above = {0};
+    for (int i = 0; i < count; ++i) {
+        const float middle = 0.5f * (rows[i].y0 + rows[i].y1);
+        if (middle < y) {
+            above.edge = fmaxf(above.edge, rows[i].y1);
+            above.middle = fmaxf(above.middle, middle);
+        }
+    }
+    return above;
+}
+
+/* The action that leads on stands right over GO BACK, and the same clear space parts the two from what stands above. A menu with
+ * nothing to lead on to keeps that space over GO BACK alone. */
+static void check_foot(int owner, int on, int back, FootKind kind) {
+    const float unit = 1.0f / mwui_theme_shared()->design_h, near = 0.02f * unit, gap = mwui_theme_shared()->spacing.gap * unit;
+    const int layer = open_alone(owner);
+    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    const int count = UI_SceneRows(layer, rows, UI_SCENE_MAX_BOXES);
+    const UI_SceneRow *first = nullptr, *last = nullptr;
+    for (int i = 0; i < count; ++i) {
+        first = rows[i].focusable && rows[i].id == (on ? on : back) ? &rows[i] : first;
+        last = rows[i].focusable && rows[i].id == back ? &rows[i] : last;
+    }
+    Test_Check(first && last, "the menu has its actions");
+    const float first_middle = 0.5f * (first->y0 + first->y1), last_middle = 0.5f * (last->y0 + last->y1);
+    for (int i = 0; i < count; ++i)
+        Test_Check(rows[i].y1 <= last->y1 + near, "nothing stands under GO BACK");
+    const Above above = above_of(rows, count, first_middle - near);
+    const float room = first->y0 - above.edge, clear = MWUI_ACTIONS_GAP * unit + 2.0f * gap;
+    bool right = kind == FOOT_ROWS ? fabsf(room - clear) <= near : room >= clear - near;
+    if (kind == FOOT_GRID)
+        right = fabsf(1080.0f * last_middle - STEEL_GO_BACK) < 1.0f &&
+                1080.0f * (first_middle - above.middle) >= STEEL_ACTIONS_CLEAR - 0.5f;
+    if (!right)
+        (void)fprintf(stderr, "screen %d: %.2f units over the actions\n", owner, (double)(room / unit));
+    Test_Check(right, "the clear space of every menu stands over its actions");
+    if (on && kind == FOOT_GRID)
+        Test_Check(fabsf(1080.0f * first_middle - STEEL_CONTINUE) < 1.0f, "the action that leads on has one height");
+    else if (on)
+        Test_Check(fabsf(last->y0 - first->y1 - gap) <= near, "GO BACK stands right under the action that leads on");
+}
+
+static void feet(void) {
+    static const struct {
+        int owner, on, back;
+        FootKind kind;
+    } menus[] = {
+        {HEADCOUNT_SCREEN, HEADCOUNT_ID_CONTINUE, HEADCOUNT_ID_BACK, FOOT_GRID},
+        {MATCH_SCREEN_OPTIONS, MATCH_ROW_START, MATCH_ROW_BACK, FOOT_GRID},
+        {TITLE_OWNER_NEW_GAME, TITLE_ID_NEW_CONTINUE, TITLE_ID_NEW_BACK, FOOT_ROWS},
+        {PAUSE_SCREEN_MATCH, PAUSE_ROW_MATCH_START, PAUSE_ROW_MATCH_BACK, FOOT_ROWS},
+        {PAUSE_SCREEN_RULES, 0, PAUSE_ROW_RULES_BACK, FOOT_ROWS},
+        {MATCH_SCREEN_MULTIPLAYER, 0, MATCH_ROW_BACK, FOOT_ROWS},
+        {TRIALS_OWNER_SUBMENU, 0, TRIALS_ID_BACK, FOOT_ROWS},
+        {PLAYERS_SCREEN_HUB, 0, PLAYERS_ID_BACK, FOOT_ROWS},
+        {PLAYERS_SCREEN_SELECT, 0, PLAYERS_ID_BACK, FOOT_ROWS},
+        {PLAYERS_SCREEN_KEYBOARD, 0, PLAYERS_ID_BACK, FOOT_ROWS},
+        {PLAYERS_SCREEN_GAMEPAD, 0, PLAYERS_ID_BACK, FOOT_TABS},
+        {PLAYERS_SCREEN_BINDINGS, 0, PLAYERS_ID_BACK, FOOT_TABS},
+        {CONTENT_SCREEN_OWNER, 0, CONTENT_ROW_BACK, FOOT_TABS}};
+    for (size_t i = 0; i < sizeof menus / sizeof menus[0]; ++i)
+        check_foot(menus[i].owner, menus[i].on, menus[i].back, menus[i].kind);
+    for (int i = 0; i < Options_PageCount(); ++i) {
+        const OptPage *page = Options_PageAt(i);
+        /* The reset is a question, and the lines of the credits are no rows. */
+        if (page->owner != OPT_PAGE_N64_RESET && page->owner != OPT_PAGE_CREDITS)
+            check_foot(page->owner, 0, page->count, Options_TabCount(page) > 0 ? FOOT_TABS : FOOT_ROWS);
+    }
+}
+
 int main(void) {
     UI_ScreensRegisterAll();
 
@@ -310,6 +394,7 @@ int main(void) {
     options_edges();
     vanishing_rows();
     refused_state();
+    feet();
 
     UI_ScreenReset();
     return 0;

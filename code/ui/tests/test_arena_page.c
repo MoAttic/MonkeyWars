@@ -24,6 +24,7 @@
 #include "../screens/console_page.h"
 #include "../screens/match_heads.h"
 #include "../screens/mode_words.h"
+#include "../screens/steel_square.h"
 #include "../ui_screen.h"
 
 enum { RECORDS = 201, PICTURE = 8, GLYPH_W = 9, GLYPH_CELL = 12, FONT_LINE = 10, FONT_BANKS = 7, MAX_IDS = 512 };
@@ -458,11 +459,17 @@ static void check_mode_page(const UI_Assets *assets) {
             UI_SceneRow rows[MAX_IDS];
             const int total = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
             int modes = 0, back = 0;
+            float last = 0.0f, way_back = 0.0f; /* the middles of the last mode and of GO BACK */
             for (int i = 0; i < total; i++) {
                 modes += rows[i].focusable && rows[i].id >= MATCH_ROW_KIND && rows[i].id < MATCH_ROW_KIND + count;
                 back += rows[i].focusable && rows[i].id == MATCH_ROW_BACK;
+                const float middle = 540.0f * (rows[i].y0 + rows[i].y1);
+                last = rows[i].id == MATCH_ROW_KIND + count - 1 ? middle : last;
+                way_back = rows[i].id == MATCH_ROW_BACK ? middle : way_back;
             }
             Test_Check(modes == count && back == 1, "each mode is a row over GO BACK");
+            Test_Check(fabsf(way_back - STEEL_GO_BACK) < 1.0f && way_back - last >= STEEL_ACTIONS_CLEAR,
+                       "which stands where every page of the menu grid has it, clear of the last mode");
             Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_KIND + match->kind_chosen, "the cursor stands on the chosen mode");
         }
     }

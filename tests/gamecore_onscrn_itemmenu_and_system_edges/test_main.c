@@ -49,6 +49,8 @@ bool Sys_RenderTargetSize(uint32_t *width, uint32_t *height) {
     return true;
 }
 
+int g_unseenFrames;
+
 int R_FrameBegin(uint32_t width, uint32_t height) {
     (void)width;
     (void)height;
@@ -65,13 +67,13 @@ bool R_FrameReplayable(void) {
     return true;
 }
 
-int R_FrameEnd(R_FramePacket *packet) {
-    (void)packet;
+int R_FrameUnseen(void) {
+    ++g_unseenFrames;
     return MOTECH_OK;
 }
 
-void R_FramePacketFree(R_FramePacket *packet) {
-    (void)packet;
+int R_FrameDrop(void) {
+    return MOTECH_OK;
 }
 
 const MoTechRendererApi *R_RendererApi(void) {

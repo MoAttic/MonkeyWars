@@ -300,6 +300,23 @@ static void image_decode(void) {
     free(palette);
 }
 
+extern int g_unseenFrames; /* how often the HUD marked a frame that no picture shows */
+
+static void unseen_frames(void) {
+    const int before = g_unseenFrames;
+    Test_Frame(640, 480);
+    Hud_FrameDiscard();
+    Test_Check(g_unseenFrames == before, "a frame that a picture shows is not marked");
+    Hud_FramesUnseen(true);
+    Test_Frame(640, 480);
+    Test_Frame(640, 480);
+    Test_Check(g_unseenFrames == before + 2, "every frame of an unseen tick is marked");
+    Hud_FramesUnseen(false);
+    Test_Frame(640, 480);
+    Test_Check(g_unseenFrames == before + 2, "and the one after them is not");
+    Hud_FrameDiscard();
+}
+
 static void frame_states(void) {
     CHECK_FATAL(Hud_FramePublish(0, NAN), "a not a number alpha is fatal");
     CHECK_FATAL(Hud_FramePublish(0, -0.001), "a negative alpha is fatal");
@@ -332,6 +349,7 @@ void Test_Hud(void) {
     contain_fit();
     layout_at_sizes();
     frame_states();
+    unseen_frames();
     frames_at_sizes();
     tall_panes();
     hostile_draws();

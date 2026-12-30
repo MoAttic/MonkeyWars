@@ -178,15 +178,9 @@ int wrap_R_FrameBegin(uint32_t width, uint32_t height) {
     return MOTECH_OK;
 }
 
-int wrap_R_FrameEnd(void *packet) __asm__("__wrap_R_FrameEnd");
-int wrap_R_FrameEnd(void *packet) {
-    (void)packet;
+int wrap_R_FrameDrop(void) __asm__("__wrap_R_FrameDrop");
+int wrap_R_FrameDrop(void) {
     return MOTECH_OK;
-}
-
-void wrap_R_FramePacketFree(void *packet) __asm__("__wrap_R_FramePacketFree");
-void wrap_R_FramePacketFree(void *packet) {
-    (void)packet;
 }
 
 R_TextureHandle wrap_R_RegisterTexture(uint32_t width, uint32_t height,

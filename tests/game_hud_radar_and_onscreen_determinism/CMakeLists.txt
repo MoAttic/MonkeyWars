@@ -5,7 +5,7 @@
 set(wrapped
     malloc
     Sys_SetRenderSize Sys_RenderTargetSize Sys_Engine Sys_CvarInt motech_engine_cvars
-    R_FrameBegin R_FrameEnd R_FramePacketFree R_RegisterTexture
+    R_FrameBegin R_FrameDrop R_RegisterTexture
     R_HudBegin R_HudEnd R_HudDepthClear R_HudFill R_HudImage R_HudPicture R_HudPicturePlay R_HudTextXY
     R_FontLanguageSet R_FontLookup R_FontRemember R_FontRememberCell
     Scene_StartWorldEffect Cache_UnlockResource Camera_PlayerOf

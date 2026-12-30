@@ -209,13 +209,12 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
     return MOTECH_OK;
 }
 
-int R_FrameEnd(R_FramePacket *packet) {
-    (void)packet;
+int R_FrameUnseen(void) {
     return MOTECH_OK;
 }
 
-void R_FramePacketFree(R_FramePacket *packet) {
-    (void)packet;
+int R_FrameDrop(void) {
+    return MOTECH_OK;
 }
 
 int R_HudBegin(int player, const R_Viewport *view) {

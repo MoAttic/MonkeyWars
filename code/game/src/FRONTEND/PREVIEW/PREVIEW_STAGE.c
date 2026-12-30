@@ -31,7 +31,7 @@ Shared_ParticleLighting *Preview_StageLight(void) {
 Shared_ParticleLighting *Preview_BayLight(void) {
     static Shared_ParticleLighting record;
     record = *Preview_StageLight();
-    record.rim = 150;
+    record.rim = 190;
     record.rimDirection[0] = 42; /* the left of the picture */
     record.rimDirection[1] = 74;
     record.rimDirection[2] = -84;

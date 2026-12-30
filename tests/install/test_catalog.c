@@ -685,10 +685,11 @@ static void sound_ids(const Pack_Pk3 *pk3)
     static const char *const tables[] = {INST_CUES_FILE, INST_CUES_BANK_FILE};
     static const unsigned absent[] = {0,    1,    350,  351,  352,  353,  354,  355,  356,
                                       357,  358,  359,  360,  361,  362,  416,  420,  454,
-                                      513,  552,  810,  905,  1032, 1120, 1610, 1622, 1840,
-                                      1930, 2510, 2524, 2622, 2960, 2995, 3130};
-    static const unsigned near[] = {256,  530,  560,  748,  820,  900,  1000, 2500, 2520,
-                                    2523, 2530, 2620, 2630, 2920, 2980, 2990, 3100, 3135, 3140};
+                                      513,  540,  552,  810,  905,  1032, 1120, 1610, 1622,
+                                      1840, 1930, 2423, 2510, 2524, 2622, 2960, 2995, 3130};
+    static const unsigned near[] = {256,  530,  560,  748,  820,  900,  1000,
+                                    2422, 2424, 2500, 2520, 2523, 2530, 2620,
+                                    2630, 2920, 2980, 2990, 3100, 3135, 3140};
     for (size_t i = 0; i < sizeof tables / sizeof *tables; ++i) {
         size_t size = 0;
         char *json = pack_text(pk3, tables[i], &size);

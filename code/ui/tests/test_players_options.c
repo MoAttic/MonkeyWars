@@ -27,6 +27,7 @@ enum { CELL_W = 24, CELL_H = 24, INK_W = 9, LINE_HEIGHT = 39, LETTER_SPACING = 2
 typedef struct Recorder {
     int count;
     float glyph_h[MAX_QUADS];
+    float level_h; /* the tallest glyph of the levels in the bars, 0 for none */
 } Recorder;
 
 static Recorder rec;
@@ -45,7 +46,7 @@ OK_CALLBACK(r_end, void *);
 OK_CALLBACK(r_reload, void *);
 
 /**
- * Records the height of every glyph quad of the font atlas.
+ * Records the height of every glyph quad of the font atlas. A level in a bar is the one line in plain white and black.
  * @param self the recorder
  * @param q the quad
  * @return MOTECH_OK
@@ -54,7 +55,12 @@ static int r_quad(void *self, const MoTechQuad *q)
 {
     Recorder *r = self;
     const float height = ui_test_cell_height(q->dst.h, q->src.h, CELL_H);
-    if (q->src.w == (float)INK_W && height >= 0.0f && r->count < MAX_QUADS)
+    if (q->src.w != (float)INK_W || height < 0.0f)
+        return MOTECH_OK;
+    const bool level = q->color.r == q->color.b && (q->color.r == 0 || q->color.r == 255);
+    if (level)
+        r->level_h = fmaxf(r->level_h, height);
+    else if (r->count < MAX_QUADS)
         r->glyph_h[r->count++] = height;
     return MOTECH_OK;
 }
@@ -137,6 +143,7 @@ static void check_page(const UI_Assets *assets, const MwuiTheme *theme, float wi
         for (int i = 0; i < STEPS_IN; ++i)
             UI_SceneStep(MENU_STEP, nullptr);
         rec.count = 0;
+        rec.level_h = 0.0f;
         Test_Check(UI_SceneEmit(assets, &api, tw, th) == MOTECH_OK, "the page draws");
         Test_Check(rec.count > 0, "the page draws words");
         float lo = rec.glyph_h[0], hi = rec.glyph_h[0];
@@ -146,6 +153,7 @@ static void check_page(const UI_Assets *assets, const MwuiTheme *theme, float wi
         }
         /* Both edges of a glyph round to a pixel, so two rows of one size part by one pixel at most. */
         Test_Check(hi - lo <= fmaxf(1.0f, 0.01f * hi) + 0.01f, "every word of the page draws at one text size");
+        Test_Check(rec.level_h <= lo, "a level in a bar is no larger than the words of its row");
         const float scale = fminf(tw / theme->design_w, th / theme->design_h);
         UI_SceneRow rows[20];
         const int n = UI_SceneRows(UI_LAYER_MENU, rows, 20);

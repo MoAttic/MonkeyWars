@@ -354,7 +354,7 @@ static void keyboard_rows(void)
                                 IN_TUNE_NUMBER_KEYS};
     static const struct {
         const char *name, *value;
-    } mouse[] = {{"RAW MOUSE INPUT", "ON"}, {"MOUSE ACCELERATION", "OFF"}, {"ACCEL STRENGTH", "30%"}, {"MOUSE SMOOTHING", "0%"}};
+    } mouse[] = {{"RAW MOUSE INPUT", "ON"}, {"MOUSE ACCELERATION", "OFF"}, {"ACCEL STRENGTH", "20%"}, {"MOUSE SMOOTHING", "0%"}};
     for (int i = 0; i < 4; ++i) {
         char key[24];
         TEST_CHECK(Com_Format(key, sizeof key, "device.row.%d", i + 1));

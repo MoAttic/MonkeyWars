@@ -83,7 +83,8 @@ static int install_locked(const UI_ScreenDef *def, int focus, InstallHow how)
     }
     const bool in_console = root->chrome != 0 && def->console_type;
     const UI_ScreenType *const type = in_console ? def->console_type : def->type;
-    const UI_Scene scene = {.root = root,
+    const UI_Scene scene = {.owner = def->owner,
+                            .root = root,
                             .theme = theme,
                             .design_w = theme->design_w,
                             .design_h = theme->design_h,

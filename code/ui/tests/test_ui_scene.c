@@ -761,6 +761,105 @@ static void check_smooth(const MwuiTheme *theme, const UI_Assets *assets, const 
     UI_SceneClearAll();
 }
 
+/** Where the picture of the console stands in the last frame drawn, or false when none was drawn. */
+static bool console_left(const UI_Assets *assets, float *left)
+{
+    const uint8_t *steel = UI_AssetsImage(assets, UI_ART_CONSOLE_LEFT)->rgba;
+    *left = INFINITY;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+        if (rec.log[i].pixels == steel)
+            *left = fminf(*left, rec.log[i].dst.x);
+    return isfinite(*left);
+}
+
+/** Tells whether the rock of the last frame drawn leaves a window open that ends at a column. */
+static bool window_ends(float column, float top)
+{
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+        const MoTechViewport part = rec.log[i].viewport;
+        if (part.width > 0 && fabsf((float)part.x - column) <= 1.0f && fabsf((float)part.y - top) <= 1.0f)
+            return true;
+    }
+    return false;
+}
+
+/**
+ * Steps a page of HONORS until its doors rest or have gone, and checks in every picture between two steps that the shift the game
+ * moves its 3D by is the way the steel stands out of its place, and that the window of CAREER STATS stands there too.
+ * @param assets the assets
+ * @param api the renderer
+ * @param owner the page
+ * @param rest where its console rests
+ * @param way 1 on the way in and -1 on the way out
+ */
+static void slide_page(const UI_Assets *assets, const MoTechRendererApi *api, int owner, float rest, int way)
+{
+    enum { RENDERS = 5, W = 1920, H = 1080 };
+    static const double step = 1.0 / 60.0;
+    int seen = 0;
+    float before = way > 0 ? -INFINITY : 0.0f;
+    MwuiRect window = {0};
+    Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CAREER_VIEW, W, H, &window) == MOTECH_OK, "the fighter has a box");
+    for (int tick = 0; tick < 60; ++tick) {
+        UI_SceneStep(step, nullptr);
+        for (int render = 1; render <= RENDERS && UI_SceneOwner(UI_LAYER_MENU) == owner; ++render) {
+            float left = 0.0f;
+            menu_lag_set((1.0 - (double)render / RENDERS) * step);
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, W, H) == MOTECH_OK, "a sliding page draws");
+            const float shift = UI_SceneDoorShift(UI_LAYER_MENU, W, H);
+            Test_Check((shift - before) * (float)way >= 0.0f && shift <= 0.0f, "the doors go one way with no jump back");
+            before = shift;
+            if (!console_left(assets, &left))
+                continue; /* the doors are past the edge */
+            Test_Check(near(left - rest, shift, 0.01f), "the 3D moves as far as the steel in every picture");
+            const bool open = owner != HONORS_OWNER_CAREER || shift == 0.0f || window.x1 + shift < 2.0f;
+            Test_Check(open || window_ends(window.x1 + shift, window.y0), "and the window of the fighter is cut there");
+            seen += shift < 0.0f;
+        }
+    }
+    menu_lag_set(0.0);
+    Test_Check(seen > RENDERS, "the slide was seen");
+}
+
+/** The 3D of PLAYER AWARDS and CAREER STATS rides on the console it stands in, from the first picture of the page to the last. */
+static void check_honors_doors(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const int pages[] = {HONORS_OWNER_AWARDS, HONORS_OWNER_CAREER};
+    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; ++i) {
+        float rest = 0.0f;
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        Test_Check(UI_SceneOwner(UI_LAYER_MENU) == -1 && UI_ScreenOpen(HONORS_OWNER_HUB) == MOTECH_OK, "the hub opens");
+        for (int tick = 0; tick < 60; ++tick)
+            UI_SceneStep(MENU_STEP, nullptr);
+        Test_Check(UI_SceneDoorShift(UI_LAYER_MENU, 1920, 1080) == 0.0f, "a page of glass has no doors");
+        Honors_Enter(pages[i]);
+        Test_Check(UI_ScreenOpen(pages[i]) == MOTECH_OK && UI_SceneOwner(UI_LAYER_MENU) == HONORS_OWNER_HUB,
+                   "the hub is drawn until it has folded");
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        Test_Check(UI_ScreenOpen(HONORS_OWNER_HUB) == MOTECH_OK && UI_ScreenCut(pages[i], UI_CUT_SETTLED) == MOTECH_OK, "the page stands");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK && console_left(assets, &rest) &&
+                       UI_SceneDoorShift(UI_LAYER_MENU, 1920, 1080) == 0.0f,
+                   "and rests");
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        Test_Check(UI_ScreenOpen(HONORS_OWNER_HUB) == MOTECH_OK && UI_ScreenOpen(pages[i]) == MOTECH_OK, "it opens over the hub");
+        slide_page(assets, api, pages[i], rest, 1);
+        Test_Check(UI_SceneSettled(UI_LAYER_MENU) && UI_ScreenClose(pages[i]) == MOTECH_OK &&
+                       UI_ScreenTop(UI_LAYER_MENU) == HONORS_OWNER_HUB && UI_SceneOwner(UI_LAYER_MENU) == pages[i],
+                   "a page that leaves is off the stack and still drawn");
+        slide_page(assets, api, pages[i], rest, -1);
+        Test_Check(UI_SceneOwner(UI_LAYER_MENU) == HONORS_OWNER_HUB, "and the hub follows it");
+    }
+    Test_Check(UI_SceneOwner(-1) == -1 && UI_SceneOwner(UI_LAYER_COUNT) == -1 && UI_SceneDoorShift(-1, 1920, 1080) == 0.0f,
+               "no layer has no page");
+    UI_ScreenReset();
+    UI_SceneClearAll();
+}
+
 /**
  * Checks that every layer of the shared panes names the ends of its pane, that a picture on a pane is cut into bands that
  * clear toward both ends with no gap in the picture, and that a pane too short for its two ends is refused.
@@ -3298,6 +3397,7 @@ int main(void)
     check_trial_bar(assets, &api);
     check_title_prompt(assets, &api);
     check_awards(assets, &api);
+    check_honors_doors(assets, &api);
     check_results_words(theme, assets, &api);
     check_results_frame(assets, &api);
     SteelPack_Unload();

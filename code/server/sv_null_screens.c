@@ -207,6 +207,17 @@ UI_SceneStage UI_SceneNextStage(int layer) {
 }
 
 /**
+ * Names the screen a layer draws, which is none on a server.
+ *
+ * @param layer Not read.
+ * @return -1.
+ */
+int UI_SceneOwner(int layer) {
+    (void)layer;
+    return -1;
+}
+
+/**
  * Tells that no menu shows.
  *
  * @return False.

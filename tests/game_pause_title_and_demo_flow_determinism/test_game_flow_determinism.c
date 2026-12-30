@@ -268,6 +268,10 @@ bool UI_SceneSettled(int layer) {
     return true;
 }
 
+int UI_SceneOwner(int layer) {
+    return UI_ScreenTop(layer);
+}
+
 bool Cache_LoadAtOnce(bool at_once);
 bool Cache_LoadAtOnce(bool at_once) {
     return !at_once;

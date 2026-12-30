@@ -29,6 +29,8 @@ published with `R_InterpGlobalRecord` (kind actor bone and the bone as sub for a
 kind ribbon for a ribbon), so the built frame is the same at any display rate and for 1 to 32 viewports. An owner that
 published nothing is refused. `R_FramePhaseSet` names where a picture stands between the last two ticks: the model draws
 with an owner are placed and lit there, in the first picture and in every replay. A paused game replays the same bytes.
+`R_FrameSlideSet` moves the draws with `state.slides`, which stand in the steel door of a menu page, by the way that door is
+drawn out of its place in the picture.
 
 A draw with `R_VARIATION_CYCLE` steps through the images of a material by `state.clock`. With `R_ModelTextureInterpSet`
 (`r_texAnimInterp`), or a material whose `interp` is `PACK_INTERP_BLEND`, each image fades into the next. The material then holds

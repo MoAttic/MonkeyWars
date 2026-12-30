@@ -3362,6 +3362,62 @@ static void test_picture_eye(void) {
 }
 
 /**
+ * A draw that stands in a menu door moves across with it, its scissor too, and any other draw stays. One recording takes another
+ * slide in every replay, and a window that has left the target draws nothing.
+ */
+static void test_picture_slide(void) {
+    static const float slides[] = {0.0f, -4.5f, -30.0f, -16.0f, 40.0f};
+    static const struct {
+        bool shown;
+        int32_t x;
+        uint32_t width;
+    } windows[] = {{true, 8, 16}, {true, 3, 17}, {false, 0, 0}, {true, 0, 8}, {true, 48, 16}};
+    const R_Vertex corners[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}},
+                                 {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
+    const R_MaterialSpec spec = R_MaterialDefault(R_TEXTURE_NONE);
+    const R_MaterialHandle plain = R_RegisterMaterial(&spec);
+    const R_ModelState still = plain_state(0);
+    R_ModelState window = still, badge = still;
+    window.scissor = (R_Scissor){.x = 8, .y = 4, .width = 16, .height = 20, .enabled = true};
+    window.preview = window.slides = true;
+    badge.preview = badge.overlay = badge.slides = true;
+    const MoTechRendererApi *api = R_RendererApi();
+    for (size_t i = 0; i < sizeof slides / sizeof *slides; ++i) {
+        R_FramePacket packet = {0};
+        frame_open();
+        view_with(0, 0.25f, 0.0f);
+        Test_Check(R_RibbonDraw(corners, 3, plain, &still) == MOTECH_OK && R_RibbonDraw(corners, 3, plain, &window) == MOTECH_OK &&
+                       R_RibbonDraw(corners, 3, plain, &badge) == MOTECH_OK,
+                   "the page, a window in its door and a badge over it");
+        Test_Check(R_FrameSlideSet(-7.0f) == MOTECH_OK && api->end_frame(api->self) == MOTECH_OK, "a first picture with a slide of its own");
+        Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK, "the frame is shown again");
+        Test_Check(i == 0 || R_FrameSlideSet(slides[i]) == MOTECH_OK, "a picture takes its slide, and none is at rest");
+        frame_close(&packet);
+        const size_t count = packet.list.pass_count, wanted = windows[i].shown ? 3 : 2;
+        Test_Check(count == wanted, "a window past the edge is left out");
+        for (size_t p = 0; p < count && count == wanted; ++p) {
+            const R_Pass *pass = &packet.list.passes[p];
+            const bool moves = p > 0, framed = moves && p + 1 < count;
+            /* The view is flat, so the slide is the same for every corner: clip x runs over two in the width of the target. */
+            Test_Check(near(pass->projection.matrix[12], 0.25f + (moves ? 2.0f * slides[i] / (float)TARGET : 0.0f)),
+                       "a draw in the door moves with it and no other does");
+            Test_Check(!framed || (pass->scissor.x == windows[i].x && pass->scissor.width == windows[i].width &&
+                                   pass->scissor.y == 4 && pass->scissor.height == 20),
+                       "the window is cut where the door has it");
+            Test_Check((p + 1 == count) == ((pass->clear_flags & (uint32_t)R_CLEAR_DEPTH) != 0 && pass->overlay),
+                       "the badge clears the depth of the page");
+        }
+        R_FramePacketFree(&packet);
+    }
+    Test_Check(R_FrameSlideSet(1.0f) == MOTECH_ERR_INVALID, "no slide outside a frame");
+    frame_open();
+    Test_Check(R_FrameSlideSet(NAN) == MOTECH_ERR_INVALID && R_FrameSlideSet(INFINITY) == MOTECH_ERR_INVALID, "a slide is a number");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    R_FramePacketFree(&packet);
+}
+
+/**
  * Runs every check against one binding of the plugin.
  *
  * @param smp True to draw on the render thread.
@@ -3417,6 +3473,7 @@ static void run(bool smp) {
     test_owner_poses();
     test_picture_phase();
     test_picture_eye();
+    test_picture_slide();
     test_texture_interp();
     test_texture_interp_maps();
     test_sky_and_ribbon();

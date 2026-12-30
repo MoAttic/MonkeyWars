@@ -57,6 +57,15 @@ int R_FrameReplay(uint32_t width, uint32_t height);
 int R_FramePhaseSet(double phase);
 
 /**
+ * Sets how far the draws that stand in a menu door (R_ModelState slides) are moved across in the picture of the open frame. The
+ * game builds them where the door rests, and the menu knows where the door stands in each picture, so both move as one in the
+ * first picture and in every replay. A draw whose scissor leaves the target is left out. A frame begun or replayed starts at 0.
+ * @param pixels Target pixels to the right, below 0 to the left.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame or for a distance that is not finite.
+ */
+int R_FrameSlideSet(float pixels);
+
+/**
  * Sets how many game frames passed from the clock the open frame was built with (R_ModelState clock) to its picture. Materials
  * that fade one image into the next move by it, in the first picture and in every replay. A frame begun or replayed starts
  * at 0, the clock itself.

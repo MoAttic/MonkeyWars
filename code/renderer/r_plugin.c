@@ -116,6 +116,7 @@ static struct {
     bool msaa_suppressed; /* supersampling holds the platform at one sample */
     Latch latches[COM_SEAT_MAX]; /* the late latch of each player view of the open frame, spent when the frame ends */
     float phase; /* where the picture stands between the last two ticks */
+    float slide; /* how far the picture moves the draws of a menu door across, in pixels */
     float clock_passed; /* game frames from the clock of the frame to the picture */
 } frame;
 
@@ -656,6 +657,7 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
     frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
     memset(frame.latches, 0, sizeof frame.latches);
     frame.phase = 1.0f;
+    frame.slide = 0.0f;
     frame.clock_passed = 0.0f;
     frame.in_frame = true;
     return MOTECH_OK;
@@ -667,6 +669,15 @@ int R_FramePhaseSet(double phase) {
     if (!(phase >= 0.0 && phase <= 1.0))
         return fail(MOTECH_ERR_INVALID, "the phase of a picture is outside 0 to 1");
     frame.phase = (float)phase;
+    return MOTECH_OK;
+}
+
+int R_FrameSlideSet(float pixels) {
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    if (!isfinite(pixels))
+        return fail(MOTECH_ERR_INVALID, "the slide of a picture is not finite");
+    frame.slide = pixels;
     return MOTECH_OK;
 }
 
@@ -745,6 +756,32 @@ static void glide_pass(R_Pass *pass) {
     }
     for (size_t row = 0; row < 4; ++row)
         m[12 + row] = (float)shown[row];
+}
+
+/**
+ * Moves a pass that stands in a menu door across by the slide of the picture, its scissor with it. A scissor edge rounds
+ * outward: the page over it cuts the window. The pass is the caller's copy.
+ *
+ * @param pass Copy of a recorded pass, which covers the whole target.
+ * @return False for a pass whose scissor has left the target, which draws nothing.
+ */
+static bool slide_pass(R_Pass *pass) {
+    if (!pass->slides || frame.slide == 0.0f)
+        return true;
+    if (pass->scissor.enabled) {
+        const double from = (double)pass->scissor.x + (double)frame.slide;
+        const double left = fmax(floor(from), 0.0);
+        const double right = fmin(ceil(from + (double)pass->scissor.width), (double)frame.width);
+        if (!(right > left))
+            return false;
+        pass->scissor.x = (int32_t)left;
+        pass->scissor.width = (uint32_t)(right - left);
+    }
+    /* Clip x runs from -w to w over the width of the target. */
+    const float across = 2.0f * frame.slide / (float)frame.width;
+    for (size_t column = 0; column < 4; ++column)
+        pass->projection.matrix[column * 4] += across * pass->projection.matrix[column * 4 + 3];
+    return true;
 }
 
 /** The rows of clip x, y and w in a column of a projection. */
@@ -867,6 +904,7 @@ int R_FrameReplay(uint32_t width, uint32_t height) {
     frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
     memset(frame.latches, 0, sizeof frame.latches);
     frame.phase = 1.0f;
+    frame.slide = 0.0f;
     frame.clock_passed = 0.0f;
     frame.in_frame = true;
     return MOTECH_OK;
@@ -967,6 +1005,7 @@ static int submit_native(bool overlay) {
     if (joined != MOTECH_OK)
         return joined;
     const R_CommandList *native = &frame.native[overlay ? 1 : 0];
+    bool cleared = !overlay; /* the first overlay that is drawn clears the depth of the page */
     for (size_t i = 0; i < native->pass_count; ++i) {
         /* The table, the place on the way and the late latch are the picture's own, so they go on a copy: the joined pass
          * stays as built. An overlay belongs to the menu and holds the view as it was. */
@@ -978,8 +1017,11 @@ static int submit_native(bool overlay) {
         glide_pass(&shown);
         if (!overlay)
             latch_pass(&shown);
-        else if (i == 0)
+        if (!slide_pass(&shown))
+            continue;
+        if (!cleared)
             shown.clear_flags |= (uint32_t)R_CLEAR_DEPTH;
+        cleared = true;
         if (!R_SubmitPass(&frame.commands, &shown))
             return fail(MOTECH_ERR_CONTRACT, "a native pass was refused by the command list");
     }

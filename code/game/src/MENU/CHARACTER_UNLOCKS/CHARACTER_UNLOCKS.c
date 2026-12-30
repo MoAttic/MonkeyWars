@@ -13,7 +13,6 @@ extern s32 Graphu64_NextRandom(void);
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "renderer/r_model.h"
-#include "ui/screens/honors_screens.h"
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
 #include "motech/status.h"
@@ -211,15 +210,19 @@ static void turn_wheels(void) {
 
 /** The fighters of the mission tree, of a paused match or of CAREER STATS, in the upper and the lower bay. */
 static BayFighter s_tree_fighters[2];
+/** Their 3D box: CAREER STATS has one of its own. */
+static int s_tree_view = UI_SELECT_ID_TREE_VIEW;
 
 void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower) {
     s_tree_fighters[0] = upper;
     s_tree_fighters[1] = lower;
+    s_tree_view = UI_SELECT_ID_TREE_VIEW;
 }
 
-/** The 3D box of the fighters above on the page on top: CAREER STATS has one of its own. */
-static int tree_view(int top) {
-    return top == HONORS_OWNER_CAREER ? UI_SELECT_ID_CAREER_VIEW : UI_SELECT_ID_TREE_VIEW;
+void Menu_ShowCareerFighter(BayFighter fighter) {
+    s_tree_fighters[0] = fighter;
+    s_tree_fighters[1] = (BayFighter){0};
+    s_tree_view = UI_SELECT_ID_CAREER_VIEW;
 }
 
 /**
@@ -345,7 +348,7 @@ static int collect_portraits(Portrait out[UI_SELECT_SEATS]) {
     if (s_tree_fighters[0].model != NULL || s_tree_fighters[1].model != NULL) {
         out[PREVIEW_BAY_UPPER] = (Portrait){.model = s_tree_fighters[0].model, .pack = s_tree_fighters[0].pack};
         out[PREVIEW_BAY_LOWER] = (Portrait){.model = s_tree_fighters[1].model, .pack = s_tree_fighters[1].pack};
-        return tree_view(top);
+        return s_tree_view;
     }
     return UI_SELECT_ID_NONE;
 }
@@ -394,7 +397,7 @@ static void forget_lost(int seat, int view) {
  * @param view The id of the first player's 3D box on the page.
  */
 static void step_bays(Portrait portraits[UI_SELECT_SEATS], int view) {
-    bool changed = false;
+    bool changed = false, behind = false; /* the upper bay shows another fighter than the page asks for, or none yet */
     for (int i = 0; i < UI_SELECT_SEATS; i++) {
         MoTechViewportBay *bay = &s_bays[i];
         const int pack = portraits[i].model != NULL ? portraits[i].pack : 0;
@@ -412,6 +415,7 @@ static void step_bays(Portrait portraits[UI_SELECT_SEATS], int view) {
         if (released > BAY_MODEL) {
             Fighter_LeavePortrait(i);
         }
+        behind = i == PREVIEW_BAY_UPPER ? bay->shown.id != content : behind;
         if (bay->shown.id == 0) {
             portraits[i].model = NULL;
         }
@@ -421,6 +425,7 @@ static void step_bays(Portrait portraits[UI_SELECT_SEATS], int view) {
                   (character != NULL && character->hidden && Menu_PlayerIsChoosing(Menu_FirstOnShow() + i));
     }
     s_bays_view = view;
+    UI_SelectStateGet()->career_waits = view == UI_SELECT_ID_CAREER_VIEW && behind;
     if (changed && (view == UI_SELECT_ID_CHARACTER_VIEW || view == UI_SELECT_ID_EQUIP_VIEW)) {
         const int status = UI_ScreenRefresh(UI_ScreenTop(UI_LAYER_MENU));
         if (status != MOTECH_OK) {
@@ -453,6 +458,8 @@ void Menu_DrawCharacterPreviews(bool fighters) {
     const float to_grid_x = (float)g_hudReferenceViewportWidth / (float)target_w;
     const float to_grid_y = (float)g_hudReferenceViewportHeight / (float)target_h;
     const int seats = view == UI_SELECT_ID_CHARACTER_VIEW ? UI_SELECT_SEATS : SELECT_CORNERS;
+    /* The window of CAREER STATS slides in from the left edge, so the black lies all the way under it. */
+    const bool slides = view == UI_SELECT_ID_CAREER_VIEW;
     for (int i = 0; i < seats; i++) {
         const int status = UI_SelectViewportRect(view + i, (float)target_w, (float)target_h, &bays[i]);
         if (status != MOTECH_OK) {
@@ -460,8 +467,8 @@ void Menu_DrawCharacterPreviews(bool fighters) {
                     (unsigned)target_h, status);
         }
         if (portraits[i].model != NULL) {
-            Hud_Fill(bays[i].x0 * to_grid_x, bays[i].y0 * to_grid_y, bays[i].x1 * to_grid_x, bays[i].y1 * to_grid_y, 0, 0, 0,
-                     255);
+            Hud_Fill(slides ? 0.0f : bays[i].x0 * to_grid_x, bays[i].y0 * to_grid_y, bays[i].x1 * to_grid_x,
+                     bays[i].y1 * to_grid_y, 0, 0, 0, 255);
         }
     }
     for (int i = 0; fighters && i < seats; i++) {
@@ -477,6 +484,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
             (R_Scissor){(int32_t)bays[i].x0, (int32_t)bays[i].y0, (uint32_t)(bays[i].x1 - bays[i].x0),
                         (uint32_t)(bays[i].y1 - bays[i].y0), true};
         g_selectPreviewState.preview = true;
+        g_selectPreviewState.slides = slides;
         g_selectPreviewState.owner = (uint64_t)i + 1u;
         preview_fill(flash != NULL && *flash > 0);
         if (flash != NULL && *flash > 0) {

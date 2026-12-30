@@ -63,6 +63,7 @@ void UI_FadeBuilt(u8 alpha) {}
 void UI_BootNoticeSet(bool shown) {}
 UI_SceneStage UI_SceneNextStage(int layer) { return UI_STAGE_MOVING; }
 bool UI_SceneSettled(int layer) { return false; }
+int UI_SceneOwner(int layer) { return -1; }
 bool Cache_LoadAtOnce(bool at_once) { return false; }
 int G_PauseStartBlack(void) { return 0; }
 void G_Fatal(const char *format, ...) {

@@ -1221,6 +1221,10 @@ static void game_render(void *self, double alpha) {
     /* The game's render ends and publishes the open frame, so the menus and the console are drawn into it first. */
     uint32_t width, height;
     if (Hud_FrameIsOpen() && Sys_RenderTargetSize(&width, &height)) {
+        /* The 3D in a console moves by the way its steel is drawn out of its place in this picture. */
+        const float shift = UI_SceneDoorShift(UI_LAYER_MENU, (float)width, (float)height);
+        if (R_FrameSlideSet(shift) != MOTECH_OK)
+            (void)fprintf(stderr, "render: the slide %f was refused\n", (double)shift);
         const int status = UI_Draw(R_RendererApi(), motech_engine_console(engine), (float)width, (float)height,
                                    mwui_theme_shared()->design_h);
         if (status != MOTECH_OK)

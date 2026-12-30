@@ -18,6 +18,7 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "test_check.h"
+#include "ui/screens/honors_screens.h"
 #include "ui/ui_scene.h"
 
 extern void DrawSessionFade(GameSession *session);
@@ -108,7 +109,12 @@ void UI_BootNoticeSet(bool) {}
 static UI_SceneStage s_stage = UI_STAGE_COMPLETE;
 static bool s_settled = true;
 static bool s_at_once;
-static int s_bays, s_fighters, s_models, s_queued;
+static int s_bays, s_fighters, s_models, s_badges, s_queued;
+static int s_page = -1; /* the page the menu layer draws */
+
+int UI_SceneOwner(int) {
+    return s_page;
+}
 
 UI_SceneStage UI_SceneNextStage(int) {
     return s_stage;
@@ -199,7 +205,10 @@ void Menu_DrawCharacterPreviews(bool fighters) {
     s_fighters += fighters;
     s_queued += !s_at_once;
 }
-void Menu_DrawHonorsModel(void) {}
+void Menu_DrawHonorsModel(void) {
+    s_badges++;
+    s_queued += !s_at_once;
+}
 void Menu_DrawModels(void) {
     s_models++;
     s_queued += !s_at_once;
@@ -520,25 +529,34 @@ static void checkDirection(void) {
 }
 
 /* The 3D of a menu page: nothing while its doors move, black bays while its pictures fade in, the fighters on the last step of
- * the doors and the models on the glass once they have shut, with every model read at once. */
+ * the doors and the models on the glass once they have shut, with every model read at once. PLAYER AWARDS and CAREER STATS have
+ * theirs in every frame that draws the page, on the way in and on the way out. */
 static void checkMenuModels(void) {
     static const struct {
         UI_SceneStage stage;
         bool settled;
-        int bays, fighters, models;
-    } cases[] = {{UI_STAGE_MOVING, false, 0, 0, 0},
-                 {UI_STAGE_SHUT, true, 1, 0, 0},
-                 {UI_STAGE_COMPLETE, false, 1, 1, 0},
-                 {UI_STAGE_COMPLETE, true, 1, 1, 1}};
+        int bays, fighters, models, badges, page;
+    } cases[] = {{UI_STAGE_MOVING, false, 0, 0, 0, 0, -1},
+                 {UI_STAGE_SHUT, true, 1, 0, 0, 1, -1},
+                 {UI_STAGE_COMPLETE, false, 1, 1, 0, 1, -1},
+                 {UI_STAGE_COMPLETE, true, 1, 1, 1, 1, -1},
+                 {UI_STAGE_MOVING, false, 0, 0, 0, 0, HONORS_OWNER_HUB},
+                 {UI_STAGE_MOVING, false, 1, 1, 0, 1, HONORS_OWNER_AWARDS},
+                 {UI_STAGE_MOVING, false, 1, 1, 0, 1, HONORS_OWNER_CAREER},
+                 {UI_STAGE_COMPLETE, false, 1, 1, 0, 1, HONORS_OWNER_AWARDS},
+                 {UI_STAGE_COMPLETE, true, 1, 1, 1, 1, HONORS_OWNER_CAREER}};
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         s_stage = cases[i].stage;
         s_settled = cases[i].settled;
-        s_bays = s_fighters = s_models = s_queued = 0;
+        s_page = cases[i].page;
+        s_bays = s_fighters = s_models = s_badges = s_queued = 0;
         BuildAndSubmitSessionFrame(s_session);
-        Test_Check(s_bays == cases[i].bays && s_fighters == cases[i].fighters && s_models == cases[i].models,
+        Test_Check(s_bays == cases[i].bays && s_fighters == cases[i].fighters && s_models == cases[i].models &&
+                       s_badges == cases[i].badges,
                    "a built frame draws the 3D its page is ready for");
         Test_Check(s_queued == 0 && !s_at_once, "a bay never waits for a queued model, and the rest of the game may queue again");
     }
+    s_page = -1;
 }
 
 int main(void) {

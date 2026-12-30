@@ -207,6 +207,7 @@ static void check_screens(void) {
     Test_Check(UI_SceneSettled(UI_LAYER_MENU) && !UI_SceneChanging(UI_LAYER_MENU), "no page moves");
     Test_Check(UI_SceneNextStage(UI_LAYER_MENU) == UI_STAGE_MOVING,
                "no page asks for the models of its bays");
+    Test_Check(UI_SceneOwner(UI_LAYER_MENU) == -1, "and none is drawn");
 }
 
 /** The covers of the sweeps stand on a layer of their own, as in the game. The sweeps are the ones of the game. */

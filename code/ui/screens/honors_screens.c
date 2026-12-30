@@ -40,8 +40,7 @@ static struct Page {
     BadgeGrid grid;
     bool glows[ITEMS_MOST]; /* what was earned since the last visit, until the cursor reaches it */
     HonorsCareerView career;
-    BayMotion bay; /* the window on the fighter opens as the page comes */
-    bool lands;    /* the bay sounds as it stands, after a change of the player */
+    BayMotion bay; /* the window on the fighter, one menu for each player. The next fighter comes up from black in it */
 } s_page;
 
 static HonorsSource s_source;
@@ -571,14 +570,6 @@ static const MwuiNode *build_awards(void *state, int *focus_id) {
 /* ---- CAREER STATS, owner 20055 -------------------------------------------------------------------------------------- */
 
 /**
- * Tells how far the window on the fighter is open.
- * @return 0 to 1.
- */
-static float bay_open(void) {
-    return (float)(bay_motion_width(&s_page.bay) - BAY_WIDTH_CLASSIC) / (float)(BAY_WIDTH_WIDE - BAY_WIDTH_CLASSIC);
-}
-
-/**
  * Builds CAREER STATS.
  * @param state Unused.
  * @param focus_id Receives the strap, the one thing to press.
@@ -596,7 +587,7 @@ static const MwuiNode *build_career(void *state, int *focus_id) {
     int count = 0;
     pages[count++] = k_glass_page;
     count += build_steel(&pages[count]);
-    pages[count++] = HonorsCareer_Bay(bay_open(), &UI_SelectStateGet()->career_bay);
+    pages[count++] = HonorsCareer_Bay(bay_motion_black(&s_page.bay), &UI_SelectStateGet()->career_bay);
     pages[count++] = HonorsCareer_Words(&s_page.career);
     pages[count++] = HonorsCareer_Rows(&s_page.career, glass.left, width);
     title = (MwuiNode){.kind = MWUI_LABEL, .text_key = "honors.career", .bare = 1, .align = MWUI_ALIGN_CENTRE,
@@ -750,6 +741,14 @@ static int opening_item(void) {
 }
 
 /**
+ * Hands the window on the fighter to the player on show.
+ * @param how How the picture gets there.
+ */
+static void aim_bay(BayTransition how) {
+    bay_motion_aim(&s_page.bay, 1 + s_page.player, BAY_WIDTH_WIDE, how);
+}
+
+/**
  * Puts a page at its start.
  * @param owner The page.
  */
@@ -759,7 +758,7 @@ void Honors_Enter(int owner) {
         return; /* the build of the page refuses that player and is named there */
     }
     if (owner == HONORS_OWNER_CAREER) {
-        bay_motion_aim(&s_page.bay, HONORS_OWNER_CAREER, BAY_WIDTH_WIDE, BAY_DOOR_SLIDE);
+        aim_bay(BAY_SNAP); /* the window is whole as it slides in with its console */
         read_career(); /* the build reads it again */
         return;
     }
@@ -778,22 +777,21 @@ void Honors_Enter(int owner) {
  * @param owner The page.
  */
 void Honors_Turn(int owner) {
+    const BayMotion bay = s_page.bay;
     Honors_Enter(owner);
-    s_page.lands = owner == HONORS_OWNER_CAREER;
+    if (owner == HONORS_OWNER_CAREER) {
+        s_page.bay = bay; /* the window stands, and only its picture changes */
+        aim_bay(BAY_CROSSFADE);
+    }
 }
 
 /**
- * Moves the window on the fighter.
+ * Moves the picture in the window on the fighter. It stays black until the fighter has loaded.
  * @param seconds The time.
  * @return True while the picture changes.
  */
 static bool step_bay(double seconds) {
-    const bool moved = bay_motion_step(&s_page.bay, seconds);
-    if (moved && s_page.lands && !bay_motion_moves(&s_page.bay)) {
-        s_page.lands = false;
-        UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_TURN);
-    }
-    return moved;
+    return UI_SelectStateGet()->career_waits ? bay_motion_hold(&s_page.bay) : bay_motion_step(&s_page.bay, seconds);
 }
 
 /**
@@ -837,7 +835,7 @@ MwuiRect Honors_BayPicture(float target_w, float target_h, const MwuiWiden *wide
 
 /**
  * Names the model of PLAYER AWARDS.
- * @param owner The page on top.
+ * @param owner The page that is drawn.
  * @param target_w The width of the target.
  * @param target_h The height of the target.
  * @param out Receives it.

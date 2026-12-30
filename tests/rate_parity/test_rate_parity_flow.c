@@ -82,6 +82,7 @@ void UI_FadeBuilt(uint8_t alpha) {}
 void UI_BootNoticeSet(bool shown) {}
 UI_SceneStage UI_SceneNextStage(int layer) { return UI_STAGE_MOVING; }
 bool UI_SceneSettled(int layer) { return false; }
+int UI_SceneOwner(int layer) { return -1; }
 bool G_FrontendActive(void) { return false; }
 bool Cache_LoadAtOnce(bool at_once) { return false; }
 void Onscrn_WarmFontCache(float width, float height) {}

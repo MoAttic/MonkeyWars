@@ -365,6 +365,8 @@ typedef struct R_Pass {
     bool relief;
     /* A pass of the menu's 3D previews: the frame draws it over the 2D draws and not under them. */
     bool overlay;
+    /* A pass that stands in the left steel door of a menu page. Each picture moves it by R_FrameSlideSet. */
+    bool slides;
     /* A pass of the HUD, a menu or a menu's preview: under a fixed render resolution it is drawn at the target's size. */
     bool ui;
     /* The quad that lays the world picture of a list with a world size over the target. Set by r_composite.c alone. */

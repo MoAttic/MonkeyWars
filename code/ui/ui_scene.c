@@ -256,6 +256,19 @@ static MwuiDoor door_of(const MwuiNode *node, MwuiHold hold)
 }
 
 /**
+ * Finds how far each door stands out of its place. Each side moves outward by the same share of the 4:3 picture, however wide
+ * the window is.
+ * @param shown how far the doors are in, 0 gone and 1 at rest
+ * @param w the target width
+ * @param h the target height
+ * @return the way in target pixels
+ */
+static float door_travel(float shown, float w, float h)
+{
+    return (1.0f - shown) * MENU_DOOR_TRAVEL * fminf(w, h * 4.0f / 3.0f);
+}
+
+/**
  * Moves every box that slides with a console of a cartridge page out past its side of the screen, leaves what stays where it is and
  * drops every other box: the glass between the consoles and what stands on it show once the doors are shut.
  * @param boxes the solved boxes, parents before children
@@ -269,8 +282,7 @@ static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
     const bool gone = !(shown > 0.0f);
     MwuiHold held[UI_SCENE_MAX_BOXES];
     int kept = 0;
-    /* Each side moves outward by the same share of the 4:3 picture, however wide the window is. */
-    const float travel = (1.0f - shown) * MENU_DOOR_TRAVEL * fminf(whole.x1 - whole.x0, (whole.y1 - whole.y0) * 4.0f / 3.0f);
+    const float travel = door_travel(shown, whole.x1 - whole.x0, whole.y1 - whole.y0);
     for (int i = 0; i < n; ++i) {
         const int depth = boxes[i].depth;
         const MwuiNode *node = boxes[i].node;
@@ -460,6 +472,28 @@ static Frame frame_locked(int layer)
     /* A holding layer draws its backdrop with no panel, as the cartridge's screen holds between its close and open. */
     frame.shown = frame.view.visible || frame.holding;
     return frame;
+}
+
+int UI_SceneOwner(int layer)
+{
+    if (!layer_known(layer))
+        return -1;
+    pthread_mutex_lock(&g_lock);
+    const Layer *l = &g_layer[layer];
+    const bool drawn = l->have && !l->holding && l->run.phase != MENU_PHASE_CLOSED;
+    const int owner = drawn ? l->scene.owner : -1;
+    pthread_mutex_unlock(&g_lock);
+    return owner;
+}
+
+float UI_SceneDoorShift(int layer, float target_w, float target_h)
+{
+    if (!layer_known(layer))
+        return 0.0f;
+    pthread_mutex_lock(&g_lock);
+    const Frame frame = frame_locked(layer);
+    pthread_mutex_unlock(&g_lock);
+    return frame.moves == MENU_FRAME_STEEL ? -door_travel(frame.view.pose.doors, target_w, target_h) : 0.0f;
 }
 
 /**
@@ -3373,8 +3407,9 @@ static int draw_folding(const Paint *paint, const MoTechRendererApi *r, const Mw
 static int emit_scene(const Paint *given, const MoTechRendererApi *r, bool world_live)
 {
     const Frame *frame = given->frame;
-    const bool steel = frame->moves == MENU_FRAME_STEEL, moves = frame->view.moving || frame->holding;
-    const bool sliding = steel && moves;
+    /* Doors that have gone stay out in the picture that ends their slide, before the step that closes the page. */
+    const bool parted = frame->view.pose.doors < 1.0f || frame->holding;
+    const bool steel = frame->moves == MENU_FRAME_STEEL, sliding = steel && (frame->view.moving || parted);
     UI_Scene drawn = *given->scene;
     if (sliding && drawn.backdrop == UI_BACKDROP_BLACK)
         drawn.backdrop = UI_BACKDROP_ROCK; /* the cartridge shows its rock between the parted consoles */

@@ -382,6 +382,80 @@ static void arrows(void) {
     }
 }
 
+/** Reads the black over the window of the fighter, and checks that the window is the whole upper bay. */
+static int black_over(const MwuiNode *node, int *windows) {
+    int black = 0;
+    const bool whole = node->cells.x == 18.0f && node->cells.y == 15.0f && node->cells.w == 66.0f && node->cells.h == 80.0f;
+    if (node->kind == MWUI_VIEWPORT) {
+        Test_Check(whole, "the window takes the whole bay");
+        (*windows)++;
+    }
+    if (node->kind == MWUI_FILL && whole) {
+        black = node->alpha;
+    }
+    for (int i = 0; i < node->child_count; i++) {
+        black += black_over(&node->children[i], windows);
+    }
+    return black;
+}
+
+/** Builds CAREER STATS and reads the black in its one window. */
+static int career_black(void) {
+    int focus_id = 0, windows = 0;
+    const UI_ScreenDef *def = &s_defs[HONORS_OWNER_CAREER - HONORS_OWNER_HUB];
+    const int black = black_over(def->build(def->state, &focus_id), &windows);
+    Test_Check(windows == 1, "the page has one window");
+    return black;
+}
+
+static void step(void) {
+    UI_SceneStep(TICK, nullptr);
+    Test_Check(Honors_Step(TICK) == MOTECH_OK, "a step is taken");
+}
+
+/** The window of CAREER STATS is whole and clear from the first picture of the page to the last. The next player comes up from black
+ * in it, and not before the fighter has loaded. */
+static void career_window(void) {
+    bool *waits = &UI_SelectStateGet()->career_waits;
+    set_player((Earned){.medals = 5});
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(HONORS_OWNER_HUB) == MOTECH_OK, "the hub opens");
+    settle();
+    press(MWUI_IN_DOWN);
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK, "the page is asked for");
+    for (int i = 0; i < TICKS; i++) {
+        Test_Check(career_black() == 0, "nothing in the window moves on its own while the doors bring it and after");
+        step();
+    }
+    (void)UI_SceneTakeSounds();
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && career_black() == 255, "the next player starts in black");
+    int before = 255, ticks = 0;
+    for (; before > 0 && ticks < TICKS; ticks++) {
+        step();
+        const int now = career_black();
+        Test_Check(now < before, "and clears in every step");
+        before = now;
+    }
+    Test_Check(ticks == 8, "in 8 frames");
+    const MenuSounds sounds = UI_SceneTakeSounds();
+    for (int i = 0; i < sounds.count; i++) {
+        Test_Check(sounds.sound[i] != MENU_SOUND_SLIDE && sounds.sound[i] != MENU_SOUND_LAND, "no door sounds, for none moves");
+    }
+    *waits = true;
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK, "another player");
+    for (int i = 0; i < 20; i++) {
+        step();
+        Test_Check(career_black() == 255, "the window is black while the fighter loads");
+    }
+    *waits = false;
+    settle();
+    Test_Check(career_black() == 0, "and clears once the fighter is there");
+    press(MWUI_IN_BACK);
+    Test_Check(top() == HONORS_OWNER_HUB, "back leaves");
+    s_player = 0;
+}
+
 static void career_page(void) {
     static const char *const words[] = {
         "=COMBAT",   "=KILLS",         "=DEATHS",   "=K/D RATIO",          "=ENEMIES KILLED", "=ENEMIES GIBBED", "=ACCURACY",
@@ -546,6 +620,7 @@ int main(void) {
     stacked_career();
     arrows();
     career_page();
+    career_window();
     new_career();
     zero_wins();
     kill_ratio();

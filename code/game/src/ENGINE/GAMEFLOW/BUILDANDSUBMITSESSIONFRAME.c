@@ -41,6 +41,7 @@
 #include "MENU/HONORS_MODELS.H"
 #include "MENU/MENU_MODELS.H"
 #include "ui/screens/pause_ids.h"
+#include "ui/screens/honors_screens.h"
 #include "ui/ui_boot_notice.h"
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
@@ -114,16 +115,19 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     /* The 3D of a menu page is there on the frame its consoles shut. A page whose pictures fade in after that has the bays of
      * its fighters black until they are in. The models that stand on the glass come with it, one frame after the bays, or they
      * would hang over the bare rock. Every model is read at once: a queued read would leave a bay empty for the frames after the
-     * world has changed. */
+     * world has changed. The badge of PLAYER AWARDS and the fighter of CAREER STATS slide in and out with their console, so
+     * they are there in every frame that draws their page. */
     const UI_SceneStage stage = UI_SceneNextStage(UI_LAYER_MENU);
-    if (stage != UI_STAGE_MOVING) {
-        const bool complete = stage == UI_STAGE_COMPLETE;
+    const int page = UI_SceneOwner(UI_LAYER_MENU);
+    const bool slides = page == HONORS_OWNER_AWARDS || page == HONORS_OWNER_CAREER;
+    if (stage != UI_STAGE_MOVING || slides) {
+        const bool complete = stage == UI_STAGE_COMPLETE || slides;
         const bool before = Cache_LoadAtOnce(true);
         Menu_DrawCharacterPreviews(complete);
         if (complete && UI_SceneSettled(UI_LAYER_MENU)) {
             Menu_DrawModels();
-            Menu_DrawHonorsModel();
         }
+        Menu_DrawHonorsModel();
         (void)Cache_LoadAtOnce(before);
     }
 #line 77

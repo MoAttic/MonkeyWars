@@ -87,7 +87,7 @@ int UI_ScreenTop(int layer) {
 
 int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect *out) {
     Test_Check(target_w == (float)TARGET_W && target_h == (float)TARGET_H, "the bays are asked for at the target size");
-    static const int first[] = {UI_SELECT_ID_TREE_VIEW, UI_SELECT_ID_EQUIP_VIEW, UI_SELECT_ID_CHARACTER_VIEW};
+    static const int first[] = {UI_SELECT_ID_TREE_VIEW, UI_SELECT_ID_CAREER_VIEW, UI_SELECT_ID_EQUIP_VIEW, UI_SELECT_ID_CHARACTER_VIEW};
     for (size_t i = 0; i < sizeof first / sizeof first[0]; i++) {
         const int count = first[i] == UI_SELECT_ID_CHARACTER_VIEW ? UI_SELECT_SEATS : SELECT_CORNERS;
         if (node_id >= first[i] && node_id < first[i] + count) {
@@ -487,6 +487,26 @@ static void check_draw(void) {
     Menu_DrawCharacterPreviews(true);
     Test_Check(s_looks.count == 1 && s_looks.number == PACK_CHARACTER_FIRST && s_looks.seat == 0 && s_portraits == 0 && s_fills == 1,
                "a pack character of a bay is drawn from its look and the empty bay keeps what is under it");
+    Test_Check(!s_looks.state.slides && s_fill[0].x0 > 0.0f, "whose bays stand with the doors shut");
+
+    /* The window of CAREER STATS slides with its console, over a black that reaches the edge it comes from. */
+    Menu_ShowCareerFighter((BayFighter){&upper, 0});
+    s_top = 3;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_portraits == 1 && s_portrait[0].model == &upper && s_portrait[0].state.slides && s_view == UI_SELECT_ID_CAREER_VIEW,
+               "CAREER STATS keeps its own window and fighter with any page on top");
+    Test_Check(s_fills == 1 && s_fill[0].x0 == 0.0f && s_fill[0].x1 > 0.0f && !s_select.career_waits, "with black under the whole slide");
+    s_resting = PACK_CHARACTER_FIRST;
+    Menu_ShowCareerFighter((BayFighter){&upper, PACK_CHARACTER_FIRST});
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_select.career_waits, "a fighter that loads keeps the window waiting");
+    s_resting = 0;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(!s_select.career_waits && s_looks.count == 1 && s_looks.state.slides, "until it is there");
+
     Menu_ShowTreeFighters((BayFighter){0}, (BayFighter){0});
     reset();
     Menu_DrawCharacterPreviews(true);

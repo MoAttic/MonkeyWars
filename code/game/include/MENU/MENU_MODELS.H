@@ -41,8 +41,10 @@ void Menu_PlaceModel(struct MenuModelItem *item, s32 model, f32 scale, CVector3 
  * @param h The height of the target.
  * @param pack_key The key of an adopted pack model, 0 for the model the item names.
  * @param solid True for a model nothing shows through.
+ * @param slides True for a model that stands in the left console of its page and moves with it.
  */
-void Menu_DrawModelIn(struct MenuModelItem *item, MwuiRect page, float w, float h, uint32_t pack_key, bool solid);
+void Menu_DrawModelIn(struct MenuModelItem *item, MwuiRect page, float w, float h, uint32_t pack_key, bool solid,
+                      bool slides);
 
 /**
  * Places the item a player turns on the loadout page, with no model yet.

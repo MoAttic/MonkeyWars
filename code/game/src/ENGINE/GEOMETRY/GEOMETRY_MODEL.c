@@ -566,6 +566,7 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
         /* A portrait draws in the whole target, cut to its bay. Its parts keep one depth: the caller cleared it once. */
         state.scissor = g_selectPreviewState.scissor;
         state.overlay = g_selectPreviewState.overlay;
+        state.slides = g_selectPreviewState.slides;
         state.preview = true; /* a bay over a paused match takes no light of the level behind it */
     } else {
         state.preview = s_owner_preview;

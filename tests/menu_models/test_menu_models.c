@@ -337,6 +337,13 @@ int UI_ScreenTop(int layer) {
     return layer == UI_LAYER_MENU ? s_top : 0;
 }
 
+static int s_leaving = -1; /* a page off the stack that is still drawn */
+
+int UI_SceneOwner(int layer) {
+    (void)layer;
+    return s_leaving >= 0 ? s_leaving : s_top;
+}
+
 MatchState *Match_StateGet(void) {
     return &s_match;
 }
@@ -478,6 +485,10 @@ void Fighter_Seat(Shared_PlayerSettingsRecord *record, int number) {
 void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower) {
     s_upper = upper;
     s_lower = lower;
+}
+
+void Menu_ShowCareerFighter(BayFighter fighter) {
+    Menu_ShowTreeFighters(fighter, (BayFighter){});
 }
 
 void Menu_ReleaseOptionsScene(void) {
@@ -732,9 +743,12 @@ static void check_career(void) {
     Test_Check(arenas_in(2) == 0 && s_upper.model != nullptr && s_upper.pack == PACK_CHARACTER_FIRST && s_resets == 1,
                "another player brings another fighter into the same scene");
     s_career_fighter = 7;
-    s_top = -1;
+    s_top = HONORS_OWNER_HUB;
+    s_leaving = HONORS_OWNER_CAREER;
+    Test_Check(arenas_in(4) == 0 && s_upper.model != nullptr && s_resets == 1, "the fighter stands while the doors carry the page out");
+    s_top = s_leaving = -1;
     Menu_StepArenaView();
-    Test_Check(s_upper.model == nullptr, "and the fighter goes with the page");
+    Test_Check(s_upper.model == nullptr, "and goes with the page");
     const int closed = s_resets;
     s_top = HONORS_OWNER_CAREER;
     Test_Check(arenas_in(1) == 0 && s_resets == closed + 1, "whose scene closed, so the next visit opens one again");

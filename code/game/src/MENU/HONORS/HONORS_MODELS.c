@@ -25,7 +25,7 @@
 #include "qcommon/com_format.h"
 #include "renderer/r_model.h"
 #include "ui/screens/honors_screens.h"
-#include "ui/ui_screen.h"
+#include "ui/ui_scene.h"
 
 /** How many medals are those of the maps, and the model of the first medal after them. */
 static constexpr s32 MEDAL_MAPS = 36, MEDAL_FEATS_MODEL = 3701;
@@ -102,12 +102,12 @@ static void swing_medal(void) {
  * Draws the model of the badge under the cursor in its bay.
  */
 void Menu_DrawHonorsModel(void) {
-    const int top = UI_ScreenTop(UI_LAYER_MENU);
+    const int page = UI_SceneOwner(UI_LAYER_MENU);
     HonorsModel shown = {0};
     uint32_t target_w = 0, target_h = 0;
     Hud_TargetSize(&target_w, &target_h);
     const float w = (float)target_w, h = (float)target_h;
-    if (!Honors_Model(top, w, h, &shown)) {
+    if (!Honors_Model(page, w, h, &shown)) {
         s_shown = -1;
         return;
     }
@@ -130,7 +130,7 @@ void Menu_DrawHonorsModel(void) {
     const f32 opaque = g_menuModelFillColor[3];
     g_menuModelFillEnabled = cartridge ? GEOMETRY_FILL_FADE : GEOMETRY_FILL_OFF;
     g_menuModelFillColor[3] = MEDAL_ALPHA;
-    Menu_DrawModelIn(&s_item, shown.picture, w, h, key, !cartridge);
+    Menu_DrawModelIn(&s_item, shown.picture, w, h, key, !cartridge, true);
     g_menuModelFillEnabled = GEOMETRY_FILL_OFF;
     g_menuModelFillColor[3] = opaque;
 }

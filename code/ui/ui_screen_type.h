@@ -75,7 +75,7 @@ extern const UI_ScreenType UI_SCREEN_RACKS;
 extern const UI_ScreenType UI_SCREEN_MAP;
 /** The console of the badges. */
 extern const UI_ScreenType UI_SCREEN_MEDALS;
-/** CAREER STATS, whose strap slides the bay of the fighter open for the next player. */
+/** CAREER STATS, whose strap shows the next player. It has no cursor and no row that turns. */
 extern const UI_ScreenType UI_SCREEN_CAREER;
 /** A question or a notice in the middle of the screen. */
 extern const UI_ScreenType UI_SCREEN_DIALOG;

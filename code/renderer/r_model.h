@@ -110,6 +110,7 @@ typedef struct R_ModelState {
     R_BlendMode blend;
     bool zbuffer;
     bool preview; /* a menu portrait or model: it takes its own lights and none of the level behind it */
+    bool slides;  /* stands in the left steel door of a menu page and moves with it (R_FrameSlideSet) */
     bool overlay; /* draws over the 2D of the frame, among parts that share a depth of their own */
     bool level;   /* a placed level prop, whose corners are welded to the level lattice (r_weld.h) */
     /* Nothing shows through the draw: a part that would blend by its alpha hides what is behind it, and only its texels

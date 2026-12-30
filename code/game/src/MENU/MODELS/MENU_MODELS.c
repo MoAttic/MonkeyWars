@@ -60,6 +60,7 @@
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_assets.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
 extern R_ModelState g_selectPreviewState;
@@ -213,7 +214,7 @@ void Menu_PlaceLoadoutItem(MenuModelItem *item, s32 player) {
     place(item, 0, ITEM_SCALE, (CVector3){0.0f, k_item_y[corner], ITEM_DEPTH}, ITEM_SEAT_ANGLE * (f32)corner);
 }
 
-void Menu_DrawModelIn(MenuModelItem *item, MwuiRect page, float w, float h, uint32_t pack_key, bool solid) {
+void Menu_DrawModelIn(MenuModelItem *item, MwuiRect page, float w, float h, uint32_t pack_key, bool solid, bool slides) {
     if (!(page.x1 > page.x0) || !(page.y1 > page.y0)) {
         return; /* the target is so small that the page holds no pixel */
     }
@@ -221,7 +222,7 @@ void Menu_DrawModelIn(MenuModelItem *item, MwuiRect page, float w, float h, uint
     if (status != MOTECH_OK) {
         G_Fatal("a model has no page to stand before: %s", motech_status_name(status));
     }
-    g_selectPreviewState = (R_ModelState){.preview = true, .overlay = true, .solid = solid, .owner = 1};
+    g_selectPreviewState = (R_ModelState){.preview = true, .overlay = true, .solid = solid, .slides = slides, .owner = 1};
     if (pack_key != 0) {
         Preview_DrawMenuPackModel(item, pack_key);
     } else {
@@ -238,7 +239,7 @@ static void draw_heads(void) {
     for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
         MwuiRect picture;
         if (UI_MatchHeadPicture(i, (float)target_w, (float)target_h, &picture) == MOTECH_OK) { /* a target with no pixels shows none */
-            Menu_DrawModelIn(&s_heads[i], picture, (float)target_w, (float)target_h, 0, false);
+            Menu_DrawModelIn(&s_heads[i], picture, (float)target_w, (float)target_h, 0, false, false);
         }
     }
 }
@@ -254,7 +255,7 @@ static void draw_bay_head(void) {
         UI_MatchBayHeadPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
         return; /* the page has the faint head for a mode with none */
     }
-    Menu_DrawModelIn(&s_heads[head], picture, (float)target_w, (float)target_h, 0, false);
+    Menu_DrawModelIn(&s_heads[head], picture, (float)target_w, (float)target_h, 0, false, false);
 }
 
 /** Draws the question mark of the pack arenas, when there are any. It loads on its first draw and again after
@@ -278,7 +279,7 @@ static void draw_mark(void) {
         }
         Geometry_ModelAdopt(MARK_KEY, R_ModelRegister(&model), &model);
     }
-    Menu_DrawModelIn(&s_mark, picture, (float)target_w, (float)target_h, MARK_KEY, false);
+    Menu_DrawModelIn(&s_mark, picture, (float)target_w, (float)target_h, MARK_KEY, false, false);
 }
 
 /**
@@ -308,7 +309,7 @@ static void draw_arms(struct ArmsItem *shown, s32 weapon, f32 side, f32 row, CVe
         Frontend_SetPreviewRotationSpeed(&shown->item, (CVector3){0.0f, preview->spin_speed * (f32)g_tickSeconds, 0.0f});
         shown->weapon = weapon;
     }
-    Menu_DrawModelIn(&shown->item, picture, target_w, target_h, key, true);
+    Menu_DrawModelIn(&shown->item, picture, target_w, target_h, key, true, false);
 }
 
 /**
@@ -371,7 +372,7 @@ static void draw_reward(void) {
     const f32 opaque = g_menuModelFillColor[3];
     g_menuModelFillEnabled = GEOMETRY_FILL_FADE;
     g_menuModelFillColor[3] = s_reward_fade;
-    Menu_DrawModelIn(&s_reward, picture, (float)target_w, (float)target_h, 0, false);
+    Menu_DrawModelIn(&s_reward, picture, (float)target_w, (float)target_h, 0, false, false);
     g_menuModelFillEnabled = GEOMETRY_FILL_OFF;
     g_menuModelFillColor[3] = opaque;
     s_reward_fade = s_reward_fade + REWARD_FADE_STEP < REWARD_FADE_LAST ? s_reward_fade + REWARD_FADE_STEP : REWARD_FADE_LAST;
@@ -398,7 +399,7 @@ static void draw_loadout_items(void) {
                 continue;
             }
             Menu_DrawModelIn((MenuModelItem *)(void *)g_equipmentAndResultsScreen->badges[player], picture, (float)target_w,
-                          (float)target_h, 0, true);
+                          (float)target_h, 0, true, false);
         }
     }
 }
@@ -434,7 +435,7 @@ static void draw_bag_items(void) {
             place(&items[i], looks[i].model, looks[i].scale, stand, ITEM_SEAT_ANGLE * (f32)i);
         }
         if (UI_SelectStateGet()->bag.item[i].held > 0) {
-            Menu_DrawModelIn(&items[i], picture, (float)target_w, (float)target_h, 0, false);
+            Menu_DrawModelIn(&items[i], picture, (float)target_w, (float)target_h, 0, false, false);
         }
     }
     placed = true;
@@ -680,6 +681,14 @@ static void step_pause(int top) {
                           (BayFighter){});
 }
 
+/**
+ * Finds the page whose bays are on show.
+ * @return CAREER STATS until its doors have gone, for its fighter leaves with them, else the page on top.
+ */
+static int page_on_show(void) {
+    return UI_SceneOwner(UI_LAYER_MENU) == HONORS_OWNER_CAREER ? HONORS_OWNER_CAREER : UI_ScreenTop(UI_LAYER_MENU);
+}
+
 /** Shows the most played fighter of the player on CAREER STATS in the upper bay. */
 static void show_career(void) {
     static Shared_PlayerSettingsRecord s_seat;
@@ -689,13 +698,13 @@ static void show_career(void) {
         s_fighter_loaded[0] = false;
     }
     UI_SelectStateGet()->tree_pair = false;
-    Menu_ShowTreeFighters(stand_fighter(&s_fighters[0], &s_fighter_loaded[0], &s_seat, PREVIEW_BAY_UPPER), (BayFighter){});
+    Menu_ShowCareerFighter(stand_fighter(&s_fighters[0], &s_fighter_loaded[0], &s_seat, PREVIEW_BAY_UPPER));
 }
 
 /** Shows the fighter of CAREER STATS, or those of the mission tree: the first seated player in the upper bay, and in a trial for two the second one in
  * the lower. */
 static void show_fighters(void) {
-    if (UI_ScreenTop(UI_LAYER_MENU) == HONORS_OWNER_CAREER) {
+    if (page_on_show() == HONORS_OWNER_CAREER) {
         show_career();
         return;
     }
@@ -720,7 +729,7 @@ static void show_fighters(void) {
  */
 static int view_level(bool framed, bool tree, bool notice) {
     const MatchState *match = Match_StateGet();
-    if (UI_ScreenTop(UI_LAYER_MENU) == HONORS_OWNER_CAREER) {
+    if (page_on_show() == HONORS_OWNER_CAREER) {
         return -1;
     }
     if (framed && g_gameSettings.controllerMode != PLAY_MODE_TRIALS_GRAPH) {
@@ -912,7 +921,7 @@ static bool fighter_page(int top) {
 }
 
 void Menu_StepArenaView(void) {
-    const int top = UI_ScreenTop(UI_LAYER_MENU);
+    const int top = page_on_show();
     follow_window();
     if (s_paused) {
         step_pause(top);

@@ -105,8 +105,7 @@ const UI_ScreenType UI_SCREEN_MEDALS = {.name = "medals",
 const UI_ScreenType UI_SCREEN_CAREER = {.name = "career",
                                         UI_CONSOLE_FRAME,
                                         UI_CONSOLE_SOUNDS,
-                                        .turn_sound = MENU_SOUND_LAND,
-                                        .strap_sound = MENU_SOUND_SLIDE};
+                                        .strap_sound = MENU_SOUND_STRAP};
 const UI_ScreenType UI_SCREEN_DIALOG = {
     .name = "dialog", UI_SLOTS(dialog_slots), UI_GLASS_FRAME, UI_GLASS_SOUNDS, UI_LIST_SOUNDS};
 const UI_ScreenType UI_SCREEN_NOTICE = {.name = "notice",

@@ -32,8 +32,6 @@ static constexpr float STACK_LABEL_UP = 4.2f, STACK_NUMBER_DOWN = 3.6f;
 /** The bays of the left console. */
 static constexpr MwuiCells k_upper_bay = {18, 15, 66, 80};
 static constexpr float BAY_X = 20.0f, BAY_W = 62.0f;
-/** The width of the window as it starts to open, that of a bay beside a rack. */
-static constexpr float WINDOW_SHUT_W = 34.0f;
 
 /** The glass while it is built. */
 typedef struct Glass {
@@ -243,21 +241,14 @@ MwuiNode HonorsCareer_Words(const HonorsCareerView *view) {
 
 /**
  * Builds the upper bay.
- * @param open How far the window is open.
+ * @param black The black over the picture.
  * @param window Receives its box.
  * @return The page.
  */
-MwuiNode HonorsCareer_Bay(float open, MwuiCells *window) {
-    static MwuiNode nodes[3];
-    const float wide = WINDOW_SHUT_W + (k_upper_bay.w - WINDOW_SHUT_W) * open, rest = k_upper_bay.w - wide;
-    const float edge = k_upper_bay.x + wide;
-    int count = 0;
-    *window = (MwuiCells){k_upper_bay.x, k_upper_bay.y, wide, k_upper_bay.h};
-    nodes[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = HONORS_ID_VIEW, .window = 1, .cells = *window};
-    if (rest > 0.0f) {
-        const MwuiNode glass[] = {PAGE_BAY_GLASS(edge, k_upper_bay.y, rest, k_upper_bay.h)};
-        nodes[count++] = glass[0];
-        nodes[count++] = glass[1];
-    }
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
+MwuiNode HonorsCareer_Bay(int black, MwuiCells *window) {
+    static MwuiNode nodes[2];
+    *window = k_upper_bay;
+    nodes[0] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = HONORS_ID_VIEW, .window = 1, .cells = k_upper_bay};
+    nodes[1] = (MwuiNode){.kind = MWUI_FILL, .alpha = black, .cells = k_upper_bay};
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = black > 0 ? 2 : 1};
 }

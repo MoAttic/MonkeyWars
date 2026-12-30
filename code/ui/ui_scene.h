@@ -34,6 +34,7 @@
  *            animations of the type move steel.
  */
 typedef struct UI_Scene {
+    int owner; /* the screen it belongs to (ui_screen.h), 0 for one that no screen set */
     const MwuiNode *root;
     const MwuiTheme *theme;
     float design_w, design_h;
@@ -212,6 +213,24 @@ typedef enum { UI_STAGE_MOVING = 0, UI_STAGE_SHUT, UI_STAGE_COMPLETE } UI_SceneS
  * @invariant UI_STAGE_MOVING for a layer out of range. Changes nothing.
  */
 UI_SceneStage UI_SceneNextStage(int layer);
+
+/**
+ * Names the screen whose scene a layer draws. A screen that leaves is off the stack of ui_screen.h at once and stays here until
+ * its last picture, and the one that follows is here from its first.
+ * @param layer the layer
+ * @return the owner of the scene, or -1 for a layer out of range, with no scene or with a bare backdrop
+ */
+int UI_SceneOwner(int layer);
+
+/**
+ * Tells how far the left console of a layer stands out of its place in the picture drawn now, menu_lag behind the newest step.
+ * What the game draws in a bay of that console moves by it (R_FrameSlideSet).
+ * @param layer the layer
+ * @param target_w the target width
+ * @param target_h the target height
+ * @return target pixels, below 0 to the left and 0 at rest, for a scene with no console and for a layer out of range
+ */
+float UI_SceneDoorShift(int layer, float target_w, float target_h);
 
 /**
  * Applies one menu input to the topmost scene.

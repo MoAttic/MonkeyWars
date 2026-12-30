@@ -165,6 +165,7 @@ typedef struct UI_SelectState {
     UI_SelectBag bag;
     bool tree_pair; /* the bays of the mission tree hold two fighters, so they keep one width in every window */
     MwuiCells career_bay; /* the window on the fighter of CAREER STATS as the page was last built, in cells */
+    bool career_waits;    /* its fighter still loads, so the window shows none */
 } UI_SelectState;
 
 /**

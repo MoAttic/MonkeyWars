@@ -120,11 +120,12 @@ int Honors_Action(int owner, const MwuiAction *action, HonorsWish *wish);
  * opens. */
 void Honors_Enter(int owner);
 
-/** Shows the player now chosen on a page that is open: its start again, and the bay of CAREER STATS lands with a sound. */
+/** Shows the player now chosen on a page that is open: its start again. The window of CAREER STATS stands, and the next fighter comes
+ * up from black in it. */
 void Honors_Turn(int owner);
 
 /**
- * Moves the slide of the grid, the light of the arrows and the bay of the fighter.
+ * Moves the slide of the grid, the light of the arrows and the picture of the fighter.
  * @param seconds Length of the step.
  * @return MOTECH_OK or the status of the page.
  */
@@ -162,8 +163,8 @@ constexpr HonorsPoint HONORS_STAND_MEDAL = {50.4f, 162.9f};
 MwuiRect Honors_BayPicture(float target_w, float target_h, const MwuiWiden *widen, HonorsPoint stand, HonorsPoint bay, float closer);
 
 /**
- * Names the model of PLAYER AWARDS.
- * @param owner The page on top.
+ * Names the model of PLAYER AWARDS, where it stands once the doors of the page have shut.
+ * @param owner The page that is drawn.
  * @param target_w The width of the target.
  * @param target_h The height of the target.
  * @param out Receives it.

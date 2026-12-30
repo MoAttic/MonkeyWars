@@ -48,12 +48,12 @@ MwuiNode HonorsCareer_Rows(const HonorsCareerView *view, float left, float width
 MwuiNode HonorsCareer_Words(const HonorsCareerView *view);
 
 /**
- * Builds the upper bay: the window on the fighter, and the glass of the bay beside a window that is still opening.
- * @param open How far it is open, 0 to 1.
+ * Builds the upper bay: the window on the fighter, which takes the whole bay at all times.
+ * @param black The black over the picture, 0 for none and 255 for no picture.
  * @param window Receives the box of the window in cells, for the game to draw the fighter in.
  * @return A page held to the left side, valid until the next build.
  */
-MwuiNode HonorsCareer_Bay(float open, MwuiCells *window);
+MwuiNode HonorsCareer_Bay(int black, MwuiCells *window);
 
 #ifdef __cplusplus
 }

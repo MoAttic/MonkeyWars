@@ -3213,6 +3213,7 @@ static int submit(const DrawArgs *args) {
     pass.lighting.rim = 0.0f; /* pass_own gives it to a preview */
     pass.clear_flags = R_CLEAR_NONE;
     pass.overlay = s->overlay;
+    pass.slides = s->slides;
     pass.ui = s->overlay || s->preview;
     pass.moves = args->moves;
     pass.mesh = (R_Mesh){.vertices = args->vertices,

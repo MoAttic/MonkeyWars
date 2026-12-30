@@ -30,10 +30,10 @@ struct StridedTable;
 struct StridedTable {
     s32 stride;
     s32 count;
-    char data[1];
+    char data[];
 };
-/* Reader stride: two s32 header words (8) then data at 8. The 1 byte data member rounds the size to 12. */
-_Static_assert(sizeof(struct StridedTable) == 12, "strided table record");
+/* Reader stride: two s32 header words (8) then data at 8. */
+_Static_assert(sizeof(struct StridedTable) == 8, "strided table record");
 
 struct FftTables;
 typedef struct FftTables FftTables;
@@ -698,9 +698,9 @@ struct ActorAnimationEventTable;
 struct ActorAnimationEventTable {
     int entrySize;
     int entryCount;
-    u8 records[0]; /* Variable-stride model/event records follow the two-word header. */
+    u8 records[]; /* Variable-stride model/event records follow the two-word header. */
 };
-/* Two int header words = 8 bytes, the zero length records member adds none. */
+/* Two int header words = 8 bytes, the records follow. */
 _Static_assert(sizeof(struct ActorAnimationEventTable) == 8, "actor animation event table header");
 
 
@@ -865,11 +865,11 @@ struct Table;
 struct Table {
     s32 reservedWord;
     s32 count;
-    s32 deltas[1];
+    s32 deltas[];
 };
-/* Reader stride: two s32 header words then deltas at 8 = 12 bytes. The packed rumble tables
+/* Reader stride: two s32 header words = 8 bytes, then the deltas. The packed rumble tables
    (layout_rumble_labels 22, layout_rumble_keys 4) are the element widths behind deltas. */
-_Static_assert(sizeof(struct Table) == 12, "table header record");
+_Static_assert(sizeof(struct Table) == 8, "table header record");
 
 struct Request;
 struct Request {
@@ -904,10 +904,10 @@ struct ImageHeader {
     unsigned char width;
     unsigned char height;
     unsigned char format;
-    char data[1];
+    char data[];
 };
-/* The image header of a menu image resource (image pack section): 36 header bytes and the first data byte. */
-_Static_assert(sizeof(struct ImageHeader) == 37, "image header record");
+/* The image header of a menu image resource (image pack section): 36 header bytes, then the data. */
+_Static_assert(sizeof(struct ImageHeader) == 36, "image header record");
 struct ImageHeader;
 
 extern float k_eventEmitterAngleConstants[2];

@@ -26,10 +26,10 @@ struct COverlay {
 struct OnScreenImageTableView {
     s16 count;
     u8 pad2[6];
-    ImageTableEntry entries[1];
+    ImageTableEntry entries[];
 };
-/* The on screen image table header and its first row (image table pack section): 8 + 8 = 16 bytes. */
-_Static_assert(sizeof(struct OnScreenImageTableView) == 16, "on screen image table record");
+/* The on screen image table header (image table pack section): 8 bytes, then its rows. */
+_Static_assert(sizeof(struct OnScreenImageTableView) == 8, "on screen image table record");
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

@@ -144,15 +144,18 @@ static void check_short_paths(int poison) {
     CVector3 point = {7.0f, -8.0f, 9.0f};
     float weight = 3.0f;
     const CVector3 origin = {0.0f, 0.0f, 0.0f};
-    Spline spline;
+    union {
+        Spline spline;
+        unsigned char bytes[sizeof(Spline) + sizeof(SplineNode)];
+    } built;
 
     start_heap(poison);
-    memset(&spline, poison, sizeof spline);
-    Track_BuildWeightedSpline(1, &point, &weight, &spline);
+    memset(&built, poison, sizeof built);
+    Track_BuildWeightedSpline(1, &point, &weight, &built.spline);
     for (int i = -2; i <= 8; i++) {
-        Test_Check(same_point(Track_EvaluateCameraSpline(spline.nodes, 1, (float)i), point),
+        Test_Check(same_point(Track_EvaluateCameraSpline(built.spline.nodes, 1, (float)i), point),
                    "one node is the path");
-        Test_Check(same_point(Track_EvaluateCameraSpline(spline.nodes, 0, (float)i), origin),
+        Test_Check(same_point(Track_EvaluateCameraSpline(built.spline.nodes, 0, (float)i), origin),
                    "no node is the origin");
     }
 }

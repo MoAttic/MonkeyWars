@@ -10,10 +10,10 @@
 struct SceneFrameItemBank {
     s32 reservedWord;
     s32 count;
-    struct SceneFrameItemReference items[1];
+    struct SceneFrameItemReference items[];
 };
-/* Two header words (8) plus one 32 byte SceneFrameItemReference: 8 + 32 = 40. */
-_Static_assert(sizeof(struct SceneFrameItemBank) == 40, "scene frame item bank record");
+/* Two header words (8), then the 32 byte SceneFrameItemReference records. */
+_Static_assert(sizeof(struct SceneFrameItemBank) == 8, "scene frame item bank record");
 struct Ent {
     u32 kind;
     char pad4[0x24];
@@ -36,10 +36,10 @@ struct ParticleEffectRelocationFrame {
     s32 reservedWord;
     s32 count;
     char pad8[0xC];
-    struct ParticleEffectRelocationSlot slots[1];
+    struct ParticleEffectRelocationSlot slots[];
 };
-/* Header 8 + pad 0xC = 0x14, the first slot starts there, one slot is 8 + 0x30 = 56: 0x14 + 56 = 76. */
-_Static_assert(sizeof(struct ParticleEffectRelocationFrame) == 76, "particle effect relocation record");
+/* Header 8 + pad 0xC = 0x14, the first slot starts there. */
+_Static_assert(sizeof(struct ParticleEffectRelocationFrame) == 20, "particle effect relocation record");
 /** Release every active entry of owner and move it onto the spare list. */
 void Scene_DispatchAndRecycleQueuedTriggers(struct Shared_World *scene);
 #if defined(__has_include)

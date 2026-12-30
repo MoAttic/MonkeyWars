@@ -318,7 +318,10 @@ static union {
     BallisticResourceKeys keys;
     u32 words[3];
 } packKeys;
-static BallisticResourceRecords packRecords;
+static struct {
+    s32 tag, count;
+    EffectEntry entry;
+} packRecords;
 static BallisticParams packParams;
 
 void *GetPackSection(void *table, s32 index) {

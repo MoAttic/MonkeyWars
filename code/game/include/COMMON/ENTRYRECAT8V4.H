@@ -83,7 +83,7 @@ struct Spline;
 struct Spline {
     s32 nodeSize;
     s32 count;
-    SplineNode nodes[1];
+    SplineNode nodes[];
 };
 
 extern f32 Menu_GetTrackDuration(void);
@@ -123,7 +123,7 @@ extern f32 g_trackSplineOutputBounds[];
 
 
 
-typedef struct SplineSource { s32 stride,count; union { char data[0]; CVector3 points[0]; f32 weights[0]; }; } SplineSource;
+typedef struct SplineSource { s32 stride,count; union { char data[]; CVector3 points[]; f32 weights[]; }; } SplineSource;
 typedef struct SplineTable { s32 count; } SplineTable;
 /* SplineSource is the stride and count words (8 bytes) before its zero length data union. SplineTable is one word. */
 _Static_assert(sizeof(SplineSource) == 8, "cinema spline source header");

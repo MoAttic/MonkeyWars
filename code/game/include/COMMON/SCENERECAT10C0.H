@@ -28,12 +28,11 @@ struct SceneModelIdTable;
 struct SceneModelIdTable {
     s32 unused;
     s32 count;
-    u16 entries[1];
+    u16 entries[];
 };
-/* Two header words (8), then u16 entries (the SceneModelIdTable layout of inst_cart_layouts.c, width 2). One entry
- * pads the struct from 10 to 12 bytes. */
+/* Two header words (8), then u16 entries (the SceneModelIdTable layout of inst_cart_layouts.c, width 2). */
 _Static_assert(__builtin_offsetof(struct SceneModelIdTable, entries) == 8, "scene model id table record");
-_Static_assert(sizeof(struct SceneModelIdTable) == 12, "scene model id table record");
+_Static_assert(sizeof(struct SceneModelIdTable) == 8, "scene model id table record");
 
 
 struct SceneSwitchDescriptor;

@@ -8,7 +8,7 @@
 
 struct LevelActor;
 
-typedef struct NavigationBuffer { s32 stride; s32 count; u8 data[1]; } NavigationBuffer;
+typedef struct NavigationBuffer { s32 stride; s32 count; u8 data[]; } NavigationBuffer;
 
 /* The ROM attribute word holds flags in its high half and the object id in its low half; guest memory keeps it as one
    numeric word, read through the helpers below. */

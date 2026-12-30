@@ -1821,9 +1821,9 @@ struct EffectBlock;
 struct EffectBlock {
     s32 header;
     s32 count;
-    EffectEntry entries[1];
+    EffectEntry entries[];
 };
-_Static_assert(sizeof(EffectBlock) == 68, "pack particle effect block");
+_Static_assert(sizeof(EffectBlock) == 8, "pack particle effect block");
 _Static_assert(offsetof(EffectBlock, entries) == 8, "pack particle effect block");
 #include "COMMON/CCOLLISIONINFO2_T.H"
 struct EffectEntry;
@@ -1981,11 +1981,11 @@ struct Shared_PosePartTable;
 struct Shared_PosePartTable {
     s32 stride;
     s32 count;
-    u8 data[1];
+    u8 data[];
 };
 /* Model attachment table: a stride word and a record count, then count records of stride bytes at offset 8
- * (Geometry_ModelAttachments readers index data[i * stride]). The one byte placeholder pads the struct to 12. */
-_Static_assert(sizeof(Shared_PosePartTable) == 12, "pose part table record");
+ * (Geometry_ModelAttachments readers index data[i * stride]). */
+_Static_assert(sizeof(Shared_PosePartTable) == 8, "pose part table record");
 _Static_assert(offsetof(Shared_PosePartTable, count) == 4, "pose part table record");
 _Static_assert(offsetof(Shared_PosePartTable, data) == 8, "pose part table record");
 struct Shared_PoseModel;

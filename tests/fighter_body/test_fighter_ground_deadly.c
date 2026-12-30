@@ -38,7 +38,7 @@ static const unsigned s_of[POLYGONS][3] = {{0, 1, 2}, {1, 3, 2}, {4, 5, 6}, {4, 
 static const u16 s_surface[POLYGONS] = {0, 0, 1, 0};
 static const u16 s_flags[POLYGONS] = {0x4040, 0x4040, 0x4040, 0x4000};
 static Shared_Surface s_surfaces[2] = {{.flags = 0x40184040}, {.flags = 0x40180040}};
-static _Alignas(FloorPolygonTable) unsigned char s_table[sizeof(FloorPolygonTable) + (POLYGONS - 1) * sizeof(Node75)];
+static _Alignas(FloorPolygonTable) unsigned char s_table[sizeof(FloorPolygonTable) + POLYGONS * sizeof(Node75)];
 
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;

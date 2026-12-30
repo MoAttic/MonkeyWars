@@ -56,10 +56,10 @@ typedef struct PolytrakWordAndTripleRecord PolytrakWordAndTripleRecord;
 struct Pack;
 struct Pack {
     s32 count;
-    s32 offsets[1];
+    s32 offsets[];
 };
-/* A count word (4) and an offset table of s32 words (the reader steps 4 bytes per offset): 4 + 4 = 8 with one offset. */
-_Static_assert(sizeof(struct Pack) == 8, "pack record");
+/* A count word (4) and an offset table of s32 words (the reader steps 4 bytes per offset). */
+_Static_assert(sizeof(struct Pack) == 4, "pack record");
 
 extern double g_packedArrayUnsignedBias;
 

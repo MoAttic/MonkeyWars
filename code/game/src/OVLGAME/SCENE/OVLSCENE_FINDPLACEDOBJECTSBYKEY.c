@@ -154,18 +154,18 @@ s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *
 typedef struct PlacedObjectKeys {
     s32 tag;
     s32 count;
-    s32 keys[1];
+    s32 keys[];
 } PlacedObjectKeys;
 typedef struct PlacedObjectList {
     s32 tag;
     s32 count;
-    Shared_Placed objects[1];
+    Shared_Placed objects[];
 } PlacedObjectList;
-/* PlacedObjectKeys is tag (4) + count (4) + one s32 key (4) = 12. PlacedObjectList is tag (4) + count (4) +
-   one Shared_Placed (pos 12 + heading 4 + kind 2 + pad 2 = 20) = 28. */
-_Static_assert(sizeof(PlacedObjectKeys) == 12, "placed object key section record");
+/* PlacedObjectKeys is tag (4) + count (4), then s32 keys. PlacedObjectList is tag (4) + count (4), then
+   Shared_Placed records (pos 12 + heading 4 + kind 2 + pad 2 = 20). */
+_Static_assert(sizeof(PlacedObjectKeys) == 8, "placed object key section record");
 _Static_assert(__builtin_offsetof(PlacedObjectKeys, keys) == 8, "placed object key section record");
-_Static_assert(sizeof(PlacedObjectList) == 28, "placed object section record");
+_Static_assert(sizeof(PlacedObjectList) == 8, "placed object section record");
 _Static_assert(__builtin_offsetof(PlacedObjectList, objects) == 8, "placed object section record");
 extern f32 Graphu64_GetPointDistance(f32 *a, f32 *b);
 /* Finds the placed object of the given kind nearest to position, copies it to out and returns its key; returns 0

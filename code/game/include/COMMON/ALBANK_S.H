@@ -10,7 +10,7 @@ typedef struct ALBank_s ALBank_s;
 typedef struct ALBankFile {
     s16 revision;
     s16 bankCount;
-    void *bankArray[1];
+    void *bankArray[];
 #line 12
 } ALBankFile;
 
@@ -78,7 +78,7 @@ struct ALInstrument {
     u8 vibDelay;
     s16 bendRange;
     s16 soundCount;
-    void *soundArray[1];
+    void *soundArray[];
 #line 82
 };
 
@@ -115,7 +115,7 @@ struct ALBank_s {
     s32 sampleRate;
     void *percussion;
 #line 121
-    void *instArray[1];
+    void *instArray[];
 #line 122
 };
 

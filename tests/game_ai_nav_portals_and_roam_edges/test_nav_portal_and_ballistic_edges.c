@@ -327,9 +327,13 @@ static void test_portal_route(void) {
 /* ---- ballistic aim ---- */
 
 static struct {
-    BallisticResourceKeys header;
+    s32 tag, count;
+    u32 key;
 } keys;
-static BallisticResourceRecords records;
+static struct {
+    s32 tag, count;
+    EffectEntry entry;
+} records;
 static BallisticParams params;
 static float launchSpeed, launchGravity;
 static int sweeps, sweepHit, rangeFound, resourceTag;

@@ -6,7 +6,7 @@
 typedef struct RouteRelationBytes {
     s32 stride;
     s32 reserved;
-    u8 entries[0];
+    u8 entries[];
 } RouteRelationBytes;
 /* The result is transported as a complete integer register; entries are bytes. */
 s32 Route_GetRouteRelation(void *table, s32 row, s32 column);

@@ -328,12 +328,12 @@ typedef struct CBoundsRect_t {
 typedef struct ScenePropSection {
     s32 kind;
     s32 count;
-    PlacedProp props[1];
+    PlacedProp props[];
 } ScenePropSection;
 typedef struct SceneStaticSection {
     s32 kind;
     s32 count;
-    StaticObject statics[1];
+    StaticObject statics[];
 } SceneStaticSection;
 extern s32 g_textureVariationBypassEnabled;
 extern s32 g_gameLoopFrameCount;

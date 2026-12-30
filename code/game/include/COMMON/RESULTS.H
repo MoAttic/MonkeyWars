@@ -180,12 +180,12 @@ typedef struct EffectSlotPool EffectSlotPool;
 typedef struct ResidentDataChunk {
     s32 width;
     s32 count;
-    u8 data[1];
+    u8 data[];
 } ResidentDataChunk;
 /* Two s32 words (8 bytes) then the payload at offset 8, matching the 8-byte NavigationBuffer and RouteRelationBytes
- * headers the readers step over. u8 data[1] pads the struct to the 4-byte alignment of the s32 words: 8 + 1 -> 12. */
+ * headers the readers step over. */
 _Static_assert(offsetof(ResidentDataChunk, data) == 8, "resident data chunk payload");
-_Static_assert(sizeof(ResidentDataChunk) == 12, "resident data chunk record");
+_Static_assert(sizeof(ResidentDataChunk) == 8, "resident data chunk record");
 #if defined(__has_include)
 #endif
 #endif

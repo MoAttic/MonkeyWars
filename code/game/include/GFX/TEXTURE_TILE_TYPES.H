@@ -5,14 +5,14 @@
 typedef struct TextureTileBlock {
     u32 width;
     u32 height;
-    u8 pixels[0]; /* Tile pixels follow the eight-byte width/height header. */
+    u8 pixels[]; /* Tile pixels follow the eight-byte width/height header. */
 } TextureTileBlock;
 
 typedef struct TextureTileGrid {
     u16 columns;
     u16 rows;
     u32 reserved;
-    u8 blocks[1];
+    u8 blocks[];
 } TextureTileGrid;
 
 #if defined(__has_include)

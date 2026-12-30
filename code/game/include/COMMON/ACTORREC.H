@@ -38,18 +38,18 @@ typedef struct WeightSource WeightSource;
 typedef struct BallisticResourceKeys {
     s32 tag;
     s32 count;
-    u32 keys[1];
+    u32 keys[];
 } BallisticResourceKeys;
-/* tag + count + one key = 12 bytes, keys at +8. */
-_Static_assert(sizeof(BallisticResourceKeys) == 12, "ballistic resource key section");
+/* tag + count = 8 bytes, then the keys. */
+_Static_assert(sizeof(BallisticResourceKeys) == 8, "ballistic resource key section");
 _Static_assert(offsetof(BallisticResourceKeys, keys) == 8, "ballistic resource key section");
 typedef struct BallisticResourceRecords {
     s32 tag;
     s32 count;
-    EffectEntry records[1];
+    EffectEntry records[];
 } BallisticResourceRecords;
-/* tag + count + one 60 byte EffectEntry (asserted in RUNTIME_DECLARATIONS.H) = 68 bytes, records at +8. */
-_Static_assert(sizeof(BallisticResourceRecords) == 68, "ballistic resource record section");
+/* tag + count = 8 bytes, then the 60 byte EffectEntry records (asserted in RUNTIME_DECLARATIONS.H). */
+_Static_assert(sizeof(BallisticResourceRecords) == 8, "ballistic resource record section");
 _Static_assert(offsetof(BallisticResourceRecords, records) == 8, "ballistic resource record section");
 
 #if defined(__has_include)

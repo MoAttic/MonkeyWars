@@ -124,8 +124,14 @@ void Playerai_ApplyDamagePacket(struct LevelActor *actor, struct Dest *behavior,
 }
 
 /* The pack of one projectile: its key, its record and its speed and gravity. */
-static BallisticResourceKeys keys = {.count = 1, .keys = {302}};
-static BallisticResourceRecords records = {.count = 1};
+static struct {
+    s32 tag, count;
+    u32 key;
+} keys = {.count = 1, .key = 302};
+static struct {
+    s32 tag, count;
+    EffectEntry entry;
+} records = {.count = 1};
 static BallisticParams params = {.gravityHi = 1, .speedHi = 2};
 static float muzzle_speed;
 

@@ -24,9 +24,9 @@ _Static_assert(sizeof(struct ModelAttachmentEffect) == 20, "model attachment eff
 struct AttachmentTable {
     s32 stride;
     u8 pad4[0x6A];
-    u8 bytes[1];
+    u8 bytes[];
 };
-/* The attachment table header and its first byte (actor definition pack section): 4 + 106 + 1 padded to 112. */
+/* The attachment table header (actor definition pack section): 4 + 106 = 110, padded to 112. The bytes start at 110. */
 _Static_assert(sizeof(struct AttachmentTable) == 112, "attachment table record");
 #if defined(__has_include)
 #endif

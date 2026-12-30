@@ -43,7 +43,7 @@ struct PolytrakWordAndTripleRecord {
     Triple tripleValue;
 };
 typedef struct RootClip { u16 count,loopStart; char pad4[4]; f32 rate; } RootClip;
-typedef struct AngleKeys { char header[8]; s16 keys[1]; } AngleKeys;
+typedef struct AngleKeys { char header[8]; s16 keys[]; } AngleKeys;
 /* MotionPackHeader: six 4-byte words (x, pad4, z, f0C, n10, n14) = 24 bytes. */
 _Static_assert(sizeof(struct MotionPackHeader) == 24, "motion pack record");
 /* RootClip: u16 count + u16 loopStart + 4 pad bytes + f32 rate = 12 bytes. */

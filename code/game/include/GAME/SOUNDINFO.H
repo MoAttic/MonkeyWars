@@ -69,12 +69,12 @@ typedef struct AnimKeyEntry {
 } AnimKeyEntry;
 typedef struct AnimKeyTable {
     s32 reserved0, reserved4;
-    AnimKeyEntry entries[1];
+    AnimKeyEntry entries[];
 } AnimKeyTable;
-/* Entry = 2 * s16 = 4, the stride the readers use (index * 4). Header = 2 * s32 = 8, so sizeof = 8 + 4 = 12. */
+/* Entry = 2 * s16 = 4, the stride the readers use (index * 4). Header = 2 * s32 = 8. */
 _Static_assert(sizeof(AnimKeyEntry) == 4, "animation key table record");
 _Static_assert(offsetof(AnimKeyTable, entries) == 8, "animation key table record");
-_Static_assert(sizeof(AnimKeyTable) == 12, "animation key table record");
+_Static_assert(sizeof(AnimKeyTable) == 8, "animation key table record");
 
 typedef struct KeyIndex {
     /* 0x00 */ char pad0[8];

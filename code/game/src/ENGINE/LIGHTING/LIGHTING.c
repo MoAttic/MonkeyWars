@@ -304,12 +304,12 @@ typedef struct HitBox {
 typedef struct HitBoxTable {
     s32 reservedWord;
     s32 count;
-    HitBox boxes[1];
+    HitBox boxes[];
 } HitBoxTable;
 /* HitBox: 0x60 pad + 16 signature words (0x40) + six f32 bounds (0x18) + 2 + flagBA + 2 + flagBD + 2 = 0xC0 bytes,
- * the 0xC0-byte hit record stride of the pack section. HitBoxTable: two s32 header words + one record = 0xC8. */
+ * the 0xC0-byte hit record stride of the pack section. HitBoxTable: two s32 header words, then the records. */
 _Static_assert(sizeof(HitBox) == 0xC0, "hit box record");
-_Static_assert(sizeof(HitBoxTable) == 0xC8, "hit box table record");
+_Static_assert(sizeof(HitBoxTable) == 8, "hit box table record");
 
 /* Collects the light volumes of the world sectors whose x/z extent overlaps box: the hit boxes in
    pack section 2 of each such sector whose bounds intersect box go to out (at most 64, with
@@ -426,10 +426,10 @@ extern s32 Statinst_FindPlacedPropIndex(void *wanted, void *table);
 
 typedef struct IdList {
     u16 count;
-    s16 ids[1];
+    s16 ids[];
 } IdList;
-/* IdList: u16 count + one s16 id = 4 bytes, ids start at offset 2. */
-_Static_assert(sizeof(IdList) == 4, "id list record");
+/* IdList: u16 count, ids start at offset 2. */
+_Static_assert(sizeof(IdList) == 2, "id list record");
 _Static_assert(offsetof(IdList, ids) == 2, "id list record");
 
 s32 Lighting_QueryLightVolumes(Bounds *bounds, void *table, void **out, s32 *countOut, u8 *wanted) {

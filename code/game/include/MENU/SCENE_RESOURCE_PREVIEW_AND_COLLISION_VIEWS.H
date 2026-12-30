@@ -12,7 +12,7 @@
 typedef struct LevelBlock {
     s32 size;
     s32 count;
-    LevelActor objects[1];
+    LevelActor objects[];
 } LevelBlock;
 struct ItemsPendingState {
     char p[4544];
@@ -34,9 +34,9 @@ typedef struct CollisionBuildHeader {
 typedef struct CollisionBuildList {
     s32 kind;
     s32 count;
-    CollisionBuildFace items[0];
+    CollisionBuildFace items[];
 } CollisionBuildList;
-/* Pack section 2 header: kind (4) plus count (4) is 8 bytes, and the face array is a zero length tail. The face
+/* Pack section 2 header: kind (4) plus count (4) is 8 bytes, and the face array follows. The face
    stride is the sizeof(*tris) the builder stores in kind, read by Scene_BuildCollisionGeometry. */
 _Static_assert(sizeof(CollisionBuildList) == 8, "collision face section record");
 _Static_assert(__builtin_offsetof(CollisionBuildList, count) == 4, "collision face section record");
@@ -45,8 +45,8 @@ typedef union CollisionBuildMeshHandle {
     struct { void *data; s32 size,refs,flags; } payload;
 #line 126
 } CollisionBuildMeshHandle;
-typedef struct CollisionBuildVertexList { s32 kind,count; CollisionBuildVertex items[0]; } CollisionBuildVertexList;
-typedef struct CollisionBuildTriangleList { s32 kind,count; CollisionBuildTriangle items[0]; } CollisionBuildTriangleList;
+typedef struct CollisionBuildVertexList { s32 kind,count; CollisionBuildVertex items[]; } CollisionBuildVertexList;
+typedef struct CollisionBuildTriangleList { s32 kind,count; CollisionBuildTriangle items[]; } CollisionBuildTriangleList;
 
 #if defined(__has_include)
 #endif

@@ -50,7 +50,7 @@ static constexpr float TAB_WIDE = (float)UI_SHADE_TAB_WIDE, TAB_HIGH = (float)UI
 /** The cut of its two corners toward the grid, and the width of the bevel along its edge. */
 static constexpr float TAB_CORNER = 3.5f, TAB_BEVEL = 1.0f;
 /** The arrow: where its tip and its back stand, half its height and the dark groove around it. */
-static constexpr float ARROW_TIP = 4.0f, ARROW_BACK = 8.9f, ARROW_HALF = 12.5f, ARROW_GROOVE = 0.7f;
+static constexpr float ARROW_TIP = 3.9f, ARROW_BACK = 8.5f, ARROW_HALF = 12.0f, ARROW_GROOVE = 0.7f;
 /** How black the shadow is at the edge of the tab, and how much of its light a scanline takes. */
 static constexpr float SHADOW = 0.4f, SCANLINE = 0.2f;
 /** The strongest alpha of the glow on the tab around a lit arrow and of the glow on the glass, and how far the first reaches. */

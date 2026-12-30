@@ -237,7 +237,6 @@ clean.boolean-chain code/ui/screens/select_screens.c 2
 clean.boolean-chain code/ui/steel_caps.c 4
 clean.boolean-chain code/ui/steel_pack.c 6
 clean.boolean-chain code/ui/ui_assets.c 5
-clean.boolean-chain code/ui/ui_console.c 2
 clean.boolean-chain code/ui/ui_cursor.c 2
 clean.boolean-chain code/ui/ui_fade.c 1
 clean.boolean-chain code/ui/ui_text.c 5
@@ -445,7 +444,6 @@ clean.function-complexity code/input/in_keymap.c 14
 clean.function-complexity code/input/in_map.c 1
 clean.function-complexity code/input/in_pad.c 13
 clean.function-complexity code/input/in_pfs.c 5
-clean.function-complexity code/input/in_plugin.c 4
 clean.function-complexity code/input/in_rig.c 1
 clean.function-complexity code/level/level_mesh.c 2
 clean.function-complexity code/level/level_nav.c 25
@@ -468,7 +466,6 @@ clean.function-complexity code/ui/screens/select_screens.c 6
 clean.function-complexity code/ui/steel_caps.c 3
 clean.function-complexity code/ui/steel_pack.c 8
 clean.function-complexity code/ui/ui_assets.c 11
-clean.function-complexity code/ui/ui_console.c 9
 clean.function-complexity code/ui/ui_text.c 7
 clean.function-complexity packaging/native/inst_assets.c 57
 clean.function-complexity packaging/native/inst_audio.c 17
@@ -613,7 +610,6 @@ clean.no-void-error-discard code/ui/screens/results_screens.c 3
 clean.no-void-error-discard code/ui/screens/trials_screens.c 2
 clean.no-void-error-discard code/ui/tests/test_arena_page.c 3
 clean.no-void-error-discard code/ui/tests/test_ui_text.c 4
-clean.no-void-error-discard code/ui/ui_console.c 1
 clean.no-void-error-discard packaging/native/inst_import.c 1
 clean.no-void-error-discard packaging/native/inst_paths.c 1
 clean.no-void-error-discard tests/assets_pk3_and_parsers_fixes/test_assets_pk3_and_parsers_fixes.c 4

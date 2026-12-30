@@ -457,6 +457,25 @@ static void text_typed(const char *text)
 enum { CONSOLE_WHEEL_LINES = 3 };
 
 /**
+ * Edits the line of the open console at its cursor.
+ * @param c The console.
+ * @param scancode The key.
+ * @return True for a key that edits.
+ */
+static bool console_edit_key(MoTechConsole *c, SDL_Scancode scancode)
+{
+    switch (scancode) {
+    case SDL_SCANCODE_BACKSPACE: motech_console_input_backspace(c); return true;
+    case SDL_SCANCODE_DELETE: motech_console_input_delete(c); return true;
+    case SDL_SCANCODE_LEFT: motech_console_input_move(c, MOTECH_CONSOLE_MOVE_LEFT); return true;
+    case SDL_SCANCODE_RIGHT: motech_console_input_move(c, MOTECH_CONSOLE_MOVE_RIGHT); return true;
+    case SDL_SCANCODE_HOME: motech_console_input_move(c, MOTECH_CONSOLE_MOVE_HOME); return true;
+    case SDL_SCANCODE_END: motech_console_input_move(c, MOTECH_CONSOLE_MOVE_END); return true;
+    default: return false;
+    }
+}
+
+/**
  * Edits the line of the open console, recalls its history or scrolls its log. It runs with the event, as typed text does, so
  * keys and text take effect in the order they were typed. A held key repeats, except Enter.
  * @param key A key press or its repeat.
@@ -473,17 +492,11 @@ static bool console_key(const SDL_KeyboardEvent *key)
         if (!key->repeat)
             (void)motech_console_submit(c); /* a command that fails has said so in the log */
         return true;
-    case SDL_SCANCODE_BACKSPACE: motech_console_input_backspace(c); return true;
-    case SDL_SCANCODE_DELETE: motech_console_input_delete(c); return true;
-    case SDL_SCANCODE_LEFT: motech_console_input_move(c, MOTECH_CONSOLE_MOVE_LEFT); return true;
-    case SDL_SCANCODE_RIGHT: motech_console_input_move(c, MOTECH_CONSOLE_MOVE_RIGHT); return true;
-    case SDL_SCANCODE_HOME: motech_console_input_move(c, MOTECH_CONSOLE_MOVE_HOME); return true;
-    case SDL_SCANCODE_END: motech_console_input_move(c, MOTECH_CONSOLE_MOVE_END); return true;
     case SDL_SCANCODE_UP: motech_console_history_previous(c); return true;
     case SDL_SCANCODE_DOWN: motech_console_history_next(c); return true;
     case SDL_SCANCODE_PAGEUP: motech_console_scroll_pages(c, 1); return true;
     case SDL_SCANCODE_PAGEDOWN: motech_console_scroll_pages(c, -1); return true;
-    default: return false;
+    default: return console_edit_key(c, key->scancode);
     }
 }
 

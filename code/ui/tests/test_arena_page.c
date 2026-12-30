@@ -418,6 +418,10 @@ static void check_mode_names(const UI_Assets *assets) {
         for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
             *match = cases[c].state;
             draw_over_glass(assets, MATCH_SCREEN_SCENARIO, widths[i]);
+            if (s_mode_glyphs < letters(cases[c].name)) {
+                (void)fprintf(stderr, "%s has %d letters at %.0f wide, from %.0f to %.0f\n", cases[c].name, s_mode_glyphs, (double)widths[i],
+                              (double)s_mode_left, (double)s_mode_right);
+            }
             Test_Check(s_mode_glyphs >= letters(cases[c].name), "the name of the mode is drawn whole");
             const float middle = 0.5f * widths[i]; /* the arrows keep their place beside the middle of the window */
             Test_Check(s_mode_left >= middle + (102.0f - 142.0f) * CELL - 1.0f && s_mode_right <= middle + (268.0f - 142.0f) * CELL + 1.0f,

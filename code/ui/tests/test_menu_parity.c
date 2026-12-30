@@ -87,7 +87,8 @@ static void check_font_parity(void)
 
 /**
  * Holds each screen type to what the cartridge's own menu code plays: how the screen comes and goes, and the cue of everything it
- * does.
+ * does. One differs by choice: the cartridge opens the Options of a match with no slide and no thud, and here their steel sounds
+ * as every other console does.
  */
 static void check_screen_types(void)
 {
@@ -102,7 +103,7 @@ static void check_screen_types(void)
         {&UI_SCREEN_MENU, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT, 3703, 0, 3702, 3700, 3713, 3708},
         {&UI_SCREEN_MAIN, &MENU_ANIM_MAIN_IN, &MENU_ANIM_MAIN_OUT, 3703, 0, 3702, 3700, 3713, 3708},
         {&UI_SCREEN_OPTIONS, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT, 3703, 0, 3702, 3700, 3713, 3708},
-        {&UI_SCREEN_OPTIONS_STEEL, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 0, 0, 3704, 3700, 3713, 3708},
+        {&UI_SCREEN_OPTIONS_STEEL, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3704, 3700, 3713, 3708},
         {&UI_SCREEN_RESULTS, &MENU_ANIM_CALM_IN, &MENU_ANIM_FOLD_OUT, 3703, 0, 3702, 3700, 3713, 3708},
         {&UI_SCREEN_PAUSE, &MENU_ANIM_STILL, &MENU_ANIM_STILL, 0, 0, 0, 3700, 3713, 3708},
         {&UI_SCREEN_PAUSE_DIALOG, &MENU_ANIM_STILL, &MENU_ANIM_STILL, 0, 0, 0, 3700, 3713, 3708},

@@ -14,6 +14,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "MENU/MENU_MODELS.H"
+#include "PORT/PAUSE_STATE.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "TYPES.H"
@@ -39,6 +40,11 @@ GameSession g_gameSession;
 static int s_top, s_starts, s_releases, s_continues, s_saves, s_refreshes, s_cup, s_trials, s_cues;
 static int s_cue, s_raised;
 static MatchState s_match;
+
+/** The music of the pause is another unit's. */
+void G_PauseMusicOptions(void) {}
+void G_PauseMusicFade(void) {}
+void G_PauseMusicMatch(void) {}
 
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;

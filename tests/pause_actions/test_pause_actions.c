@@ -17,6 +17,7 @@
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/MUSIC_TRACKS.H"
 #include "PORT/PAUSE_STATE.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
@@ -167,12 +168,20 @@ void G_PauseHoldBlack(void) {
     note("black ");
 }
 
+static uint32_t s_track; /* the track in force */
+
 void G_MusicCut(void) {
+    s_track = 0;
     note("cut ");
 }
 
 void G_MusicPlay(uint32_t track) {
+    s_track = track;
     note("music%u ", (unsigned)track);
+}
+
+uint32_t G_MusicCurrent(void) {
+    return s_track;
 }
 
 /** Ends the sweep: what it leads to runs behind the black. */
@@ -680,7 +689,87 @@ static void the_world_hold_is_no_pause(void) {
     Test_Check(shows(0, 0, 0), "and it lifts");
 }
 
+/** Clears the log and the music state, pauses a match that plays a track and opens its Options. */
+static void options_over(uint32_t track) {
+    paused_match(0, 0);
+    s_track = track;
+    G_PauseMusicOptions();
+}
+
+/** The Options play the menu music. Back on the bay the match's track stands muted, and Resume fades it in. */
+static void options_play_the_menu_music(void) {
+    options_over(9);
+    Test_Check(strcmp(s_log, "cut music52 gain1/50 ") == 0, "the menu music takes the place of the match's, at full gain");
+    s_log[0] = '\0';
+    G_PauseMusicOptions();
+    G_PauseReason(MOTECH_PAUSE_MENU, true);
+    G_PauseReason(MOTECH_PAUSE_FOCUS_LOST, true);
+    G_PauseReason(MOTECH_PAUSE_FOCUS_LOST, false);
+    Test_Check(s_log[0] == '\0', "no tick, no second call and no lost focus changes it");
+    G_PauseMusicFade();
+    G_PauseMusicFade();
+    Test_Check(strcmp(s_log, "gain0/1000 ") == 0 && s_track == MUSIC_TRACK_MENU, "it fades once on the way back");
+    s_log[0] = '\0';
+    G_PauseMusicMatch();
+    G_PauseMusicMatch();
+    Test_Check(strcmp(s_log, "cut music9 ") == 0, "the match's track returns once and stays muted");
+    s_log[0] = '\0';
+    G_PauseMusicFade();
+    Test_Check(s_log[0] == '\0', "the bay has no menu music to fade");
+    Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && strcmp(s_log, "hold0 gain1/1000 close1 ") == 0 &&
+                   s_track == 9,
+               "Resume fades the same track in");
+    G_PauseReason(MOTECH_PAUSE_MENU, true);
+    s_log[0] = '\0';
+    G_PauseMusicOptions();
+    Test_Check(strcmp(s_log, "cut music52 gain1/50 ") == 0, "a second visit does it all again");
+}
+
+/** A pause that ends over the Options or on the way back leaves the match with its own track, heard. */
+static void a_pause_that_ends_gives_the_track_back(void) {
+    options_over(9);
+    s_log[0] = '\0';
+    G_PauseReason(MOTECH_PAUSE_MENU, false);
+    Test_Check(strcmp(s_log, "hold0 cut music9 ") == 0, "the track returns at the full gain the Options had");
+    options_over(9);
+    G_PauseMusicFade();
+    s_log[0] = '\0';
+    G_PauseReason(MOTECH_PAUSE_MENU, false);
+    Test_Check(strcmp(s_log, "hold0 cut music9 gain1/1000 ") == 0, "a fade under way turns round");
+}
+
+/** What the Options may not break: a silent match, a track the match starts meanwhile, a new session and no pause at all. */
+static void the_track_of_the_match_wins(void) {
+    options_over(0);
+    G_PauseMusicFade();
+    G_PauseMusicMatch();
+    Test_Check(s_track == 0, "a match with no music gets its silence back");
+    options_over(9);
+    G_MusicPlay(MUSIC_TRACK_RETALIATION);
+    s_log[0] = '\0';
+    G_PauseReason(MOTECH_PAUSE_MENU, false);
+    Test_Check(strcmp(s_log, "hold0 ") == 0 && s_track == MUSIC_TRACK_RETALIATION, "a track the match started stays");
+    options_over(9);
+    s_log[0] = '\0';
+    G_PauseStateReset();
+    Test_Check(strstr(s_log, "music") == nullptr, "a new session brings back no track of the one before");
+    s_log[0] = '\0';
+    G_PauseMusicOptions();
+    Test_Check(s_log[0] == '\0', "with no match paused the Options leave the music alone");
+}
+
+/** With no audio device the pause and its Options still go through every state. */
+static void options_without_an_audio_device(void) {
+    s_audio = MOTECH_ERR_CONTRACT;
+    options_play_the_menu_music();
+    s_audio = MOTECH_OK;
+}
+
 int main(void) {
+    options_play_the_menu_music();
+    a_pause_that_ends_gives_the_track_back();
+    the_track_of_the_match_wins();
+    options_without_an_audio_device();
     a_local_pause_freezes_the_match();
     a_networked_pause_does_not_freeze_the_world();
     every_reason_must_clear();

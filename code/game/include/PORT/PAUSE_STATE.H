@@ -6,6 +6,9 @@
  *
  * Every reason and the session go through this module. It alone writes simFrozen, matchPaused and
  * rumbleHeld of g_gameSession, holds the gameplay sounds, stops the motors and mutes the music under the pause bay.
+ *
+ * The Options of a paused match play the menu music, as on the cartridge. The cartridge leaves them straight for the match and
+ * asks for the saved track there. Here they lead back to the bay, so the track returns unheard and Resume fades it in.
  */
 #include "motech/pause.h"
 
@@ -43,5 +46,17 @@ void G_PauseWorldHidden(bool hidden);
 
 /** Gives the music back at once for a confirmed quit, while the pause bay still stands. */
 void G_PauseMusicLeave(void);
+
+/** Saves the track of the paused match and plays the menu music over the Options. A second call changes nothing. */
+void G_PauseMusicOptions(void);
+
+/** Fades the menu music out on the way from the Options to the pause bay. */
+void G_PauseMusicFade(void);
+
+/**
+ * Puts the saved track of the match back, from its start, in place of the menu music. The bay keeps it muted. A pause that
+ * ends does the same. A track the match itself started meanwhile stays.
+ */
+void G_PauseMusicMatch(void);
 
 #endif

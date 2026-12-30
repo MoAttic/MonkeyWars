@@ -60,7 +60,7 @@ const UI_ScreenType UI_SCREEN_MAIN = {.name = "main",
 const UI_ScreenType UI_SCREEN_OPTIONS = {
     .name = "options", UI_SLOTS(menu_slots), UI_GLASS_FRAME, UI_GLASS_SOUNDS, UI_LIST_SOUNDS};
 const UI_ScreenType UI_SCREEN_OPTIONS_STEEL = {
-    .name = "options steel", UI_CONSOLE_FRAME, .out_sound = MENU_SOUND_SLIDE, UI_LIST_SOUNDS};
+    .name = "options steel", UI_CONSOLE_FRAME, UI_CONSOLE_SOUNDS, UI_LIST_SOUNDS};
 const UI_ScreenType UI_SCREEN_RESULTS = {.name = "results",
                                          UI_SLOTS(menu_slots),
                                          .in_anim = &MENU_ANIM_CALM_IN,

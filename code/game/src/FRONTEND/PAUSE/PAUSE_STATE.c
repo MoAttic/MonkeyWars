@@ -5,8 +5,10 @@
 #include <stdint.h>
 
 #include "COMMON/GAME_SESSION.H"
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/MUSIC_TRACKS.H"
 #include "PORT/PAUSE_STATE.H"
 #include "audio/s_events.h"
 #include "input/in_players.h"
@@ -16,8 +18,15 @@
 /** The ramp of the match music down and back up, one second as on the cartridge. */
 enum { PAUSE_MUSIC_RAMP_MS = 1000 };
 
-/** The ramp that gives the menu music of a quit its full gain. The stopped match song is gone before it is heard. */
+/** The ramp that gives the menu music of a quit or of the Options its full gain. The stopped match song is gone before. */
 enum { PAUSE_MUSIC_LEAVE_MS = 50 };
+
+/** Whose music a pause has. */
+typedef enum PauseMusic {
+    PAUSE_MUSIC_MATCH = 0, /* the match's own track, muted under the bay */
+    PAUSE_MUSIC_OPTIONS,   /* the menu music, heard over the Options */
+    PAUSE_MUSIC_FADES      /* the menu music on its way out, and the track of the match still waits */
+} PauseMusic;
 
 static MoTechPause s_pause;
 static bool s_world_hold;
@@ -25,6 +34,8 @@ static bool s_world_hidden;
 static bool s_audio_held;
 static bool s_music_muted;
 static bool s_music_left; /* a confirmed quit: the bay still stands and no longer mutes the music */
+static PauseMusic s_music;
+static uint32_t s_match_track; /* the track the Options took the place of */
 static uint64_t s_rumble_cuts_seen;
 
 /**
@@ -65,6 +76,22 @@ static void pause_stop_motors(void) {
     }
 }
 
+/** Starts a track in place of the one in force, which stops at once. */
+static void pause_swap_track(uint32_t track) {
+    G_MusicCut();
+    G_MusicPlay(track);
+}
+
+void G_PauseMusicMatch(void) {
+    if (s_music == PAUSE_MUSIC_MATCH) {
+        return;
+    }
+    s_music = PAUSE_MUSIC_MATCH;
+    if (G_MusicCurrent() == MUSIC_TRACK_MENU) {
+        pause_swap_track(s_match_track);
+    }
+}
+
 /** Gives every part of the game what the pause now asks of it. */
 static void pause_apply(void) {
     const MoTechPauseOutputs outputs = motech_pause_outputs(&s_pause);
@@ -75,8 +102,11 @@ static void pause_apply(void) {
     if (quiet != s_audio_held) {
         pause_hold_audio(quiet);
     }
+    if (!g_gameSession.matchPaused) {
+        G_PauseMusicMatch();
+    }
     s_music_left = s_music_left && g_gameSession.matchPaused;
-    const bool mute = g_gameSession.matchPaused && !s_music_left;
+    const bool mute = g_gameSession.matchPaused && !s_music_left && s_music != PAUSE_MUSIC_OPTIONS;
     if (mute != s_music_muted) {
         pause_mute_music(mute, PAUSE_MUSIC_RAMP_MS);
     }
@@ -93,6 +123,7 @@ void G_PauseStateReset(void) {
     s_world_hold = false;
     s_world_hidden = false;
     s_rumble_cuts_seen = 0u;
+    s_music = PAUSE_MUSIC_MATCH; /* a new session starts its own music */
     pause_apply();
 }
 
@@ -125,6 +156,25 @@ void G_PauseWorldHidden(bool hidden) {
 void G_PauseMusicLeave(void) {
     s_music_left = true;
     pause_mute_music(false, PAUSE_MUSIC_LEAVE_MS);
+}
+
+void G_PauseMusicOptions(void) {
+    if (!g_gameSession.matchPaused || s_music == PAUSE_MUSIC_OPTIONS) {
+        return;
+    }
+    if (s_music == PAUSE_MUSIC_MATCH) {
+        s_match_track = G_MusicCurrent();
+        pause_swap_track(MUSIC_TRACK_MENU);
+    }
+    s_music = PAUSE_MUSIC_OPTIONS;
+    pause_mute_music(false, PAUSE_MUSIC_LEAVE_MS);
+}
+
+void G_PauseMusicFade(void) {
+    if (s_music == PAUSE_MUSIC_OPTIONS) {
+        s_music = PAUSE_MUSIC_FADES;
+        pause_apply();
+    }
 }
 
 bool G_MatchPaused(void) {

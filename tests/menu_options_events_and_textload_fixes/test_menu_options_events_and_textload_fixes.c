@@ -17,6 +17,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/TARGET.H"
 #include "COMMON/WORLD.H"
+#include "PORT/PAUSE_STATE.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/QUICKMATCH.H"
@@ -183,6 +184,11 @@ int UI_ScreenCut(int owner, UI_CutHow how) {
     (void)owner, (void)how;
     return MOTECH_OK;
 }
+/** The music of the pause is another unit's. */
+void G_PauseMusicOptions(void) {}
+void G_PauseMusicFade(void) {}
+void G_PauseMusicMatch(void) {}
+
 void UI_FadeBuilt(uint8_t alpha) {
     wipe.veil = alpha;
 }

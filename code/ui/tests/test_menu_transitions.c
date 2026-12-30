@@ -17,6 +17,7 @@
 #include "../../../tests/test_check.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/PAUSE_STATE.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "../screens/console_page.h"
@@ -54,6 +55,28 @@ static struct {
 } s_static;
 
 /* ---- the game behind the screens --------------------------------------------------------------------------------- */
+
+/** How often the sweeps turned the music of the pause each way. */
+static struct {
+    int options, fades, matches;
+} s_music;
+
+void G_PauseMusicOptions(void) {
+    s_music.options++;
+}
+
+void G_PauseMusicFade(void) {
+    s_music.fades++;
+}
+
+void G_PauseMusicMatch(void) {
+    s_music.matches++;
+}
+
+/** Tells whether the music turned exactly so often each way. */
+static bool music_turned(int options, int fades, int matches) {
+    return s_music.options == options && s_music.fades == fades && s_music.matches == matches;
+}
 
 void G_PauseSnapshot(PauseView *view) {
     memset(view, 0, sizeof *view);
@@ -161,7 +184,7 @@ static const MwuiNode *build_page(void *state, int *focus_id) {
 typedef enum { FRAME_GLASS = 0, FRAME_SETUP, FRAME_RACKS, FRAME_STILL, FRAME_PAGES } FramePage;
 
 /** Two pages of each frame, so a change within a frame has another page to go to. */
-enum { OWNER_FRAME = 200, FRAME_TWINS = 2, OWNER_QUIET = OWNER_FRAME + FRAME_PAGES * FRAME_TWINS };
+enum { OWNER_FRAME = 200, FRAME_TWINS = 2, OWNER_SUBPAGE = OWNER_FRAME + FRAME_PAGES * FRAME_TWINS };
 
 static int frame_owner(FramePage frame, int twin) {
     return OWNER_FRAME + (int)frame * FRAME_TWINS + twin;
@@ -442,16 +465,24 @@ static void check_bots_crackle(void) {
     Test_Check(heard(nullptr, 0) && s_static.count == 0 && UI_SceneSettled(UI_LAYER_MENU), "and the steel is silent after it");
 }
 
-/** The Options of a paused match in steel stand up in silence: no slide, no thud and no static, then or later. */
-static void check_quiet_steel(void) {
-    static const UI_ScreenDef quiet = {.owner = OWNER_QUIET, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
-                                       .name = "quiet steel", .state = (void *)&k_setup_root, .build = build_page,
-                                       .text = no_text, .type = &UI_SCREEN_OPTIONS_STEEL};
-    Test_Check(UI_ScreenRegister(&quiet) == MOTECH_OK, "the page registers");
+/** The Options of a paused match in steel sound as every console: a slide, a thud and its static, and a slide away. */
+static void check_options_steel(void) {
+    static const UI_ScreenDef subpage = {.owner = OWNER_SUBPAGE, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
+                                         .name = "options subpage", .state = (void *)&k_setup_root, .build = build_page,
+                                         .text = no_text, .type = &UI_SCREEN_OPTIONS_STEEL};
+    Test_Check(UI_ScreenRegister(&subpage) == MOTECH_OK, "the page registers");
     UI_ScreenReset();
     UI_SceneClearAll();
     listen();
-    Test_Check(UI_ScreenOpen(OWNER_QUIET) == MOTECH_OK && heard(nullptr, 0) && s_static.count == 0, "it lands unheard");
+    Test_Check(UI_ScreenOpen(PAUSE_PAGE_OPTIONS) == MOTECH_OK && HEARD(3704, 3705), "the Options slide in and land");
+    Test_Check(s_heard.tick[0] == 0 && s_heard.tick[1] == STEPS_DOORS_IN - 1, "the thud comes as the doors shut");
+    Test_Check(s_static.count == MWUI_FLICKER_LAND_DIPS - 1 && s_static.tick[0] > s_heard.tick[1], "and its static follows");
+    listen();
+    Test_Check(UI_ScreenOpen(OWNER_SUBPAGE) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU) && heard(nullptr, 0),
+               "a page under Options changes in place, so nothing moves and nothing sounds");
+    Test_Check(UI_ScreenClose(OWNER_SUBPAGE) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU) && heard(nullptr, 0),
+               "and so does the way back");
+    Test_Check(UI_ScreenOpen(TITLE_OWNER_MAIN) == MOTECH_OK && HEARD(3704, 3703), "with no sweep over them they slide away aloud");
     UI_ScreenReset();
     UI_SceneClearAll();
 }
@@ -507,7 +538,9 @@ static void check_pause_options_whoosh(void) {
     s_notice = PAUSE_NOTICE_BOX;
     stand(PAUSE_SCREEN_ROOT);
     s_whooshes = 0;
+    memset(&s_music, 0, sizeof s_music);
     Test_Check(G_PauseSweepTo(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "Options sounds the menu whoosh");
+    Test_Check(music_turned(1, 0, 0), "the menu music starts with the whoosh");
     Test_Check(G_PauseSweepTo(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "one whoosh for one sweep");
     Test_Check(UI_SceneTopLayer() == UI_LAYER_COVER && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
                "the sweep covers the pause bay");
@@ -532,7 +565,8 @@ static void check_pause_options_whoosh(void) {
                "the sweep lifts at once when the pause bay is gone");
     listen();
     Test_Check(run_change().opens == 1, "the page takes its first step after the black is gone, so the whole opening is in view");
-    Test_Check(HEARD(3703), "and unfolds with its cue, with no other from behind the black");
+    Test_Check(HEARD(3704, 3705), "its slide and its thud sound in full, with no other from behind the black");
+    Test_Check(music_turned(1, 0, 0), "and the music turned once");
 }
 
 /** Leaving Options for the pause bay sounds the same whoosh, and the page closes only behind the black. */
@@ -543,6 +577,7 @@ static void check_pause_return_whoosh(void) {
     (void)run_change();
     (void)UI_SceneTakeSounds(); /* its opening has sounded, so only what the way back raises is heard below */
     s_whooshes = 0;
+    memset(&s_music, 0, sizeof s_music);
     Test_Check(G_PauseSweepBack(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "leaving Options sounds the menu whoosh");
     Test_Check(G_PauseSweepBack(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "one whoosh for one sweep back");
     for (int frame = 1; frame < SWEEP_STEPS(MENU_SWEEP_PAUSE); frame++) {
@@ -550,10 +585,12 @@ static void check_pause_return_whoosh(void) {
         G_PauseStartTick(MENU_STEP);
         Test_Check(menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_PAGE_OPTIONS,
                    "the page stands until the screen is black");
+        Test_Check(music_turned(0, 1, 0), "the menu music fades under the sweep and the match's track waits");
     }
     G_PauseStartTick(MENU_STEP);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT && UI_ScreenTop(UI_LAYER_COVER) != -1 && !G_PauseStartBlack(),
                "the pause bay stands under the sweep, and the match is not held black");
+    Test_Check(music_turned(0, 1, 1), "the track of the match returns behind the black");
     int ticks = 0;
     for (; ticks < MOST_TICKS && UI_ScreenTop(UI_LAYER_COVER) != -1; ticks++) {
         UI_SceneStep(MENU_STEP, nullptr);
@@ -659,7 +696,8 @@ int main(void) {
     UI_ScreensMatch();
     UI_ScreensHeadcount();
     const UI_ScreenDef options = {.owner = PAUSE_PAGE_OPTIONS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
-                                  .name = "options", .build = build_options, .text = no_text, .type = &UI_SCREEN_OPTIONS};
+                                  .name = "options", .build = build_page, .text = no_text,
+                                  .state = (void *)&k_setup_root, .type = &UI_SCREEN_OPTIONS_STEEL};
     Test_Check(UI_ScreenRegister(&options) == MOTECH_OK, "the Options page registers");
     /* Stand ins for the pages of other slices the notice opens over: the catalogue's two consoles and the results. */
     static const int catalogs[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS};
@@ -671,6 +709,8 @@ int main(void) {
     }
     UI_ScreenDef results = options;
     results.owner = RESULTS_OWNER_RESULTS;
+    results.build = build_options;
+    results.state = nullptr;
     results.type = &UI_SCREEN_RESULTS;
     Test_Check(UI_ScreenRegister(&results) == MOTECH_OK, "the results register");
     register_frame_pages();
@@ -680,7 +720,7 @@ int main(void) {
     check_frame_table();
     check_steel_lands();
     check_bots_crackle();
-    check_quiet_steel();
+    check_options_steel();
     check_glass_folds();
     check_rows_sound_apart();
     check_same_frame();

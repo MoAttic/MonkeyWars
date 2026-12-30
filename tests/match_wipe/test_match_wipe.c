@@ -12,6 +12,7 @@
 #include "../test_menu_steps.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/PAUSE_STATE.H"
 #include "MENU/MENU_MODELS.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
@@ -34,6 +35,11 @@ enum { MENU_MODE = 8, TRANSITION_MODE = 20, WHOOSH_CUE = 3715 };
 
 static int s_cues, s_cue_answer, s_cuts, s_starts, s_wipe_closed, s_notice_closed, s_black;
 static int s_black_at_start;
+
+/** The music of the pause is another unit's. */
+void G_PauseMusicOptions(void) {}
+void G_PauseMusicFade(void) {}
+void G_PauseMusicMatch(void) {}
 
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;

@@ -101,6 +101,10 @@ void G_MusicPlay(uint32_t track) {
     s_calls++;
 }
 
+uint32_t G_MusicCurrent(void) {
+    return 0;
+}
+
 int UI_ScreenOpen(int owner) {
     s_opened = owner;
     s_calls++;

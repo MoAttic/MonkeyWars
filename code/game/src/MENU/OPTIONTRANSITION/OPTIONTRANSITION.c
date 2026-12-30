@@ -6,7 +6,8 @@
  * Choosing OPTIONS on the pause bay sounds the same whoosh and sweeps the bay to black. The black of the sweep stays
  * until the bay is gone and lifts just before the first step of the Options page, so its doors slide in over the rock in full view
  * and the match never shows between. Leaving that page for the bay whooshes and sweeps the same way, while the pages under
- * Options change with no sweep. A confirmed quit and a confirmed skip sweep to black, whatever started the match.
+ * Options change with no sweep. The menu music starts with the whoosh to Options. It fades out with the whoosh back, and the
+ * track of the match returns behind the black (PORT/PAUSE_STATE.H). A confirmed quit and a confirmed skip sweep to black, whatever started the match.
  *
  * Every entry to the notice (Quickmatch, Trials and Create Match) shows the same lines. Create Match and Trials show them in
  * the steel console of the setup pages, with the arena of the match in the lower bay. A trial keeps its fighter in the upper one. Accepting the notice sounds the
@@ -26,6 +27,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SOUND.H"
+#include "PORT/PAUSE_STATE.H"
 #include "MENU/MENU_MODELS.H"
 #include "motech/status.h"
 #include "ui/screens/cover_screens.h"
@@ -141,25 +143,34 @@ static int arrive_at_page(void) {
     return UI_ScreenOpen(s_page);
 }
 
-/** Closes the page a sweep leaves, over the screen beneath it. */
+/** Closes the page a sweep leaves, over the screen beneath it, and gives the match its own music back. */
 static int arrive_behind_page(void) {
+    G_PauseMusicMatch();
     return UI_ScreenClose(s_page);
 }
 
-/** Sweeps over a page change. A sweep already running keeps its own page. */
-static int sweep_page(int page, PauseArrival *arrival) {
-    if (menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_IDLE) {
-        s_page = page;
+/**
+ * Sweeps over a page change and turns the music with it. A sweep already running keeps its own page and its own music, and a
+ * refused one changes neither.
+ */
+static int sweep_page(int page, PauseArrival *arrival, void (*turn_music)(void)) {
+    if (menu_sweep_stage(MENU_COVER_MATCH) != MENU_SWEEP_IDLE) {
+        return MOTECH_OK;
     }
-    return G_PauseSweep(MENU_SWEEP_PAUSE, arrival);
+    const int swept = G_PauseSweep(MENU_SWEEP_PAUSE, arrival);
+    if (swept == MOTECH_OK) {
+        s_page = page;
+        turn_music();
+    }
+    return swept;
 }
 
 int G_PauseSweepTo(int page) {
-    return sweep_page(page, arrive_at_page);
+    return sweep_page(page, arrive_at_page, G_PauseMusicOptions);
 }
 
 int G_PauseSweepBack(int page) {
-    return sweep_page(page, arrive_behind_page);
+    return sweep_page(page, arrive_behind_page, G_PauseMusicFade);
 }
 
 /**

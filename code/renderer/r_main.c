@@ -136,7 +136,8 @@ static bool material_textures_ok(const R_Mesh *mesh, const R_Material *material)
 }
 
 bool R_ImagePlayOk(const R_ImagePlay *play) {
-    return play->place >= -R_PLAY_RATE_MAX && play->place <= 1.0f && play->rate >= 0.0f && play->rate <= R_PLAY_RATE_MAX;
+    const bool placed = play->place >= -R_PLAY_RATE_MAX && play->place <= 1.0f;
+    return placed && play->rate >= 0.0f && play->rate <= R_PLAY_RATE_MAX;
 }
 
 void R_MaterialPlay(R_Material *material, const R_ImagePlay *play) {

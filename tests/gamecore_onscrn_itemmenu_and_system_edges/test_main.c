@@ -144,6 +144,11 @@ int R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba
     return R_HudImage(texture, quad, rgba, R_BLEND_ALPHA);
 }
 
+int R_HudPicturePlay(R_TextureHandle texture, const R_ImagePlay *play, const R_Quad *quad, const uint8_t rgba[4]) {
+    (void)play;
+    return R_HudPicture(texture, quad, rgba);
+}
+
 int R_HudTextXY(const char *utf8, float x, float y, float scale_x, float scale_y,
                 const uint8_t rgba[4]) {
     ++g_record.texts;

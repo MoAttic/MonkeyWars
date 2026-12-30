@@ -198,6 +198,19 @@ int R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba
 }
 
 /**
+ * Draws nothing, as R_HudImage.
+ * @param texture The texture.
+ * @param play Not read.
+ * @param quad Not read.
+ * @param rgba Not read.
+ * @return MOTECH_OK for a registered texture, else MOTECH_ERR_INVALID.
+ */
+int R_HudPicturePlay(R_TextureHandle texture, const R_ImagePlay *play, const R_Quad *quad, const uint8_t rgba[4]) {
+    (void)play;
+    return R_HudImage(texture, quad, rgba, R_BLEND_ALPHA);
+}
+
+/**
  * Tells whether the font cache holds a glyph.
  * @param language The text language.
  * @param code The character.

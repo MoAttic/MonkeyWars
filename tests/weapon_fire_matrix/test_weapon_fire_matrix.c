@@ -18,6 +18,7 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/WORLD.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "renderer/r_model.h"
 #include "sys/sys_engine.h"
 #include "test_check.h"
 
@@ -100,6 +101,8 @@ static const Weapon weapons[WEAPONS] = {
     {"Iron Claw", {6, 1, 1}, NO_ROUNDS, NONE, 3, Weaponai_UpdateAlternateFire, NULL, NULL},
     {"Sentry Turret", {5, 1, 1}, NO_ROUNDS, NONE, 3, Weaponai_UpdateAlternateFire, NULL, NULL},
 };
+
+extern void Weaponai_ApplyWeaponSwitch(void *part, void *body);
 
 static SharedPlayer player;
 static AiController brain;

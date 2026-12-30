@@ -599,6 +599,7 @@ static void icon_fade(int slot, int roles, int resource, int builds) {
     reset(&run, 0xA5);
     seat_players(&run);
     Test_Roles(roles);
+    g_gameSettings.counters.teams = roles == ROLES_TEAM;
     SharedPlayer *player = &s_players[0];
     for (int other = 9; other <= 11; ++other) {
         player->hudMovers[other].state = 1;
@@ -606,7 +607,7 @@ static void icon_fade(int slot, int roles, int resource, int builds) {
     Hud_FrameOpen();
     Player_DrawHeadsUpDisplay(player, &s_cameras[0]); /* the counts settle on those of the match */
     direct_close();
-    player->hudMovers[slot].state = 3;
+    mover_hold(player, slot, -82.0f, 16.0f, 3); /* 3 waits, and the icon turns */
     player->scoreFrame = player->countFrame = player->squadFrame = 0;
     Game_AuthoredClockReset();
     for (int k = 0; k < end * builds; ++k) {

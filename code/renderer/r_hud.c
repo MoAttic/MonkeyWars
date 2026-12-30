@@ -183,8 +183,9 @@ static R_Material material_of(R_TextureHandle texture) {
  * @return True when one can stand for the other.
  */
 static bool same_material(const R_Material *a, const R_Material *b) {
-    return a->texture_index == b->texture_index && a->later_texture[0] == b->later_texture[0] &&
-           a->later_texture[1] == b->later_texture[1] && a->clock_place == b->clock_place && a->clock_rate == b->clock_rate;
+    const bool images = a->texture_index == b->texture_index && a->later_texture[0] == b->later_texture[0] &&
+                        a->later_texture[1] == b->later_texture[1];
+    return images && a->clock_place == b->clock_place && a->clock_rate == b->clock_rate;
 }
 
 /**

@@ -14,6 +14,14 @@
 extern void *Scene_StartWorldEffect(void *world, s32 id, s32 flags, s32 extra);
 extern void Cache_UnlockResource(void *cacheContext, void *resource);
 
+/**
+ * Draws an icon that turns, up to the picture it rests on.
+ * @param resourceId Resource id of the set.
+ * @param turned Authored frames of the turn with the step of this frame, 0 on the authored frame that ends it.
+ * @param images Pictures of the set, 1 or more.
+ * @param place Where the picture goes and its scale.
+ * @param rgba Tint, red in the top byte and alpha in the low byte.
+ */
 void OnScreen_DrawSpriteTurn(s32 resourceId, s32 turned, s32 images, HudSpritePlace place, u32 rgba) {
     const s32 end = images * HUD_TURN_ROUNDS;
     const bool ended = turned == 0 && Game_AuthoredFrameDue();

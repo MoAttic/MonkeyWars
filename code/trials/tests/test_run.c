@@ -43,7 +43,7 @@ static int first_weapon(const TrialsRun *run, int seat) {
     int found = TRIALS_NO_WEAPON, count = 0;
     for (int slot = 1; slot < TRIALS_WEAPON_SLOTS; slot++) {
         if (run->seat[seat].weapon[slot] != TRIALS_NO_WEAPON) {
-            found = run->seat[seat].weapon[slot];
+            found = (unsigned char)run->seat[seat].weapon[slot];
             Test_Check(TrialsRun_Fits(slot, found), "the weapon stands in a column that takes it");
             count++;
         }

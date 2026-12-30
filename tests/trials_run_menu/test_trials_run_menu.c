@@ -117,7 +117,7 @@ static int act(MwuiActionKind kind, int id, int seat) {
 }
 
 /** Starts a climb with one or two fighters and stands on its map. */
-static TrialsRun *climb(unsigned seed, int seats, int character) {
+static TrialsRun *climb(unsigned seed, int seats, s8 character) {
     char text[16];
     Com_Text(text, sizeof text, "%u", seed);
     Test_Check(motech_cvar_set(motech_engine_cvars(s_engine), "g_rngSeed", text) == MOTECH_OK, "the seed is pinned");
@@ -239,7 +239,7 @@ static void confirm_never_sticks(void) {
         for (int seat = 0; seat < seats; seat++) {
             int carried = 0;
             for (int slot = 1; slot < TRIALS_WEAPON_SLOTS; slot++) {
-                const int weapon = run->seat[seat].weapon[slot];
+                const int8_t weapon = run->seat[seat].weapon[slot];
                 carried += weapon != TRIALS_NO_WEAPON;
                 Test_Check(weapon == TRIALS_NO_WEAPON || TrialsRun_Owns(run, seat, weapon), "only owned weapons are carried");
             }

@@ -207,6 +207,11 @@ long long Com_JsonGetInteger(const Com_Json *value)
     case COM_JSON_INTEGER: return value->as.integer;
     case COM_JSON_UNSIGNED: return (long long)value->as.whole;
     case COM_JSON_FLOAT: return Truncate(value->as.number);
+    case COM_JSON_NULL:
+    case COM_JSON_BOOL:
+    case COM_JSON_STRING:
+    case COM_JSON_ARRAY:
+    case COM_JSON_OBJECT:
     default: return 0;
     }
 }
@@ -217,6 +222,11 @@ double Com_JsonGetNumber(const Com_Json *value)
     case COM_JSON_INTEGER: return (double)value->as.integer;
     case COM_JSON_UNSIGNED: return (double)value->as.whole;
     case COM_JSON_FLOAT: return value->as.number;
+    case COM_JSON_NULL:
+    case COM_JSON_BOOL:
+    case COM_JSON_STRING:
+    case COM_JSON_ARRAY:
+    case COM_JSON_OBJECT:
     default: return 0;
     }
 }
@@ -235,6 +245,12 @@ size_t Com_JsonSize(const Com_Json *value)
     switch (Com_JsonType(value)) {
     case COM_JSON_ARRAY: return value->as.array.count;
     case COM_JSON_OBJECT: return value->as.object.count;
+    case COM_JSON_NULL:
+    case COM_JSON_BOOL:
+    case COM_JSON_INTEGER:
+    case COM_JSON_UNSIGNED:
+    case COM_JSON_FLOAT:
+    case COM_JSON_STRING:
     default: return 0;
     }
 }

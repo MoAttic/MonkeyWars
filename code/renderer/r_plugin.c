@@ -764,7 +764,7 @@ static bool pass_axes(const float m[16], Axis axis[3], double scale[3]) {
     static constexpr double SQUARE = 1e-2;
     for (size_t k = 0; k < 3; ++k) {
         const size_t at = k_clip_rows[k];
-        const Axis row = {m[at], m[4 + at], m[8 + at]};
+        const Axis row = {(double)m[at], (double)m[4 + at], (double)m[8 + at]};
         scale[k] = sqrt(axis_dot(row, row));
         if (!(scale[k] > 0.0))
             return false;
@@ -833,8 +833,8 @@ static void latch_pass(R_Pass *pass) {
     level = tilt > 1e-6 ? axis_scale(level, side / tilt) : axis_scale(axis[0], hand);
     double shown[16];
     for (size_t i = 0; i < 16; ++i)
-        shown[i] = m[i];
-    const double depth = m[2] * axis[2].x + m[6] * axis[2].y + m[10] * axis[2].z; /* clip z for one unit into the screen */
+        shown[i] = (double)m[i];
+    const double depth = (double)m[2] * axis[2].x + (double)m[6] * axis[2].y + (double)m[10] * axis[2].z; /* clip z for one unit into the screen */
     for (size_t k = 0; k < 3; ++k) {
         const Axis turned = axis_turn(axis_turn(axis[k], level, pitch), up, -hand * yaw);
         for (size_t column = 0; column < 4; ++column) {

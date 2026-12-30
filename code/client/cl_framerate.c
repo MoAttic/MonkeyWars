@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "cl_framerate.h"
+#include "qcommon/com_opaque.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,7 +58,7 @@ bool CL_FramerateInitDisplay(MoTechCvarRegistry *cvars) {
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         const MoTechCvar *var = motech_cvar_register(cvars, names[i], defaults[i], MOTECH_CVAR_ARCHIVE);
         if (!var || (var->flags & MOTECH_CVAR_READONLY) ||
-            motech_cvar_set_validator(cvars, names[i], validate_option, (void *)names[i]) < 0)
+            motech_cvar_set_validator(cvars, names[i], validate_option, Com_Opaque(names[i])) < 0)
             return false;
     }
     return true;

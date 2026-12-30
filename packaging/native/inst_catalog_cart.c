@@ -185,9 +185,9 @@ static int text_rows(const Walk *w, const char *prefix, InstTextKind kind, const
         const InstTextRow *row = &text->rows[i];
         size_t size = 0;
         for (size_t k = 0; k < row->count; ++k) size += text->strings[row->first + k].size;
-        const char *kind = row->list ? "strings" : "string";
+        const char *form = row->list ? "strings" : "string";
         if (inst_catalog_add(w->catalog, table,
-                             &(InstCatalogRow){.index = i, .kind = kind,
+                             &(InstCatalogRow){.index = i, .kind = form,
                                                .rom = row->count ? base + text->strings[row->first].at : 0, .size = size,
                                                .path = path}))
             goto done;

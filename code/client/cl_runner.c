@@ -15,6 +15,7 @@
 #include "input/in_runner.h"
 #include "input/in_script.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_opaque.h"
 #include "qcommon/com_rng.h"
 #include "motech/status.h"
 #include "ui/screens.h"
@@ -491,7 +492,7 @@ static const RunnerScenario *boot_scenario(const RunnerOptions *options, int *sp
 /* Puts the settings of a run behind the program's name. Answers the new count. */
 static size_t boot_settings(char **out, size_t count)
 {
-    static char *const settings[] = {
+    static const char *const settings[] = {
         "+set", "g_skipIntro", "1", "+set", "g_enableAllCheats", "1", "+set", "g_unlockAllCharacters", "1",
         "+set", "g_unlockAllWeapons", "1", "+set", "g_unlockAllTrials", "1",
         "+set", "r_fpsUnlock", "1", "+set", "r_fpsCap", "max", "+set", "r_vsync", "0",
@@ -502,7 +503,7 @@ static size_t boot_settings(char **out, size_t count)
     const size_t n_settings = sizeof settings / sizeof settings[0];
     if (count > 1)
         memmove((void *)(out + 1 + n_settings), (const void *)(out + 1), (count - 1) * sizeof out[0]);
-    for (size_t i = 0; i < n_settings; ++i) out[1 + i] = settings[i];
+    for (size_t i = 0; i < n_settings; ++i) out[1 + i] = Com_Opaque(settings[i]);
     count += n_settings;
     out[count] = NULL;
     return count;

@@ -537,6 +537,18 @@ static bool is_output(const OptRow *row) {
     case OPT_ROW_MONITOR:
     case OPT_ROW_ANTIALIAS:
         return true;
+    case OPT_ROW_LABEL:
+    case OPT_ROW_TOGGLE:
+    case OPT_ROW_RANGE:
+    case OPT_ROW_AUDIO_LEVEL:
+    case OPT_ROW_CHOICE:
+    case OPT_ROW_CHEAT:
+    case OPT_ROW_MOD_UNLOCK:
+    case OPT_ROW_AUDIO:
+    case OPT_ROW_CREDIT:
+    case OPT_ROW_LINK:
+    case OPT_ROW_PRESET:
+    case OPT_ROW_BACK:
     default:
         return false;
     }
@@ -691,6 +703,18 @@ static bool row_disabled(const OptRow *row) {
         MoTechAudioOptions *table;
         return !row->labels && !row_option(row, &table);
     }
+    case OPT_ROW_LABEL:
+    case OPT_ROW_TOGGLE:
+    case OPT_ROW_RANGE:
+    case OPT_ROW_AUDIO_LEVEL:
+    case OPT_ROW_CHOICE:
+    case OPT_ROW_FRAME_LIMIT:
+    case OPT_ROW_SYNC:
+    case OPT_ROW_ANTIALIAS:
+    case OPT_ROW_CREDIT:
+    case OPT_ROW_LINK:
+    case OPT_ROW_PRESET:
+    case OPT_ROW_BACK:
     default:
         return false;
     }
@@ -711,6 +735,19 @@ static int output_count(const OptRow *row) {
         return SYNC_COUNT;
     case OPT_ROW_ANTIALIAS:
         return ANTIALIAS_COUNT;
+    case OPT_ROW_LABEL:
+    case OPT_ROW_TOGGLE:
+    case OPT_ROW_RANGE:
+    case OPT_ROW_AUDIO_LEVEL:
+    case OPT_ROW_CHOICE:
+    case OPT_ROW_CHEAT:
+    case OPT_ROW_MOD_UNLOCK:
+    case OPT_ROW_MONITOR:
+    case OPT_ROW_AUDIO:
+    case OPT_ROW_CREDIT:
+    case OPT_ROW_LINK:
+    case OPT_ROW_PRESET:
+    case OPT_ROW_BACK:
     default:
         return s_outputs.monitor_count;
     }
@@ -772,6 +809,19 @@ static int output_index(const OptRow *row, const char *text) {
                 return i;
         return -1;
     }
+    case OPT_ROW_LABEL:
+    case OPT_ROW_TOGGLE:
+    case OPT_ROW_RANGE:
+    case OPT_ROW_AUDIO_LEVEL:
+    case OPT_ROW_CHOICE:
+    case OPT_ROW_CHEAT:
+    case OPT_ROW_MOD_UNLOCK:
+    case OPT_ROW_MONITOR:
+    case OPT_ROW_AUDIO:
+    case OPT_ROW_CREDIT:
+    case OPT_ROW_LINK:
+    case OPT_ROW_PRESET:
+    case OPT_ROW_BACK:
     default:
         return parse_whole(text, &number) && number >= 0 && number < s_outputs.monitor_count ? (int)number : -1;
     }
@@ -838,6 +888,19 @@ static int output_store(const OptRow *row, int index) {
             return cvar_store(SYS_CVAR_FPS_CAP, (long)s_limits[index].hz);
         return motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_CAP,
                                s_limits[index].kind == MOTECH_FRAME_LIMIT_AUTO ? "auto" : "max");
+    case OPT_ROW_LABEL:
+    case OPT_ROW_TOGGLE:
+    case OPT_ROW_RANGE:
+    case OPT_ROW_AUDIO_LEVEL:
+    case OPT_ROW_CHOICE:
+    case OPT_ROW_CHEAT:
+    case OPT_ROW_MOD_UNLOCK:
+    case OPT_ROW_MONITOR:
+    case OPT_ROW_AUDIO:
+    case OPT_ROW_CREDIT:
+    case OPT_ROW_LINK:
+    case OPT_ROW_PRESET:
+    case OPT_ROW_BACK:
     default:
         return cvar_store(SYS_CVAR_DISPLAY, index);
     }
@@ -975,6 +1038,19 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
             output_label(out, capacity, label); /* the shared words in the capitals of the menu */
         return status;
     }
+    case OPT_ROW_LABEL:
+    case OPT_ROW_TOGGLE:
+    case OPT_ROW_RANGE:
+    case OPT_ROW_AUDIO_LEVEL:
+    case OPT_ROW_CHOICE:
+    case OPT_ROW_CHEAT:
+    case OPT_ROW_MOD_UNLOCK:
+    case OPT_ROW_MONITOR:
+    case OPT_ROW_AUDIO:
+    case OPT_ROW_CREDIT:
+    case OPT_ROW_LINK:
+    case OPT_ROW_PRESET:
+    case OPT_ROW_BACK:
     default:
         if (!parse_whole(set, &number))
             return MOTECH_ERR_INVALID;
@@ -1047,7 +1123,7 @@ static int volume_save(const OptRow *row, int steps) {
         steps = 0;
     else if (steps > VOLUME_STEPS)
         steps = VOLUME_STEPS;
-    if (!Com_Format(text, sizeof text, "%.6g", (double)steps / VOLUME_STEPS))
+    if (!Com_Format(text, sizeof text, "%.6g", (double)steps / (double)VOLUME_STEPS))
         return MOTECH_ERR_INVALID;
     return motech_cvar_set(s_bind.cvars, row->cvar, text);
 }
@@ -1444,6 +1520,9 @@ static void row_shape(const OptRow *row, const char *value, MwuiNode *node) {
         node->kind = MWUI_CHOICE;
         node->value_key = value;
         break;
+    case OPT_ROW_LINK:
+    case OPT_ROW_PRESET:
+    case OPT_ROW_BACK:
     default:
         node->kind = MWUI_BUTTON;
         break;

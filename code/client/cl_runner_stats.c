@@ -57,12 +57,12 @@ int runner_series_compute(RunnerSeries *series, RunnerSeriesStats *stats)
     if (!series->count) return 0;
     qsort(series->ms, series->count, sizeof *series->ms, by_float);
     double total = 0.0;
-    for (size_t i = 0; i < series->count; ++i) total += series->ms[i];
+    for (size_t i = 0; i < series->count; ++i) total += (double)series->ms[i];
     size_t at = (size_t)(0.99 * (double)series->count);
     if (at >= series->count) at = series->count - 1;
     stats->frames = series->count;
-    stats->max_ms = series->ms[series->count - 1];
-    stats->p99_ms = series->ms[at];
+    stats->max_ms = (double)series->ms[series->count - 1];
+    stats->p99_ms = (double)series->ms[at];
     stats->mean_ms = total / (double)series->count;
     return 1;
 }

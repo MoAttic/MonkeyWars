@@ -1485,8 +1485,8 @@ bool Sys_SetMonitor(uint32_t monitor) {
     int count = 0;
     SDL_DisplayID *displays = SDL_GetDisplays(&count);
     const bool ok = displays && monitor < (uint32_t)count &&
-                    SDL_SetWindowPosition(sys_window, SDL_WINDOWPOS_CENTERED_DISPLAY(displays[monitor]),
-                                          SDL_WINDOWPOS_CENTERED_DISPLAY(displays[monitor]));
+                    SDL_SetWindowPosition(sys_window, (int)SDL_WINDOWPOS_CENTERED_DISPLAY(displays[monitor]),
+                                          (int)SDL_WINDOWPOS_CENTERED_DISPLAY(displays[monitor]));
     SDL_free(displays);
     return ok;
 }

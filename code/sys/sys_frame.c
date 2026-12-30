@@ -421,7 +421,7 @@ static unsigned cap_hz(void) {
  * @return Nanoseconds, or 0 when the pictures come at no fixed rate.
  */
 static double picture_period_ns(void) {
-    const double paced = (double)cap_hz();
+    const double paced = (double)(cap_hz());
     const double shown = present_now.vsync && !present_now.vrr ? (double)refresh_now : 0.0;
     const double hz = paced > 0.0 && shown > 0.0 ? fmin(paced, shown) : fmax(paced, shown);
     return hz > 0.0 ? 1e9 / hz : 0.0;

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_framequeue.h"
+#include "qcommon/com_opaque.h"
 #include "sys/sys_thread.h"
 #include <stdlib.h>
 #include <string.h>
@@ -168,7 +169,7 @@ static void rewrite_mesh(const CopyMap *map, unsigned char *storage, const R_Mes
     out->normals = copy_of(map, storage, source->normals);
     if (texels != R_TEXELS_COPY || !out->textures)
         return;
-    R_Texture *textures = (R_Texture *)out->textures;
+    R_Texture *textures = Com_Opaque(out->textures);
     for (size_t i = 0; i < source->texture_count; ++i)
         textures[i].rgba8 = copy_of(map, storage, source->textures[i].rgba8);
 }
@@ -202,7 +203,7 @@ static bool prepare_map(R_FramePacket *packet, CopyMap *map, size_t bound) {
         packet->scratch_capacity = need;
     }
     map->table = packet->scratch;
-    map->blocks = (Block *)((unsigned char *)packet->scratch + table_bytes);
+    map->blocks = (Block *)(void *)((unsigned char *)packet->scratch + table_bytes);
     map->count = 0;
     map->bound = bound;
     map->mask = slots - 1;
@@ -307,7 +308,7 @@ static void rewrite_pass(const CopyMap *map, unsigned char *storage, const R_Pas
     to->lights = copy_of(map, storage, from->lights);
     to->body_light = copy_of(map, storage, from->body_light);
     if (to->lights) {
-        R_LightSet *lights = (R_LightSet *)to->lights;
+        R_LightSet *lights = Com_Opaque(to->lights);
         *lights = *from->lights;
         lights->lights = copy_of(map, storage, from->lights->lights);
         lights->tiles = copy_of(map, storage, from->lights->tiles);

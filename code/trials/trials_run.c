@@ -537,7 +537,7 @@ static void give_lifeline(TrialsRun *run) {
     MoTechRng rng = reward_stream(run, "monkeywars.trials.offer.1");
     /* A map that does not reroll gives no reroll. */
     const int kinds = run->provider->rerolls ? TRIALS_LIFELINES : TRIALS_ITEM_REROLL;
-    TrialsItem item = (TrialsItem)draw(&rng, kinds);
+    TrialsItem item = (TrialsItem)(draw(&rng, kinds));
     if (lifelines(run) >= TRIALS_LIFELINES_MOST) {
         item = TRIALS_ITEM_ULTRA_HEALTH;
     }

@@ -76,7 +76,7 @@ typedef struct {
 bool Sys_Init(const Sys_Config *config);
 void Sys_Shutdown(void);
 void Sys_Log(const char *message);
-[[noreturn]] void Sys_Error(const char *format, ...);
+[[noreturn, gnu::format(printf, 1, 2)]] void Sys_Error(const char *format, ...);
 [[noreturn]] void Sys_AssertFailed(const char *expression, const char *file, int line);
 void Sys_Assert(bool condition, const char *expression, const char *file, int line);
 uint64_t Sys_Nanoseconds(void);

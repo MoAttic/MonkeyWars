@@ -120,7 +120,7 @@ int FighterRig_AddClip(FighterRig *rig, Pack_ClipId id, char *why, size_t capaci
     if (rig == nullptr || (unsigned)id >= PACK_CLIP_COUNT || rig->clips[id] != 0) {
         return refuse(why, capacity, "no such clip to add", MOTECH_ERR_INVALID);
     }
-    const int status = make_clip(rig, id);
+    const int status = make_clip(rig, (int)id);
     return status == MOTECH_OK ? MOTECH_OK : refuse(why, capacity, CLIP_NAMES[id], status);
 }
 

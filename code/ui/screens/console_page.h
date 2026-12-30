@@ -25,14 +25,14 @@ enum { PAGE_SPARE_RIGHT = 12 };
 /** A console page keeps its cells square. The left console stays at the left edge, the bar at the right one and the glass
  * widens between them up to 16:9. A wider window leaves the rest free on both sides. A spare box keeps clear of the bar. The
  * bays of its one console widen with it where a rack stands beside them (console_frame.h). */
-[[maybe_unused]] static const MwuiWiden k_console_widen = {.most = MWUI_PAGE_ROWS * 16.0f / 9.0f,
+[[maybe_unused]] static const MwuiWiden k_console_widen = {.most = (float)MWUI_PAGE_ROWS * 16.0f / 9.0f,
                                                           .right = PAGE_SPARE_RIGHT,
                                                           .consoles = 1,
                                                           .extra = BAY_EXTRA_MOST};
 
 /** The same page for two fighters. Their bays keep the width of the cartridge in every window, so a bar with the arena, its name and
  * its goal has room beside them. */
-[[maybe_unused]] static const MwuiWiden k_pair_widen = {.most = MWUI_PAGE_ROWS * 16.0f / 9.0f, .right = PAGE_SPARE_RIGHT, .consoles = 1};
+[[maybe_unused]] static const MwuiWiden k_pair_widen = {.most = (float)MWUI_PAGE_ROWS * 16.0f / 9.0f, .right = PAGE_SPARE_RIGHT, .consoles = 1};
 
 /** The bays of a console are as wide as this page lets them, for one fighter or for two. */
 static inline const MwuiWiden *PageConsoleWiden(bool pair) {

@@ -103,7 +103,7 @@ static inline void sys_extract_paint(const MoTechExtractFrame *frame, const SysB
 /* The size the wordmark of a frame is drawn at, so its edges stay one pixel wide. */
 static inline void sys_extract_wordmark_size(const MoTechExtractFrame *frame, uint32_t *width, uint32_t *height) {
     const float wide = frame->wordmark[0].dst.w + frame->wordmark[1].dst.w;
-    *width = (uint32_t)fminf(fmaxf(ceilf(wide), 1.0f), (float)SYS_EXTRACT_WORDMARK_MAX_W);
+    *width = (uint32_t)(fminf(fmaxf(ceilf(wide), 1.0f), (float)SYS_EXTRACT_WORDMARK_MAX_W));
     *height = (*width * MOTECH_WORDMARK_ATLAS_H + MOTECH_WORDMARK_ATLAS_W - 1u) / MOTECH_WORDMARK_ATLAS_W;
 }
 

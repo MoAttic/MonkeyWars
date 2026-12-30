@@ -115,8 +115,8 @@ static int load_mesh(MoTechVfs *vfs, const char *path, uint32_t surfaces, Pack_C
         return refuse(why, capacity, path, "not a whole MTLM of version 1", MOTECH_ERR_FORMAT);
     mesh->vert_count = header[2];
     mesh->tri_count = header[3];
-    mesh->verts = (float (*)[3])(bytes + MTLM_HEADER_BYTES);
-    mesh->tris = (uint32_t (*)[3])(bytes + MTLM_HEADER_BYTES + 12u * (size_t)header[2]);
+    mesh->verts = (float (*)[3])(void *)(bytes + MTLM_HEADER_BYTES);
+    mesh->tris = (uint32_t (*)[3])(void *)(bytes + MTLM_HEADER_BYTES + 12u * (size_t)header[2]);
     mesh->surface = (uint16_t *)(mesh->tris + header[3]);
     for (uint32_t v = 0; v < mesh->vert_count; ++v)
         for (int axis = 0; axis < 3; ++axis)

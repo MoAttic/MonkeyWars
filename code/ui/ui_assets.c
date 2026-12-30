@@ -21,6 +21,7 @@
 #include "assets/pack_texture.h"
 #include "qcommon/com_curves.h"
 #include "qcommon/com_hash.h"
+#include "qcommon/com_opaque.h"
 #include "renderer/r_glyph_atlas.h"
 #include "menu_rock.h"
 #include "sys/sys_boot_bar.h"
@@ -89,7 +90,7 @@ static ImageSlot *slot_of(const UI_Assets *assets, const char *key)
     const uint32_t hash = Com_Fnv32Bytes(COM_FNV32_OFFSET, key, strlen(key));
     for (int i = 0; i < assets->image_count; i++)
         if (assets->image_hashes[i] == hash && strcmp(assets->images[i].key, key) == 0)
-            return (ImageSlot *)&assets->images[i];
+            return Com_Opaque(&assets->images[i]);
     return nullptr;
 }
 
@@ -462,16 +463,16 @@ void UI_AssetsFree(UI_Assets *assets)
 
 /**
  * Loads one archive font: its metrics file and one atlas per style bank, each held with its gutters. Bank 0 is at path, the
- * others at the format.
+ * others by number.
  * @param vfs the vfs
  * @param path the pack path of bank 0
- * @param bank_format the printf format of the pack path of bank 1 and up, taking the bank number
+ * @param prompt whether it is the title prompt font, whose banks have paths of their own
  * @param metrics_path the pack path of the metrics file
  * @param banks receives the banks, whose pixels the caller frees
  * @param font receives the bound font
  * @return MOTECH_OK or a negative MoTechStatus, MOTECH_ERR_NOT_FOUND for a missing file
  */
-static int load_font(MoTechVfs *vfs, const char *path, const char *bank_format, const char *metrics_path,
+static int load_font(MoTechVfs *vfs, const char *path, bool prompt, const char *metrics_path,
                      FontBanks *banks, UI_Font *font)
 {
     UI_FontMetrics metrics;
@@ -479,7 +480,8 @@ static int load_font(MoTechVfs *vfs, const char *path, const char *bank_format, 
     for (int16_t b = 0; status == MOTECH_OK && b < metrics.bank_count; b++) {
         char bank_path[96];
         const int length = b == 0 ? snprintf(bank_path, sizeof bank_path, "%s", path)
-                                  : snprintf(bank_path, sizeof bank_path, bank_format, (unsigned)b);
+                                  : snprintf(bank_path, sizeof bank_path, prompt ? UI_PROMPT_FONT_BANK_PATH_FORMAT : UI_FONT_BANK_PATH_FORMAT,
+                                             (unsigned)b);
         if (length < 0 || length >= (int)sizeof bank_path) {
             status = MOTECH_ERR_INVALID;
             break;
@@ -557,11 +559,11 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
         assets->skin[i] = (MoTechImage){assets->skin_pixels[i].width, assets->skin_pixels[i].height,
                                         assets->skin_pixels[i].rgba};
     }
-    int status = load_font(vfs, UI_FONT_PATH, UI_FONT_BANK_PATH_FORMAT, UI_FONT_METRICS_PATH, &assets->font_banks,
+    int status = load_font(vfs, UI_FONT_PATH, false, UI_FONT_METRICS_PATH, &assets->font_banks,
                            &assets->font);
     if (status == MOTECH_OK) {
         /* The thin title prompt font, Archive Font 1, is as required as the menu font: a missing file fails the load. */
-        status = load_font(vfs, UI_PROMPT_FONT_PATH, UI_PROMPT_FONT_BANK_PATH_FORMAT, UI_PROMPT_FONT_METRICS_PATH,
+        status = load_font(vfs, UI_PROMPT_FONT_PATH, true, UI_PROMPT_FONT_METRICS_PATH,
                            &assets->prompt_banks, &assets->prompt_font);
         assets->has_prompt_font = status == MOTECH_OK;
     }

@@ -44,8 +44,8 @@ static double weight(const Kernel *kernel, double distance)
  */
 static int16_t filtered(const MoTechPcm *pcm, const Kernel *kernel, double place, size_t channel)
 {
-    const long long first = (long long)ceil(place - kernel->half);
-    const long long last = (long long)floor(place + kernel->half);
+    const long long first = (long long)(ceil(place - kernel->half));
+    const long long last = (long long)(floor(place + kernel->half));
     const long long end = (long long)pcm->frames - 1;
     double sum = 0.0;
     double total = 0.0;

@@ -311,7 +311,7 @@ int ModeHost_Tick(ModeHost *host) {
  * @return MOTECH_OK or the refusal.
  */
 int ModeHost_FollowClock(ModeHost *host, float left) {
-    const float time = (float)motech_game_rule(&host->match, MOTECH_GAME_RULE_SECONDS);
+    const float time = (float)(motech_game_rule(&host->match, MOTECH_GAME_RULE_SECONDS));
     int status = MOTECH_OK;
     while (status == MOTECH_OK && host->match.phase == MOTECH_GAME_PHASE_PLAY &&
            time - (float)host->match.round_ticks - 1.0f >= left) {

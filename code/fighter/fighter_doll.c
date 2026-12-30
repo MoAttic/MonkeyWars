@@ -326,10 +326,10 @@ int FighterDolls_Near(FighterDolls *dolls, MoTechVec3 place, float reach) {
     if (dolls == nullptr || !(motech_vec3_largest(place) < LEVEL_REACH) || !near) {
         return MOTECH_ERR_INVALID;
     }
-    const int32_t left = (int32_t)floorf((place.x - reach) / CELL_SIDE);
-    const int32_t right = (int32_t)floorf((place.x + reach) / CELL_SIDE);
-    const int32_t back = (int32_t)floorf((place.z - reach) / CELL_SIDE);
-    const int32_t front = (int32_t)floorf((place.z + reach) / CELL_SIDE);
+    const int32_t left = (int32_t)(floorf((place.x - reach) / CELL_SIDE));
+    const int32_t right = (int32_t)(floorf((place.x + reach) / CELL_SIDE));
+    const int32_t back = (int32_t)(floorf((place.z - reach) / CELL_SIDE));
+    const int32_t front = (int32_t)(floorf((place.z + reach) / CELL_SIDE));
     for (int32_t z = back; z <= front; z++) {
         for (int32_t x = left; x <= right; x++) {
             const int status = lay_cell(dolls, x, z);
@@ -1195,7 +1195,7 @@ int FighterDolls_Step(FighterDolls *dolls, float seconds) {
             return status;
         }
     }
-    dolls->owed += seconds;
+    dolls->owed += (double)seconds;
     while (dolls->owed >= STEP_SECONDS) {
         dolls->owed -= STEP_SECONDS;
         dolls->steps++;

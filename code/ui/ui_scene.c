@@ -1459,7 +1459,7 @@ static uint8_t node_alpha(const MwuiNode *node)
  */
 static uint8_t blend_alpha(uint8_t alpha, const MwuiNode *node)
 {
-    return (uint8_t)lroundf((float)alpha * (float)node_alpha(node) / 255.0f);
+    return (uint8_t)lroundf((float)alpha * (float)(node_alpha(node)) / 255.0f);
 }
 
 /**
@@ -1784,7 +1784,7 @@ static int draw_fill(const MoTechRendererApi *r, const MwuiTheme *theme, const M
         return MOTECH_OK;
     if (!box->node->fade_down)
         return draw_solid(r, rc, color);
-    const int strips = (int)fmaxf(1.0f, fminf(ceilf(box->node->cells.h), rc.y1 - rc.y0));
+    const int strips = (int)(fmaxf(1.0f, fminf(ceilf(box->node->cells.h), rc.y1 - rc.y0)));
     const float full_alpha = (float)color.a, step = (rc.y1 - rc.y0) / (float)strips;
     for (int i = 0; i < strips; ++i) {
         const float y0 = floorf(rc.y0 + (float)i * step + 0.5f), y1 = floorf(rc.y0 + (float)(i + 1) * step + 0.5f);
@@ -2042,7 +2042,7 @@ static int draw_fill_node(const Paint *paint, const MoTechRendererApi *r, const 
         return draw_sweep(paint, r, box);
     MwuiNode node = *box->node;
     MwuiBox faded = *box;
-    node.alpha = (int)lroundf((float)node_alpha(&node) * in);
+    node.alpha = (int)lroundf((float)(node_alpha(&node)) * in);
     faded.node = &node;
     if (node.alpha == 0)
         return MOTECH_OK; /* an alpha of 0 would name an opaque node */
@@ -2257,7 +2257,7 @@ static float measure_cut(const UI_Font *font, const CapLine *cut, float glyph_h,
     if (cut->tail[0]) {
         spans->tail = UI_TextMeasure(font, cut->tail, glyph_h);
         spans->trail =
-            spacing + (float)steel_cap_inline_trail_gap(&cut->cap, font->metrics.letter_spacing) * archive_px;
+            spacing + (float)(steel_cap_inline_trail_gap(&cut->cap, font->metrics.letter_spacing)) * archive_px;
     }
     if (spans->head < 0.0f || spans->tail < 0.0f)
         return -1.0f;
@@ -2433,6 +2433,20 @@ static bool has_words(const MwuiNode *node)
     case MWUI_CAP:
     case MWUI_FILL:
         return false;
+    case MWUI_PANEL:
+    case MWUI_VBOX:
+    case MWUI_HBOX:
+    case MWUI_LABEL:
+    case MWUI_BUTTON:
+    case MWUI_SLIDER:
+    case MWUI_SPACER:
+    case MWUI_CHOICE:
+    case MWUI_TABS:
+    case MWUI_GRID:
+    case MWUI_TEXT_ENTRY:
+    case MWUI_BAR:
+    case MWUI_PAGE:
+    case MWUI_MARK:
     default:
         return true;
     }
@@ -2573,6 +2587,7 @@ static UI_TextAlign label_align(const RowWords *words)
         return UI_TEXT_RIGHT;
     case MWUI_ALIGN_AUTO:
         break;
+    case MWUI_ALIGN_CENTRE:
     default:
         return UI_TEXT_CENTRE;
     }

@@ -40,7 +40,7 @@ static inline int SelectRing_Columns(int packs) {
  */
 static inline int SelectRing_Sides(float cells) {
     const float sides = floorf((cells - 306.0f + 2.0f) / 68.0f);
-    return (int)fminf(fmaxf(sides, 0.0f), (float)SELECT_RING_SIDES_MAX);
+    return (int)(fminf(fmaxf(sides, 0.0f), (float)SELECT_RING_SIDES_MAX));
 }
 
 /**

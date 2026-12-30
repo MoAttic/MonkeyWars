@@ -51,6 +51,8 @@ static MoTechPadType pad_type_of(SDL_GamepadType type)
     case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT: return MOTECH_PAD_JOYCON_LEFT;
     case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT: return MOTECH_PAD_JOYCON_RIGHT;
     case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: return MOTECH_PAD_JOYCON_PAIR;
+    case SDL_GAMEPAD_TYPE_UNKNOWN:
+    case SDL_GAMEPAD_TYPE_COUNT:
     default: return MOTECH_PAD_UNKNOWN;
     }
 }
@@ -67,7 +69,7 @@ int IN_SeatBind(int seat, SDL_Gamepad *pad)
         return MOTECH_ERR_INVALID;
     const bool east_is_a = SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_EAST) == SDL_GAMEPAD_BUTTON_LABEL_A;
     MoTechPromptFamily family;
-    const int status = motech_prompt_detect((int)pad_type_of(SDL_GetGamepadType(pad)), SDL_GetGamepadVendor(pad),
+    const int status = motech_prompt_detect((int)(pad_type_of(SDL_GetGamepadType(pad))), SDL_GetGamepadVendor(pad),
                                             SDL_GetGamepadProduct(pad), east_is_a, &family);
     if (status != MOTECH_OK) {
         IN_Log(MOTECH_LOG_ERROR, "seat %d: the prompt family of the pad is not known", seat + 1);

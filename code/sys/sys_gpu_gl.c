@@ -443,7 +443,7 @@ static bool gl_draw(const R_CommandList *commands) {
         shown.passes = &clear_pass;
         shown.pass_count = 1;
     }
-    const Sys_GpuPicture picture = {.noise_seed = (float)Sys_NoiseSeed(),
+    const Sys_GpuPicture picture = {.noise_seed = (float)(Sys_NoiseSeed()),
                                     .brightness = sys_brightness,
                                     .texture_filter = sys_texture_filter,
                                     .world_smooth = sys_world_smooth,

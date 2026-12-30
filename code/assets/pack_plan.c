@@ -47,8 +47,8 @@ static bool floor_of(const Pack_ArenaFile *file, uint32_t t, const float *v[3]) 
  */
 static void paint(PlanDot *dots, float p[3][3], const Pack_Surface *surface) {
     const float area = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]);
-    const int x0 = (int)fminf(p[0][0], fminf(p[1][0], p[2][0])), x1 = (int)fmaxf(p[0][0], fmaxf(p[1][0], p[2][0]));
-    const int y0 = (int)fminf(p[0][1], fminf(p[1][1], p[2][1])), y1 = (int)fmaxf(p[0][1], fmaxf(p[1][1], p[2][1]));
+    const int x0 = (int)(fminf(p[0][0], fminf(p[1][0], p[2][0]))), x1 = (int)(fmaxf(p[0][0], fmaxf(p[1][0], p[2][0])));
+    const int y0 = (int)(fminf(p[0][1], fminf(p[1][1], p[2][1]))), y1 = (int)(fmaxf(p[0][1], fmaxf(p[1][1], p[2][1])));
     for (int y = y0; y <= y1 && y < PACK_PLAN_SIDE; y++) {
         for (int x = x0; x <= x1 && x < PACK_PLAN_SIDE; x++) {
             float share[3];
@@ -89,7 +89,7 @@ int Pack_PlanDraw(const Pack_ArenaFile *file, uint8_t *rgba, size_t size) {
     }
     const float wide = high[0] - low[0], deep = high[2] - low[2];
     const float scale = (PACK_PLAN_SIDE - 2 * PLAN_MARGIN) / fmaxf(wide, deep);
-    const float left = (PACK_PLAN_SIDE - wide * scale) * 0.5f, top = (PACK_PLAN_SIDE - deep * scale) * 0.5f;
+    const float left = ((float)PACK_PLAN_SIDE - wide * scale) * 0.5f, top = ((float)PACK_PLAN_SIDE - deep * scale) * 0.5f;
     for (uint32_t t = 0; t < file->solid.tri_count; t++) {
         if (!floor_of(file, t, v)) {
             continue;
@@ -109,7 +109,7 @@ int Pack_PlanDraw(const Pack_ArenaFile *file, uint8_t *rgba, size_t size) {
             continue;
         }
         const float share = rise > 0.0f ? fminf(fmaxf((dots[i].height - low[1]) / rise, 0.0f), 1.0f) : 1.0f;
-        const uint8_t light = (uint8_t)(PLAN_DARK + share * (255 - PLAN_DARK));
+        const uint8_t light = (uint8_t)((float)PLAN_DARK + share * (float)(255 - PLAN_DARK));
         uint8_t *px = rgba + (size_t)i * 4;
         px[0] = dots[i].water ? light / 4 : light;
         px[1] = dots[i].water ? light / 2 : light;

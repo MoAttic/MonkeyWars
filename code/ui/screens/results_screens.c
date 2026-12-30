@@ -496,8 +496,8 @@ int UI_ResultsModelPicture(float target_w, float target_h, MwuiRect *out) {
      * the lens of the match, which shows a model this many times smaller than the lens of the menus. So the picture of the
      * menu lens is drawn that much smaller, about the same middle. */
     static constexpr float MATCH_LENS = 1.889f;
-    static constexpr float PICTURE_W = MWUI_PAGE_ROWS * 4.0f / 3.0f / MATCH_LENS;
-    static constexpr float PICTURE_H = MWUI_PAGE_ROWS / MATCH_LENS;
+    static constexpr float PICTURE_W = (float)MWUI_PAGE_ROWS * 4.0f / 3.0f / MATCH_LENS;
+    static constexpr float PICTURE_H = (float)MWUI_PAGE_ROWS / MATCH_LENS;
     static const MwuiCells picture = {((float)MWUI_PAGE_COLUMNS - PICTURE_W) / 2.0f, ((float)MWUI_PAGE_ROWS - PICTURE_H) / 2.0f,
                                       PICTURE_W, PICTURE_H};
     if (!out || !(target_w > 0.0f) || !(target_h > 0.0f)) {

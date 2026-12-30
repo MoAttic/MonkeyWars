@@ -136,8 +136,10 @@ static float sample_atlas(const uint8_t *atlas, GlyphTexels own, float ax, float
     x1 = clamp_index(x1, own.x0, own.x1);
     y0 = clamp_index(y0, own.y0, own.y1);
     y1 = clamp_index(y1, own.y0, own.y1);
-    const float a = atlas[y0 * MOTECH_FONT_ATLAS_W + x0], b = atlas[y0 * MOTECH_FONT_ATLAS_W + x1];
-    const float c = atlas[y1 * MOTECH_FONT_ATLAS_W + x0], d = atlas[y1 * MOTECH_FONT_ATLAS_W + x1];
+    const uint8_t *row_y0 = atlas + (size_t)y0 * MOTECH_FONT_ATLAS_W;
+    const float a = row_y0[x0], b = row_y0[x1];
+    const uint8_t *row_y1 = atlas + (size_t)y1 * MOTECH_FONT_ATLAS_W;
+    const float c = row_y1[x0], d = row_y1[x1];
     return (a + (b - a) * tx) * (1.0f - ty) + (c + (d - c) * tx) * ty;
 }
 
@@ -172,8 +174,8 @@ static long draw_text(uint8_t *rgba, uint32_t w, uint32_t h, const char *text, f
     const float range = motech_font_sdf_range(size);
     for (size_t i = 0; i < count; ++i) {
         const MoTechFontQuad *q = &quads[i];
-        const int px0 = (int)floorf(q->x0), px1 = (int)ceilf(q->x1);
-        const int py0 = (int)floorf(q->y0), py1 = (int)ceilf(q->y1);
+        const int px0 = (int)(floorf(q->x0)), px1 = (int)(ceilf(q->x1));
+        const int py0 = (int)(floorf(q->y0)), py1 = (int)(ceilf(q->y1));
         for (int py = py0; py < py1; ++py)
             for (int px = px0; px < px1; ++px) {
                 const float a = Sys_PrepackGlyphCoverage(q, (float)px + 0.5f, (float)py + 0.5f, range);

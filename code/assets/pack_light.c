@@ -442,7 +442,7 @@ static bool side(const Com_Json *value, uint32_t *out) {
     if (!Com_JsonIsInteger(value))
         return false;
     const double read = Com_JsonGetNumber(value);
-    if (!(read >= 1.0 && read <= IMAGE_SIDE_LIMIT))
+    if (!(read >= 1.0 && read <= (double)IMAGE_SIDE_LIMIT))
         return false;
     *out = (uint32_t)read;
     return true;

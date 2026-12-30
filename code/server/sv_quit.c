@@ -57,7 +57,7 @@ bool Sv_QuitOpen(void) {
         return false;
     wait_end = ends[0];
     atomic_store(&wake_end, ends[1]);
-    struct sigaction action = {.sa_handler = on_signal, .sa_flags = SA_RESETHAND};
+    struct sigaction action = {.sa_handler = on_signal, .sa_flags = (int)SA_RESETHAND};
     (void)sigemptyset(&action.sa_mask);
     if (fcntl(ends[1], F_SETFL, O_NONBLOCK) == 0 && sigaction(SIGTERM, &action, nullptr) == 0 &&
         sigaction(SIGINT, &action, nullptr) == 0)

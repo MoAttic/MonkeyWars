@@ -6,6 +6,7 @@
 #include <stdlib.h>
 
 #include "ui/screens/console_frame.h"
+#include "qcommon/com_opaque.h"
 #include "ui/screens/options_rows.h"
 #include "ui/ui_screen.h"
 
@@ -70,7 +71,7 @@ void UI_ScreensOptions(void) {
             .build = options_build,
             .text = options_text,
             .level = options_level,
-            .state = (void *)page,
+            .state = Com_Opaque(page),
         };
         if (UI_ScreenRegister(&def) != MOTECH_OK)
             abort();

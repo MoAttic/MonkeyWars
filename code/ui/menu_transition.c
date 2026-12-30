@@ -359,7 +359,7 @@ MenuSweepLook menu_sweep_look(MenuSweep sweep, double seconds)
     const double dark = menu_sweep_dark_seconds(sweep);
     if (reached(seconds, dark))
         return (MenuSweepLook){.picture = MENU_SWEEP_SOLID};
-    const double stands = fmax(seconds, 0.0) / dark * MENU_SWEEP_SOLID;
+    const double stands = fmax(seconds, 0.0) / dark * (double)MENU_SWEEP_SOLID;
     const int picture = (int)(stands + k_rounding_seconds);
     return (MenuSweepLook){.picture = picture, .next = (float)fmax(stands - picture, 0.0)};
 }

@@ -209,8 +209,8 @@ static Texel clear_texel(void)
 static Texel focus_glow_texel(int x, int y, int w, int h, unsigned peak_alpha)
 {
     /* A third of w - 1 is zero below a width of 4. */
-    const float fx = (float)imin(x, w - 1 - x) / (float)(w > 3 ? (w - 1) / 3 : 1);
-    const float fy = (float)imin(y, h - 1 - y) / (float)(h > 2 ? (h - 1) / 2 : 1);
+    const float fx = (float)(imin(x, w - 1 - x)) / (float)(w > 3 ? (w - 1) / 3 : 1);
+    const float fy = (float)(imin(y, h - 1 - y)) / (float)(h > 2 ? (h - 1) / 2 : 1);
     const float tx = fx >= 1.0f ? 1.0f : fx;
     const float ty = fy >= 1.0f ? 1.0f : fy;
     const float sx = tx * tx * (3.0f - 2.0f * tx);
@@ -293,6 +293,8 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
                  * alpha 0x38 on the top texel and 0x49 on the bottom one. */
                 t = solid(0x000000u, y == 0 ? 0x38 : 0x49);
                 break;
+            case MWUI_SKIN_NONE:
+            case MWUI_SKIN_COUNT:
             default:
                 return 0; /* a skin this renderer has no look for is refused, never drawn blank */
             }

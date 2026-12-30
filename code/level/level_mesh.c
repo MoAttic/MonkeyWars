@@ -358,7 +358,7 @@ static bool raise_wall(LevelMesh *mesh, const float a[3], const float b[3], uint
     const float dx = b[0] - a[0], dz = b[2] - a[2], length = hypotf(dx, dz);
     if (!(length > 0.0f)) return true;
     const float out[2] = {-dz / length, dx / length};
-    const int pieces = (int)ceilf(length / PIECE_UNITS);
+    const int pieces = (int)(ceilf(length / PIECE_UNITS));
     const LevelTriangle kind = {.water = -INFINITY, .surface = surface, .wall = true};
     for (int i = 0; i < pieces; ++i) {
         float ends[2][3], height = 0.0f;

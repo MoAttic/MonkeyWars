@@ -47,7 +47,7 @@ static void start(MwuiFlicker *flicker, int dips, double at) {
  */
 static void wait_from(MwuiFlicker *flicker, double from) {
     enum { STEPS = 65536 };
-    const double share = (double)roll(flicker, STEPS) / (double)STEPS;
+    const double share = (double)(roll(flicker, STEPS)) / (double)STEPS;
     flicker->next = from - log(1.0 - share) * MWUI_FLICKER_WAIT_SECONDS;
     flicker->waits = true;
 }

@@ -161,7 +161,7 @@ static void take_stall(int bot, const Sv_BotStall *stall) {
     Com_Text(line, sizeof line,
              "stall: %.1f s, %u hops, bot %d %s at %.2f %.2f %.2f, polygon %d, point %d (%.2f %.2f %.2f) to "
              "%d (%.2f %.2f %.2f), %s, off mesh link %d, goal %d",
-             (double)stall->ticks / TICKS_A_SECOND, stall->hops, bot, DEED_NAMES[deed], (double)at.x,
+             (double)stall->ticks / (double)TICKS_A_SECOND, stall->hops, bot, DEED_NAMES[deed], (double)at.x,
              (double)at.y, (double)at.z, Sv_NavPolygon(watch.nav, at), stall->from, (double)from.x,
              (double)from.y, (double)from.z, stall->to, (double)to.x, (double)to.y, (double)to.z,
              LINK_NAMES[stall->link], mesh_link(stall->from, stall->to), stall->goal);
@@ -220,17 +220,17 @@ static void print_sums(void) {
     int32_t visited = 0;
     for (int32_t i = 0; i < watch.points; ++i)
         visited += watch.visited[i];
-    const double alive = (double)watch.alive / TICKS_A_SECOND;
+    const double alive = (double)watch.alive / (double)TICKS_A_SECOND;
     Com_Text(line, sizeof line,
              "botwatch: %s, %.0f s of play, bots alive %.0f s, points visited %d of %d",
-             watch.arena, (double)watch.seen / TICKS_A_SECOND, alive, visited, watch.points);
+             watch.arena, (double)watch.seen / (double)TICKS_A_SECOND, alive, visited, watch.points);
     motech_console_print(watch.console, line);
     for (Sv_BotDeed i = SV_BOT_WALKS; i < SV_BOT_DEEDS; ++i) {
         const Sum *sum = &watch.sums[i];
-        const double seconds = (double)sum->ticks / TICKS_A_SECOND;
+        const double seconds = (double)sum->ticks / (double)TICKS_A_SECOND;
         Com_Text(line, sizeof line,
                  "botwatch: %s: %u stalls, %u hops, %.1f s, longest %.1f s, %.2f%% of the time alive",
-                 DEED_NAMES[i], sum->stalls, sum->hops, seconds, (double)sum->longest / TICKS_A_SECOND,
+                 DEED_NAMES[i], sum->stalls, sum->hops, seconds, (double)sum->longest / (double)TICKS_A_SECOND,
                  alive > 0.0 ? 100.0 * seconds / alive : 0.0);
         motech_console_print(watch.console, line);
     }

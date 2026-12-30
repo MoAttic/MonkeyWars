@@ -35,6 +35,20 @@ MwuiSkin mwui_node_skin(const MwuiNode *node)
     case MWUI_TEXT_ENTRY:
     case MWUI_SLIDER: /* the row is a button: the track and its fill are drawn in it by the engine */
         return MWUI_SKIN_BUTTON;
+    case MWUI_PANEL:
+    case MWUI_VBOX:
+    case MWUI_HBOX:
+    case MWUI_LABEL:
+    case MWUI_SPACER:
+    case MWUI_TABS:
+    case MWUI_IMAGE:
+    case MWUI_GRID:
+    case MWUI_VIEWPORT:
+    case MWUI_BAR:
+    case MWUI_CAP:
+    case MWUI_FILL:
+    case MWUI_PAGE:
+    case MWUI_MARK:
     default:
         return MWUI_SKIN_NONE;
     }
@@ -595,6 +609,21 @@ static MoTechPointerBoxKind pointer_kind(MwuiKind kind)
         return MOTECH_POINTER_STEPPER;
     case MWUI_TABS:
         return MOTECH_POINTER_TAB;
+    case MWUI_PANEL:
+    case MWUI_VBOX:
+    case MWUI_HBOX:
+    case MWUI_LABEL:
+    case MWUI_BUTTON:
+    case MWUI_SPACER:
+    case MWUI_IMAGE:
+    case MWUI_GRID:
+    case MWUI_TEXT_ENTRY:
+    case MWUI_VIEWPORT:
+    case MWUI_BAR:
+    case MWUI_CAP:
+    case MWUI_FILL:
+    case MWUI_PAGE:
+    case MWUI_MARK:
     default:
         return MOTECH_POINTER_BUTTON;
     }

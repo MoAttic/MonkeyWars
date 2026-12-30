@@ -97,10 +97,10 @@ bool R_HostEvents(R_Host *host, Sys_Input *input) {
     return !host->quit;
 }
 
-bool R_HostPaused(const R_Host *host) { return host && atomic_load(&((R_Host *)host)->paused); }
+bool R_HostPaused(const R_Host *host) { return host && atomic_load(&host->paused); }
 
 uint64_t R_HostLifecycleEpoch(const R_Host *host) {
-    return host ? (uint64_t)atomic_load(&((R_Host *)host)->epoch) : 0;
+    return host ? (uint64_t)atomic_load(&host->epoch) : 0;
 }
 
 void R_HostQuit(R_Host *host) {

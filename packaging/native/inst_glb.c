@@ -28,7 +28,7 @@ typedef struct {
  * @param format A printf format.
  * @return 0 on success, -1 when memory is gone.
  */
-static int put(Text *t, const char *format, ...)
+[[gnu::format(printf, 2, 3)]] static int put(Text *t, const char *format, ...)
 {
     char piece[512];
     va_list args;

@@ -416,22 +416,18 @@ static bool typed(const SDL_KeyboardEvent *event)
 {
     if (!typing || console_open())
         return false;
-    switch (event->scancode) {
-    case SDL_SCANCODE_RETURN:
-    case SDL_SCANCODE_KP_ENTER:
+    const SDL_Scancode code = event->scancode;
+    if (code == SDL_SCANCODE_RETURN || code == SDL_SCANCODE_KP_ENTER)
         return typing(IN_TYPED_CONFIRM, 0);
-    case SDL_SCANCODE_BACKSPACE:
+    if (code == SDL_SCANCODE_BACKSPACE)
         return typing(IN_TYPED_BACKSPACE, 0);
-    case SDL_SCANCODE_ESCAPE:
-    case SDL_SCANCODE_AC_BACK: /* the Back button of Android */
+    if (code == SDL_SCANCODE_ESCAPE || code == SDL_SCANCODE_AC_BACK) /* the Back button of Android */
         return typing(IN_TYPED_CANCEL, 0);
-    default:
-        if (event->key == 0 || event->key >= 128)
-            return false;
-        if (text_window && SDL_TextInputActive(text_window))
-            return name_entry_screen_up() && name_entry_char((int)event->key) != 0;
-        return typing(IN_TYPED_CHAR, (int)event->key);
-    }
+    if (event->key == 0 || event->key >= 128)
+        return false;
+    if (text_window && SDL_TextInputActive(text_window))
+        return name_entry_screen_up() && name_entry_char((int)event->key) != 0;
+    return typing(IN_TYPED_CHAR, (int)event->key);
 }
 
 /**

@@ -391,7 +391,7 @@ int inst_cue_voice(const uint8_t *record, const uint8_t *volume_presets, uint32_
         return malformed();
     const float step = volume_preset == -1 ? (float)(int8_t)record[15]
                                            : high_float(volume_presets + INST_VOICE_PRESET_BYTES * (size_t)volume_preset);
-    const float cents = pitch_preset == -1 ? (float)s16(record + 16)
+    const float cents = pitch_preset == -1 ? (float)(s16(record + 16))
                                            : high_float(pitch_presets + INST_VOICE_PRESET_BYTES * (size_t)pitch_preset);
     if (!(fabsf(step) <= (float)CURVE_STEPS) || !(fabsf(cents) <= 32767.0f)) return malformed();
     /* Audio_InitializeVoicePool: the level falls with the fifth power over ninety steps, from 32000 of 32767 */

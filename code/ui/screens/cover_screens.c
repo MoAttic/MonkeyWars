@@ -8,6 +8,7 @@
 #include <stdlib.h>
 
 #include "motech/status.h"
+#include "qcommon/com_opaque.h"
 #include "ui/ui_screen.h"
 
 const MwuiNode *UI_CoverTree(MenuCover cover) {
@@ -63,7 +64,7 @@ void UI_ScreensCovers(void) {
                                   .name = covers[i].name,
                                   .build = cover_build,
                                   .text = cover_words,
-                                  .state = (void *)covers[i].cover,
+                                  .state = Com_Opaque(covers[i].cover),
                                   .type = &UI_SCREEN_COVER};
         const int status = UI_ScreenRegister(&def);
         if (status != MOTECH_OK) {

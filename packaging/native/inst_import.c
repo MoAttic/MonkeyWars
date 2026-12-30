@@ -417,7 +417,7 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress
             inst_step_counted(step, INST_STEP_CHECKING, path, i + 1, n);
             emit_progress(progress, progress_ctx, (float)i / (float)n, step);
         }
-        const MoTechAssetKind kind = (MoTechAssetKind)inst_import_classify_path(path);
+        const MoTechAssetKind kind = (MoTechAssetKind)(inst_import_classify_path(path));
         if (kind == MOTECH_ASSET_UNKNOWN) {
             fprintf(stderr, "import: %s refused by the pack validator: unknown asset path\n", path);
             ++problems;

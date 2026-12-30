@@ -225,8 +225,8 @@ static inline bool sys_boot_text_layout(const SysBootFont *font, const char *tex
     for (size_t i = 0; i < length; ++i) {
         const unsigned index = (unsigned char)text[i] - SYS_BOOT_FONT_FIRST;
         if (index < SYS_BOOT_FONT_COUNT && sys_boot_inked(font, text[i])) {
-            const float cell_x = (float)sys_boot_cell_x(font, index);
-            const float cell_y = (float)sys_boot_cell_y(font, index);
+            const float cell_x = (float)(sys_boot_cell_x(font, index));
+            const float cell_y = (float)(sys_boot_cell_y(font, index));
             out->glyphs[out->count++] = (SysBootGlyph){
                 .x = left + pen * scale,
                 .y = top_y + sys_boot_punctuation_rows(font, text[i]) * scale,
@@ -296,6 +296,7 @@ static inline const char *sys_boot_stage_label(SysBootStage stage) {
     case SYS_BOOT_STAGE_VERIFY: return "Verifying ROM packs";
     case SYS_BOOT_STAGE_ASSETS: return "Loading game assets";
     case SYS_BOOT_STAGE_SHADERS: return "Preparing shaders";
+    case SYS_BOOT_STAGE_COUNT:
     default: return nullptr;
     }
 }
@@ -475,7 +476,7 @@ static inline void sys_boot_activity_layout(const SysBootFont *font, const char 
 static inline bool sys_boot_percent_layout(const SysBootFont *font, float fraction, const SysProgressBar *bar,
                                            float capital_h, SysBootText *out) {
     const SysBarRect track = bar->track;
-    const float room = (float)track.width - 2.0f * (float)sys_progress_border(track);
+    const float room = (float)track.width - 2.0f * (float)(sys_progress_border(track));
     char percent[8];
     Com_Text(percent, sizeof percent, "%d%%", sys_boot_percent(fraction));
     return sys_boot_text_layout(font, percent, (float)track.x + (float)track.width * 0.5f,
@@ -502,9 +503,9 @@ static inline bool sys_boot_row_layout(const SysBootFont *font, const SysBootLin
         !sys_boot_left_layout(font, state, at->column, top, at->capital_h, at->right - at->column, &row->state))
         return false;
     row->step = line->step;
-    row->patch = (SysBarRect){.x = (int32_t)floorf(at->left - at->pad), .y = (int32_t)floorf(top - at->pad),
-                              .width = (uint32_t)ceilf(at->right - at->left + 2.0f * at->pad),
-                              .height = (uint32_t)ceilf(at->capital_h + 2.0f * at->pad)};
+    row->patch = (SysBarRect){.x = (int32_t)(floorf(at->left - at->pad)), .y = (int32_t)(floorf(top - at->pad)),
+                              .width = (uint32_t)(ceilf(at->right - at->left + 2.0f * at->pad)),
+                              .height = (uint32_t)(ceilf(at->capital_h + 2.0f * at->pad))};
     return true;
 }
 
@@ -551,9 +552,9 @@ static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint3
         return false;
     sys_boot_activity_layout(font, log->activity, left + capital_h, right, live_top, capital_h, &out->activity);
     const float above = fminf((float)track.y, out->percent.top) - pad;
-    out->live_patch = (SysBarRect){.x = (int32_t)floorf(left - pad), .y = (int32_t)floorf(above),
-                                   .width = (uint32_t)ceilf(right - left + 2.0f * pad),
-                                   .height = (uint32_t)ceilf(live_top + capital_h + pad - above)};
+    out->live_patch = (SysBarRect){.x = (int32_t)(floorf(left - pad)), .y = (int32_t)(floorf(above)),
+                                   .width = (uint32_t)(ceilf(right - left + 2.0f * pad)),
+                                   .height = (uint32_t)(ceilf(live_top + capital_h + pad - above))};
     return true;
 }
 

@@ -173,7 +173,7 @@ static Pane pane_of(const MoTechRendererApi *r, const MwuiGlass *look, MwuiRect 
 static Rows rows_of(const Pane *pane)
 {
     const MwuiRect b = pane->box;
-    const int side = (int)fminf(ceilf(pane->edge - 0.5f), floorf(fminf(b.x1 - b.x0, b.y1 - b.y0) * 0.5f));
+    const int side = (int)(fminf(ceilf(pane->edge - 0.5f), floorf(fminf(b.x1 - b.x0, b.y1 - b.y0) * 0.5f)));
     return (Rows){(int)b.y0, (int)b.y1, (int)b.y0 + side, (int)b.y1 - side, side};
 }
 
@@ -244,8 +244,8 @@ int UI_GlassDraw(const MoTechRendererApi *r, const MwuiGlass *look, MwuiRect box
 int UI_GlassBand(const MoTechRendererApi *r, MwuiRect rest, MwuiRect now, float picture_h, float rise)
 {
     const float unit = picture_h / 100.0f, top = rest.y1 - rise * unit, soft = 0.5f * MENU_BAND_EDGE * unit;
-    const int first = (int)fmaxf(floorf(top - soft), now.y0);
-    const int last = (int)fminf(ceilf(top + MENU_BAND_HEIGHT * unit + soft), now.y1);
+    const int first = (int)(fmaxf(floorf(top - soft), now.y0));
+    const int last = (int)(fminf(ceilf(top + MENU_BAND_HEIGHT * unit + soft), now.y1));
     int status = MOTECH_OK;
     for (int y = first; status == MOTECH_OK && y < last; ++y) {
         const float strength = menu_band_strength(((float)y + 0.5f - top) / unit);

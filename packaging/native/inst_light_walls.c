@@ -154,8 +154,8 @@ static uint32_t *group_faces(const InstLightFace *faces, size_t count)
 /** Gives the least and the largest place along an axis of the corners of a wall. */
 static void extent(const InstLightFace *faces, const uint32_t *members, size_t count, const double axis[3], double out[2])
 {
-    out[0] = INFINITY;
-    out[1] = -INFINITY;
+    out[0] = HUGE_VAL;
+    out[1] = -HUGE_VAL;
     for (size_t i = 0; i < 3 * count; ++i) {
         const double value = dot(faces[members[i / 3]].corner[i % 3], axis);
         out[0] = fmin(out[0], value);
@@ -169,7 +169,7 @@ static void extent(const InstLightFace *faces, const uint32_t *members, size_t c
  */
 static bool set_axes(InstLightWall *wall, const InstLightFace *faces, const uint32_t *members)
 {
-    double largest = -1.0, best = INFINITY, longest = 0.0, normal[3] = {0};
+    double largest = -1.0, best = HUGE_VAL, longest = 0.0, normal[3] = {0};
     for (size_t i = 0; i < wall->count; ++i) {
         double facing[3];
         normal_of(&faces[members[i]], facing);
@@ -292,7 +292,7 @@ static bool put_in_order(const InstLightFace *faces, InstLightWalls *out)
         cross(wall->axes[0], wall->axes[1], facing);
         rows[i] = (Placed){.key = {-wall->size[1], -wall->size[0]}, .wall = (uint32_t)i};
         for (int k = 0; k < 3; ++k) {
-            double low = INFINITY, high = -INFINITY;
+            double low = HUGE_VAL, high = -HUGE_VAL;
             for (size_t c = 0; c < 3 * wall->count; ++c) {
                 const double at = faces[out->members[wall->first + c / 3]].corner[c % 3][k];
                 low = fmin(low, at);

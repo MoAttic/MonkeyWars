@@ -12,6 +12,7 @@
 #include "level/level_build.h"
 #include "motech/status.h"
 #include "qcommon/com_json.h"
+#include "qcommon/com_opaque.h"
 
 constexpr float TIME_UNITS_PER_SECOND = 15.0f; /* GAME_TIME_UNITS_PER_SECOND, the unit of every actor timer */
 
@@ -216,7 +217,7 @@ static int split(const uint8_t *data, size_t size, LevelBytes *children, uint32_
         memcpy(&from, data + 4 + 4 * (size_t)i, sizeof from);
         memcpy(&to, data + 8 + 4 * (size_t)i, sizeof to);
         if (from > to || to > size) return -1;
-        children[i] = (LevelBytes){.data = (uint8_t *)data + from, .size = to - from};
+        children[i] = (LevelBytes){.data = Com_Opaque(data + from), .size = to - from};
     }
     return (int)count;
 }
@@ -269,7 +270,7 @@ static const char *add_definitions(MoTechVfs *vfs, const uint8_t *data, size_t s
 
 /* One bit set: the count of bits, then the bits, at least 8 bytes of them. */
 static void bit_set(LevelBytes *out, uint32_t bits, bool ones_after_first) {
-    const uint32_t header[2] = {bits, 0};
+    uint32_t header[2] = {bits, 0};
     uint8_t mask[(LEVEL_ROOT_REGIONS + 63) / 64 * 8] = {0};
     for (uint32_t i = 1; ones_after_first && i < bits; i++) mask[i / 8] |= (uint8_t)(1u << (i % 8));
     const LevelBytes parts[2] = {{.data = (uint8_t *)header, .size = sizeof header},

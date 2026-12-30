@@ -16,6 +16,7 @@
 
 #include "packaging/native/inst_light.h"
 #include "packaging/native/inst_step.h"
+#include "qcommon/com_opaque.h"
 
 /** Whether a caller gave a text that is not empty. */
 static bool given(const char *text)
@@ -1011,7 +1012,7 @@ MoTechPackImporter inst_ragewars_importer(const InstGame *game)
         .rank = ragewars_rank,
         .keeps_pack = ragewars_keeps_pack,
         .version = game ? game->version : nullptr,
-        .ctx = (void *)game,
+        .ctx = Com_Opaque(game),
     };
     if (lights) importer.finish = ragewars_finish;
     return importer;

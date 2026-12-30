@@ -26,14 +26,14 @@ static inline int bay_extra_columns(float w, float h, const MwuiWiden *widen, in
     if (consoles < 1 || most < 1 || !sized)
         return 0;
     const float spare = fmaxf(mwui_square_columns(w, h, widen) - (float)BAY_EXTRA_FROM, 0.0f);
-    return (int)fminf(floorf(spare / (float)consoles), (float)most);
+    return (int)(fminf(floorf(spare / (float)consoles), (float)most));
 }
 
 /* The cells of a box of such a page, moved and widened as it says for each column a bay gains. */
 static inline MwuiCells bay_extra_cells(MwuiRect page, const MwuiWiden *widen, MwuiCells cells, MwuiGrow grow)
 {
     const float extra =
-        (float)bay_extra_columns(page.x1 - page.x0, page.y1 - page.y0, widen, widen->consoles, widen->extra);
+        (float)(bay_extra_columns(page.x1 - page.x0, page.y1 - page.y0, widen, widen->consoles, widen->extra));
     return (MwuiCells){cells.x + grow.x * extra, cells.y, cells.w + grow.w * extra, cells.h};
 }
 

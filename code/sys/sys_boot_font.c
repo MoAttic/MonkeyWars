@@ -95,10 +95,10 @@ static bool default_cell(float size, DefaultCell *out) {
         if (glyph.advance > widest)
             widest = glyph.advance;
     }
-    const uint32_t overhang = (uint32_t)ceilf(size * 0.1f) + 1u;
-    const uint32_t rows = (uint32_t)ceilf(motech_font_line_height(size)) + 2u;
+    const uint32_t overhang = (uint32_t)(ceilf(size * 0.1f)) + 1u;
+    const uint32_t rows = (uint32_t)(ceilf(motech_font_line_height(size))) + 2u;
     *out = (DefaultCell){.size = size,
-                         .w = (uint32_t)ceilf((float)widest * size / (float)MOTECH_FONT_UNITS_PER_EM) + 2u * overhang + 1u,
+                         .w = (uint32_t)(ceilf((float)widest * size / (float)MOTECH_FONT_UNITS_PER_EM)) + 2u * overhang + 1u,
                          .h = (rows + DEFAULT_ROW_STEP - 1u) / DEFAULT_ROW_STEP * DEFAULT_ROW_STEP,
                          .gutter = gutter_for(size * DEFAULT_CAPITAL),
                          .overhang = overhang,
@@ -142,8 +142,8 @@ static bool default_glyph(const DefaultCell *cells, char c, DefaultGlyph *out) {
     if (count == 0)
         return true; /* a space has no ink */
     const float range = motech_font_sdf_range(cells->size);
-    const int x0 = imax(0, (int)floorf(quad.x0)), x1 = imin((int)cells->w - 1, (int)ceilf(quad.x1));
-    const int y0 = imax(0, (int)floorf(quad.y0)), y1 = imin((int)cells->h, (int)ceilf(quad.y1));
+    const int x0 = imax(0, (int)(floorf(quad.x0))), x1 = imin((int)cells->w - 1, (int)(ceilf(quad.x1)));
+    const int y0 = imax(0, (int)(floorf(quad.y0))), y1 = imin((int)cells->h, (int)(ceilf(quad.y1)));
     for (int y = y0; y < y1; ++y)
         for (int x = x0; x < x1; ++x) {
             const float coverage = Sys_PrepackGlyphCoverage(&quad, (float)x + 0.5f, (float)y + 0.5f, range);

@@ -2,6 +2,7 @@
 #include "packaging/native/inst_shimmy.h"
 #include "packaging/native/inst_icon.h"
 #include "packaging/native/inst_version.h"
+#include "qcommon/com_opaque.h"
 #include "shimmy/desktop.h"
 #include "shimmy/render.h"
 #include <errno.h>
@@ -75,7 +76,7 @@ void inst_shimmy_describe(const InstGame *game, const char *version, ShimmyGameD
 
 void inst_shimmy_setup(ShimmyGameDescriptor *desc, const InstShimmyPayload *payload) {
     desc->install_binary = payload ? inst_shimmy_install_binary : NULL;
-    desc->userdata = (void *)payload;
+    desc->userdata = Com_Opaque(payload);
 }
 
 /* Writes bytes to path through path.tmp renamed into place. */

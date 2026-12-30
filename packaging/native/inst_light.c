@@ -6,6 +6,7 @@
 
 #include <errno.h>
 #include <pthread.h>
+#include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -128,7 +129,7 @@ static bool make_corners(Level *level)
             const size_t corner = swapped ? 3 - c % 3 : c % 3;
             const InstLightWall *wall = &walls->walls[walls->of[c / 3]];
             const double *where = walls->where[c / 3][corner];
-            put_real(at, (float)((wall->corner[0] + where[0] + 0.5) / INST_LIGHT_WIDTH));
+            put_real(at, (float)((wall->corner[0] + where[0] + 0.5) / (double)INST_LIGHT_WIDTH));
             put_real(at + 4, (float)((wall->corner[1] + where[1] + 0.5) / (double)walls->height));
         }
         held += piece->corners;
@@ -209,11 +210,14 @@ static Com_Json *image_of(const Level *level, const char *name, double scale)
     return nullptr;
 }
 
-/** Makes the text that names a file of the level. */
-static Com_Json *name_of(const Level *level, const char *format)
+/** Makes a text from a format that takes the number of the level. */
+[[gnu::format(printf, 1, 2)]] static Com_Json *name_of(const char *format, ...)
 {
     char text[PATH_BYTES];
-    const int length = snprintf(text, sizeof text, format, level->level);
+    va_list args;
+    va_start(args, format);
+    const int length = vsnprintf(text, sizeof text, format, args);
+    va_end(args);
     return length > 0 && (size_t)length < sizeof text ? Com_JsonString(text) : nullptr;
 }
 
@@ -236,14 +240,14 @@ static bool make_document(Level *level)
         good = Com_JsonSet(channels, tiles->named[i].name, Com_JsonString(letters[tiles->named[i].channel])) && good;
     good = Com_JsonSet(visibility, "channels", channels) && good;
     good = Com_JsonSet(doc, "schema", Com_JsonString("motech.baked-light/1")) && good;
-    good = Com_JsonSet(doc, "level", name_of(level, "ragewars:%04u")) && good;
+    good = Com_JsonSet(doc, "level", name_of("ragewars:%04u", level->level)) && good;
     good = Com_JsonSet(doc, "source", sources) && good;
     good = Com_JsonSet(doc, "profile", Com_JsonString(profile)) && good;
     good = Com_JsonSet(doc, "width", Com_JsonInteger(INST_LIGHT_WIDTH)) && good;
     good = Com_JsonSet(doc, "height", Com_JsonInteger((long long)level->walls.height)) && good;
     good = Com_JsonSet(doc, "texels_per_metre", Com_JsonFloat(tiles->density)) && good;
-    good = Com_JsonSet(doc, "corners", name_of(level, "levels/ragewars-light/%04u/baked-light.bin")) && good;
-    good = Com_JsonSet(doc, "probes", name_of(level, "levels/ragewars-light/%04u/light-probes.bin")) && good;
+    good = Com_JsonSet(doc, "corners", name_of("levels/ragewars-light/%04u/baked-light.bin", level->level)) && good;
+    good = Com_JsonSet(doc, "probes", name_of("levels/ragewars-light/%04u/light-probes.bin", level->level)) && good;
     good = Com_JsonSet(doc, "parts", parts) && good;
     good = Com_JsonSet(doc, "visibility", visibility) && good;
     good = Com_JsonSet(doc, "exposure", Com_JsonFloat(tiles->builds[level->build].exposure)) && good;

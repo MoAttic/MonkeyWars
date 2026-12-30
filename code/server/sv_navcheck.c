@@ -24,6 +24,7 @@
 #include "level/level_root.h"
 #include "level/level_nav.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_opaque.h"
 #include "server/sv_nav_file.h"
 #include "sys/sys_frame.h"
 
@@ -259,7 +260,7 @@ static float jumped(int kind, bool swims, float risen) {
 static bool travel(const Spot *from, const Spot *to, int kind, MoTechVec3 *stopped) {
     LevelActor body = body_at(from);
     float nearest = INFINITY;
-    float risen = kind == LEAP ? -STEP_TIME * RUN_UP : INFINITY; /* time since the jump */
+    float risen = kind == LEAP ? -STEP_TIME * (float)RUN_UP : INFINITY; /* time since the jump */
     for (int step = 0, still = 0; step < MOST_STEPS && still < STILL_STEPS && body.position0.y > from->at.y - LOST;
          ++step, ++still) {
         const bool swims = ((uint32_t)body.motionState & (uint32_t)SWIMS) != 0U;
@@ -299,8 +300,8 @@ typedef struct Hold {
 static Hold hold_of(CVector3 at, CVector3 to) {
     enum { NEAR = 512 };
     const LevelMesh *mesh = Level_Mesh(Level_InPlay());
-    const float reach = InstHdr_GetActorReach((void *)check.model) + STEP_SLACK;
-    const float tall = Gobjinst_GetActorHeight((void *)check.model);
+    const float reach = InstHdr_GetActorReach(Com_Opaque(check.model)) + STEP_SLACK;
+    const float tall = Gobjinst_GetActorHeight(Com_Opaque(check.model));
     const float low[3] = {at.x - reach, at.y, at.z - reach}, high[3] = {at.x + reach, at.y + tall, at.z + reach};
     uint32_t found[NEAR];
     const size_t count = LevelMesh_Query(mesh, low, high, true, found, NEAR);
@@ -709,8 +710,8 @@ void Sv_NavCheckTick(void) {
         return;
     for (const SharedPlayer *player = g_transientPlayerList; player; player = player->next)
         say("navcheck: %s: a body has the radius %.2f, the reach %.2f and the height %.2f%s", Pack_ArenaName((int)check.levels[check.at]),
-            (double)Gobjinst_GetActorRadius((void *)&player->actor), (double)InstHdr_GetActorReach((void *)&player->actor),
-            (double)Gobjinst_GetActorHeight((void *)&player->actor), &player->actor == check.model ? ", and goes along the links" : "");
+            (double)Gobjinst_GetActorRadius(Com_Opaque(&player->actor)), (double)InstHdr_GetActorReach(Com_Opaque(&player->actor)),
+            (double)Gobjinst_GetActorHeight(Com_Opaque(&player->actor)), &player->actor == check.model ? ", and goes along the links" : "");
     check_arena();
     char why[256];
     if (!Runner_RequestRoundEnd(true, why, sizeof why))

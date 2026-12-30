@@ -2,6 +2,7 @@
 /* The shared theme table and its audit. See mwui_theme.h. */
 #include "mwui_theme.h"
 #include <math.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -111,12 +112,15 @@ typedef struct {
     int defects;
 } Report;
 
-static void defect(Report *r, const char *fmt, const char *a, const char *b)
+[[gnu::format(printf, 2, 3)]] static void defect(Report *r, const char *fmt, ...)
 {
     r->defects++;
     if (!r->buf || r->cap <= 0 || r->len >= r->cap - 1)
         return;
-    const int n = snprintf(r->buf + r->len, (size_t)(r->cap - r->len), fmt, a, b);
+    va_list args;
+    va_start(args, fmt);
+    const int n = vsnprintf(r->buf + r->len, (size_t)(r->cap - r->len), fmt, args);
+    va_end(args);
     if (n > 0)
         r->len = n >= r->cap - r->len ? r->cap - 1 : r->len + n;
 }
@@ -150,44 +154,44 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
     if (report && capacity > 0)
         report[0] = '\0';
     if (!theme) {
-        defect(&r, "theme: missing%s%s\n", "", "");
+        defect(&r, "theme: missing\n");
         return r.defects;
     }
     if (!theme->name || !theme->name[0])
-        defect(&r, "theme: no name%s%s\n", "", "");
+        defect(&r, "theme: no name\n");
     if (!positive(theme->design_w) || !positive(theme->design_h))
-        defect(&r, "theme: no design size%s%s\n", "", "");
+        defect(&r, "theme: no design size\n");
     for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *s = &theme->skin[i];
         const char *name = k_skin_names[i];
         if (!s->pack_path || !s->pack_path[0]) {
-            defect(&r, "skin %s: no pack path%s\n", name, "");
+            defect(&r, "skin %s: no pack path\n", name);
             continue;
         }
         if (s->width <= 0 || s->height <= 0)
-            defect(&r, "skin %s: no source size%s\n", name, "");
+            defect(&r, "skin %s: no source size\n", name);
         if (s->inset_left < 0 || s->inset_right < 0 || s->inset_top < 0 || s->inset_bottom < 0)
-            defect(&r, "skin %s: negative inset%s\n", name, "");
+            defect(&r, "skin %s: negative inset\n", name);
         if (!not_negative(s->texel))
-            defect(&r, "skin %s: negative texel%s\n", name, "");
+            defect(&r, "skin %s: negative texel\n", name);
         /* Summed wide: two insets of a bad table can pass the range of an int. */
         if ((long long)s->inset_left + s->inset_right >= s->width || (long long)s->inset_top + s->inset_bottom >= s->height)
-            defect(&r, "skin %s: insets leave no centre%s\n", name, "");
+            defect(&r, "skin %s: insets leave no centre\n", name);
         for (int j = MWUI_SKIN_NONE + 1; j < i; j++)
             if (theme->skin[j].pack_path && strcmp(theme->skin[j].pack_path, s->pack_path) == 0)
                 defect(&r, "skin %s: shares a pack path with %s\n", name, k_skin_names[j]);
     }
     for (int i = 0; i < MWUI_COLOR_COUNT; i++)
         if ((theme->color[i] >> 24u) == 0)
-            defect(&r, "color %s: fully transparent%s\n", k_color_names[i], "");
+            defect(&r, "color %s: fully transparent\n", k_color_names[i]);
     /* The tint lies over a live match: opaque hides the match and clear is no tint, so both are refused. */
     if ((theme->color[MWUI_COLOR_PAUSE_TINT] >> 24u) == 0xFFu)
-        defect(&r, "color pause_tint: fully opaque%s%s\n", "", "");
+        defect(&r, "color pause_tint: fully opaque\n");
     for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++)
         if (!not_negative(theme->skin_pad[i].x) || !not_negative(theme->skin_pad[i].y))
-            defect(&r, "skin %s: negative pad%s\n", k_skin_names[i], "");
+            defect(&r, "skin %s: negative pad\n", k_skin_names[i]);
     if (theme->color[MWUI_COLOR_TEXT] == theme->color[MWUI_COLOR_TEXT_FOCUS])
-        defect(&r, "color text_focus: same as text%s%s\n", "", "");
+        defect(&r, "color text_focus: same as text\n");
     const MwuiSpacing *sp = &theme->spacing;
     const struct {
         const char *name;
@@ -197,16 +201,16 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
                  {"panel_min_w", sp->panel_min_w}, {"font_px", sp->font_px}, {"glass_font_px", sp->glass_font_px}};
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++)
         if (!positive(sizes[i].size))
-            defect(&r, "spacing %s: not above zero%s\n", sizes[i].name, "");
+            defect(&r, "spacing %s: not above zero\n", sizes[i].name);
     if (!(isfinite(sp->panel_max_w) && sp->panel_max_w >= sp->panel_min_w))
-        defect(&r, "spacing panel_max_w: below panel_min_w%s%s\n", "", "");
+        defect(&r, "spacing panel_max_w: below panel_min_w\n");
     const MwuiGlass *glass = &theme->glass;
     for (int i = 0; i < MWUI_GLASS_STEPS; i++)
         if (!(glass->keep[i] > 0.0f) || !(glass->more[i] >= 0.0f) || !(glass->keep[i] + glass->more[i] < 1.0f) ||
             !(glass->warm_left[i] >= 0.0f) || !(glass->warm_left[i] <= 1.0f))
-            defect(&r, "glass keep: not between none and all of the light%s%s\n", "", "");
+            defect(&r, "glass keep: not between none and all of the light\n");
     if (!(glass->pitch > 0.0f) || !(glass->edge > 0.0f) || !(glass->dark > 0.0f) || !(glass->dark < 1.0f) ||
         !(glass->over >= 0.0f) || !(glass->over < 1.0f))
-        defect(&r, "glass band: a share or a size out of range%s%s\n", "", "");
+        defect(&r, "glass band: a share or a size out of range\n");
     return r.defects;
 }

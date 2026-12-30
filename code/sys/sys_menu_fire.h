@@ -39,6 +39,9 @@ static inline uint32_t sys_menu_clicked(MoTechPointerEventKind kind) {
     switch (kind) {
     case MOTECH_POINTER_PRESS: return 1u << (unsigned)IN_MENU_CONFIRM;
     case MOTECH_POINTER_BACK: return 1u << (unsigned)IN_MENU_BACK;
+    case MOTECH_POINTER_MOVE:
+    case MOTECH_POINTER_RELEASE:
+    case MOTECH_POINTER_WHEEL:
     default: return 0;
     }
 }

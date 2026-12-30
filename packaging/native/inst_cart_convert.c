@@ -81,7 +81,7 @@ static const char *layout_name(const InstCartLayout *layout)
  * @param format The text.
  * @return -1.
  */
-static int vfail(const InstCartLayout *layout, long type, size_t at, int code, const char *format, va_list args)
+[[gnu::format(printf, 5, 0)]] static int vfail(const InstCartLayout *layout, long type, size_t at, int code, const char *format, va_list args)
 {
     int used = snprintf(error_text, sizeof error_text, "layout %s, type %s, offset %zu: ", layout_name(layout),
                         type_name(layout, type), at);
@@ -90,7 +90,7 @@ static int vfail(const InstCartLayout *layout, long type, size_t at, int code, c
     return -1;
 }
 
-static int fail(const Run *c, InstCartTypeId type, size_t at, int code, const char *format, ...)
+[[gnu::format(printf, 5, 6)]] static int fail(const Run *c, InstCartTypeId type, size_t at, int code, const char *format, ...)
 {
     va_list args;
     va_start(args, format);
@@ -99,7 +99,7 @@ static int fail(const Run *c, InstCartTypeId type, size_t at, int code, const ch
     return -1;
 }
 
-static int fail_layout(const InstCartLayout *layout, long type, const char *format, ...)
+[[gnu::format(printf, 3, 4)]] static int fail_layout(const InstCartLayout *layout, long type, const char *format, ...)
 {
     va_list args;
     va_start(args, format);
@@ -243,6 +243,15 @@ static size_t size_of_type(const InstCartLayout *layout, long type, unsigned dep
         return largest;
     }
     case INST_CART_SLOTS: return (size_t)t->slots.count * t->slots.stride + size_of_type(layout, t->slots.rest, depth + 1);
+    case INST_CART_TAIL:
+    case INST_CART_COUNTED:
+    case INST_CART_CHAIN:
+    case INST_CART_PACKED:
+    case INST_CART_LEAF:
+    case INST_CART_PLANES:
+    case INST_CART_DIRECTORY:
+    case INST_CART_DIRECTORY_EACH:
+    case INST_CART_DIRECTORY_TAGGED:
     default: return 0;
     }
 }
@@ -591,6 +600,7 @@ static bool reaches(const InstCartLayout *layout, InstCartTypeId id, const bool 
     case INST_CART_PLANES:
     case INST_CART_DIRECTORY_EACH: return packed[t->inner];
     case INST_CART_DIRECTORY: return section_packed(t, packed);
+    case INST_CART_RECORD:
     default: return false;
     }
 }
@@ -598,7 +608,7 @@ static bool reaches(const InstCartLayout *layout, InstCartTypeId id, const bool 
 /** Fills the fixed sizes and the packed reach of a layout and checks every type of it. */
 static int analyze_types(const InstCartLayout *layout, size_t *size, bool *reach)
 {
-    for (unsigned i = 0; i < layout->type_count; ++i) size[i] = size_of_type(layout, i, 0);
+    for (unsigned i = 0; i < layout->type_count; ++i) size[i] = size_of_type(layout, (long)i, 0);
     for (unsigned i = 0; i < layout->type_count; ++i)
         if (check_type(layout, (InstCartTypeId)i, size)) return -1;
     for (unsigned pass = 0, changed = 1; changed && pass <= layout->type_count; ++pass) {
@@ -1040,6 +1050,7 @@ static int scan(Run *c, InstCartTypeId t, size_t at, size_t limit, const Bases *
     case INST_CART_DIRECTORY:
     case INST_CART_DIRECTORY_EACH:
     case INST_CART_DIRECTORY_TAGGED: return scan_directory(c, t, at, limit, depth);
+    case INST_CART_PACKED:
     default: return fail(c, t, at, EINVAL, "a packed node cannot sit inside an in place subtree");
     }
 }

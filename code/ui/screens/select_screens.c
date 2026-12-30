@@ -30,6 +30,7 @@
 
 #include "motech/status.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_opaque.h"
 #include "ui/bay_motion.h"
 #include "ui/mwui_menu.h"
 #include "ui/portrait_key.h"
@@ -326,8 +327,8 @@ static MwuiNode number_label(int fighter, MwuiCells cells) {
  * @return The box.
  */
 static MwuiCells player_badge_cells(int seat, MwuiCells bay) {
-    const float x = seat_is_right(seat) ? bay.x + PLAYER_BADGE_IN : bay.x + bay.w - PLAYER_BADGE_IN - PLAYER_BADGE;
-    return (MwuiCells){x, bay.y + PLAYER_BADGE_IN, PLAYER_BADGE, PLAYER_BADGE};
+    const float x = seat_is_right(seat) ? bay.x + (float)PLAYER_BADGE_IN : bay.x + bay.w - (float)(PLAYER_BADGE_IN + PLAYER_BADGE);
+    return (MwuiCells){x, bay.y + (float)PLAYER_BADGE_IN, PLAYER_BADGE, PLAYER_BADGE};
 }
 
 /**
@@ -977,7 +978,7 @@ static MwuiCells square_cells(int column, int row) {
  */
 static MwuiCells portrait_cells(int column, int row) {
     const MwuiCells at = square_cells(column, row);
-    return (MwuiCells){at.x + GRID_FRAME, at.y + GRID_FRAME, at.w - 2 * GRID_FRAME, at.h - 2 * GRID_FRAME};
+    return (MwuiCells){at.x + (float)GRID_FRAME, at.y + (float)GRID_FRAME, at.w - (float)(2 * GRID_FRAME), at.h - (float)(2 * GRID_FRAME)};
 }
 
 /**
@@ -1483,8 +1484,8 @@ static void add_chevron(PageNodes *page, float x, bool right) {
 static void add_turns(PageNodes *page, SelectWindow window) {
     const float left = (float)(GRID_X + GRID_CELL * window.first);
     const float right = left + (float)(GRID_CELL * window.shown);
-    add_chevron(page, left - CHEVRON_WIDE - CHEVRON_GAP, false);
-    add_chevron(page, right + CHEVRON_GAP, true);
+    add_chevron(page, left - (float)(CHEVRON_WIDE + CHEVRON_GAP), false);
+    add_chevron(page, right + (float)CHEVRON_GAP, true);
     const int pips = window.columns < UI_SELECT_TRACK ? window.columns : UI_SELECT_TRACK;
     const float grid = (float)(GRID_CELL * SELECT_RING_HOME);
     const float pitch = fminf(grid / (float)pips, (float)PIP_PITCH);
@@ -1498,7 +1499,7 @@ static void add_turns(PageNodes *page, SelectWindow window) {
         const float x = start + pitch * (float)i;
         const float side = lit ? PIP_LIT : PIP_DARK;
         add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = lit ? TRACK_LIT : TRACK_DARK, .alpha = BADGE_ALPHA_CHOSEN,
-                             .cells = {x + 0.5f * (pitch - side), TRACK_Y + 0.5f * (TRACK_HIGH - side), side, side}});
+                             .cells = {x + 0.5f * (pitch - side), (float)TRACK_Y + 0.5f * ((float)TRACK_HIGH - side), side, side}});
         add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_RING_TRACK + i, .bare = 1, .say = MWUI_SAY_TURN, .wheels = 1,
                              .cells = {x, TRACK_Y, pitch, TRACK_HIGH}});
     }
@@ -1894,7 +1895,7 @@ static MwuiNode build_bag(const UI_SelectBag *bag) {
             continue;
         }
         add(&page, (MwuiNode){.kind = MWUI_VIEWPORT, .id = UI_SELECT_ID_BAG_VIEW + i,
-                              .cells = {at.x + GRID_FRAME, at.y + GRID_FRAME, at.w - 2 * GRID_FRAME, at.h - 2 * GRID_FRAME}});
+                              .cells = {at.x + (float)GRID_FRAME, at.y + (float)GRID_FRAME, at.w - (float)(2 * GRID_FRAME), at.h - (float)(2 * GRID_FRAME)}});
         Com_Text(words[i][0], sizeof words[i][0], "%c%d", MWUI_LITERAL_PREFIX, item->held - item->brought);
         add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = words[i][0], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_WHITE,
                               .align = MWUI_ALIGN_RIGHT, .cells = {at.x + 16, at.y + 23, 14, 9}});
@@ -2065,7 +2066,7 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
 
 int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
     /* The camera's picture is 4:3 and as tall as the page, so it is 12 cells wider than the grid of 284. */
-    static const MwuiCells picture_cells = {-6, 0, MWUI_PAGE_ROWS * 4.0f / 3.0f, MWUI_PAGE_ROWS};
+    static const MwuiCells picture_cells = {-6, 0, (float)MWUI_PAGE_ROWS * 4.0f / 3.0f, MWUI_PAGE_ROWS};
     if (!out || !(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }

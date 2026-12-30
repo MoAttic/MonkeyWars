@@ -10,6 +10,7 @@
 #include "audio/s_log.h"
 #include "audio/s_plugin.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_opaque.h"
 
 constexpr char CUES_PATH[] = "data/audio/cues.json";
 constexpr size_t VOICE_RECORDS = 64;
@@ -106,14 +107,14 @@ static void packs_forget(void)
 {
     for (size_t i = 0; i < pack_count; i++) {
         for (size_t j = 0; j < packs[i].song_count; j++) {
-            free((char *)packs[i].songs[j].arena);
-            free((char *)packs[i].songs[j].path);
+            free(Com_Opaque(packs[i].songs[j].arena));
+            free(Com_Opaque(packs[i].songs[j].path));
         }
-        free((S_PackSong *)packs[i].songs);
+        free(Com_Opaque(packs[i].songs));
         for (size_t j = 0; j < packs[i].owner_count; j++)
-            free((char *)packs[i].owners[j].id);
-        free((S_PackOwner *)packs[i].owners);
-        free((char *)packs[i].id);
+            free(Com_Opaque(packs[i].owners[j].id));
+        free(Com_Opaque(packs[i].owners));
+        free(Com_Opaque(packs[i].id));
     }
     free(packs);
     packs = nullptr;
@@ -402,7 +403,7 @@ void S_ListenersClear(void)
 float S_EventCents(const S_Cue *cue, MoTechRng *rng)
 {
     const float low = (float)(cue->swing_reach < cue->swing_base ? cue->swing_reach : cue->swing_base);
-    const float span = (float)abs(cue->swing_base - cue->swing_reach);
+    const float span = (float)(abs(cue->swing_base - cue->swing_reach));
     float draw[3];
     for (size_t i = 0; i < 3; i++)
         draw[i] = low + span * ((float)(motech_rng_next_u32(rng) >> 8u) / 16777216.0f);
@@ -687,7 +688,7 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
 static int post_stop(VoiceRecord *record)
 {
     const float release_us = (float)record->release_us / record->pitch;
-    const int rc = S_VoiceStop(record->id, (uint32_t)fminf(release_us, RELEASE_MOST_US));
+    const int rc = S_VoiceStop(record->id, (uint32_t)(fminf(release_us, RELEASE_MOST_US)));
     record->stopping = rc == MOTECH_ERR_FULL;
     if (!record->stopping)
         record->id = 0;

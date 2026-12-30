@@ -125,6 +125,21 @@ static bool takes_wheel(const MwuiBox *box)
     case MWUI_CHOICE:
     case MWUI_TABS:
         return true;
+    case MWUI_PANEL:
+    case MWUI_VBOX:
+    case MWUI_HBOX:
+    case MWUI_LABEL:
+    case MWUI_BUTTON:
+    case MWUI_SPACER:
+    case MWUI_IMAGE:
+    case MWUI_GRID:
+    case MWUI_TEXT_ENTRY:
+    case MWUI_VIEWPORT:
+    case MWUI_BAR:
+    case MWUI_CAP:
+    case MWUI_FILL:
+    case MWUI_PAGE:
+    case MWUI_MARK:
     default:
         return box->node->wheels != 0;
     }
@@ -222,6 +237,8 @@ static int event_of(const MwuiNode *node, MwuiActionKind kind)
         return MWUI_EVENT_STRAP;
     case MWUI_SAY_PRESS:
         return 0;
+    case MWUI_SAY_KIND:
+    case MWUI_SAY_LEVEL:
     default:
         break;
     }

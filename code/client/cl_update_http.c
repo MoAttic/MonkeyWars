@@ -12,6 +12,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 typedef SOCKET Socket;
+typedef int SocketRoom;
 #define SOCKET_NONE INVALID_SOCKET
 #define socket_close closesocket
 #define socket_poll WSAPoll
@@ -25,6 +26,7 @@ typedef SOCKET Socket;
 #include <sys/types.h>
 #include <unistd.h>
 typedef int Socket;
+typedef size_t SocketRoom;
 #define SOCKET_NONE (-1)
 #define socket_close close
 #define socket_poll poll
@@ -176,7 +178,7 @@ typedef struct {
 static bool receive_answer(Socket socket_id, Uint64 start, unsigned timeout_ms, Answer *raw) {
     while (raw->have + 1 < sizeof raw->text && wait_for(socket_id, POLLIN, start, timeout_ms)) {
         const size_t room = sizeof raw->text - 1 - raw->have;
-        const int got = (int)recv(socket_id, raw->text + raw->have, (int)room, 0);
+        const int got = (int)recv(socket_id, raw->text + raw->have, (SocketRoom)room, 0);
         if (got == 0)
             return true;
         if (got < 0 && socket_pending())

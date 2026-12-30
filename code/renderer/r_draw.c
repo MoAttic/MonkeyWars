@@ -595,11 +595,11 @@ R_Draw *R_DrawCloneInto(void *memory, const R_Draw *draw) {
         return NULL;
     const CloneLayout at = clone_layout(draw);
     unsigned char *block = memory;
-    R_Draw *copy = (R_Draw *)block;
+    R_Draw *copy = memory;
     *copy = *draw;
-    R_Vertex *vertices = (R_Vertex *)(block + DRAW_HEAD);
-    float(*normals)[3] = (float(*)[3])(block + DRAW_HEAD + at.vertex_bytes);
-    uint32_t *indices = (uint32_t *)(block + DRAW_HEAD + at.vertex_bytes + at.normal_bytes);
+    R_Vertex *vertices = (R_Vertex *)(void *)(block + DRAW_HEAD);
+    float(*normals)[3] = (float(*)[3])(void *)(block + DRAW_HEAD + at.vertex_bytes);
+    uint32_t *indices = (uint32_t *)(void *)(block + DRAW_HEAD + at.vertex_bytes + at.normal_bytes);
     memcpy(vertices, draw->vertices, at.vertex_bytes);
     if (draw->normals)
         memcpy(normals, draw->normals, at.normal_bytes);
@@ -607,8 +607,8 @@ R_Draw *R_DrawCloneInto(void *memory, const R_Draw *draw) {
     copy->vertices = vertices;
     copy->normals = draw->normals ? (const float(*)[3])normals : NULL;
     copy->indices = indices;
-    R_InterpFactor *model = (R_InterpFactor *)(block + at.factor_at);
-    R_InterpFactor *projection = (R_InterpFactor *)(block + at.factor_at + at.model_bytes);
+    R_InterpFactor *model = (R_InterpFactor *)(void *)(block + at.factor_at);
+    R_InterpFactor *projection = (R_InterpFactor *)(void *)(block + at.factor_at + at.model_bytes);
     if (at.model_bytes)
         memcpy(model, draw->model_factors, at.model_bytes);
     if (at.projection_bytes)
@@ -685,8 +685,8 @@ R_Draw *R_DrawFromQuadsInto(void *memory, const R_DrawQuad *quads, size_t count,
     const QuadSurface on = {.width = ref_width, .height = ref_height,
                             .texture = def.texture == R_TEXTURE_NONE ? NULL : R_TextureFromHandle(def.texture)};
     /* One block, laid out as R_DrawClone lays a draw out: the draw, then its vertices and indices. */
-    R_Vertex *vertices = (R_Vertex *)((unsigned char *)memory + DRAW_HEAD);
-    uint32_t *indices = (uint32_t *)((unsigned char *)memory + DRAW_HEAD + count * 4 * sizeof(R_Vertex));
+    R_Vertex *vertices = (R_Vertex *)(void *)((unsigned char *)memory + DRAW_HEAD);
+    uint32_t *indices = (uint32_t *)(void *)((unsigned char *)memory + DRAW_HEAD + count * 4 * sizeof(R_Vertex));
     for (size_t i = 0; i < count; ++i) {
         quad_corners(&quads[i], &on, &vertices[i * 4]);
         const uint32_t base = (uint32_t)(i * 4);
@@ -840,9 +840,9 @@ static bool build_grow(R_Build *build, size_t count) {
         return true;
     if (count > SIZE_MAX / sizeof(R_Material) || count > SIZE_MAX / sizeof(R_Batch) || count > SIZE_MAX / sizeof(R_DrawState))
         return false;
-    R_Material *materials = realloc(build->materials, count * sizeof(*materials));
-    if (materials)
-        build->materials = materials;
+    R_Material *grown = realloc(build->materials, count * sizeof(*grown));
+    if (grown)
+        build->materials = grown;
     R_Batch *batches = realloc(build->batches, count * sizeof(*batches));
     if (batches)
         build->batches = batches;
@@ -977,13 +977,13 @@ static DrawFrame draw_frame(const R_Draw *draw, const BuildTarget *target) {
     if (!frame.framed)
         return frame;
     if (draw->has_frame_box) {
-        frame.x = draw->frame_box[0];
-        frame.y = draw->frame_box[1];
-        frame.w = draw->frame_box[2];
-        frame.h = draw->frame_box[3];
+        frame.x = (double)draw->frame_box[0];
+        frame.y = (double)draw->frame_box[1];
+        frame.w = (double)draw->frame_box[2];
+        frame.h = (double)draw->frame_box[3];
         return frame;
     }
-    const double design = (double)draw->ref_width / draw->ref_height;
+    const double design = (double)draw->ref_width / (double)draw->ref_height;
     if ((double)target->width / target->height > design)
         frame.w = (double)target->height * design;
     else
@@ -1032,7 +1032,7 @@ static void surface_projection(const R_Draw *draw, const R_Viewport *filled, con
     float view_model[16], placed[16], aspect[16];
     R_MatrixMultiply(view_model, draw->view, draw->model);
     R_MatrixMultiply(placed, draw->projection, view_model);
-    const double width = filled->width, height = filled->height;
+    const double width = (double)filled->width, height = (double)filled->height;
     const float vp_aspect = height > 0.0 ? (float)(width / height) : 0.0f;
     const float ref_aspect = R_ReferenceAspect(draw);
     const bool corrected = draw->weapon ? R_WeaponAnchor(aspect, draw->projection, ref_aspect, vp_aspect)

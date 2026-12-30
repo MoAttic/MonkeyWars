@@ -105,7 +105,7 @@ static int parse_plain(const char *key, RunnerStep *step)
 {
     for (size_t i = 0; i < sizeof plain_steps / sizeof plain_steps[0]; ++i) {
         if (strcmp(key, plain_steps[i].word) != 0) continue;
-        step->kind = plain_steps[i].kind;
+        step->kind = (uint8_t)plain_steps[i].kind;
         step->arg = plain_steps[i].arg;
         step->polls = plain_steps[i].polls;
         return 1;
@@ -142,7 +142,7 @@ static int parse_number_step(const char *key, const char *value, RunnerStep *ste
         long number = 0;
         if (!take_number(&value, 0, number_steps[i].least, number_steps[i].most, &number)) return 0;
         const bool timed = number_steps[i].timed;
-        step->kind = number_steps[i].kind;
+        step->kind = (uint8_t)number_steps[i].kind;
         step->pads = number_steps[i].pads;
         step->arg = timed ? number_steps[i].given : (int32_t)number;
         step->polls = timed ? (int32_t)number : number_steps[i].given;

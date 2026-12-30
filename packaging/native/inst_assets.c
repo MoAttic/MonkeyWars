@@ -369,10 +369,10 @@ static uint8_t *normalize_initializers(const InstRom *rom, const RageWarsPackRec
                          ((uint32_t)field[2] << 8) | field[3];
         if (value) {
             value += (uint32_t)recipe->collision_pointer_delta;
-            field[0] = value >> 24;
-            field[1] = value >> 16;
-            field[2] = value >> 8;
-            field[3] = value;
+            field[0] = (uint8_t)(value >> 24);
+            field[1] = (uint8_t)(value >> 16);
+            field[2] = (uint8_t)(value >> 8);
+            field[3] = (uint8_t)value;
         }
     }
     char digest[65];

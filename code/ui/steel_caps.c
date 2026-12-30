@@ -271,6 +271,13 @@ static int menu_target_for_glyph(PromptGlyph glyph) {
     switch (glyph) {
     case PROMPT_CONFIRM: return IN_MENU_CONFIRM;
     case PROMPT_BACK: return IN_MENU_BACK;
+    case PROMPT_OPTION:
+    case PROMPT_ACTION:
+    case PROMPT_START:
+    case PROMPT_RESPAWN:
+    case PROMPT_BUMPER_L:
+    case PROMPT_BUMPER_R:
+    case PROMPT_COUNT:
     default: return -1;
     }
 }
@@ -349,7 +356,7 @@ static void render_base(const SteelPack *p, const SteelCap *cap, uint8_t *px, in
     memset(px, 0, (size_t)w * STEEL_CAP_H * 4u);
     if (rec) {
         for (int y = 0; y < rec->h; ++y)
-            memcpy(px + (size_t)y * w * 4u, p->atlas + ((size_t)(rec->y + y) * p->atlas_w + rec->x) * 4u,
+            memcpy(px + (size_t)y * (size_t)w * 4u, p->atlas + ((size_t)(rec->y + y) * (size_t)p->atlas_w + (size_t)rec->x) * 4u,
                    (size_t)rec->w * 4u);
         return;
     }
@@ -357,12 +364,12 @@ static void render_base(const SteelPack *p, const SteelCap *cap, uint8_t *px, in
         for (int x = 0; x < w; ++x) {
             const uint8_t *src;
             if (x < p->left_w)
-                src = p->left + ((size_t)y * p->left_w + x) * 4u;
+                src = p->left + ((size_t)y * (size_t)p->left_w + (size_t)x) * 4u;
             else if (x >= w - p->right_w)
-                src = p->right + ((size_t)y * p->right_w + (x - (w - p->right_w))) * 4u;
+                src = p->right + ((size_t)y * (size_t)p->right_w + (size_t)(x - (w - p->right_w))) * 4u;
             else
-                src = p->mid + (size_t)y * p->mid_w * 4u + (size_t)((x - p->left_w) % p->mid_w) * 4u;
-            memcpy(px + ((size_t)y * w + x) * 4u, src, 4u);
+                src = p->mid + (size_t)y * (size_t)p->mid_w * 4u + (size_t)((x - p->left_w) % p->mid_w) * 4u;
+            memcpy(px + ((size_t)y * (size_t)w + (size_t)x) * 4u, src, 4u);
         }
     }
     const int tw = text_width(p, cap->code);
@@ -376,10 +383,10 @@ static void render_base(const SteelPack *p, const SteelCap *cap, uint8_t *px, in
                 continue;
             for (int gy = 0; gy < p->font_h; ++gy)
                 for (int gx = 0; gx < g->w; ++gx) {
-                    const uint8_t *f = p->font + ((size_t)gy * p->font_w + g->x + gx) * 4u;
+                    const uint8_t *f = p->font + ((size_t)gy * (size_t)p->font_w + (size_t)(g->x + gx)) * 4u;
                     const int y = 3 + gy + (pass ? 0 : 1);
                     if (f[3] && y < STEEL_CAP_H && x + gx < w) {
-                        uint8_t *d = px + ((size_t)y * w + x + gx) * 4u;
+                        uint8_t *d = px + ((size_t)y * (size_t)w + (size_t)(x + gx)) * 4u;
                         d[0] = tone[0], d[1] = tone[1], d[2] = tone[2], d[3] = f[3];
                     }
                 }
@@ -401,9 +408,9 @@ static void render_scaled(const SteelPack *pack, const SteelCap *cap, uint8_t *d
     render_base(pack, cap, base, w);
     for (int y = 0; y < h * scale; ++y)
         for (int x = 0; x < w * scale; ++x) {
-            const uint8_t *s = base + ((size_t)(y / scale) * w + x / scale) * 4u;
+            const uint8_t *s = base + ((size_t)(y / scale) * (size_t)w + (size_t)(x / scale)) * 4u;
             if (s[3])
-                memcpy(dst + ((size_t)y * stride + x) * 4u, s, 4u);
+                memcpy(dst + ((size_t)y * (size_t)stride + (size_t)x) * 4u, s, 4u);
         }
 }
 

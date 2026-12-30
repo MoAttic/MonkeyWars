@@ -40,7 +40,7 @@ void R_LightsBoost(float *radius, float *intensity)
 int R_LightsTailFrames(int age_frames)
 {
     if (age_frames <= 0) return 0;
-    int t = (int)ceilf((float)age_frames * R_LIGHT_TAIL_RATIO);
+    int t = (int)(ceilf((float)age_frames * R_LIGHT_TAIL_RATIO));
     return t > R_LIGHT_TAIL_MAX_FRAMES ? R_LIGHT_TAIL_MAX_FRAMES : t;
 }
 

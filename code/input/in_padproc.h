@@ -83,7 +83,7 @@ static inline float IN_PadprocRescale(float m, float dead, float outer)
 
 /* The dead zone as a fraction of full travel. It comes from the raw value, so the factory setting is
  * IN_DEADZONE_FACTORY_RAW of 32767. */
-static inline float IN_PadprocDeadFraction(int percent) { return (float)IN_PadprocDeadRaw(percent) / 32767.0f; }
+static inline float IN_PadprocDeadFraction(int percent) { return (float)(IN_PadprocDeadRaw(percent)) / 32767.0f; }
 
 /* A stick through its dead zones and the curve. x and y are -1..1, dead and outer are fractions. Radial works on the
  * vector length so the direction is kept. Axial works on each axis alone. */

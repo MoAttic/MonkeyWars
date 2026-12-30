@@ -13,6 +13,7 @@
 #include "motech/session.h"
 #include "motech/status.h"
 #include "net/net_match.h"
+#include "qcommon/com_opaque.h"
 #include "qcommon/com_seat.h"
 
 static_assert(SYS_NET_NAME_MAX < MOTECH_SESSION_NAME_BYTES, "a session carries every accepted player name");
@@ -429,7 +430,7 @@ int Sys_CvarsRegister(MoTechCvarRegistry *registry) {
             (void)fprintf(stderr, "cvars: cannot register %s\n", row->name);
             return MOTECH_ERR_INVALID;
         }
-        if (motech_cvar_set_validator(registry, row->name, validate, (void *)row) != MOTECH_OK) {
+        if (motech_cvar_set_validator(registry, row->name, validate, Com_Opaque(row)) != MOTECH_OK) {
             (void)fprintf(stderr, "cvars: the default of %s fails its own check\n", row->name);
             return MOTECH_ERR_INVALID;
         }

@@ -128,7 +128,7 @@ void R_LavaAddTriangle(const float a[3], const float b[3], const float c[3])
         centroid[k] = (a[k] + b[k] + c[k]) * (1.0f / 3.0f);
         lo[k] = fminf(a[k], fminf(b[k], c[k]));
         hi[k] = fmaxf(a[k], fmaxf(b[k], c[k]));
-        cell[k] = (int)floorf(centroid[k] / R_LAVA_CELL);
+        cell[k] = (int)(floorf(centroid[k] / R_LAVA_CELL));
     }
     ++g_scanned;
 

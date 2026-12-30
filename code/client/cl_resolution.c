@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "cl_resolution.h"
+#include "qcommon/com_opaque.h"
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -190,7 +191,7 @@ bool CL_ResolutionInit(CL_ResolutionSettings *settings, MoTechEngine *engine,
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i) {
         const MoTechCvar *var = motech_cvar_register(settings->cvars, names[i], defaults[i], MOTECH_CVAR_ARCHIVE);
         if (!var || (var->flags & MOTECH_CVAR_READONLY) ||
-            motech_cvar_set_validator(settings->cvars, names[i], validate_cvar, (void *)names[i]) < 0)
+            motech_cvar_set_validator(settings->cvars, names[i], validate_cvar, Com_Opaque(names[i])) < 0)
             return false;
     }
     return motech_console_register(settings->console, "vid_apply", apply_command, settings,

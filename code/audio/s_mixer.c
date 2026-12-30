@@ -1453,8 +1453,8 @@ static bool mix_voice(Voice *v, float glide_frames, BusChunk *chunk, size_t fram
         const int64_t idx = (int64_t)(v->pos >> 32u);
         const int64_t frac = (int64_t)((v->pos >> 16u) & 0xffffu);
         const float share = hold_share(v);
-        float l = (float)spline(v, idx, frac, 0) * share;
-        float r = p->channels == 1 ? l : (float)spline(v, idx, frac, 1) * share;
+        float l = (float)(spline(v, idx, frac, 0)) * share;
+        float r = p->channels == 1 ? l : (float)(spline(v, idx, frac, 1)) * share;
         bool released = false;
         if (v->release) {
             const float left = release_share(v, glide_frames);

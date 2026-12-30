@@ -1020,13 +1020,13 @@ static void part_shade(PartBuild *b) {
         const float *a = b->model->normals[b->from[i]];
         /* In double, so a huge normal keeps its direction. One that is not finite counts as none. */
         const double len =
-            all_finite(a, 3) ? sqrt((double)a[0] * a[0] + (double)a[1] * a[1] + (double)a[2] * a[2]) : 0.0;
+            all_finite(a, 3) ? sqrt((double)a[0] * (double)a[0] + (double)a[1] * (double)a[1] + (double)a[2] * (double)a[2]) : 0.0;
         if (!(len > 1e-6)) {
             part->lit[i] = !b->faceted || part->slots[i] != PACK_LIT_NONE;
             continue;
         }
         for (int axis = 0; axis < 3; ++axis)
-            part->shade_normals[i][axis] = (float)(a[axis] / len);
+            part->shade_normals[i][axis] = (float)((double)a[axis] / len);
         if (!b->faceted)
             memcpy(part->normals[i], part->shade_normals[i], sizeof part->normals[i]);
     }
@@ -1499,8 +1499,8 @@ static bool view_mirrors(const float m[16]) {
     static const int pair[6][2] = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
     for (int i = 0; i < 6; ++i) {
         const int a = pair[i][0], b = pair[i][1];
-        low[i] = (double)m[a] * m[4 + b] - (double)m[b] * m[4 + a];
-        high[i] = (double)m[8 + a] * m[12 + b] - (double)m[8 + b] * m[12 + a];
+        low[i] = (double)m[a] * (double)m[4 + b] - (double)m[b] * (double)m[4 + a];
+        high[i] = (double)m[8 + a] * (double)m[12 + b] - (double)m[8 + b] * (double)m[12 + a];
     }
     return low[0] * high[5] - low[1] * high[4] + low[2] * high[3] + low[3] * high[2] - low[4] * high[1] +
                low[5] * high[0] > 0.0;

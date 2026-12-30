@@ -380,7 +380,7 @@ int pack_anim_frame_select(const Pack_AnimClip *clip, const Pack_AnimPlayState *
     float position = state->framePosition;
     float count = (float)state->frameCount;
     int32_t loopStart = state->loopStart;
-    float floorPosition = (float)floor_frame(position);
+    float floorPosition = (float)(floor_frame(position));
     out->blend = position - floorPosition;
 
     int32_t current, next;

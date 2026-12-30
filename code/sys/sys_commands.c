@@ -8,6 +8,7 @@
 #include "assets/pack_manifest.h"
 #include "motech/net.h"
 #include "net/net_service.h"
+#include "qcommon/com_opaque.h"
 #include "qcommon/com_seat.h"
 #include "sys_cvars.h"
 #include "sys_frame.h"
@@ -631,7 +632,7 @@ int Sys_CommandCvarsRegister(MoTechCvarRegistry *registry) {
     for (size_t i = 0; i < LAUNCH_CVARS; ++i)
         if (!motech_cvar_register(registry, launch_cvars[i].name, "", 0) ||
             motech_cvar_set_validator(registry, launch_cvars[i].name, launch_valid,
-                                      (void *)&launch_cvars[i].boss) != MOTECH_OK) {
+                                      Com_Opaque(&launch_cvars[i].boss)) != MOTECH_OK) {
             (void)fprintf(stderr, "cvars: cannot register %s\n", launch_cvars[i].name);
             return MOTECH_ERR_INVALID;
         }

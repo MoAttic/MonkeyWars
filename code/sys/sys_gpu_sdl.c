@@ -1529,7 +1529,7 @@ static bool gpu_draw(const R_CommandList *commands) {
     Sys_CrashProgress();
     const uint64_t waited_ns = Sys_Nanoseconds();
     SysVideoFrame frame_counts = {0};
-    const Sys_GpuPicture picture = {.noise_seed = (float)Sys_NoiseSeed(),
+    const Sys_GpuPicture picture = {.noise_seed = (float)(Sys_NoiseSeed()),
                                     .brightness = sys_brightness,
                                     .texture_filter = sys_texture_filter,
                                     .world_smooth = sys_world_smooth,

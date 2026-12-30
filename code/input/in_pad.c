@@ -153,8 +153,8 @@ void IN_PadEndFrame(void)
     const IN_MapIds *ids = IN_Ids();
     if (!map || !ids)
         return;
-    motion_add(&pending_dx, motech_input_axis_value(map, ids->mouse_x));
-    motion_add(&pending_dy, motech_input_axis_value(map, ids->mouse_y));
+    motion_add(&pending_dx, (double)motech_input_axis_value(map, ids->mouse_x));
+    motion_add(&pending_dy, (double)motech_input_axis_value(map, ids->mouse_y));
     shape_mouse();
     wheel_notches = (int)wheel_up - (int)wheel_down;
     if (wheel_notches)
@@ -339,7 +339,7 @@ int IN_PadRead(int player, IN_PadFrame *frame)
                                              motech_input_axis_value(map, ids->axis[player][IN_AXIS_KEY_Y]));
     const bool keyed = keys.x != 0.0f || keys.y != 0.0f;
     const IN_PadVec moved = keyed ? (IN_PadVec){keys.x, keys.y} : IN_PadprocMove(&pad, move_x, move_y);
-    IN_Stick move = {moved.x * (float)level / IN_STICK_MAX, moved.y * (float)level / IN_STICK_MAX};
+    IN_Stick move = {moved.x * (float)level / (float)IN_STICK_MAX, moved.y * (float)level / (float)IN_STICK_MAX};
     const IN_PadVec looked = IN_PadprocLook(&pad, look_x, look_y);
     const float gain = IN_PadprocLookGain(&pad);
     const IN_PadVec shaped = IN_PadprocLookShape(&pad, look_x, look_y);
@@ -367,8 +367,8 @@ int IN_PadRead(int player, IN_PadFrame *frame)
     if (player == 0 && fresh)
         number_key = 0;
     frame->buttons = buttons;
-    frame->stick_x = (int8_t)lroundf(move.x * IN_STICK_MAX);
-    frame->stick_y = (int8_t)lroundf(move.y * IN_STICK_MAX);
+    frame->stick_x = (int8_t)lroundf(move.x * (float)IN_STICK_MAX);
+    frame->stick_y = (int8_t)lroundf(move.y * (float)IN_STICK_MAX);
     IN_ModernInputSample(player, move, aim, mouse);
     return MOTECH_OK;
 }

@@ -528,9 +528,9 @@ static void snap_add(InterpTickSnap *snap, uintptr_t addr, const InterpTrack *tr
 /* The determinant of the upper 3x3, in double. */
 static double determinant3(const float m[16])
 {
-    return (double)m[0] * ((double)m[5] * m[10] - (double)m[6] * m[9]) -
-           (double)m[1] * ((double)m[4] * m[10] - (double)m[6] * m[8]) +
-           (double)m[2] * ((double)m[4] * m[9] - (double)m[5] * m[8]);
+    return (double)m[0] * ((double)m[5] * (double)m[10] - (double)m[6] * (double)m[9]) -
+           (double)m[1] * ((double)m[4] * (double)m[10] - (double)m[6] * (double)m[8]) +
+           (double)m[2] * ((double)m[4] * (double)m[9] - (double)m[5] * (double)m[8]);
 }
 
 /* Moves an affine matrix from where it stands against one eye to where it stands the same way against another:
@@ -544,12 +544,12 @@ static void ride_eye(float m[16], const float from[16], const float to[16])
         for (int c = 0; c < 3; ++c) {
             const int r1 = (r + 1) % 3, r2 = (r + 2) % 3, c1 = (c + 1) % 3, c2 = (c + 2) % 3;
             inverse[c * 3 + r] =
-                ((double)from[r1 * 4 + c1] * from[r2 * 4 + c2] - (double)from[r1 * 4 + c2] * from[r2 * 4 + c1]) * inv_det;
+                ((double)from[r1 * 4 + c1] * (double)from[r2 * 4 + c2] - (double)from[r1 * 4 + c2] * (double)from[r2 * 4 + c1]) * inv_det;
         }
     }
     for (int r = 0; r < 3; ++r) {
         for (int c = 0; c < 3; ++c) {
-            turn[r * 3 + c] = inverse[r * 3 + 0] * to[c] + inverse[r * 3 + 1] * to[4 + c] + inverse[r * 3 + 2] * to[8 + c];
+            turn[r * 3 + c] = inverse[r * 3 + 0] * (double)to[c] + inverse[r * 3 + 1] * (double)to[4 + c] + inverse[r * 3 + 2] * (double)to[8 + c];
         }
     }
     for (int r = 0; r < 4; ++r) {

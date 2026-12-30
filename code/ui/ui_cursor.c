@@ -17,6 +17,7 @@
 
 #include "assets/pack_png.h"
 #include "assets/pack_texture.h"
+#include "qcommon/com_opaque.h"
 
 /* The sides a cursor takes are multiples of this, and its hotspot is the side divided by it. */
 enum { CURSOR_UNIT = 16, CURSOR_STATES = 2, CURSOR_ART_STYLES = UI_CURSOR_OFF };
@@ -75,7 +76,7 @@ static int decode_png(void *user, const void *data, size_t size, MoTechImage *ou
 static void release_png(void *user, MoTechImage *image)
 {
     (void)user;
-    free((void *)image->rgba);
+    free(Com_Opaque(image->rgba));
     *image = (MoTechImage){0};
 }
 

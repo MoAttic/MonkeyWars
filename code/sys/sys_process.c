@@ -193,7 +193,7 @@ int Sys_WakeInstall(void) {
     struct sigaction action = {0};
     action.sa_handler = on_signal;
     sigemptyset(&action.sa_mask);
-    action.sa_flags = SA_RESETHAND;
+    action.sa_flags = (int)SA_RESETHAND;
     if (sigaction(SIGTERM, &action, nullptr) || sigaction(SIGINT, &action, nullptr))
         return -1;
     atomic_store(&wake_installed, 1);

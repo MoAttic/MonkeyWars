@@ -109,12 +109,11 @@ static void check_named_edges(void) {
 /** The rules of a match and of a Trial by name: what each number of humans leads to and how few bots it lets stand. */
 static void check_rules(void) {
     static const struct {
-        bool trial;
         int humans;
-        bool asks;         /* for bots */
         int starts, least; /* the bots it starts with and the fewest left takes them down to */
-    } rules[] = {{false, 0, true, 2, 2}, {false, 1, true, 1, 1}, {false, 2, true, 1, 0}, {false, 3, true, 1, 0},
-                 {false, 4, false, 0, 0}, {true, 1, true, 1, 0}, {true, 2, false, 0, 0}};
+        bool trial, asks;  /* a Trial and not a match, and whether it asks for bots */
+    } rules[] = {{0, 2, 2, false, true}, {1, 1, 1, false, true}, {2, 1, 0, false, true}, {3, 1, 0, false, true},
+                 {4, 0, 0, false, false}, {1, 1, 0, true, true}, {2, 0, 0, true, false}};
     const MwuiAction left = {.kind = MWUI_ACT_ADJUST, .id = HEADCOUNT_ID_HUMANS, .delta = -1};
     const MwuiAction right = {.kind = MWUI_ACT_ADJUST, .id = HEADCOUNT_ID_HUMANS, .delta = 1};
     const MwuiAction fewer = {.kind = MWUI_ACT_ADJUST, .id = HEADCOUNT_ID_BOTS, .delta = -1};
@@ -217,6 +216,11 @@ static bool centred(MwuiRect rect) {
     return fabsf(0.5f * (rect.x0 + rect.x1) - 960.0f) <= 1.0f;
 }
 
+/** Tells whether two boxes are at one place. */
+static bool same(MwuiRect a, MwuiRect b) {
+    return a.x0 == b.x0 && a.y0 == b.y0 && a.x1 == b.x1 && a.y1 == b.y1;
+}
+
 /** The steel is as wide as it was approved in every window, and its halves name the doors they slide with. */
 static void check_steel(void) {
     static const float widths[] = {1440.0f, 1920.0f, 2560.0f};
@@ -305,9 +309,8 @@ static void check_steps(void) {
     Test_Check(centred(on) && centred(back) && centred(head) && head.y1 <= human.y0 + 8.0f, "every line stands in the middle");
     (void)open_on(&limits, (Headcount){2, 1}, HEADCOUNT_STEP_BOTS);
     const MwuiRect bots = line_of("1 BOT")->rect;
-    Test_Check(memcmp(&human, &picture(UI_ART_PAK_CREATE, 0)->rect, sizeof human) == 0 &&
-                   memcmp(&words, &line_of("2 HUMANS")->rect, sizeof words) == 0 && memcmp(&on, &line_of("CONTINUE")->rect, sizeof on) == 0 &&
-                   memcmp(&back, &line_of("GO BACK")->rect, sizeof back) == 0,
+    Test_Check(same(human, picture(UI_ART_PAK_CREATE, 0)->rect) && same(words, line_of("2 HUMANS")->rect) &&
+                   same(on, line_of("CONTINUE")->rect) && same(back, line_of("GO BACK")->rect),
                "nothing that stands moves when the bots appear");
     Test_Check(picture(UI_ART_PAK_CREATE, 0)->node->rgb < bright, "the humans turn dimmer");
     Test_Check(back.y0 > on.y0 && on.y0 - bots.y0 > 1.4f * (back.y0 - on.y0) && back.y1 < 985.0f,

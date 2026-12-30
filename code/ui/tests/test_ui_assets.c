@@ -150,16 +150,17 @@ static void check_edge_fill(void)
  */
 static void check_ink(void)
 {
+    static const size_t side = 64, last = 4 * (31 * 32 + 15); /* the texel left of the middle in the last line of the ink */
     static uint8_t px[64 * 64 * 4];
-    for (size_t i = 0; i < 64 * 64; ++i)
-        memcpy(px + 4 * i, i % 64 < 32 ? (const uint8_t[4]){231, 231, 231, 255} : (const uint8_t[4]){99, 148, 41, 170}, 4);
+    for (size_t i = 0; i < side * side; ++i)
+        memcpy(px + 4 * i, i % side < side / 2 ? (const uint8_t[4]){231, 231, 231, 255} : (const uint8_t[4]){99, 148, 41, 170}, 4);
     px[3] = 0; /* one clear texel among the first four */
     Pack_Image fine = {64, 64, px};
     UI_AssetsInk(&fine);
     Test_Check(fine.width == 32 && fine.height == UI_ASSETS_INK_LINES, "a fine picture comes down to the lines of the menus");
     Test_Check(memcmp(px, (const uint8_t[4]){255, 255, 255, 191}, 4) == 0, "a texel is the mean of the four it stands for");
     Test_Check(memcmp(px + 4, (const uint8_t[4]){255, 255, 255, 255}, 4) == 0 &&
-                   memcmp(px + 4 * (size_t)(31 * 32 + 15), (const uint8_t[4]){255, 255, 255, 255}, 4) == 0,
+                   memcmp(px + last, (const uint8_t[4]){255, 255, 255, 255}, 4) == 0,
                "the white is solid to the last line");
     Test_Check(px[4 * 16 + 3] < 32 && px[4 * 16] == 255, "the glow is all but gone");
     uint8_t dark[4] = {0, 0, 0, 255};

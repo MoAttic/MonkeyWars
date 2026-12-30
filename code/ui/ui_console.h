@@ -26,7 +26,7 @@ int UI_ConsoleFit(const UI_Assets *assets, MoTechConsole *console, float target_
  * Draws the console drawer.
  * @behavior Draws nothing while the console is closed. While open it draws the drawer over the top of the target, the log
  *           above the prompt and the prompt with a caret at the cursor. A line wider than the drawer goes on in the next
- *           row, and a submitted command has the color of the prompt. A log longer than the drawer has a scroll bar, and
+ *           row, a bar the font has no picture for is a slash, and a submitted command has the color of the prompt. A log longer than the drawer has a scroll bar, and
  *           one that is scrolled back says at the end of the prompt row how many lines are newer.
  * @invariant Returns MOTECH_ERR_INVALID for a missing argument and the error of the first failed draw otherwise.
  *            Nothing is substituted for a missing skin or glyph.

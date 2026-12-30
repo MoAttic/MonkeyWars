@@ -508,8 +508,9 @@ static void check_frame_order(void)
     for (int i = veil_at_index + 1; i < rec.count; i++)
         slices_after += rec.draw[i].kind == DRAW_SLICE;
     Test_Check(slices_after == 1, "the console drawer is drawn after the veil");
-    Test_Check(rec.draw[rec.count - 1].kind == DRAW_QUAD && rec.draw[rec.count - 1].quad.image != nullptr,
-               "the console text is the last thing the frame draws");
+    Test_Check(rec.draw[rec.count - 1].kind == DRAW_QUAD && rec.draw[rec.count - 1].quad.image == nullptr &&
+                   rec.draw[rec.count - 2].kind == DRAW_QUAD && rec.draw[rec.count - 2].quad.image != nullptr,
+               "the prompt of the console and the caret over it are the last things the frame draws");
 
     motech_console_destroy(console);
     motech_cvar_registry_destroy(cvars);

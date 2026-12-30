@@ -27,6 +27,8 @@ enum { CELL_W = 4, CELL_H = 8 };
 typedef struct Count {
     int slices, text, plain;
     MoTechRect fill; /* the last flat quad, which is the caret */
+    MoTechColor caret, words; /* the colors of the last flat and the last text quad */
+    MoTechRect src[8]; /* the font cells of the first text quads */
     MoTechRect bar[2]; /* the first two flat quads: the track and the thumb of the scroll bar */
 } Count;
 
@@ -43,13 +45,18 @@ OK_CALLBACK(ok_cam, void *, const MoTechCamera *);
 static int count_quad(void *s, const MoTechQuad *q)
 {
     Count *c = s;
-    if (q->image && q->src.w == (float)CELL_W)
+    if (q->image && q->src.w == (float)CELL_W) {
+        if (c->text < 8)
+            c->src[c->text] = q->src;
         ++c->text;
+        c->words = q->color;
+    }
     if (!q->image) {
         if (c->plain < 2)
             c->bar[c->plain] = q->dst;
         ++c->plain;
         c->fill = q->dst;
+        c->caret = q->color;
     }
     return MOTECH_OK;
 }
@@ -112,7 +119,10 @@ static void check_caret(const UI_Assets *assets, const MoTechRendererApi *api, M
     motech_console_input_text(console, "ABCD");
     const float end = draw(assets, api, console, count).fill.x;
     motech_console_input_move(console, MOTECH_CONSOLE_MOVE_LEFT);
-    const float left = draw(assets, api, console, count).fill.x;
+    const Count between = draw(assets, api, console, count);
+    const float left = between.fill.x;
+    Test_Check(memcmp(&between.caret, &between.words, sizeof between.caret) != 0,
+               "between two letters the caret has a color of its own");
     motech_console_input_move(console, MOTECH_CONSOLE_MOVE_HOME);
     Test_Check(empty < left && left < end && draw(assets, api, console, count).fill.x == empty,
                "the caret moves with the cursor");
@@ -194,6 +204,7 @@ int main(void)
     const MoTechImage art[UI_ART_COUNT] = {{1, 1, rock_px}, {1, 1, inset_px}};
     UI_FontMetrics metrics;
     ui_test_metrics_fill(&metrics, CELL_W, CELL_H);
+    metrics.widths['|' - UI_FONT_FIRST] = metrics.widths['~' - UI_FONT_FIRST] = 0; /* no picture, as in the game's font */
     const MoTechImage *const banks[UI_TEST_FONT_BANKS] = {&atlas, &atlas, &atlas};
     UI_Assets *assets = nullptr;
     Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK, "assets");
@@ -249,6 +260,12 @@ int main(void)
     motech_console_set_open(console, false);
     Test_Check(UI_ConsoleFit(assets, console, 640, 480, 240) == MOTECH_OK, "a closed console fits");
     motech_console_set_open(console, true);
+    motech_console_print(console, "/|?~");
+    const Count signs = draw(assets, &api, console, &count);
+    Test_Check(signs.text == 4 + 1 && signs.src[0].x == signs.src[1].x && signs.src[0].y == signs.src[1].y &&
+                   signs.src[2].x == signs.src[3].x && signs.src[2].y == signs.src[3].y,
+               "a bar with no picture is a slash and any other sign a question mark");
+    motech_console_log_clear(console);
     check_caret(assets, &api, console, &count);
     check_scrollback(assets, &api, console, &count);
 

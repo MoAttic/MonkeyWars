@@ -134,6 +134,24 @@ static UI_TextBox row_box(const Drawer *drawer, size_t above)
 }
 
 /**
+ * The character the console draws for one of its text. The game's font has no picture for some, and leaving one out would
+ * change what a line says: [0|1] would read [01].
+ * @param font the font
+ * @param c the character
+ * @return the character, a slash for a bar the font lacks, or a question mark for any other it lacks
+ */
+static char shown_as(const UI_Font *font, char c)
+{
+    const char stands[] = {c, c == '|' ? '/' : '?'};
+    for (size_t i = 0; i < sizeof stands; ++i) {
+        const char alone[] = {stands[i], '\0'};
+        if (stands[i] == ' ' || UI_TextMeasure(font, alone, 1.0f) > 0.0f)
+            return stands[i];
+    }
+    return '?';
+}
+
+/**
  * Counts the characters from the start of a text that fit a width.
  * @param font the font
  * @param text the text, whose characters are all in the atlas. It is cut for each measure and whole again afterwards
@@ -162,14 +180,14 @@ static size_t characters_fitting(const UI_Font *font, char *text, float width, f
  * longer than the row is cut.
  * @param drawer the layout
  * @param rest what is left of the line, moved behind the row, by at least one byte while there is any
- * @param out receives the row as it is drawn, a character outside the atlas as a question mark
+ * @param out receives the row as it is drawn, each character as shown_as gives it
  */
 static void row_take(const Drawer *drawer, const char **rest, char out[UI_TEXT_CLIP_MAX])
 {
     const char *text = *rest;
     size_t length = 0;
     for (; length + 1 < UI_TEXT_CLIP_MAX && text[length] && text[length] != '\n'; ++length)
-        out[length] = UI_TextDrawable(text[length]) ? text[length] : '?';
+        out[length] = shown_as(drawer->font, text[length]);
     out[length] = '\0';
     size_t fits = characters_fitting(drawer->font, out, drawer->right - drawer->left - CONSOLE_WRAP_SLACK, drawer->row_h);
     if (fits == length) {
@@ -371,8 +389,8 @@ static int draw_cue(const Drawer *drawer, const MoTechRendererApi *renderer, con
 }
 
 /**
- * Draws the pending line behind the prompt with the caret at the cursor. A line wider than its box shows the part that ends
- * at the cursor.
+ * Draws the pending line behind the prompt and over it the caret at the cursor, in a color of its own so it stands out between
+ * two letters. A line wider than its box shows the part that ends at the cursor.
  * @param drawer the layout
  * @param renderer the renderer
  * @param console the console
@@ -387,7 +405,7 @@ static int draw_prompt(const Drawer *drawer, const MoTechRendererApi *renderer, 
     const size_t length = strlen(line);
     memcpy(shown, MOTECH_CONSOLE_PROMPT, lead);
     for (size_t i = 0; i < length; ++i)
-        shown[lead + i] = UI_TextDrawable(line[i]) ? line[i] : '?';
+        shown[lead + i] = shown_as(drawer->font, line[i]);
     shown[lead + length] = '\0';
 
     const float caret_w = CONSOLE_CARET_SHARE * drawer->row_h;
@@ -404,13 +422,13 @@ static int draw_prompt(const Drawer *drawer, const MoTechRendererApi *renderer, 
         memmove(shown + lead, shown + lead + 1, strlen(shown + lead));
         --caret;
     }
-    const MoTechColor color = color_of(mwui_theme_shared()->color[MWUI_COLOR_TEXT_FOCUS]);
-    if (before + caret_w <= box.x1 - box.x0) {
-        const int status = fill(renderer, (MoTechRect){box.x0 + before, box.y0, caret_w, drawer->row_h}, color);
-        if (status != MOTECH_OK)
-            return status;
-    }
-    return UI_TextEmitClipped(drawer->font, renderer, shown, box, UI_TEXT_LEFT, color, false);
+    const uint32_t *colors = mwui_theme_shared()->color;
+    const int status = UI_TextEmitClipped(drawer->font, renderer, shown, box, UI_TEXT_LEFT,
+                                          color_of(colors[MWUI_COLOR_TEXT_FOCUS]), false);
+    if (status != MOTECH_OK || before + caret_w > box.x1 - box.x0)
+        return status;
+    const MoTechRect caret_at = {box.x0 + before - caret_w * 0.5f, box.y0, caret_w, drawer->row_h};
+    return fill(renderer, caret_at, color_of(colors[MWUI_COLOR_PAUSE_TEXT]));
 }
 
 /**

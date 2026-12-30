@@ -20,10 +20,11 @@ endforeach()
 unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
 unset(CMAKE_COMPILE_WARNING_AS_ERROR)
 # Keep Jolt and ozz out of ThinLTO bitcode so ccache shares them with non-LTO builds and no test binary re-runs ThinLTO
-# codegen across them at link time.
+# codegen across them at link time. A Debug tree optimizes them too: nobody steps through them here, and unoptimized they took
+# nine tenths of the time of the physics tests.
 if(CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|AppleClang)$")
     foreach(rage_fighter_target Jolt motech_jolt motech_ozz_engine motech_ozz)
-        target_compile_options(${rage_fighter_target} PRIVATE -fno-lto)
+        target_compile_options(${rage_fighter_target} PRIVATE -fno-lto $<$<CONFIG:Debug>:-O2>)
     endforeach()
 endif()
 # The intrin.h of mingw includes mm3dnow.h, which Clang keeps only to warn that 3dNow is gone, and the plugin makes every

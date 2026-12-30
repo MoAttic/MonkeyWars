@@ -2215,7 +2215,8 @@ static MwuiRect slide_bay(const UI_Assets *assets, int seat, bool shrinks) {
         slid += change != 0.0f;
         before = now;
     }
-    Test_Check(slid >= 6 && slid < STEPS, "it is a slide and it ends");
+    /* Twelve frames for the plates to come and ten for them to go, two frames to a step. */
+    Test_Check(slid >= 4 && slid <= 6, "it is a slide and it ends");
     return before;
 }
 

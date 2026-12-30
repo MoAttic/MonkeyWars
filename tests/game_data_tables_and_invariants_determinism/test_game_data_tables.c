@@ -54,7 +54,7 @@ extern struct Cup g_scenarioCupProgress;
 extern struct ResultsOptionEntry g_trialCatalogueStages[36];
 extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
 extern u32 g_characterPortraitRecords[476];
-extern int g_characterModelIds[19];
+extern int g_characterModelIds[20];
 extern s32 g_playerSpecialModelIds[3];
 extern int g_fragTagModelId;
 extern int g_baseAmmoCapacities[AMMO_CLASS_COUNT];
@@ -374,6 +374,8 @@ static void check_characters(void) {
     }
     Test_Check(g_fragTagModelId == g_playerSpecialModelIds[2],
                "frag tag wears the third special model");
+    Test_Check(g_characterModelIds[CHARACTER_NUMBERS] == g_fragTagModelId,
+               "the monkey, the character after the roster, wears the frag tag model");
     /* The lookups answer row 0 for what the roster does not hold. */
     const s32 unknown[] = {INT32_MIN, -1, 15, 16, CHARACTER_NUMBERS, INT32_MAX};
     for (size_t i = 0; i < sizeof unknown / sizeof unknown[0]; ++i) {

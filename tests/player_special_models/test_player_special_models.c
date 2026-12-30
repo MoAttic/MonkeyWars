@@ -1,13 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The special player models of the real table, seen through the real pickup, voice, aim HUD and walking code. Each check
- * also runs an ordinary player, so a reader that misses its entry fails here. */
+ * also runs an ordinary player, so a reader that misses its entry fails here. A Frag Tag monkey that reaches its platform is
+ * drawn before the round gives it its own definition back, so the table must hold the monkey too. */
 #include "COMMON/CALLBACK_TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/PLAYER_CALLS.H"
+#include "AI/PLAYER/PLAYER_MODEL_AND_HELD_WEAPON_RENDERING.H"
+#include "LEVEL/ACTION_UPDATEBREAKABLEPROXIMITY.H"
 #include "test_check.h"
+#include "match_roles.h"
 
 #include <math.h>
 #include <string.h>
@@ -26,7 +33,51 @@ static Shared_PlayerSettingsRecord settings;
 static union {
     ActorHealthDefinition health;
     struct Character record;
+    ActorDefinitionHeader header;
 } character;
+
+/* The linker sends these calls of the game here (see CMakeLists.txt), so a player is drawn without a level. */
+#define WRAPS(symbol) __asm__("__wrap_" #symbol)
+
+static s32 worn_model;
+
+/** Notes the model that the game picks for a player. */
+void change_model(Shared_World *world, void *actor, s32 model, s32 animation) WRAPS(Scene_ChangeInstanceModel);
+void change_model(Shared_World *world, void *actor, s32 model, s32 animation)
+{
+    (void)world, (void)actor, (void)animation;
+    worn_model = model;
+}
+
+/** Stands in for the light of the level. */
+void sample_lighting(void *world, void *position, void *lighting) WRAPS(Scene_SampleWorldLighting);
+void sample_lighting(void *world, void *position, void *lighting)
+{
+    (void)world, (void)position, (void)lighting;
+}
+
+/** Stands in for the picture of an actor. */
+void draw_actor(void *actor, void *view) WRAPS(Gobjinst_DrawVisibleCachedActor);
+void draw_actor(void *actor, void *view)
+{
+    (void)actor, (void)view;
+}
+
+/** Stands in for the height of a model. */
+f32 actor_height(void *actor) WRAPS(Gobjinst_GetActorHeight);
+f32 actor_height(void *actor)
+{
+    (void)actor;
+    return 1.0f;
+}
+
+/** Stands in for a flat sound. */
+uint32_t sound_flat(uint32_t cue) WRAPS(G_SoundFlat);
+uint32_t sound_flat(uint32_t cue)
+{
+    (void)cue;
+    return 0;
+}
 
 /** Gives the test a living player of a model, outside a Frag Tag match. */
 static void reset_player(u16 model)
@@ -54,10 +105,48 @@ static void check_table(void)
     enum { SPECIAL_CHARACTER = 17 };
     for (int character_index = 0; character_index < SPECIAL_CHARACTER; character_index++)
         Test_Check(g_characterModelIds[character_index] == BODY_MODEL, "an ordinary character wears the shared body");
-    Test_Check(sizeof g_characterModelIds / sizeof g_characterModelIds[0] == SPECIAL_CHARACTER + 2 &&
+    Test_Check(sizeof g_characterModelIds / sizeof g_characterModelIds[0] == SPECIAL_CHARACTER + 3 &&
                    g_characterModelIds[SPECIAL_CHARACTER] == FIRST_MODEL &&
-                   g_characterModelIds[SPECIAL_CHARACTER + 1] == SECOND_MODEL,
-               "characters 17 and 18 wear the first two special models");
+                   g_characterModelIds[SPECIAL_CHARACTER + 1] == SECOND_MODEL &&
+                   g_characterModelIds[SPECIAL_CHARACTER + 2] == FRAG_TAG_MODEL,
+               "characters 17 to 19 wear the three special models");
+}
+
+/** Draws the player and returns the model it wears. */
+static s32 drawn_model(void)
+{
+    worn_model = 0;
+    Player_DrawPlayerModel(&player, NULL);
+    return worn_model;
+}
+
+/** The platform frees a monkey after the players step. The picture of that step still shows the body of the monkey. */
+static void check_freed_monkey(void)
+{
+    enum { TAG_PLATFORM = 1614, PLATFORM_ON = 1 };
+    ActorDefinitionHeader base = {0};
+    LevelActor platform = {.type = TAG_PLATFORM, .definition = &base};
+    Dest touched = {.requestedState = PLATFORM_ON};
+    reset_player(FRAG_TAG_MODEL);
+    player.record = &g_gameSettings.playerSettings[0];
+    g_gameSettings.local = 1;
+    character.header.character = FRAG_TAG_CHARACTER;
+    g_gameSession.menu[0].m_ActiveList.head = &player;
+    Test_Roles(ROLES_FRAG_TAG);
+    G_MonkeyMark(player.record);
+    Test_Check(drawn_model() == FRAG_TAG_MODEL, "a monkey wears the Frag Tag model");
+
+    Action_UpdateBreakableProximity(&platform, &touched);
+    Test_Check(touched.triggered == 1 && !G_IsMonkey(player.record), "the platform frees the monkey");
+    Test_Check(drawn_model() == FRAG_TAG_MODEL, "a freed monkey is drawn with its body until the round goes on");
+    worn_model = 0;
+    Playerai_UpdateCharacterModel(&player);
+    Test_Check(worn_model == FRAG_TAG_MODEL, "every reader of the table finds the body of a freed monkey");
+
+    character.header.character = 0;
+    Test_Check(drawn_model() == BODY_MODEL, "a fighter wears its own body again");
+    G_RolesEnd();
+    g_gameSession.menu[0].m_ActiveList.head = NULL;
 }
 
 /** The first two models collect what an ordinary full player leaves. */
@@ -155,6 +244,7 @@ static void check_walking(void)
 int main(void)
 {
     check_table();
+    check_freed_monkey();
     check_pickups();
     check_voices();
     check_aim_hud();

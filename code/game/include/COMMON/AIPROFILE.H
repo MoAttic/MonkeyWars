@@ -127,8 +127,11 @@ struct ActorModelIndexView {
 _Static_assert(sizeof(struct ActorModelIndexView) == 42, "pack record");
 
 
+/* The definition of a Frag Tag monkey is a character of its own, the last one. */
+enum { FRAG_TAG_CHARACTER = 19, CHARACTER_BODIES = FRAG_TAG_CHARACTER + 1 };
+
 /* The model of each character, by the character index of its definition. */
-extern int g_characterModelIds[19];
+extern int g_characterModelIds[CHARACTER_BODIES];
 
 struct CollisionQuery;
 struct CollisionQuery {

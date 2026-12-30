@@ -62,7 +62,7 @@ void Playerai_LoadActorModel(void *actor) {
     modelKind = ((SharedPlayer *)actor)->slot;
     if (G_IsMonkey(((SharedPlayer *)actor)->record)) {
 #line 65
-        modelKind = 19;
+        modelKind = FRAG_TAG_CHARACTER;
     }
     result = Scene_FindActorDefinition(&g_world, 11, modelKind);
     if (result != 0) {

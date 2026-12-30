@@ -34,6 +34,7 @@
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "DATA/WEAPON_CALLBACKS/PLAYERAI_INITIALIZEPLAYERHEALTH.H"
+#include "COMMON/AIPROFILE.H"
 #include "COMMON/PLAYER_CALLS.H"
 
 /* The callee takes the position as a CVector3, in XMM registers. The Triple holds the same three words. */
@@ -189,7 +190,7 @@ void Playerai_InitializePlayerHealth(SharedPlayer *player) {
     ActorTemplate *model;
     s32 id;
     id = player->slot;
-    if (G_IsMonkey(player->record)) id = 19;
+    if (G_IsMonkey(player->record)) id = FRAG_TAG_CHARACTER;
     model = findModel(11, id);
     if (model == 0) {
         model = findModel(11, -1);

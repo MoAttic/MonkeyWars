@@ -6,6 +6,7 @@
 
 #include "TYPES.H"
 #include "input/in_players.h"
+#include "COMMON/AIPROFILE.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/GAME_SESSION.H"
@@ -50,7 +51,7 @@ struct Shared_Game g_gameSettings;
 struct Profile g_localPlayerProfiles[IN_PLAYERS];
 s32 g_pickupSavedMusicPlaybackEnabled;
 int g_fragTagModelId = IT_MODEL;
-int g_characterModelIds[19] = {BODY_MODEL};
+int g_characterModelIds[CHARACTER_BODIES] = {BODY_MODEL};
 s32 g_playerSpecialModelIds[3] = {1121, 1122, IT_MODEL};
 float g_frameElapsedTime;
 

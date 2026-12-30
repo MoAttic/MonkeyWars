@@ -1,6 +1,7 @@
 #include "RESMGR/resmgr_stream_callbacks.H"
 #include "DATA/GAME_TEXT.H"
 /* Resident values from the US revision 1 data segment. */
+#include "COMMON/AIPROFILE.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
 #include "COMMON/OUTPUT.H"
@@ -290,11 +291,12 @@ int g_baseAmmoCapacities[AMMO_CLASS_COUNT] = {
     50, 50, 5, 1, 3, 1, 1,
 };
 s32 g_pickupSavedMusicPlaybackEnabled = 0;
-/* The model of each character. Characters 17 and 18 are the first two special players. */
-int g_characterModelIds[19] = {
+/* The model of each character. Characters 17 to 19 are the three special players. The last is the Frag Tag monkey: a player
+ * that loses the tag keeps that definition until the next step of the round, and is drawn in between. */
+int g_characterModelIds[CHARACTER_BODIES] = {
     1120, 1120, 1120, 1120, 1120, 1120, 1120, 1120,
     1120, 1120, 1120, 1120, 1120, 1120, 1120, 1120,
-    1120, 1121, 1122,
+    1120, 1121, 1122, 1123,
 };
 s32 g_playerSpecialModelIds[3] = {
     1121, 1122, 1123,

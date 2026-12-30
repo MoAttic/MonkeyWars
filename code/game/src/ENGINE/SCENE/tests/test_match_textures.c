@@ -74,7 +74,7 @@ static const u16 set_ids[SETS] = {2, 4, 520, 601, 730, 902, 3001, 3101};
 
 Shared_World g_world;
 GameSession g_gameSession;
-int g_characterModelIds[19];
+int g_characterModelIds[CHARACTER_BODIES];
 int g_fragTagModelId = FRAG_TAG_ID;
 static WeaponRecord weapon_records[WEAPON_COUNT];
 WeaponRecord *g_weaponInfoByType[WEAPON_COUNT];
@@ -790,8 +790,8 @@ static void build_world(void) {
     static CROMSkyLayer sky[SKY_LAYERS] = {{.texture = TEXTURE_SKY}, {.texture = 0}};
     g_world.resources.skyLayerEntries = sky;
     g_world.resources.skyLayerCount = SKY_LAYERS;
-    for (size_t i = 0; i < 19; ++i)
-        g_characterModelIds[i] = FIGHTER_ID;
+    for (size_t i = 0; i < CHARACTER_BODIES; ++i)
+        g_characterModelIds[i] = i == FRAG_TAG_CHARACTER ? FRAG_TAG_ID : FIGHTER_ID;
     for (size_t i = 0; i < WEAPON_COUNT; ++i) {
         weapon_records[i].fields.model = (u16)(1219 + i);
         g_weaponInfoByType[i] = &weapon_records[i];

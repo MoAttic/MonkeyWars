@@ -190,7 +190,6 @@ clean.boolean-chain code/renderer/r_lava_lights.c 1
 clean.boolean-chain code/renderer/r_level_light.c 4
 clean.boolean-chain code/renderer/r_lights.c 2
 clean.boolean-chain code/renderer/r_main.c 14
-clean.boolean-chain code/renderer/r_model.c 20
 clean.boolean-chain code/renderer/r_plugin.c 16
 clean.boolean-chain code/renderer/r_present.c 2
 clean.boolean-chain code/renderer/r_prop_glow.c 2

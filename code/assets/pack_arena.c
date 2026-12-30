@@ -199,16 +199,18 @@ static bool level_rig(const Com_Json *rig)
     static const char *const names[] = {"form", "ambient", "lights", nullptr};
     static const char *const light_names[] = {"type", "color", "intensity", "shadow", "direction", nullptr};
     const Com_Json *lights = Com_JsonMember(rig, "lights");
-    if (!Pack_JsonOnly(rig, names) || !Pack_JsonIs(Com_JsonMember(rig, "form"), "level") ||
-        !colour(Com_JsonMember(rig, "ambient")) || !Com_JsonIsArray(lights) || Com_JsonSize(lights) != 1)
-        return false;
+    const bool headed = Pack_JsonOnly(rig, names) && Pack_JsonIs(Com_JsonMember(rig, "form"), "level");
+    const bool shaded = colour(Com_JsonMember(rig, "ambient"));
+    const bool single = Com_JsonIsArray(lights) && Com_JsonSize(lights) == 1;
+    if (!headed || !shaded || !single) return false;
     const Com_Json *light = Com_JsonAt(lights, 0);
     float intensity = 0.0f, way[3] = {0};
-    if (!Pack_JsonOnly(light, light_names) || !Pack_JsonIs(Com_JsonMember(light, "type"), "directional") ||
-        !colour(Com_JsonMember(light, "color")) || !Com_JsonIsBool(Com_JsonMember(light, "shadow")) ||
-        !Pack_JsonFloat(Com_JsonMember(light, "intensity"), 0.0, &intensity) ||
-        !Pack_JsonVec3(Com_JsonMember(light, "direction"), way))
-        return false;
+    const bool sun = Pack_JsonOnly(light, light_names) && Pack_JsonIs(Com_JsonMember(light, "type"), "directional");
+    const bool tinted = colour(Com_JsonMember(light, "color")) && Com_JsonIsBool(Com_JsonMember(light, "shadow"));
+    const bool strong = Pack_JsonFloat(Com_JsonMember(light, "intensity"), 0.0, &intensity);
+    const bool aimed = Pack_JsonVec3(Com_JsonMember(light, "direction"), way);
+    if (!sun || !tinted || !strong) return false;
+    if (!aimed) return false;
     return way[0] != 0.0f || way[1] != 0.0f || way[2] != 0.0f;
 }
 
@@ -221,9 +223,11 @@ static bool fogged(const Com_Json *fog)
 {
     static const char *const names[] = {"color", "near", "far", nullptr};
     float near_at = 0.0f, far_at = 0.0f;
-    return Pack_JsonOnly(fog, names) && colour(Com_JsonMember(fog, "color")) &&
-           Pack_JsonFloat(Com_JsonMember(fog, "near"), 0.0, &near_at) &&
-           Pack_JsonFloat(Com_JsonMember(fog, "far"), 0.0, &far_at) && near_at < far_at;
+    const bool tinted = Pack_JsonOnly(fog, names) && colour(Com_JsonMember(fog, "color"));
+    const bool started = Pack_JsonFloat(Com_JsonMember(fog, "near"), 0.0, &near_at);
+    const bool ended = Pack_JsonFloat(Com_JsonMember(fog, "far"), 0.0, &far_at);
+    if (!tinted || !started || !ended) return false;
+    return near_at < far_at;
 }
 
 /**
@@ -249,10 +253,13 @@ static bool lit(const Com_Json *lighting)
 {
     static const char *const names[] = {"normals", "light_rig", "fog", "baked", "dynamic_hints", nullptr};
     const Com_Json *baked = Com_JsonMember(lighting, "baked");
-    return Pack_JsonOnly(lighting, names) && formed(Com_JsonMember(lighting, "normals"), "vertex") &&
-           level_rig(Com_JsonMember(lighting, "light_rig")) && region_fog(Com_JsonMember(lighting, "fog")) &&
-           (formed(baked, "absent") || formed(baked, "light_volumes")) &&
-           formed(Com_JsonMember(lighting, "dynamic_hints"), "absent");
+    const bool shaped = Pack_JsonOnly(lighting, names) && formed(Com_JsonMember(lighting, "normals"), "vertex");
+    const bool rigged = level_rig(Com_JsonMember(lighting, "light_rig"));
+    const bool misted = region_fog(Com_JsonMember(lighting, "fog"));
+    const bool stored = formed(baked, "absent") || formed(baked, "light_volumes");
+    const bool hinted = formed(Com_JsonMember(lighting, "dynamic_hints"), "absent");
+    if (!shaped || !rigged || !misted) return false;
+    return stored && hinted;
 }
 
 /**

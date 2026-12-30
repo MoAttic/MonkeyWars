@@ -156,10 +156,22 @@ void Track_RequestTrackByIds(LevelActor *owner, TrackRequestIds *obj) {
     }
 }
 
-s32 Track_RequestTrackByKey(s32 key) {
+/**
+ * Loads the directory of the camera tracks. One that does not load stops the game.
+ * @return The cache node of the directory. The caller unlocks it.
+ */
+static s32 **load_directory(void) {
     s32 size;
+    const s32 key = LocatePackSection(((s32 *)(g_world.trackBundle)), g_world.trackLookup, 0, &size);
+    s32 **table = key == 0 ? 0 : (s32 **)Cache_RequestResource(0, (u32)key, (u32)key, (u32)size, 51, 0, 0, g_cinemaDirectoryText, 1);
+    if (table == 0) {
+        G_Fatal("the cinema directory at %#x of %d bytes did not load", (unsigned)key, (int)size);
+    }
+    return table;
+}
+
+s32 Track_RequestTrackByKey(s32 key) {
     s32 **table;
-    s32 loaded;
     s32 i;
     s32 n;
     TrackResourceEntry *entries;
@@ -167,15 +179,7 @@ s32 Track_RequestTrackByKey(s32 key) {
     if (g_cinemaPlaybackFlag == 0) {
         return 0;
     }
-    loaded = LocatePackSection(((s32 *)(g_world.trackBundle)), g_world.trackLookup, 0, &size);
-    if (loaded == 0) {
-        table = 0;
-    } else {
-        table = (s32 **)Cache_RequestResource(0, (u32)loaded, (u32)loaded, (u32)size, 51, 0, 0, g_cinemaDirectoryText, 1);
-    }
-    if (table == 0) {
-        G_Fatal("the cinema directory at %#x of %d bytes did not load", (unsigned)loaded, (int)size);
-    }
+    table = load_directory();
     i = 0;
     entries = (TrackResourceEntry *)(((s32 *)(*(void **)table)) + 2);
 #line 174
@@ -197,24 +201,14 @@ s32 Track_RequestTrackByKey(s32 key) {
 }
 
 void Track_RequestTrackByName(char *name) {
-    s32 size;
     s32 **table;
-    s32 loaded;
     s32 i;
     s32 id;
     s32 n;
     TrackOverlayNamedEntry *entries;
 
     if (g_cinemaPlaybackFlag != 0) {
-        loaded = LocatePackSection(((s32 *)(g_world.trackBundle)), g_world.trackLookup, 0, &size);
-        if (loaded == 0) {
-            table = 0;
-        } else {
-            table = (s32 **)Cache_RequestResource(0, (u32)loaded, (u32)loaded, (u32)size, 51, 0, 0, g_cinemaDirectoryText, 1);
-        }
-        if (table == 0) {
-            G_Fatal("the cinema directory at %#x of %d bytes did not load", (unsigned)loaded, (int)size);
-        }
+        table = load_directory();
         i = 0;
         entries = (TrackOverlayNamedEntry *)(((s32 *)(*(void **)table)) + 2);
 #line 209

@@ -173,7 +173,7 @@ void TransposeRecords(void *sourceBlock, void *destinationBlock, s32 copyBack)
   u8 *destinationByte;
   first_column = 0;
   memcpy(destinationBlock, sourceBlock, 8);
-  destinationByte = (u8 *)destinationBlock + 8;
+  destinationByte = &((ResidentDataChunk *)(destinationBlock))->data[0];
   columnCount = ((struct IntPair *) sourceBlock)->second;
   rowCount = ((struct IntPair *) sourceBlock)->first;
   columnIndex = first_column;

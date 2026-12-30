@@ -565,23 +565,19 @@ extern void Scene_CopyLevelName(Shared_World *world, s32 type, void *levelName, 
 static inline LevelChallenge *findLevelChallenge(Shared_World *world, s32 level) {
     s32 size;
     void **index;
-    s32 file;
-    s32 mode;
-    s32 direct;
+    u32 file;
 
     if (((uintptr_t)(world->resourceHandle))== 0 || world->resourceKey != level) {
 #line 576
         Scene_ReleaseCachedLevelData(world);
         if (world->challengeFile != 0) {
-            mode = 16;
-            direct = 1;
-            index = (void **)Cache_RequestResource(0, (u32)world->challengeFile, (u32)world->challengeFile, (u32)world->challengeFileSize, (u32)mode,
-                                     0, 0, g_sceneResourceRequestSpareDe, (u32)direct);
+            file = (u32)world->challengeFile;
+            index = (void **)Cache_RequestResource(0, file, file, (u32)world->challengeFileSize, 16, 0, 0, g_sceneResourceRequestSpareDe, 1);
             if (index != 0) {
-                file = LocatePackSection(((void *)(((uintptr_t)(*(void **)index)))), world->challengeFile, level, &size);
+                file = (u32)LocatePackSection(*index, world->challengeFile, level, &size);
 #line 584
                 Cache_ReleaseResource(0, (void *)index);
-                world->resourceHandle = Cache_RequestResource(0, (u32)file, (u32)file, (u32)size, (u32)mode, 0, (void *)CResource_UnpackRequest, g_sceneUnpackRequestSpare, (u32)direct);
+                world->resourceHandle = Cache_RequestResource(0, file, file, (u32)size, 16, 0, (void *)CResource_UnpackRequest, g_sceneUnpackRequestSpare, 1);
                 if (world->resourceHandle == 0) {
 #line 587
                     goto missing;

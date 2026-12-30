@@ -12,43 +12,40 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "MENU/TRACK_ANGLES/TRACK_ANGLES.H"
+#include "qcommon/com_opaque.h"
 extern CVector3 Track_EvaluateCameraSpline(SplineNode *nodes, s32 count, f32 w);
 extern void Graphu64_SubtractVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 extern f32 Graphu64_GetVerticalAngle(CVector3 *direction);
 extern f32 Graphu64_GetHorizontalAngle(CVector3 *direction);
 
+/** Gives the first point of a path of the current track: 0 is the camera, 1 is what it looks at. */
+static inline CVector3 track_start(s32 section) {
+    const StridedTable *path = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), 0), section);
+    return Track_EvaluateCameraSpline(Com_Opaque(path->data), path->count, 0.0f);
+}
+
 /* First point of the current track's camera path (pack section 0 of section 0 of the resource), or the origin with no track. */
 static inline CVector3 TrackStartEye(void) {
-    CVector3 point;
     CVector3 origin;
-    StridedTable *path;
     if (((Shared_MenuContext *)(g_cinemaSequenceState))->active == 0) {
         origin.x = 0.0f;
         origin.y = 0.0f;
         origin.z = 0.0f;
         return origin;
     }
-    path = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), 0), 0);
-#line 29
-    point = Track_EvaluateCameraSpline((SplineNode *)(void *)path->data, path->count, 0.0f);
-    return point;
+    return track_start(0);
 }
 
 /* First point of the current track's target path (pack section 1), or 10 units along x with no track. */
 static inline CVector3 TrackStartTarget(void) {
-    CVector3 point;
     CVector3 fallback;
-    StridedTable *path;
     if (((Shared_MenuContext *)(g_cinemaSequenceState))->active == 0) {
         fallback.y = 0.0f;
         fallback.z = 0.0f;
         fallback.x = 10.0f;
         return fallback;
     }
-    path = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), 0), 1);
-#line 45
-    point = Track_EvaluateCameraSpline((SplineNode *)(void *)path->data, path->count, 0.0f);
-    return point;
+    return track_start(1);
 }
 
 /* Pitch and heading from the track's start point toward its end point (roll 0); all zero with no active track. */
@@ -143,35 +140,25 @@ void Menu_TriggerTrackEvent(int event) {
 }
 
 CVector3 Menu_GetTrackStartEye(void) {
-    CVector3 splinePoint;
     CVector3 fallback;
-    StridedTable *table;
     if (((Shared_MenuContext *)(g_cinemaSequenceState))->active == 0) {
         fallback.x = 0;
         fallback.y = 0;
         fallback.z = 0;
         return fallback;
     }
-    table = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), 0), 0);
-#line 161
-    splinePoint = Track_EvaluateCameraSpline((SplineNode *)(void *)table->data, table->count, 0.0f);
-    return splinePoint;
+    return track_start(0);
 }
 
 CVector3 Menu_GetTrackStartTarget(void) {
-    CVector3 splinePoint;
     CVector3 fallback;
-    StridedTable *table;
     if (((Shared_MenuContext *)(g_cinemaSequenceState))->active == 0) {
         fallback.y = 0;
         fallback.z = 0;
         fallback.x = g_trackStartTargetFallbackX;
         return fallback;
     }
-    table = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), 0), 1);
-#line 176
-    splinePoint = Track_EvaluateCameraSpline((SplineNode *)(void *)table->data, table->count, 0.0f);
-    return splinePoint;
+    return track_start(1);
 }
 
 f32 Menu_GetTrackDuration(void) {

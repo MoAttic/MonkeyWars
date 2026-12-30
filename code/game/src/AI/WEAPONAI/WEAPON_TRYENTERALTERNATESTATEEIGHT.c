@@ -15,6 +15,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "AI/WEAPONAI/WEAPON_TRYENTERALTERNATESTATEEIGHT.H"
+#include "WEAPONS/ALTERNATE_FIRE.H"
 
 /* Starts a player's action: when the current action is not allowed the idle state is refreshed; a player
  * flagged 0x4000 with no cooldown, no lock and the ammo option enabled checks its weapon's ammo, playing sound
@@ -30,53 +31,20 @@
 
 
 extern int Weaponai_FindNextUsableWeapon(void *);
-extern s32 Player_GetProfileAchievementFlag(void *, int);
-extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
 extern s32 Weaponai_TryRequestFiringState(void *, void *);
 
-static inline s32 can_fire(char *player) {
-    s32 ammo;
-
-    if (((SharedPlayer *)(void *)(player))->jumpCooldown > 0.0f) {
-        return 0;
-    }
-    if (((SharedPlayer *)(void *)(player))->computerControlled != 0) {
-        return 1;
-    }
-    if (g_gameSettings.controllerMode != 1) {
-        return 1;
-    }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(void *)(player))->playerIndex], ((SharedPlayer *)(void *)(player))->selectedWeapon);
-    if (ammo == 0) {
-        G_SoundFlat(3405);
-        if (((uintptr_t)(((SharedPlayer *)(void *)(player))->view))!= 0) {
-#line 51
-#if defined(VERSION_EU)
-            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEu)[g_languageIndex]), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
-#elif defined(VERSION_EU_X)
-            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEuX)[g_languageIndex]), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
-#else
-            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(void *)(player))->view)), ((void *)((g_weaponLockedNoticeText))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
-#line 57
-#endif
-                          g_alternateStateEightMessageDuration);
-        }
-    }
-    return ammo;
-}
-
 void Weaponai_TryEnterAlternateStateEight(LevelActor *actor, struct Dest *attack) {
-    char *player;
+    SharedPlayer *player;
     s32 action;
 
-    player = ((char *)(actor->behavior.animation));
+    player = (SharedPlayer *)(actor->behavior.animation);
 #line 69
-    action = g_weaponActionRecords[((SharedPlayer *)(void *)(player))->actionState].action;
-    if (Player_HasAmmoForMode(player, ((SharedPlayer *)(void *)(player))->selectedWeapon) == 0) {
-        ((SharedPlayer *)(void *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
+    action = g_weaponActionRecords[player->actionState].action;
+    if (Player_HasAmmoForMode(player, player->selectedWeapon) == 0) {
+        player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
         return;
     }
-    if (((u32)((SharedPlayer *)(void *)(player))->actionFlags & 0x4000u) && can_fire(player)) {
+    if (((u32)player->actionFlags & 0x4000u) && Weapon_MayFireAlternate(player, g_alternateStateEightMessageDuration)) {
         Actor_RequestActorState(actor, attack, 8);
         return;
     }

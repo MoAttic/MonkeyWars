@@ -134,13 +134,12 @@ int G_MenuPlayersAction(int owner, const MwuiAction *action)
     if (!action)
         return MOTECH_ERR_INVALID;
     int delta = 0;
-    switch (action->kind) {
+    switch ((int)action->kind) {
     case MWUI_ACT_NONE:
     case MWUI_ACT_FOCUS: return MOTECH_OK; /* the input raises the one list cursor cue */
     case MWUI_ACT_BACK: Players_CaptureCancel(); return UI_ScreenClose(owner);
     case MWUI_ACT_ADJUST: delta = action->delta < 0 ? -1 : 1; break;
     case MWUI_ACT_ACTIVATE: break;
-    case MWUI_ACT_LEVEL:
     default: return MOTECH_ERR_INVALID;
     }
     if (Players_Capturing())

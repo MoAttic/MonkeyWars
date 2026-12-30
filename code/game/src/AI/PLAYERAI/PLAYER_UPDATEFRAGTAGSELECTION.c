@@ -155,7 +155,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
     s32 eligiblePlayerCount;
     s32 remainingFlipTicks;
     s32 ruleOrRandomValue; /* Reused for each initialized rule and actor-kind result in the health loops. */
-    s32 randomPlayerQuotient;
     s32 nextChosenIndex;
     s32 selectedPlayerIndex;
     s8 initialCharacter;
@@ -197,13 +196,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
                     selectionMode = (select_rules = &g_gameSettings.counters)->m_FragTagSelectionType;
                     if (selectionMode == 3) {
                         ruleOrRandomValue = Graphu64_NextRandom();
-                        randomPlayerQuotient = ruleOrRandomValue / eligiblePlayerCount;
-                        if (eligiblePlayerCount == 0) {
-
-                        }
-                        if ((eligiblePlayerCount == -1) && ((u32)randomPlayerQuotient == 0x80000000)) {
-
-                        }
                         selectedPlayerIndex = ruleOrRandomValue % eligiblePlayerCount;
                         select_rules->m_FragTagMode = selectionMode;
                         select_rules->m_FragTagPlayerChosen = selectedPlayerIndex;
@@ -211,12 +203,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
                         return;
                     } else {
                         nextChosenIndex = select_rules->m_FragTagPlayerChosen + 1;
-                        if (eligiblePlayerCount == 0) {
-
-                        }
-                        if ((eligiblePlayerCount == -1) && (((u32)(nextChosenIndex / eligiblePlayerCount)) == 0x80000000)) {
-
-                        }
                         selectedPlayerIndex = nextChosenIndex % eligiblePlayerCount;
                         select_rules->m_FragTagMode = 4;
                         select_rules->m_FragTagPlayerChosen = selectedPlayerIndex;
@@ -300,12 +286,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 return;
             case 3:
                 case3_entry = &g_gameSettings.counters;
-                if (eligiblePlayerCount == 0) {
-
-                }
-                if ((eligiblePlayerCount == -1) && (((u32)((s32) case3_entry->m_FragTagPlayerPos / eligiblePlayerCount)) == 0x80000000)) {
-
-                }
                 case3_entry->m_FragTagFlipTimer = 0;
                 rotatingPlayer = Playerai_GetEligiblePlayerByIndex(world, (u32) ((s32) case3_entry->m_FragTagPlayerPos % eligiblePlayerCount));
                 rotatingView = ((GameplayCamera *)(rotatingPlayer->view));
@@ -380,12 +360,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 goto state_end;
             case 4:
                 case4_entry = &g_gameSettings.counters;
-                if (eligiblePlayerCount == 0) {
-
-                }
-                if ((eligiblePlayerCount == -1) && (((u32)((s32) case4_entry->m_FragTagPlayerPos / eligiblePlayerCount)) == 0x80000000)) {
-
-                }
                 case4_entry->m_FragTagFlipTimer = 0;
                 chosenPlayer = Playerai_GetEligiblePlayerByIndex(world, (u32) ((s32) case4_entry->m_FragTagPlayerPos % eligiblePlayerCount));
                 chosenView = ((GameplayCamera *)(chosenPlayer->view));

@@ -101,8 +101,7 @@ extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 void PlayerMatrix_UpdateOpeningDelay(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = (SharedPlayer *)object;
     Dest *motionState = state;
-    ActorMotionResource *resource = ((ActorMotionResource *)(player->actor.definition));
-    ActorMotionDefinition *motionDefinition = &resource->motion;
+    ActorMotionDefinition *motionDefinition = &((ActorMotionResource *)player->actor.definition)->motion;
     s32 transitionFlags = motionDefinition->transitionFlags;
     s32 transitionAllowed = 1;
 
@@ -136,8 +135,7 @@ void PlayerMatrix_DispatchOpenLinks(struct LevelActor *object, struct Dest *beha
 void PlayerMatrix_AdvanceOpening(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = (SharedPlayer *)object;
     Dest *motionState = state;
-    ActorMotionResource *resource = ((ActorMotionResource *)(player->actor.definition));
-    ActorMotionDefinition *motionDefinition = &resource->motion;
+    ActorMotionDefinition *motionDefinition = &((ActorMotionResource *)player->actor.definition)->motion;
     s32 transitionFlags = motionDefinition->transitionFlags;
     s32 progressAllowed = 1;
 
@@ -172,8 +170,7 @@ void PlayerMatrix_ClearUnsupportedCloseFlag(struct LevelActor *actor, struct Des
 void PlayerMatrix_UpdateClosingDelay(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = (SharedPlayer *)object;
     Dest *motionState = state;
-    ActorMotionResource *resource = ((ActorMotionResource *)(player->actor.definition));
-    ActorMotionDefinition *motionDefinition = &resource->motion;
+    ActorMotionDefinition *motionDefinition = &((ActorMotionResource *)player->actor.definition)->motion;
     s32 transitionFlags = motionDefinition->transitionFlags;
     s32 transitionAllowed = 1;
 
@@ -207,8 +204,7 @@ void PlayerMatrix_DispatchCloseLinks(struct LevelActor *object, struct Dest *beh
 void PlayerMatrix_AdvanceClosing(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = (SharedPlayer *)object;
     Dest *motionState = state;
-    ActorMotionResource *resource = ((ActorMotionResource *)(player->actor.definition));
-    ActorMotionDefinition *motionDefinition = &resource->motion;
+    ActorMotionDefinition *motionDefinition = &((ActorMotionResource *)player->actor.definition)->motion;
     s32 transitionFlags = motionDefinition->transitionFlags;
     s32 progressAllowed = 1;
 

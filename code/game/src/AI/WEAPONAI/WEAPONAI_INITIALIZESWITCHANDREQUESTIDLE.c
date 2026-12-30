@@ -60,27 +60,27 @@ void Weaponai_InitializeSwitchForSingleRound(struct LevelActor *actor, struct De
     s16 nextWeapon;
     u16 nextWeaponUnsigned;
     void *messageOwner;
-    char *player;
+    SharedPlayer *player;
 
-    player = ((char *)(((LevelActor *)actor)->behavior.animation));
+    player = (SharedPlayer *)(((LevelActor *)actor)->behavior.animation);
 #line 61
     Weapon_HoldPinned(player);
-    nextWeapon = ((SharedPlayer *)(void *)player)->requestedWeapon;
-    nextWeaponUnsigned = (u16)((SharedPlayer *)(void *)player)->requestedWeapon;
-    if ((((SharedPlayer *)(void *)player)->selectedWeapon != nextWeapon) || (g_world.mode != 4)) {
+    nextWeapon = player->requestedWeapon;
+    nextWeaponUnsigned = (u16)player->requestedWeapon;
+    if ((player->selectedWeapon != nextWeapon) || (g_world.mode != 4)) {
         if (Weapon_IsPrimarySwitchGroup(nextWeapon) != 0) {
-            ((SharedPlayer *)(void *)player)->weaponChanged = 1;
+            player->weaponChanged = 1;
         } else if (Weapon_IsSecondarySwitchGroup(nextWeapon) != 0) {
-            ((SharedPlayer *)(void *)player)->secondaryChanged = 1;
+            player->secondaryChanged = 1;
         } else if (Weapon_IsSpecialSwitchGroup(nextWeapon) != 0) {
-            ((SharedPlayer *)(void *)player)->specialChanged = 1;
+            player->specialChanged = 1;
         }
-        ((SharedPlayer *)(void *)player)->selectedWeapon = (s16)nextWeaponUnsigned;
-        Weapon_Bind((SharedPlayer *)(void *)player, fireState);
-        messageOwner = ((void *)(((SharedPlayer *)(void *)player)->view));
+        player->selectedWeapon = (s16)nextWeaponUnsigned;
+        Weapon_Bind(player, fireState);
+        messageOwner = ((void *)(player->view));
 #line 75
         if ((messageOwner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
-            Camera_PostScreenMessage(g_gameSession.players, messageOwner, Weapon_Title((SharedPlayer *)(void *)player));
+            Camera_PostScreenMessage(g_gameSession.players, messageOwner, Weapon_Title(player));
         }
         fireState->pitch = 0;
         fireState->charge = 0;

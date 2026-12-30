@@ -39,9 +39,7 @@ void Playerai_BeginRoundEndWait(SharedPlayer *widget, struct LevelActor *unusedB
 #line 43
     clearedActorFlags = (s32)((u32)widget->actor.flags & 0xFF7FFFFFu);
     widget->actor.flags = clearedActorFlags;
-    widget->actor.position1.x = 0;
-    widget->actor.position1.y = 0;
-    widget->actor.position1.z = 0;
+    widget->actor.position1 = (CVector3){0};
     widget->jumpCooldown = 0.0f;
     widget->zoom = 0;
     widget->actor.flags = (s32)((u32)clearedActorFlags | 0x01000000u);

@@ -86,7 +86,7 @@ static int preset_press(int owner, const OptRow *row) {
  * @return MOTECH_OK or the first negative status.
  */
 static int row_press(int owner, const OptRow *row, const MwuiAction *action) {
-    switch (row->kind) {
+    switch ((int)row->kind) {
     case OPT_ROW_LINK:
         return action->kind == MWUI_ACT_ACTIVATE ? UI_ScreenOpen(row->target) : MOTECH_OK;
     case OPT_ROW_PRESET:
@@ -107,8 +107,6 @@ static int row_press(int owner, const OptRow *row, const MwuiAction *action) {
     case OPT_ROW_ANTIALIAS:
     case OPT_ROW_AUDIO:
         return row_turn(owner, row, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
-    case OPT_ROW_LABEL:
-    case OPT_ROW_CREDIT:
     default:
         return MOTECH_OK;
     }
@@ -118,7 +116,7 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     const OptPage *page = Options_PageFind(owner);
     if (!page || !action)
         return page ? MOTECH_ERR_INVALID : MOTECH_ERR_NOT_FOUND;
-    switch (action->kind) {
+    switch ((int)action->kind) {
     case MWUI_ACT_NONE:
     case MWUI_ACT_FOCUS:
         return MOTECH_OK;
@@ -127,7 +125,6 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     case MWUI_ACT_ADJUST:
     case MWUI_ACT_ACTIVATE:
         break;
-    case MWUI_ACT_LEVEL:
     default:
         return MOTECH_ERR_INVALID;
     }

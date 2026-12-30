@@ -30,6 +30,7 @@
 #include "PORT/IMAGE_PLAY.H"
 #include "WEAPONS/WEAPON_RACK.H"
 #include "AI/WEAPONAI/WEAPONAI_UPDATEANIMATEDFIRINGMODE.H"
+#include "WEAPONS/ALTERNATE_FIRE.H"
 
 /* Advances a player's charging action: when the trigger is released (controller latch for a controlled
  * player, otherwise flag 0x2000 with no hold and a disallowed action) or the cooldown is past g_weaponChargeCooldownLimit, it
@@ -187,36 +188,11 @@ void Weaponai_SettleSpinToThirdTurn(LevelActor *actor, struct Dest *fireState) {
  * or the actor is flagged 0x400. Adapted from Weaponai_TryEnterAlternateStateEight with the same static fire check. */
 
 extern int Weaponai_FindNextUsableWeapon(void *);
-extern s32 Player_GetProfileAchievementFlag(void *, int);
-extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
 extern s32 Weaponai_TryRequestFiringState(void *, void *);
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
 #elif defined(VERSION_EU)
 #elif defined(VERSION_EU_X)
 #endif
-static inline s32 can_fire(SharedPlayer *player) {
-    s32 ammo;
-    if (player->jumpCooldown > 0.0f) {
-        return 0;
-    }
-    if (player->computerControlled != 0) {
-        return 1;
-    }
-    if (g_gameSettings.controllerMode != 1) {
-        return 1;
-    }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[player->playerIndex], player->selectedWeapon);
-    if (ammo == 0) {
-        G_SoundFlat(3405);
-        if (((uintptr_t)(player->view))!= 0) {
-#line 189
-            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
-#line 190
-                          1.0f);
-        }
-    }
-    return ammo;
-}
 void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, struct Dest *fireState) {
     SharedPlayer *player;
     s32 action;
@@ -235,7 +211,7 @@ void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, struct Dest *fireState
             return;
         }
     }
-    if (((u32)player->actionFlags & 0x4000u) &&can_fire(player) && fireState->fireEnabled > 0) {
+    if (((u32)player->actionFlags & 0x4000u) &&Weapon_MayFireAlternate(player, 1.0f) && fireState->fireEnabled > 0) {
         single = 1;
         if (fireState->fireMode == single) {
             fireState->fireMode = 2;

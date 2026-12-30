@@ -160,7 +160,7 @@ static void put_vector(float out[3], CVector3 in) {
 
 /** Writes the record of an entity and gives its size. */
 static size_t record_of(const Entity *entity, void *state) {
-    switch (entity->entity_class) {
+    switch ((int)entity->entity_class) {
     case WORLD_CLASS_FIGHTER: {
         const SharedPlayer *player = entity->object;
         WorldFighterState record = {0};
@@ -186,8 +186,6 @@ static size_t record_of(const Entity *entity, void *state) {
         memcpy(state, &record, sizeof record);
         return sizeof record;
     }
-    case WORLD_CLASS_MOVER:
-    case WORLD_CLASS_COUNT:
     default: {
         const LevelActor *actor = entity->object;
         WorldMoverState record = {.yaw = turn_of(actor->yaw), .state = actor->behavior.state};

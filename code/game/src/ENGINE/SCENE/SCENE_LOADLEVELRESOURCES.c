@@ -930,6 +930,7 @@ void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *
     CROMSimpleInstance *simpleRecords;
     LightVolumeRecord *volumeRecords;
     SceneLightVolume *volumes;
+    RecordSet *built;
     RecordSet *objects;
 
     if (Ppdecom_UnpackResource(handle, 1) != 0) {
@@ -988,11 +989,12 @@ void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *
             offset += staticSize;
             blocks->count = n++;
             blocks->offsets[blocks->count] = offset;
-            TransposeRecords(simpleSet, base + offset, 1);
-            ((RecordSet *)(void *)(base + offset))->size = sizeof(StaticObject);
-            ((RecordSet *)(void *)(base + offset))->count = simpleCount;
+            built = (RecordSet *)(void *)(base + offset);
+            TransposeRecords(simpleSet, built, 1);
+            built->size = sizeof(StaticObject);
+            built->count = simpleCount;
             simpleRecords = (CROMSimpleInstance *)(simpleSet + 1);
-            simples = (StaticObject *)(void *)(base + offset + 8);
+            simples = (StaticObject *)(void *)(built + 1);
             for (k = 0; k < simpleCount; k++) {
                 Simple_InitSimpleInstance(&simples[k], &simpleRecords[k],
                                  GetDirectoryEntry(((int *)(world->indexedDirectory)), world->indexedBank, simpleRecords[k].type),
@@ -1006,11 +1008,12 @@ void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *
             offset += simpleSize;
             blocks->count = n++;
             blocks->offsets[blocks->count] = offset;
-            TransposeRecords(volumeSet, base + offset, 1);
-            ((RecordSet *)(void *)(base + offset))->size = sizeof(SceneLightVolume);
-            ((RecordSet *)(void *)(base + offset))->count = volumeCount;
+            built = (RecordSet *)(void *)(base + offset);
+            TransposeRecords(volumeSet, built, 1);
+            built->size = sizeof(SceneLightVolume);
+            built->count = volumeCount;
             volumeRecords = (LightVolumeRecord *)(volumeSet + 1);
-            volumes = (SceneLightVolume *)(void *)(base + offset + 8);
+            volumes = (SceneLightVolume *)(built + 1);
             for (i = 0; i < volumeCount; i++) {
                 Lighting_DecodeBoxTransform(&volumes[i], &volumeRecords[i]);
             }

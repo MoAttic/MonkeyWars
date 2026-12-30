@@ -26,58 +26,31 @@
 
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/GAME_SESSION.H"
+#include "WEAPONS/ALTERNATE_FIRE.H"
 
 extern int Weaponai_FindNextUsableWeapon(void *);
-extern s32 Player_GetProfileAchievementFlag(void *, int);
-extern s32 Player_GetPlayerIndex(void *, void *);
-extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
 extern s32 Weaponai_TryRequestFiringState(void *, void *);
 
-static inline s32 can_fire(char *player) {
-    s32 ammo;
-
-    if (((SharedPlayer *)(void *)(player))->jumpCooldown > 0.0f) {
-        return 0;
-    }
-    if (((SharedPlayer *)(void *)(player))->computerControlled != 0) {
-        return 1;
-    }
-    if (g_gameSettings.controllerMode != 1) {
-        return 1;
-    }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(void *)(player))->playerIndex], ((SharedPlayer *)(void *)(player))->selectedWeapon);
-    if (ammo == 0) {
-        G_SoundFlat(3405);
-        if (((uintptr_t)(((SharedPlayer *)(void *)(player))->view))!= 0) {
-#line 51
-            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(void *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
-#line 52
-                          g_alternateAmmoFirstMessageDuration);
-        }
-    }
-    return ammo;
-}
-
 void Weaponai_TryEnterAlternateAmmoMode(LevelActor *actor, struct Dest *fireState) {
-    char *player;
+    SharedPlayer *player;
     s32 action;
 
-    player = ((char *)(actor->behavior.animation));
+    player = (SharedPlayer *)(actor->behavior.animation);
 #line 63
-    action = g_weaponActionRecords[((SharedPlayer *)(void *)(player))->actionState].action;
-    if (Player_HasAmmoForMode(player, ((SharedPlayer *)(void *)(player))->selectedWeapon) == 0) {
-        ((SharedPlayer *)(void *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
+    action = g_weaponActionRecords[player->actionState].action;
+    if (Player_HasAmmoForMode(player, player->selectedWeapon) == 0) {
+        player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
     }
-    if (((u32)((SharedPlayer *)(void *)(player))->actionFlags & 0x4000u) && can_fire(player) && fireState->fireMode == 1) {
-        if (((SharedPlayer *)(void *)(player))->ammo[0] >= 48 || ((SharedPlayer *)(void *)(player))->selectedWeapon != 4) {
+    if (((u32)player->actionFlags & 0x4000u) && Weapon_MayFireAlternate(player, g_alternateAmmoFirstMessageDuration) && fireState->fireMode == 1) {
+        if (player->ammo[0] >= 48 || player->selectedWeapon != 4) {
             Actor_RequestActorState(actor, fireState, 5);
             fireState->fireMode = 2;
             return;
         } else {
             G_SoundFlat(3405);
-            if (((uintptr_t)(((SharedPlayer *)(void *)(player))->view))!= 0) {
+            if (((uintptr_t)(player->view))!= 0) {
 #line 75
-                Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(void *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)&g_gameSession.menu[0][6153]))),
+                Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)&g_gameSession.menu[0][6153]))),
 #line 76
                               Player_GetPlayerIndex(&g_gameSession.menu[0], player), g_alternateAmmoSecondMessageDuration);
             }

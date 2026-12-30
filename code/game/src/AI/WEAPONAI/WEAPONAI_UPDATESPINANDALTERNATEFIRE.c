@@ -26,6 +26,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/PLAYER_TIME_SCALE.H"
 #include "AI/WEAPONAI/WEAPONAI_UPDATESPINANDALTERNATEFIRE.H"
+#include "WEAPONS/ALTERNATE_FIRE.H"
 
 /* Runs a charge weapon's fire for its holder at 0x1D8: picks the holder's next weapon at 0x770 through
    Weaponai_FindNextUsableWeapon when the current one cannot be used; while the fire input 0x4000 is held on a weapon
@@ -43,12 +44,9 @@
 
 extern int Weaponai_FindNextUsableWeapon(void *);
 
-extern s32 Player_GetProfileAchievementFlag(void *, int);
 
 
-extern s32 Player_GetPlayerIndex(void *, void *);
 
-extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
 
 extern s32 Weaponai_TryRequestFiringState(void *, void *);
 
@@ -56,30 +54,6 @@ extern s32 Weaponai_TryRequestFiringState(void *, void *);
 #elif defined(VERSION_EU)
 #elif defined(VERSION_EU_X)
 #endif
-
-static inline s32 can_fire(char *player) {
-    s32 ammo;
-    if (((SharedPlayer *)(void *)(player))->jumpCooldown > 0.0f) {
-        return 0;
-    }
-    if (((SharedPlayer *)(void *)(player))->computerControlled != 0) {
-        return 1;
-    }
-    if (g_gameSettings.controllerMode != 1) {
-        return 1;
-    }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(void *)(player))->playerIndex], ((SharedPlayer *)(void *)(player))->selectedWeapon);
-    if (ammo == 0) {
-        G_SoundFlat(3405);
-        if (((uintptr_t)(((SharedPlayer *)(void *)(player))->view))!= 0) {
-#line 71
-            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(void *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
-#line 72
-                          1.0f);
-        }
-    }
-    return ammo;
-}
 
 extern short Playerai_GetWeaponAmmo(void *actor, int weaponId);
 
@@ -99,49 +73,49 @@ extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode
 
 
 
-static inline s32 released(void *actor, char *player) {
-    char *control;
+static inline s32 released(void *actor, SharedPlayer *player) {
+    AiController *control;
     s32 latch;
 
-    if (((SharedPlayer *)(void *)player)->jumpCooldown > g_weaponAlternateStunLimit) {
+    if (player->jumpCooldown > g_weaponAlternateStunLimit) {
         return 1;
     }
-    if (((u32)((LevelActor *)actor)->flags & 0x300000u) &&((SharedPlayer *)(void *)player)->computerControlled != 0) {
-        control = ((char *)(((SharedPlayer *)(void *)player)->aiController));
+    if (((u32)((LevelActor *)actor)->flags & 0x300000u) &&player->computerControlled != 0) {
+        control = (AiController *)(player->aiController);
 #line 105
-        latch = ((AiController *)(void *)control)->fireRequested;
-        ((AiController *)(void *)control)->fireRequested = 0;
+        latch = control->fireRequested;
+        control->fireRequested = 0;
         return latch == 0;
     }
-    if (!((u32)((SharedPlayer *)(void *)player)->inputFlags & 0x2000u)) {
+    if (!((u32)player->inputFlags & 0x2000u)) {
         return 1;
     }
-    if (((SharedPlayer *)(void *)player)->locked != 0) {
+    if (player->locked != 0) {
         return 1;
     }
-    return Player_HasAmmoForMode(player, ((SharedPlayer *)(void *)player)->selectedWeapon) == 0;
+    return Player_HasAmmoForMode(player, player->selectedWeapon) == 0;
 }
 
 void Weaponai_UpdateSpinAndAlternateFire(LevelActor *actor, struct Dest *fire) {
-    char *player;
+    SharedPlayer *player;
     s32 action;
-    char *model;
-    player = ((char *)(actor->behavior.animation));
-    const f32 frameStep = Player_WeaponFrameStep((const SharedPlayer *)(void *)player, g_frameElapsedTime);
+    ControllerProfile *model;
+    player = (SharedPlayer *)(actor->behavior.animation);
+    const f32 frameStep = Player_WeaponFrameStep(player, g_frameElapsedTime);
 #line 123
-    action = g_weaponActionRecords[((SharedPlayer *)(void *)(player))->actionState].action;
-    if (Player_HasAmmoForMode(player, ((SharedPlayer *)(void *)(player))->selectedWeapon) == 0) {
-        ((SharedPlayer *)(void *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
+    action = g_weaponActionRecords[player->actionState].action;
+    if (Player_HasAmmoForMode(player, player->selectedWeapon) == 0) {
+        player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
     }
-    if (((u32)((SharedPlayer *)(void *)(player))->actionFlags & 0x4000u) &&can_fire(player) && fire->fireMode == 1) {
-        if (((SharedPlayer *)(void *)(player))->ammo[1] >= 50) {
+    if (((u32)player->actionFlags & 0x4000u) &&Weapon_MayFireAlternate(player, 1.0f) && fire->fireMode == 1) {
+        if (player->ammo[1] >= 50) {
             Actor_RequestActorState(actor, fire, 5);
             fire->fireMode = 2;
         } else {
             G_SoundFlat(3405);
-            if (((uintptr_t)(((SharedPlayer *)(void *)(player))->view))!= 0) {
+            if (((uintptr_t)(player->view))!= 0) {
 #line 134
-                Gsky_PostTargetedScreenMessage((g_gameSession.players), ((void *)(((SharedPlayer *)(void *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)&g_gameSession.menu[0][6153]))),
+                Gsky_PostTargetedScreenMessage((g_gameSession.players), ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, (u8)&g_gameSession.menu[0][6153]))),
 #line 135
                               Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
             }
@@ -155,18 +129,18 @@ void Weaponai_UpdateSpinAndAlternateFire(LevelActor *actor, struct Dest *fire) {
         }
     } else {
         fire->charge += fire->charge * frameStep * 2.0f;
-        model = ((char *)(((SharedPlayer *)(void *)(player))->controller));
+        model = (ControllerProfile *)(player->controller);
 #line 148
         if (model != 0) {
             if (!(fire->charge < 0.0f ? 1.0f < -fire->charge * 1.7904929f
                                                          : 1.0f < fire->charge * 1.7904929f)) {
                 if (fire->charge < 0.0f) {
-                    ((ControllerProfile *)(void *)(model))->effectPool.baseLevel = -fire->charge * 1.7904929f;
+                    model->effectPool.baseLevel = -fire->charge * 1.7904929f;
                 } else {
-                    ((ControllerProfile *)(void *)(model))->effectPool.baseLevel = fire->charge * 1.7904929f;
+                    model->effectPool.baseLevel = fire->charge * 1.7904929f;
                 }
             } else {
-                ((ControllerProfile *)(void *)(model))->effectPool.baseLevel = 1.0f;
+                model->effectPool.baseLevel = 1.0f;
             }
         }
         fire->pitch = fire->charge * frameStep * 2.0f;
@@ -218,19 +192,19 @@ done:
 }
 
 void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
-    char *player;
+    SharedPlayer *player;
     CVector3 *position;
-    char *target;
+    GameplayCamera *target;
 
-    player = ((char *)(actor->behavior.animation));
-    const f32 frameStep = Player_WeaponFrameStep((const SharedPlayer *)(void *)player, g_frameElapsedTime);
+    player = (SharedPlayer *)(actor->behavior.animation);
+    const f32 frameStep = Player_WeaponFrameStep(player, g_frameElapsedTime);
 #line 210
-    target = ((char *)(((SharedPlayer *)(void *)player)->view));
+    target = (GameplayCamera *)(player->view);
 #line 211
     if (target != 0) {
-        position = &((GameplayCamera *)(void *)target)->position;
+        position = &target->position;
     } else {
-        position = &((SharedPlayer *)(void *)player)->actor.position0;
+        position = &player->actor.position0;
     }
     if (released(actor, player)) {
         Actor_RequestActorState(actor, attack, 2);
@@ -244,7 +218,7 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
     attack->cueTimer -= frameStep;
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer += g_weaponAlternateChargeCueInterval;
-        if (use_hd_actor_weapon_models(!Player_IsHumanSeat((SharedPlayer *)(void *)player),g_gameSession.players->active.count)) {
+        if (use_hd_actor_weapon_models(!Player_IsHumanSeat(player),g_gameSession.players->active.count)) {
             Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(actor->behavior.animation)), 1017);
 #line 230
         } else {

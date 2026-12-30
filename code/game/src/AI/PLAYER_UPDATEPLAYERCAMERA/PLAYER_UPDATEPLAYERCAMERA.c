@@ -153,7 +153,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
     s32 ammo;
     s32 score;
     s32 frames;
-    s16 **res;
+    struct CacheResourceNode *res;
     s32 indent;
     f32 left;
     f32 top;
@@ -248,7 +248,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
         if (g_gameSettings.local == 0) {
             n = ((SharedPlayer *)player)->runType;
             if (((SharedPlayer *)player)->hudMovers[4].handle != n) {
-                OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[4].active, (s32 *)(void *)&g_hudLivesMoverScript);
+                OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[4].active, g_hudLivesMoverScript);
                 ((SharedPlayer *)player)->hudMovers[4].handle = n;
             }
             if (((SharedPlayer *)player)->hudMovers[4].active != 0 && ((SharedPlayer *)player)->hudMovers[4].state != 0) {
@@ -291,7 +291,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                 score = -99;
             }
             if (((SharedPlayer *)player)->hudMovers[9].handle != score) {
-                OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[9].active, (s32 *)(void *)&g_hudScoreMoverScript);
+                OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[9].active, g_hudScoreMoverScript);
                 ((SharedPlayer *)player)->hudMovers[9].handle = score;
                 ((SharedPlayer *)player)->scoreFrame = 0;
             }
@@ -310,7 +310,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                 if (res != NULL) {
                     s16 *resData = ((s16 *)(*(void **)res));
                     frames = (resData != NULL && *resData > 0) ? *resData : 1;
-                    Cache_UnlockResource(0, (struct CacheResourceNode *)(void *)res);
+                    Cache_UnlockResource(0, res);
                 }
                 place = Hud_ScorePlace(&area, ((SharedPlayer *)player)->hudMovers[9].x, ((SharedPlayer *)player)->hudMovers[9].y);
                 x = place.x;
@@ -427,7 +427,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                 n = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->resultScore;
 #line 384
                 if (((SharedPlayer *)player)->hudMovers[10].handle != n) {
-                    OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[10].active, (s32 *)(void *)&g_hudCountMoverScript);
+                    OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[10].active, g_hudCountMoverScript);
                     if (((SharedPlayer *)player)->hudMovers[10].handle == -1) {
                         ((SharedPlayer *)player)->hudMovers[10].state = 1;
                     }
@@ -445,7 +445,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                         if (resData != NULL && *resData > 0) {
                             n = *resData;
                         }
-                        Cache_UnlockResource(0, (struct CacheResourceNode *)(void *)res);
+                        Cache_UnlockResource(0, res);
                     }
                     place = Hud_ScorePlace(&area, ((SharedPlayer *)player)->hudMovers[10].x, ((SharedPlayer *)player)->hudMovers[10].y);
                     x = place.x;
@@ -474,7 +474,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                     score = 0;
                 }
                 if (((SharedPlayer *)player)->hudMovers[11].handle != score) {
-                    OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[11].active, (s32 *)(void *)&g_hudSquadMoverScript);
+                    OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[11].active, g_hudSquadMoverScript);
                     if (((SharedPlayer *)player)->hudMovers[11].handle == -1) {
                         ((SharedPlayer *)player)->hudMovers[11].state = 1;
                     }
@@ -492,7 +492,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                         if (resData != NULL && *resData > 0) {
                             frames = *resData;
                         }
-                        Cache_UnlockResource(0, (struct CacheResourceNode *)(void *)res);
+                        Cache_UnlockResource(0, res);
                     }
                     place = Hud_ScorePlace(&area, ((SharedPlayer *)player)->hudMovers[11].x, ((SharedPlayer *)player)->hudMovers[11].y);
                     x = place.x;
@@ -2250,7 +2250,7 @@ block_42:
             motion.x += ((SharedPlayer *)player)->boostStrength * sinf(body->yaw - 1.5707964f);
             motion.z += ((SharedPlayer *)player)->boostStrength * cosf(body->yaw - 1.5707964f);
             Graphu64_ScaleVector(&motion, &motion, ((SharedPlayer *)player)->movementTimeScale);
-            movementOutput = (CVector3 *)(void *)&((SharedPlayer *)player)->movementPosition.x;
+            movementOutput = &((SharedPlayer *)player)->movementPosition;
             Graphu64_AddVec3(movementOutput, movementOutput, &motion);
             if (boostApplied != 0) {
                 ((SharedPlayer *)player)->boostCooldown = (f32) (((SharedPlayer *)player)->boostCooldown + 7.5f);

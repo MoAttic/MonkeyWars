@@ -29,63 +29,38 @@
 #include "WEAPONS/WEAPONAI_DECAYSPINANDACTIVATEEFFECT.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/PLAYER_TIME_SCALE.H"
+#include "WEAPONS/ALTERNATE_FIRE.H"
 
-extern s32 Player_GetProfileAchievementFlag(void *, int);
-extern s32 Player_GetPlayerIndex(void *, void *);
-extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
 
-static inline s32 can_fire(char *player) {
-    s32 ammo;
-    if (((SharedPlayer *)(void *)(player))->jumpCooldown > 0.0f) {
-        return 0;
-    }
-    if (((SharedPlayer *)(void *)(player))->computerControlled != 0) {
-        return 1;
-    }
-    if (g_gameSettings.controllerMode != 1) {
-        return 1;
-    }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(void *)(player))->playerIndex], ((SharedPlayer *)(void *)(player))->selectedWeapon);
-    if (ammo == 0) {
-        G_SoundFlat(3405);
-        if (((uintptr_t)(((SharedPlayer *)(void *)(player))->view))!= 0) {
-#line 51
-            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(void *)(player))->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_languageIndex))), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
-#line 52
-                          1.0f);
-        }
-    }
-    return ammo;
-}
 void Weaponai_DecaySpinAndActivateEffect(LevelActor *actor, struct Dest *weapon) {
-    char *player;
-    char *model;
-    player = ((char *)(actor->behavior.animation));
-    const f32 frameStep = Player_WeaponFrameStep((const SharedPlayer *)(void *)player, g_frameElapsedTime);
+    SharedPlayer *player;
+    ControllerProfile *model;
+    player = (SharedPlayer *)(actor->behavior.animation);
+    const f32 frameStep = Player_WeaponFrameStep(player, g_frameElapsedTime);
 #line 61
     if (weapon->state != 4) {
         weapon->charge = Graphu64_DecayToZero(weapon->charge, 0.013613569f, frameStep);
     }
     weapon->pitch += weapon->charge * frameStep * 2.0f;
-    model = ((char *)(((SharedPlayer *)(void *)(player))->controller));
+    model = (ControllerProfile *)(player->controller);
 #line 66
     if (model != 0) {
         if (!(weapon->charge < 0.0f ? 1.0f < -weapon->charge * 1.7904929f
                                                        : 1.0f < weapon->charge * 1.7904929f)) {
             if (weapon->charge < 0.0f) {
-                ((ControllerProfile *)(void *)(model))->effectPool.baseLevel = -weapon->charge * 1.7904929f;
+                model->effectPool.baseLevel = -weapon->charge * 1.7904929f;
             } else {
-                ((ControllerProfile *)(void *)(model))->effectPool.baseLevel = weapon->charge * 1.7904929f;
+                model->effectPool.baseLevel = weapon->charge * 1.7904929f;
             }
         } else {
-            ((ControllerProfile *)(void *)(model))->effectPool.baseLevel = 1.0f;
+            model->effectPool.baseLevel = 1.0f;
         }
     }
-    if (((u32)((SharedPlayer *)(void *)(player))->inputFlags & 0x4000u) && can_fire(player) && ((SharedPlayer *)(void *)(player))->ammo[1] > 0) {
-        if (!((u32)((SharedPlayer *)(void *)(player))->fxFlags & 0x18400u)) {
+    if (((u32)player->inputFlags & 0x4000u) && Weapon_MayFireAlternate(player, 1.0f) && player->ammo[1] > 0) {
+        if (!((u32)player->fxFlags & 0x18400u)) {
             G_SoundFlat(1980);
         }
-        ((SharedPlayer *)(void *)(player))->fxFlags = ((u32)((SharedPlayer *)(void *)(player))->fxFlags | 0x18400u);
-        ((SharedPlayer *)(void *)(player))->fxTime = 25.0f;
+        player->fxFlags = ((u32)player->fxFlags | 0x18400u);
+        player->fxTime = 25.0f;
     }
 }

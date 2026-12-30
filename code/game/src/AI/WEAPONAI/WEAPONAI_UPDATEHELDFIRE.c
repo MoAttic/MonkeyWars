@@ -15,6 +15,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "AI/WEAPONAI/WEAPONAI_UPDATEHELDFIRE.H"
+#include "WEAPONS/ALTERNATE_FIRE.H"
 
 extern void Playerai_BeginHeldAlternateFire(void *);
 /* Runs a player's aiming action: refreshes the idle state when the action is not allowed; while the aim
@@ -34,9 +35,6 @@ extern void *g_weaponLockedNoticeTextEuX[];
 
 
 extern s32 Weaponai_FindNextUsableWeapon(void *);
-extern s32 Player_GetProfileAchievementFlag(void *, s32);
-extern s32 Player_GetPlayerIndex(void *, void *);
-extern CCameraText *Gsky_PostTargetedScreenMessage(void *, void *, u8 *, intptr_t, f32);
 extern s32 Weaponai_TryRequestFiringState(void *, void *);
 
 #if defined(VERSION_EU_X)
@@ -44,50 +42,19 @@ extern void Playerai_ToggleForceMarkerEuropean(void *, s32);
 
 #else
 #endif
-static inline s32 can_fire(char *player, f32 *scale) {
-    s32 ammo;
-
-    if (((SharedPlayer *)(void *)(player))->jumpCooldown > 0.0f) {
-        return 0;
-    }
-    if (((SharedPlayer *)(void *)(player))->computerControlled != 0) {
-        return 1;
-    }
-    if (g_gameSettings.controllerMode != 1) {
-        return 1;
-    }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[((SharedPlayer *)(void *)(player))->playerIndex], ((SharedPlayer *)(void *)(player))->selectedWeapon);
-    if (ammo == 0) {
-        G_SoundFlat(3405);
-        if (((uintptr_t)(((SharedPlayer *)(void *)(player))->view))!= 0) {
-#line 60
-#if defined(VERSION_EU)
-            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEu)[g_languageIndex]), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
-#elif defined(VERSION_EU_X)
-            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((SharedPlayer *)(player))->view, ((g_weaponLockedNoticeTextEuX)[g_languageIndex]), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
-#else
-            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(((SharedPlayer *)(void *)(player))->view)), ((u8 *)(g_weaponLockedNoticeText)), Player_GetPlayerIndex(&g_gameSession.menu[0], player),
-#line 66
-#endif
-                          *scale);
-        }
-    }
-    return ammo;
-}
-
 void Weaponai_UpdateForceMarkerTrigger(LevelActor *actor, struct Dest *attack) {
-    char *player;
+    SharedPlayer *player;
     s32 action;
 
-    player = ((char *)(actor->behavior.animation));
+    player = (SharedPlayer *)(actor->behavior.animation);
 #line 78
-    action = g_weaponActionRecords[((SharedPlayer *)(void *)(player))->actionState].action;
-    if (Player_HasAmmoForMode(player, ((SharedPlayer *)(void *)(player))->selectedWeapon) == 0) {
-        ((SharedPlayer *)(void *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
+    action = g_weaponActionRecords[player->actionState].action;
+    if (Player_HasAmmoForMode(player, player->selectedWeapon) == 0) {
+        player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
     }
-    if (((u32)((SharedPlayer *)(void *)(player))->inputFlags & 0x4000u) && can_fire(player, &k_forceMarkerLockedNoticeScale)) {
+    if (((u32)player->inputFlags & 0x4000u) && Weapon_MayFireAlternate(player, k_forceMarkerLockedNoticeScale)) {
         attack->triggered = 1;
-        if ((u32)((SharedPlayer *)(void *)(player))->actionFlags & 0x2000u) {
+        if ((u32)player->actionFlags & 0x2000u) {
 
 #if defined(VERSION_EU_X)
             Playerai_ToggleForceMarkerEuropean(player, 0);
@@ -151,7 +118,7 @@ void Weaponai_UpdateHeldFire(LevelActor *actor, struct Dest *attack) {
                 Playerai_StopSecondaryAttachedSound(state);
                 G_SoundAt(1120, state->actor.position0, -1);
             }
-            if (state->selectedWeapon == 3 && can_fire((char *)state, &k_heldFireLockedNoticeScale) != 0 && state->weapon.behavior.fireMode == 2) {
+            if (state->selectedWeapon == 3 && Weapon_MayFireAlternate(state, k_heldFireLockedNoticeScale) != 0 && state->weapon.behavior.fireMode == 2) {
                 Actor_RequestActorState(actor, attack, 11);
                 Playerai_BeginHeldAlternateFire(state);
             } else {

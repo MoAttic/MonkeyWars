@@ -73,13 +73,13 @@ struct OSIoMesg {
 #include "COMMON/OBJECTRECAT28.H"
 #include "COMMON/PLAYERRECAT64E.H"
 #include "COMMON/OBJB.H"
-extern char g_hudLivesMoverScript;
+extern s32 g_hudLivesMoverScript[];
 
 extern char g_systemBootMarker;
 
 extern void *g_matchResult5012TextDe;
 
-extern char g_hudScoreMoverScript;
+extern s32 g_hudScoreMoverScript[];
 
 extern s32 g_frontendWidgetStateChanged;
 
@@ -1137,7 +1137,7 @@ extern GeometryModelInstanceEntry g_materialInstances[];
 
 extern f32 g_barrelEffectSoundMinimumPitch;
 
-extern char g_hudCountMoverScript;
+extern s32 g_hudCountMoverScript[];
 
 extern void *g_matchResult5013TextEu[];
 
@@ -1207,7 +1207,7 @@ extern s32 g_creditsSelectSpawnOnExit;
 
 extern const f64 k_xmathCeilIntegralBias;
 
-extern char g_hudSquadMoverScript;
+extern s32 g_hudSquadMoverScript[];
 
 extern s32 g_weaponChargeSpinTarget;
 

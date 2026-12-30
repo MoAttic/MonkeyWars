@@ -112,37 +112,39 @@ void Scene_CopyLevelName(Shared_World *world, s32 type, void *levelName, s32 max
     Cache_LevelSectionCopy((uint32_t)type, LEVEL_NAME_SECTION, levelName, maximumBytes);
 }
 
-void *Scene_GetBlLevelData(Shared_World *world, s32 record) {
-    s32 sectionSize;
-    void **resource;
-    s32 key;
+/**
+ * Holds the record of a level of the challenge file, unless it is held already.
+ * @param world The scene that holds one record at a time.
+ * @param record The level.
+ * @return False when the record did not load.
+ */
+static bool hold_level_record(Shared_World *world, s32 record) {
+    if (world->resourceHandle != 0 && world->resourceKey == record) {
+        return true;
+    }
+    Scene_ReleaseCachedLevelData(world);
+    if (world->challengeFile == 0) {
+        return true;
+    }
+    const u32 file = (u32)world->challengeFile;
+    void **directory = Cache_RequestResource(0, file, file, (u32)world->challengeFileSize, 16, 0, 0, g_sceneResourceRequestSpareDe, 1);
+    if (directory == 0) {
+        return true;
+    }
     s32 size;
-    s32 one;
+    const u32 key = (u32)LocatePackSection(*directory, world->challengeFile, record, &size);
+    Cache_ReleaseResource(0, (void *)directory);
+    world->resourceHandle = Cache_RequestResource(0, key, key, (u32)size, 16, 0, (void *)&CResource_UnpackRequest, g_sceneUnpackRequestSpare, 1);
+    if (world->resourceHandle == 0) {
+        return false;
+    }
+    world->resourceKey = record;
+    return true;
+}
 
-    if (world->resourceHandle == 0 || world->resourceKey != record) {
-        Scene_ReleaseCachedLevelData(world);
-        if (world->challengeFile != 0) {
-            size = 16;
-            one = 1;
-            resource = (void **)Cache_RequestResource(0, (u32)world->challengeFile,
-                                     (u32)world->challengeFile,
-                                     (u32)world->challengeFileSize, (u32)size, 0, 0,
-                                     g_sceneResourceRequestSpareDe, (u32)one);
-            if (resource != 0) {
-                key = LocatePackSection(((void *)(((uintptr_t)(*(void **)resource)))), world->challengeFile,
-#line 135
-                                    record, &sectionSize);
-                Cache_ReleaseResource(0, (void *)resource);
-                world->resourceHandle = Cache_RequestResource(0, (u32)key, (u32)key, (u32)sectionSize, (u32)size, 0,
-                                   (void *)&CResource_UnpackRequest, g_sceneUnpackRequestSpare, (u32)one);
-                if (world->resourceHandle != 0) {
-                    world->resourceKey = record;
-#line 141
-                } else {
-                    return 0;
-                }
-            }
-        }
+void *Scene_GetBlLevelData(Shared_World *world, s32 record) {
+    if (!hold_level_record(world, record)) {
+        return 0;
     }
     if (((uintptr_t)(world->resourceHandle))!= 0) {
 #line 148
@@ -293,35 +295,7 @@ void Scene_ResetTransitionViewport(void) {
 }
 
 void Scene_CacheBlLevelData(Shared_World *world, s32 sectionIndex) {
-    s32 sectionSize;
-    void **resource;
-    s32 key;
-    s32 size;
-    s32 one;
-
-    if (world->resourceHandle == 0 || world->resourceKey != sectionIndex) {
-        Scene_ReleaseCachedLevelData(world);
-        if (world->challengeFile != 0) {
-            size = 16;
-            one = 1;
-            resource = (void **)Cache_RequestResource(0, (u32)world->challengeFile,
-                                     (u32)world->challengeFile,
-                                     (u32)world->challengeFileSize, (u32)size, 0, 0,
-                                     g_sceneResourceRequestSpareDe, (u32)one);
-            if (resource != 0) {
-                key = LocatePackSection(((void *)(((uintptr_t)(*(void **)resource)))), world->challengeFile,
-#line 331
-                                    sectionIndex, &sectionSize);
-                Cache_ReleaseResource(0, (void *)resource);
-                world->resourceHandle = Cache_RequestResource(0, (u32)key, (u32)key, (u32)sectionSize, (u32)size, 0,
-                                   (void *)&CResource_UnpackRequest, g_sceneUnpackRequestSpare, (u32)one);
-                if (world->resourceHandle != 0) {
-                    world->resourceKey = sectionIndex;
-#line 337
-                }
-            }
-        }
-    }
+    (void)hold_level_record(world, sectionIndex);
 }
 
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US)

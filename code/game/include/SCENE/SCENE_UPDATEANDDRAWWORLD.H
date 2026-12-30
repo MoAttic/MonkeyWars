@@ -30,9 +30,9 @@ typedef struct DraftStreamTable {
     s32 stride, count;
     union { f32 coordinates[]; DraftStreamCell cells[]; u8 bytes[]; } data;
 } DraftStreamTable;
-/* Header = stride + count = 8. The data union is as large as DraftStreamCell (4 * f32 + s32 = 20), so sizeof = 8 + 20 = 28. */
+/* Header = stride + count = 8, then the stream. A DraftStreamCell is 4 * f32 + s32 = 20. */
 _Static_assert(sizeof(DraftStreamCell) == 20, "draft stream table record");
-_Static_assert(sizeof(DraftStreamTable) == 28, "draft stream table record");
+_Static_assert(sizeof(DraftStreamTable) == 8, "draft stream table record");
 _Static_assert(offsetof(DraftStreamTable, data) == 8, "draft stream table record");
 /* One frame of a match, run in this order: the step of the world, the draw of its views and the end of the frame. The draw
  * changes nothing a step reads, so a host without a view leaves it out. */

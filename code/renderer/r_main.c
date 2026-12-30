@@ -602,6 +602,13 @@ static bool same_kind(const R_Pass *last, const R_Pass *next) {
     return last->texture_filter == next->texture_filter;
 }
 
+/* True when a backend reads the light state of next: for relief, for a shade of its own or for a rim of either pass. */
+static bool reads_light(const R_Pass *last, const R_Pass *next) {
+    const bool rimmed = last->lighting.rim > 0.0f || next->lighting.rim > 0.0f;
+    const bool outlined = next->lit && rimmed;
+    return next->relief || next->own_shadow || outlined;
+}
+
 /* True when the lights of the frame reach both passes the same way. */
 static bool same_light_use(const R_Pass *last, const R_Pass *next) {
     if (last->lit != next->lit || last->shadow_caster != next->shadow_caster)
@@ -614,9 +621,7 @@ static bool same_light_use(const R_Pass *last, const R_Pass *next) {
         return false;
     if (last->own_shots != next->own_shots || last->relief != next->relief)
         return false;
-    const bool outlined = next->lit && (last->lighting.rim > 0.0f || next->lighting.rim > 0.0f);
-    const bool reads_light = next->relief || next->own_shadow || outlined;
-    return !reads_light || light_equal(&last->lighting, &next->lighting);
+    return !reads_light(last, next) || light_equal(&last->lighting, &next->lighting);
 }
 
 /* True when the meshes share one texture table and their sum still has 32 bit indices. */

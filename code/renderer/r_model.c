@@ -3024,9 +3024,11 @@ static void pass_own(const DrawArgs *args, R_Pass *pass) {
     /* A preview has the shade of its own light in its colours, and the clear parts of a pickup show their paint as if under
      * it. A mapped surface that the level lights takes the map in that light instead. */
     const bool mapped = args->material->normal_map != 0 && keyed;
-    pass->relief = mapped && (!pass->rig || pass->self_lit);
+    const bool takes_map = !pass->rig || pass->self_lit;
+    pass->relief = mapped && takes_map;
     MoTechVec3 eye = {0};
-    if (s->preview && keyed && s->lights.rim > 0.0f && matrix_eye(pass->projection.matrix, &eye)) {
+    const bool rimmed = s->preview && keyed && s->lights.rim > 0.0f;
+    if (rimmed && matrix_eye(pass->projection.matrix, &eye)) {
         memcpy(pass->eye, (const float[3]){eye.x, eye.y, eye.z}, sizeof pass->eye);
         pass->lighting.rim = s->lights.rim;
     }
@@ -3732,7 +3734,8 @@ static bool draw_lit(const R_Material *material, const R_ModelState *state) {
         return true;
     /* A preview shades itself by its own light, also in a frame that holds no other. The light behind it needs no shadows. */
     const bool shades = state->caster != 0 && frame_lights.casting;
-    return state->preview && state->lights.enabled && (shades || state->lights.rim > 0.0f);
+    const bool own = shades || state->lights.rim > 0.0f;
+    return state->preview && state->lights.enabled && own;
 }
 
 /**

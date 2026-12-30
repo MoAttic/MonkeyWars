@@ -1784,7 +1784,8 @@ int UI_SelectStep(double seconds) {
     s_ring_stands = UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && UI_SceneSettled(UI_LAYER_MENU);
     /* A window of another shape holds another part of the ring, or has other room for its tabs. */
     const int sides = window_sides();
-    if (s_ring_stands && (sides != s_sides || window_tab_room(sides) != s_tab_room)) {
+    const bool reshaped = sides != s_sides || window_tab_room(sides) != s_tab_room;
+    if (s_ring_stands && reshaped) {
         const int status = UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER);
         if (status != MOTECH_OK) {
             return status;

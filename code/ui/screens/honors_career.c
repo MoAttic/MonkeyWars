@@ -166,7 +166,8 @@ MwuiNode HonorsCareer_Rows(const HonorsCareerView *view, float left, float width
     static Glass glass;
     const HonorsCareer *career = &view->career;
     const bool narrow = width < NARROW_GLASS;
-    const float side = (narrow ? NARROW_SIDE_SHARE : SIDE_SHARE) * width, gap = (narrow ? NARROW_GAP_SHARE : GAP_SHARE) * width;
+    const float side = (narrow ? NARROW_SIDE_SHARE : SIDE_SHARE) * width;
+    const float gap = (narrow ? NARROW_GAP_SHARE : GAP_SHARE) * width;
     const float column = 0.5f * (width - 2.0f * side - gap);
     const float second = left + side + column + gap;
     const Group combat = {left + side, UPPER_Y, column}, enemies = {second, UPPER_Y, column};

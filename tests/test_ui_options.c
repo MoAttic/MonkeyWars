@@ -1236,7 +1236,7 @@ static void check_menus(bool threaded) {
     static const struct {
         const char *caption, *cvar;
     } quirks[] = {{"ORIGINAL FRAG TAG BUG:", "g_fragTagBug"}, {"FLYOVER RUN IN PLACE BUG:", "g_flyoverRun"},
-                  {"RAPID BOT WEAPON SWAP:", "g_botRapidSwap"}, {"CENSORED MODELS:", "g_censoredModels"}};
+                  {"CLASSIC BOT WEAPON SWAP:", "g_botRapidSwap"}, {"CENSORED MODELS:", "g_censoredModels"}};
     for (size_t i = 0; i < sizeof quirks / sizeof quirks[0]; ++i) {
         const OptRow *quirk = row_named(20005, quirks[i].caption, &id);
         Test_Check(quirk && !strcmp(quirk->cvar, quirks[i].cvar) && Options_RowFind(quirks[i].cvar) == quirk,

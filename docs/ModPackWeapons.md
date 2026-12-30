@@ -158,4 +158,4 @@ A bot picks the weapon between `range_min` and `range_max` of `bot`. `weight` is
 count 1 each, and 0 is never. `lead` is the share of the way of a moving target that it aims ahead of, from 0 to 1.
 
 A bot that swapped keeps the new weapon for five seconds while it is loaded and the target stands within `range_max`. The option
-RAPID BOT WEAPON SWAP (`g_botRapidSwap`) turns this off. A bot then draws again as often as on the console, in 21 of 100 choices.
+CLASSIC BOT WEAPON SWAP (`g_botRapidSwap`) turns this off. A bot then draws again as often as on the console, in 21 of 100 choices.

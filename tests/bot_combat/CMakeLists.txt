@@ -50,7 +50,7 @@ target_sources(test_bot_stall PRIVATE ${stall_units} "${PROJECT_SOURCE_DIR}/test
 set(crowd_units "${game}/AI/NAV/CROWD/CROWD.c" "${game}/AI/NAV/TARGET/TARGET.c")
 set_source_files_properties(${crowd_units} PROPERTIES COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 target_sources(test_bot_crowd PRIVATE ${stall_units} ${crowd_units} "${game}/AI/NAV/ROAM/ROAM.c"
-    "${game}/AI/NAV/MANEUVER/MANEUVER.c" "${PROJECT_SOURCE_DIR}/code/server/sv_bot_spread.c"
+    "${PROJECT_SOURCE_DIR}/code/server/sv_bot_spread.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c")
 target_link_libraries(test_bot_crowd PRIVATE rw_modes)
 add_test(NAME bot_crowd_match COMMAND test_bot_crowd match)

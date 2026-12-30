@@ -31,11 +31,29 @@ f32 Nav_CrowdRoomAt(const AiController *controller, s32 node);
 
 /**
  * Turns part of a bot's step away from the fighters beside it, and lets two that meet head on pass each other. It leaves alone a
- * bot that jumps, climbs, swims, rides or waits, its distance to the target it fights, and a step with no ground.
+ * bot that jumps, climbs, swims, rides, waits or steps away from a stall, and its distance to the target it fights. A fighter
+ * behind a wall does not count. A turned step that leads into a wall or off the ground goes along it instead, and
+ * where that has no room either the step stays as it was.
  *
  * @param controller The bot, after its behavior chose the step.
  */
 void Nav_KeepApart(AiController *controller);
+
+/**
+ * Gives the way over the ground that the stick of a player leads.
+ *
+ * @param player The player.
+ * @return The angle in radians.
+ */
+f32 Nav_StepAngle(const SharedPlayer *player);
+
+/**
+ * Holds the stick of a bot toward a point for one frame, wherever it looks.
+ *
+ * @param controller The bot.
+ * @param point The point.
+ */
+void Nav_StepToward(AiController *controller, const CVector3 *point);
 
 /**
  * Gives a bot that stepped aside the stick its behavior asked for, because a behavior that leaves the stick alone keeps the last one.

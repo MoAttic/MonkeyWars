@@ -28,6 +28,7 @@ enum { FIGHTERS = 16, WIDE = 8, DEEP = 6, NODES = WIDE * DEEP, LINKS = 2 * NODES
 
 static const f32 GAP = 400.0f;     /* from one node to the next */
 static const f32 PI = 3.1415927f;
+static const f32 FAR_SIDE = 307.2f; /* as far as a bot looks for a wall */
 
 extern void Nav_ChooseNewRoamingGoal(void *controller);
 extern void Nav_SteerAlongRoute(AiController *controller);
@@ -52,6 +53,9 @@ static AiController brains[FIGHTERS];
 static SharedPlayer players[FIGHTERS];
 static Shared_PlayerSettingsRecord records[FIGHTERS];
 static f32 clear_ground;
+static f32 clear_way[SECTORS]; /* how far a body can go to each side, for a bot that no match moves */
+static bool hidden;            /* a wall stands between any two fighters */
+static bool in_match;          /* the arena answers for walls instead */
 static u32 random_state;
 static int draws;
 static u64 step;
@@ -92,7 +96,6 @@ s32 Graphu64_NextRandom(void)
 }
 u64 Com_RngSharedStep(void) { return step; }
 void Nav_SelectFlaggedRoamingGoal(void *controller) { (void)controller; }
-void Wheel_MeasureWheelReach(SharedPlayer *body, s32 wheel) { body->aiController->reach[wheel] = 307.2f; }
 void Wheel_MeasureWheelClearance(SharedPlayer *body, s32 wheel) { body->aiController->clearance[wheel] = clear_ground; }
 const Level *Level_InPlay(void) { return 0; }
 const MoTechNavMesh *Level_Nav(const Level *level) { (void)level; return 0; }
@@ -100,6 +103,26 @@ bool LevelNav_Toward(const MoTechNavMesh *nav, const float from[3], const float 
 {
     (void)nav, (void)from, (void)to, (void)out;
     return false;
+}
+
+static bool is_walled(const CVector3 *from, const CVector3 *to);
+static bool is_inside(const CVector3 *at);
+s32 Nav_CanSeePlayer(SharedPlayer *viewer, const SharedPlayer *other)
+{
+    if (in_match) return !is_walled(&viewer->actor.position0, &other->actor.position0);
+    return !hidden;
+}
+void Wheel_MeasureWheelReach(SharedPlayer *body, s32 wheel)
+{
+    const CVector3 *from = &body->actor.position0, *side = &g_actorRadialDirections[wheel];
+    f32 *reach = &((AiController *)body->aiController)->reach[wheel];
+    *reach = clear_way[wheel];
+    for (f32 way = 0.0f; in_match && way < FAR_SIDE; way += 16.0f) {
+        const CVector3 to = {from->x + side->x * way, 0.0f, from->z + side->z * way};
+        if (is_inside(&to) && !is_walled(from, &to)) continue;
+        *reach = way;
+        return;
+    }
 }
 
 static CVector3 place_of(int node)
@@ -164,6 +187,8 @@ static void reset(int counted)
     g_gameSession.menu[0].m_ActiveList.head = players;
     g_gameSession.menu[0].m_ActiveList.count = counted;
     clear_ground = 300.0f;
+    for (int i = 0; i < SECTORS; ++i) clear_way[i] = FAR_SIDE;
+    hidden = in_match = false;
     random_state = 7;
     draws = 0;
     step = 0;
@@ -288,12 +313,125 @@ static void test_steps(void)
     }
 }
 
+static bool steps_aside(void)
+{
+    Nav_KeepApart(&brains[0]);
+    return brains[0].steppedAside != 0;
+}
+
+/** The bot walks along z beside a fighter at its right, so the push goes to -x and the step that comes of it between the two. */
+static void test_walls(void)
+{
+    enum { PUSH = 6, TURNED = 7 };
+    for (step = 0; step < 2; ++step) {
+        const u64 now = step;
+        beside(80.0f, 0.0f);
+        step = now;
+        clear_way[TURNED] = clear_way[PUSH] = 60.0f;
+        brains[0].reach[TURNED] = brains[0].clearance[TURNED] = FAR_SIDE;
+        Test_Check(!steps_aside() && players[0].strafe == 0.0f && players[0].liftInput == 1.0f,
+                   "no step into a wall, whatever an old look said, on every frame");
+        beside(80.0f, 0.0f);
+        step = now;
+        clear_way[TURNED] = 60.0f;
+        Test_Check(steps_aside() && players[0].strafe < -0.9f && fabsf(players[0].liftInput) < 0.1f,
+                   "it goes along the wall, away from the other");
+        beside(80.0f, 0.0f);
+        step = now;
+        clear_way[PUSH] = 60.0f;
+        Test_Check(steps_aside(), "the way the bot will go counts and not the way it is pushed");
+        beside(80.0f, 0.0f);
+        step = now;
+        hidden = true;
+        Test_Check(!steps_aside(), "nobody behind a wall pushes");
+    }
+    step = 0;
+    beside(80.0f, 0.0f);
+    brains[0].stalled = 1;
+    Test_Check(!steps_aside(), "a stalled bot is let go its way");
+    beside(80.0f, 0.0f);
+    brains[0].stallEscapeFrames = 5;
+    Test_Check(!steps_aside(), "and so is one that steps away from a stall");
+}
+
+/** Walks a routed bot to and fro along a wall, further than the narrow circle of the watch, and counts its escapes. */
+static int rub(int counted, int frames)
+{
+    reset(counted);
+    AiController *brain = &brains[0];
+    brain->mode = brain->goal = WIDE - 1;
+    brain->queue[0] = 1;
+    int escapes = 0;
+    for (int i = 0; i < frames; ++i) {
+        const int phase = i % 40;
+        players[0].actor.position0.x = 12.0f * (f32)(phase < 20 ? phase : 40 - phase);
+        const s32 before = brain->stallAttempts;
+        Nav_WatchRouteProgress(brain);
+        escapes += brain->stallAttempts > before;
+    }
+    return escapes;
+}
+
+static void test_rubs_a_wall(void)
+{
+    Test_Check(rub(FIGHTERS, 140) == 0, "a bot of a crowd may turn back for a while");
+    Test_Check(rub(FIGHTERS, 160) == 1 && brains[0].stalledTo == 1, "then it leaves the wall it rubs along and that link");
+    Test_Check(rub(ORIGINAL, 1000) == 0 && brains[0].lingerFrames == 0, "in a match of four nothing watches for that");
+
+    reset(FIGHTERS);
+    brains[0].mode = WIDE - 1;
+    brains[0].holdMovement = 1;
+    for (int i = 0; i < 600; ++i) Nav_WatchRouteProgress(&brains[0]);
+    Test_Check(brains[0].stallAttempts == 0, "a bot may wait for a lift");
+}
+
+/** Lets a bot fight for a second and a half with the stick held ahead, and moves its body as told. */
+static void press(int counted, f32 stick, f32 moves)
+{
+    enum { PRESSED = 45, AHEAD = 0 };
+    beside(0.0f, 700.0f);
+    g_gameSession.menu[0].m_ActiveList.count = counted;
+    brains[0].target = &players[1];
+    brains[0].visible = 1;
+    brains[0].state = BEHAVIOR_RANGED_COMBAT;
+    clear_way[AHEAD] = 0.0f;
+    for (int i = 0; i < PRESSED; ++i) {
+        Nav_EndStepAside(&brains[0]);
+        players[0].liftInput = stick;
+        players[0].strafe = 0.0f;
+        players[0].actor.position0.z += moves;
+        Nav_WatchFight(&brains[0]);
+        Nav_KeepApart(&brains[0]);
+    }
+}
+
+static void test_fights_at_a_wall(void)
+{
+    press(FIGHTERS, 1.0f, 0.0f);
+    Test_Check(brains[0].stallEscapeFrames > 0 && players[0].strafe > 0.9f && fabsf(players[0].liftInput) < 0.1f,
+               "a bot that fights against a wall steps to its side");
+    Nav_EndStepAside(&brains[0]);
+    Test_Check(players[0].liftInput == 1.0f && players[0].strafe == 0.0f, "its fight keeps its own stick");
+    players[0].actor.position0.x += 120.0f;
+    Nav_WatchFight(&brains[0]);
+    Test_Check(brains[0].stallEscapeFrames == 0 && brains[0].stalled == 0, "it fights on once it is clear");
+
+    press(FIGHTERS, 1.0f, 10.0f);
+    Test_Check(brains[0].stallAttempts == 0, "one that gets on is left alone");
+    press(FIGHTERS, 0.0f, 0.0f);
+    Test_Check(brains[0].stallAttempts == 0, "and so is one that stands and shoots");
+    press(ORIGINAL, 1.0f, 0.0f);
+    Test_Check(brains[0].stallAttempts == 0 && brains[0].pressFrames == 0 && players[0].liftInput == 1.0f,
+               "a fight of four is as it was");
+}
+
 /** What one match came to. */
-typedef struct Outcome { Sv_BotSpreadMeans means; u64 blocks, deaths; f64 touch; } Outcome;
+typedef struct Outcome { Sv_BotSpreadMeans means; u64 blocks, deaths; f64 touch; int pressed; } Outcome;
 
 static const f32 SEES = 1536.0f, SHOOTS = 1000.0f, STRIDE = 16.0f, BODY = 80.0f, DOOR = 120.0f;
 /* A hit is what gives a fighter about the fifteen seconds of life that sixteen bots have on a small arena of the game. */
-enum { FRAMES = 1800, HIT = 40, DOWN = 60, SEEDS = 3 };
+enum { FRAMES = 1800, HIT = 40, DOWN = 60, SEEDS = 12,
+    AT_WALL = 90 }; /* three seconds: two until the watch of a route finds a stall and one to step away */
 
 static void find_node(AiController *brain, const CVector3 *at)
 {
@@ -313,6 +451,12 @@ static bool is_walled(const CVector3 *from, const CVector3 *to)
     for (int row = 0; row < DEEP; ++row)
         if (is_door(row) && fabsf(z - GAP * (f32)row) < DOOR) return false;
     return true;
+}
+
+/** Tells whether a place is in the arena. */
+static bool is_inside(const CVector3 *at)
+{
+    return at->x >= 0.0f && at->z >= 0.0f && at->x <= GAP * (f32)(WIDE - 1) && at->z <= GAP * (f32)(DEEP - 1);
 }
 
 /** Rolls the squared distance a bot keeps in its next fight: one in three is a close one. */
@@ -363,7 +507,9 @@ static void think(AiController *brain, SharedPlayer *player)
         player->liftInput = away * away > (f32)brain->distance2E0 ? 1.0f : -1.0f;
         player->strafe = (step / 15u + (u64)player->playerIndex) % 2u ? 0.6f : -0.6f;
         brain->queue[0] = -1;
+        brain->visible = 1;
     } else {
+        brain->visible = 0;
         if (target) brain->mode = target->aiController->current;
         else if (brain->current == brain->goal) Nav_ChooseNewRoamingGoal(brain);
         else brain->mode = brain->goal;
@@ -373,11 +519,12 @@ static void think(AiController *brain, SharedPlayer *player)
         Nav_UpdatePlayerSteering(brain);
     }
     if (brain->attackedTimer > 0) --brain->attackedTimer;
+    Nav_WatchFight(brain);
     Nav_KeepApart(brain);
 }
 
-/** Moves a body by its stick. Another body it would run into stops it. */
-static void move(SharedPlayer *player)
+/** Moves a body by its stick. Another body it would run into stops it. Tells whether the wall did. */
+static bool move(SharedPlayer *player)
 {
     const f32 ahead = player->actor.yaw - PI;
     f32 x = sinf(ahead) * player->liftInput + cosf(ahead) * player->strafe;
@@ -386,14 +533,15 @@ static void move(SharedPlayer *player)
     CVector3 next = player->actor.position0;
     next.x = fminf(fmaxf(next.x + x / length * STRIDE, 0.0f), GAP * (f32)(WIDE - 1));
     next.z = fminf(fmaxf(next.z + z / length * STRIDE, 0.0f), GAP * (f32)(DEEP - 1));
-    if (is_walled(&player->actor.position0, &next)) return;
+    if (is_walled(&player->actor.position0, &next)) return true;
     for (int i = 0; i < FIGHTERS; ++i) {
         CVector3 *other = &players[i].actor.position0;
         if (&players[i] == player || players[i].health <= 0) continue;
         const f32 after = Graphu64_GetPointDistance(&next, other);
-        if (after < BODY && after < Graphu64_GetPointDistance(&player->actor.position0, other)) return;
+        if (after < BODY && after < Graphu64_GetPointDistance(&player->actor.position0, other)) return false;
     }
     player->actor.position0 = next;
+    return false;
 }
 
 static void respawn(AiController *brain, SharedPlayer *player)
@@ -415,7 +563,9 @@ static Outcome play(int counted, u32 seed)
 {
     static Sv_BotSpread spread;
     spread = (Sv_BotSpread){0};
+    int against[FIGHTERS] = {0}, longest = 0;
     reset(counted);
+    in_match = true;
     random_state = seed;
     for (int frame = 0; frame < FRAMES; ++frame) {
         Sv_BotPlace places[COM_SEAT_MAX] = {0};
@@ -426,7 +576,8 @@ static Outcome play(int counted, u32 seed)
                 continue;
             }
             think(&brains[i], &players[i]);
-            move(&players[i]);
+            against[i] = move(&players[i]) ? against[i] + 1 : 0;
+            if (against[i] > longest) longest = against[i];
         }
         for (int i = 0; i < FIGHTERS; ++i) {
             const CVector3 *at = &players[i].actor.position0;
@@ -434,7 +585,7 @@ static Outcome play(int counted, u32 seed)
         }
         Sv_BotSpreadStep(&spread, places);
     }
-    return (Outcome){Sv_BotSpreadRead(&spread), spread.blocks, spread.deaths, (f64)spread.contact};
+    return (Outcome){Sv_BotSpreadRead(&spread), spread.blocks, spread.deaths, (f64)spread.contact, longest};
 }
 
 static void add(Outcome *sum, Outcome one)
@@ -446,13 +597,14 @@ static void add(Outcome *sum, Outcome one)
     sum->blocks += one.blocks;
     sum->deaths += one.deaths;
     sum->touch += one.touch;
+    if (one.pressed > sum->pressed) sum->pressed = one.pressed;
 }
 
 static void print(const char *name, const Outcome *sum)
 {
-    printf("bot_crowd: %s: nearest %.2f m, largest cluster %.2f, in a pack %.1f%%, zones %.2f, blocks %llu, touch %.0f, deaths %llu\n",
+    printf("bot_crowd: %s: nearest %.2f m, largest cluster %.2f, in a pack %.1f%%, zones %.2f, blocks %llu, touch %.0f, deaths %llu, against the wall %d\n",
            name, sum->means.nearest, sum->means.largest, 100.0 * sum->means.packed, sum->means.zones,
-           (unsigned long long)sum->blocks, sum->touch, (unsigned long long)sum->deaths);
+           (unsigned long long)sum->blocks, sum->touch, (unsigned long long)sum->deaths, sum->pressed);
 }
 
 static void test_match(void)
@@ -470,6 +622,7 @@ static void test_match(void)
     Test_Check(after.means.largest < before.means.largest, "the largest cluster is smaller");
     Test_Check(after.means.zones > before.means.zones, "they fill more zones");
     Test_Check(after.touch < before.touch, "their bodies touch less");
+    Test_Check(after.pressed <= AT_WALL, "nobody walks against the wall for longer than three seconds");
     Test_Check(4 * after.deaths >= 3 * before.deaths, "and they fight about as much");
 }
 
@@ -482,6 +635,9 @@ int main(int argc, char **argv)
         test_costs();
         test_room();
         test_steps();
+        test_walls();
+        test_rubs_a_wall();
+        test_fights_at_a_wall();
     }
     puts("bot_crowd: ok");
     return 0;

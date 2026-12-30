@@ -20,6 +20,16 @@ void Nav_KeepApart(AiController *controller) {
     (void)controller;
 }
 
+f32 Nav_StepAngle(const SharedPlayer *player) {
+    (void)player;
+    return 0.0f;
+}
+
+void Nav_StepToward(AiController *controller, const CVector3 *point) {
+    (void)controller;
+    (void)point;
+}
+
 void Nav_EndStepAside(AiController *controller) {
     (void)controller;
 }

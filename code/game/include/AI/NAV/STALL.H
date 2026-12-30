@@ -35,6 +35,31 @@ void Nav_RejoinGraph(AiController *controller);
 void Nav_WatchRouteProgress(AiController *controller);
 
 /**
+ * Tells whether a bot fights a target it sees. It follows no route then.
+ *
+ * @param controller The bot, read.
+ * @return True in a fight.
+ */
+bool Nav_FightsInSight(const AiController *controller);
+
+/**
+ * Tells whether a bot can walk to one of its eight sides now: no wall is near and the ground goes on. It measures both anew.
+ *
+ * @param controller The bot, its measures of that side written.
+ * @param sector The side.
+ * @return True with room to walk.
+ */
+bool Nav_IsSideClear(AiController *controller, s32 sector);
+
+/**
+ * Watches a bot of a crowd that fights, where no route watches it. One that holds the stick and does not move steps to a clear
+ * side for a moment. In a match of up to four fighters it does nothing.
+ *
+ * @param controller The bot, after its behavior chose the step.
+ */
+void Nav_WatchFight(AiController *controller);
+
+/**
  * Raises the search cost of the link a bot stalled on, so its next route goes round it where another way leads there.
  *
  * @param controller The bot, read.

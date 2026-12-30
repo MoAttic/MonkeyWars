@@ -4,7 +4,8 @@
  * The target stays the nearest one: a bot that fights a farther one lets the nearest come close. This reads the match. All it
  * keeps is the step a bot was turned from. */
 #include "AI/NAV/CROWD.H"
-#include "AI/NAV/MANEUVER.H"
+#include "AI/NAV/SIGHT.H"
+#include "AI/NAV/STALL.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
@@ -15,6 +16,8 @@
 
 extern CNavData g_navigationGraph;
 extern NavigationSearchNode *Portal_FindSearchNode(void *graph, s32 key);
+extern CVector3 g_actorRadialDirections[8];
+extern s32 Wheel_GetDirectionSector(f32 angle);
 
 enum {
     ORIGINAL_FIGHTERS = 4,
@@ -22,6 +25,7 @@ enum {
     CLIMB_OR_SWIM = 0x3000,
     STATE_CLIMB = 15,
     STATE_DEAD = 18,
+    SECTORS = 8,
     NO_NODE = -1
 };
 
@@ -117,8 +121,11 @@ static bool walks(const SharedPlayer *player) {
     return player->actionState != STATE_CLIMB && lives(player);
 }
 
-/* Whether the link a bot follows needs an exact step: it takes a run for a jump, climbs, or waits for a lift. */
+/* Whether a bot needs an exact step: it leaves the place it stalled at, takes a run for a jump, climbs, or waits for a lift. */
 static bool needsItsWay(const AiController *controller) {
+    if (controller->stalled != 0 || controller->stallEscapeFrames > 0) {
+        return true;
+    }
     if (controller->queue[0] == NO_NODE) {
         return false;
     }
@@ -128,13 +135,17 @@ static bool needsItsWay(const AiController *controller) {
     return controller->jumpLinkActive != 0 || controller->kindFourLinkActive != 0;
 }
 
-/* Adds what one near fighter pushes: more the nearer it is, and to the right of one in the way, so both go round each other. */
-static void addPush(Way *push, const SharedPlayer *player, const SharedPlayer *other, Way step) {
+/* Adds what one near fighter pushes: more the nearer it is, and to the right of one in the way, so both go round each other. One
+ * behind a wall is not near. */
+static void addPush(Way *push, SharedPlayer *player, const SharedPlayer *other, Way step) {
     const CVector3 *from = &other->actor.position0;
     const CVector3 *at = &player->actor.position0;
     Way away = {at->x - from->x, at->z - from->z};
     const f32 distance = hypotf(away.x, away.z);
     if (distance >= KEEP_APART || fabsf(at->y - from->y) >= OTHER_FLOOR) {
+        return;
+    }
+    if (!Nav_CanSeePlayer(player, other)) {
         return;
     }
     if (distance < 1.0f) {
@@ -158,6 +169,40 @@ static f32 withinStick(f32 value, f32 asked) {
     return fminf(fmaxf(value, -most), most);
 }
 
+/* The way a player looks. */
+static Way facingOf(const SharedPlayer *player) {
+    const f32 ahead = player->actor.yaw - HALF_TURN;
+    return (Way){sinf(ahead), cosf(ahead)};
+}
+
+/* The way that a stick leads a player who looks one way. */
+static Way stepOf(Way facing, f32 lift, f32 strafe) {
+    return (Way){facing.x * lift + facing.z * strafe, facing.z * lift - facing.x * strafe};
+}
+
+/* Holds another stick for one frame and keeps the one the behavior asked for. */
+static void turnStick(AiController *controller, f32 lift, f32 strafe) {
+    SharedPlayer *player = controller->player;
+    controller->askedLift = player->liftInput;
+    controller->askedStrafe = player->strafe;
+    controller->steppedAside = 1;
+    player->liftInput = lift;
+    player->strafe = strafe;
+}
+
+f32 Nav_StepAngle(const SharedPlayer *player) {
+    const Way step = stepOf(facingOf(player), player->liftInput, player->strafe);
+    return atan2f(step.x, step.z);
+}
+
+void Nav_StepToward(AiController *controller, const CVector3 *point) {
+    const SharedPlayer *player = controller->player;
+    const Way facing = facingOf(player);
+    const Way way = {point->x - player->actor.position0.x, point->z - player->actor.position0.z};
+    const f32 length = fmaxf(1.0f, hypotf(way.x, way.z));
+    turnStick(controller, (way.x * facing.x + way.z * facing.z) / length, (way.x * facing.z - way.z * facing.x) / length);
+}
+
 void Nav_EndStepAside(AiController *controller) {
     SharedPlayer *player = controller->player;
     if (controller->steppedAside == 0) {
@@ -168,17 +213,34 @@ void Nav_EndStepAside(AiController *controller) {
     controller->steppedAside = 0;
 }
 
+static f32 dotOf(Way a, Way b) {
+    return a.x * b.x + a.z * b.z;
+}
+
+/* Finds the free side beside a blocked one that the push leads to most, so a bot goes on along a wall. Without one the way is zero. */
+static Way wayAlongWall(AiController *controller, s32 blocked, Way push) {
+    static const s32 turns[] = {1, SECTORS - 1};
+    Way best = {0.0f, 0.0f};
+    for (size_t i = 0; i < sizeof turns / sizeof *turns; ++i) {
+        const s32 sector = (blocked + turns[i]) % SECTORS;
+        const Way side = {g_actorRadialDirections[sector].x, g_actorRadialDirections[sector].z};
+        if (dotOf(side, push) > dotOf(best, push) && Nav_IsSideClear(controller, sector)) {
+            best = side;
+        }
+    }
+    return best;
+}
+
 void Nav_KeepApart(AiController *controller) {
     SharedPlayer *player = controller->player;
     if (!Nav_IsCrowd() || !walks(player) || needsItsWay(controller)) {
         return;
     }
-    const f32 ahead = player->actor.yaw - HALF_TURN;
-    const Way facing = {sinf(ahead), cosf(ahead)};
+    const Way facing = facingOf(player);
     const Way right = {facing.z, -facing.x};
     const f32 lift = player->liftInput;
     const f32 strafe = player->strafe;
-    const Way step = {facing.x * lift + right.x * strafe, facing.z * lift + right.z * strafe};
+    const Way step = stepOf(facing, lift, strafe);
     Way push = {0.0f, 0.0f};
     for (const SharedPlayer *other = g_transientPlayerList; other != nullptr; other = other->next) {
         if (other == player || &other->actor == controller->target || !lives(other)) {
@@ -187,13 +249,25 @@ void Nav_KeepApart(AiController *controller) {
         addPush(&push, player, other, step);
     }
     const f32 strength = hypotf(push.x, push.z);
-    if (strength < LEAST_PUSH || !Nav_HasRoomToward(controller, atan2f(push.x, push.z))) {
+    if (strength < LEAST_PUSH) {
         return;
     }
     const f32 share = 1.0f / fmaxf(1.0f, strength);
-    controller->askedLift = lift;
-    controller->askedStrafe = strafe;
-    controller->steppedAside = 1;
-    player->liftInput = withinStick(lift + share * (push.x * facing.x + push.z * facing.z), lift);
-    player->strafe = withinStick(strafe + share * (push.x * right.x + push.z * right.z), strafe);
+    const f32 turnedLift = withinStick(lift + share * (push.x * facing.x + push.z * facing.z), lift);
+    const f32 turnedStrafe = withinStick(strafe + share * (push.x * right.x + push.z * right.z), strafe);
+    const Way turned = stepOf(facing, turnedLift, turnedStrafe);
+    const f32 length = hypotf(turned.x, turned.z);
+    if (length < LEAST_PUSH) {
+        return;
+    }
+    const s32 sector = Wheel_GetDirectionSector(atan2f(turned.x, turned.z));
+    if (Nav_IsSideClear(controller, sector)) {
+        turnStick(controller, turnedLift, turnedStrafe);
+        return;
+    }
+    const Way along = wayAlongWall(controller, sector, push);
+    if (dotOf(along, push) > 0.0f) {
+        const f32 pace = fminf(1.0f, length);
+        turnStick(controller, pace * dotOf(along, facing), pace * dotOf(along, right));
+    }
 }

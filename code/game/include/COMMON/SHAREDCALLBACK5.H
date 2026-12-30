@@ -171,6 +171,11 @@ typedef struct AiController {
     s32 stalledFrom; /* the link the bot stalled on, from node to node */
     s32 stalledTo;
     s32 stalled; /* set from the stall until the bot moves, and it holds no jump until then */
+    /* The watch that a crowd adds to it. */
+    CVector3 lingerAnchor; /* the middle of the wide circle that a routed bot is in */
+    CVector3 pressPlace; /* where the bot stood one think frame ago */
+    s32 lingerFrames; /* routed frames spent in that circle */
+    s32 pressFrames; /* frames of a fight in which the stick was held and the body stood */
     /* The step aside of AI/NAV/CROWD.H. */
     f32 askedLift; /* the stick its behavior asked for, before the step aside */
     f32 askedStrafe;

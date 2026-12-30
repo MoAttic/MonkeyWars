@@ -212,6 +212,7 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
         ((SharedPlayer *)player)->lapTimer++;
         Scaled_HandlePlayerTimeout(brain);
     }
+    Nav_WatchFight(brain);
     Nav_KeepApart(brain);
     Player_CommandPass(brain->player);
 }

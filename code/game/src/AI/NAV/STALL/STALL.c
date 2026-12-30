@@ -1,7 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The progress watch of a routed bot. Every behavior that follows a route steers through Nav_SteerAlongRoute, so one watch
- * there covers a jump link that fails, a corner the bot walks against and a jump timer that fires on the spot. */
+ * there covers a jump link that fails, a corner the bot walks against and a jump timer that fires on the spot.
+ * In a crowd other fighters push a bot about at a wall, so there it also may not stay in a wider circle for long, and a bot that
+ * fights is watched too. */
 #include "AI/NAV/STALL.H"
+#include "AI/NAV/BEHAVIOR_STATE.H"
+#include "AI/NAV/CROWD.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/VECTOR4F.H"
 #include "TYPES.H"
@@ -22,6 +26,9 @@ extern void Wheel_MeasureWheelClearance(SharedPlayer *player, s32 wheel);
 enum {
     STALL_FRAMES = 60, /* two seconds of think frames in one place */
     WAIT_FRAMES = 900, /* thirty seconds: longer than any platform takes to go and come back */
+    LINGER_FRAMES = 150, /* five seconds in the wider circle */
+    PRESS_FRAMES = 30,   /* one second against a wall in a fight */
+    PRESS_EASES = 2,     /* a frame that moves the body makes up for two that did not */
     ESCAPE_FRAMES = 30,
     AVOID_FRAMES = 300,
     NEW_GOAL_ATTEMPT = 2, /* the first stall looks for another way, the next one for another goal */
@@ -40,6 +47,9 @@ enum {
 };
 
 static const f32 PROGRESS_RADIUS = 100.0f;
+static const f32 LINGER_RADIUS = 300.0f; /* six metres */
+static const f32 PRESS_STEP = 3.0f;      /* less than this in a frame is no step */
+static const f32 PRESS_STICK = 0.3f;     /* less than this is no wish to move */
 static const f32 OTHER_FLOOR = 125.0f; /* over a jump and a step. A point this far over or under a bot is not where it stands */
 static const f32 ESCAPE_CLEARANCE = 100.0f;
 static const f32 ESCAPE_DISTANCE = 200.0f;
@@ -56,6 +66,10 @@ void Nav_ResetStall(AiController *controller) {
     controller->stalledFrom = -1;
     controller->stalledTo = -1;
     controller->stalled = 0;
+    controller->lingerAnchor = (CVector3){0.0f, 0.0f, 0.0f};
+    controller->pressPlace = (CVector3){0.0f, 0.0f, 0.0f};
+    controller->lingerFrames = 0;
+    controller->pressFrames = 0;
 }
 
 static f32 stallHeightTo(const SharedPlayer *player, s32 node) {
@@ -175,20 +189,30 @@ static s32 stallHasMoved(const AiController *controller, const SharedPlayer *pla
     return squared > PROGRESS_RADIUS * PROGRESS_RADIUS;
 }
 
+bool Nav_IsSideClear(AiController *controller, s32 sector) {
+    SharedPlayer *player = controller->player;
+
+    Wheel_MeasureWheelReach(player, sector);
+    Wheel_MeasureWheelClearance(player, sector);
+    return controller->reach[sector] >= ESCAPE_CLEARANCE && controller->clearance[sector] >= ESCAPE_CLEARANCE;
+}
+
+/* The angle over the ground from a player to a point. */
+static f32 stallAngleTo(const SharedPlayer *player, const CVector3 *point) {
+    return atan2f(point->x - player->actor.position0.x, point->z - player->actor.position0.z);
+}
+
 /* Picks the point to step to: the first of the sides and the back of the blocked way that has room and ground, starting
  * one side further on each attempt. With none of them clear it is the node the bot came from. */
-static void stallPickEscape(AiController *controller, SharedPlayer *player) {
+static void stallPickEscape(AiController *controller, const SharedPlayer *player, f32 blockedAngle) {
     static const s32 turns[ESCAPE_TURNS] = {2, 6, 3, 5, 4};
     const CVector3 *position = &player->actor.position0;
-    const s32 blocked =
-        Wheel_GetDirectionSector(atan2f(controller->destination.x - position->x, controller->destination.z - position->z));
+    const s32 blocked = Wheel_GetDirectionSector(blockedAngle);
     s32 i;
 
     for (i = 0; i < ESCAPE_TURNS; i++) {
         const s32 sector = (blocked + turns[(controller->stallAttempts - 1 + i) % ESCAPE_TURNS]) % SECTORS;
-        Wheel_MeasureWheelReach(player, sector);
-        Wheel_MeasureWheelClearance(player, sector);
-        if (controller->reach[sector] >= ESCAPE_CLEARANCE && controller->clearance[sector] >= ESCAPE_CLEARANCE) {
+        if (Nav_IsSideClear(controller, sector)) {
             controller->stallEscapePoint = *position;
             controller->stallEscapePoint.x += g_actorRadialDirections[sector].x * ESCAPE_DISTANCE;
             controller->stallEscapePoint.z += g_actorRadialDirections[sector].z * ESCAPE_DISTANCE;
@@ -214,7 +238,7 @@ static void stallBeginEscape(AiController *controller, SharedPlayer *player) {
         controller->stalledFrom =
             controller->current == controller->queue[0] ? controller->previous : controller->current;
     }
-    stallPickEscape(controller, player);
+    stallPickEscape(controller, player, stallAngleTo(player, &controller->destination));
     Scaled_ClearNodeQueue(controller);
     controller->routeGoal = -1;
     controller->linkTraversalPhase = 0;
@@ -251,8 +275,113 @@ static s32 stallMayStand(AiController *controller, const SharedPlayer *player) {
     return player->jumpCooldown > 0.0f || player->actionState == STATE_DEAD;
 }
 
+/* Whether the route holds a bot in one place, or lets it move so little over the ground that the wide circle says nothing. */
+static bool stallIsHeld(const AiController *controller, const SharedPlayer *player) {
+    if (controller->routeComplete != 0 || controller->holdMovement != 0 || controller->linkTraversalPhase != 0) {
+        return true;
+    }
+    if (((u32)player->actor.motionState & (u32)CLIMB_OR_SWIM) != 0U || player->actionState == STATE_CLIMB) {
+        return true;
+    }
+    return player->jumpCooldown > 0.0f || player->actionState == STATE_DEAD;
+}
+
+static void stallLeaveCircle(AiController *controller, const SharedPlayer *player) {
+    controller->lingerAnchor = player->actor.position0;
+    controller->lingerFrames = 0;
+}
+
+/* Counts the frames a bot of a crowd walks its route in the wide circle. One that rubs along a wall or is pushed to and fro at it
+ * leaves the narrow circle again and again, and never this one. */
+static bool stallLingers(AiController *controller, const SharedPlayer *player) {
+    if (!Nav_IsCrowd()) {
+        return false;
+    }
+    const f32 x = player->actor.position0.x - controller->lingerAnchor.x;
+    const f32 z = player->actor.position0.z - controller->lingerAnchor.z;
+    if (x * x + z * z > LINGER_RADIUS * LINGER_RADIUS || stallIsHeld(controller, player)) {
+        stallLeaveCircle(controller, player);
+        return false;
+    }
+    if (++controller->lingerFrames < LINGER_FRAMES) {
+        return false;
+    }
+    stallLeaveCircle(controller, player);
+    return true;
+}
+
+bool Nav_FightsInSight(const AiController *controller) {
+    static const u32 states = 1U << (u32)BEHAVIOR_PURSUIT_STRAFE | 1U << (u32)BEHAVIOR_RANGED_COMBAT |
+                              1U << (u32)BEHAVIOR_CLOSE_COMBAT | 1U << (u32)BEHAVIOR_VISIBLE_PURSUIT;
+
+    if (controller->target == 0 || controller->visible == 0 || controller->state < 0) {
+        return false;
+    }
+    return (states >> (u32)controller->state & 1U) != 0U;
+}
+
+/* Counts the frames in which a fighting bot held the stick and its body stood. Returns true once they are too many. */
+static bool stallPresses(AiController *controller, const SharedPlayer *player, const CVector3 *before) {
+    const CVector3 *now = &player->actor.position0;
+    const bool stood = hypotf(now->x - before->x, now->z - before->z) < PRESS_STEP;
+
+    if (stood && hypotf(player->liftInput, player->strafe) >= PRESS_STICK) {
+        return ++controller->pressFrames >= PRESS_FRAMES;
+    }
+    controller->pressFrames -= PRESS_EASES;
+    if (controller->pressFrames <= 0) {
+        controller->pressFrames = 0;
+        if (controller->stallAvoidFrames <= 0) {
+            controller->stallAttempts = 0;
+        }
+    }
+    return false;
+}
+
+/* Sends a fighting bot to a clear side of the way it pressed. It keeps its target and looks at it. */
+static void stallLeaveWall(AiController *controller, SharedPlayer *player) {
+    controller->pressFrames = 0;
+    controller->stalled = 1;
+    controller->stallAttempts++;
+    controller->stallEscapeFrames = ESCAPE_FRAMES;
+    controller->stallAnchor = player->actor.position0;
+    stallPickEscape(controller, player, Nav_StepAngle(player));
+}
+
+void Nav_WatchFight(AiController *controller) {
+    SharedPlayer *player = controller->player;
+    const CVector3 before = controller->pressPlace;
+
+    if (!Nav_IsCrowd()) {
+        return;
+    }
+    controller->pressPlace = player->actor.position0;
+    if (!Nav_FightsInSight(controller)) {
+        controller->pressFrames = 0;
+        return;
+    }
+    stallLeaveCircle(controller, player);
+    if (stallIsBetween(controller, player)) {
+        return;
+    }
+    if (controller->stallEscapeFrames > 0) {
+        --controller->stallEscapeFrames;
+        if (controller->stallEscapeFrames == 0 || stallHasMoved(controller, player)) {
+            controller->stallEscapeFrames = 0;
+            controller->stalled = 0;
+            return;
+        }
+    } else if (stallPresses(controller, player, &before)) {
+        stallLeaveWall(controller, player);
+    } else {
+        return;
+    }
+    Nav_StepToward(controller, &controller->stallEscapePoint);
+}
+
 void Nav_WatchRouteProgress(AiController *controller) {
     SharedPlayer *player = controller->player;
+    const bool lingers = stallLingers(controller, player);
 
     if (controller->stallAvoidFrames > 0) {
         --controller->stallAvoidFrames;
@@ -266,9 +395,13 @@ void Nav_WatchRouteProgress(AiController *controller) {
         controller->stallWaitFrames = 0;
         controller->stallEscapeFrames = 0;
         controller->stalled = 0;
-        return;
+        if (!lingers) {
+            return;
+        }
     }
-    if (!stallMayStand(controller, player)) {
+    if (lingers) {
+        stallBeginEscape(controller, player);
+    } else if (!stallMayStand(controller, player)) {
         s32 begin;
         if (controller->stallEscapeFrames > 0) {
             begin = --controller->stallEscapeFrames == 0;

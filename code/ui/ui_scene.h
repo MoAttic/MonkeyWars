@@ -266,7 +266,8 @@ bool UI_SceneInputAt(MwuiInput input, float window_x, float window_y, MwuiAction
  * @behavior Maps the point of the event from the window into the target of the last emit (letterboxed at the target's own
  *           aspect), solves the scene there and steps the stream of the layer. A row takes the pointer on it and near it.
  *           Hover focuses, a click activates, a press or drag on a slider track sets its level, a press on the left arrow of a
- *           choice or tab turns it back and a press anywhere else on it turns it on, a wheel turns the row under the pointer and a secondary press goes back. A move or release in the bars
+ *           choice or tab turns it back and a press anywhere else on it turns it on, a wheel turns the row under the pointer. A
+ *           secondary press on a choice or tab turns it back, and goes back from anywhere else. A move or release in the bars
  *           holds to the picture's edge, a press or wheel in the bars hits nothing. The answer is written to *out.
  * @param event the pointer event, its point in window units and its serial above every serial consumed before
  * @param window_w the window width in window units, above zero
@@ -310,8 +311,8 @@ bool UI_SceneTrack(int id, float *x0, float *x1);
 /**
  * One node of a solved scene that carries an id.
  * @behavior Names the id, the kind, whether focus can reach it, its rectangle as fractions of the window and whether it is a
- * button that takes wheels, and how it takes a press. back_x0 to back_x1 is the stretch in which a press turns a choice or tab back, both 0 for a row
- * that shows no left arrow.
+ * button that takes wheels, and how it takes a press. back is the box in which a press turns a choice or tab back, as
+ * fractions of the window and all 0 for a row that shows no left arrow.
  * @invariant Only nodes with an id above zero are listed.
  */
 typedef struct UI_SceneRow {
@@ -321,7 +322,7 @@ typedef struct UI_SceneRow {
     bool focusable;
     bool wheels;
     MwuiPress press;
-    float back_x0, back_x1;
+    MwuiRect back;
 } UI_SceneRow;
 
 /**

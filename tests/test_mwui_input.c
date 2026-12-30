@@ -392,15 +392,15 @@ static void left_arrow_and_the_rest(void)
     mwui_nav_init(&nav, b, n);
     for (int id = 71; id <= 73; id++) {
         const MwuiRect row = box_of(b, n, id)->rect;
-        float x0 = 0, x1 = 0;
-        const bool arrow = mwui_back_zone(b, n, mwui_theme_shared(), 1.0f, id, &x0, &x1);
-        Test_Check(arrow == (id != 73), "a row that shows a left arrow has a stretch that turns it back");
+        MwuiRect zone = {0};
+        const bool arrow = mwui_back_zone(b, n, mwui_theme_shared(), 1.0f, id, &zone);
+        Test_Check(arrow == (id != 73), "a row that shows a left arrow has a box that turns it back");
         int back = 0, on = 0;
         for (int step = 0; step < (int)(row.x1 - row.x0); step++) {
             const float x = row.x0 + (float)step;
             const MwuiAction a = point(&nav, b, n, MOTECH_POINTER_PRESS, x, (row.y0 + row.y1) * 0.5f);
             Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == id && nav.focus == id, "every press on the row turns it");
-            Test_Check(a.delta == (arrow && x >= x0 && x < x1 ? -1 : 1), "back at the left arrow alone");
+            Test_Check(a.delta == (arrow && x >= zone.x0 && x < zone.x1 ? -1 : 1), "back at the left arrow alone");
             back += a.delta < 0;
             on += a.delta > 0;
         }
@@ -409,17 +409,72 @@ static void left_arrow_and_the_rest(void)
         Test_Check(below.kind == MWUI_ACT_ADJUST && below.id == id && below.delta == 1, "a press just under the row turns it too");
     }
     const MwuiRect picture = b[3].rect;
-    float x0 = 0, x1 = 0;
-    Test_Check(mwui_back_zone(b, n, mwui_theme_shared(), 1.0f, 72, &x0, &x1) && fabsf(picture.x0 - x0 - MWUI_ARROW_REACH) < 0.01f &&
-                   fabsf(x1 - picture.x1 - MWUI_ARROW_REACH) < 0.01f,
-               "the stretch lies on both sides of the drawn arrow");
+    MwuiRect zone = {0};
+    Test_Check(mwui_back_zone(b, n, mwui_theme_shared(), 1.0f, 72, &zone) && fabsf(picture.x0 - zone.x0 - MWUI_ARROW_REACH) < 0.01f &&
+                   fabsf(zone.x1 - picture.x1 - MWUI_ARROW_REACH) < 0.01f && fabsf(picture.y0 - zone.y0 - MWUI_ARROW_REACH) < 0.01f &&
+                   fabsf(zone.y1 - picture.y1 - MWUI_ARROW_REACH) < 0.01f,
+               "the box lies on every side of the drawn arrow");
     const MwuiRect tab = box_of(b, n, 71)->rect;
     const MwuiRect left = mwui_tab_arrow(mwui_theme_shared(), 1.0f, tab, 10.0f, false);
     const MwuiRect right = mwui_tab_arrow(mwui_theme_shared(), 1.0f, tab, 10.0f, true);
     Test_Check(fabsf((left.x0 - tab.x0) - (tab.x1 - right.x1)) < 0.01f && fabsf(left.x0 - tab.x0 - mwui_theme_shared()->spacing.pad) < 0.01f,
                "the arrows of a tab selector stand one pad off the two edges of its row");
-    Test_Check(!mwui_back_zone(b, n, mwui_theme_shared(), 1.0f, 99, &x0, &x1) && !mwui_back_zone(NULL, 0, NULL, 1.0f, 71, &x0, &x1),
+    Test_Check(!mwui_back_zone(b, n, mwui_theme_shared(), 1.0f, 99, &zone) && !mwui_back_zone(NULL, 0, NULL, 1.0f, 71, &zone),
                "a row that is not there has no arrow");
+}
+
+/* On a choice as tall as a panel only the arrow itself turns back under a left press. A right press turns back anywhere on a choice
+ * or tab selector, and goes back from every other row, a disabled choice and empty space. */
+static void right_press_turns_back(void)
+{
+    enum { TAB = 81, TALL, LEVEL, GO, SHUT };
+    static const MwuiNode children[] = {
+        {.kind = MWUI_TABS, .id = TAB, .text_key = "=TAB", .cells = {40, 5, 200, 15}},
+        {.kind = MWUI_CHOICE, .id = TALL, .bare = 1, .cells = {40, 30, 200, 80}},
+        {.kind = MWUI_IMAGE, .turns_back = TALL, .cells = {50, 35, 4, 10}},
+        {.kind = MWUI_IMAGE, .id = TALL, .cells = {226, 35, 4, 10}},
+        {.kind = MWUI_SLIDER, .id = LEVEL, .cells = {40, 125, 200, 15}},
+        {.kind = MWUI_BUTTON, .id = GO, .cells = {40, 155, 200, 15}},
+        {.kind = MWUI_CHOICE, .id = SHUT, .disabled = 1, .cells = {40, 185, 200, 15}},
+    };
+    static const MwuiNode page = {.kind = MWUI_PAGE, MWUI_CHILDREN(children)};
+    MwuiBox b[8];
+    MwuiNav nav;
+    const int n = solve(&page, b);
+    Test_Check(n == 8, "the page solves");
+    mwui_nav_init(&nav, b, n);
+    const MwuiRect tall = box_of(b, n, TALL)->rect, left = b[3].rect, right = b[4].rect;
+    const struct {
+        float x, y;
+        int delta;
+    } presses[] = {{0.5f * (left.x0 + left.x1), 0.5f * (left.y0 + left.y1), -1},
+                   {0.5f * (right.x0 + right.x1), 0.5f * (right.y0 + right.y1), 1},
+                   {0.5f * (tall.x0 + tall.x1), 0.5f * (tall.y0 + tall.y1), 1},
+                   {0.5f * (left.x0 + left.x1), tall.y1 - 2.0f, 1}};
+    for (size_t i = 0; i < sizeof presses / sizeof presses[0]; i++) {
+        MwuiAction a = point(&nav, b, n, MOTECH_POINTER_PRESS, presses[i].x, presses[i].y);
+        Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == TALL && a.delta == presses[i].delta, "a left press turns on, and back on the left arrow");
+        a = point(&nav, b, n, MOTECH_POINTER_RELEASE, presses[i].x, presses[i].y);
+        Test_Check(a.kind == MWUI_ACT_NONE, "and its release does nothing");
+        (void)mwui_nav_take_events(&nav);
+        a = point(&nav, b, n, MOTECH_POINTER_BACK, presses[i].x, presses[i].y);
+        Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == TALL && a.delta == -1 && nav.focus == TALL, "a right press turns back anywhere on it");
+        Test_Check(mwui_nav_take_events(&nav) == MWUI_EVENT_TURN, "and is heard as a turn");
+    }
+    static const struct {
+        int id;
+        bool turns;
+    } rows[] = {{TAB, true}, {LEVEL, false}, {GO, false}, {SHUT, false}};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        float x = 0, y = 0;
+        centre(b, n, rows[i].id, &x, &y);
+        const int before = nav.focus;
+        const MwuiAction a = point(&nav, b, n, MOTECH_POINTER_BACK, x, y);
+        Test_Check(rows[i].turns ? a.kind == MWUI_ACT_ADJUST && a.id == rows[i].id && a.delta == -1 && nav.focus == rows[i].id
+                                 : a.kind == MWUI_ACT_BACK && a.id == 0 && nav.focus == before,
+                   "a right press turns a tab selector back, and goes back from a row with nothing to turn");
+    }
+    Test_Check(point(&nav, b, n, MOTECH_POINTER_BACK, 1.0f, 239.0f).kind == MWUI_ACT_BACK, "a right press on nothing goes back");
 }
 
 /* A press just beside the track sets the end it is next to, a press on the caption sets nothing, and a drag keeps its slider. */
@@ -516,6 +571,7 @@ int main(void)
     empty_space();
     pick_then_go();
     left_arrow_and_the_rest();
+    right_press_turns_back();
     beside_a_track();
     sizes_and_broken_input();
     confirmation();

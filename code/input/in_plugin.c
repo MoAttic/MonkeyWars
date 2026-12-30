@@ -199,7 +199,7 @@ static void pointer_push(MoTechPointerEventKind kind, MoTechPointerButton button
 
 /**
  * Turns one mouse input event into the pointer events of the menus: a move, a primary press and release, a wheel notch
- * and a secondary press, which is back.
+ * and a secondary press, which turns the choice under it back and goes back from anywhere else.
  * @param event The event the maps just took.
  */
 static void pointer_record(const MoTechInputEvent *event)

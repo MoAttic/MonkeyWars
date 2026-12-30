@@ -3,7 +3,8 @@
  * through the real registry (UI_ScreensRegisterAll and UI_ScreenOpen) and its tree is solved by the real layout. Each focusable
  * row of each screen then takes the pointer of its kind: hover focuses it, a click on a button activates it, a press or drag
  * on a slider track sets its level, a press on the left arrow of a choice or tab turns it by minus one and a press anywhere
- * else on it by one, the wheel turns it and a secondary press goes back. Every event serial is consumed once.
+ * else on it by one, the wheel turns it, a secondary press on it turns it by minus one and goes back from anywhere else. Every
+ * event serial is consumed once.
  *
  * A window is a size of the test matrix, either with the target's own aspect or with bars around the picture. The tree is
  * solved for the theme's design size whatever the window, and the window only maps the pointer into it, so rows and windows
@@ -356,7 +357,8 @@ static void press_turns(int owner, int layer, const UI_SceneRow *row, const Wind
 }
 
 /**
- * Proves a choice or tab row turns minus one on its left arrow and one anywhere else, and a wheel turns it by the sign.
+ * Proves a choice or tab row turns minus one on its left arrow and one anywhere else, minus one under a secondary press anywhere
+ * on it, and by the sign of a wheel.
  * @param owner the screen owner
  * @param layer the layer of the screen
  * @param row the row
@@ -366,20 +368,27 @@ static void press_turns(int owner, int layer, const UI_SceneRow *row, const Wind
 static void check_turn(int owner, int layer, const UI_SceneRow *row, const Window *window, float fy)
 {
     const float right = row->x0 + 0.75f * (row->x1 - row->x0);
-    const bool arrow = row->back_x1 > row->back_x0;
+    const bool arrow = row->back.x1 > row->back.x0;
     check(arrow || row->kind != MWUI_TABS, "tab row %d of screen %d has a left arrow", row->id, owner);
     if (arrow) {
-        const float from = fmaxf(row->back_x0, row->x0), to = row->back_x1;
-        press_turns(owner, layer, row, window, from + 0.05f * (to - from), fy, -1);
-        press_turns(owner, layer, row, window, (from + to) * 0.5f, fy, -1);
-        press_turns(owner, layer, row, window, from + 0.95f * (to - from), fy, -1);
+        const float from = fmaxf(row->back.x0, row->x0), to = row->back.x1;
+        const float ay = 0.5f * (fmaxf(row->back.y0, row->y0) + fminf(row->back.y1, row->y1));
+        press_turns(owner, layer, row, window, from + 0.05f * (to - from), ay, -1);
+        press_turns(owner, layer, row, window, (from + to) * 0.5f, ay, -1);
+        press_turns(owner, layer, row, window, from + 0.95f * (to - from), ay, -1);
     }
     for (int i = 0; i < 10; ++i) {
         const float fx = row->x0 + ((float)i + 0.5f) * 0.1f * (row->x1 - row->x0);
-        if (!arrow || fx < row->back_x0 - 1.0e-3f || fx > row->back_x1 + 1.0e-3f)
+        if (!arrow || fx < row->back.x0 - 1.0e-3f || fx > row->back.x1 + 1.0e-3f)
             press_turns(owner, layer, row, window, fx, fy, 1);
     }
     MoTechPointerEvent e;
+    for (int i = 0; i < 10; ++i) {
+        e = event_at(window, MOTECH_POINTER_BACK, row->x0 + ((float)i + 0.5f) * 0.1f * (row->x1 - row->x0), fy, 0);
+        check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_owner == owner && g_kind == (int)MWUI_ACT_ADJUST &&
+                  g_id == row->id && g_delta == -1,
+              "a secondary press on row %d of screen %d turns it back", row->id, owner);
+    }
     for (int wheel = -1; wheel <= 1; wheel += 2) {
         e = event_at(window, MOTECH_POINTER_WHEEL, right, fy, wheel);
         check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_kind == (int)MWUI_ACT_ADJUST && g_id == row->id &&
@@ -472,7 +481,8 @@ static void check_row(int owner, int layer, const UI_SceneRow *row, const Window
  */
 static void check_back(int owner, const Window *window)
 {
-    MoTechPointerEvent back = event_at(window, MOTECH_POINTER_BACK, 0.5f, 0.5f, 0);
+    /* the corner of the picture, where no choice stands */
+    MoTechPointerEvent back = event_at(window, MOTECH_POINTER_BACK, 0.002f, 0.002f, 0);
     check(to_game(window, &back) == MOTECH_OK && g_calls == 1 && g_owner == owner && g_kind == (int)MWUI_ACT_BACK,
           "a secondary press goes back from screen %d", owner);
     check(to_game(window, &back) == MOTECH_ERR_EXISTS && g_calls == 0, "the back serial of screen %d is consumed once", owner);

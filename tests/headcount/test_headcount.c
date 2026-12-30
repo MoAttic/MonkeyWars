@@ -11,6 +11,7 @@
 #include "test_check.h"
 #include "test_text.h"
 #include "ui/archive_art.h"
+#include "ui/mwui_input.h"
 #include "ui/mwui_theme.h"
 #include "ui/screens/headcount.h"
 #include "ui/ui_screen.h"
@@ -267,28 +268,79 @@ static int check_slots(void) {
     return slots;
 }
 
-/** The row that turns, CONTINUE and GO BACK have a highlight bar and nothing else has. The bar of the row goes around all its slots,
- * and stands clear of the words and of the other row. */
-static void check_bars(int row, const char *symbol, const MwuiBox *words) {
-    int bars = 0;
+/** Tells whether a box lies inside another. */
+static bool holds(MwuiRect outer, MwuiRect inner) {
+    return inner.x0 >= outer.x0 && inner.x1 <= outer.x1 && inner.y0 >= outer.y0 - 0.5f && inner.y1 <= outer.y1 + 0.5f;
+}
+
+/** The row that turns, CONTINUE and GO BACK have the highlight and nothing else has. The box of the row, which takes the pointer and
+ * the highlight, holds all its slots, both arrows and its count, and stands clear of the other rows. */
+static void check_rows(int row, const char *symbol, const MwuiBox *count) {
+    int lights = 0;
     for (int i = 0; i < s_box_count; i++) {
         const MwuiNode *node = s_boxes[i].node;
         const bool turns = node->kind == MWUI_BUTTON || node->kind == MWUI_CHOICE;
-        Test_Check(node->bar == (turns ? MWUI_BAR_CURSOR : MWUI_BAR_NONE), "a row has a bar, and words and pictures have none");
-        bars += node->bar != MWUI_BAR_NONE;
+        Test_Check(node->bar == (turns ? MWUI_BAR_CURSOR : MWUI_BAR_NONE), "a row has a highlight, and words and pictures have none");
+        lights += node->bar != MWUI_BAR_NONE;
     }
-    Test_Check(bars == 3 && row_of(HEADCOUNT_ID_CONTINUE) && row_of(HEADCOUNT_ID_BACK), "three rows take the cursor");
-    const MwuiRect bar = row_of(row)->rect;
+    Test_Check(lights == 3 && row_of(HEADCOUNT_ID_CONTINUE) && row_of(HEADCOUNT_ID_BACK), "three rows take the cursor");
+    const MwuiRect whole = row_of(row)->rect;
     for (int i = 0; i < s_box_count; i++) {
         const MwuiNode *node = s_boxes[i].node;
-        const MwuiRect at = s_boxes[i].rect;
-        if (node->kind != MWUI_IMAGE || strcmp(node->text_key, symbol) != 0) {
-            continue;
-        }
-        Test_Check(at.x0 > bar.x0 && at.x1 < bar.x1 && at.y0 > bar.y0 && at.y1 < bar.y1, "the bar goes around every warrior of its row");
+        const bool part = node->kind == MWUI_IMAGE && (strcmp(node->text_key, symbol) == 0 || strcmp(node->text_key, UI_ART_ARROW_LEFT) == 0 ||
+                                                       strcmp(node->text_key, UI_ART_ARROW_RIGHT) == 0);
+        Test_Check(!part || holds(whole, s_boxes[i].rect), "the row holds every warrior of it and both arrows");
     }
-    Test_Check(bar.y1 <= words->rect.y0 + 8.0f && row_of(HEADCOUNT_ID_CONTINUE)->rect.y1 <= row_of(HEADCOUNT_ID_BACK)->rect.y0 + 1.0f,
-               "no bar lies over the words of another row");
+    Test_Check(holds(whole, count->rect), "and its count");
+    Test_Check(whole.y1 <= row_of(HEADCOUNT_ID_CONTINUE)->rect.y0 &&
+                   row_of(HEADCOUNT_ID_CONTINUE)->rect.y1 <= row_of(HEADCOUNT_ID_BACK)->rect.y0 + 1.0f,
+               "no row lies over another");
+}
+
+/** Sends one event of the pointer to the page and gives what it answers. */
+static MwuiAction point(MwuiNav *nav, MoTechPointerEventKind kind, float x, float y) {
+    static uint64_t serial;
+    const MoTechPointerEvent event = {.serial = ++serial, .kind = kind, .point = {x, y}};
+    MwuiAction action;
+    Test_Check(mwui_nav_pointer(nav, s_boxes, s_box_count, mwui_theme_shared(), 4.5f, &event, &action) == MOTECH_OK, "the event is read");
+    return action;
+}
+
+/** A click on the row in force, on either step: left adds a warrior and right takes one away wherever it lands, on the slots, between
+ * them and on the count. A left click on an arrow turns the way it points. A hover anywhere on the row lights it. */
+static void check_clicks(HeadcountStep step) {
+    const HeadcountLimits limits = Headcount_MatchLimits(8);
+    const bool bots = step == HEADCOUNT_STEP_BOTS;
+    const Headcount start = bots ? (Headcount){2, 3} : (Headcount){2, 0};
+    const int row = open_on(&limits, start, step);
+    const MwuiRect whole = row_of(row)->rect, left = picture(UI_ART_ARROW_LEFT, 0)->rect, right = picture(UI_ART_ARROW_RIGHT, 0)->rect;
+    const MwuiRect slot = picture(bots ? UI_ART_SKULL : UI_ART_FIGURE, 0)->rect, words = count_of(bots ? 3 : 2, bots ? "BOT" : "HUMAN")->rect;
+    const struct {
+        float x, y;
+        int left_click;
+    } places[] = {{0.5f * (left.x0 + left.x1), 0.5f * (left.y0 + left.y1), -1},
+                  {0.5f * (right.x0 + right.x1), 0.5f * (right.y0 + right.y1), 1},
+                  {0.5f * (slot.x0 + slot.x1), 0.5f * (slot.y0 + slot.y1), 1},
+                  {960.0f, 0.5f * (words.y0 + words.y1), 1},
+                  {whole.x0 + 4.0f, whole.y0 + 4.0f, 1},
+                  {whole.x1 - 4.0f, whole.y1 - 4.0f, 1},
+                  {0.5f * (left.x0 + left.x1), whole.y1 - 4.0f, 1}};
+    for (size_t i = 0; i < sizeof places / sizeof places[0]; i++) {
+        MwuiNav nav;
+        mwui_nav_init(&nav, s_boxes, s_box_count);
+        nav.focus = HEADCOUNT_ID_BACK;
+        MwuiAction action = point(&nav, MOTECH_POINTER_MOVE, places[i].x, places[i].y);
+        Test_Check(action.kind == MWUI_ACT_FOCUS && action.id == row && nav.focus == row, "a hover anywhere on the row lights it");
+        static const MoTechPointerEventKind clicks[] = {MOTECH_POINTER_PRESS, MOTECH_POINTER_BACK};
+        for (size_t click = 0; click < sizeof clicks / sizeof clicks[0]; click++) {
+            HeadcountChoice choice = {limits, start, step};
+            action = point(&nav, clicks[click], places[i].x, places[i].y);
+            Test_Check(Headcount_Act(&choice, &action), "a click on it turns it");
+            const int turned = bots ? choice.count.bots - start.bots : choice.count.humans - start.humans;
+            Test_Check(turned == (clicks[click] == MOTECH_POINTER_PRESS ? places[i].left_click : -1),
+                       "left adds one, right takes one away and an arrow goes its own way");
+        }
+    }
 }
 
 /** Every count of a full match on both steps: its symbols, its words and its arrows. */
@@ -301,7 +353,7 @@ static void check_every_picture(const HeadcountLimits *limits) {
         Test_Check(lit(UI_ART_ARROW_LEFT, HEADCOUNT_ID_HUMANS) == (humans > limits->min_humans) &&
                        lit(UI_ART_ARROW_RIGHT, HEADCOUNT_ID_HUMANS) == (humans < limits->max_humans),
                    "an arrow is dark when it has nothing more to do");
-        check_bars(HEADCOUNT_ID_HUMANS, UI_ART_FIGURE, count_of(humans, "HUMAN"));
+        check_rows(HEADCOUNT_ID_HUMANS, UI_ART_FIGURE, count_of(humans, "HUMAN"));
         const float top = picture(UI_ART_SCANLINE, 0)->rect.y0;
         for (int bots = 0; bots <= limits->max_bots; bots++) {
             const Headcount count = {humans, bots};
@@ -316,7 +368,7 @@ static void check_every_picture(const HeadcountLimits *limits) {
             Test_Check(upper && under && centred(upper->rect) && centred(under->rect) && under->rect.y0 > upper->rect.y0 &&
                            upper->node->align == MWUI_ALIGN_CENTRE && under->node->align == MWUI_ALIGN_CENTRE,
                        "the bots are counted in the middle under the humans");
-            check_bars(HEADCOUNT_ID_BOTS, UI_ART_SKULL, upper);
+            check_rows(HEADCOUNT_ID_BOTS, UI_ART_SKULL, under);
             Test_Check(lit(UI_ART_ARROW_LEFT, HEADCOUNT_ID_BOTS) == Headcount_Turns(Headcount_Choice(), -1) &&
                            lit(UI_ART_ARROW_RIGHT, HEADCOUNT_ID_BOTS) == Headcount_Turns(Headcount_Choice(), 1),
                        "and the arrows stand around the bots");
@@ -359,7 +411,7 @@ static void check_steps(void) {
                "down leads over CONTINUE to GO BACK and up leads back");
     show_in(&focus, 1920.0f);
     Test_Check(focus == HEADCOUNT_ID_CONTINUE && row_of(HEADCOUNT_ID_BOTS)->node->say == MWUI_SAY_PRESS,
-               "a rebuild keeps the cursor, and a press on the bots turns none");
+               "a rebuild keeps the cursor, and an accept on the bots sounds no turn");
     Headcount_FoldBots(Headcount_Choice());
     show_in(&focus, 1920.0f);
     Test_Check(focus == HEADCOUNT_ID_HUMANS, "another step moves the cursor to its row");
@@ -394,6 +446,8 @@ int main(void) {
     UI_ScreensHeadcount();
     Test_Check(s_def.build && s_def.type == &UI_SCREEN_CONSOLE, "the screen has the doors and the sounds of a steel console");
     check_steel();
+    check_clicks(HEADCOUNT_STEP_HUMANS);
+    check_clicks(HEADCOUNT_STEP_BOTS);
     for (size_t i = 0; i < sizeof modes / sizeof modes[0]; i++) {
         check_every_count(&modes[i]);
         check_every_picture(&modes[i]);

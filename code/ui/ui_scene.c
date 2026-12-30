@@ -1108,7 +1108,7 @@ static const float k_offscreen = -1.0e9f;
 /**
  * Maps the point of a pointer event from the window into the target the scene is solved for.
  * A point in the letterbox bars is held to the edge of the fitted target for a move or a release, so a slider dragged out
- * of the picture keeps its end and a drag ends where the button lets go. A press or a wheel in the bars lands on nothing.
+ * of the picture keeps its end and a drag ends where the button lets go. Any other event in the bars lands on nothing.
  * @param event the event, its point in window units
  * @param window_w the window width
  * @param window_h the window height
@@ -1118,10 +1118,6 @@ static const float k_offscreen = -1.0e9f;
 static int map_pointer(const MoTechPointerEvent *event, float window_w, float window_h, MoTechPointerEvent *mapped)
 {
     *mapped = *event;
-    if (event->kind == MOTECH_POINTER_BACK) {
-        mapped->point = (MoTechPointerPoint){k_offscreen, k_offscreen};
-        return MOTECH_OK;
-    }
     const MoTechPointerSurface surface = {window_w, window_h, g_target_w, g_target_h};
     int status = motech_pointer_map(surface, event->point, &mapped->point);
     if (status != MOTECH_ERR_NOT_FOUND)
@@ -1255,9 +1251,9 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
                     rows = -1;
                     break;
                 }
-                float back_x0 = 0.0f, back_x1 = 0.0f;
+                MwuiRect back = {0.0f, 0.0f, 0.0f, 0.0f};
                 if (boxes[i].focusable)
-                    (void)mwui_back_zone(boxes, n, g_layer[layer].scene.theme, scale, boxes[i].node->id, &back_x0, &back_x1);
+                    (void)mwui_back_zone(boxes, n, g_layer[layer].scene.theme, scale, boxes[i].node->id, &back);
                 out[rows++] = (UI_SceneRow){.id = boxes[i].node->id,
                                             .kind = boxes[i].node->kind,
                                             .x0 = boxes[i].rect.x0 / g_target_w,
@@ -1267,8 +1263,8 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
                                             .focusable = boxes[i].focusable != 0,
                                             .wheels = boxes[i].node->wheels != 0,
                                             .press = boxes[i].node->press,
-                                            .back_x0 = back_x0 / g_target_w,
-                                            .back_x1 = back_x1 / g_target_w};
+                                            .back = {back.x0 / g_target_w, back.y0 / g_target_h, back.x1 / g_target_w,
+                                                     back.y1 / g_target_h}};
             }
         }
     }
@@ -3098,8 +3094,8 @@ static int draw_overs(const Paint *paint, const MoTechRendererApi *r, const Mwui
 /**
  * Tells whether a box wears the skins of a row.
  * @param box the solved box
- * @return false for a row in glass, which shows its focus in the light of its words, and for a bare one, which may have a
- *         highlight bar
+ * @return false for a row in glass, which shows its focus in the light of its words, and for a bare one, which may have the
+ *         highlight alone
  */
 static bool wears_skin(const MwuiBox *box)
 {
@@ -3109,7 +3105,7 @@ static bool wears_skin(const MwuiBox *box)
 }
 
 /**
- * Tells whether a bare row shows its highlight bar now.
+ * Tells whether a bare row shows its highlight now.
  * @param paint the paint
  * @param box the solved box
  * @return true for a row whose page puts a cursor on it, and for one that takes the focus and has it or is under the pointer
@@ -3123,39 +3119,26 @@ static bool shows_bar(const Paint *paint, const MwuiBox *box)
     return box->focusable && (pointed || in_focus(paint->scene, node));
 }
 
-/** The width of the outline of a highlight bar in design units, and its alpha at the top of the pulse. */
-static constexpr float BAR_LINE = 0.5f;
-enum { BAR_LINE_ALPHA = 200 };
-
 /**
- * Draws the highlight bar of a bare row: the focus bar and a thin amber outline on whole pixels inside its box. The outline shows
- * where the soft light of the bar is lost, as over the bright slots of the Warriors page.
+ * Draws the highlight of a row: the soft gold bar and the light over it, which pulse together. Every row that has a highlight, with
+ * a skin or bare, shows this one.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
- * @param rect the solved box of the row
+ * @param box the solved row
  */
-static int draw_highlight(const Paint *paint, const MoTechRendererApi *r, MwuiRect rect)
+static int draw_highlight(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box)
 {
     const MwuiTheme *theme = paint->scene->theme;
-    int status = draw_skin(paint->assets, r, theme, MWUI_SKIN_FOCUS_BAR, rect, paint->scale, paint->pulse);
-    const MwuiRect at = glass_box(rect);
-    const float line = fmaxf(1.0f, floorf(BAR_LINE * paint->scale + 0.5f));
-    if (status != MOTECH_OK || at.x1 - at.x0 <= 2.0f * line || at.y1 - at.y0 <= 2.0f * line)
+    const uint8_t alpha = blend_alpha(paint->pulse, box->node);
+    const int status = draw_skin(paint->assets, r, theme, MWUI_SKIN_FOCUS_BAR, box->rect, paint->scale, alpha);
+    if (status != MOTECH_OK)
         return status;
-    MoTechColor amber = color_of(theme->color[MWUI_COLOR_GLASS_TEXT_FOCUS]);
-    amber.a = (uint8_t)(BAR_LINE_ALPHA * paint->pulse / 255);
-    const MwuiRect sides[] = {{at.x0, at.y0, at.x1, at.y0 + line},
-                              {at.x0, at.y1 - line, at.x1, at.y1},
-                              {at.x0, at.y0 + line, at.x0 + line, at.y1 - line},
-                              {at.x1 - line, at.y0 + line, at.x1, at.y1 - line}};
-    for (size_t i = 0; status == MOTECH_OK && i < sizeof sides / sizeof sides[0]; ++i)
-        status = draw_solid(r, sides[i], amber);
-    return status;
+    return draw_skin(paint->assets, r, theme, MWUI_SKIN_BUTTON_FOCUS, box->rect, paint->scale, alpha);
 }
 
 /**
- * Draws the skin of a row and, on the focused one, the focus bar and the focus skin.
+ * Draws the skin of a row, or the highlight in place of the skin of a button on the focused one.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -3173,21 +3156,19 @@ static int draw_row_skin(const Paint *paint, const MoTechRendererApi *r, const M
         return focused ? draw_solid(r, box->rect, bar) : MOTECH_OK;
     }
     const MwuiSkin skin = mwui_node_skin(node);
-    const bool lit = focused && skin == MWUI_SKIN_BUTTON;
+    if (focused && skin == MWUI_SKIN_BUTTON)
+        return draw_highlight(paint, r, box);
     int status = MOTECH_OK;
     if (focused)
         status = draw_skin(paint->assets, r, theme, MWUI_SKIN_FOCUS_BAR, box->rect, paint->scale,
                            blend_alpha(paint->pulse, node));
     if (status != MOTECH_OK || skin == MWUI_SKIN_NONE)
         return status;
-    if (lit)
-        return draw_skin(paint->assets, r, theme, MWUI_SKIN_BUTTON_FOCUS, box->rect, paint->scale,
-                         blend_alpha(paint->pulse, node));
     return draw_skin(paint->assets, r, theme, skin, box->rect, paint->scale, node_alpha(node));
 }
 
 /**
- * Draws the skins of the boxes, the highlight bars of the bare rows and the panels of glass.
+ * Draws the skins of the boxes, the highlights of the bare rows and the panels of glass.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -3205,7 +3186,7 @@ static int draw_skins(const Paint *paint, const MoTechRendererApi *r, const Mwui
         if (status == MOTECH_OK && wears_skin(&boxes[i]))
             status = draw_row_skin(paint, r, &boxes[i]);
         else if (status == MOTECH_OK && shows_bar(paint, &boxes[i]))
-            status = draw_highlight(paint, r, boxes[i].rect);
+            status = draw_highlight(paint, r, &boxes[i]);
         if (status != MOTECH_OK)
             return status;
     }

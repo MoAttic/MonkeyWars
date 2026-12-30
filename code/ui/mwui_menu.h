@@ -127,8 +127,9 @@ typedef enum {
     MWUI_SAY_SHIFT    /* a row that scrolls a grid, which sounds its own shift (grid_shift.h) */
 } MwuiSay;
 
-/* When a bare row shows the highlight bar, which is the focus bar in a thin amber outline. NONE is for a row whose page draws a
- * cursor of its own, as the corners on a grid, and for words and artwork. */
+/* When a bare row shows the highlight, which is the soft light every row with a skin has under the focus. NONE is for a row whose
+ * page draws a cursor of its own, as the corners on a grid, for one that shows its focus in its words alone, and for words and
+ * artwork. */
 typedef enum {
     MWUI_BAR_NONE = 0,
     MWUI_BAR_CURSOR, /* while the row has the focus or the pointer is on it */
@@ -172,9 +173,9 @@ struct MwuiNode {
                              skin's or the theme's */
     float pad_y;          /* the same, above and below */
     float letters;        /* a row of glass or a plain row: how many times larger its words are than the theme's, 0 for 1 */
-    int bare;            /* 1 draws a row or label with no skin: the focus shows in the light of its words and in its bar.
+    int bare;            /* 1 draws a row or label with no skin: the focus shows in the light of its words and its highlight.
                              letters sizes its words too, never past the height or the width of its box */
-    MwuiBar bar;          /* a bare row: when it shows the highlight bar over its box */
+    MwuiBar bar;          /* a bare row: when it shows the highlight over its box */
     int even;             /* a bare label: 1 draws it with the other such labels of its page at one share of their letters, the
                              one the widest of them needs, so no line of them is smaller than its neighbors */
     MwuiAlign align;      /* a label or button: where its words stand */
@@ -341,10 +342,10 @@ int mwui_reach(const MwuiBox *boxes, int count, float scale, float x, float y);
  * pad off the edge of the row. It depends on the row alone, so the arrow stands still whatever the tab is called. */
 MwuiRect mwui_tab_arrow(const MwuiTheme *theme, float scale, MwuiRect row, float height, bool right);
 
-/* The stretch across of a choice or tab selector in which a press turns it back: its left arrow with MWUI_ARROW_REACH on both
- * sides, and all from the edge of the row for a tab selector. A press anywhere else on the row turns it on. False for a row
- * that is no focusable choice or tab selector or that shows no left arrow, which turns on wherever it is pressed. */
-bool mwui_back_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, float *x0, float *x1);
+/* The box of a choice or tab selector in which a press turns it back: its left arrow with MWUI_ARROW_REACH on every side, and
+ * all from the edge of the row and as tall as the row for a tab selector. A press anywhere else on the row turns it on. False for
+ * a row that is no focusable choice or tab selector or that shows no left arrow, which turns on wherever it is pressed. */
+bool mwui_back_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, MwuiRect *zone);
 
 /* The id of the first focusable box in tree order, or 0 when there is none. */
 int mwui_focus_first(const MwuiBox *boxes, int count);

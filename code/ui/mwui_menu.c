@@ -706,10 +706,10 @@ static const MwuiBox *arrow_box(const MwuiBox *boxes, int count, int id)
     return NULL;
 }
 
-bool mwui_back_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, float *x0, float *x1)
+bool mwui_back_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, MwuiRect *zone)
 {
-    const bool given = boxes && theme, answers = x0 && x1;
-    if (!given || !answers)
+    const bool given = boxes && theme;
+    if (!given || !zone)
         return false;
     if (id <= 0 || !scale_ok(scale))
         return false;
@@ -718,14 +718,13 @@ bool mwui_back_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, flo
         return false;
     const float reach = MWUI_ARROW_REACH * scale;
     if (row->node->kind == MWUI_TABS) {
-        *x0 = row->rect.x0 - MWUI_POINTER_REACH * scale;
-        *x1 = mwui_tab_arrow(theme, scale, row->rect, row->rect.y1 - row->rect.y0, false).x1 + reach;
+        const float x1 = mwui_tab_arrow(theme, scale, row->rect, row->rect.y1 - row->rect.y0, false).x1 + reach;
+        *zone = (MwuiRect){row->rect.x0 - MWUI_POINTER_REACH * scale, row->rect.y0, x1, row->rect.y1};
         return true;
     }
     if (row->node->kind != MWUI_CHOICE || !arrow)
         return false;
-    *x0 = arrow->rect.x0 - reach;
-    *x1 = arrow->rect.x1 + reach;
+    *zone = (MwuiRect){arrow->rect.x0 - reach, arrow->rect.y0 - reach, arrow->rect.x1 + reach, arrow->rect.y1 + reach};
     return true;
 }
 

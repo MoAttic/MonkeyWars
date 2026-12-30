@@ -217,6 +217,15 @@ static int even_lines(void) {
     return count_even(def->build(def->state, &focus_id));
 }
 
+/** Counts the nodes of a tree that ask for the highlight of a row. */
+static int count_highlights(const MwuiNode *node) {
+    int count = node->bar != MWUI_BAR_NONE;
+    for (int i = 0; i < node->child_count; i++) {
+        count += count_highlights(&node->children[i]);
+    }
+    return count;
+}
+
 /* ---- the cases ---------------------------------------------------------------------------------------------------------- */
 
 /** The goal of an award stands in lines of one size, and a locked award says so. A map medal is a coin and an award is none. */
@@ -482,6 +491,10 @@ static void career_page(void) {
     Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CAREER_VIEW, 1920, 1080, &box) == MOTECH_OK && box.x0 == bay.x0 && box.x1 == bay.x1 &&
                    box.y0 == bay.y0 && box.y1 == bay.y1,
                "which is the whole upper bay once it stands open");
+    int focus_id = 0;
+    const UI_ScreenDef *def = &s_defs[HONORS_OWNER_CAREER - HONORS_OWNER_HUB];
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == HONORS_ID_STRAP && count_highlights(def->build(def->state, &focus_id)) == 0,
+               "the focus rests on the strap of the player, and nothing is drawn around it");
     press(MWUI_IN_ACCEPT);
     Test_Check(s_player == 1 && Honors_Fighter() == 2 && shown("=SEAT2") == 1 && top() == HONORS_OWNER_CAREER, "a press shows the next player");
     press(MWUI_IN_NEXT_PAGE);

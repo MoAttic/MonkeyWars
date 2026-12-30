@@ -32,7 +32,7 @@ static const int k_owners[] = {
     5,     20003, 20013, 20022, 20023, 20024,        /* players */
     7,     8,                                        /* select */
     20,    21,    20018,                             /* match */
-    26,    20051,                                    /* how many play */
+    26,                                              /* who plays */
     10,    15,    20020, 20021,                      /* trials */
     17,    18,                                       /* results */
     19,                                              /* player select */

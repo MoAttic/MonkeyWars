@@ -393,6 +393,7 @@ static void choices(void) {
     enum { ARENA, CATACOMBS, TRIALS };
     select_state.trial = (UI_SelectTrial){0};
     check(strcmp(titles(), "THE ARENA,THE CATACOMBS") == 0, "the list names The Arena and The Catacombs alone");
+    choose_place(ARENA); /* the page opens on the Trial chosen last */
     int focus = 0;
     const MwuiNode *root = page_of(TRIALS_OWNER_SUBMENU, &focus);
     check(root && focus == TRIALS_ID_LIST_FIRST && root->child_count == TRIALS + 1 &&

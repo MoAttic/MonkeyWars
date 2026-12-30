@@ -13,6 +13,7 @@
 #include "PORT/CAREER_TALLY.H"
 #include "PORT/RESULTS_AWARDS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "assets/pack_manifest.h"
 #include "motech/pack.h"
 #include "qcommon/com_badge_seed.h"
 #include "qcommon/com_format.h"

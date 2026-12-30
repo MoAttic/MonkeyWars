@@ -26,7 +26,7 @@
 #include "assets/builtin_art.h"
 #include "assets/pack_additive.h"
 #include "assets/pack_cast.h"
-#include "assets/pack_plugin.h"
+#include "assets/pack_manifest.h"
 #include "motech/render.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"

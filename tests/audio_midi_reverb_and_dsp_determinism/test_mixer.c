@@ -114,7 +114,7 @@ static void check_pan_and_saturation(void) {
             CHECK(left >= previous && left < 32767);
             previous = left;
         }
-        CHECK(previous > 31000);
+        CHECK(previous > 27000);
         S_MixerDestroy(m);
     }
 }

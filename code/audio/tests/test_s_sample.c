@@ -51,10 +51,10 @@ static void check_final_stage(void)
     float mix[2 * COUNT];
     int16_t out[2 * COUNT];
     for (size_t i = 0; i < 2 * COUNT; i++)
-        mix[i] = (float)((int)i * 70 - 31000) / 32768.0f;
+        mix[i] = (float)((int)i * 61 - 27000) / 32768.0f;
     CHECK(S_FinalStageRun(&stage, mix, out, COUNT) == (int)(2 * COUNT));
     for (size_t i = 0; i < 2 * COUNT; i++)
-        CHECK(out[i] == (int)i * 70 - 31000);
+        CHECK(out[i] == (int)i * 61 - 27000);
     CHECK(stage.stats.limiter_touches == 0);
 
     /* the crossfeed adds up to 1.08 of a full scale mix */
@@ -64,7 +64,7 @@ static void check_final_stage(void)
     }
     CHECK(S_FinalStageRun(&stage, mix, out, COUNT) == (int)(2 * COUNT));
     for (size_t i = 0; i < COUNT; i++)
-        CHECK(out[2 * i] == 31655 && abs(2 * out[2 * i + 1] + out[2 * i]) <= 1);
+        CHECK(out[2 * i] == S_PEAK_16 && abs(2 * out[2 * i + 1] + out[2 * i]) <= 1);
     CHECK(stage.stats.limiter_touches == COUNT && stage.stats.mix_clipped.channel[0] == 0);
     mix[0] = NAN;
     CHECK(S_FinalStageRun(&stage, mix, out, 1) == MOTECH_ERR_INVALID);

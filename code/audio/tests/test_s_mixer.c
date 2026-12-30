@@ -264,7 +264,7 @@ static void check_limiter(const MoTechCvar *volume, const MoTechCvar *music)
     for (int i = 0; i < 3; i++)
         CHECK(S_MixerPlay(m, &loud_desc) > 0);
     CHECK(S_MixerMix(m, out, 32) == 32);
-    CHECK(out[10] == 31655 && out[11] == 31655);
+    CHECK(out[10] == S_PEAK_16 && out[11] == S_PEAK_16);
     float whole[2 * 32];
     float songs[2 * 32];
     const S_Buses buses = {.game = whole, .music = songs};

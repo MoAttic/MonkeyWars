@@ -49,6 +49,9 @@ static inline void S_BusAdd(float *bus, const float *more, size_t frames)
         bus[i] += more[i];
 }
 
+/* The loudest sample of a stream, -1.5 dB. A recorder or a stream that packs the sound rebuilds waves up to 0.8 dB louder. */
+constexpr int S_PEAK_16 = 27525;
+
 /**
  * The end of one stream: the limiter over the whole mix, then the one conversion to 16 bit.
  * @behavior Remembers the gain of the limiter and counts what it touched.
@@ -73,7 +76,7 @@ typedef struct S_FinalStage {
 }
 
 /**
- * Limits a finished mix and turns it into 16 bit samples. A mix that never passes the ceiling keeps every sample.
+ * Limits a finished mix and turns it into 16 bit samples. A mix that never passes S_PEAK_16 keeps every sample.
  * @param stage The stage.
  * @param mix Interleaved samples where 1.0 is full scale and louder ones are welcome. They are overwritten.
  * @param out Receives as many samples.
@@ -83,13 +86,19 @@ typedef struct S_FinalStage {
 [[nodiscard]] static inline int S_FinalStageRun(S_FinalStage *stage, float *mix, int16_t *out, size_t frames)
 {
     const size_t samples = frames * stage->limiter.channels;
-    /* the limiter halves each bus to make room for several, and this mix is the whole sum already */
+    /* the limiter halves each bus to make room for several, and this mix is the whole sum already. Its ceiling is fixed, so
+     * the mix goes in louder by what it comes out quieter. */
+    const float share = (float)S_PEAK_16 / 32768.0f / MOTECH_AUDIO_CEILING;
     for (size_t i = 0; i < samples; i++)
-        mix[i] /= MOTECH_AUDIO_BUS_HEADROOM;
+        mix[i] /= MOTECH_AUDIO_BUS_HEADROOM * share;
     const float *const bus = mix;
     const MoTechAudioMix sum = {.buses = &bus, .bus_count = 1, .out = mix, .frames = frames};
     const int limited = motech_audio_limit(&stage->limiter, &sum, &stage->stats);
-    return limited < 0 ? limited : motech_audio_to_pcm16(mix, out, samples);
+    if (limited < 0)
+        return limited;
+    for (size_t i = 0; i < samples; i++)
+        mix[i] *= share;
+    return motech_audio_to_pcm16(mix, out, samples);
 }
 
 #endif

@@ -414,7 +414,7 @@ static void check_music_on_headphones(void) {
         want(64);
     CHECK(sdl.puts == 1 && sdl.put_bytes == 24 * 2 * (int)sizeof(int16_t));
     for (size_t side = 0; side < 2; side++)
-        CHECK(sdl.first_put[side] >= 31654 && sdl.first_put[side] <= 31655);
+        CHECK(sdl.first_put[side] >= S_PEAK_16 - 1 && sdl.first_put[side] <= S_PEAK_16);
     S_OutSdlClose(device);
 }
 
@@ -427,7 +427,7 @@ static void check_music_elsewhere(void) {
     CHECK(sdl.first_put[0] == 1200 && sdl.first_put[1] == 2500);
     source = (Source){.left = 20000, .right = 20000, .music_left = 20000, .music_right = 20000};
     want(64);
-    CHECK(sdl.first_put[0] == 31655 && sdl.first_put[1] == 31655);
+    CHECK(sdl.first_put[0] == S_PEAK_16 && sdl.first_put[1] == S_PEAK_16);
     S_OutSdlClose(device);
 
     reset(6);
@@ -480,7 +480,7 @@ static void check_callback(void) {
     for (int i = 0; i < 8; i++)
         want(64);
     for (size_t side = 0; side < 2; side++)
-        CHECK(sdl.first_put[side] >= 31654 && sdl.first_put[side] <= 31655);
+        CHECK(sdl.first_put[side] >= S_PEAK_16 - 1 && sdl.first_put[side] <= S_PEAK_16);
     S_OutSdlClose(device);
 
     for (int channels = 6; channels <= 8; channels += 2) {
@@ -498,8 +498,8 @@ static void check_callback(void) {
         source = (Source){.left = 32767, .right = 32767};
         want(channels * 2);
         /* the fronts stand at the ceiling and the centre keeps its share of them */
-        CHECK(sdl.first_put[0] == 31655 && sdl.first_put[1] == 31655);
-        CHECK(sdl.first_put[2] >= 22158 && sdl.first_put[2] <= 22159);
+        CHECK(sdl.first_put[0] == S_PEAK_16 && sdl.first_put[1] == S_PEAK_16);
+        CHECK(sdl.first_put[2] >= 19267 && sdl.first_put[2] <= 19268);
         S_OutSdlClose(device);
     }
 

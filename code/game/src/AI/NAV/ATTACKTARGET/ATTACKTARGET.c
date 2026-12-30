@@ -42,6 +42,8 @@ static const NoticeBand BEHIND = {512.0f, 1.2f};
 
 static const f32 FAVORED_WEIGHT = 0.8f; /* a tagged player and a human count as nearer */
 static const f32 CALM_WEIGHT = 0.5f;    /* what the calm of a character adds to the distance of who hit it */
+static const f32 GUARD_REACH = 1024.0f; /* how near the monkey a player stands to threaten it */
+static const f32 GUARD_WEIGHT = 0.5f;   /* a threat to the monkey a partner guards counts as this much nearer */
 
 s32 Nav_CollectEnemyTargets(AiController *self) {
     SharedPlayer *player = self->player;
@@ -97,18 +99,43 @@ static s32 notices(AiController *brain, SharedPlayer *target, s32 *distance, con
     return Route_GetRouteRelation(&g_navigationGraph, brain->current, ((AiController *)target->aiController)->current) != 0;
 }
 
+/* The human a Trial partner guards in Frag Tag: its living Trial pair while that human is the monkey, else none. */
+static SharedPlayer *guardedMonkey(SharedPlayer *self) {
+    if (!Seat_IsTrialPartner(self->record)) return nullptr;
+    for (u32 seat = 0; seat < COM_SEAT_MAX; ++seat) {
+        SharedPlayer *other = Playerai_GetPlayerByIndex(g_gameSession.menu, seat);
+        if (!other || other == self || other->health < HEALTH_POINT) continue;
+        if (Player_IsHumanSeat(other) && G_IsMonkey(other->record) && Player_AreTrialPair(self, other)) return other;
+    }
+    return nullptr;
+}
+
+/* Whether a player threatens the monkey: it hunts the monkey or stands within GUARD_REACH of it. */
+static s32 threatens(SharedPlayer *target, SharedPlayer *monkey) {
+    const AiController *hunter = (const AiController *)target->aiController;
+    if (hunter != nullptr && hunter->target == &monkey->actor) return 1;
+    return Graphu64_GetPointDistance(&target->actor.position0, &monkey->actor.position0) < GUARD_REACH;
+}
+
 /* Scores one attack candidate of a bot. It must be in sight range and nearer than a reach that shrinks from ahead to behind
  * and grows with the attack range of the difficulty. A player that just hit the bot is noticed from twice the reach ahead,
- * and an aggressive character counts it as nearer. A trial hunter knows where its target is without seeing it. */
+ * and an aggressive character counts it as nearer. A trial hunter knows where its target is without seeing it. A Trial
+ * partner whose human is the monkey of Frag Tag guards that human: a player in sight that hunts the monkey or stands near it
+ * is noticed at any reach and counts as half as far, and no other player is noticed but one that just hit the partner. */
 s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index) {
     SharedPlayer *target = ((LevelActor *)brain->candidates[index])->behavior.animation;
     s32 *distance = &brain->candidateDistances[index];
 
     if ((u32)target->fxFlags & (u32)PLAYER_FX_CLOAKED) return 0;
     if (!huntsAnywhere(brain) && !Nav_WithinSight(brain->player, target)) return 0;
+    SharedPlayer *monkey = guardedMonkey(brain->player);
+    if (monkey != nullptr && threatens(target, monkey)) {
+        weigh(distance, GUARD_WEIGHT);
+        return 1;
+    }
     const f32 range = Scaled_GetScaledAttackRange(brain);
     const NoticeBand *band = bandAt(Barrel_GetSignedAngleToPoint(brain->player, target->actor.position0));
-    if (notices(brain, target, distance, band, range)) return 1;
+    if (monkey == nullptr && notices(brain, target, distance, band, range)) return 1;
     if (brain->lastAttacker != target || brain->attackedTimer < HIT_REMEMBERED) return 0;
     if (*distance >= (s32)(range * AHEAD.reach) * 2) return 0;
     weighByBand(distance, band);

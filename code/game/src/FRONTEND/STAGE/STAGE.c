@@ -190,18 +190,24 @@ void Stage_StartConfiguredMatch(void) {
     Com_RngHold();
 }
 
-/** Puts the partner of a Trial on the side of the human, as hard to beat as the hardest opponent of the preset. */
+/**
+ * Puts the partner of a Trial on the side of the human, as skilled as the typical opponent of the preset: the mean tier of its
+ * opponents, where a half rounds down. A tier past the last is drawn, so it counts as the middle tier the draw gives on average.
+ * With no opponent the partner takes the first tier.
+ */
 static void ready_partner(Shared_PlayerSettingsRecord *partner) {
-    enum { SIDE_OF_HUMANS = 0, TIER_LAST = 2 };
-    partner->rank = SIDE_OF_HUMANS;
-    partner->team = 0;
+    enum { SIDE_OF_HUMANS = 0, TIER_FIRST = 0, TIER_MIDDLE = 1, TIER_LAST = 2 };
+    int tiers = 0;
+    int opponents = 0;
     for (int i = 0; i < 7; i++) {
         const u8 *opponent = g_currentStagePreset->opponents[i];
-        const u8 tier = opponent[1] > TIER_LAST ? TIER_LAST : opponent[1]; /* a tier past the last is a drawn one */
-        if (opponent[0] != 0 && tier > partner->team) {
-            partner->team = tier;
+        if (opponent[0] != 0) {
+            tiers += opponent[1] > TIER_LAST ? TIER_MIDDLE : opponent[1];
+            opponents++;
         }
     }
+    partner->rank = SIDE_OF_HUMANS;
+    partner->team = (u8)(opponents == 0 ? TIER_FIRST : (2 * tiers + opponents - 1) / (2 * opponents));
 }
 
 /**

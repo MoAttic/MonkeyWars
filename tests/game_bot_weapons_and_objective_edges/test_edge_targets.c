@@ -12,6 +12,7 @@
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/TRIAL_PARTNER.H"
 #include "TYPES.H"
 #include "test_check.h"
 #include "match_roles.h"
@@ -235,6 +236,67 @@ static void offer(int slot, int player, s32 distance, int accepted) {
     s_brains[0].candidateCount = slot + 1;
 }
 
+/** In Frag Tag of a two player Trial the bot partner guards Player 1 as the monkey. Player 1 stands at x = 0, the partner at
+ * 3000, an opponent beside the partner at 3100 and another at 2000. The partner goes for the one that hunts Player 1 or stands
+ * near Player 1, past one that is nearer to itself, and else for nobody but one that hit it. */
+static void partner_guards_monkey(void) {
+    seat(4);
+    Test_Roles(ROLES_FRAG_TAG);
+    g_gameSettings.controllerMode = PARTNER_MODE_TWO_PLAYER;
+    for (int i = 0; i < 4; ++i) {
+        s_players[i].record->enabled = 1;
+        s_players[i].record->locked = 1;
+    }
+    s_players[0].computerControlled = 0;
+    s_players[0].record->locked = 0;
+    s_players[1].record->partner = PARTNER_CHOSEN;
+    s_players[1].actor.position0.x = 3000.0f;
+    s_players[2].actor.position0.x = 3100.0f;
+    s_players[3].actor.position0.x = 2000.0f;
+    G_MonkeyMark(s_players[0].record);
+    AiController *partner = &s_brains[1];
+
+    s_brains[3].target = &s_players[0];
+    (void)Nav_CollectEnemyTargets(partner);
+    Test_Check(partner->candidateCount == 2 && partner->candidates[0] == &s_players[2] &&
+                   partner->candidates[1] == &s_players[3],
+               "the partner never takes Player 1 as a candidate");
+    Test_Check(partner->candidateAccepted[0] == 0, "an opponent that leaves the monkey alone is not noticed");
+    Test_Check(partner->candidateAccepted[1] == 1 && partner->candidateDistances[1] == 500,
+               "the hunter of the monkey is noticed past the reach and counts as half as far");
+    (void)Target_UpdateTargetSelection(partner);
+    Test_Check(partner->target == &s_players[3], "the partner goes for the hunter of the monkey");
+
+    s_brains[3].target = NULL;
+    s_players[3].actor.position0.x = 500.0f;
+    (void)Nav_CollectEnemyTargets(partner);
+    Test_Check(partner->candidateAccepted[0] == 0 && partner->candidateAccepted[1] == 1 &&
+                   partner->candidateDistances[1] == 1250,
+               "an opponent near the monkey is a threat too");
+
+    s_players[3].actor.position0.x = 2000.0f;
+    (void)Nav_CollectEnemyTargets(partner);
+    Test_Check(Target_CountAcceptedTargets(partner) == 0, "with no threat to the monkey the partner hunts nobody");
+    partner->lastAttacker = &s_players[2];
+    partner->attackedTimer = 500;
+    (void)Nav_CollectEnemyTargets(partner);
+    Test_Check(partner->candidateAccepted[0] == 1, "one that hits the partner is noticed");
+    partner->lastAttacker = NULL;
+
+    G_MonkeyFree(s_players[0].record);
+    s_brains[3].target = &s_players[0];
+    (void)Nav_CollectEnemyTargets(partner);
+    Test_Check(partner->candidateAccepted[0] == 1 && partner->candidateDistances[0] == 100 &&
+                   partner->candidateAccepted[1] == 1 && partner->candidateDistances[1] == 1000,
+               "while Player 1 is not the monkey the partner fights as any bot");
+    G_MonkeyMark(s_players[0].record);
+    s_players[1].record->partner = PARTNER_NONE;
+    (void)Nav_CollectEnemyTargets(partner);
+    Test_Check(partner->candidateCount == 3 && partner->candidates[0] == &s_players[0] &&
+                   partner->candidateAccepted[1] == 1 && partner->candidateDistances[1] == 100,
+               "a bot that is no partner counts Player 1 among its enemies and fights the nearest");
+}
+
 static void nearest_and_ties(void) {
     seat(SEATS);
     AiController *brain = &s_brains[0];
@@ -353,9 +415,10 @@ int main(void) {
     collection_counts();
     scoring_bands();
     sight_limit();
+    partner_guards_monkey();
     nearest_and_ties();
     selection();
     flag_marker();
-    (void)printf("bot_edges_targets: collection, scoring, selection and the flag marker\n");
+    (void)printf("bot_edges_targets: collection, scoring, the partner guard, selection and the flag marker\n");
     return 0;
 }

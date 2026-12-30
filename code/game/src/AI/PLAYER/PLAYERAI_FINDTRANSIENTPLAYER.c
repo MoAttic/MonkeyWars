@@ -2,6 +2,7 @@
 #include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/HUMAN_SEAT.H"
+#include "PORT/TRIAL_PARTNER.H"
 #include "PORT/FIGHTER_FALLEN.H"
 #include "WORLD/CONTACT_SHADOW.H"
 #include "COMMON/OBJRECV5.H"
@@ -366,6 +367,11 @@ void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDam
         { CGameStatus *state=(&g_gameSettings.counters);
         if ((state->teams != 0) && (g_gameSettings.multiplayerRuleBytes[0] == 0) && (Player_IsHumanSeat(creditedPlayer) || Player_IsHumanSeat(damagedPlayer)) && (((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank == ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->rank)) {
 #line 355
+            damagePacket->amount = 0;
+        }
+        /* Without teams the human of a Trial and the partner are one side. The partner never hurts the human: the friendly fire
+         * rule starts on and has no row to turn it off without teams. With it off the human spares the partner too. */
+        if ((state->teams == 0) && (creditedPlayer != damagedPlayer) && Player_AreTrialPair(creditedPlayer, damagedPlayer) && ((g_gameSettings.multiplayerRuleBytes[0] == 0) || !Player_IsHumanSeat(creditedPlayer))) {
             damagePacket->amount = 0;
         }}
     }

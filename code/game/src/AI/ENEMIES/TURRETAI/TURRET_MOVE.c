@@ -10,6 +10,7 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "AI/ENEMIES/TURRETAI/TURRET_MOVE.H"
+#include "PORT/TRIAL_PARTNER.H"
 
 /* Moves a rider along its path segment: limits the throttle change by the segment's length over its radius, then either rocks the throttle back and forth between 0 and 1 (mode 1, flipping direction at the ends) or steers it toward a target's projected distance along the segment (mode 2), eases the change through Graphu64_ApproachValue_TurretMove, clamps the throttle to 0..1 and places the rider at the segment's circle point for that throttle through Graphu64_InterpolateVector. */
 
@@ -26,7 +27,7 @@ extern f32 Graphu64_ApproachValue(f32, f32, f32, f32);
 
 extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
-/* Picks a rider's nearest target: walks the player list g_transientPlayerList for players within the segment's range at 0x54 (squared distance through Graphu64_GetSquaredDistance) that are not the rider's own player, are active and, in team play (g_gameSettings.counters.teams), are on the other team, keeps those with a clear line of sight between their raised centres through CCollision_SweepPoint (or whose blocker is the player itself), and records the nearest in the rider at 0x80 and in the result with its distance through Gu_Sqrtf_TurretMove, clearing both when none qualifies. */
+/* Picks a rider's nearest target: walks the player list g_transientPlayerList for players within the segment's range at 0x54 (squared distance through Graphu64_GetSquaredDistance) that are not the rider's own player, are active and, in team play (g_gameSettings.counters.teams), are on the other team, and are not the Trial pair of the player who deployed it (turret_foe), keeps those with a clear line of sight between their raised centres through CCollision_SweepPoint (or whose blocker is the player itself), and records the nearest in the rider at 0x80 and in the result with its distance through Gu_Sqrtf_TurretMove, clearing both when none qualifies. */
 
 
 
@@ -47,6 +48,19 @@ extern f32 Gobjinst_GetActorHeight(SharedPlayer *);
 extern s32 CCollision_SweepPoint(SharedPlayer *, CVector3, CVector3, char *);
 
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
+
+/* Whether a turret fires at a player: never at whoever is on the side of its owner, the human of a Trial and the partner
+ * included. A turret of the level has no owner and fires at all. */
+static s32 turret_foe(const SharedPlayer *owner, const SharedPlayer *other) {
+    if (owner == nullptr) {
+        return 1;
+    }
+    if (Player_AreTrialPair(owner, other)) {
+        return 0;
+    }
+    return g_gameSettings.counters.teams == 0 || owner->record->rank != other->record->rank;
+}
+
 void Turret_Move(LevelActor *owner, Dest *rider, s32 mode, SharedPlayer *target) {
     CTurretIntelligence *segment;
     f32 throttle;
@@ -149,11 +163,7 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, Dest *rider, CTargetInfo *r
                 enemy = 0;
                 if (((SharedPlayer *)(player->actor.behavior.animation))!= other && other->health != 0) {
 #line 146
-                    enemy = 1;
-                    if (g_gameSettings.counters.teams != 0) {
-                        enemy = ((SharedPlayer *)(player->actor.behavior.animation))->record->rank != other->record->rank;
-#line 149
-                    }
+                    enemy = turret_foe((SharedPlayer *)(player->actor.behavior.animation), other);
                 }
                 if (enemy) {
                     Graphu64_SubtractVectors(&to, &other->actor.position0, &player->actor.position0);

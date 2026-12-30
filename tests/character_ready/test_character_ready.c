@@ -1193,8 +1193,31 @@ static void check_trials_bot(void) {
         for (int i = 0; i < COM_SEAT_MAX; i++) {
             seated += g_gameSettings.playerSettings[i].enabled == 1;
         }
-        Test_Check(seated == 4 && bot->enabled == 1 && bot->locked == 1 && bot->rank == 0 && bot->team == 2,
+        Test_Check(seated == 4 && bot->enabled == 1 && bot->locked == 1 && bot->rank == 0 && bot->team == 1,
                    "each start seats the opponents anew and keeps the bot on the side of the human");
+    }
+    /* The partner takes the mean tier of the opponents, where a half rounds down and a drawn tier counts as the middle one. */
+    static const struct {
+        u8 tiers[3];
+        int opponents;
+        u8 partner;
+    } scaled[] = {{{2, 2}, 2, 2}, {{0, 0}, 2, 0}, {{0, 1}, 2, 0},    {{0, 0, 2}, 3, 1},
+                  {{3, 3}, 2, 1}, {{0, 2, 2}, 3, 1}, {{1, 2, 2}, 3, 2}, {{2}, 1, 2}};
+    for (size_t row = 0; row < sizeof scaled / sizeof scaled[0]; row++) {
+        preset = (Preset){0};
+        for (int j = 0; j < scaled[row].opponents; j++) {
+            preset.opponents[j][0] = (u8)(4 + j);
+            preset.opponents[j][1] = scaled[row].tiers[j];
+            preset.opponents[j][2] = 1;
+        }
+        g_currentStagePreset = &preset;
+        Stage_PlaceStageOpponents();
+        int seated = 0;
+        for (int i = 0; i < COM_SEAT_MAX; i++) {
+            seated += g_gameSettings.playerSettings[i].enabled == 1;
+        }
+        Test_Check(seated == 2 + scaled[row].opponents && bot->rank == 0 && bot->team == scaled[row].partner,
+                   "the partner is as skilled as the typical opponent, never copied from the hardest");
     }
     SharedPlayer one = {.record = human}, two = {.record = bot, .computerControlled = 1};
     SharedPlayer other = {.record = &g_gameSettings.playerSettings[4], .computerControlled = 1};

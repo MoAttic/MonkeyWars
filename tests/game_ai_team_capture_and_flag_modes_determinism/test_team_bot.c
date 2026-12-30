@@ -3,7 +3,10 @@
  * how its goal moves with the mode and a clean next match. No unit balances the teams: each player
  * takes the team they choose. */
 #include "test_world.h"
+#include "COMMON/OBJRECV5.H"
+#include "PORT/TRIAL_PARTNER.H"
 
+extern void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, struct TransientPlayerDamagePacket *damagePacket);
 extern s32 Playerai_FindHighestScoringPlayerIndex(CPlayerPool *pool);
 extern s32 Nav_CollectEnemyTargets(AiController *brain);
 extern s32 Target_UpdateTargetSelection(void *brain);
@@ -171,10 +174,46 @@ static void check_next_match(void) {
     }
 }
 
+/** The damage seat 0 takes from a hit of another seat, whose difficulty passes it on whole. */
+static s32 hit_of(int from, int seat) {
+    struct TransientPlayerDamagePacket packet = {.source = &g_w.players[from], .amount = 1000};
+    World_Record(from)->team = 2;
+    Playerai_CreditDamageSource(&g_w.players[seat], &packet);
+    return packet.amount;
+}
+
+/** In a two player Trial without teams the bot partner does Player 1 no harm under either friendly fire rule, so no stray hit
+ * of the partner kills Player 1 or gives a frag. With friendly fire off Player 1 spares the partner too. An opponent still
+ * hurts both, and the partner still hurts itself. */
+static void check_partner_damage(void) {
+    World_Boot(0xA5, MODE_SOLO, 1);
+    g_gameSettings.controllerMode = PARTNER_MODE_TWO_PLAYER;
+    g_gameSettings.multiplayerRuleBytes[0] = 0;
+    g_w.players[0].computerControlled = 0;
+    for (int i = 1; i < SEATS; ++i) {
+        World_Record(i)->locked = 1;
+    }
+    World_Record(1)->partner = PARTNER_CHOSEN;
+    Test_Check(World_Rules()->teams == 0, "a match without teams");
+    Test_Check(hit_of(1, 0) == 0, "the partner does Player 1 no harm");
+    Test_Check(hit_of(0, 1) == 0, "Player 1 does the partner no harm");
+    Test_Check(hit_of(2, 0) == 1000 && hit_of(2, 1) == 1000, "an opponent hurts both");
+    Test_Check(hit_of(1, 2) == 1000 && hit_of(0, 2) == 1000, "both hurt an opponent");
+    Test_Check(hit_of(1, 1) != 0, "the partner still hurts itself");
+    g_gameSettings.multiplayerRuleBytes[0] = 1;
+    Test_Check(hit_of(1, 0) == 0, "with friendly fire on, as a match starts, the partner still does Player 1 no harm");
+    Test_Check(hit_of(0, 1) == 1000, "with friendly fire on Player 1 hurts the partner");
+    Test_Check(hit_of(2, 0) == 1000, "with friendly fire on an opponent hurts Player 1");
+    g_gameSettings.multiplayerRuleBytes[0] = 0;
+    g_gameSettings.controllerMode = 0;
+    Test_Check(hit_of(1, 0) == 1000, "outside a Trial the bot is an opponent as any");
+}
+
 void Test_TeamBot(void) {
     check_leading_team();
     check_team_limit();
     check_targets();
+    check_partner_damage();
     check_goals();
     check_routes();
     check_next_match();

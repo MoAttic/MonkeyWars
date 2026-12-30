@@ -35,7 +35,7 @@ if(RAGE_SANITIZERS)
 endif()
 foreach(name hazard_devices turrets special_ai)
     set(target test_ai_determinism_${name})
-    add_executable(${target} test_${name}.c harness.c ${ai_units} ${engine_units} ${data_units})
+    add_executable(${target} test_${name}.c harness.c "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c" ${ai_units} ${engine_units} ${data_units})
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
     # The game headers are older C than the test's own units.

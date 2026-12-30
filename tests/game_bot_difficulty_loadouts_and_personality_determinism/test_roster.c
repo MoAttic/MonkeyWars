@@ -119,11 +119,9 @@ static void check_joining_players(void) {
     }
 }
 
-/* The shipped name table holds 50 rows: it lacks row 50, team 2 of character 18, which the seating
- * would read past its end (RANDOM_SETUPRANDOMTEAMS.c). Every other row is checked against the
- * reward tier names and row 50 is left unread. */
+/* The name table has a row for each character of each team, the names of the reward tiers. */
 static void check_name_table(void) {
-    for (int row = 0; row < TIERS * COLUMNS - 1; ++row) {
+    for (int row = 0; row < TIERS * COLUMNS; ++row) {
         Test_Check(strcmp((const char *)joinTeamName(row), g_rewardItemTiers[row].text[0]) == 0,
                    "the join name table agrees with the tier table");
     }

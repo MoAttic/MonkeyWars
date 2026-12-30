@@ -21,7 +21,7 @@ enum {
     STAGES = 36,
     WEAPONS = 22,
     /* The rows the table holds. Three tiers of the 17 roster rows would make 51. */
-    JOIN_NAMES = 50
+    JOIN_NAMES = 51
 };
 
 struct JoinName {

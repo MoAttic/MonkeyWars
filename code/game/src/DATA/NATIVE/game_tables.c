@@ -644,7 +644,8 @@ u32 g_characterSelectionMenuEntries[153] = {
     3587,
 };
 struct JoinName { void *name; int index; };
-struct JoinName g_joinPlayerNamesDefault[] = {
+/* A name for each of the 17 characters in each of the three costumes. */
+struct JoinName g_joinPlayerNamesDefault[51] = {
     {GAME_TEXT("TUROK"), 1},
     {GAME_TEXT("DRONE"), 2},
     {GAME_TEXT("CAMPAIN"), 3},
@@ -695,6 +696,7 @@ struct JoinName g_joinPlayerNamesDefault[] = {
     {GAME_TEXT("SYMBIONT"), 14},
     {GAME_TEXT("TAL SET"), 17},
     {GAME_TEXT("CLAW"), 18},
+    {GAME_TEXT("TEDDIES"), 0},
 };
 struct Cheat { void *code; void *label; int flags, sound; };
 struct Cheat g_encodedCheatDefinitions[] = {

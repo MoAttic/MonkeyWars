@@ -266,7 +266,9 @@ s32 Menu_DrivenSeat(s32 player) {
         return SELECT_NOBODY;
     }
     read_fighters(menu, fighters);
-    return SelectCrew_Seat(&menu->crew, fighters, player);
+    /* Where one player chooses for everybody any pad is that player's, as on Player Select. */
+    const bool one = SelectCrew_Hands(fighters) == 1 && player >= 0 && player < IN_PLAYERS;
+    return SelectCrew_Seat(&menu->crew, fighters, one ? 0 : player);
 }
 
 /** Tells whether a player chooses for a fighter now. */

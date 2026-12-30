@@ -96,12 +96,13 @@ extern void Player_UpdateFragTagSelection(CPlayerPool *);
 extern void Player_ReleaseWaitingPlayer(CPlayerPool *);
 
 /**
- * Tells whether the match is a Quickmatch of bots alone. Its bots listen to no pad, so pad 1 pauses it from the view.
+ * Tells whether bots alone play the match, however it was set up. Whoever holds a pad then watches it. A demo is no such match: a
+ * press ends it.
  * @param world The player pool.
- * @return true when it is.
+ * @return true when they do.
  */
-static bool spectated_match(const CPlayerPool *world) {
-    if (!Menu_IsQuickmatchMatch()) {
+static bool watched_match(const CPlayerPool *world) {
+    if (g_gameSettings.counters.transitionActive != 0) {
         return false;
     }
     for (const SharedPlayer *player = (const SharedPlayer *)world->m_ActiveList.head; player;
@@ -111,6 +112,47 @@ static bool spectated_match(const CPlayerPool *world) {
         }
     }
     return true;
+}
+
+/**
+ * Tells whether Start was pressed on a pad that moves nobody in the match.
+ * @param world The player pool.
+ * @return true for such a press. A demo and a network match take none.
+ */
+static bool spare_start(const CPlayerPool *world) {
+    if (g_gameSettings.counters.transitionActive != 0 || g_netSeam != NULL) {
+        return false;
+    }
+    for (int port = 0; port < IN_PLAYERS; port++) {
+        const struct ControllerProfile *const pad = &g_controllerProfiles[port];
+        bool moves = false;
+        for (const SharedPlayer *player = (const SharedPlayer *)world->m_ActiveList.head; player;
+             player = (const SharedPlayer *)player->next) {
+            const bool own = (const struct ControllerProfile *)player->controller == pad;
+            moves = moves || (own && !player->computerControlled);
+        }
+        if (!moves && Control_IsStartPressed(&g_controllerProfiles[port]) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Tells whether the pause bay may open for a player: the match runs, nothing covers it and the player lives. Nobody waits for a
+ * watched bot to come back.
+ * @param player The player whose bay it is.
+ * @param watched Whether bots alone play.
+ * @return true when it may.
+ */
+static bool may_pause(const SharedPlayer *player, bool watched) {
+    const struct GameplayCamera *const camera = (const struct GameplayCamera *)player->view;
+    const bool covered = g_netSeam != NULL /* no one stops a network match */ || G_FrontendActive() ||
+                         menu_sweep_stage(MENU_COVER_RESULTS) != MENU_SWEEP_IDLE ||
+                         Menu_CountLiveNodes(&g_gameSession.match.messages) != 0;
+    const bool runs = g_gameSettings.counters.state == 0 || g_gameSettings.local == 0;
+    const bool shown = camera != NULL && camera->messageList.list.count == 0;
+    return !covered && runs && shown && (watched || player->health != 0);
 }
 
 /* Hands the turn of a mouse, a gyro or a modern stick to the command of its player. */
@@ -161,20 +203,19 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
             /* No camera track holds a network match, as if someone pressed the button that skips it. */
             Cinema_RequestSequenceFade();
         }
-        const bool spectated = spectated_match(world);
+        const bool watched = watched_match(world), spare = spare_start(world);
         for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 97
-            struct ControllerProfile *pad = spectated && player->view ? &g_controllerProfiles[0]
-                                                                      : (struct ControllerProfile *)(player->controller);
+            /* A pad that moves nobody speaks for the people, and for the bots with a view where there are none. */
+            const bool own = Control_IsStartPressed((struct ControllerProfile *)(player->controller)) != 0;
+            const bool asked = own || (spare && player->view && (watched || !player->computerControlled));
             if (Cinema_IsSequenceActive() != 0 && ((u32)player->actionFlags & 0x8000u)) {
                 Cinema_RequestSequenceFade();
-            } else if (Control_IsStartPressed(pad) != 0) {
+            } else if (asked) {
 #line 100
                 if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
                     Cinema_RequestSequenceFade();
-                } else if (g_netSeam == NULL && !G_FrontendActive() && menu_sweep_stage(MENU_COVER_RESULTS) == MENU_SWEEP_IDLE /* no one stops a network match */ && Menu_CountLiveNodes(&g_gameSession.match.messages) == 0 && player->health != 0
-                           && ((uintptr_t)(player->view))!= 0 && ((struct GameplayCamera *)(player->view))->messageList.list.count == 0
-                           && (g_gameSettings.counters.state == 0 || g_gameSettings.local == 0)) {
+                } else if (may_pause(player, watched)) {
                     player->selection = -1;
                     player->choice = -1;
                     Frontend_OpenGameplayFrontend(player->record);

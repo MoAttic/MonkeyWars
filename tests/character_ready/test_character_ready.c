@@ -67,6 +67,7 @@ TrialCatalogue g_trialCatalogue;
 enum { TABLE_MODE_WIDTH = 320 };
 extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
 extern void Join_SeatJoinRequests(void);
+extern void MatchOptions_SeatBots(void);
 extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
 extern s32 Join_GetJoinRankThreshold(s32 column, s32 row);
 extern s32 Join_FindJoinModelIndex(s32 row, s32 id);
@@ -732,25 +733,29 @@ static void check_match_bots(void) {
                        page->open[seat->cell] && seat->levels[seat->level],
                    "a bot waits on a character the page offers, on a level that one plays on");
     }
-    Test_Check(page->drives[0] == 0 && page->drives[1] == SELECT_NOBODY, "the player starts on the own fighter");
+    Test_Check(page->drives[0] == 0, "the player starts on the own fighter");
     s_choices = 0;
     Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && s_choices == 1, "a choice is heard");
     page = shown(UI_SELECT_OWNER_CHARACTER);
     Test_Check(page->drives[0] == 1 && !page->seat[1].idle && page->seat[2].idle, "and the player goes on to the first bot");
     Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0) == MOTECH_OK && entry_of(1)->kind == KEY_SIXTH, "its cursor moves");
     enum { PLATE = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS };
-    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, PLATE, 0) == MOTECH_OK && entry_of(1)->level == 0 && Menu_FighterStep(1) == SELECT_STEP_FIGHTER,
-               "a press on a plate sets the level at once");
-    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0) == MOTECH_OK && entry_of(1)->level == 0 && entry_of(1)->choice == 0,
+    const int dealt = entry_of(1)->level;
+    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, PLATE + (dealt + 1) % UI_SELECT_LEVELS, 0) == MOTECH_OK && entry_of(1)->level == dealt &&
+                   Menu_FighterStep(1) == SELECT_STEP_FIGHTER,
+               "the level waits for its own step");
+    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0) == MOTECH_OK && entry_of(1)->level == dealt && entry_of(1)->choice == 0,
                "the strap turns nothing for a bot");
-    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, PLATE + 1, 0) == MOTECH_OK && entry_of(1)->level == 1, "another plate, another level");
+    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0) == MOTECH_OK && Menu_SetBotLevel(1, 1) == MOTECH_OK &&
+                   act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(1)->level == 1 && s_choices == 2,
+               "which sets it, and back leads to the character again");
     memset(s_unlocked, true, sizeof s_unlocked);
     Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIXED, 0) == MOTECH_OK && entry_of(1)->level == 2 &&
-                   act_as(1, MWUI_ACT_ACTIVATE, PLATE, 0) == MOTECH_OK && entry_of(1)->level == 2,
+                   Menu_SetBotLevel(1, 0) == MOTECH_ERR_INVALID && entry_of(1)->level == 2,
                "a character that plays on HARD alone stays there");
     Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && entry_of(1)->level == 1,
                "and the level chosen before comes back with another one");
-    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && s_choices == 2 &&
+    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && s_choices == 3 &&
                    entry_of(1)->selectionState == 1 && shown(UI_SELECT_OWNER_CHARACTER)->seat[1].step == SELECT_STEP_LEVEL,
                "accept on the character is heard and goes on to the level");
     Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && entry_of(1)->kind == KEY_EIGHTH,
@@ -772,6 +777,52 @@ static void check_match_bots(void) {
     Test_Check(act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Menu_FighterStep(1) == SELECT_STEP_FIGHTER, "then its character");
     Test_Check(act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(0)->selectionState == 1, "then the own fighter");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO, "and then leaves");
+    Join_ResetJoinRequestEntries();
+}
+
+/** Every fighter of the roster chosen for a bot goes into the match as itself on each level it plays on: its number, its first costume
+ * and its own name. A hard Adon in the costume of its level would be a Huntress. */
+static void check_bots_as_chosen(void) {
+    enum { BOT = 1 };
+    const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[Runner_JoinSlot(0)];
+    for (int row = 0; row < UI_SELECT_ROSTER; row++) {
+        const s32 number = Key_GetCharacterPreviewModel(g_frontendKeyEntries[row].key);
+        for (int level = 0; level < UI_SELECT_LEVELS; level++) {
+            if (!Join_PlaysTier(number, level)) {
+                continue;
+            }
+            open_characters(1);
+            memset(s_unlocked, true, sizeof s_unlocked);
+            Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK &&
+                           act_as(BOT, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + row, 0) == MOTECH_OK &&
+                           act_as(BOT, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * BOT + level, 0) == MOTECH_OK,
+                       "the bot is chosen, then its level");
+            MatchOptions_SeatBots();
+            Test_Check(seat->enabled && seat->locked && Fighter_Number(seat) == number && seat->look == 0, "the bot is the fighter that was chosen");
+            Test_Check(seat->team == level && seat->variant == 0, "on its level, in the first costume");
+            Test_Check(strcmp((const char *)seat->name, g_rewardItemTiers[row].text[g_gameSettings.language]) == 0, "and by its own name");
+        }
+    }
+    Join_ResetJoinRequestEntries();
+}
+
+/** Any pad chooses for a match of bots alone, and for one person. */
+static void check_any_pad(void) {
+    open_maps((Headcount){0, 2});
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + ENTRY_HOPELESS, 0) == MOTECH_OK, "two bots alone are chosen");
+    for (int bot = 0; bot < 2; bot++) {
+        const UI_SelectState *page = shown(UI_SELECT_OWNER_CHARACTER);
+        for (int pad = 0; pad < UI_SELECT_PLAYERS; pad++) {
+            Test_Check(page->drives[pad] == bot, "every pad moves the one cursor");
+        }
+        Test_Check(take_step(bot) == MOTECH_OK && take_step(bot) == MOTECH_OK, "the bot is ready");
+    }
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS, "and both lead on");
+    Join_ResetJoinRequestEntries();
+    open_characters(1);
+    for (int pad = 0; pad < UI_SELECT_PLAYERS; pad++) {
+        Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->drives[pad] == 0, "one person chooses with any pad");
+    }
     Join_ResetJoinRequestEntries();
 }
 
@@ -1852,6 +1903,8 @@ int main(void) {
     check_seats_choose();
     check_bot_default();
     check_match_bots();
+    check_bots_as_chosen();
+    check_any_pad();
     check_match_starts();
     check_ready_beat();
     check_eight_people();

@@ -36,6 +36,7 @@
 #include "test_check.h"
 #include "test_text.h"
 #include "test_matrix.h"
+#include "input/in_players.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/player_select.h"
 
@@ -118,7 +119,7 @@ void G_SelectSnapshot(int owner, UI_SelectState *state)
     state->seat[0] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1};
     state->loadout[0] = (UI_SelectLoadout){.seated = true, .choosing = true};
     for (int player = 0; player < UI_SELECT_PLAYERS; ++player)
-        state->drives[player] = player;
+        state->drives[player] = 0; /* any pad chooses for the one player */
 }
 
 /**
@@ -499,6 +500,36 @@ static void check_back(int owner, const Window *window)
 }
 
 /**
+ * Proves that the pad of every seat has a page in hand as the first one does: it moves, turns, confirms and goes back, and the game gets
+ * the same action. The pause pages and the front end are among them, so nobody has to find the first pad.
+ * @param owner the screen owner
+ */
+static void check_every_pad(int owner)
+{
+    static const MwuiInput inputs[] = {MWUI_IN_DOWN, MWUI_IN_UP, MWUI_IN_RIGHT, MWUI_IN_LEFT, MWUI_IN_ACCEPT, MWUI_IN_BACK};
+    enum { INPUTS = sizeof inputs / sizeof inputs[0] };
+    struct { int calls, kind, id, delta, focus; } first[INPUTS];
+    for (int pad = 0; pad < IN_PLAYERS; ++pad) {
+        check(UI_ScreenOpen(owner) == MOTECH_OK, "screen %d opens for pad %d", owner, pad + 1);
+        for (int i = 0; i < INPUTS; ++i) {
+            g_calls = g_kind = g_id = g_delta = 0;
+            check(UI_ScreenInput(inputs[i], pad, 0.5f, 0.5f) == MOTECH_OK, "screen %d takes input %d of pad %d", owner, i, pad + 1);
+            const int focus = UI_SceneFocus(layer_of(owner));
+            if (pad == 0) {
+                first[i].calls = g_calls, first[i].kind = g_kind, first[i].id = g_id, first[i].delta = g_delta, first[i].focus = focus;
+                continue;
+            }
+            check(g_calls == first[i].calls && g_kind == first[i].kind && g_id == first[i].id && g_delta == first[i].delta &&
+                      focus == first[i].focus,
+                  "input %d of pad %d does on screen %d what the first pad does", i, pad + 1, owner);
+        }
+        check(first[INPUTS - 1].calls > 0, "back reaches the game on screen %d", owner);
+        check(UI_ScreenClose(owner) == MOTECH_OK, "screen %d closes", owner);
+        UI_ScreenReset();
+    }
+}
+
+/**
  * Clicks every screen.
  * @return 0 when every screen takes its click
  */
@@ -557,6 +588,7 @@ int main(void)
         check(UI_ScreenClose(owner) == MOTECH_OK, "screen %d closes", owner);
         /* Settle layers between screens since this test never steps the transition ticker. */
         UI_ScreenReset();
+        check_every_pad(owner);
     }
     for (int gesture = 0; gesture < GESTURE_COUNT; ++gesture)
         check(turns[gesture] > 0, "a row of pointer kind %d was swept", gesture);

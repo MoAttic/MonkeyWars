@@ -939,9 +939,9 @@ static void every_player_pauses(void) {
     }
 }
 
-/* A Quickmatch of bots alone is paused by pad 1 from the watched bot's view. The same bots in a
- * match set up by hand listen to their own controllers. */
-static void bots_alone_pause_from_pad_one(void) {
+/* A match of bots alone is paused by any pad from the view of the watched bot, however it was set up and whether or not that bot
+ * lives, and any pad leaves it again. */
+static void any_pad_pauses_bots_alone(void) {
     enum { WATCHED = 2 };
     in_match(0xA5);
     for (int i = 0; i < PLAYERS; i++) {
@@ -950,19 +950,35 @@ static void bots_alone_pause_from_pad_one(void) {
     }
     for (int quick = 1; quick >= 0; quick--) {
         s_quick = quick;
-        s_log[0] = '\0';
-        press_start(1u << (unsigned)(quick ? WATCHED : 0));
-        Test_Check(!G_MatchPaused() && count_of("o1 ") == 0,
-                   "a pad the view does not listen to opens nothing");
-        steps(8);
-        press_start(1u << (unsigned)(quick ? 0 : WATCHED));
-        Test_Check(G_MatchPaused() && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT &&
-                       s_pauseFighter == s_players[WATCHED].record,
-                   "the pause bay shows the watched bot");
-        Test_Check(act_pause(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0) == MOTECH_OK && !G_MatchPaused(),
-                   "Back resumes");
-        steps(8);
+        for (int pad = 0; pad < IN_PLAYERS; pad++) {
+            const int health = s_players[WATCHED].health;
+            s_players[WATCHED].health = pad % 2 ? 0 : health;
+            s_log[0] = '\0';
+            press_start(1u << (unsigned)pad);
+            Test_Check(G_MatchPaused() && count_of("o1 ") == 1 && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT &&
+                           s_pauseFighter == s_players[WATCHED].record,
+                       "one pause bay shows the watched bot");
+            Test_Check(act_pause(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0) == MOTECH_OK && !G_MatchPaused(),
+                       "Back resumes");
+            s_players[WATCHED].health = health;
+            steps(8);
+        }
     }
+    g_gameSettings.counters.transitionActive = 1;
+    s_log[0] = '\0';
+    press_start(1);
+    Test_Check(!G_MatchPaused() && count_of("o1 ") == 0, "a demo has no pause");
+}
+
+/* A pad that moves nobody pauses the match of the people. */
+static void spare_pad_pauses_people(void) {
+    enum { SPARE = IN_PLAYERS - 1 };
+    static_assert(SPARE >= PLAYERS, "the last pad moves nobody here");
+    in_match(0xA5);
+    s_log[0] = '\0';
+    press_start(1u << (unsigned)SPARE);
+    Test_Check(G_MatchPaused() && count_of("o1 ") == 1, "the match stands");
+    Test_Check(act_pause(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0) == MOTECH_OK && !G_MatchPaused(), "Back resumes");
 }
 
 static void paused_match_holds(void) {
@@ -1276,7 +1292,8 @@ static const struct {
     SCENARIO(demo_press_abort),
     SCENARIO(demo_timeout_restarts_boot),
     SCENARIO(every_player_pauses),
-    SCENARIO(bots_alone_pause_from_pad_one),
+    SCENARIO(any_pad_pauses_bots_alone),
+    SCENARIO(spare_pad_pauses_people),
     SCENARIO(paused_match_holds),
     SCENARIO(pause_is_refused),
     SCENARIO(cup_skip),

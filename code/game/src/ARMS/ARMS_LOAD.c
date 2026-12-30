@@ -15,6 +15,7 @@
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/PACK_ARMS.H"
 #include "PORT/RUNNER_MATCH.H"
+#include "PORT/TRIAL_PARTNER.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "WEAPONS/WEAPON_POOLS.H"
 #include "pack_arms.h"
@@ -474,6 +475,20 @@ static void arm_bot(SharedPlayer *player) {
 }
 
 /**
+ * Tells whether the pack weapons of a settings record are those of the match in play. A one player trial and a trial of the
+ * catalog give their own weapons, and an opponent of a trial has those of its fighter, so what an earlier match left in the
+ * record is not theirs.
+ * @param record The settings of the player.
+ * @return True when the player carries them.
+ */
+static bool carries_rack(const Shared_PlayerSettingsRecord *record) {
+    enum { MODE_MATCH = 0, MODE_ONE_PLAYER = 1, MODE_CATALOG = 4 };
+    const int mode = g_gameSettings.controllerMode;
+    const bool opponent = mode != MODE_MATCH && record->locked == 1 && !Seat_IsTrialPartner(record);
+    return mode != MODE_ONE_PLAYER && mode != MODE_CATALOG && !opponent;
+}
+
+/**
  * Takes every pack weapon from a player and gives those of the settings record.
  * @param player The player, whose shared stores hold what the spawn gave.
  */
@@ -488,6 +503,8 @@ void PackArms_Arm(SharedPlayer *player) {
         arm_bot(player);
         return;
     }
+    if (!carries_rack(record))
+        return;
     for (s32 place = 0; place < WEAPON_PLACES; ++place) {
         const s32 number = record->packWeapons[place];
         if (number >= PACK_WEAPON_FIRST && PackArms_Give(player, number, place))

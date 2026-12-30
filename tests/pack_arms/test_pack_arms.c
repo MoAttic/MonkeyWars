@@ -429,6 +429,21 @@ static void arms_a_seat(void) {
     Test_Check(rounds_of(player, ZAPPER) == 24, "a new round starts afresh");
 }
 
+/** What an earlier match left in a record stays out of a one player trial, of a trial of the catalog and of an opponent's hands. */
+static void stays_out_of_a_trial(void) {
+    static const struct {
+        u8 mode, locked;
+        bool carried;
+    } rows[] = {{0, 0, true}, {1, 0, false}, {2, 0, true}, {4, 0, false}, {5, 0, true}, {1, 1, false}, {2, 1, false}, {5, 1, false}};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        SharedPlayer *player = stand(500.0f);
+        g_gameSettings.controllerMode = rows[i].mode;
+        s_records[0].locked = rows[i].locked;
+        PackArms_Arm(player);
+        Test_Check((Weapon_InPlace(player, 1) == ZAPPER) == rows[i].carried, "a rack arms the match it was chosen for alone");
+    }
+}
+
 /** The first reset of a round arms a player who has no character yet. The rounds of the spawn stay as they are then. */
 static void arms_before_the_character(void) {
     SharedPlayer *player = stand(500.0f);
@@ -741,6 +756,7 @@ int main(void) {
     }
     fill_pack();
     arms_a_seat();
+    stays_out_of_a_trial();
     arms_before_the_character();
     fires_at_once();
     runs_dry();

@@ -15,6 +15,7 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "WEAPONS/WEAPON_RACK.H"
 #include "PORT/PACK_ARMS.H"
+#include "PORT/TRIAL_PARTNER.H"
 
 /* Picks a computer player's next weapon: in state 14 defers to Nav_RequestRandomArmedWeapon; otherwise gathers the loaded weapons it carries (slot kinds from 0x4C3, with ammunition and allowed by Nav_IsWeaponAllowed_de), filtering the specials by the record's weapon mode (mode 0 or an unknown mode, reset to 0, skips class-1 weapons and treats kind 6 as 5; modes 0 and 1 skip class-2 weapons; mode 2 allows all), and unless it already holds one of them and should keep it (holding kind 4 in gear 2, Particle_CountOwnerListOneEffects reporting a threat, or a 79 percent roll through Nav_RollRandom_de) chooses one at random into 0x770, clearing the brain's switch timer at 0x2E4 when it changes. */
 
@@ -302,15 +303,21 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
     }
     holding = 0;
     count = 0;
+    /* A bot on the side of the players of a run fights with its rack alone, and with every weapon of it. */
+    const SharedPlayer *const bot = (const SharedPlayer *)brain->player;
+    const bool racked = g_gameSettings.controllerMode == PARTNER_MODE_RUN && Seat_IsTrialPartner(bot->record);
     for (i = count; i < 8; i++) {
         weapon = ((struct Model *)(((SharedPlayer *)(brain->player))->actor.definition))->slots[i];
 #line 50
         weapon -= 1219;
+        if (racked) {
+            weapon = Weapon_InPlace(bot, (s32)i);
+        }
         if (weapon < 0 || ammo[i] == 0 || Playerai_PlayerHasAmmoForWeapon(((SharedPlayer *)(brain->player)), weapon) == 0) {
 #line 52
             continue;
         }
-        if ((u32)weapon >= 2) {
+        if ((u32)weapon >= 2 && !racked) {
             switch (((SharedPlayer *)(brain->player))->record->team) {
 #line 56
             case 1:

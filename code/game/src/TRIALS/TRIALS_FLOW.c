@@ -561,12 +561,7 @@ int TrialsFlow_Catalog(TrialsCatalog *catalog) {
     join_strip(&map);
     *catalog = (TrialsCatalog){.map = &map, .fighters = s_run.seats};
     for (int i = 0; i < s_run.seats; i++) {
-        for (int column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
-            const EquipEntry *item = Equip_ColumnItem(column, Equip_ColumnEntry(column, s_run.seat[i].weapon[column + 1]));
-            if (item != nullptr) {
-                catalog->loadout[i].badge[catalog->loadout[i].badges++] = item->item;
-            }
-        }
+        catalog->loadout[i].badges = TrialsFlow_Loadout(s_seat[i], catalog->loadout[i].badge, CONSOLE_FRAME_BADGES);
     }
     return MOTECH_OK;
 }
@@ -673,6 +668,26 @@ static int run_seat(s32 player) {
         }
     }
     return -1;
+}
+
+/**
+ * Reads the pictures of the weapons a player of the run carries into the next match. The record of the seat is armed only as that
+ * match starts, so every page before it reads the run.
+ * @param player The player.
+ * @param badges Receives the pictures.
+ * @param most The most pictures it takes.
+ * @return How many were written, 0 for a player who sits outside the run.
+ */
+int TrialsFlow_Loadout(s32 player, int *badges, int most) {
+    const int seat = run_seat(player);
+    int count = 0;
+    for (int column = 0; seat >= 0 && column < EQUIP_ITEM_COLUMNS && count < most; column++) {
+        const EquipEntry *item = Equip_ColumnItem(column, Equip_ColumnEntry(column, s_run.seat[seat].weapon[column + 1]));
+        if (item != nullptr) {
+            badges[count++] = item->item;
+        }
+    }
+    return count;
 }
 
 /**

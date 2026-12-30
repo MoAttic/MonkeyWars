@@ -35,6 +35,9 @@ own. The second fighter draws from the 14 that are left. Both weapons join the a
 with fixed weapons keeps those. A save holds the weapons themselves, so this draw does not raise `TRIALS_GENERATOR`. The maps of
 packs draw nothing.
 
+A match arms its players from the run alone. Each one starts with the first weapon of its rack in hand, in the order of the columns
+of the chooser, and with one pickup of the ammunition it draws on. The map and the notice before the match show that same rack.
+
 ## Rooms and links
 
 A page has six floors of seven columns. The gates stand on the sixth floor.

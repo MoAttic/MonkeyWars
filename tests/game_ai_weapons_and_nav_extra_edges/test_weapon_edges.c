@@ -14,6 +14,7 @@
 enum { WEAPONS = 22, ITEM_BASE = 1219, CLASS_ONE = 1, CLASS_TWO = 2 };
 
 Shared_World g_world;
+Shared_Game g_gameSettings; /* a match of no Trials run */
 WeaponRecord *g_weaponInfoByType[WEAPONS];
 
 void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo);

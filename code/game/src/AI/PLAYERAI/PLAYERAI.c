@@ -983,11 +983,17 @@ static u32 ammo_class_bit(const void *mode) {
     return mode != nullptr ? 1U << (u32) * (const s16 *)mode : 0U;
 }
 
-/* A person holding a drawn Quickmatch rack spawns with one weapon pickup of each ammunition class the rack draws on, held to
- * the capacity of the character, and with none of the others. Quickmatch is a local multiplayer match: a trial and a mission
- * arm a seat their own way and leave the mark of an earlier match unread. */
+/* Whether a player fights on the side of a Trials run: a person, the bot chosen for Player 2 or an ally. */
+static bool plays_run(const SharedPlayer *actor) {
+    return g_gameSettings.local == 1 && g_gameSettings.controllerMode == PARTNER_MODE_RUN && Player_IsTrialSide(actor);
+}
+
+/* A person holding a drawn Quickmatch rack, and a player of a run that brought a supply, spawns with one weapon pickup of each
+ * ammunition class the rack draws on, held to the capacity of the character, and with none of the others. A trial of the
+ * cartridge and a mission arm a seat their own way and leave the mark of an earlier match unread. */
 static void supply_drawn_rack(SharedPlayer *actor) {
-    if (g_gameSettings.local != 1 || g_gameSettings.controllerMode != 0 || !Player_IsHumanSeat(actor)) {
+    const bool quickmatch = g_gameSettings.local == 1 && g_gameSettings.controllerMode == 0 && Player_IsHumanSeat(actor);
+    if (!quickmatch && !plays_run(actor)) {
         return;
     }
     const Shared_PlayerSettingsRecord *record = actor->record;
@@ -1012,9 +1018,40 @@ static void supply_drawn_rack(SharedPlayer *actor) {
     }
 }
 
+/* The weapon a player takes in hand: the one of the first place, as on the cartridge. The rack of a run may leave that place
+ * empty, so its player takes the first weapon in the order of the columns of the chooser. */
+static s32 weapon_in_hand(const SharedPlayer *actor) {
+    static const u8 columns[] = {1, 2, 5, 6, 4};
+    s32 weapon = Weapon_InPlace(actor, columns[0]);
+    for (size_t i = 1; weapon < 0 && plays_run(actor) && i < sizeof columns; i++) {
+        weapon = Weapon_InPlace(actor, columns[i]);
+    }
+    return weapon;
+}
+
+/* A player of a run fires the weapon in hand at once: each ammunition class it draws on holds one weapon pickup at least. */
+static void supply_run_weapon(SharedPlayer *actor, s32 weapon) {
+    enum { LAST_CARRIED = 15 };
+    if (!plays_run(actor) || actor->actor.definition == nullptr || weapon <= 0 || weapon > LAST_CARRIED) {
+        return;
+    }
+    const WeaponRecord *info = Weapon_Info(actor, weapon);
+    const u32 classes = ammo_class_bit(info->classes.weaponClass) | ammo_class_bit(info->classes.alternateClass);
+    for (s32 ammoClass = 0; ammoClass < AMMO_CLASS_COUNT; ammoClass++) {
+        if ((classes & 1U << (u32)ammoClass) != 0) {
+            const s32 capacity = Player_GetAmmoCapacity(actor, ammoClass);
+            const s32 pickup = pickup_rounds(ammoClass);
+            const s32 rounds = pickup < capacity ? pickup : capacity;
+            if (actor->ammo[ammoClass] < rounds) {
+                actor->ammo[ammoClass] = (s16)rounds;
+            }
+        }
+    }
+}
+
 /* Resets a player record for a new round: clears the ammo and the 22 action slots, marks every action but the first
    unavailable when the match is local and the player has a definition and no bonus, calls the setup for the current mode,
-   sets the starting ammo by whether the player has a definition (and by the drawn rack of a Quickmatch seat), and chooses the starting weapon (fixed for states 17 and
+   sets the starting ammo by whether the player has a definition (and by the drawn rack of a Quickmatch seat or the supply of a run), and chooses the starting weapon (fixed for states 17 and
    18, none for a bonus profile, the low half of the second loadout word of the definition when the player is a computer, else the first
    action marked 1) before loading the weapon's animation table and count. */
 extern int Weapon_HoldPinned(void *player);
@@ -1102,7 +1139,8 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
                 actor->selectedWeapon = 0;
             }
         } else {
-            k = Weapon_InPlace(actor, 1);
+            k = weapon_in_hand(actor);
+            supply_run_weapon(actor, k);
             if (k >= 0) {
                 actor->requestedWeapon = (s16)k;
                 actor->selectedWeapon = (s16)k;

@@ -104,6 +104,15 @@ const char *TrialsFlow_Theme(void);
  */
 int TrialsFlow_MapAction(const MwuiAction *action);
 
+/**
+ * Reads the pictures of the weapons a player of the run carries into the next match. The record of the seat is armed only as that
+ * match starts, so every page before it reads the run.
+ * @param player The player.
+ * @param badges Receives the pictures.
+ * @param most The most pictures it takes.
+ * @return How many were written, 0 for a player who sits outside the run.
+ */
+int TrialsFlow_Loadout(s32 player, int *badges, int most);
 
 /** Tells whether a player may carry a weapon in the chooser. Outside a run every weapon goes. */
 bool TrialsFlow_WeaponOpen(s32 player, s32 weapon);

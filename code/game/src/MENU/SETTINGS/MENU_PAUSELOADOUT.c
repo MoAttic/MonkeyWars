@@ -111,7 +111,10 @@ static int character_weapons(const Shared_PlayerSettingsRecord *record, int play
 
 int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons) {
     const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
-    const bool chosen = g_gameSettings.controllerMode == 2 || g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
+    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+        return TrialsFlow_Loadout(player, weapons_out, max_weapons);
+    }
+    const bool chosen = g_gameSettings.controllerMode == 2;
     return chosen ? carried_weapons(record, weapons_out, max_weapons)
                   : character_weapons(record, player, weapons_out, max_weapons);
 }

@@ -19,8 +19,9 @@
 int UI_Options_GetPauseLoadout(const struct Shared_PlayerSettingsRecord *record, int *weapons_out, int max_weapons);
 
 /**
- * Reads the weapon icons of a seat on the mission tree: the loadout it chose for a two player trial, else the weapons of its
- * character, which in a one player trial are the ones the player's profile has unlocked.
+ * Reads the weapon icons of a seat on the mission tree: the weapons a run carries into its next match, the loadout the seat
+ * chose for a two player trial, else the weapons of its character, which in a one player trial are the ones the player's profile
+ * has unlocked.
  * @param player The seat, below IN_PLAYERS.
  * @param weapons_out Receives the archive pictures of the weapons.
  * @param max_weapons The most icons it takes.

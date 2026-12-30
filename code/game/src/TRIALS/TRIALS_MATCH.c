@@ -107,6 +107,7 @@ void TrialsMatch_ArmOwn(Shared_PlayerSettingsRecord *record) {
 
     memset(record->weapons, 0, sizeof record->weapons);
     memset(record->loadout, 0, sizeof record->loadout);
+    memset(record->packWeapons, 0, sizeof record->packWeapons);
     record->drawnRack = 0;
     for (int slot = 0; model != nullptr && slot < CHARACTER_SLOTS; slot++) {
         const s32 weapon = Weapon_IndexOfModelId(model->slots[slot]);

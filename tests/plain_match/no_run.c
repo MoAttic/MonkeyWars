@@ -25,6 +25,12 @@ int TrialsFlow_Catalog(TrialsCatalog *catalog) {
     (void)catalog;
     return MOTECH_ERR_NOT_FOUND;
 }
+int TrialsFlow_Loadout(s32 player, int *badges, int most) {
+    (void)player;
+    (void)badges;
+    (void)most;
+    return 0;
+}
 const char *TrialsFlow_Heading(void) {
     return "";
 }

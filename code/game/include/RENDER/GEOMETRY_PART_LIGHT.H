@@ -35,4 +35,19 @@ static inline void Geometry_PartLightState(uint32_t flags, const uint8_t record[
     out->enabled = true;
 }
 
+/**
+ * Adds the light behind a preview to the light state of one part. A part that reads no light takes none.
+ * @param record Light record: the grey of the light at 19, the signed way to it at 20.
+ * @param out Light state of the part.
+ */
+static inline void Geometry_PartRim(const uint8_t record[24], R_LightState *out) {
+    const float n[3] = {(float)(int8_t)record[20], (float)(int8_t)record[21], (float)(int8_t)record[22]};
+    const float length = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    if (!out->enabled || !(length > 0.0f))
+        return;
+    out->rim = (float)record[19] / 255.0f;
+    for (int k = 0; k < 3; ++k)
+        out->rim_direction[k] = n[k] / length;
+}
+
 #endif

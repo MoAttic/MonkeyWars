@@ -9,7 +9,11 @@ struct Shared_ParticleLighting {
     u8 diffuse[3], reservedB;
     u8 diffuseCopy[3], reservedF;
     s8 direction[3];
-    u8 reserved13[5];
+    /* The light behind a fighter in a bay of a menu, which only a draw of a preview reads: its grey and the way to it. The
+     * cartridge has zero bytes here. */
+    u8 rim;
+    s8 rimDirection[3];
+    u8 reserved17;
 } __attribute__((aligned(4)));
 _Static_assert(sizeof(Shared_ParticleLighting) == 24, "particle lighting block");
 extern Shared_ParticleLighting g_defaultParticleLighting;

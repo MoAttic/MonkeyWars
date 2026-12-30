@@ -28,6 +28,16 @@ Shared_ParticleLighting *Preview_StageLight(void) {
     return &record;
 }
 
+Shared_ParticleLighting *Preview_BayLight(void) {
+    static Shared_ParticleLighting record;
+    record = *Preview_StageLight();
+    record.rim = 150;
+    record.rimDirection[0] = 42; /* the left of the picture */
+    record.rimDirection[1] = 74;
+    record.rimDirection[2] = -84;
+    return &record;
+}
+
 PreviewSpinPose Preview_StageSpin(PreviewSpinRate rate, double time) {
     PreviewSpinState state = {0};
     PreviewSpinPose pose = {0};

@@ -231,6 +231,8 @@ typedef struct {
     float ambient[3];
     float diffuse_color[3];
     float diffuse_direction[3];
+    float rim; /* the grey of a second light, which stands behind what it lights, 0 for none */
+    float rim_direction[3];
 } R_LightState;
 /* The frame's lights and the shadow tiles that shade them, as MoTech's light_surface.glsl reads them (motech/shadow.h).
  * They have no fixed count: the GPU backend reads them from storage buffers. Positions are in the space the pass's model
@@ -439,8 +441,8 @@ int R_FogGetLevel(void);
  * the fog changes, so a screen or underwater tint, which is not fog, stays whole. */
 R_FogState R_FogResolve(const R_FogState *submitted);
 bool R_ValidateLight(const R_LightState *light);
-/* Multiplies the rgb of a vertex colour by the light's ambient plus diffuse term for a normal in the space of
- * diffuse_direction, which points at the light. A normal of zero length gets the ambient term alone. */
+/* Multiplies the rgb of a vertex colour by the light's ambient plus diffuse term and its rim for a normal in the space of
+ * diffuse_direction and rim_direction, which point at their lights. A normal of zero length gets the ambient term alone. */
 void R_LightShadeVertex(const R_LightState *light, const float normal[3], float color[4]);
 bool R_ValidatePass(const R_Pass *pass);
 /* Validates what the pass's checked mark leaves open and marks it R_CHECKED_ALL. table_known says that the caller validated

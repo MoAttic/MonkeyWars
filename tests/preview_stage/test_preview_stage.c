@@ -82,6 +82,16 @@ static void check_light(void) {
     Test_Check(Preview_StageLight() == light, "every preview reads one record");
 }
 
+/** The light of a bay is the light of every preview with a second one behind the fighter, above and at the left of the picture. */
+static void check_bay_light(void) {
+    const Shared_ParticleLighting *light = Preview_StageLight(), *bay = Preview_BayLight();
+    Test_Check(memcmp(bay->ambient, light->ambient, 3) == 0 && memcmp(bay->diffuse, light->diffuse, 3) == 0 &&
+                   memcmp(bay->direction, light->direction, 3) == 0,
+               "a bay keeps the light of the previews");
+    Test_Check(light->rim == 0 && bay->rim > 0, "and adds one of its own, which no other preview has");
+    Test_Check(bay->rimDirection[0] > 0 && bay->rimDirection[1] > 0 && bay->rimDirection[2] < 0, "from behind, above and the left");
+}
+
 /** Ticks of a rate stand after three seconds where one step of three seconds stands. */
 static int check_ticks(const TestMatrixRate *rate, void *user) {
     PreviewSpinState state = {0};
@@ -159,6 +169,7 @@ static void check_item(void) {
 
 int main(void) {
     check_light();
+    check_bay_light();
     Test_Check(TestMatrix_EachRate(check_ticks, NULL) == 0 && TestMatrix_EachRate(check_pictures, NULL) == 0, "every rate");
     check_refusals();
     const PreviewSpinPose pose = Preview_StageSpin(k_rate, 100.0);

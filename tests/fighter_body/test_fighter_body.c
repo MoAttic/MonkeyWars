@@ -265,11 +265,11 @@ void Geometry_InitializeModelRenderState(void) {
 }
 void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 variation) {
     (void)resource, (void)segment, (void)lit, (void)variation;
-    Test_Check(lights == &s_light, "a portrait takes the light of the previews");
+    Test_Check(lights == &s_light, "a portrait takes the light of a bay");
     Test_Check(s_owner != NULL, "the poses of a portrait have an owner");
     s_drawn = matrix;
 }
-Shared_ParticleLighting *Preview_StageLight(void) {
+Shared_ParticleLighting *Preview_BayLight(void) {
     return &s_light;
 }
 void Geometry_PreviewOwner(const void *owner) {

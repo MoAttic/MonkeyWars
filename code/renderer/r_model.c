@@ -3392,7 +3392,11 @@ static bool placed_shade_same(const Placed *at, const R_ModelState *state, bool 
     const bool direction = memcmp((const unsigned char *)at->lights.diffuse_direction,
                                   (const unsigned char *)state->lights.diffuse_direction,
                                   sizeof at->lights.diffuse_direction) == 0;
-    return ambient && colour && direction;
+    const bool rim = memcmp((const unsigned char *)&at->lights.rim, (const unsigned char *)&state->lights.rim,
+                            sizeof at->lights.rim) == 0 &&
+                     memcmp((const unsigned char *)at->lights.rim_direction, (const unsigned char *)state->lights.rim_direction,
+                            sizeof at->lights.rim_direction) == 0;
+    return ambient && colour && direction && rim;
 }
 
 /**

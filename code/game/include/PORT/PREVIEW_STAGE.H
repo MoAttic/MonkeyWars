@@ -19,6 +19,13 @@
 Shared_ParticleLighting *Preview_StageLight(void);
 
 /**
+ * Gives the light record of a fighter in a bay: the light of every preview, and a second one a little behind him, above and to the
+ * left. It draws a thin bright edge on his hair and his shoulders and leaves his face as it is.
+ * @return The record, which lives as long as the game.
+ */
+Shared_ParticleLighting *Preview_BayLight(void);
+
+/**
  * Gives where a model stands in its spin.
  * @param rate Radians of the turn and of the wobble in one unit of time.
  * @param time Units of time since the spin started, 0 or more.

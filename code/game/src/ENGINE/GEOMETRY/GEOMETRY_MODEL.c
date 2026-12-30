@@ -594,6 +594,8 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     state.clock = g_gameLoopFrameCount;
     state.blend = draw->blend_forced ? draw->blend : (R_BlendMode)pack->materials[material].blend_mode;
     part_light_state(pack->parts[part].flags, draw->lights, &state.lights);
+    if (s_owner_preview && draw->lights != NULL)
+        Geometry_PartRim(draw->lights, &state.lights);
     if (draw->lit != NULL) {
         if (draw->lit->model != key)
             G_Fatal("Geometry: the light of model key %u was given to model key %u", draw->lit->model, key);

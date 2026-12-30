@@ -371,23 +371,29 @@ bool R_ValidateLight(const R_LightState *light) {
             light->diffuse_direction[i] < -1.0f || light->diffuse_direction[i] > 1.0f)
             return false;
     }
-    return true;
+    if (!(light->rim >= 0.0f) || light->rim > 1.0f || !finite_array(light->rim_direction, 3))
+        return false;
+    return fabsf(light->rim_direction[0]) <= 1.0f && fabsf(light->rim_direction[1]) <= 1.0f &&
+           fabsf(light->rim_direction[2]) <= 1.0f;
+}
+
+/* How much a surface with a normal of some length faces a light, 0 for one that faces away. */
+static float facing_of(const float normal[3], float length, const float toward[3]) {
+    return fmaxf((normal[0] * toward[0] + normal[1] * toward[1] + normal[2] * toward[2]) / length, 0.0f);
 }
 
 void R_LightShadeVertex(const R_LightState *light, const float normal[3], float color[4]) {
     if (!light || !normal || !color)
         return;
     const float length = sqrtf(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
-    float facing = 0.0f;
+    float facing = 0.0f, rim = 0.0f;
     /* A normal that is not finite, or whose length overflows, gets the ambient term alone: inf / inf is NaN. */
     if (length > 1e-12f && isfinite(length)) {
-        const float *d = light->diffuse_direction;
-        facing = (normal[0] * d[0] + normal[1] * d[1] + normal[2] * d[2]) / length;
-        if (facing < 0.0f)
-            facing = 0.0f;
+        facing = facing_of(normal, length, light->diffuse_direction);
+        rim = light->rim > 0.0f ? light->rim * facing_of(normal, length, light->rim_direction) : 0.0f;
     }
     for (int k = 0; k < 3; ++k) {
-        float shade = light->ambient[k] + light->diffuse_color[k] * facing;
+        float shade = light->ambient[k] + light->diffuse_color[k] * facing + rim;
         if (shade > 1.0f)
             shade = 1.0f;
         color[k] *= shade;
@@ -579,7 +585,8 @@ static bool is_joined(const PassBlock *block, const R_Pass *last) {
 
 static bool light_equal(const R_LightState *a, const R_LightState *b) {
     return a->enabled == b->enabled && floats_equal(a->ambient, b->ambient, 3) &&
-           floats_equal(a->diffuse_color, b->diffuse_color, 3) && floats_equal(a->diffuse_direction, b->diffuse_direction, 3);
+           floats_equal(a->diffuse_color, b->diffuse_color, 3) && floats_equal(a->diffuse_direction, b->diffuse_direction, 3) &&
+           floats_equal(&a->rim, &b->rim, 1) && floats_equal(a->rim_direction, b->rim_direction, 3);
 }
 
 /* True when two passes are of one kind, so nothing between them has to end the first one. */

@@ -4,6 +4,7 @@
 #include "game/include/RENDER/GEOMETRY_PART_LIGHT.H"
 
 #include <math.h>
+#include <string.h>
 
 #include "test_check.h"
 
@@ -25,8 +26,19 @@ int main(void)
         Test_Check(near(light.diffuse_direction[2], -1.0f) && near(light.diffuse_direction[0], 0.0f),
                    "the direction of the record is signed and unit length");
     }
+    Test_Check(near(light.rim, 0.0f), "a part has no light behind it");
+    uint8_t bay[24];
+    memcpy(bay, record, sizeof bay);
+    bay[19] = 102;
+    bay[22] = 0x81;
+    Geometry_PartRim(record, &light);
+    Test_Check(near(light.rim, 0.0f), "a record with none adds none");
+    Geometry_PartRim(bay, &light);
+    Test_Check(R_ValidateLight(&light) && near(light.rim, 0.4f) && near(light.rim_direction[2], -1.0f), "one with it adds a valid light");
     Geometry_PartLightState((uint32_t)PACK_PART_UNSHADED | (uint32_t)PACK_PART_CPU_LIT, record, &light);
     Test_Check(!light.enabled, "an unshaded part is not lit");
+    Geometry_PartRim(bay, &light);
+    Test_Check(near(light.rim, 0.0f), "also not from behind");
     const uint8_t still[24] = {10, 20, 30};
     Geometry_PartLightState(0, still, &light);
     Test_Check(R_ValidateLight(&light) && near(light.diffuse_direction[0], 0.0f) && near(light.ambient[1], 20.0f / 255.0f),

@@ -134,6 +134,21 @@ static void light_validation_and_shading(void) {
     float color[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     R_LightShadeVertex(&light, (const float[3]){0.0f, 0.0f, 100.0f}, color);
     Test_Check(color[0] == 1.0f, "a long normal saturates at one");
+
+    /* A light behind adds its grey to what faces it, and nothing to the front. */
+    R_LightState bay = light;
+    bay.rim = 0.5f;
+    bay.rim_direction[2] = -1.0f;
+    float back[4] = {1.0f, 1.0f, 1.0f, 1.0f}, front[4] = {1.0f, 1.0f, 1.0f, 1.0f}, plain[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    R_LightShadeVertex(&bay, (const float[3]){0.0f, 0.0f, -2.0f}, back);
+    R_LightShadeVertex(&bay, (const float[3]){0.0f, 1.0f, 0.5f}, front);
+    R_LightShadeVertex(&light, (const float[3]){0.0f, 1.0f, 0.5f}, plain);
+    Test_Check(R_ValidateLight(&bay) && back[0] == 0.75f && front[0] == plain[0], "the light behind lights the back alone");
+    bay.rim = -0.1f;
+    Test_Check(!R_ValidateLight(&bay), "a light behind below zero");
+    bay.rim = 0.5f;
+    bay.rim_direction[1] = NAN;
+    Test_Check(!R_ValidateLight(&bay), "a light behind with no direction");
 }
 
 static void pass_validation(void) {

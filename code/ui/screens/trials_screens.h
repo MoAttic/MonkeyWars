@@ -2,7 +2,7 @@
 /**
  * @module Node ids and the game side reads shared by the trials screens and G_MenuTrialsAction.
  *
- * The mission tree or the map of a run (10, and 15 after the loadouts of two players), Badges (16), the list of the Trials
+ * The mission tree or the map of a run (10, and 15 after the loadouts of two players), the list of the Trials
  * (20020), the Trials notice (20021) and the quit question of the tree (20047) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 #ifndef TRIALS_SCREENS_H
@@ -27,13 +27,10 @@ enum {
     TRIALS_OWNER_QUIT = 20047
 };
 
-/** Owner id of the cartridge's Badges screen, which HONORS opens as N64 MEDALS. */
-constexpr int BADGES_OWNER = 16;
-
-/** The counts the Badges screen reads for one player. */
+/** The counts of the cartridge the pages of HONORS read for one player. */
 enum { BADGES_STAT_KILLS, BADGES_STAT_DEATHS, BADGES_STAT_WINS, BADGES_STAT_MEDALS, BADGES_STAT_ICONS };
 
-/** The players the Badges screen steps through, and what the cartridge counts medals and icons out of. */
+/** The players the pages of HONORS step through, and what the cartridge counts medals and icons out of. */
 constexpr int BADGES_PLAYERS = COM_SEAT_LOCAL_MAX;
 constexpr int BADGES_MEDAL_TOTAL = 50;
 constexpr int BADGES_ICON_TOTAL = 36;
@@ -52,11 +49,10 @@ constexpr int TRIALS_LEVEL_COUNT = 36;
 /** The seats a trial is played from, and the items of a loadout the console shows. */
 constexpr int TRIALS_FIGHTERS = 2;
 
-/** Node ids. The stages of the mission tree count up from TRIALS_ID_LEVEL_FIRST, the medals from BADGES_ID_MEDAL_FIRST. */
+/** Node ids. The stages of the mission tree count up from TRIALS_ID_LEVEL_FIRST. */
 enum {
     TRIALS_ID_BACK = 1,
     TRIALS_ID_OK = 4,
-    BADGES_ID_PLAYER = 5,
     TRIALS_ID_VIEW_UPPER = 6, /* the upper bay: the fighter of the first player */
     TRIALS_ID_VIEW_LOWER = 7, /* the lower bay: the arena, or the fighter of the second player */
     TRIALS_ID_OPTIONS = 8,    /* the button on the strap or on the steel bar of a run, which opens the options over the tree */
@@ -66,7 +62,6 @@ enum {
     TRIALS_ID_LOADOUT = 12,   /* on the steel bar of a run: opens the weapon chooser over the map */
     TRIALS_ID_ITEMS = 13,     /* on the steel bar of a run: opens the items over the map */
     TRIALS_ID_LEVEL_FIRST = 100,
-    BADGES_ID_MEDAL_FIRST = 200,
     TRIALS_ID_LIST_FIRST = 1000, /* plus the place in the list of the Trials */
     TRIALS_ID_PEEK_UP = 2000,    /* the map of a run: a step up past the last open room moves the camera */
     TRIALS_ID_PEEK_DOWN = 2001,  /* and a step down brings it back */
@@ -159,7 +154,7 @@ const char *G_TrialsGoal(void);
 const char *G_TrialsHeading(void);
 
 /**
- * Reads the player the Badges screen shows.
+ * Reads the player the pages of HONORS show.
  * @param player Receives the player slot, 0 to BADGES_PLAYERS minus one.
  * @return MOTECH_OK or MOTECH_ERR_INVALID for a missing destination.
  * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
@@ -167,7 +162,7 @@ const char *G_TrialsHeading(void);
 int G_BadgesChoices(int *player);
 
 /**
- * Reads one accumulated count of one local player for the Badges screen.
+ * Reads one accumulated count of one local player for the pages of HONORS.
  * @param player Local player slot, 0 to BADGES_PLAYERS minus one.
  * @param stat A BADGES_STAT value.
  * @param value Receives the count.
@@ -176,7 +171,7 @@ int G_BadgesChoices(int *player);
  */
 int G_BadgesStat(int player, int stat, int *value);
 
-/** Who a player of the Badges screen is and which medals that player holds. */
+/** Who a player of the pages of HONORS is and which medals that player holds. */
 typedef struct BadgesPlayer {
     char name[9];
     const char *rank;
@@ -200,40 +195,8 @@ int G_BadgesPlayer(int player, BadgesPlayer *out);
  */
 const char *G_BadgesMedalName(int medal);
 
-/** Shows the next of the players of the Badges screen, after the last one the first. */
+/** Shows the next of the players of the pages of HONORS, after the last one the first. */
 void G_BadgesNext(void);
-
-/* ---- what the pages of HONORS take over from the page ---- */
-
-/** The left console and the narrow bar of the page: the steel, the glass of the bays, and the words of the upper bay and the strap. */
-constexpr int UI_BADGES_LEFT_PAGES = 3;
-
-/**
- * Gives the left console and the narrow bar of the page.
- * @param pages Receives UI_BADGES_LEFT_PAGES pages held to their sides. The words are those of UI_BadgesWords.
- * @return UI_BADGES_LEFT_PAGES.
- */
-int UI_BadgesLeft(MwuiNode pages[UI_BADGES_LEFT_PAGES]);
-
-/**
- * Gives the words of a key of the page.
- * @param key The key.
- * @return The words, or nullptr for a key the page has not or a read the game refuses.
- */
-const char *UI_BadgesWords(const char *key);
-
-/** Names the picture of a medal in the menu archive, nullptr for a number that is no medal. */
-const char *UI_BadgesPicture(int medal);
-
-/**
- * Finds the medal that turns in the lower bay of the page.
- * @param target_w The width of the target.
- * @param target_h The height of the target.
- * @param medal Receives the medal under the cursor.
- * @param picture Receives the box the picture of the menu camera covers, in target pixels.
- * @return False for a target with no pixels and for a medal that is not earned, whose bay keeps its four dots.
- */
-bool UI_BadgesModel(float target_w, float target_h, int *medal, MwuiRect *picture);
 
 #ifdef __cplusplus
 }

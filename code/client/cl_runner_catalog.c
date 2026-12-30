@@ -288,13 +288,10 @@ static const RunnerStep menu_steps[] = {
     OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
     DOWN, DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_HONORS, "Honors"),
-    OPEN(RUNNER_A, RUNNER_OWNER_AWARDS, "Awards"),
+    OPEN(RUNNER_A, RUNNER_OWNER_AWARDS, "Player Awards"),
     OPEN(RUNNER_B, RUNNER_OWNER_HONORS, "back to Honors"),
     DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_CAREER, "Career Console"),
-    OPEN(RUNNER_B, RUNNER_OWNER_HONORS, "back to Honors"),
-    DOWN, DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_N64_MEDALS, "N64 Medals"),
+    OPEN(RUNNER_A, RUNNER_OWNER_CAREER, "Career Stats"),
     OPEN(RUNNER_B, RUNNER_OWNER_HONORS, "back to Honors"),
     OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
     DOWN, DOWN, DOWN,
@@ -375,7 +372,7 @@ static const RunnerScenario scenarios[] = {
      QUICK(4, 33, NO_LIMIT, SEATS(1, 2, 4, 6)), split_steps, "Main Menu, 4 views"},
     {"menus", "Every Menu Screen", "Every frontend screen", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), menu_steps,
-     "Main Menu, Trials, Trial local players, Trial humans and bots, Player Select, Character Select, Multiplayer, Quickmatch local players, Quickmatch humans and bots, Match Setup local players, Match Setup humans and bots, Honors, Awards, Career Console, N64 Medals, Options, "
+     "Main Menu, Trials, Trial local players, Trial humans and bots, Player Select, Character Select, Multiplayer, Quickmatch local players, Quickmatch humans and bots, Match Setup local players, Match Setup humans and bots, Honors, Player Awards, Career Stats, Options, "
      "Video, Audio, Controls, Controllers, Key Bindings, Reset Bindings, Mouse and Keyboard, Gamepad, Game, "
      "Content Options, Cheats"},
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,

@@ -3,7 +3,8 @@
  * @module The awards of the port over the achievement contract of the engine (motech/achievement.h).
  *
  * The program carries the data files of Rage Wars and of the port. Every pack and the mounted mod may bring one more, and none of
- * them is named here. Each of the four local players has a profile file in <user>/achievements. Nothing here writes a Controller
+ * them is named here. Each of the four local players has a profile file in <user>/achievements, which holds the career counters too
+ * (PORT/CAREER.H). Nothing here writes a Controller
  * Pak: the medals and the icons of the cartridge are only read, and the rules that give them are those of the cartridge.
  */
 #ifndef PORT_ACHIEVEMENTS_H
@@ -62,7 +63,7 @@ void Awards_Prepare(void);
  */
 void Awards_Report(int player, const char *game, const char *counter, uint32_t value);
 
-/** Reports the finished match for every human in it and gives the results screen the badges it brought. */
+/** Reports the finished match for every human in it, adds it to their career counters and gives the results screen the badges it brought. */
 void Awards_MatchEnd(void);
 
 /**

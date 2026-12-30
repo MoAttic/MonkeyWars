@@ -88,7 +88,7 @@ The game counts these for a mod while it is active, and for a pack when a match 
 
 A file with one wrong entry is left out as a whole, with the reason on stderr. The progress is kept in
 `achievements/player-<NAME>.json` in the user folder, one file for each player, and stays there when the mod is gone. Nothing of it
-goes to a Controller Pak. New awards show on the results screen, and all of them under **Honors**.
+goes to a Controller Pak. New awards show on the results screen, and all of them under **Honors**, **Player Awards**.
 
 ## Additive packs
 

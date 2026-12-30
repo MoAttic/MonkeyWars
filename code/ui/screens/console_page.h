@@ -34,6 +34,9 @@ enum { PAGE_SPARE_RIGHT = 12 };
  * its goal has room beside them. */
 [[maybe_unused]] static const MwuiWiden k_pair_widen = {.most = (float)MWUI_PAGE_ROWS * 16.0f / 9.0f, .right = PAGE_SPARE_RIGHT, .consoles = 1};
 
+/** The pages of HONORS take every width. Their glass stands between the console and the bar. */
+[[maybe_unused]] static const MwuiWiden k_honors_widen = {.left = 102, .right = 20};
+
 /** The bays of a console are as wide as this page lets them, for one fighter or for two. */
 static inline const MwuiWiden *PageConsoleWiden(bool pair) {
     return pair ? &k_pair_widen : &k_console_widen;

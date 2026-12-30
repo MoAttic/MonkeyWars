@@ -53,7 +53,7 @@ typedef struct MoTechAchievement {
 typedef struct MoTechAchievementState {
     uint32_t value; /* of its counter, never above the target */
     bool unlocked;
-    int64_t when; /* seconds since 1970 UTC, 0 while it is locked */
+    int64_t when; /* seconds since 1970 UTC, 0 while it is locked and for one that was taken over */
 } MoTechAchievementState;
 
 /** The profile of one player with the achievements of every loaded game. */
@@ -101,7 +101,7 @@ void motech_achievements_close(MoTechAchievements *all);
 
 /**
  * Takes over what a player had before.
- * @behavior Is motech_achievement_report without a notice.
+ * @behavior Is motech_achievement_report without a notice. An unlock has no time, since nobody knows when it was earned.
  */
 [[nodiscard]] int motech_achievement_adopt(MoTechAchievements *all, const char *game, const char *counter, uint32_t value);
 

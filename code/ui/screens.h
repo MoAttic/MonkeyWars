@@ -75,7 +75,6 @@ static inline const MwuiScreen *screen_find(int owner)
         {12, "Alternate player setup", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
         {14, "Match menu", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
         {15, "Trial map and options", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
-        {16, "N64 Medals", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {17, "Post match results", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {18, "Trial results", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {19, "Player select", BACKDROP_ROCK, PAUSE_NONE,
@@ -113,8 +112,8 @@ static inline const MwuiScreen *screen_find(int owner)
         {20048, "Arena modes", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20049, "Items of a run", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20053, "Honors", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {20054, "Awards", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
-        {20055, "Career console", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
+        {20054, "Player awards", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
+        {20055, "Career stats", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
     };
 #undef CP
 #undef CT

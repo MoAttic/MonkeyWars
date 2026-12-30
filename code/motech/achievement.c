@@ -399,24 +399,27 @@ static int read_game(MoTechAchievements *all, const char *game, const Com_Json *
     return read_list(all, game, list, read);
 }
 
+/** How an unlock comes: in play, with a data file that was not there before, or with a player who had it before. */
+typedef enum Earned { EARNED_NOW, EARNED_BY_LOAD, EARNED_BEFORE } Earned;
+
 /**
  * Unlocks every entry from one on whose counter stands at its target.
  * @param all The profile.
  * @param from The first entry.
- * @param notice The player is told of them.
+ * @param how How they came.
  * @return MOTECH_OK or MOTECH_ERR_NOMEM.
  */
-static int unlock_reached(MoTechAchievements *all, size_t from, bool notice) {
+static int unlock_reached(MoTechAchievements *all, size_t from, Earned how) {
     for (size_t i = from; i < all->count; i++) {
         Entry *entry = &all->entries[i];
         if (unlock_of(all, entry) != nullptr || counter_of(all, entry->game, entry->word[WORD_COUNTER]) < entry->target) {
             continue;
         }
-        Com_Json *when = Com_JsonInteger((long long)time(nullptr));
+        Com_Json *when = Com_JsonInteger(how == EARNED_BEFORE ? 0 : (long long)time(nullptr));
         if (!Com_JsonSet(Com_JsonSection(all->document, "unlocked"), entry->word[WORD_ID], when)) {
             return MOTECH_ERR_NOMEM;
         }
-        entry->notice = notice;
+        entry->notice = how == EARNED_NOW;
         all->dirty = true;
     }
     return MOTECH_OK;
@@ -446,11 +449,11 @@ static void tell_sinks(MoTechAchievements *all) {
  * Unlocks what is reached, writes the profile and tells the sinks, in this order.
  * @param all The profile.
  * @param from The first entry to look at.
- * @param notice The player is told of the unlocks.
+ * @param how How the unlocks came.
  * @return MOTECH_OK, MOTECH_ERR_NOMEM or the refusal of the file system.
  */
-static int settle(MoTechAchievements *all, size_t from, bool notice) {
-    int status = unlock_reached(all, from, notice);
+static int settle(MoTechAchievements *all, size_t from, Earned how) {
+    int status = unlock_reached(all, from, how);
     if (all->holds) {
         return status;
     }
@@ -509,7 +512,7 @@ int motech_achievement_load(MoTechAchievements *all, const char *game, const voi
         return status;
     }
     all->count += read;
-    return settle(all, all->count - read, false);
+    return settle(all, all->count - read, EARNED_BY_LOAD);
 }
 
 /* ---- counters ------------------------------------------------------------------------------------------------------- */
@@ -543,10 +546,10 @@ static void tell_progress(const MoTechAchievements *all, const char *game, const
  * @param game The game.
  * @param counter The counter.
  * @param value The value.
- * @param notice The player is told of an unlock.
+ * @param how How an unlock comes.
  * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOMEM or the refusal of the file system.
  */
-static int raise_counter(MoTechAchievements *all, const char *game, const char *counter, uint32_t value, bool notice) {
+static int raise_counter(MoTechAchievements *all, const char *game, const char *counter, uint32_t value, Earned how) {
     if (all == nullptr || !name_known(game) || !name_known(counter)) {
         return MOTECH_ERR_INVALID;
     }
@@ -558,7 +561,7 @@ static int raise_counter(MoTechAchievements *all, const char *game, const char *
         }
         all->dirty = true;
     }
-    const int status = settle(all, 0, notice);
+    const int status = settle(all, 0, how);
     if (higher) {
         tell_progress(all, game, counter, value);
     }
@@ -574,11 +577,11 @@ static int raise_counter(MoTechAchievements *all, const char *game, const char *
  * @return MOTECH_OK or the refusal of the report.
  */
 int motech_achievement_report(MoTechAchievements *all, const char *game, const char *counter, uint32_t value) {
-    return raise_counter(all, game, counter, value, true);
+    return raise_counter(all, game, counter, value, EARNED_NOW);
 }
 
 /**
- * Takes over what a player had before, with no notice.
+ * Takes over what a player had before, with no notice and no time.
  * @param all The profile.
  * @param game The game.
  * @param counter The counter.
@@ -586,7 +589,7 @@ int motech_achievement_report(MoTechAchievements *all, const char *game, const c
  * @return MOTECH_OK or the refusal of the report.
  */
 int motech_achievement_adopt(MoTechAchievements *all, const char *game, const char *counter, uint32_t value) {
-    return raise_counter(all, game, counter, value, false);
+    return raise_counter(all, game, counter, value, EARNED_BEFORE);
 }
 
 /**

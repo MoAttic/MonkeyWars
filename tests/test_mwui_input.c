@@ -487,8 +487,29 @@ static void swipes(void)
     Test_Check(a.kind == MWUI_ACT_NONE, "a press on any other button swipes nothing");
 }
 
+/* On a page that scrolls sideways a wheel over empty glass turns the page. On any other page it turns nothing. */
+static void wheel_turns_the_page(void)
+{
+    static const MwuiNode children[] = {{.kind = MWUI_BUTTON, .id = YES, .cells = {20, 40, 16, 12}}};
+    static const MwuiNode page = {.kind = MWUI_PAGE, .sideways = 1, MWUI_CHILDREN(children)};
+    static const MwuiNode still = {.kind = MWUI_PAGE, MWUI_CHILDREN(children)};
+    MwuiBox b[4];
+    MwuiNav nav;
+    int n = solve(&page, b);
+    mwui_nav_init(&nav, b, n);
+    const MwuiRect all = b[0].rect;
+    const float x = all.x1 - 20.0f, y = all.y1 - 20.0f;
+    MwuiAction a = point(&nav, b, n, MOTECH_POINTER_WHEEL, x, y);
+    Test_Check(a.kind == MWUI_ACT_PAGE && a.delta == -1 && nav.focus == YES, "a notch up shows the page before");
+    n = solve(&still, b);
+    mwui_nav_init(&nav, b, n);
+    a = point(&nav, b, n, MOTECH_POINTER_WHEEL, x, y);
+    Test_Check(a.kind == MWUI_ACT_NONE, "a page that stands still answers nothing");
+}
+
 int main(void)
 {
+    wheel_turns_the_page();
     swipes();
     near_a_row();
     hover_is_heard_once();

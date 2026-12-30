@@ -32,6 +32,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WORLD.H"
+#include "PORT/CAREER_TALLY.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_FALLEN.H"
 #include "PORT/GAME_AUDIO.H"
@@ -1126,14 +1127,24 @@ static bool splits(SharedPlayer *player, const Life *life, const GoreTier *tier)
     return Gore_Splits(tier, life->reaction, past / (float)Player_GetMaxHealth(player));
 }
 
+/* Counts a body in pieces for whoever the fall was credited to. A fall that was credited to nobody counts for nobody. */
+static void count_gib(const SharedPlayer *player) {
+    if (player->record->counted != 0 && player->lastKiller != NULL)
+        Career_CountGib(player->lastKiller->record, player->record);
+}
+
 static void die(SharedPlayer *player, Life *life, bool ragdoll) {
     if (!mortal_body(player))
         return;
     const GoreTier tier = tier_now();
-    if (splits(player, life, &tier) && come_apart(player, life, &tier))
+    if (splits(player, life, &tier) && come_apart(player, life, &tier)) {
+        count_gib(player);
         return;
+    }
     const bool burst = player->roundResetWordB != 0 && Fighter_KeepsGibBurst(player);
-    if (ragdoll && !burst)
+    if (burst)
+        count_gib(player);
+    else if (ragdoll)
         fall(player, life);
 }
 

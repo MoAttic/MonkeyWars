@@ -48,7 +48,7 @@ int main(void) {
     Test_Check(OWNERS >= OWNERS_LEAST, "the list holds the screens of every header");
     Test_Check(listed("UI_SELECT_OWNER_BAG") && listed("COVER_OWNER_RESULTS") &&
                    listed("PLAYER_SELECT_OWNER") && listed("CONTENT_SCREEN_OWNER") &&
-                   listed("BADGES_OWNER") && listed("MATCH_SCREEN_OPTIONS") &&
+                   listed("HONORS_OWNER_AWARDS") && listed("MATCH_SCREEN_OPTIONS") &&
                    listed("HEADCOUNT_SCREEN") &&
                    listed("OPT_PAGE_CREDITS") && listed("Video options"),
                "sweeps, pages of a run, enums, defines and option pages are all in it");

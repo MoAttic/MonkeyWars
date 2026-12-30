@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* HONORS through the real registry and the real actions of the game: the hub opens on AWARDS and shows words alone, AWARDS has no
- * drawer and steps through four players, the CAREER CONSOLE opens with its left console alone and slides a drawer in whose words
- * follow what was pressed, and N64 MEDALS holds the medals of the cartridge and no hint. */
+/* HONORS through the real registry and the real actions of the game: the hub opens on PLAYER AWARDS, that page lights what was earned
+ * since the last visit until the cursor reaches it, and CAREER STATS shows 14 numbers in three groups with the rank in the lower bay,
+ * and no badge and no count of unlocks. */
 #include <math.h>
 #include <string.h>
 
@@ -9,7 +9,11 @@
 #include "game/include/PORT/MENU_SEAM.H"
 #include "qcommon/com_format.h"
 #include "test_check.h"
+#include "ui/screens/console_page.h"
+#include "ui/screens/honors_career.h"
 #include "ui/screens/honors_screens.h"
+#include "ui/screens/scroll_arrows.h"
+#include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
@@ -19,9 +23,11 @@ static const double TICK = 1.0 / 60.0;
 
 /* ---- the player and the awards ---------------------------------------------------------------------------------------- */
 
-static int s_player, s_icons, s_award_count;
+static int s_player, s_award_count;
 static bool s_medals[BADGES_MEDAL_TOTAL];
 static HonorsAward s_awards[AWARDS_MOST];
+static int64_t s_opened, s_now = 5000; /* the last visit and the clock */
+static HonorsCareer s_career;
 
 int G_BadgesChoices(int *player) {
     *player = s_player;
@@ -37,11 +43,7 @@ int G_BadgesPlayer(int player, BadgesPlayer *out) {
     return MOTECH_OK;
 }
 int G_BadgesStat(int player, int stat, int *value) {
-    int medals = 0;
-    for (int i = 0; i < BADGES_MEDAL_TOTAL; i++) {
-        medals += s_medals[i];
-    }
-    *value = stat == BADGES_STAT_MEDALS ? medals : stat == BADGES_STAT_ICONS ? s_icons : 100 * player + stat;
+    *value = 100 * player + stat;
     return MOTECH_OK;
 }
 const char *G_BadgesMedalName(int medal) {
@@ -60,23 +62,37 @@ static bool award_read(int player, int index, HonorsAward *out) {
     *out = s_awards[index];
     return true;
 }
+/** The medals came with a Controller Pak, so they have no time. */
+static HonorsWhen medal_when(int player, int medal) {
+    (void)player;
+    (void)medal;
+    return (HonorsWhen){0};
+}
+static int64_t visit(int player) {
+    (void)player;
+    const int64_t before = s_opened;
+    s_opened = s_now;
+    return before;
+}
+static void career_read(int player, HonorsCareer *out) {
+    *out = s_career;
+    out->fighter = 1 + player;
+}
 
-/** What a player of a case has: the first medals, a count of icons, and the first awards of those there are. */
+/** What a player of a case has: the first medals, and the first awards of those there are. */
 typedef struct Earned {
-    int medals, icons, awards, held;
+    int medals, awards, held;
 } Earned;
 
 static void set_player(Earned earned) {
-    const int medals = earned.medals, awards = earned.awards, held = earned.held;
     memset(s_medals, 0, sizeof s_medals);
-    for (int i = 0; i < medals; i++) {
+    for (int i = 0; i < earned.medals; i++) {
         s_medals[i] = true;
     }
-    s_icons = earned.icons;
-    s_award_count = awards;
-    for (int i = 0; i < awards; i++) {
-        s_awards[i] = (HonorsAward){.goal = "PLAY A MATCH ONLINE", .owner = "MONKEY WARS", .picture = "0180", .held = i < held,
-                                    .when = i < held ? 1000 + i : 0};
+    s_award_count = earned.awards;
+    for (int i = 0; i < earned.awards; i++) {
+        s_awards[i] = (HonorsAward){.goal = "PLAY A MATCH ONLINE", .owner = "MONKEY WARS", .picture = "0180", .held = i < earned.held};
+        s_awards[i].when = i < earned.held ? (HonorsWhen){1000 + i, "DEC 12"} : (HonorsWhen){0};
         Com_Text(s_awards[i].name, sizeof s_awards[i].name, "AWARD %d", i);
     }
 }
@@ -113,13 +129,12 @@ static void start(int row) {
 }
 
 /** The button of an id on the page, false for none. */
-static bool row_of(int id, UI_SceneRow *out) {
+static bool row_of(int id) {
     static UI_SceneRow rows[UI_SCENE_MAX_BOXES];
     const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
     Test_Check(count > 0, "the page solves");
     for (int i = 0; i < count; i++) {
         if (rows[i].id == id) {
-            *out = rows[i];
             return true;
         }
     }
@@ -127,60 +142,65 @@ static bool row_of(int id, UI_SceneRow *out) {
 }
 
 static int badges_in_view(void) {
-    UI_SceneRow row;
     int count = 0;
     for (int item = 0; item < BADGES_MEDAL_TOTAL + AWARDS_MOST; item++) {
-        count += row_of(HONORS_ID_ITEM_FIRST + item, &row);
+        count += row_of(HONORS_ID_ITEM_FIRST + item);
     }
-    return count + row_of(HONORS_ID_ITEM_FIRST + HONORS_ITEM_ICONS, &row);
+    return count;
 }
 
 static int focus(void) {
     return UI_SceneFocus(UI_LAYER_MENU) - HONORS_ID_ITEM_FIRST;
 }
 
-static bool drawer_in(void) {
-    UI_SceneRow row;
-    return row_of(HONORS_ID_DRAWER, &row);
+/** Counts the nodes of a tree that show some words or a picture. */
+static int count_key(const MwuiNode *node, const char *key) {
+    int count = node->text_key != nullptr && strcmp(node->text_key, key) == 0;
+    for (int i = 0; i < node->child_count; i++) {
+        count += count_key(&node->children[i], key);
+    }
+    return count;
+}
+
+/** Counts them on the page that is open, which a build leaves as it is. */
+static int shown(const char *key) {
+    int focus_id = 0;
+    const UI_ScreenDef *def = UI_ScreenDefOf(top());
+    Test_Check(def != nullptr, "the page has a definition");
+    const MwuiNode *root = def->build(def->state, &focus_id);
+    Test_Check(root != nullptr, "the page builds");
+    return count_key(root, key);
 }
 
 /* ---- the cases ---------------------------------------------------------------------------------------------------------- */
 
 static void hub(void) {
-    static const struct {
-        int row, owner;
-    } pages[] = {{0, HONORS_OWNER_AWARDS}, {1, HONORS_OWNER_CAREER}, {2, BADGES_OWNER}};
-    set_player((Earned){.medals = 3, .icons = 0, .awards = 2, .held = 1});
+    static const int pages[] = {HONORS_OWNER_AWARDS, HONORS_OWNER_CAREER};
+    set_player((Earned){.medals = 3, .awards = 2, .held = 1});
     start(-1);
-    Test_Check(top() == HONORS_OWNER_HUB && UI_SceneFocus(UI_LAYER_MENU) == HONORS_ID_AWARDS, "the cursor starts on AWARDS");
-    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
-        start(pages[i].row);
-        Test_Check(top() == pages[i].owner, "a row opens its page");
+    Test_Check(top() == HONORS_OWNER_HUB && UI_SceneFocus(UI_LAYER_MENU) == HONORS_ID_AWARDS, "the cursor starts on PLAYER AWARDS");
+    for (int i = 0; i < 2; i++) {
+        start(i);
+        Test_Check(top() == pages[i], "PLAYER AWARDS is the first row and CAREER STATS the second");
         press(MWUI_IN_BACK);
         Test_Check(top() == HONORS_OWNER_HUB, "and the page leads back to the hub");
     }
-    start(3);
+    start(2);
     Test_Check(top() != HONORS_OWNER_HUB, "BACK leaves the hub");
 }
 
 static void awards_page(void) {
     HonorsModel model;
-    set_player((Earned){.medals = 0, .icons = 0, .awards = 4, .held = 0});
+    set_player((Earned){.medals = 0, .awards = 4, .held = 0});
     start(0);
     Test_Check(badges_in_view() == BADGES_MEDAL_TOTAL && focus() == HONORS_ITEM_AWARD, "a new player starts on the first goal");
     Test_Check(!Honors_Model(HONORS_OWNER_AWARDS, 1920, 1080, &model), "an award that is not earned has no model");
-    press(MWUI_IN_ACCEPT);
-    Test_Check(!drawer_in() && top() == HONORS_OWNER_AWARDS, "a press opens nothing on AWARDS");
+    Test_Check(shown("=PLAY A MATCH") == 1 && shown("=MONKEY WARS") == 1 && shown("=EARNED DEC 12") == 0, "its goal stands in the lower bay");
     press(MWUI_IN_UP);
     Test_Check(focus() == HONORS_ITEM_AWARD, "up stops at the top");
     press(MWUI_IN_LEFT);
     Test_Check(focus() == 5, "left wraps to the last column");
 
-    set_player((Earned){.medals = 3, .icons = 0, .awards = 4, .held = 2});
-    start(0);
-    Test_Check(focus() == HONORS_ITEM_AWARD + 1 && Honors_Model(HONORS_OWNER_AWARDS, 1920, 1080, &model) &&
-                   model.item == HONORS_ITEM_AWARD + 1,
-               "the page opens on the newest award and stands its model in the bay");
     press(MWUI_IN_OPTIONS);
     Test_Check(s_player == 1 && top() == HONORS_OWNER_AWARDS, "the strap shows the next player");
     press(MWUI_IN_OPTIONS);
@@ -191,7 +211,7 @@ static void awards_page(void) {
     press(MWUI_IN_NEXT_PAGE);
     Test_Check(focus() == before, "a grid that fits does not turn");
 
-    set_player((Earned){.medals = BADGES_MEDAL_TOTAL, .icons = 0, .awards = 40, .held = 40});
+    set_player((Earned){.medals = BADGES_MEDAL_TOTAL, .awards = 40, .held = 40});
     start(0);
     const int first = focus();
     press(MWUI_IN_NEXT_PAGE);
@@ -204,31 +224,89 @@ static void awards_page(void) {
     Test_Check(focus() == first, "eleven columns are one round");
 }
 
-static void career_page(void) {
+/** What was earned since the last visit glows until the cursor reaches it, and one visit ends them all. */
+static void new_awards(void) {
     HonorsModel model;
-    UI_SceneRow row;
-    set_player((Earned){.medals = 0, .icons = 0, .awards = 3, .held = 0});
-    start(1);
-    Test_Check(badges_in_view() == 0 && !drawer_in() && !Honors_Model(HONORS_OWNER_CAREER, 1920, 1080, &model),
-               "with nothing earned the console shows no locked place");
-    set_player((Earned){.medals = 2, .icons = 7, .awards = 3, .held = 1});
-    start(1);
-    Test_Check(badges_in_view() == 4 && !drawer_in(), "it opens with the earned badges, one tile for the icons and no drawer");
-    Test_Check(focus() == HONORS_ITEM_AWARD && row_of(HONORS_ID_ITEM_FIRST + HONORS_ITEM_ICONS, &row), "on the newest award");
+    set_player((Earned){.medals = 3, .awards = 4, .held = 3});
+    s_opened = 1000; /* the first award is older than the visit, the next two are new */
+    start(0);
+    Test_Check(focus() == HONORS_ITEM_AWARD && shown(HONORS_GLOW_KEY) == 2, "two new awards glow, and the cursor starts beside them");
+    Test_Check(shown("=EARNED DEC 12") == 1 && Honors_Model(HONORS_OWNER_AWARDS, 1920, 1080, &model) && model.item == HONORS_ITEM_AWARD,
+               "an earned one tells its day and turns in the bay");
+    press(MWUI_IN_RIGHT);
+    Test_Check(focus() == HONORS_ITEM_AWARD + 1 && shown(HONORS_GLOW_KEY) == 1, "the light goes out as the cursor reaches it");
+    press(MWUI_IN_BACK);
     press(MWUI_IN_ACCEPT);
-    Test_Check(drawer_in(), "a press on a badge slides the drawer in");
-    press(MWUI_IN_UP);
-    Test_Check(focus() == HONORS_ITEM_ICONS && drawer_in() && Honors_Model(HONORS_OWNER_CAREER, 1920, 1080, &model) &&
-                   model.item == HONORS_ITEM_ICONS,
-               "the open drawer follows the cursor to the icons");
+    Test_Check(top() == HONORS_OWNER_AWARDS && shown(HONORS_GLOW_KEY) == 0, "the next visit finds nothing new");
+
+    set_player((Earned){.medals = BADGES_MEDAL_TOTAL, .awards = 40, .held = 40});
+    s_opened = 1038; /* the last award alone is new, eleven columns round */
+    start(0);
+    Test_Check(shown(HONORS_GLOW_KEY) == 1, "one light stands behind the arrow that leads to it");
+    for (int i = 0; i < 4; i++) {
+        press(MWUI_IN_PREV_PAGE);
+    }
+    Test_Check(shown(HONORS_GLOW_KEY) == 1, "and behind the badge once it is on the glass");
+}
+
+/** The arrows stand inside the glass, and the one that calls has a light. */
+static void arrows(void) {
+    MwuiNode nodes[SCROLL_ARROWS_NODES];
+    ScrollArrows arrows = {.left = 100, .right = 200, .middle = 50, .id = {8, 9}, .light = "light"};
+    Test_Check(ScrollArrows_Build(&arrows, nodes) == 4 && nodes[1].id == 8 && nodes[3].id == 9 && nodes[1].cells.x >= 100 &&
+                   nodes[3].cells.x + nodes[3].cells.w <= 200,
+               "two arrows and what a press answers");
+    arrows.calls[SCROLL_ARROW_RIGHT] = true;
+    Test_Check(ScrollArrows_Build(&arrows, nodes) == 5 && strcmp(nodes[2].text_key, "light") == 0 && nodes[2].alpha == 255, "a light");
+    arrows.seconds = 0.5;
+    Test_Check(ScrollArrows_Build(&arrows, nodes) == 5 && nodes[2].alpha < 100, "that pulses");
+}
+
+static void career_page(void) {
+    static const char *const words[] = {
+        "=COMBAT",   "=KILLS",         "=DEATHS",   "=K/D RATIO",          "=ENEMIES KILLED", "=ENEMIES GIBBED", "=ACCURACY",
+        "=RECORD",   "=WINS",          "=WIN RATE", "=MATCHES PLAYED",     "=SNIPE KILLS",    "=MONKEYS KILLED", "=CHICKENS KILLED",
+        "=SPECIALS", "=SUICIDES",      "=ASSASSIN", "=LONGEST KILLSTREAK", "=SEAT1",          "=MOST PLAYED",    "=TUROK",
+        "=41%",      "=80%",           "=1204",     "=142 MATCHES",        "=17"};
+    static const char *const unlocks[] = {"=UNLOCKS", "=MEDALS", "=ICONS", "=COSTUMES", UI_ART_SOCKET, "=RANK"};
+    HonorsModel model;
+    set_player((Earned){.medals = 5, .awards = 3, .held = 3});
+    s_career = (HonorsCareer){.matches = 1042, .wins = 834, .killed = 1204, .gibbed = 213, .snipes = 58, .monkeys = 37, .suicides = 22,
+                              .streak = 17, .shots = 1000, .hits = 419, .fighter_matches = 142, .fighter_name = "TUROK"};
+    start(1);
+    for (size_t i = 0; i < sizeof words / sizeof words[0]; i++) {
+        Test_Check(shown(words[i]) == 1, words[i]);
+    }
+    for (size_t i = 0; i < sizeof unlocks / sizeof unlocks[0]; i++) {
+        Test_Check(shown(unlocks[i]) == 0, unlocks[i]);
+    }
+    Test_Check(badges_in_view() == 0 && !Honors_Model(HONORS_OWNER_CAREER, 1920, 1080, &model), "the page shows no badge");
+    Test_Check(row_of(HONORS_ID_VIEW) && Honors_Fighter() == 1, "the fighter has a window");
+    MwuiRect box;
+    const MwuiRect target = {0, 0, 1920, 1080};
+    const MwuiRect bay = mwui_square_box(target, &k_honors_widen, (MwuiCells){18, 15, 66, 80}, MWUI_HOLD_LEFT);
+    Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CAREER_VIEW, 1920, 1080, &box) == MOTECH_OK && box.x0 == bay.x0 && box.x1 == bay.x1 &&
+                   box.y0 == bay.y0 && box.y1 == bay.y1,
+               "which is the whole upper bay once it stands open");
+    press(MWUI_IN_ACCEPT);
+    Test_Check(s_player == 1 && Honors_Fighter() == 2 && shown("=SEAT2") == 1 && top() == HONORS_OWNER_CAREER, "a press shows the next player");
+    press(MWUI_IN_NEXT_PAGE);
+    Test_Check(top() == HONORS_OWNER_CAREER, "the page does not scroll");
+    s_player = 0;
     press(MWUI_IN_BACK);
-    Test_Check(!drawer_in() && top() == HONORS_OWNER_CAREER, "back shuts the drawer first");
-    press(MWUI_IN_OPTIONS);
-    Test_Check(drawer_in(), "the strap input opens the career");
-    press(MWUI_IN_OPTIONS);
-    Test_Check(!drawer_in(), "and shuts it");
-    press(MWUI_IN_BACK);
-    Test_Check(top() == HONORS_OWNER_HUB, "back then leaves");
+    Test_Check(top() == HONORS_OWNER_HUB, "back leaves");
+}
+
+/** A new player sees zeros and no division by none. */
+static void new_career(void) {
+    s_career = (HonorsCareer){.fighter_name = "TUROK"};
+    const HonorsCareerView view = {.name = "NEW", .rank = "NOVICE", .kills = -2, .career = s_career};
+    const MwuiNode rows = HonorsCareer_Rows(&view, 0, 280);
+    Test_Check(count_key(&rows, "=0.00") == 1 && count_key(&rows, "=0%") == 2 && count_key(&rows, "=0") == HONORS_CAREER_ROWS - 3,
+               "every number is 0");
+    Test_Check(HonorsCareer_Percent(1, 3) == 33 && HonorsCareer_Percent(5, 0) == 0 && HonorsCareer_Percent(9, 3) == 100 &&
+                   HonorsCareer_Percent(UINT32_MAX, UINT32_MAX) == 100,
+               "a share stays in 0 to 100");
 }
 
 /** A bay moves the picture of the camera: the point where the model stands lands in the middle of the bay at every window shape. */
@@ -247,13 +325,15 @@ static void bay_pictures(void) {
 }
 
 int main(void) {
-    static const HonorsAwards source = {award_count, award_read};
+    static const HonorsSource source = {.count = award_count, .read = award_read, .medal = medal_when, .visit = visit, .career = career_read};
     UI_ScreensHonors();
-    UI_ScreensTrials();
-    Honors_SetAwards(&source);
+    Honors_SetSource(&source);
     hub();
     awards_page();
+    new_awards();
+    arrows();
     career_page();
+    new_career();
     bay_pictures();
     HonorsWish wish;
     Test_Check(Honors_Action(HONORS_OWNER_HUB, &(MwuiAction){0}, &wish) == MOTECH_ERR_NOT_FOUND &&

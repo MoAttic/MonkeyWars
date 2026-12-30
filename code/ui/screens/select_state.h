@@ -63,6 +63,7 @@ enum {
     UI_SELECT_ID_EQUIP_ITEM_VIEW = 240,  /* + corner: the 3D preview box of the item under the cursor there */
     UI_SELECT_ID_TREE_VIEW = 250,        /* + corner: the same bay on the mission tree */
     UI_SELECT_ID_RING_TRACK = 330,       /* + pip: the ring track, which jumps to its columns */
+    UI_SELECT_ID_CAREER_VIEW = 350,      /* + player: the window on the fighter of CAREER STATS, which has one */
     UI_SELECT_ID_RING_PREV = 390,        /* the chevron that turns the ring one column back */
     UI_SELECT_ID_RING_NEXT = 391,        /* the arrow that turns it one column on */
     UI_SELECT_ID_PACK_CELL = 400         /* + place in the cast: the portrait of a pack character */
@@ -163,6 +164,7 @@ typedef struct UI_SelectState {
     UI_SelectTrial trial;
     UI_SelectBag bag;
     bool tree_pair; /* the bays of the mission tree hold two fighters, so they keep one width in every window */
+    MwuiCells career_bay; /* the window on the fighter of CAREER STATS as the page was last built, in cells */
 } UI_SelectState;
 
 /**
@@ -223,7 +225,7 @@ void G_SelectSnapshot(int owner, UI_SelectState *state);
 /**
  * Answers where a 3D box of a select screen lies.
  * @param node_id UI_SELECT_ID_CHARACTER_VIEW, UI_SELECT_ID_EQUIP_VIEW, UI_SELECT_ID_EQUIP_ITEM_VIEW or
- *        UI_SELECT_ID_TREE_VIEW plus a player, and for the first one plus a seat.
+ *        UI_SELECT_ID_TREE_VIEW or UI_SELECT_ID_CAREER_VIEW plus a player, and for the first one plus a seat.
  * @param target_w Width of the render target in pixels.
  * @param target_h Height of the render target in pixels.
  * @param out Receives the node rectangle in target pixels.

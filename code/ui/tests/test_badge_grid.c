@@ -109,6 +109,9 @@ static void pages(void) {
     Test_Check(grid.slide.to == 0.0f && BadgeGrid_Move(&grid, 1, 0) && grid.slide.to == 1.0f, "the sixth column slides in");
     (void)BadgeGrid_Fit(&grid, 3);
     Test_Check(grid.slide.to == 3.0f, "a narrower glass keeps the cursor in view");
+    Test_Check(BadgeGrid_WayTo(&grid, 3) == 0 && BadgeGrid_WayTo(&grid, MEDALS) == 1 && BadgeGrid_WayTo(&grid, 1) == -1 &&
+                   BadgeGrid_WayTo(&grid, 999) == 0 && BadgeGrid_WayTo(&grid, BADGE_GRID_NONE) == 0,
+               "an item out of view lies on the side of the shorter way");
 }
 
 /**

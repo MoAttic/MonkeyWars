@@ -38,6 +38,12 @@ AwardMetal AwardArt_Metal(const char *name);
 void AwardArt_Draw(AwardMetal metal, const Pack_Image *picture, uint8_t out[AWARD_ART_BYTES]);
 
 /**
+ * Draws the gold light that stands behind a new award, whole in the middle and clear at the edge.
+ * @param out Receives AWARD_ART_BYTES bytes as AwardArt_Draw.
+ */
+void AwardArt_Glow(uint8_t out[AWARD_ART_BYTES]);
+
+/**
  * Loads the plate with a metal and a picture.
  * @param vfs The mounted layers.
  * @param metal The rim.

@@ -5,6 +5,11 @@
 #include "qcommon/com_seat.h"
 /* The player settings records, one for each seat. The offsets in the notes are those of the cartridge, whose four tables by
  * opponent held eight seats. */
+/* What a round counts for the career of a player (PORT/CAREER_TALLY.H). */
+typedef struct CareerTally {
+    u16 killed, gibbed, monkeys; /* enemies: all, those that burst and the monkeys of Frag Tag */
+    u16 streak, longest; /* the kills since the last fall, and the most of them in this round */
+} CareerTally;
 typedef struct Shared_PlayerSettingsRecord Shared_PlayerSettingsRecord;
 struct Shared_PlayerSettingsRecord {
     s16 total; /* +0x00: total statistic, Frontend_AwardMatchAchievements */
@@ -51,7 +56,7 @@ struct Shared_PlayerSettingsRecord {
     u8 partner; /* +0x9A: a bot on the side of the humans of a Trial, a TrialPartner (PORT/TRIAL_PARTNER.H) */
     u8 stamina; /* +0x9B: how many times the health of its character a fighter has on top of it, for a champion of a run */
     s16 packWeapons[8]; /* the pack weapon number at each place of the wheel, 0 for none */
-
+    CareerTally career;
 };
 #if defined(__has_include)
 #endif

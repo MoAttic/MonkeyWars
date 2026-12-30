@@ -78,6 +78,14 @@ int BadgeGrid_At(const BadgeGrid *grid, int column, int row);
 /** The item under the cursor, or BADGE_GRID_NONE for a grid with none. */
 int BadgeGrid_Under(const BadgeGrid *grid);
 
+/**
+ * Tells which way leads to an item out of view, by the shorter way round the ring.
+ * @param grid The grid.
+ * @param item The item.
+ * @return -1 for left, 1 for right, 0 for an item in view or one the grid has not.
+ */
+int BadgeGrid_WayTo(const BadgeGrid *grid, int item);
+
 /** Puts the cursor on an item. False for an item the grid has not. */
 bool BadgeGrid_Select(BadgeGrid *grid, int item);
 
@@ -113,7 +121,7 @@ typedef struct BadgeGridLook {
 } BadgeGridLook;
 
 /** The most nodes a grid builds: the badges, their buttons, the cursor and the four ways off a badge. */
-constexpr int BADGE_GRID_NODES = 420;
+constexpr int BADGE_GRID_NODES = 600;
 
 /** The ids a grid answers with. */
 typedef struct BadgeGridIds {

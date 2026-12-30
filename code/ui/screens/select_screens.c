@@ -2121,7 +2121,8 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
     } views[] = {{UI_SELECT_ID_CHARACTER_VIEW, UI_SELECT_SEATS, k_bay},
                  {UI_SELECT_ID_EQUIP_VIEW, SELECT_CORNERS, k_bay},
                  {UI_SELECT_ID_EQUIP_ITEM_VIEW, SELECT_CORNERS, k_item},
-                 {UI_SELECT_ID_TREE_VIEW, SELECT_CORNERS, k_bay}};
+                 {UI_SELECT_ID_TREE_VIEW, SELECT_CORNERS, k_bay},
+                 {UI_SELECT_ID_CAREER_VIEW, SELECT_CORNERS, k_bay}};
     if (!out || !isfinite(target_w) || !isfinite(target_h) || !(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }
@@ -2145,6 +2146,9 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
             *out = mwui_square_box(target, widen, cells, MWUI_HOLD_LEFT);
             break;
         }
+        case UI_SELECT_ID_CAREER_VIEW:
+            *out = mwui_square_box(target, &k_honors_widen, s_state.career_bay, MWUI_HOLD_LEFT);
+            break;
         case UI_SELECT_ID_EQUIP_ITEM_VIEW:
             *out = mwui_square_box(target, &k_widen, cells, MWUI_HOLD_CENTRE);
             break;

@@ -609,9 +609,9 @@ void Players_CaptureCancel(void) {
 /**
  * Takes the source of the awards, which no page of a server shows.
  *
- * @param awards Not read.
+ * @param source Not read.
  */
-void Honors_SetAwards(const HonorsAwards *awards) {}
+void Honors_SetSource(const HonorsSource *source) {}
 
 /**
  * Starts no page.
@@ -619,6 +619,22 @@ void Honors_SetAwards(const HonorsAwards *awards) {}
  * @param owner Not read.
  */
 void Honors_Enter(int owner) {}
+
+/**
+ * Turns no page.
+ *
+ * @param owner Not read.
+ */
+void Honors_Turn(int owner) {}
+
+/**
+ * Names the fighter of no page.
+ *
+ * @return 0.
+ */
+int Honors_Fighter(void) {
+    return 0;
+}
 
 /**
  * Answers no action.
@@ -642,18 +658,5 @@ int Honors_Action(int owner, const MwuiAction *action, HonorsWish *wish) {
  * @return False.
  */
 bool Honors_Model(int owner, float target_w, float target_h, HonorsModel *out) {
-    return false;
-}
-
-/**
- * Has no medal on a page.
- *
- * @param target_w Not read.
- * @param target_h Not read.
- * @param medal Not written.
- * @param picture Not written.
- * @return False.
- */
-bool UI_BadgesModel(float target_w, float target_h, int *medal, MwuiRect *picture) {
     return false;
 }

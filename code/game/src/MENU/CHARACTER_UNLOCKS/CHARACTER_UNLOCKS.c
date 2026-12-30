@@ -13,6 +13,7 @@ extern s32 Graphu64_NextRandom(void);
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "renderer/r_model.h"
+#include "ui/screens/honors_screens.h"
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
 #include "motech/status.h"
@@ -208,7 +209,7 @@ static void turn_wheels(void) {
     }
 }
 
-/** The fighters of the mission tree or of a paused match, in the upper and the lower bay. */
+/** The fighters of the mission tree, of a paused match or of CAREER STATS, in the upper and the lower bay. */
 static BayFighter s_tree_fighters[2];
 
 void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower) {
@@ -309,7 +310,7 @@ static void collect_fighters(SelectionScreenState *menu, Portrait out[UI_SELECT_
 }
 
 /**
- * Collects the portraits of the character page or the loadout page, whichever is on top, or of the mission tree.
+ * Collects the portraits of the character page or the loadout page, whichever is on top, or of the mission tree and CAREER STATS.
  * @param out Receives one portrait for each seat, with no model for a free one and for a fighter whose corner shows the other one.
  * @return The id of the first player's 3D box on the page that is up, or UI_SELECT_ID_NONE when no page with portraits is up
  *         and holds its state.
@@ -339,7 +340,7 @@ static int collect_portraits(Portrait out[UI_SELECT_SEATS]) {
     if (s_tree_fighters[0].model != NULL || s_tree_fighters[1].model != NULL) {
         out[PREVIEW_BAY_UPPER] = (Portrait){.model = s_tree_fighters[0].model, .pack = s_tree_fighters[0].pack};
         out[PREVIEW_BAY_LOWER] = (Portrait){.model = s_tree_fighters[1].model, .pack = s_tree_fighters[1].pack};
-        return UI_SELECT_ID_TREE_VIEW;
+        return top == HONORS_OWNER_CAREER ? UI_SELECT_ID_CAREER_VIEW : UI_SELECT_ID_TREE_VIEW;
     }
     return UI_SELECT_ID_NONE;
 }

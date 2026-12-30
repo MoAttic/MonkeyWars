@@ -351,26 +351,6 @@ static int trials_notice(const MwuiAction *action) {
 }
 
 /**
- * Answers the Badges screen: the cursor moves its brackets and the words under the grid to another medal, the strap steps
- * through the players and back leaves for HONORS. A medal has nothing more to open.
- * @param action Solved menu action.
- * @return MOTECH_OK or a negative MoTechStatus.
- */
-static int trials_badges(const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_BACK) {
-        return UI_ScreenClose(BADGES_OWNER);
-    }
-    if (action->id == BADGES_ID_PLAYER && action->kind == MWUI_ACT_ACTIVATE) {
-        G_BadgesNext();
-        return UI_ScreenRefresh(BADGES_OWNER);
-    }
-    if (action->id >= BADGES_ID_MEDAL_FIRST && action->id < BADGES_ID_MEDAL_FIRST + BADGES_MEDAL_TOTAL) {
-        return action->kind == MWUI_ACT_FOCUS ? UI_ScreenRefresh(BADGES_OWNER) : MOTECH_OK;
-    }
-    return action->kind == MWUI_ACT_FOCUS || action->kind == MWUI_ACT_NONE ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
-}
-
-/**
  * Answers one action of a trials screen.
  * @param owner Screen owner id, one of the TRIALS_OWNER values.
  * @param action Solved menu action.
@@ -391,8 +371,6 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
         return trials_notice(action);
     case TRIALS_OWNER_QUIT:
         return trials_quit(action);
-    case BADGES_OWNER:
-        return trials_badges(action);
     case UI_SELECT_OWNER_BAG:
         return TrialsFlow_BagAction(action);
     default:
@@ -401,7 +379,7 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
 }
 
 /**
- * Reads the player the Badges screen shows.
+ * Reads the player the pages of HONORS show.
  * @param player Receives the player slot.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a missing destination.
  */

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Which badge stands in which place of the AWARDS page. A medal of the cartridge that is earned always has its own place.
+ * @module Which badge stands in which place of PLAYER AWARDS. A medal of the cartridge that is earned always has its own place.
  * The awards of the port, the other games and the mods fill the places of the medals that are not earned, left to right and top to
  * bottom, and after them new columns, top to bottom, as the pack characters do on character select (select_slots.h). The answer
  * follows from the medals and the count of the awards alone.

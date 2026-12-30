@@ -3,6 +3,7 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/MATCH_ROLES.H"
 #include "PORT/MATCH_SCORE.H"
+#include "PORT/CAREER_TALLY.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "PORT/GAME_FAIL.H"
@@ -574,6 +575,7 @@ block_88:
                                     creditedPlayer->lastSquadVictim = damagedPlayer;
                                 }
                             }
+                            Career_CountFall(creditedPlayer->record, damagedPlayer->record, G_IsMonkey(damagedPlayer->record));
                             G_MatchFall(damagedPlayer->record, creditedPlayer->record);
                             Particle_RetireOwnedActors(&g_world.batchSlotPool, damagedPlayer);
                             Particle_ReleaseOwnerListOneEffects(&g_world.batchSlotPool, damagedPlayer);

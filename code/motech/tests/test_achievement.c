@@ -195,6 +195,7 @@ static void counters(void) {
 /** What a player had is there after a start, also for a game that comes later and with no notice for it. */
 static void offline_profile(void) {
     size_t index = 0;
+    MoTechAchievementState state;
     s_size = 0;
     MoTechAchievements *all = open_profile();
     Test_Check(motech_achievement_report(all, "tower", "trials.floor", 12) == MOTECH_OK, "a counter needs no data file");
@@ -206,9 +207,10 @@ static void offline_profile(void) {
     motech_achievements_close(all);
 
     all = open_profile();
-    Test_Check(motech_achievement_adopt(all, "arcade", "match.wins", 1) == MOTECH_OK && load(all, "arcade", k_arcade) == MOTECH_OK &&
-                   unlocked(all, 0) && !motech_achievement_take_notice(all, &index),
-               "what a player brings along is taken over in silence");
+    Test_Check(load(all, "arcade", k_arcade) == MOTECH_OK && motech_achievement_adopt(all, "arcade", "match.wins", 1) == MOTECH_OK &&
+                   unlocked(all, 0) && !motech_achievement_take_notice(all, &index) &&
+                   motech_achievement_at(all, 0, nullptr, &state) && state.when == 0,
+               "what a player brings along is taken over in silence and with no time");
     motech_achievements_close(all);
     s_file[s_size] = '\0';
     Test_Check(strstr(s_file, "tower.deep") != nullptr && strstr(s_file, "arcade.first_win") != nullptr,

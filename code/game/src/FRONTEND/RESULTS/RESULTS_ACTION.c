@@ -74,6 +74,15 @@ static s32 s_new_medals[][RESULTS_MAX_MEDALS] = {NO_MEDALS, NO_MEDALS, NO_MEDALS
 static_assert(sizeof s_new_medals / sizeof s_new_medals[0] == IN_PLAYERS && RESULTS_MAX_MEDALS == 2,
               "every local profile starts with no medal");
 
+bool G_ResultsNewMedal(int player, int medal) {
+    for (int i = 0; player >= 0 && player < RESULTS_PROFILES && i < RESULTS_MAX_MEDALS; i++) {
+        if (s_new_medals[player][i] == medal) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** The new awards of each profile, beside the medals of the cartridge. */
 static struct NewAwards {
     int count;

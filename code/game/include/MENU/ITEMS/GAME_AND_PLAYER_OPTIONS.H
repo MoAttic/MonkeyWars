@@ -43,6 +43,7 @@ typedef struct CPlayerOptions {
     u16 look; /* 0x98 */
     u8 partner; /* 0x9A */
     s16 packWeapons[8];
+    CareerTally career;
 } CPlayerOptions;
 _Static_assert(sizeof(CPlayerOptions) == sizeof(Shared_PlayerSettingsRecord), "both player records have one size");
 /* The two views read one record, so their fields stand at the same places. */
@@ -61,6 +62,7 @@ PLAYER_FIELD_AT(drawnRack, drawnRack);
 PLAYER_FIELD_AT(look, look);
 PLAYER_FIELD_AT(partner, partner);
 PLAYER_FIELD_AT(packWeapons, packWeapons);
+PLAYER_FIELD_AT(career, career);
 #undef PLAYER_FIELD_AT
 typedef struct COptions {
     u32 cheatFlags;

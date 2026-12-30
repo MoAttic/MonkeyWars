@@ -122,6 +122,22 @@ void AwardArt_Draw(AwardMetal metal, const Pack_Image *picture, uint8_t out[AWAR
 }
 
 /**
+ * Draws the light behind a new award.
+ * @param out Receives the pixels.
+ */
+void AwardArt_Glow(uint8_t out[AWARD_ART_BYTES]) {
+    static const uint8_t gold[3] = {255, 196, 48};
+    static constexpr float MIDDLE = 0.5f * AWARD_ART_SIDE, CORE = 7.0f, WHOLE = 255.0f;
+    for (int i = 0; i < AWARD_ART_SIDE * AWARD_ART_SIDE; i++) {
+        const float x = (float)(i % AWARD_ART_SIDE) + 0.5f - MIDDLE, y = (float)(i / AWARD_ART_SIDE) + 0.5f - MIDDLE;
+        const float out_of_core = fmaxf(hypotf(x, y) - CORE, 0.0f) / (MIDDLE - CORE);
+        const float left = fmaxf(1.0f - out_of_core, 0.0f);
+        memcpy(&out[4 * i], gold, sizeof gold);
+        out[4 * i + 3] = (uint8_t)(WHOLE * left * left);
+    }
+}
+
+/**
  * Loads the plate with a metal and a picture.
  * @param vfs The mounted layers.
  * @param metal The rim.

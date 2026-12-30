@@ -21,6 +21,7 @@
 #include "../screens/cover_screens.h"
 #include "../screens/console_frame.h"
 #include "../screens/console_page.h"
+#include "../screens/honors_screens.h"
 #include "../screens/pause_ids.h"
 #include "../screens/results_screens.h"
 #include "../screens/rom_text.h"
@@ -2089,6 +2090,7 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
 {
     UI_ScreensSelect();
     UI_ScreensTrials();
+    UI_ScreensHonors();
     UI_ScreensContent();
     UI_ScreensResults();
     static const struct {
@@ -2098,7 +2100,9 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
     } screens[] = {
         {TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_UPPER, 2},
         {TRIALS_OWNER_OPTIONS, TRIALS_ID_VIEW_UPPER, 2},
-        {BADGES_OWNER, 0, 0},
+        {HONORS_OWNER_HUB, 0, 0},
+        {HONORS_OWNER_AWARDS, 0, 0},
+        {HONORS_OWNER_CAREER, 0, 0},
         {TRIALS_OWNER_SUBMENU, 0, 0},
         {TRIALS_OWNER_NOTICE, 0, 0},
         {20035, 0, 0},
@@ -2504,34 +2508,32 @@ static void check_title_prompt(const UI_Assets *assets, const MoTechRendererApi 
 }
 
 /**
- * Checks Player Awards at 16:9, 21:9 and 4:3: the 50 sockets keep one place in the middle of the glass and one distance from
- * each other, two, four and no columns of dimmed sockets stand on each side in the art, size and rows of the medal sockets,
- * and the rock shows in the glass alone.
+ * Checks PLAYER AWARDS at 16:9, 21:9 and 4:3: with no award beside the medals the places of the cartridge stand in the middle of the
+ * glass, one distance from each other, and the rock shows in the glass alone.
  * @param assets the assets
  * @param api the renderer
  */
 static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
 {
-    enum { SOCKET_ALPHA = 110, SOCKETS = 50, ROWS = 8, RINGS = 8 };
+    enum { SOCKET_ALPHA = 110, SOCKETS = 49 }; /* the player holds one of the 50 medals */
     static const struct {
         float w, h;
-        int rings;
-    } sizes[] = {{1920, 1080, 2}, {1920, 810, 4}, {640, 480, 0}};
+    } sizes[] = {{1920, 1080}, {1920, 810}, {640, 480}};
     const uint8_t *rock = UI_AssetsRock(assets)->rgba;
     const uint8_t *socket = UI_AssetsImage(assets, UI_ART_SOCKET)->rgba;
     UI_ScreenReset();
     UI_SceneClearAll();
-    Test_Check(UI_ScreenOpen(BADGES_OWNER) == MOTECH_OK, "Player Awards opens");
+    Test_Check(UI_ScreenOpen(HONORS_OWNER_AWARDS) == MOTECH_OK, "PLAYER AWARDS opens");
     for (int tick = 0; tick < 2 * STEPS_IN; ++tick)
         UI_SceneStep(MENU_STEP, nullptr);
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
         const float w = sizes[s].w, h = sizes[s].h, cell = h / 222.0f, wider = w / cell - 284.0f;
-        int sockets = 0, rings[RINGS] = {0};
+        int sockets = 0;
         float first = INFINITY, last = 0.0f;
         float rock_end = 18.0f * cell;
         int rock_first = -1, rock_last = -1, rock_most = 0;
         reset(-1);
-        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "Player Awards draws");
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "PLAYER AWARDS draws");
         for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
             const Draw *d = &rec.log[i];
             if (d->pixels == rock) {
@@ -2551,23 +2553,12 @@ static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
                 first = fminf(first, d->dst.x + d->dst.w * 0.5f);
                 last = fmaxf(last, d->dst.x + d->dst.w * 0.5f);
             }
-            for (int ring = 0; ring < RINGS; ++ring) {
-                if (d->pixels != socket || d->color[3] != PageRingAlpha(ring, SOCKET_ALPHA))
-                    continue;
-                ++rings[ring];
-                const long row = lroundf((d->dst.y / cell - 22.0f) / 20.0f);
-                Test_Check(near(d->dst.w, 17.0f * cell, 1.01f) && near(d->dst.h, 17.0f * cell, 1.01f) && row >= 0 &&
-                               row < ROWS && near(d->dst.y, (22.0f + 20.0f * (float)row) * cell, 1.01f),
-                           "a side socket has the size and the row of a medal socket");
-            }
         }
         Test_Check(near(rock_end, 201.0f * cell, 1.0f) && rock_first < 16 && rock_last < 16 && rock_most == 255,
                    "the glass reaches both its ends, clear at each and whole between them");
         Test_Check(sockets == SOCKETS && near((first + last) * 0.5f, (183.0f + wider * 0.5f) * cell, 1.0f) &&
-                       near(last - first, 5.0f * 27.0f * cell, 1.01f),
-                   "the 50 sockets keep their distance in the middle of the glass");
-        for (int ring = 0; ring < RINGS; ++ring)
-            Test_Check(rings[ring] == (ring < sizes[s].rings ? 2 * ROWS : 0), "whole columns of dimmed sockets stand beside the medals");
+                       near(last - first, 5.0f * 30.0f * cell, 1.01f),
+                   "the places of the medals keep their distance in the middle of the glass");
     }
     UI_ScreenReset();
     UI_SceneClearAll();

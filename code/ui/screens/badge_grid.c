@@ -145,6 +145,24 @@ static int near_row(const BadgeGrid *grid, int column, int row) {
 }
 
 /**
+ * Counts the columns the glass has to shift until it shows a column, by the shorter way.
+ * @param grid The grid, which has a column.
+ * @param column The column.
+ * @return Below 0 for the left, above 0 for the right and 0 for a column in view.
+ */
+static int shift_to(const BadgeGrid *grid, int column) {
+    if (!BadgeGrid_Scrolls(grid)) {
+        return 0;
+    }
+    const int along = wrapped(grid, column - (int)lroundf(grid->slide.to));
+    if (along < grid->shown) {
+        return 0;
+    }
+    const int right = along - grid->shown + 1, left = grid->columns - along;
+    return right <= left ? right : -left;
+}
+
+/**
  * Shifts a grid that scrolls until the glass shows the column of the cursor, by the shorter way.
  * @param grid The grid.
  */
@@ -153,12 +171,10 @@ static void reveal(BadgeGrid *grid) {
         grid->slide = (GridSlide){.at = GRID_SLIDE_SECONDS};
         return;
     }
-    const int along = wrapped(grid, grid->column - (int)lroundf(grid->slide.to));
-    if (along < grid->shown) {
-        return;
+    const int shift = shift_to(grid, grid->column);
+    if (shift != 0) {
+        GridSlide_Shift(&grid->slide, shift);
     }
-    const int right = along - grid->shown + 1, left = grid->columns - along;
-    GridSlide_Shift(&grid->slide, right <= left ? right : -left);
 }
 
 /**
@@ -180,23 +196,55 @@ void BadgeGrid_Fit(BadgeGrid *grid, int shown) {
 }
 
 /**
+ * Finds the place of an item.
+ * @param grid The grid.
+ * @param item The item, or BADGE_GRID_NONE, which has no place.
+ * @param column Receives its column.
+ * @param row Receives its row.
+ * @return False for an item the grid has not.
+ */
+static bool find_item(const BadgeGrid *grid, int item, int *column, int *row) {
+    const int places = item != BADGE_GRID_NONE ? grid->columns * BADGE_GRID_ROWS : 0;
+    for (int place = 0; place < places; place++) {
+        if (grid->item[place / BADGE_GRID_ROWS][place % BADGE_GRID_ROWS] == item) {
+            *column = place / BADGE_GRID_ROWS;
+            *row = place % BADGE_GRID_ROWS;
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Tells which way leads to an item out of view.
+ * @param grid The grid.
+ * @param item The item.
+ * @return -1 for left, 1 for right, 0 for an item in view or one the grid has not.
+ */
+int BadgeGrid_WayTo(const BadgeGrid *grid, int item) {
+    int column = 0, row = 0;
+    if (!find_item(grid, item, &column, &row)) {
+        return 0;
+    }
+    const int shift = shift_to(grid, column);
+    return (shift > 0) - (shift < 0);
+}
+
+/**
  * Puts the cursor on an item.
  * @param grid The grid.
  * @param item The item.
  * @return False for an item the grid has not.
  */
 bool BadgeGrid_Select(BadgeGrid *grid, int item) {
-    for (int column = 0; item != BADGE_GRID_NONE && column < grid->columns; column++) {
-        for (int row = 0; row < BADGE_GRID_ROWS; row++) {
-            if (grid->item[column][row] == item) {
-                grid->column = column;
-                grid->row = row;
-                reveal(grid);
-                return true;
-            }
-        }
+    int column = 0, row = 0;
+    if (!find_item(grid, item, &column, &row)) {
+        return false;
     }
-    return false;
+    grid->column = column;
+    grid->row = row;
+    reveal(grid);
+    return true;
 }
 
 /**

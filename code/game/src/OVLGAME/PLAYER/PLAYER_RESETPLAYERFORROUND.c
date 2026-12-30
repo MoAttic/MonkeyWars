@@ -171,6 +171,7 @@ static void clear_round_counts(Shared_PlayerSettingsRecord *record) {
     record->resultScore = 0;
     record->resultAlternate = 0;
     record->rewardStatistic = 0;
+    record->career = (CareerTally){0};
     memset(record->killsSpecial, 0, sizeof record->killsSpecial);
     memset(record->deathsSpecial, 0, sizeof record->deathsSpecial);
     memset(record->killsNormal, 0, sizeof record->killsNormal);

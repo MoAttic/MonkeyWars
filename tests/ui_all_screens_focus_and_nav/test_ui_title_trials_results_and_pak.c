@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ui/screens/honors_screens.h"
 #include "ui/screens/cover_screens.h"
 #include "../test_menu_steps.h"
 #include "../test_text.h"
@@ -278,16 +279,9 @@ static void trials(void) {
     refused(TRIALS_OWNER_CATALOG);
     g_catalog_status = MOTECH_OK;
 
-    const int layer = open_alone(BADGES_OWNER);
-    for (int i = 0; i < 12; ++i) {
-        press(i % 3 ? MWUI_IN_RIGHT : MWUI_IN_DOWN);
-        const int before = UI_SceneFocus(layer);
-        Test_Check(before >= BADGES_ID_MEDAL_FIRST && UI_ScreenRefresh(BADGES_OWNER) == MOTECH_OK &&
-                       UI_SceneFocus(layer) == before,
-                   "the badges cursor stays on its medal");
-    }
     g_badges_status = MOTECH_ERR_NOT_FOUND;
-    refused(BADGES_OWNER);
+    refused(HONORS_OWNER_AWARDS);
+    refused(HONORS_OWNER_CAREER);
     g_badges_status = MOTECH_OK;
 }
 

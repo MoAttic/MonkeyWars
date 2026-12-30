@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The actions of HONORS: the glass hub opens AWARDS, the CAREER CONSOLE and N64 MEDALS over itself, and each of them closes
- * back to it. What a page does with its own grid is in ui/screens/honors_screens.c.
+ * @module The actions of HONORS: the glass hub opens PLAYER AWARDS and CAREER STATS over itself, and each of them closes back to it. What a page does with its own grid is in ui/screens/honors_screens.c.
  */
 #include "PORT/ACHIEVEMENTS.H"
 #include "PORT/MENU_SEAM.H"
@@ -39,8 +38,6 @@ static int hub_action(const MwuiAction *action) {
         return open_page(HONORS_OWNER_AWARDS);
     case HONORS_ID_CAREER:
         return open_page(HONORS_OWNER_CAREER);
-    case HONORS_ID_MEDALS:
-        return UI_ScreenOpen(BADGES_OWNER);
     case HONORS_ID_BACK:
         return UI_ScreenClose(HONORS_OWNER_HUB);
     default:
@@ -50,7 +47,7 @@ static int hub_action(const MwuiAction *action) {
 
 /**
  * Answers one action of a screen of HONORS.
- * @param owner The hub, AWARDS or the CAREER CONSOLE.
+ * @param owner The hub, PLAYER AWARDS or CAREER STATS.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for no action, MOTECH_ERR_NOT_FOUND for another owner or row, or the status of the change.
  */
@@ -70,6 +67,6 @@ int G_MenuHonorsAction(int owner, const MwuiAction *action) {
         return UI_ScreenClose(owner);
     }
     G_BadgesNext();
-    Honors_Enter(owner);
+    Honors_Turn(owner);
     return UI_ScreenRefresh(owner);
 }

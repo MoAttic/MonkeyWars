@@ -496,6 +496,9 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
         return status;
     point_at(nav, boxes, count, event, scale);
     answer_gesture(nav, boxes, count, theme, scale, solved, n, event, &gesture, out);
+    const bool turned = event->kind == MOTECH_POINTER_WHEEL && event->wheel != 0;
+    if (turned && gesture.id == 0 && boxes[0].node->sideways) /* the glass between the rows scrolls too */
+        *out = act(MWUI_ACT_PAGE, nav->focus, event->wheel > 0 ? -1 : 1);
     *out = told(nav, boxes, count, *out);
     return MOTECH_OK;
 }

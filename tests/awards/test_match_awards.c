@@ -1,14 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* A finished match reports to the profile of each human, over files in memory: the medals of the cartridge one to one, the trophy from
- * the medals and the icon count alone, the counters of the port and of a mod, and the badges the results screens show. The profile
- * record is never written. */
+ * the medals and the icon count alone, the counters of the port and of a mod, the career, and the badges the results screens show. The
+ * profile record is never written. */
 #include <stdlib.h>
 #include <string.h>
 
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/EFFECTRENDER.H"
 #include "PORT/ACHIEVEMENTS.H"
+#include "PORT/CAREER_TALLY.H"
 #include "PORT/RESULTS_AWARDS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "motech/pack.h"
@@ -83,6 +85,7 @@ static MoTechVfs *s_vfs;
 static int s_winner = -1, s_shown[4], s_images;
 static char s_keys[4][2][HONORS_KEY_BYTES];
 static bool s_online;
+static HonorsSource s_source; /* what the pages read */
 
 MoTechVfs *Geometry_ModelsVfs(void) {
     return s_vfs;
@@ -99,9 +102,16 @@ void G_ResultsSetAwards(int player, int count, char keys[][HONORS_KEY_BYTES]) {
         memcpy(s_keys[player][i], keys[i], HONORS_KEY_BYTES);
     }
 }
+/** The finished match gave the first player the third medal. */
+bool G_ResultsNewMedal(int player, int medal) {
+    return player == 0 && medal == 2;
+}
+void Honors_SetSource(const HonorsSource *source) {
+    s_source = source != nullptr ? *source : (HonorsSource){0};
+}
 int UI_ScreenImageAdd(const char *key, const MoTechImage *image) {
     Test_Check(strncmp(key, "award/", 6) == 0 && image->width == 32 && image->rgba[4 * (16 * 32 + 16) + 3] == 255 && image->rgba[3] == 0,
-               "a flat badge is an octagon");
+               "a flat badge is an octagon and its light is round");
     s_images++;
     return MOTECH_OK;
 }
@@ -163,7 +173,14 @@ static void a_match(void) {
     uint8_t before[RECORD], after[RECORD];
     memcpy(before, &g_localPlayerProfiles[0], sizeof before);
     seat(16, 2);
-    g_gameSettings.playerSettings[0].score = 12;
+    Shared_PlayerSettingsRecord *mo = &g_gameSettings.playerSettings[0];
+    mo->score = 12;
+    mo->character = 6;
+    mo->rewardStatistic = 2;
+    mo->total = 1;
+    mo->career = (CareerTally){.killed = 11, .gibbed = 4, .monkeys = 3, .streak = 1, .longest = 5};
+    g_playerCountedShots[0] = 40;
+    g_playerHitCounts[0] = 10;
     s_winner = 0;
     boot();
     Awards_MatchEnd();
@@ -181,8 +198,59 @@ static void a_match(void) {
                "the match counts for both, the win for one");
     Test_Check(s_images >= 5 && s_shown[0] == 1 && s_shown[1] == 1 && s_shown[2] == 0 && strcmp(s_keys[0][0], "award/1") == 0,
                "the results show PACKED ARENA and none of the medals the cartridge shows itself");
+    Test_Check(s_source.medal(0, 0).at == 0 && s_source.medal(0, 0).day[0] == '\0' && s_source.medal(0, 2).at > 0 &&
+                   s_source.medal(0, 2).day[0] != '\0',
+               "a medal of this match has its time and one from before has none");
+    HonorsCareer career;
+    s_source.career(1, &career);
+    Test_Check(career.matches == 1 && career.wins == 0 && career.killed == 0 && career.streak == 0, "each player has a career of its own");
     Awards_MatchEnd();
     Test_Check(s_shown[0] == 0, "an award is new once");
+}
+
+/** The counters add up over the matches, the streak keeps its longest, and the page shows the fighter with the most matches. */
+static void the_career(void) {
+    HonorsCareer career;
+    s_source.career(0, &career);
+    Test_Check(career.matches == 2 && career.wins == 2 && career.killed == 22 && career.gibbed == 8 && career.monkeys == 6 &&
+                   career.snipes == 4 && career.suicides == 2 && career.shots == 80 && career.hits == 20 && career.streak == 5,
+               "two matches add up");
+    Test_Check(career.chickens == 0, "there are no chickens to count");
+    Test_Check(career.fighter == 6 && career.fighter_matches == 2 && strcmp(career.fighter_name, "ADON") == 0, "the most played fighter");
+    Test_Check(file_has("user/achievements/player-MO.json", "\"career.enemies_killed\": 22") &&
+                   file_has("user/achievements/player-MO.json", "\"career.fighter.6\": 2"),
+               "all of it stands in the local profile");
+    s_source.career(3, &career);
+    Test_Check(career.matches == 0 && career.fighter == 1 && career.fighter_matches == 0 && strcmp(career.fighter_name, "TUROK") == 0,
+               "a player with no match sees Turok");
+    const int64_t first = s_source.visit(0), second = s_source.visit(0);
+    Test_Check(first == 0 && second > 0 && file_has("user/achievements/player-MO.json", "awards.last_opened_at"),
+               "a visit of PLAYER AWARDS notes its time");
+}
+
+/** Enemies count and teammates do not, and any fall ends a streak. */
+static void the_tally(void) {
+    seat(3, 1);
+    Shared_PlayerSettingsRecord *me = &g_gameSettings.playerSettings[0], *foe = &g_gameSettings.playerSettings[1];
+    Shared_PlayerSettingsRecord *mate = &g_gameSettings.playerSettings[2];
+    foe->rank = 1;
+    Career_CountFall(me, foe, false);
+    Career_CountFall(me, foe, true);
+    Career_CountGib(me, foe);
+    Career_CountFall(foe, me, false);
+    Career_CountFall(me, foe, false);
+    Career_CountFall(me, me, false);
+    Career_CountGib(me, me);
+    Test_Check(me->career.killed == 3 && me->career.monkeys == 1 && me->career.gibbed == 1 && me->career.longest == 2 &&
+                   me->career.streak == 0 && foe->career.killed == 1,
+               "a fall ends a streak and a suicide counts for nobody");
+    g_gameSettings.counters.teams = 2;
+    Career_CountFall(me, mate, false);
+    Career_CountGib(me, mate);
+    Test_Check(me->career.killed == 3 && me->career.gibbed == 1, "a teammate is no enemy");
+    g_gameSettings.counters.teams = 0;
+    Career_CountFall(me, mate, false);
+    Test_Check(me->career.killed == 4, "without teams everybody is one");
 }
 
 /** The trophy is announced when it is earned and stays silent for a player who brings it along. */
@@ -233,6 +301,8 @@ int main(void) {
     motech_vfs_set_fs(s_vfs, &k_fs);
     trophy_rule();
     a_match();
+    the_career();
+    the_tally();
     the_trophy();
     a_mod();
     Awards_Shutdown();

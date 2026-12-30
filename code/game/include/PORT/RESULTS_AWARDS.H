@@ -21,6 +21,14 @@ extern "C" {
 void G_ResultsSetAwards(int player, int count, char keys[][HONORS_KEY_BYTES]);
 
 /**
+ * Tells whether the finished match gave a player a medal of the cartridge.
+ * @param player The player, 0 to 3.
+ * @param medal The medal, from 0.
+ * @return True for one the results show as new.
+ */
+bool G_ResultsNewMedal(int player, int medal);
+
+/**
  * Finds who won the finished match, by the order of the results table.
  * @return The settings slot of the winner when a local human won, else -1.
  */

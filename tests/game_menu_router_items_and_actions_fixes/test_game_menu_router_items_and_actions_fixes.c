@@ -129,6 +129,7 @@ int G_MenuHonorsAction(int owner, const MwuiAction *action) {
     (void)action;
     return owner;
 }
+void Menu_StepCareerFighter(void) {}
 int G_MenuResultsAction(int owner, const MwuiAction *action) {
     (void)action;
     return owner;

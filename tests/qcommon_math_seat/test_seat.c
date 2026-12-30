@@ -330,8 +330,9 @@ static void test_degenerate_windows(void) {
 
 static void test_controller_ports(void) {
     for (int players = 1; players <= PLAYERS; ++players) {
-        int devices[PLAYERS] = {COM_SEAT_NO_DEVICE, COM_SEAT_NO_DEVICE, COM_SEAT_NO_DEVICE,
-                                COM_SEAT_NO_DEVICE};
+        int devices[PLAYERS];
+        for (int owner = 0; owner < PLAYERS; ++owner)
+            devices[owner] = COM_SEAT_NO_DEVICE;
         for (int owner = 0; owner < players; ++owner)
             Test_Check(Com_SplitPortOf(devices, players, owner, PLAYERS) == owner,
                        "with no pads ports go in order");

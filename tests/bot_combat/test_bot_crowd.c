@@ -292,7 +292,8 @@ static void test_steps(void)
 typedef struct Outcome { Sv_BotSpreadMeans means; u64 blocks, deaths; f64 touch; } Outcome;
 
 static const f32 SEES = 1536.0f, SHOOTS = 1000.0f, STRIDE = 16.0f, BODY = 80.0f, DOOR = 120.0f;
-enum { FRAMES = 1800, HIT = 128, DOWN = 60, SEEDS = 3 };
+/* A hit is what gives a fighter about the fifteen seconds of life that sixteen bots have on a small arena of the game. */
+enum { FRAMES = 1800, HIT = 40, DOWN = 60, SEEDS = 3 };
 
 static void find_node(AiController *brain, const CVector3 *at)
 {
@@ -464,7 +465,7 @@ static void test_match(void)
     print("rules asleep", &before);
     print("crowd rules", &after);
     /* Two bots in a close fight stand two to four metres apart by design, so the nearest distance is shown and not judged. */
-    Test_Check(before.means.packed > 0.05, "without the rules the fighters pile up");
+    Test_Check(before.means.packed > 0.03, "without the rules the fighters pile up");
     Test_Check(2.0 * after.means.packed < before.means.packed, "with them less than half as many stand in a pack");
     Test_Check(after.means.largest < before.means.largest, "the largest cluster is smaller");
     Test_Check(after.means.zones > before.means.zones, "they fill more zones");

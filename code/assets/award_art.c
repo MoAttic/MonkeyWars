@@ -141,15 +141,16 @@ void AwardArt_Glow(uint8_t out[AWARD_ART_BYTES]) {
 }
 
 /**
- * Loads the plate with a metal and a picture.
+ * Loads a badge model with a metal and a picture.
  * @param vfs The mounted layers.
+ * @param path The model, the plate or the coin.
  * @param metal The rim.
  * @param picture The path of the picture, or nullptr.
  * @param out Receives the model.
  * @return MOTECH_OK or why there is none.
  */
-int AwardArt_Plate(const MoTechVfs *vfs, AwardMetal metal, const char *picture, Pack_Model *out) {
-    const int status = Builtin_ModelLoad(vfs, AWARD_ART_PLATE, out);
+static int dress(const MoTechVfs *vfs, const char *path, AwardMetal metal, const char *picture, Pack_Model *out) {
+    const int status = Builtin_ModelLoad(vfs, path, out);
     if (status != MOTECH_OK) {
         return status;
     }
@@ -168,4 +169,27 @@ int AwardArt_Plate(const MoTechVfs *vfs, AwardMetal metal, const char *picture, 
         return MOTECH_ERR_FORMAT;
     }
     return MOTECH_OK;
+}
+
+/**
+ * Loads the plate with a metal and a picture.
+ * @param vfs The mounted layers.
+ * @param metal The rim.
+ * @param picture The path of the picture, or nullptr.
+ * @param out Receives the model.
+ * @return MOTECH_OK or why there is none.
+ */
+int AwardArt_Plate(const MoTechVfs *vfs, AwardMetal metal, const char *picture, Pack_Model *out) {
+    return dress(vfs, AWARD_ART_PLATE, metal, picture, out);
+}
+
+/**
+ * Loads the coin of a map medal.
+ * @param vfs The mounted layers.
+ * @param picture The path of the picture of the medal.
+ * @param out Receives the model.
+ * @return MOTECH_OK or why there is none.
+ */
+int AwardArt_Coin(const MoTechVfs *vfs, const char *picture, Pack_Model *out) {
+    return picture != nullptr ? dress(vfs, AWARD_ART_COIN, AWARD_METAL_GOLD, picture, out) : MOTECH_ERR_INVALID;
 }

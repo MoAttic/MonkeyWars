@@ -107,6 +107,7 @@ function(rage_define_slices sdl_target)
         totem_picture:textures/ui/unexcavated_2_veiled_totem.png flesh_picture:textures/gibs/flesh.png
         metal_picture:textures/gibs/metal.png ember_picture:textures/gibs/ember.png
         award_plate:models/award_plate.glb award_crest:models/award_crest.glb
+        award_coin:models/award_coin.glb
         award_ragewars:data/awards/ragewars.json award_monkeywars:data/awards/monkeywars.json
         award_bronze:textures/awards/bronze.png award_steel:textures/awards/steel.png award_gold:textures/awards/gold.png
         award_enamel:textures/awards/enamel.png award_blank:textures/awards/blank.png

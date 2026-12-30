@@ -3347,6 +3347,31 @@ int main(void)
     }
     UI_SceneClearAll();
 
+    /* A long line in a narrow box shrinks. Even lines beside it shrink by the same share, others keep their size. */
+    for (int even = 0; even <= 1; ++even) {
+        const MwuiNode lines[] = {
+            {.kind = MWUI_LABEL, .text_key = "=GO BACK GO BACK", .bare = 1, .letters = 1.0f, .even = even,
+             .cells = {0, 60, 40, 30}},
+            {.kind = MWUI_LABEL, .text_key = "=GO", .bare = 1, .letters = 1.0f, .even = even, .cells = {180, 60, 100, 30}},
+        };
+        const MwuiNode line_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(lines)};
+        const UI_Scene line_scene = {.root = &line_page, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                                     .design_h = theme->design_h, .text = words};
+        Test_Check(open_scene(UI_LAYER_MENU, &line_scene), "a scene of two lines sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the two lines draw");
+        float narrow_h = 0.0f, wide_h = 0.0f;
+        for (int i = 0; i < rec.count; ++i) {
+            const Draw *glyph = &rec.log[i];
+            float *height = glyph->dst.x < 320.0f ? &narrow_h : &wide_h;
+            *height = gold_bank(assets, glyph->pixels) ? fmaxf(*height, glyph->dst.h) : *height;
+        }
+        Test_Check(narrow_h > 0.0f && wide_h > 0.0f, "both lines have glyphs");
+        Test_Check(even ? near(narrow_h, wide_h, 0.5f) : wide_h > narrow_h + 1.0f,
+                   "even lines are one size and other lines are sized alone");
+        UI_SceneClearAll();
+    }
+
     const UI_Scene faded_plain_scene = {.root = &plain_root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                         .design_h = theme->design_h, .focus_id = 5, .text = words, .level = half_alpha};
     Test_Check(open_scene(UI_LAYER_MENU, &faded_plain_scene), "a faded plain prompt scene sets");

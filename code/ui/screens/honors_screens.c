@@ -425,27 +425,47 @@ static const char *item_name(int item) {
 }
 
 /**
- * Cuts words into lines at their spaces.
+ * Cuts words into lines of a width at their spaces.
  * @param words The words.
  * @param width The most characters of a line. A longer word stands alone and is not cut.
- * @param lines Receives the lines. The last one takes the rest.
- * @return How many lines there are.
+ * @param lines Receives the lines.
+ * @return False when the words need more than LINES_GOAL lines, the last of which then takes the rest.
  */
-static int wrap_goal(const char *words, size_t width, char lines[LINES_GOAL][HONORS_GOAL_BYTES]) {
-    int count = 0;
-    while (*words != '\0' && count < LINES_GOAL) {
+static bool cut_goal(const char *words, size_t width, char lines[LINES_GOAL][HONORS_GOAL_BYTES], int *count) {
+    bool fitted = true;
+    *count = 0;
+    while (*words != '\0' && *count < LINES_GOAL) {
         size_t length = strlen(words);
-        if (length > width && count + 1 < LINES_GOAL) {
+        if (length > width) {
             size_t cut = width;
             while (cut > 0 && words[cut] != ' ') {
                 cut--;
             }
             const char *space = cut > 0 ? words + cut : strchr(words, ' ');
-            length = space != nullptr ? (size_t)(space - words) : length;
+            const size_t first = space != nullptr ? (size_t)(space - words) : length;
+            if (*count + 1 < LINES_GOAL) {
+                length = first;
+            } else {
+                fitted = first == length;
+            }
         }
-        Com_Text(lines[count++], HONORS_GOAL_BYTES, "%.*s", (int)length, words);
+        Com_Text(lines[(*count)++], HONORS_GOAL_BYTES, "%.*s", (int)length, words);
         words += length;
         words += strspn(words, " ");
+    }
+    return fitted;
+}
+
+/**
+ * Cuts a goal into lines as even as they can be: at the narrowest width, from that of the bay up, that needs no more than LINES_GOAL.
+ * @param words The words.
+ * @param lines Receives the lines.
+ * @return How many lines there are.
+ */
+static int wrap_goal(const char *words, char lines[LINES_GOAL][HONORS_GOAL_BYTES]) {
+    static constexpr size_t BAY_CHARACTERS = 14;
+    int count = 0;
+    for (size_t width = BAY_CHARACTERS; !cut_goal(words, width, lines, &count); width++) {
     }
     return count;
 }
@@ -477,22 +497,23 @@ static MwuiNode build_badge_bay(void) {
 }
 
 /**
- * Builds the lower bay: the goal of the badge under the cursor, its game and the day it was earned. A medal that is not earned keeps
- * the four dots of the cartridge.
+ * Builds the lower bay: the goal of the badge under the cursor, its game and the day it was earned. An award that is not earned says
+ * so in place of the day. A medal that is not earned keeps the four dots of the cartridge.
  * @return The page.
  */
 static MwuiNode build_goal_bay(void) {
     static constexpr float GOAL_Y = 136.0f, GOAL_PITCH = 11.0f, OWNER_Y = 173.0f, DAY_Y = 189.0f;
-    static constexpr size_t GOAL_WIDTH = 12;
     static MwuiNode nodes[LINES_GOAL + 2];
     const int item = BadgeGrid_Under(&s_page.grid);
     const HonorsWhen when = item_when(item);
     HonorsAward award;
     const char *goal = nullptr, *owner = "RAGE WARS";
     int count = 0;
+    bool locked = false;
     if (read_award(item, &award)) {
         goal = award.goal;
         owner = award.owner;
+        locked = !award.held;
     } else if (item_held(item)) {
         goal = item < MAP_MEDALS ? "WIN 2 MATCHES HERE" : G_BadgesMedalName(item); /* the name of a feat says what it is for */
     }
@@ -501,12 +522,15 @@ static MwuiNode build_goal_bay(void) {
         return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = 1};
     }
     char lines[LINES_GOAL][HONORS_GOAL_BYTES];
-    const int wrapped = wrap_goal(goal, GOAL_WIDTH, lines);
+    const int wrapped = wrap_goal(goal, lines);
     for (int i = 0; i < wrapped; i++) {
-        nodes[count++] = bay_line(LINE_GOAL + i, lines[i], GOAL_Y + GOAL_PITCH * (float)i);
+        nodes[count] = bay_line(LINE_GOAL + i, lines[i], GOAL_Y + GOAL_PITCH * (float)i);
+        nodes[count++].even = 1; /* the lines of a goal are one size */
     }
     nodes[count++] = bay_line(LINE_OWNER, owner, OWNER_Y);
-    if (when.day[0] != '\0') {
+    if (locked) {
+        nodes[count++] = bay_line(LINE_DAY, "NOT EARNED YET", DAY_Y);
+    } else if (when.day[0] != '\0') {
         char earned[HONORS_NAME_BYTES];
         Com_Text(earned, sizeof earned, "EARNED %s", when.day);
         nodes[count++] = bay_line(LINE_DAY, earned, DAY_Y);
@@ -843,6 +867,7 @@ bool Honors_Model(int owner, float target_w, float target_h, HonorsModel *out) {
         return false;
     }
     out->item = item;
+    out->coin = item < MAP_MEDALS ? k_medals[item] : nullptr;
     out->picture = Honors_BayPicture(target_w, target_h, &k_honors_widen, HONORS_STAND_MEDAL, BADGE_STAND, CLOSER);
     return true;
 }

@@ -4,10 +4,13 @@
  * @brief The question mark and the veiled totem load from the program when no layer holds them, and a layer that holds one
  *        of their paths takes its place.
  */
+#include <math.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/stat.h>
 
 #include "../../../tests/test_check.h"
+#include "assets/award_art.h"
 #include "assets/builtin_art.h"
 #include "assets/pack_texture.h"
 #include "motech/status.h"
@@ -39,6 +42,27 @@ static void check_shipped(MoTechVfs *vfs)
     }
 }
 
+/** Checks the coin of a map medal: a gold rim as wide as the plate, round, with the picture of the medal on it. */
+static void check_coin(MoTechVfs *vfs)
+{
+    Pack_Model model;
+    Test_Check(AwardArt_Coin(vfs, "textures/ui/0107.png", &model) == MOTECH_OK && model.material_count == 3,
+               "the coin loads with a rim, an enamel and a picture");
+    Test_Check(strcmp(model.materials[0].images[0], "textures/awards/gold.png") == 0 &&
+                   strcmp(model.materials[2].images[0], "textures/ui/0107.png") == 0,
+               "its rim is gold and its face the picture of the medal");
+    float widest = 0.0f, narrowest = 1000.0f;
+    for (uint32_t i = 0; i < model.vertex_count; ++i) {
+        const float *at = model.vertices[i].position;
+        const float out = hypotf(hypotf(at[0], at[1]), at[2]);
+        widest = fmaxf(widest, out);
+        narrowest = out > 20.0f ? fminf(narrowest, out) : narrowest;
+    }
+    Test_Check(widest < 28.0f && narrowest > 24.0f, "every point of its rim is as far out as the next: it is round");
+    Pack_ModelFree(&model);
+    Test_Check(AwardArt_Coin(vfs, nullptr, &model) == MOTECH_ERR_INVALID, "a coin has a picture");
+}
+
 /** Writes a file that is neither a model nor a picture. */
 static void spoil(const char *path)
 {
@@ -55,6 +79,7 @@ int main(void)
     MoTechVfs *vfs = motech_vfs_create();
     Test_Check(vfs != nullptr, "a vfs");
     check_shipped(vfs);
+    check_coin(vfs);
     Pack_Model model;
     Pack_Image picture;
     Test_Check(Builtin_ModelLoad(vfs, "models/none.glb", &model) == MOTECH_ERR_NOT_FOUND &&

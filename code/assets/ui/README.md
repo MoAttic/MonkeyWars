@@ -24,6 +24,8 @@ This directory holds the committed menu art:
 - `models/award_plate.glb`: the octagon every award shares, 54 units wide with Z up as the medals of the cartridge. Its three materials
   are the rim, the enamel and the picture, and the program names their pictures as it loads it (`../award_art.h`).
   `models/award_crest.glb` is the winged crest of the Platinum Trophy.
+- `models/award_coin.glb`: the round coin of a map medal, as wide and as thick as the plate and with its three materials. The rim
+  is gold and the picture is the one of the medal from the menu archive.
 - `textures/ui/buttons/`: the steel cap pack (`atlas.png`, `font.png`, `cap-left.png`, `cap-middle.png`,
   `cap-right.png`). See [its README](textures/ui/buttons/README.md).
 - `data/ui/buttons/atlas.json`: the index of the steel cap pack.

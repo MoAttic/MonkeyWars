@@ -204,7 +204,60 @@ static int tabs(bool calling) {
     return count_tabs(root, calling);
 }
 
+/** Counts the lines of a tree that draw at one size with the others of its page. */
+static int count_even(const MwuiNode *node) {
+    int count = node->even != 0;
+    for (int i = 0; i < node->child_count; i++) {
+        count += count_even(&node->children[i]);
+    }
+    return count;
+}
+
+/** Counts them on the page that is open. */
+static int even_lines(void) {
+    int focus_id = 0;
+    const UI_ScreenDef *def = &s_defs[top() - HONORS_OWNER_HUB];
+    return count_even(def->build(def->state, &focus_id));
+}
+
 /* ---- the cases ---------------------------------------------------------------------------------------------------------- */
+
+/** The goal of an award stands in lines of one size, and a locked award says so. A map medal is a coin and an award is none. */
+static void bay_of_awards(void) {
+    HonorsModel model;
+    set_player((Earned){.medals = 1, .awards = 2, .held = 1});
+    s_awards[1].goal = "FINISH A MATCH WITH 4 PLAYERS ON ONE SCREEN";
+    start(0);
+    Test_Check(focus() == HONORS_ITEM_AWARD && shown("=NOT EARNED YET") == 0, "an earned award does not say it is locked");
+    Test_Check(Honors_Model(HONORS_OWNER_AWARDS, 1920, 1080, &model) && model.coin == nullptr, "and an award is no coin");
+    press(MWUI_IN_RIGHT);
+    Test_Check(focus() == HONORS_ITEM_AWARD + 1 && shown("=NOT EARNED YET") == 1, "a locked award says it is not earned");
+    Test_Check(shown("=FINISH A MATCH") == 1 && shown("=WITH 4 PLAYERS") == 1 && shown("=ON ONE SCREEN") == 1,
+               "a long goal is cut into three lines that fit the bay");
+    Test_Check(even_lines() == 3, "which draw at one size");
+
+    set_player((Earned){.medals = 1, .awards = 1, .held = 0});
+    start(0);
+    press(MWUI_IN_LEFT);
+    for (int i = 0; i < BADGES_MEDAL_TOTAL && focus() != 0; i++) {
+        press(MWUI_IN_LEFT);
+    }
+    Test_Check(focus() == 0 && Honors_Model(HONORS_OWNER_AWARDS, 1920, 1080, &model) && model.coin != nullptr &&
+                   strcmp(model.coin, "0107") == 0,
+               "an earned map medal turns as a coin with its picture");
+}
+
+/** Every label and number of CAREER STATS draws at one share of its size, and a player with no match has no most played fighter. */
+static void even_career(void) {
+    set_player((Earned){.medals = 0, .awards = 0, .held = 0});
+    s_career = (HonorsCareer){.fighter_name = "TUROK"};
+    start(1);
+    Test_Check(even_lines() == 2 * HONORS_CAREER_ROWS, "every row is sized with the others");
+    Test_Check(shown("=FIGHTER") == 1 && shown("=MOST PLAYED") == 0 && shown("=TUROK") == 1 && shown("=0 MATCHES") == 1,
+               "no match yet");
+    s_career.fighter_matches = 1;
+    Test_Check(shown("=FIGHTER") == 0 && shown("=MOST PLAYED") == 1, "one match makes a fighter the most played");
+}
 
 static void hub(void) {
     static const int pages[] = {HONORS_OWNER_AWARDS, HONORS_OWNER_CAREER};
@@ -389,6 +442,8 @@ int main(void) {
     hub();
     awards_page();
     new_awards();
+    bay_of_awards();
+    even_career();
     arrows();
     career_page();
     new_career();

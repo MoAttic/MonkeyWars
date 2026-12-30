@@ -2508,27 +2508,45 @@ static float fit_letters(const RowWords *words, float scale, float room)
 }
 
 /**
+ * Sets the size of the words of a row.
+ * @param paint the paint
+ * @param box the solved row
+ * @param words the words, whose font is set, which receive their size
+ * @return how much smaller words that ask for larger ones have to be to fit their box, 1 for any other
+ */
+static float size_words(const Paint *paint, const MwuiBox *box, RowWords *words)
+{
+    const MwuiTheme *theme = paint->scene->theme;
+    const MwuiNode *node = box->node;
+    const float scale = paint->scale;
+    const float base_px = words->glass ? theme->spacing.glass_font_px : theme->spacing.font_px;
+    const bool sized = words->glass || node->bare || node->plain;
+    const bool lettered = sized && node->letters > 0.0f;
+    words->font_px = lettered ? base_px * node->letters : base_px;
+    if (!lettered || !node->bare)
+        return 1.0f;
+    const float pad = words->row ? theme->spacing.pad * scale : 0.0f;
+    return fit_letters(words, scale, box->rect.x1 - box->rect.x0 - 2.0f * pad - 1.0f);
+}
+
+/**
  * Places the lines of a row in its box. Every line draws at the archive's one font scale, as the cartridge draws every page, or in
  * the middle eight tenths of a row too low for it. A line of a notice or of a page is as low as its words, so it has no such
  * middle and takes up to its whole height.
  * @param paint the paint
  * @param box the solved row
  * @param words the words, whose font is set, which receive their room
+ * @param even the share of their letters the even rows of the page draw at
  */
-static void place_words(const Paint *paint, const MwuiBox *box, RowWords *words)
+static void place_words(const Paint *paint, const MwuiBox *box, RowWords *words, float even)
 {
     const MwuiTheme *theme = paint->scene->theme;
     const MwuiNode *node = box->node;
     const MwuiRect rc = box->rect;
     const float scale = paint->scale, row_h = rc.y1 - rc.y0;
-    const float base_px = words->glass ? theme->spacing.glass_font_px : theme->spacing.font_px;
-    const bool own_size = node->bare || node->plain;
-    const bool sized = words->glass || own_size;
-    const bool lettered = sized && node->letters > 0.0f;
-    words->font_px = lettered ? base_px * node->letters : base_px;
+    const float own = size_words(paint, box, words);
+    words->font_px *= node->even ? even : own;
     const float pad = words->row ? theme->spacing.pad * scale : 0.0f;
-    if (lettered && node->bare)
-        words->font_px *= fit_letters(words, scale, rc.x1 - rc.x0 - 2.0f * pad - 1.0f);
     const float over = row_h - (float)words->font->metrics.line_height * words->font_px * scale;
     const bool low = node->caption || node->bare || words->glass;
     const float inset = fmaxf(over, low ? 0.0f : row_h * 0.20f) * 0.5f;
@@ -2909,30 +2927,66 @@ static int draw_level_words(const Paint *paint, const MoTechRendererApi *r, cons
 }
 
 /**
+ * Finds what the words of a row are and the font they are drawn in.
+ * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a text key with no words
+ * @param paint the paint
+ * @param box the solved row
+ * @param words receives them
+ */
+static int read_words(const Paint *paint, const MwuiBox *box, RowWords *words)
+{
+    const MwuiNode *node = box->node;
+    *words = (RowWords){.node = node, .meter = is_meter(node)};
+    /* A caption keeps the amber and the font scale of a notice's line, and a plain or thin line its own font. */
+    const bool own_font = node->plain || node->thin || node->caption;
+    words->glass = box->glass && !own_font;
+    words->row = words->meter || node->kind == MWUI_CHOICE || node->kind == MWUI_TEXT_ENTRY;
+    words->font = font_of(paint->assets, node, words->glass);
+    const int status = words_of(paint->scene, node->text_key, &words->label);
+    return status == MOTECH_OK ? words_of(paint->scene, node->value_key, &words->value) : status;
+}
+
+/**
+ * Finds the one share of their letters the even rows draw at: that of the row that has to shrink the most.
+ * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a text key with no words
+ * @param paint the paint
+ * @param boxes the boxes
+ * @param n the box count
+ * @param share receives it, 1 when every even row fits
+ */
+static int even_share(const Paint *paint, const MwuiBox *boxes, int n, float *share)
+{
+    *share = 1.0f;
+    for (int i = 0; i < n; ++i) {
+        if (!boxes[i].node->even || !has_words(boxes[i].node) || too_low(&boxes[i], paint->scale))
+            continue;
+        RowWords words;
+        const int status = read_words(paint, &boxes[i], &words);
+        if (status != MOTECH_OK)
+            return status;
+        *share = fminf(*share, size_words(paint, &boxes[i], &words));
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Draws the words of one row.
  * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a text key with no words
  * @param paint the paint
  * @param r the r
  * @param box the solved row
  * @param held receives the keycaps of its lines
+ * @param even the share of their letters the even rows draw at
  */
-static int draw_row_words(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, HeldCaps *held)
+static int draw_row_words(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, HeldCaps *held, float even)
 {
     const UI_Scene *scene = paint->scene;
-    const MwuiNode *node = box->node;
     const float scale = paint->scale;
-    RowWords words = {.node = node, .meter = is_meter(node)};
-    /* A caption keeps the amber and the font scale of a notice's line, and a plain or thin line its own font. */
-    const bool own_font = node->plain || node->thin || node->caption;
-    words.glass = box->glass && !own_font;
-    words.row = words.meter || node->kind == MWUI_CHOICE || node->kind == MWUI_TEXT_ENTRY;
-    words.font = font_of(paint->assets, node, words.glass);
-    int status = words_of(scene, node->text_key, &words.label);
-    if (status == MOTECH_OK)
-        status = words_of(scene, node->value_key, &words.value);
+    RowWords words;
+    int status = read_words(paint, box, &words);
     if (status != MOTECH_OK || too_low(box, scale))
         return status;
-    place_words(paint, box, &words);
+    place_words(paint, box, &words, even);
     part_words(&words, mwui_slider_track(scene->theme, scale, box->rect.x1 - box->rect.x0));
     UI_FontStyle style;
     const MoTechColor color = words_color(scene, box, words.glass, &style);
@@ -2956,8 +3010,12 @@ static int draw_row_words(const Paint *paint, const MoTechRendererApi *r, const 
 static int draw_words(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
 {
     HeldCaps held = {.count = 0};
+    float even = 1.0f;
+    const int measured = even_share(paint, boxes, n, &even);
+    if (measured != MOTECH_OK)
+        return measured;
     for (int i = 0; i < n; ++i) {
-        const int status = has_words(boxes[i].node) ? draw_row_words(paint, r, &boxes[i], &held) : MOTECH_OK;
+        const int status = has_words(boxes[i].node) ? draw_row_words(paint, r, &boxes[i], &held, even) : MOTECH_OK;
         if (status != MOTECH_OK)
             return status;
     }

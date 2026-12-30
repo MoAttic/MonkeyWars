@@ -22,6 +22,8 @@ extern const uint8_t builtin_award_plate_data[];
 extern const size_t builtin_award_plate_size;
 extern const uint8_t builtin_award_crest_data[];
 extern const size_t builtin_award_crest_size;
+extern const uint8_t builtin_award_coin_data[];
+extern const size_t builtin_award_coin_size;
 extern const uint8_t builtin_award_ragewars_data[];
 extern const size_t builtin_award_ragewars_size;
 extern const uint8_t builtin_award_monkeywars_data[];
@@ -79,6 +81,7 @@ static const struct {
     {BUILTIN_MARK_MODEL, builtin_mark_model_data, &builtin_mark_model_size},
     {"models/award_plate.glb", builtin_award_plate_data, &builtin_award_plate_size},
     {"models/award_crest.glb", builtin_award_crest_data, &builtin_award_crest_size},
+    {"models/award_coin.glb", builtin_award_coin_data, &builtin_award_coin_size},
 };
 
 int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, Pack_Model *out)

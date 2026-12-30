@@ -25,6 +25,9 @@ typedef enum AwardMetal { AWARD_METAL_BRONZE, AWARD_METAL_STEEL, AWARD_METAL_GOL
 /** The pack path of the plate, a model the program carries. A pack or a mod that holds the same path takes its place. */
 #define AWARD_ART_PLATE "models/award_plate.glb"
 
+/** The pack path of the coin of a map medal, round with the materials of the plate, as the plate carried by the program. */
+#define AWARD_ART_COIN "models/award_coin.glb"
+
 /** Finds a metal by its name, which the contract has checked. */
 AwardMetal AwardArt_Metal(const char *name);
 
@@ -52,6 +55,15 @@ void AwardArt_Glow(uint8_t out[AWARD_ART_BYTES]);
  * @return The statuses of Builtin_ModelLoad, or MOTECH_ERR_FORMAT for a plate that has not the materials rim, enamel and picture.
  */
 int AwardArt_Plate(const MoTechVfs *vfs, AwardMetal metal, const char *picture, Pack_Model *out);
+
+/**
+ * Loads the coin of a map medal: a gold rim and the picture of the medal on both faces.
+ * @param vfs The mounted layers.
+ * @param picture The pack path of the picture of the medal.
+ * @param out Receives the model.
+ * @return As AwardArt_Plate, and MOTECH_ERR_INVALID for no picture.
+ */
+int AwardArt_Coin(const MoTechVfs *vfs, const char *picture, Pack_Model *out);
 
 #ifdef __cplusplus
 }

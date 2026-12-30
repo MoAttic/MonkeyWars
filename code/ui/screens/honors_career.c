@@ -102,6 +102,8 @@ static void add_row(Glass *glass, Group group, int line, const char *label, cons
                                  group.w - wide, LINE_H);
     name.fits = 1;
     number.fits = 1;
+    name.even = 1; /* all rows shrink by one share where the glass is narrow, so their letters stay one size */
+    number.even = 1;
     name.letters = LABEL_LETTERS;
     number.letters = NUMBER_LETTERS;
     add(glass, name);
@@ -220,7 +222,7 @@ MwuiNode HonorsCareer_Words(const HonorsCareerView *view) {
     const uint32_t matches = view->career.fighter_matches;
     Com_Text(lines[0], sizeof lines[0], "%c%s", MWUI_LITERAL_PREFIX, view->name);
     Com_Text(lines[1], sizeof lines[1], "%c%s", MWUI_LITERAL_PREFIX, view->rank);
-    Com_Text(lines[2], sizeof lines[2], "%cMOST PLAYED", MWUI_LITERAL_PREFIX);
+    Com_Text(lines[2], sizeof lines[2], "%c%s", MWUI_LITERAL_PREFIX, matches == 0u ? "FIGHTER" : "MOST PLAYED");
     Com_Text(lines[3], sizeof lines[3], "%c%s", MWUI_LITERAL_PREFIX, view->career.fighter_name);
     Com_Text(lines[4], sizeof lines[4], "%c%u %s", MWUI_LITERAL_PREFIX, matches, matches == 1u ? "MATCH" : "MATCHES");
     for (int i = 0; i < BAY_WORDS; i++) {

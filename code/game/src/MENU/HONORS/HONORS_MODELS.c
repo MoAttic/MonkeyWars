@@ -2,9 +2,8 @@
 /**
  * @module The turning badge of PLAYER AWARDS.
  *
- * The cartridge stands the medal under the cursor in a bay of its page: the 36 medals of the maps share one model with a picture
- * each, and each of the 14 others has its own. PLAYER AWARDS stands the same models in its bay, and the plate of an award in the
- * place of the medal.
+ * PLAYER AWARDS stands the badge under the cursor in a bay of its page: a map medal as a round coin with the picture of the medal,
+ * each of the 14 other medals as its own model of the cartridge, and an award as its plate.
  */
 #include "MENU/HONORS_MODELS.H"
 
@@ -20,72 +19,76 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/GEOMETRY_PART_LOOK.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
+#include "assets/award_art.h"
 #include "assets/pack_model.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "renderer/r_model.h"
 #include "ui/screens/honors_screens.h"
 #include "ui/ui_screen.h"
 
-/** The model the medals of the maps share, how many they are, and the model of the first medal after them. */
-static constexpr s32 MEDAL_MODEL = 3700, MEDAL_MAPS = 36, MEDAL_FEATS_MODEL = 3701;
+/** How many medals are those of the maps, and the model of the first medal after them. */
+static constexpr s32 MEDAL_MAPS = 36, MEDAL_FEATS_MODEL = 3701;
 /** The placement of the medal on the cartridge: its scale, its place before the menu camera and how solid it is drawn. */
 static constexpr f32 MEDAL_SCALE = 0.14f, MEDAL_ALPHA = 210.0f;
 static const CVector3 k_medal_place = {17.0f, -10.0f, -50.0f};
 /** A plate turns all the way, by this much in a built frame. The light of a medal is painted on it, so a medal swings to both sides:
  * by this much, and once there and back in this many built frames. */
 static constexpr f32 PLATE_TURN = 5.0f, MEDAL_SWING = 35.0f, MEDAL_SWING_FRAMES = 120.0f;
-/** The keys of the award models, past those of the pickups. One stays loaded at a time. */
+/** The keys of the coins and the plates by item, past those of the pickups. One stays loaded at a time. */
 static constexpr uint32_t AWARD_KEY = GEOMETRY_PACK_KEY + 0xC000000u;
 
 static MenuModelItem s_item;
 static int s_shown = -1; /* the item the model was placed for */
 static int s_frames;     /* the built frames it stands there */
-static int s_award = -1;               /* the award whose model is loaded */
-static int s_refused = -1;             /* the award whose model did not load, which is named once */
+static int s_loaded = -1;  /* the item whose coin or plate is loaded */
+static int s_refused = -1; /* the item whose coin or plate did not load, which is named once */
 
 /**
- * Loads the model of an award and lets the one before go.
- * @param award The award.
- * @return Its key, or 0 for one that does not load.
+ * Reads the coin of a map medal or the model of an award.
+ * @param shown The badge.
+ * @param out Receives the model.
+ * @return MOTECH_OK or the refusal of the load.
  */
-static uint32_t award_model(int award) {
-    const uint32_t key = AWARD_KEY + (uint32_t)award;
-    if (s_award == award && Geometry_ModelHeld(key)) {
-        return key;
+static int read_model(const HonorsModel *shown, Pack_Model *out) {
+    if (shown->coin == nullptr) {
+        return Awards_LoadModel(shown->item - HONORS_ITEM_AWARD, out);
     }
-    if (s_award >= 0 && s_award != award) {
-        Geometry_ModelDrop(AWARD_KEY + (uint32_t)s_award);
-        s_award = -1;
-    }
-    if (s_refused == award) {
-        return 0;
-    }
-    Pack_Model model;
-    const int status = Awards_LoadModel(award, &model);
-    const R_ModelHandle handle = status == MOTECH_OK ? R_ModelRegister(&model) : R_MODEL_INVALID;
-    if (handle == R_MODEL_INVALID) {
-        (void)fprintf(stderr, "awards: the model of award %d does not load: %s\n", award, motech_status_name(status));
-        Pack_ModelFree(&model);
-        s_refused = award;
-        return 0;
-    }
-    Geometry_ModelAdopt(key, handle, &model);
-    s_award = award;
-    return key;
+    char picture[PACK_IMAGE_PATH_BYTES];
+    *out = (Pack_Model){0};
+    Com_Text(picture, sizeof picture, "textures/ui/%s.png", shown->coin);
+    return AwardArt_Coin(Geometry_ModelsVfs(), picture, out);
 }
 
 /**
- * Places the model of an item.
- * @param item The item.
+ * Loads the coin or the plate of a badge and lets the one before go.
+ * @param shown The badge.
+ * @return Its key, or 0 for one that does not load.
  */
-static void place(int item) {
-    const bool medal = item < HONORS_ITEM_AWARD, map = item < MEDAL_MAPS;
-    s32 model = 0;
-    if (medal) {
-        model = map ? MEDAL_MODEL : MEDAL_FEATS_MODEL + item - MEDAL_MAPS;
+static uint32_t badge_model(const HonorsModel *shown) {
+    const uint32_t key = AWARD_KEY + (uint32_t)shown->item;
+    if (s_loaded == shown->item && Geometry_ModelHeld(key)) {
+        return key;
     }
-    Menu_PlaceModel(&s_item, model, MEDAL_SCALE, k_medal_place, 0.0f, medal ? 0.0f : PLATE_TURN);
-    s_item.flags = map ? item : 0;
+    if (s_loaded >= 0 && s_loaded != shown->item) {
+        Geometry_ModelDrop(AWARD_KEY + (uint32_t)s_loaded);
+        s_loaded = -1;
+    }
+    if (s_refused == shown->item) {
+        return 0;
+    }
+    Pack_Model model;
+    const int status = read_model(shown, &model);
+    const R_ModelHandle handle = status == MOTECH_OK ? R_ModelRegister(&model) : R_MODEL_INVALID;
+    if (handle == R_MODEL_INVALID) {
+        (void)fprintf(stderr, "awards: the model of badge %d does not load: %s\n", shown->item, motech_status_name(status));
+        Pack_ModelFree(&model);
+        s_refused = shown->item;
+        return 0;
+    }
+    Geometry_ModelAdopt(key, handle, &model);
+    s_loaded = shown->item;
+    return key;
 }
 
 /** Turns a medal on to where it swings now. */
@@ -108,24 +111,26 @@ void Menu_DrawHonorsModel(void) {
         s_shown = -1;
         return;
     }
-    const bool award = shown.item >= HONORS_ITEM_AWARD;
-    const uint32_t key = award ? award_model(shown.item - HONORS_ITEM_AWARD) : 0;
-    if (award && key == 0) {
+    const bool medal = shown.item < HONORS_ITEM_AWARD;
+    const bool cartridge = medal && shown.coin == nullptr;
+    const uint32_t key = cartridge ? 0 : badge_model(&shown);
+    if (!cartridge && key == 0) {
         return;
     }
     if (s_shown != shown.item) {
-        place(shown.item);
+        const s32 model = cartridge ? MEDAL_FEATS_MODEL + shown.item - MEDAL_MAPS : 0;
+        Menu_PlaceModel(&s_item, model, MEDAL_SCALE, k_medal_place, 0.0f, medal ? 0.0f : PLATE_TURN);
         s_shown = shown.item;
         s_frames = 0;
     }
-    if (!award) {
+    if (medal) {
         swing_medal();
     }
     s_frames++;
     const f32 opaque = g_menuModelFillColor[3];
-    g_menuModelFillEnabled = award ? GEOMETRY_FILL_OFF : GEOMETRY_FILL_FADE;
+    g_menuModelFillEnabled = cartridge ? GEOMETRY_FILL_FADE : GEOMETRY_FILL_OFF;
     g_menuModelFillColor[3] = MEDAL_ALPHA;
-    Menu_DrawModelIn(&s_item, shown.picture, w, h, key, award);
+    Menu_DrawModelIn(&s_item, shown.picture, w, h, key, !cartridge);
     g_menuModelFillEnabled = GEOMETRY_FILL_OFF;
     g_menuModelFillColor[3] = opaque;
 }

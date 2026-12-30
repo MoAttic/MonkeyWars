@@ -14,6 +14,7 @@
 
 #include "level/level_items.h"
 #include "level/level_mesh.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_json.h"
 
 /* A link names its ends in 16 bits, which is the one bound on the points of a graph. The game collects at most 64
@@ -93,7 +94,7 @@ typedef struct Join {
  * @return MOTECH_ERR_FORMAT.
  */
 static int refuse(const Graph *g, const char *file, const char *reason) {
-    (void)snprintf(g->why, g->capacity, "%s/%s: %s", g->source->arena->directory, file, reason);
+    Com_Text(g->why, g->capacity, "%s/%s: %s", g->source->arena->directory, file, reason);
     return MOTECH_ERR_FORMAT;
 }
 
@@ -107,7 +108,8 @@ static int refuse(const Graph *g, const char *file, const char *reason) {
  */
 static int read_file(const Graph *g, const char *file, void **bytes, size_t *size) {
     char path[PACK_DIR_BYTES + 32];
-    (void)snprintf(path, sizeof(path), "%s/%s", g->source->arena->directory, file);
+    if (!Com_Format(path, sizeof(path), "%s/%s", g->source->arena->directory, file))
+        return refuse(g, file, "has too long a path");
     const int status = motech_vfs_read(g->source->vfs, path, bytes, size);
     if (status != MOTECH_OK)
         (void)refuse(g, file, "cannot be read");
@@ -524,8 +526,8 @@ static int add_row(Graph *g, const char *file, const Com_Json *row, unsigned are
     MoTechNavPoint place;
     if (!snap(g, motech_vec3(f[0], f[1], f[2]), areas, &place)) {
         char reason[120];
-        (void)snprintf(reason, sizeof(reason), "no polygon of its kind is in reach of the position %g, %g, %g",
-                       (double)f[0], (double)f[1], (double)f[2]);
+        Com_Text(reason, sizeof(reason), "no polygon of its kind is in reach of the position %g, %g, %g",
+                 (double)f[0], (double)f[1], (double)f[2]);
         (void)refuse(g, file, reason);
         return -1;
     }
@@ -1123,8 +1125,7 @@ static int check_starts(Graph *g) {
     for (uint32_t i = 1; status == MOTECH_OK && i < g->starts; i++) {
         if (!out[g->start[i]] || !in[g->start[i]]) {
             char reason[80];
-            (void)snprintf(reason, sizeof(reason),
-                           "the bots find no way between start 0 and start %u", (unsigned)i);
+            Com_Text(reason, sizeof(reason), "the bots find no way between start 0 and start %u", (unsigned)i);
             status = refuse(g, "navmesh.bin", reason);
         }
     }
@@ -1285,7 +1286,7 @@ static int run(Graph *g, int (*const *steps)(Graph *), size_t count) {
     for (size_t i = 0; status == MOTECH_OK && i < count; i++)
         status = steps[i](g);
     if (status == MOTECH_ERR_NOMEM)
-        (void)snprintf(g->why, g->capacity, "%s: out of memory", g->source->arena->directory);
+        Com_Text(g->why, g->capacity, "%s: out of memory", g->source->arena->directory);
     return status;
 }
 
@@ -1312,7 +1313,7 @@ int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes 
     if (status == MOTECH_OK) {
         status = write_sections(&g, mesh, out);
         if (status != MOTECH_OK)
-            (void)snprintf(why, capacity, "%s: out of memory", source->arena->directory);
+            Com_Text(why, capacity, "%s: out of memory", source->arena->directory);
     }
     if (status == MOTECH_OK)
         *nav = g.nav;
@@ -1353,7 +1354,7 @@ bool LevelNav_HideUnplaced(MoTechVfs *vfs, const Pack_Additive *pack, char *why,
         char reason[256] = "";
         const int status = check_places(vfs, arena, reason, sizeof(reason));
         if (status == MOTECH_ERR_NOMEM) {
-            (void)snprintf(why, capacity, "%s", reason);
+            Com_Text(why, capacity, "%s", reason);
             return false;
         }
         if (status != MOTECH_OK)

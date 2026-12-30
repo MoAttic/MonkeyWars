@@ -15,6 +15,7 @@
 #include "level/level_mesh.h"
 #include "motech/fs.h"
 #include "packaging/native/inst_zip.h"
+#include "qcommon/com_format.h"
 
 enum { BASE = 8, CONS = 5, BENT = 5 };
 
@@ -179,12 +180,12 @@ static Built build_arena(const Arena *made, size_t collision_size) {
 /* The yard with this many off mesh links, this first item and these waypoints. */
 static Built build_with(int cons, const char *kind, size_t collision_size, const char *waypoints) {
     char spawns[800];
-    (void)snprintf(
+    CHECK(Com_Format(
         spawns, sizeof(spawns),
         "{\"schema\":\"motech.spawns/1\",\"starts\":[{\"position\":[2,0,2]},{\"position\":[8,0,2]},"
         "{\"position\":[5,3,17]}],\"items\":[{\"kind\":\"%s\",\"position\":[15,0,5]},"
         "{\"kind\":\"ammo\",\"position\":[18,0,8]},{\"kind\":\"ammo\",\"position\":[12,0,2]}]}",
-        kind);
+        kind));
     const Arena yard = {FLOORS, BASE, cons, spawns, waypoints};
     return build_arena(&yard, collision_size);
 }
@@ -423,7 +424,7 @@ static void test_refusals(void) {
 /* Adds one file of an arena to the pack. */
 static void pack_file(InstZipWriter *zip, const char *id, const char *file, const void *data, size_t size) {
     char path[128];
-    (void)snprintf(path, sizeof(path), "levels/fixture/%s/%s", id, file);
+    CHECK(Com_Format(path, sizeof(path), "levels/fixture/%s/%s", id, file));
     CHECK(inst_zip_writer_add(zip, path, data, size) == 0);
 }
 
@@ -439,17 +440,17 @@ static void pack_arena(InstZipWriter *zip, const char *id, float height) {
     pack_file(zip, id, "collision.bin", collision, sizeof(collision));
     pack_file(zip, id, "navmesh.bin", nav, navmesh_for(nav, FLOORS, BASE, CONS, collision, sizeof(collision)));
     char text[600];
-    (void)snprintf(text, sizeof(text),
+    CHECK(Com_Format(text, sizeof(text),
                    "{\"schema\":\"motech.level/1\",\"geometry\":\"levels/fixture/%s/level.glb\","
                    "\"collision\":\"levels/fixture/%s/collision.bin\",\"surfaces\":[{\"solid\":true}]}",
-                   id, id);
+                   id, id));
     pack_file(zip, id, "level.json", text, strlen(text));
     static const char spawns[] =
         "{\"schema\":\"motech.spawns/1\",\"starts\":[{\"position\":[2,0,2]}],\"items\":[]}";
     pack_file(zip, id, "spawns.json", spawns, strlen(spawns));
-    (void)snprintf(text, sizeof(text),
+    CHECK(Com_Format(text, sizeof(text),
                    "{\"schema\":\"motech.waypoints/1\",\"points\":[{\"kind\":\"roam\",\"position\":[8,%g,2]}]}",
-                   (double)height);
+                   (double)height));
     pack_file(zip, id, "waypoints.json", text, strlen(text));
 }
 
@@ -471,9 +472,9 @@ static void test_unresolved_waypoint(void) {
         NO_CUES("sunk") "," NO_CUES("last") "]}";
     char root[64], path[256], error[256] = "";
     fx_tree(root, sizeof(root));
-    (void)snprintf(path, sizeof(path), "%s/packs/fixture", root);
+    CHECK(Com_Format(path, sizeof(path), "%s/packs/fixture", root));
     CHECK(motech_fs_mkdirs(motech_fs_host(), path) == MOTECH_OK);
-    (void)snprintf(path, sizeof(path), "%s/packs/fixture/fixture.modpak", root);
+    CHECK(Com_Format(path, sizeof(path), "%s/packs/fixture/fixture.modpak", root));
     InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof(error));
     CHECK(zip != nullptr);
     if (!zip)

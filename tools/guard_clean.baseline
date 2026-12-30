@@ -276,7 +276,7 @@ clean.boolean-chain tools/ci/runtime_overlay_lint.c 6
 clean.boolean-chain tools/ci/tidy_gate.c 4
 clean.boolean-chain tools/gen_prompt_marks.c 3
 clean.boolean-chain tools/pak_fixture.c 1
-clean.duplicate-code code/game/src/AI/DEVICES/PLAYERMATRIX/PLAYERMATRIX.c 544
+clean.duplicate-code code/game/src/AI/DEVICES/PLAYERMATRIX/PLAYERMATRIX.c 528
 clean.duplicate-code code/game/src/AI/NAV/BALLISTIC/BALLISTIC.c 268
 clean.duplicate-code code/game/src/AI/NAV/PLAYER/PLAYER.c 1010
 clean.duplicate-code code/game/src/AI/PLAYER/PLAYERAI_COMPUTEAIMROTATION.c 214
@@ -285,14 +285,8 @@ clean.duplicate-code code/game/src/AI/PLAYERAI/PLAYERAI.c 328
 clean.duplicate-code code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 224
 clean.duplicate-code code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 1614
 clean.duplicate-code code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c 1072
-clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_DECAYSPINANDACTIVATEEFFECT.c 145
 clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_DRAWREDMARKERQUAD.c 183
 clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_INITIALIZESWITCHANDREQUESTIDLE.c 183
-clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_TOGGLEFIRINGMODEWITHAMMOCHECK.c 145
-clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_TRYENTERALTERNATEAMMOMODE.c 145
-clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_TRYENTERAMMOCOSTSTATE.c 145
-clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_TRYENTERCHARGEDALTERNATEMODE.c 145
-clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_UPDATESPINANDALTERNATEFIRE.c 145
 clean.duplicate-code code/game/src/CAMERA/CAMERA/CAMERA.c 138
 clean.duplicate-code code/game/src/CAMERA/GSKY/SKY_POSTTARGETEDSCREENMESSAGE.c 138
 clean.duplicate-code code/game/src/ENGINE/ANIMPOOL/ANIMPOOL.c 123

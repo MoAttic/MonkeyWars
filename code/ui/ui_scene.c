@@ -42,14 +42,14 @@ typedef struct Layer {
 
 /** What one emit draws a layer from, copied out of the locked state. */
 typedef struct Frame {
-    UI_Scene scene;
-    MenuView view;
-    MenuFrame moves; /* what its animations move */
     double age;      /* how long its scene has stood open */
-    float dip;       /* the depth of the static in its panes of glass, 0 at rest */
+    UI_Scene scene;
+    MenuFrame moves; /* what its animations move */
+    float dip;      /* the depth of the static in its panes of glass, 0 at rest */
     float late;      /* how far its late pictures are in, 0 to 1 */
     float glass;     /* how much of the glass over an arena that came in is left, 0 to 1 */
     int marked;      /* the row the pointer marks, 0 for none */
+    MenuView view;
     bool shown;
     bool holding;
 } Frame;

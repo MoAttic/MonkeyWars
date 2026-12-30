@@ -211,10 +211,12 @@ static bool point_space(Graph *g, uint32_t more) {
  * @return The index of the point, or -1 after a refusal.
  */
 static int add_point_within(Graph *g, MoTechNavPoint place, uint32_t attributes, float merge) {
-    Point made = {.attributes = attributes,
-                  .place = place,
-                  .part = g->part[place.poly],
-                  .area = motech_nav_poly(g->nav, place.poly)->area};
+    const MoTechNavPoly *under = motech_nav_poly(g->nav, place.poly);
+    if (!under) {
+        (void)refuse(g, "navmesh.bin", "a point lies on no polygon");
+        return -1;
+    }
+    Point made = {.attributes = attributes, .place = place, .part = g->part[place.poly], .area = under->area};
     units(place.position, made.at);
     if (made.area == MOTECH_NAV_SWIM)
         made.attributes |= POINT_WATER;
@@ -447,7 +449,9 @@ static int add_shallows(Graph *g) {
     int status = MOTECH_OK;
     for (int p = 0; status == MOTECH_OK && p < g->polys; p++) {
         const MoTechNavPoly *dry = motech_nav_poly(g->nav, p);
-        for (int e = 0; status == MOTECH_OK && dry->area == MOTECH_NAV_WALK && e < dry->vert_count; e++) {
+        if (!dry || dry->area != MOTECH_NAV_WALK)
+            continue;
+        for (int e = 0; status == MOTECH_OK && e < dry->vert_count; e++) {
             const int n = dry->neighbours[e];
             const MoTechNavPoly *wet = motech_nav_poly(g->nav, n);
             if (!wet || wet->area != MOTECH_NAV_SWIM)
@@ -1210,6 +1214,8 @@ static int find_parts(Graph *g) {
         grew = false;
         for (int p = 0; p < g->polys; p++) {
             const MoTechNavPoly *poly = motech_nav_poly(g->nav, p);
+            if (!poly)
+                continue;
             for (int e = 0; e < poly->vert_count; e++) {
                 const int n = poly->neighbours[e];
                 if (n >= 0 && g->part[n] < g->part[p]) {

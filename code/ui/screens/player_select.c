@@ -192,6 +192,8 @@ static void settle(int player)
  */
 static void start_picking(int row)
 {
+    if (state.turn < 0 || state.turn >= PLAYER_SELECT_MOST)
+        return; /* nobody picks once every player is ready */
     PlayerSelectPanel *panel = &state.panel[state.turn];
     panel->phase = PLAYER_PICKING;
     panel->row = row;
@@ -331,6 +333,8 @@ static void back(PlayerSelectAnswer *answer)
     }
     if (panel->phase == PLAYER_PICKING)
         *panel = (PlayerSelectPanel){.slot = panel->slot};
+    if (state.turn < 1)
+        return;
     --state.turn;
     const int pick = state.panel[state.turn].pick;
     start_picking(pick == PLAYER_PICK_GUEST ? PLAYER_ROW_GUEST : pick);

@@ -262,6 +262,7 @@ static constexpr uint8_t OPAQUE_FROM = 128;
 /** The texels a fill has reached, in the order it reached them. */
 typedef struct Reached {
     uint32_t *at;
+    size_t most; /* the room, one for each texel */
     size_t count;
 } Reached;
 
@@ -304,7 +305,7 @@ static void bleed_colours(Pack_Image *picture, bool *coloured, Reached queue) {
  * @param queue The fill.
  */
 static void close_texel(Pack_Image *picture, size_t i, Reached *queue) {
-    if (picture->rgba[4 * i + 3] < OPAQUE_FROM) {
+    if (picture->rgba[4 * i + 3] < OPAQUE_FROM && queue->count < queue->most) {
         picture->rgba[4 * i + 3] = 255;
         queue->at[queue->count++] = (uint32_t)i;
     }
@@ -317,6 +318,9 @@ static void close_texel(Pack_Image *picture, size_t i, Reached *queue) {
  */
 static void close_outside(Pack_Image *picture, Reached queue) {
     const size_t width = picture->width, height = picture->height;
+    if (width == 0 || height == 0) {
+        return;
+    }
     for (size_t x = 0; x < width; x++) {
         close_texel(picture, x, &queue);
         close_texel(picture, (height - 1) * width + x, &queue);
@@ -357,13 +361,13 @@ int AwardArt_Face(Pack_Image *picture) {
     uint32_t *queue = malloc(texels * sizeof *queue);
     const bool room = coloured != nullptr && queue != nullptr;
     if (room) {
-        bleed_colours(picture, coloured, (Reached){queue, 0});
+        bleed_colours(picture, coloured, (Reached){queue, texels, 0});
         bool drawn = false;
         for (size_t i = 0; i < texels && !drawn; i++) {
             drawn = coloured[i];
         }
         if (drawn) {
-            close_outside(picture, (Reached){queue, 0});
+            close_outside(picture, (Reached){queue, texels, 0});
         }
     }
     free(coloured);

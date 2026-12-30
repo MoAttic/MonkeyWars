@@ -125,6 +125,9 @@ static int card(const Pool *deck, int64_t at) {
 static void shuffle(MoTechRng *rng, int *value, int count) {
     for (int i = count - 1; i > 0; i--) {
         const int j = draw(rng, 0, i + 1), kept = value[i];
+        if (j >= i) {
+            continue; /* it stays in its place */
+        }
         value[i] = value[j];
         value[j] = kept;
     }
@@ -667,9 +670,8 @@ static void add_bots(MoTechRng *rng, const Pack_Additive *pack, int count, int t
  * @param out Receives them.
  */
 static void story_bosses(Pool *out) {
-    const char *name;
     out->count = 0;
-    for (int i = 0; (name = TrialsBoss_At(i)) != nullptr && out->count < POOL_MOST; i++) {
+    for (int i = 0; TrialsBoss_At(i) != nullptr && out->count < POOL_MOST; i++) {
         out->value[out->count++] = i;
     }
 }

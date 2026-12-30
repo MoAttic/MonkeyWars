@@ -139,7 +139,7 @@ static void cells_write(const Mask *mask, MoTechLightRow *rows) {
         const float *after = cells[y < LAST ? y + 1 : LAST];
         for (int x = 0; x < R_OUTLINE_CELLS; ++x)
             line[x] = soften(before[x], cells[y][x], after[x]);
-        memcpy(rows + y * ((R_OUTLINE_ROWS - 1) / R_OUTLINE_CELLS), line, sizeof line);
+        memcpy(rows + (size_t)y * ((R_OUTLINE_ROWS - 1) / R_OUTLINE_CELLS), line, sizeof line);
     }
 }
 

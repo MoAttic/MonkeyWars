@@ -22,7 +22,7 @@ extern "C" {
 
 /** Cells on a side of the mask. */
 enum { R_OUTLINE_CELLS = 64 };
-static_assert(R_OUTLINE_ROWS == 1 + R_OUTLINE_CELLS * R_OUTLINE_CELLS * sizeof(float) / sizeof(MoTechLightRow),
+static_assert(R_OUTLINE_ROWS == 1 + sizeof(float) * R_OUTLINE_CELLS * R_OUTLINE_CELLS / sizeof(MoTechLightRow),
               "one row places the mask and the others hold its cells");
 
 /** The triangles of one part of a body. */

@@ -21,8 +21,10 @@ static void WalkGrid_Lay(CVector3 corner) {
     s_walkLinks.stride = sizeof s_walkLinks.list[0];
     s_walkLinks.count = WALK_GRID_POINTS - 1;
     for (int i = 0; i < WALK_GRID_POINTS; ++i) {
-        const int column = i % WALK_GRID_SIDE, row = i / WALK_GRID_SIDE;
-        const float x = 160.0f * (float)column, z = 160.0f * (float)row;
+        const int column = i % WALK_GRID_SIDE;
+        const int row = i / WALK_GRID_SIDE;
+        const float x = 160.0f * (float)column;
+        const float z = 160.0f * (float)row;
         s_walkPoints.list[i] = (NavigationPoint){{corner.x + x, corner.y, corner.z + z}, 0};
         if (i > 0) s_walkLinks.list[i - 1] = (NavigationPortal){(u16)(i - 1), (u16)i, 1};
     }

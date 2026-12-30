@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Console, text layout, prompt and overlay units of code/ui and code/renderer: state tests and poisoned determinism runs.
+# Console, text layout, prompt and overlay units of code/ui: state tests and poisoned determinism runs.
 # The determinism runs fork and wrap the allocator at link time, so the suite is a Linux one.
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID)
     return()
@@ -53,14 +53,5 @@ uco_program(ui_overlay_determinism uco_poison.c)
 uco_poisoned(ui_overlay_determinism ui_overlay_determinism)
 target_link_libraries(uco_test_ui_overlay_determinism PRIVATE ${uco_ui_libs})
 
-uco_program(renderer_overlay_determinism uco_poison.c)
-target_link_libraries(uco_test_renderer_overlay_determinism PRIVATE rw_engine)
-# One test per surface size, each at every tick rate.
-foreach(size 20000x10984 1337x777 419x1999 640x480)
-    uco_poisoned(renderer_overlay_determinism_${size} renderer_overlay_determinism ${size})
-endforeach()
-
-foreach(name ui_overlay_determinism renderer_overlay_determinism)
-    target_compile_options(uco_test_${name} PRIVATE -fno-builtin-malloc -fno-builtin-realloc)
-    target_link_options(uco_test_${name} PRIVATE -Wl,--wrap=malloc -Wl,--wrap=realloc)
-endforeach()
+target_compile_options(uco_test_ui_overlay_determinism PRIVATE -fno-builtin-malloc -fno-builtin-realloc)
+target_link_options(uco_test_ui_overlay_determinism PRIVATE -Wl,--wrap=malloc -Wl,--wrap=realloc)

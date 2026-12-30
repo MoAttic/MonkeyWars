@@ -32,7 +32,6 @@ typedef void (*Det_Scenario)(Det_Digest *digest, int variant);
 void Det_PlatformBind(void);
 
 void Det_FontScenario(Det_Digest *digest, int variant);
-void Det_ConsoleScenario(Det_Digest *digest, int variant);
 void Det_HudScenario(Det_Digest *digest, int variant);
 void Det_InterpEvalScenario(Det_Digest *digest, int variant);
 void Det_InterpHistoryScenario(Det_Digest *digest, int variant);

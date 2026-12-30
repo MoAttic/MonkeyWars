@@ -283,7 +283,6 @@ int main(int argc, char **argv) {
         Det_Scenario run;
     } scenarios[] = {
         {"font", Det_FontScenario},
-        {"console", Det_ConsoleScenario},
         {"hud", Det_HudScenario},
         {"interp_eval", Det_InterpEvalScenario},
         {"interp_history", Det_InterpHistoryScenario},

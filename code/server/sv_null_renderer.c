@@ -10,7 +10,6 @@
 #include "motech/plugin.h"
 #include "motech/render.h"
 #include "motech/status.h"
-#include "renderer/r_console.h"
 #include "renderer/r_decals.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_fog_range.h"
@@ -628,20 +627,6 @@ void R_FontLanguageSet(int language) {
  * @return 0.
  */
 size_t R_FontMissingGlyphs(int language, char *out, size_t cap) {
-    if (out && cap)
-        out[0] = '\0';
-    return 0;
-}
-
-/**
- * Tells that the console misses no glyph.
- *
- * @param language Not read.
- * @param out Receives an empty text.
- * @param cap Size of out.
- * @return 0.
- */
-size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap) {
     if (out && cap)
         out[0] = '\0';
     return 0;

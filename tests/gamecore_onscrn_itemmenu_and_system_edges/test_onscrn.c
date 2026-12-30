@@ -34,8 +34,7 @@ u8 g_onScreenFontTextureStorage[144];
 float g_onscreenDefaultTextScale = 1.0f;
 float g_hudStatusBarTextScale = 0.7f;
 
-static int s_cinema, s_modeThirteen = 1, s_screenMode = 1, s_sceneActive, s_missingFont,
-                     s_missingConsole;
+static int s_cinema, s_modeThirteen = 1, s_screenMode = 1, s_sceneActive, s_missingFont;
 
 int Cinema_IsSequenceInWindow(void) {
     return s_cinema;
@@ -76,11 +75,6 @@ size_t R_FontMissingGlyphs(int language, char *out, size_t cap) {
     (void)language;
     Test_Text(out, cap, "%s", s_missingFont ? "0A" : "");
     return s_missingFont ? 2u : 0u;
-}
-size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap) {
-    (void)language;
-    Test_Text(out, cap, "%s", s_missingConsole ? "~" : "");
-    return s_missingConsole ? 1u : 0u;
 }
 
 void Onscrn_WarmFontCache(f32 screenWidth, f32 screenHeight);
@@ -514,11 +508,11 @@ static void text(void) {
     Onscrn_DrawFrameRate(-1, 480, 360, 255);
     Onscrn_WarmFontCache(480, 360);
     Test_Check(g_record.texts == 0, "a negative rate and a full font cache draw nothing");
-    s_sceneActive = s_missingFont = s_missingConsole = 1;
+    s_sceneActive = s_missingFont = 1;
     Onscrn_WarmFontCache(1, 1);
-    Test_Check(g_record.texts == 2 && g_record.color[3] == 0 && g_creditsTextDrawingEnabled == 6,
+    Test_Check(g_record.texts == 1 && g_record.color[3] == 0 && g_creditsTextDrawingEnabled == 6,
                "missing glyphs are drawn clear and the style restored");
-    s_sceneActive = s_missingFont = s_missingConsole = 0;
+    s_sceneActive = s_missingFont = 0;
 
     Pickup_SetupPickupText();
     Test_Check(g_creditsTextDrawingEnabled == 1 && g_tutorialStatusBars.width == 0.7f,

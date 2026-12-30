@@ -180,7 +180,6 @@ clean.boolean-chain code/qcommon/com_surface.c 6
 clean.boolean-chain code/qcommon/com_tick_shot.c 1
 clean.boolean-chain code/qcommon/pack_mods.c 2
 clean.boolean-chain code/renderer/r_composite.c 4
-clean.boolean-chain code/renderer/r_console.c 3
 clean.boolean-chain code/renderer/r_decals.c 1
 clean.boolean-chain code/renderer/r_display.h 1
 clean.boolean-chain code/renderer/r_draw.c 6
@@ -585,7 +584,6 @@ clean.no-void-error-discard code/qcommon/com_matchcmd.c 4
 clean.no-void-error-discard code/qcommon/com_matchspec.c 6
 clean.no-void-error-discard code/renderer/r_display.h 2
 clean.no-void-error-discard code/renderer/tests/bench_draw_frames.c 1
-clean.no-void-error-discard code/renderer/tests/test_r_console.c 17
 clean.no-void-error-discard code/server/sv_main.c 1
 clean.no-void-error-discard code/server/sv_null_client.c 1
 clean.no-void-error-discard code/sys/android/android_game.c 6

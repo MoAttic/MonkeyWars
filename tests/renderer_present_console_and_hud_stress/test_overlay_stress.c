@@ -1,10 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Hostile inputs for the 2D overlay units: HUD pass open, close, abandon and reset churn,
- * the font cache and the glyph textures over a registry clear, hostile UTF-8, and the console with
- * empty, overlong and deep text.
+ * the font cache and the glyph textures over a registry clear, and hostile UTF-8.
  */
-#include "renderer/r_console.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_font.h"
 #include "renderer/r_hud.h"
@@ -273,179 +271,22 @@ static void text_layout(void) {
     free(places);
 }
 
-static void console_maths(void) {
-    Test_Check(R_ConsoleEase(NAN) == 0.0f && R_ConsoleEase(-INFINITY) == 0.0f &&
-                   R_ConsoleEase(INFINITY) == 1.0f,
-               "a hostile slide position is held in range");
-    Test_Check(R_ConsoleStep(NAN, true, 0.0) == 0.0f && R_ConsoleStep(0.5f, true, NAN) == 0.5f &&
-                   R_ConsoleStep(0.5f, true, -1.0) == 0.5f &&
-                   R_ConsoleStep(0.5f, true, (double)INFINITY) == 0.5f,
-               "a hostile time step does not move the slide");
-    Test_Check(R_ConsoleStep(0.0f, true, 1.0e300) == 1.0f &&
-                   R_ConsoleStep(1.0f, false, 1.0e300) == 0.0f,
-               "a huge time step finishes the slide");
-    R_ConsoleLayout lay;
-    const float bad[] = {0.0f, -1.0f, NAN, INFINITY};
-    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
-        Test_Check(!R_ConsoleBuildLayout(bad[i], 100.0f, 1.0f, &lay) &&
-                       !R_ConsoleBuildLayout(100.0f, bad[i], 1.0f, &lay),
-                   "a target without a size has no layout");
-    Test_Check(!R_ConsoleBuildLayout(100.0f, 100.0f, 1.0f, NULL), "a layout needs somewhere to go");
-    const float sizes[][2] = {
-        {1, 1}, {1337, 777}, {419, 1999}, {20000, 10984}, {1.0e-30f, 1.0e-30f}};
-    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
-        Test_Check(R_ConsoleBuildLayout(sizes[i][0], sizes[i][1], 1.0f, &lay) &&
-                       lay.panel.y0 == 0.0f && lay.panel.y1 == sizes[i][1] * 0.5f &&
-                       lay.panel.x1 == sizes[i][0],
-                   "the open panel is the top half of the target");
-        R_ConsoleText text;
-        Test_Check(R_ConsoleTextMetrics(&lay, 8, 8, &text) && text.columns >= 0,
-                   "the metrics never go negative");
-        Test_Check(R_ConsoleTextMetrics(&lay, INT_MAX, INT_MAX, &text) && text.scale_y >= 0.0f,
-                   "a huge cell scales");
-        Test_Check(!R_ConsoleTextMetrics(&lay, 0, 8, &text) &&
-                       !R_ConsoleTextMetrics(&lay, 8, -1, &text),
-                   "no cell has no metrics");
-        const R_ConsoleRect divider = R_ConsoleDivider(&lay);
-        Test_Check(divider.y1 >= divider.y0 && isfinite(divider.x0) && isfinite(divider.x1),
-                   "the divider is finite");
-    }
-    Test_Check(R_ConsoleBuildLayout(1.0e30f, 1.0f, 1.0f, &lay), "a very wide target has a layout");
-    R_ConsoleText text;
-    Test_Check(R_ConsoleTextMetrics(&lay, 8, 8, &text) && text.columns == INT_MAX,
-               "the column count saturates");
-    char out[8] = "keep";
+static void missing_glyphs(void) {
+    R_FontClear();
+    char out[64] = "keep";
     Test_Check(R_FontMissingGlyphs(99, out, 0) == 0u && strcmp(out, "keep") == 0 &&
                    R_FontMissingGlyphs(99, NULL, 8) == 0u,
                "no room writes nothing");
     Test_Check(R_FontMissingGlyphs(99, out, 1) == 0u && out[0] == '\0', "room for the end only");
-    Test_Check(R_FontMissingGlyphs(99, out, sizeof out) == 7u && strcmp(out, "0123456") == 0,
+    Test_Check(R_FontMissingGlyphs(99, out, 8) == 7u && strcmp(out, "0123456") == 0,
                "the list truncates");
-    for (unsigned code = 0; code < 256u; ++code) {
-        const bool rom = R_ConsoleGlyphFromRom(code);
-        const bool stroke = R_ConsoleStrokeRows(code) != NULL;
-        const bool drawn = code >= 0x21u && code <= 0x5fu;
-        Test_Check(!(rom && stroke) && (rom || stroke) == drawn,
-                   "each console code has exactly one source");
-    }
-}
-
-/* Draws one frame of the console and returns the vertices past the skin and the divider, four for
- * each glyph. */
-static size_t console_glyphs(R_Console *console, double now) {
-    frame_open();
-    Test_Check(R_HudBegin(0, &k_full) == MOTECH_OK, "the console pass opens");
-    Test_Check(R_ConsoleEmit(console, (float)TARGET_W, (float)TARGET_H, now) == MOTECH_OK,
-               "the console draws");
-    Test_Check(R_HudEnd() == MOTECH_OK, "the console pass ends");
-    R_FramePacket packet = {0};
-    Test_Check(R_FrameEnd(&packet) == MOTECH_OK, "the console frame ends");
-    for (size_t p = 0; p < packet.list.pass_count; ++p) {
-        const R_Mesh *mesh = &packet.list.passes[p].mesh;
-        for (size_t i = 0; i < mesh->vertex_count; ++i)
-            Test_Check(fabsf(mesh->vertices[i].position[0]) <= 1.0001f &&
-                           fabsf(mesh->vertices[i].position[1]) <= 1.0001f,
-                       "the open console stays on the target");
-    }
-    const size_t total = frame_vertices(&packet);
-    R_FramePacketFree(&packet);
-    Test_Check(total >= 28u && total % 4u == 0u, "the skin and divider are always there");
-    return (total - 28u) / 4u;
-}
-
-static void console_frames(void) {
-    R_FontClear();
-    remember_font(0);
-    R_Console *console = R_ConsoleOpen();
-    Test_Check(console != NULL, "a console opens");
-    Test_Check(R_ConsoleEmit(NULL, 1.0f, 1.0f, 0.0) == MOTECH_ERR_INVALID &&
-                   R_ConsoleEmit(console, 0.0f, 1.0f, 0.0) == MOTECH_ERR_INVALID &&
-                   R_ConsoleEmit(console, 1.0f, NAN, 0.0) == MOTECH_ERR_INVALID &&
-                   R_ConsoleEmit(console, 1.0f, 1.0f, (double)NAN) == MOTECH_ERR_INVALID,
-               "hostile emit arguments are refused");
-    R_ConsoleSet(false, NULL);
-    Test_Check(R_ConsoleEmit(console, 1.0f, 1.0f, 0.0) == MOTECH_OK && !R_ConsoleWanted(),
-               "a closed console is idle");
-    R_ConsoleSet(true, "");
-    Test_Check(R_ConsoleEmit(console, (float)TARGET_W, (float)TARGET_H, 1.0) == MOTECH_ERR_CONTRACT,
-               "an open console needs a HUD pass");
-
-    Test_Check(console_glyphs(console, 2.0) == 0u, "empty text draws no glyph");
-    const int columns = R_ConsoleColumns();
-    Test_Check(columns > 0, "the frame reported its columns");
-    R_ConsoleSet(true, NULL);
-    Test_Check(console_glyphs(console, 3.0) == 0u, "no text keeps the last text");
-
-    enum { LONG = 1048576 };
-    char *text = malloc(LONG + 1);
-    Test_Check(text != NULL, "memory for a long text");
-    memset(text, 'a', LONG);
-    text[LONG] = '\0';
-    R_ConsoleSet(true, text);
-    const size_t drawn = console_glyphs(console, 4.0);
-    Test_Check(drawn + 1u >= (size_t)columns && drawn <= (size_t)columns,
-               "an overlong line is cut, not wrapped");
-
-    memset(text, '\n', LONG);
-    text[LONG - 1] = 'A';
-    R_ConsoleSet(true, text);
-    Test_Check(console_glyphs(console, 5.0) == 0u, "text far below the last row is not drawn");
-
-    size_t at = 0;
-    for (int row = 0; row < 200; ++row) {
-        text[at++] = 'A';
-        text[at++] = '\n';
-    }
-    text[at] = '\0';
-    R_ConsoleSet(true, text);
-    Test_Check(console_glyphs(console, 6.0) == (size_t)R_CONSOLE_ROWS + 1u,
-               "the output rows and the prompt draw");
-
-    at = 0;
-    for (int byte = 1; byte < 256; ++byte)
-        if (byte != '\n' && (byte < 0x21 || byte > 0x7a || (byte > 0x5f && byte < 'a')))
-            text[at++] = (char)byte;
-    text[at] = '\0';
-    R_ConsoleSet(true, text);
-    Test_Check(console_glyphs(console, 7.0) == 0u, "control and high bytes leave blank columns");
-
-    R_ConsoleSet(true, "!\"#$%&'()*+,-./:;<=>?@[\\]^_");
-    Test_Check(console_glyphs(console, 8.0) == 27u, "every punctuation stroke draws");
-
-    R_ConsoleSet(true, "ABC 123");
-    Test_Check(console_glyphs(console, 9.0) == 6u, "a space has no glyph");
-    R_RegistryClear();
-    Test_Check(console_glyphs(console, 10.0) == 6u, "the console rebuilds after a registry clear");
-    R_FontClear();
-    Test_Check(R_HudBegin(0, &k_full) == MOTECH_OK && R_HudEnd() == MOTECH_OK,
-               "a pass between frames");
-    frame_open();
-    Test_Check(R_HudBegin(0, &k_full) == MOTECH_OK &&
-                   R_ConsoleEmit(console, (float)TARGET_W, (float)TARGET_H, 11.0) == MOTECH_OK &&
-                   R_HudEnd() == MOTECH_OK,
-               "a cold font draws the skin alone");
-    Test_Check(frame_close_count() == 24u, "six skin quads and no divider");
-    char missing[64];
-    Test_Check(R_ConsoleMissingGlyphs(3, missing, sizeof missing) == 36u && R_FontLanguage() == 3,
-               "an open console asks for the whole ROM set");
-    remember_font(3);
-    Test_Check(R_ConsoleMissingGlyphs(3, missing, sizeof missing) == 0u,
-               "a warm cache misses nothing");
-    Test_Check(console_glyphs(console, 12.0) == 6u, "a language change rebuilds the glyphs");
-
-    /* The clock running backwards does not move the slide, and a closed console slides away. */
-    R_ConsoleSet(false, NULL);
-    Test_Check(console_glyphs(console, 1.0) == 6u && R_ConsoleWanted(),
-               "a backwards clock holds the panel");
-    frame_open();
-    Test_Check(R_HudBegin(0, &k_full) == MOTECH_OK &&
-                   R_ConsoleEmit(console, (float)TARGET_W, (float)TARGET_H, 1.0e12) == MOTECH_OK &&
-                   R_HudEnd() == MOTECH_OK,
-               "a huge time step closes it");
-    Test_Check(frame_close_count() == 0u && !R_ConsoleWanted(), "a closed console draws nothing");
-    free(text);
-    R_ConsoleClose(console);
-    R_ConsoleClose(NULL);
+    Test_Check(R_FontMissingGlyphs(99, out, sizeof out) == 36u &&
+                   strcmp(out, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ") == 0,
+               "a cold cache lacks every digit and capital");
+    remember_font(99);
+    Test_Check(R_FontMissingGlyphs(99, out, sizeof out) == 0u && out[0] == '\0',
+               "a warm cache lacks none");
+    Test_Check(R_FontMissingGlyphs(98, out, sizeof out) == 36u, "the cache is per language");
     R_FontClear();
 }
 
@@ -457,8 +298,7 @@ int main(void) {
     font_and_glyph_cache();
     font_growth();
     text_layout();
-    console_maths();
-    console_frames();
+    missing_glyphs();
     R_PluginShutdown();
     R_RegistryClear();
     puts("renderer overlay stress ok");

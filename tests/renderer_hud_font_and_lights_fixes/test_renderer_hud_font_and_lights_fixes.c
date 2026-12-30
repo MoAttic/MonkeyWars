@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Regressions and edge cases of the HUD, font, glyph, console, lava light, particle light
+ * @module Regressions and edge cases of the HUD, font, glyph, lava light, particle light
  * and model units, on a fake platform. Every failed check is reported, so one run names every
  * broken case.
  */
-#include "renderer/r_console.h"
 #include "renderer/r_font.h"
 #include "renderer/r_glyph.h"
 #include "renderer/r_hud.h"
@@ -127,40 +126,15 @@ static int hud_seven(void) {
     return alpha;
 }
 
-/**
- * Draws the fully open console in a frame of its own.
- * @param console Console.
- * @param now Clock of the frame.
- * @return The alpha of the glyph texture drawn.
- */
-static int console_frame(R_Console *console, double now) {
-    const R_Viewport view = {0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, true};
-    R_FramePacket packet = {0};
-    check(R_FrameBegin(640, 480) == MOTECH_OK && R_HudBegin(0, &view) == MOTECH_OK &&
-              R_ConsoleEmit(console, 640.0f, 480.0f, now) == MOTECH_OK && R_HudEnd() == MOTECH_OK &&
-              R_FrameEnd(&packet) == MOTECH_OK,
-          "a console frame draws");
-    const int alpha = glyph_alpha(&packet);
-    R_FramePacketFree(&packet);
-    return alpha;
-}
-
-/** A glyph remembered after R_FontClear is the one the HUD and the console draw. */
+/** A glyph remembered after R_FontClear is the one the HUD draws. */
 static void font_clear_checks(void) {
     R_FontClear();
     remember('7', 0xff);
     check(hud_seven() == 255, "the HUD draws the glyph");
-    R_Console *console = R_ConsoleOpen();
-    R_ConsoleSet(true, "7");
-    (void)console_frame(console, 1.0);
-    check(console_frame(console, 2.0) == 255, "the console draws the glyph");
 
     R_FontClear();
     remember('7', 0x11);
     check(hud_seven() == 17, "after R_FontClear the HUD draws the new glyph");
-    check(console_frame(console, 3.0) == 17, "after R_FontClear the console draws the new glyph");
-    R_ConsoleSet(false, "");
-    R_ConsoleClose(console);
 }
 
 /** A HUD pass left open when its frame or the plugin goes away does not block the next one. */
@@ -266,26 +240,9 @@ static void model_normal_checks(void) {
           "a model of no vertices or parts is refused");
 }
 
-/** Odd, sliver and empty views of the HUD and the console. */
+/** Empty and non finite views of the HUD. */
 static void viewport_checks(void) {
-    static const float sizes[][2] = {{1.0f, 1.0f}, {1337.0f, 777.0f}, {419.0f, 1999.0f}};
     const uint8_t red[4] = {255, 0, 0, 255};
-    for (size_t i = 0; i < sizeof sizes / sizeof *sizes; ++i) {
-        const float w = sizes[i][0], h = sizes[i][1];
-        const R_Viewport view = {0.0f, 0.0f, w, h, 0.0f, 1.0f, true};
-        R_Console *console = R_ConsoleOpen();
-        R_FramePacket packet = {0};
-        R_ConsoleSet(true, "A_\n]");
-        check(R_FrameBegin((uint32_t)w, (uint32_t)h) == MOTECH_OK &&
-                  R_HudBegin(0, &view) == MOTECH_OK &&
-                  R_ConsoleEmit(console, w, h, 1.0) == MOTECH_OK &&
-                  R_ConsoleEmit(console, w, h, 2.0) == MOTECH_OK && R_HudEnd() == MOTECH_OK &&
-                  R_FrameEnd(&packet) == MOTECH_OK,
-              "the console draws into an odd view");
-        R_FramePacketFree(&packet);
-        R_ConsoleSet(false, "");
-        R_ConsoleClose(console);
-    }
     const R_Viewport empty[] = {{0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, true},
                                 {0.0f, 0.0f, 1.0f, -1.0f, 0.0f, 1.0f, true},
                                 {0.0f, 0.0f, NAN, 1.0f, 0.0f, 1.0f, true},

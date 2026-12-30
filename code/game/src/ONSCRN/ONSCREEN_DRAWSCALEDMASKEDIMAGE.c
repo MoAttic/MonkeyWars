@@ -9,7 +9,6 @@
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/HUD_COUNTER.H"
 #include "renderer/r_font.h"
-extern size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap); /* renderer/r_console.h */
 
 /* 802A8A94_3.CPP */
 void Onscrn_DrawTextF(void *text, f32 x, f32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY) {
@@ -114,11 +113,10 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
 }
 #line 99
 
-extern bool UI_SceneActive(void);                                       /* ui/ui_scene.h */
-extern size_t R_FontMissingGlyphs(int language, char *out, size_t cap); /* renderer/r_console.h */
+extern bool UI_SceneActive(void); /* ui/ui_scene.h */
 
-/* The renderer draws a declarative page and the console from the font cache, which holds only what the game has drawn.
-   The characters the cache lacks are drawn here once, at no opacity, so the game's glyph path hands them to the cache. */
+/* The renderer draws a declarative page from the font cache, which holds only what the game has drawn. The characters the
+   cache lacks are drawn here once, at no opacity, so the game's glyph path hands them to the cache. */
 void Onscrn_WarmFontCache(f32 screenWidth, f32 screenHeight) {
     FontStyle savedStyle;
     s32 savedLang;
@@ -137,23 +135,6 @@ void Onscrn_WarmFontCache(f32 screenWidth, f32 screenHeight) {
             OnScreen_SetTextScale(screenWidth * HUD_PER_REF_W * (9.0f / FRAME_RATE_GLYPH_PX),
                                   screenHeight * HUD_PER_REF_H * (9.0f / FRAME_RATE_GLYPH_PX));
             Onscrn_DrawTextF(absent, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1.0f);
-            g_tutorialStatusBars = savedStyle;
-            g_creditsTextDrawingEnabled = savedLang;
-        }
-    }
-    {
-        /* The console draws its own text from the font cache. The characters the cache lacks are drawn here once, at no
-           opacity, so the game's glyph path hands them to the cache. */
-        char missing[64];
-
-        if (R_ConsoleMissingGlyphs((int)g_creditsTextDrawingEnabled, missing, sizeof missing) > 0) {
-            savedStyle = g_tutorialStatusBars;
-            savedLang = g_creditsTextDrawingEnabled;
-            OnScreen_SetupTextRendering();
-            OnScreen_LoadTextTileModeOne();
-            OnScreen_SetTextScale(screenWidth * HUD_PER_REF_W * (9.0f / FRAME_RATE_GLYPH_PX),
-                                  screenHeight * HUD_PER_REF_H * (9.0f / FRAME_RATE_GLYPH_PX));
-            Onscrn_DrawTextF(missing, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1.0f);
             g_tutorialStatusBars = savedStyle;
             g_creditsTextDrawingEnabled = savedLang;
         }

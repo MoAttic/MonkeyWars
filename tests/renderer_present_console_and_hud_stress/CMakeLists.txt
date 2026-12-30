@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Hostile inputs for the windowless renderer units. test_present_stress covers viewport cover, pass targets and split
-# screen rectangles. test_overlay_stress covers the HUD pass, the font cache and the console on a fake platform.
+# screen rectangles. test_overlay_stress covers the HUD pass and the font cache on a fake platform.
 # test_world_stress covers interpolation, models and the dynamic light sidecar.
 foreach(area present overlay world)
     set(name renderer_stress_${area})

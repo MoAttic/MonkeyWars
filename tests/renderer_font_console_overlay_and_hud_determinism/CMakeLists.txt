@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Determinism of the renderer's font, console, HUD and interpolation units. Every input runs in entries of its own whose
+# Determinism of the renderer's font, HUD and interpolation units. Every input runs in entries of its own whose
 # heap and stack are filled with two different bytes, and the suite's entry checks that their digests agree. The linker
 # routes malloc and realloc through the test so the fill also reaches the allocations of the renderer library.
 if(WIN32 OR APPLE)
     return()
 endif()
-add_executable(test_renderer_determinism determinism.c det_console.c det_font.c det_hud.c det_interp.c)
+add_executable(test_renderer_determinism determinism.c det_font.c det_hud.c det_interp.c)
 target_include_directories(test_renderer_determinism PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_options(test_renderer_determinism PRIVATE -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 target_link_libraries(test_renderer_determinism PRIVATE rw_engine)
@@ -13,7 +13,7 @@ target_link_options(test_renderer_determinism PRIVATE -Wl,--wrap=malloc -Wl,--wr
 rw_warnings(test_renderer_determinism)
 set(folder "${CMAKE_CURRENT_BINARY_DIR}/matrix")
 file(MAKE_DIRECTORY "${folder}")
-foreach(suite font console hud interp)
+foreach(suite font hud interp)
     set(name renderer_determinism_${suite})
     set(keys ${suite})
     if(suite STREQUAL "interp")

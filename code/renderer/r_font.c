@@ -105,6 +105,18 @@ int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
     return font_lookup_cell(language, code, out, NULL);
 }
 
+size_t R_FontMissingGlyphs(int language, char *out, size_t cap) {
+    static const char wanted[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    size_t n = 0;
+    if (!out || cap == 0)
+        return 0;
+    for (const char *c = wanted; *c && n + 1 < cap; ++c)
+        if (!R_FontLookup(language, (unsigned char)*c, NULL))
+            out[n++] = *c;
+    out[n] = '\0';
+    return n;
+}
+
 size_t R_FontCount(void) {
     pthread_mutex_lock(&g_lock);
     const size_t count = g_count;

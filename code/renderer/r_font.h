@@ -62,6 +62,16 @@ void R_FontRememberCell(int language, unsigned code, const uint8_t *texels, int 
 int R_FontLookup(int language, unsigned code, R_FontGlyph *out);
 
 /**
+ * Lists the digits and capitals the cache lacks. The game draws a glyph into the cache the first time it shows it, so a page
+ * that opens before the game drew any text finds none, and the caller has the game draw these once at no opacity.
+ * @param language The game's text language.
+ * @param out Receives the characters as a string, cut to the room.
+ * @param cap Size of out.
+ * @return Number of characters written, 0 for no room.
+ */
+size_t R_FontMissingGlyphs(int language, char *out, size_t cap);
+
+/**
  * Counts the kept glyphs.
  * @return Number of glyphs in the cache.
  */

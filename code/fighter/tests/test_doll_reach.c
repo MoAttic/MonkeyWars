@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assets/builtin_art.h"
 #include "assets/tests/pack_fixture.h"
 #include "doll_reach.h"
 #include "fighter/doll_skeleton.h"
@@ -37,6 +38,12 @@ typedef struct Rig {
     char names[MOST][8];
     Pack_Fighter fighter; /* points into the arrays above, so it is never copied */
 } Rig;
+
+/** Answers for the art in the program, which this test builds without. A real character may be cut open with any of it. */
+bool Builtin_HasImage(const char *path) {
+    static const char folder[] = "textures/gibs/";
+    return strncmp(path, folder, sizeof folder - 1) == 0;
+}
 
 static MoTechQuat turn_about(int axis, float angle) {
     float q[3] = {0.0f, 0.0f, 0.0f};

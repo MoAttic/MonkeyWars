@@ -36,10 +36,12 @@ static void check_shipped(MoTechVfs *vfs)
     Pack_ImageFree(&picture);
     static const char *const cuts[] = {BUILTIN_FLESH_PICTURE, BUILTIN_METAL_PICTURE, BUILTIN_EMBER_PICTURE};
     for (size_t i = 0; i < sizeof cuts / sizeof cuts[0]; ++i) {
+        Test_Check(Builtin_HasImage(cuts[i]), "the program says that it carries the skin of a cut");
         Test_Check(Builtin_ImageLoad(vfs, cuts[i], &picture) == MOTECH_OK && picture.width == 128 && picture.height == 128,
                    "the skin of a cut is 128 by 128");
         Pack_ImageFree(&picture);
     }
+    Test_Check(!Builtin_HasImage("textures/gibs/none.png") && !Builtin_HasImage(nullptr), "and no other");
 }
 
 /** Checks the coin of a map medal: a gold rim as wide as the plate, round, with the picture of the medal on it. */

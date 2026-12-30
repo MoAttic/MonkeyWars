@@ -14,6 +14,15 @@
 enum { JOINTS = 6, CORNERS = 15, MODEL_BYTES = CORNERS * 12 + CORNERS * 8 + CORNERS * 2 + 2 + JOINTS * 64 };
 
 /* In the space of a pack, where the left hand is at +x. Each joint stands where the tip of its triangle is. */
+/** Answers for the art in the program, which this test builds without: it carries the three skins of a cut. */
+bool Builtin_HasImage(const char *path)
+{
+    static const char *const cuts[] = {BUILTIN_FLESH_PICTURE, BUILTIN_METAL_PICTURE, BUILTIN_EMBER_PICTURE};
+    for (size_t i = 0; i < sizeof cuts / sizeof cuts[0]; ++i)
+        if (!strcmp(path, cuts[i])) return true;
+    return false;
+}
+
 static const char *const NAMES[JOINTS] = {"hips", "head", "hand_l", "hand_r", "foot_l", "foot_r"};
 static const float PLACES[JOINTS][3] = {{0, 1, 0}, {0, 1.8f, 0}, {0.7f, 1.2f, 0}, {-0.7f, 1.2f, 0}, {0.2f, 0, 0}, {-0.2f, 0, 0}};
 

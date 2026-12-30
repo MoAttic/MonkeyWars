@@ -569,10 +569,7 @@ static int read_parts(Reader *r, const Com_Json *list, GibSheet *sheet)
 /** A picture that a layer or the program holds. */
 static bool picture_there(const MoTechVfs *vfs, const char *path)
 {
-    static const char *const carried[] = {BUILTIN_FLESH_PICTURE, BUILTIN_METAL_PICTURE, BUILTIN_EMBER_PICTURE};
-    for (size_t i = 0; i < sizeof carried / sizeof *carried; ++i)
-        if (!strcmp(path, carried[i])) return true;
-    return motech_vfs_exists(vfs, path);
+    return Builtin_HasImage(path) || motech_vfs_exists(vfs, path);
 }
 
 static bool read_color(const Com_Json *color, float out[3])

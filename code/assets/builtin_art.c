@@ -93,6 +93,15 @@ int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, Pack_Model *out)
     return Pack_ModelLoadPath(vfs, path, out);
 }
 
+bool Builtin_HasImage(const char *path)
+{
+    for (size_t i = 0; path && i < sizeof k_pictures / sizeof k_pictures[0]; ++i) {
+        if (strcmp(path, k_pictures[i].path) == 0)
+            return true;
+    }
+    return false;
+}
+
 int Builtin_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out)
 {
     for (size_t i = 0; path && out && i < sizeof k_pictures / sizeof k_pictures[0]; ++i) {

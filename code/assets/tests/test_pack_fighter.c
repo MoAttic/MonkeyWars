@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Layer 1: the reader of a pack character (assets/pack_fighter.h) on the three joints of one that the test writes. */
+#include "assets/builtin_art.h"
 #include "assets/pack_fighter.h"
 
 #include <math.h>
@@ -13,6 +14,13 @@
 #define TAG(tag, joint) "{\"tag\":\"" tag "\",\"joint\":\"" joint "\",\"position\":[0,0,0]," TURN "}"
 #define BONE(name, parent, anatomy)                                                                                    \
     "{\"bone\":\"" name "\",\"parent\":" parent ",\"anatomy\":\"" anatomy "\",\"mass\":1,\"strength\":0.5}"
+
+/** Answers for the art in the program, which this test builds without and never asks for. */
+bool Builtin_HasImage(const char *path)
+{
+    (void)path;
+    return false;
+}
 
 static const char RIG[] = "{\"schema\":\"motech.rig/1\",\"joints\":[" JOINT("hips", "-1", "0,1,0") "," JOINT(
     "spine", "0", "0,0.5,0") "," JOINT("head", "1", "0.5,0,0") "],\"tags\":["

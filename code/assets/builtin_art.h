@@ -32,6 +32,13 @@
 int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, Pack_Model *out);
 
 /**
+ * Tells whether the program carries a picture.
+ * @param path The pack path.
+ * @return True for a path that Builtin_ImageLoad gives without any layer.
+ */
+bool Builtin_HasImage(const char *path);
+
+/**
  * Loads a picture by its pack path: the file of the mounted layers, or the copy in the program when no layer holds it.
  * @param vfs The mounted layers, or nullptr for the copy in the program.
  * @param path The pack path.

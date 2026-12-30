@@ -162,11 +162,23 @@ static int count_key(const MwuiNode *node, const char *key) {
     return count;
 }
 
+/** The pages as they register, so a case can look at the tree of the one that is open. */
+static UI_ScreenDef s_defs[3];
+static int s_def_count;
+int __real_UI_ScreenRegister(const UI_ScreenDef *def);
+int __wrap_UI_ScreenRegister(const UI_ScreenDef *def);
+int __wrap_UI_ScreenRegister(const UI_ScreenDef *def) {
+    if (def->owner >= HONORS_OWNER_HUB && def->owner <= HONORS_OWNER_CAREER) {
+        s_defs[s_def_count++] = *def;
+    }
+    return __real_UI_ScreenRegister(def);
+}
+
 /** Counts them on the page that is open, which a build leaves as it is. */
 static int shown(const char *key) {
     int focus_id = 0;
-    const UI_ScreenDef *def = UI_ScreenDefOf(top());
-    Test_Check(def != nullptr, "the page has a definition");
+    Test_Check(s_def_count == 3 && top() >= HONORS_OWNER_HUB && top() <= HONORS_OWNER_CAREER, "a page of HONORS is open");
+    const UI_ScreenDef *def = &s_defs[top() - HONORS_OWNER_HUB];
     const MwuiNode *root = def->build(def->state, &focus_id);
     Test_Check(root != nullptr, "the page builds");
     return count_key(root, key);

@@ -5,8 +5,10 @@
 #include <stdlib.h>
 
 #include "assets/pack_fighter.h"
+#include "level/level_nav.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_opaque.h"
 
 /** The owner kind of the entries of each list of a pack, and back. Pickups are no list and are never hidden. */
 static const S_CueOwner k_cue_owners[PACK_LIST_COUNT] = {S_OWNER_CHARACTER, S_OWNER_LEVEL, S_OWNER_WEAPON};
@@ -123,7 +125,8 @@ static bool check_cues(const MoTechVfs *packed, const Pack_Additive *pack, char 
 }
 
 /**
- * Looks at an additive pack before it is mounted: an entry without its cues or documents is hidden.
+ * Looks at an additive pack before it is mounted: an entry without its cues or documents is hidden, and so is an arena
+ * with a place off its navmesh.
  *
  * @param user Unused.
  * @param packed The file system of the pack.
@@ -139,5 +142,6 @@ bool Pack_EntriesCheck(void *user, const MoTechVfs *packed, const Pack_Additive 
     for (size_t i = 0; i < pack->character_count; ++i)
         if (!pack->characters[i].hidden && !Pack_FighterThere(packed, &pack->characters[i], why, capacity))
             Pack_EntryHide(pack->id, PACK_LIST_CHARACTERS, pack->characters[i].id, why);
-    return true;
+    /* The readers of an arena take a plain file system and write nothing to it. */
+    return LevelNav_HideUnplaced(Com_Opaque(packed), pack, why, capacity);
 }

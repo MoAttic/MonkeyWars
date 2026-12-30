@@ -517,9 +517,16 @@ static int add_row(Graph *g, const char *file, const Com_Json *row, unsigned are
         f[i] = (float)Com_JsonGetNumber(Com_JsonAt(value, i));
         sound = Com_JsonIsNumber(Com_JsonAt(value, i)) && isfinite(f[i]);
     }
+    if (!sound) {
+        (void)refuse(g, file, "a row has no position of three numbers");
+        return -1;
+    }
     MoTechNavPoint place;
-    if (!sound || !snap(g, motech_vec3(f[0], f[1], f[2]), areas, &place)) {
-        (void)refuse(g, file, "a row has no position on a polygon of its kind");
+    if (!snap(g, motech_vec3(f[0], f[1], f[2]), areas, &place)) {
+        char reason[120];
+        (void)snprintf(reason, sizeof(reason), "no polygon of its kind is in reach of the position %g, %g, %g",
+                       (double)f[0], (double)f[1], (double)f[2]);
+        (void)refuse(g, file, reason);
         return -1;
     }
     return add_point(g, place, attributes);
@@ -1266,36 +1273,91 @@ bool LevelNav_Toward(const MoTechNavMesh *nav, const float from[3], const float 
     return true;
 }
 
-int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes out[3], MoTechNavMesh **nav, char *why,
-                   size_t capacity) {
-    *nav = nullptr;
-    Graph *g = calloc(1, sizeof(*g));
-    if (!g) {
-        (void)snprintf(why, capacity, "%s: out of memory", source->arena->directory);
-        return MOTECH_ERR_NOMEM;
-    }
-    g->source = source;
-    g->why = why;
-    g->capacity = capacity;
-    static int (*const steps[])(Graph *) = {load_mesh,    find_parts, add_links,
-                                            add_shallows, add_places, add_centres, add_straight, join_splits,
-                                            check_starts, mark_tight, put_on_ground};
+/**
+ * Runs steps on a new graph until one fails.
+ * @param g The graph, its source and reason buffer set.
+ * @param steps The steps in order.
+ * @param count Their number.
+ * @return MOTECH_OK or a negative status.
+ */
+static int run(Graph *g, int (*const *steps)(Graph *), size_t count) {
     int status = MOTECH_OK;
-    for (size_t i = 0; status == MOTECH_OK && i < sizeof(steps) / sizeof(steps[0]); i++)
+    for (size_t i = 0; status == MOTECH_OK && i < count; i++)
         status = steps[i](g);
-    if (status == MOTECH_OK)
-        status = write_sections(g, mesh, out);
     if (status == MOTECH_ERR_NOMEM)
-        (void)snprintf(why, capacity, "%s: out of memory", source->arena->directory);
-    if (status == MOTECH_OK)
-        *nav = g->nav;
-    else
-        motech_nav_destroy(g->nav);
+        (void)snprintf(g->why, g->capacity, "%s: out of memory", g->source->arena->directory);
+    return status;
+}
+
+/**
+ * Frees what a graph holds. Its navmesh stays with the caller.
+ * @param g The graph.
+ */
+static void release(Graph *g) {
     free(g->part);
     free(g->point);
     free(g->degree);
     free(g->link);
     free(g->start);
-    free(g);
+}
+
+int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes out[3], MoTechNavMesh **nav, char *why,
+                   size_t capacity) {
+    static int (*const steps[])(Graph *) = {load_mesh,    find_parts, add_links,
+                                            add_shallows, add_places, add_centres, add_straight, join_splits,
+                                            check_starts, mark_tight, put_on_ground};
+    *nav = nullptr;
+    Graph g = {.source = source, .why = why, .capacity = capacity};
+    int status = run(&g, steps, sizeof(steps) / sizeof(steps[0]));
+    if (status == MOTECH_OK) {
+        status = write_sections(&g, mesh, out);
+        if (status != MOTECH_OK)
+            (void)snprintf(why, capacity, "%s: out of memory", source->arena->directory);
+    }
+    if (status == MOTECH_OK)
+        *nav = g.nav;
+    else
+        motech_nav_destroy(g.nav);
+    release(&g);
     return status;
+}
+
+/**
+ * Looks up every place of an arena on its polygons, as LevelNav_Build does before it joins them.
+ * @param vfs The file system of the arena.
+ * @param arena The arena.
+ * @param why Receives the reason of a refusal.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or a negative status.
+ */
+static int check_places(MoTechVfs *vfs, const Pack_Arena *arena, char *why, size_t capacity) {
+    static int (*const steps[])(Graph *) = {load_mesh, find_parts, add_links, add_shallows, add_places};
+    Pack_ArenaFile file = {0};
+    int status = Pack_ArenaSolidLoad(vfs, arena->directory, &file, why, capacity);
+    if (status != MOTECH_OK)
+        return status;
+    const LevelSource source = {.vfs = vfs, .arena = arena, .file = &file};
+    Graph g = {.source = &source, .why = why, .capacity = capacity};
+    status = run(&g, steps, sizeof(steps) / sizeof(steps[0]));
+    motech_nav_destroy(g.nav);
+    release(&g);
+    Pack_ArenaFree(&file);
+    return status;
+}
+
+bool LevelNav_HideUnplaced(MoTechVfs *vfs, const Pack_Additive *pack, char *why, size_t capacity) {
+    for (size_t i = 0; i < pack->arena_count; i++) {
+        const Pack_Arena *arena = &pack->arenas[i];
+        if (arena->hidden)
+            continue;
+        char reason[256] = "";
+        const int status = check_places(vfs, arena, reason, sizeof(reason));
+        if (status == MOTECH_ERR_NOMEM) {
+            (void)snprintf(why, capacity, "%s", reason);
+            return false;
+        }
+        if (status != MOTECH_OK)
+            Pack_EntryHide(pack->id, PACK_LIST_ARENAS, arena->id, reason);
+    }
+    return true;
 }

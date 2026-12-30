@@ -59,6 +59,10 @@ return, and at most 32 `kill` boxes. The items of a kind take the items of the g
 all packs take turns at the weapon items. `waypoints.json` holds points of the kinds `item`, `sight`, `cover`, `roam` and
 `swim`. A level with water needs swim points.
 
+The game looks up every start, item, flag, base, waypoint and off mesh link end on the navmesh when it mounts the pack. An
+arena with one that no polygon of its kind is in reach of, such as a waypoint too far under its floor, is hidden with the
+file and the position on stderr. The other arenas of the pack load.
+
 ## Light and fog
 
 `lights.json` and `atmosphere.json` are needed together. The first holds the rigs `authentic` and `dynamic`. The second holds

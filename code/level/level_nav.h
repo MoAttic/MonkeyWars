@@ -16,6 +16,17 @@ int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes 
                    size_t capacity);
 
 /**
+ * Hides each arena of a pack that has a place, such as a waypoint, which no polygon of its navmesh takes, so that no menu
+ * offers it and no match opens it. Meant for the second look at a pack.
+ * @param vfs The file system of the pack.
+ * @param pack The pack.
+ * @param why Receives the reason of a refusal of the whole pack.
+ * @param capacity Size of why.
+ * @return False when memory ran out.
+ */
+bool LevelNav_HideUnplaced(MoTechVfs *vfs, const Pack_Additive *pack, char *why, size_t capacity);
+
+/**
  * Finds where a body that walks to a point has to head for, when the straight way is not it: the next corner of the floor, or
  * the floor itself for a body that was pushed off it.
  * @param nav The navmesh.

@@ -10,8 +10,11 @@
 
 #include "assets/pack_additive.h"
 #include "assets/pack_arena.h"
+#include "assets/pack_cues.h"
 #include "assets/tests/pack_fixture.h"
 #include "level/level_mesh.h"
+#include "motech/fs.h"
+#include "packaging/native/inst_zip.h"
 
 enum { BASE = 8, CONS = 5, BENT = 5 };
 
@@ -60,8 +63,9 @@ static void put32(uint8_t *at, uint32_t value) {
     memcpy(at, &value, sizeof(value));
 }
 
-/* Writes navmesh.bin of these floors into out and returns its size. */
-static size_t navmesh(uint8_t *out, const Floor *floors, int count, int cons) {
+/* Writes navmesh.bin of these floors, baked for this collision.bin, into out and returns its size. */
+static size_t navmesh_for(uint8_t *out, const Floor *floors, int count, int cons, const void *collision,
+                          size_t collision_size) {
     const size_t vert_count = (size_t)count * 4;
     const size_t size = 100 + vert_count * 12 + (size_t)(count + cons) * 32 + (size_t)cons * 36;
     memset(out, 0, 140 + size);
@@ -69,7 +73,7 @@ static size_t navmesh(uint8_t *out, const Floor *floors, int count, int cons) {
     put32(out + 4, 1);
     put32(out + 8, 136);
     MoTechDigest digest;
-    motech_pack_sha256(collision_bytes, sizeof(collision_bytes), &digest);
+    motech_pack_sha256(collision, collision_size, &digest);
     memcpy(out + 12, digest.bytes, sizeof(digest.bytes));
     put32(out + 132, 1);
     put32(out + 136, (uint32_t)size);
@@ -111,6 +115,10 @@ static size_t navmesh(uint8_t *out, const Floor *floors, int count, int cons) {
         link[30] = OFFS[c].kind == MOTECH_NAV_LINK_DROP ? 0 : 1;
     }
     return 140 + size;
+}
+
+static size_t navmesh(uint8_t *out, const Floor *floors, int count, int cons) {
+    return navmesh_for(out, floors, count, cons, collision_bytes, sizeof(collision_bytes));
 }
 
 /* A wall between the two starts on the floor, the bed under the two waters and a dip under one item. */
@@ -412,6 +420,87 @@ static void test_refusals(void) {
     drop(&armor);
 }
 
+/* Adds one file of an arena to the pack. */
+static void pack_file(InstZipWriter *zip, const char *id, const char *file, const void *data, size_t size) {
+    char path[128];
+    (void)snprintf(path, sizeof(path), "levels/fixture/%s/%s", id, file);
+    CHECK(inst_zip_writer_add(zip, path, data, size) == 0);
+}
+
+/* Adds an arena of the yard whose one waypoint stands at this height. */
+static void pack_arena(InstZipWriter *zip, const char *id, float height) {
+    static uint8_t nav[2048];
+    /* The solid ground of the yard: its dive needs the bed under the waters. */
+    static const uint32_t header[3] = {1, 12, 6};
+    uint8_t collision[16 + sizeof(ground) + sizeof(faces) + sizeof(of_surface)] = {'M', 'T', 'L', 'M'};
+    memcpy(collision + 4, header, sizeof(header));
+    memcpy(collision + 16, ground, sizeof(ground));
+    memcpy(collision + 16 + sizeof(ground), faces, sizeof(faces));
+    pack_file(zip, id, "collision.bin", collision, sizeof(collision));
+    pack_file(zip, id, "navmesh.bin", nav, navmesh_for(nav, FLOORS, BASE, CONS, collision, sizeof(collision)));
+    char text[600];
+    (void)snprintf(text, sizeof(text),
+                   "{\"schema\":\"motech.level/1\",\"geometry\":\"levels/fixture/%s/level.glb\","
+                   "\"collision\":\"levels/fixture/%s/collision.bin\",\"surfaces\":[{\"solid\":true}]}",
+                   id, id);
+    pack_file(zip, id, "level.json", text, strlen(text));
+    static const char spawns[] =
+        "{\"schema\":\"motech.spawns/1\",\"starts\":[{\"position\":[2,0,2]}],\"items\":[]}";
+    pack_file(zip, id, "spawns.json", spawns, strlen(spawns));
+    (void)snprintf(text, sizeof(text),
+                   "{\"schema\":\"motech.waypoints/1\",\"points\":[{\"kind\":\"roam\",\"position\":[8,%g,2]}]}",
+                   (double)height);
+    pack_file(zip, id, "waypoints.json", text, strlen(text));
+}
+
+#define ARENA(id, order)                                                                                              \
+    "{\"id\":\"" id "\",\"title\":\"Yard\",\"order\":" order ",\"level\":\"levels/fixture/" id                       \
+    "/level.json\",\"modes\":[\"frag\"]}"
+#define NO_CUES(id)                                                                                                   \
+    "{\"owner\":{\"kind\":\"level\",\"id\":\"" id "\"},\"missing\":[\"ambient\",\"water\",\"door\",\"lift\","        \
+    "\"portal\",\"pickup\",\"hazard\"]}"
+
+/* A waypoint too far under its polygon hides its arena alone when the pack is mounted. The arenas around it stay listed. */
+static void test_unresolved_waypoint(void) {
+    static const char manifest[] =
+        "{\"schema\":\"motech.pack/1\",\"id\":\"fixture\",\"kind\":\"modpak\",\"title\":\"Fixture\",\"characters\":[],"
+        "\"weapons\":[],\"ammo_pools\":[],\"arenas\":[" ARENA("first", "1") "," ARENA("sunk", "2") ","
+        ARENA("last", "3") "]}";
+    static const char cues[] =
+        "{\"schema\":\"motech.cues/1\",\"pack\":\"fixture\",\"cues\":[],\"owners\":[" NO_CUES("first") ","
+        NO_CUES("sunk") "," NO_CUES("last") "]}";
+    char root[64], path[256], error[256] = "";
+    fx_tree(root, sizeof(root));
+    (void)snprintf(path, sizeof(path), "%s/packs/fixture", root);
+    CHECK(motech_fs_mkdirs(motech_fs_host(), path) == MOTECH_OK);
+    (void)snprintf(path, sizeof(path), "%s/packs/fixture/fixture.modpak", root);
+    InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof(error));
+    CHECK(zip != nullptr);
+    if (!zip)
+        return;
+    CHECK(inst_zip_writer_add(zip, "data/fixture/pack.json", manifest, strlen(manifest)) == 0);
+    CHECK(inst_zip_writer_add(zip, "data/fixture/cues.json", cues, strlen(cues)) == 0);
+    pack_arena(zip, "first", 0);
+    pack_arena(zip, "sunk", -3);
+    pack_arena(zip, "last", 0);
+    CHECK(inst_zip_writer_finish(zip, error, sizeof(error)) == 0);
+    Pack_AdditiveSetCheck(Pack_EntriesCheck, nullptr);
+    CHECK(Pack_AdditiveOpen(root, nullptr, 0) == MOTECH_OK && Pack_AdditiveCount() == 1);
+    CHECK(Pack_AdditiveCount() == 1 && Pack_AdditiveAt(0)->arena_count == 2);
+    CHECK(Pack_ArenaFind("fixture:sunk") == -1);
+    CHECK(Pack_ArenaFind("fixture:first") >= 0 && Pack_ArenaFind("fixture:last") >= 0);
+    Pack_AdditiveClose();
+    Pack_AdditiveSetCheck(nullptr, nullptr);
+    fx_drop(root);
+
+    /* The reason names the file and the position. */
+    Built sunk = build_with(CONS, "health", sizeof(collision_bytes),
+                            "{\"schema\":\"motech.waypoints/1\",\"points\":[{\"kind\":\"roam\",\"position\":[8,-3,2]}]}");
+    CHECK(sunk.status == MOTECH_ERR_FORMAT && !sunk.nav);
+    CHECK(strstr(sunk.why, "levels/fixture/yard/waypoints.json: ") && strstr(sunk.why, "position 8, -3, 2"));
+    drop(&sunk);
+}
+
 /* The dense arena takes longer than a unit test may, so it is asked for by name and runs as its own slice test. */
 int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "dense")) {
@@ -421,6 +510,7 @@ int main(int argc, char **argv) {
         test_bend();
         test_capture();
         test_refusals();
+        test_unresolved_waypoint();
     }
     return failures ? 1 : 0;
 }

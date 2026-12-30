@@ -44,6 +44,10 @@ int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, c
     return MOTECH_OK;
 }
 
+int Pack_ArenaSolidLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity) {
+    return Pack_ArenaLoad(vfs, directory, out, why, capacity);
+}
+
 void Pack_ArenaFree(Pack_ArenaFile *file) { *file = (Pack_ArenaFile){0}; }
 
 static void put(const char *root, const char *relative, const void *bytes, size_t size) {

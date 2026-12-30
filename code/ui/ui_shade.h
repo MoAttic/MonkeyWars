@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The veil of the wide character select page, which no archive picture holds, made at load: it covers the glass and
- * the empty squares beside the portrait grid.
+ * @module The pictures of the wide menu pages that no archive picture holds, made at load: the veil that covers the glass and
+ * the empty squares beside the portrait grid, and the steel tab beside a grid that scrolls sideways.
  */
 #ifndef UI_SHADE_H
 #define UI_SHADE_H
@@ -11,8 +11,19 @@
 /** The image keys of the two veils, named for the side of the grid each lies on. */
 #define UI_SHADE_VEIL_LEFT "shade/veil/left"
 #define UI_SHADE_VEIL_RIGHT "shade/veil/right"
-/** Both keys above, the shades an asset set holds from its creation. */
-#define UI_SHADE_KEYS {UI_SHADE_VEIL_LEFT, UI_SHADE_VEIL_RIGHT}
+/** The image keys of the two tabs with the shadow behind them, and those of the light of an arrow that lies over its tab. */
+#define UI_SHADE_TAB_LEFT "shade/tab/left"
+#define UI_SHADE_TAB_RIGHT "shade/tab/right"
+#define UI_SHADE_TAB_LIT_LEFT "shade/tab/lit/left"
+#define UI_SHADE_TAB_LIT_RIGHT "shade/tab/lit/right"
+/** All the keys above, the shades an asset set holds from its creation. */
+#define UI_SHADE_KEYS                                                                                                   \
+    {UI_SHADE_VEIL_LEFT, UI_SHADE_VEIL_RIGHT, UI_SHADE_TAB_LEFT, UI_SHADE_TAB_RIGHT, UI_SHADE_TAB_LIT_LEFT, UI_SHADE_TAB_LIT_RIGHT}
+
+/** The size of a tab in cells of the menu grid. */
+constexpr int UI_SHADE_TAB_WIDE = 11, UI_SHADE_TAB_HIGH = 38;
+/** The cells its shadow and its light reach past it: above, under and toward the grid. The picture is larger by them. */
+constexpr int UI_SHADE_TAB_FADE = 6;
 
 /**
  * Gives how far the veil covers what lies under it.

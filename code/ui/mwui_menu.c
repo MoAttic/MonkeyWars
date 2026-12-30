@@ -327,7 +327,8 @@ static void cut_box(MwuiRect page, const MwuiWiden *widen, MwuiBox *box)
     if (!widen || !box->node->cut)
         return;
     const SquarePage at = square_page(page, widen);
-    const MwuiRect room = square_rect(&at, (MwuiCells){widen->left, 0.0f, at.columns - widen->left - widen->right, 0.0f});
+    const MwuiRect room = square_rect(&at, (MwuiCells){widen->left - widen->behind, 0.0f,
+                                                        at.columns - widen->left - widen->right + 2.0f * widen->behind, 0.0f});
     const MwuiRect whole = box->rect;
     const float width = whole.x1 - whole.x0;
     if (!(width > 0.0f))

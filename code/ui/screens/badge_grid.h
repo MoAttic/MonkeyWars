@@ -129,15 +129,15 @@ typedef struct BadgeGridIds {
     int left, right, up, down; /* where the focus goes when a direction is pressed. The page then moves the cursor */
 } BadgeGridIds;
 
-/** Draws one item: writes the picture nodes of a badge in a box and gives how many, at most 2. share is 1 for a badge that stands
- * whole on the glass and less for one that slides in or out. */
-typedef int (*BadgeGridDraw)(void *user, int item, MwuiCells at, float share, MwuiNode *out);
+/** Draws one item: writes the picture nodes of a badge in a box and gives how many, at most 2. */
+typedef int (*BadgeGridDraw)(void *user, int item, MwuiCells at, MwuiNode *out);
 
 /** The columns of a glass as wide as this, at least 1. */
 int BadgeGrid_Room(const BadgeGridLook *look, float width);
 
 /**
- * Builds the nodes of the grid.
+ * Builds the nodes of the grid. One that scrolls runs on past both ends of the glass with the next column, which has no buttons, and
+ * its pictures are cut at the edges of the page. So the page draws its steel over them.
  * @param grid The grid.
  * @param look Its layout.
  * @param ids Its ids.

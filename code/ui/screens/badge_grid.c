@@ -10,7 +10,6 @@
 /** The strokes of the cursor: two for each corner. */
 enum { CURSOR_PARTS = 8, DRAW_MOST = 2 };
 /** The alpha of a whole badge. */
-static constexpr float ALPHA_WHOLE = 255.0f;
 
 /* ---- the slide ------------------------------------------------------------------------------------------------------ */
 
@@ -350,9 +349,9 @@ static void add(GridNodes *nodes, MwuiNode node) {
  * Adds the four gold corners around a badge.
  * @param nodes The nodes.
  * @param at The box of the badge.
- * @param share How far it is on the glass, 0 to 1.
+ * @param cut Whether they are cut at the edges of the page.
  */
-static void add_cursor(GridNodes *nodes, MwuiCells at, float share) {
+static void add_cursor(GridNodes *nodes, MwuiCells at, bool cut) {
     static constexpr float LONG = 5.0f, THIN = 1.0f;
     const float x1 = at.x + at.w, y1 = at.y + at.h;
     const MwuiCells corners[CURSOR_PARTS] = {
@@ -360,19 +359,8 @@ static void add_cursor(GridNodes *nodes, MwuiCells at, float share) {
         {x1 - LONG, at.y, LONG, THIN},    {at.x, y1 - LONG, THIN, LONG},  {at.x, y1 - THIN, LONG, THIN},
         {x1 - THIN, y1 - LONG, THIN, LONG}, {x1 - LONG, y1 - THIN, LONG, THIN}};
     for (int i = 0; i < CURSOR_PARTS; i++) {
-        add(nodes, (MwuiNode){.kind = MWUI_FILL, .gold = 1, .alpha = (int)lroundf(ALPHA_WHOLE * share), .cells = corners[i]});
+        add(nodes, (MwuiNode){.kind = MWUI_FILL, .gold = 1, .cut = cut, .cells = corners[i]});
     }
-}
-
-/**
- * Tells how much of a column stands on the glass.
- * @param along Its place in columns from the left edge of the glass.
- * @param shown The whole columns of the glass.
- * @return 0 to 1.
- */
-static float share_of(float along, int shown) {
-    const float left = 1.0f + along, right = (float)shown - along;
-    return fmaxf(fminf(fminf(left, right), 1.0f), 0.0f);
 }
 
 /**
@@ -390,30 +378,35 @@ MwuiNode BadgeGrid_Build(const BadgeGrid *grid, const BadgeGridLook *look, const
                          BadgeGridDraw draw, void *user) {
     static GridNodes nodes;
     const bool scrolls = BadgeGrid_Scrolls(grid);
-    const int shown = scrolls ? grid->shown : grid->columns;
+    const int shown = scrolls ? grid->shown : grid->columns, past = scrolls ? 1 : 0;
     const float from = scrolls ? GridSlide_At(&grid->slide) : 0.0f;
     const float whole = look->pitch_x * (float)shown - (look->pitch_x - look->side);
     const float x = left + 0.5f * (width - whole);
-    const int first = (int)floorf(from), last = (int)ceilf(from + (float)shown);
+    const int first = (int)floorf(from) - past, last = (int)ceilf(from + (float)shown) + past;
 
     nodes.count = 0;
     nodes.step = (MwuiStep){.right = ids->right, .left = ids->left, .up = ids->up, .down = ids->down};
-    for (int column = first; column < last && column - first < grid->columns; column++) {
-        const float along = (float)column - from, share = share_of(along, shown);
-        for (int row = 0; share > 0.0f && row < look->rows; row++) {
+    for (int column = first; column < last; column++) {
+        const float along = (float)column - from;
+        const bool stands = along > -1.0f && along < (float)shown; /* a part of it at least is on the glass */
+        for (int row = 0; row < look->rows; row++) {
             const int item = BadgeGrid_At(grid, column, row);
             if (item == BADGE_GRID_NONE) {
                 continue;
             }
             const MwuiCells at = {x + look->pitch_x * along, look->y + look->pitch_y * (float)row, look->side, look->side};
             MwuiNode drawn[DRAW_MOST];
-            const int parts = draw(user, item, at, share, drawn);
+            const int parts = draw(user, item, at, drawn);
             for (int i = 0; i < parts; i++) {
+                drawn[i].cut = scrolls;
                 add(&nodes, drawn[i]);
+            }
+            if (!stands) {
+                continue;
             }
             if (wrapped(grid, column) == grid->column && row == grid->row) {
                 const float out = look->cursor;
-                add_cursor(&nodes, (MwuiCells){at.x - out, at.y - out, at.w + 2.0f * out, at.h + 2.0f * out}, share);
+                add_cursor(&nodes, (MwuiCells){at.x - out, at.y - out, at.w + 2.0f * out, at.h + 2.0f * out}, scrolls);
             }
             add(&nodes, (MwuiNode){.kind = MWUI_BUTTON, .id = ids->first + item, .bare = 1, .wheels = 1, .swipes = scrolls,
                                    .say = MWUI_SAY_STRAP, .step = &nodes.step, .cells = at});

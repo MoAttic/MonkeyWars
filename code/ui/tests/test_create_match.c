@@ -54,6 +54,8 @@ static struct {
     MwuiRect rock;          /* the box around every quad of the rock */
     MwuiRect icon[PORTRAITS]; /* the box of the portrait of each pack character */
     MwuiRect veil[2];         /* the box around every quad of the left and the right veil */
+    MwuiRect tab[4];          /* the boxes of the two tabs of the ring and of their lights */
+    int tab_at[4], steel_at;  /* the numbers of the quads that drew them, and of the first one of a console */
     struct {
         MwuiRect at;
         uint32_t rgb;
@@ -73,6 +75,7 @@ static MwuiRect s_words_in;
 
 static const uint8_t *s_rock; /* the pixels of the rock the backdrop draws */
 static const uint8_t *s_veil[2]; /* the pixels of the two veils */
+static const uint8_t *s_tab[4]; /* the pixels of the two tabs and of their lights */
 static const uint8_t *s_square; /* the pixels of an empty square of character select */
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
 static uint8_t s_icons[PORTRAITS][PICTURE * PICTURE * 4];
@@ -211,11 +214,19 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         if (quad->image->rgba == s_veil[side])
             cover(&s_drawn.veil[side], quad);
     }
+    for (int i = 0; i < 4; i++) {
+        if (quad->image->rgba == s_tab[i]) {
+            cover(&s_drawn.tab[i], quad);
+            s_drawn.tab_at[i] = s_drawn.quads;
+        }
+    }
     /* The record of a picture follows from where its pixels lie, so a frame of many quads is not searched. */
     const uintptr_t at = (uintptr_t)quad->image->rgba - (uintptr_t)s_pictures;
     if (at < sizeof s_pictures) {
         const size_t i = at / sizeof s_pictures[0];
         s_drawn.picture[i]++;
+        const bool steel = i == (size_t)strtol(UI_ART_CONSOLE_LEFT, nullptr, 10) || i == (size_t)strtol(UI_ART_CONSOLE_RIGHT, nullptr, 10);
+        s_drawn.steel_at = steel && s_drawn.steel_at == 0 ? s_drawn.quads : s_drawn.steel_at;
         s_drawn.part[i] = quad->color.a;
         s_drawn.opaque[i] += quad->color.a == 255;
         s_drawn.most[i] = quad->color.a > s_drawn.most[i] ? quad->color.a : s_drawn.most[i];
@@ -279,6 +290,9 @@ static UI_Assets *fixture_assets(void) {
     s_rock = UI_AssetsRock(assets)->rgba;
     s_veil[0] = UI_AssetsImage(assets, UI_SHADE_VEIL_LEFT)->rgba;
     s_veil[1] = UI_AssetsImage(assets, UI_SHADE_VEIL_RIGHT)->rgba;
+    static const char *const tabs[] = {UI_SHADE_TAB_LEFT, UI_SHADE_TAB_RIGHT, UI_SHADE_TAB_LIT_LEFT, UI_SHADE_TAB_LIT_RIGHT};
+    for (int i = 0; i < 4; i++)
+        s_tab[i] = UI_AssetsImage(assets, tabs[i])->rgba;
     for (int i = 0; i < RECORDS; i++) {
         char key[8];
         Test_Text(key, sizeof key, "%04d", i);
@@ -1082,7 +1096,36 @@ static void show_at(const UI_Assets *assets, float w, float h) {
 enum { RING_LIT = 0xF2C14E, RING_DARK = 0x767C86, NAME_PLATE = 0x0B0D11 };
 
 /**
- * A ring the window holds shows nothing that turns it. One past the window has its chevrons and pips, a pin stuck to an edge
+ * The tabs of a ring stand under the steel at both sides of the window at every shape of it, and one lights up under the pointer.
+ * @param assets The assets, with a cast on show that no window holds whole.
+ */
+static void check_tabs(const UI_Assets *assets) {
+    static const float sizes[][2] = {{1024.0f, 768.0f}, {1920.0f, 1080.0f}, {2560.0f, 1080.0f}};
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+        const float w = sizes[s][0], h = sizes[s][1];
+        show_at(assets, w, h);
+        const MwuiRect left = s_drawn.tab[0], right = s_drawn.tab[1];
+        Test_Check(left.x1 > left.x0 && fabsf(left.x0 - (w - right.x1)) <= 1.0f && fabsf(left.x1 - (w - right.x0)) <= 1.0f,
+                   "a tab stands at each side");
+        Test_Check(s_drawn.tab_at[0] < s_drawn.steel_at && s_drawn.tab_at[1] < s_drawn.steel_at, "and the steel is drawn over both");
+        Test_Check(s_drawn.tab[2].x1 <= s_drawn.tab[2].x0 && s_drawn.tab[3].x1 <= s_drawn.tab[3].x0, "neither is lit");
+        UI_SceneRow next;
+        Test_Check(row_of(UI_SELECT_ID_RING_NEXT, &next), "the right one takes a press");
+        const int focus = UI_SceneFocus(UI_LAYER_MENU);
+        const MoTechPointerEvent over = {.serial = (uint32_t)s + 1, .kind = MOTECH_POINTER_MOVE,
+                                         .point = {0.5f * (next.x0 + next.x1) * w, 0.5f * (next.y0 + next.y1) * h}};
+        Test_Check(UI_ScreenPointer(&over, w, h) == MOTECH_OK, "the pointer moves onto it");
+        memset(&s_drawn, 0, sizeof s_drawn);
+        Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK && s_drawn.tab[3].x1 > s_drawn.tab[3].x0 &&
+                       s_drawn.tab[2].x1 <= s_drawn.tab[2].x0,
+                   "it alone lights up");
+        Test_Check(UI_SceneFocus(UI_LAYER_MENU) == focus, "and the cursor of the player stays");
+        open_page(UI_SELECT_OWNER_CHARACTER);
+    }
+}
+
+/**
+ * A ring the window holds shows nothing that turns it. One past the window has its tabs and pips, a pin stuck to an edge
  * for each seat past it, and takes a swipe. Every seated bay names its character in both.
  * @param assets The assets.
  */
@@ -1093,7 +1136,8 @@ static void check_ring_chrome(const UI_Assets *assets) {
         Test_Text(s_game.seat[i].name, sizeof s_game.seat[i].name, "ADON");
     open_page(UI_SELECT_OWNER_CHARACTER);
     show_at(assets, 1024.0f, 768.0f);
-    Test_Check(fills_of(RING_LIT) == 0 && fills_of(RING_DARK) == 0, "a roster that fits has no chevrons and no pips");
+    Test_Check(fills_of(RING_LIT) == 0 && fills_of(RING_DARK) == 0 && s_drawn.tab_at[0] == 0 && s_drawn.tab_at[1] == 0,
+               "a roster that fits has no tabs and no pips");
     Test_Check(fills_of(NAME_PLATE) == SELECT_CORNERS, "and every seated bay has its nameplate");
 
     s_game.seat[3] = (UI_SelectSeat){0};
@@ -1111,7 +1155,8 @@ static void check_ring_chrome(const UI_Assets *assets) {
     }
     open_page(UI_SELECT_OWNER_CHARACTER);
     show_at(assets, 1024.0f, 768.0f);
-    Test_Check(fills_of(RING_LIT) > 2 * 12 && fills_of(RING_DARK) > 0, "a ring has two chevrons, lit pips and dark pips");
+    Test_Check(s_drawn.tab_at[0] > 0 && s_drawn.tab_at[1] > 0 && fills_of(RING_LIT) > 0 && fills_of(RING_DARK) > 0,
+               "a ring has two tabs, lit pips and dark pips");
     Test_Check(fills_of(NAME_PLATE) == SELECT_CORNERS, "a ring keeps every nameplate");
     UI_SceneRow pip;
     Test_Check(row_of(UI_SELECT_ID_RING_TRACK + UI_SELECT_TRACK - 1, &pip) && !row_of(UI_SELECT_ID_RING_TRACK + UI_SELECT_TRACK, &pip),
@@ -1139,9 +1184,11 @@ static void check_ring_chrome(const UI_Assets *assets) {
         Test_Check(pin.y1 - pin.y0 >= 768.0f * 7.0f / MWUI_PAGE_ROWS, "a pin is large enough to read on a television");
     }
 
-    /* A swipe over a portrait turns the ring and chooses nothing. */
     cast_game(CAST);
     open_page(UI_SELECT_OWNER_CHARACTER);
+    check_tabs(assets);
+
+    /* A swipe over a portrait turns the ring and chooses nothing. */
     show_at(assets, 1024.0f, 768.0f);
     Test_Check(row_of(UI_SELECT_ID_CHARACTER_CELL + 9, &cell), "the first portrait has a box");
     const float x = (cell.x0 + cell.x1) * 512.0f, y = (cell.y0 + cell.y1) * 384.0f, wide = (cell.x1 - cell.x0) * 1024.0f;
@@ -1184,7 +1231,8 @@ static void check_cast(const UI_Assets *assets) {
                        "a ring has arrows and a track, a roster that fits has none");
             for (int i = 0; i < packs; i++) {
                 const MwuiRect at = s_drawn.icon[i];
-                Test_Check(at.x1 <= at.x0 || (fabsf((at.x1 - at.x0) - (at.y1 - at.y0)) <= 1.0f && at.x0 >= 0.0f && at.x1 <= w),
+                /* Past the window stands the next column, cut at the steel. */
+                Test_Check(!on_screen(UI_SELECT_ID_PACK_CELL + i) || (at.x1 > at.x0 && fabsf((at.x1 - at.x0) - (at.y1 - at.y0)) <= 1.0f && at.x0 >= 0.0f && at.x1 <= w),
                            "a portrait on the screen is whole and square");
                 Test_Check(turns || at.x1 > at.x0, "a roster that fits shows every character");
             }
@@ -1293,7 +1341,7 @@ static void check_cast_light(const UI_Assets *assets) {
             check_spans(UI_ART_CONSOLE_RIGHT, (MwuiCells){182, 2, 100, 217}, SIDE_RIGHT, w, h);
             for (int i = 0; i < counts[c]; i++) {
                 const MwuiRect at = s_drawn.icon[i], left = s_drawn.veil[0], right = s_drawn.veil[1];
-                if (at.x1 > at.x0)
+                if (on_screen(UI_SELECT_ID_PACK_CELL + i))
                     Test_Check((left.x1 <= left.x0 || at.x0 >= left.x1) && (right.x1 <= right.x0 || at.x1 <= right.x0),
                                "no veil touches the square of a pack character");
             }

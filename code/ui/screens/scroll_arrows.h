@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The two arrows beside a grid that scrolls sideways. A page says where they stand, what a press answers and which of them
- * calls the player. How they look is in scroll_arrows.c alone, so every page that uses them changes with it.
+ * @module The two tabs beside a grid that scrolls sideways. A page says where its steel ends, what a press answers and which of
+ * them calls the player. How they look and how large they are is in scroll_arrows.c and ui_shade.c alone, so every page that uses
+ * them shows the same ones.
+ *
+ * A page draws them over its grid and under its steel, which covers their outer edge. A grid that fits has none.
  */
 #ifndef UI_SCREENS_SCROLL_ARROWS_H
 #define UI_SCREENS_SCROLL_ARROWS_H
@@ -14,26 +17,29 @@
 extern "C" {
 #endif
 
-/** The two arrows. */
+/** The two tabs. */
 typedef enum ScrollArrow { SCROLL_ARROW_LEFT, SCROLL_ARROW_RIGHT, SCROLL_ARROW_COUNT } ScrollArrow;
 
-/** The most nodes the arrows build. */
+/** The nodes the tabs build. */
 constexpr int SCROLL_ARROWS_NODES = 6;
 
-/** What a page says about its arrows. */
+/** The cells the steel of the left console, the right console and the bar of a page end at beside the middle of the glass, each held
+ * to its side. */
+constexpr float SCROLL_ARROWS_CONSOLE_LEFT = 94.0f, SCROLL_ARROWS_CONSOLE_RIGHT = 190.0f, SCROLL_ARROWS_BAR = 272.0f;
+
+/** What a page says about its tabs. */
 typedef struct ScrollArrows {
-    float left, right;             /* the two ends of the glass in cells. The arrows stand just inside of them */
-    float middle;                  /* the row their middle stands on */
-    int id[SCROLL_ARROW_COUNT];    /* what a press on them answers */
-    bool calls[SCROLL_ARROW_COUNT]; /* it pulses, since something new is out of view on its side */
-    double seconds;                /* the clock of the pulse */
-    const char *light;             /* the picture of the light behind an arrow that calls */
+    float steel[SCROLL_ARROW_COUNT];   /* the cell the steel of each side ends at */
+    MwuiGrow grow[SCROLL_ARROW_COUNT]; /* how that steel moves with the bays */
+    int id[SCROLL_ARROW_COUNT];        /* what a press on them answers */
+    bool calls[SCROLL_ARROW_COUNT];    /* it pulses, since something new is out of view on its side */
+    MwuiSay say;                       /* what a press counts as for the sound of the page */
 } ScrollArrows;
 
 /**
- * Builds the arrows.
+ * Builds the tabs.
  * @param arrows What the page says.
- * @param nodes Receives up to SCROLL_ARROWS_NODES nodes.
+ * @param nodes Receives SCROLL_ARROWS_NODES nodes.
  * @return How many there are.
  */
 int ScrollArrows_Build(const ScrollArrows *arrows, MwuiNode nodes[SCROLL_ARROWS_NODES]);

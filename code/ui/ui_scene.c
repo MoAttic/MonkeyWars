@@ -1803,6 +1803,24 @@ static int draw_fill(const MoTechRendererApi *r, const MwuiTheme *theme, const M
 enum { TILE_COPIES_MAX = 4096 };
 
 /**
+ * Finds what is left of a stretch of a picture in a box cut at its sides.
+ * @param box the solved image
+ * @param from the start of the stretch in pixels of the picture
+ * @param across its width
+ * @param left receives the start of what is left
+ * @return its width
+ */
+static float cut_stretch(const MwuiBox *box, float from, float across, float *left)
+{
+    *left = from + box->cut_left * across;
+    float rest = across - box->cut_right * across - box->cut_left * across;
+    /* The renderer refuses a source that leaves the picture by the last bit of a float. */
+    while (*left + rest > from + across)
+        rest = nextafterf(rest, 0.0f);
+    return rest;
+}
+
+/**
  * Draws a picture stretched across a box and repeated down it, one picture row to a row of cells. The last copy is cut. A box
  * cut at a side shows the part of the picture that is left.
  * @return a MoTechStatus, MOTECH_ERR_CONTRACT for a box with no cells or more copies than TILE_COPIES_MAX
@@ -1819,11 +1837,8 @@ static int draw_tiled_down(const MoTechRendererApi *r, const MoTechImage *image,
     if (!(rows > 0.0f) || !(copies <= (float)TILE_COPIES_MAX))
         return MOTECH_ERR_CONTRACT;
     const float cell = (rc.y1 - rc.y0) / rows, image_w = (float)image->width;
-    const float from = box->cut_left * image_w;
-    float across = image_w - box->cut_right * image_w - from;
-    /* The renderer refuses a source that leaves the picture by the last bit of a float. */
-    while (from + across > image_w)
-        across = nextafterf(across, 0.0f);
+    float from = 0.0f;
+    const float across = cut_stretch(box, 0.0f, image_w, &from);
     for (int i = 0; i < (int)copies; ++i) {
         const float at = (float)i * image_h;
         const float used = fminf(image_h, rows - at);
@@ -1985,10 +2000,9 @@ static int draw_fitted(const MoTechRendererApi *r, const MoTechImage *image, con
     if (node->fit == MWUI_FIT_TILE_DOWN)
         return draw_tiled_down(r, image, box, tint);
     if (node->fit == MWUI_FIT_STRETCH) {
-        const MwuiCells part = node->part;
-        const MoTechRect all = {0.0f, 0.0f, 1.0f, 1.0f};
-        return draw_part(r, image, part.w > 0.0f ? (MoTechRect){part.x / iw, part.y / ih, part.w / iw, part.h / ih} : all,
-                         box->rect, tint);
+        MwuiCells part = node->part.w > 0.0f ? node->part : (MwuiCells){0.0f, 0.0f, iw, ih};
+        part.w = cut_stretch(box, part.x, part.w, &part.x);
+        return draw_part(r, image, (MoTechRect){part.x / iw, part.y / ih, part.w / iw, part.h / ih}, box->rect, tint);
     }
     const float disp_w = iw * (node->pixel_aspect > 0.0f ? node->pixel_aspect : 1.0f);
     const float fit = fminf(bw / disp_w, bh / ih);
@@ -2011,7 +2025,8 @@ static int draw_fitted(const MoTechRendererApi *r, const MoTechImage *image, con
 static int draw_image(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, float in)
 {
     const char *key = box->node->text_key;
-    const uint8_t alpha = in_focus(paint->scene, box->node) ? paint->lit : node_alpha(box->node);
+    const bool lit = box->node->lights != MWUI_LIGHTS_NONE || in_focus(paint->scene, box->node);
+    const uint8_t alpha = lit ? paint->lit : node_alpha(box->node);
     MoTechColor tint = color_of(box->node->rgb ? box->node->rgb : 0xFFFFFFu);
     tint.a = (uint8_t)lroundf((float)alpha * in);
     if (key && strncmp(key, "cap/", 4) == 0) {
@@ -2053,10 +2068,12 @@ static int draw_fill_node(const Paint *paint, const MoTechRendererApi *r, const 
  * Finds how much of a picture or a fill is in.
  * @param frame the scene with its lifecycle
  * @param node the node
- * @return the share, 1 for a node that waits for nothing
+ * @return the share, 1 for a node that waits for nothing and 0 for the light of a button the pointer is not on
  */
 static float node_in(const Frame *frame, const MwuiNode *node)
 {
+    if (node->lights == MWUI_LIGHTS_POINTED && node->id != frame->marked)
+        return 0.0f;
     if (node->late)
         return frame->late;
     return node->waits ? frame->glass : 1.0f;

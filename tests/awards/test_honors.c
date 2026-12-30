@@ -186,6 +186,24 @@ static int shown(const char *key) {
     return count_key(root, key);
 }
 
+/** Counts the tabs of a tree, and those of them that call the player. */
+static int count_tabs(const MwuiNode *node, bool calling) {
+    int count = calling ? node->lights == MWUI_LIGHTS_ALWAYS : node->lights != MWUI_LIGHTS_NONE;
+    for (int i = 0; i < node->child_count; i++) {
+        count += count_tabs(&node->children[i], calling);
+    }
+    return count;
+}
+
+/** Counts them on PLAYER AWARDS. */
+static int tabs(bool calling) {
+    int focus_id = 0;
+    const UI_ScreenDef *def = &s_defs[HONORS_OWNER_AWARDS - HONORS_OWNER_HUB];
+    const MwuiNode *root = def->build(def->state, &focus_id);
+    Test_Check(root != nullptr, "the page builds");
+    return count_tabs(root, calling);
+}
+
 /* ---- the cases ---------------------------------------------------------------------------------------------------------- */
 
 static void hub(void) {
@@ -223,7 +241,7 @@ static void awards_page(void) {
     Test_Check(s_player == 0, "and comes round after four");
     const int before = focus();
     press(MWUI_IN_NEXT_PAGE);
-    Test_Check(focus() == before, "a grid that fits does not turn");
+    Test_Check(focus() == before && tabs(false) == 0, "a grid that fits does not turn and has no tabs");
 
     set_player((Earned){.medals = BADGES_MEDAL_TOTAL, .awards = 40, .held = 40});
     start(0);
@@ -235,7 +253,7 @@ static void awards_page(void) {
     for (int i = 0; i < 11; i++) {
         press(MWUI_IN_NEXT_PAGE);
     }
-    Test_Check(focus() == first, "eleven columns are one round");
+    Test_Check(focus() == first && tabs(false) == 2, "eleven columns are one round, with a tab on each side");
 }
 
 /** What was earned since the last visit glows until the cursor reaches it, and one visit ends them all. */
@@ -256,24 +274,33 @@ static void new_awards(void) {
     set_player((Earned){.medals = BADGES_MEDAL_TOTAL, .awards = 40, .held = 40});
     s_opened = 1038; /* the last award alone is new, eleven columns round */
     start(0);
-    Test_Check(shown(HONORS_GLOW_KEY) == 1, "one light stands behind the arrow that leads to it");
+    Test_Check(tabs(true) == 1, "the tab that leads to it calls");
     for (int i = 0; i < 4; i++) {
         press(MWUI_IN_PREV_PAGE);
     }
-    Test_Check(shown(HONORS_GLOW_KEY) == 1, "and behind the badge once it is on the glass");
+    Test_Check(shown(HONORS_GLOW_KEY) == 1 && tabs(true) == 0, "until the badge glows on the glass");
 }
 
-/** The arrows stand inside the glass, and the one that calls has a light. */
+/** The tabs reach from under the steel over the glass, each held to its side, and take a press on the part that is seen. */
 static void arrows(void) {
     MwuiNode nodes[SCROLL_ARROWS_NODES];
-    ScrollArrows arrows = {.left = 100, .right = 200, .middle = 50, .id = {8, 9}, .light = "light"};
-    Test_Check(ScrollArrows_Build(&arrows, nodes) == 4 && nodes[1].id == 8 && nodes[3].id == 9 && nodes[1].cells.x >= 100 &&
-                   nodes[3].cells.x + nodes[3].cells.w <= 200,
-               "two arrows and what a press answers");
+    ScrollArrows arrows = {.steel = {100, 200}, .id = {8, 9}};
+    Test_Check(ScrollArrows_Build(&arrows, nodes) == SCROLL_ARROWS_NODES, "a tab, its light and its button on each side");
+    const MwuiNode *left = &nodes[0], *right = &nodes[3], *press_left = &nodes[2], *press_right = &nodes[5];
+    const float under_left = 100.0f - left->cells.x, under_right = right->cells.x + right->cells.w - 200.0f;
+    Test_Check(under_left > 0.0f && under_left == under_right, "both stand as far under the steel");
+    Test_Check(left->hold == MWUI_HOLD_LEFT && right->hold == MWUI_HOLD_RIGHT && left->cells.w == right->cells.w &&
+                   left->cells.y == right->cells.y,
+               "and are one tab turned around");
+    Test_Check(press_left->id == 8 && press_right->id == 9 && press_left->cells.x == 100.0f &&
+                   press_right->cells.x + press_right->cells.w == 200.0f && press_left->cells.x + press_left->cells.w < left->cells.x + left->cells.w,
+               "a press counts on the steel of the tab and not on its shadow");
+    Test_Check(nodes[1].id == 8 && nodes[1].lights == MWUI_LIGHTS_POINTED && nodes[4].lights == MWUI_LIGHTS_POINTED,
+               "a tab lights up under the pointer");
     arrows.calls[SCROLL_ARROW_RIGHT] = true;
-    Test_Check(ScrollArrows_Build(&arrows, nodes) == 5 && strcmp(nodes[2].text_key, "light") == 0 && nodes[2].alpha == 255, "a light");
-    arrows.seconds = 0.5;
-    Test_Check(ScrollArrows_Build(&arrows, nodes) == 5 && nodes[2].alpha < 100, "that pulses");
+    Test_Check(ScrollArrows_Build(&arrows, nodes) == SCROLL_ARROWS_NODES && nodes[1].lights == MWUI_LIGHTS_POINTED &&
+                   nodes[4].lights == MWUI_LIGHTS_ALWAYS,
+               "and one that calls is lit by itself");
 }
 
 static void career_page(void) {

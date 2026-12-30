@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_ui_shade.c
- * @brief The fade curve of the veil against the measured mockup, and the pictures made from it.
+ * @brief The fade curve of the veil against the measured mockup, the pictures made from it and the tab of a grid that scrolls.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -49,7 +49,46 @@ static void check_pictures(void) {
     Test_Check(UI_ShadeCompose(UI_SHADE_VEIL_RIGHT, &rgba, &w, &h) == MOTECH_OK, "the right veil is made");
     Test_Check(rgba[3] <= 4 && rgba[4 * (w - 1) + 3] > 200, "the right veil mirrors the left");
     free(rgba);
+}
 
+/** A texel of a picture of the tab, by cells from its outer edge and from the top of the tab. */
+static const uint8_t *tab_texel(const uint8_t *rgba, uint32_t w, float x, float y) {
+    const float cell = (float)w / (float)(UI_SHADE_TAB_WIDE + UI_SHADE_TAB_FADE);
+    const uint32_t column = (uint32_t)(x * cell), row = (uint32_t)((y + (float)UI_SHADE_TAB_FADE) * cell);
+    return rgba + 4 * (size_t)(row * w + column);
+}
+
+/** The tab is solid steel with an amber arrow, its corners are cut, a black shadow fades around it and scanlines cross it. */
+static void check_tab(void) {
+    static constexpr float MIDDLE = 0.5f * (float)UI_SHADE_TAB_HIGH;
+    uint8_t *tab = nullptr, *turned = nullptr, *lit = nullptr;
+    uint32_t w = 0, h = 0, w2 = 0, h2 = 0;
+    Test_Check(UI_ShadeCompose(UI_SHADE_TAB_LEFT, &tab, &w, &h) == MOTECH_OK &&
+                   w * (uint32_t)(UI_SHADE_TAB_HIGH + 2 * UI_SHADE_TAB_FADE) == h * (uint32_t)(UI_SHADE_TAB_WIDE + UI_SHADE_TAB_FADE),
+               "the picture has the shape of its box");
+    const uint8_t *steel = tab_texel(tab, w, 7.0f, 3.1f), *arrow = tab_texel(tab, w, 7.5f, MIDDLE + 0.1f);
+    Test_Check(steel[3] == 255 && abs(steel[0] - steel[2]) < 10 && steel[0] > 50 && steel[0] < 110, "the tab is grey steel");
+    Test_Check(arrow[3] == 255 && arrow[0] > 2 * arrow[2], "with an amber arrow");
+    const uint8_t *near = tab_texel(tab, w, 11.7f, MIDDLE), *far = tab_texel(tab, w, 15.0f, MIDDLE), *end = tab_texel(tab, w, 16.9f, MIDDLE);
+    Test_Check(near[3] > far[3] && near[3] <= 102 && far[3] > 0 && end[3] <= 2, "the shadow clears away from the tab");
+    Test_Check(far[0] == 0 && far[1] == 0 && far[2] == 0, "and is black");
+    Test_Check(tab_texel(tab, w, 10.8f, 0.2f)[3] <= 102, "the corner toward the grid is cut");
+    const uint8_t *light = tab_texel(tab, w, 7.0f, 4.1f), *line = tab_texel(tab, w, 7.0f, 4.6f);
+    Test_Check(line[0] < light[0] && line[0] * 10 >= light[0] * 7, "a scanline takes a fifth of the light");
+
+    Test_Check(UI_ShadeCompose(UI_SHADE_TAB_RIGHT, &turned, &w2, &h2) == MOTECH_OK && w2 == w && h2 == h, "the right tab is as large");
+    bool mirrored = true;
+    for (uint32_t i = 0; i < w * h; i++)
+        mirrored = mirrored && memcmp(tab + 4 * (size_t)i, turned + 4 * (size_t)(i / w * w + w - 1 - i % w), 4) == 0;
+    Test_Check(mirrored, "and is the left one turned around");
+
+    Test_Check(UI_ShadeCompose(UI_SHADE_TAB_LIT_LEFT, &lit, &w2, &h2) == MOTECH_OK && w2 == w && h2 == h, "the light covers the tab");
+    const uint8_t *bright = tab_texel(lit, w, 7.5f, MIDDLE + 0.1f), *glow = tab_texel(lit, w, 12.0f, MIDDLE);
+    Test_Check(bright[3] == 255 && bright[0] > arrow[0] + 60, "the arrow is brighter in it");
+    Test_Check(glow[3] > 0 && glow[0] > glow[2] && tab_texel(lit, w, 7.0f, 1.0f)[3] == 0, "it glows on the glass and leaves the steel");
+    free(tab);
+    free(turned);
+    free(lit);
 }
 
 /**
@@ -59,5 +98,6 @@ static void check_pictures(void) {
 int main(void) {
     check_veil_curve();
     check_pictures();
+    check_tab();
     return 0;
 }

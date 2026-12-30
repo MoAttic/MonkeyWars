@@ -1,41 +1,42 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The look of the arrows beside a grid that scrolls sideways. See scroll_arrows.h.
+ * @module The place and the nodes of the tabs beside a grid that scrolls sideways. See scroll_arrows.h.
  */
 #include "ui/screens/scroll_arrows.h"
 
-#include <math.h>
+#include "ui/ui_shade.h"
 
-#include "ui/archive_art.h"
-#include "ui/screens/console_page.h"
-
-/** The picture of an arrow, how far inside the glass it stands, and how far past it a press counts. */
-static constexpr float WIDE = 4.0f, HIGH = 10.0f, EDGE = 3.0f, REACH = 3.0f;
-/** The light behind an arrow that calls: its side, one pulse, and its alpha at the dim and at the bright end. */
-static constexpr float LIGHT = 26.0f, PULSE_SECONDS = 1.0f, DIM = 70.0f, BRIGHT = 255.0f, WHOLE_TURN = 6.2831853f;
+/** The cells of a tab that lie behind the steel, and the row its middle stands on. */
+static constexpr float TUCKED = 3.0f, MIDDLE = 110.0f;
 
 /**
- * Builds the arrows.
+ * Builds the tabs.
  * @param arrows What the page says.
- * @param nodes Receives the nodes.
+ * @param nodes Receives SCROLL_ARROWS_NODES nodes.
  * @return How many there are.
  */
 int ScrollArrows_Build(const ScrollArrows *arrows, MwuiNode nodes[SCROLL_ARROWS_NODES]) {
-    static const char *const keys[SCROLL_ARROW_COUNT] = {UI_ART_ARROW_LEFT, UI_ART_ARROW_RIGHT};
-    const float at[SCROLL_ARROW_COUNT] = {arrows->left + EDGE, arrows->right - EDGE - WIDE};
-    const float turn = (float)fmod(arrows->seconds, PULSE_SECONDS) / PULSE_SECONDS;
-    const float alpha = DIM + (BRIGHT - DIM) * 0.5f * (1.0f + cosf(WHOLE_TURN * turn));
-    const float top = arrows->middle - 0.5f * HIGH;
+    static const char *const tabs[SCROLL_ARROW_COUNT] = {UI_SHADE_TAB_LEFT, UI_SHADE_TAB_RIGHT};
+    static const char *const lights[SCROLL_ARROW_COUNT] = {UI_SHADE_TAB_LIT_LEFT, UI_SHADE_TAB_LIT_RIGHT};
+    static constexpr float SEEN = (float)UI_SHADE_TAB_WIDE - TUCKED, HIGH = (float)UI_SHADE_TAB_HIGH;
+    static constexpr float WIDE = (float)(UI_SHADE_TAB_WIDE + UI_SHADE_TAB_FADE), TALL = HIGH + 2.0f * (float)UI_SHADE_TAB_FADE;
     int count = 0;
     for (int i = 0; i < SCROLL_ARROW_COUNT; i++) {
-        const float middle = at[i] + 0.5f * WIDE;
-        if (arrows->calls[i]) {
-            nodes[count++] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = arrows->light, .fit = MWUI_FIT_STRETCH, .alpha = (int)alpha,
-                                        .cells = {middle - 0.5f * LIGHT, arrows->middle - 0.5f * LIGHT, LIGHT, LIGHT}};
-        }
-        nodes[count++] = (MwuiNode)PAGE_PICTURE(keys[i], at[i], top, WIDE, HIGH);
+        const bool right = i == SCROLL_ARROW_RIGHT;
+        const float steel = arrows->steel[i];
+        /* The picture has the shadow of the tab around it. */
+        MwuiNode tab = {.kind = MWUI_IMAGE, .text_key = tabs[i], .fit = MWUI_FIT_STRETCH, .grow = arrows->grow[i],
+                        .hold = right ? MWUI_HOLD_RIGHT : MWUI_HOLD_LEFT,
+                        .cells = {right ? steel + TUCKED - WIDE : steel - TUCKED, MIDDLE - 0.5f * TALL, WIDE, TALL}};
+        MwuiNode light = tab;
+        light.text_key = lights[i];
+        light.id = arrows->id[i];
+        light.lights = arrows->calls[i] ? MWUI_LIGHTS_ALWAYS : MWUI_LIGHTS_POINTED;
+        nodes[count++] = tab;
+        nodes[count++] = light;
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = arrows->id[i], .bare = 1, .wheels = 1, .press = MWUI_PRESS_KEEPS,
-                                    .cells = {at[i] - REACH, top - REACH, WIDE + 2.0f * REACH, HIGH + 2.0f * REACH}};
+                                    .say = arrows->say, .hold = tab.hold, .grow = tab.grow,
+                                    .cells = {right ? steel - SEEN : steel, MIDDLE - 0.5f * HIGH, SEEN, HIGH}};
     }
     return count;
 }

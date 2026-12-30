@@ -27,8 +27,6 @@
 
 static_assert(AWARD_SLOTS_MEDALS == BADGES_MEDAL_TOTAL, "PLAYER AWARDS has a place for every medal of the cartridge");
 
-/** The free glass at each end of a grid that scrolls, where its arrows stand: a share of the glass, and the least of it. */
-static constexpr float GRID_MARGIN_SHARE = 0.08f, GRID_MARGIN = 9.0f;
 /** The most items of the grid. */
 constexpr int ITEMS_MOST = AWARD_SLOTS_MEDALS + AWARD_SLOTS_AWARDS;
 /** The medals of the maps, which come before those of the feats. */
@@ -41,7 +39,6 @@ static struct Page {
     int awards;
     BadgeGrid grid;
     bool glows[ITEMS_MOST]; /* what was earned since the last visit, until the cursor reaches it */
-    double pulse;           /* seconds the light of the arrows has run */
     HonorsCareerView career;
     BayMotion bay; /* the window on the fighter opens as the page comes */
     bool lands;    /* the bay sounds as it stands, after a change of the player */
@@ -206,18 +203,20 @@ static const MwuiNode k_strap[] = {
 };
 
 /** The pages the steel takes. */
-constexpr int STEEL_PAGES = 4;
+constexpr int STEEL_PAGES = 3;
+
+/** The glass, which lies under all else. */
+static const MwuiNode k_glass_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(k_glass)};
 
 /**
- * Builds the glass, the steel, the lower bay and the strap.
+ * Builds the steel, the lower bay and the strap.
  * @param pages Receives STEEL_PAGES pages.
  * @return STEEL_PAGES.
  */
 static int build_steel(MwuiNode pages[STEEL_PAGES]) {
-    pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_glass)};
-    pages[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_steel)};
-    pages[2] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_lower_bay)};
-    pages[3] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_strap)};
+    pages[0] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_steel)};
+    pages[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_lower_bay)};
+    pages[2] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_strap)};
     return STEEL_PAGES;
 }
 
@@ -334,16 +333,15 @@ static bool item_glows(int item) {
  * @param user Unused.
  * @param item The item.
  * @param at The box around the badge.
- * @param share How far it is on the glass, above 0 to 1.
  * @param out Receives the nodes.
  * @return How many nodes there are.
  */
-static int draw_award(void *user, int item, MwuiCells at, float share, MwuiNode *out) {
+static int draw_award(void *user, int item, MwuiCells at, MwuiNode *out) {
     const bool held = item_held(item);
     int count = 0;
     (void)user;
     if (is_medal(item) && !held) {
-        out[0] = badge_picture(UI_ART_SOCKET, at, BADGE_SIDE, SOCKET_ALPHA * share);
+        out[0] = badge_picture(UI_ART_SOCKET, at, BADGE_SIDE, SOCKET_ALPHA);
         return 1;
     }
     const char *key = item_picture(item);
@@ -351,9 +349,9 @@ static int draw_award(void *user, int item, MwuiCells at, float share, MwuiNode 
         return 0;
     }
     if (item_glows(item)) {
-        out[count++] = badge_picture(HONORS_GLOW_KEY, at, GLOW_SIDE, WHOLE_ALPHA * share);
+        out[count++] = badge_picture(HONORS_GLOW_KEY, at, GLOW_SIDE, WHOLE_ALPHA);
     }
-    out[count++] = badge_picture(key, at, BADGE_SIDE, (held ? WHOLE_ALPHA : LOCKED_ALPHA) * share);
+    out[count++] = badge_picture(key, at, BADGE_SIDE, held ? WHOLE_ALPHA : LOCKED_ALPHA);
     return count;
 }
 
@@ -373,18 +371,15 @@ static void find_new(bool *left, bool *right) {
 }
 
 /**
- * Builds the arrows of a grid that scrolls. One that leads to a new award calls the player.
+ * Builds the tabs of a grid that scrolls. One that leads to a new award calls the player.
  * @param nodes Receives the nodes.
- * @param glass The glass.
  * @return How many there are.
  */
-static int build_arrows(MwuiNode nodes[SCROLL_ARROWS_NODES], Glass glass) {
-    static constexpr float MIDDLE = 110.0f;
+static int build_arrows(MwuiNode nodes[SCROLL_ARROWS_NODES]) {
     if (!BadgeGrid_Scrolls(&s_page.grid)) {
         return 0;
     }
-    ScrollArrows arrows = {.left = glass.left, .right = glass.right, .middle = MIDDLE,
-                           .id = {HONORS_ID_PREV_PAGE, HONORS_ID_NEXT_PAGE}, .seconds = s_page.pulse, .light = HONORS_GLOW_KEY};
+    ScrollArrows arrows = {.steel = {SCROLL_ARROWS_CONSOLE_LEFT, SCROLL_ARROWS_BAR}, .id = {HONORS_ID_PREV_PAGE, HONORS_ID_NEXT_PAGE}};
     find_new(&arrows.calls[SCROLL_ARROW_LEFT], &arrows.calls[SCROLL_ARROW_RIGHT]);
     return ScrollArrows_Build(&arrows, nodes);
 }
@@ -525,7 +520,7 @@ static MwuiNode build_goal_bay(void) {
  * @return The root, or nullptr for a player the game does not hold.
  */
 static const MwuiNode *build_awards(void *state, int *focus_id) {
-    static MwuiNode arrows[SCROLL_ARROWS_NODES], track[3], caption, pages[STEEL_PAGES + 6], root;
+    static MwuiNode arrows[SCROLL_ARROWS_NODES], track[3], caption, pages[STEEL_PAGES + 7], root;
     (void)state;
     if (read_player() != MOTECH_OK) {
         return nullptr;
@@ -535,17 +530,16 @@ static const MwuiNode *build_awards(void *state, int *focus_id) {
 
     s_picture_count = 0;
     AwardSlots_Fill(&s_page.grid, s_page.shown.medal, s_page.awards);
-    /* A grid the whole glass holds needs no arrows and no room for them. */
-    const bool whole = BadgeGrid_Room(&k_look, wide) >= s_page.grid.columns;
-    const float margin = whole ? 0.0f : fmaxf(GRID_MARGIN, GRID_MARGIN_SHARE * wide);
-    const float left = glass.left + margin, width = wide - 2.0f * margin;
-    BadgeGrid_Fit(&s_page.grid, BadgeGrid_Room(&k_look, width));
-    int count = build_steel(pages);
+    BadgeGrid_Fit(&s_page.grid, BadgeGrid_Room(&k_look, wide));
+    int count = 0;
+    pages[count++] = k_glass_page;
+    /* The steel stands over the grid and the tabs, and hides the columns that run on past the glass. */
+    pages[count++] = BadgeGrid_Build(&s_page.grid, &k_look, &k_ids, glass.left, wide, draw_award, nullptr);
+    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, .children = arrows, .child_count = build_arrows(arrows)};
+    count += build_steel(&pages[count]);
     pages[count++] = build_badge_bay();
     pages[count++] = build_goal_bay();
-    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, .children = arrows, .child_count = build_arrows(arrows, glass)};
     pages[count++] = (MwuiNode){.kind = MWUI_PAGE, .children = track, .child_count = build_track(track, glass)};
-    pages[count++] = BadgeGrid_Build(&s_page.grid, &k_look, &k_ids, left, width, draw_award, nullptr);
     const int item = BadgeGrid_Under(&s_page.grid);
     Com_Text(s_lines[LINE_CAPTION], sizeof s_lines[LINE_CAPTION], "%c%s", MWUI_LITERAL_PREFIX, item_name(item));
     caption = (MwuiNode)PAGE_WORDS(s_lines[LINE_CAPTION], UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, glass.left, 204,
@@ -575,14 +569,16 @@ static float bay_open(void) {
  * @return The root, or nullptr for a player the game does not hold.
  */
 static const MwuiNode *build_career(void *state, int *focus_id) {
-    static MwuiNode title, pages[STEEL_PAGES + 4], root;
+    static MwuiNode title, pages[STEEL_PAGES + 5], root;
     (void)state;
     if (read_player() != MOTECH_OK || read_career() != MOTECH_OK) {
         return nullptr;
     }
     const Glass glass = glass_now();
     const float width = glass.right - glass.left;
-    int count = build_steel(pages);
+    int count = 0;
+    pages[count++] = k_glass_page;
+    count += build_steel(&pages[count]);
     pages[count++] = HonorsCareer_Bay(bay_open(), &UI_SelectStateGet()->career_bay);
     pages[count++] = HonorsCareer_Words(&s_page.career);
     pages[count++] = HonorsCareer_Rows(&s_page.career, glass.left, width);
@@ -789,21 +785,6 @@ static bool step_bay(double seconds) {
 }
 
 /**
- * Moves the grid and the light of its arrows.
- * @param seconds The time.
- * @return True while the picture changes.
- */
-static bool step_grid(double seconds) {
-    bool left = false, right = false;
-    const bool slides = BadgeGrid_Step(&s_page.grid, seconds);
-    if (BadgeGrid_Scrolls(&s_page.grid)) {
-        find_new(&left, &right);
-    }
-    s_page.pulse += seconds;
-    return slides || left || right;
-}
-
-/**
  * Moves the page on top.
  * @param seconds Length of the step.
  * @return MOTECH_OK or the status of the page.
@@ -818,7 +799,7 @@ int Honors_Step(double seconds) {
     const Glass glass = glass_now();
     const bool resized = glass.left != s_glass.left || glass.right != s_glass.right; /* room for another number of columns */
     s_glass = glass;
-    const bool moves = career ? step_bay(seconds) : step_grid(seconds);
+    const bool moves = career ? step_bay(seconds) : BadgeGrid_Step(&s_page.grid, seconds);
     return moves || resized ? UI_ScreenRefresh(top) : MOTECH_OK;
 }
 

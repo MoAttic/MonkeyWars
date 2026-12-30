@@ -119,14 +119,12 @@ static void pages(void) {
  * @param user Unused.
  * @param item The item.
  * @param at The box around the badge.
- * @param share How far it is on the glass, above 0 to 1.
  * @param out Receives the nodes.
  * @return One node.
  */
-static int draw_one(void *user, int item, MwuiCells at, float share, MwuiNode *out) {
+static int draw_one(void *user, int item, MwuiCells at, MwuiNode *out) {
     (void)user;
     (void)item;
-    Test_Check(share > 0.0f && share <= 1.0f, "a drawn badge is in view");
     out[0] = (MwuiNode){.kind = MWUI_FILL, .cells = at};
     return 1;
 }
@@ -145,10 +143,12 @@ static void nodes(void) {
     (void)BadgeGrid_Page(&grid, 1);
     (void)BadgeGrid_Step(&grid, GRID_SLIDE_SECONDS / 3);
     const MwuiNode page = BadgeGrid_Build(&grid, &look, &ids, 100, 150, draw_one, nullptr);
-    int seen[200] = {0}, ways = 0, gold = 0;
+    int seen[200] = {0}, ways = 0, gold = 0, drawn = 0;
     for (int i = 0; i < page.child_count; i++) {
         const MwuiNode *node = &page.children[i];
         gold += node->gold;
+        drawn += node->kind == MWUI_FILL && !node->gold;
+        Test_Check(node->kind != MWUI_FILL || node->cut == 1, "a grid that scrolls is cut at the edges of the page");
         if (node->kind == MWUI_BUTTON && node->id >= 1000) {
             seen[node->id - 1000]++;
             Test_Check(node->step != nullptr && node->step->left == 6 && node->step->down == 9, "a badge knows its ways");
@@ -162,7 +162,18 @@ static void nodes(void) {
         badges += seen[i];
     }
     Test_Check(badges == 6 * 8 + 2 && ways == 4 && gold == 8, "six columns are in view while the grid slides, with one cursor");
+    Test_Check(drawn > badges && drawn <= badges + 2 * 9, "the next column on each side is drawn and has no buttons");
     Test_Check(page.child_count < BADGE_GRID_NODES, "the nodes have room");
+
+    BadgeGrid_Fit(&grid, grid.columns);
+    const MwuiNode whole = BadgeGrid_Build(&grid, &look, &ids, 100, 300, draw_one, nullptr);
+    int pictures = 0, buttons = 0;
+    for (int i = 0; i < whole.child_count; i++) {
+        pictures += whole.children[i].kind == MWUI_FILL && !whole.children[i].gold;
+        buttons += whole.children[i].kind == MWUI_BUTTON && whole.children[i].id >= 1000;
+        Test_Check(whole.children[i].cut == 0, "a grid that fits is not cut");
+    }
+    Test_Check(pictures == MEDALS + 16 && buttons == pictures, "and shows every badge once");
 }
 
 /**

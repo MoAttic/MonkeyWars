@@ -51,6 +51,10 @@ typedef enum { MWUI_MARK_RING = 0, MWUI_MARK_FRAME } MwuiMark;
  * activates it. KEEPS activates at the first press and leaves the focus on the row it is on. */
 typedef enum { MWUI_PRESS_FOCUSES = 0, MWUI_PRESS_PICKS, MWUI_PRESS_KEEPS } MwuiPress;
 
+/* When an image that is the light of a button shows: while the pointer is on the button of its id, or always. It pulses as the lit
+ * pictures of a focused row do. */
+typedef enum { MWUI_LIGHTS_NONE = 0, MWUI_LIGHTS_POINTED, MWUI_LIGHTS_ALWAYS } MwuiLights;
+
 /* How an MWUI_IMAGE fills its box. CONTAIN keeps the whole picture inside the box. COVER fills the box and crops the
  * picture's overflow, with one uniform scale. STRETCH fills the box with the whole picture. TILE_DOWN stretches the picture
  * across the box and repeats it down, one picture pixel to a row of cells, for a child of a page. */
@@ -88,6 +92,7 @@ typedef enum { MWUI_DOOR_NONE = 0, MWUI_DOOR_LEFT, MWUI_DOOR_RIGHT } MwuiDoor;
 typedef struct {
     float most; /* the page is never wider than so many cells and the rest stays free on both sides. 0 for every width */
     float left, right;    /* the cells at the two edges a spare box keeps clear of and a cut picture ends at */
+    float behind; /* the cells of those that a cut picture still takes, since steel stands over them */
     float least; /* the page is never narrower than so many cells. A window with less room gets smaller cells. 0 for none */
     int consoles; /* the consoles whose bays widen with the page, 0 for none, and */
     int extra;    /* the most cells each of those bays gains (bay_extra.h) */
@@ -186,8 +191,9 @@ struct MwuiNode {
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its
                              children take */
     int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */
-    int cut;              /* a tiled image on a square page: 1 cuts the box and the picture in it at the two edges, so a
-                             row of pictures runs on to them with a part of one at each end */
+    int cut;              /* a fill or a tiled or stretched image on a square page: 1 cuts the box and the picture in it at the
+                             two edges, so a row of pictures runs on to them with a part of one at each end */
+    MwuiLights lights;    /* an image: it is the light of the button of its id, and when it shows */
     float reach;          /* a spare box: the cells past its right side that must fit too, so the parts of one picture that
                              stands in several boxes come and go together */
     int sweep;            /* a fill: 1 past the MenuCover whose sweep to black it draws, 0 for none */

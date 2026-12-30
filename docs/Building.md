@@ -119,6 +119,16 @@ cmake --build --preset linux-clang-debug
 ctest --test-dir build/linux-clang-debug -L unit --output-on-failure
 ```
 
+## Address and undefined behavior sanitizers
+
+The preset of `tools/ci/sanitize-gate.sh`. It is optimized, so the long tests take a fraction of the time they take in a Debug tree.
+
+```sh
+cmake --preset linux-x86_64-sanitize
+cmake --build build/linux-x86_64-sanitize
+ctest --test-dir build/linux-x86_64-sanitize -L 'unit|sanitize' --output-on-failure
+```
+
 ## Thread sanitizer
 
 The render thread (`r_smp`), the frame queue and the worker pool have their own preset. It instruments SDL and MoTech too.

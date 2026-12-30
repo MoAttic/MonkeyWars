@@ -55,6 +55,18 @@
       "cacheVariables": {}
     },
     {
+      "name": "linux-x86_64-sanitize",
+      "inherits": "linux-x86_64-release",
+      "cacheVariables": {
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "RAGE_REQUIRE_LLD": "ON",
+        "RAGE_SANITIZERS": "ON",
+        "RAGE_SMALL_DEBUG_INFO": "ON",
+        "RAGE_THIN_LTO": "OFF"
+      }
+    },
+    {
       "name": "linux-arm64-tiny-release",
       "inherits": "base",
       "toolchainFile": "${sourceDir}/cmake/toolchains/linux-arm64.cmake",

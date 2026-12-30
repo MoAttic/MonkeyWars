@@ -15,9 +15,7 @@ jobs=$2
 shift 2
 cd "$(dirname "$0")/../.."
 known=tools/ci/sanitize-known.txt
-cmake --preset linux-x86_64-release -B "$build" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-    -DCMAKE_COMPILE_WARNING_AS_ERROR:BOOL=ON -DRAGE_SANITIZERS:BOOL=ON -DRAGE_THIN_LTO=OFF -DRAGE_REQUIRE_LLD=ON \
-    -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF -DRAGE_SMALL_DEBUG_INFO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "$@"
+cmake --preset linux-x86_64-sanitize -B "$build" "$@"
 cmake --build "$build" --parallel "$jobs" --target layer_audit
 "$build/layer_audit" . compiler "$build" sanitizers
 cmake --build "$build" --parallel "$jobs"

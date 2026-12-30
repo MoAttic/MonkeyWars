@@ -2176,6 +2176,7 @@ static void check_steel(const UI_Assets *assets) {
 
 /** Checks the level of a bot who has its corner alone: one selector over the foot of its portrait that the sides turn. */
 static void check_level_selector(const UI_Assets *assets, int bot, MwuiRect bay) {
+    static constexpr float ROUNDING = 2.0f; /* a 3D box ends on whole pixels inside its bay */
     const int level = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * bot, turn = UI_SELECT_ID_CHARACTER_LEVEL_TURN + 2 * bot;
     UI_SceneRow row, side[2];
     MwuiRect lights;
@@ -2185,8 +2186,8 @@ static void check_level_selector(const UI_Assets *assets, int bot, MwuiRect bay)
         s_game.seat[bot].level = now;
         open_page(UI_SELECT_OWNER_CHARACTER);
         Test_Check(row_of(level + now, &row) && row_of(turn, &side[0]) && row_of(turn + 1, &side[1]), "the level and its two sides take a press");
-        Test_Check(side[0].x1 <= row.x0 + 1e-3f && side[1].x0 >= row.x1 - 1e-3f && side[0].x0 * 1920.0f >= bay.x0 - 1.1f &&
-                       side[1].x1 * 1920.0f <= bay.x1 + 1.1f,
+        Test_Check(side[0].x1 <= row.x0 + 1e-3f && side[1].x0 >= row.x1 - 1e-3f && side[0].x0 * 1920.0f >= bay.x0 - ROUNDING &&
+                       side[1].x1 * 1920.0f <= bay.x1 + ROUNDING,
                    "the level stands between them inside the bay");
         Test_Check(row.y0 * 1080.0f > 0.5f * (bay.y0 + bay.y1) && row.y1 * 1080.0f <= bay.y1, "over the foot of the portrait");
         s_words_in = (MwuiRect){row.x0 * 1920.0f, row.y0 * 1080.0f, row.x1 * 1920.0f, row.y1 * 1080.0f};

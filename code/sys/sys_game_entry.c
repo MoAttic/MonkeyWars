@@ -2416,6 +2416,34 @@ static int engine_teardown(bool window, bool booted, int result) {
 }
 
 /**
+ * Refuses a start whose fs_game names no folder of <user>/mods. The packs cannot mount without it.
+ *
+ * @param dialogs True when a message box may open.
+ * @param user The user folder.
+ * @return 0 to go on, EXIT_USER for a missing mod folder or EXIT_RUNTIME for an unregistered cvar.
+ */
+static int refuse_missing_mod(bool dialogs, const char *user) {
+    const char *mod = Sys_CvarText(motech_engine_cvars(engine), SYS_CVAR_FS_GAME);
+    if (!mod)
+        return EXIT_RUNTIME;
+    if (!mod[0])
+        return 0;
+    const MoTechFs *fs = motech_fs_host();
+    char folder[INST_PATH + 96];
+    Com_Text(folder, sizeof folder, "%s/" MOTECH_PACK_MODS_DIR "/%s", user, mod);
+    if (fs->kind(fs->self, folder) == MOTECH_FS_DIR)
+        return 0;
+    char title[256], text[3 * INST_PATH];
+    Com_Text(title, sizeof title, "%s cannot find the mod %s", inst_game.product, mod);
+    Com_Text(text, sizeof text,
+             "fs_game names a mod and there is no folder %s. Put the mod there, or clear fs_game: take its +set off the "
+             "start line or its line out of %s/%s.",
+             folder, config_dir, SYS_CONFIG_FILE);
+    message(dialogs, true, title, text);
+    return EXIT_USER;
+}
+
+/**
  * Creates the engine, boots it, runs the frame loop and tears everything down.
  *
  * @param options Parsed options.
@@ -2435,6 +2463,9 @@ static int run_engine(const SysOptions *options, const char *base) {
     Sys_EngineBind(engine);
     Com_ThreadingSettings threading = {0};
     result = engine_settings(options, &threading);
+    if (result)
+        goto done;
+    result = refuse_missing_mod(!Sys_CrashDetectHeadless(), user_dir);
     if (result)
         goto done;
     StartupInboxCtx inbox_ctx = {.options = options, .base = base, .exit_code = EXIT_RUNTIME};

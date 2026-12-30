@@ -433,6 +433,32 @@ static void window_start(void) {
     Test_Check(!unsetenv("SDL_VIDEODRIVER"), "environment");
 }
 
+/* A start whose fs_game names no mod folder says so and ends before the window, with no crash record. */
+static void missing_mod(void) {
+    Test_Check(!setenv("SDL_VIDEODRIVER", "no-such-driver", 1), "environment");
+    const char *user = user_folder("nomod");
+    roms_file(user, "junk.z64");
+    expect(ARGS("--user-dir", user, "+set", "fs_game", "NoSuchMod"), EXIT_USER, "cannot find the mod NoSuchMod",
+           "a run line that names a missing mod");
+    Test_Check(strstr(output, "/mods/NoSuchMod") && !strstr(output, "cannot open the window"),
+               "the message names the folder and no window is tried");
+    Test_Check(!crash_recorded(user) && edge_exists(user, "roms/junk.z64"), "no crash record and the inbox is left");
+
+    user = user_folder("gonemod");
+    roms_file(user, "junk.z64");
+    char config[EDGE_PATH];
+    edge_path(config, sizeof config, user, "config");
+    edge_write(config, "config.cfg", "seta fs_game \"gone\"\n");
+    expect(ARGS("--user-dir", user), EXIT_USER, "cannot find the mod gone", "a saved setting that names a removed mod");
+    Test_Check(!crash_recorded(user), "no crash record for the saved setting");
+
+    char folder[EDGE_PATH];
+    edge_path(folder, sizeof folder, user, "mods/gone");
+    edge_mkdirs(folder);
+    expect(ARGS("--user-dir", user), 1, "cannot open the window", "a mod folder that is there goes on");
+    Test_Check(!unsetenv("SDL_VIDEODRIVER"), "environment");
+}
+
 /* Leaving the first run screen (ESC, Back, close) is a clean user exit: the window open path reports no failure. */
 static void first_run_left(void) {
     Test_Check(!setenv("SDL_VIDEODRIVER", "dummy", 1) && !setenv("SDL_AUDIODRIVER", "dummy", 1) &&
@@ -924,6 +950,7 @@ int main(int argc, char **argv) {
         pack_states();
     } else if (!strcmp(argv[1], "engine")) {
         window_start();
+        missing_mod();
     } else if (!strcmp(argv[1], "task")) {
         task_start();
         first_run_left();

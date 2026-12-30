@@ -70,17 +70,18 @@ extern s16 g_strideSoundHalfwords_us[];
 #else
 extern s16 g_strideSoundHalfwords_us_rev1[];
 #endif
+/* An entry is a word of the cartridge whose low half is the sound, so the sounds are the even halfwords. */
 static inline s32 strideSound(s32 index) {
 #if defined(VERSION_DE)
-    return (s16)((s32 *)((char *)g_strideSoundHalfwords_de - 2))[index];
+    return g_strideSoundHalfwords_de[index * 2];
 #elif defined(VERSION_EU)
-    return (s16)((s32 *)((char *)g_strideSoundHalfwords_eu - 2))[index];
+    return g_strideSoundHalfwords_eu[index * 2];
 #elif defined(VERSION_EU_X)
-    return (s16)((s32 *)((char *)g_strideSoundHalfwords_eu_x - 2))[index];
+    return g_strideSoundHalfwords_eu_x[index * 2];
 #elif defined(VERSION_US)
-    return (s16)((s32 *)((char *)g_strideSoundHalfwords_us - 2))[index];
+    return g_strideSoundHalfwords_us[index * 2];
 #else
-    return (s16)((s32 *)(void *)((char *)g_strideSoundHalfwords_us_rev1 - 2))[index];
+    return g_strideSoundHalfwords_us_rev1[index * 2];
 #endif
 }
 

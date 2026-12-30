@@ -15,9 +15,10 @@ foreach(call Cache_RequestResource Cache_UnlockResource Cache_IsResourceRetained
         Playerai_UpdateHeldWeaponModel Particle_SpawnEffectGroup)
     target_link_options(test_weapon_trigger PRIVATE "LINKER:--wrap=${call}")
 endforeach()
+# The time limit only ends a hang: every_weapon takes seconds of CPU under the sanitizers, and a busy host gives it a part of a core.
 foreach(behaviour commit every_weapon tap rapid mash held recovery refused alternate)
     foreach(ticks 30 60 120 240)
         add_test(NAME weapon_trigger_${behaviour}_${ticks} COMMAND test_weapon_trigger ${behaviour} ${ticks})
-        set_tests_properties(weapon_trigger_${behaviour}_${ticks} PROPERTIES LABELS unit TIMEOUT 10)
+        set_tests_properties(weapon_trigger_${behaviour}_${ticks} PROPERTIES LABELS unit TIMEOUT 60)
     endforeach()
 endforeach()

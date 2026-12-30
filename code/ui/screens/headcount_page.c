@@ -27,9 +27,10 @@ enum { ALPHA_ARROW = 200, ALPHA_ARROW_IDLE = 70, ALPHA_LINES = 97 };
 enum { SLOT_NODES = 4, OTHER_NODES = 10 };
 enum { PAGE_NODES = STEEL_SQUARE_NODES + SLOT_NODES * COM_SEAT_MAX + OTHER_NODES, WORD_BYTES = 24 };
 
-/** The middles of the lines in pixels of the reference window, from the count of the humans down, and those of the arrows. */
-#define HUMANS_Y 672.0f
-#define BOTS_Y 736.0f
+/** The middles of the lines in pixels of the reference window, the heading and the two counts, and those of the arrows. */
+#define HEADING_Y 262.0f
+#define HUMANS_Y 704.0f
+#define BOTS_Y 766.0f
 #define ARROW_LEFT_X 412.0f
 #define ARROW_RIGHT_X 1508.0f
 
@@ -44,8 +45,8 @@ typedef struct RowLook {
 } RowLook;
 
 /** Both rows get smaller slots as they grow in number. The last look of each holds the most there can be. */
-static const RowLook k_humans_looks[] = {{4, 4, 32, {62, 0}}, {8, 8, 26, {66, 0}}};
-static const RowLook k_bots_looks[] = {{4, 4, 32, {98, 0}}, {8, 8, 26, {102, 0}}, {16, 8, 15, {98, 114}}};
+static const RowLook k_humans_looks[] = {{4, 4, 24, {66, 0}}, {8, 8, 22, {66, 0}}};
+static const RowLook k_bots_looks[] = {{4, 4, 24, {104, 0}}, {8, 8, 22, {104, 0}}, {16, 8, 17, {96, 116}}};
 static_assert(COM_SEAT_LOCAL_MAX == 8 && COM_SEAT_MAX == 16, "the last looks have a slot for every person and for every seat");
 
 /** A kind of warrior: its symbol, the part of the picture that is drawn, the texels that fit across and down a slot, and the colours
@@ -272,7 +273,7 @@ static const MwuiNode *build(void *state, int *focus_id) {
     }
     s_step = choice->step;
     s_page.count = SteelSquare_Build(STEEL_SQUARE_WIDE, s_page.node);
-    add_small(0, line_box(STEEL_HEAD, STEEL_WIDE_HALF), "WARRIORS");
+    add_small(0, line_box(HEADING_Y, STEEL_WIDE_HALF), "WARRIORS");
     add_turned(choice, row, bots ? k_bots_looks : k_humans_looks, &steps[0]);
     add_row(look_for(k_humans_looks, count.humans), bots ? &k_human_dim : &k_human, count.humans);
     add_count(row, HUMANS_Y, count.humans, "HUMAN");

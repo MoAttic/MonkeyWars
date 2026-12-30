@@ -32,8 +32,8 @@ extern "C" {
 #define STEEL_PITCH 71.0f
 #define STEEL_FOOT 905.0f
 /** The two ways off a page of the wide square, one under the other and apart from what stands above: CONTINUE, then GO BACK. */
-#define STEEL_CONTINUE 836.0f
-#define STEEL_GO_BACK 900.0f
+#define STEEL_CONTINUE 876.0f
+#define STEEL_GO_BACK 930.0f
 
 /** The size of an arrow of the archive in its own pixels. */
 enum { STEEL_ARROW_LONG = 10, STEEL_ARROW_DEEP = 4 };

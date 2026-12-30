@@ -255,7 +255,7 @@ static int check_slots(void) {
         if (node->kind != MWUI_FILL || node->stays || node->fade_down) {
             continue;
         }
-        Test_Check(at.x0 >= 466.0f && at.x1 <= 1454.0f && at.y0 > 290.0f && at.y1 < 640.0f, "a slot stands between the arrows");
+        Test_Check(at.x0 >= 466.0f && at.x1 <= 1454.0f && at.y0 > 300.0f && at.y1 < 660.0f, "a slot stands between the arrows");
         const bool same_line = slots > 0 && at.y0 == before.y0;
         Test_Check(slots == 0 || (same_line ? at.x0 > before.x1 : at.y0 > before.y1), "and beside or under the one before");
         Test_Check(slots == 0 || same_line || centred((MwuiRect){from, 0.0f, before.x1, 0.0f}), "a line of slots stands in the middle");
@@ -315,6 +315,16 @@ static void check_steps(void) {
     Test_Check(picture(UI_ART_PAK_CREATE, 0)->node->rgb < bright, "the humans turn dimmer");
     Test_Check(back.y0 > on.y0 && on.y0 - bots.y0 > 1.4f * (back.y0 - on.y0) && back.y1 < 985.0f,
                "CONTINUE stands over GO BACK, the two together and apart from the counts");
+
+    const struct {
+        MwuiRect rect;
+        float middle;
+    } heights[] = {{head, 262.0f}, {human, 378.0f}, {picture(UI_ART_SKULL, 0)->rect, 562.0f}, {picture(UI_ART_ARROW_LEFT, 0)->rect, 562.0f},
+                   {words, 704.0f}, {bots, 766.0f}, {on, 876.0f}, {back, 930.0f}};
+    for (size_t i = 0; i < sizeof heights / sizeof heights[0]; i++) {
+        const float middle = 0.5f * (heights[i].rect.y0 + heights[i].rect.y1);
+        Test_Check(fabsf(middle - heights[i].middle) < 4.0f, "every part stands at the height that was approved");
+    }
 
     int focus = mwui_focus_step(s_boxes, s_box_count, HEADCOUNT_ID_BOTS, MWUI_DIR_DOWN);
     Test_Check(focus == HEADCOUNT_ID_CONTINUE && mwui_focus_step(s_boxes, s_box_count, focus, MWUI_DIR_DOWN) == HEADCOUNT_ID_BACK &&

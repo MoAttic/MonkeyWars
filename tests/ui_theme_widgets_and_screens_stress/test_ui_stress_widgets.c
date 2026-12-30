@@ -320,13 +320,14 @@ static void hostile_floats(void) {
             check(n == 4, "field %d at %g solves, got %d", field, (double)v, n);
             walk_boxes(boxes, n > 0 ? n : 0);
         }
-    for (int field = 0; field < 9; ++field)
+    for (int field = 0; field < 10; ++field)
         for (size_t i = 0; i < HOSTILE_COUNT; ++i) {
             MwuiTheme theme = *mwui_theme_shared();
             float *const spacing[] = {
                 &theme.spacing.pad,         &theme.spacing.gap,         &theme.spacing.row_h,
                 &theme.spacing.caption_h,   &theme.spacing.slider_w,    &theme.spacing.scroll_w,
-                &theme.spacing.panel_min_w, &theme.spacing.panel_max_w, &theme.spacing.font_px};
+                &theme.spacing.panel_min_w, &theme.spacing.panel_max_w, &theme.spacing.font_px,
+                &theme.spacing.compact_h};
             *spacing[field] = k_hostile[i];
             const int n = mwui_layout(&k_tree, &theme, view, 2.0f, boxes, BOXES);
             check(n == 26, "spacing %d at %g solves, got %d", field, (double)k_hostile[i], n);

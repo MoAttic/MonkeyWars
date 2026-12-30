@@ -63,13 +63,15 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_REFUSAL] = 0xFFFF4322u,
         },
     /* Spacing in design units of the page: panel padding, row slot, row gap, the notice line (14.25 with the gap, the 64
-     * pixel pitch of a native frame at 1920 by 1080), the slider frame width, the scroll bar, the
+     * pixel pitch of a native frame at 1920 by 1080), the row of a page under Options, of which eleven and the room at its
+     * head and foot fit the glass of the console, the slider frame width, the scroll bar, the
      * width range of a centred panel and the font pixel. One font pixel is one column of the archive's 284 column grid,
      * which covers the 4:3 middle of the design: 240 * 4 / 3 / 284. A row of glass draws it 1.12 times larger. */
     .spacing = {.pad = 8.0f,
                 .gap = 2.0f,
                 .row_h = 15.0f,
                 .caption_h = 12.25f,
+                .compact_h = 13.75f,
                 .slider_w = 78.0f,
                 .scroll_w = 8.0f,
                 .panel_min_w = 180.0f,
@@ -187,26 +189,17 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
     if (theme->color[MWUI_COLOR_TEXT] == theme->color[MWUI_COLOR_TEXT_FOCUS])
         defect(&r, "color text_focus: same as text%s%s\n", "", "");
     const MwuiSpacing *sp = &theme->spacing;
-    if (!positive(sp->pad))
-        defect(&r, "spacing pad: not above zero%s%s\n", "", "");
-    if (!positive(sp->gap))
-        defect(&r, "spacing gap: not above zero%s%s\n", "", "");
-    if (!positive(sp->row_h))
-        defect(&r, "spacing row_h: not above zero%s%s\n", "", "");
-    if (!positive(sp->caption_h))
-        defect(&r, "spacing caption_h: not above zero%s%s\n", "", "");
-    if (!positive(sp->slider_w))
-        defect(&r, "spacing slider_w: not above zero%s%s\n", "", "");
-    if (!positive(sp->scroll_w))
-        defect(&r, "spacing scroll_w: not above zero%s%s\n", "", "");
-    if (!positive(sp->panel_min_w))
-        defect(&r, "spacing panel_min_w: not above zero%s%s\n", "", "");
+    const struct {
+        const char *name;
+        float size;
+    } sizes[] = {{"pad", sp->pad}, {"gap", sp->gap}, {"row_h", sp->row_h}, {"caption_h", sp->caption_h},
+                 {"compact_h", sp->compact_h}, {"slider_w", sp->slider_w}, {"scroll_w", sp->scroll_w},
+                 {"panel_min_w", sp->panel_min_w}, {"font_px", sp->font_px}, {"glass_font_px", sp->glass_font_px}};
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++)
+        if (!positive(sizes[i].size))
+            defect(&r, "spacing %s: not above zero%s\n", sizes[i].name, "");
     if (!(isfinite(sp->panel_max_w) && sp->panel_max_w >= sp->panel_min_w))
         defect(&r, "spacing panel_max_w: below panel_min_w%s%s\n", "", "");
-    if (!positive(sp->font_px))
-        defect(&r, "spacing font_px: not above zero%s%s\n", "", "");
-    if (!(sp->glass_font_px > 0.0f))
-        defect(&r, "spacing glass_font_px: not above zero%s%s\n", "", "");
     const MwuiGlass *glass = &theme->glass;
     for (int i = 0; i < MWUI_GLASS_STEPS; i++)
         if (!(glass->keep[i] > 0.0f) || !(glass->more[i] >= 0.0f) || !(glass->keep[i] + glass->more[i] < 1.0f) ||

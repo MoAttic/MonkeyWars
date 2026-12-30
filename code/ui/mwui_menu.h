@@ -140,7 +140,7 @@ struct MwuiNode {
     MwuiFit fit;          /* an image: how it fills its box */
     int plain;            /* 1 draws a borderless row with no skin or focus bar, in the subtle prompt color */
     int bold;             /* 1 draws the words in Sprite 2, the bold menu font of the boot screens */
-    int compact;          /* a panel or a box: 1 gives every row in it the theme's caption height, as a sub page of options */
+    int compact;          /* a panel or a box: 1 gives every row in it the theme's compact height, as a sub page of options */
     float pixel_aspect;   /* an image: display width per height of one source texel, 0 for 1 */
     int alpha;            /* the draw alpha of 255 of this node's skin, image and words: 0 draws opaque, 1 to 254 blend, 255 is opaque */
     int window;           /* a viewport: 1 leaves the wallpaper open over it, so the 3D drawn under the menu shows there, and

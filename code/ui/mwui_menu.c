@@ -188,11 +188,11 @@ static Size measure_leaf(const MwuiNode *n, const MwuiTheme *theme, float scale)
     return (Size){theme->spacing.slider_w * scale, height * scale};
 }
 
-/* The theme whose rows are as low as a caption, which a compact node gives all it holds. */
+/* The theme with the lower rows of a page under Options, which a compact node gives all it holds. */
 static MwuiTheme compact_theme(const MwuiTheme *theme)
 {
     MwuiTheme low = *theme;
-    low.spacing.row_h = low.spacing.caption_h;
+    low.spacing.row_h = low.spacing.compact_h;
     return low;
 }
 

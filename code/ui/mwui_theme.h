@@ -17,6 +17,10 @@ extern "C" {
 
 /* The one width of every page under Options, in design units of the 426 by 240 design. */
 #define MWUI_SUBPAGE_W 260.0f
+/* The room in design units under the title and tab selector of such a page, and above the group at its foot, which GO BACK
+ * ends. The gap of the theme stands on both sides of each. */
+#define MWUI_SUBPAGE_HEAD_GAP 4.0f
+#define MWUI_SUBPAGE_FOOT_GAP 8.0f
 
 /* The skins a node can wear. MWUI_SKIN_NONE draws no texture. */
 typedef enum {
@@ -108,6 +112,7 @@ typedef struct {
     float gap;       /* between two siblings in a box */
     float row_h;     /* the height of a label, button or slider row */
     float caption_h; /* the height of a line of a notice: with the gap, the line pitch of the archive's notices */
+    float compact_h; /* the height of a row of a page under Options: its words at their full size and a little air */
     float slider_w;  /* the least width of a slider */
     float scroll_w;  /* the width of a scroll bar */
     float panel_min_w; /* the least width of a centred panel, in design units of the 426 by 240 design */

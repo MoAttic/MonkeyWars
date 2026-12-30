@@ -231,6 +231,7 @@ static void audit_refuses_broken_numbers(void)
         offsetof(MwuiTheme, spacing.row_h),     offsetof(MwuiTheme, spacing.caption_h),
         offsetof(MwuiTheme, spacing.slider_w),  offsetof(MwuiTheme, spacing.scroll_w),
         offsetof(MwuiTheme, spacing.font_px),   offsetof(MwuiTheme, spacing.panel_max_w),
+        offsetof(MwuiTheme, spacing.compact_h),
     };
     static const float bad[] = {0.0f, -1.0f, NAN, -INFINITY};
     for (size_t f = 0; f < sizeof above_zero / sizeof above_zero[0]; ++f) {

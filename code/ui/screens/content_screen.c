@@ -29,10 +29,8 @@ typedef enum ContentTab { TAB_MODS = 0, TAB_PAK, TAB_COUNT } ContentTab;
 /** The rows a tab has room for under the selector, so the box is as tall on both until the list of the packs is longer, and
  * the most nodes of a page. */
 enum { TAB_ROWS = 4, PAGE_NODES = 12 };
-static_assert(EXPANSIONS_NODES + 3 <= PAGE_NODES, "the rows of the mods fit the page");
+static_assert(EXPANSIONS_NODES + 4 <= PAGE_NODES, "the rows of the mods fit the page");
 
-/** Room in design units above GO BACK, as on every options page. */
-#define FOOT_GAP 3.8f
 /** The letters of the name of a pak that show, and its room with the words of the question around it. */
 enum { PAK_NAME_SHOWN = 20, LINE_BYTES = 48 };
 
@@ -143,6 +141,7 @@ const MwuiNode *Content_Build(void *state, int *focus_id)
     const bool asks = s_tab == TAB_PAK && s_picked[0];
     int count = 0;
     nodes[count++] = (MwuiNode){.kind = MWUI_TABS, .id = CONTENT_ROW_TAB, .text_key = "content.tab", .disabled = asks};
+    nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_SUBPAGE_HEAD_GAP};
     int lines = 0;
     if (s_tab == TAB_PAK) {
         lines = pak_rows(nodes + count);
@@ -151,8 +150,8 @@ const MwuiNode *Content_Build(void *state, int *focus_id)
         count += Expansions_Rows(nodes + count, &lines);
     }
     const MwuiSpacing *spacing = &mwui_theme_shared()->spacing;
-    const float free = lines < TAB_ROWS ? (float)(TAB_ROWS - lines) * (spacing->caption_h + spacing->gap) : 0.0f;
-    nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = FOOT_GAP + free};
+    const float free = lines < TAB_ROWS ? (float)(TAB_ROWS - lines) * (spacing->compact_h + spacing->gap) : 0.0f;
+    nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_SUBPAGE_FOOT_GAP + free};
     if (asks)
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_CANCEL, .text_key = "pak.cancel"};
     else

@@ -198,9 +198,16 @@ static void bindings_tabs(void)
         {"NEXT CHARACTER", "PREV CHARACTER", "DYNAMIC LIGHT", "SHOW FPS", nullptr},
     };
     const float tall = height_of(PLAYERS_SCREEN_BINDINGS);
+    /* The rows fit the glass of the console, 176 of the 222 rows of the screen. */
+    TEST_CHECK(tall - 2.0f * mwui_theme_shared()->spacing.pad <= mwui_theme_shared()->design_h * 176.0f / 222.0f);
     for (int tab = 0; tab < IN_BIND_CATEGORY_COUNT; ++tab) {
         const float h = height_of(PLAYERS_SCREEN_BINDINGS);
         TEST_CHECK(h > tall - 0.01f && h < tall + 0.01f);
+        int focus = 0;
+        const MwuiNode *page = build(PLAYERS_SCREEN_BINDINGS, &focus);
+        TEST_CHECK(page->children[2].kind == MWUI_SPACER && page->children[2].min_h >= MWUI_SUBPAGE_HEAD_GAP);
+        const MwuiNode *foot = &page->children[page->child_count - 2];
+        TEST_CHECK(foot->kind == MWUI_SPACER && foot->min_h >= MWUI_SUBPAGE_FOOT_GAP);
         char key[24];
         int row = 0;
         for (; labels[tab][row]; ++row) {

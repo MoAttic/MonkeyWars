@@ -833,8 +833,8 @@ static int keep_nothing(void *user, const char *path, const char *text, size_t s
 }
 
 /**
- * Checks the foot of the page or tab that shows: GO BACK is the last row, a reset stands right above it, one gap stands above
- * them and no other gap is on the page.
+ * Checks the gaps of the page or tab that shows: GO BACK is the last row, a reset stands right above it, one gap stands above
+ * them, one under the tab selector and no other on the page.
  * @param page The page.
  * @param reset True where the reset belongs to the foot.
  * @return The height of the box in design units.
@@ -844,16 +844,22 @@ static float foot_of(const OptPage *page, bool reset) {
     float w = 0.0f, h = 0.0f;
     const MwuiNode *root = Options_PageBuild(page, &focus);
     const int back = root->child_count - 1, top = back - (int)reset;
+    const bool tabbed = root->children[0].kind == MWUI_TABS;
     Test_Check(root->children[back].id == page->count && !strcmp(root->children[back].text_key, "GO BACK"),
                "GO BACK ends every page");
     Test_Check(!reset || !strcmp(root->children[top].text_key, "RESET TO N64 EXPERIENCE"), "the reset stands right above GO BACK");
     for (int i = 0; i < root->child_count; ++i) {
         const MwuiNode *node = &root->children[i];
-        Test_Check((node->kind == MWUI_SPACER) == (i == top - 1), "one gap stands on the page, above its foot");
-        Test_Check(node->kind != MWUI_SPACER || node->min_h >= page->back_gap, "and it is no smaller than the gap of the page");
+        const bool head = tabbed && i == 1;
+        Test_Check((node->kind == MWUI_SPACER) == (head || i == top - 1), "a gap stands under the tabs and one above the foot");
+        Test_Check(node->kind != MWUI_SPACER || node->min_h >= (head ? MWUI_SUBPAGE_HEAD_GAP : page->back_gap),
+                   "and it is no smaller than the gap of the page");
         Test_Check(reset || !node->text_key || strcmp(node->text_key, "RESET TO N64 EXPERIENCE") != 0, "no other tab has the reset");
     }
-    Test_Check(mwui_measure(root, mwui_theme_shared(), 1.0f, &w, &h), "the page measures");
+    const MwuiTheme *theme = mwui_theme_shared();
+    Test_Check(mwui_measure(root, theme, 1.0f, &w, &h), "the page measures");
+    /* The glass of the console gives its rows 176 of the 222 rows of the screen. A page in it has no border of a panel. */
+    Test_Check(h - 2.0f * theme->spacing.pad <= theme->design_h * 176.0f / 222.0f, "the rows fit the glass at their full height");
     return h;
 }
 

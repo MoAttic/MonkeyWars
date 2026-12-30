@@ -34,7 +34,7 @@ enum {
     NAME_CHARS = 24, /* the longest device name a row shows */
     KEYS_READ = 8,
     BIND_CELLS = 1 + PLAYERS_SLOTS, /* the caption and the keys of a bindings row */
-    BIND_NODES = IN_BINDING_PAGE_ROWS + 6,
+    BIND_NODES = IN_BINDING_PAGE_ROWS + 7,
     DEVICE_ROWS_MAX = 11,
     DEVICE_NODES = DEVICE_ROWS_MAX + 6,
     PAD_STICK_ROWS = 7, /* the rows of the first gamepad tab, the rest and the vibration test stand on the second */
@@ -579,6 +579,9 @@ static const MwuiNode bind_header[BIND_CELLS] = {
     {.kind = MWUI_LABEL, .text_key = "bind.secondary", .min_w = BIND_SIDE_W},
 };
 
+/* The room under the tab selector of a page. */
+static const MwuiNode head_gap = {.kind = MWUI_SPACER, .min_h = MWUI_SUBPAGE_HEAD_GAP};
+
 static const MwuiNode back_row = {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BACK, .text_key = "players.back"};
 
 /* The other pages are built per open and per refresh, because their rows follow the players, the devices and the tab. */
@@ -622,9 +625,6 @@ static const MwuiNode *build_select(void)
     return &select_root;
 }
 
-/* Room in design units that sets BACK apart from the last setting of a device page. */
-static constexpr float DEVICE_BACK_GAP = 3.8f;
-
 /**
  * Builds a device page. The gamepad page names its player and the pad over the settings.
  * @param owner PLAYERS_SCREEN_KEYBOARD or PLAYERS_SCREEN_GAMEPAD.
@@ -644,6 +644,7 @@ static const MwuiNode *build_device(int owner)
     int to = rows;
     if (shown_device == PLAYERS_DEVICE_PAD) {
         device_nodes[count++] = (MwuiNode){.kind = MWUI_TABS, .id = PLAYERS_ID_PAD_TABS, .text_key = "pad.page"};
+        device_nodes[count++] = head_gap;
         from = pad_tab ? PAD_STICK_ROWS : 0;
         to = pad_tab ? rows : PAD_STICK_ROWS;
         if (pad_tab)
@@ -657,12 +658,12 @@ static const MwuiNode *build_device(int owner)
                                            .id = PLAYERS_ID_ROW_FIRST + i, .text_key = device_keys[i][0],
                                            .value_key = device_keys[i][1]};
     }
-    float room = DEVICE_BACK_GAP;
+    float room = MWUI_SUBPAGE_FOOT_GAP;
     if (shown_device == PLAYERS_DEVICE_PAD) {
         /* Both tabs are as tall as the longer one, so BACK stays in place. */
         const MwuiSpacing *spacing = &mwui_theme_shared()->spacing;
         const int shown = to - from + (pad_tab ? 1 : 0);
-        room += (float)(PAD_STICK_ROWS - shown) * (spacing->caption_h + spacing->gap);
+        room += (float)(PAD_STICK_ROWS - shown) * (spacing->compact_h + spacing->gap);
     }
     device_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = room};
     device_nodes[count++] = back_row;
@@ -683,6 +684,7 @@ static const MwuiNode *build_bindings(void)
     int count = 0;
     bind_nodes[count++] = player_row(PLAYERS_SCREEN_BINDINGS);
     bind_nodes[count++] = (MwuiNode){.kind = MWUI_TABS, .id = PLAYERS_ID_TABS, .text_key = "bind.page"};
+    bind_nodes[count++] = head_gap;
     bind_nodes[count++] = (MwuiNode){.kind = MWUI_HBOX, MWUI_CHILDREN(bind_header)};
     for (int row = 0; row < listed; ++row) {
         MwuiNode *cells = bind_cells[row];
@@ -699,10 +701,9 @@ static const MwuiNode *build_bindings(void)
         bind_nodes[count++] = (MwuiNode){.kind = MWUI_HBOX, .children = cells, .child_count = BIND_CELLS};
     }
     bind_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_RESET, .text_key = "bind.reset"};
-    const int missing = IN_BINDING_PAGE_ROWS - listed;
-    if (missing > 0)
-        bind_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER,
-                                         .min_h = (float)missing * (spacing->caption_h + spacing->gap) - spacing->gap};
+    const float missing = (float)(IN_BINDING_PAGE_ROWS - listed);
+    bind_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER,
+                                     .min_h = MWUI_SUBPAGE_FOOT_GAP + missing * (spacing->compact_h + spacing->gap)};
     bind_nodes[count++] = back_row;
     bind_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, .children = bind_nodes,
                            .child_count = count};

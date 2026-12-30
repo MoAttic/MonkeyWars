@@ -13,11 +13,21 @@ static const Com_Game k_games[COM_GAMES] = {
     {"turok3", "Turok 3: Shadow of Oblivion", "OBLIVION", COM_GAME_STORE_NATIVE},
 };
 
+/**
+ * Gives a game.
+ * @param place The place, from 0 to COM_GAMES minus one, in the order of the menus.
+ * @return The game, or nullptr for another number.
+ */
 const Com_Game *Com_GameAt(int place)
 {
     return place >= 0 && place < COM_GAMES ? &k_games[place] : nullptr;
 }
 
+/**
+ * Finds a game.
+ * @param id The id of a game, a mod or a pack, or nullptr.
+ * @return The game, or nullptr for an id that is no game.
+ */
 const Com_Game *Com_GameFind(const char *id)
 {
     for (int i = 0; id && i < COM_GAMES; ++i)
@@ -26,6 +36,11 @@ const Com_Game *Com_GameFind(const char *id)
     return nullptr;
 }
 
+/**
+ * Tells where the progress of a game, a mod or a pack is kept.
+ * @param id Its id, or nullptr.
+ * @return The store of the game, or COM_GAME_STORE_NATIVE for an id that is no game of the table.
+ */
 Com_GameStore Com_GameStoreOf(const char *id)
 {
     const Com_Game *game = Com_GameFind(id);

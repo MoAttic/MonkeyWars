@@ -72,11 +72,19 @@ static Com_GameStore store_of(const char *mod) {
     return mod[0] != '\0' ? COM_GAME_STORE_NATIVE : Com_GameStoreOf(COM_GAME_RAGEWARS);
 }
 
+/**
+ * Says where the save files are. The boot calls it once.
+ * @param folder The folder of the saves, which is copied.
+ * @param fs The file seam, which outlives the game.
+ */
 void PlayerStore_Open(const char *folder, const MoTechFs *fs) {
     s_fs = fs;
     Com_Text(s_folder, sizeof s_folder, "%s", folder);
 }
 
+/**
+ * Lets go of every save file. What was not written is lost.
+ */
 void PlayerStore_Close(void) {
     for (int i = 0; i < PROFILES; i++) {
         PlayerSave_Close(s_saves[i].save);
@@ -105,6 +113,11 @@ static void save_path(int seat, char out[PATH_BYTES]) {
     }
 }
 
+/**
+ * Finds the save file of a player, which opens when its path is another one than before.
+ * @param seat The profile, 0 to 3.
+ * @return The save, in memory alone for a player with no store, or nullptr for another number or a save that cannot be opened.
+ */
 PlayerSave *PlayerStore_Save(int seat) {
     char path[PATH_BYTES];
 
@@ -125,6 +138,11 @@ PlayerSave *PlayerStore_Save(int seat) {
 
 /* ---- the record -------------------------------------------------------------------------------------------------------- */
 
+/**
+ * Tells whether a profile holds a player of a Controller Pak.
+ * @param seat The profile, 0 to 3.
+ * @return True for a player with a store, false for a player made for the visit, a guest and another number.
+ */
 bool PlayerStore_Has(int seat) {
     return is_profile(seat) && g_localPlayerProfiles[seat].player >= 0 && g_localPlayerProfiles[seat].fresh == 0;
 }
@@ -143,6 +161,12 @@ static bool carries_pack_weapon(const Shared_PlayerSettingsRecord *record) {
     return false;
 }
 
+/**
+ * Tells whether the match counts for the record of a player.
+ * @param seat The settings record of the player, 0 to 3.
+ * @return False for another number, an arena past those of the cartridge, a Trials run, a pack fighter, and in a match of the
+ *         menus a pack weapon or a mode of the menus.
+ */
 bool PlayerStore_KeepsRecord(int seat) {
     if (!is_profile(seat) || g_selectedLevelId >= CARTRIDGE_LEVELS || g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
         return false;
@@ -189,6 +213,14 @@ static int load_mod_record(int player, const char *mod) {
     return MOTECH_OK;
 }
 
+/**
+ * Seats a player of a Controller Pak in a profile, with the record of the game or mod that is played.
+ * @param player The profile, 0 to 3.
+ * @param slot The controller whose pak it is.
+ * @param place The place of the player on the pak.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for another profile, or the error of the pak or of the save file. An error of the save
+ *         file leaves the profile with no player.
+ */
 int PlayerStore_Load(int player, int slot, int place) {
     uint8_t record[IN_PAKFMT_PROFILE_BYTES];
 
@@ -212,6 +244,9 @@ int PlayerStore_Load(int player, int slot, int place) {
     return status;
 }
 
+/**
+ * Takes the players of paks out of their profiles when the mod that is played is another one than that of their records.
+ */
 void PlayerStore_GameChanged(void) {
     const char *mod = mod_played();
     if (strcmp(s_mod, mod) == 0) {
@@ -225,6 +260,12 @@ void PlayerStore_GameChanged(void) {
     Com_Text(s_mod, sizeof s_mod, "%s", mod);
 }
 
+/**
+ * Writes the progress of a player to its store: to the pak for a match that counts on a Controller Pak, else to the save file.
+ * @param seat The profile, 0 to 3, which holds a player with a store.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a player with no store, MOTECH_ERR_FORMAT for a save that cannot be opened, or
+ *         the refusal of the pak or of the file.
+ */
 int PlayerStore_Write(int seat) {
     uint8_t record[IN_PAKFMT_PROFILE_BYTES];
 
@@ -285,6 +326,14 @@ static void add_pack(MatchPacks *packs, const char *id) {
     }
 }
 
+/**
+ * Counts a finished match for each pack that gave a player the arena, the fighter or a weapon.
+ * @param save The save of the player, which is not written here.
+ * @param record The settings record of the player.
+ * @param level The level number of the arena.
+ * @param won The player won.
+ * @return The first refusal, or MOTECH_OK.
+ */
 int PlayerStore_CountPacks(PlayerSave *save, const Shared_PlayerSettingsRecord *record, int32_t level, bool won) {
     const Pack_Arena *arena = level >= PACK_LEVEL_FIRST ? Pack_ArenaByLevel((uint32_t)level) : nullptr;
     const Pack_Character *fighter = Pack_CastByNumber(Fighter_Number(record));
@@ -309,6 +358,11 @@ int PlayerStore_CountPacks(PlayerSave *save, const Shared_PlayerSettingsRecord *
     return status;
 }
 
+/**
+ * Counts the finished match in the save file of each human with a store whose record it does not count for, and writes that
+ * file. A refusal is reported on stderr.
+ * @param winner The settings record of the winner, or -1 for none.
+ */
 void PlayerStore_CountMatch(int winner) {
     const MoTechGameModeDef *mode = Modes_OfKind(g_currentResultMode.kind);
 

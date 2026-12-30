@@ -5,6 +5,10 @@
 #include "qcommon/com_game.h"
 #include "test_check.h"
 
+/**
+ * Runs the checks of the table of games.
+ * @return 0 when every check passed.
+ */
 int main(void)
 {
     static const char *const ids[COM_GAMES] = {"ragewars", "turok1", "turok2", "turok3"};

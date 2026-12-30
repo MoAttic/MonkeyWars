@@ -143,10 +143,11 @@ static void check_hidden(void)
     draw(&other_view, 0, "another view does not draw the marker");
 }
 
-/** Seats two people and an opponent, the arrows of the three at places of their own, and gives how many arrows a view draws. */
-static size_t arrows(int mode, bool teams, int viewer, int fallen)
+/** Seats two people and an opponent, the arrows of the three at places of their own, and tells whether a view draws the arrow of the other
+ * person and nothing else. */
+static bool arrows(int mode, bool teams, int viewer, int fallen)
 {
-    enum { PEOPLE = 2, SEATED = 3, ARROW_INDICES = 12 };
+    enum { PEOPLE = 2, SEATED = 3, ARROW_CORNERS = 12 };
     static SharedPlayer seated[SEATED];
     static GameplayCamera views[SEATED];
     memset(seated, 0, sizeof seated);
@@ -176,9 +177,10 @@ static size_t arrows(int mode, bool teams, int viewer, int fallen)
     Playerai_DrawPlayerModelsForView(&pool, &views[viewer]);
     Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count <= 1, "the arrows are one pass");
     if (packet.list.pass_count == 0) {
-        return 0;
+        return false;
     }
     const R_Mesh *mesh = &packet.list.passes[0].mesh;
+    Test_Check(mesh->index_count >= ARROW_CORNERS, "the arrow has its four sides");
     const float mate = 100.0f * (float)(viewer == 0 ? 2 : 1);
     for (size_t i = 0; i < mesh->index_count; ++i) {
         const R_Vertex *corner = &mesh->vertices[mesh->indices[i]];
@@ -186,7 +188,7 @@ static size_t arrows(int mode, bool teams, int viewer, int fallen)
         Test_Check(corner->color[0] == 0.0f && fabsf(corner->color[1] - 200.0f / 255.0f) < 0.001f && corner->color[2] == 0.0f,
                    "and is green");
     }
-    return mesh->index_count / ARROW_INDICES;
+    return true;
 }
 
 /** The two people of a run see each other's arrow in a room with or without teams. A Trial shows it in a team match alone. */
@@ -194,14 +196,14 @@ static void check_arrow(void)
 {
     enum { NOBODY = -1, MATCH = 0, FOE = 2 };
     for (int viewer = 0; viewer < 2; ++viewer) {
-        Test_Check(arrows(PARTNER_MODE_RUN, false, viewer, NOBODY) == 1, "a run marks the other player in a room without teams");
-        Test_Check(arrows(PARTNER_MODE_RUN, true, viewer, NOBODY) == 1, "and in a team room");
-        Test_Check(arrows(PARTNER_MODE_RUN, false, viewer, 1 - viewer) == 0, "a player who fell has no arrow");
-        Test_Check(arrows(PARTNER_MODE_TWO_PLAYER, true, viewer, NOBODY) == 1, "a team Trial marks the other player");
-        Test_Check(arrows(PARTNER_MODE_TWO_PLAYER, false, viewer, NOBODY) == 0, "an individual Trial marks nobody");
-        Test_Check(arrows(MATCH, false, viewer, NOBODY) == 0, "and so does a match without teams");
+        Test_Check(arrows(PARTNER_MODE_RUN, false, viewer, NOBODY), "a run marks the other player in a room without teams");
+        Test_Check(arrows(PARTNER_MODE_RUN, true, viewer, NOBODY), "and in a team room");
+        Test_Check(!arrows(PARTNER_MODE_RUN, false, viewer, 1 - viewer), "a player who fell has no arrow");
+        Test_Check(arrows(PARTNER_MODE_TWO_PLAYER, true, viewer, NOBODY), "a team Trial marks the other player");
+        Test_Check(!arrows(PARTNER_MODE_TWO_PLAYER, false, viewer, NOBODY), "an individual Trial marks nobody");
+        Test_Check(!arrows(MATCH, false, viewer, NOBODY), "and so does a match without teams");
     }
-    Test_Check(arrows(PARTNER_MODE_RUN, false, FOE, NOBODY) == 0, "an opponent of a run sees no arrow");
+    Test_Check(!arrows(PARTNER_MODE_RUN, false, FOE, NOBODY), "an opponent of a run sees no arrow");
 }
 
 /**

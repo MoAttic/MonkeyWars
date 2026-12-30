@@ -299,9 +299,9 @@ struct Gathered {
 /* Adds up the lights on a surface with the normal N: as own up to own_end, and as shots from shots_first on. around is the baked
  * light of a wall. N has the relief of the normal map and shades the surface. smooth_side has none, and a body looks the shadows
  * of its own lights up along it, or each bump would push its lookup another way and the body would speckle itself. The turns
- * after the lights are none: they read the tiles of the light of the draw and of the light behind it. Every lit path takes its light and its
- * shadows from this one loop: a device without hardware compiles the light and its shadow again for each place that calls them,
- * which took seconds for each body. */
+ * after the lights are none: they read the tiles of the light of the draw and of the light behind it. Every lit path takes its
+ * light and its shadows from this one loop: a device without hardware compiles the light and its shadow again for each place
+ * that calls them, which took seconds for each body. */
 Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smooth_side, vec3 around) {
     Gathered sum = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0, 1.0);
     bool weapon = material.light_info.w > 0.5;

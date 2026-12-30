@@ -31,8 +31,8 @@ enum {
     PRESS_JUMP = 0x10,
     SWIMS = 0x1000,
     CLIMBS = 0x2000,
-    CLIMB_OR_SWIM = SWIMS | CLIMBS,
-    POINT_IN_WATER = 0x10 | 0x20, /* on its surface or under it */
+    CLIMB_OR_SWIM = SWIMS + CLIMBS,
+    POINT_IN_WATER = 0x10 + 0x20, /* on its surface or under it */
     ON_GROUND = 7,
     STATE_CLIMB = 15,
     WALK_LINK = 1,

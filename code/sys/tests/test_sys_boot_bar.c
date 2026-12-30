@@ -238,6 +238,13 @@ static int check_size(const TestMatrixSize *size, void *user) {
                       absf((scene.percent.left + scene.percent.right) * 0.5f - ((float)track.x + bar_end) * 0.5f) <= 1.5f &&
                       absf((scene.percent.top + scene.percent.bottom) * 0.5f - ((float)track.y + foot) * 0.5f) <= 1.0f,
                   "the percent stands on the middle of the bar");
+            const float shadow = R_TextShadowOffset((float)h);
+            for (uint32_t i = 0; i < scene.percent.count; ++i) {
+                const SysBootGlyph *glyph = &scene.percent.glyphs[i];
+                check(glyph->x >= (float)track.x && glyph->y >= (float)track.y &&
+                          glyph->x + glyph->w + shadow <= bar_end + 0.01f && glyph->y + glyph->h + shadow <= foot + 0.01f,
+                      "no glyph of the percent and no shadow of one leaves the bar");
+            }
             check(scene.activity.count > 0 && scene.activity.left > (float)track.x && scene.activity.top >= foot &&
                       scene.activity.right <= (float)w - (float)track.x + 0.51f,
                   "the live text stands under the bar, set in and inside the margin");

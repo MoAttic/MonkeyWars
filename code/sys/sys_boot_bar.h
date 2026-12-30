@@ -475,19 +475,16 @@ static inline void sys_boot_activity_layout(const SysBootFont *font, const char 
     out->right = out->count > 0 ? out->glyphs[out->count - 1u].x + out->glyphs[out->count - 1u].w : left;
 }
 
-/* Lays out the whole percent on the middle of the bar, its letters as tall as the fill and never taller than the capitals
- * of the log. */
+/* Lays out the whole percent on the middle of the bar, in the font of the log. Its ink is as tall as the fill at most and never
+ * taller than the capitals of the log, and it is no wider than the room inside the border, so it never leaves the bar. */
 static inline bool sys_boot_percent_layout(const SysBootFont *font, float fraction, const SysProgressBar *bar,
                                            float capital_h, SysBootText *out) {
     const SysBarRect track = bar->track;
-    const float letters = fminf(capital_h, fmaxf((float)bar->fill.height, (float)SYS_BOOT_CAPITAL_LEAST));
-    const float top = floorf((float)track.y + ((float)track.height - letters) * 0.5f);
+    const float room = (float)track.width - 2.0f * (float)sys_progress_border(track);
     char percent[8];
     Com_Text(percent, sizeof percent, "%d%%", sys_boot_percent(fraction));
-    SysBootText sized;
-    return sys_boot_left_layout(font, percent, 0.0f, top, letters, (float)track.width, &sized) &&
-           sys_boot_left_layout(font, percent, floorf((float)track.x + ((float)track.width - sized.right) * 0.5f), top,
-                                letters, (float)track.width, out);
+    return sys_boot_text_layout(font, percent, (float)track.x + (float)track.width * 0.5f,
+                                (float)track.y + (float)track.height * 0.5f, room, fminf(capital_h, (float)bar->fill.height), out);
 }
 
 /* Where the log of a frame stands. */

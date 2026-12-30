@@ -45,11 +45,24 @@ static inline float sys_progress_clamp(float fraction) {
     return fraction >= 1.0f ? 1.0f : fraction;
 }
 
-/* The bar in a track rectangle, filled to `fraction`. The border is a fifth of the track's height and at least 1 pixel.
+/* The width of the border of a track: a fifth of its height and at least 1 pixel. */
+static inline uint32_t sys_progress_border(SysBarRect track) {
+    return track.height / 5u > 0u ? track.height / 5u : 1u;
+}
+
+/* The inside of the frame of a track, where its bed lies and its value stands. Empty for a track with no room for one. */
+static inline SysBarRect sys_progress_inside(SysBarRect track) {
+    const uint32_t edge = (sys_progress_border(track) + 1u) / 2u;
+    if (track.width <= 2u * edge || track.height <= 2u * edge)
+        return (SysBarRect){0, 0, 0, 0};
+    return (SysBarRect){track.x + (int32_t)edge, track.y + (int32_t)edge, track.width - 2u * edge, track.height - 2u * edge};
+}
+
+/* The bar in a track rectangle, filled to `fraction` inside the border of the track.
  * A track too small to hold a border and a fill has the track and no fill. */
 static inline SysProgressBar sys_progress_bar(SysBarRect track, float fraction) {
     SysProgressBar bar = {track, {0, 0, 0, 0}};
-    const uint32_t border = track.height / 5u > 0u ? track.height / 5u : 1u;
+    const uint32_t border = sys_progress_border(track);
     if (track.width <= 2u * border || track.height <= 2u * border)
         return bar;
     const uint32_t inner = track.width - 2u * border;
@@ -68,13 +81,12 @@ static inline uint32_t sys_progress_quads(const SysProgressBar *bar, SysBarQuad 
         return 0;
     uint32_t count = 0;
     out[count++] = (SysBarQuad){t, sys_progress_lit};
-    const uint32_t border = t.height / 5u > 0u ? t.height / 5u : 1u;
-    const uint32_t edge = (border + 1u) / 2u;
-    if (t.width <= 2u * edge || t.height <= 2u * edge)
+    const SysBarRect inside = sys_progress_inside(t);
+    if (inside.width == 0)
         return count;
+    const uint32_t edge = (uint32_t)(inside.x - t.x);
     out[count++] = (SysBarQuad){{t.x, t.y, t.width - edge, t.height - edge}, sys_progress_shade};
-    out[count++] = (SysBarQuad){{t.x + (int32_t)edge, t.y + (int32_t)edge, t.width - 2u * edge, t.height - 2u * edge},
-                                sys_progress_bed};
+    out[count++] = (SysBarQuad){inside, sys_progress_bed};
     if (f.width == 0 || f.height == 0)
         return count;
     out[count++] = (SysBarQuad){f, sys_progress_orange};

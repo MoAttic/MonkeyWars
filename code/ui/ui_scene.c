@@ -2746,32 +2746,34 @@ static int draw_line(const Paint *paint, const MoTechRendererApi *r, const RowWo
 }
 
 /**
- * Draws the level of a meter on the middle of its bar, in Sprite 2 with a black shadow so it reads over the bed and over
- * the fill.
+ * Draws the level of a meter on the middle of its bar, in the menu font of the rows. It is white in a black outline, so it reads
+ * over the bed and over the fill. Its line stands inside the frame of the bar and the outline on the frame at most, so nothing of
+ * it leaves the bar.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
  * @param box the solved row
- * @param words the placed row, whose value is the level, nullptr for a meter that has none
+ * @param level the words of the level, nullptr for a meter that has none
  */
-static int draw_level_words(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, const RowWords *words)
+static int draw_level_words(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, const char *level)
 {
-    const char *const level = words->value;
     if (!level)
         return MOTECH_OK;
-    const SysBarRect track = bar_rect(paint->scene->theme, paint->scale, box->rect);
-    if (track.width == 0 || track.height == 0)
-        return MOTECH_OK;
-    const UI_Font *font = UI_AssetsHudFont(paint->assets);
-    UI_TextBox at = {(float)track.x, words->y0, (float)track.x + (float)track.width, words->y1};
+    const SysBarRect inside = sys_progress_inside(bar_rect(paint->scene->theme, paint->scale, box->rect));
+    const UI_Font *font = UI_AssetsInkFont(paint->assets);
+    UI_TextBox at = {(float)inside.x, (float)inside.y, (float)inside.x + (float)inside.width, (float)inside.y + (float)inside.height};
     bool draws = false;
     int status = fit_box(font, level, true, &at, &draws);
     if (status != MOTECH_OK || !draws)
         return status;
     const uint8_t alpha = box->node->disabled ? color_of(paint->scene->theme->color[MWUI_COLOR_GLASS_TEXT_DISABLED]).a : 255;
-    const float drop = fmaxf(1.0f, floorf(paint->scale * 0.5f));
-    const UI_TextBox shadow = {at.x0 + drop, at.y0 + drop, at.x1 + drop, at.y1 + drop};
-    status = UI_TextEmit(font, r, level, shadow, UI_TEXT_CENTRE, (MoTechColor){0, 0, 0, alpha});
+    const float line = fmaxf(1.0f, floorf(paint->scale * 0.5f));
+    static const float corners[4][2] = {{-1.0f, -1.0f}, {1.0f, -1.0f}, {-1.0f, 1.0f}, {1.0f, 1.0f}};
+    for (int i = 0; status == MOTECH_OK && i < 4; ++i) {
+        const float dx = corners[i][0] * line, dy = corners[i][1] * line;
+        status = UI_TextEmit(font, r, level, (UI_TextBox){at.x0 + dx, at.y0 + dy, at.x1 + dx, at.y1 + dy}, UI_TEXT_CENTRE,
+                             (MoTechColor){0, 0, 0, alpha});
+    }
     return status == MOTECH_OK ? UI_TextEmit(font, r, level, at, UI_TEXT_CENTRE, (MoTechColor){255, 255, 255, alpha}) : status;
 }
 
@@ -2807,7 +2809,7 @@ static int draw_row_words(const Paint *paint, const MoTechRendererApi *r, const 
     const RowLine value = {words.value, value_box(&words, scale), UI_TEXT_RIGHT};
     status = draw_line(paint, r, &words, &label, style, color, held);
     if (status == MOTECH_OK)
-        status = words.meter ? draw_level_words(paint, r, box, &words)
+        status = words.meter ? draw_level_words(paint, r, box, words.value)
                              : draw_line(paint, r, &words, &value, style, color, held);
     return status;
 }

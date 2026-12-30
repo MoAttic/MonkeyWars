@@ -30,6 +30,7 @@
 #include "../../../tests/fake_trials.h"
 #include "../ui_scene.h"
 #include "../mwui_flicker.h"
+#include "../../sys/sys_progress_bar.h"
 #include "../ui_screen.h"
 #include "../ui_text.h"
 
@@ -2748,6 +2749,60 @@ static void keycap_page(const UI_Assets *assets, const MoTechRendererApi *api)
 }
 
 /**
+ * Gives the words of a page with one bar, whose level is the longest a row shows.
+ * @param user unused
+ * @param key the text key
+ * @return the words
+ */
+static const char *bar_words(void *user, const char *key)
+{
+    (void)user;
+    return strcmp(key, "val") == 0 ? "100%" : "MASTER VOLUME:";
+}
+
+/**
+ * Checks at every size of the matrix that the level of a bar is drawn in the menu font of the rows and that no glyph of it, its
+ * outline included, leaves the frame of the bar, in a page of low rows and in one of full rows.
+ * @param assets the assets
+ * @param api the renderer
+ * @param theme the theme
+ */
+static void check_level_in_bar(const UI_Assets *assets, const MoTechRendererApi *api, const MwuiTheme *theme)
+{
+    enum { LEVEL_GLYPHS = 5 * (sizeof "100%" - 1) };
+    static const MwuiNode rows[] = {{.kind = MWUI_SLIDER, .id = 3, .text_key = "title", .value_key = "val"}};
+    static const MwuiNode roots[] = {{.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, MWUI_CHILDREN(rows)},
+                                     {.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, MWUI_CHILDREN(rows)}};
+    const uint8_t *ink = UI_AssetsInkFont(assets)->banks[0]->rgba;
+    for (size_t at = 0; at < 2 * TEST_MATRIX_SIZE_COUNT; ++at) {
+        const TestMatrixSize *size = &test_matrix_sizes[at / 2];
+        const UI_Scene scene = {.root = &roots[at % 2], .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                                .design_h = theme->design_h, .text = bar_words, .level = level_of};
+        Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page with a bar sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, (float)size->width, (float)size->height) == MOTECH_OK && rec.count <= MAX_DRAWS,
+                   size->label);
+        const MoTechRect *frame = nullptr;
+        for (int i = 0; i < rec.count; ++i)
+            if (!rec.log[i].pixels && memcmp(rec.log[i].color, sys_progress_lit, sizeof sys_progress_lit) == 0)
+                frame = &rec.log[i].dst;
+        Test_Check(frame != nullptr, "the bar has its frame");
+        /* The level is the last line in ink. In another font its place here is taken by the label, which stands off the bar. */
+        int glyphs = 0;
+        for (int i = rec.count - 1; frame && i >= 0 && glyphs < LEVEL_GLYPHS; --i) {
+            if (rec.log[i].pixels != ink)
+                continue;
+            const MoTechRect g = rec.log[i].dst;
+            Test_Check(g.x >= frame->x && g.y >= frame->y && g.x + g.w <= frame->x + frame->w && g.y + g.h <= frame->y + frame->h,
+                       "no glyph of a level leaves its bar");
+            ++glyphs;
+        }
+        Test_Check(glyphs == LEVEL_GLYPHS, "the bar has its level");
+    }
+    UI_SceneClearAll();
+}
+
+/**
  * Runs the scene checks through a recording renderer table.
  * @return MOTECH_OK or a negative MoTechStatus
  */
@@ -2794,6 +2849,7 @@ int main(void)
                "a skin with no pixels is refused and nothing stands in for it");
 
     const MoTechRendererApi api = api_of();
+    check_level_in_bar(assets, &api, theme);
     static const MwuiNode rows[] = {
         {.kind = MWUI_LABEL, .text_key = "title"},
         {.kind = MWUI_SLIDER, .id = 3, .text_key = "title", .value_key = "val"},
@@ -2826,8 +2882,8 @@ int main(void)
     Test_Check(drawn(skin_px[MWUI_SKIN_SIDEBAR]) > 0 && drawn(skin_px[MWUI_SKIN_BUTTON]) > 0 &&
                    drawn(skin_px[MWUI_SKIN_BUTTON_FOCUS]) > 0,
                "the panel, the slider row and the focused button wear their skins");
-    /* each inked glyph draws one quad and no shadow but the level of the slider, drawn twice; the blank of GO BACK draws none */
-    Test_Check(rec.text_quads == (int)(strlen("OPTIONS") + strlen("OPTIONS") + 2 * strlen("ON") + strlen("GOBACK")),
+    /* each inked glyph draws one quad and no shadow but the level of the slider, drawn five times; the blank of GO BACK draws none */
+    Test_Check(rec.text_quads == (int)(strlen("OPTIONS") + strlen("OPTIONS") + 5 * strlen("ON") + strlen("GOBACK")),
                "every word of the tree is drawn through the atlas");
 
     reset(2);
@@ -2957,9 +3013,9 @@ int main(void)
     Test_Check(open_scene(UI_LAYER_MENU, &kinds_plain_scene), "the kinds with no cap set");
     reset(-1);
     Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the kinds draw");
-    /* The level of a bar is drawn twice, its shadow under it. */
+    /* The level of a bar is drawn five times, four of them its outline. */
     Test_Check(rec.text_quads == (int)(4 * strlen("GOBACK") + strlen("OPTIONS") + strlen("ZED") + strlen("OPTIONS") +
-                                       2 * strlen("ON")),
+                                       5 * strlen("ON")),
                "a literal key draws its own words and the image and the viewport draw none");
     Test_Check(drawn(image_px) == 1, "a contained image draws once");
 

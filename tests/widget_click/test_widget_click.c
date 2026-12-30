@@ -501,7 +501,8 @@ static void check_back(int owner, const Window *window)
 
 /**
  * Proves that the pad of every seat has a page in hand as the first one does: it moves, turns, confirms and goes back, and the game gets
- * the same action. The pause pages and the front end are among them, so nobody has to find the first pad.
+ * the same action. The pause pages and the front end are among them, so nobody has to find the first pad. Player Select has one player
+ * here. With more of them each has a pad and a corner of its own.
  * @param owner the screen owner
  */
 static void check_every_pad(int owner)
@@ -509,6 +510,7 @@ static void check_every_pad(int owner)
     static const MwuiInput inputs[] = {MWUI_IN_DOWN, MWUI_IN_UP, MWUI_IN_RIGHT, MWUI_IN_LEFT, MWUI_IN_ACCEPT, MWUI_IN_BACK};
     enum { INPUTS = sizeof inputs / sizeof inputs[0] };
     struct { int calls, kind, id, delta, focus; } first[INPUTS];
+    Test_Check(PlayerSelect_Begin(1, 0) == MOTECH_OK, "one player picks");
     for (int pad = 0; pad < IN_PLAYERS; ++pad) {
         check(UI_ScreenOpen(owner) == MOTECH_OK, "screen %d opens for pad %d", owner, pad + 1);
         for (int i = 0; i < INPUTS; ++i) {
@@ -527,6 +529,7 @@ static void check_every_pad(int owner)
         check(UI_ScreenClose(owner) == MOTECH_OK, "screen %d closes", owner);
         UI_ScreenReset();
     }
+    Test_Check(PlayerSelect_Begin(4, 0) == MOTECH_OK, "four players pick again");
 }
 
 /**

@@ -2171,6 +2171,7 @@ static void check_corners(const UI_Assets *assets) {
                    row_of(UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * 5 + 2, &row),
                "a level the character does not play on takes no press");
     /* The input of a player moves the bot it chooses for, and that of one with nobody left moves nothing. */
+    s_game.seat[5].step = SELECT_STEP_FIGHTER;
     s_drives[0] = 5;
     s_drives[1] = SELECT_NOBODY;
     open_page(UI_SELECT_OWNER_CHARACTER);

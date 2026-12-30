@@ -30,7 +30,9 @@ bool Join_PlaysTier(s32 id, s32 tier) {
 }
 
 /**
- * Gives a bot of the next match its character and its tier. It keeps its team.
+ * Gives a bot of the next match the character and the tier somebody chose. It keeps its team. The bot wears the first costume of the
+ * character and goes by its name, as the page that chose it shows. The other costumes of the table have names of their own, so the
+ * costume of a hard Adon would put a Huntress into the match.
  * @param row Join request, 0 to JOIN_REQUESTS - 1.
  * @param id Character number.
  * @param tier 0 to 2.
@@ -40,13 +42,12 @@ int Join_SeatBot(s32 row, s32 id, s32 tier) {
     if (row < 0 || row >= JOIN_REQUESTS || !Join_PlaysTier(id, tier)) {
         return MOTECH_ERR_INVALID;
     }
-    const char *name = id >= PACK_CHARACTER_FIRST
-                           ? Pack_CastByNumber((int)id)->title
-                           : g_rewardItemTiers[tier * JOIN_TABLE_MODELS + Join_FindJoinModelIndex(tier, id)].text[g_gameSettings.language];
+    const char *name = id >= PACK_CHARACTER_FIRST ? Pack_CastByNumber((int)id)->title
+                                                  : g_rewardItemTiers[Key_FindKeyIndex(id)].text[g_gameSettings.language];
     struct PlayerJoinRequestEntry *entry = &g_joinRequestEntries[row];
     entry->id = id;
     entry->variant = tier;
-    entry->variantC = tier;
+    entry->variantC = 0;
     Com_Text(entry->name, sizeof entry->name, "%s", name);
     return MOTECH_OK;
 }

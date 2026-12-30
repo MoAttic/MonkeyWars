@@ -140,13 +140,13 @@ static void check_random_refusals(void) {
 static void check_seated_model(s32 row) {
     const struct PlayerJoinRequestEntry *entry = &g_joinRequestEntries[row];
 
-    Test_Check(entry->variant >= 0 && entry->variant < TIERS && entry->variantC == entry->variant,
-               "one tier");
+    Test_Check(entry->variant >= 0 && entry->variant < TIERS && entry->variantC == 0,
+               "one tier, in the first costume");
     const s32 model = Join_FindJoinModelIndex(entry->variant, entry->id);
     Test_Check(entry->id != -1 && reward(entry->variant, model)->id == entry->id,
                "an existing model of the tier");
-    Test_Check(strcmp(entry->name, reward(entry->variant, model)->text[0]) == 0,
-               "the whole name fits");
+    Test_Check(strcmp(entry->name, reward(0, model)->text[0]) == 0,
+               "the name of that costume, whole");
 }
 
 /* A bot takes every filled entry of the table and nothing else. */

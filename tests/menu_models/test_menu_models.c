@@ -290,7 +290,7 @@ MwuiCells UI_SelectBagCells(int item) {
     const int row = item / 3;
     return (MwuiCells){(float)(34 * (item - 3 * row)), (float)(34 * row), 34, 34};
 }
-static int s_career_fighter = 1;
+static int s_career_fighter = 7;
 int Honors_Fighter(void) {
     return s_career_fighter;
 }
@@ -466,6 +466,13 @@ int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 playe
 
 int Fighter_Number(const Shared_PlayerSettingsRecord *record) {
     return record->look != 0 ? PACK_CHARACTER_FIRST + record->look - 1 : record->character;
+}
+
+/** A pack character plays on the body of character 7 here, the one the previews of this test load. */
+void Fighter_Seat(Shared_PlayerSettingsRecord *record, int number) {
+    const bool pack = number >= PACK_CHARACTER_FIRST;
+    record->character = (s8)(pack ? 7 : number);
+    record->look = (u16)(pack ? number - PACK_CHARACTER_FIRST + 1 : 0);
 }
 
 void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower) {
@@ -719,13 +726,20 @@ static void check_career(void) {
     s_upper = s_lower = (BayFighter){};
     s_top = HONORS_OWNER_CAREER;
     Test_Check(arenas_in(30) == 0 && s_resets == 1, "the page opens a scene for the camera and asks for no arena");
-    Test_Check(s_upper.model != nullptr && s_lower.model == nullptr && !UI_SelectStateGet()->tree_pair, "one fighter stands in it");
-    s_career_fighter = 2;
-    Test_Check(arenas_in(2) == 0 && s_upper.model != nullptr, "another player brings another fighter");
-    s_career_fighter = 1;
+    Test_Check(s_upper.model != nullptr && s_lower.model == nullptr && s_upper.pack == 0 && !UI_SelectStateGet()->tree_pair,
+               "one fighter stands in it");
+    s_career_fighter = PACK_CHARACTER_FIRST;
+    Test_Check(arenas_in(2) == 0 && s_upper.model != nullptr && s_upper.pack == PACK_CHARACTER_FIRST && s_resets == 1,
+               "another player brings another fighter into the same scene");
+    s_career_fighter = 7;
     s_top = -1;
     Menu_StepArenaView();
-    Test_Check(s_upper.model == nullptr && s_releases == 1, "and the scene closes with the page");
+    Test_Check(s_upper.model == nullptr, "and the fighter goes with the page");
+    const int closed = s_resets;
+    s_top = HONORS_OWNER_CAREER;
+    Test_Check(arenas_in(1) == 0 && s_resets == closed + 1, "whose scene closed, so the next visit opens one again");
+    s_top = -1;
+    Menu_StepArenaView();
 }
 
 /** The options over a paused match show the fighter of the player who paused, and nothing of the match is taken down for it. */

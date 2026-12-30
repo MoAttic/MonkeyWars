@@ -129,7 +129,31 @@ static void carry(TrialsSeat *seat, int weapon) {
 }
 
 /**
- * Starts a run on the first page. Each seat carries the melee and the first ranged weapon of its fighter.
+ * Draws the weapon a fighter starts a climb with in place of its own ranged one. No two seats draw the same. It joins the
+ * arsenal, so the save, the chooser and the rewards know it as they know a won one.
+ * @param run The run, with its seed.
+ * @param number The seat, not one with fixed weapons.
+ */
+static void draw_start(TrialsRun *run, int number) {
+    TrialsSeat *seat = &run->seat[number];
+    int pool[TRIALS_WEAPONS], count = 0;
+    MoTechRng rng;
+
+    for (int weapon = 1; weapon < TRIALS_WEAPONS; weapon++) {
+        if (((unsigned)run->arsenal >> (unsigned)weapon & 1U) == 0) {
+            pool[count++] = weapon;
+        }
+    }
+    motech_rng_seed(&rng, run->seed, motech_rng_key("monkeywars.trials.start.1") + (uint64_t)number);
+    const int weapon = pool[draw(&rng, count)];
+    seat->kit.ranged = TRIALS_NO_WEAPON;
+    run->arsenal = (uint16_t)(run->arsenal | 1U << (unsigned)weapon);
+    carry(seat, weapon);
+}
+
+/**
+ * Starts a run on the first page. Each seat carries the melee and the first ranged weapon of its fighter. On an endless map the
+ * seed draws another weapon in place of the ranged one for every fighter whose weapons are not fixed.
  * @param run Receives the run. A refusal leaves it with no phase.
  * @param provider The map.
  * @param seed The seed.
@@ -154,7 +178,9 @@ int TrialsRun_Start(TrialsRun *run, const TrialsProvider *provider, uint64_t see
         seat->kit = kits[i];
         memset(seat->weapon, TRIALS_NO_WEAPON, sizeof seat->weapon);
         seat->weapon[0] = kits[i].melee;
-        if (kits[i].ranged != TRIALS_NO_WEAPON) {
+        if (provider->endless && !kits[i].fixed) {
+            draw_start(run, i);
+        } else if (kits[i].ranged != TRIALS_NO_WEAPON) {
             carry(seat, kits[i].ranged);
         }
     }

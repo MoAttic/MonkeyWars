@@ -56,7 +56,7 @@ typedef enum TrialsMedal { TRIALS_NO_MEDAL, TRIALS_BRONZE, TRIALS_SILVER, TRIALS
 /** A fighter as the run starts. */
 typedef struct TrialsKit {
     char fighter[TRIALS_KEY_BYTES]; /* "base:<number>" or "<pack>:<character>", the key of the score board */
-    int8_t melee, ranged;           /* weapon ids. ranged is TRIALS_NO_WEAPON for a fighter without one */
+    int8_t melee, ranged;           /* weapon ids. ranged is TRIALS_NO_WEAPON for none and where a climb drew the first weapon */
     bool fixed;                     /* Tal Set, Raptor and Mantid Mites keep their own weapons */
     bool bot;                       /* a bot plays the seat. The first seat is always a human */
 } TrialsKit;
@@ -88,7 +88,7 @@ typedef struct TrialsRun {
     uint32_t match;           /* the matches started, which seeds the next one */
     int seats;                /* 1 or 2 */
     TrialsSeat seat[TRIALS_RUN_SEATS];
-    uint16_t arsenal;         /* one bit for each weapon won, which every seat may carry */
+    uint16_t arsenal;         /* one bit for each weapon won or drawn at the start, which every seat may carry */
     uint8_t bag[TRIALS_ITEMS];
     uint8_t brought[TRIALS_ITEMS]; /* how many of the bag the next match uses */
     TrialsSpoils spoils;
@@ -100,7 +100,8 @@ typedef struct TrialsResult {
 } TrialsResult;
 
 /**
- * Starts a run on the first page. Each seat carries the melee and the first ranged weapon of its fighter.
+ * Starts a run on the first page. Each seat carries the melee and the first ranged weapon of its fighter. On an endless map the
+ * seed draws another weapon in place of the ranged one for every fighter whose weapons are not fixed.
  * @param run Receives the run. A refusal leaves it with no phase.
  * @param provider The map.
  * @param seed The seed.

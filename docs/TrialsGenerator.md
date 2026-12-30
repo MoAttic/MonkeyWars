@@ -1,7 +1,7 @@
 # The generator of The Catacombs
 
 The Catacombs is a climb without end. `code/trials/trials_endless.c` makes its pages from a seed, and
-`code/trials/tests/endless_vectors.json` holds nine of them for the test. A change of any draw below raises
+`code/trials/tests/endless_vectors.json` holds nine of them for the test. A change of any draw of a page raises
 `TRIALS_GENERATOR`, and a saved climb of another version ends. `trials_test_endless write` prints a new document.
 
 A page is a unit of the generator and of the save alone. The map joins the pages to one strip that scrolls.
@@ -22,10 +22,18 @@ Every question has a random stream of its own, so the answer to one never moves 
 | `monkeywars.trials.boss.1` | how often the deck was used up | the order of the bosses at the gates |
 | `monkeywars.trials.warden.1` | page | the order of the story bosses between doors and gates |
 | `monkeywars.trials.mini.1` | page | the order of the mini-bosses |
+| `monkeywars.trials.start.1` | seat | the weapon a fighter starts the climb with |
 | `monkeywars.trials.offer.1` | room times 256, plus its rerolls | the weapon or the lifeline of a won room |
 | `monkeywars.trials.ammunition.1` | room times 256, plus its rerolls | the ammunition of a won room |
 | `monkeywars.trials.ally.1` | none, on the seed of the match | the fighter of an ally |
 | `monkeywars.trials.match.1` | matches started | the seed of a match |
+
+## The start
+
+A fighter starts a climb with its melee weapon and one of the 15 other weapons, `range(0, 15)`, in place of the ranged one of its
+own. The second fighter draws from the 14 that are left. Both weapons join the arsenal, so either fighter may carry them. A fighter
+with fixed weapons keeps those. A save holds the weapons themselves, so this draw does not raise `TRIALS_GENERATOR`. The maps of
+packs draw nothing.
 
 ## Rooms and links
 

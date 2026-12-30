@@ -33,13 +33,71 @@ static void play(TrialsRun *run, const TrialsResult *result) {
     Test_Check(TrialsRun_Finish(run, result) == MOTECH_OK, "the result is taken");
 }
 
-/** A start gives each seat its own two weapons and opens the doors alone. */
-static void starts(void) {
-    TrialsRun run = climb(2);
-    Test_Check(run.phase == TRIALS_PHASE_MAP && run.lives == 3 && run.page.number == 0, "the climb stands on its map");
+/**
+ * Finds the one weapon a seat carries beside its melee weapon.
+ * @param run The run.
+ * @param seat The seat.
+ * @return The weapon.
+ */
+static int first_weapon(const TrialsRun *run, int seat) {
+    int found = TRIALS_NO_WEAPON, count = 0;
+    for (int slot = 1; slot < TRIALS_WEAPON_SLOTS; slot++) {
+        if (run->seat[seat].weapon[slot] != TRIALS_NO_WEAPON) {
+            found = run->seat[seat].weapon[slot];
+            Test_Check(TrialsRun_Fits(slot, found), "the weapon stands in a column that takes it");
+            count++;
+        }
+    }
+    Test_Check(count == 1, "a fighter starts with one weapon beside the melee weapon");
+    return found;
+}
+
+/** The seed of a climb draws the weapon of each fighter. The run owns it, the chooser takes it and the same seed draws it again. */
+static void draws_the_start(void) {
+    enum { SEEDS = 48, MANY = 10 };
+    unsigned seen = 0;
+    for (uint64_t seed = 1; seed <= SEEDS; seed++) {
+        TrialsRun run, again;
+        Test_Check(TrialsRun_Start(&run, Trials_Endless(), seed, k_kits, 2) == MOTECH_OK &&
+                       TrialsRun_Start(&again, Trials_Endless(), seed, k_kits, 2) == MOTECH_OK,
+                   "a climb starts");
+        const int first = first_weapon(&run, 0), second = first_weapon(&run, 1);
+        Test_Check(first != second && run.arsenal == (1U << (unsigned)first | 1U << (unsigned)second), "the arsenal holds both");
+        for (int seat = 0; seat < 2; seat++) {
+            const TrialsSeat *own = &run.seat[seat];
+            Test_Check(memcmp(own->weapon, again.seat[seat].weapon, sizeof own->weapon) == 0, "a seed draws the same start");
+            Test_Check(own->weapon[0] == 0 && own->kit.ranged == TRIALS_NO_WEAPON, "the melee weapon stays, the own ranged one goes");
+            Test_Check(TrialsRun_Owns(&run, seat, first) && TrialsRun_Owns(&run, seat, second), "either fighter may carry it");
+            int8_t rack[TRIALS_WEAPON_SLOTS];
+            memcpy(rack, own->weapon, sizeof rack);
+            Test_Check(TrialsRun_Arm(&run, seat, rack) == MOTECH_OK, "the chooser takes the start as it stands, empty slots and all");
+        }
+        seen |= 1U << (unsigned)first;
+    }
+    Test_Check(__builtin_popcount(seen) >= MANY, "climbs start with many different weapons");
+}
+
+/** Fixed weapons and the maps of packs draw nothing. */
+static void keeps_the_own_start(void) {
+    TrialsKit fixed = k_kits[0];
+    fixed.fixed = true;
+    TrialsRun run;
+    Test_Check(TrialsRun_Start(&run, Trials_Endless(), 42, &fixed, 1) == MOTECH_OK && run.seat[0].weapon[1] == 3 && run.arsenal == 0 &&
+                   run.seat[0].kit.ranged == 3,
+               "fixed weapons stay in a climb");
+    TrialsProvider map = *Trials_Endless();
+    map.endless = false;
+    Test_Check(TrialsRun_Start(&run, &map, 42, k_kits, 2) == MOTECH_OK && run.arsenal == 0, "a map with an end starts");
     Test_Check(run.seat[0].weapon[0] == 0 && run.seat[0].weapon[1] == 3 && run.seat[0].weapon[2] == TRIALS_NO_WEAPON,
                "the Mag 60 goes to the first column");
     Test_Check(run.seat[1].weapon[3] == 1 && run.seat[1].weapon[1] == TRIALS_NO_WEAPON, "the Boomerang goes to the third");
+    Test_Check(TrialsRun_Owns(&run, 0, 3) && !TrialsRun_Owns(&run, 0, 1), "and each keeps the own weapon to itself");
+}
+
+/** A start opens the doors alone. */
+static void starts(void) {
+    TrialsRun run = climb(2);
+    Test_Check(run.phase == TRIALS_PHASE_MAP && run.lives == 3 && run.page.number == 0, "the climb stands on its map");
     Test_Check((TrialsRun_Choices(&run) & ~UINT64_C(0x7F)) == 0 && TrialsRun_Choices(&run) != 0, "the doors are open alone");
     Test_Check(TrialsRun_Focus(&run, run.page.room[run.page.rooms - 1].id) == MOTECH_ERR_INVALID, "the gate is shut");
     Test_Check(TrialsRun_Finish(&run, &k_won) == MOTECH_ERR_CONTRACT, "a map has no result");
@@ -52,6 +110,7 @@ static void starts(void) {
 static void wins(void) {
     TrialsRun run = climb(2);
     const TrialsRoom room = *TrialsPage_Room(&run.page, run.at);
+    const unsigned start = run.arsenal;
     play(&run, &k_won);
     bool leads = false;
     for (int i = 0; i < room.opens; i++) {
@@ -59,12 +118,11 @@ static void wins(void) {
     }
     Test_Check(leads, "the cursor goes to a room the win opened");
     Test_Check(run.score == 140 && run.wins == 1 && run.floor == 1 && run.lives == 3, "a match and forty seconds");
-    /* The golden document holds this draw for the first door of the seed: the held weapons are the Mag 60 and the Boomerang here. */
     const int weapon = (unsigned char)run.spoils.weapon;
-    Test_Check(run.spoils.reward == TRIALS_REWARD_WEAPON && weapon > 1 && weapon != 3 && run.arsenal == 1U << (unsigned)weapon,
+    const unsigned won = 1U << (unsigned)weapon;
+    Test_Check(run.spoils.reward == TRIALS_REWARD_WEAPON && weapon > 0 && (start & won) == 0 && run.arsenal == (start | won),
                "a weapon nobody had");
-    Test_Check(TrialsRun_Owns(&run, 0, weapon) && TrialsRun_Owns(&run, 1, weapon) && !TrialsRun_Owns(&run, 0, 1),
-               "both carry it, and each keeps the own weapon to itself");
+    Test_Check(TrialsRun_Owns(&run, 0, weapon) && TrialsRun_Owns(&run, 1, weapon), "both may carry it");
     int carried = 0;
     for (int slot = 0; slot < TRIALS_WEAPON_SLOTS; slot++) {
         carried += run.seat[0].weapon[slot] == weapon;
@@ -91,7 +149,7 @@ static void draws_the_same_weapon(void) {
 /** The chooser: a weapon that is owned, once, in a column that takes it. */
 static void arms(void) {
     TrialsRun run = climb(1);
-    run.arsenal = 1U << 4U | 1U << 7U | 1U << 10U;
+    run.arsenal = 1U << 3U | 1U << 4U | 1U << 7U | 1U << 10U;
     const int8_t good[TRIALS_WEAPON_SLOTS] = {0, 4, 3, 7, TRIALS_NO_WEAPON, 10};
     Test_Check(TrialsRun_Arm(&run, 0, good) == MOTECH_OK && memcmp(run.seat[0].weapon, good, sizeof good) == 0, "a full rack");
     static const int8_t bad[][TRIALS_WEAPON_SLOTS] = {
@@ -238,6 +296,8 @@ static void scores(void) {
  */
 int main(void) {
     starts();
+    draws_the_start();
+    keeps_the_own_start();
     wins();
     draws_the_same_weapon();
     fog_lifts();

@@ -1,6 +1,6 @@
 # Scenario runner
 
-The scenario runner plays the game on four scripted pads and measures its frame times. It lives in
+The scenario runner plays the game on up to eight scripted pads and measures its frame times. It lives in
 `code/client` and builds into `monkeywars_runner`, a test variant of the game that is never installed or
 packaged. Every program links `cl_runner.c`, which runs no scenario unless `--runner` asks for one.
 
@@ -42,7 +42,7 @@ Other commands:
 - `--runner-mode last-stand` plays the match of a scenario in another mode, by any name the `mode` command takes.
 - `--runner-speed 0` runs a scenario unpaced, as fast as the host runs it.
 - A run opens no real gamepad and no seat vibrates, whatever `in_vibration` or a seat's own row says.
-- `--runner-vibration-pad <pad>` turns vibration on for one virtual pad of a vibration test: its seat `1` to `4`, or
+- `--runner-vibration-pad <pad>` turns vibration on for one virtual pad of a vibration test: its seat `1` to `8`, or
   its make `xbox`, `ps5` or `switch` (the first seated one). Real gamepads stay closed. Any other word is refused. The
   virtual pads need a build with `-DRAGE_DEBUG_SWITCHES=ON`, and each rumble they take is named on the log.
 - `weapon-fire-0-3` to `weapon-fire-20-21` give four players one weapon id each and fire both modes supplied, empty, one

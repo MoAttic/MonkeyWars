@@ -172,7 +172,7 @@ static const RunnerStep full_split_steps[] = {
     START_QUICKMATCH("Quickmatch match"),
     SEATED,
     COMBAT(EIGHT, 60, "warm up"),
-    MEASURE(1, 600),
+    {RUNNER_STEP_MEASURE, EIGHT, 0, 1, 600, "frame times"},
     END,
 };
 

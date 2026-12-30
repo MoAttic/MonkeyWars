@@ -53,13 +53,17 @@ static int take_number(const char **at, char stop, long lo, long hi, long *out)
     return 1;
 }
 
-/* The pad mask after the '@' of a press: hexadecimal 1 to F. */
+/* A step of every pad, and the largest mask of a press. */
+enum { EVERY_PAD = (1 << RUNNER_PADS) - 1 };
+static_assert(EVERY_PAD <= UINT8_MAX, "a step names its pads in one byte");
+
+/* The pad mask after the '@' of a press: hexadecimal 1 to EVERY_PAD. */
 static int parse_mask(const char *text, unsigned *mask)
 {
     if (!isxdigit((unsigned char)*text)) return 0;
     char *end = NULL;
     const unsigned long value = strtoul(text, &end, 16);
-    if (*end || !value || value > 0xFUL) return 0;
+    if (*end || !value || value > EVERY_PAD) return 0;
     *mask = (unsigned)value;
     return 1;
 }
@@ -95,8 +99,8 @@ static const struct {
     {"boss", RUNNER_STEP_BOSS, RUNNER_BOSS_KIND_FIRST, RUNNER_BOSS_KIND_FIRST + RUNNER_BOSS_KINDS - 1, false, 6000, 1},
     {"bots", RUNNER_STEP_BOTS, 0, RUNNER_SLOTS, false, 0, 1},
     {"idle", RUNNER_STEP_IDLE, 1, INT32_MAX, true, 0, 1},
-    {"combat", RUNNER_STEP_COMBAT, 1, INT32_MAX, true, 0, 0xF},
-    {"measure", RUNNER_STEP_MEASURE, 1, INT32_MAX, true, 1, 0xF},
+    {"combat", RUNNER_STEP_COMBAT, 1, INT32_MAX, true, 0, EVERY_PAD},
+    {"measure", RUNNER_STEP_MEASURE, 1, INT32_MAX, true, 1, EVERY_PAD},
     {"flick", RUNNER_STEP_MEASURE, 1, INT32_MAX, true, RUNNER_MEASURE_FLICK, 1},
     {"show", RUNNER_STEP_MEASURE, 1, INT32_MAX, true, RUNNER_MEASURE_SHOW, 1},
 };

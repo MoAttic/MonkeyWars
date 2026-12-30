@@ -61,7 +61,7 @@ static void hostile_words(void) {
         "press=A+",
         "press=+A",
         "press=A@0",
-        "press=A@10",
+        "press=A@100",
         "press=A@-1",
         "stick=128,0:1",
         "stick=0,-129:1",

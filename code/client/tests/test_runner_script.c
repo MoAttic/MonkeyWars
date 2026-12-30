@@ -16,7 +16,7 @@ static void malformed_words(void) {
         "press=",
         "press=X",
         "press=A@0",
-        "press=A@10",
+        "press=A@100",
         "press=A@ 1",
         "press=A@-1",
         "press=A@",
@@ -66,7 +66,7 @@ static void stick_extremes(void) {
     RunnerScenario scenario = {.steps = steps};
     RunnerView view = {.owner = RUNNER_OWNER_MAIN_MENU, .level = -1};
     RunnerPad pads[RUNNER_PADS];
-    Test_Check(runner_steps_parse("stick=-128,127:1 press=A+DD@F", steps, 4, NULL) == 2, "parsed");
+    Test_Check(runner_steps_parse("stick=-128,127:1 press=A+DD@FF", steps, 4, NULL) == 2, "parsed");
     runner_script_begin(&script, &scenario);
     runner_script_poll(&script, &view, pads);
     Test_Check(pads[0].x == -128 && pads[0].y == 127 && pads[1].x == 0, "pad 1 alone holds the stick");

@@ -226,7 +226,7 @@ static void script_text(void) {
                                           "press=A+",
                                           "press=a",
                                           "press=A@0",
-                                          "press=A@10",
+                                          "press=A@100",
                                           "press=A@-1",
                                           "press=A@",
                                           "stick=",

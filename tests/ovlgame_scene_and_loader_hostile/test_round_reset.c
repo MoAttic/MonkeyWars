@@ -106,7 +106,7 @@ int main(void) {
                 progress_reads = 0;
                 Player_ResetPlayerForRound(player, INT_MAX);
                 const int seat = indexes[i] >= 0 && indexes[i] < COM_SEAT_MAX;
-                const int profiled = local && modes[m] == 1 && indexes[i] >= 0 && indexes[i] < 4;
+                const int profiled = local && modes[m] == 1 && indexes[i] >= 0 && indexes[i] < IN_PLAYERS;
                 Test_Check(progress_reads == profiled, "progress is read for a local profile only");
                 Test_Check(player->laps == (profiled ? 128 : -5),
                            "a missing stage preset changes no lives");

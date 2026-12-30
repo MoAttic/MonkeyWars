@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Player_InitializePlayerPool: one to four humans and full bot rosters, the single player match,
+/* Player_InitializePlayerPool: one to eight humans and full bot rosters, the single player match,
  * and that a second round starts like the first. */
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/PLAYER_ACTION_STATE.H"
@@ -20,7 +20,7 @@
 void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 forceActive);
 
 enum { CALL_INPUT = 1, CALL_RESET, CALL_STATE, CALL_MOVEMENT, CALL_ITEMS, CALL_RELEASE };
-enum { SEATS = COM_SEAT_MAX, HUMANS = 4, DROP_ROWS = 16 };
+enum { SEATS = COM_SEAT_MAX, HUMANS = IN_PLAYERS, DROP_ROWS = 16 };
 
 GameSession g_gameSession;
 struct Shared_Game g_gameSettings;
@@ -297,7 +297,7 @@ static void RunSinglePlayer(int poison) {
         const SharedPlayer *player = g_pool.m_Players;
         Test_Check(g_pool.m_ActiveList.count == 1 && player->record == &g_gameSettings.defaults,
                    "the single player uses the default record");
-        Test_Check(player->playerIndex == controller && player->projectileBase == controller * 2,
+        Test_Check(player->playerIndex == controller && player->projectileBase == controller * 2 % DROP_ROWS,
                    "the controller picks the seat");
         Test_Check(Trace_Last(CALL_INPUT)->first == (controller < IN_PLAYERS ? controller : -1),
                    "a controller past the last player gets the bot profile");

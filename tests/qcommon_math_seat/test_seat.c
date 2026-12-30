@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Edge cases of the four seats of the gamepad layer and of the split screen layout of one to four
+/* Edge cases of the seats of the gamepad layer and of the split screen layout of one to eight
  * players: seat numbers outside the table, seat independence, trigger sampling at two rates, short
  * last rows, odd windows and degenerate sizes. */
 #include "in_seat.h"
@@ -206,6 +206,22 @@ static const Window windows[] = {
     {20000.0f, 10984.0f, 2, 2, 2, 3, 2},
 };
 
+/** The columns whose cells come nearest to 4:3 when more than four play. More columns win a tie where asked for. */
+static int nearest_columns(Window window, int players, bool more) {
+    int best = 1;
+    double best_off = INFINITY;
+    for (int columns = 1; columns <= players; ++columns) {
+        const int rows = (players + columns - 1) / columns;
+        const double cell = (double)window.width / columns / ((double)window.height / rows);
+        const double off = fabs(log(cell * 3.0 / 4.0));
+        if (off < best_off - 1e-6 || (more && off < best_off + 1e-6)) {
+            best = columns;
+            best_off = off;
+        }
+    }
+    return best;
+}
+
 static void test_layouts(void) {
     for (size_t w = 0; w < sizeof windows / sizeof windows[0]; ++w) {
         const Window window = windows[w];
@@ -219,7 +235,7 @@ static void test_layouts(void) {
                                    Com_SplitApplyPlacement(placement, &spec) == COM_SPLIT_OK &&
                                    Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK &&
                                    Com_SurfaceDivide(&spec, NULL, rects) == COM_SURFACE_OK,
-                               "every window divides for one to four players");
+                               "every window divides for one to eight players");
                     int columns = 1;
                     int rows = 1;
                     if (players == 2) {
@@ -231,6 +247,9 @@ static void test_layouts(void) {
                     } else if (players == 4) {
                         columns = window.four_columns;
                         rows = window.four_rows;
+                    } else if (players > 4) {
+                        columns = nearest_columns(window, players, layout == COM_SPLIT_LAYOUT_COLUMNS);
+                        rows = (players + columns - 1) / columns;
                     }
                     Test_Check(grid.columns == (uint32_t)columns && grid.rows == (uint32_t)rows,
                                "the grid follows the window shape");

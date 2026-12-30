@@ -41,7 +41,9 @@ uint32_t S_OutputLayouts(int channels)
 
 int S_OutputFrames(uint32_t latency)
 {
-    static const int frames[MOTECH_AUDIO_LATENCY_COUNT] = {256, 1024, 2048};
+    /* A sound server derives its cycle from the buffer: 4096 frames give one of 1024, which outlasts a late audio thread.
+     * 2048 give one of 256 to 512 and leave as many holes as 1024. */
+    static const int frames[MOTECH_AUDIO_LATENCY_COUNT] = {1024, 4096, 6144};
     return latency < MOTECH_AUDIO_LATENCY_COUNT ? frames[latency] : 0;
 }
 

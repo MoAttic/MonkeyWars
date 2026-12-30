@@ -124,7 +124,7 @@ static void check_open_close(void) {
             edge_reset();
         CHECK(S_Open(edge_host()) == MOTECH_OK);
         CHECK(fake_out.live == 1 && fake_out.rate == 22050 && strcmp(fake_out.device, "auto") == 0);
-        CHECK(fake_out.channels == 0 && !fake_out.spatial && fake_out.frames == 1024);
+        CHECK(fake_out.channels == 0 && !fake_out.spatial && fake_out.frames == 4096);
         CHECK(S_Open(edge_host()) == MOTECH_ERR_EXISTS);
         CHECK(fake_out.live == 1);
         S_Close();
@@ -210,7 +210,7 @@ static void check_output(void) {
     const MoTechAudioOutputApi *api = S_OutputApi(output);
     const MoTechAudioOutputConfig first = {"auto", MOTECH_SPEAKERS_AUTO, false,
                                            MOTECH_AUDIO_LATENCY_BALANCED};
-    CHECK(in_force(output, &first, 0, 1024));
+    CHECK(in_force(output, &first, 0, 4096));
 
     char name[140];
     memset(name, 'n', sizeof name);
@@ -232,7 +232,7 @@ static void check_output(void) {
     /* each member alone reopens, and the longest name fits */
     name[S_OUT_DEVICE_NAME - 1] = '\0';
     static const int channels[] = {6, 6, 6, 6, 8, 2};
-    static const int frames[] = {1024, 1024, 1024, 256, 2048, 256};
+    static const int frames[] = {4096, 4096, 4096, 1024, 6144, 1024};
     const MoTechAudioOutputConfig wanted[] = {
         {"auto", MOTECH_SPEAKERS_SURROUND51, false, MOTECH_AUDIO_LATENCY_BALANCED},
         {"auto", MOTECH_SPEAKERS_SURROUND51, true, MOTECH_AUDIO_LATENCY_BALANCED},
@@ -256,7 +256,7 @@ static void check_output(void) {
     const MoTechAudioOutputConfig other = {"speakers", MOTECH_SPEAKERS_SURROUND71, false,
                                            MOTECH_AUDIO_LATENCY_SAFE};
     CHECK(api->apply(api->self, &other) == MOTECH_ERR_IO);
-    CHECK(in_force(output, phones, 2, 256) && fake_out.live == 1);
+    CHECK(in_force(output, phones, 2, 1024) && fake_out.live == 1);
     CHECK(fake_out.gain == 0.0f);
 
     /* when the previous output does not come back either there is no stream, until one opens */
@@ -265,7 +265,7 @@ static void check_output(void) {
     CHECK(fake_out.live == 0);
     CHECK(api->set_muted(api->self, false) == MOTECH_ERR_INVALID);
     CHECK(api->apply(api->self, phones) == MOTECH_OK);
-    CHECK(in_force(output, phones, 2, 256) && fake_out.live == 1 && fake_out.gain == 0.0f);
+    CHECK(in_force(output, phones, 2, 1024) && fake_out.live == 1 && fake_out.gain == 0.0f);
     CHECK(api->set_muted(api->self, false) == MOTECH_OK && fake_out.gain == 1.0f);
 
     /* the layouts follow the channels of the device in force */

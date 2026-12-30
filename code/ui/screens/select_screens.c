@@ -1320,7 +1320,8 @@ static void add_portrait(PageNodes *page, const UI_SelectState *state, SelectWin
     if (cell < 0 && shut < 0) {
         return;
     }
-    const int owner = cell >= 0 ? cell : CELL_PACK + shut, alpha = cell >= 0 ? 0 : SHUT_ALPHA;
+    const int owner = cell >= 0 ? cell : CELL_PACK + shut;
+    const int alpha = cell >= 0 ? 0 : SHUT_ALPHA;
     const MwuiCells cells = portrait_cells(at.column, at.row);
     if (owner >= CELL_PACK) {
         MwuiNode tile = ring_picture(UI_SHADE_PORTRAIT, cells);

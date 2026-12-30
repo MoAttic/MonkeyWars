@@ -228,7 +228,8 @@ static int compose_portrait(uint8_t **rgba) {
     }
     for (int i = 0; i < WIDE * HIGH; i++) {
         const int x = i % WIDE, y = i / WIDE;
-        const int side = x < WIDE - 1 - x ? x : WIDE - 1 - x, end = y < HIGH - 1 - y ? y : HIGH - 1 - y;
+        const int side = x < WIDE - 1 - x ? x : WIDE - 1 - x; /* the texels to the nearest side, and to the nearest end */
+        const int end = y < HIGH - 1 - y ? y : HIGH - 1 - y;
         const float grain = TILE_BLOTS * blot_at(x, y) + (1.0f - TILE_BLOTS) * noise_at(x + WIDE, y + HIGH);
         const float edge = side == 0 || end == 0 ? TILE_EDGE : 0.0f;
         const float light = TILE_LIGHT + TILE_GRAIN * (grain - 0.5f) - edge;

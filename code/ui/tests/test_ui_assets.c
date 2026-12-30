@@ -12,6 +12,7 @@
 #include "../menu_rock.h"
 #include "../portrait_key.h"
 #include "../ui_assets.h"
+#include "assets/pack_texture.h"
 #include "ui_test_pack.h"
 #include "../../../tests/source_tree.h"
 

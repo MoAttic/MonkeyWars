@@ -41,6 +41,8 @@
 /** The pack path of the rock inset. */
 #define UI_ART_ROCK_INSET_PATH "textures/ui/rock_inset.png"
 
+struct Pack_Image; /* assets/pack_texture.h */
+
 /** The wallpaper images a backdrop draws. */
 typedef enum { UI_ART_ROCK = 0, UI_ART_ROCK_INSET, UI_ART_COUNT } UI_AssetsArt;
 
@@ -131,7 +133,7 @@ void UI_AssetsEdgeFill(uint8_t *rgba, uint32_t width, uint32_t height);
  * because one of its channels is dark. A picture taller than UI_ASSETS_INK_LINES is halved until it is not.
  * @param picture The picture, changed in place.
  */
-void UI_AssetsInk(Pack_Image *picture);
+void UI_AssetsInk(struct Pack_Image *picture);
 
 /**
  * Loads every image a tree names.

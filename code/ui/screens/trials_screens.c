@@ -121,7 +121,8 @@ static MwuiNode bar_part(MwuiCells cells, MwuiHold hold, uint32_t rgb) {
  */
 static int add_bar_frame(MwuiNode *out, int count, MwuiCells at, const struct BarFrame *frame, MwuiHold hold) {
     const bool wide = hold == MWUI_HOLD_SPAN;
-    const MwuiHold left = wide ? MWUI_HOLD_LEFT : hold, right = wide ? MWUI_HOLD_RIGHT : hold;
+    const MwuiHold left = wide ? MWUI_HOLD_LEFT : hold;
+    const MwuiHold right = wide ? MWUI_HOLD_RIGHT : hold;
     const float width = frame->width;
     out[count++] = bar_part((MwuiCells){at.x, at.y + at.h - width, at.w, width}, hold, frame->shade);
     out[count++] = bar_part((MwuiCells){at.x + at.w - width, at.y, width, at.h}, right, frame->shade);
@@ -165,8 +166,11 @@ static MwuiNode build_run_bar(int room, bool named) {
     for (int i = 0; i < RUN_BUTTONS; i++) {
         const int id = k_run_buttons[i].id;
         const MwuiCells at = {k_run_bar.x + RUN_INSET + RUN_BUTTON_STEP * (float)i, k_run_bar.y + RUN_INSET, RUN_BUTTON_W, RUN_BUTTON_H};
-        steps[i] = (MwuiStep){.right = i + 1 < RUN_BUTTONS ? k_run_buttons[i + 1].id : 0, .left = i > 0 ? k_run_buttons[i - 1].id : 0,
-                              .up = room};
+        steps[i] = (MwuiStep){.up = room};
+        if (i > 0) {
+            steps[i].left = k_run_buttons[i - 1].id;
+            steps[i - 1].right = id;
+        }
         nodes[count++] = bar_part(at, MWUI_HOLD_RIGHT, RUN_FACE);
         count = add_bar_frame(nodes, count, at, &k_run_edge, MWUI_HOLD_RIGHT);
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = id, .text_key = k_run_buttons[i].words, .bare = 1, .thin = 1,

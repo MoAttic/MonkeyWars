@@ -270,8 +270,10 @@ static void close_stores(void) {
  */
 static bool open_store(Store *store, const char *path) {
     Com_Text(store->path, sizeof store->path, "%s", path);
-    if (motech_achievements_open(s_fs, path[0] != '\0' ? path : nullptr, &store->all) != MOTECH_OK) {
-        return false; /* the contract names it. The file stays as it is */
+    const int opened = motech_achievements_open(s_fs, path[0] != '\0' ? path : nullptr, &store->all);
+    if (opened != MOTECH_OK) {
+        (void)fprintf(stderr, "awards: the profile %s is not used and stays as it is: %s\n", path, motech_status_name(opened));
+        return false;
     }
     for (int i = 0; i < s_game_count; i++) {
         const int status = motech_achievement_load(store->all, s_games[i].id, s_games[i].file, s_games[i].size);

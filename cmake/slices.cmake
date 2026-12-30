@@ -77,7 +77,7 @@ endfunction()
 
 # The units every build names. Each slice owns the directories its patterns point at:
 #   rw_sys       code/sys, code/qcommon without the pack files, code/debug
-#   rw_assets    code/assets, the pack files of code/qcommon and code/motech, the contracts that wait to join the engine
+#   rw_assets    code/assets and the pack files of code/qcommon
 #   rw_renderer  code/renderer and the video units of code/sys
 #   rw_ui        code/ui
 #   rw_input     code/input, code/client (the scenario runner included) and code/sys/sys_input.c
@@ -97,7 +97,7 @@ function(rage_define_slices sdl_target)
         LINK ${sdl_target} shimmy motech_netudp Threads::Threads)
     rage_identity(rw_sys)
     rage_slice_library(rw_assets
-        GLOB code/assets/*.c code/motech/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
+        GLOB code/assets/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
             code/qcommon/com_json*.c
         EXCLUDE "code/assets/pack_pk3\\.c$"
         LINK rage_sha256 rage_pk3 ${sdl_target})

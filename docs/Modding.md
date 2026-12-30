@@ -86,7 +86,8 @@ The game counts these for a mod while it is active, and for a pack when a match 
 | `match.played`, `match.wins`, `match.kills` | the finished matches, the wins and the kills in them |
 | `trials.floor` | the highest floor of a run through a Trials map of the pack |
 
-A file with one wrong entry is left out as a whole, with the reason on stderr. The progress is kept in
+No text holds a quote, a backslash or a control character. A file with one wrong entry is left out as a whole, with the reason on
+stderr. The progress is kept in
 `achievements/player-<NAME>.json` in the user folder, one file for each player, and stays there when the mod is gone. Nothing of it
 goes to a Controller Pak. New awards show on the results screen, and all of them under **Honors**, **Player Awards**.
 

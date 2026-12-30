@@ -67,7 +67,6 @@ static const Rule rules[] = {
     {{"code/modes/*", "code/level/*", "code/fighter/*", "code/trials/*"}, ""},
     {{"code/net/*", "code/server/*"}, ""},
     /* The profile of the achievements draws nothing, and no scene records the pages of HONORS yet. */
-    {{"code/motech/*"}, ""},
     {{"code/client/cl_runner*", "code/client/cl_update*", "code/client/cl_capture.*"}, ""},
     {{"code/client/*"}, "quickmatch split_1p_1cam"},
     {{"code/input/*"}, "opt_bind select_2p"},

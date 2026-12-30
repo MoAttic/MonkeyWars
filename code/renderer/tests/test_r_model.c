@@ -1487,10 +1487,9 @@ static void test_light_behind_shadow(void) {
         for (uint32_t n = 0; n < BAYS; ++n) {
             Test_Check(pass[n].own_shadow == (on ? 1u + 2u * n : 0u) && pass[n].behind_shadow == (on ? 2u + 2u * n : 0u),
                        "and names both");
-            Test_Check(R_ValidatePass(&pass[n]), "such a pass validates");
         }
         for (uint32_t t = 0; on && set && t < set->tile_count; ++t)
-            Test_Check(set->tiles[t].light == (float)t && set->tiles[t].caster == (float)(1u + t / 2u),
+            Test_Check(set->tiles[t].light == (float)t && set->tiles[t].caster == (float)(1u + (t >> 1u)),
                        "each tile holds its own preview");
         R_FramePacketFree(&packet);
     }

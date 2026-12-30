@@ -473,7 +473,11 @@ static bool own_shadow_ok(const R_Pass *pass, const R_LightSet *set) {
         return true;
     if (pass->rig || !pass->lighting.enabled)
         return false;
-    if (pass->behind_shadow && (!(pass->lighting.rim > 0.0f) || !preview_row_ok(pass->behind_shadow, set)))
+    const bool held = pass->behind_shadow != 0;
+    const bool rimmed = pass->lighting.rim > 0.0f;
+    if (held && !rimmed)
+        return false;
+    if (held && !preview_row_ok(pass->behind_shadow, set))
         return false;
     return !pass->own_shadow || preview_row_ok(pass->own_shadow, set);
 }

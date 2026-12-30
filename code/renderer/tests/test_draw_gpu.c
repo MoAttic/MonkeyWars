@@ -351,6 +351,9 @@ static void check_strap(R_Build *build, const char *prefix) {
         parts[i].material = material;
         parts[i].normals = i ? (const float (*)[3])chest_normals : (const float (*)[3])strap_normals;
         parts[i].lit = true;
+        /* The eye stands at +z, so what is nearer to it takes the lesser depth and the strap lies in front of the chest. */
+        parts[i].projection[10] = -0.5f;
+        parts[i].projection[14] = 0.5f;
     }
     const R_Draw *both[2] = {&parts[0], &parts[1]};
     /* The light behind, as the model renderer states it: a row that only names the tile. */

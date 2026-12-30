@@ -45,10 +45,6 @@ int G_BadgesPlayer(int player, BadgesPlayer *out) {
     memcpy(out->medal, s_medals, sizeof out->medal);
     return MOTECH_OK;
 }
-int G_BadgesStat(int player, int stat, int *value) {
-    *value = stat == BADGES_STAT_KILLS ? 681 : stat == BADGES_STAT_DEATHS ? 488 : 100 * player + stat;
-    return MOTECH_OK;
-}
 const char *G_BadgesMedalName(int medal) {
     return medal == 0 ? "ACHIEVEMENT ON PROVING GROUNDS" : "ANOTHER MEDAL";
 }
@@ -383,7 +379,7 @@ static void career_page(void) {
     static const char *const unlocks[] = {"=UNLOCKS", "=MEDALS", "=ICONS", "=COSTUMES", UI_ART_SOCKET, "=RANK"};
     HonorsModel model;
     set_player((Earned){.medals = 5, .awards = 3, .held = 3});
-    s_career = (HonorsCareer){.matches = 1042, .wins = 834, .killed = 1204, .gibbed = 213, .snipes = 58, .monkeys = 37, .suicides = 22,
+    s_career = (HonorsCareer){.matches = 1042, .wins = 834, .kills = 681, .deaths = 488, .killed = 1204, .gibbed = 213, .snipes = 58, .monkeys = 37, .suicides = 22,
                               .streak = 17, .shots = 1000, .hits = 419, .fighter_matches = 142, .fighter_name = "TUROK"};
     start(1);
     for (size_t i = 0; i < sizeof words / sizeof words[0]; i++) {
@@ -433,7 +429,7 @@ static void career_columns(void) {
 /** A new player sees zeros and no division by none. */
 static void new_career(void) {
     s_career = (HonorsCareer){.fighter_name = "TUROK"};
-    const HonorsCareerView view = {.name = "NEW", .rank = "NOVICE", .kills = -2, .career = s_career};
+    const HonorsCareerView view = {.name = "NEW", .rank = "NOVICE", .career = s_career};
     const MwuiNode rows = HonorsCareer_Rows(&view, 0, 280);
     Test_Check(count_key(&rows, "=0.00") == 1 && count_key(&rows, "=0%") == 2 && count_key(&rows, "=0") == HONORS_CAREER_ROWS - 3,
                "every number is 0");
@@ -452,6 +448,22 @@ static void zero_wins(void) {
     rows = HonorsCareer_Rows(&won, 0, 280);
     Test_Check(count_key(&rows, "=100%") == 1 && count_key(&rows, "=1") == 2, "a win rate of 100 stands beside its win");
     Test_Check(HonorsCareer_Percent(0, 1) == 0, "no win of a match is no share");
+}
+
+/** K/D RATIO is that of the KILLS and DEATHS shown beside it, and a player who never died has the kills themselves. */
+static void kill_ratio(void) {
+    static const struct {
+        uint32_t kills, deaths;
+        const char *shown[3];
+    } cases[] = {{7, 2, {"=7", "=2", "=3.50"}}, {2, 3, {"=2", "=3", "=0.67"}}, {9, 0, {"=9", "=0", "=9.00"}}};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        const HonorsCareerView view = {
+            .name = "PLAYER1", .rank = "NOVICE", .career = {.kills = cases[i].kills, .deaths = cases[i].deaths, .fighter_name = "TUROK"}};
+        const MwuiNode rows = HonorsCareer_Rows(&view, 0, 280);
+        for (size_t at = 0; at < sizeof cases[i].shown / sizeof cases[i].shown[0]; at++) {
+            Test_Check(count_key(&rows, cases[i].shown[at]) >= 1, cases[i].shown[at]);
+        }
+    }
 }
 
 /** A bay moves the picture of the camera: the point where the model stands lands in the middle of the bay at every window shape. */
@@ -483,6 +495,7 @@ int main(void) {
     career_page();
     new_career();
     zero_wins();
+    kill_ratio();
     bay_pictures();
     HonorsWish wish;
     Test_Check(Honors_Action(HONORS_OWNER_HUB, &(MwuiAction){0}, &wish) == MOTECH_ERR_NOT_FOUND &&

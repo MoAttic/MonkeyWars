@@ -161,24 +161,13 @@ static int read_player(void) {
     return status;
 }
 
-/**
- * Reads the career of the player on show.
- * @return MOTECH_OK or the refusal of the game.
- */
-static int read_career(void) {
+/** Reads the career of the player on show. */
+static void read_career(void) {
     HonorsCareerView *view = &s_page.career;
-    const struct {
-        int stat, *value;
-    } counts[] = {{BADGES_STAT_KILLS, &view->kills}, {BADGES_STAT_DEATHS, &view->deaths}};
-    int status = MOTECH_OK;
     *view = (HonorsCareerView){.name = s_page.shown.name, .rank = s_page.shown.rank};
-    for (size_t i = 0; status == MOTECH_OK && i < sizeof counts / sizeof counts[0]; i++) {
-        status = G_BadgesStat(s_page.player, counts[i].stat, counts[i].value);
-    }
     if (s_source.career != nullptr) {
         s_source.career(s_page.player, &view->career);
     }
-    return status;
 }
 
 /* ---- the steel of both pages ---------------------------------------------------------------------------------------- */
@@ -597,9 +586,10 @@ static float bay_open(void) {
 static const MwuiNode *build_career(void *state, int *focus_id) {
     static MwuiNode title, pages[STEEL_PAGES + 5], root;
     (void)state;
-    if (read_player() != MOTECH_OK || read_career() != MOTECH_OK) {
+    if (read_player() != MOTECH_OK) {
         return nullptr;
     }
+    read_career();
     const Glass glass = glass_now();
     const float width = glass.right - glass.left;
     int count = 0;
@@ -777,7 +767,7 @@ void Honors_Enter(int owner) {
     }
     if (owner == HONORS_OWNER_CAREER) {
         bay_motion_aim(&s_page.bay, HONORS_OWNER_CAREER, BAY_WIDTH_WIDE, BAY_DOOR_SLIDE);
-        (void)read_career(); /* the build reads it again and refuses then */
+        read_career(); /* the build reads it again */
         return;
     }
     AwardSlots_Fill(&s_page.grid, s_page.shown.medal, s_page.awards);

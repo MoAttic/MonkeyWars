@@ -82,13 +82,6 @@ int G_BadgesPlayer(int player, BadgesPlayer *out) {
     return g_badges_status;
 }
 
-int G_BadgesStat(int player, int stat, int *value) {
-    (void)player;
-    (void)stat;
-    *value = 0;
-    return MOTECH_OK;
-}
-
 const char *G_BadgesMedalName(int medal) {
     (void)medal;
     return "";

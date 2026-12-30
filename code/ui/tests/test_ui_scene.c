@@ -1841,11 +1841,6 @@ int G_BadgesChoices(int *player)
     *player = 1;
     return MOTECH_OK;
 }
-int G_BadgesStat(int player, int stat, int *value)
-{
-    *value = player * 10 + stat;
-    return MOTECH_OK;
-}
 
 static int g_results_seats = 2; /* the players of the finished match */
 static int g_results_card = 1;  /* whether one of them came from a Controller Pak */

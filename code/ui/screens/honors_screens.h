@@ -67,6 +67,7 @@ typedef struct HonorsAward {
 /** The career counters of a player, all of them from the local profile. */
 typedef struct HonorsCareer {
     uint32_t matches, wins;
+    uint32_t kills, deaths;   /* the frags of each match, at least 0, and the falls to other players */
     uint32_t killed, gibbed; /* enemies in every game, Trial and mod */
     uint32_t snipes, monkeys, chickens, suicides;
     uint32_t streak; /* the longest one */

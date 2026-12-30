@@ -24,7 +24,8 @@ static const char k_port[] = "monkeywars";
 enum { CARTRIDGE_LAST = 18, FIGHTER_TUROK = 0 };
 
 /** The counters. */
-static const char k_matches[] = "career.matches", k_wins[] = "career.wins", k_killed[] = "career.enemies_killed",
+static const char k_matches[] = "career.matches", k_wins[] = "career.wins", k_kills[] = "career.kills",
+                  k_deaths[] = "career.deaths", k_killed[] = "career.enemies_killed",
                   k_gibbed[] = "career.enemies_gibbed", k_snipes[] = "career.snipe_kills", k_monkeys[] = "career.monkeys_killed",
                   k_suicides[] = "career.suicides", k_shots[] = "career.shots_fired", k_hits[] = "career.shots_hit",
                   k_streak[] = "career.longest_killstreak";
@@ -71,6 +72,8 @@ int Career_AddMatch(MoTechAchievements *all, int player, bool won) {
         uint32_t by;
     } counts[] = {{k_matches, 1u},
                   {k_wins, won ? 1u : 0u},
+                  {k_kills, whole(record->score)},
+                  {k_deaths, whole(record->unknown02)},
                   {k_killed, tally->killed},
                   {k_gibbed, tally->gibbed},
                   {k_monkeys, tally->monkeys},
@@ -128,6 +131,8 @@ static void name_fighter(int number, char out[HONORS_NAME_BYTES]) {
 void Career_Read(const MoTechAchievements *all, HonorsCareer *out) {
     *out = (HonorsCareer){.matches = motech_achievement_counter(all, k_port, k_matches),
                           .wins = motech_achievement_counter(all, k_port, k_wins),
+                          .kills = motech_achievement_counter(all, k_port, k_kills),
+                          .deaths = motech_achievement_counter(all, k_port, k_deaths),
                           .killed = motech_achievement_counter(all, k_port, k_killed),
                           .gibbed = motech_achievement_counter(all, k_port, k_gibbed),
                           .snipes = motech_achievement_counter(all, k_port, k_snipes),

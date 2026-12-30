@@ -141,15 +141,6 @@ static void add_percent(Glass *glass, Group group, int line, const char *label, 
 }
 
 /**
- * Takes a count of the cartridge, whose kills go below 0 with suicides.
- * @param count The count.
- * @return The count, at least 0.
- */
-static uint32_t whole(int count) {
-    return count > 0 ? (uint32_t)count : 0u;
-}
-
-/**
  * Adds the kills for each death. A player who never died has the kills themselves.
  * @param glass The glass.
  * @param group The group.
@@ -158,8 +149,8 @@ static uint32_t whole(int count) {
  */
 static void add_ratio(Glass *glass, Group group, int line, const HonorsCareerView *view) {
     char value[WORDS_BYTES];
-    const uint64_t deaths = view->deaths > 0 ? (uint64_t)view->deaths : 1u;
-    const uint64_t hundredths = ((uint64_t)whole(view->kills) * 100u + deaths / 2u) / deaths;
+    const uint64_t deaths = view->career.deaths > 0u ? view->career.deaths : 1u;
+    const uint64_t hundredths = ((uint64_t)view->career.kills * 100u + deaths / 2u) / deaths;
     Com_Text(value, sizeof value, "%u.%02u", (unsigned)(hundredths / 100u), (unsigned)(hundredths % 100u));
     add_row(glass, group, line, "K/D RATIO", value);
 }
@@ -184,8 +175,8 @@ MwuiNode HonorsCareer_Rows(const HonorsCareerView *view, float left, float width
     glass.count = 0;
     glass.rows = 0;
     add_heading(&glass, (Group){combat.x, combat.y, 2.0f * column + gap}, "=COMBAT");
-    add_count(&glass, combat, 0, "KILLS", whole(view->kills));
-    add_count(&glass, combat, 1, "DEATHS", whole(view->deaths));
+    add_count(&glass, combat, 0, "KILLS", career->kills);
+    add_count(&glass, combat, 1, "DEATHS", career->deaths);
     add_ratio(&glass, combat, 2, view);
     add_count(&glass, enemies, 0, "ENEMIES KILLED", career->killed);
     add_count(&glass, enemies, 1, "ENEMIES GIBBED", career->gibbed);

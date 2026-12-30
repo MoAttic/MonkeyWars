@@ -169,8 +169,18 @@ static void boot(void) {
     Test_Check(Awards_Boot("user/achievements", &k_fs) == MOTECH_OK, "the files of the program are good");
 }
 
+/** Gives each of the first seats its own frags and deaths of a round, with a suicide that is no death to another player. */
+static void frag(int seats) {
+    for (int player = 0; player < seats; player++) {
+        Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
+        record->score = 3 + player;
+        record->unknown02 = (s16)(1 + player);
+        record->total = 1;
+    }
+}
+
 /** Every local seat holds a guest and all of them finish two matches. Between the two the main menu takes the names off the seats
- * and the program starts again, and each seat still has the matches and the win of its own file. */
+ * and the program starts again, and each seat still has the matches, the win, the kills and the deaths of its own file. */
 static void every_guest(void) {
     for (int player = 0; player < AWARDS_PLAYERS; player++) {
         char name[sizeof g_localPlayerProfiles[0].name + 1];
@@ -178,6 +188,7 @@ static void every_guest(void) {
         name_player(player, name);
     }
     seat(AWARDS_PLAYERS, AWARDS_PLAYERS);
+    frag(AWARDS_PLAYERS);
     s_winner = 1;
     boot();
     Awards_MatchEnd();
@@ -190,13 +201,19 @@ static void every_guest(void) {
         HonorsCareer career;
         s_source.career(player, &career);
         Test_Check(career.matches == 1 && career.wins == (player == 1 ? 1u : 0u), "each guest keeps the match of its seat");
+        Test_Check(career.kills == 3u + (uint32_t)player && career.deaths == 1u + (uint32_t)player,
+                   "each guest keeps the kills and deaths of its seat");
     }
     seat(AWARDS_PLAYERS, AWARDS_PLAYERS);
+    frag(AWARDS_PLAYERS);
+    g_gameSettings.playerSettings[0].score = -2; /* more suicides than frags */
     Awards_MatchEnd();
     for (int player = 0; player < AWARDS_PLAYERS; player++) {
         HonorsCareer career;
         s_source.career(player, &career);
         Test_Check(career.matches == 2 && career.wins == (player == 1 ? 2u : 0u), "a seat with no name adds to the same guest");
+        Test_Check(career.kills == (player == 0 ? 3u : 2u * (3u + (uint32_t)player)) && career.deaths == 2u * (1u + (uint32_t)player),
+                   "the kills and deaths add up, and a match below 0 frags takes no kill away");
     }
     Awards_Shutdown();
     memset(s_files, 0, sizeof s_files);
@@ -217,6 +234,7 @@ static void a_match(void) {
     mo->character = 6;
     mo->rewardStatistic = 2;
     mo->total = 1;
+    mo->unknown02 = 5;
     mo->career = (CareerTally){.killed = 11, .gibbed = 4, .monkeys = 3, .streak = 1, .longest = 5};
     g_playerCountedShots[0] = 40;
     g_playerHitCounts[0] = 10;
@@ -251,7 +269,7 @@ static void a_match(void) {
 static void the_career(void) {
     HonorsCareer career;
     s_source.career(0, &career);
-    Test_Check(career.matches == 2 && career.wins == 2 && career.killed == 22 && career.gibbed == 8 && career.monkeys == 6 &&
+    Test_Check(career.matches == 2 && career.wins == 2 && career.kills == 24 && career.deaths == 10 && career.killed == 22 && career.gibbed == 8 && career.monkeys == 6 &&
                    career.snipes == 4 && career.suicides == 2 && career.shots == 80 && career.hits == 20 && career.streak == 5,
                "two matches add up");
     Test_Check(career.chickens == 0, "there are no chickens to count");

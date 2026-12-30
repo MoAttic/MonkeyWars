@@ -1901,9 +1901,8 @@ static void check_item_turn(int column) {
         Test_Check(turned.kind == MWUI_ACT_ADJUST && turned.id == UI_SELECT_ID_EQUIP_ITEM_TURN && turned.delta == presses[i].delta && turned.seat == 0,
                    "a left click turns to the next item and a right click back");
         s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
-        Test_Check(UI_ScreenInput(i == 0 ? MWUI_IN_UP : MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS &&
-                       s_action.id == slot,
-                   "a direction leads from it back to the slot");
+        Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS && s_action.id == slot + 1,
+                   "a pad goes on from the slot as before the click");
         Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_EQUIPMENT) == MOTECH_OK && UI_SceneFocus(UI_LAYER_MENU) == slot, "and the cursor stays on its slot");
     }
 }

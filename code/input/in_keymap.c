@@ -161,6 +161,26 @@ uint32_t IN_KeymapMenuPadKeys(int target)
 }
 
 /**
+ * Binds the source of one key to a menu target. The keys of the pads are kept apart, since each counts for the seat of its pad.
+ * @param maps The maps to bind on.
+ * @param ids The ids of the maps.
+ * @param source The key source.
+ * @param target The IN_MenuTarget value.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a pad key that is none, or another negative status.
+ */
+static int bind_menu(const IN_Maps *maps, const IN_MapIds *ids, MoTechInputSource source, int target)
+{
+    if (source.device == MOTECH_DEVICE_GAMEPAD) {
+        if (source.code >= IN_PAD_BUTTONS + IN_PAD_HALF_AXES)
+            return MOTECH_ERR_INVALID;
+        menu_pad_keys[target] |= 1u << source.code;
+        return MOTECH_OK;
+    }
+    const int status = motech_input_bind_action(maps->shared, ids->menu[target], source);
+    return status < 0 && status != MOTECH_ERR_EXISTS ? status : MOTECH_OK;
+}
+
+/**
  * Binds the source of one key to one parsed statement on the map of its player or on the shared one.
  * @param maps The maps to bind on.
  * @param ids The ids of the maps.
@@ -172,16 +192,8 @@ uint32_t IN_KeymapMenuPadKeys(int target)
 static int bind_statement(const IN_Maps *maps, const IN_MapIds *ids, MoTechInputSource source, int player, int target)
 {
     const bool pad = source.device == MOTECH_DEVICE_GAMEPAD;
-    if (player == IN_PLAYER_MENU) {
-        if (pad) {
-            if (source.code >= IN_PAD_BUTTONS + IN_PAD_HALF_AXES)
-                return MOTECH_ERR_INVALID;
-            menu_pad_keys[target] |= 1u << source.code;
-            return MOTECH_OK;
-        }
-        const int status = motech_input_bind_action(maps->shared, ids->menu[target], source);
-        return status < 0 && status != MOTECH_ERR_EXISTS ? status : MOTECH_OK;
-    }
+    if (player == IN_PLAYER_MENU)
+        return bind_menu(maps, ids, source, target);
     if (player == IN_PLAYER_ANY && !pad)
         return MOTECH_ERR_INVALID;
     for (int owner = 0; owner < IN_PLAYERS; ++owner) {

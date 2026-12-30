@@ -1484,7 +1484,9 @@ static void test_light_behind_shadow(void) {
         const R_LightSet *set = pass[0].lights;
         Test_Check(set && set->preview_count == (on ? 2u * BAYS : 0u) && set->tile_count == (on ? 2u * BAYS : 0u),
                    "each preview has two rows and two tiles with the shadows on");
-        for (uint32_t n = 0; n < BAYS; ++n) {
+        /* With no row to tell them apart, previews with one light join into fewer passes. */
+        Test_Check(!on || packet.list.pass_count == BAYS, "each preview with a row of its own has a pass");
+        for (uint32_t n = 0; n < packet.list.pass_count; ++n) {
             Test_Check(pass[n].own_shadow == (on ? 1u + 2u * n : 0u) && pass[n].behind_shadow == (on ? 2u + 2u * n : 0u),
                        "and names both");
         }

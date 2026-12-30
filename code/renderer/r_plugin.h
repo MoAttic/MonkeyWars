@@ -121,6 +121,20 @@ int R_FramePass(const R_Pass *pass);
 int R_FrameEnd(R_FramePacket *packet);
 
 /**
+ * Marks the active frame as one that no picture shows. Its models, ribbons, skies and passes are checked and not recorded, and
+ * R_FrameDrop alone closes it.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame.
+ */
+int R_FrameUnseen(void);
+
+/**
+ * Closes the active frame without building it: no light, shadow or pass of it is worked out. The next frame follows the last one
+ * that was built, so a light that moves over some frames goes on from there.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame.
+ */
+int R_FrameDrop(void);
+
+/**
  * Binds an explicit platform table instead of the real one, for the composition root and for tests with a fake platform.
  * Without a bind, the first R_FrameBegin binds the real platform and reads cvar r_smp from the host.
  * @param sys Platform table with render, present, resources, capture and render size calls.

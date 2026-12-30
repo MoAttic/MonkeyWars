@@ -266,6 +266,11 @@ void R_ModelElevated(bool on);
  */
 void R_ModelFrameBegin(void);
 
+/**
+ * Leaves the draws of the open frame out: each is checked and nothing of it is recorded. Called by R_FrameUnseen.
+ */
+void R_ModelFrameUnseen(void);
+
 /** What the weapon in the hand measured in the last finished frame, for the log of a capture. */
 typedef struct R_WeaponLight {
     float eye[3];  /* world units */

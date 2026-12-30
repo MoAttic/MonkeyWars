@@ -83,6 +83,7 @@ static struct {
     bool bound;
     bool smp;
     bool in_frame;
+    bool unseen; /* no picture shows the open frame, so it records no pass */
     bool have_picture; /* a frame was drawn and can be read back */
     bool upload_pending; /* the texture table changed and the platform has not seen it */
     size_t upload_first; /* first texture the platform must take when upload_pending */
@@ -648,6 +649,7 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
     if (!frame.sys->render_target_size(&actual_w, &actual_h) || actual_w != width || actual_h != height)
         return fail(MOTECH_ERR_CONTRACT, "the platform render target does not have the requested size");
     drop_recording();
+    frame.unseen = false;
     R_ModelFrameBegin();
     R_HudFrameBegin();
     frame.width = width;
@@ -924,6 +926,8 @@ int R_FramePass(const R_Pass *pass) {
         return fail(MOTECH_ERR_INVALID, "native passes must come before the 2D draws of a frame");
     if (!pass)
         return fail(MOTECH_ERR_INVALID, "no pass to record");
+    if (frame.unseen)
+        return MOTECH_OK;
     if (!grow((void **)&frame.passes, &frame.pass_capacity, frame.pass_count, sizeof *frame.passes))
         return fail(MOTECH_ERR_NOMEM, "no memory to record the pass");
     R_Pass *recorded = &frame.passes[frame.pass_count];
@@ -1055,6 +1059,8 @@ static int submit_recording(const float clear[4]) {
  *         MOTECH_ERR_IO when the platform refused the textures.
  */
 static int build_commands(void) {
+    if (frame.unseen)
+        return fail(MOTECH_ERR_CONTRACT, "a frame that no picture shows was finished");
     const float clear[4] = {(float)frame.clear.r / 255.0f, (float)frame.clear.g / 255.0f,
                             (float)frame.clear.b / 255.0f, (float)frame.clear.a / 255.0f};
     R_BeginKeep(&frame.commands, clear);
@@ -1121,6 +1127,23 @@ int R_FrameEnd(R_FramePacket *packet) {
         status = fail(MOTECH_ERR_NOMEM, "no memory to capture the frame packet");
     drop_recording();
     return status;
+}
+
+int R_FrameUnseen(void) {
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    frame.unseen = true;
+    R_ModelFrameUnseen();
+    return MOTECH_OK;
+}
+
+int R_FrameDrop(void) {
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    frame.in_frame = false;
+    memset(frame.latches, 0, sizeof frame.latches);
+    drop_recording();
+    return MOTECH_OK;
 }
 
 /**

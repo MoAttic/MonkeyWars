@@ -175,6 +175,10 @@ void G_Tick(void *self, double fixed_dt) {
     Preview_RunSweep(owner);
 }
 
+void G_TickUnseen(bool unseen) {
+    Hud_FramesUnseen(unseen);
+}
+
 bool G_TickBuiltFrame(void) {
     return s_module.fixedDt > 0.0; /* every tick builds one */
 }

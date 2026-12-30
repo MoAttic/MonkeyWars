@@ -1173,6 +1173,8 @@ static bool audio_open;
 static MoTechGameModApi game_api;
 static const MoTechGameModApi *game_inner;
 static double tick_seconds; /* the length of the newest tick, 0 before the first */
+enum { PICTURE_TICKS_MAX = 8 }; /* the engine runs no more ticks for one picture and drops the time past them */
+static uint32_t picture_ticks; /* ticks run since the last picture */
 
 /**
  * Draws one picture of the held extraction screen. The game has built no frame yet, so this one is opened and ended here.
@@ -1200,6 +1202,7 @@ static void unpack_hold_render(void) {
  * @param alpha Fraction from 0 to 1 between the previous and the newest tick.
  */
 static void game_render(void *self, double alpha) {
+    picture_ticks = 0;
     /* The menus step with every tick, and a render stands the rest of the tick behind the newest one. */
     menu_lag_set((1.0 - alpha) * tick_seconds);
     if (UI_UnpackHoldActive()) {
@@ -1690,6 +1693,14 @@ static void note_pause_reasons(void) {
 }
 
 /**
+ * Tells whether another tick follows this one before the next picture, so nothing shows the frame that it builds. The engine
+ * takes a tick off its clock before it runs it, so the alpha stands at 1 only while a further tick is due.
+ *
+ * @return True when no picture shows this tick.
+ */
+static bool tick_unseen(void) { return ++picture_ticks < PICTURE_TICKS_MAX && motech_engine_alpha(engine) >= 1.0; }
+
+/**
  * Frees the songs that are over, runs the scenario script of the tick, which does nothing without a scenario, and the menu
  * inputs, then the game's tick, then steps the menus by the time of the tick and plays their sounds.
  *
@@ -1698,6 +1709,7 @@ static void note_pause_reasons(void) {
  */
 static void game_tick(void *self, double fixed_dt) {
     tick_seconds = fixed_dt;
+    G_TickUnseen(tick_unseen());
     S_Frame();
     RageRunner_Poll();
     if (UI_UnpackHoldActive()) {
@@ -2464,6 +2476,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     bool window = false, booted = false;
     const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
                                        .tick_rate = SYS_ENGINE_TICK_RATE,
+                                       .max_steps_per_frame = PICTURE_TICKS_MAX,
                                        .fs = motech_fs_host()};
     engine = motech_engine_create(&config);
     if (!engine) {

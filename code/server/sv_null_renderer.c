@@ -259,6 +259,20 @@ int R_FrameEnd(R_FramePacket *packet) {
 }
 
 /**
+ * Takes the mark of a frame that no picture shows.
+ *
+ * @return MOTECH_OK.
+ */
+int R_FrameUnseen(void) { return MOTECH_OK; }
+
+/**
+ * Drops a frame, which holds nothing here.
+ *
+ * @return MOTECH_OK.
+ */
+int R_FrameDrop(void) { return MOTECH_OK; }
+
+/**
  * Releases a packet, which holds no storage here.
  *
  * @param packet The packet, may be null.

@@ -299,6 +299,8 @@ static uint64_t body_lamp_level; /* the serial of the level light they belong to
 enum { WEAPON_VIEWS = 8 };
 static R_WeaponLight weapon_measured;
 static float weapon_amount[2][WEAPON_VIEWS]; /* the light on the weapon in each view, this frame and the last. 0 for none */
+static bool frame_unseen;   /* no picture shows the open frame, so its draws are left out */
+static bool frame_finished; /* the last frame was built, so the lights that move over some frames go on from it */
 static R_ModelImageSource images;
 static Loaded *loaded;
 static size_t loaded_count, loaded_capacity;
@@ -1347,19 +1349,26 @@ static void placed_sweep(bool all) {
     }
 }
 
-/**
- * Starts a frame: the frame's draw storage and the lights of the last frame are dropped, and the models released since
- * are freed with their placed pieces.
- */
 void R_ModelElevated(bool on) {
     pthread_mutex_lock(&lock);
     elevated_draws = on;
     pthread_mutex_unlock(&lock);
 }
 
+void R_ModelFrameUnseen(void) {
+    pthread_mutex_lock(&lock);
+    frame_unseen = true;
+    pthread_mutex_unlock(&lock);
+}
+
+/**
+ * Starts a frame: the frame's draw storage and the lights of the last frame are dropped, and the models released since
+ * are freed with their placed pieces.
+ */
 void R_ModelFrameBegin(void) {
     pthread_mutex_lock(&lock);
     ++frame_serial;
+    frame_unseen = false;
     bool sweep = frame_serial % PLACED_SWEEP_FRAMES == 0;
     for (size_t i = 0; !sweep && i < model_count; ++i)
         sweep = models[i].used && models[i].retired;
@@ -1375,11 +1384,14 @@ void R_ModelFrameBegin(void) {
     body_count = 0;
     for (size_t i = 0; i < view_count; ++i)
         views[i].has_world = false;
-    memcpy(body_lamps[1], body_lamps[0], sizeof body_lamps[1]);
-    body_lamp_count[1] = body_lamp_count[0];
-    body_lamp_count[0] = 0;
-    memcpy(weapon_amount[1], weapon_amount[0], sizeof weapon_amount[1]);
-    memset(weapon_amount[0], 0, sizeof weapon_amount[0]);
+    if (frame_finished) {
+        memcpy(body_lamps[1], body_lamps[0], sizeof body_lamps[1]);
+        body_lamp_count[1] = body_lamp_count[0];
+        body_lamp_count[0] = 0;
+        memcpy(weapon_amount[1], weapon_amount[0], sizeof weapon_amount[1]);
+        memset(weapon_amount[0], 0, sizeof weapon_amount[0]);
+    }
+    frame_finished = false;
     for (size_t i = 0; i < model_count; ++i)
         if (models[i].used && models[i].retired)
             model_free(&models[i]);
@@ -2851,6 +2863,7 @@ int R_ModelFrameFinish(void) {
         if (status == MOTECH_OK)
             status = outlines_pack();
     }
+    frame_finished = true;
     pthread_mutex_unlock(&lock);
     return status;
 }
@@ -4145,6 +4158,8 @@ int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], ui
         status = fail(MOTECH_ERR_INVALID, "the part index is outside the model");
     } else if (!vertex_light_ok(m, state)) {
         status = fail(MOTECH_ERR_INVALID, "the vertex light does not cover the lit vertices of the model");
+    } else if (frame_unseen) {
+        status = MOTECH_OK;
     } else if (m->parts[part].bones != nullptr) {
         status = draw_part_skinned(m, part, bones, bone_count, state);
     } else if (m->parts[part].bone >= bone_count) {
@@ -4182,9 +4197,9 @@ int R_ModelDrawStatic(R_ModelHandle model, const float world[16], const R_ModelS
         status = fail(MOTECH_ERR_NOT_FOUND, "the model handle is not registered");
     else if (!vertex_light_ok(m, state))
         status = fail(MOTECH_ERR_INVALID, "the vertex light does not cover the lit vertices of the model");
-    else
+    else if (!frame_unseen)
         status = pose_for(state->owner, R_INTERP_SIMPLE, 0, world, &pose);
-    for (uint32_t i = 0; status == MOTECH_OK && m && i < m->part_count; ++i)
+    for (uint32_t i = 0; status == MOTECH_OK && !frame_unseen && m && i < m->part_count; ++i)
         status = draw_part(m, i, &pose, state);
     pthread_mutex_unlock(&lock);
     return status;
@@ -4270,6 +4285,10 @@ int R_RibbonDraw(const R_Vertex *vertices, uint32_t count, R_MaterialHandle mate
     if (state->play.rate > 0.0f && !R_TexturesHeld(state->play.images, 3))
         return fail(MOTECH_ERR_NOT_FOUND, "the ribbon plays a texture the registry does not hold");
     pthread_mutex_lock(&lock);
+    if (frame_unseen) {
+        pthread_mutex_unlock(&lock);
+        return MOTECH_OK;
+    }
     if (state->play.rate > 0.0f && texture_interp)
         R_MaterialPlay(&surface, &state->play);
     R_Vertex *copy = nullptr;
@@ -4334,6 +4353,10 @@ int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture, cons
                                 .alpha_cutoff = 0.0f};
     const R_DrawState base = R_DrawStateFromMaterial(&surface);
     pthread_mutex_lock(&lock);
+    if (frame_unseen) {
+        pthread_mutex_unlock(&lock);
+        return MOTECH_OK;
+    }
     R_Vertex *copy = nullptr;
     uint32_t *indices = nullptr;
     uint32_t index_count = 0;

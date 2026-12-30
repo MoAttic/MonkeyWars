@@ -30,6 +30,7 @@ enum {
 };
 
 static bool s_frameOpen;
+static bool s_unseen;
 static bool s_passOpen;
 static int s_passPlayer;
 static uint32_t s_targetW;
@@ -127,6 +128,10 @@ static void passClose(void) {
     check(R_HudEnd(), "R_HudEnd");
 }
 
+void Hud_FramesUnseen(bool unseen) {
+    s_unseen = unseen;
+}
+
 void Hud_FrameOpen(void) {
     uint32_t targetW = 0;
     uint32_t targetH = 0;
@@ -142,6 +147,9 @@ void Hud_FrameOpen(void) {
                 (int)g_hudReferenceViewportHeight);
     }
     check(R_FrameBegin(targetW, targetH), "R_FrameBegin");
+    if (s_unseen) {
+        check(R_FrameUnseen(), "R_FrameUnseen");
+    }
     s_frameOpen = true;
     s_targetW = targetW;
     s_targetH = targetH;
@@ -231,11 +239,9 @@ void Hud_FramePublish(uint64_t tick, double alpha) {
 }
 
 void Hud_FrameDiscard(void) {
-    R_FramePacket packet = {0};
     frameSeal();
     s_frameOpen = false;
-    check(R_FrameEnd(&packet), "R_FrameEnd");
-    R_FramePacketFree(&packet);
+    check(R_FrameDrop(), "R_FrameDrop");
 }
 
 void Hud_PanelBegin(int views, int player, float left, float top, float width, float height) {

@@ -344,6 +344,41 @@ static void test_register_and_views(void) {
 }
 
 /**
+ * A frame that no picture shows checks its draws and records none, is refused as a picture and is dropped. The next one is whole.
+ */
+static void test_unseen_frame(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    const R_ModelState s = plain_state(0);
+    const R_Vertex strip[3] = {{.position = {0.0f, 0.0f, 0.0f}}, {.position = {1.0f, 0.0f, 0.0f}}, {.position = {0.0f, 1.0f, 0.0f}}};
+    R_FramePacket packet = {0};
+    Test_Check(R_FrameUnseen() == MOTECH_ERR_INVALID && R_FrameDrop() == MOTECH_ERR_INVALID, "no frame is open to leave out");
+    frame_open();
+    Test_Check(R_FrameUnseen() == MOTECH_OK, "a frame that no picture shows");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK && R_ModelDrawStatic(model, bones[0], &s) == MOTECH_OK &&
+                   R_SkyDraw(strip, 3, R_TEXTURE_NONE, &s) == MOTECH_OK,
+               "its draws are taken");
+    Test_Check(R_ModelDraw(model, 2, bones, 2, &s) == MOTECH_ERR_INVALID &&
+                   R_ModelDraw(R_MODEL_INVALID, 0, bones, 2, &s) == MOTECH_ERR_NOT_FOUND,
+               "a wrong draw is refused in it too");
+    Test_Check(R_FrameDrop() == MOTECH_OK && R_FrameDrop() == MOTECH_ERR_INVALID, "it is dropped once");
+    Test_Check(!R_FrameReplayable(), "a dropped frame is no picture to show again");
+    frame_open();
+    Test_Check(R_FrameUnseen() == MOTECH_OK && R_FrameEnd(&packet) == MOTECH_ERR_CONTRACT, "an unseen frame is never a picture");
+    frame_open();
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "the next frame draws");
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 1 && packet.list.passes[0].mesh.index_count == 3, "and holds its own draw alone");
+    R_FramePacketFree(&packet);
+    R_ModelRelease(model);
+}
+
+/**
  * Bone placement, the part meshes and the refusals of a draw.
  */
 static void test_draw_and_refusals(void) {
@@ -867,6 +902,13 @@ static void test_level_light(void) {
                "a look tells what the wall shows");
     const R_LevelLook sky = R_LevelLightLook(on, (const float[3]){0.0f, 0.0f, 40.0f}, (const float[3]){0.0f, 0.0f, 1.0f}, 3000.0f);
     Test_Check(!sky.met && near(sky.distance, 3000.0f), "a look the other way meets none");
+    /* A frame that no picture shows leaves the light of the weapon as the last picture had it. */
+    frame_open();
+    Test_Check(R_FrameUnseen() == MOTECH_OK && R_ViewSet(BOT, turned, identity) == MOTECH_OK, "a view that nobody sees");
+    R_ModelWeaponSet(true);
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a weapon that nobody sees");
+    R_ModelWeaponSet(false);
+    Test_Check(R_FrameDrop() == MOTECH_OK, "the unseen frame goes");
     frame_open();
     Test_Check(R_ViewSet(BOT, turned, identity) == MOTECH_OK, "the view of a bot before a wall");
     Test_Check(R_ModelDraw(model, 0, bones, 2, &room) == MOTECH_OK, "a wall drawn with that view");
@@ -878,6 +920,17 @@ static void test_level_light(void) {
     Test_Check(held.walls == 30 && near(held.shown, 0.5f), "every look meets the wall and measures it");
     Test_Check(held.amount > dark * 2.0f, "a bright wall lights the weapon");
     Test_Check(held.level > 0.0f && held.lamps * held.level <= held.amount, "the lamps give no more than the whole amount");
+    R_FramePacketFree(&packet);
+    const float eased = held.amount;
+    frame_open();
+    Test_Check(R_ViewSet(BOT, turned, identity) == MOTECH_OK, "the same view once more");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &room) == MOTECH_OK, "a wall drawn with it");
+    R_ModelWeaponSet(true);
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "the weapon before the same wall");
+    R_ModelWeaponSet(false);
+    frame_close(&packet);
+    R_ModelWeaponLight(&held);
+    Test_Check(held.amount > eased * 1.01f, "the light still comes up, so it went on from the dark picture before the unseen frame");
     R_FramePacketFree(&packet);
 
     /* Far from the lamp only the weak light is left, and the fighter casts from that. */
@@ -3479,6 +3532,7 @@ static void run(bool smp) {
     test_texture_interp();
     test_texture_interp_maps();
     test_sky_and_ribbon();
+    test_unseen_frame();
     R_ModelShutdown();
     R_PluginShutdown();
 }

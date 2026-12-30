@@ -39,6 +39,12 @@ int G_Init(void *self, const MoTechHost *host);
 void G_Tick(void *self, double fixed_dt);
 
 /**
+ * Tells the game whether a picture shows the frame of the next G_Tick. A frame that none shows costs its game step and no 3D.
+ * @param unseen True when another tick follows before the next picture.
+ */
+void G_TickUnseen(bool unseen);
+
+/**
  * Tells whether the last G_Tick built a game frame.
  * @return True when the last tick built a game frame.
  */

@@ -23,6 +23,12 @@ struct R_ImagePlay;
 void Hud_FrameOpen(void);
 
 /**
+ * Tells whether a picture will show the frames opened from here on. A frame that none shows records no 3D.
+ * @param unseen True when another tick follows before the next picture.
+ */
+void Hud_FramesUnseen(bool unseen);
+
+/**
  * Closes the open HUD pass. The recorded frame stays open until Hud_FrameFinish or Hud_FrameDiscard.
  */
 void Hud_FrameClose(void);
@@ -49,7 +55,7 @@ bool Hud_FrameReplay(void);
 void Hud_FramePublish(uint64_t tick, double alpha);
 
 /**
- * Finishes the open frame and drops it without publishing, for a frame the build skipped or a tick the host never drew.
+ * Drops the open frame unbuilt, for a frame the build skipped or a tick the host never drew.
  */
 void Hud_FrameDiscard(void);
 

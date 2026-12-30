@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Action and axis definitions and the bind command grammar of the Input plugin.
+ * @module The input maps of the seats, their actions and axes, and the bind command grammar of the Input plugin.
  */
 #include "in_map.h"
-#include "qcommon/com_format.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -162,43 +161,76 @@ static int define_axis(MoTechInputMap *map, const char *name, int clamp, int *id
 }
 
 /**
- * Defines every action and axis of the plugin on a map.
- * @param map The map to fill.
+ * Defines the actions and axes of one player.
+ * @param map The map of a seat.
  * @param ids Receives the ids.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a null argument, or the first negative status the map returned.
+ * @return MOTECH_OK or the first negative status the map returned.
  */
-int IN_MapDefine(MoTechInputMap *map, IN_MapIds *ids)
+static int define_seat(MoTechInputMap *map, IN_MapIds *ids)
 {
-    if (!map || !ids)
-        return MOTECH_ERR_INVALID;
-    static_assert(IN_PLAYERS * IN_ACT_BUTTON_COUNT + IN_MENU_COUNT <= MOTECH_INPUT_MAX_ACTIONS, "every action fits the map");
-    static_assert(IN_PLAYERS * IN_AXIS_KIND_COUNT + 2 <= MOTECH_INPUT_MAX_AXES, "every axis and the mouse fit the map");
-    char name[40];
-    for (int player = 0; player < IN_PLAYERS; ++player) {
-        for (int target = 0; target < IN_ACT_BUTTON_COUNT; ++target) {
-            if (!Com_Format(name, sizeof name, "p%d_%s", player + 1, target_names[target]))
-                return MOTECH_ERR_CONTRACT;
-            const int status = define_action(map, name, &ids->action[player][target]);
-            if (status < 0)
-                return status;
-        }
-        for (int axis = 0; axis < IN_AXIS_KIND_COUNT; ++axis) {
-            if (!Com_Format(name, sizeof name, "p%d_%s", player + 1, axis_names[axis]))
-                return MOTECH_ERR_CONTRACT;
-            const int status = define_axis(map, name, axis >= IN_AXIS_KEY_X, &ids->axis[player][axis]);
-            if (status < 0)
-                return status;
-        }
+    for (int target = 0; target < IN_ACT_BUTTON_COUNT; ++target) {
+        const int status = define_action(map, target_names[target], &ids->action[target]);
+        if (status < 0)
+            return status;
     }
+    for (int axis = 0; axis < IN_AXIS_KIND_COUNT; ++axis) {
+        const int status = define_axis(map, axis_names[axis], axis >= IN_AXIS_KEY_X, &ids->axis[axis]);
+        if (status < 0)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Defines the menu actions and the motion of the mouse.
+ * @param map The shared map.
+ * @param ids Receives the ids.
+ * @return MOTECH_OK or the first negative status the map returned.
+ */
+static int define_shared(MoTechInputMap *map, IN_MapIds *ids)
+{
     for (int menu = 0; menu < IN_MENU_COUNT; ++menu) {
-        if (!Com_Format(name, sizeof name, "menu_%s", menu_names[menu]))
-            return MOTECH_ERR_CONTRACT;
-        const int status = define_action(map, name, &ids->menu[menu]);
+        const int status = define_action(map, menu_names[menu], &ids->menu[menu]);
         if (status < 0)
             return status;
     }
     const int status = define_axis(map, "mouse_x", 0, &ids->mouse_x);
+    return status < 0 ? status : define_axis(map, "mouse_y", 0, &ids->mouse_y);
+}
+
+int IN_MapsCreate(IN_Maps *maps, IN_MapIds *ids)
+{
+    if (!maps || !ids)
+        return MOTECH_ERR_INVALID;
+    *maps = (IN_Maps){.shared = motech_input_create()};
+    int status = maps->shared ? define_shared(maps->shared, ids) : MOTECH_ERR_NOMEM;
+    for (int seat = 0; seat < IN_PLAYERS && status >= 0; ++seat) {
+        maps->seat[seat] = motech_input_create();
+        status = maps->seat[seat] ? define_seat(maps->seat[seat], ids) : MOTECH_ERR_NOMEM;
+    }
     if (status < 0)
-        return status;
-    return define_axis(map, "mouse_y", 0, &ids->mouse_y);
+        IN_MapsDestroy(maps);
+    return status;
+}
+
+void IN_MapsDestroy(IN_Maps *maps)
+{
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+        motech_input_destroy(maps->seat[seat]);
+    motech_input_destroy(maps->shared);
+    *maps = (IN_Maps){0};
+}
+
+void IN_MapsBeginFrame(const IN_Maps *maps)
+{
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+        motech_input_begin_frame(maps->seat[seat]);
+    motech_input_begin_frame(maps->shared);
+}
+
+void IN_MapsHandle(const IN_Maps *maps, const MoTechInputEvent *event)
+{
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+        motech_input_handle_event(maps->seat[seat], event);
+    motech_input_handle_event(maps->shared, event);
 }

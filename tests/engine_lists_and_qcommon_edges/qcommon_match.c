@@ -30,7 +30,7 @@ static void test_parse_refusals(void) {
         "map= 1",
         "map=1 map=1",
         "mode=0",
-        "players=5",
+        "players=9",
         "bots=16",
         "players=0 bots=1",
         "skill=+1",

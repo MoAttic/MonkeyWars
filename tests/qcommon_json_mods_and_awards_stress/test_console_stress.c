@@ -83,8 +83,8 @@ static void every_award(void) {
             }
         const unsigned long long full = (1ULL << (unsigned)count) - 1;
         Test_Text(command, sizeof command, "%s mask ffffffffffffffff", name);
-        Test_Text(expected, sizeof expected, "%s profile 3: 0x%llx (%d of %d)", name, full, count,
-                  count);
+        Test_Text(expected, sizeof expected, "%s profile %d: 0x%llx (%d of %d)", name, COM_PROFILES - 1, full,
+                  count, count);
         Test_Check(says(command, expected), "bits past the bank are dropped");
         for (int profile = 0; profile < COM_PROFILES; ++profile)
             Test_Check(bank_bits[profile][bank] == full, "all profiles by default");

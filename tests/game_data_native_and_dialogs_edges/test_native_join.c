@@ -192,7 +192,7 @@ static void enable_first(int humans) {
 }
 
 static void check_seats(void) {
-    for (int humans = 0; humans <= 4; ++humans) {
+    for (int humans = 0; humans <= IN_PLAYERS; ++humans) {
         enable_first(humans);
         Test_Check(Join_CountOpenPlayerSlots() == JOIN_REQUESTS - humans &&
                        Join_LeastBots(Join_CountOpenPlayerSlots()) == (humans < 2 ? 2 - humans : 0),
@@ -200,11 +200,11 @@ static void check_seats(void) {
     }
     enable_first(0);
     g_gameSettings.playerSettings[0].enabled = 255;
-    g_gameSettings.playerSettings[5].enabled = 1;
+    g_gameSettings.playerSettings[IN_PLAYERS].enabled = 1;
     g_gameSettings.playerSettings[1].enabled = 1;
     g_gameSettings.playerSettings[1].locked = 1;
     Test_Check(Join_CountOpenPlayerSlots() == JOIN_REQUESTS,
-               "only the four local seats, the exact flag and people count");
+               "only the local seats, the exact flag and people count");
 
     Join_ResetJoinRequestEntries();
     for (s32 row = 0; row < ROWS; ++row) {

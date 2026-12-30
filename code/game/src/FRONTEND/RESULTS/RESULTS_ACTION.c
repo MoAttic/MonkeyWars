@@ -204,8 +204,7 @@ static int results_order(int slots[RESULTS_MAX_SEATS], int ranking) {
 }
 
 /**
- * Tells whether a settings slot holds a bot. Only the slots with a local profile can hold a human. The demo seats its bots in
- * the slots past them and leaves those with a view of their own unlocked.
+ * Tells whether a settings slot holds a bot. Only the slots with a local profile can hold a human.
  * @param slot The settings slot.
  * @return true for every slot past the profiles and for a locked slot.
  */

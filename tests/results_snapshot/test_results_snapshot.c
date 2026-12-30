@@ -265,7 +265,7 @@ static void save_and_refusals(void) {
     G_ResultsSnapshot(&view);
     Test_Check(view.seats == 0, "a difficulty past HARD is refused");
     match(RESULTS_GOAL_DEATHMATCH);
-    g_gameSettings.playerSettings[4].enabled = 1;
+    g_gameSettings.playerSettings[IN_PLAYERS].enabled = 1;
     G_ResultsSnapshot(&view);
     Test_Check(view.seats == 1, "an unlocked seat past the profiles is a bot");
 }

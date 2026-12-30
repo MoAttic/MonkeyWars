@@ -4,6 +4,7 @@
  * memory filled with a byte of its own, and a level loaded after another equals the same level
  * loaded alone. */
 #include "COMMON/CONTROLLER_SESSION_OPERATIONS.H"
+#include "input/in_players.h"
 #include "match_roles.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"

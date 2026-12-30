@@ -2,6 +2,7 @@
 /* The engine under the level units: the heap, the pads, the camera setup and the player setup. No
  * game header is read here. A heap block starts filled with the byte of its run. */
 #include "ui/menu_transition.h"
+#include "input/in_players.h"
 #include "level_seam.h"
 
 #include <stdarg.h>

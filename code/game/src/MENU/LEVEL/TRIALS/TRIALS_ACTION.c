@@ -53,8 +53,6 @@ constexpr int TRIALS_MODE_ONE_PLAYER = 1;
 constexpr int TRIALS_MODE_TWO_PLAYER = 2;
 /** The play modes that keep finished trials, 1 to 4. */
 constexpr int TRIALS_MODE_COUNT = 4;
-/** Seats that can hold a player with a profile. */
-constexpr int TRIALS_SEATS = 4;
 /** Bytes of a level name with its terminator. */
 constexpr int TRIALS_NAME_BYTES = 64;
 

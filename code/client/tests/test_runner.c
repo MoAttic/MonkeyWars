@@ -189,7 +189,7 @@ static void refused_lines(void) {
     Test_Check(BOOT("--runner", "menus", "--runner-arena", "nowhere") == 2, "no such arena");
     Test_Check(BOOT("--runner-vibration-pad", "1") == 2, "a vibration pad needs a scenario");
     Test_Check(BOOT("--runner", "menus", "--runner-vibration-pad") == 2, "a vibration pad needs a name");
-    static const char *const pads[] = {"", "0", "5", "12", "all", "XBOX", "-1"};
+    static const char *const pads[] = {"", "0", "9", "12", "all", "XBOX", "-1"};
     for (size_t i = 0; i < sizeof pads / sizeof pads[0]; ++i)
         Test_Check(BOOT("--runner", "menus", "--runner-vibration-pad", pads[i]) == 2, "no such virtual pad");
     Test_Check(!IN_RunnerActive() && !IN_RunnerRefuses(2), "a normal or refused line keeps every controller");

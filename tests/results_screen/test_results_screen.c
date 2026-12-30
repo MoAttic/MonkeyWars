@@ -141,7 +141,7 @@ void PlayerStore_CountMatch(int winner) {
 
 void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
     (void)counterIndex;
-    Test_Check(playerIndex < 4, "a win is counted only in a profile");
+    Test_Check(playerIndex < IN_PLAYERS, "a win is counted only in a profile");
     s_wins++;
 }
 
@@ -815,7 +815,7 @@ static void demo_match(int bots) {
     for (int i = 0; i < bots; i++) {
         Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[DEMO_FIRST_SLOT + i];
         record->enabled = 1;
-        record->locked = 0;
+        record->locked = 1;
         record->team = DEMO_HARD;
         record->character = (s8)i;
         record->rank = UINT8_MAX;

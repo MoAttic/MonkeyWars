@@ -492,10 +492,10 @@ static void check_scene_units(void) {
     static MenuModelItem item;
     Menu_PlaceLoadoutItem(nullptr, 0);
     Menu_PlaceLoadoutItem(&item, -1);
-    Menu_PlaceLoadoutItem(&item, 4);
+    Menu_PlaceLoadoutItem(&item, SELECT_HANDS);
     Menu_PlaceLoadoutItem(&item, INT_MIN);
-    Test_Check(s_placements == 0, "a seat outside the four places nothing");
-    Menu_PlaceLoadoutItem(&item, 3);
+    Test_Check(s_placements == 0, "a seat outside the eight places nothing");
+    Menu_PlaceLoadoutItem(&item, SELECT_HANDS - 1);
     Test_Check(s_placements == 1, "the last seat places its item");
 }
 

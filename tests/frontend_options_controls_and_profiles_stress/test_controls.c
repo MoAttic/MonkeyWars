@@ -108,7 +108,7 @@ static bool holds(const char *const *keys, size_t count, const char *key) {
  * One action bound from keyboard, mouse, one seat's pad key and the pad of every seat lists every
  * source, and a release takes only its own statement.
  */
-static void many_sources_and_conflicts(MoTechConfig *config, MoTechInputMap *map,
+static void many_sources_and_conflicts(MoTechConfig *config, const IN_Maps *maps,
                                        const IN_MapIds *ids) {
     const char *keys[KEYS];
     TEST_CHECK(IN_KeymapAssign(config, "g", 0, IN_ACT_Z) == MOTECH_OK);
@@ -145,7 +145,7 @@ static void many_sources_and_conflicts(MoTechConfig *config, MoTechInputMap *map
                !motech_config_binding(config, "pad30"));
 
     TEST_CHECK(IN_KeymapAssignMenu(config, "pad25", IN_MENU_OPTIONS) == MOTECH_OK);
-    TEST_CHECK(IN_KeymapApply(config, map, ids) == MOTECH_OK);
+    TEST_CHECK(IN_KeymapApply(config, maps, ids) == MOTECH_OK);
     TEST_CHECK((IN_KeymapMenuPadKeys(IN_MENU_OPTIONS) & (1u << 25u)) != 0u);
     count = IN_KeymapMenuKeysFor(config, IN_MENU_BACK, keys, KEYS);
     TEST_CHECK(holds(keys, count, "escape") && holds(keys, count, "backspace") &&
@@ -179,12 +179,12 @@ static void refused_assignments_change_nothing(MoTechConfig *config) {
  * A hand edited config with foreign, empty and overlong statements still applies, and a bind the
  * map cannot hold is refused by name.
  */
-static void hand_edited_binds(MoTechConfig *config, MoTechInputMap *map, const IN_MapIds *ids) {
+static void hand_edited_binds(MoTechConfig *config, const IN_Maps *maps, const IN_MapIds *ids) {
     static const char *const tolerated[] = {";;;", " \t ; \t ", "say hello; +attack; +p9_a",
                                             "+p1_a;+p1_a;+p1_a", "  +menu_up  ;\t+p4_stick_up\t"};
     for (size_t i = 0; i < sizeof tolerated / sizeof tolerated[0]; ++i) {
         TEST_CHECK(motech_config_bind(config, "j", tolerated[i]) >= 0);
-        TEST_CHECK(IN_KeymapApply(config, map, ids) == MOTECH_OK);
+        TEST_CHECK(IN_KeymapApply(config, maps, ids) == MOTECH_OK);
     }
     static char overlong[2000];
     memset(overlong, ';', sizeof overlong - 1);
@@ -192,7 +192,7 @@ static void hand_edited_binds(MoTechConfig *config, MoTechInputMap *map, const I
         for (size_t c = 0; c < 7; ++c)
             overlong[i + c] = "+p1_jun"[c];
     (void)motech_config_bind(config, "j", overlong);
-    TEST_CHECK(IN_KeymapApply(config, map, ids) == MOTECH_OK);
+    TEST_CHECK(IN_KeymapApply(config, maps, ids) == MOTECH_OK);
     (void)IN_KeymapSignature(config);
     const char *keys[KEYS];
     (void)IN_KeymapKeysFor(config, 0, IN_ACT_A, keys, KEYS);
@@ -203,9 +203,9 @@ static void hand_edited_binds(MoTechConfig *config, MoTechInputMap *map, const I
     } refused[] = {{"j", "+a"}, {"mouse3", "+z"}, {"pad26", "+menu_up"}, {"pad31", "+menu_back"}};
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; ++i) {
         TEST_CHECK(motech_config_bind(config, refused[i].key, refused[i].command) >= 0);
-        TEST_CHECK(IN_KeymapApply(config, map, ids) == MOTECH_ERR_INVALID);
+        TEST_CHECK(IN_KeymapApply(config, maps, ids) == MOTECH_ERR_INVALID);
         TEST_CHECK(motech_config_unbind(config, refused[i].key) >= 0);
-        TEST_CHECK(IN_KeymapApply(config, map, ids) == MOTECH_OK);
+        TEST_CHECK(IN_KeymapApply(config, maps, ids) == MOTECH_OK);
     }
 }
 
@@ -215,10 +215,10 @@ static void hand_edited_binds(MoTechConfig *config, MoTechInputMap *map, const I
  */
 static void binds_persist_in_the_config(void) {
     MoTechConfig *config = motech_engine_config(InTest_Engine());
-    MoTechInputMap *map = motech_input_create();
+    IN_Maps maps;
     IN_MapIds ids;
-    TEST_CHECK(config && map && IN_MapDefine(map, &ids) == MOTECH_OK);
-    TEST_CHECK(IN_KeymapApply(config, map, &ids) == MOTECH_ERR_CONTRACT &&
+    TEST_CHECK(config && IN_MapsCreate(&maps, &ids) == MOTECH_OK);
+    TEST_CHECK(IN_KeymapApply(config, &maps, &ids) == MOTECH_ERR_CONTRACT &&
                IN_KeymapNameCount() == 0);
     TEST_CHECK(!IN_KeymapName(0) && IN_KeymapKeyCode(4) == 0 && IN_KeymapMouseCode(1) == 0);
     TEST_CHECK(IN_KeymapInit() == MOTECH_OK);
@@ -227,17 +227,17 @@ static void binds_persist_in_the_config(void) {
     TEST_CHECK(IN_KeymapName(IN_KeymapNameCount() - 1) && !IN_KeymapName(IN_KeymapNameCount()) &&
                !IN_KeymapName(SIZE_MAX));
     TEST_CHECK(IN_KeymapFactory(config) == MOTECH_OK &&
-               IN_KeymapApply(config, map, &ids) == MOTECH_OK);
+               IN_KeymapApply(config, &maps, &ids) == MOTECH_OK);
     const uint64_t factory = IN_KeymapSignature(config);
     TEST_CHECK(IN_KeymapAssign(config, "v", 2, IN_ACT_B) == MOTECH_OK &&
                IN_KeymapSignature(config) != factory);
     TEST_CHECK(IN_KeymapRelease(config, "v", 2, IN_ACT_B) == MOTECH_OK &&
                IN_KeymapSignature(config) == factory);
 
-    many_sources_and_conflicts(config, map, &ids);
+    many_sources_and_conflicts(config, &maps, &ids);
     refused_assignments_change_nothing(config);
-    hand_edited_binds(config, map, &ids);
-    motech_input_destroy(map);
+    hand_edited_binds(config, &maps, &ids);
+    IN_MapsDestroy(&maps);
 }
 
 /**

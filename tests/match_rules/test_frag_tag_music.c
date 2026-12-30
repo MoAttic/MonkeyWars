@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "TYPES.H"
+#include "input/in_players.h"
 #include "ACHIEVE/ACHIEVE.H"
 #include "COMMON/ACTIVE.H"
 #include "COMMON/FIXED_STEP.H"

@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The bridge between config.cfg binds and the MoTech input map.
+ * @module The bridge between config.cfg binds and the MoTech input maps.
  *
  * A bind is `bind <key> "<statement>; <statement>"`. A statement is "+p<n>_<target>" for one player,
  * "+<target>" for the gamepad of every player, "+menu_<target>", or any console command, such as "view_next" or
- * "toggle r_showFps". Keys are the MoTech key names. The map is rebuilt from the "+" statements by IN_KeymapApply and
+ * "toggle r_showFps". Keys are the MoTech key names. The maps are rebuilt from the "+" statements by IN_KeymapApply and
  * MoTech runs the console commands when the key goes down, so config.cfg is the only store.
  */
 #ifndef IN_KEYMAP_H
@@ -64,13 +64,13 @@ const char *IN_KeymapName(size_t index);
 bool IN_KeymapCommandOnly(const MoTechConfig *config, MoTechInputSource source);
 
 /**
- * Rebuilds every binding of the map from the binds of the config.
+ * Rebuilds every binding of the maps from the binds of the config.
  * @param config The config that holds the binds.
- * @param map The map to rebuild.
- * @param ids The ids of the map.
- * @return MOTECH_OK, or the first negative status of a bind the map refused.
+ * @param maps The maps to rebuild.
+ * @param ids The ids of the maps.
+ * @return MOTECH_OK, or the first negative status of a bind a map refused.
  */
-int IN_KeymapApply(const MoTechConfig *config, MoTechInputMap *map, const IN_MapIds *ids);
+int IN_KeymapApply(const MoTechConfig *config, const IN_Maps *maps, const IN_MapIds *ids);
 
 /**
  * Computes a signature of the binds of the config.

@@ -13,7 +13,7 @@
 
 Shared_Game g_gameSettings;
 struct PlayerJoinRequestEntry g_joinRequestEntries[REQUESTS];
-struct Profile g_localPlayerProfiles[PLAYERS];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 LevelGoal g_currentResultMode;
 Shared_World g_world;
 /* The display lists beside the shipped constants point at this light. Nothing here draws them. */

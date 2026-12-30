@@ -104,14 +104,14 @@ static void Random_ClearSeats(void) {
 }
 
 /* Sets up the base match of a runner demo, which is the cartridge's idle demo: shuffles the character/level tables, seats
- * 2-4 random players (the first group of 1-2 as unlocked, the rest locked) with random costumes and names, and picks the
+ * 2-4 bots with random costumes and names, the first one or two of them with a view of their own, and picks the
  * level goal in g_currentResultMode. The idle title draws its own demo (Random_SetupAttractSeats). */
 void Random_SetupRandomTeams(void) {
     s32 characters[4];
     s32 arenas[4];
     LevelGoal *levelGoal;
     s32 i, firstIndex, secondIndex, swappedCharacter;
-    s32 playerCount, unlockedCount;
+    s32 playerCount, watchedCount;
     Shared_PlayerSettingsRecord *player;
     characters[0] = 0;
     characters[1] = 3;
@@ -129,25 +129,21 @@ void Random_SetupRandomTeams(void) {
         characters[secondIndex] = swappedCharacter;
     }
     playerCount = Graphu64_NextRandom() % 3 + 2;
-    unlockedCount = Graphu64_NextRandom() % playerCount + 1;
-    if (unlockedCount == 3) {
-        unlockedCount = 2;
+    watchedCount = Graphu64_NextRandom() % playerCount + 1;
+    if (watchedCount == 3) {
+        watchedCount = 2;
     }
     Random_ClearSeats();
-    for (i = 0; i < unlockedCount; i++) {
-        player = &g_gameSettings.playerSettings[4 + i];
+    for (i = 0; i < playerCount; i++) {
+        player = &g_gameSettings.playerSettings[RUNNER_ATTRACT_SLOT + i];
         player->enabled = 1;
         Fighter_Seat(player, characters[i]);
-        player->locked = 0;
-        player->team = 2;
-        player->variant = Graphu64_NextRandom() % 3;
-        copy_name(player->name, joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character)));
-    }
-    for (i = 0; i < playerCount - unlockedCount; i++) {
-        player = &g_gameSettings.playerSettings[4 + unlockedCount + i];
-        player->enabled = 1;
-        Fighter_Seat(player, characters[i + unlockedCount]);
+        /* A person of a full machine sits in these slots too, so a bot is always locked and a view follows a watched one. */
         player->locked = 1;
+        player->watched = i < watchedCount;
+        if (player->watched) {
+            player->rank = 0xFF;
+        }
         player->team = 2;
         player->variant = Graphu64_NextRandom() % 3;
         copy_name(player->name, joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character)));

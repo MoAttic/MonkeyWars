@@ -69,7 +69,7 @@ void Player_AllocPlayerList(CPlayerPool *pool, s32 count) {
 }
 void ContPad_InitControllerInput(void *input, void *profile) {
     long source = -1;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < IN_PLAYERS; ++i) {
         if (profile == &g_controllerProfiles[i]) {
             source = i;
         }

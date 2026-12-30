@@ -76,7 +76,7 @@ static void map_refuses_null_arguments(void)
     TEST_CHECK(!IN_CommandParse("+a", nullptr, &target) && !IN_CommandParse("+a", &player, nullptr));
     TEST_CHECK(!IN_TargetCommand(0, IN_ACT_A, nullptr, 8) && !IN_MenuCommand(IN_MENU_UP, nullptr, 8) &&
                !IN_PadTargetCommand(IN_ACT_A, nullptr, 8));
-    TEST_CHECK(IN_MapDefine(nullptr, &ids) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_MapsCreate(nullptr, &ids) == MOTECH_ERR_INVALID);
 }
 
 /**

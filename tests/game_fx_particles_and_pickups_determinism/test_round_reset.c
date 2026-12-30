@@ -2,6 +2,7 @@
 /* Player_ResetRespawnedPlayer on a poisoned player record: every field the reset owns comes out the
  * same, whatever the record held. The real unit runs; what it calls is stubbed. */
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "input/in_players.h"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"

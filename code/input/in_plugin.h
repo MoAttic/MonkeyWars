@@ -33,12 +33,6 @@ MoTechPluginInfo IN_Plugin(void);
 const MoTechInputApi *IN_InputApi(void);
 
 /**
- * Returns the shared MoTech input action and axis map.
- * @return Active MoTechInputMap pointer, or nullptr before initialization.
- */
-MoTechInputMap *IN_Map(void);
-
-/**
  * Triggers Rumble Pak haptic feedback for the given player slot.
  * @param player Zero based player index.
  * @param strength Normalized rumble strength from 0.0 to 1.0.

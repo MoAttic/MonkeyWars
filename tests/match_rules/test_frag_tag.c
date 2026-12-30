@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "TYPES.H"
+#include "input/in_players.h"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/GAME_SESSION.H"

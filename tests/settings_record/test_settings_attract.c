@@ -2,6 +2,7 @@
 /* The attract run is one word, g_gameSettings.counters.transitionActive. The setup of the demo match writes it, and the
  * real draw, input, update and player reset units all follow it. The engine calls are recorded. */
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "input/in_players.h"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"

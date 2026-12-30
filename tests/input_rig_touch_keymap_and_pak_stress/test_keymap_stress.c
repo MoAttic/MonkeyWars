@@ -16,7 +16,7 @@
 #include "in_test_support.h"
 
 static MoTechConfig *config;
-static MoTechInputMap *map;
+static IN_Maps maps;
 static IN_MapIds ids;
 
 /**
@@ -50,7 +50,7 @@ static bool holds(const char *const *list, size_t count, const char *name) {
 static void before_init(void) {
     TEST_CHECK(IN_KeymapKeyCode(SDL_SCANCODE_A) == 0 && IN_KeymapMouseCode(1) == 0);
     TEST_CHECK(IN_KeymapNameCount() == 0 && IN_KeymapName(0) == nullptr);
-    TEST_CHECK(IN_KeymapApply(config, map, &ids) == MOTECH_ERR_CONTRACT);
+    TEST_CHECK(IN_KeymapApply(config, &maps, &ids) == MOTECH_ERR_CONTRACT);
 }
 
 /**
@@ -223,13 +223,14 @@ static void round_trips(void) {
 }
 
 /**
- * Presses one source on the map and reads an action.
+ * Presses one source on the maps and reads an action.
  * @param key Key name.
  * @param owner Player of a pad key, ignored for the other devices.
+ * @param map The map of the action.
  * @param action Map action.
  * @return True when the press holds the action.
  */
-static bool presses(const char *key, int owner, int action) {
+static bool presses(const char *key, int owner, const MoTechInputMap *map, int action) {
     MoTechInputSource source;
     TEST_CHECK(motech_config_key_parse(key, &source) == MOTECH_OK);
     MoTechInputEvent event = {.type = MOTECH_INPUT_BUTTON,
@@ -238,10 +239,10 @@ static bool presses(const char *key, int owner, int action) {
                                           ? IN_CODE_PAD(owner, source.code)
                                           : source.code,
                               .value = 1.0f};
-    motech_input_handle_event(map, &event);
+    IN_MapsHandle(&maps, &event);
     const bool down = motech_input_action_down(map, action);
     event.value = 0.0f;
-    motech_input_handle_event(map, &event);
+    IN_MapsHandle(&maps, &event);
     TEST_CHECK(!motech_input_action_down(map, action));
     return down;
 }
@@ -253,15 +254,15 @@ static void applied_map(void) {
     motech_config_unbind_all(config);
     TEST_CHECK(IN_KeymapFactory(config) == MOTECH_OK);
     for (int i = 0; i < 200; ++i)
-        TEST_CHECK(IN_KeymapApply(config, map, &ids) == MOTECH_OK);
+        TEST_CHECK(IN_KeymapApply(config, &maps, &ids) == MOTECH_OK);
     for (int player = 0; player < IN_PLAYERS; ++player)
-        TEST_CHECK(presses("pad5", player, ids.action[player][IN_ACT_START]));
-    TEST_CHECK(presses("escape", 0, ids.action[0][IN_ACT_START]) &&
-               presses("escape", 0, ids.menu[IN_MENU_BACK]));
+        TEST_CHECK(presses("pad5", player, maps.seat[player], ids.action[IN_ACT_START]));
+    TEST_CHECK(presses("escape", 0, maps.seat[0], ids.action[IN_ACT_START]) &&
+               presses("escape", 0, maps.shared, ids.menu[IN_MENU_BACK]));
     TEST_CHECK(IN_KeymapMenuPadKeys(IN_MENU_CONFIRM) == 1u);
     motech_config_unbind_all(config);
-    TEST_CHECK(IN_KeymapApply(config, map, &ids) == MOTECH_OK);
-    TEST_CHECK(!presses("escape", 0, ids.action[0][IN_ACT_START]) &&
+    TEST_CHECK(IN_KeymapApply(config, &maps, &ids) == MOTECH_OK);
+    TEST_CHECK(!presses("escape", 0, maps.seat[0], ids.action[IN_ACT_START]) &&
                IN_KeymapMenuPadKeys(IN_MENU_CONFIRM) == 0);
 
     /* Several sources hold one action until the map has no room for one more. */
@@ -270,25 +271,25 @@ static void applied_map(void) {
     size_t taken = 0;
     for (; taken < sizeof keys / sizeof *keys && status == MOTECH_OK; ++taken) {
         TEST_CHECK(IN_KeymapAssign(config, keys[taken], 0, IN_ACT_A) == MOTECH_OK);
-        status = IN_KeymapApply(config, map, &ids);
+        status = IN_KeymapApply(config, &maps, &ids);
     }
     TEST_CHECK(status == MOTECH_ERR_FULL && taken == MOTECH_INPUT_MAX_BINDINGS);
-    TEST_CHECK(presses("a", 0, ids.action[0][IN_ACT_A]));
+    TEST_CHECK(presses("a", 0, maps.seat[0], ids.action[IN_ACT_A]));
     TEST_CHECK(IN_KeymapRelease(config, keys[0], 0, IN_ACT_A) == MOTECH_OK);
-    TEST_CHECK(IN_KeymapApply(config, map, &ids) == MOTECH_OK &&
-               !presses("a", 0, ids.action[0][IN_ACT_A]));
+    TEST_CHECK(IN_KeymapApply(config, &maps, &ids) == MOTECH_OK &&
+               !presses("a", 0, maps.seat[0], ids.action[IN_ACT_A]));
 
     /* A pad statement on a keyboard key and a menu bind past the last pad key are refused. A later
      * apply recovers. */
     motech_config_unbind_all(config);
     TEST_CHECK(motech_config_bind(config, "a", "+r") == MOTECH_OK);
-    TEST_CHECK(IN_KeymapApply(config, map, &ids) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_KeymapApply(config, &maps, &ids) == MOTECH_ERR_INVALID);
     motech_config_unbind_all(config);
     TEST_CHECK(IN_KeymapAssignMenu(config, "pad26", IN_MENU_UP) == MOTECH_OK);
-    TEST_CHECK(IN_KeymapApply(config, map, &ids) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_KeymapApply(config, &maps, &ids) == MOTECH_ERR_INVALID);
     motech_config_unbind_all(config);
     TEST_CHECK(motech_config_bind(config, "a", "say hi; +p9_a") == MOTECH_OK);
-    TEST_CHECK(IN_KeymapApply(config, map, &ids) == MOTECH_OK);
+    TEST_CHECK(IN_KeymapApply(config, &maps, &ids) == MOTECH_OK);
     motech_config_unbind_all(config);
 }
 
@@ -348,8 +349,7 @@ int main(void) {
     MoTechEngine *engine = InTest_Engine();
     TEST_CHECK(engine);
     config = motech_engine_config(engine);
-    map = motech_input_create();
-    TEST_CHECK(config && map && IN_MapDefine(map, &ids) == MOTECH_OK);
+    TEST_CHECK(config && IN_MapsCreate(&maps, &ids) == MOTECH_OK);
 
     before_init();
     TEST_CHECK(IN_KeymapInit() == MOTECH_OK && IN_KeymapInit() == MOTECH_OK);
@@ -360,7 +360,7 @@ int main(void) {
     applied_map();
     labels();
 
-    motech_input_destroy(map);
+    IN_MapsDestroy(&maps);
     InTest_Destroy();
     puts("input_stress_keymap ok");
     return 0;

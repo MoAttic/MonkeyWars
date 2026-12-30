@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "input/in_padproc.h"
+#include "input/in_players.h"
 #include "input/in_seat.h"
 #include "test_check.h"
 

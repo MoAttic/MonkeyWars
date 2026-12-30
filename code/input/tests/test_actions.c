@@ -93,20 +93,27 @@ static void hostile_commands_are_refused(void)
 }
 
 /**
- * The map holds every action and axis of the plugin, with distinct ids.
+ * Every seat has a map of the own with every action and axis, and the menu and the mouse share one more.
  */
-static void map_holds_every_target(void)
+static void maps_hold_every_target(void)
 {
-    MoTechInputMap *map = motech_input_create();
+    IN_Maps maps;
     IN_MapIds ids;
-    TEST_CHECK(map != nullptr && IN_MapDefine(map, &ids) == MOTECH_OK);
-    TEST_CHECK(motech_input_find_action(map, "p8_dright") >= 0 && motech_input_find_axis(map, "p8_walk") >= 0 &&
-               motech_input_find_action(map, "p9_a") < 0);
-    for (int seat = 1; seat < IN_PLAYERS; ++seat)
-        TEST_CHECK(ids.action[seat][IN_ACT_A] != ids.action[seat - 1][IN_ACT_A] && ids.axis[seat][IN_AXIS_WALK] != ids.axis[seat - 1][IN_AXIS_WALK]);
-    TEST_CHECK(ids.action[0][IN_ACT_A] != ids.action[1][IN_ACT_A] && ids.menu[IN_MENU_UP] != ids.menu[IN_MENU_OPTIONS]);
-    TEST_CHECK(ids.axis[0][IN_AXIS_MOVE_X] != ids.axis[0][IN_AXIS_MOVE_Y] && ids.mouse_x != ids.mouse_y);
-    motech_input_destroy(map);
+    TEST_CHECK(IN_MapsCreate(&maps, nullptr) == MOTECH_ERR_INVALID && IN_MapsCreate(&maps, &ids) == MOTECH_OK);
+    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
+        for (int target = 0; target < IN_ACT_BUTTON_COUNT; ++target)
+            TEST_CHECK(motech_input_find_action(maps.seat[seat], IN_TargetName(target)) == ids.action[target]);
+        TEST_CHECK(motech_input_find_axis(maps.seat[seat], "walk") == ids.axis[IN_AXIS_WALK]);
+        TEST_CHECK(motech_input_find_action(maps.seat[seat], "confirm") < 0 && motech_input_find_axis(maps.seat[seat], "mouse_x") < 0);
+        for (int other = 0; other < seat; ++other)
+            TEST_CHECK(maps.seat[seat] != maps.seat[other]);
+    }
+    for (int menu = 0; menu < IN_MENU_COUNT; ++menu)
+        TEST_CHECK(motech_input_find_action(maps.shared, IN_MenuTargetName(menu)) == ids.menu[menu]);
+    TEST_CHECK(ids.action[IN_ACT_A] != ids.action[IN_ACT_B] && ids.menu[IN_MENU_UP] != ids.menu[IN_MENU_OPTIONS]);
+    TEST_CHECK(ids.axis[IN_AXIS_MOVE_X] != ids.axis[IN_AXIS_MOVE_Y] && ids.mouse_x != ids.mouse_y);
+    IN_MapsDestroy(&maps);
+    TEST_CHECK(!maps.shared && !maps.seat[0] && !maps.seat[IN_PLAYERS - 1]);
 }
 
 /**
@@ -119,7 +126,7 @@ int main(void)
     pad_and_menu_forms();
     foreign_commands_are_refused();
     hostile_commands_are_refused();
-    map_holds_every_target();
+    maps_hold_every_target();
     printf("input actions passed\n");
     return 0;
 }

@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "in_cpak.h"
+#include "in_players.h"
 #include "in_pak.h"
 #include "in_pak_seed.h"
 #include "in_pakfmt.h"

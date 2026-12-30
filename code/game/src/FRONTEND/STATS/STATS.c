@@ -113,8 +113,10 @@ void Frontend_AccumulatePlayerStatistics(void) {
     Shared_PlayerSettingsRecord *playerOptions;
 
     for (playerIndex = 0; playerIndex < IN_PLAYERS; playerIndex++) {
-        if (g_profileSlotIndices[playerIndex][0] >= 0 && PlayerStore_KeepsRecord(playerIndex)) {
-            playerOptions = &g_gameSettings.playerSettings[playerIndex];
+        playerOptions = &g_gameSettings.playerSettings[playerIndex];
+        /* A bot may sit in the slot of a profile loaded for a match before. */
+        const bool person = playerOptions->locked == 0 && g_profileSlotIndices[playerIndex][0] >= 0;
+        if (person && PlayerStore_KeepsRecord(playerIndex)) {
             accumulatedCount = g_playerStatisticsAccumulatedKills[playerIndex][0] + playerOptions->score;
             if (accumulatedCount > 99999) {
                 g_playerStatisticsAccumulatedKills[playerIndex][0] = 99999;

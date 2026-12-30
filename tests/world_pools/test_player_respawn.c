@@ -3,6 +3,7 @@
  * dialog group of its run type. An index or type past a table reads neither. A new life also starts with no slow time
  * left, so the next cast lasts its own time only. The real unit runs. */
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "input/in_players.h"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/SHAREDPLAYER.H"

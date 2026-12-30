@@ -8,7 +8,7 @@
 
 #include <string.h>
 
-enum { SEATS = 4, ACHIEVEMENTS = 50, FLAG_BITS = 80 };
+enum { SEATS = IN_PLAYERS, ACHIEVEMENTS = 50, FLAG_BITS = 80 };
 
 _Static_assert(sizeof g_profileRankTitles == 20 * sizeof(char *), "the title table has twenty entries");
 

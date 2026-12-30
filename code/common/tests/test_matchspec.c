@@ -283,7 +283,7 @@ static void validating(void) {
     BAD(map, 36, "arena");
     BAD(mode, 0, "mode");
     BAD(mode, 3, "mode");
-    BAD(players, 5, "players");
+    BAD(players, COM_MATCH_HUMANS + 1, "players");
     BAD(difficulty, 5, "difficulty");
     BAD(difficulty, -1, "difficulty");
     BAD(minutes, 121, "minutes");

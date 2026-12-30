@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The named actions and axes the Input plugin defines on the MoTech input map.
+ * @module The named actions and axes the Input plugin defines on its MoTech input maps.
  *
- * Every player owns the fourteen pad buttons as actions and seven axes. Digital stick, look
- * and walk binds are axis contributions, so eight players stay inside MOTECH_INPUT_MAX_ACTIONS.
+ * Every player owns the fourteen pad buttons as actions and seven axes, on a map of the own (in_map.h). Digital stick, look
+ * and walk binds are axis contributions.
  * A bind in config.cfg names its target as "+p<player>_<name>", for example "bind x +p1_a".
  */
 #ifndef IN_ACTIONS_H

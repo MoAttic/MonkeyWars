@@ -2,6 +2,7 @@
 /* A round reset of a player whose indexes are outside the scoreboard and the local profiles, in
  * every mode, with no stage preset. The real unit runs. */
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "input/in_players.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "COMMON/SHAREDPLAYER.H"

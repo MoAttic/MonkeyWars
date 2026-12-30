@@ -435,11 +435,11 @@ static void checkBootPress(void) {
                "a sequence press counts once");
 }
 
-/* The pak probe of the boot probes the four ports as it starts and leaves for the port notice on its first tick. */
+/* The pak probe of the boot probes every port as it starts and leaves for the port notice on its first tick. */
 static void checkBootPakProbe(void) {
     s_probed = s_target_calls = 0;
     Session_InitializeFrontendScreenState(s_session);
-    Test_Check(s_probed == 1234, "each of the four ports is probed once");
+    Test_Check(s_probed == 12345678, "each port is probed once");
     Session_UpdateBootPakProbe(s_session);
     Test_Check(s_target_calls == 1 && s_target == BOOT_MODE_PORT_NOTICE, "the first tick leaves for the port notice");
 }

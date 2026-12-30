@@ -55,7 +55,7 @@ static void mouse_button(int button, bool down)
 }
 
 /**
- * The plugin registers on the engine as the Input kind and builds one map of the contract size.
+ * The plugin registers on the engine as the Input kind and builds a map for each seat and a shared one.
  */
 static void builds_and_registers(void)
 {
@@ -63,9 +63,10 @@ static void builds_and_registers(void)
     const MoTechPluginInfo info = IN_Plugin();
     TEST_CHECK(info.kind == MOTECH_PLUGIN_INPUT && info.api == IN_InputApi());
     TEST_CHECK(motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK);
-    TEST_CHECK(IN_Map() != nullptr && IN_Config() != nullptr);
-    TEST_CHECK(motech_input_find_action(IN_Map(), "p1_a") >= 0 && motech_input_find_action(IN_Map(), "p8_dright") >= 0);
-    TEST_CHECK(motech_input_find_axis(IN_Map(), "p2_move_x") >= 0 && motech_input_find_axis(IN_Map(), "mouse_y") >= 0);
+    const IN_Maps *maps = IN_PluginMaps();
+    TEST_CHECK(maps != nullptr && IN_Config() != nullptr);
+    TEST_CHECK(motech_input_find_action(maps->seat[0], "a") >= 0 && motech_input_find_action(maps->seat[7], "dright") >= 0);
+    TEST_CHECK(motech_input_find_axis(maps->seat[1], "move_x") >= 0 && motech_input_find_axis(maps->shared, "mouse_y") >= 0);
     TEST_CHECK(IN_Plugin().api == info.api);
 }
 

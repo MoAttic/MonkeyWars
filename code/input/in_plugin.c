@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Input plugin: SDL events into MoTechInputEvent, the shared input map, Controller Pak and rumble.
+ * @module The Input plugin: SDL events into MoTechInputEvent, the input maps, Controller Pak and rumble.
  */
 #include "in_plugin.h"
 
@@ -25,7 +25,7 @@
 
 enum { HELD_RELEASES_MAX = 256 };
 
-static MoTechInputMap *map;
+static IN_Maps maps; /* empty until IN_Plugin built them */
 static IN_MapIds ids;
 static MoTechConfig *config;
 static MoTechConsole *console;
@@ -94,12 +94,11 @@ static int register_statements(void)
 }
 
 /**
- * Frees the map after a failed build.
+ * Frees the maps after a failed build.
  */
 static void abandon(void)
 {
-    motech_input_destroy(map);
-    map = nullptr;
+    IN_MapsDestroy(&maps);
 }
 
 /**
@@ -119,7 +118,7 @@ static void menu_keys_follow(const MoTechInputEvent *event, bool down)
 }
 
 /**
- * Centres every analog and scripted stick on the map. An open console takes no axis event, so a stick held when it opens
+ * Centres every analog and scripted stick on the maps. An open console takes no axis event, so a stick held when it opens
  * would otherwise stay deflected, also after it is let go.
  */
 static void centre_sticks(void)
@@ -132,13 +131,13 @@ static void centre_sticks(void)
         for (size_t i = 0; i < sizeof axes / sizeof axes[0]; ++i) {
             const MoTechInputEvent centre = {
                 .type = MOTECH_INPUT_AXIS, .device = MOTECH_DEVICE_GAMEPAD, .code = IN_CODE_PAD(player, axes[i])};
-            motech_input_handle_event(map, &centre);
+            IN_MapsHandle(&maps, &centre);
         }
 }
 
 /**
  * Starts the frame: edges clear, console transitions release held keys and centre held sticks, text input follows the
- * console and a tapped name entry, and a changed bind table rebuilds the map.
+ * console and a tapped name entry, and a changed bind table rebuilds the maps.
  */
 static void frame_begin(void)
 {
@@ -155,19 +154,19 @@ static void frame_begin(void)
             MoTechInputEvent releases[HELD_RELEASES_MAX];
             const size_t count = IN_SdlHeld(releases, HELD_RELEASES_MAX);
             for (size_t i = 0; i < count; ++i) {
-                motech_input_handle_event(map, &releases[i]);
+                IN_MapsHandle(&maps, &releases[i]);
                 menu_keys_follow(&releases[i], false);
             }
             centre_sticks();
         }
     }
     IN_SdlTextInput(open);
-    motech_input_begin_frame(map);
+    IN_MapsBeginFrame(&maps);
     IN_RigTick();
     const uint64_t now = IN_KeymapSignature(config);
     if (now != signature) {
         signature = now;
-        const int status = IN_KeymapApply(config, map, &ids);
+        const int status = IN_KeymapApply(config, &maps, &ids);
         if (status < 0)
             IN_Log(MOTECH_LOG_ERROR, "the binds are refused: %s", motech_status_name(status));
     }
@@ -201,7 +200,7 @@ static void pointer_push(MoTechPointerEventKind kind, MoTechPointerButton button
 /**
  * Turns one mouse input event into the pointer events of the menus: a move, a primary press and release, a wheel notch
  * and a secondary press, which is back.
- * @param event The event the map just took.
+ * @param event The event the maps just took.
  */
 static void pointer_record(const MoTechInputEvent *event)
 {
@@ -276,7 +275,7 @@ static bool runs_command_alone(const MoTechInputEvent *event)
 }
 
 /**
- * Feeds one event to the binding capture first, then to the map. While the console is open the map gets nothing: the keys of
+ * Feeds one event to the binding capture first, then to the maps. While the console is open the maps get nothing: the keys of
  * the console went to it with their SDL event.
  * @param event The event just taken from the ring.
  * @return True when the capture took the event, so the engine must not see it and run the bind of the key.
@@ -291,7 +290,7 @@ static bool feed(const MoTechInputEvent *event)
         menu_snapshot(before);
         IN_PadDown pad_before;
         IN_PadSnapshot(&pad_before);
-        motech_input_handle_event(map, event);
+        IN_MapsHandle(&maps, event);
         menu_keys_follow(event, true);
         IN_PadLatch(&pad_before);
         menu_snapshot(after);
@@ -323,7 +322,7 @@ static bool feed(const MoTechInputEvent *event)
 static int poll(void *self, MoTechInputEvent *event)
 {
     (void)self;
-    if (!map)
+    if (!maps.shared)
         return 0;
     if (!frame_open) {
         frame_open = true;
@@ -353,7 +352,7 @@ MoTechPluginInfo IN_Plugin(void)
                                    .api_size = sizeof input_api,
                                    .name = "monkeywars-input",
                                    .api = &input_api};
-    if (map)
+    if (maps.shared)
         return info;
     MoTechEngine *engine = Sys_Engine();
     if (!engine) {
@@ -362,12 +361,7 @@ MoTechPluginInfo IN_Plugin(void)
     }
     config = motech_engine_config(engine);
     console = motech_engine_console(engine);
-    map = motech_input_create();
-    if (!map) {
-        IN_Log(MOTECH_LOG_ERROR, "the input map could not be created");
-        return (MoTechPluginInfo){0};
-    }
-    int status = IN_MapDefine(map, &ids);
+    int status = IN_MapsCreate(&maps, &ids);
     if (status >= 0)
         status = IN_KeymapInit();
     if (status >= 0)
@@ -397,22 +391,14 @@ const MoTechInputApi *IN_InputApi(void)
     return &input_api;
 }
 
-/**
- * Returns the shared MoTech input action and axis map.
- * @return Active MoTechInputMap pointer, or nullptr before initialization.
- */
-MoTechInputMap *IN_Map(void)
+const IN_Maps *IN_PluginMaps(void)
 {
-    return map;
+    return maps.shared ? &maps : nullptr;
 }
 
-/**
- * Returns the ids of the shared map.
- * @return The ids, or nullptr before IN_Plugin built the map.
- */
 const IN_MapIds *IN_Ids(void)
 {
-    return map ? &ids : nullptr;
+    return maps.shared ? &ids : nullptr;
 }
 
 /**
@@ -421,7 +407,7 @@ const IN_MapIds *IN_Ids(void)
  */
 MoTechConfig *IN_Config(void)
 {
-    return map ? config : nullptr;
+    return maps.shared ? config : nullptr;
 }
 
 /**
@@ -441,11 +427,11 @@ bool IN_MenuDown(int seat, int target)
     static const int scripted[IN_MENU_COUNT] = {
         IN_ACT_DUP, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, IN_ACT_A, IN_ACT_B, IN_ACT_CUP,
     };
-    if (!map || seat < 0 || seat >= IN_PLAYERS || target < 0 || target >= IN_MENU_COUNT)
+    if (!maps.shared || seat < 0 || seat >= IN_PLAYERS || target < 0 || target >= IN_MENU_COUNT)
         return false;
     return (menu_keys_held[seat] & IN_KeymapMenuPadKeys(target)) != 0u ||
-           (seat == 0 && motech_input_action_down(map, ids.menu[target])) ||
-           (IN_ScriptPresent(seat) && motech_input_action_down(map, ids.action[seat][scripted[target]]));
+           (seat == 0 && motech_input_action_down(maps.shared, ids.menu[target])) ||
+           (IN_ScriptPresent(seat) && motech_input_action_down(maps.seat[seat], ids.action[scripted[target]]));
 }
 
 uint32_t IN_ConsumeMenuEdges(int seat)
@@ -510,7 +496,7 @@ void IN_ClearMenuInputs(void)
 }
 
 /**
- * Saves the Controller Pak cards, closes the gamepads and frees the input map.
+ * Saves the Controller Pak cards, closes the gamepads and frees the input maps.
  * The engine owner calls it once after the game mod shut down.
  */
 void IN_Shutdown(void)
@@ -519,7 +505,7 @@ void IN_Shutdown(void)
         IN_Log(MOTECH_LOG_ERROR, "a Controller Pak could not be saved at shutdown");
     IN_RigStop();
     IN_SdlShutdown();
-    if (map)
+    if (maps.shared)
         abandon();
     IN_ClearMenuInputs();
     for (int seat = 0; seat < IN_PLAYERS; ++seat)

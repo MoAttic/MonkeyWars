@@ -403,7 +403,7 @@ typedef struct {
     MoTechCvarRegistry *cvars;
     MoTechConsole *console;
     MoTechConfig *config;
-    MoTechInputMap *map;
+    IN_Maps maps;
     IN_MapIds ids;
 } Keys;
 
@@ -412,22 +412,21 @@ static void keys_open(Keys *keys)
     keys->cvars = motech_cvar_registry_create();
     keys->console = motech_console_create(keys->cvars);
     keys->config = motech_config_create(keys->console, keys->cvars, NULL);
-    keys->map = motech_input_create();
-    Test_Check(keys->config && keys->map && IN_MapDefine(keys->map, &keys->ids) == MOTECH_OK, "a config and a map");
+    Test_Check(keys->config && IN_MapsCreate(&keys->maps, &keys->ids) == MOTECH_OK, "a config and the maps");
 }
 
 static void keys_close(Keys *keys)
 {
-    motech_input_destroy(keys->map);
+    IN_MapsDestroy(&keys->maps);
     motech_config_destroy(keys->config);
     motech_console_destroy(keys->console);
     motech_cvar_registry_destroy(keys->cvars);
 }
 
-static void press(MoTechInputMap *map, uint32_t device, uint32_t code, float value)
+static void press(const IN_Maps *maps, uint32_t device, uint32_t code, float value)
 {
     const MoTechInputEvent event = {.type = MOTECH_INPUT_BUTTON, .device = device, .code = code, .value = value};
-    motech_input_handle_event(map, &event);
+    IN_MapsHandle(maps, &event);
 }
 
 /** A missing or damaged key, player or target binds nothing and leaves the key as it was. */
@@ -513,40 +512,42 @@ static void apply_binds(void)
     Keys keys;
     keys_open(&keys);
     Test_Check(IN_KeymapFactory(keys.config) == MOTECH_OK &&
-                   IN_KeymapApply(keys.config, keys.map, &keys.ids) == MOTECH_OK,
+                   IN_KeymapApply(keys.config, &keys.maps, &keys.ids) == MOTECH_OK,
                "factory binds");
-    press(keys.map, MOTECH_DEVICE_KEYBOARD, IN_KeymapKeyCode(SDL_SCANCODE_W), 1.0f);
-    Test_Check(motech_input_axis_value(keys.map, keys.ids.axis[0][IN_AXIS_KEY_Y]) == 1.0f &&
-                   motech_input_action_down(keys.map, keys.ids.menu[IN_MENU_UP]),
+    press(&keys.maps, MOTECH_DEVICE_KEYBOARD, IN_KeymapKeyCode(SDL_SCANCODE_W), 1.0f);
+    Test_Check(motech_input_axis_value(keys.maps.seat[0], keys.ids.axis[IN_AXIS_KEY_Y]) == 1.0f &&
+                   motech_input_action_down(keys.maps.shared, keys.ids.menu[IN_MENU_UP]),
                "W walks and moves the menu");
-    press(keys.map, MOTECH_DEVICE_KEYBOARD, IN_KeymapKeyCode(SDL_SCANCODE_S), 1.0f);
-    Test_Check(motech_input_axis_value(keys.map, keys.ids.axis[0][IN_AXIS_KEY_Y]) == 0.0f, "W and S cancel");
+    press(&keys.maps, MOTECH_DEVICE_KEYBOARD, IN_KeymapKeyCode(SDL_SCANCODE_S), 1.0f);
+    Test_Check(motech_input_axis_value(keys.maps.seat[0], keys.ids.axis[IN_AXIS_KEY_Y]) == 0.0f, "W and S cancel");
     for (int seat = 0; seat < IN_PLAYERS; ++seat) {
-        press(keys.map, MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(seat, 0), 1.0f);
-        Test_Check(motech_input_action_down(keys.map, keys.ids.action[seat][IN_ACT_R]), "each pad jumps its player");
+        press(&keys.maps, MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(seat, 0), 1.0f);
+        for (int other = 0; other < IN_PLAYERS; ++other)
+            Test_Check(motech_input_action_down(keys.maps.seat[other], keys.ids.action[IN_ACT_R]) == (other <= seat),
+                       "each pad jumps its player alone");
     }
     Test_Check(IN_KeymapMenuPadKeys(IN_MENU_CONFIRM) == 1U, "pad0 confirms");
 
     motech_config_unbind_all(keys.config);
-    Test_Check(IN_KeymapApply(keys.config, keys.map, &keys.ids) == MOTECH_OK &&
+    Test_Check(IN_KeymapApply(keys.config, &keys.maps, &keys.ids) == MOTECH_OK &&
                    IN_KeymapMenuPadKeys(IN_MENU_CONFIRM) == 0,
                "a new apply drops the old binds");
 
     static const char *const keys_of_one_action[] = {"g", "h", "i", "j", "k", "l", "m"};
     for (size_t i = 0; i < sizeof keys_of_one_action / sizeof keys_of_one_action[0]; ++i)
         Test_Check(IN_KeymapAssign(keys.config, keys_of_one_action[i], 0, IN_ACT_A) == MOTECH_OK, "assign");
-    Test_Check(IN_KeymapApply(keys.config, keys.map, &keys.ids) == MOTECH_OK, "seven keys on one action");
+    Test_Check(IN_KeymapApply(keys.config, &keys.maps, &keys.ids) == MOTECH_OK, "seven keys on one action");
 
     motech_config_unbind_all(keys.config);
     Test_Check(motech_config_bind(keys.config, "g", "say hello; ;+nothing") == MOTECH_OK &&
-                   IN_KeymapApply(keys.config, keys.map, &keys.ids) == MOTECH_OK,
+                   IN_KeymapApply(keys.config, &keys.maps, &keys.ids) == MOTECH_OK,
                "a command of no target is left alone");
     Test_Check(motech_config_bind(keys.config, "g", "+a") == MOTECH_OK &&
-                   IN_KeymapApply(keys.config, keys.map, &keys.ids) == MOTECH_ERR_INVALID,
+                   IN_KeymapApply(keys.config, &keys.maps, &keys.ids) == MOTECH_ERR_INVALID,
                "a keyboard key has no pad of every player");
     Test_Check(motech_config_bind(keys.config, "g", "+p1_a") == MOTECH_OK &&
                    motech_config_bind(keys.config, "pad26", "+menu_up") == MOTECH_OK &&
-                   IN_KeymapApply(keys.config, keys.map, &keys.ids) == MOTECH_ERR_INVALID,
+                   IN_KeymapApply(keys.config, &keys.maps, &keys.ids) == MOTECH_ERR_INVALID,
                "a pad key past the half axes is no menu key");
     keys_close(&keys);
 }

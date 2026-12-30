@@ -707,7 +707,7 @@ static void boot_reaches_the_title(void) {
                    g_gameSession.simFrozen == 0,
                "the boot starts in the mode switch toward the pak probe with the clock free");
     arrive(MODE_NOTICE);
-    Test_Check(s_probed == 1234, "the boot probes the four ports once each");
+    Test_Check(s_probed == 12345678, "the boot probes every port once");
     Test_Check(s_depth[UI_LAYER_MENU] == 0, "the probe opens no screen");
     boot_presses();
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_PRESS, "the title shows the press page");

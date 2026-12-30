@@ -307,7 +307,7 @@ static void award_commands(MoTechConsole *console) {
     refused(console, &profiles, "icon mask 12g", "usage: icon mask");
     refused(console, &profiles, "icon mask 00000000000000001", "usage: icon mask");
     refused(console, &profiles, "icon wipe", "usage: icon <list");
-    refused(console, &profiles, "badge all 4", "no such profile");
+    refused(console, &profiles, "badge all 8", "no such profile");
     refused(console, &profiles, "badge all -1", "no such profile");
     refused(console, &profiles, "badge all 2", "profile 2 is not in use");
     refused(console, &profiles, "badge all 0 0", "too many arguments");

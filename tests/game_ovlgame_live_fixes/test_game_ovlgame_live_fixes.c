@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "COMMON/CONTROLLER_SESSION_OPERATIONS.H"
+#include "input/in_players.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/OBJB.H"
 #include "COMMON/WORLD.H"

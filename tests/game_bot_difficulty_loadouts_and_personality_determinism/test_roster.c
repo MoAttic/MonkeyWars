@@ -137,7 +137,7 @@ static void check_demo(void) {
         Com_RngReseed(seed);
         Random_SetupRandomTeams();
         u32 characters = 0;
-        int seated = 0;
+        int seated = 0, watched = 0;
         for (int i = 0; i < SEATS; ++i) {
             const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
             if (seat->enabled != 1) {
@@ -147,8 +147,11 @@ static void check_demo(void) {
             Test_Check((characters & (1u << (u32)seat->character)) == 0, "no character twice");
             characters |= 1u << (u32)seat->character;
             Test_Check(seat->team == TIERS - 1 && seat->variant < TIERS, "hard bots, any costume");
+            Test_Check(seat->locked == 1, "every seat of the demo is a bot, though a person may sit in its slot in another match");
+            watched += seat->watched;
             ++seated;
         }
+        Test_Check(watched >= 1 && watched <= 4 && watched != 3, "the first ones have the views");
         Test_Check(seated >= 2 && seated <= PLAYERS, "two to four demo players");
         counts |= 1u << (u32)seated;
     }

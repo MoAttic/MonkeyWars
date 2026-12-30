@@ -102,8 +102,8 @@ static void check_previews(void) {
     memset(&entry, g_seam.fill, sizeof entry);
     for (s32 character = -2; character <= 20; character++) {
         const bool known = character >= 0 && character <= 18 && character != 15 && character != 16;
-        for (s32 player = -1; player <= SEAM_PLAYERS; player++) {
-            const bool seated = player >= 0 && player < SEAM_PLAYERS;
+        for (s32 player = -1; player <= UI_SELECT_PLAYERS; player++) {
+            const bool seated = player >= 0 && player < UI_SELECT_PLAYERS;
             const int status = Menu_LoadLoadoutPreview(&preview, character, player);
             Test_Check(status == (known && seated ? MOTECH_OK : MOTECH_ERR_INVALID),
                        "only a roster character in a bay loads");
@@ -234,7 +234,7 @@ static void fresh_match(void) {
     for (int i = 0; i < SEATS; i++) {
         g_gameSettings.playerSettings[i].enabled = 0;
     }
-    for (int i = 0; i < SEAM_PLAYERS; i++) {
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         g_localPlayerProfiles[i].player = -1;
         ProfilePlayerBytes()[(size_t)i * COSTUME_STRIDE] = 0;
         memset(ProfileStorage() + COSTUMES_AT + (size_t)i * COSTUME_STRIDE, i + 1, 19);
@@ -309,7 +309,7 @@ static void play_bays(int players) {
         Test_Check(Menu_StepPlayerCostume(i) == MOTECH_OK && menu.players[i].choice == 1 % (i + 1),
                    "the costume turns");
     }
-    Test_Check(Menu_CountCostumes(-1, 146) == 1 && Menu_CountCostumes(SEAM_PLAYERS, 146) == 1,
+    Test_Check(Menu_CountCostumes(-1, 146) == 1 && Menu_CountCostumes(UI_SELECT_PLAYERS, 146) == 1,
                "no seat has one costume");
     Test_Check(Menu_ChoosePlayerCharacter(players, 0) == MOTECH_ERR_INVALID,
                "a free or missing seat chooses nothing");

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The bridge between config.cfg binds and the MoTech input map.
+ * @module The bridge between config.cfg binds and the MoTech input maps.
  */
 #include "in_keymap.h"
 
@@ -161,15 +161,15 @@ uint32_t IN_KeymapMenuPadKeys(int target)
 }
 
 /**
- * Binds the source of one key to one parsed statement on the map.
- * @param map The map to bind on.
- * @param ids The ids of the map.
+ * Binds the source of one key to one parsed statement on the map of its player or on the shared one.
+ * @param maps The maps to bind on.
+ * @param ids The ids of the maps.
  * @param source The key source, with the pad code still the plain pad key number for a gamepad key.
  * @param player Zero based player, IN_PLAYER_ANY or IN_PLAYER_MENU.
  * @param target The IN_Target or IN_MenuTarget value.
  * @return MOTECH_OK, MOTECH_ERR_EXISTS counts as success, or another negative status.
  */
-static int bind_statement(MoTechInputMap *map, const IN_MapIds *ids, MoTechInputSource source, int player, int target)
+static int bind_statement(const IN_Maps *maps, const IN_MapIds *ids, MoTechInputSource source, int player, int target)
 {
     const bool pad = source.device == MOTECH_DEVICE_GAMEPAD;
     if (player == IN_PLAYER_MENU) {
@@ -179,7 +179,7 @@ static int bind_statement(MoTechInputMap *map, const IN_MapIds *ids, MoTechInput
             menu_pad_keys[target] |= 1u << source.code;
             return MOTECH_OK;
         }
-        const int status = motech_input_bind_action(map, ids->menu[target], source);
+        const int status = motech_input_bind_action(maps->shared, ids->menu[target], source);
         return status < 0 && status != MOTECH_ERR_EXISTS ? status : MOTECH_OK;
     }
     if (player == IN_PLAYER_ANY && !pad)
@@ -192,7 +192,7 @@ static int bind_statement(MoTechInputMap *map, const IN_MapIds *ids, MoTechInput
             each.code = IN_CODE_PAD(owner, source.code);
         int status;
         if (target < IN_ACT_BUTTON_COUNT) {
-            status = motech_input_bind_action(map, ids->action[owner][target], each);
+            status = motech_input_bind_action(maps->seat[owner], ids->action[target], each);
         } else {
             /* A key has no travel, so it moves on axes of its own that no dead zone or sensitivity of a pad shapes. */
             const int across = pad ? IN_AXIS_MOVE_X : IN_AXIS_KEY_X;
@@ -210,7 +210,7 @@ static int bind_statement(MoTechInputMap *map, const IN_MapIds *ids, MoTechInput
             case IN_ACT_LOOK_RIGHT: axis = IN_AXIS_LOOK_X; break;
             default: break;
             }
-            status = motech_input_bind_axis(map, ids->axis[owner][axis], each, scale, 0.0f);
+            status = motech_input_bind_axis(maps->seat[owner], ids->axis[axis], each, scale, 0.0f);
         }
         if (status < 0 && status != MOTECH_ERR_EXISTS)
             return status;
@@ -220,11 +220,11 @@ static int bind_statement(MoTechInputMap *map, const IN_MapIds *ids, MoTechInput
 
 /**
  * Binds the sources the plugin itself owns: analog sticks, mouse motion and scripted presses.
- * @param map The map to bind on.
- * @param ids The ids of the map.
+ * @param maps The maps to bind on.
+ * @param ids The ids of the maps.
  * @return MOTECH_OK or the first negative status.
  */
-static int bind_internal(MoTechInputMap *map, const IN_MapIds *ids)
+static int bind_internal(const IN_Maps *maps, const IN_MapIds *ids)
 {
     static const struct {
         int axis;
@@ -237,52 +237,53 @@ static int bind_internal(MoTechInputMap *map, const IN_MapIds *ids)
         float scale;
     } scripted[] = {{IN_ACT_STICK_RIGHT, IN_AXIS_MOVE_X, 1.0f}, {IN_ACT_STICK_UP, IN_AXIS_MOVE_Y, 1.0f}};
     for (int player = 0; player < IN_PLAYERS; ++player) {
+        MoTechInputMap *map = maps->seat[player];
         for (size_t i = 0; i < sizeof sticks / sizeof sticks[0]; ++i) {
             const MoTechInputSource source = {MOTECH_DEVICE_GAMEPAD, MOTECH_INPUT_AXIS, IN_CODE_PAD(player, IN_PAD_ANALOG_BASE + sticks[i].sdl_axis)};
-            const int status = motech_input_bind_axis(map, ids->axis[player][sticks[i].axis], source, sticks[i].scale, 0.0f);
+            const int status = motech_input_bind_axis(map, ids->axis[sticks[i].axis], source, sticks[i].scale, 0.0f);
             if (status < 0)
                 return status;
         }
         for (int target = 0; target < IN_ACT_BUTTON_COUNT; ++target) {
             const MoTechInputSource source = {MOTECH_DEVICE_GAMEPAD, MOTECH_INPUT_BUTTON, IN_CODE_PAD(player, IN_PAD_SCRIPT_BASE + target)};
-            const int status = motech_input_bind_action(map, ids->action[player][target], source);
+            const int status = motech_input_bind_action(map, ids->action[target], source);
             if (status < 0)
                 return status;
         }
         for (size_t i = 0; i < sizeof scripted / sizeof scripted[0]; ++i) {
             const MoTechInputSource source = {MOTECH_DEVICE_GAMEPAD, MOTECH_INPUT_AXIS, IN_CODE_PAD(player, IN_PAD_SCRIPT_BASE + scripted[i].target)};
-            const int status = motech_input_bind_axis(map, ids->axis[player][scripted[i].axis], source, scripted[i].scale, 0.0f);
+            const int status = motech_input_bind_axis(map, ids->axis[scripted[i].axis], source, scripted[i].scale, 0.0f);
             if (status < 0)
                 return status;
         }
     }
     const MoTechInputSource motion_x = {MOTECH_DEVICE_MOUSE, MOTECH_INPUT_MOTION, MOTECH_MOTION_X};
     const MoTechInputSource motion_y = {MOTECH_DEVICE_MOUSE, MOTECH_INPUT_MOTION, MOTECH_MOTION_Y};
-    int status = motech_input_bind_axis(map, ids->mouse_x, motion_x, 1.0f, 0.0f);
+    int status = motech_input_bind_axis(maps->shared, ids->mouse_x, motion_x, 1.0f, 0.0f);
     if (status < 0)
         return status;
-    return motech_input_bind_axis(map, ids->mouse_y, motion_y, 1.0f, 0.0f);
+    return motech_input_bind_axis(maps->shared, ids->mouse_y, motion_y, 1.0f, 0.0f);
 }
 
 /**
- * Clears every action and axis of the map.
- * @param map The map to clear.
- * @param ids The ids of the map.
+ * Clears every action and axis of the maps.
+ * @param maps The maps to clear.
+ * @param ids The ids of the maps.
  */
-static void clear_all(MoTechInputMap *map, const IN_MapIds *ids)
+static void clear_all(const IN_Maps *maps, const IN_MapIds *ids)
 {
     for (int player = 0; player < IN_PLAYERS; ++player) {
         for (int target = 0; target < IN_ACT_BUTTON_COUNT; ++target)
-            motech_input_clear_action(map, ids->action[player][target]);
+            motech_input_clear_action(maps->seat[player], ids->action[target]);
         for (int axis = 0; axis < IN_AXIS_KIND_COUNT; ++axis)
-            motech_input_clear_axis(map, ids->axis[player][axis]);
+            motech_input_clear_axis(maps->seat[player], ids->axis[axis]);
     }
     for (int menu = 0; menu < IN_MENU_COUNT; ++menu) {
-        motech_input_clear_action(map, ids->menu[menu]);
+        motech_input_clear_action(maps->shared, ids->menu[menu]);
         menu_pad_keys[menu] = 0;
     }
-    motech_input_clear_axis(map, ids->mouse_x);
-    motech_input_clear_axis(map, ids->mouse_y);
+    motech_input_clear_axis(maps->shared, ids->mouse_x);
+    motech_input_clear_axis(maps->shared, ids->mouse_y);
 }
 
 /**
@@ -319,7 +320,7 @@ static int each_statement(const char *command, int (*fn)(void *user, const char 
 }
 
 typedef struct ApplyState {
-    MoTechInputMap *map;
+    const IN_Maps *maps;
     const IN_MapIds *ids;
     MoTechInputSource source;
     const char *key;
@@ -338,32 +339,32 @@ static int apply_statement(void *user, const char *statement)
     int target = 0;
     if (!IN_CommandParse(statement, &player, &target))
         return 0;
-    const int status = bind_statement(state->map, state->ids, state->source, player, target);
+    const int status = bind_statement(state->maps, state->ids, state->source, player, target);
     if (status < 0)
         IN_Log(MOTECH_LOG_ERROR, "bind %s %s refused: %s", state->key, statement, motech_status_name(status));
     return status;
 }
 
 /**
- * Rebuilds every binding of the map from the binds of the config.
+ * Rebuilds every binding of the maps from the binds of the config.
  * @param config The config that holds the binds.
- * @param map The map to rebuild.
- * @param ids The ids of the map.
- * @return MOTECH_OK, or the first negative status of a bind the map refused.
+ * @param maps The maps to rebuild.
+ * @param ids The ids of the maps.
+ * @return MOTECH_OK, or the first negative status of a bind a map refused.
  */
-int IN_KeymapApply(const MoTechConfig *config, MoTechInputMap *map, const IN_MapIds *ids)
+int IN_KeymapApply(const MoTechConfig *config, const IN_Maps *maps, const IN_MapIds *ids)
 {
     if (!ready)
         return MOTECH_ERR_CONTRACT;
-    clear_all(map, ids);
-    int status = bind_internal(map, ids);
+    clear_all(maps, ids);
+    int status = bind_internal(maps, ids);
     if (status < 0)
         return status;
     for (size_t i = 0; i < NAME_COUNT; ++i) {
         const char *command = motech_config_binding(config, names[i]);
         if (!command)
             continue;
-        ApplyState state = {.map = map, .ids = ids, .key = names[i]};
+        ApplyState state = {.maps = maps, .ids = ids, .key = names[i]};
         if (motech_config_key_parse(names[i], &state.source) != MOTECH_OK)
             return MOTECH_ERR_CONTRACT;
         status = each_statement(command, apply_statement, &state);

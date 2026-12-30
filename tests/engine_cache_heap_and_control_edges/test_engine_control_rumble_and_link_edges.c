@@ -93,7 +93,7 @@ extern int g_sessionOptionResetMode;
 extern int g_controllerPakState[IN_PLAYERS];
 extern u8 g_controllerInputReady;
 
-enum { PORTS = 4, NODES = 3 };
+enum { PORTS = IN_PLAYERS, NODES = 3 };
 
 /* The seams outside the units. */
 static float s_strength;
@@ -318,7 +318,7 @@ static void test_combined_sticks(void) {
     }
     Test_Check(g_combinedControllerProfile.previousStickX == 80 &&
                    g_combinedControllerProfile.previousStickY == -80,
-               "four full sticks stop at the range and keep their direction");
+               "eight full sticks stop at the range and keep their direction");
     g_controllerProfiles[2].connected = 0;
     g_controllerProfiles[2].stickX = 127;
     Control_CommitControllerInputs();

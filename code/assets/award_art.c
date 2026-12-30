@@ -284,7 +284,8 @@ static void bleed_colours(Pack_Image *picture, bool *coloured, Reached queue) {
         for (long dy = -1; dy <= 1; dy++) {
             for (long dx = -1; dx <= 1; dx++) {
                 const long next_x = x + dx, next_y = y + dy;
-                if (next_x < 0 || next_x >= width || next_y < 0 || next_y >= height || coloured[next_y * width + next_x]) {
+                const bool in_row = next_x >= 0 && next_x < width, in_column = next_y >= 0 && next_y < height;
+                if (!in_row || !in_column || coloured[next_y * width + next_x]) {
                     continue;
                 }
                 const long next = next_y * width + next_x;
@@ -347,7 +348,8 @@ static void close_outside(Pack_Image *picture, Reached queue) {
  * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOMEM.
  */
 int AwardArt_Face(Pack_Image *picture) {
-    if (picture == nullptr || picture->rgba == nullptr || picture->width == 0 || picture->height == 0) {
+    const bool held = picture != nullptr && picture->rgba != nullptr;
+    if (!held || picture->width == 0 || picture->height == 0) {
         return MOTECH_ERR_INVALID;
     }
     const size_t texels = (size_t)picture->width * picture->height;

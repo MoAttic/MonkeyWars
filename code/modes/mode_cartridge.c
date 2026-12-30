@@ -195,7 +195,10 @@ void Cartridge_SetTogether(MoTechGameMatch *match, uint32_t seats) {
  * @return True when it is so.
  */
 bool Cartridge_AreTogether(const MoTechGameMatch *match, uint32_t one, uint32_t other) {
-    return one == other || (together(match, one) && together(match, other));
+    if (one == other) {
+        return true;
+    }
+    return together(match, one) && together(match, other);
 }
 
 /**

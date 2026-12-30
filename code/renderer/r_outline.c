@@ -128,11 +128,15 @@ static void cells_write(const Mask *mask, MoTechLightRow *rows) {
     for (int y = 0; y < R_OUTLINE_CELLS; ++y) {
         for (int x = 0; x < R_OUTLINE_CELLS; ++x)
             line[x] = cell_covered(mask, x, y);
-        for (int x = 0; x < R_OUTLINE_CELLS; ++x)
-            cells[y][x] = soften(line[x > 0 ? x - 1 : 0], line[x], line[x < LAST ? x + 1 : LAST]);
+        for (int x = 0; x < R_OUTLINE_CELLS; ++x) {
+            const float before = line[x > 0 ? x - 1 : 0];
+            const float after = line[x < LAST ? x + 1 : LAST];
+            cells[y][x] = soften(before, line[x], after);
+        }
     }
     for (int y = 0; y < R_OUTLINE_CELLS; ++y) {
-        const float *before = cells[y > 0 ? y - 1 : 0], *after = cells[y < LAST ? y + 1 : LAST];
+        const float *before = cells[y > 0 ? y - 1 : 0];
+        const float *after = cells[y < LAST ? y + 1 : LAST];
         for (int x = 0; x < R_OUTLINE_CELLS; ++x)
             line[x] = soften(before[x], cells[y][x], after[x]);
         memcpy(rows + y * ((R_OUTLINE_ROWS - 1) / R_OUTLINE_CELLS), line, sizeof line);
@@ -147,7 +151,8 @@ static void place_fit(Place *place, const R_OutlinePart *parts) {
     const float size = fmaxf(width, height);
     const bool shown = size > 0.0f && isfinite(size);
     const float cells = shown ? ((float)R_OUTLINE_CELLS - 2.0f * BORDER) / size : 0.0f;
-    const float columns = shown ? cells / wide : 0.0f, lines = shown ? cells / high : 0.0f;
+    const float columns = shown ? cells / wide : 0.0f;
+    const float lines = shown ? cells / high : 0.0f;
     const float half = (float)R_OUTLINE_CELLS * 0.5f;
     const float left = shown ? half - 0.5f * (box.low.x + box.high.x) * columns : half;
     const float below = shown ? half - 0.5f * (box.low.y + box.high.y) * lines : half;

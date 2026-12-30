@@ -344,7 +344,8 @@ static bool add_link(MoTechRng *rng, Layout *out, bool hang) {
         for (int i = 0; i < WAYS && out->kind[cell] == TRIALS_MATCH; i++) {
             const int next = cell_of(cell, &ways[i]);
             const bool beside_branch = hang && next >= 0 && row_of(next) == out->base;
-            if (next >= 0 && !beside_branch && (out->kind[next] == NO_KIND) == hang && is_free(out, cell, next)) {
+            const bool allowed = next >= 0 && !beside_branch;
+            if (allowed && (out->kind[next] == NO_KIND) == hang && is_free(out, cell, next)) {
                 from[count] = cell;
                 to[count++] = next;
             }

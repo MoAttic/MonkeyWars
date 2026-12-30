@@ -48,8 +48,10 @@ static const R_LevelLight *level_show(void) {
     const Pack_LightProfile profile = {0};
     Pack_BakedLight bake = {.exposure = 1.0f, .ceiling = 1.0f, .piece_count = PIECES, .light_scale = 1.0f};
     bake.pieces = calloc(PIECES, sizeof *bake.pieces);
-    bake.light = (Pack_Image){.rgba = calloc(1, 4), .width = 1, .height = 1};
-    bake.visibility = (Pack_Image){.rgba = calloc(1, 4), .width = 1, .height = 1};
+    bake.light = (Pack_Image){.width = 1, .height = 1};
+    bake.light.rgba = calloc(1, 4);
+    bake.visibility = (Pack_Image){.width = 1, .height = 1};
+    bake.visibility.rgba = calloc(1, 4);
     bake.air = (Pack_LightProbes){.step = {1.0f, 1.0f, 1.0f}, .count = {1, 1, 1}, .sky_scale = 1.0f, .bounce_scale = 1.0f};
     bake.air.probes = calloc(37, 1);
     Test_Check(bake.pieces && bake.light.rgba && bake.visibility.rgba && bake.air.probes, "memory for a small bake");

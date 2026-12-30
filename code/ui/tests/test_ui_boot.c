@@ -338,7 +338,8 @@ static void check_hold(const UI_Assets *assets)
         if (q->image)
             continue;
         const MoTechRect at = flat++ ? start.fill : start.track;
-        Test_Check(q->dst.x == at.x && q->dst.y == at.y && q->dst.w == at.w && q->dst.h == at.h, "the bar has not moved");
+        Test_Check(q->dst.x == at.x && q->dst.y == at.y, "the bar has not moved");
+        Test_Check(q->dst.w == at.w && q->dst.h == at.h, "the bar has kept its size");
     }
     Test_Check(flat == 2, "the track and the fill are the only bar");
     UI_BootExtractSet(nullptr, nullptr);

@@ -159,7 +159,9 @@ EDGE_STUB(void, Sys_VideoSetBootExtract, struct MoTechExtractScreen *screen, con
 }
 
 static bool same_rect(MoTechRect a, MoTechRect b) {
-    return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
+    const bool placed = a.x == b.x && a.y == b.y;
+    const bool sized = a.w == b.w && a.h == b.h;
+    return placed && sized;
 }
 
 /* Checks that the frame that changes the font has the lines and the fill of the one before it, each in its place. */

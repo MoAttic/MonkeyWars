@@ -118,11 +118,14 @@ static void frames_become_rectangles(void) {
 }
 
 static bool same_rect(MoTechRect a, MoTechRect b) {
-    return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
+    const bool placed = a.x == b.x && a.y == b.y;
+    const bool sized = a.w == b.w && a.h == b.h;
+    return placed && sized;
 }
 
 static bool same_color(MoTechExtractColor a, MoTechExtractColor b) {
-    return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+    const bool tinted = a.r == b.r && a.g == b.g && a.b == b.b;
+    return tinted && a.a == b.a;
 }
 
 /* Checks that two frames differ in their font and the case of their letters at most. */
@@ -145,8 +148,9 @@ static void same_picture(const SysExtractPaint *a, const SysExtractPaint *b) {
         const SysExtractQuad *one = &a->quad[i], *two = &b->quad[i];
         Test_Check(one->skin == two->skin && same_color(one->color, two->color), "of the same kind and color");
         const bool rows = fabsf(one->y - two->y) <= 1.0f && fabsf(one->h - two->h) <= 0.01f;
-        const bool columns = one->skin == SYS_EXTRACT_TEXT || (one->x == two->x && one->w == two->w);
-        Test_Check(rows && columns, "in the same place");
+        const bool columns = one->x == two->x && one->w == two->w;
+        Test_Check(rows, "in the same rows");
+        Test_Check(columns || one->skin == SYS_EXTRACT_TEXT, "in the same columns");
     }
 }
 
@@ -173,8 +177,9 @@ static void the_font_swaps_in_place(void) {
         static MoTechExtractFrame before, paused, after;
         static SysExtractPaint first, last;
         Test_Check(motech_extract_screen_init(&screen, 2u, (MoTechExtractSounds){silent, nullptr}) == MOTECH_OK &&
-                       motech_extract_screen_progress(&screen, &work) == MOTECH_OK &&
-                       motech_extract_screen_add_rom(&screen, "NUS-NRWE-USA") == MOTECH_OK &&
+                       motech_extract_screen_progress(&screen, &work) == MOTECH_OK,
+                   "a screen at its font step");
+        Test_Check(motech_extract_screen_add_rom(&screen, "NUS-NRWE-USA") == MOTECH_OK &&
                        motech_extract_screen_frame(&screen, w, h, &before) == MOTECH_OK,
                    "the row stands at the font step");
         Test_Check(motech_extract_screen_fonts_ready(&screen, &theme) == MOTECH_OK &&

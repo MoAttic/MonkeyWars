@@ -48,7 +48,7 @@ f32 g_motionTrackDecodeRangeEnd;
 s32 g_motionTrackSourceFrameCount;
 s32 g_motionTrackRotationFrameCount;
 s32 g_creditsControllerButtons;
-UnitLight g_pointLightBuffer[64];
+UnitLight g_pointLightBuffer[POINT_LIGHT_SLOTS];
 struct Shield g_damageBoneBoundsShield;
 int g_geometryViewEffect;
 s32 g_modelBatchPass;

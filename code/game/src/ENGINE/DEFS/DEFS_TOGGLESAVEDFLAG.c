@@ -7,7 +7,7 @@
 void Defs_ToggleSavedFlag(void) {
     g_pointLightBufferOffset = g_pointLightSavedBufferOffset;
     if (g_pointLightSavedBufferOffset == 0) {
-        g_pointLightSavedBufferOffset = 32;
+        g_pointLightSavedBufferOffset = POINT_LIGHTS_EACH_FRAME;
         return;
     }
     g_pointLightSavedBufferOffset = 0;

@@ -1,6 +1,7 @@
 #ifndef COMMON_LIGHTDATA_H
 #define COMMON_LIGHTDATA_H
 #include "TYPES.H"
+#include "qcommon/com_seat.h"
 
 extern float g_cosineEaseAngleScale;
 
@@ -27,6 +28,13 @@ struct UnitLight {
     s16 falloff;
     u16 near;
     u16 range;
+};
+
+/* The slots of g_pointLightBuffer. Every view fills eight of them, any seat may have a view, and two frames take turns. */
+enum {
+    POINT_LIGHTS_EACH_VIEW = 8,
+    POINT_LIGHTS_EACH_FRAME = POINT_LIGHTS_EACH_VIEW * COM_SEAT_MAX,
+    POINT_LIGHT_SLOTS = 2 * POINT_LIGHTS_EACH_FRAME
 };
 
 extern void Defs_ToggleBit(u8 *bits, s32 bitIndex);

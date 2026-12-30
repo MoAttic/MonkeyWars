@@ -251,9 +251,6 @@ s32 Defs_ReadResourceWord(s32 byteOffset) {
     return Cache_SectionKey(Cache_RootSections(), 0);
 }
 
-/* The slots of g_pointLightBuffer. Each view fills eight of them. */
-enum { DEFS_POINT_LIGHT_SLOTS = 64, DEFS_VIEW_LIGHTS = 8 };
-
 /* A view space coordinate as the halfword of a light: held at the ends of its range, zero for no number. */
 static s16 light_coordinate(f32 value) {
     if (!(value > (f32)INT16_MIN)) {
@@ -289,14 +286,14 @@ void Defs_SetupPointLights(char *view) {
     node = ((struct CDLight_t *)(Gdynlight_GetFirstLight(&g_world.resources.dynamicLightPool)));
 #line 400
     if (node == 0) {
-        g_pointLightBufferOffset += 8;
+        g_pointLightBufferOffset += POINT_LIGHTS_EACH_VIEW;
         return;
     }
-    if (g_pointLightBufferOffset < 0 || g_pointLightBufferOffset > DEFS_POINT_LIGHT_SLOTS - DEFS_VIEW_LIGHTS) {
+    if (g_pointLightBufferOffset < 0 || g_pointLightBufferOffset > POINT_LIGHT_SLOTS - POINT_LIGHTS_EACH_VIEW) {
         G_Fatal("Defs_SetupPointLights: the view starts at light slot %d of %d", (int)g_pointLightBufferOffset,
-                (int)DEFS_POINT_LIGHT_SLOTS);
+                (int)POINT_LIGHT_SLOTS);
     }
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < POINT_LIGHTS_EACH_VIEW; i++) {
         if (node != 0 && node->m_bEnabled != 0) {
             data = ((LightData *)(node->m_pROMLight));
 #line 410
@@ -344,7 +341,7 @@ void Defs_SetupPointLights(char *view) {
 #line 430
         }
     }
-    g_pointLightBufferOffset += 8;
+    g_pointLightBufferOffset += POINT_LIGHTS_EACH_VIEW;
 }
 
 /* g_DefsEncodedWords_Defs.CPP */

@@ -226,7 +226,7 @@ static int even_lines(void) {
 static void bay_of_awards(void) {
     HonorsModel model;
     set_player((Earned){.medals = 1, .awards = 2, .held = 1});
-    s_awards[1].goal = "FINISH A MATCH WITH 4 PLAYERS ON ONE SCREEN";
+    Com_Text(s_awards[1].goal, sizeof s_awards[1].goal, "FINISH A MATCH WITH 4 PLAYERS ON ONE SCREEN");
     start(0);
     Test_Check(focus() == HONORS_ITEM_AWARD && shown("=NOT EARNED YET") == 0, "an earned award does not say it is locked");
     Test_Check(Honors_Model(HONORS_OWNER_AWARDS, 1920, 1080, &model) && model.coin == nullptr, "and an award is no coin");
@@ -396,6 +396,24 @@ static void career_page(void) {
     Test_Check(top() == HONORS_OWNER_HUB, "back leaves");
 }
 
+/** The glass of a 4:3 window and that of a 16:9 one both hold two columns, whose rows are sized together and do not overlap. */
+static void career_columns(void) {
+    static const float widths[] = {174.0f, 272.0f};
+    const HonorsCareerView view = {.name = "NEW", .rank = "NOVICE"};
+    for (size_t w = 0; w < sizeof widths / sizeof widths[0]; w++) {
+        const MwuiNode rows = HonorsCareer_Rows(&view, 0, widths[w]);
+        const float middle = 0.5f * widths[w];
+        int left = 0, right = 0;
+        for (int i = 0; i < rows.child_count; i++) {
+            const MwuiNode *node = &rows.children[i];
+            left += node->even != 0 && node->cells.x + node->cells.w < middle;
+            right += node->even != 0 && node->cells.x > middle;
+        }
+        Test_Check(count_even(&rows) == 2 * HONORS_CAREER_ROWS && left == 14 && right == 14,
+                   "seven rows stand whole on each side of the middle, sized with all others");
+    }
+}
+
 /** A new player sees zeros and no division by none. */
 static void new_career(void) {
     s_career = (HonorsCareer){.fighter_name = "TUROK"};
@@ -444,6 +462,7 @@ int main(void) {
     new_awards();
     bay_of_awards();
     even_career();
+    career_columns();
     arrows();
     career_page();
     new_career();

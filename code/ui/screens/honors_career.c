@@ -21,6 +21,8 @@ static constexpr float RULE_H = 0.8f;
 static constexpr int RULE_ALPHA = 170;
 /** The free glass at each side and between the two columns, as shares of the glass. */
 static constexpr float SIDE_SHARE = 0.063f, GAP_SHARE = 0.045f;
+/** The same on a glass as narrow as that of a 4:3 window, whose columns take more of it so that their letters stay larger. */
+static constexpr float NARROW_GLASS = 200.0f, NARROW_SIDE_SHARE = 0.04f, NARROW_GAP_SHARE = 0.035f;
 /** The height of a line, how large its label and its number are, and the part of the line the label takes. */
 static constexpr float LINE_H = 12.0f, LABEL_LETTERS = 0.9f, NUMBER_LETTERS = 1.25f, LABEL_SHARE = 0.78f;
 
@@ -172,7 +174,9 @@ static void add_ratio(Glass *glass, Group group, int line, const HonorsCareerVie
 MwuiNode HonorsCareer_Rows(const HonorsCareerView *view, float left, float width) {
     static Glass glass;
     const HonorsCareer *career = &view->career;
-    const float side = SIDE_SHARE * width, gap = GAP_SHARE * width, column = 0.5f * (width - 2.0f * side - gap);
+    const bool narrow = width < NARROW_GLASS;
+    const float side = (narrow ? NARROW_SIDE_SHARE : SIDE_SHARE) * width, gap = (narrow ? NARROW_GAP_SHARE : GAP_SHARE) * width;
+    const float column = 0.5f * (width - 2.0f * side - gap);
     const float second = left + side + column + gap;
     const Group combat = {left + side, UPPER_Y, column}, enemies = {second, UPPER_Y, column};
     const Group record = {combat.x, LOWER_Y, column}, specials = {second, LOWER_Y, column};

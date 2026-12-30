@@ -672,8 +672,8 @@ static void check_art(const MoTechImage *const banks[BANKS])
         darkest = row[4 * x] < darkest ? row[4 * x] : darkest;
     }
     Test_Check(widest <= SOFT, "the inset has no edge left in the rock");
-    Test_Check(darkest == INSET_TONE + MENU_ROCK_LIFT && row[0] == ROCK_TONE + MENU_ROCK_LIFT,
-               "the inset and the rock keep their tones away from the seam, lifted alike");
+    Test_Check(darkest == INSET_TONE && row[0] == ROCK_TONE,
+               "the inset and the rock keep their tones away from the seam");
     UI_AssetsFree(healed);
     free(big_rock);
     free(big_inset);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The healing of the menu rock: the patch seam, the grain, the cubic enlargement and the lift. See menu_rock.h.
+ * @module The healing of the menu rock: the patch seam, the grain and the cubic enlargement. See menu_rock.h.
  */
 #include "menu_rock.h"
 
@@ -187,15 +187,6 @@ int menu_rock_smooth(uint8_t *rgba, int width, int height)
     }
     free(lines);
     return MOTECH_OK;
-}
-
-void menu_rock_lift(uint8_t *rgba, size_t texels)
-{
-    if (!rgba || texels > SIZE_MAX / 4u)
-        return; /* no picture, or more texels than a buffer can hold */
-    for (size_t i = 0; i < 4u * texels; ++i)
-        if (i % 4u != 3u)
-            rgba[i] = (uint8_t)(rgba[i] > 255 - MENU_ROCK_LIFT ? 255 : rgba[i] + MENU_ROCK_LIFT);
 }
 
 int menu_rock_zoom(int width, int height)

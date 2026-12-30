@@ -212,36 +212,24 @@ static int borrowed_check(const MoTechImage *image)
 }
 
 /**
- * Generates the smooth continuous title vignette texture (top, bottom and radial smoothsteps over calm stone).
+ * Generates the title vignette texture: the fades to black at the head and the foot of the original's title picture. Measured
+ * on that picture against the bare stone, in shares of its height. The stone between them keeps all of its light, and nothing
+ * fades toward the sides.
  */
 static int build_vignette(UI_Assets *assets)
 {
-    const float top_end = 0.30f, top_max = 0.85f;
-    const float bottom_start = 0.60f, bottom_max = 0.88f;
-    const float radial_inner = 0.45f, radial_outer = 1.00f, radial_max = 0.28f;
-    const float stone_light = 0.86f;
-    const float fw = (float)VIGNETTE_W, fh = (float)VIGNETTE_H;
-    const float half_diag = 0.5f * hypotf(fw, fh);
+    const float head_black = 0.033f, head_full = 0.308f;
+    const float foot_full = 0.726f, foot_black = 0.977f;
     uint8_t *rgba = calloc((size_t)VIGNETTE_W * (size_t)VIGNETTE_H, 4u);
     if (!rgba)
         return MOTECH_ERR_NOMEM;
     for (int y = 0; y < VIGNETTE_H; ++y) {
-        const float fy = ((float)y + 0.5f) / fh;
-        const float top_t = fminf(fmaxf(fy / top_end, 0.0f), 1.0f);
-        const float top = 1.0f - top_max * (1.0f - Com_Smoothstep(top_t));
-        const float bot_t = fminf(fmaxf((fy - bottom_start) / (1.0f - bottom_start), 0.0f), 1.0f);
-        const float bottom = 1.0f - bottom_max * Com_Smoothstep(bot_t);
-        for (int x = 0; x < VIGNETTE_W; ++x) {
-            const float fx = ((float)x + 0.5f) / fw;
-            const float d = hypotf((fx - 0.5f) * fw, (fy - 0.5f) * fh) / half_diag;
-            const float rad_t = fminf(fmaxf((d - radial_inner) / (radial_outer - radial_inner), 0.0f), 1.0f);
-            const float round = 1.0f - radial_max * Com_Smoothstep(rad_t);
-            const float light = top * bottom * round * stone_light;
-            const long alpha = lroundf(255.0f * (1.0f - light));
-            const long nonnegative = alpha < 0 ? 0 : alpha;
-            rgba[((size_t)y * (size_t)VIGNETTE_W + (size_t)x) * 4u + 3u] =
-                (uint8_t)(nonnegative > 255 ? 255 : nonnegative);
-        }
+        const float at = ((float)y + 0.5f) / (float)VIGNETTE_H;
+        const float head = fminf(fmaxf((at - head_black) / (head_full - head_black), 0.0f), 1.0f);
+        const float foot = fminf(fmaxf((foot_black - at) / (foot_black - foot_full), 0.0f), 1.0f);
+        const uint8_t alpha = (uint8_t)lroundf(255.0f * (1.0f - Com_Smoothstep(head) * Com_Smoothstep(foot)));
+        for (int x = 0; x < VIGNETTE_W; ++x)
+            rgba[((size_t)y * (size_t)VIGNETTE_W + (size_t)x) * 4u + 3u] = alpha;
     }
     assets->vignette_rgba = rgba;
     assets->vignette_image = (MoTechImage){VIGNETTE_W, VIGNETTE_H, rgba};
@@ -292,7 +280,6 @@ static int build_backdrops(UI_Assets *assets)
         free(rgba);
         return status;
     }
-    menu_rock_lift(rgba, (size_t)rock->width * (size_t)rock->height);
     const int zoom = menu_rock_zoom((int)rock->width, (int)rock->height);
     if (zoom > 1) {
         uint8_t *large = menu_rock_enlarge(rgba, (int)rock->width, (int)rock->height, zoom);

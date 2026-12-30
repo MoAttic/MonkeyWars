@@ -104,7 +104,9 @@ static void check_rock(const Fixture *fixture, uint32_t width, uint32_t height)
     uint8_t *rock_px = malloc(bytes);
     static uint8_t inset_px[INSET_W * INSET_H * 4];
     Test_Check(rock_px != nullptr, "rock pixels");
-    memset(rock_px, 90, bytes);
+    static const uint8_t stone[4] = {63, 55, 42, 255};
+    for (size_t i = 0; i < bytes; i += sizeof stone)
+        memcpy(rock_px + i, stone, sizeof stone);
     memset(inset_px, 200, sizeof inset_px);
     const MoTechImage art[UI_ART_COUNT] = {{width, height, rock_px}, {INSET_W, INSET_H, inset_px}};
     UI_Assets *assets = nullptr;
@@ -112,10 +114,9 @@ static void check_rock(const Fixture *fixture, uint32_t width, uint32_t height)
                "an odd or tall rock composites");
     const MoTechImage *rock = UI_AssetsRock(assets);
     Test_Check(rock && rock->width == width && rock->height == height, "the rock keeps its size");
-    /* Clear of the inset and its seam the stone is one flat colour, lifted the same in the first texel and the last. */
-    const uint8_t flat[3] = {90 + MENU_ROCK_LIFT, 90 + MENU_ROCK_LIFT, 90 + MENU_ROCK_LIFT};
-    Test_Check(memcmp(rock->rgba, flat, 3) == 0 && memcmp(rock->rgba + bytes - 4u, flat, 3) == 0,
-               "the composite lifts the whole rock, to its last texel");
+    /* Clear of the inset and its seam the stone has the colour of its picture, in the first texel and the last. */
+    Test_Check(memcmp(rock->rgba, stone, 3) == 0 && memcmp(rock->rgba + bytes - 4u, stone, 3) == 0,
+               "the composite keeps the colour of the rock, to its last texel");
     check_added_sizes(assets);
     UI_AssetsFree(assets);
     free(rock_px);

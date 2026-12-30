@@ -900,16 +900,22 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
         }
         if (b == UI_BACKDROP_TITLE) {
             const MoTechImage *vig = UI_AssetsVignette(assets);
-            int min_alpha = 255, max_alpha = 0;
-            for (uint32_t i = 0; i < vig->width * vig->height; ++i) {
-                const int a = vig->rgba[i * 4u + 3u];
-                min_alpha = a < min_alpha ? a : min_alpha;
-                max_alpha = a > max_alpha ? a : max_alpha;
-            }
             Test_Check(drawn(rock_px) == 1 && drawn(vig_px) == 1,
                        "the title draws the seamless rock under one smooth vignette texture");
-            Test_Check(max_alpha > 200 && min_alpha > 20 && min_alpha < 60,
-                       "the title vignette is dark at the corners and leaves calm stone in the middle");
+            /* The light the original's title leaves on the stone, by the share of the height. */
+            static const struct {
+                float at, light;
+            } original[] = {{0.02f, 0.0f}, {0.139f, 0.345f}, {0.194f, 0.597f}, {0.35f, 1.0f}, {0.5f, 1.0f},
+                            {0.7f, 1.0f}, {0.806f, 0.753f}, {0.861f, 0.448f}, {0.99f, 0.0f}};
+            for (size_t i = 0; i < sizeof original / sizeof original[0]; ++i) {
+                const uint8_t *line = vig->rgba + (size_t)(original[i].at * (float)vig->height) * vig->width * 4u;
+                bool level = true;
+                for (uint32_t x = 0; x < vig->width; ++x)
+                    level = level && line[4u * x + 3u] == line[3];
+                Test_Check(level, "the title fades by height alone and not toward the sides");
+                Test_Check(near(1.0f - (float)line[3] / 255.0f, original[i].light, 0.04f),
+                           "the title stone keeps the light of the original");
+            }
         }
     }
     Test_Check(draws_by_backdrop[UI_BACKDROP_TITLE] == draws_by_backdrop[UI_BACKDROP_ROCK] + 1,

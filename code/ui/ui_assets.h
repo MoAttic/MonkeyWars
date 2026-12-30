@@ -198,14 +198,14 @@ const MoTechImage *UI_AssetsImage(const UI_Assets *assets, const char *key);
 const MoTechImage *UI_AssetsBackdrop(const UI_Assets *assets, UI_AssetsArt which);
 
 /**
- * The healed stone every rock screen shares: the rock with its inset patched in, its grain smoothed, enlarged and lifted.
+ * The healed stone every rock screen shares: the rock, enlarged, with its inset patched in and its grain smoothed.
  * @behavior Returns the single rock image ready to sample with linear filtering. menu_rock.h holds the healing.
  * @invariant The image lives as long as the assets. nullptr when assets is missing.
  */
 const MoTechImage *UI_AssetsRock(const UI_Assets *assets);
 
 /**
- * The smooth continuous title vignette texture.
+ * The title vignette texture: the fades to black at the head and the foot of the original's title.
  * @behavior Returns the precomputed black-alpha vignette covering the title rock under linear filtering.
  * @invariant The image lives as long as the assets. nullptr when assets is missing.
  */

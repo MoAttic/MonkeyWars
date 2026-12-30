@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The healing of the menu rock: the step across the patch, the grain, the lift and the cubic enlargement. */
+/* The healing of the menu rock: the step across the patch, the grain, the tone and the cubic enlargement. */
 #include "menu_rock.h"
 
 #include <stdio.h>
@@ -99,18 +99,25 @@ static void check_smooth(void)
 }
 
 /**
- * Checks that the lift adds one step to every channel, so it adds no hue, stops at white and leaves the alpha.
+ * Checks that the healing keeps the tone and the hue of a stone, down to its darkest cracks.
  */
-static void check_lift(void)
+static void check_tone(void)
 {
-    uint8_t px[8] = {60, 48, 36, 9, 250, 255, 0, 255};
-    menu_rock_lift(px, 2);
-    Test_Check(px[0] == 60 + MENU_ROCK_LIFT && px[1] == 48 + MENU_ROCK_LIFT && px[2] == 36 + MENU_ROCK_LIFT && px[3] == 9,
-               "every channel is lifted by the same step");
-    Test_Check(px[4] == 255 && px[5] == 255 && px[6] == MENU_ROCK_LIFT && px[7] == 255, "the lift stops at white");
-    menu_rock_lift(nullptr, 4);
-    menu_rock_lift(px, SIZE_MAX);
-    Test_Check(px[6] == MENU_ROCK_LIFT, "a texel count no buffer holds lifts nothing");
+    static const uint8_t tones[][3] = {{0, 0, 0}, {13, 11, 8}, {63, 55, 42}, {108, 96, 70}};
+    static uint8_t rock[ROCK_W * ROCK_H * 4];
+    for (size_t t = 0; t < sizeof tones / sizeof tones[0]; ++t) {
+        fill(rock, (size_t)ROCK_W * ROCK_H, 0);
+        for (size_t i = 0; i < (size_t)ROCK_W * ROCK_H; ++i)
+            memcpy(rock + 4 * i, tones[t], 3);
+        Test_Check(menu_rock_smooth(rock, ROCK_W, ROCK_H) == MOTECH_OK, "a coloured stone smooths");
+        uint8_t *large = menu_rock_enlarge(rock, ROCK_W, ROCK_H, MENU_ROCK_ZOOM);
+        Test_Check(large != nullptr, "a coloured stone enlarges");
+        bool same = true;
+        for (size_t i = 0; i < (size_t)ROCK_W * ROCK_H * MENU_ROCK_ZOOM * MENU_ROCK_ZOOM; ++i)
+            same = same && memcmp(large + 4 * i, tones[t], 3) == 0;
+        Test_Check(same, "the healed stone has the colour of the cartridge");
+        free(large);
+    }
 }
 
 /**
@@ -158,7 +165,7 @@ int main(void)
 {
     check_seam();
     check_smooth();
-    check_lift();
+    check_tone();
     check_enlarge();
     return 0;
 }

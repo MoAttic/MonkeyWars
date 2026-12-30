@@ -1452,6 +1452,51 @@ static void test_light_behind(void) {
     R_ModelRelease(model);
 }
 
+/** A preview with a light behind has a tile for that light too, so the body holds it off itself. With the shadows off it has none. */
+static void test_light_behind_shadow(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    float bones[2][16], modelview[16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    const float deep[16] = {[0] = 1.0f, [5] = 1.0f, [10] = -1.0f, [11] = -1.0f, [14] = -2.0f};
+    translation(modelview, -3.0f, -4.0f, -500.0f);
+    R_ModelState bay = plain_state(0);
+    bay.preview = true;
+    bay.lights = (R_LightState){.enabled = true, .ambient = {0.2f, 0.2f, 0.2f}, .diffuse_color = {0.5f, 0.5f, 0.5f},
+                                .diffuse_direction = {0.0f, 0.6f, 0.8f}, .rim = 0.75f, .rim_direction = {0.0f, 0.6f, -0.8f}};
+    R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
+    for (int on = 1; on >= 0; --on) {
+        R_LightsSetShadowQuality(on ? R_SHADOW_LOW : R_SHADOW_OFF);
+        Test_Check(R_ViewSet(0, deep, modelview) == MOTECH_OK, "a view is set");
+        frame_open();
+        for (uint64_t n = 0; n < 2; ++n) {
+            bay.caster = 700 + n;
+            Test_Check(R_ModelDraw(model, 0, bones, 2, &bay) == MOTECH_OK, "a preview");
+        }
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        const R_Pass *pass = packet.list.passes;
+        const R_LightSet *set = pass[0].lights;
+        Test_Check(set && set->preview_count == (on ? 4u : 0u) && set->tile_count == (on ? 4u : 0u),
+                   "each preview has two rows and two tiles with the shadows on");
+        for (uint32_t n = 0; n < 2; ++n) {
+            Test_Check(pass[n].own_shadow == (on ? 1u + 2u * n : 0u) && pass[n].behind_shadow == (on ? 2u + 2u * n : 0u),
+                       "and names both");
+            Test_Check(R_ValidatePass(&pass[n]), "such a pass validates");
+        }
+        for (uint32_t t = 0; on && set && t < set->tile_count; ++t)
+            Test_Check(set->tiles[t].light == (float)t && set->tiles[t].caster == (float)(1u + t / 2u),
+                       "each tile holds its own preview");
+        R_FramePacketFree(&packet);
+    }
+    view_with(0, 0.0f, 0.0f);
+    R_LightsReset();
+    R_ModelRelease(model);
+}
+
 /**
  * A solid preview takes no alpha blend from its state or its material, so it writes depth and casts on itself. Its texels
  * with no alpha stay open, and a part that adds its light keeps doing so.
@@ -3332,6 +3377,7 @@ static void run(bool smp) {
     test_elevated_throws_far();
     test_self_shadow();
     test_light_behind();
+    test_light_behind_shadow();
     test_solid_preview();
     test_level_light();
     test_level_light_needs_its_bake();

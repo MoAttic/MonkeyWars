@@ -180,6 +180,7 @@ typedef struct ShadowBody {
     bool weapon;                 /* the weapon in the hand of its player */
     bool pickup;                 /* an item, which takes its tiles after the other bodies */
     uint32_t own_light;          /* of a menu preview, the light row that shades it alone, counted from 1, else 0 */
+    uint32_t behind_light;       /* of a menu preview, the light row of the light behind it, counted from 1, else 0 */
     float level;                 /* what it takes of the light of the level */
     float air[6][4];             /* of a weapon, the even light on it in place of that of the probes */
 } ShadowBody;
@@ -201,7 +202,7 @@ typedef struct LightNote {
 } LightNote;
 
 static_assert(PACK_LIGHT_NAMED_MAX + PACK_LAMPS_MAX <= R_LEVEL_LIGHTS + 8, "eight lamps count on both sides");
-enum { PREVIEW_LIGHTS_MAX = 8 }; /* previews of one frame that shade themselves: the bays of a menu and a few signs */
+enum { PREVIEW_LIGHTS_MAX = 16 }; /* light rows of the previews of a frame: two each for the bays of a menu and signs */
 enum { FRAME_LIGHTS_MAX = R_LEVEL_LIGHTS + R_RIG_MAX_LIGHTS + R_MAX_DYNAMIC_LIGHTS + PREVIEW_LIGHTS_MAX };
 
 /** The level's lights and the dynamic lights of the frame, and the shadow tiles of its bodies. */
@@ -265,6 +266,7 @@ typedef struct DrawArgs {
     bool body;   /* the mesh is a part of a body that moves, in every view */
     uint32_t caster; /* the body the mesh belongs to, counted from 1, or 0 when it casts nothing */
     uint32_t own_light; /* the light row that shades a preview, counted from 1, or 0 */
+    uint32_t behind_light; /* the light row of the light behind a preview, counted from 1, or 0 */
     bool baked;      /* the vertex colours hold places in the baked images */
     const R_BodyLight *body_light;
 } DrawArgs;
@@ -1871,8 +1873,25 @@ static int body_note(uint64_t key, const R_Vertex *vertices, uint32_t count, siz
 }
 
 /**
- * Counts the vertices of a preview to its body, and gives that body the light row whose tile holds the light of the preview off
- * the preview alone. Every preview stands in a space of its own, so no two of them share a row. The caller holds the lock.
+ * Names the tile of one light of a preview in a row of its own. The row only names the tile: the light itself is in the colours
+ * of the vertices or in the pass. The caller holds the lock.
+ *
+ * @param row Row of the frame's lights to fill.
+ * @param to The way to the light, of some length.
+ */
+static void preview_row(size_t row, const float to[3]) {
+    const MoTechVec3 toward = {to[0], to[1], to[2]};
+    frame_lights.lights[row] = (MoTechLight){.type = MOTECH_LIGHT_DIRECTIONAL,
+                                             .flags = MOTECH_LIGHT_EFFECT,
+                                             .direction = motech_vec3_scale(motech_vec3_normalize(toward), -1.0f),
+                                             .color = {1.0f, 1.0f, 1.0f},
+                                             .intensity = 1.0e-6f};
+}
+
+/**
+ * Counts the vertices of a preview to its body, and gives that body the light rows whose tiles hold the light of the preview,
+ * and the light behind it if it has one, off the preview itself. Every preview stands in a space of its own, so no two of them
+ * share a row. A preview takes both of its rows or none. The caller holds the lock.
  *
  * @param state Draw state with the light of the preview.
  * @param vertices Vertices as the draw places them.
@@ -1886,19 +1905,19 @@ static int preview_note(const R_ModelState *state, const R_Vertex *vertices, uin
         return status;
     ShadowBody *own = &bodies[*out - 1u];
     const float *to = state->lights.diffuse_direction;
-    const MoTechVec3 toward = {to[0], to[1], to[2]};
+    const size_t rows = state->lights.rim > 0.0f ? 2u : 1u;
     R_LightSet *set = &frame_lights.set;
-    if (own->own_light != 0 || !state->lights.enabled || set->preview_count >= PREVIEW_LIGHTS_MAX ||
-        !(motech_vec3_length(toward) > 0.0f))
+    if (own->own_light != 0 || !state->lights.enabled || set->preview_count + rows > PREVIEW_LIGHTS_MAX ||
+        !(motech_vec3_length((MoTechVec3){to[0], to[1], to[2]}) > 0.0f))
         return MOTECH_OK;
-    const size_t row = set->light_count + set->preview_count++;
-    /* It only names the tile. The light itself is in the colours of the vertices. */
-    frame_lights.lights[row] = (MoTechLight){.type = MOTECH_LIGHT_DIRECTIONAL,
-                                             .flags = MOTECH_LIGHT_EFFECT,
-                                             .direction = motech_vec3_scale(motech_vec3_normalize(toward), -1.0f),
-                                             .color = {1.0f, 1.0f, 1.0f},
-                                             .intensity = 1.0e-6f};
+    const size_t row = set->light_count + set->preview_count;
+    set->preview_count += rows;
+    preview_row(row, to);
     own->own_light = (uint32_t)row + 1u;
+    if (rows == 2u) {
+        preview_row(row + 1u, state->lights.rim_direction);
+        own->behind_light = (uint32_t)row + 2u;
+    }
     return MOTECH_OK;
 }
 
@@ -2500,9 +2519,11 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
                                        .id = turn->number};
     const float thrown = b->elevated ? fmaxf(budget->throw_length, ELEVATED_THROW) : budget->throw_length;
     if (b->own_light != 0) {
-        /* Nothing behind a preview takes its shadow, so the tile ends close behind it and keeps its depth fine. */
+        /* Nothing behind a preview takes its shadow, so the tiles end close behind it and keep their depth fine. The row of the
+         * light behind follows that of the light of the preview. */
         const uint32_t row = b->own_light - 1u;
-        return tiles_plan(&caster, eyes, eye_count, &frame_lights.lights[row], &row, 1, 1, caster.radius);
+        const uint32_t rows[2] = {row, row + 1u}, held = b->behind_light != 0 ? 2u : 1u;
+        return tiles_plan(&caster, eyes, eye_count, &frame_lights.lights[row], rows, held, held, caster.radius);
     }
     const int status = level > 0 ? level_tiles_plan(b, &caster, eyes, eye_count, level, thrown) : MOTECH_OK;
     uint32_t count = 0;
@@ -3021,6 +3042,7 @@ static void pass_own(const DrawArgs *args, R_Pass *pass) {
     const R_ModelState *s = args->state;
     const bool keyed = s->lights.enabled && !s->vertex_light && mix_shaded(s->mix);
     pass->own_shadow = s->preview && keyed ? args->own_light : 0u;
+    pass->behind_shadow = 0;
     /* A preview has the shade of its own light in its colours, and the clear parts of a pickup show their paint as if under
      * it. A mapped surface that the level lights takes the map in that light instead. */
     const bool mapped = args->material->normal_map != 0 && keyed;
@@ -3031,6 +3053,7 @@ static void pass_own(const DrawArgs *args, R_Pass *pass) {
     if (rimmed && matrix_eye(pass->projection.matrix, &eye)) {
         memcpy(pass->eye, (const float[3]){eye.x, eye.y, eye.z}, sizeof pass->eye);
         pass->lighting.rim = s->lights.rim;
+        pass->behind_shadow = args->behind_light;
     }
 }
 
@@ -3688,6 +3711,7 @@ typedef struct BodyUse {
     size_t body;        /* its number, counted from 1, or 0 */
     uint32_t caster;    /* the same for a draw that casts, else 0 */
     uint32_t own_light; /* the light row that shades a preview, counted from 1, or 0 */
+    uint32_t behind_light; /* the light row of the light behind that preview, counted from 1, or 0 */
 } BodyUse;
 
 /** The vertices of a draw in the world. */
@@ -3833,6 +3857,7 @@ static int preview_use(const R_ModelState *state, const R_Vertex *vertices, uint
         }
     }
     use->own_light = use->body != 0 ? bodies[use->body - 1u].own_light : 0u;
+    use->behind_light = use->body != 0 ? bodies[use->body - 1u].behind_light : 0u;
     return MOTECH_OK;
 }
 
@@ -3958,6 +3983,7 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
     DrawArgs args = {.vertices = mesh.vertices,
                      .caster = use.caster,
                      .own_light = use.own_light,
+                     .behind_light = use.behind_light,
                      .normals = (const float(*)[3])mesh.normals,
                      .indices = p->indices,
                      .vertex_count = p->vertex_count,

@@ -175,10 +175,12 @@ static void light_behind_a_pass(void) {
     Sys_GpuBehindUniforms(block, &pass);
     Test_Check(block[16] == 7.0f && block[SYS_MATERIAL_BEHIND + 3] == 0.0f, "a pass with no light behind it keeps the camera");
     pass.lighting.rim = 0.5f;
+    pass.behind_shadow = 2;
     Sys_GpuBehindUniforms(block, &pass);
     Test_Check(block[16] == 3.0f && block[SYS_MATERIAL_BEHIND] == 0.6f && block[SYS_MATERIAL_BEHIND + 2] == -0.8f &&
                    block[SYS_MATERIAL_BEHIND + 3] == 0.5f,
                "one with it is seen from the eye of its bay");
+    Test_Check(block[SYS_MATERIAL_FADE + 1] == 2.0f, "and names the row whose tile holds that light off");
 }
 
 static void pass_validation(void) {

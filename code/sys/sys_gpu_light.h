@@ -129,6 +129,7 @@ static inline void Sys_GpuBehindUniforms(float *out, const R_Pass *pass) {
     memcpy(out + 16, pass->eye, sizeof pass->eye);
     memcpy(out + SYS_MATERIAL_BEHIND, pass->lighting.rim_direction, sizeof pass->lighting.rim_direction);
     out[SYS_MATERIAL_BEHIND + 3] = pass->lighting.rim;
+    out[SYS_MATERIAL_FADE + 1] = (float)pass->behind_shadow;
 }
 
 /**

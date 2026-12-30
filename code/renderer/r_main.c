@@ -429,7 +429,7 @@ static bool pass_state_ok(const R_Pass *pass) {
         return false;
     if (pass->texture_filter > R_TEXFILTER_POINT)
         return false;
-    const bool shadowed = pass->own_shadow || pass->own_shots;
+    const bool shadowed = pass->own_shadow || pass->behind_shadow || pass->own_shots;
     const bool shaded = pass->relief || pass->pickup || shadowed;
     if (shaded && !pass->lit)
         return false;
@@ -462,13 +462,20 @@ static bool light_values_ok(const R_LightSet *set) {
     return isfinite(set->rig_fog_near) && isfinite(set->rig_fog_far);
 }
 
-/* A preview that shades itself names a light row of its own, after the lights of the frame. */
+/* Whether a row is one of those of the previews, after the lights of the frame. */
+static bool preview_row_ok(uint32_t row, const R_LightSet *set) {
+    return row > set->light_count && row <= set->light_count + set->preview_count;
+}
+
+/* A preview that shades itself or its light behind names a light row of its own for each. */
 static bool own_shadow_ok(const R_Pass *pass, const R_LightSet *set) {
-    if (!pass->own_shadow)
+    if (!pass->own_shadow && !pass->behind_shadow)
         return true;
     if (pass->rig || !pass->lighting.enabled)
         return false;
-    return pass->own_shadow > set->light_count && pass->own_shadow <= set->light_count + set->preview_count;
+    if (pass->behind_shadow && (!(pass->lighting.rim > 0.0f) || !preview_row_ok(pass->behind_shadow, set)))
+        return false;
+    return !pass->own_shadow || preview_row_ok(pass->own_shadow, set);
 }
 
 /* What a pass takes from the rig and from the baked images of its level. */
@@ -617,7 +624,7 @@ static bool same_light_use(const R_Pass *last, const R_Pass *next) {
         return false;
     if (last->rig != next->rig || last->rig_inward != next->rig_inward || last->self_lit != next->self_lit)
         return false;
-    if (last->pickup != next->pickup || last->own_shadow != next->own_shadow)
+    if (last->pickup != next->pickup || last->own_shadow != next->own_shadow || last->behind_shadow != next->behind_shadow)
         return false;
     if (last->own_shots != next->own_shots || last->relief != next->relief)
         return false;

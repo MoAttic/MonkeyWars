@@ -140,6 +140,8 @@ static struct {
 
 /* The light of the lit passes of the next frame as previews with a light behind them, seen from the front, or NULL. */
 static const R_LightState *behind_light;
+/* The row whose tile holds that light off those passes, which then all cast into it, or 0. */
+static uint32_t behind_row;
 
 /* The normal map of every pass of the next frames, counted from 1, or 0, and the light of a relief pass. */
 static struct {
@@ -186,6 +188,8 @@ static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t 
         R_Pass *pass = &list.passes[i];
         pass->ui = true;
         pass->lighting = *behind_light;
+        pass->behind_shadow = behind_row;
+        pass->shadow_caster = behind_row ? 1u : 0u;
         memcpy(pass->eye, (const float[3]){0.0f, 0.0f, 100000.0f}, sizeof pass->eye);
     }
     static R_Material mapped;
@@ -297,6 +301,101 @@ static void check_shoulder(R_Build *build, const char *prefix) {
     check(fabsf(under[0].mean - 130.0f) < 15.0f && before < 1.25f, "the light of the draw alone draws no edge");
     check(after >= 1.55f && after <= 1.9f, "the light behind draws the edge of the design");
     check(fabsf(front[1].mean - front[0].mean) < 1.0f && fabsf(foot[1].mean - foot[0].mean) < 1.0f, "and leaves the front and the foot");
+}
+
+/* A quad that faces the eye, between two heights, with the colour of the skin under the light of a bay. */
+static void chest_quad(R_Vertex v[4], float normals[4][3], const R_LightState *bay, float low, float high) {
+    static const float ahead[3] = {0.0f, 0.0f, 1.0f};
+    for (int i = 0; i < 4; ++i) {
+        v[i] = (R_Vertex){.position = {i % 2 ? 0.9f : -0.9f, i / 2 ? high : low, 0.0f}, .color = {1.0f, 1.0f, 1.0f, 1.0f}};
+        R_LightShadeVertex(bay, ahead, v[i].color);
+        memcpy(normals[i], ahead, sizeof normals[i]);
+    }
+}
+
+/* A strap across a chest: a thin half round bar just ahead of a flat chest that reaches well over it. Its upper side is edge on
+ * to the eye and faces the light behind, as the outline of a shoulder does, but the chest stands between it and that light. With
+ * the tile of that light it draws no edge. Without the chest it is an outline and keeps its edge. */
+static void check_strap(R_Build *build, const char *prefix) {
+    static const uint8_t skin[4] = {195, 142, 112, 255};
+    static constexpr float RADIUS = 0.12f, AHEAD = 0.02f;
+    R_LightState bay = {.enabled = true, .ambient = {64.0f / 255.0f, 70.0f / 255.0f, 82.0f / 255.0f},
+                        .diffuse_color = {182.0f / 255.0f, 174.0f / 255.0f, 162.0f / 255.0f},
+                        .diffuse_direction = {0.282f, 0.763f, 0.581f}, .rim_direction = {0.351f, 0.619f, -0.702f}};
+    const R_MaterialSpec spec = R_MaterialDefault(R_RegisterTexture(1, 1, skin));
+    const R_MaterialHandle material = R_RegisterMaterial(&spec);
+    R_Vertex strap[(SLICES + 1) * 2], chest[4];
+    float strap_normals[(SLICES + 1) * 2][3], chest_normals[4][3];
+    uint32_t strap_indices[SLICES * 6];
+    static const uint32_t chest_indices[6] = {0, 1, 3, 0, 3, 2};
+    for (int i = 0; i < (SLICES + 1) * 2; ++i) {
+        const float turn = ((float)(i / 2) / (float)SLICES - 0.5f) * 3.14159265f;
+        const float normal[3] = {0.0f, sinf(turn), cosf(turn)};
+        strap[i] = (R_Vertex){.position = {i % 2 ? 0.9f : -0.9f, RADIUS * normal[1], AHEAD + RADIUS * normal[2]},
+                              .color = {1.0f, 1.0f, 1.0f, 1.0f}};
+        R_LightShadeVertex(&bay, normal, strap[i].color);
+        memcpy(strap_normals[i], normal, sizeof strap_normals[i]);
+    }
+    for (int i = 0; i < SLICES * 6; ++i) {
+        static const uint32_t corners[6] = {0, 1, 3, 0, 3, 2};
+        strap_indices[i] = (uint32_t)(i / 6) * 2u + corners[i % 6];
+    }
+    chest_quad(chest, chest_normals, &bay, -0.8f, 0.8f);
+    R_Draw parts[2];
+    for (int i = 0; i < 2; ++i) {
+        R_DrawInit(&parts[i]);
+        parts[i].vertices = i ? chest : strap;
+        parts[i].vertex_count = i ? 4 : (SLICES + 1) * 2;
+        parts[i].indices = i ? chest_indices : strap_indices;
+        parts[i].index_count = i ? 6 : SLICES * 6;
+        parts[i].material = material;
+        parts[i].normals = i ? (const float (*)[3])chest_normals : (const float (*)[3])strap_normals;
+        parts[i].lit = true;
+    }
+    const R_Draw *both[2] = {&parts[0], &parts[1]};
+    /* The light behind, as the model renderer states it: a row that only names the tile. */
+    const MoTechLight rear = {.type = MOTECH_LIGHT_DIRECTIONAL, .flags = MOTECH_LIGHT_EFFECT,
+                              .direction = {-0.351f, -0.619f, 0.702f}, .color = {1.0f, 1.0f, 1.0f}, .intensity = 1.0e-6f};
+    const MoTechShadowCaster body = {.center = {0.0f, 0.0f, 0.0f}, .radius = 1.25f, .id = 1};
+    const MoTechVec3 eye = {0.0f, 0.0f, 100.0f};
+    const MoTechShadowRequest request = {.lights = &rear, .casters = &body, .eyes = &eye, .light_count = 1, .caster_count = 1,
+                                         .eye_count = 1,
+                                         .budget = {.atlas_side = 1024, .tile_side_max = 256, .tile_side_min = 256,
+                                                    .tile_count = 8, .tiles_per_caster = 1, .throw_length = 1.25f}};
+    MoTechShadowPlan plan = {0};
+    MoTechLightRow row;
+    check(motech_shadow_plan(&request, &plan) == MOTECH_OK && plan.tile_count == 1 &&
+              motech_light_pack(&rear, 0, NULL, &plan, &row) == MOTECH_OK,
+          "the light behind has a tile");
+    const R_LightSet held = {.lights = &row, .preview_count = 1, .tiles = plan.tiles, .tile_count = plan.tile_count,
+                             .atlas_side = 1024, .shadow_quality = R_SHADOW_LOW};
+    R_BuildSetLights(build, &held);
+    /* No light behind, the light behind with nothing held off, with its tile, and with its tile and no chest. */
+    static const struct {
+        float rim;
+        uint32_t row, parts;
+    } runs[4] = {{0.0f, 0, 2}, {1.0f, 0, 2}, {1.0f, 1, 2}, {1.0f, 1, 1}};
+    float most[4] = {0};
+    for (int i = 0; i < 4; ++i) {
+        char path[1024];
+        unsigned w = 0, h = 0;
+        bay.rim = runs[i].rim;
+        behind_light = &bay;
+        behind_row = runs[i].row;
+        check(motech_text_format(path, sizeof(path), "%s-strap%d.ppm", prefix, i) == MOTECH_OK, "the frame path fits");
+        unsigned char *pixels = render(build, both, runs[i].parts, R_TEXFILTER_HARDWARE, path, &w, &h);
+        behind_light = NULL;
+        behind_row = 0;
+        if (!pixels)
+            return;
+        most[i] = band(pixels, w, h, 0.85f * RADIUS, 0.99f * RADIUS).most;
+        free(pixels);
+    }
+    printf("strap edge: %.0f plain, %.0f lit through the chest, %.0f held off, %.0f with no chest\n", (double)most[0],
+           (double)most[1], (double)most[2], (double)most[3]);
+    check(most[1] > most[0] + 30.0f, "with nothing held off the strap draws a streak");
+    check(fabsf(most[2] - most[0]) < 4.0f, "the chest holds the light behind off the strap");
+    check(most[3] > most[0] + 30.0f, "with no chest behind it the strap is an outline");
 }
 
 int main(int argc, char **argv) {
@@ -869,6 +968,7 @@ int main(int argc, char **argv) {
     }
     map_marks.map = 0;
     check_shoulder(&build, argv[1]);
+    check_strap(&build, argv[1]);
     /* Under the level's own sun the map leans the normal in that light. The sun of 0.6 stands at a cosine of 0.8 to the face
      * and 0.965 to the leaning normal, over a sky of 0.2: 0.4 * 0.68 is 69 and 0.4 * 0.779 is 79. */
     const MoTechLightRow low_sun = {.radiance = {1.8849556f, 1.8849556f, 1.8849556f}, .direction = {-0.6f, 0.0f, -0.8f},

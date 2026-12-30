@@ -258,8 +258,8 @@ typedef struct {
      * stands in the way of one, its shadow takes that lamp's light off a wall again. In the row of a level light, flags holds
      * how dark the shadows of its tiles are, from 0 to 1. */
     size_t room_count;
-    /* The preview_count rows after all lights shine on nothing. Each names the tile of one menu preview, which holds the light
-     * of the preview's own light state off the preview itself. */
+    /* The preview_count rows after all lights shine on nothing. Each names the tile of one menu preview, which holds one light
+     * of the preview's own light state off the preview itself: its light or the one behind it. */
     size_t preview_count;
     float rig_sky[3];    /* light on a surface that faces up */
     float rig_ground[3]; /* light on a surface that faces down */
@@ -373,6 +373,9 @@ typedef struct R_Pass {
     /* The row of the light set, counted from 1, whose tile holds the light of lighting off this pass, or 0. The vertex colours
      * hold that light already. Only a lit pass of a preview may set it. */
     uint32_t own_shadow;
+    /* The same for the light behind in lighting: what its tile holds off draws no outline, so a strap on a chest stays dark with
+     * the body between it and that light. 0 without shadows. Only a lit pass of a preview with a rim may set it. */
+    uint32_t behind_shadow;
     /* The eye that a preview with a rim in lighting is seen from, in the space model writes. The camera of the light set stands
      * in the level. Only a lit pass has that rim, and without one nothing reads the eye. */
     float eye[3];

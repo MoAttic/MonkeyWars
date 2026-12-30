@@ -429,6 +429,16 @@ int main(void) {
         Test_Check(!R_ValidatePass(&bad), "a light of the frame is no row of a preview");
         bad.own_shadow = 4;
         Test_Check(!R_ValidatePass(&bad), "a row that does not exist does not validate");
+        bad.own_shadow = 0;
+        bad.lighting.rim = 0.5f;
+        bad.lighting.rim_direction[2] = -1.0f;
+        bad.behind_shadow = 3;
+        Test_Check(R_ValidatePass(&bad), "the light behind names a row of its preview");
+        bad.behind_shadow = 4;
+        Test_Check(!R_ValidatePass(&bad), "a row of the light behind that does not exist does not validate");
+        bad.behind_shadow = 3;
+        bad.lighting.rim = 0.0f;
+        Test_Check(!R_ValidatePass(&bad), "no light behind has no row");
         bad = ll.passes[0];
         bad.pickup = true;
         Test_Check(!R_ValidatePass(&bad), "a pickup that no level lights does not validate");

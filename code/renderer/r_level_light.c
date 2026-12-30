@@ -364,7 +364,7 @@ static float walls_meet(const R_LevelLight *light, const R_WallBox *box, const f
  * @param along The whole line.
  * @param first Where to begin, as a share of the line.
  * @param last Where to end.
- * @param where Receives the wall when there is one. Null when it is not wanted.
+ * @param where Receives the wall when there is one. Null when any wall will do, and then the first one found ends the search.
  * @return The place of the wall as a share of the line, or last when there is none.
  */
 static float wall_meet(const R_LevelLight *light, const float from[3], MoTechVec3 along, float first, float last,
@@ -384,6 +384,8 @@ static float wall_meet(const R_LevelLight *light, const float from[3], MoTechVec
         ++b;
         if (box->count <= BOX_WALLS)
             nearest = walls_meet(light, box, from, along, first, nearest, where);
+        if (!where && nearest < last)
+            break;
     }
     return nearest;
 }

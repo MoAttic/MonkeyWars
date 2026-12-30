@@ -873,6 +873,22 @@ static void test_level_light(void) {
                "and most of its light is even, so no side of it is black");
     R_FramePacketFree(&packet);
 
+    /* A fighter that stands still keeps what the walls leave it of a lamp, until a wall comes or it moves. */
+    R_ModelState still = plain_state(0);
+    still.caster = 77;
+    float behind[2][16];
+    translation(behind[0], 0.0f, 0.0f, -500.0f);
+    translation(behind[1], 0.0f, 0.0f, -500.0f);
+    for (int i = 0; i < 2; ++i) {
+        frame_open();
+        Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "a view of a fighter that stands still");
+        Test_Check(R_ModelDraw(model, 0, behind, 2, &still) == MOTECH_OK, "a fighter with no wall before the lamp");
+        frame_close(&packet);
+        const R_BodyLight *lit = packet.list.passes[0].body_light;
+        Test_Check(lit && near(lit->share[0], 1.0f), "the lamp reaches it in every picture");
+        R_FramePacketFree(&packet);
+    }
+
     /* The same place in a picture that runs the other way, as the game has it. The lamp now stands at the left of the
      * weapon, which the player sees, and before it stood at the right, which nobody sees. */
     const float hidden = held.lamps;
@@ -932,6 +948,20 @@ static void test_level_light(void) {
     R_ModelWeaponLight(&held);
     Test_Check(held.amount > eased * 1.01f, "the light still comes up, so it went on from the dark picture before the unseen frame");
     R_FramePacketFree(&packet);
+
+    /* The wall stands between the lamp and the fighter now. */
+    for (int i = 0; i < 4; ++i) {
+        const bool free = i == 2; /* it steps out before the wall and goes back */
+        translation(behind[0], 0.0f, 0.0f, free ? -200.0f : -500.0f);
+        translation(behind[1], 0.0f, 0.0f, free ? -200.0f : -500.0f);
+        frame_open();
+        Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "a view of the fighter and the wall");
+        Test_Check(R_ModelDraw(model, 0, behind, 2, &still) == MOTECH_OK, "a fighter by a wall");
+        frame_close(&packet);
+        const R_BodyLight *lit = packet.list.passes[0].body_light;
+        Test_Check(lit && near(lit->share[0], free ? 1.0f : 0.0f), "a new wall and a step change what it keeps");
+        R_FramePacketFree(&packet);
+    }
 
     /* Far from the lamp only the weak light is left, and the fighter casts from that. */
     translation(bones[0], 5000.0f, 0.0f, 0.0f);

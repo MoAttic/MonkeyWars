@@ -292,6 +292,25 @@ static size_t view_count, view_capacity;
 static int active_player = -1;
 static ShadowBody *bodies;
 static size_t body_count, body_capacity;
+/** What the walls leave of each lamp for one body, kept while it stands still. */
+typedef struct ShareNote {
+    uint64_t key;    /* the caster, or 0 for an empty place */
+    uint64_t lamps;  /* the lamps_serial it was worked out under */
+    float box[5];    /* the middle of the body, its height and half its length across */
+    float share[R_LEVEL_LIGHTS];
+} ShareNote;
+enum { SHARE_NOTES = 256 };
+static ShareNote share_notes[SHARE_NOTES]; /* by the key of the body */
+/** What the shares of a lamp hang on besides the body. */
+typedef struct LampPlace {
+    MoTechVec3 position, direction;
+    float range;
+    uint32_t type, flags;
+} LampPlace;
+static LampPlace lamp_places[R_LEVEL_LIGHTS];
+static size_t lamp_place_count, lamp_walls;
+static uint64_t lamp_level;       /* serial of the level light of the kept shares */
+static uint64_t lamps_serial = 1; /* another one each time a lamp or a wall of the level changed */
 enum { BODY_LAMPS = 64 };
 static BodyLamp body_lamps[2][BODY_LAMPS]; /* of this frame and of the last one */
 static size_t body_lamp_count[2];
@@ -1967,6 +1986,57 @@ static void lamp_shares(const float low[3], const float high[3], float share[R_L
 }
 
 /**
+ * Compares the lamps and the walls of the frame with those of the kept shares, and lets go of the shares when one changed. The
+ * caller holds the lock.
+ */
+static void lamps_follow(void) {
+    LampPlace now[R_LEVEL_LIGHTS] = {0};
+    const size_t count = (size_t)frame_lights.set.rig_count + frame_lights.set.room_count;
+    for (size_t i = 0; i < count && i < R_LEVEL_LIGHTS; ++i) {
+        const MoTechLight *light = &frame_lights.lights[i];
+        now[i].position = light->position;
+        now[i].direction = light->direction;
+        now[i].range = light->attenuation.range;
+        now[i].type = (uint32_t)light->type;
+        now[i].flags = light->flags;
+    }
+    if (count == lamp_place_count && frame_lights.level->serial == lamp_level && frame_lights.level->wall_count == lamp_walls &&
+        memcmp(now, lamp_places, sizeof now) == 0)
+        return;
+    memcpy(lamp_places, now, sizeof now);
+    lamp_place_count = count;
+    lamp_level = frame_lights.level->serial;
+    lamp_walls = frame_lights.level->wall_count;
+    ++lamps_serial;
+}
+
+/**
+ * Gives a body its share of each lamp. One that moved less than 4 centimetres since its shares were worked out keeps them, as
+ * most items and fallen fighters do. The caller holds the lock.
+ *
+ * @param b The body.
+ */
+static void body_shares(ShadowBody *b) {
+    static constexpr float STILL_UNITS = 2.0f;
+    const MoTechVec3 size = {b->high[0] - b->low[0], b->high[1] - b->low[1], b->high[2] - b->low[2]};
+    const float box[5] = {(b->low[0] + b->high[0]) * 0.5f, (b->low[1] + b->high[1]) * 0.5f, (b->low[2] + b->high[2]) * 0.5f, size.y,
+                          motech_vec3_length(size) * 0.5f};
+    ShareNote *note = &share_notes[(b->key ^ (b->key >> 8u) ^ (b->key >> 16u)) % SHARE_NOTES];
+    bool still = b->key != 0 && note->key == b->key && note->lamps == lamps_serial;
+    for (size_t k = 0; still && k < 5; ++k)
+        still = fabsf(box[k] - note->box[k]) < STILL_UNITS;
+    if (still) {
+        memcpy(b->share, note->share, sizeof b->share);
+        return;
+    }
+    lamp_shares(b->low, b->high, b->share);
+    note->key = b->key;
+    note->lamps = lamps_serial;
+    memcpy(note->box, box, sizeof note->box);
+    memcpy(note->share, b->share, sizeof note->share);
+}
+
+/**
  * Finds the eye of a matrix from the world to clip space: the one point that it sends to the middle of the picture with no depth.
  *
  * @param m The matrix, column major.
@@ -2849,9 +2919,11 @@ int R_ModelFrameFinish(void) {
     pthread_mutex_lock(&lock);
     int status = MOTECH_OK;
     if (frame_lights.ready) {
+        if (frame_lights.level)
+            lamps_follow();
         for (size_t i = 0; frame_lights.level && i < body_count; ++i)
             if (bodies[i].own_light == 0)
-                lamp_shares(bodies[i].low, bodies[i].high, bodies[i].share);
+                body_shares(&bodies[i]);
         status = shadows_plan();
         if (frame_lights.level)
             bodies_light();

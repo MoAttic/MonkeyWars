@@ -3,8 +3,8 @@ include("${CMAKE_CURRENT_LIST_DIR}/win.cmake")
 # What every unit that reads the headers of the game is compiled with.
 set(RAGE_GAME_DEFINITIONS NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 # The original game C is GNU C written against gcc's leniency: Clang 23 makes mismatched pointer and integer to pointer
-# arguments an error. Tests that compile code/game sources take these, nothing wider. rw_game has its own list
-# (cmake/game.cmake).
+# arguments an error. Tests that compile code/game sources take these, nothing wider. rw_game itself takes the safety
+# profile and none of these.
 set(RAGE_ORIGINAL_C_WARNING_FLAGS -Wno-error=incompatible-pointer-types -Wno-error=int-conversion
     -Wno-error=incompatible-function-pointer-types)
 function(rw_warnings target)

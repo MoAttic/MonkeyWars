@@ -35,14 +35,14 @@ function(rage_configure_slice_target target_name)
     target_link_libraries(${target_name} PUBLIC ${RAGE_MOTECH_CORE_LIBS})
 endfunction()
 
-# rage_slice_library(<name> GLOB <pattern>... [EXCLUDE <regex>...] [RECURSE] [PLAIN] [LINK <lib>...])
+# rage_slice_library(<name> GLOB <pattern>... [EXCLUDE <regex>...] [RECURSE] [GNU] [LINK <lib>...])
 # One static C23 library per slice. GLOB patterns are relative to the source root and name the units the slice owns,
 # so a slice adds or deletes a unit by touching only its own directory. An empty match is a configure error: a slice
 # that lost every unit is a plan defect, never a silent empty library. EXCLUDE regexes match the path relative to the
-# source root. PLAIN keeps the strict warning set off (the game units), which leaves the bounds traps of the safety
-# profile (cmake/safety.cmake).
+# source root. Every slice takes the safety profile (cmake/safety.cmake). GNU keeps the GNU dialect of C, which the units
+# of the game are written in.
 function(rage_slice_library name)
-    cmake_parse_arguments(PARSE_ARGV 1 slice "RECURSE;PLAIN" "" "GLOB;EXCLUDE;LINK")
+    cmake_parse_arguments(PARSE_ARGV 1 slice "RECURSE;GNU" "" "GLOB;EXCLUDE;LINK")
     if(NOT slice_GLOB)
         message(FATAL_ERROR "rage_slice_library(${name}) needs GLOB patterns")
     endif()
@@ -67,12 +67,10 @@ function(rage_slice_library name)
     if(slice_LINK)
         target_link_libraries(${name} PUBLIC ${slice_LINK})
     endif()
-    if(slice_PLAIN)
-        rage_safety_traps(${name})
-    else()
+    if(NOT slice_GNU)
         rw_warnings(${name})
-        rage_safety(${name})
     endif()
+    rage_safety(${name})
 endfunction()
 
 # The units every build names. Each slice owns the directories its patterns point at:
@@ -147,7 +145,7 @@ function(rage_define_slices sdl_target)
     rage_slice_library(rw_game
         GLOB code/game/src/*.c code/game/*.c
         EXCLUDE "code/game/src/.*/(tests|TESTS)/"
-        RECURSE PLAIN)
+        RECURSE GNU)
     rage_slice_library(rw_level GLOB code/level/*.c)
     rage_slice_library(rw_fighter GLOB code/fighter/*.c LINK motech_animation motech_physics motech_character_blend)
     rage_slice_library(rw_trials GLOB code/trials/*.c)

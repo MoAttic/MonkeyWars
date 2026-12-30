@@ -164,10 +164,21 @@ if(CMAKE_HOST_UNIX)
     rage_host_tool(RAGE_RW_GAME_GATE rw_game_gate cmake/tools/rw_game_gate.c ${rage_tool_flags}
         DEPENDS ${rage_tool_headers})
     set(rage_gate_stamp "${CMAKE_CURRENT_BINARY_DIR}/rw_game_gate.stamp")
+    # The options of rw_game as a compile of C sees them. A custom command cannot ask for the language of a source.
+    get_target_property(rage_gate_property rw_game COMPILE_OPTIONS)
+    set(rage_gate_options "")
+    foreach(option IN LISTS rage_gate_property)
+        string(REGEX REPLACE "^\\$<\\$<COMPILE_LANGUAGE:C>:(.*)>$" "\\1" option "${option}")
+        if(option MATCHES "COMPILE_LANG") # C++ alone, or the path maps of the repository, which name no warning
+            continue()
+        endif()
+        string(REGEX REPLACE "^SHELL:([^ ]+) " "\\1|" option "${option}")
+        string(APPEND rage_gate_options "|${option}")
+    endforeach()
     add_custom_command(OUTPUT "${rage_gate_stamp}"
         COMMAND "${RAGE_RW_GAME_GATE}" "compiler=${CMAKE_C_COMPILER}" "id=${CMAKE_C_COMPILER_ID}"
             "target=${CMAKE_C_COMPILER_TARGET}" "flags=${CMAKE_C_FLAGS}"
-            "options=$<JOIN:$<TARGET_PROPERTY:rw_game,COMPILE_OPTIONS>,|>" "pointer=${CMAKE_SIZEOF_VOID_P}"
+            "options=${rage_gate_options}" "pointer=${CMAKE_SIZEOF_VOID_P}"
             "windows=$<BOOL:${WIN32}>" "source=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/rw_game_gate.c"
             "object=${CMAKE_CURRENT_BINARY_DIR}/rw_game_gate.o"
         COMMAND "${CMAKE_COMMAND}" -E touch "${rage_gate_stamp}"

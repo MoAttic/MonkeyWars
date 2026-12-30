@@ -5,30 +5,10 @@ set(game_source_dir "${PROJECT_SOURCE_DIR}/code/game")
 target_include_directories(rw_game PUBLIC "${game_source_dir}/include" "${game_source_dir}")
 # The model loader reports its progress to the hang watchdog, whose header includes Shimmy's crash reporter.
 target_include_directories(rw_game SYSTEM PRIVATE "$<TARGET_PROPERTY:shimmy,INTERFACE_INCLUDE_DIRECTORIES>")
-# The game units are older C than the strict slices, so they take no -Wall. A pointer squeezed through a narrower
-# integer (or widened from one) is always an error: a 64-bit address truncated to 32 bits points at garbage. Never add
-# -w here: it also silences every -Werror= below (cmake/tools/rw_game_gate.c). GCC names unsequenced access
-# sequence-point and reports void pointer casts under the two plain cast flags.
-# Each -Wno- names a diagnostic the game units raise today. int-conversion stays off because the data tables fill pointer
-# fields with integer words, so an implicit pointer to integer conversion is not refused.
-# The -Wno- list stands before the -Werror= flags, because a later flag wins: -Wno-unused-value also holds unused-result.
-target_compile_options(rw_game PRIVATE
-    -Wno-braced-scalar-init -Wno-compare-distinct-pointer-types -Wno-constant-conversion -Wno-excess-initializers
-    -Wno-fortify-source -Wno-incompatible-function-pointer-types -Wno-incompatible-pointer-types -Wno-int-conversion
-    -Wno-pointer-sign -Wno-tautological-pointer-compare -Wno-unused-value -Wno-visibility)
-target_compile_options(rw_game PRIVATE -Werror=null-dereference -Werror=unused-result
-    -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast)
-if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
-    target_compile_options(rw_game PRIVATE -Werror=sequence-point)
-else()
-    target_compile_options(rw_game PRIVATE -Werror=unsequenced -Werror=void-pointer-to-int-cast
-        -Werror=int-to-void-pointer-cast)
-endif()
+# The game units take the safety profile like every other slice (cmake/slices.cmake), so each of its warnings is an error.
+# Never add -w or a -Wno- here: cmake/tools/rw_game_gate.c proves that a pointer squeezed through a narrower integer, an
+# unsequenced access, a null dereference and a dropped result still stop the build.
 target_compile_definitions(rw_game PRIVATE ${RAGE_GAME_DEFINITIONS})
-# The units that fill the typed handler tables refuse a handler of another family.
-set_source_files_properties("${game_source_dir}/src/DATA/NATIVE/dialogs.c" "${game_source_dir}/src/DATA/NATIVE/dispatch.c"
-    "${game_source_dir}/src/DATA/NATIVE/game_tables.c" "${game_source_dir}/src/DATA/NATIVE/navigation.c"
-    PROPERTIES COMPILE_OPTIONS "-Werror=incompatible-function-pointer-types")
 
 # rage_game(<target>): Windows links statically as a GUI program.
 function(rage_game target)

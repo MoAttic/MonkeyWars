@@ -12,18 +12,6 @@ function(rage_safety target)
     set_property(GLOBAL APPEND PROPERTY RAGE_TRAPPED_TARGETS ${target})
 endfunction()
 
-# rage_safety_traps(<target>): what the profile changes in the program and none of its warnings, for the original game C.
-# That is the bounds traps, zeroed locals and arrays that end where they are declared to end.
-function(rage_safety_traps target)
-    get_property(options GLOBAL PROPERTY MOTECH_LINT_OPTIONS)
-    list(FILTER options INCLUDE REGEX "^-f")
-    if(NOT "${options}" MATCHES "-fstrict-flex-arrays=3" OR (NOT MOTECH_SANITIZE_FLAGS AND NOT "${options}" MATCHES "-fsanitize-trap="))
-        message(FATAL_ERROR "The safety profile of the pinned MoTech has no bounds traps: ${options}")
-    endif()
-    target_compile_options(${target} PRIVATE ${options})
-    set_property(GLOBAL APPEND PROPERTY RAGE_TRAPPED_TARGETS ${target})
-endfunction()
-
 # The POSIX names of the Windows build, a library that cmake/warnings.cmake declares before the profile exists.
 if(TARGET rage_win)
     rage_safety(rage_win)

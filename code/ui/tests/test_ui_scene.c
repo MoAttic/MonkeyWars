@@ -2764,7 +2764,7 @@ static void check_title_prompt(const UI_Assets *assets, const MoTechRendererApi 
  */
 static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
 {
-    enum { SOCKET_ALPHA = 110, SOCKETS = 49 }; /* the player holds one of the 50 medals */
+    enum { SOCKETS = 49 }; /* the player holds one of the 50 medals */
     static const struct {
         float w, h;
     } sizes[] = {{1920, 1080}, {1920, 810}, {640, 480}};
@@ -2777,7 +2777,7 @@ static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
         UI_SceneStep(MENU_STEP, nullptr);
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
         const float w = sizes[s].w, h = sizes[s].h, cell = h / 222.0f, wider = w / cell - 284.0f;
-        int sockets = 0;
+        int sockets = 0, large = 0;
         float first = INFINITY, last = 0.0f;
         float rock_end = 18.0f * cell;
         int rock_first = -1, rock_last = -1, rock_most = 0;
@@ -2796,19 +2796,85 @@ static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
             }
             if (!d->pixels || d->pixels == rock)
                 continue;
-            if (d->pixels == socket && d->color[3] == SOCKET_ALPHA) {
+            if (d->pixels == socket) {
+                Test_Check(d->color[3] == 255 && near(d->dst.w, d->dst.h, 1.01f), "a socket is whole and round");
+                if (d->dst.x < 90.0f * cell) {
+                    ++large;
+                    Test_Check(near(d->dst.w, 36.0f * cell, 1.01f), "the one under the cursor stands large in the bay");
+                    continue;
+                }
                 ++sockets;
-                Test_Check(near(d->dst.w, d->dst.h, 1.01f), "a socket is round");
                 first = fminf(first, d->dst.x + d->dst.w * 0.5f);
                 last = fmaxf(last, d->dst.x + d->dst.w * 0.5f);
             }
         }
         Test_Check(near(rock_end, 201.0f * cell, 1.0f) && rock_first < 16 && rock_last < 16 && rock_most == 255,
                    "the glass reaches both its ends, clear at each and whole between them");
-        Test_Check(sockets == SOCKETS && near((first + last) * 0.5f, (183.0f + wider * 0.5f) * cell, 1.0f) &&
+        Test_Check(sockets == SOCKETS && large == 1 && near((first + last) * 0.5f, (183.0f + wider * 0.5f) * cell, 1.0f) &&
                        near(last - first, 5.0f * 28.5f * cell, 1.01f),
                    "the places of the medals keep their distance in the middle of the glass");
     }
+    UI_ScreenReset();
+    UI_SceneClearAll();
+}
+
+/** The awards of the scrolling page: enough for more columns than the widest window holds, and none of them earned. */
+static int locked_count(void) { return 160; }
+static bool locked_read(int player, int index, HonorsAward *out)
+{
+    (void)player;
+    *out = (HonorsAward){.name = "AN AWARD", .goal = "A GOAL", .owner = "A GAME", .picture = "award/0"};
+    return index >= 0 && index < locked_count();
+}
+
+/**
+ * Checks PLAYER AWARDS with awards that are not earned at 16:9, 21:9 and 4:3, at rest and while it shifts: each is the whole padlock,
+ * also in the columns that run on under the steel at both sides, and the picture of the award itself is not drawn.
+ * @param assets the assets, whose "award/0" is the picture of every award
+ * @param api the renderer
+ */
+static void check_awards_locked(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const HonorsSource source = {.count = locked_count, .read = locked_read};
+    static const float sizes[][2] = {{1920, 1080}, {1920, 810}, {640, 480}};
+    const uint8_t *padlock = UI_AssetsImage(assets, HONORS_LOCKED_KEY)->rgba, *own = UI_AssetsImage(assets, "award/0")->rgba;
+    const uint8_t *socket = UI_AssetsImage(assets, UI_ART_SOCKET)->rgba;
+    Honors_SetSource(&source);
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Honors_Enter(HONORS_OWNER_AWARDS);
+    Test_Check(UI_ScreenOpen(HONORS_OWNER_AWARDS) == MOTECH_OK, "PLAYER AWARDS opens with awards");
+    for (int tick = 0; tick < 2 * STEPS_IN; ++tick)
+        UI_SceneStep(MENU_STEP, nullptr);
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        const float w = sizes[s][0], h = sizes[s][1], cell = h / 222.0f, left = 102.0f * cell, right = w - 20.0f * cell;
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && Honors_Step(1.0) == MOTECH_OK, "the page takes the size of the window");
+        for (int frame = 0; frame < 12; ++frame) {
+            int left_side = 0, right_side = 0, large = 0, all = 0;
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "the page draws");
+            for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+                const Draw *d = &rec.log[i];
+                Test_Check(d->pixels != own, "no ghost of the picture of an award");
+                if (d->pixels != padlock && d->pixels != socket)
+                    continue;
+                Test_Check(d->color[3] == 255, "a badge that is not earned is whole");
+                const bool bay = d->dst.y + d->dst.h * 0.5f > 60.0f * cell && near(d->dst.w, 36.0f * cell, 1.01f);
+                large += bay;
+                all += !bay;
+                left_side += !bay && d->dst.x < left;
+                right_side += !bay && d->dst.x + d->dst.w > right;
+            }
+            Test_Check(large == 1, "one stands large in the bay");
+            Test_Check(all > left_side + right_side, "the others stand on the glass");
+            Test_Check(left_side > 0 && right_side > 0, "and run on under the steel at both sides");
+            if (frame % 4 == 0)
+                Test_Check(UI_ScreenInput(MWUI_IN_NEXT_PAGE, 0, 0.0f, 0.0f) == MOTECH_OK, "the page shifts");
+            UI_SceneStep(MENU_STEP, nullptr);
+            Test_Check(Honors_Step(MENU_STEP) == MOTECH_OK, "a step is taken");
+        }
+    }
+    Honors_SetSource(nullptr);
     UI_ScreenReset();
     UI_SceneClearAll();
 }
@@ -3426,6 +3492,11 @@ int main(void)
                 art_of_key.rgba = own_px[k];
         Test_Check(UI_AssetsAddImage(assets, key, &art_of_key) == MOTECH_OK, "a picture of the archive is added");
     }
+    static uint8_t padlock_px[sizeof image_px], award_px[sizeof image_px];
+    const MoTechImage padlock = {8, 4, padlock_px}, award = {8, 4, award_px};
+    Test_Check(UI_AssetsAddImage(assets, HONORS_LOCKED_KEY, &padlock) == MOTECH_OK &&
+                   UI_AssetsAddImage(assets, "award/0", &award) == MOTECH_OK,
+               "the padlock and the picture of an award are added");
     Test_Check(UI_AssetsImage(assets, "portrait") != nullptr && UI_AssetsImage(assets, "missing") == nullptr,
                "an image is found by its key");
     static const MwuiNode cells[] = {
@@ -3547,6 +3618,7 @@ int main(void)
     check_trial_bar(assets, &api);
     check_title_prompt(assets, &api);
     check_awards(assets, &api);
+    check_awards_locked(assets, &api);
     check_honors_doors(assets, &api);
     check_results_words(theme, assets, &api);
     check_results_frame(assets, &api);

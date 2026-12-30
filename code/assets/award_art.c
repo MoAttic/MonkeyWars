@@ -143,6 +143,62 @@ void AwardArt_Glow(uint8_t out[AWARD_ART_BYTES]) {
 }
 
 /**
+ * Measures how far a point is inside the padlock: a body with square corners and a shackle over it, whose legs run down into the body.
+ * @param x From the middle of the badge, to the right.
+ * @param y From the middle, down.
+ * @return The distance to the nearest edge, below 0 outside.
+ */
+static float inside_padlock(float x, float y) {
+    static constexpr float BODY_Y = 3.5f, BODY_W = 6.0f, BODY_H = 4.5f, BOW_Y = -3.5f, BOW = 3.6f, BOW_HALF = 1.1f;
+    const float across = fabsf(x);
+    const float body = fminf(BODY_W - across, BODY_H - fabsf(y - BODY_Y));
+    const float ring = y < BOW_Y ? hypotf(x, y - BOW_Y) : across;
+    const float shackle = fminf(BOW_HALF - fabsf(ring - BOW), BODY_Y - y);
+    return fmaxf(body, shackle);
+}
+
+/**
+ * Measures how far a point is inside the keyhole of the padlock.
+ * @param x From the middle of the badge, to the right.
+ * @param y From the middle, down.
+ * @return The distance to the nearest edge, below 0 outside.
+ */
+static float inside_keyhole(float x, float y) {
+    static constexpr float EYE_Y = 2.5f, EYE = 1.5f, SLOT_HALF = 0.7f, SLOT_END = 6.0f;
+    const float slot = fminf(SLOT_HALF - fabsf(x), fminf(y - EYE_Y, SLOT_END - y));
+    return fmaxf(EYE - hypotf(x, y - EYE_Y), slot);
+}
+
+/**
+ * Draws the picture of every award that is not earned.
+ * @param out Receives the pixels.
+ */
+void AwardArt_Locked(uint8_t out[AWARD_ART_LOCKED_BYTES]) {
+    static const uint8_t steel[3] = {92, 95, 102}, lock[3] = {196, 199, 206};
+    static constexpr float MIDDLE = 0.5f * (float)AWARD_ART_SIDE, WHOLE = 255.0f;
+    static constexpr float FINER = (float)AWARD_ART_LOCKED_SIDE / (float)AWARD_ART_SIDE;
+    for (size_t row = 0; row < AWARD_ART_LOCKED_SIDE; row++) {
+        for (size_t column = 0; column < AWARD_ART_LOCKED_SIDE; column++) {
+            const float x = ((float)column + 0.5f) / FINER - MIDDLE, y = ((float)row + 0.5f) / FINER - MIDDLE;
+            const float depth = inside(x, y), light = rim_light(x, y);
+            /* How much of the pixel each shape covers, so that no edge has steps. */
+            const float badge = fminf(fmaxf(depth * FINER + 0.5f, 0.0f), 1.0f);
+            const float enamel = fminf(fmaxf((depth - RIM) * FINER + 0.5f, 0.0f), 1.0f);
+            const float padlock = fminf(fmaxf(inside_padlock(x, y) * FINER + 0.5f, 0.0f), 1.0f);
+            const float keyhole = fminf(fmaxf(inside_keyhole(x, y) * FINER + 0.5f, 0.0f), 1.0f);
+            uint8_t *pixel = &out[4 * (row * AWARD_ART_LOCKED_SIDE + column)];
+            for (int i = 0; i < 3; i++) {
+                pixel[i] = (uint8_t)(fminf((float)steel[i] * light, WHOLE));
+            }
+            lay_over(pixel, (const uint8_t[4]){k_enamel[0], k_enamel[1], k_enamel[2], (uint8_t)(WHOLE * enamel)});
+            lay_over(pixel, (const uint8_t[4]){lock[0], lock[1], lock[2], (uint8_t)(WHOLE * padlock)});
+            lay_over(pixel, (const uint8_t[4]){k_enamel[0], k_enamel[1], k_enamel[2], (uint8_t)(WHOLE * keyhole)});
+            pixel[3] = (uint8_t)(WHOLE * badge);
+        }
+    }
+}
+
+/**
  * Loads a badge model with a metal and a picture.
  * @param vfs The mounted layers.
  * @param path The model, the plate or the coin.

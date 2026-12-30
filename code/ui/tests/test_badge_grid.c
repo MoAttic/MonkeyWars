@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The sideways grid of the awards: the ring never ends left and right, up and down stop at the edges, a shift slides without a jump,
- * and awards fill the sockets of the medals that are not earned as pack characters fill character select. */
+ * and awards stand in columns of their own after the medals. */
 #include <math.h>
-#include <string.h>
 
 #include "test_check.h"
 #include "ui/screens/award_slots.h"
@@ -21,29 +20,23 @@ static int item_at(const BadgeGrid *grid, int column, int row) {
     return BadgeGrid_At(grid, column, row);
 }
 
-/** Every medal has its own socket, awards take the free ones in order, and the rest makes new columns. */
+/** Every medal has its own socket, and no award takes it: the awards make columns of their own. */
 static void slots(void) {
     static BadgeGrid grid;
-    bool held[MEDALS] = {false};
-    AwardSlots_Fill(&grid, held, 0);
+    AwardSlots_Fill(&grid, 0);
     Test_Check(grid.columns == 6 && item_at(&grid, 0, 0) == 0 && item_at(&grid, 5, 7) == 47 && item_at(&grid, 2, 8) == 48 &&
                    item_at(&grid, 3, 8) == 49 && item_at(&grid, 0, 8) == BADGE_GRID_NONE,
                "the 50 sockets stand as on the cartridge");
-    AwardSlots_Fill(&grid, held, 3);
-    Test_Check(item_at(&grid, 0, 0) == MEDALS && item_at(&grid, 1, 0) == MEDALS + 1 && item_at(&grid, 2, 0) == MEDALS + 2 &&
-                   item_at(&grid, 3, 0) == 3,
-               "awards fill from the top left");
-    held[0] = held[2] = true;
-    AwardSlots_Fill(&grid, held, 3);
-    Test_Check(item_at(&grid, 0, 0) == 0 && item_at(&grid, 1, 0) == MEDALS && item_at(&grid, 2, 0) == 2 &&
-                   item_at(&grid, 3, 0) == MEDALS + 1 && item_at(&grid, 4, 0) == MEDALS + 2 && item_at(&grid, 5, 0) == 5,
-               "an earned medal takes its own place and the awards move on in order");
-    memset(held, true, sizeof held);
-    AwardSlots_Fill(&grid, held, 9);
-    Test_Check(grid.columns == 8 && item_at(&grid, 5, 0) == 5 && item_at(&grid, 6, 0) == MEDALS && item_at(&grid, 6, 7) == MEDALS + 7 &&
-                   item_at(&grid, 7, 0) == MEDALS + 8 && item_at(&grid, 7, 1) == BADGE_GRID_NONE,
-               "with every medal earned the awards make columns of their own");
-    AwardSlots_Fill(&grid, held, AWARD_SLOTS_AWARDS + 5);
+    AwardSlots_Fill(&grid, 9);
+    for (int medal = 0; medal < MEDALS; medal++) {
+        const AwardSlot own = AwardSlots_Own(medal);
+        Test_Check(item_at(&grid, own.column, own.row) == medal, "no award stands in the place of a medal");
+    }
+    Test_Check(grid.columns == 8 && item_at(&grid, 6, 0) == MEDALS && item_at(&grid, 6, 7) == MEDALS + 7 &&
+                   item_at(&grid, 6, 8) == BADGE_GRID_NONE && item_at(&grid, 7, 0) == MEDALS + 8 &&
+                   item_at(&grid, 7, 1) == BADGE_GRID_NONE,
+               "the awards make columns of their own");
+    AwardSlots_Fill(&grid, AWARD_SLOTS_AWARDS + 5);
     Test_Check(grid.columns == BADGE_GRID_COLUMNS && item_at(&grid, BADGE_GRID_COLUMNS - 1, 7) == MEDALS + AWARD_SLOTS_AWARDS - 1,
                "the last place holds the last award");
 }
@@ -51,8 +44,7 @@ static void slots(void) {
 /** The cursor goes round left and right and stops at the top and the bottom. */
 static void moves(void) {
     static BadgeGrid grid;
-    const bool held[MEDALS] = {false};
-    AwardSlots_Fill(&grid, held, 0);
+    AwardSlots_Fill(&grid, 0);
     BadgeGrid_Fit(&grid, 6);
     Test_Check(BadgeGrid_Under(&grid) == 0 && !BadgeGrid_Scrolls(&grid), "the grid fits and opens on its first place");
     Test_Check(!BadgeGrid_Move(&grid, 0, -1) && BadgeGrid_Under(&grid) == 0, "up stops at the top edge");
@@ -79,9 +71,7 @@ static void moves(void) {
 /** The previous and the next page shift by a column for ever, and the cursor keeps its place on the glass. */
 static void pages(void) {
     static BadgeGrid grid;
-    bool held[MEDALS];
-    memset(held, true, sizeof held);
-    AwardSlots_Fill(&grid, held, 16); /* eight columns */
+    AwardSlots_Fill(&grid, 16); /* eight columns */
     BadgeGrid_Fit(&grid, 5);
     Test_Check(BadgeGrid_Scrolls(&grid) && BadgeGrid_Page(&grid, 1) && BadgeGrid_Under(&grid) == 1, "the next page brings the next column");
     const float started = grid_shift_at(&grid.shift);
@@ -99,7 +89,7 @@ static void pages(void) {
     Test_Check(BadgeGrid_Page(&grid, -1) && BadgeGrid_Under(&grid) == MEDALS + 8, "the previous page goes past the seam");
 
     /* At the edge of the glass a direction shifts by one column. */
-    AwardSlots_Fill(&grid, held, 16);
+    AwardSlots_Fill(&grid, 16);
     grid.column = grid.row = 0;
     grid.shift = grid_shift_rest();
     BadgeGrid_Fit(&grid, 5);
@@ -134,9 +124,7 @@ static void nodes(void) {
     static const BadgeGridLook look = {.y = 20, .pitch_x = 30, .pitch_y = 20, .side = 19, .rows = 9};
     static const BadgeGridIds ids = {.first = 1000, .left = 6, .right = 7, .up = 8, .down = 9};
     static BadgeGrid grid;
-    bool held[MEDALS];
-    memset(held, true, sizeof held);
-    AwardSlots_Fill(&grid, held, 16);
+    AwardSlots_Fill(&grid, 16);
     Test_Check(BadgeGrid_Room(&look, 169) == 6 && BadgeGrid_Room(&look, 168) == 5 && BadgeGrid_Room(&look, 1) == 1,
                "the room counts whole columns");
     BadgeGrid_Fit(&grid, 5);

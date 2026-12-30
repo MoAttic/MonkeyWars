@@ -127,6 +127,31 @@ static void check_face(MoTechVfs *vfs)
                "and a face of no picture does not load");
 }
 
+/**
+ * Checks the picture of an award that is not earned: the octagon of a badge with clear corners, a light padlock with a dark keyhole in
+ * dark enamel, the same on both sides of the middle but for the light on the rim, and nothing half clear inside.
+ */
+static void check_locked(void)
+{
+    enum { SIDE = AWARD_ART_LOCKED_SIDE, HALF = SIDE / 2, REACH = 22, CORNER = 30 }; /* the enamel inside the rim */
+    static uint8_t rgba[AWARD_ART_LOCKED_BYTES];
+    AwardArt_Locked(rgba);
+    int light = 0;
+    for (int y = 0; y < SIDE; ++y) {
+        for (int x = 0; x < SIDE; ++x) {
+            const uint8_t *at = &rgba[4 * (y * SIDE + x)];
+            const int across = x < HALF ? HALF - x : x - HALF + 1, down = y < HALF ? HALF - y : y - HALF + 1;
+            const bool inner = across <= REACH && down <= REACH && across + down <= CORNER;
+            Test_Check(!inner || at[3] == 255, "the badge is whole inside its rim");
+            Test_Check(!inner || memcmp(at, &rgba[4 * (y * SIDE + SIDE - 1 - x)], 4) == 0, "the padlock stands in the middle");
+            light += inner && at[0] > 150;
+        }
+    }
+    Test_Check(rgba[3] == 0 && rgba[4 * (SIDE - 1) + 3] == 0 && rgba[4 * (SIDE * SIDE - 1) + 3] == 0, "its corners are clear");
+    Test_Check(light > 300 && light < 1000, "the padlock is light and leaves dark enamel around it");
+    Test_Check(rgba[4 * ((HALF + 5) * SIDE + HALF)] < 60, "and has a dark keyhole");
+}
+
 /** Writes a file that is neither a model nor a picture. */
 static void spoil(const char *path)
 {
@@ -145,6 +170,7 @@ int main(void)
     check_shipped(vfs);
     check_coin(vfs);
     check_face(vfs);
+    check_locked();
     Pack_Model model;
     Pack_Image picture;
     Test_Check(Builtin_ModelLoad(vfs, "models/none.glb", &model) == MOTECH_ERR_NOT_FOUND &&

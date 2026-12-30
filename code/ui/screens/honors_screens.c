@@ -239,8 +239,6 @@ static const BadgeGridIds k_ids = {.first = HONORS_ID_ITEM_FIRST,
 /** The badges are a fifth smaller than on the cartridge and the columns stand further apart. */
 static const BadgeGridLook k_look = {.y = 19.0f, .pitch_x = 28.5f, .pitch_y = 20.0f, .side = 19.0f, .rows = BADGE_GRID_ROWS};
 static constexpr float BADGE_SIDE = 14.0f, GLOW_SIDE = 26.0f;
-/** The alphas of an empty socket, of an award that is not earned, and of a badge that is. */
-static constexpr float SOCKET_ALPHA = 110.0f, LOCKED_ALPHA = 60.0f, WHOLE_ALPHA = 255.0f;
 
 /** The words a page builds with literal keys, each in its own place. */
 enum { LINE_CAPTION, LINE_OWNER, LINE_DAY, LINE_NAME, LINE_GOAL };
@@ -266,15 +264,14 @@ static MwuiNode bay_line(int line, const char *words, float y) {
 }
 
 /**
- * Builds a picture in the middle of a box.
+ * Builds a picture in the middle of a box. Every badge is drawn whole, earned or not.
  * @param key The image key.
  * @param at The box.
  * @param side The side of the picture.
- * @param alpha Its alpha.
  * @return The node.
  */
-static MwuiNode badge_picture(const char *key, MwuiCells at, float side, float alpha) {
-    return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .alpha = (int)(fmaxf(alpha, 1.0f)),
+static MwuiNode badge_picture(const char *key, MwuiCells at, float side) {
+    return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH,
                       .cells = {at.x + 0.5f * (at.w - side), at.y + 0.5f * (at.h - side), side, side}};
 }
 
@@ -291,7 +288,16 @@ static char s_pictures[BADGE_GRID_NODES][HONORS_KEY_BYTES];
 static int s_picture_count;
 
 /**
- * Finds the picture of an item.
+ * Finds the picture of an item that is not earned: the empty socket of a medal, and the padlock for any other award.
+ * @param item The item.
+ * @return The image key.
+ */
+static const char *locked_picture(int item) {
+    return is_medal(item) ? UI_ART_SOCKET : HONORS_LOCKED_KEY;
+}
+
+/**
+ * Finds the picture of an earned item.
  * @param item The item.
  * @return The image key, valid until the next build, or nullptr for an item with no picture.
  */
@@ -318,8 +324,7 @@ static bool item_glows(int item) {
 }
 
 /**
- * Draws a badge: an earned one in colour, a medal that is not earned as its empty socket, and any other award that is not earned as a
- * faint mark. A new one has a light behind it.
+ * Draws a badge: an earned one in colour, and one that is not earned as locked_picture. A new one has a light behind it.
  * @param user Unused.
  * @param item The item.
  * @param at The box around the badge.
@@ -327,11 +332,10 @@ static bool item_glows(int item) {
  * @return How many nodes there are.
  */
 static int draw_award(void *user, int item, MwuiCells at, MwuiNode *out) {
-    const bool held = item_held(item);
     int count = 0;
     (void)user;
-    if (is_medal(item) && !held) {
-        out[0] = badge_picture(UI_ART_SOCKET, at, BADGE_SIDE, SOCKET_ALPHA);
+    if (!item_held(item)) {
+        out[0] = badge_picture(locked_picture(item), at, BADGE_SIDE);
         return 1;
     }
     const char *key = item_picture(item);
@@ -339,9 +343,9 @@ static int draw_award(void *user, int item, MwuiCells at, MwuiNode *out) {
         return 0;
     }
     if (item_glows(item)) {
-        out[count++] = badge_picture(HONORS_GLOW_KEY, at, GLOW_SIDE, WHOLE_ALPHA);
+        out[count++] = badge_picture(HONORS_GLOW_KEY, at, GLOW_SIDE);
     }
-    out[count++] = badge_picture(key, at, BADGE_SIDE, held ? WHOLE_ALPHA : LOCKED_ALPHA);
+    out[count++] = badge_picture(key, at, BADGE_SIDE);
     return count;
 }
 
@@ -466,20 +470,19 @@ static constexpr HonorsPoint BADGE_STAND = {51.0f, 62.0f};
 static constexpr float LOCKED_SIDE = 36.0f;
 
 /**
- * Builds the upper bay: the name of the player and the faint picture of an award that is not earned. The game turns an earned one there.
+ * Builds the upper bay: the name of the player and the locked picture of a badge that is not earned. The game turns an
+ * earned one there.
  * @return The page.
  */
 static MwuiNode build_badge_bay(void) {
     static MwuiNode nodes[4];
     const int item = BadgeGrid_Under(&s_page.grid);
-    const bool faint = item >= HONORS_ITEM_AWARD && !item_held(item);
-    const char *key = faint ? item_picture(item) : nullptr;
     int count = 0;
     nodes[count++] = k_upper_bay[0];
     nodes[count++] = k_upper_bay[1];
-    if (key != nullptr) {
+    if (item != BADGE_GRID_NONE && !item_held(item)) {
         const MwuiCells at = {BADGE_STAND.x, BADGE_STAND.y, 0.0f, 0.0f};
-        nodes[count++] = badge_picture(key, at, LOCKED_SIDE, 2.0f * LOCKED_ALPHA);
+        nodes[count++] = badge_picture(locked_picture(item), at, LOCKED_SIDE);
     }
     Com_Text(s_lines[LINE_NAME], sizeof s_lines[LINE_NAME], "%c%s", MWUI_LITERAL_PREFIX, s_page.shown.name);
     nodes[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = s_lines[LINE_NAME], .bare = 1, .align = MWUI_ALIGN_CENTRE,
@@ -488,11 +491,12 @@ static MwuiNode build_badge_bay(void) {
 }
 
 /**
- * Builds the lower bay: the goal of the badge under the cursor, its game and the day it was earned. An award that is not earned says
- * so in place of the day. A medal that is not earned keeps the four dots of the cartridge.
+ * Builds the lower bay: the goal of the badge under the cursor, its game and the day it was earned. A badge that is not earned says so
+ * in place of the day. The goal of a medal that is not earned stays the four dots of the cartridge.
  * @return The page.
  */
 static MwuiNode build_goal_bay(void) {
+    static const char k_locked_words[] = "NOT EARNED YET";
     static constexpr float GOAL_Y = 136.0f, GOAL_PITCH = 11.0f, OWNER_Y = 173.0f, DAY_Y = 189.0f;
     static MwuiNode nodes[LINES_GOAL + 2];
     const int item = BadgeGrid_Under(&s_page.grid);
@@ -509,8 +513,9 @@ static MwuiNode build_goal_bay(void) {
         goal = item < MAP_MEDALS ? "WIN 2 MATCHES HERE" : G_BadgesMedalName(item); /* the name of a feat says what it is for */
     }
     if (goal == nullptr) {
-        nodes[0] = (MwuiNode)PAGE_WORDS("honors.dots", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, 159, 66, 11);
-        return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = 1};
+        nodes[count++] = (MwuiNode)PAGE_WORDS("honors.dots", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, 159, 66, 11);
+        nodes[count++] = bay_line(LINE_DAY, k_locked_words, DAY_Y);
+        return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
     }
     char lines[LINES_GOAL][HONORS_GOAL_BYTES];
     const int wrapped = wrap_goal(goal, lines);
@@ -520,7 +525,7 @@ static MwuiNode build_goal_bay(void) {
     }
     nodes[count++] = bay_line(LINE_OWNER, owner, OWNER_Y);
     if (locked) {
-        nodes[count++] = bay_line(LINE_DAY, "NOT EARNED YET", DAY_Y);
+        nodes[count++] = bay_line(LINE_DAY, k_locked_words, DAY_Y);
     } else if (when.day[0] != '\0') {
         char earned[HONORS_NAME_BYTES];
         Com_Text(earned, sizeof earned, "EARNED %s", when.day);
@@ -545,7 +550,7 @@ static const MwuiNode *build_awards(void *state, int *focus_id) {
     const float wide = glass.right - glass.left;
 
     s_picture_count = 0;
-    AwardSlots_Fill(&s_page.grid, s_page.shown.medal, s_page.awards);
+    AwardSlots_Fill(&s_page.grid, s_page.awards);
     BadgeGrid_Fit(&s_page.grid, BadgeGrid_Room(&k_look, wide));
     int count = 0;
     pages[count++] = k_glass_page;
@@ -763,13 +768,11 @@ void Honors_Enter(int owner) {
         read_career(); /* the build reads it again */
         return;
     }
-    AwardSlots_Fill(&s_page.grid, s_page.shown.medal, s_page.awards);
+    AwardSlots_Fill(&s_page.grid, s_page.awards);
     s_page.grid.shown = s_page.grid.columns; /* the first build says how many the glass holds */
     s_page.grid.shift = grid_shift_rest();
     light_new();
-    if (!BadgeGrid_Select(&s_page.grid, opening_item())) {
-        (void)BadgeGrid_Select(&s_page.grid, HONORS_ITEM_AWARD); /* an award stands in the place of the first medal */
-    }
+    (void)BadgeGrid_Select(&s_page.grid, opening_item()); /* every item has a place */
     reach_badge();
 }
 

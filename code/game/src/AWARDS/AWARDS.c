@@ -83,8 +83,19 @@ static MoTechAchievementSink s_sinks[MOTECH_ACHIEVEMENT_SINKS];
 static size_t s_sink_count;
 static MoTechAchievements *s_catalog; /* every award with no player, for its words */
 static Badge *s_badges;
-static uint8_t s_glow[AWARD_ART_BYTES]; /* the light behind a new award */
-static bool s_glow_shown;
+static uint8_t s_glow[AWARD_ART_BYTES], s_locked[AWARD_ART_LOCKED_BYTES];
+/** The pictures all awards share: the light behind a new one and the padlock of one that is not earned. */
+static struct Shared {
+    const char *key;
+    void (*draw)(uint8_t *out);
+    uint8_t *pixels;
+    uint32_t side;
+    bool shown;
+} s_shared[] = {
+    {.key = HONORS_GLOW_KEY, .draw = AwardArt_Glow, .pixels = s_glow, .side = AWARD_ART_SIDE},
+    {.key = HONORS_LOCKED_KEY, .draw = AwardArt_Locked, .pixels = s_locked, .side = AWARD_ART_LOCKED_SIDE},
+};
+constexpr int SHARED_COUNT = sizeof s_shared / sizeof s_shared[0];
 static int s_badge_count;
 
 /**
@@ -420,22 +431,27 @@ static int award_count(void) {
     return total > BADGES_MEDAL_TOTAL ? (int)(total - BADGES_MEDAL_TOTAL) : 0;
 }
 
-/** Takes the light behind a new award out of the menus. */
-static void drop_glow(void) {
-    if (s_glow_shown) {
-        (void)UI_ScreenImageRemove(HONORS_GLOW_KEY); /* its pixels outlive the menus */
-        s_glow_shown = false;
+/** Takes the pictures all awards share out of the menus. */
+static void drop_shared(void) {
+    for (int i = 0; i < SHARED_COUNT; i++) {
+        if (s_shared[i].shown) {
+            (void)UI_ScreenImageRemove(s_shared[i].key); /* its pixels outlive the menus */
+            s_shared[i].shown = false;
+        }
     }
 }
 
-/** Gives the menus the light behind a new award when they have it not. */
-static void load_glow(void) {
-    const MoTechImage image = {.width = AWARD_ART_SIDE, .height = AWARD_ART_SIDE, .rgba = s_glow};
-    AwardArt_Glow(s_glow);
-    const int status = UI_ScreenImageAdd(HONORS_GLOW_KEY, &image);
-    s_glow_shown = status == MOTECH_OK || status == MOTECH_ERR_EXISTS;
-    if (!s_glow_shown) {
-        (void)fprintf(stderr, "awards: the menus refuse the light of a new award: %s\n", motech_status_name(status));
+/** Gives the menus the pictures all awards share when they have them not. */
+static void load_shared(void) {
+    for (int i = 0; i < SHARED_COUNT; i++) {
+        struct Shared *shared = &s_shared[i];
+        const MoTechImage image = {.width = shared->side, .height = shared->side, .rgba = shared->pixels};
+        shared->draw(shared->pixels);
+        const int status = UI_ScreenImageAdd(shared->key, &image);
+        shared->shown = status == MOTECH_OK || status == MOTECH_ERR_EXISTS;
+        if (!shared->shown) {
+            (void)fprintf(stderr, "awards: the menus refuse %s: %s\n", shared->key, motech_status_name(status));
+        }
     }
 }
 
@@ -448,7 +464,7 @@ static void drop_badges(void) {
             return; /* the menus still read its pixels */
         }
     }
-    drop_glow();
+    drop_shared();
     free(s_badges);
     s_badges = nullptr;
     s_badge_count = 0;
@@ -478,8 +494,8 @@ static void draw_badge(int index, Badge *badge) {
 
 /** Draws the badges that are missing and gives the menus those they have not, as after a reload of their pictures. */
 static void load_badges(void) {
-    const int room = UI_ASSETS_AWARDS - 1, count = award_count() < room ? award_count() : room; /* the light takes one place */
-    load_glow();
+    const int room = UI_ASSETS_AWARDS - SHARED_COUNT, count = award_count() < room ? award_count() : room;
+    load_shared();
     if (s_badges == nullptr && count > 0) {
         s_badges = calloc((size_t)count, sizeof *s_badges);
         if (s_badges == nullptr) {

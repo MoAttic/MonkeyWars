@@ -46,6 +46,15 @@ void AwardArt_Draw(AwardMetal metal, const Pack_Image *picture, uint8_t out[AWAR
  */
 void AwardArt_Glow(uint8_t out[AWARD_ART_BYTES]);
 
+/** The side of the padlock picture in pixels and its bytes. It also stands large in a bay, so it is finer than a flat badge. */
+enum { AWARD_ART_LOCKED_SIDE = 2 * AWARD_ART_SIDE, AWARD_ART_LOCKED_BYTES = AWARD_ART_LOCKED_SIDE * AWARD_ART_LOCKED_SIDE * 4 };
+
+/**
+ * Draws the picture of every award that is not earned: the octagon of a badge in dark steel with a padlock in it.
+ * @param out Receives AWARD_ART_LOCKED_BYTES bytes, RGBA with the top row first and straight alpha.
+ */
+void AwardArt_Locked(uint8_t out[AWARD_ART_LOCKED_BYTES]);
+
 /**
  * Loads the plate with a metal and a picture.
  * @param vfs The mounted layers.

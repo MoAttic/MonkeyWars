@@ -85,7 +85,7 @@ static bool file_has(const char *path, const char *text) {
 static MoTechVfs *s_vfs;
 static int s_winner = -1, s_shown[AWARDS_PLAYERS], s_images;
 static char s_keys[AWARDS_PLAYERS][2][HONORS_KEY_BYTES];
-static bool s_online;
+static bool s_online, s_padlock;
 static const char *s_rules; /* the active mod that changes the rules, nullptr for none */
 static HonorsSource s_source; /* what the pages read */
 
@@ -115,8 +115,11 @@ void Honors_SetSource(const HonorsSource *source) {
     s_source = source != nullptr ? *source : (HonorsSource){0};
 }
 int UI_ScreenImageAdd(const char *key, const MoTechImage *image) {
-    Test_Check(strncmp(key, "award/", 6) == 0 && image->width == 32 && image->rgba[4 * (16 * 32 + 16) + 3] == 255 && image->rgba[3] == 0,
-               "a flat badge is an octagon and its light is round");
+    const uint32_t side = strcmp(key, HONORS_LOCKED_KEY) == 0 ? 64 : 32;
+    Test_Check(strncmp(key, "award/", 6) == 0 && image->width == side && image->height == side &&
+                   image->rgba[4 * (side / 2 * side + side / 2) + 3] == 255 && image->rgba[3] == 0,
+               "a flat badge and the padlock are octagons and the light is round");
+    s_padlock = s_padlock || side == 64;
     s_images++;
     return MOTECH_OK;
 }
@@ -253,7 +256,7 @@ static void a_match(void) {
                    file_has("user/achievements/player-BETA.json", "\"match.played\": 1") &&
                    !file_has("user/achievements/player-BETA.json", "\"match.wins\": 1"),
                "the match counts for both, the win for one");
-    Test_Check(s_images >= 5 && s_shown[0] == 1 && s_shown[1] == 1 && s_shown[2] == 0 && strcmp(s_keys[0][0], "award/1") == 0,
+    Test_Check(s_padlock && s_images >= 6 && s_shown[0] == 1 && s_shown[1] == 1 && s_shown[2] == 0 && strcmp(s_keys[0][0], "award/1") == 0,
                "the results show PACKED ARENA and none of the medals the cartridge shows itself");
     Test_Check(s_source.medal(0, 0).at == 0 && s_source.medal(0, 0).day[0] == '\0' && s_source.medal(0, 2).at > 0 &&
                    s_source.medal(0, 2).day[0] != '\0',

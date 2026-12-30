@@ -47,6 +47,8 @@ enum { HONORS_NAME_BYTES = 48, HONORS_GOAL_BYTES = 96, HONORS_KEY_BYTES = 24, HO
 
 /** The picture of the light behind a new award. */
 #define HONORS_GLOW_KEY "award/glow"
+/** The picture of every award that is not earned. */
+#define HONORS_LOCKED_KEY "award/locked"
 
 /** When something was earned. */
 typedef struct HonorsWhen {

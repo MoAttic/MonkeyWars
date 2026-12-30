@@ -183,6 +183,24 @@ static int shown(const char *key) {
     return count_key(root, key);
 }
 
+/** Counts the sockets, padlocks and awards of a tree that are not drawn whole. */
+static int count_faint(const MwuiNode *node) {
+    const char *key = node->kind == MWUI_IMAGE ? node->text_key : "";
+    const bool badge = strcmp(key, UI_ART_SOCKET) == 0 || strncmp(key, "award/", 6) == 0;
+    int count = badge && node->alpha > 0 && node->alpha < 255;
+    for (int i = 0; i < node->child_count; i++) {
+        count += count_faint(&node->children[i]);
+    }
+    return count;
+}
+
+/** Counts them on the page that is open. */
+static int faint(void) {
+    int focus_id = 0;
+    const UI_ScreenDef *def = &s_defs[top() - HONORS_OWNER_HUB];
+    return count_faint(def->build(def->state, &focus_id));
+}
+
 /** Counts the tabs of a tree, and those of them that call the player. */
 static int count_tabs(const MwuiNode *node, bool calling) {
     int count = calling ? node->lights == MWUI_LIGHTS_ALWAYS : node->lights != MWUI_LIGHTS_NONE;
@@ -236,7 +254,7 @@ static void bay_of_awards(void) {
     start(0);
     Test_Check(focus() == HONORS_ITEM_AWARD && shown("=NOT EARNED YET") == 0, "an earned award does not say it is locked");
     Test_Check(Honors_Model(HONORS_OWNER_AWARDS, 1920, 1080, &model) && model.coin == nullptr, "and an award is no coin");
-    press(MWUI_IN_RIGHT);
+    press(MWUI_IN_DOWN);
     Test_Check(focus() == HONORS_ITEM_AWARD + 1 && shown("=NOT EARNED YET") == 1, "a locked award says it is not earned");
     Test_Check(shown("=FINISH A MATCH") == 1 && shown("=WITH 4 PLAYERS") == 1 && shown("=ON ONE SCREEN") == 1,
                "a long goal is cut into three lines that fit the bay");
@@ -263,6 +281,41 @@ static void even_career(void) {
                "no match yet");
     s_career.fighter_matches = 1;
     Test_Check(shown("=FIGHTER") == 0 && shown("=MOST PLAYED") == 1, "one match makes a fighter the most played");
+}
+
+/** A badge that is not earned looks one way at every place of the page: a medal is its empty socket and an award is the padlock. Both
+ * are whole, stand large in the upper bay under the cursor and say in the lower one that they are not earned. */
+static void locked(void) {
+    set_player((Earned){.medals = 2, .awards = 5, .held = 2});
+    for (int i = 0; i < 5; i++) {
+        Com_Text(s_awards[i].picture, sizeof s_awards[i].picture, "award/%d", i);
+    }
+    start(0);
+    Test_Check(focus() == HONORS_ITEM_AWARD && shown(UI_ART_SOCKET) == 48 && shown(HONORS_LOCKED_KEY) == 3,
+               "a socket for each open medal and a padlock for each open award");
+    Test_Check(shown("award/1") == 1 && shown("award/2") == 0 && shown("award/4") == 0, "the picture of an award waits until it is earned");
+    Test_Check(faint() == 0, "no badge of the page is faint");
+    press(MWUI_IN_DOWN);
+    press(MWUI_IN_DOWN);
+    Test_Check(focus() == HONORS_ITEM_AWARD + 2 && shown(HONORS_LOCKED_KEY) == 4 && shown("award/2") == 0,
+               "a locked award shows the padlock in the bay too");
+    Test_Check(shown("=NOT EARNED YET") == 1 && shown("=AWARD 2") == 1 && faint() == 0, "with its name and its goal");
+    press(MWUI_IN_LEFT);
+    Test_Check(focus() == 17 && shown(UI_ART_SOCKET) == 49 && shown(HONORS_LOCKED_KEY) == 3, "an open medal shows its socket there");
+    Test_Check(shown("=NOT EARNED YET") == 1 && shown("honors.dots") == 1 && faint() == 0, "and says that it is not earned");
+
+    /* A page that scrolls runs on past both ends of the glass, with the same pictures. */
+    set_player((Earned){.awards = 40});
+    start(0);
+    Test_Check(focus() == HONORS_ITEM_AWARD && tabs(false) == 2, "eleven columns scroll");
+    for (int i = 0; i < 11; i++) {
+        Test_Check(faint() == 0 && shown("award/0") == 0 && shown(UI_ART_SOCKET) + shown(HONORS_LOCKED_KEY) > badges_in_view() + 1,
+                   "the columns at both sides are drawn as the others are");
+        Test_Check(UI_ScreenInput(MWUI_IN_NEXT_PAGE, 0, 0.0f, 0.0f) == MOTECH_OK, "the page shifts");
+        UI_SceneStep(TICK, nullptr);
+        Test_Check(Honors_Step(TICK) == MOTECH_OK && faint() == 0, "and nothing turns faint on the way");
+        settle();
+    }
 }
 
 static void hub(void) {
@@ -296,13 +349,16 @@ static void awards_page(void) {
     HonorsModel model;
     set_player((Earned){.medals = 0, .awards = 4, .held = 0});
     start(0);
-    Test_Check(badges_in_view() == BADGES_MEDAL_TOTAL && focus() == HONORS_ITEM_AWARD, "a new player starts on the first goal");
+    Test_Check(badges_in_view() == BADGES_MEDAL_TOTAL + 4 && focus() == HONORS_ITEM_AWARD, "a new player starts on the first goal");
     Test_Check(!Honors_Model(HONORS_OWNER_AWARDS, 1920, 1080, &model), "an award that is not earned has no model");
     Test_Check(shown("=PLAY A MATCH") == 1 && shown("=MONKEY WARS") == 1 && shown("=EARNED DEC 12") == 0, "its goal stands in the lower bay");
     press(MWUI_IN_UP);
     Test_Check(focus() == HONORS_ITEM_AWARD, "up stops at the top");
     press(MWUI_IN_LEFT);
-    Test_Check(focus() == 5, "left wraps to the last column");
+    Test_Check(focus() == 5, "left leads to the medals");
+    press(MWUI_IN_RIGHT);
+    press(MWUI_IN_RIGHT);
+    Test_Check(focus() == 0, "right wraps to the first column");
 
     press(MWUI_IN_OPTIONS);
     Test_Check(s_player == 1 && top() == HONORS_OWNER_AWARDS, "the strap shows the next player");
@@ -338,7 +394,7 @@ static void new_awards(void) {
     Test_Check(focus() == HONORS_ITEM_AWARD && shown(HONORS_GLOW_KEY) == 2, "two new awards glow, and the cursor starts beside them");
     Test_Check(shown("=EARNED DEC 12") == 1 && Honors_Model(HONORS_OWNER_AWARDS, 1920, 1080, &model) && model.item == HONORS_ITEM_AWARD,
                "an earned one tells its day and turns in the bay");
-    press(MWUI_IN_RIGHT);
+    press(MWUI_IN_DOWN);
     Test_Check(focus() == HONORS_ITEM_AWARD + 1 && shown(HONORS_GLOW_KEY) == 1, "the light goes out as the cursor reaches it");
     press(MWUI_IN_BACK);
     press(MWUI_IN_ACCEPT);
@@ -628,6 +684,7 @@ int main(void) {
     awards_page();
     new_awards();
     bay_of_awards();
+    locked();
     even_career();
     career_columns();
     stacked_career();

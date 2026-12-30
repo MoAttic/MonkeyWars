@@ -76,7 +76,7 @@ typedef struct HonorsCareer {
     char fighter_name[HONORS_NAME_BYTES];
 } HonorsCareer;
 
-/** Where the pages read what is not on the cartridge. The players are 0 to 3. */
+/** Where the pages read what is not on the cartridge. The players are 0 to BADGES_PLAYERS minus one. */
 typedef struct HonorsSource {
     int (*count)(void); /* the awards */
     /** Reads an award of a player. False for one that is not there. */

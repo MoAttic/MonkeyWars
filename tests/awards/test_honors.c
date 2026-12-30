@@ -235,10 +235,12 @@ static void awards_page(void) {
 
     press(MWUI_IN_OPTIONS);
     Test_Check(s_player == 1 && top() == HONORS_OWNER_AWARDS, "the strap shows the next player");
+    for (int i = 2; i < BADGES_PLAYERS; i++) {
+        press(MWUI_IN_OPTIONS);
+    }
+    Test_Check(s_player == BADGES_PLAYERS - 1, "down to the last one");
     press(MWUI_IN_OPTIONS);
-    press(MWUI_IN_OPTIONS);
-    press(MWUI_IN_OPTIONS);
-    Test_Check(s_player == 0, "and comes round after four");
+    Test_Check(s_player == 0, "and comes round to the first");
     const int before = focus();
     press(MWUI_IN_NEXT_PAGE);
     Test_Check(focus() == before && tabs(false) == 0, "a grid that fits does not turn and has no tabs");

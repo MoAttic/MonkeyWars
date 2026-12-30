@@ -18,7 +18,7 @@ extern "C" {
 /**
  * Adds a finished match to the counters: what the round counted for the seat, the match, a win and one match for its fighter.
  * @param all The profile of the player.
- * @param player The seat, 0 to 3.
+ * @param player The seat of a local player, from 0.
  * @param won The player won the match.
  * @return MOTECH_OK or the first refusal of the profile.
  */

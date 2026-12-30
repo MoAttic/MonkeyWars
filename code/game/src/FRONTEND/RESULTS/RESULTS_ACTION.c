@@ -75,7 +75,7 @@ static_assert(sizeof s_new_medals / sizeof s_new_medals[0] == IN_PLAYERS && RESU
               "every local profile starts with no medal");
 
 bool G_ResultsNewMedal(int player, int medal) {
-    for (int i = 0; player >= 0 && player < RESULTS_PROFILES && i < RESULTS_MAX_MEDALS; i++) {
+    for (int i = 0; player >= 0 && player < IN_PLAYERS && i < RESULTS_MAX_MEDALS; i++) {
         if (s_new_medals[player][i] == medal) {
             return true;
         }
@@ -87,11 +87,11 @@ bool G_ResultsNewMedal(int player, int medal) {
 static struct NewAwards {
     int count;
     char key[RESULTS_MAX_MEDALS][RESULTS_AWARD_CAPACITY];
-} s_new_awards[RESULTS_PROFILES];
+} s_new_awards[IN_PLAYERS];
 static_assert((int)RESULTS_AWARD_CAPACITY == (int)HONORS_KEY_BYTES, "a seat holds the key of a badge");
 
 void G_ResultsSetAwards(int player, int count, char keys[][HONORS_KEY_BYTES]) {
-    if (player < 0 || player >= RESULTS_PROFILES) {
+    if (player < 0 || player >= IN_PLAYERS) {
         return;
     }
     struct NewAwards *held = &s_new_awards[player];
@@ -107,7 +107,7 @@ void G_ResultsSetAwards(int player, int count, char keys[][HONORS_KEY_BYTES]) {
  * @param seat The seat, whose medals are in it already.
  */
 static void add_awards(int slot, ResultsSeat *seat) {
-    const struct NewAwards *held = slot < RESULTS_PROFILES ? &s_new_awards[slot] : nullptr;
+    const struct NewAwards *held = slot < IN_PLAYERS ? &s_new_awards[slot] : nullptr;
     seat->awards = 0;
     for (int i = 0; held != nullptr && i < held->count && seat->medals + seat->awards < RESULTS_MAX_MEDALS; i++) {
         memcpy(seat->award[seat->awards++], held->key[i], sizeof held->key[i]);

@@ -83,8 +83,8 @@ static bool file_has(const char *path, const char *text) {
 /* ---- the game around the reports ------------------------------------------------------------------------------------------ */
 
 static MoTechVfs *s_vfs;
-static int s_winner = -1, s_shown[4], s_images;
-static char s_keys[4][2][HONORS_KEY_BYTES];
+static int s_winner = -1, s_shown[AWARDS_PLAYERS], s_images;
+static char s_keys[AWARDS_PLAYERS][2][HONORS_KEY_BYTES];
 static bool s_online;
 static const char *s_rules; /* the active mod that changes the rules, nullptr for none */
 static HonorsSource s_source; /* what the pages read */

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The profiles of the four local players, the data files of the games, packs and mods, and what a finished match reports.
+ * @module The profiles of the local players, the data files of the games, packs and mods, and what a finished match reports.
  * See PORT/ACHIEVEMENTS.H.
  */
 #include "PORT/ACHIEVEMENTS.H"
@@ -77,7 +77,8 @@ static char s_mod[PACK_ID_BYTES];     /* the mod that was read, empty for none *
 static char s_mounted[PACK_ID_BYTES]; /* the mod that is mounted, and what the player reads for it */
 static char s_mounted_title[HONORS_NAME_BYTES];
 static Store s_stores[AWARDS_PLAYERS];
-static int s_store_of[AWARDS_PLAYERS] = {-1, -1, -1, -1};
+static int s_store_of[] = {-1, -1, -1, -1, -1, -1, -1, -1};
+static_assert(sizeof s_store_of / sizeof s_store_of[0] == AWARDS_PLAYERS, "every local player starts with no profile");
 static MoTechAchievementSink s_sinks[MOTECH_ACHIEVEMENT_SINKS];
 static size_t s_sink_count;
 static MoTechAchievements *s_catalog; /* every award with no player, for its words */
@@ -315,7 +316,7 @@ static MoTechAchievements *profile_of(int player) {
         }
         free_place = used ? free_place : i;
     }
-    /* Four seats never use more than four profiles, so one is free. */
+    /* The seats never use more profiles than there are seats, so one is free. */
     Store *store = &s_stores[free_place];
     close_store(store);
     s_store_of[player] = free_place;

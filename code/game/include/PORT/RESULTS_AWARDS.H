@@ -14,7 +14,7 @@ extern "C" {
 
 /**
  * Sets the new awards of a player for the results that open next.
- * @param player The player, 0 to 3. Another one changes nothing.
+ * @param player The local player, from 0. Another one changes nothing.
  * @param count How many awards, 0 for none.
  * @param keys The image keys of their flat badges, which are copied.
  */
@@ -22,7 +22,7 @@ void G_ResultsSetAwards(int player, int count, char keys[][HONORS_KEY_BYTES]);
 
 /**
  * Tells whether the finished match gave a player a medal of the cartridge.
- * @param player The player, 0 to 3.
+ * @param player The local player, from 0.
  * @param medal The medal, from 0.
  * @return True for one the results show as new.
  */

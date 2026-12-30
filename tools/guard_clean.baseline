@@ -196,7 +196,7 @@ clean.boolean-chain code/renderer/r_model.c 22
 clean.boolean-chain code/renderer/r_plugin.c 16
 clean.boolean-chain code/renderer/r_present.c 2
 clean.boolean-chain code/renderer/r_prop_glow.c 2
-clean.boolean-chain code/renderer/r_smoke.c 2
+clean.boolean-chain code/renderer/r_smoke.c 1
 clean.boolean-chain code/server/sv_console.c 1
 clean.boolean-chain code/server/sv_loop.c 1
 clean.boolean-chain code/server/sv_main.c 1

@@ -141,8 +141,8 @@ static void check_near(void) {
     Test_Check(R_Smoke_NearShare(-50.0f) == 0.0f && R_Smoke_NearShare(0.0f) == 0.0f, "clear behind and at the eye");
     Test_Check(R_Smoke_NearShare(2.0f * METRE) == 1.0f, "whole from two metres on");
     float last = 0.0f;
-    for (float depth = 0.0f; depth < 2.0f * METRE; depth += 1.0f) {
-        const float share = R_Smoke_NearShare(depth);
+    for (int depth = 0; depth < 2 * R_RIG_UNITS_PER_METRE; ++depth) {
+        const float share = R_Smoke_NearShare((float)depth);
         Test_Check(share >= last && share - last < 0.05f, "it clears with no step");
         last = share;
     }
@@ -151,7 +151,8 @@ static void check_near(void) {
 /* A wall that faces the view hides no puff of a blast on it. */
 static void check_pull(void) {
     const float wall = 20.0f * METRE;
-    for (float depth = wall - 3.0f * METRE; depth < wall + 3.0f * METRE; depth += 1.0f) {
+    for (int unit = 17 * R_RIG_UNITS_PER_METRE; unit < 23 * R_RIG_UNITS_PER_METRE; ++unit) {
+        const float depth = (float)unit;
         const float shown = depth - R_Smoke_Pull(depth, wall);
         Test_Check(shown < wall && shown <= depth, "before the wall and never pushed away");
         Test_Check(depth > wall - METRE || shown == depth, "one that stands clear stays");

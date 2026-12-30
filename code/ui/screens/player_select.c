@@ -11,8 +11,8 @@
 #include "ui/name_entry.h"
 #include "ui/ui_scene.h"
 
-/** The rows of a list that show at once, in the square of one player and in a corner. */
-enum { SHOWN_IN_SQUARE = 5, SHOWN_IN_CORNER = 3 };
+/** The rows of the list that show at once, for one player alone and over the slots of more. */
+enum { SHOWN_ALONE = 6, SHOWN_OVER_SLOTS = 4 };
 
 static PlayerSelectState state;
 
@@ -32,41 +32,39 @@ static int player_count(void)
 
 int PlayerSelect_Shown(void)
 {
-    return state.players == 1 ? SHOWN_IN_SQUARE : SHOWN_IN_CORNER;
+    return state.players == 1 ? SHOWN_ALONE : SHOWN_OVER_SLOTS;
+}
+
+bool PlayerSelect_AllReady(void)
+{
+    return state.players > 0 && state.turn >= player_count();
+}
+
+int PlayerSelect_Active(void)
+{
+    return PlayerSelect_AllReady() ? player_count() - 1 : state.turn;
 }
 
 /**
- * Tells whether a number names a player of the page.
+ * Tells whether a number names the player the rows belong to.
  * @param player The number.
- * @return True for a player.
+ * @return True for that player.
  */
-static bool is_player(int player)
+static bool is_active(int player)
 {
-    return player >= 0 && player < player_count();
+    return player_count() > 0 && player == PlayerSelect_Active();
 }
 
 /**
- * Tells whether a player has a corner or the square.
- * @param player Zero based player.
- * @return False for one who waits and for one whose corner went on to the next.
+ * Tells whether a controller moves the cursor now.
+ * @param seat Zero based controller.
+ * @return False for a player who waits for the turn or had it.
  */
-static bool has_corner(int player)
+static bool drives(int seat)
 {
-    if (!is_player(player) || state.panel[player].phase == PLAYER_WAITING)
-        return false;
-    const int next = player + PLAYER_SELECT_CORNERS;
-    if (next >= PLAYER_SELECT_MOST || next >= state.players)
-        return true;
-    return state.panel[next].phase == PLAYER_WAITING;
-}
-
-int PlayerSelect_Corner(int corner)
-{
-    for (int player = corner; corner >= 0 && corner < PLAYER_SELECT_CORNERS && player < player_count();
-         player += PLAYER_SELECT_CORNERS)
-        if (has_corner(player))
-            return player;
-    return -1;
+    if (state.players == 1)
+        return true; /* every controller moves the cursor of a page for one player */
+    return PlayerSelect_AllReady() ? seat >= 0 && seat < player_count() : seat == state.turn;
 }
 
 /**
@@ -112,11 +110,13 @@ static bool can_load(int player, int place)
 
 bool PlayerSelect_Can(int player, int row)
 {
-    if (!has_corner(player))
+    if (!is_active(player))
         return false;
     const PlayerSelectPhase phase = state.panel[player].phase;
     if (row == PLAYER_ROW_BACK)
         return true;
+    if (row == PLAYER_ROW_CONTINUE)
+        return phase == PLAYER_READY;
     if (row >= PLAYER_ROW_LETTER && row < PLAYER_ROW_COUNT)
         return phase == PLAYER_NAMING;
     if (phase != PLAYER_PICKING || row < 0)
@@ -129,7 +129,7 @@ bool PlayerSelect_Can(int player, int row)
 int PlayerSelect_Rows(int player, int rows[PLAYER_ROW_COUNT])
 {
     int count = 0;
-    if (!is_player(player))
+    if (player < 0 || player >= player_count())
         return 0;
     for (int place = 0; place < PAK_PLAYERS; ++place)
         if (state.panel[player].pak.name[place][0] != 0)
@@ -162,7 +162,7 @@ static void scroll(int player)
 }
 
 /**
- * Moves the cursor of a player who picks off a row that can no longer be taken, to the next one that can or to BACK.
+ * Moves the cursor of a player who picks off a row that can no longer be taken, to the next one that can or to GO BACK.
  * @param player Zero based player.
  */
 static void settle(int player)
@@ -186,26 +186,19 @@ static void settle(int player)
     scroll(player);
 }
 
-/** Settles the cursor of every player. */
-static void settle_all(void)
-{
-    for (int player = 0; player < player_count(); ++player)
-        settle(player);
-}
-
 /**
- * Lets a player pick from what the own pak holds now, from the first row on.
- * @param player Zero based player.
+ * Lets the player whose turn it is pick from what the own pak holds now.
+ * @param row The row to start on. One that cannot be taken gives way to the first that can.
  */
-static void start_picking(int player)
+static void start_picking(int row)
 {
-    PlayerSelectPanel *panel = &state.panel[player];
+    PlayerSelectPanel *panel = &state.panel[state.turn];
     panel->phase = PLAYER_PICKING;
-    panel->row = PLAYER_ROW_NONE;
+    panel->row = row;
     panel->top = 0;
     panel->notice = nullptr;
     Pak_PlayersList(panel->slot, &panel->pak);
-    settle(player);
+    settle(state.turn);
 }
 
 int PlayerSelect_Begin(int players, int slot)
@@ -217,21 +210,19 @@ int PlayerSelect_Begin(int players, int slot)
     state = (PlayerSelectState){.players = players};
     for (int player = 0; player < players; ++player)
         state.panel[player].slot = players == 1 ? slot : player;
-    for (int player = 0; player < players && player < PLAYER_SELECT_CORNERS; ++player)
-        start_picking(player);
+    start_picking(PLAYER_ROW_NONE);
     return MOTECH_OK;
 }
 
-int PlayerSelect_Focus(int player)
+int PlayerSelect_Focus(int seat)
 {
-    /* Every controller moves the one cursor of a page for one player. */
-    const int who = state.players == 1 ? 0 : player;
-    if (!has_corner(who))
+    if (player_count() == 0 || !drives(seat))
         return 0;
-    const PlayerSelectPanel *panel = &state.panel[who];
+    const int player = PlayerSelect_Active();
+    const PlayerSelectPanel *panel = &state.panel[player];
     if (panel->phase == PLAYER_NAMING)
-        return PlayerSelect_Id(who, panel->turns % 2 ? PLAYER_ROW_LETTER_ODD : PLAYER_ROW_LETTER);
-    return PlayerSelect_Id(who, panel->row);
+        return PlayerSelect_Id(player, panel->turns % 2 ? PLAYER_ROW_LETTER_ODD : PLAYER_ROW_LETTER);
+    return PlayerSelect_Id(player, panel->row);
 }
 
 /**
@@ -315,34 +306,34 @@ static void name_done(int player, PlayerSelectAnswer *answer)
     }
     const int status = Pak_PlayerCreate(panel->slot, panel->name, &place);
     if (status < 0) {
-        PlayerSelect_Refuse(player, "COULD NOT BE SAVED");
+        PlayerSelect_Refuse(player, "NOT SAVED");
         return;
     }
-    for (int other = 0; other < player_count(); ++other)
-        if (state.panel[other].phase != PLAYER_WAITING && IN_PakShared(state.panel[other].slot, panel->slot))
-            Pak_PlayersList(state.panel[other].slot, &state.panel[other].pak);
+    Pak_PlayersList(panel->slot, &panel->pak);
     *answer = (PlayerSelectAnswer){.wish = PLAYER_WISH_PICK, .player = player, .pick = place};
 }
 
 /**
- * Takes the back action of a player: out of the name, back to picking, or out of the page. A player who took over a corner
- * gives it back.
- * @param player Zero based player.
+ * Undoes one step: out of the name, to the turn of the player who picked last, or out of the page. A player who picks again starts on
+ * the row taken before.
  * @param answer Receives the wish to leave.
  */
-static void back(int player, PlayerSelectAnswer *answer)
+static void back(PlayerSelectAnswer *answer)
 {
-    PlayerSelectPanel *panel = &state.panel[player];
-    const int before = player - PLAYER_SELECT_CORNERS;
-    if (panel->phase != PLAYER_PICKING) {
-        start_picking(player);
-    } else if (before >= 0) {
-        panel->phase = PLAYER_WAITING;
-        start_picking(before);
-    } else {
-        answer->wish = PLAYER_WISH_LEAVE;
+    PlayerSelectPanel *panel = &state.panel[PlayerSelect_Active()];
+    if (panel->phase == PLAYER_NAMING) {
+        start_picking(PLAYER_ROW_NONE);
+        return;
     }
-    settle_all();
+    if (panel->phase == PLAYER_PICKING && state.turn == 0) {
+        answer->wish = PLAYER_WISH_LEAVE;
+        return;
+    }
+    if (panel->phase == PLAYER_PICKING)
+        *panel = (PlayerSelectPanel){.slot = panel->slot};
+    --state.turn;
+    const int pick = state.panel[state.turn].pick;
+    start_picking(pick == PLAYER_PICK_GUEST ? PLAYER_ROW_GUEST : pick);
 }
 
 /**
@@ -357,7 +348,10 @@ static void press(int player, int row, PlayerSelectAnswer *answer)
     panel->notice = nullptr;
     switch (row) {
     case PLAYER_ROW_BACK:
-        back(player, answer);
+        back(answer);
+        break;
+    case PLAYER_ROW_CONTINUE:
+        answer->wish = PLAYER_WISH_CONTINUE;
         break;
     case PLAYER_ROW_CREATE:
         name_open(panel);
@@ -398,24 +392,11 @@ static void move(int player, int row)
     PlayerSelectPanel *panel = &state.panel[player];
     if (row == PLAYER_ROW_LETTER_UP || row == PLAYER_ROW_LETTER_DOWN)
         name_turn(panel, row == PLAYER_ROW_LETTER_UP ? 1 : -1);
-    if (panel->phase != PLAYER_PICKING)
+    if (panel->phase == PLAYER_NAMING)
         return;
     panel->row = row;
-    scroll(player);
-}
-
-/**
- * Takes the back button of a controller.
- * @param seat The controller.
- * @param answer Receives the wish to leave.
- */
-static void back_button(int seat, PlayerSelectAnswer *answer)
-{
-    const int player = state.players == 1 ? 0 : seat;
-    if (!has_corner(player))
-        return;
-    state.panel[player].notice = nullptr;
-    back(player, answer);
+    if (panel->phase == PLAYER_PICKING)
+        scroll(player);
 }
 
 /**
@@ -427,22 +408,16 @@ static void back_button(int seat, PlayerSelectAnswer *answer)
 static int row_act(const MwuiAction *action, PlayerSelectAnswer *answer)
 {
     const int player = (action->id - 1) / PLAYER_ROW_COUNT, row = (action->id - 1) % PLAYER_ROW_COUNT;
-    if (!is_player(player))
-        return MOTECH_ERR_NOT_FOUND;
-    PlayerSelectPanel *panel = &state.panel[player];
     if (!PlayerSelect_Can(player, row))
-        return panel->phase == PLAYER_READY ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+        return MOTECH_ERR_NOT_FOUND;
     if (action->kind == MWUI_ACT_FOCUS) {
         move(player, row);
         return MOTECH_OK;
     }
-    /* A cursor stays with its own player, so this one is the pointer: the keyboard types for the name it was put on. */
-    if (panel->phase == PLAYER_NAMING && action->seat != player)
-        state.typist = player;
     if (action->kind == MWUI_ACT_ACTIVATE)
         press(player, row, answer);
     else if (row == PLAYER_ROW_LETTER || row == PLAYER_ROW_LETTER_ODD)
-        name_move(panel, action->delta);
+        name_move(&state.panel[player], action->delta);
     return MOTECH_OK;
 }
 
@@ -451,11 +426,16 @@ int PlayerSelect_Act(const MwuiAction *action, PlayerSelectAnswer *answer)
     if (!action || !answer)
         return MOTECH_ERR_INVALID;
     *answer = (PlayerSelectAnswer){0};
+    /* The registry sends no input of a controller that waits, so an action of the first seat out of its turn is the pointer. */
+    const bool waits = player_count() == 0 || (action->seat != 0 && !drives(action->seat));
     switch (action->kind) {
     case MWUI_ACT_NONE:
         return MOTECH_OK;
     case MWUI_ACT_BACK:
-        back_button(action->seat, answer);
+        if (waits)
+            return MOTECH_OK;
+        state.panel[PlayerSelect_Active()].notice = nullptr;
+        back(answer);
         return MOTECH_OK;
     case MWUI_ACT_FOCUS:
         if (action->id == 0) /* the pointer left every row: the cursors stay */
@@ -469,24 +449,15 @@ int PlayerSelect_Act(const MwuiAction *action, PlayerSelectAnswer *answer)
     default:
         return MOTECH_ERR_INVALID;
     }
+    if (waits)
+        return MOTECH_OK;
     return action->id > 0 ? row_act(action, answer) : MOTECH_ERR_NOT_FOUND;
-}
-
-/**
- * Tells whether a player types a name.
- * @param player Zero based player.
- * @return True in the name entry.
- */
-static bool names(int player)
-{
-    return has_corner(player) && state.panel[player].phase == PLAYER_NAMING;
 }
 
 int PlayerSelect_Typist(void)
 {
-    if (names(state.typist))
-        return state.typist;
-    return names(0) ? 0 : -1;
+    const int player = PlayerSelect_Active();
+    return player_count() > 0 && state.panel[player].phase == PLAYER_NAMING ? player : -1;
 }
 
 /**
@@ -510,7 +481,7 @@ static void key_apply(int player, const NameKey *key, PlayerSelectAnswer *answer
         name_done(player, answer);
         break;
     case UI_NAME_KEY_CANCEL:
-        back(player, answer);
+        back(answer);
         break;
     default:
         break;
@@ -527,7 +498,7 @@ bool PlayerSelect_Keys(PlayerSelectAnswer *answer)
     if (player < 0)
         return false;
     /* A key that ends the name leaves the rest to whatever follows. */
-    while (names(player) && name_entry_take(player, &key)) {
+    while (PlayerSelect_Typist() == player && name_entry_take(player, &key)) {
         key_apply(player, &key, answer);
         changed = true;
         if (answer->wish != PLAYER_WISH_NOTHING)
@@ -538,33 +509,24 @@ bool PlayerSelect_Keys(PlayerSelectAnswer *answer)
 
 void PlayerSelect_Ready(int player, int pick)
 {
-    if (!is_player(player))
+    if (PlayerSelect_AllReady() || !is_active(player))
         return;
     PlayerSelectPanel *panel = &state.panel[player];
     panel->phase = PLAYER_READY;
     panel->pick = pick;
-    panel->row = pick == PLAYER_PICK_GUEST ? PLAYER_ROW_GUEST : pick;
     panel->notice = nullptr;
-    scroll(player);
-    const int next = player + PLAYER_SELECT_CORNERS;
-    if (next < player_count())
-        start_picking(next);
-    settle_all();
+    ++state.turn;
+    if (PlayerSelect_AllReady())
+        panel->row = PLAYER_ROW_CONTINUE;
+    else
+        start_picking(PLAYER_ROW_NONE);
 }
 
 void PlayerSelect_Refuse(int player, const char *why)
 {
-    if (!is_player(player))
+    if (PlayerSelect_AllReady() || !is_active(player))
         return;
-    start_picking(player);
+    start_picking(PLAYER_ROW_NONE);
     state.panel[player].notice = why;
     UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_REFUSE);
-}
-
-bool PlayerSelect_AllReady(void)
-{
-    for (int player = 0; player < player_count(); ++player)
-        if (state.panel[player].phase != PLAYER_READY)
-            return false;
-    return state.players > 0;
 }

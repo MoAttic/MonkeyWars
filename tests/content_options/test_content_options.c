@@ -37,7 +37,7 @@ int G_MenuOpenCharacterSelect(void)
 }
 
 /** Stands in for the page before Player Select, which only that one goes back to. */
-int G_PlayerFlowBeforeProfiles(void)
+int G_PlayerFlowReturn(void)
 {
     return MOTECH_ERR_UNSUPPORTED;
 }

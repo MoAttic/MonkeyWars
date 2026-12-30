@@ -3,10 +3,11 @@
  * @module Player Select, screen 19: every local player picks who to play as from the pak in the own controller, or makes a new
  * player on it.
  *
- * One player has the steel square in the middle. Two to four players have a corner each and the square tells how far everyone
- * is. With five to eight, player 5 takes the corner of player 1 once player 1 is ready, player 6 the one of player 2 and so on,
- * and waits until then. Every player has a cursor of the own. A player somebody took from a shared pak is greyed for the
- * others. Every player who picks can go on as a guest, whatever the pak holds, and nothing is saved for a guest.
+ * The players pick one after another from the one big list on the steel of the Warriors screen, and only the player whose turn it is
+ * moves it. A player somebody before took from a shared pak is greyed, and the cursor passes it. Every player can go on as a guest,
+ * whatever the pak holds, and nothing is saved for a guest. Back undoes one step: out of a name, to the turn of the player before, and
+ * from the first player to the page before. The pick of one player alone leads on at once. With more, CONTINUE lights up once everyone
+ * is ready and any of them can press it.
  *
  * The state here loads no player into the game and opens no page: PlayerSelect_Act answers what the game has to do.
  */
@@ -23,13 +24,14 @@
 extern "C" {
 #endif
 
-/** The screen owner, the most players and the corners they pick in. */
-enum { PLAYER_SELECT_OWNER = 19, PLAYER_SELECT_MOST = COM_SEAT_LOCAL_MAX, PLAYER_SELECT_CORNERS = 4 };
+/** The screen owner and the most players. */
+enum { PLAYER_SELECT_OWNER = 19, PLAYER_SELECT_MOST = COM_SEAT_LOCAL_MAX };
 
 /** The rows of one player. The places of the pak come first. */
 typedef enum PlayerSelectRow {
     PLAYER_ROW_CREATE = PAK_PLAYERS,
     PLAYER_ROW_GUEST,
+    PLAYER_ROW_CONTINUE,
     PLAYER_ROW_BACK,
     PLAYER_ROW_LETTER,     /* the letter being typed: left and right move it and a press is done */
     PLAYER_ROW_LETTER_ODD, /* the same row after every other turn of a letter, so that each turn is a move that is heard */
@@ -51,7 +53,7 @@ enum { PLAYER_PICK_GUEST = -1 };
 
 /** How far a player is. */
 typedef enum PlayerSelectPhase {
-    PLAYER_WAITING = 0, /* the corner still belongs to another player */
+    PLAYER_WAITING = 0, /* the turn has not come yet */
     PLAYER_PICKING,
     PLAYER_NAMING,
     PLAYER_READY
@@ -74,7 +76,7 @@ typedef struct PlayerSelectPanel {
 /** The players. */
 typedef struct PlayerSelectState {
     int players;
-    int typist; /* the player the keyboard types for */
+    int turn; /* the player who picks now, or as many as there are players once everyone is ready */
     PlayerSelectPanel panel[PLAYER_SELECT_MOST];
 } PlayerSelectState;
 
@@ -82,6 +84,7 @@ typedef struct PlayerSelectState {
 typedef enum PlayerSelectWish {
     PLAYER_WISH_NOTHING = 0,
     PLAYER_WISH_PICK, /* load the pick of a player, then answer with PlayerSelect_Ready or PlayerSelect_Refuse */
+    PLAYER_WISH_CONTINUE, /* everyone is ready: go on to the page after */
     PLAYER_WISH_LEAVE /* go back to the page before */
 } PlayerSelectWish;
 
@@ -104,7 +107,7 @@ static inline int PlayerSelect_Id(int player, int row)
 }
 
 /**
- * Starts the page: the first four players pick and the others wait.
+ * Starts the page on the turn of the first player.
  * @param players 1 to PLAYER_SELECT_MOST.
  * @param slot The controller whose pak the one player of a page for one reads. With more players each reads the own.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a count or a slot out of range.
@@ -118,14 +121,13 @@ int PlayerSelect_Begin(int players, int slot);
 PlayerSelectState *PlayerSelect_State(void);
 
 /**
- * Finds the player who has a corner now.
- * @param corner 0 to PLAYER_SELECT_CORNERS minus one, upper left first.
- * @return The zero based player, or -1 for a corner nobody has.
+ * Finds the player the rows of the page belong to.
+ * @return The player whose turn it is, or the last one once everyone is ready.
  */
-int PlayerSelect_Corner(int corner);
+int PlayerSelect_Active(void);
 
 /**
- * Lists the rows of a player who picks, without BACK, in the order they stand in.
+ * Lists the rows of a player who picks, without CONTINUE and GO BACK, in the order they stand in.
  * @param player Zero based player.
  * @param rows Receives them.
  * @return How many there are.
@@ -134,7 +136,7 @@ int PlayerSelect_Rows(int player, int rows[PLAYER_ROW_COUNT]);
 
 /**
  * Gives the rows of a list that show at once.
- * @return Five in the square and three in a corner.
+ * @return Six for one player alone, and four over the slots that tell how far everyone is.
  */
 int PlayerSelect_Shown(void);
 
@@ -147,15 +149,17 @@ int PlayerSelect_Shown(void);
 bool PlayerSelect_Can(int player, int row);
 
 /**
- * Gives the row the cursor of a player stands on.
- * @param player Zero based player.
- * @return Its node id, or 0 for a player with no corner.
+ * Gives the row the cursor of a controller stands on. The one cursor of the page belongs to the player whose turn it is, and to every
+ * controller on a page for one player. Once everyone is ready it belongs to them all.
+ * @param seat Zero based controller.
+ * @return Its node id, or 0 for a controller that has nothing to do now.
  */
-int PlayerSelect_Focus(int player);
+int PlayerSelect_Focus(int seat);
 
 /**
  * Takes one action of the page.
- * @param action The action. Its id names the player, or its seat does for an action with no row.
+ * @param action The action. An input of a controller with nothing to do now changes nothing. The pointer comes as the first seat and acts
+ *        for the player whose turn it is.
  * @param answer Receives what the game has to do.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing argument or an unknown kind, or MOTECH_ERR_NOT_FOUND for a row nobody has
  *         now.
@@ -163,52 +167,45 @@ int PlayerSelect_Focus(int player);
 int PlayerSelect_Act(const MwuiAction *action, PlayerSelectAnswer *answer);
 
 /**
- * Applies the keys typed on a keyboard to the name of the player it types for, once a frame.
+ * Applies the keys typed on a keyboard to the name of the player whose turn it is, once a frame.
  * @param answer Receives what the game has to do.
  * @return True when a key changed something, so the page is built again.
  */
 bool PlayerSelect_Keys(PlayerSelectAnswer *answer);
 
 /**
- * Gives the player the keyboard types for: the first one, or the one whose name was tapped last.
+ * Gives the player the keyboard types for, who is the one whose turn it is.
  * @return The zero based player, or -1 while that player types no name.
  */
 int PlayerSelect_Typist(void);
 
 /**
- * Notes that the game loaded the pick of a player. The next player of the corner takes it.
- * @param player Zero based player.
+ * Notes that the game loaded the pick of a player, which passes the turn on.
+ * @param player Zero based player, whose turn it is.
  * @param pick What was picked.
  */
 void PlayerSelect_Ready(int player, int pick);
 
 /**
  * Notes that the pick of a player failed. The player picks again from what the pak holds now.
- * @param player Zero based player.
- * @param why Words that last, at most 24 of them across a corner.
+ * @param player Zero based player, whose turn it is.
+ * @param why Words that last.
  */
 void PlayerSelect_Refuse(int player, const char *why);
 
 /**
  * Tells whether every player is ready.
- * @return True when the page is done.
+ * @return True when CONTINUE can be pressed.
  */
 bool PlayerSelect_AllReady(void);
 
 /**
  * Builds the tree of the page.
  * @param state Unused, the page keeps one state.
- * @param focus_id Receives the row of the first player who has one.
+ * @param focus_id Receives the row under the cursor.
  * @return The root node, valid until the next build.
  */
 const MwuiNode *PlayerSelect_Build(void *state, int *focus_id);
-
-/**
- * Builds the open page again once the window has another shape, so each corner stays in the middle of its quarter. Called once
- * a menu tick.
- * @return MOTECH_OK or the refusal of the build.
- */
-int PlayerSelect_Tick(void);
 
 #ifdef __cplusplus
 }

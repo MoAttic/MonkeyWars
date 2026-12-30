@@ -1,13 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The picture of the screen that asks who plays, over the state of headcount.h. It stands on the wide steel square, whose
+ * @module The picture of the screen that asks who plays, over the state of headcount.h. It stands on the steel square, whose
  * doors slide in and land, with every word in one of the two menu fonts of the cartridge. Each warrior is a slot: yellow with the
  * leaping figure for a human, steel with the skull for a bot. Both rows grow from the middle, and a free place is not drawn.
  */
 #include "ui/screens/headcount.h"
 
-#include <math.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -20,23 +18,18 @@
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
 
-/** The alpha of an arrow that leads on while the cursor is elsewhere, of one that leads nowhere, and of the scanlines on a slot. */
-enum { ALPHA_ARROW = 200, ALPHA_ARROW_IDLE = 70, ALPHA_LINES = 64 };
-/** The nodes of one slot, which are its ground, the light on it, its symbol and its scanlines, and those beside the slots: the
- * heading, the row in force with two arrows, two counts, and CONTINUE and GO BACK with their words. */
-enum { SLOT_NODES = 4, OTHER_NODES = 10 };
-enum { PAGE_NODES = STEEL_SQUARE_NODES + SLOT_NODES * COM_SEAT_MAX + OTHER_NODES, WORD_BYTES = 24 };
+/** The alpha of an arrow that leads on while the cursor is elsewhere, and of one that leads nowhere. */
+enum { ALPHA_ARROW = 200, ALPHA_ARROW_IDLE = 70 };
+/** The nodes beside the steel and the slots: the heading, the row in force with two arrows, two counts, and CONTINUE and GO BACK with
+ * their words. */
+enum { OTHER_NODES = 10 };
+enum { PAGE_NODES = STEEL_SQUARE_NODES + STEEL_SLOT_NODES * COM_SEAT_MAX + OTHER_NODES, WORD_BYTES = 24 };
 
-/** The middles of the lines in pixels of the reference window, the heading and the two counts, and those of the arrows. */
-#define HEADING_Y 262.0f
+/** The middles of the two counts in pixels of the reference window, and those of the arrows. */
 #define HUMANS_Y 704.0f
 #define BOTS_Y 766.0f
 #define ARROW_LEFT_X 412.0f
 #define ARROW_RIGHT_X 1508.0f
-
-/** How many times larger the words are than those of a page of the archive, for the room of the wide square: the heading, and the
- * counts and the buttons. */
-static constexpr float HEADING_LETTERS = 1.2f, LINE_LETTERS = 1.3f;
 
 /** The room of a full row of slots and the gap between two of them, in pixels of the reference window. */
 static constexpr float ROW_WIDE = 984.0f, SLOT_GAP = 15.0f;
@@ -56,21 +49,8 @@ static const RowLook k_humans_looks[] = {{4, 4, 24, {66, 0}}, {8, 8, 22, {66, 0}
 static const RowLook k_bots_looks[] = {{4, 4, 24, {104, 0}}, {8, 8, 22, {104, 0}}, {16, 8, 17, {96, 116}}};
 static_assert(COM_SEAT_LOCAL_MAX == 8 && COM_SEAT_MAX == 16, "the last looks have a slot for every person and for every seat");
 
-/** A kind of warrior: its symbol, the part of the picture that is drawn, the texels that fit across and down a slot, and the colours
- * of the symbol and of the top and the foot of the slot. */
-typedef struct Kind {
-    const char *symbol;
-    MwuiCells part;
-    float across, down;
-    uint32_t ink, light, ground;
-} Kind;
-
-/** The picture of the figure has a frame around it. The part leaves it out, with a clear texel to spare on every side. The colours are
- * those under the scanlines, which take a fourth of the light. */
-static const Kind k_human = {UI_ART_FIGURE, {5, 3, 20, 18}, 23.0f, 22.0f, 0x2C1A00, 0xFFAB00, 0xC88500};
-/** The same slots once the humans are accepted and the bots turn in their place. */
-static const Kind k_human_dim = {UI_ART_FIGURE, {5, 3, 20, 18}, 23.0f, 22.0f, 0x261600, 0xB07600, 0x8A5C00};
-static const Kind k_bot = {UI_ART_SKULL, {0, 0, 32, 32}, 32.0f, 32.0f, 0xF8FBFF, 0x666E7A, 0x505862};
+/** The slot of a bot. */
+static const SteelSlot k_bot = {UI_ART_SKULL, {0, 0, 32, 32}, 32.0f, 32.0f, 0xF8FBFF, 0x666E7A, 0x505862};
 
 /** The page being built. It stays until the next build. */
 typedef struct Page {
@@ -141,7 +121,7 @@ static void add_small(int id, float y, const char *words, float letters) {
 static void add_count(int id, float y, int count, const char *kind) {
     char words[WORD_BYTES - 1];
     Com_Text(words, sizeof words, "%d %s%s", count, kind, count == 1 ? "" : "S");
-    (void)add_words(id, y, words, LINE_LETTERS);
+    (void)add_words(id, y, words, STEEL_ACTION_LETTERS);
 }
 
 /**
@@ -155,24 +135,20 @@ static void add_button(int id, float y, const char *words, const MwuiStep *step)
     const float half = 0.5f * (STEEL_GO_BACK - STEEL_CONTINUE);
     (void)add((MwuiNode){.kind = MWUI_BUTTON, .id = id, .bare = 1, .bar = MWUI_BAR_CURSOR, .step = step,
                          .cells = Steel_Px(STEEL_MIDDLE - 170.0f, y - half, STEEL_MIDDLE + 170.0f, y + half)});
-    add_small(id, y, words, LINE_LETTERS);
+    add_small(id, y, words, STEEL_ACTION_LETTERS);
 }
 
 /**
- * Appends one slot: its ground, lighter toward the top, the symbol in the middle and the scanlines over both.
+ * Appends one slot.
  * @param cells The slot.
  * @param kind Who is in it.
  */
-static void add_slot(MwuiCells cells, const Kind *kind) {
-    (void)add((MwuiNode){.kind = MWUI_FILL, .rgb = kind->ground, .cells = cells});
-    (void)add((MwuiNode){.kind = MWUI_FILL, .rgb = kind->light, .fade_down = 1, .cells = cells});
-    const float texel = fminf(cells.w / kind->across, cells.h / kind->down);
-    const float wide = texel * kind->part.w, high = texel * kind->part.h;
-    (void)add((MwuiNode){.kind = MWUI_IMAGE, .text_key = kind->symbol, .fit = MWUI_FIT_STRETCH, .part = kind->part,
-                         .rgb = kind->ink,
-                         .cells = {cells.x + 0.5f * (cells.w - wide), cells.y + 0.5f * (cells.h - high), wide, high}});
-    (void)add((MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = ALPHA_LINES,
-                         .cells = cells});
+static void add_slot(MwuiCells cells, const SteelSlot *kind) {
+    MwuiNode node[STEEL_SLOT_NODES];
+    const int count = SteelSlot_Build(kind, cells, node);
+    for (int i = 0; i < count; i++) {
+        (void)add(node[i]);
+    }
 }
 
 /**
@@ -181,7 +157,7 @@ static void add_slot(MwuiCells cells, const Kind *kind) {
  * @param kind Who is in it.
  * @param count How many.
  */
-static void add_row(const RowLook *look, const Kind *kind, int count) {
+static void add_row(const RowLook *look, const SteelSlot *kind, int count) {
     const float pitch = (ROW_WIDE + SLOT_GAP) / (float)look->columns;
     for (int i = 0; i < count; i++) {
         const int line = i / look->columns, left_over = count - line * look->columns;
@@ -245,7 +221,7 @@ static void add_turned(const HeadcountChoice *choice, int id, const RowLook *loo
     const float top = ((float)look_for(looks, count)->top[0] - ROW_CLEAR) * STEEL_GRID_PX;
     (void)add((MwuiNode){.kind = MWUI_CHOICE, .id = id, .bare = 1, .bar = MWUI_BAR_CURSOR, .say = MWUI_SAY_PRESS, .step = step,
                          .cells = Steel_Px(STEEL_MIDDLE - STEEL_WIDE_HALF, top, STEEL_MIDDLE + STEEL_WIDE_HALF,
-                                           words_y + STEEL_LINE * LINE_LETTERS)});
+                                           words_y + STEEL_LINE * STEEL_ACTION_LETTERS)});
     add_arrow(id, looks, -1, Headcount_Turns(choice, -1));
     add_arrow(id, looks, 1, Headcount_Turns(choice, 1));
 }
@@ -278,11 +254,11 @@ static const MwuiNode *build(void *state, int *focus_id) {
         *focus_id = row;
     }
     s_step = choice->step;
-    s_page.count = SteelSquare_Build(STEEL_SQUARE_WIDE, s_page.node);
-    add_small(0, HEADING_Y, "WARRIORS", HEADING_LETTERS);
+    s_page.count = SteelSquare_Build(s_page.node);
+    add_small(0, STEEL_HEADING, "WARRIORS", STEEL_HEADING_LETTERS);
     add_turned(choice, row, bots ? k_bots_looks : k_humans_looks, bots ? count.bots : count.humans,
                bots ? BOTS_Y : HUMANS_Y, &steps[0]);
-    add_row(look_for(k_humans_looks, count.humans), bots ? &k_human_dim : &k_human, count.humans);
+    add_row(look_for(k_humans_looks, count.humans), bots ? &STEEL_SLOT_HUMAN_DIM : &STEEL_SLOT_HUMAN, count.humans);
     add_count(row, HUMANS_Y, count.humans, "HUMAN");
     if (bots) {
         add_row(look_for(k_bots_looks, count.bots), &k_bot, count.bots);

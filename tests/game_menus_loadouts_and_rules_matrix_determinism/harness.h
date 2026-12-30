@@ -98,6 +98,7 @@ extern s32 ScenarioSetup_IsCupComplete(void);
 extern s32 ScenarioSetup_StartRandomCupStage(void);
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
 extern int ScenarioSetup_CategoryToList(int category);
+extern int Setup_Confirm(void);
 extern s32 Defs_TestBit(void *bits, s32 index);
 extern void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
 extern void Player_InitializeProfiles(void);

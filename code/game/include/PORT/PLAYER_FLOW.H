@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The screens that choose the players of a match, one way for Quickmatch, Create Match and the Trials: the one that asks
- * for the humans and then for the bots under them (ui/screens/headcount.h), and Player Select, which Quickmatch leaves out. Create
- * Match has the map page between the two, so character select knows whether the match plays in teams. Each page takes the place of the
- * one before and back opens that one again.
+ * for the humans and then for the bots under them (ui/screens/headcount.h), and Player Select right after it, which Quickmatch and a
+ * match of bots alone leave out. The map page of Create Match follows, so character select knows whether the match plays in teams. Each
+ * page takes the place of the one before and back opens that one again.
  */
 #ifndef PORT_PLAYER_FLOW_H
 #define PORT_PLAYER_FLOW_H
@@ -41,16 +41,16 @@ int G_PlayerFlowReturn(void);
 int G_PlayerFlowProfiles(void);
 
 /**
- * Opens the page before Player Select again: the map page of Create Match, or the humans and bots of a Trial.
+ * Opens the page before the map page of Create Match again: Player Select, or for bots alone, who have no profile, the humans and bots.
  * @return MOTECH_OK or the refusal of the page.
  */
-int G_PlayerFlowBeforeProfiles(void);
+int G_PlayerFlowBeforeMaps(void);
 
 /**
- * Leads Create Match on from its map page: to Player Select, or for bots alone, who have no profile, to character select.
+ * Opens the page before character select again: the map page of Create Match, or Player Select of a Trial.
  * @return MOTECH_OK or the refusal of the page.
  */
-int G_PlayerFlowFighters(void);
+int G_PlayerFlowBeforeFighters(void);
 
 /**
  * Handles the actions of the screen that asks who plays.

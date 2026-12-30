@@ -273,11 +273,6 @@ void Harness_SeatHumans(int humans) {
     }
 }
 
-/** Nobody chooses a fighter here, so a map leads to its options at once. */
-int G_PlayerFlowFighters(void) {
-    return G_MenuOpenMatchOptions();
-}
-
 void Harness_OpenRacks(void) {
     Harness_OpenOptions(0, 1);
     Test_Check(UI_ScreenClose(MATCH_SCREEN_OPTIONS) == MOTECH_OK && UI_ScreenOpen(UI_SELECT_OWNER_EQUIPMENT) == MOTECH_OK &&
@@ -288,11 +283,14 @@ void Harness_OpenRacks(void) {
 void Harness_OpenOptions(int category, int entry) {
     Test_Check(Setup_Prepare() == MOTECH_OK, "the arena page prepares its lists");
     Test_Check(UI_ScreenOpen(MATCH_SCREEN_SCENARIO) == MOTECH_OK, "the arena page is up");
-    Test_Check(Harness_Match(MATCH_SCREEN_SCENARIO, MWUI_ACT_ACTIVATE,
+    /* Nobody chooses a fighter here, so the match options follow the arena at once. */
+    Test_Check(Harness_Match(MATCH_SCREEN_SCENARIO, MWUI_ACT_FOCUS,
                              MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + entry,
                              0) == MOTECH_OK &&
+                   Setup_Confirm() == MOTECH_OK && UI_ScreenClose(MATCH_SCREEN_SCENARIO) == MOTECH_OK &&
+                   G_MenuOpenMatchOptions() == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
-               "an arena entry leads to the match options");
+               "an arena entry sets the match the options show");
 }
 
 void Harness_ChooseBots(int bots, int skill) {

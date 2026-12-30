@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Seats the local players of a match or a Trial and opens the page that follows their count.
+ * @module Readies a match for its count, and seats the players of a match or a Trial on character select.
  */
 #include "../MATCH/MATCH_INTERNAL.h"
 #include <stdio.h>
@@ -85,7 +85,7 @@ int PlayerCount_Begin(Headcount count) {
     MatchOptions_DealBots(count.bots);
     G_TeamsClear();
     G_FrontendSetModeOne(2); /* the map page stands on its own */
-    return UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+    return MOTECH_OK;
 }
 
 /**

@@ -430,7 +430,7 @@ static int act(MwuiActionKind kind, int id, int delta) {
         return G_MenuPlayerFlowAction(top, &action);
     case PLAYER_SELECT_OWNER:
         Test_Check(kind == MWUI_ACT_BACK && UI_ScreenClose(PLAYER_SELECT_OWNER) == MOTECH_OK, "only back leaves the picking here");
-        return G_PlayerFlowBeforeProfiles();
+        return G_PlayerFlowReturn();
     default:
         return G_MenuMatchAction(top, &action);
     }
@@ -528,33 +528,34 @@ static void choose_count(Headcount count) {
     Test_Check(choice->count.humans == count.humans && choice->count.bots == count.bots, "the rows turn to the count");
 }
 
-/** Lets everyone on Player Select pick, which leads on to the character page. */
+/** Lets everyone on Player Select pick, which closes it for the page that follows. */
 static void everyone_picks(int players) {
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER && s_picking == players, "every human picks who to play as");
-    Test_Check(UI_ScreenClose(PLAYER_SELECT_OWNER) == MOTECH_OK && G_MenuOpenCharacterSelect() == MOTECH_OK &&
-                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
-               "and goes on to the character page");
+    Test_Check(UI_ScreenClose(PLAYER_SELECT_OWNER) == MOTECH_OK, "and goes on");
 }
 
-/** Opens the map page of a Create Match for so many fighters, with fresh profiles. */
+/** Opens the map page of a Create Match for so many fighters, whose humans picked their profiles before it. */
 static void open_maps(Headcount count) {
     fresh_game();
     g_gameSettings.controllerMode = 1; /* a trial was played before */
     g_gameSettings.playerSettings[5].enabled = 1; /* a bot of the match before */
     Test_Check(G_PlayerFlowOpen(PLAYER_FLOW_MATCH) == MOTECH_OK, "Create Match asks how many play");
     choose_count(count);
-    Test_Check(act(MWUI_ACT_ACTIVATE, HEADCOUNT_ID_CONTINUE, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO &&
-                   Setup_Prepare() == MOTECH_OK,
-               "who plays leads to the maps");
+    Test_Check(act(MWUI_ACT_ACTIVATE, HEADCOUNT_ID_CONTINUE, 0) == MOTECH_OK, "who plays leads on");
+    if (count.humans > 0) {
+        everyone_picks(count.humans);
+        (void)UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+    }
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK, "to the maps");
 }
 
 /** Opens the character page through every page before it, for a Blood Lust of at least four fighters. */
 static void open_characters(int players) {
     open_maps((Headcount){players, players < 4 ? 4 - players : 0});
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_HEAD, 0) == MOTECH_OK &&
-                   act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + ENTRY_HOPELESS, 0) == MOTECH_OK,
-               "a map is taken");
-    everyone_picks(players);
+                   act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + ENTRY_HOPELESS, 0) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
+               "a map leads to the character page");
 }
 
 /** The page as its tree would show it now. */
@@ -608,7 +609,7 @@ static void check_character_turns(void) {
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].costumes == 1, "and shows no costumes of a fighter who passes by");
 
     Test_Check(!shown(UI_SELECT_OWNER_CHARACTER)->seat[SELECT_CORNERS].seated, "a free seat shows no fighter");
-    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER && s_blocks == 0,
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && s_blocks == 0,
                "back leaves the character page and releases it");
 }
 
@@ -687,7 +688,7 @@ static void check_seats_choose(void) {
                        UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
                    "back takes the own confirm back and stays on the page");
         (void)confirm_character(last, rows[last]);
-        Test_Check(act_as(0, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER && s_blocks == 0,
+        Test_Check(act_as(0, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && s_blocks == 0,
                    "back of a player with no confirm leaves the page");
     }
 }
@@ -770,7 +771,7 @@ static void check_match_bots(void) {
                "back takes the last bot back first, on its level");
     Test_Check(act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Menu_FighterStep(1) == SELECT_STEP_FIGHTER, "then its character");
     Test_Check(act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(0)->selectionState == 1, "then the own fighter");
-    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER, "and then leaves");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO, "and then leaves");
     Join_ResetJoinRequestEntries();
 }
 
@@ -829,7 +830,6 @@ static void check_mode_alone(void) {
     turn_to(last_stand, false);
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + ENTRY_HOPELESS, 0) == MOTECH_OK && g_selectedLevelId == LEVEL_HOPELESS,
                "a map of the first head plays it");
-    everyone_picks(2);
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->teams == 0, "with nobody asked for a team");
     Test_Check(confirm_character(0, ROW_FIRST) == MOTECH_OK && entry_of(0)->selectionState == 3 && confirm_character(1, ROW_SECOND) == MOTECH_OK,
                "a character makes a player ready");
@@ -872,7 +872,6 @@ static void check_mode_in_teams(void) {
     open_maps((Headcount){2, 1});
     turn_to(last_stand, true);
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + ENTRY_HOPELESS, 0) == MOTECH_OK, "a map plays it");
-    everyone_picks(2);
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->teams == 4, "four teams for three fighters");
     enum { EMBLEM = UI_SELECT_ID_CHARACTER_TEAM };
     Test_Check(act(MWUI_ACT_FOCUS, EMBLEM + 3, 0) == MOTECH_OK && entry_of(0)->team == 0, "no team before the character");
@@ -904,7 +903,6 @@ static void check_team_blood_lust(void) {
     const MatchOptions *options = &s_match.options;
     open_maps((Headcount){2, 1});
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + MATCH_ENTRY_STRIDE + 1, 0) == MOTECH_OK && !s_match.extra.title, "a map of the second head");
-    everyone_picks(2);
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->teams == 4, "four teams");
     choose_teams(2, 1, 2);
     two_loadouts();
@@ -928,7 +926,6 @@ static void check_match_starts(void) {
                "a row past the list is no arena");
     g_selectedLevelId = 0; /* the stage the main menu sets */
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + ENTRY_HOPELESS, 0) == MOTECH_OK, "accept on a map leads on");
-    everyone_picks(2);
     g_gameSettings.playerSettings[7].enabled = g_gameSettings.playerSettings[7].locked = 1; /* a bot of the match before */
     Test_Check(confirm_character(0, ROW_SIXTH) == MOTECH_OK && confirm_character(1, ROW_SECOND) == MOTECH_OK, "both players are ready");
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT && g_characterSelectionMenu == nullptr,
@@ -1080,7 +1077,7 @@ static void check_every_arena(void) {
     Test_Check(arenas == ARENAS, "the four categories hold every arena once");
 }
 
-/** A pack arena leads over its mode page to who plays it, and to the match options of the chosen mode. */
+/** A pack arena leads over its mode page to character select, and to the match options of the chosen mode. */
 static void check_pack_modes(void) {
     const MatchOptions *options = &s_match.options;
     fresh_game();
@@ -1103,8 +1100,8 @@ static void check_pack_modes(void) {
         Test_Check(act(MWUI_ACT_FOCUS, MATCH_ROW_KIND + place, 0) == MOTECH_OK && s_match.kind_chosen == place,
                    "the cursor chooses the mode");
         Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_KIND + place, 0) == MOTECH_OK && s_depth == 1 &&
-                       UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER && g_currentResultMode.kind == type && g_selectedLevelId == PACK_LEVEL_FIRST,
-                   "accept sets the match to that mode and arena and leads to the players");
+                       UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && g_currentResultMode.kind == type && g_selectedLevelId == PACK_LEVEL_FIRST,
+                   "accept sets the match to that mode and arena and leads to the fighters");
         Test_Check(G_MenuOpenMatchOptions() == MOTECH_OK && options->mode == s_match.kind[place].title &&
                        options->friend_off == !s_match.kind[place].sides && UI_ScreenClose(MATCH_SCREEN_OPTIONS) == MOTECH_OK,
                    "the options are those of the mode");
@@ -1138,6 +1135,8 @@ static void open_trial(int place, int players, bool bot) {
                    s_select.trial.count.bots == count.bots,
                "and they start it");
     everyone_picks(count.humans);
+    Test_Check(G_MenuOpenCharacterSelect() == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
+               "their profiles lead to the character page");
 }
 
 /** Back on character select in a Trial returns through its two screens to the list, over the main menu that lies under the pages of
@@ -1352,11 +1351,11 @@ static void check_way_back(void) {
     fresh_game();
     s_match.count = (Headcount){1, 1};
     (void)UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
-    static const int way[] = {HEADCOUNT_SCREEN, /* the bot, then the human */ HEADCOUNT_SCREEN, MATCH_SCREEN_MULTIPLAYER,
-                              TRIALS_NEXT_MAIN};
+    static const int way[] = {PLAYER_SELECT_OWNER, HEADCOUNT_SCREEN, /* the bot, then the human */ HEADCOUNT_SCREEN,
+                              MATCH_SCREEN_MULTIPLAYER, TRIALS_NEXT_MAIN};
     for (size_t i = 0; i < sizeof way / sizeof way[0]; i++) {
         Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == way[i] && s_blocks == 0,
-                   "back from the map page after a match leads through the count to the main menu");
+                   "back from the map page after a match leads through its players to the main menu");
     }
     open_characters(1);
     (void)confirm_character(0, ROW_FIRST);
@@ -1395,7 +1394,7 @@ static void check_no_selection(void) {
     Test_Check(Menu_ConfirmPlayerCharacter(0) == MOTECH_ERR_INVALID && Menu_ChoosePlayerCharacter(0, 0) == MOTECH_ERR_INVALID &&
                    Menu_StepPlayerCostume(0) == MOTECH_ERR_INVALID && Menu_ReopenPlayerCharacter(0) == MOTECH_ERR_NOT_FOUND,
                "nothing turns or confirms without a selection");
-    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER, "the page still closes");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO, "the page still closes");
 }
 
 /** A rack takes no more items than it has columns, and a slot, column or value outside the rack changes nothing. */

@@ -240,7 +240,7 @@ static void fold(int humans, int depth) {
                "back folds the bots away and keeps the humans");
 }
 
-/** Lets every human on Player Select go on as a guest. */
+/** Lets every human on Player Select go on as a guest, one after another. */
 static void everyone_picks(int humans) {
     Test_Check(top() == PLAYER_SELECT_OWNER && PlayerSelect_State()->players == humans, "every human loads a profile");
     for (int seat = 0; seat < humans; seat++) {
@@ -248,11 +248,15 @@ static void everyone_picks(int humans) {
         const MwuiAction guest = {.kind = MWUI_ACT_ACTIVATE, .id = PlayerSelect_Id(seat, PLAYER_ROW_GUEST), .seat = seat};
         Test_Check(G_MenuAction(PLAYER_SELECT_OWNER, &guest) == MOTECH_OK, "a guest is ready");
     }
+    if (humans > 1) {
+        Test_Check(top() == PLAYER_SELECT_OWNER, "the page waits for CONTINUE");
+        press(PlayerSelect_Id(humans - 1, PLAYER_ROW_CONTINUE));
+    }
 }
 
-/** Takes the map the page stands on, which every match of a player is asked for before the profiles. */
+/** Takes the map the page stands on, which every match of a player is asked for after the profiles. */
 static void take_map(void) {
-    Test_Check(top() == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK, "who plays leads to the maps");
+    Test_Check(top() == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK, "the players are set before the map");
     press(MATCH_ROW_CONFIRM);
 }
 
@@ -298,18 +302,16 @@ static void most_warriors(void) {
         Test_Check(choice->count.bots == mosts[i] - most + 1, "and the bots fill the rest");
     }
 
-    /* Humans that fill the match lead on at once, and the map page leads back to them. */
+    /* Humans that fill the match lead on at once, and their profiles lead back to them. */
     s_most = 4;
     enter(PLAYER_FLOW_MATCH);
     choose(4, 0);
     press(HEADCOUNT_ID_CONTINUE);
-    take_map();
-    Test_Check(top() == PLAYER_SELECT_OWNER, "four humans of four go straight to the maps and their profiles");
-    back_to(MATCH_SCREEN_SCENARIO, 3);
+    Test_Check(top() == PLAYER_SELECT_OWNER, "four humans of four go straight to their profiles");
     back_to(HEADCOUNT_SCREEN, 3);
     Test_Check(choice->step == HEADCOUNT_STEP_HUMANS && choice->count.humans == 4, "and back to the four humans");
 
-    /* A match of a larger limit fits the smaller one when the map page leads back to its bots. */
+    /* A match of a larger limit fits the smaller one when Player Select leads back to its bots. */
     s_most = COM_SEAT_MAX;
     enter(PLAYER_FLOW_MATCH);
     choose(2, 9);
@@ -320,7 +322,7 @@ static void most_warriors(void) {
     s_most = COM_SEAT_MAX;
 }
 
-/** Create Match leads through both screens and the map page to character select, and back from there through the same ones. */
+/** Create Match leads through both screens to the map page and on to character select, and back from there through the same ones. */
 static void create_match(void) {
     static const Headcount counts[] = {{1, 1}, {2, 6}, {4, 0}, {4, 12}, {8, 8}, {1, 15}};
     for (size_t i = 0; i < sizeof counts / sizeof counts[0]; i++) {
@@ -328,16 +330,18 @@ static void create_match(void) {
         enter(PLAYER_FLOW_MATCH);
         choose(humans, counts[i].bots);
         press(HEADCOUNT_ID_CONTINUE);
-        take_map();
         everyone_picks(humans);
+        take_map();
         Test_Check(top() == UI_SELECT_OWNER_CHARACTER && Match_StateGet()->count.humans == humans &&
                        Match_StateGet()->count.bots == counts[i].bots && s_starts == 0,
-                   "the last pick opens character select with the count");
+                   "the map opens character select with the count");
+        back_to(MATCH_SCREEN_SCENARIO, 3);
         back_to(PLAYER_SELECT_OWNER, 3);
         everyone_picks(humans);
+        take_map();
         Test_Check(top() == UI_SELECT_OWNER_CHARACTER, "and the way on is open again");
-        back_to(PLAYER_SELECT_OWNER, 3);
         back_to(MATCH_SCREEN_SCENARIO, 3);
+        back_to(PLAYER_SELECT_OWNER, 3);
         back_to(HEADCOUNT_SCREEN, 3);
         Test_Check(Headcount_Choice()->count.humans == humans && Headcount_Choice()->count.bots == counts[i].bots, "the count is kept");
         fold(humans, 3);
@@ -345,7 +349,7 @@ static void create_match(void) {
         back_to(TITLE_OWNER_MAIN, 1);
     }
 
-    /* Bots alone have no profile to load, so character select follows the map page and leads back to it. */
+    /* Bots alone have no profile to load, so the map page follows the bots and leads back to them. */
     enter(PLAYER_FLOW_MATCH);
     choose(0, 9);
     press(HEADCOUNT_ID_CONTINUE);
@@ -362,7 +366,7 @@ static void create_match(void) {
     press(HEADCOUNT_ID_CONTINUE);
     s_depth = 0;
     (void)UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER);
-    static const int way[] = {PLAYER_SELECT_OWNER, MATCH_SCREEN_SCENARIO, HEADCOUNT_SCREEN,
+    static const int way[] = {MATCH_SCREEN_SCENARIO, PLAYER_SELECT_OWNER, HEADCOUNT_SCREEN,
                               /* the bots, then the humans */ HEADCOUNT_SCREEN, MATCH_SCREEN_MULTIPLAYER, TITLE_OWNER_MAIN};
     for (size_t i = 0; i < sizeof way / sizeof way[0]; i++) {
         back_to(way[i], 1);
@@ -419,7 +423,7 @@ static void modes_keep_apart(void) {
     enter(PLAYER_FLOW_MATCH);
     choose(3, 9);
     press(HEADCOUNT_ID_CONTINUE);
-    Test_Check(top() == MATCH_SCREEN_SCENARIO, "a match is chosen");
+    Test_Check(top() == PLAYER_SELECT_OWNER, "a match is chosen");
     s_depth = 0;
     (void)UI_ScreenOpen(TRIALS_OWNER_SUBMENU);
     press(TRIALS_ID_LIST_FIRST);

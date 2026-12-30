@@ -525,15 +525,6 @@ void PlayerSelect_Refuse(int player, const char *why) {
 }
 
 /**
- * Tells that nobody picks.
- *
- * @return False.
- */
-bool PlayerSelect_AllReady(void) {
-    return false;
-}
-
-/**
  * Tells that no pak holds a player.
  *
  * @param player Not read.

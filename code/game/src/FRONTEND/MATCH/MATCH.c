@@ -50,17 +50,18 @@ static int match_multiplayer(const MwuiAction *action) {
 }
 
 /**
- * Leaves the map page (20) for the humans and bots before it. A match that ended leads here too.
+ * Leaves the map page (20) for Player Select before it, or for the humans and bots when bots play alone. A match that ended leads here
+ * too.
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 static int match_scenario_back(void) {
     Setup_Release();
     const int closed = UI_ScreenClose(MATCH_SCREEN_SCENARIO);
-    return closed != MOTECH_OK ? closed : G_PlayerFlowReturn();
+    return closed != MOTECH_OK ? closed : G_PlayerFlowBeforeMaps();
 }
 
 /**
- * Sets the match to the map and mode chosen and leads on to who plays it. The map page opens again when the next one refuses.
+ * Sets the match to the map and mode chosen and leads on to character select. The map page opens again when the next one refuses.
  * @param from The page the choice was made on: the map page, or the mode page over it.
  * @return MOTECH_OK or the first failing status.
  */
@@ -76,7 +77,7 @@ static int match_chosen(int from) {
     if (closed != MOTECH_OK) {
         return closed;
     }
-    const int opened = G_PlayerFlowFighters();
+    const int opened = G_MenuOpenCharacterSelect();
     if (opened == MOTECH_OK) {
         return MOTECH_OK;
     }

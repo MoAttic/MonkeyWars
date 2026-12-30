@@ -13,10 +13,9 @@ extern "C" {
 #endif
 
 /**
- * Puts the game settings in the custom game mode, deals the bots and opens the map page.
+ * Puts the game settings in the custom game mode and deals the bots, for the pages that follow the count.
  * @param count The humans and bots of the match.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a count no match has or more humans than character select seats, or the refusal of
- *         the page.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a count no match has or more humans than character select seats.
  */
 int PlayerCount_Begin(Headcount count);
 

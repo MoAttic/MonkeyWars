@@ -300,12 +300,7 @@ static int leave_characters(int fighter) {
         (void)Selection_DestroyCharacterSelectionMenu();
     }
     const int closed = UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
-    if (closed != MOTECH_OK) {
-        return closed;
-    }
-    /* Bots alone have no profiles, so their match came from the map page. */
-    const bool bots_alone = g_gameSettings.controllerMode == 0 && Match_StateGet()->count.humans == 0;
-    return bots_alone ? G_PlayerFlowBeforeProfiles() : G_PlayerFlowProfiles();
+    return closed != MOTECH_OK ? closed : G_PlayerFlowBeforeFighters();
 }
 
 /**

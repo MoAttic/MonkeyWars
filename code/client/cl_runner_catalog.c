@@ -58,13 +58,15 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
 #define PRESS(mask, button, note) {RUNNER_STEP_PRESS, mask, button, 12, 4, note}
 /* For immediate transitions, hold A for one game frame so the next menu sees its release. */
 #define TAP_A(note) {RUNNER_STEP_PRESS, P1, RUNNER_A, 0, 2, note}
-/* Player Select asks everyone for a player: a press takes the first one of the pak, and on an empty pak it opens a name and
- * the next one makes it. */
-#define PICK_PLAYERS(mask, note)                                                                  \
+/* Player Select asks the players one after another: a press takes the first name nobody took, and on an empty pak it opens a name and the
+ * next one makes it. Once everyone is ready a press of any player goes on. */
+#define PICK_PLAYERS(mask, next, note)                                                            \
     OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_SELECT, "Player Select"),                                  \
-    {RUNNER_STEP_ADVANCE, mask, RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, WAIT, note}, IDLE(30)
-/* The map page of a Create Match opens on the Gauntlet of Blood Lust, and a press there leads on to Player Select. */
-#define PICK_MAP_AND_PLAYERS(mask, note) OPEN(RUNNER_A, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select"), PICK_PLAYERS(mask, note)
+    {RUNNER_STEP_ADVANCE, mask, RUNNER_A, next, WAIT, note}, IDLE(30)
+/* Create Match goes on from Player Select to the map page, which opens on the Gauntlet of Blood Lust, and a press there leads on. */
+#define PICK_PLAYERS_AND_MAP(mask, note)                                                          \
+    PICK_PLAYERS(mask, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select"),                              \
+    OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, note)
 #define OWNER(owner, note) {RUNNER_STEP_OWNER, P1, 0, owner, WAIT, note}
 #define MATCH_ON(note) {RUNNER_STEP_MATCH, P1, 0, 1, LOAD, note}
 #define IDLE(polls) {RUNNER_STEP_IDLE, P1, 0, 0, polls, "settle"}
@@ -133,7 +135,7 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     WHO_PLAYS("who plays it again"), SHOW_BOTS,                                    \
     OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_SELECT, "Player Select for the human"),     \
     OPEN(RUNNER_B, RUNNER_OWNER_WARRIORS, "back to the human and the bot"),        \
-    PICK_PLAYERS(P1, "Character Select with a bot"),                               \
+    PICK_PLAYERS(P1, RUNNER_OWNER_CHARACTER_SELECT, "Character Select with a bot"), \
     OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_SELECT, "back to Player Select"),           \
     OPEN(RUNNER_B, RUNNER_OWNER_WARRIORS, "back to the human and the bot"),        \
     FOLD_BOTS,                                                                    \
@@ -184,7 +186,7 @@ static const RunnerStep charselect_steps[] = {
     DOWN,
     WHO_PLAYS("four humans"),
     ONE_MORE, ONE_MORE, ONE_MORE,
-    PICK_MAP_AND_PLAYERS(ALL, "4 player Character Select"),
+    PICK_PLAYERS_AND_MAP(ALL, "4 player Character Select"),
     {RUNNER_STEP_MEASURE, ALL, RUNNER_DR, RUNNER_MEASURE_TAP, 600, "every cursor sweeps the roster"},
     OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
     END,
@@ -206,10 +208,10 @@ static const RunnerStep charselect_steps[] = {
     DOWN,                                                                         \
     WHO_PLAYS("a human and three bots"),                                           \
     SHOW_BOTS, ONE_MORE, ONE_MORE,                                                \
-    OPEN(RUNNER_A, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select")
+    PICK_PLAYERS(P1, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select")
 static const RunnerStep character_sweep_steps[] = {
     TO_ARENA_SELECT,
-    PICK_PLAYERS(P1, "Character Select"),
+    OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "Character Select"),
     SWEEP_PAGE,
     OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
     END,
@@ -232,7 +234,7 @@ static const RunnerStep create_match_2p_steps[] = {
     DOWN,
     WHO_PLAYS("two humans and two bots"),
     ONE_MORE, SHOW_BOTS, ONE_MORE,
-    PICK_MAP_AND_PLAYERS(P1_P2, "2 player Character Select"),
+    PICK_PLAYERS_AND_MAP(P1_P2, "2 player Character Select"),
     PRESS(P1, RUNNER_DL, "player 1 to the left"),
     /* The character one step down keeps its own weapons. The next one turns every slot. */
     PRESS(P2, RUNNER_DD, "player 2 down"), PRESS(P2, RUNNER_DD, "player 2 down again"), IDLE(60),

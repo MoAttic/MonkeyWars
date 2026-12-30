@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Player Select on the real Input plugin and a MoTech engine over an in memory file system: the players of a shared pak, the
-# square and the corners at one to eight players, the cursors, the names and the saves. It needs no window and no device and
+# turns of one to eight players, the cursor, the names and the saves. It needs no window and no device and
 # finishes within 100 ms.
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     return()

@@ -26,6 +26,7 @@
 #include "input/tests/in_test_support.h"
 #include "../screens/content_screen.h"
 #include "../screens/expansions_screen.h"
+#include "../screens/headcount.h"
 #include "../screens/pause_ids.h"
 #include "../screens/player_select.h"
 #include "../screens/title_state.h"
@@ -66,7 +67,7 @@ typedef struct Recorder {
     int sweep_quads;         /* pictures of the match start wipe */
     int black_quads;         /* flat opaque black quads that cover the whole target */
     bool cover_last;         /* the newest draw belongs to the wipe */
-    int steel_quads;         /* halves of the Controller Pak frame */
+    int steel_quads;         /* rails of the Controller Pak frame, one in each half */
     MoTechRect steel[2];     /* where they stand */
     float target_w, target_h;
 } Recorder;
@@ -77,7 +78,7 @@ static UI_Assets *g_assets;
 static uint8_t g_white_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
 
 /** The one picture every record of the Controller Pak pages has here, and the width of a half of their frame in it. */
-enum { PAK_ART_WIDE = 150, PAK_ART_HIGH = 120, PAK_FRAME_HALF = 59 };
+enum { PAK_ART_WIDE = 150, PAK_ART_HIGH = 120, PAK_FRAME_RAIL = 39 };
 static uint8_t g_pak_px[PAK_ART_WIDE * PAK_ART_HIGH * 4];
 
 #define OK_CALLBACK(name, ...) \
@@ -183,7 +184,7 @@ static int r_quad(void *self, const MoTechQuad *q)
     r->black_quads += black;
     r->cover_last = sweep || black;
     see_quad(r, q);
-    if (q->image != nullptr && q->image->rgba == g_pak_px && q->src.w == (float)PAK_FRAME_HALF && r->steel_quads < 2)
+    if (q->image != nullptr && q->image->rgba == g_pak_px && q->src.w == (float)PAK_FRAME_RAIL && r->steel_quads < 2)
         r->steel[r->steel_quads++] = q->dst;
     if (q->src.w == (float)INK_W && ui_test_cell_height(q->dst.h, q->src.h, CELL_H) >= 0.0f) {
         ++r->glyphs;
@@ -735,72 +736,38 @@ static void check_expansions(void)
     Expansions_Bind(nullptr);
 }
 
-/** The box every glyph of the last frame lies in. */
-static MwuiRect words_box(void)
-{
-    MwuiRect box = {INFINITY, INFINITY, -INFINITY, -INFINITY};
-    for (int i = 0; i < rec.seen.glyphs && i < SEEN_GLYPHS; ++i) {
-        const MoTechRect at = rec.seen.at[i];
-        box = (MwuiRect){fminf(box.x0, at.x), fminf(box.y0, at.y), fmaxf(box.x1, at.x + at.w), fmaxf(box.y1, at.y + at.h)};
-    }
-    return box;
-}
-
 /** Tells whether two rectangles are the same. */
 static bool same_rect(MoTechRect a, MoTechRect b)
 {
     return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
 }
 
-/**
- * Player Select opens and closes on the measured curve: its words spring in and fold out about the middle of the
- * picture, also between two menu ticks, and its steel frame stands in its place in every picture of both ways.
- */
-static void check_player_select_tween(void)
+/** Player Select takes the place of the Warriors screen at once: the steel both stand on never moves between the two. */
+static void check_player_select_steel(void)
 {
-    enum { RENDERS = 4 };
-    static const char *const records[] = {UI_ART_PAK_FRAME_LEFT, UI_ART_PAK_FRAME_RIGHT, UI_ART_PAK_GLOW_LEFT,
-                                          UI_ART_PAK_GLOW_RIGHT, UI_ART_PAK_CARD,        UI_ART_PAK_LOAD,
-                                          UI_ART_ARROW_LEFT,     UI_ART_ARROW_RIGHT,     UI_ART_SCANLINE};
+    static const char *const records[] = {UI_ART_PAK_FRAME_LEFT, UI_ART_PAK_FRAME_RIGHT, UI_ART_PAK_GLOW_LEFT, UI_ART_PAK_GLOW_RIGHT,
+                                          UI_ART_PAK_LOAD,       UI_ART_ARROW_LEFT,      UI_ART_ARROW_RIGHT,   UI_ART_SCANLINE,
+                                          UI_ART_FIGURE};
     static const MoTechImage picture = {PAK_ART_WIDE, PAK_ART_HIGH, g_pak_px};
     for (size_t i = 0; i < sizeof records / sizeof records[0]; ++i)
         if (!UI_AssetsImage(g_assets, records[i]))
             Test_Check(UI_AssetsAddImage(g_assets, records[i], &picture) == MOTECH_OK, "a record of the page is held");
     UI_ScreensPak();
-    Test_Check(PlayerSelect_Begin(1, 0) == MOTECH_OK, "one player picks");
-    const Recorder still = draw_alone(PLAYER_SELECT_OWNER);
-    const MwuiRect full = words_box();
-    Test_Check(still.seen.glyphs > 0 && still.steel_quads == 2, "the page shows its words in its frame");
-    UI_ScreenReset();
-    UI_SceneClearAll();
-    for (int way = 0; way < 2; ++way) {
-        const bool entering = way == 0;
-        const int ticks = STEPS_IN - 1; /* both ways take five pictures */
-        const int status = entering ? UI_ScreenOpen(PLAYER_SELECT_OWNER) : UI_ScreenClose(PLAYER_SELECT_OWNER);
-        Test_Check(status == MOTECH_OK, "the page starts to move");
-        for (int tick = 0; tick < ticks; ++tick) {
-            UI_SceneStep(MENU_STEP, nullptr);
-            for (int render = 1; render <= RENDERS; ++render) {
-                const float phase = (float)render / (float)RENDERS;
-                const double at = (tick + (double)phase) * MENU_STEP;
-                const MenuScale rows = menu_anim_pose(entering ? &MENU_ANIM_SPRING_IN : &MENU_ANIM_FOLD_OUT, at).rows;
-                const float x = rows.x, y = rows.y;
-                if (!entering && tick == ticks - 1 && render == RENDERS)
-                    continue; /* nothing of it is left */
-                draw_between(phase);
-                const MwuiRect box = words_box();
-                Test_Check(rec.seen.glyphs == still.seen.glyphs, "every word is on the page while it moves");
-                Test_Check(fabsf(box.x0 - 960.0f - (full.x0 - 960.0f) * x) <= 1.0f && fabsf(box.x1 - 960.0f - (full.x1 - 960.0f) * x) <= 1.0f,
-                           "the words follow the curve across");
-                Test_Check(fabsf(box.y0 - 540.0f - (full.y0 - 540.0f) * y) <= 1.0f && fabsf(box.y1 - 540.0f - (full.y1 - 540.0f) * y) <= 1.0f,
-                           "and down");
-                Test_Check(rec.steel_quads == 2 && same_rect(rec.steel[0], still.steel[0]) &&
-                               same_rect(rec.steel[1], still.steel[1]),
-                           "the frame never moves");
-            }
-        }
-    }
-    menu_lag_set(0.0);
+    UI_ScreensHeadcount();
+    *Headcount_Choice() = (HeadcountChoice){.limits = Headcount_MatchLimits(HEADCOUNT_MOST_DEFAULT), .count = {2, 0}};
+    Test_Check(PlayerSelect_Begin(2, 0) == MOTECH_OK, "two players pick");
+    const Recorder warriors = draw_alone(HEADCOUNT_SCREEN);
+    Test_Check(warriors.seen.glyphs > 0 && warriors.steel_quads == 2, "Warriors shows its words in its frame");
+    Test_Check(UI_ScreenClose(HEADCOUNT_SCREEN) == MOTECH_OK && UI_ScreenOpen(PLAYER_SELECT_OWNER) == MOTECH_OK &&
+                   UI_SceneSettled(UI_LAYER_MENU),
+               "the page changes in place");
+    memset(&rec, 0, sizeof rec);
+    rec.target_w = 1920.0f;
+    rec.target_h = 1080.0f;
+    Test_Check(UI_SceneEmit(g_assets, &g_api, 1920.0f, 1080.0f) == MOTECH_OK, "the first picture draws");
+    Test_Check(rec.seen.glyphs > 0 && rec.steel_quads == 2 && same_rect(rec.steel[0], warriors.steel[0]) &&
+                   same_rect(rec.steel[1], warriors.steel[1]),
+               "with its words, and the frame stands where it stood");
 }
 
 int main(void)
@@ -957,7 +924,7 @@ int main(void)
     check_rows_at_every_size(TITLE_OWNER_PAIR, 2);
     check_main_cover();
     check_expansions();
-    check_player_select_tween();
+    check_player_select_steel();
     IN_Shutdown();
     InTest_Destroy();
 

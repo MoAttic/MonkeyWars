@@ -312,18 +312,18 @@ static void scenario(const DetInput *input, Det *det) {
     act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_HUMANS, 0);
     act(0, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, players < SELECT_CORNERS ? 1 : -1); /* four fighters in all */
     act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_CONTINUE, 0);
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK, "the humans and bots open the map page");
-    act(0, MWUI_ACT_FOCUS, MATCH_ROW_ENTRY + 1 + input->seed, 0);
-    det_text(det, s_match.arena);
-    act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + 1 + input->seed, 0);
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER, "the map opens Player Select");
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER, "the humans and bots open Player Select");
     for (int seat = 0; seat < players; seat++) {
         /* No player has a pak here, so each goes on as a guest. */
         const MwuiAction guest = {.kind = MWUI_ACT_ACTIVATE, .id = PlayerSelect_Id(seat, PLAYER_ROW_GUEST), .seat = seat};
         Test_Check(G_MenuPakAction(PLAYER_SELECT_OWNER, &guest) == MOTECH_OK, "a guest is ready");
     }
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
-               "the last one ready opens the character bays");
+    act(players - 1, MWUI_ACT_ACTIVATE, PlayerSelect_Id(players - 1, PLAYER_ROW_CONTINUE), 0);
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK, "CONTINUE opens the map page");
+    act(0, MWUI_ACT_FOCUS, MATCH_ROW_ENTRY + 1 + input->seed, 0);
+    det_text(det, s_match.arena);
+    act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + 1 + input->seed, 0);
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER, "the map opens the character bays");
     record_page();
 
     for (int seat = 0; seat < players; seat++) {

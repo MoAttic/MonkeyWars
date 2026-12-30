@@ -190,10 +190,12 @@ static void create_match_arena_back(void)
     Test_Check(engine && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "the options hold the most warriors");
     Sys_EngineBind(engine);
     reset();
+    Match_StateGet()->count = (Headcount){0, 4};
     (void)UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
     (void)G_MenuMatchAction(MATCH_SCREEN_SCENARIO, &back);
+    Match_StateGet()->count = (Headcount){1, 3};
     Test_Check(s_setup_releases == 1 && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN,
-               "back releases a lone Arena Select and opens the humans and bots");
+               "back releases a lone Arena Select and opens the count of bots alone");
     Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);
 }

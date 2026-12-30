@@ -12,12 +12,13 @@
 #include "TRIALS/TRIALS_MATCH.H"
 #include "motech/status.h"
 #include "ui/screens/content_screen.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_screen.h"
 
-/** The play mode of a one player trial. */
-static constexpr int PAK_MODE_ONE_PLAYER_TRIAL = 1;
+/** The play modes of a match and of a one player trial. */
+static constexpr int PAK_MODE_MATCH = 0, PAK_MODE_ONE_PLAYER_TRIAL = 1;
 
 /** The profiles of the game, one for each local player. */
 static constexpr int PAK_PROFILE_SEATS = sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0];
@@ -31,12 +32,15 @@ int G_MenuOpenPlayerSelect(int players, int slot) {
 }
 
 /**
- * Opens the page that follows Player Select. A Trials run opens what TrialsFlow_Enter does. A saved player of a one player trial
- * is asked whether to start a new game or play the trials on. Anyone else goes to character select.
+ * Opens the page that follows Player Select. A match goes on to its map page. A Trials run opens what TrialsFlow_Enter does. A saved
+ * player of a one player trial is asked whether to start a new game or play the trials on. Anyone else goes to character select.
  * @param saved True when the first player is on a pak.
  * @return The status of the page.
  */
 static int open_next(bool saved) {
+    if (g_gameSettings.controllerMode == PAK_MODE_MATCH) {
+        return UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+    }
     if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
         return TrialsFlow_Enter();
     }
@@ -45,12 +49,12 @@ static int open_next(bool saved) {
 }
 
 /**
- * Leaves the page for the one before it.
+ * Leaves the page for the humans and bots before it, whose count stands.
  * @return MOTECH_OK or the first failing status.
  */
 static int go_back(void) {
     const int closed = UI_ScreenClose(PLAYER_SELECT_OWNER);
-    return closed != MOTECH_OK ? closed : G_PlayerFlowBeforeProfiles();
+    return closed != MOTECH_OK ? closed : G_PlayerFlowReturn();
 }
 
 /**
@@ -93,14 +97,16 @@ int G_MenuPlayerSelectAnswer(const PlayerSelectAnswer *answer) {
         return go_back();
     case PLAYER_WISH_PICK:
         if (seat_pick(answer->player, answer->pick) != MOTECH_OK) {
-            PlayerSelect_Refuse(answer->player, "COULD NOT BE LOADED");
+            PlayerSelect_Refuse(answer->player, "NOT LOADED");
             break;
         }
         PlayerSelect_Ready(answer->player, answer->pick);
-        if (PlayerSelect_AllReady()) {
-            return go_on();
+        if (PlayerSelect_State()->players == 1) {
+            return go_on(); /* one player has nobody to wait for */
         }
         break;
+    case PLAYER_WISH_CONTINUE:
+        return go_on();
     case PLAYER_WISH_NOTHING:
         break;
     }

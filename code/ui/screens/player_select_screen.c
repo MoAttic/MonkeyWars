@@ -2,17 +2,20 @@
 /**
  * @module The picture of Player Select, built over the state of player_select.h.
  *
- * The page stands on the steel square of steel_square.h. Every picture is a record of the menu archive of the cartridge and every word is in one of its two menu fonts, all at the
- * one scale the archive is drawn at. For one player the square is large and holds the rows. For more it is small and tells how
- * far everyone is, and the rows stand in the corners. The cursor shows in the light of the words alone, as each player has one.
- * The steel stands at once, and the contents fold in and out as the panes of the other menus do.
+ * The page stands on the steel square of the Warriors screen, which stays in its place between the two. Every picture is a record of the
+ * menu archive of the cartridge and every word is in one of its two menu fonts. The middle holds the list of the player whose turn it is,
+ * or the letters of the name. Under it stands a slot for each player, as on Warriors: lit with the name for one who is ready, dimmer for
+ * the one who picks and dark for one who waits. Once everyone is ready the slots stand in the middle alone. The cursor shows in the light
+ * of the words and in the highlight.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "motech/status.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_seat.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/player_select.h"
@@ -20,7 +23,10 @@
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
 
-enum { MAX_NODES = 384, MAX_STEPS = 128, WORD_BYTES = 48 };
+/** The most nodes beside the steel and the slots: the rows of a full pak in sight and out of it, or the letters and the hints of a name,
+ * with the words of the slots and of the actions. */
+enum { OTHER_NODES = 72 };
+enum { MAX_NODES = STEEL_SQUARE_NODES + STEEL_SLOT_NODES * COM_SEAT_LOCAL_MAX + OTHER_NODES, MAX_STEPS = 32, WORD_BYTES = 48 };
 
 /** The two fonts of the menu archive: the one of its menus and the small one of its headings and hints. */
 typedef enum Face { FACE_MENU = 0, FACE_SMALL } Face;
@@ -33,25 +39,37 @@ enum { ALPHA_EMBLEM = 148, ALPHA_CURSOR = 200 };
 /** The size of a boxed icon of the archive in its own pixels. */
 enum { BOXED_WIDE = 30, BOXED_HIGH = 24 };
 
-/** Where the parts of the list of a player stand, in pixels of the reference window. */
-typedef struct Panel {
-    float middle, half;     /* the middle across and half the room for words */
-    float head, notice;     /* the heading and the line for a notice */
-    float list, pitch, foot; /* the first row, the way to the next and BACK */
-    float hints, hint_pitch; /* what the controller does to a name */
-} Panel;
+/** The middles of the lines in pixels of the reference window: a notice, the first row of the list with the way to the next and half the
+ * width of a row, the letters of a name with the way from one to the next, and what the controller does to a name. */
+#define NOTICE_Y 326.0f
+#define LIST_Y 397.0f
+#define LIST_PITCH 71.0f
+#define LIST_HALF 370.0f
+#define NAME_Y 410.0f
+#define NAME_PITCH 72.0f
+#define HINTS_Y 506.0f
+#define HINTS_PITCH 60.0f
 
-static const Panel k_centre = {STEEL_MIDDLE, STEEL_HALF, STEEL_HEAD, STEEL_NOTICE,
-                               STEEL_LIST, STEEL_PITCH, STEEL_FOOT, 580.0f, 67.0f};
-/** The upper and the lower corners, whose middle and room follow the window. */
-static const Panel k_corner_rows[] = {{0.0f, 0.0f, 81.0f, 129.0f, 183.0f, 67.0f, 410.0f, 252.0f, 50.0f},
-                                      {0.0f, 0.0f, 672.0f, 720.0f, 774.0f, 67.0f, 1001.0f, 843.0f, 50.0f}};
-/** The pixels a corner keeps clear at each side, and the most room its words take. */
-#define CORNER_CLEAR 8.0f
-#define CORNER_HALF 320.0f
+/** How many times larger the rows and the letters are than those of a page of the archive, and the names under the slots at most. */
+static constexpr float LIST_LETTERS = 1.2f, SLOT_LETTERS = 0.8f;
 
-/** Half the width of the window the page was built for, in pixels of the reference window. */
-static float s_window_half;
+/** How the slots stand: the way from one to the next and the gap between two in pixels of the reference window, the top and the height in
+ * rows of cells, and the middle and the letters of the names. Every top is an even row, so the scanlines on a slot run on from those of
+ * the page. */
+typedef struct SlotLook {
+    float pitch, gap;
+    int top, high;
+    float names, letters;
+} SlotLook;
+
+/** The room of the slots under a list, and the way from one to the next while there is room to spare. */
+static constexpr float UNDER_ROOM = 984.0f, UNDER_PITCH = 180.0f;
+/** The slots once everyone is ready, for up to four players and for more. They have the size of those on Warriors. */
+enum { READY_WIDE_MOST = 4 };
+static const SlotLook k_ready_wide = {249.75f, 15.0f, 96, 24, 620.0f, LIST_LETTERS};
+static const SlotLook k_ready_narrow = {124.875f, 15.0f, 96, 24, 620.0f, LIST_LETTERS};
+/** The middle of the numbers over them. */
+#define NUMBERS_Y 436.0f
 
 /** The nodes of the page. */
 typedef struct PageNodes {
@@ -100,17 +118,21 @@ static MwuiNode *add_icon(const char *key, float x, float y, int wide, int high)
 
 /**
  * Appends a line of words.
- * @param cells Its box.
+ * @param x The middle across in pixels.
+ * @param y The middle down.
+ * @param half Half the room across.
+ * @param letters How many times larger they are than those of the archive. A line with less room is smaller.
  * @param face The font.
  * @param light How bright it is.
  * @param words The words.
- * @return The line, its words in the middle of the box.
+ * @return The line, its words in the middle of the room.
  */
-static MwuiNode *add_words(MwuiCells cells, Face face, Light light, const char *words)
+static MwuiNode *add_words(float x, float y, float half, float letters, Face face, Light light, const char *words)
 {
-    MwuiNode *node = add((MwuiNode){.kind = MWUI_LABEL, .bare = 1, .align = MWUI_ALIGN_CENTRE, .cells = cells,
-                                    .disabled = light >= LIGHT_IDLE, .undimmed = light == LIGHT_IDLE,
-                                    .alpha = light == LIGHT_CURSOR ? ALPHA_CURSOR : 0});
+    const float high = STEEL_LINE * letters;
+    MwuiNode *node = add((MwuiNode){.kind = MWUI_LABEL, .bare = 1, .fits = 1, .align = MWUI_ALIGN_CENTRE, .letters = letters,
+                                    .cells = Steel_Px(x - half, y - high, x + half, y + high), .disabled = light >= LIGHT_IDLE,
+                                    .undimmed = light == LIGHT_IDLE, .alpha = light == LIGHT_CURSOR ? ALPHA_CURSOR : 0});
     if (face == FACE_SMALL) {
         node->thin = 1;
         node->bank = UI_FONT_STYLE_THIN_GOLD;
@@ -122,40 +144,38 @@ static MwuiNode *add_words(MwuiCells cells, Face face, Light light, const char *
 }
 
 /**
- * Appends a line of words across the room of a panel.
- * @param panel The panel.
+ * Appends a line of words across the square.
  * @param y The middle of the line.
+ * @param letters How many times larger they are than those of the archive.
  * @param face The font.
  * @param light How bright it is.
  * @param words The words.
  */
-static void add_line(const Panel *panel, float y, Face face, Light light, const char *words)
+static void add_line(float y, float letters, Face face, Light light, const char *words)
 {
-    (void)add_words(Steel_Px(panel->middle - panel->half, y - STEEL_LINE, panel->middle + panel->half, y + STEEL_LINE), face, light,
-                    words);
+    (void)add_words(STEEL_MIDDLE, y, STEEL_WIDE_HALF, letters, face, light, words);
 }
 
 /**
- * Appends a row with no words of its own, over what else is drawn there. Its cursor is the one of its player, or of everyone on
- * a page for one player.
+ * Appends a row with no words of its own, over what else is drawn there. It belongs to the player whose turn it is, and the highlight
+ * goes around the one under the cursor.
  * @param kind MWUI_BUTTON or MWUI_CHOICE.
- * @param player Zero based player.
  * @param row The row.
  * @param cells The box.
  * @return The steps of the row, none until the page names them.
  */
-static MwuiStep *add_row(MwuiKind kind, int player, int row, MwuiCells cells)
+static MwuiStep *add_row(MwuiKind kind, int row, MwuiCells cells)
 {
     if (s_page.steps >= MAX_STEPS) {
         (void)fprintf(stderr, "player select: more than %d rows\n", (int)MAX_STEPS);
         abort();
     }
+    const int player = PlayerSelect_Active();
     MwuiStep *step = &s_page.step[s_page.steps++];
     *step = (MwuiStep){0};
     (void)add((MwuiNode){.kind = kind, .id = PlayerSelect_Id(player, row), .bare = 1, .cells = cells, .step = step,
                          .bar = PlayerSelect_Focus(player) == PlayerSelect_Id(player, row) ? MWUI_BAR_STANDS : MWUI_BAR_NONE,
-                         .seat = PlayerSelect_State()->players == 1 ? 0 : player + 1,
-                         .disabled = !PlayerSelect_Can(player, row) && PlayerSelect_Focus(player) != PlayerSelect_Id(player, row)});
+                         .disabled = !PlayerSelect_Can(player, row)});
     return step;
 }
 
@@ -173,91 +193,100 @@ static const char *row_words(const PlayerSelectPanel *panel, int row)
 }
 
 /**
- * Gives the light of a row of a list.
- * @param player Zero based player.
+ * Gives the light of a row of the player whose turn it is.
  * @param row The row.
  * @return The light.
  */
-static Light row_light(int player, int row)
+static Light row_light(int row)
 {
+    const int player = PlayerSelect_Active();
     const PlayerSelectPanel *panel = &PlayerSelect_State()->panel[player];
     if (panel->phase != PLAYER_NAMING && panel->row == row)
         return LIGHT_CURSOR;
-    const bool open = panel->phase == PLAYER_READY || PlayerSelect_Can(player, row);
-    return open ? LIGHT_IDLE : LIGHT_OFF;
+    return PlayerSelect_Can(player, row) ? LIGHT_IDLE : LIGHT_OFF;
 }
 
 /**
- * Appends BACK at the foot of a panel.
- * @param player Zero based player.
- * @param panel The panel.
+ * Appends one of the two ways off the page.
+ * @param row PLAYER_ROW_CONTINUE or PLAYER_ROW_BACK.
+ * @param y The middle down in pixels.
+ * @param words The words.
  * @return Its steps.
  */
-static MwuiStep *add_back(int player, const Panel *panel)
+static MwuiStep *add_action(int row, float y, const char *words)
 {
-    add_line(panel, panel->foot, FACE_SMALL, row_light(player, PLAYER_ROW_BACK), "BACK");
-    return add_row(MWUI_BUTTON, player, PLAYER_ROW_BACK,
-                   Steel_Px(panel->middle - 110.0f, panel->foot - STEEL_LINE, panel->middle + 110.0f, panel->foot + STEEL_LINE));
+    const float half = 0.5f * (STEEL_GO_BACK - STEEL_CONTINUE);
+    add_line(y, STEEL_ACTION_LETTERS, FACE_SMALL, row_light(row), words);
+    return add_row(MWUI_BUTTON, row, Steel_Px(STEEL_MIDDLE - 170.0f, y - half, STEEL_MIDDLE + 170.0f, y + half));
 }
 
 /**
- * Appends the list of a player: the players of the pak and what makes a new one, as many as show at once, over BACK. A row that
- * is out of sight stands on the page with no size while the cursor can step to it, and the list then scrolls.
- * @param player Zero based player.
- * @param panel The panel.
+ * Appends CONTINUE over GO BACK. CONTINUE is dark and out of reach until everyone is ready.
+ * @param above The steps of the last row above them that can be taken, or nullptr for none.
+ * @param above_row That row.
  */
-static void add_list(int player, const Panel *panel)
+static void add_actions(MwuiStep *above, int above_row)
 {
+    const int player = PlayerSelect_Active();
+    const bool ready = PlayerSelect_AllReady();
+    MwuiStep *on = add_action(PLAYER_ROW_CONTINUE, STEEL_CONTINUE, "CONTINUE");
+    MwuiStep *foot = add_action(PLAYER_ROW_BACK, STEEL_GO_BACK, "GO BACK");
+    if (ready) {
+        on->down = PlayerSelect_Id(player, PLAYER_ROW_BACK);
+        foot->up = PlayerSelect_Id(player, PLAYER_ROW_CONTINUE);
+    } else if (above) {
+        above->down = PlayerSelect_Id(player, PLAYER_ROW_BACK);
+        foot->up = PlayerSelect_Id(player, above_row);
+    }
+}
+
+/**
+ * Appends the list of the player whose turn it is: the players of the pak and what makes a new one, as many as show at once, over the two
+ * actions. A row that is out of sight stands on the page with no size while the cursor can step to it, and the list then scrolls.
+ */
+static void add_list(void)
+{
+    const int player = PlayerSelect_Active();
     const PlayerSelectPanel *who = &PlayerSelect_State()->panel[player];
     int rows[PLAYER_ROW_COUNT];
     const int count = PlayerSelect_Rows(player, rows), shown = PlayerSelect_Shown();
     MwuiStep *above = nullptr;
-    int above_id = 0;
+    int above_row = PLAYER_ROW_NONE;
     for (int i = 0; i < count; ++i) {
         const int at = i - who->top;
         const bool seen = at >= 0 && at < shown;
-        const float y = panel->list + panel->pitch * (float)at;
+        const float y = LIST_Y + LIST_PITCH * (float)at, high = 0.5f * LIST_PITCH;
         if (seen)
-            add_line(panel, y, FACE_MENU, row_light(player, rows[i]), row_words(who, rows[i]));
-        if (who->phase != PLAYER_PICKING && who->row != rows[i])
-            continue;
-        const float left = panel->middle - panel->half, right = panel->middle + panel->half;
-        const MwuiCells box = seen ? Steel_Px(left, y - STEEL_LINE, right, y + STEEL_LINE)
-                                   : Steel_Px(panel->middle, panel->list, panel->middle, panel->list);
-        MwuiStep *step = add_row(MWUI_BUTTON, player, rows[i], box);
-        if (who->phase != PLAYER_PICKING || !PlayerSelect_Can(player, rows[i]))
+            add_line(y, LIST_LETTERS, FACE_MENU, row_light(rows[i]), row_words(who, rows[i]));
+        const MwuiCells box = seen ? Steel_Px(STEEL_MIDDLE - LIST_HALF, y - high, STEEL_MIDDLE + LIST_HALF, y + high)
+                                   : Steel_Px(STEEL_MIDDLE, LIST_Y, STEEL_MIDDLE, LIST_Y);
+        MwuiStep *step = add_row(MWUI_BUTTON, rows[i], box);
+        if (!PlayerSelect_Can(player, rows[i]))
             continue;
         if (above) {
-            step->up = above_id;
+            step->up = PlayerSelect_Id(player, above_row);
             above->down = PlayerSelect_Id(player, rows[i]);
         }
         above = step;
-        above_id = PlayerSelect_Id(player, rows[i]);
+        above_row = rows[i];
     }
-    MwuiStep *foot = add_back(player, panel);
-    if (above) {
-        above->down = PlayerSelect_Id(player, PLAYER_ROW_BACK);
-        foot->up = above_id;
-    }
+    add_actions(above, above_row);
 }
 
 /**
  * Appends one letter of a name on its line. The one being typed has the light of the cursor.
  * @param who The player.
- * @param panel The panel.
  * @param index The letter.
  * @param x Its middle across in pixels.
  */
-static void add_letter(const PlayerSelectPanel *who, const Panel *panel, int index, float x)
+static void add_letter(const PlayerSelectPanel *who, int index, float x)
 {
     const char letter = (int)strlen(who->name) > index ? who->name[index] : ' ';
     const char words[2][2] = {{'_', '\0'}, {letter, '\0'}};
-    static const float drop[2] = {10.0f, 0.0f}; /* the line stands clear of the foot of its letter */
+    static const float drop[2] = {12.0f, 0.0f}; /* the line stands clear of the foot of its letter */
     const Light light = index == who->cursor ? LIGHT_CURSOR : LIGHT_IDLE;
-    for (int part = 0; part < (letter == ' ' ? 1 : 2); ++part) {
-        const float y = panel->list + drop[part];
-        (void)add_words(Steel_Px(x - 40.0f, y - STEEL_LINE, x + 40.0f, y + STEEL_LINE), FACE_MENU, light, words[part]);
-    }
+    for (int part = 0; part < (letter == ' ' ? 1 : 2); ++part)
+        (void)add_words(x, NAME_Y + drop[part], 48.0f, LIST_LETTERS, FACE_MENU, light, words[part]);
 }
 
 /**
@@ -275,59 +304,45 @@ static void add_upright(bool up, float x, float y)
 /** The text key of the keycap of the confirm input, which is read again at every draw. */
 static const char k_confirm_cap[] = "player.confirm.cap";
 
-/**
- * Appends what the controller does to a name: the arrows for the letters and the places, and the button that ends it.
- * @param player Zero based player.
- * @param panel The panel.
- */
-static void add_hints(int player, const Panel *panel)
+/** Appends what the controller does to a name: the arrows for the letters and the places, and the button that ends it. */
+static void add_hints(void)
 {
     static const char *const words[] = {"- LETTERS", "- NEXT SLOT", "- DONE"};
-    const float icons = panel->middle - 154.0f, high = panel->hints, places = high + panel->hint_pitch;
-    const float done = places + panel->hint_pitch;
-    for (int i = 0; i < 3; ++i) {
-        const float y = high + panel->hint_pitch * (float)i;
-        MwuiNode *line = add_words(Steel_Px(icons + 34.0f, y - STEEL_LINE, panel->middle + panel->half, y + STEEL_LINE), FACE_SMALL,
-                                   LIGHT_HEAD, words[i]);
-        line->align = MWUI_ALIGN_LEFT;
-    }
-    add_upright(true, icons, high - 13.0f);
-    add_upright(false, icons, high + 13.0f);
-    (void)add_icon(UI_ART_ARROW_LEFT, icons - 13.0f, places, STEEL_ARROW_DEEP, STEEL_ARROW_LONG);
-    (void)add_icon(UI_ART_ARROW_RIGHT, icons + 13.0f, places, STEEL_ARROW_DEEP, STEEL_ARROW_LONG);
-    const float left = icons - 36.0f, arrows = 24.0f;
-    const MwuiCells cap = Steel_Px(left, done - STEEL_LINE, icons + 26.0f, done + STEEL_LINE);
-    add_words(cap, FACE_SMALL, LIGHT_HEAD, "")->text_key = k_confirm_cap;
-    (void)add_row(MWUI_BUTTON, player, PLAYER_ROW_ARROW_UP, Steel_Px(left, high - 26.0f, icons + 36.0f, high));
-    (void)add_row(MWUI_BUTTON, player, PLAYER_ROW_ARROW_DOWN, Steel_Px(left, high, icons + 36.0f, high + 24.0f));
-    (void)add_row(MWUI_BUTTON, player, PLAYER_ROW_ARROW_LEFT, Steel_Px(left, places - arrows, icons, places + arrows));
-    (void)add_row(MWUI_BUTTON, player, PLAYER_ROW_ARROW_RIGHT, Steel_Px(icons, places - arrows, icons + 36.0f, places + arrows));
-    (void)add_row(MWUI_BUTTON, player, PLAYER_ROW_DONE, Steel_Px(left, done - 24.0f, icons + 214.0f, done + STEEL_LINE));
+    static constexpr float ICONS = STEEL_MIDDLE - 154.0f, LEFT = ICONS - 36.0f, HALF = 220.0f;
+    static constexpr float HIGH = HINTS_Y, PLACES = HIGH + HINTS_PITCH, DONE = PLACES + HINTS_PITCH, ARROWS = 24.0f;
+    for (int i = 0; i < 3; ++i)
+        add_words(ICONS + 34.0f + HALF, HIGH + HINTS_PITCH * (float)i, HALF, 1.0f, FACE_SMALL, LIGHT_HEAD, words[i])->align =
+            MWUI_ALIGN_LEFT;
+    add_upright(true, ICONS, HIGH - 13.0f);
+    add_upright(false, ICONS, HIGH + 13.0f);
+    (void)add_icon(UI_ART_ARROW_LEFT, ICONS - 13.0f, PLACES, STEEL_ARROW_DEEP, STEEL_ARROW_LONG);
+    (void)add_icon(UI_ART_ARROW_RIGHT, ICONS + 13.0f, PLACES, STEEL_ARROW_DEEP, STEEL_ARROW_LONG);
+    add_words(ICONS - 5.0f, DONE, 31.0f, 1.0f, FACE_SMALL, LIGHT_HEAD, "")->text_key = k_confirm_cap;
+    (void)add_row(MWUI_BUTTON, PLAYER_ROW_ARROW_UP, Steel_Px(LEFT, HIGH - 26.0f, ICONS + 36.0f, HIGH));
+    (void)add_row(MWUI_BUTTON, PLAYER_ROW_ARROW_DOWN, Steel_Px(LEFT, HIGH, ICONS + 36.0f, HIGH + 24.0f));
+    (void)add_row(MWUI_BUTTON, PLAYER_ROW_ARROW_LEFT, Steel_Px(LEFT, PLACES - ARROWS, ICONS, PLACES + ARROWS));
+    (void)add_row(MWUI_BUTTON, PLAYER_ROW_ARROW_RIGHT, Steel_Px(ICONS, PLACES - ARROWS, ICONS + 36.0f, PLACES + ARROWS));
+    (void)add_row(MWUI_BUTTON, PLAYER_ROW_DONE, Steel_Px(LEFT, DONE - ARROWS, ICONS + 214.0f, DONE + STEEL_LINE));
 }
 
-/**
- * Appends the name entry of a player: the seven letters on their lines and what the controller does to them.
- * @param player Zero based player.
- * @param panel The panel.
- */
-static void add_name(int player, const Panel *panel)
+/** Appends the name entry of the player whose turn it is: the seven letters on their lines and what the controller does to them. */
+static void add_name(void)
 {
-    static const float pitch = 60.0f;
+    const int player = PlayerSelect_Active();
     const PlayerSelectPanel *who = &PlayerSelect_State()->panel[player];
-    const float first = panel->middle - 0.5f * pitch * (float)(PAK_NAME_CHARS - 1);
-    const float at = first + pitch * (float)who->cursor;
-    const MwuiCells nowhere = Steel_Px(panel->middle, panel->list, panel->middle, panel->list);
+    const float first = STEEL_MIDDLE - 0.5f * NAME_PITCH * (float)(PAK_NAME_CHARS - 1);
+    const float at = first + NAME_PITCH * (float)who->cursor, high = STEEL_LINE * LIST_LETTERS;
+    const MwuiCells nowhere = Steel_Px(STEEL_MIDDLE, NAME_Y, STEEL_MIDDLE, NAME_Y);
     for (int i = 0; i < PAK_NAME_CHARS; ++i)
-        add_letter(who, panel, i, first + pitch * (float)i);
+        add_letter(who, i, first + NAME_PITCH * (float)i);
     const int row = who->turns % 2 ? PLAYER_ROW_LETTER_ODD : PLAYER_ROW_LETTER;
-    MwuiStep *letter = add_row(MWUI_CHOICE, player, row,
-                               Steel_Px(at - 0.5f * pitch, panel->list - STEEL_LINE, at + 0.5f * pitch, panel->list + STEEL_LINE));
+    MwuiStep *letter = add_row(MWUI_CHOICE, row, Steel_Px(at - 0.5f * NAME_PITCH, NAME_Y - high, at + 0.5f * NAME_PITCH, NAME_Y + high));
     letter->up = PlayerSelect_Id(player, PLAYER_ROW_LETTER_UP);
     letter->down = PlayerSelect_Id(player, PLAYER_ROW_LETTER_DOWN);
-    (void)add_row(MWUI_BUTTON, player, PLAYER_ROW_LETTER_UP, nowhere);
-    (void)add_row(MWUI_BUTTON, player, PLAYER_ROW_LETTER_DOWN, nowhere);
-    add_hints(player, panel);
-    (void)add_back(player, panel);
+    (void)add_row(MWUI_BUTTON, PLAYER_ROW_LETTER_UP, nowhere);
+    (void)add_row(MWUI_BUTTON, PLAYER_ROW_LETTER_DOWN, nowhere);
+    add_hints();
+    add_actions(nullptr, PLAYER_ROW_NONE);
 }
 
 /**
@@ -345,108 +360,85 @@ static const char *notice_of(const PlayerSelectPanel *panel)
         return "UNPLUGGED";
     if (panel->pak.condition == PAK_DAMAGED)
         return "DAMAGED CONTROLLER PAK";
-    return panel->pak.count == 0 && !panel->pak.room ? "CONTROLLER PAK FULL" : nullptr;
+    return panel->pak.count == 0 && !panel->pak.room ? "PAK FULL" : nullptr;
 }
 
 /**
- * Appends all of a player under a heading.
+ * Finds the middle of a slot. The row of them stands in the middle of the page.
+ * @param look How the slots stand.
  * @param player Zero based player.
- * @param panel The panel.
- * @param heading The heading.
+ * @return The pixels across.
  */
-static void add_player(int player, const Panel *panel, const char *heading)
+static float slot_middle(const SlotLook *look, int player)
 {
-    const PlayerSelectPanel *who = &PlayerSelect_State()->panel[player];
-    const char *notice = notice_of(who);
-    add_line(panel, panel->head, FACE_SMALL, LIGHT_HEAD, heading);
-    if (notice)
-        add_line(panel, panel->notice, FACE_SMALL, LIGHT_IDLE, notice);
-    if (who->phase == PLAYER_NAMING)
-        add_name(player, panel);
-    else
-        add_list(player, panel);
+    return STEEL_MIDDLE + look->pitch * ((float)player - 0.5f * (float)(PlayerSelect_State()->players - 1));
 }
 
-/** Builds the page of one player: the large square with the boxed icon above it and dots under the heading and over BACK. */
-static void page_one(void)
+/**
+ * Appends a slot for each player: lit with the name under it for one who is ready, dimmer for the one who picks and dark for one who
+ * waits.
+ * @param look How they stand.
+ */
+static void add_slots(const SlotLook *look)
 {
-    static const float dots_away = 48.0f;
-    const bool naming = PlayerSelect_State()->panel[0].phase == PLAYER_NAMING;
-    s_page.count = SteelSquare_Build(STEEL_SQUARE_LARGE, s_page.node);
-    add_icon(naming ? UI_ART_PAK_CREATE : UI_ART_PAK_LOAD, STEEL_MIDDLE, 92.0f, BOXED_WIDE, BOXED_HIGH)->alpha = ALPHA_EMBLEM;
-    add_line(&k_centre, k_centre.head + dots_away, FACE_SMALL, LIGHT_HEAD, ". . . .");
-    add_line(&k_centre, k_centre.foot - dots_away, FACE_SMALL, LIGHT_HEAD, ". . . .");
-    add_player(0, &k_centre, naming ? "NEW PLAYER" : "PLAYERS");
-}
-
-/** Appends how far everyone is to the small square: who is ready, who picks and dots for who waits for a corner. */
-static void add_readiness(void)
-{
-    static const char *const words[] = {[PLAYER_WAITING] = "...", [PLAYER_PICKING] = "PICKING", [PLAYER_NAMING] = "PICKING",
-                                        [PLAYER_READY] = "READY"};
-    static const Light lights[] = {[PLAYER_WAITING] = LIGHT_IDLE, [PLAYER_PICKING] = LIGHT_CURSOR, [PLAYER_NAMING] = LIGHT_CURSOR,
-                                   [PLAYER_READY] = LIGHT_HEAD};
+    static const SteelSlot *const slots[] = {[PLAYER_WAITING] = &STEEL_SLOT_HUMAN_DARK, [PLAYER_PICKING] = &STEEL_SLOT_HUMAN_DIM,
+                                             [PLAYER_NAMING] = &STEEL_SLOT_HUMAN_DIM, [PLAYER_READY] = &STEEL_SLOT_HUMAN};
     const PlayerSelectState *state = PlayerSelect_State();
-    const float pitch = state->players > PLAYER_SELECT_CORNERS ? 57.0f : 84.0f, middle = 538.0f;
-    const float left = 770.0f, status = 976.0f, right = 1170.0f;
+    const float half = 0.5f * (look->pitch - look->gap);
     for (int player = 0; player < state->players; ++player) {
-        char name[WORD_BYTES];
-        const PlayerSelectPhase phase = state->panel[player].phase;
-        const float y = middle + pitch * ((float)player - 0.5f * (float)(state->players - 1));
-        Com_Text(name, sizeof name, "PLAYER %d", player + 1);
-        const MwuiCells who = Steel_Px(left, y - STEEL_LINE, status, y + STEEL_LINE);
-        const MwuiCells how = Steel_Px(status, y - STEEL_LINE, right, y + STEEL_LINE);
-        add_words(who, FACE_SMALL, lights[phase], name)->align = MWUI_ALIGN_LEFT;
-        add_words(how, FACE_SMALL, lights[phase], words[phase])->align = MWUI_ALIGN_LEFT;
+        const PlayerSelectPanel *who = &state->panel[player];
+        const float x = slot_middle(look, player);
+        MwuiCells cells = Steel_Px(x - half, 0.0f, x + half, 0.0f);
+        cells.y = (float)look->top;
+        cells.h = (float)look->high;
+        MwuiNode node[STEEL_SLOT_NODES];
+        const int count = SteelSlot_Build(slots[who->phase], cells, node);
+        for (int i = 0; i < count; ++i)
+            (void)add(node[i]);
+        if (who->phase == PLAYER_READY)
+            (void)add_words(x, look->names, half, look->letters, FACE_MENU, LIGHT_HEAD,
+                            row_words(who, who->pick == PLAYER_PICK_GUEST ? PLAYER_ROW_GUEST : who->pick));
     }
 }
 
-/**
- * Measures the open window.
- * @return Half its width in pixels of the reference window, never less than the page takes, and half of the reference window
- *         before there is a target.
- */
-static float window_half(void)
+/** Builds the page of a player's turn: who it is, the boxed icon over the square, and the list or the name over the slots of everyone. */
+static void page_turn(void)
 {
-    const float least = 0.5f * (float)MWUI_PAGE_COLUMNS * STEEL_GRID_PX;
-    float w = 0.0f, h = 0.0f;
-    UI_SceneTarget(&w, &h);
-    if (!(w > 0.0f) || !(h > 0.0f))
-        return STEEL_MIDDLE;
-    const float half = 540.0f * w / h;
-    return half > least ? half : least;
+    const PlayerSelectState *state = PlayerSelect_State();
+    const PlayerSelectPanel *who = &state->panel[state->turn];
+    const bool naming = who->phase == PLAYER_NAMING, alone = state->players == 1;
+    const char *notice = notice_of(who);
+    char heading[WORD_BYTES];
+    Com_Text(heading, sizeof heading, "PLAYER %d", state->turn + 1);
+    const char *own = naming ? "NEW PLAYER" : "PLAYERS";
+    add_icon(naming ? UI_ART_PAK_CREATE : UI_ART_PAK_LOAD, STEEL_MIDDLE, 92.0f, BOXED_WIDE, BOXED_HIGH)->alpha = ALPHA_EMBLEM;
+    add_line(STEEL_HEADING, STEEL_HEADING_LETTERS, FACE_SMALL, LIGHT_HEAD, alone ? own : heading);
+    if (notice)
+        add_line(NOTICE_Y, 1.0f, FACE_SMALL, LIGHT_IDLE, notice);
+    if (naming)
+        add_name();
+    else
+        add_list();
+    if (alone)
+        return;
+    const SlotLook under = {fminf(UNDER_PITCH, UNDER_ROOM / (float)state->players), 20.0f, 138, 14, 762.0f, SLOT_LETTERS};
+    add_slots(&under);
 }
 
-/**
- * Places the parts of a corner in the middle of the room between the edge of the window and the square.
- * @param corner The corner, upper left first.
- * @return The panel.
- */
-static Panel corner_panel(int corner)
+/** Builds the page once everyone is ready: the slots with their numbers and names in the middle, over the two actions. */
+static void page_ready(void)
 {
-    Panel panel = k_corner_rows[corner / 2];
-    const float square = SteelSquare_Outer(STEEL_SQUARE_SMALL);
-    const float away = 0.5f * (s_window_half + square), room = 0.5f * (s_window_half - square) - CORNER_CLEAR;
-    panel.middle = corner % 2 == 0 ? STEEL_MIDDLE - away : STEEL_MIDDLE + away;
-    panel.half = room < CORNER_HALF ? room : CORNER_HALF;
-    return panel;
-}
-
-/** Builds the page of two to eight players: a corner for each who picks around the small square. */
-static void page_corners(void)
-{
-    s_page.count = SteelSquare_Build(STEEL_SQUARE_SMALL, s_page.node);
-    add_readiness();
-    for (int corner = 0; corner < PLAYER_SELECT_CORNERS; ++corner) {
-        const int player = PlayerSelect_Corner(corner);
-        if (player < 0)
-            continue;
-        char heading[WORD_BYTES];
-        const bool ready = PlayerSelect_State()->panel[player].phase == PLAYER_READY;
-        Com_Text(heading, sizeof heading, "PLAYER %d%s", player + 1, ready ? "  READY" : "");
-        const Panel panel = corner_panel(corner);
-        add_player(player, &panel, heading);
+    const PlayerSelectState *state = PlayerSelect_State();
+    const SlotLook *look = state->players > READY_WIDE_MOST ? &k_ready_narrow : &k_ready_wide;
+    add_icon(UI_ART_PAK_LOAD, STEEL_MIDDLE, 92.0f, BOXED_WIDE, BOXED_HIGH)->alpha = ALPHA_EMBLEM;
+    add_line(STEEL_HEADING, STEEL_HEADING_LETTERS, FACE_SMALL, LIGHT_HEAD, "PLAYERS");
+    for (int player = 0; player < state->players; ++player) {
+        char number[WORD_BYTES];
+        Com_Text(number, sizeof number, "PLAYER %d", player + 1);
+        (void)add_words(slot_middle(look, player), NUMBERS_Y, 0.5f * (look->pitch - look->gap), 1.0f, FACE_SMALL, LIGHT_HEAD, number);
     }
+    add_slots(look);
+    add_actions(nullptr, PLAYER_ROW_NONE);
 }
 
 /**
@@ -456,14 +448,17 @@ static void page_corners(void)
  */
 static bool state_valid(const PlayerSelectState *state)
 {
-    if (state->players < 1 || state->players > PLAYER_SELECT_MOST)
+    if (state->players < 1 || state->players > PLAYER_SELECT_MOST || state->turn < 0 || state->turn > state->players)
         return false;
     for (int player = 0; player < state->players; ++player) {
         const PlayerSelectPanel *panel = &state->panel[player];
         const bool phase_ok = (unsigned)panel->phase <= PLAYER_READY;
         const bool cursor_ok = panel->cursor >= 0 && panel->cursor < PAK_NAME_CHARS;
         const bool row_ok = panel->row >= PLAYER_ROW_NONE && panel->row < PLAYER_ROW_COUNT;
-        if (!phase_ok || !cursor_ok || !row_ok)
+        const bool pick_ok = panel->pick >= PLAYER_PICK_GUEST && panel->pick < PAK_PLAYERS;
+        const bool ready_ok = (panel->phase == PLAYER_READY) == (player < state->turn);
+        const bool turn_ok = ready_ok && (panel->phase == PLAYER_WAITING) == (player > state->turn);
+        if (!phase_ok || !cursor_ok || !row_ok || !pick_ok || !turn_ok)
             return false;
         if (panel->top < 0 || panel->top > PAK_PLAYERS || !memchr(panel->name, '\0', sizeof panel->name))
             return false;
@@ -480,25 +475,17 @@ const MwuiNode *PlayerSelect_Build(void *state, int *focus_id)
     (void)state;
     if (!state_valid(players))
         return nullptr;
-    s_page.count = s_page.steps = 0;
-    s_window_half = window_half();
-    if (players->players == 1)
-        page_one();
+    s_page.steps = 0;
+    s_page.count = SteelSquare_Build(s_page.node);
+    if (PlayerSelect_AllReady())
+        page_ready();
     else
-        page_corners();
-    s_page.root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_window, .children = s_page.node, .child_count = s_page.count};
-    int focus = 0;
-    for (int player = 0; player < players->players && focus == 0; ++player)
-        focus = PlayerSelect_Focus(player);
+        page_turn();
+    s_page.root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_window, .chrome = PAGE_CHROME_WARRIORS, .children = s_page.node,
+                             .child_count = s_page.count};
     if (focus_id)
-        *focus_id = focus;
+        *focus_id = PlayerSelect_Focus(PlayerSelect_Active());
     return &s_page.root;
-}
-
-int PlayerSelect_Tick(void)
-{
-    const bool up = UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER && UI_SceneSettled(UI_LAYER_MENU);
-    return up && window_half() != s_window_half ? UI_ScreenRefresh(PLAYER_SELECT_OWNER) : MOTECH_OK;
 }
 
 /**
@@ -519,10 +506,10 @@ static const char *page_text(void *state, const char *key)
 }
 
 /**
- * Finds the cursor of a player for the registry.
+ * Finds the cursor of a controller for the registry.
  * @param state Unused.
- * @param seat Zero based player.
- * @return The node id, or 0 for a player who has none.
+ * @param seat Zero based controller.
+ * @return The node id, or 0 for a controller that has nothing to do now.
  */
 static int page_focus(void *state, int seat)
 {
@@ -536,7 +523,7 @@ void UI_ScreensPak(void)
                                       .backdrop = UI_BACKDROP_ROCK,
                                       .layer = UI_LAYER_MENU,
                                       .name = "Player select",
-                                      .type = &UI_SCREEN_MENU,
+                                      .type = &UI_SCREEN_CONSOLE,
                                       .build = PlayerSelect_Build,
                                       .seat_focus = page_focus,
                                       .text = page_text};

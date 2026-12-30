@@ -79,10 +79,13 @@ static void read_roster(bool open[UI_SELECT_ROSTER]) {
     static UI_SelectState shown;
     const MwuiAction one = {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_HUMANS};
     const MwuiAction go_on = {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_CONTINUE};
+    const MwuiAction guest = {.kind = MWUI_ACT_ACTIVATE, .id = PlayerSelect_Id(0, PLAYER_ROW_GUEST)};
     Match_StateGet()->count = (Headcount){1, 1};
     Test_Check(G_PlayerFlowOpen(PLAYER_FLOW_MATCH) == MOTECH_OK &&
                    G_MenuPlayerFlowAction(HEADCOUNT_SCREEN, &one) == MOTECH_OK &&
                    G_MenuPlayerFlowAction(HEADCOUNT_SCREEN, &go_on) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER &&
+                   G_MenuPakAction(PLAYER_SELECT_OWNER, &guest) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK,
                "Create Match lets the player pick a map");
     Test_Check(UI_ScreenClose(MATCH_SCREEN_SCENARIO) == MOTECH_OK &&

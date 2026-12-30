@@ -98,19 +98,19 @@ int G_PlayerFlowProfiles(void) {
 }
 
 /**
- * Opens the page before Player Select again: the map page of Create Match, or the humans and bots of a Trial.
+ * Opens the page before the map page of Create Match again: Player Select, or for bots alone, who have no profile, the humans and bots.
  * @return MOTECH_OK or the refusal of the page.
  */
-int G_PlayerFlowBeforeProfiles(void) {
-    return mode_in_force() == PLAYER_FLOW_MATCH ? UI_ScreenOpen(MATCH_SCREEN_SCENARIO) : G_PlayerFlowReturn();
+int G_PlayerFlowBeforeMaps(void) {
+    return Match_StateGet()->count.humans > 0 ? G_PlayerFlowProfiles() : G_PlayerFlowReturn();
 }
 
 /**
- * Leads Create Match on from its map page: to Player Select, or for bots alone, who have no profile, to character select.
+ * Opens the page before character select again: the map page of Create Match, or Player Select of a Trial.
  * @return MOTECH_OK or the refusal of the page.
  */
-int G_PlayerFlowFighters(void) {
-    return Match_StateGet()->count.humans > 0 ? G_PlayerFlowProfiles() : G_MenuOpenCharacterSelect();
+int G_PlayerFlowBeforeFighters(void) {
+    return mode_in_force() == PLAYER_FLOW_MATCH ? UI_ScreenOpen(MATCH_SCREEN_SCENARIO) : G_PlayerFlowProfiles();
 }
 
 /**
@@ -143,11 +143,16 @@ static int start_quickmatch(void) {
 }
 
 /**
- * Leads Create Match on to its map page.
+ * Leads Create Match on to Player Select, or for bots alone, who have no profile, to its map page.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
 static int begin_match(void) {
-    return PlayerCount_Begin(Headcount_Choice()->count);
+    const Headcount count = Headcount_Choice()->count;
+    const int begun = PlayerCount_Begin(count);
+    if (begun != MOTECH_OK) {
+        return begun;
+    }
+    return count.humans > 0 ? G_PlayerFlowProfiles() : UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
 }
 
 /**

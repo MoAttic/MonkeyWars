@@ -1724,9 +1724,6 @@ static void game_tick(void *self, double fixed_dt) {
     const int scrolled = TrialMap_Step(fixed_dt);
     if (scrolled != MOTECH_OK)
         (void)fprintf(stderr, "tick: the map of the run was refused: %s\n", motech_status_name(scrolled));
-    const int fitted = PlayerSelect_Tick();
-    if (fitted != MOTECH_OK)
-        (void)fprintf(stderr, "tick: the players were refused: %s\n", motech_status_name(fitted));
 }
 
 /** The menu input each menu action of the Input plugin sends. */
@@ -1765,8 +1762,8 @@ static bool name_page_take(IN_TypedKey key, int ch) {
 }
 
 /**
- * Applies the keys typed since the last tick to the name of a new player. The one keyboard of the menus types for the first
- * player, or for the one whose name was tapped.
+ * Applies the keys typed since the last tick to the name of a new player. The one keyboard of the menus types for the player whose
+ * turn it is.
  */
 static void name_page_poll(void) {
     PlayerSelectAnswer answer;

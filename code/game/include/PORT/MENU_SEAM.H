@@ -49,15 +49,15 @@ int G_MenuPakAction(int owner, const MwuiAction *action);
 int G_MenuContentAction(const MwuiAction *action);
 
 /**
- * Does what an action or a typed key of Player Select asked for and builds the page again. Once every player is ready the page
- * makes way for the next one.
+ * Does what an action or a typed key of Player Select asked for and builds the page again. The pick of one player alone and CONTINUE
+ * make way for the next page.
  * @param answer The wish.
  * @return MOTECH_OK or the first failing status.
  */
 int G_MenuPlayerSelectAnswer(const struct PlayerSelectAnswer *answer);
 
 /**
- * Opens Player Select, which leads on to character select. The game settings hold the play mode already.
+ * Opens Player Select, which leads a match on to its map page and a Trial to character select. The game settings hold the play mode already.
  * @param players The local players, from 1.
  * @param slot The zero based controller whose pak the one player of a page for one reads.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for more players than the game has profiles, or the refusal of the page.

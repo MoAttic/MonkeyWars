@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Player Select on the real Input plugin and a MoTech engine over an in memory file system: a card loads and saves byte
- * for byte, one pak holds sixteen players in four notes, one player has the large square, two to four have a corner each and
- * players 5 to 8 take a corner once the one before is ready, everyone has the own cursor, a player taken from a shared pak is
- * greyed for the others, each player saves to the own place and a guest to none, and the boot probe says the same of a slot with
- * no usable card.
+ * for byte, one pak holds sixteen players in four notes, one to eight players pick one after another from the one list, nobody else
+ * moves its cursor, back leads to the player before, a player taken from a shared pak is greyed for those after, CONTINUE waits for
+ * everyone, a match goes on to its map page, each player saves to the own place and a guest to none, and the boot probe says the same
+ * of a slot with no usable card.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,8 +30,10 @@
 #include "ui/mwui_input.h"
 #include "ui/mwui_menu.h"
 #include "ui/name_entry.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/pak_card.h"
 #include "ui/screens/player_select.h"
+#include "ui/screens/steel_square.h"
 #include "ui/screens/title_state.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/tests/ui_test_pack.h"
@@ -193,7 +195,7 @@ static int solve(void)
 {
     int focus = 0;
     const MwuiNode *root = PlayerSelect_Build(nullptr, &focus);
-    TEST_CHECK(root && root->kind == MWUI_PAGE && root->square && !root->chrome);
+    TEST_CHECK(root && root->kind == MWUI_PAGE && root->square && root->chrome);
     const int count = mwui_layout(root, mwui_theme_shared(), window_1080, SCALE_1080, boxes, UI_SCENE_MAX_BOXES);
     TEST_CHECK(count > 0);
     return count;
@@ -215,17 +217,37 @@ static int shows(const char *words)
     return found;
 }
 
+/** Counts the slots of the players on the page. */
+static int slots(void)
+{
+    const int count = solve();
+    int found = 0;
+    for (int i = 0; i < count; ++i)
+        found += boxes[i].node->kind == MWUI_IMAGE && !strcmp(boxes[i].node->text_key, UI_ART_FIGURE);
+    return found;
+}
+
+/** Counts the slots in the colours of a kind. */
+static int slots_like(const SteelSlot *slot)
+{
+    const int count = solve();
+    int found = 0;
+    for (int i = 0; i < count; ++i)
+        found += boxes[i].node->kind == MWUI_FILL && !boxes[i].node->fade_down && boxes[i].node->rgb == slot->ground;
+    return found;
+}
+
 /**
- * Sends one action of a player to the page.
+ * Sends one action of a controller to a row of the player whose turn it is.
  * @return The status of the game.
  */
 static int act(MwuiActionKind kind, int player, int row, int delta)
 {
-    const MwuiAction action = {.kind = kind, .id = PlayerSelect_Id(player, row), .delta = delta, .seat = player};
+    const MwuiAction action = {.kind = kind, .id = PlayerSelect_Id(PlayerSelect_Active(), row), .delta = delta, .seat = player};
     return G_MenuPakAction(PLAYER_SELECT_OWNER, &action);
 }
 
-/** Presses a row of a player. */
+/** Presses a row with the controller of a player. */
 static int press(int player, int row)
 {
     return act(MWUI_ACT_ACTIVATE, player, row, 0);
@@ -242,7 +264,7 @@ static int back(int player)
 static int row_of(int player)
 {
     const int id = PlayerSelect_Focus(player);
-    return id == 0 ? PLAYER_ROW_NONE : id - PlayerSelect_Id(player, 0);
+    return id == 0 ? PLAYER_ROW_NONE : id - PlayerSelect_Id(PlayerSelect_Active(), 0);
 }
 
 /** Moves the cursor of a player one step as the scene does, and tells where it stands. */
@@ -250,7 +272,7 @@ static int step(int player, MwuiDir dir)
 {
     const int count = solve();
     const int to = mwui_focus_step(boxes, count, PlayerSelect_Focus(player), dir);
-    TEST_CHECK(act(MWUI_ACT_FOCUS, player, to - PlayerSelect_Id(player, 0), 0) == MOTECH_OK);
+    TEST_CHECK(act(MWUI_ACT_FOCUS, player, to - PlayerSelect_Id(PlayerSelect_Active(), 0), 0) == MOTECH_OK);
     return row_of(player);
 }
 
@@ -307,14 +329,14 @@ static void open_page(int mode, int players, int slot)
     TEST_CHECK(G_MenuOpenPlayerSelect(players, slot) == MOTECH_OK);
 }
 
-/** Opens the page before again, here the humans and bots for a match and a Trial alike. */
-int G_PlayerFlowBeforeProfiles(void)
+/** Opens the page before again, the humans and bots. */
+int G_PlayerFlowReturn(void)
 {
     return UI_ScreenOpen(HEADCOUNT_SCREEN);
 }
 
-/** Builds the page of the humans and bots, which is empty here. */
-static const MwuiNode *humans_and_bots(void *state, int *focus)
+/** Builds the pages before and after, which are empty here. */
+static const MwuiNode *empty_page(void *state, int *focus)
 {
     static const MwuiNode page = {.kind = MWUI_PANEL};
     (void)state;
@@ -326,6 +348,12 @@ static const MwuiNode *humans_and_bots(void *state, int *focus)
 static bool is_up(void)
 {
     return UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER;
+}
+
+/** Tells whether a match went on to its map page. */
+static bool on_maps(void)
+{
+    return UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO;
 }
 
 /** A pak of four notes holds sixteen players. The first note is the one of the cartridge and is not touched by the others. */
@@ -389,22 +417,24 @@ static void run_goes_on_with_anyone(void)
     open_page(PLAY_MODE_TRIALS_GRAPH, 1, 0);
     TEST_CHECK(back(0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN && runs == 0);
     open_page(0, 2, 0);
-    TEST_CHECK(back(1) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN && selections == 0);
+    TEST_CHECK(back(1) == MOTECH_OK && is_up()); /* player 2 waits */
+    TEST_CHECK(back(0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN && selections == 0);
 }
 
-/** One player has the large square: the players of the pak, one more row to make one, and BACK. */
-static void one_player_has_the_square(void)
+/** One player has the list alone: the players of the pak, one more row to make one, GUEST, and GO BACK under a dark CONTINUE. */
+static void one_player_has_the_list(void)
 {
     plug(2, "one.mpk", card);
     open_page(2, 1, 2);
     TEST_CHECK(is_up() && shows("PLAYERS") == 1 && shows("ALPHA") == 1 && shows("BETA") == 1);
-    TEST_CHECK(shows("CREATE PLAYER") == 1 && shows("BACK") == 1 && shows("GUEST") == 1 && shows("PLAYER 1") == 0);
+    TEST_CHECK(shows("CREATE PLAYER") == 1 && shows("GO BACK") == 1 && shows("GUEST") == 1 && shows("PLAYER 1") == 0);
+    TEST_CHECK(slots() == 0 && shows("CONTINUE") == 1 && !PlayerSelect_Can(0, PLAYER_ROW_CONTINUE));
     TEST_CHECK(row_of(0) == 0 && step(0, MWUI_DIR_DOWN) == 1 && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_CREATE);
     TEST_CHECK(step(0, MWUI_DIR_DOWN) == PLAYER_ROW_GUEST && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_BACK);
     TEST_CHECK(step(0, MWUI_DIR_DOWN) == PLAYER_ROW_BACK && step(0, MWUI_DIR_UP) == PLAYER_ROW_GUEST);
     TEST_CHECK(step(0, MWUI_DIR_UP) == PLAYER_ROW_CREATE);
     TEST_CHECK(PlayerSelect_Focus(3) == PlayerSelect_Focus(0)); /* every controller moves the one cursor */
-    /* The steel is as large as on the pages of the cartridge. */
+    /* The steel is as high as on the pages of the cartridge. */
     const int count = solve();
     bool steel = false;
     for (int i = 0; i < count; ++i) {
@@ -421,19 +451,19 @@ static void one_player_has_the_square(void)
     TEST_CHECK(G_MenuPakAction(PLAYER_SELECT_OWNER, nullptr) == MOTECH_ERR_INVALID);
 }
 
-/** A guest is picked beside a pak with free places and saved players, by several players at once, and the pak stays as it was. */
+/** A guest is picked beside a pak with free places and saved players, by one player after another, and the pak stays as it was. */
 static void guest_beside_a_working_pak(void)
 {
     share("shared.mpk", card);
     open_page(0, 1, 0);
     const PakPlayers *pak = &PlayerSelect_State()->panel[0].pak;
     TEST_CHECK(pak->room && pak->count == 2 && PlayerSelect_Can(0, PLAYER_ROW_CREATE) && PlayerSelect_Can(0, PLAYER_ROW_GUEST));
-    TEST_CHECK(press(0, PLAYER_ROW_GUEST) == MOTECH_OK && !is_up() && selections == 1 && g_localPlayerProfiles[0].player == -1);
+    TEST_CHECK(press(0, PLAYER_ROW_GUEST) == MOTECH_OK && on_maps() && g_localPlayerProfiles[0].player == -1);
 
     open_page(0, 2, 0);
-    TEST_CHECK(press(0, PLAYER_ROW_GUEST) == MOTECH_OK && is_up() && shows("PLAYER 1  READY") == 1);
+    TEST_CHECK(press(0, PLAYER_ROW_GUEST) == MOTECH_OK && is_up() && shows("PLAYER 2") == 1 && shows("GUEST") == 2);
     TEST_CHECK(PlayerSelect_Can(1, 0) && PlayerSelect_Can(1, PLAYER_ROW_GUEST)); /* a guest takes no place from anyone */
-    TEST_CHECK(press(1, PLAYER_ROW_GUEST) == MOTECH_OK && !is_up() && selections == 1);
+    TEST_CHECK(press(1, PLAYER_ROW_GUEST) == MOTECH_OK && is_up() && press(0, PLAYER_ROW_CONTINUE) == MOTECH_OK && on_maps());
     TEST_CHECK(g_localPlayerProfiles[0].player == -1 && g_localPlayerProfiles[1].player == -1);
     size_t size = 0;
     const uint8_t *file = InTest_File("shared.mpk", &size);
@@ -457,31 +487,52 @@ static void trial_asks_for_a_new_game(void)
     TEST_CHECK(PlayerSelect_Begin(PLAYER_SELECT_MOST + 1, 0) == MOTECH_ERR_INVALID);
 }
 
-/** Up to four players pick in the corners at once, each with the own cursor, and the square tells how far everyone is. */
-static void four_players_have_corners(void)
+/** Four players pick one after another from the one list: only the player whose turn it is moves the cursor, a name taken from the shared
+ * pak is passed, back opens the turn before again, and CONTINUE waits for everyone and then takes a press of any of them. */
+static void players_take_turns(void)
 {
     share("shared.mpk", card);
     open_page(0, 4, 0);
-    TEST_CHECK(shows("PLAYER 1") == 2 && shows("PLAYER 4") == 2 && shows("PICKING") == 4 && shows("READY") == 0);
-    TEST_CHECK(shows("ALPHA") == 4 && shows("CREATE PLAYER") == 4 && shows("PLAYERS") == 0);
-    TEST_CHECK(step(1, MWUI_DIR_DOWN) == 1 && row_of(0) == 0 && row_of(2) == 0);
+    TEST_CHECK(shows("PLAYER 1") == 1 && shows("PLAYER 2") == 0 && shows("PLAYERS") == 0 && shows("ALPHA") == 1 && slots() == 4);
+    TEST_CHECK(slots_like(&STEEL_SLOT_HUMAN) == 0 && slots_like(&STEEL_SLOT_HUMAN_DIM) == 1 && slots_like(&STEEL_SLOT_HUMAN_DARK) == 3);
 
-    /* Player 1 takes ALPHA. The others on the pak lose it, and a cursor that stood on it moves on. */
-    TEST_CHECK(press(0, 0) == MOTECH_OK && is_up() && shows("PLAYER 1  READY") == 1 && shows("READY") == 1 && shows("PICKING") == 3);
-    TEST_CHECK(row_of(2) == 1 && !PlayerSelect_Can(1, 0) && PlayerSelect_Can(1, 1) && press(3, 0) == MOTECH_ERR_NOT_FOUND);
-    TEST_CHECK(press(1, 1) == MOTECH_OK && row_of(2) == PLAYER_ROW_CREATE);
+    /* The others have no cursor, and nothing they send changes the page. */
+    for (int seat = 1; seat < 4; ++seat) {
+        TEST_CHECK(PlayerSelect_Focus(seat) == 0 && press(seat, PLAYER_ROW_GUEST) == MOTECH_OK && back(seat) == MOTECH_OK);
+        TEST_CHECK(act(MWUI_ACT_FOCUS, seat, 1, 0) == MOTECH_OK && is_up() && PlayerSelect_Active() == 0 && row_of(0) == 0);
+    }
+
+    /* Player 1 takes ALPHA. Player 2 sees it greyed, and the cursor starts on the next name. */
+    TEST_CHECK(step(0, MWUI_DIR_DOWN) == 1 && step(0, MWUI_DIR_UP) == 0 && press(0, 0) == MOTECH_OK && is_up());
+    TEST_CHECK(PlayerSelect_Active() == 1 && shows("PLAYER 2") == 1 && shows("PLAYER 1") == 0 && shows("ALPHA") == 2);
+    TEST_CHECK(slots_like(&STEEL_SLOT_HUMAN) == 1 && slots_like(&STEEL_SLOT_HUMAN_DIM) == 1 && slots_like(&STEEL_SLOT_HUMAN_DARK) == 2);
+    TEST_CHECK(row_of(1) == 1 && step(1, MWUI_DIR_UP) == 1 && !PlayerSelect_Can(1, 0) && press(1, 0) == MOTECH_ERR_NOT_FOUND);
+    TEST_CHECK(PlayerSelect_Focus(0) == 0 && press(1, 1) == MOTECH_OK && PlayerSelect_Active() == 2 && row_of(2) == PLAYER_ROW_CREATE);
     TEST_CHECK(g_localPlayerProfiles[0].owner == 0 && g_localPlayerProfiles[1].owner == 1 && g_localPlayerProfiles[1].player == 1);
 
-    /* A second press does nothing, and back gives the player up again. */
-    TEST_CHECK(press(0, 0) == MOTECH_OK && shows("PLAYER 1  READY") == 1);
-    TEST_CHECK(back(0) == MOTECH_OK && shows("PLAYER 1  READY") == 0 && PlayerSelect_Can(3, 0) && !PlayerSelect_Can(3, 1));
-    TEST_CHECK(press(0, 0) == MOTECH_OK);
+    /* Back opens the turn before again on the name it took, which nobody holds then. */
+    TEST_CHECK(back(2) == MOTECH_OK && PlayerSelect_Active() == 1 && row_of(1) == 1 && PlayerSelect_Can(1, 1) && !PlayerSelect_Can(1, 0));
+    TEST_CHECK(press(1, PLAYER_ROW_BACK) == MOTECH_OK && PlayerSelect_Active() == 0 && row_of(0) == 0 && PlayerSelect_Can(0, 0) && is_up());
+    TEST_CHECK(press(0, 1) == MOTECH_OK && row_of(1) == 0 && press(1, 0) == MOTECH_OK);
+    TEST_CHECK(g_localPlayerProfiles[0].owner == 1 && g_localPlayerProfiles[1].owner == 0);
 
-    /* Two players make new ones at the same time. Both go to the shared pak, each to a place of its own. */
-    TEST_CHECK(press(2, PLAYER_ROW_CREATE) == MOTECH_OK && press(3, PLAYER_ROW_CREATE) == MOTECH_OK && shows("- DONE") == 2);
-    TEST_CHECK(press(2, PLAYER_ROW_LETTER) == MOTECH_OK && is_up() && selections == 0);
-    TEST_CHECK(press(3, PLAYER_ROW_DONE) == MOTECH_OK && !is_up() && selections == 1);
+    /* Two players make new ones. Both go to the shared pak, each to a place of its own. */
+    TEST_CHECK(press(2, PLAYER_ROW_CREATE) == MOTECH_OK && shows("- DONE") == 1 && shows("PLAYER 3") == 1 && slots() == 4);
+    TEST_CHECK(back(2) == MOTECH_OK && PlayerSelect_Active() == 2 && PlayerSelect_State()->panel[2].phase == PLAYER_PICKING);
+    TEST_CHECK(press(2, PLAYER_ROW_CREATE) == MOTECH_OK && press(2, PLAYER_ROW_LETTER) == MOTECH_OK && PlayerSelect_Active() == 3);
+    TEST_CHECK(!PlayerSelect_AllReady() && press(3, PLAYER_ROW_CONTINUE) == MOTECH_ERR_NOT_FOUND && !PlayerSelect_Can(3, 2));
+    TEST_CHECK(press(3, PLAYER_ROW_CREATE) == MOTECH_OK && press(3, PLAYER_ROW_DONE) == MOTECH_OK && is_up() && PlayerSelect_AllReady());
     TEST_CHECK(g_localPlayerProfiles[2].owner == 2 && g_localPlayerProfiles[3].owner == 3 && g_localPlayerProfiles[3].player == 3);
+
+    /* Everyone is ready, so every player has the cursor, and nobody who does not play. */
+    TEST_CHECK(slots_like(&STEEL_SLOT_HUMAN) == 4 && shows("ALPHA") == 1 && shows("BETA") == 1 && shows("PLAYER 4") == 1);
+    for (int seat = 0; seat < 4; ++seat)
+        TEST_CHECK(row_of(seat) == PLAYER_ROW_CONTINUE && step(seat, MWUI_DIR_DOWN) == PLAYER_ROW_BACK && step(seat, MWUI_DIR_UP) == PLAYER_ROW_CONTINUE);
+    TEST_CHECK(PlayerSelect_Focus(4) == 0);
+    TEST_CHECK(back(1) == MOTECH_OK && PlayerSelect_Active() == 3 && !PlayerSelect_AllReady() && row_of(3) == 3 && press(3, 3) == MOTECH_OK);
+    const MwuiAction level = {.kind = MWUI_ACT_LEVEL, .seat = 7};
+    TEST_CHECK(G_MenuPakAction(PLAYER_SELECT_OWNER, &level) == MOTECH_ERR_INVALID); /* no row has a level, whoever asks */
+    TEST_CHECK(is_up() && press(1, PLAYER_ROW_CONTINUE) == MOTECH_OK && on_maps() && selections == 0);
 }
 
 /** Each of eight players saves to the own place of one shared pak, and a guest saves nothing. */
@@ -517,60 +568,67 @@ static void writes_go_to_their_own_place(void)
     TEST_CHECK(Pak_CardRead(0, after) == MOTECH_OK && !memcmp(before, after, sizeof before));
 }
 
-/** A player with no pak or a damaged one has the guest row alone, beside a player of a working pak. */
+/** A player with no pak, a damaged one or a full one with nobody on it has the guest row alone, after a player of a working pak. */
 static void guests_have_no_pak(void)
 {
     static uint8_t noise[IN_CPAK_BYTES];
     memset(noise, 0x5A, sizeof noise);
+    static uint8_t full[IN_CPAK_BYTES];
+    IN_CpakFormat(full);
+    for (unsigned page = IN_CPAK_FIRST_DATA_PAGE; page < IN_CPAK_PAGES; ++page)
+        full[0x100 + page * 2 + 1] = 1;
+    IN_CpakIndexSeal(full);
     plug(0, "one.mpk", card);
     plug(1, IN_PAK_UNPLUGGED, nullptr);
     plug(2, "noise.mpk", noise);
-    open_page(0, 3, 0);
-    TEST_CHECK(shows("UNPLUGGED") == 1 && shows("DAMAGED CONTROLLER PAK") == 1 && shows("GUEST") == 2 && shows("CREATE PLAYER") == 1);
-    TEST_CHECK(PlayerSelect_Can(0, PLAYER_ROW_GUEST) && row_of(1) == PLAYER_ROW_GUEST && PlayerSelect_Corner(3) == -1);
-    TEST_CHECK(press(0, 0) == MOTECH_OK && press(1, PLAYER_ROW_GUEST) == MOTECH_OK && press(2, PLAYER_ROW_GUEST) == MOTECH_OK);
-    TEST_CHECK(!is_up() && selections == 1 && g_localPlayerProfiles[0].player == 0);
-    TEST_CHECK(g_localPlayerProfiles[1].player == -1 && g_localPlayerProfiles[2].player == -1);
+    plug(3, "full.mpk", full);
+    static const char *const notices[] = {nullptr, "UNPLUGGED", "DAMAGED CONTROLLER PAK", "PAK FULL"};
+    open_page(0, 4, 0);
+    TEST_CHECK(shows(notices[1]) == 0 && shows("CREATE PLAYER") == 1 && shows("GUEST") == 1 && press(0, 0) == MOTECH_OK);
+    for (int player = 1; player < 4; ++player) {
+        TEST_CHECK(shows(notices[player]) == 1 && shows("CREATE PLAYER") == 0 && row_of(player) == PLAYER_ROW_GUEST);
+        TEST_CHECK(step(player, MWUI_DIR_DOWN) == PLAYER_ROW_BACK && step(player, MWUI_DIR_UP) == PLAYER_ROW_GUEST);
+        TEST_CHECK(press(player, PLAYER_ROW_GUEST) == MOTECH_OK && g_localPlayerProfiles[player].player == -1);
+    }
+    TEST_CHECK(press(3, PLAYER_ROW_CONTINUE) == MOTECH_OK && on_maps() && g_localPlayerProfiles[0].player == 0);
     size_t size = 0;
     const uint8_t *file = InTest_File("noise.mpk", &size);
     TEST_CHECK(file && size == sizeof noise && !memcmp(file, noise, sizeof noise));
 }
 
-/** Players 5 to 8 wait with dots and each takes the corner of the player four before once that one is ready. */
-static void eight_players_swap_corners(void)
+/** At every count the turns go from the first player to the last and back leads the same way to the page before. */
+static void every_count_takes_turns(void)
 {
     static uint8_t blank[IN_CPAK_BYTES];
-    PlayerSelectAnswer answer;
     IN_CpakFormat(blank);
     share("shared.mpk", blank);
-    UI_ScreenReset();
-    TEST_CHECK(PlayerSelect_Begin(8, 0) == MOTECH_OK);
-    TEST_CHECK(shows("...") == 4 && shows("PICKING") == 4 && shows("PLAYER 8") == 1 && shows("PLAYER 4") == 2 && shows("P5") == 0);
-    TEST_CHECK(PlayerSelect_Focus(4) == 0 && !PlayerSelect_Can(4, PLAYER_ROW_BACK));
-    const MwuiAction early = {.kind = MWUI_ACT_ACTIVATE, .id = PlayerSelect_Id(4, PLAYER_ROW_CREATE), .seat = 4};
-    TEST_CHECK(PlayerSelect_Act(&early, &answer) == MOTECH_ERR_NOT_FOUND);
-    const MwuiAction early_back = {.kind = MWUI_ACT_BACK, .seat = 4};
-    TEST_CHECK(PlayerSelect_Act(&early_back, &answer) == MOTECH_OK && answer.wish == PLAYER_WISH_NOTHING);
-
-    PlayerSelect_Ready(0, PLAYER_PICK_GUEST);
-    TEST_CHECK(PlayerSelect_Corner(0) == 4 && PlayerSelect_Corner(1) == 1 && PlayerSelect_Focus(0) == 0 && PlayerSelect_Focus(4) != 0);
-    TEST_CHECK(shows("...") == 3 && shows("PLAYER 5") == 2 && shows("PLAYER 1") == 1 && shows("READY") == 1);
-
-    /* Back of player 5 gives the corner to player 1 again. */
-    TEST_CHECK(PlayerSelect_Act(&early_back, &answer) == MOTECH_OK && answer.wish == PLAYER_WISH_NOTHING);
-    TEST_CHECK(PlayerSelect_Corner(0) == 0 && PlayerSelect_State()->panel[4].phase == PLAYER_WAITING && shows("...") == 4);
-
-    /* The others flip one by one, in any order. */
-    static const int order[] = {2, 0, 3, 6, 1, 5, 4, 7};
-    for (size_t i = 0; i < sizeof order / sizeof order[0]; ++i) {
-        TEST_CHECK(!PlayerSelect_AllReady() && PlayerSelect_Focus(order[i]) != 0);
-        PlayerSelect_Ready(order[i], PLAYER_PICK_GUEST);
+    for (int players = 1; players <= PLAYER_SELECT_MOST; ++players) {
+        open_page(0, players, 0);
+        for (int player = 0; player < players; ++player) {
+            char heading[16];
+            Com_Text(heading, sizeof heading, "PLAYER %d", player + 1);
+            TEST_CHECK(is_up() && PlayerSelect_Active() == player && shows(players == 1 ? "PLAYERS" : heading) == 1);
+            TEST_CHECK(slots() == (players == 1 ? 0 : players) && slots_like(&STEEL_SLOT_HUMAN) == player);
+            for (int seat = 0; seat < PLAYER_SELECT_MOST; ++seat)
+                TEST_CHECK((PlayerSelect_Focus(seat) != 0) == (players == 1 || seat == player));
+            TEST_CHECK(!PlayerSelect_Can(player, PLAYER_ROW_CONTINUE) && press(player, PLAYER_ROW_GUEST) == MOTECH_OK);
+        }
+        if (players == 1) {
+            TEST_CHECK(on_maps());
+            continue;
+        }
+        TEST_CHECK(is_up() && PlayerSelect_AllReady() && shows("GUEST") == players && slots_like(&STEEL_SLOT_HUMAN) == players);
+        for (int player = players - 1; player >= 0; --player) {
+            /* The player whose turn it is goes back, and once everyone is ready any player does. */
+            const int presses = player + 1 < players ? player + 1 : 0;
+            TEST_CHECK(back(presses) == MOTECH_OK && is_up() && PlayerSelect_Active() == player && row_of(player) == PLAYER_ROW_GUEST);
+            TEST_CHECK(slots_like(&STEEL_SLOT_HUMAN) == player);
+        }
+        TEST_CHECK(back(0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN && selections == 0);
     }
-    TEST_CHECK(PlayerSelect_AllReady() && shows("READY") == 8 && shows("...") == 0 && shows("PICKING") == 0);
-    TEST_CHECK(PlayerSelect_Corner(0) == 4 && PlayerSelect_Corner(3) == 7);
 }
 
-/** A list longer than its corner scrolls with the cursor and passes a player who is taken. */
+/** A list longer than its room scrolls with the cursor and passes a player who is taken. */
 static void long_list_scrolls(void)
 {
     static uint8_t blank[IN_CPAK_BYTES];
@@ -582,16 +640,15 @@ static void long_list_scrolls(void)
         TEST_CHECK(Pak_PlayerCreate(0, name, &place) == MOTECH_OK);
     }
     open_page(0, 2, 0);
-    TEST_CHECK(shows("A") == 2 && shows("C") == 2 && shows("D") == 0);
-    TEST_CHECK(press(1, 3) == MOTECH_OK);
-    TEST_CHECK(step(0, MWUI_DIR_DOWN) == 1 && step(0, MWUI_DIR_DOWN) == 2 && step(0, MWUI_DIR_DOWN) == 4);
-    TEST_CHECK(PlayerSelect_State()->panel[0].top == 2 && shows("E") >= 1);
-    TEST_CHECK(step(0, MWUI_DIR_DOWN) == 5 && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_CREATE && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_GUEST);
-    TEST_CHECK(step(0, MWUI_DIR_DOWN) == PLAYER_ROW_BACK && step(0, MWUI_DIR_UP) == PLAYER_ROW_GUEST);
-    TEST_CHECK(step(0, MWUI_DIR_UP) == PLAYER_ROW_CREATE);
+    TEST_CHECK(shows("A") == 1 && shows("D") == 1 && shows("E") == 0 && press(0, 3) == MOTECH_OK);
+    TEST_CHECK(step(1, MWUI_DIR_DOWN) == 1 && step(1, MWUI_DIR_DOWN) == 2 && step(1, MWUI_DIR_DOWN) == 4);
+    TEST_CHECK(PlayerSelect_State()->panel[1].top == 1 && shows("E") == 1 && shows("A") == 0);
+    TEST_CHECK(step(1, MWUI_DIR_DOWN) == 5 && step(1, MWUI_DIR_DOWN) == PLAYER_ROW_CREATE && step(1, MWUI_DIR_DOWN) == PLAYER_ROW_GUEST);
+    TEST_CHECK(step(1, MWUI_DIR_DOWN) == PLAYER_ROW_BACK && step(1, MWUI_DIR_UP) == PLAYER_ROW_GUEST);
+    TEST_CHECK(step(1, MWUI_DIR_UP) == PLAYER_ROW_CREATE);
     for (int i = 0; i < 5; ++i)
-        (void)step(0, MWUI_DIR_UP);
-    TEST_CHECK(row_of(0) == 0 && PlayerSelect_State()->panel[0].top == 0 && step(0, MWUI_DIR_UP) == 0);
+        (void)step(1, MWUI_DIR_UP);
+    TEST_CHECK(row_of(1) == 0 && PlayerSelect_State()->panel[1].top == 0 && step(1, MWUI_DIR_UP) == 0);
 }
 
 /** The order of the name entry runs through all 59 characters and back. */
@@ -632,7 +689,7 @@ static void create_types_a_name(void)
     TEST_CHECK(press(0, PLAYER_ROW_ARROW_LEFT) == MOTECH_OK && panel->cursor == 5);
     TEST_CHECK(press(0, PLAYER_ROW_ARROW_RIGHT) == MOTECH_OK && panel->cursor == 6);
     TEST_CHECK(act(MWUI_ACT_ADJUST, 0, PLAYER_ROW_LETTER, -1) == MOTECH_OK && press(0, PLAYER_ROW_ARROW_UP) == MOTECH_OK);
-    TEST_CHECK(!strcmp(panel->name, "AAAAABA") && press(0, PLAYER_ROW_LETTER) == MOTECH_OK && !is_up() && selections == 1);
+    TEST_CHECK(!strcmp(panel->name, "AAAAABA") && press(0, PLAYER_ROW_LETTER) == MOTECH_OK && on_maps());
     TEST_CHECK(Pak_PlayerRead(0, 0, record) == MOTECH_OK && !memcmp(record, "AAAAABA", 8));
     memcpy(&player, record, sizeof player);
     TEST_CHECK(player.fresh == 0 && player.levelFlags[0][0] == 0);
@@ -652,11 +709,11 @@ static void create_types_a_name(void)
     /* The pak goes away while a name is typed. */
     TEST_CHECK(press(0, PLAYER_ROW_CREATE) == MOTECH_OK);
     plug(0, IN_PAK_UNPLUGGED, nullptr);
-    TEST_CHECK(press(0, PLAYER_ROW_DONE) == MOTECH_OK && shows("COULD NOT BE SAVED") == 1 && row_of(0) == PLAYER_ROW_GUEST);
+    TEST_CHECK(press(0, PLAYER_ROW_DONE) == MOTECH_OK && shows("NOT SAVED") == 1 && row_of(0) == PLAYER_ROW_GUEST);
 }
 
-/** The keyboard types for the first player, or for the one whose name the pointer was put on. */
-static void keyboard_types_for_one(void)
+/** The keyboard types for the player whose turn it is, and the pointer acts for that one too. */
+static void keyboard_types_for_the_turn(void)
 {
     static uint8_t blank[IN_CPAK_BYTES];
     PlayerSelectAnswer answer;
@@ -664,15 +721,16 @@ static void keyboard_types_for_one(void)
     share("shared.mpk", blank);
     open_page(0, 3, 0);
     name_entry_reset();
-    TEST_CHECK(PlayerSelect_Typist() == -1 && press(2, PLAYER_ROW_CREATE) == MOTECH_OK && PlayerSelect_Typist() == -1);
-    const MwuiAction tap = {.kind = MWUI_ACT_ADJUST, .id = PlayerSelect_Id(2, PLAYER_ROW_LETTER), .delta = -1};
-    TEST_CHECK(G_MenuPakAction(PLAYER_SELECT_OWNER, &tap) == MOTECH_OK && PlayerSelect_Typist() == 2);
+    TEST_CHECK(PlayerSelect_Typist() == -1 && press(0, PLAYER_ROW_GUEST) == MOTECH_OK && PlayerSelect_Typist() == -1);
+    /* The pointer comes as the first seat, whoever's turn it is. */
+    TEST_CHECK(press(0, PLAYER_ROW_CREATE) == MOTECH_OK && PlayerSelect_Active() == 1 && PlayerSelect_Typist() == 1);
+    TEST_CHECK(act(MWUI_ACT_ADJUST, 0, PLAYER_ROW_LETTER, -1) == MOTECH_OK && PlayerSelect_Typist() == 1);
     name_entry_tick(PlayerSelect_Typist());
     TEST_CHECK(!PlayerSelect_Keys(&answer) && name_entry_offer(NAME_KEY_CHAR, 'z') && name_entry_offer(NAME_KEY_CHAR, 'o'));
-    TEST_CHECK(PlayerSelect_Keys(&answer) && answer.wish == PLAYER_WISH_NOTHING && !strcmp(PlayerSelect_State()->panel[2].name, "ZO"));
-    TEST_CHECK(name_entry_offer(NAME_KEY_CONFIRM, 0) && PlayerSelect_Keys(&answer) && answer.wish == PLAYER_WISH_PICK && answer.player == 2);
-    TEST_CHECK(G_MenuPlayerSelectAnswer(&answer) == MOTECH_OK && !memcmp(g_localPlayerProfiles[2].name, "ZO", 3));
-    TEST_CHECK(press(0, PLAYER_ROW_CREATE) == MOTECH_OK && PlayerSelect_Typist() == 0);
+    TEST_CHECK(PlayerSelect_Keys(&answer) && answer.wish == PLAYER_WISH_NOTHING && !strcmp(PlayerSelect_State()->panel[1].name, "ZO"));
+    TEST_CHECK(name_entry_offer(NAME_KEY_CONFIRM, 0) && PlayerSelect_Keys(&answer) && answer.wish == PLAYER_WISH_PICK && answer.player == 1);
+    TEST_CHECK(G_MenuPlayerSelectAnswer(&answer) == MOTECH_OK && !memcmp(g_localPlayerProfiles[1].name, "ZO", 3));
+    TEST_CHECK(PlayerSelect_Active() == 2 && PlayerSelect_Typist() == -1 && shows("ZO") == 2);
     name_entry_reset();
 }
 
@@ -681,63 +739,88 @@ static bool is_pak_art(const char *key)
 {
     static const char *const art[] = {UI_ART_PAK_FRAME_LEFT, UI_ART_PAK_FRAME_RIGHT, UI_ART_PAK_GLOW_LEFT, UI_ART_PAK_GLOW_RIGHT,
                                       UI_ART_SCANLINE,       UI_ART_PAK_LOAD,        UI_ART_PAK_CREATE,    UI_ART_ARROWS_UPRIGHT,
-                                      UI_ART_ARROW_LEFT,     UI_ART_ARROW_RIGHT};
+                                      UI_ART_ARROW_LEFT,     UI_ART_ARROW_RIGHT,     UI_ART_FIGURE};
     for (size_t i = 0; i < sizeof art / sizeof art[0]; ++i)
         if (!strcmp(key, art[i]))
             return true;
     return false;
 }
 
-/** Checks one box: words at the scale of the archive in one of its menu fonts, or a picture of the cartridge. */
+/** Checks one box: words in one of the menu fonts of the archive, the plate of a slot or a picture of the cartridge. */
 static void check_plain(const MwuiBox *box)
 {
     const MwuiNode *node = box->node;
-    TEST_CHECK(node->kind != MWUI_FILL || (node->stays && node->fade_down && !node->gold && !node->rgb));
+    TEST_CHECK(node->kind != MWUI_FILL || node->rgb || (node->stays && node->fade_down && !node->gold));
     TEST_CHECK(node->kind != MWUI_IMAGE || is_pak_art(node->text_key));
     if (node->kind == MWUI_IMAGE || !node->text_key)
         return;
-    TEST_CHECK(node->bare && node->letters == 0.0f && !node->bold && !node->plain);
+    TEST_CHECK(node->bare && node->fits && node->letters > 0.0f && !node->bold && !node->plain);
     TEST_CHECK(node->bank == (node->thin ? UI_FONT_STYLE_THIN_GOLD : UI_FONT_STYLE_NORMAL));
     TEST_CHECK(!strstr(node->text_key, "SEAT") && !strstr(node->text_key, ".PAK") && !strstr(node->text_key, ".MPK"));
 }
 
-/** The highlight bar goes around the row under the cursor of each player who has a corner, and around nothing else. */
-static void check_bars(int players, int count)
+/** Tells whether two boxes share more than their edges. */
+static bool cross(MwuiRect a, MwuiRect b)
 {
-    int bars = 0, cursors = 0;
-    for (int player = 0; player < players; ++player)
-        cursors += PlayerSelect_Focus(player) != 0;
+    return a.x0 + 1.0f < b.x1 && b.x0 + 1.0f < a.x1 && a.y0 + 1.0f < b.y1 && b.y0 + 1.0f < a.y1;
+}
+
+/** The highlight goes around the row under the one cursor, clear of the slots, and around nothing else. */
+static void check_bar(int count)
+{
+    int bars = 0;
     for (int i = 1; i < count; ++i) {
         const MwuiNode *node = boxes[i].node;
         if (node->bar == MWUI_BAR_NONE)
             continue;
-        TEST_CHECK(node->bar == MWUI_BAR_STANDS && node->id == PlayerSelect_Focus(node->seat > 0 ? node->seat - 1 : 0));
+        TEST_CHECK(node->bar == MWUI_BAR_STANDS && node->id == PlayerSelect_Focus(PlayerSelect_Active()));
+        for (int other = 1; other < count; ++other)
+            TEST_CHECK(boxes[other].node->kind != MWUI_FILL || !boxes[other].node->rgb || !cross(boxes[i].rect, boxes[other].rect));
         ++bars;
     }
-    TEST_CHECK(bars == cursors && bars > 0);
+    TEST_CHECK(bars == 1);
 }
 
-/** At every count of players the page draws with the art and the fonts of the cartridge, and no line of words leaves the window or
- * crosses into the square in the middle. */
+/** Checks the solved page: every line of words stands inside the steel, clear of every slot, and over CONTINUE and GO BACK, which stand
+ * where they do on every page. */
+static void check_places(int count)
+{
+    int actions = 0;
+    check_bar(count);
+    for (int i = 1; i < count; ++i) {
+        check_plain(&boxes[i]);
+        const MwuiNode *node = boxes[i].node;
+        const MwuiRect r = boxes[i].rect;
+        if (!node->text_key || node->kind == MWUI_IMAGE)
+            continue;
+        TEST_CHECK(r.x0 >= STEEL_MIDDLE - STEEL_WIDE_HALF - 1.0f && r.x1 <= STEEL_MIDDLE + STEEL_WIDE_HALF + 1.0f);
+        const float middle = 0.5f * (r.y0 + r.y1);
+        const bool on = !strcmp(node->text_key + 1, "CONTINUE"), off = !strcmp(node->text_key + 1, "GO BACK");
+        actions += on || off;
+        if (on || off)
+            TEST_CHECK(near_px(middle, on ? STEEL_CONTINUE : STEEL_GO_BACK));
+        else
+            TEST_CHECK(middle <= STEEL_CONTINUE - STEEL_ACTIONS_CLEAR + 1.0f && r.y0 >= 200.0f);
+        for (int other = 1; other < count; ++other)
+            TEST_CHECK(boxes[other].node->kind != MWUI_FILL || !boxes[other].node->rgb || !cross(r, boxes[other].rect));
+    }
+    TEST_CHECK(actions == 2);
+}
+
+/** At every count of players and on every turn the page draws with the art and the fonts of the cartridge, each part in its place. */
 static void every_count_is_plain_and_apart(void)
 {
     share("shared.mpk", card);
     for (int players = 1; players <= PLAYER_SELECT_MOST; ++players) {
         TEST_CHECK(PlayerSelect_Begin(players, 0) == MOTECH_OK);
-        for (int naming = 0; naming < 2; ++naming) {
-            if (naming)
-                PlayerSelect_State()->panel[0].phase = PLAYER_NAMING;
-            const int count = solve();
-            check_bars(players, count);
-            for (int i = 1; i < count; ++i) {
-                check_plain(&boxes[i]);
-                const MwuiRect r = boxes[i].rect;
-                if (!boxes[i].node->text_key || boxes[i].node->kind == MWUI_IMAGE)
-                    continue;
-                TEST_CHECK(r.x0 >= 0.0f && r.x1 <= 1920.0f && r.y0 >= 0.0f && r.y1 <= 1080.0f);
-                TEST_CHECK(players == 1 || r.x1 <= 686.0f || r.x0 >= 1234.0f || (r.x0 >= 740.0f && r.x1 <= 1180.0f));
-            }
+        for (int player = 0; player < players; ++player) {
+            check_places(solve());
+            PlayerSelect_State()->panel[player].phase = PLAYER_NAMING;
+            check_places(solve());
+            PlayerSelect_Ready(player, player < 2 ? player : PLAYER_PICK_GUEST);
         }
+        TEST_CHECK(PlayerSelect_AllReady());
+        check_places(solve());
     }
 }
 
@@ -757,11 +840,6 @@ static void every_count_fits_odd_windows(void)
         const float width = windows[w][0], height = windows[w][1];
         for (int players = 1; players <= PLAYER_SELECT_MOST; ++players) {
             TEST_CHECK(PlayerSelect_Begin(players, 0) == MOTECH_OK);
-            /* A scene set on an empty layer brings its window with it, which the corners read. */
-            static const MwuiNode blank = {.kind = MWUI_PANEL};
-            UI_SceneClearAll();
-            TEST_CHECK(UI_SceneSet(UI_LAYER_MENU, &(UI_Scene){.root = &blank, .theme = mwui_theme_shared(), .type = &UI_SCREEN_MENU, .design_w = width,
-                                                              .design_h = height, .backdrop = UI_BACKDROP_LIVE, .text = no_words}));
             const MwuiNode *root = PlayerSelect_Build(nullptr, nullptr);
             const int count = mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, width, height}, SCALE_1080 * height / 1080.0f,
                                           boxes, UI_SCENE_MAX_BOXES);
@@ -773,7 +851,6 @@ static void every_count_fits_odd_windows(void)
             }
         }
     }
-    UI_SceneClearAll();
 }
 
 /** Plays no cue. */
@@ -783,9 +860,8 @@ static int silent(uint32_t cue)
     return MOTECH_OK;
 }
 
-/** The page folds open and shut with the menus: it opens after the page before has gone, its steel stands through both, and a
- * press while it closes does nothing. */
-static void page_folds_open_and_shut(void)
+/** The steel slides in and out as two doors, and stands still from one turn to the next. */
+static void doors_open_and_shut(void)
 {
     share("shared.mpk", card);
     open_page(0, 4, 0);
@@ -794,8 +870,9 @@ static void page_folds_open_and_shut(void)
     for (; !UI_SceneSettled(UI_LAYER_MENU) && opening < 1000; ++opening)
         TEST_CHECK(UI_ScreenStep(MENU_STEP, silent) == MOTECH_OK);
     TEST_CHECK(opening > 1 && opening < 1000);
-    TEST_CHECK(press(0, 0) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU)); /* a rebuild folds nothing */
-    TEST_CHECK(back(1) == MOTECH_OK && !UI_SceneSettled(UI_LAYER_MENU));
+    TEST_CHECK(press(0, 0) == MOTECH_OK && PlayerSelect_Active() == 1 && UI_SceneSettled(UI_LAYER_MENU));
+    TEST_CHECK(back(1) == MOTECH_OK && PlayerSelect_Active() == 0 && UI_SceneSettled(UI_LAYER_MENU));
+    TEST_CHECK(back(0) == MOTECH_OK && !UI_SceneSettled(UI_LAYER_MENU));
     int closing = 0;
     for (; !UI_SceneSettled(UI_LAYER_MENU) && closing < 1000; ++closing)
         TEST_CHECK(UI_ScreenStep(MENU_STEP, silent) == MOTECH_OK);
@@ -808,7 +885,7 @@ static void broken_state_is_refused(void)
     PlayerSelectState *state = PlayerSelect_State();
     TEST_CHECK(PlayerSelect_Begin(2, 0) == MOTECH_OK);
     const PlayerSelectState good = *state;
-    for (int broken = 0; broken < 7; ++broken) {
+    for (int broken = 0; broken < 10; ++broken) {
         *state = good;
         PlayerSelectPanel *panel = &state->panel[1];
         switch (broken) {
@@ -829,6 +906,15 @@ static void broken_state_is_refused(void)
             break;
         case 5:
             memset(panel->name, 'A', sizeof panel->name);
+            break;
+        case 6:
+            state->turn = 3;
+            break;
+        case 7:
+            panel->phase = PLAYER_READY; /* before the turn has come */
+            break;
+        case 8:
+            panel->pick = PAK_PLAYERS;
             break;
         default:
             memset(panel->pak.name[PAK_PLAYERS - 1], 'A', sizeof panel->pak.name[0]);
@@ -957,28 +1043,30 @@ int main(void)
     build_card();
     build_container();
     UI_ScreensPak();
-    TEST_CHECK(UI_ScreenRegister(&(UI_ScreenDef){.owner = HEADCOUNT_SCREEN, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
-                                                 .name = "Players and bots", .type = &UI_SCREEN_MENU, .build = humans_and_bots,
-                                                 .text = no_words}) == MOTECH_OK);
+    static const int around[] = {HEADCOUNT_SCREEN, MATCH_SCREEN_SCENARIO};
+    for (size_t i = 0; i < sizeof around / sizeof around[0]; ++i)
+        TEST_CHECK(UI_ScreenRegister(&(UI_ScreenDef){.owner = around[i], .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
+                                                     .name = "A page around", .type = &UI_SCREEN_MENU, .build = empty_page,
+                                                     .text = no_words}) == MOTECH_OK);
     dexdrive_is_byte_exact();
     players_edit_through_the_checksum();
     first_note_takes_any_extension();
     pak_holds_sixteen();
-    one_player_has_the_square();
+    one_player_has_the_list();
     guest_beside_a_working_pak();
     trial_asks_for_a_new_game();
     run_goes_on_with_anyone();
-    four_players_have_corners();
+    players_take_turns();
     writes_go_to_their_own_place();
     guests_have_no_pak();
-    eight_players_swap_corners();
+    every_count_takes_turns();
     long_list_scrolls();
     name_order_has_59_letters();
     create_types_a_name();
-    keyboard_types_for_one();
+    keyboard_types_for_the_turn();
     every_count_is_plain_and_apart();
     every_count_fits_odd_windows();
-    page_folds_open_and_shut();
+    doors_open_and_shut();
     broken_state_is_refused();
     player_saves_to_its_card();
     bad_paks_are_refused_alike();

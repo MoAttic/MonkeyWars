@@ -437,17 +437,17 @@ static void cartridge_text(void) {
                "the strings are found by their id");
 }
 
-/* Player Select at every count of players, picking and naming, with each player on the own cursor. */
+/* Player Select at every count of players, picking and naming, with inputs of the player whose turn it is and of everyone who waits. */
 static void pak(void) {
     PlayerSelectState *state = PlayerSelect_State();
     static const MwuiInput inputs[] = {MWUI_IN_DOWN, MWUI_IN_RIGHT, MWUI_IN_UP, MWUI_IN_LEFT, MWUI_IN_DOWN};
     for (int players = 1; players <= PLAYER_SELECT_MOST; ++players)
         for (int naming = 0; naming < 2; ++naming) {
             Test_Check(PlayerSelect_Begin(players, 0) == MOTECH_OK, "the players start");
-            for (int player = 0; naming && player < players && player < PLAYER_SELECT_CORNERS; ++player) {
-                state->panel[player].phase = PLAYER_NAMING;
-                memset(state->panel[player].name, 'W', PAK_NAME_CHARS);
-                state->panel[player].cursor = PAK_NAME_CHARS - 1;
+            if (naming) {
+                state->panel[0].phase = PLAYER_NAMING;
+                memset(state->panel[0].name, 'W', PAK_NAME_CHARS);
+                state->panel[0].cursor = PAK_NAME_CHARS - 1;
             }
             const int layer = open_alone(PLAYER_SELECT_OWNER);
             Test_Check(on_a_row(layer), "the page starts on a row");
@@ -455,7 +455,7 @@ static void pak(void) {
                 for (int player = 0; player < players; ++player)
                     Test_Check(UI_ScreenInput(inputs[i], player, 0.5f, 0.5f) == MOTECH_OK &&
                                    UI_ScreenRefresh(PLAYER_SELECT_OWNER) == MOTECH_OK && on_a_row(layer),
-                               "every player moves the own cursor");
+                               "the cursor stays on a row whoever moves");
         }
     Test_Check(PlayerSelect_Begin(1, 0) == MOTECH_OK, "one player starts");
     const PlayerSelectState good = *state;

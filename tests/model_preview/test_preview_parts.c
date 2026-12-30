@@ -195,14 +195,24 @@ static void check_drawn(ModelPreview *fighter) {
     }
 }
 
-/** The frame of a bay comes from the parts it shows: a flag high over the head moves nothing. */
-static void check_measured(ModelPreview *fighter) {
-    static constexpr float TOP = 0.3f;
+/** Measures the fighter with a head and a flag of some heights, and gives the top of the shape its bay frames. */
+static float top_with(ModelPreview *fighter, float head, float flag) {
     const PreviewBay bay = {.panel = {0.5f * PREVIEW_PICTURE - 0.1f, 0.2f, 0.5f * PREVIEW_PICTURE + 0.1f, 0.8f}};
-    ((ActorDefinitionHeader *)fighter->sub190.definition)->character = 0;
+    for (uint32_t i = 0; i < PARTS; i++) {
+        place(i, 0.0f, k_modes[i] == FLAG || k_modes[i] == SHIELD ? flag : head, 0.1f);
+    }
     fighter->measured = false;
     Test_Check(Preview_Measure(fighter, &bay), "the fighter is measured");
-    Test_Check(fabsf(fighter->shape.top - (0.5f - 0.5f * TOP)) < 1e-4f, "its top is the top of the head and not of the flag");
+    return fighter->shape.top;
+}
+
+/** The frame of a bay comes from the parts it shows: a taller head moves it, and a flag or a shield over the head moves nothing. */
+static void check_measured(ModelPreview *fighter) {
+    static constexpr float LOW = 0.3f, TALLER = 0.5f, FLAG_HIGH = 0.9f;
+    ((ActorDefinitionHeader *)fighter->sub190.definition)->character = 0;
+    const float plain = top_with(fighter, LOW, LOW);
+    Test_Check(top_with(fighter, TALLER, LOW) < plain - 0.01f, "a taller head has its top higher in the picture");
+    Test_Check(fabsf(top_with(fighter, LOW, FLAG_HIGH) - plain) < 1e-6f, "a flag and a shield over the head move nothing");
 }
 
 int main(void) {
@@ -211,7 +221,6 @@ int main(void) {
     for (uint32_t i = 0; i < PARTS; i++) {
         place(i, 0.0f, 0.3f, 0.1f);
     }
-    place(5, 0.0f, 0.9f, 0.1f); /* the flag stands three times as high */
     GameplayCamera *view = &g_gameSession.players->rendering;
     for (int i = 0; i < 16; i++) {
         view->viewProjection[i] = i % 5 == 0 ? 1.0f : 0.0f;

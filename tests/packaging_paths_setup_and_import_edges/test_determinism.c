@@ -122,7 +122,7 @@ static void run(Transcript *t) {
     spill(path_of("%s/roms/plain.z64", user), plain, sizeof plain);
     static InstInboxResult result;
     memset(&result, t->poison, sizeof result);
-    const MoTechPackImporter importer = inst_ragewars_importer(&game);
+    const InstPackImporter importer = inst_ragewars_importer(&game);
     poison_stack(t->poison);
     note(t, "inbox", inst_inbox_process(user, NULL, &importer, 1, NULL, NULL, &result), "");
     note(t, "found", (long long)result.candidates_found, "");

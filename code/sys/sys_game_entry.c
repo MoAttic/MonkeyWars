@@ -468,8 +468,8 @@ static int extract_rom(const void *media, const char *user, InstImportProgressFn
 }
 
 /* The importer of a start: the game's, with the screen in front of each extraction. */
-static MoTechPackImporter startup_importer(void) {
-    MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+static InstPackImporter startup_importer(void) {
+    InstPackImporter importer = inst_ragewars_importer(&inst_game);
     rom_extract = importer.extract_pk3;
     importer.extract_pk3 = extract_rom;
     return importer;
@@ -544,7 +544,7 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
     inst_rom_free(&rom);
     if (inst_inbox_stage_rom(user_dir, rom_path, nullptr, 0, err, err_cap) != 0)
         return false;
-    const MoTechPackImporter importer = startup_importer();
+    const InstPackImporter importer = startup_importer();
     InstInboxResult res = {0};
     StartupBarProgress bar = {.plan = sys_boot_plan()};
     extract_open(inst_inbox_pending_roms(user_dir, nullptr, &importer, 1));
@@ -589,7 +589,7 @@ static void startup_unpack_failed(StartupInboxCtx *s, const char *error) {
  * @return False when the start ends here.
  */
 static bool startup_unpack(StartupInboxCtx *s, StartupBarProgress *bar, InstInboxResult *res, bool playable) {
-    const MoTechPackImporter importer = startup_importer();
+    const InstPackImporter importer = startup_importer();
     extract_open(inst_inbox_pending_roms(user_dir, extra_rom_dir(), &importer, 1));
     const bool failed =
         inst_inbox_process(user_dir, extra_rom_dir(), &importer, 1, startup_bar_progress, bar, res) != 0;
@@ -671,7 +671,7 @@ static Sys_StartupResult startup_first_run(StartupInboxCtx *s, InstAssetsStatus 
 /* Runs inside Sys_VideoInit right after GPU opens and right before Sys_PrewarmPipelines(). */
 static Sys_StartupResult startup_inbox_task(void *ctx) {
     StartupInboxCtx *s = (StartupInboxCtx *)ctx;
-    const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    const InstPackImporter importer = inst_ragewars_importer(&inst_game);
     InstInboxResult res = {0};
     const bool pending = inst_inbox_has_pending(user_dir, extra_rom_dir(), &importer, 1);
     StartupBarProgress bar = {.plan = sys_boot_plan()};
@@ -876,7 +876,7 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
     if (status == INST_ASSETS_IO)
         refuse_broken_data(status, &assets);
     /* An archive install has no setup to run: a ROM in the program folder is staged on first launch. */
-    const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    const InstPackImporter importer = inst_ragewars_importer(&inst_game);
     const char *extra = extra_rom_dir();
     const bool wanted = !options->rom && (status == INST_ASSETS_MISSING || status == INST_ASSETS_OLDER);
     const bool idle = wanted && !inst_inbox_has_pending(user, extra, &importer, 1);
@@ -1630,7 +1630,7 @@ static int pak_settings_save(void) {
 
 /** Builds the packs of the ROMs put into the roms folder since the launch, as the launch does, behind the loading bar. */
 static void import_pending_roms(void) {
-    const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    const InstPackImporter importer = inst_ragewars_importer(&inst_game);
     const char *extra = extra_rom_dir();
     if (!inst_inbox_has_pending(user_dir, extra, &importer, 1))
         return;

@@ -169,7 +169,7 @@ static void tell(float fraction, const char *stage, void *ctx)
 static void run_inbox(const char *user, size_t installed, size_t current, Told *told)
 {
     static InstInboxResult result;
-    const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    const InstPackImporter importer = inst_ragewars_importer(&inst_game);
     *told = (Told){0};
     Test_Check(inst_inbox_process(user, nullptr, &importer, 1, tell, told, &result) == 0, result.error);
     printf("inbox: %zu installed, %zu current, %zu light bakes, %zu checksum passes\n", result.installed_count,

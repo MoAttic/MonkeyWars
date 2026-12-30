@@ -440,11 +440,11 @@ static bool seen_parse(char *line, char **game, char **edition, char **path)
 }
 
 /** The importer that identified a file as it is now, by the game and the key of its record line. */
-static const MoTechPackImporter *seen_importer(const char *path, const char *game, const char *recorded,
-                                               const MoTechPackImporter *importers, size_t count)
+static const InstPackImporter *seen_importer(const char *path, const char *game, const char *recorded,
+                                               const InstPackImporter *importers, size_t count)
 {
     char key[128];
-    const MoTechPackImporter *matched = nullptr;
+    const InstPackImporter *matched = nullptr;
     for (size_t k = 0; k < count; ++k) {
         if (strcmp(importers[k].game_id, game) != 0) continue;
         if (seen_key(key, sizeof key, path, importers[k].version) && strcmp(key, recorded) == 0) matched = &importers[k];
@@ -452,8 +452,8 @@ static const MoTechPackImporter *seen_importer(const char *path, const char *gam
     return matched;
 }
 
-static SeenKind seen_find(const char *user_dir, const char *path, const MoTechPackImporter *importers, size_t count,
-                          const MoTechPackImporter **matched, char *edition_id, size_t edition_cap)
+static SeenKind seen_find(const char *user_dir, const char *path, const InstPackImporter *importers, size_t count,
+                          const InstPackImporter **matched, char *edition_id, size_t edition_cap)
 {
     char record[INST_PATH], line[SEEN_LINE];
     if (snprintf(record, sizeof record, "%s/" SEEN_FILE, user_dir) >= (int)sizeof record) return SEEN_NONE;
@@ -463,7 +463,7 @@ static SeenKind seen_find(const char *user_dir, const char *path, const MoTechPa
     while (found == SEEN_NONE && fgets(line, sizeof line, f)) {
         char *game, *edition, *seen_path;
         if (!seen_parse(line, &game, &edition, &seen_path) || strcmp(seen_path, path) != 0) continue;
-        const MoTechPackImporter *importer = seen_importer(path, game, line, importers, count);
+        const InstPackImporter *importer = seen_importer(path, game, line, importers, count);
         if (!importer) continue;
         *matched = importer;
         snprintf(edition_id, edition_cap, "%s", edition);
@@ -488,7 +488,7 @@ static void seen_copy(const char *record, const char *path, FILE *out)
 
 /* Rewrites the record with this file's line in place of any earlier one. A record that cannot be written costs only a
  * second identification. */
-static void seen_put(const char *user_dir, const char *path, const MoTechPackImporter *importer, const char *edition_id)
+static void seen_put(const char *user_dir, const char *path, const InstPackImporter *importer, const char *edition_id)
 {
     char record[INST_PATH], tmp[INST_PATH], key[128];
     if (!seen_key(key, sizeof key, path, importer->version)) return;
@@ -551,10 +551,10 @@ typedef enum { WORK_NONE, WORK_CPAK, WORK_ROM } PendingWork;
 /* A Controller Pak of the inbox asks to be imported, a file not seen before and a ROM whose pack is not kept to be
  * extracted. */
 static PendingWork pending_work(const char *user_dir, const char *filename, const char *path, bool own,
-                                const MoTechPackImporter *importers, size_t count)
+                                const InstPackImporter *importers, size_t count)
 {
     if (is_cpak_drop(filename, path)) return own ? WORK_CPAK : WORK_NONE;
-    const MoTechPackImporter *matched = nullptr;
+    const InstPackImporter *matched = nullptr;
     char edition[64] = "";
     const SeenKind seen = seen_find(user_dir, path, importers, count, &matched, edition, sizeof edition);
     if (seen == SEEN_NONE) return WORK_ROM;
@@ -563,7 +563,7 @@ static PendingWork pending_work(const char *user_dir, const char *filename, cons
 }
 
 /* Counts the files that ask for at least `least`, up to `most` of them. */
-static size_t count_pending(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
+static size_t count_pending(const char *user_dir, const char *extra_dir, const InstPackImporter *importers,
                             size_t importer_count, PendingWork least, size_t most)
 {
     if (!given(user_dir)) return 0;
@@ -584,13 +584,13 @@ static size_t count_pending(const char *user_dir, const char *extra_dir, const M
     return pending;
 }
 
-bool inst_inbox_has_pending(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
+bool inst_inbox_has_pending(const char *user_dir, const char *extra_dir, const InstPackImporter *importers,
                             size_t importer_count)
 {
     return count_pending(user_dir, extra_dir, importers, importer_count, WORK_CPAK, 1u) > 0;
 }
 
-size_t inst_inbox_pending_roms(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
+size_t inst_inbox_pending_roms(const char *user_dir, const char *extra_dir, const InstPackImporter *importers,
                                size_t importer_count)
 {
     return count_pending(user_dir, extra_dir, importers, importer_count, WORK_ROM, (size_t)-1);
@@ -618,7 +618,7 @@ typedef struct {
     char path[INST_PATH];
     size_t index;
     bool own; /* of the inbox, not of the read-only folder */
-    const MoTechPackImporter *importer;
+    const InstPackImporter *importer;
     void *media; /* what identify loaded, nullptr when it is freed */
     char edition[64], label[128];
 } Candidate;
@@ -626,7 +626,7 @@ typedef struct {
 /** One run over the inbox and the read-only folder. */
 typedef struct {
     const char *user_dir, *roms_dir, *extra_dir;
-    const MoTechPackImporter *importers;
+    const InstPackImporter *importers;
     size_t importer_count;
     InstImportProgressFn progress;
     void *progress_ctx;
@@ -693,7 +693,7 @@ static void take_cpak(const Inbox *in, const Candidate *file)
 static bool identify(const Inbox *in, Candidate *file, char *reason, size_t reason_cap)
 {
     for (size_t k = 0; k < in->importer_count; ++k) {
-        const MoTechPackImporter *importer = &in->importers[k];
+        const InstPackImporter *importer = &in->importers[k];
         char why[512] = "";
         if (importer->identify && importer->identify(file->path, &file->media, file->edition, sizeof file->edition,
                                                      file->label, sizeof file->label, why, sizeof why, importer->ctx)) {
@@ -738,7 +738,7 @@ static InboxProgressBridge bridge_here(const Inbox *in, size_t span)
 /** Extracts the pack of an identified ROM. */
 static int install(Inbox *in, const Candidate *file)
 {
-    const MoTechPackImporter *importer = file->importer;
+    const InstPackImporter *importer = file->importer;
     InstInboxResult *result = in->result;
     if (inst_user_prepare_game(in->user_dir, importer->game_id) != 0)
         return fail_run(result, "cannot prepare games/%s: %s", importer->game_id, strerror(errno));
@@ -870,7 +870,7 @@ static int install_ready(Inbox *in)
 }
 
 /** Whether the run installed a pack of an importer. */
-static bool has_installed(const InstInboxResult *result, const MoTechPackImporter *importer)
+static bool has_installed(const InstInboxResult *result, const InstPackImporter *importer)
 {
     for (size_t i = 0; i < result->installed_count; ++i)
         if (strcmp(result->installed[i].game_id, importer->game_id) == 0) return true;
@@ -884,7 +884,7 @@ static void finish_run(const Inbox *in)
     if (result->installed_count > 0)
         snprintf(result->working, sizeof result->working, "%s", result->installed[0].edition_id);
     for (size_t k = 0; k < in->importer_count; ++k) {
-        const MoTechPackImporter *importer = &in->importers[k];
+        const InstPackImporter *importer = &in->importers[k];
         if (!importer->finish || !has_installed(result, importer)) continue;
         InboxProgressBridge bridge = bridge_here(in, in->total - in->done);
         char err[512] = "";
@@ -895,14 +895,14 @@ static void finish_run(const Inbox *in)
 }
 
 /** Whether an importer ends its run with a step of its own. */
-static bool any_finish(const MoTechPackImporter *importers, size_t count)
+static bool any_finish(const InstPackImporter *importers, size_t count)
 {
     for (size_t k = 0; k < count; ++k)
         if (importers[k].finish) return true;
     return false;
 }
 
-int inst_inbox_process(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
+int inst_inbox_process(const char *user_dir, const char *extra_dir, const InstPackImporter *importers,
                        size_t importer_count, InstImportProgressFn progress, void *progress_ctx,
                        InstInboxResult *result)
 {
@@ -942,7 +942,7 @@ int inst_inbox_process(const char *user_dir, const char *extra_dir, const MoTech
     return status;
 }
 
-/* ---- Rage Wars MoTechPackImporter implementation ---- */
+/* ---- Rage Wars InstPackImporter implementation ---- */
 
 static void ragewars_release(void *media, void *ctx)
 {
@@ -998,12 +998,12 @@ static bool ragewars_keeps_pack(const char *user_dir, const char *edition_id, vo
     return inst_assets_pack_kept((const InstGame *)ctx, user_dir, edition_id);
 }
 
-MoTechPackImporter inst_ragewars_importer(const InstGame *game)
+InstPackImporter inst_ragewars_importer(const InstGame *game)
 {
     const char *id = game && game->game_id && game->game_id[0] ? game->game_id : "ragewars";
     const char *title = game && game->title ? game->title : "Turok: Rage Wars";
     const bool lights = inst_light_file_count > 0; /* a program without light files has nothing to end a run with */
-    MoTechPackImporter importer = {
+    InstPackImporter importer = {
         .game_id = id,
         .display_name = title,
         .identify = ragewars_identify,

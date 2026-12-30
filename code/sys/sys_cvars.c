@@ -57,12 +57,11 @@ static const char *const aa_method_choices[] = {"0", "fxaa", "msaa", "ssaa", nul
 /* The samples of each pixel under the last two methods, 0 for none. */
 static const char *const aa_level_choices[] = {"0", "2", "4", "8", nullptr};
 
-#define ARCHIVE MOTECH_CVAR_ARCHIVE
-#define TOGGLE(name, def) {name, def, ARCHIVE, SYS_KIND_TOGGLE, 0, 1, nullptr}
-#define RANGE(name, def, lo, hi) {name, def, ARCHIVE, SYS_KIND_RANGE, lo, hi, nullptr}
+#define TOGGLE(name, def) {name, def, MOTECH_CVAR_ARCHIVE, SYS_KIND_TOGGLE, 0, 1, nullptr}
+#define RANGE(name, def, lo, hi) {name, def, MOTECH_CVAR_ARCHIVE, SYS_KIND_RANGE, lo, hi, nullptr}
 /* A setting of one run, never saved: off again at the next start. */
 #define SESSION_RANGE(name, hi) {name, "0", 0, SYS_KIND_RANGE, 0, hi, nullptr}
-#define CHOICE(name, def, list) {name, def, ARCHIVE, SYS_KIND_CHOICE, 0, 0, list}
+#define CHOICE(name, def, list) {name, def, MOTECH_CVAR_ARCHIVE, SYS_KIND_CHOICE, 0, 0, list}
 
 /* The picture that a new player starts with. VideoCore IV draws no dynamic lights, and the three point filter costs it eight
  * times the shader cycles of the bilinear one for each pixel, so the Tiny target starts without either. */
@@ -84,23 +83,23 @@ static const SysCvarRow table[] = {
     RANGE(SYS_CVAR_ASPECT_RATIO, "0", 0, 4),
     RANGE(SYS_CVAR_SIM_HZ, "60", SYS_SIM_HZ_MIN, SYS_SIM_HZ_MAX),
     TOGGLE(SYS_CVAR_FPS_UNLOCK, "1"),
-    {SYS_CVAR_FPS_CAP, "max", ARCHIVE, SYS_KIND_FPS_CAP, 0, 0, nullptr},
+    {SYS_CVAR_FPS_CAP, "max", MOTECH_CVAR_ARCHIVE, SYS_KIND_FPS_CAP, 0, 0, nullptr},
     TOGGLE(SYS_CVAR_VSYNC, "1"),
     TOGGLE(SYS_CVAR_VRR, "0"),
     CHOICE(SYS_CVAR_RENDERER, "auto", renderer_choices),
-    {SYS_CVAR_ADAPTER, "auto", ARCHIVE, SYS_KIND_HARDWARE, 0, 0, nullptr},
+    {SYS_CVAR_ADAPTER, "auto", MOTECH_CVAR_ARCHIVE, SYS_KIND_HARDWARE, 0, 0, nullptr},
     RANGE(SYS_CVAR_DISPLAY, "0", 0, SYS_DISPLAY_MAX),
     /* The audio settings of MoTech's options table, which adopts them once the audio plugin is open. They are registered
      * here so config.cfg finds them, also in a run that never opens audio. */
-    {MOTECH_CVAR_S_DEVICE, "auto", ARCHIVE, SYS_KIND_HARDWARE, 0, 0, nullptr},
+    {MOTECH_CVAR_S_DEVICE, "auto", MOTECH_CVAR_ARCHIVE, SYS_KIND_HARDWARE, 0, 0, nullptr},
     CHOICE(MOTECH_CVAR_S_SPEAKERS, "auto", speaker_choices),
     TOGGLE(MOTECH_CVAR_S_SPATIAL, "1"),
     TOGGLE(MOTECH_CVAR_S_MUTEUNFOCUSED, "1"),
     CHOICE(MOTECH_CVAR_S_LATENCY, "balanced", latency_choices),
-    {MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {MOTECH_CVAR_S_SFXVOLUME, S_MIXER_DEFAULT_SFX_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {MOTECH_CVAR_S_VOICEVOLUME, S_MIXER_DEFAULT_VOICE_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME, MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {MOTECH_CVAR_S_SFXVOLUME, S_MIXER_DEFAULT_SFX_VOLUME, MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {MOTECH_CVAR_S_VOICEVOLUME, S_MIXER_DEFAULT_VOICE_VOLUME, MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     RANGE("r_brightness", "50", 0, 100),
     RANGE("r_textureFilter", START_TEXTURE_FILTER, 0, 2),
     CHOICE("r_msaa", "0", aa_level_choices),
@@ -171,9 +170,9 @@ static const SysCvarRow table[] = {
     SESSION_RANGE("g_demoSeconds", 3600),
     SESSION_RANGE("g_deathStage", 10),
     TOGGLE("g_skipIntro", "0"),
-    {"g_language", "en", ARCHIVE, SYS_KIND_LANGUAGE, 0, 0, nullptr},
+    {"g_language", "en", MOTECH_CVAR_ARCHIVE, SYS_KIND_LANGUAGE, 0, 0, nullptr},
     TOGGLE("g_censoredModels", "0"),
-    {"g_baseVersion", "", ARCHIVE, SYS_KIND_BASE_VERSION, 0, 0, nullptr},
+    {"g_baseVersion", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_BASE_VERSION, 0, 0, nullptr},
     TOGGLE("g_enableAllCheats", "0"),
     /* Unlock All of the cartridge. Each additive pack has switches of its own (assets/pack_cheats.h). */
     TOGGLE("g_unlockAllCharacters", "0"),
@@ -189,8 +188,8 @@ static const SysCvarRow table[] = {
     RANGE("g_maxWarriors", "4", 2, COM_SEAT_MAX),
     /* The bot chosen for Player 2 of a Trial is shown in a split screen beside the human. */
     TOGGLE("g_trialBotSplit", "1"),
-    {SYS_CVAR_CONTROLLER_PAK, "default", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {SYS_CVAR_FS_GAME, "", ARCHIVE, SYS_KIND_MOD_NAME, 0, 0, nullptr},
+    {SYS_CVAR_CONTROLLER_PAK, "default", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {SYS_CVAR_FS_GAME, "", MOTECH_CVAR_ARCHIVE, SYS_KIND_MOD_NAME, 0, 0, nullptr},
     RANGE(SYS_CVAR_WORKER_THREADS, "-1", -1, 16),
     TOGGLE(SYS_CVAR_SMP, "0"),
     {SYS_CVAR_HANG_SECONDS, "30", 0, SYS_KIND_RANGE, 0, 3600, nullptr},
@@ -203,17 +202,17 @@ static const SysCvarRow table[] = {
     {SYS_CVAR_SHOT_DIR, "", 0, SYS_KIND_ANY, 0, 0, nullptr},
     {SYS_CVAR_BADGE_SEED, "0", 0, SYS_KIND_RANGE, 0, 2147483647, nullptr},
     /* The Controller Pak card of each player. The Input plugin binds them later, but a +set line runs first. */
-    {"in_pak1", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak2", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak3", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak4", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak5", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak6", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak7", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak8", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak1", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak2", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak3", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak4", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak5", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak6", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak7", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak8", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     RANGE(SYS_CVAR_NET_PORT, "27960", 1, 65535),
     CHOICE(SYS_CVAR_NET_SCOPE, "lan", scope_choices),
-    {SYS_CVAR_NET_NAME, "Player", ARCHIVE, SYS_KIND_PLAYER_NAME, 0, 0, nullptr},
+    {SYS_CVAR_NET_NAME, "Player", MOTECH_CVAR_ARCHIVE, SYS_KIND_PLAYER_NAME, 0, 0, nullptr},
     RANGE(SYS_CVAR_NET_MAX_PEERS, "7", 1, SYS_NET_PEERS_MAX),
     RANGE(SYS_CVAR_NET_MAX_PLAYERS, "8", 2, SYS_NET_PLAYERS_MAX),
     RANGE(SYS_CVAR_NET_RATE, "30", 1, SYS_NET_RATE_MAX),

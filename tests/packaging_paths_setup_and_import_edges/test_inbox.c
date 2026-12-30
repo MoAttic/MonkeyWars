@@ -15,12 +15,12 @@ static const InstGame game = {.game = "monkeywars",
                               .dump_count = 2};
 static InstInboxResult result;
 
-static int scan(const char *user, const MoTechPackImporter *importer) {
+static int scan(const char *user, const InstPackImporter *importer) {
     memset(&result, 0xA5, sizeof result);
     return inst_inbox_process(user, NULL, importer, 1, NULL, NULL, &result);
 }
 
-static void refused_arguments(const MoTechPackImporter *importer) {
+static void refused_arguments(const InstPackImporter *importer) {
     char err[512] = "", staged[INST_PATH] = "";
     CHECK(scan(NULL, importer) == -1 && result.io_error);
     CHECK(inst_inbox_process(work, NULL, NULL, 1, NULL, NULL, NULL) == -1);
@@ -103,7 +103,7 @@ static void controller_paks(void) {
     CHECK(!inst_inbox_cpak_clashes(user, good) && entries(path_of("%s/saves", user)) == 2 && holds(good, other, sizeof other));
 }
 
-static void rejected_and_consumed(const MoTechPackImporter *importer) {
+static void rejected_and_consumed(const InstPackImporter *importer) {
     const char *user = path_of("%s/inbox", work);
     const char *roms = path_of("%s/roms", user);
     CHECK(inst_user_prepare(user) == 0);
@@ -145,7 +145,7 @@ int main(int argc, char **argv) {
     rom_fill(recipe, sizeof recipe, "NRWE", 2);
     dumps[0] = rom_dump("plain", plain, sizeof plain, true, &hashes[0]);
     dumps[1] = rom_dump("us-rev1", recipe, sizeof recipe, true, &hashes[1]);
-    const MoTechPackImporter importer = inst_ragewars_importer(&game);
+    const InstPackImporter importer = inst_ragewars_importer(&game);
     refused_arguments(&importer);
     controller_paks();
     rejected_and_consumed(&importer);

@@ -22,7 +22,7 @@ static bool refused(const char *name, void *user)
 {
     char path[INST_PATH], edition[64] = "", label[128] = "", err[512] = "";
     Test_Text(path, sizeof path, "%s/%s", (const char *)user, name);
-    const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
+    const InstPackImporter importer = inst_ragewars_importer(&inst_game);
     void *media = nullptr;
     const bool accepted = importer.identify(path, &media, edition, sizeof edition, label, sizeof label, err, sizeof err,
                                             importer.ctx);

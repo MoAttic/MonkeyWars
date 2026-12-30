@@ -373,7 +373,7 @@ static void stage_tests(void) {
 
 /* The real Rage Wars importer refuses junk, which is set aside and never deleted. */
 static void refusal_tests(void) {
-    const MoTechPackImporter real = inst_ragewars_importer(&inst_game);
+    const InstPackImporter real = inst_ragewars_importer(&inst_game);
     CHECK(!strcmp(real.game_id, inst_game.game_id) && real.identify && real.extract_pk3);
     InstInboxResult *result = malloc(sizeof *result);
     CHECK(result);
@@ -403,7 +403,7 @@ static void refusal_tests(void) {
 
 static void install_tests(void) {
     Outcome outcome = {0};
-    const MoTechPackImporter fake = {.game_id = "synthetic",
+    const InstPackImporter fake = {.game_id = "synthetic",
                                      .display_name = "Synthetic Game",
                                      .identify = fake_identify,
                                      .extract_pk3 = fake_extract,
@@ -444,7 +444,7 @@ static void inbox_tests(void) {
           (int)sizeof root);
     CHECK(mkdtemp(root));
     CHECK(snprintf(user, sizeof user, "%s/user", root) < (int)sizeof user);
-    const MoTechPackImporter real = inst_ragewars_importer(&inst_game);
+    const InstPackImporter real = inst_ragewars_importer(&inst_game);
     CHECK(!inst_inbox_has_pending(user, nullptr, &real, 1) &&
           !inst_inbox_has_pending(nullptr, nullptr, &real, 1));
     cpak_tests();

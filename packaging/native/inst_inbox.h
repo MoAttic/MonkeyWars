@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module MoTech generic pack importer plugin interface and launch-time ROM inbox scanner over <USER_DIR>/roms/ and an
+ * @module Generic pack importer interface and launch-time ROM inbox scanner over <USER_DIR>/roms/ and an
  * optional read-only extra folder. A player's ROM is never deleted: it stays, and a later build extracts from it again.
  *
- * Rage Wars registers itself as a MoTechPackImporter ("ragewars") so future game importers
+ * Rage Wars registers itself as an InstPackImporter ("ragewars") so future game importers
  * plug into the exact same inbox -> .pk3 extraction -> VFS pipeline.
  */
 #ifndef INST_INBOX_H
@@ -22,8 +22,8 @@ extern "C" {
 /** Maximum files reported in one inbox scan result. */
 #define INST_INBOX_MAX_ITEMS 32
 
-/** Generic MoTech game pack importer contract. */
-typedef struct MoTechPackImporter {
+/** Contract of the importer that packs one game. */
+typedef struct InstPackImporter {
     const char *game_id;      /**< Target folder under <USER_DIR>/games/<game_id>/ (e.g. "ragewars"). */
     const char *display_name; /**< Human-readable game title. */
 
@@ -66,7 +66,7 @@ typedef struct MoTechPackImporter {
     const char *version; /**< Build version; a ROM remembered by another version is identified again. */
 
     void *ctx;
-} MoTechPackImporter;
+} InstPackImporter;
 
 typedef struct {
     char game_id[64];
@@ -97,11 +97,11 @@ typedef struct {
 } InstInboxResult;
 
 /**
- * Builds the Rage Wars MoTechPackImporter backed by the given InstGame manifest (usually &inst_game).
+ * Builds the Rage Wars InstPackImporter backed by the given InstGame manifest (usually &inst_game).
  * @param game Manifest descriptor (must outlive returned importer).
- * @return Initialized MoTechPackImporter.
+ * @return Initialized InstPackImporter.
  */
-MoTechPackImporter inst_ragewars_importer(const InstGame *game);
+InstPackImporter inst_ragewars_importer(const InstGame *game);
 
 /**
  * Returns true when inst_inbox_process has work: a Controller Pak in <user_dir>/roms/, a ROM file not seen before, or a
@@ -112,7 +112,7 @@ MoTechPackImporter inst_ragewars_importer(const InstGame *game);
  * @param importer_count Number of importers.
  * @return true when work is pending.
  */
-bool inst_inbox_has_pending(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
+bool inst_inbox_has_pending(const char *user_dir, const char *extra_dir, const InstPackImporter *importers,
                             size_t importer_count);
 
 /**
@@ -124,7 +124,7 @@ bool inst_inbox_has_pending(const char *user_dir, const char *extra_dir, const M
  * @param importer_count Number of importers.
  * @return The number of files, 0 for a folder that cannot be read.
  */
-size_t inst_inbox_pending_roms(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
+size_t inst_inbox_pending_roms(const char *user_dir, const char *extra_dir, const InstPackImporter *importers,
                                size_t importer_count);
 
 /**
@@ -192,7 +192,7 @@ int inst_inbox_replace_cpak(const char *user_dir, const char *src_path, char *ou
 
 /**
  * Processes every candidate ROM in <user_dir>/roms/ and then in extra_dir using the registered importers. Each file is
- * loaded once. All are identified first, and then extracted in the order of their editions (MoTechPackImporter.rank):
+ * loaded once. All are identified first, and then extracted in the order of their editions (InstPackImporter.rank):
  *   - A recognized ROM whose pack is not kept is extracted atomically into <user_dir>/games/<game_id>/<edition>.pk3 and
  *     verified. The ROM is never deleted. A second copy of an edition is not extracted.
  *   - An unrecognized or corrupt file in <user_dir>/roms/ is NEVER deleted: it is moved to <user_dir>/roms/rejected/
@@ -209,7 +209,7 @@ int inst_inbox_replace_cpak(const char *user_dir, const char *src_path, char *ou
  * @param result Receives summary of installed, kept and rejected items.
  * @return 0 on completion (even if some files were rejected), -1 on fatal I/O error.
  */
-int inst_inbox_process(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
+int inst_inbox_process(const char *user_dir, const char *extra_dir, const InstPackImporter *importers,
                        size_t importer_count, InstImportProgressFn progress, void *progress_ctx,
                        InstInboxResult *result);
 

@@ -46,7 +46,7 @@ static void rom_bytes(uint8_t rom[TINY_ROM], const char *cart) {
     memcpy(rom + 0x3b, cart, 4);
 }
 
-static void scanning(const MoTechPackImporter *importer) {
+static void scanning(const InstPackImporter *importer) {
     char user[FIXTURE_PATH], path[FIXTURE_PATH];
     join_path(user, g_work, "absent");
     CHECK(!inst_inbox_has_pending(user, nullptr, importer, 1));
@@ -125,7 +125,7 @@ static void staging(void) {
     CHECK(inst_inbox_stage_rom(source, source, nullptr, 0, why, sizeof why) == -1);
 }
 
-static void arguments(const MoTechPackImporter *importer) {
+static void arguments(const InstPackImporter *importer) {
     static InstInboxResult r;
     CHECK(inst_inbox_process(nullptr, nullptr, importer, 1, nullptr, nullptr, &r) == -1 && r.io_error);
     CHECK(inst_inbox_process("", nullptr, importer, 1, nullptr, nullptr, &r) == -1);
@@ -158,7 +158,7 @@ static void progress(float fraction, const char *stage, void *ctx) {
     ++g_calls;
 }
 
-static void controller_paks(const MoTechPackImporter *importer) {
+static void controller_paks(const InstPackImporter *importer) {
     char user[FIXTURE_PATH];
     static InstInboxResult r;
     static uint8_t dex[DEX];
@@ -189,7 +189,7 @@ static void controller_paks(const MoTechPackImporter *importer) {
     CHECK(has(user, "roms/rejected/delta.mpk") && has(user, "roms/rejected/delta.mpk.1"));
 }
 
-static void rejected_roms(const MoTechPackImporter *importer) {
+static void rejected_roms(const InstPackImporter *importer) {
     char user[FIXTURE_PATH], name[64];
     static InstInboxResult r;
     static uint8_t rom[TINY_ROM];
@@ -235,7 +235,7 @@ static void rejected_roms(const MoTechPackImporter *importer) {
     CHECK(!has(user, "climbed.z64") && !has(g_work, "climbed.z64"));
 }
 
-static void more_than_reported(const MoTechPackImporter *importer) {
+static void more_than_reported(const InstPackImporter *importer) {
     char user[FIXTURE_PATH], name[64];
     static InstInboxResult r;
     user_folder(user, "many");
@@ -249,7 +249,7 @@ static void more_than_reported(const MoTechPackImporter *importer) {
     CHECK(!inst_inbox_has_pending(user, nullptr, importer, 1) && has(user, "roms/rejected/junk34.z64"));
 }
 
-static void install(const MoTechPackImporter *importer, const uint8_t rom[TINY_ROM]) {
+static void install(const InstPackImporter *importer, const uint8_t rom[TINY_ROM]) {
     char user[FIXTURE_PATH];
     static InstInboxResult r;
     user_folder(user, "install");
@@ -322,7 +322,7 @@ static void failing_importer(void) {
     static InstInboxResult r;
     user_folder(user, "failing");
     drop(user, "roms/keep.z64", "keep", 4);
-    const MoTechPackImporter fake = {.game_id = "fake",
+    const InstPackImporter fake = {.game_id = "fake",
                                      .display_name = "Fake",
                                      .identify = yes,
                                      .extract_pk3 = extract,
@@ -354,7 +354,7 @@ int main(int argc, char **argv) {
                                   .version = "edges 1.0.0 g0",
                                   .dumps = &dump,
                                   .dump_count = 1};
-    const MoTechPackImporter importer = inst_ragewars_importer(&game);
+    const InstPackImporter importer = inst_ragewars_importer(&game);
     CHECK(!strcmp(importer.game_id, "edges") && !strcmp(importer.display_name, "Edges"));
     CHECK(!strcmp(inst_ragewars_importer(nullptr).game_id, "ragewars"));
 

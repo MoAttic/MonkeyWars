@@ -328,7 +328,7 @@ static void put_name(char *out, size_t cap, const char *text) {
         memcpy(out, text, size);
 }
 
-/* 3. Launch-time roms/ inbox scanner with a mocked MoTechPackImporter:
+/* 3. Launch-time roms/ inbox scanner with a mocked InstPackImporter:
  *    - Recognized ROM -> builds atomic .pk3 -> the ROM stays in roms/ and is not extracted again while its pack is kept.
  *    - Rejects unrecognized/corrupt file -> NEVER deletes -> moves safely to roms/rejected/.
  *    - Auto-imports valid 32 KiB and DexDrive Controller Paks into saves/ and deletes consumed inbox file,
@@ -448,8 +448,8 @@ static bool fake_keeps(const char *user_dir, const char *edition_id, void *ctx) 
     return fake_installed(user_dir, edition_id) || (!strcmp(edition_id, "us") && fake_installed(user_dir, "us-rev1"));
 }
 
-static MoTechPackImporter fake_importer(FakePluginCtx *ctx) {
-    return (MoTechPackImporter){
+static InstPackImporter fake_importer(FakePluginCtx *ctx) {
+    return (InstPackImporter){
         .game_id = "ragewars",
         .display_name = "Turok: Rage Wars",
         .identify = fake_identify,
@@ -482,7 +482,7 @@ static void test_retained_rom(const char *root) {
     expect(write_text(rom, "RWUSREV1_PAYLOAD_DATA") == 0, "seed the retained ROM");
 
     FakePluginCtx ctx = {0};
-    const MoTechPackImporter plugin = fake_importer(&ctx);
+    const InstPackImporter plugin = fake_importer(&ctx);
     InstInboxResult res = {0};
     expect(inst_inbox_has_pending(user, NULL, &plugin, 1), "a new ROM is pending");
     expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "first extraction");
@@ -537,7 +537,7 @@ static void test_many_editions(const char *root) {
     expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare the user root of many editions");
     seed_editions(user);
     FakePluginCtx ctx = {0};
-    const MoTechPackImporter plugin = fake_importer(&ctx);
+    const InstPackImporter plugin = fake_importer(&ctx);
     InstInboxResult res = {0};
     FakeBar bar = {0};
     expect(inst_inbox_process(user, NULL, &plugin, 1, fake_bar, &bar, &res) == 0, "a run over many editions");
@@ -569,7 +569,7 @@ static void test_finish(const char *root) {
     join_path(user, sizeof user, root, "finish_user");
     expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare the user root of the end step");
     FakePluginCtx ctx = {.finish_code = -1};
-    const MoTechPackImporter plugin = fake_importer(&ctx);
+    const InstPackImporter plugin = fake_importer(&ctx);
     InstInboxResult res = {0};
     expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0 && ctx.finished == 0, "an empty run ends at once");
     join_path(rom, sizeof rom, user, "roms/rage.z64");
@@ -597,7 +597,7 @@ static void test_extra_rom_dir(const char *root) {
     expect(chmod(extra, 0555) == 0, "make the extra folder read only");
 
     FakePluginCtx ctx = {0};
-    const MoTechPackImporter plugin = fake_importer(&ctx);
+    const InstPackImporter plugin = fake_importer(&ctx);
     InstInboxResult res = {0};
     expect(inst_inbox_has_pending(user, extra, &plugin, 1), "a ROM of the extra folder is pending");
     expect(inst_inbox_process(user, extra, &plugin, 1, NULL, NULL, &res) == 0, "scan with an extra folder");
@@ -611,7 +611,7 @@ static void test_extra_rom_dir(const char *root) {
     expect(inst_inbox_process(user, extra, &plugin, 1, NULL, NULL, &res) == 0 && ctx.identified == identified &&
                ctx.calls == 1,
            "the seen library is not read again");
-    MoTechPackImporter next = plugin;
+    InstPackImporter next = plugin;
     next.version = "2.0.0";
     expect(inst_inbox_has_pending(user, extra, &next, 1), "another build identifies the files again");
     expect(!inst_inbox_has_pending(user, NULL, &plugin, 1), "without the setting the folder is not scanned");
@@ -656,7 +656,7 @@ static void test_roms_inbox_scanner(const char *root) {
     expect(write_text(ignored_txt, "keep me") == 0, "seed non-ROM text file");
 
     FakePluginCtx ctx = {0};
-    const MoTechPackImporter plugin = fake_importer(&ctx);
+    const InstPackImporter plugin = fake_importer(&ctx);
     expect(inst_inbox_has_pending(user, NULL, &plugin, 1), "inbox detects candidate ROMs");
 
     InstInboxResult res = {0};

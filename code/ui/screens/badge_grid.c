@@ -377,7 +377,8 @@ MwuiNode BadgeGrid_Build(const BadgeGrid *grid, const BadgeGridLook *look, const
                          BadgeGridDraw draw, void *user) {
     static GridNodes nodes;
     const bool scrolls = BadgeGrid_Scrolls(grid);
-    const int shown = scrolls ? grid->shown : grid->columns, past = scrolls ? 1 : 0;
+    const int past = scrolls ? 1 : 0; /* the columns that run on behind the steel of each side */
+    const int shown = scrolls ? grid->shown : grid->columns;
     const float from = scrolls ? GridSlide_At(&grid->slide) : 0.0f;
     const float whole = look->pitch_x * (float)shown - (look->pitch_x - look->side);
     const float x = left + 0.5f * (width - whole);

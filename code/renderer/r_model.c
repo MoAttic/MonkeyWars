@@ -3360,6 +3360,29 @@ static uint64_t placed_hash(size_t model, uint32_t part, const float m[16]) {
 }
 
 /**
+ * Tells whether two lights are the same bit for bit: a changed bit is a changed light.
+ *
+ * @param a One light, which is on.
+ * @param b The other light, which is on.
+ * @return True when no term of them differs.
+ */
+static bool lights_same(const R_LightState *a, const R_LightState *b) {
+    const struct {
+        const float *a, *b;
+        size_t bytes;
+    } terms[] = {{a->ambient, b->ambient, sizeof a->ambient},
+                 {a->diffuse_color, b->diffuse_color, sizeof a->diffuse_color},
+                 {a->diffuse_direction, b->diffuse_direction, sizeof a->diffuse_direction},
+                 {&a->rim, &b->rim, sizeof a->rim},
+                 {a->rim_direction, b->rim_direction, sizeof a->rim_direction}};
+    for (size_t i = 0; i < sizeof terms / sizeof terms[0]; ++i) {
+        if (memcmp((const unsigned char *)terms[i].a, (const unsigned char *)terms[i].b, terms[i].bytes) != 0)
+            return false;
+    }
+    return true;
+}
+
+/**
  * Tells whether a placed piece was shaded with the light of a draw.
  *
  * @param at Placed piece.
@@ -3381,22 +3404,7 @@ static bool placed_shade_same(const Placed *at, const R_ModelState *state, bool 
                    (size_t)at->vertex_light_count * sizeof *at->vertex_light) != 0)
             return false;
     }
-    if (!at->lights.enabled)
-        return true;
-    /* Bit for bit: a changed bit is a changed light. */
-    const bool ambient = memcmp((const unsigned char *)at->lights.ambient,
-                                (const unsigned char *)state->lights.ambient, sizeof at->lights.ambient) == 0;
-    const bool colour = memcmp((const unsigned char *)at->lights.diffuse_color,
-                               (const unsigned char *)state->lights.diffuse_color,
-                               sizeof at->lights.diffuse_color) == 0;
-    const bool direction = memcmp((const unsigned char *)at->lights.diffuse_direction,
-                                  (const unsigned char *)state->lights.diffuse_direction,
-                                  sizeof at->lights.diffuse_direction) == 0;
-    const bool rim = memcmp((const unsigned char *)&at->lights.rim, (const unsigned char *)&state->lights.rim,
-                            sizeof at->lights.rim) == 0 &&
-                     memcmp((const unsigned char *)at->lights.rim_direction, (const unsigned char *)state->lights.rim_direction,
-                            sizeof at->lights.rim_direction) == 0;
-    return ambient && colour && direction && rim;
+    return !at->lights.enabled || lights_same(&at->lights, &state->lights);
 }
 
 /**

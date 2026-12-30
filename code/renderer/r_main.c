@@ -357,6 +357,14 @@ bool R_ValidateFog(const R_FogState *fog) {
            fog->far_plane > fog->near_plane;
 }
 
+/* Tells whether the light behind a surface is one the shaders take: a grey of 0 to 1 and a direction in the unit box. */
+static bool rim_valid(const R_LightState *light) {
+    if (!(light->rim >= 0.0f) || light->rim > 1.0f || !finite_array(light->rim_direction, 3))
+        return false;
+    return fabsf(light->rim_direction[0]) <= 1.0f && fabsf(light->rim_direction[1]) <= 1.0f &&
+           fabsf(light->rim_direction[2]) <= 1.0f;
+}
+
 bool R_ValidateLight(const R_LightState *light) {
     if (!light)
         return false;
@@ -371,10 +379,7 @@ bool R_ValidateLight(const R_LightState *light) {
             light->diffuse_direction[i] < -1.0f || light->diffuse_direction[i] > 1.0f)
             return false;
     }
-    if (!(light->rim >= 0.0f) || light->rim > 1.0f || !finite_array(light->rim_direction, 3))
-        return false;
-    return fabsf(light->rim_direction[0]) <= 1.0f && fabsf(light->rim_direction[1]) <= 1.0f &&
-           fabsf(light->rim_direction[2]) <= 1.0f;
+    return rim_valid(light);
 }
 
 /* How much a surface with a normal of some length faces a light, 0 for one that faces away. */

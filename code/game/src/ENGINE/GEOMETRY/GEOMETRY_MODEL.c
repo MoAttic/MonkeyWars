@@ -417,13 +417,16 @@ void *Geometry_ModelAttachments(uint32_t key) {
 
 /**
  * Fills the light state of one part of a draw (RENDER/GEOMETRY_PART_LIGHT.H). A G_LIGHTING part of a draw with no light
- * record is lit by the level's own light, the ambient and directional colours the level loaded and the direction it set.
+ * record is lit by the level's own light, the ambient and directional colours the level loaded and the direction it set. A
+ * preview takes the light behind it from its record too.
  * @param flags Material flag word of the part.
  * @param lights Light record or null for the level's light.
+ * @param preview True for a draw of a preview.
  * @param out Light state to fill.
  */
-static void part_light_state(uint32_t flags, const uint8_t *lights, R_LightState *out) {
+static void part_light_state(uint32_t flags, const uint8_t *lights, bool preview, R_LightState *out) {
     uint8_t scene[24] = {0};
+    const bool rim = preview && lights != NULL;
     if (lights == NULL) {
         memcpy(scene, g_playerModelLighting[0].ambient, 3);
         memcpy(scene + 8, g_playerModelLighting[0].diffuse, 3);
@@ -431,6 +434,8 @@ static void part_light_state(uint32_t flags, const uint8_t *lights, R_LightState
         lights = scene;
     }
     Geometry_PartLightState(flags, lights, out);
+    if (rim)
+        Geometry_PartRim(lights, out);
 }
 
 /**
@@ -593,9 +598,7 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     state.play = s_play;
     state.clock = g_gameLoopFrameCount;
     state.blend = draw->blend_forced ? draw->blend : (R_BlendMode)pack->materials[material].blend_mode;
-    part_light_state(pack->parts[part].flags, draw->lights, &state.lights);
-    if (s_owner_preview && draw->lights != NULL)
-        Geometry_PartRim(draw->lights, &state.lights);
+    part_light_state(pack->parts[part].flags, draw->lights, s_owner_preview, &state.lights);
     if (draw->lit != NULL) {
         if (draw->lit->model != key)
             G_Fatal("Geometry: the light of model key %u was given to model key %u", draw->lit->model, key);

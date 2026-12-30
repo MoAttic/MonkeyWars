@@ -24,10 +24,12 @@ int ScrollArrows_Build(const ScrollArrows *arrows, MwuiNode nodes[SCROLL_ARROWS_
     for (int i = 0; i < SCROLL_ARROW_COUNT; i++) {
         const bool right = i == SCROLL_ARROW_RIGHT;
         const float steel = arrows->steel[i];
+        const float picture = right ? steel + TUCKED - WIDE : steel - TUCKED;
+        const float button = right ? steel - SEEN : steel;
         /* The picture has the shadow of the tab around it. */
         MwuiNode tab = {.kind = MWUI_IMAGE, .text_key = tabs[i], .fit = MWUI_FIT_STRETCH, .grow = arrows->grow[i],
                         .hold = right ? MWUI_HOLD_RIGHT : MWUI_HOLD_LEFT,
-                        .cells = {right ? steel + TUCKED - WIDE : steel - TUCKED, MIDDLE - 0.5f * TALL, WIDE, TALL}};
+                        .cells = {picture, MIDDLE - 0.5f * TALL, WIDE, TALL}};
         MwuiNode light = tab;
         light.text_key = lights[i];
         light.id = arrows->id[i];
@@ -36,7 +38,7 @@ int ScrollArrows_Build(const ScrollArrows *arrows, MwuiNode nodes[SCROLL_ARROWS_
         nodes[count++] = light;
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = arrows->id[i], .bare = 1, .wheels = 1, .press = MWUI_PRESS_KEEPS,
                                     .say = arrows->say, .hold = tab.hold, .grow = tab.grow,
-                                    .cells = {right ? steel - SEEN : steel, MIDDLE - 0.5f * HIGH, SEEN, HIGH}};
+                                    .cells = {button, MIDDLE - 0.5f * HIGH, SEEN, HIGH}};
     }
     return count;
 }

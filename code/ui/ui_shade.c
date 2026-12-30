@@ -181,7 +181,8 @@ int UI_ShadeCompose(const char *key, uint8_t **rgba, uint32_t *width, uint32_t *
     }
     /* The keys come in pairs, the left one first: the veils, the tabs and the lights. */
     const bool veil = at < 2, right = at % 2 != 0;
-    const int columns = veil ? VEIL_TEXELS : TAB_COLUMNS, rows = veil ? 1 : TAB_ROWS;
+    const int columns = veil ? VEIL_TEXELS : TAB_COLUMNS;
+    const int rows = veil ? 1 : TAB_ROWS;
     uint8_t *pixels = calloc((size_t)columns * (size_t)rows, 4);
     if (!pixels) {
         return MOTECH_ERR_NOMEM;

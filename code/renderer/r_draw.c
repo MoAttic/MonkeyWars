@@ -1141,8 +1141,10 @@ static void pass_light(R_Pass *pass, R_Build *build, const R_Draw *draw) {
     }
     if (!lit)
         return;
-    /* The lights are in the space the model matrix writes, so the pass keeps it beside the folded one. */
+    /* The lights are in the space the model matrix writes, so the pass keeps it beside the folded one. A draw the lights of
+     * the frame reach stands in the world, and a pass of the menus takes none of them (Sys_GpuLightsUsed). */
     pass->lit = true;
+    pass->ui = false;
     pass->weapon_pass = draw->lit && draw->weapon_pass;
     pass->body = draw->lit && draw->body;
     memcpy(pass->model, draw->model, sizeof(pass->model));

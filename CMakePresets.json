@@ -67,6 +67,19 @@
       }
     },
     {
+      "name": "linux-x86_64-fuzz",
+      "inherits": [
+        "clang-lld",
+        "base"
+      ],
+      "cacheVariables": {
+        "BUILD_TESTING": "OFF",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "MOTECH_FUZZ": "ON",
+        "RAGE_REQUIRE_LLD": "ON"
+      }
+    },
+    {
       "name": "linux-arm64-tiny-release",
       "inherits": "base",
       "toolchainFile": "${sourceDir}/cmake/toolchains/linux-arm64.cmake",
@@ -190,6 +203,13 @@
     {
       "name": "linux-x86_64-release",
       "configurePreset": "linux-x86_64-release"
+    },
+    {
+      "name": "linux-x86_64-fuzz",
+      "configurePreset": "linux-x86_64-fuzz",
+      "targets": [
+        "motech_fuzz_cold"
+      ]
     },
     {
       "name": "linux-arm64-tiny-release",

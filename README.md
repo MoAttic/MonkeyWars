@@ -54,7 +54,7 @@ Get the file for your platform from the [releases page](https://github.com/MoAtt
 
 See [the ROM folder](docs/Launchers.md#the-rom-folder) for where your copy is kept.
 
-For project milestones, see [ROADMAP.md](ROADMAP.md). For building from source, see [docs/Building.md](docs/Building.md).
+For project milestones, see [ROADMAP.md](ROADMAP.md). For building from source, see [docs/Building.md](docs/Building.md). For the fuzz programs, see [docs/Fuzzing.md](docs/Fuzzing.md).
 
 ## License
 

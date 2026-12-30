@@ -69,6 +69,47 @@ jobs:
           fi
           JOBS="$(nproc)" sh tools/ci/ci.sh
 
+  fuzz:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
+    timeout-minutes: 60
+    steps:
+      - name: Install base tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          set -eu
+          packages=$(sh tools/ci/requirements.sh apt build shaders linux linux-x86_64)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
+      - name: Install Clang and lld
+        run: sh tools/ci/install-llvm.sh
+      - name: Install the sanitizer runtimes
+        run: |
+          set -eu
+          packages=$(sh tools/ci/requirements.sh llvm ci)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
+      - name: Run the fuzz gate
+        run: sh tools/ci/fuzz-gate.sh build/ci-x86_64-fuzz "$(nproc)"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: monkeywars-fuzz
+          path: |
+            build/ci-x86_64-fuzz/fuzz/cold.txt
+            build/ci-x86_64-fuzz/fuzz/files.txt
+            build/ci-x86_64-fuzz/fuzz/work/*/findings
+            build/ci-x86_64-fuzz/fuzz/work/*/corpus
+          retention-days: 7
+
   build-linux-arm64:
     if: github.server_url == 'https://github.com'
     runs-on: ubuntu-24.04

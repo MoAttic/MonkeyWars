@@ -1,0 +1,1 @@
+r_fov 90; toggle r_vsync; set r_fpsCap 120; cvarlist r_; cmdlist; dynamic_light 0; g_boss mantid

@@ -1,0 +1,1 @@
+net_host; net_connect 127.0.0.1:1; net_status; net_players; net_kick 1; say "hello there"

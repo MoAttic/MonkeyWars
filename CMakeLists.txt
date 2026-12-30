@@ -181,6 +181,12 @@ if(RAGE_ANDROID)
     return()
 endif()
 
+# A fuzz tree (MOTECH_FUZZ) builds the fuzz programs and no test.
+if(MOTECH_FUZZ)
+    add_subdirectory(tests/fuzz)
+    return()
+endif()
+
 if(BUILD_TESTING)
     include(cmake/test_source_tree.cmake)
     include(cmake/test_discovery.cmake)

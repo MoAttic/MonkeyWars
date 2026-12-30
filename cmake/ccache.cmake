@@ -84,6 +84,13 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT MSVC)
             ${RAGE_SOURCE_VIEW_MAPS})
         add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:${map}>")
     endforeach()
+    # llvm-cov reads only sources that exist, so the counters of a fuzz tree keep the real names. The last map wins.
+    if(MOTECH_FUZZ)
+        foreach(map "${CMAKE_BINARY_DIR}=${CMAKE_BINARY_DIR}" "${CMAKE_BINARY_DIR}/.src=${CMAKE_SOURCE_DIR}"
+                ".src=${CMAKE_SOURCE_DIR}")
+            add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:-fcoverage-prefix-map=${map}>")
+        endforeach()
+    endif()
 endif()
 
 # ccache excludes prefix-map values from its key. Isolate release objects

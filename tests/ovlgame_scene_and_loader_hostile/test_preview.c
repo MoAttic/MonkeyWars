@@ -17,6 +17,20 @@ enum { NOTE_BYTES = 22528, COLLISION_BYTES = 0x5000 };
 
 Shared_Game g_gameSettings;
 
+/* The crowd units name this world, the floor and its height. No match here is crowded. */
+Shared_World g_world;
+void *Scene_FindFloorPolygon(Shared_World *scene, CVector3 *position) {
+    (void)scene;
+    (void)position;
+    return NULL;
+}
+f32 Region_GetPolygonHeight(void *polygon, f32 x, f32 z) {
+    (void)polygon;
+    (void)x;
+    (void)z;
+    return 0.0f;
+}
+
 static Shared_World world;
 static unsigned char note[NOTE_BYTES], collision[COLLISION_BYTES];
 static void *held;

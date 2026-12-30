@@ -25,6 +25,17 @@ struct Shared_Game g_gameSettings;
 GameSession g_gameSession;
 float g_frameElapsedTime = 1000.0f;
 
+/* The crowd units name this world, the floor and its height. No match here is crowded. */
+Shared_World g_world;
+void *Scene_FindFloorPolygon(Shared_World *scene, CVector3 *position) {
+    (void)scene, (void)position;
+    return nullptr;
+}
+f32 Region_GetPolygonHeight(void *polygon, f32 x, f32 z) {
+    (void)polygon, (void)x, (void)z;
+    return 0.0f;
+}
+
 static Shared_World world;
 static int loads, notices, in_match;
 static s32 unlock_on_load;

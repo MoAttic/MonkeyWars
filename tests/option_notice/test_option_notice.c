@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "TYPES.H"
+#include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
@@ -31,10 +32,8 @@ void *Scene_FindFloorPolygon(Shared_World *scene, CVector3 *position) {
     (void)scene, (void)position;
     return nullptr;
 }
-f32 Region_GetPolygonHeight(void *polygon, f32 x, f32 z) {
-    (void)polygon, (void)x, (void)z;
-    return 0.0f;
-}
+/* A level without a navigation graph. */
+struct CNavData_t g_navigationGraph;
 
 static Shared_World world;
 static int loads, notices, in_match;

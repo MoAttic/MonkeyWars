@@ -47,7 +47,7 @@
 #include "COMMON/OBJRECV5.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
-#include "PORT/SPAWN_SPACING.H"
+#include "PORT/SPAWN_CROWD.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "renderer/r_interp.h"
 #include "renderer/r_lights.h"
@@ -1155,23 +1155,13 @@ void Player_PlacePlayerAt(SharedPlayer *player, CVector3 *place, f32 yaw) {
     placed_player(player);
 }
 
-/** Stands a player of a crowded match on a free place. False when the arena has no start place of the model. */
-static bool place_in_crowd(SharedPlayer *player, s32 model) {
-    Shared_Placed points[SPAWN_PADS_MAX];
-    CVector3 starts[SPAWN_PADS_MAX];
-    const s32 count = Scene_FindPlacedObjectsByKey(&g_world, -1, model, points, SPAWN_PADS_MAX);
-    if (count <= 0) {
-        return false;
-    }
-    for (s32 i = 0; i < count; i++) {
-        starts[i] = points[i].pos;
-    }
-    SpawnSpot spot = G_SpawnRespawnSpot(player, starts, count);
-    stand_player(player, &spot.position, points[spot.pad].heading, Scene_FindFloorPolygon(&g_world, &spot.position));
-    return true;
+/** Stands a player of a crowded match on a free place. */
+static void return_to_crowd(SharedPlayer *player, const Shared_Placed *points, s32 count) {
+    SpawnPlace place = G_SpawnReturn(player, points, count);
+    stand_player(player, &place.at, points[place.start].heading, Scene_FindFloorPolygon(&g_world, &place.at));
 }
 
-/* Places the player at the matching level spawn. A crowded match takes a free place (PORT/SPAWN_SPACING.H). A smaller
+/* Places the player at the matching level spawn. A crowded match takes a free place (PORT/SPAWN_CROWD.H). Any other
  * multiplayer match chooses the last point tied for the greatest distance to its nearest player. Fall back when no
  * point is available, then update the controller's current cell. The single-player arm opens with a dead
  * conditional store: its join label ends cse's path, so the mismatch call keeps passing world (s1) instead
@@ -1179,7 +1169,7 @@ static bool place_in_crowd(SharedPlayer *player, s32 model) {
 void Player_PlacePlayerAtSpawnPoint(SharedPlayer *player, s32 model, s32 scale, s32 reset) {
     Shared_World *world;
     Shared_Placed single;
-    Shared_Placed points[32];
+    Shared_Placed points[SPAWN_STARTS_MOST];
     s32 count;
     s32 best;
     s32 i;
@@ -1192,13 +1182,17 @@ void Player_PlacePlayerAtSpawnPoint(SharedPlayer *player, s32 model, s32 scale, 
     world = &g_world;
     if (reset) {
     }
-    if (G_SpawnCrowded()) {
-        if (!place_in_crowd(player, model)) goto fallback;
-    } else if (g_gameSettings.local) {
-        count = Scene_FindPlacedObjectsByKey(world, -1, model, points, 32);
+    if (g_gameSettings.local) {
+        count = Scene_FindPlacedObjectsByKey(world, -1, model, points, SPAWN_STARTS_MOST);
+        if (count <= 0) goto fallback;
+        if (G_SpawnCrowded(count)) {
+            return_to_crowd(player, points, count);
+            goto done;
+        }
         best = -1;
         bestDistance = 0.0f;
-        for (i = 0; i < count; i++) {
+        /* The cartridge looks at the first 32 points. */
+        for (i = 0; i < count && i < 32; i++) {
             distance = k_spawnNearestPlayerInitialDistance;
             for (other = ((SharedPlayer *)(g_transientPlayerList)); other; other = ((SharedPlayer *)(other->next))) {
 #line 1096

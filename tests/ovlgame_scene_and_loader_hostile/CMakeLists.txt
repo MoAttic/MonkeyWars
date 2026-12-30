@@ -11,7 +11,8 @@ set(visibility_units "${scene}/SCENE_UNPACKVISIBILITYGEOMETRY.c" "${scene}/SCENE
     "${pack_reader}" "${lists}")
 set(collision_units "${scene}/SCENE_BUILDCOLLISIONGEOMETRY.c" "${pack_reader}")
 set(relocation_units "${scene}/SCENE_RELOCATEPARTICLEEFFECTDATA.c" "${pack_reader}" "${lists}")
-set(crowd_units "${game}/FIGHTER/SPAWN_CROWD.c" "${game}/FIGHTER/SPAWN_SPACING.c")
+set(crowd_units "${game}/FIGHTER/SPAWN_CHOICE.c" "${game}/FIGHTER/SPAWN_CROWD.c"
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c")
 set(placed_actors_units "${scene}/SCENE_BUILDPLACEDACTORS.c" "${scene}/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c"
     "${game}/ENGINE/DEFS/DEFS.c" "${pack_reader}" "${lists}"
     ${crowd_units})

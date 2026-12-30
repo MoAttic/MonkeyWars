@@ -54,6 +54,7 @@ void World_SetPlayers(int count) {
     }
     g_gameSession.menu[0].count = count;
     g_gameSession.menu[0].m_ActiveList.head = count > 0 ? &g_players[0] : NULL;
+    g_gameSession.menu[0].m_ActiveList.count = count;
 }
 
 void World_SetPlaced(const s32 *keys, const Shared_Placed *objects, int count) {

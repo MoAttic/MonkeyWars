@@ -14,7 +14,7 @@
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
 #include "COMMON/LEVEL_SPAWN.H"
-#include "PORT/SPAWN_SPACING.H"
+#include "PORT/SPAWN_CROWD.H"
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
 #include "COMMON/LEVEL_TRACK.H"
 #include "COMMON/WORLD.H"
@@ -103,42 +103,38 @@ static s16 Scene_SpawnHeading(f32 *heading) {
 
 /* Writes the place of a fighter of a crowded match into the record it is built from. Round robin would stand two fighters
    in one start place once they outnumber the places. */
-static void place_in_crowd(LevelPlacedActorRecord *rec, SharedPlayer *const *seated, CVector3 *places, s32 index,
+static void start_in_crowd(LevelPlacedActorRecord *rec, const SharedPlayer *player, SpawnSeated *seated,
                            Shared_Placed *spawns, s32 nspawns) {
-    CVector3 starts[COM_SEAT_MAX];
-    for (s32 i = 0; i < nspawns; i++) {
-        starts[i] = spawns[i].pos;
-    }
-    const SpawnSpot spot =
-        G_SpawnStartSpot(seated[index], starts, nspawns, (const SharedPlayer *const *)seated, places, index);
-    places[index] = spot.position;
+    const SpawnPlace place = G_SpawnStart(player, spawns, nspawns, seated);
     /* Beside a start place its floor polygon does not hold, so the movement code finds the floor. */
-    rec->resource20 = spot.beside ? 0xFFFF : (u16)spawns[spot.pad].pad12;
-    rec->amount24 = Scene_SpawnHeading(&spawns[spot.pad].heading);
-    memcpy(rec->vec4, &spot.position, sizeof(CVector3));
+    rec->resource20 = place.beside ? 0xFFFF : (u16)spawns[place.start].pad12;
+    rec->amount24 = Scene_SpawnHeading(&spawns[place.start].heading);
+    memcpy(rec->vec4, &place.at, sizeof(CVector3));
 }
 
-/* Writes the start place of a fighter into the record it is built from. A crowded match takes a free one, a smaller match
-   the next one in turn. */
+/* Writes the start place of a fighter into the record it is built from. A fighter of a crowded match
+   takes a free one. Any other match, and a seat that nobody plays, takes the next one in turn. */
 static void seat_fighter(Shared_World *world, LevelPlacedActorRecord *rec, const Shared_PlayerSettingsRecord *slot,
-                         SharedPlayer *const *seated, CVector3 *places, s32 index, Shared_Placed *spawns, s32 nspawns,
-                         s32 *spawnIndex) {
+                         SharedPlayer *player, SpawnSeated *seated, Shared_Placed *spawns, s32 nspawns, s32 *spawnIndex) {
     Shared_Placed extra;
     Shared_Placed *spawn = &spawns[*spawnIndex];
     s32 count = nspawns;
+    /* The places all fighters share decide, not the one of a single fighter. */
+    const bool crowded = slot->enabled != 0 && G_SpawnCrowded(nspawns);
     /* One computer fighter of level nine has a start place of its own. */
-    if (slot->character == 12 && !Player_IsHumanSeat(seated[index]) && world->level == 9 &&
+    if (slot->character == 12 && !Player_IsHumanSeat(player) && world->level == 9 &&
         Scene_FindPlacedObjectsByKey(world, 9, 3101, &extra, 1) != 0) {
         spawns = spawn = &extra;
         count = 1;
     }
-    if (G_SpawnCrowded()) {
-        place_in_crowd(rec, seated, places, index, spawns, count);
+    if (crowded) {
+        start_in_crowd(rec, player, seated, spawns, count);
     } else {
         rec->resource20 = (u16)spawn->pad12;
         rec->amount24 = Scene_SpawnHeading(&spawn->heading);
         memcpy(rec->vec4, &spawn->pos, sizeof(CVector3));
-        if (++*spawnIndex >= nspawns) {
+        /* The turn goes over the first places alone, one for each seat. */
+        if (++*spawnIndex >= nspawns || *spawnIndex >= COM_SEAT_MAX) {
             *spawnIndex = 0;
         }
     }
@@ -150,9 +146,8 @@ static void seat_fighter(Shared_World *world, LevelPlacedActorRecord *rec, const
 void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
     Shared_World *world = (Shared_World *)argument;
     struct CacheResourceBlockView **handle = (struct CacheResourceBlockView **)loadRequest;
-    Shared_Placed spawns[COM_SEAT_MAX];
-    SharedPlayer *seated[COM_SEAT_MAX];
-    CVector3 places[COM_SEAT_MAX];
+    Shared_Placed spawns[SPAWN_STARTS_MOST];
+    SpawnSeated seated;
     s32 n;
     LevelActor *objects;
     void *mode;
@@ -207,7 +202,8 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
             }
             nspawns = 0;
             if (world->selectionFlags != 0) {
-                nspawns = Scene_FindPlacedObjectsByKey(world, world->level, world->selectionValues[0], spawns, COM_SEAT_MAX);
+                nspawns = Scene_FindPlacedObjectsByKey(world, world->level, world->selectionValues[0], spawns,
+                                                       SPAWN_STARTS_MOST);
             }
             ((world->actors) = (objects));
 #line 127
@@ -236,13 +232,13 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
                 g_spawnReferencePosition.y += 204.79998779296875f;
                 g_spawnReferenceFloorPolygon = Scene_FindFloorPolygon(world, rec->vec4);
                 playerIndex = 0;
+                seated.count = 0;
                 if (playerIndex < g_gameSession.menu->count) {
                     slot = g_gameSettings.playerSettings;
                     do {
                         player = (SharedPlayer *)&((SharedPlayer *)g_gameSession.menu->m_Players)[playerIndex];
-                        seated[playerIndex] = player;
                         if (nspawns != 0) {
-                            seat_fighter(world, rec, slot, seated, places, playerIndex, spawns, nspawns, &spawnIndex);
+                            seat_fighter(world, rec, slot, player, &seated, spawns, nspawns, &spawnIndex);
                         }
                         Player_InitActorParts(player, rec, mode, i);
                         slot++;

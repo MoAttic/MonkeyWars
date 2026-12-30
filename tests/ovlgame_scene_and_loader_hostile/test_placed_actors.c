@@ -2,6 +2,7 @@
 /* Hostile level data against the placed actor build and the placed object searches: no records,
  * more records than the pin table holds, spawn headings that are not numbers, distances that are
  * not numbers and negative counts. The real builder, search, pack reader and lists run. */
+#include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_INPUT.H"
 #include "COMMON/LEVEL_SPAWN.H"
@@ -98,12 +99,8 @@ void *Scene_FindFloorPolygon(Shared_World *scene, CVector3 *position) {
     (void)position;
     return NULL;
 }
-f32 Region_GetPolygonHeight(void *polygon, f32 x, f32 z) {
-    (void)polygon;
-    (void)x;
-    (void)z;
-    return 0.0f;
-}
+/* A level without a navigation graph. */
+struct CNavData_t g_navigationGraph;
 void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *record, void *mode,
                            s32 index) {
     (void)player;

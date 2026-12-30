@@ -2,8 +2,9 @@
 /* Multiplayer spawn selection: the point whose nearest living player is farthest wins. */
 #include <math.h>
 
-#include "PORT/SPAWN_SPACING.H"
+#include "PORT/SPAWN_CROWD.H"
 #include "support.h"
+#include "spawn_crowd/walk_grid.h"
 
 enum { FFA_KEY = 100, RED_KEY = 201, BLUE_KEY = 202, BOT_KEY = 3101, MISSING_KEY = 555 };
 enum { FFA_POINTS = 10, TEAM_POINTS = 2 };
@@ -78,7 +79,7 @@ static void free_for_all_with_humans_and_bots(void) {
             World_Reset();
             load_level();
             World_SetPlayers(players);
-            const int crowded = players > SPAWN_CROWD_FIGHTERS;
+            const int crowded = SpawnChoice_IsCrowd(players, FFA_POINTS);
             for (int i = 0; i < players; i++) {
                 g_players[i].computerControlled = i >= humans;
                 g_players[i].health = 100;
@@ -92,7 +93,7 @@ static void free_for_all_with_humans_and_bots(void) {
                 /* The players of a crowded match still to be placed stand at the origin, away from every point. */
                 for (int j = 0; j < i; j++) {
                     const CVector3 *one = &g_players[i].actor.position0, *other = &g_players[j].actor.position0;
-                    Test_Check(crowded ? hypotf(one->x - other->x, one->z - other->z) >= SPAWN_CLEAR_DISTANCE
+                    Test_Check(crowded ? hypotf(one->x - other->x, one->z - other->z) >= SPAWN_CLEAR_ACROSS
                                        : !same_point(one, other),
                                "no two players share a point while points are free");
                 }
@@ -136,23 +137,37 @@ static void enemy_avoidance_and_self_occupancy(void) {
     check_placed_at(&g_players[0], expected);
 }
 
-/* Every point occupied: the tie at distance zero still places the player, and the draw picks among
- * the points. */
+/* Three players on two points that are both taken: the third stands on the floor near one, not always the same. */
 static void all_points_contested(void) {
-    int seen[TEAM_POINTS] = {0};
+    CVector3 first = {0};
+    int moved = 0;
     for (int seed = 1; seed <= 32; seed++) {
         World_Reset();
         load_level();
         World_SetPlayers(3);
+        WalkGrid_Lay((CVector3){-5800.0f, 0.0f, -300.0f});
+        g_players[1].health = g_players[2].health = 100;
         g_players[1].actor.position0 = s_points[FFA_POINTS].pos;
         g_players[2].actor.position0 = s_points[FFA_POINTS + 1].pos;
         Com_RngReseed((uint64_t)seed);
         Player_PlacePlayerAtSpawnPoint(&g_players[0], RED_KEY, 0, 1);
-        const int point = g_players[0].actor.position0.x == s_points[FFA_POINTS].pos.x ? 0 : 1;
-        check_placed_at(&g_players[0], FFA_POINTS + point);
-        seen[point]++;
+        const CVector3 place = g_players[0].actor.position0;
+        Test_Check(place.x < 0.0f, "the player is placed among its own points");
+        for (int i = 1; i < 3; i++) {
+            const CVector3 *other = &g_players[i].actor.position0;
+            Test_Check(hypotf(place.x - other->x, place.z - other->z) >= SPAWN_CLEAR_ACROSS,
+                       "nobody comes back into a player");
+        }
+        Test_Check(g_players[0].actor.yaw == s_points[FFA_POINTS].heading, "the point gives the heading");
+        if (seed == 1) {
+            first = place;
+        }
+        moved += !same_point(&first, &place);
+        Com_RngReseed((uint64_t)seed);
+        Player_PlacePlayerAtSpawnPoint(&g_players[0], RED_KEY, 0, 1);
+        Test_Check(same_point(&place, &g_players[0].actor.position0), "the same seed gives the same place");
     }
-    Test_Check(seen[0] > 0 && seen[1] > 0, "a tie is broken by the authority draw");
+    Test_Check(moved > 0, "another seed gives another place");
 }
 
 static void missing_key_falls_back_to_a_selection(void) {

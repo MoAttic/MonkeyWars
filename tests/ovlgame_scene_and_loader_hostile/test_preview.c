@@ -2,6 +2,7 @@
 /* The preview buffers of a scene: both loads copy their whole buffer and let the resource go, a
  * running snapshot loads nothing, and a resource that did not load stops the game. The real units
  * run. */
+#include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "hostile_pack.h"
@@ -24,12 +25,8 @@ void *Scene_FindFloorPolygon(Shared_World *scene, CVector3 *position) {
     (void)position;
     return NULL;
 }
-f32 Region_GetPolygonHeight(void *polygon, f32 x, f32 z) {
-    (void)polygon;
-    (void)x;
-    (void)z;
-    return 0.0f;
-}
+/* A level without a navigation graph. */
+struct CNavData_t g_navigationGraph;
 
 static Shared_World world;
 static unsigned char note[NOTE_BYTES], collision[COLLISION_BYTES];

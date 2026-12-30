@@ -8,12 +8,13 @@ set(ovlscene_fixes_units
     "${game}/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c"
     "${game}/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c"
     "${game}/ENGINE/CACHE/LIST/LIST.c"
-    "${game}/FIGHTER/SPAWN_CROWD.c"
-    "${game}/FIGHTER/SPAWN_SPACING.c")
+    "${game}/FIGHTER/SPAWN_CHOICE.c"
+    "${game}/FIGHTER/SPAWN_CROWD.c")
 set_source_files_properties(${ovlscene_fixes_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_ovlscene_preview_and_actors_fixes test_ovlscene_preview_and_actors_fixes.c ${ovlscene_fixes_units})
+add_executable(test_ovlscene_preview_and_actors_fixes test_ovlscene_preview_and_actors_fixes.c
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c" ${ovlscene_fixes_units})
 target_include_directories(test_ovlscene_preview_and_actors_fixes PRIVATE "${PROJECT_SOURCE_DIR}/code"
     "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_ovlscene_preview_and_actors_fixes PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

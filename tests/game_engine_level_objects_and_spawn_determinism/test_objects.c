@@ -191,7 +191,8 @@ static void check_new_life(const SharedPlayer *p) {
 
 static void round_reset_is_isolated(void) {
     const s32 key = 1;
-    const Shared_Placed point = PLACED(64.0f, 0.0f, 0.0f, 0);
+    /* Clear of the other player at the origin, so the only point is free. */
+    const Shared_Placed point = PLACED(640.0f, 0.0f, 0.0f, 0);
     PlacedProp full, packed;
     World_Reset();
     World_SetPlaced(&key, &point, 1);
@@ -213,7 +214,7 @@ static void round_reset_is_isolated(void) {
     Test_Check(g_recorder.healthInits == 1 && g_recorder.weaponResets == 1 &&
                    g_recorder.navResets == 1,
                "one reset of health, weapons and navigation");
-    Test_Check(g_players[0].aiController->current == 64, "navigation restarts at the spawn");
+    Test_Check(g_players[0].aiController->current == 640, "navigation restarts at the spawn");
 
     g_world.frozen = 2;
     g_world.selectionTimer = 3.0f;

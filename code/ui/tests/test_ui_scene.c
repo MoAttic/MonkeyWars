@@ -525,15 +525,50 @@ static bool is_pane(const Draw *d)
 }
 
 /**
+ * Checks that the shadow of the first letter of the frame stands around it by whole pixels, 2 and 4 of them in a picture of 1080
+ * lines that is wide enough, in proportion in any other, and that the letter is drawn over it.
+ * @param ink the pixels of the menu font
+ * @param th the height of the picture
+ */
+static void check_shadow_reach(const uint8_t *ink, float th)
+{
+    enum { COPIES = 8 };
+    static const float corners[4][2] = {{-1.0f, -1.0f}, {1.0f, -1.0f}, {-1.0f, 1.0f}, {1.0f, 1.0f}};
+    const Draw *copies[COPIES] = {nullptr}, *face = nullptr;
+    int count = 0;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS && !face; ++i) {
+        const Draw *d = &rec.log[i];
+        if (d->pixels != ink)
+            continue;
+        if (d->color[0] != 0)
+            face = d;
+        else if (count == 0 || (count < COPIES && d->src.x == copies[0]->src.x && d->src.y == copies[0]->src.y))
+            copies[count++] = d;
+    }
+    Test_Check(face && count == COPIES, "the first letter is drawn over its eight copies");
+    const float inner = copies[1]->dst.x - face->dst.x, outer = copies[COPIES - 1]->dst.x - face->dst.x;
+    Test_Check(inner >= 1.0f && outer > inner && inner == roundf(inner) && outer == roundf(outer), "each ring is whole pixels out");
+    Test_Check(inner <= fmaxf(1.0f, 2.0f * th / 1080.0f + 0.5f) && outer <= fmaxf(2.0f, 4.0f * th / 1080.0f + 0.5f),
+               "the rings keep their share of the picture");
+    for (int i = 0; i < COPIES; ++i) {
+        const float reach = i < 4 ? inner : outer;
+        const MoTechRect at = copies[i]->dst;
+        Test_Check(at.x == face->dst.x + corners[i % 4][0] * reach && at.y == face->dst.y + corners[i % 4][1] * reach &&
+                       at.w == face->dst.w && at.h == face->dst.h,
+                   "a copy has the shape of its letter, out to its corner");
+    }
+}
+
+/**
  * Checks a panel of glass at every size of the matrix: as wide as its rows ask and no wider, no skin and no focus bar, the
- * glass under the words, its dark bands once more over them, and the words in the exact colors of the glass.
+ * glass under the words, its dark bands once more over them, and the words in the exact colors of the glass over their shadow.
  * @param theme the theme
  * @param assets the assets
  * @param api the renderer
  */
 static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
 {
-    enum { PANEL = 66, LIT = 67, IDLE = 68 };
+    enum { PANEL = 66, LIT = 67, IDLE = 68, SHADOW_NEAR = 77, SHADOW_FAR = 46 };
     static const float width = 122.5f, tall = 102.65f;
     static const MwuiNode rows[] = {
         {.kind = MWUI_BUTTON, .id = LIT, .text_key = "title", .min_h = 40.0f},
@@ -558,7 +593,7 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
         Test_Check(row_of(UI_LAYER_MENU, PANEL, &box) && near((box.x1 - box.x0) * tw, width * scale, 2.0f) &&
                        near((box.y1 - box.y0) * th, tall * scale, 2.0f),
                    "the glass is as wide and as tall as its rows ask");
-        int lit = 0, idle = 0, skins = 0, last_word = -1, first_word = -1, last_pane = -1, first_over = -1;
+        int lit = 0, idle = 0, near_ring = 0, far_ring = 0, skins = 0, last_word = -1, first_word = -1, last_pane = -1, first_over = -1;
         float word_x0 = INFINITY, word_x1 = 0.0f;
         for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
             const Draw *d = &rec.log[i];
@@ -568,12 +603,14 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
             const bool word = d->pixels == ink;
             last_word = word ? i : last_word;
             first_word = word && first_word < 0 ? i : first_word;
-            if (word && d->color[0] == 0xC2) {
+            if (word && d->color[0] == 0xDD) {
                 word_x0 = fminf(word_x0, d->dst.x);
                 word_x1 = fmaxf(word_x1, d->dst.x + d->dst.w);
             }
-            lit += word && d->color[0] == 0xC2 && d->color[1] == 0x82 && d->color[2] == 0x09 && d->color[3] == 255;
-            idle += word && d->color[0] == 0x7F && d->color[1] == 0x56 && d->color[2] == 0x12 && d->color[3] == 255;
+            lit += word && d->color[0] == 0xDD && d->color[1] == 0xAA && d->color[2] == 0x4C && d->color[3] == 255;
+            idle += word && d->color[0] == 0xA6 && d->color[1] == 0x7E && d->color[2] == 0x46 && d->color[3] == 255;
+            near_ring += word && d->color[0] == 0 && d->color[3] == SHADOW_NEAR;
+            far_ring += word && d->color[0] == 0 && d->color[3] == SHADOW_FAR;
             skins += d->slice;
         }
         Test_Check(skins == 0, "the glass and its rows wear no skin and no focus bar");
@@ -581,6 +618,8 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
             continue;
         Test_Check(last_pane >= 0 && last_pane < first_word, "the glass lies under the words");
         Test_Check(lit > 0 && idle > 0 && first_over > last_word, "the words stand under the dark bands in the glass colors");
+        Test_Check(near_ring == 4 * (lit + idle) && far_ring == near_ring, "every letter has four soft copies in each ring");
+        check_shadow_reach(ink, th);
         /* A glyph ends in three clear columns, so half of them brings the ink of a line to the middle. */
         Test_Check(near((word_x0 + word_x1) * 0.5f, tw * 0.5f + 1.5f * theme->spacing.glass_font_px * scale, 0.002f * tw + 1.5f),
                    "the ink of a line stands in the middle");
@@ -2821,6 +2860,66 @@ static const char *bar_words(void *user, const char *key)
 }
 
 /**
+ * Tells whether a draw is flat and opaque in the color of a theme.
+ * @param d the draw
+ * @param color the color of the theme
+ * @return true for a flat draw in it
+ */
+static bool is_flat(const Draw *d, uint32_t color)
+{
+    uint8_t rgba[4];
+    rgba_of(color, rgba);
+    return !d->pixels && memcmp(d->color, rgba, sizeof rgba) == 0;
+}
+
+/**
+ * Checks the bar of a row as the cartridge draws it: an outline and a flat fill in the color of the words, and clear glass between.
+ * @param assets the assets
+ * @param api the renderer
+ * @param theme the theme
+ */
+static void check_bar_look(const UI_Assets *assets, const MoTechRendererApi *api, const MwuiTheme *theme)
+{
+    enum { TOP, FOOT, LEFT, RIGHT, FILL, PARTS };
+    static const MwuiNode rows[] = {{.kind = MWUI_SLIDER, .id = 3, .text_key = "title", .value_key = "val"},
+                                    {.kind = MWUI_BUTTON, .id = 4, .text_key = "back"}};
+    static const MwuiNode greyed[] = {{.kind = MWUI_SLIDER, .id = 3, .text_key = "title", .value_key = "val", .disabled = 1},
+                                      {.kind = MWUI_BUTTON, .id = 4, .text_key = "back"}};
+    static const MwuiNode live = {.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, MWUI_CHILDREN(rows)};
+    static const MwuiNode grey = {.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, MWUI_CHILDREN(greyed)};
+    static const struct {
+        const MwuiNode *root;
+        int focus;
+        MwuiColor color;
+    } looks[] = {{&live, 4, MWUI_COLOR_GLASS_TEXT}, {&live, 3, MWUI_COLOR_GLASS_TEXT_FOCUS}, {&grey, 4, MWUI_COLOR_GLASS_TEXT_DISABLED}};
+    for (size_t k = 0; k < sizeof looks / sizeof looks[0]; ++k) {
+        const UI_Scene scene = {.root = looks[k].root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                                .design_h = theme->design_h, .focus_id = looks[k].focus, .text = words, .level = level_of};
+        Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page with a bar sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws");
+        MoTechRect part[PARTS] = {0};
+        int count = 0, others = 0;
+        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+            const Draw *d = &rec.log[i];
+            if (is_flat(d, theme->color[looks[k].color]) && count++ < PARTS)
+                part[count - 1] = d->dst;
+            others += is_flat(d, 0xFF000000u | (uint32_t)sys_progress_bed[0] * 0x010101u);
+        }
+        Test_Check(count == PARTS && others == 0, "a bar is its outline and its fill in the color of its words, with no bed");
+        const float line = part[TOP].h, foot = part[FOOT].y + part[FOOT].h, end = part[TOP].x + part[TOP].w;
+        Test_Check(line >= 1.0f && part[FOOT].h == line && part[LEFT].w == line && part[RIGHT].w == line &&
+                       part[RIGHT].x + line == end && part[LEFT].x == part[TOP].x && part[LEFT].y == part[TOP].y + line &&
+                       part[LEFT].y + part[LEFT].h == part[FOOT].y,
+                   "the outline is one thin line around the bar");
+        const MoTechRect fill = part[FILL];
+        Test_Check(fill.x > part[LEFT].x + line && fill.y > part[LEFT].y && fill.y + fill.h < foot - line, "a gap runs around the fill");
+        Test_Check(near(fill.w, (end - fill.x - (fill.x - part[TOP].x)) * 0.5f, 1.0f), "the fill is as wide as its level");
+    }
+    UI_SceneClearAll();
+}
+
+/**
  * Checks at every size of the matrix that the level of a bar is drawn in the menu font of the rows and that no glyph of it, its
  * outline included, leaves the frame of the bar, in a page of low rows and in one of full rows.
  * @param assets the assets
@@ -2842,18 +2941,23 @@ static void check_level_in_bar(const UI_Assets *assets, const MoTechRendererApi 
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, (float)size->width, (float)size->height) == MOTECH_OK && rec.count <= MAX_DRAWS,
                    size->label);
-        const MoTechRect *frame = nullptr;
-        for (int i = 0; i < rec.count; ++i)
-            if (!rec.log[i].pixels && memcmp(rec.log[i].color, sys_progress_lit, sizeof sys_progress_lit) == 0)
-                frame = &rec.log[i].dst;
-        Test_Check(frame != nullptr, "the bar has its frame");
+        MoTechRect frame = {0};
+        for (int i = 0; i < rec.count; ++i) {
+            const MoTechRect at = rec.log[i].dst;
+            if (!is_flat(&rec.log[i], theme->color[MWUI_COLOR_GLASS_TEXT]))
+                continue;
+            if (!(frame.w > 0.0f))
+                frame = at;
+            frame.h = fmaxf(frame.h, at.y + at.h - frame.y);
+        }
+        Test_Check(frame.w > 0.0f, "the bar has its outline");
         /* The level is the last line in ink. In another font its place here is taken by the label, which stands off the bar. */
         int glyphs = 0;
-        for (int i = rec.count - 1; frame && i >= 0 && glyphs < LEVEL_GLYPHS; --i) {
+        for (int i = rec.count - 1; i >= 0 && glyphs < LEVEL_GLYPHS; --i) {
             if (rec.log[i].pixels != ink)
                 continue;
             const MoTechRect g = rec.log[i].dst;
-            Test_Check(g.x >= frame->x && g.y >= frame->y && g.x + g.w <= frame->x + frame->w && g.y + g.h <= frame->y + frame->h,
+            Test_Check(g.x >= frame.x && g.y >= frame.y && g.x + g.w <= frame.x + frame.w && g.y + g.h <= frame.y + frame.h,
                        "no glyph of a level leaves its bar");
             ++glyphs;
         }
@@ -2910,6 +3014,7 @@ int main(void)
 
     const MoTechRendererApi api = api_of();
     check_level_in_bar(assets, &api, theme);
+    check_bar_look(assets, &api, theme);
     static const MwuiNode rows[] = {
         {.kind = MWUI_LABEL, .text_key = "title"},
         {.kind = MWUI_SLIDER, .id = 3, .text_key = "title", .value_key = "val"},
@@ -3073,8 +3178,8 @@ int main(void)
     Test_Check(open_scene(UI_LAYER_MENU, &kinds_plain_scene), "the kinds with no cap set");
     reset(-1);
     Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the kinds draw");
-    /* The level of a bar is drawn five times, four of them its outline. */
-    Test_Check(rec.text_quads == (int)(4 * strlen("GOBACK") + strlen("OPTIONS") + strlen("ZED") + strlen("OPTIONS") +
+    /* A word in glass is drawn nine times, eight of them its shadow, and the level of a bar five times, four of them its outline. */
+    Test_Check(rec.text_quads == (int)(9 * (4 * strlen("GOBACK") + strlen("OPTIONS") + strlen("ZED") + strlen("OPTIONS")) +
                                        5 * strlen("ON")),
                "a literal key draws its own words and the image and the viewport draw none");
     Test_Check(drawn(image_px) == 1, "a contained image draws once");

@@ -1751,59 +1751,6 @@ static bool in_focus(const UI_Scene *scene, const MwuiNode *node)
 }
 
 /**
- * Places the bar of a slider or bar row: the right end of the row less the padding, four fifths as tall as the row.
- * @return the bar on whole pixels, with no area for a row with no room for one
- * @param theme the theme
- * @param scale the window pixels of one design unit
- * @param row the solved row
- */
-static SysBarRect bar_rect(const MwuiTheme *theme, float scale, MwuiRect row)
-{
-    const float x1 = row.x1 - theme->spacing.pad * scale;
-    const float x0 = x1 - mwui_slider_track(theme, scale, row.x1 - row.x0);
-    const float bar_h = fminf(row.y1 - row.y0, theme->spacing.row_h * scale) * 0.8f;
-    const float y0 = (row.y0 + row.y1 - bar_h) * 0.5f;
-    const float left = floorf(x0 + 0.5f), right = floorf(x1 + 0.5f), top = floorf(y0 + 0.5f);
-    const float foot = floorf(y0 + bar_h + 0.5f);
-    if (!(right > left) || !(foot > top))
-        return (SysBarRect){0, 0, 0, 0};
-    return (SysBarRect){(int32_t)left, (int32_t)top, (uint32_t)(right - left), (uint32_t)(foot - top)};
-}
-
-/**
- * Draws the bar of every slider and bar row, the one the loading screen draws.
- * @return a MoTechStatus
- * @param paint the paint
- * @param r the r
- * @param boxes the boxes
- * @param n the n
- */
-static int draw_bars(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
-{
-    const UI_Scene *scene = paint->scene;
-    for (int i = 0; i < n; ++i) {
-        if (boxes[i].node->kind != MWUI_SLIDER && boxes[i].node->kind != MWUI_BAR)
-            continue;
-        if (!scene->level)
-            return MOTECH_ERR_CONTRACT;
-        const SysBarRect track = bar_rect(scene->theme, paint->scale, boxes[i].rect);
-        const SysProgressBar bar = sys_progress_bar(track, scene->level(scene->user, boxes[i].node->id));
-        SysBarQuad quads[SYS_BAR_QUADS];
-        const uint32_t count = sys_progress_quads(&bar, quads);
-        /* the bar of a greyed row is as faint as its words */
-        const uint8_t alpha = boxes[i].node->disabled ? color_of(scene->theme->color[MWUI_COLOR_GLASS_TEXT_DISABLED]).a : 255;
-        for (uint32_t q = 0; q < count; ++q) {
-            const SysBarRect at = quads[q].rect;
-            const MwuiRect rc = {(float)at.x, (float)at.y, (float)at.x + (float)at.width, (float)at.y + (float)at.height};
-            const int status = draw_solid(r, rc, (MoTechColor){quads[q].rgb[0], quads[q].rgb[1], quads[q].rgb[2], alpha});
-            if (status != MOTECH_OK)
-                return status;
-        }
-    }
-    return MOTECH_OK;
-}
-
-/**
  * Draws a fill: one rectangle of the fade color, of the gold or of its own colour, or for a fill that fades down one strip for
  * each row of cells, each a step clearer than the one above it.
  * @return a MoTechStatus
@@ -2321,7 +2268,7 @@ static float measure_line(const UI_Font *font, const char *line, float glyph_h)
  * Draws a line of a row: plain words through the font, a line with a keycap as its words, the cap held back for the end of
  * the run. The cap takes the opacity of the words and keeps its own colors.
  * @return a MoTechStatus, MOTECH_ERR_FORMAT for a broken cap mark
- * @param held receives the cap of the line
+ * @param held receives the cap of the line, or nullptr to draw its words alone
  * @param font the font
  * @param r the r
  * @param line the line
@@ -2353,9 +2300,9 @@ static int emit_line(HeldCaps *held, const UI_Font *font, const MoTechRendererAp
     /* a pixel of room past the words: the layout refuses a box a rounding error too narrow */
     int status = UI_TextEmitStyle(font, r, cut.head, (UI_TextBox){left, box.y0, left + spans.head + 1.0f, box.y1},
                                   UI_TEXT_LEFT, style, color);
-    if (status == MOTECH_OK && held->count == HELD_CAPS)
+    if (held && status == MOTECH_OK && held->count == HELD_CAPS)
         status = draw_held(r, held);
-    if (status == MOTECH_OK)
+    if (held && status == MOTECH_OK)
         held->at[held->count++] = (HeldCap){cut.cap, {cap_x, box.y0, spans.cap, h}, color.a};
     if (status == MOTECH_OK)
         status = UI_TextEmitStyle(font, r, cut.tail, (UI_TextBox){tail_x, box.y0, tail_x + spans.tail + 1.0f, box.y1},
@@ -2679,6 +2626,82 @@ static int state_color(const UI_Scene *scene, const MwuiBox *box, bool glass)
 }
 
 /**
+ * Places the bar of a slider or bar row: the right end of the row less the padding, four fifths as tall as the row.
+ * @return the bar on whole pixels, with no area for a row with no room for one
+ * @param theme the theme
+ * @param scale the window pixels of one design unit
+ * @param row the solved row
+ */
+static SysBarRect bar_rect(const MwuiTheme *theme, float scale, MwuiRect row)
+{
+    const float x1 = row.x1 - theme->spacing.pad * scale;
+    const float x0 = x1 - mwui_slider_track(theme, scale, row.x1 - row.x0);
+    const float bar_h = fminf(row.y1 - row.y0, theme->spacing.row_h * scale) * 0.8f;
+    const float y0 = (row.y0 + row.y1 - bar_h) * 0.5f;
+    const float left = floorf(x0 + 0.5f), right = floorf(x1 + 0.5f), top = floorf(y0 + 0.5f);
+    const float foot = floorf(y0 + bar_h + 0.5f);
+    if (!(right > left) || !(foot > top))
+        return (SysBarRect){0, 0, 0, 0};
+    return (SysBarRect){(int32_t)left, (int32_t)top, (uint32_t)(right - left), (uint32_t)(foot - top)};
+}
+
+/**
+ * Draws the bar of a slider or bar row as the cartridge draws its own: a thin outline in the color of the words of the row,
+ * clear glass inside it and a flat fill of the same color with a gap as wide as the outline around it.
+ * @return a MoTechStatus
+ * @param r the r
+ * @param track the bar, on whole pixels
+ * @param level how full it is, 0 to 1
+ * @param color the color of the words of the row
+ */
+static int draw_bar(const MoTechRendererApi *r, SysBarRect track, float level, MoTechColor color)
+{
+    const SysBarRect inside = sys_progress_inside(track), fill = sys_progress_bar(track, level).fill;
+    const float x0 = (float)track.x, y0 = (float)track.y;
+    const float x1 = x0 + (float)track.width, y1 = y0 + (float)track.height;
+    /* a bar with no room for an inside is all outline */
+    const bool open = inside.width > 0;
+    const float in_x0 = open ? (float)inside.x : x1, in_y0 = open ? (float)inside.y : y1;
+    const float in_x1 = in_x0 + (float)inside.width, in_y1 = in_y0 + (float)inside.height;
+    const MwuiRect parts[] = {{x0, y0, x1, in_y0},
+                              {x0, in_y1, x1, y1},
+                              {x0, in_y0, in_x0, in_y1},
+                              {in_x1, in_y0, x1, in_y1},
+                              {(float)fill.x, (float)fill.y, (float)fill.x + (float)fill.width, (float)fill.y + (float)fill.height}};
+    int status = MOTECH_OK;
+    for (size_t i = 0; status == MOTECH_OK && i < sizeof parts / sizeof parts[0]; ++i)
+        if (has_area(parts[i]))
+            status = draw_solid(r, parts[i], color);
+    return status;
+}
+
+/**
+ * Draws the bar of every slider and bar row.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the r
+ * @param boxes the boxes
+ * @param n the n
+ */
+static int draw_bars(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
+{
+    const UI_Scene *scene = paint->scene;
+    for (int i = 0; i < n; ++i) {
+        if (!is_meter(boxes[i].node))
+            continue;
+        if (!scene->level)
+            return MOTECH_ERR_CONTRACT;
+        MoTechColor color = color_of(scene->theme->color[state_color(scene, &boxes[i], true)]);
+        color.a = blend_alpha(color.a, boxes[i].node);
+        const int status = draw_bar(r, bar_rect(scene->theme, paint->scale, boxes[i].rect),
+                                    scene->level(scene->user, boxes[i].node->id), color);
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Finds the colour of the subtle words of a plain row, which breathe with its level.
  * @param scene the scene
  * @param node the row
@@ -2695,7 +2718,8 @@ static MoTechColor plain_color(const UI_Scene *scene, const MwuiNode *node)
 
 /**
  * Finds the colour and the glyph bank of a row. Every pause row is the white bank at full opacity, focused or not: the focus
- * shows as a bar under the words. A disabled row keeps the normal glyphs under its own tint. No row of any scene draws a shadow.
+ * shows as a bar under the words. A disabled row keeps the normal glyphs under its own tint. Only
+ * words in glass draw a shadow (draw_word_shadow).
  * @param scene the scene, its focus already set
  * @param box the solved row
  * @param glass whether its words stand in glass
@@ -2741,8 +2765,47 @@ typedef struct RowLine {
     UI_TextAlign align;
 } RowLine;
 
+/** One ring of the soft shadow of a word: four black copies of it, one out to each corner. */
+typedef struct ShadowRing {
+    float reach;    /* how far out each copy stands along both axes, in design units */
+    float strength; /* the opacity of each copy */
+} ShadowRing;
+
+/** The shadow of the words in glass: 2 and 4 pixels out in a picture of 1080 lines, and as far in proportion in any other. */
+static const ShadowRing k_word_shadow[] = {{2.0f * 240.0f / 1080.0f, 0.30f}, {4.0f * 240.0f / 1080.0f, 0.18f}};
+
 /**
- * Draws one line of a row, and the arrows of a tab selector beside it.
+ * Draws the soft shadow of a line in glass, which darkens the stone right around its letters. Every copy moves by whole pixels,
+ * so its letters have the exact shape of the line, and the outer ring stands past the inner one in the smallest picture too.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the r
+ * @param words the row
+ * @param line the line
+ * @param at the box fit_box answered for the line
+ * @param style the glyph bank
+ */
+static int draw_word_shadow(const Paint *paint, const MoTechRendererApi *r, const RowWords *words, const RowLine *line,
+                            UI_TextBox at, UI_FontStyle style)
+{
+    static const float corners[4][2] = {{-1.0f, -1.0f}, {1.0f, -1.0f}, {-1.0f, 1.0f}, {1.0f, 1.0f}};
+    enum { RINGS = sizeof k_word_shadow / sizeof k_word_shadow[0] };
+    for (int i = 0; i < 4 * RINGS; ++i) {
+        const int ring = i / 4;
+        const float reach = fmaxf((float)(ring + 1), roundf(k_word_shadow[ring].reach * paint->scale));
+        const float dx = corners[i % 4][0] * reach, dy = corners[i % 4][1] * reach;
+        const uint8_t alpha = blend_alpha((uint8_t)lroundf(255.0f * k_word_shadow[ring].strength), words->node);
+        const int status = emit_line(nullptr, words->font, r, line->line,
+                                     (UI_TextBox){at.x0 + dx, at.y0 + dy, at.x1 + dx, at.y1 + dy}, line->align, style,
+                                     (MoTechColor){0, 0, 0, alpha});
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Draws one line of a row, its shadow under it in glass, and the arrows of a tab selector beside it.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -2762,15 +2825,18 @@ static int draw_line(const Paint *paint, const MoTechRendererApi *r, const RowWo
     int status = fit_box(words->font, line->line, words->node->fits != 0, &at, &draws);
     if (status != MOTECH_OK || !draws)
         return status;
-    status = emit_line(held, words->font, r, line->line, at, line->align, style, color);
+    if (words->glass)
+        status = draw_word_shadow(paint, r, words, line, at, style);
+    if (status == MOTECH_OK)
+        status = emit_line(held, words->font, r, line->line, at, line->align, style, color);
     const bool tabs = words->node->kind == MWUI_TABS;
     return status == MOTECH_OK && tabs ? draw_arrows(paint->assets, r, words->arrow, color.a) : status;
 }
 
 /**
  * Draws the level of a meter on the middle of its bar, in the menu font of the rows. It is white in a black outline, so it reads
- * over the bed and over the fill. Its line stands inside the frame of the bar and the outline on the frame at most, so nothing of
- * it leaves the bar.
+ * over the glass and over the fill. Its line stands inside the outline of the bar and its black edge on that outline at most, so
+ * nothing of it leaves the bar.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r

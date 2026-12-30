@@ -5,10 +5,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* One bar for everything that fills: the boot and loading bar and every level row of the options. It is a recessed gunmetal
- * frame lit from the lower right around a dark bed, and a fill in the Rage Wars gold to orange that runs left to right in
- * hard bands, as the console draws it, with no filtering and no texture. The layout is a plain function of a rectangle and a
- * continuous fraction from 0.0 to 1.0, so every bar places the same frame and fill, at any size, with no device.
+/* One layout for everything that fills: the boot and loading bar and every level row of the options. The layout is a plain
+ * function of a rectangle and a continuous fraction from 0.0 to 1.0, so every bar places the same frame and fill, at any size,
+ * with no device. The boot and loading bar draws it as a recessed gunmetal frame lit from the lower right around a dark bed,
+ * and a fill in the Rage Wars gold to orange that runs left to right in hard bands, with no filtering and no texture. A level
+ * row draws it as the cartridge does, a thin outline and a flat fill in the color of its words (ui_scene.c).
  * Rectangles are in pixels from the top left. */
 
 typedef struct {
@@ -21,7 +22,7 @@ typedef struct {
     SysBarRect fill;  /* the filled part, inside the track, empty at 0.0 */
 } SysProgressBar;
 
-/* The colours of the bar (red, green, blue), from the gunmetal of the cartridge's ramps and its gold. */
+/* The colours of the loading bar (red, green, blue), from the gunmetal of the cartridge's ramps and its gold. */
 static const uint8_t sys_progress_lit[3] = {98, 98, 98};      /* the lower right edge of the frame */
 static const uint8_t sys_progress_shade[3] = {8, 0, 0};       /* the upper left edge of the frame */
 static const uint8_t sys_progress_bed[3] = {24, 24, 24};      /* behind the fill */
@@ -73,7 +74,7 @@ static inline SysProgressBar sys_progress_bar(SysBarRect track, float fraction) 
     return bar;
 }
 
-/* The rectangles of a bar, back to front: the frame, its bed and the fill in its bands. A rectangle with no area is left
+/* The rectangles of the loading bar, back to front: the frame, its bed and the fill in its bands. A rectangle with no area is left
  * out. Returns how many there are. */
 static inline uint32_t sys_progress_quads(const SysProgressBar *bar, SysBarQuad out[SYS_BAR_QUADS]) {
     const SysBarRect t = bar->track, f = bar->fill;

@@ -55,11 +55,11 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_PAUSE_TEXT_DISABLED] = 0xA0E8DABCu,
             [MWUI_COLOR_PAUSE_FOCUS] = 0x15FFFFFFu,
             [MWUI_COLOR_GOLD] = 0xFFEE9C00u,
-            /* The words of the glass, measured on the original. */
-            [MWUI_COLOR_GLASS_TEXT] = 0xFF7F5612u,
-            [MWUI_COLOR_GLASS_TEXT_FOCUS] = 0xFFC28209u,
-            /* A greyed row of the archive draws half as strong as an idle one. */
-            [MWUI_COLOR_GLASS_TEXT_DISABLED] = 0x687F5612u,
+            /* The words of the glass: the amber of the original, lighter and less yellow, so the low rows read over the stone. */
+            [MWUI_COLOR_GLASS_TEXT] = 0xFFA67E46u,
+            [MWUI_COLOR_GLASS_TEXT_FOCUS] = 0xFFDDAA4Cu,
+            /* A greyed row of the archive draws about half as strong as an idle one. */
+            [MWUI_COLOR_GLASS_TEXT_DISABLED] = 0x8CA67E46u,
             [MWUI_COLOR_REFUSAL] = 0xFFFF4322u,
         },
     /* Spacing in design units of the page: panel padding, row slot, row gap, the notice line (14.25 with the gap, the 64

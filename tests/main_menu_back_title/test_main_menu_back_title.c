@@ -179,6 +179,7 @@ static void fake_mode8_init(void) {
 /* Back covers the menu once, and the sweep takes its darkening and its black before the title fade starts. */
 static void test_back_sweeps(void) {
     reset_world();
+    menu_sweep_blend_set(true);
     const MwuiAction action = back();
     assert(G_MenuTitleAction(TITLE_OWNER_MAIN, &action) == MOTECH_OK);
     assert(cue_plays == 1 && last_cue == WHOOSH_CUE && refreshes == 1);

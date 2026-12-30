@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The one verify gate of a worker: format_check, the MoTech guard, layer_audit, and the build and run of only the tests that
 # the change reaches. tools/ci/ci.sh stays the whole gate of a push.
-# Usage: JOBS=8 sh tools/ci/worker-gate.sh [base ref, default gitea/main]
+# Usage: JOBS=8 sh tools/ci/worker-gate.sh [base ref, default origin/main]
 # The change is every file that differs from the merge base of the base ref and HEAD, uncommitted and untracked files
 # too. tools/ci/affected_tests.c picks the tests from build.ninja and the includes of each compiled file.
 # The guard reads the whole tree, as it has no mode for single files, and is skipped when nothing changed.
-# It runs under mo-build Admission Invoke, which sets JOBS. Exit 69 means this machine lacks a tool.
+# Set JOBS to the build width. Exit 69 means this machine lacks a required tool.
 # From the environment: FETCHCONTENT_BASE_DIR (pinned dependency sources, default a user cache folder) and CCACHE_DIR.
 # CMAKE_C_COMPILER_LAUNCHER and CMAKE_CXX_COMPILER_LAUNCHER are not read: the gate compiles through ccache.
 # The build tree is build/worker-gate and stays, so the next run is warm.
@@ -15,12 +15,11 @@ if [ "$#" -gt 1 ]; then
     echo "usage: JOBS=<n> sh tools/ci/worker-gate.sh [base ref]" >&2
     exit 2
 fi
-base=${1:-gitea/main}
+base=${1:-origin/main}
 : "${JOBS:?JOBS is unset: set JOBS to the build width every build here takes}"
 for tool in cmake ninja ctest git ccache; do
     command -v "$tool" > /dev/null 2>&1 || {
-        echo "worker-gate: $tool is not on PATH of $(uname -n): run on a machine that has it" \
-            "(mo-build Admission Invoke --Tools cmake,ninja,ccache)" >&2
+        echo "worker-gate: $tool is not on PATH of $(uname -n): run on a machine that has it" >&2
         exit 69
     }
 done

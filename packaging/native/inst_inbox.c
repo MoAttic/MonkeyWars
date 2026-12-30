@@ -544,39 +544,55 @@ static bool candidate_path(char *out, size_t cap, const char *dir, const char *f
     return snprintf(out, cap, "%s/%s", dir, filename) < (int)cap;
 }
 
-/* True when this file asks for work: a Controller Pak of the inbox, a file not seen before, or a ROM whose pack is not
- * kept. */
-static bool is_pending(const char *user_dir, const char *filename, const char *path, bool own,
-                       const MoTechPackImporter *importers, size_t count)
+/* What a file of the inbox asks for. */
+typedef enum { WORK_NONE, WORK_CPAK, WORK_ROM } PendingWork;
+
+/* A Controller Pak of the inbox asks to be imported, a file not seen before and a ROM whose pack is not kept to be
+ * extracted. */
+static PendingWork pending_work(const char *user_dir, const char *filename, const char *path, bool own,
+                                const MoTechPackImporter *importers, size_t count)
 {
-    if (is_cpak_drop(filename, path)) return own;
+    if (is_cpak_drop(filename, path)) return own ? WORK_CPAK : WORK_NONE;
     const MoTechPackImporter *matched = nullptr;
     char edition[64] = "";
     const SeenKind seen = seen_find(user_dir, path, importers, count, &matched, edition, sizeof edition);
-    if (seen == SEEN_NONE) return true;
-    if (seen == SEEN_OTHER) return own;
-    return !matched->keeps_pack(user_dir, edition, matched->ctx);
+    if (seen == SEEN_NONE) return WORK_ROM;
+    if (seen == SEEN_OTHER) return own ? WORK_ROM : WORK_NONE;
+    return matched->keeps_pack(user_dir, edition, matched->ctx) ? WORK_NONE : WORK_ROM;
+}
+
+/* Counts the files that ask for at least `least`, up to `most` of them. */
+static size_t count_pending(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
+                            size_t importer_count, PendingWork least, size_t most)
+{
+    if (!given(user_dir)) return 0;
+    char roms_dir[INST_PATH];
+    if (snprintf(roms_dir, sizeof roms_dir, "%s/roms", user_dir) >= (int)sizeof roms_dir) return 0;
+    CandidateList list = {0};
+    size_t own_count = 0;
+    if (list_candidates(roms_dir, extra_dir, &list, &own_count) != 0) return 0;
+    size_t pending = 0;
+    for (size_t i = 0; pending < most && i < list.count; ++i) {
+        const bool own = i < own_count;
+        const char *dir = own ? roms_dir : extra_dir;
+        char full[INST_PATH];
+        if (!candidate_path(full, sizeof full, dir, list.items[i])) continue;
+        if (pending_work(user_dir, list.items[i], full, own, importers, importer_count) >= least) ++pending;
+    }
+    candidates_free(&list);
+    return pending;
 }
 
 bool inst_inbox_has_pending(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
                             size_t importer_count)
 {
-    if (!given(user_dir)) return false;
-    char roms_dir[INST_PATH];
-    if (snprintf(roms_dir, sizeof roms_dir, "%s/roms", user_dir) >= (int)sizeof roms_dir) return false;
-    CandidateList list = {0};
-    size_t own_count = 0;
-    if (list_candidates(roms_dir, extra_dir, &list, &own_count) != 0) return false;
-    bool pending = false;
-    for (size_t i = 0; !pending && i < list.count; ++i) {
-        const bool own = i < own_count;
-        const char *dir = own ? roms_dir : extra_dir;
-        char full[INST_PATH];
-        if (!candidate_path(full, sizeof full, dir, list.items[i])) continue;
-        pending = is_pending(user_dir, list.items[i], full, own, importers, importer_count);
-    }
-    candidates_free(&list);
-    return pending;
+    return count_pending(user_dir, extra_dir, importers, importer_count, WORK_CPAK, 1u) > 0;
+}
+
+size_t inst_inbox_pending_roms(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
+                               size_t importer_count)
+{
+    return count_pending(user_dir, extra_dir, importers, importer_count, WORK_ROM, (size_t)-1);
 }
 
 typedef struct {

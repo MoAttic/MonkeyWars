@@ -116,6 +116,18 @@ bool inst_inbox_has_pending(const char *user_dir, const char *extra_dir, const M
                             size_t importer_count);
 
 /**
+ * Counts the ROM files inst_inbox_process has work for, which is the most it extracts. Controller Paks do not count. Reads
+ * no ROM, so a new file that is no ROM of a game counts too.
+ * @param user_dir User root directory.
+ * @param extra_dir Read-only extra ROM folder, or NULL.
+ * @param importers Array of registered MoTech pack importers.
+ * @param importer_count Number of importers.
+ * @return The number of files, 0 for a folder that cannot be read.
+ */
+size_t inst_inbox_pending_roms(const char *user_dir, const char *extra_dir, const MoTechPackImporter *importers,
+                               size_t importer_count);
+
+/**
  * Copies an external ROM file into <user_dir>/roms/ so --rom and native OS file pickers
  * flow through the exact same inbox pipeline without modifying or deleting the caller's original file.
  * If src_path is already inside <user_dir>/roms/, or a file there holds the same bytes, no copy is made. A different file

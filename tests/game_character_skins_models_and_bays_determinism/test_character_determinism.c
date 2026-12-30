@@ -295,6 +295,7 @@ static void play_bays(int players) {
     }
     g_characterSelectionMenu = &menu;
     g_seamScreenTop = UI_SELECT_OWNER_CHARACTER;
+    Menu_AssignPicks();
 
     for (int i = 0; i < players; i++) {
         Test_Check(Menu_ChoosePlayerCharacter(i, -1) == MOTECH_ERR_INVALID &&

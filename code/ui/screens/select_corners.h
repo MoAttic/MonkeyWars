@@ -43,7 +43,7 @@ typedef struct SelectCrew {
 
 /** How a fighter stands in its corner. */
 typedef enum SelectPlace {
-    SELECT_PLACE_NONE,  /* the other fighter of the corner is on show */
+    SELECT_PLACE_NONE,  /* the other fighter of the corner is on show, or its turn has not come */
     SELECT_PLACE_WHOLE, /* it has the bay to itself */
     SELECT_PLACE_OUTER, /* the half of the bay at the edge of the page, beside the plates of its level */
     SELECT_PLACE_LEFT,  /* the left half, beside the other fighter */
@@ -238,12 +238,12 @@ static inline int SelectCrew_Player(const SelectCrew *crew, const SelectFighter 
 typedef struct SelectPair {
     bool seated, ready;
     bool chosen;  /* a player chooses for it now */
-    bool leveled; /* a bot whose level shows on plates beside it */
+    bool leveled; /* a bot whose fighter is chosen, so its level shows on plates beside it */
 } SelectPair;
 
 /**
- * Finds how the two fighters of a corner stand. One who is not ready has the corner to itself, the first before the second. The
- * second comes once somebody chooses for it, and two who are ready stand side by side.
+ * Finds how the two fighters of a corner stand. One somebody chooses for has the corner to itself, and one whose turn has not come
+ * leaves it empty, or to the first fighter there who is ready. Two who are ready stand side by side.
  * @param pair The first fighter of the corner and the one who shares it.
  * @param places Receives their places.
  */
@@ -253,11 +253,12 @@ static inline void SelectCorner_Places(const SelectPair pair[2], SelectPlace pla
     const bool second_chosen = pair[1].seated && pair[1].chosen;
     const bool left = !pair[0].seated || first_ready; /* the first fighter leaves the corner */
     const int alone = left && second_chosen && !second_ready ? 1 : 0;
+    const bool shows = pair[alone].seated && (pair[alone].ready || pair[alone].chosen);
     places[0] = places[1] = SELECT_PLACE_NONE;
     if (first_ready && second_ready) {
         places[0] = SELECT_PLACE_LEFT;
         places[1] = SELECT_PLACE_RIGHT;
-    } else if (pair[alone].seated) {
+    } else if (shows) {
         places[alone] = pair[alone].leveled ? SELECT_PLACE_OUTER : SELECT_PLACE_WHOLE;
     }
 }

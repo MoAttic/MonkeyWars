@@ -307,6 +307,7 @@ static void check_looks(void) {
     static SelectionScreenState menu;
     static EquipmentScreen loadout;
     menu.phase = 3;
+    menu.crew.picks[1] = 1; /* the second player chooses the own fighter */
     menu.players[1].selectionState = 1;
     menu.players[1].kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST;
     g_characterSelectionMenu = &menu;
@@ -686,6 +687,15 @@ static void check_pairs(void) {
         second = second || s_portrait[i].model == &menu.players[4].model;
     }
     Test_Check(s_portraits == UI_SELECT_SEATS - 1 && second && !first, "and it takes the corner from the one who is ready");
+    menu.players[1].selectionState = 1;
+    menu.players[1].bot = true;
+    menu.players[5].selectionState = 0;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    for (int i = 0; i < s_portraits; i++) {
+        Test_Check(s_portrait[i].model != &menu.players[1].model, "a bot alone in its corner waits for its turn unseen");
+    }
+    Test_Check(s_fills == s_portraits && s_portraits == UI_SELECT_SEATS - 3, "and its bay keeps the glass of the page");
     g_characterSelectionMenu = NULL;
 }
 

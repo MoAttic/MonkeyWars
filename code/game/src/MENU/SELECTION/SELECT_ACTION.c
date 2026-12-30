@@ -256,15 +256,27 @@ static bool turn_ring(UI_SelectState *state, const MwuiAction *action) {
     return true;
 }
 
+/** Counts the fighters whose turn has not come. */
+static int count_idle(void) {
+    int idle = 0;
+    for (int fighter = 0; fighter < COM_SEAT_MAX; fighter++) {
+        idle += Menu_FighterIsIdle(fighter);
+    }
+    return idle;
+}
+
 /**
- * Takes what a fighter stands on, goes on to its next step and lets it be heard.
+ * Takes what a fighter stands on, goes on to its next step and lets it be heard. When that starts the turn of another fighter, whose
+ * cursor and portrait appear, the cue of a cursor on a new fighter is heard with it.
  * @param fighter Fighter of the match.
  * @return MOTECH_OK or the refusal of the choice, which is silent.
  */
 static int lock_in(int fighter) {
+    const int idle = count_idle();
     const int status = Menu_AcceptStep(fighter);
     if (status == MOTECH_OK) {
-        UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_CHOICE);
+        const bool starts = count_idle() < idle;
+        UI_SceneRaise(UI_LAYER_MENU, starts ? MWUI_EVENT_CHOICE | MWUI_EVENT_MOVE_SOUND : MWUI_EVENT_CHOICE);
     }
     return status;
 }
@@ -324,8 +336,7 @@ static int press_strap(int seat, bool press) {
 }
 
 /**
- * Answers an action on a plate of the level of a bot. In the level step the cursor sets the level and accept takes it. A press before
- * that step sets the level and leaves the cursor on the characters.
+ * Answers an action on a plate of the level of a bot. In the level step the cursor sets the level and accept takes it.
  * @param seat The seat the player chooses for.
  * @param plate The plate, counted through every seat.
  * @param accept True for a press.
@@ -333,16 +344,12 @@ static int press_strap(int seat, bool press) {
  */
 static int press_plate(int seat, int plate, bool accept) {
     const int fighter = Menu_FirstOnShow() + seat;
-    const SelectStep step = Menu_FighterStep(fighter);
-    const bool turns = step == SELECT_STEP_LEVEL;
-    const bool early = step == SELECT_STEP_FIGHTER && accept;
     const bool own = plate / UI_SELECT_LEVELS == seat;
-    if (!own || !(turns || early)) {
+    if (!own || Menu_FighterStep(fighter) != SELECT_STEP_LEVEL) {
         return MOTECH_OK;
     }
     const bool set = Menu_SetBotLevel(fighter, plate % UI_SELECT_LEVELS) == MOTECH_OK;
-    const bool takes = accept && turns;
-    return set && takes ? lock_in(fighter) : MOTECH_OK;
+    return set && accept ? lock_in(fighter) : MOTECH_OK;
 }
 
 /**

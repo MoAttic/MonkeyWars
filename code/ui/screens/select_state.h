@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #include "trials/trials_campaign.h"
+#include "ui/bay_motion.h"
 #include "ui/screens/headcount.h"
 #include "ui/mwui_menu.h"
 #include "ui/screens/select_corners.h"
@@ -105,7 +106,7 @@ constexpr int UI_SELECT_SECOND = 1;
 typedef struct UI_SelectSeat {
     bool seated;
     bool choosing;
-    bool idle;    /* it is not ready and nobody chooses for it yet, so it shows no cursor */
+    bool idle;    /* it is not ready and nobody chooses for it yet, so its bay is empty and it shows no cursor */
     int number;   /* its place in the match, from 1 */
     SelectStep step; /* what is chosen for it now */
     int team;     /* its team, or the one its cursor stands on, where the match plays in teams */
@@ -155,6 +156,9 @@ typedef struct UI_SelectState {
     int named;                                 /* the pack character the last cursor move chose, -1 for none */
     char named_title[40];                      /* its title */
     UI_SelectRing ring;
+    /* The room the plates of a level take beside the portrait of each seat of the character screen: BAY_WIDTH_CLASSIC for none and
+     * BAY_WIDTH_WIDE for their half of the bay. A new visit starts from all zeros, which is none. */
+    BayMotion plates[UI_SELECT_SEATS];
     /* The seats whose bay waits for the look of a pack character, on the character and the equipment screen. */
     bool waiting[UI_SELECT_SEATS];
     bool second_is_bot; /* a bot plays Player 2 of a Trial, so the first player chooses its weapons after the own ones */
@@ -175,15 +179,16 @@ UI_SelectState *UI_SelectStateGet(void);
  * Finds how a seat of the character screen stands in its corner.
  * @param state The state.
  * @param seat The seat, 0 to UI_SELECT_SEATS - 1.
- * @return Its place, SELECT_PLACE_NONE while the other seat of the corner is on show.
+ * @return Its place, SELECT_PLACE_NONE while the other seat of the corner is on show or its turn has not come.
  */
 static inline SelectPlace UI_SelectSeatPlace(const UI_SelectState *state, int seat) {
     SelectPair pair[2];
     SelectPlace places[2];
     for (int i = 0; i < 2; i++) {
         const UI_SelectSeat *of = &state->seat[seat % SELECT_CORNERS + SELECT_CORNERS * i];
+        const bool picks = of->choosing && of->step == SELECT_STEP_FIGHTER;
         pair[i] = (SelectPair){.seated = of->seated, .ready = of->seated && !of->choosing, .chosen = of->choosing && !of->idle,
-                               .leveled = of->leveled};
+                               .leveled = of->leveled && !picks};
     }
     SelectCorner_Places(pair, places);
     return places[seat / SELECT_CORNERS];

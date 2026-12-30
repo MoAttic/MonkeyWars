@@ -173,6 +173,8 @@ static void check_places(void) {
         {{{0}, {0}}, SELECT_PLACE_NONE, SELECT_PLACE_NONE},
         {{{.seated = true, .chosen = true}, {0}}, SELECT_PLACE_WHOLE, SELECT_PLACE_NONE},
         {{{.seated = true, .ready = true}, {0}}, SELECT_PLACE_WHOLE, SELECT_PLACE_NONE},
+        {{{.seated = true}, {0}}, SELECT_PLACE_NONE, SELECT_PLACE_NONE},
+        {{{.seated = true, .leveled = true}, {.seated = true, .leveled = true}}, SELECT_PLACE_NONE, SELECT_PLACE_NONE},
         {{{.seated = true, .chosen = true, .leveled = true}, {0}}, SELECT_PLACE_OUTER, SELECT_PLACE_NONE},
         {{{.seated = true, .ready = true}, {.seated = true, .leveled = true}}, SELECT_PLACE_WHOLE, SELECT_PLACE_NONE},
         {{{.seated = true, .ready = true}, {.seated = true, .chosen = true, .leveled = true}}, SELECT_PLACE_NONE, SELECT_PLACE_OUTER},

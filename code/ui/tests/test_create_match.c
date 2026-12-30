@@ -94,8 +94,11 @@ static int s_drives[UI_SELECT_PLAYERS] = {0, 1, 2, 3, 4, 5, 6, 7};
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
     (void)owner;
     const UI_SelectRing ring = state->ring; /* the page's own */
+    BayMotion plates[UI_SELECT_SEATS];
+    memcpy(plates, state->plates, sizeof plates);
     *state = s_game;
     state->ring = ring;
+    memcpy(state->plates, plates, sizeof plates);
     for (int i = 0; i < UI_SELECT_PLAYERS; i++)
         state->drives[i] = s_drives[i];
     for (int i = 0; i < UI_SELECT_SEATS; i++)
@@ -325,6 +328,7 @@ static void open_page(int owner) {
     UI_ScreenReset();
     UI_SceneClearAll();
     UI_SelectStateGet()->ring = (UI_SelectRing){0}; /* a new visit, as PLAYERCOUNT.c starts one */
+    memset(UI_SelectStateGet()->plates, 0, sizeof UI_SelectStateGet()->plates);
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the page opens");
     for (int i = 0; i < 2 * STEPS_IN + STEPS_LATE; i++) /* until the late pictures are whole */
         UI_SceneStep(MENU_STEP, nullptr);
@@ -2120,6 +2124,7 @@ static void check_corners(const UI_Assets *assets) {
     /* Two players who are ready and the bots that share their corners, one of them chosen now. */
     for (int i = 0; i < UI_SELECT_SEATS; i++)
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i == 5 || i == 6, .idle = i == 6, .cell = i, .costumes = 1,
+                                         .step = i == 5 ? SELECT_STEP_LEVEL : SELECT_STEP_DONE,
                                          .leveled = i >= 2, .level = 1, .levels = {true, true, true}, .name = "TUROK",
                                          .number = i + 1};
     open_page(UI_SELECT_OWNER_CHARACTER);
@@ -2175,6 +2180,7 @@ static void check_corners(const UI_Assets *assets) {
                "a level the character does not play on takes no press");
     /* The input of a player moves the bot it chooses for, and that of one with nobody left moves nothing. */
     s_game.seat[5].step = SELECT_STEP_FIGHTER;
+    s_game.seat[5].step = SELECT_STEP_FIGHTER;
     s_drives[0] = 5;
     s_drives[1] = SELECT_NOBODY;
     open_page(UI_SELECT_OWNER_CHARACTER);
@@ -2184,6 +2190,82 @@ static void check_corners(const UI_Assets *assets) {
     Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 1, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_NONE, "and a free hand for none");
     s_drives[0] = 0;
     s_drives[1] = 1;
+    memset(&s_game, 0, sizeof s_game);
+}
+
+/** Draws the page and gives the box of the portrait of a seat. */
+static MwuiRect portrait_at(const UI_Assets *assets, int seat) {
+    MwuiRect box = {0};
+    memset(&s_drawn, 0, sizeof s_drawn);
+    Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws");
+    Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + seat, 1920.0f, 1080.0f, &box) == MOTECH_OK, "the seat has a box");
+    return box;
+}
+
+/** Slides the bay of a seat to its end in a way that never turns back, and gives where its portrait stands then. */
+static MwuiRect slide_bay(const UI_Assets *assets, int seat, bool shrinks) {
+    enum { STEPS = 20 };
+    int slid = 0;
+    MwuiRect before = portrait_at(assets, seat);
+    for (int i = 0; i < STEPS; i++) {
+        Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK, "the bay moves");
+        const MwuiRect now = portrait_at(assets, seat);
+        const float change = (now.x1 - now.x0) - (before.x1 - before.x0);
+        Test_Check(shrinks ? change <= 0.0f : change >= 0.0f, "one way alone");
+        slid += change != 0.0f;
+        before = now;
+    }
+    Test_Check(slid >= 6 && slid < STEPS, "it is a slide and it ends");
+    return before;
+}
+
+/** The bay of a bot is empty until its turn, whole while its fighter is chosen, and slides to half beside the plates of its level. */
+static void check_bot_turn(const UI_Assets *assets) {
+    enum { STEEL = 0x2F343C, GOLD = 0x94600F, MAROON = 0x2C0F17, RIM = 0x8A919C };
+    UI_SceneRow row;
+    MwuiRect found;
+    for (int bot = 1; bot < SELECT_CORNERS; bot++) {
+        const int plate = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * bot;
+        memset(&s_game, 0, sizeof s_game);
+        for (int i = 0; i < UI_SELECT_ROSTER; i++)
+            s_game.open[i] = true;
+        for (int i = 0; i < SELECT_CORNERS; i++)
+            s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i > 0, .idle = i > 0, .cell = i, .costumes = 1, .leveled = i > 0,
+                                             .level = 1, .levels = {true, true, true}, .name = "TUROK"};
+        s_drives[0] = 0;
+        open_page(UI_SELECT_OWNER_CHARACTER);
+        const MwuiRect whole = portrait_at(assets, bot);
+        Test_Check(!row_of(UI_SELECT_ID_CHARACTER_VIEW + bot, &row) && !row_of(plate, &row) && fills_in(whole, RIM, &found) == 0 &&
+                       fills_of(NAME_PLATE) == 0 && fills_of(STEEL) == 0,
+                   "a bot whose turn has not come has an empty bay with no badge and no plates");
+
+        s_game.seat[bot].idle = false;
+        s_drives[0] = bot;
+        Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "its turn comes");
+        const MwuiRect turn = portrait_at(assets, bot);
+        Test_Check(row_of(UI_SELECT_ID_CHARACTER_VIEW + bot, &row) && !row_of(plate, &row) && same_box(turn, whole, 0.01f) &&
+                       fills_in(whole, RIM, &found) == 1 && fills_of(NAME_PLATE) == 1 && fills_of(STEEL) == 0,
+                   "its fighter has the whole bay with the badge and no plates");
+
+        s_game.seat[bot].step = SELECT_STEP_LEVEL;
+        Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the fighter is chosen");
+        Test_Check(same_box(portrait_at(assets, bot), whole, 0.01f), "the slide starts at the whole bay");
+        const MwuiRect half = slide_bay(assets, bot, true);
+        Test_Check((half.x1 - half.x0) < 0.51f * (whole.x1 - whole.x0) && (bot % 2 ? half.x1 == whole.x1 : half.x0 == whole.x0),
+                   "the portrait ends in the half at the edge of the page");
+        for (int level = 0; level < UI_SELECT_LEVELS; level++)
+            Test_Check(row_of(plate + level, &row) && (bot % 2 ? row.x1 * 1920.0f <= half.x0 : row.x0 * 1920.0f >= half.x1),
+                       "every level stands beside it");
+        Test_Check(fills_of(STEEL) == UI_SELECT_LEVELS - 1 && fills_of(GOLD) == 1 && fills_of(MAROON) == 0,
+                   "the level in force is gold among plates of steel");
+
+        s_game.seat[bot].step = SELECT_STEP_FIGHTER;
+        Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK && !row_of(plate, &row), "back takes no press on a plate");
+        Test_Check(same_box(portrait_at(assets, bot), half, 0.01f), "the slide back starts at the half");
+        Test_Check(same_box(slide_bay(assets, bot, false), whole, 0.01f) && fills_of(STEEL) == 0 && fills_of(GOLD) == 0,
+                   "and ends at the whole bay with no plates");
+    }
+    s_drives[0] = 0;
     memset(&s_game, 0, sizeof s_game);
 }
 
@@ -2405,6 +2487,7 @@ int main(int argc, char **argv) {
     open_page(MATCH_SCREEN_SCENARIO);
     check_steel(assets);
     check_corners(assets);
+    check_bot_turn(assets);
     check_team_step(assets);
     check_page_arrows(assets);
     check_notice(assets);

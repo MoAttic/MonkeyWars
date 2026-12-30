@@ -327,7 +327,7 @@ static void check_level_plates(const UI_Assets *assets)
     /* One player who is ready chooses for a bot, whose plates name its levels. */
     s_game = (UI_SelectState){0};
     s_game.seat[0] = (UI_SelectSeat){.seated = true, .number = 1, .costumes = 1, .name = "ADON"};
-    s_game.seat[2] = (UI_SelectSeat){.seated = true, .choosing = true, .number = 3, .leveled = true, .level = 1,
+    s_game.seat[2] = (UI_SelectSeat){.seated = true, .choosing = true, .step = SELECT_STEP_LEVEL, .number = 3, .leveled = true, .level = 1,
                                      .levels = {true, true, true}, .costumes = 1, .name = "BASTILLE"};
     s_drives[0] = 2;
     open_screen(assets, UI_SELECT_OWNER_CHARACTER);

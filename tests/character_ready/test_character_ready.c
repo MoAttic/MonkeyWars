@@ -107,14 +107,17 @@ _Noreturn void G_Fatal(const char *format, ...) {
 }
 
 static int s_choices; /* how often a fighter was heard to be locked in */
+static int s_turns;   /* how often the turn of another fighter was heard with it */
 
 void UI_SceneRaise(int layer, int events) {
     if (UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN) {
         Test_Check(layer == UI_LAYER_MENU && events == MWUI_EVENT_MOVE_SOUND, "the bots that fold away raise a tick alone");
         return;
     }
-    Test_Check(layer == UI_LAYER_MENU && events == MWUI_EVENT_CHOICE, "the page raises the choice of a fighter alone");
+    Test_Check(layer == UI_LAYER_MENU && (events & ~MWUI_EVENT_MOVE_SOUND) == MWUI_EVENT_CHOICE,
+               "the page raises the choice of a fighter and the turn it starts alone");
     s_choices++;
+    s_turns += (events & MWUI_EVENT_MOVE_SOUND) != 0;
 }
 
 void Fighter_PlaySelect(int number) {
@@ -730,34 +733,45 @@ static void check_match_bots(void) {
     for (int bot = 1; bot < 4; bot++) {
         const UI_SelectSeat *seat = &page->seat[bot];
         Test_Check(seat->seated && seat->choosing && seat->idle && seat->leveled && seat->number == bot + 1 &&
-                       page->open[seat->cell] && seat->levels[seat->level],
-                   "a bot waits on a character the page offers, on a level that one plays on");
+                       page->open[seat->cell] && seat->levels[seat->level] && UI_SelectSeatPlace(page, bot) == SELECT_PLACE_NONE,
+                   "a bot waits unseen on a character the page offers, on a level that one plays on");
     }
     Test_Check(page->drives[0] == 0, "the player starts on the own fighter");
-    s_choices = 0;
-    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && s_choices == 1, "a choice is heard");
+    s_choices = s_turns = 0;
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && s_choices == 1 && s_turns == 1,
+               "a choice is heard, and the turn of the bot with it");
     page = shown(UI_SELECT_OWNER_CHARACTER);
     Test_Check(page->drives[0] == 1 && !page->seat[1].idle && page->seat[2].idle, "and the player goes on to the first bot");
+    Test_Check(UI_SelectSeatPlace(page, 1) == SELECT_PLACE_WHOLE && UI_SelectSeatPlace(page, 2) == SELECT_PLACE_NONE,
+               "which has its whole bay while the next one waits unseen");
     Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0) == MOTECH_OK && entry_of(1)->kind == KEY_SIXTH, "its cursor moves");
     enum { PLATE = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS };
-    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, PLATE, 0) == MOTECH_OK && entry_of(1)->level == 0 && Menu_FighterStep(1) == SELECT_STEP_FIGHTER,
-               "a press on a plate sets the level at once");
-    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0) == MOTECH_OK && entry_of(1)->level == 0 && entry_of(1)->choice == 0,
+    const int dealt = entry_of(1)->level;
+    for (int level = 0; level < UI_SELECT_LEVELS; level++) {
+        Test_Check(act_as(1, MWUI_ACT_ACTIVATE, PLATE + level, 0) == MOTECH_OK && entry_of(1)->level == dealt &&
+                       Menu_FighterStep(1) == SELECT_STEP_FIGHTER,
+                   "no plate takes a press before the fighter is chosen");
+    }
+    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0) == MOTECH_OK && entry_of(1)->level == dealt && entry_of(1)->choice == 0,
                "the strap turns nothing for a bot");
-    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, PLATE + 1, 0) == MOTECH_OK && entry_of(1)->level == 1, "another plate, another level");
     memset(s_unlocked, true, sizeof s_unlocked);
-    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIXED, 0) == MOTECH_OK && entry_of(1)->level == 2 &&
-                   act_as(1, MWUI_ACT_ACTIVATE, PLATE, 0) == MOTECH_OK && entry_of(1)->level == 2,
+    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_FIXED, 0) == MOTECH_OK && entry_of(1)->level == 2 &&
+                   act_as(1, MWUI_ACT_FOCUS, PLATE, 0) == MOTECH_OK && entry_of(1)->level == 2 &&
+                   act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK,
                "a character that plays on HARD alone stays there");
-    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && entry_of(1)->level == 1,
-               "and the level chosen before comes back with another one");
-    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && s_choices == 2 &&
-                   entry_of(1)->selectionState == 1 && shown(UI_SELECT_OWNER_CHARACTER)->seat[1].step == SELECT_STEP_LEVEL,
-               "accept on the character is heard and goes on to the level");
+    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && entry_of(1)->level == dealt,
+               "and the level from before comes back with another one");
+    s_choices = s_turns = 0;
+    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && s_choices == 1 && s_turns == 0 &&
+                   entry_of(1)->selectionState == 1 && shown(UI_SELECT_OWNER_CHARACTER)->seat[1].step == SELECT_STEP_LEVEL &&
+                   UI_SelectSeatPlace(&s_select, 1) == SELECT_PLACE_OUTER,
+               "accept on the character is heard and goes on to the level beside it");
     Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && entry_of(1)->kind == KEY_EIGHTH,
                "a pointer over the grid leaves the character");
-    Test_Check(act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Menu_FighterStep(1) == SELECT_STEP_FIGHTER && entry_of(0)->selectionState == 3,
-               "back returns to the character");
+    Test_Check(act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Menu_FighterStep(1) == SELECT_STEP_FIGHTER && entry_of(0)->selectionState == 3 &&
+                   UI_SelectSeatPlace(shown(UI_SELECT_OWNER_CHARACTER), 1) == SELECT_PLACE_WHOLE,
+               "back returns to the character and the whole bay");
+    s_turns = 0;
     Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK &&
                    act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && entry_of(1)->kind == KEY_FIRST &&
                    act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK,
@@ -766,8 +780,9 @@ static void check_match_bots(void) {
                    entry_of(1)->level == 1,
                "the cursor turns the level");
     Test_Check(act_as(1, MWUI_ACT_ACTIVATE, PLATE + 1, 0) == MOTECH_OK && entry_of(1)->selectionState == 3 &&
-                   g_joinRequestEntries[0].id == Key_GetCharacterPreviewModel(KEY_EIGHTH) && g_joinRequestEntries[0].variant == 1,
-               "the bot goes into the match with its level");
+                   g_joinRequestEntries[0].id == Key_GetCharacterPreviewModel(KEY_EIGHTH) && g_joinRequestEntries[0].variant == 1 &&
+                   s_turns == 1,
+               "the bot goes into the match with its level, and the turn of the next one is heard");
     Test_Check(act_as(2, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Menu_FighterStep(1) == SELECT_STEP_LEVEL && entry_of(0)->selectionState == 3,
                "back takes the last bot back first, on its level");
     Test_Check(act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Menu_FighterStep(1) == SELECT_STEP_FIGHTER, "then its character");

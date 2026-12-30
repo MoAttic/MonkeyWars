@@ -37,7 +37,7 @@ extern void Items_SetDefaultPlayerName(u8 *record);
 extern s32 Menu_CountCostumes(s32 player, s32 key);
 extern bool Menu_PlayerIsChoosing(s32 player);
 extern int Menu_ChoosePlayerCharacter(s32 player, s32 row);
-extern int Menu_StepPlayerCostume(s32 player);
+extern int Menu_StepPlayerCostume(s32 player, s32 way);
 extern int Menu_ConfirmPlayerCharacter(s32 player);
 extern int Menu_ReopenPlayerCharacter(s32 player);
 extern void Menu_RandomizeCharacterPreview(s32 player);
@@ -227,7 +227,7 @@ static void check_indices(void) {
         Test_Check(!Menu_PlayerIsChoosing(player), "no selection, nobody chooses");
         Test_Check(Menu_ChoosePlayerCharacter(player, INT_MIN) == MOTECH_ERR_INVALID,
                    "no selection to choose in");
-        Test_Check(Menu_StepPlayerCostume(player) == MOTECH_ERR_INVALID, "no costume to step");
+        Test_Check(Menu_StepPlayerCostume(player, 1) == MOTECH_ERR_INVALID, "no costume to step");
         Test_Check(Menu_ConfirmPlayerCharacter(player) == MOTECH_ERR_INVALID,
                    "no character to confirm");
         Test_Check(Menu_ReopenPlayerCharacter(player) == MOTECH_ERR_NOT_FOUND,

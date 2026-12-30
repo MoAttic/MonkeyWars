@@ -449,7 +449,7 @@ void Gobjinst_InitializeActor(void *actor, s32 model, s32 kind, s32 unused, void
     (void)extra;
     draw->flags = 0;
     draw->currentTrack.blending = 1;
-    draw->type = 0;
+    draw->type = (u16)kind;
     draw->modelIndex = 0;
     memset(&draw->transform, 0, sizeof draw->transform);
     Seam_MixInt(model);

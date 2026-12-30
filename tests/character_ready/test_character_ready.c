@@ -1503,7 +1503,7 @@ static void check_no_selection(void) {
     Test_Check(g_characterSelectionMenu == nullptr, "no selection is open");
     (void)UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER);
     Test_Check(Menu_ConfirmPlayerCharacter(0) == MOTECH_ERR_INVALID && Menu_ChoosePlayerCharacter(0, 0) == MOTECH_ERR_INVALID &&
-                   Menu_StepPlayerCostume(0) == MOTECH_ERR_INVALID && Menu_ReopenPlayerCharacter(0) == MOTECH_ERR_NOT_FOUND,
+                   Menu_StepPlayerCostume(0, 1) == MOTECH_ERR_INVALID && Menu_ReopenPlayerCharacter(0) == MOTECH_ERR_NOT_FOUND,
                "nothing turns or confirms without a selection");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO, "the page still closes");
 }

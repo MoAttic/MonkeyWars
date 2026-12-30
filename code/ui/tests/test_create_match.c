@@ -95,11 +95,8 @@ static int s_drives[UI_SELECT_PLAYERS] = {0, 1, 2, 3, 4, 5, 6, 7};
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
     (void)owner;
     const UI_SelectRing ring = state->ring; /* the page's own */
-    BayMotion plates[UI_SELECT_SEATS];
-    memcpy(plates, state->plates, sizeof plates);
     *state = s_game;
     state->ring = ring;
-    memcpy(state->plates, plates, sizeof plates);
     for (int i = 0; i < UI_SELECT_PLAYERS; i++)
         state->drives[i] = s_drives[i];
     for (int i = 0; i < UI_SELECT_SEATS; i++)
@@ -336,7 +333,6 @@ static void open_page(int owner) {
     UI_ScreenReset();
     UI_SceneClearAll();
     UI_SelectStateGet()->ring = (UI_SelectRing){0}; /* a new visit, as PLAYERCOUNT.c starts one */
-    memset(UI_SelectStateGet()->plates, 0, sizeof UI_SelectStateGet()->plates);
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the page opens");
     for (int i = 0; i < 2 * STEPS_IN + STEPS_LATE; i++) /* until the late pictures are whole */
         UI_SceneStep(MENU_STEP, nullptr);

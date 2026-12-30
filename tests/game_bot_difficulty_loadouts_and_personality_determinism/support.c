@@ -139,14 +139,13 @@ static void check_human(const Shared_PlayerSettingsRecord *seat) {
 }
 
 static void check_bot(const Shared_PlayerSettingsRecord *seat) {
-    Test_Check(seat->team < TIERS && seat->variant == seat->team,
-               "a bot has a tier and its costume");
+    Test_Check(seat->team < TIERS && seat->variant < TIERS, "a bot has a tier, and a costume of its own");
     Test_Check(seat->rank == 4, "a Quickmatch bot has no team color");
     const RewardTierRow *row =
-        &g_rewardItemTiers[seat->team * COLUMNS + Fighter_RosterRow(seat->character)];
-    Test_Check(row->id == -1 || row->id == seat->character, "the tier row is the character's");
+        &g_rewardItemTiers[seat->variant * COLUMNS + Fighter_RosterRow(seat->character)];
+    Test_Check(row->id == -1 || row->id == seat->character, "the row of the costume is the character's");
     Test_Check(strcmp((const char *)seat->name, row->text[0]) == 0,
-               "a bot has the name of its tier and character");
+               "a bot has the name of its costume and character");
 }
 
 void Fixture_CheckMatch(int humans) {

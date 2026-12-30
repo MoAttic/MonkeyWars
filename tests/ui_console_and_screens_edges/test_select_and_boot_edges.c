@@ -14,6 +14,7 @@
 #include "../test_menu_steps.h"
 #include "test_check.h"
 #include "test_matrix.h"
+#include "ui/archive_art.h"
 #include "ui/button_icons.h"
 #include "ui/screens/content_screen.h"
 #include "ui/screens/expansions_screen.h"
@@ -569,6 +570,9 @@ static UI_Assets *fixture_assets(void)
         Test_Text(key, sizeof key, "%04d", i);
         Test_Check(UI_AssetsAddImage(assets, key, &one) == MOTECH_OK, "a picture joins the set");
     }
+    static const char *const inks[] = {UI_ART_INK_CURSOR, UI_ART_INK_ARROW_LEFT, UI_ART_INK_ARROW_RIGHT, UI_ART_INK_OK, "ink/ui/0000"};
+    for (size_t i = 0; i < sizeof inks / sizeof inks[0]; i++)
+        Test_Check(UI_AssetsAddImage(assets, inks[i], &one) == MOTECH_OK, "and so do the inks of the select pages");
     return assets;
 }
 

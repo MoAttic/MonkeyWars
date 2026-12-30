@@ -55,12 +55,14 @@ static void check_seat(s32 seat)
 {
     const struct PlayerJoinRequestEntry *entry = &g_joinRequestEntries[seat];
 
-    Test_Check(entry->variant >= 0 && entry->variant <= 2 && entry->variantC == entry->variant, "a seat has one tier");
+    Test_Check(entry->variant >= 0 && entry->variant <= 2, "a seat has one tier");
+    Test_Check(entry->variantC >= 0 && entry->variantC <= 2, "and one skin, whatever the tier is");
     Test_Check(entry->word8 == 4, "a seat has the random mode");
     const s32 row = Join_FindJoinModelIndex(entry->variant, entry->id);
     const RewardTierRow *reward = &g_rewardItemTiers[entry->variant * TIER_ROWS + row];
     Test_Check(entry->id >= 0 && reward->id == entry->id, "a seat has a character of its tier");
-    Test_Check(strcmp(entry->name, reward->text[0]) == 0, "a seat has the name of its character");
+    Test_Check(strcmp(entry->name, g_rewardItemTiers[entry->variantC * TIER_ROWS + row].text[0]) == 0,
+               "a seat has the name of its character in that skin");
 }
 
 /* The first level whose budget covers the score, which is the rank the join screen shows. */

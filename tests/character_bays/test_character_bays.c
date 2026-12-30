@@ -177,6 +177,9 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     return s_model_missing ? NULL : &self->copy4;
 }
 
+/** The bodies of the fighters, each with a number of its own here. */
+int g_characterModelIds[CHARACTER_BODIES] = {100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119};
+
 /** The skin the last fighter was dressed in. */
 static s32 s_worn;
 

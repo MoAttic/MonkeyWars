@@ -473,7 +473,9 @@ int PlayerSelect_Act(const MwuiAction *action, PlayerSelectAnswer *answer)
 int PlayerSelect_Typist(void)
 {
     const int player = PlayerSelect_Active();
-    return player_count() > 0 && state.panel[player].phase == PLAYER_NAMING ? player : -1;
+    if (player < 0 || player >= player_count())
+        return -1;
+    return state.panel[player].phase == PLAYER_NAMING ? player : -1;
 }
 
 /**

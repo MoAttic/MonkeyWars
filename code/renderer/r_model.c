@@ -3045,6 +3045,20 @@ static void pass_rig(const DrawArgs *args, const R_DrawState *ds, R_Pass *pass) 
 }
 
 /**
+ * Tells whether two matrices are the same.
+ *
+ * @param one A matrix.
+ * @param other Another one.
+ * @return True when every value of them is equal.
+ */
+static bool same_matrix(const float one[16], const float other[16]) {
+    for (int i = 0; i < 16; ++i)
+        if (one[i] != other[i])
+            return false;
+    return true;
+}
+
+/**
  * Finds the outline of a preview, or starts one. All draws of one caster through one view are one body. The caller holds the
  * lock.
  *
@@ -3054,7 +3068,7 @@ static void pass_rig(const DrawArgs *args, const R_DrawState *ds, R_Pass *pass) 
  */
 static BodyOutline *outline_of(uint64_t caster, const float view[16]) {
     for (BodyOutline *own = frame_lights.outlines; own; own = own->next)
-        if (own->caster == caster && memcmp(own->view, view, sizeof own->view) == 0)
+        if (own->caster == caster && same_matrix(own->view, view))
             return own;
     BodyOutline *own = arena_alloc(sizeof *own);
     if (!own)

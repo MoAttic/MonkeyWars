@@ -47,7 +47,7 @@ static void draw(const float view[16], const R_OutlinePart *parts, Read *out) {
 /* Where a place falls in the cells, as the shader finds it. */
 static void cell_of(const Read *read, float x, float y, float z, float cell[2]) {
     float sum[3];
-    for (int i = 0; i < 3; ++i)
+    for (size_t i = 0; i < 3; ++i)
         sum[i] = read->place[4 * i] * x + read->place[4 * i + 1] * y + read->place[4 * i + 2] * z + read->place[4 * i + 3];
     cell[0] = sum[0] / sum[2];
     cell[1] = sum[1] / sum[2];

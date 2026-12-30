@@ -1485,8 +1485,9 @@ static void test_outline_settings(void) {
         Test_Check(R_ViewSet(0, deep, modelview) == MOTECH_OK, "a view is set");
         frame_open();
         for (uint32_t n = 0; n < 2 * BAYS; ++n) {
-            bay.caster = 700 + n / 2;
-            translation(bones[0], (float)(n / 2), 0.0f, 0.0f);
+            const uint32_t place = n / 2;
+            bay.caster = 700 + place;
+            translation(bones[0], (float)place, 0.0f, 0.0f);
             Test_Check(R_ModelDraw(model, 0, bones, 2, &bay) == MOTECH_OK, "a preview in two draws");
         }
         R_FramePacket packet = {0};
@@ -1502,7 +1503,8 @@ static void test_outline_settings(void) {
         const MoTechLightRow *outlines = set->lights + set->light_count + set->preview_count;
         if (i == 0)
             memcpy(first, outlines, sizeof first);
-        Test_Check(memcmp(first, outlines, sizeof first) == 0, "the outlines are the same at every setting");
+        Test_Check(memcmp((const uint8_t *)first, (const uint8_t *)outlines, sizeof first) == 0,
+                   "the outlines are the same at every setting");
         R_FramePacketFree(&packet);
     }
     float cells[R_OUTLINE_CELLS * R_OUTLINE_CELLS], most = 0.0f;

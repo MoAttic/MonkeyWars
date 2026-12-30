@@ -120,10 +120,11 @@ static int card(const Pool *deck, int64_t at) {
  * Shuffles numbers.
  * @param rng The stream.
  * @param value The numbers.
- * @param count How many there are.
+ * @param count How many there are, no more than a pool holds.
  */
 static void shuffle(MoTechRng *rng, int *value, int count) {
-    for (int i = count - 1; i > 0; i--) {
+    const int held = count < POOL_MOST ? count : POOL_MOST;
+    for (int i = held - 1; i > 0; i--) {
         const int j = draw(rng, 0, i + 1), kept = value[i];
         if (j >= i) {
             continue; /* it stays in its place */

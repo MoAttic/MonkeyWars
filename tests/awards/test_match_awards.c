@@ -85,10 +85,14 @@ static MoTechVfs *s_vfs;
 static int s_winner = -1, s_shown[4], s_images;
 static char s_keys[4][2][HONORS_KEY_BYTES];
 static bool s_online;
+static const char *s_rules; /* the active mod that changes the rules, nullptr for none */
 static HonorsSource s_source; /* what the pages read */
 
 MoTechVfs *Geometry_ModelsVfs(void) {
     return s_vfs;
+}
+const char *Pack_GameplayMod(void) {
+    return s_rules;
 }
 bool Net_GameInMatch(void) {
     return s_online;
@@ -271,6 +275,21 @@ static void the_trophy(void) {
                "a player who had it before gets no late news");
 }
 
+/** A mod that changes the rules has a record of its own, and its medals are none of the cartridge. */
+static void a_record_of_a_mod(void) {
+    memset(g_localPlayerProfiles[1].name, 0, sizeof g_localPlayerProfiles[1].name);
+    memcpy(g_localPlayerProfiles[1].name, "MODDER", 6);
+    memset(g_localPlayerProfiles[1].achievementFlags, 0xFF, 6);
+    seat(2, 2);
+    s_winner = 1;
+    s_rules = "arcade";
+    Awards_MatchEnd();
+    s_rules = nullptr;
+    Test_Check(file_has("user/achievements/player-MODDER.json", "\"career.matches\": 1") &&
+                   !file_has("user/achievements/player-MODDER.json", "ragewars.medal"),
+               "the match counts for the career and no medal of the mod for Rage Wars");
+}
+
 /** The active mod counts for itself and its file is read from its folder. */
 static void a_mod(void) {
     static const char json[] = "{\"game\": \"arcade\", \"achievements\": [{\"id\": \"arcade.first_win\", \"name\": \"Insert Coin\","
@@ -304,6 +323,7 @@ int main(void) {
     the_career();
     the_tally();
     the_trophy();
+    a_record_of_a_mod();
     a_mod();
     Awards_Shutdown();
     motech_vfs_destroy(s_vfs);

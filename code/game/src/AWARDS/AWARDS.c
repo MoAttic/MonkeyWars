@@ -26,6 +26,7 @@
 #include "assets/builtin_art.h"
 #include "assets/pack_additive.h"
 #include "assets/pack_cast.h"
+#include "assets/pack_plugin.h"
 #include "motech/render.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
@@ -348,14 +349,15 @@ void Awards_Report(int player, const char *game, const char *counter, uint32_t v
 
 /**
  * Reports the medals of the cartridge and the trophy of a player, each medal under its own counter. What a player brings on a
- * Controller Pak the profile has never seen is taken over in silence and has no time.
+ * Controller Pak the profile has never seen is taken over in silence and has no time. While a mod that changes the rules is active the
+ * record belongs to that mod (PORT/PLAYER_STORE.H), and what is won there is no medal of the cartridge.
  * @param player The player.
  * @param ended A match has just ended, so the medals it gave are earned now.
  */
 static void report_ragewars(int player, bool ended) {
     MoTechAchievements *all = profile_of(player);
     const uint8_t *record = (const uint8_t *)&g_localPlayerProfiles[player];
-    if (all == nullptr) {
+    if (all == nullptr || Pack_GameplayMod() != nullptr) {
         return;
     }
     int (*const report)(MoTechAchievements *, const char *, const char *, uint32_t) =

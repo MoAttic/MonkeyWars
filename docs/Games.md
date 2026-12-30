@@ -58,6 +58,13 @@ itself and do not move its progress. When a mod is switched, every player goes b
 
 A guest has neither store.
 
+## Awards and career
+
+`achievements/player-<NAME>.json` holds what **Honors** shows beside the record of the cartridge: the awards of MonkeyWars, the games
+and the mods with the time each was earned, and the career counters of the player. `code/game/src/AWARDS` writes it after each match and
+never writes a Controller Pak. The medals of *Turok: Rage Wars* are read from its record, and not while a mod that changes the rules is
+active.
+
 ## Who writes a Controller Pak
 
 The test `controller_pak_writers` fails on any other caller.

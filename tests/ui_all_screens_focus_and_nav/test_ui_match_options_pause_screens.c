@@ -324,6 +324,7 @@ static Above above_of(const UI_SceneRow *rows, int count, float y) {
  * nothing to lead on to keeps that space over GO BACK alone. */
 static void check_foot(int owner, int on, int back, FootKind kind) {
     const float unit = 1.0f / mwui_theme_shared()->design_h, near = 0.02f * unit, gap = mwui_theme_shared()->spacing.gap * unit;
+    const float whole = 0.51f * unit; /* a page of the menu grid rounds its edges, here to units of the design */
     const int layer = open_alone(owner);
     UI_SceneRow rows[UI_SCENE_MAX_BOXES];
     const int count = UI_SceneRows(layer, rows, UI_SCENE_MAX_BOXES);
@@ -335,18 +336,17 @@ static void check_foot(int owner, int on, int back, FootKind kind) {
     Test_Check(first && last, "the menu has its actions");
     const float first_middle = 0.5f * (first->y0 + first->y1), last_middle = 0.5f * (last->y0 + last->y1);
     for (int i = 0; i < count; ++i)
-        Test_Check(rows[i].y1 <= last->y1 + near, "nothing stands under GO BACK");
+        Test_Check(0.5f * (rows[i].y0 + rows[i].y1) <= last_middle + near, "nothing stands under GO BACK");
     const Above above = above_of(rows, count, first_middle - near);
     const float room = first->y0 - above.edge, clear = MWUI_ACTIONS_GAP * unit + 2.0f * gap;
     bool right = kind == FOOT_ROWS ? fabsf(room - clear) <= near : room >= clear - near;
     if (kind == FOOT_GRID)
-        right = fabsf(1080.0f * last_middle - STEEL_GO_BACK) < 1.0f &&
-                1080.0f * (first_middle - above.middle) >= STEEL_ACTIONS_CLEAR - 0.5f;
+        right = fabsf(last_middle - STEEL_GO_BACK / 1080.0f) <= whole && first_middle - above.middle >= STEEL_ACTIONS_CLEAR / 1080.0f - whole;
     if (!right)
         (void)fprintf(stderr, "screen %d: %.2f units over the actions\n", owner, (double)(room / unit));
     Test_Check(right, "the clear space of every menu stands over its actions");
     if (on && kind == FOOT_GRID)
-        Test_Check(fabsf(1080.0f * first_middle - STEEL_CONTINUE) < 1.0f, "the action that leads on has one height");
+        Test_Check(fabsf(first_middle - STEEL_CONTINUE / 1080.0f) <= whole, "the action that leads on has one height");
     else if (on)
         Test_Check(fabsf(last->y0 - first->y1 - gap) <= near, "GO BACK stands right under the action that leads on");
 }

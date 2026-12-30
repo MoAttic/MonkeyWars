@@ -25,7 +25,9 @@ enum { CELL_W = 4, CELL_H = 8 };
     static_assert(true)
 
 typedef struct Count {
-    int slices, text;
+    int slices, text, plain;
+    MoTechRect fill; /* the last flat quad, which is the caret */
+    MoTechRect bar[2]; /* the first two flat quads: the track and the thumb of the scroll bar */
 } Count;
 
 OK_CALLBACK(ok_begin, void *, uint32_t, uint32_t);
@@ -41,8 +43,14 @@ OK_CALLBACK(ok_cam, void *, const MoTechCamera *);
 static int count_quad(void *s, const MoTechQuad *q)
 {
     Count *c = s;
-    if (q->src.w == (float)CELL_W)
+    if (q->image && q->src.w == (float)CELL_W)
         ++c->text;
+    if (!q->image) {
+        if (c->plain < 2)
+            c->bar[c->plain] = q->dst;
+        ++c->plain;
+        c->fill = q->dst;
+    }
     return MOTECH_OK;
 }
 /**
@@ -76,6 +84,96 @@ static int ok_read(void *s, uint8_t *o, size_t c, uint32_t *w, uint32_t *h)
 }
 
 /**
+ * Draws the console at 640 by 480 after fitting it and answers what was drawn.
+ * @param assets the assets
+ * @param api the renderer table over count
+ * @param console the console
+ * @param count the counters of the table
+ * @return what one frame drew
+ */
+static Count draw(const UI_Assets *assets, const MoTechRendererApi *api, MoTechConsole *console, Count *count)
+{
+    *count = (Count){0};
+    Test_Check(UI_ConsoleFit(assets, console, 640, 480, 240) == MOTECH_OK, "the console fits its view");
+    Test_Check(UI_ConsoleEmit(assets, api, console, 640, 480, 240) == MOTECH_OK, "the console draws");
+    return *count;
+}
+
+/**
+ * The caret stands at the cursor and stays in the drawer.
+ * @param assets the assets
+ * @param api the renderer table over count
+ * @param console an open console with an empty log and line
+ * @param count the counters of the table
+ */
+static void check_caret(const UI_Assets *assets, const MoTechRendererApi *api, MoTechConsole *console, Count *count)
+{
+    const float empty = draw(assets, api, console, count).fill.x;
+    motech_console_input_text(console, "ABCD");
+    const float end = draw(assets, api, console, count).fill.x;
+    motech_console_input_move(console, MOTECH_CONSOLE_MOVE_LEFT);
+    const float left = draw(assets, api, console, count).fill.x;
+    motech_console_input_move(console, MOTECH_CONSOLE_MOVE_HOME);
+    Test_Check(empty < left && left < end && draw(assets, api, console, count).fill.x == empty,
+               "the caret moves with the cursor");
+    for (int i = 0; i < 100; ++i)
+        motech_console_input_text(console, "WW");
+    const Count home = draw(assets, api, console, count);
+    motech_console_input_move(console, MOTECH_CONSOLE_MOVE_END);
+    const Count tail = draw(assets, api, console, count);
+    Test_Check(home.fill.x < 640.0f && tail.fill.x < 640.0f && tail.fill.x > end && tail.plain == 1,
+               "a line wider than the drawer keeps its caret in sight at both ends");
+    motech_console_set_open(console, false);
+    motech_console_set_open(console, true);
+}
+
+/**
+ * The scroll bar comes with a log longer than the drawer, its thumb follows the scrollback, and a page stops at the oldest
+ * line.
+ * @param assets the assets
+ * @param api the renderer table over count
+ * @param console an open console with an empty log and line
+ * @param count the counters of the table
+ */
+static void check_scrollback(const UI_Assets *assets, const MoTechRendererApi *api, MoTechConsole *console, Count *count)
+{
+    motech_console_print(console, "A");
+    Test_Check(draw(assets, api, console, count).plain == 1, "a short log has a caret and no scroll bar");
+    motech_console_scroll(console, 5);
+    Test_Check(motech_console_scroll_offset(console) == 0, "and does not scroll");
+    for (int i = 0; i < 60; ++i)
+        motech_console_print(console, "B");
+    const Count newest = draw(assets, api, console, count);
+    Test_Check(newest.plain == 3, "a long log has a track, a thumb and the caret");
+    const int rows = newest.text - 1; /* a B a row and the mark of the prompt */
+    motech_console_scroll_pages(console, 1);
+    Test_Check(motech_console_scroll_offset(console) == (size_t)rows - 1, "a page keeps one line in sight");
+    const Count paged = draw(assets, api, console, count);
+    Test_Check(paged.bar[1].y < newest.bar[1].y && paged.text > newest.text,
+               "the thumb rises and the prompt row counts the newer lines");
+    motech_console_scroll_pages(console, 100);
+    const Count oldest = draw(assets, api, console, count);
+    Test_Check(motech_console_scroll_offset(console) == (size_t)(61 - rows) && oldest.bar[1].y == oldest.bar[0].y,
+               "at the oldest page the thumb is at the top");
+    Test_Check(newest.bar[1].y + newest.bar[1].h <= newest.bar[0].y + newest.bar[0].h + 1.0f, "the thumb stays on its track");
+    motech_console_input_text(console, "echo C");
+    Test_Check(motech_console_submit(console) == MOTECH_OK && motech_console_scroll_offset(console) == 0,
+               "a submit returns to the newest line");
+    const Count back = draw(assets, api, console, count);
+    Test_Check(back.plain == 3 && fabsf(back.bar[1].y + back.bar[1].h - back.bar[0].y - back.bar[0].h) <= 1.5f,
+               "and the thumb to the foot of the track");
+    motech_console_log_clear(console);
+
+    /* Every character of a line wider than the drawer is drawn, in as many rows as it takes. */
+    char wide[201];
+    memset(wide, 'W', sizeof wide - 1);
+    wide[sizeof wide - 1] = '\0';
+    motech_console_print(console, wide);
+    Test_Check(draw(assets, api, console, count).text == 200 + 1, "a wide line is wrapped and not cut");
+    motech_console_log_clear(console);
+}
+
+/**
  * Runs the console view checks over a real MoTech console.
  * @return MOTECH_OK or a negative MoTechStatus
  */
@@ -103,7 +201,7 @@ int main(void)
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     MoTechConsole *console = motech_console_create(cvars);
     Test_Check(console != nullptr, "a console");
-    Count count = {0, 0};
+    Count count = {0};
     const MoTechRendererApi api = {&count, ok_begin, ok_clear, ok_view, ok_cam, count_quad, count_slice, ok_mesh, ok_end,
                                    ok_read, ok_reload};
     Test_Check(UI_ConsoleEmit(assets, &api, console, 640, 480, 240) == MOTECH_OK && count.slices == 0 && count.text == 0,
@@ -113,13 +211,13 @@ int main(void)
     motech_console_input_text(console, "ECHO");
     Test_Check(UI_ConsoleEmit(assets, &api, console, 640, 480, 240) == MOTECH_OK, "an open console draws");
     Test_Check(count.slices == 1, "the drawer is one 9 slice");
-    /* the prompt "> ECHO_" has 6 visible glyphs besides blanks and the log line HELLO has 5 */
-    Test_Check(count.text >= 5 + 6, "the log line and the prompt are drawn from the atlas");
+    /* the prompt "> ECHO" has 5 visible glyphs besides blanks and the log line HELLO has 5 */
+    Test_Check(count.text == 5 + 5 && count.plain == 1, "the log line and the prompt are drawn from the atlas, the caret flat");
     Test_Check(UI_ConsoleEmit(assets, &api, console, 640, 480, 0) == MOTECH_ERR_INVALID,
                "a console needs its design height");
 
     static const float bad[] = {0.0f, -1.0f, NAN, INFINITY, -INFINITY};
-    count = (Count){0, 0};
+    count = (Count){0};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
         Test_Check(UI_ConsoleEmit(assets, &api, console, bad[i], 480, 240) == MOTECH_ERR_INVALID &&
                        UI_ConsoleEmit(assets, &api, console, 640, bad[i], 240) == MOTECH_ERR_INVALID &&
@@ -130,17 +228,29 @@ int main(void)
     /* Every matrix size draws the drawer, and the same words the same way twice. */
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
         const float w = (float)test_matrix_sizes[i].width, h = (float)test_matrix_sizes[i].height;
-        count = (Count){0, 0};
+        count = (Count){0};
         Test_Check(UI_ConsoleEmit(assets, &api, console, w, h, 240) == MOTECH_OK && count.slices == 1,
                    test_matrix_sizes[i].label);
         const int text = count.text;
-        count = (Count){0, 0};
+        count = (Count){0};
         Test_Check(UI_ConsoleEmit(assets, &api, console, w, h, 240) == MOTECH_OK && count.text == text,
                    test_matrix_sizes[i].label);
     }
-    count = (Count){0, 0};
+    count = (Count){0};
+    Test_Check(UI_ConsoleFit(assets, console, 4, 2000, 240) == MOTECH_OK, "a window with no room for words fits nothing");
     Test_Check(UI_ConsoleEmit(assets, &api, console, 4, 2000, 240) == MOTECH_OK && count.slices == 1 && count.text == 0,
                "a window with no room between the drawer's sides shows the drawer alone");
+    Test_Check(UI_ConsoleFit(nullptr, console, 640, 480, 240) == MOTECH_ERR_INVALID &&
+                   UI_ConsoleFit(assets, nullptr, 640, 480, 240) == MOTECH_ERR_INVALID &&
+                   UI_ConsoleFit(assets, console, NAN, 480, 240) == MOTECH_ERR_INVALID,
+               "a fit needs the assets, a console and a size");
+
+    motech_console_log_clear(console);
+    motech_console_set_open(console, false);
+    Test_Check(UI_ConsoleFit(assets, console, 640, 480, 240) == MOTECH_OK, "a closed console fits");
+    motech_console_set_open(console, true);
+    check_caret(assets, &api, console, &count);
+    check_scrollback(assets, &api, console, &count);
 
     motech_console_destroy(console);
     motech_cvar_registry_destroy(cvars);

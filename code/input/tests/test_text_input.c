@@ -264,6 +264,105 @@ static void console_and_name_entry_overlap(void)
 }
 
 /**
+ * Checks the pending line of the console and its cursor.
+ * @param line The expected line.
+ * @param cursor The expected cursor.
+ */
+static void pending(const char *line, size_t cursor)
+{
+    const MoTechConsole *c = motech_engine_console(InTest_Engine());
+    TEST_CHECK(strcmp(motech_console_input_line(c), line) == 0);
+    TEST_CHECK(motech_console_input_cursor(c) == cursor);
+}
+
+/**
+ * Turns the wheel.
+ * @param notches The travel, up is positive.
+ */
+static void wheel(float notches)
+{
+    SDL_Event event = {0};
+    event.type = SDL_EVENT_MOUSE_WHEEL;
+    event.wheel.y = notches;
+    IN_SdlEvent(&event);
+}
+
+/**
+ * The keys of an open console edit its line, recall its history and scroll its log in the order they come, also within one
+ * frame. A held key repeats and Enter does not.
+ */
+static void console_keys(void)
+{
+    MoTechConsole *c = motech_engine_console(InTest_Engine());
+    motech_console_log_clear(c);
+    console(true);
+    (void)InTest_Frame();
+    text("echo oe");
+    key(SDL_SCANCODE_LEFT, SDLK_LEFT);
+    text("n");
+    pending("echo one", 7);
+    key(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    text("echo two");
+    key(SDL_SCANCODE_KP_ENTER, SDLK_KP_ENTER);
+    TEST_CHECK(motech_console_log_count(c) == 4 && strcmp(motech_console_log_line(c, 0), "> echo one") == 0 &&
+               strcmp(motech_console_log_line(c, 1), "one") == 0 && strcmp(motech_console_log_line(c, 3), "two") == 0);
+
+    text("draft");
+    key(SDL_SCANCODE_UP, SDLK_UP);
+    pending("echo two", 8);
+    key(SDL_SCANCODE_UP, SDLK_UP);
+    pending("echo one", 8);
+    key(SDL_SCANCODE_DOWN, SDLK_DOWN);
+    key(SDL_SCANCODE_DOWN, SDLK_DOWN);
+    pending("draft", 5);
+    key(SDL_SCANCODE_HOME, SDLK_HOME);
+    key(SDL_SCANCODE_DELETE, SDLK_DELETE);
+    pending("raft", 0);
+    key(SDL_SCANCODE_RIGHT, SDLK_RIGHT);
+    key(SDL_SCANCODE_BACKSPACE, SDLK_BACKSPACE);
+    pending("aft", 0);
+    key(SDL_SCANCODE_END, SDLK_END);
+    pending("aft", 3);
+
+    SDL_Event held = {.key = {.type = SDL_EVENT_KEY_DOWN, .scancode = SDL_SCANCODE_BACKSPACE, .down = true, .repeat = true}};
+    IN_SdlEvent(&held);
+    pending("af", 2);
+    held.key.scancode = SDL_SCANCODE_RETURN;
+    IN_SdlEvent(&held);
+    pending("af", 2);
+    held.key.scancode = SDL_SCANCODE_GRAVE; /* a held toggle key does not close the console again */
+    IN_SdlEvent(&held);
+    (void)InTest_Frame();
+    TEST_CHECK(motech_console_is_open(c));
+
+    for (int i = 0; i < 50; ++i)
+        motech_console_print(c, "line");
+    motech_console_set_view(c, 10, 10);
+    key(SDL_SCANCODE_PAGEUP, SDLK_PAGEUP);
+    TEST_CHECK(motech_console_scroll_offset(c) == 9);
+    key(SDL_SCANCODE_PAGEDOWN, SDLK_PAGEDOWN);
+    TEST_CHECK(motech_console_scroll_offset(c) == 0);
+    wheel(2.0f);
+    TEST_CHECK(motech_console_scroll_offset(c) == 6);
+    wheel(-0.5f);
+    TEST_CHECK(motech_console_scroll_offset(c) == 6);
+    wheel(-0.5f);
+    TEST_CHECK(motech_console_scroll_offset(c) == 3);
+    key(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    TEST_CHECK(motech_console_scroll_offset(c) == 0);
+
+    /* A closed console leaves the keys to the game. */
+    console(false);
+    (void)InTest_Frame();
+    key(SDL_SCANCODE_UP, SDLK_UP);
+    wheel(1.0f);
+    pending("", 0);
+    TEST_CHECK(motech_console_scroll_offset(c) == 0);
+    (void)InTest_Frame();
+    IN_ClearMenuInputs();
+}
+
+/**
  * A character arrives as a key press and as text, and the name takes it once. A burst of an on screen keyboard arrives
  * whole, and Backspace, Return, Done on the keypad, Escape and Back edit and leave the name.
  */
@@ -327,6 +426,7 @@ int main(void)
     IN_TypingSet(take);
     name_entry_opens_on_a_tap_alone();
     console_and_name_entry_overlap();
+    console_keys();
     typed_name_arrives_once();
     dismissed_keyboard_returns_on_a_tap();
     name_page(true);

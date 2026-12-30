@@ -453,8 +453,43 @@ static void text_typed(const char *text)
             (void)typing(IN_TYPED_CHAR, (int)*at);
 }
 
+/** Log lines the open console scrolls for each notch of the wheel. */
+enum { CONSOLE_WHEEL_LINES = 3 };
+
 /**
- * Turns wheel travel into notch presses. Travel short of a notch waits for more in the same direction.
+ * Edits the line of the open console, recalls its history or scrolls its log. It runs with the event, as typed text does, so
+ * keys and text take effect in the order they were typed. A held key repeats, except Enter.
+ * @param key A key press or its repeat.
+ * @return True when the console took the key.
+ */
+static bool console_key(const SDL_KeyboardEvent *key)
+{
+    MoTechConsole *c = console();
+    if (!c || !motech_console_is_open(c))
+        return false;
+    switch (key->scancode) {
+    case SDL_SCANCODE_RETURN:
+    case SDL_SCANCODE_KP_ENTER:
+        if (!key->repeat)
+            (void)motech_console_submit(c); /* a command that fails has said so in the log */
+        return true;
+    case SDL_SCANCODE_BACKSPACE: motech_console_input_backspace(c); return true;
+    case SDL_SCANCODE_DELETE: motech_console_input_delete(c); return true;
+    case SDL_SCANCODE_LEFT: motech_console_input_move(c, MOTECH_CONSOLE_MOVE_LEFT); return true;
+    case SDL_SCANCODE_RIGHT: motech_console_input_move(c, MOTECH_CONSOLE_MOVE_RIGHT); return true;
+    case SDL_SCANCODE_HOME: motech_console_input_move(c, MOTECH_CONSOLE_MOVE_HOME); return true;
+    case SDL_SCANCODE_END: motech_console_input_move(c, MOTECH_CONSOLE_MOVE_END); return true;
+    case SDL_SCANCODE_UP: motech_console_history_previous(c); return true;
+    case SDL_SCANCODE_DOWN: motech_console_history_next(c); return true;
+    case SDL_SCANCODE_PAGEUP: motech_console_scroll_pages(c, 1); return true;
+    case SDL_SCANCODE_PAGEDOWN: motech_console_scroll_pages(c, -1); return true;
+    default: return false;
+    }
+}
+
+/**
+ * Turns wheel travel into notch presses, or scrolls the open console. Travel short of a notch waits for more in the same
+ * direction.
  * @param travel Finite wheel travel, up is positive.
  */
 static void wheel_travel(float travel)
@@ -466,6 +501,11 @@ static void wheel_travel(float travel)
     wheel_rest += fmaxf(-(float)WHEEL_NOTCHES_MAX, fminf((float)WHEEL_NOTCHES_MAX, travel));
     const float whole = truncf(wheel_rest);
     wheel_rest -= whole;
+    MoTechConsole *c = console();
+    if (c && motech_console_is_open(c)) {
+        motech_console_scroll(c, (ptrdiff_t)whole * CONSOLE_WHEEL_LINES);
+        return;
+    }
     const uint32_t code = whole > 0 ? IN_CODE_WHEEL_UP : IN_CODE_WHEEL_DOWN;
     for (int i = abs((int)whole); i > 0; --i) {
         emit_button(MOTECH_DEVICE_MOUSE, code, true);
@@ -479,10 +519,12 @@ static void wheel_travel(float travel)
  */
 static void key_event(const SDL_KeyboardEvent *key)
 {
+    if (key->down && !key->repeat)
+        IN_SeatInputKeyboard(0); /* any key, bound or not, is the keyboard speaking */
+    if (key->down && console_key(key))
+        return;
     if (key->repeat)
         return;
-    if (key->down)
-        IN_SeatInputKeyboard(0); /* any key, bound or not, is the keyboard speaking */
     if (key->down && typed(key))
         return;
     const uint32_t code = IN_KeymapKeyCode((int)key->scancode);

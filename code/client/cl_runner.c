@@ -575,8 +575,8 @@ static double process_cpu_ms(void)
 }
 
 /* A console line typed as a player types it: the key that opens the console, the line as typed text, Enter, and the key that
- * closes it. They are window events, so the window thread's own key path (console_input.c, the console model, the game's
- * command queue) runs them, and the game thread only goes on playing its script. SDL_PushEvent is safe from any thread. */
+ * closes it. They are window events, so the key path of the Input plugin (in_sdl.c) hands them to the MoTech console, and the
+ * script only goes on playing. SDL_PushEvent is safe from any thread. */
 static void push_console_key(SDL_Scancode scancode, SDL_Keycode key)
 {
     SDL_Event event;

@@ -13,9 +13,10 @@
  * @param c the character
  * @return true when the atlas holds it
  */
-static bool in_atlas(unsigned char c)
+bool UI_TextDrawable(char c)
 {
-    return c >= UI_FONT_FIRST && c < UI_FONT_FIRST + UI_FONT_COUNT;
+    const unsigned char code = (unsigned char)c;
+    return code >= UI_FONT_FIRST && code < UI_FONT_FIRST + UI_FONT_COUNT;
 }
 
 /**
@@ -42,7 +43,7 @@ static bool archive_width(const UI_Font *font, const char *line, float *width)
     int64_t total = 0;
     size_t count = 0;
     for (; line[count]; count++) {
-        if (!in_atlas((unsigned char)line[count]))
+        if (!UI_TextDrawable(line[count]))
             return false;
         total += font->metrics.widths[glyph_of((unsigned char)line[count])];
     }
@@ -318,7 +319,7 @@ int UI_TextEmitClipped(const UI_Font *font, const MoTechRendererApi *renderer, c
         length = sizeof buffer - 1;
     }
     for (size_t i = 0; i < length; i++)
-        buffer[i] = in_atlas((unsigned char)line[first + i]) ? line[first + i] : '?';
+        buffer[i] = UI_TextDrawable(line[first + i]) ? line[first + i] : '?';
     buffer[length] = '\0';
     char *start = buffer;
     int status = MOTECH_OK;

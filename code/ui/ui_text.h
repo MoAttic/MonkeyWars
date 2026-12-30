@@ -106,6 +106,13 @@ int UI_FontMetricsDecode(const uint8_t *bytes, size_t size, UI_FontMetrics *out)
 int UI_FontInit(UI_Font *font, const MoTechImage *const banks[], const UI_FontMetrics *metrics);
 
 /**
+ * Whether a character is in the atlas.
+ * @behavior Returns true for the ASCII characters the atlas has a cell for.
+ * @invariant A line holds only such characters, or it is neither measured nor drawn.
+ */
+bool UI_TextDrawable(char c);
+
+/**
  * The width of a line.
  * @behavior Sums the signed glyph widths of the line plus the letter spacing times one less than the character count,
  *           scaled from archive pixels to a line whose glyph box is glyph_h target pixels tall: the scale is glyph_h over

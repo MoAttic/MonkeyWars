@@ -24,6 +24,7 @@ typedef struct UcoGlyph {
 typedef struct UcoRecorder {
     uint64_t digest;
     size_t quads, slices, glyph_count, bar_tracks;
+    MoTechRect last_fill; /* the last quad without an image: the caret of a console */
     const MoTechImage *font_atlas;
     UcoGlyph glyphs[UCO_GLYPHS_MAX];
     /* An image is digested by its pixels, never by its address. */
@@ -74,6 +75,8 @@ static int uco_quad(void *self, const MoTechQuad *q) {
     ++rec->quads;
     /* The lit steel of the startup bar's frame. */
     rec->bar_tracks += !q->image && q->color.r == 98 && q->color.g == 98 && q->color.b == 98;
+    if (!q->image)
+        rec->last_fill = q->dst;
     uco_hash_rect(&rec->digest, q->dst);
     uco_hash_rect(&rec->digest, q->src);
     uco_hash_color(&rec->digest, q->color);

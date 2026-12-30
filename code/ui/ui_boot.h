@@ -80,7 +80,6 @@ int UI_FrameEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, con
  *           with no console.
  * @invariant Returns MOTECH_ERR_CONTRACT before UI_Boot. The design height is the one the scene was set with.
  */
-int UI_Draw(const MoTechRendererApi *renderer, const MoTechConsole *console, float target_w, float target_h,
-            float design_h);
+int UI_Draw(const MoTechRendererApi *renderer, MoTechConsole *console, float target_w, float target_h, float design_h);
 
 #endif

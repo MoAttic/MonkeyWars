@@ -23,7 +23,7 @@
 #include "motech/engine.h"
 #include "sys/sys_engine.h"
 
-enum { KEY_BACKSPACE = 8, KEY_ENTER = 13, HELD_RELEASES_MAX = 128 };
+enum { HELD_RELEASES_MAX = 128 };
 
 static MoTechInputMap *map;
 static IN_MapIds ids;
@@ -276,7 +276,8 @@ static bool runs_command_alone(const MoTechInputEvent *event)
 }
 
 /**
- * Feeds one event to the binding capture first, then to the map or, while the console is open, to its line editor.
+ * Feeds one event to the binding capture first, then to the map. While the console is open the map gets nothing: the keys of
+ * the console went to it with their SDL event.
  * @param event The event just taken from the ring.
  * @return True when the capture took the event, so the engine must not see it and run the bind of the key.
  */
@@ -309,13 +310,6 @@ static bool feed(const MoTechInputEvent *event)
         }
         pointer_record(event);
         run_pad_bind(event);
-        return false;
-    }
-    if (event->type == MOTECH_INPUT_BUTTON && event->device == MOTECH_DEVICE_KEYBOARD && event->value != 0.0f) {
-        if (event->code == KEY_ENTER)
-            (void)motech_console_submit(console);
-        else if (event->code == KEY_BACKSPACE)
-            motech_console_input_backspace(console);
     }
     return false;
 }

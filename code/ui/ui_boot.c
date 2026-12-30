@@ -433,12 +433,13 @@ int UI_FrameEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, con
     return status;
 }
 
-int UI_Draw(const MoTechRendererApi *renderer, const MoTechConsole *console, float target_w, float target_h,
-            float design_h)
+int UI_Draw(const MoTechRendererApi *renderer, MoTechConsole *console, float target_w, float target_h, float design_h)
 {
     if (!g_assets)
         return MOTECH_ERR_CONTRACT;
-    int status = UI_FrameEmit(g_assets, renderer, console, target_w, target_h, design_h);
+    int status = console ? UI_ConsoleFit(g_assets, console, target_w, target_h, design_h) : MOTECH_OK;
+    if (status == MOTECH_OK)
+        status = UI_FrameEmit(g_assets, renderer, console, target_w, target_h, design_h);
     if (status == MOTECH_OK)
         status = UI_CursorSync(nullptr);
     if (status == MOTECH_OK) {

@@ -5,9 +5,16 @@ game registers its own commands and settings on them.
 
 ## Console
 
-- `code/ui/ui_console.c` (`UI_ConsoleEmit`) draws the drop down drawer: the
-  newest log lines and the input line with its caret. History, the log ring and
-  the line editor live in MoTech.
+- `code/ui/ui_console.c` (`UI_ConsoleEmit`) is the one view of the console. It
+  draws the drop down drawer: the log, a scroll bar and the input line with its
+  caret. History, the log ring, the scrollback and the line editor live in
+  MoTech.
+- `code/input/in_sdl.c` hands the keys to the open console. Up and Down recall
+  submitted lines and give back what was typed before. Left, Right, Home, End,
+  Backspace and Delete edit the line. Page Up, Page Down and the wheel scroll the
+  log.
+- Enter prints the command above its output and returns to the newest line. While
+  the log is scrolled back the prompt row counts the newer lines.
 - Runner scenarios `console-quickmatch-2p-hopeless`,
   `console-quickmatch-3p-cathedral` and `console-demo-3bot-stronghold` type
   commands as window key events.

@@ -260,7 +260,7 @@ static void levels_4p(void) { every_level(4); }
 static void select_up(void)
 {
     static SelectionScreenState page;
-    page = (SelectionScreenState){.phase = 3};
+    page = (SelectionScreenState){0};
     for (int player = 0; player < UI_SELECT_PLAYERS; ++player) page.players[player].selectionState = 1;
     g_characterSelectionMenu = &page;
     Menu_AssignPicks();

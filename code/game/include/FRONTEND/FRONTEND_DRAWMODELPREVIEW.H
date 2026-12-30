@@ -8,8 +8,9 @@
 #include "ui/preview_shape.h"
 struct ModelPreview;
 struct PreviewBay;
-extern void Preview_SelectPreviewModel(struct ModelPreview *preview, s32 id, s32 extra, s32 expected);
-extern void Preview_SelectMatchingPreviewModel(struct ModelPreview *preview, s32 id, s32 extra, s32 expected);
+/* Both answer false when the world has no model of the id for the character. */
+extern bool Preview_SelectPreviewModel(struct ModelPreview *preview, s32 id, s32 extra, s32 expected);
+extern bool Preview_SelectMatchingPreviewModel(struct ModelPreview *preview, s32 id, s32 extra, s32 expected);
 typedef struct PreviewActorDefinition {
     s32 kind;
     s32 gate;

@@ -17,6 +17,7 @@
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
+#include "PORT/FIGHTER_ROSTER.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
@@ -64,18 +65,18 @@ static bool pack_shut(int place) {
  * Names the character of a seated player for the nameplate of the bay.
  * @param seat The seat, its cell set.
  * @param asks Whether the cursor is on the question mark, which names no one fighter.
- * @param pack The number of a pack character, or -1 for a character of the cartridge.
+ * @param number The number of the character.
  */
-static void name_seat(UI_SelectSeat *seat, bool asks, int pack) {
+static void name_seat(UI_SelectSeat *seat, bool asks, int number) {
     const char *name = "RANDOM";
-    if (!asks && pack >= 0) {
-        const Pack_Character *character = Pack_CastByNumber(pack);
+    if (!asks && number >= PACK_CHARACTER_FIRST) {
+        const Pack_Character *character = Pack_CastByNumber(number);
         if (character == nullptr) {
-            G_Fatal("a seat plays character %d, which no pack has", pack);
+            G_Fatal("a seat plays character %d, which no pack has", number);
         }
         name = character->title;
     } else if (!asks) {
-        name = *(const char *const *)g_resultCharacterHeadings[seat->cell].name;
+        name = *(const char *const *)g_resultCharacterHeadings[Fighter_RosterRow(number)].name;
     }
     Com_Text(seat->name, sizeof seat->name, "%s", name);
 }
@@ -92,9 +93,7 @@ static void snapshot_seat(UI_SelectState *state, int seat, int fighter, const Se
     /* On the question mark the fighter changes all the time, so its costumes are not on offer. */
     const bool asks = choosing && state->cursor[seat] == UI_SELECT_ID_CHARACTER_RANDOM;
     const bool plain = asks || slot->leveled;
-    const int costumes = plain ? 1 : Menu_CountCostumes(fighter, slot->kind);
-    const int pack = Menu_PackNumber(slot->kind);
-    const int cell = pack >= 0 ? UI_SELECT_ROSTER + pack - PACK_CHARACTER_FIRST : Key_FindCharacterPreviewRow(slot->kind);
+    const int costumes = plain ? 1 : Menu_CountCostumes(fighter, slot->number);
     state->seat[seat] = (UI_SelectSeat){.seated = true,
                                         .choosing = choosing,
                                         .idle = Menu_FighterIsIdle(fighter),
@@ -103,13 +102,13 @@ static void snapshot_seat(UI_SelectState *state, int seat, int fighter, const Se
                                         .team = slot->team,
                                         .leveled = slot->leveled,
                                         .level = slot->level,
-                                        .cell = cell,
+                                        .cell = Fighter_Cell(slot->number),
                                         .costume = plain ? 0 : slot->choice,
                                         .costumes = costumes > UI_SELECT_COSTUMES ? UI_SELECT_COSTUMES : costumes};
     for (int level = 0; slot->leveled && level < UI_SELECT_LEVELS; level++) {
-        state->seat[seat].levels[level] = Join_PlaysTier(Menu_FighterCharacter(fighter), level);
+        state->seat[seat].levels[level] = Join_PlaysTier(slot->number, level);
     }
-    name_seat(&state->seat[seat], asks, pack);
+    name_seat(&state->seat[seat], asks, slot->number);
     /* The seats whose bay the game draws into: a fighter who is chosen and one who is ready. */
     const bool drawn = slot->selectionState == 1 || slot->selectionState == 3;
     state->waiting[seat] = drawn && Menu_BayWaits(seat);
@@ -291,9 +290,8 @@ static int lock_random(int seat) {
     UI_SelectState *state = UI_SelectStateGet();
     const int fighter = Menu_FirstOnShow() + seat;
     SelectionScreenPlayer *entry = &((SelectionScreenState *)g_characterSelectionMenu)->players[fighter];
-    const int pack = Menu_PackNumber(entry->kind);
     state->cursor[seat] = UI_SELECT_ID_NONE;
-    state->named = pack >= 0 ? pack - PACK_CHARACTER_FIRST : -1;
+    state->named = entry->number >= PACK_CHARACTER_FIRST ? entry->number - PACK_CHARACTER_FIRST : -1;
     const int status = Menu_LoadCharacterPreview(entry, fighter);
     return status == MOTECH_OK ? lock_in(fighter) : status;
 }

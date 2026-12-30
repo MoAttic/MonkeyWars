@@ -277,7 +277,7 @@ s32 Graphu64_NextRandom(void) {
 s32 Player_TestAchievementFlag7(void *profile, s32 character);
 s32 Player_TestAchievementFlag7(void *profile, s32 character) {
     (void)profile;
-    return (s32)(s_open >> (u32)Key_FindKeyIndex(character) & 1u);
+    return (s32)(s_open >> (u32)Fighter_RosterRow(character) & 1u);
 }
 
 s32 Defs_TestBit(void *bits, s32 index);
@@ -306,10 +306,9 @@ static void frame(ModelPreview *model, float head) {
 static void check_looks(void) {
     static SelectionScreenState menu;
     static EquipmentScreen loadout;
-    menu.phase = 3;
     menu.crew.picks[1] = 1; /* the second player chooses the own fighter */
     menu.players[1].selectionState = 1;
-    menu.players[1].kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST;
+    menu.players[1].number = PACK_CHARACTER_FIRST;
     g_characterSelectionMenu = &menu;
     s_top = UI_SELECT_OWNER_CHARACTER;
     reset();
@@ -323,7 +322,7 @@ static void check_looks(void) {
     static const int next[] = {PACK_CHARACTER_FIRST + 1, PACK_CHARACTER_FIRST + 2};
     s_left[1] = s_refreshes = 0;
     for (int i = 0; i < 2; i++) {
-        menu.players[1].kind = MENU_KIND_PACK + next[i];
+        menu.players[1].number = next[i];
         s_resting = next[i];
         reset();
         Menu_DrawCharacterPreviews(true);
@@ -338,12 +337,12 @@ static void check_looks(void) {
                "the next one stands in the frame he is ready, and the one before him leaves");
 
     /* From a fighter of the cartridge to a look that loads, and back. */
-    menu.players[1].kind = g_frontendKeyEntries[0].key;
+    menu.players[1].number = g_frontendKeyEntries[0].characterIndex;
     frame(&menu.players[1].model, 1.0f);
     reset();
     Menu_DrawCharacterPreviews(true);
     Test_Check(s_looks.count == 0 && s_portraits == 1 && s_left[1] == 2, "a fighter of the cartridge is there at once");
-    menu.players[1].kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST;
+    menu.players[1].number = PACK_CHARACTER_FIRST;
     s_resting = PACK_CHARACTER_FIRST;
     reset();
     Menu_DrawCharacterPreviews(true);
@@ -393,12 +392,11 @@ static void check_looks(void) {
 static void check_draw(void) {
     static SelectionScreenState menu;
     memset(&menu, 0, sizeof menu);
-    menu.phase = 3;
     menu.players[0].selectionState = 1;
     menu.players[2].selectionState = 3;
     menu.players[2].tintFramesLeft = 1;
-    menu.players[0].kind = g_frontendKeyEntries[1].key;
-    menu.players[2].kind = g_frontendKeyEntries[2].key;
+    menu.players[0].number = g_frontendKeyEntries[1].characterIndex;
+    menu.players[2].number = g_frontendKeyEntries[2].characterIndex;
     frame(&menu.players[0].model, 1.0f);
     frame(&menu.players[2].model, 0.5f);
     g_characterSelectionMenu = &menu;
@@ -521,9 +519,8 @@ static void check_draw(void) {
  */
 static MoTechSubViewportFit fit_of(int row) {
     static SelectionScreenState menu;
-    menu.phase = 3;
     menu.players[0].selectionState = 1;
-    menu.players[0].kind = g_frontendKeyEntries[row].key;
+    menu.players[0].number = g_frontendKeyEntries[row].characterIndex;
     frame(&menu.players[0].model, 1.0f);
     g_characterSelectionMenu = &menu;
     s_top = UI_SELECT_OWNER_CHARACTER;
@@ -547,9 +544,8 @@ static void check_occupancy(void) {
     Test_Check(want.frame.y - 0.5f * want.frame.height < bust.shape.top - 0.07f * want.frame.height, "the head stays under the top of the bay");
 
     static SelectionScreenState menu;
-    menu.phase = 3;
     menu.players[0].selectionState = 1;
-    menu.players[0].kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST;
+    menu.players[0].number = PACK_CHARACTER_FIRST;
     g_characterSelectionMenu = &menu;
     s_top = UI_SELECT_OWNER_CHARACTER;
     reset();
@@ -577,15 +573,14 @@ static void check_occupancy(void) {
 static int watch(SelectionScreenState *menu, int frames, int shown[UI_SELECT_ROSTER + 1]) {
     int changes = 0;
     for (int f = 0; f < frames; f++) {
-        const s32 before = menu->players[0].kind;
+        const s32 before = menu->players[0].number;
         frame(&menu->players[0].model, 1.0f);
         reset();
         Menu_DrawCharacterPreviews(true);
-        const s32 kind = menu->players[0].kind;
-        const int pack = Menu_PackNumber(kind);
-        shown[pack > 0 ? UI_SELECT_ROSTER : Key_FindCharacterPreviewRow(kind)] += kind != before;
-        changes += kind != before;
-        Test_Check(pack > 0 ? s_looks.count == 1 : fabsf(s_portrait[0].angle - menu->players[0].model.angleDegrees) < 1e-5f,
+        const s32 number = menu->players[0].number;
+        shown[Fighter_Cell(number)] += number != before;
+        changes += number != before;
+        Test_Check(number >= PACK_CHARACTER_FIRST ? s_looks.count == 1 : fabsf(s_portrait[0].angle - menu->players[0].model.angleDegrees) < 1e-5f,
                    "each frame draws the fighter as it stands in its bay");
     }
     return changes;
@@ -595,11 +590,10 @@ static int watch(SelectionScreenState *menu, int frames, int shown[UI_SELECT_ROS
 static void check_random(void) {
     static SelectionScreenState menu;
     memset(&menu, 0, sizeof menu);
-    menu.phase = 3;
     menu.players[0].selectionState = 1;
-    menu.players[0].kind = g_frontendKeyEntries[0].key;
+    menu.players[0].number = g_frontendKeyEntries[0].characterIndex;
     menu.players[1].selectionState = 1;
-    menu.players[1].kind = g_frontendKeyEntries[2].key;
+    menu.players[1].number = g_frontendKeyEntries[2].characterIndex;
     frame(&menu.players[1].model, 1.0f);
     g_characterSelectionMenu = &menu;
     s_top = UI_SELECT_OWNER_CHARACTER;
@@ -622,7 +616,7 @@ static void check_random(void) {
         (void)watch(&menu, 1, shown);
         s_select.cursor[0] = UI_SELECT_ID_CHARACTER_RANDOM;
     }
-    Test_Check(menu.players[1].kind == g_frontendKeyEntries[2].key, "the bay of another player keeps its fighter");
+    Test_Check(menu.players[1].number == g_frontendKeyEntries[2].characterIndex, "the bay of another player keeps its fighter");
 
     /* A build at 60 frames a second changes the fighter in every other one, as the cartridge does at 30. */
     int turned = 0;
@@ -661,10 +655,9 @@ static void check_random(void) {
 static void check_pairs(void) {
     static SelectionScreenState menu;
     memset(&menu, 0, sizeof menu);
-    menu.phase = 3;
     for (int i = 0; i < UI_SELECT_SEATS; i++) {
         menu.players[i].selectionState = 3;
-        menu.players[i].kind = g_frontendKeyEntries[i].key;
+        menu.players[i].number = g_frontendKeyEntries[i].characterIndex;
         frame(&menu.players[i].model, 1.0f);
     }
     g_characterSelectionMenu = &menu;
@@ -704,7 +697,7 @@ static void check_load(void) {
     static SelectionScreenPlayer entry;
     for (int i = 0; i < 17; i++) {
         const CharacterRosterRow *row = &g_frontendKeyEntries[i];
-        entry.kind = row->key;
+        entry.number = row->characterIndex;
         for (int fighter = 0; fighter < COM_SEAT_MAX; fighter++) {
             const int player = fighter % SELECT_CORNERS; /* the corner it stands in */
             Test_Check(Menu_LoadCharacterPreview(&entry, fighter) == MOTECH_OK, "a roster character loads");
@@ -718,28 +711,54 @@ static void check_load(void) {
         }
     }
     reset();
-    entry.kind = 9999;
+    entry.number = 16;
     Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_ERR_INVALID && Menu_LoadCharacterPreview(&entry, COM_SEAT_MAX) == MOTECH_ERR_INVALID &&
                    Menu_LoadCharacterPreview(NULL, 0) == MOTECH_ERR_INVALID && s_loads == 0,
-               "a key outside the roster or a slot out of range loads nothing");
-    entry.kind = 146;
+               "a number off the roster or a slot out of range loads nothing");
+    entry.number = 0;
     s_model_missing = true;
     Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_ERR_NOT_FOUND, "a model the world lacks is reported");
     s_model_missing = false;
     reset();
-    entry.kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST;
+    entry.number = PACK_CHARACTER_FIRST;
     Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_OK && s_loads == 0, "a pack character loads no preview model");
-    entry.kind = MENU_KIND_PACK + PACK_CHARACTER_LAST;
+    entry.number = PACK_CHARACTER_LAST;
     Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_ERR_INVALID, "a pack character the cast lacks is refused");
 }
 
-/** The name tables go by roster row, and the match settings hold the character number: each number finds its own row. */
+/** Every number of the roster and of the cast has one cell, and the cell leads back to it. */
 static void check_names(void) {
-    for (int i = 0; i < 17; i++) {
-        Test_Check(Key_FindKeyIndex(g_frontendKeyEntries[i].characterIndex) == i, "a character number finds its own name");
-        Test_Check(Key_FindCharacterPreviewRow(g_frontendKeyEntries[i].key) == i, "a character key finds its own row");
+    for (int cell = 0; cell < UI_SELECT_ROSTER + 3; cell++) {
+        const s32 number = Fighter_OfCell(cell);
+        Test_Check(Fighter_Cell(number) == cell, "a fighter stands in its own cell");
+        Test_Check((number >= PACK_CHARACTER_FIRST) == (cell >= UI_SELECT_ROSTER), "the cast comes after the roster");
+        Test_Check(Fighter_OnRoster(number) == (cell < UI_SELECT_ROSTER), "and is not on it");
     }
-    Test_Check(Key_FindKeyIndex(Key_GetCharacterPreviewModel(140)) == 5, "the fourth panel's character is not named as the first");
+    Test_Check(Fighter_RosterRow(5) == 5 && Fighter_RosterRow(18) == UI_SELECT_ROSTER - 1, "a character finds the row of its own name");
+    Test_Check(!Fighter_OnRoster(-1) && !Fighter_OnRoster(15) && !Fighter_OnRoster(16) && !Fighter_OnRoster(19), "nobody else has a row");
+}
+
+/** A bust the world refuses leaves the player on the fighter, the costume and the bust it had: the bay never shows another fighter than
+ * the seat gets. */
+static void check_refused_choice(void) {
+    static SelectionScreenState menu;
+    memset(&menu, 0, sizeof menu);
+    menu.players[0].selectionState = 1;
+    menu.players[0].choice = 1;
+    g_characterSelectionMenu = &menu;
+    s_open = 0x1FFFFu;
+    g_localPlayerProfiles[0].player = 0;
+    s_model_missing = true;
+    reset();
+    Test_Check(Menu_ChoosePlayerCharacter(0, 1) == MOTECH_ERR_NOT_FOUND, "a Mantid Drone with no bust is refused");
+    Test_Check(menu.players[0].number == 0 && menu.players[0].choice == 1, "and the player stays on Turok in his costume");
+    Test_Check(s_loads == 2 && s_load.character == 911, "whose bust is asked for again");
+    s_model_missing = false;
+    Test_Check(Menu_ChoosePlayerCharacter(0, 1) == MOTECH_OK && menu.players[0].number == 1 && s_load.character == 912 &&
+                   menu.players[0].choice == 0,
+               "the bust that loads is the one of the fighter chosen");
+    g_characterSelectionMenu = NULL;
+    memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
 }
 
 /**
@@ -754,5 +773,6 @@ int main(void) {
     check_looks();
     check_load();
     check_names();
+    check_refused_choice();
     return 0;
 }

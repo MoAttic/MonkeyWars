@@ -4,6 +4,7 @@
  */
 #include <stdio.h>
 
+#include "PORT/FIGHTER_ROSTER.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
@@ -15,6 +16,8 @@ extern struct PlayerSettingsOptionRow g_characterPortraitRecords[];
 
 /** The last character number of the cartridge, and the bytes of a pack name a record takes. */
 enum { SEAT_CARTRIDGE_LAST = 18, SEAT_NAME_BYTES = 8 };
+/** The question mark, the picture of a character off the roster. */
+enum { SEAT_PORTRAIT_UNKNOWN = 53 };
 
 void Fighter_Seat(Shared_PlayerSettingsRecord *record, int number) {
     if (number >= 0 && number <= SEAT_CARTRIDGE_LAST) {
@@ -50,5 +53,8 @@ int Fighter_Portrait(const Shared_PlayerSettingsRecord *record) {
     if (record->look) {
         return PACK_PORTRAIT_FIRST + Fighter_Number(record);
     }
-    return g_characterPortraitRecords[Key_FindKeyIndex(record->character)].portrait;
+    if (!Fighter_OnRoster(record->character)) {
+        return SEAT_PORTRAIT_UNKNOWN;
+    }
+    return g_characterPortraitRecords[Fighter_RosterRow(record->character)].portrait;
 }

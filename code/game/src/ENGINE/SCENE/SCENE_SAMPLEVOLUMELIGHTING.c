@@ -560,7 +560,7 @@ extern void Cinema_AddMessage(char *);
 extern int Player_GetLevelProgress(Profile *, s32);
 extern void Scene_ReleaseCachedLevelData(Shared_World *);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
-extern s32 Key_FindKeyIndex(s32);
+#include "PORT/FIGHTER_ROSTER.H"
 extern void Scene_CopyLevelName(Shared_World *world, s32 type, void *levelName, s32 maximumBytes);
 static inline LevelChallenge *findLevelChallenge(Shared_World *world, s32 level) {
     s32 size;
@@ -689,6 +689,18 @@ void Scene_GoalLine(const LevelGoal *levelGoal, const struct Preset *preset, s32
     }
 }
 
+/** Names the opponent of the level in force. A level with no challenge row, or one with nobody of the roster, names none. */
+static void add_opponent(void) {
+    const LevelChallenge *challenge = findLevelChallenge(&g_world, g_selectedLevelId);
+    char name[40];
+    if (challenge == 0 || !Fighter_OnRoster(challenge->character)) {
+        return;
+    }
+    struct ResultsHeadingCharacter *character = &RESULTS_CHARACTERS[Fighter_RosterRow(challenge->character)];
+    (void)snprintf(name, sizeof name, "%s", ((char *)(((struct ResultsHeadingName *)(character->name))[RESULTS_LANGUAGE].text)));
+    Cinema_AddMessage(name);
+}
+
 void Scene_ShowResultsGoal(void) {
     char name[40] = "";
     char goal[40] = "";
@@ -696,8 +708,6 @@ void Scene_ShowResultsGoal(void) {
     u8 minutes;
     s32 seconds;
     s32 players;
-    LevelChallenge *challenge;
-    struct ResultsHeadingCharacter *character;
 
     Cinema_ClearMessageCount();
     /* The copy fills its whole limit, so the limit leaves the last byte of the buffer as the terminator. */
@@ -752,14 +762,7 @@ void Scene_ShowResultsGoal(void) {
         Cinema_AddMessage(name);
         break;
     case 4:
-        challenge = findLevelChallenge(&g_world, g_selectedLevelId);
-        /* A level with no challenge row names no opponent. */
-        if (challenge != 0) {
-            character = &RESULTS_CHARACTERS[Key_FindKeyIndex(challenge->character)];
-            (void)snprintf(name, sizeof name, "%s", ((char *)(((struct ResultsHeadingName *)(character->name))[RESULTS_LANGUAGE].text)));
-#line 712
-            Cinema_AddMessage(name);
-        }
+        add_opponent();
         Cinema_AddMessage(goal);
         addLives();
         break;

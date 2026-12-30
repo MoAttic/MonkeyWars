@@ -491,7 +491,7 @@ const char *G_TrialsHeading(void) {
     }
     heading[0] = '\0';
     if (g_gameSettings.controllerMode == TRIALS_MODE_ONE_PLAYER) {
-        const s32 row = Key_FindKeyIndex(g_gameSettings.playerSettings[g_trialCatalogue.player].character);
+        const s32 row = Fighter_RosterRow(g_gameSettings.playerSettings[g_trialCatalogue.player].character);
         (void)snprintf(heading, sizeof heading, "TRIAL OF %s", *(const char *const *)g_resultCharacterHeadings[row].name);
     }
     return heading;

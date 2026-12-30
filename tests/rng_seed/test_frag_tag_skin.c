@@ -36,7 +36,7 @@ void *g_slotSelectionTextReferenceShared3[1];
 static char seed_text[24];
 static uint64_t run_seed;
 
-s32 Key_FindKeyIndex(s32 key) {
+s32 Fighter_RosterRow(s32 key) {
     return key;
 }
 MoTechEngine *Sys_Engine(void) {

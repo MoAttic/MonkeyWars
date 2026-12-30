@@ -95,7 +95,7 @@ s32 Frontend_GetMatchEndReason(void) {
     return MATCH_END_TIME_UP;
 }
 
-s32 Key_FindKeyIndex(s32 character) {
+s32 Fighter_RosterRow(s32 character) {
     return character;
 }
 

@@ -464,8 +464,10 @@ void Cache_SetResourceActivityState(unsigned int state) {
     (void)state;
 }
 
+static s32 s_bust = 7; /* the character whose bust a bay may ask for */
+
 int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 player) {
-    Test_Check(model != nullptr && character == 7 && (player == 0 || player == 2),
+    Test_Check(model != nullptr && character == s_bust && (player == 0 || player == 2),
                "a bay loads the fighter of its player at its own place");
     ++s_previews;
     return s_no_model ? MOTECH_ERR_NOT_FOUND : MOTECH_OK;
@@ -777,6 +779,11 @@ static void check_pause(void) {
     }
     Test_Check(s_upper.model != nullptr && s_upper.pack == 0 && s_lower.model == nullptr && s_previews == 2,
                "the fighter is asked for until it is there, and loaded once");
+    s_bust = player->character = 1;
+    Menu_StepArenaView();
+    Menu_StepArenaView();
+    Test_Check(s_upper.model != nullptr && s_previews == 3, "another character in the seat brings its own bust, once");
+    s_bust = 7;
     player->look = 1;
     Menu_StepArenaView();
     Test_Check(s_upper.pack == PACK_CHARACTER_FIRST, "a pack character shows its own look");

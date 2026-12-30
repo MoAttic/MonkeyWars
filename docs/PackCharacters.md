@@ -36,7 +36,7 @@ All files are right handed with y up, as glTF is: the character faces +z, its le
 of `idle_breath`. `tag_weapon` lies in the right palm: every gun's grip goes there, barrel along +z of the tag and top
 along +y. The clips hold that tag level and facing +z, and the game leans the chest to aim up and down. `run`,
 `run_back`, `strafe_left` and `strafe_right` share one stride, so all lift the left foot in the same part of the clip.
-A character that does not load is hidden and takes no square, and a player who already has it plays on in the base body.
+A character that does not load is hidden and takes no square, and a player who already has it plays on as base character 1, by name too.
 
 ## Gib sheet
 

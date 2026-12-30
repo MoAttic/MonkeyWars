@@ -246,8 +246,17 @@ CharacterRosterRow g_frontendKeyEntries[17];
 static float s_view[16];
 static const float (*s_drawn)[16];
 
-s32 Key_FindKeyIndex(s32 key) {
-    return key;
+s32 Fighter_RosterRow(s32 number) {
+    return number;
+}
+void Fighter_Seat(Shared_PlayerSettingsRecord *record, int number) {
+    record->character = (s8)number;
+    record->look = 0;
+}
+static int s_named; /* how often a seat took the name of its character */
+void Random_NameSeat(Shared_PlayerSettingsRecord *player) {
+    Test_Check(player->look == 0 && player->character == FIGHTER_BODY_CHARACTER, "the base character is named, not the pack character");
+    ++s_named;
 }
 void Graphu64_TransformPoint(void *matrix, void *inputPoint, void *transformedPoint) {
     (void)matrix; /* the camera of the menu looks along -z */
@@ -604,7 +613,8 @@ int main(void) {
     g_gameLoopFrameCount += 20;
     Test_Check(!Fighter_PortraitReady(PACK_CHARACTER_FIRST + s_broken, 0), "a hidden character has no portrait");
     record.look = (u16)(s_broken + 1);
-    Test_Check(!Fighter_BodyOf(&player, &body) && record.look == 0, "a player with a broken look is the base body");
+    Test_Check(!Fighter_BodyOf(&player, &body) && record.look == 0 && record.character == FIGHTER_BODY_CHARACTER && s_named == 1,
+               "a player with a broken look is the base character, by its name too");
     record.look = (u16)(s_broken + 1);
     Fighter_Placed(&player);
     Test_Check(record.look == 0 && s_tries == 1, "a hidden character is not read again");

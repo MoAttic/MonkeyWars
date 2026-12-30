@@ -71,9 +71,6 @@ extern void ScenarioSetup_SetCupCategory(s32 value);
 extern void ScenarioSetup_SetCupStageCount(s32 value);
 extern s32 ScenarioSetup_IsCupSelected(void);
 extern s32 ScenarioSetup_IsCupComplete(void);
-extern s32 Key_FindKeyIndex(s32 character);
-extern s32 Key_FindCharacterPreviewRow(s32 key);
-extern s32 Key_GetCharacterPreviewModel(s32 key);
 extern void Join_ResetJoinRequestEntries(void);
 extern s32 Join_CountUsedSlots(void);
 extern s32 Join_ScoreJoinRequestEntries(void);
@@ -329,15 +326,10 @@ static void check_characters(void) {
         Test_Check(row->characterIndex >= 0 && row->characterIndex < CHARACTER_NUMBERS,
                    "a character has a model row");
         for (int other = 0; other < i; ++other) {
-            Test_Check(row->key != g_frontendKeyEntries[other].key, "character keys differ");
             Test_Check(row->characterIndex != g_frontendKeyEntries[other].characterIndex,
                        "character numbers differ");
         }
-        Test_Check(Key_FindKeyIndex(row->characterIndex) == i, "a character number finds its row");
-        Test_Check(Key_FindCharacterPreviewRow(row->key) == i, "a character key finds its row");
-        Test_Check(Key_GetCharacterPreviewModel(row->key) == row->characterIndex,
-                   "a key gives its character");
-        mix(row->key);
+        Test_Check(Fighter_RosterRow(row->characterIndex) == i, "a character number finds its row");
         mix(row->characterIndex);
         memcpy(&portrait, &g_characterPortraitRecords[(size_t)i * 28U], sizeof portrait);
         Test_Check(portrait.portrait > 0, "a character has a portrait");
@@ -376,12 +368,10 @@ static void check_characters(void) {
                "frag tag wears the third special model");
     Test_Check(g_characterModelIds[CHARACTER_NUMBERS] == g_fragTagModelId,
                "the monkey, the character after the roster, wears the frag tag model");
-    /* The lookups answer row 0 for what the roster does not hold. */
+    /* A number off the roster has no row, and asking for one stops the game. */
     const s32 unknown[] = {INT32_MIN, -1, 15, 16, CHARACTER_NUMBERS, INT32_MAX};
     for (size_t i = 0; i < sizeof unknown / sizeof unknown[0]; ++i) {
-        Test_Check(Key_FindKeyIndex(unknown[i]) == 0, "an unknown number reads row 0");
-        Test_Check(Key_FindCharacterPreviewRow(unknown[i]) == 0, "an unknown key reads row 0");
-        Test_Check(Key_GetCharacterPreviewModel(unknown[i]) == 0, "an unknown key has no model");
+        Test_Check(!Fighter_OnRoster(unknown[i]), "an unknown number is not on the roster");
     }
 }
 
@@ -527,7 +517,7 @@ static void check_bots(void) {
             Test_Check(row->id >= -1 && row->id < CHARACTER_NUMBERS,
                        "a bot is a character or an empty entry");
             if (row->id >= 0) {
-                Test_Check(g_frontendKeyEntries[Key_FindKeyIndex(row->id)].characterIndex ==
+                Test_Check(g_frontendKeyEntries[Fighter_RosterRow(row->id)].characterIndex ==
                                row->id,
                            "a bot character is in the roster");
                 Test_Check(Join_FindJoinModelIndex(tier, row->id) == i, "a bot id finds its entry");

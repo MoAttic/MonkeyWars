@@ -5,6 +5,7 @@
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
+#include "PORT/FIGHTER_ROSTER.H"
 #include "qcommon/com_seat.h"
 /* The bots a match setup seats at most: every seat of a match of bots alone. */
 #define JOIN_REQUESTS COM_SEAT_MAX
@@ -19,9 +20,6 @@ static inline s32 Join_LeastBots(s32 open) {
 
 /* The points a difficulty level, 0 to 4, spends on a number of bots, 1 to JOIN_REQUESTS. 0 for any other. */
 extern s32 Join_Budget(s32 level, s32 count);
-
-
-extern s32 Key_FindKeyIndex(s32 key);
 
 extern void Join_SeatJoinRequests(void);
 

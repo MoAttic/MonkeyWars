@@ -17,7 +17,7 @@ struct PlayerSettingsOptionRow g_characterPortraitRecords[ROSTER];
 
 static jmp_buf s_fatal;
 
-s32 Key_FindKeyIndex(s32 character) {
+s32 Fighter_RosterRow(s32 character) {
     return character;
 }
 
@@ -35,6 +35,8 @@ static void cartridge(void) {
     Test_Check(Fighter_Number(&record) == 18, "the number");
     Test_Check(strcmp(Fighter_Label(&record), "Syra") == 0, "the name of the record stays and shows");
     Test_Check(Fighter_Portrait(&record) == PICTURE_FIRST + 18, "the archive picture");
+    Fighter_Seat(&record, 15);
+    Test_Check(Fighter_Portrait(&record) == 53, "a character off the roster has the question mark, and not the picture of Turok");
     Fighter_Seat(&record, 0);
     Test_Check(record.character == 0 && Fighter_Number(&record) == 0, "the first number");
 }

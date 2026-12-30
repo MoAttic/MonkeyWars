@@ -69,27 +69,18 @@ static void check_distinct(const uint64_t *digests, size_t count) {
 /* ---- roster, voices and stats
  * ------------------------------------------------------------------------------------ */
 
-/** Every character number and key, those outside the roster included, resolves to a roster row or
- * to the fallback. */
+/** Every number of the roster leads to its row and to its cell, and no other number is on it. */
 static void check_lookups(void) {
     static const s32 outside[] = {INT_MIN, -1, 15, 16, 19, 255, INT_MAX};
     for (s32 row = 0; row < ROSTER; row++) {
-        const CharacterRosterRow *entry = &g_frontendKeyEntries[row];
-        Test_Check(Key_FindKeyIndex(entry->characterIndex) == row &&
-                       Key_FindCharacterPreviewRow(entry->key) == row &&
-                       Key_GetCharacterPreviewModel(entry->key) == entry->characterIndex,
+        const s32 number = g_frontendKeyEntries[row].characterIndex;
+        Test_Check(Fighter_OnRoster(number) && Fighter_RosterRow(number) == row && Fighter_Cell(number) == row &&
+                       Fighter_OfCell(row) == number,
                    "a roster character resolves to its own row");
+        Seam_MixInt(number);
     }
     for (size_t i = 0; i < sizeof outside / sizeof outside[0]; i++) {
-        Test_Check(Key_FindKeyIndex(outside[i]) == 0 &&
-                       Key_FindCharacterPreviewRow(outside[i]) == 0 &&
-                       Key_GetCharacterPreviewModel(outside[i]) == 0,
-                   "a number outside the roster falls back to the first row");
-    }
-    for (s32 number = -8; number < 200; number++) {
-        Seam_MixInt(Key_FindKeyIndex(number));
-        Seam_MixInt(Key_FindCharacterPreviewRow(number));
-        Seam_MixInt(Key_GetCharacterPreviewModel(number));
+        Test_Check(!Fighter_OnRoster(outside[i]), "a number outside the roster has no row");
     }
 }
 
@@ -123,9 +114,9 @@ static void check_previews(void) {
             }
         }
     }
-    entry.kind = 9999;
+    entry.number = 16;
     Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_ERR_INVALID,
-               "a key outside the roster loads nothing");
+               "a number off the roster loads nothing");
 }
 
 /** Every character, the three special models and every Frag Tag skin speak with their own voice. */
@@ -269,7 +260,7 @@ static void mix_selection(const SelectionScreenState *menu) {
         const SelectionScreenPlayer *entry = &menu->players[i];
         Seam_MixInt(entry->selectionState);
         if (entry->selectionState != 0) {
-            Seam_MixInt(entry->kind);
+            Seam_MixInt(entry->number);
             Seam_MixInt(entry->choice);
             Seam_MixInt(entry->model.updatePose);
         }
@@ -284,13 +275,12 @@ static void play_bays(int players) {
     static SelectionScreenState menu;
     memset(&menu, g_seam.fill, sizeof menu);
     fresh_match();
-    menu.phase = 3;
     menu.first = 0;
     menu.crew = (SelectCrew){0};
     for (int i = 0; i < COM_SEAT_MAX; i++) {
         menu.players[i].bot = menu.players[i].leveled = false;
         menu.players[i].selectionState = i < players ? 1 : 0;
-        menu.players[i].kind = 0;
+        menu.players[i].number = 18;
         menu.players[i].tintFramesLeft = 0;
     }
     g_characterSelectionMenu = &menu;
@@ -306,7 +296,7 @@ static void play_bays(int players) {
         Test_Check(Menu_StepPlayerCostume(i) == MOTECH_OK && menu.players[i].choice == 1 % (i + 1),
                    "the costume turns");
     }
-    Test_Check(Menu_CountCostumes(-1, 146) == 1 && Menu_CountCostumes(UI_SELECT_PLAYERS, 146) == 1,
+    Test_Check(Menu_CountCostumes(-1, 0) == 1 && Menu_CountCostumes(UI_SELECT_PLAYERS, 0) == 1,
                "no seat has one costume");
     Test_Check(Menu_ChoosePlayerCharacter(players, 0) == MOTECH_ERR_INVALID,
                "a free or missing seat chooses nothing");

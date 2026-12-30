@@ -25,9 +25,6 @@
 
 #include "test_check.h"
 
-s32 Key_FindKeyIndex(s32 character);
-s32 Key_FindCharacterPreviewRow(s32 key);
-s32 Key_GetCharacterPreviewModel(s32 key);
 
 Shared_Game g_gameSettings;
 Shared_World g_world;
@@ -294,37 +291,10 @@ static void pause_quits_from_any_mode(void) {
     s_close_answer = MOTECH_OK;
 }
 
-/* ---- roster lookups ---- */
-
-enum { ROSTER = 17, FIRST_KEY = 128 };
-
-CharacterRosterRow g_frontendKeyEntries[ROSTER];
-
-/** Every key and character of the roster is found, and anything outside it answers row 0 or no
- * model. */
-static void roster_lookups_stay_in_the_table(void) {
-    static const s32 missing[] = {INT32_MIN, -1, FIRST_KEY - 1, FIRST_KEY + ROSTER, INT32_MAX};
-    for (s32 i = 0; i < ROSTER; i++) {
-        g_frontendKeyEntries[i].key = FIRST_KEY + i;
-        g_frontendKeyEntries[i].characterIndex = i + 1;
-    }
-    for (s32 i = 0; i < ROSTER; i++) {
-        Test_Check(Key_FindCharacterPreviewRow(FIRST_KEY + i) == i, "a key finds its row");
-        Test_Check(Key_GetCharacterPreviewModel(FIRST_KEY + i) == i + 1, "a key finds its model");
-        Test_Check(Key_FindKeyIndex(i + 1) == i, "a character finds its row");
-    }
-    for (size_t i = 0; i < sizeof missing / sizeof missing[0]; i++) {
-        Test_Check(Key_FindCharacterPreviewRow(missing[i]) == 0, "a missing key answers row 0");
-        Test_Check(Key_GetCharacterPreviewModel(missing[i]) == 0, "a missing key has no model");
-        Test_Check(Key_FindKeyIndex(missing[i]) == 0, "a missing character answers row 0");
-    }
-}
-
 int main(void) {
     G_PauseStateReset();
     pause_waits_for_room_in_the_mixer();
     pause_refuses_what_it_does_not_own();
     pause_quits_from_any_mode();
-    roster_lookups_stay_in_the_table();
     return 0;
 }

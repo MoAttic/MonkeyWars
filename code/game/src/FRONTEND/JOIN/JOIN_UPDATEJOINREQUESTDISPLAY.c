@@ -78,7 +78,7 @@ void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count) {
             g_joinRequestEntries[i].name[0] = '\0';
             continue;
         }
-        col = Key_FindKeyIndex(id);
+        col = Fighter_RosterRow(id);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
         (void)snprintf(g_joinRequestEntries[i].name, sizeof g_joinRequestEntries[i].name, "%s",
                        (const char *)((void **)g_joinPlayerNamesLocalized[tier * 17 + col].names)[g_gameSettings.language]);

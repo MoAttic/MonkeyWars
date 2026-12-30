@@ -28,8 +28,8 @@ typedef struct FrontendModelHeader {
 _Static_assert(sizeof(FrontendModelHeader) == 30, "the model header is 28 prefix bytes and a halfword");
 /* Scans the world's preview model id table for entries equal to id. For each one it loads the model's index and info
  * resources; when the model's actor definition has the expected character and the preview's kind, it binds model i to
- * the preview (Gobjinst_LoadModel with extra) and stops. */
-void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra, s32 expected) {
+ * the preview (Gobjinst_LoadModel with extra) and stops. False when no model matches. */
+bool Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra, s32 expected) {
     LevelActor *previewState = &preview->sub190;
     Shared_World *scene = &g_world;
     struct SceneModelIdTable *list = ((struct SceneModelIdTable *)(scene->modelIds));
@@ -68,6 +68,7 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
             }
         }
     }
+    return found != 0;
 }
 #include "COMMON/GLOBALS.H"
 #include "COMMON/INTEGERSTATEB0.H"
@@ -264,8 +265,10 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     Gobjinst_InitializeActor(draw, -1, previewModelId, g_defaultCameraSurfaceType, &self->copy4, -1, 0, self->angleDegrees * 0.017453294f, local80, 0,
                      self->position, local60);
     Gobjinst_DispatchActorTypeUpdate((char *)draw);
-    if (self->actorKind == 9) {
-        Preview_SelectPreviewModel(self, previewModelId, extra, modelKind);
+    /* The actor starts with the first bust of the world. Without the one of the character it would show somebody else. */
+    if (self->actorKind == 9 && !Preview_SelectPreviewModel(self, previewModelId, extra, modelKind)) {
+        self->modelLoaded = 0;
+        return 0;
     }
     return &self->copy4;
 }
@@ -279,9 +282,9 @@ void Preview_SetPreviewTransformUpdate(ModelPreview *preview, s32 value) {
 }
 
 /* Clears the preview model type (sub190.type = 0xFFFF), then selects the matching preview model. */
-void Preview_SelectPreviewModel(ModelPreview *preview, s32 id, s32 extra, s32 expected) {
+bool Preview_SelectPreviewModel(ModelPreview *preview, s32 id, s32 extra, s32 expected) {
     preview->sub190.type = 0xFFFF;
-    Preview_SelectMatchingPreviewModel(preview, id, extra, expected);
+    return Preview_SelectMatchingPreviewModel(preview, id, extra, expected);
 }
 
 #if defined(__has_include)

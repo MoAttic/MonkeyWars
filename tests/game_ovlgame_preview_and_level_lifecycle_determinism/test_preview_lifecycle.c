@@ -234,6 +234,12 @@ static void run_map(const Case *input, unsigned char fill) {
     Test_Check(preview->sub190.type == 0xFFFF && Seam_Locks() == 0,
                "an id outside the table selects no model");
 
+    /* The actor has loaded the first model of the id by then, which is somebody else. */
+    s_modelDefinitions[row].character = (s16)(kind + 1);
+    Test_Check(Preview_InitModelPreview(preview, MAP_KIND, kind, 40 + row, 0, preview->position,
+                                        preview->facing, 0.0f, 0) == nullptr &&
+                   preview->modelLoaded == 0,
+               "a world without the bust of the character shows no other one");
     Test_Check(Preview_InitModelPreview(preview, -1, kind, 40, 0, preview->position,
                                         preview->facing, 0.0f, 0) == nullptr &&
                    preview->modelLoaded == 0,

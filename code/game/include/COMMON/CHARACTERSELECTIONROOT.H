@@ -10,23 +10,6 @@
 #include "trials/trials_roster.h"
 #include "ui/screens/select_step.h"
 
-
-
-
-
-struct RosterSlot;
-typedef struct RosterSlot RosterSlot;
-
-
-
-
-
-
-
-
-
-struct StateFlags;
-
 /**
  * Gives a choosing player the next fighter of the question mark in one of its costumes. It walks through every fighter that may be
  * played, those of the roster and those of the packs, in an order drawn at random, and shows none twice before the lap is over.
@@ -41,9 +24,9 @@ struct SelectionScreenPlayer;
 /**
  * Loads the preview model of the character a player's entry names, placed by the roster table for that player's panel. A
  * pack character has no preview model to load: its bay is drawn from its look.
- * @param entry Entry of the player, with its character key or pack kind set.
+ * @param entry Entry of the player, with the number of its character set.
  * @param player Player slot below UI_SELECT_PLAYERS.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a slot out of range, a key the roster lacks or a pack character the cast lacks,
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a slot out of range or a number that names nobody,
  *         or MOTECH_ERR_NOT_FOUND when the loaded world holds no such model.
  */
 int Menu_LoadCharacterPreview(struct SelectionScreenPlayer *entry, s32 player);
@@ -130,26 +113,20 @@ int Menu_TakeChoiceBack(s32 fighter);
 int Menu_SetBotLevel(s32 fighter, s32 level);
 
 /**
- * Finds the number the match settings give the character of a fighter.
- * @param fighter Fighter of the match, seated.
- * @return The character number.
- */
-s32 Menu_FighterCharacter(s32 fighter);
-
-/**
  * Tells which characters the profiles unlocked for the play mode in force.
  * @param open Receives one answer for each of the seventeen rows of the roster table.
  */
 void Menu_OpenCharacters(bool open[]);
 
 /**
- * Gives a choosing player the character of a roster row or of the cast. Another character starts in its first costume.
+ * Gives a choosing player the character of a cell. Another character starts in its first costume. A refusal leaves the player on
+ * the character, the costume and the bust it had.
  * @param player Player slot below UI_SELECT_PLAYERS.
- * @param row Row of the roster table, or 17 plus the place of a pack character in the cast.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing, a row out of range, a locked character or a pack
+ * @param cell The cell, as Fighter_Cell counts it.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing, a cell out of range, a locked character or a pack
  *         character that is hidden, locked or not offered by the play mode, or the refusal of the preview.
  */
-int Menu_ChoosePlayerCharacter(s32 player, s32 row);
+int Menu_ChoosePlayerCharacter(s32 player, s32 cell);
 
 /**
  * Tells whether a bay shows glass because its first fighter is not there yet. A bay that shows a fighter keeps him until the
@@ -188,9 +165,9 @@ TrialsShow Menu_PackShow(int place);
 /**
  * Finds the character a player starts on.
  * @param player Player slot below UI_SELECT_PLAYERS.
- * @return The kind of the player in the entry table, or the first fighter of the pack a campaign is played with.
+ * @return The number of the character of its corner, or of the first fighter of the pack a campaign is played with.
  */
-s32 Menu_FirstKind(s32 player);
+s32 Menu_FirstFighter(s32 player);
 
 /** Tells whether the play mode in force is a Trial. */
 bool Menu_InTrial(void);
@@ -205,10 +182,10 @@ bool Menu_SeatIsBot(s32 player);
 /**
  * Counts the costumes a player's profile holds for a character.
  * @param player Player slot below UI_SELECT_PLAYERS.
- * @param key Character key.
+ * @param number Number of the character.
  * @return The count, at least 1.
  */
-s32 Menu_CountCostumes(s32 player, s32 key);
+s32 Menu_CountCostumes(s32 player, s32 number);
 
 struct ModelPreview;
 
@@ -272,46 +249,11 @@ void Menu_ShowCareerFighter(BayFighter fighter);
  */
 void Menu_DrawCharacterPreviews(bool fighters);
 
-struct StateFlags;
-
-
-struct CharacterScreenCell;
 struct CharacterScreenCell {
     u16 id;
     u16 pad;
 };
-
-
-
-struct StateMenuCancelCharacterConfirmation;
-typedef struct StateMenuCancelCharacterConfirmation StateMenuCancelCharacterConfirmation;
-
-
-
-
-extern s32 Key_GetCharacterPreviewModel(s32 key);
-
-struct CharacterScreenCell;
 typedef struct CharacterScreenCell CharacterScreenCell;
-
-
-
-
-
-struct StateMenuCancelCharacterConfirmation;
-struct StateMenuCancelCharacterConfirmation {
-    s32 a;
-    s32 reservedWordSecond;
-    char p0[8];
-    s32 reservedWordFifth;
-    s32 confirmationState;
-    char p1[4896];
-    s32 reservedWord;
-    s32 reservedWord1;
-    char p2[20];
-    s32 reservedWord2;
-};
-
 
 extern s32 Menu_CountPendingCharacterSelections(void);
 #if defined(__has_include)

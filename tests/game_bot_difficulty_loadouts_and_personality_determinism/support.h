@@ -37,7 +37,7 @@ extern void Join_SpreadJoinRequestEntries(s32 count);
 extern void Join_SeatJoinRequests(void);
 extern s32 Join_CountOpenPlayerSlots(void);
 extern s32 Join_CountUsedSlots(void);
-extern s32 Key_FindKeyIndex(s32 key);
+extern s32 Fighter_RosterRow(s32 key);
 extern s32 Random_AddStageOpponent(u8 *request);
 extern void Random_SetupRandomTeams(void);
 extern void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup, int level);

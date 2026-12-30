@@ -830,7 +830,6 @@ extern s32 g_artsendTextureViewerReservedWord;
 
 extern int g_profileRank7LocalizedTitles[];
 
-extern CharacterScreenCell g_characterSelectionMenuOptionCells[][9];
 
 
 

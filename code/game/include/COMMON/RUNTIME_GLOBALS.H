@@ -65,7 +65,6 @@ typedef struct SpriteVertex {
 /* A character roster row: the character key, the character index that picks its preview model and its unlock flag,
    and the preview scale, turn, position and flags for each of the four players. */
 typedef struct CharacterRosterRow {
-    s32 key;
     s32 characterIndex;
     f32 scale[4];
     f32 rotationY[4];

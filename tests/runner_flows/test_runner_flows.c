@@ -409,12 +409,14 @@ static void boss(int level, int kind)
     reset();
     Player_InitializeProfiles();
     s_boss_kind = kind;
+    g_gameSettings.playerSettings[0].look = 4; /* a pack character sat here in the match before */
     const int started = Frontend_StartTrial(level, -1, 1) == 1 && s_starts == 1 && g_selectedLevelId == level;
     g_currentStagePreset = &s_preset;
     g_gameSettings.counters.m_nTalsetLives = 2;
     Stage_PlaceStageOpponents();
     Test_Check(Boss_KindOfLevel(level) == kind && started && g_gameSettings.counters.enabled == 1,
                "the trial of the arena starts and places its own boss");
+    Test_Check(g_gameSettings.playerSettings[0].look == 0, "and its player has no look of the match before");
     Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);
 }

@@ -47,7 +47,7 @@ void Random_SetMenuChoiceResult(s32 choice) {
     menu_choice = choice;
 }
 
-s32 Key_FindKeyIndex(s32 key) {
+s32 Fighter_RosterRow(s32 key) {
     return key >= 0 && key < TIER_ROWS ? key : 0;
 }
 

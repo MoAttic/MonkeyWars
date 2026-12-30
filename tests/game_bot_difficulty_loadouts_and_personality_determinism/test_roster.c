@@ -100,7 +100,7 @@ static void check_joining_players(void) {
             uniques[1] += seat->character == 5;
             Test_Check(
                 strcmp((const char *)seat->name,
-                       g_rewardItemTiers[seat->team * COLUMNS + Key_FindKeyIndex(seat->character)]
+                       g_rewardItemTiers[seat->team * COLUMNS + Fighter_RosterRow(seat->character)]
                            .text[0]) == 0,
                 "the name of the team and character");
         }
@@ -125,7 +125,7 @@ static void check_name_table(void) {
         Test_Check(strcmp((const char *)joinTeamName(row), g_rewardItemTiers[row].text[0]) == 0,
                    "the join name table agrees with the tier table");
     }
-    Test_Check(Key_FindKeyIndex(18) == COLUMNS - 1, "character 18 is the last column");
+    Test_Check(Fighter_RosterRow(18) == COLUMNS - 1, "character 18 is the last column");
 }
 
 static void check_demo(void) {

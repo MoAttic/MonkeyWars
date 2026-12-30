@@ -43,7 +43,7 @@ s32 Frontend_GetMatchEndReason(void) {
     return s_reason;
 }
 
-s32 Key_FindKeyIndex(s32 character) {
+s32 Fighter_RosterRow(s32 character) {
     return character;
 }
 

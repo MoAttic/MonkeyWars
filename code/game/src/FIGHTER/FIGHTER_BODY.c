@@ -52,6 +52,7 @@ extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
 extern void Graphu64_TransformPoint(void *matrix, void *inputPoint, void *transformedPoint);
 extern uint32_t g_gameFrameCounter, g_gameLoopFrameCount;
 extern int g_geometryFogEffectEnabled;
+extern void Random_NameSeat(Shared_PlayerSettingsRecord *player);
 extern R_ModelState g_selectPreviewState;
 extern PreviewBay g_selectPreviewBay;
 
@@ -435,10 +436,12 @@ static void wear(SharedPlayer *player, Seat *seat, int number, const Look *look)
     seat->animation = player->animationId;
 }
 
-/* Leaves the base body to a player whose look does not load. The character is hidden by then. */
+/* Makes a player whose look does not load the base character it plays as, by name too, so its body, its voice and its name are of one
+ * fighter. The character is hidden by then. */
 static void undress(SharedPlayer *player, Seat *seat) {
     drop_seat(seat);
-    player->record->look = 0;
+    Fighter_Seat(player->record, FIGHTER_BODY_CHARACTER);
+    Random_NameSeat(player->record);
 }
 
 void Fighter_Placed(SharedPlayer *player) {
@@ -793,7 +796,7 @@ void Fighter_DrawPortrait(int number, int seat) {
     }
 
     /* It turns as the base body it plays as turns in this bay, and by what its pack adds, seen by the camera of the menu. */
-    const CharacterRosterRow *row = &g_frontendKeyEntries[Key_FindKeyIndex(FIGHTER_BODY_CHARACTER)];
+    const CharacterRosterRow *row = &g_frontendKeyEntries[Fighter_RosterRow(FIGHTER_BODY_CHARACTER)];
     const GameplayCamera *view = &g_gameSession.players->rendering;
     static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     float projection[16], world[16];

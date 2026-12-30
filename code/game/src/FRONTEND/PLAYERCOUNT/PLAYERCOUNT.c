@@ -101,9 +101,23 @@ static int team_choices(int fighters) {
     return own && fighters > TEAM_LOOK_CARTRIDGE ? fighters : TEAM_LOOK_CARTRIDGE;
 }
 
-/** Tells whether the character a bot was dealt is one the page offers. */
-static bool bot_offered(s32 id, const bool open[UI_SELECT_ROSTER]) {
-    return id >= PACK_CHARACTER_FIRST ? Menu_PackShow(id - PACK_CHARACTER_FIRST) == TRIALS_SHOW_OPEN : open[Key_FindKeyIndex(id)];
+/**
+ * Finds the character a bot stands on at first: the one it was dealt, or for one the page does not offer the next one on the roster
+ * that it does.
+ * @param dealt The number of the character it was dealt.
+ * @param open The characters the profiles unlocked, by roster row.
+ * @return The number.
+ */
+static s32 bot_stands_on(s32 dealt, const bool open[UI_SELECT_ROSTER]) {
+    const bool pack = dealt >= PACK_CHARACTER_FIRST;
+    if (pack && Menu_PackShow(dealt - PACK_CHARACTER_FIRST) == TRIALS_SHOW_OPEN) {
+        return dealt;
+    }
+    int row = pack ? 0 : Fighter_RosterRow(dealt);
+    for (int i = 0; i < UI_SELECT_ROSTER && !open[row]; i++) {
+        row = (row + 1) % UI_SELECT_ROSTER;
+    }
+    return Fighter_OfCell(row);
 }
 
 /**
@@ -120,18 +134,11 @@ static void seat_bots(SelectionScreenState *menu, int people) {
         if (entry->id < 0) {
             continue;
         }
-        const bool offered = bot_offered(entry->id, open);
-        int row = entry->id >= PACK_CHARACTER_FIRST ? 0 : Key_FindKeyIndex(entry->id);
-        for (int i = 0; !offered && i < UI_SELECT_ROSTER && !open[row]; i++) {
-            row = (row + 1) % UI_SELECT_ROSTER;
-        }
-        const bool pack = offered && entry->id >= PACK_CHARACTER_FIRST;
-        const s32 kind = pack ? MENU_KIND_PACK + entry->id : g_frontendKeyEntries[row].key;
-        const s32 id = pack ? entry->id : g_frontendKeyEntries[row].characterIndex;
+        const s32 number = bot_stands_on(entry->id, open);
         SelectionScreenPlayer *bot = &menu->players[fighter++];
-        *bot = (SelectionScreenPlayer){.kind = kind, .selectionState = 1, .bot = true, .leveled = true, .wanted = entry->variant,
+        *bot = (SelectionScreenPlayer){.number = number, .selectionState = 1, .bot = true, .leveled = true, .wanted = entry->variant,
                                        .request = request};
-        bot->level = Join_PlaysTier(id, entry->variant) ? entry->variant : UI_SELECT_LEVELS - 1;
+        bot->level = Join_PlaysTier(number, entry->variant) ? entry->variant : UI_SELECT_LEVELS - 1;
     }
 }
 
@@ -149,7 +156,7 @@ static int stand_fighters(SelectionScreenState *menu) {
         const int status = Menu_LoadCharacterPreview(&menu->players[i], i);
         if (status != MOTECH_OK) {
             (void)fprintf(stderr, "character select: no preview model for character %d of fighter %d: status %d\n",
-                          (int)menu->players[i].kind, i + 1, status);
+                          (int)menu->players[i].number, i + 1, status);
             return status;
         }
     }
@@ -175,9 +182,8 @@ int G_MenuOpenCharacterSelect(void) {
         return MOTECH_ERR_NOMEM;
     }
     memset(menu, 0, sizeof *menu);
-    menu->phase = 3;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        menu->players[i].kind = Menu_FirstKind(i);
+        menu->players[i].number = Menu_FirstFighter(i);
         menu->players[i].selectionState = i < players ? 1 : 0;
         menu->players[i].bot = i < players && Menu_SeatIsBot(i);
     }

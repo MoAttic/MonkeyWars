@@ -207,7 +207,7 @@ int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons) {
 }
 static const char *heading_name = "BASTILLE";
 struct ResultsHeadingCharacter g_resultCharacterHeadings[] = {{.name = (void *)&heading_name}};
-s32 Key_FindKeyIndex(s32 key) {
+s32 Fighter_RosterRow(s32 key) {
     (void)key;
     return 0;
 }

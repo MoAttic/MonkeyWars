@@ -472,12 +472,12 @@ static void check_model_search(void) {
     loads = unlocks = 0;
     Preview_SelectPreviewModel(&preview, INT_MAX, 0, 0);
     Test_Check(loads == 0 && unlocks == 0, "an unknown id asks for no resource");
-    Preview_SelectPreviewModel(&preview, 50, INT_MIN, INT_MAX);
-    Test_Check(loads == 0 && unlocks == IDS * 2,
+    const bool nobody = Preview_SelectPreviewModel(&preview, 50, INT_MIN, INT_MAX);
+    Test_Check(!nobody && loads == 0 && unlocks == IDS * 2,
                "a character no entry has releases every resource");
     unlocks = 0;
-    Preview_SelectMatchingPreviewModel(&preview, 50, 0, 2);
-    Test_Check(loads == 1 && loaded_index == 2 && unlocks == 6,
+    const bool matched = Preview_SelectMatchingPreviewModel(&preview, 50, 0, 2);
+    Test_Check(matched && loads == 1 && loaded_index == 2 && unlocks == 6,
                "the search stops at the first match");
     Test_Check(preview.sub190.modelIndex == 2 && preview.sub190.type == 50, "and binds it");
 }

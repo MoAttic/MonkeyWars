@@ -34,6 +34,7 @@ PreviewBay g_selectPreviewBay;
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "PORT/FIGHTER_BODY.H"
+#include "PORT/FIGHTER_ROSTER.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/FIGHTER_SOUND.H"
 #include "PORT/TRIAL_PARTNER.H"
@@ -46,15 +47,6 @@ extern void Random_NameSeat(Shared_PlayerSettingsRecord *player);
 
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileCharacterUnlockCounts ((u8 (*)[0x190])(ProfileStorage() + 0x57))
-
-/* Enables character choices unlocked by active players and highlights the selected profile's unlocked characters. */
-#if defined(VERSION_DE)
-enum { UNLOCK_MARK = 129 };
-#elif defined(VERSION_EU_X)
-enum { UNLOCK_MARK = 135 };
-#else
-enum { UNLOCK_MARK = 131 };
-#endif
 
 
 #include "COMMON/PROFILE_FIELDS.H"
@@ -73,54 +65,8 @@ extern s32 Defs_TestBit(void *bitArray, s32 index);
 
 extern void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
 
-
-/* Activates player p's panel on the screen g_characterSelectionMenu: passes p and the frame item id from p's
-   36-byte layout row g_characterSelectionMenuEntries, takes the row's cursor item into the word at 0x8
-   of p's 0x4C8-byte entry, places it two units up and left of the frame item, shows it, sets the
-   entry's state at 0x14 to one, redraws through Menu_RefreshPlayerCharacterVariants and hides the row's prompt item. */
-
-
-
-
-
-
-
-
-
-
-
-
-
-extern CharacterScreenCell g_characterSelectionMenuOptionCells[][9];
-
-
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileCharacterSelections ((unsigned char *)(ProfileStorage() + 0xf))
-
-
-
-
-/* Chooses a different enabled random character, updates its preview and selects an available costume. */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-/* Counts how many of the four 0x4C8-byte entries g_characterSelectionMenu points to are in state 1 or 2. */
-
-
-
-
 
 /**
  * Turns the fill the model drawers put over a preview to opaque white, or to the red flash of a choice just confirmed.
@@ -137,8 +83,7 @@ static void preview_fill(bool flash) {
     }
 }
 
-/** Characters of the roster table, and the row of the one that every play mode with pack characters keeps open. */
-static constexpr s32 SELECT_ROSTER = 17;
+/** The roster row of the character that every play mode with pack characters keeps open. */
 static constexpr s32 SELECT_ROW_ALWAYS_OPEN = 1;
 
 /**
@@ -313,8 +258,8 @@ static void collect_fighters(SelectionScreenState *menu, Portrait out[UI_SELECT_
         SelectionScreenPlayer *entry = &menu->players[menu->first + i];
         const bool drawn = entry->selectionState == 1 || entry->selectionState == 3;
         if (drawn && stands_in_corner(menu, i)) {
-            const int number = Menu_PackNumber(entry->kind);
-            out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, number > 0 ? number : 0};
+            const int pack = entry->number >= PACK_CHARACTER_FIRST ? entry->number : 0;
+            out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, pack};
         }
     }
 }
@@ -332,7 +277,7 @@ static int collect_portraits(Portrait out[UI_SELECT_SEATS]) {
     for (int i = 0; i < UI_SELECT_SEATS; i++) {
         out[i] = (Portrait){0};
     }
-    if (top == UI_SELECT_OWNER_CHARACTER && menu != NULL && menu->phase == 3) {
+    if (top == UI_SELECT_OWNER_CHARACTER && menu != NULL) {
         collect_fighters(menu, out);
         return UI_SELECT_ID_CHARACTER_VIEW;
     }
@@ -374,8 +319,8 @@ bool Menu_BayShows(int seat) {
     if (UI_SelectStateGet()->cursor[seat] == UI_SELECT_ID_CHARACTER_RANDOM) {
         return true; /* another one in each frame */
     }
-    const int pack = Menu_PackNumber(menu->players[menu->first + seat].kind);
-    return s_bays[seat].shown.id == (pack > 0 ? (uint64_t)pack : BAY_MODEL);
+    const s32 number = menu->players[menu->first + seat].number;
+    return s_bays[seat].shown.id == (number >= PACK_CHARACTER_FIRST ? (uint64_t)number : BAY_MODEL);
 }
 
 /**
@@ -523,13 +468,15 @@ int Menu_LoadLoadoutPreview(ModelPreview *model, s32 character, s32 player) {
     if (model == NULL || player < 0 || player >= UI_SELECT_PLAYERS) {
         return MOTECH_ERR_INVALID;
     }
-    const CharacterRosterRow *row = &g_frontendKeyEntries[Key_FindKeyIndex(character)];
-    return row->characterIndex == character ? load_portrait(model, row, player % SELECT_CORNERS) : MOTECH_ERR_INVALID;
+    if (!Fighter_OnRoster(character)) {
+        return MOTECH_ERR_INVALID;
+    }
+    return load_portrait(model, &g_frontendKeyEntries[Fighter_RosterRow(character)], player % SELECT_CORNERS);
 }
 
 /**
  * Loads the preview model of the character a fighter's entry names, placed by the roster table for the panel of its corner.
- * @param entry Entry of the fighter, with its character key set.
+ * @param entry Entry of the fighter, with the number of its character set.
  * @param player Fighter of the match.
  * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND.
  */
@@ -537,15 +484,10 @@ int Menu_LoadCharacterPreview(SelectionScreenPlayer *entry, s32 player) {
     if (entry == NULL || player < 0 || player >= COM_SEAT_MAX) {
         return MOTECH_ERR_INVALID;
     }
-    const int pack = Menu_PackNumber(entry->kind);
-    if (pack >= 0) {
-        return Pack_CastByNumber(pack) != nullptr ? MOTECH_OK : MOTECH_ERR_INVALID;
+    if (entry->number >= PACK_CHARACTER_FIRST) {
+        return Pack_CastByNumber(entry->number) != nullptr ? MOTECH_OK : MOTECH_ERR_INVALID;
     }
-    const CharacterRosterRow *row = &g_frontendKeyEntries[Key_FindCharacterPreviewRow(entry->kind)];
-    if (row->key != entry->kind) {
-        return MOTECH_ERR_INVALID;
-    }
-    return load_portrait(&entry->model, row, player % SELECT_CORNERS);
+    return Menu_LoadLoadoutPreview(&entry->model, entry->number, player % SELECT_CORNERS);
 }
 
 /** Play modes of the two trials of the cartridge. */
@@ -607,7 +549,7 @@ static void character_unlock_bits(u8 bits[4]) {
     if (offers_as_match()) {
         Defs_SetBitValue(bits, SELECT_ROW_ALWAYS_OPEN, 1);
     }
-    for (i = 0; i < SELECT_ROSTER; i++) {
+    for (i = 0; i < UI_SELECT_ROSTER; i++) {
         const bool open = Defs_TestBit(bits, i) != 0;
         const TrialsShow show = TrialsRoster_Show(roster_in_force(), UI_SelectStateGet()->trial.campaign.pack, "", open);
         Defs_SetBitValue(bits, i, show == TRIALS_SHOW_OPEN);
@@ -646,7 +588,7 @@ void Menu_OpenCharacters(bool open[]) {
     u8 unlocked[4] = {0};
 
     character_unlock_bits(unlocked);
-    for (s32 row = 0; row < SELECT_ROSTER; row++) {
+    for (s32 row = 0; row < UI_SELECT_ROSTER; row++) {
         open[row] = Defs_TestBit(unlocked, row) != 0;
     }
 }
@@ -669,13 +611,15 @@ static bool pack_open(int place) {
     return Menu_PackShow(place) == TRIALS_SHOW_OPEN;
 }
 
-s32 Menu_FirstKind(s32 player) {
+s32 Menu_FirstFighter(s32 player) {
+    /* the characters the four panels of the cartridge open on */
+    static const s32 corner[SELECT_CORNERS] = {0, 1, 7, 5};
     for (int place = 0; roster_in_force() == TRIALS_ROSTER_PACK && place < Menu_OfferedPacks(); place++) {
         if (pack_open(place)) {
-            return MENU_KIND_PACK + PACK_CHARACTER_FIRST + place;
+            return PACK_CHARACTER_FIRST + place;
         }
     }
-    return (s32)((u32 *)g_characterSelectionMenuEntries)[(size_t)(player % SELECT_CORNERS) * 9u];
+    return corner[player % SELECT_CORNERS];
 }
 
 bool Menu_SeatIsBot(s32 player) {
@@ -685,27 +629,17 @@ bool Menu_SeatIsBot(s32 player) {
     return pair && player == UI_SELECT_SECOND && trial->count.bots > 0;
 }
 
-/** Finds the character number of a kind. */
-static s32 kind_character(s32 kind) {
-    const int pack = Menu_PackNumber(kind);
-    return pack >= 0 ? pack : Key_GetCharacterPreviewModel(kind);
-}
-
-s32 Menu_FighterCharacter(s32 fighter) {
-    return kind_character(((const SelectionScreenState *)g_characterSelectionMenu)->players[fighter].kind);
-}
-
 /** Puts a bot of a match on the level it was set to, or for a character that does not play on it on the hardest one, where every
  * character plays. */
 static void fit_level(SelectionScreenPlayer *entry) {
     if (entry->leveled) {
-        entry->level = Join_PlaysTier(kind_character(entry->kind), entry->wanted) ? entry->wanted : UI_SELECT_LEVELS - 1;
+        entry->level = Join_PlaysTier(entry->number, entry->wanted) ? entry->wanted : UI_SELECT_LEVELS - 1;
     }
 }
 
 int Menu_SetBotLevel(s32 fighter, s32 level) {
     SelectionScreenPlayer *entry = choosing_entry(fighter);
-    if (entry == nullptr || !entry->leveled || !Join_PlaysTier(kind_character(entry->kind), level)) {
+    if (entry == nullptr || !entry->leveled || !Join_PlaysTier(entry->number, level)) {
         return MOTECH_ERR_INVALID;
     }
     entry->wanted = level;
@@ -713,61 +647,72 @@ int Menu_SetBotLevel(s32 fighter, s32 level) {
     return MOTECH_OK;
 }
 
-int Menu_ChoosePlayerCharacter(s32 player, s32 row) {
-    SelectionScreenPlayer *entry = choosing_entry(player);
-    u8 unlocked[4] = {0};
-    s32 kind;
-
-    if (entry == nullptr || row < 0 || row >= SELECT_ROSTER + Menu_OfferedPacks()) {
-        return MOTECH_ERR_INVALID;
+/**
+ * Stands a fighter who is not ready on another character, in its first costume and on a level it plays. The number, the costume, the
+ * level and the bust change together or not at all, so no bay shows somebody else than the seat gets.
+ * @param entry The fighter.
+ * @param player Its place in the match.
+ * @param number The character.
+ * @return MOTECH_OK, or the refusal of the bust.
+ */
+static int stand_on(SelectionScreenPlayer *entry, s32 player, s32 number) {
+    const s32 before = entry->number;
+    entry->number = number;
+    const int status = Menu_LoadCharacterPreview(entry, player);
+    if (status != MOTECH_OK) {
+        entry->number = before;
+        (void)Menu_LoadCharacterPreview(entry, player); /* the bust it had, or an empty bay */
+        return status;
     }
-    if (row < SELECT_ROSTER) {
-        character_unlock_bits(unlocked);
-        if (!Defs_TestBit(unlocked, row)) {
-            return MOTECH_ERR_INVALID;
-        }
-        kind = g_frontendKeyEntries[row].key;
-    } else {
-        if (!pack_open(row - SELECT_ROSTER)) {
-            return MOTECH_ERR_INVALID;
-        }
-        kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST + (row - SELECT_ROSTER);
-    }
-    if (entry->kind == kind) {
-        return MOTECH_OK; /* the costume stays with the character */
-    }
-    entry->kind = kind;
     entry->choice = 0;
     fit_level(entry);
-    return Menu_LoadCharacterPreview(entry, player);
+    return MOTECH_OK;
+}
+
+/** Tells whether a character may be chosen in the play mode in force. */
+static bool offered(s32 number) {
+    if (number >= PACK_CHARACTER_FIRST) {
+        return number - PACK_CHARACTER_FIRST < Menu_OfferedPacks() && pack_open(number - PACK_CHARACTER_FIRST);
+    }
+    u8 unlocked[4] = {0};
+    character_unlock_bits(unlocked);
+    return Defs_TestBit(unlocked, Fighter_RosterRow(number)) != 0;
+}
+
+int Menu_ChoosePlayerCharacter(s32 player, s32 cell) {
+    SelectionScreenPlayer *entry = choosing_entry(player);
+    if (entry == nullptr || cell < 0 || cell >= UI_SELECT_ROSTER + Menu_OfferedPacks()) {
+        return MOTECH_ERR_INVALID;
+    }
+    const s32 number = Fighter_OfCell(cell);
+    if (!offered(number)) {
+        return MOTECH_ERR_INVALID;
+    }
+    return entry->number == number ? MOTECH_OK : stand_on(entry, player, number); /* the costume stays with the character */
 }
 
 void Menu_LeaveHiddenCharacters(void) {
     for (s32 player = 0; player < COM_SEAT_MAX; player++) {
         SelectionScreenPlayer *entry = choosing_entry(player);
-        const int pack = entry != nullptr ? Menu_PackNumber(entry->kind) : -1;
-        if (pack < 0 || pack_open(pack - PACK_CHARACTER_FIRST)) {
+        if (entry == nullptr || entry->number < PACK_CHARACTER_FIRST || offered(entry->number)) {
             continue;
         }
-        entry->kind = g_frontendKeyEntries[SELECT_ROW_ALWAYS_OPEN].key;
-        entry->choice = 0;
-        fit_level(entry);
-        const int status = Menu_LoadCharacterPreview(entry, player);
+        const int status = stand_on(entry, player, Fighter_OfCell(SELECT_ROW_ALWAYS_OPEN));
         if (status != MOTECH_OK) {
             G_Fatal("no preview model for the character of player %d: status %d", (int)player, status);
         }
     }
 }
 
-s32 Menu_CountCostumes(s32 player, s32 key) {
-    if (Menu_PackNumber(key) >= 0) {
-        return 1; /* a pack character has one look */
+s32 Menu_CountCostumes(s32 player, s32 number) {
+    if (!Fighter_OnRoster(number)) {
+        return 1; /* a pack character has one look, and a profile counts costumes for the roster alone */
     }
     /* A profile counts no costume for a character it never earned one for: the first costume is always there. */
     if (player < 0 || player >= UI_SELECT_PLAYERS) {
         return 1;
     }
-    const s32 earned = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(key)];
+    const s32 earned = g_profileCharacterUnlockCounts[player][number];
 
     return earned > 0 ? earned : 1;
 }
@@ -783,7 +728,7 @@ int Menu_StepPlayerCostume(s32 player) {
     if (entry == nullptr) {
         return MOTECH_ERR_INVALID;
     }
-    entry->choice = (entry->choice + 1) % Menu_CountCostumes(player, entry->kind);
+    entry->choice = (entry->choice + 1) % Menu_CountCostumes(player, entry->number);
     return MOTECH_OK;
 }
 
@@ -800,7 +745,7 @@ static void seat_roster(const SelectionScreenState *menu) {
         if (i >= UI_SELECT_PLAYERS || menu->players[i].selectionState != SELECT_STATE_CONFIRMED || menu->players[i].leveled) {
             continue;
         }
-        const s32 character = kind_character(menu->players[i].kind);
+        const s32 character = menu->players[i].number;
         slot->partner = Menu_SeatIsBot(i) ? PARTNER_CHOSEN : PARTNER_NONE;
         slot->locked = slot->partner != PARTNER_NONE;
         slot->watched = 0;
@@ -823,13 +768,10 @@ static void seat_roster(const SelectionScreenState *menu) {
  * @return True for such a character.
  */
 static bool may_lock(const SelectionScreenPlayer *entry) {
-    const int pack = Menu_PackNumber(entry->kind);
-    if (pack >= 0) {
-        return pack - PACK_CHARACTER_FIRST < Menu_OfferedPacks() && pack_open(pack - PACK_CHARACTER_FIRST) && Fighter_Ready(pack);
+    if (!offered(entry->number)) {
+        return false;
     }
-    u8 unlocked[4] = {0};
-    character_unlock_bits(unlocked);
-    return Defs_TestBit(unlocked, Key_FindCharacterPreviewRow(entry->kind)) != 0;
+    return entry->number < PACK_CHARACTER_FIRST || Fighter_Ready(entry->number);
 }
 
 /** Hands the teams the fighters chose to the match, or none for a match without teams. */
@@ -872,15 +814,14 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     if (entry == nullptr) {
         return MOTECH_ERR_INVALID;
     }
-    const int pack = Menu_PackNumber(entry->kind);
     if (!may_lock(entry)) {
         return MOTECH_ERR_INVALID;
     }
-    if (pack >= 0) {
-        Fighter_PlaySelect(pack);
+    if (entry->number >= PACK_CHARACTER_FIRST) {
+        Fighter_PlaySelect(entry->number);
     }
     if (entry->leveled) {
-        const int kept = Join_SeatBot(entry->request, kind_character(entry->kind), entry->level);
+        const int kept = Join_SeatBot(entry->request, entry->number, entry->level);
         if (kept != MOTECH_OK) {
             return kept;
         }
@@ -943,12 +884,9 @@ int G_MenuReadyStep(double seconds) {
 
 int G_MenuContinueTrials(void) {
     const s32 character = g_profileCharacterSelections[0];
-    const s32 row = Key_FindKeyIndex(character);
-    u8 unlocked[4] = {0};
 
     g_gameSettings.controllerMode = SELECT_MODE_ONE_PLAYER_TRIAL;
-    character_unlock_bits(unlocked);
-    if (g_frontendKeyEntries[row].characterIndex != character || !Defs_TestBit(unlocked, row)) {
+    if (!Fighter_OnRoster(character) || !offered(character)) {
         (void)fprintf(stderr, "trials: the loaded player has character %d, which plays no trial\n", (int)character);
         return MOTECH_ERR_INVALID;
     }
@@ -1073,15 +1011,15 @@ static RandomWheel draw_wheel(u32 rows) {
 /**
  * Tells whether the question mark may show a fighter in this frame: one that is open, and of the pack characters one whose look is
  * loaded. A worker reads the others meanwhile.
- * @param row The row of the roster, or SELECT_ROSTER plus the place of a pack character in the cast.
+ * @param row The row of the roster, or UI_SELECT_ROSTER plus the place of a pack character in the cast.
  * @param unlocked One bit for each row of the roster.
  * @return True for a fighter that Menu_ConfirmPlayerCharacter takes.
  */
 static bool showable(s32 row, u8 unlocked[4]) {
-    if (row < SELECT_ROSTER) {
+    if (row < UI_SELECT_ROSTER) {
         return Defs_TestBit(unlocked, row) != 0;
     }
-    return pack_open(row - SELECT_ROSTER) && Fighter_WheelReady(PACK_CHARACTER_FIRST + row - SELECT_ROSTER);
+    return pack_open(row - UI_SELECT_ROSTER) && Fighter_WheelReady(PACK_CHARACTER_FIRST + row - UI_SELECT_ROSTER);
 }
 
 void Menu_RandomizeCharacterPreview(s32 player) {
@@ -1091,14 +1029,14 @@ void Menu_RandomizeCharacterPreview(s32 player) {
     if (entry == nullptr) {
         return;
     }
-    const u32 rows = (u32)(SELECT_ROSTER + Menu_OfferedPacks());
+    const u32 rows = (u32)(UI_SELECT_ROSTER + Menu_OfferedPacks());
     RandomWheel *wheel = &s_wheels[player];
     if (wheel->rows != rows) {
         *wheel = draw_wheel(rows);
     }
     character_unlock_bits(unlocked);
-    const s32 before = entry->kind;
-    for (u32 i = 0; i < rows && entry->kind == before; i++) {
+    const s32 before = entry->number;
+    for (u32 i = 0; i < rows && entry->number == before; i++) {
         wheel->at = (wheel->at + wheel->step) % rows;
         if (!showable((s32)wheel->at, unlocked)) {
             continue;
@@ -1108,8 +1046,8 @@ void Menu_RandomizeCharacterPreview(s32 player) {
             G_Fatal("no preview for the random fighter %u of player %d: status %d", (unsigned)wheel->at, (int)player, status);
         }
     }
-    if (entry->kind != before) {
-        entry->choice = entry->leveled ? 0 : (s32)((u32)Graphu64_NextRandom() % (u32)Menu_CountCostumes(player, entry->kind));
+    if (entry->number != before) {
+        entry->choice = entry->leveled ? 0 : (s32)((u32)Graphu64_NextRandom() % (u32)Menu_CountCostumes(player, entry->number));
     }
 }
 
@@ -1124,27 +1062,3 @@ s32 Menu_CountPendingCharacterSelections(void) {
     }
     return count;
 }
-
-#if defined(VERSION_US)
-unsigned int k_CharacterUnlocksEncodedWords[1] = {
-    0x595F3165,
-};
-#endif
-
-#if defined(VERSION_EU_X)
-unsigned int k_CharacterUnlocksEncodedWordsBlock2[1] = {
-    0x0044333C,
-};
-#endif
-
-#if defined(VERSION_EU)
-unsigned int k_CharacterUnlocksEncodedWordsBlock3[1] = {
-    0x01770178,
-};
-#endif
-
-#if defined(VERSION_DE)
-unsigned int k_CharacterUnlocksEncodedWordsBlock1[1] = {
-    0x0042148C,
-};
-#endif

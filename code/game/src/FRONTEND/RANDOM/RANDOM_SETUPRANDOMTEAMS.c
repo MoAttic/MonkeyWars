@@ -73,7 +73,7 @@ s32 Random_AddStageOpponent(u8 *request) {
                 name = joinName16();
                 break;
             default:
-                name = joinTeamName((u8)player->team * 17 + Key_FindKeyIndex(player->character));
+                name = joinTeamName((u8)player->team * 17 + Fighter_RosterRow(player->character));
                 break;
             }
             copy_name(player->name, name);
@@ -147,7 +147,7 @@ void Random_SetupRandomTeams(void) {
         }
         player->team = 2;
         player->variant = (u8)(Graphu64_NextRandom() % 3);
-        copy_name(player->name, joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character)));
+        copy_name(player->name, joinTeamName((s8)player->variant * 17 + Fighter_RosterRow(player->character)));
     }
     Random_EnterDemo();
     levelGoal = &g_currentResultMode;
@@ -170,7 +170,7 @@ void Random_NameSeat(Shared_PlayerSettingsRecord *player) {
         name = joinName16();
         break;
     default:
-        name = joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character));
+        name = joinTeamName((s8)player->variant * 17 + Fighter_RosterRow(player->character));
         break;
     }
     copy_name(player->name, name);

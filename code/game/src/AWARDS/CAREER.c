@@ -116,7 +116,7 @@ static void take_fighter(const MoTechAchievements *all, int number, HonorsCareer
 static void name_fighter(int number, char out[HONORS_NAME_BYTES]) {
     const Pack_Character *character = number >= PACK_CHARACTER_FIRST ? Pack_CastByNumber(number) : nullptr;
     const char *name = character != nullptr ? character->title
-                                            : *(const char *const *)g_resultCharacterHeadings[Key_FindKeyIndex(number)].name;
+                                            : *(const char *const *)g_resultCharacterHeadings[Fighter_RosterRow(number)].name;
     Com_Text(out, HONORS_NAME_BYTES, "%s", name);
     for (char *at = out; *at != '\0'; at++) {
         *at = (char)toupper((unsigned char)*at);

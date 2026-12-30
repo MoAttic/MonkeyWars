@@ -36,7 +36,7 @@ endif()
 
 set(units game_bot_setup_units)
 add_library(${units} STATIC support.c ${original_units}
-    "${game}/FRONTEND/KEY/KEY.c"
+    "${game}/FIGHTER/FIGHTER_ROSTER.c"
     "${game}/FRONTEND/MATCH/MATCH_OPTIONS.c"
     "${game}/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"

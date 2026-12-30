@@ -347,7 +347,7 @@ static void results_notice(const TrialOutcome *outcome, ResultsView *view) {
     if (outcome->failed) {
         view->notice = RESULTS_NOTICE_FAILED;
     } else if (outcome->unlocked >= 0) {
-        const struct ResultsHeadingCharacter *heading = &g_resultCharacterHeadings[Key_FindKeyIndex(outcome->unlocked)];
+        const struct ResultsHeadingCharacter *heading = &g_resultCharacterHeadings[Fighter_RosterRow(outcome->unlocked)];
         view->notice = RESULTS_NOTICE_UNLOCKED;
         Com_Text(view->unlocked, sizeof view->unlocked, "%s", *(const char *const *)heading->name);
         for (char *at = view->unlocked; *at != '\0'; at++) {

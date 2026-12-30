@@ -44,12 +44,12 @@ static void check_costumes(void) {
         Achieve_UpdateUnlockTiers(0);
         int extra = 0;
         for (int row = 0; row < ROSTER; row++) {
-            extra += Menu_CountCostumes(0, g_frontendKeyEntries[row].key) - 1;
+            extra += Menu_CountCostumes(0, g_frontendKeyEntries[row].characterIndex) - 1;
         }
         Test_Check(extra >= previous, "a costume once unlocked stays");
         previous = extra;
         for (int row = 0; row < ROSTER; row++) {
-            Test_Check(Menu_CountCostumes(1, g_frontendKeyEntries[row].key) == 1,
+            Test_Check(Menu_CountCostumes(1, g_frontendKeyEntries[row].characterIndex) == 1,
                        "another profile earns nothing");
         }
     }

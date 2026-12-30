@@ -15,6 +15,7 @@
 #include "COMMON/STATEPAIR.H"
 #include "COMMON/STATERECAT91.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
+#include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "TYPES.H"
@@ -106,7 +107,7 @@ static void seat_player(s32 character) {
     Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[0];
     seat->enabled = 1;
     seat->slot = 0;
-    seat->character = (s8)character;
+    Fighter_Seat(seat, (int)character); /* it takes the look of a pack character away too */
     seat->variant = 0;
     ((unsigned char *)(ProfileStorage() + 0xf))[0] = (unsigned char)character;
 }

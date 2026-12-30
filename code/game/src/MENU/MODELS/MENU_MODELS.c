@@ -177,12 +177,15 @@ static struct Drawing {
 } s_drawing;
 
 /** The fighters of the mission tree, the first of them that of CAREER STATS too, and which of them the loaded world has given a model. */
-static ModelPreview s_fighters[TRIALS_FIGHTERS];
-static bool s_fighter_loaded[TRIALS_FIGHTERS];
+typedef struct StandIn {
+    ModelPreview model;
+    bool loaded;
+    int number; /* whose bust it is, once it is loaded */
+} StandIn;
+static StandIn s_fighters[TRIALS_FIGHTERS];
 /** The player who paused the running match, nullptr while none has, and that player's fighter. */
 static const Shared_PlayerSettingsRecord *s_paused;
-static ModelPreview s_paused_fighter;
-static bool s_paused_loaded;
+static StandIn s_paused_fighter;
 /** The levels of the cartridge, which alone have a camera track. */
 static constexpr s32 CARTRIDGE_LEVELS = 36;
 /** The camera of the paused match while the pages over it fly it through the level, nullptr while it stands where the match left
@@ -591,22 +594,31 @@ void Menu_CloseArenaView(void) {
     }
 }
 
+/** Forgets the busts of the mission tree, which the scene of the view before had. */
+static void forget_busts(void) {
+    for (int i = 0; i < TRIALS_FIGHTERS; i++) {
+        s_fighters[i].loaded = false;
+    }
+}
+
 /**
- * Loads the fighter of a player into a preview, unless it is there, and stands it in a bay.
- * @param model The preview.
- * @param loaded Whether the preview holds the fighter. A model the world does not hold yet is asked for again at the next step.
+ * Stands the fighter of a player in a bay. The bust of a character of the cartridge is loaded unless this very one is there, and a
+ * pack character is drawn from its look.
+ * @param place The preview.
  * @param record The settings of the player.
  * @param bay The seat whose bay it is.
- * @return The fighter, with no model while it is not loaded.
+ * @return The fighter, with no model while it is not loaded. The next step asks for it again.
  */
-static BayFighter stand_fighter(ModelPreview *model, bool *loaded, const Shared_PlayerSettingsRecord *record, PreviewBaySeat bay) {
-    if (!*loaded) {
-        *loaded = Menu_LoadLoadoutPreview(model, record->character, (s32)bay) == MOTECH_OK;
-    }
+static BayFighter stand_fighter(StandIn *place, const Shared_PlayerSettingsRecord *record, PreviewBaySeat bay) {
     const int number = Fighter_Number(record);
-    if (!*loaded)
-        return (BayFighter){};
-    return (BayFighter){model, number >= PACK_CHARACTER_FIRST ? number : 0};
+    if (number >= PACK_CHARACTER_FIRST) {
+        return (BayFighter){&place->model, number};
+    }
+    if (!place->loaded || place->number != number) {
+        place->loaded = Menu_LoadLoadoutPreview(&place->model, number, (s32)bay) == MOTECH_OK;
+        place->number = number;
+    }
+    return place->loaded ? (BayFighter){&place->model, 0} : (BayFighter){};
 }
 
 /**
@@ -659,7 +671,7 @@ static void close_flight(void) {
 void Menu_ShowPauseFighter(const Shared_PlayerSettingsRecord *record) {
     close_flight();
     s_paused = record;
-    s_paused_loaded = false;
+    s_paused_fighter.loaded = false;
     Menu_ShowTreeFighters((BayFighter){}, (BayFighter){});
 }
 
@@ -677,7 +689,7 @@ static void step_pause(int top) {
         close_flight();
     }
     UI_SelectStateGet()->narrow_bays = ConsoleFrame_Get()->narrow;
-    Menu_ShowTreeFighters(console ? stand_fighter(&s_paused_fighter, &s_paused_loaded, s_paused, PREVIEW_BAY_UPPER)
+    Menu_ShowTreeFighters(console ? stand_fighter(&s_paused_fighter, s_paused, PREVIEW_BAY_UPPER)
                                   : (BayFighter){},
                           (BayFighter){});
 }
@@ -696,10 +708,9 @@ static void show_career(void) {
     const int number = Honors_Fighter();
     if (number != Fighter_Number(&s_seat)) {
         Fighter_Seat(&s_seat, number);
-        s_fighter_loaded[0] = false;
     }
     UI_SelectStateGet()->narrow_bays = false;
-    Menu_ShowCareerFighter(stand_fighter(&s_fighters[0], &s_fighter_loaded[0], &s_seat, PREVIEW_BAY_UPPER));
+    Menu_ShowCareerFighter(stand_fighter(&s_fighters[0], &s_seat, PREVIEW_BAY_UPPER));
 }
 
 /** Shows the fighter of CAREER STATS, or those of the mission tree: the first seated player in the upper bay, and in a trial for two the second one in
@@ -713,7 +724,7 @@ static void show_fighters(void) {
     int seats[MENU_TRIAL_FIGHTERS];
     const int seated = Menu_TrialSeats(seats);
     for (int i = 0; i < seated; i++) {
-        fighters[i] = stand_fighter(&s_fighters[i], &s_fighter_loaded[i], &g_gameSettings.playerSettings[seats[i]],
+        fighters[i] = stand_fighter(&s_fighters[i], &g_gameSettings.playerSettings[seats[i]],
                                     i == 0 ? PREVIEW_BAY_UPPER : PREVIEW_BAY_LOWER);
     }
     UI_SelectStateGet()->narrow_bays = Menu_TrialPair();
@@ -949,7 +960,7 @@ void Menu_StepArenaView(void) {
     if (!s_view_open) {
         s_view_trial = trial; /* the pages of a trial have the wider bay */
         open_view();
-        memset(s_fighter_loaded, 0, sizeof s_fighter_loaded);
+        forget_busts();
     }
     if (trial) {
         show_fighters();

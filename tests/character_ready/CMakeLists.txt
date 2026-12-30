@@ -40,7 +40,7 @@ set(units
     "${root}/code/game/src/FRONTEND/EQUIP/EQUIP.c"
     "${root}/code/game/src/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c"
     "${root}/code/game/src/FRONTEND/EQUIP/EQUIP_SELECTION.c"
-    "${root}/code/game/src/FRONTEND/KEY/KEY.c"
+    "${root}/code/game/src/FIGHTER/FIGHTER_ROSTER.c"
     "${root}/code/game/src/FRONTEND/ACHIEVEMENT/ACHIEVEMENT.c"
     "${root}/code/game/src/FRONTEND/RANDOM/RANDOM_CHOOSERANDOMCHARACTER.c"
     "${root}/code/game/src/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c"

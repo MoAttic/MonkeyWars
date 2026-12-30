@@ -55,7 +55,6 @@
 enum { STACK_DEPTH = 8, WEAPON_BASE = 1219, CHARACTERS = 20, PROFILE_COSTUMES = 0x57, HEAP_POISON = 0xA5 };
 /** Roster rows of the characters the tests name, and their keys. */
 enum { ROW_FIRST = 0, ROW_SECOND = 1, ROW_SIXTH = 5, ROW_EIGHTH = 7, ROW_FIXED = 14 };
-enum { KEY_FIRST = 146, KEY_SECOND = 134, KEY_SIXTH = 140, KEY_EIGHTH = 141, KEY_FIXED = 128 };
 
 void *g_characterSelectionMenu;
 EquipmentScreen *g_equipmentAndResultsScreen;
@@ -452,7 +451,7 @@ static int act_as(int seat, MwuiActionKind kind, int id, int delta) {
 static int take_step(int seat) {
     const SelectionScreenPlayer *entry = &((const SelectionScreenState *)g_characterSelectionMenu)->players[Menu_FirstOnShow() + seat];
     const SelectStep step = Menu_FighterStep(Menu_FirstOnShow() + seat);
-    int id = UI_SELECT_ID_CHARACTER_CELL + Key_FindCharacterPreviewRow(entry->kind);
+    int id = UI_SELECT_ID_CHARACTER_CELL + Fighter_Cell(entry->number);
     if (step == SELECT_STEP_LEVEL) {
         id = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * seat + entry->level;
     } else if (step == SELECT_STEP_TEAM) {
@@ -501,6 +500,11 @@ static int confirm_loadout(int seat) {
 static const SelectionScreenPlayer *entry_of(int player) {
     Test_Check(g_characterSelectionMenu != nullptr, "the character page has its state");
     return &((const SelectionScreenState *)g_characterSelectionMenu)->players[player];
+}
+
+/** Tells whether a fighter stands on the character of a row of the roster. */
+static bool stands_on(int fighter, int row) {
+    return entry_of(fighter)->number == Fighter_OfCell(row);
 }
 
 /** Empties the screen stack and the match, and gives every player a fresh profile with three characters. */
@@ -570,31 +574,28 @@ static const UI_SelectState *shown(int owner) {
 
 /** The cursor gives the player the unlocked character it stands on in the first costume, and the strap turns the costume. */
 static void check_character_turns(void) {
-    static const struct {
-        int row;
-        s32 key;
-    } walk[] = {{ROW_SECOND, KEY_SECOND}, {ROW_SIXTH, KEY_SIXTH}, {ROW_EIGHTH, KEY_EIGHTH}, {ROW_FIRST, KEY_FIRST}};
+    static const int walk[] = {ROW_SECOND, ROW_SIXTH, ROW_EIGHTH, ROW_FIRST};
     open_characters(1);
     for (int row = 0; row < UI_SELECT_ROSTER; row++) {
         const bool open = row == ROW_FIRST || row == ROW_SECOND || row == ROW_SIXTH || row == ROW_EIGHTH;
         Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->open[row] == open, "the grid shows the unlocked characters alone");
     }
     for (size_t i = 0; i < sizeof walk / sizeof walk[0]; i++) {
-        Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + walk[i].row, 0) == MOTECH_OK &&
-                       entry_of(0)->kind == walk[i].key && entry_of(0)->selectionState == 1,
+        Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + walk[i], 0) == MOTECH_OK &&
+                       stands_on(0, walk[i]) && entry_of(0)->selectionState == 1,
                    "the cursor chooses the character it stands on");
-        Test_Check(entry_of(0)->model.actorKind == Key_GetCharacterPreviewModel(walk[i].key) + 911,
+        Test_Check(entry_of(0)->model.actorKind == entry_of(0)->number + 911,
                    "the portrait follows the character");
-        Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].cell == walk[i].row, "the seat's cursor lies on the character");
+        Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].cell == walk[i], "the seat's cursor lies on the character");
     }
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIXED, 0) == MOTECH_ERR_INVALID &&
-                   entry_of(0)->kind == KEY_FIRST,
+                   stands_on(0, ROW_FIRST),
                "a locked character is refused");
 
     ProfileStorage()[PROFILE_COSTUMES] = 2; /* the first player earned two costumes for the first character */
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].costumes == 2, "the rack shows the earned costumes");
     Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0) == MOTECH_OK && entry_of(0)->choice == 1 &&
-                   entry_of(0)->kind == KEY_FIRST,
+                   stands_on(0, ROW_FIRST),
                "the strap turns the costume and keeps the character");
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->cursor[0] == UI_SELECT_ID_NONE, "the options input leaves the cursor on the character");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && entry_of(0)->choice == 1,
@@ -604,11 +605,11 @@ static void check_character_turns(void) {
     (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0);
     (void)act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SECOND, 0);
     Test_Check(entry_of(0)->choice == 0, "another character starts in the first costume");
-    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK && entry_of(0)->kind != KEY_SECOND &&
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK && !stands_on(0, ROW_SECOND) &&
                    entry_of(0)->selectionState == 1,
                "the cursor on the question mark draws another character and confirms nothing");
-    const s32 drawn = entry_of(0)->kind;
-    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK && entry_of(0)->kind == drawn,
+    const s32 drawn = entry_of(0)->number;
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK && entry_of(0)->number == drawn,
                "a pointer that moves over it draws no other");
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].costumes == 1, "and shows no costumes of a fighter who passes by");
 
@@ -624,20 +625,19 @@ static void check_random_locks(void) {
         open_characters(2);
         s_random = 7 * round;
         (void)act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_RANDOM, 0);
-        const s32 kind = entry_of(0)->kind;
-        const int number = Menu_PackNumber(kind);
+        const s32 number = entry_of(0)->number;
+        const bool cast = number >= PACK_CHARACTER_FIRST;
         s_poses = 0;
-        Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK && entry_of(0)->kind == kind &&
+        Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK && entry_of(0)->number == number &&
                        entry_of(0)->selectionState == 3 && s_poses == 1 && s_posed == 0,
                    "accept confirms the fighter on show");
         const UI_SelectState *page = shown(UI_SELECT_OWNER_CHARACTER);
-        const int cell = number > 0 ? UI_SELECT_ROSTER : Key_FindCharacterPreviewRow(kind);
-        Test_Check(page->cursor[0] == UI_SELECT_ID_NONE && page->seat[0].cell == cell && page->named == (number > 0 ? 0 : -1),
+        Test_Check(page->cursor[0] == UI_SELECT_ID_NONE && page->seat[0].cell == Fighter_Cell(number) && page->named == (cast ? 0 : -1),
                    "the cursor stands on his square and a pack character is named");
         Test_Check(entry_of(1)->selectionState == 1, "the other player still chooses");
-        roster = roster || number < 0;
-        pack = pack || number > 0;
-        Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(0)->selectionState == 1 && entry_of(0)->kind == kind,
+        roster = roster || !cast;
+        pack = pack || cast;
+        Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(0)->selectionState == 1 && entry_of(0)->number == number,
                    "back takes the confirm back and keeps the fighter");
         Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "back leaves the page");
     }
@@ -648,7 +648,7 @@ static void check_random_locks(void) {
     Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK, "a tap with no hover is taken");
     Test_Check(bots_ready() == MOTECH_OK, "every bot is ready");
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT &&
-                   (Fighter_Number(&g_gameSettings.playerSettings[0]) != Key_GetCharacterPreviewModel(KEY_SECOND)),
+                   (Fighter_Number(&g_gameSettings.playerSettings[0]) != Fighter_OfCell(ROW_SECOND)),
                "a tap with no hover draws a fighter, and the last confirm opens the loadouts with him");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "both pages close");
 }
@@ -656,7 +656,6 @@ static void check_random_locks(void) {
 /** Every player has an own cursor, confirms in any order and takes back the own confirm alone. */
 static void check_seats_choose(void) {
     static const int rows[] = {ROW_FIRST, ROW_SECOND, ROW_SIXTH, ROW_EIGHTH};
-    static const s32 keys[] = {KEY_FIRST, KEY_SECOND, KEY_SIXTH, KEY_EIGHTH};
     for (int players = 2; players <= SELECT_CORNERS; players++) {
         open_characters(players);
         for (int seat = 0; seat < SELECT_CORNERS; seat++) {
@@ -670,7 +669,7 @@ static void check_seats_choose(void) {
             Test_Check(act_as(seat, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + rows[seat], 0) == MOTECH_OK, "a cursor moves");
         }
         for (int seat = 0; seat < players; seat++) {
-            Test_Check(entry_of(seat)->kind == keys[seat] && shown(UI_SELECT_OWNER_CHARACTER)->seat[seat].cell == rows[seat],
+            Test_Check(stands_on(seat, rows[seat]) && shown(UI_SELECT_OWNER_CHARACTER)->seat[seat].cell == rows[seat],
                        "every player stands on the own character");
         }
         const int last = players - 1;
@@ -686,7 +685,7 @@ static void check_seats_choose(void) {
         for (int seat = 0; seat < last; seat++) {
             Test_Check(Menu_PlayerIsChoosing(seat), "the others still choose");
         }
-        Test_Check(act_as(last, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && entry_of(last)->kind == keys[last],
+        Test_Check(act_as(last, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && stands_on(last, rows[last]),
                    "a confirmed player moves no more");
         Test_Check(act_as(last, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(last)->selectionState == 1 && s_posed == 1 &&
                        UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
@@ -744,7 +743,7 @@ static void check_match_bots(void) {
     Test_Check(page->drives[0] == 1 && !page->seat[1].idle && page->seat[2].idle, "and the player goes on to the first bot");
     Test_Check(UI_SelectSeatPlace(page, 1) == SELECT_PLACE_WHOLE && UI_SelectSeatPlace(page, 2) == SELECT_PLACE_NONE,
                "which has its whole bay while the next one waits unseen");
-    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0) == MOTECH_OK && entry_of(1)->kind == KEY_SIXTH, "its cursor moves");
+    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0) == MOTECH_OK && stands_on(1, ROW_SIXTH), "its cursor moves");
     enum { PLATE = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS };
     const int dealt = entry_of(1)->level;
     for (int level = 0; level < UI_SELECT_LEVELS; level++) {
@@ -766,21 +765,21 @@ static void check_match_bots(void) {
                    entry_of(1)->selectionState == 1 && shown(UI_SELECT_OWNER_CHARACTER)->seat[1].step == SELECT_STEP_LEVEL &&
                    UI_SelectSeatPlace(&s_select, 1) == SELECT_PLACE_OUTER,
                "accept on the character is heard and goes on to the level beside it");
-    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && entry_of(1)->kind == KEY_EIGHTH,
+    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && stands_on(1, ROW_EIGHTH),
                "a pointer over the grid leaves the character");
     Test_Check(act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Menu_FighterStep(1) == SELECT_STEP_FIGHTER && entry_of(0)->selectionState == 3 &&
                    UI_SelectSeatPlace(shown(UI_SELECT_OWNER_CHARACTER), 1) == SELECT_PLACE_WHOLE,
                "back returns to the character and the whole bay");
     s_turns = 0;
     Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK &&
-                   act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && entry_of(1)->kind == KEY_FIRST &&
+                   act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && stands_on(1, ROW_FIRST) &&
                    act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK,
                "a press on another portrait takes that one");
     Test_Check(act_as(1, MWUI_ACT_FOCUS, PLATE, 0) == MOTECH_OK && entry_of(1)->level == 0 && act_as(1, MWUI_ACT_FOCUS, PLATE + 1, 0) == MOTECH_OK &&
                    entry_of(1)->level == 1,
                "the cursor turns the level");
     Test_Check(act_as(1, MWUI_ACT_ACTIVATE, PLATE + 1, 0) == MOTECH_OK && entry_of(1)->selectionState == 3 &&
-                   g_joinRequestEntries[0].id == Key_GetCharacterPreviewModel(KEY_EIGHTH) && g_joinRequestEntries[0].variant == 1 &&
+                   g_joinRequestEntries[0].id == Fighter_OfCell(ROW_EIGHTH) && g_joinRequestEntries[0].variant == 1 &&
                    s_turns == 1,
                "the bot goes into the match with its level, and the turn of the next one is heard");
     Test_Check(act_as(2, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Menu_FighterStep(1) == SELECT_STEP_LEVEL && entry_of(0)->selectionState == 3,
@@ -797,7 +796,7 @@ static void check_bots_as_chosen(void) {
     enum { BOT = 1 };
     const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[Runner_JoinSlot(0)];
     for (int row = 0; row < UI_SELECT_ROSTER; row++) {
-        const s32 number = Key_GetCharacterPreviewModel(g_frontendKeyEntries[row].key);
+        const s32 number = Fighter_OfCell(row);
         for (int level = 0; level < UI_SELECT_LEVELS; level++) {
             if (!Join_PlaysTier(number, level)) {
                 continue;
@@ -1345,10 +1344,10 @@ static void check_trials_selection(void) {
                "The Arena with two players opens the character page");
     Test_Check(entry_of(0)->selectionState == 1 && entry_of(1)->selectionState == 1 && entry_of(2)->selectionState == 0,
                "both players choose and nobody else");
-    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SECOND, 0) == MOTECH_OK && entry_of(0)->kind == KEY_SECOND,
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SECOND, 0) == MOTECH_OK && stands_on(0, ROW_SECOND),
                "the cursor turns the character");
-    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0) == MOTECH_OK && entry_of(0)->kind == KEY_SECOND &&
-                   entry_of(1)->kind == KEY_SIXTH,
+    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0) == MOTECH_OK && stands_on(0, ROW_SECOND) &&
+                   stands_on(1, ROW_SIXTH),
                "the second player of a trial has an own cursor");
     (void)confirm_character(0, ROW_SECOND);
     (void)confirm_character(1, ROW_FIRST);
@@ -1459,7 +1458,7 @@ static void check_fixed_loadout(void) {
     open_characters(1);
     s_unlocked[14] = true;
     (void)act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIXED, 0);
-    Test_Check(entry_of(0)->kind == KEY_FIXED, "an unlocked character takes the cursor");
+    Test_Check(stands_on(0, ROW_FIXED), "an unlocked character takes the cursor");
     (void)confirm_character(0, ROW_FIXED);
     const UI_SelectLoadout *rack = &shown(UI_SELECT_OWNER_EQUIPMENT)->loadout[0];
     Test_Check(g_equipmentAndResultsScreen->panels[0].mode == EQUIP_MODE_FIXED && rack->fixed && rack->item[0] == '\0' &&
@@ -1692,7 +1691,7 @@ static void check_pack_character(void) {
     const UI_SelectState *state = shown(UI_SELECT_OWNER_CHARACTER);
     Test_Check(state->packs == (int)Pack_CastCount() && state->named == -1 && !state->pack_hidden(0),
                "the page holds the cast and names nobody yet");
-    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && entry_of(0)->kind == MENU_KIND_PACK + number,
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && entry_of(0)->number == number,
                "the cursor chooses the pack character it stands on");
     state = shown(UI_SELECT_OWNER_CHARACTER);
     Test_Check(state->seat[0].cell == UI_SELECT_ROSTER && state->seat[0].costumes == 1 && state->named == 0 &&
@@ -1714,7 +1713,7 @@ static void check_pack_character(void) {
     g_gameSettings.controllerMode = 1;
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->packs == 1 && s_select.pack_shut(0) &&
                    act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_ERR_INVALID &&
-                   entry_of(0)->kind < MENU_KIND_PACK,
+                   entry_of(0)->number < PACK_CHARACTER_FIRST,
                "a one player trial of The Arena shows a pack character and refuses it");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
 
@@ -1749,7 +1748,7 @@ static void check_ring_turns(void) {
     open_characters(1);
     memset(s_unlocked, true, sizeof s_unlocked);
     (void)shown(UI_SELECT_OWNER_CHARACTER);
-    const s32 kind = entry_of(0)->kind;
+    const s32 number = entry_of(0)->number;
     s_select.ring = (UI_SelectRing){0};
     Test_Check(act(MWUI_ACT_ADJUST, UI_SELECT_ID_CHARACTER_CELL, -1) == MOTECH_OK && s_select.ring.turn == 1 &&
                    act(MWUI_ACT_ADJUST, UI_SELECT_ID_PACK_CELL, 1) == MOTECH_OK && s_select.ring.turn == 0 &&
@@ -1760,7 +1759,7 @@ static void check_ring_turns(void) {
                "so do the arrows");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_RING_NEXT, 0) == MOTECH_OK && s_select.ring.turn == 3,
                "a pointer over an arrow turns nothing");
-    Test_Check(entry_of(0)->kind == kind && entry_of(0)->selectionState == 1, "no turn chooses a character");
+    Test_Check(entry_of(0)->number == number && entry_of(0)->selectionState == 1, "no turn chooses a character");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
     s_select.ring.seen[0] = UI_SELECT_ID_PACK_CELL;
     open_characters(1);
@@ -1774,7 +1773,7 @@ static void check_hostile_actions(void) {
     static const MwuiActionKind kinds[] = {MWUI_ACT_FOCUS, MWUI_ACT_ACTIVATE, MWUI_ACT_ADJUST, MWUI_ACT_BACK};
     const int blocks = s_blocks;
     open_characters(2);
-    const s32 kind = entry_of(0)->kind;
+    const s32 number = entry_of(0)->number;
     for (size_t s = 0; s < sizeof seats / sizeof seats[0]; s++) {
         for (size_t k = 0; k < sizeof kinds / sizeof kinds[0]; k++) {
             Test_Check(act_as(seats[s], kinds[k], UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 1) == MOTECH_ERR_INVALID,
@@ -1782,7 +1781,7 @@ static void check_hostile_actions(void) {
         }
     }
     Test_Check(act(MWUI_ACT_ACTIVATE, -1, 0) == MOTECH_ERR_NOT_FOUND && act(MWUI_ACT_ACTIVATE, INT32_MAX, 0) == MOTECH_ERR_NOT_FOUND &&
-                   entry_of(0)->kind == kind && entry_of(0)->selectionState == 1,
+                   entry_of(0)->number == number && entry_of(0)->selectionState == 1,
                "an id the character page has not is refused");
     Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_CHARACTER, nullptr) == MOTECH_ERR_INVALID, "a missing action is refused");
 
@@ -1820,7 +1819,7 @@ static void check_broken_character(void) {
     const UI_SelectState *state = shown(UI_SELECT_OWNER_CHARACTER);
     Test_Check(state->pack_hidden(0) && state->named == -1 && state->seat[0].choosing && state->seat[0].cell == ROW_SECOND,
                "it is hidden and its player stands on the character that is always open");
-    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && entry_of(0)->kind == KEY_SECOND,
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && stands_on(0, ROW_SECOND),
                "a cursor cannot choose it again");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
 
@@ -1828,7 +1827,7 @@ static void check_broken_character(void) {
     open_characters(1);
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
     g_joinRequestEntries[0].id = PACK_CHARACTER_FIRST;
-    Test_Check(G_MenuOpenCharacterSelect() == MOTECH_OK && entry_of(1)->leveled && entry_of(1)->kind < MENU_KIND_PACK,
+    Test_Check(G_MenuOpenCharacterSelect() == MOTECH_OK && entry_of(1)->leveled && entry_of(1)->number < PACK_CHARACTER_FIRST,
                "no bot takes a character that does not load");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
 }

@@ -458,7 +458,7 @@ s32 Graphu64_NextRandom(void) {
     return (s32)((s_random >> 33u) & 0x7fffffffu);
 }
 
-s32 Key_FindKeyIndex(s32 key) {
+s32 Fighter_RosterRow(s32 key) {
     return key >= 0 && key < 32 ? key % 17 : -1;
 }
 

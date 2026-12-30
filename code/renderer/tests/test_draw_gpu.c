@@ -387,10 +387,13 @@ static void check_strap(R_Build *build, const char *prefix) {
         behind_light = NULL;
         behind_row = 0;
         if (!pixels)
-            return;
+            break;
         most[i] = band(pixels, w, h, 0.85f * RADIUS, 0.99f * RADIUS).most;
         free(pixels);
     }
+    /* The row and the plan end with this call, so the build keeps none of them. */
+    static const R_LightSet none = {0};
+    R_BuildSetLights(build, &none);
     printf("strap edge: %.0f plain, %.0f lit through the chest, %.0f held off, %.0f with no chest\n", (double)most[0],
            (double)most[1], (double)most[2], (double)most[3]);
     check(most[1] > most[0] + 30.0f, "with nothing held off the strap draws a streak");

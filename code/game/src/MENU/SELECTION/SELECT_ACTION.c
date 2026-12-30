@@ -93,7 +93,8 @@ static void snapshot_seat(UI_SelectState *state, int seat, int fighter, const Se
     /* On the question mark the fighter changes all the time, so its costumes are not on offer. */
     const bool asks = choosing && state->cursor[seat] == UI_SELECT_ID_CHARACTER_RANDOM;
     const bool plain = asks || slot->leveled;
-    const int costumes = plain ? 1 : Menu_CountCostumes(fighter, slot->number);
+    const int earned = plain ? 1 : Menu_CountCostumes(fighter, slot->number);
+    const int costumes = earned > UI_SELECT_COSTUMES ? UI_SELECT_COSTUMES : earned;
     state->seat[seat] = (UI_SelectSeat){.seated = true,
                                         .choosing = choosing,
                                         .idle = Menu_FighterIsIdle(fighter),
@@ -104,7 +105,7 @@ static void snapshot_seat(UI_SelectState *state, int seat, int fighter, const Se
                                         .level = slot->level,
                                         .cell = Fighter_Cell(slot->number),
                                         .costume = plain ? 0 : slot->choice,
-                                        .costumes = costumes > UI_SELECT_COSTUMES ? UI_SELECT_COSTUMES : costumes};
+                                        .costumes = costumes};
     for (int level = 0; slot->leveled && level < UI_SELECT_LEVELS; level++) {
         state->seat[seat].levels[level] = Join_PlaysTier(slot->number, level);
     }
@@ -379,7 +380,8 @@ static bool press_arrow(int seat, const MwuiAction *action) {
     if (!levels && !skins) {
         return false;
     }
-    const int arrow = levels ? level : skin, way = arrow % 2 != 0 ? 1 : -1;
+    const int arrow = levels ? level : skin; /* two for each seat, the one back and the one on */
+    const int way = arrow % 2 != 0 ? 1 : -1;
     const int fighter = Menu_FirstOnShow() + seat;
     const bool own = seat != SELECT_NOBODY && arrow / 2 == seat;
     const SelectStep step = levels ? SELECT_STEP_LEVEL : SELECT_STEP_FIGHTER;

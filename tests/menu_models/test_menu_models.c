@@ -780,7 +780,8 @@ static void check_pause(void) {
     }
     Test_Check(s_upper.model != nullptr && s_upper.pack == 0 && s_lower.model == nullptr && s_previews == 2,
                "the fighter is asked for until it is there, and loaded once");
-    s_bust = player->character = 1;
+    player->character = 1;
+    s_bust = 1;
     Menu_StepArenaView();
     Menu_StepArenaView();
     Test_Check(s_upper.model != nullptr && s_previews == 3, "another character in the seat brings its own bust, once");

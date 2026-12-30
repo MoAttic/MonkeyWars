@@ -108,7 +108,7 @@ static s32 rolled(const TrialsRun *run, int seat) {
     int count = 0;
     for (int slot = 1; slot < TRIALS_WEAPON_SLOTS; slot++) {
         if (run->seat[seat].weapon[slot] != TRIALS_NO_WEAPON) {
-            weapon = run->seat[seat].weapon[slot];
+            weapon = (u8)run->seat[seat].weapon[slot];
             count++;
         }
     }

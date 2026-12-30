@@ -1971,7 +1971,7 @@ static void check_bare_highlight(const MwuiTheme *theme, const UI_Assets *assets
                                  uint8_t *const *skin_px)
 {
     enum { FIRST = 401, SECOND, KEEPS, CLEAN, SHUT, SEATED };
-    enum { ON_FIRST = 1, ON_SECOND = 2, ON_KEEPS = 4 };
+    constexpr unsigned ON_FIRST = 1u, ON_SECOND = 2u, ON_KEEPS = 4u;
     static const int ids[] = {FIRST, SECOND, KEEPS, CLEAN, SHUT};
     const MwuiNode rows[] = {
         {.kind = MWUI_CHOICE, .id = FIRST, .bare = 1, .bar = MWUI_BAR_CURSOR, .cells = {40, 10, 200, 24}},

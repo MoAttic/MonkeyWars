@@ -276,7 +276,8 @@ static int lock_in(int fighter) {
     const int status = Menu_AcceptStep(fighter);
     if (status == MOTECH_OK) {
         const bool starts = count_idle() < idle;
-        UI_SceneRaise(UI_LAYER_MENU, starts ? MWUI_EVENT_CHOICE | MWUI_EVENT_MOVE_SOUND : MWUI_EVENT_CHOICE);
+        const unsigned turn = starts ? (unsigned)MWUI_EVENT_MOVE_SOUND : 0u;
+        UI_SceneRaise(UI_LAYER_MENU, (int)((unsigned)MWUI_EVENT_CHOICE | turn));
     }
     return status;
 }

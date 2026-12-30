@@ -83,6 +83,12 @@ static struct {
 } s_drawn;
 static MwuiRect s_words_in;
 
+/** Tells whether two boxes agree to some pixels. */
+static bool same_box(MwuiRect a, MwuiRect b, float tolerance) {
+    return fabsf(a.x0 - b.x0) <= tolerance && fabsf(a.y0 - b.y0) <= tolerance && fabsf(a.x1 - b.x1) <= tolerance &&
+           fabsf(a.y1 - b.y1) <= tolerance;
+}
+
 static const uint8_t *s_rock; /* the pixels of the rock the backdrop draws */
 static const uint8_t *s_veil[2]; /* the pixels of the two veils */
 static const uint8_t *s_tile; /* the pixels of the tile behind the portrait of a pack character */
@@ -206,7 +212,7 @@ static void keep_portrait(const MoTechQuad *quad) {
         return;
     const size_t i = icon / sizeof s_icons[0];
     const bool next = s_drawn.tile.number == s_drawn.quads - 1, alike = s_drawn.tile.alpha == quad->color.a;
-    s_drawn.backed[i] = next && alike && memcmp(&s_drawn.tile.at, &at, sizeof at) == 0;
+    s_drawn.backed[i] = next && alike && same_box(s_drawn.tile.at, at, 0.0f);
     s_drawn.icon_alpha = quad->color.a;
     s_drawn.icons++;
     cover(&s_drawn.icon[i], quad);
@@ -549,12 +555,6 @@ static MwuiRect square_of(MwuiCells cells, Side side, float w, float h) {
 static float racks_in(float w, float h) {
     const float columns = w / fminf(w / 284.0f, h / 222.0f);
     return fminf(floorf(fmaxf(columns - 296.0f, 0.0f) / 2.0f), 34.0f);
-}
-
-/** Tells whether two boxes agree to some pixels. */
-static bool same_box(MwuiRect a, MwuiRect b, float tolerance) {
-    return fabsf(a.x0 - b.x0) <= tolerance && fabsf(a.y0 - b.y0) <= tolerance && fabsf(a.x1 - b.x1) <= tolerance &&
-           fabsf(a.y1 - b.y1) <= tolerance;
 }
 
 /**
@@ -1267,6 +1267,7 @@ static bool check_slide_frame(float w, float h) {
 static void check_grid_slides(const UI_Assets *assets) {
     static const float sizes[][2] = {{1024.0f, 768.0f}, {1920.0f, 1080.0f}, {2560.0f, 1080.0f}};
     static const int turns[] = {1, -1, 3}; /* from a part of the ring that holds pack characters alone */
+    const int frames = (int)lround(GRID_SHIFT_SECONDS / MENU_STEP);
     cast_game(CAST);
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
         const float w = sizes[s][0], h = sizes[s][1];
@@ -1279,7 +1280,7 @@ static void check_grid_slides(const UI_Assets *assets) {
             UI_SelectStateGet()->ring.turn += turns[t];
             Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the ring turns");
             int off = 0;
-            for (double at = 0.0; at < GRID_SHIFT_SECONDS; at += MENU_STEP) {
+            for (int frame = 0; frame < frames; frame++) {
                 memset(&s_drawn, 0, sizeof s_drawn);
                 Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "a frame of the slide draws");
                 off += check_slide_frame(w, h);

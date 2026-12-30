@@ -737,9 +737,10 @@ static void keyboard_types_for_the_turn(void)
 /** Tells whether a picture is one the Controller Pak pages of the cartridge draw, by its record. */
 static bool is_pak_art(const char *key)
 {
+    static const char figure[] = UI_ART_FIGURE;
     static const char *const art[] = {UI_ART_PAK_FRAME_LEFT, UI_ART_PAK_FRAME_RIGHT, UI_ART_PAK_GLOW_LEFT, UI_ART_PAK_GLOW_RIGHT,
                                       UI_ART_SCANLINE,       UI_ART_PAK_LOAD,        UI_ART_PAK_CREATE,    UI_ART_ARROWS_UPRIGHT,
-                                      UI_ART_ARROW_LEFT,     UI_ART_ARROW_RIGHT,     UI_ART_FIGURE};
+                                      UI_ART_ARROW_LEFT,     UI_ART_ARROW_RIGHT,     figure};
     for (size_t i = 0; i < sizeof art / sizeof art[0]; ++i)
         if (!strcmp(key, art[i]))
             return true;

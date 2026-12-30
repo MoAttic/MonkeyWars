@@ -745,9 +745,10 @@ static bool same_rect(MoTechRect a, MoTechRect b)
 /** Player Select takes the place of the Warriors screen at once: the steel both stand on never moves between the two. */
 static void check_player_select_steel(void)
 {
+    static const char figure[] = UI_ART_FIGURE;
     static const char *const records[] = {UI_ART_PAK_FRAME_LEFT, UI_ART_PAK_FRAME_RIGHT, UI_ART_PAK_GLOW_LEFT, UI_ART_PAK_GLOW_RIGHT,
                                           UI_ART_PAK_LOAD,       UI_ART_ARROW_LEFT,      UI_ART_ARROW_RIGHT,   UI_ART_SCANLINE,
-                                          UI_ART_FIGURE};
+                                          figure};
     static const MoTechImage picture = {PAK_ART_WIDE, PAK_ART_HIGH, g_pak_px};
     for (size_t i = 0; i < sizeof records / sizeof records[0]; ++i)
         if (!UI_AssetsImage(g_assets, records[i]))

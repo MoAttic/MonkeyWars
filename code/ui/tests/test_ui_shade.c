@@ -142,7 +142,9 @@ static void check_portrait_tile(void) {
         lightest = texel[1] > lightest ? texel[1] : lightest;
         sum += texel[1];
     }
-    const long mean = sum / (long)(w * h - (uint32_t)clear);
+    const uint32_t solid = w * h - (uint32_t)clear;
+    Test_Check(solid > 0, "the tile is not empty");
+    const long mean = sum / (long)solid;
     Test_Check(clear == 4 * 3 && tile[3] == 0 && tile[4 * 2 + 3] == 255 && tile[4 * (size_t)(w * h - 1) + 3] == 0, "three texels are cut off each corner");
     Test_Check(mean > 36 && mean < 52 && lightest - darkest > 16 && lightest < 72, "it is as dark as the stone of the cartridge and mottled");
     free(tile);

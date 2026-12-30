@@ -2659,9 +2659,12 @@ static int draw_bar(const MoTechRendererApi *r, SysBarRect track, float level, M
     const SysBarRect inside = sys_progress_inside(track), fill = sys_progress_bar(track, level).fill;
     const float x0 = (float)track.x, y0 = (float)track.y;
     const float x1 = x0 + (float)track.width, y1 = y0 + (float)track.height;
-    /* a bar with no room for an inside is all outline */
-    const bool open = inside.width > 0;
-    const float in_x0 = open ? (float)inside.x : x1, in_y0 = open ? (float)inside.y : y1;
+    const MwuiRect whole = {x0, y0, x1, y1};
+    if (!has_area(whole))
+        return MOTECH_OK;
+    if (inside.width == 0)
+        return draw_solid(r, whole, color); /* a bar with no room for an inside is all outline */
+    const float in_x0 = (float)inside.x, in_y0 = (float)inside.y;
     const float in_x1 = in_x0 + (float)inside.width, in_y1 = in_y0 + (float)inside.height;
     const MwuiRect parts[] = {{x0, y0, x1, in_y0},
                               {x0, in_y1, x1, y1},

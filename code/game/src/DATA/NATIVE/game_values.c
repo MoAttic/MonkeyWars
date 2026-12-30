@@ -362,7 +362,7 @@ f32 g_inactiveCollisionShapeShadowRadius = 256.0f;
 f32 g_hiddenStaticObjectShadowRadius = 81.9199982f;
 float g_defaultActorShadowRadius = 61.4399986f;
 char g_simpleObjectModelResourceTagData[4] = {
-    61, -52, -52, -51,
+    '\x3d', '\xcc', '\xcc', '\xcd',
 };
 char s_litVerticesText[] = "lit vertices";
 float g_simpleObjectScaleTransitionTiming[2] = {
@@ -548,10 +548,10 @@ f32 g_playerReserveBounds_de[2] = {
 };
 f32 gReactionReserveMaximum = 4.5f;
 char g_playerSecondaryLightPattern[8] = {
-    1, -1, 0, -128, -1, -1, -128, -1,
+    '\x01', '\xff', '\x00', '\x80', '\xff', '\xff', '\x80', '\xff',
 };
 char g_playerAlternateModeLightPattern[8] = {
-    3, -1, 0, 64, 0, 0, 0, -1,
+    '\x03', '\xff', '\x00', '\x40', '\x00', '\x00', '\x00', '\xff',
 };
 u32 g_playerAmmoFirstMoverScript[24] = {
     0x00000003, 0x00000078, 0xffffffe0, 0x00000002, 0x00000002, 0x00000060, 0x00000004, 0x0004cccc,

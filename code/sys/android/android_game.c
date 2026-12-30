@@ -133,7 +133,9 @@ int Android_RunGame(const char *storage) {
     if (freopen(logs, "w", stdout))
         (void)setvbuf(stdout, NULL, _IONBF, 0);
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight"); /* the game's picture is landscape */
-    char *argv[] = {"ragewars", "--user-dir", user, NULL};
+    char program[] = "ragewars";
+    char option[] = "--user-dir";
+    char *argv[] = {program, option, user, NULL};
     const int rc = run_game(3, argv);
     Sys_CrashUninstall();
     return rc;

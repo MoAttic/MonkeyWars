@@ -127,7 +127,7 @@ f32 g_actorGroundRotationBlendRates[2] = {
     0.125f, 0.0375000015f,
 };
 char g_actorRotationBlendAndResourceTuning[8] = {
-    63, -128, 0, 0, 97, 110, 105, 109,
+    '\x3f', '\x80', '\x00', '\x00', '\x61', '\x6e', '\x69', '\x6d',
 };
 float g_actorRootMotionBlendCoefficients[2] = {
     -2.0f, 3.0f,
@@ -242,7 +242,7 @@ float k_initialMinimumCollisionY = 3.40282347e+38f;
 s32 s_graphicsetText = 1735549296;
 char s_gridSectionText[] = "grid section";
 char g_sceneLevelNameRequestTagDe[4] = {
-    66, -2, 0, 0,
+    '\x42', '\xfe', '\x00', '\x00',
 };
 char g_sceneResourceRequestSpareDe[] = "CScene__GetBLLevelData: bllevel data index";
 char g_sceneUnpackRequestSpare[] = "CScene__GetBLLevelData: bllevel data";

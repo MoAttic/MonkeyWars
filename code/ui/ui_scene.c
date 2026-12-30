@@ -2777,31 +2777,9 @@ typedef struct ShadowRing {
 /** The shadow of the words in glass: 2 and 4 pixels out in a picture of 1080 lines, and as far in proportion in any other. */
 static const ShadowRing k_word_shadow[] = {{2.0f * 240.0f / 1080.0f, 0.30f}, {4.0f * 240.0f / 1080.0f, 0.18f}};
 
-/** The renderer a copy of a line draws through: every quad moves by the same whole pixels. */
-typedef struct MovedLine {
-    const MoTechRendererApi *r;
-    float dx, dy;
-} MovedLine;
-
 /**
- * Draws a quad where the copy of its line stands.
- * @return a MoTechStatus
- * @param self the MovedLine
- * @param quad the quad
- */
-static int draw_moved_quad(void *self, const MoTechQuad *quad)
-{
-    const MovedLine *moved = self;
-    MoTechQuad put = *quad;
-    put.dst.x += moved->dx;
-    put.dst.y += moved->dy;
-    return moved->r->draw_quad(moved->r->self, &put);
-}
-
-/**
- * Draws the soft shadow of a line in glass, which darkens the stone right around its letters. Every copy is laid out as the line
- * itself and then moved by whole pixels, as a line laid out in a moved box can round to another pixel. The outer ring stands past
- * the inner one in the smallest picture too.
+ * Draws the soft shadow of a line in glass, which darkens the stone right around its letters. Every copy moves by whole pixels,
+ * so its letters keep the shape of the line, and the outer ring stands past the inner one in the smallest picture too.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -2818,12 +2796,10 @@ static int draw_word_shadow(const Paint *paint, const MoTechRendererApi *r, cons
     for (int i = 0; i < 4 * RINGS; ++i) {
         const int ring = i / 4;
         const float reach = fmaxf((float)(ring + 1), roundf(k_word_shadow[ring].reach * paint->scale));
-        MovedLine moved = {.r = r, .dx = corners[i % 4][0] * reach, .dy = corners[i % 4][1] * reach};
-        MoTechRendererApi through = *r;
-        through.self = &moved;
-        through.draw_quad = draw_moved_quad;
+        const float dx = corners[i % 4][0] * reach, dy = corners[i % 4][1] * reach;
         const uint8_t alpha = blend_alpha((uint8_t)lroundf(255.0f * k_word_shadow[ring].strength), words->node);
-        const int status = emit_line(nullptr, words->font, &through, line->line, at, line->align, style,
+        const int status = emit_line(nullptr, words->font, r, line->line,
+                                     (UI_TextBox){at.x0 + dx, at.y0 + dy, at.x1 + dx, at.y1 + dy}, line->align, style,
                                      (MoTechColor){0, 0, 0, alpha});
         if (status != MOTECH_OK)
             return status;

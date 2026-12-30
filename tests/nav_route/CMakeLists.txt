@@ -14,7 +14,8 @@ set(units
     "${nav}/PORTAL/PORTAL_SEARCHPATH.c"
     "${nav}/PORTAL/PORTAL_ISNODEMOVEMENTBLOCKED.c"
     "${nav}/PICKUPGOAL/PICKUPGOAL.c"
-    "${nav}/STALL/STALL.c")
+    "${nav}/STALL/STALL.c"
+    "${root}/tests/no_crowd/no_crowd.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 set_source_files_properties(test_nav_route.c PROPERTIES COMPILE_OPTIONS "-Werror")
 set(target test_nav_route)

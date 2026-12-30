@@ -222,6 +222,9 @@ static const struct {
     FIELD(attackedTimer),
     FIELD(lastAttacker),
     FIELD(previousPortalLink),
+    FIELD(askedLift),
+    FIELD(askedStrafe),
+    FIELD(steppedAside),
 };
 
 static void test_respawn(void) {

@@ -6,10 +6,10 @@ set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(nav "${game}/AI/NAV")
 
 set(nav_edges_units "${nav}/ROUTECOST/ROUTECOST.c" "${nav}/ROAM/ROAM.c" "${nav}/ROAMGOAL/ROAMGOAL.c"
-    "${nav}/PATROL/PATROL.c")
+    "${nav}/PATROL/PATROL.c" "${PROJECT_SOURCE_DIR}/tests/no_crowd/no_crowd.c")
 set(weapon_edges_units "${nav}/WEAPONSELECT/WEAPONSELECT.c" "${nav}/RANDOMWEAPON/RANDOMWEAPON.c"
     "${game}/AI/WEAPONAI/WEAPONAI_DRAWREDMARKERQUAD.c" "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arms.c")
-set(target_edges_units "${nav}/TARGET/TARGET.c")
+set(target_edges_units "${nav}/TARGET/TARGET.c" "${PROJECT_SOURCE_DIR}/tests/no_crowd/no_crowd.c")
 
 set_source_files_properties(${nav_edges_units} ${weapon_edges_units} ${target_edges_units}
     PROPERTIES INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"

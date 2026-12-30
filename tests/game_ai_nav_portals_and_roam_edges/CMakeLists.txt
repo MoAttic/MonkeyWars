@@ -8,7 +8,8 @@ set(search_units
     "${nav}/SEARCHNODE/SEARCHNODE.c"
     "${nav}/PORTAL/PORTAL_SEARCHPATH.c"
     "${nav}/PORTAL/PORTAL_ISNODEMOVEMENTBLOCKED.c"
-    "${nav}/PICKUPTARGET/PICKUPTARGET.c")
+    "${nav}/PICKUPTARGET/PICKUPTARGET.c"
+    "${root}/tests/no_crowd/no_crowd.c")
 set(portal_units
     "${nav}/ROUTECOST/ROUTECOST.c"
     "${nav}/BALLISTIC/BALLISTIC.c"

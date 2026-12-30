@@ -8,6 +8,7 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "AI/NAV/NAV_SETPICKUPGOALWEIGHTS.H"
+#include "AI/NAV/CROWD.H"
 #include "AI/NAV/STALL.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "AI/NAV/PICKUPGOAL/PICKUPGOAL.H"
@@ -74,6 +75,7 @@ s32 Nav_RebuildRequestedGoalRoute(void *controller) {
     }
     Nav_SetPickupGoalWeights(controller);
     Nav_AddStalledLinkCost(controller);
+    Nav_AddCrowdCosts(controller);
     Route_ClearGoalList(base);
     Nav_AddGoalNode(base, ((AiController *)controller)->mode);
     Route_SearchPathByKey(base, ((AiController *)controller)->current);

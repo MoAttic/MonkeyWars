@@ -4,7 +4,7 @@
 # sections.
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(edge_targets_units "${game}/AI/NAV/TARGET/TARGET.c" "${game}/AI/NAV/ATTACKTARGET/ATTACKTARGET.c"
-    "${game}/AI/NAV/TEAMMARKER/TEAMMARKER.c")
+    "${game}/AI/NAV/TEAMMARKER/TEAMMARKER.c" "${PROJECT_SOURCE_DIR}/tests/no_crowd/no_crowd.c")
 set(edge_weapons_units "${game}/AI/WEAPON/WEAPON.c" "${game}/AI/NAV/WEAPONSELECT/WEAPONSELECT.c"
     "${game}/AI/NAV/RANDOMWEAPON/RANDOMWEAPON.c" "${game}/AI/PLAYER/PLAYERAI_RESPAWNFRAGTAGPLAYER.c"
     "${game}/AI/WEAPONSHAKE/WEAPONSHAKE.c" "${game}/ENGINE/GRAPHU64/GRAPHU64_BUILDLOOKATMATRIX.c"

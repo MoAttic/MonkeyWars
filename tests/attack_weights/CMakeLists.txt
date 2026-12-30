@@ -16,7 +16,7 @@ get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DI
 set(nav "${root}/code/game/src/AI/NAV")
 set(nav_units "${nav}/PORTAL/PORTAL_SEARCHPATH.c" "${nav}/PORTAL/PORTAL_ISNODEMOVEMENTBLOCKED.c" "${nav}/ROUTE/ROUTE.c"
     "${nav}/SEARCHNODE/SEARCHNODE.c" "${nav}/ROAM/ROAM.c" "${nav}/ROAMGOAL/ROAMGOAL.c" "${nav}/PATROL/PATROL.c"
-    "${nav}/PICKUP.c" "${nav}/BALLISTIC/BALLISTIC.c")
+    "${nav}/PICKUP.c" "${nav}/BALLISTIC/BALLISTIC.c" "${root}/tests/no_crowd/no_crowd.c")
 set_source_files_properties(${nav_units} PROPERTIES COMPILE_OPTIONS "-w")
 add_executable(test_attack_nav test_attack_nav.c ${nav_units})
 target_compile_features(test_attack_nav PRIVATE c_std_23)

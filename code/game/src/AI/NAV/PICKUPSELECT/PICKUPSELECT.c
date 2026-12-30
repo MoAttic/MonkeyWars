@@ -2,6 +2,7 @@
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/NAVIGATION_ACTOR_SEARCH_VIEWS.H"
 #include "AI/SHARED_PICKUPGOALNODE.H"
+#include "AI/NAV/CROWD.H"
 #include "AI/NAV/NAV_SELECTPICKUPGOAL.H"
 #include "AI/NAV/NAV_SELECTPICKUPGOALEU.H"
 
@@ -77,6 +78,7 @@ s32 Nav_SelectPickupGoal(AiController *controller) {
             }
 
             base->result = -1;
+            Nav_AddCrowdCosts(controller);
             Route_SearchPathByKey(base, *key);
 
             sel = base->result;

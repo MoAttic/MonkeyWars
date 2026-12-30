@@ -11,6 +11,7 @@
 #include "COMMON/REC.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/SELF.H"
+#include "AI/NAV/CROWD.H"
 #include "AI/NAV/PICKUPTARGET.H"
 
 /* Selects the nodes of g_navigationGraph's list whose flagged record matches one of thirty ids: every match
@@ -109,6 +110,7 @@ s32 Nav_SelectCloseAttackPickupGoal(AiController *closeAttackBrain) {
     }
     value = -1;
     global->result = value;
+    Nav_AddCrowdCosts(closeAttackBrain);
     Route_SearchPathByKey(global, closeAttackBrain->current);
     current = global->result;
     if (current != value) {
@@ -153,6 +155,7 @@ s32 Nav_SelectChaseObjectGoal(void *actor) {
     }
     value = -1;
     ((CNavData *)(void *)global)->result = value;
+    Nav_AddCrowdCosts(controller);
     Route_SearchPathByKey(global, controller->current);
     current = ((CNavData *)(void *)global)->result;
     if (current != value) {
@@ -201,6 +204,7 @@ s32 Nav_SelectStationaryObjectGoal(AiController *controller) {
     }
     value = -1;
     global->result = value;
+    Nav_AddCrowdCosts(controller);
     Route_SearchPathByKey(global, controller->current);
     current = global->result;
     if (current != value) {

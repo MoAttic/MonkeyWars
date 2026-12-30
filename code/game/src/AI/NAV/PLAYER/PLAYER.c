@@ -21,6 +21,7 @@
 #include "AI/NAV/NAV_UPDATECOMPUTERPLAYERSTATUS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "AI/NAV/SIGHT.H"
+#include "AI/NAV/CROWD.H"
 #include "AI/NAV/STALL.H"
 #include "ANIM/RAY180.H"
 #include "level/level_nav.h"
@@ -84,6 +85,8 @@ void Nav_ResetPlayerState(s32 *state) {
     ai->pattern = 0;
     ai->distance2E0 = 0;
     ai->previousPortalLink = -1;
+    ai->askedLift = ai->askedStrafe = 0.0f;
+    ai->steppedAside = 0;
     Nav_ResetStall(ai);
 }
 
@@ -164,6 +167,7 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
     if (brain->previous == -1) {
         brain->previous = brain->current;
     }
+    Nav_EndStepAside(brain);
     Scaled_UpdateTargetPitch(brain);
     if (brain->behaviour->update != 0) {
 #line 115
@@ -196,6 +200,7 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
         ((SharedPlayer *)player)->lapTimer++;
         Scaled_HandlePlayerTimeout(brain);
     }
+    Nav_KeepApart(brain);
     Player_CommandPass(brain->player);
 }
 

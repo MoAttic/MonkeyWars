@@ -8,6 +8,7 @@
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/SELF.H"
 #include "COMMON/SHAREDCALLBACK5.H"
+#include "AI/NAV/CROWD.H"
 #include "AI/NAV/ROAM.H"
 
 /* Runs a computer player's think step: when it has reached its goal node or the goal at 0x22C is past
@@ -25,9 +26,9 @@ extern void Nav_RunBehaviorHandler(void *);
 extern void Nav_SteerAlongRoute(void *);
 extern void Nav_UpdatePlayerSteering(void *);
 
-/* Sets the goal and the mode to a random node other than the goal that is not flagged 0x400, after up to ten
- * draws; a level with fewer than two nodes leaves node 0. */
-static void navigationPickRandomGoal(AiController *controller) {
+/* Draws a random node other than the goal that is not flagged 0x400, after up to ten draws; a level with fewer than two
+ * nodes gives node 0. */
+static s32 navigationDrawGoal(const AiController *controller) {
     s32 candidate = 0;
     s32 tries;
 
@@ -41,8 +42,27 @@ static void navigationPickRandomGoal(AiController *controller) {
             }
         }
     }
-    controller->goal = candidate;
-    controller->mode = candidate;
+    return candidate;
+}
+
+/* Sets the goal and the mode to a random node. In a crowd it is the one with the most room of a few. */
+static void navigationPickRandomGoal(AiController *controller) {
+    enum { MORE_DRAWS = 3 };
+    s32 goal = navigationDrawGoal(controller);
+
+    if (Nav_IsCrowd() && g_navigationGraph.m_nNavNodes >= 2) {
+        f32 room = Nav_CrowdRoomAt(controller, goal);
+        for (s32 i = 0; i < MORE_DRAWS; i++) {
+            const s32 other = navigationDrawGoal(controller);
+            const f32 otherRoom = Nav_CrowdRoomAt(controller, other);
+            if (otherRoom > room) {
+                goal = other;
+                room = otherRoom;
+            }
+        }
+    }
+    controller->goal = goal;
+    controller->mode = goal;
 }
 
 /* A player flagged at 0x94 in mode 12 roams over the flagged nodes, any other over the whole level. */

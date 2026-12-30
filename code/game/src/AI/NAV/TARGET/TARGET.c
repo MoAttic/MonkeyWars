@@ -1,4 +1,5 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "AI/NAV/CROWD.H"
 #include "AI/NAV/BEHAVIOR_STATE.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/REC.H"
@@ -63,6 +64,11 @@ static LevelActor *pickTarget(AiController *controller, SharedPlayer *preferred)
     return controller->candidates[nearest];
 }
 
+/* How far a candidate counts for a bot. */
+static f32 candidateDistance(const AiController *controller, s32 index) {
+    return Nav_CrowdTargetDistance(controller, controller->candidates[index], (f32)controller->candidateDistances[index]);
+}
+
 /* The target of a bot that fights one: another that is nearer, else the same until it gets out of reach. */
 static LevelActor *keepTarget(AiController *controller, SharedPlayer *current, SharedPlayer *preferred) {
     CVector3 *position = Scaled_GetControllerPosition(controller);
@@ -71,7 +77,7 @@ static LevelActor *keepTarget(AiController *controller, SharedPlayer *current, S
         return &preferred->actor;
     }
     const s32 nearest = Target_FindNearestFlaggedTarget(controller);
-    if (nearest != NO_CANDIDATE && (f32)controller->candidateDistances[nearest] < distance) {
+    if (nearest != NO_CANDIDATE && candidateDistance(controller, nearest) < Nav_CrowdTargetDistance(controller, current, distance)) {
         return controller->candidates[nearest];
     }
     if (controller->state == BEHAVIOR_FOLLOW_TARGET && FOLLOW_REACH < distance) {
@@ -132,13 +138,20 @@ s32 Target_CountAcceptedTargets(AiController *controller) {
     return count;
 }
 
-/* Returns the index of the nearest accepted candidate that is a player, or -1. The first of two as near is taken. */
+/* Returns the index of the nearest accepted candidate that is a player and that a crowd left free, or -1. The first of two as
+ * near is taken. */
 s32 Target_FindNearestFlaggedTarget(AiController *controller) {
     s32 found = NO_CANDIDATE;
     f32 nearest = INFINITY;
     for (s32 i = 0; i < controller->candidateCount; i++) {
-        const f32 distance = (f32)controller->candidateDistances[i];
-        if (controller->candidateAccepted[i] != 0 && distance < nearest && isPlayerActor(controller->candidates[i])) {
+        if (controller->candidateAccepted[i] == 0 || !isPlayerActor(controller->candidates[i])) {
+            continue;
+        }
+        if (Nav_CrowdTargetTaken(controller, controller->candidates[i], (f32)controller->candidateDistances[i])) {
+            continue;
+        }
+        const f32 distance = candidateDistance(controller, i);
+        if (distance < nearest) {
             nearest = distance;
             found = i;
         }

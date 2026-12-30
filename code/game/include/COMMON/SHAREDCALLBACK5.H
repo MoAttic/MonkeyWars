@@ -171,6 +171,10 @@ typedef struct AiController {
     s32 stalledFrom; /* the link the bot stalled on, from node to node */
     s32 stalledTo;
     s32 stalled; /* set from the stall until the bot moves, and it holds no jump until then */
+    /* The step aside of AI/NAV/CROWD.H. */
+    f32 askedLift; /* the stick its behavior asked for, before the step aside */
+    f32 askedStrafe;
+    s32 steppedAside; /* set while the stick holds a step aside */
 } AiController;
 
 extern void OnScreen_SetFirstBarTarget(char *, s32);

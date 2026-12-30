@@ -40,7 +40,7 @@ add_executable(test_game_ai_team_modes test_main.c test_world.c test_capture.c t
     test_determinism.c "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_pickups.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_store.c"
-    "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c" ${units})
+    "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c" "${PROJECT_SOURCE_DIR}/tests/no_crowd/no_crowd.c" ${units})
 target_include_directories(test_game_ai_team_modes PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_game_ai_team_modes PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 # The game headers are older C than the test's own units.

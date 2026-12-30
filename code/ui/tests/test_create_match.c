@@ -989,7 +989,7 @@ static MwuiAction press_at(float fx, float fy) {
 }
 
 /** Presses and lets go, which activates a button. */
-static MwuiAction click_at(float fx, float fy) {
+static MwuiAction click_button(float fx, float fy) {
     (void)press_at(fx, fy);
     return point_with(MOTECH_POINTER_RELEASE, fx, fy);
 }
@@ -1004,7 +1004,7 @@ static void check_skin_arrows(MwuiRect bay) {
                "they stand at the two sides in the lower half of the bay");
     const int focus = UI_SceneFocus(UI_LAYER_MENU);
     for (int i = 0; i < 2; i++) {
-        const MwuiAction turned = click_at(0.5f * (side[i].x0 + side[i].x1), 0.5f * (side[i].y0 + side[i].y1));
+        const MwuiAction turned = click_button(0.5f * (side[i].x0 + side[i].x1), 0.5f * (side[i].y0 + side[i].y1));
         Test_Check(turned.kind == MWUI_ACT_ACTIVATE && turned.id == turn + i && turned.seat == 0, "a press on an arrow turns the skin");
         Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK && UI_SceneFocus(UI_LAYER_MENU) == focus, "and leaves the cursor");
     }

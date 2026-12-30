@@ -313,6 +313,20 @@ static void check_hold(const UI_Assets *assets)
         wordmark += image && image->rgba != font.rgba;
     }
     Test_Check(text > 0 && (rec.quads > MAX_QUADS || wordmark == 2), "lines in the font and the wordmark");
+    /* The renderer refuses a part that leaves its image, by a rounding too. */
+    static const float sizes[][2] = {{640.0f, 480.0f},   {1024.0f, 768.0f},  {1280.0f, 720.0f}, {1280.0f, 800.0f},
+                                     {1366.0f, 768.0f},  {1600.0f, 900.0f},  {1920.0f, 1080.0f}, {2340.0f, 1080.0f},
+                                     {2560.0f, 1440.0f}, {3440.0f, 1440.0f}, {3840.0f, 2160.0f}};
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        Test_Check(frame(assets, &rec, sizes[s][0], sizes[s][1]) == MOTECH_OK && rec.quads <= MAX_QUADS, "the screen draws");
+        for (int i = 0; i < rec.quads; ++i) {
+            const MoTechQuad *q = &rec.quad[i];
+            Test_Check(!q->image || (q->src.x >= 0.0f && q->src.y >= 0.0f &&
+                                     q->src.x + q->src.w <= (float)q->image->width &&
+                                     q->src.y + q->src.h <= (float)q->image->height),
+                       "every part lies in its image");
+        }
+    }
     UI_BootExtractSet(nullptr, nullptr);
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "a dropped hold draws nothing");
     UI_BootExtractSet(&screen, &font);

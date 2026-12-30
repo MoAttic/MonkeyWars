@@ -312,9 +312,11 @@ static int draw_extract(const MoTechRendererApi *renderer, float target_w, float
         else if (q->skin == SYS_EXTRACT_WORDMARK)
             image = &mark;
         MoTechQuad quad = {.dst = {q->x, q->y, q->w, q->h}, .image = image, .color = extract_color(q->color)};
-        if (image)
-            quad.src = (MoTechRect){q->u0 * (float)image->width, q->v0 * (float)image->height,
-                                    (q->u1 - q->u0) * (float)image->width, (q->v1 - q->v0) * (float)image->height};
+        if (image) {
+            /* Sizes are the distance of the edges in pixels: a rounded part of 1 would pass the edge of the image. */
+            const float left = q->u0 * (float)image->width, top = q->v0 * (float)image->height;
+            quad.src = (MoTechRect){left, top, q->u1 * (float)image->width - left, q->v1 * (float)image->height - top};
+        }
         status = renderer->draw_quad(renderer->self, &quad);
     }
     return status;

@@ -133,6 +133,15 @@ enum { FRAG_TAG_CHARACTER = 19, CHARACTER_BODIES = FRAG_TAG_CHARACTER + 1 };
 /* The model of each character, by the character index of its definition. */
 extern int g_characterModelIds[CHARACTER_BODIES];
 
+/**
+ * Gives the model of a character. Every reader of a definition asks here, so no index of a pack leaves the table.
+ * @param character The character index of a definition.
+ * @return Its model, or the body the fighters share for an index that names no character.
+ */
+static inline s32 Character_ModelId(s32 character) {
+    return g_characterModelIds[character >= 0 && character < CHARACTER_BODIES ? character : 0];
+}
+
 struct CollisionQuery;
 struct CollisionQuery {
     s32 w[7];

@@ -110,6 +110,12 @@ static void check_table(void)
                    g_characterModelIds[SPECIAL_CHARACTER + 1] == SECOND_MODEL &&
                    g_characterModelIds[SPECIAL_CHARACTER + 2] == FRAG_TAG_MODEL,
                "characters 17 to 19 wear the three special models");
+    for (int character_index = 0; character_index < CHARACTER_BODIES; character_index++)
+        Test_Check(Character_ModelId(character_index) == g_characterModelIds[character_index],
+                   "the lookup gives a character its own entry");
+    static const s32 unknown[] = {INT32_MIN, INT16_MIN, -1, CHARACTER_BODIES, INT16_MAX, INT32_MAX};
+    for (size_t i = 0; i < sizeof unknown / sizeof unknown[0]; i++)
+        Test_Check(Character_ModelId(unknown[i]) == BODY_MODEL, "an index of no character wears the shared body");
 }
 
 /** Draws the player and returns the model it wears. */
@@ -143,6 +149,11 @@ static void check_freed_monkey(void)
     Playerai_UpdateCharacterModel(&player);
     Test_Check(worn_model == FRAG_TAG_MODEL, "every reader of the table finds the body of a freed monkey");
 
+    static const s16 unknown[] = {INT16_MIN, -1, CHARACTER_BODIES, INT16_MAX};
+    for (size_t i = 0; i < sizeof unknown / sizeof unknown[0]; i++) {
+        character.header.character = unknown[i];
+        Test_Check(drawn_model() == BODY_MODEL, "a definition of no character is drawn with the shared body");
+    }
     character.header.character = 0;
     Test_Check(drawn_model() == BODY_MODEL, "a fighter wears its own body again");
     G_RolesEnd();

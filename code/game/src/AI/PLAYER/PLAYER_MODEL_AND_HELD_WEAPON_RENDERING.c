@@ -59,7 +59,7 @@ void Player_DrawPlayerModel(void *player, void *camera) {
 #line 52
             value = g_fragTagModelId;
         } else {
-            value = g_characterModelIds[(((MovementDescriptor *)(((LevelActor *)player)->definition)))->body.header.character];
+            value = Character_ModelId((((MovementDescriptor *)(((LevelActor *)player)->definition)))->body.header.character);
 #line 55
             ((LevelActor *)player)->renderPass =
                 (s8)((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->variant;

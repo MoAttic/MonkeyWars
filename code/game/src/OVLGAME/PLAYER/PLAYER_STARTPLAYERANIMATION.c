@@ -26,7 +26,7 @@ void Player_ReleaseObjectHandles(SharedPlayer *player) {
     player->startupSoundNode = 0;
 }
 
-/* Stores the second argument at 0x5E0 of the actor, calls Playerai_InitializePlayerHealth and Player_ResetPlayerWeapons on it, then starts sound g_world_AchieveUpdateresultsscreen for it through Scene_ChangeInstanceModel with 0x66, g_fragTagModelId or its type's entry of g_characterModelIds chosen by g_gameSettings.local and whether the player is a monkey.
+/* Stores the second argument at 0x5E0 of the actor, calls Playerai_InitializePlayerHealth and Player_ResetPlayerWeapons on it, then starts sound g_world_AchieveUpdateresultsscreen for it through Scene_ChangeInstanceModel with 0x66, g_fragTagModelId or the model of its character chosen by g_gameSettings.local and whether the player is a monkey.
    Adapted from Playerai_UpdateCharacterModel with a leading field store and two calls added. */
 
 
@@ -55,7 +55,7 @@ void Player_StartPlayerAnimation(SharedPlayer *animatedPlayer, s32 animationStat
 #line 51
         modelResource = g_fragTagModelId;
     } else {
-        modelResource = g_characterModelIds[(((ActorDefinitionHeader *)(animatedPlayer->actor.definition)))->character];
+        modelResource = Character_ModelId((((ActorDefinitionHeader *)(animatedPlayer->actor.definition)))->character);
 #line 54
         animatedPlayer->actor.renderPass = (s8)(((Shared_PlayerSettingsRecord *)(animatedPlayer->record)))->variant;
 #line 55

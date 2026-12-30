@@ -119,6 +119,8 @@ rage_test_layer(slice tests/ui_theme_widgets_and_screens_stress ui_stress_widget
 # A sweep of the reach of every joint, and an arena walked through the real loop at four rates.
 rage_test_layer("slice;sanitize" code/fighter/tests fighter_unit_doll_reach)
 rage_test_layer("slice;sanitize" tests/motion_smoothness motion_smoothness)
+# Two attract matches of every mode, sixteen players in each.
+rage_test_layer("slice;sanitize" tests/attract_soak attract_soak)
 # Minutes of falls through the real physics, and a world full of bodies.
 rage_test_layer("slice;sanitize" code/fighter/tests fighter_unit_fighter_doll fighter_unit_gib_ground fighter_unit_ragdoll_ceiling
     fighter_unit_ragdoll_ground_flat_over_limp fighter_unit_ragdoll_ground_flat_over_driven

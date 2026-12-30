@@ -1376,7 +1376,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       }
       else
       {
-        sound = g_characterModelIds[((struct Shared_Body *)(((LevelActor *)player)->definition))->kind];
+        sound = Character_ModelId(((struct Shared_Body *)(((LevelActor *)player)->definition))->kind);
 #line 1274
         player->actor.renderPass = (s8)((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->variant;
 #line 1275

@@ -95,7 +95,7 @@ void Playerai_UpdateCharacterModel(void *actor) {
 #line 92
         modelKind = g_fragTagModelId;
     } else {
-        modelKind = g_characterModelIds[((struct ActorDefinitionHeader *)(((LevelActor *)actor)->definition))->character];
+        modelKind = Character_ModelId(((struct ActorDefinitionHeader *)(((LevelActor *)actor)->definition))->character);
 #line 95
         ((SharedPlayer *)actor)->actor.renderPass = (s8)((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->variant;
 #line 96

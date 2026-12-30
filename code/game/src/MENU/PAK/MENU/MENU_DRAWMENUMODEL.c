@@ -48,6 +48,7 @@ void Menu_DrawLayeredMenuText(MenuBuildEntry *entry, CItemInfo *placed, CItemInf
     Menu_DrawStyledMenuText(entry, placed, bounds, menu, RW_LOCALIZED_TEXT(words[0], words, words, g_languageIndex), 0);
 }
 
+#include "COMMON/AIPROFILE.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/OBJECTRECAT28.H"
 #include "renderer/r_model.h"
@@ -172,7 +173,7 @@ void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unu
         Cache_SetResourceActivityState(1);
     }
     if (widget->selection == 11) {
-        Scene_ChangeInstanceModel(&g_world, draw, g_characterModelIds[((struct ActorDefinitionHeader *)(draw->definition))->character], 1);
+        Scene_ChangeInstanceModel(&g_world, draw, Character_ModelId(((struct ActorDefinitionHeader *)(draw->definition))->character), 1);
 #line 219
     }
     if (g_multiplayerItemRenderState != 4) {

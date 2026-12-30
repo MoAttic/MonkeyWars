@@ -304,7 +304,7 @@ extern char CInstanceCollision_SwapSortedContacts[], CInstanceCollision_CompareS
 extern void CInstanceCollision_BuildSweepQuery(void *, void *);
 void InstCol_ProcessEntityContacts(ActorMotion *self) {
     CCollisionInfo2_t *state = self->motionSettings;
-    u8 scratch[48];
+    f32 scratch[12];
     SortedCandidate list[32];
     SortedCandidate *entry;
     CVector3 *ownerPosition;
@@ -372,7 +372,7 @@ void InstCol_ProcessEntityContacts(ActorMotion *self) {
         }
         candidate = ((LevelActor *)(entry->object));
         if (((u32)candidate->flags & 0x300000u) &&g_gameSettings.local == 0) {
-            CInstanceCollision_BuildSweepQuery(self, (f32 *)scratch);
+            CInstanceCollision_BuildSweepQuery(self, scratch);
             Instcol_TestEntityContact(self, scratch, candidate);
         } else {
             CInstanceCollision_TraceActorBounds(self, (LevelActor *)candidate, ownerPosition);

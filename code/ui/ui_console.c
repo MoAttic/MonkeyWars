@@ -447,6 +447,8 @@ int UI_ConsoleEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, c
 {
     if (!assets || !console || !motech_renderer_api_complete(renderer))
         return MOTECH_ERR_INVALID;
+    if (!sizes_usable(target_w, target_h, design_h))
+        return MOTECH_ERR_INVALID;
     if (!motech_console_is_open(console))
         return MOTECH_OK;
     Drawer drawer;

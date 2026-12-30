@@ -43,11 +43,10 @@ typedef struct RowLook {
     int top[2];
 } RowLook;
 
-/** The humans have one look. The bots get smaller as they grow in number. */
-static const RowLook k_humans_look = {4, 4, 32, {62, 0}};
+/** Both rows get smaller slots as they grow in number. The last look of each holds the most there can be. */
+static const RowLook k_humans_looks[] = {{4, 4, 32, {62, 0}}, {8, 8, 26, {66, 0}}};
 static const RowLook k_bots_looks[] = {{4, 4, 32, {98, 0}}, {8, 8, 26, {102, 0}}, {16, 8, 15, {98, 114}}};
-enum { LOOKS = sizeof k_bots_looks / sizeof k_bots_looks[0] };
-static_assert(COM_SEAT_MAX == 16, "the last look has a slot for every seat");
+static_assert(COM_SEAT_LOCAL_MAX == 8 && COM_SEAT_MAX == 16, "the last looks have a slot for every person and for every seat");
 
 /** A kind of warrior: its symbol, the part of the picture that is drawn, the texels that fit across and down a slot, and the colours
  * of the symbol and of the top and the foot of the slot. */
@@ -192,16 +191,16 @@ static void add_row(const RowLook *look, const Kind *kind, int count) {
 }
 
 /**
- * Finds how the bots stand.
- * @param bots How many there are.
- * @return The look.
+ * Finds how a row stands.
+ * @param looks The looks of the row, whose last one holds the count.
+ * @param count How many warriors it has.
+ * @return The first look with room for them.
  */
-static const RowLook *bots_look(int bots) {
-    int look = 0;
-    while (look < LOOKS - 1 && bots > k_bots_looks[look].most) {
-        look++;
+static const RowLook *look_for(const RowLook *looks, int count) {
+    while (count > looks->most) {
+        looks++;
     }
-    return &k_bots_looks[look];
+    return looks;
 }
 
 /**
@@ -260,7 +259,7 @@ static const MwuiNode *build(void *state, int *focus_id) {
     const bool bots = choice->step == HEADCOUNT_STEP_BOTS;
     (void)state;
     const bool fits = bots ? Headcount_Fits(&choice->limits, count) : Headcount_Keep(&choice->limits, count).humans == count.humans;
-    if (!fits || count.humans > k_humans_look.most || count.humans + count.bots > COM_SEAT_MAX) {
+    if (!fits || count.humans > COM_SEAT_LOCAL_MAX || count.humans + count.bots > COM_SEAT_MAX) {
         return nullptr;
     }
     const int row = bots ? HEADCOUNT_ID_BOTS : HEADCOUNT_ID_HUMANS;
@@ -274,11 +273,11 @@ static const MwuiNode *build(void *state, int *focus_id) {
     s_step = choice->step;
     s_page.count = SteelSquare_Build(STEEL_SQUARE_WIDE, s_page.node);
     add_small(0, line_box(STEEL_HEAD, STEEL_WIDE_HALF), "WARRIORS");
-    add_turned(choice, row, bots ? &k_bots_looks[0] : &k_humans_look, &steps[0]);
-    add_row(&k_humans_look, bots ? &k_human_dim : &k_human, count.humans);
+    add_turned(choice, row, bots ? k_bots_looks : k_humans_looks, &steps[0]);
+    add_row(look_for(k_humans_looks, count.humans), bots ? &k_human_dim : &k_human, count.humans);
     add_count(row, HUMANS_Y, count.humans, "HUMAN");
     if (bots) {
-        add_row(bots_look(count.bots), &k_bot, count.bots);
+        add_row(look_for(k_bots_looks, count.bots), &k_bot, count.bots);
         add_count(row, BOTS_Y, count.bots, "BOT");
     }
     add_button(HEADCOUNT_ID_CONTINUE, STEEL_CONTINUE, "CONTINUE", &steps[1]);

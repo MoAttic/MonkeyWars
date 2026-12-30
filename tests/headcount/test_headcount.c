@@ -18,6 +18,10 @@
 /** More fighters than bots have places. */
 static const HeadcountLimits k_few_bots = {.min_humans = 1, .max_humans = 4, .max_bots = 2, .min_total = 1, .max_total = 8};
 
+/** The most people one machine seats, in a full match. */
+static const HeadcountLimits k_most_humans = {
+    .max_humans = COM_SEAT_LOCAL_MAX, .max_bots = COM_SEAT_MAX, .min_total = 2, .max_total = COM_SEAT_MAX};
+
 /** The screen as it registers. */
 static UI_ScreenDef s_def;
 
@@ -310,7 +314,7 @@ static void check_refusals(void) {
 
 int main(void) {
     const HeadcountLimits modes[] = {Headcount_MatchLimits(4), Headcount_MatchLimits(2), Headcount_MatchLimits(COM_SEAT_MAX),
-                                     Headcount_TrialLimits(1), Headcount_TrialLimits(2), k_few_bots};
+                                     Headcount_TrialLimits(1), Headcount_TrialLimits(2), k_few_bots, k_most_humans};
     const HeadcountChoice *fresh = Headcount_Choice();
     Test_Check(fresh->count.humans == 1 && fresh->count.bots == 3 && Headcount_Fits(&fresh->limits, fresh->count) &&
                    fresh->limits.max_total == HEADCOUNT_MOST_DEFAULT,

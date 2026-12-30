@@ -534,7 +534,8 @@ static void check_shadow_reach(const uint8_t *ink, float th)
 {
     enum { COPIES = 8 };
     static const float corners[4][2] = {{-1.0f, -1.0f}, {1.0f, -1.0f}, {-1.0f, 1.0f}, {1.0f, 1.0f}};
-    const Draw *copies[COPIES] = {nullptr}, *face = nullptr;
+    enum { LETTERS_MAX = 32 };
+    const Draw *under[COPIES * LETTERS_MAX] = {nullptr}, *face = nullptr;
     int count = 0;
     for (int i = 0; i < rec.count && i < MAX_DRAWS && !face; ++i) {
         const Draw *d = &rec.log[i];
@@ -542,10 +543,14 @@ static void check_shadow_reach(const uint8_t *ink, float th)
             continue;
         if (d->color[0] != 0)
             face = d;
-        else if (count == 0 || (count < COPIES && d->src.x == copies[0]->src.x && d->src.y == copies[0]->src.y))
-            copies[count++] = d;
+        else if (count < COPIES * LETTERS_MAX)
+            under[count++] = d;
     }
-    Test_Check(face && count == COPIES, "the first letter is drawn over its eight copies");
+    Test_Check(face && count > 0 && count % COPIES == 0, "the first line is drawn over its eight copies");
+    /* every copy is the whole line, so its first letter leads each eighth of the draws */
+    const Draw *copies[COPIES];
+    for (int i = 0; i < COPIES; ++i)
+        copies[i] = under[i * (count / COPIES)];
     const float inner = copies[1]->dst.x - face->dst.x, outer = copies[COPIES - 1]->dst.x - face->dst.x;
     Test_Check(inner >= 1.0f && outer > inner && inner == roundf(inner) && outer == roundf(outer), "each ring is whole pixels out");
     Test_Check(inner <= fmaxf(1.0f, 2.0f * th / 1080.0f + 0.5f) && outer <= fmaxf(2.0f, 4.0f * th / 1080.0f + 0.5f),

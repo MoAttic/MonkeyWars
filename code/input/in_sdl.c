@@ -460,7 +460,7 @@ enum { CONSOLE_WHEEL_LINES = 3 };
  */
 static bool console_edit_key(MoTechConsole *c, SDL_Scancode scancode)
 {
-    switch (scancode) {
+    switch ((int)scancode) {
     case SDL_SCANCODE_BACKSPACE: motech_console_input_backspace(c); return true;
     case SDL_SCANCODE_DELETE: motech_console_input_delete(c); return true;
     case SDL_SCANCODE_LEFT: motech_console_input_move(c, MOTECH_CONSOLE_MOVE_LEFT); return true;
@@ -482,7 +482,7 @@ static bool console_key(const SDL_KeyboardEvent *key)
     MoTechConsole *c = console();
     if (!c || !motech_console_is_open(c))
         return false;
-    switch (key->scancode) {
+    switch ((int)key->scancode) {
     case SDL_SCANCODE_RETURN:
     case SDL_SCANCODE_KP_ENTER:
         if (!key->repeat)

@@ -25,9 +25,9 @@ typedef struct Frame {
 } Frame;
 
 static const Frame k_frames[] = {
-    [STEEL_SQUARE_LARGE] = {7.44f, 176.0f, FRAME_HALF * 7.44f, FRAME_HALF, 88, 38, 84, 2, 0, 26},
-    [STEEL_SQUARE_SMALL] = {4.65f, 275.0f, FRAME_HALF * 4.65f, FRAME_HALF, 88, 62, 98, 1, 6, 0},
-    [STEEL_SQUARE_WIDE] = {7.44f, 176.0f, 0.5f * MWUI_PAGE_COLUMNS * STEEL_GRID_PX, FRAME_CORNER, 36, 38, 84, 2, 0, 26}};
+    [STEEL_SQUARE_LARGE] = {7.44f, 176.0f, (float)FRAME_HALF * 7.44f, FRAME_HALF, 88, 38, 84, 2, 0, 26},
+    [STEEL_SQUARE_SMALL] = {4.65f, 275.0f, (float)FRAME_HALF * 4.65f, FRAME_HALF, 88, 62, 98, 1, 6, 0},
+    [STEEL_SQUARE_WIDE] = {7.44f, 176.0f, 0.5f * (float)MWUI_PAGE_COLUMNS * STEEL_GRID_PX, FRAME_CORNER, 36, 38, 84, 2, 0, 26}};
 
 /** The nodes written so far. */
 typedef struct Parts {

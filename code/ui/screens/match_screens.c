@@ -205,10 +205,10 @@ static MwuiNode heads_page(void) {
     }
     const float x = head_middle(chosen, opens) - 0.5f * (float)HEAD_W;
     for (int i = 0; chosen < heads + PAGE_TOTEMS && i < HEAD_PARTS; i++) {
-        MwuiNode mark = page_picture(UI_ART_LINK_BAR, (MwuiCells){x + marks[i].x, HEAD_Y + marks[i].y, marks[i].w, marks[i].h},
+        MwuiNode mark = page_picture(UI_ART_LINK_BAR, (MwuiCells){x + marks[i].x, (float)HEAD_Y + marks[i].y, marks[i].w, marks[i].h},
                                      HEAD_ALPHA);
         mark.spare = 1;
-        mark.reach = x + HEAD_W - mark.cells.x - mark.cells.w; /* the corners come and go together */
+        mark.reach = x + (float)HEAD_W - mark.cells.x - mark.cells.w; /* the corners come and go together */
         nodes[count++] = on_glass(mark, MWUI_HOLD_LEFT);
     }
     return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};

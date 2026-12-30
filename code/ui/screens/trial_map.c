@@ -20,7 +20,7 @@ static constexpr float COLUMN_X = 117.0f, COLUMN_STEP = 22.5f, FLOOR_UP = 15.0f,
  * clears over as many. Both end over the steel bar of the buttons. */
 static const struct Pane {
     float top, foot;
-} k_panes[2] = {{19.0f, 201.0f}, {CONSOLE_BAR_GLASS_TOP + 1.0f, 201.0f}};
+} k_panes[2] = {{19.0f, 201.0f}, {(float)CONSOLE_BAR_GLASS_TOP + 1.0f, 201.0f}};
 static constexpr float PANE_SOFT = 14.0f;
 /** The floors over the frontier that show, and how far over the last of them the edge of the fog lies. */
 static constexpr float SIGHT_FLOORS = 2.0f, FOG_EDGE = 0.75f;

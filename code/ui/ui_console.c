@@ -348,7 +348,7 @@ static int draw_bar(const Drawer *drawer, const MoTechRendererApi *renderer, con
     const float limit = (float)(count - held.oldest);
     const float track_h = (float)drawer->rows * drawer->row_h;
     const float thumb_h = fmaxf(CONSOLE_THUMB_ROWS * drawer->row_h, track_h * (float)held.oldest / (float)count);
-    const float back = fminf(1.0f, (float)motech_console_scroll_offset(console) / limit);
+    const float back = fminf(1.0f, (float)(motech_console_scroll_offset(console)) / limit);
     MoTechRect bar = {.x = drawer->right + CONSOLE_BAR_GAP_SHARE * drawer->row_h,
                       .y = row_box(drawer, drawer->rows).y0,
                       .w = CONSOLE_BAR_SHARE * drawer->row_h,

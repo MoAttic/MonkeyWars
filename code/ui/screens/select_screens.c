@@ -383,7 +383,7 @@ static void add_costume_pips(PageNodes *page, int seat, MwuiCells bay, int worn,
     const int count = costumes < UI_SELECT_COSTUMES ? costumes : UI_SELECT_COSTUMES;
     for (int i = 0; count > 1 && i < count; i++) {
         const float x = seat_is_right(seat) ? badge.x + (float)(PIP_STEP * i)
-                                            : badge.x + badge.w - PIP - (float)(PIP_STEP * (count - 1 - i));
+                                            : badge.x + badge.w - (float)PIP - (float)(PIP_STEP * (count - 1 - i));
         add_colour(page, seat, (MwuiCells){x, badge.y + badge.h + 1.0f, PIP, PIP}, k_badge.bar[seat_corner(seat)],
                    i == worn ? BADGE_ALPHA_CHOSEN : BADGE_ALPHA_IDLE);
     }
@@ -521,8 +521,8 @@ static void add_metal(PageNodes *page, int seat, const SeatPart *part, MwuiCells
  */
 static void add_ready_badge(PageNodes *page, int seat, const SeatPart *part, bool half, int fighter) {
     const MwuiCells bay = part->cells;
-    const MwuiCells plate = {bay.x, bay.y + bay.h - READY_HIGH, bay.w, READY_HIGH};
-    const MwuiCells field = {plate.x + PLATE_RIM, plate.y + PLATE_RIM, READY_NUMBER, READY_HIGH - 2.0f * PLATE_RIM};
+    const MwuiCells plate = {bay.x, bay.y + bay.h - (float)READY_HIGH, bay.w, READY_HIGH};
+    const MwuiCells field = {plate.x + PLATE_RIM, plate.y + PLATE_RIM, READY_NUMBER, (float)READY_HIGH - 2.0f * PLATE_RIM};
     const float words = field.x + field.w + PLATE_WORDS_IN;
     const float letters = half ? READY_LETTERS_HALF : READY_LETTERS;
     add_metal(page, seat, part, plate, k_plate.ready, k_plate.ready_light);
@@ -646,7 +646,7 @@ static void add_team_panel(PageNodes *page, int seat, const SeatPart *part, cons
 /** Adds the emblem of a fighter who is ready over the foot of its portrait, and the stripe of its team along the READY badge. */
 static void add_team_mark(PageNodes *page, int seat, const SeatPart *part, bool half, float foot, int team) {
     const MwuiCells bay = part->cells;
-    const float side = half ? TEAM_MARK_HALF : TEAM_MARK, badge = bay.y + bay.h - READY_HIGH;
+    const float side = half ? TEAM_MARK_HALF : TEAM_MARK, badge = bay.y + bay.h - (float)READY_HIGH;
     add_part_fill(page, seat, part, (MwuiCells){bay.x, badge - TEAM_STRIPE, bay.w, TEAM_STRIPE}, Team_Look((uint32_t)team).rgb);
     add_emblem(page, seat, part, (MwuiCells){bay.x + bay.w - side - 1.0f, bay.y + bay.h - foot - side - 1.0f, side, side}, team, 0);
 }
@@ -1398,7 +1398,7 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
         add_unseen(&page, &unseen, state, window, steps[i].right);
     }
     for (int i = UI_SELECT_SEATS - 1; i >= 0; i--) {
-        const int focus = character_focus((void *)state, i);
+        const int focus = character_focus(Com_Opaque(state), i);
         const int cell = id_cell(focus);
         if (cell >= 0) {
             const MwuiStep step = cell_step(state, cell_square(cell));
@@ -1448,7 +1448,7 @@ static void add_pins(PageNodes *page, const UI_SelectState *state, SelectWindow 
         const float x = right ? (float)(GRID_X + GRID_CELL * (last + 1) - PIN_WIDTH - inward)
                               : (float)(GRID_X + GRID_CELL * window.first + inward);
         const float y = (float)(GRID_Y + GRID_CELL * at.row + 1 + PIN_STEP * seat_corner(i));
-        const MwuiCells plate = {right ? x + 1 : x + PIN_BAR, y + 1, PIN_WIDTH - PIN_BAR - 1, PIN_HEIGHT - 2};
+        const MwuiCells plate = {right ? x + 1 : x + (float)PIN_BAR, y + 1, PIN_WIDTH - PIN_BAR - 1, PIN_HEIGHT - 2};
         add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = k_badge.bar[seat_corner(i)], .alpha = BADGE_ALPHA_CHOSEN,
                              .cells = {x, y, PIN_WIDTH, PIN_HEIGHT}});
         add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = k_badge.plate, .alpha = BADGE_ALPHA_CHOSEN, .cells = plate});
@@ -1566,7 +1566,7 @@ static void add_costume_rack(PageNodes *page, int corner, const UI_SelectSeat *s
 static void add_ready_foot(PageNodes *page, const UI_SelectState *state, int seat, const SeatPart *part, bool half) {
     const UI_SelectSeat *entry = &state->seat[seat];
     if (state->teams > 0) {
-        add_team_mark(page, seat, part, half, READY_HIGH + TEAM_STRIPE, entry->team);
+        add_team_mark(page, seat, part, half, (float)READY_HIGH + TEAM_STRIPE, entry->team);
     }
     add_ready_badge(page, seat, part, half, entry->number);
 }

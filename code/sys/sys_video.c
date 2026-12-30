@@ -1118,6 +1118,9 @@ static bool prewarm_states(const R_Material *material, R_DrawState *states, bool
     return true;
 }
 
+/** Puts the atlas of the loading bar on the device, unless the extraction screen draws, which uploads its own textures. */
+static bool prewarm_font_upload(void) { return boot_extract || boot_font_upload(); }
+
 /** Readies what a frame of the prewarm shows: a step of the extraction screen, or the scene of the loading bar. */
 static bool prewarm_picture(SysBootScene *scene, uint32_t w, uint32_t h, uint32_t drawn, uint32_t prepared,
                             bool last) {
@@ -1159,7 +1162,7 @@ static bool prewarm_pipelines(void) {
     if (!SDL_GetWindowSizeInPixels(sys_window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
         !render_size_for((uint32_t)window_w, (uint32_t)window_h, &w, &h))
         return Sys_VideoFail("size the prewarm frames");
-    if (!boot_extract && !boot_font_upload())
+    if (!prewarm_font_upload())
         return false;
     /* Both windings, so a state that culls one side still draws the other. Clip space, covering the whole target. Black,
      * so what shows is the backdrop. */

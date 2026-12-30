@@ -12,7 +12,6 @@
 
 static pthread_mutex_t look_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct {
-    int scheme;
     IN_ModernInput input;
     NativeMouseLook step;
     NativeMouseLook stick;     /* the part of the staged turn that a stick or a look button gave */
@@ -20,6 +19,7 @@ static struct {
     MoTechLook live;         /* the turn since the game last took the look, as the sampling side holds it */
     MoTechLook taken;        /* the look the game took last */
     IN_LookRoom room;
+    int scheme;
     bool bounded; /* room holds what the view of the built frame said */
     bool turned;  /* the view took the mouse since the last built frame */
     bool blocked; /* the view of the built frame took no mouse, so its pictures do not turn */

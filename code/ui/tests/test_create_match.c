@@ -1106,6 +1106,12 @@ static int shift_cues(void) {
     return sounds.count;
 }
 
+/** Steps the open page until its ring stands. */
+static void settle_ring(void) {
+    for (int i = 0; i < 2 * STEPS_BAY_IN; i++)
+        Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK, "the ring settles");
+}
+
 /**
  * A shift of the ring of character select is heard, and one that follows at once is not.
  * @param assets The assets.
@@ -1114,10 +1120,10 @@ static void check_shift_sound(const UI_Assets *assets) {
     cast_game(CAST);
     open_page(UI_SELECT_OWNER_CHARACTER);
     show_at(assets, 1920.0f, 1080.0f);
+    settle_ring(); /* the fit to the window may have shifted it */
     Test_Check(shift_cues() == 1, "a shift is heard");
     Test_Check(shift_cues() == 0, "one that follows at once is not");
-    for (int i = 0; i < 2 * STEPS_BAY_IN; i++)
-        Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK, "the ring settles");
+    settle_ring();
     Test_Check(shift_cues() == 1, "a later one is");
     memset(&s_game, 0, sizeof s_game);
 }

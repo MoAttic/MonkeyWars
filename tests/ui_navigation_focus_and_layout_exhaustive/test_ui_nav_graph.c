@@ -206,6 +206,18 @@ static int row_of(const Rows *rows, const MwuiBox *boxes, int id) {
 }
 
 /**
+ * Tells whether the pointer alone takes a row. The turning item of equipment select turns as its slot does, and the directions
+ * turn it on that slot.
+ * @param owner the screen
+ * @param id the row
+ * @return true for a row no direction leads to
+ */
+static bool pointer_alone(int owner, int id) {
+    return owner == UI_SELECT_OWNER_EQUIPMENT && id >= UI_SELECT_ID_EQUIP_ITEM_TURN &&
+           id < UI_SELECT_ID_EQUIP_ITEM_TURN + SELECT_CORNERS;
+}
+
+/**
  * Applies every input to every row of one cursor and checks the graph the moves make.
  * @param owner the screen
  * @param boxes the boxes of that cursor
@@ -320,10 +332,13 @@ static void walk_graph(int owner, const MwuiBox *boxes, int n, bool walkable) {
         }
         /* The strap button has its own input, so the directions need not lead to it or from it. */
         const bool from_strap = boxes[rows.box[0]].node->strap;
-        for (int r = 0; r < rows.count; ++r)
-            check(seen[r] || from_strap || boxes[rows.box[r]].node->strap, "screen %d: row %d %s the first row",
-                  owner, boxes[rows.box[r]].node->id,
+        for (int r = 0; r < rows.count; ++r) {
+            const MwuiNode *node = boxes[rows.box[r]].node;
+            const bool apart = from_strap || node->strap;
+            const bool unled = !backward && pointer_alone(owner, node->id);
+            check(seen[r] || apart || unled, "screen %d: row %d %s the first row", owner, node->id,
                   backward ? "cannot get back to" : "cannot be reached from");
+        }
     }
 }
 

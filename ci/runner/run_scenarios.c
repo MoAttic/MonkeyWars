@@ -15,7 +15,7 @@
  * parallel writes <work>/parallel-summary.json, the reports and the logs, and exits 1 when any
  * scenario fails. one exits with the run's own status. A wrong command line exits 2.
  *
- * Without --jobs, parallel runs as many scenarios at once as JOBS says, and at least 4. */
+ * Without --jobs, parallel runs as many scenarios at once as JOBS says, or 4 when it is unset. */
 #include "host_checked.h"
 #include "host_run.h"
 #include "qcommon/com_sha256.h"
@@ -748,7 +748,7 @@ static int read_options(int argc, char **argv, bool parallel, Options *options) 
         const int number = number_of(wide);
         if (number == 0)
             return refuse("JOBS takes a number, not ", wide);
-        options->widest = number > 4 ? number : 4;
+        options->widest = number;
     }
     if (access(options->runner, X_OK) != 0 || !is_file(options->runner))
         return refuse("--runner names no program: ", options->runner);

@@ -22,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assets/award_art.h"
 #include "assets/builtin_art.h"
 #include "assets/pack_additive.h"
 #include "assets/pack_cues.h"
@@ -1131,7 +1132,7 @@ static void award_set(void *context, int profile, Com_AwardBank bank, int index,
  * @return MOTECH_OK, or the status of the refused load.
  */
 static int model_image_load(void *user, const char *path, Pack_Image *out) {
-    const int status = Builtin_ImageLoad(user, path, out);
+    const int status = AwardArt_ImageLoad(user, path, out);
     if (status != MOTECH_OK)
         (void)fprintf(stderr, "models: the image %s did not load: %s\n", path, motech_status_name(status));
     return status;

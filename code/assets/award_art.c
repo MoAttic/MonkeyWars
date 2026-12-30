@@ -5,9 +5,11 @@
 #include "assets/award_art.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "assets/builtin_art.h"
+#include "assets/pack_texture.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
 
@@ -191,5 +193,145 @@ int AwardArt_Plate(const MoTechVfs *vfs, AwardMetal metal, const char *picture, 
  * @return MOTECH_OK or why there is none.
  */
 int AwardArt_Coin(const MoTechVfs *vfs, const char *picture, Pack_Model *out) {
-    return picture != nullptr ? dress(vfs, AWARD_ART_COIN, AWARD_METAL_GOLD, picture, out) : MOTECH_ERR_INVALID;
+    char face[PACK_IMAGE_PATH_BYTES];
+    if (picture == nullptr || !Com_Format(face, sizeof face, "%s%s", AWARD_ART_FACE, picture)) {
+        return MOTECH_ERR_INVALID;
+    }
+    return dress(vfs, AWARD_ART_COIN, AWARD_METAL_GOLD, face, out);
+}
+
+/** An alpha from this on is an opaque texel. */
+static constexpr uint8_t OPAQUE_FROM = 128;
+
+/** The texels a fill has reached, in the order it reached them. */
+typedef struct Reached {
+    uint32_t *at;
+    size_t count;
+} Reached;
+
+/**
+ * Gives each clear texel the colour of the nearest opaque one, by a fill that starts from all of those at once.
+ * @param picture The picture.
+ * @param coloured One flag for each texel, all false, which receive true for a texel that has its colour.
+ * @param queue Room for every texel.
+ */
+static void bleed_colours(Pack_Image *picture, bool *coloured, Reached queue) {
+    const long width = (long)picture->width, height = (long)picture->height;
+    for (size_t i = 0; i < (size_t)width * (size_t)height; i++) {
+        if (picture->rgba[4 * i + 3] >= OPAQUE_FROM) {
+            coloured[i] = true;
+            queue.at[queue.count++] = (uint32_t)i;
+        }
+    }
+    for (size_t read = 0; read < queue.count; read++) {
+        const long from = (long)queue.at[read], x = from % width, y = from / width;
+        for (long dy = -1; dy <= 1; dy++) {
+            for (long dx = -1; dx <= 1; dx++) {
+                const long next_x = x + dx, next_y = y + dy;
+                if (next_x < 0 || next_x >= width || next_y < 0 || next_y >= height || coloured[next_y * width + next_x]) {
+                    continue;
+                }
+                const long next = next_y * width + next_x;
+                memcpy(&picture->rgba[4 * next], &picture->rgba[4 * from], 3);
+                coloured[next] = true;
+                queue.at[queue.count++] = (uint32_t)next;
+            }
+        }
+    }
+}
+
+/**
+ * Makes a clear texel opaque and queues it.
+ * @param picture The picture.
+ * @param i The texel.
+ * @param queue The fill.
+ */
+static void close_texel(Pack_Image *picture, size_t i, Reached *queue) {
+    if (picture->rgba[4 * i + 3] < OPAQUE_FROM) {
+        picture->rgba[4 * i + 3] = 255;
+        queue->at[queue->count++] = (uint32_t)i;
+    }
+}
+
+/**
+ * Makes the clear area that reaches the edge of the picture opaque.
+ * @param picture The picture, whose clear texels have their colours.
+ * @param queue Room for every texel.
+ */
+static void close_outside(Pack_Image *picture, Reached queue) {
+    const size_t width = picture->width, height = picture->height;
+    for (size_t x = 0; x < width; x++) {
+        close_texel(picture, x, &queue);
+        close_texel(picture, (height - 1) * width + x, &queue);
+    }
+    for (size_t y = 0; y < height; y++) {
+        close_texel(picture, y * width, &queue);
+        close_texel(picture, y * width + width - 1, &queue);
+    }
+    for (size_t read = 0; read < queue.count; read++) {
+        const size_t from = queue.at[read], x = from % width, y = from / width;
+        if (x > 0) {
+            close_texel(picture, from - 1, &queue);
+        }
+        if (x + 1 < width) {
+            close_texel(picture, from + 1, &queue);
+        }
+        if (y > 0) {
+            close_texel(picture, from - width, &queue);
+        }
+        if (y + 1 < height) {
+            close_texel(picture, from + width, &queue);
+        }
+    }
+}
+
+/**
+ * Makes a picture fit a round face.
+ * @param picture The picture.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOMEM.
+ */
+int AwardArt_Face(Pack_Image *picture) {
+    if (picture == nullptr || picture->rgba == nullptr || picture->width == 0 || picture->height == 0) {
+        return MOTECH_ERR_INVALID;
+    }
+    const size_t texels = (size_t)picture->width * picture->height;
+    bool *coloured = calloc(texels, sizeof *coloured);
+    uint32_t *queue = malloc(texels * sizeof *queue);
+    const bool room = coloured != nullptr && queue != nullptr;
+    if (room) {
+        bleed_colours(picture, coloured, (Reached){queue, 0});
+        bool drawn = false;
+        for (size_t i = 0; i < texels && !drawn; i++) {
+            drawn = coloured[i];
+        }
+        if (drawn) {
+            close_outside(picture, (Reached){queue, 0});
+        }
+    }
+    free(coloured);
+    free(queue);
+    return room ? MOTECH_OK : MOTECH_ERR_NOMEM;
+}
+
+/**
+ * Loads an image of a model.
+ * @param vfs The mounted layers.
+ * @param path The pack path.
+ * @param out Receives the pixels.
+ * @return The statuses of Builtin_ImageLoad and AwardArt_Face.
+ */
+int AwardArt_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out) {
+    static constexpr size_t PREFIX = sizeof AWARD_ART_FACE - 1;
+    if (path == nullptr || strncmp(path, AWARD_ART_FACE, PREFIX) != 0) {
+        return Builtin_ImageLoad(vfs, path, out);
+    }
+    int status = Builtin_ImageLoad(vfs, path + PREFIX, out);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    status = AwardArt_Face(out);
+    if (status != MOTECH_OK) {
+        Pack_ImageFree(out);
+    }
+    return status;
 }

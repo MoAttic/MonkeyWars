@@ -51,8 +51,10 @@ static void check_coin(MoTechVfs *vfs)
     Test_Check(AwardArt_Coin(vfs, "textures/ui/0107.png", &model) == MOTECH_OK && model.material_count == 3,
                "the coin loads with a rim, an enamel and a picture");
     Test_Check(strcmp(model.materials[0].images[0], "textures/awards/gold.png") == 0 &&
-                   strcmp(model.materials[2].images[0], "textures/ui/0107.png") == 0,
+                   strcmp(model.materials[2].images[0], AWARD_ART_FACE "textures/ui/0107.png") == 0,
                "its rim is gold and its face the picture of the medal");
+    Test_Check(model.materials[2].wrap_u == PACK_WRAP_CLAMP && model.materials[2].wrap_v == PACK_WRAP_CLAMP,
+               "the filter does not fetch the far side of the picture at the rim");
     float widest = 0.0f, narrowest = 1000.0f;
     for (uint32_t i = 0; i < model.vertex_count; ++i) {
         const float *at = model.vertices[i].position;
@@ -63,6 +65,66 @@ static void check_coin(MoTechVfs *vfs)
     Test_Check(widest < 28.0f && narrowest > 24.0f, "every point of its rim is as far out as the next: it is round");
     Pack_ModelFree(&model);
     Test_Check(AwardArt_Coin(vfs, nullptr, &model) == MOTECH_ERR_INVALID, "a coin has a picture");
+}
+
+/** The side of the picture of a face case. */
+enum { FACE_SIDE = 8 };
+
+/** Tells whether a texel has a colour and an alpha. */
+static bool texel_is(const uint8_t *rgba, int x, int y, const uint8_t want[4])
+{
+    return memcmp(&rgba[4 * (y * FACE_SIDE + x)], want, 4) == 0;
+}
+
+/**
+ * Checks a face of the coin: a stepped red art with a hole in it, in a clear green surround as the archive keeps one. The surround
+ * turns into opaque red, so no filter finds green and no enamel shows inside the rim, and the hole stays clear with the red around it.
+ */
+static void check_face(MoTechVfs *vfs)
+{
+    static const uint8_t green[4] = {161, 249, 160, 0}, red[4] = {200, 0, 0, 255}, hole[4] = {200, 0, 0, 0};
+    uint8_t rgba[FACE_SIDE * FACE_SIDE * 4];
+    for (int y = 0; y < FACE_SIDE; ++y) {
+        for (int x = 0; x < FACE_SIDE; ++x) {
+            const bool art = x >= 2 && x <= 5 && y >= 1 && y <= 6;
+            memcpy(&rgba[4 * (y * FACE_SIDE + x)], art && !(x == 3 && y == 3) ? red : green, 4);
+        }
+    }
+    Pack_Image picture = {.width = FACE_SIDE, .height = FACE_SIDE, .rgba = rgba};
+    Test_Check(AwardArt_Face(&picture) == MOTECH_OK, "a face is made");
+    for (int y = 0; y < FACE_SIDE; ++y) {
+        for (int x = 0; x < FACE_SIDE; ++x) {
+            Test_Check(texel_is(rgba, x, y, x == 3 && y == 3 ? hole : red), "no green is left and only the hole is clear");
+        }
+    }
+
+    static const uint8_t blue[4] = {0, 0, 200, 255};
+    for (int i = 0; i < FACE_SIDE * FACE_SIDE; ++i) {
+        memcpy(&rgba[4 * i], i == 0 ? red : i == FACE_SIDE * FACE_SIDE - 1 ? blue : green, 4);
+    }
+    Test_Check(AwardArt_Face(&picture) == MOTECH_OK && texel_is(rgba, 1, 1, red) && texel_is(rgba, 6, 6, blue),
+               "a clear texel takes the colour of the nearest art");
+
+    for (int i = 0; i < FACE_SIDE * FACE_SIDE; ++i) {
+        memcpy(&rgba[4 * i], green, 4);
+    }
+    Test_Check(AwardArt_Face(&picture) == MOTECH_OK && texel_is(rgba, 0, 0, green) && texel_is(rgba, 4, 4, green),
+               "a picture with no art is left as it is");
+    Pack_Image none = {0};
+    Test_Check(AwardArt_Face(&none) == MOTECH_ERR_INVALID && AwardArt_Face(nullptr) == MOTECH_ERR_INVALID, "a face has pixels");
+
+    Pack_Image loaded;
+    Test_Check(AwardArt_ImageLoad(vfs, AWARD_ART_FACE BUILTIN_MARK_PICTURE, &loaded) == MOTECH_OK && loaded.width == 128,
+               "a face path loads the picture behind it");
+    for (uint32_t i = 0; i < loaded.width * loaded.height; ++i) {
+        Test_Check(loaded.rgba[4 * i + 3] != 0, "as a face, with no clear surround");
+    }
+    Pack_ImageFree(&loaded);
+    Test_Check(AwardArt_ImageLoad(vfs, BUILTIN_MARK_PICTURE, &loaded) == MOTECH_OK && loaded.width == 128,
+               "any other path loads as it is");
+    Pack_ImageFree(&loaded);
+    Test_Check(AwardArt_ImageLoad(vfs, AWARD_ART_FACE "textures/ui/none.png", &loaded) == MOTECH_ERR_NOT_FOUND,
+               "and a face of no picture does not load");
 }
 
 /** Writes a file that is neither a model nor a picture. */
@@ -82,6 +144,7 @@ int main(void)
     Test_Check(vfs != nullptr, "a vfs");
     check_shipped(vfs);
     check_coin(vfs);
+    check_face(vfs);
     Pack_Model model;
     Pack_Image picture;
     Test_Check(Builtin_ModelLoad(vfs, "models/none.glb", &model) == MOTECH_ERR_NOT_FOUND &&

@@ -56,14 +56,35 @@ void AwardArt_Glow(uint8_t out[AWARD_ART_BYTES]);
  */
 int AwardArt_Plate(const MoTechVfs *vfs, AwardMetal metal, const char *picture, Pack_Model *out);
 
+/** An image path that begins with this is the picture behind it as a face of the coin (AwardArt_Face). */
+#define AWARD_ART_FACE "face:"
+
 /**
- * Loads the coin of a map medal: a gold rim and the picture of the medal on both faces.
+ * Loads the coin of a map medal: a gold rim and the picture of the medal on both faces, named as a face.
  * @param vfs The mounted layers.
  * @param picture The pack path of the picture of the medal.
  * @param out Receives the model.
  * @return As AwardArt_Plate, and MOTECH_ERR_INVALID for no picture.
  */
 int AwardArt_Coin(const MoTechVfs *vfs, const char *picture, Pack_Model *out);
+
+/**
+ * Makes a picture fit a round face. A texture filter mixes the colour of a clear texel into its neighbours, so each clear texel takes
+ * the colour of the nearest opaque one. The clear area around the art turns opaque, so the art reaches the rim; a hole inside the
+ * art stays clear. A picture with no opaque texel is left as it is.
+ * @param picture RGBA with straight alpha, opaque from an alpha of 128.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no pixels, or MOTECH_ERR_NOMEM.
+ */
+int AwardArt_Face(Pack_Image *picture);
+
+/**
+ * Loads an image of a model: a face of the coin for a path that begins with AWARD_ART_FACE, and any other as Builtin_ImageLoad.
+ * @param vfs The mounted layers.
+ * @param path The pack path.
+ * @param out Receives the pixels.
+ * @return The statuses of Builtin_ImageLoad and AwardArt_Face.
+ */
+int AwardArt_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out);
 
 #ifdef __cplusplus
 }

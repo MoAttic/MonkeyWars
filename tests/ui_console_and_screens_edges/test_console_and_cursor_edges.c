@@ -240,8 +240,8 @@ static void check_scrollback(const UI_Assets *assets, MoTechConsole *console)
     motech_console_log_clear(console);
     motech_console_print(console, wide);
     show(assets, console, 1337, 777, "an overlong log line draws");
-    Test_Check(strstr(s_drawn.text, "HEADQ") != nullptr && strstr(s_drawn.text, "FOOT") == nullptr,
-               "an overlong log line is cut at its end");
+    Test_Check(strstr(s_drawn.text, "QFOOT") != nullptr && strstr(s_drawn.text, "HEAD") == nullptr,
+               "an overlong log line wraps and its end stays in view");
     motech_console_log_clear(console);
 }
 

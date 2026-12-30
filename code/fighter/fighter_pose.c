@@ -347,8 +347,9 @@ typedef struct Gait {
 /* Each motion takes the part of the strides that covers its part of the way, so a foot that stands
  * stays where it is, at any speed and to any side. A slow fighter takes short steps. */
 static Gait gait_of(const FighterRig *rig, const FighterInput *input) {
-    Gait out = {.ahead = input->along < 0.0f ? MOVE_BACK : MOVE_RUN,
-                .across = input->side > 0.0f ? MOVE_RIGHT : MOVE_LEFT};
+    const int ahead_motion = input->along < 0.0f ? MOVE_BACK : MOVE_RUN;
+    const int across_motion = input->side > 0.0f ? MOVE_RIGHT : MOVE_LEFT;
+    Gait out = {.ahead = ahead_motion, .across = across_motion};
     const Pack_ClipId ahead = MOVE_CLIPS[out.ahead], across = MOVE_CLIPS[out.across];
     const float strides_ahead = fabsf(input->along) / rig->ground[ahead];
     const float strides_across = fabsf(input->side) / rig->ground[across];

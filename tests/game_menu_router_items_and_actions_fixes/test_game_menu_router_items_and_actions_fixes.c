@@ -29,6 +29,7 @@
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/players_state.h"
+#include "ui/screens/select_corners.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"

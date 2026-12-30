@@ -670,7 +670,8 @@ static void case_statistics(void) {
     }
     for (int r = 0; r < RATE_COUNT; r++) {
         memset(&g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < BADGES_PLAYERS; i++) {
+            g_gameSettings.playerSettings[i].locked = i == 5; /* a bot in the slot of a loaded profile counts nothing there */
             g_localPlayerProfiles[i].player = (s8)(i == 2 ? -1 : i);
             g_localPlayerProfiles[i].kills = i == 1 ? 99990 : i * 11;
             g_localPlayerProfiles[i].deaths = i == 3 ? 99999 : i * 5;

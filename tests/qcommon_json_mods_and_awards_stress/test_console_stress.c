@@ -99,7 +99,7 @@ static void every_award(void) {
                    "all sets the bank");
         Test_Text(command, sizeof command, "%s none", name);
         Test_Check(says(command, "0x0"), "cleared again");
-        Test_Check(says(name, "profile 3: 0x0"), "a bare command lists");
+        Test_Check(says(name, "profile 7: 0x0"), "a bare command lists");
 
         Test_Text(command, sizeof command, "%s grant %d", name, count);
         Test_Check(says(command, "no such"), "one past the last award");
@@ -124,7 +124,7 @@ static void award_refusals(const Com_AwardConsole *award) {
         {"badge mask 00000000000000001", "usage: badge mask <hex>"},
         {"badge explode", "usage: badge <list|grant|revoke|mask|all|none>"},
         {"badge GRANT 1", "usage: badge <list"},
-        {"badge list 4", "no such profile \"4\""},
+        {"badge list 8", "no such profile \"8\""},
         {"badge list -1", "no such profile \"-1\""},
         {"badge list 99999999999999999999", "no such profile"},
         {"badge all ALL", "no such profile \"ALL\""},

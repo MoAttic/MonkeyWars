@@ -201,7 +201,7 @@ static void focus_loss_releases_what_is_held(void) {
         TEST_CHECK(((unsigned)Pipe_Read(player).buttons & (unsigned)IN_PAD_START) != 0u);
     }
     Pipe_FocusLost();
-    TEST_CHECK(Pipe_Poll() == 6);
+    TEST_CHECK(Pipe_Poll() == 3 + IN_PLAYERS - 1); /* two keys, a mouse button and a pad for each other player */
     forget();
     for (int player = 0; player < IN_PLAYERS; ++player) {
         TEST_CHECK(idle(player) && !IN_ActionDown(player, IN_ACT_START));

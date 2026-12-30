@@ -127,7 +127,7 @@ static void hostile_lines(void) {
                                           "1 1 a",
                                           "-1 1 a down",
                                           "1 0 a down",
-                                          "1 5 a down",
+                                          "1 9 a down",
                                           "1 1 a held",
                                           "1 1 nope up",
                                           "1 1 a down now",

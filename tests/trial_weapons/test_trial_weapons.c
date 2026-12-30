@@ -10,6 +10,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/VECTOR4F.H"
 #include "input/in_pakfmt.h"
+#include "input/in_players.h"
 #include "motech/engine.h"
 #include "motech/status.h"
 #include "sys/sys_cvars.h"
@@ -59,7 +60,7 @@ int main(void)
     memset(g_localPlayerProfiles, 0xA5, sizeof g_localPlayerProfiles);
     Player_InitializeProfiles();
     in_pakfmt_profile_blank(card);
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < IN_PLAYERS; ++i) {
         const Profile *profile = &g_localPlayerProfiles[i];
         Profile fresh;
         memcpy(&fresh, card, sizeof fresh);
@@ -95,7 +96,7 @@ int main(void)
     Test_Check(weapons_held() == 0, "an empty seat takes no weapon from a profile");
 
     seat();
-    settings.slot = 4;
+    settings.slot = IN_PLAYERS;
     Achieve_ApplyProfileWeaponUnlocks(&player);
     Test_Check(weapons_held() == 0, "a seat past the profiles takes no weapon");
     seat();

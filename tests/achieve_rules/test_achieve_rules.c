@@ -8,6 +8,7 @@
 #include "ACHIEVE/ACHIEVE.H"
 #include "ACHIEVE/achieve_match_setup.H"
 #include "ACHIEVE/MATCH_GETRESULTTEXT.H"
+#include "input/in_players.h"
 #include "test_check.h"
 
 #include <limits.h>
@@ -24,7 +25,7 @@ extern void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex);
 extern void Achieve_ApplyPlayerOptionOverrides(SharedPlayer *player);
 extern void Achieve_EnableLevelWeapons(SharedPlayer *player);
 
-enum { PROFILES = 4, PRESET_HEADER = 22, PRESET_BYTES = 42, PRESET_COLUMNS = 20, PRESET_ROWS = 4, WEAPON_BASE = 1219 };
+enum { PROFILES = IN_PLAYERS, PRESET_HEADER = 22, PRESET_BYTES = 42, PRESET_COLUMNS = 20, PRESET_ROWS = 4, WEAPON_BASE = 1219 };
 
 static const void *s_level_data;
 

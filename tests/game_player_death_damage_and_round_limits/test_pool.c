@@ -288,7 +288,7 @@ static void RunSeatsThatSitOut(int poison) {
 
 /* A match without the multiplayer flag has one player, taken from the default settings. */
 static void RunSinglePlayer(int poison) {
-    for (int controller = 0; controller < 6; ++controller) {
+    for (int controller = 0; controller < IN_PLAYERS + 2; ++controller) {
         Fresh(poison);
         Settings(poison, 1, 0);
         CPlayerOptions *defaults = (CPlayerOptions *)&g_gameSettings.defaults;
@@ -299,8 +299,8 @@ static void RunSinglePlayer(int poison) {
                    "the single player uses the default record");
         Test_Check(player->playerIndex == controller && player->projectileBase == controller * 2,
                    "the controller picks the seat");
-        Test_Check(Trace_Last(CALL_INPUT)->first == (controller < 4 ? controller : -1),
-                   "a controller past the fourth gets the bot profile");
+        Test_Check(Trace_Last(CALL_INPUT)->first == (controller < IN_PLAYERS ? controller : -1),
+                   "a controller past the last player gets the bot profile");
         PlayerDigest();
         Release();
     }

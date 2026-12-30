@@ -401,7 +401,7 @@ static void refusals_are_told(void)
     s_mod = "arcade";
     PlayerStore_GameChanged();
     Test_Check(PlayerStore_Load(0, SLOT, PLACE) == MOTECH_ERR_FORMAT && !PlayerStore_Has(0), "and seats nobody in a mod");
-    Test_Check(PlayerStore_Load(0, SLOT, PLACE + 1) == MOTECH_ERR_NOT_FOUND && PlayerStore_Load(4, SLOT, PLACE) == MOTECH_ERR_INVALID,
+    Test_Check(PlayerStore_Load(0, SLOT, PLACE + 1) == MOTECH_ERR_NOT_FOUND && PlayerStore_Load(IN_PLAYERS, SLOT, PLACE) == MOTECH_ERR_INVALID,
                "a place with no player and a profile that is none");
 }
 

@@ -128,7 +128,7 @@ static void test_tuned_seats(void) {
                    motech_cvar_set(registry, "in_pad3Vibration", "0") == MOTECH_OK &&
                    motech_cvar_set(registry, "in_pad4VibrationStrength", "0") == MOTECH_OK,
                "three seats get their own rumble");
-    static const int full[PLAYERS] = {65535, 32767, 0, 0};
+    static const int full[PLAYERS] = {65535, 32767, 0, 0, 65535, 65535, 65535, 65535};
     for (int seat = 0; seat < PLAYERS; ++seat) {
         uint16_t motor = 77;
         Test_Check(IN_SeatMotor(seat, 1.0f, &motor) == MOTECH_OK && motor >= full[seat] &&

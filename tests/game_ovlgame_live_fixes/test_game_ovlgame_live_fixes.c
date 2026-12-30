@@ -32,7 +32,7 @@ static int pad_queries, stray_queries;
 
 int Control_IsControllerConnected(int port) {
     pad_queries++;
-    if (port < 0 || port >= 4) {
+    if (port < 0 || port >= IN_PLAYERS) {
         stray_queries++;
     }
     return 1;

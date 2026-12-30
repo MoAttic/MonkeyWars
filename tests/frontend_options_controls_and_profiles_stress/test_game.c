@@ -15,6 +15,7 @@
 #include "in_pak.h"
 #include "in_pfs.h"
 #include "in_test_support.h"
+#include "input/in_players.h"
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
@@ -142,7 +143,7 @@ static void card_is(const char *path) {
 /** A channel out of range or with no card is refused by every note call. */
 static void check_note_refusals(void) {
     for (int i = 0; i <= HOSTILE; i++) {
-        const s32 ch = i < HOSTILE ? k_hostile[i] : 4;
+        const s32 ch = i < HOSTILE ? k_hostile[i] : IN_PLAYERS;
         Test_Check(Note_GetStatus(ch) == -2 && !Note_IsChannelReady(ch), "no such channel");
         Note_ProbeStatus(ch);
         Test_Check(Note_UpdateStatus(ch) == 0 && Note_RefreshNotes(ch) == -2,
@@ -152,7 +153,7 @@ static void check_note_refusals(void) {
 
 /** A new card is ready, one with no id block is damaged and one that left is no card. */
 static void check_note_status(void) {
-    static PakDirectory directories[4];
+    static PakDirectory directories[IN_PLAYERS];
 
     g_controllerPakNoteLists = directories;
     card_is("notes.mpk");

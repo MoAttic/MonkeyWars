@@ -85,7 +85,8 @@ static void test_catalog(void)
             CHECK(m->humans == 0 && m->bots >= RUNNER_DEMO_BOTS_MIN && m->bots <= RUNNER_DEMO_BOTS_MAX, "%s bots",
                   s->id);
         } else {
-            CHECK(m->humans >= 1 && m->humans <= 4 && m->bots == 4 - m->humans, "%s seats", s->id);
+            const int fighters = m->humans > 4 ? RUNNER_SEATS : 4; /* a machine past the cartridge's four plays a full match */
+            CHECK(m->humans >= 1 && m->humans <= RUNNER_HUMANS && m->humans + m->bots == fighters, "%s seats", s->id);
         }
         /* A gated scenario measures: it has a MEASURE step. */
         int measures = 0;

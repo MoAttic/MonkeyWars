@@ -4,6 +4,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "MENU/PAK_DIRECTORY_VIEWS.H"
 #include "PORT/MENU_SEAM.H"
+#include "input/in_players.h"
 #include "motech/status.h"
 #include "test_check.h"
 #include "ui/screens/player_select.h"
@@ -19,7 +20,7 @@ extern s32 Note_UpdateStatus(s32 ch);
 extern void Note_ProbeStatus(s32 kind);
 extern s32 Note_GetStatus(s32 index);
 extern s32 Note_IsChannelReady(s32 index);
-enum { PORTS = 4 };
+enum { PORTS = IN_PLAYERS };
 
 static const s32 k_bad_ports[] = {INT_MIN, -1000, -1, PORTS, PORTS + 1, 1337, INT_MAX};
 

@@ -384,14 +384,15 @@ static void passphrase(void) {
 static void commands(void) {
     static const char *const wrong[][2] = {
         {"net_host 0", "usage: net_host"},
-        {"net_host 27960 hopeless 5", "usage: net_host"},
+        {"net_host 27960 hopeless 9", "usage: net_host"},
         {"net_host 27960 hopeless 1 16", "usage: net_host"},
         {"net_host 27960 hopeless 1 1 17", "usage: net_host"},
         {"net_host 27960 nowhere", "net_host: no arena is named nowhere"},
-        {"net_host 27960 hopeless 4 1 3", "net_host: 4 local seats do not fit in 3 players"},
+        {"net_host 27960 hopeless 8 1 7", "net_host: 8 local seats do not fit in 7 players"},
         {"net_connect", "usage: net_connect"},
         {"net_connect example.org", "usage: net_connect"},
         {"net_connect 127.0.0.1 0", "usage: net_connect"},
+        {"net_connect 127.0.0.1 9", "usage: net_connect"},
         {"net_disconnect now", "usage: net_disconnect"},
         {"net_disconnect", "no network match is running"},
         {"net_status all", "usage: net_status"},

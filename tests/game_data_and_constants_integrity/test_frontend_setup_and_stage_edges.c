@@ -51,6 +51,8 @@ extern void Frontend_AccumulatePlayerStatistics(void);
 extern s32 g_selectedLevelId;
 
 static const int k_outside[] = {INT_MIN, -1, 4, INT_MAX};
+/* No player has these numbers. */
+static const int k_no_player[] = {INT_MIN, -1, IN_PLAYERS, INT_MAX};
 
 static void check_arena_lookups(void) {
     for (size_t i = 0; i < COUNT_OF(k_outside); i++) {
@@ -200,20 +202,20 @@ static void check_loadout_page(void) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     g_equipmentAndResultsScreen = nullptr;
     for (size_t i = 0; i < COUNT_OF(k_outside); i++) {
-        Equip_LoadEquipmentSelections(k_outside[i]);
-        Test_Check(!Equip_PlayerIsChoosing(k_outside[i]), "no page, no chooser");
-        Test_Check(Equip_ReopenSelection(k_outside[i]) == MOTECH_ERR_NOT_FOUND,
+        Equip_LoadEquipmentSelections(k_no_player[i]);
+        Test_Check(!Equip_PlayerIsChoosing(k_no_player[i]), "no page, no chooser");
+        Test_Check(Equip_ReopenSelection(k_no_player[i]) == MOTECH_ERR_NOT_FOUND,
                    "no page reopens nothing");
     }
     Equip_ApplySelectedPlayerLoadouts();
 
     g_equipmentAndResultsScreen = &screen;
     for (size_t i = 0; i < COUNT_OF(k_outside); i++) {
-        Equip_LoadEquipmentSelections(k_outside[i]);
-        Test_Check(!Equip_PlayerIsChoosing(k_outside[i]), "a slot past the four does not choose");
-        Test_Check(Equip_ReopenSelection(k_outside[i]) == MOTECH_ERR_NOT_FOUND,
+        Equip_LoadEquipmentSelections(k_no_player[i]);
+        Test_Check(!Equip_PlayerIsChoosing(k_no_player[i]), "a slot past the players does not choose");
+        Test_Check(Equip_ReopenSelection(k_no_player[i]) == MOTECH_ERR_NOT_FOUND,
                    "a slot past the four stays");
-        Test_Check(Equip_ConfirmSelection(k_outside[i]) == MOTECH_ERR_INVALID,
+        Test_Check(Equip_ConfirmSelection(k_no_player[i]) == MOTECH_ERR_INVALID,
                    "a slot past the four confirms nothing");
     }
     g_gameSettings.controllerMode = UCHAR_MAX;
@@ -260,11 +262,11 @@ static void check_badges_and_ranks(void) {
     int value = 123;
     BadgesPlayer player;
     for (size_t i = 0; i < COUNT_OF(k_outside); i++) {
-        Test_Check(G_BadgesStat(k_outside[i], BADGES_STAT_KILLS, &value) == MOTECH_ERR_INVALID,
+        Test_Check(G_BadgesStat(k_no_player[i], BADGES_STAT_KILLS, &value) == MOTECH_ERR_INVALID,
                    "no such player");
-        Test_Check(G_BadgesPlayer(k_outside[i], &player) == MOTECH_ERR_INVALID,
+        Test_Check(G_BadgesPlayer(k_no_player[i], &player) == MOTECH_ERR_INVALID,
                    "no such player record");
-        Test_Check(Match_UpdateRankText(k_outside[i]) == g_profileRankTitles[0],
+        Test_Check(Match_UpdateRankText(k_no_player[i]) == g_profileRankTitles[0],
                    "no profile reads the first rank");
     }
     const int stats[] = {INT_MIN, -1, BADGES_STAT_ICONS + 1, INT_MAX};

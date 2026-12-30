@@ -260,7 +260,7 @@ static void take_map(void) {
 
 /** Quickmatch starts from its bots for every count its pads allow, and no profile is ever asked for. */
 static void quickmatch(void) {
-    static const Headcount counts[] = {{0, 2}, {1, 1}, {2, 0}, {1, 3}, {2, 6}, {4, 0}, {4, 12}, {0, 16}};
+    static const Headcount counts[] = {{0, 2}, {1, 1}, {2, 0}, {1, 3}, {2, 6}, {4, 0}, {4, 12}, {5, 3}, {8, 0}, {8, 8}, {0, 16}};
     for (size_t i = 0; i < sizeof counts / sizeof counts[0]; i++) {
         enter(PLAYER_FLOW_QUICKMATCH);
         choose(counts[i].humans, counts[i].bots);
@@ -271,8 +271,8 @@ static void quickmatch(void) {
         Test_Check(Headcount_Choice()->count.humans == 1 && s_focus == HEADCOUNT_ID_HUMANS, "the next one starts over");
     }
     enter(PLAYER_FLOW_QUICKMATCH);
-    choose(3, 5);
-    fold(3, 3);
+    choose(5, 3);
+    fold(5, 3);
     back_to(MATCH_SCREEN_MULTIPLAYER, 2);
     back_to(TITLE_OWNER_MAIN, 1);
     Test_Check(s_starts == 0, "no match started on the way back");
@@ -322,7 +322,7 @@ static void most_warriors(void) {
 
 /** Create Match leads through both screens and the map page to character select, and back from there through the same ones. */
 static void create_match(void) {
-    static const Headcount counts[] = {{1, 1}, {2, 6}, {4, 0}, {4, 12}, {1, 15}};
+    static const Headcount counts[] = {{1, 1}, {2, 6}, {4, 0}, {4, 12}, {8, 8}, {1, 15}};
     for (size_t i = 0; i < sizeof counts / sizeof counts[0]; i++) {
         const int humans = counts[i].humans;
         enter(PLAYER_FLOW_MATCH);

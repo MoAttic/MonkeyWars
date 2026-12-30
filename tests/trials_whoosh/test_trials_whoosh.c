@@ -863,7 +863,7 @@ static void badges(void) {
     check(act(BADGES_OWNER, MWUI_ACT_FOCUS, BADGES_ID_MEDAL_FIRST + 7, 0) == MOTECH_OK &&
               act(BADGES_OWNER, MWUI_ACT_ACTIVATE, BADGES_ID_MEDAL_FIRST + 7, 0) == MOTECH_OK && top() == BADGES_OWNER,
           "the cursor moves over the medals and none of them leaves the page");
-    for (int i = 0; i < 3; ++i) (void)act(BADGES_OWNER, MWUI_ACT_ACTIVATE, BADGES_ID_PLAYER, 0);
+    for (int i = 1; i < BADGES_PLAYERS; ++i) (void)act(BADGES_OWNER, MWUI_ACT_ACTIVATE, BADGES_ID_PLAYER, 0);
     check(strcmp(badge_words("badges.name"), "SEAT 0") == 0, "the strap comes round to player 1");
     check(act(BADGES_OWNER, MWUI_ACT_ACTIVATE, 9999, 0) == MOTECH_ERR_NOT_FOUND, "Badges refuses an id it does not own");
     check(act(BADGES_OWNER, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN && open_count == 1,

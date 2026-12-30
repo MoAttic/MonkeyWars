@@ -569,9 +569,9 @@ static size_t config_bytes(char *out, size_t capacity) {
 }
 
 static void bind_seats(void) {
-    static const int scancodes[IN_PLAYERS] = {SDL_SCANCODE_F1, SDL_SCANCODE_F2, SDL_SCANCODE_F3,
-                                              SDL_SCANCODE_F4};
-    static const char *const names[IN_PLAYERS] = {"f1", "f2", "f3", "f4"};
+    static const int scancodes[IN_PLAYERS] = {SDL_SCANCODE_F1, SDL_SCANCODE_F2, SDL_SCANCODE_F3, SDL_SCANCODE_F4,
+                                              SDL_SCANCODE_F5, SDL_SCANCODE_F6, SDL_SCANCODE_F7, SDL_SCANCODE_F8};
+    static const char *const names[IN_PLAYERS] = {"f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8"};
     TEST_CHECK(UI_BindingReset());
     for (int seat = 0; seat < IN_PLAYERS; ++seat) {
         TEST_CHECK(UI_BindingCapture(seat, IN_ACT_Z, nullptr) && UI_BindingPoll() == 0);

@@ -321,7 +321,7 @@ static void rig_scripts_refuse_every_bad_line(void) {
                                            "1 1",
                                            "-1 1 a down",
                                            "1 0 a down",
-                                           "1 5 a down",
+                                           "1 9 a down",
                                            "99999999999999999999 1 a down",
                                            "1 1 nobutton down",
                                            "1 1 a sideways",

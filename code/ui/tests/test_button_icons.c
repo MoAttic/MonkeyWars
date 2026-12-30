@@ -44,7 +44,7 @@ static void test_initial_defaults_are_keyboard(void) {
     InputFamily menu = INPUT_FAMILY_GENERIC;
     check(input_menu_family(&menu) == MOTECH_OK && menu == INPUT_FAMILY_KBM, "the menu follows an empty seat 1 as keyboard");
     InputFamily kept = INPUT_FAMILY_XBOX;
-    check(input_player_family(-1, &kept) == MOTECH_ERR_INVALID && input_player_family(7, &kept) == MOTECH_ERR_INVALID &&
+    check(input_player_family(-1, &kept) == MOTECH_ERR_INVALID && input_player_family(IN_PLAYERS, &kept) == MOTECH_ERR_INVALID &&
               kept == INPUT_FAMILY_XBOX,
           "a seat out of range is refused and leaves the family alone");
     check(input_family_name((InputFamily)99) == nullptr, "an out-of-range family has no name");

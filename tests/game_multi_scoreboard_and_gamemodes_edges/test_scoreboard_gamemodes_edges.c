@@ -17,6 +17,7 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "MENU/MENU_BUILD_STATE.H"
 #include "MULTI/MULTI_COMPLETEGAMEOVERDELAY.H"
+#include "input/in_players.h"
 #include "motech/status.h"
 #include "test_check.h"
 #include "match_roles.h"
@@ -36,7 +37,7 @@ extern void Achieve_SelectPostResultScreen(void);
 extern void Track_DrawLetterboxBorder(s32 inset);
 extern void Track_DrawLetterboxBands(void);
 
-enum { SEATS = 8, PROFILES = 4, PLAY_MEDALS = 36, MEDALS = 45, COUNTED = 76 };
+enum { SEATS = 8, PROFILES = IN_PLAYERS, LAST_PLACE_PEOPLE = 4, PLAY_MEDALS = 36, MEDALS = 45, COUNTED = 76 };
 enum {
     SCREEN_RESULTS = 18,
     SCREEN_MAIN = 3,
@@ -45,7 +46,7 @@ enum {
     LADDER_END = 35
 };
 
-static const s32 k_outside[] = {INT_MIN, -1, PROFILES, SEATS, INT_MAX};
+static const s32 k_outside[] = {INT_MIN, -1, PROFILES, PROFILES + 1, INT_MAX};
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
 
 /** Whether two records hold the same bytes, padding included: a refused call must write none of
@@ -240,14 +241,14 @@ static void medal_ties(void) {
         Test_Check(has_medal(1, 40) == gaps[i].behind,
                    "the last place medal needs every other ten ahead");
     }
-    for (int humans = 2; humans < PROFILES; humans++) {
+    for (int humans = 2; humans < LAST_PLACE_PEOPLE; humans++) {
         match_of(humans);
         for (int seat = 0; seat < humans; seat++) {
             g_gameSettings.playerSettings[seat].score = seat == 0 ? 0 : 100;
         }
         s32 listed[2];
         (void)award(0, listed);
-        Test_Check(!has_medal(0, 40), "the last place medal needs all four seats");
+        Test_Check(!has_medal(0, 40), "the last place medal needs four people");
     }
 }
 
@@ -473,7 +474,7 @@ static void save_refusals(void) {
     s_save_status[1] = MOTECH_ERR_NOT_FOUND;
     s_save_status[3] = MOTECH_ERR_CONTRACT;
     Test_Check(Achieve_SavePlayers() == MOTECH_ERR_NOT_FOUND, "the first refusal is returned");
-    card_players(PROFILES);
+    card_players(4);
     g_localPlayerProfiles[0].player = SCHAR_MIN;
     g_localPlayerProfiles[1].player = -1;
     g_localPlayerProfiles[2].fresh = 1;

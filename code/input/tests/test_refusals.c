@@ -170,7 +170,7 @@ static void rig_refuses_damaged_scripts(void)
 {
     static const char *const path = "in_test_refusals.script";
     static const char *const bad_pads[] = {
-        "1 1 a\n",           "1 1 a sideways\n", "1 5 a down\n",   "1 0 plug\n",
+        "1 1 a\n",           "1 1 a sideways\n", "1 9 a down\n",   "1 0 plug\n",
         "-1 1 plug\n",       "x 1 unplug\n",     "1 1 unplug now\n", "1 1 nobutton down\n",
         "1 1 a down extra\n", "99999999999999999999 1 plug\n",
     };

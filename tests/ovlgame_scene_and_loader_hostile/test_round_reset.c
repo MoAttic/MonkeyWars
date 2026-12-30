@@ -45,7 +45,7 @@ void TeamSelect_ResetWeaponWheel(void *wheel) {
 int Player_GetLevelProgress(void *profile, s32 character) {
     (void)character;
     Test_Check((char *)profile >= (char *)g_localPlayerProfiles &&
-                   (char *)profile < (char *)(g_localPlayerProfiles + 4),
+                   (char *)profile < (char *)(g_localPlayerProfiles + IN_PLAYERS),
                "only a local profile is read");
     progress_reads++;
     return 0x1FF;

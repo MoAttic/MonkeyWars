@@ -315,7 +315,7 @@ static void awards(void) {
 
     static const char *const refused[] = {
         "badge grant -1",    "badge grant 36",    "badge grant 2147483648",
-        "badge grant 1 4",   "badge grant 1 -1",  "badge grant 1 1",
+        "badge grant 1 8",   "badge grant 1 -1",  "badge grant 1 1",
         "badge grant",       "badge mask",        "badge mask 0x",
         "badge mask g",      "badge mask -1",     "badge mask 11111111111111111",
         "badge all 0 extra", "badge grant 1 0 0", "badge bogus"};

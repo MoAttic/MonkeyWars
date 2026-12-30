@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Every bot takes the shortest route and the cheapest pickup, and it keeps its distance to the one target it fights and to nobody
  * else. With many fighters the ways are the same for most of them, so they pile up. Here each choice counts who is there already.
- * The target stays the nearest one: a bot that fights a farther one lets the nearest come close. It reads the match. All it keeps is the step a bot was turned from. */
+ * The target stays the nearest one: a bot that fights a farther one lets the nearest come close. This reads the match. All it
+ * keeps is the step a bot was turned from. */
 #include "AI/NAV/CROWD.H"
 #include "AI/NAV/MANEUVER.H"
 #include "COMMON/GAME_SESSION.H"

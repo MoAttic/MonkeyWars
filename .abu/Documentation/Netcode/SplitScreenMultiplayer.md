@@ -27,8 +27,9 @@ machine, and the end of a connection is sent several times, so one lost packet h
 ## Simulation
 
 The host alone steps the world, `sim_hz` times a second. It reads its own seats, collects one command for every person, steps
-the world with its bots and sends each machine a snapshot and the digest of the step. The command carries the view angles.
-What a camera looks at does not change the step.
+the world with its bots and publishes it. Snapshots go to each machine `net_rate` times a second, and the digest of every
+step goes with them. A lost digest leaves one step unchecked. The command carries the view angles. What a camera looks at
+does not change the step.
 
 A joined machine shows the world of the host. With `net_predict` on, its own fighters walk ahead with their own commands and
 are pulled toward the place the host reports. An error above 200 units is taken at once.

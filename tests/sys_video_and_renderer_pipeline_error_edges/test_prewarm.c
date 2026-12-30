@@ -59,7 +59,8 @@ static void silent_whoosh(void *user) {
     (void)user;
 }
 
-/* With an extraction screen bound, its picture draws on its own and the prewarm reports under its bar. */
+/* With an extraction screen bound, its picture draws on its own and the prewarm reports under its bar. Nothing of the
+ * loading bar draws, not even with its font held. */
 static void extraction(void) {
     static uint8_t rgba[16 * 10 * 6 * 10 * 4];
     uint8_t widths[SYS_BOOT_FONT_COUNT];
@@ -73,13 +74,26 @@ static void extraction(void) {
     CHECK(motech_extract_screen_fonts_ready(&screen, &theme) == MOTECH_OK);
     CHECK(motech_extract_screen_advance(&screen, MOTECH_EXTRACT_PAUSE_SECONDS) == MOTECH_OK);
     CHECK(motech_extract_screen_add_rom(&screen, "NUS-NRWE-USA") == MOTECH_OK);
+    static SysBootFont bar;
+    harness_font(&bar, 3);
     harness_reset();
+    Sys_VideoSetBootFont(&bar);
     Sys_VideoSetBootExtract(&screen, &font);
     CHECK(Sys_VideoDrawExtract());
+    const unsigned uploads = harness_seen.uploads;
     CHECK(again());
+    CHECK(harness_seen.fill_right == -2.0f);
+    CHECK(harness_seen.uploads == uploads); /* the textures of the screen stay on the device */
     CHECK(!strncmp(screen.status, "Building index  (", 17));
     CHECK(screen.fraction == 1.0f);
+    /* A picture of the first run screen takes the device's textures, so the next frame uploads the screen's again. */
+    static const uint8_t picture[4] = {255, 255, 255, 255};
+    CHECK(Sys_VideoPresentRgba(picture, 1, 1));
+    const unsigned pictured = harness_seen.uploads;
+    CHECK(Sys_VideoDrawExtract());
+    CHECK(harness_seen.uploads == pictured + 1u);
     Sys_VideoSetBootExtract(NULL, NULL);
+    Sys_VideoSetBootFont(NULL);
     CHECK(Sys_VideoDrawExtract());
 }
 

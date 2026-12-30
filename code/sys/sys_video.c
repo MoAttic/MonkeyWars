@@ -71,7 +71,7 @@ static bool startup_ended;
 /* The steps of the start and its ROM. With none set the whole bar is the shader prewarm. */
 static const SysBootPlan whole_bar_prewarm = {.end = {[SYS_BOOT_STAGE_SHADERS] = 1.0f}};
 static SysBootPlan boot_plan = {.end = {[SYS_BOOT_STAGE_SHADERS] = 1.0f}};
-/* The opening extraction screen of a start that reads a ROM, which the prewarm draws in place of the bar. */
+/* The opening extraction screen of a start with files in its inbox, which the prewarm draws in place of the bar. */
 static MoTechExtractScreen *boot_extract;
 static const SysBootFont *boot_extract_font;
 /* The part of the screen's bar that the reading of the ROM fills; the shader prewarm fills the rest. */
@@ -1159,7 +1159,7 @@ static bool prewarm_pipelines(void) {
     if (!SDL_GetWindowSizeInPixels(sys_window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
         !render_size_for((uint32_t)window_w, (uint32_t)window_h, &w, &h))
         return Sys_VideoFail("size the prewarm frames");
-    if (!boot_font_upload())
+    if (!boot_extract && !boot_font_upload())
         return false;
     /* Both windings, so a state that culls one side still draws the other. Clip space, covering the whole target. Black,
      * so what shows is the backdrop. */
@@ -1383,8 +1383,10 @@ bool Sys_VideoPresentRgba(const uint8_t *rgba, uint32_t width, uint32_t height) 
         .textures = &tex,
         .texture_count = 1,
     };
-    /* The picture takes the place of the atlas of the boot font, so the next bar uploads it again. */
+    /* The picture takes the place of the textures of the bar and of the extraction screen, so the next one uploads its own
+     * again. */
     boot_font_uploaded = nullptr;
+    extract_uploaded_font = nullptr;
     if (!Sys_SetRenderResources(&mesh))
         return false;
     R_DrawState flat = R_DrawStateFromMaterial(&material);

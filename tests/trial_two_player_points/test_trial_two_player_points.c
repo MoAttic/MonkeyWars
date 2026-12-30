@@ -34,6 +34,7 @@
 #include "PORT/MATCH_ROLES.H"
 #include "PORT/MATCH_SCORE.H"
 #include "test_check.h"
+#include "trial_stage.h"
 
 extern struct ResultsOptionEntry g_trialCatalogueStages[36];
 extern void Random_SetSelectedStage(s32 kind, s32 level);
@@ -43,10 +44,10 @@ extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor, struct Des
 extern void Playerai_UpdateRoundLimits(CPlayerPool *pool);
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 
-enum { STAGES = 36, PLAY_MODES = 4, COLUMNS = 20, HEADER = 22, PLAYER_ACTOR = 0x300000 };
+enum { STAGES = 36, PLAY_MODES = 4, COLUMNS = 20, HEADER = 22 };
 enum { KIND_FLAGS, KIND_FRAG_TAG, KIND_INDIVIDUAL, KIND_TEAM };
-/** The people's side, and where the seats stand in the pool: the two players first, then the opponents. */
-enum { FIRST = 0, SECOND = 1, FOE = 2, OPPONENTS = 3, FIGHTERS = 2 + OPPONENTS, TEAM_PEOPLE = 0, TEAM_FOES = 1 };
+/** The fighters of the stand in stage and their two sides. */
+enum { OPPONENTS = 3, FIGHTERS = 2 + OPPONENTS, TEAM_PEOPLE = 0, TEAM_FOES = 1 };
 /** The bits of the first two seats, who are the people of the Trial. */
 constexpr uint32_t PEOPLE = 0x3;
 /** The limits of the stand in stage, each another number, so a check that reads the wrong one shows. */
@@ -55,110 +56,12 @@ enum { TAGS_OR_FRAGS = 3, TEAM_FRAGS = 4, FLAGS = 2, SECONDS = 200, UNITS_PER_SE
 enum { OPPONENT_FIGHTER = 1, OPPONENT_BOSS = 13 };
 
 static _Alignas(8) u8 s_table[HEADER + (size_t)PLAY_MODES * COLUMNS * sizeof(Preset)];
-static SharedPlayer s_players[FIGHTERS];
-static AiController s_brains[FIGHTERS];
-static NavigationSearchNode s_node;
-static CPlayerPool *const s_pool = &g_gameSession.menu[0];
 
 void *Scene_GetBlLevelData(void *world, s32 key) {
     (void)world;
     Test_Check(key == g_selectedLevelId, "the stage reads the presets of its own level");
     return s_table;
 }
-int UI_ScreenOpen(int owner) {
-    (void)owner;
-    return MOTECH_OK;
-}
-int UI_ScreenClose(int owner) {
-    (void)owner;
-    return MOTECH_OK;
-}
-void G_FrontendRequestClose(void) {
-}
-void Frontend_RequestScreenMode(s32 value) {
-    (void)value;
-}
-int G_MusicArena(uint32_t track) {
-    (void)track;
-    return MOTECH_OK;
-}
-uint32_t G_PackArenaTrack(int32_t level, uint32_t draw) {
-    (void)level;
-    (void)draw;
-    return 0;
-}
-void PackArms_Reset(void) {
-}
-s32 Random_GetStageTransitionResource(void) {
-    return 0;
-}
-void Match_StartMatchTransition(GameSession *session, s32 key) {
-    (void)session;
-    (void)key;
-}
-s32 Graphu64_NextRandom(void) {
-    return 5;
-}
-s32 Graphu64_NextEventRandom(void) {
-    return 0;
-}
-s32 Cinema_IsSequenceActive(void) {
-    return 0;
-}
-int Cinema_IsSequenceInWindow(void) {
-    return 0;
-}
-void Control_SetControllerMode(s32 mode) {
-    (void)mode;
-}
-s32 Player_SetPlayerState(SharedPlayer *player, void *body, s32 state) {
-    (void)player;
-    (void)body;
-    return state;
-}
-const Shared_Surface *Scene_GetModelRecordByIndexPointer(const Shared_World *world, const u16 *modelIndex) {
-    (void)world;
-    (void)modelIndex;
-    return NULL;
-}
-void Playerai_ApplyStun(struct SharedPlayer *player, f32 amount) {
-    (void)player;
-    (void)amount;
-}
-s32 Player_GetMaxHealth(void *player) {
-    (void)player;
-    return 0;
-}
-void Playerai_CreditDamageSource(void *player, void *packet) {
-    (void)player;
-    (void)packet;
-}
-/** Every hit of the test kills. */
-void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 damageFlags, s32 kind) {
-    (void)attacker;
-    (void)amount;
-    (void)damageFlags;
-    (void)kind;
-    ((SharedPlayer *)player)->health = 0;
-}
-int Playerai_IsPlayerInactive(void *player) {
-    (void)player;
-    return 1;
-}
-void *Portal_FindSearchNode(void *graph, s32 current) {
-    (void)graph;
-    (void)current;
-    return &s_node;
-}
-void Particle_RetireOwnedActors(void *pool, void *owner) {
-    (void)pool;
-    (void)owner;
-}
-void Particle_ReleaseOwnerListOneEffects(void *pool, void *owner) {
-    (void)pool;
-    (void)owner;
-}
-
 /** Writes the stand in presets: the row of two players holds the stage, and every other place a number no check expects. */
 static void write_presets(u8 first_opponent, u8 team_frags) {
     memset(s_table, 0x7F, sizeof s_table);
@@ -175,26 +78,9 @@ static void write_presets(u8 first_opponent, u8 team_frags) {
     }
 }
 
-/** Puts a fighter of the match in the pool, as the start of the round does. */
-static void pool_add(Shared_PlayerSettingsRecord *record) {
-    const int at = s_pool->count++;
-    Test_Check(at < FIGHTERS, "the stage seats two players and its opponents");
-    SharedPlayer *player = &s_players[at];
-    *player = (SharedPlayer){.record = record, .playerIndex = at, .controlKind = 1, .health = 1};
-    player->computerControlled = record->locked;
-    player->aiController = &s_brains[at];
-    player->actor.behavior.animation = player;
-    player->actor.kind = 1;
-    player->actor.flags = PLAYER_ACTOR;
-    if (at > 0) {
-        s_players[at - 1].next = player;
-    }
-}
-
 /** Starts a stage of the catalogue for two players and seats its fighters. */
 static void start(int stage, bool bot) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
-    memset(s_brains, 0, sizeof s_brains);
     Player_InitializeProfiles();
     g_gameSettings.controllerMode = PARTNER_MODE_TWO_PLAYER;
     g_gameSettings.local = 1;
@@ -209,26 +95,8 @@ static void start(int stage, bool bot) {
     Random_SetSelectedStage(g_trialCatalogueStages[stage].first, g_trialCatalogueStages[stage].second);
     Stage_StartConfiguredMatch();
 
-    memset(s_pool, 0, sizeof *s_pool);
-    s_pool->m_Players = s_players;
-    for (int i = 0; i < COM_SEAT_MAX; i++) {
-        if (g_gameSettings.playerSettings[i].enabled == 1) {
-            pool_add(&g_gameSettings.playerSettings[i]);
-        }
-    }
+    pool_fill();
     Test_Check(s_pool->count == FIGHTERS, "every fighter of the stage has a seat");
-    s_pool->m_ActiveList.head = &s_players[0];
-    s_pool->m_ActiveList.tail = &s_players[FIGHTERS - 1];
-    s_pool->m_ActiveList.count = FIGHTERS;
-}
-
-/** One lethal hit. A victim that is the killer hits itself. The victim is then ready to fall again. */
-static void kill(int killer, int victim) {
-    s_players[victim].health = 1;
-    s_players[victim].record->counted = 0;
-    struct Shared_ReactionInteraction packet = {.sourceObject = &s_players[killer].actor, .damage = 1};
-    Playerai_ApplyDamagePacket(&s_players[victim].actor, NULL, (struct CDamageInfo_t *)&packet);
-    s_players[victim].health = 1;
 }
 
 /** A player carries the free flag to a base. */

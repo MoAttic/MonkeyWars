@@ -689,7 +689,8 @@ extern void Cache_UnlockResource(void *cache, void *resource);
    in the list from 0x20 it draws the scope model 0xC84 or 0xC85 (by the zoom mode at 0x120C) at the
    player's view matrix while zoomed in at 0x11FC, the player's display through Weaponai_DrawRedMarkerQuad when it
    belongs to this view and is enabled at 0x1210, and in team games and in Capture the Flag a
-   teammate marker through Playerai_DrawAimMarker for every other player on the viewing player's team. */
+   teammate marker through Playerai_DrawAimMarker for every other player on the viewing player's team. A run marks everyone who
+   counts together with the viewing player, in rooms without teams too. */
 
 extern void *Gsky_FindScreenMessage(void *);
 
@@ -907,18 +908,28 @@ generic:
     }
 }
 
+/**
+ * Tells whether a view marks a player as a teammate.
+ * @param viewer The player of the view, or nullptr for a view of nobody.
+ * @param player The player.
+ * @return True for another player of its team, and in a run for one who counts together with it.
+ */
+static bool marks_mate(const SharedPlayer *viewer, const SharedPlayer *player) {
+    if (viewer == nullptr || viewer == player) {
+        return false;
+    }
+    if (Seat_CountsTogether(viewer->record) && Seat_CountsTogether(player->record)) {
+        return true;
+    }
+    return (gameStatus()->teams != 0 || G_CaptureRuns()) && viewer->record->rank == player->record->rank;
+}
+
 void Playerai_DrawPlayerModelsForView(CPlayerPool *game, void *view) {
     SharedPlayer *player;
-    CGameStatus *match;
-    s32 team;
     s32 zoomed;
     s32 model;
+    const SharedPlayer *viewer = Gsky_FindScreenMessage(view);
 
-    match = gameStatus();
-    team = -1;
-    if (match->teams != 0 || G_CaptureRuns()) {
-        team = (((Shared_PlayerSettingsRecord *)(((SharedPlayer *) Gsky_FindScreenMessage(view))->record)))->rank;
-    }
     Geometry_BeginModelBatch();
     for (player = (SharedPlayer *)(game->m_ActiveList.head); player != 0; player = ((SharedPlayer *)(player->next))) {
         zoomed = 0;
@@ -941,8 +952,7 @@ void Playerai_DrawPlayerModelsForView(CPlayerPool *game, void *view) {
         if (player->view != 0 && player->marker != 0 && player->view == view) {
             Weaponai_DrawRedMarkerQuad((char *)&((SharedPlayer *)player)->weapon, (char *)&((SharedPlayer *)player)->weapon.behavior);
         }
-        if ((match->teams != 0 || G_CaptureRuns())
-            && (((Shared_PlayerSettingsRecord *)(player->record)))->rank == team && Gsky_FindScreenMessage(view) != player) {
+        if (marks_mate(viewer, player)) {
             Playerai_DrawAimMarker(player);
         }
     }

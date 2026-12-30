@@ -255,6 +255,39 @@ static uint64_t run_match(const Run *run, uint8_t poison) {
     return digest;
 }
 
+/** Draws one frame for two people in a play mode of Frag Tag and tells what the counters of each show. */
+static void shown_counts(int mode, int frags[2], int tags[2]) {
+    const Run run = {640, 480, 480, 360, 2, 60, 1};
+    reset(&run, 0xA5);
+    seat_players(&run);
+    Test_Roles(ROLES_FRAG_TAG);
+    g_gameSettings.controllerMode = (u8)mode;
+    Hud_FrameOpen();
+    for (int v = 0; v < run.views; ++v) {
+        s_records[v].enabled = 1;
+    }
+    for (int v = 0; v < run.views; ++v) {
+        Hud_PanelBegin(run.views, v, s_rects[v].left, s_rects[v].top, s_rects[v].width, s_rects[v].height);
+        Player_DrawHeadsUpDisplay(&s_players[v], &s_cameras[v]);
+        Hud_PanelEnd(run.views);
+        frags[v] = (int)s_players[v].hudMovers[9].handle;
+        tags[v] = (int)s_players[v].hudMovers[10].handle;
+    }
+    Hud_FrameClose();
+    Hud_FrameDiscard();
+}
+
+/** Two people of a run both see the frags and the tags of the two. In a Trial of the cartridge each sees its own. */
+static void check_shared_counts(void) {
+    enum { TWO_PLAYER_TRIAL = 2, TRIALS_RUN = 5 };
+    int frags[2], tags[2];
+    shown_counts(TRIALS_RUN, frags, tags);
+    Test_Check(frags[0] == 5 + 16 && frags[1] == 5 + 16, "a run shows both people the frags of the two");
+    Test_Check(tags[0] == 3 + 4 && tags[1] == 3 + 4, "and the tags of the two");
+    shown_counts(TWO_PLAYER_TRIAL, frags, tags);
+    Test_Check(frags[0] == 5 && frags[1] == 16 && tags[0] == 3 && tags[1] == 4, "a Trial shows each player its own");
+}
+
 static size_t count_kind(HudRecordKind kind) {
     size_t n = 0;
     for (size_t i = 0; i < g_hudRecording.count; ++i) {
@@ -645,6 +678,7 @@ static void icon_fade(const Icon *turning, int builds) {
 }
 
 static void check_counters(void) {
+    check_shared_counts();
     R_ModelTextureInterpSet(true);
     static const Icon icons[] = {
         {9, ROLES_NONE, 506}, {9, ROLES_TEAM, 516}, {10, ROLES_FRAG_TAG, 509}, {11, ROLES_CAPTURE_THE_FLAG, 513}};

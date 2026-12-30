@@ -6,6 +6,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MATCH_ROLES.H"
 #include "PORT/MATCH_SCORE.H"
+#include "PORT/TRIAL_PARTNER.H"
 #include "modes/mode_cartridge.h"
 #include "modes/mode_state.h"
 
@@ -37,6 +38,15 @@ void Cartridge_ReadTeams(void) {
     }
 }
 
+/** Reads from the records of the game who counts together, which is nobody outside a run. */
+static void read_together(void) {
+    uint32_t seats = 0;
+    for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
+        seats |= Seat_CountsTogether(&g_gameSettings.playerSettings[i]) ? UINT32_C(1) << i : 0;
+    }
+    Cartridge_SetTogether(&g_cartridge_host.match, seats);
+}
+
 /**
  * Copies the score of a seat and those of the teams.
  * @param seat The seat.
@@ -65,6 +75,7 @@ void G_MatchFall(const Shared_PlayerSettingsRecord *victim, const Shared_PlayerS
     }
     const uint32_t credited = Cartridge_SeatOf(killer);
     Cartridge_ReadTeams();
+    read_together();
     Cartridge_Require(ModeHost_Fall(&g_cartridge_host, Cartridge_SeatOf(victim), credited), "a fall");
     Cartridge_ShowScore(credited);
 }
@@ -94,6 +105,7 @@ static void prepare(uint32_t people) {
         sides = CARTRIDGE_ANYONE;
     }
     Cartridge_ReadTeams();
+    read_together();
     Cartridge_SetSides(&g_cartridge_host.match, sides, people);
 }
 

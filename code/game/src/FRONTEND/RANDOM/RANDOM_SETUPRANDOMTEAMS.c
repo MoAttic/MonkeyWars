@@ -47,6 +47,7 @@ s32 Random_AddStageOpponent(u8 *request) {
         player = &g_gameSettings.playerSettings[i];
         player->locked = 1;
         player->enabled = 1;
+        player->partner = 0; /* a partner of an earlier Trial left the seat */
         player->watched = 0;
         player->slot = (u8)i;
         kind = request[0] - 1;

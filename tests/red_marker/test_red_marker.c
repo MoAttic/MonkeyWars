@@ -1,12 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The red marker of a live player, drawn by the model draw of the player's own view. The weapon names its holder, and the
- * floor the weapon last left is another record, so the marker must show whatever that floor is. */
+/* The markers of a live player, drawn by the model draw of a view. The red one shows in the player's own view. The weapon names
+ * its holder, and the floor the weapon last left is another record, so the marker must show whatever that floor is. The green
+ * arrow stands over a teammate: in team play as the cartridge has it, and always between the people of a run. */
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/TRIAL_PARTNER.H"
 #include "qcommon/com_threads.h"
 #include "renderer/r_interp.h"
 #include "renderer/r_model.h"
@@ -140,8 +143,69 @@ static void check_hidden(void)
     draw(&other_view, 0, "another view does not draw the marker");
 }
 
+/** Seats two people and an opponent, the arrows of the three at places of their own, and gives how many arrows a view draws. */
+static size_t arrows(int mode, bool teams, int viewer, int fallen)
+{
+    enum { PEOPLE = 2, SEATED = 3, ARROW_INDICES = 12 };
+    static SharedPlayer seated[SEATED];
+    static GameplayCamera views[SEATED];
+    memset(seated, 0, sizeof seated);
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    memset(&g_gameSession.menu[0], 0, sizeof g_gameSession.menu[0]);
+    g_gameSettings.controllerMode = (u8)mode;
+    g_gameSettings.counters.teams = teams;
+    for (int i = 0; i < SEATED; ++i) {
+        Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[i];
+        record->enabled = 1;
+        record->locked = i >= PEOPLE;
+        record->rank = i >= PEOPLE;
+        seated[i].record = record;
+        seated[i].health = i == fallen ? 0 : 100 * 256;
+        seated[i].view = &views[i];
+        place(&seated[i].aimMarkerViews[0], 100.0f * (float)(i + 1));
+        seated[i].next = i + 1 < SEATED ? &seated[i + 1] : NULL;
+    }
+    g_gameSession.menu[0].m_ActiveList.head = seated;
+    pool = g_gameSession.menu[0];
+
+    R_InterpGlobalReset();
+    R_InterpGlobalBeginTick();
+    R_FramePacketFree(&packet);
+    packet = (R_FramePacket){0};
+    Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK, "a frame opens");
+    Playerai_DrawPlayerModelsForView(&pool, &views[viewer]);
+    Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count <= 1, "the arrows are one pass");
+    if (packet.list.pass_count == 0) {
+        return 0;
+    }
+    const R_Mesh *mesh = &packet.list.passes[0].mesh;
+    const float mate = 100.0f * (float)(viewer == 0 ? 2 : 1);
+    for (size_t i = 0; i < mesh->index_count; ++i) {
+        const R_Vertex *corner = &mesh->vertices[mesh->indices[i]];
+        Test_Check(fabsf(corner->position[0] - mate) < 20.001f, "the arrow stands over the other player");
+        Test_Check(corner->color[0] == 0.0f && fabsf(corner->color[1] - 200.0f / 255.0f) < 0.001f && corner->color[2] == 0.0f,
+                   "and is green");
+    }
+    return mesh->index_count / ARROW_INDICES;
+}
+
+/** The two people of a run see each other's arrow in a room with or without teams. A Trial shows it in a team match alone. */
+static void check_arrow(void)
+{
+    enum { NOBODY = -1, MATCH = 0, FOE = 2 };
+    for (int viewer = 0; viewer < 2; ++viewer) {
+        Test_Check(arrows(PARTNER_MODE_RUN, false, viewer, NOBODY) == 1, "a run marks the other player in a room without teams");
+        Test_Check(arrows(PARTNER_MODE_RUN, true, viewer, NOBODY) == 1, "and in a team room");
+        Test_Check(arrows(PARTNER_MODE_RUN, false, viewer, 1 - viewer) == 0, "a player who fell has no arrow");
+        Test_Check(arrows(PARTNER_MODE_TWO_PLAYER, true, viewer, NOBODY) == 1, "a team Trial marks the other player");
+        Test_Check(arrows(PARTNER_MODE_TWO_PLAYER, false, viewer, NOBODY) == 0, "an individual Trial marks nobody");
+        Test_Check(arrows(MATCH, false, viewer, NOBODY) == 0, "and so does a match without teams");
+    }
+    Test_Check(arrows(PARTNER_MODE_RUN, false, FOE, NOBODY) == 0, "an opponent of a run sees no arrow");
+}
+
 /**
- * Runs the red marker checks.
+ * Runs the marker checks.
  *
  * @return 0 when every check holds.
  */
@@ -160,6 +224,7 @@ int main(void)
     check_beam(floor);
     check_dot();
     check_hidden();
+    check_arrow();
 
     R_FramePacketFree(&packet);
     R_ModelShutdown();

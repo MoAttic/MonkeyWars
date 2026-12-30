@@ -6,8 +6,8 @@
 
 #include "motech/state.h"
 
-/** The places of the three numbers that a table of the cartridge keeps in its match. */
-enum { AT_JUDGED = 0, AT_SIDES = 4, AT_PEOPLE = 8 };
+/** The places of the four numbers that a table of the cartridge keeps in its match. */
+enum { AT_JUDGED = 0, AT_SIDES = 4, AT_PEOPLE = 8, AT_TOGETHER = 12 };
 
 /**
  * Tells whether teams play the match. The people choose theirs after the start, so the table says it and not the seats.
@@ -38,13 +38,28 @@ static uint32_t side_count(const MoTechGameMatch *match) {
 }
 
 /**
- * Tells whether a side has anybody in it.
+ * Tells whether a seat counts together with others.
+ * @param match The match.
+ * @param seat The seat.
+ * @return True when it does.
+ */
+static bool together(const MoTechGameMatch *match, uint32_t seat) {
+    return (motech_state_get_u32(&match->bytes[AT_TOGETHER]) & (UINT32_C(1) << seat)) != 0;
+}
+
+/**
+ * Tells whether a side has anybody in it. The first of the seats that count together stands for all of them.
  * @param match The match.
  * @param side The team or the seat.
  * @return True when it does.
  */
 static bool side_plays(const MoTechGameMatch *match, uint32_t side) {
     if (!by_teams(match)) {
+        for (uint32_t i = 0; together(match, side) && i < side; i++) {
+            if (together(match, i) && present(match, i)) {
+                return false;
+            }
+        }
         return present(match, side);
     }
     for (uint32_t i = 0; i < match->seat_count; i++) {
@@ -58,7 +73,7 @@ static bool side_plays(const MoTechGameMatch *match, uint32_t side) {
 /**
  * Reads what a side has of the goal of the mode.
  * @param match The match.
- * @param side The team or the seat.
+ * @param side The team or the seat, which brings all that count together with it.
  * @return Its frags, or its tags or captures.
  */
 static int32_t total_of(const MoTechGameMatch *match, uint32_t side) {
@@ -66,7 +81,13 @@ static int32_t total_of(const MoTechGameMatch *match, uint32_t side) {
     if (by_teams(match)) {
         return frags ? match->teams[side].score : match->teams[side].objective;
     }
-    return frags ? match->seats[side].score : match->seats[side].objective;
+    int32_t total = 0;
+    for (uint32_t i = 0; i < match->seat_count; i++) {
+        if (present(match, i) && Cartridge_AreTogether(match, side, i)) {
+            total += frags ? match->seats[i].score : match->seats[i].objective;
+        }
+    }
+    return total;
 }
 
 /**
@@ -158,6 +179,26 @@ void Cartridge_SetSides(MoTechGameMatch *match, CartridgeSides sides, uint32_t p
 }
 
 /**
+ * Sets the seats that count as one side in a match without teams.
+ * @param match The match.
+ * @param seats One bit for each seat.
+ */
+void Cartridge_SetTogether(MoTechGameMatch *match, uint32_t seats) {
+    motech_state_put_u32(&match->bytes[AT_TOGETHER], seats);
+}
+
+/**
+ * Tells whether two seats are one, or count as one side in a match without teams.
+ * @param match The match.
+ * @param one A seat.
+ * @param other Another seat, or the same.
+ * @return True when it is so.
+ */
+bool Cartridge_AreTogether(const MoTechGameMatch *match, uint32_t one, uint32_t other) {
+    return one == other || (together(match, one) && together(match, other));
+}
+
+/**
  * Tells whether a side is at the goal.
  * @param match The match.
  * @return True when one that may end the match is.
@@ -229,7 +270,7 @@ int Cartridge_FallAlone(MoTechGameStep *step, uint32_t victim, uint32_t credited
     if (credited == MOTECH_GAME_SEAT_NONE) {
         return MOTECH_OK;
     }
-    return motech_game_score(step, credited, credited == victim ? -1 : 1, 0);
+    return motech_game_score(step, credited, Cartridge_AreTogether(step->match, credited, victim) ? -1 : 1, 0);
 }
 
 /**

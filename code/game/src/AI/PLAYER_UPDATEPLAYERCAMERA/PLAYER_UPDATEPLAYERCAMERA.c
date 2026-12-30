@@ -32,6 +32,7 @@
 #include "PORT/HUD_VIEW.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
 #include "PORT/TRIAL_FALLS.H"
+#include "PORT/TRIAL_PARTNER.H"
 #include "COMMON/MATH_HELPERS.H"
 #include "stddef.h"
 #include "COMMON/HOST_LIBC.H"
@@ -284,7 +285,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                     score = 0;
                 }
             } else {
-                score = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->score;
+                score = Seat_SideFrags(((SharedPlayer *)player)->record);
 #line 267
             }
             if (score < -99) {
@@ -424,7 +425,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                 } HUD_ANCHOR_END();
             }
             if (G_FragTagRuns()) {
-                n = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->resultScore;
+                n = Seat_SideTags(((SharedPlayer *)player)->record);
 #line 384
                 if (((SharedPlayer *)player)->hudMovers[10].handle != n) {
                     OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[10].active, g_hudCountMoverScript);
@@ -450,7 +451,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                     place = Hud_ScorePlace(&area, ((SharedPlayer *)player)->hudMovers[10].x, ((SharedPlayer *)player)->hudMovers[10].y);
                     x = place.x;
                     y = place.y; HUD_ANCHOR_BEGIN(HUD_ANCHOR_RIGHT, HUD_ANCHOR_TOP);
-                    OnScreen_DrawSpriteNumber(((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->resultScore, x + across * 48.0f, y + scaleY * 20.0f, scaleX, scaleY, 1,
+                    OnScreen_DrawSpriteNumber(((SharedPlayer *)player)->hudMovers[10].handle, x + across * 48.0f, y + scaleY * 20.0f, scaleX, scaleY, 1,
 #line 411
                                   0, 0, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
                     if (((SharedPlayer *)player)->hudMovers[10].state < 2) {

@@ -7,6 +7,7 @@
 #include "PORT/NET_SEAM.H"
 #include "PORT/PLAYER_COMMAND.H"
 #include "PORT/PLAYER_EYE.H"
+#include "PORT/TRIAL_PARTNER.H"
 #include "PORT/MOUSE_LOOK.H"
 #include "input/in_look.h"
 #include "COMMON/FIXED_STEP.H"
@@ -75,7 +76,7 @@ void Player_AllocPlayerList(PlayerList *list, int count) {
 /* Updates every player in a world for one frame unless the game state g_gameplayRoundState is 8 or 11: turns
    the world's spin at 0x40 by 5 degrees, then for each player in the list from 0x20 runs its body
    through ContPad_BuildControllerState, its team logic through
-   Playerai_BuildEyeMarkerTransform when either team rule is set, its controls through Player_UpdateBodyMovementAndActions unless input is
+   Playerai_BuildEyeMarkerTransform when either team rule is set or it counts together with others in a run, its controls through Player_UpdateBodyMovementAndActions unless input is
    frozen by g_gameSession.simFrozen, and its camera through Player_UpdatePlayerCamera_PlayerBuildplayerviewtransform; a second pass opens the pause menu
    through Cinema_RequestSequenceFade for a paused player or one whose controller at 0x698 asks while a menu is
    possible, or otherwise starts the in-game menu for a live player with a view not already showing
@@ -147,7 +148,7 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
                     Player_CommandPass(player); /* a bot passes its own after it thinks */
                 }
             }
-            if (rules->teams != 0 || G_CaptureRuns()) {
+            if (rules->teams != 0 || G_CaptureRuns() || Seat_CountsTogether(player->record)) {
                 Playerai_BuildEyeMarkerTransform(player);
             }
             if (g_gameSession.simFrozen == 0) {

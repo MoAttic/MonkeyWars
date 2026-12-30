@@ -27,6 +27,16 @@ typedef enum CartridgeSides : uint32_t {
  */
 void Cartridge_SetSides(MoTechGameMatch *match, CartridgeSides sides, uint32_t people);
 
+/**
+ * Sets the seats that count as one side in a match without teams. The game calls it before each fall and each judgement.
+ * @param match The match.
+ * @param seats One bit for each seat, 0 when everyone plays alone.
+ */
+void Cartridge_SetTogether(MoTechGameMatch *match, uint32_t seats);
+
+/** Tells whether two seats are one, or count as one side in a match without teams. */
+bool Cartridge_AreTogether(const MoTechGameMatch *match, uint32_t one, uint32_t other);
+
 /** Tells whether a side that may end the match is at the goal. */
 bool Cartridge_Reached(const MoTechGameMatch *match);
 
@@ -42,7 +52,7 @@ int Cartridge_Tick(MoTechGameStep *step);
 /** decide of every table: ends the match at the goal or without time, in a tick alone. */
 int Cartridge_Decide(MoTechGameStep *step);
 
-/** Counts a fall in a match without teams: one frag for the killer, and one less for a suicide. */
+/** Counts a fall in a match without teams: one frag for the killer, and one less for a suicide or for one of its own side. */
 int Cartridge_FallAlone(MoTechGameStep *step, uint32_t victim, uint32_t credited);
 
 /** Counts a fall in a team match for the killer and its team. A teammate and a suicide cost a frag. */

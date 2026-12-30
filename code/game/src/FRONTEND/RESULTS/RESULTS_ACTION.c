@@ -12,6 +12,7 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_STORE.H"
+#include "PORT/TRIAL_PARTNER.H"
 #include "RESULTS_ACTION.h"
 
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
@@ -361,7 +362,7 @@ static void results_notice(const TrialOutcome *outcome, ResultsView *view) {
 
 /**
  * Copies the player of the finished trial and what the trial gave, as Achieve_CreateResultsScreen fills the page. The badge
- * of a boss trial stands among the medals.
+ * of a boss trial stands among the medals. In a run the frags and the tags are those of all who count together.
  * @param view Receives the snapshot.
  */
 void G_ResultsTrialSnapshot(ResultsView *view) {
@@ -374,6 +375,11 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
     ResultsSeat *seat = &view->seat[0];
     if (!results_seat(outcome->player, seat)) {
         return;
+    }
+    const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[outcome->player];
+    seat->frags = Seat_SideFrags(record);
+    if (Modes_GoalOf(g_currentResultMode.kind) == MODES_GOAL_TAGS) {
+        seat->objective = Seat_SideTags(record);
     }
     view->seats = 1;
     seat->team = RESULTS_TEAM_NONE;

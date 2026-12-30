@@ -12,7 +12,7 @@ static const MoTechGameRule s_rules[] = {
 };
 
 /**
- * Counts a fall, with a tag when the monkey fell by another.
+ * Counts a fall, with a tag when the monkey fell by one of another side.
  * @param step The step of the match.
  * @param victim The seat that fell.
  * @param credited The seat that caused it.
@@ -20,7 +20,7 @@ static const MoTechGameRule s_rules[] = {
  */
 static int frag_tag_eliminated(MoTechGameStep *step, uint32_t victim, uint32_t credited) {
     const bool caught = (step->match->seats[victim].flags & MOTECH_GAME_SEAT_MARKED) != 0;
-    if (caught && credited != victim && credited != MOTECH_GAME_SEAT_NONE) {
+    if (caught && credited != MOTECH_GAME_SEAT_NONE && !Cartridge_AreTogether(step->match, credited, victim)) {
         return motech_game_score(step, credited, 1, 1);
     }
     return Cartridge_FallAlone(step, victim, credited);

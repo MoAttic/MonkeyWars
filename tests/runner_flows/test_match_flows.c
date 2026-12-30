@@ -39,7 +39,7 @@ enum { NOTICE_SCREEN = 25, LEVELS = 36 };
 static int s_top = -1, s_opened = -1, s_closed = -1;
 static RunnerMatch s_request, s_seated;
 static int s_pending, s_noted, s_started, s_cheats, s_cheats_matched;
-static int s_chosen[UI_SELECT_PLAYERS], s_reopened = -1;
+static int s_chosen[UI_SELECT_PLAYERS];
 
 int UI_ScreenTop(int layer) { return layer == UI_LAYER_MENU ? s_top : -1; }
 int UI_ScreenOpen(int owner)
@@ -93,11 +93,6 @@ void Players_CaptureCancel(void) {}
 int Menu_ChoosePlayerCharacter(s32 player, s32 character)
 {
     s_chosen[player] = character;
-    return MOTECH_OK;
-}
-int Menu_ReopenPlayerCharacter(s32 player)
-{
-    s_reopened = player;
     return MOTECH_OK;
 }
 
@@ -291,7 +286,7 @@ static void select_take_back(void)
     SelectCrew_Confirmed(&page->crew, 1, 1);
     const MwuiAction back = {.kind = MWUI_ACT_BACK, .seat = 1};
     (void)G_MenuSelectAction(UI_SELECT_OWNER_CHARACTER, &back);
-    Test_Check(s_reopened == 1 && s_closed == -1, "back takes back the confirm of its own seat and keeps the page");
+    Test_Check(page->players[1].selectionState == 1 && s_closed == -1, "back takes back the confirm of its own seat and keeps the page");
 }
 
 /* ---- the Options and Controls pages */

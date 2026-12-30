@@ -1958,6 +1958,7 @@ static MwuiNode build_racks(const UI_SelectState *state) {
  */
 static MwuiNode build_items(const UI_SelectState *state) {
     static const char *const names[SELECT_CORNERS] = {"select.item.0", "select.item.1", "select.item.2", "select.item.3"};
+    static MwuiStep back[SELECT_CORNERS];
     static PageNodes page;
     page.count = 0;
     page.gives = bay_motion_gives(bay_motion_width(&s_bays));
@@ -1983,9 +1984,12 @@ static MwuiNode build_items(const UI_SelectState *state) {
         add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = names[i], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
                               .align = MWUI_ALIGN_CENTRE, .alpha = ITEM_NAME_ALPHA, .cells = {103, k_item_name_y[i], 79, 13}});
         add(&page, (MwuiNode){.kind = MWUI_VIEWPORT, .id = UI_SELECT_ID_EQUIP_ITEM_VIEW + i, .cells = k_item[i]});
-        /* The model is a choice as its slot is: a press goes on to the next item, a secondary press goes back and a wheel does both. */
+        /* The model is a choice as its slot is: a press goes on to the next item, a secondary press goes back and a wheel does both. No
+         * direction leads to it, and up and down lead from it back to its slot. */
+        const int slot = UI_SelectEquipRow(i, loadout->column);
+        back[i] = (MwuiStep){.up = slot, .down = slot};
         add(&page, (MwuiNode){.kind = MWUI_CHOICE, .id = UI_SELECT_ID_EQUIP_ITEM_TURN + i, .bare = 1, .press = MWUI_PRESS_KEEPS,
-                              .seat = player + 1, .step = &k_no_step, .cells = k_item[i]});
+                              .seat = player + 1, .step = &back[i], .cells = k_item[i]});
     }
     return page_of(&page);
 }

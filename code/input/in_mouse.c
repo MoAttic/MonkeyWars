@@ -11,7 +11,7 @@ static const double k_accel_most = 2.0;
 /* The shortest time a speed is measured over, one tick in seconds. */
 static const double k_accel_window = 1.0 / 60.0;
 /* The window of full smoothing in seconds. */
-static const double k_smooth_window = 0.030;
+static const double k_smooth_window = 0.025;
 
 double IN_MouseSensitivityScale(int sensitivity)
 {

@@ -169,7 +169,7 @@ static int smooth_rate(const TestMatrixRate *rate, void *user)
     const IN_MouseTune tune = {.vertical_ratio = 100, .smoothing = 100};
     const double dt = TestMatrix_FrameSeconds(rate);
     const NativeMouseLook first = IN_MouseShape(&filter, &tune, 10.0, -4.0, dt);
-    Test_Check(NEAR(first.x, 10.0 * (1.0 - exp(-dt / 0.030))) && first.x > 0.0 && first.x < 10.0, "a count starts to show at once");
+    Test_Check(NEAR(first.x, 10.0 * (1.0 - exp(-dt / 0.025))) && first.x > 0.0 && first.x < 10.0, "a count starts to show at once");
     double x = first.x, y = first.y;
     for (unsigned i = 0; i < 2 * rate->hz; ++i) {
         const NativeMouseLook rest = IN_MouseShape(&filter, &tune, 0.0, 0.0, dt);
@@ -182,9 +182,9 @@ static int smooth_rate(const TestMatrixRate *rate, void *user)
 
 static void smoothing(void)
 {
-    Test_Check(IN_MouseSmoothWindow(0) == 0.0 && NEAR(IN_MouseSmoothWindow(50), 0.015) && NEAR(IN_MouseSmoothWindow(100), 0.030) &&
-                   NEAR(IN_MouseSmoothWindow(INT_MAX), 0.030) && IN_MouseSmoothWindow(INT_MIN) == 0.0,
-               "the window is a share of 30 ms");
+    Test_Check(IN_MouseSmoothWindow(0) == 0.0 && NEAR(IN_MouseSmoothWindow(50), 0.0125) && NEAR(IN_MouseSmoothWindow(100), 0.025) &&
+                   NEAR(IN_MouseSmoothWindow(INT_MAX), 0.025) && IN_MouseSmoothWindow(INT_MIN) == 0.0,
+               "the window is a share of 25 ms");
     Test_Check(TestMatrix_EachRate(smooth_rate, NULL) == 0, "every rate of the matrix passed");
     IN_MouseFilter filter = {0};
     IN_MouseTune tune = {.vertical_ratio = 100, .smoothing = 80};

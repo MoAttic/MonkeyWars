@@ -2942,18 +2942,19 @@ static void check_level_in_bar(const UI_Assets *assets, const MoTechRendererApi 
         Test_Check(UI_SceneEmit(assets, api, (float)size->width, (float)size->height) == MOTECH_OK && rec.count <= MAX_DRAWS,
                    size->label);
         MoTechRect frame = {0};
-        for (int i = 0; i < rec.count; ++i) {
-            const MoTechRect at = rec.log[i].dst;
+        const int draws = rec.count < MAX_DRAWS ? rec.count : MAX_DRAWS;
+        for (int i = 0; i < draws; ++i) {
+            const MoTechRect part = rec.log[i].dst;
             if (!is_flat(&rec.log[i], theme->color[MWUI_COLOR_GLASS_TEXT]))
                 continue;
             if (!(frame.w > 0.0f))
-                frame = at;
-            frame.h = fmaxf(frame.h, at.y + at.h - frame.y);
+                frame = part;
+            frame.h = fmaxf(frame.h, part.y + part.h - frame.y);
         }
         Test_Check(frame.w > 0.0f, "the bar has its outline");
         /* The level is the last line in ink. In another font its place here is taken by the label, which stands off the bar. */
         int glyphs = 0;
-        for (int i = rec.count - 1; i >= 0 && glyphs < LEVEL_GLYPHS; --i) {
+        for (int i = draws - 1; i >= 0 && glyphs < LEVEL_GLYPHS; --i) {
             if (rec.log[i].pixels != ink)
                 continue;
             const MoTechRect g = rec.log[i].dst;

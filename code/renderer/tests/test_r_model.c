@@ -1468,11 +1468,13 @@ static void test_light_behind_shadow(void) {
                                 .diffuse_direction = {0.0f, 0.6f, 0.8f}, .rim = 0.75f, .rim_direction = {0.0f, 0.6f, -0.8f}};
     R_LightsReset();
     R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
+    /* Five previews take ten tiles, more than the eight of Low. */
+    static constexpr uint32_t BAYS = 5;
     for (int on = 1; on >= 0; --on) {
         R_LightsSetShadowQuality(on ? R_SHADOW_LOW : R_SHADOW_OFF);
         Test_Check(R_ViewSet(0, deep, modelview) == MOTECH_OK, "a view is set");
         frame_open();
-        for (uint64_t n = 0; n < 2; ++n) {
+        for (uint64_t n = 0; n < BAYS; ++n) {
             bay.caster = 700 + n;
             Test_Check(R_ModelDraw(model, 0, bones, 2, &bay) == MOTECH_OK, "a preview");
         }
@@ -1480,9 +1482,9 @@ static void test_light_behind_shadow(void) {
         frame_close(&packet);
         const R_Pass *pass = packet.list.passes;
         const R_LightSet *set = pass[0].lights;
-        Test_Check(set && set->preview_count == (on ? 4u : 0u) && set->tile_count == (on ? 4u : 0u),
+        Test_Check(set && set->preview_count == (on ? 2u * BAYS : 0u) && set->tile_count == (on ? 2u * BAYS : 0u),
                    "each preview has two rows and two tiles with the shadows on");
-        for (uint32_t n = 0; n < 2; ++n) {
+        for (uint32_t n = 0; n < BAYS; ++n) {
             Test_Check(pass[n].own_shadow == (on ? 1u + 2u * n : 0u) && pass[n].behind_shadow == (on ? 2u + 2u * n : 0u),
                        "and names both");
             Test_Check(R_ValidatePass(&pass[n]), "such a pass validates");

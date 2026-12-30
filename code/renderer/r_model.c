@@ -221,6 +221,7 @@ typedef struct FrameLights {
     bool weapon_lighting; /* off, the first person weapon takes no dynamic light and keeps its baked shade */
     uint64_t shooters[R_MAX_DYNAMIC_LIGHTS]; /* who fired each light after those of the level, or 0 */
     bool ready;
+    uint32_t rear_tiles; /* tiles of the light behind previews, which come on top of those of the tier */
 } FrameLights;
 
 /** What the shadows of each tier may cost, by R_SHADOW_*. Lengths are world units, 50 a metre. Every tile of a tier has one
@@ -307,11 +308,21 @@ static size_t placed_buckets, placed_count;
 static uint64_t frame_serial = 1;
 static Motion *motions; /* the moving draws of the frame */
 
-/** Gives what the shadows of the frame may cost. */
-static const MoTechShadowBudget *shadow_budget(void) {
+/**
+ * Gives what the shadows of the frame may cost. The tiles of the light behind previews come on top of those of the tier, so no
+ * preview loses its own shadow to them, up to what the atlas holds.
+ */
+static MoTechShadowBudget shadow_budget(void) {
     const uint32_t tier = frame_lights.set.shadow_quality;
     const bool shared = frame_lights.dynamic || frame_lights.set.preview_count > 0;
-    return tier == R_SHADOW_LOW && shared ? &shared_low_budget : &shadow_budgets[tier];
+    MoTechShadowBudget budget = tier == R_SHADOW_LOW && shared ? shared_low_budget : shadow_budgets[tier];
+    if (frame_lights.rear_tiles > 0) {
+        const uint32_t across = budget.atlas_side / budget.tile_side_max;
+        const uint32_t slots = across * across < MOTECH_SHADOW_MAX_TILES ? across * across : MOTECH_SHADOW_MAX_TILES;
+        const uint32_t wanted = budget.tile_count + frame_lights.rear_tiles;
+        budget.tile_count = wanted < slots ? wanted : slots;
+    }
+    return budget;
 }
 
 /**
@@ -1917,6 +1928,7 @@ static int preview_note(const R_ModelState *state, const R_Vertex *vertices, uin
     if (rows == 2u) {
         preview_row(row + 1u, state->lights.rim_direction);
         own->behind_light = (uint32_t)row + 2u;
+        ++frame_lights.rear_tiles;
     }
     return MOTECH_OK;
 }
@@ -2405,7 +2417,7 @@ static BodyLamp lamp_choose(const ShadowBody *b, MoTechVec3 middle, float air) {
 static int tiles_plan(const MoTechShadowCaster *caster, const MoTechVec3 *eyes, size_t eye_count, const MoTechLight *lights,
                       const uint32_t *numbers, uint32_t count, uint32_t tiles, float throw_length) {
     MoTechShadowPlan *plan = &frame_lights.plan;
-    MoTechShadowBudget budget = *shadow_budget();
+    MoTechShadowBudget budget = shadow_budget();
     const uint32_t left = budget.tile_count - plan->tile_count, across = budget.atlas_side / budget.tile_side_max;
     const float side = (float)budget.tile_side_max / (float)budget.atlas_side;
     if (count == 0 || tiles == 0 || left == 0)
@@ -2476,7 +2488,7 @@ static int level_tiles_plan(const ShadowBody *b, const MoTechShadowCaster *caste
                             size_t level, float thrown) {
     /* Weak light has no far shadow, and a longer one would show on the floor below. */
     static constexpr float SHORT_THROW = 100.0f;
-    const uint32_t before = frame_lights.plan.tile_count, most = shadow_budget()->tiles_per_caster;
+    const uint32_t before = frame_lights.plan.tile_count, most = shadow_budget().tiles_per_caster;
     float air = 0.0f;
     const MoTechVec3 way = air_way(caster->center, &air);
     const BodyLamp lamp = lamp_choose(b, caster->center, air);
@@ -2511,13 +2523,13 @@ static int level_tiles_plan(const ShadowBody *b, const MoTechShadowCaster *caste
 static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count, MoTechLight *lights, uint32_t *numbers) {
     const ShadowBody *b = turn->body;
     const size_t level = frame_lights.level ? frame_lights.set.rig_count + frame_lights.set.room_count : 0u;
-    const MoTechShadowBudget *budget = shadow_budget();
+    const MoTechShadowBudget budget = shadow_budget();
     const uint32_t before = frame_lights.plan.tile_count;
     const MoTechVec3 low = {b->low[0], b->low[1], b->low[2]}, high = {b->high[0], b->high[1], b->high[2]};
     const MoTechShadowCaster caster = {.center = motech_vec3_scale(motech_vec3_add(low, high), 0.5f),
                                        .radius = motech_vec3_length(motech_vec3_sub(high, low)) * 0.5f,
                                        .id = turn->number};
-    const float thrown = b->elevated ? fmaxf(budget->throw_length, ELEVATED_THROW) : budget->throw_length;
+    const float thrown = b->elevated ? fmaxf(budget.throw_length, ELEVATED_THROW) : budget.throw_length;
     if (b->own_light != 0) {
         /* Nothing behind a preview takes its shadow, so the tiles end close behind it and keep their depth fine. The row of the
          * light behind follows that of the light of the preview. */
@@ -2536,7 +2548,7 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
     const uint32_t used = frame_lights.plan.tile_count - before;
     return status != MOTECH_OK ? status
                                : tiles_plan(&caster, eyes, eye_count, lights, numbers, count,
-                                            budget->tiles_per_caster - used, thrown);
+                                            budget.tiles_per_caster - used, thrown);
 }
 
 /**
@@ -2646,7 +2658,7 @@ static int shadows_plan(void) {
     const size_t eye_count = eyes_find(eyes);
     const size_t count = turns_find(eyes, eye_count, turns);
     int status = MOTECH_OK;
-    for (size_t i = 0; status == MOTECH_OK && i < count && plan->tile_count < shadow_budget()->tile_count; ++i)
+    for (size_t i = 0; status == MOTECH_OK && i < count && plan->tile_count < shadow_budget().tile_count; ++i)
         status = body_plan(&turns[i], eyes, eye_count, lights, numbers);
     tiles_sort(plan);
     return status;
@@ -2835,7 +2847,7 @@ int R_ModelFrameFinish(void) {
             bodies_light();
         R_LightSet *set = &frame_lights.set;
         set->tile_count = frame_lights.plan.tile_count;
-        set->atlas_side = set->tile_count ? shadow_budget()->atlas_side : 0u;
+        set->atlas_side = set->tile_count ? shadow_budget().atlas_side : 0u;
         if (status == MOTECH_OK)
             status = lights_pack();
     }

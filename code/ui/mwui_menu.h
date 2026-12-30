@@ -123,7 +123,8 @@ typedef enum {
     MWUI_SAY_TURN,   /* a button that turns something */
     MWUI_SAY_STRAP,  /* a button that counts as the strap */
     MWUI_SAY_LEVEL,  /* a slider that is heard */
-    MWUI_SAY_REFUSAL /* a button that may not act yet */
+    MWUI_SAY_REFUSAL, /* a button that may not act yet */
+    MWUI_SAY_SHIFT    /* a row that scrolls a grid, which sounds its own shift (grid_shift.h) */
 } MwuiSay;
 
 typedef struct MwuiNode MwuiNode;

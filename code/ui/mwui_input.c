@@ -206,6 +206,8 @@ static void point_at(MwuiNav *nav, const MwuiBox *boxes, int count, const MoTech
 static int event_of(const MwuiNode *node, MwuiActionKind kind)
 {
     const bool slider = node->kind == MWUI_SLIDER;
+    if (node->say == MWUI_SAY_SHIFT)
+        return 0;
     if (kind == MWUI_ACT_ADJUST || kind == MWUI_ACT_LEVEL) {
         if (slider)
             return node->say == MWUI_SAY_LEVEL ? MWUI_EVENT_LEVEL : 0;

@@ -38,7 +38,7 @@ typedef enum MenuSound {
     MENU_SOUND_PLACE = 3709,   /* the cursor goes to another arena or trial */
     MENU_SOUND_MEDAL = 3710,   /* the cursor goes to another medal */
     MENU_SOUND_FIGHTER = 3711, /* the cursor goes to another fighter */
-    MENU_SOUND_TURN = 3713,    /* the value of a row turns */
+    MENU_SOUND_TURN = 3713,    /* the value of a row turns, or a scrolling grid shifts */
     MENU_SOUND_WHOOSH = 3715   /* the picture sweeps to black */
 } MenuSound;
 
@@ -156,7 +156,8 @@ enum {
     MWUI_EVENT_STRAP = 128,
     MWUI_EVENT_LEVEL = 256,
     MWUI_EVENT_REFUSE = 512,
-    MWUI_EVENT_CHOICE = 1024 /* a fighter is locked in */
+    MWUI_EVENT_CHOICE = 1024, /* a fighter is locked in */
+    MWUI_EVENT_SHIFT = 2048   /* a scrolling grid shifts (grid_shift.h), the same cue on every page */
 };
 
 typedef enum { MENU_PHASE_CLOSED = 0, MENU_PHASE_ENTER, MENU_PHASE_OPEN, MENU_PHASE_EXIT } MenuPhase;

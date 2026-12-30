@@ -1270,26 +1270,25 @@ static float window_tab_room(int sides) {
 }
 
 /** The way of the ring to the columns it shows, and the ring it was last built for. */
-static GridSlide s_ring_slide = {.at = GRID_SLIDE_SECONDS};
+static GridShift s_ring_shift = {.at = GRID_SHIFT_SECONDS};
 static int s_ring_turn, s_ring_columns;
 /** The page stands open. The step notes it, since a build may not ask the registry that runs it. */
 static bool s_ring_stands;
 
 /**
- * Slides the ring from the columns it showed to those it shows now, by the shorter way. A ring that opens or that gained characters
- * stands at once.
+ * Shifts the ring from the columns it showed to those it shows now, by the shorter way, and lets it be heard. A ring that opens
+ * or that gained characters stands at once.
  * @param window The window.
- * @param asked The turn the page was asked for before it followed the cursors. One that differs from the last is heard.
  */
-static void slide_ring(SelectWindow window, int asked) {
-    const int along = SelectRing_Wrap(window.turn - s_ring_turn, window.columns);
+static void shift_ring(SelectWindow window) {
     if (!s_ring_stands || window.columns != s_ring_columns) {
-        s_ring_slide = (GridSlide){.at = GRID_SLIDE_SECONDS};
-    } else if (along != 0) {
-        if (asked != s_ring_turn && s_ring_slide.at >= GRID_SLIDE_QUIET_SECONDS) {
-            UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_MOVE_SOUND);
-        }
-        GridSlide_Shift(&s_ring_slide, 2 * along <= window.columns ? along : along - window.columns);
+        s_ring_shift = grid_shift_rest();
+    } else {
+        const int ahead = SelectRing_Wrap(window.turn - s_ring_turn, window.columns);
+        grid_shift_move(&s_ring_shift, grid_shift_way(ahead, window.columns));
+    }
+    if (grid_shift_take_sound(&s_ring_shift)) {
+        UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_SHIFT);
     }
     s_ring_turn = window.turn;
     s_ring_columns = window.columns;
@@ -1297,7 +1296,7 @@ static void slide_ring(SelectWindow window, int asked) {
 
 /** How far right of its place the ring stands now, in columns. */
 static float ring_aside(void) {
-    return s_ring_slide.to - GridSlide_At(&s_ring_slide);
+    return s_ring_shift.to - grid_shift_at(&s_ring_shift);
 }
 
 /** The longest key of a portrait, with its NUL. */
@@ -1385,7 +1384,6 @@ static void add_past(PageNodes *page, const UI_SelectState *state, SelectWindow 
 static SelectWindow follow_cursors(UI_SelectState *state, int sides) {
     const int columns = SelectSlots_Columns(s_slots.spare, s_slots.shown);
     SelectWindow window = SelectRing_Window(columns, sides, state->ring.turn);
-    const int asked = window.turn;
     for (int seat = UI_SELECT_SEATS - 1; seat >= 0; seat--) {
         const int focus = state->seat[seat].idle ? UI_SELECT_ID_NONE : character_focus(state, seat);
         const int cell = id_cell(focus);
@@ -1398,7 +1396,7 @@ static SelectWindow follow_cursors(UI_SelectState *state, int sides) {
         state->ring.column[seat] = column;
     }
     state->ring.turn = window.turn;
-    slide_ring(window, asked);
+    shift_ring(window);
     return window;
 }
 
@@ -1503,7 +1501,7 @@ static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
         }
         steps[i] = cell_step(state, square);
         add(&page, (MwuiNode){.kind = MWUI_BUTTON, .id = cell_id(cell), .bare = 1, .wheels = 1, .swipes = turns, .step = &steps[i],
-                              .cells = portrait_cells(slot, square.row)});
+                              .say = MWUI_SAY_SHIFT, .cells = portrait_cells(slot, square.row)});
         add_unseen(&page, &unseen, state, window, steps[i].left);
         add_unseen(&page, &unseen, state, window, steps[i].right);
     }
@@ -1578,7 +1576,7 @@ static MwuiNode build_tabs(SelectWindow window) {
                                  .grow = {inner_grow(0, gives), inner_grow(1, gives)},
                                  .room = s_tab_room,
                                  .id = {UI_SELECT_ID_RING_PREV, UI_SELECT_ID_RING_NEXT},
-                                 .say = MWUI_SAY_TURN};
+                                 .say = MWUI_SAY_SHIFT};
     const int count = window.shown < window.columns ? ScrollArrows_Build(&arrows, nodes) : 0;
     return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
 }
@@ -1603,7 +1601,7 @@ static void add_track(PageNodes *page, SelectWindow window) {
         const float side = lit ? PIP_LIT : PIP_DARK;
         add(page, (MwuiNode){.kind = MWUI_FILL, .rgb = lit ? TRACK_LIT : TRACK_DARK, .alpha = BADGE_ALPHA_CHOSEN,
                              .cells = {x + 0.5f * (pitch - side), (float)TRACK_Y + 0.5f * ((float)TRACK_HIGH - side), side, side}});
-        add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_RING_TRACK + i, .bare = 1, .say = MWUI_SAY_TURN, .wheels = 1,
+        add(page, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_RING_TRACK + i, .bare = 1, .say = MWUI_SAY_SHIFT, .wheels = 1,
                              .cells = {x, TRACK_Y, pitch, TRACK_HIGH}});
     }
 }
@@ -1791,7 +1789,7 @@ int UI_SelectStep(double seconds) {
             return status;
         }
     }
-    if (s_ring_stands && GridSlide_Step(&s_ring_slide, seconds)) {
+    if (s_ring_stands && grid_shift_step(&s_ring_shift, seconds)) {
         const int status = UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER);
         if (status != MOTECH_OK) {
             return status;

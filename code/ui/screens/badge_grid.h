@@ -11,6 +11,7 @@
 
 #include <stdint.h>
 
+#include "ui/grid_shift.h"
 #include "ui/mwui_menu.h"
 
 #ifdef __cplusplus
@@ -22,34 +23,16 @@ constexpr int BADGE_GRID_COLUMNS = 64;
 constexpr int BADGE_GRID_ROWS = 9;
 constexpr int BADGE_GRID_NONE = -1;
 
-/** How long a shift takes, and how long after a shift the next one is heard, in seconds. */
-#define GRID_SLIDE_SECONDS (12.0 / 60.0)
-#define GRID_SLIDE_QUIET_SECONDS (6.0 / 60.0)
-
-/** The way of the columns from where they stood to where they go. */
-typedef struct GridSlide {
-    float from, to; /* in columns, counted on past the end of the ring */
-    double at;      /* seconds since the last shift */
-} GridSlide;
-
-/** The column at the left edge of the glass now. It starts fast and settles. */
-float GridSlide_At(const GridSlide *slide);
-/** Sends the columns some further. A slide under way goes on from where it stands. */
-void GridSlide_Shift(GridSlide *slide, int columns);
-
-/** Moves the slide by a time. True while the picture changes. */
-bool GridSlide_Step(GridSlide *slide, double seconds);
-
 /** A grid with its cursor. */
 typedef struct BadgeGrid {
     int16_t item[BADGE_GRID_COLUMNS][BADGE_GRID_ROWS];
     int columns;     /* of the ring */
     int column, row; /* the cursor, in the ring */
     int shown;       /* the whole columns the glass has room for */
-    GridSlide slide;
+    GridShift shift;
 } BadgeGrid;
 
-/** Takes every item off the grid. The cursor and the slide stay. */
+/** Takes every item off the grid. The cursor and the shift stay. */
 void BadgeGrid_Clear(BadgeGrid *grid);
 
 /**
@@ -68,7 +51,7 @@ bool BadgeGrid_Scrolls(const BadgeGrid *grid);
 /**
  * Says how many columns the glass has room for, and brings the column of the cursor into it by the shorter way.
  * @param grid The grid.
- * @param shown The whole columns, at least 1.
+ * @param shown The whole columns, at least 1. A shift that brings the cursor back into a narrower glass is silent.
  */
 void BadgeGrid_Fit(BadgeGrid *grid, int shown);
 
@@ -108,7 +91,7 @@ bool BadgeGrid_Move(BadgeGrid *grid, int across, int down);
  */
 bool BadgeGrid_Page(BadgeGrid *grid, int columns);
 
-/** Moves the slide by a time. True while the picture changes. */
+/** Moves the shift of the grid by a time. True while the picture changes. */
 bool BadgeGrid_Step(BadgeGrid *grid, double seconds);
 
 /** How a page lays a grid out, in cells of the menu grid. */

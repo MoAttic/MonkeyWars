@@ -84,14 +84,14 @@ static void pages(void) {
     AwardSlots_Fill(&grid, held, 16); /* eight columns */
     BadgeGrid_Fit(&grid, 5);
     Test_Check(BadgeGrid_Scrolls(&grid) && BadgeGrid_Page(&grid, 1) && BadgeGrid_Under(&grid) == 1, "the next page brings the next column");
-    const float started = GridSlide_At(&grid.slide);
-    Test_Check(started == 0.0f && BadgeGrid_Step(&grid, GRID_SLIDE_SECONDS / 2) && GridSlide_At(&grid.slide) > 0.8f &&
-                   GridSlide_At(&grid.slide) < 1.0f,
+    const float started = grid_shift_at(&grid.shift);
+    Test_Check(started == 0.0f && BadgeGrid_Step(&grid, GRID_SHIFT_SECONDS / 2) && grid_shift_at(&grid.shift) > 0.8f &&
+                   grid_shift_at(&grid.shift) < 1.0f,
                "a shift starts where it stands, fast");
-    const float before = GridSlide_At(&grid.slide);
-    Test_Check(BadgeGrid_Page(&grid, 1) && fabsf(GridSlide_At(&grid.slide) - before) < 1e-5f, "a second shift does not jump");
+    const float before = grid_shift_at(&grid.shift);
+    Test_Check(BadgeGrid_Page(&grid, 1) && fabsf(grid_shift_at(&grid.shift) - before) < 1e-5f, "a second shift does not jump");
     (void)BadgeGrid_Step(&grid, 1.0);
-    Test_Check(GridSlide_At(&grid.slide) == 2.0f && !BadgeGrid_Step(&grid, 1.0), "and lands two columns on");
+    Test_Check(grid_shift_at(&grid.shift) == 2.0f && !BadgeGrid_Step(&grid, 1.0), "and lands two columns on");
     for (int i = 0; i < 6; i++) {
         Test_Check(BadgeGrid_Page(&grid, 1), "the ring goes on");
     }
@@ -101,14 +101,14 @@ static void pages(void) {
     /* At the edge of the glass a direction shifts by one column. */
     AwardSlots_Fill(&grid, held, 16);
     grid.column = grid.row = 0;
-    grid.slide = (GridSlide){.at = 1.0};
+    grid.shift = grid_shift_rest();
     BadgeGrid_Fit(&grid, 5);
     for (int i = 0; i < 4; i++) {
         (void)BadgeGrid_Move(&grid, 1, 0);
     }
-    Test_Check(grid.slide.to == 0.0f && BadgeGrid_Move(&grid, 1, 0) && grid.slide.to == 1.0f, "the sixth column slides in");
+    Test_Check(grid.shift.to == 0.0f && BadgeGrid_Move(&grid, 1, 0) && grid.shift.to == 1.0f, "the sixth column slides in");
     (void)BadgeGrid_Fit(&grid, 3);
-    Test_Check(grid.slide.to == 3.0f, "a narrower glass keeps the cursor in view");
+    Test_Check(grid.shift.to == 3.0f && !grid_shift_take_sound(&grid.shift), "a narrower glass keeps the cursor in view, unheard");
     Test_Check(BadgeGrid_WayTo(&grid, 3) == 0 && BadgeGrid_WayTo(&grid, MEDALS) == 1 && BadgeGrid_WayTo(&grid, 1) == -1 &&
                    BadgeGrid_WayTo(&grid, 999) == 0 && BadgeGrid_WayTo(&grid, BADGE_GRID_NONE) == 0,
                "an item out of view lies on the side of the shorter way");
@@ -141,7 +141,7 @@ static void nodes(void) {
                "the room counts whole columns");
     BadgeGrid_Fit(&grid, 5);
     (void)BadgeGrid_Page(&grid, 1);
-    (void)BadgeGrid_Step(&grid, GRID_SLIDE_SECONDS / 3);
+    (void)BadgeGrid_Step(&grid, GRID_SHIFT_SECONDS / 3);
     const MwuiNode page = BadgeGrid_Build(&grid, &look, &ids, 100, 150, draw_one, nullptr);
     int seen[200] = {0}, ways = 0, gold = 0, drawn = 0;
     for (int i = 0; i < page.child_count; i++) {

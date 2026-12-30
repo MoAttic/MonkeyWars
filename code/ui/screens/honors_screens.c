@@ -370,7 +370,8 @@ static int build_arrows(MwuiNode nodes[SCROLL_ARROWS_NODES]) {
         return 0;
     }
     ScrollArrows arrows = {.steel = {SCROLL_ARROWS_CONSOLE_LEFT, SCROLL_ARROWS_BAR}, .room = SCROLL_ARROWS_ROOM,
-                           .id = {HONORS_ID_PREV_PAGE, HONORS_ID_NEXT_PAGE}};
+                           .id = {HONORS_ID_PREV_PAGE, HONORS_ID_NEXT_PAGE},
+                           .say = MWUI_SAY_SHIFT};
     find_new(&arrows.calls[SCROLL_ARROW_LEFT], &arrows.calls[SCROLL_ARROW_RIGHT]);
     return ScrollArrows_Build(&arrows, nodes);
 }
@@ -389,7 +390,7 @@ static int build_track(MwuiNode nodes[3], Glass glass) {
     }
     const float wide = glass.right - glass.left, width = TRACK_SHARE * wide, x = glass.left + 0.5f * (wide - width);
     const float columns = (float)grid->columns, per = width / columns, whole = per * (float)grid->shown;
-    const float at = fmodf(fmodf(GridSlide_At(&grid->slide), columns) + columns, columns) * per;
+    const float at = fmodf(fmodf(grid_shift_at(&grid->shift), columns) + columns, columns) * per;
     const float first = fminf(whole, width - at); /* the part past the right end goes on at the left one */
     nodes[0] = (MwuiNode){.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .cells = {x, TRACK_Y, width, TRACK_H}};
     nodes[1] = (MwuiNode){.kind = MWUI_FILL, .gold = 1, .cells = {x + at, TRACK_Y, first, TRACK_H}};
@@ -626,17 +627,6 @@ static void reach_badge(void) {
 }
 
 /**
- * Shifts the grid by a column. Shifts that follow each other quickly are heard once.
- * @param columns -1 for the previous page and 1 for the next one.
- */
-static void turn_page(int columns) {
-    const bool heard = s_page.grid.slide.at >= GRID_SLIDE_QUIET_SECONDS;
-    if (BadgeGrid_Page(&s_page.grid, columns) && heard) {
-        UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_MOVE_SOUND);
-    }
-}
-
-/**
  * Follows the focus: a direction moves the cursor, and a badge under the pointer takes it.
  * @param id The row the focus went to.
  */
@@ -664,7 +654,7 @@ static void follow_focus(int id) {
  */
 static int press_badge(int id) {
     if (id == HONORS_ID_PREV_PAGE || id == HONORS_ID_NEXT_PAGE) {
-        turn_page(id == HONORS_ID_NEXT_PAGE ? 1 : -1);
+        (void)BadgeGrid_Page(&s_page.grid, id == HONORS_ID_NEXT_PAGE ? 1 : -1);
         return MOTECH_OK;
     }
     if (id < HONORS_ID_ITEM_FIRST) {
@@ -683,10 +673,10 @@ static int act_on_grid(const MwuiAction *action) {
     int status = MOTECH_OK;
     switch (action->kind) {
     case MWUI_ACT_PAGE:
-        turn_page(action->delta);
+        (void)BadgeGrid_Page(&s_page.grid, action->delta); /* a grid that fits stays */
         break;
     case MWUI_ACT_ADJUST: /* a wheel up and a swipe to the right show the page before */
-        turn_page(action->delta > 0 ? -1 : 1);
+        (void)BadgeGrid_Page(&s_page.grid, action->delta > 0 ? -1 : 1);
         break;
     case MWUI_ACT_FOCUS:
         follow_focus(action->id);
@@ -701,6 +691,9 @@ static int act_on_grid(const MwuiAction *action) {
         return MOTECH_OK;
     }
     reach_badge();
+    if (grid_shift_take_sound(&s_page.grid.shift)) {
+        UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_SHIFT);
+    }
     return status == MOTECH_OK ? UI_ScreenRefresh(HONORS_OWNER_AWARDS) : status;
 }
 
@@ -772,7 +765,7 @@ void Honors_Enter(int owner) {
     }
     AwardSlots_Fill(&s_page.grid, s_page.shown.medal, s_page.awards);
     s_page.grid.shown = s_page.grid.columns; /* the first build says how many the glass holds */
-    s_page.grid.slide.at = GRID_SLIDE_SECONDS;
+    s_page.grid.shift = grid_shift_rest();
     light_new();
     if (!BadgeGrid_Select(&s_page.grid, opening_item())) {
         (void)BadgeGrid_Select(&s_page.grid, HONORS_ITEM_AWARD); /* an award stands in the place of the first medal */

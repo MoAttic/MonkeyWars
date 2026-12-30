@@ -271,6 +271,18 @@ static void hub(void) {
     Test_Check(top() != HONORS_OWNER_HUB, "BACK leaves the hub");
 }
 
+/** Sends an input to the open page and tells whether the shift cue of a scrolling grid was heard. */
+static bool shifts_aloud(MwuiInput input) {
+    (void)UI_SceneTakeSounds();
+    press(input);
+    const MenuSounds sounds = UI_SceneTakeSounds();
+    bool heard = false;
+    for (int i = 0; i < sounds.count; i++) {
+        heard = heard || sounds.sound[i] == MENU_SOUND_TURN;
+    }
+    return heard;
+}
+
 static void awards_page(void) {
     HonorsModel model;
     set_player((Earned){.medals = 0, .awards = 4, .held = 0});
@@ -292,13 +304,13 @@ static void awards_page(void) {
     press(MWUI_IN_OPTIONS);
     Test_Check(s_player == 0, "and comes round to the first");
     const int before = focus();
-    press(MWUI_IN_NEXT_PAGE);
+    Test_Check(!shifts_aloud(MWUI_IN_NEXT_PAGE), "a grid that fits is silent");
     Test_Check(focus() == before && tabs(false) == 0, "a grid that fits does not turn and has no tabs");
 
     set_player((Earned){.medals = BADGES_MEDAL_TOTAL, .awards = 40, .held = 40});
     start(0);
     const int first = focus();
-    press(MWUI_IN_NEXT_PAGE);
+    Test_Check(shifts_aloud(MWUI_IN_NEXT_PAGE), "a shift of the grid is heard");
     Test_Check(focus() != first, "the next page brings another badge under the cursor");
     press(MWUI_IN_PREV_PAGE);
     Test_Check(focus() == first, "and the previous page the one before");

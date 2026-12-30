@@ -1096,6 +1096,32 @@ static void show_at(const UI_Assets *assets, float w, float h) {
     Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
 }
 
+/** Turns the open ring by a column and tells how often the shift cue was heard, the only sound of a turn. */
+static int shift_cues(void) {
+    (void)UI_SceneTakeSounds();
+    UI_SelectStateGet()->ring.turn += 1;
+    Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the ring turns");
+    const MenuSounds sounds = UI_SceneTakeSounds();
+    Test_Check(sounds.count == 0 || (sounds.count == 1 && sounds.sound[0] == MENU_SOUND_TURN), "a shift sounds one cue");
+    return sounds.count;
+}
+
+/**
+ * A shift of the ring of character select is heard, and one that follows at once is not.
+ * @param assets The assets.
+ */
+static void check_shift_sound(const UI_Assets *assets) {
+    cast_game(CAST);
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    show_at(assets, 1920.0f, 1080.0f);
+    Test_Check(shift_cues() == 1, "a shift is heard");
+    Test_Check(shift_cues() == 0, "one that follows at once is not");
+    for (int i = 0; i < 2 * STEPS_BAY_IN; i++)
+        Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK, "the ring settles");
+    Test_Check(shift_cues() == 1, "a later one is");
+    memset(&s_game, 0, sizeof s_game);
+}
+
 /** The colours of the ring chrome and of the plate behind the name of a bay. */
 enum { RING_LIT = 0xF2C14E, RING_DARK = 0x767C86, NAME_PLATE = 0x0B0D11 };
 
@@ -2225,6 +2251,7 @@ int main(int argc, char **argv) {
     if (cast || loadout) {
         if (cast) {
             check_cast(assets);
+            check_shift_sound(assets);
             check_ring_chrome(assets);
             check_cast_light(assets);
             check_unlock_square(assets);

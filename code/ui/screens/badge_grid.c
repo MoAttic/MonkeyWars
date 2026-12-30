@@ -10,41 +10,6 @@
 /** The strokes of the cursor: two for each corner. */
 enum { CURSOR_PARTS = 8, DRAW_MOST = 2 };
 
-/* ---- the slide ------------------------------------------------------------------------------------------------------ */
-
-/**
- * Finds the column at the left edge of the glass now. It starts fast and settles.
- * @param slide The slide.
- * @return The column, counted on past the end of the ring.
- */
-float GridSlide_At(const GridSlide *slide) {
-    const float t = (float)fmin(slide->at / GRID_SLIDE_SECONDS, 1.0), left = 1.0f - t;
-    return slide->from + (slide->to - slide->from) * (1.0f - left * left * left);
-}
-
-/**
- * Sends the columns some further from where they stand.
- * @param slide The slide.
- * @param columns How many, below 0 to the left.
- */
-void GridSlide_Shift(GridSlide *slide, int columns) {
-    slide->from = GridSlide_At(slide);
-    slide->to += (float)columns;
-    slide->at = 0.0;
-}
-
-/**
- * Moves the slide by a time.
- * @param slide The slide.
- * @param seconds The time.
- * @return True while the picture changes.
- */
-bool GridSlide_Step(GridSlide *slide, double seconds) {
-    const bool moves = slide->at < GRID_SLIDE_SECONDS;
-    slide->at += seconds;
-    return moves;
-}
-
 /* ---- the ring ------------------------------------------------------------------------------------------------------- */
 
 /**
@@ -152,7 +117,7 @@ static int shift_to(const BadgeGrid *grid, int column) {
     if (!BadgeGrid_Scrolls(grid)) {
         return 0;
     }
-    const int along = wrapped(grid, column - (int)lroundf(grid->slide.to));
+    const int along = wrapped(grid, column - (int)lroundf(grid->shift.to));
     if (along < grid->shown) {
         return 0;
     }
@@ -166,13 +131,10 @@ static int shift_to(const BadgeGrid *grid, int column) {
  */
 static void reveal(BadgeGrid *grid) {
     if (!BadgeGrid_Scrolls(grid)) {
-        grid->slide = (GridSlide){.at = GRID_SLIDE_SECONDS};
+        grid->shift = grid_shift_rest();
         return;
     }
-    const int shift = shift_to(grid, grid->column);
-    if (shift != 0) {
-        GridSlide_Shift(&grid->slide, shift);
-    }
+    grid_shift_move(&grid->shift, shift_to(grid, grid->column));
 }
 
 /**
@@ -191,6 +153,7 @@ void BadgeGrid_Fit(BadgeGrid *grid, int shown) {
         grid->row = row != BADGE_GRID_NONE ? row : grid->row;
     }
     reveal(grid);
+    grid->shift.due = false; /* a glass of another width is no scroll of the player's */
 }
 
 /**
@@ -224,8 +187,8 @@ int BadgeGrid_WayTo(const BadgeGrid *grid, int item) {
     if (!find_item(grid, item, &column, &row)) {
         return 0;
     }
-    const int shift = shift_to(grid, column);
-    return (shift > 0) - (shift < 0);
+    const int by = shift_to(grid, column);
+    return (by > 0) - (by < 0);
 }
 
 /**
@@ -295,7 +258,7 @@ bool BadgeGrid_Page(BadgeGrid *grid, int columns) {
     if (!BadgeGrid_Scrolls(grid) || columns == 0) {
         return false;
     }
-    GridSlide_Shift(&grid->slide, columns);
+    grid_shift_move(&grid->shift, columns);
     grid->column = wrapped(grid, grid->column + columns);
     const int row = near_row(grid, grid->column, grid->row);
     grid->row = row != BADGE_GRID_NONE ? row : grid->row;
@@ -303,13 +266,13 @@ bool BadgeGrid_Page(BadgeGrid *grid, int columns) {
 }
 
 /**
- * Moves the slide of the grid by a time.
+ * Moves the shift of the grid by a time.
  * @param grid The grid.
  * @param seconds The time.
  * @return True while the picture changes.
  */
 bool BadgeGrid_Step(BadgeGrid *grid, double seconds) {
-    return GridSlide_Step(&grid->slide, seconds);
+    return grid_shift_step(&grid->shift, seconds);
 }
 
 /* ---- the nodes ------------------------------------------------------------------------------------------------------ */
@@ -379,7 +342,7 @@ MwuiNode BadgeGrid_Build(const BadgeGrid *grid, const BadgeGridLook *look, const
     const bool scrolls = BadgeGrid_Scrolls(grid);
     const int past = scrolls ? 1 : 0; /* the columns that run on behind the steel of each side */
     const int shown = scrolls ? grid->shown : grid->columns;
-    const float from = scrolls ? GridSlide_At(&grid->slide) : 0.0f;
+    const float from = scrolls ? grid_shift_at(&grid->shift) : 0.0f;
     const float whole = look->pitch_x * (float)shown - (look->pitch_x - look->side);
     const float x = left + 0.5f * (width - whole);
     const int first = (int)(floorf(from)) - past, last = (int)(ceilf(from + (float)shown)) + past;

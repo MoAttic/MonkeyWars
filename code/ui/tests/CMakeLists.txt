@@ -17,6 +17,7 @@ set(UI_SRC "${PROJECT_SOURCE_DIR}/code/ui")
 
 ui_unit(menu_rock test_menu_rock.c "${UI_SRC}/menu_rock.c")
 ui_unit(bay_motion test_bay_motion.c)
+ui_unit(grid_shift test_grid_shift.c)
 ui_unit(select_ring test_select_ring.c)
 ui_unit(select_slots test_select_slots.c)
 ui_unit(select_corners test_select_corners.c)

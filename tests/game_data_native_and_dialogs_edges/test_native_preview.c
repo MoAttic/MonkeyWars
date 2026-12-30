@@ -154,6 +154,12 @@ s32 Gobjinst_UpdateActorRootDisplacement(void *actor, f32 frameStep) {
     return 0;
 }
 
+void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights, int32_t variation);
+void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights, int32_t variation) {
+    (void)resource, (void)record, (void)matrix, (void)lights, (void)variation;
+    Test_Check(false, "the fake draw of an actor stops before its drawer");
+}
+
 s32 Gobjinst_DrawVisibleCachedActor(void *actor, void *view) {
     (void)actor;
     (void)view;

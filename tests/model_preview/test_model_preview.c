@@ -26,7 +26,7 @@ Shared_World g_world;
 GameSession g_gameSession;
 s32 g_geometryFogEffectEnabled = 1;
 float g_frameElapsedTime;
-s32 g_gameLoopFrameCount;
+s32 g_gameLoopFrameCount, g_lightingBufferIndex;
 u32 g_gameFrameCounter;
 
 /** The light of a bay: the fill, the key and the way to it, then the light behind the fighter and the way to that. */
@@ -113,6 +113,12 @@ s32 PitchMatrixLocal(void *matrix, f32 angle) {
     (void)matrix;
     s_tilted = angle > 0.0f;
     return 0;
+}
+
+void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights, int32_t variation);
+void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights, int32_t variation) {
+    (void)resource, (void)record, (void)matrix, (void)lights, (void)variation;
+    Test_Check(false, "the fake draw of an actor stops before its drawer");
 }
 
 /** Does what the game's drawer does over a paused match: it builds the transform again and then reads the lights. */

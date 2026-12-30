@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 /** Players the select pages seat, and the entries of the menu preview table. */
-enum { SEAM_PLAYERS = 4, SEAM_PREVIEW_MODELS = 6 };
+enum { SEAM_PLAYERS = 4 };
 
 /** The inputs of one fresh run. */
 typedef struct SeamInput {

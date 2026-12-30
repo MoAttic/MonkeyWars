@@ -218,10 +218,8 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     return self;
 }
 
-void Preview_SetPreviewTransformUpdate(ModelPreview *preview, s32 value) {
-    (void)preview;
-    s_poses++;
-    s_posed = value;
+void Preview_SetSkin(ModelPreview *preview, s32 skin) {
+    preview->sub190.renderPass = (s8)skin;
 }
 
 s32 Defs_TestBit(void *bits, s32 index);
@@ -724,6 +722,25 @@ static void check_bot_default(void) {
     Join_ResetJoinRequestEntries();
 }
 
+/** Presses the arrow of a selector for the player whose cursor is on a seat. */
+static bool press_side(int seat, int first, int side) {
+    return act_as(seat, MWUI_ACT_ACTIVATE, first + 2 * seat + side, 0) == MOTECH_OK;
+}
+
+/** The arrows beside the level of the first bot turn it by one and stop at both ends, and those of another fighter turn nothing. */
+static void check_level_arrows(void) {
+    enum { TURN = UI_SELECT_ID_CHARACTER_LEVEL_TURN };
+    (void)shown(UI_SELECT_OWNER_CHARACTER);
+    Test_Check(press_side(1, TURN, 1) && entry_of(1)->level == 2, "an arrow goes on to HARD");
+    (void)shown(UI_SELECT_OWNER_CHARACTER);
+    Test_Check(press_side(1, TURN, 1) && entry_of(1)->level == 2, "and stops there");
+    Test_Check(act_as(1, MWUI_ACT_FOCUS, TURN + 2, 0) == MOTECH_OK && entry_of(1)->level == 2, "a pointer over an arrow turns nothing");
+    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, TURN + 4, 0) == MOTECH_OK && entry_of(2)->level == entry_of(2)->wanted, "nor does the arrow of another bot");
+    Test_Check(press_side(1, UI_SELECT_ID_CHARACTER_SKIN_TURN, 1) && entry_of(1)->choice == 0, "and a bot has no skin to turn");
+    (void)shown(UI_SELECT_OWNER_CHARACTER);
+    Test_Check(press_side(1, TURN, 0) && entry_of(1)->level == 1, "the other arrow goes back");
+}
+
 /** The bots of a match on character select: a player who is ready chooses for the next one, first its character and then its level, and
  * what is chosen goes into the match. */
 static void check_match_bots(void) {
@@ -763,13 +780,13 @@ static void check_match_bots(void) {
     s_choices = s_turns = 0;
     Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && s_choices == 1 && s_turns == 0 &&
                    entry_of(1)->selectionState == 1 && shown(UI_SELECT_OWNER_CHARACTER)->seat[1].step == SELECT_STEP_LEVEL &&
-                   UI_SelectSeatPlace(&s_select, 1) == SELECT_PLACE_OUTER,
-               "accept on the character is heard and goes on to the level beside it");
+                   UI_SelectSeatPlace(&s_select, 1) == SELECT_PLACE_WHOLE,
+               "accept on the character is heard and goes on to its level");
     Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && stands_on(1, ROW_EIGHTH),
                "a pointer over the grid leaves the character");
     Test_Check(act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Menu_FighterStep(1) == SELECT_STEP_FIGHTER && entry_of(0)->selectionState == 3 &&
                    UI_SelectSeatPlace(shown(UI_SELECT_OWNER_CHARACTER), 1) == SELECT_PLACE_WHOLE,
-               "back returns to the character and the whole bay");
+               "back returns to the character");
     s_turns = 0;
     Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK &&
                    act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && stands_on(1, ROW_FIRST) &&
@@ -778,6 +795,7 @@ static void check_match_bots(void) {
     Test_Check(act_as(1, MWUI_ACT_FOCUS, PLATE, 0) == MOTECH_OK && entry_of(1)->level == 0 && act_as(1, MWUI_ACT_FOCUS, PLATE + 1, 0) == MOTECH_OK &&
                    entry_of(1)->level == 1,
                "the cursor turns the level");
+    check_level_arrows();
     Test_Check(act_as(1, MWUI_ACT_ACTIVATE, PLATE + 1, 0) == MOTECH_OK && entry_of(1)->selectionState == 3 &&
                    g_joinRequestEntries[0].id == Fighter_OfCell(ROW_EIGHTH) && g_joinRequestEntries[0].variant == 1 &&
                    s_turns == 1,

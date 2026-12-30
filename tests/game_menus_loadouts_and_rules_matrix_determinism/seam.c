@@ -156,9 +156,8 @@ void *Preview_InitModelPreview(ModelPreview *self, s32, s32 modelKind, s32, s32,
     return self;
 }
 
-void Preview_SetPreviewTransformUpdate(ModelPreview *preview, s32 value) {
-    (void)preview;
-    (void)value;
+void Preview_SetSkin(ModelPreview *preview, s32 skin) {
+    preview->sub190.renderPass = (s8)skin;
 }
 
 s32 Model_SetPreviewModel(void *record, s32 count) {

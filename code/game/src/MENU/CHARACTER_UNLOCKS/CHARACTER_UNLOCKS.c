@@ -921,8 +921,6 @@ static void step_blinks(SelectionScreenState *menu, double seconds) {
     }
 }
 
-static_assert(PREVIEW_BLINK_SECONDS < MENU_READY_SECONDS, "the last blink ends on the page");
-
 int G_MenuReadyStep(double seconds) {
     SelectionScreenState *menu = g_characterSelectionMenu;
     if (menu == nullptr || UI_ScreenTop(UI_LAYER_MENU) != UI_SELECT_OWNER_CHARACTER) {

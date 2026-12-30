@@ -33,15 +33,13 @@ enum {
     MAP_KIND = 9,
     MAP_MODELS = 4,
     FRAMES = 24,
-    CONFIRM_FRAME = 8,
-    REOPEN_FRAME = 16
+    CONFIRM_FRAME = 8
 };
 
 static Digest s_digest;
 static float s_steps[FRAMES * 4];
 static int s_stepCount;
 static PreviewActorDefinition s_definition;
-static ActorDefinitionHeader s_modelDefinitions[MAP_MODELS];
 static struct {
     s32 unused, count;
     u16 entries[MAP_MODELS];
@@ -94,11 +92,6 @@ void *Test_FindActorDefinition(int32_t id, int32_t kind) {
     return id < 0 ? nullptr : &s_definition;
 }
 
-void *Test_GetModelDefinition(int index) {
-    Test_Check(index >= 0 && index < MAP_MODELS, "a model info names a definition of the table");
-    return &s_modelDefinitions[index];
-}
-
 void Test_SetItemModel(void *item, int32_t model) {
     ((MenuModelItem *)item)->model = model;
 }
@@ -138,7 +131,6 @@ static void forget_idle_clocks(void) {
     for (int i = 0; i < PREVIEW_IDLE_SLOTS; i++) {
         memset(&s_scratch[i], 0, sizeof s_scratch[i]);
         s_scratch[i].modelLoaded = 1;
-        s_scratch[i].updatePose = 1;
         g_gameFrameCounter = 0;
         Preview_DrawModelPreview(&s_scratch[i]);
     }
@@ -151,7 +143,7 @@ static void digest_preview(const ModelPreview *preview) {
     digest_bytes(&s_digest, &preview->position, sizeof preview->position);
     digest_bytes(&s_digest, &preview->facing, sizeof preview->facing);
     digest_float(&s_digest, preview->angleDegrees);
-    digest_int(&s_digest, preview->updatePose);
+    digest_int(&s_digest, preview->sub190.renderPass);
     digest_int(&s_digest, preview->pitchDegrees);
 }
 
@@ -160,8 +152,8 @@ static void select_preview(ModelPreview *preview, s32 id, s32 kind, s32 model, c
     void *copy = Preview_InitModelPreview(preview, id, kind, model, 5, scale, facing,
                                           30.0f + (f32)input->rate, 10);
 
-    Test_Check(copy == &preview->copy4 && preview->modelLoaded == 1 && preview->updatePose == 1,
-               "a selection with a model loads it and animates it");
+    Test_Check(copy == &preview->copy4 && preview->modelLoaded == 1 && preview->sub190.renderPass == 0,
+               "a selection with a model loads it in its first skin");
     Test_Check(preview->copy4.kind == 0 && preview->copy4.flags == 0 &&
                    preview->copy4.presetFloat == 10240.0f,
                "the copy of the definition is made ready for a menu");
@@ -175,18 +167,12 @@ static void run_bust(ModelPreview *preview, const Case *input) {
         const int before = s_stepCount;
 
         if (frame == CONFIRM_FRAME) {
-            Preview_SetPreviewTransformUpdate(preview, 0);
+            Preview_SetSkin(preview, 2);
             preview->sub190.currentTrack.blending = 1;
-        } else if (frame == REOPEN_FRAME) {
-            Preview_SetPreviewTransformUpdate(preview, 1);
         }
         g_gameFrameCounter = first + frame * input->rate / 60;
         Preview_DrawModelPreview(preview);
-        if (frame >= CONFIRM_FRAME && frame < REOPEN_FRAME) {
-            Test_Check(s_stepCount == before, "a confirmed bust holds its pose");
-            continue;
-        }
-        Test_Check(s_stepCount == before + 1, "an open bust advances its pose once a draw");
+        Test_Check(s_stepCount == before + 1, "a fighter breathes in every draw, chosen or not");
         Test_Check(s_steps[before] >= 0.0f && s_steps[before] <= PREVIEW_IDLE_STEP_MAX,
                    "a step stays inside its bounds");
         if (frame == 0) {
@@ -218,28 +204,14 @@ static void run_map(const Case *input, unsigned char fill) {
     const s32 row = input->index % MAP_MODELS, kind = 6;
 
     memset(preview, fill, sizeof *preview);
-    memset(s_modelDefinitions, 0, sizeof s_modelDefinitions);
-    s_modelDefinitions[row].character = (s16)kind;
-    s_modelDefinitions[row].kind = MAP_KIND;
     g_selectPreviewState.preview = false;
     select_preview(preview, MAP_KIND, kind, 40 + row, input);
-    Test_Check(preview->sub190.type == 40 + row && preview->sub190.modelIndex == row,
-               "the map bay takes the model its table row names");
-    Test_Check(Seam_Locks() == 0, "the selection releases every resource it locked");
-    digest_int(&s_digest, preview->sub190.type);
-    digest_int(&s_digest, preview->sub190.modelIndex);
     run_bust(preview, input);
 
-    Preview_SelectPreviewModel(preview, 99, 0, kind);
-    Test_Check(preview->sub190.type == 0xFFFF && Seam_Locks() == 0,
-               "an id outside the table selects no model");
-
-    /* The actor has loaded the first model of the id by then, which is somebody else. */
-    s_modelDefinitions[row].character = (s16)(kind + 1);
-    Test_Check(Preview_InitModelPreview(preview, MAP_KIND, kind, 40 + row, 0, preview->position,
+    Test_Check(Preview_InitModelPreview(preview, MAP_KIND, kind, 99, 0, preview->position,
                                         preview->facing, 0.0f, 0) == nullptr &&
                    preview->modelLoaded == 0,
-               "a world without the bust of the character shows no other one");
+               "an id outside the table shows nobody");
     Test_Check(Preview_InitModelPreview(preview, -1, kind, 40, 0, preview->position,
                                         preview->facing, 0.0f, 0) == nullptr &&
                    preview->modelLoaded == 0,
@@ -318,7 +290,6 @@ static uint64_t run(const Case *input, unsigned char fill) {
     run_map(input, fill);
     run_weapon(input, fill);
     run_page_states(input);
-    Test_Check(Seam_Locks() == 0, "a torn down page holds no resource");
     return s_digest.value;
 }
 

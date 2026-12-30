@@ -571,6 +571,26 @@ static bool turn_item(int player, const MwuiAction *action) {
 }
 
 /**
+ * Answers an action on a slot of the own rack: the cursor goes to it, a turn or a press goes through the items and a press on OK
+ * confirms.
+ * @param player The player, who chooses.
+ * @param column The slot, UI_SELECT_EQUIP_COLUMNS for OK.
+ * @param action Solved menu action.
+ * @return MOTECH_OK or the refusal of the confirm.
+ */
+static int act_on_slot(int player, int column, const MwuiAction *action) {
+    Equip_SelectEquipmentColumn(player, column);
+    if (action->kind == MWUI_ACT_FOCUS) {
+        return MOTECH_OK;
+    }
+    if (column < UI_SELECT_EQUIP_COLUMNS) {
+        Equip_CycleEquipmentChoice(player, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
+        return MOTECH_OK;
+    }
+    return action->kind == MWUI_ACT_ACTIVATE ? Equip_ConfirmSelection(player) : MOTECH_OK;
+}
+
+/**
  * Handles one equipment select action of the player it came from, on that player's rack. Back takes the player's own confirm
  * back, and leaves the page for a player who has none. A player who confirmed only goes back.
  * @param action Solved menu action.
@@ -603,19 +623,7 @@ static int select_equipment_action(const MwuiAction *action) {
     if (slot / UI_SELECT_EQUIP_ROWS != corner || !Equip_PlayerIsChoosing(player)) {
         return MOTECH_OK;
     }
-    const int column = slot % UI_SELECT_EQUIP_ROWS;
-    Equip_SelectEquipmentColumn(player, column);
-    if (action->kind == MWUI_ACT_FOCUS) {
-        return MOTECH_OK;
-    }
-    if (column < UI_SELECT_EQUIP_COLUMNS) {
-        Equip_CycleEquipmentChoice(player, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
-        return MOTECH_OK;
-    }
-    if (action->kind != MWUI_ACT_ACTIVATE) {
-        return MOTECH_OK;
-    }
-    return Equip_ConfirmSelection(player);
+    return act_on_slot(player, slot % UI_SELECT_EQUIP_ROWS, action);
 }
 
 /**

@@ -61,6 +61,12 @@ void Cache_SetResourceActivityState(unsigned int state) {
     (void)state;
 }
 
+s32 Scene_FindModelIdIndex(void *world, s32 id);
+s32 Scene_FindModelIdIndex(void *world, s32 id) {
+    (void)world, (void)id;
+    return 0;
+}
+
 void Combine_ConfigurePrimitiveRenderFlags(s32 flags);
 void Combine_ConfigurePrimitiveRenderFlags(s32 flags) {
     (void)flags;
@@ -134,7 +140,6 @@ s32 Gobjinst_DrawVisibleCachedActor(void *actor, void *camera) {
 int main(void) {
     static ModelPreview fighter;
     fighter.modelLoaded = 1;
-    fighter.updatePose = 1;
     fighter.pitchDegrees = TILT;
     fighter.sub190.behavior.callback11C = build;
     for (s32 paused = 0; paused < 2; paused++) {

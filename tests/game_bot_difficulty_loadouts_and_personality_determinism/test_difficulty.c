@@ -279,6 +279,7 @@ static void check_even_deal(void) {
         Join_SpreadJoinRequestEntries(refused[i]);
         Test_Check(Join_CountUsedSlots() == 0, "a count out of range deals nothing");
     }
+    u32 pairs = 0; /* a bit for each tier and skin that met */
     for (int seed = 1; seed <= 64; ++seed) {
         Fixture_Poison(0xA5);
         Com_RngReseed((uint64_t)seed);
@@ -286,12 +287,14 @@ static void check_even_deal(void) {
         u32 held = 0;
         for (int i = 0; i < REQUESTS; ++i) {
             held |= 1u << (u32)g_joinRequestEntries[i].variant;
-            Test_Check(g_joinRequestEntries[i].variantC == g_joinRequestEntries[i].variant &&
-                           g_joinRequestEntries[i].id >= 0,
-                       "a request has one tier and a model");
+            const struct PlayerJoinRequestEntry *entry = &g_joinRequestEntries[i];
+            Test_Check(entry->variantC >= 0 && entry->variantC <= HARD && entry->id >= 0,
+                       "a request has a skin and a model");
+            pairs |= 1u << (u32)(entry->variant * 3 + entry->variantC);
         }
         Test_Check(held == 7u, "every tier once");
     }
+    Test_Check(pairs == 0x1FFu, "every tier comes in every skin");
 }
 
 /* The Warhammer, the Raptor Claw and the Mite Bite are melee weapons. The Razor Wind and the Tek Crossbow, which stand behind the

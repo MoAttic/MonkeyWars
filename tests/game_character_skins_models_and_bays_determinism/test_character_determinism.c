@@ -13,6 +13,7 @@
 
 #include "../test_fresh.h"
 #include "../test_text.h"
+#include "COMMON/AIPROFILE.H"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/PROFILE_FIELDS.H"
@@ -30,6 +31,7 @@
 #include "engine_seam.h"
 #include "motech/status.h"
 #include "test_check.h"
+#include "ui/preview_blink.h"
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
 
@@ -95,15 +97,14 @@ static void check_previews(void) {
         const bool known = character >= 0 && character <= 18 && character != 15 && character != 16;
         for (s32 player = -1; player <= UI_SELECT_PLAYERS; player++) {
             const bool seated = player >= 0 && player < UI_SELECT_PLAYERS;
-            const int status = Menu_LoadLoadoutPreview(&preview, character, player);
+            const int status = Menu_LoadLoadoutPreview(&preview, character, player, character % 3);
             Test_Check(status == (known && seated ? MOTECH_OK : MOTECH_ERR_INVALID),
                        "only a roster character in a bay loads");
             Seam_MixInt(status);
             if (status == MOTECH_OK) {
                 const s32 model = preview.sub190.modelIndex;
-                Test_Check(preview.sub190.type == 75 && model >= 1 && model < SEAM_PREVIEW_MODELS &&
-                               preview.updatePose == 1,
-                           "the preview takes the first model of its id");
+                Test_Check(preview.sub190.type == Character_ModelId(character) && preview.sub190.renderPass == character % 3,
+                           "the preview is the fighter of the match in the skin asked for");
                 Seam_MixInt(model);
                 Seam_MixFloat(preview.angleDegrees);
                 Seam_MixInt(preview.pitchDegrees);
@@ -262,7 +263,7 @@ static void mix_selection(const SelectionScreenState *menu) {
         if (entry->selectionState != 0) {
             Seam_MixInt(entry->number);
             Seam_MixInt(entry->choice);
-            Seam_MixInt(entry->model.updatePose);
+            Seam_MixInt(entry->model.sub190.renderPass);
         }
     }
 }
@@ -281,7 +282,7 @@ static void play_bays(int players) {
         menu.players[i].bot = menu.players[i].leveled = false;
         menu.players[i].selectionState = i < players ? 1 : 0;
         menu.players[i].number = 18;
-        menu.players[i].tintFramesLeft = 0;
+        menu.players[i].blink = 0.0;
     }
     g_characterSelectionMenu = &menu;
     g_seamScreenTop = UI_SELECT_OWNER_CHARACTER;
@@ -293,8 +294,11 @@ static void play_bays(int players) {
                    "a row outside the roster is refused");
         Test_Check(Menu_ChoosePlayerCharacter(i, 0) == MOTECH_OK,
                    "every player may stand on one character");
-        Test_Check(Menu_StepPlayerCostume(i) == MOTECH_OK && menu.players[i].choice == 1 % (i + 1),
-                   "the costume turns");
+        Test_Check(Menu_StepPlayerCostume(i, -1) == MOTECH_OK && menu.players[i].choice == i,
+                   "the costume turns back to the last one");
+        Test_Check(Menu_StepPlayerCostume(i, 1) == MOTECH_OK && Menu_StepPlayerCostume(i, 1) == MOTECH_OK &&
+                       menu.players[i].choice == 1 % (i + 1) && menu.players[i].model.sub190.renderPass == menu.players[i].choice,
+                   "and on, and its fighter wears it in the bay");
     }
     Test_Check(Menu_CountCostumes(-1, 0) == 1 && Menu_CountCostumes(UI_SELECT_PLAYERS, 0) == 1,
                "no seat has one costume");
@@ -318,19 +322,22 @@ static void play_bays(int players) {
                    "an idle pose runs at the tick rate of the game");
     }
 
-    /* The last player is ready: the pose holds while the others breathe. */
+    /* The last player is ready: it blinks and breathes on beside the others. */
     if (players > 1) {
         Test_Check(Menu_ConfirmPlayerCharacter(players - 1) == MOTECH_OK &&
                        !Menu_PlayerIsChoosing(players - 1),
                    "ready");
-        Test_Check(Menu_StepPlayerCostume(players - 1) == MOTECH_ERR_INVALID,
+        Test_Check(Menu_StepPlayerCostume(players - 1, 1) == MOTECH_ERR_INVALID,
                    "a ready player turns no costume");
         draw_second();
-        Test_Check(g_seamPose[players - 1].updates == 0 &&
-                       g_seamPose[players - 1].draws == g_seam.rate &&
-                       g_seamPose[0].updates == g_seam.rate,
-                   "a ready pose holds and an idle one steps");
-        Test_Check(menu.players[players - 1].tintFramesLeft == 0, "the flash of a choice ends");
+        Test_Check(g_seamPose[players - 1].advanced == 60.0f && g_seamPose[players - 1].draws == g_seam.rate &&
+                       g_seamPose[0].advanced == 60.0f,
+                   "a ready fighter breathes as an idle one does");
+        Test_Check(menu.players[players - 1].blink == PREVIEW_BLINK_SECONDS && menu.players[0].blink == 0.0,
+                   "the one who is ready blinks");
+        Test_Check(G_MenuReadyStep(PREVIEW_BLINK_SECONDS) == MOTECH_OK && menu.players[players - 1].blink == 0.0 &&
+                       PREVIEW_BLINK_SECONDS < MENU_READY_SECONDS,
+                   "and the blink ends before the page leads on");
         Test_Check(Menu_ReopenPlayerCharacter(players - 1) == MOTECH_OK &&
                        Menu_ReopenPlayerCharacter(players - 1) == MOTECH_ERR_NOT_FOUND,
                    "a choice is taken back once");

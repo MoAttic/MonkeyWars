@@ -40,7 +40,6 @@ uint32_t g_seamUnlocked;
 static uint64_t s_digest = 14695981039346656037ull;
 static uint32_t s_random;
 /** The roster model number the last preview asked the world for. */
-static s32 s_wanted;
 
 /* FNV-1a over words of eight bytes, the last one padded with zeros: the frames mix megabytes. */
 void Seam_Mix(const void *bytes, size_t size) {
@@ -107,19 +106,6 @@ void Seam_Start(const SeamInput *input) {
     }
     view->viewWidth = (float)input->width;
     view->viewHeight = (float)input->height;
-
-    /* The menu preview table: one id the previews never ask for, then five models of the preview
-     * id. */
-    static union {
-        struct SceneModelIdTable table;
-        unsigned char bytes[sizeof(struct SceneModelIdTable) + SEAM_PREVIEW_MODELS * sizeof(u16)];
-    } models;
-    memset(&models, 0, sizeof models);
-    models.table.count = SEAM_PREVIEW_MODELS;
-    for (int i = 0; i < SEAM_PREVIEW_MODELS; i++) {
-        models.table.entries[i] = i == 0 ? 76 : 75;
-    }
-    g_world.modelIds = (void *)&models.table;
     g_world.indexedDirectory = nullptr;
     g_world.indexedBank = 0;
 }
@@ -398,27 +384,25 @@ void Cache_FreeMemory(void *allocation) {
 
 void *Scene_FindActorDefinition(void *world, s32 kind, s32 character);
 void *Scene_FindActorDefinition(void *world, s32 kind, s32 character) {
-    static PreviewActorDefinition preview;
-    static struct Model model;
+    /* A preview copies the whole definition, whose first part is the model with its weapons. */
+    static union {
+        PreviewActorDefinition whole;
+        struct Model model;
+    } definition;
+    struct Model *model = &definition.model;
     (void)world;
     Seam_MixInt(kind);
     Seam_MixInt(character);
-    if (kind == 9) {
-        memset(&preview, 0, sizeof preview);
-        preview.characterWord = character;
-        s_wanted = character;
-        return &preview;
-    }
     /* A playable character: eight weapon model ids that follow from its number. Numbers past 18 are
      * not in the world. */
     if (character < 0 || character > 18) {
         return nullptr;
     }
-    memset(&model, 0, sizeof model);
+    memset(&definition, 0, sizeof definition);
     for (int slot = 0; slot < 8; slot++) {
-        model.slots[slot] = slot % 4 == 3 ? 0 : 1219 + (character * 3 + slot * 5) % 22;
+        model->slots[slot] = slot % 4 == 3 ? 0 : 1219 + (character * 3 + slot * 5) % 22;
     }
-    return &model;
+    return model;
 }
 
 s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 id);
@@ -431,62 +415,6 @@ s32 Scene_GetIndexedModelResource(void *world, s32 model);
 s32 Scene_GetIndexedModelResource(void *world, s32 model) {
     (void)world;
     return model + 1000;
-}
-
-s32 GetDirectoryEntry(void *directory, s32 bank, s32 index);
-s32 GetDirectoryEntry(void *directory, s32 bank, s32 index) {
-    (void)directory;
-    (void)bank;
-    return index;
-}
-
-static s32 s_entry;
-
-/* Only the key is read: the other arguments of the loader stay unnamed. */
-void *Cache_RequestResource(void *, u32 key, u32, s32, s32, s32, s32, const char *, s32);
-void *Cache_RequestResource(void *, u32 key, u32, s32, s32, s32, s32, const char *, s32) {
-    static void *resource;
-    static unsigned char bytes[64];
-    s_entry = (s32)key;
-    resource = bytes;
-    return (void *)&resource;
-}
-
-s32 LocatePackSection(void *pack, s32 offset, s32 section, s32 *size);
-s32 LocatePackSection(void *pack, s32 offset, s32 section, s32 *size) {
-    (void)pack;
-    (void)section;
-    *size = 30;
-    return offset;
-}
-
-void *GetPackSection(void *pack, s32 section);
-void *GetPackSection(void *pack, s32 section) {
-    static u16 header[15];
-    (void)pack;
-    (void)section;
-    memset(header, 0, sizeof header);
-    header[14] = (u16)s_entry;
-    return header;
-}
-
-/** Of the entries of the preview id, only one has the wanted model number: entry 1 + (number - 911)
- * % 5. */
-void *Scene_GetActorDefinition(void *world, s32 index);
-void *Scene_GetActorDefinition(void *world, s32 index) {
-    static ActorDefinitionHeader definition;
-    (void)world;
-    memset(&definition, 0, sizeof definition);
-    definition.kind = 9;
-    definition.character =
-        (s16)(index == 1 + (s_wanted - 911) % (SEAM_PREVIEW_MODELS - 1) ? s_wanted : 0);
-    return &definition;
-}
-
-void Cache_UnlockResource(void *cache, void *node);
-void Cache_UnlockResource(void *cache, void *node) {
-    (void)cache;
-    (void)node;
 }
 
 s32 Cache_GetResourceActivityState(void) {

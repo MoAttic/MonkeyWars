@@ -13,13 +13,11 @@ typedef struct Vector {
 void Seam_NoteInt(int64_t value);
 void Seam_NoteFloat(float value);
 void Seam_NoteBytes(const void *bytes, size_t size);
-int Seam_Locks(void);
 
 void Test_InitActor(void *actor);
 void Test_NotePoseStep(float step);
 void Test_NoteDrawnActor(const void *actor);
 void *Test_FindActorDefinition(int32_t id, int32_t kind);
-void *Test_GetModelDefinition(int index);
 void Test_SetItemModel(void *item, int32_t model);
 void Test_SetItemFlags(void *item, int32_t flags);
 

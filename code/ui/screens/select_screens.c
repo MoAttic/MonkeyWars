@@ -1854,8 +1854,7 @@ static void add_tile(PageNodes *page, const RackSlot *at, int badge) {
     static char keys[SELECT_CORNERS][RACK_SLOTS][TILE_KEY_MAX];
     char *key = keys[at->corner][at->slot];
     const bool pack = !at->ok && badge >= PACK_PICTURE_FIRST;
-    SteelTile tile = {.cells = slot_cells(at->corner, at->slot), .shape_cells = badge_cells(at->corner, at->slot), .lit = at->lit,
-                      .shape = pack ? nullptr : key, .glow = at->ok ? 0 : k_ammunition[at->slot]};
+    SteelTile tile = {.cells = slot_cells(at->corner, at->slot), .shape_cells = badge_cells(at->corner, at->slot), .lit = at->lit};
     MwuiNode nodes[STEEL_TILE_NODES], frame[STEEL_FRAME_NODES];
     if (at->ok) {
         Com_Text(key, TILE_KEY_MAX, "%s", UI_ART_INK_OK);
@@ -1863,6 +1862,12 @@ static void add_tile(PageNodes *page, const RackSlot *at, int badge) {
         UI_BadgeKey(badge, key);
     } else {
         Com_Text(key, TILE_KEY_MAX, UI_ART_INK_RECORD, badge);
+    }
+    if (!pack) {
+        tile.shape = key;
+    }
+    if (!at->ok) {
+        tile.glow = k_ammunition[at->slot];
     }
     const int count = SteelTile_Build(&tile, nodes);
     for (int i = 0; i < count; i++) {
@@ -1900,8 +1905,9 @@ static void add_rack(PageNodes *page, int corner, int player, const UI_SelectLoa
         if (turns && loadout->choosing) {
             MwuiStep *step = &steps[corner][slot];
             /* up and down walk the rack alone, past the model of the item beside it */
-            *step = (MwuiStep){.up = slot > first ? UI_SelectEquipRow(corner, slot - 1) : 0,
-                               .down = at.ok ? 0 : UI_SelectEquipRow(corner, slot + 1)};
+            *step = (MwuiStep){0};
+            step->up = slot > first ? UI_SelectEquipRow(corner, slot - 1) : 0;
+            step->down = at.ok ? 0 : UI_SelectEquipRow(corner, slot + 1);
             add_inner(page, corner, (MwuiNode){.kind = at.ok ? MWUI_BUTTON : MWUI_CHOICE, .id = UI_SelectEquipRow(corner, slot),
                                                .bare = 1, .seat = player + 1, .step = step, .cells = slot_cells(corner, slot)});
         }

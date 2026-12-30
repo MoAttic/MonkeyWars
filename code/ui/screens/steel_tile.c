@@ -92,7 +92,8 @@ int SteelTile_Build(const SteelTile *tile, MwuiNode out[STEEL_TILE_NODES]) {
         out[count++] = box(foot_of(tile->cells), tile->lit ? tile->glow : mix_rgb(FOOT_DARK, tile->glow, 140));
     }
     if (tile->shape != nullptr) {
-        const uint32_t floor = tile->lit ? mix_rgb(tile->glow != 0 ? tile->glow : STEEL_LIT_EDGE, 0xFFFFFF, 90) : (uint32_t)CUT_IDLE;
+        const uint32_t behind = tile->glow != 0 ? tile->glow : (uint32_t)STEEL_LIT_EDGE; /* the light a lit cut lets through */
+        const uint32_t floor = tile->lit ? mix_rgb(behind, 0xFFFFFF, 90) : (uint32_t)CUT_IDLE;
         out[count++] = ink(tile->shape, moved(tile->shape_cells, CUT_LIGHT, CUT_LIGHT), CUT_EDGE, 120);
         out[count++] = ink(tile->shape, moved(tile->shape_cells, -CUT_SHADE, -CUT_SHADE), CUT_DEEP, SOLID);
         out[count++] = ink(tile->shape, tile->shape_cells, floor, SOLID);
@@ -113,8 +114,8 @@ static MwuiNode arrow(const SteelSelector *selector, bool after) {
     const float x = after ? at.x + at.w - ARROW_IN - ARROW_WIDE : at.x + ARROW_IN;
     const float y = at.y + 0.5f * (at.h - FOOT_UP - FOOT_HIGH - ARROW_HIGH);
     const bool leads = after ? selector->after : selector->before;
-    return ink(after ? UI_ART_INK_ARROW_RIGHT : UI_ART_INK_ARROW_LEFT, (MwuiCells){x, y, ARROW_WIDE, ARROW_HIGH}, selector->rgb,
-               leads ? SOLID : ARROW_SHUT);
+    const char *key = after ? UI_ART_INK_ARROW_RIGHT : UI_ART_INK_ARROW_LEFT;
+    return ink(key, (MwuiCells){x, y, ARROW_WIDE, ARROW_HIGH}, selector->rgb, leads ? SOLID : ARROW_SHUT);
 }
 
 /** Tells whether the light of a choice is on. */

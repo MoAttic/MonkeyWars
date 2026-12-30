@@ -189,53 +189,12 @@ void Gobjinst_LoadModel(void *actor, void *directory, int32_t bank, int32_t extr
     Seam_NoteInt(extra);
 }
 
+int32_t Scene_FindModelIdIndex(void *world, int32_t id) {
+    (void)world;
+    return id < 99 ? id % 4 : -1; /* the world of this test has no model from 99 on */
+}
+
 void *Scene_FindActorDefinition(void *world, int32_t id, int32_t kind) {
     (void)world;
     return Test_FindActorDefinition(id, kind);
-}
-
-void *Scene_GetActorDefinition(void *world, int index) {
-    (void)world;
-    return Test_GetModelDefinition(index);
-}
-
-/* A locked resource is a handle: a pointer to the pointer to its data. */
-static unsigned char s_resource[64];
-static void *s_handle = (void *)s_resource;
-static int s_locks;
-
-int32_t GetDirectoryEntry(void *directory, int32_t bank, int32_t index) {
-    (void)directory;
-    return bank * 100 + index;
-}
-
-void *Cache_RequestResource(int32_t, uint32_t key, uint32_t, uint32_t, uint32_t, uintptr_t, void *,
-                            const char *, uint32_t) {
-    /* The second request of a model is for its info, which names the definition of its table row.
-     */
-    s_resource[28] = (unsigned char)((key - 1u) % 100u);
-    s_resource[29] = 0;
-    s_locks++;
-    return (void *)&s_handle;
-}
-
-void Cache_UnlockResource(void *cache, void *resource) {
-    (void)cache;
-    (void)resource;
-    s_locks--;
-}
-
-int Seam_Locks(void) {
-    return s_locks;
-}
-
-int32_t LocatePackSection(void *data, int32_t offset, int32_t section, int32_t *size) {
-    (void)data;
-    *size = 32;
-    return offset + section + 1;
-}
-
-void *GetPackSection(void *table, int32_t section) {
-    (void)section;
-    return table;
 }

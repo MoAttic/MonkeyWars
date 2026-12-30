@@ -19,7 +19,6 @@
 #include <limits.h>
 #include <string.h>
 
-enum { IDS = 4 };
 
 extern void Preview_DrawMenuModelItem(MenuModelItem *item);
 extern s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTransform *preview,
@@ -48,8 +47,7 @@ float g_menuModelPreviewRollAndRotationScales[4] = {1.0f, 1.0f, 1.0f, 1.0f};
 static CVector3 drawn_scale;
 static float view_scale_x;
 static float stepped;
-static int draws, queued, updates, loads, unlocks, pitches, render_flags;
-static s32 loaded_index;
+static int draws, queued, updates, pitches, render_flags;
 static PreviewActorDefinition found_definition;
 static const PreviewActorDefinition *find_result;
 
@@ -180,49 +178,9 @@ void Gobjinst_DispatchActorTypeUpdate(char *actor) {
     (void)actor;
 }
 
-/* The resources of the model search: table entry i has the definition of character i. */
-static struct {
-    u8 prefix[28];
-    u16 definitionIndex;
-} model_header;
-static void *resource_box = &model_header;
-static s32 requested;
-
-s32 GetDirectoryEntry(void *directory, s32 bank, s32 index) {
-    (void)directory;
-    (void)bank;
-    requested = index;
-    return index;
-}
-
-void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size, u32 mode, uintptr_t owner,
-                            void *tag, const char *spare, u32 direct) {
-    (void)unused, (void)key, (void)source, (void)size, (void)mode, (void)owner, (void)tag,
-        (void)spare, (void)direct;
-    return (void *)&resource_box;
-}
-
-s32 LocatePackSection(void *data, s32 offset, s32 section, s32 *size) {
-    (void)data;
-    (void)section;
-    *size = (s32)sizeof model_header;
-    return offset;
-}
-
-void *GetPackSection(void *data, s32 section) {
-    (void)section;
-    model_header.definitionIndex = (u16)requested;
-    return data;
-}
-
-void *Scene_GetActorDefinition(void *world, int index) {
-    static PreviewActorDefinition definition;
-
+s32 Scene_FindModelIdIndex(void *world, s32 id) {
     (void)world;
-    definition.kind = 9;
-    definition.characterWord = 0;
-    memcpy(&definition.characterWord, &index, sizeof index);
-    return &definition;
+    return id == INT_MAX ? -1 : 0;
 }
 
 void Gobjinst_LoadModel(void *actor, void *directory, s32 bank, s32 extra) {
@@ -230,14 +188,6 @@ void Gobjinst_LoadModel(void *actor, void *directory, s32 bank, s32 extra) {
     (void)directory;
     (void)bank;
     (void)extra;
-    loaded_index = requested;
-    ++loads;
-}
-
-void Cache_UnlockResource(void *unused, void *resource) {
-    (void)unused;
-    (void)resource;
-    ++unlocks;
 }
 
 s32 Model_SetPreviewModel(void *preview, s32 model) {
@@ -329,9 +279,8 @@ static void check_tick_rates(void) {
     g_hudReferenceViewportHeight = 240;
     set_view(419.0f, 1999.0f);
     preview.modelLoaded = 1;
-    preview.updatePose = 0;
-    Preview_SetPreviewTransformUpdate(&preview, INT_MIN);
-    Test_Check(preview.updatePose == INT_MIN, "the update flag round trips");
+    Preview_SetSkin(&preview, 2);
+    Test_Check(preview.sub190.renderPass == 2, "a fighter wears the skin it is given");
     preview.pitchDegrees = 10;
     g_frameElapsedTime = 0.0f;
     for (size_t i = 0; i < sizeof hz / sizeof hz[0]; ++i) {
@@ -448,46 +397,11 @@ static void check_vectors(void) {
                "the turn starts at rest");
 }
 
-static void check_model_search(void) {
-    static union {
-        struct SceneModelIdTable table;
-        unsigned char bytes[sizeof(struct SceneModelIdTable) + IDS * sizeof(u16)];
-    } list;
-    u16 *entries = (u16 *)(list.bytes + __builtin_offsetof(struct SceneModelIdTable, entries));
-
-    for (int i = 0; i < IDS; ++i) {
-        entries[i] = 50;
-    }
-    g_world.modelIds = &list;
-    preview.actorKind = 9;
-    static const s32 counts[] = {0, -1, INT_MIN};
-    for (size_t i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
-        list.table.count = counts[i];
-        preview.sub190.type = 3;
-        loads = 0;
-        Preview_SelectPreviewModel(&preview, 50, 0, 0);
-        Test_Check(loads == 0 && preview.sub190.type == 0xFFFF, "an empty table selects nothing");
-    }
-    list.table.count = IDS;
-    loads = unlocks = 0;
-    Preview_SelectPreviewModel(&preview, INT_MAX, 0, 0);
-    Test_Check(loads == 0 && unlocks == 0, "an unknown id asks for no resource");
-    const bool nobody = Preview_SelectPreviewModel(&preview, 50, INT_MIN, INT_MAX);
-    Test_Check(!nobody && loads == 0 && unlocks == IDS * 2,
-               "a character no entry has releases every resource");
-    unlocks = 0;
-    const bool matched = Preview_SelectMatchingPreviewModel(&preview, 50, 0, 2);
-    Test_Check(matched && loads == 1 && loaded_index == 2 && unlocks == 6,
-               "the search stops at the first match");
-    Test_Check(preview.sub190.modelIndex == 2 && preview.sub190.type == 50, "and binds it");
-}
-
 int main(void) {
     check_missing_model();
     check_window_sizes();
     check_tick_rates();
     check_menu_item();
     check_vectors();
-    check_model_search();
     return 0;
 }

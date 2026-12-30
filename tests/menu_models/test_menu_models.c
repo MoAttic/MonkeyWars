@@ -466,7 +466,8 @@ void Cache_SetResourceActivityState(unsigned int state) {
 
 static s32 s_bust = 7; /* the character whose bust a bay may ask for */
 
-int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 player) {
+int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 player, s32 skin) {
+    Test_Check(skin == 0, "a player who chose no skin wears the first");
     Test_Check(model != nullptr && character == s_bust && (player == 0 || player == 2),
                "a bay loads the fighter of its player at its own place");
     ++s_previews;

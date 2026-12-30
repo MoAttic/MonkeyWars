@@ -67,9 +67,10 @@ void Geometry_DrawSoftDisc(const void *matrix, const uint8_t color[4], bool dept
 /** The distance between two angles the short way round. */
 static double apart(double a, double b) { return fabs(remainder(a - b, PREVIEW_FULL_TURN)); }
 
-/** The key stands above, left and in front of the model as the viewer sees it, in the colours of MoTech. */
+/** The key stands above, left and in front of the model as the viewer sees it. It is a neutral steel light, and a cool edge comes from
+ * behind. */
 static void check_light(void) {
-    static const u8 ambient[3] = {64, 70, 82}, diffuse[3] = {182, 174, 162};
+    static const u8 ambient[3] = {62, 68, 79}, diffuse[3] = {186, 189, 194};
     const Shared_ParticleLighting *light = Preview_StageLight();
     /* The front of a model faces +z and the camera mirrors the picture, so its right in the picture is -x. */
     const float front = (float)light->direction[2] / 120.0f, up = (float)light->direction[1] / 120.0f;
@@ -78,7 +79,7 @@ static void check_light(void) {
                "the key comes from above at the left front");
     Test_Check(light->direction[0] == 34 && light->direction[1] == 92 && light->direction[2] == 70, "the direction bytes");
     Test_Check(memcmp(light->ambient, ambient, 3) == 0 && memcmp(light->ambientCopy, ambient, 3) == 0, "the cool fill");
-    Test_Check(memcmp(light->diffuse, diffuse, 3) == 0 && memcmp(light->diffuseCopy, diffuse, 3) == 0, "the warm key");
+    Test_Check(memcmp(light->diffuse, diffuse, 3) == 0 && memcmp(light->diffuseCopy, diffuse, 3) == 0, "the steel key");
     Test_Check(Preview_StageLight() == light, "every preview reads one record");
 }
 
@@ -88,7 +89,7 @@ static void check_bay_light(void) {
     Test_Check(memcmp(bay->ambient, light->ambient, 3) == 0 && memcmp(bay->diffuse, light->diffuse, 3) == 0 &&
                    memcmp(bay->direction, light->direction, 3) == 0,
                "a bay keeps the light of the previews");
-    Test_Check(light->rim == 0 && bay->rim > 0, "and adds one of its own, which no other preview has");
+    Test_Check(light->rim > 0 && bay->rim > light->rim, "and has a stronger edge than a gun");
     Test_Check(bay->rimDirection[0] > 0 && bay->rimDirection[1] > 0 && bay->rimDirection[2] < 0, "from behind, above and the left");
 }
 

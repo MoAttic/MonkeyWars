@@ -324,15 +324,15 @@ static void check_equipment_page(const UI_Assets *assets)
 
 static void check_level_plates(const UI_Assets *assets)
 {
-    /* One player who is ready chooses for a bot, whose plates name its levels. */
+    /* One player who is ready chooses for a bot, whose selector names its level. */
     s_game = (UI_SelectState){0};
     s_game.seat[0] = (UI_SelectSeat){.seated = true, .number = 1, .costumes = 1, .name = "ADON"};
     s_game.seat[2] = (UI_SelectSeat){.seated = true, .choosing = true, .step = SELECT_STEP_LEVEL, .number = 3, .leveled = true, .level = 1,
                                      .levels = {true, true, true}, .costumes = 1, .name = "BASTILLE"};
     s_drives[0] = 2;
     open_screen(assets, UI_SELECT_OWNER_CHARACTER);
-    Test_Check(spelled("READY") && spelled("EASY") && spelled("NORMAL") && spelled("HARD"), "the badge and the plates show their words");
-    Test_Check(row_focusable(UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * 2), "a plate takes a press");
+    Test_Check(spelled("READY") && spelled("NORMAL") && !spelled("EASY") && !spelled("HARD"), "the badge and the level in force show their words");
+    Test_Check(row_focusable(UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * 2 + 1), "the level takes a press");
     Test_Check(press(MWUI_IN_OPTIONS, 0) == 1 && s_action.id == UI_SELECT_ID_CHARACTER_COSTUME && s_action.seat == 2,
                "the options input presses the strap for the bot");
     s_drives[0] = 0;

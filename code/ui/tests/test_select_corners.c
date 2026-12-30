@@ -174,21 +174,17 @@ static void check_places(void) {
         {{{.seated = true, .chosen = true}, {0}}, SELECT_PLACE_WHOLE, SELECT_PLACE_NONE},
         {{{.seated = true, .ready = true}, {0}}, SELECT_PLACE_WHOLE, SELECT_PLACE_NONE},
         {{{.seated = true}, {0}}, SELECT_PLACE_NONE, SELECT_PLACE_NONE},
-        {{{.seated = true, .leveled = true}, {.seated = true, .leveled = true}}, SELECT_PLACE_NONE, SELECT_PLACE_NONE},
-        {{{.seated = true, .chosen = true, .leveled = true}, {0}}, SELECT_PLACE_OUTER, SELECT_PLACE_NONE},
-        {{{.seated = true, .ready = true}, {.seated = true, .leveled = true}}, SELECT_PLACE_WHOLE, SELECT_PLACE_NONE},
-        {{{.seated = true, .ready = true}, {.seated = true, .chosen = true, .leveled = true}}, SELECT_PLACE_NONE, SELECT_PLACE_OUTER},
-        {{{.seated = true, .ready = true, .leveled = true}, {.seated = true, .ready = true, .leveled = true}}, SELECT_PLACE_LEFT, SELECT_PLACE_RIGHT},
-        {{{.seated = true, .chosen = true}, {.seated = true, .ready = true, .leveled = true}}, SELECT_PLACE_WHOLE, SELECT_PLACE_NONE},
+        {{{.seated = true}, {.seated = true}}, SELECT_PLACE_NONE, SELECT_PLACE_NONE},
+        {{{.seated = true, .ready = true}, {.seated = true}}, SELECT_PLACE_WHOLE, SELECT_PLACE_NONE},
+        {{{.seated = true, .ready = true}, {.seated = true, .chosen = true}}, SELECT_PLACE_NONE, SELECT_PLACE_WHOLE},
+        {{{.seated = true, .ready = true}, {.seated = true, .ready = true}}, SELECT_PLACE_LEFT, SELECT_PLACE_RIGHT},
+        {{{.seated = true, .chosen = true}, {.seated = true, .ready = true}}, SELECT_PLACE_WHOLE, SELECT_PLACE_NONE},
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         SelectPlace places[2];
         SelectCorner_Places(cases[i].pair, places);
         Test_Check(places[0] == cases[i].first && places[1] == cases[i].second, "the corner shows its fighters in their places");
     }
-    Test_Check(!SelectPlace_IsRight(SELECT_PLACE_LEFT, true) && SelectPlace_IsRight(SELECT_PLACE_RIGHT, false) &&
-                   !SelectPlace_IsRight(SELECT_PLACE_OUTER, false) && SelectPlace_IsRight(SELECT_PLACE_OUTER, true),
-               "the outer half lies at the edge of the page");
     const MwuiCells bay = {18, 15, 68, 79}, left = SelectHalf_Cells(bay, false), right = SelectHalf_Cells(bay, true);
     Test_Check(left.x == bay.x && right.x + right.w == bay.x + bay.w && left.w == right.w && right.x - left.x - left.w == SELECT_HALF_GAP,
                "the halves fill the bay but for the strip between them");

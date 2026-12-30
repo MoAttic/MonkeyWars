@@ -90,8 +90,8 @@ void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity) {
 }
 s32 Model_SetPreviewModel(void *record, s32 count) { return (void)record, count; }
 void Menu_PlaceLoadoutItem(struct MenuModelItem *item, s32 player) { (void)item, (void)player; }
-int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 player) {
-    return (void)model, (void)character, (void)player, MOTECH_OK;
+int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 player, s32 skin) {
+    return (void)model, (void)character, (void)player, (void)skin, MOTECH_OK;
 }
 bool Menu_BayWaits(int seat) { return (void)seat, false; }
 void G_FrontendSetModeOne(int flag) { (void)flag; }

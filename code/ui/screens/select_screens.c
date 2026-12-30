@@ -528,8 +528,8 @@ static void aim_plates(UI_SelectState *state) {
             continue;
         }
         const int number = state->seat[seat].number;
-        bay_motion_aim(plates, number, place == SELECT_PLACE_OUTER ? BAY_WIDTH_WIDE : BAY_WIDTH_CLASSIC,
-                       plates->menu == number ? BAY_DOOR_SLIDE : BAY_SNAP);
+        const int width = place == SELECT_PLACE_OUTER ? BAY_WIDTH_WIDE : BAY_WIDTH_CLASSIC;
+        bay_motion_aim(plates, number, width, plates->menu == number ? BAY_DOOR_SLIDE : BAY_SNAP);
     }
 }
 
@@ -724,6 +724,42 @@ static int level_beside(const UI_SelectSeat *entry, int seat, int level, int way
 }
 
 /**
+ * Adds the plate of one level of a bot. The level in force is a plate of gold among those of steel. A level its fighter does not play
+ * on is dim and takes no press.
+ * @param page The page.
+ * @param seat The seat.
+ * @param part The half of the bay the plates stand in.
+ * @param entry The bot.
+ * @param level The level.
+ * @param at The part of the plate that shows.
+ * @param stands Whether the plate shows as a whole and has its word.
+ */
+static void add_level_plate(PageNodes *page, int seat, const SeatPart *part, const UI_SelectSeat *entry, int level, MwuiCells at, bool stands) {
+    static MwuiStep steps[UI_SELECT_SEATS][UI_SELECT_LEVELS];
+    static const char *const words[UI_SELECT_LEVELS] = {"select.level.0", "select.level.1", "select.level.2"};
+    const bool takes = !entry->choosing || entry->step == SELECT_STEP_LEVEL;
+    const bool lit = level == entry->level;
+    if (at.w > 2.0f * PLATE_RIM && lit) {
+        add_metal(page, seat, part, at, k_plate.gold, k_plate.gold_light);
+    } else if (at.w > 2.0f * PLATE_RIM) {
+        add_metal(page, seat, part, at, k_plate.steel, k_plate.steel_light);
+    }
+    const int alpha = entry->levels[level] ? 0 : LEVEL_SHUT_ALPHA;
+    const MwuiCells word = {at.x + PLATE_WORDS_IN, at.y, at.w - PLATE_WORDS_IN, at.h};
+    if (stands) {
+        add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = words[level], .bare = 1, .thin = 1,
+                                        .bank = lit ? UI_FONT_STYLE_THIN_WHITE : UI_FONT_STYLE_THIN_GOLD,
+                                        .align = MWUI_ALIGN_CENTRE, .alpha = alpha, .letters = LEVEL_LETTERS,
+                                        .grow = part->grow, .cells = word});
+    }
+    if (entry->levels[level] && takes) {
+        steps[seat][level] = (MwuiStep){.up = level_beside(entry, seat, level, 1), .down = level_beside(entry, seat, level, -1)};
+        add_seat(page, seat, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * seat + level,
+                                        .bare = 1, .step = &steps[seat][level], .grow = part->grow, .cells = at});
+    }
+}
+
+/**
  * Adds what stands beside the portrait of a bot: the three plates of its level, the hardest on top, and while its team is chosen the
  * emblems over the plate of the level it has. The level in force is a plate of gold among those of steel. A level its fighter does not
  * play on is dim and takes no press. While the portrait slides, the plates are cut at its edge and have no words yet.
@@ -735,10 +771,7 @@ static int level_beside(const UI_SelectSeat *entry, int seat, int level, int way
  * @param teams How many teams the match has.
  */
 static void add_levels(PageNodes *page, int seat, MwuiCells bay, const SeatPart *portrait, const UI_SelectSeat *entry, int teams) {
-    static MwuiStep steps[UI_SELECT_SEATS][UI_SELECT_LEVELS];
     const bool sides = entry->choosing && entry->step == SELECT_STEP_TEAM;
-    const bool takes = !entry->choosing || entry->step == SELECT_STEP_LEVEL;
-    static const char *const words[UI_SELECT_LEVELS] = {"select.level.0", "select.level.1", "select.level.2"};
     const bool right = !seat_is_right(seat); /* the half the portrait leaves free */
     const SeatPart part = {SelectHalf_Cells(bay, right), SelectHalf_Grow(bay_grow(seat, page->gives), right)};
     /* The game draws the portrait under the page, so the black ends at the edge of the portrait. */
@@ -760,23 +793,7 @@ static void add_levels(PageNodes *page, int seat, MwuiCells bay, const SeatPart 
         }
         const float y = part.cells.y + part.cells.h - LEVEL_HIGH - (sides ? 0.0f : LEVEL_PITCH * (float)level);
         const MwuiCells at = {left, y, fmaxf(end - left, 0.0f), LEVEL_HIGH};
-        const bool lit = level == entry->level;
-        if (at.w > 2.0f * PLATE_RIM) {
-            add_metal(page, seat, &part, at, lit ? k_plate.gold : k_plate.steel, lit ? k_plate.gold_light : k_plate.steel_light);
-        }
-        const int alpha = entry->levels[level] ? 0 : LEVEL_SHUT_ALPHA;
-        const MwuiCells word = {at.x + PLATE_WORDS_IN, at.y, at.w - PLATE_WORDS_IN, at.h};
-        if (stands) {
-            add_seat(page, seat, (MwuiNode){.kind = MWUI_LABEL, .text_key = words[level], .bare = 1, .thin = 1,
-                                            .bank = lit ? UI_FONT_STYLE_THIN_WHITE : UI_FONT_STYLE_THIN_GOLD,
-                                            .align = MWUI_ALIGN_CENTRE, .alpha = alpha, .letters = LEVEL_LETTERS,
-                                            .grow = part.grow, .cells = word});
-        }
-        if (entry->levels[level] && takes) {
-            steps[seat][level] = (MwuiStep){.up = level_beside(entry, seat, level, 1), .down = level_beside(entry, seat, level, -1)};
-            add_seat(page, seat, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * seat + level,
-                                            .bare = 1, .step = &steps[seat][level], .grow = part.grow, .cells = at});
-        }
+        add_level_plate(page, seat, &part, entry, level, at, stands);
     }
 }
 
@@ -1708,7 +1725,8 @@ static void add_fighter(PageNodes *page, const UI_SelectState *state, int seat, 
     const SeatPart part = portrait_part(state, seat, bay, page->gives, place);
     const bool ready = !entry->choosing, alone = place == SELECT_PLACE_WHOLE || place == SELECT_PLACE_OUTER;
     /* The plates stay until the portrait has slid back over them. */
-    if (place == SELECT_PLACE_OUTER || (alone && entry->leveled && plates_share(state, seat) > 0.0f)) {
+    const bool covers = alone && entry->leveled && plates_share(state, seat) > 0.0f;
+    if (place == SELECT_PLACE_OUTER || covers) {
         add_levels(page, seat, bay, &part, entry, state->teams);
     }
     add_bay(page, seat, !state->waiting[seat], UI_SELECT_ID_CHARACTER_VIEW, part);
@@ -1803,32 +1821,44 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     return &root;
 }
 
+/**
+ * Builds character select again when something on it moved.
+ * @param moved Whether it did.
+ * @return MOTECH_OK or the refusal of the build.
+ */
+static int refresh_characters(bool moved) {
+    return moved ? UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) : MOTECH_OK;
+}
+
+/**
+ * Moves the plates of every seat on.
+ * @param seconds The time that went by.
+ * @return Whether one of them moved.
+ */
+static bool slide_plates(double seconds) {
+    bool slid = false;
+    for (int seat = 0; seat < UI_SELECT_SEATS; seat++) {
+        slid = bay_motion_step(&s_state.plates[seat], seconds) || slid;
+    }
+    return slid;
+}
+
 int UI_SelectStep(double seconds) {
     s_ring_stands = UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && UI_SceneSettled(UI_LAYER_MENU);
     /* A window of another shape holds another part of the ring, or has other room for its tabs. */
     const int sides = window_sides();
     const bool reshaped = sides != s_sides || window_tab_room(sides) != s_tab_room;
-    if (s_ring_stands && reshaped) {
-        const int status = UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER);
-        if (status != MOTECH_OK) {
-            return status;
-        }
+    int status = refresh_characters(s_ring_stands && reshaped);
+    if (status != MOTECH_OK) {
+        return status;
     }
-    if (s_ring_stands && grid_shift_step(&s_ring_shift, seconds)) {
-        const int status = UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER);
-        if (status != MOTECH_OK) {
-            return status;
-        }
+    status = refresh_characters(s_ring_stands && grid_shift_step(&s_ring_shift, seconds));
+    if (status != MOTECH_OK) {
+        return status;
     }
-    bool slid = false;
-    for (int seat = 0; s_ring_stands && seat < UI_SELECT_SEATS; seat++) {
-        slid = bay_motion_step(&s_state.plates[seat], seconds) || slid;
-    }
-    if (slid) {
-        const int status = UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER);
-        if (status != MOTECH_OK) {
-            return status;
-        }
+    status = refresh_characters(s_ring_stands && slide_plates(seconds));
+    if (status != MOTECH_OK) {
+        return status;
     }
     if (!bay_motion_moves(&s_bays) || UI_ScreenTop(UI_LAYER_MENU) != s_bays.menu || !UI_SceneSettled(UI_LAYER_MENU)) {
         return MOTECH_OK; /* the bays move once the doors of their menu have shut */
@@ -1879,6 +1909,58 @@ static const MwuiNode k_equip_strap_right[] = {
 };
 
 /**
+ * Adds the badge of a slot that holds an item, or the one of OK. It is bright under the cursor and for a player who has confirmed.
+ * @param page The page.
+ * @param corner The corner.
+ * @param slot The slot.
+ * @param loadout What the player of the rack has.
+ * @param bare Whether the bays leave the rack free.
+ */
+static void add_badge(PageNodes *page, int corner, int slot, const UI_SelectLoadout *loadout, bool bare) {
+    const char *key = UI_ART_OK;
+    if (slot != UI_SELECT_EQUIP_COLUMNS) {
+        UI_BadgeKey(loadout->badge[slot], s_badge_keys[corner][slot]);
+        key = s_badge_keys[corner][slot];
+    }
+    if (!bare) {
+        return;
+    }
+    const MwuiCells at = badge_cells(corner, slot);
+    const bool bright = slot == loadout->column || !loadout->choosing;
+    add_inner(page, corner, (MwuiNode){.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .cells = at});
+    add_inner(page, corner, picture(key, at, bright ? BADGE_ALPHA_CHOSEN : BADGE_ALPHA_IDLE));
+}
+
+/**
+ * Adds a slot of a rack: a plate over one with nothing in it, the badge of its item or of OK, and the row the cursor stands on.
+ * @param page The page.
+ * @param corner The corner.
+ * @param slot The slot.
+ * @param player The player whose rack it is.
+ * @param loadout What that player has.
+ * @param bare Whether the bays leave the rack free.
+ */
+static void add_rack_slot(PageNodes *page, int corner, int slot, int player, const UI_SelectLoadout *loadout, bool bare) {
+    const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
+    const bool turns = ok ? loadout->seated : loadout->seated && !loadout->fixed; /* a slot the player has */
+    const bool free = turns && !ok && loadout->badge[slot] < 0;
+    const bool plated = free || !turns;
+    if (plated && bare) {
+        add_plate(page, corner, slot);
+    }
+    if (!turns) {
+        return;
+    }
+    if (!free) {
+        add_badge(page, corner, slot, loadout, bare);
+    }
+    if (loadout->choosing) {
+        add_inner(page, corner, (MwuiNode){.kind = ok ? MWUI_BUTTON : MWUI_CHOICE, .id = UI_SelectEquipRow(corner, slot),
+                                           .bare = 1, .seat = player + 1, .cells = slot_cells(corner, slot)});
+    }
+}
+
+/**
  * Builds the bays and the racks of the corners: the badge of the item in each column and OK in the last slot. The rack of a
  * player who chooses takes the cursor of that player alone, also while a bay that closes still covers what it shows.
  * @param state The select state.
@@ -1899,31 +1981,7 @@ static MwuiNode build_racks(const UI_SelectState *state) {
             add_player_badge(&page, i, bay, player + 1);
         }
         for (int slot = 0; slot < RACK_SLOTS; slot++) {
-            const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
-            const bool turns = ok ? loadout->seated : loadout->seated && !loadout->fixed; /* a slot the player has */
-            const bool free = turns && !ok && loadout->badge[slot] < 0;
-            const bool plated = free || !turns;
-            if (plated && width <= BAY_WIDTH_CLASSIC) {
-                add_plate(&page, i, slot);
-            }
-            if (!turns) {
-                continue;
-            }
-            const char *key = UI_ART_OK;
-            if (!ok && !free) {
-                UI_BadgeKey(loadout->badge[slot], s_badge_keys[i][slot]);
-                key = s_badge_keys[i][slot];
-            }
-            const MwuiCells at = badge_cells(i, slot);
-            if (width <= BAY_WIDTH_CLASSIC && !free) {
-                add_inner(&page, i, (MwuiNode){.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .cells = at});
-                add_inner(&page, i, picture(key, at, slot == loadout->column || !loadout->choosing ? BADGE_ALPHA_CHOSEN
-                                                                                                   : BADGE_ALPHA_IDLE));
-            }
-            if (loadout->choosing) {
-                add_inner(&page, i, (MwuiNode){.kind = ok ? MWUI_BUTTON : MWUI_CHOICE, .id = UI_SelectEquipRow(i, slot),
-                                               .bare = 1, .seat = player + 1, .cells = slot_cells(i, slot)});
-            }
+            add_rack_slot(&page, i, slot, player, loadout, width <= BAY_WIDTH_CLASSIC);
         }
     }
     return page_of(&page);
@@ -1945,7 +2003,9 @@ static MwuiNode build_items(const UI_SelectState *state) {
     for (int i = 0; i < SELECT_CORNERS; i++) {
         const UI_SelectLoadout *loadout = &state->loadout[UI_SelectRackPlayer(state, i)];
         add(&page, picture(UI_ART_DOT, (MwuiCells){138, k_dot_y[i], 6, 6}, ITEM_NAME_ALPHA));
-        if (!loadout->choosing || loadout->fixed || loadout->column < 0 || loadout->column >= UI_SELECT_EQUIP_COLUMNS) {
+        const bool turns = loadout->choosing && !loadout->fixed;
+        const bool item = loadout->column >= 0 && loadout->column < UI_SELECT_EQUIP_COLUMNS;
+        if (!turns || !item) {
             continue;
         }
         const Wire *wire = &k_wires[i][loadout->column];
@@ -2191,7 +2251,9 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
                  {UI_SELECT_ID_EQUIP_ITEM_VIEW, SELECT_CORNERS, k_item},
                  {UI_SELECT_ID_TREE_VIEW, SELECT_CORNERS, k_bay},
                  {UI_SELECT_ID_CAREER_VIEW, SELECT_CORNERS, k_bay}};
-    if (!out || !isfinite(target_w) || !isfinite(target_h) || !(target_w > 0.0f) || !(target_h > 0.0f)) {
+    const bool finite = isfinite(target_w) && isfinite(target_h);
+    const bool large = target_w > 0.0f && target_h > 0.0f;
+    if (!out || !finite || !large) {
         return MOTECH_ERR_INVALID;
     }
     for (size_t i = 0; i < sizeof views / sizeof views[0]; i++) {

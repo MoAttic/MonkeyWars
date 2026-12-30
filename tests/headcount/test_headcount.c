@@ -80,7 +80,7 @@ static void check_every_count(const HeadcountLimits *limits) {
 
 static void check_named_edges(void) {
     const HeadcountLimits match = Headcount_MatchLimits(4), two = Headcount_MatchLimits(2), full = Headcount_MatchLimits(COM_SEAT_MAX);
-    Test_Check(match.min_humans == 0 && match.max_humans == IN_PLAYERS && match.max_bots == 4 && match.min_total == 2 &&
+    Test_Check(match.min_humans == 0 && match.max_humans == 4 && match.max_bots == 4 && match.min_total == 2 &&
                    match.max_total == 4,
                "a match of four has up to four humans or bots, two together at least");
     Test_Check(two.max_humans == 2 && full.max_humans == IN_PLAYERS && full.max_total == COM_SEAT_MAX, "the limit rules the match");

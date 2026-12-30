@@ -73,7 +73,12 @@ static void check(const uint8_t *definitions)
 static int run(const char *dir, const Edition *ed)
 {
     char path[1024];
-    (void)snprintf(path, sizeof path, "%s/baserom.%s.z64", dir, ed->id);
+    const int length = snprintf(path, sizeof path, "%s/baserom.%s.z64", dir, ed->id);
+    if (length < 0 || (size_t)length >= sizeof path) {
+        (void)fprintf(stderr, "fighter_bodies_rom: the path of edition %s does not fit\n", ed->id);
+        failures++;
+        return 0;
+    }
     FILE *f = fopen(path, "rb");
     if (!f) return 0;
     uint8_t *world = malloc(ed->size);

@@ -203,6 +203,18 @@ static bool file_has(const char *text)
     return strstr(s_file, text) != nullptr;
 }
 
+/** Tells whether two records are the same to the byte, padding too. Take the earlier one with memcpy. */
+static bool same_bytes(const void *left, const void *right, size_t size)
+{
+    return memcmp(left, right, size) == 0;
+}
+
+/** Tells whether the level flags of one game mode hold the arena. */
+static bool holds_arena(const u8 *flags)
+{
+    return (flags[0] & (1U << (unsigned)ARENA)) != 0;
+}
+
 /* ---- the tests ------------------------------------------------------------------------------------------------------- */
 
 /** A match and each trial of the cartridge go to the card and make no save file. */
@@ -221,7 +233,7 @@ static void cartridge_goes_to_the_card(void)
             continue; /* the preset of a timed trial comes from the cartridge */
         }
         Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && s_card_writes == 1 && s_file_writes == 0, "a won trial writes the card");
-        Test_Check((s_card.levelFlags[mode - 1][0] >> ARENA & 1) == 1, "which holds the trial");
+        Test_Check(holds_arena(s_card.levelFlags[mode - 1]), "which holds the trial");
     }
     begin(nullptr);
     s_card_status = MOTECH_ERR_IO;
@@ -246,7 +258,9 @@ static void the_rest_goes_to_the_file(void)
     };
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
         begin(nullptr);
-        const Profile card = s_card, before = g_localPlayerProfiles[0];
+        const Profile card = s_card;
+        Profile before;
+        memcpy(&before, &g_localPlayerProfiles[0], sizeof before);
         int kind = rows[i].kind;
         if (kind < 0) {
             char id[32];
@@ -262,7 +276,7 @@ static void the_rest_goes_to_the_file(void)
         Test_Check(s_file_writes == 1 && file_has(rows[i].entry) && file_has("\"matches\": 1") && file_has("\"frags\": 12") &&
                        file_has("\"wins\": 1"),
                    rows[i].what);
-        Test_Check(memcmp(&g_localPlayerProfiles[0], &before, sizeof before) == 0, "the record in memory stays as it was");
+        Test_Check(same_bytes(&g_localPlayerProfiles[0], &before, sizeof before), "the record in memory stays as it was");
         Test_Check(Achieve_CanSavePlayers() && Achieve_SavePlayers() == MOTECH_OK && s_card_writes == 0 && s_file_writes == 2 &&
                        strcmp(Achieve_SaveText(), "PLAYER SAVED") == 0,
                    "SAVE writes the file and never the card");
@@ -319,27 +333,29 @@ static void only_the_player_decides(void)
 static void a_run_stays_off_the_card(void)
 {
     begin(nullptr);
-    const Profile before = g_localPlayerProfiles[0];
+    Profile before;
+    memcpy(&before, &g_localPlayerProfiles[0], sizeof before);
     match(PLAY_MODE_TRIALS_GRAPH, ARENA, MODES_KIND_BLOOD_LUST);
     Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && s_card_writes == 0, "a won room writes no card");
     Test_Check(Achieve_SavePlayers() == MOTECH_OK && s_card_writes == 0 && s_file_writes == 1, "SAVE writes the file");
-    Test_Check(memcmp(&g_localPlayerProfiles[0], &before, sizeof before) == 0, "the record stays as it was");
+    Test_Check(same_bytes(&g_localPlayerProfiles[0], &before, sizeof before), "the record stays as it was");
 }
 
 /** A mod that changes the rules starts from the player of the card and keeps a record of its own from then on. */
 static void a_mod_keeps_its_own(void)
 {
     begin("arcade");
-    const Profile card = s_card;
+    Profile card;
+    memcpy(&card, &s_card, sizeof card);
     Test_Check(g_localPlayerProfiles[0].deaths == WINS_BEFORE, "the mod starts from the player of the card");
     match(1, ARENA, MODES_KIND_BLOOD_LUST);
     Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && s_card_writes == 0 && s_file_writes == 1 && file_has("\"arcade\""),
                "a trial of the mod goes to the save file");
-    Test_Check(memcmp(&s_card, &card, sizeof card) == 0, "the card stays as it was");
+    Test_Check(same_bytes(&s_card, &card, sizeof card), "the card stays as it was");
 
     Player_InitializeProfiles();
     PlayerStore_Close();
-    Test_Check(PlayerStore_Load(0, SLOT, PLACE) == MOTECH_OK && (g_localPlayerProfiles[0].levelFlags[0][0] >> ARENA & 1) == 1 &&
+    Test_Check(PlayerStore_Load(0, SLOT, PLACE) == MOTECH_OK && holds_arena(g_localPlayerProfiles[0].levelFlags[0]) &&
                    g_localPlayerProfiles[0].player == SLOT && g_localPlayerProfiles[0].owner == PLACE,
                "the next visit goes on with the trial of the mod");
 

@@ -10,6 +10,26 @@
     "\"collision\":\"" ARENA "/collision.bin\",\"surfaces\":[" surfaces "],\"starts\":[],\"instances\":[],"        \
     "\"pickups\":[]" more "}"
 #define SURFACES "{\"solid\":true},{\"solid\":false,\"water_y\":-0.5,\"damage\":2}"
+
+/* The parts of the member lighting as MonkeyWarsModInstaller writes them. */
+#define NORMALS "{\"form\":\"vertex\"}"
+#define LIGHT(type, color, intensity, shadow, direction)                                                           \
+    "{\"type\":" type ",\"color\":" color ",\"intensity\":" intensity ",\"shadow\":" shadow                        \
+    ",\"direction\":" direction "}"
+#define SUN LIGHT("\"directional\"", "[0.5,0.25,0]", "1", "false", "[0.6,-0.8,0]")
+#define RIG(ambient, lights) "{\"form\":\"level\",\"ambient\":" ambient ",\"lights\":[" lights "]}"
+#define GOOD_RIG RIG("[1,1,1]", SUN)
+#define FOG(color, near_at, far_at) "{\"color\":" color ",\"near\":" near_at ",\"far\":" far_at "}"
+#define GOOD_FOG FOG("[0,0.5,1]", "2.5", "40")
+#define REGION(more) "{\"form\":\"region\",\"fog\":" GOOD_FOG more "}"
+#define ABSENT "{\"form\":\"absent\"}"
+#define LIGHTING(normals, rig, fog, baked, hints)                                                                  \
+    ",\"lighting\":{\"normals\":" normals ",\"light_rig\":" rig ",\"fog\":" fog ",\"baked\":" baked                \
+    ",\"dynamic_hints\":" hints "}"
+#define WITH_RIG(rig) LEVEL(SURFACES, LIGHTING(NORMALS, rig, REGION(""), ABSENT, ABSENT))
+#define WITH_LIGHT(type, color, intensity, shadow, direction)                                                      \
+    WITH_RIG(RIG("[1,1,1]", LIGHT(type, color, intensity, shadow, direction)))
+#define WITH_FOG(fog) LEVEL(SURFACES, LIGHTING(NORMALS, GOOD_RIG, fog, ABSENT, ABSENT))
 static const char *const GLB_JSON =
     "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":44}],"
     "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
@@ -129,6 +149,92 @@ static void test_refusals(void)
     }
 }
 
+/** A whole member lighting is taken, with and without fog under water, by both loaders. */
+static void test_lighting(void)
+{
+    static const char *const good[] = {
+        LEVEL(SURFACES, ""),
+        LEVEL(SURFACES, LIGHTING(NORMALS, GOOD_RIG, REGION(""), ABSENT, ABSENT)),
+        LEVEL(SURFACES, LIGHTING(NORMALS, GOOD_RIG, REGION(",\"underwater\":" GOOD_FOG),
+                                 "{\"form\":\"light_volumes\"}", ABSENT)),
+    };
+    for (size_t i = 0; i < sizeof good / sizeof *good; ++i) {
+        for (int solid = 0; solid < 2; ++solid) {
+            Pack_ArenaFile file;
+            s_solid = solid != 0;
+            CHECK(load(good[i], 2, 1, &file) == MOTECH_OK);
+            CHECK(file.surface_count == 2 && file.solid.tri_count == 1);
+            Pack_ArenaFree(&file);
+        }
+    }
+    s_solid = false;
+}
+
+/** Each defect of the member lighting refuses the arena, for both loaders, and leaves it empty. */
+static void test_lighting_refusals(void)
+{
+    static const char *const bad[] = {
+        LEVEL(SURFACES, ",\"lighting\":null"),
+        LEVEL(SURFACES, ",\"lighting\":[]"),
+        LEVEL(SURFACES, ",\"lighting\":{}"),
+        /* A part is missing. */
+        LEVEL(SURFACES, ",\"lighting\":{\"light_rig\":" GOOD_RIG ",\"fog\":" REGION("") ",\"baked\":" ABSENT
+                        ",\"dynamic_hints\":" ABSENT "}"),
+        LEVEL(SURFACES, ",\"lighting\":{\"normals\":" NORMALS ",\"fog\":" REGION("") ",\"baked\":" ABSENT
+                        ",\"dynamic_hints\":" ABSENT "}"),
+        LEVEL(SURFACES, ",\"lighting\":{\"normals\":" NORMALS ",\"light_rig\":" GOOD_RIG ",\"baked\":" ABSENT
+                        ",\"dynamic_hints\":" ABSENT "}"),
+        LEVEL(SURFACES, ",\"lighting\":{\"normals\":" NORMALS ",\"light_rig\":" GOOD_RIG ",\"fog\":" REGION("")
+                        ",\"dynamic_hints\":" ABSENT "}"),
+        LEVEL(SURFACES, ",\"lighting\":{\"normals\":" NORMALS ",\"light_rig\":" GOOD_RIG ",\"fog\":" REGION("")
+                        ",\"baked\":" ABSENT "}"),
+        /* A member too many. */
+        LEVEL(SURFACES, ",\"lighting\":{\"normals\":" NORMALS ",\"light_rig\":" GOOD_RIG ",\"fog\":" REGION("")
+                        ",\"baked\":" ABSENT ",\"dynamic_hints\":" ABSENT ",\"sky\":{}}"),
+        LEVEL(SURFACES, LIGHTING("{\"form\":\"face\"}", GOOD_RIG, REGION(""), ABSENT, ABSENT)),
+        LEVEL(SURFACES, LIGHTING("{\"form\":\"vertex\",\"x\":1}", GOOD_RIG, REGION(""), ABSENT, ABSENT)),
+        LEVEL(SURFACES, LIGHTING("\"vertex\"", GOOD_RIG, REGION(""), ABSENT, ABSENT)),
+        /* The spelling of the catalog is not that of a level. */
+        LEVEL(SURFACES, LIGHTING(NORMALS, GOOD_RIG, REGION(""), "{\"form\":\"light-volumes\"}", ABSENT)),
+        LEVEL(SURFACES, LIGHTING(NORMALS, GOOD_RIG, REGION(""), "{}", ABSENT)),
+        LEVEL(SURFACES, LIGHTING(NORMALS, GOOD_RIG, REGION(""), ABSENT, "{\"form\":\"lights\"}")),
+        WITH_RIG("{\"form\":\"game\",\"ambient\":[1,1,1],\"lights\":[" SUN "]}"),
+        WITH_RIG("{\"form\":\"level\",\"lights\":[" SUN "]}"),
+        WITH_RIG("{\"form\":\"level\",\"ambient\":[1,1,1]}"),
+        WITH_RIG("{\"form\":\"level\",\"ambient\":[1,1,1],\"lights\":[" SUN "],\"x\":1}"),
+        WITH_RIG(RIG("[1,1]", SUN)),
+        WITH_RIG(RIG("[1,1,1.5]", SUN)),
+        WITH_RIG(RIG("[1,1,1]", "")),
+        WITH_RIG(RIG("[1,1,1]", SUN "," SUN)),
+        WITH_LIGHT("\"point\"", "[1,1,1]", "1", "false", "[0,-1,0]"),
+        WITH_LIGHT("\"directional\"", "[1,-0.1,1]", "1", "false", "[0,-1,0]"),
+        WITH_LIGHT("\"directional\"", "[1,1,1]", "-1", "false", "[0,-1,0]"),
+        WITH_LIGHT("\"directional\"", "[1,1,1]", "\"1\"", "false", "[0,-1,0]"),
+        WITH_LIGHT("\"directional\"", "[1,1,1]", "1", "0", "[0,-1,0]"),
+        WITH_LIGHT("\"directional\"", "[1,1,1]", "1", "false", "[0,0,0]"),
+        WITH_LIGHT("\"directional\"", "[1,1,1]", "1", "false", "[0,-1]"),
+        WITH_RIG(RIG("[1,1,1]", "{\"type\":\"directional\",\"color\":[1,1,1],\"intensity\":1,\"shadow\":false}")),
+        WITH_FOG("{\"form\":\"global\",\"fog\":" GOOD_FOG "}"),
+        WITH_FOG("{\"form\":\"region\"}"),
+        WITH_FOG(REGION(",\"x\":1")),
+        WITH_FOG(REGION(",\"underwater\":null")),
+        WITH_FOG(REGION(",\"underwater\":" FOG("[0,0,0]", "5", "5"))),
+        WITH_FOG("{\"form\":\"region\",\"fog\":" FOG("[0,0,2]", "1", "2") "}"),
+        WITH_FOG("{\"form\":\"region\",\"fog\":" FOG("[0,0,0]", "-1", "2") "}"),
+        WITH_FOG("{\"form\":\"region\",\"fog\":" FOG("[0,0,0]", "3", "2") "}"),
+        WITH_FOG("{\"form\":\"region\",\"fog\":{\"color\":[0,0,0],\"near\":1}}"),
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        for (int solid = 0; solid < 2; ++solid) {
+            Pack_ArenaFile file;
+            s_solid = solid != 0;
+            CHECK(load(bad[i], 2, 1, &file) == MOTECH_ERR_FORMAT);
+            CHECK(file.surfaces == nullptr && file.solid.bytes == nullptr && file.scene.nodes == nullptr);
+        }
+    }
+    s_solid = false;
+}
+
 /**
  * Runs the arena reader tests.
  * @return 0 when every check passed.
@@ -138,5 +244,7 @@ int main(void)
     test_load();
     test_solid();
     test_refusals();
+    test_lighting();
+    test_lighting_refusals();
     return failures ? 1 : 0;
 }

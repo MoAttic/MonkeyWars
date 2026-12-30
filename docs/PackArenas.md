@@ -18,6 +18,22 @@ An arena is data only, with no moving or triggering part. It holds geometry, sur
 A `level.json` that holds `lifts`, `ladders`, `teleporters`, `springs` or a surface with `climb` is refused. An empty list is
 refused too, and so is a `navmesh.bin` with a lift link. Make such a pack again without them.
 
+## Lighting
+
+`level.json` may hold `lighting`, the light of the source game as MonkeyWarsModInstaller writes it by its normalization
+contract. An arena without it is valid. One with it must be whole, or the arena is refused. Colors run from 0 to 1, distances
+are metres.
+
+| Part | Holds |
+| --- | --- |
+| `normals` | `form`: `vertex` |
+| `light_rig` | `form`: `level`, `ambient`, and `lights` with one directional light: `type`, `color`, `intensity`, `shadow`, `direction` |
+| `fog` | `form`: `region`, `fog`, and `underwater` where the level has it. Each fog has `color`, `near` and `far`, near before far |
+| `baked` | `form`: `absent` or `light_volumes` |
+| `dynamic_hints` | `form`: `absent` |
+
+The game checks the member and does not draw by it.
+
 ## Flag and bases
 
 `flag` and `bases` of `spawns.json` place what [Capture the Flag](ArenaModes.md#capture-the-flag) needs: one flag and 1 to 4

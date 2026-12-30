@@ -4,6 +4,7 @@
  * @brief The reader of one arena directory. level.json is motech.level/1: a member outside its schema refuses the file,
  *        the members the game does not read are skipped. The solid mesh is MTLM version 1, its surface
  *        numbers are those of level.json. Nothing has a default that the schema does not give.
+ *        The member lighting may be absent. One that is there is checked whole against the normalization contract.
  */
 #include "assets/pack_arena.h"
 
@@ -12,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assets/pack_json.h"
 #include "qcommon/com_json.h"
 
 enum { MTLM_HEADER_BYTES = 16, ARENA_PATH_BYTES = 256 };
@@ -162,6 +164,98 @@ static int read_surfaces(const Com_Json *list, Pack_ArenaFile *out)
 }
 
 /**
+ * Tells whether a value is a colour: three numbers from 0 to 1.
+ * @param value The value, or nullptr for a missing member.
+ * @return true for such a colour.
+ */
+static bool colour(const Com_Json *value)
+{
+    float read[3];
+    if (!Pack_JsonVec3(value, read)) return false;
+    for (int k = 0; k < 3; ++k)
+        if (read[k] < 0.0f || read[k] > 1.0f) return false;
+    return true;
+}
+
+/**
+ * Tells whether a part of the lighting holds its form and nothing else.
+ * @param part The part, or nullptr for a missing member.
+ * @param form The form.
+ * @return true for such a part.
+ */
+static bool formed(const Com_Json *part, const char *form)
+{
+    static const char *const names[] = {"form", nullptr};
+    return Pack_JsonOnly(part, names) && Pack_JsonIs(Com_JsonMember(part, "form"), form);
+}
+
+/**
+ * Tells whether a value is the light rig of a level: an ambient colour and one directional light.
+ * @param rig The value, or nullptr for a missing member.
+ * @return true for such a rig.
+ */
+static bool level_rig(const Com_Json *rig)
+{
+    static const char *const names[] = {"form", "ambient", "lights", nullptr};
+    static const char *const light_names[] = {"type", "color", "intensity", "shadow", "direction", nullptr};
+    const Com_Json *lights = Com_JsonMember(rig, "lights");
+    if (!Pack_JsonOnly(rig, names) || !Pack_JsonIs(Com_JsonMember(rig, "form"), "level") ||
+        !colour(Com_JsonMember(rig, "ambient")) || !Com_JsonIsArray(lights) || Com_JsonSize(lights) != 1)
+        return false;
+    const Com_Json *light = Com_JsonAt(lights, 0);
+    float intensity = 0.0f, way[3] = {0};
+    if (!Pack_JsonOnly(light, light_names) || !Pack_JsonIs(Com_JsonMember(light, "type"), "directional") ||
+        !colour(Com_JsonMember(light, "color")) || !Com_JsonIsBool(Com_JsonMember(light, "shadow")) ||
+        !Pack_JsonFloat(Com_JsonMember(light, "intensity"), 0.0, &intensity) ||
+        !Pack_JsonVec3(Com_JsonMember(light, "direction"), way))
+        return false;
+    return way[0] != 0.0f || way[1] != 0.0f || way[2] != 0.0f;
+}
+
+/**
+ * Tells whether a value is a fog: a colour and two distances in metres, near before far.
+ * @param fog The value, or nullptr for a missing member.
+ * @return true for such a fog.
+ */
+static bool fogged(const Com_Json *fog)
+{
+    static const char *const names[] = {"color", "near", "far", nullptr};
+    float near_at = 0.0f, far_at = 0.0f;
+    return Pack_JsonOnly(fog, names) && colour(Com_JsonMember(fog, "color")) &&
+           Pack_JsonFloat(Com_JsonMember(fog, "near"), 0.0, &near_at) &&
+           Pack_JsonFloat(Com_JsonMember(fog, "far"), 0.0, &far_at) && near_at < far_at;
+}
+
+/**
+ * Tells whether a value is the fog of a region, with or without one under water.
+ * @param part The value, or nullptr for a missing member.
+ * @return true for such a fog.
+ */
+static bool region_fog(const Com_Json *part)
+{
+    static const char *const names[] = {"form", "fog", "underwater", nullptr};
+    if (!Pack_JsonOnly(part, names) || !Pack_JsonIs(Com_JsonMember(part, "form"), "region") ||
+        !fogged(Com_JsonMember(part, "fog")))
+        return false;
+    return !Com_JsonContains(part, "underwater") || fogged(Com_JsonMember(part, "underwater"));
+}
+
+/**
+ * Tells whether a value is the member lighting of level.json. Every part is required.
+ * @param lighting The member.
+ * @return true for a whole member of the normalization contract.
+ */
+static bool lit(const Com_Json *lighting)
+{
+    static const char *const names[] = {"normals", "light_rig", "fog", "baked", "dynamic_hints", nullptr};
+    const Com_Json *baked = Com_JsonMember(lighting, "baked");
+    return Pack_JsonOnly(lighting, names) && formed(Com_JsonMember(lighting, "normals"), "vertex") &&
+           level_rig(Com_JsonMember(lighting, "light_rig")) && region_fog(Com_JsonMember(lighting, "fog")) &&
+           (formed(baked, "absent") || formed(baked, "light_volumes")) &&
+           formed(Com_JsonMember(lighting, "dynamic_hints"), "absent");
+}
+
+/**
  * Reads what a parsed level.json names.
  * @param vfs The file system.
  * @param json Its path.
@@ -180,9 +274,11 @@ static int read_level(MoTechVfs *vfs, const char *json, const Com_Json *doc, boo
     const bool versioned = schema && strcmp(schema, "motech.level/1") == 0;
     const bool filed = geometry && collision;
     static const char members[] =
-        "schema name geometry collision surfaces starts instances pickups nav ";
+        "schema name geometry collision surfaces starts instances pickups nav lighting ";
     if (!members_within(doc, members) || !versioned || !filed)
         return refuse(why, capacity, json, "not a motech.level/1 document", MOTECH_ERR_FORMAT);
+    if (Com_JsonContains(doc, "lighting") && !lit(Com_JsonMember(doc, "lighting")))
+        return refuse(why, capacity, json, "bad lighting", MOTECH_ERR_FORMAT);
     int status = read_surfaces(Com_JsonMember(doc, "surfaces"), out);
     if (status != MOTECH_OK) return refuse(why, capacity, json, "bad surfaces", status);
     status = load_mesh(vfs, collision, out->surface_count, &out->solid, why, capacity);

@@ -657,7 +657,7 @@ static MwuiAction answer(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInpu
     const MwuiBox *focused = find(boxes, count, nav->focus);
     if (adjusts(focused, input))
         return act(MWUI_ACT_ADJUST, nav->focus, input == MWUI_IN_LEFT ? -1 : 1);
-    switch (input) {
+    switch ((int)input) {
     case MWUI_IN_LEFT:
     case MWUI_IN_RIGHT:
     case MWUI_IN_UP:
@@ -673,8 +673,6 @@ static MwuiAction answer(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInpu
         return press_over(nav, boxes, count, mwui_hit(boxes, count, x, y));
     case MWUI_IN_OPTIONS:
         return press_strap(boxes, count);
-    case MWUI_IN_PREV_PAGE:
-    case MWUI_IN_NEXT_PAGE:
     default:
         return turn_page(nav, boxes, input);
     }

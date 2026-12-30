@@ -8,8 +8,7 @@ set(damage_packet_units "${game}/AI/BARREL/BARREL_SPAWNACTOREFFECT.c" "${game}/A
 set(voice_handles_units "${game}/AI/BARREL/BARREL_SPAWNFLAGGEDEFFECTS.c"
     "${game}/AI/PLAYER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.c" "${game}/DATA/NATIVE/audio.c"
     "${game}/ENGINE/PARTICLE/PARTICLE_SPAWNINTERPOLATEDTRAIL.c" "${game}/ENGINE/PARTICLE/PARTICLE_UPDATETYPEDMOTION.c")
-set(contact_effect_units "${game}/ENGINE/UNICOL/INSTCOL/INSTCOL_PROCESSENTITYCONTACTS.c"
-    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_boss.c")
+set(contact_effect_units "${game}/ENGINE/UNICOL/INSTCOL/INSTCOL_PROCESSENTITYCONTACTS.c")
 set(motech_include "$<TARGET_PROPERTY:motech_core,INTERFACE_INCLUDE_DIRECTORIES>")
 set_source_files_properties(${damage_packet_units} ${voice_handles_units} ${contact_effect_units} "${game}/DATA/NATIVE/game_values.c" PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"

@@ -2,7 +2,7 @@
 /**
  * @module The one arena of the code/level tests, made in code: yard of an invented pack. A floor of
  * 20 by 20 metres at height 0 in cells of 2 metres, a pool of 4 by 4 metres with its bed at -3 and
- * its water at -0.5, a ledge at height 3 with one lift up and one drop back, a pit with its floor
+ * its water at -0.5, a ledge at height 3, a pit with its floor
  * at -8 under a kill box, 8 starts and 3 items. level_fixture_init fills the loaded form.
  * level_fixture_mount writes the files a builder reads through the VFS: spawns.json, lights.json,
  * atmosphere.json and levels/0000/collision.bin, whose first region record is the default one. A
@@ -18,13 +18,12 @@
 #include "level/level_build.h"
 #include "renderer/r_model.h"
 
-enum { FIXTURE_VERTS = 512, FIXTURE_TRIS = 512, FIXTURE_LIFT_VERTS = 8, FIXTURE_LIFT_TRIS = 12 };
+enum { FIXTURE_VERTS = 512, FIXTURE_TRIS = 512 };
 enum { FIXTURE_GROUND, FIXTURE_WATER };
 
 #define FIXTURE_DIRECTORY "levels/fixture/yard"
 
-/* The pit's kill box is low (-6, -12, 2) to high (-2, -6, 6). The lift rests with its deck top at
- * 0.2 and rises to 3. */
+/* The pit's kill box is low (-6, -12, 2) to high (-2, -6, 6). */
 [[maybe_unused]] static const char fixture_spawns[] =
     "{\"schema\":\"motech.spawns/"
     "1\",\"bounds\":{\"low\":[-10,-12,-10],\"high\":[10,6,10]},\"starts\":["
@@ -59,11 +58,6 @@ typedef struct LevelFixture {
     uint32_t tris[FIXTURE_TRIS][3];
     uint16_t surface[FIXTURE_TRIS];
     uint8_t bytes[16 + FIXTURE_VERTS * 12 + FIXTURE_TRIS * 14];
-    Pack_Lift lift;
-    float lift_verts[FIXTURE_LIFT_VERTS][3];
-    uint32_t lift_tris[FIXTURE_LIFT_TRIS][3];
-    uint16_t lift_surface[FIXTURE_LIFT_TRIS];
-    uint8_t lift_bytes[16 + FIXTURE_LIFT_VERTS * 12 + FIXTURE_LIFT_TRIS * 14];
     Pack_Model models[2];
     Pack_ModelPart parts[2];
     R_MaterialDef materials[2];
@@ -187,29 +181,10 @@ typedef struct LevelFixture {
     level_fixture_wall(mesh, -10, -6, -6, -6, 0, 3, FIXTURE_GROUND);
     level_fixture_mtlm(mesh, f->bytes);
 
-    Pack_CollisionMesh *deck = &f->lift.mesh;
-    *deck = (Pack_CollisionMesh){
-        .verts = f->lift_verts, .tris = f->lift_tris, .surface = f->lift_surface};
-    level_fixture_floor(deck, -6, -9, -4, -7, 0.2f, FIXTURE_GROUND);
-    level_fixture_wall(deck, -6, -9, -4, -9, 0, 0.2f, FIXTURE_GROUND);
-    level_fixture_wall(deck, -4, -7, -6, -7, 0, 0.2f, FIXTURE_GROUND);
-    level_fixture_wall(deck, -6, -7, -6, -9, 0, 0.2f, FIXTURE_GROUND);
-    level_fixture_wall(deck, -4, -9, -4, -7, 0, 0.2f, FIXTURE_GROUND);
-    const float under[4][3] = {{-6, 0, -9}, {-4, 0, -9}, {-4, 0, -7}, {-6, 0, -7}};
-    level_fixture_quad(deck, under, FIXTURE_GROUND);
-    level_fixture_mtlm(deck, f->lift_bytes);
-    f->lift.node = 1;
-    const float stops[2][3] = {{-5, 0.2f, -8}, {-5, 3, -8}};
-    memcpy(f->lift.stops, stops, sizeof stops);
-    f->lift.speed = 1.0f;
-    f->lift.rest[0] = f->lift.rest[1] = 2.0f;
-
     level_fixture_node(f, 0, "floor", (const float[3]){-10, -8, -10}, (const float[3]){10, 3, 10});
-    level_fixture_node(f, 1, "lift0", (const float[3]){-6, 0, -9}, (const float[3]){-4, 0.2f, -7});
+    level_fixture_node(f, 1, "crate", (const float[3]){-6, 0, -9}, (const float[3]){-4, 0.2f, -7});
     f->file.surfaces = f->surfaces;
     f->file.surface_count = 2;
-    f->file.lifts = &f->lift;
-    f->file.lift_count = 1;
     f->file.scene =
         (Pack_Scene){.models = f->models, .model_count = 2, .nodes = f->nodes, .node_count = 2};
 

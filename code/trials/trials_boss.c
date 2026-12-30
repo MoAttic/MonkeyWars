@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The bosses of the cartridge by name, and the calls through the seam to those of the packs.
+ * @module The bosses of the cartridge and the champions by name.
  */
 #include "trials/trials_boss.h"
 
@@ -30,9 +30,6 @@ static const char *const k_champions[] = {"turok", "mantid-drone", "campaigner",
                                           "raptor", "mantid-mites"};
 enum { CHAMPIONS = sizeof k_champions / sizeof k_champions[0], CHAMPION_COUNTED = 11, CHAMPION_RAPTOR = 17 };
 
-static TrialsBossSource s_source;
-static bool s_fighting;
-
 /**
  * Finds a boss of the cartridge.
  * @param id The name.
@@ -48,17 +45,9 @@ static const CartridgeBoss *find_cartridge(const char *id) {
 }
 
 /**
- * Sets the fights of the packs. Call it before Trials_AuthoredOpen, which refuses a map with a boss nobody plays.
- * @param source The source, which is copied, or nullptr for none.
- */
-void TrialsBoss_SetSource(const TrialsBossSource *source) {
-    s_source = source != nullptr ? *source : (TrialsBossSource){0};
-}
-
-/**
  * Tells whether a name is one of a pack.
  * @param id The name.
- * @return True for "<pack>:<boss>", whether a pack has it or not.
+ * @return True for "<pack>:<character>", whether a pack has it or not.
  */
 bool TrialsBoss_IsPack(const char *id) {
     return strchr(id, ':') != nullptr;
@@ -77,35 +66,22 @@ int TrialsBoss_Character(const char *id) {
 /**
  * Finds the arena a boss fights in.
  * @param id The name.
- * @return The level, or -1 for a boss that nobody has.
+ * @return The level, or -1 for any other name.
  */
 int TrialsBoss_Level(const char *id) {
-    if (TrialsBoss_IsPack(id)) {
-        return s_source.level != nullptr ? s_source.level(s_source.user, id) : -1;
-    }
     const CartridgeBoss *boss = find_cartridge(id);
     return boss != nullptr ? boss->level : -1;
 }
 
 /**
- * Tells whether a boss is a mini-boss. It may guard any room, and its arena stays open to rooms with no boss.
- * @param id The name.
- * @return True for a mini-boss of a pack. The bosses of the cartridge are those of its story.
- */
-bool TrialsBoss_IsMini(const char *id) {
-    return TrialsBoss_IsPack(id) && s_source.mini != nullptr && s_source.mini(s_source.user, id);
-}
-
-/**
  * Finds a champion: a fighter as a mini-boss, "raptor" of the cartridge or "<pack>:<character>" of a pack. It has more health
- * than a bot, stays down once it falls and fights in the arena of its room. A boss of a pack goes before a fighter of its
- * name.
+ * than a bot, stays down once it falls and fights in the arena of its room.
  * @param id The name.
  * @return Its character number, or -1 for any other name, a fighter that did not load and a body for bosses alone.
  */
 int TrialsBoss_Champion(const char *id) {
     if (TrialsBoss_IsPack(id)) {
-        const int number = TrialsBoss_Level(id) < 0 ? Pack_CastFind(id) : -1;
+        const int number = Pack_CastFind(id);
         const Pack_Character *character = number >= 0 ? Pack_CastByNumber(number) : nullptr;
         return character != nullptr && Pack_CharacterOffered(character) ? number : -1;
     }
@@ -136,59 +112,28 @@ const char *TrialsBoss_ChampionAt(int place) {
  */
 int TrialsBoss_Body(const char *id) {
     const int champion = TrialsBoss_Champion(id);
-    if (champion >= 0) {
-        return champion;
-    }
-    if (TrialsBoss_IsPack(id)) {
-        return s_source.body != nullptr ? s_source.body(s_source.user, id) : -1;
-    }
-    return TrialsBoss_Character(id);
+    return champion >= 0 ? champion : TrialsBoss_Character(id);
 }
 
 /**
- * Names the bosses, those of the cartridge first.
+ * Names the bosses.
  * @param place The place, from 0.
- * @return The name, which lives as long as the source, or nullptr past the last one.
+ * @return The name, or nullptr past the last one.
  */
 const char *TrialsBoss_At(int place) {
-    if (place < CARTRIDGE_BOSSES) {
-        return place >= 0 ? k_cartridge[place].id : nullptr;
-    }
-    return s_source.at != nullptr ? s_source.at(s_source.user, place - CARTRIDGE_BOSSES) : nullptr;
+    return place >= 0 && place < CARTRIDGE_BOSSES ? k_cartridge[place].id : nullptr;
 }
 
 /**
  * Tells whether an arena belongs to a boss.
  * @param level The level.
- * @return True for the arena of a story boss, of the cartridge or of a pack. No other room plays there.
+ * @return True for the arena of a boss. No other room plays there.
  */
 bool TrialsBoss_OwnsLevel(int level) {
-    const char *boss;
-    for (int i = 0; (boss = TrialsBoss_At(i)) != nullptr; i++) {
-        if (TrialsBoss_Level(boss) == level && !TrialsBoss_IsMini(boss)) {
+    for (int i = 0; i < CARTRIDGE_BOSSES; i++) {
+        if (k_cartridge[i].level == level) {
             return true;
         }
     }
     return false;
-}
-
-/**
- * Prepares the fight of a pack boss.
- * @param fight The fight.
- * @return The status of the source, or MOTECH_ERR_NOT_FOUND with no source.
- */
-int TrialsBoss_Begin(const TrialsBossFight *fight) {
-    if (s_source.begin == nullptr) {
-        return MOTECH_ERR_NOT_FOUND;
-    }
-    s_fighting = true; /* a source that refuses may have seated something, so its end runs too */
-    return s_source.begin(s_source.user, fight);
-}
-
-/** Ends the fight that TrialsBoss_Begin prepared. With none it does nothing. */
-void TrialsBoss_End(void) {
-    if (s_fighting && s_source.end != nullptr) {
-        s_source.end(s_source.user);
-    }
-    s_fighting = false;
 }

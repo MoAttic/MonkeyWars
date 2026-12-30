@@ -379,11 +379,7 @@ void Frontend_StartQuickmatch(void) {
 }
 
 #include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
-#include "TRIALS/BOSS_MATCH.H"
 static const char runnerRule[] = "runner";
-/* The falls that lose a boss fight from the console, as many as The Catacombs gives lives. */
-enum { CONSOLE_BOSS_FALLS = 3 };
-
 /* Opens every cheat as the unlock code does, when the runner asks. The runner is told how many opened and which, one bit each. */
 static void take_cheats(void) {
     if (!Runner_TakeCheats()) {
@@ -399,12 +395,6 @@ static void take_cheats(void) {
         }
     }
     Runner_NoteCheats(opened, (int)flags);
-}
-
-/* Seats the pack boss of a request beside its players. Answers false when it cannot fight, after it said why. */
-static bool seat_pack_boss(const RunnerMatch *seated) {
-    const BossMatchSetup fight = {.name = seated->pack_boss, .tier = 1, .respawns = CONSOLE_BOSS_FALLS};
-    return seated->start != RUNNER_BOSS || BossMatch_Begin(&fight) == MOTECH_OK;
 }
 
 /* The runner's requests (PORT/RUNNER_MATCH.H), each through the path the cartridge or a player takes: the cheat codes
@@ -476,9 +466,6 @@ int Frontend_RunRunnerRequest(int owner) {
     Runner_NoteMatch(&seated);
     Random_PinRunnerWeapons(&seated);
     quickmatch_seat_setup(seated.humans, &setup, seated.level, &seated);
-    if (!seat_pack_boss(&seated)) {
-        return 0; /* the menu stays */
-    }
     if (g_netSeam != NULL) {
         /* Nobody stands at the start notice of a network match, so the arena opens at once on every machine. */
         g_netSeam->seat();

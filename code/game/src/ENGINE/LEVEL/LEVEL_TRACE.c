@@ -51,7 +51,7 @@ static void trace_triangle(ActorMotion *ray, const LevelTriangle *tri, s32 segme
     const int flat = polygon.normal.y < 0.0f ? -polygon.normal.y < g_collisionDownwardNormalThreshold
                                              : polygon.normal.y < g_collisionUpwardNormalThreshold;
     if (flat) {
-        polygon.type = tri->climb && ((uint32_t)ray->flags & (uint32_t)TRACE_SWIMS) == 0 ? TRACE_CLIMB : TRACE_WALL;
+        polygon.type = TRACE_WALL;
         polygon.kind = (int32_t)surface->WallBehavior;
     } else {
         polygon.type = polygon.normal.y < 0.0f ? TRACE_CEILING : TRACE_FLOOR;

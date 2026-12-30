@@ -24,7 +24,6 @@ extern int InstHdr_UsesDefaultDefinitionHandling(struct LevelActor *source);
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "TRIALS/BOSS_MATCH.H"
 
 /* 8023EEF0_3.CPP */
 s32 CCollision_TestSegmentPolygon(ActorMotion *ray, BoxContactPolygon *poly, s32 keep);
@@ -173,18 +172,6 @@ static void box_corners(const Box *own, CVector3 corner[8]) {
     corner[7].z = own->max.z;
 }
 
-/** Traces a ray against the boxes of a pack boss. @return True for a boss, which has no other boxes. */
-static bool trace_boss(ActorMotion *ray, LevelActor *actor, CVector3 *origin) {
-    CVector3 vertices[8];
-    Box parts[BOSS_MATCH_BOXES];
-    const int count = BossMatch_Boxes(actor, parts);
-    for (int i = 0; i < count; i++) {
-        box_corners(&parts[i], vertices);
-        CInstanceCollision_TestBoxFaces(ray, actor, origin, vertices, 0, -1);
-    }
-    return count != 0;
-}
-
 /** Tells whether the parts of an actor are taken half as large again for this ray. */
 static bool widens(const ActorMotion *ray, const LevelActor *actor) {
     const s32 kind = *((const s32 *)(actor->definition));
@@ -212,9 +199,6 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
     s32 i;
     PackedMatrixWords *bone;
 
-    if (trace_boss(ray, actor, origin)) {
-        return;
-    }
     driven = widens(ray, actor);
     if (((uintptr_t)(actor->alternateAnimationMatrices))!= 0) {
 #line 168

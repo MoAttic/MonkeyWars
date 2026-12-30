@@ -164,7 +164,7 @@ clean.boolean-chain code/input/in_script.c 1
 clean.boolean-chain code/input/in_seat.c 3
 clean.boolean-chain code/input/in_touch.c 1
 clean.boolean-chain code/level/level_nav.c 10
-clean.boolean-chain code/level/level_root.c 4
+clean.boolean-chain code/level/level_root.c 3
 clean.boolean-chain code/level/level_tour.c 3
 clean.boolean-chain code/level/level_zone.c 2
 clean.boolean-chain code/modes/mode_arrow.c 1
@@ -331,7 +331,7 @@ clean.duplicate-code code/game/src/MENU/TRACK/TRACK_UPDATETRACKCAMERA.c 128
 clean.duplicate-code code/game/src/MENU/TRACK_ANGLES/TRACK_ANGLES.c 216
 clean.function-complexity cmake/tools/deb_record.c 1
 clean.function-complexity code/assets/model_events.c 9
-clean.function-complexity code/assets/pack_arena.c 3
+clean.function-complexity code/assets/pack_arena.c 2
 clean.function-complexity code/assets/pack_fighter.c 2
 clean.function-complexity code/assets/pack_level.c 10
 clean.function-complexity code/assets/pack_overlay.c 10
@@ -361,7 +361,7 @@ clean.function-complexity code/game/src/AI/ENEMIES/TURRETAI/TURRET_MOVE.c 2
 clean.function-complexity code/game/src/AI/ENEMIES/TURRETAI/TURRET_TRACKTARGET.c 4
 clean.function-complexity code/game/src/AI/NAV/ACTOR/ACTOR_UPDATEACTORSTATEANIMATION.c 9
 clean.function-complexity code/game/src/AI/NAV/BALLISTIC/BALLISTIC.c 34
-clean.function-complexity code/game/src/AI/NAV/PLAYER/PLAYER.c 30
+clean.function-complexity code/game/src/AI/NAV/PLAYER/PLAYER.c 22
 clean.function-complexity code/game/src/AI/NAV/PLAYERSTATE/PLAYERSTATE.c 21
 clean.function-complexity code/game/src/AI/NAV/PORTAL/PORTAL.c 29
 clean.function-complexity code/game/src/AI/NAV/PORTAL/PORTAL_SEARCHPATH.c 14
@@ -423,7 +423,7 @@ clean.function-complexity code/game/src/ENGINE/UNICOL/UNICOL/CCINEMA_UPDATESEQUE
 clean.function-complexity code/game/src/ENGINE/UNICOL/UNICOL/UNICOL.c 41
 clean.function-complexity code/game/src/ENGINE/VISDATA/VISDATA.c 3
 clean.function-complexity code/game/src/FRONTEND/ACHIEVEMENT/ACHIEVEMENT.c 17
-clean.function-complexity code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c 4
+clean.function-complexity code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c 3
 clean.function-complexity code/game/src/FRONTEND/PREVIEW/PREVIEW.c 1
 clean.function-complexity code/game/src/FRONTEND/STAGE/STAGE.c 5
 clean.function-complexity code/game/src/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c 4
@@ -457,8 +457,8 @@ clean.function-complexity code/input/in_pfs.c 5
 clean.function-complexity code/input/in_plugin.c 4
 clean.function-complexity code/input/in_rig.c 1
 clean.function-complexity code/level/level_mesh.c 2
-clean.function-complexity code/level/level_nav.c 26
-clean.function-complexity code/level/level_root.c 33
+clean.function-complexity code/level/level_nav.c 25
+clean.function-complexity code/level/level_root.c 28
 clean.function-complexity code/level/level_tour.c 1
 clean.function-complexity code/level/level_zone.c 21
 clean.function-complexity code/net/net_channel.c 3

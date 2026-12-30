@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /** @module The state bit of each placed actor of a level. The actors past the first few are as reachable as the first, whatever the size of an
- * actor is on the host. A pack arena places its lifts last, and a lift with no state bit never moves. */
+ * actor is on the host. A level places its platforms
+ * among them, and a platform with no state bit never moves. */
 #include <string.h>
 
 #include "COMMON/ITEMRECAT20V1.H"
@@ -15,7 +16,7 @@ extern s32 Rumble_TestActorStateBit(void *world, void *actor);
 extern void Scene_SetTypeThreeActorStateBits(void *world);
 extern void Scene_ClearTypeThreeActorStateBits(void *world);
 
-/* The start, twelve items and three lifts, as Teleportastic places them. */
+/* The start, twelve items and three lifts. */
 enum { ACTORS = 16, FIRST_LIFT = 13, TYPE_LIFT = 2, TYPE_SPAWNER = 3, OWN_MEMORY = 0x80000 };
 
 static LevelActor s_actors[ACTORS + 1]; /* one more than the level holds */

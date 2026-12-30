@@ -73,18 +73,12 @@ all hidden opens its first one. Arenas have no fixed limit. An arena is named `<
 
 ### Pack arenas
 
-[PackArenas.md](PackArenas.md) says how an arena is measured and how it names its ladders, teleporters, springs and camera
-tour.
+[PackArenas.md](PackArenas.md) says how an arena is measured, what a static arena holds and how it names its camera tour.
 
 ### Music, characters and pickups
 
 A pack may bring [music for its arenas](Modding/ArenaMusic.md), add [characters](PackCharacters.md) and dress the
 [pickups](Modding/PickupAndItemStandard.md) of a match.
-
-### Pack bosses
-
-A pack may add bosses, each with its arena, the camera pan before it, weak points, attacks and phases.
-[PackBosses.md](PackBosses.md) describes the file.
 
 ## Gameplay and cosmetic files
 

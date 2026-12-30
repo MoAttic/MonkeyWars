@@ -51,7 +51,7 @@ static bool s_supplied;
 /**
  * Finds the boss that takes the first row of opponents: one of the cartridge or a champion.
  * @param room The room.
- * @return Its character number, or -1 for a room with no boss and for a boss of a pack, whose source seats it.
+ * @return Its character number, or -1 for a room with no boss.
  */
 static int lead_of(const TrialsRoom *room) {
     const int champion = TrialsBoss_Champion(room->boss);
@@ -69,7 +69,7 @@ static u8 row_character(int character) {
 
 /**
  * Fills a preset from a room. A boss of the cartridge or a champion comes first, then the bots, as Stage_PlaceStageOpponents
- * needs them. A boss of a pack has no row, since its source seats it.
+ * needs them.
  * @param room The room.
  * @param preset Receives the preset.
  * @return MOTECH_OK or MOTECH_ERR_INVALID for a room with more fighters than a preset holds.
@@ -149,7 +149,6 @@ Preset *TrialsMatch_Start(void) {
     if (run == nullptr || TrialsFlow_EnterMatch() != MOTECH_OK) {
         return nullptr;
     }
-    TrialsBoss_End();
     for (int i = 0; i < COM_SEAT_MAX; i++) {
         Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[i];
         if (record->partner == PARTNER_ALLY) {
@@ -224,7 +223,7 @@ static void seat_ally(const TrialsRun *run, const TrialsRoom *room) {
     TrialsMatch_ArmOwn(ally);
 }
 
-/** Seats the ally and a boss of a pack, after the bots of the match before left and before those of this one sit down. */
+/** Seats the ally, after the bots of the match before left and before those of this one sit down. */
 void TrialsMatch_SeatOthers(void) {
     const TrialsRun *run = TrialsFlow_Run();
     const TrialsRoom *room = run != nullptr ? TrialsPage_Room(&run->page, run->at) : nullptr;
@@ -234,13 +233,6 @@ void TrialsMatch_SeatOthers(void) {
     }
     if (TrialsRun_Brings(run, TRIALS_ITEM_ALLY) > 0) {
         seat_ally(run, room);
-    }
-    if (TrialsBoss_IsPack(room->boss) && TrialsBoss_Champion(room->boss) < 0) {
-        const TrialsBossFight fight = {.id = room->boss, .tier = room->tier, .respawns = room->respawns, .seats = run->seats};
-        const int status = TrialsBoss_Begin(&fight);
-        if (status != MOTECH_OK) {
-            G_Fatal("trials: the fight of %s does not start: %s", room->boss, motech_status_name(status));
-        }
     }
     s_taken = 0;
     for (int i = 0; i < COM_SEAT_MAX; i++) {

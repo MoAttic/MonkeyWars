@@ -1501,17 +1501,11 @@ extern void Playerai_DrawPlayerModelsForView(CPlayerPool *, char *);
 extern void Sky_DrawDepthSortedSceneEffects(char *, char *);
 extern void Scene_DrawWorldParticles(char *, char *);
 #include "PORT/PARTICLE_PASS.H"
-#include "TRIALS/BOSS_MATCH.H"
 extern void Scene_DrawWorldParticlesPass(char *, char *, ParticlePass);
 extern void Fx_DrawLinkedGeometry(void *, char *);
 extern void Gsky_DrawObjectFlares(GameplayCamera *view);
 extern void Playerai_DrawViewPlayer(void *, char *);
 
-
-/** A match shows its players, and so does the pan of a pack boss. */
-static bool shows_players(void) {
-    return IsModeThirteen() != 0 || BossMatch_ShowsIntro();
-}
 
 void Camera_DrawWorldViewLayers(char *view, char *world) {
 
@@ -1519,7 +1513,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
     if (Cinema_IsSequenceInWindow() == 0) {
         Playerai_UpdateViewModelBounds((void *)g_gameSession.menu, view);
     }
-    if (shows_players()) {
+    if (IsModeThirteen() != 0) {
         Playerai_DrawPlayersForView((void *)g_gameSession.menu, view);
     }
     Scene_DrawOpaqueActors(world, view);

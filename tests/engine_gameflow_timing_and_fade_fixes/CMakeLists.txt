@@ -15,8 +15,7 @@ set(flow_units "${flow}/AUTHORED_FRAME.c" "${flow}/BOOT_SEQUENCE.c" "${flow}/BUI
 set_source_files_properties(${flow_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_engine_gameflow_timing_and_fade_fixes test_engine_gameflow_timing_and_fade_fixes.c ${flow_units}
-    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_boss.c")
+add_executable(test_engine_gameflow_timing_and_fade_fixes test_engine_gameflow_timing_and_fade_fixes.c ${flow_units})
 target_include_directories(test_engine_gameflow_timing_and_fade_fixes PRIVATE "${PROJECT_SOURCE_DIR}/code"
     "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_engine_gameflow_timing_and_fade_fixes PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

@@ -22,8 +22,7 @@ enum { PLAY_MODE_TRIALS_GRAPH = 5 };
 struct Shared_PlayerSettingsRecord;
 
 /**
- * Fills a preset from a room. A boss of the cartridge or a champion comes first, then the bots, as Stage_PlaceStageOpponents needs them. A boss of a
- * pack has no row, since its source seats it.
+ * Fills a preset from a room. A boss of the cartridge or a champion comes first, then the bots, as Stage_PlaceStageOpponents needs them.
  * @param room The room.
  * @param preset Receives the preset.
  * @return MOTECH_OK or MOTECH_ERR_INVALID for a room with more fighters than a preset holds.
@@ -36,7 +35,7 @@ int TrialsMatch_FillPreset(const TrialsRoom *room, Preset *preset);
  */
 Preset *TrialsMatch_Start(void);
 
-/** Seats the ally and a boss of a pack, after the bots of the match before left and before those of this one sit down. */
+/** Seats the ally, after the bots of the match before left and before those of this one sit down. */
 void TrialsMatch_SeatOthers(void);
 
 /** Gives the pack fighters of the room their looks, since a byte of the preset cannot hold their numbers, and a champion its health. */

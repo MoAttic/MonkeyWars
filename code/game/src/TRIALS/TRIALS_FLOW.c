@@ -157,8 +157,7 @@ static bool step_done(void *user, const char *pack, const char *step) {
 }
 
 /**
- * Reads the Trials of the packs and says where the saves are. The boot calls it once, after the packs are mounted and the
- * fights of the packs have their source (TrialsBoss_SetSource).
+ * Reads the Trials of the packs and says where the saves are. The boot calls it once, after the packs are mounted.
  * @param folder The folder of the saves, <user>/saves.
  * @param fs The file seam, which outlives the game.
  * @return MOTECH_OK or the refusal of the maps.
@@ -966,7 +965,6 @@ void TrialsFlow_EndMatch(void) {
  * @return The owner of the page.
  */
 int TrialsFlow_NextPage(void) {
-    TrialsBoss_End();
     return s_run.phase == TRIALS_PHASE_MAP ? TRIALS_OWNER_CATALOG : TRIALS_OWNER_SUBMENU;
 }
 

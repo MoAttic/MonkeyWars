@@ -17,7 +17,6 @@ extern void Scene_InitPreview(void *, int);
 #include "PORT/FIGHTER_SOUND.H"
 #include "PORT/FRAGTAG_CALL.H"
 #include "PORT/GAME_OPTIONS.H"
-#include "TRIALS/BOSS_MATCH.H"
 
 extern void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 target);
 
@@ -143,7 +142,6 @@ void Session_StartRound(GameSession *session) {
     if (!Shared_BloodTake(game, color, level)) {
         G_Fatal("the option cvars g_bloodColor and g_blood hold %d and %d, which name no blood", color, level);
     }
-    BossMatch_RoundStart();
     ResetSessionPlayerPools(session, game->mode1E, 0);
     if (Control_IsSnapshotActive() != 0) {
         Control_RestoreActorSnapshot();

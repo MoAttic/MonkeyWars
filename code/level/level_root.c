@@ -16,27 +16,12 @@
 constexpr float TIME_UNITS_PER_SECOND = 15.0f; /* GAME_TIME_UNITS_PER_SECOND, the unit of every actor timer */
 
 enum {
-    LIFT_DEFINITION = 151,
-    LIFT_BYTES = 120,
-    LIFT_MOVES = 0x4000000,    /* the bit of every platform that goes and returns */
-    LIFT_RIDDEN = 0x100,       /* PlayerMatrix_UpdateOpeningDelay waits for a rider */
-    LIFT_EMPTY = 0x800,        /* PlayerMatrix_UpdateClosingDelay waits until nobody rides */
-    LIFT_HALTS = 0x20000,      /* PlayerMatrix_AdvanceClosing stops while somebody rides */
     ITEM_BYTES = 40,
     WARP_BYTES = 20
 };
 
-/* The values of one lift definition, in game units. */
-typedef struct Lift {
-    float radius, width, height, depth, centre[3], rise, swing, angle, trip, rest[2];
-    uint32_t moves;
-    uint8_t even; /* 1 for one speed all the way, 0 to start and stop softly */
-} Lift;
-
 typedef struct Arena {
     LevelSpawns spawns;
-    Lift lifts[LEVEL_ROOT_LIFTS];
-    uint32_t lift_count;
 } Arena;
 
 /* The parsed arenas by their place after PACK_LEVEL_FIRST, grown as they are asked for. */
@@ -165,53 +150,16 @@ int LevelRoot_Spawns(MoTechVfs *vfs, const char *directory, LevelSpawns *out, ch
     return fault ? refuse(why, capacity, path, fault) : MOTECH_OK;
 }
 
-/* The definition values of one lift. The deck is the box of the mesh under the first stop. */
-static bool lift_values(const Pack_Lift *lift, Lift *out) {
-    float low[3], high[3], way[3];
-    if (lift->mesh.vert_count == 0 || !(lift->speed > 0)) return false;
-    memcpy(low, lift->mesh.verts[0], sizeof low);
-    memcpy(high, low, sizeof high);
-    for (uint32_t i = 1; i < lift->mesh.vert_count; i++) {
-        for (int k = 0; k < 3; k++) {
-            low[k] = fminf(low[k], lift->mesh.verts[i][k]);
-            high[k] = fmaxf(high[k], lift->mesh.verts[i][k]);
-        }
-    }
-    for (int k = 0; k < 3; k++) way[k] = lift->stops[1][k] - lift->stops[0][k];
-    const float length = sqrtf(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
-    out->width = (high[0] - low[0]) * LEVEL_UNITS_PER_METRE;
-    out->height = (lift->stops[0][1] - low[1]) * LEVEL_UNITS_PER_METRE;
-    out->depth = (high[2] - low[2]) * LEVEL_UNITS_PER_METRE;
-    out->radius = fmaxf(out->width, out->depth) * 0.5f;
-    out->centre[0] = ((low[0] + high[0]) * 0.5f - lift->stops[0][0]) * LEVEL_UNITS_PER_METRE;
-    out->centre[1] = -out->height;
-    out->centre[2] = ((low[2] + high[2]) * 0.5f - lift->stops[0][2]) * LEVEL_UNITS_PER_METRE;
-    out->rise = way[1] * LEVEL_UNITS_PER_METRE;
-    out->swing = hypotf(way[0], way[2]) * LEVEL_UNITS_PER_METRE;
-    out->angle = atan2f(way[0], way[2]);
-    out->trip = length / lift->speed * TIME_UNITS_PER_SECOND;
-    out->rest[0] = lift->rest[0] * TIME_UNITS_PER_SECOND;
-    out->rest[1] = lift->rest[1] * TIME_UNITS_PER_SECOND;
-    out->moves = (uint32_t)LIFT_MOVES;
-    if (lift->ridden) out->moves |= (uint32_t)LIFT_RIDDEN;
-    if (lift->empty) out->moves |= (uint32_t)LIFT_EMPTY | (uint32_t)LIFT_HALTS;
-    out->even = lift->ridden ? 0 : 1; /* as the platforms of the cartridges have it */
-    return length > 0 && out->width > 0 && out->height > 0 && out->depth > 0;
-}
-
-/* Says why the game cannot play an arena: a list longer than its tables hold, or a mode list that does not go with the flag.
+/* Says why the game cannot play an arena: a mode list that does not go with the flag.
  * Gives null for a sound one. */
-static const char *arena_fault(const Pack_Arena *info, const LevelSpawns *spawns, const Pack_ArenaFile *file) {
+static const char *arena_fault(const Pack_Arena *info, const LevelSpawns *spawns) {
     const bool lists_flag = (info->modes & 1U << PACK_MODE_FLAG) != 0;
     if (lists_flag && spawns->base_count == 0) return "lists the mode flag and spawns.json places no flag";
-    if (!lists_flag && spawns->base_count > 0) return "places a flag and does not list the mode flag";
-    if (file->lift_count > LEVEL_ROOT_LIFTS) return "more than 30 lifts";
-    const bool many_pads = file->teleporter_count > LEVEL_ROOT_PADS || file->spring_count > LEVEL_ROOT_PADS;
-    return many_pads ? "more than 32 teleporters or springs" : nullptr;
+    return !lists_flag && spawns->base_count > 0 ? "places a flag and does not list the mode flag" : nullptr;
 }
 
 /* The parsed arena of one level, read once for each state of the vfs. An arena that does not read is hidden with its reason
- * and stands as one with no item, no lift and no start, so the numbers of the others stay. */
+ * and stands as one with no item and no start, so the numbers of the others stay. */
 static int arena_of(MoTechVfs *vfs, const Pack_Arena *info, Arena **out, char *why, size_t capacity) {
     const uint32_t slot = info->level - PACK_LEVEL_FIRST;
     if (vfs != s_vfs || motech_vfs_generation(vfs) != s_generation) {
@@ -242,14 +190,8 @@ static int arena_of(MoTechVfs *vfs, const Pack_Arena *info, Arena **out, char *w
     int status = LevelRoot_Spawns(vfs, info->directory, &arena->spawns, why, capacity);
     if (status == MOTECH_OK) status = Pack_ArenaLoad(vfs, info->directory, &file, why, capacity);
     if (status == MOTECH_OK) {
-        arena->lift_count = file.lift_count;
-        const char *reason = arena_fault(info, &arena->spawns, &file);
+        const char *reason = arena_fault(info, &arena->spawns);
         if (reason) status = refuse(why, capacity, info->name, reason);
-        for (uint32_t i = 0; status == MOTECH_OK && i < file.lift_count; i++) {
-            if (!lift_values(&file.lifts[i], &arena->lifts[i])) {
-                status = refuse(why, capacity, info->name, "a lift with no way, no speed or no box");
-            }
-        }
         Pack_ArenaFree(&file);
     }
     if (status == MOTECH_ERR_NOMEM) {
@@ -283,16 +225,16 @@ static void put_floats(uint8_t *definition, size_t at, const float *values, size
     memcpy(definition + at, values, count * sizeof *values);
 }
 
-/* Group 1: the definitions of each arena after those of the base, items first and then lifts. */
+/* Group 1: the item definitions of each arena after those of the base. */
 static const char *add_definitions(MoTechVfs *vfs, const uint8_t *data, size_t size, LevelBytes *out, char *why,
                                    size_t capacity) {
     enum { LIMIT = 4096 };
     const uint32_t end = LevelRoot_End();
-    const size_t added = (size_t)(end - PACK_LEVEL_FIRST) * (LEVEL_ROOT_ITEMS + LEVEL_ROOT_LIFTS);
+    const size_t added = (size_t)(end - PACK_LEVEL_FIRST) * LEVEL_ROOT_ITEMS;
     LevelBytes *children = calloc(LIMIT + added, sizeof *children);
     if (!children) return "no memory";
     const int base = split(data, size, children, LIMIT);
-    const char *fault = base <= LIFT_DEFINITION || children[LIFT_DEFINITION].size < LIFT_BYTES ? "is damaged" : nullptr;
+    const char *fault = base < 0 ? "is damaged" : nullptr;
     uint32_t count = fault ? 0 : (uint32_t)base;
     for (uint32_t level = PACK_LEVEL_FIRST; !fault && level < end; level++) {
         const Pack_Arena *info = Pack_ArenaByLevel(level);
@@ -302,38 +244,20 @@ static const char *add_definitions(MoTechVfs *vfs, const uint8_t *data, size_t s
             fault = why;
             break;
         }
-        for (uint32_t i = 0; !fault && i < arena->spawns.item_count + arena->lift_count; i++) {
-            const bool is_item = i < arena->spawns.item_count;
-            const LevelSpawnItem *item = is_item ? &arena->spawns.items[i] : nullptr;
-            uint32_t from = LIFT_DEFINITION;
-            if (is_item) from = LevelPickup_Of(item->kind, turns[item->kind]++).definition;
-            const size_t bytes = children[from].size;
+        for (uint32_t i = 0; !fault && i < arena->spawns.item_count; i++) {
+            const LevelSpawnItem *item = &arena->spawns.items[i];
+            const uint32_t from = LevelPickup_Of(item->kind, turns[item->kind]++).definition;
+            const size_t bytes = from < (uint32_t)base ? children[from].size : 0;
             uint8_t *copy = bytes >= ITEM_BYTES ? malloc(bytes) : nullptr;
             if (!copy) {
-                fault = "a base definition is short or memory is gone";
+                fault = "a base definition is missing, short or memory is gone";
                 break;
             }
             memcpy(copy, children[from].data, bytes);
-            if (is_item) {
-                /* The shortest and the longest wait before the item comes back. */
-                const float wait = item->seconds * TIME_UNITS_PER_SECOND;
-                put_floats(copy, 32, &wait, 1);
-                put_floats(copy, 36, &wait, 1);
-            } else {
-                const Lift *lift = &arena->lifts[i - arena->spawns.item_count];
-                put_floats(copy, 0x1C, &lift->radius, 1);
-                put_floats(copy, 0x20, &lift->width, 1);
-                put_floats(copy, 0x24, &lift->height, 1);
-                put_floats(copy, 0x28, &lift->depth, 1);
-                put_floats(copy, 0x2C, lift->centre, 3);
-                memcpy(copy + 0x38, &lift->moves, sizeof lift->moves);
-                copy[0x3D] = lift->even;
-                put_floats(copy, 0x40, &lift->rise, 1);
-                put_floats(copy, 0x44, &lift->swing, 1);
-                put_floats(copy, 0x48, &lift->angle, 1);
-                put_floats(copy, 0x4C, &lift->trip, 1);
-                put_floats(copy, 0x60, lift->rest, 2);
-            }
+            /* The shortest and the longest wait before the item comes back. */
+            const float wait = item->seconds * TIME_UNITS_PER_SECOND;
+            put_floats(copy, 32, &wait, 1);
+            put_floats(copy, 36, &wait, 1);
             children[count++] = (LevelBytes){.data = copy, .size = bytes};
         }
     }
@@ -381,7 +305,7 @@ static const char *add_bit_sets(MoTechVfs *vfs, int group, const uint8_t *data, 
         for (uint32_t i = 0; i < sets; i++) {
             uint32_t bits = 0;
             if (arena && group == 7) bits = LEVEL_ROOT_REGIONS;
-            if (arena && group == 6 && i == 0) bits = LevelRoot_ActorCount(&arena->spawns, arena->lift_count);
+            if (arena && group == 6 && i == 0) bits = LevelRoot_ActorCount(&arena->spawns);
             bit_set(&set[i], bits, group == 6 && i == 0);
         }
         Level_Directory(&levels[level], set, sets);
@@ -477,7 +401,7 @@ int LevelRoot_FirstDefinition(MoTechVfs *vfs, uint32_t level, uint32_t *out, cha
         if (!info) continue;
         const int read = arena_of(vfs, info, &arena, why, capacity);
         if (read != MOTECH_OK) return read;
-        *out += arena->spawns.item_count + arena->lift_count;
+        *out += arena->spawns.item_count;
     }
     return MOTECH_OK;
 }

@@ -7,8 +7,7 @@ set(clock_units "${game}/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c" "${game}/A
 set_source_files_properties(${clock_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_match_clock test_match_clock.c "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c" ${clock_units}
-    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_boss.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_split.c"
+add_executable(test_match_clock test_match_clock.c "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c" ${clock_units} "${PROJECT_SOURCE_DIR}/code/qcommon/com_split.c"
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_seat.c"
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_surface.c")
 target_include_directories(test_match_clock PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")

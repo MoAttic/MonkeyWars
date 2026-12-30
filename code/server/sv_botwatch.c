@@ -10,16 +10,13 @@
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDCALLBACK5.H"
-#include "PORT/LEVEL_PADS.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "assets/pack_additive.h"
-#include "level/level_things.h"
 #include "qcommon/com_format.h"
 #include "qcommon/com_matchspec.h"
 #include "qcommon/com_seat.h"
 #include "server/sv_bot_track.h"
 #include "server/sv_nav_file.h"
-#include "server/sv_pad_track.h"
 #include "sys/sys_frame.h"
 
 #define COMMAND "botwatch"
@@ -30,7 +27,7 @@ enum {
     MOST_SECONDS = 36000,
     ASK_AGAIN = 5 * TICKS_A_SECOND, /* the menus may still open when the match is asked for */
     MOST_WAIT = 120 * TICKS_A_SECOND, /* a match that does not begin until then never does */
-    LINK_KINDS = 14,
+    LINK_KINDS = 10,
     LINK_LIFT = 5,
     STATE_CLIMB = 15,
     STATE_DEAD = 18,
@@ -43,7 +40,7 @@ extern CNavData g_navigationGraph;
 static const char *const DEED_NAMES[SV_BOT_DEEDS] = {"walks", "waits", "fights", "idles"};
 /** The link kinds of the game by number. */
 static const char *const LINK_NAMES[LINK_KINDS] = {
-    "none", "walk", "wade", "fall", "climb", "lift", "six", "swim", "leap", "teleporter", "ten", "eleven", "spring", "step"};
+    "none", "walk", "wade", "fall", "climb", "lift", "six", "swim", "leap", "teleporter"};
 
 /** The sum over all stalls of one deed. */
 typedef struct Sum {
@@ -65,8 +62,6 @@ static struct Watch {
     Sv_BotTrack tracks[COM_SEAT_MAX];
     int32_t last[COM_SEAT_MAX]; /* the point each bot was at */
     uint64_t crossed[LINK_KINDS];
-    Sv_PadTrack pads[COM_SEAT_MAX];
-    Sv_PadSums pad_sums;
     bool *visited; /* one for each point of the graph */
     int32_t points;
     MoTechNavMesh *nav; /* null for an arena of the cartridge */
@@ -249,43 +244,6 @@ static void print_sums(void) {
 }
 
 /**
- * Prints what the pads did.
- */
-static void print_pads(void) {
-    const Sv_PadSums *sums = &watch.pad_sums;
-    char line[MOTECH_CONSOLE_LINE_MAX];
-    if (sums->teleports) {
-        Com_Text(line, sizeof line, "botwatch: teleporters: %u trips, %u astray, %u back within %d s", sums->teleports,
-                 sums->astray, sums->returns, SV_PAD_RETURN_SECONDS);
-        motech_console_print(watch.console, line);
-    }
-    if (sums->flights) {
-        Com_Text(line, sizeof line, "botwatch: springs: %u flights, %u down within %.1f m of the landing, worst %.2f m",
-                 sums->flights, sums->landed, (double)SV_PAD_NEAR, (double)sums->worst);
-        motech_console_print(watch.console, line);
-    }
-}
-
-/**
- * Follows a bot over the pads.
- *
- * @param seat The seat of the bot.
- * @param player The bot.
- * @param alive True while it lives.
- */
-static void take_pads(int seat, const SharedPlayer *player, bool alive) {
-    const CVector3 *at = &player->actor.position0;
-    const Sv_PadSample sample = {.alive = alive,
-                                 .at = {at->x, at->y, at->z},
-                                 .yaw = player->actor.yaw,
-                                 .level = LevelThings_InPlay(),
-                                 .carrier = G_LevelPadsCarrier(player->aiController)};
-    char line[MOTECH_CONSOLE_LINE_MAX];
-    if (Sv_PadTrackStep(&watch.pads[seat], &sample, &watch.pad_sums, line, sizeof line))
-        motech_console_print(watch.console, line);
-}
-
-/**
  * Ends the watch. A stall that still stands counts up to now.
  */
 static void end_watch(void) {
@@ -296,7 +254,6 @@ static void end_watch(void) {
             take_stall(i, &stall);
     }
     print_sums();
-    print_pads();
     watch.runs = false;
     Sys_FrameRequestQuit();
 }
@@ -342,7 +299,6 @@ static void watch_bots(void) {
         if (Sv_BotTrackStep(&watch.tracks[seat], &sample, LEAST_STALL, &stall))
             take_stall(seat, &stall);
         watch.alive += sample.alive;
-        take_pads(seat, player, sample.alive);
         if (sample.alive)
             take_point(seat, player->aiController->current);
         else

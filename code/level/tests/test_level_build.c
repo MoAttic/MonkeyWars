@@ -144,16 +144,6 @@ int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, 
 }
 
 /**
- * The lift seam: no lift has moved.
- * @param lift Lift index.
- * @param offset Receives the offset in game units.
- */
-void LevelThings_LiftGet(uint32_t lift, float offset[3]) {
-    (void)lift;
-    memset(offset, 0, 3 * sizeof *offset);
-}
-
-/**
  * The nav seam: three bytes a section.
  * @param source The arena as the builder reads it.
  * @param mesh The mesh.

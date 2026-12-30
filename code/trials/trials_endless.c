@@ -620,16 +620,14 @@ static void add_bots(MoTechRng *rng, const Pack_Additive *pack, int count, int t
 }
 
 /**
- * Fills a pool with the bosses of the stories, of the cartridge and of every pack, by their place in TrialsBoss_At.
+ * Fills a pool with the bosses of the stories by their place in TrialsBoss_At.
  * @param out Receives them.
  */
 static void story_bosses(Pool *out) {
     const char *name;
     out->count = 0;
     for (int i = 0; (name = TrialsBoss_At(i)) != nullptr && out->count < POOL_MOST; i++) {
-        if (!TrialsBoss_IsMini(name) && TrialsBoss_Level(name) >= 0) {
-            out->value[out->count++] = i;
-        }
+        out->value[out->count++] = i;
     }
 }
 
@@ -675,7 +673,7 @@ static void add_story_boss(uint64_t seed, TrialsRoom *room, int place) {
 }
 
 /**
- * Names the mini-boss of a room: a champion of the cartridge, or as often one of the packs and their own mini-bosses.
+ * Names the mini-boss of a room: a champion of the cartridge, or as often one of the packs.
  * @param rng The stream of the room.
  * @param seed The seed of the climb.
  * @param room The room, which receives the mini-boss.
@@ -691,12 +689,6 @@ static void add_mini_boss(MoTechRng *rng, uint64_t seed, TrialsRoom *room, int p
         if (TrialsBoss_Champion(name) >= 0 && side[mod].count < POOL_MOST) {
             names[mod][side[mod].count] = name;
             side[mod].count++;
-        }
-    }
-    for (int i = 0; (name = TrialsBoss_At(i)) != nullptr && side[1].count < POOL_MOST; i++) {
-        if (TrialsBoss_IsMini(name) && TrialsBoss_Level(name) >= 0) {
-            names[1][side[1].count] = name;
-            side[1].count++;
         }
     }
     for (int mod = 0; mod < 2; mod++) {

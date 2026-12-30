@@ -5,7 +5,6 @@
 #include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/BOSS_STATE.H"
-#include "TRIALS/BOSS_MATCH.H"
 #include "COMMON/VECTOR4F.H"
 #include "include_asm.h"
 #include "COMMON/SHAREDCALLBACK5.H"
@@ -25,7 +24,6 @@
 #include "AI/NAV/STALL.H"
 #include "ANIM/RAY180.H"
 #include "level/level_nav.h"
-#include "PORT/LEVEL_PADS.H"
 #include "PORT/BOSS_GAUGES.H"
 
 /* 80208000.CPP */
@@ -96,15 +94,6 @@ extern s32 Player_GetMaxHealth(SharedPlayer *);
 extern void OnScreen_SetSecondBarTarget(char *, s32);
 extern void ContPad_ClearControllerInput(char *);
 extern void Scaled_HandlePlayerTimeout(AiController *);
-
-/** Lets a bot do nothing in an intro, and a pack boss while its fight moves or stuns it. */
-static void hold_input(AiController *brain) {
-    if (BossMatch_HoldsInput(brain->player)) {
-        ContPad_ClearControllerInput(((SharedPlayer *)brain->player)->tuning);
-        brain->fireRequested = 0;
-        brain->actionFlagFrames = 0;
-    }
-}
 
 /**
  * Sets the gauges of one boss from its health and, for Bastille, its shield. The first gauge is the
@@ -179,7 +168,6 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
         brain->behaviour->update(brain->player);
 #line 116
     }
-    hold_input(brain);
     if (brain->attackedTimer > 0) {
         brain->attackedTimer--;
     }
@@ -246,16 +234,6 @@ static void navigationKeepToFloor(AiController *controller) {
     }
 }
 
-/* Leads a bot whose next link starts at a pad onto that pad, round the corners of the floor. Tells whether it did. */
-static bool navigationTakePad(AiController *controller, const NavigationPortal *link) {
-    const bool leads = G_LevelPadsApproach(controller, link);
-
-    if (leads) {
-        navigationKeepToFloor(controller);
-    }
-    return leads;
-}
-
 /* Leads a bot along the link it is on. One that walks keeps to the floor. One that still stands at the top of a drop goes on past the
  * point it drops to: the edge holds his body up to its reach past it, so he would come to stand right over that point and never
  * fall. In the air he goes to the point itself. */
@@ -273,7 +251,7 @@ static void navigationTakeLink(AiController *controller) {
     if (portal == 0 || !stands) {
         return;
     }
-    if (portal->kind == 1 || portal->kind == LEVEL_LINK_STEP) {
+    if (portal->kind == 1) {
         navigationKeepToFloor(controller);
     }
     if (portal->kind == 3 && player->actor.position0.y - controller->destination.y > leastDrop) {
@@ -288,30 +266,10 @@ static void navigationTakeLink(AiController *controller) {
     }
 }
 
-/* Whether a bot stands in the way of the deck of a lift of a pack arena, which halts over a body. CPlatformCollision_BuildWorldBounds
- * grows the deck by half the radius of a fighter. */
-static s32 navigationIsUnderDeck(const AiController *controller, const NavigationSearchNode *node) {
-    static const f32 margin = 10.0f;
-    enum { ROUND = 1 };
-    SharedPlayer *player = controller->player;
-    const ActorDefinitionFlagsView *definition = ((const LevelActor *)node->platform)->definition;
-    const CollisionShapeDefinition *deck = (const CollisionShapeDefinition *)&definition->flags;
-    const f32 grown = Gobjinst_GetActorRadius(&player->actor) + 2.0f * margin;
-    const f32 x = fabsf(player->actor.position0.x - node->endpoint.x - deck->center.x);
-    const f32 z = fabsf(player->actor.position0.z - node->endpoint.z - deck->center.z);
-
-    return deck->kind != ROUND && x < (deck->halfWidth + grown) * 0.5f && z < (deck->halfDepth + grown) * 0.5f;
-}
-
-/* Lets a bot wait for a lift. In the way of its deck it walks on to its waiting point. Tells whether it still walks. */
-static s32 navigationWaitForLift(AiController *controller, const NavigationSearchNode *node) {
-    if (Level_InPlay() != 0 && navigationIsUnderDeck(controller, node)) {
-        controller->destination = Portal_GetGraphPoint(&g_navigationGraph, controller->current)->position;
-        return 1;
-    }
+/* Lets a bot wait for a lift. */
+static void navigationWaitForLift(AiController *controller, const NavigationSearchNode *node) {
     controller->destination = node->endpoint;
     controller->holdMovement = 1;
-    return 0;
 }
 
 /* How near a bot comes to the next point before it turns to the one after it. The last point and a tight one it gets to. */
@@ -367,9 +325,6 @@ static void navigationFollowRoute(AiController *controller) {
                 link = navigationRouteLink(graph, controller);
                 if (link != -1) {
                     portal = Portal_GetStridedTableEntry(graph, link);
-                    if (navigationTakePad(controller, portal)) {
-                        return;
-                    }
                     if (portal->kind == 4) {
                         controller->kindFourLinkActive = 1;
                     }
@@ -452,9 +407,7 @@ static void navigationFollowRoute(AiController *controller) {
                                 controller->linkTraversalPhase = 2;
                                 return;
                             }
-                            if (navigationWaitForLift(controller, node)) {
-                                return;
-                            }
+                            navigationWaitForLift(controller, node);
                         }
                         if (controller->linkTraversalPhase == 2) {
                             riding = 0;
@@ -527,11 +480,10 @@ static void navigationFollowRoute(AiController *controller) {
     }
 }
 
-/* Steers a bot along its route, or away from the place it stalled at, and watches that it gets on. A spring that carries
- * the bot steers it until it lands. */
+/* Steers a bot along its route, or away from the place it stalled at, and watches that it gets on. */
 void Nav_SteerAlongRoute(AiController *controller) {
     Nav_RejoinGraph(controller);
-    if (Nav_SteerStallEscape(controller) == 0 && !G_LevelPadsFlight(controller)) {
+    if (Nav_SteerStallEscape(controller) == 0) {
         navigationFollowRoute(controller);
     }
     Nav_WatchRouteProgress(controller);

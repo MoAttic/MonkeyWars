@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The maps that packs author: the fixture loads whole, every broken copy of it is refused with its reason, a boss of a pack
- * counts once a source plays it, and a bad file leaves the other maps of its pack loaded. The pack and its archive are faked. */
+/* The maps that packs author: the fixture loads whole, every broken copy of it is refused with its reason, a fighter of a pack
+ * can be a champion, and a bad file leaves the other maps of its pack loaded. The pack and its archive are faked. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -86,29 +86,6 @@ int Pack_Pk3Read(const Pack_Pk3 *pk3, const char *rel_path, size_t max_bytes, vo
     Test_Check(*data != nullptr, "the test has memory");
     memcpy(*data, text, *size + 1);
     return MOTECH_OK;
-}
-
-/* ---- the fights of the pack ---------------------------------------------------------------------------------------- */
-
-static const char *boss_at(void *user, int place) {
-    static const char *const names[] = {"fixture:warden", "fixture:ranger"};
-    (void)user;
-    return place < 2 ? names[place] : nullptr;
-}
-static int boss_level(void *user, const char *id) {
-    (void)user;
-    if (strcmp(id, "fixture:ranger") == 0) {
-        return YARD;
-    }
-    return strcmp(id, "fixture:warden") == 0 ? VAULT : -1;
-}
-static bool boss_mini(void *user, const char *id) {
-    (void)user;
-    return strcmp(id, "fixture:ranger") == 0;
-}
-static int boss_body(void *user, const char *id) {
-    (void)user;
-    return strcmp(id, "fixture:ranger") == 0 ? SCOUT : -1;
 }
 
 /* ---- the tests --------------------------------------------------------------------------------------------------- */
@@ -222,45 +199,24 @@ static void faults_are_refused(void) {
     REFUSED(put(room(c, "silo-boss"), "boss", "\"fixture:warden\""), "boss");
 }
 
-/** A boss of a pack fights in the arena its source names, which no other room may use. */
-static void pack_bosses_count(void) {
-    const TrialsBossSource source = {.at = boss_at, .level = boss_level, .mini = boss_mini, .body = boss_body};
+/** A fighter of the pack is a champion in any arena. A pack brings no boss. */
+static void pack_champions_count(void) {
     TrialsProvider *graph = nullptr;
     TrialsPage page;
     char why[192] = "";
 
-    TrialsBoss_SetSource(&source);
     Com_Json *value = document();
-    put(room(value, "silo-boss"), "boss", "\"fixture:warden\"");
-    Test_Check(read(value, &graph, why, sizeof why) == MOTECH_OK, why);
-    Test_Check(graph->page(graph->self, 0, 0, nullptr, &page) == MOTECH_OK, "the page of the map");
-    const TrialsRoom *boss = TrialsPage_Room(&page, 17);
-    Test_Check(boss != nullptr && strcmp(boss->boss, "fixture:warden") == 0 && boss->level == VAULT, "the boss of the pack");
-    Trials_GraphFree(graph);
-    REFUSED(put(room(c, "right-door"), "arena", "\"fixture:vault\""), "belongs to a boss");
-    REFUSED(put(room(c, "silo-boss"), "boss", "\"fixture:nobody\""), "boss");
-    REFUSED(put(room(c, "silo-boss"), "boss", "\"fixture:ranger\""), "no story boss");
-    REFUSED(put(room(c, "silo-boss"), "kind", "\"mini-boss\""), "no mini-boss");
-    Test_Check(TrialsBoss_IsMini("fixture:ranger") && !TrialsBoss_IsMini("syra") && TrialsBoss_Body("fixture:ranger") == SCOUT &&
-                   TrialsBoss_Body("syra") == TRIALS_SYRA && TrialsBoss_Body("raptor") == 17 && TrialsBoss_Body("fixture:nobody") == -1,
-               "the rank and the body of a boss");
-
-    /* A mini-boss of the pack shares its arena, and a fighter of the pack is a champion in any arena. */
-    value = document();
-    put(room(value, "silo-boss"), "boss", "\"fixture:ranger\"");
-    put(room(value, "silo-boss"), "kind", "\"mini-boss\"");
-    Test_Check(read(value, &graph, why, sizeof why) == MOTECH_OK, why);
-    Trials_GraphFree(graph);
-    TrialsBoss_SetSource(nullptr);
-    value = document();
     put(room(value, "silo-boss"), "boss", "\"fixture:scout\"");
     put(room(value, "silo-boss"), "kind", "\"mini-boss\"");
     put(room(value, "silo-boss"), "arena", "\"fixture:yard\"");
     Test_Check(read(value, &graph, why, sizeof why) == MOTECH_OK, why);
     Test_Check(graph->page(graph->self, 0, 0, nullptr, &page) == MOTECH_OK && TrialsPage_Room(&page, 17)->level == YARD &&
-                   TrialsBoss_Champion("fixture:scout") == SCOUT,
+                   TrialsBoss_Champion("fixture:scout") == SCOUT && TrialsBoss_Body("fixture:scout") == SCOUT,
                "the champion of the pack stands in the yard");
+    Test_Check(TrialsBoss_Body("syra") == TRIALS_SYRA && TrialsBoss_Body("raptor") == 17 && TrialsBoss_Body("fixture:nobody") == -1,
+               "the body of a boss and of a champion");
     Test_Check(TrialsBoss_Champion("fixture:hulk") == -1, "a body for bosses alone is no champion");
+    Test_Check(TrialsBoss_Level("fixture:warden") == -1, "a pack brings no boss");
     Trials_GraphFree(graph);
 }
 
@@ -278,7 +234,7 @@ static void packs_are_read(void) {
 int main(void) {
     fixture_loads();
     faults_are_refused();
-    pack_bosses_count();
+    pack_champions_count();
     packs_are_read();
     return 0;
 }

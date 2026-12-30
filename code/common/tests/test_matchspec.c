@@ -617,51 +617,6 @@ static bool fake_trial(void *context, const Com_TrialSpec *spec, char *err, size
     return true;
 }
 
-/** One pack boss, whose arena is level 70. */
-static int fake_boss_level(const char *name) {
-    return strcmp(name, "fixture:warden") == 0 ? 70 : -1;
-}
-
-/* A pack boss launches in its own arena, alone or with a second player. */
-/** The frontend takes the fight with a bot beside player 1 as a match of two teams. */
-static void frontend_takes_the_fight(const Com_TrialSpec *spec) {
-    char err[64] = "";
-    RunnerMatch match;
-    Test_Check(Runner_RequestTrial(spec, err, sizeof err) && Runner_TakeConsoleMatch(RUNNER_OWNER_MAIN_MENU, &match), err);
-    Test_Check(match.start == RUNNER_BOSS && match.level == 70 && match.kind == COM_MATCH_TEAMS &&
-                   !strcmp(match.pack_boss, "fixture:warden"),
-               "the fight is a team match");
-    Test_Check(match.humans == 1 && match.bots == 1 && match.characters[0] == 3 && match.characters[1] == -1 &&
-                   match.loadouts[0] == -1,
-               "it seats the player and the bot");
-}
-
-static void pack_boss_launches(void) {
-    Host host;
-    host_open(&host);
-    Com_MatchConsole con;
-    Trials trials = {0};
-    Test_Check(Com_MatchConsoleInit(&con, host.console, nullptr, nullptr, fake_trial, &trials), "console registers");
-    line(&host, "boss fixture:warden");
-    Test_Check(trials.starts == 0 && strstr(last_line(&host), "no pack has the boss"), "no pack is open yet");
-    Com_MatchBossesSet(fake_boss_level);
-    line(&host, "boss fixture:warden");
-    Test_Check(trials.starts == 1 && trials.last.trial == 70 && !strcmp(trials.last.pack_boss, "fixture:warden") &&
-                   trials.last.partner == COM_PARTNER_NONE && trials.last.character == COM_TRIAL_CHARACTER_AUTO,
-               "one player against a pack boss");
-    line(&host, "boss fixture:warden 3 human:2");
-    Test_Check(trials.starts == 2 && trials.last.character == 3 && trials.last.partner == COM_PARTNER_HUMAN &&
-                   trials.last.partner_character == 2,
-               "a second person");
-    line(&host, "boss fixture:warden 3 bot");
-    Test_Check(trials.starts == 3 && trials.last.partner == COM_PARTNER_BOT &&
-                   trials.last.partner_character == COM_TRIAL_CHARACTER_AUTO,
-               "a bot beside the player");
-    frontend_takes_the_fight(&trials.last);
-    Com_MatchConsoleShutdown(&con);
-    host_close(&host);
-}
-
 static void trial_launches(void) {
     Test_Check(Com_BossFind("bastille") == 4 && Com_BossFind("mantid") == 9 && Com_BossFind("symbiont") == 22 &&
                    Com_BossFind("talset") == 35 && Com_BossFind("turok") == -1,
@@ -692,13 +647,10 @@ static void trial_launches(void) {
         {"trial 1 19", "no such trial character"},
         {"boss", "usage: boss"},
         {"boss 4", "no such boss"},
-        {"boss talset 1 2", "only a pack boss"},
+        {"boss talset 1 2", "usage: boss"},
         {"boss talset 1 bot 2", "usage: boss"},
         {"trial 1 2 bot", "usage: trial"},
-        {"boss fixture:nobody", "no pack has the boss"},
-        {"boss fixture:warden 0 robot", "no such partner"},
-        {"boss fixture:warden 0 bot:99", "no such partner"},
-        {"boss fixture:warden 0 bots", "no such partner"},
+        {"boss fixture:warden", "no such boss"},
     };
     for (size_t i = 0; i < sizeof refused / sizeof *refused; ++i) {
         line(&host, refused[i].text);
@@ -724,7 +676,6 @@ static void trial_launches(void) {
 }
 
 int main(void) {
-    pack_boss_launches();
     trial_launches();
     round_end();
     runner_console_scenarios();

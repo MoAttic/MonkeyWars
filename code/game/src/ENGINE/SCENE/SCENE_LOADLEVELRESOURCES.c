@@ -13,7 +13,6 @@ extern CNavData g_navigationGraph;
 #include "COMMON/SCENERECAT10C0.H"
 #include "COMMON/LONE/g_currentStagePreset.H"
 #include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
-#include "TRIALS/BOSS_MATCH.H"
 #include "TYPES.H"
 #include "COMMON/CACHE_RELEASERESOURCE.H"
 #include "COMMON/INTEGERSTATEB0.H"
@@ -238,12 +237,6 @@ extern s32 g_gameLoopFrameCount;                          /* const */
 
 #include "PORT/FIGHTER_FALLEN.H"
 
-/** The bar of a pack boss has its title, that of any other boss the name of its seat. */
-static void *bar_label(SharedPlayer *player) {
-    const char *title = BossMatch_Title(player);
-    return title ? (void *)title : (void *)player->record->name;
-}
-
 /* Initializes scene resources, actors, and game mode state. */
 void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     Shared_World *world = table;
@@ -386,7 +379,7 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
                 statusBarKind = playerActor->record->controlMode;
                 if (statusBarKind != 0) {
                     if (statusBarKind == 1) {
-                        OnScreen_StartFirstStatusBar(&g_gameSession.hud, playerActor, bar_label(playerActor));
+                        OnScreen_StartFirstStatusBar(&g_gameSession.hud, playerActor, (void *)playerActor->record->name);
                     } else if (statusBarKind == 2) {
                         OnScreen_StartSecondStatusBar(&g_gameSession.hud, playerActor, playerActor->record->name);
                     }

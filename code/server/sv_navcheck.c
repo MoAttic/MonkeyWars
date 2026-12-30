@@ -34,8 +34,6 @@ extern CNavData g_navigationGraph;
 extern float g_playerJumpAscentSpeedScale, g_playerBotJumpAscentLimit, g_collisionUpwardNormalThreshold;
 extern void Route_SearchSingleGoalPath(void *graph, s32 start, s32 goal);
 extern s32 Portal_FindNearestPointIndex(CNavData *points, void *point);
-extern void *Portal_FindSearchNode(void *graph, s32 key);
-extern s32 Rumble_TestActorStateBit(void *world, void *actor);
 extern s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 to, u32 *settings, f32 step);
 extern f32 InstHdr_GetActorReach(void *actor), Gobjinst_GetActorRadius(void *actor), Gobjinst_GetActorHeight(void *actor);
 
@@ -56,17 +54,16 @@ enum {
 };
 
 /** The link kinds of the game. */
-enum { WALK = 1, WADE = 2, FALL = 3, CLIMB = 4, LIFT = 5, SWIM = 7, LEAP = 8, KINDS = 14 };
+enum { WALK = 1, WADE = 2, FALL = 3, SWIM = 7, LEAP = 8, KINDS = 9 };
 
 static const char *const KIND_NAMES[KINDS] = {
-    "none", "walk", "wade", "fall", "climb", "lift", "six", "swim", "leap", "teleporter", "ten", "eleven", "spring", "step"};
+    "none", "walk", "wade", "fall", "four", "five", "six", "swim", "leap"};
 
 static constexpr float STEP_TIME = 0.5F; /* of the time unit of the game, a fifteenth of a second */
 static constexpr float PACE = 15.36F;    /* units of a running fighter in that time */
 static constexpr float ARRIVED = 30.0F;  /* a bot this near is at a point */
 static constexpr float ARRIVED_HIGH = 75.0F; /* and no further over or under it */
 static constexpr float GAIN = 1.0F;          /* units nearer that count as a gain */
-static constexpr float BODY = 40.96F;        /* the radius of a fighter */
 static constexpr float RAISED = 40.0F;       /* a body starts this far over a floor, clear of a slope, and settles */
 static constexpr float DIVED = 85.0F;        /* the feet of a swimmer are this far under the surface */
 static constexpr float STEP_SLACK = 20.0F;    /* units past the reach in which a face still counts as before a body */
@@ -356,31 +353,7 @@ static void try_link(int32_t from, int32_t to, int kind) {
 }
 
 /**
- * Looks whether a lift runs and a bot that waits for it stands clear of its deck.
- *
- * @param index The point it waits at.
- */
-static void try_lift_point(int32_t index) {
-    const NavigationSearchNode *node = Portal_FindSearchNode(&g_navigationGraph, index);
-    const CVector3 at = place_of(index);
-    if (!node || !node->platform) {
-        fault(Sv_NavMetres(at), "lift point %d has no lift", index);
-        return;
-    }
-    if (Rumble_TestActorStateBit(&g_world, node->platform) == 0)
-        fault(Sv_NavMetres(node->platform->position0), "the lift of point %d is switched off", index);
-    const ActorDefinitionFlagsView *definition = node->platform->definition;
-    const CollisionShapeDefinition *deck = (const CollisionShapeDefinition *)&definition->flags;
-    const float x = fabsf(at.x - node->endpoint.x - deck->center.x);
-    const float z = fabsf(at.z - node->endpoint.z - deck->center.z);
-    /* CPlatformCollision_BuildWorldBounds grows the box of a deck by half the radius of a fighter. */
-    if (x < (deck->halfWidth + BODY) * 0.5F && z < (deck->halfDepth + BODY) * 0.5F)
-        fault(Sv_NavMetres(at), "lift point %d lies under the deck", index);
-}
-
-/**
- * Takes the body along every link of the graph, both ways where a bot goes both ways. A climb and a
- * pad are counted and not tried.
+ * Takes the body along every link of the graph, both ways where a bot goes both ways.
  *
  * @param tried Receives the number of each kind.
  */
@@ -389,13 +362,9 @@ static void try_links(unsigned tried[KINDS]) {
         const NavigationPortal *link = navigationRecord(g_navigationGraph.m_pusNavLinks, i);
         const int kind = link->kind % KINDS;
         ++tried[kind];
-        if (kind == LIFT) {
-            try_lift_point(link->first);
-        } else if (kind != CLIMB && kind != LEVEL_LINK_TELEPORTER && kind != LEVEL_LINK_SPRING) {
-            try_link(link->first, link->second, kind == LEVEL_LINK_STEP ? WALK : kind);
-            if (kind == WALK || kind == SWIM)
-                try_link(link->second, link->first, kind);
-        }
+        try_link(link->first, link->second, kind);
+        if (kind == WALK || kind == SWIM)
+            try_link(link->second, link->first, kind);
     }
 }
 
@@ -650,10 +619,10 @@ static void check_arena(void) {
         fault((MoTechVec3){0}, "the navmesh does not load");
     }
     const unsigned places = try_routes(arena);
-    say("navcheck: %s: %u faults, %d points, walk %u wade %u fall %u climb %u lift %u swim %u leap %u teleporter %u spring %u, "
+    say("navcheck: %s: %u faults, %d points, walk %u wade %u fall %u swim %u leap %u, "
         "%u edges and corners, %u places, %.1f m2 in islands",
         arena->name, check.faults, g_navigationGraph.m_nNavNodes, tried[WALK], tried[WADE], tried[FALL],
-        tried[CLIMB], tried[LIFT], tried[SWIM], tried[LEAP], tried[LEVEL_LINK_TELEPORTER], tried[LEVEL_LINK_SPRING], edges, places, (double)lost);
+        tried[SWIM], tried[LEAP], edges, places, (double)lost);
     check.total += check.faults;
     motech_nav_destroy(check.nav);
     free(check.part);

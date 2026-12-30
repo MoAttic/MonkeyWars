@@ -592,7 +592,7 @@ static const struct {
 static bool launch_valid(void *user, const char *value) {
     const bool *boss = user;
     Com_TrialSpec spec;
-    return !value[0] || Com_TrialSpecParse(&spec, *boss, value, nullptr, nullptr, nullptr, 0);
+    return !value[0] || Com_TrialSpecParse(&spec, *boss, value, nullptr, nullptr, 0);
 }
 
 /**

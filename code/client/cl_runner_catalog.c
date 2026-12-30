@@ -338,11 +338,11 @@ static const RunnerStep console_demo_steps[] = {
 #define SEATS(a, b, c, d) {a, b, c, d, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}
 static_assert(sizeof((int[])SEATS(0, 0, 0, 0)) == sizeof(int[RUNNER_SEATS]), "SEATS gives every seat a value");
 #define ATTRACT(bots, level) \
-    {RUNNER_ATTRACT, 0, bots, level, RUNNER_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1), 0, ""}
+    {RUNNER_ATTRACT, 0, bots, level, RUNNER_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1), 0}
 #define QUICK(humans, level, minutes, chars) \
-    {RUNNER_QUICKMATCH, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars, 0, SEATS(-1, -1, -1, -1), 0, ""}
+    {RUNNER_QUICKMATCH, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars, 0, SEATS(-1, -1, -1, -1), 0}
 #define QUICK_KIND(humans, level, kind) \
-    {RUNNER_QUICKMATCH, humans, 4 - (humans), level, kind, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1), 0, ""}
+    {RUNNER_QUICKMATCH, humans, 4 - (humans), level, kind, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1), 0}
 
 static const RunnerScenario scenarios[] = {
     /* Default set: the trouble level first, the heaviest load of each player count. */

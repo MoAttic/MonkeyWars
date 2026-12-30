@@ -68,10 +68,10 @@
       "required": ["kind", "column", "floor", "boss", "difficulty", "respawns", "minutes", "bots", "reward", "opens"],
       "additionalProperties": false,
       "properties": {
-        "kind": {"enum": ["boss", "mini-boss"], "description": "boss for a story boss, mini-boss for one its pack ranks so and for a champion."},
+        "kind": {"enum": ["boss", "mini-boss"], "description": "boss for a story boss, mini-boss for a champion."},
         "column": {"$ref": "#/$defs/column"},
         "floor": {"$ref": "#/$defs/floor"},
-        "boss": {"$ref": "#/$defs/name", "description": "bastille, syra, symbiont or tal-set, or <pack>:<boss>. Each fights in its own arena. A champion is a fighter such as raptor, or <pack>:<character>, with twice the health."},
+        "boss": {"$ref": "#/$defs/name", "description": "bastille, syra, symbiont or tal-set. Each fights in its own arena. A champion is a fighter such as raptor, or <pack>:<character>, with twice the health."},
         "arena": {"$ref": "#/$defs/name", "description": "The arena of a champion. Any other boss has its own, so its room has no such member."},
         "difficulty": {"enum": ["easy", "medium", "hard"], "description": "How hard the boss is."},
         "respawns": {"type": "integer", "minimum": 1, "maximum": 9, "description": "How often the player may fall before the match is lost, the last fall included."},

@@ -1,5 +1,5 @@
 {"type": "object", "additionalProperties": false,
- "description": "One weapon of an additive pack, data/<pack>/<weapon>/weapon.json. Lengths are metres, times seconds, angles degrees and damage health points, where a fighter has 100. Space is right handed with y up, as glTF is. A pattern fits the whole value. Its sounds stand in cues.json under the owner kind weapon.",
+ "description": "One weapon of an additive pack, data/<pack>/<weapon>/weapon.json. Lengths are metres, times seconds, angles degrees and damage health points, where a fighter has 100. Space is right handed with y up, as glTF is. A pattern fits the whole value. Its sounds stand in cues.json under the owner kind weapon. The fields are frozen for 1.1 and take no new firing behavior.",
  "required": ["schema", "id", "ammo_pool", "slot_group", "suppressed", "high", "model_world", "muzzle_world", "pickup_pose", "menu_preview", "icon", "ammo", "modes", "bot"],
  "properties": {
  "schema": {"const": "motech.weapon/1"},

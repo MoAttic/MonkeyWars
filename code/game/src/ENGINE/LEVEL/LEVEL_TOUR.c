@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The intro of a pack arena. A cartridge level plays a camera track before the match. A pack arena has none and
- * flies the camera through its camera-tour.json once, or goes straight to the match when it has no such file. The arena of a pack
- * boss flies the pan of the boss instead, around the boss and the fighter of player 1.
+ * flies the camera through its camera-tour.json once, or goes straight to the match when it has no such file.
  */
 #include "assets/pack_additive.h"
 #include "level/level_tour.h"
@@ -24,7 +23,6 @@
 #include "PORT/GAME_FAIL.H"
 #include "PORT/LEVEL_TOUR.H"
 #include "SCENE/LEVEL_SECTIONS.H"
-#include "TRIALS/BOSS_MATCH.H"
 
 extern void SetTransitionTarget(GameSession *object, int value);
 extern void Pools_ResetActorPools(void *owner, s32 actorCount);
@@ -43,9 +41,7 @@ extern f32 Graphu64_GetVerticalAngle(CVector3 *direction);
 enum { INTRO_MODE = 12, MATCH_MODE = 13, FADE_OUT = 2 };
 
 /** The tour of the intro that runs, null when the intro is the cartridge one, and its age in clock ticks. */
-static const LevelTour *s_tour;
-/** The tour that was read from the arena, which this file frees. The pan of a boss belongs to the boss. */
-static LevelTour *s_own;
+static LevelTour *s_tour;
 static f32 s_ticks;
 
 /**
@@ -61,25 +57,20 @@ static const Pack_Arena *arena_of(s32 key) {
 
 /** Drops the tour of an earlier intro. */
 static void close_tour(void) {
-    LevelTour_Free(s_own);
-    s_own = nullptr;
+    LevelTour_Free(s_tour);
     s_tour = nullptr;
     s_ticks = 0.0f;
 }
 
 /**
- * Drops the tour of an earlier intro and takes the pan of the boss, or reads the tour of an arena. A broken tour stops the run.
+ * Drops the tour of an earlier intro and reads the tour of an arena. A broken tour stops the run.
  * @param arena The arena.
  */
 static void open_tour(const Pack_Arena *arena) {
     char why[256] = "";
     close_tour();
-    s_tour = BossMatch_Tour();
-    if (s_tour)
-        return;
-    if (LevelTour_Load(Scene_LevelsVfs(), arena->directory, &s_own, why, sizeof why) != MOTECH_OK)
+    if (LevelTour_Load(Scene_LevelsVfs(), arena->directory, &s_tour, why, sizeof why) != MOTECH_OK)
         G_Fatal("the arena %s: %s", arena->name, why);
-    s_tour = s_own;
 }
 
 s32 G_LevelIntroMode(s32 key) {
@@ -99,8 +90,7 @@ bool G_LevelTourReset(GameSession *session) {
     if (!s_tour)
         return false;
     Pools_ResetActorPools(&session->players[0], 1);
-    Player_InitializePlayerPool(&session->menu[0], BossMatch_IntroSeats(), 0);
-    BossMatch_IntroCast(session);
+    Player_InitializePlayerPool(&session->menu[0], 1, 0);
     for (SharedPlayer *player = (SharedPlayer *)session->menu[0].m_ActiveList.head; player;
          player = (SharedPlayer *)player->next) {
         player->controlKind = 0;
@@ -136,7 +126,6 @@ void G_LevelTourFrame(void) {
         return;
     if (g_world.frozen != 1)
         s_ticks += g_frameElapsedTime;
-    BossMatch_IntroFrame();
     GameplayCamera *view = (GameplayCamera *)g_gameSession.players->active.head;
     if (!view)
         return;

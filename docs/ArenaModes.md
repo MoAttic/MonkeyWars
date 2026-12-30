@@ -10,7 +10,7 @@ An arena entry in the `pack.json` of an [additive pack](Modding.md#additive-pack
 | `tag` | Frag Tag | Yes |
 | `flag` | Capture the Flag | Yes |
 | `monkey` | Ape Tag | No |
-| `boss` | The arena of a story boss | No |
+| `boss` | None. An arena that lists it alone is offered nowhere | No |
 
 ```json
 "modes": ["frag", "team", "tag", "flag"]

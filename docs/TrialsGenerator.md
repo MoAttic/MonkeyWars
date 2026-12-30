@@ -63,12 +63,12 @@ the packs with an arena that no story boss owns. `TrialsRoom.theme` holds the id
 room in play. A plain room of a pack theme plays Bloodlust in an arena of that pack. Its bots
 come from the fighters of the pack when it has enough for the room, else from those and the fighters of the cartridge.
 
-Bosses do not follow the theme, so the bosses of every pack mix with those of the cartridge:
+Story bosses are those of the cartridge, and they do not follow the theme:
 
 - A gate takes the next boss of one shuffled deck of all story bosses. Two gates of a page never have the same one.
 - A story boss between doors and gates is none of those at the gates of its page.
 - A mini-boss comes with `odds(1, 2)` from the cartridge and else from the packs. It is a champion, which is a fighter with twice
-  the health of its character, or a boss that its pack ranks as a mini-boss. A champion fights in an arena of the theme.
+  the health of its character. A champion fights in an arena of the theme.
 
 ## Numbers
 

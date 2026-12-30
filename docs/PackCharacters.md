@@ -15,7 +15,7 @@ picture is optional, and so is `preview`, which adjusts the 3D view on character
 `yaw` turns it -180 to 180 degrees (more faces right), `zoom` from 0.5 to 3 scales that crop (1 is the game's) with the
 top in place, and `right` and `up` move it -0.5 to 0.5 of the view, as in `"preview": {"yaw": -10, "zoom": 1.2}`.
 
-`"boss": true` keeps a character out of every menu and draw, as the body of a [boss](PackBosses.md) alone.
+`"boss": true` keeps a character out of every menu and draw.
 
 A pack may list weapons and unlock steps. A step names what to count (wins, frags or matches) and the entries of its
 own pack that it opens. A pack without steps is open as a whole. With steps,

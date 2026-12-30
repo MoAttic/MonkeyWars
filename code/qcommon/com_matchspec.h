@@ -138,24 +138,15 @@ size_t Com_MatchSpecFormat(const Com_MatchSpec *spec, char *out, size_t capacity
  * validated; on any refusal spec is unchanged and err says why. */
 bool Com_MatchSpecParse(Com_MatchSpec *spec, const char *text, char *err, size_t err_size);
 
-/* Who fights a pack boss beside player 1. */
-typedef enum { COM_PARTNER_NONE, COM_PARTNER_HUMAN, COM_PARTNER_BOT } Com_Partner;
-
-/* A one player trial to launch: the trial is the arena id 0..35. A pack boss launches a fight of its own in its arena. */
+/* A one player trial to launch: the trial is the arena id 0..35. */
 typedef struct {
     int trial;
     int character; /* roster id, or COM_TRIAL_CHARACTER_AUTO */
     bool boss;     /* the character's preset must seat the boss of the trial; auto picks the first that does */
-    char pack_boss[COM_MATCH_NAME_BYTES]; /* "<pack>:<boss>", empty for a trial of the cartridge. trial is then its arena */
-    Com_Partner partner;   /* pack boss: player 2 */
-    int partner_character; /* a roster id, or COM_TRIAL_CHARACTER_AUTO */
 } Com_TrialSpec;
 
 /* The kind of a match with two teams, and the middle one of the skills 0 to 4. */
 enum { COM_MATCH_TEAMS = 3, COM_MATCH_SKILL_MIDDLE = 2 };
-
-/* Names who answers for the bosses of the packs: the arena level of "<pack>:<boss>", or -1 for none. Null for nobody. */
-void Com_MatchBossesSet(int (*level)(const char *name));
 
 enum {
     COM_TRIAL_CHARACTER_AUTO = -1,
@@ -166,10 +157,9 @@ enum {
 /* The trial of a boss by name: bastille 4, mantid 9, symbiont 22, talset 35. -1 when none matches. */
 int Com_BossFind(const char *name);
 /* Reads a launch: target is a boss name when boss is set, else a trial number 0 to 35. character is a roster id outside
- * 11 to 14, or nullptr for auto. partner is "human" or "bot", either with ":<character>", or nullptr for nobody. Only a pack
- * boss takes one. False, with the reason in err and *spec unchanged, on a refusal. */
-bool Com_TrialSpecParse(Com_TrialSpec *spec, bool boss, const char *target, const char *character, const char *partner,
-                        char *err, size_t err_size);
+ * 11 to 14, or nullptr for auto. False, with the reason in err and *spec unchanged, on a refusal. */
+bool Com_TrialSpecParse(Com_TrialSpec *spec, bool boss, const char *target, const char *character, char *err,
+                        size_t err_size);
 
 /* The console: map, mode, players, bots, weapons, views, skill, timelimit, fraglimit, taglimit, characters, demo and
  * matchspec commands over one pending spec, endmatch, and the trial and boss launches. A command that names a match to

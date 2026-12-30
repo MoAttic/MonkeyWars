@@ -27,7 +27,6 @@ set(units
     "${game}/FRONTEND/SETUP/SETUP.c"
     "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c"
     "${PROJECT_SOURCE_DIR}/code/assets/pack_unlock.c"
-    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_boss.c"
     "${PROJECT_SOURCE_DIR}/code/client/cl_quick_match.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/mode_words.c"
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c"

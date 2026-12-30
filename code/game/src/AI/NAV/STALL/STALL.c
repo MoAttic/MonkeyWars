@@ -21,7 +21,7 @@ extern void Wheel_MeasureWheelClearance(SharedPlayer *player, s32 wheel);
 
 enum {
     STALL_FRAMES = 60, /* two seconds of think frames in one place */
-    WAIT_FRAMES = 900, /* thirty seconds: the slowest lift of the packs goes and comes back in twenty */
+    WAIT_FRAMES = 900, /* thirty seconds: longer than any platform takes to go and come back */
     ESCAPE_FRAMES = 30,
     AVOID_FRAMES = 300,
     NEW_GOAL_ATTEMPT = 2, /* the first stall looks for another way, the next one for another goal */

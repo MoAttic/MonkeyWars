@@ -7,7 +7,6 @@
 #include <stddef.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
-#include "TRIALS/BOSS_MATCH.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "COMMON/VECTOR4F.H"
@@ -736,9 +735,9 @@ extern void Playerai_DrawAimMarker(void *);
 extern s32 g_gameLoopFrameCount;
 
 
-/** Runs the frame of a mode of code/modes or of a pack boss. @return True when it decided the round. */
+/** Runs the frame of a mode of code/modes. @return True when it decided the round. */
 static bool decided_elsewhere(CPlayerPool *world) {
-    return G_GameModeFrame(world) || BossMatch_Frame(world);
+    return G_GameModeFrame(world);
 }
 
 void Playerai_UpdateRoundLimits(CPlayerPool *world) {

@@ -28,7 +28,6 @@
 #include "COMMON/PLAYERPROFILES.H"
 #include "PORT/QUICKMATCH.H"
 #include "WEAPONS/WEAPON_RACK.H"
-#include "TRIALS/BOSS_MATCH.H"
 #include "PORT/BOSS_GAUGES.H"
 
 
@@ -405,12 +404,9 @@ s32 Playerai_GetSelectedAmmoIcon(void *player) {
 
 s32 Player_GetMaxHealth(void *player) {
     char *o = (char *)player;
-    s32 value = BossMatch_MaxHealth(player);
+    s32 value;
     s8 type;
 
-    if (value != 0) {
-        return value;
-    }
     if (g_gameSettings.counters.enabled != 0 && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)o)->record)))->controlMode != 0) {
         type = (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)o)->record)))->character;
         if (type == 11 || type == 12) {

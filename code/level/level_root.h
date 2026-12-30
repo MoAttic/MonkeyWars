@@ -12,10 +12,8 @@
 enum {
     LEVEL_ROOT_STARTS = 64,   /* the warp lookup of the game lists at most 64 rows of one key */
     LEVEL_ROOT_ITEMS = 256,
-    LEVEL_ROOT_LIFTS = 30,    /* the nav graph of the game collects at most 30 platforms */
     LEVEL_ROOT_KILLS = 32,
     LEVEL_ROOT_BASES = 4,     /* the game knows four types of base */
-    LEVEL_ROOT_PADS = 32,     /* of each kind */
     LEVEL_ROOT_REGIONS = 21844 /* the most region triangles of one arena */
 };
 
@@ -36,9 +34,9 @@ typedef struct LevelSpawns {
     uint32_t base_count;                       /* 0 for an arena without a flag */
 } LevelSpawns;
 
-/** Counts the placed actors of an arena: the start, the items, the lifts, the bases and the flag. */
-static inline uint32_t LevelRoot_ActorCount(const LevelSpawns *spawns, uint32_t lifts) {
-    return 1 + spawns->item_count + lifts + spawns->base_count + (spawns->base_count ? 1 : 0);
+/** Counts the placed actors of an arena: the start, the items, the bases and the flag. */
+static inline uint32_t LevelRoot_ActorCount(const LevelSpawns *spawns) {
+    return 1 + spawns->item_count + spawns->base_count + (spawns->base_count ? 1 : 0);
 }
 
 /**
@@ -50,7 +48,7 @@ int LevelRoot_Spawns(MoTechVfs *vfs, const char *directory, LevelSpawns *out, ch
 
 /**
  * Counts the definitions that the pack arenas before one level id append, so that LevelRoot_Extend and the actor
- * builder number them alike. Arenas come by level id, each with its items and then its lifts.
+ * builder number them alike. Arenas come by level id, each with its items.
  * @param level A pack level id.
  * @return MOTECH_OK with the index of the first definition of the arena, which counts the base definitions too.
  */

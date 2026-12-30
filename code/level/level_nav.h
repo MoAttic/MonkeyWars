@@ -10,10 +10,6 @@
 
 #include "level/level_build.h"
 
-/** The kinds of the links that lead from a pad to the place it sends a fighter to. The cartridge has the first one. A step is a walk one
- * way: onto a pad for a bot that takes it, or off a teleporter that a bot came out on. */
-enum { LEVEL_LINK_TELEPORTER = 9, LEVEL_LINK_SPRING = 12, LEVEL_LINK_STEP = 13 };
-
 /* out[0] points, out[1] links, out[2] vision. nav receives the navmesh they were built from, freed with motech_nav_destroy,
  * and null on a failure. */
 int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes out[3], MoTechNavMesh **nav, char *why,

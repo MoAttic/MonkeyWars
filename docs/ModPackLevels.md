@@ -16,7 +16,7 @@ An entry of `arenas` in `pack.json`:
 
 | File in `levels/<pack>/<level>/` | Schema | Content |
 |---|---|---|
-| `level.json` | `motech.level/1` | geometry, collision, surfaces, lifts, [ladders, teleporters and springs](PackArenas.md) |
+| `level.json` | `motech.level/1` | geometry, collision and surfaces of a [static arena](PackArenas.md#static-arenas) |
 | `level.glb` | glTF | the drawn level |
 | `collision.bin` | `MTLM` version 1 | the solid mesh |
 | `navmesh.bin` | the bake of MoTech | where a fighter can walk |
@@ -35,7 +35,7 @@ Scale a source level by the fighter and not by its own metre. A standing fighter
 Each drawn node of `level.glb` names `extras.variation`, the number of the picture its materials show, or -1 to run through
 all. A node is placed by `matrix` alone, never by `translation`, `rotation` or `scale`, and has at most one parent.
 
-## Collision, surfaces and ladders
+## Collision and surfaces
 
 `collision.bin` holds `MTLM`, the version 1, the vertex count and the triangle count, then the vertices as three floats, the
 triangles as three 32 bit places and one 16 bit surface number for each triangle. `surfaces` in `level.json` says what a
@@ -46,15 +46,8 @@ number means.
 | `solid` | whether it stops a body |
 | `water_y` | optional, the height of the water over it |
 | `damage` | optional, how much it hurts |
-| `climb` | optional, whether a fighter climbs its upright faces |
 
-A surface with another field is refused. [PackArenas.md](PackArenas.md#ladders) says how a ladder is built and how bots
-take it.
-
-A lift has a root `node` of the geometry named `lift<n>`, its own `MTLM` in `collision`, two `stops`, a `speed`, the two
-times it `rest`s and why it `leaves` each stop. It leaves the first one `timed`, on its own, or `ridden`, once a fighter
-stands on it. It leaves the second one `timed`, or `empty`, once nobody stands on it. A lift with a rest of 0 that is `timed`
-at both stops never stands still.
+A surface with another field is refused.
 
 ## Navigation
 

@@ -9,8 +9,7 @@ set(opening_units "${game}/ENGINE/GAMEFLOW/BOOT_SEQUENCE.c" "${game}/ENGINE/GAME
 set_source_files_properties(${opening_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_match_opening test_match_opening.c ${opening_units}
-    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_boss.c")
+add_executable(test_match_opening test_match_opening.c ${opening_units})
 target_link_libraries(test_match_opening PRIVATE motech_core m)
 target_include_directories(test_match_opening PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_match_opening PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

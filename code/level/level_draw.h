@@ -28,7 +28,7 @@ int LevelDraw_Register(const Level *level);
 
 /**
  * Draws the nodes of an arena that one view can see, the opaque parts first. An arena that is not
- * registered yet is registered first. A lift node stands where LevelThings_LiftGet puts it.
+ * registered yet is registered first.
  * @param level The arena.
  * @param clip Projection times view of the player, column major, from game units to clip space.
  * @param far The view depth at which the fog ends, in game units. A node wholly past it is not

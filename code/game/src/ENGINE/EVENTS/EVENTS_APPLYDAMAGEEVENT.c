@@ -18,7 +18,6 @@
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/FIGHTER_FALLEN.H"
-#include "TRIALS/BOSS_MATCH.H"
 
 typedef struct DamageDefinition { s32 kind; } DamageDefinition;
 
@@ -267,11 +266,6 @@ static inline void hitImpulse(LevelActor *source, LevelActor *target, Shared_Dam
         }
     }
 }
-/** The weak points of a pack boss count, and no part of its base body. */
-static struct Shield *shield_of(const LevelActor *self, const LevelActor *source, CVector3 position, struct Shield *shield) {
-    return BossMatch_NoteHit(self, source, position) ? NULL : shield;
-}
-
 static inline f32 scaleHit(LevelActor *self, LevelActor *target, CVector3 position, f32 radius, s32 falloff, s32 flags, struct Shield **found) {
     SharedPlayer *player;
     s32 shielded;
@@ -309,7 +303,6 @@ static inline f32 scaleHit(LevelActor *self, LevelActor *target, CVector3 positi
     }
     shield = Gobjinst_FindNearestBoneBounds(self, position, &g_damageBoneBoundsShield) ? &g_damageBoneBoundsShield : 0;
 have:
-    shield = shield_of(self, target, position, shield);
     *found = shield;
     if (shielded && shield != 0) {
         scale *= shield->factor;

@@ -14,7 +14,6 @@
 #include "PORT/DEATH_STAGE.H"
 #include "PORT/FLYOVER.H"
 #include "PORT/GAME_OPTIONS.H"
-#include "PORT/LEVEL_PADS.H"
 #include "PORT/LEVEL_TOUR.H"
 #include "ui/hud.h"
 #include "CAMERA/CAMERA_VIEW.H"
@@ -1346,8 +1345,6 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         }
       }
     }
-    G_LevelPadsTouch(player, &prev);
-
     (*(Shared_Input *)((SharedPlayer *)player)->tuning).pressed = 0;
     (*(Shared_Input *)((SharedPlayer *)player)->tuning).reservedWord = 0;
     (*(Shared_Input *)((SharedPlayer *)player)->tuning).reservedWord1 = 0;

@@ -64,7 +64,6 @@ static void add_triangle(LevelMesh *mesh, const float a[3], const float b[3], co
     tri->water = kind.water;
     tri->surface = kind.surface;
     tri->wall = kind.wall;
-    tri->climb = kind.climb;
     ++mesh->count;
 }
 
@@ -430,8 +429,7 @@ int LevelMesh_Create(const Pack_ArenaFile *file, LevelMesh **out) {
         }
         add_triangle(mesh, corner[0], corner[1], corner[2],
                      (LevelTriangle){.water = surface->wet ? surface->water_y * LEVEL_UNITS_PER_METRE : -INFINITY,
-                                     .surface = solid->surface[i],
-                                     .climb = surface->climb});
+                                     .surface = solid->surface[i]});
     }
     if (!build_grid(mesh) || !raise_walls(mesh) || !build_grid(mesh)) goto fail;
     *out = mesh;

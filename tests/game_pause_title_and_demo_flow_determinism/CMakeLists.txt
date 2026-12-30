@@ -11,7 +11,6 @@ add_executable(test_game_flow_determinism "${PROJECT_SOURCE_DIR}/tests/plain_mat
     flow_stubs.c
     "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
     "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arms.c"
-    "${PROJECT_SOURCE_DIR}/tests/plain_match/no_boss.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/no_packs.c" "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c"
     "${PROJECT_SOURCE_DIR}/code/assets/pack_unlock.c"
     "${flow_src}/FRONTEND/RANDOM/FIGHTER_SEAT.c"

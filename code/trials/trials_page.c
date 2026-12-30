@@ -60,8 +60,8 @@ static const char *boss_fault(const TrialsRoom *room) {
     if (arena < 0) {
         return "nobody has its boss";
     }
-    if (TrialsBoss_IsMini(room->boss) != mini) {
-        return mini ? "a story boss is no mini-boss" : "a mini-boss is no story boss";
+    if (mini) {
+        return "a story boss is no mini-boss";
     }
     return room->level == arena ? nullptr : "a boss fights in its own arena";
 }

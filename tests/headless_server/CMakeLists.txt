@@ -23,7 +23,6 @@ headless_server_test(server_null
     "${PROJECT_SOURCE_DIR}/code/server/sv_results.c"
     "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c")
 headless_server_test(server_bot_track "${PROJECT_SOURCE_DIR}/code/server/sv_bot_track.c")
-headless_server_test(server_pad_track "${PROJECT_SOURCE_DIR}/code/server/sv_pad_track.c")
 headless_server_test(server_links)
 headless_server_test(server_boot)
 target_link_libraries(test_server_boot PRIVATE rage_install)
@@ -35,7 +34,7 @@ set_source_files_properties(
     "${PROJECT_SOURCE_DIR}/code/server/sv_null_screens.c"
     PROPERTIES COMPILE_OPTIONS -Wno-unused-parameter)
 
-foreach(name server_bot_track server_pad_track server_loop server_console server_null)
+foreach(name server_bot_track server_loop server_console server_null)
     add_test(NAME ${name} COMMAND test_${name})
     set_tests_properties(${name} PROPERTIES TIMEOUT 10 LABELS unit)
 endforeach()

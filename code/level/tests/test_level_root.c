@@ -26,7 +26,6 @@ static const Pack_Arena s_pit = {.level = 65, .pack = "fixture", .id = "pit", .n
 static bool s_installed, s_broken;
 static int s_hides;
 static char s_reason[256];
-static float s_deck[2][3] = {{-1, -0.5f, -2}, {1, 0, 2}};
 
 const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
     if (s_broken && level == 65) return &s_pit;
@@ -40,11 +39,8 @@ void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char
 }
 
 int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity) {
-    static Pack_Lift lift = {.stops = {{0, 0, 0}, {3, 4, 0}}, .speed = 1, .rest = {2, 4}, .ridden = true, .empty = true};
     (void)vfs; (void)directory; (void)why; (void)capacity;
-    lift.mesh.verts = s_deck;
-    lift.mesh.vert_count = 2;
-    *out = (Pack_ArenaFile){.lifts = &lift, .lift_count = 1};
+    *out = (Pack_ArenaFile){0};
     return MOTECH_OK;
 }
 
@@ -120,8 +116,6 @@ static float real(const uint8_t *at) {
 
 static const uint8_t *child(const uint8_t *at, uint32_t index) { return at + word(at + 4 + 4 * (size_t)index); }
 
-static bool near(float a, float b) { return a - b < 0.01f && b - a < 0.01f; }
-
 /* Reads one root section and extends it. */
 static uint8_t *extended(MoTechVfs *vfs, int group, const char *name) {
     char path[96], why[256] = "";
@@ -135,27 +129,11 @@ static uint8_t *extended(MoTechVfs *vfs, int group, const char *name) {
 
 static void test_definitions(MoTechVfs *vfs) {
     uint8_t *out = extended(vfs, 1, "scene_geometry");
-    CHECK(word(out) == 156);
+    CHECK(word(out) == 155);
     /* MOVINGAI.c:45, MovingAI_ChooseTriggerDelay draws the wait between the floats at 32 and 36. */
     CHECK(real(child(out, 152) + 32) == 150 && real(child(out, 152) + 36) == 150);
     CHECK(real(child(out, 153) + 32) == 300 && real(child(out, 154) + 36) == 0);
     CHECK(child(out, 152)[0] == 149 && child(out, 153)[0] == 147 && child(out, 154)[0] == 141);
-    const uint8_t *lift = child(out, 155);
-    CHECK(lift[0] == 151);
-    /* GAMEOBJECT_GETACTORHEIGHT.c:172 reads 0x1C to 0x28 for the reach. PLTFMCOL.c:60-82 reads the box at 0x14 on:
-     * full width 0x20, height 0x24, full depth 0x28 and the centre at 0x2C, its top at centre plus height. */
-    CHECK(near(real(lift + 0x1C), 100) && near(real(lift + 0x20), 100) && near(real(lift + 0x24), 25));
-    CHECK(near(real(lift + 0x28), 200) && near(real(lift + 0x2C), 0) && near(real(lift + 0x30), -25));
-    /* TRIGGERED_UPDATETRIGGEREDMOTION.c:325-328: rise 0x40, and radius 0x44 along angle 0x48. */
-    CHECK(near(real(lift + 0x40), 200) && near(real(lift + 0x44), 150) && near(real(lift + 0x48), 1.5708f));
-    /* PLAYERMATRIX.c, PlayerMatrix_AdvanceOpening divides the frame time by 0x4C, the trip in time units.
-     * PlayerMatrix_UpdateOpeningDelay and UpdateClosingDelay wait for 0x60 and 0x64. */
-    CHECK(near(real(lift + 0x4C), 75) && near(real(lift + 0x60), 30) && near(real(lift + 0x64), 60));
-    /* PLAYERMATRIX.c: 0x100 waits for a rider, 0x800 until nobody rides, and 0x20000 stops the way back under a rider.
-     * TRIGGERED_UPDATETRIGGEREDMOTION.c moves softly with 0 at 0x3D. */
-    uint32_t moves;
-    memcpy(&moves, lift + 0x38, sizeof moves);
-    CHECK(moves == 0x4020900 && lift[0x3D] == 0);
     free(out);
 }
 
@@ -169,8 +147,8 @@ static void test_level_tables(MoTechVfs *vfs) {
     CHECK(word(six) == 2 && word(levels) == 65 && child(six, 1)[0] == 7 && child(levels, 36)[0] == 36);
     const uint8_t *yard = child(levels, 64);
     CHECK(word(yard) == 3);
-    /* The start has no state bit, the 3 items and the lift have one. */
-    CHECK(word(child(child(yard, 0), 0)) == 5 && child(child(yard, 0), 1)[0] == 0x1E);
+    /* The start has no state bit, the 3 items have one. */
+    CHECK(word(child(child(yard, 0), 0)) == 4 && child(child(yard, 0), 1)[0] == 0x0E);
     CHECK(word(child(child(yard, 1), 0)) == 0 && word(child(child(yard, 2), 0)) == 0);
     free(six);
     uint8_t *seven = extended(vfs, 7, "section_07");
@@ -195,7 +173,7 @@ static void test_warps(MoTechVfs *vfs) {
 static void test_broken(MoTechVfs *vfs) {
     s_broken = true;
     uint8_t *definitions = extended(vfs, 1, "scene_geometry");
-    CHECK(s_hides == 1 && word(definitions) == 156 && strstr(s_reason, "levels/fixture/pit/spawns.json"));
+    CHECK(s_hides == 1 && word(definitions) == 155 && strstr(s_reason, "levels/fixture/pit/spawns.json"));
     free(definitions);
     uint8_t *six = extended(vfs, 6, "section_06");
     const uint8_t *levels = child(six, 0);
@@ -206,7 +184,7 @@ static void test_broken(MoTechVfs *vfs) {
     free(warps);
     uint32_t first = 0;
     char why[256] = "";
-    CHECK(LevelRoot_FirstDefinition(vfs, 66, &first, why, sizeof why) == MOTECH_OK && first == 156);
+    CHECK(LevelRoot_FirstDefinition(vfs, 66, &first, why, sizeof why) == MOTECH_OK && first == 155);
     CHECK(s_hides == 1);
     s_broken = false;
 }
@@ -263,7 +241,7 @@ static void test_capture(MoTechVfs *vfs, const char *root) {
     put(root, "levels/fixture/yard/spawns.json", text, strlen(text));
     CHECK(LevelRoot_Spawns(vfs, s_yard.directory, &spawns, why, sizeof why) == MOTECH_OK);
     CHECK(spawns.base_count == 2 && spawns.flag[2] == 3 && spawns.bases[1][0] == 7);
-    CHECK(LevelRoot_ActorCount(&spawns, 1) == 8);
+    CHECK(LevelRoot_ActorCount(&spawns) == 7);
 }
 
 /* Reads the arenas through a vfs that no read used before, with these modes. Gives the actor bits of the yard. */
@@ -274,7 +252,7 @@ static uint32_t actors_with(MoTechVfs *vfs, const char *root, uint32_t modes) {
     uint8_t *definitions = extended(vfs, 1, "scene_geometry");
     uint8_t *six = extended(vfs, 6, "section_06");
     /* The flag and the bases use definitions of the cartridge and add none. */
-    CHECK(word(definitions) == (s_hides ? 152u : 156u));
+    CHECK(word(definitions) == (s_hides ? 152u : 155u));
     const uint32_t actors = word(child(child(child(child(six, 0), 64), 0), 0));
     free(definitions);
     free(six);
@@ -286,11 +264,11 @@ static void test_flag_mode(const char *root) {
     const uint32_t frag = 1u << PACK_MODE_FRAG, flag = 1u << PACK_MODE_FLAG;
     MoTechVfs *fresh[4];
     for (int i = 0; i < 4; i++) fresh[i] = motech_vfs_create();
-    CHECK(actors_with(fresh[0], root, frag | flag) == 8 && s_hides == 0);
+    CHECK(actors_with(fresh[0], root, frag | flag) == 7 && s_hides == 0);
     CHECK(actors_with(fresh[1], root, frag) == 1 && s_hides == 1 && strstr(s_reason, "does not list the mode flag"));
     put(root, "levels/fixture/yard/spawns.json", k_spawns, strlen(k_spawns));
     CHECK(actors_with(fresh[2], root, frag | flag) == 1 && s_hides == 1 && strstr(s_reason, "places no flag"));
-    CHECK(actors_with(fresh[3], root, frag) == 5 && s_hides == 0);
+    CHECK(actors_with(fresh[3], root, frag) == 4 && s_hides == 0);
     for (int i = 0; i < 4; i++) motech_vfs_destroy(fresh[i]);
 }
 

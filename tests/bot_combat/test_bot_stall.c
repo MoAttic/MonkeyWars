@@ -9,7 +9,6 @@
 #include "level/level_nav.h"
 #include "ANIM/RAY180.H"
 #include "COMMON/ITEMRECAT20V1.H"
-#include "PORT/LEVEL_PADS.H"
 #include "test_check.h"
 
 #include <math.h>
@@ -43,12 +42,6 @@ static int hops;
 /* What the units call outside the route. */
 void Nav_SetLinkedActorNodeCosts(void *controller) { (void)controller; }
 void Nav_AccumulateNodeTickCosts(void) {}
-bool G_LevelPadsFlight(AiController *controller) { return (void)controller, false; }
-bool G_LevelPadsApproach(AiController *controller, const NavigationPortal *link)
-{
-    (void)controller, (void)link;
-    return false;
-}
 void Nav_AddPickupCategoryCosts(void) {}
 struct CCollisionInfo2_t g_portalAlternateCollisionQuery, g_portalModeCollisionQuery, g_portalNoModelFlagCollisionQuery,
     g_portalDefaultCollisionQuery;
@@ -350,32 +343,8 @@ static void test_keeps_to_the_floor(void)
     pack_arena = floor_turns = false;
 }
 
-/** A deck of 150 units halts over a fighter up to 95 from its middle. A bot of a pack arena that comes to its waiting point from under
- * it goes on to that point, and one that is clear of it stands. On a cartridge level it stands where it came near. */
-static void test_waits_beside_the_deck(void)
-{
-    static struct { ActorDefinitionFlagsView header; char shape[sizeof(CollisionShapeDefinition)]; } definition;
-    CollisionShapeDefinition *deck = (CollisionShapeDefinition *)&definition.header.flags;
-    deck->kind = 2;
-    deck->halfWidth = deck->halfDepth = 150.0f;
-    for (int kind = 0; kind < 3; ++kind) {
-        reset(PLATFORM);
-        platform.definition = (void *)&definition;
-        platform.position0 = (CVector3){0, 900, 0};
-        nodes[0].endpoint = (CVector3){kind == 1 ? 130.0f : 80.0f, 0, 0};
-        pack_arena = kind != 2;
-        brain.current = brain.previous = 0;
-        brain.queue[0] = 1;
-        Nav_SteerAlongRoute(&brain);
-        const bool leaves = brain.holdMovement == 0 && brain.destination.x == 0.0f;
-        Test_Check(leaves == (kind == 0) && (leaves || brain.holdMovement == 1), "a bot waits for a lift beside its deck and not under it");
-    }
-    pack_arena = false;
-}
-
 int main(void)
 {
-    test_waits_beside_the_deck();
     test_keeps_to_the_floor();
     test_fell();
     test_drops();

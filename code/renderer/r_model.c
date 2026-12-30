@@ -1993,6 +1993,34 @@ static void lamp_shares(const float low[3], const float high[3], float share[R_L
 }
 
 /**
+ * Tells whether two directions or places are the same.
+ *
+ * @param a The one.
+ * @param b The other.
+ * @return Whether every part agrees.
+ */
+static bool same_vec3(MoTechVec3 a, MoTechVec3 b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z;
+}
+
+/**
+ * Tells whether the lamps of two frames reach a body alike.
+ *
+ * @param now The lamps of this frame, R_LEVEL_LIGHTS of them.
+ * @param kept The lamps of the kept shares, as many.
+ * @return Whether none of them changed.
+ */
+static bool same_lamps(const LampPlace *now, const LampPlace *kept) {
+    bool same = true;
+    for (size_t i = 0; same && i < R_LEVEL_LIGHTS; ++i) {
+        const bool placed = same_vec3(now[i].position, kept[i].position) && same_vec3(now[i].direction, kept[i].direction);
+        const bool kind = now[i].type == kept[i].type && now[i].flags == kept[i].flags;
+        same = placed && kind && now[i].range == kept[i].range;
+    }
+    return same;
+}
+
+/**
  * Compares the lamps and the walls of the frame with those of the kept shares, and lets go of the shares when one changed. The
  * caller holds the lock.
  */
@@ -2008,7 +2036,7 @@ static void lamps_follow(void) {
         now[i].flags = light->flags;
     }
     const bool same_level = frame_lights.level->serial == lamp_level && frame_lights.level->wall_count == lamp_walls;
-    if (count == lamp_place_count && same_level && memcmp(now, lamp_places, sizeof now) == 0)
+    if (count == lamp_place_count && same_level && same_lamps(now, lamp_places))
         return;
     memcpy(lamp_places, now, sizeof now);
     lamp_place_count = count;

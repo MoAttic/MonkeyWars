@@ -132,6 +132,17 @@ s32 Gobjinst_UpdateActorRootDisplacement(void *actor, f32 step) {
     return (void)actor, (void)step, 0;
 }
 
+s32 PitchMatrixLocal(void *matrix, f32 angle);
+s32 PitchMatrixLocal(void *matrix, f32 angle) {
+    return (void)matrix, (void)angle, 0;
+}
+
+/** The drawer an actor of the world has of its own: it draws every part of its model, as the game does for a thing with no player. */
+static void draw_whole(struct LevelActor *actor, struct Dest *behavior, struct ActorRenderSettings *settings) {
+    (void)behavior;
+    Geometry_DrawResourceParts(settings->view, actor->animationMatrices, 1, NULL, actor->renderPass, NULL, NULL, NULL);
+}
+
 /** Hands the actor to the drawer it has, as the draw of a posed actor does. */
 s32 Gobjinst_DrawVisibleCachedActor(void *actor, void *camera);
 s32 Gobjinst_DrawVisibleCachedActor(void *actor, void *camera) {
@@ -209,7 +220,9 @@ int main(void) {
     fighter.modelLoaded = 1;
     fighter.sub190.definition = (void *)&definition;
     fighter.sub190.animationMatrices = (void *)bones;
+    fighter.sub190.behavior.draw = draw_whole;
     check_drawn(&fighter);
     check_measured(&fighter);
+    Test_Check(fighter.sub190.behavior.draw == draw_whole, "the actor gets its own drawer back");
     return 0;
 }

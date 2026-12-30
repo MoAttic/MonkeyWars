@@ -95,6 +95,7 @@ EDGE_STUB(InstAssetsStatus, inst_assets_check, InstAssets *assets, const InstGam
     if (!stub_assets_ok)
         return real_inst_assets_check(assets, game, user, prog);
     *assets = (InstAssets){.status = INST_ASSETS_OK};
+    Test_Text(assets->cart, sizeof assets->cart, "us-rev1.pk3");
     return assets->status;
 }
 
@@ -133,6 +134,73 @@ EDGE_STUB(int, Sys_FrameOpen, MoTechEngine *owner, bool offscreen) {
     if (!stub_frame_open)
         return real_Sys_FrameOpen(owner, offscreen);
     return stub_task(stub_task_context) == SYS_STARTUP_READY ? MOTECH_OK : MOTECH_ERR_IO;
+}
+
+/* What the start drew: frames of the loading bar, and frames of the extraction screen, each laid out as the video does. */
+typedef struct Drawn {
+    int bars, frames, swaps;
+    size_t swap_lines; /* the lines of the frame that changed the font */
+    MoTechExtractFrame first, last;
+} Drawn;
+
+static Drawn drawn;
+static MoTechExtractScreen *bound_screen;
+
+EDGE_REAL(bool, Sys_VideoDrawLoadingBar, const struct SysBootLog *log);
+EDGE_STUB(bool, Sys_VideoDrawLoadingBar, const struct SysBootLog *log) {
+    ++drawn.bars;
+    return real_Sys_VideoDrawLoadingBar(log);
+}
+
+EDGE_REAL(void, Sys_VideoSetBootExtract, struct MoTechExtractScreen *screen, const struct SysBootFont *font);
+EDGE_STUB(void, Sys_VideoSetBootExtract, struct MoTechExtractScreen *screen, const struct SysBootFont *font) {
+    bound_screen = screen;
+    real_Sys_VideoSetBootExtract(screen, font);
+}
+
+static bool same_rect(MoTechRect a, MoTechRect b) {
+    return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
+}
+
+/* Checks that the frame that changes the font has the lines and the fill of the one before it, each in its place. */
+static void swapped_in_place(const MoTechExtractFrame *before, const MoTechExtractFrame *after) {
+    Test_Check(same_rect(before->fill, after->fill) && before->line_count == after->line_count,
+               "the swap keeps the fill and the lines");
+    for (size_t i = 0; i < before->line_count; ++i) {
+        const MoTechExtractLine *a = &before->lines[i], *b = &after->lines[i];
+        Test_Check(a->x == b->x && a->baseline_y == b->baseline_y && a->size == b->size, "the swap moves no line");
+    }
+}
+
+EDGE_REAL(bool, Sys_VideoDrawExtract, void);
+EDGE_STUB(bool, Sys_VideoDrawExtract, void) {
+    MoTechExtractFrame now;
+    Test_Check(bound_screen && motech_extract_screen_frame(bound_screen, 1280.0f, 720.0f, &now) == MOTECH_OK,
+               "a frame of the extraction screen");
+    if (!drawn.frames++) {
+        drawn.first = now;
+    } else {
+        Test_Check(same_rect(drawn.first.track, now.track) &&
+                       same_rect(drawn.first.wordmark[0].dst, now.wordmark[0].dst) &&
+                       same_rect(drawn.first.wordmark[1].dst, now.wordmark[1].dst),
+                   "the bar and the wordmark stand still");
+        /* A second screen of one start begins in the built in font again, which is no swap. */
+        if (drawn.last.font == MOTECH_EXTRACT_BUILTIN_FONT && now.font == SYS_EXTRACT_MENU_FONT) {
+            swapped_in_place(&drawn.last, &now);
+            drawn.swap_lines = now.line_count;
+            ++drawn.swaps;
+        }
+    }
+    drawn.last = now;
+    return real_Sys_VideoDrawExtract();
+}
+
+/* The pause before the font swap waits a frame at a time. No other wait of a start is that short. */
+EDGE_REAL(void, SDL_Delay, Uint32 milliseconds);
+EDGE_STUB(void, SDL_Delay, Uint32 milliseconds) {
+    enum { PAUSE_FRAME_MS = 16 };
+    if (milliseconds != PAUSE_FRAME_MS)
+        real_SDL_Delay(milliseconds);
 }
 
 EDGE_REAL(int, SysLive_Reconcile, SysLive *seam);
@@ -580,10 +648,9 @@ static int bar_step(void *context) {
     StartupBarProgress bar = {.plan = sys_boot_plan()};
     Sys_BootFontRelease();
     Test_Check(Sys_BootFontDefault(20.0f), "the built in font");
+    drawn = (Drawn){0};
     startup_bar_progress(0.5f, "Reading a.z64  (0 / 1)", &bar);
-    Test_Check(!extract_start.open && bar.local == 0.5f, "with no screen the bar takes the report");
-    startup_bar_fail(&bar, "disk full");
-    Test_Check(bar.plan.failed[SYS_BOOT_STAGE_VERIFY], "the check of the packs failed");
+    Test_Check(!extract_start.open && drawn.bars == 1 && !drawn.frames, "with no screen the bar takes the report");
 
     extract_open(inst_game.dump_count + 1u);
     Test_Check(extract_start.open && extract_start.screen.rom_slots == inst_game.dump_count, "a place for every edition");
@@ -607,13 +674,62 @@ static int bar_step(void *context) {
                    extract_start.screen.theme.font == SYS_EXTRACT_MENU_FONT,
                "the pause ends with the menu font on the screen");
     Test_Check(motech_extract_screen_add_rom(&extract_start.screen, "NUS-NRWE-USA") == MOTECH_OK, "a row");
+    extract_start.installed = true;
     extract_finish(false);
     Test_Check(!extract_start.open && extract_start.screen.phase == MOTECH_EXTRACT_COMPLETE, "a completed screen");
 
     extract_open(0u);
     extract_finish(false);
     Test_Check(!extract_start.open && extract_start.screen.phase != MOTECH_EXTRACT_COMPLETE,
-               "a screen with no ROM completes nothing");
+               "a screen that installed nothing completes nothing");
+    Sys_VideoSetBootFont(nullptr);
+    Sys_BootFontRelease();
+    return 0;
+}
+
+/* Runs the startup task on an inbox beside a pack that plays and checks that its screen is the only one. */
+static void steady_start(const char *user, const char *what) {
+    drawn = (Drawn){0};
+    Test_Check(inbox_task(user) == 0, what);
+    Test_Check(drawn.frames > 0 && drawn.bars == 0, "the extraction screen draws and the loading bar never does");
+    Test_Check(drawn.first.font == MOTECH_EXTRACT_BUILTIN_FONT && drawn.first.line_count > 0,
+               "the first frame has text in the built in font");
+    Test_Check(drawn.swaps == 1 && drawn.last.font == SYS_EXTRACT_MENU_FONT, "the font swaps once");
+    Test_Check(extract_start.open && bound_screen == &extract_start.screen, "the prewarm gets the same screen");
+}
+
+/* One screen from the first frame to the prewarm, whatever the inbox held, where only the font changes. */
+static int steady_step(void *context) {
+    const Step *step = context;
+    char path[EDGE_PATH], whole[EDGE_PATH];
+    stub_assets_ok = true;
+    font_pack(whole, "steady.pk3", true);
+
+    /* The installed pack gives the menu font and the one file of the inbox is refused: nothing is installed. */
+    Test_Check(startup_font_from_pack(whole), "the font of the installed pack");
+    edge_path(path, sizeof path, step->user, "refused");
+    roms_file(path, "junk.z64");
+    steady_start(path, "a refused file leaves a start that plays");
+    Test_Check(drawn.swap_lines == 1u && !extract_start.installed, "the font swaps under the line of the file");
+    extract_finish(true);
+    Test_Check(!extract_start.open && !bound_screen && !UI_UnpackHoldActive(), "with nothing installed there is no press");
+
+    /* No menu font is held and the extraction fails: the ROM gives the font once its row stands. */
+    Sys_BootFontRelease();
+    stub_rom_loads = 100;
+    edge_path(path, sizeof path, step->user, "failed");
+    roms_file(path, "dump.z64");
+    steady_start(path, "a failed extraction leaves a start that plays");
+    Test_Check(drawn.swap_lines == 2u && extract_start.screen.rom_count == 1u, "the font swaps under the row of the ROM");
+    Test_Check(!extract_start.installed && stub_notices == 0, "a failed run completes nothing");
+    extract_finish(true);
+    Test_Check(!extract_start.open && !UI_UnpackHoldActive(), "and asks for no press");
+
+    /* With nothing in the inbox the loading bar is the one screen. */
+    drawn = (Drawn){0};
+    edge_path(path, sizeof path, step->user, "idle");
+    edge_mkdirs(path);
+    Test_Check(inbox_task(path) == 0 && drawn.bars > 0 && drawn.frames == 0, "a start with no file has the bar alone");
     Sys_VideoSetBootFont(nullptr);
     Sys_BootFontRelease();
     return 0;
@@ -819,6 +935,8 @@ int main(int argc, char **argv) {
         step(scripts_step, "scripts");
     } else if (!strcmp(argv[1], "inbox")) {
         step(inbox_step, "inbox");
+    } else if (!strcmp(argv[1], "steady")) {
+        step(steady_step, "steady");
     } else if (!strcmp(argv[1], "determinism")) {
         determinism();
     } else {

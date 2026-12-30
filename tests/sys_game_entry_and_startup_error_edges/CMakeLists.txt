@@ -21,7 +21,7 @@ endfunction()
 sys_edge_test(test_entry_edges LINK rage_install WRAP inst_rom_load inst_assets_extract_pk3 inst_assets_hud_font
     inst_assets_verify_pk3
     inst_assets_check Sys_TeeStderr Sys_PrepackNotice Sys_FirstRunPromptRom Sys_VideoSetStartupTask Sys_FrameOpen
-    SysLive_Reconcile)
+    Sys_VideoDrawLoadingBar Sys_VideoSetBootExtract Sys_VideoDrawExtract SDL_Delay SysLive_Reconcile)
 # The composition root is included ahead of the test unit, its main renamed, as the Android build renames it.
 target_compile_definitions(test_entry_edges PRIVATE UI_BINDING_TAKE=1 main=Test_EntryMain)
 target_compile_options(test_entry_edges PRIVATE
@@ -29,7 +29,7 @@ target_compile_options(test_entry_edges PRIVATE
 # The game headers are older C than the strict test unit.
 target_include_directories(test_entry_edges SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/code/game/include"
     "${PROJECT_SOURCE_DIR}/code/game")
-foreach(group cli rom packs engine task steps scripts inbox determinism)
+foreach(group cli rom packs engine task steps scripts inbox steady determinism)
     add_test(NAME sys_edges_entry_${group} COMMAND test_entry_edges ${group})
     set_tests_properties(sys_edges_entry_${group} PROPERTIES LABELS unit TIMEOUT 20)
 endforeach()

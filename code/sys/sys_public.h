@@ -176,7 +176,7 @@ bool Sys_VideoStartupEnded(void);
  * before it. With none set the prewarm is the whole bar. */
 struct SysBootPlan;
 void Sys_VideoSetBootSteps(const struct SysBootPlan *plan);
-/* Binds the opening extraction screen of a start that reads a ROM (motech/extract_screen.h) and the boot font of the frame
+/* Binds the opening extraction screen of a start with files in its inbox (motech/extract_screen.h) and the boot font of the frame
  * it shows now. While one is bound the shader prewarm draws it in place of the bar. Both stay borrowed. Nullptr unbinds. */
 struct MoTechExtractScreen;
 struct SysBootFont;

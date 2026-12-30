@@ -131,7 +131,8 @@ rage_test_layer("slice;sanitize" tests/input_controllers_pak_and_keymap_determin
     input_determinism_pak input_determinism_touch input_determinism_seats)
 # Whole program runs in forked or spawned processes, 90 ms of CPU and more on a busy runner.
 rage_test_layer("slice;sanitize" tests/sys_game_entry_and_startup_error_edges sys_edges_entry_rom sys_edges_entry_packs
-    sys_edges_entry_engine sys_edges_entry_task sys_edges_entry_steps sys_edges_entry_inbox sys_edges_entry_determinism)
+    sys_edges_entry_engine sys_edges_entry_task sys_edges_entry_steps sys_edges_entry_inbox sys_edges_entry_steady
+    sys_edges_entry_determinism)
 rage_test_layer("slice;sanitize" tests/assets_models_levels_and_pack_io_determinism amlp_determinism_processes)
 # Stress runs at 100 ms of CPU on a busy runner.
 rage_test_layer("slice;sanitize" tests/ui_navigation_focus_and_layout_exhaustive ui_nav_stress_pack)

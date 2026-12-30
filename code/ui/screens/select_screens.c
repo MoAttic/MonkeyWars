@@ -1837,7 +1837,7 @@ typedef struct RackSlot {
 /** Reads a slot of the rack of a player. */
 static RackSlot read_slot(const UI_SelectLoadout *loadout, int corner, int slot) {
     const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
-    const bool holds = ok || (!loadout->fixed && loadout->badge[slot] >= 0);
+    const bool item = !ok && !loadout->fixed && loadout->badge[slot] >= 0, holds = ok || item;
     const bool under = slot == loadout->column;
     return (RackSlot){.corner = corner, .slot = slot, .ok = ok, .empty = !loadout->seated || !holds,
                       .lit = under || !loadout->choosing, .cursor = under && loadout->choosing};
@@ -1896,13 +1896,13 @@ static void add_rack(PageNodes *page, int corner, int player, const UI_SelectLoa
     const int first = loadout->fixed ? UI_SELECT_EQUIP_COLUMNS : 0; /* a fixed rack has OK alone */
     for (int slot = 0; slot < RACK_SLOTS; slot++) {
         const RackSlot at = read_slot(loadout, corner, slot);
-        const bool turns = loadout->seated && (at.ok || !loadout->fixed); /* a slot the player has */
+        const bool own = at.ok || !loadout->fixed; /* a slot the player has */
         if (bare && at.empty) {
             add_plate(page, corner, slot);
         } else if (bare) {
             add_tile(page, &at, at.ok ? 0 : loadout->badge[slot]);
         }
-        if (turns && loadout->choosing) {
+        if (own && loadout->choosing) {
             MwuiStep *step = &steps[corner][slot];
             /* up and down walk the rack alone, past the model of the item beside it */
             *step = (MwuiStep){0};

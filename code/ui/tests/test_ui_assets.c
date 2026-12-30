@@ -160,7 +160,7 @@ static void check_ink(void)
     px[3] = 0; /* one clear texel among the first four */
     Pack_Image fine = {64, 64, px};
     UI_AssetsInk(&fine);
-    Test_Check(fine.width == 32 && fine.height == UI_ASSETS_INK_LINES, "a fine picture comes down to the lines of the menus");
+    Test_Check(fine.width == 32 && fine.height == 32, "a fine picture comes down to the lines of the menus");
     Test_Check(memcmp(px, (const uint8_t[4]){255, 255, 255, 191}, 4) == 0, "a texel is the mean of the four it stands for");
     Test_Check(memcmp(px + 4, (const uint8_t[4]){255, 255, 255, 255}, 4) == 0 &&
                    memcmp(px + last, (const uint8_t[4]){255, 255, 255, 255}, 4) == 0,

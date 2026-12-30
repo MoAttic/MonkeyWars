@@ -61,8 +61,8 @@ constexpr int UI_ASSETS_MAX_IMAGES = 256 + UI_ASSETS_PORTRAITS + UI_ASSETS_PLANS
 constexpr int UI_ASSETS_KEY_MAX = 64;
 
 /* The most lines of an ink. The sprites of the cartridge are finer than its 240 line menus, so a taller one is halved until it is as
- * soft as the letters beside it. */
-constexpr uint32_t UI_ASSETS_INK_LINES = 32;
+ * soft as the letters beside it. The cursor of character select, the tallest shape the menus bring themselves, stays as it is. */
+constexpr uint32_t UI_ASSETS_INK_LINES = 34;
 
 /** The key of the veiled totem, which every set holds from the start. */
 #define UI_ASSETS_TOTEM_KEY "builtin/veiled_totem"

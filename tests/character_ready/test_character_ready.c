@@ -1047,6 +1047,15 @@ static void check_match_starts(void) {
                "the second player has an own cursor");
     Test_Check(act_as(1, MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 4), 1) == MOTECH_OK && panels[0].values[4] == 1 && panels[1].values[4] == 0,
                "a player turns nothing on the rack of another");
+    /* The model of the item under the cursor turns as its slot does: on with a press, back with a secondary press. */
+    enum { MODEL = UI_SELECT_ID_EQUIP_ITEM_TURN };
+    const s32 other = panels[1].values[3];
+    Test_Check(act(MWUI_ACT_ADJUST, MODEL, 1) == MOTECH_OK && panels[0].values[4] == 2 && act(MWUI_ACT_ADJUST, MODEL, -1) == MOTECH_OK &&
+                   panels[0].values[4] == 1 && panels[0].selection == 4,
+               "the model turns the slot under the cursor and leaves the cursor there");
+    Test_Check(act_as(1, MWUI_ACT_ADJUST, MODEL, 1) == MOTECH_OK && act(MWUI_ACT_FOCUS, MODEL, 0) == MOTECH_OK && panels[0].values[4] == 1 &&
+                   panels[1].values[3] == other,
+               "another player and a pointer that only passes turn nothing");
     Test_Check(confirm_loadout(0) == MOTECH_OK && panels[0].state == EQUIP_PANEL_CONFIRMED && Equip_PlayerIsChoosing(1) &&
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
                "the first confirm waits for the second player");

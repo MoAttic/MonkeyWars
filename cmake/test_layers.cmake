@@ -147,7 +147,13 @@ rage_test_layer_runs("slice;sanitize" tests/client_quickmatch_runner_and_capture
     client_determinism_quick_match client_determinism_display)
 rage_test_layer_runs("slice;sanitize" tests/game_pause_title_and_demo_flow_determinism game_flow_determinism)
 rage_test_layer_runs("slice;sanitize" tests/client_input_to_game_tick_pipeline_determinism input_tick_determinism_inputs
-    input_tick_determinism_984hz)
+    input_tick_determinism_37hz input_tick_determinism_60hz input_tick_determinism_144hz input_tick_determinism_984hz)
+# The cast page dealt over and over, matches of a pinned weapon, a look around while walking and a match with each drawn
+# weapon: 97 to 136 ms of CPU on a busy runner.
+rage_test_layer("slice;sanitize" code/ui/tests ui_test_create_cast)
+rage_test_layer("slice;sanitize" tests/game_multi_match_and_trials_determinism game_modes_pinned)
+rage_test_layer("slice;sanitize" tests/game_camera_split_aim_and_fov_determinism camera_view_walk_look)
+rage_test_layer("slice;sanitize" tests/catacombs_weapon catacombs_weapon)
 rage_test_layer_runs("slice;sanitize" tests/game_character_skins_models_and_bays_determinism
     character_determinism_bays-wide character_determinism_bays-small)
 rage_test_layer_runs("slice;sanitize" tests/game_frontend_menus_saves_and_profiles_determinism

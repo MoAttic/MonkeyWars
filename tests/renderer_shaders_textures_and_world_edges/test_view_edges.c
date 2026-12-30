@@ -4,6 +4,7 @@
 #include "renderer/r_draw.h"
 #include "renderer/r_interp.h"
 #include "renderer/r_present.h"
+#include "sys/sys_gpu_light.h"
 #include "test_check.h"
 
 #include <float.h>
@@ -149,6 +150,20 @@ static void light_validation_and_shading(void) {
     bay.rim = 0.5f;
     bay.rim_direction[1] = NAN;
     Test_Check(!R_ValidateLight(&bay), "a light behind with no direction");
+}
+
+/** A menu and its previews take no light of the level behind them, the level takes those of the world and the weapon all of them. */
+static void lights_of_a_pass(void) {
+    const R_LightSet set = {.light_count = 5, .world_light_count = 3, .preview_count = 1};
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.lit = true;
+    Test_Check(Sys_GpuLightsUsed(&set, &pass) == 3 && Sys_GpuLightsUsed(NULL, &pass) == 0, "the lights of the world shine on the level");
+    pass.weapon_pass = true;
+    Test_Check(Sys_GpuLightsUsed(&set, &pass) == 5, "the weapon in the hand takes its own ones too");
+    pass.weapon_pass = false;
+    pass.ui = true;
+    Test_Check(Sys_GpuLightsUsed(&set, &pass) == 0 && Sys_GpuLightRows(&set) == 6, "a preview takes none and keeps the row of its shadow");
 }
 
 static void pass_validation(void) {
@@ -432,6 +447,7 @@ int main(void) {
         scissor_validation,
         fog_levels_and_validation,
         light_validation_and_shading,
+        lights_of_a_pass,
         pass_validation,
         mesh_validation,
         batch_limits_and_stats,

@@ -39,10 +39,17 @@ static inline float Sys_GpuBodyMark(const R_Pass *pass) {
     return pass->body ? 1.0f : 0.0f;
 }
 
-static inline uint32_t Sys_GpuLightsUsed(const R_LightSet *set, bool weapon_pass) {
-    if (!set)
+/**
+ * Gives how many lights of the frame shine on a pass.
+ * @param set Light set of the pass, or NULL.
+ * @param pass The pass.
+ * @return All of them for the weapon in the hand, those of the world for the level, and none for a menu and its previews: they stand
+ * in a space of their own, where a light of the level behind them would shine from anywhere.
+ */
+static inline uint32_t Sys_GpuLightsUsed(const R_LightSet *set, const R_Pass *pass) {
+    if (!set || pass->ui)
         return 0;
-    return (uint32_t)(weapon_pass ? set->light_count : set->world_light_count);
+    return (uint32_t)(pass->weapon_pass ? set->light_count : set->world_light_count);
 }
 
 static inline float Sys_GpuCameraFog(const R_Pass *pass) {

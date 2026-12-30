@@ -83,7 +83,7 @@ static inline void Sys_GpuCameraUniforms(float *out, const R_Pass *pass, const R
 static inline void Sys_GpuMaterialUniforms(float *out, const R_Pass *pass, const R_Material *material,
                                            const Sys_GpuBatchPlan *plan, const R_LightSet *set, const Sys_GpuPicture *picture) {
     const R_DrawState *state = &plan->state;
-    const uint32_t lights_used = Sys_GpuLightsUsed(set, pass->weapon_pass);
+    const uint32_t lights_used = Sys_GpuLightsUsed(set, pass);
     memset(out, 0, SYS_MATERIAL_FLOATS * sizeof *out);
     out[0] = state->alpha_cutoff;
     out[1] = (float)state->alpha_compare;

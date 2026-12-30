@@ -1203,25 +1203,6 @@ static int character_focus(void *state, int seat) {
     return select->cursor[seat] != UI_SELECT_ID_NONE ? select->cursor[seat] : seat_character(select, seat);
 }
 
-/**
- * Finds whose rack the input of a player turns. While a bot plays Player 2 the first player chooses for it once the own
- * choice stands, and a second controller moves nothing.
- * @param bot Whether a bot plays Player 2.
- * @param first Whether the first player still chooses.
- * @param second Whether Player 2 does.
- * @param seat The player.
- * @return The seat, or -1 for none.
- */
-static int driven_seat(bool bot, bool first, bool second, int seat) {
-    if (!bot) {
-        return seat;
-    }
-    if (seat == UI_SELECT_SECOND) {
-        return -1;
-    }
-    return seat == 0 && !first && second ? UI_SELECT_SECOND : seat;
-}
-
 /** Finds whose cursor the input of a player moves on character select. */
 static int character_driven(void *state, int player) {
     const UI_SelectState *select = state;
@@ -1914,10 +1895,19 @@ static int equipment_focus(void *state, int seat) {
     return column >= 0 && column < UI_SELECT_EQUIP_ROWS ? UI_SelectEquipRow(seat_corner(seat), column) : UI_SELECT_ID_NONE;
 }
 
-/** Finds whose rack the input of a player turns. */
-static int equipment_driven(void *state, int seat) {
+/**
+ * Finds whose rack the input of a player turns. For one person every pad is that person's, as on Player Select. While a bot plays
+ * Player 2 the first player chooses for it once the own choice stands.
+ */
+static int equipment_driven(void *state, int player) {
     const UI_SelectState *select = state;
-    return driven_seat(select->second_is_bot, select->loadout[0].choosing, select->loadout[UI_SELECT_SECOND].choosing, seat);
+    int people = 0;
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        people += select->loadout[i].seated && !(select->second_is_bot && i == UI_SELECT_SECOND);
+    }
+    const int hand = people == 1 ? 0 : player;
+    const bool for_bot = select->second_is_bot && hand == 0 && !select->loadout[0].choosing;
+    return for_bot && select->loadout[UI_SELECT_SECOND].choosing ? UI_SELECT_SECOND : hand;
 }
 
 /**

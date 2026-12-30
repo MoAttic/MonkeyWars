@@ -1674,9 +1674,12 @@ static void check_trial_seats(const UI_Assets *assets) {
         s_game.loadout[0] = (UI_SelectLoadout){.seated = true, .choosing = own != 0, .item = "ITEM"};
         s_game.loadout[1] = (UI_SelectLoadout){.seated = true, .choosing = true, .item = "ITEM"};
         open_page(UI_SELECT_OWNER_EQUIPMENT);
-        Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS &&
-                       s_action.seat == 1 - own && s_action.id == UI_SelectEquipRow(1 - own, 1),
-                   "the racks take the same turns");
+        for (int pad = 0; pad < UI_SELECT_PLAYERS; pad++) {
+            s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+            Test_Check(UI_ScreenInput(MWUI_IN_DOWN, pad, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS &&
+                           s_action.seat == 1 - own && s_action.id == UI_SelectEquipRow(1 - own, 1),
+                       "the racks take the same turns, and every pad turns them for the one person");
+        }
     }
     memset(&s_game, 0, sizeof s_game);
 }

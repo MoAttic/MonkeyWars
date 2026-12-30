@@ -207,7 +207,7 @@ static void bindings_tabs(void)
         const MwuiNode *page = build(PLAYERS_SCREEN_BINDINGS, &focus);
         TEST_CHECK(page->children[2].kind == MWUI_SPACER && page->children[2].min_h >= MWUI_SUBPAGE_HEAD_GAP);
         const MwuiNode *foot = &page->children[page->child_count - 2];
-        TEST_CHECK(foot->kind == MWUI_SPACER && foot->min_h >= MWUI_SUBPAGE_FOOT_GAP);
+        TEST_CHECK(foot->kind == MWUI_SPACER && foot->min_h >= MWUI_ACTIONS_GAP);
         char key[24];
         int row = 0;
         for (; labels[tab][row]; ++row) {

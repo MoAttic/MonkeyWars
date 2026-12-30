@@ -852,8 +852,8 @@ static float foot_of(const OptPage *page, bool reset) {
         const MwuiNode *node = &root->children[i];
         const bool head = tabbed && i == 1;
         Test_Check((node->kind == MWUI_SPACER) == (head || i == top - 1), "a gap stands under the tabs and one above the foot");
-        Test_Check(node->kind != MWUI_SPACER || node->min_h >= (head ? MWUI_SUBPAGE_HEAD_GAP : page->back_gap),
-                   "and it is no smaller than the gap of the page");
+        Test_Check(node->kind != MWUI_SPACER || node->min_h >= (head ? MWUI_SUBPAGE_HEAD_GAP : MWUI_ACTIONS_GAP),
+                   "and it is no smaller than the gap of every menu");
         Test_Check(reset || !node->text_key || strcmp(node->text_key, "RESET TO N64 EXPERIENCE") != 0, "no other tab has the reset");
     }
     const MwuiTheme *theme = mwui_theme_shared();
@@ -1063,8 +1063,8 @@ static void check_menus(bool threaded) {
         int rows = 0; /* with no mod, the rows of a mod do not show */
         for (int r = 0; any && r < any->count; ++r)
             rows += any->rows[r].kind != OPT_ROW_MOD_UNLOCK;
-        Test_Check(any_tree && (any->tab_count > 0 || any_tree->child_count == rows + (any->back_gap > 0.0f)),
-                   "an untabbed options page builds its rows and no invented header");
+        Test_Check(any_tree && (any->tab_count > 0 || any_tree->child_count == rows + (any->owner != OPT_PAGE_N64_RESET)),
+                   "an untabbed options page builds its rows, the room over GO BACK and no invented header");
     }
 
     /* Video is tabbed (DISPLAY, GRAPHICS, DETAIL, HUD) with no Frame Interpolation row. */

@@ -218,7 +218,7 @@ static void panel_rows(void) {
     }
     const MwuiNode *match = build(14, &focus);
     for (int c = 0; c < match->child_count; c++) {
-        Test_Check(match->children[c].min_h == 0.0f, "an options page keeps the theme row height");
+        Test_Check(match->children[c].kind == MWUI_SPACER || match->children[c].min_h == 0.0f, "an options page keeps the theme row height");
     }
 }
 

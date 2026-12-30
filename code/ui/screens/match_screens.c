@@ -347,8 +347,11 @@ static MwuiNode maps_page(void) {
 
 /* ---- match options, screen 21 ----------------------------------------------------------------------------------- */
 
-/** The tops of START GAME and GO BACK, twelve cells high each, at the heights of the two actions on every page of the menu grid. */
-static constexpr float ACTION_START_Y = STEEL_CONTINUE / STEEL_GRID_PX - 6.0f, ACTION_BACK_Y = STEEL_GO_BACK / STEEL_GRID_PX - 6.0f;
+/** The boxes of START GAME and GO BACK at the heights of the two actions on every page of the menu grid. Each is as high as the way
+ * from one to the other, so they meet and never overlap. */
+static constexpr float ACTION_H = (STEEL_GO_BACK - STEEL_CONTINUE) / STEEL_GRID_PX;
+static constexpr float ACTION_START_Y = STEEL_CONTINUE / STEEL_GRID_PX - 0.5f * ACTION_H, ACTION_BACK_Y = ACTION_START_Y + ACTION_H;
+#define ACTION_BUTTON(row, y) {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .cells = {93, (y), 180, ACTION_H}}
 
 /** A row of the options page is the box that takes the cursor. Its words carry the id of the row and light up with it. */
 #define OPTION_ROW(row, y) {.kind = MWUI_CHOICE, .id = (row), .bare = 1, .cells = {93, (y), 180, 12}}
@@ -390,9 +393,9 @@ static const MwuiNode options_friend[] = {
 
 /* What stands on the page in every mode: the two buttons, and the name of the map under the glass. */
 static const MwuiNode options_ends[] = {
-    OPTION_WORDS(MATCH_ROW_START, "match.options.start", MWUI_ALIGN_LEFT, 151, ACTION_START_Y + 1.0f, 71),
+    OPTION_WORDS(MATCH_ROW_START, "match.options.start", MWUI_ALIGN_LEFT, 151, ACTION_START_Y + 0.5f, 71),
     {.kind = MWUI_LABEL, .id = MATCH_ROW_BACK, .text_key = "match.back", .bare = 1, .thin = 1,
-     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_LEFT, .cells = {166, ACTION_BACK_Y, 38, 12}},
+     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_LEFT, .cells = {166, ACTION_BACK_Y, 38, ACTION_H}},
     PAGE_WORDS("match.scenario.arena.value", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 105, 203, 160, 10),
 };
 
@@ -493,9 +496,9 @@ enum { KIND_FIRST_Y = 30, KIND_PITCH = 12 };
 static const MwuiNode modes_words[] = {
     PAGE_WORDS("=CHOOSE A GAME MODE", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 93, MODE_NAME_Y, 180, 10),
     PAGE_WORDS("match.scenario.arena.value", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 93, 203, 180, 10),
-    OPTION_BUTTON(MATCH_ROW_BACK, ACTION_BACK_Y),
+    ACTION_BUTTON(MATCH_ROW_BACK, ACTION_BACK_Y),
     {.kind = MWUI_LABEL, .id = MATCH_ROW_BACK, .text_key = "match.back", .bare = 1, .thin = 1,
-     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .cells = {93, ACTION_BACK_Y, 180, 12}},
+     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .cells = {93, ACTION_BACK_Y, 180, ACTION_H}},
 };
 /* How to win the mode under the cursor, in the upper bay. */
 static const MwuiNode modes_goal[MODE_GOAL_LINES] = {
@@ -512,8 +515,8 @@ static const MwuiNode *build_modes(void *state, int *focus_id) {
                                         "match.kind.5", "match.kind.6", "match.kind.7", "match.kind.8", "match.kind.9",
                                         "match.kind.10", "match.kind.11"};
     static_assert(sizeof names / sizeof names[0] == MATCH_KIND_ROWS, "each row has a name");
-    static constexpr float LAST_Y = KIND_FIRST_Y + KIND_PITCH * (MATCH_KIND_ROWS - 1);
-    static constexpr bool CLEAR = LAST_Y + STEEL_ACTIONS_CLEAR / STEEL_GRID_PX <= ACTION_BACK_Y;
+    static constexpr float LAST_MIDDLE = KIND_FIRST_Y + KIND_PITCH * (MATCH_KIND_ROWS - 1) + 6; /* a row is twelve cells high */
+    static constexpr bool CLEAR = LAST_MIDDLE + STEEL_ACTIONS_CLEAR / STEEL_GRID_PX <= STEEL_GO_BACK / STEEL_GRID_PX;
     static_assert(CLEAR, "GO BACK stands clear of the last row");
     static MwuiNode rows[2 * MATCH_KIND_ROWS];
     static MwuiNode pages[5];
@@ -619,10 +622,10 @@ static MwuiNode option_page(const MatchOptions *options) {
     if (!options->friend_off) {
         add_setting(&page, (MwuiNode)OPTION_ROW(MATCH_ROW_KILL_FRIEND, 0), options_friend, NODES_OF(options_friend), y);
     }
-    MwuiNode start = OPTION_BUTTON(MATCH_ROW_START, ACTION_START_Y);
+    MwuiNode start = ACTION_BUTTON(MATCH_ROW_START, ACTION_START_Y);
     start.say = options->one_holds_all ? MWUI_SAY_REFUSAL : MWUI_SAY_KIND;
     page.node[page.count++] = start;
-    page.node[page.count++] = (MwuiNode)OPTION_BUTTON(MATCH_ROW_BACK, ACTION_BACK_Y);
+    page.node[page.count++] = (MwuiNode)ACTION_BUTTON(MATCH_ROW_BACK, ACTION_BACK_Y);
     for (int i = 0; i < NODES_OF(options_ends); i++) {
         MwuiNode *node = &page.node[page.count++];
         *node = options_ends[i];

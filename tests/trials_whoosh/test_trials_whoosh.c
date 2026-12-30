@@ -396,10 +396,10 @@ static void choices(void) {
     choose_place(ARENA); /* the page opens on the Trial chosen last */
     int focus = 0;
     const MwuiNode *root = page_of(TRIALS_OWNER_SUBMENU, &focus);
-    check(root && focus == TRIALS_ID_LIST_FIRST && root->child_count == TRIALS + 1 &&
+    check(root && focus == TRIALS_ID_LIST_FIRST && root->child_count == TRIALS + 2 &&
               root->children[ARENA].id == TRIALS_ID_LIST_FIRST && root->children[CATACOMBS].id == TRIALS_ID_LIST_FIRST + CATACOMBS &&
-              root->children[TRIALS].id == TRIALS_ID_BACK,
-          "the page opens on The Arena and holds the two Trials and Go Back alone");
+              root->children[TRIALS].kind == MWUI_SPACER && root->children[TRIALS + 1].id == TRIALS_ID_BACK,
+          "the page opens on The Arena and holds the two Trials and, apart from them, Go Back alone");
     stand_on(TRIALS_OWNER_SUBMENU, 0);
     check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_LIST_FIRST + TRIALS, 0) == MOTECH_ERR_NOT_FOUND && top() == TRIALS_OWNER_SUBMENU &&
               open_count == 1,

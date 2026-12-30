@@ -459,6 +459,33 @@ static void missing_mod(void) {
     Test_Check(!unsetenv("SDL_VIDEODRIVER"), "environment");
 }
 
+/* A mod folder that is there under a name the packs reject says so and ends before the window, with no crash record. */
+static void rejected_mod(void) {
+    Test_Check(!setenv("SDL_VIDEODRIVER", "no-such-driver", 1), "environment");
+    const char *user = user_folder("badmod");
+    roms_file(user, "junk.z64");
+    char folder[EDGE_PATH];
+    edge_path(folder, sizeof folder, user, "mods/BadMod");
+    edge_mkdirs(folder);
+    expect(ARGS("--user-dir", user, "+set", "fs_game", "BadMod"), EXIT_USER, "cannot use the mod BadMod",
+           "a run line that names a mod folder with capitals");
+    Test_Check(strstr(output, "/mods/BadMod") && strstr(output, "clear fs_game") &&
+                   !strstr(output, "cannot open the window"),
+               "the message names the folder and the way out, and no window is tried");
+    Test_Check(!crash_recorded(user) && edge_exists(user, "roms/junk.z64"), "no crash record and the inbox is left");
+
+    user = user_folder("dotmod");
+    roms_file(user, "junk.z64");
+    edge_path(folder, sizeof folder, user, "mods/my.mod");
+    edge_mkdirs(folder);
+    char config[EDGE_PATH];
+    edge_path(config, sizeof config, user, "config");
+    edge_write(config, "config.cfg", "seta fs_game \"my.mod\"\n");
+    expect(ARGS("--user-dir", user), EXIT_USER, "cannot use the mod my.mod", "a saved setting with a dot in the name");
+    Test_Check(!crash_recorded(user), "no crash record for the saved setting");
+    Test_Check(!unsetenv("SDL_VIDEODRIVER"), "environment");
+}
+
 /* Leaving the first run screen (ESC, Back, close) is a clean user exit: the window open path reports no failure. */
 static void first_run_left(void) {
     Test_Check(!setenv("SDL_VIDEODRIVER", "dummy", 1) && !setenv("SDL_AUDIODRIVER", "dummy", 1) &&
@@ -951,6 +978,7 @@ int main(int argc, char **argv) {
     } else if (!strcmp(argv[1], "engine")) {
         window_start();
         missing_mod();
+        rejected_mod();
     } else if (!strcmp(argv[1], "task")) {
         task_start();
         first_run_left();

@@ -133,7 +133,7 @@
 #include "shimmy/uninstall.h"
 #endif
 
-/* The process exit codes: 3 is game data missing or a ROM refused, 4 is a broken install. */
+/* The process exit codes: 3 is game data or a mod missing or refused, or a ROM refused, 4 is a broken install. */
 enum { EXIT_RUNTIME = 1, EXIT_USAGE = 2, EXIT_USER = 3, EXIT_PROGRAM_TREE = 4 };
 
 static MoTechEngine *engine;
@@ -2416,13 +2416,14 @@ static int engine_teardown(bool window, bool booted, int result) {
 }
 
 /**
- * Refuses a start whose fs_game names no folder of <user>/mods. The packs cannot mount without it.
+ * Refuses a start whose fs_game names no folder of <user>/mods, or a folder whose name the pack loader rejects. The
+ * packs cannot mount with either.
  *
  * @param dialogs True when a message box may open.
  * @param user The user folder.
- * @return 0 to go on, EXIT_USER for a missing mod folder or EXIT_RUNTIME for an unregistered cvar.
+ * @return 0 to go on, EXIT_USER for a mod that cannot mount or EXIT_RUNTIME for an unregistered cvar.
  */
-static int refuse_missing_mod(bool dialogs, const char *user) {
+static int refuse_unusable_mod(bool dialogs, const char *user) {
     const char *mod = Sys_CvarText(motech_engine_cvars(engine), SYS_CVAR_FS_GAME);
     if (!mod)
         return EXIT_RUNTIME;
@@ -2431,14 +2432,22 @@ static int refuse_missing_mod(bool dialogs, const char *user) {
     const MoTechFs *fs = motech_fs_host();
     char folder[INST_PATH + 96];
     Com_Text(folder, sizeof folder, "%s/" MOTECH_PACK_MODS_DIR "/%s", user, mod);
-    if (fs->kind(fs->self, folder) == MOTECH_FS_DIR)
+    const bool there = fs->kind(fs->self, folder) == MOTECH_FS_DIR;
+    if (there && motech_pack_name_valid(mod))
         return 0;
-    char title[256], text[3 * INST_PATH];
-    Com_Text(title, sizeof title, "%s cannot find the mod %s", inst_game.product, mod);
-    Com_Text(text, sizeof text,
-             "fs_game names a mod and there is no folder %s. Put the mod there, or clear fs_game: take its +set off the "
-             "start line or its line out of %s/%s.",
-             folder, config_dir, SYS_CONFIG_FILE);
+    char title[256], problem[2 * INST_PATH], text[4 * INST_PATH];
+    if (there) {
+        Com_Text(title, sizeof title, "%s cannot use the mod %s", inst_game.product, mod);
+        Com_Text(problem, sizeof problem,
+                 "fs_game names the folder %s, and a mod name holds only lowercase letters, digits, - and _. "
+                 "Rename the folder and fs_game to match",
+                 folder);
+    } else {
+        Com_Text(title, sizeof title, "%s cannot find the mod %s", inst_game.product, mod);
+        Com_Text(problem, sizeof problem, "fs_game names a mod and there is no folder %s. Put the mod there", folder);
+    }
+    Com_Text(text, sizeof text, "%s, or clear fs_game: take its +set off the start line or its line out of %s/%s.",
+             problem, config_dir, SYS_CONFIG_FILE);
     message(dialogs, true, title, text);
     return EXIT_USER;
 }
@@ -2465,7 +2474,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     result = engine_settings(options, &threading);
     if (result)
         goto done;
-    result = refuse_missing_mod(!Sys_CrashDetectHeadless(), user_dir);
+    result = refuse_unusable_mod(!Sys_CrashDetectHeadless(), user_dir);
     if (result)
         goto done;
     StartupInboxCtx inbox_ctx = {.options = options, .base = base, .exit_code = EXIT_RUNTIME};

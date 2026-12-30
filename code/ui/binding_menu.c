@@ -221,7 +221,7 @@ bool UI_ControlsReset(void)
     }
     MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
     for (int row = 0; row < IN_TUNE_COUNT; ++row)
-        for (int seat = 0; seat < (IN_TuneIsSeatRow(row) ? IN_TUNE_SEATS : 1); ++seat) {
+        for (int seat = 0; seat < (IN_TuneIsSeatRow(row) ? IN_PLAYERS : 1); ++seat) {
             const char *name = IN_TuneName(seat, row);
             const MoTechCvar *cvar = name ? motech_cvar_find(cvars, name) : nullptr;
             const int status = cvar ? motech_cvar_set(cvars, name, cvar->reset) : MOTECH_ERR_NOT_FOUND;

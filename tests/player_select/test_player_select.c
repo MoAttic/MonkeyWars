@@ -41,7 +41,7 @@
 enum { PLAYER_NOTE_FIRST_PAGE = 5, PROFILE_BYTES = 400 };
 
 /* The profiles of the game, which a trial loads the chosen player into. */
-struct Profile g_localPlayerProfiles[4];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 Shared_Game g_gameSettings;
 
 static uint8_t card[IN_CPAK_BYTES];

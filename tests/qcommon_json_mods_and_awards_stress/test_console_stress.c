@@ -287,12 +287,12 @@ static void match_seats(const Com_MatchConsole *match) {
         char command[32];
         Test_Text(command, sizeof command, "players %d", players);
         (void)motech_console_exec(console, command);
-        Test_Check(match->spec.players == players && match->spec.bots == COM_MATCH_FILL - players,
+        Test_Check(match->spec.players == players && match->spec.bots == (players < COM_MATCH_FILL ? COM_MATCH_FILL - players : 0),
                    "bots fill");
     }
     (void)motech_console_exec(console, "players 0");
     Test_Check(match->spec.bots == COM_MATCH_FILL, "no bots becomes a full demo");
-    Test_Check(says("players 5", "players take 0 to 4") && says("bots 17", "bots take 0 to 16") &&
+    Test_Check(says("players 9", "players take 0 to 8") && says("bots 17", "bots take 0 to 16") &&
                    says("bots", "\"bots\" is \"4\"") && says("views", "\"views\" is \"0\""),
                "ranges and queries");
 
@@ -313,7 +313,7 @@ static void match_seats(const Com_MatchConsole *match) {
     Test_Check(says("mode", "\"mode\" is \"1 fragtag\"") && says("mode capture", "no such mode") &&
                    says("mode 1 2", "usage: mode <fragtag|bloodlust>") &&
                    says("map 36", "no such arena") && says("map 1 2", "usage: map <arena>") &&
-                   says("players 1 2", "usage: players <0-4>"),
+                   says("players 1 2", "usage: players <0-8>"),
                "refusals");
 
     char expected[256];

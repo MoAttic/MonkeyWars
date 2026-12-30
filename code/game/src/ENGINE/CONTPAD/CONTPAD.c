@@ -88,7 +88,7 @@ typedef struct {
     float mouseX, mouseY;
 } WeaponGesture;
 
-static WeaponGesture weaponGesture[WEAPON_PORTS];
+static WeaponGesture weaponGesture[IN_PLAYERS];
 
 static CBarrel *player_weapon_barrel(SharedPlayer *player) {
     return &player->weaponWheel;
@@ -96,7 +96,7 @@ static CBarrel *player_weapon_barrel(SharedPlayer *player) {
 
 int ContPad_NativeWeaponWheelHeld(const void *player) {
     int port;
-    for (port = 0; port < WEAPON_PORTS; ++port)
+    for (port = 0; port < IN_PLAYERS; ++port)
         if (weaponGesture[port].owner == (const SharedPlayer *)player && weaponGesture[port].open) return 1;
     return 0;
 }

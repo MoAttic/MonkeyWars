@@ -24,7 +24,7 @@ enum { SEATS = COM_SEAT_MAX, HUMANS = 4, DROP_ROWS = 16 };
 
 GameSession g_gameSession;
 struct Shared_Game g_gameSettings;
-struct ControllerProfile g_controllerProfiles[4];
+struct ControllerProfile g_controllerProfiles[IN_PLAYERS];
 char g_botControllerProfile[64];
 struct ActionState g_playerActionStateHandlers[1];
 

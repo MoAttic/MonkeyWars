@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The four seats of the gamepad layer: prompt family, confirm layout, tuning and rumble of each seat.
+ * @module The seats of the gamepad layer: prompt family, confirm layout, tuning and rumble of each seat.
  */
 #include "in_seat.h"
 
@@ -10,7 +10,6 @@
 #include "in_log.h"
 #include "in_tune.h"
 
-static_assert(IN_PLAYERS == IN_TUNE_SEATS, "every player has one seat table");
 
 enum { FACES = 4 };
 

@@ -3,7 +3,7 @@
  * @module The named actions and axes the Input plugin defines on the MoTech input map.
  *
  * Every player owns the fourteen pad buttons as actions and seven axes. Digital stick, look
- * and walk binds are axis contributions, so the map stays inside MOTECH_INPUT_MAX_ACTIONS.
+ * and walk binds are axis contributions, so eight players stay inside MOTECH_INPUT_MAX_ACTIONS.
  * A bind in config.cfg names its target as "+p<player>_<name>", for example "bind x +p1_a".
  */
 #ifndef IN_ACTIONS_H
@@ -88,6 +88,7 @@ enum { IN_CODE_WHEEL_UP = 0x100, IN_CODE_WHEEL_DOWN = 0x101 };
 
 /* The player field of IN_CODE_PAD a pad also uses for the menu actions of its seat: this value plus the zero based seat. */
 enum { IN_PAD_MENU_SEAT = 16 };
+static_assert((int)IN_PLAYERS <= (int)IN_PAD_MENU_SEAT, "no player number reaches the menu seats");
 
 /**
  * Names a game bind target.

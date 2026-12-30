@@ -477,17 +477,17 @@ static void controls_reset_together(void)
 {
     MoTechCvarRegistry *cvars = motech_engine_cvars(InTest_Engine());
     TEST_CHECK(UI_BindingUnbind("w") && motech_config_binding(IN_Config(), "w") == nullptr);
-    for (int seat = 0; seat < IN_TUNE_SEATS; ++seat)
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
         TEST_CHECK(UI_BindingTuneSet(seat, IN_TUNE_MOVE_DEAD_ZONE, 1 + seat) &&
                    IN_SeatLayoutSet(seat, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_OK);
     TEST_CHECK(UI_BindingTuneSet(0, IN_TUNE_MOUSE_INVERT, 1));
     TEST_CHECK(UI_ControlsReset() && motech_config_binding(IN_Config(), "w") != nullptr);
     for (int row = 0; row < IN_TUNE_COUNT; ++row)
-        for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
+        for (int seat = 0; seat < IN_PLAYERS; ++seat) {
             const MoTechCvar *cvar = motech_cvar_find(cvars, IN_TuneName(seat, row));
             TEST_CHECK(cvar && !strcmp(cvar->string, cvar->reset));
         }
-    for (int seat = 0; seat < IN_TUNE_SEATS; ++seat)
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
         TEST_CHECK(IN_SeatLayout(seat) == MOTECH_SEAT_SOUTH_CONFIRM);
 }
 

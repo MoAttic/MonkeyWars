@@ -44,10 +44,10 @@ s32 g_controllerAudioThreadId;
 atomic_bool g_controllerReadLock;
 short g_firstConnectedControllerPort;
 u8 g_connectedControllerProfileCount;
-int g_controllerPakState[4];
-s32 g_controllerPakReinitializePending[4];
-s32 g_controllerPakProbePending[4];
-ControllerProfile g_controllerProfiles[4];
+int g_controllerPakState[IN_PLAYERS];
+s32 g_controllerPakReinitializePending[IN_PLAYERS];
+s32 g_controllerPakProbePending[IN_PLAYERS];
+ControllerProfile g_controllerProfiles[IN_PLAYERS];
 ControllerProfile g_combinedControllerProfile;
 
 static unsigned connected_ports;
@@ -85,10 +85,10 @@ void InitializeEffectSlot(struct EffectSlot *slot) {
 }
 
 static void profiles(void) {
-    static const s32 ports[] = {0, 3, IN_PLAYERS, 127, 128, INT_MAX};
+    static const s32 ports[] = {0, 3, 4, IN_PLAYERS - 1, IN_PLAYERS, 127, 128, INT_MAX};
     ControllerProfile *profile = malloc(sizeof *profile);
     Test_Check(profile != NULL, "a profile is allocated");
-    connected_ports = 0xF;
+    connected_ports = (1U << (unsigned)IN_PLAYERS) - 1U;
     for (size_t i = 0; i < sizeof ports / sizeof ports[0]; i++) {
         memset(profile, 0xFF, sizeof *profile);
         const s32 connected = Ovlgame_ResetControllerProfile(profile, ports[i]);

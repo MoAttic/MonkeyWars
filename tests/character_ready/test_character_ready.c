@@ -452,7 +452,7 @@ static int take_step(int seat) {
     if (step == SELECT_STEP_LEVEL) {
         id = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * seat + entry->level;
     } else if (step == SELECT_STEP_TEAM) {
-        id = UI_SELECT_ID_CHARACTER_TEAM + UI_SELECT_TEAMS * (seat % UI_SELECT_PLAYERS) + entry->team;
+        id = UI_SELECT_ID_CHARACTER_TEAM + UI_SELECT_TEAMS * (seat % SELECT_CORNERS) + entry->team;
     }
     return act_as(seat, MWUI_ACT_ACTIVATE, id, 0);
 }
@@ -490,7 +490,7 @@ static int confirm_character(int seat, int row) {
 
 /** Accepts the OK of a player's rack. */
 static int confirm_loadout(int seat) {
-    return act_as(seat, MWUI_ACT_ACTIVATE, UI_SelectEquipRow(seat, UI_SELECT_EQUIP_COLUMNS), 0);
+    return act_as(seat, MWUI_ACT_ACTIVATE, UI_SelectEquipRow(seat % SELECT_CORNERS, UI_SELECT_EQUIP_COLUMNS), 0);
 }
 
 /** The character page's entry of a player. */
@@ -504,7 +504,7 @@ static void fresh_game(void) {
     s_depth = 0;
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < IN_PLAYERS; i++) {
         g_localPlayerProfiles[i].player = -1;
     }
     memset(s_unlocked, 0, sizeof s_unlocked);
@@ -548,9 +548,9 @@ static void open_maps(Headcount count) {
                "who plays leads to the maps");
 }
 
-/** Opens the character page through every page before it, for a Blood Lust of four fighters. */
+/** Opens the character page through every page before it, for a Blood Lust of at least four fighters. */
 static void open_characters(int players) {
-    open_maps((Headcount){players, UI_SELECT_PLAYERS - players});
+    open_maps((Headcount){players, players < 4 ? 4 - players : 0});
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_HEAD, 0) == MOTECH_OK &&
                    act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + ENTRY_HOPELESS, 0) == MOTECH_OK,
                "a map is taken");
@@ -607,7 +607,7 @@ static void check_character_turns(void) {
                "a pointer that moves over it draws no other");
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].costumes == 1, "and shows no costumes of a fighter who passes by");
 
-    Test_Check(!shown(UI_SELECT_OWNER_CHARACTER)->seat[UI_SELECT_PLAYERS].seated, "a free seat shows no fighter");
+    Test_Check(!shown(UI_SELECT_OWNER_CHARACTER)->seat[SELECT_CORNERS].seated, "a free seat shows no fighter");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER && s_blocks == 0,
                "back leaves the character page and releases it");
 }
@@ -652,9 +652,9 @@ static void check_random_locks(void) {
 static void check_seats_choose(void) {
     static const int rows[] = {ROW_FIRST, ROW_SECOND, ROW_SIXTH, ROW_EIGHTH};
     static const s32 keys[] = {KEY_FIRST, KEY_SECOND, KEY_SIXTH, KEY_EIGHTH};
-    for (int players = 2; players <= UI_SELECT_PLAYERS; players++) {
+    for (int players = 2; players <= SELECT_CORNERS; players++) {
         open_characters(players);
-        for (int seat = 0; seat < UI_SELECT_PLAYERS; seat++) {
+        for (int seat = 0; seat < SELECT_CORNERS; seat++) {
             const UI_SelectSeat *entry = &shown(UI_SELECT_OWNER_CHARACTER)->seat[seat];
             Test_Check(entry->seated && entry->leveled == (seat >= players) && entry->idle == (seat >= players),
                        "the page seats the players of the match, and bots that wait after them");
@@ -1562,7 +1562,7 @@ static void check_table_edges(void) {
 static void check_medals(void) {
     s32 awarded[2] = {7, 7};
     fresh_game();
-    Frontend_AwardMatchAchievements(4, awarded);
+    Frontend_AwardMatchAchievements(IN_PLAYERS, awarded);
     Test_Check(awarded[0] == -1 && awarded[1] == -1, "a slot with no profile earns nothing");
     Frontend_AwardMatchAchievements(-1, awarded);
     Frontend_AwardMatchAchievements(0, nullptr);
@@ -1572,6 +1572,28 @@ static void check_medals(void) {
     Test_Check(awarded[0] == 39 && awarded[1] == -1, "a seated player earns the medal of the total");
     Frontend_AwardMatchAchievements(0, awarded);
     Test_Check(awarded[0] == -1, "a medal is given once");
+
+    /* The medal for a player whom all the others left behind: three other people at least, whatever the bots did. */
+    for (int people = 2; people <= IN_PLAYERS; people++) {
+        fresh_game();
+        g_gameSettings.players = 20;
+        for (int i = 0; i < COM_SEAT_MAX; i++) {
+            g_gameSettings.playerSettings[i].enabled = 1;
+            g_gameSettings.playerSettings[i].locked = i >= people;
+            g_gameSettings.playerSettings[i].score = i == people - 1 || i >= people ? 1 : 12;
+        }
+        Frontend_AwardMatchAchievements(people - 1, awarded);
+        Test_Check((awarded[0] == 40) == (people >= 4), "it takes a match of four people or more");
+        fresh_game();
+        g_gameSettings.players = 20;
+        for (int i = 0; i < people; i++) {
+            g_gameSettings.playerSettings[i].enabled = 1;
+            g_gameSettings.playerSettings[i].score = i == 0 || i == people - 1 ? 1 : 12;
+        }
+        Frontend_AwardMatchAchievements(0, awarded);
+        Test_Check(awarded[0] != 40, "and nobody else may be as far behind");
+    }
+    fresh_game();
 }
 
 /** A pack character is chosen, named under the grid and seated as a look on the base body. A trial offers none. */
@@ -1620,7 +1642,7 @@ static void check_seat_names(void) {
     memset(s_unlocked, true, sizeof s_unlocked);
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0) == MOTECH_OK, "the cursor moves");
     const UI_SelectState *state = shown(UI_SELECT_OWNER_CHARACTER);
-    Test_Check(strcmp(state->seat[0].name, "ADON") == 0 && state->seat[UI_SELECT_PLAYERS].name[0] == '\0',
+    Test_Check(strcmp(state->seat[0].name, "ADON") == 0 && state->seat[SELECT_CORNERS].name[0] == '\0',
                "the bay names the character and a free seat none");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK &&
                    strcmp(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].name, "RANDOM") == 0,
@@ -1690,11 +1712,11 @@ static void check_hostile_actions(void) {
     for (size_t s = 0; s < sizeof seats / sizeof seats[0]; s++) {
         for (size_t k = 0; k < sizeof kinds / sizeof kinds[0]; k++) {
             Test_Check(act_as(seats[s], kinds[k], UI_SelectEquipRow(0, 0), 1) == MOTECH_ERR_INVALID,
-                       "a seat outside the four is refused on the loadout page");
+                       "a seat outside the eight is refused on the loadout page");
         }
     }
     Test_Check(act(MWUI_ACT_ACTIVATE, 0, 0) == MOTECH_ERR_NOT_FOUND &&
-                   act(MWUI_ACT_ACTIVATE, UI_SelectEquipRow(UI_SELECT_PLAYERS, 0), 0) == MOTECH_ERR_NOT_FOUND &&
+                   act(MWUI_ACT_ACTIVATE, UI_SelectEquipRow(SELECT_CORNERS, 0), 0) == MOTECH_ERR_NOT_FOUND &&
                    act(MWUI_ACT_ACTIVATE, INT32_MAX, 0) == MOTECH_ERR_NOT_FOUND &&
                    g_equipmentAndResultsScreen->panels[0].selection == column && Equip_PlayerIsChoosing(0),
                "a row past the racks is refused");
@@ -1728,13 +1750,49 @@ static void check_broken_character(void) {
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
 }
 
+/** Eight people get from character select over the racks to the match, 5 to 8 after the one whose corner they share. */
+static void check_eight_people(void) {
+    static const int rows[] = {ROW_FIRST, ROW_SECOND, ROW_SIXTH, ROW_EIGHTH};
+    open_characters(UI_SELECT_PLAYERS);
+    const UI_SelectState *page = shown(UI_SELECT_OWNER_CHARACTER);
+    for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
+        const bool waits = player >= SELECT_CORNERS;
+        Test_Check(page->seat[player].seated && !page->seat[player].leveled && page->seat[player].idle == waits &&
+                       page->drives[player] == (waits ? SELECT_NOBODY : player),
+                   "the first four people choose and the others wait");
+    }
+    for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
+        const int corner = player % SELECT_CORNERS;
+        Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->drives[player] == player, "a person has the corner");
+        Test_Check(confirm_character(player, rows[corner]) == MOTECH_OK, "and is ready");
+    }
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT, "all eight go on to the racks");
+    for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[player];
+        Test_Check(seat->enabled == 1 && seat->locked == 0 && seat->slot == player && Equip_PlayerIsChoosing(player), "the match seats every person");
+    }
+    for (int player = SELECT_CORNERS; player < UI_SELECT_PLAYERS; player++) {
+        Test_Check(confirm_loadout(player) == MOTECH_OK && act_as(player, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Equip_PlayerIsChoosing(player) &&
+                       UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
+                   "a person who waits for a rack neither confirms nor leaves");
+    }
+    Test_Check(confirm_loadout(0) == MOTECH_OK && Equip_CornerPlayer(g_equipmentAndResultsScreen, 0) == SELECT_CORNERS, "person 5 takes the rack of person 1");
+    Test_Check(act_as(0, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Equip_CornerPlayer(g_equipmentAndResultsScreen, 0) == 0, "who may take it back");
+    for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
+        Test_Check(confirm_loadout(player) == MOTECH_OK, "each person confirms the own rack");
+    }
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS && s_match.count.humans == UI_SELECT_PLAYERS, "the last rack leads to the options");
+    Setup_Release();
+    Join_ResetJoinRequestEntries();
+}
+
 /** The page shows everyone ready for a moment before the next one, and a fighter taken back meanwhile stops that. */
 static void check_ready_beat(void) {
-    enum { LAST = UI_SELECT_PLAYERS - 1 };
+    enum { LAST = SELECT_CORNERS - 1 };
     static constexpr double HALF = 0.5 * MENU_READY_SECONDS;
     const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = UI_SELECT_ID_CHARACTER_CELL + ROW_SECOND, .seat = LAST};
     const MwuiAction back = {.kind = MWUI_ACT_BACK, .seat = LAST};
-    open_characters(UI_SELECT_PLAYERS);
+    open_characters(SELECT_CORNERS);
     for (int seat = 0; seat < LAST; seat++) {
         Test_Check(confirm_character(seat, ROW_SECOND) == MOTECH_OK, "a player is ready");
     }
@@ -1742,7 +1800,7 @@ static void check_ready_beat(void) {
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
                "the last one leaves the page open");
     const UI_SelectState *state = shown(UI_SELECT_OWNER_CHARACTER);
-    for (int seat = 0; seat < UI_SELECT_PLAYERS; seat++) {
+    for (int seat = 0; seat < SELECT_CORNERS; seat++) {
         Test_Check(state->seat[seat].seated && !state->seat[seat].choosing, "which shows everyone ready");
     }
     Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_CHARACTER, &accept) == MOTECH_OK && !Menu_PlayerIsChoosing(LAST),
@@ -1775,6 +1833,7 @@ int main(void) {
     check_match_bots();
     check_match_starts();
     check_ready_beat();
+    check_eight_people();
     check_mode_alone();
     check_mode_in_teams();
     check_team_blood_lust();

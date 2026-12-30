@@ -27,8 +27,8 @@ extern f32 g_resultTimeToSeconds;
 
 /** Play modes that keep finished trials. */
 enum { TRIAL_ONE_PLAYER = 1, TRIAL_TWO_PLAYER = 2, TRIAL_TIMED = 3, TRIAL_CAMPAIGN = 4 };
-/** Seats that can hold a player with a profile, and the last trial of the ladder. */
-enum { TRIAL_SEATS = 4, TRIAL_LAST = 35 };
+/** The last trial of the ladder. */
+enum { TRIAL_LAST = 35 };
 /** Achievements of the four boss trials, on levels 4, 9, 22 and 35. */
 enum { BADGE_NONE = -1, BADGE_BASTILLE = 45, BADGE_MANTID = 46, BADGE_SYMBIONT = 47, BADGE_TAL_SET = 48 };
 /** Achievement counts that open the second and third unlock group. */
@@ -42,7 +42,7 @@ static const char *s_save_text = "";
 
 /**
  * Tells whether a seat holds a human of the match.
- * @param seat Seat 0 to TRIAL_SEATS minus one.
+ * @param seat Seat 0 to IN_PLAYERS minus one.
  * @return True for an enabled seat that is no bot.
  */
 static bool seat_is_human(int seat) {
@@ -55,7 +55,7 @@ static bool seat_is_human(int seat) {
  * @return The first enabled seat, or seat 0 when none is.
  */
 static int first_seat(void) {
-    for (int seat = 0; seat < TRIAL_SEATS; seat++) {
+    for (int seat = 0; seat < IN_PLAYERS; seat++) {
         if (g_gameSettings.playerSettings[seat].enabled == 1) {
             return seat;
         }
@@ -122,7 +122,7 @@ static void record_one_player(int seat) {
 
 /** Records a won two player trial for each human: the boss milestone, the award for all four and the finished trial. */
 static void record_two_players(void) {
-    for (int seat = 0; seat < TRIAL_SEATS; seat++) {
+    for (int seat = 0; seat < IN_PLAYERS; seat++) {
         s32 award = BADGE_NONE;
         if (!seat_is_human(seat) || !PlayerStore_KeepsRecord(seat)) {
             continue;
@@ -163,7 +163,7 @@ static int record_timed(int seat) {
 
 /**
  * Tells whether a seat holds a human whose progress has a store to go to.
- * @param seat Seat 0 to TRIAL_SEATS minus one.
+ * @param seat Seat 0 to IN_PLAYERS minus one.
  * @return True for a player that came from a Controller Pak.
  */
 static bool seat_has_store(int seat) {
@@ -171,7 +171,7 @@ static bool seat_has_store(int seat) {
 }
 
 bool Achieve_CanSavePlayers(void) {
-    for (int seat = 0; seat < TRIAL_SEATS; seat++) {
+    for (int seat = 0; seat < IN_PLAYERS; seat++) {
         if (seat_has_store(seat)) {
             return true;
         }
@@ -182,7 +182,7 @@ bool Achieve_CanSavePlayers(void) {
 int Achieve_SavePlayers(void) {
     int refused = MOTECH_OK;
 
-    for (int seat = 0; seat < TRIAL_SEATS; seat++) {
+    for (int seat = 0; seat < IN_PLAYERS; seat++) {
         if (!seat_has_store(seat)) {
             continue;
         }

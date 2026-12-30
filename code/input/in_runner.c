@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "in_runner.h"
 
+#include "in_players.h"
+
 #include <SDL3/SDL_joystick.h>
 #include <string.h>
 
 #include "motech/status.h"
-
-enum { SEATS = 4 };
 
 static const IN_VirtualMake makes[] = {
     {"xbox", "Virtual Xbox 360 pad", 0x045e, 0x028e},
@@ -31,7 +31,7 @@ int IN_RunnerBegin(const char *vibration_pad)
     int seat = -1;
     const IN_VirtualMake *make = IN_RunnerMake(vibration_pad);
     if (vibration_pad && !make) {
-        if (vibration_pad[0] < '1' || vibration_pad[0] >= '1' + SEATS || vibration_pad[1] != '\0')
+        if (vibration_pad[0] < '1' || vibration_pad[0] >= '1' + IN_PLAYERS || vibration_pad[1] != '\0')
             return MOTECH_ERR_INVALID;
         seat = vibration_pad[0] - '1';
     }

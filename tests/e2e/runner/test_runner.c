@@ -893,8 +893,8 @@ static void test_weapon_fire(void)
         const RunnerScenario *s = runner_scenario(i);
         if (strncmp(s->id, "weapon-fire-", 12) != 0) continue;
         ++checks;
-        CHECK(s->match.humans == RUNNER_HUMANS && !s->gated && s->priority == 2, "%s seats four players", s->id);
-        for (int seat = 0; seat < RUNNER_HUMANS; ++seat) {
+        CHECK(s->match.humans == RUNNER_ARMS_SEATS && !s->gated && s->priority == 2, "%s seats four players", s->id);
+        for (int seat = 0; seat < RUNNER_ARMS_SEATS; ++seat) {
             const int weapon = s->match.loadouts[seat];
             CHECK(weapon >= 0 && weapon < RUNNER_WEAPONS, "%s seat %d weapon %d", s->id, seat, weapon);
             if (weapon >= 0 && weapon < RUNNER_WEAPONS) held |= 1u << (unsigned)weapon;

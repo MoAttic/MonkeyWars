@@ -29,7 +29,7 @@ extern s32 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight;
 Shared_Game g_gameSettings;
 GameSession g_gameSession;
 Shared_World g_world;
-struct ControllerProfile g_controllerProfiles[4];
+struct ControllerProfile g_controllerProfiles[IN_PLAYERS];
 struct ControllerProfile g_combinedControllerProfile;
 struct RumbleNodePoolView g_controllerRumblePool;
 extern char g_botControllerProfile[];

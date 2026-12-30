@@ -52,17 +52,17 @@ static void check_roll(void)
 }
 
 static void stop_humans_below(void) { (void)Quickmatch_HumansOrStop(-1); }
-static void stop_humans_seven(void) { (void)Quickmatch_HumansOrStop(7); }
+static void stop_humans_nine(void) { (void)Quickmatch_HumansOrStop(9); }
 static void stop_bots_more(void) { (void)Quickmatch_BotsOrStop(QUICKMATCH_JOIN_REQUESTS + 1); }
 static void stop_tier_high(void) { (void)Quickmatch_TierOrStop(3); }
 static void stop_tier_neg(void) { (void)Quickmatch_TierOrStop(-1); }
 
 int main(void)
 {
-    /* Human counts 0 to 4 pass, anything else is a named stop and no match. */
+    /* Human counts 0 to 8 pass, anything else is a named stop and no match. */
     for (int humans = 0; humans <= QUICKMATCH_PLAYERS; ++humans) assert(Quickmatch_HumansOrStop(humans) == humans);
     assert(Test_Stops(stop_humans_below));
-    assert(Test_Stops(stop_humans_seven));
+    assert(Test_Stops(stop_humans_nine));
 
     /* A bot for each seat passes, and one more stops. */
     for (int bots = 0; bots <= QUICKMATCH_JOIN_REQUESTS; ++bots) assert(Quickmatch_BotsOrStop(bots) == bots);

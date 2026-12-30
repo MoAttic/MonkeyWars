@@ -72,7 +72,7 @@ int UI_ScreenRegister(const UI_ScreenDef *def) {
 Shared_World g_world;
 struct Shared_Game g_gameSettings;
 LevelGoal g_currentResultMode;
-struct Profile g_localPlayerProfiles[4];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 struct PlayerSettingsOptionRow g_characterPortraitRecords[4];
 int g_playerHitCounts[COM_SEAT_MAX];
 int g_playerCountedShots[28];

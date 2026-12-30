@@ -28,8 +28,6 @@
 
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 
-/** Players the loadout page seats. */
-static constexpr s32 EQUIP_PLAYERS = 4;
 /** Definition class of a playable character in the world. */
 static constexpr s32 EQUIP_CHARACTER_CLASS = 11;
 /** Weapon slots a character definition lists. */
@@ -62,7 +60,7 @@ static int equip_next_page(u8 mode) {
 
 /**
  * Gives a seated player the weapons of the character, each at the level of its slot, and shows them in the panel.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below SELECT_HANDS.
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when the world lacks the character.
  */
 static int equip_seat(s32 player) {
@@ -120,7 +118,7 @@ int Equip_BeginSelection(void) {
         return MOTECH_ERR_NOMEM;
     }
     memset(g_equipmentAndResultsScreen, 0, sizeof *g_equipmentAndResultsScreen);
-    for (s32 player = 0; player < EQUIP_PLAYERS; player++) {
+    for (s32 player = 0; player < SELECT_HANDS; player++) {
         const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[player];
         /* A bot of a match that was about to start has no rack. The bot of a Trial has one. */
         const bool racked = !seat->locked || seat->partner;
@@ -140,7 +138,7 @@ int Equip_BeginSelection(void) {
 }
 
 bool Equip_PlayerIsChoosing(s32 player) {
-    return g_equipmentAndResultsScreen != nullptr && player >= 0 && player < EQUIP_PLAYERS &&
+    return g_equipmentAndResultsScreen != nullptr && player >= 0 && player < SELECT_HANDS &&
            g_equipmentAndResultsScreen->panels[player].state == EQUIP_PANEL_CHOOSING;
 }
 
@@ -150,7 +148,7 @@ bool Equip_PlayerIsChoosing(s32 player) {
  * @return MOTECH_OK, or the refusal of a rack or of the page.
  */
 static int give_run_racks(void) {
-    for (s32 player = 0; player < EQUIP_PLAYERS; player++) {
+    for (s32 player = 0; player < SELECT_HANDS; player++) {
         const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
         if (panel->state == EQUIP_PANEL_EMPTY || panel->mode == EQUIP_MODE_FIXED) {
             continue;
@@ -173,7 +171,7 @@ static int give_run_racks(void) {
  */
 static int confirm_run_racks(void) {
     const int status = give_run_racks();
-    for (s32 player = 0; status != MOTECH_OK && player < EQUIP_PLAYERS; player++) {
+    for (s32 player = 0; status != MOTECH_OK && player < SELECT_HANDS; player++) {
         (void)Equip_ReopenSelection(player); /* refuses a player with no seat alone */
     }
     return status;
@@ -182,7 +180,7 @@ static int confirm_run_racks(void) {
 /**
  * Confirms a player's loadout. The last confirm writes every loadout to the match and opens the page that follows. In a run it
  * goes back to the map, and a refusal lets every player choose again.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below SELECT_HANDS.
  * @return MOTECH_OK, MOTECH_ERR_INVALID or the refusal of the page.
  */
 int Equip_ConfirmSelection(s32 player) {
@@ -194,7 +192,7 @@ int Equip_ConfirmSelection(s32 player) {
         return MOTECH_ERR_INVALID;
     }
     g_equipmentAndResultsScreen->panels[player].state = EQUIP_PANEL_CONFIRMED;
-    for (s32 other = 0; other < EQUIP_PLAYERS; other++) {
+    for (s32 other = 0; other < SELECT_HANDS; other++) {
         if (Equip_PlayerIsChoosing(other)) {
             return MOTECH_OK;
         }
@@ -213,7 +211,7 @@ int Equip_ConfirmSelection(s32 player) {
 }
 
 int Equip_ReopenSelection(s32 player) {
-    if (g_equipmentAndResultsScreen == nullptr || player < 0 || player >= EQUIP_PLAYERS ||
+    if (g_equipmentAndResultsScreen == nullptr || player < 0 || player >= SELECT_HANDS ||
         g_equipmentAndResultsScreen->panels[player].state != EQUIP_PANEL_CONFIRMED) {
         return MOTECH_ERR_NOT_FOUND;
     }

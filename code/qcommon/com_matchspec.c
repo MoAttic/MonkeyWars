@@ -275,7 +275,7 @@ bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *val
         return true;
     case COM_MATCH_FIELD_PLAYERS:
         if (!Com_MatchParseInt(value, 0, COM_MATCH_HUMANS, &n)) {
-            fail(err, err_size, "players take 0 to 4", value);
+            fail(err, err_size, "players take 0 to " COM_SEAT_LOCAL_MAX_TEXT, value);
             return false;
         }
         spec->players = n;
@@ -356,7 +356,7 @@ bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size
     if (!Com_MatchModeName(spec->mode))
         return refuse(err, err_size, "no match plays mode %d", spec->mode);
     if (spec->players < 0 || spec->players > COM_MATCH_HUMANS)
-        return refuse(err, err_size, "players %d is outside 0 to 4", spec->players);
+        return refuse(err, err_size, "players %d is outside 0 to %d", spec->players, COM_MATCH_HUMANS);
     if (spec->players == 0 && (spec->bots < COM_MATCH_BOTS_MIN || spec->bots > COM_MATCH_SEATS))
         return refuse(err, err_size, "a demo seats %d to %d bots, not %d", COM_MATCH_BOTS_MIN, COM_MATCH_BOTS_MAX,
                       spec->bots);

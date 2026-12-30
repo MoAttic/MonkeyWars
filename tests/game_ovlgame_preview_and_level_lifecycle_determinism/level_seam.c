@@ -29,9 +29,9 @@ int32_t g_controllerAudioThreadId;
 atomic_bool g_controllerReadLock;
 short g_firstConnectedControllerPort;
 uint8_t g_connectedControllerProfileCount;
-int g_controllerPakState[4];
-int32_t g_controllerPakReinitializePending[4];
-int32_t g_controllerPakProbePending[4];
+int g_controllerPakState[IN_PLAYERS];
+int32_t g_controllerPakReinitializePending[IN_PLAYERS];
+int32_t g_controllerPakProbePending[IN_PLAYERS];
 uint8_t g_controllerInputReady;
 
 static uint32_t s_random;

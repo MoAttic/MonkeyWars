@@ -89,6 +89,7 @@ The default set leads with one player on the trouble level HOPELESS.
 - `1p-hopeless`: one fullscreen view on HOPELESS, the bot AI playing the human among bots, measured.
 - `2p-splitscreen-hopeless` to `4p-splitscreen-hopeless`: two to four views on HOPELESS in pad combat, measured.
 - `4p-splitscreen-stronghold`: four views on STRONGHOLD in pad combat, measured.
+- `8p-splitscreen-hopeless`: eight people on one machine and eight bots, eight views on HOPELESS in pad combat, measured.
 - `menus`: every main menu entry and Options page and back.
 - `charselect-4p-sweep`: four cursors sweeping Character Select, each move loading a preview model, measured.
 - `character-previews` and `arena-previews`: one cursor over every 3D preview of Character Select and of Arena Select,

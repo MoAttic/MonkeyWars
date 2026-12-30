@@ -93,6 +93,7 @@ bool IN_CommandParse(const char *command, int *player, int *target)
             }
         return false;
     }
+    static_assert(IN_PLAYERS <= 9, "a bind names its player with one digit");
     const bool numbered = command[1] == 'p' && command[2] >= '1' && command[2] <= '0' + IN_PLAYERS;
     if (numbered && command[3] == '_') {
         for (int i = 0; i < IN_ACT_GAME_COUNT; ++i)
@@ -170,6 +171,8 @@ int IN_MapDefine(MoTechInputMap *map, IN_MapIds *ids)
 {
     if (!map || !ids)
         return MOTECH_ERR_INVALID;
+    static_assert(IN_PLAYERS * IN_ACT_BUTTON_COUNT + IN_MENU_COUNT <= MOTECH_INPUT_MAX_ACTIONS, "every action fits the map");
+    static_assert(IN_PLAYERS * IN_AXIS_KIND_COUNT + 2 <= MOTECH_INPUT_MAX_AXES, "every axis and the mouse fit the map");
     char name[40];
     for (int player = 0; player < IN_PLAYERS; ++player) {
         for (int target = 0; target < IN_ACT_BUTTON_COUNT; ++target) {

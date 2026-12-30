@@ -172,7 +172,7 @@ static void pad_and_script_refuse_bad_players(void) {
 }
 
 static void map_refuses_cut_commands(void) {
-    const char *cut[] = {"", "+", "+p", "+p1", "+p1_", "+p0_a", "+p5_a", "+menu_", "+menu", "p1_a"};
+    const char *cut[] = {"", "+", "+p", "+p1", "+p1_", "+p0_a", "+p9_a", "+menu_", "+menu", "p1_a"};
     for (size_t i = 0; i < sizeof cut / sizeof *cut; ++i) {
         const size_t bytes = strlen(cut[i]) + 1;
         char *exact = malloc(bytes);

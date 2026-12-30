@@ -34,9 +34,6 @@ typedef struct IN_PadFrame {
     bool connected;   /* a gamepad is plugged in for the player, or the player is the keyboard player */
 } IN_PadFrame;
 
-/** The controller ports the weapon wheel input covers. */
-enum { IN_WEAPON_PORTS = 4 };
-
 /* The cartridge's controller records, in the layout the game's controller code reads. */
 enum { IN_CONT_NO_CONTROLLER = 0x08, IN_CONT_CARD_ON = 0x01, IN_CONT_CARD_PULL = 0x02, IN_CONT_TYPE_STANDARD = 0x0005 };
 
@@ -56,19 +53,19 @@ typedef struct IN_ContStatus {
 } IN_ContStatus;
 
 /**
- * Reads the four players for one game tick in the cartridge's record layout.
+ * Reads every player for one game tick in the cartridge's record layout.
  * @param pads Receives one record per player. A player without a controller gets IN_CONT_NO_CONTROLLER in errno_.
  */
 void IN_PadReadAll(IN_ContPad pads[IN_PLAYERS]);
 
 /**
- * Gives the controller status of the four players in the cartridge's record layout.
+ * Gives the controller status of every player in the cartridge's record layout.
  * @param status Receives one record per player: the type, whether a card or a rumble motor answers, and the error byte.
  */
 void IN_PadStatusAll(IN_ContStatus status[IN_PLAYERS]);
 
 /**
- * Gives the presence bit pattern of the four players.
+ * Gives the presence bit pattern of every player.
  * @return Bit n is set when player n has a controller.
  */
 uint8_t IN_PadPresence(void);
@@ -102,7 +99,7 @@ typedef struct IN_PadDown {
 
 /**
  * Samples the pad bits each player holds right now, before the raw buttons of an event are applied.
- * @param snapshot Receives the held bits of the four players.
+ * @param snapshot Receives the held bits of every player.
  */
 void IN_PadSnapshot(IN_PadDown *snapshot);
 

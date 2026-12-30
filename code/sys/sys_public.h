@@ -6,13 +6,14 @@
 #include <stdint.h>
 
 #include "motech/frame_limit.h"
+#include "qcommon/com_seat.h"
 
 /** Initializer of the MoTechTickRate an engine is created with, before any cvar is read: the default of sim_hz. The game sets
  * the rate of sim_hz when it starts, builds a frame every tick and counts an authored frame every GAME_AUTHORED_SECONDS
  * of tick time. */
 #define SYS_ENGINE_TICK_RATE {.ticks = 60, .period_ns = MOTECH_NS_PER_SECOND}
 
-enum { SYS_PLAYERS = 4, SYS_PAD_BUTTONS = 32, SYS_PAD_AXES = 6, SYS_PATH_SIZE = 4096 };
+enum { SYS_PLAYERS = COM_SEAT_LOCAL_MAX, SYS_PAD_BUTTONS = 32, SYS_PAD_AXES = 6, SYS_PATH_SIZE = 4096 };
 typedef enum {
     SYS_KEY_ESCAPE,
     SYS_KEY_W,

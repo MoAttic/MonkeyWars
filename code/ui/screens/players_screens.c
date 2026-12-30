@@ -76,8 +76,12 @@ static const struct {
     {"players.back", ROM_TEXT_GO_BACK, nullptr},
 };
 
-/** The cartridge's PLAYER 1 to PLAYER 4 strings, one per seat. */
-static const int player_words[IN_PLAYERS] = {ROM_TEXT_PLAYER_1, ROM_TEXT_PLAYER_2, ROM_TEXT_PLAYER_3, ROM_TEXT_PLAYER_4};
+/** The cartridge's PLAYER 1 to PLAYER 4 strings. */
+static const int player_words[] = {ROM_TEXT_PLAYER_1, ROM_TEXT_PLAYER_2, ROM_TEXT_PLAYER_3, ROM_TEXT_PLAYER_4};
+/** The players past them, whom the cartridge has no words for. */
+static const char *const more_players[] = {"PLAYER 5", "PLAYER 6", "PLAYER 7", "PLAYER 8"};
+enum { ROM_PLAYERS = sizeof player_words / sizeof player_words[0], MORE_PLAYERS = sizeof more_players / sizeof more_players[0] };
+static_assert((int)ROM_PLAYERS + (int)MORE_PLAYERS == (int)IN_PLAYERS, "every player has a name");
 
 /** How a device row shows its value. */
 typedef enum DeviceFormat { FORMAT_NUMBER, FORMAT_TENTHS, FORMAT_BAR, FORMAT_CHOICE } DeviceFormat;
@@ -519,7 +523,7 @@ static const char *text_of(void *state, const char *key)
         if (!strcmp(words[i].key, key))
             return words[i].rom_id ? RomText(words[i].rom_id) : words[i].text;
     if (!strcmp(key, "players.player"))
-        return RomText(player_words[player]);
+        return player < ROM_PLAYERS ? RomText(player_words[player]) : more_players[player - ROM_PLAYERS];
     if (!strcmp(key, "select.plugged.value"))
         return plugged(player) ? "ON" : "OFF";
     if (!strcmp(key, "select.input.value")) {

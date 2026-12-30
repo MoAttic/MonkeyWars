@@ -170,7 +170,7 @@ static void seat_rumble(void)
     Test_Check(near(IN_SeatRumbleLevel(&c, 1.0f), 0.75f), "another seat keeps its own strength");
     Test_Check(near(IN_SeatRumbleLevel(&a, 1.0f), 0.4f), "a seat is not changed by another seat");
     uint16_t motor = 7;
-    Test_Check(IN_SeatMotor(4, 1.0f, &motor) == MOTECH_ERR_INVALID && IN_SeatMotor(-1, 1.0f, &motor) == MOTECH_ERR_INVALID &&
+    Test_Check(IN_SeatMotor(IN_PLAYERS, 1.0f, &motor) == MOTECH_ERR_INVALID && IN_SeatMotor(-1, 1.0f, &motor) == MOTECH_ERR_INVALID &&
                    IN_SeatMotor(0, 1.5f, &motor) == MOTECH_ERR_INVALID && motor == 7,
                "a bad seat or strength is refused and leaves the motor alone");
 }
@@ -212,7 +212,7 @@ static void seat_layout_and_family(void)
     const unsigned char bad_raw[sizeof(MoTechSeatLayout)] = {5};
     MoTechSeatLayout bad_layout;
     memcpy(&bad_layout, bad_raw, sizeof bad_layout);
-    Test_Check(IN_SeatLayoutSet(4, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_ERR_INVALID &&
+    Test_Check(IN_SeatLayoutSet(IN_PLAYERS, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_ERR_INVALID &&
                    IN_SeatLayoutSet(1, bad_layout) == MOTECH_ERR_INVALID,
                "a seat or a layout out of range is refused");
     static const MoTechPromptFamily want[4] = {MOTECH_PROMPT_XBOX, MOTECH_PROMPT_PLAYSTATION, MOTECH_PROMPT_NINTENDO, MOTECH_PROMPT_CLASSIC};
@@ -220,7 +220,7 @@ static void seat_layout_and_family(void)
         Test_Check(IN_SeatFamilySet(seat, want[seat]) == MOTECH_OK, "a seat takes a family");
     for (int seat = 0; seat < 4; ++seat)
         Test_Check(IN_SeatFamily(seat) == want[seat], "each seat keeps its own family");
-    Test_Check(IN_SeatFamily(4) == MOTECH_PROMPT_FAMILY_COUNT && IN_SeatFamilySet(0, MOTECH_PROMPT_FAMILY_COUNT) == MOTECH_ERR_INVALID,
+    Test_Check(IN_SeatFamily(IN_PLAYERS) == MOTECH_PROMPT_FAMILY_COUNT && IN_SeatFamilySet(0, MOTECH_PROMPT_FAMILY_COUNT) == MOTECH_ERR_INVALID,
                "a seat or a family out of range is refused");
     IN_SeatUnbind(2);
     Test_Check(IN_SeatFamily(2) == MOTECH_PROMPT_KEYBOARD && IN_SeatLayout(2) == MOTECH_SEAT_SOUTH_CONFIRM, "an unbound seat is the keyboard");

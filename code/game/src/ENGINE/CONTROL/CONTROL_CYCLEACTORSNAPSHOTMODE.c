@@ -58,7 +58,7 @@ void Control_ResetControllerProfiles(void) {
         Control_ResetControllerPak(slot);
         i += 1;
         slot += 1;
-    } while (i < 4);
+    } while (i < IN_PLAYERS);
 }
 
 void Control_SetControllerMode(s32 a) {
@@ -74,7 +74,7 @@ void Control_SetControllerMode(s32 a) {
         }
         i += 1;
         slot += 1;
-    } while (i < 4);
+    } while (i < IN_PLAYERS);
     if (a == 0) {
         Rumble_FreeAllPoolNodes(&g_controllerRumblePool);
     }

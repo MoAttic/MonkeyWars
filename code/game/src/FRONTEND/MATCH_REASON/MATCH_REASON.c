@@ -32,14 +32,12 @@
 #include "../RESULTS/RESULTS_ACTION.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
+#include "qcommon/com_seat.h"
 #include "ui/screens/results_screens.h"
 
 extern int Menu_IsQuickmatchMatch(void);
 extern int Menu_ResolveMatchExitScreen(int screen);
 extern void Frontend_StartNextQuickmatch(void);
-
-/** Players of a match that can be human, each with a local profile. */
-enum { MATCH_HUMANS = 4 };
 
 /* Ends the roles of the match, then calls G_ScreenSwitch with 0x14
    unless ScenarioSetup_IsCupSelected_MatchReason and ScenarioSetup_StartRandomCupStage both report something, in which case it calls
@@ -121,7 +119,7 @@ s32 Frontend_GetMatchEndReason(void) {
  * @param awarded Receives the first two new medals of each human by player, -1 for none. Other players are left as they are.
  */
 void Frontend_AwardResultAchievements(s32 awarded[][2]) {
-    for (s32 player = 0; player < MATCH_HUMANS; player++) {
+    for (s32 player = 0; player < COM_SEAT_LOCAL_MAX; player++) {
         const Shared_PlayerSettingsRecord *settings = &g_gameSettings.playerSettings[player];
         if (settings->enabled != 1 || settings->locked != 0 || !PlayerStore_KeepsRecord(player)) {
             continue;

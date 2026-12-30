@@ -8,6 +8,7 @@
 #include "COMMON/OWNERRECAT8V1.H"
 #include "COMMON/LABEL.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
+#include "ui/screens/select_corners.h"
 /* One player panel of the equipment screen: the model preview, then the panel state and its selection. */
 typedef struct EquipmentPanel {
     ModelPreview preview;
@@ -21,7 +22,7 @@ typedef struct EquipmentPanel {
 typedef struct EquipmentScreen {
     void *window;
     void *menu;
-    EquipmentPanel panels[4];
+    EquipmentPanel panels[SELECT_HANDS];
     void *leftArrow;
     s32 leftStep;
     void *rightArrow;
@@ -31,7 +32,7 @@ typedef struct EquipmentScreen {
     void *resource;
     void *message;
     int next;
-    char badges[4][0xC0];
+    char badges[SELECT_HANDS][0xC0];
 } EquipmentScreen;
 extern EquipmentScreen *g_equipmentAndResultsScreen;
 
@@ -82,7 +83,7 @@ bool Equip_ItemAt(s32 column, s32 value, EquipItem *item);
 
 /**
  * Finds the pack weapon under the cursor of a player on the loadout page.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below SELECT_HANDS.
  * @return Its weapon number, or -1.
  */
 s32 Equip_PackWeaponShown(s32 player);
@@ -140,6 +141,18 @@ static inline bool Equip_IsFixed(s32 character) {
 
 /** States of a player's loadout panel. */
 enum { EQUIP_PANEL_EMPTY = 0, EQUIP_PANEL_CHOOSING = 1, EQUIP_PANEL_CONFIRMED = 2 };
+
+/**
+ * Finds the player whose rack a corner of the loadout page shows.
+ * @param screen The page.
+ * @param corner The corner, 0 to SELECT_CORNERS minus one.
+ * @return The player slot.
+ */
+static inline int Equip_CornerPlayer(const EquipmentScreen *screen, int corner) {
+    return SelectCorner_Rack(corner, screen->panels[corner].state == EQUIP_PANEL_CHOOSING,
+                             screen->panels[corner + SELECT_CORNERS].state != EQUIP_PANEL_EMPTY);
+}
+
 /** Modes of a player's loadout panel: the loadout of the character stands as it is, or every column turns. */
 enum { EQUIP_MODE_FIXED = 0, EQUIP_MODE_FREE = 2 };
 
@@ -154,21 +167,21 @@ void Equip_EndSelection(void);
 
 /**
  * Tells whether a player still chooses a loadout.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below SELECT_HANDS.
  * @return True for a seated player who has not confirmed.
  */
 bool Equip_PlayerIsChoosing(s32 player);
 
 /**
  * Confirms a player's loadout. The last confirm writes every loadout to the match and opens the page that follows.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below SELECT_HANDS.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a player who is not choosing or a play mode with no loadout page.
  */
 int Equip_ConfirmSelection(s32 player);
 
 /**
  * Takes back the loadout a player confirmed. The other players keep theirs.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below SELECT_HANDS.
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a player who has not confirmed.
  */
 int Equip_ReopenSelection(s32 player);

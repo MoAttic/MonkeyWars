@@ -296,7 +296,7 @@ static void tuning_rows_edit_cvars(void)
     TEST_CHECK(!UI_BindingTuneSet(0, IN_TUNE_COUNT, 0) && !UI_BindingTuneSet(0, -1, 0));
     /* A seat owns its own gamepad table: seat 2 keeps its value while seat 1 changes. */
     TEST_CHECK(UI_BindingTuneSet(1, IN_TUNE_LOOK_SENSITIVITY, maximum) && UI_BindingTuneGet(0, IN_TUNE_LOOK_SENSITIVITY) == minimum);
-    TEST_CHECK(!UI_BindingTuneSet(IN_TUNE_SEATS, IN_TUNE_LOOK_SENSITIVITY, minimum));
+    TEST_CHECK(!UI_BindingTuneSet(IN_PLAYERS, IN_TUNE_LOOK_SENSITIVITY, minimum));
     TEST_CHECK(UI_BindingTuneSet(0, IN_TUNE_MOUSE_INVERT, 1) && UI_BindingTuneGet(0, IN_TUNE_MOUSE_INVERT) == 1);
 }
 

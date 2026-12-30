@@ -22,6 +22,9 @@
 /** The corners of the page, and the fighters it shows at once: two to a corner. */
 constexpr int SELECT_CORNERS = 4;
 constexpr int SELECT_SET = 2 * SELECT_CORNERS;
+/** The people who choose, each with a pad. Their own fighters come first, so the first set holds them all. */
+constexpr int SELECT_HANDS = COM_SEAT_LOCAL_MAX;
+static_assert(SELECT_HANDS <= SELECT_SET, "the first set holds the own fighter of every person");
 /** The answer for no fighter, no player and no seat. */
 constexpr int SELECT_NOBODY = -1;
 
@@ -32,7 +35,7 @@ typedef struct SelectFighter {
 
 /** Who chooses for whom. All zeros is a page nobody chose on yet, once SelectCrew_Assign has read the fighters. */
 typedef struct SelectCrew {
-    int picks[SELECT_CORNERS]; /* the fighter each player chooses for, or SELECT_NOBODY */
+    int picks[SELECT_HANDS];   /* the fighter each player chooses for, or SELECT_NOBODY */
     int by[COM_SEAT_MAX];      /* the player who made a fighter ready, where turn is above zero */
     int turn[COM_SEAT_MAX];    /* when that was, counted from 1, 0 for a fighter nobody made ready */
     int turns;                 /* the count so far */
@@ -65,6 +68,11 @@ static inline int SelectCrew_First(const SelectFighter fighters[COM_SEAT_MAX]) {
     return first;
 }
 
+/** Tells whether the corner of a fighter is free for it: it is the first one there, or the one it shares the corner with is ready. */
+static inline bool SelectCrew_CornerFree(const SelectFighter fighters[COM_SEAT_MAX], int fighter) {
+    return fighter % SELECT_SET < SELECT_CORNERS || fighters[fighter - SELECT_CORNERS].ready;
+}
+
 /**
  * Tells whether a bot can be chosen now: it is in the set on show, and its corner is free for it.
  * @param fighters The fighters.
@@ -78,20 +86,18 @@ static inline bool SelectCrew_Open(const SelectFighter fighters[COM_SEAT_MAX], i
         return false;
     }
     const SelectFighter *bot = &fighters[fighter];
-    const bool shares = fighter - first >= SELECT_CORNERS;
-    const bool free = !shares || fighters[fighter - SELECT_CORNERS].ready;
     const bool waits = bot->seated && !bot->ready;
-    return bot->bot && waits && free;
+    return bot->bot && waits && SelectCrew_CornerFree(fighters, fighter);
 }
 
 /**
  * Counts the players who choose: the people of the match, or the first player for a match of bots alone.
  * @param fighters The fighters.
- * @return 1 to SELECT_CORNERS.
+ * @return 1 to SELECT_HANDS.
  */
 static inline int SelectCrew_Hands(const SelectFighter fighters[COM_SEAT_MAX]) {
     int people = 0;
-    for (int i = 0; i < SELECT_CORNERS; i++) {
+    for (int i = 0; i < SELECT_HANDS; i++) {
         people += fighters[i].seated && !fighters[i].bot;
     }
     return people > 0 ? people : 1;
@@ -103,17 +109,18 @@ static inline bool SelectCrew_OwnFirst(const SelectFighter fighters[COM_SEAT_MAX
 }
 
 /**
- * Hands every player a fighter to choose for. One who already has an open bot keeps it.
+ * Hands every player a fighter to choose for. One who already has an open bot keeps it. One whose own fighter shares a corner that is
+ * still taken waits for it and chooses no bot meanwhile.
  * @param crew The hands.
  * @param fighters The fighters as they stand now.
  */
 static inline void SelectCrew_Assign(SelectCrew *crew, const SelectFighter fighters[COM_SEAT_MAX]) {
     const int hands = SelectCrew_Hands(fighters);
     bool taken[COM_SEAT_MAX] = {false};
-    for (int player = 0; player < SELECT_CORNERS; player++) {
+    for (int player = 0; player < SELECT_HANDS; player++) {
         int pick = player < hands ? crew->picks[player] : SELECT_NOBODY;
         if (player < hands && SelectCrew_OwnFirst(fighters, player)) {
-            pick = player;
+            pick = SelectCrew_CornerFree(fighters, player) ? player : SELECT_NOBODY;
         } else if (pick < 0 || !SelectCrew_Open(fighters, pick) || taken[pick]) {
             pick = SELECT_NOBODY;
         }
@@ -123,7 +130,8 @@ static inline void SelectCrew_Assign(SelectCrew *crew, const SelectFighter fight
         }
     }
     for (int player = 0; player < hands; player++) {
-        for (int i = 0; i < COM_SEAT_MAX && crew->picks[player] == SELECT_NOBODY; i++) {
+        const bool waits = SelectCrew_OwnFirst(fighters, player);
+        for (int i = 0; i < COM_SEAT_MAX && !waits && crew->picks[player] == SELECT_NOBODY; i++) {
             if (!taken[i] && SelectCrew_Open(fighters, i)) {
                 crew->picks[player] = i;
                 taken[i] = true;
@@ -174,7 +182,7 @@ static inline int SelectCrew_Last(const SelectCrew *crew, const SelectFighter fi
  */
 static inline void SelectCrew_Reopened(SelectCrew *crew, int player, int fighter) {
     crew->turn[fighter] = 0;
-    for (int other = 0; other < SELECT_CORNERS; other++) {
+    for (int other = 0; other < SELECT_HANDS; other++) {
         if (crew->picks[other] == fighter) {
             crew->picks[other] = SELECT_NOBODY;
         }
@@ -191,7 +199,7 @@ static inline void SelectCrew_Reopened(SelectCrew *crew, int player, int fighter
  * @return The seat, 0 to SELECT_SET - 1, or SELECT_NOBODY.
  */
 static inline int SelectCrew_Seat(const SelectCrew *crew, const SelectFighter fighters[COM_SEAT_MAX], int player) {
-    if (player < 0 || player >= SELECT_CORNERS || player >= SelectCrew_Hands(fighters)) {
+    if (player < 0 || player >= SELECT_HANDS || player >= SelectCrew_Hands(fighters)) {
         return SELECT_NOBODY;
     }
     const int first = SelectCrew_First(fighters);
@@ -208,7 +216,7 @@ static inline int SelectCrew_Seat(const SelectCrew *crew, const SelectFighter fi
  * @return The player, or SELECT_NOBODY.
  */
 static inline int SelectCrew_Player(const SelectCrew *crew, const SelectFighter fighters[COM_SEAT_MAX], int fighter) {
-    for (int player = 0; player < SELECT_CORNERS; player++) {
+    for (int player = 0; player < SELECT_HANDS; player++) {
         if (crew->picks[player] == fighter) {
             return player;
         }
@@ -242,6 +250,17 @@ static inline void SelectCorner_Places(const SelectPair pair[2], SelectPlace pla
     } else if (pair[alone].seated) {
         places[alone] = pair[alone].leveled ? SELECT_PLACE_OUTER : SELECT_PLACE_WHOLE;
     }
+}
+
+/**
+ * Finds whose rack a corner of equipment select shows. The player who shares the corner takes it over once the first one is done.
+ * @param corner The corner.
+ * @param first_chooses Whether the first player of the corner still chooses.
+ * @param second_seated Whether another player shares it.
+ * @return The player.
+ */
+static inline int SelectCorner_Rack(int corner, bool first_chooses, bool second_seated) {
+    return second_seated && !first_chooses ? corner + SELECT_CORNERS : corner;
 }
 
 /** The cells between the two halves of a bay. */

@@ -36,7 +36,7 @@ enum {
 Shared_World g_world;
 GameSession g_gameSession;
 struct Shared_Game g_gameSettings;
-struct Profile g_localPlayerProfiles[4];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 struct ControllerProfile g_combinedControllerProfile;
 struct SessionCallbacks g_sessionCallbacks[21];
 struct Preset *g_currentStagePreset;

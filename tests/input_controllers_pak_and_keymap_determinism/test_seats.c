@@ -292,7 +292,7 @@ static void sweep(DetHash *hash, int player, int dead_raw) {
 static void plug_in(DetHash *hash, const DetRun *run) {
     const char *third = run->variant == 1 ? "1 3 plug xbox\n" : "1 3 plug switch\n";
     char script[256];
-    Test_Text(script, sizeof script, "# pads\n\n1 1 plug xbox\n1 2 plug ps5\n%s1 4 plug\n", third);
+    Test_Text(script, sizeof script, "# pads\n\n1 1 plug xbox\n1 2 plug ps5\n%s1 4 plug\n1 5 plug xbox\n1 6 plug ps5\n1 7 plug switch\n1 8 plug\n", third);
     char keys[64];
     Test_Text(keys, sizeof keys, "2 %d 1\n4 %d 0\n", SDL_SCANCODE_W, SDL_SCANCODE_W);
     TEST_CHECK(load_rig(script, keys) == MOTECH_OK);
@@ -307,7 +307,7 @@ static void plug_in(DetHash *hash, const DetRun *run) {
         Det_U64(hash, (uint64_t)IN_SeatLayout(player));
     }
     TEST_CHECK(
-        load_rig("1 5 a down\n1 1 nothing down\n1 1 a sideways\n-1 1 a down\n1 1 unplug now\n",
+        load_rig("1 9 a down\n1 1 nothing down\n1 1 a sideways\n-1 1 a down\n1 1 unplug now\n",
                  "1 0 1\n1 4 2\nword\n") == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_RigLoad("/nonexistent/pads", nullptr) == MOTECH_ERR_IO);
 }

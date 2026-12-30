@@ -17,7 +17,7 @@ extern void Player_ResetPlayerForRound(void *actor, s32 character);
 
 Shared_Game g_gameSettings;
 GameSession g_gameSession;
-struct Profile g_localPlayerProfiles[4];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 struct Preset *g_currentStagePreset;
 short g_playerStateDialogGroups[8];
 int g_playerHitCounts[COM_SEAT_MAX];

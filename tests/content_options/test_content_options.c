@@ -27,7 +27,7 @@
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_screen.h"
 
-struct Profile g_localPlayerProfiles[4];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 Shared_Game g_gameSettings;
 
 /** Stands in for character select, which this page never opens. */

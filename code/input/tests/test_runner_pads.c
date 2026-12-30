@@ -299,7 +299,7 @@ int main(void)
     only(-1, -1);
 
     /* A refused name changes nothing. */
-    TEST_CHECK(IN_RunnerBegin("7") == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_RunnerBegin("9") == MOTECH_ERR_INVALID);
     only(-1, -1);
 
     /* One seat, even when the saved rows say off. */

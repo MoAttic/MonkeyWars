@@ -51,7 +51,8 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
 
 /* ---- scripts. Timeouts are generous bounds in controller polls; a step ends as soon as its condition holds. */
 #define P1 0x1
-#define ALL 0xF
+#define ALL 0xF   /* the four pads of the cartridge */
+#define EIGHT 0xFF /* every pad of a full machine */
 #define WAIT 2400 /* the longest a screen may take to come up, polls */
 #define LOAD 6000 /* a level load, polls */
 #define PRESS(mask, button, note) {RUNNER_STEP_PRESS, mask, button, 12, 4, note}
@@ -161,6 +162,16 @@ static const RunnerStep split_steps[] = {
     TO_MAIN_MENU,
     START_QUICKMATCH("Quickmatch match"),
     COMBAT(ALL, 60, "warm up"),
+    MEASURE(1, 600),
+    END,
+};
+
+/* Eight people on one machine, each on a pad of its own, beside the bots of a full match. */
+static const RunnerStep full_split_steps[] = {
+    TO_MAIN_MENU,
+    START_QUICKMATCH("Quickmatch match"),
+    SEATED,
+    COMBAT(EIGHT, 60, "warm up"),
     MEASURE(1, 600),
     END,
 };
@@ -402,9 +413,12 @@ static const RunnerScenario scenarios[] = {
      ATTRACT(4, 7), demo_steps, "attract demo"},
     {"demo-4bot-prey", "Attract Demo with 4 Bots on Prey", "Cartridge attract demo, 4 bots on PREY", RUNNER_SUITE_DEMO, 1, 1, 2,
      ATTRACT(4, 8), demo_steps, "attract demo"},
+    {"8p-splitscreen-hopeless", "8 Player Split Screen on Hopeless", "8 players and 8 bots on HOPELESS, active combat", RUNNER_SUITE_DEMO, 1, 0, 2,
+     {RUNNER_QUICKMATCH, RUNNER_HUMANS, RUNNER_SEATS - RUNNER_HUMANS, RUNNER_LEVEL_HOPELESS, 2, NO_LIMIT, 0, 0, 2, SEATS(0, 3, 8, 5), 0,
+      SEATS(-1, -1, -1, -1), 0}, full_split_steps, "Main Menu, 8 views, 16 fighters"},
 };
 
-/* ---- Layer 3, permutation: every player count with every level and both Quickmatch kinds, built once from the level
+/* ---- Layer 3, permutation: every player count of the cartridge with every level and both Quickmatch kinds, built once from the level
  * list. The id reads match-<humans>p-<level>-<kind>, such as match-2p-hopeless-bloodlust. */
 enum { PERM_KINDS = 2, PERM_PLAYERS = 4, PERM_TOTAL = RUNNER_LEVELS * PERM_KINDS * PERM_PLAYERS, PERM_TEXT = 128 };
 static const RunnerStep perm_steps[] = {
@@ -507,8 +521,8 @@ static void build_arms(void)
     if (arms_built) return;
     arms_built = 1;
     for (int i = 0; i < RUNNER_ARMS_SCENARIOS; ++i) {
-        const int first = i * RUNNER_HUMANS;
-        const int last = first + RUNNER_HUMANS <= RUNNER_WEAPONS ? first + RUNNER_HUMANS - 1 : RUNNER_WEAPONS - 1;
+        const int first = i * RUNNER_ARMS_SEATS;
+        const int last = first + RUNNER_ARMS_SEATS <= RUNNER_WEAPONS ? first + RUNNER_ARMS_SEATS - 1 : RUNNER_WEAPONS - 1;
         char(*t)[PERM_TEXT] = arms_text[i];
         require_fit(Com_Format(t[0], PERM_TEXT, "weapon-fire-%d-%d", first, last));
         require_fit(Com_Format(t[1], PERM_TEXT, "Weapon Fire of Weapons %d to %d", first, last));
@@ -523,7 +537,7 @@ static void build_arms(void)
         s->gated = 0;
         s->priority = 2;
         s->match = (RunnerMatch)QUICK(4, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5));
-        for (int seat = 0; seat < RUNNER_HUMANS; ++seat) s->match.loadouts[seat] = (first + seat) % RUNNER_WEAPONS;
+        for (int seat = 0; seat < RUNNER_ARMS_SEATS; ++seat) s->match.loadouts[seat] = (first + seat) % RUNNER_WEAPONS;
         s->steps = arms_steps;
         s->covers = "primary and alternate fire of four weapons, supplied, empty, one round short and locked";
     }

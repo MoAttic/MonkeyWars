@@ -146,7 +146,7 @@ static void ranges_are_refused(void) {
     TEST_CHECK(IN_PakCommit(0, IN_CPAK_BYTES + 1, 0) == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakCommit(0, UINT32_MAX, 2) == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakCommit(0, 2, UINT32_MAX) == MOTECH_ERR_INVALID);
-    TEST_CHECK(IN_PfsStatus(-1) == PFS_ERR_NOPACK && IN_PfsStatus(4) == PFS_ERR_NOPACK);
+    TEST_CHECK(IN_PfsStatus(-1) == PFS_ERR_NOPACK && IN_PfsStatus(IN_PLAYERS) == PFS_ERR_NOPACK);
     TEST_CHECK(IN_PfsFreeBytes(3, &(int32_t){0}) == PFS_ERR_INVALID); /* never initialised */
     TEST_CHECK(IN_PfsFreeBytes(0, nullptr) == PFS_ERR_INVALID);
     IN_PfsState state;
@@ -154,7 +154,7 @@ static void ranges_are_refused(void) {
                IN_PfsFileState(0, 16, &state) == PFS_ERR_INVALID);
     TEST_CHECK(IN_PfsFileState(0, 0, &state) == PFS_ERR_INVALID); /* an empty note */
     TEST_CHECK(IN_PfsFindFile(0, CO, GAME, nullptr, nullptr, nullptr) == PFS_ERR_INVALID);
-    TEST_CHECK(IN_PfsMotor(-1, 1) == PFS_ERR_INVALID && IN_PfsMotor(4, 0) == PFS_ERR_INVALID);
+    TEST_CHECK(IN_PfsMotor(-1, 1) == PFS_ERR_INVALID && IN_PfsMotor(IN_PLAYERS, 0) == PFS_ERR_INVALID);
     TEST_CHECK(IN_PfsMotorProbe(-1) == PFS_ERR_NOPACK && IN_PfsMotor(0, 1) == PFS_ERR_CONTRFAIL);
 }
 

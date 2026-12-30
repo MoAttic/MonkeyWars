@@ -35,7 +35,7 @@ static struct {
     WeaponRecord weaponInfo[22];
 } arena;
 
-struct ControllerProfile g_controllerProfiles[4];
+struct ControllerProfile g_controllerProfiles[IN_PLAYERS];
 
 f32 g_frameElapsedTime = 0.5f;
 f32 g_weaponWheelInitialSlotScale = 1.0f;
@@ -481,7 +481,7 @@ static void test_number_key_direct_pick(void) {
     step_frame();
     assert(actor->requestedWeapon == 5);
     assert(ContPad_NativeWeaponWheelHeld(&arena.player) == 0);
-    _Static_assert(WEAPON_NUMBER_KEYS == 10 && WEAPON_PORTS == 4, "weapon wheel sizes");
+    _Static_assert(WEAPON_NUMBER_KEYS == 10 && IN_PLAYERS == 8, "weapon wheel sizes");
 }
 
 /* A hold that was already down when the gesture began stays blocked until it is let go. */

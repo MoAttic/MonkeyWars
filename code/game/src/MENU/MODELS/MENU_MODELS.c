@@ -88,10 +88,10 @@ extern const Pack_Arena *Setup_PackArena(int index);
 /** The degrees a model turns in a built frame. */
 static constexpr f32 MODEL_TURN = 5.0f;
 
-/** Placement of the loadout items, by seat. */
+/** Placement of the loadout items, by corner. */
 static constexpr f32 ITEM_SCALE = 0.0035f;
 static constexpr f32 ITEM_DEPTH = -100.0f;
-static const f32 k_item_y[UI_SELECT_PLAYERS] = {28.0f, 12.0f, -3.0f, -18.0f};
+static const f32 k_item_y[SELECT_CORNERS] = {28.0f, 12.0f, -3.0f, -18.0f};
 /** The angle between the items of two seats, so they do not turn as one. */
 static constexpr f32 ITEM_SEAT_ANGLE = 45.0f;
 
@@ -123,7 +123,7 @@ static constexpr f32 ARMS_REWARD_SIDE = 60.0f;
 static struct ArmsItem {
     MenuModelItem item;
     s32 weapon; /* 0 before the first one is placed */
-} s_arms[UI_SELECT_PLAYERS], s_reward_arms;
+} s_arms[SELECT_CORNERS], s_reward_arms;
 
 static MenuModelItem s_heads[MATCH_CATEGORY_COUNT];
 static MenuModelItem s_mark;
@@ -211,7 +211,8 @@ void Menu_PlaceLoadoutItem(MenuModelItem *item, s32 player) {
     if (item == nullptr || player < 0 || player >= UI_SELECT_PLAYERS) {
         return;
     }
-    place(item, 0, ITEM_SCALE, (CVector3){0.0f, k_item_y[player], ITEM_DEPTH}, ITEM_SEAT_ANGLE * (f32)player);
+    const s32 corner = player % SELECT_CORNERS;
+    place(item, 0, ITEM_SCALE, (CVector3){0.0f, k_item_y[corner], ITEM_DEPTH}, ITEM_SEAT_ANGLE * (f32)corner);
 }
 
 /**
@@ -396,17 +397,18 @@ static void draw_loadout_items(void) {
     if (UI_SelectItemPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
         return; /* a target with no pixels shows no item */
     }
-    for (s32 i = 0; g_equipmentAndResultsScreen != nullptr && i < UI_SELECT_PLAYERS; i++) {
-        const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[i];
+    for (s32 i = 0; g_equipmentAndResultsScreen != nullptr && i < SELECT_CORNERS; i++) {
+        const s32 player = Equip_CornerPlayer(g_equipmentAndResultsScreen, i);
+        const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
         if (panel->state == EQUIP_PANEL_CHOOSING && panel->mode != EQUIP_MODE_FIXED &&
             panel->selection < UI_SELECT_EQUIP_COLUMNS) {
-            const s32 weapon = Equip_PackWeaponShown(i);
+            const s32 weapon = Equip_PackWeaponShown(player);
             if (weapon >= 0) {
                 draw_arms(&s_arms[i], weapon, ARMS_SIDE, ARMS_ROW, (CVector3){0.0f, k_item_y[i], ITEM_DEPTH},
                           ITEM_SEAT_ANGLE * (f32)i, picture, (float)target_w, (float)target_h);
                 continue;
             }
-            draw_model_in((MenuModelItem *)g_equipmentAndResultsScreen->badges[i], picture, (float)target_w,
+            draw_model_in((MenuModelItem *)g_equipmentAndResultsScreen->badges[player], picture, (float)target_w,
                           (float)target_h, 0, true);
         }
     }

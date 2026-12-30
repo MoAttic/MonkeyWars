@@ -27,8 +27,8 @@ enum {
     UI_SELECT_OWNER_BAG = 20049 /* the items of a Trials run */
 };
 
-/** Players a select screen seats, each with a corner. */
-constexpr int UI_SELECT_PLAYERS = SELECT_CORNERS;
+/** Players a select screen seats, two to a corner. */
+constexpr int UI_SELECT_PLAYERS = SELECT_HANDS;
 /** Fighters the character screen seats at once: two to a corner. */
 constexpr int UI_SELECT_SEATS = SELECT_SET;
 /** The levels of a bot, the easiest first. */
@@ -58,10 +58,10 @@ enum {
     UI_SELECT_ID_CHARACTER_VIEW = 130,   /* + seat: the 3D preview box of that seat */
     UI_SELECT_ID_CHARACTER_LEVEL = 140,  /* + UI_SELECT_LEVELS * seat + level: a plate of the level of that bot */
     UI_SELECT_ID_CHARACTER_TEAM = 260,   /* + UI_SELECT_TEAMS * corner + team: the emblem of a team for the seat that chooses one */
-    UI_SELECT_ID_EQUIP_ROW = 200,        /* + UI_SELECT_EQUIP_ROWS * player + row, see UI_SelectEquipRow */
-    UI_SELECT_ID_EQUIP_VIEW = 230,       /* + player: the 3D preview box of that player's character */
-    UI_SELECT_ID_EQUIP_ITEM_VIEW = 240,  /* + player: the 3D preview box of the item under that player's cursor */
-    UI_SELECT_ID_TREE_VIEW = 250,        /* + player: the same bay on the mission tree */
+    UI_SELECT_ID_EQUIP_ROW = 200,        /* + UI_SELECT_EQUIP_ROWS * corner + row, see UI_SelectEquipRow */
+    UI_SELECT_ID_EQUIP_VIEW = 230,       /* + corner: the 3D preview box of the character there */
+    UI_SELECT_ID_EQUIP_ITEM_VIEW = 240,  /* + corner: the 3D preview box of the item under the cursor there */
+    UI_SELECT_ID_TREE_VIEW = 250,        /* + corner: the same bay on the mission tree */
     UI_SELECT_ID_RING_TRACK = 330,       /* + pip: the ring track, which jumps to its columns */
     UI_SELECT_ID_RING_PREV = 390,        /* the chevron that turns the ring one column back */
     UI_SELECT_ID_RING_NEXT = 391,        /* the arrow that turns it one column on */
@@ -69,13 +69,13 @@ enum {
 };
 
 /**
- * The row id of a slot of a player's rack.
- * @param player Player slot 0 to 3.
+ * The row id of a slot of the rack in a corner.
+ * @param corner The corner, 0 to SELECT_CORNERS - 1.
  * @param row Equipment column, which the row turns, or UI_SELECT_EQUIP_COLUMNS for OK.
  * @return The id.
  */
-static inline int UI_SelectEquipRow(int player, int row) {
-    return UI_SELECT_ID_EQUIP_ROW + UI_SELECT_EQUIP_ROWS * player + row;
+static inline int UI_SelectEquipRow(int corner, int row) {
+    return UI_SELECT_ID_EQUIP_ROW + UI_SELECT_EQUIP_ROWS * corner + row;
 }
 
 /** The Trial chosen from the list. All zeros is the campaign of the cartridge, and a count nobody chose yet stands for one player. */
@@ -181,12 +181,22 @@ static inline SelectPlace UI_SelectSeatPlace(const UI_SelectState *state, int se
     SelectPair pair[2];
     SelectPlace places[2];
     for (int i = 0; i < 2; i++) {
-        const UI_SelectSeat *of = &state->seat[seat % UI_SELECT_PLAYERS + UI_SELECT_PLAYERS * i];
+        const UI_SelectSeat *of = &state->seat[seat % SELECT_CORNERS + SELECT_CORNERS * i];
         pair[i] = (SelectPair){.seated = of->seated, .ready = of->seated && !of->choosing, .chosen = of->choosing && !of->idle,
                                .leveled = of->leveled};
     }
     SelectCorner_Places(pair, places);
-    return places[seat / UI_SELECT_PLAYERS];
+    return places[seat / SELECT_CORNERS];
+}
+
+/**
+ * Finds the player whose rack a corner of the equipment screen shows.
+ * @param state The state.
+ * @param corner The corner, 0 to SELECT_CORNERS - 1.
+ * @return The player.
+ */
+static inline int UI_SelectRackPlayer(const UI_SelectState *state, int corner) {
+    return SelectCorner_Rack(corner, state->loadout[corner].choosing, state->loadout[corner + SELECT_CORNERS].seated);
 }
 
 /**

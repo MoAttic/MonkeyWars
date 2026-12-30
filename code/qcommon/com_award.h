@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The award console: badge, medal, icon and unlock commands over the four player profiles, so every combination a
+/* The award console: badge, medal, icon and unlock commands over the player profiles, so every combination a
  * profile can hold is set from the console and tested the same way every time. Each bank is a row of bits in the
  * profile (one bit per award). The commands know nothing of the game: a store answers whether a profile exists and
  * reads and writes one bit, so a unit test fakes it. Plain data with no game and no disk.
@@ -18,8 +18,9 @@
 #include <stdint.h>
 
 #include "motech/console.h"
+#include "qcommon/com_seat.h"
 
-enum { COM_PROFILES = 4 };
+enum { COM_PROFILES = COM_SEAT_LOCAL_MAX };
 
 typedef enum {
     COM_AWARD_BADGE,  /* one per character, earned by playing it twice */

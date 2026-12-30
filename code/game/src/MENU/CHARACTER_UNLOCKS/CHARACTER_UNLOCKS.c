@@ -151,7 +151,7 @@ static constexpr s32 SELECT_ROW_ALWAYS_OPEN = 1;
  * @return True when g_selectPreviewBay shows it, false while the model of the fighter is not there or the bay has no pixel.
  */
 static bool show_in_bay(ModelPreview *model, int pack, int seat, MoTechViewportSize target, MwuiRect box) {
-    const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat % UI_SELECT_PLAYERS];
+    const MenuScissorRect *panel = &g_menuPlayerScissorRects[seat % SELECT_CORNERS];
     const MwuiRect cells = {(f32)panel->left, (f32)panel->top, (f32)panel->right, (f32)panel->bottom};
     if (!(box.x1 > box.x0) || !(box.y1 > box.y0)) {
         return false;
@@ -283,13 +283,13 @@ static bool stands_in_corner(const SelectionScreenState *menu, int seat) {
     SelectPair pair[2];
     SelectPlace places[2];
     for (int i = 0; i < 2; i++) {
-        const int fighter = menu->first + seat % UI_SELECT_PLAYERS + UI_SELECT_PLAYERS * i;
+        const int fighter = menu->first + seat % SELECT_CORNERS + SELECT_CORNERS * i;
         const SelectionScreenPlayer *entry = &menu->players[fighter];
         pair[i] = (SelectPair){.seated = entry->selectionState > 0, .ready = entry->selectionState == 3,
                                .chosen = is_picked(menu, fighter)};
     }
     SelectCorner_Places(pair, places);
-    return places[seat / UI_SELECT_PLAYERS] != SELECT_PLACE_NONE;
+    return places[seat / SELECT_CORNERS] != SELECT_PLACE_NONE;
 }
 
 /**
@@ -326,10 +326,11 @@ static int collect_portraits(Portrait out[UI_SELECT_SEATS]) {
         return UI_SELECT_ID_CHARACTER_VIEW;
     }
     if (top == UI_SELECT_OWNER_EQUIPMENT && g_equipmentAndResultsScreen != NULL) {
-        for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-            if (g_equipmentAndResultsScreen->panels[i].state != EQUIP_PANEL_EMPTY) {
-                const int number = Fighter_Number(&g_gameSettings.playerSettings[i]);
-                out[i].model = &g_equipmentAndResultsScreen->panels[i].preview;
+        for (int i = 0; i < SELECT_CORNERS; i++) {
+            const int player = Equip_CornerPlayer(g_equipmentAndResultsScreen, i);
+            if (g_equipmentAndResultsScreen->panels[player].state != EQUIP_PANEL_EMPTY) {
+                const int number = Fighter_Number(&g_gameSettings.playerSettings[player]);
+                out[i].model = &g_equipmentAndResultsScreen->panels[player].preview;
                 out[i].pack = number >= PACK_CHARACTER_FIRST ? number : 0;
             }
         }
@@ -445,7 +446,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
     }
     const float to_grid_x = (float)g_hudReferenceViewportWidth / (float)target_w;
     const float to_grid_y = (float)g_hudReferenceViewportHeight / (float)target_h;
-    const int seats = view == UI_SELECT_ID_CHARACTER_VIEW ? UI_SELECT_SEATS : UI_SELECT_PLAYERS;
+    const int seats = view == UI_SELECT_ID_CHARACTER_VIEW ? UI_SELECT_SEATS : SELECT_CORNERS;
     for (int i = 0; i < seats; i++) {
         const int status = UI_SelectViewportRect(view + i, (float)target_w, (float)target_h, &bays[i]);
         if (status != MOTECH_OK) {
@@ -491,7 +492,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
  * Loads the preview model of a roster row, placed by the roster table for a player's panel.
  * @param model Receives the preview.
  * @param row Row of the roster table.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below UI_SELECT_PLAYERS.
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when the loaded world holds no such model.
  */
 static int load_portrait(ModelPreview *model, const CharacterRosterRow *row, s32 player) {
@@ -507,7 +508,7 @@ int Menu_LoadLoadoutPreview(ModelPreview *model, s32 character, s32 player) {
         return MOTECH_ERR_INVALID;
     }
     const CharacterRosterRow *row = &g_frontendKeyEntries[Key_FindKeyIndex(character)];
-    return row->characterIndex == character ? load_portrait(model, row, player) : MOTECH_ERR_INVALID;
+    return row->characterIndex == character ? load_portrait(model, row, player % SELECT_CORNERS) : MOTECH_ERR_INVALID;
 }
 
 /**
@@ -528,7 +529,7 @@ int Menu_LoadCharacterPreview(SelectionScreenPlayer *entry, s32 player) {
     if (row->key != entry->kind) {
         return MOTECH_ERR_INVALID;
     }
-    return load_portrait(&entry->model, row, player % UI_SELECT_PLAYERS);
+    return load_portrait(&entry->model, row, player % SELECT_CORNERS);
 }
 
 /** Play modes of the two trials of the cartridge. */
@@ -566,7 +567,7 @@ static void character_unlock_bits(u8 bits[4]) {
 
     for (i = 0; i < 17; i++) {
         found = 0;
-        for (j = 0; j < 4 && !found; j++) {
+        for (j = 0; j < IN_PLAYERS && !found; j++) {
             if (g_profileSlotIndices[(size_t)j * 400] >= 0) {
                 found = found || Player_TestAchievementFlag7(&g_localPlayerProfiles[j], g_frontendKeyEntries[i].characterIndex);
             }
@@ -658,7 +659,7 @@ s32 Menu_FirstKind(s32 player) {
             return MENU_KIND_PACK + PACK_CHARACTER_FIRST + place;
         }
     }
-    return (s32)((u32 *)g_characterSelectionMenuEntries)[(size_t)player * 9u];
+    return (s32)((u32 *)g_characterSelectionMenuEntries)[(size_t)(player % SELECT_CORNERS) * 9u];
 }
 
 bool Menu_SeatIsBot(s32 player) {
@@ -757,7 +758,7 @@ s32 Menu_CountCostumes(s32 player, s32 key) {
 
 /**
  * Steps a choosing player's costume to the next one the profile unlocked for the character.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below UI_SELECT_PLAYERS.
  * @return MOTECH_OK or MOTECH_ERR_INVALID.
  */
 int Menu_StepPlayerCostume(s32 player) {

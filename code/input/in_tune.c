@@ -54,9 +54,9 @@ static const struct {
     [IN_TUNE_VIBRATION_STRENGTH] = {"in_vibrationStrength", 100, 0, IN_RANGE_PERCENT_MAX},
 };
 
-static char seat_names[IN_TUNE_SEATS][IN_TUNE_COUNT][SEAT_NAME_BYTES];
-static const MoTechCvar *cvars[IN_TUNE_SEATS][IN_TUNE_COUNT];
-static bool reported[IN_TUNE_SEATS][IN_TUNE_COUNT];
+static char seat_names[IN_PLAYERS][IN_TUNE_COUNT][SEAT_NAME_BYTES];
+static const MoTechCvar *cvars[IN_PLAYERS][IN_TUNE_COUNT];
+static bool reported[IN_PLAYERS][IN_TUNE_COUNT];
 
 /**
  * Tells whether a row has one cvar per seat.
@@ -80,7 +80,7 @@ static int cell_seat(int seat, int row)
         return -1;
     if (!IN_TuneIsSeatRow(row))
         return 0;
-    return seat >= 0 && seat < IN_TUNE_SEATS ? seat : -1;
+    return seat >= 0 && seat < IN_PLAYERS ? seat : -1;
 }
 
 /**
@@ -105,7 +105,7 @@ static int register_row(MoTechCvarRegistry *registry, int slot, int row, const c
 }
 
 /**
- * Registers every tuning cvar on the registry, the four seat tables included. Runs after config.cfg was read: when the
+ * Registers every tuning cvar on the registry, the table of every seat included. Runs after config.cfg was read: when the
  * migration marker is still 0, a global gamepad cvar the old config holds is copied once into the table of every seat
  * and the marker becomes 1.
  * @param registry The cvar registry of the engine.
@@ -117,7 +117,7 @@ int IN_TuneRegister(MoTechCvarRegistry *registry)
         if (register_row(registry, 0, row, rows[row].name) != MOTECH_OK)
             return MOTECH_ERR_CONTRACT;
     for (int row = IN_TUNE_LOOK_SENSITIVITY; row < IN_TUNE_COUNT; ++row) {
-        for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
+        for (int seat = 0; seat < IN_PLAYERS; ++seat) {
             if (!Com_Format(seat_names[seat][row], SEAT_NAME_BYTES, "in_pad%d%c%s", seat + 1,
                             toupper((unsigned char)rows[row].name[3]), rows[row].name + 4))
                 return MOTECH_ERR_CONTRACT;
@@ -136,7 +136,7 @@ int IN_TuneRegister(MoTechCvarRegistry *registry)
         const MoTechCvar *old = motech_cvar_find(registry, rows[row].name);
         if (!old)
             continue;
-        for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
+        for (int seat = 0; seat < IN_PLAYERS; ++seat) {
             if (motech_cvar_set(registry, seat_names[seat][row], old->string) != MOTECH_OK) {
                 IN_Log(MOTECH_LOG_ERROR, "the value %s of %s does not move to %s", old->string, rows[row].name, seat_names[seat][row]);
                 return MOTECH_ERR_CONTRACT;
@@ -152,7 +152,7 @@ int IN_TuneRegister(MoTechCvarRegistry *registry)
 
 /**
  * Reads one tuning row.
- * @param seat Zero based seat 0 to 3. A global row ignores it.
+ * @param seat Zero based seat below IN_PLAYERS. A global row ignores it.
  * @param row An IN_Tune value.
  * @return The cvar value. A value outside the range of the row is reported once on the host log and clamped. A seat or
  * row out of range gives 0. In an automatic run the vibration switch is not the cvar: it is on for the named virtual pad
@@ -197,7 +197,7 @@ bool IN_TuneRange(int row, int *minimum, int *maximum)
 
 /**
  * Gives the cvar name of one tuning row.
- * @param seat Zero based seat 0 to 3. A global row ignores it.
+ * @param seat Zero based seat below IN_PLAYERS. A global row ignores it.
  * @param row An IN_Tune value.
  * @return The cvar name, or nullptr for a row or a seat out of range.
  */
@@ -211,7 +211,7 @@ const char *IN_TuneName(int seat, int row)
 
 /**
  * Collects the gamepad rows of one seat.
- * @param seat Zero based seat 0 to 3.
+ * @param seat Zero based seat below IN_PLAYERS.
  * @return The gamepad tuning from the cvars of the seat.
  */
 IN_PadTuning IN_TunePad(int seat)

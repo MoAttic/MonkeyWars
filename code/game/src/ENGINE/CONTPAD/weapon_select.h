@@ -2,7 +2,10 @@
 #ifndef WEAPON_SELECT_H
 #define WEAPON_SELECT_H
 
-enum { WEAPON_NUMBER_KEYS = 10, WEAPON_PORTS = 4 };
+#include "input/in_players.h"
+
+/* The controller ports are IN_PLAYERS. */
+enum { WEAPON_NUMBER_KEYS = 10 };
 
 /* cancel: the wheel closed without picking (Escape, or a click select let go without a click). Like pressed and
  * direct it is an edge, taken once. */

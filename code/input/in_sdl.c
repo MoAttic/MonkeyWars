@@ -27,7 +27,7 @@
 #include "sys/sys_engine.h"
 #include "ui/name_entry.h"
 
-enum { RING_SIZE = 1024, HELD_MAX = 128, STICK_AXES = 4, TRIGGER_FIRST = 4, HALF_BASE = 16, WHEEL_NOTCHES_MAX = 16 };
+enum { RING_SIZE = 1024, HELD_MAX = 256, STICK_AXES = 4, TRIGGER_FIRST = 4, HALF_BASE = 16, WHEEL_NOTCHES_MAX = 16 };
 
 typedef struct Pad {
     SDL_Gamepad *pad;
@@ -752,7 +752,7 @@ int IN_SdlScan(void)
 }
 
 /**
- * Moves the pads of players 2 to 4 down over an empty slot, so the players plugged in stay in a row.
+ * Moves the pads of the players past the first down over an empty slot, so the players plugged in stay in a row.
  * @return MOTECH_OK, or the refusal of a pad that did not open again.
  */
 static int close_gaps(void)
@@ -777,7 +777,7 @@ static int close_gaps(void)
 /**
  * Plugs a player in on the first connected pad no player holds, or takes the pad of a player away. The players above a
  * player that left move down.
- * @param player Zero based player 1 to 3. The first player is always plugged in.
+ * @param player Zero based player from 1 on. The first player is always plugged in.
  * @param on True to plug the player in.
  * @return MOTECH_OK, also when the player is in that state already, MOTECH_ERR_INVALID for the first player or a player
  * out of range, MOTECH_ERR_NOT_FOUND when no pad is free, or the refusal of the pad.

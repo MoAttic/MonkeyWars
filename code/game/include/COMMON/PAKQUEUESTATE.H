@@ -12,9 +12,9 @@ struct ControllerProfile;
 /* The controller read lock: true while a controller read or pak operation owns the pad state. */
 extern atomic_bool g_controllerReadLock;
 
-/* The four controller profiles, one per port. Pinned at an 8-mod-16 guest address,
+/* The controller profiles, one per port. Pinned at an 8-mod-16 guest address,
  * so cap alignment to the 4-byte record alignment instead of the x86_64 16-byte array minimum. */
-/* The combined input record of all four controllers (Control_ReadControllerStates). */
+/* The combined input record of every controller (Control_ReadControllerStates). */
 extern struct ControllerProfile g_combinedControllerProfile;
 
 

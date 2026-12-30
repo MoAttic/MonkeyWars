@@ -193,7 +193,7 @@ static void capacity_and_cycles(void) {
 }
 
 /**
- * Four pads plug, press, release and unplug on the exact frame the script names, at one tick rate.
+ * Eight pads plug, press, release and unplug on the exact frame the script names, at one tick rate.
  * @param hz Ticks per second.
  */
 static void at_rate(long hz) {
@@ -201,7 +201,7 @@ static void at_rate(long hz) {
     const long press = hz / 4 + 2;
     const long release = press + hz / 2 + 1;
     const long unplug = release + 1;
-    static const char *const makes[IN_PLAYERS] = {"xbox", "ps5", "switch", "other"};
+    static const char *const makes[IN_PLAYERS] = {"xbox", "ps5", "switch", "other", "xbox", "ps5", "switch", "other"};
     char script[1024];
     size_t at = 0;
     for (int p = 1; p <= IN_PLAYERS; ++p)
@@ -237,7 +237,7 @@ static void at_rate(long hz) {
 }
 
 /**
- * Every button of four pads flips on consecutive frames and each edge arrives once. The guide
+ * Every button of eight pads flips on consecutive frames and each edge arrives once. The guide
  * button, the last one, stays out: SDL itself holds back its release for a short time.
  */
 static void rapid_buttons(void) {

@@ -89,10 +89,10 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
     Test_Check(target_w == (float)TARGET_W && target_h == (float)TARGET_H, "the bays are asked for at the target size");
     static const int first[] = {UI_SELECT_ID_TREE_VIEW, UI_SELECT_ID_EQUIP_VIEW, UI_SELECT_ID_CHARACTER_VIEW};
     for (size_t i = 0; i < sizeof first / sizeof first[0]; i++) {
-        const int count = first[i] == UI_SELECT_ID_CHARACTER_VIEW ? UI_SELECT_SEATS : UI_SELECT_PLAYERS;
+        const int count = first[i] == UI_SELECT_ID_CHARACTER_VIEW ? UI_SELECT_SEATS : SELECT_CORNERS;
         if (node_id >= first[i] && node_id < first[i] + count) {
             s_view = first[i];
-            *out = bay_of((node_id - first[i]) % UI_SELECT_PLAYERS);
+            *out = bay_of((node_id - first[i]) % SELECT_CORNERS);
             return MOTECH_OK;
         }
     }
@@ -676,7 +676,7 @@ static void check_load(void) {
         const CharacterRosterRow *row = &g_frontendKeyEntries[i];
         entry.kind = row->key;
         for (int fighter = 0; fighter < COM_SEAT_MAX; fighter++) {
-            const int player = fighter % UI_SELECT_PLAYERS; /* the corner it stands in */
+            const int player = fighter % SELECT_CORNERS; /* the corner it stands in */
             Test_Check(Menu_LoadCharacterPreview(&entry, fighter) == MOTECH_OK, "a roster character loads");
             Test_Check(s_load.kind == 9 && s_load.character == row->characterIndex + 911 && s_load.model == 75 && s_load.extra == 24000,
                        "the preview is the character's own model");

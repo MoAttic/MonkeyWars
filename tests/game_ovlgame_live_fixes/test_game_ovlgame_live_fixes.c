@@ -82,16 +82,16 @@ void Cache_FreeMemory(void *allocation) {
 }
 
 static void check_ports(void) {
-    static const s32 missing[] = {INT_MIN, -4, -1, 4, 5, INT_MAX};
+    static const s32 missing[] = {INT_MIN, -4, -1, IN_PLAYERS, IN_PLAYERS + 1, INT_MAX};
     ControllerProfile profile;
     size_t i;
     s32 port;
 
-    for (port = 0; port < 4; port++) {
+    for (port = 0; port < IN_PLAYERS; port++) {
         Test_Check(Ovlgame_ResetControllerProfile(&profile, port) == 1,
                    "a pad in a port is connected");
     }
-    Test_Check(pad_queries == 4 && stray_queries == 0, "each port is asked once");
+    Test_Check(pad_queries == IN_PLAYERS && stray_queries == 0, "each port is asked once");
     for (i = 0; i < sizeof(missing) / sizeof(missing[0]); i++) {
         profile.connected = 1;
         Test_Check(Ovlgame_ResetControllerProfile(&profile, missing[i]) == 0 &&

@@ -46,7 +46,7 @@ enum {
 /* The state the units read. */
 Shared_World g_world;
 struct Shared_Game g_gameSettings;
-struct Profile g_localPlayerProfiles[4];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 s32 g_pickupSavedMusicPlaybackEnabled;
 int g_fragTagModelId = IT_MODEL;
 int g_characterModelIds[19] = {BODY_MODEL};

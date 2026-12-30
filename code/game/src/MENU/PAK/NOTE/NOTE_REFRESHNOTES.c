@@ -16,7 +16,7 @@
    IN_PfsFreeBytes into the buffer on success and returns that result. */
 
 /* Ports of the console and notes of a card. */
-enum { PAK_CHANNELS = 4, PAK_NOTES = 16 };
+enum { PAK_CHANNELS = IN_PLAYERS, PAK_NOTES = 16 };
 
 extern void *g_controllerPakNoteLists;
 

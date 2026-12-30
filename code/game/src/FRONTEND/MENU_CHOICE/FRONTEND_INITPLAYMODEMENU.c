@@ -109,7 +109,7 @@ void G_MenuTitleEnter(void) {
         entry->locked = 0;
         entry->watched = 0; }
     }
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < IN_PLAYERS; i++) {
         if (g_localPlayerProfiles[i].player >= 0 && g_profileSlotEnabledFlags[i * sizeof(Profile)] == 1) {
             Player_InitializeProfile((char *)&g_localPlayerProfiles[i]);
             g_localPlayerProfiles[i].player = -1;
@@ -426,8 +426,8 @@ int Frontend_RunRunnerRequest(int owner) {
     seated = match;
     /* A match draws for four seats at least, so one of four or fewer draws as Quickmatch always has. */
     s32 fighters = seated.humans + seated.bots;
-    if (fighters < QUICKMATCH_PLAYERS) {
-        fighters = QUICKMATCH_PLAYERS;
+    if (fighters < QUICKMATCH_DRAWN) {
+        fighters = QUICKMATCH_DRAWN;
     }
     for (i = 0; i < fighters; i++) {
         s32 tries, j;
@@ -485,7 +485,7 @@ int Frontend_RunRunnerRequest(int owner) {
 void Frontend_EnsureStatsProfile(void) {
     s32 i;
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < IN_PLAYERS; i++) {
         if (g_localPlayerProfiles[i].player >= 0) {
             return;
         }

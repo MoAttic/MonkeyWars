@@ -31,14 +31,12 @@ extern void ResetSessionPlayerPools(void *session, s32 count, s32 force_active);
 
 
 #include "COMMON/DISPLAY.H"
+#include "input/in_players.h"
 
 
 /* Clears g_expansionMemoryIntroEnabled when CheckTimedSessionTransition accepts its argument with 4.0 and two fours. */
 
-/* Ports of the console, each with a Controller Pak slot. */
-enum { BOOT_PAK_PORTS = 4 };
-
-/* Mode 0 shows nothing: it probes the four Controller Pak slots, so the records of the ports stand before the game reads
+/* Mode 0 shows nothing: it probes the Controller Pak slot of every port, so the records of the ports stand before the game reads
  * them. No pak is disabled. */
 void Session_InitializeFrontendScreenState(GameSession *gameSession) {
     g_introSelectedItem = -1;
@@ -49,7 +47,7 @@ void Session_InitializeFrontendScreenState(GameSession *gameSession) {
     g_pakStartButtonLatched = 1;
     g_pakScanActive = 0;
     gameSession->timer = g_introInitialFadeTimer;
-    for (int port = 0; port < BOOT_PAK_PORTS; ++port) {
+    for (int port = 0; port < IN_PLAYERS; ++port) {
         Note_ProbeStatus(port);
     }
 }

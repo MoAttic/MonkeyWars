@@ -65,7 +65,7 @@ static void labels_cover_every_row(void) {
  */
 static void commands_refuse_malformed_text(void) {
     static const char *const bad[] = {
-        "",          "+",         "+p",        "+p1",    "+p1_",   "+p0_a",     "+p5_a",
+        "",          "+",         "+p",        "+p1",    "+p1_",   "+p0_a",     "+p9_a",
         "+p1-a",     "+P1_a",     "+p1_A",     "+p1_a ", " +p1_a", "+menu",     "+menu_",
         "+menu_up ", "+menu_upx", "+p1_stick", "-p1_a",  "++a",    "+\xff\xff", "+p\x80_a"};
     int player = 77;
@@ -255,7 +255,7 @@ static void saved_tuning_is_clamped(void) {
             int minimum = 0;
             int maximum = 0;
             TEST_CHECK(IN_TuneRange(row, &minimum, &maximum) && minimum <= maximum);
-            for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
+            for (int seat = 0; seat < IN_PLAYERS; ++seat) {
                 (void)motech_cvar_set(registry, IN_TuneName(seat, row), values[v]);
                 const int value = IN_TuneGet(seat, row);
                 TEST_CHECK(value >= minimum && value <= maximum);

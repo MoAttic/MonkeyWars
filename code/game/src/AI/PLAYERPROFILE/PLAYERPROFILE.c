@@ -171,7 +171,7 @@ void Player_InitializeProfileSlot(s32 profileSlot) {
 }
 
 /**
- * Gives the four local profiles what a new player holds, with no player seated. The game boot calls it once.
+ * Gives every local profile what a new player holds, with no player seated. The game boot calls it once.
  */
 void Player_InitializeProfiles(void) {
     for (s32 i = 0; i < (s32)(sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0]); i++) {

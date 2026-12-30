@@ -23,7 +23,7 @@
 #include "motech/engine.h"
 #include "sys/sys_engine.h"
 
-enum { HELD_RELEASES_MAX = 128 };
+enum { HELD_RELEASES_MAX = 256 };
 
 static MoTechInputMap *map;
 static IN_MapIds ids;

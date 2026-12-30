@@ -128,7 +128,7 @@ static s32 rank_for(s32 achievements) {
 char *Match_UpdateRankText(s32 index) {
     enum { ACHIEVEMENTS = 50 };
     s32 count = 0;
-    if (index < 0 || index >= 4) {
+    if (index < 0 || index >= IN_PLAYERS) {
         return rank_title(0);
     }
     for (s32 i = 0; i < ACHIEVEMENTS; i++) {

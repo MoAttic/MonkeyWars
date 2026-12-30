@@ -17,8 +17,8 @@ extern s32 Player_HasProfileUnlockFlag(u8 *profileBytes, s32 unlockIndex);
 
 extern void Model_SetPreviewModel(void *, s32);
 
-/** Players the loadout page seats and the column values of a rack. */
-enum { RACK_PLAYERS = 4, RACK_COLUMNS = 6 };
+/** The column values of a rack. */
+enum { RACK_COLUMNS = 6 };
 
 /** The panel mode of the three column rack. The free mode has five columns. */
 enum { RACK_MODE_SHORT = 1 };
@@ -33,7 +33,7 @@ static constexpr u32 RACK_ALL_ITEMS_FLAG = 0x10000000u;
  * @return The panel, or nullptr when the page is closed or the slot is no player.
  */
 static EquipmentPanel *rack_panel(s32 player) {
-    if (g_equipmentAndResultsScreen == nullptr || player < 0 || player >= RACK_PLAYERS) {
+    if (g_equipmentAndResultsScreen == nullptr || player < 0 || player >= SELECT_HANDS) {
         return nullptr;
     }
     return &g_equipmentAndResultsScreen->panels[player];

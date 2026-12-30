@@ -60,19 +60,18 @@ enum { RESULTS_NO_CUP = -1 };
 /** Bytes of the level name the pack holds, less the terminator. */
 enum { RESULTS_LEVEL_BYTES = 63 };
 
-/** Local profiles, one per human, and the difficulties of a bot. */
-enum { RESULTS_PROFILES = 4, RESULTS_DIFFICULTIES = 3 };
+/** The difficulties of a bot. */
+enum { RESULTS_DIFFICULTIES = 3 };
 
 /** The mark of a medal place that stays empty. */
 enum { RESULTS_NO_MEDAL = -1 };
 
-/** The medals each profile earned in the last recorded match, in the order the match gave them. */
-static s32 s_new_medals[RESULTS_PROFILES][RESULTS_MAX_MEDALS] = {
-    {RESULTS_NO_MEDAL, RESULTS_NO_MEDAL},
-    {RESULTS_NO_MEDAL, RESULTS_NO_MEDAL},
-    {RESULTS_NO_MEDAL, RESULTS_NO_MEDAL},
-    {RESULTS_NO_MEDAL, RESULTS_NO_MEDAL},
-};
+/** The medals a player earned in the last recorded match, in the order the match gave them. */
+#define NO_MEDALS {RESULTS_NO_MEDAL, RESULTS_NO_MEDAL}
+static s32 s_new_medals[][RESULTS_MAX_MEDALS] = {NO_MEDALS, NO_MEDALS, NO_MEDALS, NO_MEDALS,
+                                                 NO_MEDALS, NO_MEDALS, NO_MEDALS, NO_MEDALS};
+static_assert(sizeof s_new_medals / sizeof s_new_medals[0] == IN_PLAYERS && RESULTS_MAX_MEDALS == 2,
+              "every local profile starts with no medal");
 
 /**
  * The goal the table shows. A mode past the four match types of the cartridge scores by points, for teams when the match has
@@ -211,7 +210,7 @@ static int results_order(int slots[RESULTS_MAX_SEATS], int ranking) {
  * @return true for every slot past the profiles and for a locked slot.
  */
 static bool results_bot(int slot) {
-    return slot >= RESULTS_PROFILES || g_gameSettings.playerSettings[slot].locked != 0;
+    return slot >= IN_PLAYERS || g_gameSettings.playerSettings[slot].locked != 0;
 }
 
 /**
@@ -357,7 +356,7 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
 void G_ResultsRecordMatch(void) {
     int slots[RESULTS_MAX_SEATS];
 
-    for (int player = 0; player < RESULTS_PROFILES; player++) {
+    for (int player = 0; player < IN_PLAYERS; player++) {
         for (int i = 0; i < RESULTS_MAX_MEDALS; i++) {
             s_new_medals[player][i] = RESULTS_NO_MEDAL;
         }

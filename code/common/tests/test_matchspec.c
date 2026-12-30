@@ -93,7 +93,7 @@ static void setting(void) {
         const char *why;
     } bad[] = {
         {COM_MATCH_FIELD_MAP, "36", "no such arena"},         {COM_MATCH_FIELD_MAP, "nowhere", "nowhere"},
-        {COM_MATCH_FIELD_MODE, "3", "no such mode"},          {COM_MATCH_FIELD_PLAYERS, "5", "players take 0 to 4"},
+        {COM_MATCH_FIELD_MODE, "3", "no such mode"},          {COM_MATCH_FIELD_PLAYERS, "9", "players take 0 to 8"},
         {COM_MATCH_FIELD_BOTS, "-1", "bots take 0 to 16"},     {COM_MATCH_FIELD_DIFFICULTY, "5", "difficulty"},
         {COM_MATCH_FIELD_MINUTES, "121", "minutes"},          {COM_MATCH_FIELD_FRAGS, "1000", "limits"},
         {COM_MATCH_FIELD_TAGS, "x", "limits"},                {COM_MATCH_FIELD_VIEWPORTS, "17", "viewports"},
@@ -253,7 +253,7 @@ static void validating(void) {
     Com_MatchSpec spec;
     char err[128];
     Com_MatchSpecDefault(&spec);
-    for (int players = 1; players <= 4; ++players) {
+    for (int players = 1; players <= COM_MATCH_HUMANS; ++players) {
         spec.players = players;
         for (spec.bots = 0; spec.bots <= COM_MATCH_SEATS - players; ++spec.bots)
             Test_Check(Com_MatchSpecValidate(&spec, err, sizeof err), "Quickmatch fills every seat");
@@ -314,12 +314,12 @@ static void serialization(void) {
     size_t checked = 0;
     for (int map = 0; map < COM_MATCH_LEVELS; ++map)
         for (int mode = 1; mode <= 2; ++mode)
-            for (int players = 0; players <= 4; ++players) {
+            for (int players = 0; players <= COM_MATCH_HUMANS; ++players) {
                 Com_MatchSpecDefault(&spec);
                 spec.map = map;
                 spec.mode = mode;
                 spec.players = players;
-                spec.bots = players ? 4 - players : 2 + map % 3;
+                spec.bots = players ? COM_MATCH_HUMANS - players : 2 + map % 3;
                 spec.difficulty = map % 5;
                 spec.minutes = map;
                 spec.frag_limit = map * 7;
@@ -337,7 +337,7 @@ static void serialization(void) {
                            "the text parses back to the same spec");
                 ++checked;
             }
-    Test_Check(checked == 360, "every arena, mode and player count");
+    Test_Check(checked == 648, "every arena, mode and player count");
     /* Capacity: exact fits, one byte short is refused and leaves an empty string. */
     Com_MatchSpecDefault(&spec);
     size_t length = Com_MatchSpecFormat(&spec, text, sizeof text);
@@ -518,8 +518,16 @@ static void console(void) {
     starts.starts = 3;
     line(&common, "players 0");
     Test_Check(console.spec.players == 0 && console.spec.bots == 4, "no humans leaves a demo bot count");
+    line(&common, "players 8");
+    Test_Check(console.spec.players == 8 && console.spec.bots == 0, "eight people play without a bot");
+    line(&common, "bots 8");
+    Test_Check(console.spec.players == 8 && console.spec.bots == 8, "and beside eight bots at most");
+    line(&common, "bots 9");
+    Test_Check(console.spec.bots == 8, "a seventeenth fighter is refused");
+    line(&common, "bots 0");
+    line(&common, "players 0");
     line(&common, "players 9");
-    Test_Check(strstr(last_line(&common), "players take 0 to 4") && console.spec.players == 0, "players out of range");
+    Test_Check(strstr(last_line(&common), "players take 0 to 8") && console.spec.players == 0, "players out of range");
     line(&common, "map");
     Test_Check(!strcmp(last_line(&common), "\"map\" is \"27 HOPELESS\""), "map with no argument answers");
     line(&common, "map 1 2");

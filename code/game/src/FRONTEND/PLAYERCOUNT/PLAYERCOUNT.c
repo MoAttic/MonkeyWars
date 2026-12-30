@@ -30,7 +30,7 @@ enum { PLAY_MODE_CUSTOM = 0, PLAY_MODE_ONE_PLAYER_TRIAL = 1, PLAY_MODE_TWO_PLAYE
 
 /**
  * Counts the fighters of the play mode in force that no join request holds: the people, and the bot of a Trial.
- * @return 0 to 4, 0 for a match of bots alone and for a mode that chooses no character.
+ * @return 0 to UI_SELECT_PLAYERS, 0 for a match of bots alone and for a mode that chooses no character.
  */
 static int mode_players(void) {
     switch (g_gameSettings.controllerMode) {

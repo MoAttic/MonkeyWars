@@ -163,6 +163,10 @@ static void snapshot_loadouts(UI_SelectState *state) {
     if (!screen) {
         return;
     }
+    for (int corner = 0; corner < SELECT_CORNERS; corner++) {
+        const bool seated = screen->panels[Equip_CornerPlayer(screen, corner)].state != EQUIP_PANEL_EMPTY;
+        state->waiting[corner] = seated && Menu_BayWaits(corner);
+    }
     for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
         const EquipmentPanel *panel = &screen->panels[player];
         UI_SelectLoadout *loadout = &state->loadout[player];
@@ -173,7 +177,6 @@ static void snapshot_loadouts(UI_SelectState *state) {
         loadout->choosing = panel->state == EQUIP_PANEL_CHOOSING;
         loadout->fixed = panel->mode == EQUIP_MODE_FIXED;
         loadout->column = panel->selection;
-        state->waiting[player] = Menu_BayWaits(player);
         for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS && !loadout->fixed; column++) {
             EquipItem item;
             if (panel->values[column] < 0) {
@@ -361,7 +364,7 @@ static int press_plate(int seat, int plate, bool accept) {
  */
 static int press_emblem(int seat, int emblem, bool accept) {
     const int fighter = Menu_FirstOnShow() + seat;
-    const bool own = emblem / UI_SELECT_TEAMS == seat % UI_SELECT_PLAYERS;
+    const bool own = emblem / UI_SELECT_TEAMS == seat % SELECT_CORNERS;
     if (!own || Menu_FighterStep(fighter) != SELECT_STEP_TEAM) {
         return MOTECH_OK;
     }
@@ -379,7 +382,7 @@ static int press_emblem(int seat, int emblem, bool accept) {
 static bool press_step(int seat, const MwuiAction *action, int *status) {
     const int plate = action->id - UI_SELECT_ID_CHARACTER_LEVEL, emblem = action->id - UI_SELECT_ID_CHARACTER_TEAM;
     const bool level = plate >= 0 && plate < UI_SELECT_SEATS * UI_SELECT_LEVELS;
-    const bool team = emblem >= 0 && emblem < UI_SELECT_PLAYERS * UI_SELECT_TEAMS;
+    const bool team = emblem >= 0 && emblem < SELECT_CORNERS * UI_SELECT_TEAMS;
     const bool accept = action->kind == MWUI_ACT_ACTIVATE;
     *status = MOTECH_OK;
     if (!level && !team) {
@@ -535,6 +538,10 @@ static int select_equipment_action(const MwuiAction *action) {
     if (player < 0 || player >= UI_SELECT_PLAYERS) {
         return MOTECH_ERR_INVALID;
     }
+    const int corner = player % SELECT_CORNERS;
+    if (player != corner && Equip_PlayerIsChoosing(corner)) {
+        return MOTECH_OK; /* the corner still belongs to the first player there */
+    }
     if (action->kind == MWUI_ACT_BACK) {
         return leave_racks(player);
     }
@@ -542,12 +549,12 @@ static int select_equipment_action(const MwuiAction *action) {
         return MOTECH_ERR_INVALID;
     }
     if (action->id < UI_SELECT_ID_EQUIP_ROW ||
-        action->id >= UI_SELECT_ID_EQUIP_ROW + UI_SELECT_PLAYERS * UI_SELECT_EQUIP_ROWS) {
+        action->id >= UI_SELECT_ID_EQUIP_ROW + SELECT_CORNERS * UI_SELECT_EQUIP_ROWS) {
         return MOTECH_ERR_NOT_FOUND;
     }
     const int slot = action->id - UI_SELECT_ID_EQUIP_ROW;
     /* The pointer reaches every rack and turns the one of its own player alone. */
-    if (slot / UI_SELECT_EQUIP_ROWS != player || !Equip_PlayerIsChoosing(player)) {
+    if (slot / UI_SELECT_EQUIP_ROWS != corner || !Equip_PlayerIsChoosing(player)) {
         return MOTECH_OK;
     }
     const int column = slot % UI_SELECT_EQUIP_ROWS;

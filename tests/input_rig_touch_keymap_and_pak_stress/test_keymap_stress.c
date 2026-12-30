@@ -110,7 +110,7 @@ static void hostile_names(void) {
                IN_KeymapSignature(config) == signature);
 
     const char *const commands[] = {nullptr,  "",         "+",         "a",     "-p1_a", "+p0_a",
-                                    "+p5_a",  "+p1_",     "+p1a",      "+P1_a", "+p1_A", "+p1_a ",
+                                    "+p9_a",  "+p1_",     "+p1a",      "+P1_a", "+p1_A", "+p1_a ",
                                     "+menu_", "+menu_UP", "+menu_upx", overlong};
     for (size_t i = 0; i < sizeof commands / sizeof *commands; ++i) {
         int player = 77, target = 77;

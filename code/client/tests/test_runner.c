@@ -114,7 +114,7 @@ int IN_ScriptPad(int player, uint16_t buttons, int stick_x, int stick_y) {
     (void)buttons;
     (void)stick_x;
     (void)stick_y;
-    Test_Check(player >= 0 && player < 4, "one of the four ports");
+    Test_Check(player >= 0 && player < RUNNER_PADS, "one of the ports");
     return 0;
 }
 
@@ -263,7 +263,7 @@ static void summaries(const char *folder) {
 static void gamepad_rules(void) {
     Test_Check(BOOT("--runner", "menus") == -1 && IN_RunnerActive(), "a run starts the rules");
     Test_Check(IN_RunnerRefuses(2) && !IN_RunnerRefuses(1), "only a virtual pad opens");
-    for (int seat = 0; seat < 4; ++seat)
+    for (int seat = 0; seat < RUNNER_PADS; ++seat)
         Test_Check(!IN_RunnerNames(seat, 0x045e, 0x028e), "no pad vibrates by default");
     Test_Check(BOOT("--runner", "menus", "--runner-vibration-pad", "3") == -1, "a seat is named");
     Test_Check(IN_RunnerNames(2, 0, 0) && !IN_RunnerNames(0, 0, 0) && IN_RunnerRefuses(2), "that seat alone");

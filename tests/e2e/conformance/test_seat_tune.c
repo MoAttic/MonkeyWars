@@ -117,7 +117,7 @@ static void check_names(void)
               "the seat cvar names");
     for (int row = 0; row < IN_TUNE_COUNT; ++row) {
         const bool seat_row = IN_TuneIsSeatRow(row);
-        for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
+        for (int seat = 0; seat < IN_PLAYERS; ++seat) {
             const char *name = IN_TuneName(seat, row);
             E2E_CHECK(name && !strncmp(name, "in_", 3), "row %d seat %d has no name", row, seat);
             E2E_CHECK(seat_row == (!strncmp(name, "in_pad", 6) && name[6] == (char)('1' + seat)),
@@ -126,7 +126,7 @@ static void check_names(void)
                 E2E_CHECK(seat_row == (strcmp(name, IN_TuneName(other, row)) != 0), "row %d seats %d and %d share a name", row,
                           other, seat);
         }
-        E2E_CHECK(!IN_TuneName(IN_TUNE_SEATS, row) == seat_row && !IN_TuneName(-1, row) == seat_row,
+        E2E_CHECK(!IN_TuneName(IN_PLAYERS, row) == seat_row && !IN_TuneName(-1, row) == seat_row,
                   "a seat out of range has a name only for a global row");
     }
 }
@@ -156,18 +156,18 @@ int main(void)
     check_ranges();
     check_names();
     const MoTechSeatTuning defaults = motech_seat_defaults();
-    for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
+    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
         const MoTechSeatTuning t = to_seat_tuning(seat);
         E2E_CHECK(same_tuning(&t, &defaults), "seat %d does not start at the MoTech factory tuning", seat);
     }
-    for (int seat = 0; seat < IN_TUNE_SEATS; ++seat)
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
         for (int row = IN_TUNE_LOOK_SENSITIVITY; row < IN_TUNE_COUNT; ++row) {
             char value[16];
             (void)snprintf(value, sizeof value, "%d", seat_value(seat, row));
             E2E_CHECK(motech_cvar_set(registry, IN_TuneName(seat, row), value) == MOTECH_OK, "set %s",
                       IN_TuneName(seat, row));
         }
-    for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
+    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
         for (int row = IN_TUNE_LOOK_SENSITIVITY; row < IN_TUNE_COUNT; ++row)
             E2E_CHECK(IN_TuneGet(seat, row) == seat_value(seat, row), "seat %d row %s reads %d, wanted %d", seat,
                       IN_TuneName(seat, row), IN_TuneGet(seat, row), seat_value(seat, row));
@@ -178,14 +178,14 @@ int main(void)
     E2E_CHECK(motech_cvar_set(registry, IN_TuneName(2, IN_TUNE_LOOK_SENSITIVITY), "1") == MOTECH_OK &&
                   motech_cvar_set(registry, IN_TuneName(2, IN_TUNE_VIBRATION_STRENGTH), "0") == MOTECH_OK,
               "set seat 2");
-    for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
+    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
         const bool changed = seat == 2;
         E2E_CHECK(IN_TuneGet(seat, IN_TUNE_LOOK_SENSITIVITY) == (changed ? 1 : seat_value(seat, IN_TUNE_LOOK_SENSITIVITY)) &&
                       IN_TuneGet(seat, IN_TUNE_VIBRATION_STRENGTH) ==
                           (changed ? 0 : seat_value(seat, IN_TUNE_VIBRATION_STRENGTH)),
                   "seat %d table was touched by a change on seat 2", seat);
     }
-    E2E_CHECK(IN_TuneGet(IN_TUNE_SEATS, IN_TUNE_LOOK_SENSITIVITY) == 0 && IN_TuneGet(0, IN_TUNE_COUNT) == 0,
+    E2E_CHECK(IN_TuneGet(IN_PLAYERS, IN_TUNE_LOOK_SENSITIVITY) == 0 && IN_TuneGet(0, IN_TUNE_COUNT) == 0,
               "a seat or a row out of range reads 0");
     motech_cvar_registry_destroy(registry);
     return 0;

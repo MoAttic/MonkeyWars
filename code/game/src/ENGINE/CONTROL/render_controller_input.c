@@ -15,7 +15,7 @@
 #include "input/in_plugin.h"
 #include "motech/engine.h"
 #include "sys/sys_thread.h"
-/* Reads the four controllers once per frame and folds them into the combined input record g_combinedControllerProfile.
+/* Reads every controller once per frame and folds them into the combined input record g_combinedControllerProfile.
  * State 0 starts a read through the message queue, converts the pads to the four per-player input
  * records (Control_UpdateControllerInput), ORs their button words into the combined record, adds the stick
  * bytes, and rescales the combined sticks by g_controllerInputScale. States 1 and 3 restart or query the
@@ -159,7 +159,7 @@ void Control_PollControllerPaks(void) {
     }
 }
 
-/* Updates the state of the four controller ports: a port whose device is gone clears all three flags; a port whose device responds is marked ready, turning a pending reconnection into a reconnect event; a ready port that stops responding is marked pending. */
+/* Updates the state of every controller port: a port whose device is gone clears all three flags; a port whose device responds is marked ready, turning a pending reconnection into a reconnect event; a ready port that stops responding is marked pending. */
 
 
 void Control_TrackControllerPakChanges(void)

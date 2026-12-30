@@ -47,7 +47,7 @@ void Playerai_ResetControllerMotion(void *player) {
     void *state = object->tuning;
     f32 zero;
 
-    if (object->computerControlled != 0 || object->playerIndex < 0 || object->playerIndex >= 4) {
+    if (object->computerControlled != 0 || object->playerIndex < 0 || object->playerIndex >= IN_PLAYERS) {
         attributes = g_botControllerProfile;
     } else {
         s32 index = object->playerIndex;

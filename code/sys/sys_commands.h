@@ -52,7 +52,7 @@ typedef struct SysCommandHooks {
     SysViewFn step_view;                /* passes the view by some bots, nullptr says no game is running */
     SysViewFn show_slot;                /* passes the view to one player slot, nullptr says no game is running */
     void *match_context;                /* passed to the match and view calls */
-    const Com_AwardStore *awards;       /* the four player profiles */
+    const Com_AwardStore *awards;       /* the player profiles */
     void *award_context;
     const SysCheatOps *cheats;          /* the cartridge cheats */
     struct NetService *net;             /* the network play, nullptr says no game is running */

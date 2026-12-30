@@ -446,7 +446,7 @@ extern ScalarFloatView g_playerDamageTimerFrameDefault;
 extern int g_profileRank11LocalizedTitles[];
 
 
-extern s32 g_controllerSnapshotProfileValues[4];
+extern s32 g_controllerSnapshotProfileValues[IN_PLAYERS];
 
 extern void *g_matchResult5009TextEu[];
 

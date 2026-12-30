@@ -99,7 +99,7 @@ static void set_field(Com_MatchConsole *match, const char *name, const char *val
     /* Quickmatch fills the humans' match up to four; a demo keeps its bot count when it is a demo count. */
     if (fill_seats) {
         if (work.players)
-            work.bots = COM_MATCH_FILL - work.players;
+            work.bots = work.players < COM_MATCH_FILL ? COM_MATCH_FILL - work.players : 0;
         else if (work.bots < COM_MATCH_BOTS_MIN)
             work.bots = COM_MATCH_FILL;
     }
@@ -169,7 +169,7 @@ static void players_command(MoTechConsole *console, void *user, int argc, const 
     (void)console;
     Com_MatchConsole *match = user;
     bool query;
-    const char *value = single(match, argc, argv, "players <0-4>", &query);
+    const char *value = single(match, argc, argv, "players <0-" COM_SEAT_LOCAL_MAX_TEXT ">", &query);
     if (query)
         say(match, "\"players\" is \"%d\" (bots \"%d\")", match->spec.players, match->spec.bots);
     else if (value)
@@ -484,7 +484,7 @@ static const struct {
 } match_commands[] = {
     {"map", "map <arena> : set the match arena by id or name", map_command},
     {"mode", "mode <fragtag|bloodlust> : set the match mode", mode_command},
-    {"players", "players <0-4> : set human players, bots fill up to four fighters", players_command},
+    {"players", "players <0-" COM_SEAT_LOCAL_MAX_TEXT "> : set human players, bots fill up to four fighters", players_command},
     {"bots",
      "bots <0-" COM_SEAT_MAX_TEXT "> : set bot count, at most " COM_SEAT_MAX_TEXT
      " fighters, a demo needs 2-" COM_SEAT_MAX_TEXT,

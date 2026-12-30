@@ -113,7 +113,7 @@ static int trials_load(void) {
         return MOTECH_ERR_INVALID;
     }
     *map = (TrialCatalogue){0};
-    for (int i = 0; i < TRIALS_SEATS; i++) {
+    for (int i = 0; i < IN_PLAYERS; i++) {
         if (g_gameSettings.playerSettings[i].enabled == 1) {
             map->player = i;
             break;
@@ -354,7 +354,7 @@ static int trials_notice(const MwuiAction *action) {
 
 /**
  * Answers the Badges screen: the cursor moves its brackets and the words under the grid to another medal, the strap steps
- * through the four players and back leaves for the main menu. A medal has nothing more to open.
+ * through the players and back leaves for the main menu. A medal has nothing more to open.
  * @param action Solved menu action.
  * @return MOTECH_OK or a negative MoTechStatus.
  */

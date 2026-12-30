@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The four seats of the gamepad layer: the prompt family and the confirm layout of the pad in each seat, the
+ * @module The seats of the gamepad layer: the prompt family and the confirm layout of the pad in each seat, the
  * tuning of each seat read through MoTech seat.h, and the rumble of each seat by its own switch and strength.
  *
  * in_sdl.c binds an opened pad to a seat and unbinds it on removal and drives the motor with the level a seat gives. A

@@ -16,7 +16,7 @@
 
 /* The polls after which one pad's combat repeats: every phase length of its stick and buttons
  * divides it. */
-static const long combat_cycle[RUNNER_PADS] = {198000, 858000, 3894000, 66000};
+static const long combat_cycle[RUNNER_PADS] = {198000, 858000, 3894000, 66000, 4818000, 132000, 1914000, 3102000};
 
 /** A poll count near LONG_MAX plays the same pad as the same place in the cycle near 0. */
 static void combat_at_the_last_polls(void) {
@@ -39,7 +39,7 @@ static void combat_at_the_last_polls(void) {
     runner_combat_pad(0, LONG_MIN, &out);
     Test_Check(!out.buttons && !out.x && !out.y, "no combat before the first poll");
 
-    static const RunnerStep steps[] = {{RUNNER_STEP_COMBAT, 0xF, 0, 0, 10, "combat"},
+    static const RunnerStep steps[] = {{RUNNER_STEP_COMBAT, 0xFF, 0, 0, 10, "combat"},
                                        {RUNNER_STEP_END, 0, 0, 0, 0, "end"}};
     const RunnerScenario scenario = {.id = "late", .steps = steps};
     static RunnerScript script;

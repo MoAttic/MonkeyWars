@@ -15,7 +15,7 @@ extern "C" {
 
 enum {
     RUNNER_LEVELS = 36,      /* level ids 0 to 35 */
-    RUNNER_PADS = 4,
+    RUNNER_PADS = COM_SEAT_LOCAL_MAX,
     RUNNER_CHARACTERS = 19,  /* character ids 0 to 18, as Random_AddStageOpponent seats them (19 is its random pick) */
     RUNNER_LEVEL_CATHEDRAL = 4, /* trial row 4: a first win shows a reward model and badge 45 on the trial results */
     RUNNER_LEVEL_WAREHOUSE = 9,      /* trial row 9: the Mantid boss trial */
@@ -185,7 +185,7 @@ enum { RUNNER_ARMS_SETTLE = 90 };
 /* The times a pass of the weapon check begins again after a player was shot down in it. */
 enum { RUNNER_ARMS_REPEATS = 5 };
 /* The scenarios of the weapon check: four seats on one arena, each with the next weapon id, so every weapon is held once. */
-enum { RUNNER_ARMS_SCENARIOS = (RUNNER_WEAPONS + RUNNER_HUMANS - 1) / RUNNER_HUMANS };
+enum { RUNNER_ARMS_SEATS = 4, RUNNER_ARMS_SCENARIOS = (RUNNER_WEAPONS + RUNNER_ARMS_SEATS - 1) / RUNNER_ARMS_SEATS };
 /* The seed options, shared by every command line flag that seeds a match (--runner-bots, --runner-arena,
  * --runner-characters, --runner-loadouts, --runner-viewports, --runner-mode): each parses its value into the match. Lists are
  * comma separated, one entry per seat, and an entry of "-" or "random" keeps the cartridge's own pick. The arena is a

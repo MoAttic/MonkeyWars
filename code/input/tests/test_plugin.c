@@ -64,7 +64,7 @@ static void builds_and_registers(void)
     TEST_CHECK(info.kind == MOTECH_PLUGIN_INPUT && info.api == IN_InputApi());
     TEST_CHECK(motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK);
     TEST_CHECK(IN_Map() != nullptr && IN_Config() != nullptr);
-    TEST_CHECK(motech_input_find_action(IN_Map(), "p1_a") >= 0 && motech_input_find_action(IN_Map(), "p4_dright") >= 0);
+    TEST_CHECK(motech_input_find_action(IN_Map(), "p1_a") >= 0 && motech_input_find_action(IN_Map(), "p8_dright") >= 0);
     TEST_CHECK(motech_input_find_axis(IN_Map(), "p2_move_x") >= 0 && motech_input_find_axis(IN_Map(), "mouse_y") >= 0);
     TEST_CHECK(IN_Plugin().api == info.api);
 }
@@ -518,7 +518,7 @@ static void script_pad_goes_through_the_map(void)
     (void)InTest_Frame();
     read_player(1, &frame);
     TEST_CHECK(frame.buttons == 0 && frame.stick_x == 0 && frame.stick_y == 0);
-    TEST_CHECK(IN_ScriptPad(4, 0, 0, 0) == MOTECH_ERR_INVALID && IN_ScriptPad(0, 0, 81, 0) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_ScriptPad(IN_PLAYERS, 0, 0, 0) == MOTECH_ERR_INVALID && IN_ScriptPad(0, 0, 81, 0) == MOTECH_ERR_INVALID);
 }
 
 static IN_TypedKey typed_key;

@@ -8,18 +8,16 @@
 #include "in_keyboard.h"
 #include "in_mouse.h"
 #include "in_padproc.h"
+#include "in_players.h"
 #include "motech/cvar.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** The seats that own a gamepad tuning table: seats 1 to 4, zero based 0 to 3 in the code. */
-#define IN_TUNE_SEATS 4
-
 /**
  * One tuning row. A global row is one archived cvar named in_<row>. A seat row from IN_TUNE_LOOK_SENSITIVITY on has one
- * archived cvar per seat named in_pad<seat 1 to 4><Row>, for example in_pad2LookSensitivity. The mouse invert row
+ * archived cvar for each of the IN_PLAYERS seats, named in_pad<seat from 1><Row>, for example in_pad2LookSensitivity. The mouse invert row
  * (IN_TUNE_MOUSE_INVERT) and the stick invert rows (IN_TUNE_LOOK_INVERT_Y, IN_TUNE_LOOK_INVERT_X, IN_TUNE_MOVE_INVERT_X,
  * IN_TUNE_MOVE_INVERT_Y) never share a cvar.
  */
@@ -58,7 +56,7 @@ typedef enum IN_Tune {
 } IN_Tune;
 
 /**
- * Registers every tuning cvar on the registry, the four seat tables included. Runs after config.cfg was read: when the
+ * Registers every tuning cvar on the registry, the table of every seat included. Runs after config.cfg was read: when the
  * migration marker is still 0, a global gamepad cvar the old config holds is copied once into the table of every seat
  * and the marker becomes 1.
  * @param registry The cvar registry of the engine.
@@ -75,7 +73,7 @@ bool IN_TuneIsSeatRow(int row);
 
 /**
  * Reads one tuning row.
- * @param seat Zero based seat 0 to 3. A global row ignores it.
+ * @param seat Zero based seat below IN_PLAYERS. A global row ignores it.
  * @param row An IN_Tune value.
  * @return The cvar value. A value outside the range of the row is reported once on the host log and clamped. A seat or
  * row out of range gives 0.
@@ -93,7 +91,7 @@ bool IN_TuneRange(int row, int *minimum, int *maximum);
 
 /**
  * Gives the cvar name of one tuning row.
- * @param seat Zero based seat 0 to 3. A global row ignores it.
+ * @param seat Zero based seat below IN_PLAYERS. A global row ignores it.
  * @param row An IN_Tune value.
  * @return The cvar name, or nullptr for a row or a seat out of range.
  */
@@ -101,7 +99,7 @@ const char *IN_TuneName(int seat, int row);
 
 /**
  * Collects the gamepad rows of one seat.
- * @param seat Zero based seat 0 to 3.
+ * @param seat Zero based seat below IN_PLAYERS.
  * @return The gamepad tuning from the cvars of the seat.
  */
 IN_PadTuning IN_TunePad(int seat);

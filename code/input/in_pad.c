@@ -20,8 +20,6 @@
 #include "in_sdl.h"
 #include "in_tune.h"
 
-static_assert(IN_WEAPON_PORTS == WEAPON_PORTS, "the weapon wheel ports match");
-
 typedef struct PlayerState {
     uint64_t edge_frame; /* the frame whose edges this player already used */
     IN_WheelKey wheel;
@@ -68,7 +66,7 @@ static const struct {
 
 /**
  * Samples the pad bits each player holds right now, before the raw buttons of an event are applied.
- * @param snapshot Receives the held bits of the four players.
+ * @param snapshot Receives the held bits of every player.
  */
 void IN_PadSnapshot(IN_PadDown *snapshot)
 {
@@ -384,7 +382,7 @@ static bool has_controller(int player)
 }
 
 /**
- * Reads the four players for one game tick in the cartridge's record layout.
+ * Reads every player for one game tick in the cartridge's record layout.
  * @param pads Receives one record per player. A player without a controller gets IN_CONT_NO_CONTROLLER in errno_.
  */
 void IN_PadReadAll(IN_ContPad pads[IN_PLAYERS])
@@ -405,7 +403,7 @@ void IN_PadReadAll(IN_ContPad pads[IN_PLAYERS])
 }
 
 /**
- * Gives the presence bit pattern of the four players.
+ * Gives the presence bit pattern of every player.
  * @return Bit n is set when player n has a controller.
  */
 uint8_t IN_PadPresence(void)
@@ -417,7 +415,7 @@ uint8_t IN_PadPresence(void)
 }
 
 /**
- * Gives the controller status of the four players in the cartridge's record layout.
+ * Gives the controller status of every player in the cartridge's record layout.
  * @param status Receives one record per player: the type, whether a card or a rumble motor answers, and the error byte.
  */
 void IN_PadStatusAll(IN_ContStatus status[IN_PLAYERS])

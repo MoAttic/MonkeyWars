@@ -26,7 +26,7 @@
 
 enum {
     SCOREBOARD_SEATS = COM_SEAT_MAX, /* g_playerHitCounts */
-    LOCAL_PROFILES = 4,              /* g_localPlayerProfiles */
+    LOCAL_PROFILES = COM_SEAT_LOCAL_MAX, /* g_localPlayerProfiles */
     DIALOG_GROUPS = 8                /* g_playerStateDialogGroups */
 };
 

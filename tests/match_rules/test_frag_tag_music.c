@@ -62,7 +62,7 @@ const NetSeam *g_netSeam;
 LevelGoal g_currentResultMode;
 Preset *g_currentStagePreset;
 s32 g_selectedLevelId;
-struct Profile g_localPlayerProfiles[4];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 float g_frameElapsedTime = 1.0f;
 s32 g_pickupSavedMusicPlaybackEnabled;
 s32 g_playerSpecialModelIds[3] = {1121, 1122, 1123};

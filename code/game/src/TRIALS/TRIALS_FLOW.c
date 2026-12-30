@@ -45,7 +45,7 @@ extern void Random_NameSeat(Shared_PlayerSettingsRecord *player);
 extern void Random_SetSelectedStage(s32 kind, s32 level);
 
 /** The seats with a profile and the bytes of a name on the map. */
-enum { PROFILES = 4, NAME_BYTES = 64 };
+enum { NAME_BYTES = 64 };
 /** Definition class of a playable character in the world, and the weapon slots it lists. */
 enum { CHARACTER_CLASS = 11, CHARACTER_SLOTS = 8 };
 /** The ticks of the match clock in a second. */
@@ -296,7 +296,7 @@ int TrialsFlow_Begin(void) {
     if (map == nullptr) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    for (int i = 0; i < PROFILES && seats < TRIALS_RUN_SEATS; i++) {
+    for (int i = 0; i < IN_PLAYERS && seats < TRIALS_RUN_SEATS; i++) {
         if (g_gameSettings.playerSettings[i].enabled == 1) {
             read_kit(&g_gameSettings.playerSettings[i], &kits[seats]);
             s_seat[seats++] = i;

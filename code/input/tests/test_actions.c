@@ -28,6 +28,7 @@ static void game_targets_round_trip(void)
     }
     TEST_CHECK(IN_TargetCommand(0, IN_ACT_A, command, sizeof command) && !strcmp(command, "+p1_a"));
     TEST_CHECK(IN_TargetCommand(3, IN_ACT_STICK_RIGHT, command, sizeof command) && !strcmp(command, "+p4_stick_right"));
+    TEST_CHECK(IN_TargetCommand(7, IN_ACT_WALK, command, sizeof command) && !strcmp(command, "+p8_walk"));
 }
 
 /**
@@ -56,11 +57,11 @@ static void foreign_commands_are_refused(void)
 {
     int player = 0;
     int target = 0;
-    char tiny[4];
+    char tiny[4], command[40];
     TEST_CHECK(!IN_CommandParse("+attack", &player, &target) && !IN_CommandParse("jump", &player, &target));
-    TEST_CHECK(!IN_CommandParse("+p5_a", &player, &target) && !IN_CommandParse("+p1_", &player, &target));
+    TEST_CHECK(!IN_CommandParse("+p9_a", &player, &target) && !IN_CommandParse("+p1_", &player, &target));
     TEST_CHECK(!IN_CommandParse("+menu_pause", &player, &target) && !IN_CommandParse(nullptr, &player, &target));
-    TEST_CHECK(!IN_TargetCommand(4, IN_ACT_A, tiny, sizeof tiny) && !IN_TargetCommand(0, IN_ACT_GAME_COUNT, tiny, sizeof tiny));
+    TEST_CHECK(!IN_TargetCommand(IN_PLAYERS, IN_ACT_A, command, sizeof command) && !IN_TargetCommand(0, IN_ACT_GAME_COUNT, tiny, sizeof tiny));
     TEST_CHECK(!IN_TargetCommand(0, IN_ACT_A, tiny, sizeof tiny) && !IN_MenuCommand(IN_MENU_COUNT, tiny, sizeof tiny));
     TEST_CHECK(IN_TargetName(IN_ACT_GAME_COUNT) == nullptr && IN_MenuTargetName(-1) == nullptr);
 }
@@ -99,8 +100,10 @@ static void map_holds_every_target(void)
     MoTechInputMap *map = motech_input_create();
     IN_MapIds ids;
     TEST_CHECK(map != nullptr && IN_MapDefine(map, &ids) == MOTECH_OK);
-    TEST_CHECK(IN_PLAYERS * IN_ACT_BUTTON_COUNT + IN_MENU_COUNT == 63); /* of the 64 actions a map takes */
-    TEST_CHECK(motech_input_define_action(map, "one_more") >= 0 && motech_input_define_action(map, "too_many") < 0);
+    TEST_CHECK(motech_input_find_action(map, "p8_dright") >= 0 && motech_input_find_axis(map, "p8_walk") >= 0 &&
+               motech_input_find_action(map, "p9_a") < 0);
+    for (int seat = 1; seat < IN_PLAYERS; ++seat)
+        TEST_CHECK(ids.action[seat][IN_ACT_A] != ids.action[seat - 1][IN_ACT_A] && ids.axis[seat][IN_AXIS_WALK] != ids.axis[seat - 1][IN_AXIS_WALK]);
     TEST_CHECK(ids.action[0][IN_ACT_A] != ids.action[1][IN_ACT_A] && ids.menu[IN_MENU_UP] != ids.menu[IN_MENU_OPTIONS]);
     TEST_CHECK(ids.axis[0][IN_AXIS_MOVE_X] != ids.axis[0][IN_AXIS_MOVE_Y] && ids.mouse_x != ids.mouse_y);
     motech_input_destroy(map);

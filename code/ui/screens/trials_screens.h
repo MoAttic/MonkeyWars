@@ -8,6 +8,7 @@
 #ifndef TRIALS_SCREENS_H
 #define TRIALS_SCREENS_H
 
+#include "qcommon/com_seat.h"
 #include "ui/screens/console_frame.h"
 #include <stdbool.h>
 #include <stdint.h>
@@ -33,7 +34,7 @@ constexpr int BADGES_OWNER = 16;
 enum { BADGES_STAT_KILLS, BADGES_STAT_DEATHS, BADGES_STAT_WINS, BADGES_STAT_MEDALS, BADGES_STAT_ICONS };
 
 /** The players the Badges screen steps through, and what the cartridge counts medals and icons out of. */
-constexpr int BADGES_PLAYERS = 4;
+constexpr int BADGES_PLAYERS = COM_SEAT_LOCAL_MAX;
 constexpr int BADGES_MEDAL_TOTAL = 50;
 constexpr int BADGES_ICON_TOTAL = 36;
 

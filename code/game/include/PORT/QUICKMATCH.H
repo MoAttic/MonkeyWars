@@ -22,7 +22,8 @@
 #define WEAPON_COUNT 22 /* the length of Shared_PlayerSettingsRecord.weapons */
 
 /* The local players a match seats, and the fighters the cartridge draws one for at least. */
-#define QUICKMATCH_PLAYERS 4
+#define QUICKMATCH_PLAYERS COM_SEAT_LOCAL_MAX
+#define QUICKMATCH_DRAWN 4
 #define QUICKMATCH_JOIN_REQUESTS COM_SEAT_MAX /* the bots the join requests seat */
 #define QUICKMATCH_DIFFICULTY_TIERS 3 /* bot difficulty tiers 0 to 2 */
 
@@ -59,7 +60,7 @@ static inline int Weapon_SlotsAreMeleeOnly(const s32 *slots, int count)
 static inline int Quickmatch_HumansOrStop(int humans)
 {
     if (humans < 0 || humans > QUICKMATCH_PLAYERS) {
-        Quickmatch_Stop("human count outside 0 to 4");
+        Quickmatch_Stop("human count outside 0 to " COM_SEAT_LOCAL_MAX_TEXT);
     }
     return humans;
 }

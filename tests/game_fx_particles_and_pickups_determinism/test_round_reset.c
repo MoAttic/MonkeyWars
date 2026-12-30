@@ -11,7 +11,7 @@
 extern void Player_ResetRespawnedPlayer(SharedPlayer *player);
 
 Shared_Game g_gameSettings;
-struct Profile g_localPlayerProfiles[4];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 short g_playerStateDialogGroups[8] = {0, 299, 299, 299, 299, 299, 299, 299};
 float g_respawnPlayerInitialFade = 0.5f, g_respawnPlayerInitialBob = 0.25f;
 unsigned int g_gameLoopFrameCount;

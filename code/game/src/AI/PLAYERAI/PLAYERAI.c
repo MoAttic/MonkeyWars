@@ -737,7 +737,7 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
     f32 default_value;
     f32 tail_value;
     s32 type;
-    if (player->computerControlled != 0 || player->playerIndex < 0 || player->playerIndex >= 4) {
+    if (player->computerControlled != 0 || player->playerIndex < 0 || player->playerIndex >= IN_PLAYERS) {
         attributes = g_botControllerProfile;
     } else {
         s32 index = player->playerIndex;

@@ -84,7 +84,7 @@ static MwuiAction s_action;
 /* ---- the game behind the pages ----------------------------------------------------------------------------------- */
 
 /** The seat each player chooses for, as the game answers it. */
-static int s_drives[UI_SELECT_PLAYERS] = {0, 1, 2, 3};
+static int s_drives[UI_SELECT_PLAYERS] = {0, 1, 2, 3, 4, 5, 6, 7};
 
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
     (void)owner;
@@ -423,13 +423,13 @@ static void check_reach(int first) {
 /** Each seat moves its own cursor from where the game keeps it, in any order, and a confirmed one can still go back. */
 static void check_seat_cursors(void) {
     /* The characters in the four corners of the grid's first column pair, and what lies below each. */
-    static const int cells[UI_SELECT_PLAYERS] = {9, 10, 2, 0};
-    static const int below[UI_SELECT_PLAYERS] = {UI_SELECT_ID_CHARACTER_CELL + 10, UI_SELECT_ID_CHARACTER_CELL + 1,
+    static const int cells[SELECT_CORNERS] = {9, 10, 2, 0};
+    static const int below[SELECT_CORNERS] = {UI_SELECT_ID_CHARACTER_CELL + 10, UI_SELECT_ID_CHARACTER_CELL + 1,
                                                  UI_SELECT_ID_CHARACTER_CELL, UI_SELECT_ID_CHARACTER_RANDOM};
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+    for (int i = 0; i < SELECT_CORNERS; i++)
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i != 2, .cell = cells[i], .costumes = 1};
     open_page(UI_SELECT_OWNER_CHARACTER);
-    for (int i = UI_SELECT_PLAYERS - 1; i >= 0; i--) {
+    for (int i = SELECT_CORNERS - 1; i >= 0; i--) {
         Test_Check(UI_ScreenInput(MWUI_IN_DOWN, i, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS && s_action.seat == i &&
                        s_action.id == below[i],
                    "each seat steps from its own character");
@@ -447,10 +447,10 @@ static void check_paired_bays(void) {
         const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
         static const int views[] = {UI_SELECT_ID_CHARACTER_VIEW, UI_SELECT_ID_EQUIP_VIEW};
         for (size_t v = 0; v < sizeof views / sizeof views[0]; v++) {
-            MwuiRect bay[UI_SELECT_PLAYERS];
-            for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+            MwuiRect bay[SELECT_CORNERS];
+            for (int i = 0; i < SELECT_CORNERS; i++)
                 Test_Check(UI_SelectViewportRect(views[v] + i, w, h, &bay[i]) == MOTECH_OK, "every seat has a bay");
-            for (int pair = 0; pair < UI_SELECT_PLAYERS; pair += 2) {
+            for (int pair = 0; pair < SELECT_CORNERS; pair += 2) {
                 const MwuiRect *left = &bay[pair], *right = &bay[pair + 1];
                 Test_Check(left->x1 < w * 0.5f && right->x0 > w * 0.5f, "a pair stands on both sides of the glass");
                 Test_Check(left->y0 == right->y0 && left->y1 == right->y1, "a pair stands side by side");
@@ -458,12 +458,12 @@ static void check_paired_bays(void) {
             Test_Check(bay[0].x0 == bay[2].x0 && bay[1].x0 == bay[3].x0 && bay[0].y1 < bay[2].y0, "the second pair stands under the first");
         }
     }
-    for (int players = 1; players <= UI_SELECT_PLAYERS; players++) {
+    for (int players = 1; players <= SELECT_CORNERS; players++) {
         memset(&s_game, 0, sizeof s_game);
         for (int i = 0; i < players; i++)
             s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = i, .costumes = 1};
         open_page(UI_SELECT_OWNER_CHARACTER);
-        for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        for (int i = 0; i < SELECT_CORNERS; i++) {
             UI_SceneRow row;
             Test_Check(row_of(UI_SELECT_ID_CHARACTER_VIEW + i, &row) == (i < players), "the players fill the bays in seat order");
         }
@@ -509,11 +509,11 @@ static bool same_box(MwuiRect a, MwuiRect b, float tolerance) {
  * mission tree widens with the window.
  */
 static void check_bay_crop(void) {
-    static const MwuiCells panels[UI_SELECT_PLAYERS] = {{18, 15, 34, 79}, {232, 15, 35, 79}, {18, 128, 34, 79}, {232, 128, 35, 79}};
-    static const MwuiCells racks[UI_SELECT_PLAYERS] = {{52, 13, 33, 83}, {199, 13, 33, 83}, {52, 126, 33, 81}, {199, 126, 33, 81}};
+    static const MwuiCells panels[SELECT_CORNERS] = {{18, 15, 34, 79}, {232, 15, 35, 79}, {18, 128, 34, 79}, {232, 128, 35, 79}};
+    static const MwuiCells racks[SELECT_CORNERS] = {{52, 13, 33, 83}, {199, 13, 33, 83}, {52, 126, 33, 81}, {199, 126, 33, 81}};
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
         const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
-        for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        for (int i = 0; i < SELECT_CORNERS; i++) {
             MwuiRect bay;
             Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, w, h, &bay) == MOTECH_OK, "every seat has a bay");
             Test_Check(bay.x0 >= 0.0f && bay.y0 >= 0.0f && bay.x1 <= w && bay.y1 <= h && bay.x0 == floorf(bay.x0) &&
@@ -549,7 +549,7 @@ static void check_bay_crop(void) {
 
 /** The plate, the rim and the bars by seat of the badges of the players. */
 enum { BADGE_PLATE = 0x23272E, BADGE_RIM = 0x8A919C };
-static const uint32_t k_bar[UI_SELECT_PLAYERS] = {0xE03A44, 0x2EC27E, 0x4092F5, 0xF2B830};
+static const uint32_t k_bar[SELECT_CORNERS] = {0xE03A44, 0x2EC27E, 0x4092F5, 0xF2B830};
 
 /** Counts the fills of a colour that start in a box, and gives the first of them. */
 static int fills_in(MwuiRect box, uint32_t rgb, MwuiRect *first) {
@@ -571,7 +571,7 @@ static int fills_in(MwuiRect box, uint32_t rgb, MwuiRect *first) {
 static void check_player_badges(const UI_Assets *assets) {
     static const int owners[] = {UI_SELECT_OWNER_CHARACTER, UI_SELECT_OWNER_EQUIPMENT};
     static const float windows[][2] = {{640.0f, 480.0f}, {1440.0f, 1080.0f}, {1280.0f, 720.0f}, {1920.0f, 1080.0f}};
-    for (int players = 1; players <= UI_SELECT_PLAYERS; players++) {
+    for (int players = 1; players <= SELECT_CORNERS; players++) {
         s_game = (UI_SelectState){0};
         for (int i = 0; i < players; i++) {
             s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1};
@@ -583,7 +583,7 @@ static void check_player_badges(const UI_Assets *assets) {
                 const float wide = windows[w][0], high = windows[w][1], cell = high / 222.0f;
                 memset(&s_drawn, 0, sizeof s_drawn);
                 Test_Check(UI_SceneEmit(assets, &k_api, wide, high) == MOTECH_OK && s_drawn.fills < MAX_FILLS, "the page draws");
-                for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+                for (int i = 0; i < SELECT_CORNERS; i++) {
                     MwuiRect bay, rim = {0}, plate = {0}, bar = {0};
                     const int view = o == 0 ? UI_SELECT_ID_CHARACTER_VIEW : UI_SELECT_ID_EQUIP_VIEW;
                     Test_Check(UI_SelectViewportRect(view + i, wide, high, &bay) == MOTECH_OK, "every seat has a bay");
@@ -618,7 +618,7 @@ static void check_player_badges(const UI_Assets *assets) {
  */
 static void check_wide_bays(const UI_Assets *assets) {
     s_game = (UI_SelectState){0};
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    for (int i = 0; i < SELECT_CORNERS; i++) {
         s_game.seat[i].seated = true;
         s_game.seat[i].costumes = 1;
     }
@@ -626,7 +626,7 @@ static void check_wide_bays(const UI_Assets *assets) {
     draw_everywhere(assets, "character select with a bay of its own width");
     const float cell = 1080.0f / 222.0f;
     float bays = 0.0f;
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    for (int i = 0; i < SELECT_CORNERS; i++) {
         MwuiRect bay, tree;
         Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, 1920.0f, 1080.0f, &bay) == MOTECH_OK &&
                        UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW + i, 1440.0f, 1080.0f, &tree) == MOTECH_OK,
@@ -649,7 +649,7 @@ static void check_wide_bays(const UI_Assets *assets) {
     Test_Check(s_drawn.picture[picture_of(UI_ART_RACK_LEFT_UPPER)] == 0, "which has no rack beside it");
 
     /* From weapon select to character select the bays slide open once the doors have shut, and the badge goes with them. */
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    for (int i = 0; i < SELECT_CORNERS; i++) {
         s_game.seat[i].costumes = 3;
         s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152}};
     }
@@ -694,12 +694,12 @@ enum { SHAPES = sizeof k_shapes / sizeof k_shapes[0] };
  * @param shape The shape of the window.
  */
 static void check_rack_shape(int shape) {
-    static const char *const racks[UI_SELECT_PLAYERS] = {UI_ART_RACK_LEFT_UPPER, UI_ART_RACK_RIGHT_UPPER, UI_ART_RACK_LEFT_LOWER,
+    static const char *const racks[SELECT_CORNERS] = {UI_ART_RACK_LEFT_UPPER, UI_ART_RACK_RIGHT_UPPER, UI_ART_RACK_LEFT_LOWER,
                                                          UI_ART_RACK_RIGHT_LOWER};
     const float w = k_shapes[shape].w, h = k_shapes[shape].h, extra = k_shapes[shape].extra;
     const float cell = fminf(w / 284.0f, h / 222.0f);
     Test_Check(racks_in(w, h) == extra, "the consoles share what the window has past 4:3");
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    for (int i = 0; i < SELECT_CORNERS; i++) {
         const bool right = i % 2 != 0;
         const MwuiRect rack = s_drawn.span[picture_of(racks[i])];
         MwuiRect bay, item;
@@ -728,7 +728,7 @@ static void check_rack_shape(int shape) {
  */
 static void check_shapes(const UI_Assets *assets) {
     s_game = (UI_SelectState){0};
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    for (int i = 0; i < SELECT_CORNERS; i++) {
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .costumes = 1};
         s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152}};
     }
@@ -743,7 +743,7 @@ static void check_shapes(const UI_Assets *assets) {
                 check_rack_shape(shape);
                 continue;
             }
-            for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+            for (int i = 0; i < SELECT_CORNERS; i++) {
                 MwuiRect bay;
                 check_view_at(UI_SELECT_ID_CHARACTER_VIEW + i, w, h);
                 Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, w, h, &bay) == MOTECH_OK &&
@@ -890,7 +890,7 @@ static void check_widescreen(const UI_Assets *assets) {
     memset(&s_game, 0, sizeof s_game);
     for (int i = 0; i < UI_SELECT_ROSTER; i++)
         s_game.open[i] = true;
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    for (int i = 0; i < SELECT_CORNERS; i++) {
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = 4 * i, .costumes = 3};
         s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152}};
     }
@@ -923,7 +923,7 @@ static void check_widescreen(const UI_Assets *assets) {
                 check_squares(w, h);
                 check_veils(0, w, h);
             } else {
-                for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+                for (int i = 0; i < SELECT_CORNERS; i++) {
                     MwuiRect item;
                     Test_Check(UI_SelectViewportRect(UI_SELECT_ID_EQUIP_ITEM_VIEW + i, w, h, &item) == MOTECH_OK &&
                                    item.x0 > inner_left && item.x1 < inner_right,
@@ -942,7 +942,7 @@ static void check_widescreen(const UI_Assets *assets) {
 
 /** The character page: steel consoles, the unlocked portraits, a cursor and badges for each seat and glass on a free one. */
 static void check_characters(const UI_Assets *assets) {
-    static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
+    static const char *const cursors[SELECT_CORNERS] = UI_ART_CURSORS;
     memset(&s_game, 0, sizeof s_game);
     s_game.open[0] = s_game.open[1] = s_game.open[5] = s_game.open[7] = true;
     s_game.seat[0] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = 0, .costume = 1, .costumes = 3};
@@ -989,11 +989,11 @@ static void check_characters(const UI_Assets *assets) {
 
     for (int i = 0; i < UI_SELECT_ROSTER; i++)
         s_game.open[i] = true;
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+    for (int i = 0; i < SELECT_CORNERS; i++)
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = 4 * i, .costumes = 3};
     open_page(UI_SELECT_OWNER_CHARACTER);
     draw_everywhere(assets, "character select with four players and every character");
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    for (int i = 0; i < SELECT_CORNERS; i++) {
         Test_Check(shows(cursors[i]), "four players have four cursors");
         check_view(UI_SELECT_ID_CHARACTER_VIEW + i);
     }
@@ -1059,7 +1059,7 @@ static void cast_game(int packs) {
     s_game.packs = packs;
     s_game.pack_hidden = hidden_at;
     s_game.named = -1;
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+    for (int i = 0; i < SELECT_CORNERS; i++)
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = 9, .costumes = 1};
 }
 
@@ -1087,46 +1087,46 @@ enum { RING_LIT = 0xF2C14E, RING_DARK = 0x767C86, NAME_PLATE = 0x0B0D11 };
  * @param assets The assets.
  */
 static void check_ring_chrome(const UI_Assets *assets) {
-    static const uint32_t bars[UI_SELECT_PLAYERS] = {0xE03A44, 0x2EC27E, 0x4092F5, 0xF2B830};
+    static const uint32_t bars[SELECT_CORNERS] = {0xE03A44, 0x2EC27E, 0x4092F5, 0xF2B830};
     cast_game(0);
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+    for (int i = 0; i < SELECT_CORNERS; i++)
         Test_Text(s_game.seat[i].name, sizeof s_game.seat[i].name, "ADON");
     open_page(UI_SELECT_OWNER_CHARACTER);
     show_at(assets, 1024.0f, 768.0f);
     Test_Check(fills_of(RING_LIT) == 0 && fills_of(RING_DARK) == 0, "a roster that fits has no chevrons and no pips");
-    Test_Check(fills_of(NAME_PLATE) == UI_SELECT_PLAYERS, "and every seated bay has its nameplate");
+    Test_Check(fills_of(NAME_PLATE) == SELECT_CORNERS, "and every seated bay has its nameplate");
 
     s_game.seat[3] = (UI_SelectSeat){0};
     Test_Text(s_game.seat[0].name, sizeof s_game.seat[0].name, "LORD OF THE DEAD");
     Test_Text(s_game.seat[1].name, sizeof s_game.seat[1].name, "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLM");
     Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the names refresh");
     show_at(assets, 1024.0f, 768.0f);
-    Test_Check(fills_of(NAME_PLATE) == UI_SELECT_PLAYERS - 1, "a free seat has none and a long name still draws");
+    Test_Check(fills_of(NAME_PLATE) == SELECT_CORNERS - 1, "a free seat has none and a long name still draws");
 
     /* 13 columns at 4:3: the window holds the grid alone. */
     cast_game(CAST);
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    for (int i = 0; i < SELECT_CORNERS; i++) {
         s_game.seat[i].cell = UI_SELECT_ROSTER;
         Test_Text(s_game.seat[i].name, sizeof s_game.seat[i].name, "SCOUT");
     }
     open_page(UI_SELECT_OWNER_CHARACTER);
     show_at(assets, 1024.0f, 768.0f);
     Test_Check(fills_of(RING_LIT) > 2 * 12 && fills_of(RING_DARK) > 0, "a ring has two chevrons, lit pips and dark pips");
-    Test_Check(fills_of(NAME_PLATE) == UI_SELECT_PLAYERS, "a ring keeps every nameplate");
+    Test_Check(fills_of(NAME_PLATE) == SELECT_CORNERS, "a ring keeps every nameplate");
     UI_SceneRow pip;
     Test_Check(row_of(UI_SELECT_ID_RING_TRACK + UI_SELECT_TRACK - 1, &pip) && !row_of(UI_SELECT_ID_RING_TRACK + UI_SELECT_TRACK, &pip),
                "a long ring has as many pips as the track holds");
     UI_SceneRow cell;
     Test_Check(row_of(UI_SELECT_ID_PACK_CELL, &cell) && pip.y0 >= cell.y1, "the pips stand under the grid");
 
-    int before[UI_SELECT_PLAYERS];
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+    int before[SELECT_CORNERS];
+    for (int i = 0; i < SELECT_CORNERS; i++)
         before[i] = fills_of(bars[i]);
     UI_SelectStateGet()->ring.turn = 7;
     Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the ring turns");
     show_at(assets, 1024.0f, 768.0f);
-    float left = 0.0f, top[UI_SELECT_PLAYERS] = {0};
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+    float left = 0.0f, top[SELECT_CORNERS] = {0};
+    for (int i = 0; i < SELECT_CORNERS; i++) {
         Test_Check(fills_of(bars[i]) == before[i] + 1, "each seat past the window has a pin");
         MwuiRect pin = {0};
         for (int f = 0; f < s_drawn.fills; f++)
@@ -1162,7 +1162,7 @@ static void check_ring_chrome(const UI_Assets *assets) {
  * @param assets The assets.
  */
 static void check_cast(const UI_Assets *assets) {
-    static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
+    static const char *const cursors[SELECT_CORNERS] = UI_ART_CURSORS;
     /* 4:3, 16:9, 21:9 and upright, with the columns each has room for beside each side of the grid. */
     static const struct {
         float w, h;
@@ -1419,7 +1419,7 @@ static void check_trial_seats(const UI_Assets *assets) {
  * @param column The slot every cursor stands on.
  */
 static void check_racks(int first, int column) {
-    for (int seat = 0; seat < UI_SELECT_PLAYERS; seat++) {
+    for (int seat = 0; seat < SELECT_CORNERS; seat++) {
         UI_SceneRow row;
         for (int slot = 0; slot < UI_SELECT_EQUIP_ROWS; slot++)
             Test_Check(row_of(UI_SelectEquipRow(seat, slot), &row) == (seat >= first), "a player who chooses has six rows");
@@ -1481,10 +1481,10 @@ static void check_wire(int seat, float w, float h) {
 /** Every seat and column of weapon select on 4:3, wide, very wide and tall windows. */
 static void check_wires(const UI_Assets *assets) {
     static const float sizes[][2] = {{640, 480}, {1337, 777}, {1920, 1080}, {3440, 1440}, {3840, 1080}, {1080, 1920}, {419, 1999}};
-    for (int seat = 0; seat < UI_SELECT_PLAYERS; seat++) {
+    for (int seat = 0; seat < SELECT_CORNERS; seat++) {
         for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
             memset(&s_game, 0, sizeof s_game);
-            for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+            for (int i = 0; i < SELECT_CORNERS; i++)
                 s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = i == seat, .column = column,
                                                        .badge = {169, 171, 179, 154, 152}};
             open_page(UI_SELECT_OWNER_EQUIPMENT);
@@ -1492,10 +1492,34 @@ static void check_wires(const UI_Assets *assets) {
                 const float w = sizes[s][0], h = sizes[s][1];
                 memset(&s_drawn, 0, sizeof s_drawn);
                 Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
-                Test_Check(s_drawn.picture[picture_of(UI_ART_DOT)] == UI_SELECT_PLAYERS,
+                Test_Check(s_drawn.picture[picture_of(UI_ART_DOT)] == SELECT_CORNERS,
                            "every seat has its anchor dot, the one that chooses too");
                 check_wire(seat, w, h);
             }
+        }
+    }
+}
+
+/** Eight people on the loadout page: 5 to 8 wait for the corner of 1 to 4 and take its rack, its badge and its cursor over. */
+static void check_shared_racks(const UI_Assets *assets) {
+    memset(&s_game, 0, sizeof s_game);
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .column = i / SELECT_CORNERS, .badge = {169, 171, 179, 154, 152}};
+    for (int done = 0; done <= SELECT_CORNERS; done++) {
+        if (done > 0)
+            s_game.loadout[done - 1].choosing = false;
+        open_page(UI_SELECT_OWNER_EQUIPMENT);
+        draw_everywhere(assets, "weapon select with eight people");
+        for (int corner = 0; corner < SELECT_CORNERS; corner++) {
+            const int holder = corner < done ? corner + SELECT_CORNERS : corner, waits = corner + SELECT_CORNERS;
+            s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+            Test_Check(UI_ScreenInput(MWUI_IN_DOWN, holder, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS &&
+                           s_action.seat == holder && s_action.id == UI_SelectEquipRow(corner, s_game.loadout[holder].column + 1),
+                       "the player who has the corner walks its rack");
+            s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+            Test_Check(corner < done || (UI_ScreenInput(MWUI_IN_DOWN, waits, 0.0f, 0.0f) == MOTECH_OK &&
+                                         UI_ScreenInput(MWUI_IN_BACK, waits, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_NONE),
+                       "and the one who waits moves nothing");
         }
     }
 }
@@ -1505,9 +1529,9 @@ static void check_loadouts(const UI_Assets *assets) {
     /* The longest name of the loadout tables. */
     static const char longest[] = "CHEST BURSTER";
     memset(&s_game, 0, sizeof s_game);
-    for (int turn = 0; turn < UI_SELECT_PLAYERS; turn++) {
+    for (int turn = 0; turn < SELECT_CORNERS; turn++) {
         for (int column = 0; column <= UI_SELECT_EQUIP_COLUMNS; column++) {
-            for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+            for (int i = 0; i < SELECT_CORNERS; i++) {
                 s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = i >= turn, .column = column,
                                                        .badge = {169, 171, 179, 154, 152}};
                 if (column < UI_SELECT_EQUIP_COLUMNS)
@@ -1520,7 +1544,7 @@ static void check_loadouts(const UI_Assets *assets) {
             Test_Check(shows("0169") && shows("0171") && shows("0179") && shows("0154") && shows("0152") && shows(UI_ART_OK),
                        "every item has its badge");
             Test_Check(shows(UI_ART_WIRE) == !ok, "a wire leads to the item under the cursor");
-            for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+            for (int i = 0; i < SELECT_CORNERS; i++) {
                 UI_SceneRow row;
                 check_view(UI_SELECT_ID_EQUIP_VIEW + i);
                 Test_Check(row_of(UI_SELECT_ID_EQUIP_ITEM_VIEW + i, &row) == (!ok && i >= turn),
@@ -1811,15 +1835,15 @@ static void check_steel(const UI_Assets *assets) {
  * level beside it. */
 static void check_corners(const UI_Assets *assets) {
     enum { READY_FACE = 0x17784F };
-    MwuiRect whole[UI_SELECT_PLAYERS], bay[UI_SELECT_SEATS], found;
+    MwuiRect whole[SELECT_CORNERS], bay[UI_SELECT_SEATS], found;
     UI_SceneRow row;
     memset(&s_game, 0, sizeof s_game);
     for (int i = 0; i < UI_SELECT_ROSTER; i++)
         s_game.open[i] = true;
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+    for (int i = 0; i < SELECT_CORNERS; i++)
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = i, .costumes = 1, .name = "TUROK"};
     open_page(UI_SELECT_OWNER_CHARACTER);
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+    for (int i = 0; i < SELECT_CORNERS; i++)
         Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, 1920.0f, 1080.0f, &whole[i]) == MOTECH_OK, "a player has the whole bay");
 
     /* Two players who are ready and the bots that share their corners, one of them chosen now. */
@@ -1847,8 +1871,8 @@ static void check_corners(const UI_Assets *assets) {
                        at->y1 - found.y1 < 4.0f && found.y0 > at->y1 - 0.2f * (at->y1 - at->y0),
                    "a fighter who is ready has one badge along the foot of the own portrait");
         /* The bold font has one bank, and the font of the fixture stands in for it. The thin digits are in a later bank. */
-        static const uint32_t field_rgb[UI_SELECT_PLAYERS] = {0xC20026, 0x12835A, 0x4259C3, 0xA09800};
-        Test_Check(fills_in(*at, field_rgb[ready[i] % UI_SELECT_PLAYERS], &s_words_in) == 1, "the badge has a field for the number");
+        static const uint32_t field_rgb[SELECT_CORNERS] = {0xC20026, 0x12835A, 0x4259C3, 0xA09800};
+        Test_Check(fills_in(*at, field_rgb[ready[i] % SELECT_CORNERS], &s_words_in) == 1, "the badge has a field for the number");
         memset(&s_drawn, 0, sizeof s_drawn);
         Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the badges draw");
         Test_Check(s_drawn.words.x1 > s_drawn.words.x0 && s_drawn.banked == 0, "its number is in the bold font");
@@ -1898,7 +1922,7 @@ static void check_team_step(const UI_Assets *assets) {
     memset(&s_game, 0, sizeof s_game);
     for (int i = 0; i < UI_SELECT_ROSTER; i++)
         s_game.open[i] = true;
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+    for (int i = 0; i < SELECT_CORNERS; i++)
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i < 3, .cell = i, .costumes = 1, .leveled = i == 2, .level = 1,
                                          .levels = {true, true, true}, .step = i < 3 ? SELECT_STEP_TEAM : SELECT_STEP_DONE, .team = i, .name = "TUROK"};
     s_game.seat[1].step = SELECT_STEP_FIGHTER;
@@ -2083,6 +2107,7 @@ int main(int argc, char **argv) {
             check_trial_seats(assets);
         } else {
             check_loadouts(assets);
+            check_shared_racks(assets);
             check_wires(assets);
             check_shapes(assets);
         }

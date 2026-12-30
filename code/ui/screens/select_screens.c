@@ -88,7 +88,7 @@ static bool seat_is_right(int seat) {
 
 /** Finds the corner of a seat, which a seat of character select shares with another one. */
 static int seat_corner(int seat) {
-    return seat % UI_SELECT_PLAYERS;
+    return seat % SELECT_CORNERS;
 }
 
 /** Seats 2 and 3 have the lower bays, and so do the seats that share their corners. */
@@ -124,11 +124,11 @@ static MwuiGrow inner_grow(int seat, float gives) {
 }
 
 /** The bay of each seat. */
-static const MwuiCells k_bay[UI_SELECT_PLAYERS] = {CONSOLE_BAY_FIGHTER, {232, 15, 35, 79}, CONSOLE_BAY_SECOND, {232, 128, 35, 79}};
+static const MwuiCells k_bay[SELECT_CORNERS] = {CONSOLE_BAY_FIGHTER, {232, 15, 35, 79}, CONSOLE_BAY_SECOND, {232, 128, 35, 79}};
 /** The words of a free seat, in the bay of the cartridge. */
-static const MwuiCells k_free[UI_SELECT_PLAYERS] = {{26, 47, 21, 12}, {241, 47, 21, 12}, {26, 160, 21, 12}, {242, 160, 21, 12}};
+static const MwuiCells k_free[SELECT_CORNERS] = {{26, 47, 21, 12}, {241, 47, 21, 12}, {26, 160, 21, 12}, {242, 160, 21, 12}};
 /** The room the item of each seat turns in, above its name. */
-static const MwuiCells k_item[UI_SELECT_PLAYERS] = {{103, 8, 79, 45}, {103, 51, 79, 45}, {103, 92, 79, 45}, {103, 132, 79, 45}};
+static const MwuiCells k_item[SELECT_CORNERS] = {{103, 8, 79, 45}, {103, 51, 79, 45}, {103, 92, 79, 45}, {103, 132, 79, 45}};
 /** The most columns of empty squares on each side of the portrait grid, and the side of a square of it. */
 enum { RINGS_MAX = 20, GRID_CELL = 34 };
 /** The page with three columns of squares between the consoles, wider by one column on each side at a time. */
@@ -139,8 +139,8 @@ enum { GLASS_LEFT = 90, GLASS_RIGHT = 195 };
 static const MwuiWiden k_widen = {.most = PAGE_THREE_COLUMNS + PAGE_STEP * RINGS_MAX,
                                   .left = GLASS_LEFT, .right = MWUI_PAGE_COLUMNS - GLASS_RIGHT,
                                   .consoles = 2, .extra = BAY_EXTRA_MOST};
-static const float k_item_name_y[UI_SELECT_PLAYERS] = {53, 96, 137, 177};
-static const float k_dot_y[UI_SELECT_PLAYERS] = {46, 88, 130, 170};
+static const float k_item_name_y[SELECT_CORNERS] = {53, 96, 137, 177};
+static const float k_dot_y[SELECT_CORNERS] = {46, 88, 130, 170};
 
 /** The cell rows the pane of both pages starts and ends at. */
 enum { GLASS_TOP = 8, GLASS_END = 212 };
@@ -258,7 +258,7 @@ static MwuiCells badge_cells(int seat, int slot) {
  * @param slot The slot, 0 on top.
  */
 static void add_plate(PageNodes *page, int seat, int slot) {
-    static const char *const plates[UI_SELECT_PLAYERS][RACK_SLOTS] = {UI_ART_PLATES_LEFT_UPPER, UI_ART_PLATES_RIGHT_UPPER,
+    static const char *const plates[SELECT_CORNERS][RACK_SLOTS] = {UI_ART_PLATES_LEFT_UPPER, UI_ART_PLATES_RIGHT_UPPER,
                                                                       UI_ART_PLATES_LEFT_LOWER, UI_ART_PLATES_RIGHT_LOWER};
     add_inner(page, seat, picture(plates[seat][slot], slot_cells(seat, slot), 0));
 }
@@ -288,7 +288,7 @@ static const float k_badge_rim = 0.5f, k_badge_bar = 1.5f;
 static const struct {
     uint32_t plate;
     uint32_t rim;
-    uint32_t bar[UI_SELECT_PLAYERS];
+    uint32_t bar[SELECT_CORNERS];
 } k_badge = {
     .plate = 0x23272E,
     .rim = 0x8A919C,
@@ -490,7 +490,7 @@ static constexpr float PLATE_WORDS_IN = 2.0f;
 /** The colours of the READY badge and of the plates of a level, as 0xRRGGBB. */
 static const struct {
     uint32_t rim, ready, ready_light, idle, idle_light;
-    uint32_t seat[UI_SELECT_PLAYERS]; /* the colour of a corner behind words, deep enough for the white of the archive */
+    uint32_t seat[SELECT_CORNERS]; /* the colour of a corner behind words, deep enough for the white of the archive */
 } k_plate = {.rim = 0x0E0F12, .ready = 0x17784F, .ready_light = 0x45A67C, .idle = 0x2C0F17, .idle_light = 0x8A7A52,
              .seat = {0xC20026, 0x12835A, 0x4259C3, 0xA09800}};
 
@@ -599,7 +599,7 @@ static void add_gold_corners(PageNodes *page, int seat, const SeatPart *part, Mw
  * @param columns How many stand in a row.
  */
 static void add_team_choice(PageNodes *page, int seat, const SeatPart *part, int teams, int chosen, MwuiCells at, int columns) {
-    static MwuiStep steps[UI_SELECT_PLAYERS][TEAMS_SHOWN];
+    static MwuiStep steps[SELECT_CORNERS][TEAMS_SHOWN];
     const int first = chosen / TEAMS_SHOWN * TEAMS_SHOWN;
     const int end = first + TEAMS_SHOWN < teams ? first + TEAMS_SHOWN : teams;
     for (int team = first; team < end; team++) {
@@ -745,9 +745,9 @@ static void add_nameplate(PageNodes *page, int seat, const SeatPart *part, const
  * @param percent The width of the bays.
  */
 static void add_cut_racks(PageNodes *page, int side, int percent) {
-    static const char *const art[UI_SELECT_PLAYERS] = {UI_ART_RACK_LEFT_UPPER, UI_ART_RACK_RIGHT_UPPER, UI_ART_RACK_LEFT_LOWER,
+    static const char *const art[SELECT_CORNERS] = {UI_ART_RACK_LEFT_UPPER, UI_ART_RACK_RIGHT_UPPER, UI_ART_RACK_LEFT_LOWER,
                                                        UI_ART_RACK_RIGHT_LOWER};
-    for (int seat = side; seat < UI_SELECT_PLAYERS; seat += 2) {
+    for (int seat = side; seat < SELECT_CORNERS; seat += 2) {
         const bool lower = seat_is_lower(seat);
         const float rack_x = seat_is_right(seat) ? 199.0f : 52.0f;
         const float rack_y = lower ? 126.0f : 13.0f;
@@ -1358,7 +1358,7 @@ static const char *ring_line(const UI_SelectState *state, bool faded) {
  * @return The page.
  */
 static MwuiNode build_ring(const UI_SelectState *state, SelectWindow window) {
-    static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
+    static const char *const cursors[SELECT_CORNERS] = UI_ART_CURSORS;
     static char keys[RING_SHOWN_MAX][16];
     static MwuiStep steps[RING_SHOWN_MAX];
     static Unseen unseen;
@@ -1444,7 +1444,7 @@ static void add_pins(PageNodes *page, const UI_SelectState *state, SelectWindow 
         const bool right = SelectRing_Wrap(at.column - window.turn - last, window.columns) <=
                            SelectRing_Wrap(window.turn + window.first - at.column, window.columns);
         /* the two seats of a corner stand side by side */
-        const int inward = PIN_WIDTH * (i / UI_SELECT_PLAYERS);
+        const int inward = PIN_WIDTH * (i / SELECT_CORNERS);
         const float x = right ? (float)(GRID_X + GRID_CELL * (last + 1) - PIN_WIDTH - inward)
                               : (float)(GRID_X + GRID_CELL * window.first + inward);
         const float y = (float)(GRID_Y + GRID_CELL * at.row + 1 + PIN_STEP * seat_corner(i));
@@ -1542,7 +1542,7 @@ static MwuiNode build_controls(const UI_SelectState *state, SelectWindow window)
  * @param seat The fighter whose costumes it shows.
  */
 static void add_costume_rack(PageNodes *page, int corner, const UI_SelectSeat *seat) {
-    static const char *const badges[UI_SELECT_PLAYERS][UI_SELECT_COSTUMES] = UI_ART_COSTUMES;
+    static const char *const badges[SELECT_CORNERS][UI_SELECT_COSTUMES] = UI_ART_COSTUMES;
     for (int slot = 0; slot < RACK_SLOTS; slot++) {
         const int costume = seat_is_lower(corner) ? slot : RACK_SLOTS - 1 - slot;
         if (!seat->seated || costume >= seat->costumes || costume >= UI_SELECT_COSTUMES) {
@@ -1620,8 +1620,8 @@ static MwuiNode build_seats(const UI_SelectState *state) {
     page.count = 0;
     const int width = bay_motion_width(&s_bays);
     page.gives = bay_motion_gives(width);
-    for (int corner = 0; corner < UI_SELECT_PLAYERS; corner++) {
-        const int shares = corner + UI_SELECT_PLAYERS;
+    for (int corner = 0; corner < SELECT_CORNERS; corner++) {
+        const int shares = corner + SELECT_CORNERS;
         const SelectPlace places[2] = {UI_SelectSeatPlace(state, corner), UI_SelectSeatPlace(state, shares)};
         if (width <= BAY_WIDTH_CLASSIC) {
             add_costume_rack(&page, corner, &state->seat[places[0] == SELECT_PLACE_NONE ? shares : corner]);
@@ -1639,7 +1639,7 @@ static MwuiNode build_seats(const UI_SelectState *state) {
         }
         for (int i = 0; i < 2; i++) {
             if (places[i] != SELECT_PLACE_NONE) {
-                add_fighter(&page, state, corner + UI_SELECT_PLAYERS * i, places[i]);
+                add_fighter(&page, state, corner + SELECT_CORNERS * i, places[i]);
             }
         }
     }
@@ -1698,7 +1698,7 @@ typedef struct Wire {
     MwuiCells bent;
 } Wire;
 
-static const Wire k_wires[UI_SELECT_PLAYERS][UI_SELECT_EQUIP_COLUMNS] = {
+static const Wire k_wires[SELECT_CORNERS][UI_SELECT_EQUIP_COLUMNS] = {
     {{{85, 19, 23, 4}, "0040", {107, 19, 35, 32}},
      {{85, 32, 23, 4}, "0064", {108, 33, 34, 17}},
      {{85, 45, 22, 4}, "0186", {107, 45, 34, 4}},
@@ -1722,7 +1722,7 @@ static const Wire k_wires[UI_SELECT_PLAYERS][UI_SELECT_EQUIP_COLUMNS] = {
 };
 
 /** The image keys of the badges. */
-static char s_badge_keys[UI_SELECT_PLAYERS][UI_SELECT_EQUIP_COLUMNS][16];
+static char s_badge_keys[SELECT_CORNERS][UI_SELECT_EQUIP_COLUMNS][16];
 
 static const MwuiNode k_equip_strap_left[] = {
     PAGE_WORDS("select.default", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 16, 108, 44, 9),
@@ -1732,7 +1732,7 @@ static const MwuiNode k_equip_strap_right[] = {
 };
 
 /**
- * Builds the bays and the racks of the seats: the badge of the item in each column and OK in the last slot. The rack of a
+ * Builds the bays and the racks of the corners: the badge of the item in each column and OK in the last slot. The rack of a
  * player who chooses takes the cursor of that player alone, also while a bay that closes still covers what it shows.
  * @param state The select state.
  * @return The page.
@@ -1742,13 +1742,14 @@ static MwuiNode build_racks(const UI_SelectState *state) {
     page.count = 0;
     const int width = bay_motion_width(&s_bays);
     page.gives = bay_motion_gives(width);
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        const UI_SelectLoadout *loadout = &state->loadout[i];
+    for (int i = 0; i < SELECT_CORNERS; i++) {
+        const int player = UI_SelectRackPlayer(state, i);
+        const UI_SelectLoadout *loadout = &state->loadout[player];
         const MwuiCells bay = wide_bay(i, width);
         add_bay(&page, i, loadout->seated && !state->waiting[i], UI_SELECT_ID_EQUIP_VIEW,
                 (SeatPart){bay, bay_grow(i, page.gives)});
         if (loadout->seated) {
-            add_player_badge(&page, i, bay, i + 1);
+            add_player_badge(&page, i, bay, player + 1);
         }
         for (int slot = 0; slot < RACK_SLOTS; slot++) {
             const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
@@ -1774,7 +1775,7 @@ static MwuiNode build_racks(const UI_SelectState *state) {
             }
             if (loadout->choosing) {
                 add_inner(&page, i, (MwuiNode){.kind = ok ? MWUI_BUTTON : MWUI_CHOICE, .id = UI_SelectEquipRow(i, slot),
-                                               .bare = 1, .seat = i + 1, .cells = slot_cells(i, slot)});
+                                               .bare = 1, .seat = player + 1, .cells = slot_cells(i, slot)});
             }
         }
     }
@@ -1790,12 +1791,12 @@ static MwuiNode build_racks(const UI_SelectState *state) {
  * @return The page.
  */
 static MwuiNode build_items(const UI_SelectState *state) {
-    static const char *const names[UI_SELECT_PLAYERS] = {"select.item.0", "select.item.1", "select.item.2", "select.item.3"};
+    static const char *const names[SELECT_CORNERS] = {"select.item.0", "select.item.1", "select.item.2", "select.item.3"};
     static PageNodes page;
     page.count = 0;
     page.gives = bay_motion_gives(bay_motion_width(&s_bays));
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        const UI_SelectLoadout *loadout = &state->loadout[i];
+    for (int i = 0; i < SELECT_CORNERS; i++) {
+        const UI_SelectLoadout *loadout = &state->loadout[UI_SelectRackPlayer(state, i)];
         add(&page, picture(UI_ART_DOT, (MwuiCells){138, k_dot_y[i], 6, 6}, ITEM_NAME_ALPHA));
         if (!loadout->choosing || loadout->fixed || loadout->column < 0 || loadout->column >= UI_SELECT_EQUIP_COLUMNS) {
             continue;
@@ -1821,16 +1822,19 @@ static MwuiNode build_items(const UI_SelectState *state) {
  * Finds the slot the cursor of a player stands on. A player who confirmed keeps a cursor, which only takes the confirm back.
  * @param state The select state.
  * @param seat The player.
- * @return The row, or 0 for a player who has no seat.
+ * @return The row, or 0 for a player who has no seat and for one who waits for the corner.
  */
 static int equipment_focus(void *state, int seat) {
     const UI_SelectState *select = state;
     if (seat < 0 || seat >= UI_SELECT_PLAYERS || !select->loadout[seat].seated) {
         return UI_SELECT_ID_NONE;
     }
+    if (seat >= SELECT_CORNERS && select->loadout[seat - SELECT_CORNERS].choosing) {
+        return UI_SELECT_ID_NONE;
+    }
     const UI_SelectLoadout *loadout = &select->loadout[seat];
     const int column = loadout->fixed ? UI_SELECT_EQUIP_COLUMNS : loadout->column;
-    return column >= 0 && column < UI_SELECT_EQUIP_ROWS ? UI_SelectEquipRow(seat, column) : UI_SELECT_ID_NONE;
+    return column >= 0 && column < UI_SELECT_EQUIP_ROWS ? UI_SelectEquipRow(seat_corner(seat), column) : UI_SELECT_ID_NONE;
 }
 
 /** Finds whose rack the input of a player turns. */
@@ -1880,7 +1884,7 @@ MwuiCells UI_SelectBagCells(int item) {
  * @return The page.
  */
 static MwuiNode build_bag(const UI_SelectBag *bag) {
-    static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
+    static const char *const cursors[SELECT_CORNERS] = UI_ART_CURSORS;
     static char words[UI_SELECT_BAG_ITEMS][2][8], name[UI_SELECT_TEXT];
     static PageNodes page;
     page.count = 0;
@@ -1925,7 +1929,7 @@ static const MwuiNode *select_build_bag(void *state, int *focus_id) {
     UI_SelectState *select = state;
     G_SelectSnapshot(UI_SELECT_OWNER_BAG, select);
     bays.count = 0;
-    for (int seat = 0; seat < UI_SELECT_PLAYERS; seat++) {
+    for (int seat = 0; seat < SELECT_CORNERS; seat++) {
         add_bay(&bays, seat, false, UI_SELECT_ID_NONE, (SeatPart){k_bay[seat], {0}});
         for (int slot = 0; slot < RACK_SLOTS; slot++) {
             add_plate(&bays, seat, slot);
@@ -1974,12 +1978,13 @@ static const char *ended(const char *text) {
 /**
  * Finds the item a player chooses.
  * @param state The select state.
- * @param digit The end of the key: the seat of the player.
+ * @param digit The end of the key: the corner of the player.
  * @return Its name, or nullptr for no such player.
  */
 static const char *item_text(const UI_SelectState *state, const char *digit) {
-    const int seat = digit[0] - '0';
-    return seat >= 0 && seat < UI_SELECT_PLAYERS && digit[1] == '\0' ? ended(state->loadout[seat].item) : nullptr;
+    const int corner = digit[0] - '0';
+    const bool known = corner >= 0 && corner < SELECT_CORNERS && digit[1] == '\0';
+    return known ? ended(state->loadout[UI_SelectRackPlayer(state, corner)].item) : nullptr;
 }
 
 /**
@@ -2025,9 +2030,9 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
         int first, count;
         const MwuiCells *cells;
     } views[] = {{UI_SELECT_ID_CHARACTER_VIEW, UI_SELECT_SEATS, k_bay},
-                 {UI_SELECT_ID_EQUIP_VIEW, UI_SELECT_PLAYERS, k_bay},
-                 {UI_SELECT_ID_EQUIP_ITEM_VIEW, UI_SELECT_PLAYERS, k_item},
-                 {UI_SELECT_ID_TREE_VIEW, UI_SELECT_PLAYERS, k_bay}};
+                 {UI_SELECT_ID_EQUIP_VIEW, SELECT_CORNERS, k_bay},
+                 {UI_SELECT_ID_EQUIP_ITEM_VIEW, SELECT_CORNERS, k_item},
+                 {UI_SELECT_ID_TREE_VIEW, SELECT_CORNERS, k_bay}};
     if (!out || !isfinite(target_w) || !isfinite(target_h) || !(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }

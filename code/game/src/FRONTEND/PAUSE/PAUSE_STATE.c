@@ -9,11 +9,9 @@
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PAUSE_STATE.H"
 #include "audio/s_events.h"
+#include "input/in_players.h"
 #include "input/in_plugin.h"
 #include "motech/status.h"
-
-/** The controller ports of the game. */
-enum { PAUSE_PORTS = 4 };
 
 /** The ramp of the match music down and back up, one second as on the cartridge. */
 enum { PAUSE_MUSIC_RAMP_MS = 1000 };
@@ -58,7 +56,7 @@ static void pause_mute_music(bool muted, uint32_t milliseconds) {
 
 /** Stops every motor. A port with no pad or no motor has none to stop. */
 static void pause_stop_motors(void) {
-    for (int port = 0; port < PAUSE_PORTS; ++port) {
+    for (int port = 0; port < IN_PLAYERS; ++port) {
         const int status = IN_Rumble(port, 0.0f, 0u);
         if (status != MOTECH_OK && status != MOTECH_ERR_UNSUPPORTED &&
             status != MOTECH_ERR_NOT_FOUND) {

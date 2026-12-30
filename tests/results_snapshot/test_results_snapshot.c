@@ -23,7 +23,7 @@ enum { ROSTER = 17, NO_TEAM = 0xFF, BOT_TEAM = 4, EASY = 0, MEDIUM = 1, HARD = 2
 Shared_World g_world;
 struct Shared_Game g_gameSettings;
 LevelGoal g_currentResultMode;
-struct Profile g_localPlayerProfiles[4];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 struct PlayerSettingsOptionRow g_characterPortraitRecords[ROSTER];
 int g_playerHitCounts[COM_SEAT_MAX];
 int g_playerCountedShots[28];

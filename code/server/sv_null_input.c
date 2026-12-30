@@ -42,7 +42,7 @@ MoTechPluginInfo IN_Plugin(void) {
 }
 
 /**
- * Reads four ports with no controller.
+ * Reads every port with no controller.
  *
  * @param pads Receives one record a port.
  */
@@ -52,7 +52,7 @@ void IN_PadReadAll(IN_ContPad pads[IN_PLAYERS]) {
 }
 
 /**
- * Gives the state of four ports with no controller.
+ * Gives the state of every port with no controller.
  *
  * @param status Receives one record a port.
  */

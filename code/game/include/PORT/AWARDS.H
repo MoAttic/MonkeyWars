@@ -6,7 +6,8 @@
  * code/game/src/AI/PLAYERPROFILE/PLAYERPROFILE.c. */
 
 enum { AWARD_BADGE = 0, AWARD_MEDAL = 1, AWARD_ICON = 2, AWARD_UNLOCK = 3 };
-enum { AWARD_PROFILES = 4 };
+#include "qcommon/com_seat.h"
+enum { AWARD_PROFILES = COM_SEAT_LOCAL_MAX };
 
 /* The profile slot holds a player. */
 int Award_Present(int profile);

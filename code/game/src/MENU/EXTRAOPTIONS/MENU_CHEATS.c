@@ -7,12 +7,13 @@
 #include "TYPES.H"
 #include "PORT/CHEATS.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "qcommon/com_seat.h"
 
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileSlotIndices ProfilePlayerBytes()
 extern s32 Achieve_CountEarnedAchievements(s32);
 
-enum { PROFILE_SLOTS = 4, PROFILE_STRIDE = 400, TOTAL_ALL = 40, CODE_BUTTONS = 0x433 };
+enum { PROFILE_SLOTS = COM_SEAT_LOCAL_MAX, PROFILE_STRIDE = 400, TOTAL_ALL = 40, CODE_BUTTONS = 0x433 };
 
 /* The settings bit of each cheat, and the achievements that unlock it. */
 static const u32 k_cheat_bit[CHEAT_COUNT] = {0x08000000u, 0x10000000u, 0x8u, 0x20000000u};

@@ -239,7 +239,7 @@ static void tune_out_of_range(void)
         Test_Check(!IN_TuneIsSeatRow(bad[i]) && IN_TuneGet(0, bad[i]) == 0 && !IN_TuneName(0, bad[i]), "bad row");
         Test_Check(!IN_TuneRange(bad[i], &minimum, &maximum) && minimum == 111 && maximum == 222, "no limits");
     }
-    static const int seats[] = {INT_MIN, -1, IN_TUNE_SEATS, INT_MAX};
+    static const int seats[] = {INT_MIN, -1, IN_PLAYERS, INT_MAX};
     for (size_t i = 0; i < sizeof seats / sizeof seats[0]; ++i) {
         Test_Check(IN_TuneGet(seats[i], IN_TUNE_LOOK_DEAD_ZONE) == 0 && !IN_TuneName(seats[i], IN_TUNE_LOOK_DEAD_ZONE),
                    "bad seat");
@@ -357,7 +357,7 @@ static void command_refusals(void)
     Test_Check(!strcmp(out, "kept"), "a refusal writes nothing");
     Test_Check(!IN_TargetCommand(0, IN_ACT_A, out, 0) && !IN_MenuCommand(IN_MENU_UP, out, 0), "no room");
 
-    static const char *const text[] = {"",       "+",     "+p",    "+p1",     "+p1_",      "+p0_a",      "+p5_a",
+    static const char *const text[] = {"",       "+",     "+p",    "+p1",     "+p1_",      "+p0_a",      "+p9_a",
                                        "+p1a",   "+menu", "+menu_", "+menu_a", "+menu_up ", "+p1_a ",     " +a",
                                        "+A",     "a",     "-a",    "+p1_menu_up"};
     for (size_t i = 0; i < sizeof text / sizeof text[0]; ++i) {

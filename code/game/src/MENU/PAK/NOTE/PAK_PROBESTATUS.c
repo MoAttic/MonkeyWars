@@ -9,7 +9,7 @@
 #include <string.h>
 
 /* Ports of the console. */
-enum { PAK_CHANNELS = 4 };
+enum { PAK_CHANNELS = IN_PLAYERS };
 
 extern void Cache_ReleaseResource(void *cache, void *resource);
 extern void Cache_DrainAndCompactResources(int);

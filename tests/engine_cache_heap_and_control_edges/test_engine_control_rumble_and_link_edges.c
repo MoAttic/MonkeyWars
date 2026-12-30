@@ -90,7 +90,7 @@ extern ScalarFloatView g_controllerEffectTimeAdvanceScale;
 extern float g_controllerRumbleUpdateInterval;
 extern s8 g_lightAnimationOffsetTable[];
 extern int g_sessionOptionResetMode;
-extern int g_controllerPakState[4];
+extern int g_controllerPakState[IN_PLAYERS];
 extern u8 g_controllerInputReady;
 
 enum { PORTS = 4, NODES = 3 };

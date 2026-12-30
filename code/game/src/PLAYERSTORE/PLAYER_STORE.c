@@ -26,8 +26,8 @@
 #include "qcommon/com_game.h"
 #include "ui/screens/pak_card.h"
 
-/** The profiles, the bytes of a path, the levels of the cartridge and the play mode of a match. */
-enum { PROFILES = 4, PATH_BYTES = 1024, CARTRIDGE_LEVELS = 36, MODE_MATCH = 0 };
+/** The bytes of a path, the levels of the cartridge and the play mode of a match. */
+enum { PATH_BYTES = 1024, CARTRIDGE_LEVELS = 36, MODE_MATCH = 0 };
 
 /** The weapons of packs a player carries. */
 enum { PACK_PLACES = sizeof((Shared_PlayerSettingsRecord *)0)->packWeapons / sizeof((Shared_PlayerSettingsRecord *)0)->packWeapons[0] };
@@ -40,7 +40,7 @@ typedef struct OpenSave {
     char path[PATH_BYTES]; /* empty for a player with no store */
 } OpenSave;
 
-static OpenSave s_saves[PROFILES];
+static OpenSave s_saves[IN_PLAYERS];
 static const MoTechFs *s_fs;
 static char s_folder[PATH_BYTES];
 static char s_mod[PACK_ID_BYTES]; /* the mod the seated records belong to, empty for Turok: Rage Wars */
@@ -51,7 +51,7 @@ static char s_mod[PACK_ID_BYTES]; /* the mod the seated records belong to, empty
  * @return True for a profile.
  */
 static bool is_profile(int seat) {
-    return seat >= 0 && seat < PROFILES;
+    return seat >= 0 && seat < IN_PLAYERS;
 }
 
 /**
@@ -86,7 +86,7 @@ void PlayerStore_Open(const char *folder, const MoTechFs *fs) {
  * Lets go of every save file. What was not written is lost.
  */
 void PlayerStore_Close(void) {
-    for (int i = 0; i < PROFILES; i++) {
+    for (int i = 0; i < IN_PLAYERS; i++) {
         PlayerSave_Close(s_saves[i].save);
         s_saves[i] = (OpenSave){0};
     }
@@ -252,7 +252,7 @@ void PlayerStore_GameChanged(void) {
     if (strcmp(s_mod, mod) == 0) {
         return;
     }
-    for (int seat = 0; seat < PROFILES; seat++) {
+    for (int seat = 0; seat < IN_PLAYERS; seat++) {
         if (PlayerStore_Has(seat)) {
             g_localPlayerProfiles[seat].player = -1;
         }
@@ -366,7 +366,7 @@ int PlayerStore_CountPacks(PlayerSave *save, const Shared_PlayerSettingsRecord *
 void PlayerStore_CountMatch(int winner) {
     const MoTechGameModeDef *mode = Modes_OfKind(g_currentResultMode.kind);
 
-    for (int seat = 0; seat < PROFILES; seat++) {
+    for (int seat = 0; seat < IN_PLAYERS; seat++) {
         const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[seat];
         const bool human = record->enabled == 1 && record->locked == 0;
         if (!human || !PlayerStore_Has(seat) || PlayerStore_KeepsRecord(seat)) {

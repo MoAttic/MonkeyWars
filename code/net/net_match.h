@@ -30,13 +30,14 @@ extern "C" {
 #endif
 
 enum {
-    NET_LOCAL_SEATS_MAX = 4,                       /* a machine has four pads */
+    NET_LOCAL_SEATS_MAX = COM_SEAT_LOCAL_MAX,      /* the people of one machine */
     NET_PEERS_MAX = MOTECH_SESSION_PEERS_MAX - 1,  /* the seats of a listen host take one slot of the session */
     NET_PLAYERS_MAX = COM_SEAT_MAX,                /* the fighters of a match */
     NET_NAME_BYTES = MOTECH_SESSION_NAME_BYTES,
     NET_TEXT_BYTES = 200,                          /* one chat text with its end */
     NET_ERROR_BYTES = 160
 };
+_Static_assert(COM_SEAT_LOCAL_MAX <= MOTECH_PEER_SEATS_MAX, "a session seats every person of a machine");
 
 /** What a match asks of the game. The members marked host or client are called on that side alone, all others on both. */
 typedef struct NetWorld {

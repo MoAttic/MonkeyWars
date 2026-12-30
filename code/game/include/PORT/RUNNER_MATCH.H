@@ -38,7 +38,7 @@ void Runner_NoteStageOpponent(int kind, int control_mode, int shield);
 
 enum {
     RUNNER_SEATS = COM_SEAT_MAX, /* fighters of a match */
-    RUNNER_HUMANS = 4,
+    RUNNER_HUMANS = COM_SEAT_LOCAL_MAX,
     /* The ways a match starts without a player building it. */
     RUNNER_ATTRACT = 0,  /* Random_SetupRandomTeams then Stage_StartConfiguredMatch: bots only, the runner's demo */
     RUNNER_QUICKMATCH = 1, /* Frontend_StartQuickmatchPlayers: humans first, bots in the other seats */
@@ -47,7 +47,7 @@ enum {
 
 typedef struct RunnerMatch {
     int start;   /* RUNNER_ATTRACT, RUNNER_QUICKMATCH or RUNNER_TRIAL */
-    int humans;  /* 0 for the attract demo, 1 to 4 for Quickmatch */
+    int humans;  /* 0 for the attract demo, 1 to RUNNER_HUMANS for Quickmatch */
     int bots;    /* attract: 2 to RUNNER_SEATS seated bots. Quickmatch: 0 to RUNNER_SEATS minus humans */
     int level;   /* the level id g_selectedLevelId holds (0 PROVING GROUNDS to 35 STARLIGHT, or a pack arena) */
     int kind;    /* g_currentResultMode.kind: 1 frag tag, 2 individual (Blood Lust) */

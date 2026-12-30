@@ -14,8 +14,9 @@ extern void Defs_SetBitValue(u8 *, s32, s32);
 
 #define g_matchAchievementQualificationFlagA (*((u8 *)(SettingsStorage() + 0x24)))
 
-/** Local players with a profile, the medals of the play counts and the new medals a match lists. */
-enum { AWARD_PLAYERS = 4, AWARD_PLAY_MEDALS = 36, AWARD_LISTED = 2 };
+/** The people a match beside the player needs for the medal over all of them, the medals of the play counts and the new medals a
+ * match lists. */
+enum { AWARD_OTHERS = 3, AWARD_PLAY_MEDALS = 36, AWARD_LISTED = 2 };
 
 /** A time limit past this is no real one, and converting it to an integer would be undefined. */
 static constexpr f32 AWARD_TIME_LIMIT_MAX = 1.0e9f;
@@ -81,24 +82,27 @@ static bool award_long_match(void) {
 }
 
 /**
- * Tells whether every other player is a human who finished at least ten ahead of this one.
+ * Tells whether at least three other people play and each of them finished at least ten ahead of this one.
  * @param player The player.
  * @return True when so.
  */
 static bool award_all_others_ahead(s32 player) {
     const s32 score = g_gameSettings.playerSettings[player].score;
-    for (s32 i = 0; i < AWARD_PLAYERS; i++) {
+    s32 others = 0;
+    for (s32 i = 0; i < IN_PLAYERS; i++) {
         const Shared_PlayerSettingsRecord *other = &g_gameSettings.playerSettings[i];
-        if (i != player && (other->enabled != 1 || other->locked != 0 || other->score - score < 10)) {
+        const bool person = i != player && other->enabled == 1 && other->locked == 0;
+        if (person && other->score - score < 10) {
             return false;
         }
+        others += person;
     }
-    return true;
+    return others >= AWARD_OTHERS;
 }
 
 /**
  * Gives a human of the finished match the medals it earned.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below IN_PLAYERS.
  * @param awarded Receives the first two new medals, -1 for none. Another slot changes nothing but these.
  */
 void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
@@ -107,7 +111,7 @@ void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
     }
     awarded[0] = -1;
     awarded[1] = -1;
-    if (player < 0 || player >= AWARD_PLAYERS || Achieve_MatchQualifies() == 0) {
+    if (player < 0 || player >= IN_PLAYERS || Achieve_MatchQualifies() == 0) {
         return;
     }
     const Shared_PlayerSettingsRecord *status = &g_gameSettings.playerSettings[player];

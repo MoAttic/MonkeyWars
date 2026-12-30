@@ -132,7 +132,7 @@ static void bad_requests_are_refused(void)
     TEST_CHECK(IN_PfsReadWriteFile(1, file_no, 1, INT_MAX - 31, INT_MAX - 31, block) == PFS_ERR_INVALID);
     TEST_CHECK(IN_PfsReadWriteFile(1, file_no, 1, -32, 32, block) == PFS_ERR_INVALID);
     TEST_CHECK(IN_PfsReadWriteFile(1, file_no, 1, 0, 32, nullptr) == PFS_ERR_INVALID);
-    TEST_CHECK(IN_PfsFileState(4, 0, nullptr) == PFS_ERR_INVALID && IN_PfsMotor(-1, 1) == PFS_ERR_INVALID);
+    TEST_CHECK(IN_PfsFileState(IN_PLAYERS, 0, nullptr) == PFS_ERR_INVALID && IN_PfsMotor(-1, 1) == PFS_ERR_INVALID);
 }
 
 /**

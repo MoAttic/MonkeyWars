@@ -36,15 +36,15 @@ static void fresh_table(void)
     TEST_CHECK(!mouse.acceleration && mouse.accel_strength == 20 && !mouse.smoothing && mouse.vertical_ratio == 100);
     TEST_CHECK(value_of(registry, "in_touch") == 0 && IN_TuneGet(0, IN_TUNE_TOUCH) == 0);
     TEST_CHECK(motech_cvar_find(registry, "in_touch")->flags & MOTECH_CVAR_ARCHIVE);
-    for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
+    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
         char name[48];
         (void)snprintf(name, sizeof name, "in_pad%dLookSensitivity", seat + 1);
         TEST_CHECK(!strcmp(IN_TuneName(seat, IN_TUNE_LOOK_SENSITIVITY), name));
         TEST_CHECK(value_of(registry, name) == 16 && IN_TunePad(seat).look_sensitivity == 16);
         TEST_CHECK(IN_TuneIsSeatRow(IN_TUNE_VIBRATION_STRENGTH) && IN_TunePad(seat).vibration_strength == 100);
     }
-    TEST_CHECK(!IN_TuneName(IN_TUNE_SEATS, IN_TUNE_LOOK_SENSITIVITY) && !IN_TuneName(-1, IN_TUNE_LOOK_SENSITIVITY));
-    TEST_CHECK(!IN_TuneName(0, IN_TUNE_COUNT) && IN_TuneGet(IN_TUNE_SEATS, IN_TUNE_LOOK_SENSITIVITY) == 0);
+    TEST_CHECK(!IN_TuneName(IN_PLAYERS, IN_TUNE_LOOK_SENSITIVITY) && !IN_TuneName(-1, IN_TUNE_LOOK_SENSITIVITY));
+    TEST_CHECK(!IN_TuneName(0, IN_TUNE_COUNT) && IN_TuneGet(IN_PLAYERS, IN_TUNE_LOOK_SENSITIVITY) == 0);
     TEST_CHECK(!IN_TuneIsSeatRow(IN_TUNE_MOUSE_INVERT) && !IN_TuneIsSeatRow(IN_TUNE_TOUCH));
     /* A seat edit stays on its seat. */
     TEST_CHECK(motech_cvar_set(registry, "in_pad3LookSensitivity", "30") == MOTECH_OK);
@@ -62,10 +62,10 @@ static void invert_is_separate(void)
     TEST_CHECK(registry && IN_TuneRegister(registry) == MOTECH_OK);
     const int stick_rows[] = {IN_TUNE_LOOK_INVERT_Y, IN_TUNE_LOOK_INVERT_X, IN_TUNE_MOVE_INVERT_X, IN_TUNE_MOVE_INVERT_Y};
     for (size_t i = 0; i < sizeof stick_rows / sizeof *stick_rows; ++i)
-        for (int seat = 0; seat < IN_TUNE_SEATS; ++seat)
+        for (int seat = 0; seat < IN_PLAYERS; ++seat)
             TEST_CHECK(strcmp(IN_TuneName(0, IN_TUNE_MOUSE_INVERT), IN_TuneName(seat, stick_rows[i])) != 0);
     TEST_CHECK(motech_cvar_set(registry, "in_mouseInvert", "1") == MOTECH_OK);
-    for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
+    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
         const IN_PadTuning pad = IN_TunePad(seat);
         TEST_CHECK(!pad.invert_y && !pad.look_invert_x && !pad.move_invert_x && !pad.move_invert_y);
     }
@@ -104,7 +104,7 @@ static void migration_runs_once(void)
     TEST_CHECK(motech_cvar_register(registry, "in_mouseInvert", "1", MOTECH_CVAR_ARCHIVE));
     TEST_CHECK(IN_TuneRegister(registry) == MOTECH_OK);
     TEST_CHECK(value_of(registry, "in_seatTuneMigrated") == 1);
-    for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
+    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
         const IN_PadTuning pad = IN_TunePad(seat);
         TEST_CHECK(pad.look_sensitivity == 24 && pad.vibration == 0 && pad.invert_y == 1);
         TEST_CHECK(pad.move_sensitivity == 16 && pad.vibration_strength == 100);

@@ -55,7 +55,7 @@ static uint64_t s_engine_seed;
 GameSession g_gameSession;
 Shared_Game g_gameSettings;
 struct PlayerJoinRequestEntry g_joinRequestEntries[JOIN_REQUESTS];
-struct Profile g_localPlayerProfiles[4];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 LevelGoal g_currentResultMode;
 Shared_World g_world;
 struct Cup g_scenarioCupProgress;

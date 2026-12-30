@@ -27,7 +27,7 @@
 #include "in_tune.h"
 #include "motech/touch.h"
 
-enum { DRAIN_MAX = 64, FAKE_PADS = 5 };
+enum { DRAIN_MAX = 64, FAKE_PADS = IN_PLAYERS + 1 };
 
 typedef struct Drained {
     MoTechInputEvent items[DRAIN_MAX];
@@ -332,7 +332,7 @@ static void device_event(uint32_t type, SDL_JoystickID id) {
 }
 
 /**
- * Four pads take the four seats. Axes at the ends of int16 give exactly minus one and one and press
+ * Eight pads take the eight seats. Axes at the ends of int16 give exactly minus one and one and press
  * their half axis, stray axes, buttons and ids queue nothing, and a removal releases what the pad
  * held.
  */
@@ -478,7 +478,7 @@ static void scripts(void) {
 
     static const char *const lines[] = {
         "",          "+",           "a",      "-a",     "+p",    "+p1",       "+p1_",  "+p0_a",
-        "+p5_a",     "+p1a",        "+p11_a", "+p1_a ", "+p1_A", "+p1_aa",    "+menu", "+menu_",
+        "+p9_a",     "+p1a",        "+p11_a", "+p1_a ", "+p1_A", "+p1_aa",    "+menu", "+menu_",
         "+menu_bac", "+menu_backx", "++a",    "+a;+b",  " +a",   "+p1_stick_"};
     int player = 77;
     int target = 77;

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The script player: one call per controller poll reads what the game shows (the screen owner, whether a match runs),
- * advances the scenario's steps and fills the four pads. Pure, so a unit test plays a script against a fake game. */
+ * advances the scenario's steps and fills the pads. Pure, so a unit test plays a script against a fake game. */
 #ifndef RAGE_RUNNER_SCRIPT_H
 #define RAGE_RUNNER_SCRIPT_H
 #include "cl_runner_catalog.h"

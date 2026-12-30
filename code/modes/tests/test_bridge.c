@@ -54,7 +54,7 @@ Shared_World g_world;
 LevelGoal g_currentResultMode;
 Preset *g_currentStagePreset;
 s32 g_selectedLevelId;
-struct Profile g_localPlayerProfiles[4];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 float g_frameElapsedTime = 1.0f;
 const NetSeam *g_netSeam; /* no network match */
 struct PlayerJoinRequestEntry g_joinRequestEntries[JOIN_REQUESTS];

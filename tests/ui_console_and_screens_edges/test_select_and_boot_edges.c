@@ -44,7 +44,7 @@ static int s_actions;
 static const char *const *s_names; /* the rows of the Mods & Expansions tab, nullptr past the last */
 static int s_refreshes;
 
-static int s_drives[UI_SELECT_PLAYERS] = {0, 1, 2, 3}; /* the seat each player chooses for */
+static int s_drives[UI_SELECT_PLAYERS] = {0, 1, 2, 3, 4, 5, 6, 7}; /* the seat each player chooses for */
 
 void G_SelectSnapshot(int owner, UI_SelectState *state)
 {
@@ -197,15 +197,15 @@ static int press(MwuiInput input, int seat)
 
 static void check_select_ids(void)
 {
-    bool used[UI_SELECT_EQUIP_ROWS * UI_SELECT_PLAYERS] = {false};
-    for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
+    bool used[UI_SELECT_EQUIP_ROWS * SELECT_CORNERS] = {false};
+    for (int player = 0; player < SELECT_CORNERS; player++) {
         for (int row = 0; row < UI_SELECT_EQUIP_ROWS; row++) {
             const int at = UI_SelectEquipRow(player, row) - UI_SELECT_ID_EQUIP_ROW;
-            Test_Check(at >= 0 && at < UI_SELECT_EQUIP_ROWS * UI_SELECT_PLAYERS && !used[at], "every rack slot has one id");
+            Test_Check(at >= 0 && at < UI_SELECT_EQUIP_ROWS * SELECT_CORNERS && !used[at], "every rack slot has one id");
             used[at] = true;
         }
     }
-    Test_Check(UI_SelectEquipRow(UI_SELECT_PLAYERS - 1, UI_SELECT_EQUIP_COLUMNS) < UI_SELECT_ID_EQUIP_VIEW,
+    Test_Check(UI_SelectEquipRow(SELECT_CORNERS - 1, UI_SELECT_EQUIP_COLUMNS) < UI_SELECT_ID_EQUIP_VIEW,
                "the rack ids end below the 3D boxes");
     Test_Check(UI_SelectStateGet() != nullptr && UI_SelectStateGet() == UI_SelectStateGet(), "one shared state");
 }
@@ -219,8 +219,8 @@ static void check_select_viewports(void)
                                     UI_SELECT_ID_CHARACTER_VIEW - 1,
                                     UI_SELECT_ID_CHARACTER_VIEW + UI_SELECT_SEATS,
                                     UI_SELECT_ID_EQUIP_VIEW - 1,
-                                    UI_SELECT_ID_EQUIP_VIEW + UI_SELECT_PLAYERS,
-                                    UI_SELECT_ID_EQUIP_ITEM_VIEW + UI_SELECT_PLAYERS,
+                                    UI_SELECT_ID_EQUIP_VIEW + SELECT_CORNERS,
+                                    UI_SELECT_ID_EQUIP_ITEM_VIEW + SELECT_CORNERS,
                                     INT_MAX};
     MwuiRect rect = {1.0f, 2.0f, 3.0f, 4.0f};
     for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++)
@@ -238,7 +238,7 @@ static void check_select_viewports(void)
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
         const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
         for (size_t v = 0; v < sizeof views / sizeof views[0]; v++) {
-            for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
+            for (int player = 0; player < SELECT_CORNERS; player++) {
                 Test_Check(UI_SelectViewportRect(views[v] + player, w, h, &rect) == MOTECH_OK && rect.x0 >= 0.0f &&
                                rect.y0 >= 0.0f && rect.x1 <= w && rect.y1 <= h && rect.x1 > rect.x0 && rect.y1 > rect.y0,
                            test_matrix_sizes[s].label);
@@ -271,7 +271,7 @@ static void check_character_page(const UI_Assets *assets)
     Test_Check(row_focusable(UI_SELECT_ID_CHARACTER_RANDOM) && row_focusable(UI_SELECT_ID_CHARACTER_COSTUME) &&
                    !row_focusable(UI_SELECT_ID_CHARACTER_CELL),
                "an empty roster offers no portrait");
-    static const int strangers[] = {0, 3, UI_SELECT_PLAYERS, INT_MAX};
+    static const int strangers[] = {0, 3, UI_SELECT_PLAYERS - 1, UI_SELECT_PLAYERS, INT_MAX};
     for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++)
         Test_Check(press(MWUI_IN_ACCEPT, strangers[i]) == 0, "a seat with no player does nothing");
     Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, -1, 0.0f, 0.0f) == MOTECH_ERR_INVALID, "a negative seat is refused");
@@ -284,19 +284,19 @@ static void check_character_page(const UI_Assets *assets)
         s_game = (UI_SelectState){0};
         for (int i = 0; i < UI_SELECT_ROSTER; i++)
             s_game.open[i] = true;
-        for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+        for (int i = 0; i < SELECT_CORNERS; i++)
             s_game.seat[i] = (UI_SelectSeat){
                 .seated = true, .choosing = true, .cell = cells[c], .costume = costumes[c], .costumes = costumes[c]};
         open_screen(assets, UI_SELECT_OWNER_CHARACTER);
-        walk_page(UI_SELECT_PLAYERS);
+        walk_page(SELECT_CORNERS);
     }
 
     /* A full table walks every row. */
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+    for (int i = 0; i < SELECT_CORNERS; i++)
         s_game.seat[i] = (UI_SelectSeat){
             .seated = true, .choosing = true, .cell = i == 0 ? 0 : UI_SELECT_ROSTER - 1, .costumes = UI_SELECT_COSTUMES};
     open_screen(assets, UI_SELECT_OWNER_CHARACTER);
-    walk_page(UI_SELECT_PLAYERS);
+    walk_page(SELECT_CORNERS);
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++)
         draw(assets, (float)test_matrix_sizes[s].width, (float)test_matrix_sizes[s].height, test_matrix_sizes[s].label);
 }
@@ -306,10 +306,10 @@ static void check_equipment_page(const UI_Assets *assets)
     static const int columns[] = {-1, 0, UI_SELECT_EQUIP_COLUMNS, UI_SELECT_EQUIP_ROWS, 99};
     for (size_t c = 0; c < sizeof columns / sizeof columns[0]; c++) {
         s_game = (UI_SelectState){0};
-        for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+        for (int i = 0; i < SELECT_CORNERS; i++)
             s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .column = columns[c]};
         open_screen(assets, UI_SELECT_OWNER_EQUIPMENT);
-        walk_page(UI_SELECT_PLAYERS);
+        walk_page(SELECT_CORNERS);
     }
     /* A character that keeps its own weapons has one row, which every direction leaves alone. */
     s_game = (UI_SelectState){0};

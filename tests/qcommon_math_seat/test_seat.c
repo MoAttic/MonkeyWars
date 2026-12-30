@@ -11,7 +11,7 @@
 #include <math.h>
 #include <stdint.h>
 
-enum { PLAYERS = IN_TUNE_SEATS };
+enum { PLAYERS = IN_PLAYERS };
 
 static bool near_to(float a, float b) {
     return fabsf(a - b) <= 0.01f;

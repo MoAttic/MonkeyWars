@@ -13,10 +13,10 @@
 
 enum {
     COM_MATCH_SEATS = COM_SEAT_MAX, /* fighters of a match, and the length of characters and weapons */
-    COM_MATCH_HUMANS = 4,
+    COM_MATCH_HUMANS = COM_SEAT_LOCAL_MAX,
     COM_MATCH_VIEWS = COM_SEAT_MAX, /* the most views, one for each fighter */
     COM_MATCH_VIEWS_UNASKED = 4,    /* a match that names no view count shows at most this many bots */
-    COM_MATCH_FILL = 4    /* the players command fills up to this many fighters */
+    COM_MATCH_FILL = 4    /* the players command fills up to this many fighters, with no bot past them */
 };
 
 /* Where arena names outside the cartridge come from: the level of a "<pack>:<arena>" name, -1 for none, and the name of
@@ -54,7 +54,7 @@ enum {
 typedef struct {
     int map;        /* cartridge arena id 0..35, or a level the arena source names */
     int mode;       /* COM_MATCH_MODE_FRAG_TAG, COM_MATCH_MODE_INDIVIDUAL or a mode of code/modes */
-    int players;    /* human seats: 0 is the bots only demo, 1 to 4 a Quickmatch match */
+    int players;    /* human seats: 0 is the bots only demo, 1 to COM_MATCH_HUMANS a Quickmatch match */
     int bots;       /* demo: 2 to COM_MATCH_SEATS. Quickmatch: 0 to COM_MATCH_SEATS minus players */
     int difficulty; /* bot rank 0..4 */
     int minutes;    /* time limit, 0 for none */

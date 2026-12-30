@@ -17,7 +17,7 @@
 #include "COMMON/THREAD_IDENTIFIER_VIEW.H"
 #include "COMMON/CONTROLLER_STATUS.H"
 
-/* Resets the controller and profile state for a new session: reinitialises the input buffers and stream through Rumble_InitPoolNodes_Controller, IN_PadStatusAll and IN_PadPresence, frees the controller read lock, then for slots 3 down to 0 clears the slot's three state words, refreshes its pad through Control_DisableControllerPakDe and counts the profiles Ovlgame_ResetControllerProfile accepts in g_connectedControllerProfileCount, remembering the lowest accepted slot in g_firstConnectedControllerPort; finally checks the profile just below slot 0 with mode 4, marks the session reset and returns the remembered slot. */
+/* Resets the controller and profile state for a new session: reinitialises the input buffers and stream through Rumble_InitPoolNodes_Controller, IN_PadStatusAll and IN_PadPresence, frees the controller read lock, then for every slot from the last down to 0 clears the slot's three state words, refreshes its pad through Control_DisableControllerPakDe and counts the profiles Ovlgame_ResetControllerProfile accepts in g_connectedControllerProfileCount, remembering the lowest accepted slot in g_firstConnectedControllerPort; finally checks the profile just below slot 0 with mode 4, marks the session reset and returns the remembered slot. */
 
 
 extern signed char g_controllerPakFrontendState;
@@ -42,7 +42,7 @@ s16 Ovlgame_InitializeControllerSession(void) {
     atomic_store(&g_controllerReadLock, false);
     g_firstConnectedControllerPort = -1;
     g_connectedControllerProfileCount = 0;
-    for (i = 3; i >= 0; i--) {
+    for (i = IN_PLAYERS - 1; i >= 0; i--) {
         g_controllerPakState[i] = 0;
         g_controllerPakReinitializePending[i] = 0;
         g_controllerPakProbePending[i] = 0;
@@ -52,7 +52,7 @@ s16 Ovlgame_InitializeControllerSession(void) {
             g_connectedControllerProfileCount++;
         }
     }
-    Ovlgame_ResetControllerProfile(&g_combinedControllerProfile, 4);
+    Ovlgame_ResetControllerProfile(&g_combinedControllerProfile, IN_PLAYERS); /* past every port */
     g_controllerInputReady = 1;
     return g_firstConnectedControllerPort;
 }

@@ -310,7 +310,7 @@ static void scenario(const DetInput *input, Det *det) {
         act(0, MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, 1);
     }
     act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_HUMANS, 0);
-    act(0, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, players < UI_SELECT_PLAYERS ? 1 : -1); /* four fighters in all */
+    act(0, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, players < SELECT_CORNERS ? 1 : -1); /* four fighters in all */
     act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_CONTINUE, 0);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK, "the humans and bots open the map page");
     act(0, MWUI_ACT_FOCUS, MATCH_ROW_ENTRY + 1 + input->seed, 0);

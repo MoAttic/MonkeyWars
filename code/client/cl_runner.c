@@ -482,7 +482,7 @@ static const RunnerScenario *boot_scenario(const RunnerOptions *options, int *sp
     /* Last, so a refused command line starts no rule: from here no real controller opens and only a named virtual pad
      * vibrates, whatever the saved config says. */
     if (IN_RunnerBegin(options->vibration_pad) != MOTECH_OK) {
-        say("runner: --runner-vibration-pad takes a virtual pad, seat 1 to 4 or xbox, ps5 or switch, not %s\n",
+        say("runner: --runner-vibration-pad takes a virtual pad, seat 1 to " COM_SEAT_LOCAL_MAX_TEXT " or xbox, ps5 or switch, not %s\n",
             options->vibration_pad);
         return NULL;
     }
@@ -662,7 +662,7 @@ static void print_arms(const RunnerScript *script, size_t left)
     for (; left < end; ++left) {
         const RunnerStep *step = &script->scenario->steps[left];
         if (step->kind != RUNNER_STEP_ARMS_PRIMARY && step->kind != RUNNER_STEP_ARMS_ALTERNATE) continue;
-        for (int seat = 0; seat < RUNNER_HUMANS; ++seat) {
+        for (int seat = 0; seat < RUNNER_ARMS_SEATS; ++seat) {
             const RunnerArms *a = &run.arms[seat];
             const char *name = runner_weapon_name(script->scenario->match.loadouts[seat]);
             say("runner: %s: seat %d %s held %d, primary %d, alternate %d, spent %d\n", step->note, seat,

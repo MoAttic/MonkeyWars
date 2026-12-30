@@ -11,8 +11,8 @@
 #include "TYPES.H"
 #include "assets/pack_arsenal.h"
 
-/** Players the loadout page seats and the weapons a player record holds. */
-enum { LOAD_PLAYERS = 4, LOAD_WEAPONS = 22 };
+/** The weapons a player record holds. */
+enum { LOAD_WEAPONS = 22 };
 
 /** The panel mode of the three column rack. The free mode has five columns. */
 enum { LOAD_MODE_SHORT = 1 };
@@ -28,10 +28,10 @@ typedef struct LoadGroup {
 /**
  * Fills a player's column values from the items the player owns: each owned item takes the next slot of its group, and a
  * group takes no more items than it has columns.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below SELECT_HANDS.
  */
 void Equip_LoadEquipmentSelections(s32 player) {
-    if (g_equipmentAndResultsScreen == nullptr || player < 0 || player >= LOAD_PLAYERS) {
+    if (g_equipmentAndResultsScreen == nullptr || player < 0 || player >= SELECT_HANDS) {
         return;
     }
     EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
@@ -138,7 +138,7 @@ bool Equip_ItemAt(s32 column, s32 value, EquipItem *item) {
 }
 
 s32 Equip_PackWeaponShown(s32 player) {
-    if (g_equipmentAndResultsScreen == nullptr || player < 0 || player >= LOAD_PLAYERS) {
+    if (g_equipmentAndResultsScreen == nullptr || player < 0 || player >= SELECT_HANDS) {
         return -1;
     }
     const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
@@ -222,7 +222,7 @@ void Equip_ApplySelectedPlayerLoadouts(void) {
     if (g_equipmentAndResultsScreen == nullptr) {
         return;
     }
-    for (int player = 0; player < LOAD_PLAYERS; player++) {
+    for (int player = 0; player < SELECT_HANDS; player++) {
         Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
         const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
         if (record->enabled == 1 && panel->mode == EQUIP_MODE_FREE) {

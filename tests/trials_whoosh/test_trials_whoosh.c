@@ -56,7 +56,7 @@ Shared_Game g_gameSettings;
 struct ResultsOptionEntry g_trialCatalogueStages[] = {STAGES(0), STAGES(6), STAGES(12), STAGES(18), STAGES(24), STAGES(30)};
 static_assert(sizeof g_trialCatalogueStages / sizeof g_trialCatalogueStages[0] == TRIALS_LEVEL_COUNT);
 TrialCatalogue g_trialCatalogue;
-struct Profile g_localPlayerProfiles[4];
+struct Profile g_localPlayerProfiles[IN_PLAYERS];
 Shared_World g_world;
 s32 g_selectedLevelId;
 static int all_unlocks;

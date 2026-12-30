@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module One to four seats on fake gamepads that the input rig plugs in and presses by
+ * @module One to eight seats on fake gamepads that the input rig plugs in and presses by
  * input frame, beside the keyboard: each press reaches its own seat, seat changes and state
  * transitions leave nothing stuck.
  */
@@ -48,7 +48,7 @@ static unsigned start_mask(void) {
 
 /** Writes a rig script to a temporary file, loads it and removes it. */
 static void load_rig_script(int seats) {
-    static const char *const kinds[IN_PLAYERS] = {"xbox", "ps5", "switch", ""};
+    static const char *const kinds[IN_PLAYERS] = {"xbox", "ps5", "switch", "", "xbox", "ps5", "switch", ""};
     char path[] = "/tmp/input_tick_rig_XXXXXX";
     const int fd = mkstemp(path);
     TEST_CHECK(fd >= 0);

@@ -35,7 +35,10 @@ enum { JOINTS = 2, DEATH_CUE = 70001 };
 
 Shared_World g_world;
 GameSession g_gameSession;
-struct Tuning g_playerGroundMovementParameters = {.speedLimit = 10.0f};
+/* As in the game: the limits of a crouched player, then those of one who stands. */
+struct Tuning g_playerGroundMovementParameters = {.speedLimit = 10.0f, .strafeLimitOrBoostDecay = 12.0f};
+struct Tuning g_playerJumpMovementParameters = {.speedLimit = 20.0f, .strafeLimitOrBoostDecay = 25.0f};
+float g_playerWalkingCrouchReleaseThreshold = 5.0f;
 int g_fragTagModelId = 999;
 uint32_t g_gameFrameCounter = 100;
 uint32_t g_gameLoopFrameCount = 100;
@@ -430,6 +433,42 @@ static int looks_held(void) {
 
 /* The question mark walks through a cast larger than the looks kept, one fighter in each frame. No frame waits, the looks keep
  * their bound, a few of them come in anew and every fighter gets his turn. */
+static bool goes(SharedPlayer *player, float along, float side) {
+    FighterBody body;
+    Test_Check(Fighter_BodyOf(player, &body), "a pack character has a body");
+    return fabsf(s_input.along - along) < 0.001f && fabsf(s_input.side - side) < 0.001f;
+}
+/* 20 units of speed are 3 metres a second: 15 units of time in a second and 100 of length in a metre. */
+static void check_speed(SharedPlayer *player) {
+    const SharedPlayer kept = *player;
+    player->movementRate = 1.0f;
+    player->crouch = 0.0f;
+    player->movementSpeed = 20.0f, player->sideSpeed = 0.0f;
+    Test_Check(goes(player, 3.0f, 0.0f), "a run at the limit of a standing player goes at its whole speed");
+    player->movementRate = 0.5f;
+    Test_Check(goes(player, 1.5f, 0.0f), "a slower player steps slower");
+    player->movementRate = 1.0f;
+    player->movementSpeed = 0.0f, player->sideSpeed = 25.0f;
+    Test_Check(goes(player, 0.0f, 3.75f), "a strafe has a limit of its own");
+    player->movementSpeed = 15.0f, player->sideSpeed = -20.0f;
+    Test_Check(goes(player, 2.25f, -3.0f), "both speeds together may reach the limit of the greater one");
+    player->movementSpeed = 20.0f, player->sideSpeed = -20.0f;
+    Test_Check(goes(player, 2.1213f, -2.1213f), "and no more than it");
+    player->crouch = 6.0f;
+    player->movementSpeed = -8.0f, player->sideSpeed = -8.0f;
+    Test_Check(goes(player, -1.0607f, -1.0607f), "a crouched player has lower limits");
+    /* The game moves a player with a side speed above 0 along (sin(yaw - pi/2), cos(yaw - pi/2)). The right hand of the body, its +x,
+     * has to lie on that side, or the legs step to the left while the body goes to the right. */
+    player->crouch = 0.0f;
+    player->movementSpeed = 0.0f, player->sideSpeed = 20.0f;
+    FighterBody body;
+    Test_Check(Fighter_BodyOf(player, &body), "a pack character strafes");
+    const float(*world)[16] = body.body;
+    const float yaw = player->actor.yaw - 1.5707964f;
+    const float right = world[0][0] * sinf(yaw) + world[0][2] * cosf(yaw);
+    Test_Check(right > 0.0f && s_input.side > 0.0f, "a side speed above 0 goes to the right of the body");
+    *player = kept;
+}
 static void check_wheel(void) {
     enum { FRAMES = 3000, KEPT = COM_SEAT_MAX + 12, REST = 30 };
     bool seen[CAST] = {false};
@@ -503,7 +542,7 @@ int main(void) {
     Test_Check(stands_at(records[0], 100, 200, 300), "the feet stand at position0");
     Test_Check(stands_at(records[1], 100, 384.32f, 290), "at yaw 0 the nose points to -z, 100 units in a metre");
     Test_Check(fabsf(records[1][13] - records[0][13] - 184.32f) < 0.01f, "1.8432 metres stand as tall as a base character");
-    Test_Check(s_input.along == 0.5f && s_input.side == -1.0f, "speeds are shares of the limit, side to the right");
+    check_speed(&player);
 
     check_gun(&player, base);
     /* A quarter turn of the bone about y, as the arms of the base body swing it. */

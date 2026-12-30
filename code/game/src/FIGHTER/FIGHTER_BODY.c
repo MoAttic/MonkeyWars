@@ -605,11 +605,19 @@ bool Fighter_LookSheet(const SharedPlayer *player, const GibSheet **sheet) {
     return true;
 }
 
-static float share_of(float speed) {
-    const float share = speed / g_playerGroundMovementParameters.speedLimit;
-    if (share < -1.0f)
-        return -1.0f;
-    return share > 1.0f ? 1.0f : share;
+/* The speed of a player over the ground in metres a second, forward in along and to the right in side. A side speed above 0 goes
+ * to -x at yaw 0, which is the right of a body that looks to -z in the mirrored space of the game. The game counts both speeds
+ * alone and holds the way they make together below the limit of the greater one (Player_UpdateGroundThrustAndBoost). */
+static void ground_speed(const SharedPlayer *player, float *along, float *side) {
+    const struct Tuning *limits = player->crouch > g_playerWalkingCrouchReleaseThreshold ? &g_playerGroundMovementParameters
+                                                                                         : &g_playerJumpMovementParameters;
+    const float ahead = fabsf(player->movementSpeed), across = fabsf(player->sideSpeed);
+    const float most = ahead < across ? limits->strafeLimitOrBoostDecay : limits->speedLimit;
+    const float both = hypotf(ahead, across);
+    const float kept = both > most ? most / both : 1.0f;
+    const float metres = kept * player->movementRate * (float)GAME_TIME_UNITS_PER_SECOND / (float)FIGHTER_UNITS_PER_METRE;
+    *along = player->movementSpeed * metres;
+    *side = player->sideSpeed * metres;
 }
 
 static bool fire_animation(s32 id) {
@@ -639,9 +647,9 @@ static void step_pose(Seat *seat, float seconds) {
         seat->hurts++;
     seat->gun_state = gun;
     seat->animation = animation;
-    /* The game counts its side speed to the left. */
-    const FighterInput input = {.along = share_of(player->movementSpeed), .side = share_of(-player->sideSpeed),
-                                .pitch = player->pitch, .grounded = player->onGround != 0,
+    float along, side;
+    ground_speed(player, &along, &side);
+    const FighterInput input = {.along = along, .side = side, .pitch = player->pitch, .grounded = player->onGround != 0,
                                 .climbing = ((uint32_t)player->actor.motionState & CLIMB_BITS) != 0,
                                 .swimming = ((uint32_t)player->actor.motionState & SWIM_BITS) != 0,
                                 .dead = player->health == 0, .shots = seat->shots, .hurts = seat->hurts};

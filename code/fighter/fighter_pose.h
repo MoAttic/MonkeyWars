@@ -22,7 +22,7 @@ int FighterRig_Begin(const MoTechAnimationApi *api, const Pack_Fighter *source, 
 int FighterRig_AddClip(FighterRig *rig, Pack_ClipId id, char *why, size_t capacity);
 void FighterRig_Destroy(FighterRig *rig);
 typedef struct FighterInput {
-    /* the speed as a share of the fastest run, -1 to 1. along is forward, side is to the right */
+    /* the speed over the ground in metres a second. along is forward, side is to the right */
     float along, side;
     float pitch; /* radians, up is positive */
     bool grounded, climbing, swimming, portrait;

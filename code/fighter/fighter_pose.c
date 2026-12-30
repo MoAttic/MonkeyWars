@@ -2,9 +2,9 @@
 /**
  * @file fighter_pose.c
  * @brief The pose of pack characters. The motion clips blend by weights that move with time, and
- * those that step over the ground share one stride. Pain eases over the upper body and back, shoot
- * adds to it once, the chest leans to the pitch of the look with the arms and the weapon, and an
- * aim solve turns the head.
+ * those that step over the ground share one stride, which goes as fast as the ground does. Pain
+ * eases over the upper body and back, shoot adds to it once, the chest leans to the pitch of the
+ * look with the arms and the weapon, and an aim solve turns the head.
  */
 #include "fighter/fighter_pose.h"
 
@@ -34,6 +34,10 @@ static const char *const CLIP_NAMES[PACK_CLIP_COUNT] = {
 constexpr float BLEND_SECONDS = 0.15f;       /* from one motion to the next */
 constexpr float DEATH_BLEND_SECONDS = 0.15f; /* from the motions into death, on a cubic */
 constexpr float RATE_LEAST = 0.4f;
+constexpr float FULL_STROKE = 2.304f; /* metres a second at which climb and swim play in full */
+constexpr float STEP_LEAST = 0.8f; /* the least share of its pace a stride plays at, or it shortens */
+constexpr float SOLE = 0.05f;      /* metres over the floor within which a foot carries the body */
+constexpr float PACE_LEAST = 3.0f; /* metres a second. Below it the feet would patter */
 constexpr float AIM_METRES = 20.0f;
 constexpr float PAIN_SECONDS = 0.1f; /* the ease of pain at either end */
 constexpr float HEAD_WEIGHT = 0.6f;
@@ -46,6 +50,7 @@ struct FighterRig {
     MoTechSkeletonId skeleton;
     MoTechClipId clips[PACK_CLIP_COUNT];
     float seconds[PACK_CLIP_COUNT];
+    float ground[PACK_CLIP_COUNT]; /* the metres that a cycle of a motion that steps covers */
     MoTechTransform *scratch; /* one pose for the death clip */
     float (*inverse)[16];     /* the inverse bind matrices. The model itself goes to the renderer */
     int32_t *parents;
@@ -79,6 +84,70 @@ static int refuse(char *why, size_t capacity, const char *reason, int status) {
     return status;
 }
 
+/* The way of the body in a clip that steps over the ground, 0 for any other clip. */
+static MoTechVec3 way_of(Pack_ClipId id) {
+    switch (id) {
+    case PACK_CLIP_RUN:
+        return motech_vec3(0.0f, 0.0f, 1.0f);
+    case PACK_CLIP_RUN_BACK:
+        return motech_vec3(0.0f, 0.0f, -1.0f);
+    case PACK_CLIP_STRAFE_LEFT:
+        return motech_vec3(-1.0f, 0.0f, 0.0f);
+    case PACK_CLIP_STRAFE_RIGHT:
+        return motech_vec3(1.0f, 0.0f, 0.0f);
+    default:
+        return motech_vec3(0.0f, 0.0f, 0.0f);
+    }
+}
+
+/* The place of a joint in the space of the model, in one frame of a clip. */
+static MoTechVec3 joint_place(const Pack_Fighter *source, const Pack_Clip *clip, uint32_t frame,
+                              uint32_t joint) {
+    const float (*rows)[7] = &clip->keys[(size_t)frame * source->joint_count];
+    MoTechVec3 at = motech_vec3(rows[joint][0], rows[joint][1], rows[joint][2]);
+    for (int32_t up = source->joints[joint].parent; up >= 0; up = source->joints[up].parent) {
+        const float *row = rows[up];
+        const MoTechQuat turn = motech_quat_normalize(motech_quat(row[3], row[4], row[5], row[6]));
+        at = motech_vec3_add(motech_vec3(row[0], row[1], row[2]), motech_quat_rotate(turn, at));
+    }
+    return at;
+}
+
+/* The metres that a cycle of a clip covers. It runs on the spot, so a foot that stands on the floor
+ * goes back as fast as the body would go on. A foot is what an ankle carries. */
+static float ground_of(const Pack_Fighter *source, Pack_ClipId id, float seconds) {
+    const Pack_Clip *clip = &source->clips[id];
+    const MoTechVec3 way = way_of(id);
+    if (motech_vec3_length(way) == 0.0f) {
+        return 0.0f;
+    }
+    uint32_t bone[MOTECH_SKELETON_MAX_JOINTS];
+    Pack_FighterCarriers(source, bone);
+    float floor = INFINITY, stands = 0.0f, gone = 0.0f;
+    for (int pass = 0; pass < 2; pass++) { /* the floor, then what goes on it */
+        for (uint32_t j = 0; j < source->joint_count; j++) {
+            if (bone[j] >= source->bone_count ||
+                source->bones[bone[j]].anatomy != MOTECH_ANATOMY_ANKLE) {
+                continue;
+            }
+            for (uint32_t k = 0; k < clip->frames; k++) {
+                const MoTechVec3 here = joint_place(source, clip, k, j);
+                if (pass == 0) {
+                    floor = fminf(floor, here.y);
+                    continue;
+                }
+                const MoTechVec3 next = joint_place(source, clip, (k + 1) % clip->frames, j);
+                const float share =
+                    fmaxf(1.0f - (fmaxf(here.y, next.y) - floor) / SOLE, 0.0f);
+                stands += share;
+                gone += share * motech_vec3_dot(motech_vec3_sub(here, next), way);
+            }
+        }
+    }
+    const float pace = stands > 0.0f ? gone / stands * clip->rate : 0.0f; /* none without a foot */
+    return fmaxf(pace, PACE_LEAST) * seconds;
+}
+
 /* A looping clip gets its first frame again at the end, so it closes without a jump. */
 static int make_clip(FighterRig *rig, int id) {
     const Pack_Clip *clip = &rig->source->clips[id];
@@ -107,6 +176,7 @@ static int make_clip(FighterRig *rig, int id) {
         }
         /* one frame that does not loop still lasts a frame */
         rig->seconds[id] = (float)(count > 1 ? count - 1 : 1) / clip->rate;
+        rig->ground[id] = ground_of(rig->source, (Pack_ClipId)id, rig->seconds[id]);
         const MoTechClipDesc desc = {rig->skeleton, rig->seconds[id], tracks, joints};
         status = rig->api->clip_create(rig->api->self, &desc, &rig->clips[id]);
     }
@@ -267,46 +337,66 @@ static int sample(const FighterPose *pose, Pack_ClipId id, float time, int into)
                             rig->source->joint_count);
 }
 
-/* The speed as a share of the fastest run, whatever its direction. */
-static float speed_share(const FighterInput *input) {
-    return fminf(hypotf(input->along, input->side), 1.0f);
+/* What the legs do at a speed over the ground. */
+typedef struct Gait {
+    int ahead, across;            /* the two motions that step */
+    float part_ahead, part_across; /* the weight of each. idle has the rest */
+    float rate;                   /* strides a second */
+} Gait;
+
+/* Each motion takes the part of the strides that covers its part of the way, so a foot that stands
+ * stays where it is, at any speed and to any side. A slow fighter takes short steps. */
+static Gait gait_of(const FighterRig *rig, const FighterInput *input) {
+    Gait out = {.ahead = input->along < 0.0f ? MOVE_BACK : MOVE_RUN,
+                .across = input->side > 0.0f ? MOVE_RIGHT : MOVE_LEFT};
+    const Pack_ClipId ahead = MOVE_CLIPS[out.ahead], across = MOVE_CLIPS[out.across];
+    const float strides_ahead = fabsf(input->along) / rig->ground[ahead];
+    const float strides_across = fabsf(input->side) / rig->ground[across];
+    const float strides = strides_ahead + strides_across;
+    if (strides > 0.0f) {
+        const float pace =
+            strides_ahead * rig->seconds[ahead] + strides_across * rig->seconds[across];
+        const float size = fminf(pace / STEP_LEAST, 1.0f);
+        out.part_ahead = size * strides_ahead / strides;
+        out.part_across = size * strides_across / strides;
+        out.rate = strides / size;
+    }
+    return out;
+}
+
+/* The speed in water and on a ladder as a share of the full stroke, whatever its direction. */
+static float stroke_share(const FighterInput *input) {
+    return fminf(hypotf(input->along, input->side) / FULL_STROKE, 1.0f);
 }
 
 /* The share of each motion that the input asks for. A ladder comes before water, water before air. */
-static void wanted(const FighterInput *input, float out[MOVE_COUNT]) {
+static void wanted(const FighterInput *input, const Gait *gait, float out[MOVE_COUNT]) {
     memset(out, 0, MOVE_COUNT * sizeof(*out));
-    const float move = speed_share(input);
     if (input->climbing) {
         out[MOVE_CLIMB] = 1.0f;
         return;
     }
     if (input->swimming) {
-        out[MOVE_SWIM_IDLE] = 1.0f - move;
-        out[MOVE_SWIM_FORWARD] = move;
+        const float stroke = stroke_share(input);
+        out[MOVE_SWIM_IDLE] = 1.0f - stroke;
+        out[MOVE_SWIM_FORWARD] = stroke;
         return;
     }
     if (!input->grounded) {
         out[MOVE_JUMP] = 1.0f;
         return;
     }
-    const float along = fabsf(input->along), side = fabsf(input->side);
-    out[MOVE_IDLE] = 1.0f - move;
-    if (move > 0.0f) {
-        const float share = move / (along + side);
-        out[input->along < 0.0f ? MOVE_BACK : MOVE_RUN] = along * share;
-        out[input->side > 0.0f ? MOVE_RIGHT : MOVE_LEFT] = side * share;
-    }
+    out[MOVE_IDLE] = fmaxf(1.0f - gait->part_ahead - gait->part_across, 0.0f);
+    out[gait->ahead] = gait->part_ahead;
+    out[gait->across] = gait->part_across;
 }
 
-/* How fast a motion plays. No clip plays backward, and climb stands still while the fighter does. */
+/* How fast a motion that takes no steps plays. No clip plays backward, and climb stands still while
+ * the fighter does. */
 static float play_rate(int move, const FighterInput *input) {
-    const float share = speed_share(input);
+    const float share = stroke_share(input);
     const float pace = fmaxf(RATE_LEAST, share);
     switch (move) {
-    case MOVE_RUN:
-    case MOVE_BACK:
-    case MOVE_LEFT:
-    case MOVE_RIGHT:
     case MOVE_SWIM_FORWARD:
         return pace;
     case MOVE_CLIMB:
@@ -328,28 +418,20 @@ static bool steps(int move) {
     }
 }
 
-/* Moves the stride on by the mean length of the motions that take part in it. A fighter that sets
- * off starts a new one. */
-static void take_stride(FighterPose *pose, const FighterInput *input, float seconds) {
-    float weight = 0.0f, length = 0.0f;
+/* Moves the stride on. A fighter that sets off starts a new one. */
+static void take_stride(FighterPose *pose, float rate, float seconds) {
+    float weight = 0.0f;
     for (int i = 0; i < MOVE_COUNT; i++) {
-        if (steps(i)) {
-            weight += pose->weight[i];
-            length += pose->weight[i] * pose->rig->seconds[MOVE_CLIPS[i]];
-        }
+        weight += steps(i) ? pose->weight[i] : 0.0f;
     }
-    if (weight > 0.0f) {
-        const float gone = seconds * play_rate(MOVE_RUN, input) * weight / length;
-        pose->stride = fmodf(pose->stride + gone, 1.0f);
-    } else {
-        pose->stride = 0.0f;
-    }
+    pose->stride = weight > 0.0f ? fmodf(pose->stride + seconds * rate, 1.0f) : 0.0f;
 }
 
 static void move_weights(FighterPose *pose, const FighterInput *input, float seconds) {
     float target[MOVE_COUNT];
-    wanted(input, target);
-    take_stride(pose, input, seconds);
+    const Gait gait = gait_of(pose->rig, input);
+    wanted(input, &gait, target);
+    take_stride(pose, gait.rate, seconds);
     const float step = seconds / BLEND_SECONDS;
     for (int i = 0; i < MOVE_COUNT; i++) {
         const bool silent = pose->weight[i] == 0.0f;

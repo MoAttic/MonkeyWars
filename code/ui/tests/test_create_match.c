@@ -973,19 +973,25 @@ static void check_widescreen(const UI_Assets *assets) {
     }
 }
 
-/** Presses a button of the pointer at a point given as fractions of a full HD window and gives the action the page answers. */
-static MwuiAction press_with(MoTechPointerButton button, float fx, float fy) {
+/** Sends an event of the pointer at a point given as fractions of a full HD window and gives the action the page answers. */
+static MwuiAction point_with(MoTechPointerEventKind kind, float fx, float fy) {
     static uint64_t serial = 1000;
-    const MoTechPointerEvent press = {.serial = ++serial, .kind = MOTECH_POINTER_PRESS, .button = button,
-                                      .point = {fx * 1920.0f, fy * 1080.0f}};
+    const MoTechPointerButton button = kind == MOTECH_POINTER_BACK ? MOTECH_POINTER_SECONDARY : MOTECH_POINTER_PRIMARY;
+    const MoTechPointerEvent event = {.serial = ++serial, .kind = kind, .button = button, .point = {fx * 1920.0f, fy * 1080.0f}};
     s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
-    Test_Check(UI_ScreenPointer(&press, 1920.0f, 1080.0f) == MOTECH_OK, "the press is taken");
+    Test_Check(UI_ScreenPointer(&event, 1920.0f, 1080.0f) == MOTECH_OK, "the pointer is taken");
     return s_action;
 }
 
-/** Presses the primary button at a point given as fractions of a full HD window and gives the action the page answers. */
+/** Presses the primary button, which turns a choice at once. */
 static MwuiAction press_at(float fx, float fy) {
-    return press_with(MOTECH_POINTER_PRIMARY, fx, fy);
+    return point_with(MOTECH_POINTER_PRESS, fx, fy);
+}
+
+/** Presses and lets go, which activates a button. */
+static MwuiAction click_at(float fx, float fy) {
+    (void)press_at(fx, fy);
+    return point_with(MOTECH_POINTER_RELEASE, fx, fy);
 }
 
 /** The skins of a player turn by an arrow on each side of their selector, over the foot of the bay. */
@@ -998,7 +1004,7 @@ static void check_skin_arrows(MwuiRect bay) {
                "they stand at the two sides in the lower half of the bay");
     const int focus = UI_SceneFocus(UI_LAYER_MENU);
     for (int i = 0; i < 2; i++) {
-        const MwuiAction turned = press_at(0.5f * (side[i].x0 + side[i].x1), 0.5f * (side[i].y0 + side[i].y1));
+        const MwuiAction turned = click_at(0.5f * (side[i].x0 + side[i].x1), 0.5f * (side[i].y0 + side[i].y1));
         Test_Check(turned.kind == MWUI_ACT_ACTIVATE && turned.id == turn + i && turned.seat == 0, "a press on an arrow turns the skin");
         Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK && UI_SceneFocus(UI_LAYER_MENU) == focus, "and leaves the cursor");
     }
@@ -1845,17 +1851,16 @@ static void check_item_turn(int column) {
     const int slot = UI_SelectEquipRow(0, column);
     Test_Check(row_of(UI_SELECT_ID_EQUIP_ITEM_TURN, &row) && row.kind == MWUI_CHOICE, "the model takes a press");
     const float x = 0.5f * (row.x0 + row.x1), y = 0.5f * (row.y0 + row.y1);
-    static uint64_t serial = 500000;
-    const MoTechPointerEvent move = {.serial = ++serial, .kind = MOTECH_POINTER_MOVE, .point = {x * 1920.0f, y * 1080.0f}};
-    Test_Check(UI_ScreenPointer(&move, 1920.0f, 1080.0f) == MOTECH_OK && UI_SceneFocus(UI_LAYER_MENU) == slot, "the pointer over it moves no cursor");
+    Test_Check(point_with(MOTECH_POINTER_MOVE, x, y).kind == MWUI_ACT_NONE && UI_SceneFocus(UI_LAYER_MENU) == slot,
+               "the pointer over it moves no cursor");
     static const struct {
-        MoTechPointerButton button;
+        MoTechPointerEventKind kind; /* the right button comes as the way back */
         int delta;
-    } presses[] = {{MOTECH_POINTER_PRIMARY, 1}, {MOTECH_POINTER_SECONDARY, -1}};
+    } presses[] = {{MOTECH_POINTER_PRESS, 1}, {MOTECH_POINTER_BACK, -1}};
     for (size_t i = 0; i < sizeof presses / sizeof presses[0]; i++) {
-        const MwuiAction turned = press_with(presses[i].button, x, y);
+        const MwuiAction turned = point_with(presses[i].kind, x, y);
         Test_Check(turned.kind == MWUI_ACT_ADJUST && turned.id == UI_SELECT_ID_EQUIP_ITEM_TURN && turned.delta == presses[i].delta && turned.seat == 0,
-                   "a press turns to the next item and a secondary press back");
+                   "a left click turns to the next item and a right click back");
         Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_EQUIPMENT) == MOTECH_OK && UI_SceneFocus(UI_LAYER_MENU) == slot, "and the cursor stays on its slot");
     }
 }

@@ -160,8 +160,9 @@ static void leaves_a_hammer(void) {
     s_model.slots[2] = ITEM_BASE + FIRST;
     s_player.selectedWeapon = s_player.requestedWeapon = WARHAMMER;
     s_brain.swapWait = WAIT;
-    Nav_SelectAvailableWeapon(&s_brain, s_every);
-    Test_Check(!serve(), "a hammer stays where it can hit");
+    swap_once();
+    Test_Check(s_player.selectedWeapon != WARHAMMER, "a hammer is put away before the wait is over");
+    s_player.selectedWeapon = s_player.requestedWeapon = WARHAMMER;
     Nav_SelectAvailableWeapon(&s_brain, guns);
     Test_Check(serve(), "and goes at once where only a gun reaches");
 }

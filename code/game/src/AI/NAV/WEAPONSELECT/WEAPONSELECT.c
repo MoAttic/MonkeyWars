@@ -297,18 +297,19 @@ static void Nav_RequestWeapon(AiController *brain, s32 weapon) {
 }
 
 /**
- * Tells whether a bot swapped its weapon a short while ago and is to stay with one that is loaded.
+ * Tells whether a bot swapped a short while ago and is to stay with a weapon while that is loaded. A melee weapon hits nobody
+ * from afar, so it is no reason to stay.
  * @param brain The bot.
+ * @param weapon The weapon number.
  * @return False at the rate of the console, which knows no wait.
  */
-static bool swap_waits(const AiController *brain) {
-    return brain->swapWait > 0 && !Nav_SwapsRapidly();
+static bool swap_waits(const AiController *brain, s32 weapon) {
+    return brain->swapWait > 0 && !Weapon_IsMelee(weapon) && !Nav_SwapsRapidly();
 }
 
 /**
  * Tells whether a bot stays with the weapon it last reached for, in hand or on its way there. The range groups of its character
- * do not count, for a bot changes its way to fight more often than it may swap. A melee weapon hits nobody from afar, so it
- * is no reason to stay.
+ * do not count, for a bot changes its way to fight more often than it may swap.
  * @param brain The bot.
  * @return True for a loaded weapon while the wait lasts.
  */
@@ -316,7 +317,7 @@ static bool commits(const AiController *brain) {
     SharedPlayer *const player = brain->player;
     const s32 asked = player->requestedWeapon;
 
-    if (asked < 0 || Weapon_IsMelee(asked) || !swap_waits(brain)) {
+    if (asked < 0 || !swap_waits(brain, asked)) {
         return false;
     }
     if (asked >= WEAPON_COUNT) {
@@ -333,7 +334,7 @@ static bool commits(const AiController *brain) {
 static bool keeps_held(const AiController *brain) {
     SharedPlayer *const player = brain->player;
 
-    if (swap_waits(brain)) {
+    if (swap_waits(brain, player->selectedWeapon)) {
         return true;
     }
     if (player->selectedWeapon == 4 && player->weapon.behavior.fireMode == 2) {

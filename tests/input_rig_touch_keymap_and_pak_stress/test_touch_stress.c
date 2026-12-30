@@ -308,31 +308,31 @@ static void window_events(void) {
     }
     for (int i = 0; i < SIZES; ++i) {
         const SDL_WindowID id = fake_windows[i].id;
-        finger_event(SDL_EVENT_FINGER_DOWN, id, layouts[i].buttons[0], &layouts[i]);
-        finger_event(SDL_EVENT_FINGER_MOTION, id, layouts[i].buttons[0], &layouts[i]);
+        finger_event(SDL_EVENT_FINGER_DOWN, id, Touch_Button(&layouts[i], 0), &layouts[i]);
+        finger_event(SDL_EVENT_FINGER_MOTION, id, Touch_Button(&layouts[i], 0), &layouts[i]);
         drain();
         TEST_CHECK(pad.button[0] == 1.0f);
         finger_event(i % 2 ? SDL_EVENT_FINGER_UP : SDL_EVENT_FINGER_CANCELED, id,
-                     layouts[i].buttons[0], &layouts[i]);
+                     Touch_Button(&layouts[i], 0), &layouts[i]);
         drain();
         all_released();
     }
-    finger_event(SDL_EVENT_FINGER_DOWN, fake_windows[1].id, layouts[1].buttons[2],
+    finger_event(SDL_EVENT_FINGER_DOWN, fake_windows[1].id, Touch_Button(&layouts[1], 2),
                  &layouts[1]);
     drain();
     TEST_CHECK(pad.button[2] == 1.0f);
-    finger_event(SDL_EVENT_FINGER_MOTION, fake_windows[2].id, layouts[2].look,
+    finger_event(SDL_EVENT_FINGER_MOTION, fake_windows[2].id, Touch_Look(&layouts[2]),
                  &layouts[2]);
     drain();
     all_released();
-    finger_event(SDL_EVENT_FINGER_DOWN, 0, layouts[1].buttons[2], &layouts[1]);
+    finger_event(SDL_EVENT_FINGER_DOWN, 0, Touch_Button(&layouts[1], 2), &layouts[1]);
     drain();
     TEST_CHECK(pad.events == 0);
-    finger_event(SDL_EVENT_FINGER_DOWN, fake_windows[2].id, layouts[2].buttons[1],
+    finger_event(SDL_EVENT_FINGER_DOWN, fake_windows[2].id, Touch_Button(&layouts[2], 1),
                  &layouts[2]);
     drain();
     set_touch(false);
-    finger_event(SDL_EVENT_FINGER_DOWN, fake_windows[2].id, layouts[2].buttons[3],
+    finger_event(SDL_EVENT_FINGER_DOWN, fake_windows[2].id, Touch_Button(&layouts[2], 3),
                  &layouts[2]);
     drain();
     all_released();

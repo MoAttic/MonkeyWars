@@ -47,7 +47,7 @@ static void hit_test(DetHash *hash, const MoTechTouchLayout *layout) {
         for (size_t p = 0; p < sizeof at / sizeof at[0]; ++p) {
             TEST_CHECK(IN_TouchFinger(1, at[p].x, at[p].y, true) == MOTECH_OK);
             (void)Det_Frame(hash);
-            for (int other = 0; other < MOTECH_TOUCH_BUTTONS; ++other) {
+            for (uint32_t other = 0; other < MOTECH_TOUCH_BUTTONS; ++other) {
                 static const int target[MOTECH_TOUCH_BUTTONS] = {IN_ACT_R, IN_ACT_DRIGHT,
                                                                  IN_ACT_DLEFT, IN_ACT_DUP};
                 TEST_CHECK(IN_ActionDown(0, target[other]) == (other == i));

@@ -907,7 +907,7 @@ const R_Shot *R_ShotFor(unsigned type) {
 }
 
 /**
- * Tells whether an effect leaves smoke and soot, which nobody sees.
+ * Tells whether an effect leaves soot, which nobody sees.
  *
  * @param type Not read.
  * @return False.
@@ -1291,6 +1291,16 @@ void R_Smoke_Reset(void) {
 }
 
 /**
+ * Gives the scale of the plume of a blast, which leaves none.
+ *
+ * @param type Not read.
+ * @return 0.
+ */
+float R_Smoke_BlastScale(unsigned type) {
+    return 0.0f;
+}
+
+/**
  * Tells that a blast leaves no smoke.
  *
  * @param position Not read.
@@ -1310,14 +1320,24 @@ void R_Smoke_Advance(float seconds) {
 }
 
 /**
- * Gives the puffs to draw, of which there are none.
+ * Gives the plumes to draw, of which there are none.
  *
  * @param out Not written.
  * @param capacity Not read.
  * @return 0.
  */
-size_t R_Smoke_Puffs(R_SmokePuff *out, size_t capacity) {
+size_t R_Smoke_Clouds(R_SmokeCloud *out, size_t capacity) {
     return 0;
+}
+
+/**
+ * Gives the share of its alpha a puff keeps, which is none.
+ *
+ * @param depth Not read.
+ * @return 0.
+ */
+float R_Smoke_NearShare(float depth) {
+    return 0.0f;
 }
 
 /**
@@ -1334,11 +1354,12 @@ void R_Smoke_Corners(const R_SmokePuff *puff, const float right[3], const float 
 }
 
 /**
- * Gives the mask of a puff.
+ * Gives a mask of the smoke.
  *
+ * @param kind Not read.
  * @return A mask that covers nothing.
  */
-const uint8_t *R_Smoke_Mask(void) {
+const uint8_t *R_Smoke_Mask(R_SmokeMask kind) {
     return smoke_mask;
 }
 

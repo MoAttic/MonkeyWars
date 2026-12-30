@@ -24,6 +24,7 @@
 #include "COMMON/CCOLLISIONINFO2_T.H"
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 #include "renderer/r_shots.h"
+#include "renderer/r_smoke.h"
 
 /* Updates a particle for one frame: slows the frame step of a particle whose owner is slowed, kills it or bounces it off
  * its target when its type's rule says so (the German cartridge has a gentler rule table), advances its spin and size
@@ -152,8 +153,6 @@ static bool ends_in_fallen(Shared_Particle *particle) {
     return true;
 }
 
-/* The small explosion effect: the fireball. Every other blast leaves the larger plume. */
-enum { BLAST_SMALL = 1001 };
 static constexpr u32 BLOOD_COLOURED = 0x2000000U; /* a descriptor flag: it takes the blood colour */
 extern char g_actorParticleScene;
 
@@ -468,6 +467,15 @@ static bool step_free(Shared_Particle *particle, f32 frameStep) {
     return true;
 }
 
+/* A blast leaves its smoke in the first step of its life. */
+static void leave_smoke(const Shared_Particle *particle, f32 frameStep) {
+    const f32 scale = particle->time < frameStep ? R_Smoke_BlastScale((unsigned)particle->inst.type) : 0.0f;
+
+    if (scale > 0.0f) {
+        Fx_SpawnBlastSmoke((RibbonWorld *)&g_actorParticleScene, particle->inst.pos, scale);
+    }
+}
+
 /* Per-frame step of one live particle: resolves target hit and death, grows and spins it,
  * applies influence to nearby players, then runs the move and collision passes. */
 void Particle_Update(Shared_Particle *particle, f32 frameStep) {
@@ -476,11 +484,7 @@ void Particle_Update(Shared_Particle *particle, f32 frameStep) {
     if (particle->time < 0.0f) {
         return;
     }
-    /* A blast leaves its smoke in the first step of its life. */
-    if (particle->time < frameStep && R_ShotIsBlast(particle->inst.type)) {
-        Fx_SpawnBlastSmoke((RibbonWorld *)&g_actorParticleScene, particle->inst.pos,
-                           particle->inst.type == BLAST_SMALL ? 1.0f : 1.6f);
-    }
+    leave_smoke(particle, frameStep);
     frameStep = owner_frame_step(particle, frameStep);
     if (BITS_HAS(particle->flags, 0x20000U)) {
         restart_life(particle);

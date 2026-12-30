@@ -274,8 +274,19 @@ static bool DrawBloodMarks(void) {
     return DrawSplatters(R_DECAL_OIL, TEXTURE_PALETTE_STORED) || blood;
 }
 
-/* The right and up of the view being drawn, read from the gradients of its clip x and y. False outside a camera draw. */
-static bool ViewBasis(f32 right[3], f32 up[3]) {
+/* The view being drawn: its unit right, up and ahead, and what a depth along ahead starts from. */
+typedef struct FxView {
+    f32 right[3], up[3], ahead[3];
+    f32 offset;
+} FxView;
+
+/* How far before the eye a point lies. */
+static f32 ViewDepth(const FxView *view, const f32 point[3]) {
+    return point[0] * view->ahead[0] + point[1] * view->ahead[1] + point[2] * view->ahead[2] + view->offset;
+}
+
+/* Reads the view being drawn from the gradients of its clip x, y and w. False outside a camera draw. */
+static bool ReadView(FxView *view) {
     const CameraViewState *active = Camera_ActiveViewState();
     const CameraViewState *seat;
     f32 projection[16];
@@ -296,44 +307,74 @@ static bool ViewBasis(f32 right[3], f32 up[3]) {
     }
     const f32 wide = sqrtf(projection[0] * projection[0] + projection[4] * projection[4] + projection[8] * projection[8]);
     const f32 tall = sqrtf(projection[1] * projection[1] + projection[5] * projection[5] + projection[9] * projection[9]);
-    if (!(wide > 0.0f) || !(tall > 0.0f)) {
+    const f32 deep = sqrtf(projection[3] * projection[3] + projection[7] * projection[7] + projection[11] * projection[11]);
+    if (!(wide > 0.0f) || !(tall > 0.0f) || !(deep > 0.0f)) {
         return false;
     }
     for (k = 0; k < 3; k++) {
-        right[k] = projection[4 * k] / wide;
-        up[k] = projection[4 * k + 1] / tall;
+        view->right[k] = projection[4 * k] / wide;
+        view->up[k] = projection[4 * k + 1] / tall;
+        view->ahead[k] = projection[4 * k + 3] / deep;
     }
+    view->offset = projection[15] / deep;
     return true;
 }
 
-static bool DrawSmoke(void) {
-    static R_SmokePuff puffs[R_SMOKE_PLUMES * R_SMOKE_PUFFS];
-    static const u16 indices[6] = {0, 1, 2, 2, 3, 0};
-    /* A pale warm grey, which stands apart from the walls of a level in either lighting. */
-    static const f32 grey[3] = {0.66f, 0.634f, 0.60f};
+/* Writes the records of the puffs of a plume that the view sees, around its origin, and returns how many puffs it wrote. */
+static u32 PlaceSmoke(const R_SmokeCloud *cloud, const FxView *view, FxRecord records[R_SMOKE_PUFFS * 4]) {
     const f32 full = (f32)(R_SMOKE_MASK_SIZE * FX_UV_ONE);
     const f32 uv[4][2] = {{0.0f, 0.0f}, {full, 0.0f}, {full, full}, {0.0f, full}};
-    const size_t count = R_Smoke_Puffs(puffs, R_SMOKE_PLUMES * R_SMOKE_PUFFS);
-    f32 right[3];
-    f32 up[3];
-    size_t i;
-    s32 c;
+    u32 count = 0;
 
-    if (count == 0 || !ViewBasis(right, up)) {
+    for (size_t i = 0; i < cloud->puff_count; i++) {
+        const R_SmokePuff *puff = &cloud->puffs[i];
+        const u8 alpha = FxByte(puff->alpha * R_Smoke_NearShare(ViewDepth(view, puff->position)));
+        f32 corners[4][3];
+        if (alpha == 0) {
+            continue;
+        }
+        R_Smoke_Corners(puff, view->right, view->up, corners);
+        for (u32 c = 0; c < 4; c++) {
+            FxRecord *record = &records[count * 4 + c];
+            *record = RecordAt(corners[c], cloud->origin, FX_SMOKE_STEPS, uv[c][0], uv[c][1]);
+            record->a = alpha;
+        }
+        count++;
+    }
+    return count;
+}
+
+/* The smoke of the blasts, one draw a plume. Its picture runs from the dark to the light colour of the plume, so the lumps
+ * of a cloud stand out from a dark and from a bright wall in either lighting. */
+static bool DrawSmoke(void) {
+    static const u16 quad[6] = {0, 1, 2, 2, 3, 0};
+    static R_SmokeCloud clouds[R_SMOKE_PLUMES];
+    const size_t count = R_Smoke_Clouds(clouds, R_SMOKE_PLUMES);
+    u16 indices[R_SMOKE_PUFFS * 6];
+    FxView view;
+
+    if (count == 0 || !ReadView(&view)) {
         return false;
     }
-    BeginTintedDraws();
-    Effect_SetIntensity(R_Smoke_Mask(), R_SMOKE_MASK_SIZE, R_SMOKE_MASK_SIZE);
-    for (i = 0; i < count; i++) {
-        f32 corners[4][3];
-        FxRecord records[4];
-        R_Smoke_Corners(&puffs[i], right, up, corners);
-        for (c = 0; c < 4; c++) {
-            records[c] = RecordAt(corners[c], puffs[i].position, FX_SMOKE_STEPS, uv[c][0], uv[c][1]);
+    for (u32 i = 0; i < R_SMOKE_PUFFS * 6; i++) {
+        indices[i] = (u16)(i / 6 * 4 + quad[i % 6]);
+    }
+    Effect_Begin();
+    Effect_SetBlend(R_BLEND_ALPHA);
+    Effect_SetMix(R_MIX_DUOTONE_FADED);
+    Effect_SetVertexColor(true);
+    Effect_SetIntensity(R_Smoke_Mask(R_SMOKE_MASK_BILLOW), R_SMOKE_MASK_SIZE, R_SMOKE_MASK_SIZE);
+    for (size_t i = 0; i < count; i++) {
+        const R_SmokeCloud *cloud = &clouds[i];
+        FxRecord records[R_SMOKE_PUFFS * 4];
+        const u32 puffs = PlaceSmoke(cloud, &view, records);
+        if (puffs == 0) {
+            continue;
         }
-        PlaceRecords(puffs[i].position, FX_SMOKE_STEPS);
-        SetTint(grey, puffs[i].alpha);
-        Effect_Check(Effect_DrawTriangles(records, 4, indices, 6));
+        PlaceRecords(cloud->origin, FX_SMOKE_STEPS);
+        Effect_SetPrim(FxByte(cloud->light[0]), FxByte(cloud->light[1]), FxByte(cloud->light[2]), 255);
+        Effect_SetEnv(FxByte(cloud->dark[0]), FxByte(cloud->dark[1]), FxByte(cloud->dark[2]), 255);
+        Effect_Check(Effect_DrawTriangles(records, puffs * 4, indices, puffs * 6));
     }
     return true;
 }
@@ -376,15 +417,17 @@ enum { FX_LINE_PIECES = 64 };
 
 void Fx_DrawLine(CVector3 from, CVector3 to, f32 width, const f32 color[3], f32 alpha) {
     static const u16 indices[6] = {0, 1, 2, 2, 3, 0};
-    /* The middle row of the puff mask runs across the line, so it fades to both edges and to no end. */
+    /* The middle row of the stroke mask runs across the line, so it fades to both edges and to no end. */
     const f32 full = (f32)(R_SMOKE_MASK_SIZE * FX_UV_ONE), middle = 0.5f * full;
     const f32 first[3] = {from.x, from.y, from.z}, way[3] = {to.x - from.x, to.y - from.y, to.z - from.z};
     const f32 length = sqrtf(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
-    f32 right[3], up[3], side[3];
+    FxView view;
+    f32 side[3];
 
-    if (!(length > 0.0f) || !ViewBasis(right, up)) {
+    if (!(length > 0.0f) || !ReadView(&view)) {
         return;
     }
+    const f32 *const right = view.right, *const up = view.up;
     const f32 look[3] = {right[1] * up[2] - right[2] * up[1], right[2] * up[0] - right[0] * up[2], right[0] * up[1] - right[1] * up[0]};
     side[0] = way[1] * look[2] - way[2] * look[1];
     side[1] = way[2] * look[0] - way[0] * look[2];
@@ -396,7 +439,7 @@ void Fx_DrawLine(CVector3 from, CVector3 to, f32 width, const f32 color[3], f32 
     const s32 wanted = (s32)ceilf(length / FX_LINE_PIECE), pieces = wanted < FX_LINE_PIECES ? wanted : FX_LINE_PIECES;
     BeginTintedDraws();
     Effect_SetBlend(R_BLEND_ADDITIVE);
-    Effect_SetIntensity(R_Smoke_Mask(), R_SMOKE_MASK_SIZE, R_SMOKE_MASK_SIZE);
+    Effect_SetIntensity(R_Smoke_Mask(R_SMOKE_MASK_STROKE), R_SMOKE_MASK_SIZE, R_SMOKE_MASK_SIZE);
     SetTint(color, alpha);
     for (s32 piece = 0; piece < pieces; piece++) {
         f32 ends[2][3], origin[3], corners[4][3];
@@ -425,7 +468,9 @@ void Fx_RegisterMasks(void) {
     u32 kind;
 
     Effect_MaterialIntensity(g_materialIntensityMaskTexture, FX_IMPACT_SIDE, FX_IMPACT_SIDE);
-    Effect_MaterialIntensity(R_Smoke_Mask(), R_SMOKE_MASK_SIZE, R_SMOKE_MASK_SIZE);
+    for (kind = 0; kind < R_SMOKE_MASKS; kind++) {
+        Effect_MaterialIntensity(R_Smoke_Mask((R_SmokeMask)kind), R_SMOKE_MASK_SIZE, R_SMOKE_MASK_SIZE);
+    }
     for (kind = 0; kind < R_GLOW_KINDS; kind++) {
         Effect_MaterialIntensity(R_PropGlow_Mask((R_GlowKind)kind), R_GLOW_MASK_SIZE, R_GLOW_MASK_SIZE);
     }

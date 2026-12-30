@@ -89,7 +89,7 @@ static void keep_transform(struct LevelActor *actor, struct Dest *behavior) {
 
 /** Names the fighter of a preview as a match does, with its character and the skin it wears and no role. */
 static Shared_PlayerSettingsRecord fighter_of(const LevelActor *actor) {
-    return (Shared_PlayerSettingsRecord){.character = (u8)((const ActorDefinitionHeader *)actor->definition)->character,
+    return (Shared_PlayerSettingsRecord){.character = (s8)((const ActorDefinitionHeader *)actor->definition)->character,
                                          .variant = (u8)actor->renderPass};
 }
 

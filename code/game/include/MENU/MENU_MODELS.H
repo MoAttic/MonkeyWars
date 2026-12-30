@@ -20,7 +20,7 @@ void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record);
 /**
  * Places the item a player turns on the loadout page, with no model yet.
  * @param item Receives the placement.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below UI_SELECT_PLAYERS.
  */
 void Menu_PlaceLoadoutItem(struct MenuModelItem *item, s32 player);
 

@@ -33,7 +33,7 @@ void PlayerStore_Close(void);
 
 /**
  * Seats a player of a Controller Pak in a profile, with the record of the game or mod that is played.
- * @param player The profile, 0 to 3.
+ * @param player The profile, below IN_PLAYERS.
  * @param slot The controller whose pak it is.
  * @param place The place of the player on the pak.
  * @return MOTECH_OK, or the error of the pak or of the save file, which leaves the profile with no player.
@@ -48,28 +48,28 @@ void PlayerStore_GameChanged(void);
 
 /**
  * Tells whether a profile holds a player of a Controller Pak. A player made for the visit and a guest have no store.
- * @param seat The profile, 0 to 3.
+ * @param seat The profile, below IN_PLAYERS.
  * @return True for a player with a store.
  */
 bool PlayerStore_Has(int seat);
 
 /**
  * Tells whether the match counts for the record of a player.
- * @param seat The settings record of the player, 0 to 3.
+ * @param seat The settings record of the player, below IN_PLAYERS.
  * @return False for a match whose arena, match type, fighter or weapons are not those of the cartridge, and for another number.
  */
 bool PlayerStore_KeepsRecord(int seat);
 
 /**
  * Writes the progress of a player to its store: the record of a match that counts for it, else the save file.
- * @param seat The profile, 0 to 3, which holds a player with a store.
+ * @param seat The profile, below IN_PLAYERS, which holds a player with a store.
  * @return MOTECH_OK, or the refusal of the pak or of the file.
  */
 int PlayerStore_Write(int seat);
 
 /**
  * Finds the save file of a player, which opens when the player is another one than before.
- * @param seat The profile, 0 to 3.
+ * @param seat The profile, below IN_PLAYERS.
  * @return The save, in memory alone for a player with no store, or nullptr for one that cannot be used, with its reason on stderr.
  */
 PlayerSave *PlayerStore_Save(int seat);

@@ -25,7 +25,7 @@ static Seat seats[IN_PLAYERS];
 /**
  * Tells whether a seat number exists.
  * @param seat Zero based seat.
- * @return True for 0 to 3.
+ * @return True for a seat below IN_PLAYERS.
  */
 static bool seat_ok(int seat)
 {
@@ -58,7 +58,7 @@ static MoTechPadType pad_type_of(SDL_GamepadType type)
 
 /**
  * Binds an opened pad to a seat.
- * @param seat Zero based seat 0 to 3.
+ * @param seat Zero based seat below IN_PLAYERS.
  * @param pad The open pad.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID.
  */
@@ -84,7 +84,7 @@ int IN_SeatBind(int seat, SDL_Gamepad *pad)
 
 /**
  * Releases the pad of a seat.
- * @param seat Zero based seat 0 to 3.
+ * @param seat Zero based seat below IN_PLAYERS.
  */
 void IN_SeatUnbind(int seat)
 {
@@ -96,7 +96,7 @@ void IN_SeatUnbind(int seat)
 
 /**
  * Shows the keyboard family on a seat because keyboard or mouse input arrived for it.
- * @param seat Zero based seat 0 to 3. A seat out of range is ignored.
+ * @param seat Zero based seat below IN_PLAYERS. A seat out of range is ignored.
  */
 void IN_SeatInputKeyboard(int seat)
 {
@@ -106,7 +106,7 @@ void IN_SeatInputKeyboard(int seat)
 
 /**
  * Shows the family of the pad of a seat because pad input arrived for it.
- * @param seat Zero based seat 0 to 3. A seat out of range is ignored.
+ * @param seat Zero based seat below IN_PLAYERS. A seat out of range is ignored.
  */
 void IN_SeatInputPad(int seat)
 {

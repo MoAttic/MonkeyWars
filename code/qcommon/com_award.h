@@ -11,7 +11,7 @@
  *   badge all [profile]             the same as mask with every bit set
  *   badge none [profile]            the same as mask 0
  *
- * medal, icon and unlock take the same words. profile is 0 to 3, or all, and is all when left out. */
+ * medal, icon and unlock take the same words. profile is 0 to 7, or all, and is all when left out. */
 #ifndef COM_AWARD_H
 #define COM_AWARD_H
 #include <stdbool.h>

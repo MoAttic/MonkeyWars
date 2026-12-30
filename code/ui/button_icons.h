@@ -55,7 +55,7 @@ const char *input_family_name(InputFamily family);
  * the east face button A. Returns MOTECH_OK with *out set, or MOTECH_ERR_INVALID with *out unchanged. */
 int input_family_detect(int pad_type, unsigned vendor, unsigned product, int east_label_a, InputFamily *out);
 
-/* The prompt family of a seat, read from the seat the input layer binds a pad to (input/in_seat.h). port is 0 to 3.
+/* The prompt family of a seat, read from the seat the input layer binds a pad to (input/in_seat.h). port is below IN_PLAYERS.
  * Returns MOTECH_OK with *out set, or MOTECH_ERR_INVALID with *out unchanged for a port out of range. input_menu_family
  * reads the seat of Player 1. */
 int input_player_family(int port, InputFamily *out);

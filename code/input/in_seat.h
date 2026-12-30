@@ -24,7 +24,7 @@ extern "C" {
 /**
  * Binds an opened pad to a seat. The family comes from motech_prompt_detect over the SDL type, the ids and the label of
  * the east face button. A Nintendo family pad starts with the east confirm layout, every other pad with the south one.
- * @param seat Zero based seat 0 to 3.
+ * @param seat Zero based seat below IN_PLAYERS.
  * @param pad The open pad, read once for its type, ids and button label. The seat keeps no handle.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a seat out of range, a null pad or a pad type MoTech does not know.
  */
@@ -32,7 +32,7 @@ int IN_SeatBind(int seat, struct SDL_Gamepad *pad);
 
 /**
  * Releases the pad of a seat. The seat reads as the keyboard family with the south confirm layout again.
- * @param seat Zero based seat 0 to 3. A seat out of range is ignored.
+ * @param seat Zero based seat below IN_PLAYERS. A seat out of range is ignored.
  */
 void IN_SeatUnbind(int seat);
 

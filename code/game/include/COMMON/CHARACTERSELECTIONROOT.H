@@ -42,7 +42,7 @@ struct SelectionScreenPlayer;
  * Loads the preview model of the character a player's entry names, placed by the roster table for that player's panel. A
  * pack character has no preview model to load: its bay is drawn from its look.
  * @param entry Entry of the player, with its character key or pack kind set.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below UI_SELECT_PLAYERS.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a slot out of range, a key the roster lacks or a pack character the cast lacks,
  *         or MOTECH_ERR_NOT_FOUND when the loaded world holds no such model.
  */
@@ -69,7 +69,7 @@ void Menu_AssignPicks(void);
 
 /**
  * Finds the seat of the page whose cursor the input of a player moves.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below UI_SELECT_PLAYERS.
  * @return The seat, or SELECT_NOBODY.
  */
 s32 Menu_DrivenSeat(s32 player);
@@ -144,7 +144,7 @@ void Menu_OpenCharacters(bool open[]);
 
 /**
  * Gives a choosing player the character of a roster row or of the cast. Another character starts in its first costume.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below UI_SELECT_PLAYERS.
  * @param row Row of the roster table, or 17 plus the place of a pack character in the cast.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing, a row out of range, a locked character or a pack
  *         character that is hidden, locked or not offered by the play mode, or the refusal of the preview.
@@ -187,7 +187,7 @@ TrialsShow Menu_PackShow(int place);
 
 /**
  * Finds the character a player starts on.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below UI_SELECT_PLAYERS.
  * @return The kind of the player in the entry table, or the first fighter of the pack a campaign is played with.
  */
 s32 Menu_FirstKind(s32 player);
@@ -197,14 +197,14 @@ bool Menu_InTrial(void);
 
 /**
  * Tells whether a bot plays a seat of the Trial being set up.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below UI_SELECT_PLAYERS.
  * @return True for Player 2 when a bot was chosen for it.
  */
 bool Menu_SeatIsBot(s32 player);
 
 /**
  * Counts the costumes a player's profile holds for a character.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below UI_SELECT_PLAYERS.
  * @param key Character key.
  * @return The count, at least 1.
  */
@@ -216,7 +216,7 @@ struct ModelPreview;
  * Loads the portrait of a seated player's character for the loadout page.
  * @param model Receives the preview.
  * @param character Character number of the match settings.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below UI_SELECT_PLAYERS.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a slot out of range or a character the roster lacks, or MOTECH_ERR_NOT_FOUND when
  *         the loaded world holds no such model.
  */
@@ -224,7 +224,7 @@ int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 playe
 
 /**
  * Steps a choosing player's costume to the next one the profile unlocked for the character.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below UI_SELECT_PLAYERS.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a player who is not choosing.
  */
 int Menu_StepPlayerCostume(s32 player);
@@ -239,7 +239,7 @@ int Menu_ConfirmPlayerCharacter(s32 player);
 
 /**
  * Takes back the character a player confirmed. The other players keep theirs.
- * @param player Player slot 0 to 3.
+ * @param player Player slot below UI_SELECT_PLAYERS.
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a player who has not confirmed.
  */
 int Menu_ReopenPlayerCharacter(s32 player);

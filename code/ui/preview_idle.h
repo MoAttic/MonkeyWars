@@ -20,7 +20,7 @@ extern "C" {
 #define PREVIEW_ACTOR_MENU_ANIMATES 0x2000u
 /* The most game ticks one draw advances: a stalled window that comes back does not jump the model through its idle loop. */
 #define PREVIEW_IDLE_STEP_MAX 4.0f
-/* How many previews are tracked at once: a four player split shows four busts. */
+/* How many previews are tracked at once: the character page shows eight busts at most. */
 #define PREVIEW_IDLE_SLOTS 8
 
 typedef struct {

@@ -145,10 +145,11 @@ bool Equip_PlayerIsChoosing(s32 player) {
 }
 
 /**
- * Gives the racks of the players to their run and opens the page that follows.
+ * Gives the racks of the players to their run and goes back to its map. The page closes before its state goes, so a refusal
+ * leaves both as they stand.
  * @return MOTECH_OK, or the refusal of a rack or of the page.
  */
-static int confirm_run_racks(void) {
+static int give_run_racks(void) {
     for (s32 player = 0; player < EQUIP_PLAYERS; player++) {
         const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
         if (panel->state == EQUIP_PANEL_EMPTY || panel->mode == EQUIP_MODE_FIXED) {
@@ -159,14 +160,30 @@ static int confirm_run_racks(void) {
             return status;
         }
     }
-    Equip_EndSelection();
-    return TrialsFlow_AfterRacks();
+    const int left = TrialsFlow_AfterRacks();
+    if (left == MOTECH_OK) {
+        Equip_EndSelection();
+    }
+    return left;
 }
 
 /**
- * Confirms a player's loadout. The last confirm writes every loadout to the match and opens the page that follows.
+ * Confirms the racks of a run. After a refusal every player chooses again, so nobody stands confirmed on a page that stays.
+ * @return MOTECH_OK, or the refusal of a rack or of the page.
+ */
+static int confirm_run_racks(void) {
+    const int status = give_run_racks();
+    for (s32 player = 0; status != MOTECH_OK && player < EQUIP_PLAYERS; player++) {
+        (void)Equip_ReopenSelection(player); /* refuses a player with no seat alone */
+    }
+    return status;
+}
+
+/**
+ * Confirms a player's loadout. The last confirm writes every loadout to the match and opens the page that follows. In a run it
+ * goes back to the map, and a refusal lets every player choose again.
  * @param player Player slot 0 to 3.
- * @return MOTECH_OK or MOTECH_ERR_INVALID.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or the refusal of the page.
  */
 int Equip_ConfirmSelection(s32 player) {
     const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;

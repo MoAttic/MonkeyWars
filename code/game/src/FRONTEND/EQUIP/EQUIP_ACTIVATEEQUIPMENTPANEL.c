@@ -87,7 +87,7 @@ static bool item_shut(s32 player, s32 category, s32 value) {
 
 /**
  * Turns the item of the column under a player's cursor to the next one that no paired column holds and that the player may
- * take.
+ * take. With none of those the column stays as it is, and an empty one stays empty.
  * @param player Player slot.
  * @param step Below zero turns back, any other value turns forward.
  */

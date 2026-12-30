@@ -151,7 +151,8 @@ static void snapshot_characters(UI_SelectState *state) {
 }
 
 /**
- * Copies the loadout of every seated player, each item by its badge and the one under the cursor by its name.
+ * Copies the loadout of every seated player, each item by its badge and the one under the cursor by its name. An empty slot has
+ * the badge -1 and no name.
  * @param state Receives them.
  */
 static void snapshot_loadouts(UI_SelectState *state) {
@@ -175,6 +176,10 @@ static void snapshot_loadouts(UI_SelectState *state) {
         state->waiting[player] = Menu_BayWaits(player);
         for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS && !loadout->fixed; column++) {
             EquipItem item;
+            if (panel->values[column] < 0) {
+                loadout->badge[column] = -1; /* an empty slot of a run stays empty */
+                continue;
+            }
             if (!Equip_ItemAt(column, panel->values[column], &item)) {
                 /* The weapon was hidden while the page stood open. The column goes back to its first item. */
                 g_equipmentAndResultsScreen->panels[player].values[column] = 0;

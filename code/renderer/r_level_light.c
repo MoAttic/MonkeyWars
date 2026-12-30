@@ -70,6 +70,7 @@ void R_LevelLightFree(R_LevelLight *light) {
     Pack_BakedLightFree(&light->bake);
     free(light->walls);
     free(light->skins);
+    free(light->boxes);
     free(light->walled);
     free(light);
 }
@@ -133,7 +134,7 @@ void R_LevelLightForget(void) {
 
 /** What a kept light takes with the walls that were handed over while it was on screen. */
 static size_t light_bytes(const R_LevelLight *light) {
-    return light->bytes + light->wall_capacity * (sizeof *light->walls + sizeof *light->skins);
+    return light->bytes + light->wall_capacity * (sizeof *light->walls + sizeof *light->skins + sizeof *light->boxes);
 }
 
 void R_LevelLightSweep(void) {
@@ -169,6 +170,98 @@ size_t R_LevelLightWallsLeft(size_t *all) {
     return pieces - (s_light ? s_light->walled_count : 0u);
 }
 
+/** The most walls of a box that has no halves. */
+static constexpr uint32_t BOX_WALLS = 4;
+/** World units that a box is wider than its walls, more than the rounding of a line from a sun. */
+static constexpr float BOX_ROOM = 0.05f;
+
+/** Three times the middle of a wall along one axis. */
+static float wall_middle(const R_LevelLight *light, size_t wall, int axis) {
+    const float (*corner)[3] = (const float (*)[3])light->walls[wall];
+    return corner[0][axis] + corner[1][axis] + corner[2][axis];
+}
+
+/** Changes the places of two walls. */
+static void walls_swap(R_LevelLight *light, size_t a, size_t b) {
+    float corners[3][3];
+    memcpy(corners, light->walls[a], sizeof corners);
+    memcpy(light->walls[a], light->walls[b], sizeof corners);
+    memcpy(light->walls[b], corners, sizeof corners);
+    const R_WallSkin skin = light->skins[a];
+    light->skins[a] = light->skins[b];
+    light->skins[b] = skin;
+}
+
+/**
+ * Orders the walls of a box so that no wall of its first half stands past one of the second along the longest side of the box.
+ * @param light Light of the level.
+ * @param box The box.
+ */
+static void box_halve(R_LevelLight *light, const R_WallBox *box) {
+    int axis = 0;
+    for (int k = 1; k < 3; ++k)
+        axis = box->high[k] - box->low[k] > box->high[axis] - box->low[axis] ? k : axis;
+    const ptrdiff_t half = (ptrdiff_t)box->wall + (ptrdiff_t)(box->count / 2u);
+    ptrdiff_t low = (ptrdiff_t)box->wall, high = low + (ptrdiff_t)box->count - 1;
+    while (low < high) {
+        const float middle = wall_middle(light, (size_t)half, axis);
+        ptrdiff_t up = low, down = high;
+        while (up <= down) {
+            while (wall_middle(light, (size_t)up, axis) < middle)
+                ++up;
+            while (wall_middle(light, (size_t)down, axis) > middle)
+                --down;
+            if (up <= down)
+                walls_swap(light, (size_t)up++, (size_t)down--);
+        }
+        if (down < half)
+            low = up;
+        if (half < up)
+            high = down;
+    }
+}
+
+/** Sets the sides of a box around its walls. */
+static void box_fit(const R_LevelLight *light, R_WallBox *box) {
+    for (int k = 0; k < 3; ++k) {
+        box->low[k] = INFINITY;
+        box->high[k] = -INFINITY;
+        for (uint32_t i = 0; i < box->count * 3u; ++i) {
+            const float place = light->walls[box->wall + i / 3u][i % 3u][k];
+            box->low[k] = fminf(box->low[k], place - BOX_ROOM);
+            box->high[k] = fmaxf(box->high[k], place + BOX_ROOM);
+        }
+    }
+}
+
+/**
+ * Builds the tree of the last walls. A box with halves holds more than BOX_WALLS walls, so there are never more boxes than walls.
+ * @param light Light of the level.
+ * @param wall The first of the walls.
+ */
+static void boxes_add(R_LevelLight *light, size_t wall) {
+    R_WallBox later[32]; /* the second halves on the way down, one for each halving of a 32 bit count */
+    size_t waiting = 0;
+    const size_t begin = light->box_count;
+    if (light->wall_count > wall)
+        later[waiting++] = (R_WallBox){.wall = (uint32_t)wall, .count = (uint32_t)(light->wall_count - wall)};
+    while (waiting > 0) {
+        R_WallBox *box = &light->boxes[light->box_count++];
+        *box = later[--waiting];
+        box_fit(light, box);
+        if (box->count <= BOX_WALLS)
+            continue;
+        box_halve(light, box);
+        const uint32_t half = box->count / 2u;
+        later[waiting++] = (R_WallBox){.wall = box->wall + half, .count = box->count - half};
+        later[waiting++] = (R_WallBox){.wall = box->wall, .count = half};
+    }
+    for (size_t i = light->box_count; i-- > begin;) {
+        R_WallBox *box = &light->boxes[i];
+        box->next = box->count <= BOX_WALLS ? (uint32_t)i + 1u : light->boxes[light->boxes[i + 1u].next].next;
+    }
+}
+
 int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], const R_WallSkin *skins, size_t count) {
     if (!R_LevelLightWallsWanted(piece) || !triangles || !skins)
         return MOTECH_ERR_INVALID;
@@ -184,11 +277,16 @@ int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], const R
         if (!wider)
             return MOTECH_ERR_NOMEM;
         s_light->skins = wider;
+        R_WallBox *more = realloc(s_light->boxes, next * sizeof *more);
+        if (!more)
+            return MOTECH_ERR_NOMEM;
+        s_light->boxes = more;
         s_light->wall_capacity = next;
     }
     memcpy(s_light->walls + s_light->wall_count, triangles, count * sizeof *triangles);
     memcpy(s_light->skins + s_light->wall_count, skins, count * sizeof *skins);
     s_light->wall_count += count;
+    boxes_add(s_light, s_light->wall_count - count);
     s_light->walled[piece - 1u] = 1u;
     ++s_light->walled_count;
     return MOTECH_OK;
@@ -206,8 +304,27 @@ typedef struct Meeting {
 } Meeting;
 
 /**
- * Finds the nearest wall that a line crosses, from either side.
+ * Tells whether a part of a line runs through a box.
+ * @param box The box.
+ * @param from Start of the line.
+ * @param pace One over the line along each axis.
+ * @param first Where the part begins, as a share of the line.
+ * @param last Where it ends.
+ * @return True when they meet.
+ */
+static bool box_met(const R_WallBox *box, const float from[3], const float pace[3], float first, float last) {
+    for (int k = 0; k < 3; ++k) {
+        const float a = (box->low[k] - from[k]) * pace[k], b = (box->high[k] - from[k]) * pace[k];
+        first = fmaxf(first, fminf(a, b));
+        last = fminf(last, fmaxf(a, b));
+    }
+    return first <= last;
+}
+
+/**
+ * Finds the nearest wall of one box that a line crosses, from either side.
  * @param light Light of the level.
+ * @param box The box.
  * @param from Start of the line.
  * @param along The whole line.
  * @param first Where to begin, as a share of the line.
@@ -215,10 +332,10 @@ typedef struct Meeting {
  * @param where Receives the wall when there is one. Null when it is not wanted.
  * @return The place of the wall as a share of the line, or last when there is none.
  */
-static float wall_meet(const R_LevelLight *light, const float from[3], MoTechVec3 along, float first, float last,
-                       Meeting *where) {
+static float walls_meet(const R_LevelLight *light, const R_WallBox *box, const float from[3], MoTechVec3 along, float first,
+                        float last, Meeting *where) {
     float nearest = last;
-    for (size_t i = 0; i < light->wall_count; ++i) {
+    for (size_t i = box->wall; i < (size_t)box->wall + box->count; ++i) {
         const float (*corner)[3] = (const float (*)[3])light->walls[i];
         const MoTechVec3 e1 = between(corner[1], corner[0]), e2 = between(corner[2], corner[0]);
         const MoTechVec3 p = motech_vec3_cross(along, e2);
@@ -236,6 +353,37 @@ static float wall_meet(const R_LevelLight *light, const float from[3], MoTechVec
             if (where)
                 *where = (Meeting){.wall = i, .u = u, .v = v};
         }
+    }
+    return nearest;
+}
+
+/**
+ * Finds the nearest wall that a line crosses, from either side.
+ * @param light Light of the level.
+ * @param from Start of the line.
+ * @param along The whole line.
+ * @param first Where to begin, as a share of the line.
+ * @param last Where to end.
+ * @param where Receives the wall when there is one. Null when it is not wanted.
+ * @return The place of the wall as a share of the line, or last when there is none.
+ */
+static float wall_meet(const R_LevelLight *light, const float from[3], MoTechVec3 along, float first, float last,
+                       Meeting *where) {
+    /* A line that stands still along an axis gets a pace so high that only a box around it holds it. */
+    static constexpr float STILL = 1.0e-20f;
+    const float line[3] = {along.x, along.y, along.z};
+    float pace[3], nearest = last;
+    for (int k = 0; k < 3; ++k)
+        pace[k] = 1.0f / (fabsf(line[k]) < STILL ? STILL : line[k]);
+    for (size_t b = 0; b < light->box_count;) {
+        const R_WallBox *box = &light->boxes[b];
+        if (!box_met(box, from, pace, first, nearest)) {
+            b = box->next;
+            continue;
+        }
+        ++b;
+        if (box->count <= BOX_WALLS)
+            nearest = walls_meet(light, box, from, along, first, nearest, where);
     }
     return nearest;
 }

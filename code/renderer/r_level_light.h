@@ -28,6 +28,16 @@ typedef struct R_WallSkin {
     bool known;         /* false for a wall that is not drawn with the images */
 } R_WallSkin;
 
+/**
+ * A box around some of the walls of one piece, which stand in a row. The boxes of a piece form a tree in the order of a walk: the
+ * first half of a box follows it, and next leads past all that it holds.
+ */
+typedef struct R_WallBox {
+    float low[3], high[3]; /* world units, a little wider than the walls */
+    uint32_t wall, count;  /* the first of its walls and their number */
+    uint32_t next;
+} R_WallBox;
+
 /** What a look into the level meets. */
 typedef struct R_LevelLook {
     float distance;  /* world units, the limit of the look without a wall */
@@ -49,6 +59,8 @@ typedef struct R_LevelLight {
     float (*walls)[3][3];
     R_WallSkin *skins; /* one for each wall */
     size_t wall_count, wall_capacity;
+    R_WallBox *boxes; /* the trees of the pieces, one after the other, with the room of the walls */
+    size_t box_count;
     uint8_t *walled;
     size_t walled_count;
     uint64_t serial;           /* counted from 1, another one each time a level came on screen */

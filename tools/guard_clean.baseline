@@ -498,7 +498,6 @@ clean.no-void-error-discard code/assets/tests/test_pk3_vfs_inbox.c 29
 clean.no-void-error-discard code/audio/s_cues.c 4
 clean.no-void-error-discard code/audio/s_events.c 8
 clean.no-void-error-discard code/audio/s_output.c 1
-clean.no-void-error-discard code/audio/s_pack_cues.c 4
 clean.no-void-error-discard code/audio/tests/test_s_options.c 1
 clean.no-void-error-discard code/client/cl_capture.c 3
 clean.no-void-error-discard code/client/cl_framerate.c 4

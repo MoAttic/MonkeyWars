@@ -9,7 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-constexpr size_t S_CUE_PATH = 128;
+constexpr size_t S_CUE_PATH = 160;
 /** The room for the id of a pack or of an owner of its cues. */
 constexpr size_t S_CUE_PACK_ID = 65;
 /** The first number of a pack cue and of a pack track. The cues and tracks of the cartridge stand below it. */
@@ -112,24 +112,6 @@ const S_Cue *S_CuesTrack(const S_CueTable *table, uint32_t id);
  * @param table The table, may be null.
  */
 void S_CuesFree(S_CueTable *table);
-
-struct Com_Json;
-
-/**
- * Reads the path, gain and loop flag of a row.
- * @param row The row object.
- * @param out Receives the three members.
- * @return Null, or the name of the first member that is missing or out of range.
- */
-const char *S_CuesReadSound(const struct Com_Json *row, S_Cue *out);
-
-/**
- * Reads the loop points, pitch and falloff of a sound cue, after S_CuesReadSound.
- * @param row The row object.
- * @param out Receives the members.
- * @return Null, or the name of the first member that is missing or out of range.
- */
-const char *S_CuesReadCue(const struct Com_Json *row, S_Cue *out);
 
 /** Who a pack cue belongs to. */
 typedef enum S_CueOwner : uint8_t { S_OWNER_CHARACTER, S_OWNER_LEVEL, S_OWNER_PICKUP, S_OWNER_WEAPON } S_CueOwner;

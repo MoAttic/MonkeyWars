@@ -67,8 +67,14 @@ static bool read_integer(const Com_Json *row, const char *field, int64_t low, in
     return true;
 }
 
-/** Reads the path, gain and loop flag of a row, see s_cues.h. */
-const char *S_CuesReadSound(const Com_Json *row, S_Cue *out)
+/**
+ * Reads the path, gain and loop flag of a row.
+ *
+ * @param row The row.
+ * @param out Receives the three members.
+ * @return Null, or the name of the first member that is missing or out of range.
+ */
+static const char *read_sound(const Com_Json *row, S_Cue *out)
 {
     const Com_Json *path = Com_JsonMember(row, "path");
     const Com_Json *gain = Com_JsonMember(row, "gain");
@@ -90,8 +96,14 @@ const char *S_CuesReadSound(const Com_Json *row, S_Cue *out)
     return nullptr;
 }
 
-/** Reads the members only a sound cue has, see s_cues.h. */
-const char *S_CuesReadCue(const Com_Json *row, S_Cue *cue)
+/**
+ * Reads the loop points, pitch and falloff of a sound cue, after read_sound.
+ *
+ * @param row The row.
+ * @param cue Receives the members.
+ * @return Null, or the name of the first member that is missing or out of range.
+ */
+static const char *read_cue(const Com_Json *row, S_Cue *cue)
 {
     int64_t start, end, cents, base, reach, falloff;
     if (!read_integer(row, "loop_start", 0, UINT32_MAX, &start))
@@ -125,7 +137,7 @@ const char *S_CuesReadCue(const Com_Json *row, S_Cue *cue)
 static const char *read_cartridge_cue(const Com_Json *row, S_Cue *cue)
 {
     int64_t release, priority;
-    const char *bad = S_CuesReadCue(row, cue);
+    const char *bad = read_cue(row, cue);
     if (bad)
         return bad;
     if (!read_integer(row, "release_us", 0, S_CUE_RELEASE_MOST_US, &release))
@@ -188,7 +200,7 @@ static int read_rows(const Com_Json *doc, const char *name, const char *(*extra)
             rc = fail(why, capacity, name, i, "id", "is not below the pack numbers");
         if (rc == MOTECH_OK) {
             out[i].id = (uint32_t)Com_JsonGetInteger(id);
-            const char *bad = S_CuesReadSound(row, &out[i]);
+            const char *bad = read_sound(row, &out[i]);
             if (!bad)
                 bad = extra(row, &out[i]);
             if (bad)

@@ -281,7 +281,7 @@ static void extraction(MoTechExtractScreen *screen, SysBootFont *font)
     Test_Check(sys_boot_font_init(font, rgba, 16 * 6, 6 * 10, 1, widths, 0), "a font for the screen");
     const MoTechExtractTheme theme = sys_extract_theme();
     const MoTechExtractSummary summary = {.assets = 2u, .bytes = 4096u, .seconds = 1.0};
-    Test_Check(motech_extract_screen_init(screen, (MoTechExtractSounds){silent_whoosh, nullptr}) == MOTECH_OK &&
+    Test_Check(motech_extract_screen_init(screen, 1u, (MoTechExtractSounds){silent_whoosh, nullptr}) == MOTECH_OK &&
                    motech_extract_screen_fonts_ready(screen, &theme) == MOTECH_OK &&
                    motech_extract_screen_advance(screen, MOTECH_EXTRACT_PAUSE_SECONDS) == MOTECH_OK &&
                    motech_extract_screen_add_rom(screen, "NUS-NRWE-USA") == MOTECH_OK &&

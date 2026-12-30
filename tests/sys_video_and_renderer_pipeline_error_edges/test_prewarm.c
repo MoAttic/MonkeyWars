@@ -69,7 +69,7 @@ static void extraction(void) {
     CHECK(sys_boot_font_init(&font, rgba, 16 * 10, 6 * 10, 1, widths, 0));
     static MoTechExtractScreen screen;
     const MoTechExtractTheme theme = sys_extract_theme();
-    CHECK(motech_extract_screen_init(&screen, (MoTechExtractSounds){silent_whoosh, NULL}) == MOTECH_OK);
+    CHECK(motech_extract_screen_init(&screen, 1u, (MoTechExtractSounds){silent_whoosh, NULL}) == MOTECH_OK);
     CHECK(motech_extract_screen_fonts_ready(&screen, &theme) == MOTECH_OK);
     CHECK(motech_extract_screen_advance(&screen, MOTECH_EXTRACT_PAUSE_SECONDS) == MOTECH_OK);
     CHECK(motech_extract_screen_add_rom(&screen, "NUS-NRWE-USA") == MOTECH_OK);

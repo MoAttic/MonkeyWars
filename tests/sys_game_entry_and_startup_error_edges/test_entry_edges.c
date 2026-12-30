@@ -585,8 +585,12 @@ static int bar_step(void *context) {
     startup_bar_fail(&bar, "disk full");
     Test_Check(bar.plan.failed[SYS_BOOT_STAGE_VERIFY], "the check of the packs failed");
 
-    extract_open();
-    Test_Check(extract_start.open && extract_start.screen.phase == MOTECH_EXTRACT_FONTS, "a screen at its font step");
+    extract_open(inst_game.dump_count + 1u);
+    Test_Check(extract_start.open && extract_start.screen.rom_slots == inst_game.dump_count, "a place for every edition");
+    extract_open(1u);
+    Test_Check(extract_start.open && extract_start.screen.phase == MOTECH_EXTRACT_FONTS &&
+                   extract_start.screen.rom_slots == 1u,
+               "a screen at its font step with a place for the ROM");
     startup_bar_progress(0.5f, "Reading a.z64  (0 / 1)", &bar);
     Test_Check(!strcmp(extract_start.screen.status, "Reading a.z64  (0 / 1)") &&
                    fabsf(extract_start.screen.fraction - 0.35f) < 1e-6f,
@@ -606,7 +610,7 @@ static int bar_step(void *context) {
     extract_finish(false);
     Test_Check(!extract_start.open && extract_start.screen.phase == MOTECH_EXTRACT_COMPLETE, "a completed screen");
 
-    extract_open();
+    extract_open(0u);
     extract_finish(false);
     Test_Check(!extract_start.open && extract_start.screen.phase != MOTECH_EXTRACT_COMPLETE,
                "a screen with no ROM completes nothing");

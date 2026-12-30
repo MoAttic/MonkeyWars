@@ -992,7 +992,7 @@ static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene
     return ok;
 }
 
-/* The materials of the extraction screen: flat, the font's atlas and the wordmark, all blended for the whoosh. */
+/* The materials of the extraction screen: flat, the font's atlas and the wordmark, blended for the edges of the letters. */
 static const R_Material extract_materials[SYS_EXTRACT_SKINS] = {
     {.texture_index = R_TEXTURE_NONE, .alpha_mode = R_ALPHA_BLEND},
     {.texture_index = 0, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP, .filter = R_FILTER_LINEAR,

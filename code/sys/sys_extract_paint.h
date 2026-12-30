@@ -11,8 +11,8 @@
 
 /**
  * @module The picture of the opening extraction screen as textured rectangles: the frame of motech/extract_screen.h with
- * its lines set in a boot font, its check marks and the MoTech wordmark drawn from its distance field. The video start and
- * the menu overlay draw the same rectangles. Rectangles are in pixels from the top left.
+ * its lines set in a boot font and the MoTech wordmark drawn from its distance field. The video start and the menu overlay
+ * draw the same rectangles. Rectangles are in pixels from the top left.
  */
 
 /* The id of the game's menu font on the screen. The built in font is MOTECH_EXTRACT_BUILTIN_FONT. */
@@ -21,6 +21,8 @@
 #define SYS_EXTRACT_PREWARM_FROM 0.7f
 /* Seconds of one step of the pause before the swap. */
 #define SYS_EXTRACT_STEP_SECONDS (1.0 / 60.0)
+/* The part of the target's width a line may take: a longer one, as of a long file name, shrinks to it. */
+#define SYS_EXTRACT_LINE_PART 0.925f
 
 enum {
     SYS_EXTRACT_QUADS = 2048,
@@ -44,11 +46,10 @@ typedef struct {
     SysExtractQuad quad[SYS_EXTRACT_QUADS];
 } SysExtractPaint;
 
-/* The look of this game on the screen: its menu font, which holds capitals only, and its amber. */
+/* The look of this game on the screen: its menu font, which holds capitals only. */
 static inline MoTechExtractTheme sys_extract_theme(void) {
     return (MoTechExtractTheme){
         .font = SYS_EXTRACT_MENU_FONT,
-        .accent = {1.0f, 0.714f, 0.251f, 1.0f},
         .capitals_only = true,
     };
 }
@@ -64,8 +65,9 @@ static inline void sys_extract_flat(SysExtractPaint *out, MoTechRect at, MoTechE
     sys_extract_add(out, (SysExtractQuad){.x = at.x, .y = at.y, .w = at.w, .h = at.h, .color = color});
 }
 
-/* Sets one line in the font: its capitals 0.7 of the size of the line, standing on its baseline. */
-static inline void sys_extract_line(SysExtractPaint *out, const SysBootFont *font, const MoTechExtractLine *line) {
+/* Sets one line in the font: its capitals 0.7 of the size of the line, standing on its baseline, no wider than max_w. */
+static inline void sys_extract_line(SysExtractPaint *out, const SysBootFont *font, const MoTechExtractLine *line,
+                                    float max_w) {
     char text[SYS_BOOT_TEXT_MAX + 1];
     if (strlen(line->text) > SYS_BOOT_TEXT_MAX)
         Com_Text(text, sizeof text, "%.*s...", SYS_BOOT_TEXT_MAX - 3, line->text);
@@ -73,28 +75,12 @@ static inline void sys_extract_line(SysExtractPaint *out, const SysBootFont *fon
         Com_Text(text, sizeof text, "%s", line->text);
     const float capital = line->size * 0.7f, top = line->baseline_y - capital;
     SysBootText set;
-    const bool laid = line->centered ? sys_boot_capital_layout(font, text, line->x, top, capital, INFINITY, &set)
-                                     : sys_boot_left_layout(font, text, line->x, top, capital, INFINITY, &set);
+    const bool laid = line->centered ? sys_boot_capital_layout(font, text, line->x, top, capital, max_w, &set)
+                                     : sys_boot_left_layout(font, text, line->x, top, capital, max_w, &set);
     for (uint32_t i = 0; laid && i < set.count; ++i) {
         const SysBootGlyph *g = &set.glyphs[i];
         sys_extract_add(out, (SysExtractQuad){g->x, g->y, g->w, g->h, g->u0, g->v0, g->u1, g->v1, line->color,
                                               SYS_EXTRACT_TEXT});
-    }
-}
-
-/* One stroke of a check mark as squares close enough to read as a line. */
-static inline void sys_extract_stroke(SysExtractPaint *out, const MoTechExtractMark *mark, int from) {
-    const float dx = mark->x[from + 1] - mark->x[from], dy = mark->y[from + 1] - mark->y[from];
-    const float side = mark->width;
-    if (!(side > 0.0f))
-        return;
-    const int steps = (int)fminf(ceilf(hypotf(dx, dy) / (side * 0.35f)), 64.0f);
-    for (int i = 0; i <= steps; ++i) {
-        const float part = steps ? (float)i / (float)steps : 0.0f;
-        sys_extract_flat(out,
-                         (MoTechRect){mark->x[from] + dx * part - side * 0.5f, mark->y[from] + dy * part - side * 0.5f,
-                                      side, side},
-                         mark->color);
     }
 }
 
@@ -103,12 +89,8 @@ static inline void sys_extract_paint(const MoTechExtractFrame *frame, const SysB
                                      uint32_t height, SysExtractPaint *out) {
     out->count = 0;
     sys_extract_flat(out, (MoTechRect){0.0f, 0.0f, (float)width, (float)height}, frame->background);
-    for (size_t i = 0; i < frame->mark_count; ++i) {
-        sys_extract_stroke(out, &frame->marks[i], 0);
-        sys_extract_stroke(out, &frame->marks[i], 1);
-    }
     for (size_t i = 0; font && i < frame->line_count; ++i)
-        sys_extract_line(out, font, &frame->lines[i]);
+        sys_extract_line(out, font, &frame->lines[i], (float)width * SYS_EXTRACT_LINE_PART);
     sys_extract_flat(out, frame->track, frame->track_color);
     sys_extract_flat(out, frame->fill, frame->fill_color);
     for (int i = 0; i < MOTECH_EXTRACT_WORDMARK_PARTS; ++i) {

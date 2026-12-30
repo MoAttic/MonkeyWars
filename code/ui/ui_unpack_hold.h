@@ -7,9 +7,9 @@
 struct SysBootFont;
 
 /**
- * @module The hold after a start that extracted a ROM: the completed extraction screen stays with its press prompt, a press
- *         dismisses it with the whoosh, and the boot sequence starts once it has left. A start that extracted nothing never
- *         holds.
+ * @module The hold after a start that extracted a ROM: the completed extraction screen stays with its press prompt. A press
+ *         removes it at once and sounds the whoosh, which plays on over the boot sequence. A start that extracted nothing
+ *         never holds.
  */
 
 /**
@@ -20,7 +20,7 @@ struct SysBootFont;
 void UI_UnpackHoldArm(MoTechExtractScreen *screen, const struct SysBootFont *font);
 
 /**
- * Whether the screen still holds or leaves, so the boot sequence must wait.
+ * Whether the screen still holds, so the boot sequence must wait.
  * @return True from a taken arm until the screen is dismissed.
  */
 bool UI_UnpackHoldActive(void);
@@ -28,11 +28,9 @@ bool UI_UnpackHoldActive(void);
 /**
  * Advances the hold one engine tick.
  * @param pressed True when a key or button was pressed since the last tick.
- * @param seconds Length of the tick, which the dismiss advances by.
- * @return MOTECH_OK, or the status the screen refused the tick with.
- * @behavior The first tick drops its press, which was made while the ROM was extracted. A press sounds the screen's whoosh.
- *           Does nothing when no hold is active.
+ * @behavior The first tick drops its press, which was made while the ROM was extracted. A later press sounds the screen's
+ *           whoosh and ends the hold in the same tick. Does nothing when no hold is active.
  */
-int UI_UnpackHoldTick(bool pressed, double seconds);
+void UI_UnpackHoldTick(bool pressed);
 
 #endif

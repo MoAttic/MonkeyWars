@@ -5,7 +5,6 @@
  */
 #include "ui_unpack_hold.h"
 
-#include "motech/status.h"
 #include "ui_boot.h"
 
 /* STALE is the first tick. */
@@ -36,18 +35,10 @@ bool UI_UnpackHoldActive(void)
     return g_phase != HOLD_OFF;
 }
 
-int UI_UnpackHoldTick(bool pressed, double seconds)
+void UI_UnpackHoldTick(bool pressed)
 {
-    if (g_phase == HOLD_OFF)
-        return MOTECH_OK;
-    if (g_phase == HOLD_STALE) {
+    if (g_phase == HOLD_STALE)
         g_phase = HOLD_ON;
-        return MOTECH_OK;
-    }
-    if (pressed)
-        (void)motech_extract_screen_press(g_screen); /* false while it leaves already */
-    const int status = motech_extract_screen_advance(g_screen, seconds);
-    if (status == MOTECH_OK && g_screen->phase == MOTECH_EXTRACT_DISMISSED)
+    else if (g_phase == HOLD_ON && pressed && motech_extract_screen_press(g_screen))
         hold_end();
-    return status;
 }

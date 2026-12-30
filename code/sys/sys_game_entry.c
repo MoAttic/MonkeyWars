@@ -357,7 +357,7 @@ static void startup_font_default(void) {
         (void)fprintf(stderr, "%s: the built in font of the loading screen could not be made\n", inst_game.game);
 }
 
-/* Once the menu font is held, hands it to a screen at its font step, waits out the pause and swaps font and bar color. */
+/* Once the menu font is held, hands it to a screen at its font step, waits out the pause and swaps the font. */
 static void extract_take_font(void) {
     if (!extract_start.open || extract_start.screen.phase != MOTECH_EXTRACT_FONTS || !Sys_BootFontGet())
         return;
@@ -374,10 +374,14 @@ static void extract_take_font(void) {
     extract_draw();
 }
 
-static void extract_open(void) {
+/* Opens the screen for a run over that many ROMs. The list keeps a place for each, at most one for every edition, and one
+ * place for a run that has none. */
+static void extract_open(size_t roms) {
     extract_start = (StartupExtract){.began_ns = Sys_Nanoseconds()};
     const MoTechExtractSounds sounds = {.whoosh = extract_whoosh};
-    if (motech_extract_screen_init(&extract_start.screen, sounds) != MOTECH_OK) {
+    size_t slots = roms < inst_game.dump_count ? roms : inst_game.dump_count;
+    slots = slots < MOTECH_EXTRACT_MAX_ROMS ? slots : MOTECH_EXTRACT_MAX_ROMS;
+    if (motech_extract_screen_init(&extract_start.screen, slots ? slots : 1u, sounds) != MOTECH_OK) {
         (void)fprintf(stderr, "%s: the extraction screen did not start\n", inst_game.game);
         return;
     }
@@ -541,7 +545,7 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
     const MoTechPackImporter importer = startup_importer();
     InstInboxResult res = {0};
     StartupBarProgress bar = {.plan = sys_boot_plan()};
-    extract_open();
+    extract_open(inst_inbox_pending_roms(user_dir, nullptr, &importer, 1));
     if (inst_inbox_process(user_dir, nullptr, &importer, 1, startup_bar_progress, &bar, &res) != 0) {
         extract_close();
         Com_Text(err, err_cap, "%s", res.error[0] ? res.error : "Extraction failed");
@@ -590,7 +594,7 @@ static bool startup_unpack_failed(StartupInboxCtx *s, const char *error, bool pl
  */
 static bool startup_unpack(StartupInboxCtx *s, StartupBarProgress *bar, InstInboxResult *res, bool playable) {
     const MoTechPackImporter importer = startup_importer();
-    extract_open();
+    extract_open(inst_inbox_pending_roms(user_dir, extra_rom_dir(), &importer, 1));
     extract_take_font();
     const bool failed =
         inst_inbox_process(user_dir, extra_rom_dir(), &importer, 1, startup_bar_progress, bar, res) != 0;
@@ -1667,14 +1671,12 @@ static void menu_poll_inputs(void);
 /**
  * Steps the held extraction screen. The press that dismisses it is taken here, so neither the menus nor the game read it.
  */
-static void unpack_hold_tick(double fixed_dt) {
+static void unpack_hold_tick(void) {
     const MoTechConsole *con = motech_engine_console(engine);
     const bool pressed = IN_ConsumeAnyButtonPress() && !(con && motech_console_is_open(con));
     IN_ClearMenuInputs();
     IN_PadClearPending();
-    const int status = UI_UnpackHoldTick(pressed, fixed_dt);
-    if (status != MOTECH_OK)
-        (void)fprintf(stderr, "tick: the held extraction screen was refused: %s\n", motech_status_name(status));
+    UI_UnpackHoldTick(pressed);
 }
 
 /** Tells the pause of the game about the console and the window. A scripted run has no player to wait for a focus. */
@@ -1696,7 +1698,7 @@ static void game_tick(void *self, double fixed_dt) {
     S_Frame();
     RageRunner_Poll();
     if (UI_UnpackHoldActive()) {
-        unpack_hold_tick(fixed_dt);
+        unpack_hold_tick();
         return; /* the boot sequence waits for the dismiss press */
     }
     note_pause_reasons();

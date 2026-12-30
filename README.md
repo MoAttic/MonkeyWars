@@ -9,7 +9,7 @@
   <sup>Free font by <a href="https://www.pixelsagas.com/">Pixel Sagas</a></sup>
 </p>
 
-MonkeyWars is an engine and port that runs *Turok: Rage Wars* (Nintendo 64), restored from the [*Turok: Rage Wars* decompilation effort](https://github.com/MoAttic/RageWarsDecomp). *Turok: Rage Wars* is one game on it, beside *Turok 1*, *Turok 2* and *Turok 3*, whose arenas and fighters come as packs. See [Games on MonkeyWars](docs/Games.md).
+MonkeyWars is a game preservation and modernization project for *Turok: Rage Wars* (Nintendo 64), restored from the [*Turok: Rage Wars* decompilation effort](https://github.com/MoAttic/RageWarsDecomp).
 
 > No game content is included. Supply your own legally acquired *Turok: Rage Wars* cartridge copy.
 
@@ -26,7 +26,7 @@ Runs natively on **Linux**, **Windows**, and **Android**.
 * Keyboard and raw mouse support
 * Clickable menus
 * Full control rebinding
-* Native Controller Pak saves for *Turok: Rage Wars*
+* Native Controller Pak saves
 * Multi ROM support
 * Experimental mod support ([docs/Modding.md](docs/Modding.md))
 

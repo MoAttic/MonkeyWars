@@ -616,7 +616,7 @@ static void icon_fade(const Icon *turning, int builds) {
     for (int k = 0; k < end * builds; ++k) {
         Game_AuthoredClockAdvance(GAME_AUTHORED_SECONDS / builds);
         Game_AuthoredFrameNote(Game_AuthoredClockTake());
-        Hud_RecordReset(0xA5, run.width, run.height);
+        Hud_RecordClear();
         Hud_FrameOpen();
         Player_DrawHeadsUpDisplay(player, &s_cameras[0]);
         direct_close();

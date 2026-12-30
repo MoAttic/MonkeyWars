@@ -90,6 +90,11 @@ void Hud_RecordReset(uint8_t poison, uint32_t targetWidth, uint32_t targetHeight
     }
 }
 
+void Hud_RecordClear(void) {
+    g_hudRecording.count = 0;
+    g_hudRecording.total = 0;
+}
+
 /** Adds whole numbers to a digest, one step for each. */
 static uint64_t hashWords(uint64_t digest, const uint32_t *words, size_t count) {
     for (size_t i = 0; i < count; ++i) {

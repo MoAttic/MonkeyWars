@@ -58,6 +58,12 @@ extern int g_hudOption;
 void Hud_RecordReset(uint8_t poison, uint32_t targetWidth, uint32_t targetHeight);
 
 /**
+ * Drops the kept draws so that a search sees only those made after it. The digest, the texture names and the poison stay,
+ * which costs far less than Hud_RecordReset when it is done for every built frame.
+ */
+void Hud_RecordClear(void);
+
+/**
  * Adds bytes to a running FNV-1a digest.
  * @param digest The digest so far.
  * @param data The bytes.

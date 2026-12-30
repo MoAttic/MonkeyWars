@@ -79,6 +79,8 @@ void Arms_NodeSet(ArmsNode *node, uint32_t key);
 uint32_t Arms_Cue(const Arm *arm, const char *cue, CVector3 place);
 /** The hands of a player, set for the weapon the player holds. NULL for a weapon of the cartridge. */
 ArmsSeat *Arms_SeatOf(SharedPlayer *player, Arm **arm);
+/** The matrix from the eye of a player to the world. The eye looks along its -z, with +x to its left and +y up. */
+void Arms_Eye(SharedPlayer *player, float out[16]);
 /** The operations' draws, of ARMS_DRAW.c. */
 void Arms_DrawView(SharedPlayer *player, const void *lights);
 void Arms_DrawHeld(SharedPlayer *player, const void *hand, const void *lights);

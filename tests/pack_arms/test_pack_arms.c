@@ -33,6 +33,7 @@
 #include "WEAPONS/WEAPON_POOLS.H"
 #include "pack_weapon_fixture.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_opaque.h"
 #include "renderer/r_lights.h"
 #include "tests/test_check.h"
 
@@ -112,6 +113,7 @@ MoTechVfs *Geometry_ModelsVfs(void) { return s_vfs; }
 
 static struct { uint32_t keys[64]; size_t count; } s_models;
 static uint32_t s_drawn_key; /* of the model that was drawn last */
+static float s_shown[16];    /* the matrix of its first joint */
 static int s_drawn, s_queued, s_lines, s_lights, s_sounds, s_supplied;
 static char s_cues[512];
 static uint32_t s_random;
@@ -173,6 +175,7 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
     (void)variation;
     Test_Check(*resource != NULL && matrix != NULL && segment == 1 && lights != NULL, "a drawn weapon has its model, its place and its light");
     memcpy(&s_drawn_key, (const uint8_t *)*resource + 4, sizeof s_drawn_key);
+    memcpy(s_shown, matrix, sizeof s_shown);
     s_drawn++;
 }
 static float s_lying[16]; /* the matrix of the pickup that was drawn last */
@@ -264,9 +267,10 @@ static int s_blows;
 static s32 s_blow_flags;
 static float s_bone = 1.0f;
 
+/* An eye that looks along +z of the world. As every eye of the game it looks along its own -z, with its x to the left. */
 void Player_BuildPlayerViewTransform(SharedPlayer *player, f32 *matrix) {
     const CVector3 at = player->actor.position0;
-    const f32 view[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, at.x, at.y + 75.0f, at.z, 1};
+    const f32 view[16] = {-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, at.x, at.y + 75.0f, at.z, 1};
     memcpy(matrix, view, sizeof view);
 }
 /* A sweep along +z: a body is hit within 40 units of its line, and the wall stands across everything. */
@@ -630,6 +634,37 @@ static void draws(void) {
     Test_Check(PackArms_MenuModel(BROKEN, &size) == 0 && PackArms_MenuModel(5, &size) == 0, "a hidden weapon and one of the cartridge have none");
 }
 
+/** A model that its pack places to the right, below and ahead of the eye stands there, for a seat with a camera and without. */
+static void stands_before_the_eye(void) {
+    static GameplayCamera s_camera;
+    Pack_WeaponPose *place = &s_weapons[0].spec.views[PACK_DETAIL_HIGH].place;
+    const Pack_WeaponPose before = *place;
+    *place = (Pack_WeaponPose){.position = {-0.2f, -0.3f, 0.4f}, .rotation = {0, 0, 0, 1}, .scale = 1.0f};
+    for (int seen = 0; seen < 2; seen++) {
+        SharedPlayer *player = stand(500.0f);
+        memset(&s_camera, 0, sizeof s_camera);
+        if (seen) { /* the camera looks along +x of the world, away from the body, so its right is -z */
+            const f32 view[16] = {0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 75, 0, 1};
+            memcpy(s_camera.viewOrient, view, sizeof view);
+            player->view = Com_Opaque(&s_camera);
+        }
+        Weapon_Info(player, ZAPPER)->operations->drawView(player, &g_defaultParticleLighting);
+        const float ahead = seen ? s_shown[12] : s_shown[14], right = seen ? -s_shown[14] : s_shown[12];
+        Test_Check(near_to(ahead, 40.0f) && near_to(right, 20.0f) && near_to(s_shown[13], 45.0f), "the model stands ahead, to the right and below");
+        Test_Check(near_to(s_shown[seen ? 8 : 10], 100.0f), "and its barrel points ahead");
+        Arm *arm;
+        (void)Arms_SeatOf(player, &arm);
+        if (seen) {
+            const CVector3 muzzle = Arms_Muzzle(player, arm);
+            Test_Check(muzzle.x > 0.0f, "its muzzle is ahead");
+        } else {
+            Arms_Fire(player, arm, 0, 1.0f);
+            Test_Check(s_blows > 0, "a shot leaves the way the eye looks");
+        }
+    }
+    *place = before;
+}
+
 /** The option for the detail of the weapons picks the view. A weapon without a low one shows its high one. */
 static void draws_in_low_detail(void) {
     SharedPlayer *player = stand(500.0f);
@@ -715,6 +750,7 @@ int main(void) {
     comes_back();
     stands_in_the_loadout();
     draws();
+    stands_before_the_eye();
     draws_in_low_detail();
     passes_a_check();
     bots_use_them();

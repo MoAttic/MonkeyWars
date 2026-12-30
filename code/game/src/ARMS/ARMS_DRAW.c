@@ -76,6 +76,19 @@ void Arms_StepView(ArmsSeat *seat, const Arm *arm, float seconds) {
 }
 
 /**
+ * Gives the matrix from the eye of a player to the world. The eye looks along its -z, with +x to its left and +y up.
+ * @param player The player.
+ * @param out Receives it, column major.
+ */
+void Arms_Eye(SharedPlayer *player, float out[16]) {
+    const GameplayCamera *view = (const GameplayCamera *)player->view;
+    if (view != NULL && view->bobSuppressed != 1)
+        memcpy(out, view->viewOrient, sizeof view->viewOrient);
+    else
+        Player_BuildPlayerViewTransform(player, out);
+}
+
+/**
  * Gives the matrix from the first person model to the world.
  * @param player The player.
  * @param seat The hands.
@@ -84,16 +97,12 @@ void Arms_StepView(ArmsSeat *seat, const Arm *arm, float seconds) {
  */
 static void view_matrix(SharedPlayer *player, const ArmsSeat *seat, const Arm *arm, float out[16]) {
     float eye[16], model[16];
-    const GameplayCamera *view = (const GameplayCamera *)player->view;
-    if (view != NULL && view->bobSuppressed != 1)
-        memcpy(eye, view->viewOrient, sizeof eye);
-    else
-        Player_BuildPlayerViewTransform(player, eye);
-    /* The eye looks along its +z with +x to its right. The model has x to its left. */
+    Arms_Eye(player, eye);
+    /* The model has x to its left and y up as the eye has, but looks along its +z. */
     for (size_t row = 0; row < 3; ++row) {
-        eye[row] *= -(float)FIGHTER_UNITS_PER_METRE;
+        eye[row] *= (float)FIGHTER_UNITS_PER_METRE;
         eye[4 + row] *= (float)FIGHTER_UNITS_PER_METRE;
-        eye[8 + row] *= (float)FIGHTER_UNITS_PER_METRE;
+        eye[8 + row] *= -(float)FIGHTER_UNITS_PER_METRE;
     }
     Pack_WeaponPose pose = arm->spec->views[Arms_Detail(arm)].place;
     pose.position[2] -= seat->kick;

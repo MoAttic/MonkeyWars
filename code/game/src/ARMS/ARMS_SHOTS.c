@@ -32,7 +32,6 @@ extern void Events_ApplyDamageEvent(LevelActor *victim, LevelActor *damager, s32
                                     s32 falloff, s32 knockback, s32 flags);
 extern void GraphU64_PackFixedMatrix(float *source, void *record);
 extern s32 Graphu64_NextRandom(void);
-extern void Player_BuildPlayerViewTransform(SharedPlayer *player, f32 *matrix);
 extern void Scene_SampleWorldLighting(Shared_World *world, CVector3 *position, Shared_ParticleLighting *out);
 
 enum {
@@ -233,13 +232,9 @@ static void burst(SharedPlayer *owner, Arm *arm, uint32_t m, CVector3 place, flo
  */
 static MoTechVec3 way_of(SharedPlayer *player, CVector3 *eye) {
     float view[16];
-    const GameplayCamera *camera = (const GameplayCamera *)player->view;
-    if (camera != NULL && camera->bobSuppressed != 1)
-        memcpy(view, camera->viewOrient, sizeof view);
-    else
-        Player_BuildPlayerViewTransform(player, view);
+    Arms_Eye(player, view);
     *eye = (CVector3){view[12], view[13], view[14]};
-    return motech_vec3_normalize(motech_vec3(view[8], view[9], view[10]));
+    return motech_vec3_normalize(motech_vec3(-view[8], -view[9], -view[10]));
 }
 
 /**

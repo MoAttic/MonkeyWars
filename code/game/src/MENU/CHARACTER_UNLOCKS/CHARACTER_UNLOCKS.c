@@ -336,48 +336,95 @@ static void forget_lost(int seat, int view) {
     }
 }
 
+/** Finds what the bay of a portrait is asked to show: a pack character by its number, a preview model, or 0 for nobody. */
+static uint64_t content_of(const Portrait *portrait) {
+    if (portrait->model == NULL) {
+        return 0;
+    }
+    return portrait->pack != 0 ? (uint64_t)portrait->pack : BAY_MODEL;
+}
+
 /**
- * Steps the bays to the fighters of the page and leaves in each portrait what its bay shows now: the fighter asked for, the one
- * before him while he loads, or none. A bay with none shows the glass of a free seat, so the page is built again in the frame
- * a bay starts or ends to wait. It is built again too for a look that did not load, whose player then moves off it.
+ * Steps one bay to the fighter of its portrait and leaves in the portrait what the bay shows now: the fighter asked for, the one
+ * before him while he loads, or none.
+ * @param portrait The portrait.
+ * @param seat The bay.
+ * @param view The id of the first player's 3D box on the page.
+ * @return True when the page has to be built again: the bay starts or ends to wait, or its look did not load and the player moves off it.
+ */
+static bool step_bay(Portrait *portrait, int seat, int view) {
+    MoTechViewportBay *bay = &s_bays[seat];
+    const MoTechBayContent wanted = {.id = content_of(portrait)};
+    const int pack = wanted.id > BAY_MODEL ? (int)wanted.id : 0;
+    forget_lost(seat, view);
+    const bool ready = pack == 0 || Fighter_PortraitReady(pack, seat);
+    uint64_t released = 0;
+    const int status = motech_viewport_bay_step(bay, &wanted, ready, &released);
+    if (status != MOTECH_OK) {
+        G_Fatal("the bay of player %d does not step to character %d: %s", seat, pack, motech_status_name(status));
+    }
+    if (released > BAY_MODEL) {
+        Fighter_LeavePortrait(seat);
+    }
+    if (bay->shown.id == 0) {
+        portrait->model = NULL;
+    }
+    portrait->pack = bay->shown.id > BAY_MODEL ? (int)bay->shown.id : 0;
+    const Pack_Character *character = pack != 0 && !ready ? Pack_CastByNumber(pack) : NULL;
+    return UI_SelectStateGet()->waiting[seat] != Menu_BayWaits(seat) ||
+           (character != NULL && character->hidden && Menu_PlayerIsChoosing(Menu_FirstOnShow() + seat));
+}
+
+/**
+ * Steps the bays to the fighters of the page. A bay with none shows the glass of a free seat, so the page is built again in the
+ * frame a bay asks for it.
  * @param portraits The portraits.
  * @param view The id of the first player's 3D box on the page.
  */
 static void step_bays(Portrait portraits[UI_SELECT_SEATS], int view) {
-    bool changed = false, behind = false; /* the upper bay shows another fighter than the page asks for, or none yet */
+    const uint64_t upper = content_of(&portraits[PREVIEW_BAY_UPPER]);
+    bool changed = false;
     for (int i = 0; i < UI_SELECT_SEATS; i++) {
-        MoTechViewportBay *bay = &s_bays[i];
-        const int pack = portraits[i].model != NULL ? portraits[i].pack : 0;
-        uint64_t content = 0;
-        if (portraits[i].model != NULL)
-            content = pack != 0 ? (uint64_t)pack : BAY_MODEL;
-        const MoTechBayContent wanted = {.id = content};
-        forget_lost(i, view);
-        const bool ready = pack == 0 || Fighter_PortraitReady(pack, i);
-        uint64_t released = 0;
-        const int status = motech_viewport_bay_step(bay, &wanted, ready, &released);
-        if (status != MOTECH_OK) {
-            G_Fatal("the bay of player %d does not step to character %d: %s", i, pack, motech_status_name(status));
-        }
-        if (released > BAY_MODEL) {
-            Fighter_LeavePortrait(i);
-        }
-        behind = i == PREVIEW_BAY_UPPER ? bay->shown.id != content : behind;
-        if (bay->shown.id == 0) {
-            portraits[i].model = NULL;
-        }
-        portraits[i].pack = bay->shown.id > BAY_MODEL ? (int)bay->shown.id : 0;
-        const Pack_Character *character = pack != 0 && !ready ? Pack_CastByNumber(pack) : NULL;
-        changed = changed || UI_SelectStateGet()->waiting[i] != Menu_BayWaits(i) ||
-                  (character != NULL && character->hidden && Menu_PlayerIsChoosing(Menu_FirstOnShow() + i));
+        changed = step_bay(&portraits[i], i, view) || changed;
     }
     s_bays_view = view;
-    UI_SelectStateGet()->career_waits = view == UI_SELECT_ID_CAREER_VIEW && behind;
+    /* the upper bay shows another fighter than the page asks for, or none yet */
+    UI_SelectStateGet()->career_waits = view == UI_SELECT_ID_CAREER_VIEW && s_bays[PREVIEW_BAY_UPPER].shown.id != upper;
     if (changed && (view == UI_SELECT_ID_CHARACTER_VIEW || view == UI_SELECT_ID_EQUIP_VIEW)) {
         const int status = UI_ScreenRefresh(UI_ScreenTop(UI_LAYER_MENU));
         if (status != MOTECH_OK) {
             G_Fatal("the select page does not build again: status %d", status);
         }
+    }
+}
+
+/**
+ * Draws the fighter of one bay inside it.
+ * @param portrait The portrait, with a model.
+ * @param seat The bay.
+ * @param target The size of the picture.
+ * @param bay The rectangle of the bay in it.
+ * @param slides Whether the window of the bay slides in from the left edge.
+ */
+static void draw_portrait(const Portrait *portrait, int seat, MoTechViewportSize target, MwuiRect bay, bool slides) {
+    if (!show_in_bay(portrait->model, portrait->pack, seat, target, bay)) {
+        return;
+    }
+    g_selectPreviewState.scissor = (R_Scissor){(int32_t)bay.x0, (int32_t)bay.y0, (uint32_t)(bay.x1 - bay.x0), (uint32_t)(bay.y1 - bay.y0), true};
+    g_selectPreviewState.preview = true;
+    g_selectPreviewState.slides = slides;
+    g_selectPreviewState.owner = (uint64_t)seat + 1u;
+    const bool flashes = portrait->flash != NULL && *portrait->flash > 0;
+    preview_fill(flashes);
+    if (flashes) {
+        (*portrait->flash)--;
+    }
+    /* The parts of a portrait share one depth, cleared of the world and of the portrait before. */
+    Hud_DepthClear();
+    if (portrait->pack != 0) {
+        Fighter_DrawPortrait(portrait->pack, seat);
+    } else {
+        Preview_DrawModelPreview(portrait->model);
     }
 }
 
@@ -419,30 +466,8 @@ void Menu_DrawCharacterPreviews(bool fighters) {
         }
     }
     for (int i = 0; fighters && i < seats; i++) {
-        s32 *flash = portraits[i].flash;
-
-        if (portraits[i].model == NULL) {
-            continue;
-        }
-        if (!show_in_bay(portraits[i].model, portraits[i].pack, i, (MoTechViewportSize){target_w, target_h}, bays[i])) {
-            continue;
-        }
-        g_selectPreviewState.scissor =
-            (R_Scissor){(int32_t)bays[i].x0, (int32_t)bays[i].y0, (uint32_t)(bays[i].x1 - bays[i].x0),
-                        (uint32_t)(bays[i].y1 - bays[i].y0), true};
-        g_selectPreviewState.preview = true;
-        g_selectPreviewState.slides = slides;
-        g_selectPreviewState.owner = (uint64_t)i + 1u;
-        preview_fill(flash != NULL && *flash > 0);
-        if (flash != NULL && *flash > 0) {
-            (*flash)--;
-        }
-        /* The parts of a portrait share one depth, cleared of the world and of the portrait before. */
-        Hud_DepthClear();
-        if (portraits[i].pack != 0) {
-            Fighter_DrawPortrait(portraits[i].pack, i);
-        } else {
-            Preview_DrawModelPreview(portraits[i].model);
+        if (portraits[i].model != NULL) {
+            draw_portrait(&portraits[i], i, (MoTechViewportSize){target_w, target_h}, bays[i], slides);
         }
     }
     preview_fill(false);

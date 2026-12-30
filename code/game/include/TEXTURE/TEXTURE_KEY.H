@@ -53,7 +53,8 @@ static inline int Texture_FrameUniform(const uint8_t info[4], const uint8_t *fra
     const size_t read = size < wanted ? size : wanted;
     if (read == 0)
         return 1;
-    if ((info[0] & 1) != 0 && frame[0] >> 4 != (frame[0] & 15))
+    const unsigned format = info[0], pair = frame[0];
+    if ((format & 1u) != 0 && pair >> 4u != (pair & 15u))
         return 0;
     for (size_t i = texel_bytes[info[0]]; i < read; ++i)
         if (frame[i] != frame[i - texel_bytes[info[0]]])

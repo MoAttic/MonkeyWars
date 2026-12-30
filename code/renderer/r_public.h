@@ -137,7 +137,7 @@ typedef struct {
 #define R_PLAY_RATE_MAX 2.0f
 /* The images an animation with a clock of its own shows until the next frame is built. The caller names them, so it alone
  * knows how the animation goes on: around, back, or holding its last image. A rate of 0 is a draw that plays none. */
-typedef struct {
+typedef struct R_ImagePlay {
     uint32_t images[3]; /* one after the other: numbers of the images of a material for a model, else registered textures */
     float place;        /* where the clock the frame was built with stands from images[0], as clock_place */
     float rate;         /* images a game frame, as clock_rate */

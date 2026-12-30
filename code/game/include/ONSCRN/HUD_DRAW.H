@@ -10,11 +10,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "renderer/r_public.h"
-
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+struct R_ImagePlay;
 
 /**
  * Opens the frame recording and the full screen HUD pass of player 0.
@@ -262,7 +262,7 @@ uint32_t Hud_PictureRegister(const uint8_t *rgba, int width, int height);
  * @param y1 Bottom edge.
  * @param tint Tint, red in the top byte and alpha in the low byte.
  */
-void Hud_PicturePlay(uint32_t texture, const R_ImagePlay *play, float x0, float y0, float x1, float y1, uint32_t tint);
+void Hud_PicturePlay(uint32_t texture, const struct R_ImagePlay *play, float x0, float y0, float x1, float y1, uint32_t tint);
 
 /**
  * Registers a coverage tile of a screen flash corner, as Hud_FlashTile does on a draw. A refusal is fatal.

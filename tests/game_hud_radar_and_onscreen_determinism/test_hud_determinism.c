@@ -586,20 +586,23 @@ static int icon_turn(int slot, int builds) {
     return 0;
 }
 
+/** An icon of the score: its mover, the match type that shows it and its image set. */
+typedef struct Icon {
+    int slot, roles, resource;
+} Icon;
+
 /** Checks every picture of the turn of one icon with the fade on: it runs through the set at one picture an authored frame,
  * four times, and comes to rest on the first.
- * @param slot The mover of the icon.
- * @param roles The match type.
- * @param resource The image set the icon shows.
+ * @param turning The icon.
  * @param builds Frames built for each authored frame.
  */
-static void icon_fade(int slot, int roles, int resource, int builds) {
+static void icon_fade(const Icon *turning, int builds) {
     const Run run = {480, 360, 480, 360, 1, 60, 1};
     const int end = 4 * HUD_RESOURCE_ENTRIES;
     reset(&run, 0xA5);
     seat_players(&run);
-    Test_Roles(roles);
-    g_gameSettings.counters.teams = roles == ROLES_TEAM;
+    Test_Roles(turning->roles);
+    g_gameSettings.counters.teams = turning->roles == ROLES_TEAM;
     SharedPlayer *player = &s_players[0];
     for (int other = 9; other <= 11; ++other) {
         player->hudMovers[other].state = 1;
@@ -607,7 +610,7 @@ static void icon_fade(int slot, int roles, int resource, int builds) {
     Hud_FrameOpen();
     Player_DrawHeadsUpDisplay(player, &s_cameras[0]); /* the counts settle on those of the match */
     direct_close();
-    mover_hold(player, slot, -82.0f, 16.0f, 3); /* 3 waits, and the icon turns */
+    mover_hold(player, turning->slot, -82.0f, 16.0f, 3); /* 3 waits, and the icon turns */
     player->scoreFrame = player->countFrame = player->squadFrame = 0;
     Game_AuthoredClockReset();
     for (int k = 0; k < end * builds; ++k) {
@@ -619,7 +622,7 @@ static void icon_fade(int slot, int roles, int resource, int builds) {
         direct_close();
         const HudRecord *icon = NULL;
         for (size_t i = 0; i < g_hudRecording.count; ++i) {
-            if (g_hudRecording.records[i].kind == HUD_RECORD_IMAGE && g_hudRecording.records[i].resource == resource) {
+            if (g_hudRecording.records[i].kind == HUD_RECORD_IMAGE && g_hudRecording.records[i].resource == turning->resource) {
                 icon = &g_hudRecording.records[i];
             }
         }
@@ -637,17 +640,18 @@ static void icon_fade(int slot, int roles, int resource, int builds) {
                        "an icon fades into the picture that follows");
         }
     }
-    Test_Check(player->hudMovers[slot].state == 1, "the icon comes to rest");
+    Test_Check(player->hudMovers[turning->slot].state == 1, "the icon comes to rest");
     Game_AuthoredClockReset();
 }
 
 static void check_counters(void) {
     R_ModelTextureInterpSet(true);
+    static const Icon icons[] = {
+        {9, ROLES_NONE, 506}, {9, ROLES_TEAM, 516}, {10, ROLES_FRAG_TAG, 509}, {11, ROLES_CAPTURE_THE_FLAG, 513}};
     for (int builds = 1; builds <= 4; builds *= 2) {
-        icon_fade(9, ROLES_NONE, 506, builds);
-        icon_fade(9, ROLES_TEAM, 516, builds);
-        icon_fade(10, ROLES_FRAG_TAG, 509, builds);
-        icon_fade(11, ROLES_CAPTURE_THE_FLAG, 513, builds);
+        for (size_t i = 0; i < sizeof icons / sizeof icons[0]; ++i) {
+            icon_fade(&icons[i], builds);
+        }
     }
     R_ModelTextureInterpSet(false);
     for (int slot = 9; slot <= 11; ++slot) {

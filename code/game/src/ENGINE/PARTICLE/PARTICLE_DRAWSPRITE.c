@@ -229,7 +229,7 @@ static s32 played_frame(s32 playback, s32 frame, s32 count) {
 /* Picks the frame of a sprite texture by the playback of the effect. One that plays once ends with its last frame. */
 static s32 sprite_frame(Shared_Particle *particle, s32 count) {
     const s32 frame = (s32)particle->frame;
-    const s32 playback = ((EffectEntry *)(particle->desc))->alphaMode;
+    const s32 playback = ((EffectEntry *)(particle->desc))->alphaMode + 0; /* promoted with its sign */
 
     switch (playback) {
         case 0:
@@ -257,7 +257,7 @@ static s32 sprite_frame(Shared_Particle *particle, s32 count) {
  * a random frame runs through none. Tells whether a picture is left to draw: a frame of one value holds none, and with
  * blending off it would cover the whole square. */
 static bool play_sprite(const Shared_Particle *particle, void *model, s32 frame, s32 count) {
-    const s32 playback = ((EffectEntry *)(particle->desc))->alphaMode;
+    const s32 playback = ((EffectEntry *)(particle->desc))->alphaMode + 0; /* promoted with its sign */
     const bool runs = playback >= 0 && playback <= 3 && particle->frameBuild == g_gameFrameCounter;
     R_ImagePlay play = {0};
     s32 first = 0;

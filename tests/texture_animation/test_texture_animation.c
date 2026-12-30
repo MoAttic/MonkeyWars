@@ -367,21 +367,27 @@ static s8 sprite_playback = 2;
 static f32 sprite_moved;
 static u32 sprite_build = UINT32_MAX;
 
-/** Draws one sprite at an animation frame and gives its pass, or none when the frame has no picture. */
-static const R_Pass *sprite_passes(int texture, f32 frame, f32 time, size_t passes)
+/** A sprite at an animation frame and a time of its life. */
+typedef struct Sprite {
+    int texture;
+    f32 frame, time;
+} Sprite;
+
+/** Draws one sprite and gives its pass, or none when the frame has no picture. */
+static const R_Pass *sprite_passes(Sprite sprite, size_t passes)
 {
     static EffectEntry entry;
     static GameplayCamera view;
     static Shared_Particle particle;
-    requested = &texture_entries[texture];
+    requested = &texture_entries[sprite.texture];
     entry = (EffectEntry){.flags = 0x4000, .alphaMode = sprite_playback, .colorRef = 0,
                           .generalRef = offsetof(typeof(effects), fade) - offsetof(typeof(effects), colors)};
     memset(&particle, 0, sizeof particle);
     particle.desc = &entry;
     particle.flags = 0x100000; /* its matrix stands */
     particle.life = 10;
-    particle.time = time;
-    particle.frame = frame;
+    particle.time = sprite.time;
+    particle.frame = sprite.frame;
     particle.frameMoved = sprite_moved;
     particle.frameBuild = sprite_build;
     particle.opacity = 255;
@@ -396,7 +402,7 @@ static const R_Pass *sprite_passes(int texture, f32 frame, f32 time, size_t pass
     return frame_close(passes, passes ? "a sprite is one pass" : "a frame with no picture draws nothing");
 }
 
-static const R_Pass *sprite_draw(int texture, f32 frame, f32 time) { return sprite_passes(texture, frame, time, 1); }
+static const R_Pass *sprite_draw(int texture, f32 frame, f32 time) { return sprite_passes((Sprite){texture, frame, time}, 1); }
 
 static void check_sprite(void)
 {
@@ -492,8 +498,8 @@ static void check_blank_end(void)
         const R_Pass *last = sprite_draw(BLANK_END, 1.0f, 0.0f);
         Test_Check(shown(last) == 31 && (last->draw_states[0].blend_mode == R_BLEND_NONE) == (solid != 0),
                    "the last picture shows");
-        for (f32 frame = 2.0f; frame < 5.0f; frame += 0.5f)
-            (void)sprite_passes(BLANK_END, frame, 0.0f, 0);
+        for (int half = 4; half < 10; ++half)
+            (void)sprite_passes((Sprite){BLANK_END, (f32)half / 2.0f, 0.0f}, 0);
     }
     g_gameSettings.flags = 0;
 
@@ -504,7 +510,7 @@ static void check_blank_end(void)
     sprite_moved = 0.5f;
     const Fade fade = fade_at(sprite_draw(BLANK_END, 2.0f, 0.0f), 0.5);
     Test_Check(fade.here == 31 && fade.next == 32 && fabsf(fade.share - 0.75f) < 1e-3f, "the last picture fades out");
-    (void)sprite_passes(BLANK_END, 2.5f, 0.0f, 0);
+    (void)sprite_passes((Sprite){BLANK_END, 2.5f, 0.0f}, 0);
     R_ModelTextureInterpSet(false);
     sprite_playback = 2;
     sprite_build = UINT32_MAX;

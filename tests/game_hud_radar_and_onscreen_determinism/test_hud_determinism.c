@@ -22,6 +22,7 @@
 #include <string.h>
 
 #include "hud_record.h"
+#include "renderer/r_model.h"
 #include "split_combos.h"
 
 extern s32 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight, g_screenImageResourcesEnabled;
@@ -585,7 +586,69 @@ static int icon_turn(int slot, int builds) {
     return 0;
 }
 
+/** Checks every picture of the turn of one icon with the fade on: it runs through the set at one picture an authored frame,
+ * four times, and comes to rest on the first.
+ * @param slot The mover of the icon.
+ * @param roles The match type.
+ * @param resource The image set the icon shows.
+ * @param builds Frames built for each authored frame.
+ */
+static void icon_fade(int slot, int roles, int resource, int builds) {
+    const Run run = {480, 360, 480, 360, 1, 60, 1};
+    const int end = 4 * HUD_RESOURCE_ENTRIES;
+    reset(&run, 0xA5);
+    seat_players(&run);
+    Test_Roles(roles);
+    SharedPlayer *player = &s_players[0];
+    for (int other = 9; other <= 11; ++other) {
+        player->hudMovers[other].state = 1;
+    }
+    Hud_FrameOpen();
+    Player_DrawHeadsUpDisplay(player, &s_cameras[0]); /* the counts settle on those of the match */
+    direct_close();
+    player->hudMovers[slot].state = 3;
+    player->scoreFrame = player->countFrame = player->squadFrame = 0;
+    Game_AuthoredClockReset();
+    for (int k = 0; k < end * builds; ++k) {
+        Game_AuthoredClockAdvance(GAME_AUTHORED_SECONDS / builds);
+        Game_AuthoredFrameNote(Game_AuthoredClockTake());
+        Hud_RecordReset(0xA5, run.width, run.height);
+        Hud_FrameOpen();
+        Player_DrawHeadsUpDisplay(player, &s_cameras[0]);
+        direct_close();
+        const HudRecord *icon = NULL;
+        for (size_t i = 0; i < g_hudRecording.count; ++i) {
+            if (g_hudRecording.records[i].kind == HUD_RECORD_IMAGE && g_hudRecording.records[i].resource == resource) {
+                icon = &g_hudRecording.records[i];
+            }
+        }
+        Test_Check(icon != NULL && icon->play.rate == 1.0f, "a turning icon plays its set");
+        R_Material material = {0};
+        R_MaterialPlay(&material, &icon->play);
+        for (int part = 0; part <= 2; ++part) {
+            const double alpha = part / 2.0;
+            const R_MaterialImages shown = R_MaterialShown(&material, (float)Game_AuthoredPassed(alpha));
+            const double place = (k + alpha) / builds;
+            const double turned = (double)shown.texture + (double)shown.share;
+            const double off = fmod(turned - place + end, HUD_RESOURCE_ENTRIES);
+            Test_Check(off < 2e-3 || off > HUD_RESOURCE_ENTRIES - 2e-3, "each picture turns an icon as far as the last");
+            Test_Check(shown.share < 1e-3f || shown.next_texture == (shown.texture + 1u) % HUD_RESOURCE_ENTRIES,
+                       "an icon fades into the picture that follows");
+        }
+    }
+    Test_Check(player->hudMovers[slot].state == 1, "the icon comes to rest");
+    Game_AuthoredClockReset();
+}
+
 static void check_counters(void) {
+    R_ModelTextureInterpSet(true);
+    for (int builds = 1; builds <= 4; builds *= 2) {
+        icon_fade(9, ROLES_NONE, 506, builds);
+        icon_fade(9, ROLES_TEAM, 516, builds);
+        icon_fade(10, ROLES_FRAG_TAG, 509, builds);
+        icon_fade(11, ROLES_CAPTURE_THE_FLAG, 513, builds);
+    }
+    R_ModelTextureInterpSet(false);
     for (int slot = 9; slot <= 11; ++slot) {
         const int turn = icon_turn(slot, 1);
         Test_Check(turn == 4 * HUD_RESOURCE_ENTRIES, "an icon shows each of its pictures for four frames");

@@ -135,6 +135,18 @@ static bool material_textures_ok(const R_Mesh *mesh, const R_Material *material)
     return material->normal_map <= mesh->texture_count && material_later_ok(mesh, material);
 }
 
+bool R_ImagePlayOk(const R_ImagePlay *play) {
+    return play->place >= -R_PLAY_RATE_MAX && play->place <= 1.0f && play->rate >= 0.0f && play->rate <= R_PLAY_RATE_MAX;
+}
+
+void R_MaterialPlay(R_Material *material, const R_ImagePlay *play) {
+    material->texture_index = play->images[0];
+    material->later_texture[0] = play->images[1] + 1u;
+    material->later_texture[1] = play->images[2] + 1u;
+    material->clock_place = play->place;
+    material->clock_rate = play->rate;
+}
+
 static bool material_ok(const R_Mesh *mesh, const R_Material *material) {
     if (!material_textures_ok(mesh, material))
         return false;
@@ -142,7 +154,8 @@ static bool material_ok(const R_Mesh *mesh, const R_Material *material) {
         return false;
     if (material->filter > R_FILTER_LINEAR || material->alpha_mode > R_ALPHA_BLEND)
         return false;
-    return in_unit(material->alpha_cutoff) && in_unit(material->clock_place) && in_unit(material->clock_rate);
+    const R_ImagePlay clock = {.place = material->clock_place, .rate = material->clock_rate};
+    return in_unit(material->alpha_cutoff) && R_ImagePlayOk(&clock);
 }
 
 /* True when the batches cover the indices of the mesh in order, with no gap. */

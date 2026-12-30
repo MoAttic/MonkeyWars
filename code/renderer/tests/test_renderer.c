@@ -73,6 +73,15 @@ int main(void) {
     Test_Check(R_ValidateMesh(&mesh), "a fade with a normal map on each image is accepted");
     materials[0].clock_rate = NAN;
     Test_Check(!R_ValidateMesh(&mesh), "a rate that is no number is rejected");
+    materials[0].clock_rate = R_PLAY_RATE_MAX;
+    materials[0].clock_place = -R_PLAY_RATE_MAX;
+    Test_Check(R_ValidateMesh(&mesh), "a fade may start after the clock of the frame and run two images a frame");
+    materials[0].clock_rate = R_PLAY_RATE_MAX + 0.1f;
+    Test_Check(!R_ValidateMesh(&mesh), "a faster fade is rejected");
+    materials[0].clock_rate = 0;
+    materials[0].clock_place = 1.1f;
+    Test_Check(!R_ValidateMesh(&mesh), "a place past the first image is rejected");
+    materials[0].clock_place = 0;
     materials[0].clock_rate = 0;
     materials[0].normal_map = materials[0].later_normal[0] = materials[0].later_normal[1] = 0;
     materials[0].later_texture[0] = materials[0].later_texture[1] = 0;

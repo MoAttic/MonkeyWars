@@ -167,30 +167,48 @@ static size_t state_index(Segment *segment, R_BlendMode blend, R_CombinerMode co
 }
 
 /**
- * Finds or adds the material of a texture, or the untextured material.
- * @param segment Segment collecting quads.
+ * Gives the material of a quad that shows one texture whole.
  * @param texture Registered texture, or R_TEXTURE_NONE for a flat fill.
+ * @return The material.
+ */
+static R_Material material_of(R_TextureHandle texture) {
+    return (R_Material){.texture_index = texture, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP, .filter = R_FILTER_LINEAR,
+                        .alpha_mode = R_ALPHA_BLEND};
+}
+
+/**
+ * Tells whether two materials of quads show the same images in every picture of the frame.
+ * @param a A material of material_of, with a play or without.
+ * @param b Another one.
+ * @return True when one can stand for the other.
+ */
+static bool same_material(const R_Material *a, const R_Material *b) {
+    return a->texture_index == b->texture_index && a->later_texture[0] == b->later_texture[0] &&
+           a->later_texture[1] == b->later_texture[1] && a->clock_place == b->clock_place && a->clock_rate == b->clock_rate;
+}
+
+/**
+ * Finds or adds a material.
+ * @param segment Segment collecting quads.
+ * @param material The material, of material_of.
  * @param status Receives MOTECH_OK, MOTECH_ERR_NOT_FOUND for an unknown texture or MOTECH_ERR_NOMEM.
  * @return The material index.
  */
-static size_t material_index(Segment *segment, R_TextureHandle texture, int *status) {
-    const uint32_t slot = (uint32_t)texture;
+static size_t material_index(Segment *segment, const R_Material *material, int *status) {
     *status = MOTECH_OK;
-    if (texture != R_TEXTURE_NONE && !R_TextureFromHandle(texture)) {
+    if (material->texture_index != R_TEXTURE_NONE && !R_TextureFromHandle(material->texture_index)) {
         *status = fail(MOTECH_ERR_NOT_FOUND, "the HUD image names a texture the registry does not hold");
         return 0;
     }
     for (size_t i = 0; i < segment->material_count; ++i)
-        if (segment->materials[i].texture_index == slot)
+        if (same_material(&segment->materials[i], material))
             return i;
     if (!reserve((void **)&segment->materials, &segment->material_capacity, segment->material_count, 1,
                  sizeof *segment->materials)) {
         *status = fail(MOTECH_ERR_NOMEM, "no memory for a HUD material");
         return 0;
     }
-    segment->materials[segment->material_count] =
-        (R_Material){.texture_index = slot, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP, .filter = R_FILTER_LINEAR,
-                     .alpha_mode = R_ALPHA_BLEND};
+    segment->materials[segment->material_count] = *material;
     return segment->material_count++;
 }
 
@@ -238,7 +256,7 @@ static bool quad_room(Segment *seg) {
 
 /**
  * Appends one quad to the current segment.
- * @param texture Registered texture or R_TEXTURE_NONE.
+ * @param surface The material, of material_of.
  * @param quad Destination rectangle in view pixels and UV bounds.
  * @param rgba Vertex color bytes.
  * @param blend Blend mode.
@@ -247,7 +265,7 @@ static bool quad_room(Segment *seg) {
  * @param filter R_Filter of the quad.
  * @return MOTECH_OK, MOTECH_ERR_CONTRACT without an open pass, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND or MOTECH_ERR_NOMEM.
  */
-static int emit_quad(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4], R_BlendMode blend,
+static int emit_quad(R_Material surface, const R_Quad *quad, const uint8_t rgba[4], R_BlendMode blend,
                      R_CombinerMode combiner, float shadow, R_Filter filter) {
     if (!hud.open)
         return fail(MOTECH_ERR_CONTRACT, "no HUD pass is open");
@@ -258,7 +276,7 @@ static int emit_quad(R_TextureHandle texture, const R_Quad *quad, const uint8_t 
         return fail(MOTECH_ERR_INVALID, "the HUD quad lies past the range of the viewport");
     Segment *seg = hud.current;
     int status;
-    const size_t material = material_index(seg, texture, &status);
+    const size_t material = material_index(seg, &surface, &status);
     if (status != MOTECH_OK)
         return status;
     const size_t state = state_index(seg, blend, combiner, shadow, filter);
@@ -427,7 +445,8 @@ int R_HudDepthClear(void) {
  */
 int R_HudFill(float x0, float y0, float x1, float y1, const uint8_t rgba[4]) {
     const R_Quad quad = {x0, y0, x1, y1, 0.0f, 0.0f, 1.0f, 1.0f};
-    return emit_quad(R_TEXTURE_NONE, &quad, rgba, R_BLEND_ALPHA, R_COMBINER_UNTEXTURED, 0.0f, R_FILTER_LINEAR);
+    return emit_quad(material_of(R_TEXTURE_NONE), &quad, rgba, R_BLEND_ALPHA, R_COMBINER_UNTEXTURED, 0.0f,
+                     R_FILTER_LINEAR);
 }
 
 /**
@@ -441,7 +460,7 @@ int R_HudFill(float x0, float y0, float x1, float y1, const uint8_t rgba[4]) {
 int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4], R_BlendMode blend) {
     if (texture == R_TEXTURE_NONE)
         return fail(MOTECH_ERR_INVALID, "the HUD image has no texture");
-    return emit_quad(texture, quad, rgba, blend, R_COMBINER_MODULATE, 0.0f, R_FILTER_LINEAR);
+    return emit_quad(material_of(texture), quad, rgba, blend, R_COMBINER_MODULATE, 0.0f, R_FILTER_LINEAR);
 }
 
 /**
@@ -454,7 +473,20 @@ int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4
 int R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4]) {
     if (texture == R_TEXTURE_NONE)
         return fail(MOTECH_ERR_INVALID, "the HUD picture has no texture");
-    return emit_quad(texture, quad, rgba, R_BLEND_ALPHA, R_COMBINER_MODULATE, 0.0f, R_FILTER_PICTURE);
+    return emit_quad(material_of(texture), quad, rgba, R_BLEND_ALPHA, R_COMBINER_MODULATE, 0.0f, R_FILTER_PICTURE);
+}
+
+int R_HudPicturePlay(R_TextureHandle texture, const R_ImagePlay *play, const R_Quad *quad, const uint8_t rgba[4]) {
+    if (texture == R_TEXTURE_NONE)
+        return fail(MOTECH_ERR_INVALID, "the HUD animation has no texture");
+    if (!play || !(play->rate > 0.0f) || !R_ImagePlayOk(play))
+        return fail(MOTECH_ERR_INVALID, "the HUD animation has no clock");
+    if (!R_TexturesHeld(play->images, 3))
+        return fail(MOTECH_ERR_NOT_FOUND, "the HUD animation plays a texture the registry does not hold");
+    R_Material surface = material_of(texture);
+    if (R_ModelTextureInterp())
+        R_MaterialPlay(&surface, play);
+    return emit_quad(surface, quad, rgba, R_BLEND_ALPHA, R_COMBINER_MODULATE, 0.0f, R_FILTER_PICTURE);
 }
 
 /**
@@ -547,7 +579,8 @@ int R_HudTextXY(const char *utf8, float x, float y, float scale_x, float scale_y
             break;
         const R_Quad quad = {places[i].x, places[i].y, places[i].x + places[i].w, places[i].y + places[i].h,
                              0.0f, 0.0f, 1.0f, 1.0f};
-        status = emit_quad(texture, &quad, rgba, R_BLEND_PREMULTIPLIED, R_COMBINER_GLYPH, shadow, R_FILTER_LINEAR);
+        status = emit_quad(material_of(texture), &quad, rgba, R_BLEND_PREMULTIPLIED, R_COMBINER_GLYPH, shadow,
+                           R_FILTER_LINEAR);
     }
     free(places);
     return status;

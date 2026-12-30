@@ -298,7 +298,6 @@ void TeamSelect_UpdateDraftPanel(CBarrel *state, SharedPlayer *player, s32 unuse
             Rumble_SetEffectOwnerSlot(player->rumbleEffect, 0);
             player->rumbleEffect = 0;
         }
-        player->spinFrame = -1;
     }
     switch (state->m_Mode) {
     case 1:

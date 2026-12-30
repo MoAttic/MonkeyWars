@@ -8,8 +8,10 @@
 #include "include_asm.h"
 
 #include "ONSCRN/HUD_DRAW.H"
+#include "ONSCRN/ONSCREEN_DRAWSPRITETURN.H"
 #include "PORT/GAME_FAIL.H"
 #include "SCENE/MATCH_TEXTURES.H"
+#include "renderer/r_draw.h"
 #include "renderer/r_font.h"
 #include "ui/hud.h"
 
@@ -47,6 +49,7 @@ typedef struct GridDraw {
     u32 rgba;
     int language, code;
     const HudCorner *corner;
+    const R_ImagePlay *play; /* the textures it runs through, or null for an image that stands */
 } GridDraw;
 
 /** The tile stored after one of its grid. */
@@ -105,15 +108,16 @@ static u8 *picture_of(const TextureTileGrid *grid, bool intensity, size_t width,
     return picture;
 }
 
-/** Registers one image of a set as draw_picture asks for it. */
-static void register_picture(const TextureTileGrid *grid, bool intensity) {
+/** Registers one image of a set as draw_picture asks for it. Gives its texture, or R_TEXTURE_NONE for one with no texels. */
+static u32 register_picture(const TextureTileGrid *grid, bool intensity) {
     size_t width = 0, height = 0;
     assemble(grid, intensity, NULL, &width, &height);
     if (!width || !height)
-        return;
+        return R_TEXTURE_NONE;
     u8 *picture = picture_of(grid, intensity, width, height);
-    Hud_PictureRegister(picture, (int)width, (int)height);
+    const u32 texture = Hud_PictureRegister(picture, (int)width, (int)height);
     free(picture);
+    return texture;
 }
 
 /** Registers one intensity tile as Hud_Tile asks for it. */
@@ -150,7 +154,7 @@ void Text_RegisterImages(void *handle, HudImageUse use) {
         if (!grid)
             continue;
         if (use == HUD_IMAGE_PICTURE)
-            register_picture(grid, intensity != 0);
+            (void)register_picture(grid, intensity != 0);
         else
             register_tiles(grid, intensity != 0, use);
     }
@@ -168,6 +172,10 @@ static void draw_picture(const TextureTileGrid *grid, bool intensity, const Grid
     /* A picture with no texels, no size at its place or a clear tint draws nothing. */
     if (!width || !height || !(draw->x + w > draw->x) || !(draw->y + h > draw->y) || !(draw->rgba & 255u))
         return;
+    if (draw->play) {
+        Hud_PicturePlay(register_picture(grid, intensity), draw->play, draw->x, draw->y, draw->x + w, draw->y + h, draw->rgba);
+        return;
+    }
     u8 *picture = picture_of(grid, intensity, width, height);
     Hud_Image(picture, (int)width, (int)height, draw->x, draw->y, draw->x + w, draw->y + h, 0.0f, 0.0f, 1.0f, 1.0f,
               draw->rgba);
@@ -220,12 +228,31 @@ static void draw_grid(void *handle, s32 index, const GridDraw *draw) {
 void Text_DrawTileGridF(void *handle, s32 index, f32 start, f32 y, f32 sx, f32 sy, s32 scaled,
                         u32 rgba, int language, int code) {
     const f32 scaleX = scaled ? sx : 1.0f;
-    const GridDraw draw = {start, y, scaleX, scaled ? sy : 1.0f, rgba, language, code, NULL};
+    const GridDraw draw = {start, y, scaleX, scaled ? sy : 1.0f, rgba, language, code, NULL, NULL};
+    draw_grid(handle, index, &draw);
+}
+
+/** Gives the texture of one image of a set, R_TEXTURE_NONE for one with no texels. */
+static u32 set_texture(void *handle, s32 index) {
+    void *grid = NULL;
+    u8 intensity = 0;
+    OnScreen_GetImageEntry((OnScreenImageTableView **)handle, index, &grid, &intensity);
+    return grid ? register_picture(grid, intensity != 0) : R_TEXTURE_NONE;
+}
+
+void Text_DrawTileGridPlay(void *handle, s32 index, const R_ImagePlay *play, f32 x, f32 y, f32 sx, f32 sy, u32 rgba) {
+    R_ImagePlay textures = *play;
+    bool whole = true;
+    for (int i = 0; i < 3; ++i) {
+        textures.images[i] = set_texture(handle, (s32)play->images[i]);
+        whole = whole && textures.images[i] != R_TEXTURE_NONE;
+    }
+    const GridDraw draw = {x, y, sx, sy, rgba, -1, 0, NULL, whole ? &textures : NULL};
     draw_grid(handle, index, &draw);
 }
 
 void OnScreen_DrawFlashGrid(void *handle, s32 index, const HudCorner *corner, u32 tint) {
-    const GridDraw draw = {corner->x, corner->y, corner->sx, corner->sy, tint, -1, 0, corner};
+    const GridDraw draw = {corner->x, corner->y, corner->sx, corner->sy, tint, -1, 0, corner, NULL};
     draw_grid(handle, index, &draw);
 }
 

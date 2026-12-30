@@ -53,6 +53,12 @@ enum { R_VARIATION_CYCLE = -1 };
 void R_ModelTextureInterpSet(bool on);
 
 /**
+ * Tells what R_ModelTextureInterpSet set last, so a caller need not find the images of a play that would not show.
+ * @return True when animated images fade.
+ */
+bool R_ModelTextureInterp(void);
+
+/**
  * How a draw mixes its texel, its shade (the vertex colour after lighting) and its two colours. In the formulas T is the
  * texel, S the shade, P prim and E env. A duotone runs from E where the texel is black to P where it is white.
  */
@@ -93,10 +99,13 @@ typedef struct R_ModelState {
     const uint8_t (*vertex_light)[3];
     uint32_t vertex_light_count; /* must equal the model's lit_count when vertex_light is given */
     /* Which image of each material a model draw shows: a variation from 0 up, modulo the images of the material, or
-     * R_VARIATION_CYCLE. A ribbon and a sky name their texture and read neither field. */
+     * R_VARIATION_CYCLE. A ribbon and a sky name their texture and read neither this nor the clock. */
     int32_t variation;
     uint32_t clock; /* game frames since the start, which R_VARIATION_CYCLE steps by. R_FrameClockSet adds the part of a
                      * picture between two of them */
+    /* An animation the caller steps by a clock of its own. A model draw that names its variation, or a ribbon, fades through
+     * it where a cycle would fade, and shows the variation or the texture it names whole everywhere else. */
+    R_ImagePlay play;
     R_FogState fog;
     R_BlendMode blend;
     bool zbuffer;

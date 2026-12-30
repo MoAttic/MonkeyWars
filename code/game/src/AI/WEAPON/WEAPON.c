@@ -45,6 +45,8 @@
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/PLAYER_TIME_SCALE.H"
 #include "WEAPONS/WEAPON_RACK.H"
+#include "PORT/IMAGE_PLAY.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 
 extern void Player_ReleaseObjectHandles(void *);
 extern int use_hd_weapon_models(int player_weapon_class_mode);
@@ -201,21 +203,34 @@ void Weapon_InitializeChargeForWeaponFive(struct LevelActor *levelActor, struct 
 extern s32 Menu_CountLiveNodes(void *head);
 extern short Playerai_GetWeaponAmmo(void *actor, int weaponId);
 
+_Static_assert(WEAPON_IMAGE_CYCLE == R_VARIATION_CYCLE, "a weapon that names no image runs through them all");
+
+/** The way the blades of a gun turned in the frame that is built. They play nothing while no update turns them. */
+static R_ImagePlay blade_play(const SharedPlayer *player) {
+    s32 first;
+    if (player->spinFrame < 0 || player->spinBuild != g_gameFrameCounter) {
+        return (R_ImagePlay){0};
+    }
+    /* A round more, so the way over the wrap starts below it. */
+    R_ImagePlay play = Image_PlayCounted(player->spinFrame + WEAPON_BLADE_IMAGES, player->spinStep, &first);
+    for (s32 i = 0; i < 3; i++) {
+        play.images[i] = (u32)((first + i) % WEAPON_BLADE_IMAGES);
+    }
+    return play;
+}
+
 void Weapon_DrawWeaponLookupModel(struct LevelActor *actorStorage,
                                   Dest *weaponState,
                                   struct ActorRenderSettings *settings) {
     Lookup *lookup = (Lookup *)settings;
     void *actor;
     void *resource;
-    s32 result;
     s32 one;
     s16 state;
 
     actor = ((void *)(((LevelActor *)actorStorage)->behavior.animation));
 #line 219
     resource = ((void *)(((SharedPlayer *)actor)->view));
-#line 220
-    result = -1;
     if (resource == 0) {
         return;
     }
@@ -240,15 +255,15 @@ void Weapon_DrawWeaponLookupModel(struct LevelActor *actorStorage,
     if ((state >= 18) && (Playerai_GetWeaponAmmo(actor, state) <= 0)) {
         return;
     }
-    state = ((SharedPlayer *)actor)->selectedWeapon;
-    if ((state == 14) || (state == one) || (state == 0)) {
-        result = ((SharedPlayer *)actor)->spinFrame;
-    }
+    const R_ImagePlay play = blade_play(actor);
+    Geometry_PlaySet(&play);
     Geometry_DrawModelResource(((void **)(lookup->value)),
 #line 242
                   ((void *)(((LevelActor *)actorStorage)->animationMatrices)), 1,
 #line 243
-                  (char *)(char *)&((LevelActor *)actorStorage)->lighting[g_lightingBufferIndex], 0, result);
+                  (char *)(char *)&((LevelActor *)actorStorage)->lighting[g_lightingBufferIndex], 0,
+                  ((SharedPlayer *)actor)->spinFrame);
+    Geometry_PlaySet(NULL);
 }
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)

@@ -252,6 +252,13 @@ const R_Texture *R_TextureFromHandle(R_TextureHandle texture) {
     return found;
 }
 
+bool R_TexturesHeld(const R_TextureHandle *handles, size_t count) {
+    for (size_t i = 0; i < count; ++i)
+        if (!R_TextureFromHandle(handles[i]))
+            return false;
+    return true;
+}
+
 R_MaterialSpec R_MaterialDefault(R_TextureHandle texture) {
     R_MaterialSpec def = {.texture = texture};
     def.state = R_DrawStateFromMaterial(&(R_Material){.texture_index = texture});

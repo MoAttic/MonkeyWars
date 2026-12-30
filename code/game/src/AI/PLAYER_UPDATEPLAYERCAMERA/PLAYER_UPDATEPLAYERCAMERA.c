@@ -55,6 +55,7 @@
 #include "CAMERA/COLLISION_SWEEP_VIEWS.H"
 #include "include_asm.h"
 #include "WEAPONS/WEAPON_RACK.H"
+#include "ONSCRN/ONSCREEN_DRAWSPRITETURN.H"
 extern f32 g_playerGroundMovementSpeedLimits[];
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/PLAYER_ACTION_STATE.H"
@@ -333,7 +334,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                         ((SharedPlayer *)player)->killHistoryTimers[i] = 0xFF;
                     }
                 } else {
-                    if (Game_AuthoredFrameDue() && ++((SharedPlayer *)player)->scoreFrame >= frames * 4) {
+                    if (Game_AuthoredFrameDue() && ++((SharedPlayer *)player)->scoreFrame >= frames * HUD_TURN_ROUNDS) {
                         ((SharedPlayer *)player)->scoreFrame = 0;
                         ((SharedPlayer *)player)->hudMovers[9].state = 1;
                         ((SharedPlayer *)player)->killHistoryIndex = 0;
@@ -348,11 +349,13 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                         OnScreen_DrawSpriteResource(514, 0, x, y + scaleY * 11.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
                     }
                     if (hudRules()->teams != 0) {
-                        OnScreen_DrawSpriteResource(516, ((SharedPlayer *)player)->scoreFrame % frames, x + across * 8.0f, y + scaleY * 16.0f,
-                                      scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
+                        OnScreen_DrawSpriteTurn(516, ((SharedPlayer *)player)->scoreFrame, frames,
+                                      (HudSpritePlace){x + across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f},
+                                      (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
                     } else {
-                        OnScreen_DrawSpriteResource(506, ((SharedPlayer *)player)->scoreFrame % frames, x + across * 8.0f, y + scaleY * 16.0f,
-                                      scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
+                        OnScreen_DrawSpriteTurn(506, ((SharedPlayer *)player)->scoreFrame, frames,
+                                      (HudSpritePlace){x + across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f},
+                                      (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
                     }
                     OnScreen_SetupTextRendering();
                     OnScreen_SetTextScale(1.0f, 1.0f);
@@ -454,12 +457,13 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                     if (((SharedPlayer *)player)->hudMovers[10].state < 2) {
                         OnScreen_DrawSpriteResource(509, 0, x + across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY, 1, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
                     } else {
-                        if (Game_AuthoredFrameDue() && ++((SharedPlayer *)player)->countFrame >= n * 4) {
+                        if (Game_AuthoredFrameDue() && ++((SharedPlayer *)player)->countFrame >= n * HUD_TURN_ROUNDS) {
                             ((SharedPlayer *)player)->countFrame = 0;
                             ((SharedPlayer *)player)->hudMovers[10].state = 1;
                         }
-                        OnScreen_DrawSpriteResource(509, ((SharedPlayer *)player)->countFrame % n, x + across * 8.0f, y + scaleY * 16.0f, scaleX,
-                                      scaleY, 1, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
+                        OnScreen_DrawSpriteTurn(509, ((SharedPlayer *)player)->countFrame, n,
+                                      (HudSpritePlace){x + across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY},
+                                      (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
                     } HUD_ANCHOR_END();
                 }
             } else if (G_CaptureRuns()) {
@@ -498,12 +502,13 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                     if (((SharedPlayer *)player)->hudMovers[11].state < 2) {
                         OnScreen_DrawSpriteResource(513, 0, x + across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
                     } else {
-                        if (Game_AuthoredFrameDue() && ++((SharedPlayer *)player)->squadFrame >= frames * 4) {
+                        if (Game_AuthoredFrameDue() && ++((SharedPlayer *)player)->squadFrame >= frames * HUD_TURN_ROUNDS) {
                             ((SharedPlayer *)player)->squadFrame = 0;
                             ((SharedPlayer *)player)->hudMovers[11].state = 1;
                         }
-                        OnScreen_DrawSpriteResource(513, ((SharedPlayer *)player)->squadFrame % frames, x + across * 8.0f, y + scaleY * 16.0f,
-                                      scaleX, scaleY * 1.5f, 1, (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
+                        OnScreen_DrawSpriteTurn(513, ((SharedPlayer *)player)->squadFrame, frames,
+                                      (HudSpritePlace){x + across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f},
+                                      (0xffffff00u | (u8)(((SharedPlayer *)player)->hudMovers[9].fade)));
                     } HUD_ANCHOR_END();
                 }
             }

@@ -10,6 +10,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "renderer/r_public.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -246,8 +248,21 @@ void Hud_Tile(const uint8_t *pixels, const uint8_t *opacity, int width, int heig
  * @param rgba Width by height texels of four bytes.
  * @param width Width in texels.
  * @param height Height in texels.
+ * @return The registered texture.
  */
-void Hud_PictureRegister(const uint8_t *rgba, int width, int height);
+uint32_t Hud_PictureRegister(const uint8_t *rgba, int width, int height);
+
+/**
+ * Draws a registered picture of an animation into a rectangle of the open view, on its way through the play.
+ * @param texture The picture the animation stands on, of Hud_PictureRegister.
+ * @param play The play, its images textures of Hud_PictureRegister.
+ * @param x0 Left edge.
+ * @param y0 Top edge.
+ * @param x1 Right edge.
+ * @param y1 Bottom edge.
+ * @param tint Tint, red in the top byte and alpha in the low byte.
+ */
+void Hud_PicturePlay(uint32_t texture, const R_ImagePlay *play, float x0, float y0, float x1, float y1, uint32_t tint);
 
 /**
  * Registers a coverage tile of a screen flash corner, as Hud_FlashTile does on a draw. A refusal is fatal.

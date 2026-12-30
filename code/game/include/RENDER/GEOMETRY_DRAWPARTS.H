@@ -101,6 +101,13 @@ void Geometry_StepSet(const float step[3]);
 void Geometry_StepGet(float step[3]);
 
 /**
+ * Gives the following draws that name their texture variation the way that variation turned, so it can fade. It reaches
+ * direct draws alone, for a queued model is drawn after it ended.
+ * @param play The play over the images of their materials, or null to end.
+ */
+void Geometry_PlaySet(const R_ImagePlay *play);
+
+/**
  * Says how far over its records the thing of the following draws is shown. The records stay where the match has them, so what
  * is shot at does not move. It reaches direct draws alone, for a queued model is drawn after it ended.
  * @param lift World units up, or 0 to end.

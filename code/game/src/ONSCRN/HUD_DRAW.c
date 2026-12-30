@@ -406,8 +406,15 @@ static R_TextureHandle texelsRegister(const uint8_t *rgba, int width, int height
     return texture;
 }
 
-void Hud_PictureRegister(const uint8_t *rgba, int width, int height) {
-    texelsRegister(rgba, width, height);
+uint32_t Hud_PictureRegister(const uint8_t *rgba, int width, int height) {
+    return texelsRegister(rgba, width, height);
+}
+
+void Hud_PicturePlay(uint32_t texture, const R_ImagePlay *play, float x0, float y0, float x1, float y1, uint32_t tint) {
+    uint8_t tintRgba[4];
+    const R_Quad quad = {toViewX(x0), toViewY(y0), toViewX(x1), toViewY(y1), 0.0f, 0.0f, 1.0f, 1.0f};
+    tintBytes(tint, tintRgba);
+    check(R_HudPicturePlay(texture, play, &quad, tintRgba), "R_HudPicturePlay");
 }
 
 /**

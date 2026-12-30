@@ -1022,7 +1022,6 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
     s32 i;
     s32 j;
     s32 k;
-    WeaponRecord *weaponInfo;
     AiCharacterDefinition *definition;
     for (i = 6; i >= 0; i--) {
         actor->ammo[i] = 0;
@@ -1118,10 +1117,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
         actor->lastAction = actor->requestedWeapon;
     }
     if (game->local != 0) {
-        weaponInfo = Weapon_Info(actor, actor->requestedWeapon);
-        actor->weapon.behavior.table = weaponInfo->states;
-        weaponInfo = Weapon_Info(actor, actor->selectedWeapon);
-        actor->weapon.behavior.updateAngle = weaponInfo->update;
+        Weapon_Bind(actor, &actor->weapon.behavior);
     }
 }
 

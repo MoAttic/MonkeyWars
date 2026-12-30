@@ -35,6 +35,10 @@ A draw with `R_VARIATION_CYCLE` steps through the images of a material by `state
 three images in a row, and `R_FrameClockSet` says how many game frames passed since that clock, so every picture and
 every replay finds its own two and their share (`R_MaterialShown`). `PACK_INTERP_STEP`, or the setting off, shows one image.
 
+An animation with a clock of its own, such as the blades of a gun, an effect sprite or an icon of the HUD, names its image and
+gives an `R_ImagePlay` beside it: the three images it runs through, where the clock of the frame stands among them and how many
+pass in a game frame. It fades under the same rules in a model draw, in `R_RibbonDraw` and in `R_HudPicturePlay`.
+
 The eye stands on the way too. The mouse turns the view in every picture (`R_FrameLatch`), so an eye that jumped with each
 built frame would judder under the turn of a player who walks. `R_ViewStepSet` says how far the eye moved since the frame
 before and how far a stick turned it, and `state.step` how far a thing drawn moved. A stick turns the view in ticks alone, so

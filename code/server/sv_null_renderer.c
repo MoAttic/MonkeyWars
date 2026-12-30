@@ -399,6 +399,15 @@ void R_ModelImagesForget(void) {
 }
 
 /**
+ * Tells that no animated image fades, since none is drawn.
+ *
+ * @return False.
+ */
+bool R_ModelTextureInterp(void) {
+    return false;
+}
+
+/**
  * Takes whether the next draws are the weapon in the hand.
  *
  * @param weapon Not read.
@@ -529,6 +538,20 @@ int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4
  * @return MOTECH_OK.
  */
 int R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4]) {
+    return MOTECH_OK;
+}
+
+/**
+ * Takes a picture of an animation of the HUD.
+ *
+ * @param texture Not read.
+ * @param play Not read.
+ * @param quad Not read.
+ * @param rgba Not read.
+ * @return MOTECH_OK.
+ */
+int R_HudPicturePlay(R_TextureHandle texture, const R_ImagePlay *play, const R_Quad *quad,
+                     const uint8_t rgba[4]) {
     return MOTECH_OK;
 }
 

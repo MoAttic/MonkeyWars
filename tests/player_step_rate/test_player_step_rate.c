@@ -20,6 +20,7 @@ extern void Player_UpdateBodyMovementAndActions(SharedPlayer *player);
 extern void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *body, f32 frameStep);
 extern void Playerai_UpdateMountedMovement(SharedPlayer *player, LevelActor *body, f32 frameStep);
 extern void Weaponai_UpdateAnimatedFiringMode(LevelActor *weapon, struct Dest *behavior);
+extern u32 g_gameFrameCounter;
 extern void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled, f32 frameStep);
 extern ActorStateCallback Weaponai_DecaySpinAndActivateEffect;
 
@@ -180,6 +181,8 @@ static f32 run_spin(f32 step, f32 seen[AUTHORED_FRAMES]) {
             Weaponai_UpdateAnimatedFiringMode(held, &held->behavior);
             Test_Check(k == 0 || player->spinFrame == shown, "the barrel turns only on an authored frame");
             Test_Check(player->spinFrame >= 0 && player->spinFrame < 8, "the barrel frame stays in range");
+            Test_Check(player->spinStep == (s32)player->spin && player->spinBuild == g_gameFrameCounter,
+                       "the turn and its frame are noted for the draw");
         }
         seen[frame] = player->spin;
     }

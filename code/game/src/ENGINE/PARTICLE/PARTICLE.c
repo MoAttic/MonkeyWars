@@ -19,6 +19,7 @@
 #include "SYSTEM/CONTACT_EFFECT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/IMAGE_PLAY.H"
 #include "PORT/FIGHTER_FALLEN.H"
 #include "COMMON/CCOLLISIONINFO2_T.H"
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
@@ -495,7 +496,9 @@ void Particle_Update(Shared_Particle *particle, f32 frameStep) {
     /* frames advanced this step at the particle frame rate, scaled by the game speed (15 = normal) */
     advance = frameStep * (f32)particle->lifetime;
     speed = g_particleSimulationTimeScale * 0.06666667f;
-    particle->frame += advance * speed;
+    particle->frameMoved = advance * speed;
+    particle->frameBuild = g_gameFrameCounter;
+    particle->frame += particle->frameMoved;
     if (!grow_particle(particle, frameStep)) {
         Particle_DispatchParticleContactEvents(particle);
         end_particle(particle);

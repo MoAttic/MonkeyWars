@@ -157,10 +157,23 @@ void Effect_SetModelview(const void *matrix) {
 }
 
 /**
+ * Selects the material of the following draws, which play no animation until Effect_SetPlay.
+ * @param material Registered material, or R_MATERIAL_NONE for none.
+ */
+static void select_material(uint32_t material) {
+    s_effect.material = material;
+    s_effect.model.play = (R_ImagePlay){0};
+}
+
+void Effect_SetPlay(const R_ImagePlay *play) {
+    s_effect.model.play = *play;
+}
+
+/**
  * Selects no texture for the following draws.
  */
 void Effect_SetUntextured(void) {
-    s_effect.material = R_MATERIAL_NONE;
+    select_material(R_MATERIAL_NONE);
     s_effect.width = 1;
     s_effect.height = 1;
 }
@@ -172,7 +185,7 @@ void Effect_SetUntextured(void) {
  * @param height Height in texels.
  */
 void Effect_SetIntensity(const uint8_t *texels, uint32_t width, uint32_t height) {
-    s_effect.material = Effect_MaterialIntensity(texels, width, height);
+    select_material(Effect_MaterialIntensity(texels, width, height));
     s_effect.width = width;
     s_effect.height = height;
 }
@@ -188,7 +201,7 @@ void Effect_SetIntensity(const uint8_t *texels, uint32_t width, uint32_t height)
  */
 void Effect_SetTextureKeys(uint64_t frame_key, uint64_t palette_key, unsigned int wrapS, unsigned int wrapT,
                            unsigned int scaleS, unsigned int scaleT) {
-    s_effect.material = Effect_MaterialTexture(frame_key, palette_key, wrapS, wrapT, &s_effect.width, &s_effect.height);
+    select_material(Effect_MaterialTexture(frame_key, palette_key, wrapS, wrapT, &s_effect.width, &s_effect.height));
     s_effect.scale_s = scaleS;
     s_effect.scale_t = scaleT;
 }

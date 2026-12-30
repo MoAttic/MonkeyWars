@@ -10,6 +10,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "renderer/r_public.h"
+
 /** What one record draws. */
 typedef enum HudRecordKind {
     HUD_RECORD_PASS,
@@ -29,6 +31,7 @@ typedef struct HudRecord {
     int resource; /* resource id the texture of an image came from, -1 when unknown */
     int entry;    /* table entry of that resource */
     char text[32];
+    R_ImagePlay play; /* the table entries an icon runs through, with a rate of 0 for a picture that stands */
 } HudRecord;
 
 enum { HUD_RECORD_CAPACITY = 4096, HUD_RESOURCE_ENTRIES = 64, HUD_TILE_SIDE = 4 };

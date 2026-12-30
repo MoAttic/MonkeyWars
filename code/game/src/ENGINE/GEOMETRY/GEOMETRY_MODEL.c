@@ -514,6 +514,11 @@ void Geometry_StepSet(const float step[3]) {
 
 void Geometry_StepGet(float step[3]) { memcpy(step, s_step, sizeof s_step); }
 
+/** The way the images the draws name now turned. */
+static R_ImagePlay s_play;
+
+void Geometry_PlaySet(const R_ImagePlay *play) { s_play = play != NULL ? *play : (R_ImagePlay){0}; }
+
 /** How far over its records the thing is shown now. */
 static float s_lift;
 
@@ -585,6 +590,7 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     state.variation = draw->variation == GEOMETRY_VARIATION_FLICKER
                           ? flicker_image(&pack->materials[material], &entry->flicker[material])
                           : draw->variation;
+    state.play = s_play;
     state.clock = g_gameLoopFrameCount;
     state.blend = draw->blend_forced ? draw->blend : (R_BlendMode)pack->materials[material].blend_mode;
     part_light_state(pack->parts[part].flags, draw->lights, &state.lights);

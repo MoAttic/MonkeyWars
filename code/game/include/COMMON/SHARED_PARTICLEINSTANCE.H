@@ -224,6 +224,8 @@ struct Shared_Particle {
     u32 sound; /* voice handle of the attached looping sound, 0 for none */
     f32 speed; /* the speed a scaled side yaw weapon effect starts with */
     struct LevelActor *lastHit; /* the last actor a contact projectile struck */
+    f32 frameMoved; /* how far its last update moved frame */
+    u32 frameBuild; /* g_gameFrameCounter of the frame of that update */
 };
 #if defined(__i386__)
 _Static_assert(offsetof(struct Shared_Particle, flags) == 0x5C, "particle layout");

@@ -193,7 +193,9 @@ struct SharedPlayer {
     void *attachedEffect; /* the effect attached to the player, cleared on respawn */
     f32 glowDuration;
     f32 spin;
-    s32 spinFrame;
+    s32 spinFrame; /* the image the weapon in hand names for its surfaces, or WEAPON_IMAGE_CYCLE */
+    s32 spinStep; /* images spinFrame turns by on an authored frame */
+    u32 spinBuild; /* g_gameFrameCounter of the frame that turned it last */
     f32 zoom;
     CVector3 aimPosition;
     s32 zoomMode;

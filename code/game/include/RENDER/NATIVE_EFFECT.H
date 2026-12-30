@@ -31,6 +31,22 @@
 void Textload_BindEffectFrame(void *resource, unsigned int frame, unsigned int scaleS, unsigned int scaleT, unsigned int wrap);
 
 /**
+ * Makes the following draws fade through frames of the texture resource that is bound, where animated textures fade. The next
+ * texture that is bound ends it.
+ * @param resource Cache handle of the texture resource.
+ * @param play The play, its images frame indices.
+ */
+void Textload_PlayEffectFrames(void *resource, const R_ImagePlay *play);
+
+/**
+ * Tells whether a frame of a texture resource holds no picture: every texel has one value.
+ * @param resource Cache handle of the texture resource.
+ * @param frame Frame index.
+ * @return True for a frame of one value.
+ */
+bool Textload_FrameBlank(void *resource, unsigned int frame);
+
+/**
  * Binds one frame and palette of a texture resource as the effect texture.
  * @param resource Cache handle of the texture resource.
  * @param frame Frame index.
@@ -126,6 +142,13 @@ void Effect_SetIntensity(const uint8_t *texels, uint32_t width, uint32_t height)
  */
 void Effect_SetTextureKeys(uint64_t frame_key, uint64_t palette_key, unsigned int wrapS, unsigned int wrapT,
                            unsigned int scaleS, unsigned int scaleT);
+
+/**
+ * Makes the following draws fade through registered textures of the size of the effect texture, where animated textures fade.
+ * Selecting another effect texture ends it.
+ * @param play The play, its images registered textures.
+ */
+void Effect_SetPlay(const R_ImagePlay *play);
 
 /**
  * Sets a factor applied to the vertex texture coordinates of the following draws.

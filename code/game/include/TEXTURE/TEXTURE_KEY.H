@@ -41,6 +41,27 @@ static inline size_t Texture_FrameBytes(const uint8_t info[4]) {
 }
 
 /**
+ * Tells whether every texel of a frame has one value, so it holds no picture.
+ * @param info The four info bytes of the texture.
+ * @param frame The frame's bytes.
+ * @param size Readable bytes at frame. A last section of unknown end passes a large size.
+ * @return 1 for a frame of one value and for one with no bytes, otherwise 0.
+ */
+static inline int Texture_FrameUniform(const uint8_t info[4], const uint8_t *frame, size_t size) {
+    static const uint8_t texel_bytes[6] = {1, 1, 4, 1, 2, 1}; /* two texels a byte in the formats of four bits */
+    const size_t wanted = Texture_FrameBytes(info);
+    const size_t read = size < wanted ? size : wanted;
+    if (read == 0)
+        return 1;
+    if ((info[0] & 1) != 0 && frame[0] >> 4 != (frame[0] & 15))
+        return 0;
+    for (size_t i = texel_bytes[info[0]]; i < read; ++i)
+        if (frame[i] != frame[i - texel_bytes[info[0]]])
+            return 0;
+    return 1;
+}
+
+/**
  * Computes the key of one texture frame.
  * @param info The four info bytes of the texture.
  * @param frame The frame's bytes.

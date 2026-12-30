@@ -258,6 +258,23 @@ int wrap_R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t
     return wrap_R_HudImage(texture, quad, rgba, R_BLEND_ALPHA);
 }
 
+/* An icon that turns is the picture it stands on, with the entries it runs through beside it. */
+int wrap_R_HudPicturePlay(R_TextureHandle texture, const R_ImagePlay *play, const R_Quad *quad,
+                          const uint8_t rgba[4]) __asm__("__wrap_R_HudPicturePlay");
+int wrap_R_HudPicturePlay(R_TextureHandle texture, const R_ImagePlay *play, const R_Quad *quad,
+                          const uint8_t rgba[4]) {
+    const int status = wrap_R_HudImage(texture, quad, rgba, R_BLEND_ALPHA);
+    HudRecord *record = &g_hudRecording.records[g_hudRecording.count - 1u];
+    record->play = *play;
+    for (int i = 0; i < 3; ++i) {
+        const TextureName *name = textureSlot(play->images[i]);
+        Test_Check(name->handle == play->images[i] && name->resource == record->resource,
+                   "an icon runs through pictures of its own set");
+        record->play.images[i] = (uint32_t)name->entry;
+    }
+    return status;
+}
+
 int wrap_R_HudTextXY(const char *utf8, float x, float y, float scaleX, float scaleY,
                      const uint8_t rgba[4]) __asm__("__wrap_R_HudTextXY");
 int wrap_R_HudTextXY(const char *utf8, float x, float y, float scaleX, float scaleY,

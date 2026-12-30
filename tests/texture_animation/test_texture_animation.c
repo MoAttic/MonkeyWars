@@ -3,6 +3,7 @@
  * which game frame, and which colour its black and its white texel take. The Razor Wind, sprites and ribbons with an
  * intensity texture run from their env colour to their prim colour. A mask is black. */
 #include "COMMON/EFFECTCONTRIBUTION.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -18,6 +19,7 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/RIBBON_SHAPES.H"
 #include "TEXTURE/TEXTURE_KEY.H"
+#include "WEAPONS/WEAPON_RACK.H"
 #include "assets/tests/pack_fixture.h"
 #include "qcommon/com_rng.h"
 #include "qcommon/com_threads.h"
@@ -35,12 +37,12 @@ extern void Geometry_BeginModelBatch(void);
 extern void Geometry_FlushModelBatch(void);
 extern void Effect_Begin(void);
 extern void Effect_SetVertexColor(bool);
-extern u32 g_gameLoopFrameCount;
+extern u32 g_gameLoopFrameCount, g_gameFrameCounter;
 extern char g_resourceRecencyList[];
 extern void List_InitializeIntrusive(void *, s32, s32);
 extern void List_PrependIntrusive(void *, void *);
 
-enum { BLADE_KEY = 0x4321, BLADE_MODEL = 5, FRAMES = 3, TICKS = 2, TARGET = 64, RAZOR_WIND = 1, SHOTGUN = 4 };
+enum { BLADE_KEY = 0x4321, BLADE_MODEL = 5, FRAMES = 3, TICKS = 2, TARGET = 64, RAZOR_WIND = 1, FIRST_OF_AMMO = 18 };
 
 /** One unshaded triangle of a two colour material with three images, red over dark red, as the cartridge builds them. */
 static const char blade_json[] =
@@ -92,8 +94,10 @@ typedef struct TexturePack {
     u8 colours[32];
 } TexturePack;
 
-static TexturePack textures[2]; /* the intensity texture, format 3, and the coloured one, format 1 */
-static struct CMemEntry texture_entries[2];
+/* The intensity texture, format 3, the coloured one, format 1, and one like it whose last frame has one value. */
+enum { INTENSITY, COLOURED, BLANK_END, TEXTURES };
+static TexturePack textures[TEXTURES];
+static struct CMemEntry texture_entries[TEXTURES];
 static struct CMemEntry *requested;
 
 /** Stands in for the cache: every effect draws the texture the test chose. */
@@ -124,7 +128,7 @@ static void texture_fill(int which, u8 format, u8 red, const char *root)
         u8 file[256];
         char path[80];
         const u8 scan[5] = {0, (u8)(red + i), 255, 255, 255};
-        t->texels[i][0] = (u8)(16 * (i + 1));
+        t->texels[i][0] = which == BLANK_END && i == FRAMES - 1 ? 0 : (u8)(16 * (i + 1));
         snprintf(path, sizeof path, "textures/world/%016llx_%016llx.png",
                  (unsigned long long)Texture_FrameKey(t->info, t->texels[i], 4),
                  (unsigned long long)Texture_PaletteKey(t->colours, sizeof t->colours));
@@ -171,9 +175,44 @@ static int shown_in(const R_Pass *pass, size_t batch)
 /** Gives the number of the frame a pass of one batch shows. */
 static int shown(const R_Pass *pass) { return shown_in(pass, 0); }
 
+/** Builds the next frame at a tick rate, with the clocks as the game loop sets them. */
+static void tick(double seconds)
+{
+    ++g_gameFrameCounter;
+    Game_AuthoredClockAdvance(seconds);
+    Game_AuthoredFrameNote(Game_AuthoredClockTake());
+}
+
+/** What a picture shows of a pass of one batch: a frame, the one it fades into and the share of that one. */
+typedef struct Fade {
+    int here, next;
+    float share;
+} Fade;
+
+/** Gives what the picture at a fraction of the tick shows of a pass. */
+static Fade fade_at(const R_Pass *pass, double alpha)
+{
+    const R_MaterialImages images = R_MaterialShown(batch_material(pass, 0), (float)Game_AuthoredPassed(alpha));
+    return (Fade){pass->mesh.textures[images.texture].rgba8[0], pass->mesh.textures[images.next_texture].rgba8[0],
+                  images.share};
+}
+
+/** Tells whether a fade stands at a place of a row of frames, where row gives the frame at each whole place. */
+static bool fade_stands(Fade fade, double place, int (*row)(int))
+{
+    const double shown = floor(place + 1e-4);
+    if (fabs(place - shown) < 1e-3) /* on a frame, at the end of one fade or the start of the next */
+        return fade.share < 2e-3f ? fade.here == row((int)shown) : fade.share > 0.998f && fade.next == row((int)shown);
+    return fade.here == row((int)shown) && fade.next == row((int)shown + 1) && fabs(fade.share - (place - shown)) < 2e-3;
+}
+
 static uint8_t block[GEOMETRY_MODEL_BLOCK_BYTES];
 static struct CMemEntry blade = {.resource = block};
 static PackedMatrixWords placement;
+
+/** How the blades of the next weapon_draw turned, and in which frame. */
+static s32 blades_step;
+static u32 blades_build = UINT32_MAX;
 
 /** Draws the weapon in hand through the game's own weapon draw at a game frame. */
 static const R_Pass *weapon_draw(s16 weapon, s32 spin_frame, u32 frame)
@@ -187,6 +226,8 @@ static const R_Pass *weapon_draw(s16 weapon, s32 spin_frame, u32 frame)
     player.view = &view;
     player.selectedWeapon = weapon;
     player.spinFrame = spin_frame;
+    player.spinStep = blades_step;
+    player.spinBuild = blades_build;
     arms.behavior.animation = &player;
     arms.animationMatrices = &placement;
     state.fireEnabled = 1;
@@ -205,13 +246,59 @@ static void check_weapon(void)
                    "the Razor Wind shows the next image every two game frames");
     for (s32 spin = 0; spin < 8; ++spin)
         Test_Check(shown(weapon_draw(RAZOR_WIND, spin, 1)) == spin % FRAMES, "a turning barrel names the image");
-    Test_Check(shown(weapon_draw(SHOTGUN, 2, 2 * TICKS + TICKS)) == 0, "any other weapon ignores the barrel frame");
+    for (s16 weapon = 0; weapon < WEAPON_COUNT; ++weapon) {
+        SharedPlayer holder = {.selectedWeapon = weapon, .spinFrame = 2};
+        struct Dest fire = {0};
+        Weapon_Bind(&holder, &fire);
+        Test_Check(holder.spinFrame == R_VARIATION_CYCLE, "a weapon that comes to the hand names no image");
+        if (weapon < FIRST_OF_AMMO)
+            Test_Check(shown(weapon_draw(weapon, holder.spinFrame, 2 * TICKS)) == 2, "and runs by the game clock");
+    }
 
     const R_DrawState *ds = &weapon_draw(RAZOR_WIND, -1, 0)->draw_states[0];
     Test_Check(combiner_shows(ds, white, white, (const float[4]){255, 40, 20, 255}), "a white texel is the bright red");
     Test_Check(combiner_shows(ds, black, white, (const float[4]){60, 0, 0, 255}), "a black texel is the dark red");
     Test_Check(combiner_shows(ds, half_clear, white, (const float[4]){255, 40, 20, 127.5f}), "the texel gives the alpha");
     Test_Check(ds->blend_mode == R_BLEND_ALPHA, "the blade blends");
+}
+
+/** The image of the blade model at a place of the blades, which turn through eight. */
+static int blade_row(int place) { return place % WEAPON_BLADE_IMAGES % FRAMES; }
+
+/** The blades turn as far in every picture at any tick rate, with one image a game frame and with two. */
+static void check_blade_fade(void)
+{
+    static const double rates[] = {30, 50, 60, 120, 240};
+    static const double alphas[] = {0.0, 0.3, 0.75, 1.0};
+    for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r)
+        for (s32 step = 1; step <= 2; ++step)
+            for (int on = 0; on < 2; ++on) {
+                s32 spin = 0;
+                R_ModelTextureInterpSet(on != 0);
+                Game_AuthoredClockReset();
+                for (int k = 0; k < 40; ++k) {
+                    tick(1.0 / rates[r]);
+                    if (Game_AuthoredFrameDue())
+                        spin = (spin + step) % WEAPON_BLADE_IMAGES;
+                    blades_step = step;
+                    blades_build = g_gameFrameCounter;
+                    const R_Pass *pass = weapon_draw(RAZOR_WIND, spin, 0);
+                    for (size_t a = 0; a < sizeof alphas / sizeof alphas[0]; ++a) {
+                        const Fade fade = fade_at(pass, alphas[a]);
+                        const double place = step * (k + alphas[a]) * (GAME_AUTHORED_HZ / rates[r]);
+                        if (on)
+                            Test_Check(fade_stands(fade, place, blade_row), "each picture turns the blades as far as the last");
+                        else
+                            Test_Check(fade.here == blade_row(spin) && fade.share == 0.0f, "original blades step");
+                    }
+                }
+                tick(1.0 / rates[r]);
+                Test_Check(fade_at(weapon_draw(RAZOR_WIND, spin, 0), 0.5).share == 0.0f &&
+                               shown(weapon_draw(RAZOR_WIND, spin, 0)) == blade_row(spin),
+                           "blades that no update turned stand still");
+            }
+    R_ModelTextureInterpSet(false);
+    blades_build = UINT32_MAX;
 }
 
 /** A level prop draw welds its corners to the level lattice, at once or queued. Any other draw keeps the placement. */
@@ -275,14 +362,19 @@ static struct {
     struct Shared_ParticleFade fade;
 } effects;
 
-/** Draws one sprite at an animation frame. */
-static const R_Pass *sprite_draw(int texture, f32 frame, f32 time)
+/** How the effect of the next sprite plays, how far its last update moved it, and in which frame. */
+static s8 sprite_playback = 2;
+static f32 sprite_moved;
+static u32 sprite_build = UINT32_MAX;
+
+/** Draws one sprite at an animation frame and gives its pass, or none when the frame has no picture. */
+static const R_Pass *sprite_passes(int texture, f32 frame, f32 time, size_t passes)
 {
     static EffectEntry entry;
     static GameplayCamera view;
     static Shared_Particle particle;
     requested = &texture_entries[texture];
-    entry = (EffectEntry){.alphaMode = 2, .colorRef = 0,
+    entry = (EffectEntry){.flags = 0x4000, .alphaMode = sprite_playback, .colorRef = 0,
                           .generalRef = offsetof(typeof(effects), fade) - offsetof(typeof(effects), colors)};
     memset(&particle, 0, sizeof particle);
     particle.desc = &entry;
@@ -290,6 +382,8 @@ static const R_Pass *sprite_draw(int texture, f32 frame, f32 time)
     particle.life = 10;
     particle.time = time;
     particle.frame = frame;
+    particle.frameMoved = sprite_moved;
+    particle.frameBuild = sprite_build;
     particle.opacity = 255;
     memcpy(particle.prim, (const u8[3]){200, 100, 0}, 3);
     memcpy(particle.env, (const u8[3]){100, 0, 0}, 3);
@@ -299,8 +393,10 @@ static const R_Pass *sprite_draw(int texture, f32 frame, f32 time)
         view.worldToView[i * 5] = 1.0f;
     frame_open();
     Particle_DrawSprite(&particle, &view);
-    return frame_close(1, "a sprite is one pass");
+    return frame_close(passes, passes ? "a sprite is one pass" : "a frame with no picture draws nothing");
 }
+
+static const R_Pass *sprite_draw(int texture, f32 frame, f32 time) { return sprite_passes(texture, frame, time, 1); }
 
 static void check_sprite(void)
 {
@@ -328,6 +424,90 @@ static void check_sprite(void)
     const R_Pass *pass = sprite_draw(1, 0.0f, 0.0f);
     Test_Check(combiner_shows(&pass->draw_states[0], texel, pass->mesh.vertices[0].color, (const float[4]){51, 102, 153, 254}),
                "a coloured sprite keeps the colours of its texture");
+}
+
+/* The frames of the coloured sprite over its run: once and held, around, and forth and back. */
+static int once_row(int place) { return 20 + (place < FRAMES ? place : FRAMES - 1); }
+static int loop_row(int place) { return 20 + place % FRAMES; }
+static int swing_row(int place) { return 20 + (const int[4]){0, 1, 2, 1}[place % 4]; }
+
+/** A sprite fades through its frames at the speed of its effect, up to the fastest of the cartridge, and steps with the
+ * setting off. */
+static void check_sprite_fade(void)
+{
+    static const double rates[] = {30, 60, 144, 240};
+    static const double speeds[] = {10, 24, 30, 40, 45}; /* frames a second */
+    static const double alphas[] = {0.0, 0.4, 1.0};
+    static int (*const rows[])(int) = {once_row, once_row, loop_row, swing_row};
+    for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r)
+        for (size_t v = 0; v < sizeof speeds / sizeof speeds[0]; ++v)
+            for (int playback = 0; playback < 4; ++playback)
+                for (int on = 0; on < 2; ++on) {
+                    const double moved = speeds[v] / rates[r];
+                    R_ModelTextureInterpSet(on != 0);
+                    Game_AuthoredClockReset();
+                    sprite_playback = (s8)playback;
+                    sprite_moved = (f32)moved;
+                    for (int k = 0; k < 12; ++k) {
+                        const double end = moved * (k + 1);
+                        tick(1.0 / rates[r]);
+                        sprite_build = g_gameFrameCounter;
+                        const R_Pass *pass = sprite_draw(COLOURED, (f32)end, 0.0f);
+                        for (size_t a = 0; a < sizeof alphas / sizeof alphas[0]; ++a) {
+                            const Fade fade = fade_at(pass, alphas[a]);
+                            if (on)
+                                Test_Check(fade_stands(fade, moved * (k + alphas[a]), rows[playback]),
+                                           "each picture moves a sprite as far as the last");
+                            else
+                                Test_Check(fade.here == rows[playback]((int)(f32)end) && fade.share == 0.0f,
+                                           "an original sprite steps");
+                        }
+                    }
+                }
+    R_ModelTextureInterpSet(true);
+    sprite_moved = 0.5f;
+    tick(1.0 / 60.0);
+    Test_Check(fade_at(sprite_draw(COLOURED, 1.5f, 0.0f), 0.5).share == 0.0f, "a sprite that no update moved stands still");
+    sprite_build = g_gameFrameCounter;
+    for (sprite_playback = 4; sprite_playback <= 5; ++sprite_playback)
+        Test_Check(fade_at(sprite_draw(COLOURED, 1.5f, 0.0f), 0.5).share == 0.0f, "a random frame shows whole");
+    R_ModelTextureInterpSet(false);
+    sprite_playback = 2;
+    sprite_build = UINT32_MAX;
+}
+
+/** A run that ends in a frame of one value shows no square there, in the blended look and in the one that covers all. */
+static void check_blank_end(void)
+{
+    static const u8 colours[4] = {1, 0, 6, 6};
+    static const u8 mixed[32] = {[31] = 7};
+    static const u8 even[32] = {0};
+    static const u8 stripes[32] = {[0 ... 31] = 0x12};
+    Test_Check(Texture_FrameUniform(colours, even, sizeof even) && !Texture_FrameUniform(colours, mixed, sizeof mixed) &&
+                   !Texture_FrameUniform(colours, stripes, sizeof stripes),
+               "a frame has one value when both texels of every byte have it");
+    sprite_playback = 0;
+    for (int solid = 0; solid < 2; ++solid) {
+        g_gameSettings.flags = solid ? 0x200 : 0;
+        const R_Pass *last = sprite_draw(BLANK_END, 1.0f, 0.0f);
+        Test_Check(shown(last) == 31 && (last->draw_states[0].blend_mode == R_BLEND_NONE) == (solid != 0),
+                   "the last picture shows");
+        for (f32 frame = 2.0f; frame < 5.0f; frame += 0.5f)
+            (void)sprite_passes(BLANK_END, frame, 0.0f, 0);
+    }
+    g_gameSettings.flags = 0;
+
+    R_ModelTextureInterpSet(true);
+    Game_AuthoredClockReset();
+    tick(1.0 / 60.0);
+    sprite_build = g_gameFrameCounter;
+    sprite_moved = 0.5f;
+    const Fade fade = fade_at(sprite_draw(BLANK_END, 2.0f, 0.0f), 0.5);
+    Test_Check(fade.here == 31 && fade.next == 32 && fabsf(fade.share - 0.75f) < 1e-3f, "the last picture fades out");
+    (void)sprite_passes(BLANK_END, 2.5f, 0.0f, 0);
+    R_ModelTextureInterpSet(false);
+    sprite_playback = 2;
+    sprite_build = UINT32_MAX;
 }
 
 static RibbonWorld ribbons;
@@ -416,6 +596,7 @@ int main(void)
     fx_write(root, "base", "models/0005.glb", file, fx_glb(file, blade_json, bin, sizeof bin));
     texture_fill(0, 3, 10, root);
     texture_fill(1, 1, 20, root);
+    texture_fill(BLANK_END, 1, 30, root);
     MoTechVfs *vfs = fx_mount(root, nullptr);
 
     const R_HostSys sys = {.present = fake_present, .capture_to_memory = fake_capture, .free_capture = fake_capture_free,
@@ -434,14 +615,18 @@ int main(void)
     List_PrependIntrusive(g_resourceRecencyList, &blade);
     List_PrependIntrusive(g_resourceRecencyList, &texture_entries[0]);
     List_PrependIntrusive(g_resourceRecencyList, &texture_entries[1]);
+    List_PrependIntrusive(g_resourceRecencyList, &texture_entries[BLANK_END]);
     float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     Test_Check(R_ViewSet(0, identity, identity) == MOTECH_OK, "a view is set");
     Graphu64_ConvertMatrixToFixed(identity, &placement);
 
     check_weapon();
+    check_blade_fade();
     check_level_weld();
     check_flicker();
     check_sprite();
+    check_sprite_fade();
+    check_blank_end();
     check_ribbon();
 
     R_FramePacketFree(&packet);

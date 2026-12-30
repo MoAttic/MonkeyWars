@@ -27,6 +27,8 @@ void R_ReleaseTexture(R_TextureHandle texture);
 bool R_TexturesKept(void);
 /* The registered image. The pointer and its texels stay stable until R_RegistryClear. NULL for a bad handle. */
 const R_Texture *R_TextureFromHandle(R_TextureHandle texture);
+/* True when every one of count handles names a registered image. */
+bool R_TexturesHeld(const R_TextureHandle *handles, size_t count);
 
 /* A material is a texture and the draw state that shades it: combiner, blend, alpha compare, cull, depth and sampler
  * (filter and wrap). Equal definitions register once. */

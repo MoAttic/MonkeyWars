@@ -1795,6 +1795,43 @@ static void test_owner_poses(void) {
 }
 
 /**
+ * A ribbon fades through the textures of its play with the setting on and shows its own with it off.
+ *
+ * @param fan Four vertices.
+ * @param first A registered texture.
+ */
+static void ribbon_plays(const R_Vertex fan[4], R_TextureHandle first) {
+    const uint8_t other[4] = {9, 9, 9, 255};
+    const R_TextureHandle second = R_RegisterTexture(1, 1, other);
+    const R_MaterialSpec spec = R_MaterialDefault(second);
+    const R_MaterialHandle material = R_RegisterMaterial(&spec);
+    R_ModelState s = plain_state(0);
+    s.play = (R_ImagePlay){.images = {first, second, second}, .place = 0.25f, .rate = 0.5f};
+    for (int on = 0; on < 2; ++on) {
+        R_ModelTextureInterpSet(on != 0);
+        Test_Check(R_ModelTextureInterp() == (on != 0), "the setting is read back");
+        frame_open();
+        Test_Check(R_RibbonDraw(fan, 4, material, &s) == MOTECH_OK, "a ribbon that plays draws");
+        R_FramePacket played = {0};
+        frame_close(&played);
+        const R_MaterialImages shown = R_MaterialShown(&played.list.passes[0].mesh.materials[0], 1.0f);
+        Test_Check(on ? shown.texture == first && shown.next_texture == second && near(shown.share, 0.75f)
+                      : shown.texture == second && shown.share == 0.0f,
+                   "a ribbon fades with the setting alone");
+        R_FramePacketFree(&played);
+    }
+    R_ModelTextureInterpSet(false);
+    frame_open();
+    s.play.images[2] = R_TEXTURE_NONE;
+    Test_Check(R_RibbonDraw(fan, 4, material, &s) == MOTECH_ERR_NOT_FOUND, "a play through no texture is refused");
+    s.play.rate = R_PLAY_RATE_MAX + 1.0f;
+    Test_Check(R_RibbonDraw(fan, 4, material, &s) == MOTECH_ERR_INVALID, "a play too fast to fade is refused");
+    R_FramePacket none = {0};
+    frame_close(&none);
+    R_FramePacketFree(&none);
+}
+
+/**
  * The sky and the ribbon.
  */
 static void test_sky_and_ribbon(void) {
@@ -1827,6 +1864,7 @@ static void test_sky_and_ribbon(void) {
     R_FramePacket packet = {0};
     frame_close(&packet);
     Test_Check(packet.list.pass_count == 2, "a sky and a ribbon are two passes");
+    ribbon_plays(fan, sky);
     const R_Pass *dome = &packet.list.passes[0], *strip = &packet.list.passes[1];
     Test_Check(dome->mesh.index_count == 6 && !dome->draw_states[0].depth_write && !dome->draw_states[0].depth_test,
                "the sky is a fan that writes no depth");
@@ -3029,6 +3067,17 @@ static void test_texture_interp(void) {
             s.variation = 2;
             const Shown named = animated_show(models[m], textures[m], &s, 1.5);
             Test_Check(named.image == 2 && named.share == 0.0f, "a draw that names its image shows it whole");
+            s.play = (R_ImagePlay){.images = {1, 2, ANIMATED_IMAGES}, .place = -0.5f, .rate = 1.5f};
+            const Shown early = animated_show(models[m], textures[m], &s, 0.0);
+            const Shown played = animated_show(models[m], textures[m], &s, 1.0);
+            if (fades)
+                Test_Check(early.image == 1 && early.share == 0.0f && played.image == 2 && played.next == 0 &&
+                               near(played.share, 0.0f),
+                           "a named image that plays fades through the images of the caller, which wrap");
+            else
+                Test_Check(early.image == 2 && played.image == 2 && played.share == 0.0f,
+                           "and shows the named one where nothing fades");
+            s.play = (R_ImagePlay){0};
         }
     }
 

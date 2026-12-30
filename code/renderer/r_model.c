@@ -679,49 +679,75 @@ static uint32_t variation_pick(const Variations *v, const R_ModelState *state) {
 }
 
 /**
- * Tells whether a draw fades each image of a material into the next. A draw that names its image shows that one whole. The
- * caller holds the lock.
+ * Tells whether a draw fades each image of a material into the next. A draw that names its image and plays none shows that
+ * one whole. The caller holds the lock.
  *
  * @param v Variations of a textured material.
  * @param state Draw state.
  * @return True to fade.
  */
 static bool variation_fades(const Variations *v, const R_ModelState *state) {
-    if (v->count == 1 || state->variation >= 0 || v->interp == PACK_INTERP_STEP)
+    const bool still = state->variation >= 0 && state->play.rate <= 0.0f;
+    if (v->count == 1 || still || v->interp == PACK_INTERP_STEP)
         return false;
     return v->interp == PACK_INTERP_BLEND || texture_interp;
 }
 
 /**
- * Gives a material the images after the one it shows and where the clock stands among them, so each picture of the frame can
+ * Gives the images a fading draw runs through: those of the caller, or those a cycle shows from the clock on.
+ *
+ * @param v Variations that variation_fades accepts.
+ * @param state Draw state.
+ * @return The numbers of the images, below v->count, and where the clock stands among them.
+ */
+static R_ImagePlay variation_play(const Variations *v, const R_ModelState *state) {
+    R_ImagePlay play = state->play;
+    if (state->variation < 0) {
+        const uint32_t pick = variation_pick(v, state);
+        play = (R_ImagePlay){.images = {pick, pick + 1u, pick + 2u},
+                             .place = (float)(state->clock % v->frame_ticks) / (float)v->frame_ticks,
+                             .rate = 1.0f / (float)v->frame_ticks};
+    }
+    for (int i = 0; i < 3; ++i)
+        play.images[i] %= v->count;
+    return play;
+}
+
+/**
+ * Gives a material the images a draw runs through and where the clock stands among them, so each picture of the frame can
  * fade between them. The clock moves up to two images on before the next frame is built. A relief cannot fade into none, so
  * an image without a normal map takes the one before it, or the first that has one.
  *
  * @param v Variations that variation_fades accepts.
  * @param state Draw state.
- * @param pick Number of the image shown at the clock of the draw.
  * @param mapped True for a draw that shows normal maps.
- * @param out Material that shows that image and its normal map.
+ * @param out Material of the draw, which receives the images and their normal maps.
  */
-static void variation_fade(const Variations *v, const R_ModelState *state, uint32_t pick, bool mapped, R_Material *out) {
-    uint32_t normals[3] = {out->normal_map, 0, 0};
-    for (uint32_t i = 1; i < 3; ++i) {
-        const uint32_t later = (uint32_t)(((uint64_t)pick + i) % v->count);
-        out->later_texture[i - 1u] = v->textures[later] + 1u;
-        normals[i] = mapped ? v->normals[later] : 0u;
+static void variation_fade(const Variations *v, const R_ModelState *state, bool mapped, R_Material *out) {
+    R_ImagePlay play = variation_play(v, state);
+    uint32_t normals[3];
+    for (int i = 0; i < 3; ++i) {
+        normals[i] = mapped ? v->normals[play.images[i]] : 0u;
+        play.images[i] = v->textures[play.images[i]];
     }
+    R_MaterialPlay(out, &play);
     const uint32_t later_map = normals[1] ? normals[1] : normals[2];
     out->normal_map = normals[0] ? normals[0] : later_map;
     out->later_normal[0] = normals[1] ? normals[1] : out->normal_map;
     out->later_normal[1] = normals[2] ? normals[2] : out->later_normal[0];
-    out->clock_place = (float)(state->clock % v->frame_ticks) / (float)v->frame_ticks;
-    out->clock_rate = 1.0f / (float)v->frame_ticks;
 }
 
 void R_ModelTextureInterpSet(bool on) {
     pthread_mutex_lock(&lock);
     texture_interp = on;
     pthread_mutex_unlock(&lock);
+}
+
+bool R_ModelTextureInterp(void) {
+    pthread_mutex_lock(&lock);
+    const bool on = texture_interp;
+    pthread_mutex_unlock(&lock);
+    return on;
 }
 
 /**
@@ -3131,7 +3157,8 @@ static int submit(const DrawArgs *args) {
  * @return True when it is present, its colors and enums are in range and its mix takes its fill.
  */
 static bool state_ok(const R_ModelState *state) {
-    return state && all_finite(state->step, 3) && state->blend <= R_BLEND_SCREEN && (uint32_t)state->mix < R_MIX_COUNT &&
+    return state && all_finite(state->step, 3) && R_ImagePlayOk(&state->play) && state->blend <= R_BLEND_SCREEN &&
+           (uint32_t)state->mix < R_MIX_COUNT &&
            (uint32_t)state->fill < R_FILL_COUNT && (state->fill == R_FILL_NONE || mix_takes_fill(state->mix)) &&
            R_ValidateViewport(&state->view) &&
            R_ValidateScissor(&state->scissor) && R_ValidateFog(&state->fog) && R_ValidateLight(&state->lights);
@@ -3664,7 +3691,7 @@ static R_Material material_shown(const Model *model, uint32_t material, const R_
         const bool mapped = frame_lights.relief && !weapon_pass;
         out.normal_map = mapped ? shown->normals[pick] : 0u;
         if (variation_fades(shown, state))
-            variation_fade(shown, state, pick, mapped, &out);
+            variation_fade(shown, state, mapped, &out);
     }
     return out;
 }
@@ -4120,13 +4147,17 @@ int R_RibbonDraw(const R_Vertex *vertices, uint32_t count, R_MaterialHandle mate
     R_MaterialSpec spec;
     if (!R_MaterialFromHandle(material, &spec))
         return fail(MOTECH_ERR_NOT_FOUND, "the ribbon material is not registered");
-    const R_Material surface = {.texture_index = spec.texture,
-                                .wrap_u = spec.state.sampler.wrap_u,
-                                .wrap_v = spec.state.sampler.wrap_v,
-                                .filter = spec.state.sampler.filter,
-                                .alpha_mode = R_ALPHA_OPAQUE,
-                                .alpha_cutoff = spec.state.alpha_cutoff};
+    R_Material surface = {.texture_index = spec.texture,
+                          .wrap_u = spec.state.sampler.wrap_u,
+                          .wrap_v = spec.state.sampler.wrap_v,
+                          .filter = spec.state.sampler.filter,
+                          .alpha_mode = R_ALPHA_OPAQUE,
+                          .alpha_cutoff = spec.state.alpha_cutoff};
+    if (state->play.rate > 0.0f && !R_TexturesHeld(state->play.images, 3))
+        return fail(MOTECH_ERR_NOT_FOUND, "the ribbon plays a texture the registry does not hold");
     pthread_mutex_lock(&lock);
+    if (state->play.rate > 0.0f && texture_interp)
+        R_MaterialPlay(&surface, &state->play);
     R_Vertex *copy = nullptr;
     uint32_t *indices = nullptr;
     uint32_t index_count = 0;

@@ -110,6 +110,7 @@ static struct Dest *const state = &player.weapon.behavior;
 static int held; /* the weapon the player holds */
 static bool bot;
 static int drawn; /* the models that reached the renderer */
+static s32 drawn_image; /* the texture variation of the last one */
 
 /* The link option --wrap sends each model draw of the game here. */
 void count_draw(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit,
@@ -117,7 +118,8 @@ void count_draw(void **resource, void *matrix, s32 segment, void *lights, struct
 
 void count_draw(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 variation)
 {
-    (void)resource, (void)matrix, (void)segment, (void)lights, (void)lit, (void)variation;
+    (void)resource, (void)matrix, (void)segment, (void)lights, (void)lit;
+    drawn_image = variation;
     ++drawn;
 }
 
@@ -521,6 +523,21 @@ static void test_hidden_model(int weapon)
     check(draws() == (weapon == BOOMERANG ? 0 : 1), "only a thrown boomerang leaves the hand");
 }
 
+/** The animated surfaces of a weapon run by the game clock from its first draw on, at a spawn as after a switch. */
+static void test_first_images(int weapon)
+{
+    static GameplayCamera view;
+    raise_weapon(weapon, 0, false);
+    player.view = &view;
+    arm(&weapons[weapon].primary, FULL);
+    check(draws() == 1 && drawn_image == R_VARIATION_CYCLE, "a spawned weapon runs through the images of its surfaces");
+    player.spinFrame = 3; /* the blades of the weapon before */
+    player.selectedWeapon = (s16)((weapon + 1) % WEAPONS);
+    Weaponai_ApplyWeaponSwitch(&player.weapon, state);
+    check(player.selectedWeapon == weapon && draws() == 1 && drawn_image == R_VARIATION_CYCLE,
+          "a weapon switched to forgets the image of the one before");
+}
+
 static void test_trigger_release(void)
 {
     raise_weapon(RIFLE, 0, true);
@@ -572,6 +589,7 @@ static const struct {
     {"primary", fires},           {"dry", dry},         {"alternate", test_alternate}, {"locked", test_locked},
     {"short", test_short},        {"stunned", test_stunned},
     {"hidden_model", test_hidden_model},                {"spun", spun},                {"trigger", trigger},
+    {"first_images", test_first_images},
 };
 
 int main(int argc, char **argv)

@@ -86,6 +86,17 @@ int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4
 int R_HudPicture(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4]);
 
 /**
+ * Emits a picture of an animation as R_HudPicture does. While animated images fade (R_ModelTextureInterpSet) every picture
+ * of the frame shows its own part of the way through the play, and else the texture shows whole.
+ * @param texture Registered texture handle of the picture the animation stands on.
+ * @param play The registered textures it runs through, all of one size, with a rate over 0.
+ * @param quad Destination rectangle and UV bounds.
+ * @param rgba Tint color and alpha bytes.
+ * @return MOTECH_OK or a negative MoTechStatus error code.
+ */
+int R_HudPicturePlay(R_TextureHandle texture, const R_ImagePlay *play, const R_Quad *quad, const uint8_t rgba[4]);
+
+/**
  * Registers the texture of one glyph the font cache holds, before any text shows it. It needs no open HUD pass.
  * @param language The game's text language, which picks its font.
  * @param code Unicode scalar value of the character.

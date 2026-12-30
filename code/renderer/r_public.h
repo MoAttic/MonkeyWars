@@ -129,9 +129,19 @@ typedef struct {
      * material shows every picture of a frame (R_MaterialShown). A fade has a normal map on all three images or on none. */
     uint32_t later_texture[2];
     uint32_t later_normal[2];
-    float clock_place; /* how far the clock the frame was built with stands into texture_index, 0 to 1 */
-    float clock_rate;  /* images a game frame, at most 1 */
+    float clock_place; /* how far the clock the frame was built with stands into texture_index, -R_PLAY_RATE_MAX to 1. It is
+                        * below 0 for an animation that starts after that clock */
+    float clock_rate;  /* images a game frame, 0 to R_PLAY_RATE_MAX */
 } R_Material;
+/* The most images an animation that fades may run through in one game frame. */
+#define R_PLAY_RATE_MAX 2.0f
+/* The images an animation with a clock of its own shows until the next frame is built. The caller names them, so it alone
+ * knows how the animation goes on: around, back, or holding its last image. A rate of 0 is a draw that plays none. */
+typedef struct {
+    uint32_t images[3]; /* one after the other: numbers of the images of a material for a model, else registered textures */
+    float place;        /* where the clock the frame was built with stands from images[0], as clock_place */
+    float rate;         /* images a game frame, as clock_rate */
+} R_ImagePlay;
 /* What one picture shows of a material: an image, the one it fades into and how much of that one shows, 0 to 1. The normal
  * maps count from 1 as in R_Material. */
 typedef struct {
@@ -406,6 +416,10 @@ R_DrawState R_DrawStateFromMaterial(const R_Material *material);
 /* Gives what a picture shows of a material, clock_passed game frames (R_CommandList) after the clock of its frame. A material
  * with one image shows it whole, next to itself with no share. */
 R_MaterialImages R_MaterialShown(const R_Material *material, float clock_passed);
+/* True for a play whose place and rate a material can hold. The images are not looked at. */
+bool R_ImagePlayOk(const R_ImagePlay *play);
+/* Makes a material without normal maps fade through the textures of a play that R_ImagePlayOk accepts and that has a rate. */
+void R_MaterialPlay(R_Material *material, const R_ImagePlay *play);
 /* Gives the one image a shadow is cast through, where no two can mix: the image that shows the most. */
 uint32_t R_MaterialCaster(const R_Material *material, float clock_passed);
 /* Validates a pass but for what its checked mark covers and adds it to the list. A pass joined into the list's own arrays is

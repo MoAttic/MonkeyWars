@@ -437,6 +437,7 @@ static void spawn_set_timing(const EffectSpawn *spawn, Shared_Particle *effect, 
     }
     effect->lifetime = spawn_general(spawn)->animationParameter;
     effect->life = (__typeof__(effect->life))life;
+    effect->frameMoved = 0.0f;
     effect->spriteFrame = 0;
     effect->fixedSpriteFrame = -1;
 }

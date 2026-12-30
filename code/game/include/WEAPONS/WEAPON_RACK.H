@@ -48,15 +48,23 @@ static inline WeaponRecord *Weapon_Info(const SharedPlayer *player, s32 number) 
     return held != NULL ? held->record : NULL;
 }
 
+/** The spinFrame of a weapon that names no image: its animated surfaces run by the game clock (R_VARIATION_CYCLE). */
+enum { WEAPON_IMAGE_CYCLE = -1 };
+
+/** The images the blades of a spinning weapon turn through. */
+enum { WEAPON_BLADE_IMAGES = 8 };
+
 /**
- * Gives a weapon actor the states and the turn of the weapon in hand.
+ * Gives a weapon actor the states and the turn of the weapon in hand, and starts its animated surfaces. Every weapon that
+ * comes to the hand passes here, at a spawn as at a switch.
  * @param player The player, whose selectedWeapon is new.
  * @param fire The weapon state of the player.
  */
-static inline void Weapon_Bind(const SharedPlayer *player, struct Dest *fire) {
+static inline void Weapon_Bind(SharedPlayer *player, struct Dest *fire) {
     const WeaponRecord *info = Weapon_Info(player, player->selectedWeapon);
     fire->table = info->states;
     fire->updateAngle = info->update;
+    player->spinFrame = WEAPON_IMAGE_CYCLE;
 }
 
 /** The title of the weapon in hand, for the message of a switch. */

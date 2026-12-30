@@ -217,6 +217,42 @@ static void check_hud_refusals(void) {
     R_FramePacketFree(&packet);
 }
 
+/* A HUD picture fades through its play with the setting on, beside the same picture standing still. */
+static void check_hud_play(void) {
+    const R_Quad quad = {0.0f, 0.0f, 8.0f, 8.0f, 0.0f, 0.0f, 1.0f, 1.0f};
+    const R_Viewport view = {0.0f, 0.0f, 640.0f, 360.0f, 0.0f, 1.0f, false};
+    const uint8_t dark[4] = {9, 9, 9, 255};
+    const R_TextureHandle first = R_RegisterTexture(1, 1, k_white), second = R_RegisterTexture(1, 1, dark);
+    const R_ImagePlay play = {.images = {first, second, first}, .place = 0.5f, .rate = 1.0f};
+    R_ImagePlay still = play, lost = play;
+    still.rate = 0.0f;
+    lost.images[1] = (R_TextureHandle)0xFFFFFFu;
+    for (int on = 0; on < 2; ++on) {
+        R_FramePacket packet = {0};
+        R_ModelTextureInterpSet(on != 0);
+        Test_Check(R_FrameBegin(640, 360) == MOTECH_OK && R_HudBegin(0, &view) == MOTECH_OK, "a pass opens");
+        Test_Check(R_HudPicturePlay(R_TEXTURE_NONE, &play, &quad, k_white) == MOTECH_ERR_INVALID &&
+                       R_HudPicturePlay(first, NULL, &quad, k_white) == MOTECH_ERR_INVALID &&
+                       R_HudPicturePlay(first, &still, &quad, k_white) == MOTECH_ERR_INVALID &&
+                       R_HudPicturePlay(first, &lost, &quad, k_white) == MOTECH_ERR_NOT_FOUND,
+                   "a play with no picture or no clock is refused");
+        Test_Check(R_HudPicture(first, &quad, k_white) == MOTECH_OK &&
+                       R_HudPicturePlay(first, &play, &quad, k_white) == MOTECH_OK && R_HudEnd() == MOTECH_OK,
+                   "a picture stands and one plays");
+        end_frame(&packet);
+        const R_Mesh *mesh = &packet.list.passes[0].mesh;
+        Test_Check(packet.list.pass_count == 1 && mesh->batch_count == (on ? 2u : 1u), "a fade is a batch of its own");
+        const R_MaterialImages whole = R_MaterialShown(&mesh->materials[mesh->batches[0].material_index], 0.25f);
+        const R_MaterialImages shown =
+            R_MaterialShown(&mesh->materials[mesh->batches[mesh->batch_count - 1u].material_index], 0.25f);
+        Test_Check(whole.texture == first && whole.share == 0.0f && shown.texture == first &&
+                       (on ? shown.next_texture == second && fabsf(shown.share - 0.75f) < 1e-6f : shown.share == 0.0f),
+                   "the play fades with the setting alone");
+        R_FramePacketFree(&packet);
+    }
+    R_ModelTextureInterpSet(false);
+}
+
 static void check_hud_views(void) {
     static const float sizes[][2] = {{1337.0f, 777.0f}, {419.0f, 1999.0f}, {20000.0f, 10984.0f}};
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
@@ -358,6 +394,7 @@ int main(void) {
     check_font_cache();
     check_font_text();
     check_hud_refusals();
+    check_hud_play();
     check_hud_views();
     check_hud_text_colors();
     check_fade_rates();

@@ -65,6 +65,24 @@ uint32_t Textload_FrameTexture(void *resource, uint32_t frame) {
     return Effect_TextureRegister(keys.frame, keys.palette);
 }
 
+void Textload_PlayEffectFrames(void *resource, const R_ImagePlay *play) {
+    R_ImagePlay textures = *play;
+    for (int i = 0; i < 3; ++i)
+        textures.images[i] = Textload_FrameTexture(resource, play->images[i]);
+    Effect_SetPlay(&textures);
+}
+
+bool Textload_FrameBlank(void *resource, unsigned int frame) {
+    void *pack = *(void **)resource;
+    if (!pack)
+        G_Fatal("Textload_FrameBlank: texture resource %p has no pack", resource);
+    size_t info_size = 0, frames_size = 0, frame_size = 0;
+    const uint8_t *info = section_bytes(pack, 0, &info_size);
+    void *frames = (void *)section_bytes(pack, 1, &frames_size);
+    const uint8_t *texels = section_bytes(frames, (s32)frame, &frame_size);
+    return Texture_FrameUniform(info, texels, frame_size) != 0;
+}
+
 void Textload_RegisterFrames(void *resource) {
     void *pack = *(void **)resource;
     if (!pack)

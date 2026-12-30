@@ -15,6 +15,7 @@
 #include "particle/PARTICLE_BINDFRAME.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/IMAGE_PLAY.H"
 #include "qcommon/com_rng.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_shots.h"
@@ -211,23 +212,35 @@ static s32 ping_pong_frame(s32 frame, s32 count) {
     return frame;
 }
 
-/* Picks the frame of a sprite texture by the playback of the effect. One that plays once ends with its last frame. */
-static s32 sprite_frame(Shared_Particle *particle, s32 count) {
-    const s32 frame = (s32)particle->frame;
-
-    switch (((EffectEntry *)(particle->desc))->alphaMode) {
+/* The frame an effect that runs through its texture shows at a place of its run: once up to the last one, around, or forth
+ * and back. */
+static s32 played_frame(s32 playback, s32 frame, s32 count) {
+    switch (playback) {
         case 0:
-            if (frame >= count - 1) {
-                particle->time = (f32)particle->life;
-                return count - 1;
-            }
-            return frame;
         case 1:
             return frame >= count ? count - 1 : frame;
         case 2:
             return frame % count;
-        case 3:
+        default:
             return ping_pong_frame(frame, count);
+    }
+}
+
+/* Picks the frame of a sprite texture by the playback of the effect. One that plays once ends with its last frame. */
+static s32 sprite_frame(Shared_Particle *particle, s32 count) {
+    const s32 frame = (s32)particle->frame;
+    const s32 playback = ((EffectEntry *)(particle->desc))->alphaMode;
+
+    switch (playback) {
+        case 0:
+            if (frame >= count - 1) {
+                particle->time = (f32)particle->life;
+            }
+            return played_frame(playback, frame, count);
+        case 1:
+        case 2:
+        case 3:
+            return played_frame(playback, frame, count);
         case 4:
             return Particle_PickSpriteFrame(count);
         case 5:
@@ -238,6 +251,30 @@ static s32 sprite_frame(Shared_Particle *particle, s32 count) {
         default:
             return frame;
     }
+}
+
+/* Fades the sprite through the frames it ran through in this frame of the game, where animated textures fade. A sprite with
+ * a random frame runs through none. Tells whether a picture is left to draw: a frame of one value holds none, and with
+ * blending off it would cover the whole square. */
+static bool play_sprite(const Shared_Particle *particle, void *model, s32 frame, s32 count) {
+    const s32 playback = ((EffectEntry *)(particle->desc))->alphaMode;
+    const bool runs = playback >= 0 && playback <= 3 && particle->frameBuild == g_gameFrameCounter;
+    R_ImagePlay play = {0};
+    s32 first = 0;
+
+    if (runs && R_ModelTextureInterp()) {
+        play = Image_PlayMoved(particle->frame, particle->frameMoved, &first);
+    }
+    if (play.rate <= 0.0f) {
+        return !Textload_FrameBlank(model, (u32)frame);
+    }
+    bool shows = false;
+    for (s32 i = 0; i < 3; ++i) {
+        play.images[i] = (u32)played_frame(playback, first + i, count);
+        shows = shows || !Textload_FrameBlank(model, play.images[i]);
+    }
+    Textload_PlayEffectFrames(model, &play);
+    return shows;
 }
 
 /* The distance of a point from the plane of a view. */
@@ -403,6 +440,7 @@ static void draw_frame(Shared_Particle *particle, GameplayCamera *view, void *mo
     }
     Effect_SetModelview(placed);
     bind_sprite(model, texture, (u32)desc->flags, frame);
+    const bool shows = play_sprite(particle, model, frame, info->count);
     fadeInfo = Effect_PackRef(g_world.batchSlotPool.resource, desc->generalRef);
     blend_sprite(particle, fadeInfo, glow);
     alpha = range_alpha(view, fadeInfo, dist, life_alpha(particle, fadeInfo, time));
@@ -415,6 +453,9 @@ static void draw_frame(Shared_Particle *particle, GameplayCamera *view, void *mo
     else if (alpha < 0)
         alpha = 0;
     particle->alpha = (f32)((u32)((s32)R_ShotFade((f32)alpha, glow) * particle->opacity) >> 8U);
+    if (!shows) {
+        return;
+    }
     /* A flash that shares the type of a bullet has a glow and stays a sprite. */
     if (glow <= 0.0f && Particle_DrawTracer(particle, view, placed, colors->prim)) {
         return;

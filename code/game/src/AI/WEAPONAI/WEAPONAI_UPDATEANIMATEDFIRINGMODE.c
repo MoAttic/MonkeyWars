@@ -27,6 +27,8 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/FIXED_STEP.H"
+#include "PORT/IMAGE_PLAY.H"
+#include "WEAPONS/WEAPON_RACK.H"
 
 /* Advances a player's charging action: when the trigger is released (controller latch for a controlled
  * player, otherwise flag 0x2000 with no hold and a disallowed action) or the cooldown is past g_weaponChargeCooldownLimit, it
@@ -268,8 +270,10 @@ spin:
             player->spin = 2.0f;
         }
     }
+    player->spinStep = (s32)player->spin;
+    player->spinBuild = g_gameFrameCounter;
     if (Game_AuthoredFrameDue()) {
-        player->spinFrame = (player->spinFrame + (s32)player->spin) % 8;
+        player->spinFrame = (player->spinFrame + player->spinStep) % WEAPON_BLADE_IMAGES;
     }
     if (Weaponai_TryRequestFiringState(actor, fireState) == 0 && !((u32)actor->flags & 0x400u)) {
         Actor_RequestActorState(actor, fireState, action);

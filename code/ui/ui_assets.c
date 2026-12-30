@@ -965,7 +965,9 @@ const MoTechImage *UI_AssetsImage(const UI_Assets *assets, const char *key)
 
 const UI_SweepBlend *UI_AssetsSweepBlend(const UI_Assets *assets, int picture)
 {
-    if (!assets || !assets->sweep_rgba || picture < 0 || picture >= SWEEP_PAIRS)
+    const bool built = assets && assets->sweep_rgba;
+    const bool paired = picture >= 0 && picture < SWEEP_PAIRS;
+    if (!built || !paired)
         return nullptr;
     return &assets->sweep_blend[picture];
 }

@@ -322,7 +322,7 @@ bool BadgeGrid_Step(BadgeGrid *grid, double seconds) {
  */
 int BadgeGrid_Room(const BadgeGridLook *look, float width) {
     const float gap = look->pitch_x - look->side;
-    const int room = (int)floorf((width + gap) / look->pitch_x);
+    const int room = (int)(floorf((width + gap) / look->pitch_x));
     return room > 1 ? room : 1;
 }
 
@@ -382,7 +382,7 @@ MwuiNode BadgeGrid_Build(const BadgeGrid *grid, const BadgeGridLook *look, const
     const float from = scrolls ? GridSlide_At(&grid->slide) : 0.0f;
     const float whole = look->pitch_x * (float)shown - (look->pitch_x - look->side);
     const float x = left + 0.5f * (width - whole);
-    const int first = (int)floorf(from) - past, last = (int)ceilf(from + (float)shown) + past;
+    const int first = (int)(floorf(from)) - past, last = (int)(ceilf(from + (float)shown)) + past;
 
     nodes.count = 0;
     nodes.step = (MwuiStep){.right = ids->right, .left = ids->left, .up = ids->up, .down = ids->down};

@@ -465,6 +465,7 @@ int PlayerSelect_Act(const MwuiAction *action, PlayerSelectAnswer *answer)
     case MWUI_ACT_ADJUST:
         break;
     case MWUI_ACT_LEVEL:
+    case MWUI_ACT_PAGE:
     default:
         return MOTECH_ERR_INVALID;
     }

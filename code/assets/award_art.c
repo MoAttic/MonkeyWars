@@ -86,7 +86,7 @@ static void lay_over(uint8_t pixel[4], const uint8_t over[4]) {
  * @param pixel Receives the colour, clear outside the octagon.
  */
 static void draw_pixel(AwardMetal metal, const Pack_Image *picture, int column, int row, uint8_t pixel[4]) {
-    static constexpr float MIDDLE = 0.5f * AWARD_ART_SIDE;
+    static constexpr float MIDDLE = 0.5f * (float)AWARD_ART_SIDE;
     const float x = (float)column + 0.5f - MIDDLE, y = (float)row + 0.5f - MIDDLE, depth = inside(x, y);
     if (depth <= 0.0f) {
         return;
@@ -95,7 +95,7 @@ static void draw_pixel(AwardMetal metal, const Pack_Image *picture, int column, 
     if (depth < RIM) {
         const float light = rim_light(x, y);
         for (int i = 0; i < 3; i++) {
-            pixel[i] = (uint8_t)fminf((float)k_metals[metal].rgb[i] * light, 255.0f);
+            pixel[i] = (uint8_t)(fminf((float)k_metals[metal].rgb[i] * light, 255.0f));
         }
         return;
     }
@@ -127,7 +127,7 @@ void AwardArt_Draw(AwardMetal metal, const Pack_Image *picture, uint8_t out[AWAR
  */
 void AwardArt_Glow(uint8_t out[AWARD_ART_BYTES]) {
     static const uint8_t gold[3] = {255, 196, 48};
-    static constexpr float MIDDLE = 0.5f * AWARD_ART_SIDE, CORE = 7.0f, WHOLE = 255.0f;
+    static constexpr float MIDDLE = 0.5f * (float)AWARD_ART_SIDE, CORE = 7.0f, WHOLE = 255.0f;
     for (size_t row = 0; row < AWARD_ART_SIDE; row++) {
         for (size_t column = 0; column < AWARD_ART_SIDE; column++) {
             const float x = (float)column + 0.5f - MIDDLE, y = (float)row + 0.5f - MIDDLE;

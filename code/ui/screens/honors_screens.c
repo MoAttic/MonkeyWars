@@ -285,7 +285,7 @@ static MwuiNode bay_line(int line, const char *words, float y) {
  * @return The node.
  */
 static MwuiNode badge_picture(const char *key, MwuiCells at, float side, float alpha) {
-    return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .alpha = (int)fmaxf(alpha, 1.0f),
+    return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .alpha = (int)(fmaxf(alpha, 1.0f)),
                       .cells = {at.x + 0.5f * (at.w - side), at.y + 0.5f * (at.h - side), side, side}};
 }
 
@@ -679,6 +679,9 @@ static int act_on_grid(const MwuiAction *action) {
     case MWUI_ACT_ACTIVATE:
         status = press_badge(action->id);
         break;
+    case MWUI_ACT_NONE:
+    case MWUI_ACT_BACK:
+    case MWUI_ACT_LEVEL:
     default:
         return MOTECH_OK;
     }
@@ -818,7 +821,7 @@ int Honors_Step(double seconds) {
  */
 MwuiRect Honors_BayPicture(float target_w, float target_h, const MwuiWiden *widen, HonorsPoint stand, HonorsPoint bay, float closer) {
     /* The picture of the camera is 4:3 and as tall as the page, about the middle of the menu grid. */
-    static constexpr float PICTURE_W = MWUI_PAGE_ROWS * 4.0f / 3.0f, PICTURE_X = 0.5f * (MWUI_PAGE_COLUMNS - PICTURE_W);
+    static constexpr float PICTURE_W = (float)MWUI_PAGE_ROWS * 4.0f / 3.0f, PICTURE_X = 0.5f * ((float)MWUI_PAGE_COLUMNS - PICTURE_W);
     const MwuiCells cells = {bay.x - closer * (stand.x - PICTURE_X), bay.y - closer * stand.y, closer * PICTURE_W,
                              closer * (float)MWUI_PAGE_ROWS};
     return mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, widen, cells, MWUI_HOLD_LEFT);

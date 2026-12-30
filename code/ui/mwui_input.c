@@ -673,6 +673,8 @@ static MwuiAction answer(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInpu
         return press_over(nav, boxes, count, mwui_hit(boxes, count, x, y));
     case MWUI_IN_OPTIONS:
         return press_strap(boxes, count);
+    case MWUI_IN_PREV_PAGE:
+    case MWUI_IN_NEXT_PAGE:
     default:
         return turn_page(nav, boxes, input);
     }

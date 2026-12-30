@@ -1348,7 +1348,7 @@ static void add_past(PageNodes *page, const UI_SelectState *state, SelectWindow 
     static char keys[2][RING_PAST_MAX * SELECT_RING_ROWS][RING_KEY_MAX];
     for (int side = 0; side < 2; side++) {
         const float leaves = side == 0 ? ring_aside() : -ring_aside();
-        const int columns = 1 + (int)fminf(ceilf(fmaxf(leaves, 0.0f)), (float)RING_LEAVING_MAX);
+        const int columns = 1 + (int)(fminf(ceilf(fmaxf(leaves, 0.0f)), (float)RING_LEAVING_MAX));
         for (int i = 0; i < columns * SELECT_RING_ROWS; i++) {
             const int off = i / SELECT_RING_ROWS;
             const SelectSquare at = {side == 0 ? window.first - 1 - off : window.first + window.shown + off, i % SELECT_RING_ROWS};

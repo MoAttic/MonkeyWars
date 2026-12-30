@@ -103,6 +103,17 @@ static void test_object_info_and_sections(void) {
     Test_Check(info[0] == 1 && info[1] == 2, "a refusal leaves the destination alone");
     Test_Check(Anim_ObjectInfoForResource(pack, info) && info[0] == 9 && info[1] == 0x3F80,
                "object info reads");
+    /* An object names a pack of two sections, far fewer than the six of a clip. */
+    static _Alignas(8) uint8_t object[72];
+    const uint32_t table[] = {2u, 16u, 48u, 72u};
+    for (size_t i = 0; i < 4; i++) {
+        word_set(object, i, table[i]);
+    }
+    word_set(object, 11, 0x3F800003u);
+    Test_Check(Anim_ObjectInfoForResource(object, info) && info[0] == 3 && info[1] == 0x3F80,
+               "the info of an object reads from its short pack");
+    Test_Check(Anim_ClipForResource(node(1), object) == NULL, "a short pack is no clip");
+    Anim_ClipDropNode(node(1));
 
     int key = 77;
     int size = 88;

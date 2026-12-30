@@ -4,6 +4,11 @@ set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(spawn_choice_unit "${game}/AI/DEVICES/SPAWNAI/SPAWNAI.c")
 set(object_flares_unit "${game}/CAMERA/GSKY/SKY_DRAWLENSFLARE.c")
 set(attached_effect_unit "${game}/ENGINE/EVENTS/EVENTS_SPAWNATTACHEDEFFECT.c")
+set(thrown_turret_unit "${game}/ENGINE/EVENTS/EVENTS_SPAWNATTACHEDEFFECT.c" "${game}/ENGINE/ANIMPOOL/ANIMPOOL.c"
+    "${game}/ENGINE/ANIMPOOL/ANIMPOOL_SPAWNDESCRIBEDSCENEEFFECT.c" "${game}/OVLGAME/OVLGAME/OVLGAME.c"
+    "${game}/ENGINE/ANIM/ANIM_CLIP_CACHE.c" "${game}/ENGINE/CACHE/LIST/LIST.c"
+    "${game}/AI/ENEMIES/TURRETAI/TURRET_TRACKTARGET.c" "${game}/AI/ENEMIES/TURRETAI/TURRET_SETUP_DEATH.c"
+    "${game}/AI/ENEMIES/TURRETAI/AI_DYNTURRETCANSEEPLAYER.c" "${PROJECT_SOURCE_DIR}/code/assets/anim_clip.c")
 set(moving_spawn_unit "${game}/AI/DEVICES/MOVINGAI/MOVINGAI.c")
 set(nearest_actor_unit "${game}/ENGINE/SCENE/SCENE_REGISTERACTORINSCENELISTS.c")
 set(item_menu_unit "${game}/ITEMMENU/ITEMMENU.c" "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c")
@@ -11,11 +16,12 @@ set(placed_objects_unit "${game}/OVLGAME/SCENE/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c
 set(scene_geometry_unit "${game}/OVLGAME/SCENE/SCENE_UNPACKVISIBILITYGEOMETRY.c")
 set(player_respawn_unit "${game}/OVLGAME/PLAYER/PLAYER_RESETPLAYERFORROUND.c")
 set_source_files_properties(${spawn_choice_unit} ${object_flares_unit} ${attached_effect_unit} ${moving_spawn_unit}
+    ${thrown_turret_unit}
     ${nearest_actor_unit} ${item_menu_unit} ${placed_objects_unit} ${scene_geometry_unit}
     ${player_respawn_unit} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-foreach(name scene_actor_pool linked_effect spawn_choice object_flares attached_effect moving_spawn nearest_actor
+foreach(name scene_actor_pool linked_effect spawn_choice object_flares attached_effect thrown_turret moving_spawn nearest_actor
         item_menu placed_objects scene_geometry player_respawn)
     add_executable(test_${name} test_${name}.c ${${name}_unit})
     target_include_directories(test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
@@ -41,7 +47,7 @@ foreach(name spawn_choice moving_spawn)
 endforeach()
 target_link_libraries(test_player_respawn PRIVATE rw_modes)
 # The others run one real unit and record the calls it makes. The unit's other functions are dropped with their sections.
-foreach(name spawn_choice object_flares attached_effect moving_spawn nearest_actor item_menu placed_objects
+foreach(name spawn_choice object_flares attached_effect thrown_turret moving_spawn nearest_actor item_menu placed_objects
         scene_geometry player_respawn)
     target_compile_options(test_${name} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections)
     if(RAGE_SANITIZERS)

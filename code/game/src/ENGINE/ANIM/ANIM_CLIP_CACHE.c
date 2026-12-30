@@ -14,7 +14,8 @@ enum {
     CLIP_SLOTS = 4096,
     CLIP_BUCKETS = 1024,
     PACK_MAX_SECTIONS = 64,
-    PACK_MIN_SECTIONS = 6,
+    CLIP_MIN_SECTIONS = 6,
+    OBJECT_MIN_SECTIONS = 1, /* the info pack of an object has far fewer sections than a clip */
     CLIP_LOG_LIMIT = 16
 };
 
@@ -67,14 +68,15 @@ static uint32_t pack_word(const void *base, size_t index) {
 /**
  * Reads the extent a pack states for itself.
  * @param pack Start of the pack.
- * @return The pack size in bytes, or 0 when the section table is not a pack.
+ * @param minSections The fewest sections a pack of this kind has.
+ * @return The pack size in bytes, or 0 when the section table is not a pack of this kind.
  */
-static uint32_t pack_extent(const void *pack) {
+static uint32_t pack_extent(const void *pack, uint32_t minSections) {
     if (pack == NULL || ((uintptr_t)pack & 3u) != 0) {
         return 0;
     }
     const uint32_t n = pack_word(pack, 0);
-    if (n < PACK_MIN_SECTIONS || n > PACK_MAX_SECTIONS) {
+    if (n < minSections || n > PACK_MAX_SECTIONS) {
         return 0;
     }
     const uint32_t total = pack_word(pack, 1u + n);
@@ -139,7 +141,7 @@ const Pack_AnimClip *Anim_ClipForResource(const void *node, const void *pack) {
     if (node == NULL) {
         return NULL;
     }
-    const uint32_t total = pack_extent(pack);
+    const uint32_t total = pack_extent(pack, CLIP_MIN_SECTIONS);
     const uint32_t fingerprint = total != 0 ? pack_fingerprint(pack, total) : 0u;
     const int found = clip_find(node);
     if (found >= 0) {
@@ -193,7 +195,7 @@ void Anim_ClipDropNode(const void *node) {
 
 int Anim_ObjectInfoForResource(const void *pack, unsigned short info[2]) {
     Pack_AnimObjectInfo decoded;
-    const uint32_t total = pack_extent(pack);
+    const uint32_t total = pack_extent(pack, OBJECT_MIN_SECTIONS);
     if (info == NULL || total == 0 || !pack_anim_object_info_decode(pack, total, PACK_ANIM_ORDER_HOST, &decoded)) {
         return 0;
     }

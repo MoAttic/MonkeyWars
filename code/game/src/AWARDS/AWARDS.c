@@ -302,7 +302,8 @@ static bool open_store(Store *store, const char *path) {
  */
 static MoTechAchievements *profile_of(int player) {
     char path[PATH_BYTES];
-    if (s_fs == nullptr || player < 0 || player >= AWARDS_PLAYERS || !profile_path(player, path)) {
+    const bool player_in_range = player >= 0 && player < AWARDS_PLAYERS;
+    if (s_fs == nullptr || !player_in_range || !profile_path(player, path)) {
         return nullptr;
     }
     const int now = s_store_of[player];

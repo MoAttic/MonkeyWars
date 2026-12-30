@@ -66,7 +66,7 @@ static void check_lifetime(void) {
             Test_Check(brightness(cloud.light) <= last + 1e-4f, "it only darkens");
             last = brightness(cloud.light);
             for (size_t i = 0; i < cloud.puff_count; ++i)
-                Test_Check(cloud.puffs[i].position[1] >= 0.5f * cloud.puffs[i].radius, "a puff stands off the floor");
+                Test_Check(cloud.puffs[i].position[1] >= 0.35f * cloud.puffs[i].radius, "a puff stands off the floor");
             if (age < 0.5f)
                 low = height(&cloud);
             if (age > 2.0f && age < 2.0f + STEP)
@@ -116,7 +116,7 @@ static void check_size(void) {
     Test_Check(reach(R_Smoke_BlastScale(1016)) > 1.9f, "as wide as the blast of a grenade");
     Test_Check(reach(R_Smoke_BlastScale(1006)) > 2.2f, "as wide as the blast of a rocket");
     Test_Check(reach(R_Smoke_BlastScale(1206)) > 2.6f, "as wide as the blast of a rocket of a match");
-    Test_Check(reach(1.5f) < 5.0f, "and no wider than a room");
+    Test_Check(reach(R_Smoke_BlastScale(1072)) < 5.0f, "and no wider than a room");
 }
 
 static void check_pool(void) {

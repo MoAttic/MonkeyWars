@@ -14,11 +14,11 @@ static constexpr float PEAK_ALPHA = 0.72f;
 static constexpr float SHORTEST_END = 2.5f, LONGEST_END = 4.0f; /* when the last of a puff is gone */
 static constexpr float PUFF_STAGGER = 0.06f;
 /* The fire of a small blast on the cartridge ends 3.2 metres from its middle to the edge of its picture, and the picture
- * fills six tenths of that. The puffs reach as far. */
+ * fills six tenths of that. The puffs reach farther, so the smoke is wider than the fire it follows. */
 static constexpr float FIRST_RADIUS_METRES = 0.8f, GROWTH_METRES = 1.6f, SPREAD_METRES = 1.15f;
-static constexpr float RISE_METRES = 1.1f, LIFT_METRES = 0.5f;
+static constexpr float RISE_METRES = 0.8f, LIFT_METRES = 0.5f;
 /* A puff stands this share of its radius above its place, so the floor cuts little of it. */
-static constexpr float FOOT_SHARE = 0.55f;
+static constexpr float FOOT_SHARE = 0.4f;
 static constexpr float GOLDEN_TURN = 0.381966f; /* of a whole turn, from one puff to the next */
 static constexpr float SAME_BLAST_METRES = 1.0f, SAME_BLAST_SECONDS = 0.3f;
 static constexpr float OFF_WALL_METRES = 0.4f; /* as the cartridge stands its blasts off the surface */
@@ -67,14 +67,14 @@ float R_Smoke_BlastScale(unsigned type) {
     case 100:  /* a fighter blows up */
     case 1001: /* the fireball, which starts 1002 */
     case 1002:
-        return 1.0f;
+        return 1.2f;
     case 1016: /* a grenade */
-        return 1.3f;
+        return 1.5f;
     case 1006: /* a rocket */
     case 1070: /* a flare */
     case 1072: /* a mine */
     case 1206: /* a rocket of a match */
-        return 1.5f;
+        return 1.8f;
     default:
         return 0.0f;
     }

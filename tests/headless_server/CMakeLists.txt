@@ -22,6 +22,7 @@ headless_server_test(server_null
     "${PROJECT_SOURCE_DIR}/code/server/sv_null_screens.c"
     "${PROJECT_SOURCE_DIR}/code/server/sv_results.c"
     "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c")
+headless_server_test(server_bot_arms "${PROJECT_SOURCE_DIR}/code/server/sv_bot_arms.c")
 headless_server_test(server_bot_spread "${PROJECT_SOURCE_DIR}/code/server/sv_bot_spread.c")
 headless_server_test(server_bot_track "${PROJECT_SOURCE_DIR}/code/server/sv_bot_track.c")
 headless_server_test(server_links)
@@ -36,7 +37,7 @@ set_source_files_properties(
     "${PROJECT_SOURCE_DIR}/code/server/sv_null_screens.c"
     PROPERTIES COMPILE_OPTIONS -Wno-unused-parameter)
 
-foreach(name server_bot_spread server_bot_track server_loop server_console server_null)
+foreach(name server_bot_arms server_bot_spread server_bot_track server_loop server_console server_null)
     add_test(NAME ${name} COMMAND test_${name})
     set_tests_properties(${name} PROPERTIES TIMEOUT 10 LABELS unit)
 endforeach()

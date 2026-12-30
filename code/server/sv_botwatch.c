@@ -15,6 +15,7 @@
 #include "qcommon/com_format.h"
 #include "qcommon/com_matchspec.h"
 #include "qcommon/com_seat.h"
+#include "server/sv_bot_arms.h"
 #include "server/sv_bot_spread.h"
 #include "server/sv_bot_track.h"
 #include "server/sv_nav_file.h"
@@ -37,6 +38,7 @@ enum {
 };
 
 extern CNavData g_navigationGraph;
+extern int g_playerCountedShots[];
 
 static const char *const DEED_NAMES[SV_BOT_DEEDS] = {"walks", "waits", "fights", "idles"};
 /** The link kinds of the game by number. */
@@ -62,6 +64,7 @@ static struct Watch {
     Sum sums[SV_BOT_DEEDS];
     Sv_BotTrack tracks[COM_SEAT_MAX];
     Sv_BotSpread spread;
+    Sv_BotArms arms;
     int32_t last[COM_SEAT_MAX]; /* the point each bot was at */
     uint64_t crossed[LINK_KINDS];
     bool *visited; /* one for each point of the graph */
@@ -231,6 +234,20 @@ static void print_spread(void) {
 }
 
 /**
+ * Prints how often the bots swapped their weapons and fired.
+ */
+static void print_arms(void) {
+    char line[MOTECH_CONSOLE_LINE_MAX];
+    const Sv_BotArms *arms = &watch.arms;
+    const double minutes = (double)arms->alive / (60.0 * (double)TICKS_A_SECOND);
+    const double share = minutes > 0.0 ? 1.0 / minutes : 0.0;
+    Com_Text(line, sizeof line,
+             "botwatch: weapons: %.2f swaps a minute alive, %.2f of them within two seconds, %.1f shots",
+             share * (double)arms->swaps, share * (double)arms->quick, share * (double)arms->shots);
+    motech_console_print(watch.console, line);
+}
+
+/**
  * Prints the sum of the watch.
  */
 static void print_sums(void) {
@@ -260,6 +277,7 @@ static void print_sums(void) {
         motech_console_print(watch.console, line);
     }
     print_spread();
+    print_arms();
 }
 
 /**
@@ -333,6 +351,8 @@ static void watch_bots(void) {
         if (Sv_BotTrackStep(&watch.tracks[seat], &sample, LEAST_STALL, &stall))
             take_stall(seat, &stall);
         watch.alive += sample.alive;
+        Sv_BotArmsStep(&watch.arms, seat, (Sv_BotArmsSample){.alive = sample.alive, .weapon = player->selectedWeapon,
+                                                             .shots = g_playerCountedShots[seat]});
         if (sample.alive)
             take_point(seat, player->aiController->current);
         else

@@ -13,6 +13,7 @@ endif()
 
 # The seams and the pieces of the program that a test drives alone.
 set(RAGE_SERVER_SEAMS
+    code/server/sv_bot_arms.c
     code/server/sv_bot_spread.c
     code/server/sv_bot_track.c
     code/server/sv_botwatch.c

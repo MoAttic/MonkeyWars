@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Newly written C modules under code/ document every function definition in standard Javadoc style:
+/* Newly written C modules under code/ document every function definition in standard MoDoc style:
  * a block that opens with a slash and two stars directly above the definition, a summary line, one
  * @param per parameter and an @return unless the function returns void. A canonical @note block may
  * follow the tags and is not checked. Only .c files that the commits in CI_COMMITS add are checked
  * (default: everything since the merge base with the trunk), so old modules are brought to the
  * standard as they are rewritten.
  *
- * Usage: javadoc_lint ROOT   the checkout to check */
+ * Usage: modoc_lint ROOT   the checkout to check */
 #include "host_checked.h"
 #include "host_git.h"
 
@@ -55,7 +55,7 @@ static void append(char *text, const char *between, const char *more) {
 }
 
 static void report(Definition *found, const char *what, const char *detail) {
-    (void)fprintf(stderr, "javadoc-lint: %s:%d: %s %s%s\n", found->path, found->line, found->name,
+    (void)fprintf(stderr, "modoc-lint: %s:%d: %s %s%s\n", found->path, found->line, found->name,
                   what, detail);
     found->clean = false;
 }
@@ -266,7 +266,7 @@ static bool check_file(const char *path) {
         return true;
     FILE *file = fopen(path, "r");
     if (file == nullptr) {
-        (void)fprintf(stderr, "javadoc-lint: %s: cannot be read\n", path);
+        (void)fprintf(stderr, "modoc-lint: %s: cannot be read\n", path);
         return false;
     }
     const bool clean = check_source(path, file);
@@ -275,15 +275,15 @@ static bool check_file(const char *path) {
 
 static int lint(void) {
     bool clean = true;
-    const bool read = Git_EachAddedPath("javadoc-lint", check_file, &clean);
+    const bool read = Git_EachAddedPath("modoc-lint", check_file, &clean);
     if (!clean)
         (void)fprintf(stderr,
-                      "javadoc-lint: CakeUnbake documentation wants /** summary, @param per "
+                      "modoc-lint: CakeUnbake documentation wants /** summary, @param per "
                       "parameter, @return and an optional @note */ above every function in a new C "
                       "module\n");
     if (!read || !clean)
         return EXIT_FAILURE;
-    (void)puts("javadoc-lint: ok");
+    (void)puts("modoc-lint: ok");
     return EXIT_SUCCESS;
 }
 
@@ -293,7 +293,7 @@ int main(int argc, char **argv) {
         "^(typedef|extern|return|if|else|for|while|switch|case|goto)([ \t]|$)",
         "\\([ \t]*\\*[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*\\)"};
     if (argc != 2 || chdir(argv[1]) != 0) {
-        (void)fprintf(stderr, "usage: javadoc_lint ROOT\n");
+        (void)fprintf(stderr, "usage: modoc_lint ROOT\n");
         return EXIT_FAILURE;
     }
     int compiled = 0;

@@ -269,8 +269,8 @@ clean.boolean-chain tools/ci/android_signing.c 4
 clean.boolean-chain tools/ci/format_check.c 1
 clean.boolean-chain tools/ci/gpu_check.c 2
 clean.boolean-chain tools/ci/install_smoke.c 1
-clean.boolean-chain tools/ci/javadoc_lint.c 8
 clean.boolean-chain tools/ci/layer_audit.c 4
+clean.boolean-chain tools/ci/modoc_lint.c 8
 clean.boolean-chain tools/ci/native_module_lint.c 3
 clean.boolean-chain tools/ci/release_names.c 5
 clean.boolean-chain tools/ci/release_scan.c 2
@@ -498,8 +498,8 @@ clean.function-complexity packaging/native/inst_title.c 5
 clean.function-complexity packaging/native/inst_wav.c 17
 clean.function-complexity packaging/native/inst_world.c 73
 clean.function-complexity packaging/native/inst_zip.c 41
-clean.function-complexity tools/ci/javadoc_lint.c 1
 clean.function-complexity tools/ci/layer_audit.c 1
+clean.function-complexity tools/ci/modoc_lint.c 1
 clean.function-complexity tools/ci/release_names.c 4
 clean.function-complexity tools/ci/release_scan.c 2
 clean.function-complexity tools/ci/runtime_overlay_lint.c 6

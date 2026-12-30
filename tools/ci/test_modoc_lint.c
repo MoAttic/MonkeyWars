@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* javadoc_lint over a written tree. The Host_Run linked here answers for git. Takes a work
+/* modoc_lint over a written tree. The Host_Run linked here answers for git. Takes a work
  * folder. */
 #include "tool_test.h"
 
-#define main javadoc_lint_main
-#include "javadoc_lint.c"
+#define main modoc_lint_main
+#include "modoc_lint.c"
 #undef main
 
 /* The paths the one commit adds, each ended by a newline. */
@@ -25,8 +25,8 @@ bool Host_Run(char *const arguments[], FILE *out, FILE *errors) {
 }
 
 static const char *errors_of(int *status) {
-    char *argv[] = {(char *)"javadoc_lint", (char *)".", nullptr};
-    return tool_test_errors(javadoc_lint_main, 2, argv, "errors", status);
+    char *argv[] = {(char *)"modoc_lint", (char *)".", nullptr};
+    return tool_test_errors(modoc_lint_main, 2, argv, "errors", status);
 }
 
 static void expect_ok(const char *paths, const char *what) {
@@ -59,7 +59,7 @@ static void check_rules(void) {
     expect_ok("code/new/good.c\n", "documented functions");
     expect_refused("int Bare(int a) {\n    return a;\n}\n",
                    "code/new/bad.c:1: Bare has no /** comment", "a function with no comment");
-    expect_refused("/* Not a javadoc block. */\nint Plain(void) {\n    return 1;\n}\n",
+    expect_refused("/* Not a MoDoc block. */\nint Plain(void) {\n    return 1;\n}\n",
                    "Plain has no /** comment", "a plain comment");
     expect_refused("/**\n * Summary.\n * @param a first\n * @return sum\n */\n"
                    "int TwoArgs(int a, int b) {\n    return a + b;\n}\n",

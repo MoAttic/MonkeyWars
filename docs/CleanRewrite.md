@@ -29,7 +29,7 @@ int Add(int a, int b);
 The block opens with `/**` and has a summary line before any tag. It lists one `@param` for each parameter and an
 `@return` unless the function returns void. A `@note` records a constraint or a reason the code does not show, and the
 lint does not require one. Static functions follow the same rule.
-`tools/ci/javadoc_lint.c` refuses a missing block, summary, `@param` or `@return`.
+`tools/ci/modoc_lint.c` refuses a missing block, summary, `@param` or `@return`.
 
 ## Where tests live
 

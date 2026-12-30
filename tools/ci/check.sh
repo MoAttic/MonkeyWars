@@ -14,7 +14,7 @@ nice cmake --build "$b/unit" -j"$JOBS"
 "$b/unit/format_check" .
 "$b/unit/native_module_lint" .
 "$b/unit/runtime_overlay_lint" .
-"$b/unit/javadoc_lint" .
+"$b/unit/modoc_lint" .
 ctest --test-dir "$b/unit" -L unit --parallel "$JOBS" --output-on-failure
 ctest --test-dir "$b/unit" -L audit --parallel "$JOBS" --output-on-failure
 ctest --test-dir "$b/unit" -L slice --parallel "$JOBS" --output-on-failure

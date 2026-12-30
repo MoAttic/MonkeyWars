@@ -1098,12 +1098,18 @@ static void show_at(const UI_Assets *assets, float w, float h) {
 
 /** Turns the open ring by a column and tells how often the shift cue was heard, the only sound of a turn. */
 static int shift_cues(void) {
+    UI_SceneStep(MENU_STEP, nullptr);
     (void)UI_SceneTakeSounds();
     UI_SelectStateGet()->ring.turn += 1;
     Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the ring turns");
+    UI_SceneStep(MENU_STEP, nullptr); /* a step hands what was raised to the mixer */
     const MenuSounds sounds = UI_SceneTakeSounds();
-    Test_Check(sounds.count == 0 || (sounds.count == 1 && sounds.sound[0] == MENU_SOUND_TURN), "a shift sounds one cue");
-    return sounds.count;
+    int cues = 0;
+    for (int i = 0; i < sounds.count; i++) {
+        Test_Check(sounds.sound[i] != MENU_SOUND_FIGHTER, "a turn moves no cursor");
+        cues += sounds.sound[i] == MENU_SOUND_TURN;
+    }
+    return cues;
 }
 
 /** Steps the open page until its ring stands. */

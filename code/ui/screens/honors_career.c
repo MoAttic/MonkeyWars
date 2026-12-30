@@ -21,8 +21,8 @@ static constexpr float RULE_H = 0.8f;
 static constexpr int RULE_ALPHA = 170;
 /** The free glass at each side and between the two columns, as shares of the glass. */
 static constexpr float SIDE_SHARE = 0.063f, GAP_SHARE = 0.045f;
-/** The height of a line, how much larger than its label a number is, and the part of a line the label takes. */
-static constexpr float LINE_H = 12.0f, NUMBER_LETTERS = 1.3f, LABEL_SHARE = 0.78f;
+/** The height of a line, how large its label and its number are, and the part of the line the label takes. */
+static constexpr float LINE_H = 12.0f, LABEL_LETTERS = 0.9f, NUMBER_LETTERS = 1.25f, LABEL_SHARE = 0.78f;
 
 /** The bays of the left console. */
 static constexpr MwuiCells k_upper_bay = {18, 15, 66, 80};
@@ -102,6 +102,7 @@ static void add_row(Glass *glass, Group group, int line, const char *label, cons
                                  group.w - wide, LINE_H);
     name.fits = 1;
     number.fits = 1;
+    name.letters = LABEL_LETTERS;
     number.letters = NUMBER_LETTERS;
     add(glass, name);
     add(glass, number);

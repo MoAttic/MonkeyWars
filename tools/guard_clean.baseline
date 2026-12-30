@@ -606,7 +606,6 @@ clean.no-void-error-discard code/ui/portrait_key.h 2
 clean.no-void-error-discard code/ui/screens/console_frame.c 1
 clean.no-void-error-discard code/ui/screens/match_screens.c 5
 clean.no-void-error-discard code/ui/screens/results_screens.c 3
-clean.no-void-error-discard code/ui/screens/trials_screens.c 2
 clean.no-void-error-discard code/ui/tests/test_arena_page.c 3
 clean.no-void-error-discard code/ui/tests/test_ui_text.c 4
 clean.no-void-error-discard packaging/native/inst_import.c 1
@@ -633,7 +632,7 @@ clean.no-void-error-discard tests/test_cinema_message_fit.c 3
 clean.no-void-error-discard tests/test_frame_pace.c 8
 clean.no-void-error-discard tests/test_menu_fire.c 2
 clean.no-void-error-discard tests/test_sim_tick.c 3
-clean.no-void-error-discard tests/trials_whoosh/test_trials_whoosh.c 3
+clean.no-void-error-discard tests/trials_whoosh/test_trials_whoosh.c 2
 clean.ternary code/game/src/MENU/MODELS/MENU_MODELS.c 1
 clean.ternary code/game/src/MENU/SELECTION/SELECT_ACTION.c 1
 clean.ternary code/net/net_match.c 4

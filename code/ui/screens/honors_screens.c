@@ -27,8 +27,8 @@
 
 static_assert(AWARD_SLOTS_MEDALS == BADGES_MEDAL_TOTAL, "PLAYER AWARDS has a place for every medal of the cartridge");
 
-/** The free glass at each end of the grid, where its arrows stand. */
-static constexpr float GRID_MARGIN = 9.0f;
+/** The free glass at each end of a grid that scrolls, where its arrows stand: a share of the glass, and the least of it. */
+static constexpr float GRID_MARGIN_SHARE = 0.08f, GRID_MARGIN = 9.0f;
 /** The most items of the grid. */
 constexpr int ITEMS_MOST = AWARD_SLOTS_MEDALS + AWARD_SLOTS_AWARDS;
 /** The medals of the maps, which come before those of the feats. */
@@ -248,7 +248,7 @@ static const BadgeGridIds k_ids = {.first = HONORS_ID_ITEM_FIRST,
                                    .up = HONORS_ID_UP,
                                    .down = HONORS_ID_DOWN};
 /** The badges are a fifth smaller than on the cartridge and the columns stand further apart. */
-static const BadgeGridLook k_look = {.y = 19.0f, .pitch_x = 30.0f, .pitch_y = 20.0f, .side = 19.0f, .rows = BADGE_GRID_ROWS};
+static const BadgeGridLook k_look = {.y = 19.0f, .pitch_x = 28.5f, .pitch_y = 20.0f, .side = 19.0f, .rows = BADGE_GRID_ROWS};
 static constexpr float BADGE_SIDE = 14.0f, GLOW_SIDE = 26.0f;
 /** The alphas of an empty socket, of an award that is not earned, and of a badge that is. */
 static constexpr float SOCKET_ALPHA = 110.0f, LOCKED_ALPHA = 60.0f, WHOLE_ALPHA = 255.0f;
@@ -265,9 +265,10 @@ static char s_lines[LINE_COUNT][HONORS_GOAL_BYTES + 1];
  * @return The label.
  */
 static MwuiNode bay_line(int line, const char *words, float y) {
-    static constexpr float LINE_H = 10.0f;
+    static constexpr float LINE_H = 10.0f, LETTERS = 0.9f;
     Com_Text(s_lines[line], sizeof s_lines[line], "%c%s", MWUI_LITERAL_PREFIX, words);
     MwuiNode node = PAGE_WORDS(s_lines[line], UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 20, y, 62, LINE_H);
+    node.letters = LETTERS;
     node.fits = 1;
     return node;
 }
@@ -518,10 +519,14 @@ static const MwuiNode *build_awards(void *state, int *focus_id) {
         return nullptr;
     }
     const Glass glass = glass_now();
-    const float left = glass.left + GRID_MARGIN, width = glass.right - glass.left - 2.0f * GRID_MARGIN;
+    const float wide = glass.right - glass.left;
 
     s_picture_count = 0;
     AwardSlots_Fill(&s_page.grid, s_page.shown.medal, s_page.awards);
+    /* A grid the whole glass holds needs no arrows and no room for them. */
+    const bool whole = BadgeGrid_Room(&k_look, wide) >= s_page.grid.columns;
+    const float margin = whole ? 0.0f : fmaxf(GRID_MARGIN, GRID_MARGIN_SHARE * wide);
+    const float left = glass.left + margin, width = wide - 2.0f * margin;
     BadgeGrid_Fit(&s_page.grid, BadgeGrid_Room(&k_look, width));
     int count = build_steel(pages);
     pages[count++] = build_badge_bay();

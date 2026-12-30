@@ -217,6 +217,11 @@ void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower) {
     s_tree_fighters[1] = lower;
 }
 
+/** The 3D box of the fighters above on the page on top: CAREER STATS has one of its own. */
+static int tree_view(int top) {
+    return top == HONORS_OWNER_CAREER ? UI_SELECT_ID_CAREER_VIEW : UI_SELECT_ID_TREE_VIEW;
+}
+
 /**
  * Reads who is seated on the character page and who is ready.
  * @param menu The page.
@@ -340,7 +345,7 @@ static int collect_portraits(Portrait out[UI_SELECT_SEATS]) {
     if (s_tree_fighters[0].model != NULL || s_tree_fighters[1].model != NULL) {
         out[PREVIEW_BAY_UPPER] = (Portrait){.model = s_tree_fighters[0].model, .pack = s_tree_fighters[0].pack};
         out[PREVIEW_BAY_LOWER] = (Portrait){.model = s_tree_fighters[1].model, .pack = s_tree_fighters[1].pack};
-        return top == HONORS_OWNER_CAREER ? UI_SELECT_ID_CAREER_VIEW : UI_SELECT_ID_TREE_VIEW;
+        return tree_view(top);
     }
     return UI_SELECT_ID_NONE;
 }

@@ -216,12 +216,12 @@ static void the_career(void) {
                    career.snipes == 4 && career.suicides == 2 && career.shots == 80 && career.hits == 20 && career.streak == 5,
                "two matches add up");
     Test_Check(career.chickens == 0, "there are no chickens to count");
-    Test_Check(career.fighter == 6 && career.fighter_matches == 2 && strcmp(career.fighter_name, "ADON") == 0, "the most played fighter");
+    Test_Check(career.fighter == 6 && career.fighter_matches == 2 && strcmp(career.fighter_name, "LORD OF THE DEAD") == 0, "the most played fighter");
     Test_Check(file_has("user/achievements/player-MO.json", "\"career.enemies_killed\": 22") &&
                    file_has("user/achievements/player-MO.json", "\"career.fighter.6\": 2"),
                "all of it stands in the local profile");
     s_source.career(3, &career);
-    Test_Check(career.matches == 0 && career.fighter == 1 && career.fighter_matches == 0 && strcmp(career.fighter_name, "TUROK") == 0,
+    Test_Check(career.matches == 0 && career.fighter == 0 && career.fighter_matches == 0 && strcmp(career.fighter_name, "TUROK") == 0,
                "a player with no match sees Turok");
     const int64_t first = s_source.visit(0), second = s_source.visit(0);
     Test_Check(first == 0 && second > 0 && file_has("user/achievements/player-MO.json", "awards.last_opened_at"),

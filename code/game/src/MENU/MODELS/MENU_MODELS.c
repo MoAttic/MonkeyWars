@@ -680,20 +680,6 @@ static void step_pause(int top) {
                           (BayFighter){});
 }
 
-/** Shows the fighters of the mission tree: the first seated player in the upper bay, and in a trial for two the second one in
- * the lower. */
-static void show_fighters(void) {
-    BayFighter fighters[TRIALS_FIGHTERS] = {};
-    int seats[MENU_TRIAL_FIGHTERS];
-    const int seated = Menu_TrialSeats(seats);
-    for (int i = 0; i < seated; i++) {
-        fighters[i] = stand_fighter(&s_fighters[i], &s_fighter_loaded[i], &g_gameSettings.playerSettings[seats[i]],
-                                    i == 0 ? PREVIEW_BAY_UPPER : PREVIEW_BAY_LOWER);
-    }
-    UI_SelectStateGet()->tree_pair = Menu_TrialPair();
-    Menu_ShowTreeFighters(fighters[0], fighters[1]);
-}
-
 /** Shows the most played fighter of the player on CAREER STATS in the upper bay. */
 static void show_career(void) {
     static Shared_PlayerSettingsRecord s_seat;
@@ -706,6 +692,24 @@ static void show_career(void) {
     Menu_ShowTreeFighters(stand_fighter(&s_fighters[0], &s_fighter_loaded[0], &s_seat, PREVIEW_BAY_UPPER), (BayFighter){});
 }
 
+/** Shows the fighter of CAREER STATS, or those of the mission tree: the first seated player in the upper bay, and in a trial for two the second one in
+ * the lower. */
+static void show_fighters(void) {
+    if (UI_ScreenTop(UI_LAYER_MENU) == HONORS_OWNER_CAREER) {
+        show_career();
+        return;
+    }
+    BayFighter fighters[TRIALS_FIGHTERS] = {};
+    int seats[MENU_TRIAL_FIGHTERS];
+    const int seated = Menu_TrialSeats(seats);
+    for (int i = 0; i < seated; i++) {
+        fighters[i] = stand_fighter(&s_fighters[i], &s_fighter_loaded[i], &g_gameSettings.playerSettings[seats[i]],
+                                    i == 0 ? PREVIEW_BAY_UPPER : PREVIEW_BAY_LOWER);
+    }
+    UI_SelectStateGet()->tree_pair = Menu_TrialPair();
+    Menu_ShowTreeFighters(fighters[0], fighters[1]);
+}
+
 /**
  * Finds the arena the page on top shows.
  * @param framed True under the options over the mission tree.
@@ -716,6 +720,9 @@ static void show_career(void) {
  */
 static int view_level(bool framed, bool tree, bool notice) {
     const MatchState *match = Match_StateGet();
+    if (UI_ScreenTop(UI_LAYER_MENU) == HONORS_OWNER_CAREER) {
+        return -1;
+    }
     if (framed && g_gameSettings.controllerMode != PLAY_MODE_TRIALS_GRAPH) {
         return g_trialCatalogue.selection;
     }
@@ -895,6 +902,15 @@ bool Menu_ArenaShown(void) {
     return s_view_level == view_level(false, false, false) && s_arena_bay.phase == MOTECH_BAY_LIVE;
 }
 
+/**
+ * Tells whether a page has a fighter in its bays without the options over it: the mission tree, or CAREER STATS, which has no arena.
+ * @param top The page.
+ * @return True for one of them.
+ */
+static bool fighter_page(int top) {
+    return top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS || top == HONORS_OWNER_CAREER;
+}
+
 void Menu_StepArenaView(void) {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     follow_window();
@@ -904,9 +920,7 @@ void Menu_StepArenaView(void) {
     }
     /* No match is paused here, so a console in force is that of the options over the mission tree. */
     const bool framed = ConsoleFrame_Get()->up;
-    /* CAREER STATS has a fighter in the upper bay as the tree has, and no arena. */
-    const bool career = top == HONORS_OWNER_CAREER;
-    const bool tree = framed || career || top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS;
+    const bool tree = framed || fighter_page(top);
     const bool notice = trial_notice();
 
     /* The notice of a match set up by hand keeps the view its setup page opened, a Quickmatch notice never opens one. */
@@ -927,16 +941,14 @@ void Menu_StepArenaView(void) {
         open_view();
         memset(s_fighter_loaded, 0, sizeof s_fighter_loaded);
     }
-    if (career) {
-        show_career();
-    } else if (trial) {
+    if (trial) {
         show_fighters();
     } else {
         step_plan(top);
     }
     const bool fresh = s_view_fresh;
     s_view_fresh = false;
-    const int level = career ? -1 : view_level(framed, tree, notice);
+    const int level = view_level(framed, tree, notice);
     if (level != s_view_level) {
         /* A page that opens shows an arena no cursor moved to, so it is asked for at once. The glass of the empty bay stands over
          * the arena before from the frame the cursor moves on, as on the cartridge. */

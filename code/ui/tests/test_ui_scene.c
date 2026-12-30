@@ -2557,7 +2557,7 @@ static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
         Test_Check(near(rock_end, 201.0f * cell, 1.0f) && rock_first < 16 && rock_last < 16 && rock_most == 255,
                    "the glass reaches both its ends, clear at each and whole between them");
         Test_Check(sockets == SOCKETS && near((first + last) * 0.5f, (183.0f + wider * 0.5f) * cell, 1.0f) &&
-                       near(last - first, 5.0f * 30.0f * cell, 1.01f),
+                       near(last - first, 5.0f * 28.5f * cell, 1.01f),
                    "the places of the medals keep their distance in the middle of the glass");
     }
     UI_ScreenReset();

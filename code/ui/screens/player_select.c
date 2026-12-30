@@ -473,7 +473,7 @@ int PlayerSelect_Act(const MwuiAction *action, PlayerSelectAnswer *answer)
 int PlayerSelect_Typist(void)
 {
     const int player = PlayerSelect_Active();
-    if (player < 0 || player >= player_count())
+    if (player_count() == 0 || player < 0 || player >= PLAYER_SELECT_MOST)
         return -1;
     return state.panel[player].phase == PLAYER_NAMING ? player : -1;
 }

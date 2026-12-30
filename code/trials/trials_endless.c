@@ -123,6 +123,9 @@ static int card(const Pool *deck, int64_t at) {
  * @param count How many there are, no more than a pool holds.
  */
 static void shuffle(MoTechRng *rng, int *value, int count) {
+    if (count < 2) {
+        return;
+    }
     const int held = count < POOL_MOST ? count : POOL_MOST;
     for (int i = held - 1; i > 0; i--) {
         const int j = draw(rng, 0, i + 1), kept = value[i];

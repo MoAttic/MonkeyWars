@@ -130,6 +130,19 @@ static bool is_portrait(const char *key)
     return strncmp(key, "icon/", 5) == 0 || is_arms(key);
 }
 
+/** What the key of an ink starts with. */
+static const char k_ink[] = "ink/";
+
+/**
+ * Tells whether a key names an ink.
+ * @param key the key
+ * @return true for "ink/" and a path under textures
+ */
+static bool is_ink(const char *key)
+{
+    return strncmp(key, k_ink, sizeof k_ink - 1) == 0;
+}
+
 /**
  * Makes room for one more loaded portrait. The one that no tree named for the longest time leaves. One the tree of this turn
  * names stays, so a tree of more portraits than the bound finds the slots full.
@@ -708,6 +721,8 @@ void UI_AssetsEdgeFill(uint8_t *rgba, uint32_t width, uint32_t height)
  */
 static const char *image_path(const char *key, char menu[96])
 {
+    if (is_ink(key))
+        return snprintf(menu, 96, "textures/%s.png", key + sizeof k_ink - 1) < 96 ? menu : nullptr;
     if (!is_portrait(key))
         return snprintf(menu, 96, "textures/ui/%s.png", key) < 96 ? menu : nullptr;
     char *end = nullptr;
@@ -759,6 +774,43 @@ static int load_picture(MoTechVfs *vfs, const char *key, const char *path, Pack_
 }
 
 /**
+ * Halves a picture whose colour is one all over, in place. Each texel gets the mean alpha of the four it stands for.
+ * @param picture the picture
+ */
+static void halve(Pack_Image *picture)
+{
+    const size_t from = picture->width, width = picture->width / 2, height = picture->height / 2;
+    uint8_t *rgba = picture->rgba;
+    for (size_t y = 0; y < height; ++y) {
+        for (size_t x = 0; x < width; ++x) {
+            const uint8_t *upper = rgba + 4u * (2u * y * from + 2u * x), *lower = upper + 4u * from;
+            const unsigned sum = (unsigned)upper[3] + upper[7] + lower[3] + lower[7];
+            rgba[4u * (y * width + x) + 3u] = (uint8_t)((sum + 2u) / 4u);
+        }
+    }
+    picture->width = (uint32_t)width;
+    picture->height = (uint32_t)height;
+}
+
+void UI_AssetsInk(Pack_Image *picture)
+{
+    const size_t texels = (size_t)picture->width * picture->height;
+    int whitest = 1;
+    for (size_t i = 0; i < texels; ++i) {
+        uint8_t *px = picture->rgba + 4u * i;
+        const int warm = px[0] < px[1] ? px[0] : px[1];
+        const int white = (warm < px[2] ? warm : px[2]) * px[3] / 255;
+        whitest = white > whitest ? white : whitest;
+        px[0] = px[1] = px[2] = 255;
+        px[3] = (uint8_t)white;
+    }
+    for (size_t i = 0; i < texels; ++i)
+        picture->rgba[4u * i + 3u] = (uint8_t)(picture->rgba[4u * i + 3u] * 255 / whitest);
+    while (picture->height > UI_ASSETS_INK_LINES && picture->width > 1)
+        halve(picture);
+}
+
+/**
  * Loads one image key that is not held yet.
  * @param assets the assets
  * @param vfs the vfs
@@ -780,7 +832,10 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
         const char *path = image_path(key, menu);
         status = path ? load_picture(vfs, key, path, &slot->pixels) : MOTECH_ERR_NOT_FOUND;
         if (status == MOTECH_OK) {
-            UI_AssetsEdgeFill(slot->pixels.rgba, slot->pixels.width, slot->pixels.height);
+            if (is_ink(key))
+                UI_AssetsInk(&slot->pixels);
+            else
+                UI_AssetsEdgeFill(slot->pixels.rgba, slot->pixels.width, slot->pixels.height);
             slot->image = (MoTechImage){slot->pixels.width, slot->pixels.height, slot->pixels.rgba};
         }
     }

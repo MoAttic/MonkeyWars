@@ -162,6 +162,12 @@ MenuSounds UI_SceneTakeSounds(void);
 void UI_SceneRaise(int layer, int events);
 
 /**
+ * Starts the static of steel that has just landed on a layer whose doors stand, for a page that shows more of itself.
+ * @param layer the layer, which nothing happens for when it holds no scene
+ */
+void UI_SceneCrackle(int layer);
+
+/**
  * Queues the next scene of a layer behind the scene it shows: the screen change of the cartridge.
  * @behavior Copies next. A next still panel, and a page of the shown page's consoles, takes its place with both events, also
  *           when the closing of the shown scene was asked for since the last step: it is taken back. Otherwise the shown scene

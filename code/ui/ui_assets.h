@@ -56,6 +56,10 @@ constexpr int UI_ASSETS_MAX_IMAGES = 256 + UI_ASSETS_PORTRAITS + UI_ASSETS_PLANS
 /** The longest image key, with its NUL. */
 constexpr int UI_ASSETS_KEY_MAX = 64;
 
+/* The most lines of an ink. The sprites of the cartridge are finer than its 240 line menus, so a taller one is halved until it is as
+ * soft as the letters beside it. */
+constexpr uint32_t UI_ASSETS_INK_LINES = 32;
+
 /** The key of the veiled totem, which every set holds from the start. */
 #define UI_ASSETS_TOTEM_KEY "builtin/veiled_totem"
 
@@ -123,13 +127,21 @@ int UI_AssetsRemoveImage(UI_Assets *assets, const char *key);
 void UI_AssetsEdgeFill(uint8_t *rgba, uint32_t width, uint32_t height);
 
 /**
+ * Turns a picture into its ink: white all over, as solid as the picture was white there. A glow of any one hue goes nearly clear,
+ * because one of its channels is dark. A picture taller than UI_ASSETS_INK_LINES is halved until it is not.
+ * @param picture The picture, changed in place.
+ */
+void UI_AssetsInk(Pack_Image *picture);
+
+/**
  * Loads every image a tree names.
  * @behavior Walks the tree. An MWUI_IMAGE node whose key is not held yet is read as images/ui/<key>.png through the VFS
  *           and its clear texels filled by UI_AssetsEdgeFill. A "cap/" key is only checked against the steel cap pack:
  *           the scene draws it from the pack's sheet and the assets never hold it. An
  *           "icon/<number>" key is the portrait of a pack character. At most UI_ASSETS_PORTRAITS of them stay loaded, and
  *           none that this tree names is dropped. A portrait that does not decode hides its character with the reason and
- *           leaves a clear picture.
+ *           leaves a clear picture. An "ink/<path>" key is the white of textures/<path>.png with nothing around it, no
+ *           taller than UI_ASSETS_INK_LINES, for a node to draw through a colour of its own.
  * @invariant A missing image is MOTECH_ERR_NOT_FOUND and nothing is substituted. The VFS may be nullptr only when every
  *            key is held already.
  */

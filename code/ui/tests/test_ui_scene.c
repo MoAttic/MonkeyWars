@@ -2809,6 +2809,48 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
                "and the next tick clears the layer");
 }
 
+/**
+ * Checks steel in the middle of a page of consoles: it slides with the door it names, what stays stands from the first picture to
+ * the last also while the doors are gone, and a picture is drawn through its colour.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_middle_doors(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const MwuiNode body[] = {
+        {.kind = MWUI_FILL, .rgb = FOLD_STEEL_RGB, .stays = 1, .cells = {0, 0, 284, 20}},
+        {.kind = MWUI_FILL, .rgb = FOLD_GLASS_RGB, .stays = 1, .door = MWUI_DOOR_LEFT, .cells = {82, 40, 60, 100}},
+        {.kind = MWUI_FILL, .rgb = FOLD_ROW_RGB, .stays = 1, .door = MWUI_DOOR_RIGHT, .cells = {142, 40, 60, 100}},
+        {.kind = MWUI_IMAGE, .text_key = "portrait", .fit = MWUI_FIT_STRETCH, .rgb = 0x334455, .cells = {100, 50, 30, 30}},
+    };
+    static const MwuiNode root = {.kind = MWUI_PAGE, .chrome = 1, MWUI_CHILDREN(body)};
+    const float tw = 1136.0f, th = 888.0f; /* four pixels a cell */
+    const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_CONSOLE, .design_w = theme->design_w,
+                            .design_h = theme->design_h, .backdrop = UI_BACKDROP_ROCK, .text = words};
+    UI_SceneClearAll();
+    menu_lag_set(0.0);
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "a page of middle steel sets");
+    for (int tick = 1; tick <= STEPS_DOORS_IN; ++tick) {
+        MoTechRect still = {0}, left = {0}, right = {0};
+        UI_SceneStep(MENU_STEP, nullptr);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fill_box(FOLD_STEEL_RGB, &still) && near(still.x, 0.0f, 0.5f),
+                   "what stays never moves");
+        const float shown = menu_anim_pose(&MENU_ANIM_DOORS_IN, tick * MENU_STEP).doors;
+        const float out = (1.0f - shown) * MENU_DOOR_TRAVEL * tw;
+        const bool seen = fill_box(FOLD_GLASS_RGB, &left) && fill_box(FOLD_ROW_RGB, &right);
+        Test_Check(seen || shown < 1e-3f, "steel shows as soon as its door does");
+        Test_Check(!seen || (near(left.x, 328.0f - out, 1.0f) && near(right.x, 568.0f + out, 1.0f)), "each half slides with its door");
+    }
+    bool tinted = false;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+        tinted = tinted || (rec.log[i].pixels && fabsf(rec.log[i].dst.w - 120.0f) < 0.5f && rec.log[i].color[0] == 0x33 &&
+                            rec.log[i].color[1] == 0x44 && rec.log[i].color[2] == 0x55 && rec.log[i].color[3] == 255);
+    Test_Check(tinted, "a picture is drawn through its colour once the doors are shut");
+    UI_SceneClearAll();
+}
+
 /** One key binding row of the keycap page: words with a cap among them and a cap as its value. */
 #define CAP_ROW(a, b) \
     {.kind = MWUI_CHOICE, .min_w = 400, .text_key = "=BIND " MWUI_CAP_MARK "cap/kb_" a MWUI_CAP_MARK, \
@@ -3250,6 +3292,7 @@ int main(void)
     check_pause_rows(theme, assets, &api, UI_AssetsFont(assets)->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba, skin_px);
     check_folding_page(theme, assets, &api);
     check_consoles(theme, assets, &api);
+    check_middle_doors(theme, assets, &api);
     check_row_words(theme, assets, &api);
     check_windows(theme, assets, &api);
     check_digit_in_tall_label(theme, assets, &api);

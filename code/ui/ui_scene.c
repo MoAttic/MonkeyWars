@@ -241,21 +241,23 @@ static void apply_glass(MwuiBox *boxes, int n, MenuGlass glass)
 }
 
 /**
- * Tells whether a box slides with a console.
+ * Finds the door a box slides with.
  * @param node the node of the box
  * @param hold the hold it stands in
- * @return true for a part of the steel of a side
+ * @return the door, or MWUI_DOOR_NONE for a box that is no part of the steel of a side
  */
-static bool slides(const MwuiNode *node, MwuiHold hold)
+static MwuiDoor door_of(const MwuiNode *node, MwuiHold hold)
 {
-    if (node->pane || node->kind == MWUI_PAGE)
-        return false;
-    return hold == MWUI_HOLD_LEFT || hold == MWUI_HOLD_RIGHT;
+    if (node->door != MWUI_DOOR_NONE || node->pane || node->kind == MWUI_PAGE)
+        return node->door;
+    if (hold == MWUI_HOLD_LEFT)
+        return MWUI_DOOR_LEFT;
+    return hold == MWUI_HOLD_RIGHT ? MWUI_DOOR_RIGHT : MWUI_DOOR_NONE;
 }
 
 /**
- * Moves every box that stays with a console of a cartridge page out past its side of the screen and drops every other box:
- * the glass between the consoles and what stands on it show once the doors are shut.
+ * Moves every box that slides with a console of a cartridge page out past its side of the screen, leaves what stays where it is and
+ * drops every other box: the glass between the consoles and what stands on it show once the doors are shut.
  * @param boxes the solved boxes, parents before children
  * @param n the box count
  * @param shown how far the doors are in, 0 gone and 1 at rest
@@ -264,8 +266,7 @@ static bool slides(const MwuiNode *node, MwuiHold hold)
  */
 static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
 {
-    if (!(shown > 0.0f))
-        return 0;
+    const bool gone = !(shown > 0.0f);
     MwuiHold held[UI_SCENE_MAX_BOXES];
     int kept = 0;
     /* Each side moves outward by the same share of the 4:3 picture, however wide the window is. */
@@ -277,9 +278,12 @@ static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
             held[depth] = node->hold;
         else
             held[depth] = depth > 0 ? held[depth - 1] : MWUI_HOLD_CENTRE;
-        if (!slides(node, held[depth]))
+        const MwuiDoor door = door_of(node, held[depth]);
+        if (door == MWUI_DOOR_NONE ? !node->stays : gone)
             continue;
-        const float x = held[depth] == MWUI_HOLD_RIGHT ? travel : -travel;
+        float x = 0.0f;
+        if (door != MWUI_DOOR_NONE)
+            x = door == MWUI_DOOR_RIGHT ? travel : -travel;
         boxes[kept] = boxes[i];
         boxes[kept].rect.x0 += x;
         boxes[kept++].rect.x1 += x;
@@ -805,6 +809,18 @@ void UI_SceneRaise(int layer, int events)
     pthread_mutex_lock(&g_lock);
     if (g_layer[layer].have)
         raise_locked(&g_layer[layer], events);
+    pthread_mutex_unlock(&g_lock);
+}
+
+void UI_SceneCrackle(int layer)
+{
+    if (!layer_known(layer))
+        return;
+    pthread_mutex_lock(&g_lock);
+    if (g_layer[layer].have) {
+        mwui_flicker_land(&g_static[layer]);
+        raise_locked(&g_layer[layer], MWUI_EVENT_STATIC_SOUND);
+    }
     pthread_mutex_unlock(&g_lock);
 }
 
@@ -1996,7 +2012,8 @@ static int draw_image(const Paint *paint, const MoTechRendererApi *r, const Mwui
 {
     const char *key = box->node->text_key;
     const uint8_t alpha = in_focus(paint->scene, box->node) ? paint->lit : node_alpha(box->node);
-    const MoTechColor tint = {255, 255, 255, (uint8_t)lroundf((float)alpha * in)};
+    MoTechColor tint = color_of(box->node->rgb ? box->node->rgb : 0xFFFFFFu);
+    tint.a = (uint8_t)lroundf((float)alpha * in);
     if (key && strncmp(key, "cap/", 4) == 0) {
         SteelCap cap;
         if (steel_cap_from_key(key, &cap) != 0)

@@ -79,6 +79,10 @@ typedef enum {
     MWUI_HOLD_CENTRE_RIGHT  /* the left side with the middle, the right side with the right edge */
 } MwuiHold;
 
+/* The door of a page of consoles a part of its steel slides with, for steel that stands in the middle of the page and so is held to
+ * no side. */
+typedef enum { MWUI_DOOR_NONE = 0, MWUI_DOOR_LEFT, MWUI_DOOR_RIGHT } MwuiDoor;
+
 /* How a square page takes a wide window. Its cells stay square, so a picture of the archive keeps its shape, and all the room
  * the window has beside the grid widens the page, so its two edges stand at the edges of the window. */
 typedef struct {
@@ -164,7 +168,8 @@ struct MwuiNode {
     int fade_down;        /* a fill: 1 fades it from its alpha at the top to clear at the bottom, a step for each row of cells,
                              and -1 from clear at the top to its alpha at the bottom */
     int gold;             /* a fill: 1 draws it in the gold of the archive's lines and boxes, 0 in the fade color */
-    uint32_t rgb;         /* a fill: its own colour as 0xRRGGBB in place of the two above, 0 for none */
+    uint32_t rgb;         /* a fill: its own colour as 0xRRGGBB in place of the two above, 0 for none. An image: the colour its
+                             picture is drawn through, 0 for its own colours */
     MwuiSay say;          /* a row: what a press or a turn of it counts as */
     int strap;            /* a button: 1 makes it the button on the strap of a console, which the options input presses */
     int wheels;           /* a button: 1 makes a wheel over it answer ADJUST by the sign of the wheel */
@@ -194,8 +199,9 @@ struct MwuiNode {
     int refusal;         /* a label from a white bank: 1 draws its words in the red of a refusal */
     int pane;            /* a fill or picture of the glass of a page: 1 keeps it with the glass. It is hidden while doors move,
                              also when it is held to the side of one, and folds as a pane on a page that folds whole */
-    int stays;           /* a child of a page that folds whole: 1 stands in its place from the first picture of the page to the
-                             last, as the steel of the Controller Pak page does */
+    int stays;           /* a child of a page that folds whole or of a page of consoles: 1 stands in its place from the first
+                             picture of the page to the last, as the steel of the Controller Pak page does */
+    MwuiDoor door;       /* a child of a page of consoles: the door it slides with, wherever it is held and whether it stays */
     MwuiGrow grow;        /* a child of a square page: what it does with the cells the bays of the page gain */
     MwuiCells cells;      /* a child of a page: its box. A page inside a page groups children on the same grid and has none */
     MwuiCells part;       /* a stretched image: the part of the picture to draw in its own pixels, no width for the whole */

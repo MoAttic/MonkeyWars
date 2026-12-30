@@ -143,6 +143,30 @@ static void check_edge_fill(void)
     UI_AssetsEdgeFill(px, 0, 0);
 }
 
+/**
+ * Checks that an ink keeps the white of a picture and drops its glow, and that a picture finer than the menus is halved, each
+ * texel the mean of the four it stands for.
+ */
+static void check_ink(void)
+{
+    static uint8_t px[64 * 64 * 4];
+    for (size_t i = 0; i < 64 * 64; ++i)
+        memcpy(px + 4 * i, i % 64 < 32 ? (const uint8_t[4]){231, 231, 231, 255} : (const uint8_t[4]){99, 148, 41, 170}, 4);
+    px[3] = 0; /* one clear texel among the first four */
+    Pack_Image fine = {64, 64, px};
+    UI_AssetsInk(&fine);
+    Test_Check(fine.width == 32 && fine.height == UI_ASSETS_INK_LINES, "a fine picture comes down to the lines of the menus");
+    Test_Check(memcmp(px, (const uint8_t[4]){255, 255, 255, 191}, 4) == 0, "a texel is the mean of the four it stands for");
+    Test_Check(memcmp(px + 4, (const uint8_t[4]){255, 255, 255, 255}, 4) == 0 &&
+                   memcmp(px + 4 * (size_t)(31 * 32 + 15), (const uint8_t[4]){255, 255, 255, 255}, 4) == 0,
+               "the white is solid to the last line");
+    Test_Check(px[4 * 16 + 3] < 32 && px[4 * 16] == 255, "the glow is all but gone");
+    uint8_t dark[4] = {0, 0, 0, 255};
+    Pack_Image one = {1, 1, dark};
+    UI_AssetsInk(&one);
+    Test_Check(one.width == 1 && one.height == 1 && dark[3] == 0, "a picture with no white has no ink");
+}
+
 /* A cast whose first is fixture:scout, with a portrait that is a picture of the port's own. The last one names a portrait that
  * is not there. All of the cast is faked, so none of the real one is linked. */
 static const Pack_Character g_scout = {
@@ -204,6 +228,10 @@ static void check_portraits(const Fixture *fixture)
     const MwuiNode scout = {.kind = MWUI_IMAGE, .text_key = "icon/64"};
     Test_Check(UI_AssetsPrepare(assets, vfs, &scout) == MOTECH_OK && UI_AssetsImage(assets, "icon/64"),
                "the icon of a pack character loads");
+    const MwuiNode ink = {.kind = MWUI_IMAGE, .text_key = "ink/ui/button"};
+    Test_Check(UI_AssetsPrepare(assets, vfs, &ink) == MOTECH_OK, "an ink loads from its path under textures");
+    const MoTechImage *drawn = UI_AssetsImage(assets, "ink/ui/button");
+    Test_Check(drawn && drawn->height <= UI_ASSETS_INK_LINES && drawn->rgba[0] == 255 && drawn->rgba[2] == 255, "and is white");
     static const char *const refused[] = {"icon/65", "icon/0", "icon/64x", "icon/"};
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) {
         const MwuiNode node = {.kind = MWUI_IMAGE, .text_key = refused[i]};
@@ -287,6 +315,7 @@ int main(void)
     check_portraits(&fixture);
     check_portrait_bound(&fixture);
     check_edge_fill();
+    check_ink();
     /* A wide and a tall rock of odd sides, past the enlargement limit, thin so the healing of each texel stays quick. */
     check_rock(&fixture, 1337, 199);
     check_rock(&fixture, 137, 1999);

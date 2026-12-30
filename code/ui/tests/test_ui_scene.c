@@ -524,6 +524,9 @@ static bool is_pane(const Draw *d)
            d->color[3] > 0 && d->color[3] < 255;
 }
 
+/** The alpha of a copy in the near ring of the shadow of a word, 0.30 of all, and in the far ring, 0.18. */
+enum { SHADOW_NEAR = 77, SHADOW_FAR = 46 };
+
 /**
  * Checks that the shadow of the first letter of the frame stands around it by whole pixels, 2 and 4 of them in a picture of 1080
  * lines that is wide enough, in proportion in any other, and that the letter is drawn over it.
@@ -573,7 +576,7 @@ static void check_shadow_reach(const uint8_t *ink, float th)
  */
 static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
 {
-    enum { PANEL = 66, LIT = 67, IDLE = 68, SHADOW_NEAR = 77, SHADOW_FAR = 46 };
+    enum { PANEL = 66, LIT = 67, IDLE = 68 };
     static const float width = 122.5f, tall = 102.65f;
     static const MwuiNode rows[] = {
         {.kind = MWUI_BUTTON, .id = LIT, .text_key = "title", .min_h = 40.0f},
@@ -681,8 +684,11 @@ static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const 
         crackles += sounds;
         wrong += sounds && !dark;
         wrong += dark && since > MWUI_FLICKER_DIP_SECONDS + 1e-6;
-        for (int d = 0; d < rec.count && d < MAX_DRAWS; ++d)
-            wrong += rec.log[d].pixels == ink && rec.log[d].color[3] != 255;
+        for (int d = 0; d < rec.count && d < MAX_DRAWS; ++d) {
+            const uint8_t *color = rec.log[d].color;
+            const bool shadow = color[0] == 0 && (color[3] == SHADOW_NEAR || color[3] == SHADOW_FAR);
+            wrong += rec.log[d].pixels == ink && !shadow && color[3] != 255;
+        }
     }
     Test_Check(crackles > 0 && wrong == 0, "every crackle cuts the light for one dip, and the words keep theirs");
 

@@ -161,6 +161,7 @@ static void check_tabs(int owner) {
 
 /** Walks to the reset of every setting: the question opens on CANCEL, which keeps them, and YES writes them. */
 static void check_n64_reset(void) {
+    enum { QUIRKS = 4 }; /* the rows above the reset */
     Options_TabReset(Options_PageFind(PAGE_GAME));
     Test_Check(UI_ScreenOpen(PAGE_GAME) == MOTECH_OK, "game opens");
     settle();
@@ -169,7 +170,7 @@ static void check_n64_reset(void) {
     press(MWUI_IN_RIGHT);
     press(MWUI_IN_DOWN);
     at(PAGE_GAME, id_of(PAGE_GAME, "ORIGINAL FRAG TAG BUG:"), "the N64 Options tab starts with the quirks");
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < QUIRKS; ++i)
         press(MWUI_IN_DOWN);
     at(PAGE_GAME, id_of(PAGE_GAME, "RESET TO N64 EXPERIENCE"), "the reset stands under them");
     press(MWUI_IN_DOWN);
@@ -182,7 +183,7 @@ static void check_n64_reset(void) {
     settle();
     at(PAGE_GAME, id_of(PAGE_GAME, "ORIGINAL FRAG TAG BUG:"), "CANCEL goes back to the N64 Options tab");
     Test_Check(!strcmp(motech_cvar_find(s_cvars, "r_fog")->string, "2"), "and keeps the settings");
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < QUIRKS; ++i)
         press(MWUI_IN_DOWN);
     press(MWUI_IN_ACCEPT);
     settle();
@@ -192,7 +193,8 @@ static void check_n64_reset(void) {
     settle();
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAGE_GAME, "YES closes the question");
     Test_Check(!strcmp(motech_cvar_find(s_cvars, "r_fog")->string, "1") &&
-                   !strcmp(motech_cvar_find(s_cvars, "g_flyoverRun")->string, "1"),
+                   !strcmp(motech_cvar_find(s_cvars, "g_flyoverRun")->string, "1") &&
+                   !strcmp(motech_cvar_find(s_cvars, "g_botRapidSwap")->string, "1"),
                "and writes the settings of the console");
     UI_ScreenReset();
 }

@@ -156,6 +156,8 @@ static const SysCvarRow table[] = {
     RANGE("in_controlScheme", "2", 0, 2),
     TOGGLE("g_fragTagBug", "0"),
     TOGGLE("g_flyoverRun", "0"),
+    /* Bots swap a loaded weapon as often as on the console (game AI/NAV/SWAPRATE.H). */
+    TOGGLE("g_botRapidSwap", "0"),
     /* The bodies of the dead (game PORT/FIGHTER_FALLEN.H), by the names DutyFree2000 has for them: ragdolls on or off,
      * and the seconds a body lies (0 until its player comes back, -1 for ever). */
     TOGGLE("g_ragdoll", "1"),

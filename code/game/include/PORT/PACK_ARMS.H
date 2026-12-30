@@ -55,6 +55,12 @@ void PackArms_Tick(struct LevelActor *actor, struct Dest *fireState);
  * @return The weapon number, or -1 when it keeps to the others. */
 s32 PackArms_BotChoice(struct AiController *brain, u32 others);
 
+/** Tells whether a bot can go on with a pack weapon: it owns the weapon, a mode of it has rounds and the target is not too far.
+ * @param brain The bot.
+ * @param number The weapon number.
+ * @return False for a weapon of the cartridge. */
+bool PackArms_BotHolds(const struct AiController *brain, s32 number);
+
 /** Holds or lets go of the trigger of a bot whose hand holds a pack weapon.
  * @return False for a weapon of the cartridge, which its own table handles. */
 bool PackArms_BotFires(struct AiController *brain);

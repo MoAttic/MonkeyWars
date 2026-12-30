@@ -27,7 +27,8 @@ set(pickup_units
     "${nav}/TARGET/TARGET.c"
     "${nav}/TEAMMARKER/TEAMMARKER.c"
     "${nav}/WEAPONSELECT/WEAPONSELECT.c"
-    "${root}/tests/pack_arms/no_arms.c")
+    "${root}/tests/pack_arms/no_arms.c"
+    "${root}/tests/rapid_swaps/rapid_swaps.c")
 set_source_files_properties(${search_units} ${portal_units} ${pickup_units} PROPERTIES COMPILE_OPTIONS "-w")
 
 function(add_nav_edge_test name)

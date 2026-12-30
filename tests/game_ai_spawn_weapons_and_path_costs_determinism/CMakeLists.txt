@@ -3,7 +3,7 @@
 set(suite ai_spawn_weapons_path_costs)
 foreach(name pickup_seeking route_costs loadout_difficulty bot_arena determinism)
     set(target test_${suite}_${name})
-    add_executable(${target} test_${name}.c)
+    add_executable(${target} test_${name}.c "${PROJECT_SOURCE_DIR}/tests/rapid_swaps/rapid_swaps.c")
     rw_warnings(${target})
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

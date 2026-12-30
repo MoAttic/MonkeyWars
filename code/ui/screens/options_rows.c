@@ -122,6 +122,7 @@ static const OptPresetValue k_n64_preset[] = {
     {"g_skipIntro", "0"},
     {"g_fragTagBug", "1"},
     {"g_flyoverRun", "1"},
+    {"g_botRapidSwap", "1"},
     {"g_censoredModels", "0"},
     {nullptr, nullptr},
 };
@@ -247,6 +248,7 @@ static const OptRow k_game_rows[] = {
     /* Tab 2: N64 OPTIONS */
     SEC_TOGGLE(2, "ORIGINAL FRAG TAG BUG:", "g_fragTagBug"),
     SEC_TOGGLE(2, "FLYOVER RUN IN PLACE BUG:", "g_flyoverRun"),
+    SEC_TOGGLE(2, "RAPID BOT WEAPON SWAP:", "g_botRapidSwap"),
     SEC_TOGGLE(2, "CENSORED MODELS:", "g_censoredModels"),
     FOOT_LINK(2, "RESET TO N64 EXPERIENCE", OPT_PAGE_N64_RESET),
     BACK,

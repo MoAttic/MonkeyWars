@@ -734,7 +734,13 @@ static void bots_use_them(void) {
     Test_Check(PackArms_BotFires(&s_brain) && s_brain.fireRequested == 1, "it fires at a foe in range");
     ticks(player, 60, 0);
     Test_Check(s_blows > 0 && player->pitch == 0.0f, "and hits without a kick of its view");
+    Test_Check(PackArms_BotHolds(&s_brain, ZAPPER) && !PackArms_BotHolds(&s_brain, BOLT) && !PackArms_BotHolds(&s_brain, 5),
+               "it goes on with a loaded pack weapon that it owns");
+    s_brain.target = NULL;
+    Test_Check(PackArms_BotHolds(&s_brain, ZAPPER), "also while it has no target");
+    s_brain.target = &s_players[1].actor;
     s_players[1].actor.position0.z = 61.0f * 50.0f;
+    Test_Check(!PackArms_BotHolds(&s_brain, ZAPPER), "and not with one that does not reach the foe");
     Test_Check(PackArms_BotChoice(&s_brain, 1) == -1 && PackArms_BotFires(&s_brain) && s_brain.fireRequested == 0, "out of range it does neither");
     player->selectedWeapon = 5;
     Test_Check(!PackArms_BotFires(&s_brain), "a weapon of the cartridge is left to its own table");

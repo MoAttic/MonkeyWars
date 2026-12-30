@@ -7,7 +7,8 @@ endif()
 
 foreach(name targeting navigation tactics sight)
     set(target test_bot_det_${name})
-    add_executable(${target} test_bot_det_${name}.c bot_world.c)
+    add_executable(${target} test_bot_det_${name}.c bot_world.c
+        "${PROJECT_SOURCE_DIR}/tests/rapid_swaps/rapid_swaps.c")
     rw_warnings(${target})
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

@@ -250,6 +250,24 @@ static void check_quickmatch_tiers(void) {
     Test_Check(tiers[EASY] == 300, "the easiest skill deals easy bots alone");
     count_tiers(1, QUICK_MATCH_SKILL_MAX, 100, tiers);
     Test_Check(tiers[HARD] == 300, "the hardest skill deals hard bots alone");
+    count_tiers(1, QUICK_MATCH_SKILL_MAX - 1, 100, tiers);
+    Test_Check(tiers[HARD] >= 100, "the second hardest skill deals a hard bot to every match");
+}
+
+/* The hardest skill makes every bot hard for any count and any draw, and the choice of a weapon leaves the seat hard. */
+static void check_hardest_skill(void) {
+    for (int count = 1; count <= REQUESTS; ++count) {
+        for (int seed = 1; seed <= 32; ++seed) {
+            Fixture_Poison(0xA5);
+            Com_RngReseed((uint64_t)seed);
+            Join_RandomizeJoinRequestEntries(count, QUICK_MATCH_SKILL_MAX);
+            for (int i = 0; i < count; ++i) {
+                Test_Check(g_joinRequestEntries[i].variant == HARD, "a bot of the hardest skill is hard");
+            }
+        }
+    }
+    (void)weapons_chosen(HARD);
+    Test_Check(record.team == HARD, "a hard bot stays hard when it chooses a weapon");
 }
 
 /* The even deal on its own: a full table holds every tier once, and a count outside the table deals
@@ -319,6 +337,7 @@ int main(void) {
     check_weapon_preference();
     check_match_skill();
     check_quickmatch_tiers();
+    check_hardest_skill();
     check_even_deal();
     check_melee_weapons();
     check_character_weights();

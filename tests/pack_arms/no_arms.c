@@ -42,6 +42,12 @@ s32 PackArms_BotChoice(struct AiController *brain, u32 others) {
     return -1;
 }
 
+bool PackArms_BotHolds(const struct AiController *brain, s32 number) {
+    (void)brain;
+    (void)number;
+    return false;
+}
+
 bool PackArms_BotFires(struct AiController *brain) {
     (void)brain;
     return false;

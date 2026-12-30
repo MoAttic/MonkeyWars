@@ -175,6 +175,7 @@ typedef struct AiController {
     f32 askedLift; /* the stick its behavior asked for, before the step aside */
     f32 askedStrafe;
     s32 steppedAside; /* set while the stick holds a step aside */
+    s32 swapWait; /* authored frames until the bot may put a loaded weapon away again (AI/NAV/SWAPRATE.H) */
 } AiController;
 
 extern void OnScreen_SetFirstBarTarget(char *, s32);

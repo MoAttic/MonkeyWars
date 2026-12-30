@@ -365,6 +365,31 @@ static float target_range(const AiController *brain) {
 }
 
 /**
+ * Tells whether a mode of a pack weapon has the rounds of a shot.
+ * @param player The player.
+ * @param held The weapon.
+ * @return True when one mode fires.
+ */
+static bool loaded(const SharedPlayer *player, const WeaponHeld *held) {
+    const WeaponOperations *use = held->record->operations;
+    return use->armed(player, held->record, 1) || use->armed(player, held->record, 2);
+}
+
+/**
+ * Tells whether a bot can go on with a pack weapon. Only the longest range counts, as for the trigger in PackArms_BotFires.
+ * @param brain The bot.
+ * @param number The weapon number.
+ * @return False for a weapon of the cartridge, one it does not own, a dry one and one that does not reach the target.
+ */
+bool PackArms_BotHolds(const AiController *brain, s32 number) {
+    const SharedPlayer *player = brain->player;
+    const WeaponHeld *held = Weapon_Held(player, number);
+    if (held == NULL || held->owned == 0)
+        return false;
+    return target_range(brain) <= held->record->operations->rangeMax && loaded(player, held);
+}
+
+/**
  * Chooses a pack weapon for a bot.
  * @param brain The bot.
  * @param others How many weapons of the cartridge it may pick from.
@@ -381,8 +406,7 @@ s32 PackArms_BotChoice(AiController *brain, u32 others) {
         const WeaponOperations *use = held->record->operations;
         const bool within = range >= use->rangeMin && range <= use->rangeMax;
         const bool reaches = range < 0.0f || within;
-        const bool armed = use->armed(player, held->record, 1) || use->armed(player, held->record, 2);
-        if (reaches && armed)
+        if (reaches && loaded(player, held))
             weights[i] = use->weight;
         total += weights[i];
     }

@@ -16,6 +16,7 @@
 #include "WEAPONS/WEAPON_RACK.H"
 #include "PORT/PACK_ARMS.H"
 #include "PORT/TRIAL_PARTNER.H"
+#include "AI/NAV/SWAPRATE.H"
 
 /* Picks a computer player's next weapon: in state 14 defers to Nav_RequestRandomArmedWeapon; otherwise gathers the loaded weapons it carries (slot kinds from 0x4C3, with ammunition and allowed by Nav_IsWeaponAllowed_de), filtering the specials by the record's weapon mode (mode 0 or an unknown mode, reset to 0, skips class-1 weapons and treats kind 6 as 5; modes 0 and 1 skip class-2 weapons; mode 2 allows all), and unless it already holds one of them and should keep it (holding kind 4 in gear 2, Particle_CountOwnerListOneEffects reporting a threat, or a 79 percent roll through Nav_RollRandom_de) chooses one at random into 0x770, clearing the brain's switch timer at 0x2E4 when it changes. */
 
@@ -279,12 +280,82 @@ int Nav_HoldPinnedWeapon(AiController *brain) {
     return 1;
 }
 
+/** The authored frames a bot stays with a weapon it swapped to, five seconds. */
+enum { SWAP_WAIT = 150 };
+
+/** Of 100 choices, those in which a bot of the console draws again with a loaded weapon in its hand. */
+enum { SWAP_PERCENT = 21 };
+
 /* Lets a bot reach for a weapon, at once when it is another one than it holds. */
 static void Nav_RequestWeapon(AiController *brain, s32 weapon) {
     SharedPlayer *const player = brain->player;
     player->requestedWeapon = (s16)weapon;
     if (weapon != player->selectedWeapon) {
         brain->actionDelay = 0;
+        brain->swapWait = SWAP_WAIT;
+    }
+}
+
+/**
+ * Tells whether a bot swapped its weapon a short while ago and is to stay with one that is loaded.
+ * @param brain The bot.
+ * @return False at the rate of the console, which knows no wait.
+ */
+static bool swap_waits(const AiController *brain) {
+    return brain->swapWait > 0 && !Nav_SwapsRapidly();
+}
+
+/**
+ * Tells whether a bot stays with the weapon it last reached for, in hand or on its way there. The range groups of its character
+ * do not count, for a bot changes its way to fight more often than it may swap. A melee weapon hits nobody from afar, so it
+ * is no reason to stay.
+ * @param brain The bot.
+ * @return True for a loaded weapon while the wait lasts.
+ */
+static bool commits(const AiController *brain) {
+    SharedPlayer *const player = brain->player;
+    const s32 asked = player->requestedWeapon;
+
+    if (asked < 0 || Weapon_IsMelee(asked) || !swap_waits(brain)) {
+        return false;
+    }
+    if (asked >= WEAPON_COUNT) {
+        return PackArms_BotHolds(brain, asked);
+    }
+    return Playerai_PlayerHasAmmoForWeapon(player, asked) != 0;
+}
+
+/**
+ * Tells whether a bot keeps the loaded weapon in its hand this time.
+ * @param brain The bot.
+ * @return True while the wait lasts, while weapon 4 runs its second mode or a shot is in flight, and in 79 of 100 choices.
+ */
+static bool keeps_held(const AiController *brain) {
+    SharedPlayer *const player = brain->player;
+
+    if (swap_waits(brain)) {
+        return true;
+    }
+    if (player->selectedWeapon == 4 && player->weapon.behavior.fireMode == 2) {
+        return true;
+    }
+    if (Particle_CountOwnerListOneEffects((char *)&g_world.batchSlotPool, player) > 0) {
+        return true;
+    }
+    return Graphu64_NextRandom() % 100 >= SWAP_PERCENT;
+}
+
+/**
+ * Lets a bot in state 14 draw any armed weapon. A new one starts the wait.
+ * @param brain The bot.
+ */
+static void request_any(AiController *brain) {
+    const SharedPlayer *const player = brain->player;
+    const s32 asked = player->requestedWeapon;
+
+    Nav_RequestRandomArmedWeapon(brain);
+    if (player->requestedWeapon != asked) {
+        brain->swapWait = SWAP_WAIT;
     }
 }
 
@@ -303,12 +374,16 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
     if (Nav_HoldPinnedWeapon(brain)) {
         return;
     }
-    if (((SharedPlayer *)(brain->player))->slot == 14) {
-#line 44
-        Nav_RequestRandomArmedWeapon(brain);
+    if (commits(brain)) {
         return;
     }
-    holding = 0;
+    if (((SharedPlayer *)(brain->player))->slot == 14) {
+#line 44
+        request_any(brain);
+        return;
+    }
+    /* A pack weapon is in no list of the character, so the pack tells whether the bot holds it. */
+    holding = PackArms_BotHolds(brain, ((SharedPlayer *)(brain->player))->selectedWeapon);
     count = 0;
     /* A bot on the side of the players of a run fights with its rack alone, and with every weapon of it. */
     const SharedPlayer *const bot = (const SharedPlayer *)brain->player;
@@ -358,23 +433,14 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
             holding = 1;
         }
     }
+    if (holding && keeps_held(brain)) {
+#line 85
+        return;
+    }
     const s32 arms = PackArms_BotChoice(brain, count);
     if (arms >= 0) {
         Nav_RequestWeapon(brain, arms);
         return;
-    }
-    if (holding) {
-        if (((SharedPlayer *)(brain->player))->selectedWeapon == 4 && ((SharedPlayer *)(brain->player))->weapon.behavior.fireMode == 2) {
-#line 85
-            return;
-        }
-        if (Particle_CountOwnerListOneEffects((char *)&g_world.batchSlotPool, ((SharedPlayer *)(brain->player))) > 0) {
-#line 88
-            return;
-        }
-        if (Graphu64_NextRandom() % 100 >= 21) {
-            return;
-        }
     }
     if (count == 0) {
         return;

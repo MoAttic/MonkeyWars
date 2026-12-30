@@ -39,7 +39,7 @@ add_library(${units} STATIC support.c ${original_units}
     "${game}/FIGHTER/FIGHTER_ROSTER.c"
     "${game}/FRONTEND/MATCH/MATCH_OPTIONS.c"
     "${game}/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c"
-    "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
+    "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c" "${PROJECT_SOURCE_DIR}/tests/rapid_swaps/rapid_swaps.c"
     "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arms.c" "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arsenal.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/no_packs.c" "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c"
     "${PROJECT_SOURCE_DIR}/code/assets/pack_unlock.c"

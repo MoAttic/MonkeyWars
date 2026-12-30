@@ -584,7 +584,7 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
                 {"r_textureFilter", "0"}, {"r_renderScaleSmooth", "1"}, {MOTECH_CVAR_S_VOLUME, "0.8"},
                 {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}, {"g_bloodColor", "0"}, {"g_blood", "1"},
                 {"g_twoPlayerLayout", "0"}, {"g_threePlayerLayout", "1"}, {"g_trialBotSplit", "0"}, {"g_ragdoll", "0"}, {"g_gibs", "1"},
-                {"g_corpsefade", "0"}, {"g_fragTagBug", "1"}, {"g_flyoverRun", "1"},
+                {"g_corpsefade", "0"}, {"g_fragTagBug", "1"}, {"g_flyoverRun", "1"}, {"g_botRapidSwap", "1"},
                 {"g_censoredModels", "0"}};
     int id = 0, focus = 0;
     Test_Check(!row_named(20001, "RESET TO N64 EXPERIENCE", &id), "the root has no reset");
@@ -1236,7 +1236,7 @@ static void check_menus(bool threaded) {
     static const struct {
         const char *caption, *cvar;
     } quirks[] = {{"ORIGINAL FRAG TAG BUG:", "g_fragTagBug"}, {"FLYOVER RUN IN PLACE BUG:", "g_flyoverRun"},
-                  {"CENSORED MODELS:", "g_censoredModels"}};
+                  {"RAPID BOT WEAPON SWAP:", "g_botRapidSwap"}, {"CENSORED MODELS:", "g_censoredModels"}};
     for (size_t i = 0; i < sizeof quirks / sizeof quirks[0]; ++i) {
         const OptRow *quirk = row_named(20005, quirks[i].caption, &id);
         Test_Check(quirk && !strcmp(quirk->cvar, quirks[i].cvar) && Options_RowFind(quirks[i].cvar) == quirk,

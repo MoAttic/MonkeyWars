@@ -87,6 +87,7 @@ void Nav_ResetPlayerState(s32 *state) {
     ai->previousPortalLink = -1;
     ai->askedLift = ai->askedStrafe = 0.0f;
     ai->steppedAside = 0;
+    ai->swapWait = 0;
     Nav_ResetStall(ai);
 }
 
@@ -152,6 +153,19 @@ void Nav_SettleBossGauges(const CPlayerPool *pool) {
     OnScreen_SettleStatusBars(&g_gameSession.hud);
 }
 
+/**
+ * Counts the waits of a bot down by one authored frame.
+ * @param brain The bot.
+ */
+static void count_waits(AiController *brain) {
+    if (brain->attackedTimer > 0) {
+        brain->attackedTimer--;
+    }
+    if (brain->swapWait > 0) {
+        brain->swapWait--;
+    }
+}
+
 void Nav_UpdateComputerPlayerStatus(AiController *brain) {
     SharedPlayer *player;
 
@@ -174,9 +188,7 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
         brain->behaviour->update(brain->player);
 #line 116
     }
-    if (brain->attackedTimer > 0) {
-        brain->attackedTimer--;
-    }
+    count_waits(brain);
     if (((SharedPlayer *)brain->player)->record->controlMode != 0 &&
         g_gameSettings.counters.enabled != 0) {
         CGameStatus *const fight = &g_gameSettings.counters;

@@ -697,21 +697,24 @@ void Players_CaptureCancel(void) {
  *
  * @param source Not read.
  */
-void Honors_SetSource(const HonorsSource *source) {}
+void Honors_SetSource(const HonorsSource *source) {
+    (void)source;}
 
 /**
  * Starts no page.
  *
  * @param owner Not read.
  */
-void Honors_Enter(int owner) {}
+void Honors_Enter(int owner) {
+    (void)owner;}
 
 /**
  * Turns no page.
  *
  * @param owner Not read.
  */
-void Honors_Turn(int owner) {}
+void Honors_Turn(int owner) {
+    (void)owner;}
 
 /**
  * Names the fighter of no page.
@@ -731,6 +734,9 @@ int Honors_Fighter(void) {
  * @return MOTECH_ERR_UNSUPPORTED.
  */
 int Honors_Action(int owner, const MwuiAction *action, HonorsWish *wish) {
+    (void)owner;
+    (void)action;
+    (void)wish;
     return MOTECH_ERR_UNSUPPORTED;
 }
 
@@ -744,5 +750,9 @@ int Honors_Action(int owner, const MwuiAction *action, HonorsWish *wish) {
  * @return False.
  */
 bool Honors_Model(int owner, float target_w, float target_h, HonorsModel *out) {
+    (void)owner;
+    (void)target_w;
+    (void)target_h;
+    (void)out;
     return false;
 }

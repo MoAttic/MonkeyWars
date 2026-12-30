@@ -5,7 +5,8 @@
 include_guard(GLOBAL)
 define_property(GLOBAL PROPERTY RAGE_TRAPPED_TARGETS)
 
-# rage_safety(<target>): the whole profile, for the hand written code.
+# rage_safety(<target>): the whole profile, for the hand written code. A switch over an enumeration names every value there. One
+# whose default stands for all other values switches on the (int) of it.
 function(rage_safety target)
     motech_lint_profile(TARGET ${target} TIER 0)
     set_property(GLOBAL APPEND PROPERTY RAGE_TRAPPED_TARGETS ${target})

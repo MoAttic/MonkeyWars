@@ -530,25 +530,13 @@ static int choice_index(const OptRow *row, const char *text) {
  * @return True for the resolution, frame limit, sync, monitor and antialiasing rows.
  */
 static bool is_output(const OptRow *row) {
-    switch (row->kind) {
+    switch ((int)row->kind) {
     case OPT_ROW_RESOLUTION:
     case OPT_ROW_FRAME_LIMIT:
     case OPT_ROW_SYNC:
     case OPT_ROW_MONITOR:
     case OPT_ROW_ANTIALIAS:
         return true;
-    case OPT_ROW_LABEL:
-    case OPT_ROW_TOGGLE:
-    case OPT_ROW_RANGE:
-    case OPT_ROW_AUDIO_LEVEL:
-    case OPT_ROW_CHOICE:
-    case OPT_ROW_CHEAT:
-    case OPT_ROW_MOD_UNLOCK:
-    case OPT_ROW_AUDIO:
-    case OPT_ROW_CREDIT:
-    case OPT_ROW_LINK:
-    case OPT_ROW_PRESET:
-    case OPT_ROW_BACK:
     default:
         return false;
     }
@@ -690,7 +678,7 @@ static bool row_disabled(const OptRow *row) {
         return false;
     if (needs_missing(row))
         return true;
-    switch (row->kind) {
+    switch ((int)row->kind) {
     case OPT_ROW_CHEAT:
         return s_bind.cheat_is_locked(row->target) != 0;
     case OPT_ROW_MOD_UNLOCK:
@@ -703,18 +691,6 @@ static bool row_disabled(const OptRow *row) {
         MoTechAudioOptions *table;
         return !row->labels && !row_option(row, &table);
     }
-    case OPT_ROW_LABEL:
-    case OPT_ROW_TOGGLE:
-    case OPT_ROW_RANGE:
-    case OPT_ROW_AUDIO_LEVEL:
-    case OPT_ROW_CHOICE:
-    case OPT_ROW_FRAME_LIMIT:
-    case OPT_ROW_SYNC:
-    case OPT_ROW_ANTIALIAS:
-    case OPT_ROW_CREDIT:
-    case OPT_ROW_LINK:
-    case OPT_ROW_PRESET:
-    case OPT_ROW_BACK:
     default:
         return false;
     }
@@ -726,7 +702,7 @@ static bool row_disabled(const OptRow *row) {
  * @return The entry count, 0 with nothing to choose.
  */
 static int output_count(const OptRow *row) {
-    switch (row->kind) {
+    switch ((int)row->kind) {
     case OPT_ROW_RESOLUTION:
         return s_size_count;
     case OPT_ROW_FRAME_LIMIT:
@@ -735,19 +711,6 @@ static int output_count(const OptRow *row) {
         return SYNC_COUNT;
     case OPT_ROW_ANTIALIAS:
         return ANTIALIAS_COUNT;
-    case OPT_ROW_LABEL:
-    case OPT_ROW_TOGGLE:
-    case OPT_ROW_RANGE:
-    case OPT_ROW_AUDIO_LEVEL:
-    case OPT_ROW_CHOICE:
-    case OPT_ROW_CHEAT:
-    case OPT_ROW_MOD_UNLOCK:
-    case OPT_ROW_MONITOR:
-    case OPT_ROW_AUDIO:
-    case OPT_ROW_CREDIT:
-    case OPT_ROW_LINK:
-    case OPT_ROW_PRESET:
-    case OPT_ROW_BACK:
     default:
         return s_outputs.monitor_count;
     }
@@ -783,7 +746,7 @@ static bool limit_held(const char *text, MoTechFrameLimit *out) {
  */
 static int output_index(const OptRow *row, const char *text) {
     long number, height;
-    switch (row->kind) {
+    switch ((int)row->kind) {
     case OPT_ROW_RESOLUTION:
         if (!parse_whole(text, &number) || !cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height))
             return -1;
@@ -809,19 +772,6 @@ static int output_index(const OptRow *row, const char *text) {
                 return i;
         return -1;
     }
-    case OPT_ROW_LABEL:
-    case OPT_ROW_TOGGLE:
-    case OPT_ROW_RANGE:
-    case OPT_ROW_AUDIO_LEVEL:
-    case OPT_ROW_CHOICE:
-    case OPT_ROW_CHEAT:
-    case OPT_ROW_MOD_UNLOCK:
-    case OPT_ROW_MONITOR:
-    case OPT_ROW_AUDIO:
-    case OPT_ROW_CREDIT:
-    case OPT_ROW_LINK:
-    case OPT_ROW_PRESET:
-    case OPT_ROW_BACK:
     default:
         return parse_whole(text, &number) && number >= 0 && number < s_outputs.monitor_count ? (int)number : -1;
     }
@@ -864,7 +814,7 @@ static int cvar_store(const char *name, long number) {
  */
 static int output_store(const OptRow *row, int index) {
     int status;
-    switch (row->kind) {
+    switch ((int)row->kind) {
     case OPT_ROW_RESOLUTION:
         status = cvar_store(SYS_CVAR_WINDOW_WIDTH, (long)s_sizes[index].width);
         return status != MOTECH_OK ? status : cvar_store(SYS_CVAR_WINDOW_HEIGHT, (long)s_sizes[index].height);
@@ -888,19 +838,6 @@ static int output_store(const OptRow *row, int index) {
             return cvar_store(SYS_CVAR_FPS_CAP, (long)s_limits[index].hz);
         return motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_CAP,
                                s_limits[index].kind == MOTECH_FRAME_LIMIT_AUTO ? "auto" : "max");
-    case OPT_ROW_LABEL:
-    case OPT_ROW_TOGGLE:
-    case OPT_ROW_RANGE:
-    case OPT_ROW_AUDIO_LEVEL:
-    case OPT_ROW_CHOICE:
-    case OPT_ROW_CHEAT:
-    case OPT_ROW_MOD_UNLOCK:
-    case OPT_ROW_MONITOR:
-    case OPT_ROW_AUDIO:
-    case OPT_ROW_CREDIT:
-    case OPT_ROW_LINK:
-    case OPT_ROW_PRESET:
-    case OPT_ROW_BACK:
     default:
         return cvar_store(SYS_CVAR_DISPLAY, index);
     }
@@ -1011,7 +948,7 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
     char name[OUTPUT_SHOWN + 1];
     const int index = output_index(row, set);
     long number, height;
-    switch (row->kind) {
+    switch ((int)row->kind) {
     case OPT_ROW_RESOLUTION:
         if (!windowed())
             return desktop_label(out, capacity);
@@ -1038,19 +975,6 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
             output_label(out, capacity, label); /* the shared words in the capitals of the menu */
         return status;
     }
-    case OPT_ROW_LABEL:
-    case OPT_ROW_TOGGLE:
-    case OPT_ROW_RANGE:
-    case OPT_ROW_AUDIO_LEVEL:
-    case OPT_ROW_CHOICE:
-    case OPT_ROW_CHEAT:
-    case OPT_ROW_MOD_UNLOCK:
-    case OPT_ROW_MONITOR:
-    case OPT_ROW_AUDIO:
-    case OPT_ROW_CREDIT:
-    case OPT_ROW_LINK:
-    case OPT_ROW_PRESET:
-    case OPT_ROW_BACK:
     default:
         if (!parse_whole(set, &number))
             return MOTECH_ERR_INVALID;
@@ -1495,7 +1419,7 @@ static bool is_heard(const OptRow *row) {
  * @param node Receives them. A row the cursor passes over loses its id.
  */
 static void row_shape(const OptRow *row, const char *value, MwuiNode *node) {
-    switch (row->kind) {
+    switch ((int)row->kind) {
     case OPT_ROW_LABEL:
     case OPT_ROW_CREDIT:
         node->kind = MWUI_LABEL;
@@ -1520,9 +1444,6 @@ static void row_shape(const OptRow *row, const char *value, MwuiNode *node) {
         node->kind = MWUI_CHOICE;
         node->value_key = value;
         break;
-    case OPT_ROW_LINK:
-    case OPT_ROW_PRESET:
-    case OPT_ROW_BACK:
     default:
         node->kind = MWUI_BUTTON;
         break;

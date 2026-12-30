@@ -2427,26 +2427,12 @@ static bool is_meter(const MwuiNode *node)
  */
 static bool has_words(const MwuiNode *node)
 {
-    switch (node->kind) {
+    switch ((int)node->kind) {
     case MWUI_IMAGE:
     case MWUI_VIEWPORT:
     case MWUI_CAP:
     case MWUI_FILL:
         return false;
-    case MWUI_PANEL:
-    case MWUI_VBOX:
-    case MWUI_HBOX:
-    case MWUI_LABEL:
-    case MWUI_BUTTON:
-    case MWUI_SLIDER:
-    case MWUI_SPACER:
-    case MWUI_CHOICE:
-    case MWUI_TABS:
-    case MWUI_GRID:
-    case MWUI_TEXT_ENTRY:
-    case MWUI_BAR:
-    case MWUI_PAGE:
-    case MWUI_MARK:
     default:
         return true;
     }

@@ -257,7 +257,7 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
     for (int y = 0; y < spec->height; y++) {
         for (int x = 0; x < spec->width; x++) {
             Texel t;
-            switch (skin) {
+            switch ((int)skin) {
             case MWUI_SKIN_FRAME_INSET:
                 t = frame_texel(&k_inset, x, y, spec->width, spec->height);
                 break;
@@ -293,8 +293,6 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
                  * alpha 0x38 on the top texel and 0x49 on the bottom one. */
                 t = solid(0x000000u, y == 0 ? 0x38 : 0x49);
                 break;
-            case MWUI_SKIN_NONE:
-            case MWUI_SKIN_COUNT:
             default:
                 return 0; /* a skin this renderer has no look for is refused, never drawn blank */
             }

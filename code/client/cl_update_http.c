@@ -59,7 +59,7 @@ static bool wait_for(Socket socket_id, short events, Uint64 start, unsigned time
 static bool set_nonblocking(Socket socket_id) {
 #ifdef _WIN32
     u_long on = 1;
-    return ioctlsocket(socket_id, FIONBIO, &on) == 0;
+    return ioctlsocket(socket_id, (long)FIONBIO, &on) == 0;
 #else
     const int flags = fcntl(socket_id, F_GETFL, 0);
     return flags >= 0 && fcntl(socket_id, F_SETFL, (int)((unsigned)flags | (unsigned)O_NONBLOCK)) == 0;

@@ -231,7 +231,7 @@ static size_t size_of_type(const InstCartLayout *layout, long type, unsigned dep
 {
     if (type < 0 || type >= layout->type_count || depth > INST_CART_MAX_DEPTH) return 0;
     const InstCartType *t = &layout->types[type];
-    switch (t->kind) {
+    switch ((int)t->kind) {
     case INST_CART_RECORD: return record_size(&t->record);
     case INST_CART_VARIANT: {
         size_t largest = 0;
@@ -243,15 +243,6 @@ static size_t size_of_type(const InstCartLayout *layout, long type, unsigned dep
         return largest;
     }
     case INST_CART_SLOTS: return (size_t)t->slots.count * t->slots.stride + size_of_type(layout, t->slots.rest, depth + 1);
-    case INST_CART_TAIL:
-    case INST_CART_COUNTED:
-    case INST_CART_CHAIN:
-    case INST_CART_PACKED:
-    case INST_CART_LEAF:
-    case INST_CART_PLANES:
-    case INST_CART_DIRECTORY:
-    case INST_CART_DIRECTORY_EACH:
-    case INST_CART_DIRECTORY_TAGGED:
     default: return 0;
     }
 }
@@ -588,7 +579,7 @@ static bool pair_packed(const bool *packed, InstCartTypeId first, InstCartTypeId
 static bool reaches(const InstCartLayout *layout, InstCartTypeId id, const bool *packed)
 {
     const InstCartType *t = &layout->types[id];
-    switch (t->kind) {
+    switch ((int)t->kind) {
     case INST_CART_PACKED: return true;
     case INST_CART_VARIANT:
     case INST_CART_DIRECTORY_TAGGED: return case_packed(&t->select, packed);
@@ -600,7 +591,6 @@ static bool reaches(const InstCartLayout *layout, InstCartTypeId id, const bool 
     case INST_CART_PLANES:
     case INST_CART_DIRECTORY_EACH: return packed[t->inner];
     case INST_CART_DIRECTORY: return section_packed(t, packed);
-    case INST_CART_RECORD:
     default: return false;
     }
 }
@@ -1038,7 +1028,7 @@ static int scan(Run *c, InstCartTypeId t, size_t at, size_t limit, const Bases *
 {
     if (depth > SCAN_DEPTH) return fail(c, t, at, EILSEQ, "the data nests deeper than %u levels", SCAN_DEPTH);
     if (at > limit || limit > c->s.bytes) return fail(c, t, at, EILSEQ, "extent %zu to %zu is outside the data", at, limit);
-    switch (c->layout->types[t].kind) {
+    switch ((int)c->layout->types[t].kind) {
     case INST_CART_RECORD: return scan_record(c, t, at, limit, bases, depth);
     case INST_CART_VARIANT: return scan_variant(c, t, at, limit, bases, depth);
     case INST_CART_SLOTS: return scan_slots(c, t, at, limit, bases, depth);
@@ -1050,7 +1040,6 @@ static int scan(Run *c, InstCartTypeId t, size_t at, size_t limit, const Bases *
     case INST_CART_DIRECTORY:
     case INST_CART_DIRECTORY_EACH:
     case INST_CART_DIRECTORY_TAGGED: return scan_directory(c, t, at, limit, depth);
-    case INST_CART_PACKED:
     default: return fail(c, t, at, EINVAL, "a packed node cannot sit inside an in place subtree");
     }
 }

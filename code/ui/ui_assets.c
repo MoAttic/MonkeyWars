@@ -479,9 +479,13 @@ static int load_font(MoTechVfs *vfs, const char *path, bool prompt, const char *
     int status = UI_AssetsFontMetrics(vfs, metrics_path, &metrics);
     for (int16_t b = 0; status == MOTECH_OK && b < metrics.bank_count; b++) {
         char bank_path[96];
-        const int length = b == 0 ? snprintf(bank_path, sizeof bank_path, "%s", path)
-                                  : snprintf(bank_path, sizeof bank_path, prompt ? UI_PROMPT_FONT_BANK_PATH_FORMAT : UI_FONT_BANK_PATH_FORMAT,
-                                             (unsigned)b);
+        int length;
+        if (b == 0)
+            length = snprintf(bank_path, sizeof bank_path, "%s", path);
+        else if (prompt)
+            length = snprintf(bank_path, sizeof bank_path, UI_PROMPT_FONT_BANK_PATH_FORMAT, (unsigned)b);
+        else
+            length = snprintf(bank_path, sizeof bank_path, UI_FONT_BANK_PATH_FORMAT, (unsigned)b);
         if (length < 0 || length >= (int)sizeof bank_path) {
             status = MOTECH_ERR_INVALID;
             break;

@@ -22,15 +22,15 @@ rage_dep(SDL3 https://github.com/libsdl-org/SDL.git 7f3ae3d57459e59943a4ecfefc8f
     GIT_SHALLOW FALSE)
 # SDL3 builds each of its ~275 sources through a precompiled header, which ccache cannot cache: every fresh tree
 # recompiled all of SDL (~150 s CPU). Plain compiles hit the shared ccache across trees.
-set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
 # SDL warns under -Wall: the strict gate (tools/ci/sanitize-gate.sh) turns warnings into errors for this repository's code only.
 set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
 # SDL asks the compiler some 200 questions, most of the time of a fresh configure.
 rage_answers_begin(SDL3 "${CMAKE_CURRENT_LIST_FILE}")
+set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
 FetchContent_MakeAvailable(SDL3)
+unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
 rage_answers_end()
 unset(CMAKE_COMPILE_WARNING_AS_ERROR)
-unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
 # Third-party SDL3 has ~275 C units; keep them out of ThinLTO bitcode so ccache shares them with non-LTO builds and
 # every unit test binary does not re-run ThinLTO codegen across SDL3 at link time.
 if(CMAKE_C_COMPILER_ID MATCHES "^(Clang|AppleClang)$")

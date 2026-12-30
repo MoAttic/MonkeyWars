@@ -160,7 +160,9 @@ endforeach()
 rage_dep(lus_stb https://github.com/nothings/stb.git 0bc88af4de5fb022db643c2d8e549a0927749354
     GIT_SHALLOW FALSE
     SOURCE_SUBDIR fetch-only)
+set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
 FetchContent_MakeAvailable(lus_stb)
+unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
 add_library(rage_mod_vorbis STATIC "${lus_stb_SOURCE_DIR}/stb_vorbis.c")
 target_compile_definitions(rage_mod_vorbis PRIVATE STB_VORBIS_NO_STDIO)
 target_include_directories(rage_mod_vorbis SYSTEM PUBLIC "${lus_stb_SOURCE_DIR}")

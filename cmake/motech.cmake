@@ -47,7 +47,9 @@ set(MOTECH_SANITIZE_FLAGS "${rage_sanitize_flags}" CACHE STRING "" FORCE)
 
 rage_dep(MoTech "${MOTECH_GIT_URL}" "${MOTECH_GIT_TAG}" GIT_SHALLOW FALSE)
 set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
+set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
 FetchContent_MakeAvailable(MoTech)
+unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
 # The UDP network plugin is its own project inside the engine source and builds against the engine's motech_net.
 add_subdirectory("${motech_SOURCE_DIR}/plugins/netudp" "${CMAKE_BINARY_DIR}/_deps/motech_netudp-build" EXCLUDE_FROM_ALL)
 if(RAGE_PROFILER)

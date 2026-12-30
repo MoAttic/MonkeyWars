@@ -91,7 +91,7 @@ int rage_win_open(const char *path, int flags, ...) {
 
 int rage_win_fsync(int fd) {
     /* The stand-in handle for a directory (see rage_win_open) is the null device: nothing to flush. */
-    if (GetFileType((HANDLE)_get_osfhandle(fd)) == FILE_TYPE_CHAR)
+    if (GetFileType((HANDLE)(_get_osfhandle(fd))) == FILE_TYPE_CHAR)
         return 0;
     return _commit(fd);
 }

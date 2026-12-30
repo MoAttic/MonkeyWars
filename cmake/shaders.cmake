@@ -24,12 +24,16 @@ if(WIN32)
     include(ExternalProject)
     rage_dep_archive(dxc 96faadc7f5c282d2ffda49804beb4c3ee38127bc252b723234e3c5cdf7aa39a1
         https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2609/linux_dxc_2026_09_28.x86_x64.tar.gz)
+    set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
     FetchContent_MakeAvailable(dxc)
+    unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
     set(shader_dxc "${dxc_SOURCE_DIR}/bin/dxc")
     # SOURCE_SUBDIR names no directory, so the sources are fetched and not added to this build.
     rage_dep(spirv_cross https://github.com/KhronosGroup/SPIRV-Cross.git 1a6169566c73d3da552748fc372fe2bbb856e46e
         SOURCE_SUBDIR rage-fetch-only)
+    set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
     FetchContent_MakeAvailable(spirv_cross)
+    unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
     get_filename_component(shader_clang_dir "${CMAKE_C_COMPILER}" DIRECTORY)
     find_program(RAGE_HOST_CXX NAMES clang++-${RAGE_REQUIRED_CLANG_MAJOR} clang++ HINTS "${shader_clang_dir}" REQUIRED
         NO_DEFAULT_PATH DOC "Host C++ compiler for SPIRV-Cross")

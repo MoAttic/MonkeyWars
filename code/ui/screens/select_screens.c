@@ -51,6 +51,8 @@ static UI_SelectState s_state = {.named = -1};
 static BayMotion s_bays;
 /** The columns beside each side of the grid the character page was last built for. */
 static int s_sides;
+/** The cells between the steel and the first whole portrait it was built for. */
+static float s_tab_room;
 /** Where the pack characters of the page that is built stand. */
 static SelectSlots s_slots;
 static_assert(PACK_CHARACTER_LAST - PACK_CHARACTER_FIRST < SELECT_SLOTS_CAST, "every pack character has a place");
@@ -1251,6 +1253,22 @@ static int window_sides(void) {
     return SelectRing_Sides((page.x1 - page.x0) * (float)MWUI_PAGE_ROWS / (page.y1 - page.y0));
 }
 
+/**
+ * Finds the cells between the steel and the first whole portrait of a ring that turns, alike on both sides. The steel keeps to the
+ * edge of the page and the grid to its middle, so a slimmer window leaves less.
+ * @param sides The columns beside each side of the grid.
+ * @return The cells, below 0 where the steel covers a part of the portrait.
+ */
+static float window_tab_room(int sides) {
+    float w = 0.0f, h = 0.0f;
+    UI_SceneTarget(&w, &h);
+    if (!(w > 0.0f) || !(h > 0.0f)) {
+        return 0.0f;
+    }
+    const float aside = 0.5f * (mwui_square_columns(w, h, &k_widen) - (float)MWUI_PAGE_COLUMNS);
+    return portrait_cells(-sides, 0).x + aside - SCROLL_ARROWS_CONSOLE_LEFT;
+}
+
 /** The way of the ring to the columns it shows, and the ring it was last built for. */
 static GridSlide s_ring_slide = {.at = GRID_SLIDE_SECONDS};
 static int s_ring_turn, s_ring_columns;
@@ -1558,6 +1576,7 @@ static MwuiNode build_tabs(SelectWindow window) {
     const float gives = bay_motion_gives(bay_motion_width(&s_bays));
     const ScrollArrows arrows = {.steel = {SCROLL_ARROWS_CONSOLE_LEFT, SCROLL_ARROWS_CONSOLE_RIGHT},
                                  .grow = {inner_grow(0, gives), inner_grow(1, gives)},
+                                 .room = s_tab_room,
                                  .id = {UI_SELECT_ID_RING_PREV, UI_SELECT_ID_RING_NEXT},
                                  .say = MWUI_SAY_TURN};
     const int count = window.shown < window.columns ? ScrollArrows_Build(&arrows, nodes) : 0;
@@ -1745,6 +1764,7 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     UI_SelectBaysTake(UI_SELECT_OWNER_CHARACTER);
     *focus_id = character_focus(select, character_driven(select, 0));
     s_sides = window_sides();
+    s_tab_room = window_tab_room(s_sides);
     const SelectWindow window = follow_cursors(select, s_sides);
     pages[0] = build_glass(bay_motion_width(&s_bays));
     pages[1] = build_grid(s_slots.shown > 0 ? s_sides : 0);
@@ -1762,8 +1782,9 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
 
 int UI_SelectStep(double seconds) {
     s_ring_stands = UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && UI_SceneSettled(UI_LAYER_MENU);
-    /* A window of another shape holds another part of the ring. */
-    if (s_ring_stands && window_sides() != s_sides) {
+    /* A window of another shape holds another part of the ring, or has other room for its tabs. */
+    const int sides = window_sides();
+    if (s_ring_stands && (sides != s_sides || window_tab_room(sides) != s_tab_room)) {
         const int status = UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER);
         if (status != MOTECH_OK) {
             return status;

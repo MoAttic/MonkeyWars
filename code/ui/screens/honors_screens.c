@@ -380,7 +380,8 @@ static int build_arrows(MwuiNode nodes[SCROLL_ARROWS_NODES]) {
     if (!BadgeGrid_Scrolls(&s_page.grid)) {
         return 0;
     }
-    ScrollArrows arrows = {.steel = {SCROLL_ARROWS_CONSOLE_LEFT, SCROLL_ARROWS_BAR}, .id = {HONORS_ID_PREV_PAGE, HONORS_ID_NEXT_PAGE}};
+    ScrollArrows arrows = {.steel = {SCROLL_ARROWS_CONSOLE_LEFT, SCROLL_ARROWS_BAR}, .room = SCROLL_ARROWS_ROOM,
+                           .id = {HONORS_ID_PREV_PAGE, HONORS_ID_NEXT_PAGE}};
     find_new(&arrows.calls[SCROLL_ARROW_LEFT], &arrows.calls[SCROLL_ARROW_RIGHT]);
     return ScrollArrows_Build(&arrows, nodes);
 }

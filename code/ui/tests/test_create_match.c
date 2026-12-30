@@ -55,6 +55,7 @@ static struct {
     MwuiRect icon[PORTRAITS]; /* the box of the portrait of each pack character */
     MwuiRect veil[2];         /* the box around every quad of the left and the right veil */
     MwuiRect tab[4];          /* the boxes of the two tabs of the ring and of their lights */
+    bool narrow;              /* a tab is a narrow one */
     int tab_at[4], steel_at;  /* the numbers of the quads that drew them, and of the first one of a console */
     struct {
         MwuiRect at;
@@ -75,7 +76,7 @@ static MwuiRect s_words_in;
 
 static const uint8_t *s_rock; /* the pixels of the rock the backdrop draws */
 static const uint8_t *s_veil[2]; /* the pixels of the two veils */
-static const uint8_t *s_tab[4]; /* the pixels of the two tabs and of their lights */
+static const uint8_t *s_tab[8]; /* the pixels of the two tabs and of their lights, then those of the narrow ones */
 static const uint8_t *s_square; /* the pixels of an empty square of character select */
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
 static uint8_t s_icons[PORTRAITS][PICTURE * PICTURE * 4];
@@ -214,10 +215,11 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         if (quad->image->rgba == s_veil[side])
             cover(&s_drawn.veil[side], quad);
     }
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 8; i++) {
         if (quad->image->rgba == s_tab[i]) {
-            cover(&s_drawn.tab[i], quad);
-            s_drawn.tab_at[i] = s_drawn.quads;
+            cover(&s_drawn.tab[i % 4], quad);
+            s_drawn.tab_at[i % 4] = s_drawn.quads;
+            s_drawn.narrow = i >= 4;
         }
     }
     /* The record of a picture follows from where its pixels lie, so a frame of many quads is not searched. */
@@ -290,8 +292,10 @@ static UI_Assets *fixture_assets(void) {
     s_rock = UI_AssetsRock(assets)->rgba;
     s_veil[0] = UI_AssetsImage(assets, UI_SHADE_VEIL_LEFT)->rgba;
     s_veil[1] = UI_AssetsImage(assets, UI_SHADE_VEIL_RIGHT)->rgba;
-    static const char *const tabs[] = {UI_SHADE_TAB_LEFT, UI_SHADE_TAB_RIGHT, UI_SHADE_TAB_LIT_LEFT, UI_SHADE_TAB_LIT_RIGHT};
-    for (int i = 0; i < 4; i++)
+    static const char *const tabs[] = {UI_SHADE_TAB_LEFT,            UI_SHADE_TAB_RIGHT,           UI_SHADE_TAB_LIT_LEFT,
+                                       UI_SHADE_TAB_LIT_RIGHT,       UI_SHADE_TAB_NARROW_LEFT,     UI_SHADE_TAB_NARROW_RIGHT,
+                                       UI_SHADE_TAB_NARROW_LIT_LEFT, UI_SHADE_TAB_NARROW_LIT_RIGHT};
+    for (int i = 0; i < 8; i++)
         s_tab[i] = UI_AssetsImage(assets, tabs[i])->rgba;
     for (int i = 0; i < RECORDS; i++) {
         char key[8];
@@ -1124,6 +1128,76 @@ static void check_tabs(const UI_Assets *assets) {
     }
 }
 
+/** Tells whether an id is the button of a square that holds a character. */
+static bool is_portrait(int id) {
+    const bool roster = id >= UI_SELECT_ID_CHARACTER_CELL && id < UI_SELECT_ID_CHARACTER_CELL + UI_SELECT_ROSTER;
+    return roster || id == UI_SELECT_ID_CHARACTER_RANDOM || (id >= UI_SELECT_ID_PACK_CELL && id < UI_SELECT_ID_PACK_CELL + CAST);
+}
+
+/**
+ * Presses and releases the pointer on a point.
+ * @param x The point in pixels.
+ * @param y The point in pixels.
+ * @param w The width of the window.
+ * @param h The height of the window.
+ * @return The id of the action it gave.
+ */
+static int click_at(float x, float y, float w, float h) {
+    static uint32_t serial = 100;
+    const MoTechPointerEvent press = {.serial = ++serial, .kind = MOTECH_POINTER_PRESS, .button = MOTECH_POINTER_PRIMARY, .point = {x, y}};
+    const MoTechPointerEvent release = {.serial = ++serial, .kind = MOTECH_POINTER_RELEASE, .button = MOTECH_POINTER_PRIMARY, .point = {x, y}};
+    s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+    Test_Check(UI_ScreenPointer(&press, w, h) == MOTECH_OK && UI_ScreenPointer(&release, w, h) == MOTECH_OK, "a click is taken");
+    return s_action.kind != MWUI_ACT_NONE ? s_action.id : UI_SELECT_ID_NONE;
+}
+
+/**
+ * No tab, no shadow of one and no button of one lies on a whole portrait at any shape of window, and a click on the edge of a portrait
+ * beside a tab gives that portrait. The tabs are the narrow ones only where there is no room for the others.
+ * @param assets The assets, with a cast on show that no window holds whole.
+ */
+static void check_tabs_clear(const UI_Assets *assets) {
+    static const struct {
+        float w, h;
+        bool narrow, pressed; /* the tabs are the narrow ones, and something of them takes a press */
+    } sizes[] = {{1440.0f, 1080.0f, true, true},   {1024.0f, 768.0f, true, true},   {640.0f, 480.0f, true, true},
+                 {1056.0f, 768.0f, true, true},    {1280.0f, 1024.0f, true, false}, {1920.0f, 1200.0f, false, true},
+                 {1920.0f, 1080.0f, false, true},  {2560.0f, 1080.0f, false, true}};
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+        const float w = sizes[s].w, h = sizes[s].h;
+        open_page(UI_SELECT_OWNER_CHARACTER);
+        show_at(assets, w, h);
+        Test_Check(s_drawn.tab_at[0] > 0 && s_drawn.tab_at[1] > 0 && s_drawn.narrow == sizes[s].narrow, "the tabs fit the window");
+        UI_SceneRow tab[2] = {0}, at, first = {.x0 = 2.0f}, last = {.x1 = -1.0f};
+        const bool rows = row_of(UI_SELECT_ID_RING_PREV, &tab[0]) && row_of(UI_SELECT_ID_RING_NEXT, &tab[1]);
+        const bool pressed = rows && tab[0].x1 > tab[0].x0 && tab[1].x1 > tab[1].x0;
+        Test_Check(pressed == sizes[s].pressed, "a tab that is seen takes a press");
+        int first_id = 0, last_id = 0, portraits = 0;
+        const float middle = 0.5f * (s_drawn.tab[0].y0 + s_drawn.tab[0].y1) / h;
+        for (int id = 0; id < MAX_IDS; id++) {
+            if (!is_portrait(id) || !on_screen(id) || !row_of(id, &at))
+                continue;
+            portraits++;
+            Test_Check(s_drawn.tab[0].x1 <= at.x0 * w + 0.01f && s_drawn.tab[1].x0 >= at.x1 * w - 0.01f, "no tab lies on a whole portrait");
+            Test_Check(!pressed || (tab[0].x1 * w <= at.x0 * w + 0.01f && tab[1].x0 * w >= at.x1 * w - 0.01f), "and none takes its click");
+            if (at.y0 > middle || at.y1 < middle)
+                continue;
+            if (at.x0 < first.x0)
+                first = at, first_id = id;
+            if (at.x1 > last.x1)
+                last = at, last_id = id;
+        }
+        Test_Check(portraits >= SELECT_RING_HOME * SELECT_RING_ROWS && first_id != 0 && last_id != 0, "the window shows its whole columns");
+        if (pressed) {
+            Test_Check(click_at(0.5f * (tab[0].x0 + tab[0].x1) * w, middle * h, w, h) == UI_SELECT_ID_RING_PREV, "the left tab turns back");
+            Test_Check(click_at(0.5f * (tab[1].x0 + tab[1].x1) * w, middle * h, w, h) == UI_SELECT_ID_RING_NEXT, "the right tab turns on");
+            Test_Check(click_at(first.x0 * w + 0.5f, middle * h, w, h) == first_id, "the first pixel of a portrait gives it");
+            Test_Check(click_at(last.x1 * w - 0.5f, middle * h, w, h) == last_id, "and so does the last one of the other side");
+        }
+    }
+    open_page(UI_SELECT_OWNER_CHARACTER);
+}
+
 /**
  * A ring the window holds shows nothing that turns it. One past the window has its tabs and pips, a pin stuck to an edge
  * for each seat past it, and takes a swipe. Every seated bay names its character in both.
@@ -1187,6 +1261,7 @@ static void check_ring_chrome(const UI_Assets *assets) {
     cast_game(CAST);
     open_page(UI_SELECT_OWNER_CHARACTER);
     check_tabs(assets);
+    check_tabs_clear(assets);
 
     /* A swipe over a portrait turns the ring and chooses nothing. */
     show_at(assets, 1024.0f, 768.0f);

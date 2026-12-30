@@ -91,6 +91,37 @@ static void check_tab(void) {
     free(lit);
 }
 
+/** The narrow tab is the same steel and arrow in 8 cells. Nothing of it or of its light passes its edge toward the grid. */
+static void check_narrow_tab(void) {
+    static constexpr float MIDDLE = 0.5f * (float)UI_SHADE_TAB_HIGH;
+    static const char *const keys[] = {UI_SHADE_TAB_NARROW_LEFT, UI_SHADE_TAB_NARROW_RIGHT, UI_SHADE_TAB_NARROW_LIT_LEFT,
+                                       UI_SHADE_TAB_NARROW_LIT_RIGHT};
+    uint8_t *made[4] = {nullptr};
+    uint32_t w = 0, h = 0;
+    for (int i = 0; i < 4; i++) {
+        Test_Check(UI_ShadeCompose(keys[i], &made[i], &w, &h) == MOTECH_OK &&
+                       w * (uint32_t)(UI_SHADE_TAB_HIGH + 2 * UI_SHADE_TAB_FADE) == h * (uint32_t)UI_SHADE_TAB_NARROW,
+                   "a narrow picture is as wide as its steel");
+    }
+    const float cell = (float)w / (float)UI_SHADE_TAB_NARROW;
+    const uint32_t middle = (uint32_t)((MIDDLE + 0.1f + (float)UI_SHADE_TAB_FADE) * cell), high = (uint32_t)((3.1f + (float)UI_SHADE_TAB_FADE) * cell);
+    const uint8_t *arrow = made[0] + 4 * (size_t)(middle * w + (uint32_t)(5.6f * cell));
+    const uint8_t *steel = made[0] + 4 * (size_t)(high * w + (uint32_t)(5.6f * cell));
+    const uint8_t *edge = made[0] + 4 * (size_t)(middle * w + w - 2);
+    const uint8_t *bright = made[2] + 4 * (size_t)(middle * w + (uint32_t)(5.6f * cell));
+    Test_Check(steel[3] == 255 && abs(steel[0] - steel[2]) < 10 && steel[0] > 50 && steel[0] < 110, "it is grey steel");
+    Test_Check(arrow[3] == 255 && arrow[0] > 2 * arrow[2] && bright[3] == 255 && bright[0] > arrow[0] + 60, "with an arrow that lights up");
+    Test_Check(edge[3] >= 220 && abs(edge[0] - edge[2]) < 20, "and steel up to the grid");
+    bool mirrored = true;
+    for (uint32_t i = 0; i < w * h; i++) {
+        const size_t turned = 4 * (size_t)(i / w * w + w - 1 - i % w);
+        mirrored = mirrored && memcmp(made[0] + 4 * (size_t)i, made[1] + turned, 4) == 0 && memcmp(made[2] + 4 * (size_t)i, made[3] + turned, 4) == 0;
+    }
+    Test_Check(mirrored, "the right one is the left one turned around");
+    for (int i = 0; i < 4; i++)
+        free(made[i]);
+}
+
 /**
  * Runs the checks of the shades.
  * @return 0 when every check passed.
@@ -99,5 +130,6 @@ int main(void) {
     check_veil_curve();
     check_pictures();
     check_tab();
+    check_narrow_tab();
     return 0;
 }

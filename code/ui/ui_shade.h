@@ -16,13 +16,21 @@
 #define UI_SHADE_TAB_RIGHT "shade/tab/right"
 #define UI_SHADE_TAB_LIT_LEFT "shade/tab/lit/left"
 #define UI_SHADE_TAB_LIT_RIGHT "shade/tab/lit/right"
+/** The same four of the narrow tab, for a window with little room between the steel and the grid. */
+#define UI_SHADE_TAB_NARROW_LEFT "shade/tab/narrow/left"
+#define UI_SHADE_TAB_NARROW_RIGHT "shade/tab/narrow/right"
+#define UI_SHADE_TAB_NARROW_LIT_LEFT "shade/tab/narrow/lit/left"
+#define UI_SHADE_TAB_NARROW_LIT_RIGHT "shade/tab/narrow/lit/right"
 /** All the keys above, the shades an asset set holds from its creation. */
 #define UI_SHADE_KEYS                                                                                                   \
-    {UI_SHADE_VEIL_LEFT, UI_SHADE_VEIL_RIGHT, UI_SHADE_TAB_LEFT, UI_SHADE_TAB_RIGHT, UI_SHADE_TAB_LIT_LEFT, UI_SHADE_TAB_LIT_RIGHT}
+    {UI_SHADE_VEIL_LEFT,        UI_SHADE_VEIL_RIGHT,        UI_SHADE_TAB_LEFT,            UI_SHADE_TAB_RIGHT,            \
+     UI_SHADE_TAB_LIT_LEFT,     UI_SHADE_TAB_LIT_RIGHT,     UI_SHADE_TAB_NARROW_LEFT,     UI_SHADE_TAB_NARROW_RIGHT,     \
+     UI_SHADE_TAB_NARROW_LIT_LEFT, UI_SHADE_TAB_NARROW_LIT_RIGHT}
 
-/** The size of a tab in cells of the menu grid. */
-constexpr int UI_SHADE_TAB_WIDE = 11, UI_SHADE_TAB_HIGH = 38;
-/** The cells its shadow and its light reach past it: above, under and toward the grid. The picture is larger by them. */
+/** The size of a tab in cells of the menu grid, and the width of the narrow one, which is as high. */
+constexpr int UI_SHADE_TAB_WIDE = 11, UI_SHADE_TAB_HIGH = 38, UI_SHADE_TAB_NARROW = 8;
+/** The cells its shadow and its light reach past it: above, under and toward the grid. The picture is larger by them. That of the
+ * narrow tab ends with its steel toward the grid, where a picture of the page begins. */
 constexpr int UI_SHADE_TAB_FADE = 6;
 
 /**

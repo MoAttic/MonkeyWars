@@ -4,7 +4,8 @@
  * them calls the player. How they look and how large they are is in scroll_arrows.c and ui_shade.c alone, so every page that uses
  * them shows the same ones.
  *
- * A page draws them over its grid and under its steel, which covers their outer edge. A grid that fits has none.
+ * A page draws them over its grid and under its steel, which covers their outer edge. A grid that fits has none. Where the steel
+ * stands close to the grid they are narrower, and no part of them lies on a whole picture or takes its click.
  */
 #ifndef UI_SCREENS_SCROLL_ARROWS_H
 #define UI_SCREENS_SCROLL_ARROWS_H
@@ -27,10 +28,14 @@ constexpr int SCROLL_ARROWS_NODES = 6;
  * to its side. */
 constexpr float SCROLL_ARROWS_CONSOLE_LEFT = 94.0f, SCROLL_ARROWS_CONSOLE_RIGHT = 190.0f, SCROLL_ARROWS_BAR = 272.0f;
 
+/** The cells between the steel and the grid that a tab takes with its shadow. A page with less gets the narrow tabs. */
+constexpr float SCROLL_ARROWS_ROOM = 14.0f;
+
 /** What a page says about its tabs. */
 typedef struct ScrollArrows {
     float steel[SCROLL_ARROW_COUNT];   /* the cell the steel of each side ends at */
     MwuiGrow grow[SCROLL_ARROW_COUNT]; /* how that steel moves with the bays */
+    float room;                        /* the cells from that steel to the first whole picture of the grid, alike on both sides */
     int id[SCROLL_ARROW_COUNT];        /* what a press on them answers */
     bool calls[SCROLL_ARROW_COUNT];    /* it pulses, since something new is out of view on its side */
     MwuiSay say;                       /* what a press counts as for the sound of the page */

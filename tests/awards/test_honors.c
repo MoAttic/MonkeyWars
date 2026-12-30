@@ -17,6 +17,7 @@
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+#include "ui/ui_shade.h"
 
 enum { AWARDS_MOST = 40, TICKS = 40 };
 static const double TICK = 1.0 / 60.0;
@@ -339,7 +340,7 @@ static void new_awards(void) {
 /** The tabs reach from under the steel over the glass, each held to its side, and take a press on the part that is seen. */
 static void arrows(void) {
     MwuiNode nodes[SCROLL_ARROWS_NODES];
-    ScrollArrows arrows = {.steel = {100, 200}, .id = {8, 9}};
+    ScrollArrows arrows = {.steel = {100, 200}, .room = SCROLL_ARROWS_ROOM, .id = {8, 9}};
     Test_Check(ScrollArrows_Build(&arrows, nodes) == SCROLL_ARROWS_NODES, "a tab, its light and its button on each side");
     const MwuiNode *left = &nodes[0], *right = &nodes[3], *press_left = &nodes[2], *press_right = &nodes[5];
     const float under_left = 100.0f - left->cells.x, under_right = right->cells.x + right->cells.w - 200.0f;
@@ -356,6 +357,21 @@ static void arrows(void) {
     Test_Check(ScrollArrows_Build(&arrows, nodes) == SCROLL_ARROWS_NODES && nodes[1].lights == MWUI_LIGHTS_POINTED &&
                    nodes[4].lights == MWUI_LIGHTS_ALWAYS,
                "and one that calls is lit by itself");
+
+    Test_Check(left->cells.x + left->cells.w - 100.0f == SCROLL_ARROWS_ROOM, "a tab and its shadow take the room it asks for");
+
+    /* The first whole picture begins 5 cells from the steel at 4:3. A slimmer window leaves less, and past none the press is gone. */
+    static const float rooms[] = {SCROLL_ARROWS_ROOM - 0.1f, 5.0f, 2.0f, 0.0f, -1.0f};
+    for (size_t i = 0; i < sizeof rooms / sizeof rooms[0]; i++) {
+        arrows.room = rooms[i];
+        Test_Check(ScrollArrows_Build(&arrows, nodes) == SCROLL_ARROWS_NODES, "narrow tabs are as many nodes");
+        const float seen = left->cells.x + left->cells.w - 100.0f, pressed = press_left->cells.w;
+        Test_Check(strcmp(left->text_key, UI_SHADE_TAB_NARROW_LEFT) == 0 && strcmp(nodes[4].text_key, UI_SHADE_TAB_NARROW_LIT_RIGHT) == 0,
+                   "little room takes the narrow pictures");
+        Test_Check(seen <= rooms[i] + 0.001f && fabsf(200.0f - right->cells.x - seen) < 0.001f, "neither reaches the first picture");
+        Test_Check(fabsf(pressed - fmaxf(seen, 0.0f)) < 0.001f && press_right->cells.w == pressed && press_left->cells.x == 100.0f,
+                   "and a press counts on what is seen");
+    }
 }
 
 static void career_page(void) {

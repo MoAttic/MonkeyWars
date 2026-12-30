@@ -44,13 +44,24 @@ static void draw_veil(uint8_t *rgba, bool left) {
 
 /** The texels of a cell, enough to hold a scanline in each. */
 constexpr int TAB_TEXELS = 4;
-constexpr int TAB_COLUMNS = (UI_SHADE_TAB_WIDE + UI_SHADE_TAB_FADE) * TAB_TEXELS;
 constexpr int TAB_ROWS = (UI_SHADE_TAB_HIGH + 2 * UI_SHADE_TAB_FADE) * TAB_TEXELS;
-static constexpr float TAB_WIDE = (float)UI_SHADE_TAB_WIDE, TAB_HIGH = (float)UI_SHADE_TAB_HIGH, TAB_FADE = (float)UI_SHADE_TAB_FADE;
-/** The cut of its two corners toward the grid, and the width of the bevel along its edge. */
-static constexpr float TAB_CORNER = 3.5f, TAB_BEVEL = 1.0f;
-/** The arrow: where its tip and its back stand, half its height and the dark groove around it. */
-static constexpr float ARROW_TIP = 3.9f, ARROW_BACK = 8.5f, ARROW_HALF = 12.0f, ARROW_GROOVE = 0.7f;
+static constexpr float TAB_HIGH = (float)UI_SHADE_TAB_HIGH, TAB_FADE = (float)UI_SHADE_TAB_FADE;
+/** The width of the bevel along the edge of a tab and of the dark groove around its arrow. */
+static constexpr float TAB_BEVEL = 1.0f, ARROW_GROOVE = 0.7f;
+
+/** What tells the tab from the narrow one, in cells. */
+typedef struct TabShape {
+    int columns;     /* the width of the picture */
+    float wide;      /* the width of the steel */
+    float corner;    /* the cut of its two corners toward the grid */
+    float tip, back; /* where the tip and the back of the arrow stand */
+    float half;      /* half the height of the arrow */
+} TabShape;
+
+static constexpr TabShape k_tab = {.columns = UI_SHADE_TAB_WIDE + UI_SHADE_TAB_FADE, .wide = (float)UI_SHADE_TAB_WIDE,
+                                   .corner = 3.5f, .tip = 3.9f, .back = 8.5f, .half = 12.0f};
+static constexpr TabShape k_narrow = {.columns = UI_SHADE_TAB_NARROW, .wide = (float)UI_SHADE_TAB_NARROW,
+                                      .corner = 2.0f, .tip = 3.6f, .back = 6.4f, .half = 7.3f};
 /** How black the shadow is at the edge of the tab, and how much of its light a scanline takes. */
 static constexpr float SHADOW = 0.4f, SCANLINE = 0.2f;
 /** The strongest alpha of the glow on the tab around a lit arrow and of the glow on the glass, and how far the first reaches. */
@@ -79,27 +90,28 @@ static float inside(float distance) {
 
 /**
  * Measures the way to the edge of the tab.
+ * @param tab Its shape.
  * @param x Cells from the edge under the steel.
  * @param y Cells from its top.
  * @return The distance, below 0 on the tab. The edge under the steel is none.
  */
-static float tab_edge(float x, float y) {
+static float tab_edge(const TabShape *tab, float x, float y) {
     static constexpr float SLOPE = 0.70710678f;
-    const float out = x - TAB_WIDE, past = fmaxf(-y, y - TAB_HIGH);
-    return fmaxf(fmaxf(out, past), (out + past + TAB_CORNER) * SLOPE);
+    const float out = x - tab->wide, past = fmaxf(-y, y - TAB_HIGH);
+    return fmaxf(fmaxf(out, past), (out + past + tab->corner) * SLOPE);
 }
 
 /**
  * Measures the way to the edge of the arrow, which points at the steel.
+ * @param tab The shape of its tab.
  * @param x Cells from the edge under the steel.
  * @param y Cells from the top of the tab.
  * @return The distance, below 0 on the arrow.
  */
-static float arrow_edge(float x, float y) {
-    static constexpr float LONG = ARROW_BACK - ARROW_TIP;
-    const float aside = fabsf(y - 0.5f * TAB_HIGH);
-    const float slope = (aside * LONG - (x - ARROW_TIP) * ARROW_HALF) / hypotf(LONG, ARROW_HALF);
-    return fmaxf(x - ARROW_BACK, slope);
+static float arrow_edge(const TabShape *tab, float x, float y) {
+    const float aside = fabsf(y - 0.5f * TAB_HIGH), length = tab->back - tab->tip;
+    const float slope = (aside * length - (x - tab->tip) * tab->half) / hypotf(length, tab->half);
+    return fmaxf(x - tab->back, slope);
 }
 
 /** Gives the light a scanline leaves at a height: the lower half of each cell row is darker. */
@@ -118,13 +130,14 @@ static void put(uint8_t *texel, Colour colour, float light, float alpha) {
 /**
  * Draws a point of the tab at rest over its shadow.
  * @param texel Receives the texel.
+ * @param tab The shape of the tab.
  * @param x Cells from the edge under the steel.
  * @param y Cells from the top of the tab.
  */
-static void draw_tab_at(uint8_t *texel, float x, float y) {
-    const float edge = tab_edge(x, y), arrow = arrow_edge(x, y), down = unit(y / TAB_HIGH);
+static void draw_tab_at(uint8_t *texel, const TabShape *tab, float x, float y) {
+    const float edge = tab_edge(tab, x, y), arrow = arrow_edge(tab, x, y), down = unit(y / TAB_HIGH);
     /* The light comes from above, so the bevel is bright along the top and the side and dark along the foot. */
-    const Colour bevel = mix(BEVEL_LIT, BEVEL_DARK, unit((y - TAB_HIGH + TAB_CORNER) / TAB_CORNER));
+    const Colour bevel = mix(BEVEL_LIT, BEVEL_DARK, unit((y - TAB_HIGH + tab->corner) / tab->corner));
     Colour colour = mix(STEEL_TOP, STEEL_FOOT, down);
     colour = mix(colour, bevel, 0.9f * inside(-edge - TAB_BEVEL));
     colour = mix(colour, GROOVE, inside(arrow - ARROW_GROOVE));
@@ -140,11 +153,12 @@ static void draw_tab_at(uint8_t *texel, float x, float y) {
 /**
  * Draws a point of the light of a tab: the bright arrow, its glow on the steel and the glow on the glass.
  * @param texel Receives the texel.
+ * @param tab The shape of the tab.
  * @param x Cells from the edge under the steel.
  * @param y Cells from the top of the tab.
  */
-static void draw_light_at(uint8_t *texel, float x, float y) {
-    const float edge = tab_edge(x, y), arrow = arrow_edge(x, y), on = inside(edge);
+static void draw_light_at(uint8_t *texel, const TabShape *tab, float x, float y) {
+    const float edge = tab_edge(tab, x, y), arrow = arrow_edge(tab, x, y), on = inside(edge);
     const float near = unit(1.0f - fmaxf(arrow, 0.0f) / GLOW_REACH), out = unit(1.0f - fmaxf(edge, 0.0f) / TAB_FADE);
     /* The glass glows beside the arrow and not along the whole tab. */
     const float beside = unit(1.4f - fabsf(y - 0.5f * TAB_HIGH) / (0.5f * TAB_HIGH));
@@ -156,16 +170,18 @@ static void draw_light_at(uint8_t *texel, float x, float y) {
 
 /**
  * Draws a picture of the tab.
- * @param rgba Receives TAB_COLUMNS by TAB_ROWS texels.
+ * @param rgba Receives TAB_ROWS rows of TAB_TEXELS texels for each column of the shape.
+ * @param tab The shape of the tab.
  * @param right Whether it is the tab of the right side, which is the left one turned around.
  * @param light Whether it is the light and not the tab.
  */
-static void draw_tab(uint8_t *rgba, bool right, bool light) {
-    for (int i = 0; i < TAB_COLUMNS * TAB_ROWS; i++) {
-        const int column = i % TAB_COLUMNS, row = i / TAB_COLUMNS;
-        const float x = ((float)(right ? TAB_COLUMNS - 1 - column : column) + 0.5f) / (float)TAB_TEXELS;
+static void draw_tab(uint8_t *rgba, const TabShape *tab, bool right, bool light) {
+    const int columns = tab->columns * TAB_TEXELS;
+    for (int i = 0; i < columns * TAB_ROWS; i++) {
+        const int column = i % columns, row = i / columns;
+        const float x = ((float)(right ? columns - 1 - column : column) + 0.5f) / (float)TAB_TEXELS;
         const float y = ((float)row + 0.5f) / (float)TAB_TEXELS - TAB_FADE;
-        (light ? draw_light_at : draw_tab_at)(rgba + 4 * (size_t)i, x, y);
+        (light ? draw_light_at : draw_tab_at)(rgba + 4 * (size_t)i, tab, x, y);
     }
 }
 
@@ -179,9 +195,10 @@ int UI_ShadeCompose(const char *key, uint8_t **rgba, uint32_t *width, uint32_t *
     if (at == count) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    /* The keys come in pairs, the left one first: the veils, the tabs and the lights. */
-    const bool veil = at < 2, right = at % 2 != 0;
-    const int columns = veil ? VEIL_TEXELS : TAB_COLUMNS;
+    /* The keys come in pairs, the left one first: the veils, then the tabs and the lights of either width. */
+    const bool veil = at < 2, right = at % 2 != 0, light = at % 4 < 2;
+    const TabShape *tab = at < 6 ? &k_tab : &k_narrow;
+    const int columns = veil ? VEIL_TEXELS : tab->columns * TAB_TEXELS;
     const int rows = veil ? 1 : TAB_ROWS;
     uint8_t *pixels = calloc((size_t)columns * (size_t)rows, 4);
     if (!pixels) {
@@ -190,7 +207,7 @@ int UI_ShadeCompose(const char *key, uint8_t **rgba, uint32_t *width, uint32_t *
     if (veil) {
         draw_veil(pixels, !right);
     } else {
-        draw_tab(pixels, right, at >= 4);
+        draw_tab(pixels, tab, right, light);
     }
     *rgba = pixels;
     *width = (uint32_t)columns;

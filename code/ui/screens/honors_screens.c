@@ -169,7 +169,7 @@ static int read_career(void) {
     HonorsCareerView *view = &s_page.career;
     const struct {
         int stat, *value;
-    } counts[] = {{BADGES_STAT_KILLS, &view->kills}, {BADGES_STAT_DEATHS, &view->deaths}, {BADGES_STAT_WINS, &view->wins}};
+    } counts[] = {{BADGES_STAT_KILLS, &view->kills}, {BADGES_STAT_DEATHS, &view->deaths}};
     int status = MOTECH_OK;
     *view = (HonorsCareerView){.name = s_page.shown.name, .rank = s_page.shown.rank};
     for (size_t i = 0; status == MOTECH_OK && i < sizeof counts / sizeof counts[0]; i++) {

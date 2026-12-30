@@ -58,7 +58,7 @@ typedef struct Game {
 
 /** One open profile. Two seats with the same player share it. */
 typedef struct Store {
-    char path[PATH_BYTES]; /* empty for a player with no name, who is kept in memory */
+    char path[PATH_BYTES];
     MoTechAchievements *all;
 } Store;
 
@@ -229,20 +229,25 @@ void Awards_SetMod(const char *id, const char *title) {
 /* ---- the profiles --------------------------------------------------------------------------------------------------- */
 
 /**
- * Names the profile file of a player after the player. The names of the cartridge are short and have no lower case.
+ * Names the profile file of a player after the player. The names of the cartridge are short and have no lower case. A seat with no
+ * name is the guest of that seat and has the file of PLAYER and its number: Player_InitializeProfileSlot gives a guest that name,
+ * the main menu takes it off the seat again, and HONORS still reads the guest of the match before.
  * @param player The player.
- * @param out Receives the path, empty for a player with no name.
+ * @param out Receives the path.
+ * @return False for a path that is too long, which is named on stderr.
  */
-static void profile_path(int player, char out[PATH_BYTES]) {
+static bool profile_path(int player, char out[PATH_BYTES]) {
     char name[NAME_BYTES + 1] = "";
     const u8 *held = g_localPlayerProfiles[player].name;
-    out[0] = '\0';
     for (size_t i = 0; i < NAME_BYTES && held[i] != 0; i++) {
         name[i] = isalnum(held[i]) ? (char)toupper(held[i]) : '_';
     }
-    if (name[0] != '\0' && !Com_Format(out, PATH_BYTES, "%s/player-%s.json", s_folder, name)) {
-        out[0] = '\0';
+    const bool named = name[0] != '\0' || Com_Format(name, sizeof name, "PLAYER%d", player + 1);
+    if (!named || !Com_Format(out, PATH_BYTES, "%s/player-%s.json", s_folder, name)) {
+        (void)fprintf(stderr, "awards: the profile of player %d has a path that is too long\n", player + 1);
+        return false;
     }
+    return true;
 }
 
 /**
@@ -265,12 +270,12 @@ static void close_stores(void) {
 /**
  * Opens a profile with every data file and every service.
  * @param store Receives it.
- * @param path The file, empty for a profile in memory.
+ * @param path The file.
  * @return True for an open profile. A refusal is named on stderr.
  */
 static bool open_store(Store *store, const char *path) {
     Com_Text(store->path, sizeof store->path, "%s", path);
-    const int opened = motech_achievements_open(s_fs, path[0] != '\0' ? path : nullptr, &store->all);
+    const int opened = motech_achievements_open(s_fs, path, &store->all);
     if (opened != MOTECH_OK) {
         (void)fprintf(stderr, "awards: the profile %s is not used and stays as it is: %s\n", path, motech_status_name(opened));
         return false;
@@ -297,10 +302,9 @@ static bool open_store(Store *store, const char *path) {
  */
 static MoTechAchievements *profile_of(int player) {
     char path[PATH_BYTES];
-    if (s_fs == nullptr || player < 0 || player >= AWARDS_PLAYERS) {
+    if (s_fs == nullptr || player < 0 || player >= AWARDS_PLAYERS || !profile_path(player, path)) {
         return nullptr;
     }
-    profile_path(player, path);
     const int now = s_store_of[player];
     if (now >= 0 && strcmp(s_stores[now].path, path) == 0) {
         return s_stores[now].all;
@@ -312,7 +316,7 @@ static MoTechAchievements *profile_of(int player) {
         for (int seat = 0; seat < AWARDS_PLAYERS; seat++) {
             used = used || s_store_of[seat] == i;
         }
-        if (used && path[0] != '\0' && strcmp(s_stores[i].path, path) == 0) {
+        if (used && strcmp(s_stores[i].path, path) == 0) {
             s_store_of[player] = i; /* another seat has the same player */
             return s_stores[i].all;
         }

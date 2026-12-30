@@ -310,7 +310,7 @@ static void career_page(void) {
         "=COMBAT",   "=KILLS",         "=DEATHS",   "=K/D RATIO",          "=ENEMIES KILLED", "=ENEMIES GIBBED", "=ACCURACY",
         "=RECORD",   "=WINS",          "=WIN RATE", "=MATCHES PLAYED",     "=SNIPE KILLS",    "=MONKEYS KILLED", "=CHICKENS KILLED",
         "=SPECIALS", "=SUICIDES",      "=ASSASSIN", "=LONGEST KILLSTREAK", "=SEAT1",          "=MOST PLAYED",    "=TUROK",
-        "=1.40",     "=41%",           "=80%",           "=1204",     "=142 MATCHES",        "=17"};
+        "=1.40",     "=41%",           "=80%",           "=1204",     "=142 MATCHES",        "=17",             "=834"};
     static const char *const unlocks[] = {"=UNLOCKS", "=MEDALS", "=ICONS", "=COSTUMES", UI_ART_SOCKET, "=RANK"};
     HonorsModel model;
     set_player((Earned){.medals = 5, .awards = 3, .held = 3});
@@ -355,6 +355,18 @@ static void new_career(void) {
                "a share stays in 0 to 100");
 }
 
+/** WINS and WIN RATE are one count: a player with a match and no win reads 0 and 0%. */
+static void zero_wins(void) {
+    const HonorsCareerView lost = {.name = "PLAYER2", .rank = "NOVICE", .career = {.matches = 1, .fighter_name = "TUROK"}};
+    MwuiNode rows = HonorsCareer_Rows(&lost, 0, 280);
+    Test_Check(count_key(&rows, "=0%") == 2 && count_key(&rows, "=100%") == 0 && count_key(&rows, "=1") == 1,
+               "no win is a win rate of 0");
+    const HonorsCareerView won = {.name = "PLAYER1", .rank = "NOVICE", .career = {.matches = 1, .wins = 1, .fighter_name = "TUROK"}};
+    rows = HonorsCareer_Rows(&won, 0, 280);
+    Test_Check(count_key(&rows, "=100%") == 1 && count_key(&rows, "=1") == 2, "a win rate of 100 stands beside its win");
+    Test_Check(HonorsCareer_Percent(0, 1) == 0, "no win of a match is no share");
+}
+
 /** A bay moves the picture of the camera: the point where the model stands lands in the middle of the bay at every window shape. */
 static void bay_pictures(void) {
     static const MwuiWiden widen = {.left = 0};
@@ -380,6 +392,7 @@ int main(void) {
     arrows();
     career_page();
     new_career();
+    zero_wins();
     bay_pictures();
     HonorsWish wish;
     Test_Check(Honors_Action(HONORS_OWNER_HUB, &(MwuiAction){0}, &wish) == MOTECH_ERR_NOT_FOUND &&

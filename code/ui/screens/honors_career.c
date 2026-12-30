@@ -186,7 +186,7 @@ MwuiNode HonorsCareer_Rows(const HonorsCareerView *view, float left, float width
     add_percent(&glass, enemies, 2, "ACCURACY", HonorsCareer_Percent(career->hits, career->shots));
 
     add_heading(&glass, record, "=RECORD");
-    add_count(&glass, record, 0, "WINS", whole(view->wins));
+    add_count(&glass, record, 0, "WINS", career->wins);
     add_count(&glass, record, 1, "MATCHES PLAYED", career->matches);
     add_percent(&glass, record, 2, "WIN RATE", HonorsCareer_Percent(career->wins, career->matches));
     add_count(&glass, record, 3, "LONGEST KILLSTREAK", career->streak);

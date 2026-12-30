@@ -4,7 +4,8 @@
  *
  * The program carries the data files of Rage Wars and of the port. Every pack and the mounted mod may bring one more, and none of
  * them is named here. Each local player has a profile file in <user>/achievements, which holds the career counters too
- * (PORT/CAREER.H). Nothing here writes a Controller
+ * (PORT/CAREER.H). The file has the name of the player, and PLAYER and the number of the seat for a seat with no name. Nothing here
+ * writes a Controller
  * Pak: the medals and the icons of the cartridge are only read, and the rules that give them are those of the cartridge.
  */
 #ifndef PORT_ACHIEVEMENTS_H

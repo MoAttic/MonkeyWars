@@ -20,7 +20,7 @@
 #include "test_check.h"
 #include "ui/ui_screen.h"
 
-enum { FILES = 8, FILE_BYTES = 32768, RECORD = 400 };
+enum { FILES = 16, FILE_BYTES = 32768, RECORD = 400 };
 
 /* ---- the disk ----------------------------------------------------------------------------------------------------------- */
 
@@ -167,6 +167,40 @@ static void trophy_rule(void) {
 
 static void boot(void) {
     Test_Check(Awards_Boot("user/achievements", &k_fs) == MOTECH_OK, "the files of the program are good");
+}
+
+/** Every local seat holds a guest and all of them finish two matches. Between the two the main menu takes the names off the seats
+ * and the program starts again, and each seat still has the matches and the win of its own file. */
+static void every_guest(void) {
+    for (int player = 0; player < AWARDS_PLAYERS; player++) {
+        char name[sizeof g_localPlayerProfiles[0].name + 1];
+        Test_Check(Com_Format(name, sizeof name, "PLAYER%d", player + 1), "a guest has a name");
+        name_player(player, name);
+    }
+    seat(AWARDS_PLAYERS, AWARDS_PLAYERS);
+    s_winner = 1;
+    boot();
+    Awards_MatchEnd();
+    Awards_Shutdown();
+    for (int player = 0; player < AWARDS_PLAYERS; player++) {
+        name_player(player, "");
+    }
+    boot();
+    for (int player = 0; player < AWARDS_PLAYERS; player++) {
+        HonorsCareer career;
+        s_source.career(player, &career);
+        Test_Check(career.matches == 1 && career.wins == (player == 1 ? 1u : 0u), "each guest keeps the match of its seat");
+    }
+    seat(AWARDS_PLAYERS, AWARDS_PLAYERS);
+    Awards_MatchEnd();
+    for (int player = 0; player < AWARDS_PLAYERS; player++) {
+        HonorsCareer career;
+        s_source.career(player, &career);
+        Test_Check(career.matches == 2 && career.wins == (player == 1 ? 2u : 0u), "a seat with no name adds to the same guest");
+    }
+    Awards_Shutdown();
+    memset(s_files, 0, sizeof s_files);
+    s_images = 0;
 }
 
 /** A match of 16 with two humans: each has a file of the own name, and the results show the new badge of the port once. */
@@ -320,6 +354,7 @@ int main(void) {
     Test_Check(s_vfs != nullptr, "the test has a file system");
     motech_vfs_set_fs(s_vfs, &k_fs);
     trophy_rule();
+    every_guest();
     a_match();
     the_career();
     the_tally();

@@ -9,7 +9,6 @@
 
 /** The strokes of the cursor: two for each corner. */
 enum { CURSOR_PARTS = 8, DRAW_MOST = 2 };
-/** The alpha of a whole badge. */
 
 /* ---- the slide ------------------------------------------------------------------------------------------------------ */
 

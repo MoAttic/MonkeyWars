@@ -2000,9 +2000,14 @@ static int draw_fitted(const MoTechRendererApi *r, const MoTechImage *image, con
     if (node->fit == MWUI_FIT_TILE_DOWN)
         return draw_tiled_down(r, image, box, tint);
     if (node->fit == MWUI_FIT_STRETCH) {
-        MwuiCells part = node->part.w > 0.0f ? node->part : (MwuiCells){0.0f, 0.0f, iw, ih};
-        part.w = cut_stretch(box, part.x, part.w, &part.x);
-        return draw_part(r, image, (MoTechRect){part.x / iw, part.y / ih, part.w / iw, part.h / ih}, box->rect, tint);
+        const MwuiCells part = node->part.w > 0.0f ? node->part : (MwuiCells){0.0f, 0.0f, iw, ih};
+        float from = 0.0f;
+        const float across = cut_stretch(box, part.x, part.w, &from);
+        const MoTechQuad q = {.dst = {box->rect.x0, box->rect.y0, bw, bh},
+                              .src = {from, part.y, across, part.h},
+                              .image = image,
+                              .color = tint};
+        return r->draw_quad(r->self, &q);
     }
     const float disp_w = iw * (node->pixel_aspect > 0.0f ? node->pixel_aspect : 1.0f);
     const float fit = fminf(bw / disp_w, bh / ih);

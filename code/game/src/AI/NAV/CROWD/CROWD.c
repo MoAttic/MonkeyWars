@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Every bot takes the nearest target, the shortest route and the cheapest pickup. With many fighters those are the same for most
- * of them, so they pile up. Here each choice counts who is there already. It reads the match. All it keeps is the step a bot was turned from. */
+/* Every bot takes the shortest route and the cheapest pickup, and it keeps its distance to the one target it fights and to nobody
+ * else. With many fighters the ways are the same for most of them, so they pile up. Here each choice counts who is there already.
+ * The target stays the nearest one: a bot that fights a farther one lets the nearest come close. It reads the match. All it keeps is the step a bot was turned from. */
 #include "AI/NAV/CROWD.H"
 #include "AI/NAV/MANEUVER.H"
 #include "COMMON/GAME_SESSION.H"
@@ -16,7 +17,6 @@ extern NavigationSearchNode *Portal_FindSearchNode(void *graph, s32 key);
 
 enum {
     ORIGINAL_FIGHTERS = 4,
-    ENOUGH_OPPONENTS = 2, /* bots on one target that are enough for it */
     ON_GROUND = 7,
     CLIMB_OR_SWIM = 0x3000,
     STATE_CLIMB = 15,
@@ -25,9 +25,7 @@ enum {
 };
 
 static const f32 OCCUPIED_COST = 600.0f;    /* twelve metres of detour for each fighter on a node */
-static const f32 OPPONENT_WEIGHT = 0.5f;    /* what each opponent of a target adds to its distance */
-static const f32 CLOSE_TARGET = 512.0f;     /* a bot fights a target this near whoever else does */
-static const f32 KEEP_APART = 250.0f;       /* five metres */
+static const f32 KEEP_APART = 750.0f;       /* fifteen metres, about what a bot keeps to a target it shoots */
 static const f32 OTHER_FLOOR = 125.0f;      /* over a jump and a step */
 static const f32 HEAD_ON = 0.7f;            /* the cosine from which another fighter stands in the way */
 static const f32 HALF_TURN = 3.1415927f;
@@ -81,36 +79,6 @@ void Nav_AddCrowdCosts(const AiController *controller) {
         }
         addCost(other->routeGoal);
     }
-}
-
-/* Counts the other bots that fight a target. */
-static s32 opponentsOf(const AiController *controller, const void *target) {
-    s32 count = 0;
-    for (const SharedPlayer *player = g_transientPlayerList; player != nullptr; player = player->next) {
-        const AiController *other = otherBrain(controller, player);
-        if (other != nullptr && player->computerControlled != 0 && other->target == target) {
-            count += 1;
-        }
-    }
-    return count;
-}
-
-f32 Nav_CrowdTargetDistance(const AiController *controller, const void *target, f32 distance) {
-    if (!Nav_IsCrowd()) {
-        return distance;
-    }
-    const s32 opponents = opponentsOf(controller, target);
-    return distance * (1.0f + OPPONENT_WEIGHT * (f32)opponents);
-}
-
-bool Nav_CrowdTargetTaken(const AiController *controller, const void *target, f32 distance) {
-    if (!Nav_IsCrowd() || distance < CLOSE_TARGET) {
-        return false;
-    }
-    if (controller->attackedTimer > 0 && controller->lastAttacker == target) {
-        return false;
-    }
-    return opponentsOf(controller, target) >= ENOUGH_OPPONENTS;
 }
 
 static f32 distanceTo(const CVector3 *from, const CVector3 *to) {

@@ -21,26 +21,6 @@ bool Nav_IsCrowd(void);
 void Nav_AddCrowdCosts(const AiController *controller);
 
 /**
- * Gives how far a target counts for a bot. Each other bot that fights the target already makes it count as farther.
- *
- * @param controller The bot that chooses.
- * @param target The player it may fight.
- * @param distance How far the target is.
- * @return The distance to compare, the same one outside a crowd.
- */
-f32 Nav_CrowdTargetDistance(const AiController *controller, const void *target, f32 distance);
-
-/**
- * Tells whether a bot leaves a target to the bots that fight it already. It never leaves one that is close or that hit it last.
- *
- * @param controller The bot that chooses.
- * @param target The player it may fight.
- * @param distance How far the target is.
- * @return True for a target with enough opponents.
- */
-bool Nav_CrowdTargetTaken(const AiController *controller, const void *target, f32 distance);
-
-/**
  * Gives how much room a node has: the distance to the nearest fighter or to the nearest node another bot roams to.
  *
  * @param controller The bot that asks. It does not count.

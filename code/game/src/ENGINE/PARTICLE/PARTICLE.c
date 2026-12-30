@@ -472,7 +472,7 @@ static void leave_smoke(const Shared_Particle *particle, f32 frameStep) {
     const f32 scale = particle->time < frameStep ? R_Smoke_BlastScale((unsigned)particle->inst.type) : 0.0f;
 
     if (scale > 0.0f) {
-        Fx_SpawnBlastSmoke((RibbonWorld *)&g_actorParticleScene, particle->inst.pos, scale);
+        Fx_SpawnBlastSmoke((RibbonWorld *)(void *)&g_actorParticleScene, particle->inst.pos, scale);
     }
 }
 

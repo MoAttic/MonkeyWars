@@ -21,6 +21,7 @@
 
 #include "assets/pack_pk3.h"
 #include "motech/catalog.h"
+#include "motech/character_pack.h"
 #include "motech/fs.h"
 #include "qcommon/com_format.h"
 #include "qcommon/com_json.h"
@@ -28,8 +29,12 @@
 enum { PATH_BYTES = 4096, WHY_BYTES = 256, FADE_MOST_MS = 600000 };
 static const char CHECK_ROOT[] = "@pack";
 
+static_assert((int)MOTECH_PACK_ID_MAX == (int)PACK_ID_BYTES, "an id of the envelope fits an entry");
+static_assert(sizeof((Pack_Character){0}.model) == MOTECH_PACK_PATH_MAX, "a path of the envelope fits a character");
+
 typedef struct {
     Pack_Additive info;
+    MoTechCharacterPack envelope; /* what MoTech read of pack.json: its name and its characters */
     Pack_Pk3 *pk3;
     Pack_Arena *arenas;
     Pack_Track *tracks;
@@ -70,6 +75,7 @@ static void loaded_free(Loaded *pack)
     free(pack->arenas);
     free(pack->tracks);
     free(pack->characters);
+    motech_character_pack_free(&pack->envelope);
     free(pack);
 }
 
@@ -158,30 +164,11 @@ static bool share_member(const Com_Json *object, const char *key, double low, do
     return true;
 }
 
-/** The preview of a character, its own crop when the entry has none. */
-static bool preview_member(const Com_Json *item, Pack_Preview *out)
+/** True when the game knows every move that a character lists. MoTech checks that it lists some, each once. */
+static bool moves_known(const Com_Json *moves)
 {
-    static const char *const may[] = {"yaw", "zoom", "right", "up"};
-    *out = (Pack_Preview){.zoom = 1.0f};
-    if (!Com_JsonContains(item, "preview")) return true;
-    const Com_Json *preview = Com_JsonMember(item, "preview");
-    const bool framed = members(preview, nullptr, 0, may, 4) && share_member(preview, "yaw", -180, 180, &out->yaw) &&
-                        share_member(preview, "zoom", 0.5, 3, &out->zoom);
-    return framed && share_member(preview, "right", -0.5, 0.5, &out->right) &&
-           share_member(preview, "up", -0.5, 0.5, &out->up);
-}
-
-/** The moves of a fighter: one or more different move names. */
-static bool moves_valid(const Com_Json *moves)
-{
-    if (!Com_JsonIsArray(moves) || !Com_JsonSize(moves)) return false;
-    for (size_t i = 0; i < Com_JsonSize(moves); ++i) {
-        size_t length = 0;
-        const char *name = Com_JsonGetString(Com_JsonAt(moves, i), &length);
-        if (!name || strlen(name) != length || Pack_MoveSlot(name) < 0) return false;
-        for (size_t k = 0; k < i; ++k)
-            if (!strcmp(name, Com_JsonGetString(Com_JsonAt(moves, k), nullptr))) return false;
-    }
+    for (size_t i = 0; i < Com_JsonSize(moves); ++i)
+        if (Pack_MoveSlot(Com_JsonGetString(Com_JsonAt(moves, i), nullptr)) < 0) return false;
     return true;
 }
 
@@ -191,28 +178,27 @@ static void entry_name(const char *pack, const char *id, char out[PACK_NAME_BYTE
     Com_Text(out, PACK_NAME_BYTES, "%s:%s", pack, id);
 }
 
-/** True when the optional boss mark of a character is a bool. */
-static bool boss_member(const Com_Json *item)
+/** Why a character that MoTech read hides, nullptr for a good one. */
+static const char *character_fault(const Pack_Pk3 *pk3, const Com_Json *item, const MoTechPackCharacter *entry)
 {
-    return !Com_JsonContains(item, "boss") || Com_JsonIsBool(Com_JsonMember(item, "boss"));
+    if (entry->hidden) return entry->fault.text;
+    if (!moves_known(Com_JsonMember(item, "moves"))) return "it lists a move that the game does not know";
+    const bool pictured = !entry->portrait[0] || Pack_Pk3Exists(pk3, entry->portrait);
+    return pictured && Pack_Pk3Exists(pk3, entry->model) ? nullptr : "the pack lacks its model or its portrait";
 }
 
-static int read_character(const Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Character *out)
+/** @return The character of the game for an entry of a pack. */
+static Pack_Character character_of(const char *pack, const MoTechPackCharacter *entry)
 {
-    static const char *const keys[] = {"id", "title", "order", "model", "moves"};
-    static const char *const may[] = {"portrait", "preview", "boss"};
-    if (!members(item, keys, 5, may, 3) || !preview_member(item, &out->preview) || !entry_id(item, out->id))
-        return MOTECH_ERR_FORMAT;
-    if (!text(item, "title", out->title, sizeof out->title) || !order_member(item, &out->order) ||
-        !file_member(pk3, item, "model", MOTECH_ASSET_MODEL, out->model, sizeof out->model))
-        return MOTECH_ERR_FORMAT;
-    if (!moves_valid(Com_JsonMember(item, "moves")) || !boss_member(item) ||
-        !portrait_member(pk3, item, out->portrait, sizeof out->portrait))
-        return MOTECH_ERR_FORMAT;
-    memcpy(out->pack, id, strlen(id) + 1); /* the id of the pack, which fits these bytes */
-    entry_name(id, out->id, out->name);
-    out->boss = Com_JsonGetBool(Com_JsonMember(item, "boss")); /* false without the member */
-    return MOTECH_OK;
+    const MoTechPackPreview *seen = &entry->preview;
+    Pack_Character out = {.preview = {seen->yaw, seen->zoom, seen->right, seen->up}, .order = entry->order, .boss = entry->boss};
+    Com_Text(out.pack, sizeof out.pack, "%s", pack);
+    Com_Text(out.id, sizeof out.id, "%s", entry->id);
+    Com_Text(out.title, sizeof out.title, "%s", entry->title);
+    Com_Text(out.model, sizeof out.model, "%s", entry->model);
+    Com_Text(out.portrait, sizeof out.portrait, "%s", entry->portrait);
+    entry_name(pack, entry->id, out.name);
+    return out;
 }
 
 /** Tells the reader of a weapon whether the archive holds a file. */
@@ -743,13 +729,25 @@ static const char *clash_or(const Pack_Additive *info, Pack_List list, size_t pl
     return read ? clash(info, list, place) : reason;
 }
 
-/** Reads the entry at the end of a list. MOTECH_ERR_NOMEM stops the pack, any other refusal hides the entry. */
+/** Reads the arena or the weapon at the end of its list. MOTECH_ERR_NOMEM stops the pack, any other refusal hides the entry. */
 static int read_entry(Loaded *pack, const Com_Json *item, Pack_List list, size_t place, char *reason, size_t capacity)
 {
-    const char *id = pack->info.id;
-    if (list == PACK_LIST_CHARACTERS) return read_character(pack->pk3, item, id, &pack->characters[place]);
-    if (list == PACK_LIST_ARENAS) return read_arena(pack->pk3, item, id, &pack->arenas[place]);
+    if (list == PACK_LIST_ARENAS) return read_arena(pack->pk3, item, pack->info.id, &pack->arenas[place]);
     return read_weapon(pack, item, &pack->weapons[place], reason, capacity);
+}
+
+/** Takes the characters that MoTech read. One that does not fit is hidden. */
+static void take_characters(Loaded *pack, const Com_Json *items)
+{
+    Pack_Additive *info = &pack->info;
+    for (size_t i = 0; i < pack->envelope.character_count; ++i) {
+        const MoTechPackCharacter *entry = &pack->envelope.characters[i];
+        const char *why = character_fault(pack->pk3, Com_JsonAt(items, i), entry);
+        if (why)
+            leave_out(pack, PACK_LIST_CHARACTERS, entry->id, why);
+        else
+            pack->characters[info->character_count++] = character_of(info->id, entry);
+    }
 }
 
 /** Why the modes or the music of an arena hide it, nullptr when they are good. */
@@ -764,21 +762,16 @@ static const char *arena_fault(Loaded *pack, const Com_Json *item, size_t place)
 /** Why a list hides an entry that its reader refused. The reader of a weapon says it itself, in reason. */
 static const char *refusal_of(Pack_List list, const char *reason)
 {
-    if (list == PACK_LIST_CHARACTERS) return "it is malformed in pack.json or misses a file";
     return list == PACK_LIST_ARENAS ? "it is malformed in pack.json or misses its level.json" : reason;
 }
 
-/** Reads one list of pack.json. An entry that is malformed or clashes with one before it is hidden. Returns MOTECH_OK or
+/** Reads the arenas or the weapons of pack.json. An entry that is malformed or clashes with one before it is hidden. Returns MOTECH_OK or
  * MOTECH_ERR_NOMEM. */
 static int read_list(Loaded *pack, const Com_Json *items, Pack_List list)
 {
     char reason[WHY_BYTES];
     Pack_Additive *info = &pack->info;
-    size_t *count;
-    if (list == PACK_LIST_CHARACTERS)
-        count = &info->character_count;
-    else
-        count = list == PACK_LIST_ARENAS ? &info->arena_count : &info->weapon_count;
+    size_t *count = list == PACK_LIST_ARENAS ? &info->arena_count : &info->weapon_count;
     for (size_t i = 0; i < Com_JsonSize(items); ++i) {
         const Com_Json *item = Com_JsonAt(items, i);
         const int status = read_entry(pack, item, list, *count, reason, sizeof reason);
@@ -806,22 +799,21 @@ static bool lists_there(const Com_Json *root)
     return entries && Com_JsonIsArray(Com_JsonMember(root, "ammo_pools"));
 }
 
-/** True when pack.json is a motech.pack/1 of this kind and id, with a title and its four lists. */
-static bool manifest_header(const Com_Json *root, const char *kind, Pack_Additive *info)
+/** True when the envelope is of this kind and id and pack.json holds its four lists. */
+static bool envelope_fits(const Loaded *pack, const Com_Json *root, const char *kind)
 {
-    static const char *const keys[] = {"schema", "id", "kind", "title", "characters", "arenas", "weapons", "ammo_pools"};
-    static const char *const may[] = {"unlocks", "earned_only"};
-    if (!members(root, keys, 8, may, 2) || !is_text(root, "schema", "motech.pack/1") || !is_text(root, "id", info->id))
-        return false;
-    return is_text(root, "kind", kind) && text(root, "title", info->title, sizeof info->title) && lists_there(root);
+    const bool named = !strcmp(pack->envelope.id, pack->info.id) && pack->envelope.rompack == !strcmp(kind, "rompack");
+    return named && lists_there(root);
 }
 
 /** Reads the pools and the three lists of entries in turn. */
 static int read_lists(Loaded *pack, const Com_Json *root, const char *path, char *why, size_t capacity)
 {
     int status = read_pools(pack, Com_JsonMember(root, "ammo_pools"), path, why, capacity);
-    for (size_t l = 0; status == MOTECH_OK && l < PACK_LIST_COUNT; ++l)
-        status = read_list(pack, Com_JsonMember(root, LIST_NAMES[l]), (Pack_List)l);
+    if (status != MOTECH_OK) return status;
+    take_characters(pack, Com_JsonMember(root, "characters"));
+    status = read_list(pack, Com_JsonMember(root, "arenas"), PACK_LIST_ARENAS);
+    if (status == MOTECH_OK) status = read_list(pack, Com_JsonMember(root, "weapons"), PACK_LIST_WEAPONS);
     return status == MOTECH_OK ? check_pool_users(&pack->info, path, why, capacity) : status;
 }
 
@@ -831,8 +823,9 @@ static int read_members(Loaded *pack, const Com_Json *root, const char *kind, co
     const Com_Json *characters = Com_JsonMember(root, "characters"), *arenas = Com_JsonMember(root, "arenas");
     const Com_Json *weapons = Com_JsonMember(root, "weapons");
     Pack_Additive *info = &pack->info;
-    if (!manifest_header(root, kind, info))
+    if (!envelope_fits(pack, root, kind))
         return refuse(why, capacity, "%s: not a motech.pack/1 %s named %s", path, kind, info->id);
+    Com_Text(info->title, sizeof info->title, "%s", pack->envelope.title);
     const size_t most[PACK_LIST_COUNT] = {Com_JsonSize(characters), Com_JsonSize(arenas), Com_JsonSize(weapons)};
     const size_t numbers = PACK_LEVEL_LAST - PACK_LEVEL_FIRST + 1;
     if (most[PACK_LIST_ARENAS] > numbers - arena_total)
@@ -866,9 +859,13 @@ static int read_manifest(Loaded *pack, const char *kind, char *why, size_t capac
     const int read = Pack_Pk3Read(pack->pk3, path, COM_JSON_MAX_DOCUMENT_BYTES, &bytes, &size);
     if (read == MOTECH_ERR_NOMEM) return read;
     if (read != MOTECH_OK) return refuse(why, capacity, "%s: cannot be read", path);
-    Com_Json *root = Com_JsonParse(bytes, size);
+    MoTechPackFault fault = {0};
+    int status = motech_character_pack_read(bytes, size, &pack->envelope, &fault);
+    Com_Json *root = status == MOTECH_OK ? Com_JsonParse(bytes, size) : nullptr;
     free(bytes);
-    const int status = read_members(pack, root, kind, path, why, capacity);
+    if (status == MOTECH_ERR_NOMEM) return status;
+    if (status != MOTECH_OK) return refuse(why, capacity, "%s: %s", path, fault.text);
+    status = read_members(pack, root, kind, path, why, capacity);
     Com_JsonFree(root);
     return status;
 }

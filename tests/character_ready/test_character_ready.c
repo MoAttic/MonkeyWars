@@ -740,22 +740,18 @@ static void check_match_bots(void) {
     Test_Check(page->drives[0] == 1 && !page->seat[1].idle && page->seat[2].idle, "and the player goes on to the first bot");
     Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0) == MOTECH_OK && entry_of(1)->kind == KEY_SIXTH, "its cursor moves");
     enum { PLATE = UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS };
-    const int dealt = entry_of(1)->level;
-    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, PLATE + (dealt + 1) % UI_SELECT_LEVELS, 0) == MOTECH_OK && entry_of(1)->level == dealt &&
-                   Menu_FighterStep(1) == SELECT_STEP_FIGHTER,
-               "the level waits for its own step");
-    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0) == MOTECH_OK && entry_of(1)->level == dealt && entry_of(1)->choice == 0,
+    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, PLATE, 0) == MOTECH_OK && entry_of(1)->level == 0 && Menu_FighterStep(1) == SELECT_STEP_FIGHTER,
+               "a press on a plate sets the level at once");
+    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0) == MOTECH_OK && entry_of(1)->level == 0 && entry_of(1)->choice == 0,
                "the strap turns nothing for a bot");
-    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0) == MOTECH_OK && Menu_SetBotLevel(1, 1) == MOTECH_OK &&
-                   act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(1)->level == 1 && s_choices == 2,
-               "which sets it, and back leads to the character again");
+    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, PLATE + 1, 0) == MOTECH_OK && entry_of(1)->level == 1, "another plate, another level");
     memset(s_unlocked, true, sizeof s_unlocked);
     Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIXED, 0) == MOTECH_OK && entry_of(1)->level == 2 &&
-                   Menu_SetBotLevel(1, 0) == MOTECH_ERR_INVALID && entry_of(1)->level == 2,
+                   act_as(1, MWUI_ACT_ACTIVATE, PLATE, 0) == MOTECH_OK && entry_of(1)->level == 2,
                "a character that plays on HARD alone stays there");
     Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && entry_of(1)->level == 1,
                "and the level chosen before comes back with another one");
-    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && s_choices == 3 &&
+    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && s_choices == 2 &&
                    entry_of(1)->selectionState == 1 && shown(UI_SELECT_OWNER_CHARACTER)->seat[1].step == SELECT_STEP_LEVEL,
                "accept on the character is heard and goes on to the level");
     Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && entry_of(1)->kind == KEY_EIGHTH,

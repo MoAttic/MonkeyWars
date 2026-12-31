@@ -52,6 +52,7 @@ static void reset(void)
     memset(&player, 0, sizeof player);
     memset(&settings, 0, sizeof settings);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    g_gameSettings.controllerMode = 2; /* a Trial of the cartridge takes all ammunition */
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     character.health.health = 100;
     for (int i = 0; i < AMMO_CLASS_COUNT; i++)

@@ -39,8 +39,7 @@ static void reset_player(void)
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     /* The rows of the tables are checked in a Trial of the cartridge, which takes all ammunition. */
     g_gameSettings.controllerMode = 2;
-    g_gameSession.menu->m_Players = &player;
-    g_gameSession.menu->count = 1;
+    g_gameSession.menu->m_ActiveList.head = &player;
     G_RolesEnd();
     character.health.health = 100;
     for (int i = 0; i < AMMO_CLASS_COUNT; i++)
@@ -283,7 +282,7 @@ static void check_ammo_in_play(void)
     memset(&rival, 0, sizeof rival);
     for (int i = 0; i < WEAPON_COUNT; i++)
         rival.slots[i].category = i == BULLET_WEAPON ? 1 : -1;
-    g_gameSession.menu->m_Players = &rival;
+    player.next = &rival;
     Test_Check(can_collect(BULLETS) && !can_collect(ENERGY), "the weapon of another fighter puts its store in play");
 
     /* A pack weapon draws on the store its pool falls back to. */

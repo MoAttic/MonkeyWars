@@ -7,6 +7,8 @@
 #define AI_SPAWN_ARENA_H
 #include "fixture.h"
 
+#include "COMMON/GAME_SESSION.H"
+
 extern s32 Graphu64_NextRandom(void);
 extern s32 Pickup_CanCollect(void *prop, SharedPlayer *actor);
 extern s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id);
@@ -136,6 +138,10 @@ static inline ArenaResult arena_run(Level *level, ArenaInput input, int poison) 
         const int node = Graphu64_NextRandom() % (GRID * GRID);
         spawn_bot(level, i, (BotSpawn){(i + input.tierShift) % 3, node, bot_weapon(i)});
     }
+    /* The bots are the fighters in play, whose weapons say which ammunition is taken. */
+    for (int i = 0; i + 1 < input.bots; i++)
+        level->players[i].next = &level->players[i + 1];
+    g_gameSession.menu->m_ActiveList.head = &level->players[0];
 
     for (int tick = 0; tick < ARENA_SECONDS * input.rate; tick++) {
         for (int node = 0; node < level->points.count; node++) {

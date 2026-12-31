@@ -76,6 +76,7 @@ static SharedPlayer *reset(void)
 {
     memset(players, 0, sizeof players);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    g_gameSettings.controllerMode = 2; /* a Trial of the cartridge takes all ammunition */
     G_RolesEnd();
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     character.health.health = 100;

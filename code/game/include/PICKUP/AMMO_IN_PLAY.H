@@ -100,10 +100,10 @@ static inline bool Ammo_InPlay(s32 store) {
     if (store < 0 || store >= AMMO_STORES) {
         return false;
     }
-    const SharedPlayer *fighters = g_gameSession.menu->m_Players;
+    /* A seat that never entered the match has no rack to count. */
     bool fires = false;
-    for (s32 i = 0; !fires && i < g_gameSession.menu->count; i++)
-        fires = Ammo_RackFires(&fighters[i], store);
+    for (const SharedPlayer *fighter = g_gameSession.menu->m_ActiveList.head; !fires && fighter != NULL; fighter = fighter->next)
+        fires = Ammo_RackFires(fighter, store);
     return fires || Ammo_ArenaFires(store);
 }
 

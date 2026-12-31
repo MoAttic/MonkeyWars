@@ -218,21 +218,6 @@ int UI_SceneOwner(int layer) {
 }
 
 /**
- * Finds the selector of a layer, which no screen of a server has.
- *
- * @param layer Not read.
- * @param x Not written.
- * @param y Not written.
- * @return False.
- */
-bool UI_SceneSelector(int layer, float *x, float *y) {
-    (void)layer;
-    (void)x;
-    (void)y;
-    return false;
-}
-
-/**
  * Tells that no menu shows.
  *
  * @return False.

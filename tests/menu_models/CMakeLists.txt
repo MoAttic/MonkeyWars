@@ -13,7 +13,7 @@ set(units
     "${PROJECT_SOURCE_DIR}/code/ui/preview_bay.c"
     "${PROJECT_SOURCE_DIR}/code/ui/preview_shape.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/bay_view.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_box.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_drawer.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_steel.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c")

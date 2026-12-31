@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The two windows in the steel of the left console. See side_window.h.
+ * @module The two windows in the steel of a console. See side_window.h.
  */
 #include "ui/screens/side_window.h"
 
@@ -13,7 +13,13 @@ static constexpr float CAPTION_H = 16.0f;
 /** How large the words of a list are, and the part of the room its labels take. */
 static constexpr float COUNT_LETTERS = 1.15f, COUNT_LABEL_SHARE = 0.64f;
 
-static const MwuiCells k_windows[SIDE_WINDOWS] = {[SIDE_WINDOW_UPPER] = SIDE_WINDOW_UPPER_CELLS, [SIDE_WINDOW_LOWER] = SIDE_WINDOW_LOWER_CELLS};
+/** The height of the box of the four dots in an empty window. */
+static constexpr float DOTS_H = 12.0f;
+
+static const MwuiCells k_windows[SIDE_WINDOWS] = {[SIDE_WINDOW_UPPER] = SIDE_WINDOW_UPPER_CELLS,
+                                                  [SIDE_WINDOW_LOWER] = SIDE_WINDOW_LOWER_CELLS,
+                                                  [SIDE_WINDOW_RIGHT_UPPER] = SIDE_WINDOW_RIGHT_UPPER_CELLS,
+                                                  [SIDE_WINDOW_RIGHT_LOWER] = SIDE_WINDOW_RIGHT_LOWER_CELLS};
 
 MwuiCells SideWindow_Room(SideWindow window) {
     const MwuiCells at = k_windows[window];
@@ -44,6 +50,22 @@ void SideWindow_AddGlass(SideWindowPage *page) {
     const MwuiNode glass[] = {SIDE_WINDOW_GLASS(at.x, at.y, at.w, at.h)};
     for (size_t i = 0; i < sizeof glass / sizeof glass[0]; i++) {
         SideWindow_Add(page, glass[i]);
+    }
+}
+
+void SideWindow_AddBlack(SideWindowPage *page) {
+    SideWindow_Add(page, (MwuiNode){.kind = MWUI_FILL, .cells = k_windows[page->window]});
+}
+
+void SideWindow_AddArena(SideWindowPage *page, int view) {
+    const MwuiCells at = k_windows[page->window], room = SideWindow_Room(page->window);
+    SideWindow_Add(page, (MwuiNode){.kind = MWUI_VIEWPORT, .id = view, .window = MWUI_WINDOW_ARENA, .floats = 1, .cells = at});
+    const int first = page->count;
+    SideWindow_AddBlack(page);
+    SideWindow_AddGlass(page);
+    SideWindow_Add(page, SideWindow_Line(page->window, "=. . . .", UI_FONT_STYLE_THIN_GOLD, room.y + 0.5f * (room.h - DOTS_H), DOTS_H));
+    for (int i = first; i < page->count; i++) {
+        page->node[i].waits = 1;
     }
 }
 
@@ -106,5 +128,6 @@ void SideWindow_AddCaption(SideWindowPage *page, const char *key) {
 }
 
 MwuiNode SideWindow_Page(const SideWindowPage *page) {
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = page->node, .child_count = page->count};
+    const bool right = page->window == SIDE_WINDOW_RIGHT_UPPER || page->window == SIDE_WINDOW_RIGHT_LOWER;
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = right ? MWUI_HOLD_RIGHT : MWUI_HOLD_LEFT, .children = page->node, .child_count = page->count};
 }

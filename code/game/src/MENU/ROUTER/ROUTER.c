@@ -21,6 +21,7 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/title_state.h"
+#include "ui/screens/trials_screens.h"
 
 /** Screen owner of the main menu, whose opening clears the previous match. */
 static constexpr int ROUTER_OWNER_MAIN_MENU = 3;
@@ -140,7 +141,7 @@ void G_MenuFrameTick(double seconds, bool authored) {
     if (UI_ScreenTop(UI_LAYER_MENU) == OPT_PAGE_CREDITS) {
         Options_CreditsStep(seconds);
     }
-    Menu_StepTrialBox();
+    Menu_StepTrialDrawer(seconds);
     if (authored) {
         Menu_StepArenaView();
     }
@@ -193,6 +194,9 @@ void G_MenuClosed(int owner) {
     /* The Options page over the mission tree takes its console off with it. The pause keeps its own until it ends. */
     if (owner == PAUSE_PAGE_OPTIONS && !G_MatchPaused()) {
         ConsoleFrame_Set(nullptr);
+    }
+    if (owner == TRIALS_OWNER_CATALOG || owner == TRIALS_OWNER_OPTIONS) {
+        G_TrialsMapClosed();
     }
     router_note_world();
 }

@@ -74,11 +74,11 @@ void Menu_DrawModels(void);
 void Menu_StepArenaView(void);
 
 /**
- * Steps the box over the map of a trial for two or of a run, once a tick after its frame was built. The box floats over the end of the map the
- * selector is not in (ui/screens/trial_box.h). The arena view goes there first and the page follows with the next tick, so the
- * picture and its window move together.
+ * Steps the drawer over a map of the Trials (ui/screens/trial_drawer.h) once a tick: its slide, the glide of the map under it and what
+ * both sound. The arena comes through the glass of its window once the drawer stands and the arena is loaded.
+ * @param seconds Length of the tick.
  */
-void Menu_StepTrialBox(void);
+void Menu_StepTrialDrawer(double seconds);
 
 /**
  * Tells whether the arena page shows the entry its cursor stands on: the head of a Gauntlet, the plan of a pack arena, or an

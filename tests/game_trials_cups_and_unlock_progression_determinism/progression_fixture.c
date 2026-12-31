@@ -138,6 +138,7 @@ int Fixture_TopScreen(void) {
 }
 
 void Fixture_ClearScreens(void) {
+    G_TrialsMapClosed(); /* as the router says when a map closes */
     s_stack_count = 0;
     s_match_starts = 0;
 }

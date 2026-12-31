@@ -6,7 +6,9 @@ Loadout. This is its canonical name in code, comments and docs.
 ## Kinds
 
 - Asymmetric: Trials Level Select and Gauntlet. The left console holds the portrait or text bay, the OPTIONS strap and
-  the 3D preview bay (the arena or the skull). A narrow bar closes the right edge of the screen.
+  the 3D preview bay (the skull) or dark glass. A narrow bar closes the right edge of the screen.
+- Drawer: the maps of the Trials. The right console of the cartridge slides out over the map and the bar when a stage is tapped, and
+  slides in on back. Its upper bay says the name, the mode and the goal of the stage and its lower bay shows the arena. Its strap is off.
 - Symmetric: Character Select and Weapon Loadout. The right console mirrors the left one about the centre column and
   the screen sits between them. The screen registry marks these with `NEEDS_WIDE_RIGHT_BAR`.
 
@@ -17,7 +19,7 @@ Loadout. This is its canonical name in code, comments and docs.
 - Screen: the columns between the consoles, where the rock screen and its map live.
 - Upper bay, strap and lower bay of each console. The strap is the OPTIONS bar and never leaves its console.
 - Title band over the screen, such as TRIAL OF TUROK or GAUNTLET.
-- Label band under the screen, such as PROVING GROUNDS or CROSSROADS.
+- Label band under the screen, such as CROSSROADS.
 
 ## Layout rules
 
@@ -28,8 +30,11 @@ Loadout. This is its canonical name in code, comments and docs.
 - The rock behind the frame fills the window and never moves a box.
 - The upper and the lower bay of the left console are its side windows. What a page writes or shows there keeps five cells of glass to
   the steel on every side, stands in the middle and shrinks when it is wider than that room.
-- A bay beside a weapon rack widens with the window. The bays of two fighters, of the map of a run and of the options over a
+- A bay beside a weapon rack widens with the window. The bays of two fighters, of every map of the Trials and of the options over a
   paused match are narrow: they keep the width of the cartridge in every window.
+- From back to front a map of the Trials has its glass, the map, the left console, the bar, the arena and the drawer. The map keeps its
+  size. It glides under the left console until the chosen stage stands five cells clear of the drawer, and back when the drawer is in.
+- The drawer slides 102 cells, out in 12 ticks and in in 10. The arena shows only while the drawer stands, so its picture never moves.
 
 ## Code and tests
 
@@ -40,6 +45,7 @@ Loadout. This is its canonical name in code, comments and docs.
 - `code/ui/screens/select_rack.c` holds the two consoles, the bays and the racks of character select, weapon select and the items
   of a Trials run. `select_screens.c` and `weapon_select.c` fill them.
 - `code/ui/screens/trials_screens.c` and `match_screens.c` place the consoles of their pages.
+- `code/ui/screens/trial_drawer.c` holds how far the drawer is out and how far the map glides. `trial_drawer_page.c` draws it.
 - `code/ui/screens/bay_view.c` turns the box of a bay into pixels, for the page and for the 3D the game draws in it.
 - `code/ui/screens/wire_line.c` draws the lines of a map and the wire from a weapon icon to its model.
 - `code/ui/mwui_menu.c` maps cells to pixels.

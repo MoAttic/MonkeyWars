@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The two windows in the steel of the left console: the upper one with words, a model or a fighter, and the lower one with the
+ * @module The two windows in the steel of a console: the upper one with words, a model or a fighter, and the lower one with the
  * arena, a plan, an emblem or numbers. Every page of a console takes its glass, its shutter, its words and its pictures from here.
+ * The windows of the right console are the mirror of the left ones.
  *
  * The openings are those of picture 0003 of the menu archive. Words and pictures of a page stand in the room of a window, which keeps
  * SIDE_WINDOW_PAD cells of glass on every side, so nothing touches or crosses the steel. All of it is in cells of a square page held
- * to the left, so it is the same in every window shape.
+ * to the side of the console, so it is the same in every window shape.
  */
 #ifndef UI_SCREENS_SIDE_WINDOW_H
 #define UI_SCREENS_SIDE_WINDOW_H
@@ -20,11 +21,13 @@ extern "C" {
 #endif
 
 /** The windows. */
-typedef enum SideWindow { SIDE_WINDOW_UPPER, SIDE_WINDOW_LOWER, SIDE_WINDOWS } SideWindow;
+typedef enum SideWindow { SIDE_WINDOW_UPPER, SIDE_WINDOW_LOWER, SIDE_WINDOW_RIGHT_UPPER, SIDE_WINDOW_RIGHT_LOWER, SIDE_WINDOWS } SideWindow;
 
 /** The box of each window. The glass of the upper one runs a cell under the steel. The lower one is where the game draws the arena. */
 #define SIDE_WINDOW_UPPER_CELLS {18, 15, 66, 80}
 #define SIDE_WINDOW_LOWER_CELLS CONSOLE_BAY_ARENA
+#define SIDE_WINDOW_RIGHT_UPPER_CELLS {200, 15, 66, 80}
+#define SIDE_WINDOW_RIGHT_LOWER_CELLS CONSOLE_BAY_DRAWER
 
 /** The cells of glass between the steel and what stands in a window. */
 constexpr float SIDE_WINDOW_PAD = 5.0f;
@@ -125,6 +128,19 @@ void SideWindow_Add(SideWindowPage *page, MwuiNode node);
 void SideWindow_AddGlass(SideWindowPage *page);
 
 /**
+ * Adds what is behind the glass of a window that has something moving under its page: black, so nothing shows through.
+ * @param page The page.
+ */
+void SideWindow_AddBlack(SideWindowPage *page);
+
+/**
+ * Adds the window on the arena, as SIDE_WINDOW_ARENA has it. It floats, so what comes before it on the page is cut out of its box.
+ * @param page The page.
+ * @param view The id of the window.
+ */
+void SideWindow_AddArena(SideWindowPage *page, int view);
+
+/**
  * Adds some lines.
  * @param page The page.
  * @param lines The lines.
@@ -147,7 +163,7 @@ void SideWindow_AddCounts(SideWindowPage *page, const SideWindowCount *counts, i
 void SideWindow_AddCaption(SideWindowPage *page, const char *key);
 
 /**
- * Gives the page as a node, held to the left.
+ * Gives the page as a node, held to the side of its console.
  * @param page The page.
  * @return The node, whose children are those of the page.
  */

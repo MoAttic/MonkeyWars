@@ -10,6 +10,7 @@
 #include "motech/status.h"
 #include "ui/portrait_key.h"
 #include "ui/screens/map_graph.h"
+#include "ui/screens/trial_drawer.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
@@ -170,7 +171,8 @@ int TrialMap_Build(const TrialMap *map, MwuiNode pages[TRIAL_MAP_PAGES]) {
             links[count++] = (MapLink){.from = map->link[i].from, .to = map->link[i].to};
         }
     }
-    const MapGraph graph = {.place = places, .places = map->rooms + PEEK_ROWS, .link = links, .links = count, .pane = pane(), .wheels = true};
+    const MapGraph graph = {.place = places, .places = map->rooms + PEEK_ROWS, .link = links, .links = count, .pane = pane(), .wheels = true,
+                            .taps = true, .left = TrialDrawer_Glide()};
     if (!MapGraph_Build(&graph, nodes, sizeof nodes / sizeof nodes[0], pages)) {
         (void)fprintf(stderr, "trials: the map of the run does not fit its nodes\n");
     }

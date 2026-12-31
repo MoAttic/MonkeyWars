@@ -24,6 +24,7 @@
 #include "ui/weapon_icon.h"
 #include "ui/mwui_input.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/trial_drawer.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
@@ -140,6 +141,7 @@ static TrialsRun *climb(unsigned seed, int seats, s8 character) {
     Com_Text(UI_SelectStateGet()->trial.campaign.graph, TRIALS_KEY_BYTES, "%s", TRIALS_ENDLESS_KEY);
     s_open_status = s_close_status = MOTECH_OK;
     s_depth = s_opened = s_starts = 0;
+    G_TrialsMapClosed();
     Test_Check(TrialsFlow_Begin() == MOTECH_OK, "the climb starts");
     s_stack[s_depth++] = TRIALS_OWNER_CATALOG;
     return TrialsFlow_Run();
@@ -168,22 +170,47 @@ static int empty_column(const TrialsRun *run, int seat) {
 
 /* ---- a room -------------------------------------------------------------------------------------------------------------- */
 
-/** A room starts its match with nothing before it, on the first level and with a full bag and arsenal on the second one. */
+/** Taps a room: the first tap shows it in the drawer, the second one starts it. */
+static void tap_twice(const TrialsRun *run, int starts) {
+    const int room = TRIALS_ID_ROOM_FIRST + run->at;
+    Test_Check(act(MWUI_ACT_ACTIVATE, room, 0) == MOTECH_OK && s_starts == starts && TrialDrawer_IsOut(), "a first tap shows the room and starts nothing");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && !TrialDrawer_IsOut() && top() == TRIALS_OWNER_CATALOG, "back hides it and stays on the map");
+    Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_DRAWER, 0) == MOTECH_OK && s_starts == starts, "a drawer on its way in starts nothing");
+    Test_Check(act(MWUI_ACT_ACTIVATE, room, 0) == MOTECH_OK && s_starts == starts && s_opened == 0, "a tap shows it again");
+    Test_Check(act(MWUI_ACT_ACTIVATE, starts % 2 == 0 ? room : TRIALS_ID_DRAWER, 0) == MOTECH_OK && s_opened == 0 && s_starts == starts + 1,
+               "and the next one, on the room or on the drawer, starts it at once");
+}
+
+/** With the drawer out, a tap on another room shows that one, and a step to it does too. */
+static void another_room_shows_first(void) {
+    TrialsRun *run = nullptr;
+    for (unsigned seed = 1; seed <= SEEDS && (run == nullptr || run->page.rooms == 0 || TrialsPage_Room(&run->page, run->at)->opens < 2); seed++) {
+        run = climb(seed, 1, FIGHTER);
+    }
+    const TrialsRoom start = *TrialsPage_Room(&run->page, run->at);
+    const TrialsResult won = {.won = true};
+    Test_Check(start.opens >= 2 && TrialsRun_Enter(run) == MOTECH_OK && TrialsRun_Finish(run, &won) == MOTECH_OK, "a start with two branches is won");
+    const int first = TRIALS_ID_ROOM_FIRST + start.open[0], second = TRIALS_ID_ROOM_FIRST + start.open[1];
+    Test_Check(act(MWUI_ACT_FOCUS, first, 0) == MOTECH_OK && !TrialDrawer_IsOut(), "a step opens no drawer");
+    Test_Check(act(MWUI_ACT_ACTIVATE, second, 0) == MOTECH_OK && TrialDrawer_IsOut() && run->at == start.open[1] && s_starts == 0, "a tap on another room shows it");
+    Test_Check(act(MWUI_ACT_ACTIVATE, first, 0) == MOTECH_OK && TrialDrawer_IsOut() && run->at == start.open[0] && s_starts == 0, "and so does one with the drawer out");
+    Test_Check(act(MWUI_ACT_FOCUS, second, 0) == MOTECH_OK && TrialDrawer_IsOut() && s_starts == 0, "a step keeps it out");
+    Test_Check(act(MWUI_ACT_ACTIVATE, second, 0) == MOTECH_OK && s_starts == 1, "and shows the room, so the next tap goes on");
+}
+
+/** A room starts its match with nothing but its drawer before it, on the first level and with a full bag and arsenal on the second one. */
 static void rooms_start_at_once(void) {
     for (int seats = 1; seats <= 2; seats++) {
         TrialsRun *run = climb(7, seats, FIGHTER);
         Test_Check(run->arsenal != 0, "the start is in the arsenal");
         Test_Check(act(MWUI_ACT_FOCUS, TRIALS_ID_ROOM_FIRST + run->at, 0) == MOTECH_OK && s_opened == 0, "the cursor opens nothing");
-        Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_ROOM_FIRST + run->at, 0) == MOTECH_OK && s_opened == 0 &&
-                       s_starts == 1,
-                   "the first level starts at once");
+        tap_twice(run, 0);
+        G_TrialsMapClosed(); /* the match begins */
         const TrialsResult won = {.won = true};
         Test_Check(TrialsRun_Enter(run) == MOTECH_OK && TrialsRun_Finish(run, &won) == MOTECH_OK, "the first level is won");
         run->arsenal = 0xFFFE;
         memset(run->bag, 1, sizeof run->bag);
-        Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_ROOM_FIRST + run->at, 0) == MOTECH_OK && s_opened == 0 &&
-                       s_starts == 2,
-                   "the second level starts at once, whatever was won");
+        tap_twice(run, 1);
         Test_Check(!was_opened(UI_SELECT_OWNER_EQUIPMENT) && !was_opened(UI_SELECT_OWNER_BAG), "with no way round");
     }
 }
@@ -404,17 +431,6 @@ static const MwuiBox *row_of(const Page *page, int id) {
     return found;
 }
 
-/** Finds the solved box of the words of a key, or nullptr. */
-static const MwuiBox *words_of(const Page *page, const char *key) {
-    for (int i = 0; i < page->count; i++) {
-        const MwuiNode *node = page->boxes[i].node;
-        if (node->kind == MWUI_LABEL && node->text_key != nullptr && strcmp(node->text_key, key) == 0) {
-            return &page->boxes[i];
-        }
-    }
-    return nullptr;
-}
-
 /** Tells whether the page has a window of an id. */
 static bool has_view(const Page *page, int id) {
     bool found = false;
@@ -494,17 +510,12 @@ static void clicks_reach_the_bar(void) {
             const float w = sizes[s][0], h = sizes[s][1];
             lay_out(&page, w, h, 0);
             const MwuiRect stage = row_of(&page, room)->rect;
-            const MwuiBox *name = words_of(&page, "trials.name"), *mode = words_of(&page, "trials.mode");
-            Test_Check(name != nullptr && mode != nullptr, "the page names the room and its mode");
-            Test_Check(mode->node->fits && mode->rect.x1 > mode->rect.x0 && mode->rect.y0 >= stage.y1 && mode->rect.y1 <= h,
-                       "the mode stands under the map and shrinks to its box");
-            Test_Check(name->rect.y1 < row_of(&page, TRIALS_ID_LOADOUT)->rect.y0, "the box over the map names the room and the bar does not");
-            Test_Check(has_view(&page, TRIALS_ID_VIEW_BAR) && has_view(&page, TRIALS_ID_VIEW_LOWER) == (seats == 2),
-                       "the arena is in the box for one and for two, and the lower bay holds the second fighter alone");
-            float edge = mode->rect.x1; /* the words of the room stand left of the bar */
+            Test_Check(!has_view(&page, TRIALS_ID_VIEW_DRAWER) && has_view(&page, TRIALS_ID_VIEW_LOWER) == (seats == 2),
+                       "the arena is not on the map, and the lower bay holds the second fighter alone");
+            float edge = 0.0f;
             for (size_t i = 0; i < sizeof ids / sizeof ids[0]; i++) {
                 const MwuiRect at = row_of(&page, ids[i])->rect;
-                Test_Check(at.x0 >= edge && at.x1 <= w && at.y0 >= stage.y1 && at.y1 <= h && at.x1 - at.x0 > 3.0f * (at.y1 - at.y0),
+                Test_Check(at.x0 >= edge && at.x1 <= w && at.y0 >= stage.y1 && at.y1 <= h && at.x1 - at.x0 > 2.2f * (at.y1 - at.y0),
                            "the buttons stand in a row under the map");
                 edge = at.x1;
                 page.nav = (MwuiNav){.focus = room};
@@ -528,6 +539,7 @@ int main(void) {
     g_localPlayerProfiles[1].player = -1;
     UI_ScreensTrials();
     rooms_start_at_once();
+    another_room_shows_first();
     loadout_comes_back();
     racks_of_a_climb_are_packed();
     confirm_never_sticks();

@@ -162,7 +162,9 @@ enum {
     MWUI_EVENT_FIGHTER = 4096, /* its character is taken */
     MWUI_EVENT_SKILL = 8192,   /* its level turns or is taken */
     MWUI_EVENT_SKIN = 16384,   /* its skin turns or is taken */
-    MWUI_EVENT_TEAM = 32768    /* its team turns or is taken */
+    MWUI_EVENT_TEAM = 32768,   /* its team turns or is taken */
+    MWUI_EVENT_SLIDE = 65536,  /* a drawer of steel starts to slide over the page */
+    MWUI_EVENT_LAND = 131072   /* it comes to its end */
 };
 
 typedef enum { MENU_PHASE_CLOSED = 0, MENU_PHASE_ENTER, MENU_PHASE_OPEN, MENU_PHASE_EXIT } MenuPhase;

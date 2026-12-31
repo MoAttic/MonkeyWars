@@ -139,7 +139,7 @@ static void pause_trial_loadouts(PauseView *view) {
     int seats[MENU_TRIAL_FIGHTERS];
     const int seated = Menu_TrialSeats(seats);
     view->fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1;
-    view->narrow = Menu_TrialBox();
+    view->narrow = true; /* as on the map it stands over, whose drawer has its room beside narrow bays */
     for (int i = 0; i < seated; i++) {
         view->loadout[i].badges = Menu_TrialLoadout(seats[i], view->loadout[i].badge, CONSOLE_FRAME_BADGES);
     }

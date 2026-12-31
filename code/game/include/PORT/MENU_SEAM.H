@@ -40,6 +40,8 @@ int G_MenuSelectAction(int owner, const MwuiAction *action);
 int G_MenuMatchAction(int owner, const MwuiAction *action);
 /** Handles trials catalog, map, stats, and reset actions. */
 int G_MenuTrialsAction(int owner, const MwuiAction *action);
+/** Forgets the stage the cursor stood on and puts the drawer away, once a map of the Trials has closed. */
+void G_TrialsMapClosed(void);
 /** Handles the actions of HONORS, PLAYER AWARDS and CAREER STATS. */
 int G_MenuHonorsAction(int owner, const MwuiAction *action);
 /** Handles match results and model preview actions. */

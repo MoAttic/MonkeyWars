@@ -172,7 +172,8 @@ struct MwuiNode {
     int window;           /* a viewport: 1 leaves the wallpaper open over it, so the 3D drawn under the menu shows there, and
                              MWUI_WINDOW_ARENA does so while the arena has a picture */
     int floats;           /* a window: 1 for one that floats over the page. The pictures, fills and marks before it in the tree are
-                             cut out of its box, so none of them is drawn over the 3D there. Its rows still take the pointer */
+                             cut out of its box, so none of them is drawn over the 3D there. Its rows still take the pointer. A page
+                             may have several */
     int slides;           /* a window: 1 for one the game draws in while the doors move. Any other is shut black for as long, since
                              nothing covers what lies behind it */
     int waits;            /* 1 for a part of the glass that stands in the window on the arena until the arena has a picture. Its

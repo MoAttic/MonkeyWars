@@ -9,6 +9,7 @@
 #include <stdio.h>
 
 #include "ui/screens/map_graph.h"
+#include "ui/screens/trial_drawer.h"
 
 /** A stage: its middle and its look. */
 typedef struct TreeStage {
@@ -128,7 +129,8 @@ void TrialTree_Build(const TrialsCatalog *catalog, MwuiNode pages[TRIAL_TREE_PAG
                                .alpha = light_of(catalog->stage[i]), .row = open ? row_of(i) : 0,
                                .done = catalog->stage[i] == TRIAL_STAGE_FINISHED, .step = &steps[i]};
     }
-    const MapGraph map = {.place = places, .places = TRIALS_LEVEL_COUNT, .link = k_links, .links = LINKS};
+    const MapGraph map = {.place = places, .places = TRIALS_LEVEL_COUNT, .link = k_links, .links = LINKS, .taps = true,
+                          .left = TrialDrawer_Glide()};
     if (!MapGraph_Build(&map, nodes, sizeof nodes / sizeof nodes[0], pages)) {
         (void)fprintf(stderr, "trials: the mission tree does not fit its nodes\n");
     }

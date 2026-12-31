@@ -8,6 +8,7 @@
 
 extern s32 Achieve_CountEarnedAchievements(s32 index);
 
+/** Taps a trial once. */
 static int press_trial(int trial) {
     const MwuiAction action = {.kind = MWUI_ACT_ACTIVATE, .id = TRIALS_ID_LEVEL_FIRST + trial};
     return G_MenuTrialsAction(TRIALS_OWNER_CATALOG, &action);
@@ -17,6 +18,7 @@ static int press_trial(int trial) {
  * shut. */
 static void check_map(int next) {
     TrialsCatalog catalog;
+    Fixture_ClearScreens(); /* the map opens */
     Test_Check(G_TrialsCatalog(&catalog) == MOTECH_OK, "the map is read");
     for (int trial = 0; trial < TRIALS; trial++) {
         const TrialStage expected = trial < next    ? TRIAL_STAGE_FINISHED
@@ -41,6 +43,7 @@ static void check_ladder(void) {
             Test_Check(press_trial(later) == MOTECH_ERR_INVALID, "a shut trial starts nothing");
         }
         Fixture_ClearScreens();
+        Test_Check(press_trial(trial) == MOTECH_OK && Fixture_TopScreen() < 0, "a first tap starts nothing");
         Test_Check(press_trial(trial) == MOTECH_OK &&
                        Fixture_TopScreen() == PAUSE_SCREEN_START && g_selectedLevelId == trial,
                    "the open trial starts its own level");
@@ -61,6 +64,7 @@ static void check_ladder(void) {
             Test_Check(Fixture_SameBytes(&taken, profile, sizeof taken),
                        "a replay rewards nothing");
             TrialsCatalog catalog;
+            Fixture_ClearScreens();
             Test_Check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.focus == trial + 1,
                        "the cursor moves to the trial a win opens");
         }

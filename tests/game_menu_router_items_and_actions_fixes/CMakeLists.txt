@@ -14,7 +14,7 @@ set(units
     "${menu}/TITLE/MENU_TITLEACTION.c"
     "${menu}/MODELS/MENU_MODELS.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/bay_view.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_box.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_drawer.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_steel.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c"

@@ -125,6 +125,10 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
     (void)action;
     return owner;
 }
+static int s_maps_closed;
+void G_TrialsMapClosed(void) {
+    s_maps_closed++;
+}
 int G_MenuHonorsAction(int owner, const MwuiAction *action) {
     (void)action;
     return owner;
@@ -438,6 +442,11 @@ static void check_router(void) {
     Test_Check(!G_FrontendActive(), "closing the frontend again is harmless");
     G_MenuClosed(-1);
     Test_Check(s_world == 0, "no screen leaves no world behind the menu");
+    Test_Check(s_maps_closed == 0, "no map was left");
+    G_MenuClosed(10);
+    G_MenuClosed(15);
+    G_MenuClosed(20020);
+    Test_Check(s_maps_closed == 2, "each of the two maps of the Trials forgets its stage and its drawer as it closes");
 
     const MwuiAction below = {.kind = MWUI_ACT_ACTIVATE, .id = INT_MIN};
     const MwuiAction above = {.kind = MWUI_ACT_ADJUST, .id = INT_MAX, .delta = INT_MIN};

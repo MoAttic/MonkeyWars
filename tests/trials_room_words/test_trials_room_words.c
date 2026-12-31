@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* What the game says about a room of a Trials run: its name and its mode under the map, and the lines over the flythrough of its
+/* What the game says about a room of a Trials run: its name and its mode in the drawer over the map, and the lines over the flythrough of its
  * arena. The real flow, map page and flythrough run over the game library. The level names, the pack arena, the models and the
  * screen registry are stand ins, and the rooms are written into a started run. */
 #include <stdio.h>
@@ -32,7 +32,6 @@ extern struct Preset *g_currentStagePreset;
 enum { MODE_ONE_PLAYER = 1, LINES = 5, LINE_BYTES = 40 };
 
 static const Pack_Arena s_yard = {.level = PACK_LEVEL_FIRST, .name = "fixture:yard", .title = "THE LONG YARD OF THE FIXTURE PACK, NO 1"};
-static UI_ScreenDef s_map;
 
 /* ---- the stand ins ---- */
 
@@ -46,9 +45,7 @@ void *Scene_FindActorDefinition(Shared_World *world, s32 kind, s32 character) {
     return nullptr;
 }
 int UI_ScreenRegister(const UI_ScreenDef *def) {
-    if (def->owner == TRIALS_OWNER_CATALOG) {
-        s_map = *def;
-    }
+    (void)def;
     return MOTECH_OK;
 }
 static MoTechFsKind level_kind(void *user, const char *path) {
@@ -138,8 +135,8 @@ static void check_words(void) {
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         const Case *want = &cases[i];
         enter(&want->room);
-        Test_Check(strcmp(s_map.text(s_map.state, "trials.name"), want->name) == 0, "the bar names the arena or the boss alone");
-        Test_Check(strcmp(s_map.text(s_map.state, "trials.mode"), want->mode) == 0, want->mode);
+        Test_Check(strcmp(G_TrialsName(), want->name) == 0, "the drawer names the arena or the boss alone");
+        Test_Check(strcmp(G_TrialsMode(), want->mode) == 0, want->mode);
 
         Scene_ShowResultsGoal();
         const struct Shared_MenuContext *intro = g_cinemaSequenceState;

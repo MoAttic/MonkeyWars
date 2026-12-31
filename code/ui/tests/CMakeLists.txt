@@ -24,15 +24,15 @@ ui_unit(select_category test_select_category.c)
 ui_unit(select_corners test_select_corners.c)
 ui_unit(steel_tile test_steel_tile.c "${UI_SRC}/screens/steel_tile.c")
 ui_unit(badge_grid test_badge_grid.c "${UI_SRC}/screens/badge_grid.c")
-ui_unit(trial_box test_trial_box.c "${UI_SRC}/screens/trial_box.c")
-ui_unit(bay_view test_bay_view.c "${UI_SRC}/screens/bay_view.c" "${UI_SRC}/screens/trial_box.c" "${UI_SRC}/screens/console_frame.c" "${UI_SRC}/screens/console_steel.c" "${UI_SRC}/screens/console_strap.c" "${UI_SRC}/mwui_menu.c"
+ui_unit(trial_drawer test_trial_drawer.c "${UI_SRC}/screens/trial_drawer.c")
+ui_unit(bay_view test_bay_view.c "${UI_SRC}/screens/bay_view.c" "${UI_SRC}/screens/console_frame.c" "${UI_SRC}/screens/console_steel.c" "${UI_SRC}/screens/console_strap.c" "${UI_SRC}/mwui_menu.c"
     "${UI_SRC}/mwui_theme.c")
 ui_unit(console_steel test_console_steel.c "${UI_SRC}/screens/console_steel.c" "${UI_SRC}/mwui_menu.c" "${UI_SRC}/mwui_theme.c")
 ui_unit(console_strap test_console_strap.c "${UI_SRC}/screens/console_strap.c" "${UI_SRC}/mwui_menu.c" "${UI_SRC}/mwui_theme.c")
 # Weapon select runs whole with the shared steel, its wires, the keys of its pictures and the layout. The registry, the words, the packs
 # and the game are faked.
 ui_unit(weapon_select test_weapon_select.c "${UI_SRC}/screens/weapon_select.c" "${UI_SRC}/screens/select_rack.c" "${UI_SRC}/screens/console_steel.c" "${UI_SRC}/screens/console_strap.c"
-    "${UI_SRC}/screens/wire_line.c" "${UI_SRC}/screens/bay_view.c" "${UI_SRC}/screens/trial_box.c" "${UI_SRC}/screens/steel_tile.c"
+    "${UI_SRC}/screens/wire_line.c" "${UI_SRC}/screens/bay_view.c" "${UI_SRC}/screens/steel_tile.c"
     "${UI_SRC}/weapon_icon.c"
     "${UI_SRC}/mwui_menu.c" "${UI_SRC}/mwui_theme.c")
 foreach(name IN ITEMS bay_view console_steel console_strap weapon_select)
@@ -52,7 +52,7 @@ ui_unit(shade test_ui_shade.c "${UI_SRC}/ui_shade.c")
 if(TARGET rw_ui)
     ui_unit(scene test_ui_scene.c)
     ui_unit(menu_transition test_menu_transition.c)
-    ui_unit(trial_hover test_trial_hover.c)
+    ui_unit(trial_drawer_page test_trial_drawer_page.c)
     ui_unit(boot test_ui_boot.c "${PROJECT_SOURCE_DIR}/packaging/native/inst_png.c")
     # The PNG writer names its header from the source root.
     target_include_directories(ui_test_boot PRIVATE "${PROJECT_SOURCE_DIR}")
@@ -88,7 +88,7 @@ if(TARGET rw_ui)
         "${PROJECT_SOURCE_DIR}/code/game/src/MENU/OPTIONTRANSITION/OPTIONTRANSITION.c")
     target_compile_definitions(ui_test_menu_transitions PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C)
     target_compile_options(ui_test_menu_transitions PRIVATE -UNDEBUG -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
-    foreach(name scene boot assets console message text screen prompt_marks steel_caps dynamic_caps button_icons prompt_line hud_flash cursor fade menu_parity players_options pause_overlay create_match arena_page menu_transitions menu_transition trial_hover)
+    foreach(name scene boot assets console message text screen prompt_marks steel_caps dynamic_caps button_icons prompt_line hud_flash cursor fade menu_parity players_options pause_overlay create_match arena_page menu_transitions menu_transition trial_drawer_page)
         target_link_libraries(ui_test_${name} PRIVATE "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>"
             Threads::Threads)
     endforeach()

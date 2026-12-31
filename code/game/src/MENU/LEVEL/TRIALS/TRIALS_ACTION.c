@@ -32,6 +32,7 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/trial_drawer.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
@@ -59,7 +60,7 @@ constexpr int TRIALS_NAME_BYTES = 64;
 
 /** The name of the trial under the cursor. */
 static char trials_name[TRIALS_NAME_BYTES];
-/** The trial the cursor goes back to when the options over the map close, or TRIALS_NOT_KEPT. */
+/** The trial the cursor stands on as long as the map is open, however often its page is built, or TRIALS_NOT_KEPT for a map that opens. */
 constexpr int TRIALS_NOT_KEPT = -1;
 static int trials_kept = TRIALS_NOT_KEPT;
 /** The place of the Trial chosen last in the list. */
@@ -166,7 +167,7 @@ static int trials_pads(void) {
  * @return MOTECH_OK or the refusal of the Options page, which leaves the tree as it was.
  */
 static int trials_options(void) {
-    ConsoleFrame frame = {.up = true, .narrow = Menu_TrialBox(), .fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1};
+    ConsoleFrame frame = {.up = true, .narrow = true, .fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1};
     int seats[MENU_TRIAL_FIGHTERS];
     const int seated = Menu_TrialSeats(seats);
     for (int i = 0; i < seated; i++) {
@@ -176,10 +177,13 @@ static int trials_options(void) {
     const int opened = UI_ScreenOpen(TRIALS_NEXT_OPTIONS);
     if (opened != MOTECH_OK) {
         ConsoleFrame_Set(nullptr);
-        return opened;
     }
-    trials_kept = g_trialCatalogue.selection;
-    return MOTECH_OK;
+    return opened;
+}
+
+void G_TrialsMapClosed(void) {
+    trials_kept = TRIALS_NOT_KEPT;
+    TrialDrawer_Shut();
 }
 
 /**
@@ -204,14 +208,44 @@ static int trials_quit(const MwuiAction *action) {
 }
 
 /**
- * Answers the mission tree: the stage under the cursor shows its name, a chosen stage starts its trial, the strap opens the
- * options and back asks whether to leave. Back on the map of a run leads to the list, for the run is kept.
+ * Goes on from the drawer into the trial it shows.
+ * @return MOTECH_OK or the refusal of the start.
+ */
+static int trials_start(void) {
+    const struct ResultsOptionEntry *stage = &g_trialCatalogueStages[g_trialCatalogue.selection];
+    /* The play mode stays: it picks the preset of the two player trial. */
+    Random_SetSelectedStage(stage->first, stage->second);
+    return G_PauseOpenMatchStart(); /* over the map, so back from the notice is the map again */
+}
+
+/**
+ * Moves the cursor of the mission tree to a trial. A page with the drawer out says its new words at once.
+ * @param owner The page of the tree.
+ * @param trial The trial, which is open.
+ * @param drawn Whether the page is built again in any case.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a level with no name.
+ */
+static int trials_pick(int owner, int trial, bool drawn) {
+    g_trialCatalogue.selection = trial;
+    trials_kept = trial;
+    const int named = trials_read_name(trial);
+    return named == MOTECH_OK && (drawn || TrialDrawer_IsOut()) ? UI_ScreenRefresh(owner) : named;
+}
+
+/**
+ * Answers the mission tree. A step moves the cursor to a stage. A tap on a stage slides the drawer out and shows it there, and a tap on
+ * the stage the drawer shows, or on the drawer, starts its trial. Back slides the drawer in, and with no drawer out it asks whether to
+ * leave. Back on the map of a run leads to the list then, for the run is kept. The strap opens the options.
  * @param owner The page of the tree.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the tree does not own, or MOTECH_ERR_INVALID for a trial that is not open.
  */
 static int trials_catalog(int owner, const MwuiAction *action) {
     const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
+    if (action->kind == MWUI_ACT_BACK && TrialDrawer_IsOut()) {
+        TrialDrawer_Hide();
+        return UI_ScreenRefresh(owner);
+    }
     if (action->kind == MWUI_ACT_BACK) {
         /* A run is kept and goes on from the list. The question stands over the tree, which stays as it is under it. */
         return run ? trials_go(owner, TRIALS_OWNER_SUBMENU) : UI_ScreenOpen(TRIALS_OWNER_QUIT);
@@ -225,6 +259,9 @@ static int trials_catalog(int owner, const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_FOCUS) {
         return MOTECH_OK;
     }
+    if (action->id == TRIALS_ID_DRAWER) {
+        return TrialDrawer_IsOut() ? trials_start() : MOTECH_OK;
+    }
     if (action->id < TRIALS_ID_LEVEL_FIRST || action->id >= TRIALS_ID_LEVEL_FIRST + TRIALS_LEVEL_COUNT) {
         return MOTECH_ERR_NOT_FOUND;
     }
@@ -232,13 +269,14 @@ static int trials_catalog(int owner, const MwuiAction *action) {
     if (!Defs_TestBit(g_trialCatalogue.owned, trial)) {
         return MOTECH_ERR_INVALID;
     }
-    g_trialCatalogue.selection = trial;
     if (action->kind == MWUI_ACT_FOCUS) {
-        return trials_read_name(trial);
+        return trials_pick(owner, trial, false);
     }
-    /* The play mode stays: it picks the preset of the two player trial. */
-    Random_SetSelectedStage(g_trialCatalogueStages[trial].first, g_trialCatalogueStages[trial].second);
-    return G_PauseOpenMatchStart(); /* over the map, so back from the notice is the map again */
+    if (TrialDrawer_IsOut() && trial == g_trialCatalogue.selection) {
+        return trials_start();
+    }
+    TrialDrawer_Show();
+    return trials_pick(owner, trial, true);
 }
 
 /**
@@ -469,7 +507,7 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
     if (trials_kept != TRIALS_NOT_KEPT && Defs_TestBit(map->owned, trials_kept)) {
         map->selection = trials_kept;
     }
-    trials_kept = TRIALS_NOT_KEPT;
+    trials_kept = map->selection;
     u8 *finished = g_localPlayerProfiles[map->player].levelFlags[g_gameSettings.controllerMode - 1];
     const bool all = G_OptionToggle("g_unlockAllTrials");
     *catalog = (TrialsCatalog){.focus = map->selection};

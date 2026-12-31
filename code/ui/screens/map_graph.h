@@ -4,7 +4,8 @@
  * arenas of Create Match. A page lists its places and links as data, wherever it wants them, and gets the nodes of its picture.
  *
  * Everything is drawn from the pictures of the menu archive the mission tree of the cartridge has. Its ways are lines of wire_line.h. A line starts and ends at the edge of its places and
- * its corners meet, whatever the places are. A map holds no state: a page that scrolls moves its places itself, by a MapGlide.
+ * its corners meet, whatever the places are. A map holds no state: a page that scrolls moves its places itself, by a MapGlide
+ * (map_glide.h).
  */
 #ifndef UI_SCREENS_MAP_GRAPH_H
 #define UI_SCREENS_MAP_GRAPH_H
@@ -12,6 +13,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "ui/map_glide.h"
 #include "ui/mwui_menu.h"
 #include "ui/screens/wire_line.h"
 
@@ -66,6 +68,9 @@ typedef struct MapGraph {
     bool lights;   /* the picture of a ring itself lights up under the cursor and the pointer and pulses, as the arenas of the cartridge
                       do, and soft brackets stand around the chosen one, in place of the mark that draws a ring over it */
     bool wheels;   /* the wheel over a place answers ADJUST */
+    bool taps;     /* a press on a place is one on it at once, and the page moves the cursor there. In any other map the first press
+                      only moves the cursor */
+    float left;    /* how far all of the map stands to the left of where its places say */
 } MapGraph;
 
 /** The pages of a map, in the order they are drawn: its links, its places, the rows that take the cursor and the marks over them. */
@@ -86,19 +91,6 @@ bool MapGraph_Build(const MapGraph *map, MwuiNode *nodes, int room, MwuiNode pag
 
 /** The light of a place no way is open to, of one at rest on a map with lights, of one that is open and of one that is finished. */
 enum { MAP_ALPHA_SHUT = 80, MAP_ALPHA_REST = 140, MAP_ALPHA_OPEN = 200, MAP_ALPHA_DONE = 230 };
-
-/** A number that glides towards where it is aimed, as the camera of a map. */
-typedef struct MapGlide {
-    float at, aim;
-} MapGlide;
-
-/**
- * Moves a number on by a time.
- * @param glide The number.
- * @param seconds The time.
- * @return True when it moved.
- */
-bool MapGlide_Step(MapGlide *glide, double seconds);
 
 #ifdef __cplusplus
 }

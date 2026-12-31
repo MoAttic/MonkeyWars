@@ -26,10 +26,8 @@ extern "C" {
 #define CONSOLE_BAY_ARENA {18, 128, 66, 79}
 #define CONSOLE_BAY_SECOND {18, 128, 34, 79}
 
-/** The box over a Trials map (trial_box.h): its box, which widens with the window, and the window on the arena in it, both at the top
- * of the page. trial_box.h moves them to the foot. */
-#define CONSOLE_BAR {105, 3, 158, 56}
-#define CONSOLE_BAR_ARENA {111, 9, 86, 43}
+/** The lower window of the drawer over a Trials map (trial_drawer.h), held to the right: the mirror of the arena on the left. */
+#define CONSOLE_BAY_DRAWER {200, 128, 66, 79}
 
 /** A box of a page that the game draws into, or beside which a part of the page stands. */
 typedef struct BayView {
@@ -70,24 +68,15 @@ typedef struct BayUnits {
 
 /**
  * Answers where the square with the arena lies on a page.
- * @param node_id MATCH_VIEW_ARENA, TRIALS_ID_VIEW_LOWER, TRIALS_ID_VIEW_BAR or PAUSE_VIEW_NOTICE_ARENA.
- * @param narrow Whether the bays of the console keep the width of the cartridge. The bar always stands beside narrow ones.
+ * @param node_id MATCH_VIEW_ARENA, TRIALS_ID_VIEW_LOWER, TRIALS_ID_VIEW_DRAWER or PAUSE_VIEW_NOTICE_ARENA.
+ * @param narrow Whether the bays of the console keep the width of the cartridge. The drawer always does.
  * @param target_w Width of the render target in pixels.
  * @param target_h Height of the render target in pixels.
  * @param out Receives the box in target pixels.
- * @behavior TRIALS_ID_VIEW_BAR is where the box of trial_box.h is aimed, which the page shows a tick later.
+ * @behavior TRIALS_ID_VIEW_DRAWER is where the window of the drawer stands once the drawer is out. It does not move with the slide.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id that is no such square, or MOTECH_ERR_INVALID as BayView_Box.
  */
 [[nodiscard]] int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_h, MwuiRect *out);
-
-/**
- * Answers where the columns of the box over a Trials map lie on its page, from the top of the page to its foot.
- * @param target_w Width of the render target in pixels.
- * @param target_h Height of the render target in pixels.
- * @param out Receives the columns in target pixels.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID as BayView_Box.
- */
-[[nodiscard]] int UI_TrialMapRect(float target_w, float target_h, MwuiRect *out);
 
 /**
  * Finds how the pixels of a target become units of the reference screen of the game.

@@ -412,7 +412,8 @@ static void hear_locked(const Layer *l, unsigned events, MenuSounds *sounds)
                  {MWUI_EVENT_REFUSE, MENU_SOUND_STRAP},     {MWUI_EVENT_STATIC_SOUND, MENU_SOUND_STATIC},
                  {MWUI_EVENT_CHOICE, MENU_SOUND_LAND},      {MWUI_EVENT_SHIFT, MENU_SOUND_TURN},
                  {MWUI_EVENT_FIGHTER, MENU_SOUND_MEDAL},    {MWUI_EVENT_SKILL, MENU_SOUND_PLACE},
-                 {MWUI_EVENT_SKIN, MENU_SOUND_STRAP},       {MWUI_EVENT_TEAM, MENU_SOUND_TICK}};
+                 {MWUI_EVENT_SKIN, MENU_SOUND_STRAP},       {MWUI_EVENT_TEAM, MENU_SOUND_TICK},
+                 {MWUI_EVENT_SLIDE, MENU_SOUND_SLIDE},      {MWUI_EVENT_LAND, MENU_SOUND_LAND}};
     for (size_t i = 0; i < sizeof heard / sizeof heard[0]; ++i)
         if ((events & (unsigned)heard[i].event) != 0)
             menu_sounds_add(sounds, heard[i].sound);
@@ -1369,43 +1370,6 @@ int UI_SceneFocus(int layer)
 }
 
 /**
- * Finds the selector of a layer: the pointer while it gave the last input, else the middle of the focused row.
- * @param layer the layer
- * @param x receives its place across as a share of the target
- * @param y receives its place down as a share of the target
- * @return false for a layer with no scene that takes input, before a first picture and for a focus on no row with an area
- */
-bool UI_SceneSelector(int layer, float *x, float *y)
-{
-    if (!layer_known(layer) || !x || !y)
-        return false;
-    pthread_mutex_lock(&g_lock);
-    const Layer *l = &g_layer[layer];
-    const bool sized = g_target_w > 0.0f && g_target_h > 0.0f;
-    bool found = false;
-    if (l->have && sized && !leaving_locked(l)) {
-        MwuiBox boxes[UI_SCENE_MAX_BOXES];
-        int n = 0;
-        float scale = 0.0f;
-        MoTechPointerPoint at = {l->nav.x, l->nav.y};
-        found = l->nav.pointing;
-        if (!found && solve_scene(&l->scene, g_target_w, g_target_h, boxes, &n, &scale) != 1)
-            n = 0;
-        for (int i = 0; !found && i < n; ++i) {
-            const MwuiRect row = boxes[i].rect;
-            found = boxes[i].focusable && boxes[i].node->id == l->nav.focus && has_area(row);
-            at = (MoTechPointerPoint){0.5f * (row.x0 + row.x1), 0.5f * (row.y0 + row.y1)};
-        }
-        if (found) {
-            *x = at.x / g_target_w;
-            *y = at.y / g_target_h;
-        }
-    }
-    pthread_mutex_unlock(&g_lock);
-    return found;
-}
-
-/**
  * Returns true while any layer holds a scene.
  * @return true on success, false otherwise
  */
@@ -2170,19 +2134,40 @@ static int draw_around_window(void *self, const MoTechQuad *quad)
     return MOTECH_OK;
 }
 
+/** The floating windows of a tree, in tree order, and what draws around each of them and all those after it. */
+typedef struct FloatedPanes {
+    int place[WINDOWS_MAX]; /* where each stands in the tree */
+    FloatedPane under[WINDOWS_MAX];
+    MoTechRendererApi around[WINDOWS_MAX];
+    int count;
+} FloatedPanes;
+
 /**
- * Finds the floating window of a tree. A tree has one at most.
+ * Finds the floating windows of a tree.
+ * @param panes receives them, and outlives what they draw
+ * @param r the renderer
  * @param boxes the solved boxes
  * @param n the box count
- * @return its place in the tree, or 0 for none, since nothing comes before the root
+ * @return false for a tree with more of them than WINDOWS_MAX
  */
-static int find_floating(const MwuiBox *boxes, int n)
+static bool find_floating(FloatedPanes *panes, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
 {
-    int found = 0;
-    for (int i = 0; i < n; ++i)
-        if (boxes[i].node->kind == MWUI_VIEWPORT && boxes[i].node->floats && has_area(boxes[i].rect))
-            found = i;
-    return found;
+    panes->count = 0;
+    for (int i = 0; i < n; ++i) {
+        if (boxes[i].node->kind != MWUI_VIEWPORT || !boxes[i].node->floats || !has_area(boxes[i].rect))
+            continue;
+        if (panes->count == WINDOWS_MAX)
+            return false;
+        panes->place[panes->count++] = i;
+    }
+    for (int i = panes->count - 1; i >= 0; --i) {
+        const MoTechRendererApi *next = i + 1 < panes->count ? &panes->around[i + 1] : r;
+        panes->under[i] = (FloatedPane){.r = next, .window = boxes[panes->place[i]].rect};
+        panes->around[i] = *next;
+        panes->around[i].self = &panes->under[i];
+        panes->around[i].draw_quad = draw_around_window;
+    }
+    return true;
 }
 
 /**
@@ -2415,7 +2400,7 @@ static int draw_picture(const Paint *paint, const MoTechRendererApi *r, const Mw
  * that row: while the row has the focus the image is lit, whatever its own alpha. A layer of a soft pane clears toward the ends of
  * that pane. What comes before a floating window is cut out of its box.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a key the assets do not hold, or MOTECH_ERR_CONTRACT for a pane that does not
- * fit its two ends
+ * fit its two ends and for a tree with too many floating windows
  * @param paint the paint
  * @param r the r
  * @param boxes the boxes
@@ -2423,12 +2408,13 @@ static int draw_picture(const Paint *paint, const MoTechRendererApi *r, const Mw
  */
 static int draw_images(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
 {
-    const int floating = find_floating(boxes, n);
-    FloatedPane under = {.r = r, .window = floating > 0 ? boxes[floating].rect : (MwuiRect){0}};
-    MoTechRendererApi around = *r;
-    around.self = &under;
-    around.draw_quad = draw_around_window;
+    FloatedPanes floated;
+    if (!find_floating(&floated, r, boxes, n))
+        return MOTECH_ERR_CONTRACT;
+    int next = 0; /* the first floating window after the node */
     for (int i = 0; i < n; ++i) {
+        while (next < floated.count && floated.place[next] <= i)
+            ++next;
         const MwuiNode *node = boxes[i].node;
         if (node->kind != MWUI_FILL && node->kind != MWUI_IMAGE && node->kind != MWUI_MARK)
             continue;
@@ -2437,7 +2423,7 @@ static int draw_images(const Paint *paint, const MoTechRendererApi *r, const Mwu
             continue;
         /* The drawing of one node asks its renderer for quads alone, so a layer of a pane takes a copy that cuts them, and so does
          * everything under a floating window. */
-        const MoTechRendererApi *to = i < floating ? &around : r;
+        const MoTechRendererApi *to = next < floated.count ? &floated.around[next] : r;
         SoftPane pane = {.r = to};
         MoTechRendererApi softened = *to;
         if (node->soft.rows > 0.0f) {

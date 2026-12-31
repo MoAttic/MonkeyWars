@@ -1,0 +1,154 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The slide of the drawer over a Trials map and the glide of the map under it: how long each takes, on which curve, how a slide
+ * turns round, and that every stage of the map stands clear of the drawer in every shape of window.
+ */
+#include "ui/screens/trial_drawer.h"
+
+#include <math.h>
+#include <stdio.h>
+
+#include "test_check.h"
+
+/** A tick, the ticks of each slide and the pixels of a cell at 1080 lines. */
+static constexpr double TICK = 1.0 / 60.0;
+enum { TICKS_OUT = 12, TICKS_IN = 10, SECOND = 60 };
+static constexpr float PIXELS = 1080.0f / 222.0f;
+
+/** The columns of a page at 4:3, at 16:9 and in a window wider than the page. */
+static constexpr float SLIM = 296.0f, WIDE = 222.0f * 16.0f / 9.0f, WIDER = 518.0f;
+
+/** Puts the drawer away in a window whose size it knows, with a stage at the far left. */
+static void start(float columns) {
+    TrialDrawer_Shut();
+    TrialDrawer_Clear(0.0f);
+    (void)TrialDrawer_Step(TICK, columns);
+    Test_Check(!TrialDrawer_IsOut() && !TrialDrawer_Shows() && !TrialDrawer_Stands(), "the drawer starts away");
+    const TrialDrawerStep rest = TrialDrawer_Step(TICK, columns);
+    Test_Check(!rest.moved && !rest.leaves && !rest.lands, "and a drawer at rest builds nothing");
+}
+
+/** The drawer slides out by the pixels the story gives for each second tick, in 12 ticks, and sounds once at each end. */
+static void check_out(void) {
+    static const float left[] = {496.0f, 287.0f, 147.0f, 62.0f, 18.0f, 2.0f, 0.0f}; /* pixels to go after 0, 2, 4 ... ticks */
+    start(WIDE);
+    TrialDrawer_Show();
+    Test_Check(TrialDrawer_IsOut() && TrialDrawer_Shows() && !TrialDrawer_Stands(), "a tap sends it out");
+    int leaves = 0, lands = 0;
+    for (int tick = 0; tick <= TICKS_OUT; tick++) {
+        if (tick % 2 == 0) {
+            Test_Check(fabsf(TrialDrawer_Shift() * PIXELS - left[tick / 2]) <= 0.6f, "it is where the story has it");
+        }
+        Test_Check(TrialDrawer_Stands() == (tick == TICKS_OUT), "it stands after 12 ticks and not before");
+        if (tick < TICKS_OUT) {
+            const TrialDrawerStep step = TrialDrawer_Step(TICK, WIDE);
+            Test_Check(step.moved, "every tick of the slide builds the page");
+            leaves += step.leaves;
+            lands += step.lands;
+        }
+    }
+    Test_Check(leaves == 1 && lands == 1 && !TrialDrawer_Step(TICK, WIDE).moved, "it leaves once, lands once and rests");
+    TrialDrawer_Show();
+    Test_Check(TrialDrawer_Stands() && !TrialDrawer_Step(TICK, WIDE).moved, "a drawer that is out stays where it is");
+}
+
+/** It slides in on a smoothstep in 10 ticks. */
+static void check_in(void) {
+    TrialDrawer_Hide();
+    Test_Check(!TrialDrawer_IsOut() && TrialDrawer_Shows() && !TrialDrawer_Stands(), "back sends it in, and no arena shows from then on");
+    for (int tick = 1; tick <= TICKS_IN; tick++) {
+        const TrialDrawerStep step = TrialDrawer_Step(TICK, WIDE);
+        const float t = (float)tick / (float)TICKS_IN;
+        Test_Check(fabsf(TrialDrawer_Shift() - TRIAL_DRAWER_TRAVEL * t * t * (3.0f - 2.0f * t)) < 0.01f, "it starts and ends soft");
+        Test_Check(step.leaves == (tick == 1) && step.lands == (tick == TICKS_IN), "and sounds at both ends");
+        Test_Check(TrialDrawer_Shows() == (tick < TICKS_IN), "it is gone after 10 ticks and not before");
+    }
+}
+
+/** A slide that turns round goes on from where it is, both ways, and never jumps. */
+static void check_turn(void) {
+    start(WIDE);
+    TrialDrawer_Show();
+    for (int turn = 0; turn < 6; turn++) {
+        for (int tick = 0; tick < 3; tick++) {
+            (void)TrialDrawer_Step(TICK, WIDE);
+        }
+        const float before = TrialDrawer_Shift();
+        if (turn % 2 == 0) {
+            TrialDrawer_Hide();
+        } else {
+            TrialDrawer_Show();
+        }
+        Test_Check(fabsf(TrialDrawer_Shift() - before) < 0.01f, "a turn moves nothing");
+        (void)TrialDrawer_Step(TICK, WIDE);
+        const float after = TrialDrawer_Shift();
+        Test_Check(turn % 2 == 0 ? after > before : after < before, "and the next tick goes the other way");
+        Test_Check(after >= 0.0f && after <= TRIAL_DRAWER_TRAVEL, "between the two ends");
+    }
+    TrialDrawer_Shut();
+    Test_Check(!TrialDrawer_Shows() && TrialDrawer_Shift() == TRIAL_DRAWER_TRAVEL && TrialDrawer_Glide() == 0.0f, "a map that is left has it away at once");
+}
+
+/** Lets the map glide until it rests. */
+static int rest(float columns) {
+    int ticks = 0;
+    while (TrialDrawer_Step(TICK, columns).moved) {
+        ticks++;
+        Test_Check(ticks < 4 * SECOND, "a glide ends");
+    }
+    return ticks;
+}
+
+/** The map glides as far as the chosen stage needs, at most 74 cells at 4:3 and 24.7 at 16:9, and comes back with the drawer. */
+static void check_glide(void) {
+    static const struct {
+        float columns, glide;
+    } most[] = {{SLIM, 74.0f}, {WIDE, 24.67f}, {WIDER, 24.67f}, {200.0f, 80.0f}};
+    for (size_t i = 0; i < sizeof most / sizeof most[0]; i++) {
+        const float columns = most[i].columns;
+        start(columns);
+        TrialDrawer_Clear(257.0f); /* the last column of the mission tree */
+        Test_Check(!TrialDrawer_Step(TICK, columns).moved, "a step to a stage moves no map while the drawer is away");
+        TrialDrawer_Show();
+        (void)rest(columns);
+        Test_Check(fabsf(TrialDrawer_Glide() - most[i].glide) < 0.02f, "the longest glide is that of the story");
+        TrialDrawer_Clear(131.0f); /* the first column */
+        (void)rest(columns);
+        Test_Check(TrialDrawer_Glide() == 0.0f, "a stage at the left brings the map back");
+        for (float right = 134.0f; right <= 268.0f; right += 0.5f) { /* no stage is wider than 21 cells */
+            const float wider = 0.5f * (TrialDrawer_Columns() - 284.0f);
+            TrialDrawer_Clear(right);
+            (void)rest(columns);
+            const float ends = right - TrialDrawer_Glide() + wider, drawer = TRIAL_DRAWER_LEFT + 2.0f * wider;
+            Test_Check(ends <= drawer - TRIAL_DRAWER_CLEAR + 0.01f, "every stage stands clear of the drawer");
+            Test_Check(right - 21.0f - TrialDrawer_Glide() + wider >= 102.0f, "and of the left console");
+        }
+        TrialDrawer_Hide();
+        (void)rest(columns);
+        Test_Check(TrialDrawer_Glide() == 0.0f && !TrialDrawer_Shows(), "with the drawer in, the map is in its place");
+    }
+}
+
+/** A window that changes its width builds the page once, and only one wider than the page shows what slides off it. */
+static void check_window(void) {
+    start(SLIM);
+    Test_Check(TrialDrawer_Columns() == SLIM && !TrialDrawer_Spills(), "a page is as wide as its window");
+    Test_Check(TrialDrawer_Step(TICK, WIDER).moved && !TrialDrawer_Step(TICK, WIDER).moved, "another window builds it once");
+    Test_Check(fabsf(TrialDrawer_Columns() - WIDE) < 0.01f && TrialDrawer_Spills(), "up to 16:9");
+    (void)TrialDrawer_Step(TICK, WIDE);
+    Test_Check(!TrialDrawer_Spills(), "a window of 16:9 has nothing beside the page");
+}
+
+/**
+ * Runs the checks.
+ * @return 0 when every check passed
+ */
+int main(void) {
+    check_out();
+    check_in();
+    check_turn();
+    check_glide();
+    check_window();
+    puts("trial_drawer: ok");
+    return 0;
+}

@@ -84,13 +84,13 @@ void TrialsFlow_FollowViews(void);
 /** Fills the map page from the run. @return MOTECH_OK or MOTECH_ERR_NOT_FOUND with no run. */
 int TrialsFlow_Catalog(TrialsCatalog *catalog);
 
-/** The name in the box over the map: the arena or the boss of the room under the cursor. */
+/** The name in the drawer over the map: the arena or the boss of the room under the cursor. */
 const char *TrialsFlow_Name(void);
 
 /** The room under the cursor, which is the one in play during a match, or nullptr with no run. */
 const TrialsRoom *TrialsFlow_Room(void);
 
-/** The short words under the map: what the room under the cursor plays, empty with no run. */
+/** The short words in the drawer over the map: what the room under the cursor plays, empty with no run. */
 const char *TrialsFlow_Mode(void);
 
 /** The long words over a match: what the room in play plays, empty with no run. */
@@ -114,8 +114,9 @@ int TrialsFlow_Level(void);
 const char *TrialsFlow_Theme(void);
 
 /**
- * Answers the map of a run. The cursor moves to a room, a step up past the last one or the wheel peeks, and a chosen room leads
- * to the notice of its match. The weapon chooser and the items open from their own buttons alone.
+ * Answers the map of a run. The cursor moves to a room, and a step up past the last one or the wheel peeks. A tap on a room slides the
+ * drawer out and shows it there, and a tap on the room the drawer shows, or on the drawer, leads to the notice of its match. The
+ * weapon chooser and the items open from their own buttons alone.
  * @param action The action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the map does not own, or a refusal.
  */

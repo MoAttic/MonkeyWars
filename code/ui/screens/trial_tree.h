@@ -18,7 +18,7 @@ enum { TRIAL_TREE_PAGES = 4 };
 /**
  * Builds the tree a catalog shows. A stage that is open is a row with the id TRIALS_ID_LEVEL_FIRST plus its number, and the
  * directions of the row lead to its neighbours on the tree. A mark with the same id shows whether it is chosen, under the pointer
- * or finished. The tree is the same for one fighter and for two, whose box floats over it (trial_box.h).
+ * or finished. The tree is the same for one fighter and for two, and glides for the drawer over it (trial_drawer.h).
  * @param catalog The stages and their neighbours.
  * @param pages Receives the pages, whose nodes are valid until the next build.
  */

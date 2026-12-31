@@ -27,11 +27,11 @@ enum { WINDOWS = sizeof k_windows / sizeof k_windows[0], BOXES = 32 };
 static const struct {
     int id;
     float x, y, w, h;
-    bool racked, barred;
+    bool racked, right;
 } k_squares[] = {{MATCH_VIEW_ARENA, 18, 128, 66, 79, false, false},
                  {TRIALS_ID_VIEW_LOWER, 18, 128, 66, 79, true, false},
                  {PAUSE_VIEW_NOTICE_ARENA, 18, 128, 66, 79, true, false},
-                 {TRIALS_ID_VIEW_BAR, 111, 9, 86, 43, true, true}};
+                 {TRIALS_ID_VIEW_DRAWER, 200, 128, 66, 79, false, true}};
 enum { SQUARES = sizeof k_squares / sizeof k_squares[0] };
 
 /** Tells whether two boxes are the same to a part of a pixel. */
@@ -39,12 +39,14 @@ static bool same(MwuiRect a, MwuiRect b, float slack) {
     return fabsf(a.x0 - b.x0) <= slack && fabsf(a.y0 - b.y0) <= slack && fabsf(a.x1 - b.x1) <= slack && fabsf(a.y1 - b.y1) <= slack;
 }
 
-/** Works out a box of the left console by hand: square cells, a page of 16:9 at most in the middle, and up to 34 more cells for a bay. */
+/** Works out a box of a console by hand: square cells, a page of 16:9 at most in the middle, a console at each edge of it, and up to 34 more
+ * cells for a bay. */
 static MwuiRect by_hand(int square, bool narrow, float w, float h) {
     const float cell = fminf(w / 284.0f, h / 222.0f), columns = fminf(w / cell, 222.0f * 16.0f / 9.0f);
-    const bool widens = k_squares[square].racked && !k_squares[square].barred && !narrow;
+    const bool widens = k_squares[square].racked && !narrow;
     const float extra = widens ? fminf(fmaxf(floorf(columns - 296.0f + 1e-3f), 0.0f), 34.0f) : 0.0f;
-    const float left = 0.5f * (w - columns * cell) + k_squares[square].x * cell, top = 0.5f * (h - 222.0f * cell) + k_squares[square].y * cell;
+    const float beside = k_squares[square].right ? columns - 284.0f : 0.0f;
+    const float left = 0.5f * (w - columns * cell) + (k_squares[square].x + beside) * cell, top = 0.5f * (h - 222.0f * cell) + k_squares[square].y * cell;
     return (MwuiRect){left, top, left + (k_squares[square].w + extra) * cell, top + k_squares[square].h * cell};
 }
 
@@ -57,18 +59,6 @@ static void check_squares(void) {
         MwuiRect box;
         Test_Check(UI_ArenaViewportRect(k_squares[square].id, narrow, window[0], window[1], &box) == MOTECH_OK, "every page has its square");
         Test_Check(same(box, by_hand(square, narrow, window[0], window[1]), 1.0f), "it stands where the grid has it");
-    }
-}
-
-/** The columns the selector of a trial for two is read on are those of its box, over the whole height of the page. */
-static void check_map(void) {
-    for (int i = 0; i < WINDOWS; i++) {
-        const float w = k_windows[i][0], h = k_windows[i][1], cell = fminf(w / 284.0f, h / 222.0f);
-        MwuiRect map, view;
-        Test_Check(UI_TrialMapRect(w, h, &map) == MOTECH_OK && UI_ArenaViewportRect(TRIALS_ID_VIEW_BAR, true, w, h, &view) == MOTECH_OK,
-                   "the map has its columns");
-        Test_Check(fabsf(view.x0 - map.x0 - 6.0f * cell) <= 1.0f && view.x1 < map.x1, "the window of the box is on them");
-        Test_Check(fabsf(map.y1 - map.y0 - 222.0f * cell) <= 1.0f, "from the first row to the last");
     }
 }
 
@@ -191,7 +181,6 @@ static void check_bay_edges(void) {
  */
 int main(void) {
     check_squares();
-    check_map();
     check_page_parity();
     check_resize();
     check_scale();

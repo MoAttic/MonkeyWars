@@ -67,21 +67,6 @@ int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_
 }
 
 /**
- * Refuses the place of the box over the map of a trial for two.
- *
- * @param target_w Not read.
- * @param target_h Not read.
- * @param out Not written.
- * @return MOTECH_ERR_UNSUPPORTED.
- */
-int UI_TrialMapRect(float target_w, float target_h, MwuiRect *out) {
-    (void)target_w;
-    (void)target_h;
-    (void)out;
-    return MOTECH_ERR_UNSUPPORTED;
-}
-
-/**
  * Refuses to measure a bust.
  *
  * @param bust Not read.

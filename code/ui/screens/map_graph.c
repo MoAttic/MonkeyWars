@@ -12,8 +12,6 @@
 
 /** The width of the rim of a portrait in cells. */
 static constexpr float RIM = 3.0f;
-/** The part of the way left a glide goes in a second, as a rate, and how near to its aim it stands. */
-static constexpr float GLIDE_RATE = 5.2306f, GLIDE_STANDS = 0.004f;
 
 /** The half size of each look in cells. */
 static const MapPoint k_half[MAP_LOOK_COUNT] = {[MAP_LOOK_RING] = {4.0f, 4.0f},
@@ -190,8 +188,8 @@ static void add_row(Drawing *draw, const MapPlace *place) {
         return;
     }
     const float y = scrolls ? fminf(fmaxf(place->at.y, pane->top), pane->bottom) : place->at.y;
-    WirePen_Put(&draw->pen, (MwuiNode){.kind = MWUI_BUTTON, .id = place->row, .bare = 1, .wheels = draw->map->wheels, .press = MWUI_PRESS_PICKS,
-                         .step = place->step, .cells = shown ? box_of(draw, place) : (MwuiCells){place->at.x, y, 0.0f, 0.0f}});
+    WirePen_Put(&draw->pen, (MwuiNode){.kind = MWUI_BUTTON, .id = place->row, .bare = 1, .wheels = draw->map->wheels,
+                         .press = draw->map->taps ? MWUI_PRESS_KEEPS : MWUI_PRESS_PICKS, .step = place->step, .cells = shown ? box_of(draw, place) : (MwuiCells){place->at.x, y, 0.0f, 0.0f}});
 }
 
 /** Adds the brackets that stand around a place that lights up while the cursor is on it. They pulse with its picture. */
@@ -255,19 +253,11 @@ bool MapGraph_Build(const MapGraph *map, MwuiNode *nodes, int room, MwuiNode pag
         pages[page] = (MwuiNode){.kind = MWUI_PAGE, .children = nodes + first, .child_count = draw.pen.count - first};
     }
     const bool fits = known && draw.pen.count <= room;
+    for (int i = 0; fits && i < draw.pen.count; i++) {
+        nodes[i].cells.x -= map->left;
+    }
     for (int page = 0; !fits && page < MAP_PAGES; page++) {
         pages[page] = (MwuiNode){.kind = MWUI_PAGE};
     }
     return fits;
-}
-
-bool MapGlide_Step(MapGlide *glide, double seconds) {
-    if (glide->at == glide->aim) {
-        return false;
-    }
-    glide->at += (glide->aim - glide->at) * (1.0f - expf(-GLIDE_RATE * (float)seconds));
-    if (fabsf(glide->aim - glide->at) < GLIDE_STANDS) {
-        glide->at = glide->aim;
-    }
-    return true;
 }

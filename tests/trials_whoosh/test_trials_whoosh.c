@@ -38,7 +38,7 @@
 #include "ui/screens/map_graph.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/pause_ids.h"
-#include "ui/screens/trial_box.h"
+#include "ui/screens/trial_drawer.h"
 #include "ui/screens/trial_map.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
@@ -232,6 +232,7 @@ bool UI_SceneSettled(int layer) {
 
 /* A fresh world with exactly one screen up. */
 static void stand_on(int owner, int mode) {
+    G_TrialsMapClosed(); /* as the router says when a map closes */
     open_count = 0;
     sounds = 0;
     pads = 3;
@@ -318,9 +319,46 @@ static void quit_question(int map, int mode) {
           "the question refuses an id it does not own");
 }
 
+/* The rule of the owner on a mission tree: moving through the map opens nothing, a first tap on a stage slides the drawer out and shows it, a
+ * second one goes on, and back hides the drawer before it asks anything. The chosen stage stays however often the page is built. */
+static void taps(int map, int mode) {
+    const UI_ScreenDef *page = map == TRIALS_OWNER_CATALOG ? &defs[0] : &defs[1];
+    const int stage = TRIALS_ID_LEVEL_FIRST + 7, other = TRIALS_ID_LEVEL_FIRST + 20;
+    int focus = 0;
+    all_unlocks = 1;
+    stand_on(map, mode);
+    stage_level = -1;
+    check(act(map, MWUI_ACT_FOCUS, stage, 0) == MOTECH_OK && !TrialDrawer_IsOut() && page->build(page->state, &focus) && focus == stage,
+          "a step moves the cursor and opens nothing, and a map built again keeps the chosen stage");
+    check(act(map, MWUI_ACT_ACTIVATE, TRIALS_ID_DRAWER, 0) == MOTECH_OK && top() == map && stage_level == -1, "a drawer that is away starts nothing");
+    g_ticked = 0;
+    check(act(map, MWUI_ACT_ACTIVATE, stage, 0) == MOTECH_OK && TrialDrawer_IsOut() && top() == map && stage_level == -1 && g_ticked == 1,
+          "a first tap slides the drawer out and starts no match");
+    check(act(map, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && !TrialDrawer_IsOut() && top() == map && open_count == 1, "back hides it and asks nothing");
+    check(page->build(page->state, &focus) && focus == stage, "with the cursor where it was");
+    check(act(map, MWUI_ACT_ACTIVATE, stage, 0) == MOTECH_OK && act(map, MWUI_ACT_ACTIVATE, other, 0) == MOTECH_OK && TrialDrawer_IsOut() &&
+              top() == map && page->build(page->state, &focus) && focus == other,
+          "a tap on another stage shows that one in the drawer");
+    g_ticked = 0;
+    check(act(map, MWUI_ACT_FOCUS, stage, 0) == MOTECH_OK && TrialDrawer_IsOut() && g_ticked == 1 && top() == map,
+          "a step keeps the drawer out and builds the page, which says the new words at once");
+    check(act(map, MWUI_ACT_ACTIVATE, stage, 0) == MOTECH_OK && top() == PAUSE_SCREEN_START && stage_level == 7 && stage_kind == 107,
+          "a tap on the stage the drawer shows goes on to its match");
+    check(UI_ScreenClose(PAUSE_SCREEN_START) == MOTECH_OK && TrialDrawer_IsOut() && page->build(page->state, &focus) && focus == stage,
+          "back from its notice the drawer still shows it");
+    stage_level = -1;
+    check(act(map, MWUI_ACT_ACTIVATE, TRIALS_ID_DRAWER, 0) == MOTECH_OK && top() == PAUSE_SCREEN_START && stage_level == 7,
+          "and a tap on the drawer is one on the stage it shows");
+    stand_on(map, mode);
+    check(!TrialDrawer_Shows() && page->build(page->state, &focus) && focus == TRIALS_ID_LEVEL_FIRST, "a map that opens suggests a trial, with the drawer away");
+    check(act(map, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_OWNER_QUIT, "and back asks whether to leave");
+    check(sounds == 0, "no tap plays an audio event of its own");
+}
+
 static void moves(void) {
     stand_on(TRIALS_OWNER_CATALOG, 1);
-    check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 3, 0) == MOTECH_OK && top() == PAUSE_SCREEN_START &&
+    check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 3, 0) == MOTECH_OK && top() == TRIALS_OWNER_CATALOG &&
+              act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 3, 0) == MOTECH_OK && top() == PAUSE_SCREEN_START &&
               open_count == 2 && stage_level == 3 && stage_kind == 103,
           "catalog trial starts its match over the map with the level and the match kind of the trial selected");
     quit_question(TRIALS_OWNER_CATALOG, 1);
@@ -328,7 +366,8 @@ static void moves(void) {
 
     stand_on(TRIALS_OWNER_OPTIONS, 2);
     stage_kind = stage_level = -1;
-    check(act(15, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 35, 0) == MOTECH_OK && top() == PAUSE_SCREEN_START &&
+    check(act(15, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 35, 0) == MOTECH_OK &&
+              act(15, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 35, 0) == MOTECH_OK && top() == PAUSE_SCREEN_START &&
               g_gameSettings.controllerMode == 2 && stage_level == 35 && stage_kind == 135,
           "the map of two players starts the last trial in the two player play mode");
     quit_question(TRIALS_OWNER_OPTIONS, 2);
@@ -531,22 +570,6 @@ static int count_nodes(const MwuiNode *node, MwuiKind kind, int first) {
     return count;
 }
 
-/* The colour of a fill of a tree with a frame of steel, which the box of two fighters has none of. */
-static bool steel_fill(const MwuiNode *node) {
-    static const uint32_t steel[] = {0x69656A, 0x2A292B, 0xA29DA4, 0x6E6B70, 0x565358, 0x3C3A3E, 0xDBD5DE, 0x918F94};
-    bool found = false;
-    for (size_t i = 0; i < sizeof steel / sizeof steel[0]; ++i) found = found || (node->kind == MWUI_FILL && node->rgb == steel[i]);
-    for (int i = 0; i < node->child_count; ++i) found = found || steel_fill(&node->children[i]);
-    return found;
-}
-
-/* The gold lines of a tree. */
-static int gold_lines(const MwuiNode *node) {
-    int count = node->kind == MWUI_FILL && node->gold;
-    for (int i = 0; i < node->child_count; ++i) count += gold_lines(&node->children[i]);
-    return count;
-}
-
 /* The mission tree with every stage open: its boxes, its links and the way the cursor walks. */
 static void mission_tree(void) {
     static MwuiBox boxes[MWUI_HIT_MAX_BOXES];
@@ -573,56 +596,32 @@ static void mission_tree(void) {
         inside = inside && box->rect.x0 >= 0 && box->rect.y0 >= 0 && box->rect.x1 <= 1280 && box->rect.y1 <= 960;
     }
     check(distinct && inside, "each stage is on the page and takes the pointer at its own place");
-    check(count_nodes(root, MWUI_VIEWPORT, 1) == 2, "one player has a fighter in one bay and the arena in the other");
+    check(count_nodes(root, MWUI_VIEWPORT, 1) == 1, "one player has a fighter in one bay and dark glass in the other");
     check(strcmp(def->text(def->state, "trials.heading"), "TRIAL OF BASTILLE") == 0, "the tree is headed by the character");
 
-    /* A trial for two: both fighters on the left, the arena in the box and the tree as large as that of one. */
+    /* A trial for two: both fighters on the left, the tree as large as that of one, and the drawer over it once a stage is tapped. */
     g_gameSettings.controllerMode = 2;
+    G_TrialsMapClosed();
     root = def->build(def->state, &focus);
     const int pair =
         root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1920, 1080}, 4.5f, boxes, MWUI_HIT_MAX_BOXES) : -1;
-    MwuiRect bar = {0}, fighter[2] = {{0}};
-    int full = 0, hidden = 0, through = 0;
+    MwuiRect fighter[2] = {{0}};
+    int full = 0;
     for (int i = 0; i < pair; ++i) {
         const int id = boxes[i].node->id;
-        if (id == TRIALS_ID_VIEW_BAR) bar = boxes[i].rect;
         if (id == TRIALS_ID_VIEW_UPPER || id == TRIALS_ID_VIEW_LOWER) fighter[id - TRIALS_ID_VIEW_UPPER] = boxes[i].rect;
         if (!boxes[i].focusable || id < TRIALS_ID_LEVEL_FIRST) continue;
         const MwuiRect at = boxes[i].rect, one = alone[id - TRIALS_ID_LEVEL_FIRST];
         full += fabsf(at.y0 / 1080.0f - one.y0 / 960.0f) < 0.002f && fabsf(at.y1 / 1080.0f - one.y1 / 960.0f) < 0.002f &&
                 fabsf((at.x1 - at.x0) / 1080.0f - (one.x1 - one.x0) / 960.0f) < 0.002f;
-        const float x = (at.x0 + at.x1) * 0.5f, y = (at.y0 + at.y1) * 0.5f, cell = 1080.0f / (float)MWUI_PAGE_ROWS;
-        const MwuiCells box = TrialBox_Shown();
-        if (y > box.y * cell && y < (box.y + box.h) * cell) {
-            ++hidden;
-            through += mwui_hit(boxes, pair, x, y) == id;
-        }
     }
     check(full == TRIALS_LEVEL_COUNT, "the tree of two fighters is as large as the one of a lone fighter, stage by stage");
-    check(hidden > 0 && through == hidden, "a click on the box reaches the stage under it");
-    check(root && gold_lines(root) == 8 && !steel_fill(root), "the box is a plain plate in one gold line, with another around its picture");
-    check(pair > 0 && count_nodes(root, MWUI_VIEWPORT, 1) == 3 && bar.x1 - bar.x0 > 400.0f && bar.y1 - bar.y0 > 200.0f,
-          "a trial for two shows both fighters and a wide arena");
-    check(fighter[0].y1 < fighter[1].y0 && fighter[0].x0 == fighter[1].x0 && bar.x0 > fighter[0].x1 && bar.x0 > fighter[1].x1,
-          "the fighters stand one over the other and nothing of the box lies over them");
-    TrialBox_Point(40.0f);
-    check(TrialBox_Follow(), "a selector in the upper half moves the box");
-    root = def->build(def->state, &focus);
-    const int low =
-        root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1920, 1080}, 4.5f, boxes, MWUI_HIT_MAX_BOXES) : -1;
-    MwuiRect moved = {0};
-    for (int i = 0; i < low; ++i)
-        if (boxes[i].node->id == TRIALS_ID_VIEW_BAR) moved = boxes[i].rect;
-    check(low == pair && moved.y0 > 540.0f && fabsf((moved.y1 - moved.y0) - (bar.y1 - bar.y0)) <= 1.0f && moved.x0 == bar.x0 &&
-              moved.x1 == bar.x1,
-          "to the foot, with the same window in it");
-    TrialBox_Point(200.0f);
-    (void)TrialBox_Follow();
-    root = def->build(def->state, &focus);
-    check(root && strcmp(def->text(def->state, "trials.goal"), "GOAL 100 OF 0 IN 2") == 0, "the box tells the goal in capitals");
-    check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_LEVEL_FIRST + 7, 0) == MOTECH_OK &&
-              strcmp(def->text(def->state, "trials.goal"), "GOAL 107 OF 7 IN 2") == 0,
+    check(pair > 0 && count_nodes(root, MWUI_VIEWPORT, 1) == 2 && fighter[0].y1 < fighter[1].y0 && fighter[0].x0 == fighter[1].x0,
+          "the fighters stand one over the other, and no arena is on the map");
+    check(strcmp(G_TrialsGoal(), "GOAL 100 OF 0 IN 2") == 0, "the game says the goal in capitals");
+    check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_LEVEL_FIRST + 7, 0) == MOTECH_OK && strcmp(G_TrialsGoal(), "GOAL 107 OF 7 IN 2") == 0,
           "and follows the picked trial");
+    G_TrialsMapClosed();
     g_gameSettings.controllerMode = 1;
 
     /* The cursor follows the neighbours the stage names, and a way that leads nowhere keeps it where it is. */
@@ -651,8 +650,8 @@ static void mission_tree(void) {
     check(pages[1].children[0].alpha == MAP_ALPHA_DONE && pages[2].child_count == 1,
           "a finished stage is bright and a shut one takes no cursor");
     check(pages[3].child_count == 1 && pages[3].children[0].done && pages[3].children[0].id == pages[2].children[0].id &&
-              pages[2].children[0].press == MWUI_PRESS_PICKS,
-          "the mark of a finished stage is solid, and its row is picked");
+              pages[2].children[0].press == MWUI_PRESS_KEEPS,
+          "the mark of a finished stage is solid, and a tap on its row reaches the game");
     static_assert(MAP_ALPHA_SHUT < MAP_ALPHA_OPEN && MAP_ALPHA_OPEN < MAP_ALPHA_DONE);
 }
 
@@ -832,13 +831,15 @@ static void tree_options(void) {
               act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS, 0) == MOTECH_OK && top() == TRIALS_NEXT_OPTIONS && open_count == 2,
           "the strap opens the Options page over the tree");
     const ConsoleFrame *frame = ConsoleFrame_Get();
-    check(frame->up && !frame->narrow && frame->fighters == 1 && frame->loadout[0].badges == 2 && frame->loadout[0].badge[0] == 205 &&
+    check(frame->up && frame->narrow && frame->fighters == 1 && frame->loadout[0].badges == 2 && frame->loadout[0].badge[0] == 205 &&
               frame->loadout[0].badge[1] == 206,
           "in the steel console with the loadout of the seated player");
     check(UI_ScreenClose(TRIALS_NEXT_OPTIONS) == MOTECH_OK && tree->build(tree->state, &focus) &&
               focus == TRIALS_ID_LEVEL_FIRST + 7,
           "the cursor is on the trial it was on");
-    check(tree->build(tree->state, &focus) && focus == TRIALS_ID_LEVEL_FIRST, "a tree built anew suggests a trial again");
+    check(tree->build(tree->state, &focus) && focus == TRIALS_ID_LEVEL_FIRST + 7, "and stays there however often the tree is built");
+    G_TrialsMapClosed();
+    check(tree->build(tree->state, &focus) && focus == TRIALS_ID_LEVEL_FIRST, "a tree that opens again suggests a trial");
 
     ConsoleFrame_Set(nullptr);
     open_refusal = MOTECH_ERR_CONTRACT;
@@ -854,13 +855,13 @@ static void tree_options(void) {
     check(UI_ScreenClose(TRIALS_NEXT_OPTIONS) == MOTECH_OK && tree->build(tree->state, &focus) && focus == TRIALS_ID_LEVEL_FIRST,
           "a player loaded meanwhile who does not own the trial starts on the first one");
     /* The bays under the options are as wide as those of the map they open over. */
-    static const int boxed[] = {2, PLAY_MODE_TRIALS_GRAPH};
-    for (size_t i = 0; i < sizeof boxed / sizeof boxed[0]; ++i) {
+    static const int modes[] = {2, PLAY_MODE_TRIALS_GRAPH};
+    for (size_t i = 0; i < sizeof modes / sizeof modes[0]; ++i) {
         ConsoleFrame_Set(nullptr);
-        g_gameSettings.controllerMode = (u8)boxed[i];
+        g_gameSettings.controllerMode = (u8)modes[i];
         check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS, 0) == MOTECH_OK && frame->up && frame->narrow &&
-                  frame->fighters == (boxed[i] == 2 ? 2 : 1) && UI_ScreenClose(TRIALS_NEXT_OPTIONS) == MOTECH_OK,
-              "the options over a map with the box have narrow bays, for two and for a run of one");
+                  frame->fighters == (modes[i] == 2 ? 2 : 1) && UI_ScreenClose(TRIALS_NEXT_OPTIONS) == MOTECH_OK,
+              "and so do those over the other maps, for two and for a run of one");
     }
     g_gameSettings.controllerMode = 1;
     check(tree->build(tree->state, &focus) != nullptr, "the tree of one is back");
@@ -889,8 +890,8 @@ static void trial_map(void) {
               catalog.stage[2] == TRIAL_STAGE_SHUT && catalog.stage[5] == TRIAL_STAGE_SHUT &&
               catalog.stage[1] == TRIAL_STAGE_HIDDEN && catalog.stage[35] == TRIAL_STAGE_HIDDEN,
           "the tree holds only the trials the character meets");
-    check(strcmp(def->text(def->state, "trials.name"), "LEVEL 0") == 0, "the map names the trial under the cursor");
-    check(def->text(def->state, "trials.mode")[0] == '\0', "the mission tree says no mode");
+    check(strcmp(G_TrialsName(), "LEVEL 0") == 0, "the map names the trial under the cursor");
+    check(G_TrialsMode()[0] == '\0', "the mission tree says no mode");
 
     g_localPlayerProfiles[1].levelFlags[0][0] = 1;
     check(G_TrialsCatalog(&catalog) == MOTECH_OK && strcmp(open_trials(&catalog), "0.2..5..............................") == 0,
@@ -898,11 +899,12 @@ static void trial_map(void) {
     check(preset_row == 0 && preset_column == 7, "one player reads the preset of the character");
     check(catalog.focus == 0, "the cursor stays on the trial played last");
     g_gameSettings.counters.humanWon = 1;
+    G_TrialsMapClosed(); /* for the match */
     check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.focus == 2, "a win moves the cursor to the trial it leads to");
     g_gameSettings.counters.humanWon = 0;
 
     check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_LEVEL_FIRST + 5, 0) == MOTECH_OK &&
-              strcmp(def->text(def->state, "trials.name"), "LEVEL 5") == 0,
+              strcmp(G_TrialsName(), "LEVEL 5") == 0,
           "moving the cursor changes the name");
     check(catalog.stage[0] == TRIAL_STAGE_FINISHED && catalog.stage[2] == TRIAL_STAGE_PENDING, "a finished trial is marked so");
     stage_level = -1;
@@ -914,8 +916,10 @@ static void trial_map(void) {
     check(G_TrialsCatalog(&catalog) == MOTECH_OK && strcmp(open_trials(&catalog), "0..................................5") == 0,
           "a link past the last trial opens nothing");
     g_selectedLevelId = 20; /* the level of a match played before */
+    G_TrialsMapClosed();
     check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.focus == 0, "a locked level never holds the cursor");
     g_selectedLevelId = 99;
+    G_TrialsMapClosed();
     check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.focus == 0, "a level that is no trial never holds the cursor");
 
     g_gameSettings.controllerMode = 2;
@@ -950,6 +954,8 @@ static void refusals(void) {
 int main(void) {
     trees();
     backdrops();
+    taps(TRIALS_OWNER_CATALOG, 1);
+    taps(TRIALS_OWNER_OPTIONS, 2);
     moves();
     choices();
     list_rows();

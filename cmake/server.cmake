@@ -34,7 +34,7 @@ set(RAGE_SERVER_SEAMS
     code/server/sv_thread.c)
 # Units of the left out slices that the simulation reads and that touch no device: the match requests of the console, the
 # Quickmatch draw, the check of pack cue tables, the words of the modes and
-# of the cartridge, the count of humans and bots, the place of the box over the Trials map and the timed sweeps. A server that timed a sweep in another way would
+# of the cartridge, the count of humans and bots, the state of the drawer over the Trials map and the timed sweeps. A server that timed a sweep in another way would
 # start a match on another tick than its clients.
 set(RAGE_SERVER_SHARED
     code/audio/s_cues.c
@@ -48,7 +48,7 @@ set(RAGE_SERVER_SHARED
     code/ui/screens/rom_text.c
     code/ui/screens/support_state.c
     code/ui/screens/title_prompt.c
-    code/ui/screens/trial_box.c)
+    code/ui/screens/trial_drawer.c)
 list(TRANSFORM RAGE_SERVER_SEAMS PREPEND "${PROJECT_SOURCE_DIR}/")
 list(TRANSFORM RAGE_SERVER_SHARED PREPEND "${PROJECT_SOURCE_DIR}/")
 

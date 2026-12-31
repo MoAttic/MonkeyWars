@@ -465,7 +465,8 @@ static void check_locks_thud(void) {
     static const struct {
         int event;
         uint32_t cue;
-    } steps[] = {{MWUI_EVENT_FIGHTER, 3710}, {MWUI_EVENT_SKILL, 3709}, {MWUI_EVENT_SKIN, 3708}, {MWUI_EVENT_TEAM, 3700}, {MWUI_EVENT_CHOICE, 3705}};
+    } steps[] = {{MWUI_EVENT_FIGHTER, 3710}, {MWUI_EVENT_SKILL, 3709}, {MWUI_EVENT_SKIN, 3708}, {MWUI_EVENT_TEAM, 3700}, {MWUI_EVENT_CHOICE, 3705},
+                 {MWUI_EVENT_SLIDE, 3704}, {MWUI_EVENT_LAND, 3705}}; /* the last two are those of a drawer */
     for (size_t i = 0; i < sizeof types / sizeof types[0]; i++) {
         const UI_ScreenDef page = {.owner = OWNER_LOCKS + (int)i, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
                                    .name = "locks", .build = build_page, .text = no_text, .state = (void *)&k_setup_root, .type = types[i]};
@@ -477,7 +478,7 @@ static void check_locks_thud(void) {
         for (size_t k = 0; k < sizeof steps / sizeof steps[0]; k++) {
             listen();
             UI_SceneRaise(UI_LAYER_MENU, steps[k].event);
-            Test_Check(heard(&steps[k].cue, 1), "a step and a lock have one cue each, and only the lock thuds");
+            Test_Check(heard(&steps[k].cue, 1), "a step, a lock and each end of a slide have one cue each");
         }
     }
     UI_ScreenReset();

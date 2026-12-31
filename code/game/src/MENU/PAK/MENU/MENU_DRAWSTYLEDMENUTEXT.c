@@ -27,24 +27,20 @@ extern TextBoundsFont g_menuFontStyles[];
 
 /* unable to generate initializer: unknown type */
 
-void Menu_DrawStyledMenuText(MenuBuildEntry *option, CItemInfo *entry, CItemInfo *unusedBounds, MenuBuildState *menu, void *text, s32 forceTileMode) {
-    f32 colorScale;
-    s32 scaledRed;
-    s32 scaledGreen;
-    s32 scaledBlue;
-    s32 scaledShadowRed;
-    s32 styleIndex;
-    s32 red;
-    s32 green;
-    s32 blue;
-    s32 shadowRed;
-    s32 renderMode;
-    u32 styleFlags;
-    u8 drawShadow;
-    TextBoundsFont *fontInfo;
+/* The style an entry's flags name, one bit each from 32 on. None named is the first. */
+static s32 style_of(u32 flags) {
+    for (s32 style = 0; style < 9; style++) {
+        if ((flags & 0x3FE0u) == 32u << style) {
+            return style;
+        }
+    }
+    return 0;
+}
 
-    (void)unusedBounds;
-    drawShadow = 1;
+/* Prepares the panel and shadow of an entry. Returns whether its text casts a shadow. */
+static bool prepare_panel(MenuBuildEntry *option, MenuBuildState *menu) {
+    bool shadowed = true;
+
     if ((IsModeThirteen() != 0) && (option->flags & 0x40000000u) != 0) {
         menu->shadowEnabled = 0;
     }
@@ -54,89 +50,67 @@ void Menu_DrawStyledMenuText(MenuBuildEntry *option, CItemInfo *entry, CItemInfo
         }
         Menu_DrawMenuPanel(menu, option, 1);
         Menu_DrawMenuPanel(menu, option, 0);
-        drawShadow = 0;
+        shadowed = false;
     }
-    if (menu->shadowEnabled == 0) {
-        drawShadow = 0;
+    return shadowed && menu->shadowEnabled != 0;
+}
+
+/* Sets up the text renderer for a mode, once until another mode is drawn. */
+static void set_text_mode(s32 mode) {
+    if (g_multiplayerItemRenderState == mode) {
+        return;
     }
-    styleFlags = option->flags & 0x3FE0u;
-    switch (styleFlags) {
-    case 32: styleIndex = 0; break;
-    case 64: styleIndex = 1; break;
-    case 128: styleIndex = 2; break;
-    case 0x100: styleIndex = 3; break;
-    case 0x200: styleIndex = 4; break;
-    case 0x400: styleIndex = 5; break;
-    case 0x800: styleIndex = 6; break;
-    case 0x1000: styleIndex = 7; break;
-    case 0x2000: styleIndex = 8; break;
-    default: styleIndex = 0; break;
+    switch (mode) { /* irregular */
+    case 0:
+        OnScreen_SetupTextRendering();
+        break;
+    case 1:
+        OnScreen_SetupTextRendering();
+        OnScreen_LoadTextTileModeOne();
+        break;
+    case 2:
+        OnScreen_SetupTextRendering();
+        OnScreen_LoadTextTileModeTwo();
+        break;
+    case 6:
+        OnScreen_SetupTextRendering();
+        OnScreen_LoadTextTileModeOne();
+        g_creditsTextDrawingEnabled = 1;
+        break;
+    default:
+        break;
     }
-    fontInfo = &g_menuFontStyles[styleIndex];
-    renderMode = fontInfo->kind;
-    if (forceTileMode != 0) {
-        renderMode = 6;
-    }
-    if (g_multiplayerItemRenderState != renderMode) {
-        switch (renderMode) {                           /* irregular */
-        case 0:
-            OnScreen_SetupTextRendering();
-            break;
-        case 1:
-            OnScreen_SetupTextRendering();
-            OnScreen_LoadTextTileModeOne();
-            break;
-        case 2:
-            OnScreen_SetupTextRendering();
-            OnScreen_LoadTextTileModeTwo();
-            break;
-        case 6:
-            OnScreen_SetupTextRendering();
-            OnScreen_LoadTextTileModeOne();
-            g_creditsTextDrawingEnabled = 1;
-            break;
-        default:
-            break;
-        }
-        g_multiplayerItemRenderState = renderMode;
-    }
+    g_multiplayerItemRenderState = mode;
+}
+
+/* How bright an entry is drawn: the selected one brightest, an unavailable one dim. */
+static f32 brightness(const MenuBuildEntry *option, const CItemInfo *entry, const MenuBuildState *menu) {
     if (entry->entryIndex == menu->selected) {
-        colorScale = 1.25f;
-    } else if ((option->flags & 0x01000000u) == 0) {
-        colorScale = 0.25f;
-    } else {
-        colorScale = 0.9f;
+        return 1.25f;
     }
-    scaledRed = (s32) ((f32) fontInfo->color0 * colorScale);
-    red = 0xFF;
-    if (scaledRed < 256) {
-        red = scaledRed;
-    }
-    scaledGreen = (s32) ((f32) fontInfo->color1 * colorScale);
-    green = 0xFF;
-    if (scaledGreen < 256) {
-        green = scaledGreen;
-    }
-    scaledBlue = (s32) ((f32) fontInfo->color2 * colorScale);
-    blue = 0xFF;
-    if (scaledBlue < 256) {
-        blue = scaledBlue;
-    }
-    scaledShadowRed = (s32) ((f32) fontInfo->color3 * colorScale);
-    shadowRed = 0xFF;
-    if (scaledShadowRed < 256) {
-        shadowRed = scaledShadowRed;
-    }
-    const s32 scaledShadowGreen = (s32)((f32)fontInfo->color4 * colorScale);
-    const s32 scaledShadowBlue = (s32)((f32)fontInfo->color5 * colorScale);
-    const s32 shadowGreen = scaledShadowGreen > 0xFF ? 0xFF : scaledShadowGreen;
-    OnScreen_SetTextColors(red, green, blue, shadowRed, shadowGreen,
-                           scaledShadowBlue > 0xFF ? 0xFF : scaledShadowBlue);
+    return (option->flags & 0x01000000u) == 0 ? 0.25f : 0.9f;
+}
+
+/* A colour channel scaled and held to a byte's top. */
+static s32 scaled_channel(s32 channel, f32 scale) {
+    const s32 scaled = (s32)((f32)channel * scale);
+    return scaled > 0xFF ? 0xFF : scaled;
+}
+
+void Menu_DrawStyledMenuText(MenuBuildEntry *option, CItemInfo *entry, CItemInfo *unusedBounds, MenuBuildState *menu, void *text, s32 forceTileMode) {
+    (void)unusedBounds;
+    bool drawShadow = prepare_panel(option, menu);
+    const TextBoundsFont *fontInfo = &g_menuFontStyles[style_of(option->flags)];
+    set_text_mode(forceTileMode != 0 ? 6 : fontInfo->kind);
+    const f32 colorScale = brightness(option, entry, menu);
+    OnScreen_SetTextColors(scaled_channel(fontInfo->color0, colorScale), scaled_channel(fontInfo->color1, colorScale),
+                           scaled_channel(fontInfo->color2, colorScale), scaled_channel(fontInfo->color3, colorScale),
+                           scaled_channel(fontInfo->color4, colorScale), scaled_channel(fontInfo->color5, colorScale));
     OnScreen_SetTextScale(fontInfo->scaleX * (f32) (g_hudReferenceViewportWidth) * HUD_PER_REF_W, fontInfo->scaleY * (f32) (g_hudReferenceViewportHeight) * HUD_PER_REF_H);
-    if (drawShadow != 0) {
-        drawShadow = fontInfo->shadow;
+    if (drawShadow) {
+        drawShadow = fontInfo->shadow != 0;
     }
-    Onscrn_DrawText(text, entry->left, entry->m_Top,(s32) (menu->openA * (menu->openB * 255.0f)), 0, (s32) drawShadow, 1.0f, 1.0f);
+    Onscrn_DrawText(text, entry->left, entry->m_Top,(s32) (menu->openA * (menu->openB * 255.0f)), 0, drawShadow ? 1 : 0, 1.0f, 1.0f);
 }
 
 void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, CItemInfo *box, CItemInfo *unusedBounds, MenuBuildState *fadeState) {

@@ -86,6 +86,18 @@ static bool trial_weapon_open(int player, s32 weapon) {
            G_OptionToggle("g_unlockAllWeapons");
 }
 
+/* In a one player trial a weapon is listed once the player's profile has unlocked it. A player seat past the profile
+   records, which only bots hold, has nothing unlocked. */
+static bool weapon_listed(int player, s32 id, bool has_profile) {
+    if (id <= 0) {
+        return false;
+    }
+    if (g_gameSettings.controllerMode != 1) {
+        return true;
+    }
+    return has_profile && trial_weapon_open(player, id);
+}
+
 /**
  * The icons of the weapons the character of a player starts with. In a one player trial those are the ones the player's
  * profile has unlocked, or all with Unlock All Weapons.
@@ -97,12 +109,11 @@ static bool trial_weapon_open(int player, s32 weapon) {
  */
 static int character_weapons(const Shared_PlayerSettingsRecord *record, int player, int *weapons_out, int max_weapons) {
     struct Model *model = Scene_FindActorDefinition(&g_world, 11, record->character);
-    /* Seats past the profile records, which only bots hold, have nothing unlocked. */
     const bool has_profile = (size_t)player < sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0];
     int count = 0;
     for (int i = 0; model && i < 8 && count < max_weapons; i++) {
         const s32 id = model->slots[i] - 1219;
-        if (id > 0 && (g_gameSettings.controllerMode != 1 || (has_profile && trial_weapon_open(player, id)))) {
+        if (weapon_listed(player, id, has_profile)) {
             count = pause_loadout_append_icon(weapons_out, count, max_weapons, Results_GetWeaponIconValue(id));
         }
     }

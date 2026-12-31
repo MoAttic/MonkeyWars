@@ -192,6 +192,69 @@ static int pause_match_close(int result) {
     return UI_ScreenClose(PAUSE_SCREEN_MATCH);
 }
 
+/* Zeroes the value of a row of the match menu, or deals the bots again. Returns false for any other row. */
+static bool pause_match_reset(int row) {
+    switch (row) {
+    case PAUSE_ROW_LAPS:
+        g_gameSettings.laps = 0;
+        return true;
+    case PAUSE_ROW_PLAYERS:
+        g_gameSettings.players = 0;
+        return true;
+    case PAUSE_ROW_OTHER:
+        g_gameSettings.trialOther = 0;
+        return true;
+    case PAUSE_ROW_SCORE:
+        g_gameSettings.trialScore = 0;
+        return true;
+    case PAUSE_ROW_COUNT:
+        s_match_count = Join_LeastBots(Join_CountOpenPlayerSlots());
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* Steps the value of a row of the match menu inside its range. Returns false for any other row. */
+static bool pause_match_step(int row, int delta) {
+    switch (row) {
+    case PAUSE_ROW_LAPS:
+        g_gameSettings.laps = (s8)pause_clamp(g_gameSettings.laps + delta, 0, PAUSE_MATCH_VALUE_MAX);
+        return true;
+    case PAUSE_ROW_PLAYERS:
+        g_gameSettings.players = (s8)pause_clamp(g_gameSettings.players + delta, 0, PAUSE_MATCH_VALUE_MAX);
+        return true;
+    case PAUSE_ROW_OTHER:
+        g_gameSettings.trialOther = (s8)pause_clamp(g_gameSettings.trialOther + delta, 0, PAUSE_MATCH_VALUE_MAX);
+        return true;
+    case PAUSE_ROW_SCORE:
+        g_gameSettings.trialScore = (s8)pause_clamp(g_gameSettings.trialScore + delta, 0, PAUSE_MATCH_VALUE_MAX);
+        return true;
+    case PAUSE_ROW_COUNT:
+        s_match_count = pause_clamp(s_match_count + delta, Join_LeastBots(Join_CountOpenPlayerSlots()),
+                                    Join_CountOpenPlayerSlots());
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* True for the back button and for a press on the back row. */
+static bool asks_back(const MwuiAction *action, int backRow) {
+    if (action->kind == MWUI_ACT_BACK) {
+        return true;
+    }
+    return action->kind == MWUI_ACT_ACTIVATE && action->id == backRow;
+}
+
+static int pause_match_start(void) {
+    if (s_match_count <= 0) {
+        return MOTECH_OK;
+    }
+    pause_match_sync(0);
+    return pause_match_close(23);
+}
+
 /**
  * Acts on a row of the match menu, screen 14.
  * @param action The solved action.
@@ -202,64 +265,20 @@ int G_PauseMatchAction(const MwuiAction *action) {
         return MOTECH_ERR_INVALID;
     }
     pause_match_load();
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_MATCH_BACK)) {
+    if (asks_back(action, PAUSE_ROW_MATCH_BACK)) {
         return pause_match_close(-1);
     }
-    if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_MATCH_START) {
-        if (s_match_count > 0) {
-            pause_match_sync(0);
-            return pause_match_close(23);
-        }
-        return MOTECH_OK;
-    }
+    bool changed = false;
     if (action->kind == MWUI_ACT_ACTIVATE) {
-        switch (action->id) {
-        case PAUSE_ROW_LAPS:
-            g_gameSettings.laps = 0;
-            break;
-        case PAUSE_ROW_PLAYERS:
-            g_gameSettings.players = 0;
-            break;
-        case PAUSE_ROW_OTHER:
-            g_gameSettings.trialOther = 0;
-            break;
-        case PAUSE_ROW_SCORE:
-            g_gameSettings.trialScore = 0;
-            break;
-        case PAUSE_ROW_COUNT:
-            s_match_count = Join_LeastBots(Join_CountOpenPlayerSlots());
-            break;
-        default:
-            return MOTECH_OK;
+        if (action->id == PAUSE_ROW_MATCH_START) {
+            return pause_match_start();
         }
-        return UI_ScreenRefresh(PAUSE_SCREEN_MATCH);
+        changed = pause_match_reset(action->id);
+    } else if (action->kind == MWUI_ACT_ADJUST) {
+        /* A step past the range of a row ends at the range, so no sum with it overflows. */
+        changed = pause_match_step(action->id, pause_clamp(action->delta, -PAUSE_MATCH_VALUE_MAX, PAUSE_MATCH_VALUE_MAX));
     }
-    if (action->kind != MWUI_ACT_ADJUST) {
-        return MOTECH_OK;
-    }
-    /* A step past the range of a row ends at the range, so no sum with it overflows. */
-    const int delta = pause_clamp(action->delta, -PAUSE_MATCH_VALUE_MAX, PAUSE_MATCH_VALUE_MAX);
-    switch (action->id) {
-    case PAUSE_ROW_LAPS:
-        g_gameSettings.laps = (s8)pause_clamp(g_gameSettings.laps + delta, 0, PAUSE_MATCH_VALUE_MAX);
-        break;
-    case PAUSE_ROW_PLAYERS:
-        g_gameSettings.players = (s8)pause_clamp(g_gameSettings.players + delta, 0, PAUSE_MATCH_VALUE_MAX);
-        break;
-    case PAUSE_ROW_OTHER:
-        g_gameSettings.trialOther = (s8)pause_clamp(g_gameSettings.trialOther + delta, 0, PAUSE_MATCH_VALUE_MAX);
-        break;
-    case PAUSE_ROW_SCORE:
-        g_gameSettings.trialScore = (s8)pause_clamp(g_gameSettings.trialScore + delta, 0, PAUSE_MATCH_VALUE_MAX);
-        break;
-    case PAUSE_ROW_COUNT:
-        s_match_count = pause_clamp(s_match_count + delta, Join_LeastBots(Join_CountOpenPlayerSlots()),
-                                    Join_CountOpenPlayerSlots());
-        break;
-    default:
-        return MOTECH_OK;
-    }
-    return UI_ScreenRefresh(PAUSE_SCREEN_MATCH);
+    return changed ? UI_ScreenRefresh(PAUSE_SCREEN_MATCH) : MOTECH_OK;
 }
 
 /**
@@ -271,18 +290,16 @@ int G_PauseRulesAction(const MwuiAction *action) {
     if (!action) {
         return MOTECH_ERR_INVALID;
     }
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_RULES_BACK)) {
+    if (asks_back(action, PAUSE_ROW_RULES_BACK)) {
         Random_SetMenuChoiceResult(-1);
         return UI_ScreenClose(PAUSE_SCREEN_RULES);
     }
-    if ((action->kind == MWUI_ACT_ACTIVATE || action->kind == MWUI_ACT_ADJUST) && action->id >= PAUSE_ROW_CHEAT0 &&
-        action->id < PAUSE_ROW_CHEAT0 + PAUSE_CHEAT_COUNT) {
-        const int cheat = action->id - PAUSE_ROW_CHEAT0;
-        if (Cheat_Locked(cheat)) {
-            return MOTECH_OK;
-        }
-        Cheat_Set(cheat, !Cheat_IsOn(cheat));
-        return UI_ScreenRefresh(PAUSE_SCREEN_RULES);
+    const bool pressed = action->kind == MWUI_ACT_ACTIVATE || action->kind == MWUI_ACT_ADJUST;
+    const int cheat = action->id - PAUSE_ROW_CHEAT0;
+    const bool named = cheat >= 0 && cheat < PAUSE_CHEAT_COUNT;
+    if (!pressed || !named || Cheat_Locked(cheat)) {
+        return MOTECH_OK;
     }
-    return MOTECH_OK;
+    Cheat_Set(cheat, !Cheat_IsOn(cheat));
+    return UI_ScreenRefresh(PAUSE_SCREEN_RULES);
 }

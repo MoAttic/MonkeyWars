@@ -18,6 +18,7 @@
 #include "MENU/TRACK_LOADTRACKSEQUENCE.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "MENU/TRACK_SEQUENCE.H"
 
 extern struct CacheResourceBlockView *Cache_AllocResourceBlock(s32,void *,s32);
 
@@ -124,135 +125,120 @@ static void track_build_resource_splines(uintptr_t unusedArgument, struct Resour
     Cache_ReplaceResourceBlock(0, handle, output);
 }
 
+/* The time of the last key of the last clip, all clips of the eye track laid end to end. */
+static f32 track_total_time(void) {
+    f32 total = 0.0f;
+
+    for (s32 i = 0; i < Menu_GetTrackClipCount(); i++) {
+        const Shared_TrackClip *clip = Menu_GetTrackClip(i);
+        if (clip->count > 0) {
+            total += clip->keys[clip->count - 1].time;
+        }
+    }
+    return total;
+}
+
+/* Widens the clip window of the sequence to hold every cue. */
+static void track_window(Shared_MenuContext *context, f32 total) {
+    Shared_TrackCues *cues = Menu_GetTrackCues();
+
+    context->start = 0.0f;
+    context->end = total;
+    context->clipStart = 0.0f;
+    context->clipEnd = total;
+    for (s32 i = 0; i < cues->count; i++) {
+        PositionKey *cue = &cues->cues[i];
+        minTime(&context->clipStart, &cue->time);
+        maxTime(&context->clipEnd, &cue->time);
+    }
+    setTimes(&context->time, &context->time20, &context->time24, &context->clipStart);
+}
+
+/* Takes the record of the sequence from the cinema directory and clears the progress of the one before. */
+static void track_take_record(Shared_MenuContext *context, s32 index, s32 pending) {
+    s32 size;
+    const s32 loaded = LocatePackSection(((s32 *)(g_world.trackBundle)), g_world.trackLookup, 0, &size);
+    void **table = 0;
+    if (loaded != 0) {
+        table = (void **)Cache_RequestResource(0, (u32)loaded, (u32)loaded, (u32)size, 51, 0, 0, g_cinemaDirectoryText, 1);
+    }
+    if (table == 0) {
+        G_Fatal("the cinema directory at %#x of %d bytes did not load", (unsigned)loaded, (int)size);
+    }
+    Shared_TrackTable *entries = ((Shared_TrackTable *)(*(void **)table));
+    TrackResourceEntry *base = entries->entries;
+    context->pending = pending;
+    context->active = 1;
+    context->spec = base[index];
+    context->sequenceAdvanceRequested = 0;
+    context->sequenceStarted = 0;
+    context->initialized44 = 0;
+    context->closed = 0;
+    context->requestE0 = context->spec.id8;
+    Cache_UnlockResource(0, (void *)table);
+}
+
+/* A pending sequence keeps the callbacks that waited for it. Any other starts at its beginning. */
+static void track_start(Shared_MenuContext *context, s32 pending, s32 previous) {
+    if (!pending) {
+        if (context->spec.id8 < 3) {
+            context->requestE0 = previous;
+        }
+        context->pending = 0;
+        context->time = context->start;
+        return;
+    }
+    void (*first)() = ((void (*)())(context->callbackE4));
+    Shared_MenuVoidCallback second = ((Shared_MenuVoidCallback)(context->callbackE8));
+    context->pending = 1;
+    context->pendingStartFlag = 0;
+    context->callbackE4 = (void *)(0);
+    context->callbackE8 = (void *)(0);
+    context->mode = (s32)((u32)context->spec.flags & 8u);
+    context->onClose = (void *)first;
+    context->callback10 = (void *)second;
+    if ((unsigned int)context->requestE0 - 10U < 71U) {
+        context->mode = 0;
+    }
+    if ((unsigned int)context->requestE0 - 400U < 4U) {
+        context->mode = 0;
+    }
+}
+
 s32 Track_LoadTrackSequence(s32 index) {
-    s32 size,size2,i,count,previous,pending,loaded;
-    LevelActor *captured;
-    Shared_World *resources;
-    void **owner,**table;
-    Shared_TrackCues *cues;
-    PositionKey *cue;
-    Shared_TrackClip *clip;
-    Shared_MenuContext *context,*scanContext;
-    f32 total;
-    captured=((LevelActor *)(g_transientPlayerList));
-#line 135
-    pending=((Shared_MenuContext *)(g_cinemaSequenceState))->pendingTrackId;
-    resources=&g_world;
-    if(resources->trackLookup==0 || ((uintptr_t)(resources->trackBundle))==0) {
-#line 138
-        failed:
+    const LevelActor *captured = ((LevelActor *)(g_transientPlayerList));
+    const s32 pending = ((Shared_MenuContext *)(g_cinemaSequenceState))->pendingTrackId;
+    s32 size;
+
+    if (g_world.trackLookup == 0 || ((uintptr_t)(g_world.trackBundle)) == 0) {
         return 0;
     }
-    else {
-        /* The first word of the bundle counts its sections: the directory and then one for each track. */
-        if(index<0 || index>=*((const s32 *)(resources->trackBundle))-1)goto failed;
-        if(((Shared_MenuContext *)(g_cinemaSequenceState))->active!=0)Cinema_ReleaseSequenceContext();
-        loaded=LocatePackSection(((void *)(resources->trackBundle)),resources->trackLookup,index+1,&size);
-#line 144
-        owner=(void **)Cache_RequestResource(0,(u32)loaded,(u32)loaded,(u32)size,51,0,(void *)track_build_resource_splines,s_cinemaText,1);
-        if(owner==0)goto failed;
-        ((((Shared_MenuContext *)(g_cinemaSequenceState))->owner) = (void *)(owner));
-#line 147
-        ((((Shared_MenuContext *)(g_cinemaSequenceState))->resource) = (void *)(((uintptr_t)(*(void **)owner))));
-#line 148
-        cues=Menu_GetTrackCues();
-        cue=cues->cues;
-        count=cues->count;
-        total=0.0f;
-        for(i=0;i<Menu_GetTrackClipCount();i++) {
-            clip=Menu_GetTrackClip(i);
-             {
-                s32 n=clip->count;
-                TrackTransformKey *base=clip->keys;
-                if(n>0) {
-                    total+=base[n-1].time;
-                }
-            }
-        }
-        ((Shared_MenuContext *)(g_cinemaSequenceState))->start=0.0f;
-        ((Shared_MenuContext *)(g_cinemaSequenceState))->end=total;
-        ((Shared_MenuContext *)(g_cinemaSequenceState))->clipStart=0.0f;
-        ((Shared_MenuContext *)(g_cinemaSequenceState))->clipEnd=total;
-        i=0;
-        if(count>0) {
-            scanContext=((Shared_MenuContext *)(g_cinemaSequenceState));
-            do {
-                PositionKey *c=&cue[i];
-                minTime(&scanContext->clipStart,&c->time);
-                maxTime(&scanContext->clipEnd,&c->time);
-                i++;
-            }
-            while(i<count);
-        }
-        setTimes(&((Shared_MenuContext *)(g_cinemaSequenceState))->time,&((Shared_MenuContext *)(g_cinemaSequenceState))->time20,&((Shared_MenuContext *)(g_cinemaSequenceState))->time24,&((Shared_MenuContext *)(g_cinemaSequenceState))->clipStart);
-        previous=((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8;
-        loaded=LocatePackSection(((s32 *)(g_world.trackBundle)),g_world.trackLookup,0,&size2);
-        if(loaded==0)table=0;
-        else table=(void **)Cache_RequestResource(0,(u32)loaded,(u32)loaded,(u32)size2,51,0,0,g_cinemaDirectoryText,1);
-        if(table==0)G_Fatal("the cinema directory at %#x of %d bytes did not load",(unsigned)loaded,(int)size2);
-         {
-            Shared_TrackTable *entries=((Shared_TrackTable *)(*(void **)table));
-#line 184
-            TrackResourceEntry *base=entries->entries;
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->pending=pending;
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->active=1;
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->spec=base[index];
-        }
-        ((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceAdvanceRequested=0;
-        ((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceStarted=0;
-        ((Shared_MenuContext *)(g_cinemaSequenceState))->initialized44=0;
-        ((Shared_MenuContext *)(g_cinemaSequenceState))->closed=0;
-        ((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0=((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8;
-        if(((u32)((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags&1u) &&((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!=0) {
-#line 195
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->position=((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->position0;
-#line 196
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw=((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->yaw+g_trackInitialYawOffset;
-#line 197
-        }
-        if((u32)((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags&2u) {
-            if(captured!=0) {
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->position=captured->position0;
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw=captured->yaw;
-            }
-            else {
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->position.x=0.0f;
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->position.y=0.0f;
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->position.z=0.0f;
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw=0.0f;
-            }
-        }
-        Cache_UnlockResource(0,(void *)table);
-        if(pending) {
-            void (*first)();
-            Shared_MenuVoidCallback second;
-            context=((Shared_MenuContext *)(g_cinemaSequenceState));
-            first=((void (*)())(context->callbackE4));
-#line 216
-            second=((Shared_MenuVoidCallback)(context->callbackE8));
-#line 217
-            context->pending=1;
-            context->pendingStartFlag=0;
-            ((context->callbackE4) = (void *)(0));
-#line 220
-            ((context->callbackE8) = (void *)(0));
-#line 221
-            context->mode=(s32)((u32)context->spec.flags&8u);
-            ((context->onClose) = (void *)first);
-#line 223
-            ((context->callback10) = (void *)second);
-#line 224
-            if((unsigned int)context->requestE0-10U<71U)context->mode=0;
-            if((unsigned int)((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0-400U<4U)((Shared_MenuContext *)(g_cinemaSequenceState))->mode=0;
-        }
-        else {
-            if(((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8<3)((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0=previous;
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->pending=0;
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->time=((Shared_MenuContext *)(g_cinemaSequenceState))->start;
-        }
-        if(((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8==159)((Shared_MenuContext *)(g_cinemaSequenceState))->mode=0;
-        return 1;
+    /* The first word of the bundle counts its sections: the directory and then one for each track. */
+    if (index < 0 || index >= *((const s32 *)(g_world.trackBundle)) - 1) {
+        return 0;
     }
+    if (((Shared_MenuContext *)(g_cinemaSequenceState))->active != 0) {
+        Cinema_ReleaseSequenceContext();
+    }
+    const s32 loaded =
+        LocatePackSection(((void *)(g_world.trackBundle)), g_world.trackLookup, index + 1, &size);
+    void **owner = (void **)Cache_RequestResource(0, (u32)loaded, (u32)loaded, (u32)size, 51, 0,
+                                                  (void *)track_build_resource_splines, s_cinemaText, 1);
+    if (owner == 0) {
+        return 0;
+    }
+    Shared_MenuContext *context = (Shared_MenuContext *)(g_cinemaSequenceState);
+    context->owner = (void *)(owner);
+    context->resource = (void *)(((uintptr_t)(*(void **)owner)));
+    track_window(context, track_total_time());
+    const s32 previous = context->spec.id8;
+    track_take_record(context, index, pending);
+    Track_FollowActors(context, captured, g_trackInitialYawOffset);
+    track_start(context, pending, previous);
+    if (context->spec.id8 == 159) {
+        context->mode = 0;
+    }
+    return 1;
 }
 
 /* Evaluates a spline built by Track_BuildWeightedSpline at weight w, returning the position: zero for no nodes, the first or last node's position outside the weight range, and otherwise locates the weight segment, eases the arc length across it with a cubic blend of the neighbouring arc-length spacings, locates the arc-length segment and interpolates the position with the stored second derivatives. */
@@ -261,99 +247,115 @@ s32 Track_LoadTrackSequence(s32 index) {
 
 
 
-CVector3 Track_EvaluateCameraSpline(SplineNode *nodes, s32 count, f32 w) {
-    CVector3 out;
-    SplineNode *a;
-    SplineNode *b;
+/* The segment whose weights hold w, or the last node when none does. */
+static s32 segment_by_weight(const SplineNode *nodes, s32 count, f32 w) {
     s32 i;
-    f32 before;
-    f32 across;
-    f32 after;
-    f32 inSlope;
-    f32 outSlope;
-    f32 u;
-    f32 aw;
-    f32 bw;
-    f32 as;
-    f32 bs;
-    f32 s;
-    f32 start;
-    f32 h;
-    f32 hi;
-    f32 lo;
-    f32 h2;
 
-    a = 0;
-    b = 0;
-    if (count <= 0) {
-        out.x = 0.0f;
-        out.y = 0.0f;
-        out.z = 0.0f;
-    } else if (count == 1 || !(w > nodes[0].w)) {
-        /* A weight that is no number takes the first node, like one before the path. */
-        out.x = nodes[0].p.x;
-        out.y = nodes[0].p.y;
-        out.z = nodes[0].p.z;
-    } else if (nodes[count - 1].w <= w) {
-        out.x = nodes[count - 1].p.x;
-        out.y = nodes[count - 1].p.y;
-        out.z = nodes[count - 1].p.z;
-    } else {
-        for (i = 0; i < count - 1; i++) {
-            a = &nodes[i];
-            b = &nodes[i + 1];
-            if (a->w <= w && w < b->w) {
-                break;
-            }
+    for (i = 0; i < count - 1; i++) {
+        if (nodes[i].w <= w && w < nodes[i + 1].w) {
+            break;
         }
-        across = 0.0f;
-        before = 0.0f;
-        after = 0.0f;
-        if (i > 0) {
-            before = nodes[i].s - nodes[i - 1].s;
-        }
-        if (i < count - 1) {
-            across = nodes[i + 1].s - nodes[i].s;
-        }
-        if (i < count - 2) {
-            after = nodes[i + 2].s - nodes[i + 1].s;
-        }
-        inSlope = across;
-        if (!(inSlope <= before)) {
-            inSlope = before;
-        }
-        outSlope = after;
-        if (!(outSlope <= across)) {
-            outSlope = across;
-        }
-        aw = a->w;
-        bw = b->w;
-        as = a->s;
-        bs = b->s;
-        if (aw != bw) {
-            u = (w - aw) / (bw - aw);
-        } else {
-            u = 0.0f;
-        }
-        s = as * (1.0f - u) + bs * u + (inSlope - (bs - as)) * (u - (u + u) * u + u * u * u) + (outSlope - (bs - as)) * (u * u * u - u * u);
-        for (i = 0; i < count - 1; i++) {
-            a = &nodes[i];
-            b = &nodes[i + 1];
-            if (a->s <= s && s < b->s) {
-                break;
-            }
-        }
-        start = a->s;
-        h = b->s - start;
-        hi = 0.0f;
-        if (h != 0.0f) {
-            hi = (s - start) / h;
-        }
-        h2 = h * h;
-        lo = 1.0f - hi;
-        out.x = a->p.x * lo + b->p.x * hi + (a->d2p.x * (lo * lo * lo - lo) + b->d2p.x * (hi * hi * hi - hi)) * h2 * 0.16666667f;
-        out.y = a->p.y * lo + b->p.y * hi + (a->d2p.y * (lo * lo * lo - lo) + b->d2p.y * (hi * hi * hi - hi)) * h2 * 0.16666667f;
-        out.z = a->p.z * lo + b->p.z * hi + (a->d2p.z * (lo * lo * lo - lo) + b->d2p.z * (hi * hi * hi - hi)) * h2 * 0.16666667f;
     }
+    return i;
+}
+
+/* The segment whose arc lengths hold s, or the last node when none does. */
+static s32 segment_by_arc(const SplineNode *nodes, s32 count, f32 s) {
+    s32 i;
+
+    for (i = 0; i < count - 1; i++) {
+        if (nodes[i].s <= s && s < nodes[i + 1].s) {
+            break;
+        }
+    }
+    return i;
+}
+
+/* A segment past the last node reads the last pair. */
+static const SplineNode *segment_start(const SplineNode *nodes, s32 count, s32 i) {
+    return &nodes[i < count - 1 ? i : count - 2];
+}
+
+/* The arc length at weight w in segment i, eased with a cubic blend of the neighbouring spacings. */
+static f32 eased_arc(const SplineNode *nodes, s32 count, s32 i, f32 w) {
+    f32 across = 0.0f;
+    f32 before = 0.0f;
+    f32 after = 0.0f;
+
+    if (i > 0) {
+        before = nodes[i].s - nodes[i - 1].s;
+    }
+    if (i < count - 1) {
+        across = nodes[i + 1].s - nodes[i].s;
+    }
+    if (i < count - 2) {
+        after = nodes[i + 2].s - nodes[i + 1].s;
+    }
+    f32 inSlope = across;
+    if (!(inSlope <= before)) {
+        inSlope = before;
+    }
+    f32 outSlope = after;
+    if (!(outSlope <= across)) {
+        outSlope = across;
+    }
+    const SplineNode *a = segment_start(nodes, count, i);
+    const SplineNode *b = a + 1;
+    const f32 aw = a->w;
+    const f32 bw = b->w;
+    const f32 as = a->s;
+    const f32 bs = b->s;
+    f32 u = 0.0f;
+    if (aw != bw) {
+        u = (w - aw) / (bw - aw);
+    }
+    return as * (1.0f - u) + bs * u + (inSlope - (bs - as)) * (u - (u + u) * u + u * u * u) +
+           (outSlope - (bs - as)) * (u * u * u - u * u);
+}
+
+/* The position at arc length s from the stored second derivatives. */
+static CVector3 spline_point(const SplineNode *nodes, s32 count, f32 s) {
+    CVector3 out;
+    const SplineNode *a = segment_start(nodes, count, segment_by_arc(nodes, count, s));
+    const SplineNode *b = a + 1;
+    const f32 start = a->s;
+    const f32 h = b->s - start;
+    f32 hi = 0.0f;
+
+    if (h != 0.0f) {
+        hi = (s - start) / h;
+    }
+    const f32 h2 = h * h;
+    const f32 lo = 1.0f - hi;
+    out.x = a->p.x * lo + b->p.x * hi + (a->d2p.x * (lo * lo * lo - lo) + b->d2p.x * (hi * hi * hi - hi)) * h2 * 0.16666667f;
+    out.y = a->p.y * lo + b->p.y * hi + (a->d2p.y * (lo * lo * lo - lo) + b->d2p.y * (hi * hi * hi - hi)) * h2 * 0.16666667f;
+    out.z = a->p.z * lo + b->p.z * hi + (a->d2p.z * (lo * lo * lo - lo) + b->d2p.z * (hi * hi * hi - hi)) * h2 * 0.16666667f;
     return out;
+}
+
+static CVector3 node_position(const SplineNode *node) {
+    CVector3 out;
+
+    out.x = node->p.x;
+    out.y = node->p.y;
+    out.z = node->p.z;
+    return out;
+}
+
+CVector3 Track_EvaluateCameraSpline(SplineNode *nodes, s32 count, f32 w) {
+    if (count <= 0) {
+        CVector3 zero;
+        zero.x = 0.0f;
+        zero.y = 0.0f;
+        zero.z = 0.0f;
+        return zero;
+    }
+    /* A weight that is no number takes the first node, like one before the path. */
+    if (count == 1 || !(w > nodes[0].w)) {
+        return node_position(&nodes[0]);
+    }
+    if (nodes[count - 1].w <= w) {
+        return node_position(&nodes[count - 1]);
+    }
+    return spline_point(nodes, count, eased_arc(nodes, count, segment_by_weight(nodes, count, w), w));
 }

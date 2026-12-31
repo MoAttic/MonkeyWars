@@ -14,6 +14,7 @@
    their values with the smoothstep weight 3u^2 - 2u^3; an empty track yields g_trackSplineOutputBounds[1]. */
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
+#include "MENU/TRACK_SEQUENCE.H"
 f32 Track_EvaluateTrackScalar(f32 t) {
     s32 *track;
     ScalarPair *key;
@@ -54,80 +55,61 @@ extern s32 Unicol_MoveActorWithCollision(LevelActor *, CVector3, void *, f32);
 #line 55
 extern f32 Graphu64_GetVerticalAngle(CVector3 *);
 /* Follow the keyframe camera and keep the collision result across world cleanup. */
-void Track_UpdateTrackCamera(GameplayCamera *camera) {
-    CVector3 eye;
-    CVector3 target;
-    CVector3 delta;
+/* Turns the eye and the target of a followed sequence about its actor, then keeps the eye out of the level. */
+static void follow_actor(Shared_MenuContext *context, CVector3 *eye, CVector3 *target, CVector3 *delta) {
+    LevelActor *actor = ((LevelActor *)(g_transientPlayerList));
     u8 saved[offsetof(LevelActor, scale)];
     f32 matrix[16];
     CVector3 rotated;
-    LevelActor *actor;
-    s32 collisionHit;
-    f32 yaw;
-    f32 pitch;
-    f32 scale;
 
-    if (((Shared_MenuContext *)(g_cinemaSequenceState))->active == 0) {
+    Track_FollowActors(context, actor, g_trackCameraScaleAndYawOffset[1]);
+    Graphu64_IdentityMatrix(matrix);
+    Graphu64_MatrixFromEulerXYZ(matrix, 0.0f, context->yaw, 0.0f);
+    Graphu64_TransformPoint(matrix, target, &rotated);
+    *target = rotated;
+    Graphu64_TransformPoint(matrix, eye, &rotated);
+    *eye = rotated;
+    Graphu64_AddVec3(target, target, &context->position);
+    Graphu64_AddVec3(eye, eye, &context->position);
+    Graphu64_SubtractVectors(delta, target, eye);
+    if (actor == 0) {
         return;
     }
-    if (Cinema_IsSequenceInWindow() == 0) {
+    __builtin_memcpy(saved, actor, sizeof saved);
+    actor->position0 = *target;
+    Scene_RequestVisibleGridSections(&g_world);
+    const s32 collisionHit =
+        Unicol_MoveActorWithCollision(actor, *eye, &g_defaultProbeMotionSettings, g_frameElapsedTime);
+    Scene_UnlockActiveSectionResources(&g_world);
+    __builtin_memcpy(actor, saved, sizeof saved);
+    if (collisionHit != 0) {
+        *eye = g_currentActorInstance.origin;
+    }
+}
+
+/* Follow the keyframe camera and keep the collision result across world cleanup. */
+void Track_UpdateTrackCamera(GameplayCamera *camera) {
+    Shared_MenuContext *context = (Shared_MenuContext *)(g_cinemaSequenceState);
+    CVector3 delta;
+
+    if (context->active == 0 || Cinema_IsSequenceInWindow() == 0) {
         return;
     }
-    if (((Shared_MenuContext *)(g_cinemaSequenceState))->time < ((Shared_MenuContext *)(g_cinemaSequenceState))->start || ((Shared_MenuContext *)(g_cinemaSequenceState))->end < ((Shared_MenuContext *)(g_cinemaSequenceState))->time) {
+    if (context->time < context->start || context->end < context->time) {
         return;
     }
-#line 82
-    eye = Track_GetTrackEyePosition(((Shared_MenuContext *)(g_cinemaSequenceState))->time);
-    target = Track_GetTrackTargetPosition(((Shared_MenuContext *)(g_cinemaSequenceState))->time);
-    scale = g_trackCameraScaleAndYawOffset[0];
+    CVector3 eye = Track_GetTrackEyePosition(context->time);
+    CVector3 target = Track_GetTrackTargetPosition(context->time);
+    const f32 scale = g_trackCameraScaleAndYawOffset[0];
     Graphu64_ScaleVector(&eye, &eye, scale);
     Graphu64_ScaleVector(&target, &target, scale);
     Graphu64_SubtractVectors(&delta, &target, &eye);
-    if ((((u32)((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1u) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) || ((u32)((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 2u)) {
-#line 90
-        actor = ((LevelActor *)(g_transientPlayerList));
-#line 91
-        if (((u32)((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1u) &&((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) {
-#line 92
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->position = ((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->position0;
-#line 93
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw = ((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->yaw + g_trackCameraScaleAndYawOffset[1];
-#line 94
-        }
-        if ((u32)((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 2u) {
-            if (actor != 0) {
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->position = actor->position0;
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw = actor->yaw;
-            } else {
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->position.x = 0.0f;
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->position.y = 0.0f;
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->position.z = 0.0f;
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw = 0.0f;
-            }
-        }
-        Graphu64_IdentityMatrix(matrix);
-        Graphu64_MatrixFromEulerXYZ(matrix, 0.0f, ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw, 0.0f);
-        Graphu64_TransformPoint(matrix, &target, &rotated);
-        target = rotated;
-        Graphu64_TransformPoint(matrix, &eye, &rotated);
-        eye = rotated;
-        Graphu64_AddVec3(&target, &target, &((Shared_MenuContext *)(g_cinemaSequenceState))->position);
-        Graphu64_AddVec3(&eye, &eye, &((Shared_MenuContext *)(g_cinemaSequenceState))->position);
-        Graphu64_SubtractVectors(&delta, &target, &eye);
-        if (actor != 0) {
-            __builtin_memcpy(saved, actor, sizeof saved);
-            actor->position0 = target;
-            Scene_RequestVisibleGridSections(&g_world);
-            collisionHit = Unicol_MoveActorWithCollision(actor, eye, &g_defaultProbeMotionSettings, g_frameElapsedTime);
-#line 121
-            Scene_UnlockActiveSectionResources(&g_world);
-            __builtin_memcpy(actor, saved, sizeof saved);
-            if (collisionHit != 0) {
-                eye = g_currentActorInstance.origin;
-            }
-        }
+    const u32 flags = (u32)context->spec.flags;
+    const bool followsTarget = (flags & 1u) && ((uintptr_t)(context->target)) != 0;
+    if (followsTarget || (flags & 2u)) {
+        follow_actor(context, &eye, &target, &delta);
     }
-    yaw = Graphu64_GetHorizontalAngle(&delta);
-    pitch = Graphu64_GetVerticalAngle(&delta);
+    const f32 yaw = Graphu64_GetHorizontalAngle(&delta);
+    const f32 pitch = Graphu64_GetVerticalAngle(&delta);
     Track_StoreCameraPose(camera, &eye, yaw, pitch);
 }

@@ -313,7 +313,9 @@ bool Menu_BayShows(int seat) {
  */
 static void forget_lost(int seat, int view) {
     const uint64_t shown = s_bays[seat].shown.id;
-    if ((shown == BAY_MODEL && view != s_bays_view) || (shown > BAY_MODEL && !Fighter_Ready((int)shown))) {
+    const bool stale = shown == BAY_MODEL && view != s_bays_view;
+    const bool unready = shown > BAY_MODEL && !Fighter_Ready((int)shown);
+    if (stale || unready) {
         s_bays[seat] = (MoTechViewportBay){0};
     }
 }
@@ -353,8 +355,8 @@ static bool step_bay(Portrait *portrait, int seat, int view) {
     }
     portrait->pack = bay->shown.id > BAY_MODEL ? (int)bay->shown.id : 0;
     const Pack_Character *character = pack != 0 && !ready ? Pack_CastByNumber(pack) : NULL;
-    return UI_SelectStateGet()->waiting[seat] != Menu_BayWaits(seat) ||
-           (character != NULL && character->hidden && Menu_PlayerIsChoosing(Menu_FirstOnShow() + seat));
+    const bool hides = character != NULL && character->hidden && Menu_PlayerIsChoosing(Menu_FirstOnShow() + seat);
+    return UI_SelectStateGet()->waiting[seat] != Menu_BayWaits(seat) || hides;
 }
 
 /**
@@ -372,7 +374,8 @@ static void step_bays(Portrait portraits[UI_SELECT_SEATS], int view) {
     s_bays_view = view;
     /* the upper bay shows another fighter than the page asks for, or none yet */
     UI_SelectStateGet()->career_waits = view == UI_SELECT_ID_CAREER_VIEW && s_bays[PREVIEW_BAY_UPPER].shown.id != upper;
-    if (changed && (view == UI_SELECT_ID_CHARACTER_VIEW || view == UI_SELECT_ID_EQUIP_VIEW)) {
+    const bool picking = view == UI_SELECT_ID_CHARACTER_VIEW || view == UI_SELECT_ID_EQUIP_VIEW;
+    if (changed && picking) {
         const int status = UI_ScreenRefresh(UI_ScreenTop(UI_LAYER_MENU));
         if (status != MOTECH_OK) {
             G_Fatal("the select page does not build again: status %d", status);
@@ -595,6 +598,14 @@ enum { SELECT_STATE_CHOOSING = 1, SELECT_STATE_CONFIRMED = 3 };
 /** Page a one player trial opens after the character, the trial catalog. */
 static constexpr int SELECT_NEXT_TRIAL_CATALOG = 10;
 
+/** True when the fighter has a seat in the open selection and that seat is in the state. */
+static bool seat_in_state(const SelectionScreenState *menu, s32 player, s32 state) {
+    if (menu == nullptr || player < 0 || player >= COM_SEAT_MAX) {
+        return false;
+    }
+    return (s32)menu->players[player].selectionState == state;
+}
+
 /**
  * Finds the entry of a fighter whose character may still change.
  * @param player Fighter of the match.
@@ -602,8 +613,7 @@ static constexpr int SELECT_NEXT_TRIAL_CATALOG = 10;
  */
 static SelectionScreenPlayer *choosing_entry(s32 player) {
     SelectionScreenState *menu = g_characterSelectionMenu;
-    if (menu == nullptr || player < 0 || player >= COM_SEAT_MAX ||
-        menu->players[player].selectionState != SELECT_STATE_CHOOSING) {
+    if (!seat_in_state(menu, player, SELECT_STATE_CHOOSING)) {
         return nullptr;
     }
     return &menu->players[player];
@@ -998,8 +1008,7 @@ static SelectNeeds needs_of(const SelectionScreenState *menu, s32 fighter) {
 int Menu_ReopenPlayerCharacter(s32 player) {
     SelectionScreenState *menu = g_characterSelectionMenu;
 
-    if (menu == nullptr || player < 0 || player >= COM_SEAT_MAX ||
-        menu->players[player].selectionState != SELECT_STATE_CONFIRMED) {
+    if (!seat_in_state(menu, player, SELECT_STATE_CONFIRMED)) {
         return MOTECH_ERR_NOT_FOUND;
     }
     SelectionScreenPlayer *entry = &menu->players[player];

@@ -78,21 +78,21 @@ static int preset_press(int owner, const OptRow *row) {
     return page_leave(owner);
 }
 
-/**
- * Answers a press or a turn of a row.
- * @param owner Screen owner id.
- * @param row Row table entry.
- * @param action The press or the turn.
- * @return MOTECH_OK or the first negative status.
- */
-static int row_press(int owner, const OptRow *row, const MwuiAction *action) {
+/* A row that opens or leaves something acts on a press alone. */
+static int row_open(int owner, const OptRow *row) {
     switch ((int)row->kind) {
     case OPT_ROW_LINK:
-        return action->kind == MWUI_ACT_ACTIVATE ? UI_ScreenOpen(row->target) : MOTECH_OK;
+        return UI_ScreenOpen(row->target);
     case OPT_ROW_PRESET:
-        return action->kind == MWUI_ACT_ACTIVATE ? preset_press(owner, row) : MOTECH_OK;
-    case OPT_ROW_BACK:
-        return action->kind == MWUI_ACT_ACTIVATE ? page_leave(owner) : MOTECH_OK;
+        return preset_press(owner, row);
+    default:
+        return page_leave(owner);
+    }
+}
+
+/* A row with a value turns it: a range by a step alone, any other also by a press. */
+static int row_change(int owner, const OptRow *row, const MwuiAction *action) {
+    switch ((int)row->kind) {
     case OPT_ROW_RANGE:
     case OPT_ROW_AUDIO_LEVEL:
         return action->kind == MWUI_ACT_ADJUST ? row_turn(owner, row, action->delta) : MOTECH_OK;
@@ -109,6 +109,24 @@ static int row_press(int owner, const OptRow *row, const MwuiAction *action) {
         return row_turn(owner, row, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
     default:
         return MOTECH_OK;
+    }
+}
+
+/**
+ * Answers a press or a turn of a row.
+ * @param owner Screen owner id.
+ * @param row Row table entry.
+ * @param action The press or the turn.
+ * @return MOTECH_OK or the first negative status.
+ */
+static int row_press(int owner, const OptRow *row, const MwuiAction *action) {
+    switch ((int)row->kind) {
+    case OPT_ROW_LINK:
+    case OPT_ROW_PRESET:
+    case OPT_ROW_BACK:
+        return action->kind == MWUI_ACT_ACTIVATE ? row_open(owner, row) : MOTECH_OK;
+    default:
+        return row_change(owner, row, action);
     }
 }
 

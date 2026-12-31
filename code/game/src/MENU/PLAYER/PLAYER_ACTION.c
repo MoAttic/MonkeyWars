@@ -122,6 +122,19 @@ static int reset(int id)
     return UI_ScreenClose(PLAYERS_SCREEN_RESET);
 }
 
+/* Hands a row to the page that holds it. */
+static int page_action(int owner, const MwuiAction *action, int delta) {
+    switch (owner) {
+    case PLAYERS_SCREEN_HUB: return hub(action->id);
+    case PLAYERS_SCREEN_SELECT: return select_players(action->id, delta);
+    case PLAYERS_SCREEN_BINDINGS: return bindings(action->id, delta);
+    case PLAYERS_SCREEN_RESET: return reset(action->id);
+    case PLAYERS_SCREEN_KEYBOARD:
+    case PLAYERS_SCREEN_GAMEPAD: return devices(action->id, delta);
+    default: return MOTECH_ERR_NOT_FOUND;
+    }
+}
+
 /**
  * Handles the actions of the Controls pages.
  * @param owner Screen owner identifier from screens.h, one of 5, 20003, 20013, 20022, 20023 or 20024.
@@ -150,13 +163,5 @@ int G_MenuPlayersAction(int owner, const MwuiAction *action)
         Players_PlayerTurn(owner, delta < 0 ? -1 : 1);
         return UI_ScreenRefresh(owner);
     }
-    switch (owner) {
-    case PLAYERS_SCREEN_HUB: return hub(action->id);
-    case PLAYERS_SCREEN_SELECT: return select_players(action->id, delta);
-    case PLAYERS_SCREEN_BINDINGS: return bindings(action->id, delta);
-    case PLAYERS_SCREEN_RESET: return reset(action->id);
-    case PLAYERS_SCREEN_KEYBOARD:
-    case PLAYERS_SCREEN_GAMEPAD: return devices(action->id, delta);
-    default: return MOTECH_ERR_NOT_FOUND;
-    }
+    return page_action(owner, action, delta);
 }

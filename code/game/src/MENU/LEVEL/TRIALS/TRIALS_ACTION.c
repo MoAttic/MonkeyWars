@@ -6,7 +6,7 @@
  */
 #include <ctype.h>
 #include <stdint.h>
-#include <stdio.h>
+#include "qcommon/com_format.h"
 
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/PLAYERPROFILES.H"
@@ -473,7 +473,7 @@ const char *G_TrialsHeading(void) {
     heading[0] = '\0';
     if (g_gameSettings.controllerMode == TRIALS_MODE_ONE_PLAYER) {
         const s32 row = Fighter_RosterRow(g_gameSettings.playerSettings[g_trialCatalogue.player].character);
-        (void)snprintf(heading, sizeof heading, "TRIAL OF %s", *(const char *const *)g_resultCharacterHeadings[row].name);
+        Com_Text(heading, sizeof heading, "TRIAL OF %s", *(const char *const *)g_resultCharacterHeadings[row].name);
     }
     return heading;
 }

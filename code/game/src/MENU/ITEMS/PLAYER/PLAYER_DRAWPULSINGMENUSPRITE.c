@@ -184,37 +184,42 @@ int Player_ResumePlayerFromMenu(int unused, MenuBuildState *menu) {
     return 1;
 }
 
+static bool round_over(const CGameStatus *state) {
+    return state->round || state->elapsed || state->state;
+}
+
+/* True once a human has pressed a button on the open death dialog. */
+static bool pressed_to_respawn(const MenuBuildState *menu, SharedPlayer *player) {
+    const struct ControllerProfile *profile = (const struct ControllerProfile *)(menu->input);
+
+    if (player == 0 || menu->state != 2 || profile == 0) {
+        return false;
+    }
+    return Player_IsHumanSeat(player) && Player_IsAnyButtonPressed(profile->pressedButtons);
+}
+
+/* Counts the wait of an idle human, told in authored frames though the dialog runs on every tick. Returns true once it
+   is over. */
+static bool idle_wait_over(SharedPlayer *player) {
+    if (player == 0 || !Player_IsHumanSeat(player) || Playerai_IsPlayerInactive(player) == 0) {
+        return false;
+    }
+    const s32 respawnFrames = player->lapTimer + (Game_AuthoredFrameDue() ? 1 : 0);
+    player->lapTimer = respawnFrames;
+    return respawnFrames >= 76;
+}
+
 s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *unusedList) {
     (void)unusedList;
-    CGameStatus *state;
-    s32 respawnFrames;
-    s32 roundFinished;
     SharedPlayer *player = menu->selectionPlayer;
     if (Net_SeamShadow()) {
         /* The host brings the fighter back, and the dialog closes when it has. */
-        state = &g_gameSettings.counters;
-        return player == 0 || player->health != 0 || state->round || state->elapsed || state->state;
+        return player == 0 || player->health != 0 || round_over(&g_gameSettings.counters);
     }
-    if (player != 0 && Player_IsHumanSeat(player) && Playerai_IsPlayerInactive(player) != 0) {
-        /* The dialog runs on every tick, and the wait is told in authored frames. */
-        respawnFrames = player->lapTimer + (Game_AuthoredFrameDue() ? 1 : 0);
-        player->lapTimer = respawnFrames;
-        if (respawnFrames >= 76) {
-            Player_PlacePlayerForRound(player);
-            return 1;
-        }
+    if (idle_wait_over(player) || pressed_to_respawn(menu, player)) {
+        Player_PlacePlayerForRound(player);
+        return 1;
     }
-    {
-        struct ControllerProfile *profile = (struct ControllerProfile *)(menu->input);
-        if (player != 0 && menu->state == 2 && profile != 0 && Player_IsHumanSeat(player) &&
-            Player_IsAnyButtonPressed(profile->pressedButtons)) {
-            Player_PlacePlayerForRound(player);
-            return 1;
-        }
-    }
-    roundFinished = 0;
-    state = &g_gameSettings.counters;
-    if (state->round || state->elapsed || state->state) roundFinished = 1;
-    return roundFinished;
+    return round_over(&g_gameSettings.counters);
 }
 

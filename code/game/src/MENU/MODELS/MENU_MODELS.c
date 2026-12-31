@@ -305,7 +305,8 @@ static void place_reward(const TrialOutcome *outcome) {
     const s32 model = outcome->reward;
     const bool low = model == 5008 || model == 5010;
     const bool large = low || reward_is_large(model);
-    place(&s_reward, model, large ? REWARD_LARGE_SCALE : REWARD_SMALL_SCALE,
+    const f32 scale = large ? REWARD_LARGE_SCALE : REWARD_SMALL_SCALE;
+    place(&s_reward, model, scale,
           (CVector3){0.0f, low ? REWARD_LOW_Y : REWARD_Y, REWARD_DEPTH}, 0.0f);
     Frontend_SetPreviewRotationSpeed(&s_reward, (CVector3){0.0f, REWARD_TURN, 0.0f});
     s_reward_serial = outcome->serial;
@@ -887,6 +888,51 @@ static bool fighter_page(int top) {
     return top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS || top == HONORS_OWNER_CAREER;
 }
 
+/* A page that opens shows an arena no cursor moved to, so it is asked for at once. The glass of the empty bay stands over
+   the arena before from the frame the cursor moves on, as on the cartridge. */
+static void turn_to_level(int level, bool sharp) {
+    step_arena_bay(-1, false);
+    s_view_rest = sharp ? ARENA_REST_FRAMES - 1 : 0;
+    s_view_level = level;
+    if (level < 0) {
+        Cinema_ReleaseSequenceContext();
+    }
+}
+
+/* Waits for the cursor to rest, then places the view of the level. */
+static void rest_on_level(int level) {
+    /* The last frame of the rest lasts until the light is there, so the load that follows does not read it. */
+    const bool lit = s_view_rest < ARENA_AHEAD_FRAMES || Scene_LightReady((uint32_t)level);
+    s_view_rest += lit || s_view_rest < ARENA_REST_FRAMES - 1;
+    if (s_view_rest == ARENA_REST_FRAMES) {
+        Cinema_ReleaseSequenceContext();
+        place_view();
+        Menu_SetOptionsSceneSelection(level + TRACK_FIRST_ARENA);
+        s_view_played = false;
+    }
+}
+
+static void play_arena(int level) {
+    /* The camera starts at the end of a built frame, so the first frame it runs has no picture of its own yet. */
+    const bool plays = Cinema_IsSequenceActive() != 0;
+    if (s_arena_bay.phase != MOTECH_BAY_LIVE) {
+        step_arena_bay(level, plays && s_view_played);
+    }
+    s_view_played = plays;
+}
+
+/* Keeps a view open of the wanted width: the pages of a trial have the wider bay. */
+static void ensure_view(bool trial) {
+    if (s_view_open && s_view_trial != trial) {
+        Menu_CloseArenaView();
+    }
+    if (!s_view_open) {
+        s_view_trial = trial;
+        open_view();
+        forget_busts();
+    }
+}
+
 void Menu_StepArenaView(void) {
     const int top = page_on_show();
     follow_window();
@@ -909,14 +955,7 @@ void Menu_StepArenaView(void) {
     }
     /* The notice of a trial keeps the view of the tree it opens over. */
     const bool trial = tree || notice;
-    if (s_view_open && s_view_trial != trial) {
-        Menu_CloseArenaView();
-    }
-    if (!s_view_open) {
-        s_view_trial = trial; /* the pages of a trial have the wider bay */
-        open_view();
-        forget_busts();
-    }
+    ensure_view(trial);
     if (trial) {
         show_fighters();
     } else {
@@ -926,35 +965,15 @@ void Menu_StepArenaView(void) {
     s_view_fresh = false;
     const int level = view_level(framed, tree, notice);
     if (level != s_view_level) {
-        /* A page that opens shows an arena no cursor moved to, so it is asked for at once. The glass of the empty bay stands over
-         * the arena before from the frame the cursor moves on, as on the cartridge. */
-        step_arena_bay(-1, false);
-        s_view_rest = fresh || notice ? ARENA_REST_FRAMES - 1 : 0;
-        s_view_level = level;
-        if (level < 0) {
-            Cinema_ReleaseSequenceContext();
-        }
+        turn_to_level(level, fresh || notice);
         return;
     }
     if (level < 0) {
         return;
     }
     if (s_view_rest < ARENA_REST_FRAMES) {
-        /* The last frame of the rest lasts until the light is there, so the load that follows does not read it. */
-        const bool lit = s_view_rest < ARENA_AHEAD_FRAMES || Scene_LightReady((uint32_t)level);
-        s_view_rest += lit || s_view_rest < ARENA_REST_FRAMES - 1;
-        if (s_view_rest == ARENA_REST_FRAMES) {
-            Cinema_ReleaseSequenceContext();
-            place_view();
-            Menu_SetOptionsSceneSelection(level + TRACK_FIRST_ARENA);
-            s_view_played = false;
-        }
+        rest_on_level(level);
         return;
     }
-    /* The camera starts at the end of a built frame, so the first frame it runs has no picture of its own yet. */
-    const bool plays = Cinema_IsSequenceActive() != 0;
-    if (s_arena_bay.phase != MOTECH_BAY_LIVE) {
-        step_arena_bay(level, plays && s_view_played);
-    }
-    s_view_played = plays;
+    play_arena(level);
 }

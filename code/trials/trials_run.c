@@ -479,7 +479,9 @@ int TrialsRun_Use(TrialsRun *run, TrialsItem item) {
  * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when none is brought or off the map, which changes nothing.
  */
 int TrialsRun_TakeBack(TrialsRun *run, TrialsItem item) {
-    if (run->phase != TRIALS_PHASE_MAP || item < 0 || item >= TRIALS_ITEMS || run->brought[item] == 0) {
+    const bool known = item >= 0 && item < TRIALS_ITEMS;
+    const bool brought = known && run->brought[item] > 0;
+    if (run->phase != TRIALS_PHASE_MAP || !brought) {
         return MOTECH_ERR_CONTRACT;
     }
     run->brought[item]--;

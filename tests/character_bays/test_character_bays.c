@@ -716,11 +716,11 @@ static void check_load(void) {
             const int player = fighter % SELECT_CORNERS; /* the corner it stands in */
             Test_Check(Menu_LoadCharacterPreview(&entry, fighter) == MOTECH_OK, "a roster character loads");
             Test_Check(s_load.kind == 11 && s_load.character == row->characterIndex &&
-                           s_load.model == Character_ModelId(row->characterIndex) && s_load.extra == 1,
-                       "the preview is the fighter of the match, standing");
+                           s_load.model == Character_ModelId(row->characterIndex) && s_load.extra == 24100,
+                       "the preview is the fighter of the match, standing unarmed");
             Test_Check(s_load.scale.x == s_load.scale.y && s_load.scale.x == s_load.scale.z && s_load.scale.x > 0.0f && s_load.pitch == 0 &&
-                           (s_load.position.x > 0.0f) == (player % 2 == 0) && s_load.angle == row->rotationY[player],
-                       "it keeps its shape, stands on the side of its panel and turns as the table says");
+                           (s_load.position.x > 0.0f) == (player % 2 == 0) && s_load.position.y < 0.0f && s_load.angle == row->rotationY[player],
+                       "it keeps its shape, stands level on the side of its panel and turns as the table says");
             Test_Check(s_worn == entry.choice, "and it wears the skin of its entry");
             entry.choice = (entry.choice + 1) % 3;
         }

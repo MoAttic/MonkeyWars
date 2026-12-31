@@ -471,13 +471,13 @@ void Menu_DrawCharacterPreviews(bool fighters) {
     g_selectPreviewState = (R_ModelState){0};
 }
 
-/** The class of the definitions of the fighters, and the animation of one who stands. */
-enum { FIGHTER_CLASS = 11, FIGHTER_STANDS = 1 };
+/** The class of the definitions of the fighters, and the standing idle animation without a raised gun arm. */
+enum { FIGHTER_CLASS = 11, FIGHTER_STANDS = 24100 };
 /** How large a fighter stands before the camera of the menu, and how high its head is over its feet there. The bay finds the head and
- * frames it (Preview_Measure), so one size and one place serve every fighter. */
-static constexpr float FIGHTER_SCALE = 0.55f, FIGHTER_HEAD = 90.0f;
-/** Where the heads stand in the picture of that camera: how far aside, the row of the upper and of the lower bays, and how deep. */
-static constexpr float HEAD_ASIDE = 40.0f, HEAD_UPPER = 34.0f, HEAD_LOWER = -40.0f, HEAD_DEPTH = -100.0f;
+ * frames it (Preview_Measure), so one size and eye-level height serve every fighter and every bay. */
+static constexpr float FIGHTER_SCALE = 0.15f, FIGHTER_HEAD = 55.0f;
+/** Where the heads stand in the picture of that camera: how far aside and how deep, level with the camera eye. */
+static constexpr float HEAD_ASIDE = 40.0f, HEAD_DEPTH = -100.0f;
 
 /**
  * Loads the fighter of a roster row as it plays in a match, with its face where the panel of a corner is. The roster table turns it.
@@ -489,8 +489,7 @@ static constexpr float HEAD_ASIDE = 40.0f, HEAD_UPPER = 34.0f, HEAD_LOWER = -40.
  */
 static int load_portrait(ModelPreview *model, const CharacterRosterRow *row, s32 corner, s32 skin) {
     const CVector3 scale = {FIGHTER_SCALE, FIGHTER_SCALE, FIGHTER_SCALE};
-    const float head = corner < 2 ? HEAD_UPPER : HEAD_LOWER;
-    const CVector3 feet = {corner % 2 == 0 ? HEAD_ASIDE : -HEAD_ASIDE, head - FIGHTER_HEAD, HEAD_DEPTH};
+    const CVector3 feet = {corner % 2 == 0 ? HEAD_ASIDE : -HEAD_ASIDE, -FIGHTER_HEAD, HEAD_DEPTH};
     if (Preview_InitModelPreview(model, FIGHTER_CLASS, row->characterIndex, Character_ModelId(row->characterIndex), FIGHTER_STANDS, scale,
                                  feet, row->rotationY[corner], 0) == NULL) {
         return MOTECH_ERR_NOT_FOUND;

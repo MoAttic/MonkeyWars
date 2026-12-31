@@ -107,7 +107,7 @@ void Player_DrawHeldWeapon(void *player, GameplayCamera *camera) {
             R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&((SharedPlayer *)player)->weapon);
         f32 eye[16];
         Graphu64_InvertAffineMatrix(eye, camera->worldToView);
-        Geometry_HeldEye(eye, ((uint64_t)(uintptr_t)camera << 8) ^ (uint32_t)((SharedPlayer *)player)->selectedWeapon);
+        Geometry_HeldEye(eye, ((uint64_t)(uintptr_t)camera << 8U) ^ (uint32_t)((SharedPlayer *)player)->selectedWeapon);
 
         R_ModelWeaponSet(true);
         Geometry_BeginModelBatch();

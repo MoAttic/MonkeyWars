@@ -34,84 +34,88 @@ extern void Player_ReleaseObjectHandles(void *);
 extern void *Playerai_GetPlayerByIndex(void *world, u32 playerIndex);
 extern void Player_PlacePlayerForRound(SharedPlayer *);
 
-void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
-    SharedPlayer *other;
-    SharedPlayer *leader;
-    s32 i;
-    s32 active;
-    s32 out;
+/* The death menu of a profile slot, or null past the fourth. */
+static typeof(&g_playerDeathDialogSlotFirst) death_dialog(s32 slot) {
+    switch (slot) {
+    case 0:
+        return &g_playerDeathDialogSlotFirst;
+    case 1:
+        return &g_playerDeathDialogSlotSecond;
+    case 2:
+        return &g_playerDeathDialogSlotThird;
+    case 3:
+        return &g_playerDeathDialogSlotFourth;
+    default:
+        return 0;
+    }
+}
 
+static void place_active_players(void) {
+    for (s32 i = 0; i < COM_SEAT_MAX; i++) {
+        SharedPlayer *other = Playerai_GetPlayerByIndex(g_gameSession.menu, (u32)i);
+        if (other != 0 && ((Shared_PlayerSettingsRecord *)(other->record))->active != 0) {
+            Player_PlacePlayerForRound(other);
+        }
+    }
+}
+
+/* Once every active player is out, the team comes back while the leader of the other side still has lives. */
+static void revive_team_when_out(void) {
+    SharedPlayer *leader = 0;
+    s32 active = 0;
+    s32 out = 0;
+
+    for (s32 i = 0; i < COM_SEAT_MAX; i++) {
+        SharedPlayer *other = Playerai_GetPlayerByIndex(g_gameSession.menu, (u32)i);
+        if (other == 0) {
+            continue;
+        }
+        if (((Shared_PlayerSettingsRecord *)(other->record))->active != 0) {
+            active++;
+            if (other->health == 0) {
+                out++;
+            }
+        }
+        if (((Shared_PlayerSettingsRecord *)(other->record))->character == 14) {
+            leader = other;
+        }
+    }
+    if (out != active || leader == 0) {
+        return;
+    }
+    if (g_gameSettings.counters.m_nTalsetLives == 2 && leader->health == 0) {
+        place_active_players();
+    }
+    if (g_gameSettings.counters.m_nTalsetLives < 3) {
+        Player_PlacePlayerForRound(leader);
+    }
+}
+
+static void end_single_player_life(SharedPlayer *player) {
+    /* a person elsewhere has no dialog here */
+    if (Player_IsHumanSeat(player) && player->view != NULL && death_dialog(player->playerIndex) != 0) {
+        Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, death_dialog(player->playerIndex),
+                        ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
+    }
+    const Shared_PlayerSettingsRecord *record = player->record;
+    const bool teammate = record->controlMode == 0 && record->active != 0;
+    if (g_gameSettings.counters.enabled != 0 && teammate) {
+        revive_team_when_out();
+    }
+}
+
+void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
     body->position1.x = 0.0f;
     body->position1.y = 0.0f;
     body->position1.z = 0.0f;
     Player_ReleaseObjectHandles(player);
     if (g_gameSettings.local != 0) {
-        if (Player_IsHumanSeat(player) && player->view != NULL) { /* a person elsewhere has no dialog here */
-            switch (player->playerIndex) {
-            case 0:
-                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFirst, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
-#line 52
-                break;
-            case 1:
-                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotSecond, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
-#line 55
-                break;
-            case 2:
-                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotThird, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
-#line 58
-                break;
-            case 3:
-                Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFourth, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
-#line 61
-                break;
-            default:
-                break;
-            }
-        }
-        if (g_gameSettings.counters.enabled != 0 && ((Shared_PlayerSettingsRecord *)(player->record))->controlMode == 0 && ((Shared_PlayerSettingsRecord *)(player->record))->active != 0) {
-#line 65
-            active = 0;
-            out = 0;
-            leader = 0;
-            for (i = 0; i < COM_SEAT_MAX; i++) {
-                other = Playerai_GetPlayerByIndex(g_gameSession.menu, (u32)i);
-                if (other != 0) {
-                    if (((Shared_PlayerSettingsRecord *)(other->record))->active != 0) {
-#line 72
-                        active++;
-                        if (other->health == 0) {
-                            out++;
-                        }
-                    }
-                    if (((Shared_PlayerSettingsRecord *)(other->record))->character == 14) {
-#line 78
-                        leader = other;
-                    }
-                }
-            }
-            if (out == active) {
-                if (g_gameSettings.counters.m_nTalsetLives == 2 && leader != 0 && leader->health == 0) {
-                    for (i = 0; i < COM_SEAT_MAX; i++) {
-                        other = Playerai_GetPlayerByIndex(g_gameSession.menu, (u32)i);
-                        if (other != 0 && ((Shared_PlayerSettingsRecord *)(other->record))->active != 0) {
-#line 87
-                            Player_PlacePlayerForRound(other);
-                        }
-                    }
-                }
-                if (g_gameSettings.counters.m_nTalsetLives < 3 && leader != 0) {
-                    Player_PlacePlayerForRound(leader);
-                }
-            }
-        }
+        end_single_player_life(player);
     } else if (((uintptr_t)(player->view))!= 0) {
-#line 97
         if (player->runType != 0) {
             Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnCountDialog_de, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
-#line 99
         } else {
             Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnDialog, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
-#line 101
         }
     }
 }
@@ -132,6 +136,22 @@ extern void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 m
 
 
 
+/* Whether the state of the world and of a player lets a sequence of this type start. */
+static bool Playerai_SequenceAllowed(const SharedPlayer *playerActor, s32 sequenceType, u32 resourceFlags)
+{
+    if (g_world.visibilityEnabled != 0 || ((u32)playerActor->stateTimer & 0x8000u) != 0) {
+        return false;
+    }
+    if (g_gameSession.menu[0].count >= 2 || sequenceType == 12) {
+        return false;
+    }
+    if ((resourceFlags & 0x1000000u) != 0) {
+        return false;
+    }
+    const bool scripted = sequenceType == 20 || sequenceType == 40 || sequenceType == 30;
+    return (resourceFlags & 0x80000u) == 0 || scripted;
+}
+
 void Playerai_TryStartPlayerSequence(SharedPlayer *playerActor, void *bodyActor, s32 sequenceType)
 {
     (void)bodyActor;
@@ -141,7 +161,6 @@ void Playerai_TryStartPlayerSequence(SharedPlayer *playerActor, void *bodyActor,
     const Shared_Surface *modelRecord;
     s32 i;
 
-    enabled = 1;
     resource_flags = 0;
 
     if (((uintptr_t)(playerActor->actor.model))!= 0) {
@@ -153,25 +172,7 @@ void Playerai_TryStartPlayerSequence(SharedPlayer *playerActor, void *bodyActor,
         }
     }
 
-    if (g_world.visibilityEnabled != 0) {
-        enabled = 0;
-    }
-    if ((u32)playerActor->stateTimer & 0x8000u) {
-        enabled = 0;
-    }
-    if (g_gameSession.menu[0].count >= 2) {
-        enabled = 0;
-    }
-    if (sequenceType == 12) {
-        enabled = 0;
-    }
-    if (resource_flags & 0x1000000u) {
-        enabled = 0;
-    }
-    if ((resource_flags & 0x80000u) &&
-        (sequenceType != 20) && (sequenceType != 40) && (sequenceType != 30)) {
-        enabled = 0;
-    }
+    enabled = Playerai_SequenceAllowed(playerActor, sequenceType, resource_flags) ? 1 : 0;
 
     playerActor->sequenceBusy = enabled;
     if (enabled != 0) {

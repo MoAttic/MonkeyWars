@@ -58,8 +58,10 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
     }
 
     payload = state->effectPayload;
-    (void)snprintf((char *)payload, sizeof state->effectPayload, "Smack %s",
-                  Fighter_Label((Shared_PlayerSettingsRecord *)(source->record)));
+    if (snprintf((char *)payload, sizeof state->effectPayload, "Smack %s",
+                 Fighter_Label((Shared_PlayerSettingsRecord *)(source->record))) < 0) {
+        return;
+    }
     Player_CollapseKillSpaces((char *)payload);
 #line 107
     Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(state->view)), payload);

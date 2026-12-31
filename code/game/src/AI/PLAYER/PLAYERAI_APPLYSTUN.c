@@ -12,14 +12,19 @@
 
 
 
+/* A shielded Bastille and a body that flashes already take no stun. */
+static bool Playerai_IsStunProof(const SharedPlayer *player) {
+    const bool shielded = g_matchRoundCounters.enabled != 0 &&
+                          ((const Shared_PlayerSettingsRecord *)(player->record))->character == 11 &&
+                          g_matchRoundCounters.m_nBastilleShield > 0;
+    return shielded || ((u32)player->fxFlags & 0x8000u);
+}
+
 void Playerai_ApplyStun(SharedPlayer *player, f32 amount) {
     f32 stun;
 
-    if (isfinite(amount) && amount != 0.0f && !(75.0f <= player->jumpCooldown) && !(player->shield > 0.0f)
-        && !(g_matchRoundCounters.enabled != 0
-            && ((Shared_PlayerSettingsRecord *)(player->record))->character == 11 && g_matchRoundCounters.m_nBastilleShield > 0)
-#line 32
-        && !((u32)player->fxFlags & 0x8000u)) {
+    const bool applies = isfinite(amount) && amount != 0.0f && !(75.0f <= player->jumpCooldown);
+    if (applies && !(player->shield > 0.0f) && !Playerai_IsStunProof(player)) {
         stun = player->jumpCooldown + amount * 15.0f;
         if (75.0f < stun) {
             stun = 75.0f;

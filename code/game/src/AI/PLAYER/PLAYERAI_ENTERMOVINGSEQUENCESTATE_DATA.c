@@ -82,7 +82,7 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body, f32 f
     Matrix rotation;
     LevelActor *mount;
     CVector3 *offset;
-    f32 wave,yaw,unit,forward,side,bump,result,force,absolute,sway,rawForward,rawSide,time;
+    f32 wave,yaw,unit,forward,bump,result,force,sway,time;
     mount=player->mount;
 #line 82
     wave=cosf(player->rideTime*g_playerRideWaveFrequency);
@@ -103,20 +103,11 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body, f32 f
         player->lift=g_playerRideDefaultLift;
         player->movementSpeed=g_playerRideInitialSpeedHalf+g_playerRideInitialSpeedHalf;
     }
-    absolute=player->movementSpeed;
     bump=player->bump;
-    if(absolute<0.0f)absolute=-absolute;
-    side=2.0f*player->sideSpeed;
-    const f32 stepScale=Game_StepScale(g_frameElapsedTime);
-    if(side<0.0f ? -side<absolute : side<absolute) {
-        rawForward=player->movementSpeed;
-        if(rawForward<0.0f)result=bump-rawForward*stepScale;
-        else result=bump+rawForward*stepScale;
-    } else {
-        rawSide=2.0f*player->sideSpeed;
-        if(rawSide<0.0f)result=bump-rawSide*stepScale;
-        else result=bump+rawSide*stepScale;
-    }
+    /* The bump grows with the faster of the two speeds, sideways counted twice. */
+    const bool forwards=fabsf(2.0f*player->sideSpeed)<fabsf(player->movementSpeed);
+    const f32 fastest=forwards ? player->movementSpeed : 2.0f*player->sideSpeed;
+    result=bump+fabsf(fastest)*Game_StepScale(g_frameElapsedTime);
     player->bump=result;
     if(g_playerRideBumpThreshold<result) {
         player->bump=result-g_playerRideBumpThreshold;

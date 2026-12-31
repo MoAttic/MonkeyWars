@@ -80,473 +80,449 @@ extern const f32 g_playerDeathMovingSpeed;
 
 
 
-void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32 damageFlags, s32 state) {
-    CVector3 spawnPosition;
-    struct CVector3_t spawnVector;
-    struct CVector3_t motionVector;
-    CPlayerPool *playersGlobal;
-    CGameStatus *flow;
-    Shared_Game *localization;
-    s32 *messageContext;
-    CQuatern motionOutput;
-    void *spawnProbeResult;
-
-    struct Shared_PlayerSettingsRecord *playerSettingsRecord;
-    s16 firstAmmoCount;
-    s16 secondAmmoCount;
-    s16 thirdAmmoCount;
-    s32 previousAction;
-    s16 deathSound;
-    void *resetMessageTarget;
-    void *releaseMessageTarget;
-    void *spawnedAmmoPickup;
-    s32 firstAmmoRandom;
-    s32 secondAmmoRandom;
-    s32 thirdAmmoRandom;
-    s32 motionRandomX;
-    s32 motionRandomY;
-    s32 motionRandomZ;
-    s32 firstAmmoDrop;
-    s32 secondAmmoDrop;
-    s32 thirdAmmoDrop;
-    s32 ammoPickupType;
-    s32 deathEffectFlags;
-    s32 i;
-
-    s32 loopLimit;
-    s32 hasAmmoDrop;
-    s32 playerArrayOffset;
-    s32 movingAtDeath;
-    PickupBundleRow *thirdAmmoDropRecord;
-    PickupBundleRow *firstAmmoDropRecord;
-    PickupBundleRow *secondAmmoDropRecord;
-    u16 ammoDropActorKind;
-    u16 deathEffectActorKind;
-    s32 ammoDropRow;
-    struct EffectSlot *retiredAmmoPickup;
-    void *roundPlayer;
-    void *nearestSpawnPoint;
-    void *roundPlayerModel;
-    struct EffectSlot *existingAmmoPickup;
-    void *resetMessageActor;
-    void *childActor;
-
-    Control_SetProfileMode(((void *)(((struct SharedPlayer *)player)->controller)), 0);
-    if (((struct SharedPlayer *)player)->actionState == 39) {
+/* Clears what a dying player holds and does before its death plays. */
+static void reset_dying_player(struct SharedPlayer *player, void *attacker) {
+    Control_SetProfileMode(player->controller, 0);
+    if (player->actionState == 39) {
         Player_SetPlayerState(player, attacker, 2);
     }
     ((SharedPlayer *)player)->impactTwistPending = 0;
     Link_DispatchActorLinks(attacker, 1, attacker);
     Player_ReleaseObjectHandles(player);
     Playerai_ResetDamageTimers(player);
-    ((struct SharedPlayer *)player)->jumpCooldown = 0;
-    ((struct SharedPlayer *)player)->zoom = 0;
+    player->jumpCooldown = 0;
+    player->zoom = 0;
     Particle_ReleaseOwnerListTwoEffects(&g_world.batchSlotPool, player);
-    flow = &g_gameSettings.counters;
-    i = 0;
-    if ((flow->enabled != 0)
-        && gameplayTransitionEnabled(((Shared_PlayerSettingsRecord *)(player->record))->controlMode)
-        && (((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->character == 14)) {
-        const bool talsetRises = Boss_TalsetFall(flow);
-        playersGlobal = g_gameSession.menu;
-        if (playersGlobal->count > 0) {
-            playerSettingsRecord = &g_gameSettings.playerSettings[0];
-            playerArrayOffset = 0;
-settings_loop:
-            do {
-                roundPlayer = ((char *)(playersGlobal->m_Players))+ playerArrayOffset;
-                if (playerSettingsRecord->active != 0) {
-                    if (g_gameSettings.counters.m_nTalsetLives == 1) {
-                    ((struct SharedPlayer *)roundPlayer)->controlKind = g_gameSettings.counters.m_nTalsetLives;
-                    Player_ResetPlayerForRound(roundPlayer, playerSettingsRecord->character);
-                    roundPlayerModel = ((void *)(((struct SharedPlayer *)roundPlayer)->actor.definition));
-                    ((struct Shared_ModelView *)roundPlayerModel)->flags = (s32) ((u32)((struct Shared_ModelView *)roundPlayerModel)->flags & ~4u);
-                    Actor_RequestActorState(&((struct SharedPlayer *)roundPlayer)->weapon, &((struct SharedPlayer *)roundPlayer)->weapon.behavior.flags, 2);
-                    Player_PlacePlayerAtSpawnPoint(roundPlayer, 0, 0, 0);
-                    List_RemoveIntrusive(&playersGlobal->m_FreeList, roundPlayer);
-                    List_PrependIntrusive(&playersGlobal->m_ActiveList, roundPlayer);
-                    } else if (talsetRises) {
-                        Player_PlacePlayerForRound(roundPlayer);
-                    }
-                }
-                do {
-                    playerSettingsRecord++;
-                } while (0);
-                loopLimit = playersGlobal->count;
-                do {
-                    i += 1;
-                } while (0);
-                playerArrayOffset += sizeof(SharedPlayer);
-                if (i < loopLimit) goto settings_loop;
-            } while (0);
+}
+
+/* Brings a player that sat out back into the fight against the risen Talset. */
+static void revive_for_talset(CPlayerPool *players, struct SharedPlayer *revived, s32 character) {
+    revived->controlKind = g_gameSettings.counters.m_nTalsetLives;
+    Player_ResetPlayerForRound(revived, character);
+    struct Shared_ModelView *const model = (void *)revived->actor.definition;
+    model->flags = (s32)((u32)model->flags & ~4u);
+    Actor_RequestActorState(&revived->weapon, &revived->weapon.behavior.flags, 2);
+    Player_PlacePlayerAtSpawnPoint(revived, 0, 0, 0);
+    List_RemoveIntrusive(&players->m_FreeList, revived);
+    List_PrependIntrusive(&players->m_ActiveList, revived);
+}
+
+static void gather_for_talset(CPlayerPool *players, bool talsetRises) {
+    for (s32 i = 0; i < players->count; i++) {
+        const struct Shared_PlayerSettingsRecord *const settings = &g_gameSettings.playerSettings[i];
+        struct SharedPlayer *const gathered = (void *)((char *)players->m_Players + (size_t)i * sizeof(SharedPlayer));
+        if (settings->active == 0) {
+            continue;
         }
-        if (talsetRises) {
-            ((struct SharedPlayer *)player)->roundResetWordB = 0;
-            Player_SetPlayerState(player, attacker, 46);
-            return;
-        } else {
-            goto block_17;
+        if (g_gameSettings.counters.m_nTalsetLives == 1) {
+            revive_for_talset(players, gathered, settings->character);
+        } else if (talsetRises) {
+            Player_PlacePlayerForRound(gathered);
         }
-    } else {
-block_17:
-        if (g_gameSettings.local != 0) {
-            if ((((struct SharedPlayer *)player)->ammo[0] > 0) || (((struct SharedPlayer *)player)->ammo[1] > 0) || (((struct SharedPlayer *)player)->ammo[2] > 0)) {
-                hasAmmoDrop = 0;
-                /* The cartridge has 16 ammo packs, two for each of eight players, so more players share them. */
-                ammoPickupType = 3033 + 2 * (player->playerIndex % 8) + player->projectileIndex;
-                ammoDropRow = (player->projectileBase + player->projectileIndex) % PICKUP_BUNDLE_COUNT;
-                Scene_FindModelIdIndex(&g_world, ammoPickupType);
-                existingAmmoPickup = ((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex];
-                if (existingAmmoPickup != 0) {
-                    existingAmmoPickup->flags = (u16) ((u32)existingAmmoPickup->flags | 1u);
-                    retiredAmmoPickup = ((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex];
-                    if ((u32)retiredAmmoPickup->flags & 8u) {
-                        RecycleGlobalEffectNode((SceneEffect *)retiredAmmoPickup);
-                    } else {
-                        Scene_SetLevelRecordStateBit(&g_world, (struct StaticObject *)retiredAmmoPickup, 1);
-                        Link_DispatchObjectLinks(((void *)(((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]->room)), 0x400, player);
-                    }
-                }
-                ammoDropActorKind = ((struct SharedPlayer *)player)->actor.type;
-                if (ammoDropActorKind == g_playerSpecialModelIds[0] || ammoDropActorKind == g_playerSpecialModelIds[1]) {
-                    hasAmmoDrop = 0;
-                } else {
-                    switch (Graphu64_NextEventRandom() % 3) {            /* switch 2; irregular */
-                    case 0:                         /* switch 2 */
-                        firstAmmoCount = ((struct SharedPlayer *)player)->ammo[0];
-                        firstAmmoDrop = 0;
-                        if (firstAmmoCount != 0) {
-                            firstAmmoRandom = Graphu64_NextEventRandom();
-                            firstAmmoDrop = firstAmmoRandom % firstAmmoCount;
-                        }
-                        if (firstAmmoDrop != 0) {
-                            hasAmmoDrop = 1;
-                            firstAmmoDropRecord = &g_pickupAmmoDefinitions[ammoDropRow];
-                            firstAmmoDropRecord->ammo[0] = (s16) firstAmmoDrop;
-                            firstAmmoDropRecord->ammo[1] = 0;
-                            firstAmmoDropRecord->ammo[2] = 0;
-                        }
-                        break;
-                    case 1:                         /* switch 2 */
-                        secondAmmoCount = ((struct SharedPlayer *)player)->ammo[1];
-                        secondAmmoDrop = 0;
-                        if (secondAmmoCount != 0) {
-                            secondAmmoRandom = Graphu64_NextEventRandom();
-                            secondAmmoDrop = secondAmmoRandom % secondAmmoCount;
-                        }
-                        if (secondAmmoDrop != 0) {
-                            hasAmmoDrop = 1;
-                            secondAmmoDropRecord = &g_pickupAmmoDefinitions[ammoDropRow];
-                            secondAmmoDropRecord->ammo[1] = (s16) secondAmmoDrop;
-                            secondAmmoDropRecord->ammo[0] = 0;
-                            secondAmmoDropRecord->ammo[2] = 0;
-                        }
-                        break;
-                    case 2:                         /* switch 2 */
-                        thirdAmmoCount = ((struct SharedPlayer *)player)->ammo[2];
-                        thirdAmmoDrop = 0;
-                        if (thirdAmmoCount != 0) {
-                            thirdAmmoRandom = Graphu64_NextEventRandom();
-                            thirdAmmoDrop = thirdAmmoRandom % thirdAmmoCount;
-                        }
-                        if (thirdAmmoDrop != 0) {
-                            hasAmmoDrop = 1;
-                            thirdAmmoDropRecord = &g_pickupAmmoDefinitions[ammoDropRow];
-                            thirdAmmoDropRecord->ammo[2] = (s16) thirdAmmoDrop;
-                            thirdAmmoDropRecord->ammo[0] = 0;
-                            thirdAmmoDropRecord->ammo[1] = 0;
-                        }
-                        break;
-                    default:
-                        break;
-                    }
-                }
-                if (hasAmmoDrop != 0) {
-                    nearestSpawnPoint = Portal_GetGraphPoint(&g_navigationGraph, Portal_FindNearestPointIndex(&g_navigationGraph, &player->actor.position0));
-                    InstHdr_CopyActorPositionAndModel((LevelActor *)player, Vector_ToTriple(player->actor.position0), &spawnPosition, &spawnProbeResult, 0, 0);
-                    if (nearestSpawnPoint != 0) {
-                        spawnPosition = *(CVector3 *)nearestSpawnPoint;
-                    }
-                    spawnVector.x = 0;
-                    spawnVector.y = 0.0f;
-                    spawnVector.z = 0;
-                    spawnedAmmoPickup = SpawnModelEffect(&g_world.system11778, 0, ammoPickupType, spawnVector, spawnPosition, NULL, 0);
-                    if (spawnedAmmoPickup != 0) {
-                        spawnPosition.y += g_playerDeathHeightOffsets.spawn;
-                        ((((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]) = ((void *)spawnedAmmoPickup));
-                    }
-                } else {
-                    ((((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]) = (void *)(0));
-                }
-                ((struct SharedPlayer *)player)->projectileIndex = (s32) (((struct SharedPlayer *)player)->projectileIndex == 0);
-            }
-            if (G_HasFlag(((struct SharedPlayer *)player)->record)) {
-                if (((void *)(g_fragTagObjectiveActor)) != 0) {
-                    Actor_RequestActorState(((void *)(g_fragTagObjectiveActor)), &g_fragTagObjectiveActor->behavior, 1);
-                    g_fragTagObjectiveActor->behavior.cueTimer = 0;
-                    G_SoundFlat(720);
-                    resetMessageActor = ((void *)(g_transientPlayerList));
-                    if (resetMessageActor != 0) {
-                        messageContext = (s32 *)g_gameSession.players;
-                        localization = &g_gameSettings;
-                        do {
-                            resetMessageTarget = ((void *)(((struct SharedPlayer *)resetMessageActor)->view));
-                            if (resetMessageTarget != 0) {
-                                Camera_PostScreenMessage(gameplayMessageContext(messageContext), resetMessageTarget, gameplayResetMessage(localization->language));
-                            }
-                            resetMessageActor = ((void *)(((struct SharedPlayer *)resetMessageActor)->next));
-                        } while (resetMessageActor != 0);
-                    }
-                }
-                G_RolesClear(((struct SharedPlayer *)player)->record);
-                ((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->assigned = 0;
-            }
-            childActor = ((void *)(g_transientPlayerList));
-            if (childActor != 0) {
-                messageContext = (s32 *)g_gameSession.players;
-                localization = &g_gameSettings;
-                do {
-                    if ((childActor != player) && (((struct SharedPlayer *)(((struct SharedPlayer *)childActor)->parent))== player)) {
-                        releaseMessageTarget = ((void *)(((struct SharedPlayer *)childActor)->view));
-                        ((struct SharedPlayer *)childActor)->pendingTime = 0;
-                        ((((struct SharedPlayer *)childActor)->parent) = (void *)(0));
-                        if (releaseMessageTarget != 0) {
-                            Gsky_PostScaledScreenMessage(gameplayMessageContext(messageContext), releaseMessageTarget, gameplayReleaseMessage(localization->language), 1.0f);
-                        }
-                    }
-                    childActor = ((void *)(((struct SharedPlayer *)childActor)->next));
-                } while (childActor != 0);
-            }
+    }
+}
+
+/* Handles the death of a Talset fighter. Returns true when the Talset rises again, which ends the death there. */
+static bool talset_rises(struct SharedPlayer *player, void *attacker) {
+    CGameStatus *const flow = &g_gameSettings.counters;
+    const struct Shared_PlayerSettingsRecord *const settings = (const void *)player->record;
+    if (flow->enabled == 0 || !gameplayTransitionEnabled(settings->controlMode) || settings->character != 14) {
+        return false;
+    }
+    const bool rises = Boss_TalsetFall(flow);
+    gather_for_talset(g_gameSession.menu, rises);
+    if (!rises) {
+        return false;
+    }
+    player->roundResetWordB = 0;
+    Player_SetPlayerState(player, attacker, 46);
+    return true;
+}
+
+static bool carries_ammo(const struct SharedPlayer *player) {
+    for (int kind = 0; kind < 3; kind++) {
+        if (player->ammo[kind] > 0) {
+            return true;
         }
-        ((struct SharedPlayer *)player)->fxStage = -1;
-        ((struct SharedPlayer *)player)->fxTime = 0;
-        ((struct SharedPlayer *)player)->fxSpeed = 0;
-        ((struct SharedPlayer *)player)->fxLevel = 0;
-        ((struct SharedPlayer *)player)->fxFlags = ((u32)((struct SharedPlayer *)player)->fxFlags & 0xFFFF0000u);
-        if ((u32)damageFlags & 0x4000u) {
-            if ((u32) (((struct SharedPlayer *)player)->slot - 17) < 2U) {
-                ((struct SharedPlayer *)player)->roundResetWordB = 1;
-            }
-        }
-        if (((struct SharedPlayer *)player)->roundResetWordB == 0) {
-            deathSound = 700;
-            if (state != 31) {
-                deathSound = (s16) Playerai_SelectCharacterSound(player, 5015);
-            }
-            if (!Fighter_PlayCue(player, "death"))
-                G_SoundAt((uint32_t)deathSound, player->actor.position0, -1);
-        } else if (!Fighter_PlayContact(player, "gib")) {
-            G_SoundAt(2555, player->actor.position0, -1);
-        }
-        G_SoundFlat(530);
-        deathEffectActorKind = ((struct SharedPlayer *)player)->actor.type;
-        if ((((struct SharedPlayer *)player)->roundResetWordB != 0 && Fighter_KeepsGibBurst(player)) || (deathEffectActorKind == g_playerSpecialModelIds[1]) || (deathEffectActorKind == g_playerSpecialModelIds[2])) {
-            spawnVector.x = player->actor.position0.x;
-            spawnVector.y = player->actor.position0.y + g_playerDeathHeightOffsets.projectile;
-            deathEffectFlags = 1;
-            spawnVector.z = player->actor.position0.z;
-            motionRandomX = Graphu64_NextEventRandom();
-            motionVector.x = (f32) (motionRandomX % 1024) - g_playerDeathMotionCenter;
-            motionRandomY = Graphu64_NextEventRandom();
-            motionVector.y = (f32) (motionRandomY % 1024) - g_playerDeathMotionCenter;
-            motionRandomZ = Graphu64_NextEventRandom();
-            motionVector.z = (f32) (motionRandomZ % 1024) - g_playerDeathMotionCenter;
-            motionOutput = Gobjinst_BuildActorAimQuaternion((char *)player);
-            if (Gobjinst_GetModelRenderMode(player) == 5) {
-                deathEffectFlags = 3;
-            }
-            Particle_SpawnEffectGroup(&g_world.batchSlotPool, player, player, 0, NULL, 100, motionVector, motionOutput, spawnVector, 0, -1, deathEffectFlags);
-        }
-        if (state != -1) {
-            Player_SetPlayerState(player, attacker, state);
-            return;
-        }
-        if (((struct SharedPlayer *)player)->slot != 17) {
-            if (((struct SharedPlayer *)player)->actionState == 10 && ((u32)damageFlags & 0x4000u)) {
-                Player_SetPlayerState(player, attacker, 42);
-                return;
-            }
-            if ((u32)damageFlags & 0x4000u) {
-                Player_SetPlayerState(player, attacker, 41);
-                return;
-            }
-        }
-        movingAtDeath = 1;
-        if (!(((struct SharedPlayer *)player)->crouch > g_playerDeathMovingSpeed)) {
-            movingAtDeath = 0;
-        }
-        if (movingAtDeath != 0) {
-            Player_SetPlayerState(player, attacker, 28);
-            return;
-        }
-        previousAction = ((struct SharedPlayer *)player)->actionState;
-        if (previousAction == 15) {
-            Player_SetPlayerState(player, attacker, 33);
-            return;
-        }
-        if (previousAction == 9) {
-            Player_SetPlayerState(player, attacker, 31);
-            return;
-        }
-        if (previousAction == 10) {
-            Player_SetPlayerState(player, attacker, 31);
-            return;
-        }
-        if (previousAction == 11) {
-            Player_SetPlayerState(player, attacker, 31);
-            return;
-        }
-        if (previousAction == 12) {
-            Player_SetPlayerState(player, attacker, 31);
-            return;
-        }
-        if ((u32)damageFlags & 0x1000u) {
-            Player_SetPlayerState(player, attacker, 31);
-            return;
-        }
-        if ((u32)damageFlags & 0x200u) {
-            Player_SetPlayerState(player, attacker, 25);
-            return;
-        }
-        if ((((struct SharedPlayer *)player)->slot != 17) && (((struct SharedPlayer *)player)->specialState == 1)) {
-            Player_SetPlayerState(player, attacker, 30);
-            return;
-        }
-        if (((struct SharedPlayer *)player)->specialState == 2) {
-            Player_SetPlayerState(player, attacker, 29);
-            return;
-        }
-        Player_SetPlayerState(player, attacker, 22);
+    }
+    return false;
+}
+
+/* Takes the pickup this player dropped before out of the level, to make room for the next. */
+static void retire_ammo_pickup(struct SharedPlayer *player) {
+    struct EffectSlot *const pickup = player->projectiles[player->projectileIndex];
+    if (pickup == 0) {
         return;
     }
+    pickup->flags = (u16)((u32)pickup->flags | 1u);
+    if ((u32)pickup->flags & 8u) {
+        RecycleGlobalEffectNode((SceneEffect *)pickup);
+        return;
+    }
+    Scene_SetLevelRecordStateBit(&g_world, (struct StaticObject *)pickup, 1);
+    Link_DispatchObjectLinks((void *)player->projectiles[player->projectileIndex]->room, 0x400, player);
+}
+
+/* Fills the pickup row with a random share of one random kind of ammo. Returns false when nothing drops. */
+static bool roll_ammo_drop(const struct SharedPlayer *player, s32 row) {
+    const u16 type = player->actor.type;
+    if (type == g_playerSpecialModelIds[0] || type == g_playerSpecialModelIds[1]) {
+        return false;
+    }
+    const s32 kind = Graphu64_NextEventRandom() % 3;
+    if (kind < 0) {
+        return false;
+    }
+    const s16 count = player->ammo[kind];
+    s32 drop = 0;
+    if (count != 0) {
+        drop = Graphu64_NextEventRandom() % count;
+    }
+    if (drop == 0) {
+        return false;
+    }
+    PickupBundleRow *const record = &g_pickupAmmoDefinitions[row];
+    for (s32 i = 0; i < 3; i++) {
+        record->ammo[i] = (s16)(i == kind ? drop : 0);
+    }
+    return true;
+}
+
+/* Lays the ammo pickup at the navigation point nearest to the dead player. */
+static void place_ammo_pickup(struct SharedPlayer *player, s32 pickupType) {
+    CVector3 position;
+    void *probe;
+    void *const nearest =
+        Portal_GetGraphPoint(&g_navigationGraph, Portal_FindNearestPointIndex(&g_navigationGraph, &player->actor.position0));
+    InstHdr_CopyActorPositionAndModel((LevelActor *)player, Vector_ToTriple(player->actor.position0), &position, &probe, 0, 0);
+    if (nearest != 0) {
+        position = *(CVector3 *)nearest;
+    }
+    const struct CVector3_t still = {0};
+    void *const pickup = SpawnModelEffect(&g_world.system11778, 0, pickupType, still, position, NULL, 0);
+    if (pickup != 0) {
+        player->projectiles[player->projectileIndex] = pickup;
+    }
+}
+
+/* A player of a shared match leaves some of its ammo behind. */
+static void drop_ammo(struct SharedPlayer *player) {
+    if (!carries_ammo(player)) {
+        return;
+    }
+    /* The cartridge has 16 ammo packs, two for each of eight players, so more players share them. */
+    const s32 pickupType = 3033 + 2 * (player->playerIndex % 8) + player->projectileIndex;
+    const s32 row = (player->projectileBase + player->projectileIndex) % PICKUP_BUNDLE_COUNT;
+    Scene_FindModelIdIndex(&g_world, pickupType);
+    retire_ammo_pickup(player);
+    if (roll_ammo_drop(player, row)) {
+        place_ammo_pickup(player, pickupType);
+    } else {
+        player->projectiles[player->projectileIndex] = 0;
+    }
+    player->projectileIndex = (s32)(player->projectileIndex == 0);
+}
+
+/* Returns the flag to its stand and tells every player with a view. */
+static void return_flag(void) {
+    if ((void *)g_fragTagObjectiveActor == 0) {
+        return;
+    }
+    Actor_RequestActorState((void *)g_fragTagObjectiveActor, &g_fragTagObjectiveActor->behavior, 1);
+    g_fragTagObjectiveActor->behavior.cueTimer = 0;
+    G_SoundFlat(720);
+    for (struct SharedPlayer *other = (void *)g_transientPlayerList; other != 0; other = (void *)other->next) {
+        void *const view = (void *)other->view;
+        if (view != 0) {
+            Camera_PostScreenMessage(gameplayMessageContext((s32 *)g_gameSession.players), view,
+                                     gameplayResetMessage(g_gameSettings.language));
+        }
+    }
+}
+
+static void drop_flag(struct SharedPlayer *player) {
+    if (!G_HasFlag(player->record)) {
+        return;
+    }
+    return_flag();
+    G_RolesClear(player->record);
+    ((Shared_PlayerSettingsRecord *)player->record)->assigned = 0;
+}
+
+/* Frees every player that follows the dead one. */
+static void release_followers(struct SharedPlayer *player) {
+    for (struct SharedPlayer *other = (void *)g_transientPlayerList; other != 0; other = (void *)other->next) {
+        if (other == player || (struct SharedPlayer *)other->parent != player) {
+            continue;
+        }
+        void *const view = (void *)other->view;
+        other->pendingTime = 0;
+        other->parent = 0;
+        if (view != 0) {
+            Gsky_PostScaledScreenMessage(gameplayMessageContext((s32 *)g_gameSession.players), view,
+                                         gameplayReleaseMessage(g_gameSettings.language), 1.0f);
+        }
+    }
+}
+
+static void clear_effects(struct SharedPlayer *player, s32 damageFlags) {
+    player->fxStage = -1;
+    player->fxTime = 0;
+    player->fxSpeed = 0;
+    player->fxLevel = 0;
+    player->fxFlags = (u32)player->fxFlags & 0xFFFF0000u;
+    if (((u32)damageFlags & 0x4000u) && (u32)(player->slot - 17) < 2U) {
+        player->roundResetWordB = 1;
+    }
+}
+
+/* The last sound of a player: its death cry, or the sound of its body coming apart. */
+static void cry_out(struct SharedPlayer *player, s32 state) {
+    if (player->roundResetWordB == 0) {
+        s16 sound = 700;
+        if (state != 31) {
+            sound = (s16)Playerai_SelectCharacterSound(player, 5015);
+        }
+        if (!Fighter_PlayCue(player, "death")) {
+            G_SoundAt((uint32_t)sound, player->actor.position0, -1);
+        }
+    } else if (!Fighter_PlayContact(player, "gib")) {
+        G_SoundAt(2555, player->actor.position0, -1);
+    }
+    G_SoundFlat(530);
+}
+
+static bool bursts(const struct SharedPlayer *player) {
+    const u16 type = player->actor.type;
+    if (player->roundResetWordB != 0 && Fighter_KeepsGibBurst(player)) {
+        return true;
+    }
+    return type == g_playerSpecialModelIds[1] || type == g_playerSpecialModelIds[2];
+}
+
+/* Throws the pieces of a bursting body in a random direction. */
+static void burst(struct SharedPlayer *player) {
+    struct CVector3_t origin;
+    struct CVector3_t motion;
+    s32 effectFlags = 1;
+
+    if (!bursts(player)) {
+        return;
+    }
+    origin.x = player->actor.position0.x;
+    origin.y = player->actor.position0.y + g_playerDeathHeightOffsets.projectile;
+    origin.z = player->actor.position0.z;
+    motion.x = (f32)(Graphu64_NextEventRandom() % 1024) - g_playerDeathMotionCenter;
+    motion.y = (f32)(Graphu64_NextEventRandom() % 1024) - g_playerDeathMotionCenter;
+    motion.z = (f32)(Graphu64_NextEventRandom() % 1024) - g_playerDeathMotionCenter;
+    const CQuatern aim = Gobjinst_BuildActorAimQuaternion((char *)player);
+    if (Gobjinst_GetModelRenderMode(player) == 5) {
+        effectFlags = 3;
+    }
+    Particle_SpawnEffectGroup(&g_world.batchSlotPool, player, player, 0, NULL, 100, motion, aim, origin, 0, -1, effectFlags);
+}
+
+/* The death state of a player killed by force, or -1 when the way it moved decides. */
+static s32 forced_death_state(const struct SharedPlayer *player, s32 damageFlags) {
+    if (player->slot == 17 || !((u32)damageFlags & 0x4000u)) {
+        return -1;
+    }
+    return player->actionState == 10 ? 42 : 41;
+}
+
+/* The death state that suits how the player moved and what killed it. */
+static s32 death_state(const struct SharedPlayer *player, s32 damageFlags) {
+    const s32 forced = forced_death_state(player, damageFlags);
+    if (forced != -1) {
+        return forced;
+    }
+    if (player->crouch > g_playerDeathMovingSpeed) {
+        return 28;
+    }
+    switch (player->actionState) {
+    case 15:
+        return 33;
+    case 9:
+    case 10:
+    case 11:
+    case 12:
+        return 31;
+    default:
+        break;
+    }
+    if ((u32)damageFlags & 0x1000u) {
+        return 31;
+    }
+    if ((u32)damageFlags & 0x200u) {
+        return 25;
+    }
+    if (player->slot != 17 && player->specialState == 1) {
+        return 30;
+    }
+    return player->specialState == 2 ? 29 : 22;
+}
+
+void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32 damageFlags, s32 state) {
+    reset_dying_player(player, attacker);
+    if (talset_rises(player, attacker)) {
+        return;
+    }
+    if (g_gameSettings.local != 0) {
+        drop_ammo(player);
+        drop_flag(player);
+        release_followers(player);
+    }
+    clear_effects(player, damageFlags);
+    cry_out(player, state);
+    burst(player);
+    s32 next = state;
+    if (next == -1) {
+        next = death_state(player, damageFlags);
+    }
+    Player_SetPlayerState(player, attacker, next);
 }
 
 extern f32 g_playerDamageRumbleScale, g_playerDamageRumbleMaximum;
 extern unsigned char * g_playerHealthDropMessage;
+
+/* Whether nothing can hurt the player now. */
+static bool damage_ignored(SharedPlayer *player, s32 kind) {
+    if (Cinema_IsSequenceActive() != 0 || Playerai_IsRoundEndState(player) != 0 || g_world.frozen != 0) {
+        return true;
+    }
+    if (Net_SeamShadow()) {
+        return true; /* the host alone hurts a fighter */
+    }
+    if (((u32)g_gameSettings.flags & 1u) && kind != 32) {
+        return true;
+    }
+    return player->actionState < 2;
+}
+
+/* Changes the weapon of a player whose health drops through one of the fractions of its maximum. */
+static void respawn_on_threshold(SharedPlayer *player, s32 amount) {
+    s32 health = player->health - amount;
+    if (health < 0) {
+        health = 0;
+    }
+    s32 step = Player_GetMaxHealth(player);
+    for (s32 threshold = 2; threshold < 5; threshold++) {
+        step = step - step / 2;
+        if (step < player->health && health < step && health > 0) {
+            Player_PlacePlayerAtSpawnPoint(player, player->currentItem, 0, 1);
+            return;
+        }
+    }
+}
+
+/* Lets the shield of the Bastille boss take a hit. Returns the damage left over. */
+static s32 bastille_absorbs(SharedPlayer *player, s32 amount) {
+    CGameStatus *const state = &g_gameSettings.counters;
+    const Shared_PlayerSettingsRecord *const settings = (const void *)player->record;
+    if (state->enabled == 0 || settings->character != 11 || state->m_nBastilleShield <= 0) {
+        return amount;
+    }
+    if (Boss_BastilleHit(state, settings->team, amount)) {
+        Player_SetPlayerState(player, player, 45);
+    }
+    return 0;
+}
+
+static void lose_health(SharedPlayer *player, s32 amount) {
+    if (player->health != 0) {
+        player->roundResetWordB = player->health - amount < -7679;
+    }
+    s32 remaining = player->health - amount;
+    if (remaining < 0) {
+        remaining = 0;
+    }
+    player->health = remaining;
+}
+
+/* Half of the hits on a living player draw a cry of pain. */
+static void cry_in_pain(SharedPlayer *player) {
+    const s32 roll = Graphu64_NextRandom();
+    if ((roll % 2) != 1 || player->health <= 0) {
+        return;
+    }
+    const s32 id = Playerai_SelectCharacterSound((struct SharedPlayer *)player, 5005);
+    if (!Fighter_PlayCue((struct SharedPlayer *)player, "pain") && G_SoundPlaying((uint32_t)id) == 0) {
+        G_SoundAt((uint32_t)(s16)id, player->actor.position0, -1);
+    }
+}
+
+static void rumble_hit(SharedPlayer *player, s32 shifted) {
+    if (shifted == 0) {
+        return;
+    }
+    const f32 raw = (f32)shifted * g_playerDamageRumbleScale;
+    const f32 strength = raw > g_playerDamageRumbleMaximum ? g_playerDamageRumbleMaximum : raw;
+    const CVector3 zero = {0};
+    CScene_StartEventClips(&g_world, (char *)&((ControllerProfile *)player->controller)->effectPool, 17, zero,
+                           g_playerHeightScalePair_us[0], strength);
+}
+
+/* Flashes the view of a surviving player and counts the hit. */
+static void flash_damage(SharedPlayer *player, s32 amount) {
+    if (player->actionState == 18 || player->view == 0) {
+        return;
+    }
+    if (player->score == 0) {
+        s32 intensity = amount / 256 * 255 / 20;
+        if (intensity > 0xFF) {
+            intensity = 0xFF;
+        } else if (intensity < 128) {
+            intensity = 128;
+        }
+        Gsky_SetDamageEffect(player->view, (signed char)intensity, (signed char)30);
+    }
+    /* 7 * 15 already passes the cap, so larger amounts are not multiplied. */
+    const s32 hit = amount > 6 ? 100 : amount * 15;
+    Playerai_AddCappedEventCounter(player, (u16)hit);
+}
+
+/* Warns the player whose health crosses the low mark, shakes its pad and flashes its view. */
+static void feel_hit(SharedPlayer *player, s32 amount, s32 oldHealth) {
+    const bool crossed = oldHealth > 3840 && player->health <= 3840;
+    if (player->view != 0 && crossed && g_gameSettings.local == 0) {
+        Camera_PostScreenMessage(g_gameSession.players, player->view, (u8 *)g_playerHealthDropMessage);
+    }
+    rumble_hit(player, amount / 256);
+    flash_damage(player, amount);
+}
+
 /* Applies damage to a player: ignored while the game is paused, the player is protected or the damage
  * source is not allowed; scales the amount by one fifth with armour (0x80C); when the health stays above
  * zero and drops through half of the maximum it respawns the weapon (Player_PlacePlayerAtSpawnPoint); lowers the health
  * (with a flash sound at random), starts the knock-back and the hit effect scaled by the damage, and on death
  * reports the kill through Playerai_HandlePlayerDeath. */
 /* Exact for us and us-rev1; de/eu/eu-x add extra checks (0x1450, 0x94) and keep their asm. */
-void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 damageFlags, s32 kind) {
-    s32 oldHealth = ((SharedPlayer *)player)->health;
-    s32 health;
-    s32 threshold;
-    s32 step;
-    s32 found;
-    s32 dead;
-    s32 wasDead;
-    s32 intensity;
-    s32 delay;
-    s32 roll;
-    s32 shifted;
-    CGameStatus *state;
-    s32 remaining;
-    if (Cinema_IsSequenceActive() != 0 || Playerai_IsRoundEndState(player) != 0 || g_world.frozen != 0) {
+void Player_ApplyPlayerDamage(void *target, void *attacker, s32 amount, s32 damageFlags, s32 kind) {
+    SharedPlayer *const player = target;
+    const s32 oldHealth = player->health;
+    if (damage_ignored(player, kind)) {
         return;
     }
-    if (Net_SeamShadow()) {
-        return; /* the host alone hurts a fighter */
-    }
-    if (((u32)g_gameSettings.flags & 1u) && kind != 32) {
-        return;
-    }
-    if (((SharedPlayer *)player)->actionState < 2) {
-        return;
-    }
-    if (((SharedPlayer *)player)->mount != 0) {
+    if (player->mount != 0) {
         amount = amount / 5;
     }
-    if (0.0f < ((SharedPlayer *)player)->shield && kind != 32) {
+    if (0.0f < player->shield && kind != 32) {
         return;
     }
-    wasDead = ((SharedPlayer *)player)->health == 0;
-    if ((u32)((SharedPlayer *)player)->fxFlags & 0x100u) {
-        health = ((SharedPlayer *)player)->health - amount;
-        if (health < 0) {
-            health = 0;
-        }
-        step = Player_GetMaxHealth(player);
-        found = 0;
-        for (threshold = 2; threshold < 5; threshold++) {
-            step = step - step / 2;
-            if (step < ((SharedPlayer *)player)->health && health < step && health > 0) {
-                found = 1;
-                break;
-            }
-        }
-        if (found != 0) {
-            Player_PlacePlayerAtSpawnPoint(player, ((SharedPlayer *)player)->currentItem, 0, 1);
-        }
+    const bool wasDead = player->health == 0;
+    if ((u32)player->fxFlags & 0x100u) {
+        respawn_on_threshold(player, amount);
     }
-    state = &g_gameSettings.counters;
-    if (state->enabled != 0 &&
-        ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->character == 11 && state->m_nBastilleShield > 0) {
-        if (Boss_BastilleHit(state, ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->team, amount)) {
-            Player_SetPlayerState(player, player, 45);
-        }
-        amount = 0;
+    amount = bastille_absorbs(player, amount);
+    lose_health(player, amount);
+    cry_in_pain(player);
+    ((LevelActor *)player)->behavior.health = player->health;
+    player->weapon.behavior.health = player->health;
+    if (player->health != 0) {
+        feel_hit(player, amount, oldHealth);
+    } else if (!wasDead) {
+        Playerai_HandlePlayerDeath((struct SharedPlayer *)player, attacker, damageFlags, kind);
     }
-    if (((SharedPlayer *)player)->health != 0) {
-        ((SharedPlayer *)player)->roundResetWordB = ((SharedPlayer *)player)->health - amount < -7679;
-    }
-    remaining = ((SharedPlayer *)player)->health - amount;
-    if (remaining < 0) {
-        remaining = 0;
-    }
-    ((SharedPlayer *)player)->health = remaining;
-    roll = Graphu64_NextRandom();
-    if ((roll % 2) == 1) {
-        if (((SharedPlayer *)player)->health > 0) {
-            s32 id = Playerai_SelectCharacterSound((struct SharedPlayer *)player, 5005);
-            if (!Fighter_PlayCue((struct SharedPlayer *)player, "pain") && G_SoundPlaying((uint32_t)id) == 0) {
-                G_SoundAt((uint32_t)(s16)id, ((SharedPlayer *)player)->actor.position0, -1);
-            }
-        }
-    }
-    ((LevelActor *)player)->behavior.health = ((SharedPlayer *)player)->health;
-    ((SharedPlayer *)player)->weapon.behavior.health = ((SharedPlayer *)player)->health;
-    dead = ((SharedPlayer *)player)->health == 0;
-    if (dead != 0) {
-        if (wasDead == 0) {
-            Playerai_HandlePlayerDeath((struct SharedPlayer *)player, attacker, damageFlags, kind);
-        }
-        intensity = 0xFF;
-        delay = 12;
-    } else {
-        shifted = amount / 256;
-        intensity = shifted * 255 / 20;
-        if (intensity > 0xFF)
-            intensity = 0xFF;
-        else if (intensity < 128)
-            intensity = 128;
-        delay = 30;
-        if (((SharedPlayer *)player)->view != 0) {
-            if (oldHealth > 3840 && ((SharedPlayer *)player)->health <= 3840 && g_gameSettings.local == 0) {
-                Camera_PostScreenMessage(g_gameSession.players, ((SharedPlayer *)player)->view, ((u8 *)(g_playerHealthDropMessage)));
-            }
-        }
-        if (shifted != 0) {
-            f32 strength;
-            CVector3 zero;
-            strength = ((f32)shifted * g_playerDamageRumbleScale > g_playerDamageRumbleMaximum) ? g_playerDamageRumbleMaximum : (f32)shifted * g_playerDamageRumbleScale;
-            zero.x = 0;
-            zero.y = 0;
-            zero.z = 0;
-            CScene_StartEventClips(&g_world, (char *)&((ControllerProfile *)(((SharedPlayer *)player)->controller))->effectPool, 17, zero, g_playerHeightScalePair_us[0], strength);
-        }
-    }
-    if (dead == 0 && ((SharedPlayer *)player)->actionState != 18 && ((SharedPlayer *)player)->view != 0) {
-        s32 hit;
-        if (((SharedPlayer *)player)->score == 0) {
-            Gsky_SetDamageEffect(((SharedPlayer *)player)->view, (signed char)intensity, (signed char)delay);
-        }
-        /* 7 * 15 already passes the cap, so larger amounts are not multiplied. */
-        hit = amount > 6 ? 100 : amount * 15;
-        Playerai_AddCappedEventCounter(player, (u16)hit);
-    }
-    return;
 }
 
 #include "COMMON/FIELD_VEC_B0.H"
@@ -554,28 +530,38 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "TYPES.H"
 
+/* Whether a player takes no status from a projectile at this moment. */
+static bool Playerai_ShrugsOffStatus(SharedPlayer *actor) {
+    if (actor->health == 0 || Playerai_IsRoundEndState(actor) != 0 || actor->shield > 0.0f) {
+        return true;
+    }
+    const CGameStatus *status = &g_gameSettings.counters;
+    const bool bastion = status->enabled != 0 && ((Shared_PlayerSettingsRecord *)(actor->record))->character == 11;
+    if (bastion && status->m_nBastilleShield > 0) {
+        return true;
+    }
+    return ((u32)actor->fxFlags & 0x8000u) != 0;
+}
+
+/* Lets the owner of a holding projectile take hold of a player. */
+static void Playerai_HoldByProjectile(SharedPlayer *actor, const Shared_Particle *event) {
+    actor->jumpCooldown = 0;
+    actor->pendingTime = 0;
+    if ((u32)actor->fxFlags & 0x8000u) {
+        return;
+    }
+    if (((uintptr_t)(actor->held))== 0) {
+        actor->held = event->owner;
+    }
+    Player_SetPlayerState(actor, actor, 38);
+}
+
 void Playerai_ApplyProjectileStatus(void *playerObject, void *projectileEvent) {
     SharedPlayer *actor = playerObject;
     Shared_Particle *event = projectileEvent;
-    CGameStatus *audio;
     u16 type;
 
-    if (actor->health == 0) {
-        return;
-    }
-    if (Playerai_IsRoundEndState(actor) != 0) {
-        return;
-    }
-    if (actor->shield > 0.0f) {
-        return;
-    }
-    audio = &g_gameSettings.counters;
-    if (audio->enabled != 0 &&
-        ((Shared_PlayerSettingsRecord *)(actor->record))->character == 11 &&
-        audio->m_nBastilleShield > 0) {
-        return;
-    }
-    if ((u32)actor->fxFlags & 0x8000u) {
+    if (Playerai_ShrugsOffStatus(actor)) {
         return;
     }
 
@@ -608,14 +594,7 @@ void Playerai_ApplyProjectileStatus(void *playerObject, void *projectileEvent) {
         Player_StartSourceEffect(actor, ((void *)(event->owner)));
         return;
     case 297:
-        actor->jumpCooldown = 0;
-        actor->pendingTime = 0;
-        if (!((u32)actor->fxFlags & 0x8000u)) {
-            if (((uintptr_t)(actor->held))== 0) {
-                actor->held = event->owner;
-            }
-            Player_SetPlayerState(actor, actor, 38);
-        }
+        Playerai_HoldByProjectile(actor, event);
         return;
     default:
         return;

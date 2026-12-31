@@ -43,244 +43,283 @@ CQuatern Playerai_ComputeAimRotation(void *, LevelActor **, void *);
 CQuatern Gobjinst_BuildActorAimQuaternion(char *);
 s32 Playerai_CanLockTarget(SharedPlayer *, LevelActor *);
 f32 Gobjinst_GetActorHeight(void *);
-void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
-    AimOutput aimResult;
-    CVector3 localForward;
-    CVector3 smoothOffset;
-    CVector3 desired;
+/* The frame of the eye the aim is cast from. */
+struct AimEye {
     f32 matrix[16];
-    CVector3 current;
-    CQuatern aimRotation;
-    struct AimIcons { void *name; s16 fields[5], idle, locked; } *weapon;
-    AimOutput probeLow;
-    CQuatern probeHigh;
-    CVector3 direction;
-    LevelActor *lockedTarget, *probeTarget;
-    CVector3 *aimOffsetOutput, *smoothPosition, *outputPosition, *smoothVelocity, *outputVelocity;
-    f32 smoothingFactor, springAcceleration, springDamping, hitDistance, lockElapsed, targetSwitchDelay, initialLockDelay;
-    s16 selectedWeapon;
-    s32 aimIcon;
-    s32 allowFallbackLock, lockedIcon;
-    LevelActor *rayHitActor, *target;
-    GameplayCamera *view;
-    lockedTarget = NULL;
-    SharedPlayer *actor = (SharedPlayer *)player;
-    view = actor->view;
-#line 64
-    springAcceleration = g_playerAimSpringAcceleration;
-    springDamping = g_playerAimSpringDamping;
-    if (view) { switch (view->bobSuppressed) { case 1: Player_BuildPlayerViewTransform(player, matrix); Player_GetPlayerViewTranslation(player, &current.x); break; default: CopyMatrix(matrix, view->viewOrient); current = view->position; break; } } else { Player_BuildPlayerViewTransform(player, matrix); Player_GetPlayerViewTranslation(player, &current.x); }
-    localForward.x = 0.0f;
-    localForward.y = 0;
-    localForward.z = g_playerAimProbeDistance;
-    Graphu64_TransformPoint(matrix, &localForward, &desired);
-    if (CCollision_SweepPoint((char *)player, current, desired, &g_particleCollisionProbeResult) != 0) {
-#line 72
-        actor->aimPoint = ((CollisionResult *)(g_collisionCurrentActor))->point;
-        actor->aimNormal = ((CollisionResult *)(g_collisionCurrentActor))->normal;
-        actor->aimTarget = ((CollisionResult *)(g_collisionCurrentActor))->actor;
-    } else {
-        actor->aimPoint = desired;
-        ((actor->aimTarget) = (void *)(0));
-#line 78
+    CVector3 position;
+};
+
+static void find_aim_eye(SharedPlayer *player, struct AimEye *eye) {
+    GameplayCamera *const view = player->view;
+    if (view && view->bobSuppressed != 1) {
+        CopyMatrix(eye->matrix, view->viewOrient);
+        eye->position = view->position;
+        return;
     }
-    localForward.x = 0.0f;
-    localForward.y = 0;
-    localForward.z = g_playerAimLockProbeDistance;
-    Graphu64_TransformPoint(matrix, &localForward, &desired);
-    if (actor->marker != 0) {
-        rayHitActor = NULL;
-        if (CCollision_SweepPoint((char *)player, current, desired, &g_playerCollisionProbe) != 0) {
-            rayHitActor = ((LevelActor *)(((CollisionResult *)(g_collisionCurrentActor))->actor));
-        }
-        if (rayHitActor != NULL) {
-#line 85
-            if (rayHitActor->kind == 1) {
-                if ((u32)((LevelActor *)rayHitActor)->flags & 0x300000u) {
-                    Graphu64_SubtractVectors((CVector3 *)&aimRotation, &rayHitActor->position0, &actor->actor.position0);
-                    hitDistance = sqrtf((aimRotation.x * aimRotation.x) + (aimRotation.y * aimRotation.y) + (aimRotation.z * aimRotation.z));
-                    direction = localForward;
-                    Graphu64_NormalizeVec3(&direction.x);
-                    Graphu64_ScaleVector(&probeLow.xyz, &direction, hitDistance);
-                    Graphu64_TransformPoint(matrix, &probeLow.xyz, (CVector3 *)&probeHigh);
-                    actor->aim = (*(CVector3 *)&probeHigh);
-                    Player_BuildAimMarkerMatrices((void *)player, (CVector3 *)&probeHigh, &((CollisionResult *)(g_collisionCurrentActor))->normal);
-                } else {
-                    goto block_14;
-                }
-            } else {
-                goto block_15;
-            }
-        } else {
-block_14:
-block_15:
-            actor->aim = actor->aimPoint;
-            Player_BuildAimMarkerMatrices((void *)player, &actor->aimPoint, &((CollisionResult *)(g_collisionCurrentActor))->normal);
-        }
-    } else {
-        actor->aim = desired;
+    Player_BuildPlayerViewTransform(player, eye->matrix);
+    Player_GetPlayerViewTranslation(player, &eye->position.x);
+}
+
+/* The point at a distance along the sight of the eye. */
+static CVector3 point_ahead(struct AimEye *eye, f32 distance) {
+    CVector3 forward = {.x = 0.0f, .y = 0.0f, .z = distance};
+    CVector3 point;
+    Graphu64_TransformPoint(eye->matrix, &forward, &point);
+    return point;
+}
+
+/* Keeps what the sight hits first: its point, its normal and whatever stands there. */
+static void trace_aim_point(SharedPlayer *player, struct AimEye *eye) {
+    const CVector3 end = point_ahead(eye, g_playerAimProbeDistance);
+    if (CCollision_SweepPoint((char *)player, eye->position, end, &g_particleCollisionProbeResult) == 0) {
+        player->aimPoint = end;
+        player->aimTarget = 0;
+        return;
     }
-    if (actor->selectedWeapon == 1 && actor->weapon.behavior.fireMode == 2) {
-        aimIcon = 710;
-    } else if (Weapon_Info(actor, actor->selectedWeapon) == NULL) {
-        aimIcon = -1;
-    } else {
-        weapon=((void *)(Weapon_Info(actor, actor->selectedWeapon))); aimIcon=weapon->idle;
+    const CollisionResult *const hit = (const void *)g_collisionCurrentActor;
+    player->aimPoint = hit->point;
+    player->aimNormal = hit->normal;
+    player->aimTarget = hit->actor;
+}
+
+/* The unit the marker sight falls on, or NULL when it falls on no unit that can fight. */
+static LevelActor *sighted_fighter(SharedPlayer *player, struct AimEye *eye, CVector3 end) {
+    if (CCollision_SweepPoint((char *)player, eye->position, end, &g_playerCollisionProbe) == 0) {
+        return NULL;
     }
-    selectedWeapon = actor->selectedWeapon;
-    lockedIcon = aimIcon + 100;
-    allowFallbackLock = 1;
-    if ((selectedWeapon == 1) || (selectedWeapon == 18)) {
-        targetSwitchDelay = g_playerAimLockDelay;
-        initialLockDelay = targetSwitchDelay;
-    } else {
-        targetSwitchDelay = 0.0f;
-        initialLockDelay = 0.0f;
+    LevelActor *const sighted = (LevelActor *)(((CollisionResult *)(g_collisionCurrentActor))->actor);
+    if (sighted == NULL || sighted->kind != 1 || !((u32)sighted->flags & 0x300000u)) {
+        return NULL;
     }
-    switch (actor->selectedWeapon) {
+    return sighted;
+}
+
+/* Places the aim marker, on the sighted unit's depth when the sight meets one. */
+static void place_aim_marker(SharedPlayer *player, struct AimEye *eye) {
+    const CVector3 end = point_ahead(eye, g_playerAimLockProbeDistance);
+    if (player->marker == 0) {
+        player->aim = end;
+        return;
+    }
+    LevelActor *const sighted = sighted_fighter(player, eye, end);
+    if (sighted == NULL) {
+        player->aim = player->aimPoint;
+        Player_BuildAimMarkerMatrices(player, &player->aimPoint, &((CollisionResult *)(g_collisionCurrentActor))->normal);
+        return;
+    }
+    CVector3 offset;
+    Graphu64_SubtractVectors(&offset, &sighted->position0, &player->actor.position0);
+    const f32 distance = sqrtf((offset.x * offset.x) + (offset.y * offset.y) + (offset.z * offset.z));
+    CVector3 direction = {.x = 0.0f, .y = 0.0f, .z = g_playerAimLockProbeDistance};
+    CVector3 ahead;
+    CVector3 point;
+    Graphu64_NormalizeVec3(&direction.x);
+    Graphu64_ScaleVector(&ahead, &direction, distance);
+    Graphu64_TransformPoint(eye->matrix, &ahead, &point);
+    player->aim = point;
+    Player_BuildAimMarkerMatrices(player, &point, &((CollisionResult *)(g_collisionCurrentActor))->normal);
+}
+
+static bool charges_marker(const SharedPlayer *player) {
+    return player->selectedWeapon == 1 && player->weapon.behavior.fireMode == 2;
+}
+
+/* The pictures a weapon record names for its aim marker. */
+struct AimIcons {
+    void *name;
+    s16 fields[5], idle, locked;
+};
+
+static const struct AimIcons *aim_icons(SharedPlayer *player) {
+    return (const void *)Weapon_Info(player, player->selectedWeapon);
+}
+
+/* The pictures of the aim marker and how long it takes to lock. */
+struct AimIconChoice {
+    s32 idle;
+    s32 locked;
+    f32 switchDelay;
+    bool locks;
+};
+
+static struct AimIconChoice pick_icons(SharedPlayer *player) {
+    struct AimIconChoice choice = {0};
+    if (charges_marker(player)) {
+        choice.idle = 710;
+    } else if (aim_icons(player) == NULL) {
+        choice.idle = -1;
+    } else {
+        choice.idle = aim_icons(player)->idle;
+    }
+    choice.locked = choice.idle + 100;
+    switch (player->selectedWeapon) {
     case 7:
-        if (actor->zoomed != 0) {
-            aimIcon = 740;
-            lockedIcon = -1;
-        }
-        break;
     case 2:
-        if (actor->zoomed != 0) {
-            aimIcon = 700;
-            lockedIcon = -1;
+        if (player->zoomed != 0) {
+            choice.idle = player->selectedWeapon == 7 ? 740 : 700;
+            choice.locked = -1;
         }
         break;
     case 1:
     case 18:
-        aimRotation = Playerai_ComputeAimRotation(player, &lockedTarget, &aimResult.words);
-        allowFallbackLock = 0;
+        choice.locks = true;
+        choice.switchDelay = g_playerAimLockDelay;
         break;
     default:
-        lockedIcon = -1;
+        choice.locked = -1;
         break;
     }
-    aimRotation = Gobjinst_BuildActorAimQuaternion((char *)player);
-    actor->aimRotation = aimRotation;
-    probeLow.xyz = actor->aimPoint;
-    probeLow.xyz.x -= g_playerAimProbeRadius;
-    (*(CVector3 *)&probeHigh) = actor->aimPoint;
-    (*(CVector3 *)&probeHigh).x += g_playerAimProbeRadius;
-    probeLow.xyz = actor->aimPoint;
-    probeLow.xyz.z -= g_playerAimProbeRadius;
-    (*(CVector3 *)&probeHigh) = actor->aimPoint;
-    (*(CVector3 *)&probeHigh).z += g_playerAimProbeRadius;
-    probeLow.xyz = actor->aimPoint;
-    probeLow.xyz.y -= g_playerAimProbeRadius;
-    (*(CVector3 *)&probeHigh) = actor->aimPoint;
-    (*(CVector3 *)&probeHigh).y += g_playerAimProbeRadius;
-    if (lockedTarget == NULL) {
-        aimResult.xyz = desired;
-        if ((((Shared_PlayerSettingsRecord *)(actor->record))->aimActive != 0) && (allowFallbackLock != 0)) {
-#line 164
-            probeHigh = Playerai_ComputeAimRotation(player, &probeTarget, &probeLow.words);
-            if (probeTarget != NULL) {
-                actor->aimRotation = probeHigh;
-            }
-        }
-        if (lockedTarget == NULL) {
-            ((actor->controllerOwner) = (void *)(0));
-#line 171
-        }
+    return choice;
+}
+
+/* Turns the weapon to the aim and finds the target under it. Returns NULL when no target locks. */
+static LevelActor *turn_aim(SharedPlayer *player, const struct AimIconChoice *choice, CVector3 *targetPosition) {
+    LevelActor *locked = NULL;
+    if (choice->locks) {
+        Playerai_ComputeAimRotation(player, &locked, targetPosition);
     }
-    if (aimIcon == -1) {
-        actor->icons = 0;
-    } else if (actor->icons == 0) {
-        actor->icons = 1;
-        actor->carriedPosition = desired;
-        actor->carriedVelocity.x = 0;
-        actor->carriedVelocity.y = 0;
-        actor->carriedVelocity.z = 0;
-        actor->targetPosition = desired;
-        actor->smoothVelocity.x = 0;
-        actor->smoothVelocity.y = 0;
-        actor->smoothVelocity.z = 0;
+    player->aimRotation = Gobjinst_BuildActorAimQuaternion((char *)player);
+    return locked;
+}
+
+/* A weapon that does not lock still turns toward a target when the player asks for aim help. */
+static void assist_aim(SharedPlayer *player, const struct AimIconChoice *choice) {
+    if (choice->locks || ((Shared_PlayerSettingsRecord *)(player->record))->aimActive == 0) {
+        return;
     }
-    smoothPosition = &actor->targetPosition;
-    smoothingFactor = g_playerAimTargetSpringScale;
-    Graphu64_SubtractVectors(&smoothOffset, &aimResult.xyz, smoothPosition);
-    Graphu64_ScaleVector(&smoothOffset, &smoothOffset, springAcceleration * smoothingFactor * IN_TurnSpringScaleNow());
-    smoothVelocity = &actor->smoothVelocity;
-    Graphu64_AddVec3(smoothVelocity, smoothVelocity, &smoothOffset);
-    Graphu64_AddVec3(smoothPosition, smoothPosition, smoothVelocity);
-    Graphu64_ScaleVector(smoothVelocity, smoothVelocity, springDamping * smoothingFactor);
-    if (lockedTarget != NULL) {
-        weapon=((void *)(Weapon_Info(actor, actor->selectedWeapon))); actor->target=weapon->locked+100;
+    LevelActor *target;
+    CVector3 targetPosition;
+    const CQuatern toward = Playerai_ComputeAimRotation(player, &target, &targetPosition);
+    if (target != NULL) {
+        player->aimRotation = toward;
+    }
+}
+
+/* Starts the springs of the marker at the point the player looks at. */
+static void start_marker_springs(SharedPlayer *player, CVector3 desired) {
+    const CVector3 still = {0};
+    player->icons = 1;
+    player->carriedPosition = desired;
+    player->carriedVelocity = still;
+    player->targetPosition = desired;
+    player->smoothVelocity = still;
+}
+
+/* One step of a damped spring from a position toward a goal. */
+static void spring_toward(CVector3 *position, CVector3 *velocity, CVector3 *goal, f32 acceleration, f32 damping) {
+    CVector3 pull;
+    Graphu64_SubtractVectors(&pull, goal, position);
+    Graphu64_ScaleVector(&pull, &pull, acceleration);
+    Graphu64_AddVec3(velocity, velocity, &pull);
+    Graphu64_AddVec3(position, position, velocity);
+    Graphu64_ScaleVector(velocity, velocity, damping);
+}
+
+/* Waits for the first lock delay before the marker starts to follow targets. */
+static void arm_lock(SharedPlayer *player, LevelActor *locked, f32 delay) {
+    if (locked == NULL || (LevelActor *)player->controllerOwner != locked) {
+        player->controllerOwner = locked;
+        player->controllerTimer = 0.0f;
+    }
+    player->controllerTimer += g_frameElapsedTime;
+    if (delay <= player->controllerTimer) {
+        player->icons = 2;
+        player->controllerTimer = 0.0f;
+    }
+}
+
+/* The point of a locked target the marker settles on. */
+static CVector3 lock_point(const SharedPlayer *player, LevelActor *target) {
+    if (player->selectedWeapon == 18) {
+        return target->behavior.attachmentPosition;
+    }
+    CVector3 point = target->position0;
+    point.y = point.y + target->eyeHeight;
+    point.y += Gobjinst_GetActorHeight(target) * g_playerAimTargetHeightScale;
+    return point;
+}
+
+/* Holds the lock on a target and switches to a new one after it was sighted long enough. */
+static LevelActor *follow_lock(SharedPlayer *player, LevelActor *sighted, f32 switchDelay) {
+    if ((LevelActor *)player->candidateTarget != sighted) {
+        player->candidateTarget = sighted;
+        player->controllerTimer = 0.0f;
     } else {
-        actor->target = lockedIcon;
+        player->controllerTimer += g_frameElapsedTime;
     }
-    switch (actor->icons) {
-    case 1:
-        if ((lockedTarget == NULL) || (((LevelActor *)(actor->controllerOwner))!= lockedTarget)) {
-#line 202
-            ((actor->controllerOwner) = (lockedTarget));
-#line 203
-            actor->controllerTimer = 0.0f;
-        }
-        lockElapsed = actor->controllerTimer + g_frameElapsedTime;
-        actor->controllerTimer = lockElapsed;
-        if (initialLockDelay <= lockElapsed) {
-            actor->icons = 2;
-            actor->controllerTimer = 0.0f;
-        }
-        goto reset_position;
-    case 2:
-            if (((LevelActor *)(actor->candidateTarget))!= lockedTarget) {
-#line 214
-                ((actor->candidateTarget) = (lockedTarget));
-#line 215
-                actor->controllerTimer = 0.0f;
-            } else {
-                actor->controllerTimer += g_frameElapsedTime;
-            }
-            if ((lockedTarget != NULL) && (((LevelActor *)(actor->controllerOwner))!= lockedTarget) && (targetSwitchDelay <= actor->controllerTimer)) {
-#line 220
-                ((actor->controllerOwner) = (lockedTarget));
-#line 221
-                actor->controllerTimer = 0.0f;
-            }
-            target = ((LevelActor *)(actor->controllerOwner));
-#line 224
-            lockedTarget = target;
-            if (target != NULL) {
-                if (Playerai_CanLockTarget(player, (LevelActor *)target) == 0) {
-                    actor->icons = 1;
-                    actor->controllerTimer = 0.0f;
-                }
-                if (actor->selectedWeapon == 18) {
-                    aimResult.xyz = lockedTarget->behavior.attachmentPosition;
-                } else {
-                    aimResult.xyz = lockedTarget->position0;
-                    aimResult.xyz.y = aimResult.xyz.y + lockedTarget->eyeHeight;
-                    aimResult.xyz.y += Gobjinst_GetActorHeight(lockedTarget) * g_playerAimTargetHeightScale;
-                }
-                if (actor->selectedWeapon == 1 && actor->weapon.behavior.fireMode == 2) {
-                    aimIcon = 711;
-                } else {
-                    weapon=((void *)(Weapon_Info(actor, actor->selectedWeapon))); aimIcon=weapon->locked;
-                }
-            } else {
-                goto reset_position;
-            }
-        break;
+    if (sighted != NULL && (LevelActor *)player->controllerOwner != sighted && switchDelay <= player->controllerTimer) {
+        player->controllerOwner = sighted;
+        player->controllerTimer = 0.0f;
+    }
+    LevelActor *const held = (LevelActor *)player->controllerOwner;
+    if (held != NULL && Playerai_CanLockTarget(player, held) == 0) {
+        player->icons = 1;
+        player->controllerTimer = 0.0f;
+    }
+    return held;
+}
+
+/* Moves the lock on by one frame. Returns the point the marker settles on and names its picture when it holds a target. */
+static CVector3 settle_marker(SharedPlayer *player, LevelActor *locked, f32 switchDelay, CVector3 desired, CVector3 goal,
+                              s32 *picture) {
+    switch (player->icons) {
     case 0:
-reset_position:
-        aimResult.xyz = desired;
+        return desired;
+    case 1:
+        arm_lock(player, locked, switchDelay);
+        return desired;
+    case 2:
         break;
     default:
-        break;
+        return goal;
     }
-    aimOffsetOutput = &smoothOffset;
-    outputPosition = &actor->carriedPosition;
-    Graphu64_SubtractVectors(aimOffsetOutput, &aimResult.xyz, outputPosition);
-    Graphu64_ScaleVector(&smoothOffset, &smoothOffset, springAcceleration);
-    outputVelocity = &actor->carriedVelocity;
-    Graphu64_AddVec3(outputVelocity, outputVelocity, &smoothOffset);
-    Graphu64_AddVec3(outputPosition, outputPosition, outputVelocity);
-    Graphu64_ScaleVector(outputVelocity, outputVelocity, springDamping);
-    actor->carried = (s32) aimIcon;
+    LevelActor *const held = follow_lock(player, locked, switchDelay);
+    if (held == NULL) {
+        return desired;
+    }
+    *picture = charges_marker(player) ? 711 : aim_icons(player)->locked;
+    return lock_point(player, held);
+}
+
+/* Hides the marker of a weapon without a picture, and starts one that was hidden. */
+static void show_marker(SharedPlayer *player, s32 picture, CVector3 desired) {
+    if (picture == -1) {
+        player->icons = 0;
+    } else if (player->icons == 0) {
+        start_marker_springs(player, desired);
+    }
+}
+
+void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
+    struct AimEye eye;
+    const f32 springAcceleration = g_playerAimSpringAcceleration;
+    const f32 springDamping = g_playerAimSpringDamping;
+
+    find_aim_eye(player, &eye);
+    trace_aim_point(player, &eye);
+    place_aim_marker(player, &eye);
+    const CVector3 desired = point_ahead(&eye, g_playerAimLockProbeDistance);
+    const struct AimIconChoice choice = pick_icons(player);
+    CVector3 targetPosition = desired;
+    LevelActor *const locked = turn_aim(player, &choice, &targetPosition);
+    CVector3 goal = desired;
+    if (locked == NULL) {
+        assist_aim(player, &choice);
+        player->controllerOwner = 0;
+    } else {
+        goal = targetPosition;
+    }
+    show_marker(player, choice.idle, desired);
+    const f32 smoothing = g_playerAimTargetSpringScale;
+    spring_toward(&player->targetPosition, &player->smoothVelocity, &goal,
+                  springAcceleration * smoothing * IN_TurnSpringScaleNow(), springDamping * smoothing);
+    if (locked == NULL) {
+        player->target = choice.locked;
+    } else {
+        player->target = aim_icons(player)->locked + 100;
+    }
+    s32 carried = choice.idle;
+    CVector3 settle = settle_marker(player, locked, choice.switchDelay, desired, goal, &carried);
+    spring_toward(&player->carriedPosition, &player->carriedVelocity, &settle, springAcceleration, springDamping);
+    player->carried = carried;
 }

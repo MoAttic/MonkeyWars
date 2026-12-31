@@ -217,9 +217,9 @@ void Player_UpdateLateralLeap(struct SharedPlayer *player, LevelActor *actor, f3
     f32 currentLateralSpeed;
 
     currentLateralSpeed = ((SharedPlayer *)player)->sideSpeed;
-    if ((currentLateralSpeed < 0.0f && ((SharedPlayer *)player)->strafe >= 0.0f) ||
-        (currentLateralSpeed > 0.0f && ((SharedPlayer *)player)->strafe <= 0.0f) ||
-        (((SharedPlayer *)player)->stateTime >= g_playerLateralLeapDuration)) {
+    const bool leftReleased = currentLateralSpeed < 0.0f && ((SharedPlayer *)player)->strafe >= 0.0f;
+    const bool rightReleased = currentLateralSpeed > 0.0f && ((SharedPlayer *)player)->strafe <= 0.0f;
+    if (leftReleased || rightReleased || (((SharedPlayer *)player)->stateTime >= g_playerLateralLeapDuration)) {
         Player_SetPlayerState(player, actor, 8);
     } else if (stateAuthoredFrameDue(player, frameStep)) {
         actor->position1.y = g_playerLateralLeapVerticalSpeed;

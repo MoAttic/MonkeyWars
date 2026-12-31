@@ -29,181 +29,181 @@ static inline s32 Weapons_TargetShielded(LevelActor *target) {
     }
     return view->messageList.list.count != 0;
 }
-/* Checks whether the player's current weapon can lock onto the target. Kind 0 and 7 targets never lock. */
-s32 Playerai_CanLockTarget(SharedPlayer *attacker, LevelActor *target) {
-    s16 weapon;
-    s8 mode;
-    s32 canLock;
-
-    weapon = attacker->selectedWeapon;
-    if (weapon == 18) {
-        if ((u32)target->flags & 0x300000u) {
-            if (!((u32)((struct ActorDefinitionFlagsView *)(target->definition))->flags & 0x20u)) {
-#line 37
-                return 0;
-            }
-            mode = target->behavior.state;
-            if (mode == 38 || mode == weapon || target->behavior.health == 0) {
-                return 0;
-            }
-            if (!Weapons_TargetShielded(target)) {
-                return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->actor.behavior, target) == 0;
-            }
-            return 0;
-        }
-        if (((struct ActorDefinitionFlagsView *)(target->definition))->kind == 1) {
-#line 49
-            if (!((u32)((struct ActorDefinitionFlagsView *)(target->definition))->flags & 0x2400u)) {
-#line 50
-                return 0;
-            }
-            mode = target->behavior.state;
-            if (mode == 33 || mode == 52 || mode == 60 || mode == 61) {
-                return 0;
-            }
-            if (target->behavior.health != 0) {
-                return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->actor.behavior, target) == 0;
-            }
-            return 0;
-        }
+/* Whether a unit that is a player can be locked by weapon eighteen. */
+static s32 can_lock_marked_player(SharedPlayer *attacker, LevelActor *target) {
+    if (!((u32)((struct ActorDefinitionFlagsView *)(target->definition))->flags & 0x20u)) {
+        return 0;
     }
-    switch (((struct ActorDefinitionFlagsView *)(target->definition))->kind) {
-#line 63
-    case 4:
-        if (target->behavior.health != 0) {
-            return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->actor.behavior, target) == 0;
-        }
+    switch (target->behavior.state) {
+    case 18:
+    case 38:
         return 0;
-    case 0:
-    case 7:
-        return 0;
-    case 11:
-        canLock = 0;
-        mode = target->behavior.state;
-        if (mode != 38 && mode != 18 && target->behavior.health != 0 && !Weapons_TargetShielded(target)) {
-            canLock = 1;
-        }
-        return canLock;
     default:
         break;
     }
-    return 0;
+    if (target->behavior.health == 0 || Weapons_TargetShielded(target)) {
+        return 0;
+    }
+    return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->actor.behavior, target) == 0;
+}
+
+/* Whether a living target of kind one can be locked by weapon eighteen. */
+static s32 can_lock_marked_enemy(SharedPlayer *attacker, LevelActor *target) {
+    if (!((u32)((struct ActorDefinitionFlagsView *)(target->definition))->flags & 0x2400u)) {
+        return 0;
+    }
+    switch (target->behavior.state) {
+    case 33:
+    case 52:
+    case 60:
+    case 61:
+        return 0;
+    default:
+        break;
+    }
+    if (target->behavior.health == 0) {
+        return 0;
+    }
+    return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->actor.behavior, target) == 0;
+}
+
+/* Whether any weapon can lock the target, by the kind of its definition. */
+static s32 can_lock_kind(SharedPlayer *attacker, LevelActor *target) {
+    switch (((struct ActorDefinitionFlagsView *)(target->definition))->kind) {
+    case 4:
+        if (target->behavior.health == 0) {
+            return 0;
+        }
+        return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->actor.behavior, target) == 0;
+    case 11:
+        if (target->behavior.state == 38 || target->behavior.state == 18) {
+            return 0;
+        }
+        return target->behavior.health != 0 && !Weapons_TargetShielded(target);
+    default:
+        return 0;
+    }
+}
+
+/* Checks whether the player's current weapon can lock onto the target. Kind 0 and 7 targets never lock. */
+s32 Playerai_CanLockTarget(SharedPlayer *attacker, LevelActor *target) {
+    if (attacker->selectedWeapon == 18) {
+        if ((u32)target->flags & 0x300000u) {
+            return can_lock_marked_player(attacker, target);
+        }
+        if (((struct ActorDefinitionFlagsView *)(target->definition))->kind == 1) {
+            return can_lock_marked_enemy(attacker, target);
+        }
+    }
+    return can_lock_kind(attacker, target);
 }
 
 #include "ENGINE/INSTANCE/GOBJINST_GETACTOROFFSETPOSITIONANDMODEL.H"
-extern s32 Playerai_CanLockTarget(SharedPlayer *, LevelActor *);
 extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
 extern CQuatern Gobjinst_BuildActorAimQuaternion(char *);
 extern void MultiplyQuaternions(void *, void *, void *);
 
+/* The nearest target to the line of fire found so far. */
+struct AimSearch {
+    CVector3 origin;
+    CVector3 forward;
+    CVector3 position;
+    CVector3 direction;
+    SharedPlayer *best;
+    f32 threshold;
+};
+
+/* Keeps a lockable target that lies closer to the line of fire than the best so far. */
+static void consider_target(const SharedPlayer *player, SharedPlayer *other, f32 scale, struct AimSearch *search) {
+    CVector3 candidate;
+    CVector3 direction;
+
+    if (player->selectedWeapon == 18) {
+        candidate = other->actor.behavior.attachmentPosition;
+    } else {
+        candidate = other->actor.position0;
+        candidate.y += other->actor.eyeHeight;
+        candidate.y += Gobjinst_GetActorHeight(other) * scale;
+    }
+    Graphu64_SubtractVectors(&direction, &candidate, &search->origin);
+    Graphu64_NormalizeVec3(&direction.x);
+    const f32 dot =
+        search->forward.x * direction.x + search->forward.y * direction.y + search->forward.z * direction.z;
+    if (search->threshold < dot) {
+        search->threshold = dot;
+        search->position = candidate;
+        search->direction = direction;
+        search->best = other;
+    }
+}
+
+/* Looks over the other players of a shared match, then over the registered targets of the level. */
+static void search_targets(SharedPlayer *player, struct AimSearch *search) {
+    if (g_gameSettings.local) {
+        for (SharedPlayer *other = (SharedPlayer *)g_transientPlayerList; other; other = (SharedPlayer *)other->next) {
+            if (Playerai_CanLockTarget(player, &other->actor) && other != player) {
+                consider_target(player, other, g_playerAimPrimaryTurnScale, search);
+            }
+        }
+    }
+    const s32 count = g_world.registeredCount;
+    for (s32 i = 0; i < count; i++) {
+        SharedPlayer *const other = (SharedPlayer *)(g_world.registered[i]);
+        if (Playerai_CanLockTarget(player, &other->actor)) {
+            consider_target(player, other, g_playerAimSecondaryTurnScale, search);
+        }
+    }
+}
+
+/* The turn from the facing of the player part of the way to its target. */
+static CQuatern turn_toward(SharedPlayer *player, const struct AimSearch *search, f32 angle) {
+    CVector3 axis;
+    CVector3 forward = search->forward;
+    CVector3 direction = search->direction;
+    CQuatern correction;
+    CQuatern result;
+
+    Graphu64_CrossVectors(&axis, &forward, &direction);
+    Graphu64_NormalizeVec3(&axis.x);
+    const f32 scale = g_playerAimFallbackTurnScale;
+    f32 turn = Graphu64_ArcCos(search->threshold);
+    const f32 amount = sqrtf(sqrtf(fmaxf(g_playerAimTurnRootBase - turn / (angle * scale), 0.0f)));
+    turn *= amount;
+    turn *= scale;
+    const f32 sine = sinf(turn);
+    correction.x = axis.x * sine;
+    correction.y = axis.y * sine;
+    correction.z = axis.z * sine;
+    g_turretAimSine = sine;
+    correction.w = cosf(turn);
+    CQuatern facing = Gobjinst_BuildActorAimQuaternion((char *)player);
+    MultiplyQuaternions(&result, &facing, &correction);
+    return result;
+}
+
 CQuatern Playerai_ComputeAimRotation(SharedPlayer *player, SharedPlayer **target,
                             CVector3 *targetPosition)
 {
-    CVector3 candidate, direction, origin;
-    CVector3 bestPosition;
-    CVector3 forward, unit;
-    CVector3 bestDirection;
-    CVector3 axis;
-    CQuatern correction, facing, result;
-    SharedPlayer *other, *best;
-    f32 angle, dot, threshold, amount, scale;
-    s32 count, i, firstSpecial, secondSpecial;
+    struct AimSearch search = {0};
+    CQuatern result = {0};
+    f32 angle = 0.0f;
 
-    bestPosition.x = 0.0f;
-    bestPosition.y = 0.0f;
-    bestPosition.z = 0.0f;
-    bestDirection.x = 0.0f;
-    bestDirection.y = 0.0f;
-    bestDirection.z = 0.0f;
-    result.x = result.y = result.z = bestPosition.x;
     result.w = g_playerAimDefaultRotationW;
-    best = 0;
-    if (player->selectedWeapon != -1) angle = Weapon_Info(player, player->selectedWeapon)->angle;
-    else angle = bestPosition.x;
-    threshold = cosf(angle * g_playerAimConeAngleScale);
-    if (angle != 0.0f) {
-        unit.x = 0.0f;
-        unit.y = 0.0f;
-        unit.z = g_playerAimForwardDistance;
-        Gobjinst_TransformVectorByActorAim(&forward, player, unit);
-        origin = player->actor.position0;
-        origin.y += Playerai_GetObjectOwnerHeight(player);
-        if (g_gameSettings.local) {
-            other = (SharedPlayer *)g_transientPlayerList;
-            if (other) {
-                firstSpecial = 18;
-                scale = g_playerAimPrimaryTurnScale;
-                do {
-                if (Playerai_CanLockTarget(player, &other->actor) && other != player) {
-                    if (player->selectedWeapon == firstSpecial) candidate = other->actor.behavior.attachmentPosition;
-                    else {
-                        candidate = other->actor.position0;
-                        candidate.y += other->actor.eyeHeight;
-                        candidate.y += Gobjinst_GetActorHeight(other) * scale;
-                    }
-                    Graphu64_SubtractVectors(&direction, &candidate, &origin);
-                    Graphu64_NormalizeVec3(&direction.x);
-                    dot = forward.x * direction.x + forward.y * direction.y +
-                          forward.z * direction.z;
-                    if (threshold < dot) {
-                        threshold = dot;
-                        bestPosition = candidate;
-                        bestDirection = direction;
-                        best = other;
-                    }
-                }
-                            } while ((other = ((SharedPlayer *)(other->next))) != 0);
-#line 150
-            }
-        }
-        count = g_world.registeredCount;
-        i = 0;
-        if (i < count) {
-            secondSpecial = 18;
-            scale = g_playerAimSecondaryTurnScale;
-            do {
-            other = (SharedPlayer *)(g_world.registered[i]);
-            if (Playerai_CanLockTarget(player, &other->actor)) {
-                if (player->selectedWeapon == secondSpecial) candidate = other->actor.behavior.attachmentPosition;
-                else {
-                    candidate = other->actor.position0;
-                    candidate.y += other->actor.eyeHeight;
-                    candidate.y += Gobjinst_GetActorHeight(other) * scale;
-                }
-                Graphu64_SubtractVectors(&direction, &candidate, &origin);
-                Graphu64_NormalizeVec3(&direction.x);
-                dot = forward.x * direction.x + forward.y * direction.y +
-                      forward.z * direction.z;
-                if (threshold < dot) {
-                    threshold = dot;
-                    best = other;
-                    bestPosition = candidate;
-                    bestDirection = direction;
-                }
-            }
-                        i++;
-            } while (i < count);
-        }
+    if (player->selectedWeapon != -1) {
+        angle = Weapon_Info(player, player->selectedWeapon)->angle;
     }
-    *target = best;
-    *targetPosition = bestPosition;
-    if (best) {
-        Graphu64_CrossVectors(&axis, &forward, &bestDirection);
-        Graphu64_NormalizeVec3(&axis.x);
-        scale = g_playerAimFallbackTurnScale;
-        threshold = Graphu64_ArcCos(threshold);
-        amount = sqrtf(fmaxf(g_playerAimTurnRootBase - threshold / (angle * scale), 0.0f));
-        amount = sqrtf(amount);
-        threshold *= amount;
-        threshold *= scale;
-        amount = sinf(threshold);
-        correction.x = axis.x * amount;
-        correction.y = axis.y * amount;
-        correction.z = axis.z * amount;
-        g_turretAimSine = amount;
-        correction.w = cosf(threshold);
-        facing = Gobjinst_BuildActorAimQuaternion((char *)player);
-        MultiplyQuaternions(&result, &facing, &correction);
+    search.threshold = cosf(angle * g_playerAimConeAngleScale);
+    if (angle != 0.0f) {
+        const CVector3 unit = {.x = 0.0f, .y = 0.0f, .z = g_playerAimForwardDistance};
+        Gobjinst_TransformVectorByActorAim(&search.forward, player, unit);
+        search.origin = player->actor.position0;
+        search.origin.y += Playerai_GetObjectOwnerHeight(player);
+        search_targets(player, &search);
+    }
+    *target = search.best;
+    *targetPosition = search.position;
+    if (search.best) {
+        result = turn_toward(player, &search, angle);
     }
     return result;
 }

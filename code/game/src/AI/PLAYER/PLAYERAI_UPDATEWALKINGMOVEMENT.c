@@ -88,8 +88,9 @@ static void start_walk(SharedPlayer *player) {
 
 /* Whether a model of the first special kind still plays one of its two shots. */
 static bool plays_shot(const SharedPlayer *player) {
-    return (player->animationId == 4000 && player->actor.currentTrack.time < g_playerWalkFireFA0Duration) ||
-           (player->animationId == 4100 && player->actor.currentTrack.time < g_playerWalkFire1004Duration);
+    const bool first = player->animationId == 4000 && player->actor.currentTrack.time < g_playerWalkFireFA0Duration;
+    const bool second = player->animationId == 4100 && player->actor.currentTrack.time < g_playerWalkFire1004Duration;
+    return first || second;
 }
 
 /* Picks the animation of a player that walks, swims or wears a special model. */

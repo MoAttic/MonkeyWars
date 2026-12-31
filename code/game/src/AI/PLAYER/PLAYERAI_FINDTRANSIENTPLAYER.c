@@ -66,77 +66,34 @@ extern void Player_DrawHeadsUpDisplay(void *player, void *view);
    0x92, returning 0 at once for a player without a team (0xFF), then returns the first team 0 to 4
    with the highest total. */
 s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game) {
-    s32 total0;
-    s32 total1;
-    s32 total2;
-    s32 total3;
-    s32 total4;
-    char *player;
-    char *stats;
-    s32 self;
-    s32 other;
-    s32 best;
-    s32 leader;
+    enum { TEAMS = 5, NO_TEAM = 0xFF };
+    s32 totals[TEAMS] = {0};
+    s32 best = -1;
+    s32 leader = -1;
 
-    total4 = 0;
-    total3 = 0;
-    total2 = 0;
-    total1 = 0;
-    total0 = 0;
-    for (player = ((char *)(game->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(void *)player)->next) {
+    for (const SharedPlayer *player = game->m_ActiveList.head; player != 0; player = player->next) {
 #line 86
-        self = (s32)((SharedPlayer *)(void *)player - (SharedPlayer *)game->m_Players);
+        const s32 self = (s32)(player - (const SharedPlayer *)game->m_Players);
 #line 87
-        for (other = 0; other < COM_SEAT_MAX; other++) {
+        for (s32 other = 0; other < COM_SEAT_MAX; other++) {
             if (other == self) {
                 continue;
             }
-            stats = ((char *)(((struct SharedPlayer *)(void *)(player))->record));
+            const Shared_PlayerSettingsRecord *stats = (const Shared_PlayerSettingsRecord *)player->record;
 #line 92
-            switch (((Shared_PlayerSettingsRecord *)(void *)(stats))->rank) {
-            case 0xFF:
+            if (stats->rank == NO_TEAM) {
                 return 0;
-            case 0:
-                total0 += ((Shared_PlayerSettingsRecord *) (void *)stats)->deathsNormal[other];
-                break;
-            case 1:
-                total1 += ((Shared_PlayerSettingsRecord *) (void *)stats)->deathsNormal[other];
-                break;
-            case 2:
-                total2 += ((Shared_PlayerSettingsRecord *) (void *)stats)->deathsNormal[other];
-                break;
-            case 3:
-                total3 += ((Shared_PlayerSettingsRecord *) (void *)stats)->deathsNormal[other];
-                break;
-            case 4:
-                total4 += ((Shared_PlayerSettingsRecord *) (void *)stats)->deathsNormal[other];
-                break;
-            default:
-                break;
+            }
+            if (stats->rank < TEAMS) {
+                totals[stats->rank] += stats->deathsNormal[other];
             }
         }
     }
-    do {
-        best = leader = -1;
-    } while (0);
-    if (best < total0) {
-        best = total0;
-        leader = 0;
-    }
-    if (best < total1) {
-        best = total1;
-        leader = 1;
-    }
-    if (best < total2) {
-        best = total2;
-        leader = 2;
-    }
-    if (best < total3) {
-        best = total3;
-        leader = 3;
-    }
-    if (best < total4) {
-        leader = 4;
+    for (s32 team = 0; team < TEAMS; team++) {
+        if (best < totals[team]) {
+            best = totals[team];
+            leader = team;
+        }
     }
     return leader;
 }
@@ -233,65 +190,70 @@ static bool spares(const SharedPlayer *by, const SharedPlayer *hurt) {
            ((const Shared_PlayerSettingsRecord *)hurt->record)->rank == ((const Shared_PlayerSettingsRecord *)by->record)->rank;
 }
 
-void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDamagePacket *damagePacket) {
+/* Scales the damage a computer player deals by its setting. */
+static void Playerai_ScaleComputerDamage(SharedPlayer *creditedPlayer, TransientPlayerDamagePacket *damagePacket) {
     f32 scaledDamage;
-    u8 sourceKind;
-    u8 difficulty;
-    SharedPlayer *damageSource;
-    SharedPlayer *projectileOwner;
-    SharedPlayer *creditedPlayer;
-
-    damageSource = ((SharedPlayer *)(damagePacket->source));
-#line 309
-    creditedPlayer = 0;
-    if (damageSource != 0) {
-        sourceKind = damageSource->actor.kind;
-        if (sourceKind != 1) {
-            if (sourceKind == 2) {
-                projectileOwner = ((Shared_Particle *)damageSource)->owner;
-#line 315
-                if ((projectileOwner != 0) && (projectileOwner->actor.kind == 1)) {
-                    if ((u32)projectileOwner->actor.flags & 0x300000u) {
-                        creditedPlayer = projectileOwner;
-                        if (creditedPlayer == damagedPlayer) {
-                            damagePacket->amount = (s32) ((f32) damagePacket->amount * g_playerDamageFixedPointScale * g_playerDamageBaseScale * g_playerDamageDifficultyScale);
-                        }
-                    } else if (projectileOwner->actor.type == 1036) {
-                        creditedPlayer = ((SharedPlayer *)(projectileOwner->actor.behavior.animation));
-#line 323
-                    }
-                }
-            }
-        } else if ((u32)damageSource->actor.flags & 0x300000u) {
-            creditedPlayer = ((SharedPlayer *)(damageSource->actor.behavior.animation));
-#line 328
-        }
-    } else {
-        creditedPlayer = damagedPlayer;
+    const u8 difficulty = ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->team;
+    switch (difficulty) { /* irregular */
+    case 2:
+        break;
+    default:
+        ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->team = 0U;
+#line 340
+        /* fallthrough */
+        [[fallthrough]];
+    case 0:
+        scaledDamage = (f32) damagePacket->amount * g_playerDamagePrimaryFixedPointScale;
+        scaledDamage *= g_playerDamagePrimaryModeScale;
+        damagePacket->amount = (s32) (scaledDamage * g_playerDamageAndDistanceConstants);
+        break;
+    case 1:
+        scaledDamage = (f32) damagePacket->amount * g_playerDamageSecondaryFixedPointScale;
+        scaledDamage *= g_playerDamageSecondaryModeScale;
+        damagePacket->amount = (s32) (scaledDamage * g_playerDamageAndDistanceConstants);
+        break;
     }
+}
+
+/* The player that a damage packet credits, or none. A player hurt by an own projectile takes less of it. */
+static SharedPlayer *Playerai_DamageCredit(SharedPlayer *damagedPlayer, TransientPlayerDamagePacket *damagePacket) {
+    SharedPlayer *damageSource = (SharedPlayer *)(damagePacket->source);
+#line 309
+    if (damageSource == 0) {
+        return damagedPlayer;
+    }
+    const u8 sourceKind = damageSource->actor.kind;
+    if (sourceKind == 1) {
+        if ((u32)damageSource->actor.flags & 0x300000u) {
+            return (SharedPlayer *)(damageSource->actor.behavior.animation);
+        }
+        return 0;
+    }
+    if (sourceKind != 2) {
+        return 0;
+    }
+    SharedPlayer *owner = ((Shared_Particle *)damageSource)->owner;
+#line 315
+    if (owner == 0 || owner->actor.kind != 1) {
+        return 0;
+    }
+    if ((u32)owner->actor.flags & 0x300000u) {
+        if (owner == damagedPlayer) {
+            damagePacket->amount = (s32) ((f32) damagePacket->amount * g_playerDamageFixedPointScale * g_playerDamageBaseScale * g_playerDamageDifficultyScale);
+        }
+        return owner;
+    }
+    if (owner->actor.type == 1036) {
+        return (SharedPlayer *)(owner->actor.behavior.animation);
+    }
+    return 0;
+}
+
+void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDamagePacket *damagePacket) {
+    SharedPlayer *creditedPlayer = Playerai_DamageCredit(damagedPlayer, damagePacket);
     if (creditedPlayer != 0) {
         if (!Player_IsHumanSeat(creditedPlayer)) {
-            difficulty = ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->team;
-#line 335
-            switch (difficulty) { /* irregular */
-            case 2:
-                break;
-            default:
-                ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->team = 0U;
-#line 340
-                /* fallthrough */
-                [[fallthrough]];
-            case 0:
-                scaledDamage = (f32) damagePacket->amount * g_playerDamagePrimaryFixedPointScale;
-                scaledDamage *= g_playerDamagePrimaryModeScale;
-                damagePacket->amount = (s32) (scaledDamage * g_playerDamageAndDistanceConstants);
-                break;
-            case 1:
-                scaledDamage = (f32) damagePacket->amount * g_playerDamageSecondaryFixedPointScale;
-                scaledDamage *= g_playerDamageSecondaryModeScale;
-                damagePacket->amount = (s32) (scaledDamage * g_playerDamageAndDistanceConstants);
-                break;
-            }
+            Playerai_ScaleComputerDamage(creditedPlayer, damagePacket);
         }
         if (spares(creditedPlayer, damagedPlayer)) {
             damagePacket->amount = 0;
@@ -345,7 +307,7 @@ extern f32 InstHdr_GetActorShadowRadius(LevelActor *actor);
 /** The contact shadow of a player whose live body is drawn. */
 static void shade_player(SharedPlayer *player) {
     LevelActor *const actor = (LevelActor *)player;
-    if ((actor->flags & 0x42000) != 0x42000 || Fighter_HasFallen(player))
+    if (((u32)actor->flags & 0x42000U) != 0x42000U || Fighter_HasFallen(player))
         return;
     Gobjinst_StepBegin(actor);
     ContactShadow_Add(actor->position0, actor->model, InstHdr_GetActorMotionState(actor) != 0,

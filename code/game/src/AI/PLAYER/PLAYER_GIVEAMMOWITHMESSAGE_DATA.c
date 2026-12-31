@@ -18,8 +18,10 @@ void Playerai_PostMessageHistoryEntry(void *player, u8 *message, f32 size) {
     if ((u32)count >= 5u) {
         ((SharedPlayer *)player)->historyIndex = 0;
     }
-    (void)snprintf((char *)((SharedPlayer *)player)->messageHistory[((SharedPlayer *)player)->historyIndex],
-             sizeof ((SharedPlayer *)player)->messageHistory[0], "%s", (const char *)message);
+    if (snprintf((char *)((SharedPlayer *)player)->messageHistory[((SharedPlayer *)player)->historyIndex],
+                 sizeof ((SharedPlayer *)player)->messageHistory[0], "%s", (const char *)message) < 0) {
+        return;
+    }
     void *messageCamera = ((SharedPlayer *)player)->view;
     if (messageCamera != 0) {
         Gsky_PostScaledScreenMessage(g_gameSession.players, messageCamera,

@@ -19,13 +19,35 @@
 
 extern void Gsky_ProjectToScreen(GameplayCamera *, CVector3 *, f32 *, f32 *);
 
+static bool isCentredIcon(s32 icon) {
+    switch (icon) {
+    case 700:
+    case 730:
+    case 740:
+    case 751:
+    case 752:
+    case 753:
+    case 754:
+        return true;
+    default:
+        return icon >= PACK_PICTURE_FIRST;
+    }
+}
+
+/* Whether a projected point lies more than 64 pixels off the screen. */
+static bool isOffScreen(f32 x, f32 y) {
+    const bool beside = x < -64.0f || (f32) (g_hudReferenceViewportWidth + 64) < x;
+    const bool beyond = y < -64.0f || (f32) (g_hudReferenceViewportHeight + 64) < y;
+
+    return beside || beyond;
+}
+
 void Playerai_DrawProjectedAimIcon(GameplayCamera *view, CVector3 *point, s32 icon, f32 frame, f32 scale, f32 size) {
     f32 x;
     f32 y;
     f32 offset;
 
-    if (icon == 730 || icon == 740 || icon == 700 || icon == 751 || icon == 752
-        || icon == 753 || icon == 754 || icon >= PACK_PICTURE_FIRST) {
+    if (isCentredIcon(icon)) {
         x = view->viewLeft + view->viewWidth * 0.5f;
         y = view->viewTop + view->viewHeight * 0.5f;
     } else {
@@ -34,8 +56,7 @@ void Playerai_DrawProjectedAimIcon(GameplayCamera *view, CVector3 *point, s32 ic
             return;
         }
         Gsky_ProjectToScreen(view, point, &x, &y);
-        if (x < -64.0f || (f32) (g_hudReferenceViewportWidth + 64) < x || y < -64.0f
-            || (f32) (g_hudReferenceViewportHeight + 64) < y) {
+        if (isOffScreen(x, y)) {
             return;
         }
         if (g_gameSettings.local != 0) {

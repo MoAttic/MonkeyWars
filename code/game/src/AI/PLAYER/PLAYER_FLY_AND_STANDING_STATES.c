@@ -46,20 +46,44 @@ extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *, LevelActor *, f32);
 extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *, f32);
 
 static inline s32 try_jump(SharedPlayer *player, LevelActor *body) {
-    if (player->zoomed == 0 && !(11.25f < player->jumpDelay) && !((u32)body->motionState & 0xC0000u)
-        && ((u32)((ActorDefinitionHeader *)(body->definition))->flags & 2u) && ((u32)player->actionFlags & 0x10u) && player->jumpCooldown <= 0.0f) {
+    if (player->zoomed != 0 || 11.25f < player->jumpDelay || ((u32)body->motionState & 0xC0000u)) {
+        return 0;
+    }
+    const bool able = ((u32)((ActorDefinitionHeader *)(body->definition))->flags & 2u) != 0U;
+    if (able && ((u32)player->actionFlags & 0x10u) && player->jumpCooldown <= 0.0f) {
         Player_SetPlayerState(player, body, 5);
         return 1;
     }
     return 0;
 }
 
+/* Speeds a flying player up toward an input, or lets the speed fall off without one. */
+static f32 fly_speed(f32 speed, f32 input, f32 step, f32 reverseScale, f32 forwardScale, f32 decay, f32 frameStep) {
+    if (input == 0.0f) {
+        return Graphu64_DecayToZero(speed, decay, frameStep);
+    }
+    const f32 limit = input < 0.0f ? -input * reverseScale : input * forwardScale;
+    return Graphu64_IntegrateBoundedValue(speed, input * step, limit, frameStep);
+}
+
+static void fly_vertical(const SharedPlayer *player, LevelActor *body, f32 frameStep) {
+    const u32 flags = (u32)player->inputFlags;
+
+    if (flags & 0x10u) {
+        body->position1.y =
+            Graphu64_IntegrateBoundedValue(body->position1.y, g_playerFlyRiseAcceleration, 71.68f, frameStep);
+    } else if (flags & 0x2020u) {
+        body->position1.y =
+            Graphu64_IntegrateBoundedValue(body->position1.y, g_playerFlyFallAcceleration, 71.68f, frameStep);
+    } else {
+        body->position1.y = Graphu64_DecayToZero(body->position1.y, g_playerFlyVerticalSpeedDecay, frameStep);
+    }
+}
+
 void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyActor, f32 frameStep) {
     LevelActor *body = bodyActor;
     CVector3 direction;
     f32 held;
-    f32 value;
-    s32 flags;
     void *result;
     void *data;
 
@@ -80,51 +104,13 @@ void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyAc
 #line 77
                   held, frameStep);
 
-    value = ((SharedPlayer *)player)->liftInput;
-    if (value != 0.0f) {
-        f32 step;
-        f32 limit;
-        step = value * g_playerFlyPitchInputScale[1];
-        if (value < 0.0f) {
-            limit = -value * g_playerFlyReverseSpeedScale;
-        } else {
-            limit = value * g_playerFlyForwardSpeedScale;
-        }
-        ((SharedPlayer *)player)->movementSpeed =
-            Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->movementSpeed, step, limit, frameStep);
-    } else {
-        ((SharedPlayer *)player)->movementSpeed =
-            Graphu64_DecayToZero(((SharedPlayer *)player)->movementSpeed, g_playerFlyForwardSpeedDecay, frameStep);
-    }
-
-    value = ((SharedPlayer *)player)->strafe;
-    if (value != 0.0f) {
-        f32 step;
-        f32 limit;
-        step = value * g_playerFlyStrafeAcceleration;
-        if (value < 0.0f) {
-            limit = -value * g_playerFlyLeftSpeedScale;
-        } else {
-            limit = value * g_playerFlyRightSpeedScale;
-        }
-        ((SharedPlayer *)player)->sideSpeed =
-            Graphu64_IntegrateBoundedValue(((SharedPlayer *)player)->sideSpeed, step, limit, frameStep);
-    } else {
-        ((SharedPlayer *)player)->sideSpeed =
-            Graphu64_DecayToZero(((SharedPlayer *)player)->sideSpeed, g_playerFlyStrafeSpeedDecay, frameStep);
-    }
-
-    flags = ((SharedPlayer *)player)->inputFlags;
-    if ((u32)flags & 0x10u) {
-        body->position1.y =
-            Graphu64_IntegrateBoundedValue(body->position1.y, g_playerFlyRiseAcceleration, 71.68f, frameStep);
-    } else if ((u32)flags & 0x2020u) {
-        body->position1.y =
-            Graphu64_IntegrateBoundedValue(body->position1.y, g_playerFlyFallAcceleration, 71.68f, frameStep);
-    } else {
-        body->position1.y =
-            Graphu64_DecayToZero(body->position1.y, g_playerFlyVerticalSpeedDecay, frameStep);
-    }
+    player->movementSpeed = fly_speed(player->movementSpeed, player->liftInput, g_playerFlyPitchInputScale[1],
+                                      g_playerFlyReverseSpeedScale, g_playerFlyForwardSpeedScale,
+                                      g_playerFlyForwardSpeedDecay, frameStep);
+    player->sideSpeed = fly_speed(player->sideSpeed, player->strafe, g_playerFlyStrafeAcceleration,
+                                  g_playerFlyLeftSpeedScale, g_playerFlyRightSpeedScale, g_playerFlyStrafeSpeedDecay,
+                                  frameStep);
+    fly_vertical(player, body, frameStep);
 
     {
         f32 angle;
@@ -165,10 +151,59 @@ void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyAc
    every other player (AI/PLAYER_UPDATEPLAYERCAMERA). */
 extern f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading);
 
+/* Whether an unfinished pickup, reload or wave animation is playing. */
+static bool playing_action(const SharedPlayer *player) {
+    if (player->actor.currentTrack.blending != 0) {
+        return false;
+    }
+    switch (player->animationId) {
+    case 4000:
+    case 4100:
+    case 4400:
+    case 4405:
+    case 24150:
+    case 24158:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* The idle character alternates two fidgets. */
+static void fidget(SharedPlayer *player) {
+    if (player->animationId == 1 && 12.0f <= player->actor.currentTrack.time) {
+        player->animationId = 2;
+        return;
+    }
+    const bool fidgeted = player->animationId == 2 && 21.0f <= player->actor.currentTrack.time;
+    if (fidgeted || (u32)(player->animationId - 1) >= 2) {
+        player->animationId = 1;
+    }
+}
+
+/* The animation of a standing player: turning follows the heading change of this frame. */
+static void stand_animation(SharedPlayer *player, const LevelActor *body, f32 heading) {
+    if (player->actor.type == g_fragTagModelId) {
+        fidget(player);
+        return;
+    }
+    if ((u32)body->motionState & 0xC0000u) {
+        player->animationId = 2600;
+        return;
+    }
+    const bool special = player->character == g_playerSpecialAnimationTable;
+    if (0.017453294f < heading) {
+        player->animationId = special ? 24102 : 2910;
+    } else if (heading < -0.017453294f) {
+        player->animationId = special ? 24101 : 2900;
+    } else {
+        player->animationId = special ? 24100 : 1;
+    }
+}
+
 void Player_UpdateStandingState(SharedPlayer *player, LevelActor *body, f32 frameStep) {
     f32 heading;
     s32 crouching;
-    s32 animate;
 
     Player_UpdateWeaponSwayAndBob(player, body, frameStep);
     heading = body->yaw;
@@ -182,45 +217,11 @@ void Player_UpdateStandingState(SharedPlayer *player, LevelActor *body, f32 fram
     heading = Player_TurnForAnimation(player, heading);    if (try_jump(player, body)) {
         return;
     }
-    if (player->strafe != 0.0f || (player->zoomed != 2 && player->liftInput != 0.0f)) {
+    const bool walks = player->zoomed != 2 && player->liftInput != 0.0f;
+    if (player->strafe != 0.0f || walks) {
         Player_SetPlayerState(player, body, 3);
     }
-    animate = 1;
-    if ((player->animationId == 4400 || player->animationId == 4405) && player->actor.currentTrack.blending == 0) {
-        animate = 0;
-    }
-    if ((player->animationId == 24150 || player->animationId == 24158) && player->actor.currentTrack.blending == 0) {
-        animate = 0;
-    }
-    if ((player->animationId == 4000 || player->animationId == 4100) && player->actor.currentTrack.blending == 0) {
-        animate = 0;
-    }
-    if (animate) {
-        if (player->actor.type == g_fragTagModelId) {
-            if (player->animationId == 1 && 12.0f <= player->actor.currentTrack.time) {
-                player->animationId = 2;
-            } else if ((player->animationId == 2 && 21.0f <= player->actor.currentTrack.time)
-                       || (u32) (player->animationId - 1) >= 2) {
-                player->animationId = 1;
-            }
-        } else if ((u32)body->motionState & 0xC0000u) {
-            player->animationId = 2600;
-        } else if (player->character == g_playerSpecialAnimationTable) {
-            if (0.017453294f < heading) {
-                player->animationId = 24102;
-            } else if (heading < -0.017453294f) {
-                player->animationId = 24101;
-            } else {
-                player->animationId = 24100;
-            }
-        } else {
-            if (0.017453294f < heading) {
-                player->animationId = 2910;
-            } else if (heading < -0.017453294f) {
-                player->animationId = 2900;
-            } else {
-                player->animationId = 1;
-            }
-        }
+    if (!playing_action(player)) {
+        stand_animation(player, body, heading);
     }
 }

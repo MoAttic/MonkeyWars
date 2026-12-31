@@ -52,7 +52,8 @@ void *Playerai_FindNearestForceMarker(CPlayerPool *forcePlayerList, void *positi
                 Graphu64_SubtractVectors(&markerDelta, position, &node->aimPosition);
                 distSq = (double)markerDelta.x * (double)markerDelta.x + (double)markerDelta.y * (double)markerDelta.y +
                          (double)markerDelta.z * (double)markerDelta.z;
-                if (!isnan(distSq) && (bestNode == 0 || distSq < bestDist)) {
+                const bool nearer = bestNode == 0 || distSq < bestDist;
+                if (!isnan(distSq) && nearer) {
                     bestNode = node;
                     bestDist = distSq;
                 }

@@ -174,71 +174,89 @@ static void hand_look(SharedPlayer *player) {
     }
 }
 
-void Player_UpdateWorldPlayers(CPlayerPool *world) {
-    SharedPlayer *player;
-    CGameStatus *rules;
+/* Turns the spin of the world by five degrees each authored frame. */
+static void turn_world_spin(CPlayerPool *world) {
+    if (!Game_AuthoredFrameDue()) {
+        return;
+    }
+    world->m_TriangleSpin += 5;
+    if (world->m_TriangleSpin >= 360) {
+        world->m_TriangleSpin = 0;
+    }
+}
 
-    if (g_gameSettings.state != 11 && g_gameSettings.state != 8) {
-        if (Game_AuthoredFrameDue()) {
-            ((CPlayerPool *)world)->m_TriangleSpin += 5;
-            if (((CPlayerPool *)world)->m_TriangleSpin >= 360) {
-                ((CPlayerPool *)world)->m_TriangleSpin = 0;
-            }
-        }
-        rules = &g_gameSettings.counters;
-        const bool staged = G_DeathStageStep();
-        for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
-#line 86
-            bool commanded = staged;
-            if (!staged && g_netSeam != NULL) {
-                commanded = g_netSeam->command(player);
-            }
-            if (!commanded) {
-                ContPad_BuildControllerState((struct ControllerInput *)player->tuning, player);
-                if (player->computerControlled == 0) {
-                    hand_look(player);
-                    Player_CommandPass(player); /* a bot passes its own after it thinks */
-                }
-            }
-            if (rules->teams != 0 || G_CaptureRuns() || Seat_CountsTogether(player->record)) {
-                Playerai_BuildEyeMarkerTransform(player);
-            }
-            if (g_gameSession.simFrozen == 0) {
-                Player_UpdateBodyMovementAndActions(player);
-            }
-            Player_UpdatePlayerCamera(player, player);
-        }
-        if (g_netSeam != NULL) {
-            g_netSeam->follow();
-            /* No camera track holds a network match, as if someone pressed the button that skips it. */
-            Cinema_RequestSequenceFade();
-        }
-        const bool watched = watched_match(world), spare = spare_start(world);
-        for (player = ((SharedPlayer *)(((CPlayerPool *)world)->m_ActiveList.head)); player != 0; player = ((SharedPlayer *)(player->next))) {
-#line 97
-            /* A pad that moves nobody speaks for the people, and for the bots with a view where there are none. */
-            const bool own = Control_IsStartPressed((struct ControllerProfile *)(player->controller)) != 0;
-            const bool speaks = watched || !player->computerControlled;
-            const bool spoken = spare && player->view && speaks;
-            const bool asked = own || spoken;
-            if (Cinema_IsSequenceActive() != 0 && ((u32)player->actionFlags & 0x8000u)) {
-                Cinema_RequestSequenceFade();
-            } else if (asked) {
-#line 100
-                if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
-                    Cinema_RequestSequenceFade();
-                } else if (may_pause(player, watched)) {
-                    player->selection = -1;
-                    player->choice = -1;
-                    Frontend_OpenGameplayFrontend(player->record);
-                }
-            }
-        }
-        if (!Net_SeamShadow()) { /* the host decides the round */
-            Playerai_UpdateRoundLimits(world);
-            Player_UpdateFragTagSelection(world);
-            Player_ReleaseWaitingPlayer(world);
-        }
+/* Takes the command of a player from the death stage, the network or its pad. */
+static void command_player(SharedPlayer *player, bool staged) {
+    bool commanded = staged;
+    if (!staged && g_netSeam != NULL) {
+        commanded = g_netSeam->command(player);
+    }
+    if (commanded) {
+        return;
+    }
+    ContPad_BuildControllerState((struct ControllerInput *)player->tuning, player);
+    if (player->computerControlled == 0) {
+        hand_look(player);
+        Player_CommandPass(player); /* a bot passes its own after it thinks */
+    }
+}
+
+static void run_player(SharedPlayer *player, bool staged) {
+    const CGameStatus *const rules = &g_gameSettings.counters;
+    command_player(player, staged);
+    if (rules->teams != 0 || G_CaptureRuns() || Seat_CountsTogether(player->record)) {
+        Playerai_BuildEyeMarkerTransform(player);
+    }
+    if (g_gameSession.simFrozen == 0) {
+        Player_UpdateBodyMovementAndActions(player);
+    }
+    Player_UpdatePlayerCamera(player, player);
+}
+
+/* Skips a sequence or opens the pause bay for the player that asks for it. */
+static void answer_start(SharedPlayer *player, bool watched, bool spare) {
+    /* A pad that moves nobody speaks for the people, and for the bots with a view where there are none. */
+    const bool own = Control_IsStartPressed((struct ControllerProfile *)(player->controller)) != 0;
+    const bool speaks = watched || !player->computerControlled;
+    const bool spoken = spare && player->view && speaks;
+    if (Cinema_IsSequenceActive() != 0 && ((u32)player->actionFlags & 0x8000u)) {
+        Cinema_RequestSequenceFade();
+        return;
+    }
+    if (!own && !spoken) {
+        return;
+    }
+    if (Cinema_IsSequenceActive() != 0 || Cinema_HasSequenceResource() != 0) {
+        Cinema_RequestSequenceFade();
+    } else if (may_pause(player, watched)) {
+        player->selection = -1;
+        player->choice = -1;
+        Frontend_OpenGameplayFrontend(player->record);
+    }
+}
+
+void Player_UpdateWorldPlayers(CPlayerPool *world) {
+    if (g_gameSettings.state == 11 || g_gameSettings.state == 8) {
+        return;
+    }
+    turn_world_spin(world);
+    const bool staged = G_DeathStageStep();
+    for (SharedPlayer *player = world->m_ActiveList.head; player != 0; player = (SharedPlayer *)player->next) {
+        run_player(player, staged);
+    }
+    if (g_netSeam != NULL) {
+        g_netSeam->follow();
+        /* No camera track holds a network match, as if someone pressed the button that skips it. */
+        Cinema_RequestSequenceFade();
+    }
+    const bool watched = watched_match(world), spare = spare_start(world);
+    for (SharedPlayer *player = world->m_ActiveList.head; player != 0; player = (SharedPlayer *)player->next) {
+        answer_start(player, watched, spare);
+    }
+    if (!Net_SeamShadow()) { /* the host decides the round */
+        Playerai_UpdateRoundLimits(world);
+        Player_UpdateFragTagSelection(world);
+        Player_ReleaseWaitingPlayer(world);
     }
 }
 

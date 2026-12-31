@@ -74,7 +74,8 @@ void Playerai_UpdateRoundEndWait(SharedPlayer *player, struct LevelActor *unused
     wait = ((SharedPlayer *)player)->roundEndWait + frameStep;
     ((SharedPlayer *)player)->roundEndWait = wait;
     mode = &g_gameSettings.counters;
-    if (wait > waitLimit || (mode->round != 0 && mode->elapsed != 0)) {
+    const bool roundDecided = mode->round != 0 && mode->elapsed != 0;
+    if (wait > waitLimit || roundDecided) {
         if (mode->round != 0 && mode->elapsed == 0) {
             Player_SetPlayerState(player, player, 20);
         } else {

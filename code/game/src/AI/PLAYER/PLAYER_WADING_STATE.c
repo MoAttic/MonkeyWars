@@ -25,8 +25,11 @@ extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frame
 extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *, f32);
 
 static inline s32 try_jump(SharedPlayer *player, LevelActor *body) {
-    if (player->zoomed == 0 && !(11.25f < player->jumpDelay) && !((u32)body->motionState & 0xC0000u)
-        && ((u32)((ActorDefinitionHeader *)(body->definition))->flags & 2u) && ((u32)player->actionFlags & 0x10u) && player->jumpCooldown <= 0.0f) {
+    if (player->zoomed != 0 || 11.25f < player->jumpDelay || ((u32)body->motionState & 0xC0000u)) {
+        return 0;
+    }
+    const bool able = ((u32)((ActorDefinitionHeader *)(body->definition))->flags & 2u) != 0U;
+    if (able && ((u32)player->actionFlags & 0x10u) && player->jumpCooldown <= 0.0f) {
         Player_SetPlayerState(player, body, 5);
         return 1;
     }

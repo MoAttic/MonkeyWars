@@ -2,12 +2,12 @@
 /* The STORE .pk3 reader, mapped and unmapped: lookup and reads, a level loaded out of an archive,
  * each refused field, every truncation and byte corruption, and every failed allocation, with no
  * block or descriptor left behind. */
-#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
+#include "../test_descriptors.h"
 #include "../test_text.h"
 #include "assets/pack_level.h"
 #include "assets/pack_pk3.h"
@@ -18,17 +18,6 @@ typedef Pack_Pk3 *(*OpenFn)(const char *, char *, size_t);
 static const OpenFn OPENERS[] = {Pack_Pk3Open, Pack_Pk3OpenPread};
 
 static char path[] = "amlp_pk3_XXXXXX";
-
-static int open_descriptors(void) {
-    DIR *dir = opendir("/proc/self/fd");
-    int count = 0;
-    if (!dir)
-        return -1;
-    while (readdir(dir))
-        count++;
-    closedir(dir);
-    return count;
-}
 
 /* Child names joined by commas. */
 static int join(void *user, const char *name) {
@@ -57,7 +46,7 @@ static void test_level_from_archive(void) {
     Fx_WriteFile(path, zip, Fx_Zip(zip, entries, 5));
     for (size_t o = 0; o < 2; ++o) {
         const long before = Heap_Live();
-        const int descriptors = open_descriptors();
+        const size_t descriptors = Test_OpenDescriptors();
         char error[128] = "";
         Pack_Pk3 *pk3 = OPENERS[o](path, error, sizeof error);
         CHECK(pk3 && Pack_Pk3Count(pk3) == 5 && Pack_Pk3IsMapped(pk3) == (o == 0));
@@ -100,7 +89,7 @@ static void test_level_from_archive(void) {
             Pack_LevelClose(&level);
         }
         Pack_Pk3Close(pk3);
-        CHECK(Heap_Live() == before && open_descriptors() == descriptors);
+        CHECK(Heap_Live() == before && Test_OpenDescriptors() == descriptors);
     }
 }
 
@@ -213,7 +202,7 @@ static void test_refused_fields(void) {
 static void test_corruption(void) {
     uint8_t zip[FX_ZIP_CAP];
     const size_t size = small_zip(zip);
-    const int descriptors = open_descriptors();
+    const size_t descriptors = Test_OpenDescriptors();
     Fx_WriteFile(path, zip, size);
     CHECK(exercise() == 2);
     for (size_t n = 0; n < size; ++n) {
@@ -226,7 +215,7 @@ static void test_corruption(void) {
         (void)exercise();
         zip[i] ^= 0xFFu;
     }
-    CHECK(open_descriptors() == descriptors);
+    CHECK(Test_OpenDescriptors() == descriptors);
 }
 
 static void test_allocation_failures(void) {
@@ -234,7 +223,7 @@ static void test_allocation_failures(void) {
     Fx_WriteFile(path, zip, small_zip(zip));
     for (size_t o = 0; o < 2; ++o) {
         const long before = Heap_Live();
-        const int descriptors = open_descriptors();
+        const size_t descriptors = Test_OpenDescriptors();
         size_t nth = 1;
         for (; nth < 64; ++nth) {
             char error[128] = "";
@@ -248,7 +237,7 @@ static void test_allocation_failures(void) {
             if (!refused)
                 break;
         }
-        CHECK(nth > 5 && nth < 64 && open_descriptors() == descriptors);
+        CHECK(nth > 5 && nth < 64 && Test_OpenDescriptors() == descriptors);
     }
 }
 

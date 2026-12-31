@@ -5,12 +5,12 @@
  * LeakSanitizer checks the rest when the process exits. */
 #include "test_harness.h"
 #include "../test_fresh.h"
+#include "../test_descriptors.h"
 #include "../test_text.h"
 #include "test_check.h"
 
 #include <SDL3/SDL.h>
 
-#include <dirent.h>
 #include <inttypes.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -87,16 +87,6 @@ void Test_Env(const char *name, const char *value) {
         frame[i] = byte;
 }
 
-static size_t open_descriptors(void) {
-    DIR *folder = opendir("/proc/self/fd");
-    Test_Check(folder != NULL, "the descriptor list opens");
-    size_t count = 0;
-    while (readdir(folder))
-        ++count;
-    Test_Check(closedir(folder) == 0, "the descriptor list closes");
-    return count;
-}
-
 void Harness_Run(const char *name, void (*scenario)(Run *run), unsigned char byte,
                  const char *answer) {
     char folder[64], again[sizeof folder + 3];
@@ -115,16 +105,16 @@ void Harness_Run(const char *name, void (*scenario)(Run *run), unsigned char byt
     Test_Check(chdir(folder) == 0, "the empty folder is entered");
 
     Run run = {.digest = UINT64_C(14695981039346656037), .poison = byte, .first = true};
-    const size_t before = open_descriptors();
+    const size_t before = Test_OpenDescriptors();
     poison_stack(byte);
     scenario(&run);
     const uint64_t digest = run.digest;
-    Test_Check(open_descriptors() == before, "the first pass leaves no descriptor open");
+    Test_Check(Test_OpenDescriptors() == before, "the first pass leaves no descriptor open");
     const long settled = atomic_load(&live_blocks);
     run.first = false;
     poison_stack(byte);
     scenario(&run);
-    Test_Check(open_descriptors() == before, "the second pass leaves no descriptor open");
+    Test_Check(Test_OpenDescriptors() == before, "the second pass leaves no descriptor open");
     Test_Check(atomic_load(&live_blocks) <= settled, "the second pass keeps no SDL allocation");
 
     Test_Text(again, sizeof again, "../%s", folder);

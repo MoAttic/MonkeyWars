@@ -11,6 +11,7 @@ function(rage_smp_parity device renderer)
     target_link_libraries(${target} PRIVATE rw_engine ${RAGE_SDL_TARGET})
     target_compile_definitions(${target} PRIVATE "SMP_TEST_RENDERER=\"${renderer}\"")
     rw_warnings(${target})
+    target_link_options(${target} PRIVATE "LINKER:--wrap=Sys_ThreadStart" "LINKER:--wrap=Sys_ThreadJoin")
     set(home "${CMAKE_CURRENT_BINARY_DIR}/${device}")
     set(environment "SDL_VIDEODRIVER=offscreen" "SDL_AUDIODRIVER=dummy" "XDG_CONFIG_HOME=${home}/config"
         "XDG_DATA_HOME=${home}/data")
@@ -31,7 +32,7 @@ function(rage_smp_parity device renderer)
 endfunction()
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    return() # the test names its threads through /proc
+    return() # the test watches the render thread through GNU linker wraps
 endif()
 rage_smp_parity(vulkan vulkan)
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)

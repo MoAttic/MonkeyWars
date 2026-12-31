@@ -16,8 +16,8 @@
 #include "sys/sys_gpu.h"
 #include "sys/sys_jobs.h"
 #include "sys/sys_public.h"
+#include "sys/sys_thread.h"
 #include "test_check.h"
-#include <dirent.h>
 #include <math.h>
 #include <string.h>
 
@@ -326,31 +326,39 @@ static uint64_t draw_frame(Scene scene, unsigned n) {
     return digest(picture, (size_t)w * h * 4u, w, h);
 }
 
-/** The threads of this process that carry the render thread's name. */
-static unsigned count_render_threads(void) {
-    DIR *tasks = opendir("/proc/self/task");
-    Test_Check(tasks != nullptr, "the threads are listed");
-    unsigned found = 0;
-    for (const struct dirent *entry = readdir(tasks); entry; entry = readdir(tasks)) {
-        char path[300], name[32] = "";
-        if (entry->d_name[0] == '.' || snprintf(path, sizeof path, "/proc/self/task/%s/comm", entry->d_name) < 0)
-            continue;
-        FILE *file = fopen(path, "r"); /* a thread that ended since the listing has no file */
-        if (!file)
-            continue;
-        found += fgets(name, sizeof name, file) && !strcmp(name, "render\n");
-        Test_Check(fclose(file) == 0, "the name of a thread closes");
+/* The render threads are watched where the engine starts and joins them, through link wraps. */
+enum { RENDER_ROOM = 4 };
+static const Sys_Thread *render_threads[RENDER_ROOM];
+
+Sys_Thread *real_thread_start(const char *name, Sys_ThreadFn run, void *context) __asm__("__real_Sys_ThreadStart");
+int real_thread_join(Sys_Thread *thread) __asm__("__real_Sys_ThreadJoin");
+Sys_Thread *wrap_thread_start(const char *name, Sys_ThreadFn run, void *context) __asm__("__wrap_Sys_ThreadStart");
+int wrap_thread_join(Sys_Thread *thread) __asm__("__wrap_Sys_ThreadJoin");
+
+Sys_Thread *wrap_thread_start(const char *name, Sys_ThreadFn run, void *context) {
+    Sys_Thread *thread = real_thread_start(name, run, context);
+    if (thread && !strcmp(name, "render")) {
+        size_t slot = 0;
+        while (slot < RENDER_ROOM && render_threads[slot])
+            ++slot;
+        Test_Check(slot < RENDER_ROOM, "the render threads fit the watch");
+        render_threads[slot] = thread;
     }
-    (void)closedir(tasks);
-    return found;
+    return thread;
 }
 
-/** A thread names itself after it starts, and leaves the list a moment after its join, so the count gets time to settle. */
+int wrap_thread_join(Sys_Thread *thread) {
+    for (size_t slot = 0; thread && slot < RENDER_ROOM; ++slot)
+        if (render_threads[slot] == thread)
+            render_threads[slot] = nullptr;
+    return real_thread_join(thread);
+}
+
 static void expect_render_threads(unsigned wanted, const char *what) {
-    const uint64_t deadline = Sys_Nanoseconds() + UINT64_C(5000000000);
-    while (count_render_threads() != wanted && Sys_Nanoseconds() < deadline)
-        Sys_Sleep(1);
-    Test_Check(count_render_threads() == wanted, what);
+    unsigned live = 0;
+    for (size_t slot = 0; slot < RENDER_ROOM; ++slot)
+        live += render_threads[slot] != nullptr;
+    Test_Check(live == wanted, what);
 }
 
 static void open_platform(bool smp) {

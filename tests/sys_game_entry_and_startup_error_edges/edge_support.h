@@ -16,6 +16,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "../test_descriptors.h"
 #include "../test_text.h"
 #include "test_check.h"
 
@@ -89,17 +90,6 @@ static inline bool edge_exists(const char *folder, const char *name) {
     struct stat info;
     edge_path(path, sizeof path, folder, name);
     return stat(path, &info) == 0;
-}
-
-static int edge_open_fds(void) {
-    DIR *dir = opendir("/proc/self/fd");
-    if (!dir)
-        abort();
-    int count = 0;
-    for (const struct dirent *entry; (entry = readdir(dir)) != nullptr;)
-        count += entry->d_name[0] != '.';
-    (void)closedir(dir);
-    return count;
 }
 
 /* Leaves a known byte on the stack and in freed heap blocks, so a read of unset memory differs
@@ -191,11 +181,11 @@ static int edge_run(int (*scenario)(void *), void *context, int pattern, char *o
     if (dup2(out, STDOUT_FILENO) < 0 || dup2(out, STDERR_FILENO) < 0 || close(out))
         abort();
     edge_poison(pattern);
-    const int before = edge_open_fds();
+    const size_t before = Test_OpenDescriptors();
     const int code = scenario(context);
     /* Sys_Init leaves SDL's D-Bus connections open when SDL_Init fails: only SDL_Quit closes them. */
     SDL_Quit();
-    const int after = edge_open_fds();
+    const size_t after = Test_OpenDescriptors();
     Test_Flush(nullptr);
     if (dup2(saved_out, STDOUT_FILENO) < 0 || dup2(saved_err, STDERR_FILENO) < 0)
         abort();
@@ -209,7 +199,7 @@ static int edge_run(int (*scenario)(void *), void *context, int pattern, char *o
     output[got] = '\0';
     Test_Close(file);
     if (after != before) {
-        (void)fprintf(stderr, "descriptors: %d before, %d after\n%s", before, after, output);
+        (void)fprintf(stderr, "descriptors: %zu before, %zu after\n%s", before, after, output);
         Test_Check(false, "the run leaves no descriptor open");
     }
     return code;

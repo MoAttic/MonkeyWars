@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The .pk3 reader, the layered mount over the real MoTech VFS and the mod list, on trees built on
  * disk. */
+#include "../test_descriptors.h"
 #include "../test_text.h"
 #include "assets/pack_pk3.h"
 #include "assets/pack_plugin.h"
@@ -9,25 +10,11 @@
 #include "motech/fs.h"
 #include "qcommon/pack_mods.h"
 
-#include <dirent.h>
 #include <pthread.h>
 #include <stdatomic.h>
 
 #define GAME "games/ragewars/"
 #define OVER "overrides/ragewars/"
-
-static size_t open_descriptors(void) {
-    DIR *d = opendir("/proc/self/fd");
-    if (!d) {
-        return 0;
-    }
-    size_t n = 0;
-    while (readdir(d)) {
-        n++;
-    }
-    (void)closedir(d);
-    return n;
-}
 
 /* The value the pack path holds in the mounted stack, "" when it cannot be read. */
 static const char *read_text(const MoTechVfs *vfs, const char *path) {
@@ -402,14 +389,14 @@ static void test_many_layers_and_churn(void) {
     Pack_Unmount(vfs);
     motech_vfs_destroy(vfs);
 
-    const size_t before = open_descriptors();
+    const size_t before = Test_OpenDescriptors();
     for (int i = 0; i < CHURN; ++i) {
         MoTechVfs *one = motech_vfs_create();
         CHECK(Pack_MountGame(one, tree.path, COM_GAME_RAGEWARS, i % 2 ? "many" : nullptr) == MOTECH_OK);
         Pack_Unmount(one);
         motech_vfs_destroy(one);
     }
-    CHECK(open_descriptors() == before);
+    CHECK(Test_OpenDescriptors() == before);
 
     /* the same VFS taken down and put up again */
     vfs = motech_vfs_create();
@@ -419,7 +406,7 @@ static void test_many_layers_and_churn(void) {
         Pack_Unmount(vfs);
     }
     motech_vfs_destroy(vfs);
-    CHECK(open_descriptors() == before);
+    CHECK(Test_OpenDescriptors() == before);
 
     /* the additive packs hold one stack, so a second one is refused until the first is released */
     MoTechVfs *first = motech_vfs_create();
@@ -432,7 +419,7 @@ static void test_many_layers_and_churn(void) {
     Pack_Unmount(second);
     motech_vfs_destroy(first);
     motech_vfs_destroy(second);
-    CHECK(open_descriptors() == before);
+    CHECK(Test_OpenDescriptors() == before);
     tree_drop(&tree);
 }
 

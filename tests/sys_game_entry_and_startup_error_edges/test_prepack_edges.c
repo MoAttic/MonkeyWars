@@ -57,17 +57,34 @@ EDGE_STUB(bool, SDL_InitSubSystem, SDL_InitFlags flags) {
     return !(flags & SDL_INIT_GAMEPAD) && real_SDL_InitSubSystem(flags);
 }
 
-EDGE_REAL(SDL_Window *, SDL_CreateWindow, const char *title, int width, int height,
-          SDL_WindowFlags flags);
+/* The presenter's window is a token, and its renderer draws into memory: no window of any driver is made. Each window
+ * given out is taken back. */
+static int window_token;
+static SDL_Surface *canvas;
+
 EDGE_STUB(SDL_Window *, SDL_CreateWindow, const char *title, int width, int height,
           SDL_WindowFlags flags) {
+    (void)title;
+    (void)flags;
     ++stub.windows;
-    return stub.window_ok ? real_SDL_CreateWindow(title, width, height, flags) : nullptr;
+    if (!stub.window_ok)
+        return nullptr;
+    Test_Check(!canvas, "one window at a time");
+    canvas = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32);
+    Test_Check(canvas != nullptr, "the canvas of the window");
+    return (SDL_Window *)&window_token;
 }
 
-EDGE_REAL(SDL_Renderer *, SDL_CreateRenderer, SDL_Window *window, const char *name);
 EDGE_STUB(SDL_Renderer *, SDL_CreateRenderer, SDL_Window *window, const char *name) {
-    return stub.renderer_ok ? real_SDL_CreateRenderer(window, name) : nullptr;
+    (void)name;
+    Test_Check(window == (SDL_Window *)&window_token, "the renderer is asked for the window");
+    return stub.renderer_ok ? SDL_CreateSoftwareRenderer(canvas) : nullptr;
+}
+
+EDGE_STUB(void, SDL_DestroyWindow, SDL_Window *window) {
+    Test_Check(window == (SDL_Window *)&window_token && canvas, "the window given out is destroyed");
+    SDL_DestroySurface(canvas);
+    canvas = nullptr;
 }
 
 EDGE_STUB(bool, SDL_GetWindowSizeInPixels, SDL_Window *window, int *width, int *height) {

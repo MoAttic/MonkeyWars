@@ -2,13 +2,13 @@
 /* The process, command, cvar and live helpers on hostile input: past and endless deadlines, log
  * paths that cannot open, hooks with holes, taken command names, overlong words and values, odd
  * window sizes and refused applies. */
-#include <dirent.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <signal.h>
 #include <stdint.h>
 #include <string.h>
 
+#include "../test_descriptors.h"
 #include "../test_text.h"
 #include "motech/audio_options.h"
 #include "motech/engine.h"
@@ -63,21 +63,11 @@ static void test_wake(void) {
     Sys_WakeReset();
 }
 
-static size_t open_descriptors(void) {
-    DIR *dir = opendir("/proc/self/fd");
-    Test_Check(dir != NULL, "descriptor list");
-    size_t count = 0;
-    while (readdir(dir))
-        ++count;
-    (void)closedir(dir);
-    return count;
-}
-
 static void test_tee_refusals(void) {
     static char overlong[8192];
     memset(overlong, 'p', sizeof overlong - 1);
     overlong[0] = '/';
-    const size_t before = open_descriptors();
+    const size_t before = Test_OpenDescriptors();
     Sys_TeeStderr(NULL);
     Sys_TeeStderr("");
     for (int i = 0; i < 3; ++i) {
@@ -85,7 +75,7 @@ static void test_tee_refusals(void) {
         Sys_TeeStderr(overlong);
         Sys_TeeStderr("/");
     }
-    Test_Check(open_descriptors() == before, "a refused log leaks no descriptor");
+    Test_Check(Test_OpenDescriptors() == before, "a refused log leaks no descriptor");
     (void)Sys_Traced();
 }
 

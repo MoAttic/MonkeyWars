@@ -788,6 +788,177 @@ static void test_level_light_changes_under_a_frame(void) {
     R_ModelRelease(model);
 }
 
+/** A frame of the shadow move test: who stands where, and what its one shadow tile shows. */
+typedef struct MoveBody {
+    float x, z;       /* of its translation. The middle of the fixture's quad lies half a unit beyond in x. */
+    MoTechVec3 way;   /* of its shadow, read from the tile */
+    float light;      /* the row the tile darkens */
+} MoveBody;
+
+/**
+ * Gives the way from a lamp of the shadow move test to the middle of a body.
+ *
+ * @param lamp_x Place of the lamp along x. Both lamps stand at a height of 200 and at z 0.
+ * @param body The body.
+ * @return The way, of unit length.
+ */
+static MoTechVec3 move_way(float lamp_x, const MoveBody *body) {
+    return motech_vec3_normalize((MoTechVec3){body->x + 0.5f - lamp_x, 0.5f - 200.0f, body->z});
+}
+
+/**
+ * Gives the angle between two ways of unit length, in degrees.
+ *
+ * @param a One way.
+ * @param b The other.
+ * @return The angle.
+ */
+static float degrees_between(MoTechVec3 a, MoTechVec3 b) {
+    return acosf(fminf(motech_vec3_dot(a, b), 1.0f)) * 180.0f / 3.14159265f;
+}
+
+/**
+ * Puts a new level on screen with a lamp on each side, so what bodies kept of an earlier one is gone.
+ */
+static void move_level(void) {
+    Pack_LightProfile profile = {.baked_light_count = 2};
+    for (int i = 0; i < 2; ++i)
+        profile.baked_lights[i] = (MoTechLight){.type = MOTECH_LIGHT_POINT,
+                                                .position = {i ? 200.0f : -200.0f, 200.0f, 0.0f},
+                                                .color = {1.0f, 1.0f, 1.0f},
+                                                .intensity = 200000.0f,
+                                                .attenuation = motech_attenuation_inverse_square(1000.0f),
+                                                .source_radius = 5.0f};
+    profile.level.exposure = profile.level.ceiling = 1.0f;
+    profile.level.rim_direction = (MoTechVec3){0.0f, -1.0f, 0.0f};
+    Test_Check(motech_light_style_find("clean-directional", &profile.level.style), "the style is known");
+    Pack_BakedLight bake = small_bake();
+    bake.air.sky_scale = bake.air.bounce_scale = 0.05f;
+    Test_Check(light_set(&profile, &bake) == MOTECH_OK, "the level takes its two lamps");
+}
+
+/**
+ * Builds one picture of the shadow move test and reads the shadow of each body from its tile.
+ *
+ * @param model Model of one part.
+ * @param bodies The bodies, drawn in their order.
+ * @param count Their number.
+ * @param seconds Time of the picture.
+ */
+static void move_picture(R_ModelHandle model, MoveBody *bodies, uint32_t count, double seconds) {
+    const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 40};
+    float identity[16];
+    R_MatrixIdentity(identity);
+    frame_open();
+    Test_Check(R_ViewSet(0, folded, identity) == MOTECH_OK, "a view of the bodies");
+    for (uint32_t i = 0; i < count; ++i) {
+        float bones[2][16];
+        translation(bones[0], bodies[i].x, 0.0f, bodies[i].z);
+        translation(bones[1], bodies[i].x, 0.0f, bodies[i].z);
+        R_ModelState s = plain_state(0);
+        s.caster = i + 1u;
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a body between the lamps");
+    }
+    Test_Check(R_ModelFrameTimeSet(seconds) == MOTECH_OK, "the picture has its time");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    const R_LightSet *set = packet.list.passes[0].lights;
+    Test_Check(set && set->tile_count == count, "every body has one tile of the level, also while it moves over");
+    for (uint32_t t = 0; set && t < set->tile_count; ++t) {
+        const MoTechShadowTile *tile = &set->tiles[t];
+        const uint32_t body = (uint32_t)tile->caster - 1u;
+        Test_Check(body < count, "a tile names its body");
+        /* The last row of a lamp's matrix is the way it looks, which is from the light to the middle of the body. */
+        bodies[body % count].way = motech_vec3_normalize(
+            (MoTechVec3){tile->world_to_clip[3], tile->world_to_clip[7], tile->world_to_clip[11]});
+        bodies[body % count].light = tile->light;
+        Test_Check(near(set->lights[(uint32_t)tile->light].flags, 1.0f), "the light of a tile takes its whole shadow");
+    }
+    R_FramePacketFree(&packet);
+}
+
+/**
+ * The shadow of a body that a better lamp takes over turns there by picture time, alike at 30, 60 and 120 frames a second, and
+ * two bodies that the same lamp takes over at different times turn each on its own. A shadow that is taken back on its way
+ * turns around from where it stands.
+ */
+static void test_shadow_move(void) {
+    static constexpr double MOVE = 0.45;
+    Fixture f;
+    fixture_init(&f);
+    f.model.part_count = 1;
+    f.parts[0].index_count = 6;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
+    static const int rates[] = {30, 60, 120};
+    static const int tiers[] = {R_SHADOW_LOW, R_SHADOW_HIGH};
+    for (size_t tier = 0; tier < 2; ++tier) {
+        R_LightsSetShadowQuality(tiers[tier]);
+        for (size_t r = 0; r < 3; ++r) {
+            const double frame = 1.0 / rates[r];
+            const int lag = rates[r] / 10; /* the second body crosses a tenth of a second after the first */
+            move_level();
+            MoveBody bodies[2] = {{.x = -60.0f}, {.x = -60.0f, .z = 100.0f}};
+            double now = 10.0;
+            move_picture(model, bodies, 2, now);
+            Test_Check(bodies[0].light == 0.0f && degrees_between(bodies[0].way, move_way(-200.0f, &bodies[0])) < 0.5f,
+                       "a new body casts from its lamp at once");
+            /* A step to the middle keeps the lamp, and one more hands the body to the other lamp. */
+            bodies[0].x = bodies[1].x = 0.0f;
+            move_picture(model, bodies, 2, now += frame);
+            const MoTechVec3 from[2] = {move_way(-200.0f, &bodies[0]), move_way(-200.0f, &bodies[1])};
+            bodies[0].x = 60.0f;
+            const int frames = (int)ceil(MOVE * rates[r]) + lag + 2;
+            MoTechVec3 last = bodies[0].way;
+            for (int k = 0; k < frames; ++k) {
+                if (k == lag)
+                    bodies[1].x = 60.0f;
+                move_picture(model, bodies, 2, now += frame);
+                for (int body = 0; body < 2; ++body) {
+                    const int since = k - (body ? lag : 0);
+                    if (since < 0)
+                        continue;
+                    const float passed = (float)fmin((since + 1) * frame / MOVE, 1.0);
+                    const MoTechVec3 to = move_way(200.0f, &bodies[body]);
+                    const float want = passed * passed * (3.0f - 2.0f * passed) * degrees_between(from[body], to);
+                    Test_Check(bodies[body].light == 1.0f && fabsf(degrees_between(bodies[body].way, from[body]) - want) < 0.5f &&
+                                   fabsf(degrees_between(bodies[body].way, to) - (degrees_between(from[body], to) - want)) < 0.5f,
+                               "the shadow stands where the time of its own move puts it");
+                }
+                /* Even turning by 80 degrees in 0.45 s, eased, is at most 267 degrees a second. */
+                Test_Check(degrees_between(last, bodies[0].way) < 280.0f * (float)frame, "no frame jumps");
+                last = bodies[0].way;
+            }
+            Test_Check(degrees_between(bodies[0].way, move_way(200.0f, &bodies[0])) < 0.5f, "it arrives at the new lamp");
+        }
+    }
+    /* A wall takes the new lamp off the body half way over, so the old one takes it back. */
+    move_level();
+    MoveBody body = {.x = -60.0f};
+    double now = 20.0;
+    move_picture(model, &body, 1, now);
+    body.x = 0.0f;
+    move_picture(model, &body, 1, now += 1.0 / 60.0);
+    body.x = 60.0f;
+    for (int k = 0; k < 13; ++k)
+        move_picture(model, &body, 1, now += 1.0 / 60.0);
+    const MoTechVec3 half = body.way;
+    static const float wall[1][3][3] = {{{170.0f, 60.0f, -100.0f}, {90.0f, 140.0f, -100.0f}, {130.0f, 100.0f, 200.0f}}};
+    const R_WallSkin skin = {.paint = {0.5f, 0.5f, 0.5f}, .known = true};
+    Test_Check(R_LevelLightWallsAdd(1, wall, &skin, 1) == MOTECH_OK, "a wall before the new lamp");
+    move_picture(model, &body, 1, now += 1.0 / 60.0);
+    Test_Check(body.light == 0.0f && degrees_between(body.way, half) < 1.0f, "the way back starts where the shadow stands");
+    for (int k = 0; k < 30; ++k)
+        move_picture(model, &body, 1, now += 1.0 / 60.0);
+    Test_Check(degrees_between(body.way, move_way(-200.0f, &body)) < 0.5f, "and ends at the old lamp");
+    R_LevelLightForget();
+    R_LightsSetShadowQuality(R_SHADOW_OFF);
+    R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
+    R_LightsReset();
+    R_ModelRelease(model);
+}
+
 /**
  * A level with a light profile, seen by a bot whose number is past the seats. A lamp that only the bake holds lights the
  * fighter and throws its shadow, and the weapon in the hand takes its light from the scene in view.
@@ -3657,6 +3828,7 @@ static void run(bool smp) {
     test_outline_settings();
     test_solid_preview();
     test_level_light();
+    test_shadow_move();
     test_level_light_needs_its_bake();
     test_level_lights_have_a_budget();
     test_level_light_changes_under_a_frame();

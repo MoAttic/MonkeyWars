@@ -1065,6 +1065,12 @@ static int build_commands(void) {
                             (float)frame.clear.b / 255.0f, (float)frame.clear.a / 255.0f};
     R_BeginKeep(&frame.commands, clear);
     frame.commands.clock_passed = frame.clock_passed;
+    const MoTechHost *host = Sys_Host(); /* a test with a fake platform has none and says the time itself */
+    if (host) {
+        const int timed = R_ModelFrameTimeSet(host->clock(host));
+        if (timed != MOTECH_OK)
+            return timed;
+    }
     const int lights = R_ModelFrameFinish();
     if (lights != MOTECH_OK)
         return lights;

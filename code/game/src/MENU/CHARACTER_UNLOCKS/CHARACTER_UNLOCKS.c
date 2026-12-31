@@ -245,8 +245,9 @@ static float light_of(const SelectionScreenState *menu, int seat) {
     float light = 0.0f;
     for (int i = seat % SELECT_CORNERS; i < COM_SEAT_MAX; i += SELECT_CORNERS) {
         const int window = i - menu->first;
-        const bool elsewhere = window != seat && window >= 0 && window < UI_SELECT_SEATS && UI_SelectSeatOnShow(window);
-        if (!elsewhere) {
+        const bool here = window >= 0 && window < UI_SELECT_SEATS; /* a fighter of the set on show */
+        const bool shown = here && UI_SelectSeatOnShow(window);
+        if (window == seat || !shown) {
             light = fmaxf(light, preview_blink_alpha(menu->players[i].blink));
         }
     }

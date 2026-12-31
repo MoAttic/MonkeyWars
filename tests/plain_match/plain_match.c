@@ -15,7 +15,6 @@ int G_ShowcaseTitleAlpha(void);
 bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue);
 bool Fighter_PlayContact(struct SharedPlayer *player, const char *cue);
 void Fighter_PlaySelect(int number);
-void Fighter_SeesTarget(const struct SharedPlayer *player);
 void Fighter_SoundReset(void);
 void Fighter_SoundStep(void);
 bool Fighter_KeepsGibBurst(const struct SharedPlayer *player);
@@ -59,10 +58,6 @@ bool Fighter_PlayContact(struct SharedPlayer *player, const char *cue) {
 void Fighter_PlaySelect(int number) {
     (void)fprintf(stderr, "a match without packs chose character %d\n", number);
     abort();
-}
-
-void Fighter_SeesTarget(const struct SharedPlayer *player) {
-    (void)player;
 }
 
 void Fighter_SoundReset(void) {}

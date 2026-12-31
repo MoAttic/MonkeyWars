@@ -26,52 +26,32 @@ static uint32_t walk(FighterVoice *voice, float stride) {
 }
 
 /**
- * Says a line when the cooldown is over and the draw falls to it.
+ * Steps the sight. Each foe that comes into view draws once, so one that stays there does not repeat a line. The first one
+ * after a time without any begins a fight.
  * @param voice The voice.
  * @param moves The step.
- * @param quip The chance and the cooldown, nullptr for a silent fighter.
- * @param cue The cue of the line.
- * @return The cue, or 0.
+ * @param lines The lines of the fighter.
+ * @return The line at the sight of a foe, or 0. A draw that falls to both lines gives each of them one half.
  */
-static uint32_t speak(FighterVoice *voice, const FighterMoves *moves, const S_PackQuip *quip, uint32_t cue) {
-    if (!quip || voice->cooldown > 0.0f || moves->draw >= quip->chance)
-        return 0;
-    voice->cooldown = quip->cooldown;
-    return cue;
-}
-
-/**
- * Steps the sight. Each foe that comes into view draws once, so one that stays there does not repeat the line.
- * @param voice The voice.
- * @param moves The step.
- * @param quip The chance and the cooldown.
- * @return The line at the sight of an enemy.
- */
-static uint32_t spot(FighterVoice *voice, const FighterMoves *moves, const S_PackQuip *quip) {
-    bool fresh = false;
+static uint32_t spot(FighterVoice *voice, const FighterMoves *moves, const FighterLines *lines) {
+    bool fresh = false, begins = true;
     for (uint32_t foe = 0; foe < FIGHTER_FOES; ++foe) {
-        const bool seen = moves->seen >> foe & 1u;
-        if (seen && voice->known[foe] <= 0.0f)
-            fresh = true;
+        const bool seen = moves->seen >> foe & 1u, known = voice->known[foe] > 0.0f;
+        fresh = fresh || (seen && !known);
+        begins = begins && !known;
         voice->known[foe] = seen ? FIGHTER_SIGHT_GAP : run_down(voice->known[foe], moves->seconds);
     }
-    return fresh ? speak(voice, moves, quip, FIGHTER_CUE_ENEMY_SPOT) : 0;
+    if (!fresh || voice->cooldown > 0.0f)
+        return 0;
+    const bool quips = begins && moves->draw < lines->quip.chance;
+    const bool spots = moves->draw < (quips ? lines->spot.chance / 2 : lines->spot.chance);
+    if (!quips && !spots)
+        return 0;
+    voice->cooldown = spots ? lines->spot.cooldown : lines->quip.cooldown;
+    return spots ? FIGHTER_CUE_ENEMY_SPOT : FIGHTER_CUE_QUIP;
 }
 
-/**
- * Steps the fight of a bot. Each new fight draws once, so a long one does not repeat the line.
- * @param voice The voice.
- * @param moves The step.
- * @param quip The chance and the cooldown.
- * @return The quip when the draw falls to it.
- */
-static uint32_t provoke(FighterVoice *voice, const FighterMoves *moves, const S_PackQuip *quip) {
-    const bool begins = moves->targeting && voice->fight <= 0.0f;
-    voice->fight = moves->targeting ? FIGHTER_FIGHT_GAP : run_down(voice->fight, moves->seconds);
-    return begins ? speak(voice, moves, quip, FIGHTER_CUE_QUIP) : 0;
-}
-
-uint32_t FighterVoice_Step(FighterVoice *voice, const FighterMoves *moves, const S_PackQuip *quip) {
+uint32_t FighterVoice_Step(FighterVoice *voice, const FighterMoves *moves, const FighterLines *lines) {
     voice->cooldown = run_down(voice->cooldown, moves->seconds);
     if (!moves->alive) {
         *voice = (FighterVoice){.cooldown = voice->cooldown};
@@ -86,6 +66,5 @@ uint32_t FighterVoice_Step(FighterVoice *voice, const FighterMoves *moves, const
     if (moves->shooting && voice->attack <= 0.0f)
         cues |= FIGHTER_CUE_ATTACK;
     voice->attack = moves->shooting ? FIGHTER_ATTACK_GAP : run_down(voice->attack, moves->seconds);
-    cues |= spot(voice, moves, quip);
-    return cues | provoke(voice, moves, quip);
+    return cues | spot(voice, moves, lines);
 }

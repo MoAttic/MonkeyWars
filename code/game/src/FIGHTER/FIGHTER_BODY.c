@@ -749,7 +749,7 @@ static Heard play_cue(SharedPlayer *player, const char *cue) {
         return HEARD_NOTHING;
     float world[16];
     const MoTechPose *joints = shown(seat, world);
-    G_SoundAt(sound, tag_place(look, joints, world, PACK_TAG_CHEST), -1);
+    G_SoundShot(sound, tag_place(look, joints, world, PACK_TAG_CHEST), -1, player);
     return HEARD_CUE;
 }
 

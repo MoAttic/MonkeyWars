@@ -23,7 +23,6 @@
 #include "PORT/FIGHTER_SOUND.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
-#include "PORT/HUMAN_SEAT.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "assets/pack_cast.h"
 #include "audio/s_events.h"
@@ -42,9 +41,8 @@ static const float SPOT_ANGLE = RW_PI_F6 / 4;
 
 static struct {
     FighterVoice voice;
-    bool targeting; /* since the step before */
-    uint32_t turn;  /* counts the looks, one player each */
-    uint32_t seen;  /* the seats of the foes in view at the last look at each */
+    uint32_t turn; /* counts the looks, one player each */
+    uint32_t seen; /* the seats of the foes in view at the last look at each */
 } s_seats[SEATS];
 
 /** Gives the place of a player among the seats. */
@@ -60,11 +58,6 @@ static float stride_of(const SharedPlayer *player) {
     if (!walks || player->onGround == 0 || player->verticalSpeed <= g_playerWalkingStepSpeedThreshold)
         return 0.0f;
     return Game_StepUnits(g_tickSeconds) / g_playerWalkingStepInterval;
-}
-
-void Fighter_SeesTarget(const SharedPlayer *player) {
-    if (!Player_IsHumanSeat(player))
-        s_seats[seat_of(player)].targeting = true;
 }
 
 /** Tells whether a player fights another one, who lives and is not cloaked. */
@@ -107,7 +100,7 @@ static uint32_t look_around(SharedPlayer *player) {
     return s_seats[seat].seen;
 }
 
-/** Steps the voice of a player who wears a look. */
+/** Steps the voice of a player who wears a look, a person and a bot alike. */
 static void step_player(SharedPlayer *player) {
     static const struct {
         uint32_t bit;
@@ -115,20 +108,18 @@ static void step_player(SharedPlayer *player) {
     } cues[] = {{FIGHTER_CUE_FOOTSTEP, "footstep"}, {FIGHTER_CUE_JUMP, "jump"}, {FIGHTER_CUE_LAND, "land"},
                 {FIGHTER_CUE_ATTACK, "attack"},     {FIGHTER_CUE_QUIP, "quip"}, {FIGHTER_CUE_ENEMY_SPOT, "enemy_spot"}};
     const Pack_Character *character = Pack_CastByNumber(Fighter_Number(player->record));
-    const size_t seat = seat_of(player);
-    S_PackQuip quip;
-    const bool quips = s_seats[seat].targeting && S_PackQuipOf(character->pack, character->id, "quip", &quip);
-    const bool spots = S_PackQuipOf(character->pack, character->id, "enemy_spot", &quip);
+    FighterLines lines = {0};
+    const bool quips = S_PackQuipOf(character->pack, character->id, "quip", &lines.quip);
+    const bool spots = S_PackQuipOf(character->pack, character->id, "enemy_spot", &lines.spot);
     const FighterMoves moves = {.seconds = (float)g_tickSeconds,
                                 .alive = player->health > 0,
                                 .airborne = player->actionState >= JUMPS && player->actionState <= LEAPS,
                                 .swimming = ((uint32_t)player->actor.motionState & 0x1000u) != 0,
                                 .stride = stride_of(player),
                                 .shooting = Fighter_Shoots(player),
-                                .targeting = quips,
-                                .seen = spots ? look_around(player) : 0,
+                                .seen = quips || spots ? look_around(player) : 0,
                                 .draw = motech_rng_unit_f32(Com_RngLocal(COM_RNG_QUIP))};
-    const uint32_t started = FighterVoice_Step(&s_seats[seat].voice, &moves, quips || spots ? &quip : NULL);
+    const uint32_t started = FighterVoice_Step(&s_seats[seat_of(player)].voice, &moves, &lines);
     for (size_t i = 0; i < sizeof cues / sizeof *cues; ++i) {
         if (started & cues[i].bit)
             (void)Fighter_PlayCue(player, cues[i].name);
@@ -139,7 +130,6 @@ void Fighter_SoundStep(void) {
     for (SharedPlayer *player = g_transientPlayerList; player != NULL; player = player->next) {
         if (player->record->look != 0)
             step_player(player);
-        s_seats[seat_of(player)].targeting = false;
     }
 }
 

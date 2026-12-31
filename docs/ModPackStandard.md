@@ -89,11 +89,16 @@ Two more cues are lines that a character says now and then. A character may have
 
 | Cue | When it plays |
 |---|---|
-| `quip` | as a bot gets its target in sight, before it attacks. A human never says it |
-| `enemy_spot` | as an enemy comes into view of any fighter, a human too |
+| `quip` | as a fight begins: an enemy comes into view after none was for 2 seconds |
+| `enemy_spot` | as an enemy comes into view, each one of a fight |
+
+Both follow one rule for human players and bots: the same view, the same walls, the same chance and the same cooldown.
 
 An enemy is in view within 45 degrees of the heading, up to the end of sight and behind no wall. A cloaked one is not. One that
 stays in view is spotted once, and again after it was out of view for 2 seconds. `s_voicevolume` scales `enemy_spot`.
+
+A player hears the sounds of their own character centered and at full strength. Every other player hears them at the place of
+the character.
 
 The `quip` member of the owner entry says how often, for both cues, and the rows hold the lines. An owner without a line leaves
 it out. Neither cue ever stands in `missing`.
@@ -102,8 +107,9 @@ it out. Neither cue ever stands in `missing`.
 {"owner": {"kind": "character", "id": "scout"}, "missing": [], "quip": {"chance": 0.3, "cooldown": 20}}
 ```
 
-`chance` is over 0 and at most 1, one draw for each fight that begins and each enemy that is spotted. `cooldown` is 0 to 3600
-seconds between two lines of a fighter, whichever cue they are from.
+`chance` is over 0 and at most 1, one draw for each enemy that comes into view. A character with both cues says one of
+them as a fight begins, each as likely as the other. `cooldown` is 0 to 3600 seconds between two lines of a fighter, whichever
+cue they are from.
 
 ## Space and scale
 

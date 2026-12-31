@@ -25,9 +25,7 @@ enum { FIGHTER_FOES = 16 };
 
 /** Seconds without a shot after which the next one starts a new attack. */
 static constexpr float FIGHTER_ATTACK_GAP = 0.75f;
-/** Seconds without a target in sight after which the next one starts a new fight. */
-static constexpr float FIGHTER_FIGHT_GAP = 2.0f;
-/** Seconds out of view after which a foe that comes back is spotted anew. */
+/** Seconds out of view after which a foe that comes back is spotted anew. A fight ends once this is so for every foe. */
 static constexpr float FIGHTER_SIGHT_GAP = 2.0f;
 
 /** What one fighter did so far. All zero for one that was just placed. */
@@ -35,7 +33,6 @@ typedef struct FighterVoice {
     bool airborne;
     float stride;   /* the share of the next stride that is done */
     float attack;   /* seconds the attack goes on without another shot */
-    float fight;    /* seconds the fight goes on without a target in sight */
     float cooldown; /* seconds until the next quip or enemy_spot may come */
     float known[FIGHTER_FOES]; /* seconds that each foe stays spotted without being in view */
 } FighterVoice;
@@ -48,18 +45,23 @@ typedef struct FighterMoves {
     bool swimming;  /* a jump that ends here ends in a splash */
     float stride;   /* the share of a stride that the step covers, 0 for a fighter that does not walk */
     bool shooting;
-    bool targeting; /* a bot with its target in sight, about to attack. Never set for a human */
     uint32_t seen;  /* the foes in view, one bit each */
     float draw;     /* a random number from 0 up to 1 */
 } FighterMoves;
+
+/** How often a fighter says each of its lines. A chance of 0 is a line that it does not have. */
+typedef struct FighterLines {
+    S_PackQuip quip; /* at the first foe of a fight */
+    S_PackQuip spot; /* at each foe */
+} FighterLines;
 
 /**
  * Steps the voice of a fighter.
  * @param voice The voice.
  * @param moves The step.
- * @param quip The chance and the cooldown of what it says, which quip and enemy_spot share. nullptr for a silent fighter.
+ * @param lines What it says at the sight of a foe. One cooldown holds both lines back.
  * @return The cues that start, as bits.
  */
-uint32_t FighterVoice_Step(FighterVoice *voice, const FighterMoves *moves, const S_PackQuip *quip);
+uint32_t FighterVoice_Step(FighterVoice *voice, const FighterMoves *moves, const FighterLines *lines);
 
 #endif

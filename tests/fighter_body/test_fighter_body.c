@@ -58,6 +58,7 @@ static struct FighterPose s_pose;
 static FighterInput s_input;
 static int s_sounds;
 static CVector3 s_heard;
+static const void *s_speaker; /* the player whose own sound it is */
 enum { CAST = 40 }; /* more characters than looks are kept loaded */
 static bool s_held[CAST];
 static Pack_Character s_cast[CAST];
@@ -222,10 +223,11 @@ uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const c
     (void)pack, (void)kind, (void)owner;
     return strcmp(cue, "death") == 0 ? DEATH_CUE : 0;
 }
-uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
+uint32_t G_SoundShot(uint32_t cue, CVector3 position, intptr_t owner, const void *shooter) {
     (void)cue, (void)owner;
     s_sounds++;
     s_heard = position;
+    s_speaker = shooter;
     return 1;
 }
 /* The fake record of a matrix is its sixteen floats. */
@@ -592,6 +594,7 @@ int main(void) {
     Test_Check(Fighter_PlayCue(&player, "pain") && s_sounds == 0, "a cue the pack lacks is silent");
     Test_Check(!Fighter_PlayContact(&player, "splash") && s_sounds == 0, "a splash the pack lacks is that of the arena");
     Test_Check(Fighter_PlayCue(&player, "death") && s_sounds == 1 && fabsf(s_heard.y - 320) < 0.01f, "a cue at the chest");
+    Test_Check(s_speaker == &player, "a cue is the player's own sound, centered for the seat that listens from it");
     Test_Check(Fighter_PlayContact(&player, "death") && s_sounds == 2, "a sound of the look takes the place of the other");
     player.weapon.behavior.state = 8;
     Test_Check(Fighter_Shoots(&player), "a gun that fires shoots");

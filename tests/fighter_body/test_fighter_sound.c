@@ -105,20 +105,19 @@ static bool hears(int ticks, const char *cues) {
     return strcmp(s_heard, cues) == 0;
 }
 
-/** As hears, for a player that sees its target in each tick. */
-static bool sees_and_hears(const SharedPlayer *player, int ticks, const char *cues) {
-    s_heard[0] = '\0';
-    while (ticks-- > 0) {
-        Fighter_SeesTarget(player);
-        Fighter_SoundStep();
-    }
-    return strcmp(s_heard, cues) == 0;
+/** Makes a player a person or a bot. */
+static void drive(SharedPlayer *player, bool bot) {
+    player->computerControlled = bot;
+    player->record->locked = bot;
 }
 
-/** The line at the sight of an enemy, for a person: who counts as one, and when. */
+/** The line at the sight of an enemy: who counts as one, and when. */
 static void check_sight(SharedPlayer *player, SharedPlayer *foe) {
     LevelActor *const touched = &foe->actor;
     s_contact.actor = touched;
+    s_angle = 0.0f;
+    foe->record->rank = 0;
+    g_gameSettings.counters.teams = 0;
     s_spots = true;
     s_looks = 0;
     Fighter_SoundReset();
@@ -158,6 +157,56 @@ static void check_sight(SharedPlayer *player, SharedPlayer *foe) {
     player->next = NULL;
 }
 
+/** The quip, by the same view, walls and cooldown: once as a fight begins. */
+static void check_quip(SharedPlayer *player, SharedPlayer *foe) {
+    s_speaks = true;
+    s_angle = 0.0f;
+    s_walled = true;
+    player->next = foe;
+    Fighter_SoundReset();
+    Test_Check(hears(30, ""), "a wall hides the foe from the quip too");
+    s_walled = false;
+    s_angle = -1.0f;
+    Test_Check(hears(30, ""), "and one beside the fighter starts no fight");
+    s_angle = -0.5f;
+    Test_Check(hears(2, " quip"), "a fighter says its quip as a foe comes into view");
+    Test_Check(hears(3000, ""), "and not again while the foe stays there");
+    s_walled = true;
+    Test_Check(hears(90, ""), "the fight ends");
+    s_walled = false;
+    Test_Check(hears(2, " quip"), "and a new one begins after the cooldown");
+    s_walled = true;
+    Test_Check(hears(90, ""), "it ends too");
+    s_walled = false;
+    Test_Check(hears(90, ""), "and the next begins before the cooldown is over");
+    s_spots = true;
+    Fighter_SoundReset();
+    Test_Check(hears(90, " enemy_spot"), "a fighter with both lines says one of them");
+    s_spots = false;
+    s_speaks = false;
+    Fighter_SoundReset();
+    Test_Check(hears(30, ""), "a fighter without a line says none");
+    player->next = NULL;
+}
+
+/** A person and a bot who see each other both speak. */
+static void check_pair(SharedPlayer *player, SharedPlayer *foe) {
+    drive(player, false);
+    drive(foe, true);
+    foe->record->look = 1;
+    player->next = foe;
+    s_speaks = true;
+    Fighter_SoundReset();
+    Test_Check(hears(30, " quip quip"), "each says its quip at the other");
+    s_speaks = false;
+    s_spots = true;
+    Fighter_SoundReset();
+    Test_Check(hears(30, " enemy_spot enemy_spot"), "each spots the other");
+    s_spots = false;
+    foe->record->look = 0;
+    player->next = NULL;
+}
+
 int main(void) {
     static SharedPlayer player, foe;
     static Shared_PlayerSettingsRecord foe_record;
@@ -194,17 +243,12 @@ int main(void) {
     s_shoots = true;
     Test_Check(hears(30, " attack"), "a burst is one attack");
     s_shoots = false;
-    check_sight(&player, &foe);
-
-    s_speaks = true;
-    Test_Check(sees_and_hears(&player, 30, ""), "a human never says a quip");
-    player.computerControlled = 1;
-    record.locked = 1;
-    Test_Check(sees_and_hears(&player, 30, " quip"), "a bot says it once as its target comes in sight");
-    Test_Check(hears(90, "") && sees_and_hears(&player, 30, ""), "and not again before its cooldown is over");
-    Fighter_SoundReset();
-    s_speaks = false;
-    Test_Check(sees_and_hears(&player, 30, ""), "a fighter without a quip says none");
+    for (int bot = 0; bot < 2; ++bot) {
+        drive(&player, bot != 0);
+        check_sight(&player, &foe);
+        check_quip(&player, &foe);
+    }
+    check_pair(&player, &foe);
 
     s_heard[0] = '\0';
     Fighter_PlaySelect(PACK_CHARACTER_FIRST);

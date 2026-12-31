@@ -42,12 +42,12 @@ uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner);
 uint32_t G_SoundAtGain(uint32_t cue, CVector3 position, intptr_t owner, float gain);
 
 /**
- * Plays a cue of a player's own weapon. The seat that listens from that player hears it centered with no distance fade,
+ * Plays a cue of a player's own weapon or voice. The seat that listens from that player hears it centered with no distance fade,
  * every other listener hears it at its world position.
  * @param cue Cue id.
  * @param position World position of the source.
  * @param owner Owner key for G_SoundStopOwner, -1 for none.
- * @param shooter The player whose weapon it is, as the camera of its seat names it. A maker no seat listens from, such
+ * @param shooter The player whose sound it is, as the camera of its seat names it. A maker no seat listens from, such
  * as a prop or a particle, is heard at its place.
  * @return The voice handle, 0 when the cue did not start.
  */

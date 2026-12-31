@@ -12,6 +12,7 @@
 #include "doll_reach.h"
 #include "fighter/doll_touch.h"
 #include "fighter/fighter_doll.h"
+#include "motech/ragdoll_anatomy.h"
 #include "motech/status.h"
 #include "motech_jolt.h"
 
@@ -886,6 +887,61 @@ static void room(const MoTechPhysicsApi *api, const Scout *scout) {
     FighterDolls_Destroy(dolls);
 }
 
+/* What the last ragdoll was made of. */
+static MoTechRagdollJoint s_made[BONES];
+static const MoTechPhysicsApi *s_real;
+
+static int note_ragdoll(MoTechPhysicsWorld *world, const MoTechRagdollDesc *desc, MoTechRagdollId *out) {
+    CHECK(desc->joint_count == BONES);
+    memcpy(s_made, desc->joints, sizeof(s_made));
+    return s_real->ragdoll_create(world, desc, out);
+}
+
+/* How a killed body takes a push: how high and far it goes, and how soon it sleeps. */
+static void thrown(const MoTechPhysicsApi *api, const Scout *scout) {
+    static const MoTechVec3 pushes[] = {{5.0f, 2.0f, 0.0f}, {5.0f, 8.0f, 0.0f}};
+    for (size_t i = 0; i < sizeof(pushes) / sizeof(pushes[0]); i++) {
+        FighterDolls *dolls = make_world(api, &FLOOR);
+        FighterDoll *doll = drop(dolls, scout, 0.0f, 0.0f);
+        CHECK(FighterDoll_Push(doll, pushes[i], nullptr) == MOTECH_OK);
+        float highest = 0.0f;
+        int ticks = 0;
+        for (; ticks < REST_TICKS && !FighterDoll_Rests(doll); ticks++) {
+            run(dolls, 1);
+            highest = fmaxf(highest, middle(doll).y);
+        }
+        (void)printf("weight: push %.0f along %.0f up: %.3f m high, %.3f m away, asleep after %.2f s\n",
+                     (double)pushes[i].x, (double)pushes[i].y, (double)highest, (double)middle(doll).x,
+                     (double)((float)ticks * TICK));
+        FighterDolls_Destroy(dolls);
+    }
+}
+
+/* The weight of a fallen fighter sits in its trunk, its joints resist the more the heavier their limb is, its trunk bends
+ * less far than a living one, and it falls with little drag. */
+static void is_built_heavy(const MoTechPhysicsApi *api, const Scout *scout) {
+    MoTechPhysicsApi noting = *api;
+    s_real = api;
+    noting.ragdoll_create = note_ragdoll;
+    FighterDolls *dolls = make_world(&noting, &FLOOR);
+    (void)drop(dolls, scout, 0.0f, 0.0f);
+    float whole = 0.0f, source = 0.0f;
+    for (int i = 0; i < BONES; i++) {
+        whole += s_made[i].body.mass;
+        source += scout->bones[i].mass;
+        CHECK(s_made[i].body.damping < 0.05f && s_made[i].body.spin_damping > 0.5f);
+    }
+    CHECK(fabsf(whole - source) < 0.001f); /* the fighter weighs what its pack says */
+    CHECK(s_made[0].body.mass > scout->bones[0].mass && s_made[1].body.mass > scout->bones[1].mass);
+    CHECK(s_made[3].body.mass < scout->bones[3].mass);
+    CHECK(s_made[1].friction_torque > s_made[2].friction_torque && s_made[2].friction_torque > 0.5f);
+    MoTechJointRange spine;
+    CHECK(motech_joint_range(MOTECH_ANATOMY_SPINE, &spine) == MOTECH_OK);
+    CHECK(s_made[1].bend_max < 0.8f * spine.bend_most && s_made[1].twist < 0.8f * spine.twist);
+    CHECK(s_made[1].bend_max > 0.0f && s_made[1].bend_min <= 0.0f);
+    FighterDolls_Destroy(dolls);
+}
+
 int main(void) {
     MoTechJolt *jolt = nullptr;
     CHECK(motech_jolt_create(&jolt) == MOTECH_OK);
@@ -893,6 +949,8 @@ int main(void) {
     Scout scout;
     make_scout(&scout);
     MoTechPose first[JOINTS], second[JOINTS];
+    thrown(api, &scout);
+    is_built_heavy(api, &scout);
     fall_to_rest(api, &scout, first);
     fall_to_rest(api, &scout, second);
     CHECK(same_places(first, second));

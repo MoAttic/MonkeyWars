@@ -49,13 +49,18 @@ constexpr float REST_SPEED = 0.05f;
 constexpr float REST_SECONDS = 1.0f;
 constexpr size_t STATE_BYTES = 4u << 20u;
 constexpr float FRICTION = 0.8f;
-constexpr float DAMPING = 0.1f;
-constexpr float SPIN_DAMPING = 0.3f;
-constexpr float JOINT_FRICTION = 0.5f;
-constexpr float TOPPLE = 0.5f;       /* metres in a second that the head of a dying body gets, and its feet none */
-constexpr float LIGHT_MOST = 1.5f;   /* how much faster than the nominal fighter a light one flies */
-constexpr float STRUCK_SHARE = 0.5f; /* of a push, on top of it at the bone it struck */
-constexpr float SHOT_MASS = 15.0f;   /* kilograms of the fighter that take a shot at the bone */
+/* A fallen body is heavy: little drag holds it in the air, and its limbs soon stop swinging. */
+constexpr float DAMPING = 0.02f;
+constexpr float SPIN_DAMPING = 0.6f;
+constexpr float JOINT_FRICTION = 0.25f; /* newton metres for each kilogram of the limb that the joint turns */
+constexpr float TRUNK_REACH = 0.7f;     /* of the reach of a living spine, neck or collar bone. Nothing there flops */
+constexpr float CORE_WEIGHT = 1.25f;    /* how the hips and the spine weigh against the pack, before the whole is kept */
+constexpr float END_WEIGHT = 0.8f;      /* the same for a hand, a foot and a tail */
+constexpr float TOPPLE = 0.5f;        /* metres in a second that the head of a dying body gets, and its feet none */
+constexpr float LIGHT_MOST = 1.15f;   /* how much faster than the nominal fighter a light one flies */
+constexpr float LIFT_SHARE = 0.7f;    /* of the upward part of a push or a blast */
+constexpr float STRUCK_SHARE = 0.35f; /* of a push, on top of it at the bone it struck */
+constexpr float SHOT_MASS = 12.0f;    /* kilograms of the fighter that take a shot at the bone */
 constexpr float PART_SIDE = 0.02f;   /* metres, the least half side of a part of a split fighter */
 constexpr float PART_BOUNCE = 0.35f;
 constexpr float PART_DAMPING = 0.05f;
@@ -110,6 +115,7 @@ struct FighterDoll {
     MoTechVec3 anchors[MOTECH_RAGDOLL_MAX_JOINTS]; /* the joint that each body turns about, in its own space */
     int32_t parents[MOTECH_RAGDOLL_MAX_JOINTS];
     float mass;
+    float masses[MOTECH_RAGDOLL_MAX_JOINTS]; /* of each bone, as its body has it. They add up to mass */
     MoTechCharacterBlend blend;
     MoTechCharacterBlendConfig blending;
     RagdollHandoff handoff;
@@ -217,6 +223,51 @@ static float rise_of(const FighterDolls *dolls, const FighterFall *fall) {
     return rise;
 }
 
+/* How the weight of a bone counts against what its pack says. */
+static float weight_of_bone(const Pack_DollBone *bone) {
+    if (bone->parent < 0) {
+        return CORE_WEIGHT;
+    }
+    switch (bone->anatomy) {
+    case MOTECH_ANATOMY_SPINE:
+        return CORE_WEIGHT;
+    case MOTECH_ANATOMY_WRIST:
+    case MOTECH_ANATOMY_ANKLE:
+    case MOTECH_ANATOMY_TAIL:
+        return END_WEIGHT;
+    default:
+        return 1.0f;
+    }
+}
+
+/* Moves the weight of a fighter towards its trunk and keeps the whole. Each joint resists by the weight it turns. */
+static void weigh(const Pack_Fighter *source, MoTechRagdollJoint *joints) {
+    float packed = 0.0f, shaped = 0.0f;
+    for (uint32_t i = 0; i < source->bone_count; i++) {
+        packed += source->bones[i].mass;
+        shaped += source->bones[i].mass * weight_of_bone(&source->bones[i]);
+    }
+    for (uint32_t i = 0; i < source->bone_count; i++) {
+        const float mass = source->bones[i].mass * weight_of_bone(&source->bones[i]) * packed / shaped;
+        joints[i].body.mass = mass;
+        joints[i].friction_torque = mass * JOINT_FRICTION;
+    }
+}
+
+/* Takes from the reach of a joint of the trunk. The straight limb stays within it. */
+static void brace(uint32_t anatomy, MoTechRagdollJoint *joint) {
+    const bool trunk = anatomy == MOTECH_ANATOMY_SPINE || anatomy == MOTECH_ANATOMY_NECK ||
+                       anatomy == MOTECH_ANATOMY_CLAVICLE;
+    if (!trunk) {
+        return;
+    }
+    joint->bend_min *= TRUNK_REACH;
+    joint->bend_max *= TRUNK_REACH;
+    joint->side_min *= TRUNK_REACH;
+    joint->side_max *= TRUNK_REACH;
+    joint->twist *= TRUNK_REACH;
+}
+
 /* The description of the ragdoll with each body at its current place and speed. */
 static int describe(const FighterDolls *dolls, const FighterFall *fall, MoTechRagdollJoint *joints) {
     const Pack_Fighter *source = fall->source;
@@ -231,12 +282,10 @@ static int describe(const FighterDolls *dolls, const FighterFall *fall, MoTechRa
         joints[i] = (MoTechRagdollJoint){
             .bone = source->joints[bone->joint].name,
             .parent = bone->parent,
-            .friction_torque = JOINT_FRICTION,
             .body = {.shape = MOTECH_SHAPE_BOX,
                      .motion = MOTECH_MOTION_FREE,
                      .size = bone->half,
                      .rotation = motech_quat_identity(),
-                     .mass = bone->mass,
                      .friction = FRICTION,
                      .damping = DAMPING,
                      .spin_damping = SPIN_DAMPING,
@@ -254,11 +303,13 @@ static int describe(const FighterDolls *dolls, const FighterFall *fall, MoTechRa
         if (bound != MOTECH_OK) {
             return bound;
         }
+        brace(bone->anatomy, &joints[i]);
         /* the joint is where the limb is now, since not every limb turns about its own joint in an animation */
         const MoTechVec3 anchor = compose(current[i], joints[i].child_frame).position;
         joints[i].parent_frame.position = relative(current[bone->parent], (MoTechPose){anchor, motech_quat_identity()}).position;
     }
-    const MoTechRagdollEntry entry = {previous, current, source->bone_count, fall->rate, SPIN_MOST};
+    weigh(source, joints);
+    const MoTechRagdollEntry entry ={previous, current, source->bone_count, fall->rate, SPIN_MOST};
     int status = motech_ragdoll_enter(&entry, joints, source->bone_count);
     if (status != MOTECH_OK) {
         return status;
@@ -445,7 +496,6 @@ static uint32_t bone_at(const FighterFall *fall, MoTechVec3 place) {
 static int start_blend(FighterDoll *doll, const FighterFall *fall) {
     for (uint32_t i = 0; i < doll->source->bone_count; i++) {
         doll->parents[i] = doll->source->bones[i].parent;
-        doll->mass += doll->source->bones[i].mass;
     }
     const int status = motech_character_blend_init(&doll->blend, 1);
     if (status != MOTECH_OK) {
@@ -497,6 +547,11 @@ static int enter_world(FighterDoll *doll, const MoTechRagdollJoint *joints) {
     DollBox boxes[MOTECH_RAGDOLL_MAX_JOINTS];
     uint64_t touches[MOTECH_RAGDOLL_MAX_JOINTS];
     int status = dolls->api->ragdoll_create(dolls->world, &desc, &doll->ragdoll);
+    doll->mass = 0.0f;
+    for (uint32_t i = 0; i < doll->source->bone_count; i++) {
+        doll->masses[i] = joints[i].body.mass;
+        doll->mass += joints[i].body.mass;
+    }
     for (uint32_t i = 0; status == MOTECH_OK && i < doll->source->bone_count; i++) {
         status = dolls->api->ragdoll_bone(dolls->world, doll->ragdoll, joints[i].bone, &doll->bodies[i]);
         doll->anchors[i] = joints[i].child_frame.position;
@@ -784,7 +839,7 @@ static int read_shoves(const FighterDoll *doll, MoTechVec3 *shoves, MoTechVec3 *
             return status;
         }
         shoves[i] = motech_vec3_sub(state.velocity, doll->held.given[i]);
-        *whole = motech_vec3_add(*whole, motech_vec3_scale(shoves[i], doll->source->bones[i].mass / doll->mass));
+        *whole = motech_vec3_add(*whole, motech_vec3_scale(shoves[i], doll->masses[i] / doll->mass));
     }
     return MOTECH_OK;
 }
@@ -824,7 +879,7 @@ static MoTechVec3 weight_of(const FighterDoll *doll, const MoTechPose *joints) {
     for (uint32_t i = 0; i < doll->source->bone_count; i++) {
         const Pack_DollBone *bone = &doll->source->bones[i];
         const MoTechVec3 at = compose(joints[bone->joint], bone->box).position;
-        middle = motech_vec3_add(middle, motech_vec3_scale(at, bone->mass / doll->mass));
+        middle = motech_vec3_add(middle, motech_vec3_scale(at, doll->masses[i] / doll->mass));
     }
     return middle;
 }
@@ -999,8 +1054,8 @@ int FighterDoll_Push(FighterDoll *doll, MoTechVec3 velocity, const MoTechVec3 *p
     }
     const MoTechPhysicsApi *api = doll->dolls->api;
     MoTechPhysicsWorld *world = doll->dolls->world;
-    const Pack_DollBone *bones = doll->source->bones;
-    const MoTechVec3 whole = motech_vec3_scale(velocity, share_of(doll));
+    MoTechVec3 whole = motech_vec3_scale(velocity, share_of(doll));
+    whole.y *= whole.y > 0.0f ? LIFT_SHARE : 1.0f;
     uint32_t struck = 0;
     float least = INFINITY;
     for (uint32_t i = 0; i < doll->source->bone_count; i++) {
@@ -1008,7 +1063,7 @@ int FighterDoll_Push(FighterDoll *doll, MoTechVec3 velocity, const MoTechVec3 *p
         int status = api->body_state(world, doll->bodies[i], &state);
         if (status == MOTECH_OK) {
             status = api->body_impulse(world, doll->bodies[i],
-                                       motech_vec3_scale(whole, bones[i].mass), nullptr);
+                                       motech_vec3_scale(whole, doll->masses[i]), nullptr);
         }
         if (status != MOTECH_OK) {
             return status;
@@ -1024,7 +1079,7 @@ int FighterDoll_Push(FighterDoll *doll, MoTechVec3 velocity, const MoTechVec3 *p
     return place == nullptr
                ? MOTECH_OK
                : api->body_impulse(world, doll->bodies[struck],
-                                   motech_vec3_scale(whole, bones[struck].mass * STRUCK_SHARE),
+                                   motech_vec3_scale(whole, doll->masses[struck] * STRUCK_SHARE),
                                    nullptr);
 }
 
@@ -1034,8 +1089,9 @@ int FighterDoll_Blast(FighterDoll *doll, const MoTechBlast *blast) {
     }
     /* A blast pushes every body alike, so each bone gets one of its own weight and they fly as one. */
     for (uint32_t i = 0; i < doll->source->bone_count; i++) {
-        const float weight = doll->source->bones[i].mass * share_of(doll);
+        const float weight = doll->masses[i] * share_of(doll);
         MoTechBlast own = *blast;
+        own.lift *= LIFT_SHARE;
         own.impulse *= weight;
         own.max_impulse *= weight;
         const int reached = motech_physics_blast_impulse(doll->dolls->api, doll->dolls->world, &own,

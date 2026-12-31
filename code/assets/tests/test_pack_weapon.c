@@ -107,6 +107,7 @@ static void swap(char out[TEXT], const char *old, const char *new) {
 #define USED(pool, group, suppressed)                                                                       \
     "\"ammo_pool\":\"" pool "\",\"slot_group\":\"" group "\",\"suppressed\":" suppressed ","
 #define FREE "\"ammo\":{\"magazine\":0,\"reload_seconds\":0},"
+#define TURNS "\"second_button\":\"mode_swap\","
 
 /**
  * Reads the document with another use and one mode that costs nothing.
@@ -152,9 +153,9 @@ static void uses(void) {
     static const struct { const char *use, *ammo, *mode, *why; } bad[] = {
         {USED("none", "melee", "false"), FREE, COSTS("hitscan", "0", ""), "of the kind melee"},
         {USED("none", "thrown", "false"), FREE, SWING, "thrown"},
-        {USED("none", "melee", "false"), FREE, SWING "," COSTS("hitscan", "0", ""), "all melee"},
-        {USED("none", "thrown", "false"), FREE, THROW "," COSTS("homing", "0", FX_ARMS_SHOT("720") ATTACK("throw")), "all projectile"},
-        {USED("none", "thrown", "false"), FREE, THROW "," LOB, "turn_rate"},
+        {USED("none", "melee", "false") TURNS, FREE, SWING "," COSTS("hitscan", "0", ""), "all melee"},
+        {USED("none", "thrown", "false") TURNS, FREE, THROW "," COSTS("homing", "0", FX_ARMS_SHOT("720") ATTACK("throw")), "all projectile"},
+        {USED("none", "thrown", "false") TURNS, FREE, THROW "," LOB, "turn_rate"},
         {USED("none", "melee", "false"), FREE, COSTS("melee", "0", ""), "swing or stab for melee"},
         {USED("none", "melee", "false"), FREE, COSTS("melee", "0", ATTACK("throw")), "swing or stab for melee"},
         {USED("none", "melee", "false"), FREE, COSTS("melee", "0", ATTACK("kick")), "attack is no swing"},

@@ -408,7 +408,7 @@ static void check_rack(void)
     Test_Check(out[6].text_key != nullptr, "the sixth slot keeps its plate past the badges");
     static const int arms[] = {PACK_PICTURE_FIRST, PACK_PICTURE_LAST, PACK_PICTURE_LAST + 1};
     (void)ConsoleFrame_Rack(out, 0, true, arms, 3);
-    Test_Check(strcmp(out[1].text_key, "arms/1048576") == 0 && strcmp(out[2].text_key, "arms/1179391") == 0,
+    Test_Check(strcmp(out[1].text_key, "arms/1048576") == 0 && strcmp(out[2].text_key, "arms/1212095") == 0,
                "the first and the last picture of the pack weapons are named");
     Test_Check(!out[3].text_key, "and none past them");
 }

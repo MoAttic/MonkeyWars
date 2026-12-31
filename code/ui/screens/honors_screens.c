@@ -729,7 +729,10 @@ static int toggle_awards(void) {
         return MOTECH_OK;
     }
     const bool open = !s_page.open;
-    const int status = s_cvars != nullptr ? motech_cvar_set(s_cvars, HONORS_EXPANDED_CVAR, open ? "1" : "0") : MOTECH_ERR_CONTRACT;
+    if (s_cvars == nullptr) {
+        return MOTECH_ERR_CONTRACT;
+    }
+    const int status = motech_cvar_set(s_cvars, HONORS_EXPANDED_CVAR, open ? "1" : "0");
     if (status != MOTECH_OK) {
         return status;
     }
@@ -1011,7 +1014,11 @@ bool Honors_Face(int item, HonorsFace *out) {
         return false;
     }
     const bool held = item_held(item);
-    *out = (HonorsFace){.medal = !is_medal(item) ? nullptr : held ? k_medals[item] : UI_ART_SOCKET, .held = held};
+    const char *medal = nullptr;
+    if (is_medal(item)) {
+        medal = held ? k_medals[item] : UI_ART_SOCKET;
+    }
+    *out = (HonorsFace){.medal = medal, .held = held};
     return true;
 }
 
@@ -1026,8 +1033,9 @@ bool Honors_Face(int item, HonorsFace *out) {
  */
 bool Honors_Coin(int owner, float target_w, float target_h, int index, HonorsCoin *out) {
     static constexpr float CLOSER = 0.326f; /* the coin is as large as the flat badge */
-    const bool sized = target_w > 0.0f && target_h > 0.0f;
-    if (owner != HONORS_OWNER_AWARDS || !sized || index < 0 || index >= s_page.turning_count) {
+    const bool drawn = owner == HONORS_OWNER_AWARDS && target_w > 0.0f && target_h > 0.0f;
+    const bool known = index >= 0 && index < s_page.turning_count;
+    if (!drawn || !known) {
         return false;
     }
     const Turning *turning = &s_page.turning[index];

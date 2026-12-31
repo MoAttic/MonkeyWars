@@ -419,6 +419,51 @@ static float fold_offset(const BadgeGrid *grid, const BadgeGridLook *look, GridP
     return along < 0 ? shut * fminf(place.left - look->side - (place.x - look->pitch_x), 0.0f) : 0.0f;
 }
 
+/** One column of a grid while it is built. */
+typedef struct GridColumn {
+    int column; /* counted on past the end of the ring */
+    float x;
+    bool stands; /* a part of it at least is on the glass, so its badges take a press */
+    bool cut;    /* its pictures may reach past the glass */
+} GridColumn;
+
+/**
+ * Adds the badges of a column, their buttons and the cursor.
+ * @param nodes The nodes.
+ * @param grid The grid.
+ * @param look Its layout.
+ * @param first_id The id of the button of item 0.
+ * @param at The column.
+ * @param draw Draws an item.
+ * @param user Handed to draw.
+ */
+static void add_column(GridNodes *nodes, const BadgeGrid *grid, const BadgeGridLook *look, int first_id, GridColumn at, BadgeGridDraw draw,
+                       void *user) {
+    const bool scrolls = BadgeGrid_Scrolls(grid), under = wrapped(grid, at.column) == grid->column;
+    for (int row = 0; row < look->rows; row++) {
+        const int item = BadgeGrid_At(grid, at.column, row);
+        if (item == BADGE_GRID_NONE) {
+            continue;
+        }
+        const MwuiCells box = {at.x, look->y + look->pitch_y * (float)row, look->side, look->side};
+        MwuiNode drawn[DRAW_MOST];
+        const int parts = draw(user, item, box, drawn);
+        for (int i = 0; i < parts; i++) {
+            drawn[i].cut = at.cut;
+            add(nodes, drawn[i]);
+        }
+        if (!at.stands) {
+            continue;
+        }
+        if (under && row == grid->row) {
+            const float out = look->cursor;
+            add_cursor(nodes, (MwuiCells){box.x - out, box.y - out, box.w + 2.0f * out, box.h + 2.0f * out}, at.cut);
+        }
+        add(nodes, (MwuiNode){.kind = MWUI_BUTTON, .id = first_id + item, .bare = 1, .wheels = 1, .swipes = scrolls,
+                              .say = MWUI_SAY_STRAP, .step = &nodes->step, .cells = box});
+    }
+}
+
 /**
  * Builds the nodes of the grid.
  * @param grid The grid.
@@ -450,30 +495,8 @@ MwuiNode BadgeGrid_Build(const BadgeGrid *grid, const BadgeGridLook *look, const
         const float along = (float)column - from;
         const float column_x = x + look->pitch_x * along + fold_offset(grid, look, place, fold, column);
         const bool in_view = along > -1.0f && along < (float)shown;
-        /* a part of it at least is on the glass */
-        const bool stands = in_view && column_x < place.right && column_x + look->side > place.left;
-        for (int row = 0; row < look->rows; row++) {
-            const int item = BadgeGrid_At(grid, column, row);
-            if (item == BADGE_GRID_NONE) {
-                continue;
-            }
-            const MwuiCells at = {column_x, look->y + look->pitch_y * (float)row, look->side, look->side};
-            MwuiNode drawn[DRAW_MOST];
-            const int parts = draw(user, item, at, drawn);
-            for (int i = 0; i < parts; i++) {
-                drawn[i].cut = cut;
-                add(&nodes, drawn[i]);
-            }
-            if (!stands) {
-                continue;
-            }
-            if (wrapped(grid, column) == grid->column && row == grid->row) {
-                const float out = look->cursor;
-                add_cursor(&nodes, (MwuiCells){at.x - out, at.y - out, at.w + 2.0f * out, at.h + 2.0f * out}, cut);
-            }
-            add(&nodes, (MwuiNode){.kind = MWUI_BUTTON, .id = ids->first + item, .bare = 1, .wheels = 1, .swipes = scrolls,
-                                   .say = MWUI_SAY_STRAP, .step = &nodes.step, .cells = at});
-        }
+        const bool on_glass = column_x < place.right && column_x + look->side > place.left;
+        add_column(&nodes, grid, look, ids->first, (GridColumn){column, column_x, in_view && on_glass, cut}, draw, user);
     }
     /* A direction moves the focus to a button with no area, so the page hears it and no pointer finds it. */
     const int ways[] = {ids->left, ids->right, ids->up, ids->down};

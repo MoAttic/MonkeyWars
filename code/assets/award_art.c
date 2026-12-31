@@ -359,9 +359,9 @@ int AwardArt_Face(Pack_Image *picture) {
  */
 static int load_medal(MoTechVfs *vfs, const char *path, bool locked, Pack_Image *out) {
     Pack_Image picture = {0};
-    *out = (Pack_Image){.width = AWARD_ART_WIDE, .height = AWARD_ART_HIGH, .rgba = malloc(AWARD_ART_BYTES)};
-    if (out->rgba == nullptr) {
-        *out = (Pack_Image){0};
+    *out = (Pack_Image){0};
+    uint8_t *medal = malloc(AWARD_ART_BYTES);
+    if (medal == nullptr) {
         return MOTECH_ERR_NOMEM;
     }
     if (path[0] != '\0') {
@@ -371,11 +371,12 @@ static int load_medal(MoTechVfs *vfs, const char *path, bool locked, Pack_Image 
             picture = (Pack_Image){0};
         }
     }
-    AwardArt_Medal(&picture, out->rgba);
+    AwardArt_Medal(&picture, medal);
     Pack_ImageFree(&picture);
     if (locked) {
-        AwardArt_Lock(out->rgba);
+        AwardArt_Lock(medal);
     }
+    *out = (Pack_Image){.width = AWARD_ART_WIDE, .height = AWARD_ART_HIGH, .rgba = medal};
     return MOTECH_OK;
 }
 

@@ -295,10 +295,10 @@ static void check_ammo_in_play(void)
     Test_Check(can_collect(ENERGY) && !can_collect(BULLETS), "a pack weapon puts the store of its pool in play");
 
     /* A weapon that lies in a sector of the arena. */
-    static _Alignas(StaticObject) struct {
+    static _Alignas(struct StaticObject) struct {
         u32 words[4];
         SceneStaticSection section;
-        StaticObject item;
+        struct StaticObject item;
     } pack = {.words = {2, 16, 16, sizeof pack}};
     static struct CacheResourceNode node = {.data = &pack};
     reset_match_player();

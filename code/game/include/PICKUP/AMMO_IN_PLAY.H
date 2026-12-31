@@ -78,7 +78,7 @@ static inline bool Ammo_ArenaFires(s32 store) {
         const struct CacheResourceNode *sector = g_world.sectors[i].resource;
         SceneStaticSection *section = GetPackSection(sector->data, 1);
         for (s32 item = 0; !fires && item < section->count; item++) {
-            StaticObject *placed = &section->statics[item];
+            struct StaticObject *placed = &section->statics[item];
             fires = placed->state == 3 && ((u32)placed->flags & 1U) == 0 && Ammo_LyingFires(placed, store);
         }
     }

@@ -23,6 +23,7 @@ Every question has a random stream of its own, so the answer to one never moves 
 | `monkeywars.trials.warden.1` | page | the order of the story bosses between doors and gates |
 | `monkeywars.trials.mini.1` | page | the order of the mini-bosses |
 | `monkeywars.trials.start.1` | seat | the weapon a fighter starts the climb with |
+| `monkeywars.trials.start.item.1` | none | the item the bag of a climb starts with |
 | `monkeywars.trials.offer.1` | room times 256, plus its rerolls | the weapon or the lifeline of a won room |
 | `monkeywars.trials.ammunition.1` | room times 256, plus its rerolls | the ammunition of a won room |
 | `monkeywars.trials.ally.1` | none, on the seed of the match | the fighter of an ally |
@@ -34,6 +35,9 @@ A fighter starts a climb with its melee weapon and one of the 15 other weapons, 
 own. The second fighter draws from the 14 that are left. Both weapons join the arsenal, so either fighter may carry them. A fighter
 with fixed weapons keeps those. A save holds the weapons themselves, so this draw does not raise `TRIALS_GENERATOR`. The maps of
 packs draw nothing.
+
+The bag of a climb starts with one item, any kind with the same odds. It is one for the run, not one for each fighter. A save
+holds the bag itself, so this draw does not raise `TRIALS_GENERATOR` either.
 
 A match arms its players from the run alone. Each one starts with the first weapon of its rack in hand, in the order of the columns
 of the chooser, and with one pickup of the ammunition it draws on. The map and the notice before the match show that same rack.

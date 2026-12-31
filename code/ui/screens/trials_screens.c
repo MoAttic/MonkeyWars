@@ -164,8 +164,8 @@ static MwuiNode run_words(const char *key, int bank, const struct RunWords *at) 
 }
 
 /**
- * Builds the steel bar under the map of a run, with what the room plays beside it. Its buttons press at the first click and leave the cursor on its room. Left and
- * right step between them and up goes back to the room.
+ * Builds the steel bar under the map of a run, with what the room plays beside it. Its buttons press at the first click and leave
+ * the cursor on its room. Left and right step between them and up goes back to the room.
  * @param room The row of the room under the cursor.
  * @param named True to show the name of the room beside the bar, which the box of two fighters shows for itself.
  * @return The page.

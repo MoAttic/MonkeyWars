@@ -26,7 +26,6 @@ extern s32 GetPackSectionSize(s32 *table, s32 index);
 #include "CINEMA/CINEMA.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
-#include "qcommon/com_format.h"
 
 /* Writes a line of the results screen. A line that cannot be written stops the game, a cut one stays cut. */
 [[gnu::format(printf, 3, 4)]] static void write_line(char *line, size_t size, const char *format, ...) {
@@ -473,6 +472,7 @@ void Scene_UpdateSelectionTransition(Shared_World *scene)
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/MENU_TEXT.H"
 #include "COMMON/RESULTS_TEXT.H"
+#include "COMMON/SHARED_OPTIONSSCREEN.H"
 extern void Cache_ReleaseResource(void *, void *);
 typedef struct LevelChallenge {
     u8 reservedBytes2[4];

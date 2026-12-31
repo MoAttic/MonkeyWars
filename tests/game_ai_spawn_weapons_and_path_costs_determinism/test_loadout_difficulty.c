@@ -38,6 +38,23 @@ static void test_spawn_loadout(void) {
     }
 }
 
+/* The Raptor and the Mantid Mites fight with their body, whatever weapon the definition names. */
+static void test_built_in_weapons(void) {
+    static const struct {
+        s8 character;
+        int weapon;
+    } rows[] = {{17, 16}, {18, 17}};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        (void)bot_of(1, 3);
+        SharedPlayer *player = &level.players[0];
+        player->slot = rows[i].character;
+        Player_ResetPlayerWeapons(player);
+        Test_Check(player->selectedWeapon == rows[i].weapon && player->requestedWeapon == rows[i].weapon &&
+                       player->queuedAction == rows[i].weapon && player->lastAction == rows[i].weapon,
+                   "a round starts with the claw of the Raptor and the bite of the Mites");
+    }
+}
+
 static u32 weapon_bit(int weapon) {
     return 1U << (unsigned)weapon;
 }
@@ -148,6 +165,7 @@ static void test_aim_tiers(void) {
  */
 int main(void) {
     test_spawn_loadout();
+    test_built_in_weapons();
     test_weapon_tiers();
     test_weapon_refusals();
     test_tier_scaling();

@@ -36,6 +36,27 @@ static inline s32 Weapon_IndexOfModelId(s32 id)
 /* The melee weapons by their weapon flag. The Razor Wind and the Tek Crossbow stand between them, at 1 and 2. */
 enum { WEAPON_MELEE_WARHAMMER = 0, WEAPON_MELEE_RAPTOR_CLAW = 16, WEAPON_MELEE_MITE_BITE = 17 };
 
+/* The characters whose body is their weapon, and the answer for one who carries weapons. */
+enum { CHARACTER_RAPTOR = 17, CHARACTER_MANTID_MITES = 18, WEAPON_NOT_BUILT_IN = -1 };
+
+/**
+ * Finds the weapon a character has by its body. The cartridge gives it by the number of the character when a round starts, whatever
+ * the weapon slots of its definition name.
+ * @param character Character number.
+ * @return The weapon flag index, or WEAPON_NOT_BUILT_IN for a character who carries the weapons of its slots.
+ */
+static inline s32 Weapon_BuiltIn(s32 character)
+{
+    switch (character) {
+    case CHARACTER_RAPTOR:
+        return WEAPON_MELEE_RAPTOR_CLAW;
+    case CHARACTER_MANTID_MITES:
+        return WEAPON_MELEE_MITE_BITE;
+    default:
+        return WEAPON_NOT_BUILT_IN;
+    }
+}
+
 /* Whether a weapon flag index is that of a melee weapon. */
 static inline int Weapon_IsMelee(s32 weapon)
 {

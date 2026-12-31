@@ -1133,11 +1133,9 @@ static s32 level_weapon(const SharedPlayer *actor) {
 
 /* The weapon a round starts with. */
 static s32 starting_weapon(SharedPlayer *actor) {
-    if (actor->slot == 17) {
-        return 16;
-    }
-    if (actor->slot == 18) {
-        return 17;
+    const s32 built_in = Weapon_BuiltIn(actor->slot);
+    if (built_in != WEAPON_NOT_BUILT_IN) {
+        return built_in;
     }
     if (G_IsMonkey(actor->record)) {
         return 0;

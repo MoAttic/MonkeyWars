@@ -172,10 +172,11 @@ static inline int Equip_CornerPlayer(const EquipmentScreen *screen, int corner) 
 }
 
 /**
- * Finds the built-in weapon of a player whose character has a fixed kit, among the weapons the record owns.
+ * Finds the weapon of a player whose character has a fixed kit: the one the character has by its body (Weapon_BuiltIn), else the
+ * first one past the Warhammer the record owns.
  * @param player Player slot below SELECT_HANDS.
  * @param item Receives its turning model and its name. The badge is 0, since a fixed rack shows no tile.
- * @return False for a player whose record owns no weapon the loadout page can show.
+ * @return False for a character with neither, or with a weapon the loadout page cannot show.
  */
 bool Equip_FixedItem(s32 player, EquipItem *item);
 

@@ -59,6 +59,7 @@
 #include "modes/tests/mode_sample.h"
 #include "ui/screens/mode_words.h"
 #include "qcommon/com_format.h"
+#include "character_kits/cartridge_slots.h"
 
 enum { STACK_DEPTH = 8, WEAPON_BASE = 1219, CHARACTERS = 20, PROFILE_COSTUMES = 0x57, HEAP_POISON = 0xA5 };
 /** Roster rows of the characters the tests name, and their keys. */
@@ -103,8 +104,8 @@ static bool s_world_empty;
 /** The one weapon every character of the world holds beside the war hammer, or -1 for the usual set. */
 static int s_one_weapon = -1;
 static bool s_look_broken; /* no pack character loads */
-/** The Raptor and the Mites hold their claws and their teeth alone, as in the cartridge. */
-static bool s_beasts;
+/** Every character has the weapon slots of the cartridge. */
+static bool s_cartridge;
 
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;
@@ -230,9 +231,8 @@ void *Scene_FindActorDefinition(void *world, s32 kind, s32 character) {
         model.slots[0] = WEAPON_BASE;
         model.slots[1] = WEAPON_BASE + s_one_weapon;
     }
-    if (s_beasts && character >= Fighter_OfCell(ROW_RAPTOR)) {
-        memset(model.slots, 0, sizeof model.slots);
-        model.slots[0] = WEAPON_BASE + (character == Fighter_OfCell(ROW_RAPTOR) ? WEAPON_MELEE_RAPTOR_CLAW : WEAPON_MELEE_MITE_BITE);
+    if (s_cartridge) {
+        memcpy(model.slots, CARTRIDGE_SLOTS[Fighter_RosterRow(character)], sizeof model.slots);
     }
     return s_world_empty ? nullptr : &model;
 }
@@ -1706,26 +1706,57 @@ static void check_fixed_loadout(void) {
                "a fixed loadout goes into the match unchanged");
 }
 
-/** The melee weapons of the fixed kits show under their names with their models of the menu archive, and a kit of no weapon is
- * refused. */
-static void check_fixed_melee(void) {
-    static const struct {
-        int weapon;
-        const char *name;
-        int model;
-    } kits[] = {{16, "RAPTOR CLAW", 5008}, {17, "MITE BITE", 5010}};
-    for (size_t i = 0; i < sizeof kits / sizeof kits[0]; i++) {
-        s_one_weapon = kits[i].weapon;
-        open_characters(1);
-        s_unlocked[14] = true;
-        (void)act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIXED, 0);
-        s_badge = 0;
-        (void)confirm_character(0, ROW_FIXED);
-        const UI_SelectLoadout *rack = &shown(UI_SELECT_OWNER_EQUIPMENT)->loadout[0];
-        Test_Check(rack->fixed && strcmp(rack->item, kits[i].name) == 0 && s_badge == kits[i].model, "a melee kit shows its weapon");
-        (void)confirm_loadout(0);
-        Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS, "and confirms");
+/** What a fighter with a fixed kit shows on the loadout page, by its roster row: the name of the weapon and its turning model. */
+static const struct {
+    const char *name;
+    int model;
+} k_kits[UI_SELECT_ROSTER] = {[ROW_FIXED] = {"SHOTGUN", 5003}, [ROW_RAPTOR] = {"RAPTOR CLAW", 5008}, [ROW_MITES] = {"MITE BITE", 5010}};
+
+/**
+ * Seats people on the character page, one of them on a fighter and the others on the first one, and accepts them all.
+ * @param players The people.
+ * @param seat The one with the fighter.
+ * @param row The roster row of the fighter.
+ */
+static void seat_fighter(int players, int seat, int row) {
+    open_characters(players);
+    memset(s_unlocked, true, sizeof s_unlocked);
+    for (int player = 0; player < players; player++) {
+        const int own = player == seat ? row : ROW_FIRST;
+        Test_Check(act_as(player, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + own, 0) == MOTECH_OK && stands_on(player, own),
+                   "a cursor takes every fighter of the cartridge");
+        if (confirm_character(player, own) != MOTECH_OK) {
+            (void)fprintf(stderr, "%d players, player %d with character %d\n", players, seat + 1, (int)Fighter_OfCell(row));
+            Test_Check(false, "every fighter of the cartridge is accepted");
+        }
     }
+}
+
+/** With the weapon slots of the cartridge, every fighter leads from every seat to the loadout page and on to the options. */
+static void check_roster_in_every_seat(void) {
+    s_cartridge = true;
+    for (int players = 1; players <= UI_SELECT_PLAYERS; players *= 2) {
+        for (int at = 0; at < players * UI_SELECT_ROSTER; at++) {
+            const int seat = at / UI_SELECT_ROSTER, row = at % UI_SELECT_ROSTER;
+            s_badge = 0;
+            seat_fighter(players, seat, row);
+            const UI_SelectLoadout *rack = &shown(UI_SELECT_OWNER_EQUIPMENT)->loadout[seat];
+            Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT && rack->seated && rack->choosing,
+                       "the last fighter accepted opens the loadout page");
+            Test_Check(rack->fixed == (k_kits[row].name != nullptr) && (!rack->fixed || strcmp(rack->item, k_kits[row].name) == 0),
+                       "and a fixed kit names the weapon of its fighter");
+            Test_Check(!rack->fixed || seat != players - 1 || s_badge == k_kits[row].model, "with its turning model");
+            for (int player = 0; player < players; player++) {
+                (void)confirm_loadout(player);
+            }
+            Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS, "and the last rack accepted opens the options");
+        }
+    }
+    s_cartridge = false;
+}
+
+/** A fixed kit of a fighter who carries weapons and has the war hammer alone is refused. */
+static void check_empty_kit(void) {
     s_one_weapon = 0;
     open_characters(1);
     s_unlocked[14] = true;
@@ -2057,7 +2088,7 @@ static int roster_shown(void) {
 static void open_everybody(void) {
     open_characters(2);
     memset(s_unlocked, true, sizeof s_unlocked);
-    s_beasts = true;
+    s_cartridge = true;
 }
 
 /** Each press of a strap shows the next category with its own fighters alone and takes the cursors along that would have no square. */
@@ -2091,7 +2122,7 @@ static void check_category_turns(void) {
     open_characters(1);
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->category == SELECT_CATEGORY_ALL, "a new visit starts on everybody again");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
-    s_beasts = false;
+    s_cartridge = false;
 }
 
 /** A category nobody may be chosen in is passed over, and one that loses its last fighter gives way to everybody. */
@@ -2108,7 +2139,7 @@ static void check_category_skips(void) {
     Test_Check(press_strap(0, 0) == SELECT_CATEGORY_MELEE_ONLY && roster_shown() == 1 && stands_on(0, ROW_MITES), "a locked fighter is in no category");
     (void)press_strap(0, 0);
     (void)press_strap(0, 0);
-    s_beasts = false;
+    s_cartridge = false;
     Test_Check(press_strap(0, 0) == SELECT_CATEGORY_RAGE_WARS && press_strap(0, 0) == SELECT_CATEGORY_MODS, "with a gun for everybody there is no MELEE ONLY");
     mod->boss = true;
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->category == SELECT_CATEGORY_ALL && stands_on(0, ROW_SECOND) && roster_shown() == UI_SELECT_ROSTER - 1,
@@ -2124,7 +2155,7 @@ static void check_category_skips(void) {
                    press_strap(0, 0) == SELECT_CATEGORY_ALL,
                "but they fill no category");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
-    s_beasts = false;
+    s_cartridge = false;
 }
 
 /** The question mark draws from the category on show, also when the strap turns under it. */
@@ -2147,7 +2178,7 @@ static void check_category_random(void) {
                    entry_of(0)->number == PACK_CHARACTER_FIRST,
                "and a press locks one of it");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "back leaves the page");
-    s_beasts = false;
+    s_cartridge = false;
 }
 
 /** A fighter who is ready or past the choice of its character stays when the category has it not, and moves once its cursor is back on
@@ -2166,7 +2197,7 @@ static void check_category_keeps(void) {
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Menu_FighterStep(0) == SELECT_STEP_FIGHTER, "back leads to the grid");
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].cell == UI_SELECT_ROSTER, "where the cursor stands on a fighter of the category");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
-    s_beasts = false;
+    s_cartridge = false;
 }
 
 /** An action from a seat the page has not, or on an id it has not, is refused and turns nothing. */
@@ -2382,7 +2413,8 @@ int main(void) {
     check_trials_continue();
     check_new_game_continue();
     check_way_back();
-    check_fixed_melee(); /* its refused kit leaves the character page open, which the next check opens afresh */
+    check_roster_in_every_seat();
+    check_empty_kit(); /* its refused kit leaves the character page open, which the next check opens afresh */
     check_fixed_loadout();
     check_no_selection();
     check_rack_edges();

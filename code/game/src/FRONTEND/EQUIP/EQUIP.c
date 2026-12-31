@@ -155,30 +155,44 @@ static const EquipItem k_fixedMelee[] = {
     {0, 5010, WEAPON_MELEE_MITE_BITE, "MITE BITE"},
 };
 
+/**
+ * Finds the turning model and the name of a weapon of a fixed kit.
+ * @param weapon Weapon flag index.
+ * @param item Receives them.
+ * @return False for a weapon the loadout page cannot show.
+ */
+static bool fixed_item(s32 weapon, EquipItem *item) {
+    for (size_t i = 0; i < sizeof k_fixedMelee / sizeof k_fixedMelee[0]; i++) {
+        if (k_fixedMelee[i].weapon == weapon) {
+            *item = k_fixedMelee[i];
+            return true;
+        }
+    }
+    for (s32 table = 0; table < LOAD_TABLES; table++) {
+        for (s32 entry = 0; entry < k_tables[table].count; entry++) {
+            const EquipEntry *found = &k_tables[table].items[entry];
+            if (found->kind == weapon) {
+                *item = (EquipItem){0, found->resource, found->kind, found->label};
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 bool Equip_FixedItem(s32 player, EquipItem *item) {
     if (player < 0 || player >= SELECT_HANDS) {
         return false;
     }
-    const u8 *owned = g_gameSettings.playerSettings[player].weapons;
+    const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
+    const s32 built_in = Weapon_BuiltIn(record->character);
+    if (built_in != WEAPON_NOT_BUILT_IN) {
+        return fixed_item(built_in, item);
+    }
     /* Every fighter carries the Warhammer, so the kit is the first weapon past it. */
     for (s32 weapon = WEAPON_MELEE_WARHAMMER + 1; weapon < LOAD_WEAPONS; weapon++) {
-        if (owned[weapon] != 1) {
-            continue;
-        }
-        for (size_t i = 0; i < sizeof k_fixedMelee / sizeof k_fixedMelee[0]; i++) {
-            if (k_fixedMelee[i].weapon == weapon) {
-                *item = k_fixedMelee[i];
-                return true;
-            }
-        }
-        for (s32 table = 0; table < LOAD_TABLES; table++) {
-            for (s32 entry = 0; entry < k_tables[table].count; entry++) {
-                const EquipEntry *found = &k_tables[table].items[entry];
-                if (found->kind == weapon) {
-                    *item = (EquipItem){0, found->resource, found->kind, found->label};
-                    return true;
-                }
-            }
+        if (record->weapons[weapon] == 1 && fixed_item(weapon, item)) {
+            return true;
         }
     }
     return false;

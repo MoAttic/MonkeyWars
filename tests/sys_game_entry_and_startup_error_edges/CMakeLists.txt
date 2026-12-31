@@ -18,7 +18,7 @@ function(sys_edge_test name)
     endforeach()
 endfunction()
 
-sys_edge_test(test_entry_edges LINK rage_install WRAP inst_rom_load inst_assets_extract_pk3 inst_assets_hud_font
+sys_edge_test(test_entry_edges LINK rage_install motech_retroachievements WRAP inst_rom_load inst_assets_extract_pk3 inst_assets_hud_font
     inst_assets_verify_pk3
     inst_assets_check Sys_TeeStderr Sys_PrepackNotice Sys_FirstRunPromptRom Sys_VideoSetStartupTask Sys_FrameOpen
     Sys_VideoDrawLoadingBar Sys_VideoSetBootExtract Sys_VideoDrawExtract SDL_Delay SysLive_Reconcile)
@@ -34,7 +34,7 @@ foreach(group cli rom packs engine task steps scripts inbox steady determinism)
     set_tests_properties(sys_edges_entry_${group} PROPERTIES LABELS unit TIMEOUT 20)
 endforeach()
 
-sys_edge_test(test_entry_routes LINK rage_install WRAP inst_shimmy_game shimmy_uninstall_main shimmy_crash_helper_main
+sys_edge_test(test_entry_routes LINK rage_install motech_retroachievements WRAP inst_shimmy_game shimmy_uninstall_main shimmy_crash_helper_main
     inst_shimmy_paths SDL_GetBasePath)
 target_compile_definitions(test_entry_routes PRIVATE UI_BINDING_TAKE=1 main=Test_EntryMain)
 target_compile_options(test_entry_routes PRIVATE

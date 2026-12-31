@@ -23,6 +23,7 @@
 #include "qcommon/com_badge_seed.h"
 #include "qcommon/com_format.h"
 #include "test_check.h"
+#include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
 enum { FILES = 16, FILE_BYTES = 32768, RECORD = 400 };

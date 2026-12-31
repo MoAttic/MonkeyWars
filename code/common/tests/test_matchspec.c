@@ -8,6 +8,29 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* The id itself, or the one two further on for an id that the roster lacks. */
+static int roster_id(int id) {
+    return id == 15 || id == 16 ? id + 2 : id;
+}
+
+/* The roster has no character 15 or 16, for a human seat or a bot seat. */
+static void roster_gap(void) {
+    Test_Check(Com_MatchCharacterFind("15") < 0 && Com_MatchCharacterFind("16") < 0, "no id without a roster row");
+    Test_Check(Com_MatchCharacterFind("14") == 14 && Com_MatchCharacterFind("17") == 17, "the ids beside the gap");
+    for (int id = 15; id <= 16; ++id)
+        for (int seat = 0; seat < 2; ++seat) {
+            Com_MatchSpec spec;
+            char err[128] = "";
+            Com_MatchSpecDefault(&spec);
+            spec.characters[seat] = id;
+            Test_Check(!Com_MatchSpecValidate(&spec, err, sizeof err) && strstr(err, "does not exist"),
+                       "a seat without a roster row is refused");
+        }
+    Com_MatchSpec parsed;
+    Com_MatchSpecDefault(&parsed);
+    Test_Check(!Com_MatchSpecParse(&parsed, "chars=-,16", NULL, 0), "a seed cannot seat it either");
+}
+
 static bool same(const Com_MatchSpec *a, const Com_MatchSpec *b) {
     return !memcmp(a, b, sizeof *a);
 }
@@ -326,7 +349,7 @@ static void serialization(void) {
                 spec.tag_limit = map * 3;
                 spec.viewports = players;
                 for (int seat = 0; seat < COM_MATCH_SEATS; ++seat) {
-                    spec.characters[seat] = (map + seat) % 20 - 1;
+                    spec.characters[seat] = roster_id((map + seat) % 20 - 1);
                     spec.weapons[seat] = (map * 3 + seat) % 23 - 1;
                 }
                 Test_Check(Com_MatchSpecValidate(&spec, err, sizeof err), "fixture is valid");
@@ -684,6 +707,7 @@ static void trial_launches(void) {
 }
 
 int main(void) {
+    roster_gap();
     trial_launches();
     round_end();
     runner_console_scenarios();

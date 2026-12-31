@@ -331,6 +331,11 @@ static void badges(void) {
         }
 }
 
+/* The id itself, or the one two further on for an id that the roster lacks. */
+static int roster_id(int id) {
+    return id == 15 || id == 16 ? id + 2 : id;
+}
+
 /* Each helper at every capacity: it writes whole or says so, and never past its room. */
 static void text_helpers(void) {
     static const int rates[] = {1, 37, 60, 984};
@@ -342,7 +347,7 @@ static void text_helpers(void) {
         spec.tag_limit = COM_MATCH_LIMIT_MAX - rates[r] % COM_MATCH_LIMIT_MAX;
         spec.map = rates[r] % COM_MATCH_LEVELS;
         for (int i = 0; i < COM_MATCH_SEATS; ++i) {
-            spec.characters[i] = (rates[r] + i) % COM_MATCH_CHARACTERS;
+            spec.characters[i] = roster_id((rates[r] + i) % COM_MATCH_CHARACTERS);
             spec.weapons[i] = i % 2 ? -1 : (rates[r] + i) % COM_MATCH_WEAPONS;
         }
         char whole[256];

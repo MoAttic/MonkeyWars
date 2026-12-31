@@ -48,6 +48,11 @@ void Com_MatchCharactersSet(int (*find)(const char *name), const char *(*name)(i
     character_find = find;
     character_name = name;
 }
+/* Whether the cartridge's roster has a row for a character id. The ids 15 and 16 have none. */
+static bool rostered(int number) {
+    const bool gap = number == 15 || number == 16;
+    return number >= 0 && number < COM_MATCH_CHARACTERS && !gap;
+}
 static const char *source_character(int number) {
     return number >= COM_MATCH_CHARACTERS && character_name ? character_name(number) : NULL;
 }
@@ -155,7 +160,7 @@ int Com_MatchCharacterFind(const char *text) {
     if (!text || !*text)
         return -1;
     if (Com_MatchParseInt(text, 0, COM_MATCH_CHARACTERS - 1, &id))
-        return id;
+        return rostered(id) ? id : -1;
     return character_find ? character_find(text) : -1;
 }
 int Com_MatchModeFind(const char *text) {
@@ -384,8 +389,8 @@ static bool views_valid(const Com_MatchSpec *spec, char *err, size_t err_size) {
 static bool roster_valid(const Com_MatchSpec *spec, char *err, size_t err_size) {
     for (int i = 0; i < COM_MATCH_SEATS; ++i) {
         const int character = spec->characters[i];
-        const bool unnamed = character >= COM_MATCH_CHARACTERS && !source_character(character);
-        if (character < -1 || unnamed)
+        const bool absent = character != -1 && !rostered(character) && !source_character(character);
+        if (absent)
             return refuse(err, err_size, "seat %d character %d does not exist", i + 1, spec->characters[i]);
         if (!weapon_exists(spec->weapons[i]))
             return refuse(err, err_size, "seat %d weapon %d does not exist", i + 1, spec->weapons[i]);

@@ -70,7 +70,7 @@ static bool open_target(const BenchArgs *args, uint32_t *width, uint32_t *height
     SDL_SetLogPriority(SDL_LOG_CATEGORY_GPU, SDL_LOG_PRIORITY_INFO);
     SDL_SetLogOutputFunction(keep_adapter, NULL);
     const Sys_Config config = {.application_id = "rage-renderer-bench", .window_title = "Native frame bench",
-                               .width = args->width, .height = args->height};
+                               .width = (int)args->width, .height = (int)args->height}; /* at most 32768 */
     if (!Sys_Init(&config))
         return false;
     if (!adapter[0]) {

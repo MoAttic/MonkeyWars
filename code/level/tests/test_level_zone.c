@@ -37,8 +37,10 @@ typedef struct Held {
     int water, ranged, flat;
 } Held;
 
-/* The zones that hold a point, by the test the game applies, in units. */
-static Held zones_at(const LevelBytes *section, float x, float y, float z) {
+/* The zones that hold a point, by the test the game applies, in units. The point is given by its x in the pack, and the
+ * game holds it at -x. */
+static Held zones_at(const LevelBytes *section, float pack_x, float y, float z) {
+    const float x = -pack_x;
     Held held = {0};
     uint32_t triangles;
     row_of(section, 2, 0, nullptr, &triangles);
@@ -124,6 +126,8 @@ int main(void) {
     CHECK(held.flat == 0 && held.water == 0 && held.ranged == 1);
     held = zones_at(&out, 445, 1, 287);
     CHECK(held.flat == 1 && held.water == 0 && held.ranged == 0);
+    held = zones_at(&out, -311, -100, 287); /* nothing lies at the pool's place unmirrored */
+    CHECK(held.water == 0);
     Level_BytesFree(&out);
 
     /* A shelf in the same water: water over it and under it, no dry tile through it, and dry ground at its sides. */

@@ -168,7 +168,7 @@ static void test_warps(MoTechVfs *vfs) {
     CHECK(word(keys + 4) == 9 && word(rows) == 20 && word(rows + 4) == 9);
     CHECK(word(keys + 8 + 4) == 3020 && word(keys + 8 + 8) == 3650 && word(keys + 8 + 32) == 6000);
     const uint8_t *start = rows + 8 + (size_t)2 * 20;
-    CHECK(real(start) == 50 && real(start + 8) == 100 && real(start + 12) == 0.5f);
+    CHECK(real(start) == -50 && real(start + 8) == 100 && real(start + 12) == -0.5f);
     CHECK(word(start + 16) == (64u | 0xFFFF0000u));
     free(out);
 }

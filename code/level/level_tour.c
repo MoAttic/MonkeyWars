@@ -30,13 +30,15 @@ struct LevelTour {
 static bool point(const Com_Json *value, float out[3]) {
     if (!Com_JsonIsArray(value) || Com_JsonSize(value) != 3)
         return false;
+    float metres[3];
     for (size_t i = 0; i < 3; ++i) {
         const Com_Json *item = Com_JsonAt(value, i);
-        out[i] = (float)Com_JsonGetNumber(item) * LEVEL_UNITS_PER_METRE;
-        if (!Com_JsonIsNumber(item) || !isfinite(out[i]))
+        metres[i] = (float)Com_JsonGetNumber(item);
+        if (!Com_JsonIsNumber(item))
             return false;
     }
-    return true;
+    Level_ToUnits(metres, out);
+    return isfinite(out[0]) && isfinite(out[1]) && isfinite(out[2]);
 }
 
 /**

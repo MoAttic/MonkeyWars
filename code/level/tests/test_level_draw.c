@@ -109,9 +109,9 @@ int main(void) {
     s_refuse = 0;
     s_registered = 0;
 
-    /* Both nodes show, in file order, scaled to units. A second view registers nothing. */
+    /* Both nodes show, in file order, mirrored in x and in units. A second view registers nothing. */
     CHECK(draw(0, 2000, 5000) == MOTECH_OK && s_draws == 2 && s_registered == 2);
-    CHECK(s_drawn[0] == 0 && s_drawn[1] == 1 && s_world[0][0] == 50.0f && s_world[0][15] == 1.0f);
+    CHECK(s_drawn[0] == 0 && s_drawn[1] == 1 && s_world[0][0] == -50.0f && s_world[0][5] == 50.0f && s_world[0][15] == 1.0f);
     CHECK(s_state.clock == 7 && s_state.zbuffer && s_state.mix == R_MIX_MODULATE &&
           s_state.prim[0] == 255);
     CHECK(s_state.variation == R_VARIATION_CYCLE && s_state.lights.enabled);

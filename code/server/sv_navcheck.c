@@ -168,8 +168,9 @@ static Spot spot_of(int32_t index) {
  * @return The place in game units.
  */
 static CVector3 units(MoTechVec3 at) {
-    const MoTechVec3 scaled = motech_vec3_scale(at, LEVEL_UNITS_PER_METRE);
-    return (CVector3){scaled.x, scaled.y, scaled.z};
+    float out[3];
+    Level_ToUnits((const float[3]){at.x, at.y, at.z}, out);
+    return (CVector3){out[0], out[1], out[2]};
 }
 
 /**

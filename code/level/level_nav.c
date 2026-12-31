@@ -140,14 +140,12 @@ static int read_json(const Graph *g, const char *file, const char *schema, Com_J
 }
 
 /**
- * Turns a place in metres into game units.
+ * Turns a place on the mesh, in metres of the pack, into game units.
  * @param at The place.
  * @param out Receives the units.
  */
 static void units(MoTechVec3 at, float out[3]) {
-    out[0] = at.x * LEVEL_UNITS_PER_METRE;
-    out[1] = at.y * LEVEL_UNITS_PER_METRE;
-    out[2] = at.z * LEVEL_UNITS_PER_METRE;
+    Level_ToUnits((const float[3]){at.x, at.y, at.z}, out);
 }
 
 /**
@@ -1266,10 +1264,12 @@ bool LevelNav_Toward(const MoTechNavMesh *nav, const float from[3], const float 
     static constexpr float OFF = 0.25F;    /* metres beside the floor that need no way back onto it */
     static constexpr float PASSED = 0.3F;  /* a corner this near is behind the body */
     static constexpr float AHEAD = 1.5F;   /* how far on along its way a body gets back onto the floor */
-    static constexpr float METRES = 1.0F / LEVEL_UNITS_PER_METRE;
-    const MoTechVec3 feet = {from[0] * METRES, from[1] * METRES, from[2] * METRES};
+    float here[3], there[3];
+    Level_ToMetres(from, here);
+    Level_ToMetres(to, there);
+    const MoTechVec3 feet = {here[0], here[1], here[2]};
     MoTechNavPoint start, end;
-    if (!floor_of(nav, feet, &start) || !floor_of(nav, (MoTechVec3){to[0] * METRES, to[1] * METRES, to[2] * METRES}, &end))
+    if (!floor_of(nav, feet, &start) || !floor_of(nav, (MoTechVec3){there[0], there[1], there[2]}, &end))
         return false;
     MoTechNavWaypoint way[CORNERS];
     MoTechNavPath path = {way, CORNERS, 0};

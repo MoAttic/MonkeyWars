@@ -34,8 +34,9 @@ MoTechNavMesh *Sv_NavFileLoad(MoTechVfs *vfs) {
 }
 
 MoTechVec3 Sv_NavMetres(CVector3 at) {
-    return motech_vec3(at.x / LEVEL_UNITS_PER_METRE, at.y / LEVEL_UNITS_PER_METRE,
-                       at.z / LEVEL_UNITS_PER_METRE);
+    float metres[3];
+    Level_ToMetres((const float[3]){at.x, at.y, at.z}, metres);
+    return motech_vec3(metres[0], metres[1], metres[2]);
 }
 
 int Sv_NavPolygon(const MoTechNavMesh *mesh, MoTechVec3 at) {

@@ -188,9 +188,11 @@ static void put_info(LevelBytes *out, const R_Rig *rig) {
         const R_RigLight *light = &rig->lights[i];
         if (light->type != R_RIG_DIRECTIONAL)
             continue;
+        /* Against the way the light travels, and x over for the mirror. */
+        const float toward[3] = {light->direction[0], -light->direction[1], -light->direction[2]};
         for (int k = 0; k < 3; ++k) {
             record[0x0A + k] = channel(light->color[k] * light->intensity);
-            record[0x11 + k] = (uint8_t)(int8_t)lroundf(-light->direction[k] * 127.0f);
+            record[0x11 + k] = (uint8_t)(int8_t)lroundf(toward[k] * 127.0f);
         }
         break;
     }
@@ -205,15 +207,13 @@ static void put_info(LevelBytes *out, const R_Rig *rig) {
  * @param source The arena.
  */
 static void put_grid(LevelBytes *out, const LevelSource *source) {
-    const float min_x = source->low[0] * LEVEL_UNITS_PER_METRE,
-                max_x = source->high[0] * LEVEL_UNITS_PER_METRE;
-    const float min_z = source->low[2] * LEVEL_UNITS_PER_METRE,
-                max_z = source->high[2] * LEVEL_UNITS_PER_METRE;
-    const float edges[4] = {min_x, max_x, min_z, max_z};
+    float low[3], high[3];
+    Level_BoxToUnits(source->low, source->high, low, high);
+    const float edges[4] = {low[0], high[0], low[2], high[2]};
     const struct {
         float min_x, min_z, max_x, max_z;
         int32_t occupied;
-    } cell = {min_x, min_z, max_x, max_z, 0};
+    } cell = {low[0], low[2], high[0], high[2], 0};
     static_assert(sizeof cell == 20, "grid cell row");
     LevelBytes children[5] = {0};
     for (int i = 0; i < 4; ++i)

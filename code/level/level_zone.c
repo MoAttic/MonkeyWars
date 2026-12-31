@@ -383,18 +383,16 @@ int LevelZone_Build(const LevelSource *source, LevelBytes *collision, char *why,
     int status = MOTECH_ERR_NOMEM;
     float low[3], high[3];
     if (!waters) goto done;
-    for (int k = 0; k < 3; ++k) {
-        low[k] = source->low[k] * LEVEL_UNITS_PER_METRE;
-        high[k] = source->high[k] * LEVEL_UNITS_PER_METRE;
-    }
+    Level_BoxToUnits(source->low, source->high, low, high);
     float ground = low[1];
     for (uint32_t i = 0; i < solid->vert_count; ++i) {
+        float at[3];
+        Level_ToUnits(solid->verts[i], at);
         for (int k = 0; k < 3; ++k) {
-            const float at = solid->verts[i][k] * LEVEL_UNITS_PER_METRE;
-            low[k] = fminf(low[k], at);
-            high[k] = fmaxf(high[k], at);
+            low[k] = fminf(low[k], at[k]);
+            high[k] = fmaxf(high[k], at[k]);
         }
-        ground = fminf(ground, solid->verts[i][1] * LEVEL_UNITS_PER_METRE);
+        ground = fminf(ground, at[1]);
     }
     low[0] -= RIM;
     low[2] -= RIM;
@@ -413,9 +411,7 @@ int LevelZone_Build(const LevelSource *source, LevelBytes *collision, char *why,
             continue;
         }
         float corner[3][3], ab[3], ac[3];
-        for (int c = 0; c < 3; ++c) {
-            for (int k = 0; k < 3; ++k) corner[c][k] = solid->verts[solid->tris[i][c]][k] * LEVEL_UNITS_PER_METRE;
-        }
+        Level_TriangleToUnits(solid, i, corner);
         for (int k = 0; k < 3; ++k) {
             ab[k] = corner[1][k] - corner[0][k];
             ac[k] = corner[2][k] - corner[0][k];

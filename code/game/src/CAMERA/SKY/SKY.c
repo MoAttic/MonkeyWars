@@ -199,9 +199,9 @@ void Sky_RegisterPackClouds(void) {
  */
 static uint32_t sky_pack_layer(const Pack_Sky *sky, const Pack_SkyLayer *layer, const CVector3 *eye, float seconds,
                                R_Vertex out[PACK_SKY_STRIP]) {
-    const float eye_x = eye->x / LEVEL_UNITS_PER_METRE;
-    const float eye_y = eye->y / LEVEL_UNITS_PER_METRE;
-    const float eye_z = eye->z / LEVEL_UNITS_PER_METRE;
+    float at[3]; /* the camera in the pack, whose x the game mirrors */
+    Level_ToMetres((const float[3]){eye->x, eye->y, eye->z}, at);
+    const float eye_x = at[0], eye_y = at[1], eye_z = at[2];
     const float above = layer->height + sky->rise * eye_y - eye_y;
     const float shown = fminf((above - sky->fade[0]) / (sky->fade[1] - sky->fade[0]), 1.0f);
     uint32_t count = 0;
@@ -221,7 +221,7 @@ static uint32_t sky_pack_layer(const Pack_Sky *sky, const Pack_SkyLayer *layer, 
                 const R_Vertex corner = {
                     .position = {eye->x + x * LEVEL_UNITS_PER_METRE, eye->y + above * LEVEL_UNITS_PER_METRE,
                                  eye->z + z * LEVEL_UNITS_PER_METRE},
-                    .uv = {u + x / layer->tile, v + z / layer->tile},
+                    .uv = {u - x / layer->tile, v + z / layer->tile},
                     .color = {1.0f, 1.0f, 1.0f, layer->opacity * shown * (1.0f - part) * (1.0f - part)},
                 };
                 /* Two repeated corners join this ring to the one before with triangles of no area. */

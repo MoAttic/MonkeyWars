@@ -21,6 +21,32 @@ extern "C" {
 /** Game units in a metre of a pack file. */
 constexpr float LEVEL_UNITS_PER_METRE = 50.0f;
 
+/* A pack is right handed and the space of the game is its mirror in x. Every place of an arena goes
+ * through this pair. A direction turns its x over too, a heading its sign. */
+static inline void Level_ToUnits(const float metres[3], float units[3]) {
+    units[0] = -metres[0] * LEVEL_UNITS_PER_METRE;
+    units[1] = metres[1] * LEVEL_UNITS_PER_METRE;
+    units[2] = metres[2] * LEVEL_UNITS_PER_METRE;
+}
+
+static inline void Level_ToMetres(const float units[3], float metres[3]) {
+    metres[0] = -units[0] / LEVEL_UNITS_PER_METRE;
+    metres[1] = units[1] / LEVEL_UNITS_PER_METRE;
+    metres[2] = units[2] / LEVEL_UNITS_PER_METRE;
+}
+
+/** A box of a pack in game units. The mirror swaps its ends in x. */
+static inline void Level_BoxToUnits(const float low[3], const float high[3], float unit_low[3], float unit_high[3]) {
+    Level_ToUnits((const float[3]){high[0], low[1], low[2]}, unit_low);
+    Level_ToUnits((const float[3]){low[0], high[1], high[2]}, unit_high);
+}
+
+/** A collision triangle in game units, its winding turned so that its front stays its front. */
+static inline void Level_TriangleToUnits(const Pack_CollisionMesh *solid, uint32_t index, float corner[3][3]) {
+    for (int c = 0; c < 3; ++c)
+        Level_ToUnits(solid->verts[solid->tris[index][(3 - c) % 3]], corner[c]);
+}
+
 /** The level sections, in the numbering of the game. */
 enum {
     LEVEL_INFO,

@@ -258,6 +258,21 @@ static void test_sections(const Level *level) {
     CHECK(word(visibility) == 1 && word(visibility + 4) == 16 && word(visibility + 8) == 40);
 }
 
+/* A pack is mirrored in x on the way in: a place, a box and a triangle stand at -x and come back. */
+static void test_mirror(void) {
+    float units[3], metres[3], low[3], high[3], corner[3][3];
+    Level_ToUnits((const float[3]){3, 1, 2}, units);
+    Level_ToMetres(units, metres);
+    CHECK(units[0] == -150 && units[1] == 50 && units[2] == 100 && metres[0] == 3 && metres[2] == 2);
+    Level_BoxToUnits((const float[3]){1, 0, 2}, (const float[3]){4, 1, 3}, low, high);
+    CHECK(low[0] == -200 && high[0] == -50 && low[2] == 100 && high[2] == 150);
+    float verts[][3] = {{1, 0, 0}, {2, 0, 0}, {3, 0, 0}};
+    uint32_t tris[][3] = {{0, 1, 2}};
+    const Pack_CollisionMesh solid = {.verts = verts, .tris = tris, .vert_count = 3, .tri_count = 1};
+    Level_TriangleToUnits(&solid, 0, corner);
+    CHECK(corner[0][0] == -50 && corner[1][0] == -150 && corner[2][0] == -100);
+}
+
 /**
  * The order of the builders, the arena in play and each refusal.
  * @param vfs The fixture tree.
@@ -298,6 +313,7 @@ int main(void) {
     level_fixture_init(&s_fixture);
     MoTechVfs *vfs = level_fixture_mount(root, sizeof root);
     test_writers();
+    test_mirror();
     test_open(vfs);
     motech_vfs_destroy(vfs);
     fx_drop(root);

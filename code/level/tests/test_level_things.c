@@ -90,24 +90,26 @@ static void test_actors(MoTechVfs *vfs) {
     /* The fields of LevelPlacedActorRecord: object 28, type 30, region 32, definition 34, angle 36, flags 38. */
     row_of(&actors, count, 0, row);
     CHECK(half(row + 28) == 174 && half(row + 30) == 1120 && half(row + 32) == 0xFFFF && half(row + 34) == 79);
-    CHECK(half(row + 36) == 16384 && row[38] == 4 && row[39] == 255);
-    CHECK(real(row + 4) == 50 && real(row + 12) == 100 && real(row + 16) == 0.5f);
+    CHECK((int16_t)half(row + 36) == -16384 && row[38] == 4 && row[39] == 255);
+    CHECK(real(row + 4) == -50 && real(row + 12) == 100 && real(row + 16) == 0.5f);
     row_of(&actors, count, 1, row);
     CHECK(half(row + 28) == 274 && half(row + 30) == 1604 && half(row + 34) == 152 && row[38] == 1);
     /* The rows of the cartridge levels 16, 23 and 33: each base, then the flag. */
     for (uint32_t i = 0; i < 2; i++) {
         row_of(&actors, count, 2 + i, row);
         CHECK(half(row + 28) == 148 + i && half(row + 30) == 1619 + i && half(row + 34) == 76 && row[38] == 5);
-        CHECK(real(row + 4) == (i ? 350 : -350) && real(row + 12) == (i ? -400 : 400));
+        CHECK(real(row + 4) == (i ? -350 : 350) && real(row + 12) == (i ? -400 : 400));
     }
     row_of(&actors, count, 4, row);
     CHECK(half(row + 28) == 184 && half(row + 30) == 1603 && half(row + 34) == 122 && row[38] == 1);
-    CHECK(real(row + 4) == 350 && real(row + 8) == 50 && real(row + 12) == 400);
+    CHECK(real(row + 4) == -350 && real(row + 8) == 50 && real(row + 12) == 400);
     Level_BytesFree(&actors);
 }
 
 static void test_kills(void) {
-    const float inside[3] = {250, -100, 250}, above[3] = {250, 1, 250}, beside[3] = {199, -100, 250};
+    const float inside[3] = {-250, -100, 250}, above[3] = {-250, 1, 250}, beside[3] = {-199, -100, 250};
+    const float unmirrored[3] = {250, -100, 250};
+    CHECK(!LevelThings_InBoxes(64, unmirrored));
     CHECK(LevelThings_InBoxes(64, inside));
     CHECK(!LevelThings_InBoxes(64, above) && !LevelThings_InBoxes(64, beside));
     CHECK(!LevelThings_InBoxes(65, inside) && !LevelThings_InBoxes(3, inside));

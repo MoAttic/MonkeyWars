@@ -119,14 +119,13 @@ static bool place(const Pack_ArenaFile *file, uint32_t index, const float clip[1
                   float world[16]) {
     const Pack_SceneNode *node = &file->scene.nodes[index];
     float low[3], high[3];
-    for (int k = 0; k < 3; ++k) {
-        low[k] = node->low[k] * LEVEL_UNITS_PER_METRE;
-        high[k] = node->high[k] * LEVEL_UNITS_PER_METRE;
-    }
+    Level_BoxToUnits(node->low, node->high, low, high);
     if (!visible(clip, far, low, high))
         return false;
+    /* Column major. The x row turns over, and the renderer turns the culling of a mirrored node. */
+    static const float scale[4] = {-LEVEL_UNITS_PER_METRE, LEVEL_UNITS_PER_METRE, LEVEL_UNITS_PER_METRE, 1.0f};
     for (int i = 0; i < 16; ++i)
-        world[i] = node->matrix[i] * (i % 4 == 3 ? 1.0f : LEVEL_UNITS_PER_METRE);
+        world[i] = node->matrix[i] * scale[i % 4];
     return true;
 }
 

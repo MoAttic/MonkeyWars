@@ -51,7 +51,7 @@ int LevelThings_Bounds(MoTechVfs *vfs, const char *directory, float low[3], floa
 static Row row(const float position[3], uint16_t object, uint16_t type, uint16_t definition, uint8_t flags) {
     Row out = {.id = UINT32_MAX, .scale = {0.5f, 0.5f, 0.5f}, .object = object, .type = type, .region = UINT16_MAX,
                .definition = definition, .flags = flags, .owner = UINT8_MAX};
-    for (int k = 0; k < 3; k++) out.position[k] = position[k] * LEVEL_UNITS_PER_METRE;
+    Level_ToUnits(position, out.position);
     return out;
 }
 
@@ -88,7 +88,7 @@ int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, 
     if (!rows) return refuse(source, "no memory", MOTECH_ERR_NOMEM, why, capacity);
     /* Actor 0 is the start: every fighter is built from it. Its heading is radians in 16 bits of a turn. */
     rows[0] = row(spawns.starts[0].position, 174, 1120, 79, 4);
-    rows[0].angle = (int16_t)lrintf(remainderf(spawns.starts[0].yaw, 6.2831853f) * 10430.06f);
+    rows[0].angle = (int16_t)lrintf(remainderf(-spawns.starts[0].yaw, 6.2831853f) * 10430.06f);
     for (uint32_t i = 0; i < spawns.item_count; i++) {
         rows[1 + i] = row(spawns.items[i].position, 274, 1604, (uint16_t)(first + i), 1);
     }
@@ -118,8 +118,10 @@ int LevelThings_Register(uint32_t level, uint32_t items, const LevelSpawnKill *k
 
 /* True when the feet, in game units, are inside a box in metres. */
 static bool inside(const float low[3], const float high[3], const float feet[3]) {
+    float at[3];
+    Level_ToMetres(feet, at);
     for (int k = 0; k < 3; k++) {
-        if (!(feet[k] >= low[k] * LEVEL_UNITS_PER_METRE && feet[k] <= high[k] * LEVEL_UNITS_PER_METRE)) return false;
+        if (!(at[k] >= low[k] && at[k] <= high[k])) return false;
     }
     return true;
 }

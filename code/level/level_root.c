@@ -365,8 +365,8 @@ static const char *add_warps(MoTechVfs *vfs, const uint8_t *data, size_t size, L
             float place[4];
             /* No region, as warps of the base game have it: the movement code finds the floor. */
             const int16_t tail[2] = {(int16_t)level, -1};
-            for (int k = 0; k < 3; k++) place[k] = start->position[k] * LEVEL_UNITS_PER_METRE;
-            place[3] = start->yaw;
+            Level_ToUnits(start->position, place);
+            place[3] = -start->yaw;
             keys[total] = key;
             memcpy(rows + (size_t)WARP_BYTES * total, place, sizeof place);
             memcpy(rows + (size_t)WARP_BYTES * total + sizeof place, tail, sizeof tail);

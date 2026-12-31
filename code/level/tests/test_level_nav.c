@@ -205,17 +205,17 @@ static void drop(Built *built) {
 
 /* Tells whether a body at one place of the floor, in metres, heads for a second one on its way to a third. */
 static bool heads(const Built *built, float x, float z, float to_x, float to_z, float by_x, float by_z) {
-    const float from[3] = {x * 50, 0, z * 50}, to[3] = {to_x * 50, 0, to_z * 50};
+    const float from[3] = {x * -50, 0, z * 50}, to[3] = {to_x * -50, 0, to_z * 50};
     float out[3] = {0};
-    return LevelNav_Toward(built->nav, from, to, out) && fabsf(out[0] - by_x * 50) < 1 && fabsf(out[2] - by_z * 50) < 1;
+    return LevelNav_Toward(built->nav, from, to, out) && fabsf(out[0] + by_x * 50) < 1 && fabsf(out[2] - by_z * 50) < 1;
 }
 
-/* The point at a place in metres, or -1. */
+/* The point at a place in metres of the pack, which the game holds at -x, or -1. */
 static int find(const uint8_t *rows, uint32_t count, float x, float y, float z) {
     for (uint32_t i = 0; i < count; i++) {
         float at[3];
         memcpy(at, rows + (size_t)i * 16, sizeof(at));
-        if (fabsf(at[0] - x * 50) < 0.5F && fabsf(at[1] - y * 50) < 0.5F &&
+        if (fabsf(at[0] + x * 50) < 0.5F && fabsf(at[1] - y * 50) < 0.5F &&
             fabsf(at[2] - z * 50) < 0.5F)
             return (int)i;
     }
@@ -330,13 +330,13 @@ static void test_bend(void) {
     CHECK(heads(&built, 1, 1, 4, 1, 2, 6) && heads(&built, 2, 6, 4, 1, 3, 6));
     /* Where nothing stands in between it walks straight on, also from a hand beside the floor. */
     float out[3];
-    CHECK(!LevelNav_Toward(built.nav, (const float[3]){50, 0, 50}, (const float[3]){50, 0, 350}, out));
-    CHECK(!LevelNav_Toward(built.nav, (const float[3]){-10, 0, 50}, (const float[3]){-10, 0, 250}, out));
+    CHECK(!LevelNav_Toward(built.nav, (const float[3]){-50, 0, 50}, (const float[3]){-50, 0, 350}, out));
+    CHECK(!LevelNav_Toward(built.nav, (const float[3]){10, 0, 50}, (const float[3]){10, 0, 250}, out));
     /* One that was pushed a metre off the floor gets back onto it a step further on. */
     CHECK(heads(&built, -1, 1, 0, 5, 0, 2.5F));
     /* No floor is in reach of the place it stands at, or it lies on another storey. */
-    CHECK(!LevelNav_Toward(built.nav, (const float[3]){-500, 0, 50}, (const float[3]){200, 0, 50}, out));
-    CHECK(!LevelNav_Toward(built.nav, (const float[3]){50, 100, 50}, (const float[3]){200, 0, 50}, out));
+    CHECK(!LevelNav_Toward(built.nav, (const float[3]){500, 0, 50}, (const float[3]){-200, 0, 50}, out));
+    CHECK(!LevelNav_Toward(built.nav, (const float[3]){-50, 100, 50}, (const float[3]){-200, 0, 50}, out));
     drop(&built);
 }
 

@@ -28,12 +28,12 @@ static int load(const char *text, LevelTour **tour, char *why, size_t capacity) 
     return status;
 }
 
-/** The camera x in metres after some seconds, the eye and the target having moved as one. */
+/** The camera x in metres of the pack, held at -x by the game, after some seconds. Eye and target move as one. */
 static float x_at(const LevelTour *tour, float seconds) {
     float eye[3] = {0}, target[3] = {0};
     CHECK(LevelTour_At(tour, seconds, eye, target));
     CHECK(eye[0] == target[0] && eye[1] == 100.0f && target[1] == 50.0f && target[2] == -200.0f);
-    return eye[0] / 50.0f;
+    return eye[0] / -50.0f;
 }
 
 static void test_flight(void) {

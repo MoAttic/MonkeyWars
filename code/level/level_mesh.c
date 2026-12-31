@@ -424,9 +424,7 @@ int LevelMesh_Create(const Pack_ArenaFile *file, LevelMesh **out) {
         const Pack_Surface *surface = &file->surfaces[solid->surface[i]];
         if (!surface->solid) continue;
         float corner[3][3];
-        for (int c = 0; c < 3; ++c) {
-            for (int k = 0; k < 3; ++k) corner[c][k] = solid->verts[solid->tris[i][c]][k] * LEVEL_UNITS_PER_METRE;
-        }
+        Level_TriangleToUnits(solid, i, corner);
         add_triangle(mesh, corner[0], corner[1], corner[2],
                      (LevelTriangle){.water = surface->wet ? surface->water_y * LEVEL_UNITS_PER_METRE : -INFINITY,
                                      .surface = solid->surface[i]});

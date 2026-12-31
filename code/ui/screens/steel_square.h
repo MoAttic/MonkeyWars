@@ -57,6 +57,9 @@ typedef struct SteelSlot {
 /** The slot of a human: lit, dimmer while something else is chosen, and dark for one whose turn has not come. */
 extern const SteelSlot STEEL_SLOT_HUMAN, STEEL_SLOT_HUMAN_DIM, STEEL_SLOT_HUMAN_DARK;
 
+/** The slot of a bot. */
+extern const SteelSlot STEEL_SLOT_BOT;
+
 /**
  * Gives the cells of a box of the reference window.
  * @param x0 The left edge in pixels.

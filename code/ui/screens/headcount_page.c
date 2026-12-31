@@ -15,12 +15,11 @@
 #include "ui/archive_art.h"
 #include "ui/screens/action_pair.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/graphic_row.h"
 #include "ui/screens/steel_square.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
 
-/** The alpha of an arrow that leads on while the cursor is elsewhere, and of one that leads nowhere. */
-enum { ALPHA_ARROW = 200, ALPHA_ARROW_IDLE = 70 };
 /** The nodes beside the steel and the slots: the heading, the row in force with two arrows, two counts, and CONTINUE and GO BACK with
  * their words. */
 enum { OTHER_NODES = 10 };
@@ -33,27 +32,27 @@ enum { PAGE_NODES = STEEL_SQUARE_NODES + STEEL_SLOT_NODES * COM_SEAT_MAX + OTHER
 /** The room of a full row of slots and the gap between two of them, in pixels of the reference window. */
 static constexpr float ROW_WIDE = 984.0f, SLOT_GAP = 15.0f;
 
-/** The rows of cells between the top of the row that turns and its slots. */
-static constexpr float ROW_CLEAR = 3.0f;
+/** The most slots of a line. */
+enum { ROW_COLUMNS = 8 };
 
-/** How a row of warriors stands while it has at most so many: its columns, the rows of cells of a slot and the tops of its lines.
- * Every top is an even row, so the scanlines on a slot run on from those of the page. The count of a row stands right under its last
- * line, and every look of the bots starts below the foot of the count of the most humans, so the box of the bots stays clear of it. */
+/** The width of every slot, whatever the number in its row: the one of which a full line fills the room. */
+static constexpr float SLOT_WIDE = (ROW_WIDE - (float)(ROW_COLUMNS - 1) * SLOT_GAP) / (float)ROW_COLUMNS;
+
+/** The rows of cells between the top of the row that turns and its slots. */
+static constexpr float ROW_CLEAR = 2.0f;
+
+/** How a row of warriors stands while it has at most so many: the rows of cells of a slot and the tops of its lines. Every top is an
+ * even row, so the scanlines on a slot run on from those of the page. The count of a row stands GRAPHIC_ROW_GAP under its last line,
+ * and every look of the bots starts below the foot of the count of the humans, so the box of the bots stays clear of it. */
 typedef struct RowLook {
-    int most, columns, high;
+    int most, high;
     int top[2];
 } RowLook;
 
-/** The slots with which a row reaches the whole width of the bar. */
-enum { ROW_GROWS = 4 };
-
-/** Both rows get smaller slots as they grow in number. The last look of each holds the most there can be. */
-static const RowLook k_humans_looks[] = {{4, 4, 24, {66, 0}}, {8, 8, 22, {66, 0}}};
-static const RowLook k_bots_looks[] = {{4, 4, 24, {110, 0}}, {8, 8, 22, {110, 0}}, {16, 8, 17, {110, 130}}};
+/** The last look of each row holds the most there can be. */
+static const RowLook k_humans_looks[] = {{8, 24, {66, 0}}};
+static const RowLook k_bots_looks[] = {{8, 24, {110, 0}}, {16, 17, {110, 130}}};
 static_assert(COM_SEAT_LOCAL_MAX == 8 && COM_SEAT_MAX == 16, "the last looks have a slot for every person and for every seat");
-
-/** The slot of a bot. */
-static const SteelSlot k_bot = {UI_ART_SKULL, {0, 0, 32, 32}, 32.0f, 32.0f, 0xF8FBFF, 0x666E7A, 0x505862};
 
 /** The page being built. It stays until the next build. */
 typedef struct Page {
@@ -141,20 +140,18 @@ static void add_slot(MwuiCells cells, const SteelSlot *kind) {
 }
 
 /**
- * Appends a row of warriors. It grows to the whole bar with the first few, and past them it always fills the bar with slimmer slots.
- * Each line of it stands in the middle of the page.
+ * Appends a row of warriors, whose lines each stand in the middle of the page.
  * @param look How it stands.
  * @param kind Who is in it.
  * @param count How many.
  */
 static void add_row(const RowLook *look, const SteelSlot *kind, int count) {
-    const bool fills = look->columns > ROW_GROWS && count < look->columns;
-    const float pitch = (ROW_WIDE + SLOT_GAP) / (float)(fills ? count : look->columns);
+    const float pitch = SLOT_WIDE + SLOT_GAP;
     for (int i = 0; i < count; i++) {
-        const int line = i / look->columns, left_over = count - line * look->columns;
-        const int in_line = left_over < look->columns ? left_over : look->columns;
-        const float left = STEEL_MIDDLE + pitch * ((float)(i % look->columns) - 0.5f * (float)in_line) + 0.5f * SLOT_GAP;
-        MwuiCells cells = Steel_Px(left, 0.0f, left + pitch - SLOT_GAP, 0.0f);
+        const int line = i / ROW_COLUMNS, left_over = count - line * ROW_COLUMNS;
+        const int in_line = left_over < ROW_COLUMNS ? left_over : ROW_COLUMNS;
+        const float left = STEEL_MIDDLE + pitch * ((float)(i % ROW_COLUMNS) - 0.5f * (float)in_line) + 0.5f * SLOT_GAP;
+        MwuiCells cells = Steel_Px(left, 0.0f, left + SLOT_WIDE, 0.0f);
         cells.y = (float)look->top[line];
         cells.h = (float)look->high;
         add_slot(cells, kind);
@@ -175,37 +172,25 @@ static const RowLook *look_for(const RowLook *looks, int count) {
 }
 
 /**
- * Finds where the count of a row stands: its box starts at the foot of the last line of slots, so no space floats between them.
+ * Gives the box of the graphic of a row: from the top of its first line of slots to the foot of its last.
+ * @param look How the row stands.
+ * @return The box, as wide as the room of a full line.
+ */
+static MwuiCells graphic_of(const RowLook *look) {
+    const int last = look->most > ROW_COLUMNS ? 1 : 0;
+    MwuiCells cells = Steel_Px(STEEL_MIDDLE - 0.5f * ROW_WIDE, 0.0f, STEEL_MIDDLE + 0.5f * ROW_WIDE, 0.0f);
+    cells.y = (float)look->top[0];
+    cells.h = (float)(look->top[last] + look->high - look->top[0]);
+    return cells;
+}
+
+/**
+ * Finds where the count of a row stands: its box starts a small gap under the slots.
  * @param look How the row stands.
  * @return The middle down of the count in pixels of the reference window.
  */
 static float count_y(const RowLook *look) {
-    const int last = look->most > look->columns ? 1 : 0;
-    return STEEL_GRID_PX * (float)(look->top[last] + look->high) + STEEL_LINE * STEEL_ACTION_LETTERS;
-}
-
-/**
- * Appends an arrow of the row in force. It is lit with the row while it has something to do, and dark when it has not.
- * @param id The row.
- * @param look Where a large row stands.
- * @param delta Below zero for the left one, which takes a warrior away, above zero for the right one.
- * @param turns Whether it has something to do.
- */
-static void add_arrow(int id, const RowLook *look, int delta, bool turns) {
-    const float middle = delta < 0 ? ARROW_LEFT_X : ARROW_RIGHT_X;
-    const float y = STEEL_GRID_PX * ((float)look->top[0] + 0.5f * (float)look->high);
-    const float half_w = 0.75f * STEEL_TEXEL * (float)STEEL_ARROW_DEEP, half_h = 0.75f * STEEL_TEXEL * (float)STEEL_ARROW_LONG;
-    MwuiNode *arrow = add((MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_ARROW_RIGHT, .fit = MWUI_FIT_STRETCH,
-                                     .alpha = ALPHA_ARROW_IDLE,
-                                     .cells = Steel_Px(middle - half_w, y - half_h, middle + half_w, y + half_h)});
-    if (delta < 0) {
-        arrow->text_key = UI_ART_ARROW_LEFT;
-        arrow->turns_back = id;
-    }
-    if (turns) {
-        arrow->id = id;
-        arrow->alpha = ALPHA_ARROW;
-    }
+    return STEEL_GRID_PX * GraphicRow_Caption(graphic_of(look), 0.0f, 0.0f, 0.0f).y + STEEL_LINE * STEEL_ACTION_LETTERS;
 }
 
 /**
@@ -213,18 +198,26 @@ static void add_arrow(int id, const RowLook *look, int delta, bool turns) {
  * row goes from its slots to the foot of its count, so the pointer and the highlight take the slots, the arrows and the count as one.
  * @param choice The choice.
  * @param id The row.
- * @param looks The looks of the row. The arrows stand beside the first one.
+ * @param looks The looks of the row.
  * @param count How many warriors it has.
  * @param step The rows its directions lead to.
  */
 static void add_turned(const HeadcountChoice *choice, int id, const RowLook *looks, int count, const MwuiStep *step) {
     const RowLook *look = look_for(looks, count);
     const float top = ((float)look->top[0] - ROW_CLEAR) * STEEL_GRID_PX;
-    (void)add((MwuiNode){.kind = MWUI_CHOICE, .id = id, .bare = 1, .bar = MWUI_BAR_CURSOR, .say = MWUI_SAY_PRESS, .step = step,
-                         .cells = Steel_Px(STEEL_MIDDLE - STEEL_WIDE_HALF, top, STEEL_MIDDLE + STEEL_WIDE_HALF,
-                                           count_y(look) + STEEL_LINE * STEEL_ACTION_LETTERS)});
-    add_arrow(id, looks, -1, Headcount_Turns(choice, -1));
-    add_arrow(id, looks, 1, Headcount_Turns(choice, 1));
+    const float half_w = 0.75f * STEEL_TEXEL * (float)STEEL_ARROW_DEEP, half_h = 0.75f * STEEL_TEXEL * (float)STEEL_ARROW_LONG;
+    const MwuiCells left = Steel_Px(ARROW_LEFT_X - half_w, 0.0f, ARROW_LEFT_X + half_w, 2.0f * half_h);
+    const MwuiCells right = Steel_Px(ARROW_RIGHT_X - half_w, 0.0f, ARROW_RIGHT_X + half_w, 2.0f * half_h);
+    MwuiNode node[GRAPHIC_ROW_NODES];
+    GraphicRow_Build(&(const GraphicRow){.mode = GRAPHIC_ROW_COUNTER, .id = id, .step = step,
+                                         .box = Steel_Px(STEEL_MIDDLE - STEEL_WIDE_HALF, top, STEEL_MIDDLE + STEEL_WIDE_HALF,
+                                                         count_y(look) + STEEL_LINE * STEEL_ACTION_LETTERS),
+                                         .graphic = graphic_of(look), .left = left.x, .right = right.x, .arrow_w = left.w,
+                                         .arrow_h = left.h, .takes = Headcount_Turns(choice, -1), .adds = Headcount_Turns(choice, 1)},
+                     node);
+    for (int i = 0; i < GRAPHIC_ROW_NODES; i++) {
+        (void)add(node[i]);
+    }
 }
 
 /**
@@ -264,7 +257,7 @@ static const MwuiNode *build(void *state, int *focus_id) {
     add_count(bots ? 0 : row, count_y(humans), count.humans, "HUMAN");
     if (bots) {
         const RowLook *look = look_for(k_bots_looks, count.bots);
-        add_row(look, &k_bot, count.bots);
+        add_row(look, &STEEL_SLOT_BOT, count.bots);
         add_count(row, count_y(look), count.bots, "BOT");
     }
     MwuiNode ways[ACTION_PAIR_NODES];

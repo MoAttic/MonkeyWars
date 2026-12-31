@@ -11,6 +11,7 @@
 #include "motech/gamemode.h"
 #include "ui/screens/action_pair.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/graphic_row.h"
 #include "ui/screens/map_graph.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/mode_words.h"
@@ -183,11 +184,12 @@ static MwuiNode on_glass(MwuiNode node, MwuiHold hold) {
 
 /* ---- the mode page, screen 20 ------------------------------------------------------------------------------------- */
 
-/** The model of the mode on the glass: its middle in cells and its height. */
-static constexpr float HEAD_Y = 56.0f, HEAD_H = 58.0f;
+/** The row of the name of the mode, the height of the model on the glass and its middle, a small gap over the name. */
+static constexpr float NAME_Y = 93.0f, HEAD_H = 58.0f;
+static constexpr float HEAD_Y = NAME_Y - GRAPHIC_ROW_GAP / STEEL_GRID_PX - 0.5f * HEAD_H;
 /** The row of the mode, which is as wide as the glass with an arrow at each end, the box of the name and those of the teams under both. */
-static const MwuiCells k_mode_box = {103, 25, 162, 87}, k_mode_arrows = {106, 38, 156, 36}, k_mode_name = {97, 93, 173, 18},
-                       k_sides_box = {115, 125, 137, 16}, k_sides_name = {128, 126, 111, 14};
+static const MwuiCells k_mode_box = {103, 25, 162, 87}, k_sides_box = {115, 125, 137, 16}, k_sides_name = {128, 126, 111, 14};
+static constexpr float MODE_ARROW_LEFT = 106.0f, MODE_ARROW_RIGHT = 253.0f;
 static const ArrowSize k_mode_arrow = {9.0f, 21.0f}, k_sides_arrow = {5.0f, 12.0f};
 /** How much larger than the words of a page the name of the mode and that of its teams are at most. Longer words are as large as fits. */
 static constexpr float NAME_LARGE = 2.6f, SIDES_LARGE = 1.6f;
@@ -200,23 +202,24 @@ static constexpr float NAME_LARGE = 2.6f, SIDES_LARGE = 1.6f;
 static MwuiNode mode_choice(void) {
     static MwuiNode nodes[10];
     static MwuiStep steps[2];
-    static const MwuiHold k_ends[2] = {MWUI_HOLD_LEFT, MWUI_HOLD_RIGHT}, k_middle[2] = {MWUI_HOLD_CENTRE, MWUI_HOLD_CENTRE};
+    static const MwuiHold k_middle[2] = {MWUI_HOLD_CENTRE, MWUI_HOLD_CENTRE};
+    const MwuiCells head = {GLASS_MIDDLE - 0.5f * HEAD_H, HEAD_Y - 0.5f * HEAD_H, HEAD_H, HEAD_H};
     const bool turns = !match_state.mode.fixed;
     int count = 0;
 
     steps[0] = (MwuiStep){.down = turns ? MATCH_ROW_SIDES : MATCH_ROW_CONTINUE};
     steps[1] = (MwuiStep){.up = MATCH_ROW_MODE, .down = MATCH_ROW_CONTINUE};
-    nodes[count++] = on_glass((MwuiNode){.kind = MWUI_CHOICE, .id = MATCH_ROW_MODE, .bare = 1, .bar = MWUI_BAR_CURSOR,
-                                         .say = MWUI_SAY_PRESS, .step = &steps[0], .cells = k_mode_box}, MWUI_HOLD_SPAN);
+    GraphicRow_Build(&(const GraphicRow){.mode = GRAPHIC_ROW_SELECT, .id = MATCH_ROW_MODE, .step = &steps[0], .box = k_mode_box,
+                                         .graphic = head, .left = MODE_ARROW_LEFT, .right = MODE_ARROW_RIGHT, .arrow_w = k_mode_arrow.w,
+                                         .arrow_h = k_mode_arrow.h},
+                     &nodes[count]);
+    count += GRAPHIC_ROW_NODES;
     if (match_state.mode.model < 0) {
-        const MwuiCells at = {GLASS_MIDDLE - 0.5f * HEAD_H, HEAD_Y - 0.5f * HEAD_H, HEAD_H, HEAD_H};
-        nodes[count++] = on_glass(page_picture(UI_ASSETS_TOTEM_KEY, at, HEAD_ALPHA), MWUI_HOLD_CENTRE);
+        nodes[count++] = on_glass(page_picture(UI_ASSETS_TOTEM_KEY, head, HEAD_ALPHA), MWUI_HOLD_CENTRE);
     }
-    build_arrows(MATCH_ROW_MODE, k_mode_arrows, k_mode_arrow, k_ends, &nodes[count]);
-    count += 2;
     nodes[count++] = on_glass((MwuiNode){.kind = MWUI_LABEL, .id = MATCH_ROW_MODE, .text_key = "match.mode", .bare = 1, .thin = 1,
                                          .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .letters = NAME_LARGE,
-                                         .cells = k_mode_name}, MWUI_HOLD_CENTRE);
+                                         .cells = GraphicRow_Caption(head, 97.0f, 173.0f, 18.0f)}, MWUI_HOLD_CENTRE);
     if (turns) {
         nodes[count++] = on_glass((MwuiNode){.kind = MWUI_CHOICE, .id = MATCH_ROW_SIDES, .bare = 1, .bar = MWUI_BAR_CURSOR,
                                              .say = MWUI_SAY_PRESS, .step = &steps[1], .cells = k_sides_box}, MWUI_HOLD_CENTRE);

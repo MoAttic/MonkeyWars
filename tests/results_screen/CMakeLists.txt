@@ -10,6 +10,7 @@ function(add_results_screen_program name)
         "${PROJECT_SOURCE_DIR}/code/ui/screens/action_pair.c"
         "${PROJECT_SOURCE_DIR}/code/ui/screens/map_graph.c"
         "${PROJECT_SOURCE_DIR}/code/ui/screens/match_screens.c"
+        "${PROJECT_SOURCE_DIR}/code/ui/screens/graphic_row.c"
         "${PROJECT_SOURCE_DIR}/code/ui/screens/mode_words.c"
         "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"
         "${PROJECT_SOURCE_DIR}/code/ui/mwui_menu.c"

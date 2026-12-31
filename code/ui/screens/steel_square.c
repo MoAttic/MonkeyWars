@@ -22,11 +22,13 @@ static constexpr float FRAME_SCALE = 7.44f, FRAME_TOP = 176.0f, FRAME_REACH = 0.
  * scanlines do, and the steel covers the ends. */
 enum { GLOW_TOP = 38, GLOW_ROWS = 84, GLOW_PARTS = 2, GLOW_NEXT = 26 };
 
-/** The picture of the figure has a frame around it. The part leaves it out, with a clear texel to spare on every side. */
-#define HUMAN_SLOT .symbol = UI_ART_FIGURE, .part = {5, 3, 20, 18}, .across = 23.0f, .down = 22.0f
+/** The picture of the figure has a frame around it. The part leaves it out, with a clear texel to spare on every side. The figure
+ * fills its part and the skull does not fill its picture, so the figure takes a smaller share of a slot and the two weigh alike. */
+#define HUMAN_SLOT .symbol = UI_ART_FIGURE, .part = {5, 3, 20, 18}, .across = 26.0f, .down = 26.0f
 const SteelSlot STEEL_SLOT_HUMAN = {HUMAN_SLOT, .ink = 0x2C1A00, .light = 0xFFAB00, .ground = 0xC88500};
 const SteelSlot STEEL_SLOT_HUMAN_DIM = {HUMAN_SLOT, .ink = 0x261600, .light = 0xB07600, .ground = 0x8A5C00};
 const SteelSlot STEEL_SLOT_HUMAN_DARK = {HUMAN_SLOT, .ink = 0x1C1000, .light = 0x684500, .ground = 0x523600};
+const SteelSlot STEEL_SLOT_BOT = {UI_ART_SKULL, {0, 0, 32, 32}, 32.0f, 32.0f, 0xF8FBFF, 0x666E7A, 0x505862};
 
 /** The nodes written so far. */
 typedef struct Parts {

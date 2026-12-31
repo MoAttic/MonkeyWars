@@ -245,7 +245,8 @@ static void check_steel(void) {
     }
 }
 
-/** Checks the slots on show: one for each warrior, none over another, and each line of them in the middle. Gives how many there are. */
+/** Checks the slots on show: one for each warrior, all of one width, none over another, and each line of them in the middle. Gives how
+ * many there are. */
 static int check_slots(void) {
     MwuiRect before = {0};
     float from = 0.0f;
@@ -257,6 +258,8 @@ static int check_slots(void) {
             continue;
         }
         Test_Check(at.x0 >= 466.0f && at.x1 <= 1454.0f && at.y0 > 300.0f && at.y1 < 720.0f, "a slot stands between the arrows");
+        /* The layout puts each edge on a whole pixel, so a width is off by less than one. */
+        Test_Check(fabsf(at.x1 - at.x0 - 109.875f) <= 1.0f, "a slot is as wide in a row of one as in a full one");
         const bool same_line = slots > 0 && at.y0 == before.y0;
         Test_Check(slots == 0 || (same_line ? at.x0 > before.x1 : at.y0 > before.y1), "and beside or under the one before");
         Test_Check(slots == 0 || same_line || centred((MwuiRect){from, 0.0f, before.x1, 0.0f}), "a line of slots stands in the middle");
@@ -286,15 +289,15 @@ static float slot_foot(MwuiRect within, MwuiRect line) {
     return foot;
 }
 
-/** Tells whether a count stands right under the last line of slots over it, with no space between them. A row with no warrior passes. */
-static bool tight_under(MwuiRect within, MwuiRect line) {
+/** Tells whether a count stands a small gap of 10 to 12 pixels under the last line of slots over it. A row with no warrior passes. */
+static bool gapped_under(MwuiRect within, MwuiRect line) {
     const float foot = slot_foot(within, line);
-    return foot < 0.0f || fabsf(line.y0 - foot) <= 1.0f;
+    return foot < 0.0f || (line.y0 - foot >= 10.0f && line.y0 - foot <= 12.0f);
 }
 
 /** The row that turns, CONTINUE and GO BACK have the highlight and nothing else has. The box of the row, which takes the pointer and
  * the highlight, holds all its slots, both arrows and its count, ends at the foot of that count, and stands clear of the other rows.
- * The count stands right under the slots of its row and lights up with it. */
+ * The count stands a small gap under the slots of its row and lights up with it. */
 static void check_rows(int row, const char *symbol, const MwuiBox *count) {
     int lights = 0;
     for (int i = 0; i < s_box_count; i++) {
@@ -313,7 +316,7 @@ static void check_rows(int row, const char *symbol, const MwuiBox *count) {
     }
     Test_Check(holds(whole, count->rect), "and its count");
     Test_Check(fabsf(whole.y1 - count->rect.y1) <= 1.0f, "the box ends at the foot of its count, so one highlight takes both");
-    Test_Check(count->node->id == row && tight_under(whole, count->rect), "the count lights up with the row and stands right under it");
+    Test_Check(count->node->id == row && gapped_under(whole, count->rect), "the count lights up with the row and stands a small gap under it");
     Test_Check(whole.y1 <= row_of(HEADCOUNT_ID_CONTINUE)->rect.y0 &&
                    row_of(HEADCOUNT_ID_CONTINUE)->rect.y1 <= row_of(HEADCOUNT_ID_BACK)->rect.y0 + 1.0f,
                "no row lies over another");
@@ -407,8 +410,8 @@ static void check_every_picture(const HeadcountLimits *limits) {
                            upper->node->align == MWUI_ALIGN_CENTRE && under->node->align == MWUI_ALIGN_CENTRE,
                        "the bots are counted in the middle under the humans");
             Test_Check(upper->node->id == 0 && upper->rect.y1 <= row_of(HEADCOUNT_ID_BOTS)->rect.y0 &&
-                           tight_under((MwuiRect){0.0f, 0.0f, 1920.0f, upper->rect.y1}, upper->rect),
-                       "the humans keep their count right under them, outside the box and the light of the bots");
+                           gapped_under((MwuiRect){0.0f, 0.0f, 1920.0f, upper->rect.y1}, upper->rect),
+                       "the humans keep their count under them, outside the box and the light of the bots");
             check_rows(HEADCOUNT_ID_BOTS, UI_ART_SKULL, under);
             Test_Check(lit(UI_ART_ARROW_LEFT, HEADCOUNT_ID_BOTS) == Headcount_Turns(Headcount_Choice(), -1) &&
                            lit(UI_ART_ARROW_RIGHT, HEADCOUNT_ID_BOTS) == Headcount_Turns(Headcount_Choice(), 1),
@@ -439,7 +442,7 @@ static void check_steps(void) {
         MwuiRect rect;
         float middle;
     } heights[] = {{head, 262.0f}, {human, 379.5f}, {picture(UI_ART_SKULL, 0)->rect, 593.5f}, {picture(UI_ART_ARROW_LEFT, 0)->rect, 593.5f},
-                   {words, 474.2f}, {bots, 688.3f}, {on, 876.0f}, {back, 930.0f}};
+                   {words, 485.2f}, {bots, 699.3f}, {on, 876.0f}, {back, 930.0f}};
     for (size_t i = 0; i < sizeof heights / sizeof heights[0]; i++) {
         const float middle = 0.5f * (heights[i].rect.y0 + heights[i].rect.y1);
         Test_Check(fabsf(middle - heights[i].middle) < 4.0f, "every part stands at the height that was approved");

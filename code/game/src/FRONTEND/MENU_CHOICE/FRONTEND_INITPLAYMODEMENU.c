@@ -22,6 +22,7 @@
 #include "FRONTEND/RANDOM_SETUPRANDOMTEAMS.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/FIGHTER_MELEE.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "motech/status.h"
 #include "ui/screens/title_state.h"
@@ -37,7 +38,6 @@ extern int ScenarioSetup_GetCategoryEntryCount(int index);
 extern void Player_InitializeProfileSlot(s32);
 extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
 extern void Scene_CopyLevelName(Shared_World *, s32, char *, s32);
-extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern void Stage_StartConfiguredMatch(void);
 
 
@@ -220,16 +220,9 @@ static int quickmatch_pack_fighter(int place) {
     return character && Pack_CharacterOffered(character) ? PACK_CHARACTER_FIRST + place : -1;
 }
 
-/* The character data the draw weighs: the character's model lists its weapons by slot, and one whose slots hold melee
- * weapons alone is drawn less often. A model the world does not hold counts as armed. */
-static int quickmatch_character_is_melee_only(int character) {
-    const struct Model *model = Scene_FindActorDefinition(&g_world, 11, character);
-    return model != 0 && Weapon_SlotsAreMeleeOnly(model->slots, 8);
-}
-
-/* Hands the draw its readers of the fighters. */
+/* Hands the draw its readers of the fighters. One with melee weapons alone is drawn less often. */
 static void quickmatch_register_fighters(void) {
-    CL_QuickMatch_SetCharacterData(quickmatch_character_is_melee_only);
+    CL_QuickMatch_SetCharacterData(Fighter_IsMeleeOnly);
     CL_QuickMatch_SetPackFighters(quickmatch_pack_fighters, quickmatch_pack_fighter);
     CL_QuickMatch_SetPackWeapons(Equip_PackWeapons);
 }

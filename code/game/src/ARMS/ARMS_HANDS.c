@@ -332,7 +332,7 @@ static void leave_short(SharedPlayer *player, const Arm *arm) {
  * @param arm The weapon.
  */
 static void empty_pools(SharedPlayer *player, const Arm *arm) {
-    for (uint32_t m = 0; m < arm->spec->mode_count; ++m) {
+    for (size_t m = 0; m < PACK_WEAPON_MODES; ++m) { /* a mode that the weapon does not have has no pool */
         const Pack_AmmoPool *pool = arm->spec->modes[m].pool;
         const s32 row = pool == NULL ? -1 : Weapon_PoolPlace(player, pool);
         if (row >= 0)

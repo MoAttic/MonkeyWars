@@ -65,8 +65,8 @@ typedef struct WeaponRecord {
     u32 flags; /* 1 and 2 pick the weapon from a pickup by hold mode, 8 marks a local only weapon */
     f32 chargeRate;
     f32 angle;
+    WeaponRecordBounds bounds; /* before the classes, so that their pointers need no padding */
     WeaponRecordClasses classes;
-    WeaponRecordBounds bounds;
     void *states; /* the animation table of the weapon */
     ActorPoseCallback *update; /* turns the bones of the weapon model */
     ActorStateCallback *draw; /* runs once a frame after the state of the weapon */

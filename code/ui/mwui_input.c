@@ -430,7 +430,8 @@ static bool takes_sides(MwuiKind kind)
 }
 
 /**
- * Answers a secondary press: it turns the choice or tab selector under the pointer back, and goes back from anywhere else.
+ * Answers a secondary press: it turns the choice or tab selector under the pointer back, counts as the arrow back on a button that
+ * names one, and goes back from anywhere else.
  * @param nav the navigation
  * @param boxes the solved boxes
  * @param count the box count
@@ -443,6 +444,13 @@ static MwuiAction secondary_on(MwuiNav *nav, const MwuiBox *boxes, int count, fl
     const MwuiBox *row = find(boxes, count, mwui_reach(boxes, count, scale, at.x, at.y));
     if (!row)
         return act(MWUI_ACT_BACK, 0, 0);
+    if (row->node->kind == MWUI_BUTTON && row->node->turns_back != 0) {
+        row = find(boxes, count, row->node->turns_back);
+        if (!row || row->node->disabled)
+            return act(MWUI_ACT_NONE, 0, 0);
+        if (row->node->kind == MWUI_BUTTON)
+            return click_on(nav, boxes, count, row->node->id);
+    }
     if (row->node->kind != MWUI_CHOICE && row->node->kind != MWUI_TABS)
         return act(MWUI_ACT_BACK, 0, 0);
     press_on(nav, row->node->id);

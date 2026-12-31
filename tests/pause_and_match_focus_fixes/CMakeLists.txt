@@ -5,6 +5,7 @@ add_executable(test_pause_and_match_focus_fixes test_pause_and_match_focus_fixes
     "${PROJECT_SOURCE_DIR}/code/ui/screens/pause_screens.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/headcount.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/action_pair.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/headcount_page.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/steel_square.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/mode_words.c"

@@ -24,7 +24,7 @@ static const MwuiNode k_options = {.kind = MWUI_VBOX, MWUI_CHILDREN(k_options_ro
 
 static int solve(const MwuiNode *root, MwuiBox *boxes)
 {
-    return mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 320, 240}, 1.0f, boxes, 8);
+    return mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 320, 240}, 1.0f, boxes, 12);
 }
 
 static void centre(const MwuiBox *boxes, int count, int id, float *x, float *y)
@@ -427,7 +427,7 @@ static void left_arrow_and_the_rest(void)
  * or tab selector, and goes back from every other row, a disabled choice and empty space. */
 static void right_press_turns_back(void)
 {
-    enum { TAB = 81, TALL, LEVEL, GO, SHUT };
+    enum { TAB = 81, TALL, LEVEL, GO, SHUT, TAKE, PREV, NEXT, GONE };
     static const MwuiNode children[] = {
         {.kind = MWUI_TABS, .id = TAB, .text_key = "=TAB", .cells = {40, 5, 200, 15}},
         {.kind = MWUI_CHOICE, .id = TALL, .bare = 1, .cells = {40, 30, 200, 80}},
@@ -436,12 +436,16 @@ static void right_press_turns_back(void)
         {.kind = MWUI_SLIDER, .id = LEVEL, .cells = {40, 125, 200, 15}},
         {.kind = MWUI_BUTTON, .id = GO, .cells = {40, 155, 200, 15}},
         {.kind = MWUI_CHOICE, .id = SHUT, .disabled = 1, .cells = {40, 185, 200, 15}},
+        {.kind = MWUI_BUTTON, .id = TAKE, .turns_back = TALL, .press = MWUI_PRESS_KEEPS, .cells = {110, 90, 60, 20}},
+        {.kind = MWUI_BUTTON, .id = PREV, .turns_back = PREV, .press = MWUI_PRESS_KEEPS, .cells = {260, 5, 10, 60}},
+        {.kind = MWUI_BUTTON, .id = NEXT, .turns_back = PREV, .press = MWUI_PRESS_KEEPS, .cells = {260, 85, 10, 60}},
+        {.kind = MWUI_BUTTON, .id = GONE, .turns_back = SHUT, .press = MWUI_PRESS_KEEPS, .cells = {260, 165, 10, 40}},
     };
     static const MwuiNode page = {.kind = MWUI_PAGE, MWUI_CHILDREN(children)};
-    MwuiBox b[8];
+    MwuiBox b[12];
     MwuiNav nav;
     const int n = solve(&page, b);
-    Test_Check(n == 8, "the page solves");
+    Test_Check(n == 12, "the page solves");
     mwui_nav_init(&nav, b, n);
     const MwuiRect tall = box_of(b, n, TALL)->rect, left = b[3].rect, right = b[4].rect;
     const struct {
@@ -475,6 +479,20 @@ static void right_press_turns_back(void)
                    "a right press turns a tab selector back, and goes back from a row with nothing to turn");
     }
     Test_Check(point(&nav, b, n, MOTECH_POINTER_BACK, 1.0f, 239.0f).kind == MWUI_ACT_BACK, "a right press on nothing goes back");
+
+    /* A button over a choice and the two arrows of a grid are arrows too: a right press turns back there and never leaves the page. */
+    static const struct {
+        int on;
+        MwuiActionKind kind;
+        int id, delta;
+    } arrows[] = {{TAKE, MWUI_ACT_ADJUST, TALL, -1}, {PREV, MWUI_ACT_ACTIVATE, PREV, 0}, {NEXT, MWUI_ACT_ACTIVATE, PREV, 0},
+                  {GONE, MWUI_ACT_NONE, 0, 0}};
+    for (size_t i = 0; i < sizeof arrows / sizeof arrows[0]; i++) {
+        float x = 0, y = 0;
+        centre(b, n, arrows[i].on, &x, &y);
+        const MwuiAction a = point(&nav, b, n, MOTECH_POINTER_BACK, x, y);
+        Test_Check(a.kind == arrows[i].kind && a.id == arrows[i].id && a.delta == arrows[i].delta, "a right press on an arrow turns back");
+    }
 }
 
 /* A press just beside the track sets the end it is next to, a press on the caption sets nothing, and a drag keeps its slider. */

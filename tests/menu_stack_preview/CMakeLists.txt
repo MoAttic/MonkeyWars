@@ -7,6 +7,7 @@ if(NOT TARGET motech_core)
 endif()
 add_executable(test_menu_stack_preview
     test_menu_stack_preview.c
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/action_pair.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/title_screens.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/cover_screens.c"
     "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c"

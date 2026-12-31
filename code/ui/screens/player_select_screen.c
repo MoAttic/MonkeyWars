@@ -19,6 +19,7 @@
 #include "qcommon/com_format.h"
 #include "qcommon/com_seat.h"
 #include "ui/prompt_line.h"
+#include "ui/screens/action_pair.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/steel_square.h"
@@ -161,6 +162,18 @@ static void add_line(float y, float letters, Face face, Light light, const char 
 }
 
 /**
+ * Finds the arrow a secondary press on an arrow of the name entry counts as, which is the one that goes back.
+ * @param row The row.
+ * @return That row, or -1 for a row that is no arrow.
+ */
+static int back_arrow(int row)
+{
+    if (row == PLAYER_ROW_ARROW_UP || row == PLAYER_ROW_ARROW_DOWN)
+        return PLAYER_ROW_ARROW_DOWN;
+    return row == PLAYER_ROW_ARROW_LEFT || row == PLAYER_ROW_ARROW_RIGHT ? PLAYER_ROW_ARROW_LEFT : -1;
+}
+
+/**
  * Appends a row with no words of its own, over what else is drawn there. It belongs to the player whose turn it is, and the highlight
  * goes around the one under the cursor.
  * @param kind MWUI_BUTTON or MWUI_CHOICE.
@@ -176,8 +189,11 @@ static MwuiStep *add_row(MwuiKind kind, int row, MwuiCells cells)
     }
     const int player = PlayerSelect_Active();
     MwuiStep *step = &s_page.step[s_page.steps++];
+    const int back = back_arrow(row);
+    const int turns_back = back >= 0 ? PlayerSelect_Id(player, back) : 0;
     *step = (MwuiStep){0};
     (void)add((MwuiNode){.kind = kind, .id = PlayerSelect_Id(player, row), .bare = 1, .cells = cells, .step = step,
+                         .turns_back = turns_back,
                          .bar = PlayerSelect_Focus(player) == PlayerSelect_Id(player, row) ? MWUI_BAR_STANDS : MWUI_BAR_NONE,
                          .disabled = !PlayerSelect_Can(player, row)});
     return step;
@@ -211,17 +227,21 @@ static Light row_light(int row)
 }
 
 /**
- * Appends one of the two ways off the page.
+ * Appends one of the two ways off the page, with the light and the highlight of a row of the player whose turn it is.
  * @param row PLAYER_ROW_CONTINUE or PLAYER_ROW_BACK.
- * @param y The middle down in pixels.
- * @param words The words.
+ * @param button The row of the pair.
+ * @param words Its words.
  * @return Its steps.
  */
-static MwuiStep *add_action(int row, float y, const char *words)
+static MwuiStep *add_action(int row, const MwuiNode *button, MwuiNode words)
 {
-    const float half = 0.5f * (STEEL_GO_BACK - STEEL_CONTINUE);
-    add_line(y, STEEL_ACTION_LETTERS, FACE_SMALL, row_light(row), words);
-    return add_row(MWUI_BUTTON, row, Steel_Px(STEEL_MIDDLE - 170.0f, y - half, STEEL_MIDDLE + 170.0f, y + half));
+    const Light light = row_light(row);
+    words.id = 0; /* the page lights its words itself */
+    words.disabled = light >= LIGHT_IDLE;
+    words.undimmed = light == LIGHT_IDLE;
+    words.alpha = light == LIGHT_CURSOR ? ALPHA_CURSOR : 0;
+    (void)add(words);
+    return add_row(MWUI_BUTTON, row, button->cells);
 }
 
 /**
@@ -233,8 +253,10 @@ static void add_actions(MwuiStep *above, int above_row)
 {
     const int player = PlayerSelect_Active();
     const bool ready = PlayerSelect_AllReady();
-    MwuiStep *on = add_action(PLAYER_ROW_CONTINUE, STEEL_CONTINUE, "CONTINUE");
-    MwuiStep *foot = add_action(PLAYER_ROW_BACK, STEEL_GO_BACK, "GO BACK");
+    MwuiNode ways[ACTION_PAIR_NODES];
+    ActionPair_Build(&(const ActionWay){.text_key = "=CONTINUE"}, &(const ActionWay){.text_key = "=GO BACK"}, 0.5f * (float)MWUI_PAGE_COLUMNS, ways);
+    MwuiStep *on = add_action(PLAYER_ROW_CONTINUE, &ways[ACTION_ON_ROW], ways[ACTION_ON_WORDS]);
+    MwuiStep *foot = add_action(PLAYER_ROW_BACK, &ways[ACTION_BACK_ROW], ways[ACTION_BACK_WORDS]);
     if (ready) {
         on->down = PlayerSelect_Id(player, PLAYER_ROW_BACK);
         foot->up = PlayerSelect_Id(player, PLAYER_ROW_CONTINUE);

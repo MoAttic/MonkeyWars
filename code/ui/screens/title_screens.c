@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui/screens/action_pair.h"
 #include "ui/screens/cover_screens.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/title_state.h"
@@ -191,12 +192,9 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
  * @return The root of the tree.
  */
 static const MwuiNode *new_game_choice(void *state, int *focus_id) {
-    static const MwuiNode rows[] = {
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_GAME, .text_key = "new_game"},
-        {.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_CONTINUE, .text_key = "continue"},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_BACK, .text_key = "back"},
-    };
+    static MwuiNode rows[1 + ACTION_STACK_NODES] = {{.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_GAME, .text_key = "new_game"}};
+    ActionPair_Stack(&(const ActionWay){TITLE_ID_NEW_CONTINUE, "continue", nullptr}, &(const ActionWay){TITLE_ID_NEW_BACK, "back", nullptr},
+                     &rows[1]);
     static const MwuiNode column[] = {
         TITLE_SPACER,
         {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)},

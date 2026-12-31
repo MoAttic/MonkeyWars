@@ -267,7 +267,7 @@ bool UI_SceneInputAt(MwuiInput input, float window_x, float window_y, MwuiAction
  *           aspect), solves the scene there and steps the stream of the layer. A row takes the pointer on it and near it.
  *           Hover focuses, a click activates, a press or drag on a slider track sets its level, a press on the left arrow of a
  *           choice or tab turns it back and a press anywhere else on it turns it on, a wheel turns the row under the pointer. A
- *           secondary press on a choice or tab turns it back, and goes back from anywhere else. A move or release in the bars
+ *           secondary press on a choice, a tab or a button that is an arrow turns back, and goes back from anywhere else. A move or release in the bars
  *           holds to the picture's edge, a press or wheel in the bars hits nothing. The answer is written to *out.
  * @param event the pointer event, its point in window units and its serial above every serial consumed before
  * @param window_w the window width in window units, above zero

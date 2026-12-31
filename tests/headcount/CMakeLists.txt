@@ -3,6 +3,7 @@
 # unit is pure, so no game unit and no renderer is linked.
 add_executable(test_headcount test_headcount.c
     "${PROJECT_SOURCE_DIR}/code/ui/screens/headcount.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/action_pair.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/headcount_page.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/steel_square.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_input.c"

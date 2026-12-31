@@ -48,7 +48,7 @@ int ScrollArrows_Build(const ScrollArrows *arrows, MwuiNode nodes[SCROLL_ARROWS_
         nodes[count++] = tab;
         nodes[count++] = light;
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = arrows->id[i], .bare = 1, .wheels = 1, .press = MWUI_PRESS_KEEPS,
-                                    .say = arrows->say, .hold = tab.hold, .grow = tab.grow,
+                                    .turns_back = arrows->id[SCROLL_ARROW_LEFT], .say = arrows->say, .hold = tab.hold, .grow = tab.grow,
                                     .cells = {button, MIDDLE - 0.5f * HIGH, pressed, HIGH}};
     }
     return count;

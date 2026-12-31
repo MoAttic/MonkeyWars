@@ -697,11 +697,11 @@ static const MwuiBox *row_box(const MwuiBox *boxes, int count, int id)
     return NULL;
 }
 
-/* The picture that is the left arrow of a row, or NULL when the row shows none. */
+/* The picture that is the left arrow of a row, or NULL when the row shows none. A button that turns the row back is no arrow. */
 static const MwuiBox *arrow_box(const MwuiBox *boxes, int count, int id)
 {
     for (int i = 0; i < count; i++)
-        if (boxes[i].node->turns_back == id && has_area(boxes[i].rect))
+        if (boxes[i].node->kind != MWUI_BUTTON && boxes[i].node->turns_back == id && has_area(boxes[i].rect))
             return &boxes[i];
     return NULL;
 }

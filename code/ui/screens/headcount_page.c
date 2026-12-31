@@ -13,6 +13,7 @@
 #include "qcommon/com_format.h"
 #include "qcommon/com_seat.h"
 #include "ui/archive_art.h"
+#include "ui/screens/action_pair.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/steel_square.h"
 #include "ui/ui_screen.h"
@@ -42,6 +43,9 @@ typedef struct RowLook {
     int most, columns, high;
     int top[2];
 } RowLook;
+
+/** The slots with which a row reaches the whole width of the bar. */
+enum { ROW_GROWS = 4 };
 
 /** Both rows get smaller slots as they grow in number. The last look of each holds the most there can be. */
 static const RowLook k_humans_looks[] = {{4, 4, 24, {66, 0}}, {8, 8, 22, {66, 0}}};
@@ -124,20 +128,6 @@ static void add_count(int id, float y, int count, const char *kind) {
 }
 
 /**
- * Appends a button with its words.
- * @param id The row.
- * @param y The middle down in pixels of the reference window.
- * @param words The words.
- * @param step The rows its directions lead to.
- */
-static void add_button(int id, float y, const char *words, const MwuiStep *step) {
-    const float half = 0.5f * (STEEL_GO_BACK - STEEL_CONTINUE);
-    (void)add((MwuiNode){.kind = MWUI_BUTTON, .id = id, .bare = 1, .bar = MWUI_BAR_CURSOR, .step = step,
-                         .cells = Steel_Px(STEEL_MIDDLE - 170.0f, y - half, STEEL_MIDDLE + 170.0f, y + half)});
-    add_small(id, y, words, STEEL_ACTION_LETTERS);
-}
-
-/**
  * Appends one slot.
  * @param cells The slot.
  * @param kind Who is in it.
@@ -151,13 +141,15 @@ static void add_slot(MwuiCells cells, const SteelSlot *kind) {
 }
 
 /**
- * Appends a row of warriors. Each line of it stands in the middle of the page, however many slots it has.
+ * Appends a row of warriors. It grows to the whole bar with the first few, and past them it always fills the bar with slimmer slots.
+ * Each line of it stands in the middle of the page.
  * @param look How it stands.
  * @param kind Who is in it.
  * @param count How many.
  */
 static void add_row(const RowLook *look, const SteelSlot *kind, int count) {
-    const float pitch = (ROW_WIDE + SLOT_GAP) / (float)look->columns;
+    const bool fills = look->columns > ROW_GROWS && count < look->columns;
+    const float pitch = (ROW_WIDE + SLOT_GAP) / (float)(fills ? count : look->columns);
     for (int i = 0; i < count; i++) {
         const int line = i / look->columns, left_over = count - line * look->columns;
         const int in_line = left_over < look->columns ? left_over : look->columns;
@@ -275,8 +267,12 @@ static const MwuiNode *build(void *state, int *focus_id) {
         add_row(look, &k_bot, count.bots);
         add_count(row, count_y(look), count.bots, "BOT");
     }
-    add_button(HEADCOUNT_ID_CONTINUE, STEEL_CONTINUE, "CONTINUE", &steps[1]);
-    add_button(HEADCOUNT_ID_BACK, STEEL_GO_BACK, "GO BACK", &steps[2]);
+    MwuiNode ways[ACTION_PAIR_NODES];
+    ActionPair_Build(&(const ActionWay){HEADCOUNT_ID_CONTINUE, "=CONTINUE", &steps[1]}, &(const ActionWay){HEADCOUNT_ID_BACK, "=GO BACK", &steps[2]},
+                     0.5f * (float)MWUI_PAGE_COLUMNS, ways);
+    for (int i = 0; i < ACTION_PAIR_NODES; i++) {
+        (void)add(ways[i]);
+    }
     s_page.root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_window, .chrome = PAGE_CHROME_WARRIORS, .children = s_page.node,
                              .child_count = s_page.count};
     return &s_page.root;

@@ -274,7 +274,8 @@ static int build_part(MwuiNode *out, int count, const Pack_Additive *pack, const
                               ? 0
                               : LOCKED_ALPHA;
         const float x = (float)GRID_X + pitch * (float)(slot % columns);
-        const float y = top + HEAD_HIGH + (float)(slot / columns) * ROW_STEP;
+        const int line = slot / columns;
+        const float y = top + HEAD_HIGH + (float)line * ROW_STEP;
         const MwuiCells square = {x, y, wide, CELL_HIGH};
         out[count++] = (MwuiNode){.kind = MWUI_FILL, .alpha = SQUARE_ALPHA, .cells = square};
         count = add_picture(out, count, pack, (Pack_Part)part, at, square, alpha);
@@ -443,6 +444,8 @@ int PackScreen_Open(const char *id, Pack_Part part, const char *entry) {
     if (part == PACK_PART_COUNT)
     {
         const int first = neighbour(&shape, -1, 1);
+        if (first < 0)
+            return MOTECH_ERR_NOT_FOUND;
         part = (Pack_Part)first;
     }
     if (part < 0 || part >= PACK_PART_COUNT || shape.count[part] == 0)
@@ -554,8 +557,8 @@ bool PackScreen_Shown(PackScreenShown *out) {
     for (int slot = 0;
          slot < visible_rows(&shape) * columns && first + slot < shape.count[PACK_PART_LEVELS];
          ++slot) {
-        const Pack_Arena *arena =
-            &pack->arenas[Pack_PartAt(pack, PACK_PART_LEVELS, (size_t)(first + slot))];
+        const int nth = first + slot;
+        const Pack_Arena *arena = &pack->arenas[Pack_PartAt(pack, PACK_PART_LEVELS, (size_t)nth)];
         if (!arena->portrait[0] && out->plan_count < PACK_SCREEN_PLANS)
             out->plans[out->plan_count++] = arena->level;
     }

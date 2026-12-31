@@ -180,6 +180,8 @@ struct MwuiNode {
     MwuiBar bar;          /* a bare row: when it shows the highlight over its box */
     int even;             /* a bare label: 1 draws it with the other such labels of its page at one share of their letters, the
                              one the widest of them needs, so no line of them is smaller than its neighbors */
+    int leads;            /* a choice: 1 makes a pointer press left of its value accept the row as a button does. A press on
+                             the value, and left and right, turn it */
     const char *tall_as;  /* a bare label: words whose size in its box its own never pass, nullptr for none. Shorter words are
                              drawn no taller than these, and longer ones still shrink to fit */
     MwuiAlign align;      /* a label or button: where its words stand */
@@ -193,8 +195,6 @@ struct MwuiNode {
     uint32_t rgb;         /* a fill: its own colour as 0xRRGGBB in place of the two above, 0 for none. An image: the colour its
                              picture is drawn through, 0 for its own colours */
     MwuiSay say;          /* a row: what a press or a turn of it counts as */
-    int leads;            /* a choice: 1 makes a pointer press left of its value accept the row as a button does. A press on
-                             the value, and left and right, turn it */
     int strap;            /* a button: 1 makes it the button on the strap of a console, which the options input presses */
     int wheels;           /* a button: 1 makes a wheel over it answer ADJUST by the sign of the wheel */
     int swipes;           /* a button: 1 makes a drag across it answer ADJUST by its way, right as a wheel up, in place of

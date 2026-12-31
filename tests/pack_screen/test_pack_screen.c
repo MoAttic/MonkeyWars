@@ -104,11 +104,11 @@ static PackScreenShown shown(void) {
 /* Every combination opens on the first part it has, walks down its parts and ends on GO BACK. A
  * part it lacks takes no row. */
 static void check_combinations(void) {
-    for (int mask = 1; mask < 8; ++mask) {
-        make(mask & 1 ? 2 : 0, mask & 2 ? 2 : 0, mask & 4 ? 2 : 0);
+    for (unsigned mask = 1; mask < 8u; ++mask) {
+        make(mask & 1u ? 2 : 0, mask & 2u ? 2 : 0, mask & 4u ? 2 : 0);
         open_on(PACK_PART_COUNT, nullptr);
         for (int part = 0; part < PACK_PART_COUNT; ++part) {
-            if (!(mask >> part & 1))
+            if (!(mask >> (unsigned)part & 1u))
                 continue;
             Test_Check(focus() == PackScreen_Cell((Pack_Part)part, 0) &&
                            shown().part == (Pack_Part)part,
@@ -124,7 +124,7 @@ static void check_combinations(void) {
         press(MWUI_IN_UP);
         Test_Check(focus() != PACK_ROW_BACK, "up returns to the chosen entry");
         for (int part = 0; part < PACK_PART_COUNT; ++part) {
-            const bool has = (mask >> part & 1) != 0;
+            const bool has = (mask >> (unsigned)part & 1u) != 0;
             Test_Check((PackScreen_Open("made", (Pack_Part)part, nullptr) == MOTECH_OK) == has,
                        "only a held part opens");
         }

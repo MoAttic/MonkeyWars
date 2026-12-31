@@ -39,9 +39,9 @@ static inline Pack_List Pack_PartList(Pack_Part part) {
 
 /** Counts the entries of a part, the ones no page shows among them. */
 static inline size_t Pack_PartTotal(const Pack_Additive *pack, Pack_Part part) {
-    const size_t totals[PACK_PART_COUNT] = {pack->character_count, pack->weapon_count,
-                                            pack->arena_count};
-    return totals[part];
+    if (part == PACK_PART_CHARACTERS)
+        return pack->character_count;
+    return part == PACK_PART_WEAPONS ? pack->weapon_count : pack->arena_count;
 }
 
 /** Gives the id of the entry at a place below Pack_PartTotal. */

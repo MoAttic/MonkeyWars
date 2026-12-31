@@ -668,7 +668,7 @@ static void pack_show(MoTechConsole *console, int argc, const char *const *argv)
     if (!pack || !pack_part(console, pack, argc > 2 ? argv[2] : nullptr, &part))
         return;
     const char *entry = argc > 3 ? argv[3] : nullptr;
-    if (entry && Pack_PartFind(pack, part, entry) < 0) {
+    if (entry && part < PACK_PART_COUNT && Pack_PartFind(pack, part, entry) < 0) {
         say(console, "pack: %s has no %s \"%s\"", pack->id, one[part], entry);
         return;
     }

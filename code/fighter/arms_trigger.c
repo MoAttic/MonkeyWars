@@ -192,6 +192,27 @@ float Arms_LaunchShare(const Pack_WeaponMode *mode, float power) {
 }
 
 /**
+ * Steps hands that have no shot ready: they reload when rounds remain and else click on a press.
+ * @param hands The hands.
+ * @param ammo The ammunition of the weapon.
+ * @param stocked Whether rounds for a shot remain.
+ * @param pressed Whether the trigger was pressed in this step.
+ * @param answer Receives the cues.
+ */
+static void run_dry(ArmsHands *hands, const Pack_WeaponAmmo *ammo, bool stocked, bool pressed, ArmsAnswer *answer) {
+    hands->wound = 0.0f;
+    if (hands->phase == ARMS_WINDING)
+        begin(hands, ARMS_READY);
+    if (stocked && hands->wait <= 0.0f) {
+        begin(hands, ARMS_RELOADING);
+        hands->reload = ammo->reload_seconds;
+        answer->cues |= ARMS_CUE_RELOAD;
+    } else if (!stocked && pressed) {
+        answer->cues |= ARMS_CUE_EMPTY;
+    }
+}
+
+/**
  * Steps the hands.
  * @param hands The hands.
  * @param ammo The ammunition of the weapon.
@@ -218,16 +239,7 @@ ArmsAnswer Arms_Step(ArmsHands *hands, const Pack_WeaponAmmo *ammo, const Pack_W
     const bool stocked = Arms_Armed(ammo, mode, input->rounds);
     const bool unloaded = ammo->magazine > 0 && input->loaded < cost;
     if (!stocked || unloaded) {
-        hands->wound = 0.0f;
-        if (hands->phase == ARMS_WINDING)
-            begin(hands, ARMS_READY);
-        if (stocked && hands->wait <= 0.0f) {
-            begin(hands, ARMS_RELOADING);
-            hands->reload = ammo->reload_seconds;
-            answer.cues |= ARMS_CUE_RELOAD;
-        } else if (!stocked && pressed) {
-            answer.cues |= ARMS_CUE_EMPTY;
-        }
+        run_dry(hands, ammo, stocked, pressed, &answer);
         hands->held = input->held;
         return answer;
     }

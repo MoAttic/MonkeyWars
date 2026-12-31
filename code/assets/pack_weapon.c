@@ -523,6 +523,20 @@ static bool flashes(const Pack_WeaponMode *mode) {
 }
 
 /**
+ * Checks that the windup and the projectile of a mode fit its trigger.
+ * @param reader The reader.
+ * @param mode The mode.
+ * @return True when they fit.
+ */
+static bool trigger_fits(const Reader *reader, const Pack_WeaponMode *mode) {
+    const bool draws = mode->trigger == PACK_TRIGGER_DRAW;
+    const bool waits = draws || mode->trigger == PACK_TRIGGER_SPIN || mode->trigger == PACK_TRIGGER_CHARGE;
+    if (waits != (mode->windup > 0.0f))
+        return wrong(reader, "windup does not fit the trigger %s", TRIGGERS[mode->trigger]);
+    return !draws || throws(mode->kind) || wrong(reader, "draw is for a mode that throws a projectile");
+}
+
+/**
  * Checks what the kind and the trigger of a mode ask of its other fields.
  * @param reader The reader.
  * @param mode The mode, which stands in the weapon.
@@ -532,8 +546,6 @@ static bool flashes(const Pack_WeaponMode *mode) {
 static bool mode_fits(const Reader *reader, const Pack_WeaponMode *mode, const Pack_WeaponSpec *spec) {
     const bool flies = throws(mode->kind);
     const bool turns = mode->kind == PACK_FIRE_HOMING || Pack_WeaponReturns(spec);
-    const bool draws = mode->trigger == PACK_TRIGGER_DRAW;
-    const bool waits = draws || mode->trigger == PACK_TRIGGER_SPIN || mode->trigger == PACK_TRIGGER_CHARGE;
     if (flies != (mode->projectile.model[0] != '\0'))
         return wrong(reader, "%s and projectile do not fit", KINDS[mode->kind]);
     if (mode->kind == PACK_FIRE_EXPLOSIVE && !(mode->splash_radius > 0.0f))
@@ -542,10 +554,8 @@ static bool mode_fits(const Reader *reader, const Pack_WeaponMode *mode, const P
         return wrong(reader, "beam has no beam");
     if (turns != (mode->projectile.turn_rate > 0.0f))
         return wrong(reader, "turn_rate is over 0 for homing and for a boomerang alone");
-    if (waits != (mode->windup > 0.0f))
-        return wrong(reader, "windup does not fit the trigger %s", TRIGGERS[mode->trigger]);
-    if (draws && !flies)
-        return wrong(reader, "draw is for a mode that throws a projectile");
+    if (!trigger_fits(reader, mode))
+        return false;
     if (spec->suppressed && flashes(mode))
         return wrong(reader, "a suppressed weapon has no muzzle_fx, no muzzle_light and no beam");
     return spec->ammo.store != PACK_AMMO_NONE || mode->cost == 0 || wrong(reader, "cost is over 0 without ammunition");
@@ -915,7 +925,8 @@ static bool read_second(const Reader *reader, const Com_Json *doc, Pack_WeaponSp
     const bool swaps = spec->second_button == PACK_SECOND_AMMO_SWAP;
     if (swaps != Com_JsonContains(doc, "alt_ammo_icon"))
         return wrong(reader, "alt_ammo_icon stands with ammo_swap and with ammo_swap alone");
-    if (swaps && (spec->ammo.store == PACK_AMMO_NONE || spec->ammo.magazine > 0))
+    const bool unfed = spec->ammo.store == PACK_AMMO_NONE || spec->ammo.magazine > 0;
+    if (swaps && unfed)
         return wrong(reader, "ammo_swap needs ammunition and no magazine");
     if (swaps)
         return file(reader, doc, "alt_ammo_icon", MOTECH_ASSET_IMAGE, spec->alt_ammo_icon);

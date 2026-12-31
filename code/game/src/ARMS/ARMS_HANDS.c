@@ -537,6 +537,45 @@ static s16 kept_rounds(const SharedPlayer *player, const Pack_AmmoPool *pool) {
 }
 
 /**
+ * Adds the rounds of a pickup to each pool that a weapon feeds from, once for a pool that both modes share.
+ * @param player The player.
+ * @param spec The weapon.
+ * @param kept The rounds the player kept of the pool of each mode.
+ */
+static void fill_pools(SharedPlayer *player, const Pack_WeaponSpec *spec, const s16 kept[PACK_WEAPON_MODES]) {
+    for (uint32_t m = 0; m < spec->mode_count; ++m) {
+        const Pack_AmmoPool *pool = spec->modes[m].pool;
+        const bool repeats = m > 0 && pool == spec->ammo.pool;
+        if (pool == NULL || repeats)
+            continue;
+        PoolHeld *pooled = &player->pools[Weapon_PoolPlace(player, pool)];
+        pooled->rounds = kept[m];
+        Weapon_PoolAdd(pooled, pool->pickup_amount);
+    }
+}
+
+/**
+ * Counts one more take of a pickup.
+ * @param pickup The pickup.
+ */
+static void note_taken(const void *pickup) {
+    struct Taken *row = taken_of(pickup);
+    if (row == NULL) {
+        if (s_taken_count == s_taken_room) {
+            const size_t room = s_taken_room == 0 ? 16 : s_taken_room * 2;
+            struct Taken *grown = realloc(s_taken, room * sizeof *grown);
+            if (grown == NULL)
+                G_Fatal("Arms: no memory for %zu pickups", room);
+            s_taken = grown;
+            s_taken_room = room;
+        }
+        row = &s_taken[s_taken_count++];
+        *row = (struct Taken){pickup, 0};
+    }
+    row->turn++;
+}
+
+/**
  * Hands a pack weapon from a pickup to a player.
  * @param player The player.
  * @param pickup The pickup.
@@ -553,30 +592,10 @@ bool PackArms_Take(SharedPlayer *player, const void *pickup, s32 number) {
         return false;
     const Arm *arm = Arms_Of((int)number);
     const Pack_WeaponAmmo *ammo = &arm->spec->ammo;
-    for (uint32_t m = 0; m < arm->spec->mode_count; ++m) {
-        const Pack_AmmoPool *pool = arm->spec->modes[m].pool;
-        if (pool == NULL || (m > 0 && pool == ammo->pool))
-            continue;
-        PoolHeld *pooled = &player->pools[Weapon_PoolPlace(player, pool)];
-        pooled->rounds = kept[m];
-        Weapon_PoolAdd(pooled, pool->pickup_amount);
-    }
+    fill_pools(player, arm->spec, kept);
     if (ammo->pool == NULL && ammo->store != PACK_AMMO_NONE)
         (void)Player_AddAmmo(player, arm->shared[0].store, (int)ammo->pickup);
-    struct Taken *row = taken_of(pickup);
-    if (row == NULL) {
-        if (s_taken_count == s_taken_room) {
-            const size_t room = s_taken_room == 0 ? 16 : s_taken_room * 2;
-            struct Taken *grown = realloc(s_taken, room * sizeof *grown);
-            if (grown == NULL)
-                G_Fatal("Arms: no memory for %zu pickups", room);
-            s_taken = grown;
-            s_taken_room = room;
-        }
-        row = &s_taken[s_taken_count++];
-        *row = (struct Taken){pickup, 0};
-    }
-    row->turn++;
+    note_taken(pickup);
     player->weaponWheel.m_DisplaySlot = place;
     if (player->view != NULL) {
         Gsky_StartFade(player->view, 128, 50, 50, 75, 0, 0, 2);

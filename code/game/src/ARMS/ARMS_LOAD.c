@@ -421,7 +421,8 @@ bool PackArms_Give(SharedPlayer *player, s32 number, s32 place) {
     const bool used[PACK_WEAPON_MODES] = {Weapon_PoolUsed(player, pools[0]), Weapon_PoolUsed(player, pools[1])};
     *held = (WeaponHeld){.record = &arm->record, .number = (s16)number, .loaded = 0, .owned = 1};
     for (size_t m = 0; m < PACK_WEAPON_MODES; ++m) {
-        if (pools[m] != NULL && (m == 0 || pools[m] != pools[0]))
+        const bool first = m == 0 || pools[m] != pools[0];
+        if (pools[m] != NULL && first)
             join_pool(player, pools[m], used[m]);
     }
     return true;

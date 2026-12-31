@@ -351,6 +351,16 @@ static u32 PlaceSmoke(const R_SmokeCloud *cloud, const FxView *view, FxRecord re
     return count;
 }
 
+/* How far before a wall or the floor a plume starts to fade. */
+static f32 SmokeSoft(const R_SmokeCloud *cloud) {
+    f32 largest = 0.0f;
+
+    for (size_t i = 0; i < cloud->puff_count; i++) {
+        largest = fmaxf(largest, cloud->puffs[i].radius);
+    }
+    return R_SoftSmoke(largest);
+}
+
 /* The smoke of the blasts, one draw a plume. Its picture runs from the dark to the light colour of the plume, so the lumps
  * of a cloud stand out from a dark and from a bright wall in either lighting. */
 static bool DrawSmoke(void) {
@@ -368,7 +378,6 @@ static bool DrawSmoke(void) {
     }
     Effect_Begin();
     Effect_SetBlend(R_BLEND_ALPHA);
-    Effect_SetSoft(R_SOFT_SMOKE);
     Effect_SetMix(R_MIX_DUOTONE_FADED);
     Effect_SetVertexColor(true);
     Effect_SetIntensity(R_Smoke_Mask(R_SMOKE_MASK_BILLOW), R_SMOKE_MASK_SIZE, R_SMOKE_MASK_SIZE);
@@ -380,6 +389,7 @@ static bool DrawSmoke(void) {
             continue;
         }
         PlaceRecords(cloud->origin, FX_SMOKE_STEPS);
+        Effect_SetSoft(SmokeSoft(cloud));
         Effect_SetPrim(FxByte(cloud->light[0]), FxByte(cloud->light[1]), FxByte(cloud->light[2]), 255);
         Effect_SetEnv(FxByte(cloud->dark[0]), FxByte(cloud->dark[1]), FxByte(cloud->dark[2]), 255);
         Effect_Check(Effect_DrawTriangles(records, puffs * 4, indices, puffs * 6));

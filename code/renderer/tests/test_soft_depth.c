@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stddef.h>
 
+#include "renderer/r_draw.h"
 #include "renderer/r_soft.h"
 #include "sys/sys_gpu_depth.h"
 #include "test_check.h"
@@ -106,6 +107,13 @@ static void check_share(void) {
 
 static void check_ranges(void) {
     Test_Check(R_SOFT_SMOKE >= 0.5f * METRE && R_SOFT_SMOKE <= METRE, "smoke fades over half a metre to a metre");
+    Test_Check(R_SoftSmoke(0.96f * METRE) >= 0.5f * METRE && R_SoftSmoke(4.3f * METRE) == R_SOFT_SMOKE,
+               "a blast fades so from its first puff on");
+    /* Dust lies 0.4 metres before the wall it came from. */
+    for (int tenths = 1; tenths <= 24; ++tenths) {
+        const float soft = R_SoftSmoke(0.1f * (float)tenths * METRE);
+        Test_Check(soft > 0.0f && soft_share(500.0f + 0.4f * METRE, 500.0f, 1.0f / soft) > 0.5f, "dust on a wall stays in sight");
+    }
     Test_Check(R_SoftSprite(0.1f * METRE) == 0.0f && R_SoftSprite(0.5f * METRE) == 0.0f, "a spark on a wall stays");
     Test_Check(R_SoftSprite(METRE) == R_SOFT_SPRITE && R_SoftSprite(4.0f * METRE) == R_SOFT_SPRITE, "a fire has the whole fade");
     Test_Check(fabsf(R_SoftSprite(0.75f * METRE) - 0.25f * METRE) < 1e-3f, "the fade grows with the sprite");

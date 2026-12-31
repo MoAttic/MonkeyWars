@@ -603,7 +603,7 @@ int main(int argc, char **argv)
     Sys_EngineBind(engine);
     test_inventory();
     size_t at = 0;
-    while (at < sizeof behaviours / sizeof behaviours[0] && strcmp(argv[1], behaviours[at].name)) ++at;
+    while (at < sizeof behaviours / sizeof behaviours[0] && strcmp(argv[1], behaviours[at].name) != 0) ++at;
     Test_Check(at < sizeof behaviours / sizeof behaviours[0], "no behaviour of that name");
     for (int weapon = 0; weapon < WEAPONS; ++weapon) behaviours[at].run(weapon);
     Sys_EngineBind(nullptr);

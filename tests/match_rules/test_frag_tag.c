@@ -262,7 +262,7 @@ static void check_round_end(void) {
 
 /** The model and the aim icon follow the record. */
 static void check_views(void) {
-    CGameStatus *rules = start_match(DUEL);
+    start_match(DUEL);
     SharedPlayer *player = &s_players[0];
     G_MonkeyMark(player->record);
     Player_StartPlayerAnimation(player, 1);

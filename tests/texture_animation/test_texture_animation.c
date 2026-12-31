@@ -22,6 +22,7 @@
 #include "TEXTURE/TEXTURE_KEY.H"
 #include "WEAPONS/WEAPON_RACK.H"
 #include "assets/tests/pack_fixture.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_rng.h"
 #include "qcommon/com_threads.h"
 #include "renderer/r_model.h"
@@ -133,7 +134,7 @@ static void texture_fill(int which, u8 format, u8 red, const char *root)
         char path[80];
         const u8 scan[5] = {0, (u8)(red + i), 255, 255, 255};
         t->texels[i][0] = which == BLANK_END && i == FRAMES - 1 ? 0 : (u8)(16 * (i + 1));
-        snprintf(path, sizeof path, "textures/world/%016llx_%016llx.png",
+        Com_Text(path, sizeof path, "textures/world/%016llx_%016llx.png",
                  (unsigned long long)Texture_FrameKey(t->info, t->texels[i], 4),
                  (unsigned long long)Texture_PaletteKey(t->colours, sizeof t->colours));
         fx_write(root, "base", path, file, fx_png(file, 1, 1, 8, 6, 0, nullptr, 0, scan, sizeof scan));
@@ -400,7 +401,7 @@ static const R_Pass *sprite_passes(Sprite sprite, size_t passes)
     for (int i = 0; i < 2; ++i)
         particle.mtx[i] = placement;
     for (int i = 0; i < 4; ++i)
-        view.worldToView[i * 5] = 1.0f;
+        view.worldToView[(size_t)i * 5] = 1.0f;
     frame_open();
     Particle_DrawSprite(&particle, &view);
     return frame_close(passes, passes ? "a sprite is one pass" : "a frame with no picture draws nothing");

@@ -2,6 +2,7 @@
 /* Verifies MonkeyWars links Shimmy's Linux X11 backend with runtime dlopen of libX11.so.6 and
  * keeps Wayland first in the default backend selection order. */
 #include "packaging/native/inst_shimmy.h"
+#include "qcommon/com_format.h"
 #include "shimmy/linux_backend.h"
 
 #include <errno.h>
@@ -42,7 +43,7 @@ int main(void) {
     }
 
     char runtime_dir[256];
-    snprintf(runtime_dir, sizeof runtime_dir, "/tmp/mw_x11_backend_%ld", (long)getpid());
+    Com_Text(runtime_dir, sizeof runtime_dir, "/tmp/mw_x11_backend_%ld", (long)getpid());
     if (mkdir(runtime_dir, 0700) != 0 && errno != EEXIST) {
         (void)fprintf(stderr, "FAIL: mkdir %s: %s\n",runtime_dir, strerror(errno));
         return 1;

@@ -39,7 +39,7 @@ static int source_has(const char *path, const char *needle) {
     }
     const size_t length = fread(text, 1, sizeof text - 1, file);
     text[length] = '\0';
-    fclose(file);
+    Test_Check(fclose(file) == 0, "the file closes");
     return strstr(text, needle) != NULL;
 }
 

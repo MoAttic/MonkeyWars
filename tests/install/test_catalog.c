@@ -27,6 +27,7 @@
 #include "packaging/native/inst_text.h"
 #include "packaging/native/inst_world.h"
 #include "packaging/native/tests/export_support.h"
+#include "qcommon/com_format.h"
 
 enum { SKIPPED = 77, CARTS = 5, COUNT_OF_LANGUAGES = 4 };
 
@@ -165,7 +166,7 @@ static void build_menu(Cart *c, size_t languages)
         uint8_t *r = a + TEXTURES + 28 * i;
         put_be16(r + 8, shapes[i].bits), put_be16(r + 10, shapes[i].width), put_be16(r + 12, shapes[i].height);
         put_be32(r + 20, (uint32_t)(8 * i));
-        snprintf(path, sizeof path, "textures/ui/%04zu.png", i);
+        Com_Text(path, sizeof path, "textures/ui/%04zu.png", i);
         want(c, shapes[i].width, shapes[i].height, path);
     }
     for (unsigned f = 0; f < 2; ++f) {
@@ -272,7 +273,7 @@ static size_t build_texture(Cart *c, uint8_t *out, unsigned format)
             for (unsigned m = 0; m < inst_images_modes(format); ++m) {
                 char name[48], path[INST_CATALOG_PATH];
                 Test_Check(!inst_images_variation_name(out, size, f, p, m, name, sizeof name), "an image has a name");
-                snprintf(path, sizeof path, INST_IMAGES_DIR "/%s", name);
+                Com_Text(path, sizeof path, INST_IMAGES_DIR "/%s", name);
                 want(c, shape.width, shape.height, path);
             }
     return size;
@@ -317,7 +318,7 @@ static void build_world(Cart *c)
     for (size_t g = 0; g < 24; ++g) {
         memcpy(group[g], word, 4);
         group_sizes[g] = 4;
-        snprintf(path, sizeof path, "data/world/%s.bin", inst_level_root_name(g));
+        Com_Text(path, sizeof path, "data/world/%s.bin", inst_level_root_name(g));
         want(c, 0, 0, path);
     }
     /* group 0: an object of two variants and one clip, and an object of one variant and none */
@@ -337,7 +338,7 @@ static void build_world(Cart *c)
     list[0] = level, sizes[0] = pack_build(level, words, word_sizes, 13);
     group_sizes[5] = pack_build(group[5], list, sizes, 1);
     for (size_t s = 0; s < 13; ++s) {
-        snprintf(path, sizeof path, "levels/0000/%s.bin", inst_level_section_name(s));
+        Com_Text(path, sizeof path, "levels/0000/%s.bin", inst_level_section_name(s));
         want(c, 0, 0, path);
     }
     list[0] = small[2], sizes[0] = build_sprite(c, small[2], 0, 5, 3);
@@ -441,7 +442,7 @@ static int finish(const Cart *c, size_t left_out, size_t resized, char **json, s
 static void has_table(const char *json, const char *name, size_t count)
 {
     char text[128];
-    snprintf(text, sizeof text, "{\"name\":\"%s\",\"count\":%zu}", name, count);
+    Com_Text(text, sizeof text, "{\"name\":\"%s\",\"count\":%zu}", name, count);
     Test_Check(strstr(json, text) != nullptr, text);
 }
 
@@ -473,7 +474,7 @@ static void sweep(const Edition *edition, bool every_file)
         if (l < edition->message_languages) snprintf(text, sizeof text, "boot/messages/%s", code), has_table(json, text, MESSAGE_ROWS);
     }
     for (size_t i = 0; i < SHAPES; ++i) {
-        snprintf(text, sizeof text, "\"width\":%u,\"height\":%u,\"path\":\"textures/ui/%04zu.png\"}", shapes[i].width,
+        Com_Text(text, sizeof text, "\"width\":%u,\"height\":%u,\"path\":\"textures/ui/%04zu.png\"}", shapes[i].width,
                  shapes[i].height, i);
         Test_Check(strstr(json, text) != nullptr, text);
     }
@@ -572,7 +573,7 @@ static void text_export(const Edition *edition)
         const char *code = inst_i18n_cart_code(edition->cart, l);
         Test_Check(!inst_text_path(path, sizeof path, INST_TEXT_MESSAGES, code), "a path");
         const CapturedFile *f = capture_find(path);
-        snprintf(text, sizeof text,
+        Com_Text(text, sizeof text,
                  "{\"language\":\"%s\",\"strings\":[\n\"GO\",\n\"caf\xc3\xa9 \\\"5\\\\6\\\"\",\n\"\",\n[\"ONE\",\"TWO\"]\n]}\n", code);
         Test_Check(f && f->size == strlen(text) && !memcmp(f->bytes, text, f->size), "the messages are the cartridge's, as UTF-8");
     }
@@ -671,7 +672,7 @@ static size_t check_rows(const Pack_Pk3 *pk3, char *json)
 static bool has_sound(const char *json, unsigned id)
 {
     char row[32];
-    snprintf(row, sizeof row, "{\"id\":%u,", id);
+    Com_Text(row, sizeof row, "{\"id\":%u,", id);
     return strstr(json, row) != nullptr;
 }
 
@@ -717,7 +718,7 @@ static void real_cart(const Edition *edition, const char *path, const char *work
     char user[INST_PATH], pack[INST_PATH], err[512] = "", text[256];
     InstRom rom;
     size_t size = 0;
-    snprintf(user, sizeof user, "%s/user-%s", work, edition->cart);
+    Com_Text(user, sizeof user, "%s/user-%s", work, edition->cart);
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK && !inst_user_prepare(user), "a clean user tree");
     Test_Check(inst_rom_load(&rom, &inst_game, path) == INST_ROM_SUPPORTED && !strcmp(rom.dump->id, edition->cart), edition->cart);
     Test_Check(!inst_assets_extract_pk3(&inst_game, user, &rom, nullptr, nullptr, nullptr, pack, sizeof pack, err, sizeof err), err);
@@ -742,7 +743,7 @@ static void real_cart(const Edition *edition, const char *path, const char *work
     Test_Check(!inst_text_path(name, sizeof name, INST_TEXT_MENU, inst_i18n_cart_code(edition->cart, 0)), "the first language");
     char *menu = pack_text(pk3, name, &size);
     char *second = strstr(menu, ",\n");
-    snprintf(text, sizeof text, ",\n\"%s\",", edition->second_string);
+    Com_Text(text, sizeof text, ",\n\"%s\",", edition->second_string);
     Test_Check(second && !strncmp(second, text, strlen(text)), "the menu text is in table order");
     free(menu);
     for (size_t l = 0; l < edition->message_languages; ++l) {
@@ -758,9 +759,9 @@ static void real_cart(const Edition *edition, const char *path, const char *work
     void *widths = nullptr;
     Test_Check(Pack_Pk3Read(pk3, INST_IMAGES_HUD_FONT_WIDTHS, 96, &widths, &size) == MOTECH_OK && size == 96, "the HUD font widths");
     for (unsigned ch = 33; ch < 128; ++ch) {
-        snprintf(text, sizeof text, "[%u,", ch);
+        Com_Text(text, sizeof text, "[%u,", ch);
         const bool named = (strstr(pairs, text) && ch != '&' && ch != '_') || ch == '%', drawn = ((const uint8_t *)widths)[ch - 32] != 0;
-        snprintf(text, sizeof text, "%s: HUD character %u", edition->cart, ch);
+        Com_Text(text, sizeof text, "%s: HUD character %u", edition->cart, ch);
         Test_Check(named == drawn, text);
     }
     free(widths);
@@ -781,13 +782,13 @@ static int run_real(const char *roms, const char *work)
     size_t ran = 0;
     for (size_t i = 0; i < CARTS; ++i) {
         char path[INST_PATH];
-        snprintf(path, sizeof path, "%s/baserom.%s.z64", roms, editions[i].cart);
+        Com_Text(path, sizeof path, "%s/baserom.%s.z64", roms, editions[i].cart);
         FILE *f = fopen(path, "rb");
         if (!f) {
             printf("catalog %s: no ROM, skipped\n", editions[i].cart);
             continue;
         }
-        fclose(f);
+        Test_Check(fclose(f) == 0, "the file closes");
         real_cart(&editions[i], path, work);
         ++ran;
     }

@@ -55,7 +55,7 @@ static void check_cards(unsigned mask)
 {
     IN_PadStatusAll(g_controllerQueryStatus);
     for (int port = 0; port < IN_PLAYERS; port++)
-        Test_Check(Control_IsControllerPakPresent(port) == (int)(mask >> port & 1u), "the port reports its own card");
+        Test_Check(Control_IsControllerPakPresent(port) == (int)(mask >> (unsigned)port & 1u), "the port reports its own card");
 }
 
 /** Queries the pads and tracks the cards once a frame for one second. */
@@ -133,7 +133,7 @@ int main(void)
     for (int port = 0; port < IN_PLAYERS; port++) {
         Test_Check(Control_IsControllerConnected(port) == 1, "a controller without a card is connected");
         set_card(port, true);
-        check_cards(1u << port);
+        check_cards(1u << (unsigned)port);
         set_card(port, false);
     }
 

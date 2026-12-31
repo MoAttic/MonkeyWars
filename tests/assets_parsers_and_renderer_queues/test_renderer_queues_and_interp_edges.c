@@ -256,6 +256,8 @@ static bool decode(void *context, const unsigned char *input, size_t size, R_Dec
     decoder->last_size = size;
     if (size && input[0] == 'x') {
         out->rgba = malloc(4); /* a refusing decoder's buffer is the cache's to free */
+        if (!out->rgba)
+            abort();
         return false;
     }
     if (size && input[0] == 'n')

@@ -7,6 +7,7 @@
 #include "cl_runner_match.h"
 #include "cl_runner_script.h"
 #include "cl_runner_stats.h"
+#include "qcommon/com_format.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -99,9 +100,9 @@ static void test_catalog(void)
     for (int humans = 1; humans <= 4; ++humans) {
         char id[40];
         if (humans == 1)
-            snprintf(id, sizeof id, "1p-hopeless");
+            Com_Text(id, sizeof id, "1p-hopeless");
         else
-            snprintf(id, sizeof id, "%dp-splitscreen-hopeless", humans);
+            Com_Text(id, sizeof id, "%dp-splitscreen-hopeless", humans);
         const RunnerScenario *s = runner_scenario_find(id);
         CHECK(s && s->priority == 1 && s->gated && s->match.humans == humans && s->match.level == 27, "%s", id);
     }
@@ -701,7 +702,7 @@ static void test_permutations(void)
                   (s->match.kind == 1 || s->match.kind == 2),
               "%s match", s->id);
         char want[32];
-        snprintf(want, sizeof want, "match-%dp", s->match.humans);
+        Com_Text(want, sizeof want, "match-%dp", s->match.humans);
         CHECK(!strncmp(s->id, want, strlen(want)), "%s id names its player count", s->id);
     }
     /* Every level, player count and kind appears once. */

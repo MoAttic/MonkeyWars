@@ -4,6 +4,7 @@
  * it on and which no platform overrides. The real MoTech engine and cvar table run, and only the two hooks are fakes. */
 #include "../../code/client/cl_framerate.h"
 #include "motech/engine.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_threads.h"
 #include "sys/sys_cvars.h"
 #include "../test_check.h"
@@ -29,7 +30,7 @@ static char last[CL_FRAMERATE_MESSAGE];
  */
 static void capture(void *user, const char *text) {
     (void)user;
-    snprintf(last, sizeof last, "%s", text);
+    Com_Text(last, sizeof last, "%s", text);
 }
 
 /**
@@ -46,7 +47,7 @@ static bool apply(void *context, int requested, int *effective, char *error, siz
     Native *native = context;
     ++native->calls;
     if (native->calls == native->fail_at) {
-        snprintf(error, capacity, "display refused");
+        Com_Text(error, capacity, "display refused");
         return false;
     }
     native->native = native->forced_effective >= 0 ? native->forced_effective : requested;
@@ -67,7 +68,7 @@ static bool save(void *context, MoTechConfig *config, char *error, size_t capaci
     Native *native = context;
     Test_Check(config != nullptr, "the save hook gets the engine config");
     if (native->fail_save) {
-        snprintf(error, capacity, "disk full");
+        Com_Text(error, capacity, "disk full");
         return false;
     }
     ++native->saves;

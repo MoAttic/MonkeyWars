@@ -137,6 +137,9 @@ int TrialsFlow_Loadout(s32 player, int *badges, int most);
 /** Tells whether a player may carry a weapon in the chooser. Outside a run every weapon goes. */
 bool TrialsFlow_WeaponOpen(s32 player, s32 weapon);
 
+/** Tells whether the chooser shows the weapons of a player from the top slot down with no gap, as it does in The Netherscape. */
+bool TrialsFlow_RackPacked(s32 player);
+
 /**
  * Shows in the chooser what a player carries.
  * @param values Receives the entry of each column, -1 for an empty one and for every one outside a run.

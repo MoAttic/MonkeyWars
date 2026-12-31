@@ -143,6 +143,8 @@ typedef struct UI_SelectLoadout {
     bool seated;
     bool choosing;
     bool fixed;                          /* the character keeps its own weapons and has no item to turn */
+    bool packed;                         /* the weapons stand from the top slot down with no gap, else each in the slot of its column */
+    bool spare[UI_SELECT_EQUIP_COLUMNS]; /* of a packed rack: an empty column an owned weapon could fill, which stands under the weapons */
     int column;                          /* the column under the cursor, UI_SELECT_EQUIP_COLUMNS for OK */
     int badge[UI_SELECT_EQUIP_COLUMNS];  /* the badge of each item (weapon_icon.h), -1 for a free slot */
     char item[UI_SELECT_TEXT];           /* the name of the item under the cursor, empty on OK */

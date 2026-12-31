@@ -874,6 +874,15 @@ bool TrialsFlow_WeaponOpen(s32 player, s32 weapon) {
 }
 
 /**
+ * Tells whether the chooser shows the weapons of a player from the top slot down with no gap, as it does in The Netherscape.
+ * @param player The player.
+ * @return True for a player of an endless run.
+ */
+bool TrialsFlow_RackPacked(s32 player) {
+    return run_seat(player) >= 0 && s_run.provider->endless;
+}
+
+/**
  * Shows in the chooser what a player carries.
  * @param player The player.
  * @param values Receives the entry of each column, -1 for an empty one and for every one outside a run.

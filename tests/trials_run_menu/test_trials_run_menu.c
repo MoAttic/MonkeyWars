@@ -223,6 +223,55 @@ static void loadout_comes_back(void) {
                "the run and its save carry it");
 }
 
+/** Tells whether a seat of a run owns a weapon that fits a slot and that no slot of it carries. */
+static bool could_fill(const TrialsRun *run, int seat, int slot) {
+    for (int weapon = 1; weapon < TRIALS_WEAPONS; weapon++) {
+        const bool carried = memchr(run->seat[seat].weapon, weapon, sizeof run->seat[seat].weapon) != nullptr;
+        if (!carried && TrialsRun_Owns(run, seat, weapon) && TrialsRun_Fits(slot, weapon)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** The chooser of a climb is packed. An empty column is spare when the player owns a weapon for it, as the two of a climb own the start
+ * of each other, and any other one stays empty whatever is pressed. The run of an authored map keeps the slots of the cartridge. */
+static void racks_of_a_climb_are_packed(void) {
+    int spares = 0, shut = 0;
+    for (unsigned seed = 1; seed <= SEEDS; seed++) {
+        const int seats = 1 + (int)(seed % 2);
+        TrialsRun *run = climb(seed, seats, FIGHTER);
+        Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_LOADOUT, 0) == MOTECH_OK, "the chooser opens");
+        for (int seat = 0; seat < seats; seat++) {
+            Test_Check(racks()[seat].packed, "a rack of The Netherscape is packed");
+            for (int column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
+                const bool empty = run->seat[seat].weapon[column] == TRIALS_NO_WEAPON;
+                const bool spare = empty && could_fill(run, seat, column);
+                Test_Check(racks()[seat].spare[column] == spare, "a column is spare when an owned weapon could fill it");
+                spares += spare;
+                shut += empty && !spare;
+            }
+        }
+        for (int column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
+            const UI_SelectLoadout before = racks()[0];
+            Test_Check(act(MWUI_ACT_ACTIVATE, UI_SelectEquipRow(0, column), 0) == MOTECH_OK, "a column is pressed");
+            Test_Check((racks()[0].badge[column] >= 0) == (before.badge[column] >= 0 || before.spare[column]), "a spare column fills and a shut one never does");
+        }
+        TrialsProvider authored = *run->provider;
+        authored.endless = false;
+        const TrialsProvider *endless = run->provider;
+        run->provider = &authored;
+        for (int seat = 0; seat < seats; seat++) {
+            Test_Check(!racks()[seat].packed, "a rack of any other run keeps its slots");
+        }
+        run->provider = endless;
+    }
+    Test_Check(spares > 0 && shut > 0, "the climbs had both kinds of empty columns");
+
+    (void)climb(3, 1, FIGHTER_FIXED);
+    Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_LOADOUT, 0) == MOTECH_OK && racks()->fixed && !racks()->packed, "fixed weapons have nothing to pack");
+}
+
 /** Whatever a climb drew and wherever the cursor turns, a confirm leads back to the map. */
 static void confirm_never_sticks(void) {
     for (unsigned seed = 1; seed <= SEEDS; seed++) {
@@ -470,6 +519,7 @@ int main(void) {
     UI_ScreensTrials();
     rooms_start_at_once();
     loadout_comes_back();
+    racks_of_a_climb_are_packed();
     confirm_never_sticks();
     refusal_opens_the_racks();
     fixed_weapons_show();

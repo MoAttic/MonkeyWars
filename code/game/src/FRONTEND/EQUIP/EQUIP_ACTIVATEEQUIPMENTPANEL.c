@@ -96,21 +96,18 @@ static s32 paired_column(s32 column) {
 }
 
 /**
- * Turns the item of the column under a player's cursor to the next one that no paired column holds and that the player may
- * take. With none of those the column stays as it is, and an empty one stays empty.
+ * Finds the item a column turns to: the next one that no paired column holds and that the player may take.
  * @param player Player slot.
- * @param step Below zero turns back, any other value turns forward.
+ * @param category Equipment column. OK has no item.
+ * @param step Below zero looks back, any other value looks forward.
+ * @return The index of the item in its column, or -1 when there is no other one.
  */
-void Equip_CycleEquipmentChoice(s32 player, s32 step) {
-    EquipmentPanel *panel = rack_panel(player);
-
-    if (panel == nullptr || panel->mode != EQUIP_MODE_FREE) {
-        return;
-    }
-    const s32 category = panel->selection;
+static s32 next_item(s32 player, s32 category, s32 step) {
+    const EquipmentPanel *panel = rack_panel(player);
     const s32 count = Equip_ItemCount(category);
-    if (count == 0) {
-        return;
+
+    if (panel == nullptr || panel->mode != EQUIP_MODE_FREE || count == 0) {
+        return -1;
     }
     const s32 pair = paired_column(category);
     const s32 turn = step < 0 ? -1 : 1;
@@ -123,10 +120,33 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
         value = (value + turn + count) % count;
         const bool taken = panel->values[category] == value || panel->values[pair] == value;
         if (!taken && !item_shut(player, category, value)) {
-            Equip_ShowEquipChoice(player, category, value);
-            panel->values[category] = value;
-            return;
+            return value;
         }
+    }
+    return -1;
+}
+
+bool Equip_ColumnTurns(s32 player, s32 column) {
+    return next_item(player, column, 1) >= 0;
+}
+
+/**
+ * Turns the item of the column under a player's cursor to the next one that no paired column holds and that the player may
+ * take. With none of those the column stays as it is, and an empty one stays empty.
+ * @param player Player slot.
+ * @param step Below zero turns back, any other value turns forward.
+ */
+void Equip_CycleEquipmentChoice(s32 player, s32 step) {
+    EquipmentPanel *panel = rack_panel(player);
+
+    if (panel == nullptr) {
+        return;
+    }
+    const s32 category = panel->selection;
+    const s32 value = next_item(player, category, step);
+    if (value >= 0) {
+        Equip_ShowEquipChoice(player, category, value);
+        panel->values[category] = value;
     }
 }
 

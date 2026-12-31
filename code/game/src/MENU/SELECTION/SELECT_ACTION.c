@@ -17,6 +17,7 @@
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
+#include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
 #include "PORT/FIGHTER_ROSTER.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
@@ -35,8 +36,6 @@ extern void *g_characterSelectionMenu;
 extern struct ResultsHeadingCharacter g_resultCharacterHeadings[]; /* by roster row */
 
 extern s32 Selection_DestroyCharacterSelectionMenu(void);
-extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
-extern void Equip_CycleEquipmentChoice(s32 player, s32 step);
 
 /**
  * Keeps the title under the grid while a seat stands on its pack character, else shows none.
@@ -162,7 +161,7 @@ static void snapshot_characters(UI_SelectState *state) {
 
 /**
  * Copies the loadout of every seated player, each item by its badge and the one under the cursor by its name. An empty slot has
- * the badge -1 and no name.
+ * the badge -1 and no name. The rack of The Netherscape is packed, since a climb starts with most of its slots empty.
  * @param state Receives them.
  */
 static void snapshot_loadouts(UI_SelectState *state) {
@@ -187,6 +186,7 @@ static void snapshot_loadouts(UI_SelectState *state) {
         loadout->seated = true;
         loadout->choosing = panel->state == EQUIP_PANEL_CHOOSING;
         loadout->fixed = panel->mode == EQUIP_MODE_FIXED;
+        loadout->packed = !loadout->fixed && TrialsFlow_RackPacked(player);
         loadout->column = panel->selection;
         EquipItem kit;
         if (loadout->fixed && Equip_FixedItem(player, &kit)) {
@@ -196,6 +196,7 @@ static void snapshot_loadouts(UI_SelectState *state) {
             EquipItem item;
             if (panel->values[column] < 0) {
                 loadout->badge[column] = -1; /* an empty slot of a run stays empty */
+                loadout->spare[column] = loadout->packed && Equip_ColumnTurns(player, column);
                 continue;
             }
             if (!Equip_ItemAt(column, panel->values[column], &item)) {

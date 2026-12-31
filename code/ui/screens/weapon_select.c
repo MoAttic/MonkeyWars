@@ -30,36 +30,87 @@ enum { WAITING_DIM = 150 };
 /** A weapon tile is narrower than its slot and stands at the inner edge of the rack. Its icon stands in the middle of it. */
 static constexpr float TILE_WIDE = 30.0f, TILE_ICON_WIDE = 22.4f, TILE_ICON_HIGH = 8.6f;
 
+/** What each place of a rack shows from the top down: an equipment column, UI_SELECT_EQUIP_COLUMNS for OK or PLACE_BARE. */
+typedef struct RackPlaces {
+    int slot[RACK_ROWS];
+} RackPlaces;
+/** A place that shows no column. It is covered and takes no cursor. */
+enum { PLACE_BARE = -1 };
+
+/**
+ * Lays the columns of a loadout out on its rack. A packed one has its weapons from the top down, then the empty columns an owned weapon
+ * could fill, and any other one has each column in its own slot. OK stands at the foot of both.
+ * @param loadout The loadout.
+ * @return The places.
+ */
+static RackPlaces rack_places(const UI_SelectLoadout *loadout) {
+    RackPlaces places;
+    int count = 0;
+    for (int place = 0; place < RACK_ROWS; place++) {
+        places.slot[place] = loadout->packed ? PLACE_BARE : place;
+    }
+    for (int column = 0; loadout->packed && column < UI_SELECT_EQUIP_COLUMNS; column++) {
+        if (loadout->badge[column] >= 0) {
+            places.slot[count++] = column;
+        }
+    }
+    for (int column = 0; loadout->packed && column < UI_SELECT_EQUIP_COLUMNS; column++) {
+        if (loadout->badge[column] < 0 && loadout->spare[column]) {
+            places.slot[count++] = column;
+        }
+    }
+    places.slot[UI_SELECT_EQUIP_COLUMNS] = UI_SELECT_EQUIP_COLUMNS;
+    return places;
+}
+
+/**
+ * Finds the place of a column on the rack of a loadout.
+ * @param loadout The loadout.
+ * @param column The column, UI_SELECT_EQUIP_COLUMNS for OK.
+ * @return The place, or PLACE_BARE for a column the rack does not show.
+ */
+static int place_of(const UI_SelectLoadout *loadout, int column) {
+    const RackPlaces places = rack_places(loadout);
+    for (int place = 0; column >= 0 && place < RACK_ROWS; place++) {
+        if (places.slot[place] == column) {
+            return place;
+        }
+    }
+    return PLACE_BARE;
+}
+
 /** The rack of a corner and whose it is. */
 typedef struct WeaponRack {
     int corner, player;
     const UI_SelectLoadout *loadout;
+    RackPlaces places;
     bool active; /* it is the turn of that player. The rack of one who waits is dark */
     RackFit fit;
 } WeaponRack;
 
-/** Finds the box of the tile in a rack slot. */
-static MwuiCells tile_cells(int corner, int slot) {
-    MwuiCells at = Rack_Slot(corner, slot);
+/** Finds the box of the tile at a place of a rack. */
+static MwuiCells tile_cells(int corner, int place) {
+    MwuiCells at = Rack_Slot(corner, place);
     at.x += Rack_CornerOf(corner).right ? 0.0f : at.w - TILE_WIDE;
     at.w = TILE_WIDE;
     return at;
 }
 
 /**
- * Adds the tile of a slot: the shape of the weapon cut into steel over the light of its column, whoever brings the weapon. The one
+ * Adds the tile of a place: the shape of the weapon cut into steel over the light of its column, whoever brings the weapon. The one
  * under the cursor is framed in the colour of the player.
  * @param sheet The sheet.
  * @param rack The rack.
- * @param slot The slot, whose last one is OK.
+ * @param place The place, whose last one is OK.
  */
-static void add_tile(Sheet *sheet, const WeaponRack *rack, int slot) {
+static void add_tile(Sheet *sheet, const WeaponRack *rack, int place) {
     static char keys[SELECT_CORNERS][UI_SELECT_EQUIP_COLUMNS][WEAPON_ICON_KEY];
     const UI_SelectLoadout *loadout = rack->loadout;
     const BayView inner = Rack_Inner(rack->corner, rack->fit);
+    const int slot = rack->places.slot[place];
     const bool ok = slot == UI_SELECT_EQUIP_COLUMNS, under = rack->active && slot == loadout->column;
     /* once the player is done every tile is in force */
-    const MwuiCells at = tile_cells(rack->corner, slot);
+    const MwuiCells at = tile_cells(rack->corner, place);
     SteelTile tile = {.cells = at,
                       .shape = UI_ART_INK_OK,
                       .shape_cells = {at.x + 0.5f * (at.w - TILE_ICON_WIDE), at.y + 0.5f * (at.h - TILE_ICON_HIGH), TILE_ICON_WIDE,
@@ -81,45 +132,65 @@ static void add_tile(Sheet *sheet, const WeaponRack *rack, int slot) {
     }
 }
 
-/**
- * Adds the row of a slot, which takes the cursor of the player whose rack it is alone. Up and down walk the rack, past the model of the
- * item beside it. A fixed rack has OK alone.
- * @param sheet The sheet.
- * @param rack The rack.
- * @param slot The slot.
- */
-static void add_row(Sheet *sheet, const WeaponRack *rack, int slot) {
-    static MwuiStep steps[SELECT_CORNERS][RACK_ROWS];
-    const BayView inner = Rack_Inner(rack->corner, rack->fit);
-    const int first = rack->loadout->fixed ? UI_SELECT_EQUIP_COLUMNS : 0;
-    const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
-    MwuiStep *step = &steps[rack->corner][slot];
-    *step = (MwuiStep){0};
-    step->up = slot > first ? UI_SelectEquipRow(rack->corner, slot - 1) : 0;
-    step->down = ok ? 0 : UI_SelectEquipRow(rack->corner, slot + 1);
-    Sheet_Put(sheet, &inner, (MwuiNode){.kind = ok ? MWUI_BUTTON : MWUI_CHOICE, .id = UI_SelectEquipRow(rack->corner, slot), .bare = 1,
-                                        .seat = rack->player + 1, .step = step, .cells = Rack_Slot(rack->corner, slot)});
+/** Tells whether a place of a rack takes the cursor: OK does, and every column on show unless the rack is fixed. */
+static bool has_row(const WeaponRack *rack, int place) {
+    const int slot = rack->places.slot[place];
+    return slot == UI_SELECT_EQUIP_COLUMNS || (slot != PLACE_BARE && !rack->loadout->fixed);
 }
 
 /**
- * Adds the slots of a rack. One with nothing in it is covered. A bay that closes still lies over them, so only their rows are there.
+ * Finds the next row above or below a place of a rack.
+ * @param rack The rack.
+ * @param place The place.
+ * @param step -1 to look up, 1 to look down.
+ * @return The id of the row, or 0 at the end of the rack.
+ */
+static int row_beside(const WeaponRack *rack, int place, int step) {
+    for (int at = place + step; at >= 0 && at < RACK_ROWS; at += step) {
+        if (has_row(rack, at)) {
+            return UI_SelectEquipRow(rack->corner, rack->places.slot[at]);
+        }
+    }
+    return 0;
+}
+
+/**
+ * Adds the row of a place, which takes the cursor of the player whose rack it is alone. Up and down walk the rows of the rack, past the
+ * model of the item beside it. A row has the id of its column wherever it stands. A fixed rack has OK alone.
+ * @param sheet The sheet.
+ * @param rack The rack.
+ * @param place The place.
+ */
+static void add_row(Sheet *sheet, const WeaponRack *rack, int place) {
+    static MwuiStep steps[SELECT_CORNERS][RACK_ROWS];
+    const BayView inner = Rack_Inner(rack->corner, rack->fit);
+    const int slot = rack->places.slot[place];
+    const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
+    MwuiStep *step = &steps[rack->corner][place];
+    *step = (MwuiStep){.up = row_beside(rack, place, -1), .down = row_beside(rack, place, 1)};
+    Sheet_Put(sheet, &inner, (MwuiNode){.kind = ok ? MWUI_BUTTON : MWUI_CHOICE, .id = UI_SelectEquipRow(rack->corner, slot), .bare = 1,
+                                        .seat = rack->player + 1, .step = step, .cells = Rack_Slot(rack->corner, place)});
+}
+
+/**
+ * Adds the places of a rack. One with nothing in it is covered. A bay that closes still lies over them, so only their rows are there.
  * @param sheet The sheet.
  * @param rack The rack.
  */
 static void add_slots(Sheet *sheet, const WeaponRack *rack) {
     const UI_SelectLoadout *loadout = rack->loadout;
     const bool bare = rack->fit.percent <= BAY_WIDTH_CLASSIC;
-    for (int slot = 0; slot < RACK_ROWS; slot++) {
-        const bool ok = slot == UI_SELECT_EQUIP_COLUMNS, own = ok || !loadout->fixed;
-        const bool holds = ok || loadout->badge[slot] >= 0;
-        const bool filled = loadout->seated && own && holds;
+    for (int place = 0; place < RACK_ROWS; place++) {
+        const int slot = rack->places.slot[place];
+        const bool own = has_row(rack, place);
+        const bool filled = loadout->seated && own && (slot == UI_SELECT_EQUIP_COLUMNS || loadout->badge[slot] >= 0);
         if (bare && filled) {
-            add_tile(sheet, rack, slot);
+            add_tile(sheet, rack, place);
         } else if (bare) {
-            Rack_Cover(sheet, rack->corner, slot, rack->fit);
+            Rack_Cover(sheet, rack->corner, place, rack->fit);
         }
         if (own && rack->active) {
-            add_row(sheet, rack, slot);
+            add_row(sheet, rack, place);
         }
     }
 }
@@ -149,7 +220,7 @@ static MwuiNode build_racks(const UI_SelectState *state) {
         if (loadout->seated) {
             Rack_Number(&sheet, i, &bay, player + 1);
         }
-        add_slots(&sheet, &(const WeaponRack){i, player, loadout, player == turn, fit});
+        add_slots(&sheet, &(const WeaponRack){i, player, loadout, rack_places(loadout), player == turn, fit});
     }
     return Sheet_Close(&sheet);
 }
@@ -187,7 +258,7 @@ int WeaponSelect_Wire(int corner, MwuiCells icon, float gives, MwuiNode out[WIRE
 
 /**
  * Builds what stands between the consoles: the anchor dot of every corner, and for the player whose turn it is the wire from the
- * slot under the cursor to the dot, the room of the 3D item, which the pointer turns through the items, and its name. A fighter
+ * place of the slot under the cursor to the dot, the room of the 3D item, which the pointer turns through the items, and its name. A fighter
  * with a fixed kit has the room of its own weapon and the name, with no wire and nothing to turn.
  * @param state The select state.
  * @return The page.
@@ -202,12 +273,13 @@ static MwuiNode build_items(const UI_SelectState *state) {
         const UI_SelectLoadout *loadout = &state->loadout[player];
         const MwuiCells room = k_stands[i].room;
         Sheet_Put(&sheet, nullptr, Sheet_Image(UI_ART_DOT, dot_cells(i), STAND_ALPHA));
-        const bool item = !loadout->fixed && loadout->column >= 0 && loadout->column < UI_SELECT_EQUIP_COLUMNS;
+        const int place = place_of(loadout, loadout->column);
+        const bool item = !loadout->fixed && place != PLACE_BARE && loadout->column < UI_SELECT_EQUIP_COLUMNS;
         if (player != UI_SelectTurn(state) || !(item || loadout->fixed)) {
             continue;
         }
         MwuiNode wire[WIRE_LEAD_NODES];
-        const int pieces = item ? WeaponSelect_Wire(i, Rack_Icon(i, loadout->column), Rack_Fit().gives, wire) : 0;
+        const int pieces = item ? WeaponSelect_Wire(i, Rack_Icon(i, place), Rack_Fit().gives, wire) : 0;
         for (int piece = 0; piece < pieces; piece++) {
             Sheet_Put(&sheet, nullptr, wire[piece]);
         }
@@ -259,7 +331,7 @@ static int weapon_focus(void *state, int seat) {
         return UI_SELECT_ID_NONE;
     }
     const int column = loadout->fixed ? UI_SELECT_EQUIP_COLUMNS : loadout->column;
-    return column >= 0 && column < UI_SELECT_EQUIP_ROWS ? UI_SelectEquipRow(Rack_CornerOf(seat).index, column) : UI_SELECT_ID_NONE;
+    return place_of(loadout, column) != PLACE_BARE ? UI_SelectEquipRow(Rack_CornerOf(seat).index, column) : UI_SELECT_ID_NONE;
 }
 
 /**

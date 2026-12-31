@@ -2,7 +2,8 @@
 /**
  * @file test_weapon_select.c
  * @brief Weapon select on its own: the cursor and whose rack an input turns, the slots and the wire of every icon in every shape of
- *        window, wires from racks of any number of slots, the words, and 3D boxes that are the holes of the page.
+ *        window, wires from racks of any number of slots, packed racks of every set of weapons, the words, and 3D boxes that are the
+ *        holes of the page.
  */
 #include <math.h>
 #include <string.h>
@@ -314,6 +315,120 @@ static void check_any_slots(void) {
     }
 }
 
+/** The boxes of the slots of a corner on the standard page, which every rack keeps. */
+static void read_slots(int corner, const float window[2], MwuiRect slots[UI_SELECT_EQUIP_ROWS]) {
+    seat_players(SELECT_CORNERS, corner, 0);
+    solve(window);
+    for (int slot = 0; slot < UI_SELECT_EQUIP_ROWS; slot++) {
+        const MwuiBox *row = box_of(UI_SelectEquipRow(corner, slot));
+        Test_Check(row != nullptr, "a full rack has every row");
+        slots[slot] = row->rect;
+    }
+}
+
+/** Tells whether the row of a column stands exactly in a slot. */
+static bool stands_in(int corner, int column, const MwuiRect *slot) {
+    const MwuiBox *row = box_of(UI_SelectEquipRow(corner, column));
+    return row && row->rect.x0 == slot->x0 && row->rect.y0 == slot->y0 && row->rect.x1 == slot->x1 && row->rect.y1 == slot->y1;
+}
+
+/** Walks a rack from its top row down to OK and back up. The columns are what it has to visit, in order, and OK follows them. */
+static void check_walk(int corner, const int *columns, int count) {
+    const int ok = UI_SelectEquipRow(corner, UI_SELECT_EQUIP_COLUMNS);
+    for (int i = 0; i <= count; i++) {
+        const int at = i < count ? UI_SelectEquipRow(corner, columns[i]) : ok;
+        const int over = i > 0 ? UI_SelectEquipRow(corner, columns[i - 1]) : at;
+        const int under = i + 1 < count ? UI_SelectEquipRow(corner, columns[i + 1]) : ok;
+        Test_Check(mwui_focus_step(s_boxes, s_count, at, MWUI_DIR_DOWN) == under, "down goes to the next weapon and then to OK");
+        Test_Check(mwui_focus_step(s_boxes, s_count, at, MWUI_DIR_UP) == over, "up goes back the same way");
+    }
+}
+
+/**
+ * Checks one packed rack: its columns stand from the top slot down in order, no other column has a row, OK keeps the foot, and the wire
+ * of each column leaves the slot it stands in.
+ * @param corner The corner.
+ * @param owned One bit for each column with a weapon.
+ * @param spare One bit for each empty column an owned weapon could fill.
+ */
+static void check_packed_rack(int corner, unsigned owned, unsigned spare) {
+    const float *window = k_windows[(owned + (unsigned)corner) % WINDOWS];
+    MwuiRect slots[UI_SELECT_EQUIP_ROWS];
+    int columns[UI_SELECT_EQUIP_COLUMNS], count = 0;
+    read_slots(corner, window, slots);
+    for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
+        if ((owned >> column & 1U) != 0) {
+            columns[count++] = column;
+        }
+    }
+    for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
+        if (((spare & ~owned) >> column & 1U) != 0) {
+            columns[count++] = column;
+        }
+    }
+    UI_SelectLoadout *loadout = &s_game.loadout[corner];
+    loadout->packed = true;
+    for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
+        loadout->badge[column] = (owned >> column & 1U) != 0 ? loadout->badge[column] : -1;
+        loadout->spare[column] = (spare >> column & 1U) != 0;
+    }
+    for (int place = 0; place < count; place++) {
+        loadout->column = columns[place];
+        solve(window);
+        Test_Check(s_page.seat_focus(s_page.state, corner) == UI_SelectEquipRow(corner, columns[place]), "the cursor is on the row of its column");
+        check_wire(corner, columns[place], window);
+        for (int i = 0; i < count; i++) {
+            Test_Check(stands_in(corner, columns[i], &slots[i]), "the weapons fill the slots from the top one down with no gap");
+        }
+    }
+    loadout->column = UI_SELECT_EQUIP_COLUMNS;
+    solve(window);
+    const MwuiBox *pieces[WIRE_LEAD_NODES];
+    Test_Check(stands_in(corner, UI_SELECT_EQUIP_COLUMNS, &slots[UI_SELECT_EQUIP_COLUMNS]) && wire_of(pieces) == 0, "OK keeps its slot and has no wire");
+    int rows = 0;
+    for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
+        rows += box_of(UI_SelectEquipRow(corner, column)) != nullptr;
+    }
+    Test_Check(rows == count, "an empty column no weapon can fill has no row");
+    check_walk(corner, columns, count);
+}
+
+/** A packed rack of every set of weapons in every corner, with no spare column, with one and with all of them. */
+static void check_packed(void) {
+    static const float window[2] = {1920, 1080};
+    for (int corner = 0; corner < SELECT_CORNERS; corner++) {
+        for (unsigned owned = 0; owned < 1U << UI_SELECT_EQUIP_COLUMNS; owned++) {
+            const unsigned spares[] = {0, 1U << owned % UI_SELECT_EQUIP_COLUMNS, (1U << UI_SELECT_EQUIP_COLUMNS) - 1U};
+            check_packed_rack(corner, owned, spares[owned % 3]);
+        }
+    }
+
+    /* The Boomerang alone, whose own column is the fourth one: its tile and its light are in the top slot. */
+    char key[WEAPON_ICON_KEY];
+    MwuiRect slots[UI_SELECT_EQUIP_ROWS];
+    Test_Check(WeaponIcon_Key(179, key), "the Boomerang has a picture");
+    read_slots(0, window, slots);
+    seat_players(1, 0, 3);
+    s_game.loadout[0].packed = true;
+    for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
+        s_game.loadout[0].badge[column] = column == 3 ? 179 : -1;
+    }
+    solve(window);
+    check_cut(key, 3);
+    Test_Check(stands_in(0, 3, &slots[0]) && lights_of(3, 0x74B84E) == 1, "one weapon is cut into the top slot over the light of its column");
+
+    /* The same weapon on a rack that is not packed. */
+    s_game.loadout[0].packed = false;
+    solve(window);
+    check_cut(key, 3);
+    static const int every[UI_SELECT_EQUIP_COLUMNS] = {0, 1, 2, 3, 4, 5};
+    for (int slot = 0; slot < UI_SELECT_EQUIP_ROWS; slot++) {
+        Test_Check(stands_in(0, slot, &slots[slot]), "a standard rack keeps every column in its own slot");
+    }
+    check_wire(0, 3, window);
+    check_walk(0, every, UI_SELECT_EQUIP_COLUMNS);
+}
+
 /** Where the cursors stand and whose rack each input turns. */
 static void check_focus(void) {
     static const float window[2] = {1920, 1080};
@@ -408,6 +523,7 @@ int main(void) {
     check_icons();
     check_sockets();
     check_any_slots();
+    check_packed();
     check_focus();
     check_turn_passes();
     check_words_and_ids();

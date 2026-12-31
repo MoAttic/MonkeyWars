@@ -69,6 +69,10 @@ bool TrialsFlow_WeaponOpen(s32 player, s32 weapon) {
     (void)weapon;
     return true;
 }
+bool TrialsFlow_RackPacked(s32 player) {
+    (void)player;
+    return false;
+}
 void TrialsFlow_ReadRack(s32 player, s32 values[6]) {
     (void)player;
     (void)values;

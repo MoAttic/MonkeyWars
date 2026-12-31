@@ -1119,7 +1119,7 @@ static void check_match_starts(void) {
         if (rack->badge[column] != items[column].badge || strcmp(rack->item, items[column].name) != 0) {
             (void)fprintf(stderr, "column %d shows badge %d and \"%s\"\n", column, rack->badge[column], rack->item);
         }
-        Test_Check(rack->column == column && rack->badge[column] == items[column].badge &&
+        Test_Check(!rack->packed && !rack->spare[column] && rack->column == column && rack->badge[column] == items[column].badge &&
                        strcmp(rack->item, items[column].name) == 0,
                    "a slot shows the badge of its item and the name of the one under the cursor");
     }

@@ -113,6 +113,53 @@ uint32_t Effect_MaterialUntextured(void) {
     return material;
 }
 
+/** An intensity texture and its material. */
+typedef struct MaskKept {
+    uint8_t *texels; /* a copy, since the caller may paint over its own */
+    uint32_t width, height;
+    uint64_t epoch;
+    R_MaterialHandle material;
+} MaskKept;
+
+static MaskKept *s_masks;
+static size_t s_mask_count;
+
+/**
+ * Keeps an intensity texture with its material. An effect asks for the same few in every view, and the copy tells them apart faster
+ * than the registry, which reads every colour of a texture.
+ * @param texels Intensity bytes, which are copied.
+ * @param made The rest of the entry.
+ */
+static void mask_keep(const uint8_t *texels, const MaskKept *made) {
+    const size_t bytes = (size_t)made->width * made->height;
+    MaskKept *grown = realloc(s_masks, (s_mask_count + 1u) * sizeof *grown);
+    uint8_t *copy = malloc(bytes);
+    if (grown == NULL || copy == NULL)
+        G_Fatal("Effect_MaterialIntensity: out of memory");
+    memcpy(copy, texels, bytes);
+    s_masks = grown;
+    s_masks[s_mask_count] = *made;
+    s_masks[s_mask_count++].texels = copy;
+}
+
+/**
+ * Finds the material of an intensity texture that was registered before.
+ * @param texels Intensity bytes.
+ * @param width Width in texels.
+ * @param height Height in texels.
+ * @return The material handle, or R_MATERIAL_NONE.
+ */
+static R_MaterialHandle mask_find(const uint8_t *texels, uint32_t width, uint32_t height) {
+    const uint64_t epoch = R_RegistryEpoch();
+    for (size_t i = 0; i < s_mask_count; ++i) {
+        const MaskKept *kept = &s_masks[i];
+        const bool shaped = kept->width == width && kept->height == height && kept->epoch == epoch;
+        if (shaped && memcmp(kept->texels, texels, (size_t)width * height) == 0)
+            return kept->material;
+    }
+    return R_MATERIAL_NONE;
+}
+
 /**
  * Registers the material of an intensity texture, one byte per texel copied into every channel, clamped.
  * @param texels Intensity bytes, row 0 on top.
@@ -123,6 +170,9 @@ uint32_t Effect_MaterialUntextured(void) {
 uint32_t Effect_MaterialIntensity(const uint8_t *texels, uint32_t width, uint32_t height) {
     if (texels == NULL || width == 0 || height == 0)
         G_Fatal("Effect_MaterialIntensity: empty intensity texture");
+    const R_MaterialHandle known = mask_find(texels, width, height);
+    if (known != R_MATERIAL_NONE)
+        return known;
     const size_t count = (size_t)width * height;
     uint8_t *rgba = malloc(count * 4u);
     if (rgba == NULL)
@@ -140,5 +190,6 @@ uint32_t Effect_MaterialIntensity(const uint8_t *texels, uint32_t width, uint32_
     const R_MaterialHandle material = R_RegisterMaterial(&def);
     if (material == R_MATERIAL_NONE)
         G_Fatal("Effect_MaterialIntensity: the renderer refused the material");
+    mask_keep(texels, &(MaskKept){.width = width, .height = height, .epoch = R_RegistryEpoch(), .material = material});
     return material;
 }

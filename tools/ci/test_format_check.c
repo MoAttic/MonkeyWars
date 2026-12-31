@@ -161,7 +161,7 @@ static void refused(const char *root, const char *says) {
 
 static void check_entries(void) {
     make_tree("r1");
-    add("r1", "examples/mods/keep", "x\n");
+    add("r1", "recordings/keep", "x\n");
     add("r1", "recomplauncher.json", "{\"format\": 1}\n");
     passes("r1");
     add("r1", "rogue_dir/file.txt", "x\n");

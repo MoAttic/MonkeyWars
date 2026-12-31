@@ -48,53 +48,11 @@ A normal map adds relief to a world texture: a PNG of the same shape, in tangent
 128 128 255 is flat. It shows on level surfaces, items and menu models while level lighting is Dynamic and bump maps
 are on, never on the weapon in the hand.
 
-A material whose `extras.variations` lists several images shows each for `extras.frame_ticks` game frames when it runs
-through them. Set `extras.interp` to say how one passes to the next:
-
-| `interp` | Meaning |
-|---|---|
-| `"auto"`, or no member | follows **Texture Animation** in the video options (`r_texAnimInterp`) |
-| `"blend"` | always fades into the next image: liquids, energy, organic skins |
-| `"step"` | always shows one whole image at a time: counters, blinking lights, sprite flips |
-
-Any other value is refused, and so is a mode on a material with no image. A draw that names one image shows it whole.
+A material can [run through several images](Modding/AnimatedMaterials.md).
 
 ## Achievements
 
-A mod and an additive pack may bring achievements of their own in `data/<id>/achievements.json`, with the mod id or the pack id. The
-file is data alone, and `examples/mods/Arcade` holds one:
-
-```json
-{
-  "game": "arcade",
-  "achievements": [
-    {"id": "arcade.first_win", "name": "INSERT COIN", "goal": "WIN A MATCH WITH THIS MOD",
-     "badge": "textures/arcade/first_win.png", "metal": "bronze", "counter": "match.wins", "target": 1}
-  ]
-}
-```
-
-| Member | Meaning |
-|---|---|
-| `game` | the mod id or the pack id |
-| `id` | that word, a dot and a name of your choice |
-| `name`, `goal` | what the player reads. The menus show capitals |
-| `badge` | the path of a PNG in the mod or pack, best `textures/<id>/<name>.png` and 32 by 32. The game puts it on a metal octagon. Clear parts show the enamel. It may be left out |
-| `metal` | the rim: `bronze`, `steel` or `gold` |
-| `model` | the path of a GLB, `models/<name>.glb`, in place of the octagon plate. It may be left out |
-| `counter`, `target` | the counter that unlocks it, and the value it has to reach |
-
-The game counts these for a mod while it is active, and for a pack when a match uses its arena or a fighter of it:
-
-| Counter | Counts |
-|---|---|
-| `match.played`, `match.wins`, `match.kills` | the finished matches, the wins and the kills in them |
-| `trials.floor` | the highest floor of a run through a Trials map of the pack |
-
-No text holds a quote, a backslash or a control character. A file with one wrong entry is left out as a whole, with the reason on
-stderr. The progress is kept in
-`achievements/player-<NAME>.json` in the user folder, one file for each player, and stays there when the mod is gone. Nothing of it
-goes to a Controller Pak. New awards show on the results screen, and all of them under **Honors**, **Player Awards**.
+A mod and an additive pack may bring [achievements](Modding/Achievements.md) of their own.
 
 ## Additive packs
 
@@ -177,5 +135,5 @@ Do not edit that pack: the game makes it again after an update.
 
 ## Sample mod
 
-`examples/mods/Arcade` shows the folder, `mod.json` and the two achievements of the mod with their badges. Its other files use an
-older layout that the game no longer reads, so they replace nothing.
+The [Arcade mod](https://github.com/MoAttic/MoAExampleMods/tree/main/examples/mods/Arcade) in MoAExampleMods shows the
+folder, `mod.json` and the two achievements of the mod with their badges. Copy that folder to `mods/Arcade`.

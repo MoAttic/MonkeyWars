@@ -87,10 +87,10 @@ static bool is_one_of(const char *name, const char *const list[], size_t count) 
 /** Only the format's entries, dotfiles and the usual root files stand at the top. */
 static bool check_top_level(bool strict) {
     static const char *const allowed[] = {
-        "port.json", "recomplauncher.json", "code",       "packaging",      "tests",
-        "tools",     "recordings",          "examples",   "cmake",          "ci",
-        "docs",      "Documentation",       "wiki",       "CMakeLists.txt", "CMakePresets.json",
-        "LICENSE",   "README.md",           "ROADMAP.md", "SOURCES.md",     "PROVENANCE.md"};
+        "port.json", "recomplauncher.json", "code",           "packaging",    "tests",
+        "tools",     "recordings",          "cmake",          "ci",           "docs",
+        "wiki",      "Documentation",       "CMakeLists.txt", "LICENSE",      "CMakePresets.json",
+        "README.md", "ROADMAP.md",          "SOURCES.md",     "PROVENANCE.md"};
     char *const list[] = {(char *)"git",         (char *)"ls-tree", (char *)"-z",
                           (char *)"--name-only", (char *)"HEAD",    nullptr};
     size_t length = 0;

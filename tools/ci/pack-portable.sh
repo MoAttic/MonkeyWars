@@ -60,10 +60,6 @@ case "$platform" in
         mkdir -p "$stage/licenses"
         cp -R -- "$ROOT/packaging/linux/licenses/." "$stage/licenses/"
         cp -- "$ROOT/packaging/windows/THIRD-PARTY.txt" "$stage/licenses/THIRD-PARTY.txt"
-        if [ -d "$ROOT/examples/mods/Arcade" ]; then
-            mkdir -p "$stage/examples/mods"
-            cp -R -- "$ROOT/examples/mods/Arcade" "$stage/examples/mods/"
-        fi
         rm -f -- "$out_abs"
         (cd "$stage" && cmake -E tar cf "$out_abs" --format=zip -- *)
         list=$(cmake -E tar tf "$out_abs")

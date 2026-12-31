@@ -223,8 +223,7 @@ int main(int argc, char **argv) {
         Test_Check(regcomp(&patterns[i], expressions[i], REG_EXTENDED) == 0, expressions[i]);
     check_gate_labels();
     check_the_check();
-    static const char *const folders[] = {"ci",        "cmake", "code", "examples",
-                                          "packaging", "tests", "tools"};
+    static const char *const folders[] = {"ci", "cmake", "code", "packaging", "tests", "tools"};
     check_file("CMakeLists.txt");
     for (size_t i = 0; i < sizeof folders / sizeof folders[0]; i++)
         walk(folders[i]);

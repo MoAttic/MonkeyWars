@@ -46,11 +46,6 @@ function(rage_install_release_audit component)
     endforeach()
 endfunction()
 
-function(rage_install_mod_example prog component)
-    install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/examples/mods/Arcade"
-        DESTINATION "${prog}/examples/mods" COMPONENT ${component})
-endfunction()
-
 if(WIN32) # Windows: MonkeyWars Setup only (cmake/package_win.cmake)
     include("${CMAKE_CURRENT_LIST_DIR}/package_win.cmake")
     return()
@@ -89,7 +84,6 @@ foreach(layout deb)
     set(prog "${prog_deb}")
     set(program_name "${RAGE_GAME}")
     rage_install_release_audit(${layout})
-    rage_install_mod_example("${prog}" ${layout})
     install(PROGRAMS "$<TARGET_FILE:monkeywars>" DESTINATION "${prog}" RENAME "${program_name}" COMPONENT ${layout})
     # Links only libc, libm and the loader, so it brings no dependency to the package.
     install(PROGRAMS "$<TARGET_FILE:monkeywars_server>" DESTINATION "${prog}" COMPONENT ${layout})

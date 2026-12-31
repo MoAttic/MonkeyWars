@@ -3781,7 +3781,8 @@ int main(void)
     /* A line capped by other words is no taller than those in a box of the same size. A longer line still shrinks past them. */
     static const struct {
         const char *words, *tall_as;
-    } capped[] = {{"=GO", nullptr}, {"=GUEST", nullptr}, {"=GO", "GUEST"}, {"=GO BACK GO BACK", "GUEST"}};
+    } capped[] = {{"=GO", nullptr}, {"=GO BACK GO BACK", nullptr}, {"=GO", "GO BACK GO BACK"},
+                  {"=GO BACK GO BACK GO BACK", "GO BACK GO BACK"}};
     float capped_h[4] = {0};
     for (int c = 0; c < 4; ++c) {
         const MwuiNode lines[] = {{.kind = MWUI_LABEL, .text_key = capped[c].words, .tall_as = capped[c].tall_as, .bare = 1,

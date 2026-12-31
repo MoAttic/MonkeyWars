@@ -24,7 +24,7 @@ void Sheet_Put(Sheet *sheet, const BayView *at, MwuiNode node) {
         node.hold = at->hold;
         node.grow = at->grow;
     }
-    if (sheet->count < SHEET_NODES) {
+    if (sheet->count >= 0 && sheet->count < SHEET_NODES) {
         sheet->node[sheet->count] = node;
     }
     sheet->count++;

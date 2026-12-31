@@ -93,7 +93,8 @@ static void check_leads(void) {
     static constexpr float WIDE = 4.0f, DOT_Y = 100.0f, GIVES = 0.5f;
     for (int i = 0; i < 2 * 160; i++) {
         const bool right = i % 2 != 0;
-        const float y = 20.0f + (float)(i / 2), edge = right ? 199.0f : 85.0f, elbow = right ? 177.0f : 107.0f;
+        const int row = 20 + i / 2;
+        const float y = (float)row, edge = right ? 199.0f : 85.0f, elbow = right ? 177.0f : 107.0f;
         WirePen pen = pen_of(WIRE_LOOK_LEAD, WIDE);
         WirePen_Lead(&pen, &(const WireLead){.from = {edge, y}, .to = {141, DOT_Y}, .elbow = elbow, .gives = GIVES});
         const bool level = fabsf(y - DOT_Y) < WIDE;

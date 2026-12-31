@@ -91,60 +91,68 @@ f32 *Particle_ParentTransform(Shared_Particle *particle, GameplayCamera *camera)
 extern void Graphu64_ConvertMatrixToFloat(f32 *dst, PackedMatrixWords *src);
 extern void Graphu64_TransformDirection(void *matrix, CVector3 *in, CVector3 *out);
 extern void Player_BuildPlayerViewTransform(SharedPlayer *player, f32 out[4][4]);
-void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 *outDirection) {
-    f32 matrix[16];
-    CVector3 position;
-    CVector3 direction;
-    f32 viewTransform[4][4];
-    LevelActor *target;
-    LevelActor *owner;
-    f32 *transform;
-    PackedMatrixWords *drawMatrices;
+/* The types of particle that ride a bone of their target. */
+static bool is_bone_mounted(u16 type) {
+    switch (type) {
+    case 2:
+    case 11:
+    case 15:
+    case 45:
+    case 79:
+    case 86:
+    case 294:
+    case 298:
+    case 306:
+    case 1054:
+        return true;
+    default:
+        return false;
+    }
+}
 
-    position = particle->inst.pos;
-    direction = particle->inst.velocity;
-    if (particle->flags & 0x10000) {
-        target = ((LevelActor *)(particle->target));
-#line 105
-        switch (particle->inst.type) {
-            case 2:
-            case 11:
-            case 15:
-            case 45:
-            case 79:
-            case 86:
-            case 294:
-            case 298:
-            case 306:
-            case 1054:
-                drawMatrices = ((PackedMatrixWords *)(target->animationMatrices));
-#line 117
-                if (drawMatrices != 0) {
-                    Graphu64_ConvertMatrixToFloat(matrix, &drawMatrices[particle->collisionNode]);
-                    Graphu64_TransformPoint(matrix, &particle->attachmentPosition, &position);
-                    Graphu64_TransformDirection(matrix, &particle->inst.velocity, &direction);
-                    particle->inst.pos = position;
-                    particle->direction = direction;
-                } else {
-                    position = target->position0;
-                    particle->inst.pos = position;
-                }
-                break;
+/* Takes the position and direction of a particle that rides a target from the target. */
+static void ride_target(Shared_Particle *particle, CVector3 *position, CVector3 *direction) {
+    const LevelActor *target = ((const LevelActor *)(particle->target));
+    f32 matrix[16];
+
+    if (is_bone_mounted(particle->inst.type)) {
+        PackedMatrixWords *drawMatrices = ((PackedMatrixWords *)(target->animationMatrices));
+        if (drawMatrices != 0) {
+            Graphu64_ConvertMatrixToFloat(matrix, &drawMatrices[particle->collisionNode]);
+            Graphu64_TransformPoint(matrix, &particle->attachmentPosition, position);
+            Graphu64_TransformDirection(matrix, &particle->inst.velocity, direction);
+            particle->direction = *direction;
+        } else {
+            *position = target->position0;
         }
-        particle->inst.region = 0;
+        particle->inst.pos = *position;
+    }
+    particle->inst.region = 0;
+}
+
+/* The orientation that carries the local position of a particle on its owner. A fighter carries it by its view. */
+static f32 *carrier_orientation(LevelActor *owner, f32 viewTransform[4][4]) {
+    if (!(owner->flags & 0x300000)) {
+        return owner->transform;
+    }
+    struct SharedPlayer *player = (struct SharedPlayer *)(owner->behavior.animation);
+    if (player->view != 0) {
+        return ((struct GameplayCamera *)(player->view))->viewOrient;
+    }
+    Player_BuildPlayerViewTransform(player, viewTransform);
+    return viewTransform[0];
+}
+
+void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 *outDirection) {
+    CVector3 position = particle->inst.pos;
+    CVector3 direction = particle->inst.velocity;
+    f32 viewTransform[4][4];
+
+    if (particle->flags & 0x10000) {
+        ride_target(particle, &position, &direction);
     }
     if (particle->flags & 0x400000) {
-        owner = ((LevelActor *)(particle->owner));
-        if (owner->flags & 0x300000) {
-            if (((uintptr_t)(((struct SharedPlayer *)(owner->behavior.animation))->view)) != 0) {
-                transform = ((struct GameplayCamera *)(((struct SharedPlayer *)(owner->behavior.animation))->view))->viewOrient;
-            } else {
-                Player_BuildPlayerViewTransform(((SharedPlayer *)(owner->behavior.animation)), viewTransform);
-                transform = viewTransform[0];
-            }
-        } else {
-            transform = owner->transform;
-        }
+        f32 *transform = carrier_orientation(((LevelActor *)(particle->owner)), viewTransform);
         Graphu64_TransformPoint(transform, &particle->attachmentPosition, &position);
         particle->inst.pos = position;
     }
@@ -201,181 +209,145 @@ extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 #define PARTICLE_QUIVER_STRENGTH_MAX 127.0f
 #define PARTICLE_QUIVER_SWING (RW_PI_F6 * 5 / 180)
 
-/* Builds a particle's display matrix: its size scaled for camera depth and field of view, the drawn-only part of its
- * sine wobble, its orientation (model particles) or roll and tilt (sprites), its placement for its alignment, and the
- * quiver of a stuck particle, then packs the result into the fixed-point matrix the display list loads. */
-void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, GameplayCamera *camera, f32 depth, f32 fovY) {
-    f32 orientation[16], basis[16], local[16], world[16], quivering[16];
-    CVector3 position;
-    CVector3 up;
-    CVector3 attachedDirection;
-    CVector3 axisX;
-    CVector3 axisY;
-    CVector3 axisZ;
+/* The share of a drawn wobble a particle has: it fades in over the first frames of its descriptor. */
+static f32 wobble_fade(const EffectEntry *desc, f32 frame) {
+    const s32 fadeInFrames = ((struct Shared_ParticleSineWave *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->sineWaveRef)))->fadeInFrames;
+    if (fadeInFrames == 0) {
+        return 1.0f;
+    }
+    const f32 fadeInLength = (f32)fadeInFrames;
+    if (frame < fadeInLength) {
+        return frame / fadeInLength;
+    }
+    return 1.0f;
+}
+
+/* Moves a drawn position along a side by a distance. */
+static void offset_along(CVector3 *position, CVector3 *side, f32 distance) {
+    CVector3 offset;
+    Graphu64_ScaleVector(&offset, side, distance);
+    Graphu64_AddVec3(position, position, &offset);
+}
+
+/* Negative sine amplitudes only offset where the particle is drawn (the particle update moves it for positive ones),
+ * fading in over the descriptor's first frames: X across the travel direction, Y up from it. */
+static void draw_wobble(Shared_Particle *particle, const EffectEntry *desc, CVector3 *position) {
+    CVector3 up = {0, 1.0f, 0};
     CVector3 across;
     CVector3 side;
     CVector3 travel;
-    CVector3 offset;
-    EffectEntry *desc;
-    f32 *parent;
-    f32 *final;
-    f32 scale;
-    f32 lift;
-    f32 frame;
-    f32 wobbleFade;
-    f32 floorHeight;
-    f32 resting;
-    f32 unit;
-    f32 strength;
-    f32 strengthSq;
-    f32 swing;
-    f32 yawWave;
-    f32 tiltX;
-    f32 tiltY;
-    s32 fadeInFrames;
-    s32 quiver;
-    s32 model;
-    u16 type;
 
-    desc = ((EffectEntry *)(particle->desc));
-#line 236
-    if (camera != 0) {
-        scale = particleFovScale(particle, depth, fovY);
+    if (particle->flags & (PARTICLE_FLAG_RIDING | PARTICLE_FLAG_STUCK)) {
+        return;
+    }
+    const f32 frame = particle->time;
+    if (!(frame > 0.0f)) {
+        return;
+    }
+    const f32 fade = wobble_fade(desc, frame);
+    travel = particle->direction;
+    if (particle->sineAmplitudeX < 0.0f) {
+        Graphu64_CrossVectors(&side, &up, &travel);
+        offset_along(position, &side, sinf(particle->sineAngleX) * -particle->sineAmplitudeX * fade);
+    }
+    if (particle->sineAmplitudeY < 0.0f) {
+        Graphu64_CrossVectors(&across, &up, &travel);
+        Graphu64_CrossVectors(&side, &across, &travel);
+        offset_along(position, &side, sinf(particle->sineAngleY) * -particle->sineAmplitudeY * fade);
+    }
+}
+
+/* A free model points its Z axis along the direction it was attached with (else its travel), its X axis level, and
+ * turns by its rotation on top, a quarter turn pitched up. */
+static void free_model_orientation(const Shared_Particle *particle, CVector3 attachedDirection, f32 *local) {
+    f32 orientation[16], basis[16];
+    CVector3 up = {0, 1.0f, 0};
+    CVector3 axisX;
+    CVector3 axisY;
+    CVector3 axisZ;
+
+    Graphu64_MatrixFromEulerXYZ(orientation, particle->rot.x + RW_PI_F6 / 2, particle->rot.y, particle->rot.z);
+    if ((attachedDirection.x == 0.0f) && (attachedDirection.y == 0.0f) && (attachedDirection.z == 0.0f)) {
+        axisZ = particle->direction;
     } else {
-        scale = 1.0f;
+        axisZ = attachedDirection;
     }
-    /* A standing sprite pivots about its base: it is lifted by its height before it turns. */
-    if (desc->flags & PARTICLE_EFFECT_STANDING) {
-        lift = particle->size.y * particle->size.z * scale;
-    } else {
-        lift = 0.0f;
-    }
-    Particle_Attach(particle, &position, &attachedDirection);
-    /* Negative sine amplitudes only offset where the particle is drawn (the particle update moves it for positive ones),
-     * fading in over the descriptor's first frames: X across the travel direction, Y up from it. */
-    if (!(particle->flags & (PARTICLE_FLAG_RIDING | PARTICLE_FLAG_STUCK))) {
-        frame = particle->time;
-        if (frame > 0.0f) {
-            fadeInFrames = ((struct Shared_ParticleSineWave *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->sineWaveRef)))->fadeInFrames;
-#line 254
-            wobbleFade = 1.0f;
-            if (fadeInFrames != 0) {
-                f32 fadeInLength = (f32)fadeInFrames;
-                if (frame < fadeInLength) {
-                    wobbleFade = frame / fadeInLength;
-                }
-            }
-            travel = particle->direction;
-            if (particle->sineAmplitudeX < 0.0f) {
-                up.x = 0;
-                up.z = 0;
-                up.y = 1.0f;
-                Graphu64_CrossVectors(&side, &up, &travel);
-                Graphu64_ScaleVector(&offset, &side, sinf(particle->sineAngleX) * -particle->sineAmplitudeX * wobbleFade);
-                Graphu64_AddVec3(&position, &position, &offset);
-            }
-            if (particle->sineAmplitudeY < 0.0f) {
-                up.x = 0;
-                up.z = 0;
-                up.y = 1.0f;
-                Graphu64_CrossVectors(&across, &up, &travel);
-                Graphu64_CrossVectors(&side, &across, &travel);
-                Graphu64_ScaleVector(&offset, &side, sinf(particle->sineAngleY) * -particle->sineAmplitudeY * wobbleFade);
-                Graphu64_AddVec3(&position, &position, &offset);
-            }
-        }
-    }
+    Graphu64_NormalizeVec3(&axisZ.x);
+    Graphu64_CrossVectors(&axisX, &up, &axisZ);
+    Graphu64_CrossVectors(&axisY, &axisX, &axisZ);
+    Graphu64_IdentityMatrix(basis);
+    Graphu64_NormalizeVec3(&axisX.x);
+    Graphu64_NormalizeVec3(&axisY.x);
+    Graphu64_NormalizeVec3(&axisZ.x);
+    basis[0] = axisX.x;
+    basis[1] = axisX.y;
+    basis[2] = axisX.z;
+    basis[4] = axisY.x;
+    basis[5] = axisY.y;
+    basis[6] = axisY.z;
+    basis[8] = axisZ.x;
+    basis[9] = axisZ.y;
+    basis[10] = axisZ.z;
+    Graphu64_MultiplyAffineMatrices(local, orientation, basis);
+}
+
+/* The orientation of a model particle, or the roll and slide of a sprite. */
+static void orient_particle(Shared_Particle *particle, CVector3 attachedDirection, f32 *local) {
     if (((EffectEntry *)(particle->desc))->rangeModeFlag != 0) {
-#line 282
         if (particle->space == PARTICLE_ALIGN_WORLD) {
-            /* A free model points its Z axis along the direction it was attached with (else its travel), its X axis
-             * level, and turns by its rotation on top, a quarter turn pitched up. */
-            Graphu64_MatrixFromEulerXYZ(orientation, particle->rot.x + RW_PI_F6 / 2, particle->rot.y, particle->rot.z);
-            if ((attachedDirection.x == 0.0f) && (attachedDirection.y == 0.0f) && (attachedDirection.z == 0.0f)) {
-                axisZ = particle->direction;
-            } else {
-                axisZ = attachedDirection;
-            }
-            Graphu64_NormalizeVec3(&axisZ.x);
-            up.x = 0;
-            up.z = 0;
-            up.y = 1.0f;
-            Graphu64_CrossVectors(&axisX, &up, &axisZ);
-            Graphu64_CrossVectors(&axisY, &axisX, &axisZ);
-            Graphu64_IdentityMatrix(basis);
-            Graphu64_NormalizeVec3(&axisX.x);
-            Graphu64_NormalizeVec3(&axisY.x);
-            Graphu64_NormalizeVec3(&axisZ.x);
-            basis[0] = axisX.x;
-            basis[1] = axisX.y;
-            basis[2] = axisX.z;
-            basis[4] = axisY.x;
-            basis[5] = axisY.y;
-            basis[6] = axisY.z;
-            basis[8] = axisZ.x;
-            basis[9] = axisZ.y;
-            basis[10] = axisZ.z;
-            Graphu64_MultiplyAffineMatrices(local, orientation, basis);
+            free_model_orientation(particle, attachedDirection, local);
         } else {
             Graphu64_MatrixFromEulerXYZ(local, particle->rot.x, particle->rot.y + RW_PI_F6, particle->rot.z);
         }
         Scene_SampleWorldLighting(&g_world, &particle->inst.pos, &particle->lighting[g_lightingBufferIndex]);
-    } else if ((particle->rot.x == 0.0f) && (particle->rot.y == 0.0f)) {
-        BuildRollMatrix(local, particle->rot.z);
-    } else {
-        /* A sprite rolls by rot.z and slides by -rot.x, -rot.y in its own plane (the ROM reads the model again here,
-         * though only sprites get this far). */
-        BuildRollMatrix(local, particle->rot.z);
-        model = ((EffectEntry *)(particle->desc))->rangeModeFlag;
-#line 322
-        tiltX = 0.0f;
-        if (model == 0) {
-            tiltX = particle->rot.x;
-        }
-        tiltX = -tiltX;
-        tiltY = 0.0f;
-        if (model == 0) {
-            tiltY = particle->rot.y;
-        }
-        TranslateMatrixLocal(local, tiltX, -tiltY, 0.0f);
+        return;
     }
-    if (lift != 0.0f) {
-        TranslateMatrixLocal(local, 0.0f, lift, 0.0f);
-        TranslateMatrix(local, 0.0f, -lift, 0.0f);
+    BuildRollMatrix(local, particle->rot.z);
+    /* A sprite rolls by rot.z and slides by -rot.x, -rot.y in its own plane. */
+    if ((particle->rot.x != 0.0f) || (particle->rot.y != 0.0f)) {
+        TranslateMatrixLocal(local, -particle->rot.x, -particle->rot.y, 0.0f);
     }
-    particle->flags &= ~PARTICLE_FLAG_ON_GROUND;
+}
+
+/* Keeps a floor particle on or just above the floor. */
+static void rest_on_floor(Shared_Particle *particle, const EffectEntry *desc, CVector3 *position) {
+    const f32 floorHeight = Region_GetPolygonHeight(0, position->x, position->z);
+    if (desc->flags & PARTICLE_EFFECT_SETTLES) {
+        if (position->y < floorHeight + PARTICLE_LANDING_HEIGHT) {
+            position->y = floorHeight;
+            particle->flags |= PARTICLE_FLAG_ON_GROUND;
+        }
+        return;
+    }
+    const f32 resting = floorHeight + PARTICLE_SURFACE_GAP;
+    position->y = (position->y <= resting) ? resting : position->y;
+}
+
+/* Moves the drawn position to where the alignment of the particle puts it. */
+static void align_position(Shared_Particle *particle, const EffectEntry *desc, f32 lift, CVector3 *position) {
     switch (particle->space) {
     case PARTICLE_ALIGN_TRAVEL:
-        position.x += particle->direction.x * PARTICLE_SURFACE_GAP;
-        position.y += particle->direction.y * PARTICLE_SURFACE_GAP;
-        position.z += particle->direction.z * PARTICLE_SURFACE_GAP;
+        position->x += particle->direction.x * PARTICLE_SURFACE_GAP;
+        position->y += particle->direction.y * PARTICLE_SURFACE_GAP;
+        position->z += particle->direction.z * PARTICLE_SURFACE_GAP;
         break;
     case PARTICLE_ALIGN_FLAT:
         if (desc->wallBehavior != 0) {
-            position.y = RW_MAX_GT(position.y, Region_GetPolygonHeight(0, position.x, position.z) + PARTICLE_SURFACE_GAP);
+            position->y = RW_MAX_GT(position->y, Region_GetPolygonHeight(0, position->x, position->z) + PARTICLE_SURFACE_GAP);
         }
         break;
     case PARTICLE_ALIGN_FLOOR:
-        floorHeight = Region_GetPolygonHeight(0, position.x, position.z);
-        if (desc->flags & PARTICLE_EFFECT_SETTLES) {
-            if (position.y < floorHeight + PARTICLE_LANDING_HEIGHT) {
-                position.y = floorHeight;
-                particle->flags |= PARTICLE_FLAG_ON_GROUND;
-            }
-        } else {
-            resting = floorHeight + PARTICLE_SURFACE_GAP;
-            position.y = (position.y <= resting) ? resting : position.y;
-        }
+        rest_on_floor(particle, desc, position);
         break;
     case PARTICLE_ALIGN_CEILING:
         if (desc->wallBehavior != 0) {
-            position.y = RW_MIN_LT(position.y, Graphu64_GetTrianglePlaneHeight(0, position.x, position.z) - PARTICLE_SURFACE_GAP);
+            position->y = RW_MIN_LT(position->y, Graphu64_GetTrianglePlaneHeight(0, position->x, position->z) - PARTICLE_SURFACE_GAP);
         }
         break;
     case PARTICLE_ALIGN_BILLBOARD_UPRIGHT:
     case PARTICLE_ALIGN_BILLBOARD:
     case PARTICLE_ALIGN_BILLBOARD_ALT:
-        position.y += lift;
+        position->y += lift;
         break;
     case PARTICLE_ALIGN_WORLD:
     case PARTICLE_ALIGN_EDGE_0:
@@ -383,49 +355,97 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
     case PARTICLE_ALIGN_EDGE_2:
         break;
     }
+}
+
+/* The models of these types are built inside out. */
+static bool is_built_inside_out(u16 type) {
+    switch (type) {
+    case 1035:
+    case 1039:
+    case 1054:
+    case 1078:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static void size_particle(const Shared_Particle *particle, f32 scale, f32 *local) {
+    const bool model = ((EffectEntry *)(particle->desc))->rangeModeFlag != 0;
+    f32 unit = scale * particle->size.z;
+    if (model) {
+        unit *= PARTICLE_MODEL_SCALE;
+        if (is_built_inside_out(particle->inst.type)) {
+            ScaleMatrixLocal(local, -1.0f, -1.0f, -1.0f);
+        }
+    }
+    ScaleMatrixLocal(local, particle->size.x * unit, particle->size.y * unit, unit * PARTICLE_DEPTH_STRETCH);
+    if (model) {
+        SwapMatrixUpForward(local);
+    }
+}
+
+/* A stuck particle quivers about a pivot behind it: a swing about Y three times and about X seven times over the decay
+ * of its strength, both shrinking with its square. Gives the matrix to draw: the quivered one, or world itself. */
+static f32 *quiver_matrix(const Shared_Particle *particle, f32 *world, f32 *quivered) {
+    f32 quivering[16];
+    const s32 quiver = particle->quiver;
+    if (!(particle->flags & PARTICLE_FLAG_STUCK) || quiver == 0) {
+        return world;
+    }
+    const f32 strength = (f32)quiver * (1.0f / PARTICLE_QUIVER_STRENGTH_MAX);
+    const f32 strengthSq = strength * strength;
+    const f32 swing = strengthSq * PARTICLE_QUIVER_SWING;
+    Graphu64_BuildTranslationMatrix(quivering, 0.0f, 0.0f, -PARTICLE_QUIVER_PIVOT);
+    const f32 yawWave = sinf(strengthSq * (6 * RW_PI_F6)) * 0.25f;
+    YawMatrix(quivering, swing * yawWave);
+    PitchMatrix(quivering, swing * sinf(strengthSq * (14 * RW_PI_F6)));
+    TranslateMatrix(quivering, 0.0f, 0.0f, PARTICLE_QUIVER_PIVOT);
+    Graphu64_MultiplyAffineMatrices(quivered, quivering, world);
+    return quivered;
+}
+
+/* Builds a particle's display matrix: its size scaled for camera depth and field of view, the drawn-only part of its
+ * sine wobble, its orientation (model particles) or roll and tilt (sprites), its placement for its alignment, and the
+ * quiver of a stuck particle, then packs the result into the fixed-point matrix the display list loads. */
+void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, GameplayCamera *camera, f32 depth, f32 fovY) {
+    f32 local[16], world[16], quivered[16];
+    CVector3 position;
+    CVector3 attachedDirection;
+    const EffectEntry *desc = ((const EffectEntry *)(particle->desc));
+    f32 scale = 1.0f;
+    f32 lift = 0.0f;
+
+    if (camera != 0) {
+        scale = particleFovScale(particle, depth, fovY);
+    }
+    /* A standing sprite pivots about its base: it is lifted by its height before it turns. */
+    if (desc->flags & PARTICLE_EFFECT_STANDING) {
+        lift = particle->size.y * particle->size.z * scale;
+    }
+    Particle_Attach(particle, &position, &attachedDirection);
+    draw_wobble(particle, desc, &position);
+    orient_particle(particle, attachedDirection, local);
+    if (lift != 0.0f) {
+        TranslateMatrixLocal(local, 0.0f, lift, 0.0f);
+        TranslateMatrix(local, 0.0f, -lift, 0.0f);
+    }
+    particle->flags &= ~PARTICLE_FLAG_ON_GROUND;
+    align_position(particle, desc, lift, &position);
     Graphu64_LimitVectorLength(&position.x, PARTICLE_MAX_DISTANCE);
     if ((desc->flags & PARTICLE_EFFECT_OPACITY_SIZE) && (desc->alphaMode == 1)) {
         scale = scale * ((f32)particle->opacity / 255.0f);
     }
-    if (((EffectEntry *)(particle->desc))->rangeModeFlag != 0) {
-#line 382
-        type = particle->inst.type;
-        unit = scale * particle->size.z * PARTICLE_MODEL_SCALE;
-        /* These models are built inside out (0x40B is tested twice in the ROM). */
-        if ((type == 1035) || (type == 1039) || (type == 1054) || (type == 1035) || (type == 1078)) {
-            ScaleMatrixLocal(local, -1.0f, -1.0f, -1.0f);
-        }
-        ScaleMatrixLocal(local, particle->size.x * unit, particle->size.y * unit, unit * PARTICLE_DEPTH_STRETCH);
-        SwapMatrixUpForward(local);
-    } else {
-        unit = scale * particle->size.z;
-        ScaleMatrixLocal(local, particle->size.x * unit, particle->size.y * unit, unit * PARTICLE_DEPTH_STRETCH);
-    }
-    parent = Particle_ParentTransform(particle, camera);
+    size_particle(particle, scale, local);
+    f32 *parent = Particle_ParentTransform(particle, camera);
     if (parent != 0) {
         Graphu64_MultiplyAffineMatrices(world, local, parent);
     } else {
         CopyMatrix(world, local);
     }
     TranslateMatrix(world, position.x, position.y, position.z);
-    /* A stuck particle quivers about a pivot behind it: a swing about Y three times and about X seven times over the
-     * decay of its strength, both shrinking with its square. */
-    if ((particle->flags & PARTICLE_FLAG_STUCK) && (quiver = particle->quiver) != 0) {
-        strength = (f32)quiver * (1.0f / PARTICLE_QUIVER_STRENGTH_MAX);
-        strengthSq = strength * strength;
-        swing = strengthSq * PARTICLE_QUIVER_SWING;
-        Graphu64_BuildTranslationMatrix(quivering, 0.0f, 0.0f, -PARTICLE_QUIVER_PIVOT);
-        yawWave = sinf(strengthSq * (6 * RW_PI_F6)) * 0.25f;
-        YawMatrix(quivering, swing * yawWave);
-        PitchMatrix(quivering, swing * sinf(strengthSq * (14 * RW_PI_F6)));
-        TranslateMatrix(quivering, 0.0f, 0.0f, PARTICLE_QUIVER_PIVOT);
-        Graphu64_MultiplyAffineMatrices(orientation, quivering, world);
-        Graphu64_ClampMatrixToFixedRange(orientation);
-        final = orientation;
-    } else {
-        Graphu64_ClampMatrixToFixedRange(world);
-        final = world;
-    }
+    f32 *final = quiver_matrix(particle, world, quivered);
+    Graphu64_ClampMatrixToFixedRange(final);
     Graphu64_ConvertMatrixToFixed(final, out);
 }
 void Particle_BuildMatrix(Shared_Particle *particle, PackedMatrixWords *out, GameplayCamera *camera, f32 depth) {

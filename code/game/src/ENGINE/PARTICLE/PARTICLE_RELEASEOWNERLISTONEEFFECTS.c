@@ -83,7 +83,8 @@ static void release_owner_effects(struct EffectSystem *effectSystem, s32 list, c
     for (effect = (Shared_Particle *)effectSystem->lists[list].head; effect != 0; effect = next) {
         const u16 kind = effect->inst.type;
         next = (Shared_Particle *)effect->next;
-        if ((kind != firstKind && kind != secondKind) || effect->owner != ownerAddress || (effect->flags & 0x900) != 0x100) {
+        const bool wanted = kind == firstKind || kind == secondKind;
+        if (!wanted || effect->owner != ownerAddress || (effect->flags & 0x900) != 0x100) {
             continue;
         }
         Particle_FinishActorEffects(effect);
@@ -117,7 +118,8 @@ s32 Particle_CountOwnerListOneEffects(struct EffectSystem *effectSystem, void *o
     if (record != 0) {
         do {
             v = record->inst.type;
-            if (((v == 1007) || (v == 1054)) && (((void *)(record->owner)) == ownerAddress)) {
+            const bool burns = (v == 1007) || (v == 1054);
+            if (burns && (((void *)(record->owner)) == ownerAddress)) {
 #line 139
                 count += 1;
             }

@@ -190,7 +190,8 @@ void Particle_SteerHoming(void *particle, f32 frameStep) {
     rate = 0.0f;
     if (!(homing->time < g_homingParticleTrackingDelay)) {
         rate = g_homingParticleAcquiredTurnRate;
-        if ((angle < g_homingParticleSteeringAngleThreshold && g_homingParticleAcquisitionDelay < homing->time) || homing->target != 0) {
+        const bool acquired = angle < g_homingParticleSteeringAngleThreshold && g_homingParticleAcquisitionDelay < homing->time;
+        if (acquired || homing->target != 0) {
             rate = g_homingParticleDefaultTurnRate;
         }
     }
@@ -446,6 +447,15 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle, f32 frameStep)
     }
 }
 
+/* Whether the definition of a particle is of a kind that links the actor it strikes. */
+static bool links_by_definition(const Shared_Particle *particle) {
+    const struct MemoryUsageStats *definition = (const struct MemoryUsageStats *)(particle->inst.definition);
+    if (definition == NULL) {
+        return false;
+    }
+    return definition->value == 1 || definition->value == 4;
+}
+
 void Particle_DispatchOwnerContactLinks(Shared_Particle *actor) {
     LevelActor *owner;
 
@@ -463,7 +473,7 @@ void Particle_DispatchOwnerContactLinks(Shared_Particle *actor) {
         if (is_group_c(actor)) {
             Link_DispatchActorLinks(((LevelActor *)(g_currentActorInstance.actor)), 16, actor);
         }
-    } else if (actor->inst.definition != NULL && (((struct MemoryUsageStats *)(actor->inst.definition))->value == 1 || ((struct MemoryUsageStats *)(actor->inst.definition))->value == 4)) {
+    } else if (links_by_definition(actor)) {
 #line 724
         if (is_group_a(actor)) {
             Link_DispatchActorLinks(((LevelActor *)(g_currentActorInstance.actor)), 128, actor);

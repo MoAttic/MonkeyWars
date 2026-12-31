@@ -467,9 +467,8 @@ void Particle_AverageOwnerEffectPositions(EffectSystem *effectSystem, void *owne
     if (record != 0) {
         do {
             v = ((Shared_Particle *)(void *)record)->inst.type;
-            if (((v == 1054) || (v == 1007)) &&
-                (((Shared_Particle *)(void *)record)->owner == ownerId) &&
-#line 564
+            const bool burns = (v == 1054) || (v == 1007);
+            if (burns && (((Shared_Particle *)(void *)record)->owner == ownerId) &&
                 (((Shared_Particle *)(void *)record)->flags & 0x100)) {
                 averagePositionOut->x += ((Shared_Particle *)(void *)record)->inst.pos.x;
                 averagePositionOut->y += ((Shared_Particle *)(void *)record)->inst.pos.y;

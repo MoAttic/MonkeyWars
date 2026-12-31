@@ -121,8 +121,8 @@ static bool hits_actors(const Shared_Particle *particle) {
 static bool ends_in_fallen(Shared_Particle *particle) {
     enum { FLESH = 4, BOOMERANG = 1044, BOOMERANG_CHARGED = 1069 };
     CVector3 place;
-    if (!hits_actors(particle) || !Fighter_FallenStops(particle, particle->prevPos, particle->inst.pos, &place) ||
-        particle->inst.type == BOOMERANG || particle->inst.type == BOOMERANG_CHARGED) {
+    const bool boomerang = particle->inst.type == BOOMERANG || particle->inst.type == BOOMERANG_CHARGED;
+    if (!hits_actors(particle) || !Fighter_FallenStops(particle, particle->prevPos, particle->inst.pos, &place) || boomerang) {
         return false;
     }
     const EffectEntry *desc = particle->desc;
@@ -178,10 +178,15 @@ static void end_particle(Shared_Particle *particle) {
     Particle_StopSound(particle);
 }
 
+/* Whether an actor that owns a particle is a fighter. */
+static bool is_fighter(const LevelActor *actor) {
+    return actor != NULL && actor->kind == 1 && BITS_HAS(actor->flags, 0x300000U);
+}
+
 /* The frame step of a particle. One of a slowed fighter slows with it. */
 static f32 owner_frame_step(const Shared_Particle *particle, f32 frameStep) {
     const LevelActor *owner = particle->owner;
-    if (owner != NULL && owner->kind == 1 && BITS_HAS(owner->flags, 0x300000U) && owner->behavior.animation != NULL) {
+    if (is_fighter(owner) && owner->behavior.animation != NULL) {
         return Player_WeaponFrameStep(owner->behavior.animation, frameStep);
     }
     return frameStep;
@@ -356,10 +361,12 @@ static bool touch_players(Shared_Particle *particle) {
 
 /* Whether a particle that nothing pulls down stands still. */
 static bool is_at_rest(const Shared_Particle *particle) {
-    return (particle->restGate == 0.0f || (particle->inst.pos.y == 0.0f && particle->restGate < 0.0f)) &&
-           particle->inst.velocity.x * particle->inst.velocity.x + particle->inst.velocity.y * particle->inst.velocity.y +
-                   particle->inst.velocity.z * particle->inst.velocity.z <
-               0.001f;
+    const bool lies = particle->inst.pos.y == 0.0f && particle->restGate < 0.0f;
+    const bool unpulled = particle->restGate == 0.0f || lies;
+    return unpulled && particle->inst.velocity.x * particle->inst.velocity.x +
+                               particle->inst.velocity.y * particle->inst.velocity.y +
+                               particle->inst.velocity.z * particle->inst.velocity.z <
+                           0.001f;
 }
 
 /* Turns a particle away from what it struck. */
@@ -692,7 +699,8 @@ static void read_struck_bone(const LevelActor *struck, f32 *boneMatrix) {
 
 /* Whether a shot of type 298 or 306 is the first to stay in an actor of kind 11, which it then counts as a use. */
 static bool takes_first_use(s32 type, LevelActor *struck) {
-    if ((type != 298 && type != 306) || *((s32 *)(struck->definition)) != 11) {
+    const bool counted = type == 298 || type == 306;
+    if (!counted || *((s32 *)(struck->definition)) != 11) {
         return false;
     }
     const bool first = ((SharedPlayer *)(struck))->extraUses < 1;
@@ -802,7 +810,8 @@ static Shared_Particle *flare_for_bone(const Shared_Particle *particle, const Le
     if (g_currentActorInstance.matrixIndex == -1 || owner == NULL || owner->alternateAnimationMatrices == NULL) {
         return NULL;
     }
-    if (particle->inst.type != 1007 || action == 9 || spawned == NULL || spawned->inst.type != 1054) {
+    const bool lights = particle->inst.type == 1007 && action != 9;
+    if (!lights || spawned == NULL || spawned->inst.type != 1054) {
         return NULL;
     }
     return spawned;
@@ -894,7 +903,8 @@ void Particle_HitTarget(void *particle) {
     if (flare != NULL) {
         hang_flare(flare, owner, boneMatrix, hasMatrix, action);
     }
-    if (mode == 1 || (effect != 0xffff && BITS_HAS(g_effectCallbackFlags[effect].flags, 1U))) {
+    const bool spent = effect != 0xffff && BITS_HAS(g_effectCallbackFlags[effect].flags, 1U);
+    if (mode == 1 || spent) {
         end_particle(&actor->particle);
     }
 }
@@ -949,7 +959,7 @@ static void stop_at_impact(Shared_Particle *particle) {
 /* Hands a particle that carries its fighter over to the fighter, or ends it when no fighter can take it. */
 static void carry_owner_to_impact(Shared_Particle *particle) {
     const LevelActor *owner = particle->owner;
-    if (BITS_HAS(g_currentActorInstance.contactValue, 0x1000000U) && owner != NULL && owner->kind == 1 && BITS_HAS(owner->flags, 0x300000U)) {
+    if (BITS_HAS(g_currentActorInstance.contactValue, 0x1000000U) && is_fighter(owner)) {
         stop_at_impact(particle);
         Player_SetPlayerResetPosition(owner->behavior.animation, &particle->inst.pos);
     } else {
@@ -991,7 +1001,8 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
         end_particle(particle);
         return;
     }
-    if ((hit == 0 || hit == 2 || hit == 3) && BITS_HAS(desc->flags, 0x800000U)) {
+    const bool marks = hit == 0 || hit == 2 || hit == 3;
+    if (marks && BITS_HAS(desc->flags, 0x800000U)) {
         lay_mark(particle, desc);
     }
     if (particle->mode1 == 8 || particle->mode2 == 8) {

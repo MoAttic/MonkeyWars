@@ -43,6 +43,7 @@
 #include "audio/s_events.h"
 #include "client/cl_quick_match.h"
 #include "game/g_public.h"
+#include "input/in_plugin.h"
 #include "motech/status.h"
 #include "test_check.h"
 #include "ui/screens/console_frame.h"

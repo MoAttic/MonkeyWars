@@ -10,6 +10,7 @@
 #include "PORT/TRIAL_PARTNER.H"
 #include "PORT/MOUSE_LOOK.H"
 #include "input/in_look.h"
+#include "input/in_plugin.h"
 #include "COMMON/FIXED_STEP.H"
 #include <math.h>
 #include "AI/PLAYER/PLAYER_BUILDPLAYERVIEWTRANSFORM.H"

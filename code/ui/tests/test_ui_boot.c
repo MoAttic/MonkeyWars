@@ -22,6 +22,9 @@
 #include "../ui_boot.h"
 #include "../ui_boot_notice.h"
 #include "../ui_fade.h"
+#include "../ui_screen.h"
+#include "../ui_unpack_hold.h"
+#include "ui/menu_transition.h"
 #include "ui_test_pack.h"
 #include "motech/render.h"
 
@@ -34,7 +37,7 @@ typedef struct Recorder {
     MoTechQuad quad[MAX_QUADS];
 } Recorder;
 
-/* The frame draw links the screen registry, which calls the game's menu seam. No screen opens in this test. */
+/* The frame draw links the screen registry, which calls the game's menu seam. The one screen this test opens is a cover. */
 int G_MenuAction(int owner, const MwuiAction *action)
 {
     (void)owner;
@@ -349,6 +352,98 @@ static void check_hold(const UI_Assets *assets)
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "shutdown drops the hold");
 }
 
+static int s_whooshes;
+
+/* Counts the whoosh of a press. */
+static void counted_whoosh(void *user)
+{
+    (void)user;
+    ++s_whooshes;
+}
+
+/**
+ * Draws a frame of the hold.
+ * @param assets the assets
+ * @param rec receives the quads
+ * @param font the font of the extraction screen
+ * @param pictures the pictures of the sweep
+ * @param picture receives the sweep picture drawn, -1 for none
+ * @param solid receives whether solid black lies over the whole target
+ * @return true when the extraction screen is drawn
+ */
+static bool held_frame(const UI_Assets *assets, Recorder *rec, const SysBootFont *font, const MoTechImage *pictures,
+                       int *picture, bool *solid)
+{
+    Test_Check(frame(assets, rec, 640.0f, 480.0f) == MOTECH_OK && rec->quads > 0 && rec->quads <= MAX_QUADS,
+               "a frame of the hold draws");
+    bool screen = false;
+    *picture = -1;
+    for (int i = 0; i < rec->quads; ++i) {
+        const MoTechImage *image = rec->quad[i].image;
+        screen = screen || (image && image->rgba == font->rgba);
+        for (int p = 0; image && p < MENU_SWEEP_SOLID; ++p)
+            if (image->rgba == pictures[p].rgba)
+                *picture = p;
+    }
+    const MoTechQuad *top = &rec->quad[rec->quads - 1];
+    *solid = !top->image && top->color.a == 255 && top->color.r == 0 && top->dst.w == 640.0f && top->dst.h == 480.0f;
+    return screen;
+}
+
+/**
+ * Checks the dismiss: a press sounds the whoosh once, and every picture of the sweep then darkens the extraction screen tick
+ * by tick. The hold ends only after the black.
+ * @param assets the assets, which receive the pictures of the sweep
+ */
+static void check_hold_sweep(UI_Assets *assets)
+{
+    static Recorder rec;
+    static MoTechExtractScreen screen;
+    static SysBootFont font;
+    static uint8_t texels[MENU_SWEEP_SOLID][4];
+    static MoTechImage pictures[MENU_SWEEP_SOLID];
+    for (int i = 0; i < MENU_SWEEP_SOLID; ++i) {
+        texels[i][3] = (uint8_t)(20 * (i + 1));
+        pictures[i] = (MoTechImage){1, 1, texels[i]};
+        Test_Check(UI_AssetsAddImage(assets, menu_sweep_key(i), &pictures[i]) == MOTECH_OK, "a picture of the sweep");
+    }
+    MoTechVfs *vfs = motech_vfs_create();
+    Test_Check(vfs && UI_ScreenBind(assets, vfs) == MOTECH_OK, "the menus are bound");
+    UI_ScreensCovers();
+    extraction(&screen, &font);
+    screen.sounds.whoosh = counted_whoosh;
+    UI_UnpackHoldArm(&screen, &font);
+    const double tick = 1.0 / 60.0;
+    UI_UnpackHoldTick(true, tick); /* the stale press of the extraction */
+    UI_UnpackHoldTick(false, tick);
+    Test_Check(UI_UnpackHoldActive() && s_whooshes == 0 && menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_IDLE,
+               "the screen waits for a press");
+    UI_UnpackHoldTick(true, tick);
+    Test_Check(UI_UnpackHoldActive() && s_whooshes == 1 && menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS,
+               "a press whooshes and starts the sweep, and the boot waits");
+    int picture = 0, last = 0, ticks = 0, black = 0;
+    bool solid = false;
+    while (UI_UnpackHoldActive() && ticks < 600) {
+        Test_Check(held_frame(assets, &rec, &font, pictures, &picture, &solid), "the screen stays under the sweep");
+        if (solid) {
+            ++black;
+        } else {
+            Test_Check(picture == last || picture == last + 1, "no picture of the sweep is left out");
+            last = picture;
+        }
+        UI_UnpackHoldTick(true, tick); /* a press during the sweep does nothing */
+        ++ticks;
+    }
+    Test_Check(last == MENU_SWEEP_SOLID - 1 && black > 0, "the sweep ran through its last picture to black");
+    Test_Check(fabs(ticks * tick - menu_sweep_seconds(MENU_SWEEP_MATCH)) <= tick && s_whooshes == 1,
+               "the hold lasts the sweep and sounds once");
+    Test_Check(!UI_UnpackHoldActive() && UI_ScreenTop(UI_LAYER_COVER) < 0 &&
+                   menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_IDLE,
+               "the cover is gone for the boot sequence");
+    UI_Shutdown();
+    motech_vfs_destroy(vfs);
+}
+
 /**
  * Checks the port notice at one size: opaque black, then every character of every line in white in the font of the
  * assets and on the target, one line under the other, all of one size and centred, a period on the foot of the capitals.
@@ -654,6 +749,7 @@ int main(void)
     check_hold(assets);
     check_port_notice(assets);
     check_port_notice_font();
+    check_hold_sweep(assets);
 
     UI_Shutdown();
     UI_AssetsFree(assets);

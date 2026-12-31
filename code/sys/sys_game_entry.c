@@ -1714,7 +1714,7 @@ static void unpack_hold_tick(void) {
     const bool pressed = IN_ConsumeAnyButtonPress() && !(con && motech_console_is_open(con));
     IN_ClearMenuInputs();
     IN_PadClearPending();
-    UI_UnpackHoldTick(pressed);
+    UI_UnpackHoldTick(pressed, tick_seconds);
 }
 
 /** Tells the pause of the game about the console and the window. A scripted run has no player to wait for a focus. */

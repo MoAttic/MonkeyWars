@@ -1509,6 +1509,127 @@ static void test_gib_parts_cast(void) {
     R_ModelRelease(model);
 }
 
+/** Gives the placement of the square of the fixture as a flat square with its corner at a place. */
+static void flat_square(float m[16], float x, float y, float z, float side, bool up, bool mirrored) {
+    const float along = up == mirrored ? side : -side; /* where the second axis of the square goes along z */
+    const float placed[16] = {side, 0, 0, 0, 0, 0, along, 0, 0, up ? 1.0f : -1.0f, 0, 0, x, y, along < 0.0f ? z + side : z, 1};
+    memcpy(m, placed, sizeof placed);
+}
+
+/** The pieces of a small level with a platform: its floor, the bottom and the top of the platform. */
+enum { YARD = 1, UNDERSIDE, TOPSIDE, YARD_PIECES = TOPSIDE };
+
+/**
+ * Draws a frame of the level with the platform and a crowd before it.
+ *
+ * @param model The square.
+ * @param at Placement of each piece.
+ * @param fighters How many fighters stand there.
+ * @param packet Receives the frame.
+ */
+static void yard_frame(R_ModelHandle model, const float (*at)[16], int fighters, R_FramePacket *packet) {
+    const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 40};
+    const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    frame_open();
+    Test_Check(R_ViewSet(0, folded, identity) == MOTECH_OK, "a view of the yard");
+    for (uint32_t piece = YARD; piece <= YARD_PIECES; ++piece) {
+        R_ModelState wall = plain_state(0);
+        wall.level = true;
+        wall.bake = piece;
+        const float bones[2][16] = {0};
+        float placed[2][16];
+        memcpy(placed, bones, sizeof placed);
+        memcpy(placed[0], at[piece], sizeof placed[0]);
+        memcpy(placed[1], at[piece], sizeof placed[1]);
+        Test_Check(R_ModelDraw(model, 0, (const float (*)[16])placed, 2, &wall) == MOTECH_OK, "a piece of the yard");
+    }
+    for (int i = 0; i < fighters; ++i) {
+        float bones[2][16];
+        translation(bones[0], (float)i * 3.0f, 0.0f, 0.0f);
+        translation(bones[1], (float)i * 3.0f, 0.0f, 0.0f);
+        R_ModelState s = plain_state(0);
+        s.caster = 100u + (uint64_t)i;
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a fighter in the yard");
+    }
+    frame_close(packet);
+}
+
+/** Counts the tiles of one caster. */
+static uint32_t tiles_of(const R_LightSet *set, uint32_t caster, const MoTechShadowTile **last) {
+    uint32_t count = 0;
+    for (size_t t = 0; set && t < set->tile_count; ++t)
+        if ((uint32_t)set->tiles[t].caster == caster) {
+            *last = &set->tiles[t];
+            ++count;
+        }
+    return count;
+}
+
+/**
+ * A still platform of the level casts one shadow down to the floor under Dynamic at every quality, also over a crowd that would
+ * take every tile, and the rest of the level casts none. Under Authentic and without shadows it is a wall like any other.
+ */
+static void test_still_platform(void) {
+    Fixture f;
+    fixture_init(&f);
+    f.model.part_count = 1;
+    f.parts[0].index_count = 6;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Pack_LightProfile profile = {0};
+    profile.level.exposure = profile.level.ceiling = 1.0f;
+    profile.level.rim_direction = (MoTechVec3){0.0f, -1.0f, 0.0f};
+    Test_Check(motech_light_style_find("clean-directional", &profile.level.style), "the style is known");
+    Pack_BakedLight bake = small_bake();
+    free(bake.pieces);
+    bake.piece_count = YARD_PIECES;
+    bake.pieces = calloc(YARD_PIECES, sizeof *bake.pieces);
+    Test_Check(bake.pieces && light_set(&profile, &bake) == MOTECH_OK, "the level takes its light");
+    float at[YARD_PIECES + 1][16];
+    flat_square(at[YARD], -2000.0f, -400.0f, -2000.0f, 4000.0f, true, false);
+    flat_square(at[UNDERSIDE], -150.0f, -100.0f, -150.0f, 300.0f, false, false);
+    flat_square(at[TOPSIDE], -150.0f, -50.0f, -150.0f, 300.0f, true, true); /* a mirrored piece still looks up */
+    for (uint32_t piece = YARD; piece <= YARD_PIECES; ++piece)
+        Test_Check(R_ModelWallsAdd(model, at[piece], piece) == MOTECH_OK, "the walls of the yard");
+
+    static const uint32_t budgets[R_SHADOW_LEVELS] = {[R_SHADOW_LOW] = 16, [R_SHADOW_MEDIUM] = 36, [R_SHADOW_HIGH] = 64};
+    R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
+    for (int quality = R_SHADOW_LOW; quality < R_SHADOW_LEVELS; ++quality)
+        for (int fighters = 0; fighters <= 80; fighters += 80) {
+            R_LightsSetShadowQuality(quality);
+            R_FramePacket packet = {0};
+            yard_frame(model, (const float (*)[16])at, fighters, &packet);
+            const R_Pass *passes = packet.list.passes;
+            Test_Check(passes[YARD - 1].shadow_caster == 0 && passes[TOPSIDE - 1].shadow_caster == 0, "only the platform casts");
+            const uint32_t caster = passes[UNDERSIDE - 1].shadow_caster;
+            Test_Check(caster != 0 && !passes[UNDERSIDE - 1].body, "the platform casts and stays a wall");
+            const R_LightSet *set = passes[0].lights;
+            const MoTechShadowTile *tile = nullptr;
+            Test_Check(tiles_of(set, caster, &tile) == 1, "it has one tile, in a crowd too");
+            Test_Check(set->tile_count <= budgets[quality], "the budget of the tier holds");
+            Test_Check(tile && near(tile->strength, 1.0f) && tile->light == 0.0f, "the tile holds the light without a lamp");
+            /* The shadow is whole on the floor right under the middle of the platform. */
+            const float way = 300.0f / 0.8f + 150.0f * sqrtf(2.0f);
+            Test_Check(tile && way < tile->far_plane - tile->throw_length * 0.25f, "and reaches the floor at full");
+            R_FramePacketFree(&packet);
+        }
+    for (int plain = 0; plain < 2; ++plain) {
+        R_LightsSetMode(plain ? R_LIGHT_MODE_AUTHENTIC : R_LIGHT_MODE_DYNAMIC);
+        R_LightsSetShadowQuality(plain ? R_SHADOW_HIGH : R_SHADOW_OFF);
+        R_FramePacket packet = {0};
+        yard_frame(model, (const float (*)[16])at, 0, &packet);
+        for (size_t p = 0; p < packet.list.pass_count; ++p)
+            Test_Check(packet.list.passes[p].shadow_caster == 0, "nothing of the level casts without shadows or under Authentic");
+        R_FramePacketFree(&packet);
+    }
+    R_LevelLightForget();
+    R_LevelLightClear();
+    R_LightsSetShadowQuality(R_SHADOW_OFF);
+    R_LightsReset();
+    view_with(0, 0.0f, 0.0f);
+    R_ModelRelease(model);
+}
+
 /** A caster that hangs or moves over a floor throws its shadow 8 metres down and more, a fighter as far as before. */
 static void test_elevated_throws_far(void) {
     Fixture f;
@@ -3865,6 +3986,7 @@ static void run(bool smp) {
     test_nearest_bodies_cast();
     test_gib_parts_cast();
     test_elevated_throws_far();
+    test_still_platform();
     test_self_shadow();
     test_light_behind();
     test_outline_settings();

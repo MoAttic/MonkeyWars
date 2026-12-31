@@ -176,6 +176,7 @@ typedef struct ShadowBody {
     int player;   /* the view that drew it first. Its draws in other views would only fill the same tile again. */
     bool casts;   /* a draw of it goes into the shadow tiles */
     bool elevated; /* level geometry that hangs or moves */
+    float drop;    /* of a still platform of the level, how far the lowest floor lies under it, else 0 */
     float low[3], high[3];
     float share[R_LEVEL_LIGHTS]; /* of each light of the level, what no wall holds off it */
     bool weapon;                 /* the weapon in the hand of its player */
@@ -227,20 +228,25 @@ typedef struct FrameLights {
 /** What the shadows of each tier may cost, by R_SHADOW_*. Lengths are world units, 50 a metre. Every tile of a tier has one
  * side, or a shadow would jump in sharpness when the camera moves. In a level with a light profile the last tile of a body holds
  * the light that has no tile of its own, so Low gives it the shadow of its strongest lamp beside that, Medium two and High
- * three. Such a body has tiles for shots beside those of the level, so no flash takes the shadow of a lamp away. */
+ * three. Such a body has tiles for shots beside those of the level, so no flash takes the shadow of a lamp away. The nearest
+ * platforms of the level take one tile each before the bodies, so a crowd never takes the shadow under a platform away. */
 typedef struct ShadowTier {
     MoTechShadowBudget budget;
     uint32_t shots;
+    uint32_t hangs;
 } ShadowTier;
 static const ShadowTier shadow_tiers[R_SHADOW_LEVELS] = {
     [R_SHADOW_LOW] = {.budget = {.atlas_side = 1024, .tile_side_max = 256, .tile_side_min = 256, .tile_count = 16,
-                                 .tiles_per_caster = 2, .throw_length = 250.0f}},
+                                 .tiles_per_caster = 2, .throw_length = 250.0f},
+                      .hangs = 2},
     [R_SHADOW_MEDIUM] = {.budget = {.atlas_side = 2048, .tile_side_max = 256, .tile_side_min = 256, .tile_count = 36,
                                     .tiles_per_caster = 3, .throw_length = 300.0f},
-                         .shots = 1},
+                         .shots = 1,
+                         .hangs = 4},
     [R_SHADOW_HIGH] = {.budget = {.atlas_side = 2048, .tile_side_max = 256, .tile_side_min = 256, .tile_count = 64,
                                   .tiles_per_caster = 4, .throw_length = 300.0f},
-                       .shots = 2}};
+                       .shots = 2,
+                       .hangs = 8}};
 
 /** How far the shadow of level geometry that hangs or moves reaches: full over 8 metres, as it fades over its last quarter. */
 static constexpr float ELEVATED_THROW = 540.0f;
@@ -1823,6 +1829,8 @@ static void lights_fill(void) {
     set->exposure = 1.0f;
     const bool dynamic = lf.mode == R_LIGHT_MODE_DYNAMIC;
     frame_lights.relief = dynamic && lf.bump_maps;
+    if (dynamic && R_LevelLightHangsFollow() != MOTECH_OK)
+        (void)fail(MOTECH_ERR_NOMEM, "no memory for the platforms of the level, so none casts a shadow");
     frame_lights.level = dynamic ? R_LevelLightGet() : nullptr;
     size_t level = 0;
     if (frame_lights.level)
@@ -2416,8 +2424,8 @@ static void fog_follow(R_LightSet *set) {
 typedef struct Turn {
     const ShadowBody *body;
     uint32_t number; /* counted from 1 */
-    int rank;        /* a preview goes first, then the bodies of the level and at last its pickups */
-    float away;      /* squared distance to the nearest eye */
+    int rank;        /* a preview goes first, then the platforms, then the bodies of the level and at last its pickups */
+    float away;      /* squared distance to the nearest eye, from the box of a platform and from the middle of a body */
 } Turn;
 
 /**
@@ -2583,6 +2591,31 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
 }
 
 /**
+ * Gives a still platform of the level its one tile, of the light that has no tile of its own. The bake holds the shadows that the
+ * platform throws from every lamp, so a tile of a lamp would darken the floor twice. The caller holds the lock.
+ *
+ * @param turn The platform.
+ * @param eyes Eyes of the views.
+ * @param eye_count Their number, at least 1.
+ * @return MOTECH_OK or the refusal of the planner.
+ */
+static int hang_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count) {
+    /* The shadow is full up to the last quarter of its throw. A tile looks from a ball around the platform, which reaches a part of
+     * the way down already, but for the lean of the light along its width. */
+    static constexpr float FULL = 0.75f, BALL = 0.4f, LEAST = 50.0f;
+    const ShadowBody *b = turn->body;
+    const MoTechVec3 low = {b->low[0], b->low[1], b->low[2]}, high = {b->high[0], b->high[1], b->high[2]};
+    const MoTechShadowCaster caster = {.center = motech_vec3_scale(motech_vec3_add(low, high), 0.5f),
+                                       .radius = motech_vec3_length(motech_vec3_sub(high, low)) * 0.5f,
+                                       .id = turn->number};
+    const uint32_t rest = frame_lights.set.rig_count + frame_lights.set.room_count - 1u;
+    MoTechLight light = frame_lights.lights[rest];
+    light.direction = air_way(caster.center);
+    const float way = ((high.y - low.y) * 0.5f + b->drop) / -light.direction.y;
+    return tiles_plan(&caster, eyes, eye_count, &light, &rest, 1, 1, fmaxf((way - BALL * caster.radius) / FULL, LEAST));
+}
+
+/**
  * Finds the eyes of the frame. The caller holds the lock.
  *
  * @param eyes Receives them, with room for one a view and at least one.
@@ -2628,11 +2661,14 @@ static size_t turns_find(const MoTechVec3 *eyes, size_t eye_count, Turn *turns) 
         const float across = motech_vec3_length(motech_vec3_sub(high, low));
         if (!b->casts || !isfinite(across) || !(across > 0.0f))
             continue;
-        const int unlit_rank = b->pickup ? 2 : 1;
+        const int body_rank = b->pickup ? 3 : 2, unlit_rank = b->drop > 0.0f ? 1 : body_rank;
         Turn turn = {.body = b, .number = (uint32_t)i + 1u, .rank = b->own_light != 0 ? 0 : unlit_rank,
                      .away = INFINITY};
         for (size_t e = 0; e < eye_count; ++e) {
-            const MoTechVec3 way = motech_vec3_sub(motech_vec3_scale(motech_vec3_add(low, high), 0.5f), eyes[e]);
+            const MoTechVec3 middle = motech_vec3_scale(motech_vec3_add(low, high), 0.5f);
+            const MoTechVec3 near = {fminf(fmaxf(eyes[e].x, low.x), high.x), fminf(fmaxf(eyes[e].y, low.y), high.y),
+                                     fminf(fmaxf(eyes[e].z, low.z), high.z)};
+            const MoTechVec3 way = motech_vec3_sub(b->drop > 0.0f ? near : middle, eyes[e]);
             turn.away = fminf(turn.away, motech_vec3_dot(way, way));
         }
         size_t at = count++;
@@ -2688,8 +2724,13 @@ static int shadows_plan(void) {
     const size_t eye_count = eyes_find(eyes);
     const size_t count = turns_find(eyes, eye_count, turns);
     int status = MOTECH_OK;
-    for (size_t i = 0; status == MOTECH_OK && i < count && plan->tile_count < shadow_tier()->budget.tile_count; ++i)
-        status = body_plan(&turns[i], eyes, eye_count, lights, numbers);
+    uint32_t hangs = 0;
+    for (size_t i = 0; status == MOTECH_OK && i < count && plan->tile_count < shadow_tier()->budget.tile_count; ++i) {
+        const bool platform = turns[i].body->drop > 0.0f;
+        if (platform && hangs++ >= shadow_tier()->hangs)
+            continue;
+        status = platform ? hang_plan(&turns[i], eyes, eye_count) : body_plan(&turns[i], eyes, eye_count, lights, numbers);
+    }
     tiles_sort(plan);
     return status;
 }
@@ -2720,6 +2761,18 @@ static void texture_paint(R_TextureHandle texture, float out[3]) {
     }
     for (int k = 0; k < 3; ++k)
         out[k] = solid > 0.0f ? sum[k] / solid : 0.0f;
+}
+
+/**
+ * Tells whether a matrix mirrors what it places: the winding of a face then runs the other way round.
+ *
+ * @param m Matrix, column major.
+ * @return True for a negative determinant of its upper three rows and columns.
+ */
+static bool mirrors(const float m[16]) {
+    return m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) +
+               m[8] * (m[1] * m[6] - m[5] * m[2]) <
+           0.0f;
 }
 
 /** The walls of a level piece while they are gathered. */
@@ -2757,14 +2810,16 @@ static const Pack_LightPiece *walls_piece(const R_LevelLight *level, uint32_t ba
  */
 static void walls_part(const ModelPart *p, const float world[16], const float paint[3], const float (*places)[2],
                        Walls *walls) {
+    const bool turned = mirrors(world); /* the placement turns the faces round, so two corners change places */
     for (uint32_t k = 0; k + 2u < p->index_count && walls->made < walls->count; k += 3u, ++walls->made) {
         R_WallSkin *skin = &walls->skins[walls->made];
         skin->known = places != nullptr;
         memcpy(skin->paint, paint, sizeof skin->paint);
         for (uint32_t c = 0; c < 3u; ++c) {
-            R_WeldPlace(world, p->vertices[p->indices[k + c]].position, walls->triangles[walls->made][c]);
+            const uint32_t from = k + (turned && c != 0 ? 3u - c : c);
+            R_WeldPlace(world, p->vertices[p->indices[from]].position, walls->triangles[walls->made][c]);
             if (places)
-                memcpy(skin->places[c], places[k + c], sizeof skin->places[c]);
+                memcpy(skin->places[c], places[from], sizeof skin->places[c]);
         }
     }
 }
@@ -2890,7 +2945,7 @@ int R_ModelFrameFinish(void) {
         if (frame_lights.level)
             lamps_follow();
         for (size_t i = 0; frame_lights.level && i < body_count; ++i)
-            if (bodies[i].own_light == 0)
+            if (bodies[i].own_light == 0 && !(bodies[i].drop > 0.0f))
                 body_shares(&bodies[i]);
         status = shadows_plan();
         if (frame_lights.level)
@@ -3384,18 +3439,6 @@ static void vertex_shade(const ModelPart *p, uint32_t v, const float m[16], cons
     const float n_world[3] = {m[0] * n[0] + m[4] * n[1] + m[8] * n[2], m[1] * n[0] + m[5] * n[1] + m[9] * n[2],
                               m[2] * n[0] + m[6] * n[1] + m[10] * n[2]};
     R_LightShadeVertex(&state->lights, n_world, color);
-}
-
-/**
- * Tells whether a matrix mirrors what it places: the winding of a face then runs the other way round.
- *
- * @param m Matrix, column major.
- * @return True for a negative determinant of its upper three rows and columns.
- */
-static bool mirrors(const float m[16]) {
-    return m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) +
-               m[8] * (m[1] * m[6] - m[5] * m[2]) <
-           0.0f;
 }
 
 /**
@@ -4067,6 +4110,46 @@ static int world_use(const R_ModelState *state, const R_Vertex *vertices, uint32
 }
 
 /**
+ * Finds the platform of the level that a draw is a piece of. The caller holds the lock.
+ *
+ * @param state Draw state.
+ * @return Its number, counted from 1, or 0.
+ */
+static uint32_t hang_of(const R_ModelState *state) {
+    const R_LevelLight *level = frame_lights.level;
+    const bool piece = level && state->level && !state->overlay && !state->preview;
+    if (!piece || !level->hangs.of || state->bake == 0 || state->bake > level->bake.piece_count)
+        return 0;
+    return level->hangs.of[state->bake - 1u];
+}
+
+/**
+ * Counts a draw of a still platform of the level to the body that all its pieces make. It stays a wall, with its light in the bake.
+ * The caller holds the lock.
+ *
+ * @param platform Number of the platform, counted from 1.
+ * @param vertices Vertices in the world.
+ * @param count Their number.
+ * @param use Receives the caster and no body.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int hang_use(uint32_t platform, const R_Vertex *vertices, uint32_t count, BodyUse *use) {
+    /* Neither the address of an actor nor its complement, the key of a weapon, has this bit alone at its top. */
+    static constexpr uint64_t PLATFORM_KEY = UINT64_C(1) << 63u;
+    size_t body = 0;
+    const int noted = body_note(PLATFORM_KEY | platform, vertices, count, &body);
+    if (noted != MOTECH_OK)
+        return noted;
+    ShadowBody *own = &bodies[body - 1u];
+    own->drop = frame_lights.level->hangs.drops[platform - 1u];
+    if (own->player == active_player) {
+        own->casts = true;
+        use->caster = (uint32_t)body;
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Tells whether a draw is part of a body. The viewer's own weapon and a see through part cast nothing. A pickup is a body only
  * where the level lights it.
  *
@@ -4091,6 +4174,9 @@ static bool draw_bodily(const R_ModelState *state, const DrawKind *kind) {
  */
 static int body_use(const R_ModelState *state, const DrawKind *kind, const R_Vertex *vertices, uint32_t count,
                     BodyUse *use) {
+    const uint32_t platform = kind->lit && kind->solid && frame_lights.casting ? hang_of(state) : 0u;
+    if (platform != 0)
+        return hang_use(platform, vertices, count, use);
     if (!kind->lit || state->caster == 0)
         return MOTECH_OK;
     if (state->preview) {

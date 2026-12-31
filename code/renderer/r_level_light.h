@@ -26,6 +26,7 @@ typedef struct R_WallSkin {
     float places[3][2]; /* of each corner in the images, from 0 to 1 */
     float paint[3];     /* linear */
     bool known;         /* false for a wall that is not drawn with the images */
+    uint32_t piece;     /* its piece of the bake, counted from 1. R_LevelLightWallsAdd sets it */
 } R_WallSkin;
 
 /**
@@ -49,6 +50,13 @@ typedef struct R_LevelLook {
     float paint[3];  /* the mean colour of the texture, linear */
 } R_LevelLook;
 
+/** The platforms of a level that hang over a floor (r_level_hang.h). */
+typedef struct R_LevelHangs {
+    uint32_t *of; /* for each piece of the bake the number of its platform, counted from 1, or 0 */
+    float *drops; /* for each platform how far the lowest floor lies under its bottom, world units */
+    size_t count; /* platforms. Pieces that touch are one */
+} R_LevelHangs;
+
 /** The light of one level, ready to draw with. */
 typedef struct R_LevelLight {
     Pack_LightProfile profile;
@@ -63,6 +71,9 @@ typedef struct R_LevelLight {
     size_t box_count;
     uint8_t *walled;
     size_t walled_count;
+    R_LevelHangs hangs;
+    size_t hangs_walls;        /* how many walls there were when the platforms were found */
+    size_t frame_walls;        /* how many there were when the last frame began */
     uint64_t serial;           /* counted from 1, another one each time a level came on screen */
     uint32_t level;            /* the level it belongs to */
     size_t bytes;              /* what its images, corners and pieces take in memory and on the GPU */
@@ -157,12 +168,29 @@ size_t R_LevelLightWallsLeft(size_t *all);
 /**
  * Hands over the triangles of one placed piece. They hold light off bodies from then on.
  * @param piece Index in the bake counted from 1.
- * @param triangles Corners in world units.
+ * @param triangles Corners in world units, counter clockwise as seen from the side that shows.
  * @param skins What each triangle shows.
  * @param count Number of triangles.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a piece that is not wanted, or MOTECH_ERR_NOMEM.
  */
 int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], const R_WallSkin *skins, size_t count);
+
+/**
+ * Finds the platforms again once walls were added. It waits until all walls are there, or for a frame that brings none, since a
+ * wall that is missing may be the floor under a platform. The model renderer calls it as it fills the lights of a frame.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM. The level has no platforms then.
+ */
+int R_LevelLightHangsFollow(void);
+
+/**
+ * Finds the first wall on a line, from either side.
+ * @param light Light of the level.
+ * @param from Start of the line in world units.
+ * @param to Its end.
+ * @param wall Receives the wall, counted from 1, or 0 when the line meets none.
+ * @return The place of the wall as a share of the line, or 1.
+ */
+float R_LevelLightMeet(const R_LevelLight *light, const float from[3], const float to[3], uint32_t *wall);
 
 /**
  * Tells whether a wall stands between two points. A wall within a hand's breadth of either point does not count, as a lamp

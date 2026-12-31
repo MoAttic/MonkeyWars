@@ -13,6 +13,7 @@ set(RW_RENDERER_SOURCES
     code/renderer/r_imagecache.c
     code/renderer/r_interp.c
     code/renderer/r_lava_lights.c
+    code/renderer/r_level_hang.c
     code/renderer/r_level_light.c
     code/renderer/r_lights.c
     code/renderer/r_lip.c

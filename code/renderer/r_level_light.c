@@ -2,6 +2,8 @@
 /* The light of the level on screen, held between the level loader and the model renderer. */
 #include "renderer/r_level_light.h"
 
+#include "renderer/r_level_hang.h"
+
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -73,6 +75,7 @@ void R_LevelLightFree(R_LevelLight *light) {
     free(light->skins);
     free(light->boxes);
     free(light->walled);
+    R_LevelHangsFree(&light->hangs);
     free(light);
 }
 
@@ -288,6 +291,8 @@ int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], const R
     }
     memcpy(s_light->walls + s_light->wall_count, triangles, count * sizeof *triangles);
     memcpy(s_light->skins + s_light->wall_count, skins, count * sizeof *skins);
+    for (size_t i = 0; i < count; ++i)
+        s_light->skins[s_light->wall_count + i].piece = piece;
     s_light->wall_count += count;
     boxes_add(s_light, s_light->wall_count - count);
     s_light->walled[piece - 1u] = 1u;
@@ -393,6 +398,25 @@ static float wall_meet(const R_LevelLight *light, const float from[3], MoTechVec
             break;
     }
     return nearest;
+}
+
+int R_LevelLightHangsFollow(void) {
+    if (!s_light || s_light->hangs_walls == s_light->wall_count)
+        return MOTECH_OK;
+    const bool whole = s_light->walled_count == s_light->bake.piece_count, still = s_light->frame_walls == s_light->wall_count;
+    s_light->frame_walls = s_light->wall_count;
+    if (!whole && !still)
+        return MOTECH_OK;
+    R_LevelHangsFree(&s_light->hangs);
+    s_light->hangs_walls = s_light->wall_count;
+    return R_LevelHangsFind(s_light, &s_light->hangs);
+}
+
+float R_LevelLightMeet(const R_LevelLight *light, const float from[3], const float to[3], uint32_t *wall) {
+    Meeting where = {0};
+    const float share = wall_meet(light, from, between(to, from), 0.0f, 1.0f, false, &where);
+    *wall = share < 1.0f ? (uint32_t)where.wall + 1u : 0u;
+    return share;
 }
 
 bool R_LevelLightBlockedAgain(const R_LevelLight *light, const float from[3], const float to[3], uint32_t *wall) {

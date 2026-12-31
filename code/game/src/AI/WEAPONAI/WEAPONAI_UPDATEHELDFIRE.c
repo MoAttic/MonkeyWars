@@ -84,50 +84,52 @@ void Weaponai_UpdateForceMarkerTrigger(LevelActor *actor, struct Dest *attack) {
 }
 /* k_forceMarkerLockedNoticeScale and k_heldFireLockedNoticeScale are the two message-duration floats of this unit's literal pool. */
 
-void Weaponai_UpdateHeldFire(LevelActor *actor, struct Dest *attack) {
-    SharedPlayer *state;
-    s32 finished;
-    state = ((SharedPlayer *)(actor->behavior.animation));
-#line 135
-    if (attack->busy != 0) {
-        if (state->selectedWeapon == 4 || state->selectedWeapon == 14 || state->selectedWeapon == 15) {
-            goto no;
-        }
-        if (state->selectedWeapon == 10) {
-            if (!((u32)state->inputFlags & 0x4000u)) goto no;
-            if (state->ammo[2] == 0) goto no;
-            goto yes;
-        } else if (state->selectedWeapon == 3) {
-            if (((u32)state->inputFlags & 0x6000u) != 0x6000u) goto no;
-            if (state->ammo[0] == 0) goto no;
-            if (state->ammo[1] != 0) goto yes;
-        no:
-            finished = 0;
-            goto done;
-        yes:
-            finished = 1;
-        done:;
-        } else {
-            finished = Weaponai_TryRequestFiringState(actor, attack);
-        }
-        if (finished != 0) {
-            attack->busy = 0;
-            attack->old_state = -1;
-        } else {
-            if (state->selectedWeapon == 5) {
-                Playerai_StopSecondaryAttachedSound(state);
-                G_SoundShot(1120, state->actor.position0, -1, state);
-            }
-            if (state->selectedWeapon == 3 && Weapon_MayFireAlternate(state, k_heldFireLockedNoticeScale) != 0 && state->weapon.behavior.fireMode == 2) {
-                Actor_RequestActorState(actor, attack, 11);
-                Playerai_BeginHeldAlternateFire(state);
-            } else {
-                Actor_RequestActorState(actor, attack, 2);
-            }
-        }
-        state->icons = 1;
-        state->controllerTimer = 0;
+/* Whether a held fire has ended: by the rounds and buttons of the weapons that hold it, else when a new firing state
+ * takes over. The fourth, fourteenth and fifteenth weapons never hold on. */
+static bool Weaponai_HeldFireEnded(LevelActor *actor, struct Dest *attack, const SharedPlayer *state) {
+    switch (state->selectedWeapon) {
+    case 4:
+    case 14:
+    case 15:
+        return false;
+    case 10:
+        return ((u32)state->inputFlags & 0x4000u) && state->ammo[2] != 0;
+    case 3:
+        return ((u32)state->inputFlags & 0x6000u) == 0x6000u && state->ammo[0] != 0 && state->ammo[1] != 0;
+    default:
+        return Weaponai_TryRequestFiringState(actor, attack) != 0;
     }
+}
+
+static void Weaponai_ReleaseHeldFire(LevelActor *actor, struct Dest *attack, SharedPlayer *state) {
+    if (state->selectedWeapon == 5) {
+        Playerai_StopSecondaryAttachedSound(state);
+        G_SoundShot(1120, state->actor.position0, -1, state);
+    }
+    const bool alternate = state->selectedWeapon == 3 &&
+                           Weapon_MayFireAlternate(state, k_heldFireLockedNoticeScale) != 0;
+    if (alternate && state->weapon.behavior.fireMode == 2) {
+        Actor_RequestActorState(actor, attack, 11);
+        Playerai_BeginHeldAlternateFire(state);
+    } else {
+        Actor_RequestActorState(actor, attack, 2);
+    }
+}
+
+void Weaponai_UpdateHeldFire(LevelActor *actor, struct Dest *attack) {
+    SharedPlayer *state = actor->behavior.animation;
+
+    if (attack->busy == 0) {
+        return;
+    }
+    if (Weaponai_HeldFireEnded(actor, attack, state)) {
+        attack->busy = 0;
+        attack->old_state = -1;
+    } else {
+        Weaponai_ReleaseHeldFire(actor, attack, state);
+    }
+    state->icons = 1;
+    state->controllerTimer = 0;
 }
 #if defined(__has_include)
 #endif

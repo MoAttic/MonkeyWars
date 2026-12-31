@@ -202,105 +202,142 @@ s32 TeamSelect_GetEightWayStickSlot(SharedPlayer *player) {
    slot's weapon at 0x770 unless it is current, switching the slot to the weapon's alternate at 0xC of
    its g_weaponInfoByType record when the player holds that one and input bit 0x1000 is clear. */
 
-static void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
-    (void)unused2;
-    s32 held;
-    s32 slot;
-    s32 category;
-    CBarrelWeapon *entry;
-    s32 weapon;
-    s32 alternate;
+/* Asks for the weapon of a slot under the cursor, and offers its alternate in that slot from then on. */
+static void TeamSelect_RequestSlotWeapon(CBarrel *menu, SharedPlayer *player, s32 slot) {
+    CBarrelWeapon *entry = &menu->m_WeaponList[slot];
+    const s32 weapon = entry->m_Weapon;
 
-    held = (s32)((u32)((ControllerProfile *)((SharedPlayer *)player)->controller)->buttons & 0x8000U);
-#line 208
-    if (Playerai_IsRoundEndState(player) != 0) {
-        held = 0;
-    }
-    if (G_IsMonkey(((SharedPlayer *)player)->record)) {
-#line 212
-        held = 0;
-        menu[0] = 3;
-    }
-    if (held && ((CBarrel *)(void *)menu)->m_Time > 0.0f) {
-        menu[0] = 3;
-    }
-    if (menu[0] == 0 || menu[0] == 3) {
-        if (!held) {
-            if (((CBarrel *)(void *)menu)->m_DisplaySlot != -1 && ((CBarrel *)(void *)menu)->m_DisplaySlot != 8) {
-                TeamSelect_InitWeaponChoices((CBarrel *)(void *)menu, 0, player);
-                menu[0] = 1;
-            }
-            return;
-        }
-        ((CBarrel *)(void *)menu)->m_DisplaySlot = -1;
-        TeamSelect_InitWeaponChoices((CBarrel *)(void *)menu, held, player);
-        ((SharedPlayer *)player)->locked = 1;
-        menu[0] = 1;
-    }
-    category = ((CBarrel *)(void *)menu)->m_DisplaySlot;
-    if (category != -1) {
+    menu->m_Selected = slot;
+    if (weapon == player->selectedWeapon) {
         return;
     }
-    slot = TeamSelect_GetEightWayStickSlot(player);
-    if (slot == ((CBarrel *)(void *)menu)->m_WheelIndexLastFrame) {
+    player->requestedWeapon = (s16)weapon;
+    if (((u32)player->actor.motionState & 0x1000U) != 0U) {
         return;
     }
-    if (slot != category) {
-        entry = &((CBarrel *)(void *)menu)->m_WeaponList[slot];
-        weapon = entry->m_Weapon;
+    const s32 alternate = Weapon_Info(player, weapon)->fields.alternate;
+    if (alternate != -1 && player->slots[alternate].kind != 0) {
+        entry->m_Weapon = alternate;
+    }
+}
+
+static void TeamSelect_MoveWheelCursor(CBarrel *menu, SharedPlayer *player) {
+    const s32 slot = TeamSelect_GetEightWayStickSlot(player);
+
+    if (slot == menu->m_WheelIndexLastFrame) {
+        return;
+    }
+    if (slot != -1) {
+        const CBarrelWeapon *entry = &menu->m_WeaponList[slot];
         if (entry->m_bEnabled == 0) {
             G_SoundFlat(3405);
             return;
         }
-        if (weapon < 0) {
-            ((CBarrel *)(void *)menu)->m_WheelIndexLastFrame = category;
+        if (entry->m_Weapon < 0) {
+            menu->m_WheelIndexLastFrame = -1;
             return;
         }
-        if (slot != ((CBarrel *)(void *)menu)->m_Selected) {
-            ((CBarrel *)(void *)menu)->m_Selected = slot;
-        }
-        if (weapon == ((SharedPlayer *)player)->selectedWeapon) {
-            ((CBarrel *)(void *)menu)->m_WheelIndexLastFrame = slot;
-            return;
-        }
-        ((SharedPlayer *)player)->requestedWeapon = (s16)weapon;
-        if (((u32)((SharedPlayer *)player)->actor.motionState & 0x1000U) == 0U) {
-            alternate = Weapon_Info((SharedPlayer *)player, weapon)->fields.alternate;
-            if (alternate != category && ((SharedPlayer *)player)->slots[alternate].kind != 0) {
-                entry->m_Weapon = alternate;
-            }
-        }
+        TeamSelect_RequestSlotWeapon(menu, player, slot);
     }
-    ((CBarrel *)(void *)menu)->m_WheelIndexLastFrame = slot;
+    menu->m_WheelIndexLastFrame = slot;
+}
+
+/* The wheel button, which counts neither at the end of a round nor for a monkey, whose wheel closes. */
+static s32 TeamSelect_ReadWheelButton(CBarrel *menu, SharedPlayer *player) {
+    s32 held = (s32)((u32)((ControllerProfile *)player->controller)->buttons & 0x8000U);
+
+    if (Playerai_IsRoundEndState(player) != 0) {
+        held = 0;
+    }
+    if (G_IsMonkey(player->record)) {
+        held = 0;
+        menu->m_Mode = 3;
+    }
+    if (held && menu->m_Time > 0.0f) {
+        menu->m_Mode = 3;
+    }
+    return held;
+}
+
+/* Opens a closed or closing wheel. Returns whether the stick steers it now. */
+static bool TeamSelect_OpenWheel(CBarrel *menu, SharedPlayer *player, s32 held) {
+    if (!held) {
+        if (menu->m_DisplaySlot != -1 && menu->m_DisplaySlot != 8) {
+            TeamSelect_InitWeaponChoices(menu, 0, player);
+            menu->m_Mode = 1;
+        }
+        return false;
+    }
+    menu->m_DisplaySlot = -1;
+    TeamSelect_InitWeaponChoices(menu, held, player);
+    player->locked = 1;
+    menu->m_Mode = 1;
+    return true;
+}
+
+static void TeamSelect_UpdateWeaponWheelInput(CBarrel *menu, SharedPlayer *player) {
+    const s32 held = TeamSelect_ReadWheelButton(menu, player);
+    const bool closed = menu->m_Mode == 0 || menu->m_Mode == 3;
+
+    if (closed && !TeamSelect_OpenWheel(menu, player, held)) {
+        return;
+    }
+    if (menu->m_DisplaySlot == -1) {
+        TeamSelect_MoveWheelCursor(menu, player);
+    }
 }
 
 
 int Weaponai_NextAvailableWeapon(void *);
 s32 Rumble_SetEffectOwnerSlot(void *, s32);
 extern int ContPad_NativeWeaponWheelHeld(const void *);
+/* Switches weapons by the pad: the random draw of the fourteenth slot, the quick switch, or the wheel. Returns false
+ * when the panel does not run this frame. */
+static bool TeamSelect_ReadWeaponButtons(CBarrel *state, SharedPlayer *player) {
+    const ControllerProfile *pad = (const ControllerProfile *)player->controller;
+    const s32 style = ((Shared_PlayerSettingsRecord *)player->record)->controllerFlag;
+
+    if (player->slot == 14) {
+        if (!player->weapon.behavior.state) {
+            return false;
+        }
+        if (((u32)pad->pressedButtons & 0x8000U) != 0U) {
+            player->requestedWeapon = (s16)Weapon_PickRandomArmedWeapon(player);
+        }
+        return true;
+    }
+    if (((u32)pad->history[0] & 0x8000U) != 0U && style) {
+        player->requestedWeapon = (s16)Weaponai_NextAvailableWeapon(player);
+        return true;
+    }
+    const bool wheelShown = state->m_DisplaySlot != -1 && state->m_DisplaySlot != 8;
+    if (style != 1 || wheelShown) {
+        TeamSelect_UpdateWeaponWheelInput(state, player);
+    }
+    return true;
+}
+
+static void TeamSelect_AnimateDraftPanel(CBarrel *state, SharedPlayer *player, bool nativeHeld);
+
 void TeamSelect_UpdateDraftPanel(CBarrel *state, SharedPlayer *player, s32 unused2)
 {
-    if ((u32)(((SharedPlayer *)player)->slot - 17) < 2) return;
-    if (((SharedPlayer *)player)->jumpCooldown > 0.0f) return;
+    (void)unused2;
+    if ((u32)(player->slot - 17) < 2) return;
+    if (player->jumpCooldown > 0.0f) return;
     if (Cinema_IsSequenceActive()) return;
-    state->m_QuickSelect = ((Shared_PlayerSettingsRecord *)((SharedPlayer *)player)->record)->controllerFlag == 1;
-    const int nativeHeld = ContPad_NativeWeaponWheelHeld(player);
-    if (!nativeHeld) {
-    if (((SharedPlayer *)player)->slot == 14) {
-        if (!player->weapon.behavior.state) return;
-        if (((u32)((ControllerProfile *)((SharedPlayer *)player)->controller)->pressedButtons & 0x8000U) != 0U) ((SharedPlayer *)player)->requestedWeapon = (s16)Weapon_PickRandomArmedWeapon(player);
-    } else if (((u32)((ControllerProfile *)((SharedPlayer *)player)->controller)->history[0] & 0x8000U) != 0U && ((Shared_PlayerSettingsRecord *)((SharedPlayer *)player)->record)->controllerFlag) {
-        ((SharedPlayer *)player)->requestedWeapon = (s16)Weaponai_NextAvailableWeapon(player);
-    } else if (((Shared_PlayerSettingsRecord *)((SharedPlayer *)player)->record)->controllerFlag != 1 || (state->m_DisplaySlot != -1 && state->m_DisplaySlot != 8)) {
-        TeamSelect_UpdateWeaponWheelInput(&state->m_Mode, player, unused2);
+    state->m_QuickSelect = ((Shared_PlayerSettingsRecord *)player->record)->controllerFlag == 1;
+    const bool nativeHeld = ContPad_NativeWeaponWheelHeld(player) != 0;
+    if (!nativeHeld && !TeamSelect_ReadWeaponButtons(state, player)) {
+        return;
     }
+    if (player->requestedWeapon != player->selectedWeapon && player->rumbleEffect) {
+        Rumble_SetEffectOwnerSlot(player->rumbleEffect, 0);
+        player->rumbleEffect = 0;
     }
-    if (((SharedPlayer *)player)->requestedWeapon != ((SharedPlayer *)player)->selectedWeapon) {
-        if (player->rumbleEffect) {
-            Rumble_SetEffectOwnerSlot(player->rumbleEffect, 0);
-            player->rumbleEffect = 0;
-        }
-    }
+    TeamSelect_AnimateDraftPanel(state, player, nativeHeld);
+}
+
+static void TeamSelect_AnimateDraftPanel(CBarrel *state, SharedPlayer *player, bool nativeHeld) {
     switch (state->m_Mode) {
     case 1:
         state->m_Alpha += g_frameElapsedTime * 1.25f;
@@ -314,7 +351,7 @@ void TeamSelect_UpdateDraftPanel(CBarrel *state, SharedPlayer *player, s32 unuse
     case 2:
         if (nativeHeld) break;
         if (!TeamSelect_TryCloseWeaponWheel(state, player)) break;
-        state->m_DisplaySlot = -1; ((SharedPlayer *)player)->locked = 0; state->m_Mode = 3;
+        state->m_DisplaySlot = -1; player->locked = 0; state->m_Mode = 3;
         [[fallthrough]];
     case 3:
         state->m_Alpha -= g_frameElapsedTime * 0.25f;

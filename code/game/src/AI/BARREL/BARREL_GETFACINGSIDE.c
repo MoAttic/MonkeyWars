@@ -13,6 +13,7 @@
 #include "COMMON/MATH_HELPERS.H"
 #include "ENGINE/INSTANCE/GOBJINST_GETACTOROFFSETPOSITIONANDMODEL.H"
 #include "AI/BARREL/BARREL_GETFACINGSIDE.H"
+#include "BARREL_CLASSIFYTARGET.H"
 
 /* 800C6E84_25.CPP */
 /* ROM-grounded data: src/k_BarrelGetfacingsideOneWords_BarrelGetfacingside.c */
@@ -33,40 +34,6 @@ const float k_BarrelGetfacingsideEncodedWordsBlock1[1] = {
 extern void *Cbarrel_SelectCombatTarget(void *,void *,s32,s32), *Playerai_GetRouteCursorPoint(void *);
 extern f32 Barrel_GetSignedAngleToPoint(void *, CVector3);
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
-static inline s32 Barrel_ClassifyAnchorTarget(LevelActor *self, Dest *ctx, LevelActor *target) {
-    if (ctx->health == 0) {
-        return 6;
-    }
-    if (target == NULL) {
-        if (ctx->routeCursor.state != 0) {
-            return 4;
-        }
-        return 3;
-    }
-    if (target == ((LevelActor *)(ctx->animation))) {
-#line 44
-        return 2;
-    }
-    if (*((s32 *)(target->definition)) == 5) {
-#line 47
-        return 5;
-    }
-    if (target->type == 1615) {
-        return 7;
-    }
-    if (g_world.visibilityEnabled == 0) {
-        if (((u32)target->flags & 0x300000U) != 0U && ((LevelActor *)(((SharedPlayer *)(target->behavior.animation))->controllerOwner))== self
-#line 54
-            && ((SharedPlayer *)(target->behavior.animation))->icons == 2) {
-#line 55
-            return 1;
-        }
-        if (((u32)self->renderFlags & 2U) != 0U && self->type != 202) {
-            return 1;
-        }
-    }
-    return 0;
-}
 void Barrel_FillAnchorTargetInfo(LevelActor *actor, Dest *tracker, CTargetInfo *targetInfo) {
     CVector3 pos;
     CVector3 delta;
@@ -74,14 +41,16 @@ void Barrel_FillAnchorTargetInfo(LevelActor *actor, Dest *tracker, CTargetInfo *
     s32 kind;
     LevelActor *target;
     Location *point;
-    if ((tracker->kind1Slot == g_world.kind1Cursor) && ((u32)((s32 *)(actor->definition))[1] & 0x400U) == 0U && (((u32)tracker->flags & 0x80000U) == 0U || (tracker->lockedTarget != NULL))) {
+    const bool mayReselect = ((u32)tracker->flags & 0x80000U) == 0U || tracker->lockedTarget != NULL;
+    const bool searching = tracker->kind1Slot == g_world.kind1Cursor && ((u32)((s32 *)(actor->definition))[1] & 0x400U) == 0U;
+    if (searching && mayReselect) {
 #line 71
         ((tracker->anchorTarget) = (Cbarrel_SelectCombatTarget(actor, tracker, 1, 0)));
 #line 72
     }
     if ((*((s32 *)(actor->definition)) == 1) && (tracker->state == 11)
 #line 74
-        && Barrel_ClassifyAnchorTarget(actor, tracker, ((LevelActor *)(tracker->combatTarget))) == 4) {
+        && Barrel_ClassifyTarget(actor, tracker, ((LevelActor *)(tracker->combatTarget))) == 4) {
 #line 75
         target = ((LevelActor *)(tracker->combatTarget));
 #line 76
@@ -89,7 +58,7 @@ void Barrel_FillAnchorTargetInfo(LevelActor *actor, Dest *tracker, CTargetInfo *
     } else {
         target = ((LevelActor *)(tracker->anchorTarget));
 #line 79
-        kind = Barrel_ClassifyAnchorTarget(actor, tracker, target);
+        kind = Barrel_ClassifyTarget(actor, tracker, target);
     }
     if (target != NULL) {
         pos = target->position0;
@@ -186,6 +155,22 @@ extern f32 Gobjinst_GetActorHeight(void *);
  * (kind 4). Targets 70 to 110 degrees off the actor's heading are skipped. The line from the actor (its height
  * clamped to the target's aim point) to the target is compared with the target's forward vector: 0 when the angle
  * between them is not under half the cone, else -1 or 1 for the side. */
+static bool Barrel_IsTargetArmed(const LevelActor *target) {
+    if (((u32)target->flags & 0x300000U) != 0U) {
+        SharedPlayer *controller = target->behavior.animation;
+        return Player_HasAmmoForMode(controller, controller->selectedWeapon) > 0 &&
+               ((u32)controller->inputFlags & 0x2000U) != 0U;
+    }
+    switch (*((const s32 *)(target->definition))) {
+    case 1:
+        return target->behavior.result >= 4300;
+    case 4:
+        return target->behavior.state == 63;
+    default:
+        return false;
+    }
+}
+
 s32 Barrel_GetFacingSide(LevelActor *self, void *unused, LevelActor *target, f32 cone) {
     (void)unused;
     CVector3 dir;
@@ -193,40 +178,13 @@ s32 Barrel_GetFacingSide(LevelActor *self, void *unused, LevelActor *target, f32
     CVector3 forward;
     CVector3 from;
     CVector3 to;
-    SharedPlayer *controller;
     f32 low;
     f32 high;
     f32 angle;
     f32 dot;
 
-    if (target == NULL) {
+    if (target == NULL || !Barrel_IsTargetArmed(target)) {
         return 0;
-    }
-    if (((u32)target->flags & 0x300000U) != 0U) {
-        controller = ((SharedPlayer *)(target->behavior.animation));
-#line 244
-        if (Player_HasAmmoForMode(controller, controller->selectedWeapon) <= 0) {
-            return 0;
-        }
-        if (((u32)controller->inputFlags & 0x2000U) == 0U) {
-            return 0;
-        }
-    } else {
-        switch (*((s32 *)(target->definition))) {
-#line 252
-        case 1:
-            if (target->behavior.result < 4300) {
-                return 0;
-            }
-            break;
-        case 4:
-            if (target->behavior.state != 63) {
-                return 0;
-            }
-            break;
-        default:
-            return 0;
-        }
     }
     low = self->position0.y + self->eyeHeight;
     high = low + Gobjinst_GetActorHeight(self);

@@ -158,7 +158,9 @@ void Player_InitializeProfileSlot(s32 profileSlot) {
     g_profileSlotEnabledFlags[offset] = 1;
     {
         char profileName[9];
-        (void)snprintf(profileName, sizeof profileName, "PLAYER%d", profileSlot + 1);
+        if (snprintf(profileName, sizeof profileName, "PLAYER%d", profileSlot + 1) < 0) {
+            profileName[0] = '\0';
+        }
         memcpy(entry, profileName, 8);
     }
     config = &g_gameSettings.playerSettings[profileSlot];
@@ -479,7 +481,7 @@ int Award_Present(int profile) {
 static u8 *Award_Bits(int profile, int bank, int index, int *bit) {
     Profile *record;
 
-    if (profile < 0 || profile >= AWARD_PROFILES || index < 0 || !Award_Present(profile)) {
+    if (index < 0 || !Award_Present(profile)) {
         return 0;
     }
     record = (Profile *)(void *)((u8 *)g_localPlayerProfiles + (ptrdiff_t)profile * AWARD_PROFILE_STRIDE);

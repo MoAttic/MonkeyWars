@@ -9,29 +9,9 @@
 
 extern s32 InstHdr_GetActorType(void *prop);
 
-
-
-
-s32 Barrel_GetImpactSlot(void *actorObject)
-{
-    char *actor = actorObject;
-    CGameStatus *audio;
-    s32 type;
-
-    type = InstHdr_GetActorType(actor);
+/* The types that are hit as a body, which sends its own impact when it is a protected player. */
+static bool Barrel_IsBodyType(s32 type) {
     switch (type) {
-    case 1:
-    case 2:
-        return 0;
-    case 3:
-    case 4:
-        return 1;
-    case 5:
-    case 6:
-        return 2;
-    case 7:
-    case 8:
-        return 3;
     case 9:
     case 10:
     case 100:
@@ -41,38 +21,43 @@ s32 Barrel_GetImpactSlot(void *actorObject)
     case 1122:
     case 1123:
     case 1126:
-        if (*(u8 *)actor == 1) {
-            if (((u32)((SharedPlayer *)(void *)(actor))->actor.flags & 0x300000U) != 0U) {
-                if (((u32)((SharedPlayer *)(void *)(actor))->fxFlags & 0x18400U) != 0U) {
-                    return 9;
-                }
-                audio = &g_gameSettings.counters;
-                if (audio->enabled != 0 &&
-                    (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(void *)actor)->record)))->character == 11 &&
-#line 49
-                    audio->m_nBastilleShield > 0) {
-                    return 9;
-                }
-            }
-        }
-        return 4;
-    case 11:
-    case 12:
-        return 5;
-    case 13:
-    case 14:
-        return 6;
-    case 15:
-    case 16:
-        return 7;
-    case 17:
-    case 18:
-        return 8;
-    case 19:
-    case 20:
-    case 103:
-        return 9;
+        return true;
     default:
-        return 3;
+        return false;
     }
+}
+
+static s32 Barrel_GetBodyImpactSlot(void *actor) {
+    if (*(u8 *)actor != 1) {
+        return 4;
+    }
+    const SharedPlayer *player = actor;
+    if (((u32)player->actor.flags & 0x300000U) == 0U) {
+        return 4;
+    }
+    if (((u32)player->fxFlags & 0x18400U) != 0U) {
+        return 9;
+    }
+    const CGameStatus *rules = &g_gameSettings.counters;
+    const bool shielded = rules->enabled != 0 &&
+                          ((const Shared_PlayerSettingsRecord *)player->record)->character == 11 &&
+                          rules->m_nBastilleShield > 0;
+    return shielded ? 9 : 4;
+}
+
+s32 Barrel_GetImpactSlot(void *actorObject)
+{
+    const s32 type = InstHdr_GetActorType(actorObject);
+
+    if (Barrel_IsBodyType(type)) {
+        return Barrel_GetBodyImpactSlot(actorObject);
+    }
+    if (type == 103) {
+        return 9;
+    }
+    /* The first twenty types share a slot in pairs. */
+    if (type >= 1 && type <= 20) {
+        return (type - 1) / 2;
+    }
+    return 3;
 }

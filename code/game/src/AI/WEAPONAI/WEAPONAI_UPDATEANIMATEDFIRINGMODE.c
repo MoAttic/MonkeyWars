@@ -193,45 +193,44 @@ extern s32 Weaponai_TryRequestFiringState(void *, void *);
 #elif defined(VERSION_EU)
 #elif defined(VERSION_EU_X)
 #endif
-void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, struct Dest *fireState) {
-    SharedPlayer *player;
-    s32 action;
-    s32 single;
-    player = ((SharedPlayer *)(actor->behavior.animation));
-#line 200
-    action = g_weaponActionRecords[player->actionState].action;
-    if (Player_HasAmmoForMode(player, player->selectedWeapon) == 0) {
-        if (fireState->fireMode != 2) {
-            goto idle;
-        }
-        fireState->fireMode = 1;
+/* Falls back to the first fire mode for a weapon without the rounds of its second. Returns false when it has no rounds
+ * in either. */
+static bool Weaponai_KeepsLoadedMode(SharedPlayer *player, struct Dest *fireState) {
+    if (Player_HasAmmoForMode(player, player->selectedWeapon) != 0) {
+        return true;
+    }
+    if (fireState->fireMode != 2) {
+        return false;
+    }
+    fireState->fireMode = 1;
+    return Player_HasAmmoForMode(player, player->selectedWeapon) != 0;
+}
+
+static void Weaponai_RefuseSecondMode(SharedPlayer *player) {
+    G_SoundFlat(3405);
+    if (((uintptr_t)(player->view))!= 0) {
+        Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_gameSettings.language))),
+                      Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
+    }
+}
+
+/* The alternate fire button switches between the two modes, the second only with rounds for it. */
+static void Weaponai_ToggleFireMode(SharedPlayer *player, struct Dest *fireState) {
+    if (fireState->fireMode == 1) {
+        fireState->fireMode = 2;
         if (Player_HasAmmoForMode(player, player->selectedWeapon) == 0) {
-        idle:
-            player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
+            Weaponai_RefuseSecondMode(player);
+            fireState->fireMode = 1;
             return;
         }
+    } else {
+        fireState->fireMode = 1;
     }
-    if (((u32)player->actionFlags & 0x4000u) &&Weapon_MayFireAlternate(player, 1.0f) && fireState->fireEnabled > 0) {
-        single = 1;
-        if (fireState->fireMode == single) {
-            fireState->fireMode = 2;
-            if (Player_HasAmmoForMode(player, player->selectedWeapon) == 0) {
-                G_SoundFlat(3405);
-                if (((uintptr_t)(player->view))!= 0) {
-#line 219
-                    Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(player->view)), ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_gameSettings.language))),
-#line 220
-                                  Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
-                }
-                fireState->fireMode = single;
-                goto spin;
-            }
-        } else {
-            fireState->fireMode = single;
-        }
-        fireState->fireEnabled = single;
-    }
-spin:
+    fireState->fireEnabled = 1;
+}
+
+/* The barrel winds down in the first mode and up in the second. */
+static void Weaponai_UpdateSpin(SharedPlayer *player, const struct Dest *fireState) {
     if (fireState->fireMode == 1) {
         if (player->spin > 1.0f) {
             player->spin -= 0.5f * Game_StepScale(g_frameElapsedTime);
@@ -247,6 +246,20 @@ spin:
             player->spin = 2.0f;
         }
     }
+}
+
+void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, struct Dest *fireState) {
+    SharedPlayer *player = ((SharedPlayer *)(actor->behavior.animation));
+    const s32 action = g_weaponActionRecords[player->actionState].action;
+
+    if (!Weaponai_KeepsLoadedMode(player, fireState)) {
+        player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
+        return;
+    }
+    if (((u32)player->actionFlags & 0x4000u) && Weapon_MayFireAlternate(player, 1.0f) && fireState->fireEnabled > 0) {
+        Weaponai_ToggleFireMode(player, fireState);
+    }
+    Weaponai_UpdateSpin(player, fireState);
     player->spinStep = (s32)player->spin;
     player->spinBuild = g_gameFrameCounter;
     if (Game_AuthoredFrameDue()) {

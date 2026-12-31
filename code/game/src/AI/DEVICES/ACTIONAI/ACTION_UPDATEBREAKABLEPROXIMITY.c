@@ -35,96 +35,90 @@ extern u8 *Playerai_FindTransientPlayer(u8 *);
 typedef struct LvDelta {
     f32 x, y, z;
 } LvDelta;
-void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
-    u8 *state = (u8 *)&((ActorDefinitionHeader *)(self->definition))->flags;
-#line 45
-    u16 kind = self->type;
-    SharedPlayer *player;
-    Shared_PlayerSettingsRecord *profile;
-    CGameStatus *rules;
-    SharedPlayer *node;
-    LvDelta d;
-    f32 distance;
-    u32 t1;
-    switch (kind) {
-    case 1614:
-        player = (SharedPlayer *)(void *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
-        if (player != 0 && player->health != 0 && hit->requestedState != hit->state) {
-            rules = &g_gameSettings.counters;
-            profile = player->record;
-            if (rules->m_FragTagFlipTimer == 0 && hit->triggered == 0) {
-                if (G_IsMonkey(profile)) {
-                    G_MonkeyFree(profile);
-                    profile->assigned = 1;
-#line 64
-                    rules->m_FragTagMode = 1;
-                    hit->triggered = 1;
-                    G_SoundFlat(3597);
-                }
-            }
+/* The station of Frag Tag: a monkey who steps on it while it is ready turns back. */
+static void Actionai_ServeMonkeyStation(Dest *hit) {
+    const SharedPlayer *player = (SharedPlayer *)(void *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
+    if (player == 0 || player->health == 0 || hit->requestedState == hit->state) {
+        return;
+    }
+    CGameStatus *rules = &g_gameSettings.counters;
+    Shared_PlayerSettingsRecord *profile = player->record;
+    if (rules->m_FragTagFlipTimer != 0 || hit->triggered != 0 || !G_IsMonkey(profile)) {
+        return;
+    }
+    G_MonkeyFree(profile);
+    profile->assigned = 1;
+    rules->m_FragTagMode = 1;
+    hit->triggered = 1;
+    G_SoundFlat(3597);
+}
+
+static void Actionai_AnnounceCapture(const Shared_PlayerSettingsRecord *profile) {
+    static const u16 captureSounds[] = {742, 740, 744, 748, 746};
+    const u32 rank = (u32)profile->rank;
+
+    if (rank < sizeof captureSounds / sizeof captureSounds[0]) {
+        G_SoundFlat(captureSounds[rank]);
+    }
+    for (SharedPlayer *node = ((SharedPlayer *)(*(void **)&g_transientPlayerList)); node != 0;
+         node = (SharedPlayer *)node->next) {
+        if (node->view != 0) {
+            Camera_PostScreenMessage((struct ScreenMessageOwner *)(void *)(u8 *)g_gameSession.players, node->view, ((void *)(g_breakableNotificationText)));
         }
+    }
+}
+
+/* A flag base: the carrier who reaches it captures the flag. Returns whether that happened. */
+static bool Actionai_CaptureAtBase(const LevelActor *self, const Dest *hit) {
+    if (hit->requestedState == hit->state) {
+        return false;
+    }
+    const SharedPlayer *player = (SharedPlayer *)(void *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
+    if (player == 0 || !G_HasFlag(player->record)) {
+        return false;
+    }
+    Shared_PlayerSettingsRecord *profile = player->record;
+    const LvDelta d = {player->actor.position0.x - self->position0.x, player->actor.position0.y - self->position0.y,
+                       player->actor.position0.z - self->position0.z};
+    if (!(sqrtf(d.x * d.x + d.y * d.y + d.z * d.z) < 123.0f)) {
+        return false;
+    }
+    G_FlagCapture(profile);
+    profile->assigned = 1;
+    g_gameSettings.counters.m_CTFMode = 0;
+    Actionai_AnnounceCapture(profile);
+    return true;
+}
+
+void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
+    const u8 *state = (const u8 *)&((ActorDefinitionHeader *)(self->definition))->flags;
+
+    switch (self->type) {
+    case 1614:
+        Actionai_ServeMonkeyStation(hit);
         break;
     case 1619:
     case 1620:
     case 1621:
     case 1622:
-        if (hit->requestedState == hit->state) {
-            return;
-        }
-        player = (SharedPlayer *)(void *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
-        if (player == 0 || !G_HasFlag(player->record)) {
-#line 80
-            return;
-        }
-        profile = player->record;
-        d.x = player->actor.position0.x - self->position0.x;
-        d.y = player->actor.position0.y - self->position0.y;
-        d.z = player->actor.position0.z - self->position0.z;
-        distance = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
-        if (distance < 123.0f) {
-            G_FlagCapture(profile);
-            profile->assigned = 1;
-            g_gameSettings.counters.m_CTFMode = 0;
-            switch (profile->rank) {
-#line 95
-            case 0:
-                G_SoundFlat(742);
-                break;
-            case 1:
-                G_SoundFlat(740);
-                break;
-            case 2:
-                G_SoundFlat(744);
-                break;
-            case 3:
-                G_SoundFlat(748);
-                break;
-            case 4:
-                G_SoundFlat(746);
-                break;
-            }
-            for (node = ((SharedPlayer *)(*(void **)&g_transientPlayerList)); node != 0; node = (SharedPlayer *)node->next) {
-                if (node->view != 0) {
-                    Camera_PostScreenMessage((struct ScreenMessageOwner *)(void *)(u8 *)g_gameSession.players, node->view, ((void *)(g_breakableNotificationText)));
-                }
-            }
-#line 129
-        } else {
+        if (!Actionai_CaptureAtBase(self, hit)) {
             return;
         }
         break;
+    default:
+        break;
     }
-    if (hit->busy != 0) {
-        if (*(u32 *)(void *)state & 2) {
-            t1 = (u32)(self->flags & ~0x2000);
-            self->flags = (s32)(t1 & (u32)~0x100);
-        }
-        if (hit->actionDuration != 0) {
-            Actor_RequestActorState(self, hit, 0);
-        }
-        if (self->type == 1612) {
-            Actor_RequestActorState(self, hit, 2);
-        }
+    if (hit->busy == 0) {
+        return;
+    }
+    if (((u32)*(const u32 *)(const void *)state & 2U) != 0U) {
+        self->flags = (s32)((u32)self->flags & ~0x2000u & ~0x100u);
+    }
+    if (hit->actionDuration != 0) {
+        Actor_RequestActorState(self, hit, 0);
+    }
+    if (self->type == 1612) {
+        Actor_RequestActorState(self, hit, 2);
     }
 }
 
@@ -154,7 +148,7 @@ s32 Action_ShowTriggerMessage(LevelActor *object, Dest *guard, SharedPlayer *pla
     if (record->soundEnabled == 0) goto out1;
     if (guard->state != 0) goto out1;
     if (((SharedPlayer *)player)->actor.kind != 1) goto out1;
-    if ((((SharedPlayer *)player)->actor.flags & 0x300000) == 0) goto out1;
+    if (((u32)((SharedPlayer *)player)->actor.flags & 0x300000U) == 0U) goto out1;
     index = record->soundIndex;
     parent = ((SharedPlayer *)(player->actor.behavior.animation));
     if (index != 0) {
@@ -212,9 +206,9 @@ void Actionai_InitBreakableMotion(LevelActor *actor, Dest *motionState) {
 #line 230
     motionState->actionTimer = 0;
     motionState->actionDuration = 0;
-    if ((((BreakableDefinition *)(actor->definition)))->flags & 1) {
+    if (((u32)((BreakableDefinition *)(actor->definition))->flags & 1U) != 0U) {
 #line 234
-        actor->flags = actor->flags | 0x10000;
+        actor->flags = (s32)((u32)actor->flags | 0x10000U);
         return;
     }
     actor->flags = (s32)((unsigned int)actor->flags & 0xFFFEFFFF);
@@ -233,12 +227,14 @@ void Action_ActivateBreakableState(struct LevelActor *levelActor, struct Dest *s
         Actor_RequestActorState(actor, state, 1);
         switch (actor->actor.type) {
         case 1612:
-            flags = actor->actor.flags & ~0x2000;
-            actor->actor.flags = flags & ~0x100;
+            flags = (s32)((u32)actor->actor.flags & ~0x2000U);
+            actor->actor.flags = (s32)((u32)flags & ~0x100U);
             break;
         case 1611:
         case 1614:
-            actor->actor.flags &= 0xF7FFFFFF;
+            actor->actor.flags = (s32)((u32)actor->actor.flags & ~0x08000000U);
+            break;
+            default:
             break;
         }
     } else {
@@ -258,9 +254,9 @@ s32 Actionai_UpdateTriggerFlag(LevelActor *actor, struct Dest *unusedBehavior) {
 
     val = definition->triggerValue;
     if (val != 0) {
-        actor->flags = actor->flags | 0x2000;
+        actor->flags = (s32)((u32)actor->flags | 0x2000U);
     } else {
-        actor->flags = actor->flags & ~0x2000;
+        actor->flags = (s32)((u32)actor->flags & ~0x2000U);
     }
     return val;
 }
@@ -278,11 +274,11 @@ s32 Actionai_UpdateHealthFlag(LevelActor *actor, struct Dest *unusedBehavior) {
     val = (((BreakableDefinition *)(actor->definition)))->health;
 #line 289
     if (val != 0) {
-        actor->flags = actor->flags | 0x2000;
+        actor->flags = (s32)((u32)actor->flags | 0x2000U);
     } else {
-        s32 flags = actor->flags & ~0x2000;
-        flags &= ~0x100;
-        actor->flags = flags;
+        u32 flags = (u32)actor->flags & ~0x2000U;
+        flags &= ~0x100U;
+        actor->flags = (s32)flags;
     }
     return val;
 }
@@ -304,16 +300,16 @@ void Action_SetBreakableState(struct LevelActor *actor, struct Dest *unusedBehav
     Fx_RecycleOwnerParticles((struct RibbonWorld *)(void *)&g_actorParticleScene, actor);
 #line 312
     if (pFlag->mode != 4) {
-        hitFlags = ((LevelActor *)actor)->flags | 0x08000000;
+        hitFlags = (s32)((u32)((LevelActor *)actor)->flags | 0x08000000U);
         ((LevelActor *)actor)->flags = hitFlags;
-        if (breakableDefinition->flags & 2) {
-            masked = hitFlags & ~0x2000;
-            masked = masked & ~0x100;
+        if (((u32)breakableDefinition->flags & 2U) != 0U) {
+            masked = (s32)((u32)hitFlags & ~0x2000U);
+            masked = (s32)((u32)masked & ~0x100U);
             ((LevelActor *)actor)->flags = masked;
         }
         if ((((BreakableDefinition *)(((LevelActor *)actor)->definition)))->health == 0) {
 #line 321
-            ((LevelActor *)actor)->flags = ((LevelActor *)actor)->flags & ~0x100;
+            ((LevelActor *)actor)->flags = (s32)((u32)((LevelActor *)actor)->flags & ~0x100U);
         }
     }
 }
@@ -329,10 +325,10 @@ void Actionai_SetDrawHandler(struct LevelActor *unused0, struct Dest *motionStat
 void Actionai_ClearMotionFlags(LevelActor *object, struct Dest *unusedBehavior) {
     (void)unusedBehavior;
     if (object->behavior.stateTimer > k_actionMotionThreshold) {
-        int flags = object->flags;
-        flags &= ~0x2000;
-        flags &= ~0x100;
-        object->flags = flags;
+        u32 flags = (u32)object->flags;
+        flags &= ~0x2000U;
+        flags &= ~0x100U;
+        object->flags = (s32)flags;
     }
 }
 

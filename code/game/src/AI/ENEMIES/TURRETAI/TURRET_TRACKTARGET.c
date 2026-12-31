@@ -74,15 +74,33 @@ extern s32 Rumble_TestActorStateBit(void *, void *);
 
 
 
+/* Keeps a turret with a limited swing inside it: the aim is cut back to the limit on either side of its rest. */
+static f32 Turret_LimitSwing(const CTurretIntelligence *turret, f32 heading, f32 aimError) {
+    if (!(turret->limit < k_turretTurnLimitThreshold)) {
+        return aimError;
+    }
+    const f32 maxTurn = turret->limit * k_turretMaximumTurnScale;
+    const f32 turnedAimError = heading + aimError;
+    if (maxTurn < turnedAimError) {
+        return maxTurn - heading;
+    }
+    if (turnedAimError < -maxTurn) {
+        return -maxTurn - heading;
+    }
+    return aimError;
+}
+
+static bool Turret_IsSwinging(f32 aimError) {
+    if (aimError < 0.0f) {
+        return k_turretNegativeAimTolerance < -aimError;
+    }
+    return k_turretPositiveAimTolerance < aimError;
+}
+
 s32 Turret_TrackTarget(NavActor *actor,Dest *riderState) {
     NavWork work;
     SharedPlayer *target;
     f32 heightScale;
-    f32 maxTurn;
-    f32 minTurn;
-    f32 fireCone;
-    f32 turnLimit;
-    f32 turnedAimError;
     f32 aimError;
     f32 desiredSpeed;
     s32 inFireCone;
@@ -103,6 +121,8 @@ s32 Turret_TrackTarget(NavActor *actor,Dest *riderState) {
         break;
     case 1036:
         AI_DynTurretGetTargetInfo(&actor->player, riderState, &work.goals[0]);
+        break;
+    default:
         break;
     }
     target = ((SharedPlayer *)(riderState->anchorTarget));
@@ -131,31 +151,9 @@ s32 Turret_TrackTarget(NavActor *actor,Dest *riderState) {
         desiredSpeed = Graphu64_GetVerticalAngle(&work.relative.v.x);
         aimError = Barrel_GetSignedAngleToPoint(&actor->owner,work.destination.v);
         if (work.goals[0].m_XZDistFrom <= turret->range) {
-            fireCone = turret->m_FireAngle * heightScale;
-            if (aimError < 0.0f) {
-                if (!(-aimError < fireCone)) {
-
-                } else {
-                    goto block_12;
-                }
-            } else if (aimError < fireCone) {
-block_12:
-                inFireCone = 1;
-            }
+            inFireCone = fabsf(aimError) < turret->m_FireAngle * heightScale;
         }
-        turnLimit = turret->limit;
-        if (turnLimit < k_turretTurnLimitThreshold) {
-            maxTurn = turnLimit * k_turretMaximumTurnScale;
-            turnedAimError = work.heading + aimError;
-            if (maxTurn < turnedAimError) {
-                aimError = maxTurn - work.heading;
-            } else {
-                minTurn = -maxTurn;
-                if (turnedAimError < minTurn) {
-                    aimError = minTurn - work.heading;
-                }
-            }
-        }
+        aimError = Turret_LimitSwing(turret, work.heading, aimError);
         Turret_Move(&actor->owner,riderState,turret->m_TargetVisibleMotionType,target);
     } else {
         desiredSpeed = 0.0f;
@@ -164,13 +162,11 @@ block_12:
         Turret_Move(&actor->owner,riderState,turret->m_TargetNotVisibleMotionType,target);
     }
 
-    if(aimError<0.0f) {
-        if(k_turretNegativeAimTolerance < -aimError) goto changed;
-    } else if(k_turretPositiveAimTolerance < aimError) goto changed;
-    if(riderState->pitch != desiredSpeed) {
-changed:
+    if (Turret_IsSwinging(aimError) || riderState->pitch != desiredSpeed) {
         Barrel_SetLoopingSound(actor,riderState,3135);
-    } else Barrel_StopActorLoopingSound(actor,riderState);
+    } else {
+        Barrel_StopActorLoopingSound(actor,riderState);
+    }
     Barrel_ApplyClampedTurn(actor, riderState, turret->rate, aimError);
     riderState->pitch = Graphu64_ApproachValue(riderState->pitch, desiredSpeed, turret->rate, g_frameElapsedTime);
     return inFireCone;
@@ -217,14 +213,14 @@ void Turret_Setup(LevelActor *actor, Dest *turret) {
     turret->cueTimer = record->eventThreshold;
 
     if (Rumble_TestActorStateBit(&g_world, actor) == 0) {
-        if (record->flags & 0x1000) {
-            flags = actor->flags & ~0x2000;
-            flags = flags & ~0x100;
+        if (((u32)record->flags & 0x1000U) != 0U) {
+            flags = (s32)((u32)actor->flags & ~0x2000U);
+            flags = (s32)((u32)flags & ~0x100U);
             actor->flags = flags;
         }
-        if (record->flags & 0x800) {
+        if (((u32)record->flags & 0x800U) != 0U) {
             actor->flags =
-                actor->flags & ~0x100;
+                (s32)((u32)actor->flags & ~0x100U);
             Actor_RequestActorState(actor, turret, 0);
         } else {
             Actor_RequestActorState(actor, turret, 1);

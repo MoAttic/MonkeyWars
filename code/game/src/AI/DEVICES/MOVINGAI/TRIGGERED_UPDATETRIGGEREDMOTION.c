@@ -36,7 +36,7 @@ extern void Track_RequestTrackByIds(LevelActor *owner, TrackRequestIds *obj);
 void Triggered_StartTriggerAnimation(struct LevelActor *actor, struct Dest *motionState, Trigger *trigger) {
     extern void Rumble_SetActorStateBit(Shared_World *a, void *b, int c);
     MovingAI_RequestMotionAnimation(actor, motionState, trigger->trackArgument);
-    ((LevelActor *)actor)->flags = ((LevelActor *)actor)->flags | 0x2100;
+    ((LevelActor *)actor)->flags = (s32)((u32)((LevelActor *)actor)->flags | 0x2100U);
     Gobjinst_AdvanceActorRootMotion(actor, g_frameElapsedTime);
     Rumble_SetActorStateBit(&g_world, actor, 0);
 }
@@ -48,8 +48,8 @@ void Triggered_ClearCollisionAndActivate(LevelActor *actor,
     (void)unusedTriggerRecord;
     extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
     s32 v = actor->flags;
-    v &= ~0x2000;
-    v &= ~0x100;
+    v = (s32)((u32)v & ~0x2000U);
+    v = (s32)((u32)v & ~0x100U);
     actor->flags = v;
     Rumble_SetActorStateBit(&g_world, actor, 1);
 }
@@ -62,9 +62,9 @@ void Triggered_DeactivateForSequence(LevelActor *actor, struct Dest *behavior, s
     (void)unusedTriggerRecord;
     s32 *sequenceFlags = (s32 *)&behavior->flags;
     extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
-    actor->flags |= 0x2100;
+    actor->flags = (s32)((u32)actor->flags | 0x2100U);
     if (Cinema_IsSequenceInWindow() != 0) {
-        *sequenceFlags |= 0x200;
+        *sequenceFlags = (s32)((u32)*sequenceFlags | 0x200U);
     }
     Gobjinst_AdvanceActorRootMotion(actor, g_frameElapsedTime);
     Rumble_SetActorStateBit(&g_world, actor, 0);
@@ -78,7 +78,7 @@ void Triggered_RequestTrackAndDeactivate(LevelActor *actor, void *unusedContext,
     extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
     (void)unusedContext;
     Track_RequestTrackByIds((LevelActor *)actor, (TrackRequestIds *)trackRequest);
-    actor->flags |= 0x2100;
+    actor->flags = (s32)((u32)actor->flags | 0x2100U);
     Rumble_SetActorStateBit(&g_world, actor, 0);
 }
 
@@ -108,11 +108,11 @@ void Triggered_DrawAnimatedVariants(struct LevelActor *levelActor,
     int n;
     void *child;
 
-    n = (s8)((LevelActor *)(void *)actor)->stateE7;
+    n = (s32)(s8)((LevelActor *)(void *)actor)->stateE7;
     for (i = 0; i < n; i++) {
         child = Gobjinst_RequestAnimatedModelVariant(actor, i);
         if (child != 0) {
-            Geometry_DrawModelResource(child, ((void *)(((LevelActor *)(void *)actor)->animationMatrices)), 1, &((LevelActor *)(void *)actor)->lighting[g_lightingBufferIndex], 0, ((LevelActor *)(void *)actor)->renderPass);
+            Geometry_DrawModelResource((void **)child, ((void *)(((LevelActor *)(void *)actor)->animationMatrices)), 1, &((LevelActor *)(void *)actor)->lighting[g_lightingBufferIndex], 0, ((LevelActor *)(void *)actor)->renderPass);
 #line 102
         }
     }
@@ -120,112 +120,130 @@ void Triggered_DrawAnimatedVariants(struct LevelActor *levelActor,
 
 extern float g_frameElapsedTime;
 
-/* Advance triggered shaking and vertical motion, invalidating animation on a state change. */
-/* A hold segment keeps the motion until the input is held. */
-void Triggered_UpdateTriggeredMotion(SharedPlayer *actor, Dest *motion) {
-    CTurretIntelligence *segment;
-    s32 oldState;
-    s32 release;
-    f32 shakeMin;
-    f32 shakeMax;
-    f32 displacement;
+/* Sends the platform on its way: down or up as its segment says. */
+static void Triggered_StartTravel(Dest *motion, const CTurretIntelligence *segment) {
+    if (((u32)segment->flags & 0x400000U) != 0U) {
+        motion->motionPhase = 1;
+    } else if (((u32)segment->flags & 0x800000U) != 0U) {
+        motion->motionPhase = 4;
+    }
+}
 
-    oldState = motion->motionPhase;
-    segment = &((struct NavigationTrack *)(actor->actor.definition))->segment;
-    displacement = segment->m_FireAngle;
-#line 119
+/* Counts the time the trigger has held. A hold segment keeps the motion until the input is held. */
+static void Triggered_WaitForTrigger(const SharedPlayer *actor, Dest *motion, const CTurretIntelligence *segment) {
+    if (((u32)segment->flags & 0xC00000U) == 0U) {
+        return;
+    }
+    if (((u32)segment->flags & 0x04000000U) != 0U) {
+        if (((u32)actor->actor.motionState & 0x40U) == 0U) {
+            motion->triggerTime = 0.0f;
+            return;
+        }
+        motion->triggerTime += g_frameElapsedTime;
+    } else if (motion->triggerTime > 0.0f || ((u32)actor->actor.motionState & 0x20U) != 0U) {
+        motion->triggerTime += g_frameElapsedTime;
+    }
+    if (motion->triggerTime >= segment->range) {
+        motion->motionTimer = 0.0f;
+        if (((u32)segment->flags & 0x01000000U) != 0U) {
+            motion->motionPhase = 3;
+        } else {
+            Triggered_StartTravel(motion, segment);
+        }
+    }
+}
+
+static void Triggered_Shake(Dest *motion, const CTurretIntelligence *segment) {
+    const f32 shakeMin = -0.512f;
+    const f32 shakeMax = 0.512f;
+
+    motion->platformShake.x = Graphu64_RandomBetween(shakeMin, shakeMax);
+    motion->platformShake.y = Graphu64_RandomBetween(shakeMin, shakeMax);
+    motion->platformShake.z = Graphu64_RandomBetween(shakeMin, shakeMax);
+    motion->motionTimer += g_frameElapsedTime;
+    if (45.0f < motion->motionTimer) {
+        motion->motionTimer = 0.0f;
+        Triggered_StartTravel(motion, segment);
+    }
+}
+
+/* Raises the platform offset along the eased travel time. */
+static void Triggered_ApplyTravel(Dest *motion, const CTurretIntelligence *segment) {
+    const f32 displacement = segment->m_FireAngle;
+
+    if (segment->duration > 0.0f) {
+        motion->platformShake.y = -displacement * Defs_CosineEase(motion->motionTimer / segment->duration);
+    } else {
+        motion->platformShake.y = -displacement;
+    }
+}
+
+/* Whether a platform that has arrived goes back: some wait for a rider, some for the rider to leave. */
+static bool Triggered_MayReturn(const SharedPlayer *actor, const CTurretIntelligence *segment) {
+    const bool ridden = ((u32)actor->actor.motionState & 0x40U) != 0U;
+
+    if (((u32)segment->flags & 0x08000000U) != 0U && !ridden) {
+        return false;
+    }
+    return ((u32)segment->flags & 0x10000000U) == 0U || !ridden;
+}
+
+static void Triggered_TravelOut(SharedPlayer *actor, Dest *motion, const CTurretIntelligence *segment) {
+    if (motion->motionTimer < segment->duration) {
+        motion->motionTimer += g_frameElapsedTime;
+    } else if (((u32)segment->flags & 0x02000000U) != 0U) {
+        actor->actor.flags = (s32)((u32)actor->actor.flags & ~0x2000U);
+    } else {
+        motion->motionTimer = segment->duration;
+        if (Triggered_MayReturn(actor, segment)) {
+            motion->motionPhase = 2;
+        }
+    }
+    Triggered_ApplyTravel(motion, segment);
+}
+
+static void Triggered_TravelBack(Dest *motion, const CTurretIntelligence *segment) {
+    if (motion->motionTimer > 0.0f) {
+        motion->motionTimer -= g_frameElapsedTime;
+    } else {
+        motion->motionPhase = 0;
+        motion->triggerTime = 0.0f;
+    }
+    Triggered_ApplyTravel(motion, segment);
+}
+
+static void Triggered_TravelOnce(SharedPlayer *actor, Dest *motion, const CTurretIntelligence *segment) {
+    if (motion->motionTimer < segment->duration) {
+        motion->motionTimer += g_frameElapsedTime;
+    }
+    Triggered_ApplyTravel(motion, segment);
+    if (((u32)segment->flags & 0x02000000U) != 0U) {
+        actor->actor.flags = (s32)((u32)actor->actor.flags & ~0x2000U);
+    }
+}
+
+/* Advance triggered shaking and vertical motion, invalidating animation on a state change. */
+void Triggered_UpdateTriggeredMotion(SharedPlayer *actor, Dest *motion) {
+    const CTurretIntelligence *segment = &((struct NavigationTrack *)(actor->actor.definition))->segment;
+    const s32 oldState = (s32)motion->motionPhase;
+
     switch (oldState) {
     case 0:
-        if (segment->flags & 0xC00000) {
-            if (segment->flags & 0x04000000) {
-                if (actor->actor.motionState & 0x40) {
-                    motion->triggerTime = motion->triggerTime + g_frameElapsedTime;
-                } else {
-                    motion->triggerTime = 0.0f;
-                    break;
-                }
-            } else if (motion->triggerTime > 0.0f || (actor->actor.motionState & 0x20)) {
-                motion->triggerTime += g_frameElapsedTime;
-            }
-            if (motion->triggerTime >= segment->range) {
-                motion->motionTimer = 0.0f;
-                if (segment->flags & 0x01000000) {
-                    motion->motionPhase = 3;
-                } else if (segment->flags & 0x400000) {
-                    motion->motionPhase = 1;
-                } else if (segment->flags & 0x800000) {
-                    motion->motionPhase = 4;
-                }
-            }
-        }
+        Triggered_WaitForTrigger(actor, motion, segment);
         break;
     case 3:
-        shakeMin = -0.512f;
-        shakeMax = 0.512f;
-        motion->platformShake.x = Graphu64_RandomBetween(shakeMin, shakeMax);
-        motion->platformShake.y = Graphu64_RandomBetween(shakeMin, shakeMax);
-        motion->platformShake.z = Graphu64_RandomBetween(shakeMin, shakeMax);
-        motion->motionTimer += g_frameElapsedTime;
-        if (45.0f < motion->motionTimer) {
-            motion->motionTimer = 0.0f;
-            if (segment->flags & 0x400000) {
-                motion->motionPhase = 1;
-            } else if (segment->flags & 0x800000) {
-                motion->motionPhase = 4;
-            }
-        }
+        Triggered_Shake(motion, segment);
         break;
     case 1:
-        if (motion->motionTimer < segment->duration) {
-            motion->motionTimer += g_frameElapsedTime;
-        } else if (segment->flags & 0x02000000) {
-            actor->actor.flags &= ~0x2000;
-        } else {
-            motion->motionTimer = segment->duration;
-            if ((segment->flags & 0x08000000) && !(actor->actor.motionState & 0x40)) {
-                release = 0;
-            } else {
-                u32 flags = segment->flags;
-                release = 1;
-                if (flags & 0x10000000) {
-                    release = (actor->actor.motionState & 0x40) < release;
-                }
-            }
-            if (release) {
-                motion->motionPhase = 2;
-            }
-        }
-        if (segment->duration > 0.0f) {
-            motion->platformShake.y = -displacement * Defs_CosineEase(motion->motionTimer / segment->duration);
-        } else {
-            motion->platformShake.y = -displacement;
-        }
+        Triggered_TravelOut(actor, motion, segment);
         break;
     case 2:
-        if (motion->motionTimer > 0.0f) {
-            motion->motionTimer -= g_frameElapsedTime;
-        } else {
-            motion->motionPhase = 0;
-            motion->triggerTime = 0.0f;
-        }
-        if (segment->duration > 0.0f) {
-            motion->platformShake.y = -displacement * Defs_CosineEase(motion->motionTimer / segment->duration);
-        } else {
-            motion->platformShake.y = -displacement;
-        }
+        Triggered_TravelBack(motion, segment);
         break;
     case 4:
-        if (motion->motionTimer < segment->duration) {
-            motion->motionTimer += g_frameElapsedTime;
-        }
-        if (segment->duration > 0.0f) {
-            motion->platformShake.y = -displacement * Defs_CosineEase(motion->motionTimer / segment->duration);
-        } else {
-            motion->platformShake.y = -displacement;
-        }
-        if (segment->flags & 0x02000000) {
-            actor->actor.flags &= ~0x2000;
-        }
+        Triggered_TravelOnce(actor, motion, segment);
+        break;
+    default:
         break;
     }
     if (oldState != motion->motionPhase) {
@@ -338,6 +356,8 @@ void Triggered_PositionPlatformRider(SharedPlayer *actor, Dest *rider) {
         rider->previousPosition.y += bob * (sinf(phase * 1.2f) * amp);
         rider->previousPosition.y += bob * (sinf(phase * 1.3f) * amp);
         break;
+    default:
+        break;
     }
     rider->previousPosition.x += rider->platformShake.x;
     rider->previousPosition.y += rider->platformShake.y;
@@ -347,12 +367,14 @@ void Triggered_PositionPlatformRider(SharedPlayer *actor, Dest *rider) {
         owner->yaw = rider->height9C + t * ((rider->height9C + segmentYaw) - rider->height9C);
         break;
     case 1:
-        if (rider->entry_flags & 0x400) {
+        if (((u32)rider->entry_flags & 0x400U) != 0U) {
             break;
         }
         [[fallthrough]];
     case 2:
         owner->yaw += segmentYaw * 0.06666667f;
+        break;
+    default:
         break;
     }
     if (segment->moving == 0) {
@@ -362,163 +384,155 @@ void Triggered_PositionPlatformRider(SharedPlayer *actor, Dest *rider) {
 
 struct Cursor;
 
-/* Warning: Gap in callee-saved word stack region.
- * Saved: [0x40, 0x44, 0x48, 0x4c, 0x50, 0x54, 0x58, 0x68, 0x6c], gap at: 0x5c. */
+/* The direction between two headings at a blend weight, kept a unit vector. */
+static CVector3 Triggered_BlendDirection(CVector3 from, CVector3 to, f32 weight) {
+    CVector3 blended;
+
+    blended.x = from.x + weight * (to.x - from.x);
+    blended.y = from.y + weight * (to.y - from.y);
+    blended.z = from.z + weight * (to.z - from.z);
+    Graphu64_NormalizeVec3(&blended.x);
+    return blended;
+}
+
+/* The heading of this step: a blending node turns toward the next node over several steps, any other toward the one
+ * ahead. The heading is remembered once the turn is complete. */
+static CVector3 Triggered_PathDirection(LevelActor *path, struct PathMotionWaypoint *segmentNode,
+                                        struct PathMotionWaypoint *targetNode, CVector3 ahead) {
+    const f32 blendRate = segmentNode->directionBlendRate;
+    CVector3 heading;
+
+    if (((u32)segmentNode->flags & 2U) == 0U) {
+        Graphu64_NormalizeVec3(&ahead.x);
+        heading = Triggered_BlendDirection(path->previousDirection, ahead, blendRate);
+        path->previousDirection = heading;
+        return heading;
+    }
+    if (path->directionBlend <= 0.0f) {
+        path->directionBlend = blendRate;
+    } else {
+        path->directionBlend += blendRate;
+        if (path->directionBlend > 1.0f) {
+            path->directionBlend = 1.0f;
+        }
+    }
+    if (segmentNode == targetNode) {
+        Graphu64_SubtractVectors(&heading, segmentNode, &path->position0);
+    } else {
+        Graphu64_SubtractVectors(&heading, targetNode, segmentNode);
+    }
+    Graphu64_NormalizeVec3(&heading.x);
+    heading = Triggered_BlendDirection(path->previousDirection, heading, path->directionBlend);
+    if (path->directionBlend >= 1.0f) {
+        path->previousDirection = heading;
+    }
+    return heading;
+}
+
+/* The speed eased toward the node's target speed by the node's phase of the curve. */
+static f32 Triggered_EasedSpeed(const LevelActor *path, const struct PathMotionWaypoint *node, f32 phase) {
+    return path->movementSpeed + (cosf(phase) + 1.0f) * ((node->targetSpeed - path->movementSpeed) * 0.5f);
+}
+
+/* At a pausing node the actor brakes to a stop, waits, then speeds up again. */
+static f32 Triggered_PausingSpeed(LevelActor *path, struct PathMotionWaypoint *node) {
+    const f32 phase = (1.0f - node->speedCurvePhase) * 3.1415927f;
+
+    if (path->movementSpeed > 0.0f && ((u32)node->flags & 0x8000U) == 0U) {
+        const f32 braked = path->movementSpeed + (cosf(phase) + 1.0f) * (-path->movementSpeed * 0.5f);
+        if (braked > 0.3f) {
+            return braked;
+        }
+        path->pauseRemaining = (f32) (node->pauseDuration * 15.0f);
+        node->flags = (u16)((u32)node->flags | 0x8000U);
+        return 0.0f;
+    }
+    if (path->pauseRemaining > 0.0f) {
+        path->pauseRemaining -= g_frameElapsedTime;
+        if (path->pauseRemaining <= 0.0f) {
+            path->pauseRemaining = 0.0f;
+        }
+    } else if (path->pauseRemaining == 0.0f) {
+        return Triggered_EasedSpeed(path, node, phase);
+    }
+    return 0.0f;
+}
+
+static f32 Triggered_PathSpeed(LevelActor *path, struct PathMotionWaypoint *node) {
+    f32 speed;
+
+    if (((u32)node->flags & 1U) != 0U) {
+        speed = Triggered_PausingSpeed(path, node);
+    } else {
+        speed = Triggered_EasedSpeed(path, node, 2.670354f);
+    }
+    return ((u32)path->motionState & 8U) != 0U ? 0.0f : speed;
+}
+
+/* Turns an angle toward a node's: over the whole blend when the node asks for that, else a tenth of the way a step. */
+static f32 Triggered_SteerAngle(f32 current, f32 initial, f32 degrees, f32 blend, bool blending) {
+    if (blending) {
+        return (f32) (initial + blend * (degrees * 0.017453294f - initial));
+    }
+    return (f32) (current + (degrees * 0.017453294f - current) * 0.1f);
+}
+
+static void Triggered_OrientOnPath(SharedPlayer *actor, Dest *pathState, const struct PathMotionWaypoint *node) {
+    LevelActor *path = &actor->actor;
+    const u16 flags = node->flags;
+
+    if (((u32)flags & 8U) != 0U) {
+        path->yaw = Triggered_SteerAngle(path->yaw, path->initialHeading, node->headingDegrees, path->directionBlend,
+                                         ((u32)flags & 0x42U) == 0x42U);
+    } else {
+        Barrel_ApplyClampedTurn(actor, pathState, 10.0f, Barrel_GetSignedAngleToPoint(actor, pathState->previousPosition));
+    }
+    if (((u32)flags & 4U) != 0U) {
+        pathState->tilt.y = Triggered_SteerAngle(pathState->tilt.y, path->initialSecondaryAngle,
+                                                 node->secondaryAngleDegrees, path->directionBlend,
+                                                 ((u32)flags & 0x22U) == 0x22U);
+    }
+    if (((u32)flags & 0x10U) != 0U) {
+        pathState->tilt.z = Triggered_SteerAngle(pathState->tilt.z, path->initialTertiaryAngle,
+                                                 node->tertiaryAngleDegrees, path->directionBlend,
+                                                 ((u32)flags & 0x82U) == 0x82U);
+    }
+}
+
 /* Steers an actor along path nodes, blending direction, speed and orientation as it advances waypoints. */
 void Triggered_AdvancePathMotion(struct LevelActor *levelActor, Dest *pathState) {
     SharedPlayer *actor = (SharedPlayer *)levelActor;
     LevelActor *path = &actor->actor;
-    Triple initial;
-    CVector3 vec0;
-    CVector3 vec1;
-    f32 advancedBlend;
-    f32 remainingPause;
-    f32 previousBlend;
-    f32 previousDirectionY;
-    f32 previousDirectionZ;
-    f32 pauseOrDirectionZ;
-    f32 currentHeading;
-    f32 currentSecondaryAngle;
-    f32 currentTertiaryAngle;
-    f32 blendRate;
-    f32 targetDistance;
-    f32 segmentDirectionY;
-    f32 segmentDirectionZ;
-    f32 arg0_2;
-    f32 initialHeading;
-    f32 initialSecondaryAngle;
-    f32 initialTertiaryAngle;
-    f32 arrivalRadius;
-    f32 movementSpeed;
-    u16 half;
-    struct PathMotionWaypoint *segmentNode;
-    void *pathCursor;
-    struct PathMotionWaypoint *targetNode;
-    pathCursor = &pathState->routeCursor;
-    targetNode = Playerai_GetRouteCursorPoint(pathCursor);
-    initial = targetNode->pos;
-    Graphu64_SubtractVectors(&vec0, &initial, &path->position0);
-    segmentNode = Playerai_GetRouteCursorNextPoint(pathCursor);
-    targetDistance = sqrtf(vec0.x * vec0.x + vec0.y * vec0.y + vec0.z * vec0.z);
-    arrivalRadius = targetNode->arrivalRadius;
-    blendRate = segmentNode->directionBlendRate;
+    CVector3 ahead;
+    void *pathCursor = &pathState->routeCursor;
+    struct PathMotionWaypoint *targetNode = Playerai_GetRouteCursorPoint(pathCursor);
+    Triple initial = targetNode->pos;
+
+    Graphu64_SubtractVectors(&ahead, &initial, &path->position0);
+    struct PathMotionWaypoint *segmentNode = Playerai_GetRouteCursorNextPoint(pathCursor);
+    const f32 targetDistance = sqrtf(ahead.x * ahead.x + ahead.y * ahead.y + ahead.z * ahead.z);
+    f32 arrivalRadius = targetNode->arrivalRadius;
     if (arrivalRadius < 3.0f) {
         arrivalRadius = 3.0f;
     }
     if (targetDistance <= arrivalRadius * 10.24f) {
         path->directionBlend = 0.0f;
-        segmentNode->flags = (u16) (segmentNode->flags & 0x7FFF);
+        segmentNode->flags = (u16)((u32)segmentNode->flags & 0x7FFFU);
         Playerai_AdvanceRouteCursor(pathCursor);
         path->previousDirection = path->pathDirection;
         path->initialSecondaryAngle = pathState->tilt.y;
-        arg0_2 = path->yaw;
         path->initialTertiaryAngle = pathState->tilt.z;
-        path->initialHeading = (f32) arg0_2;
+        path->initialHeading = path->yaw;
         return;
     }
-    if (segmentNode->flags & 2) {
-        previousBlend = path->directionBlend;
-        if (previousBlend <= 0.0f) {
-            path->directionBlend = blendRate;
-        } else {
-            advancedBlend = previousBlend + blendRate;
-            path->directionBlend = advancedBlend;
-            if (advancedBlend > 1.0f) {
-                path->directionBlend = 1.0f;
-            }
-        }
-        if (segmentNode == targetNode) {
-            Graphu64_SubtractVectors(&vec1, segmentNode, &path->position0);
-        } else {
-            Graphu64_SubtractVectors(&vec1, targetNode, segmentNode);
-        }
-        Graphu64_NormalizeVec3(&vec1.x);
-        ;
-        vec1.x = path->previousDirection.x + path->directionBlend * (vec1.x - path->previousDirection.x);
-        segmentDirectionY = path->previousDirection.y;
-        vec1.y = segmentDirectionY + path->directionBlend * (vec1.y - segmentDirectionY);
-        segmentDirectionZ = path->previousDirection.z;
-        vec1.z = segmentDirectionZ + path->directionBlend * (vec1.z - segmentDirectionZ);
-        Graphu64_NormalizeVec3(&vec1.x);
-        if (path->directionBlend >= 1.0f) {
-            goto block_17;
-        }
-    } else {
-        Graphu64_NormalizeVec3(&vec0.x);
-        ;
-        vec1.x = path->previousDirection.x + blendRate * (vec0.x - path->previousDirection.x);
-        previousDirectionY = path->previousDirection.y;
-        vec1.y = previousDirectionY + blendRate * (vec0.y - previousDirectionY);
-        previousDirectionZ = path->previousDirection.z;
-        vec1.z = previousDirectionZ + blendRate * (vec0.z - previousDirectionZ);
-        Graphu64_NormalizeVec3(&vec1.x);
-        block_17:
-        path->previousDirection = vec1;
-    }
-    path->pathDirection = vec1;
-    half = segmentNode->flags;
-    if (half & 1) {
-        if (path->movementSpeed > 0.0f && !(half & 0x8000)) {
-            movementSpeed = path->movementSpeed + (cosf((1.0f - segmentNode->speedCurvePhase) * 3.1415927f) + 1.0f) * (-path->movementSpeed * 0.5f);
-            if (movementSpeed <= 0.3f) {
-                path->pauseRemaining = (f32) (segmentNode->pauseDuration * 15.0f);
-                movementSpeed = 0.0f;
-                segmentNode->flags = (u16) (segmentNode->flags | 0x8000);
-            }
-        } else {
-            pauseOrDirectionZ = path->pauseRemaining;
-            movementSpeed = 0.0f;
-            if (pauseOrDirectionZ > 0.0f) {
-                remainingPause = pauseOrDirectionZ - g_frameElapsedTime;
-                path->pauseRemaining = remainingPause;
-                if (remainingPause <= 0.0f) {
-                    path->pauseRemaining = 0.0f;
-                }
-            } else if (pauseOrDirectionZ == 0.0f) {
-                movementSpeed = path->movementSpeed + (cosf((1.0f - segmentNode->speedCurvePhase) * 3.1415927f) + 1.0f) * ((segmentNode->targetSpeed - path->movementSpeed) * 0.5f);
-            }
-        }
-    } else {
-        movementSpeed = path->movementSpeed + (cosf(2.670354f) + 1.0f) * ((segmentNode->targetSpeed - path->movementSpeed) * 0.5f);
-    }
-    if (path->motionState & 8) {
-        movementSpeed = 0.0f;
-    }
-    path->movementSpeed = movementSpeed;
-    pathState->previousPosition.x = (f32) (path->position0.x + vec1.x * movementSpeed * g_frameElapsedTime);
-    pathState->previousPosition.y = (f32) (path->position0.y + vec1.y * movementSpeed * g_frameElapsedTime);
-    pauseOrDirectionZ = vec1.z;
-    pathState->previousPosition.z = (f32) (path->position0.z + pauseOrDirectionZ * movementSpeed * g_frameElapsedTime);
-    if (segmentNode->flags & 8) {
-        if ((segmentNode->flags & 0x42) == 0x42) {
-            initialHeading = path->initialHeading;
-            path->yaw = (f32) (initialHeading + path->directionBlend * (segmentNode->headingDegrees * 0.017453294f - initialHeading));
-        } else {
-            currentHeading = path->yaw;
-            path->yaw = (f32) (currentHeading + (segmentNode->headingDegrees * 0.017453294f - currentHeading) * 0.1f);
-        }
-    } else {
-        Barrel_ApplyClampedTurn(actor, pathState, 10.0f, Barrel_GetSignedAngleToPoint(actor, pathState->previousPosition));
-#line 492
-    }
-    if (segmentNode->flags & 4) {
-        if ((segmentNode->flags & 0x22) == 0x22) {
-            initialSecondaryAngle = path->initialSecondaryAngle;
-            pathState->tilt.y = (f32) (initialSecondaryAngle + path->directionBlend * (segmentNode->secondaryAngleDegrees * 0.017453294f - initialSecondaryAngle));
-        } else {
-            currentSecondaryAngle = pathState->tilt.y;
-            pathState->tilt.y = (f32) (currentSecondaryAngle + (segmentNode->secondaryAngleDegrees * 0.017453294f - currentSecondaryAngle) * 0.1f);
-        }
-    }
-    if (segmentNode->flags & 0x10) {
-        if ((segmentNode->flags & 0x82) == 0x82) {
-            initialTertiaryAngle = path->initialTertiaryAngle;
-            pathState->tilt.z = (f32) (initialTertiaryAngle + path->directionBlend * (segmentNode->tertiaryAngleDegrees * 0.017453294f - initialTertiaryAngle));
-            return;
-        }
-        currentTertiaryAngle = pathState->tilt.z;
-        pathState->tilt.z = (f32) (currentTertiaryAngle + (segmentNode->tertiaryAngleDegrees * 0.017453294f - currentTertiaryAngle) * 0.1f);
-    }
+    const CVector3 heading = Triggered_PathDirection(path, segmentNode, targetNode, ahead);
+    path->pathDirection = heading;
+    const f32 speed = Triggered_PathSpeed(path, segmentNode);
+    path->movementSpeed = speed;
+    pathState->previousPosition.x = (f32) (path->position0.x + heading.x * speed * g_frameElapsedTime);
+    pathState->previousPosition.y = (f32) (path->position0.y + heading.y * speed * g_frameElapsedTime);
+    pathState->previousPosition.z = (f32) (path->position0.z + heading.z * speed * g_frameElapsedTime);
+    Triggered_OrientOnPath(actor, pathState, segmentNode);
 }
 
 /* Picks the motion sound from the behavior record's platform phase and, at rest, its action state. */
@@ -540,6 +554,8 @@ s32 Triggered_SelectMotionSound(struct LevelActor *context, Dest *option) {
         case 1:
         case 3:
             return 21110;
+        default:
+            break;
         }
         break;
     default:
@@ -591,8 +607,8 @@ void Triggered_InitializeMotionState(struct LevelActor *object, struct Dest *sta
     actor->actor.movementSpeed = 0;
     actor->actor.pauseRemaining = 0;
     motionState->wavePhase = scaled;
-    if (motionResource->motion.flags & 4) {
-        actor->actor.flags = actor->actor.flags & ~0x2000;
+    if (((u32)motionResource->motion.flags & 4U) != 0U) {
+        actor->actor.flags = (s32)((u32)actor->actor.flags & ~0x2000U);
     }
 }
 
@@ -606,7 +622,7 @@ void Triggered_ResetMotionState(struct LevelActor *object, struct Dest *state) {
         Actor_RequestActorState(player, motionState, 4);
     }
     if (Rumble_TestActorStateBit(&g_world, player) == 0) {
-        player->actor.flags &= ~0x100;
+        player->actor.flags = (s32)((u32)player->actor.flags & ~0x100U);
     }
 }
 

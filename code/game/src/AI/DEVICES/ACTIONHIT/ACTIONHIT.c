@@ -24,38 +24,34 @@ typedef struct BreakableContactRule {
 #define HIT_TEAM(hit) ((hit)->state_result)
 #define HIT_ACTIVE(hit) ((hit)->busy)
 
+/* Whether the hits taken reach the object's limit: at once when it is forced, else only from the hit's own team. */
+static bool Action_HitsReachLimit(const LevelActor *actor, const Dest *hit, f32 damageScale) {
+    if (actor->stateE6 == 1) {
+        return true;
+    }
+    const s8 team = HIT_TEAM(hit);
+    if (actor->currentTrack.current != team || actor->currentTrack.next != team) {
+        return false;
+    }
+    if (HIT_ACTIVE(hit) != 0 && ((u32)actor->flags & 0x400U) == 0U) {
+        return true;
+    }
+    if (actor->currentTrack.frames < 3 && ((u32)actor->flags & 0x400U) != 0U) {
+        return (f32)actor->blendFrames * damageScale <= actor->blendTime;
+    }
+    return (f32)actor->currentTrack.frames * damageScale <= actor->currentTrack.time;
+}
+
 /* Apply the descriptor hit rule, then update the contact response timer. The timer is stateTimer and its limit is cueTimer. */
 void Action_UpdateBreakableHit(LevelActor *ctx, Dest *hit) {
     BreakableContactRule *rule = (BreakableContactRule *)(&(((ActorDefinitionHeader *)(ctx->definition)))->flags);
-#line 37
     ResourceManagerState eventState = {0};
-    f32 damageScale;
-    s32 triggerResponse;
-    s8 team;
-    if (rule->damageFactor != -1) {
-        damageScale = rule->damageFactor * (1.0f / 127.0f);
-        if (ctx->stateE6 == 1) {
-            triggerResponse = 1;
-        } else {
-            team = HIT_TEAM(hit);
-            if (ctx->currentTrack.current != team || ctx->currentTrack.next != team) {
-                triggerResponse = 0;
-            } else if (HIT_ACTIVE(hit) != 0 && !(ctx->flags & 0x400)) {
-                triggerResponse = 1;
-            } else {
-                if (ctx->currentTrack.frames < 3 && (ctx->flags & 0x400)) {
-                    triggerResponse = ctx->blendFrames * damageScale <= ctx->blendTime;
-                } else {
-                    triggerResponse = ctx->currentTrack.frames * damageScale <= ctx->currentTrack.time;
-                }
-            }
-        }
-        if (triggerResponse) {
-            Events_DispatchCallback(ctx, ctx, 6, ctx->position0, eventState);
-            Rumble_SetActorStateBit(&g_world, ctx, 1);
-        }
+
+    if (rule->damageFactor != -1 && Action_HitsReachLimit(ctx, hit, (f32)rule->damageFactor * (1.0f / 127.0f))) {
+        Events_DispatchCallback(ctx, ctx, 6, ctx->position0, eventState);
+        Rumble_SetActorStateBit(&g_world, ctx, 1);
     }
-    if ((rule->flags & 1) && HIT_ACTIVE(hit) != 0) {
+    if (((u32)rule->flags & 1U) != 0U && HIT_ACTIVE(hit) != 0) {
         f32 timeLimit = rule->limit;
         if (timeLimit == 0.0f || hit->cueTimer < timeLimit) {
             if (hit->cueTimer == 0.0f) {
@@ -97,33 +93,10 @@ extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
 void Action_ResolveBreakableHit(LevelActor *breakableHitContext, Dest *hitState) {
     ResourceManagerState local = {0};
-    s8 factor;
-    f32 scale;
-    s32 destroy;
-    s8 team;
+    const s8 factor = (((struct BreakableDamageScaleView *)(breakableHitContext->definition)))->damageScale;
 
-    factor = (((struct BreakableDamageScaleView *)(((LevelActor *)breakableHitContext)->definition)))->damageScale;
-#line 113
-    if (factor == -1) {
-        return;
-    }
-    scale = factor * k_breakableDamageScale;
-    if (((LevelActor *)(breakableHitContext))->stateE6 == 1) {
-        destroy = 1;
-    } else {
-        team = HIT_TEAM(hitState);
-        if (((LevelActor *)(breakableHitContext))->currentTrack.current != team || ((LevelActor *)(breakableHitContext))->currentTrack.next != team) {
-            destroy = 0;
-        } else if (HIT_ACTIVE(hitState) != 0 &&!(((LevelActor *)(breakableHitContext))->flags & 0x400)) {
-            destroy = 1;
-        } else if (((LevelActor *)(breakableHitContext))->currentTrack.frames < 3 && (((LevelActor *)(breakableHitContext))->flags & 0x400)) {
-            destroy = ((LevelActor *)(breakableHitContext))->blendFrames * scale <= ((LevelActor *)(breakableHitContext))->blendTime;
-        } else {
-            destroy = ((LevelActor *)(breakableHitContext))->currentTrack.frames * scale <= ((LevelActor *)(breakableHitContext))->currentTrack.time;
-        }
-    }
-    if (destroy) {
-        Events_DispatchCallback(breakableHitContext, breakableHitContext, 7, ((LevelActor *)(breakableHitContext))->position0, local);
+    if (factor != -1 && Action_HitsReachLimit(breakableHitContext, hitState, (f32)factor * k_breakableDamageScale)) {
+        Events_DispatchCallback(breakableHitContext, breakableHitContext, 7, breakableHitContext->position0, local);
         Rumble_SetActorStateBit(&g_world, breakableHitContext, 0);
     }
 }
@@ -168,7 +141,7 @@ void Action_ActivateActorAndClearMotion(struct LevelActor *actor, Dest *motionSt
     if (flag->mode != 4) {
         Events_DispatchCallback(actor, actor, 6,
                       ((LevelActor *)actor)->position0, local);
-        ((LevelActor *)actor)->flags |= 0x08000000;
+        ((LevelActor *)actor)->flags = (s32)((u32)((LevelActor *)actor)->flags | 0x08000000U);
     }
 }
 
@@ -185,7 +158,7 @@ void Action_DeactivateBreakable(LevelActor *breakableHitContext, struct Dest *un
     if (flag->mode != 4) {
         Events_DispatchCallback(breakableHitContext, breakableHitContext, 7,
                       breakableHitContext->position0, local);
-        breakableHitContext->flags |= 0x08000000;
+        breakableHitContext->flags = (s32)((u32)breakableHitContext->flags | 0x08000000U);
     }
 }
 

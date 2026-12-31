@@ -51,9 +51,10 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, struct Dest *weapo
         if ((u32)((SharedPlayer *)actor)->actionFlags & 0x2000u) {
             FragTag_Call((SharedPlayer *)actor);
         }
-    } else if ((state != 1) && (state != 7) &&
-               ((s8)((Dest *)weaponFireState)->busy != 0) &&
-               G_GameModeMayAttack((SharedPlayer *)actor)) {
-        Weaponai_InitializeSwitchAndRequestIdle(levelActor, weaponFireState);
+    } else {
+        const bool resting = (state != 1) && (state != 7);
+        if (resting && ((s8)((Dest *)weaponFireState)->busy != 0) && G_GameModeMayAttack((SharedPlayer *)actor)) {
+            Weaponai_InitializeSwitchAndRequestIdle(levelActor, weaponFireState);
+        }
     }
 }

@@ -1,5 +1,6 @@
 #include <math.h>
 #include "include_asm.h"
+#include "PORT/GAME_FAIL.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -13,6 +14,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "AI/BARREL/CBARREL_SELECTCOMBATTARGET.H"
+#include "BARREL_CLASSIFYTARGET.H"
 
 /* Tests target visibility against range and horizontal and vertical angles. */
 
@@ -117,75 +119,57 @@ s32 Cbarrel_IsTargetInViewCone(LevelActor *viewer, LevelActor *target, f32 range
   return 1;
 }
 
-/* Whether a player has the actor in its sights: its weapon is locked on to it. */
-static s32 isLockedOnBy(const LevelActor *actor, const LevelActor *candidate) {
-    if (((u32)candidate->flags & 0x300000U) == 0U) {
-        return 0;
+/* A kind that aims at its candidate has one. The other kinds aim at places of the tracker. */
+static const LevelActor *Cbarrel_NeedCandidate(const LevelActor *candidate, s32 kind) {
+    if (candidate == NULL) {
+        G_Fatal("aim kind %d has no candidate", kind);
     }
-    const SharedPlayer *player = candidate->behavior.animation;
-    return player->controllerOwner == actor && player->icons == 2;
+    return candidate;
+}
+
+/* The point and room that the aim at a candidate of this kind starts from. */
+static void Cbarrel_GetAimPoint(LevelActor *actor, Dest *tracker, LevelActor *candidate, s32 kind, CVector3 *pos,
+                                void **room) {
+    switch (kind) {
+    case 6:
+        *pos = actor->position0;
+        *room = actor->model;
+        return;
+    case 4: {
+        const ApproachLocation *location = Playerai_GetRouteCursorPoint((struct Cursor *)&tracker->routeCursor);
+        *pos = location->pos;
+        *room = location->room;
+        return;
+    }
+    case 3:
+        *pos = tracker->positionB0;
+        *room = tracker->surfaceBC;
+        return;
+    case 7:
+        approach(actor, candidate, tracker->anchorTarget, pos, room);
+        return;
+    case 1: {
+        const s32 resolvedRoom = CCollision_CopyPositionAndGetModelFlags(actor, Cbarrel_NeedCandidate(candidate, kind)->position0,
+                                                                  candidate->model, pos);
+        *room = (void *)(intptr_t)resolvedRoom;
+        if (resolvedRoom != 0) {
+            return;
+        }
+        break;
+    }
+    default:
+        break;
+    }
+    *pos = Cbarrel_NeedCandidate(candidate, kind)->position0;
+    *room = candidate->model;
 }
 
 s32 Cbarrel_UpdateTrackerAim(LevelActor *actor, Dest *tracker, LevelActor *candidate) {
     CVector3 pos,hit;
     void *room;
-    s32 resolvedRoom;
-    s32 targetKind;
-    ApproachLocation *approachLocation;
+    const s32 targetKind = Barrel_ClassifyTarget(actor, tracker, candidate);
 
-    if (tracker->health == 0) {
-        targetKind = 6;
-    } else if (candidate == 0) {
-        targetKind = 3;
-        if (tracker->routeCursor.state != 0) {
-            targetKind = 4;
-        }
-    } else {
-        targetKind = 2;
-        if (candidate != tracker->animation) {
-#line 135
-            if (*((s32 *)(candidate->definition)) == 5) targetKind=5;
-#line 136
-            else if(candidate->type==1615) targetKind=7;
-            else {
-                targetKind=0;
-                if(!g_world.visibilityEnabled) {
-                    if (isLockedOnBy(actor, candidate) || (((u32)actor->renderFlags & 2U) != 0U && actor->type != 202)) targetKind = 1;
-#line 141
-                }
-            }
-        }
-    }
-    switch (targetKind) {
-    case 6:
-        pos = actor->position0;
-        room = actor->model;
-        break;
-    case 4:
-        approachLocation = Playerai_GetRouteCursorPoint((struct Cursor *)&tracker->routeCursor);
-        pos = approachLocation->pos;
-        room = approachLocation->room;
-        break;
-    case 3:
-        pos = tracker->positionB0;
-        room = tracker->surfaceBC;
-        break;
-    case 7:
-        approach(actor,candidate,tracker->anchorTarget,&pos,&room);
-#line 161
-        break;
-    case 1:
-        resolvedRoom = CCollision_CopyPositionAndGetModelFlags(actor, candidate->position0, candidate->model, &pos);
-#line 164
-        room = (void *)(intptr_t)resolvedRoom;
-        if (resolvedRoom == 0) {
-            [[fallthrough]];
-        default:
-            pos = candidate->position0;
-            room = candidate->model;
-        }
-        break;
-    }
+    Cbarrel_GetAimPoint(actor, tracker, candidate, targetKind, &pos, &room);
     if (CCollision_CopyProbePosition(actor, pos, room, &hit) != 0) {
 #line 173
         if (Region_IsPointInTriangleXZ((struct Node75 *)actor->model, hit.x, hit.z) != 0) {
@@ -217,6 +201,98 @@ extern s32 Insthdr_HasActorTerritory(void *actor);
 extern f32 InstHdr_GetActorTerritoryRadius(void *actor);
 extern s32 CCollision_SweepPoint(void *actor, CVector3 from, CVector3 to, void *info);
 
+/* A running sequence lets actors search only while it asks for it. */
+static bool Cbarrel_SequenceAllowsSearch(void) {
+    if (Cinema_IsSequenceInWindow() == 0) {
+        return true;
+    }
+    if (Cinema_GetSequenceRequest() < 10) {
+        return false;
+    }
+    return Cinema_GetSequenceRequest() < 61;
+}
+
+/* The nearest player around the actor that is in play, or null. */
+static LevelActor *Cbarrel_FindPlayerCandidate(LevelActor *actor) {
+    LevelActor *candidate;
+
+    if (((u32)actor->flags & 0x300000U) != 0U) {
+        candidate = Playerai_FindNearestLivePlayer(&g_gameSession.menu[0], actor->position0, ((void *)(actor->behavior.animation)));
+    } else {
+        candidate = Playerai_FindNearestPlayer(&g_gameSession.menu[0], actor->position0);
+    }
+    if (candidate != 0 && ((SharedPlayer *)candidate)->runType != 0 && ((SharedPlayer *)candidate)->actionState != 1) {
+        return candidate;
+    }
+    return 0;
+}
+
+/* Whether combat allows the actor to take on a candidate: it can move, the candidate is in its territory and the aim
+ * reaches it. */
+static bool Cbarrel_MayEngage(LevelActor *actor, Dest *tracker, LevelActor *candidate) {
+    if (((s32 *)(actor->definition))[0] == 1 && tracker->motionPhase == 0) {
+        return false;
+    }
+    if (Insthdr_HasActorTerritory(actor) != 0) {
+        const f32 reach = Barrel_GetFlatDistanceSquared(candidate, tracker->positionB0);
+        const f32 range = InstHdr_GetActorTerritoryRadius(actor);
+        if (range * InstHdr_GetActorTerritoryRadius(actor) <= reach) {
+            return false;
+        }
+    }
+    return Cbarrel_UpdateTrackerAim(actor, tracker, candidate) != 0;
+}
+
+static bool Cbarrel_IsViewBlocked(LevelActor *actor, LevelActor *candidate) {
+    const ActorInstanceHeader saved = *(ActorInstanceHeader *)actor;
+    actor->position0.y += Gobjinst_GetActorHeight(actor);
+    actor->position0.y += candidate->eyeHeight;
+    CVector3 target = candidate->position0;
+    target.y += Gobjinst_GetActorHeight(candidate);
+    target.y += candidate->eyeHeight;
+    s32 blocked = CCollision_SweepPoint(actor, actor->position0, target, &g_defaultProbeMotionSettings);
+    if (((ActorInstanceHeader *)(g_currentActorInstance.actor)) == (ActorInstanceHeader *)candidate) {
+        blocked = 0;
+    }
+    *(ActorInstanceHeader *)actor = saved;
+    return blocked != 0;
+}
+
+/* The nearest of the tracker's own entry and the player around the actor that passes the tests asked for. */
+static LevelActor *Cbarrel_FindBestCandidate(LevelActor *actor, Dest *tracker, s32 lineOfSight, s32 combat) {
+    LevelActor *candidates[2];
+    LevelActor *best = 0;
+    f32 bestDistance;
+    s32 count = 0;
+
+    if (combat != 0 && tracker->animation != 0) {
+        candidates[count++] = ((LevelActor *)(tracker->animation));
+    }
+    if (((u32)((s32 *)(actor->definition))[1] & 0x400U) == 0U) {
+        LevelActor *player = Cbarrel_FindPlayerCandidate(actor);
+        if (player != 0) {
+            candidates[count++] = player;
+        }
+    }
+    bestDistance = g_barrelInitialBestTargetDistance;
+    for (s32 i = 0; i < count; i++) {
+        LevelActor *candidate = candidates[i];
+        const f32 distance = Barrel_GetEyeDistanceSquared(candidate, actor->position0);
+        if (!(distance < bestDistance)) {
+            continue;
+        }
+        if (combat != 0 && !Cbarrel_MayEngage(actor, tracker, candidate)) {
+            continue;
+        }
+        if (lineOfSight != 0 && Cbarrel_IsViewBlocked(actor, candidate)) {
+            continue;
+        }
+        bestDistance = distance;
+        best = candidate;
+    }
+    return best;
+}
+
 /* Picks the best target for an actor: the tracker's locked target (0x78) if it has one, otherwise
  * gathers up to two candidates (the tracker's own entry at 0x68 and the nearest player found around the
  * actor), keeps the nearest within g_barrelInitialBestTargetDistance that passes the territory/visibility tests
@@ -224,99 +300,16 @@ extern s32 CCollision_SweepPoint(void *actor, CVector3 from, CVector3 to, void *
  * actor's position as the tracker's home when nothing qualified. */
 LevelActor *Cbarrel_SelectCombatTarget(LevelActor *actor, Dest *tracker, s32 lineOfSight,
                                                    s32 combat) {
-    LevelActor *candidates[128];
-    ActorInstanceHeader saved;
-    CVector3 target;
-    LevelActor *best;
-    LevelActor *candidate;
-    f32 bestDistance;
-    f32 distance;
-    s32 count;
-    s32 ok;
-    s32 i;
-    s32 blocked;
+    LevelActor *best = 0;
 
     if (tracker->lockedTarget != NULL) {
-#line 234
         if (combat != 0) {
             Cbarrel_UpdateTrackerAim(actor, tracker, tracker->lockedTarget);
-#line 237
         }
         return ((LevelActor *)(tracker->lockedTarget));
-#line 239
     }
-    count = 0;
-    best = 0;
-    ok = 1;
-    if (Cinema_IsSequenceInWindow() != 0) {
-        ok = 0;
-        if (Cinema_GetSequenceRequest() >= 10) {
-            ok = Cinema_GetSequenceRequest() < 61;
-        }
-    }
-    if (ok != 0) {
-        if (combat != 0) {
-            candidate = ((LevelActor *)(tracker->animation));
-#line 252
-            if (candidate != 0) {
-                candidates[count++] = candidate;
-            }
-        }
-        if (((u32)((s32 *)(actor->definition))[1] & 0x400U) == 0U) {
-#line 257
-            if (((u32)actor->flags & 0x300000U) != 0U) {
-                candidate = Playerai_FindNearestLivePlayer(&g_gameSession.menu[0], actor->position0, ((void *)(actor->behavior.animation)));
-#line 259
-            } else {
-                candidate = Playerai_FindNearestPlayer(&g_gameSession.menu[0], actor->position0);
-            }
-            if (candidate != 0 && ((SharedPlayer *)candidate)->runType != 0 && ((SharedPlayer *)candidate)->actionState != 1) {
-                candidates[count++] = candidate;
-            }
-        }
-        bestDistance = g_barrelInitialBestTargetDistance;
-        best = 0;
-        for (i = 0; i < count; i++) {
-            candidate = candidates[i];
-            distance = Barrel_GetEyeDistanceSquared(candidate, actor->position0);
-            if (!(distance < bestDistance)) {
-                continue;
-            }
-            if (combat != 0) {
-                if (((s32 *)(actor->definition))[0] == 1 && tracker->motionPhase == 0) {
-#line 287
-                    continue;
-                }
-                if (Insthdr_HasActorTerritory(actor) != 0) {
-                    f32 reach = Barrel_GetFlatDistanceSquared(candidate, tracker->positionB0);
-                    f32 range = InstHdr_GetActorTerritoryRadius(actor);
-                    if (range * InstHdr_GetActorTerritoryRadius(actor) <= reach) {
-                        continue;
-                    }
-                }
-                if (Cbarrel_UpdateTrackerAim(actor, tracker, candidate) == 0) {
-                    continue;
-                }
-            }
-            if (lineOfSight != 0) {
-                saved = *(ActorInstanceHeader *)actor;
-                actor->position0.y += Gobjinst_GetActorHeight((LevelActor *)actor);
-                actor->position0.y += candidate->eyeHeight;
-                target = candidate->position0;
-                target.y += Gobjinst_GetActorHeight((LevelActor *)candidate);
-                target.y += candidate->eyeHeight;
-                blocked = CCollision_SweepPoint(actor, actor->position0, target, &g_defaultProbeMotionSettings);
-                if (((ActorInstanceHeader *)(g_currentActorInstance.actor)) == (ActorInstanceHeader *)candidate) {
-                    blocked = 0;
-                }
-                *(ActorInstanceHeader *)actor = saved;
-                if (blocked != 0) {
-                    continue;
-                }
-            }
-            bestDistance = distance;
-            best = candidate;
-        }
+    if (Cbarrel_SequenceAllowsSearch()) {
+        best = Cbarrel_FindBestCandidate(actor, tracker, lineOfSight, combat);
     }
     if (combat != 0 && best == 0 &&
         Cbarrel_UpdateTrackerAim(actor, tracker, 0) == 0) {

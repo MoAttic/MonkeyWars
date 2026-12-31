@@ -47,7 +47,8 @@ CQuatern CVector3_GetDirectionRotation2(CVector3 *dir) {
     up = k_turretUpDirection;
     Graphu64_NormalizeVec3(&dir->x);
     /* A direction that is no number would index past the arc cosine table, so it turns nothing. */
-    if (!isfinite(dir->x) || !isfinite(dir->y) || !isfinite(dir->z) || dir->y > k_turretVerticalAimUpperLimit) {
+    const bool unreal = !isfinite(dir->x) || !isfinite(dir->y) || !isfinite(dir->z);
+    if (unreal || dir->y > k_turretVerticalAimUpperLimit) {
         q.x = q.y = q.z = 0.0f;
         q.w = k_turretIdentityQuaternionW;
     } else if (dir->y < k_turretVerticalAimLowerLimit) {

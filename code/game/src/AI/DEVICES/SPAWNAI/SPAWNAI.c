@@ -97,24 +97,6 @@ static inline s32 available(s32 id) {
     return 1;
 }
 
-static inline s32 availableChoice(s32 id) {
-    SceneActor *actor;
-    if (id != 2127) {
-        id = 1;
-        goto done;
-    }
-    actor = g_world.effectPool[0].UsedList.head;
-    while (actor) {
-        if (*((s32 *)(actor->actor.definition)) == 4) {
-            return id = 0;
-        }
-        actor = actor->next;
-    }
-    return id = Playerai_CountLocalActivePlayers(&g_gameSession.menu[0]) == 0;
-done:
-    return id;
-}
-
 static inline void spawn(LevelActor *object, s32 id,
         CVector3 position, Dest *owner, void *world) {
     SceneEffect *effect;
@@ -156,127 +138,140 @@ static inline void spawnGroup(LevelActor *object, Dest *owner,
 
 /* Retained ROM words preceding this unit's generated jump table. */
 
-void SpawnAI_DispatchSpawnChoice(LevelActor *object, Dest *owner) {
-    CVector3 position;
-    CVector3 velocity;
-    WeightedTable picker;
-    WeightedTable otherPicker;
-    void *world;
-    SpawnDefinition *definition;
-    s32 *entry;
-    SpawnChoice *choice;
-    s32 first, second;
-    s32 third;
-    s32 id;
-    void *context;
-    f32 height;
+/* Whether a choice of a table may be drawn now. */
+typedef bool SpawnFilter(void *context, s32 id);
 
-    definition = &((SpawnDispatchDefinition *)(object->definition))->spawn;
-    position = object->position0;
-    world = object->model;
+static bool SpawnAI_IsOnOffer(void *context, s32 id) {
+    (void)context;
+    return available(id) != 0;
+}
+
+static bool SpawnAI_NeedsAmmo(void *context, s32 id) {
+    return Player_IsAmmoPickupBelowCapacity(context, id) != 0;
+}
+
+static bool SpawnAI_NeedsHealth(void *context, s32 id) {
+    return Playerai_IsHealthBelowThreshold(context, id) != 0;
+}
+
+static s32 SpawnAI_DrawFiltered(const SpawnChoice *choice, SpawnFilter *keeps, void *context) {
+    WeightedTable table;
+
+    Lists_ClearWeightedTable(&table);
+    for (; choice->id != -1; choice++) {
+        if (keeps(context, choice->id)) {
+            Lists_AppendWeightedEntry(&table, choice->id, choice->weight);
+        }
+    }
+    return (s16)Lists_ChooseWeightedTableEntry(&table);
+}
+
+/* A local match draws one pickup of each asked class from its own tables. */
+static void SpawnAI_PickForMatch(const SpawnDefinition *definition, s32 picks[3]) {
+    if (((u32)definition->flags & 0x20U) != 0U) {
+        picks[0] = (s16)Lists_ChooseWeightedEntry((s16 *)spawnTable1());
+    }
+    if (((u32)definition->flags & 0x40U) != 0U) {
+        picks[1] = (s16)Lists_ChooseWeightedEntry((s16 *)spawnTable4());
+    }
+    if (((u32)definition->flags & 0x80U) != 0U) {
+        picks[2] = SpawnAI_DrawFiltered(spawnTable6(), SpawnAI_IsOnOffer, 0);
+    }
+}
+
+/* A single player game draws what the first player is short of. Returns false with no player to serve. */
+static bool SpawnAI_PickForNeeds(const SpawnDefinition *definition, s32 picks[3]) {
+    void *player = Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
+
+    if (!player) {
+        return false;
+    }
+    if (((u32)definition->flags & 0x20U) != 0U) {
+        picks[0] = SpawnAI_DrawFiltered(spawnTable0(), SpawnAI_NeedsAmmo, player);
+    }
+    if (((u32)definition->flags & 0x40U) != 0U) {
+        const SpawnChoice *health = g_world.visibilityEnabled ? spawnTable3() : spawnTable2();
+        picks[1] = SpawnAI_DrawFiltered(health, SpawnAI_NeedsHealth, player);
+    }
+    if (((u32)definition->flags & 0x80U) != 0U) {
+        picks[2] = (s16)Lists_ChooseWeightedEntry((s16 *)spawnTable5());
+    }
+    return true;
+}
+
+static void SpawnAI_SpawnPickup(LevelActor *object, Dest *owner, const SpawnDefinition *definition, CVector3 position,
+                                void *world) {
+    WeightedTable picker;
+    s32 picks[3] = {-1, -1, -1};
+
+    if (g_gameSettings.local) {
+        SpawnAI_PickForMatch(definition, picks);
+    } else if (!SpawnAI_PickForNeeds(definition, picks)) {
+        return;
+    }
+    Lists_ClearWeightedTable(&picker);
+    for (s32 i = 0; i < 3; i++) {
+        if (picks[i] != -1) {
+            Lists_AppendWeightedEntry(&picker, (s16)picks[i], 100);
+        }
+    }
+    if (!picker.count) {
+        return;
+    }
+    spawn(object, (s16)Lists_ChooseWeightedTableEntry(&picker), position, owner, world);
+}
+
+/* Spawns what one of the level's actor definitions names: a pickup or a particle effect. */
+static void SpawnAI_SpawnDefined(LevelActor *object, Dest *owner, const SpawnDefinition *definition, CVector3 position,
+                                 void *world) {
+    CVector3 velocity;
+    s32 *entry = Scene_GetActorDefinition(&g_world, definition->selector);
+
+    if (!entry) {
+        return;
+    }
+    switch (*entry) {
+    case 8: {
+        const s32 id = Scene_GetModelIdAtIndex(&g_world, definition->id);
+        if (available(id)) {
+            spawn(object, id, position, owner, world);
+        }
+        return;
+    }
+    case 1: case 2: case 3: case 4: case 5:
+    case 6: case 7: case 9: case 10:
+        velocity.x = definition->velocity.x;
+        velocity.y = definition->velocity.y;
+        velocity.z = definition->velocity.z;
+        spawnParticles(object, owner, position, velocity, definition->id, entry, world);
+        return;
+    default:
+        return;
+    }
+}
+
+void SpawnAI_DispatchSpawnChoice(LevelActor *object, Dest *owner) {
+    const SpawnDefinition *definition = &((SpawnDispatchDefinition *)(object->definition))->spawn;
+    CVector3 position = object->position0;
+    void *world = object->model;
+
     if (world) {
-        height = Region_GetPolygonHeight(world, object->position0.x, object->position0.z);
+        const f32 height = Region_GetPolygonHeight(world, object->position0.x, object->position0.z);
         if (position.y < height) {
             position.y = height;
         }
     }
     switch (definition->kind) {
     case 0:
-        entry = Scene_GetActorDefinition(&g_world, definition->selector);
-        if (!entry) {
-            return;
-        }
-        switch (*entry) {
-        case 8:
-            id = Scene_GetModelIdAtIndex(&g_world, definition->id);
-            if (!available(id)) {
-                return;
-            }
-            spawn(object, id, position, owner, world);
-            return;
-        case 1: case 2: case 3: case 4: case 5:
-        case 6: case 7: case 9: case 10:
-            velocity.x = definition->velocity.x;
-            velocity.y = definition->velocity.y;
-            velocity.z = definition->velocity.z;
-            spawnParticles(object, owner, position, velocity, definition->id, entry, world);
-            break;
-        }
+        SpawnAI_SpawnDefined(object, owner, definition, position, world);
         return;
     case 1:
         spawnGroup(object, owner, position, definition->count);
         return;
     case 2:
-        first = -1;
-        second = -1;
-        third = -1;
-        if (g_gameSettings.local) {
-            if (definition->flags & 0x20) {
-                first = (s16)Lists_ChooseWeightedEntry((s16 *)spawnTable1());
-            }
-            if (definition->flags & 0x40) {
-                second = (s16)Lists_ChooseWeightedEntry((s16 *)spawnTable4());
-            }
-            if (definition->flags & 0x80) {
-                Lists_ClearWeightedTable(&otherPicker);
-                choice = spawnTable6();
-                while (choice->id != -1) {
-                    if (availableChoice(choice->id)) {
-                        Lists_AppendWeightedEntry(&otherPicker, choice->id, choice->weight);
-                    }
-                    choice++;
-                }
-                third = (s16)Lists_ChooseWeightedTableEntry(&otherPicker);
-            }
-        } else {
-            context = Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
-            if (!context) {
-                return;
-            }
-            if (definition->flags & 0x20) {
-                Lists_ClearWeightedTable(&picker);
-                choice = spawnTable0();
-                while (choice->id != -1) {
-                    if (Player_IsAmmoPickupBelowCapacity(context, choice->id)) {
-                        Lists_AppendWeightedEntry(&picker, choice->id, choice->weight);
-                    }
-                    choice++;
-                }
-                first = (s16)Lists_ChooseWeightedTableEntry(&picker);
-            }
-            if (definition->flags & 0x40) {
-                Lists_ClearWeightedTable(&picker);
-                choice = spawnTable2();
-                if (g_world.visibilityEnabled) {
-                    choice = spawnTable3();
-                }
-                while (choice->id != -1) {
-                    if (Playerai_IsHealthBelowThreshold(context, choice->id)) {
-                        Lists_AppendWeightedEntry(&picker, choice->id, choice->weight);
-                    }
-                    choice++;
-                }
-                second = (s16)Lists_ChooseWeightedTableEntry(&picker);
-            }
-            if (definition->flags & 0x80) {
-                third = (s16)Lists_ChooseWeightedEntry((s16 *)spawnTable5());
-            }
-        }
-        Lists_ClearWeightedTable(&picker);
-        if (first != -1) {
-            Lists_AppendWeightedEntry(&picker, (s16)first, 100);
-        }
-        if (second != -1) {
-            Lists_AppendWeightedEntry(&picker, (s16)second, 100);
-        }
-        if (third != -1) {
-            Lists_AppendWeightedEntry(&picker, (s16)third, 100);
-        }
-        if (!picker.count) {
-            return;
-        }
-        id = (s16)Lists_ChooseWeightedTableEntry(&picker);
-        spawn(object, id, position, owner, world);
+        SpawnAI_SpawnPickup(object, owner, definition, position, world);
+        return;
+    default:
         return;
     }
 }
@@ -289,8 +284,8 @@ void SpawnAI_InitializeActorDispatch(struct LevelActor *levelActor, struct Dest 
     ((state->table) = (&g_spawnActorDispatchTable));
     ((state->enter) = (&SpawnAI_InvokeActiveActorCallback));
     if ((actor->type == 1604) ||
-        (inner->flags & 8)) {
-        actor->flags &= ~0x2000;
+        ((u32)inner->flags & 8U) != 0U) {
+        actor->flags = (s32)((u32)actor->flags & ~0x2000U);
     }
 }
 
@@ -299,17 +294,18 @@ void SpawnAI_InitializeActorDispatch(struct LevelActor *levelActor, struct Dest 
 
 void SpawnAI_InitializeActionDelay(LevelActor *actor, struct Dest *action) {
     ActionInfo *info = &((struct ActorActionDescriptor *)(actor->definition))->info;
-    if ((info->flags & 0x10) && (g_gameSettings.local == 0 || g_gameSettings.mode1E != 1)) {
-        actor->flags &= ~0x100;
+    const bool outsideMode = g_gameSettings.local == 0 || g_gameSettings.mode1E != 1;
+    if (((u32)info->flags & 0x10U) != 0U && outsideMode) {
+        actor->flags = (s32)((u32)actor->flags & ~0x100U);
         return;
     }
     action->cueTimer = Graphu64_RandomBetween(k_spawnActionMinimumDelay, k_spawnActionMaximumDelay);
     action->actionTimer = 0;
     action->actionDuration = info->duration;
-    if (actor->type == 1604 || (info->flags & 8)) actor->flags &= ~0x2000;
+    if (actor->type == 1604 || ((u32)info->flags & 8U) != 0U) actor->flags = (s32)((u32)actor->flags & ~0x2000U);
     Actor_RequestActorState(actor, action, 0);
-    if (!(info->flags & 0x10) || g_gameSettings.mode1E == 1) return;
-    actor->flags &= ~0x100;
+    if (((u32)info->flags & 0x10U) == 0U || g_gameSettings.mode1E == 1) return;
+    actor->flags = (s32)((u32)actor->flags & ~0x100U);
 }
 
 void SpawnAI_InvokeActiveActorCallback(struct LevelActor *actor, Dest *callbackRecord) {

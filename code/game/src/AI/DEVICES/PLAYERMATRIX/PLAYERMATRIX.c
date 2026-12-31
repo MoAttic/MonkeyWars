@@ -98,29 +98,29 @@ extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
 
 extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
+/* The definition names the transitions that need the actor in contact (bit 0x40 of its motion state) and those that
+ * refuse it. */
+static __inline__ bool contactAllows(s32 transitionFlags, s32 motionState, u32 needsContact, u32 refusesContact) {
+    return !hasFlag(transitionFlags, hasFlag(motionState, 0x40U) ? refusesContact : needsContact);
+}
+
+/* Counts the time an allowed transition has waited and requests its state once that reaches the threshold. */
+static void waitForTransition(SharedPlayer *player, Dest *motionState, bool allowed, f32 threshold, s32 next) {
+    if (!allowed) {
+        motionState->stateTimer = 0.0f;
+    } else if (motionState->stateTimer >= threshold) {
+        Actor_RequestActorState(player, motionState, next);
+    }
+}
+
 void PlayerMatrix_UpdateOpeningDelay(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = (SharedPlayer *)object;
-    Dest *motionState = state;
-    ActorMotionDefinition *motionDefinition = &((ActorMotionResource *)player->actor.definition)->motion;
-    s32 transitionFlags = motionDefinition->transitionFlags;
-    s32 transitionAllowed = 1;
+    const ActorMotionDefinition *definition = &((ActorMotionResource *)player->actor.definition)->motion;
+    const s32 flags = definition->transitionFlags;
+    const bool latched = !hasFlag(flags, 0x10U) || (state->flags & 0x10000U) != 0U;
+    const bool allowed = latched && contactAllows(flags, player->actor.motionState, 0x100U, 0x400U);
 
-    if (hasFlag(transitionFlags, 0x10U)) {
-        transitionAllowed = (motionState->flags & 0x10000U) != 0U;
-    }
-    if (hasFlag(transitionFlags, 0x100U) && !hasFlag(player->actor.motionState, 0x40U)) {
-        transitionAllowed = 0;
-    }
-    if (hasFlag(transitionFlags, 0x400U) && hasFlag(player->actor.motionState, 0x40U)) {
-        transitionAllowed = 0;
-    }
-    if (transitionAllowed != 0) {
-        if (motionState->stateTimer >= motionDefinition->openThreshold) {
-            Actor_RequestActorState(player, motionState, 1);
-        }
-    } else {
-        motionState->stateTimer = 0.0f;
-    }
+    waitForTransition(player, state, allowed, definition->openThreshold, 1);
 }
 
 void PlayerMatrix_DispatchOpenLinks(struct LevelActor *object, struct Dest *behavior) {
@@ -132,23 +132,19 @@ void PlayerMatrix_DispatchOpenLinks(struct LevelActor *object, struct Dest *beha
     }
 }
 
+/* Whether a running transition moves this step. A motion state with bit 8 holds it. */
+static bool mayProgress(const SharedPlayer *player, const ActorMotionDefinition *definition, u32 needsContact,
+                        u32 refusesContact) {
+    return contactAllows(definition->transitionFlags, player->actor.motionState, needsContact, refusesContact) &&
+           !hasFlag(player->actor.motionState, 8U);
+}
+
 void PlayerMatrix_AdvanceOpening(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = (SharedPlayer *)object;
     Dest *motionState = state;
     ActorMotionDefinition *motionDefinition = &((ActorMotionResource *)player->actor.definition)->motion;
-    s32 transitionFlags = motionDefinition->transitionFlags;
-    s32 progressAllowed = 1;
 
-    if (hasFlag(transitionFlags, 0x10000U)) {
-        progressAllowed = !hasFlag(player->actor.motionState, 0x40U);
-    }
-    if (hasFlag(transitionFlags, 0x4000U) && !hasFlag(player->actor.motionState, 0x40U)) {
-        progressAllowed = 0;
-    }
-    if (hasFlag(player->actor.motionState, 8U)) {
-        progressAllowed = 0;
-    }
-    if (progressAllowed != 0) {
+    if (mayProgress(player, motionDefinition, 0x4000U, 0x10000U)) {
         /* A transition that takes no time is over at once. Dividing by it would leave a cue no later step can undo. */
         if (motionDefinition->transitionTime > 0.0f) {
             motionState->cueTimer += g_frameElapsedTime / motionDefinition->transitionTime;
@@ -169,27 +165,12 @@ void PlayerMatrix_ClearUnsupportedCloseFlag(struct LevelActor *actor, struct Des
 
 void PlayerMatrix_UpdateClosingDelay(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = (SharedPlayer *)object;
-    Dest *motionState = state;
-    ActorMotionDefinition *motionDefinition = &((ActorMotionResource *)player->actor.definition)->motion;
-    s32 transitionFlags = motionDefinition->transitionFlags;
-    s32 transitionAllowed = 1;
+    const ActorMotionDefinition *definition = &((ActorMotionResource *)player->actor.definition)->motion;
+    const s32 flags = definition->transitionFlags;
+    const bool latched = !hasFlag(flags, 0x20U) || (state->flags & 0x20000U) != 0U;
+    const bool allowed = latched && contactAllows(flags, player->actor.motionState, 0x200U, 0x800U);
 
-    if (hasFlag(transitionFlags, 0x20U)) {
-        transitionAllowed = (motionState->flags & 0x20000U) != 0U;
-    }
-    if (hasFlag(transitionFlags, 0x200U) && !hasFlag(player->actor.motionState, 0x40U)) {
-        transitionAllowed = 0;
-    }
-    if (hasFlag(transitionFlags, 0x800U) && hasFlag(player->actor.motionState, 0x40U)) {
-        transitionAllowed = 0;
-    }
-    if (transitionAllowed != 0) {
-        if (motionState->stateTimer >= motionDefinition->closeThreshold) {
-            Actor_RequestActorState(player, motionState, 3);
-        }
-    } else {
-        motionState->stateTimer = 0.0f;
-    }
+    waitForTransition(player, state, allowed, definition->closeThreshold, 3);
 }
 
 void PlayerMatrix_DispatchCloseLinks(struct LevelActor *object, struct Dest *behavior) {
@@ -205,19 +186,8 @@ void PlayerMatrix_AdvanceClosing(struct LevelActor *object, struct Dest *state) 
     SharedPlayer *player = (SharedPlayer *)object;
     Dest *motionState = state;
     ActorMotionDefinition *motionDefinition = &((ActorMotionResource *)player->actor.definition)->motion;
-    s32 transitionFlags = motionDefinition->transitionFlags;
-    s32 progressAllowed = 1;
 
-    if (hasFlag(transitionFlags, 0x20000U)) {
-        progressAllowed = !hasFlag(player->actor.motionState, 0x40U);
-    }
-    if (hasFlag(transitionFlags, 0x8000U) && !hasFlag(player->actor.motionState, 0x40U)) {
-        progressAllowed = 0;
-    }
-    if (hasFlag(player->actor.motionState, 8U)) {
-        progressAllowed = 0;
-    }
-    if (progressAllowed != 0) {
+    if (mayProgress(player, motionDefinition, 0x8000U, 0x20000U)) {
         if (motionDefinition->transitionTime > 0.0f) {
             motionState->cueTimer -= g_frameElapsedTime / motionDefinition->transitionTime;
         } else {

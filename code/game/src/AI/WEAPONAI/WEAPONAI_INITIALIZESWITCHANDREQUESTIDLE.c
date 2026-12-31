@@ -16,77 +16,22 @@
 #include "COMMON/CHANNEL.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "WEAPONS/WEAPON_RACK.H"
-
-extern s32 g_gameLoopFrameCount;
-
-
-
+#include "WEAPONAI_SWITCH.H"
 
 void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFireState) {
-    s16 index;
-    u16 unsigned_index;
-    void *owner;
-    void *state;
+    LevelActor *weapon = actor;
+    SharedPlayer *player = weapon->behavior.animation;
 
-    state = ((void *)(((LevelActor *)actor)->behavior.animation));
-#line 28
-    Weapon_HoldPinned(state);
-    index = ((SharedPlayer *)state)->requestedWeapon;
-    unsigned_index = (u16)((SharedPlayer *)state)->requestedWeapon;
-    if ((((SharedPlayer *)state)->selectedWeapon != index) || (g_world.mode != 4)) {
-        if (Weapon_IsPrimarySwitchGroup(index) != 0) {
-            ((SharedPlayer *)state)->weaponChanged = 1;
-        } else if (Weapon_IsSecondarySwitchGroup(index) != 0) {
-            ((SharedPlayer *)state)->secondaryChanged = 1;
-        } else if (Weapon_IsSpecialSwitchGroup(index) != 0) {
-            ((SharedPlayer *)state)->specialChanged = 1;
-        }
-        ((SharedPlayer *)state)->selectedWeapon = (s16)unsigned_index;
-        Weapon_Bind(state, weaponFireState);
-        owner = ((void *)(((SharedPlayer *)state)->view));
-#line 42
-        if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
-            Camera_PostScreenMessage(g_gameSession.players, owner, Weapon_Title(state));
-        }
-        ((struct Dest *)weaponFireState)->pitch = 0;
-        ((struct Dest *)weaponFireState)->charge = 0;
-        ((LevelActor *)actor)->team = 0;
-        ((struct Dest *)weaponFireState)->chargeReserve = 0;
-    }
+    Weapon_HoldPinned(player);
+    Weaponai_SwitchToRequestedWeapon(weapon, player, weaponFireState);
     Actor_RequestActorState(actor, weaponFireState, 0);
 }
 
 void Weaponai_InitializeSwitchForSingleRound(struct LevelActor *actor, struct Dest *fireState) {
-    s16 nextWeapon;
-    u16 nextWeaponUnsigned;
-    void *messageOwner;
-    SharedPlayer *player;
+    SharedPlayer *player = actor->behavior.animation;
 
-    player = (SharedPlayer *)(((LevelActor *)actor)->behavior.animation);
-#line 61
     Weapon_HoldPinned(player);
-    nextWeapon = player->requestedWeapon;
-    nextWeaponUnsigned = (u16)player->requestedWeapon;
-    if ((player->selectedWeapon != nextWeapon) || (g_world.mode != 4)) {
-        if (Weapon_IsPrimarySwitchGroup(nextWeapon) != 0) {
-            player->weaponChanged = 1;
-        } else if (Weapon_IsSecondarySwitchGroup(nextWeapon) != 0) {
-            player->secondaryChanged = 1;
-        } else if (Weapon_IsSpecialSwitchGroup(nextWeapon) != 0) {
-            player->specialChanged = 1;
-        }
-        player->selectedWeapon = (s16)nextWeaponUnsigned;
-        Weapon_Bind(player, fireState);
-        messageOwner = ((void *)(player->view));
-#line 75
-        if ((messageOwner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
-            Camera_PostScreenMessage(g_gameSession.players, messageOwner, Weapon_Title(player));
-        }
-        fireState->pitch = 0;
-        fireState->charge = 0;
-        ((LevelActor *)actor)->team = 0;
-        fireState->chargeReserve = 0;
-    }
+    Weaponai_SwitchToRequestedWeapon(actor, player, fireState);
     fireState->fireMode = 1;
     fireState->fireEnabled = 1;
 }
@@ -95,37 +40,44 @@ void Weaponai_InitializeSwitchForSingleRound(struct LevelActor *actor, struct De
 #include "WEAPONS/PLAYER_INVENTORY.H"
 
 s32 Particle_CountOwnerListOneEffects(s32 *, void *);
+
+/* Whether the grenade launcher's two fire modes lack rounds or are still charging. */
+static bool Weaponai_LauncherBlocked(const SharedPlayer *player, const struct Dest *state) {
+    if (state->fireMode == 2) {
+        return state->chargeLevel > 0.0f || player->ammo[1] < 50;
+    }
+    return state->fireMode == 1 && player->ammo[1] < 10;
+}
+
+static bool Weaponai_WeaponBlocked(SharedPlayer *player, const struct Dest *state) {
+    switch ((s16)(player->selectedWeapon - 1)) {
+    case 10:
+        return ((u32)player->inputFlags & 0x4000u) != 0;
+    case 17:
+        return player->icons != 2;
+    case 8:
+        return Weaponai_LauncherBlocked(player, state);
+    case 11:
+        return Particle_CountOwnerListOneEffects((s32 *)&g_world.batchSlotPool, player) >= 3;
+    case 0:
+        return state->fireEnabled == 0;
+    default:
+        return false;
+    }
+}
+
 s32 Weaponai_CanStartFiring(void *owner, void *slot) {
     LevelActor *weaponOwner = (LevelActor *)owner;
     struct Dest *weaponSlot = slot;
     SharedPlayer *player = ((SharedPlayer *)(weaponOwner->behavior.animation));
-    if (weaponSlot->chargeReserve > 0.0f || !Player_HasAmmoForMode(player, player->selectedWeapon)) return 0;
-    if (G_IsMonkey(player->record) || player->jumpCooldown > 0.0f || player->locked != 0) return 0;
-#line 110
-    switch ((s16)(player->selectedWeapon - 1)) {
-    case 10:
-        if ((u32)player->inputFlags & 0x4000u) return 0;
-        break;
-    case 17:
-        if (player->icons != 2) return 0;
-        break;
-    case 8:
-        if (weaponSlot->chargeLevel > 0.0f && weaponSlot->fireMode == 2) return 0;
-        if (player->ammo[1] < 50 && weaponSlot->fireMode == 2) return 0;
-        if (player->ammo[1] < 10) {
-            if (weaponSlot->fireMode == 1) return 0;
-        }
-        break;
-    case 11:
-        if (Particle_CountOwnerListOneEffects((s32 *)&g_world.batchSlotPool, player) >= 3) return 0;
-        break;
-    case 0:
-        if (weaponSlot->fireEnabled == 0) return 0;
-        break;
-    default:
-        break;
+    if (weaponSlot->chargeReserve > 0.0f || !Player_HasAmmoForMode(player, player->selectedWeapon)) {
+        return 0;
     }
-    return 1;
+    const bool busy = player->jumpCooldown > 0.0f || player->locked != 0;
+    if (G_IsMonkey(player->record) || busy) {
+        return 0;
+    }
+    return !Weaponai_WeaponBlocked(player, weaponSlot);
 }
 #if defined(__has_include)
 #endif

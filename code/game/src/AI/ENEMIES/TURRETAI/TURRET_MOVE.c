@@ -61,16 +61,54 @@ static s32 turret_foe(const SharedPlayer *owner, const SharedPlayer *other) {
     return g_gameSettings.counters.teams == 0 || owner->record->rank != other->record->rank;
 }
 
+/* Rocks the throttle between the ends of the segment, turning around at each. */
+static f32 Turret_Rock(Dest *rider, f32 throttle, f32 limit) {
+    const f32 step = rider->motionPhase == 1 ? -limit : limit;
+
+    rider->charge = Graphu64_ApproachValue(rider->charge, step, 0.25f, g_frameElapsedTime);
+    throttle += rider->charge;
+    if (rider->motionPhase == 0) {
+        if (throttle > 1.0f) {
+            rider->charge = 0.0f;
+            rider->motionPhase = 1;
+        }
+    } else if (throttle < 0.0f) {
+        rider->charge = 0.0f;
+        rider->motionPhase = 0;
+    }
+    return throttle;
+}
+
+/* Eases the throttle toward the point of the segment nearest the target. */
+static f32 Turret_Chase(Dest *rider, const CTurretIntelligence *segment, SharedPlayer *target, f32 throttle,
+                        f32 limit) {
+    f32 goal = 0.0f;
+
+    /* A track that only rises has no length to project onto: dividing by it leaves a throttle that is no number. */
+    if (segment->segmentAngle != 0.0f && segment->segmentRadius != 0.0f) {
+        CVector3 offset;
+        CVector3 local;
+        f32 matrix[16];
+        Graphu64_SubtractVectors(&offset, &target->actor.position0, &rider->positionA0);
+        BuildYawMatrix(matrix, -segment->segmentAngle);
+        Graphu64_TransformPoint(matrix, &offset, &local);
+        goal = local.z / segment->segmentRadius;
+    }
+    f32 step = goal - throttle;
+    if (step > limit) {
+        step = limit;
+    } else if (step < -limit) {
+        step = -limit;
+    }
+    rider->charge = Graphu64_ApproachValue(rider->charge, step, 0.25f, g_frameElapsedTime);
+    return throttle + rider->charge;
+}
+
 void Turret_Move(LevelActor *owner, Dest *rider, s32 mode, SharedPlayer *target) {
     CTurretIntelligence *segment;
     f32 throttle;
     f32 limit;
-    f32 step;
-    f32 goal;
     CVector3 position;
-    CVector3 offset;
-    CVector3 local;
-    f32 matrix[16];
 
     segment = &((struct NavigationTrack *)(owner->definition))->segment;
 #line 62
@@ -81,44 +119,12 @@ void Turret_Move(LevelActor *owner, Dest *rider, s32 mode, SharedPlayer *target)
         limit = 0.0f;
     }
     switch (mode) {
-    case 0:
-        break;
     case 1:
-        step = limit;
-        if (rider->motionPhase == mode) {
-            step = -step;
-        }
-        rider->charge = Graphu64_ApproachValue(rider->charge, step, 0.25f, g_frameElapsedTime);
-        throttle += rider->charge;
-        if (rider->motionPhase == 0) {
-            if (throttle > 1.0f) {
-                rider->charge = 0.0f;
-                rider->motionPhase = 1;
-            }
-        } else if (throttle < 0.0f) {
-            rider->charge = 0.0f;
-            rider->motionPhase = 0;
-        }
+        throttle = Turret_Rock(rider, throttle, limit);
         break;
     case 2:
         if (target != 0) {
-            /* A track that only rises has no length to project onto: dividing by it leaves a throttle that is no number. */
-            if (segment->segmentAngle != 0.0f && segment->segmentRadius != 0.0f) {
-                Graphu64_SubtractVectors(&offset, &target->actor.position0, &rider->positionA0);
-                BuildYawMatrix(matrix, -segment->segmentAngle);
-                Graphu64_TransformPoint(matrix, &offset, &local);
-                goal = local.z / segment->segmentRadius;
-            } else {
-                goal = 0.0f;
-            }
-            step = goal - throttle;
-            if (step > limit) {
-                step = limit;
-            } else if (step < -limit) {
-                step = -limit;
-            }
-            rider->charge = Graphu64_ApproachValue(rider->charge, step, 0.25f, g_frameElapsedTime);
-            throttle += rider->charge;
+            throttle = Turret_Chase(rider, segment, target, throttle, limit);
         }
         break;
     default:
@@ -179,7 +185,8 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, Dest *rider, CTargetInfo *r
                     if (blocked != 0) {
                         valid = g_collisionCurrentActor->actor == (LevelActor *)other;
                     }
-                    if (valid && (best == 0 || distance < nearest)) {
+                    const bool closer = best == 0 || distance < nearest;
+                    if (valid && closer) {
                         best = other;
                         nearest = distance;
                     }

@@ -1,12 +1,5 @@
 clean.boolean-chain code/assets/builtin_art.c 1
 clean.boolean-chain code/client/cl_runner.c 2
-clean.boolean-chain code/game/src/AI/BARREL/BARREL_GETFACINGSIDE.c 1
-clean.boolean-chain code/game/src/AI/BARREL/CBARREL_RESOLVETRACKGOAL.c 1
-clean.boolean-chain code/game/src/AI/BARREL/CBARREL_SELECTCOMBATTARGET.c 1
-clean.boolean-chain code/game/src/AI/CTEAMSELECT/CTEAMSELECT.c 1
-clean.boolean-chain code/game/src/AI/DEVICES/SPAWNAI/SPAWNAI.c 1
-clean.boolean-chain code/game/src/AI/ENEMIES/TURRETAI/TURRETAI.c 1
-clean.boolean-chain code/game/src/AI/ENEMIES/TURRETAI/TURRET_MOVE.c 1
 clean.boolean-chain code/game/src/AI/NAV/BALLISTIC/BALLISTIC.c 1
 clean.boolean-chain code/game/src/AI/NAV/FARTHEST/FARTHEST.c 1
 clean.boolean-chain code/game/src/AI/NAV/PICKUPGOAL/PICKUPGOAL.c 1
@@ -33,9 +26,7 @@ clean.boolean-chain code/game/src/AI/PLAYER/PLAYER_WADING_STATE.c 1
 clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYERAI.c 4
 clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 1
 clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 4
-clean.boolean-chain code/game/src/AI/PLAYERPROFILE/PLAYERPROFILE.c 1
 clean.boolean-chain code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c 8
-clean.boolean-chain code/game/src/AI/WEAPONAI/WEAPON_UPDATEIDLEWEAPONSELECTION.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/BOOT_SEQUENCE.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/DRAWSESSIONWITHATTRACTTIMEOUT.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/GAMEFLOW.c 3
@@ -91,7 +82,6 @@ clean.boolean-chain code/ui/ui_cursor.c 2
 clean.boolean-chain code/ui/ui_fade.c 1
 clean.boolean-chain code/ui/ui_text.c 5
 clean.boolean-chain tools/ci/layer_audit.c 4
-clean.duplicate-code code/game/src/AI/DEVICES/PLAYERMATRIX/PLAYERMATRIX.c 528
 clean.duplicate-code code/game/src/AI/NAV/BALLISTIC/BALLISTIC.c 268
 clean.duplicate-code code/game/src/AI/NAV/PLAYER/PLAYER.c 1010
 clean.duplicate-code code/game/src/AI/PLAYER/PLAYERAI_COMPUTEAIMROTATION.c 214
@@ -99,8 +89,6 @@ clean.duplicate-code code/game/src/AI/PLAYER/PLAYERAI_PROBECOLLISIONADJUSTEDPOSI
 clean.duplicate-code code/game/src/AI/PLAYERAI/PLAYERAI.c 328
 clean.duplicate-code code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 224
 clean.duplicate-code code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 1614
-clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_DRAWREDMARKERQUAD.c 183
-clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_INITIALIZESWITCHANDREQUESTIDLE.c 183
 clean.duplicate-code code/game/src/ENGINE/GREGION/GREGION.c 270
 clean.duplicate-code code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORTRANSFORM.c 288
 clean.duplicate-code code/game/src/ENGINE/LIGHTING/LIGHTING.c 212
@@ -108,17 +96,6 @@ clean.duplicate-code code/game/src/ENGINE/LISTS/LISTS.c 256
 clean.duplicate-code code/game/src/ENGINE/PARTICLE/PARTICLE_UPDATESYSTEM.c 202
 clean.function-complexity code/client/cl_runner_catalog.c 4
 clean.function-complexity code/fighter/fighter_pose.c 1
-clean.function-complexity code/game/src/AI/BARREL/BARREL_GETFACINGSIDE.c 1
-clean.function-complexity code/game/src/AI/BARREL/BARREL_GETIMPACTSLOT.c 20
-clean.function-complexity code/game/src/AI/BARREL/CBARREL_RESOLVETRACKGOAL.c 18
-clean.function-complexity code/game/src/AI/BARREL/CBARREL_SELECTCOMBATTARGET.c 17
-clean.function-complexity code/game/src/AI/CTEAMSELECT/CTEAMSELECT.c 15
-clean.function-complexity code/game/src/AI/DEVICES/ACTIONAI/ACTION_UPDATEBREAKABLEPROXIMITY.c 12
-clean.function-complexity code/game/src/AI/DEVICES/ACTIONHIT/ACTIONHIT.c 2
-clean.function-complexity code/game/src/AI/DEVICES/MOVINGAI/TRIGGERED_UPDATETRIGGEREDMOTION.c 23
-clean.function-complexity code/game/src/AI/DEVICES/SPAWNAI/SPAWNAI.c 22
-clean.function-complexity code/game/src/AI/ENEMIES/TURRETAI/TURRET_MOVE.c 2
-clean.function-complexity code/game/src/AI/ENEMIES/TURRETAI/TURRET_TRACKTARGET.c 4
 clean.function-complexity code/game/src/AI/NAV/ACTOR/ACTOR_UPDATEACTORSTATEANIMATION.c 9
 clean.function-complexity code/game/src/AI/NAV/BALLISTIC/BALLISTIC.c 34
 clean.function-complexity code/game/src/AI/NAV/PLAYER/PLAYER.c 22
@@ -139,10 +116,6 @@ clean.function-complexity code/game/src/AI/PLAYER/PLAYER_UPDATESWIMMINGSTATE.c 2
 clean.function-complexity code/game/src/AI/PLAYERAI/PLAYERAI.c 120
 clean.function-complexity code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 89
 clean.function-complexity code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c 260
-clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_DRAWREDMARKERQUAD.c 5
-clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_INITIALIZESWITCHANDREQUESTIDLE.c 6
-clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_UPDATEANIMATEDFIRINGMODE.c 4
-clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_UPDATEHELDFIRE.c 2
 clean.function-complexity code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c 8
 clean.function-complexity code/game/src/ENGINE/GAMEFLOW/GAMEFLOW.c 4
 clean.function-complexity code/game/src/ENGINE/GEOMETRY/GEOMETRY_MODEL.c 8
@@ -185,7 +158,6 @@ clean.no-void-error-discard code/assets/tests/test_pack_fighter.c 3
 clean.no-void-error-discard code/game/src/AI/PLAYER/PLAYER_GIVEAMMOWITHMESSAGE_DATA.c 1
 clean.no-void-error-discard code/game/src/AI/PLAYER/PLAYER_STARTSOURCEEFFECT.c 1
 clean.no-void-error-discard code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 2
-clean.no-void-error-discard code/game/src/AI/PLAYERPROFILE/PLAYERPROFILE.c 1
 clean.no-void-error-discard code/game/src/ENGINE/GAMEFLOW/G_PLUGIN.c 1
 clean.no-void-error-discard code/game/src/ENGINE/GAMEFLOW/UPDATEFADETRANSITION.c 1
 clean.no-void-error-discard code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 24

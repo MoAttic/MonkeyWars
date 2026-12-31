@@ -33,7 +33,6 @@ void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
     (void)unused;
     LevelActor *actor=object;
     SharedPlayer *node;
-    s32 red, alpha;
     node=actor->behavior.animation;
 #line 33
     if(node->markerState) {
@@ -47,47 +46,20 @@ void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
         Effect_SetZbuffer(true);
         Effect_SetVertexColor(true);
         Effect_SetUntextured();
-        red=200; alpha=150;
-        g_weaponRedMarkerVertices[0].x=1;
-        g_weaponRedMarkerVertices[0].y=1;
-        g_weaponRedMarkerVertices[0].z=0;
-        g_weaponRedMarkerVertices[0].flag=0;
-        g_weaponRedMarkerVertices[0].s=0;
-        g_weaponRedMarkerVertices[0].t=0;
-        g_weaponRedMarkerVertices[0].r=(u8)red;
-        g_weaponRedMarkerVertices[0].g=0;
-        g_weaponRedMarkerVertices[0].b=0;
-        g_weaponRedMarkerVertices[0].a=(u8)red;
-        g_weaponRedMarkerVertices[1].x=-1;
-        g_weaponRedMarkerVertices[1].y=1;
-        g_weaponRedMarkerVertices[1].z=0;
-        g_weaponRedMarkerVertices[1].flag=0;
-        g_weaponRedMarkerVertices[1].s=0;
-        g_weaponRedMarkerVertices[1].t=0;
-        g_weaponRedMarkerVertices[1].r=(u8)red;
-        g_weaponRedMarkerVertices[1].g=0;
-        g_weaponRedMarkerVertices[1].b=0;
-        g_weaponRedMarkerVertices[1].a=(u8)red;
-        g_weaponRedMarkerVertices[2].x=15;
-        g_weaponRedMarkerVertices[2].y=1;
-        g_weaponRedMarkerVertices[2].z=-1;
-        g_weaponRedMarkerVertices[2].flag=0;
-        g_weaponRedMarkerVertices[2].s=0;
-        g_weaponRedMarkerVertices[2].t=0;
-        g_weaponRedMarkerVertices[2].r=(u8)red;
-        g_weaponRedMarkerVertices[2].g=0;
-        g_weaponRedMarkerVertices[2].b=0;
-        g_weaponRedMarkerVertices[2].a=(u8)alpha;
-        g_weaponRedMarkerVertices[3].x=-15;
-        g_weaponRedMarkerVertices[3].y=1;
-        g_weaponRedMarkerVertices[3].z=-1;
-        g_weaponRedMarkerVertices[3].flag=0;
-        g_weaponRedMarkerVertices[3].s=0;
-        g_weaponRedMarkerVertices[3].t=0;
-        g_weaponRedMarkerVertices[3].r=(u8)red;
-        g_weaponRedMarkerVertices[3].g=0;
-        g_weaponRedMarkerVertices[3].b=0;
-        g_weaponRedMarkerVertices[3].a=(u8)alpha;
+        static const s8 corners[4][3] = {{1, 1, 0}, {-1, 1, 0}, {15, 1, -1}, {-15, 1, -1}};
+        for (s32 i = 0; i < 4; i++) {
+            const bool atHolder = i < 2;
+            g_weaponRedMarkerVertices[i].x = (s16)corners[i][0];
+            g_weaponRedMarkerVertices[i].y = (s16)corners[i][1];
+            g_weaponRedMarkerVertices[i].z = (s16)corners[i][2];
+            g_weaponRedMarkerVertices[i].flag = 0;
+            g_weaponRedMarkerVertices[i].s = 0;
+            g_weaponRedMarkerVertices[i].t = 0;
+            g_weaponRedMarkerVertices[i].r = 200;
+            g_weaponRedMarkerVertices[i].g = 0;
+            g_weaponRedMarkerVertices[i].b = 0;
+            g_weaponRedMarkerVertices[i].a = atHolder ? 200 : 150;
+        }
         static const uint16_t indices[] = {0, 1, 2, 1, 2, 3};
         Effect_Check(Effect_DrawTriangles(g_weaponRedMarkerVertices, 4, indices, 6));
         if(node->aimTarget) {
@@ -99,95 +71,68 @@ void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
     }
 }
 
-s32 Weaponai_FindNextUsableWeapon(void *player)
-{
-    s32 slot;
-    s32 category;
-    s32 special;
-    SharedPlayer *actor;
+/* The rack place of the held weapon, or the first place when it has none. */
+static s32 Weaponai_HeldPlace(SharedPlayer *player) {
+    const s32 place = Weapon_PlaceOf(player, player->selectedWeapon);
+    if (place < 0 || place >= 8) {
+        return 0;
+    }
+    return place;
+}
 
-    actor = player;
-    category = Weapon_PlaceOf(actor, actor->selectedWeapon);
-    if (category < 0) {
-        category = 0;
+/* The weapon of a place when the player can fire it, else -1. */
+static s32 Weaponai_ArmedWeaponAt(SharedPlayer *player, s32 place) {
+    const s32 weapon = Weapon_InPlace(player, place);
+    if (weapon < 0 || !Playerai_PlayerHasAmmoForWeapon(player, weapon)) {
+        return -1;
     }
-    if (category >= 8) {
-        category = 0;
-    }
+    return weapon;
+}
 
-    category++;
-    if (category < 8) {
-        special = 6;
-        do {
-            slot = Weapon_InPlace(actor, category);
-            if ((slot >= 0) && Playerai_PlayerHasAmmoForWeapon(actor, slot)) {
-                if ((slot != special) || (actor->ammo[0] >= 11)) {
-                    if ((actor->computerControlled == 0) || (slot < 18) || (slot >= WEAPON_COUNT)) {
-                        return slot;
-                    }
-                }
-            }
-            category++;
-        } while (category < 8);
+/* The sixth weapon is passed over with fewer than eleven rounds of the first kind of ammo. */
+static s32 Weaponai_PreferredWeaponAt(SharedPlayer *player, s32 place) {
+    const s32 weapon = Weaponai_ArmedWeaponAt(player, place);
+    if (weapon == 6 && player->ammo[0] < 11) {
+        return -1;
     }
+    return weapon;
+}
 
-    category = Weapon_PlaceOf(actor, actor->selectedWeapon);
-    if (category < 0) {
-        category = 0;
-    }
-    if (category >= 8) {
-        category = 0;
-    }
+s32 Weaponai_FindNextUsableWeapon(void *player) {
+    SharedPlayer *actor = player;
 
-    category--;
-    if (category > 0) {
-        special = 6;
-        do {
-            slot = Weapon_InPlace(actor, category);
-            if ((slot >= 0) && Playerai_PlayerHasAmmoForWeapon(actor, slot)) {
-                if ((slot != special) || (actor->ammo[0] >= 11)) {
-                    return slot;
-                }
-            }
-            category--;
-        } while (category > 0);
+    for (s32 place = Weaponai_HeldPlace(actor) + 1; place < 8; place++) {
+        const s32 weapon = Weaponai_PreferredWeaponAt(actor, place);
+        const bool refused = actor->computerControlled != 0 && weapon >= 18 && weapon < WEAPON_COUNT;
+        if (weapon >= 0 && !refused) {
+            return weapon;
+        }
+    }
+    for (s32 place = Weaponai_HeldPlace(actor) - 1; place > 0; place--) {
+        const s32 weapon = Weaponai_PreferredWeaponAt(actor, place);
+        if (weapon >= 0) {
+            return weapon;
+        }
     }
     return 0;
 }
 
 s32 Weaponai_NextAvailableWeapon(SharedPlayer *player) {
-    s32 value;
-    s32 number;
-    s32 index;
-    s32 result;
-
-    value = Weapon_PlaceOf(player, player->selectedWeapon);
-    if (value < 0) {
-        value = 0;
-    }
-    if (value >= 8) {
-        value = 0;
-    }
-    value++;
-    while (value < 8) {
-        number = Weapon_InPlace(player, value);
-        if ((number >= 0) && (Playerai_PlayerHasAmmoForWeapon(player, number) != 0)) {
-            return number;
+    for (s32 place = Weaponai_HeldPlace(player) + 1; place < 8; place++) {
+        const s32 weapon = Weaponai_ArmedWeaponAt(player, place);
+        if (weapon >= 0) {
+            return weapon;
         }
-        value++;
     }
-    value = Weapon_PlaceOf(player, player->selectedWeapon);
-    number = 1;
-    while (number < value) {
-        index = Weapon_InPlace(player, number);
-        if ((index >= 0) && (Playerai_PlayerHasAmmoForWeapon(player, index) != 0)) {
-            return index;
+    const s32 held = Weapon_PlaceOf(player, player->selectedWeapon);
+    for (s32 place = 1; place < held; place++) {
+        const s32 weapon = Weaponai_ArmedWeaponAt(player, place);
+        if (weapon >= 0) {
+            return weapon;
         }
-        number++;
     }
     G_SoundFlat(3405);
-    result = player->selectedWeapon;
-    return result;
+    return player->selectedWeapon;
 }
 
 void Weaponai_UpdateCallbacksAndTimers(struct LevelActor *actorStorage, struct Dest *stateController) {
@@ -247,66 +192,10 @@ void Weaponai_UpdateCallbacksAndTimers(struct LevelActor *actorStorage, struct D
     Playerai_UpdateHeldWeaponModel(actor);
 }
 
-
-#include "COMMON/WORLD.H"
-#include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "COMMON/ITEMRECAT20V1.H"
-#include "COMMON/VECTOR4F.H"
-#include "WEAPONS/PLAYERRECAT1450V1.H"
-#include "TYPES.H"
-#include "COMMON/RESOURCELOADSTATE.H"
-#include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
-
-extern s32 g_gameLoopFrameCount;
-#include "COMMON/MENU_MATCH_GLOBALS.H"
-#include "COMMON/CHANNEL.H"
-
-
-
-
-
-
-
-
-
-
-
-
-
+#include "WEAPONAI_SWITCH.H"
 
 void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
-    s16 index;
-    u16 unsigned_index;
-    void *owner;
-    void *state;
+    LevelActor *actor = part;
 
-    state = ((void *)(((LevelActor *)part)->behavior.animation));
-#line 296
-    index = ((SharedPlayer *)state)->requestedWeapon;
-    unsigned_index = (u16)((SharedPlayer *)state)->requestedWeapon;
-    if ((((SharedPlayer *)state)->selectedWeapon != index) || (g_world.mode != 4)) {
-        if (Weapon_IsPrimarySwitchGroup(index) != 0) {
-            ((SharedPlayer *)state)->weaponChanged = 1;
-        } else if (Weapon_IsSecondarySwitchGroup(index) != 0) {
-            ((SharedPlayer *)state)->secondaryChanged = 1;
-        } else if (Weapon_IsSpecialSwitchGroup(index) != 0) {
-            ((SharedPlayer *)state)->specialChanged = 1;
-        }
-        ((SharedPlayer *)state)->selectedWeapon = (s16)unsigned_index;
-        Weapon_Bind(state, body);
-        owner = ((void *)(((SharedPlayer *)state)->view));
-#line 310
-        if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
-            Camera_PostScreenMessage(g_gameSession.players, owner,
-                #if defined(VERSION_EU) || defined(VERSION_EU_X)
-                ((void *)(((void **)(*((void **)(Weapon_Info(((SharedPlayer *)state), ((SharedPlayer *)state)->selectedWeapon)))))[g_gameSettings.language])));
-#else
-                Weapon_Title(state));
-#endif
-        }
-        ((struct Dest *)body)->pitch = 0;
-        ((struct Dest *)body)->charge = 0;
-        ((LevelActor *)part)->team = 0;
-        ((struct Dest *)body)->chargeReserve = 0;
-    }
+    Weaponai_SwitchToRequestedWeapon(actor, actor->behavior.animation, body);
 }

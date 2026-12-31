@@ -386,7 +386,36 @@ static float slide(FighterPose *pose, float along, float side) {
     return most;
 }
 
-/* The stride goes as fast as the ground, so a foot that stands stays where it is. */
+/* The strides a second that a fighter takes at a speed: how often its left foot leaves the floor in four seconds. */
+static float cadence(FighterPose *pose, float along, float side) {
+    constexpr float STEP = 1.0f / 120.0f;
+    enum { SETTLES = 60, STEPS = 480 };
+    const FighterInput input = {.along = along, .side = side, .grounded = true};
+    int lifted = 0;
+    FighterPose_Reset(pose);
+    for (int i = 0; i < SETTLES + STEPS; i++) {
+        CHECK(FighterPose_Step(pose, &input, STEP) == MOTECH_OK);
+        const float was = FighterPose_Before(pose)[FIXTURE_LEG_LEFT].position.y;
+        const float is = FighterPose_Joints(pose)[FIXTURE_LEG_LEFT].position.y;
+        lifted += i >= SETTLES && was < 0.0001f && is >= 0.0001f;
+    }
+    return (float)lifted / ((float)STEPS * STEP);
+}
+
+/* The game moves a fighter faster than the steps of its clips reach, most of all to the side. The legs play at the rate their clips
+ * were made and no faster, whatever the speed. */
+static void legs_never_race(FighterPose *pose) {
+    static const float ways[][2] = {{-4.6f, 0.0f}, {0.0f, 5.4f}, {0.0f, -5.4f}, {3.3f, 3.3f}, {3.3f, -3.3f}, {-3.3f, 3.3f}, {12.0f, 0.0f}};
+    constexpr float MADE = WALK_RATE / (float)WALK_FRAMES;
+    for (size_t i = 0; i < sizeof(ways) / sizeof(*ways); i++) {
+        const float strides = cadence(pose, ways[i][0], ways[i][1]);
+        (void)printf("at %.1f ahead and %.1f to the side: %.2f strides a second, made at %.2f\n", (double)ways[i][0], (double)ways[i][1],
+                     (double)strides, (double)MADE);
+        CHECK(fabsf(strides - MADE) <= 0.26f); /* one stride of the four seconds */
+    }
+}
+
+/* The stride goes as fast as the ground while its clips reach that far, so a foot that stands stays where it is. */
 static void feet_hold_the_ground(const MoTechAnimationApi *api) {
     static Walker w;
     FighterFixture_Make(&w.fixture);
@@ -407,12 +436,13 @@ static void feet_hold_the_ground(const MoTechAnimationApi *api) {
     CHECK(whole_rig(api, &w.fixture.fighter, &rig, why, sizeof(why)) == MOTECH_OK);
     FighterPose *pose = nullptr;
     CHECK(FighterPose_Create(rig, &pose) == MOTECH_OK);
-    static const float ways[][2] = {{4.6f, 0.0f},  {2.3f, 0.0f}, {0.5f, 0.0f},  {-4.6f, 0.0f},
-                                    {0.0f, 5.4f},  {0.0f, -5.4f}, {3.3f, 3.3f}, {-3.3f, 3.3f},
-                                    {3.3f, -3.3f}, {7.0f, 0.0f}};
+    static const float ways[][2] = {{4.6f, 0.0f},  {2.3f, 0.0f}, {0.5f, 0.0f},  {-3.2f, 0.0f},
+                                    {0.0f, 3.3f},  {0.0f, -3.3f}, {2.0f, 2.0f}, {-1.6f, 1.6f},
+                                    {2.0f, -2.0f}, {6.5f, 0.0f}};
     for (size_t i = 0; i < sizeof(ways) / sizeof(*ways); i++) {
         CHECK(slide(pose, ways[i][0], ways[i][1]) < 0.02f);
     }
+    legs_never_race(pose);
     FighterPose_Destroy(pose);
     FighterRig_Destroy(rig);
 }

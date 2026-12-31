@@ -2,10 +2,10 @@
 /**
  * @file fighter_pose.c
  * @brief The pose of pack characters. The motion clips blend by weights that move with time, and
- * those that step over the ground share one stride, which goes as fast as the ground does. A swing,
- * a stab or a throw eases over the upper body and back, and pain does so over them. shoot adds to
- * it once, the chest leans to the pitch of the look with the arms and the weapon, and an aim solve
- * turns the head.
+ * those that step over the ground share one stride, which goes as fast as the ground does and never
+ * faster than the clips were made. A swing, a stab or a throw eases over the upper body and back, and
+ * pain does so over them. shoot adds to it once, the chest leans to the pitch of the look with the
+ * arms and the weapon, and an aim solve turns the head.
  */
 #include "fighter/fighter_pose.h"
 
@@ -366,7 +366,9 @@ typedef struct Gait {
 } Gait;
 
 /* Each motion takes the part of the strides that covers its part of the way, so a foot that stands
- * stays where it is, at any speed and to any side. A slow fighter takes short steps. */
+ * stays where it is. A slow fighter takes short steps. The steps of a strafe are short too, and the
+ * game goes to the side faster than they reach. No stride plays faster than its clips were made, so
+ * there the feet slide and the legs do not race. */
 static Gait gait_of(const FighterRig *rig, const FighterInput *input) {
     const int ahead_motion = input->along < 0.0f ? MOVE_BACK : MOVE_RUN;
     const int across_motion = input->side > 0.0f ? MOVE_RIGHT : MOVE_LEFT;
@@ -379,9 +381,10 @@ static Gait gait_of(const FighterRig *rig, const FighterInput *input) {
         const float pace =
             strides_ahead * rig->seconds[ahead] + strides_across * rig->seconds[across];
         const float size = fminf(pace / STEP_LEAST, 1.0f);
+        const float made = strides / pace; /* strides a second of the two clips at their own rate */
         out.part_ahead = size * strides_ahead / strides;
         out.part_across = size * strides_across / strides;
-        out.rate = strides / size;
+        out.rate = fminf(strides / size, made);
     }
     return out;
 }

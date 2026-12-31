@@ -342,15 +342,15 @@ static bool file_has(const char *text) {
     return strstr(s_file, text) != nullptr;
 }
 
-/** A mode of the menus counts its matches apart from the packs. */
+/** A registered mode counts its matches apart from the packs. */
 static void modes_count(void) {
     s_size = 0;
     PlayerSave *save = open_save();
-    Test_Check(PlayerSave_CountMode(save, "last-stand", 4, true) == MOTECH_OK, "a match of a mode");
+    Test_Check(PlayerSave_CountMode(save, "sample", 4, true) == MOTECH_OK, "a match of a mode");
     save = again(save);
-    Test_Check(PlayerSave_CountMode(save, "last-stand", 3, false) == MOTECH_OK, "and another one");
+    Test_Check(PlayerSave_CountMode(save, "sample", 3, false) == MOTECH_OK, "and another one");
     save = again(save);
-    Test_Check(file_has("\"modes\"") && file_has("\"last-stand\"") && !file_has("\"packs\""), "the mode has an entry of its own");
+    Test_Check(file_has("\"modes\"") && file_has("\"sample\"") && !file_has("\"packs\""), "the mode has an entry of its own");
     Test_Check(file_has("\"frags\": 7") && file_has("\"wins\": 1") && file_has("\"matches\": 2"), "which holds both matches");
     PlayerSave_Close(save);
 }

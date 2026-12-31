@@ -72,7 +72,7 @@ static const char *read_save(const uint8_t *bytes, size_t size) {
     }
     TrialsScore board[TRIALS_BOARD_ROWS];
     const int rows = PlayerSave_Board(save, "netherscape", "turok", board);
-    (void)PlayerSave_CountMode(save, "last-stand", 3, true);
+    (void)PlayerSave_CountMode(save, "sample", 3, true);
     bool holds = rows >= 0 && rows <= TRIALS_BOARD_ROWS && PlayerSave_Write(save) == MOTECH_OK;
     PlayerSave_Close(save);
     save = nullptr;

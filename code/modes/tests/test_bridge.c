@@ -19,8 +19,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/STATERECAT91.H"
-#include "COMMON/SCENE_CALLS.H"
-#include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MATCH_ROLES.H"
@@ -30,7 +28,7 @@
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "audio/s_events.h"
-#include "modes/mode_arrow.h"
+#include "mode_sample.h"
 #include "modes/mode_state.h"
 #include "modes/modes.h"
 #include "motech/cvar.h"
@@ -168,41 +166,6 @@ s32 Player_SetPlayerState(SharedPlayer *player, void *stateContext, s32 state) {
     return 0;
 }
 
-/* ---- the arena: three start places on a line and one slot for a picture ---- */
-
-static SceneEffect s_picture;
-static int s_shown; /* how often a picture was put into the arena */
-
-s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *out, s32 max) {
-    (void)world;
-    (void)kind;
-    (void)key;
-    Test_Check(max >= 3, "the search has room");
-    out[0] = (Shared_Placed){.pos = {.x = 0.0f}};
-    out[1] = (Shared_Placed){.pos = {.x = 9000.0f}};
-    out[2] = (Shared_Placed){.pos = {.x = 4000.0f}};
-    return 3;
-}
-s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 modelId) {
-    (void)world;
-    return modelId == MODE_ARROW_MODEL ? 5 : -1;
-}
-struct SceneEffect *SpawnModelEffect(struct EffectSlotPool *pool, s32 *referenceCounter, s32 modelId, CVector3 rotation,
-                                     CVector3 position, struct Node75 *room, f32 initialLifetime) {
-    (void)rotation;
-    (void)room;
-    Test_Check(modelId == MODE_ARROW_MODEL && initialLifetime == 0.0f, "the picture of the arrow stays");
-    s_picture = (SceneEffect){.position = position, .counter = referenceCounter};
-    ++*referenceCounter;
-    pool->head = &s_picture;
-    s_shown++;
-    return &s_picture;
-}
-void RecycleGlobalEffectNode(SceneEffect *node) {
-    --*(s32 *)node->counter;
-    g_world.system11778.head = nullptr;
-}
-
 /* ---- the engine: one cvar, the seed ---- */
 
 static const MoTechCvar k_seed = {.name = MOTECH_CVAR_G_RNGSEED, .string = "0"};
@@ -297,7 +260,7 @@ static void check_roles(void) {
                "Capture the Flag starts without the monkey of the match before");
     Test_Check(G_FlagClaim(s_players[3].record) && G_GameModeMayEnter(&s_players[3]) && G_GameModeMayAttack(&s_players[3]),
                "the carrier may do all that the cartridge allows");
-    start_match(Modes_KindOf("last-stand"));
+    start_match(Modes_KindOf(k_mode_sample.id));
     Test_Check(!G_CaptureRuns() && !G_FlagIsCarried() && frame(), "a mode has no roles of the cartridge");
 }
 
@@ -316,7 +279,7 @@ static void check_music(void) {
 
 /** Without teams nobody has one. */
 static void check_solo(void) {
-    const int kind = Modes_KindOf("last-stand");
+    const int kind = Modes_KindOf(k_mode_sample.id);
 
     G_TeamsClear();
     Test_Check(G_TeamsCount() == 0, "no teams were chosen");
@@ -331,7 +294,7 @@ static void check_solo(void) {
 
 /** In a team match each fighter has the team it chose. */
 static void check_teams(void) {
-    const int kind = Modes_KindOf("last-stand");
+    const int kind = Modes_KindOf(k_mode_sample.id);
 
     G_TeamsTake((const uint32_t[]){0, 1, 0, 1}, PEOPLE, FIGHTERS);
     Test_Check(G_TeamsCount() == 2, "two teams");
@@ -356,7 +319,7 @@ static void check_teams(void) {
 
 /** A whole match: the fallen stay out against the respawn of the game, rounds follow each other and the match ends once. */
 static void check_match(void) {
-    const int kind = Modes_KindOf("last-stand");
+    const int kind = Modes_KindOf(k_mode_sample.id);
     const int32_t rounds = Modes_Values(kind)[0];
 
     start_match(kind);
@@ -382,72 +345,35 @@ static void check_match(void) {
     Test_Check(!frame(), "a match type of the cartridge forgets the mode");
 }
 
-/** In Arsenal of War the game hands out the weapon of the step, and only that mode keeps weapons on the ground. */
-static void check_weapons(void) {
-    const ModeHostSetup setup = {.mode = &g_mode_arsenal_of_war,
-                                 .values = (const int32_t[]){20, 0},
-                                 .markers = MOTECH_GAME_MARKER_SPAWN_FFA,
-                                 .seated = {true, true},
-                                 .team = {MOTECH_GAME_TEAM_NONE, MOTECH_GAME_TEAM_NONE}};
-    const Shared_PlayerSettingsRecord *record = s_players[1].record;
-
-    start_match(Modes_KindOf("last-stand"));
-    Test_Check(G_GameModeWeapon(record) == -1 && G_GameModeMayTakeWeapons(&s_players[1]) &&
-                   G_GameModeMayAttack(&s_players[1]),
-               "Last Stand leaves the weapons to the player");
-    Test_Check(ModeHost_Start(&g_mode_host, &setup) == MOTECH_OK, "Arsenal of War starts");
-    Test_Check(!G_GameModeMayTakeWeapons(&s_players[1]) && G_GameModeMayAttack(&s_players[1]), "nobody takes weapons");
-    Test_Check(G_GameModeWeapon(record) == 0, "the first weapon is the Warhammer");
-    g_mode_host.seats[1].tier = 1;
-    Test_Check(G_GameModeWeapon(record) == 3 && G_GameModeWeapon(s_players[0].record) == 0, "a step is of one seat");
-    g_mode_host.seats[1].tier = 19;
-    Test_Check(G_GameModeWeapon(record) == 18, "a seat past the last step keeps the last weapon");
+/** A mode binds the attack and the pickups of one seat, and a match type of the cartridge binds nobody. */
+static void check_bound(void) {
+    start_match(Modes_KindOf(k_mode_sample.id));
+    Test_Check(G_GameModeMayTakeWeapons(&s_players[1]) && G_GameModeMayAttack(&s_players[1]), "a mode starts with nobody bound");
+    g_mode_host.seats[1].flags |= MOTECH_GAME_SEAT_RESTRICT_PICKUP;
+    Test_Check(!G_GameModeMayTakeWeapons(&s_players[1]) && G_GameModeMayAttack(&s_players[1]), "a bound seat takes no weapons");
     g_mode_host.seats[1].flags |= MOTECH_GAME_SEAT_RESTRICT_ATTACK;
-    Test_Check(!G_GameModeMayAttack(&s_players[1]) && G_GameModeMayAttack(&s_players[0]), "a bound seat may not attack");
+    Test_Check(!G_GameModeMayAttack(&s_players[1]), "a bound seat may not attack");
+    Test_Check(G_GameModeMayTakeWeapons(&s_players[0]) && G_GameModeMayAttack(&s_players[0]), "and the others are free");
     start_match(STANDARD_KIND);
-    Test_Check(G_GameModeWeapon(record) == -1 && G_GameModeMayTakeWeapons(&s_players[1]), "the cartridge kinds are free");
-}
-
-/** The arrow lies in the middle of the arena, follows its holder, falls with it and is no item to collect. */
-static void check_arrow(void) {
-    const int32_t shown = s_shown;
-
-    start_match(Modes_KindOf("golden-arrow"));
-    for (int i = 0; i < FIGHTERS; i++) {
-        s_players[i].actor.position0 = (CVector3){.x = 9000.0f, .y = 0.0f, .z = 500.0f * (float)i};
-    }
-    Test_Check(frame() && s_shown == shown + 1 && s_picture.position.x == 4000.0f, "the arrow lies at the middle start place");
-    Test_Check(G_GameModeOwnsItem(MODE_ARROW_MODEL) && !G_GameModeOwnsItem(1), "nobody collects its picture");
-    Test_Check(frame() && s_shown == shown + 1, "one picture is enough");
-    s_players[1].actor.position0 = (CVector3){.x = 4050.0f};
-    Test_Check(frame() && !G_GameModeMayAttack(&s_players[1]) && G_GameModeMayAttack(&s_players[0]),
-               "who reaches the arrow holds it and cannot shoot");
-    Test_Check(g_world.system11778.head == nullptr, "a held arrow lies nowhere");
-    s_players[1].actor.position0 = (CVector3){.x = 7000.0f};
-    Test_Check(frame(), "the holder walks on");
-    fall(1, 0);
-    Test_Check(s_shown == shown + 2 && s_picture.position.x == 7000.0f, "the arrow lies where its holder fell");
-    Test_Check(G_GameModeMayAttack(&s_players[1]), "the fallen holder is free");
-    start_match(STANDARD_KIND);
-    Test_Check(!G_GameModeOwnsItem(MODE_ARROW_MODEL), "Capture the Flag keeps its flag");
+    Test_Check(G_GameModeMayTakeWeapons(&s_players[1]) && G_GameModeMayAttack(&s_players[1]), "the cartridge kinds are free");
 }
 
 /** The scenario runner can end a match of a mode as it ends one of the cartridge. */
 static void check_runner_end(void) {
-    start_match(Modes_KindOf("last-stand"));
+    start_match(Modes_KindOf(k_mode_sample.id));
     s_runner_end = RUNNER_END_TIME_UP;
     Test_Check(frame() && s_ended == 1, "the runner ends the match");
 }
 
 int main(void) {
+    Test_Check(Modes_Register(&k_mode_sample) == MOTECH_OK, "the mode of the checks registers");
     check_cartridge();
     check_roles();
     check_music();
     check_solo();
     check_teams();
     check_match();
-    check_weapons();
-    check_arrow();
+    check_bound();
     check_runner_end();
     return 0;
 }

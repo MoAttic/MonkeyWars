@@ -143,26 +143,6 @@ static int state_entry(ModeHost *host, const ModeHostSeat *now, uint32_t seat) {
 }
 
 /**
- * States that a seat reached an object that somebody may take.
- * @param host The host.
- * @param now What the game sees.
- * @param seat The seat.
- * @return MOTECH_OK or the refusal.
- */
-static int state_touch(ModeHost *host, const ModeHostSeat *now, uint32_t seat) {
-    const uint32_t object = now[seat].reaches;
-    if (object >= MOTECH_GAME_OBJECTS_MAX || !now[seat].standing || !seat_is(host, seat, MOTECH_GAME_SEAT_ALIVE)) {
-        return MOTECH_OK;
-    }
-    const uint32_t state = host->match.objects[object].state;
-    if (state != MOTECH_GAME_OBJECT_HOME && state != MOTECH_GAME_OBJECT_DROPPED) {
-        return MOTECH_OK;
-    }
-    MoTechGameStep step = step_of(host);
-    return keep(host, &step, motech_game_match_touched(&step, seat, object));
-}
-
-/**
  * States one kind of fact for every seat while the round runs. The first seat turns with the ticks, so no seat always falls
  * first when two fall in one frame.
  * @param host The host.
@@ -219,7 +199,7 @@ static int wait_for_round(ModeHost *host, const ModeHostSeat *now, float elapsed
  * @return MOTECH_OK or the refusal.
  */
 int ModeHost_Frame(ModeHost *host, const ModeHostSeat seats[MODE_HOST_SEATS], float elapsed) {
-    static const StateFact facts[] = {state_left, state_fall, state_entry, state_touch};
+    static const StateFact facts[] = {state_left, state_fall, state_entry};
     int status = MOTECH_OK;
 
     host->effect_count = 0;

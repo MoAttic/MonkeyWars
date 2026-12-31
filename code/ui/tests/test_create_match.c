@@ -2265,8 +2265,8 @@ static void check_options(const UI_Assets *assets) {
 static void check_mode_options(const UI_Assets *assets) {
     MatchOptions *options = &Match_StateGet()->options;
     for (int teamed = 0; teamed < 2; teamed++) {
-        *options = (MatchOptions){.limit = {20, 570}, .limit_off = {0, 0, 1, 1}, .bots = 3, .mode = "mode_last_stand", .model = -1,
-                                  .rule = {"mode_rule_rounds", "mode_rule_round_time"},
+        *options = (MatchOptions){.limit = {20, 570}, .limit_off = {0, 0, 1, 1}, .bots = 3, .mode = "mode_blood_lust", .model = -1,
+                                  .rule = {"mode_rule_frags", "mode_rule_match_time"},
                                   .rule_kind = {MOTECH_GAME_RULE_ROUNDS, MOTECH_GAME_RULE_SECONDS}, .friend_off = teamed == 0,
                                   .teamed = teamed == 1};
         open_page(MATCH_SCREEN_OPTIONS);

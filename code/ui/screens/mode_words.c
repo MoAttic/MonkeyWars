@@ -14,18 +14,10 @@ static const struct {
     {"mode_team_blood_lust", "TEAM BLOOD LUST"},
     {"mode_frag_tag", "FRAG TAG"},
     {"mode_capture_the_flag", "CAPTURE THE FLAG"},
-    {"mode_golden_arrow", "GOLDEN ARROW"},
-    {"mode_last_stand", "LAST STAND"},
-    {"mode_color_tag", "COLOR TAG"},
-    {"mode_arsenal_of_war", "ARSENAL OF WAR"},
     {"mode_rule_frags", "FRAG LIMIT:"},
     {"mode_rule_tags", "TAG LIMIT:"},
     {"mode_rule_flags", "FLAG LIMIT:"},
-    {"mode_rule_rounds", "ROUNDS:"},
-    {"mode_rule_round_time", "ROUND TIME:"},
-    {"mode_rule_hold_time", "HOLD TIME:"},
     {"mode_rule_match_time", "TIME LIMIT:"},
-    {"mode_rule_start_score", "LIVES:"},
 };
 
 /** How to win each mode. A line has room for about twelve letters. */
@@ -36,10 +28,6 @@ static const struct {
     {"mode_team_blood_lust", {"YOUR TEAM", "KILLS TO", "REACH THE", "FRAG LIMIT"}},
     {"mode_frag_tag", {"KILL THE", "MONKEY TO", "REACH THE", "TAG LIMIT"}},
     {"mode_capture_the_flag", {"CARRY THE", "FLAG TO A", "BASE FOR", "YOUR TEAM"}},
-    {"mode_golden_arrow", {"HOLD THE", "ARROW FOR", "THE HOLD", "TIME"}},
-    {"mode_last_stand", {"STAY ALIVE", "THE LONGEST", "TO WIN THE", "ROUND"}},
-    {"mode_color_tag", {"KILL RIVALS", "TO TURN", "THEM TO", "YOUR TEAM"}},
-    {"mode_arsenal_of_war", {"EACH DEATH", "COSTS A", "LIFE. STAY", "ABOVE ZERO"}},
 };
 
 const char *ModeGoal(const char *key, int line) {

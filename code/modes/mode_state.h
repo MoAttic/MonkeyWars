@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The one match of this process. mode_bridge.c runs a mode of the menus, and mode_state.c answers what the game asks of
+ * @module The one match of this process. mode_bridge.c runs a registered mode, and mode_state.c answers what the game asks of
  * it. mode_roles.c and mode_score.c run a match type of the cartridge.
  */
 #ifndef MODES_MODE_STATE_H
@@ -11,7 +11,7 @@
 /** The match. It is zeroed during a match type of the cartridge. */
 extern ModeHost g_mode_host;
 
-/** The match of a match type of the cartridge. It has no mode during a mode of the menus and between two matches. */
+/** The match of a match type of the cartridge. It has no mode during a registered mode and between two matches. */
 extern ModeHost g_cartridge_host;
 
 struct Shared_PlayerSettingsRecord;

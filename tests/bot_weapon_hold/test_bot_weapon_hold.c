@@ -50,7 +50,6 @@ s32 PackArms_BotChoice(struct AiController *brain, u32 others) {
 bool PackArms_Give(struct SharedPlayer *player, s32 number, s32 place) { return (void)player, (void)number, (void)place, false; }
 void PackArms_Supply(struct SharedPlayer *player, s32 number) { (void)player, (void)number; }
 int Runner_PinnedWeapon(const void *record) { return (void)record, -1; }
-int G_GameModeWeapon(const void *record) { return (void)record, -1; }
 void Random_NoteRunnerWeapon(const void *record, int selected, const char *name) { (void)record, (void)selected, (void)name; }
 
 static WeaponRecord s_infos[WEAPONS];

@@ -353,7 +353,7 @@ static void the_career(void) {
     MatchRecord record, team, other;
     Awards_ModeRecord(0, MODES_KIND_BLOOD_LUST, &record);
     Awards_ModeRecord(0, MODES_KIND_TEAM_BLOOD_LUST, &team);
-    Awards_ModeRecord(0, MODES_KIND_FIRST, &other);
+    Awards_ModeRecord(0, MODES_KIND_FRAG_TAG, &other);
     Test_Check(record.matches == 2 && record.wins == 2 && record.kills == 24 && record.deaths == 10,
                "the mode of the matches has them too");
     Test_Check(memcmp(&record, &team, sizeof record) == 0 && other.matches == 0 && other.kills == 0,

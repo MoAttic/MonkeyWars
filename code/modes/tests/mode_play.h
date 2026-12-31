@@ -17,8 +17,7 @@ typedef struct ModePlay {
 
 /** Puts a seat into the world. */
 static inline void Play_Stand(ModePlay *play, uint32_t seat) {
-    play->seats[seat] = (ModeHostSeat){
-        .seated = true, .standing = true, .reaches = MODE_HOST_NOTHING, .credited = MOTECH_GAME_SEAT_NONE};
+    play->seats[seat] = (ModeHostSeat){.seated = true, .standing = true, .credited = MOTECH_GAME_SEAT_NONE};
 }
 
 /** Runs one frame, then places who may enter. */
@@ -43,10 +42,7 @@ static inline void Play_Start(ModePlay *play, const MoTechGameModeDef *mode, con
     for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
         setup.seated[i] = i < count;
         setup.team[i] = i < count && teams > 0 ? i % teams : MOTECH_GAME_TEAM_NONE;
-        play->seats[i] = (ModeHostSeat){.seated = i < count,
-                                        .standing = i < count,
-                                        .reaches = MODE_HOST_NOTHING,
-                                        .credited = MOTECH_GAME_SEAT_NONE};
+        play->seats[i] = (ModeHostSeat){.seated = i < count, .standing = i < count, .credited = MOTECH_GAME_SEAT_NONE};
     }
     Test_Check(ModeHost_Start(&play->host, &setup) == MOTECH_OK, "the match starts");
     Play_Frame(play, 0.5f);

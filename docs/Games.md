@@ -19,8 +19,8 @@ entry. A player can choose either.
 A new climb of The Netherscape opens with its intro, one sentence on the page the cartridge uses for the Rumble Pak. Any
 button leads on to character select. Continue and the Trials of The Arena never show it.
 
-An id with no row is a mod or a pack, and its progress goes to the save file. The Netherscape and the modes of the menus belong to
-MonkeyWars and use the save file too.
+An id with no row is a mod or a pack, and its progress goes to the save file. The Netherscape belongs to MonkeyWars and uses the save
+file too.
 
 `code/game` is the game module of *Turok: Rage Wars*. The engine loads it through `code/game/g_public.h` as the plugin
 `ragewars`, and every match runs on its rules. The plugins of the port are named `monkeywars.renderer` and `monkeywars.audio`. The files of its cartridge are in
@@ -36,7 +36,6 @@ players there. `code/game/src/PLAYERSTORE/PLAYER_STORE.c` alone decides where th
 | A trial of the cartridge | the record on the Controller Pak |
 | A match on a cartridge arena, in a cartridge match type, with a cartridge fighter and cartridge weapons | the record on the Controller Pak |
 | A match on a pack arena, or with a pack fighter or a pack weapon in the hands of the player | the counts of those packs in the save file |
-| A match in Golden Arrow, Last Stand, Color Tag or Arsenal of War | the counts of that mode in the save file |
 | A Trials run on the map of a pack or in The Netherscape | the run, the bosses and the scores in the save file |
 | Anything while a mod that changes the rules is active | a record of that mod in the save file |
 
@@ -55,7 +54,7 @@ itself and do not move its progress. When a mod is switched, every player goes b
 | Member | Content |
 |---|---|
 | `packs.<pack>` | `matches`, `wins`, `frags` and the finished unlock `steps` |
-| `modes.<mode>` | `matches`, `wins` and `frags` of a mode of the menus |
+| `modes.<mode>` | `matches`, `wins` and `frags` of a registered mode. MonkeyWars registers none |
 | `mods.<mod>.record` | the record of a player in a mod, two hex digits for each byte |
 | `trials.<map>` | the kept `run`, the beaten `bosses`, the `scores` and `done` |
 

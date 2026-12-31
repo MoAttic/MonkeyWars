@@ -22,7 +22,7 @@ extern void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 
 
 /** The models of the modes of the cartridge, in the order its archive has them. */
 enum { MODEL_BLOOD_LUST, MODEL_TEAM_BLOOD_LUST, MODEL_FRAG_TAG, MODEL_CAPTURE_THE_FLAG };
-/** The modes of the cartridge stand before those of code/modes. */
+/** The modes of the cartridge stand before the registered ones. */
 enum { PLACE_BLOOD_LUST, PLACE_FRAG_TAG, PLACE_CAPTURE_THE_FLAG, PLACE_MORE };
 
 /**
@@ -45,7 +45,7 @@ const Pack_Arena *Setup_PackArena(int index) {
 }
 
 /**
- * Finds a mode of code/modes that plays on every arena with places to start from.
+ * Finds a registered mode that plays on every arena with places to start from.
  * @param place Its place among them, from 0.
  * @param teams Whether teams are wanted.
  * @param out Receives the mode.

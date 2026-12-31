@@ -377,13 +377,11 @@ static void draw_menu(void) {
 }
 
 int main(void) {
-    const int kinds = MODES_KIND_FIRST + (int)Modes_All()->count;
-    static bool shown[MODES_KIND_FIRST + MOTECH_GAME_MODES_MAX][SLOTS];
+    static bool shown[MODES_KIND_FIRST][SLOTS];
     MoTechEngine *engine = boot();
     for (int match = 0; match < MATCHES; ++match) {
-        for (int kind = 0; kind < kinds; ++kind) {
-            const MoTechGameModeDef *mode =
-                kind < MODES_KIND_FIRST ? Modes_Cartridge(kind) : Modes_OfKind(kind);
+        for (int kind = 0; kind < MODES_KIND_FIRST; ++kind) {
+            const MoTechGameModeDef *mode = Modes_Cartridge(kind);
             const int first = match * (SLOTS - SEATS);
             (void)fprintf(stderr, "attract_soak: %s, characters %d to %d\n", mode->id, first,
                           first + SEATS - 1);
@@ -395,7 +393,7 @@ int main(void) {
             }
         }
     }
-    for (int kind = 0; kind < kinds; ++kind) {
+    for (int kind = 0; kind < MODES_KIND_FIRST; ++kind) {
         for (int slot = 0; slot < SLOTS; ++slot) {
             Test_Check(shown[kind][slot], "every mode shows every character");
         }
@@ -404,6 +402,6 @@ int main(void) {
     draw_menu();
     Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);
-    (void)printf("attract_soak: %d modes, %d characters each\n", kinds, SLOTS);
+    (void)printf("attract_soak: %d modes, %d characters each\n", (int)MODES_KIND_FIRST, SLOTS);
     return 0;
 }

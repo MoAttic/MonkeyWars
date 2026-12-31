@@ -950,10 +950,10 @@ static void setup_words_bounds(void) {
         Test_Check(def->text(def->state, strangers[i]) == nullptr, "a key that names no value has no words");
     }
     Test_Check(def->text(def->state, nullptr) == nullptr, "no key has no words");
-    match->options = (MatchOptions){.limit = {60, 570, 0}, .mode = "mode_golden_arrow",
-                                    .rule = {"mode_rule_rounds", "mode_rule_hold_time", "mode_rule_match_time"},
+    match->options = (MatchOptions){.limit = {60, 570, 0}, .mode = "mode_frag_tag",
+                                    .rule = {"mode_rule_frags", "mode_rule_tags", "mode_rule_match_time"},
                                     .rule_kind = {MOTECH_GAME_RULE_ROUNDS, MOTECH_GAME_RULE_HOLD_SECONDS, MOTECH_GAME_RULE_SECONDS}};
-    static const char *const ruled[][2] = {{"match.options.rule.0", "ROUNDS:"},
+    static const char *const ruled[][2] = {{"match.options.rule.0", "FRAG LIMIT:"},
                                            {"match.options.rule.2", "TIME LIMIT:"}, {"match.options.set.0", "60"},
                                            {"match.options.set.1", "9:30"},         {"match.options.set.2", "OFF"}};
     for (size_t i = 0; i < sizeof ruled / sizeof ruled[0]; i++) {

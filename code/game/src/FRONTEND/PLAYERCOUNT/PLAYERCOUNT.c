@@ -89,7 +89,7 @@ int PlayerCount_Begin(Headcount count) {
 }
 
 /**
- * Counts the teams a match may be split over: the four of the cartridge, and in a mode of code/modes one for each fighter when there
+ * Counts the teams a match may be split over: the four of the cartridge, and in a registered mode one for each fighter when there
  * are more.
  * @param fighters How many fight.
  * @return The teams.

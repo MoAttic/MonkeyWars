@@ -20,14 +20,10 @@ enum {
     MODE_HOST_EFFECTS = 64 /* more than the modes ask for in one frame */
 };
 
-/** The object of a seat that is at none. */
-#define MODE_HOST_NOTHING UINT32_MAX
-
 /** What the game sees of one seat in a frame. */
 typedef struct ModeHostSeat {
     bool seated;       /* takes part in the match */
     bool standing;     /* is in the world and alive */
-    uint32_t reaches;  /* the object the seat is at, or MODE_HOST_NOTHING */
     uint32_t credited; /* who caused the fall of a seat that does not stand, itself for a suicide, or MOTECH_GAME_SEAT_NONE */
 } ModeHostSeat;
 

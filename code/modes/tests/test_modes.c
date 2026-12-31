@@ -1,32 +1,34 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The registry of the modes: which match type is a mode, and how the values of its rules turn. */
-#include <string.h>
-
+#include "mode_sample.h"
 #include "modes/modes.h"
 #include "qcommon/com_matchspec.h"
 #include "test_check.h"
 
-/** Every table passes the checks of MoTech and has its own kind behind the four of the cartridge. */
+/** The game registers no mode of its own, so no number past the cartridge plays one. */
+static void check_none(void) {
+    Test_Check(Modes_All()->count == 0, "the game has the match types of the cartridge alone");
+    for (int kind = -1; kind <= MODES_KIND_FIRST + (int)MOTECH_GAME_MODES_MAX; kind++) {
+        Test_Check(Modes_OfKind(kind) == nullptr && Modes_Values(kind) == nullptr, "no number is a registered mode");
+    }
+}
+
+/** A registered mode has its own kind behind the four of the cartridge. A table that MoTech refuses changes nothing. */
 static void check_registry(void) {
     const MoTechGameModes *modes = Modes_All();
+    const MoTechGameModeDef broken = {0};
 
-    Test_Check(modes->count > 0 && Modes_All() == modes, "the modes register once");
+    Test_Check(Modes_Register(&broken) != MOTECH_OK && modes->count == 0, "a table without a header is refused");
+    Test_Check(Modes_Register(&k_mode_sample) == MOTECH_OK && modes->count == 1, "a mode registers");
+    Test_Check(Modes_Register(&k_mode_sample) == MOTECH_ERR_EXISTS && modes->count == 1, "and does so once");
+    Test_Check(Modes_KindOf(k_mode_sample.id) == MODES_KIND_FIRST, "an id gives its kind");
+    Test_Check(Modes_OfKind(MODES_KIND_FIRST) == &k_mode_sample, "a kind gives its mode");
     for (int kind = -1; kind < MODES_KIND_FIRST; kind++) {
-        Test_Check(Modes_OfKind(kind) == nullptr && Modes_Values(kind) == nullptr, "the cartridge kinds are no modes");
+        Test_Check(Modes_OfKind(kind) == nullptr && Modes_Values(kind) == nullptr, "the cartridge kinds are no registered modes");
     }
-    for (uint32_t i = 0; i < modes->count; i++) {
-        const int kind = MODES_KIND_FIRST + (int)i;
-        const MoTechGameModeDef *def = Modes_OfKind(kind);
-        Test_Check(def == modes->defs[i] && motech_game_mode_check(def) == MOTECH_OK, "a kind gives its mode");
-        Test_Check(Modes_KindOf(def->id) == kind, "an id gives its kind");
-        Test_Check(def->participants_max == MOTECH_GAME_UNCAPPED && def->teams_max == MOTECH_GAME_UNCAPPED,
-                   "no mode caps the players or the teams");
-        Test_Check(motech_game_mode_fits(def, MOTECH_GAME_MARKER_SPAWN_FFA, 4, 0),
-                   "an original arena with starts alone fits every mode");
-    }
-    Test_Check(Modes_OfKind(MODES_KIND_FIRST + (int)modes->count) == nullptr, "no mode past the last");
+    Test_Check(Modes_OfKind(MODES_KIND_FIRST + 1) == nullptr, "no mode past the last");
     Test_Check(Modes_KindOf("blood-lust") == -1, "an unknown id has no kind");
-    Test_Check(strcmp(Modes_OfKind(Modes_KindOf("last-stand"))->id, "last-stand") == 0, "Last Stand is there");
+    Test_Check(Modes_PlaysAnywhere(&k_mode_sample), "a mode that needs start places alone plays on every arena");
 }
 
 /** Every match type of the cartridge has a table that MoTech takes, its own goal, and a time limit behind it. */
@@ -37,7 +39,7 @@ static void check_cartridge(void) {
         Test_Check(def != nullptr && motech_game_mode_check(def) == MOTECH_OK, "MoTech takes the table");
         Test_Check(Modes_GoalOf(kind) == goals[kind], "the first rule is the goal");
         Test_Check(def->rule_count == 2 && def->rules[1].kind == MOTECH_GAME_RULE_SECONDS, "the second rule is the time");
-        Test_Check(Modes_KindOf(def->id) == -1, "the menus of the modes do not list it");
+        Test_Check(Modes_KindOf(def->id) == -1, "the registry does not hold it");
         const bool teams = kind == MODES_KIND_CAPTURE_THE_FLAG || kind == MODES_KIND_TEAM_BLOOD_LUST;
         Test_Check(((def->traits & MOTECH_GAME_TRAIT_TEAMS) != 0) == teams, "two of them are team matches");
     }
@@ -48,20 +50,17 @@ static void check_cartridge(void) {
     }
 }
 
-/** The console names each mode by its id and gives it the same number. */
+/** The console names no mode past those of the cartridge. */
 static void check_console(void) {
-    const MoTechGameModes *modes = Modes_All();
-    for (uint32_t i = 0; i < modes->count; i++) {
-        const char *id = modes->defs[i]->id;
-        const int kind = Modes_KindOf(id);
-        Test_Check(Com_MatchModeFind(id) == kind && strcmp(Com_MatchModeName(kind), id) == 0, "the console has the mode");
+    for (int kind = MODES_KIND_FIRST; kind <= MODES_KIND_FIRST + (int)MOTECH_GAME_MODES_MAX; kind++) {
+        Test_Check(Com_MatchModeName(kind) == nullptr, "the console has no such mode");
     }
-    Test_Check(Com_MatchModeName(MODES_KIND_FIRST + (int)modes->count) == nullptr, "the console has no mode more");
+    Test_Check(Com_MatchModeFind(k_mode_sample.id) == 0, "and finds none by an id");
 }
 
 /** A rule turns through its range in steps, around both ends. */
 static void check_values(void) {
-    const int kind = Modes_KindOf("last-stand");
+    const int kind = Modes_KindOf(k_mode_sample.id);
     const MoTechGameModeDef *def = Modes_OfKind(kind);
     const int32_t *values = Modes_Values(kind);
 
@@ -85,6 +84,7 @@ static void check_values(void) {
 }
 
 int main(void) {
+    check_none();
     check_registry();
     check_cartridge();
     check_console();

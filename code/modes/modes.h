@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The game modes, which all play through the match of MoTech: the four match types of the cartridge and the modes of
- * the menus.
+ * @module The game modes, which all play through the match of MoTech: the four match types of the cartridge and the registered
+ * modes.
  *
- * A mode is one file with one constant table. The game numbers its match types in g_currentResultMode.kind: 0 to 3 are those
- * of the cartridge, and the modes follow from MODES_KIND_FIRST in the order of the registry.
+ * A mode is one constant table. The game numbers its match types in g_currentResultMode.kind: 0 to 3 are those of the cartridge,
+ * and the registered modes follow from MODES_KIND_FIRST in the order of the registry. The game registers none of its own, so its
+ * menus have the match types of the cartridge alone.
  */
 #ifndef MODES_MODES_H
 #define MODES_MODES_H
@@ -13,7 +14,7 @@
 
 #include "motech/gamemode.h"
 
-/** The kinds of the match types of the cartridge, and the kind of the first mode of the menus. */
+/** The kinds of the match types of the cartridge, and the kind of the first registered mode. */
 enum {
     MODES_KIND_CAPTURE_THE_FLAG = 0,
     MODES_KIND_FRAG_TAG = 1,
@@ -25,7 +26,7 @@ enum {
 /** The objects of Capture the Flag. A carrier that dies touches the ground, before the game knows who killed it. */
 enum { CAPTURE_FLAG = 0, CAPTURE_BASE = 1, CAPTURE_GROUND = 2 };
 
-/** What a match type is played for. A mode of the menus shows points of its own. */
+/** What a match type is played for. A registered mode shows points of its own. */
 typedef enum ModesGoal { MODES_GOAL_OWN, MODES_GOAL_FRAGS, MODES_GOAL_TAGS, MODES_GOAL_FLAGS } ModesGoal;
 
 /** Blood Lust of the cartridge: everybody hunts frags alone. The tables of the cartridge are not in the registry. */
@@ -40,20 +41,15 @@ extern const MoTechGameModeDef g_mode_frag_tag;
 /** Capture the Flag of the cartridge: one seat at a time carries the flag. */
 extern const MoTechGameModeDef g_mode_capture_the_flag;
 
-/** Golden Arrow: the side that holds the arrow for the chosen time first wins, and its holder cannot shoot. */
-extern const MoTechGameModeDef g_mode_golden_arrow;
-
-/** Last Stand: a fighter that falls stays out until the next round, and the last side left wins the round. */
-extern const MoTechGameModeDef g_mode_last_stand;
-
-/** Color Tag: a fallen fighter returns on the team of its rival, and the last team left wins the round. */
-extern const MoTechGameModeDef g_mode_color_tag;
-
-/** Arsenal of War: a fall takes a point and gives a better weapon, and the last side with points wins. */
-extern const MoTechGameModeDef g_mode_arsenal_of_war;
-
-/** Gives the modes in the order of the menus. */
+/** Gives the registered modes in the order of the menus. */
 const MoTechGameModes *Modes_All(void);
+
+/**
+ * Registers a mode behind those that are there. The menus then offer it on every arena with the places it needs.
+ * @param mode The table, which stays in its place until the game ends.
+ * @return MOTECH_OK, or the refusal of MoTech, which changes nothing.
+ */
+[[nodiscard]] int Modes_Register(const MoTechGameModeDef *mode);
 
 /** Gives the mode of a match type, or nullptr for a type of the cartridge and for a number without a mode. */
 const MoTechGameModeDef *Modes_OfKind(int kind);

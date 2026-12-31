@@ -17,9 +17,9 @@ An arena entry in the `pack.json` of an [additive pack](Modding.md#additive-pack
 ```
 
 Create Match asks for the mode first. Level Select then shows the arenas of that mode, with those of the packs after the arenas of
-the cartridge. Golden Arrow, Last Stand, Color Tag and Arsenal of War need only start points, so every arena takes them. Quickmatch draws the arena for Blood Lust when it lists
-that mode, and the attract demo for every offered mode on its list. Quickmatch plays Frag Tag on the arenas of the cartridge
-that list it alone, since no other arena has the platforms that free the monkey.
+the cartridge. Quickmatch draws the arena for Blood Lust when it lists that mode, and the attract demo for every offered mode on
+its list. Quickmatch plays Frag Tag on the arenas of the cartridge that list it alone, since no other arena has the platforms that
+free the monkey.
 
 An arena that lists none of `frag`, `team`, `tag` and `flag` is not on Level Select. The log names each listed mode that no menu
 offers.

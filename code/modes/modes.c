@@ -4,13 +4,6 @@
  */
 #include "modes/modes.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
-/** The built in modes in the order of the menus. */
-static const MoTechGameModeDef *const s_built_in[] = {&g_mode_golden_arrow, &g_mode_last_stand, &g_mode_color_tag,
-                                                     &g_mode_arsenal_of_war};
-
 /** The match types of the cartridge by their kind. */
 static const MoTechGameModeDef *const s_cartridge[] = {
     [MODES_KIND_CAPTURE_THE_FLAG] = &g_mode_capture_the_flag,
@@ -24,21 +17,25 @@ static MoTechGameModes s_modes;
 static int32_t s_values[MOTECH_GAME_MODES_MAX][MOTECH_GAME_RULES_MAX];
 
 /**
- * Registers the built in modes at the first call. A table that MoTech refuses is a defect of this build and stops the game.
+ * Gives the registered modes.
  * @return The modes.
  */
 const MoTechGameModes *Modes_All(void) {
-    for (uint32_t i = s_modes.count; i < sizeof s_built_in / sizeof s_built_in[0]; i++) {
-        const int status = motech_game_modes_register(&s_modes, s_built_in[i]);
-        if (status != MOTECH_OK) {
-            (void)fprintf(stderr, "modes: table %u refused, status %d\n", i, status);
-            abort();
-        }
-        for (uint32_t rule = 0; rule < s_built_in[i]->rule_count; rule++) {
-            s_values[i][rule] = s_built_in[i]->rules[rule].initial;
-        }
-    }
     return &s_modes;
+}
+
+/**
+ * Registers a mode, whose rules start at their initial values.
+ * @param mode The table of the mode.
+ * @return MOTECH_OK or the refusal of MoTech.
+ */
+int Modes_Register(const MoTechGameModeDef *mode) {
+    const uint32_t place = s_modes.count;
+    const int status = motech_game_modes_register(&s_modes, mode);
+    for (uint32_t rule = 0; status == MOTECH_OK && rule < mode->rule_count; rule++) {
+        s_values[place][rule] = mode->rules[rule].initial;
+    }
+    return status;
 }
 
 /**

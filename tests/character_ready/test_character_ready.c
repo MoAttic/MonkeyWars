@@ -56,6 +56,7 @@
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "modes/modes.h"
+#include "modes/tests/mode_sample.h"
 #include "ui/screens/mode_words.h"
 #include "qcommon/com_format.h"
 
@@ -959,25 +960,25 @@ static void two_loadouts(void) {
 /** A mode past the four without teams: nobody is asked for one, and its rules take the first limit rows. */
 static void check_mode_alone(void) {
     const MatchOptions *options = &s_match.options;
-    const int last_stand = Modes_KindOf("last-stand");
+    const int sample = Modes_KindOf(k_mode_sample.id);
     open_modes((Headcount){2, 1});
-    turn_to(last_stand, false);
+    turn_to(sample, false);
     to_maps();
     Test_Check(act(MWUI_ACT_ACTIVATE, arena_row(LEVEL_HOPELESS), 0) == MOTECH_OK && g_selectedLevelId == LEVEL_HOPELESS, "a map plays it");
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->teams == 0, "with nobody asked for a team");
     Test_Check(confirm_character(0, ROW_FIRST) == MOTECH_OK && entry_of(0)->selectionState == 3 && confirm_character(1, ROW_SECOND) == MOTECH_OK,
                "a character makes a player ready");
     two_loadouts();
-    Test_Check(g_currentResultMode.kind == last_stand && options->model == -1 && !options->teamed && options->friend_off &&
-                   strcmp(ModeWords(options->mode), "LAST STAND") == 0 && G_TeamsCount() == 0,
-               "the options are those of Last Stand without teams");
+    Test_Check(g_currentResultMode.kind == sample && options->model == -1 && !options->teamed && options->friend_off &&
+                   strcmp(options->mode, k_mode_sample.title) == 0 && G_TeamsCount() == 0,
+               "the options are those of the mode without teams");
     Test_Check(options->rule[0] && ModeWords(options->rule[0]) && options->rule[1] && ModeWords(options->rule[1]) &&
                    !options->limit_off[0] && !options->limit_off[1] && options->limit_off[2] && options->limit_off[3],
                "its two rules take the first two limit rows");
     const int before = options->limit[0];
     const s8 frags = g_gameSettings.players;
     Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_LIMIT, 1) == MOTECH_OK && options->limit[0] == before + 1 &&
-                   Modes_Values(last_stand)[0] == before + 1 && g_gameSettings.players == frags,
+                   Modes_Values(sample)[0] == before + 1 && g_gameSettings.players == frags,
                "a rule turns and the limit of the cartridge stays");
     Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_KILL_FRIEND, 1) == MOTECH_ERR_INVALID && options->bots == 1, "nobody has a friend");
 }
@@ -1011,9 +1012,9 @@ static void choose_teams(int first, int second, int bot) {
  * hold everyone, and the seats of the match have the teams that were chosen. */
 static void check_mode_in_teams(void) {
     const MatchOptions *options = &s_match.options;
-    const int last_stand = Modes_KindOf("last-stand");
+    const int sample = Modes_KindOf(k_mode_sample.id);
     open_modes((Headcount){2, 1});
-    turn_to(last_stand, true);
+    turn_to(sample, true);
     to_maps();
     Test_Check(act(MWUI_ACT_ACTIVATE, arena_row(LEVEL_HOPELESS), 0) == MOTECH_OK, "a map plays it");
     Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->teams == 4, "four teams for three fighters");
@@ -2351,6 +2352,7 @@ int main(void) {
     check_ready_beat();
     check_loadout_beat();
     check_eight_people();
+    Test_Check(Modes_Register(&k_mode_sample) == MOTECH_OK, "a mode past the four registers");
     check_mode_alone();
     check_mode_in_teams();
     check_team_blood_lust();

@@ -185,7 +185,7 @@ static void mode_seeds(void) {
     static const struct {
         const char *name;
         int kind;
-    } modes[] = {{"fragtag", 1}, {"bloodlust", 2}, {"golden-arrow", 4}, {"last-stand", 5}, {"color-tag", 6}, {"arsenal-of-war", 7}};
+    } modes[] = {{"fragtag", 1}, {"bloodlust", 2}};
     RunnerMatch match = {.kind = 2};
     char err[128] = "";
     Test_Check(!runner_seed_apply(&match, RUNNER_SEED_MODE, "no-mode", err, sizeof err) && match.kind == 2 &&

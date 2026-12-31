@@ -373,7 +373,6 @@ code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c "the particle eff
 code/game/src/PICKUP/PICKUP_LOOK.c "Pickup: no memory for %s"
 code/game/src/TRIALS/TRIALS_MATCH.c "trials: a match started with no room"
 code/game/src/TRIALS/TRIALS_MATCH.c "trials: the ally found no seat beside %d players and %d bots"
-code/modes/mode_arrow.c "game mode golden-arrow: the arena has no start place"
 code/modes/mode_bridge.c "game mode %s: no display for seat %u, status %d"
 code/modes/mode_bridge.c "game mode %s: the game has no effect %u"
 code/modes/mode_bridge.c "game mode %s: the match did not start, status %d"

@@ -20,8 +20,8 @@
 #include "game/g_public.h"
 #include "input/in_pakfmt.h"
 #include "modes/modes.h"
+#include "modes/tests/mode_sample.h"
 #include "motech/status.h"
-#include "qcommon/com_format.h"
 #include "qcommon/com_game.h"
 #include "test_check.h"
 
@@ -240,7 +240,7 @@ static void cartridge_goes_to_the_card(void)
     Test_Check(Achieve_SavePlayers() == MOTECH_ERR_IO && s_file_writes == 0, "a refused card is told and nothing takes its place");
 }
 
-/** A match with something of a pack or with a mode of the menus counts in the save file. The card and the record stay. */
+/** A match with something of a pack or with a registered mode counts in the save file. The card and the record stay. */
 static void the_rest_goes_to_the_file(void)
 {
     static const struct {
@@ -250,10 +250,7 @@ static void the_rest_goes_to_the_file(void)
         {"a pack arena", "\"turok1\"", PACK_LEVEL_FIRST, MODES_KIND_BLOOD_LUST, 0, 0},
         {"a pack fighter", "\"turok2\"", ARENA, MODES_KIND_BLOOD_LUST, 1, 0},
         {"a pack weapon", "\"turok3\"", ARENA, MODES_KIND_BLOOD_LUST, 0, PACK_WEAPON_FIRST},
-        {"Golden Arrow", "\"golden-arrow\"", ARENA, -1, 0, 0},
-        {"Last Stand", "\"last-stand\"", ARENA, -1, 0, 0},
-        {"Color Tag", "\"color-tag\"", ARENA, -1, 0, 0},
-        {"Arsenal of War", "\"arsenal-of-war\"", ARENA, -1, 0, 0},
+        {"a registered mode", "\"sample\"", ARENA, MODES_KIND_FIRST, 0, 0},
         {"a mode on a pack arena", "\"turok1\"", PACK_LEVEL_FIRST, MODES_KIND_FIRST, 0, 0},
     };
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
@@ -261,14 +258,7 @@ static void the_rest_goes_to_the_file(void)
         const Profile card = s_card;
         Profile before;
         memcpy(&before, &g_localPlayerProfiles[0], sizeof before);
-        int kind = rows[i].kind;
-        if (kind < 0) {
-            char id[32];
-            Test_Check(Com_Format(id, sizeof id, "%.*s", (int)strlen(rows[i].entry) - 2, rows[i].entry + 1), "the id fits");
-            kind = Modes_KindOf(id);
-            Test_Check(kind >= MODES_KIND_FIRST, id);
-        }
-        match(0, rows[i].level, kind);
+        match(0, rows[i].level, rows[i].kind);
         g_gameSettings.playerSettings[0].look = (u16)rows[i].look;
         g_gameSettings.playerSettings[0].packWeapons[1] = (s16)rows[i].weapon;
         Test_Check(!PlayerStore_KeepsRecord(0), rows[i].what);
@@ -408,6 +398,7 @@ static void refusals_are_told(void)
 int main(void)
 {
     Test_Check(strcmp(G_Plugin().name, COM_GAME_RAGEWARS) == 0, "the game module has the name of its game");
+    Test_Check(Modes_Register(&k_mode_sample) == MOTECH_OK, "a mode registers");
     PlayerStore_Open("user/saves", &k_fs);
     cartridge_goes_to_the_card();
     the_rest_goes_to_the_file();

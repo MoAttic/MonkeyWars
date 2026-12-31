@@ -247,13 +247,12 @@ static int letters(const char *words) {
 
 /** Every mode has its name whole in the middle of the glass, and the row that turns it goes from the console to the bar. */
 static void check_mode_names(const UI_Assets *assets) {
-    static const char *const titles[] = {"mode_blood_lust", "mode_frag_tag",  "mode_capture_the_flag", "mode_golden_arrow",
-                                         "mode_last_stand", "mode_color_tag", "mode_arsenal_of_war"};
+    static const char *const titles[] = {"mode_blood_lust", "mode_frag_tag", "mode_capture_the_flag"};
     for (size_t m = 0; m < sizeof titles / sizeof titles[0]; m++) {
         for (size_t i = 0; i < sizeof k_widths / sizeof k_widths[0]; i++) {
             set_state(CARTRIDGE, 0);
             Match_StateGet()->mode.title = titles[m];
-            Match_StateGet()->mode.model = m < 3 ? (int)m : -1;
+            Match_StateGet()->mode.model = (int)m;
             draw_page(assets, MATCH_SCREEN_MODE, k_widths[i]);
             const float columns = fminf(k_widths[i], 1920.0f) / CELL, middle = s_page_left + (183.5f + 0.5f * (columns - 284.0f)) * CELL;
             Test_Check(s_mode_glyphs >= letters(ModeWords(titles[m])), "the name of the mode is drawn whole");
@@ -611,8 +610,7 @@ static void check_goals(void) {
     Test_Check(!ModeGoal(nullptr, 0) && !ModeGoal("mode_nothing", 0) && !ModeGoal("mode_frag_tag", -1) &&
                    !ModeGoal("mode_frag_tag", MODE_GOAL_LINES),
                "a key or line that is not there has no words");
-    static const char *const modes[] = {"mode_blood_lust",   "mode_team_blood_lust", "mode_frag_tag",  "mode_capture_the_flag",
-                                        "mode_golden_arrow", "mode_last_stand",      "mode_color_tag", "mode_arsenal_of_war"};
+    static const char *const modes[] = {"mode_blood_lust", "mode_team_blood_lust", "mode_frag_tag", "mode_capture_the_flag"};
     for (size_t i = 0; i < sizeof modes / sizeof modes[0]; i++)
         for (int line = 0; line < MODE_GOAL_LINES; line++)
             Test_Check(ModeGoal(modes[i], line) && strlen(ModeGoal(modes[i], line)) <= 12, "a line fits the bay");

@@ -276,9 +276,3 @@ UI_SelectState *UI_SelectStateGet(void) {
     return &select_state;
 }
 
-/* No mode runs here, so the player chooses the weapon. */
-int G_GameModeWeapon(const void *record);
-int G_GameModeWeapon(const void *record) {
-    (void)record;
-    return -1;
-}

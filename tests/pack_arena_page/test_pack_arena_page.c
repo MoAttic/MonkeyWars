@@ -113,18 +113,16 @@ static void go_to(const char *title) {
     Test_Check(strcmp(s_match.mode.title, title) == 0, "the page has the mode");
 }
 
-/** The seven modes follow each other around both ends, two of them are played one way alone, and a choice of teams outlives them. */
+/** The three modes follow each other around both ends, two of them are played one way alone, and a choice of teams outlives them. */
 static void check_modes(void) {
     static const struct {
         const char *title;
         bool fixed, sides;
         int arenas;
     } modes[] = {{"mode_blood_lust", false, false, TRIAL_CATALOGUE_COUNT + 2},  {"mode_frag_tag", true, false, LISTED + 2},
-                 {"mode_capture_the_flag", true, true, LISTED + 1},           {"mode_golden_arrow", false, false, TRIAL_CATALOGUE_COUNT + 3},
-                 {"mode_last_stand", false, false, TRIAL_CATALOGUE_COUNT + 3}, {"mode_color_tag", false, false, TRIAL_CATALOGUE_COUNT + 3},
-                 {"mode_arsenal_of_war", false, false, TRIAL_CATALOGUE_COUNT + 3}};
+                 {"mode_capture_the_flag", true, true, LISTED + 1}};
     enum { MODES = sizeof modes / sizeof modes[0] };
-    Test_Check(s_match.mode_count == MODES && s_match.entry == MATCH_ENTRY_RANDOM, "there are seven, and the page opens on the question mark");
+    Test_Check(s_match.mode_count == MODES && s_match.entry == MATCH_ENTRY_RANDOM, "there are three, and the page opens on the question mark");
     for (int teams = 0; teams < 2; teams++) {
         go_to(modes[0].title);
         Test_Check(teams == 0 || (Setup_TurnSides() == MOTECH_OK && s_match.mode.type == MODES_KIND_TEAM_BLOOD_LUST), "Blood Lust in teams");
@@ -141,7 +139,7 @@ static void check_modes(void) {
                     Test_Check(!before.fixed || (Setup_TurnSides() == MOTECH_OK && s_match.mode.sides == before.sides), "a fixed one does not turn");
                 }
             }
-            Test_Check(found && Setup_TurnMode(1) == MOTECH_OK, "it is one of the seven");
+            Test_Check(found && Setup_TurnMode(1) == MOTECH_OK, "it is one of the three");
         }
         Test_Check(s_match.mode_place == 0 && Setup_TurnMode(-1) == MOTECH_OK && s_match.mode_place == MODES - 1 && Setup_TurnMode(1) == MOTECH_OK,
                    "they go round both ways");
@@ -159,7 +157,9 @@ static void check_rows(void) {
     Test_Check(Setup_Choose(FIRST + 2) == MOTECH_OK && strcmp(s_match.arena, "GRIM RETREAT") == 0 && s_match.level == 21 && !s_match.packed,
                "the arenas stand in the order of the mission tree");
     Test_Check(Setup_Confirm() == MOTECH_OK && s_kind == MODES_KIND_BLOOD_LUST && s_level == 21 && !Rotation_Runs(), "one starts with no rotation");
-    Test_Check(Setup_TurnMode(-1) == MOTECH_OK && s_match.level == 21 && Setup_TurnMode(1) == MOTECH_OK && s_match.level == 21, "it stays in another mode");
+    Test_Check(Setup_Choose(FIRST + 1) == MOTECH_OK && s_match.level == 11 && Setup_TurnMode(1) == MOTECH_OK && s_match.mode.type == MODES_KIND_FRAG_TAG &&
+                   s_match.level == 11 && Setup_TurnMode(-1) == MOTECH_OK && s_match.level == 11,
+               "one that Frag Tag lists stays in both modes");
     Test_Text(s_match.plan, sizeof s_match.plan, "plan/64");
     Test_Check(Setup_Choose(FIRST + TRIAL_CATALOGUE_COUNT + 1) == MOTECH_OK && s_match.packed && s_match.level == -1 && s_match.plan[0] == '\0' &&
                    strcmp(s_match.arena, "BACK YARD") == 0 && Setup_Confirm() == MOTECH_OK && s_level == 65,
@@ -217,9 +217,7 @@ static void check_omitted(void) {
         bool teams;
         unsigned shown;
     } cases[] = {{"mode_blood_lust", false, YARD | BACK},          {"mode_blood_lust", true, BACK},
-                 {"mode_frag_tag", false, BACK | SHED},            {"mode_capture_the_flag", true, BACK},
-                 {"mode_golden_arrow", false, YARD | BACK | SHED}, {"mode_last_stand", false, YARD | BACK | SHED},
-                 {"mode_color_tag", false, YARD | BACK | SHED},    {"mode_arsenal_of_war", false, YARD | BACK | SHED}};
+                 {"mode_frag_tag", false, BACK | SHED},            {"mode_capture_the_flag", true, BACK}};
     for (size_t c = 0; c < sizeof cases / sizeof cases[0]; c++) {
         go_to(cases[c].mode);
         Test_Check(s_match.mode.fixed || s_match.mode.sides == cases[c].teams || Setup_TurnSides() == MOTECH_OK, "the teams of the case");

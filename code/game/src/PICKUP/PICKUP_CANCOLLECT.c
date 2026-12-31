@@ -94,7 +94,7 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     if (actor->actor.kind != 1 || ((u32)actor->actor.flags & 0x300000U) == 0) {
         return 0;
     }
-    if (actor->health == 0 || G_GameModeOwnsItem(id)) {
+    if (actor->health == 0) {
         return 0;
     }
     if (G_IsMonkey(actor->record)) {

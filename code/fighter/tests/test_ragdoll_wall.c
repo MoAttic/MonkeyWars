@@ -114,10 +114,11 @@ static void make_runner(Runner *runner, const Kind *kind, float heading) {
                                      .bone_count = FIGURE_BONES};
 }
 
-/* How a body ends: its deepest corner in the solid, the height of its hips and whether it sleeps. pulled is how much deeper than at
- * its death the clip took the trunk. */
+/* How a body ends: its deepest corner in the solid, the height of its hips and whether it sleeps. behind is how far a corner in the
+ * solid is behind its front. A tail may reach nearly through a pillar, so on its way out the nearest face is the back for a while.
+ * pulled is how much farther behind the front than at its death the clip took the trunk. */
 typedef struct End {
-    float deepest, hips, pulled;
+    float deepest, behind, hips, pulled;
     uint32_t bone;
     bool rests;
 } End;
@@ -132,7 +133,9 @@ static End end_of(const Runner *runner, const FighterDoll *doll, uint32_t bones)
             const MoTechVec3 corner = {(c & 1u) != 0 ? bone->half.x : -bone->half.x, (c & 2u) != 0 ? bone->half.y : -bone->half.y,
                                        (c & 4u) != 0 ? bone->half.z : -bone->half.z};
             const MoTechVec3 own = motech_quat_rotate(joints[b].rotation, motech_vec3_add(bone->box.position, corner));
-            const float depth = depth_of(motech_vec3_add(joints[b].position, own));
+            const MoTechVec3 at = motech_vec3_add(joints[b].position, own);
+            const float depth = depth_of(at);
+            end.behind = depth > 0.0f ? fmaxf(end.behind, s_front - at.z) : end.behind;
             if (depth > end.deepest) {
                 end.deepest = depth;
                 end.bone = b;
@@ -159,7 +162,7 @@ static End dies(const MoTechPhysicsApi *api, const Runner *runner, const Kind *k
     Test_Check(FighterDolls_Create(api, ground_in, &dolls) == MOTECH_OK, "a world");
     const FighterFall fall = {&runner->fighter, runner->bind, runner->bind, RATE, nullptr, &UNMARKED, 0};
     Test_Check(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK, "a body");
-    const float died = end_of(runner, doll, TRUNK).deepest;
+    const float died = end_of(runner, doll, TRUNK).behind;
     float pulled = 0.0f;
     for (int t = 0; t < SETTLE_TICKS && !FighterDoll_Rests(doll); ++t) {
         clip_at(runner, kind, heading, (float)t * TICK, animation);
@@ -168,7 +171,7 @@ static End dies(const MoTechPhysicsApi *api, const Runner *runner, const Kind *k
         }
         Test_Check(FighterDolls_Step(dolls, TICK) == MOTECH_OK, "a step");
         if (t < HELD_TICKS) {
-            pulled = fmaxf(pulled, end_of(runner, doll, TRUNK).deepest - died);
+            pulled = fmaxf(pulled, end_of(runner, doll, TRUNK).behind - died);
         }
     }
     End end = end_of(runner, doll, FIGURE_BONES);

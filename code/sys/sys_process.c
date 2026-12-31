@@ -27,6 +27,12 @@
  * wakes at once with no timer: the byte is never read back, so every later wait returns at once too. */
 static atomic_int quit_requested;
 
+/** Makes stderr write at once, so a crash loses no line of the log. */
+static void unbuffer_stderr(void) {
+    if (setvbuf(stderr, nullptr, _IONBF, 0) != 0)
+        (void)fprintf(stderr, "log: the session log stays buffered\n");
+}
+
 uint64_t Sys_SleepSlice(uint64_t now_ns, uint64_t deadline_ns) {
     if (now_ns >= deadline_ns)
         return 0u;
@@ -91,9 +97,8 @@ void Sys_SleepUntil(uint64_t deadline_ns) {
  * @param path Log file path.
  */
 void Sys_TeeStderr(const char *path) {
-    const bool named = path && *path;
-    if (named && freopen(path, "w", stderr) && setvbuf(stderr, nullptr, _IONBF, 0) != 0)
-        (void)fprintf(stderr, "log: the session log stays buffered\n");
+    if (path && *path && freopen(path, "w", stderr))
+        unbuffer_stderr();
 }
 
 /**
@@ -342,8 +347,8 @@ static void finish_tee(void) {
 static bool stderr_reopened(const char *path) {
     if (fcntl(STDERR_FILENO, F_GETFD) >= 0 || errno != EBADF)
         return false;
-    if (freopen(path, "w", stderr) && setvbuf(stderr, nullptr, _IONBF, 0) != 0)
-        (void)fprintf(stderr, "log: the session log stays buffered\n");
+    if (freopen(path, "w", stderr))
+        unbuffer_stderr();
     return true;
 }
 
@@ -403,8 +408,8 @@ void Sys_TeeStderr(const char *path) {
         tee_child = pid;
         tee_owner = getpid();
         tee_control = control[0];
-        if (dup2(stream[1], STDERR_FILENO) >= 0 && setvbuf(stderr, nullptr, _IONBF, 0) != 0)
-            (void)fprintf(stderr, "log: the session log stays buffered\n");
+        if (dup2(stream[1], STDERR_FILENO) >= 0)
+            unbuffer_stderr();
     } else {
         (void)fprintf(stderr, "log: cannot write the session log %s: %s\n", path, strerror(errno));
         close_open(original_stderr);

@@ -405,12 +405,17 @@ static void check_own_shot(void)
     S_EventsUpdate();
     CHECK(commands == 0 && told[own].pan == 0.0f && told[own].gain == full);
 
-    /* the same place as a sound of the world, or of a body no seat listens from, is panned and faded */
+    /* the same place as a sound of the world, or of a body no seat listens from, is panned */
     S_ListenerSet(0, ORIGIN, NORTH);
     const uint32_t world = shoot_at(500.0f, 0.0f, 100.0f, 0, S_EVENT_NEAREST);
     const uint32_t remote = shoot_at(500.0f, 0.0f, 100.0f, OTHER, S_EVENT_NEAREST);
-    CHECK(fabsf(told[remote].pan) > 0.9f && told[remote].gain < full);
+    CHECK(fabsf(told[remote].pan) > 0.9f);
     CHECK(told[remote].pan == told[world].pan && told[remote].gain == told[world].gain);
+
+    /* far ahead, a sound of another body fades with its distance and the listener's own shot does not */
+    const uint32_t far_own = shoot_at(0.0f, 0.0f, 2000.0f, SHOOTER, S_EVENT_NEAREST);
+    const uint32_t far_remote = shoot_at(0.0f, 0.0f, 2000.0f, OTHER, S_EVENT_NEAREST);
+    CHECK(told[far_own].gain == full && told[far_remote].pan == 0.0f && told[far_remote].gain < full);
     S_EventsDetach();
 }
 
@@ -430,7 +435,7 @@ static void check_own_shot_per_seat(void)
     /* by its own seat it is centered, and also in the one mix all seats of a split screen share */
     const uint32_t own = shoot_at(500.0f, 0.0f, 0.0f, SECOND, 1);
     const uint32_t shared = shoot_at(500.0f, 0.0f, 100.0f, SECOND, S_EVENT_NEAREST);
-    CHECK(told[own].pan == 0.0f && told[shared].pan == 0.0f && told[own].gain > told[remote].gain);
+    CHECK(told[own].pan == 0.0f && told[shared].pan == 0.0f && told[own].gain == told[shared].gain);
 
     S_ListenersClear();
     S_ListenerSet(0, ORIGIN, NORTH);

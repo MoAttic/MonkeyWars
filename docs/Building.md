@@ -30,8 +30,8 @@ ctest --test-dir build/linux-x86_64-release -L unit --output-on-failure
 While you work, build and test only what you changed:
 
 ```sh
-cmake --build build/linux-x86_64-release --target test_build_env
-ctest --test-dir build/linux-x86_64-release -R '^build_env$' --output-on-failure
+cmake --build build/linux-x86_64-release --target test_package_version
+ctest --test-dir build/linux-x86_64-release -R '^package_version$' --output-on-failure
 ```
 
 The scenario runner plays the game by hand and measures its frame rates ([Runner.md](Runner.md)).
@@ -62,9 +62,9 @@ guard. Sanitizers, clang-tidy, arm64 and packages stay with the GitHub jobs.
 
 Give each worktree its own build folder. Name a compiler cache in `CMAKE_{C,CXX}_COMPILER_LAUNCHER` to share objects.
 
-- A compile command names no worktree. `tools/build_env.c` runs before each compile. It names a source file through the
-  `.src` link in the build folder and writes every path of the build folder relative to it. The `-ffile-prefix-map` values
-  still hold full paths, so a launcher must leave them out of its key, as ccache does. A test that reads the source
+- A compile command holds the full paths of its worktree, so the compiler cache must take them out of its key. The
+  CacheMaster Clang role does this with `base_dir` and `hash_dir=false`, and it gives every compile one locale. A plain
+  ccache shares between worktrees only when it is given the same settings. A test that reads the source
   tree at run time calls `Test_SourcePath` (`tests/source_tree.h`) and `rage_reads_source_tree` names its program. Only the
   one unit that holds the root compiles once per worktree. Never pass a source folder in a definition.
 - A second configure changes nothing. `cmake/deps.cmake` adds the same prefix maps on every configure and

@@ -12,7 +12,7 @@ option(RAGE_ANDROID "Build the Android alpha shell library" OFF)
 set(RAGE_GPU "" CACHE STRING "GPU device of the game: sdl, gles3 or gles2, empty for the one of the platform")
 set(RAGE_DECOMP_ROM "" CACHE FILEPATH "Optional user ROM for the importer and scenario runner checks")
 set(RAGE_RUN_ROOT "" CACHE PATH "Folder of the shared read only packs and run folders, required with RAGE_DECOMP_ROM")
-include(cmake/source_view.cmake)
+include(cmake/source_maps.cmake)
 project(MonkeyWars VERSION 1.1.0 LANGUAGES C CXX)
 # One LLVM major builds every platform: Linux, Windows (mingw-w64 runtime) and Android (NDK sysroot). No other compiler
 # family and no other Clang major is accepted. tools/ci/install-llvm.sh, CMakePresets.json and the toolchain files name it too.
@@ -50,9 +50,7 @@ endif()
 if(CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT MSVC)
     # Include the real roots for builds reached through symlinks. The build
     # maps come last so they win for builds nested under the source root.
-    # A compiler cache names the sources from the build directory (base_dir), so that form maps to the same place.
-    # It comes first: every map below is the more specific one.
-    cmake_path(RELATIVE_PATH CMAKE_SOURCE_DIR BASE_DIRECTORY "${CMAKE_BINARY_DIR}" OUTPUT_VARIABLE rage_relative_source)
+    # The relative name of cmake/source_maps.cmake comes first: every map below is the more specific one.
     set(rage_release_path_maps "-ffile-prefix-map=${rage_relative_source}=/src/monkeywars")
     foreach(kind SOURCE BINARY)
         set(root "${CMAKE_${kind}_DIR}")
@@ -72,7 +70,6 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT MSVC)
             endforeach()
         endif()
     endforeach()
-    list(APPEND rage_release_path_maps ${RAGE_SOURCE_VIEW_MAPS})
     foreach(map IN LISTS rage_release_path_maps)
         add_compile_options("$<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang>:${map}>"
                             "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:${map}>")
@@ -83,7 +80,6 @@ include(CTest)
 cmake_language(DEFER CALL include "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_layers.cmake")
 include(FetchContent)
 include(cmake/gpu.cmake)
-include(cmake/build_env.cmake)
 include(cmake/deps.cmake)
 # The directory of the manifest that holds the install facts and the dump table (cmake/install.cmake reads it).
 set(RAGE_PORT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/code/sys")

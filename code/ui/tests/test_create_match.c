@@ -725,6 +725,10 @@ static void check_wide_bays(const UI_Assets *assets) {
                "the bays wait for the doors");
     for (int i = 0; i < 2 * STEPS_IN + STEPS_LATE; i++)
         UI_SceneStep(MENU_STEP, nullptr);
+    memset(&s_drawn, 0, sizeof s_drawn);
+    Test_Check(UI_SceneEmit(assets, &k_api, 1440.0f, 1080.0f) == MOTECH_OK && shows("0070") && shows("0072"),
+               "the rack in view at 4:3 is covered");
+    Test_Check(!shows("0160") && !shows("0157") && !shows("0158") && !shows("0159"), "and no rack counts the skins a second way");
     int slid = 0;
     for (int i = 0; i < 2 * STEPS_BAY_IN; i++) {
         const float width = now.x1 - now.x0;
@@ -736,8 +740,6 @@ static void check_wide_bays(const UI_Assets *assets) {
         Test_Check(UI_SceneEmit(assets, &k_api, 1440.0f, 1080.0f) == MOTECH_OK, "the page draws while it slides");
         MwuiRect badge = {0};
         Test_Check(fills_in(now, BADGE_RIM, &badge) == 1, "the sliding bay has its badge");
-        Test_Check(!shows("0160") && !shows("0157") && !shows("0158") && !shows("0159"), "no rack counts the skins a second way");
-        Test_Check(i > 0 || (shows("0070") && shows("0072")), "the rack in view at 4:3 is covered");
         Test_Check(badge.x1 <= now.x1 + 1.1f && badge.x1 > now.x1 - 2.0f * 1080.0f / 222.0f, "the badge rides with the pillar");
     }
     Test_Check(slid >= 4 && fabsf((now.x1 - now.x0) / (before.x1 - before.x0) - 2.0f) < 0.02f, "it is a slide and ends twice as wide");

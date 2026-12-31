@@ -49,10 +49,10 @@ typedef struct RowLook {
     int top[2];
 } RowLook;
 
-/** The last look of each row holds the most there can be. */
-static const RowLook k_humans_looks[] = {{8, 24, {66, 0}}};
+/** The people have one look. The bots have one of a single line and one of two, for more than a line holds. */
+static const RowLook k_humans_look = {8, 24, {66, 0}};
 static const RowLook k_bots_looks[] = {{8, 24, {110, 0}}, {16, 17, {110, 130}}};
-static_assert(COM_SEAT_LOCAL_MAX == 8 && COM_SEAT_MAX == 16, "the last looks have a slot for every person and for every seat");
+static_assert(COM_SEAT_LOCAL_MAX == 8 && COM_SEAT_MAX == 16, "the looks have a slot for every person and for every seat");
 
 /** The page being built. It stays until the next build. */
 typedef struct Page {
@@ -159,16 +159,13 @@ static void add_row(const RowLook *look, const SteelSlot *kind, int count) {
 }
 
 /**
- * Finds how a row stands.
- * @param looks The looks of the row, whose last one holds the count.
- * @param count How many warriors it has.
- * @return The first look with room for them.
+ * Finds how the row of the bots stands.
+ * @param count How many bots it has.
+ * @return The look with room for them.
  */
-static const RowLook *look_for(const RowLook *looks, int count) {
-    while (count > looks->most) {
-        looks++;
-    }
-    return looks;
+static const RowLook *bots_look(int count) {
+    const int lines = count > k_bots_looks[0].most ? 1 : 0;
+    return &k_bots_looks[lines];
 }
 
 /**
@@ -198,12 +195,10 @@ static float count_y(const RowLook *look) {
  * row goes from its slots to the foot of its count, so the pointer and the highlight take the slots, the arrows and the count as one.
  * @param choice The choice.
  * @param id The row.
- * @param looks The looks of the row.
- * @param count How many warriors it has.
+ * @param look How the row stands.
  * @param step The rows its directions lead to.
  */
-static void add_turned(const HeadcountChoice *choice, int id, const RowLook *looks, int count, const MwuiStep *step) {
-    const RowLook *look = look_for(looks, count);
+static void add_turned(const HeadcountChoice *choice, int id, const RowLook *look, const MwuiStep *step) {
     const float top = ((float)look->top[0] - ROW_CLEAR) * STEEL_GRID_PX;
     const float half_w = 0.75f * STEEL_TEXEL * (float)STEEL_ARROW_DEEP, half_h = 0.75f * STEEL_TEXEL * (float)STEEL_ARROW_LONG;
     const MwuiCells left = Steel_Px(ARROW_LEFT_X - half_w, 0.0f, ARROW_LEFT_X + half_w, 2.0f * half_h);
@@ -250,13 +245,12 @@ static const MwuiNode *build(void *state, int *focus_id) {
     s_step = choice->step;
     s_page.count = SteelSquare_Build(s_page.node);
     add_small(0, STEEL_HEADING, "WARRIORS", STEEL_HEADING_LETTERS);
-    const RowLook *turned = bots ? k_bots_looks : k_humans_looks;
-    add_turned(choice, row, turned, bots ? count.bots : count.humans, &steps[0]);
-    const RowLook *humans = look_for(k_humans_looks, count.humans);
-    add_row(humans, bots ? &STEEL_SLOT_HUMAN_DIM : &STEEL_SLOT_HUMAN, count.humans);
-    add_count(bots ? 0 : row, count_y(humans), count.humans, "HUMAN");
+    const RowLook *turned = bots ? bots_look(count.bots) : &k_humans_look;
+    add_turned(choice, row, turned, &steps[0]);
+    add_row(&k_humans_look, bots ? &STEEL_SLOT_HUMAN_DIM : &STEEL_SLOT_HUMAN, count.humans);
+    add_count(bots ? 0 : row, count_y(&k_humans_look), count.humans, "HUMAN");
     if (bots) {
-        const RowLook *look = look_for(k_bots_looks, count.bots);
+        const RowLook *look = bots_look(count.bots);
         add_row(look, &STEEL_SLOT_BOT, count.bots);
         add_count(row, count_y(look), count.bots, "BOT");
     }

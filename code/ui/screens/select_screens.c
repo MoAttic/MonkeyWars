@@ -991,8 +991,9 @@ static void aim_panels(const UI_SelectState *state) {
     }
     for (int seat = 0; seat < UI_SELECT_SEATS; seat++) {
         const bool stands = aim_panel(&state->seat[seat], &s_panels[seat], chosen == 1);
+        const bool central = stands && s_panels[seat].large;
         open = open || stands;
-        middle = middle || (stands && s_panels[seat].large);
+        middle = middle || central;
     }
     for (int seat = 0; seat < UI_SELECT_SEATS; seat++) {
         const bool ready = seat_stands(&state->seat[seat]) && !state->seat[seat].choosing;

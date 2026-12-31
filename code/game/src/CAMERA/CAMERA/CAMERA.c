@@ -1098,6 +1098,26 @@ static f32 camera_frame_aspect(const GameplayCamera *camera) {
     return Camera_SeatAspect(camera);
 }
 
+/* The shape of the window a tour shows in, in pixels of the picture, or 0 for a camera that flies none: a cinematic over the whole
+ * picture is a film, and keeps its lens. The window is a box of the reference screen, which the target stretches. */
+static f32 camera_tour_aspect(const GameplayCamera *camera) {
+    uint32_t targetW = 0, targetH = 0;
+    if (Cinema_IsSequenceInWindow() == 0 || camera == &g_gameSession.players->rendering) {
+        return 0.0f;
+    }
+    const f32 screenW = (f32)g_hudReferenceViewportWidth, screenH = (f32)g_hudReferenceViewportHeight;
+    const bool sized = camera->viewWidth > 0.0f && camera->viewHeight > 0.0f;
+    const bool whole = camera->viewWidth >= screenW && camera->viewHeight >= screenH;
+    if (!sized || whole) {
+        return 0.0f;
+    }
+    Hud_TargetSize(&targetW, &targetH);
+    if (targetW == 0 || targetH == 0) {
+        return 0.0f; /* a minimized window shows nothing */
+    }
+    return camera->viewWidth / screenW * (f32)targetW / (camera->viewHeight / screenH * (f32)targetH);
+}
+
 /* Only actor-owned world cameras take the player's angle, in play and behind the pause menu (the pause frontend is
  * active while the paused world keeps drawing). Menus and the separate HUD projection use the original angle, and a
  * cinematic owns its lens for the whole sequence. */
@@ -1292,15 +1312,21 @@ void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     f32 verticalSlope = fovSine / cosf(fovy);
     const f32 baseHorizontalSlope = verticalSlope * CAMERA_FOVY_SHAPE;
     verticalSlope = baseHorizontalSlope / aspect;
+    f32 horizontalSlope = baseHorizontalSlope;
+    const f32 tourAspect = camera_tour_aspect(camera);
+    if (tourAspect > 0.0f) {
+        Camera_FitTour(baseHorizontalSlope, tourAspect, &verticalSlope, &horizontalSlope);
+    }
     verticalSlope = verticalSlope / camera->stretchY;
-    f32 horizontalSlope = baseHorizontalSlope / camera->stretchX;
+    horizontalSlope = horizontalSlope / camera->stretchX;
     fovy = Graphu64_ArcCos(sqrtf(1.0f / ((verticalSlope * verticalSlope) + 1.0f)));
     fovy = fovy * 57.295776f;
     const f32 farPlaneDistance = camera->farPlane;
     aspect = horizontalSlope / verticalSlope;
     f32 custom_fovy;
     const bool custom_fov = camera_custom_fovy(cameraOwner, zoomBlend, zoomFov, &custom_fovy);
-    const float filledAspect = Camera_FilledAspect(camera);
+    /* A tour is fitted to its window in the target already. */
+    const float filledAspect = tourAspect > 0.0f ? CAMERA_BASE_ASPECT : Camera_FilledAspect(camera);
     const CameraLens frameLens = {.fovy = fovy, .aspect = aspect, .zoomBlend = zoomBlend};
     camera_update_weapon_projection(camera, &frameLens, custom_fov || filledAspect != CAMERA_BASE_ASPECT, filledAspect,
                                     worldToViewMatrix);

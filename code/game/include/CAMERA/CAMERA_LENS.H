@@ -87,6 +87,20 @@ void Camera_FitLens(float surface_aspect, float *fovy, float *aspect);
  */
 void Camera_FitSlopes(float surface_aspect, float *vertical_slope, float *horizontal_slope);
 
+/** Width over height of the bay the cartridge shows the tour of an arena in, which its lens is framed for. */
+#define CAMERA_TOUR_ASPECT (66.0f / 79.0f)
+
+/**
+ * Finds the slopes of the lens of a tour in a window of any shape. The bay of the cartridge has the picture of the cartridge. A wider
+ * window keeps its height and shows more at the sides, and a slimmer one keeps its width and shows more above and below, so a window
+ * always holds the whole picture of the bay and never stretches it.
+ * @param base_slope The slope across the lens has on the cartridge, positive.
+ * @param window_aspect Width over height of the window in pixels of the picture, positive.
+ * @param vertical_slope Receives the vertical slope.
+ * @param horizontal_slope Receives the horizontal slope.
+ */
+void Camera_FitTour(float base_slope, float window_aspect, float *vertical_slope, float *horizontal_slope);
+
 /**
  * Holds the first person weapon at the right edge of a wider surface and at the bottom edge of a taller one, after its
  * projection was fitted with Camera_FitLens.

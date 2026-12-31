@@ -89,6 +89,12 @@ void Camera_FitSlopes(float surface_aspect, float *vertical_slope, float *horizo
     else *vertical_slope /= wider;
 }
 
+void Camera_FitTour(float base_slope, float window_aspect, float *vertical_slope, float *horizontal_slope)
+{
+    *vertical_slope = base_slope / fminf(window_aspect, CAMERA_TOUR_ASPECT);
+    *horizontal_slope = *vertical_slope * window_aspect;
+}
+
 void Camera_AnchorWeapon(float mf[16], float surface_aspect)
 {
     const float wider = surface_aspect / CAMERA_BASE_ASPECT;

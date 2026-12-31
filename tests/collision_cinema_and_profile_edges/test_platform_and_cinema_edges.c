@@ -452,6 +452,9 @@ static void check_viewports(void) {
         Test_Check(camera.viewWidth == (float)w && camera.viewHeight == (float)h &&
                        camera.viewLeft == (float)-w,
                    "the started sequence hands its viewport to the camera");
+        Cinema_SetViewport(w, h, 7, 11);
+        Test_Check(camera.viewLeft == 7.0f && camera.viewTop == 11.0f && camera.viewWidth == (float)w,
+                   "a window that moves takes the running camera with it");
         Cinema_SuspendViewport();
         Cinema_SuspendViewport();
         Test_Check(camera.viewWidth == 1.0f && camera.viewHeight == 1.0f,

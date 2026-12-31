@@ -4,7 +4,7 @@
 if(NOT TARGET rw_engine)
     return()
 endif()
-foreach(name look split effects determinism slow_turn stick_turn walk_look listeners)
+foreach(name look split effects determinism slow_turn stick_turn walk_look listeners tour)
     set(target test_camera_view_${name})
     add_executable(${target} "test_${name}.c")
     target_compile_features(${target} PRIVATE c_std_23)

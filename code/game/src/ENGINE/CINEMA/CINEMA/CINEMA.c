@@ -251,8 +251,11 @@ static void Cinema_ApplyViewport(const int viewport[4]) {
     record->loopBounds[1] = viewport[0];
     record->loopBounds[3] = viewport[2];
     record->loopBounds[4] = viewport[3];
+    if (record->sequenceStarted == 0) {
+        return;
+    }
     camera = g_gameSession.players->active.head;
-    if (camera != 0 && record->sequenceStarted != 0) {
+    if (camera != 0) {
         camera->viewWidth = (f32)viewport[0];
         camera->viewHeight = (f32)viewport[1];
         camera->viewLeft = (f32)viewport[2];
@@ -290,9 +293,8 @@ void Cinema_ResumeViewport(void) {
     }
 }
 
-/** Store four incoming words into the global record's tail fields. */
+/** Asks for the viewport of the sequence. One that runs already moves there at once. */
 void Cinema_SetViewport(int viewportWidth, int viewportHeight, int viewportLeft, int viewportTop) {
-    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     /* A viewport of no size would give the sequence camera an aspect that is no number: hold it at one pixel. */
     if (viewportWidth < 1 || viewportHeight < 1) {
         viewportWidth = 1;
@@ -306,10 +308,8 @@ void Cinema_SetViewport(int viewportWidth, int viewportHeight, int viewportLeft,
         s_viewportAskedValid = 1;
         return;
     }
-    record->loopBounds[2] = viewportHeight;
-    record->loopBounds[1] = viewportWidth;
-    record->loopBounds[3] = viewportLeft;
-    record->loopBounds[4] = viewportTop;
+    const int asked[4] = {viewportWidth, viewportHeight, viewportLeft, viewportTop};
+    Cinema_ApplyViewport(asked);
 }
 
 void Cinema_AddMessage(const char *goal) {

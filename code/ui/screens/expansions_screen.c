@@ -134,7 +134,9 @@ static bool turn_row(int id) {
 /** Opens the showcase of the pack of a row. A row with none to show sounds the refusal. */
 static void open_row(int id) {
     const size_t place = (size_t)(id - EXPANSIONS_ROW_PACK);
-    if (Expansions_Holds(id) && (!s_hooks.open || !s_hooks.open(s_hooks.ctx, place)))
+    if (!Expansions_Holds(id))
+        return;
+    if (!s_hooks.open || !s_hooks.open(s_hooks.ctx, place))
         UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_REFUSE);
 }
 

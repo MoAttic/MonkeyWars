@@ -76,7 +76,8 @@ static inline bool Pack_PartShown(const Pack_Additive *pack, Pack_Part part, siz
         failed = pack->arenas[at].failed;
         hidden = pack->arenas[at].hidden;
     }
-    return !failed && !boss && (pack->off || !hidden);
+    const bool listed = pack->off || !hidden;
+    return !failed && !boss && listed;
 }
 
 /** Counts the entries of a part that are shown. */

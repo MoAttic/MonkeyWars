@@ -489,27 +489,44 @@ static bool stand(const Shape *shape, int id) {
     return true;
 }
 
+/** Takes a press or a wheel on the tab of a part. A wheel up shows the rows above. */
+static bool tab_act(const Shape *shape, int part, const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_ADJUST)
+        return scroll_part(shape, part, action->delta > 0 ? -1 : 1);
+    if (action->kind != MWUI_ACT_ACTIVATE)
+        return false;
+    const bool below = s_scroll[part] + visible_rows(shape) < rows_of(shape, part);
+    return scroll_part(shape, part, below ? 1 : -1);
+}
+
+/** Takes the cursor or a press on a row that is no tab. */
+static bool row_act(const Shape *shape, const MwuiAction *action) {
+    const bool points = action->kind == MWUI_ACT_FOCUS;
+    if (!points && action->kind != MWUI_ACT_ACTIVATE)
+        return false;
+    if (points && action->id == PACK_ROW_BACK) {
+        s_on_back = true;
+        return false;
+    }
+    return stand(shape, action->id);
+}
+
+/** Tells whether an action leaves the screen: BACK, or a press on GO BACK. */
+static bool leaves(const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_BACK)
+        return true;
+    return action->kind == MWUI_ACT_ACTIVATE && action->id == PACK_ROW_BACK;
+}
+
 int PackScreen_Action(const MwuiAction *action) {
     if (!action)
         return MOTECH_ERR_INVALID;
-    const bool pressed = action->kind == MWUI_ACT_ACTIVATE;
-    if (action->kind == MWUI_ACT_BACK || (pressed && action->id == PACK_ROW_BACK))
+    if (leaves(action))
         return UI_ScreenClose(PACK_SCREEN_OWNER);
     const Shape shape = shape_of(shown_pack());
     const int part = action->id - PACK_ROW_TAB;
-    bool moved = false;
-    if (part >= 0 && part < PACK_PART_COUNT) {
-        const bool below = s_scroll[part] + visible_rows(&shape) < rows_of(&shape, part);
-        if (pressed)
-            moved = scroll_part(&shape, part, below ? 1 : -1);
-        else if (action->kind == MWUI_ACT_ADJUST)
-            moved = scroll_part(&shape, part,
-                                action->delta > 0 ? -1 : 1); /* a wheel up shows the rows above */
-    } else if (action->kind == MWUI_ACT_FOCUS && action->id == PACK_ROW_BACK) {
-        s_on_back = true;
-    } else if (pressed || action->kind == MWUI_ACT_FOCUS) {
-        moved = stand(&shape, action->id);
-    }
+    const bool tab = part >= 0 && part < PACK_PART_COUNT;
+    const bool moved = tab ? tab_act(&shape, part, action) : row_act(&shape, action);
     return moved ? UI_ScreenRefresh(PACK_SCREEN_OWNER) : MOTECH_OK;
 }
 

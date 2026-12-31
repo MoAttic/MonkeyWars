@@ -10,6 +10,7 @@
 #include "assets/pack_additive.h"
 #include "assets/pack_unlock.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include "ui/screens.h"
 #include "ui/screens/content_screen.h"
@@ -68,14 +69,14 @@ static void make(int people, int guns, int places) {
                              .arenas = s_places,
                              .arena_count = (size_t)places};
     for (int i = 0; i < MOST; ++i) {
-        (void)snprintf(s_people[i].id, sizeof s_people[i].id, "p%d", i);
-        (void)snprintf(s_people[i].name, sizeof s_people[i].name, "made:p%d", i);
-        (void)snprintf(s_people[i].title, sizeof s_people[i].title, "person %d", i);
-        (void)snprintf(s_guns[i].id, sizeof s_guns[i].id, "w%d", i);
-        (void)snprintf(s_guns[i].name, sizeof s_guns[i].name, "made:w%d", i);
-        (void)snprintf(s_guns[i].title, sizeof s_guns[i].title, "gun %d", i);
-        (void)snprintf(s_places[i].id, sizeof s_places[i].id, "l%d", i);
-        (void)snprintf(s_places[i].title, sizeof s_places[i].title, "place %d", i);
+        Com_Text(s_people[i].id, sizeof s_people[i].id, "p%d", i);
+        Com_Text(s_people[i].name, sizeof s_people[i].name, "made:p%d", i);
+        Com_Text(s_people[i].title, sizeof s_people[i].title, "person %d", i);
+        Com_Text(s_guns[i].id, sizeof s_guns[i].id, "w%d", i);
+        Com_Text(s_guns[i].name, sizeof s_guns[i].name, "made:w%d", i);
+        Com_Text(s_guns[i].title, sizeof s_guns[i].title, "gun %d", i);
+        Com_Text(s_places[i].id, sizeof s_places[i].id, "l%d", i);
+        Com_Text(s_places[i].title, sizeof s_places[i].title, "place %d", i);
         s_places[i].level = (uint32_t)(PACK_LEVEL_FIRST + i);
     }
 }
@@ -220,7 +221,7 @@ static void check_scroll(void) {
  * it stands. */
 static void check_levels(void) {
     make(0, 0, 4);
-    (void)snprintf(s_places[1].portrait, sizeof s_places[1].portrait, "%s", "textures/place.png");
+    Com_Text(s_places[1].portrait, sizeof s_places[1].portrait, "%s", "textures/place.png");
     open_on(PACK_PART_LEVELS, nullptr);
     const PackScreenShown first = shown();
     Test_Check(first.part == PACK_PART_LEVELS && first.number == -1, "a level has no model");

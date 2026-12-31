@@ -252,6 +252,32 @@ static void trial_pair(void) {
     Test_Check(search() == &s_players[0], "a turret of the level has no owner and fires at all");
 }
 
+/** In a regular Trial with two players the turret of an opponent fires at every person and at the partner, with and without
+ * teams, and the turret of a person fires at the opponent. Without teams all fighters hold the same rank. */
+static void trial_opponents(void) {
+    enum { FIRST = 0, SECOND = 1, OPPONENT = 2, FIGHTERS = 3 };
+    for (int row = 0; row < 4; ++row) {
+        const bool teams = row & 1, partnered = row & 2;
+        for (int target = FIRST; target < FIGHTERS; ++target) {
+            place(1);
+            g_gameSettings.controllerMode = PARTNER_MODE_TWO_PLAYER;
+            g_gameSettings.counters.teams = teams;
+            for (int i = 0; i < FIGHTERS; ++i) {
+                const bool bot = i == OPPONENT || (i == SECOND && partnered);
+                g_gameSettings.playerSettings[i] = (Shared_PlayerSettingsRecord){
+                    .enabled = 1, .locked = bot, .rank = teams && i == OPPONENT,
+                    .partner = bot && i == SECOND ? PARTNER_CHOSEN : PARTNER_NONE};
+            }
+            const int owner = target == OPPONENT ? FIRST : OPPONENT;
+            s_self.record = &g_gameSettings.playerSettings[owner];
+            s_self.computerControlled = s_self.record->locked;
+            s_players[0].record = &g_gameSettings.playerSettings[target];
+            s_players[0].computerControlled = s_players[0].record->locked;
+            Test_Check(search() == &s_players[0], "the turret of an opponent and those of the players fire at the other side");
+        }
+    }
+}
+
 static void tracking_and_turn_limit(void) {
     place(0);
     s_turret.player.actor.yaw = 1.0f;
@@ -381,6 +407,7 @@ static void health_and_lifetime(void) {
 int main(void) {
     target_search();
     trial_pair();
+    trial_opponents();
     tracking_and_turn_limit();
     clamped_turn();
     signed_angle();

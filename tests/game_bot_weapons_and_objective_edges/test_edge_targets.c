@@ -297,6 +297,62 @@ static void partner_guards_monkey(void) {
                "a bot that is no partner counts Player 1 among its enemies and fights the nearest");
 }
 
+/** Tells whether a bot that fights a player goes on with it when it has no other to pick. */
+static bool keeps_fighting(AiController *brain, SharedPlayer *player) {
+    brain->candidateCount = 0;
+    brain->target = &player->actor;
+    (void)Target_UpdateTargetSelection(brain);
+    return brain->target == &player->actor;
+}
+
+/** Tells whether a bot takes a player as a candidate and notices it. */
+static bool hunts(AiController *brain, const SharedPlayer *player) {
+    (void)Nav_CollectEnemyTargets(brain);
+    for (int i = 0; i < brain->candidateCount; ++i) {
+        if (brain->candidates[i] == (const void *)player) {
+            return brain->candidateAccepted[i] != 0;
+        }
+    }
+    return false;
+}
+
+/** In a regular Trial with two players the opponents hunt every person and the partner, with and without teams. Without teams
+ * all fighters hold the same rank, which then says nothing. The partner and the people are never each other's targets. */
+static void trial_opponents(void) {
+    enum { FIRST = 0, SECOND = 1, OPPONENTS = 2, FIGHTERS = 4 };
+    for (int row = 0; row < 4; ++row) {
+        const bool teams = row & 1, partnered = row & 2;
+        seat(FIGHTERS);
+        g_gameSettings.controllerMode = PARTNER_MODE_TWO_PLAYER;
+        g_gameSettings.counters.teams = teams;
+        for (int i = 0; i < FIGHTERS; ++i) {
+            const bool person = i == FIRST || (i == SECOND && !partnered);
+            s_players[i].computerControlled = !person;
+            s_players[i].record->enabled = 1;
+            s_players[i].record->locked = !person;
+            s_players[i].record->rank = teams && i >= OPPONENTS;
+        }
+        s_players[SECOND].record->partner = partnered ? PARTNER_CHOSEN : PARTNER_NONE;
+        for (int bot = OPPONENTS; bot < FIGHTERS; ++bot) {
+            for (int player = FIRST; player <= SECOND; ++player) {
+                Test_Check(hunts(&s_brains[bot], &s_players[player]), "an opponent takes both players as targets");
+                Test_Check(keeps_fighting(&s_brains[bot], &s_players[player]), "and goes on fighting either of them");
+            }
+            const int other = OPPONENTS + FIGHTERS - 1 - bot;
+            Test_Check(hunts(&s_brains[bot], &s_players[other]) == !teams &&
+                           keeps_fighting(&s_brains[bot], &s_players[other]) == !teams,
+                       "opponents fight each other only without teams");
+        }
+        if (partnered) {
+            Test_Check(!hunts(&s_brains[SECOND], &s_players[FIRST]) && !keeps_fighting(&s_brains[SECOND], &s_players[FIRST]),
+                       "the partner never turns on the person");
+            Test_Check(hunts(&s_brains[SECOND], &s_players[OPPONENTS]) &&
+                           keeps_fighting(&s_brains[SECOND], &s_players[OPPONENTS]),
+                       "and fights the opponents");
+        }
+    }
+}
+
 static void nearest_and_ties(void) {
     seat(SEATS);
     AiController *brain = &s_brains[0];
@@ -416,6 +472,7 @@ int main(void) {
     scoring_bands();
     sight_limit();
     partner_guards_monkey();
+    trial_opponents();
     nearest_and_ties();
     selection();
     flag_marker();

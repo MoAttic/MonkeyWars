@@ -23,7 +23,8 @@
 #include "match_roles.h"
 #include "test_check.h"
 
-enum { KILLER, VICTIM, PLAYERS, LINES = 8, LINE_SIZE = 32, LAST_SEAT = COM_SEAT_MAX - 1 };
+enum { KILLER, VICTIM, PLAYERS };
+enum { LINES = 8, LINE_SIZE = 32, LAST_SEAT = COM_SEAT_MAX - 1 };
 
 /** Who plays a player, and whether the player has a view. */
 typedef enum Watch { PERSON, WATCHED_BOT, UNSEEN_BOT, WATCHES } Watch;
@@ -163,14 +164,15 @@ static void check_death(Watch watch, int index) {
 
 /** The tint of a stunned body: blue, or green for the other stun, and as strong for everyone. */
 static void check_stun(Watch watch, bool green) {
-    enum { GREEN_STUN = 0x4000, TINT = 70, COLOR = 150, FILL = 3 };
+    enum { GREEN_STUN = 0x4000, TINT = 70, FILL = 3 };
+    const float full = 150.0f;
     Lookup lookup = {0};
     seat(ROLES_NONE, watch);
     s_players[VICTIM].jumpCooldown = 1.0f;
     s_players[VICTIM].fxFlags = green ? GREEN_STUN : 0;
     Player_DrawPlayerBodyAndWeapon(&s_players[VICTIM].actor, NULL, (struct ActorRenderSettings *)&lookup);
     Test_Check(s_seen.draws == 1 && s_seen.fill == FILL, "a stunned body is drawn once with a tint");
-    Test_Check(s_seen.tint[0] == 0.0f && s_seen.tint[1] == (green ? COLOR : 0) && s_seen.tint[2] == (green ? 0 : COLOR),
+    Test_Check(s_seen.tint[0] == 0.0f && s_seen.tint[1] == (green ? full : 0.0f) && s_seen.tint[2] == (green ? 0.0f : full),
                "the tint has the colour of the stun");
     Test_Check(s_seen.tint[3] == TINT, "the tint can be seen on a person, a watched bot and any other bot");
     Test_Check(g_menuModelFillEnabled == 0, "the tint ends with the body");

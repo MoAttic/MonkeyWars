@@ -1010,12 +1010,14 @@ static const HudRecord *falls_drawn(int seat) {
 
 /** Whether two draws show the same digit. */
 static bool same_digit(const HudRecord *a, const HudRecord *b) {
-    return a->resource == b->resource && a->entry == b->entry && memcmp(a->uv, b->uv, sizeof a->uv) == 0;
+    return a->resource == b->resource && a->entry == b->entry && a->uv[0] == b->uv[0] && a->uv[1] == b->uv[1] &&
+           a->uv[2] == b->uv[2] && a->uv[3] == b->uv[3];
 }
 
 /** A boss room of a run counts the falls of the people. The view of their partner shows that count, and a bot of no side none. */
 static void check_watched_falls(void) {
-    enum { PERSON, PARTNER, FALLS_LEFT = 4 };
+    enum { PERSON, PARTNER };
+    enum { FALLS_LEFT = 4 };
     const Run run = {640, 480, 480, 360, 2, 60, 1};
     CPlayerPool *const pool = &g_gameSession.menu[0];
     reset(&run, 0xA5);

@@ -11,7 +11,8 @@
 #define HUD_PER_REF_H (1.0f / HUD_REF_H)
 
 /* The credits text is laid out on a grid 5/4 as wide as the reference width. */
-#define HUD_CREDITS_GRID_W (HUD_REF_W * 5 / 4)
+#define HUD_CREDITS_GRID_W 355
+_Static_assert(HUD_CREDITS_GRID_W == HUD_REF_W * 5 / 4, "the credits grid is 5/4 of the reference width");
 #define HUD_PER_CREDITS_GRID_W (1.0f / HUD_CREDITS_GRID_W)
 
 /* The credits text keeps this margin from the left, in reference pixels. */

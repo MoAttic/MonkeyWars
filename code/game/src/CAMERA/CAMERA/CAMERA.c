@@ -2108,7 +2108,7 @@ extern s32 g_creditsTextDrawingEnabled;
 static f32 message_glyph_rows(const u8 *text) {
     f32 rows = 0.0f;
     for (; *text != '\0' && *text != '\n'; text++) {
-        R_FontGlyph glyph;
+        R_FontGlyph glyph = {0};
         if (R_FontLookup(g_creditsTextDrawingEnabled, *text == ' ' ? '0' : *text, &glyph)) {
             rows = fmaxf(rows, (f32)glyph.height);
         }

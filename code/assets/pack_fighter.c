@@ -30,8 +30,12 @@ enum { KEY_FLOATS = 7, FILE_BYTES = 256 };
 #define BOX_LEAST_HALF 0.02f        /* metres, so a flat piece of skin still gets a solid box */
 
 static_assert((int)PACK_CLIP_COUNT == (int)PACK_MOVE_NAMES, "a clip for each named move");
-static_assert((int)PACK_TAG_COUNT == (int)MOTECH_TAG_COUNT && (int)PACK_TAG_FLAG == (int)MOTECH_TAG_FLAG, "the tags of a rig");
 static_assert(MOTECH_CLIP_KEY_FLOATS == KEY_FLOATS && MOTECH_RIG_NAME_MAX <= PACK_ID_BYTES, "the keys and the names of a rig");
+
+/* The sockets in the order of Pack_TagId and the one mask that a rig must have. */
+static const char *const SOCKETS[PACK_TAG_COUNT] = {"tag_weapon", "tag_muzzle", "tag_head", "tag_chest", "tag_flag"};
+static const char *const MASKS[] = {"upper"};
+static const MoTechRigNames NAMES = {SOCKETS, PACK_TAG_COUNT, MASKS, 1};
 
 typedef struct {
     const MoTechVfs *vfs;
@@ -200,11 +204,12 @@ static int take_rig(Reader *r, const MoTechRig *rig)
         const MoTechPose own = game_pose(joint->position, joint->rotation);
         f->joints[i] = (MoTechSkeletonJoint){.name = joint->name, .parent = joint->parent};
         f->stance[i] = joint->parent < 0 ? own : placed(f->stance[joint->parent], own.position, own.rotation);
-        f->upper[i] = joint->half_upper ? 1.0f : 0.0f;
+        f->upper[i] = (joint->masks & 1u) ? 1.0f : 0.0f;
     }
     for (size_t t = 0; t < PACK_TAG_COUNT; ++t) {
-        const MoTechPose own = game_pose(rig->tags[t].position, rig->tags[t].rotation);
-        f->tags[t] = (Pack_Tag){rig->tags[t].joint, own.position, own.rotation};
+        const MoTechRigSocket *socket = &rig->sockets[t];
+        const MoTechPose own = game_pose(socket->position, socket->rotation);
+        f->tags[t] = (Pack_Tag){socket->joint, own.position, own.rotation};
     }
     return MOTECH_OK;
 }
@@ -217,7 +222,7 @@ static int read_rig(Reader *r, const char *directory, MoTechRig *rig)
     int status = slurp(r, &bytes, &size);
     if (status != MOTECH_OK) return status;
     MoTechPackFault fault = {0};
-    status = told(r, motech_rig_read(bytes, size, rig, &fault), &fault);
+    status = told(r, motech_rig_read(bytes, size, &NAMES, rig, &fault), &fault);
     motech_vfs_free(bytes);
     return status == MOTECH_OK ? take_rig(r, rig) : status;
 }

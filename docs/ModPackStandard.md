@@ -127,12 +127,12 @@ An entry of `characters` has `model`, `moves` (the clips it brings), the optiona
 | File | Schema | Content |
 |---|---|---|
 | `models/<pack>/<character>.glb` | glTF | mesh, skin and materials |
-| `data/<pack>/<character>/rig.json` | `motech.rig/1` | joints, tags, the upper and the lower body |
+| `data/<pack>/<character>/rig.json` | `motech.rig/1` | joints, sockets, the `upper` mask |
 | `data/<pack>/<character>/clips.json` | `motech.clips/1` | the rows of the clips, whose `tracks` hold the keys |
 | `data/<pack>/<character>/ragdoll.json` | `motech.ragdoll/1` | the bones that fall, see [Ragdolls.md](Ragdolls.md) |
 
-- Tags, all required: `tag_weapon`, `tag_muzzle`, `tag_head`, `tag_chest`, `tag_flag`. `tag_weapon` lies in the right palm with
-  +z along the barrel and +y up. Every weapon is held there.
+- Sockets, required: `tag_weapon`, `tag_muzzle`, `tag_head`, `tag_chest`, `tag_flag`. Mask `upper`. `tag_weapon` is in the
+  right palm, +z along the barrel, +y up. It holds all weapons.
 - Clips: `portrait`, `idle_breath`, `run`, `run_back`, `strafe_left`, `strafe_right`, `jump`, `climb`, `swim_idle`,
   `swim_forward`, `shoot`, `swing`, `stab`, `throw`, `pain`, `death`. A character that lacks one is refused.
 - Tracks: `MTCL`, then the version 1, the joint count and the clip count as little endian 32 bit words. At the `offset` of a

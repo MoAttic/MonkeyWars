@@ -12,7 +12,7 @@
 #define EDITED(name, from, into) ((Change){.file = (name), .find = (from), .put = (into)})
 #define TURN "\"rotation\":[0,0,0,1]"
 #define JOINT(name, parent, at) "{\"name\":\"" name "\",\"parent\":" parent ",\"position\":[" at "]," TURN "}"
-#define TAG(tag, joint) "{\"tag\":\"" tag "\",\"joint\":\"" joint "\",\"position\":[0,0,0]," TURN "}"
+#define SOCKET(name, joint) "{\"name\":\"" name "\",\"joint\":\"" joint "\",\"position\":[0,0,0]," TURN "}"
 #define BONE(name, parent, anatomy)                                                                                    \
     "{\"bone\":\"" name "\",\"parent\":" parent ",\"anatomy\":\"" anatomy "\",\"mass\":1,\"strength\":0.5}"
 
@@ -24,10 +24,10 @@ bool Builtin_HasImage(const char *path)
 }
 
 static const char RIG[] = "{\"schema\":\"motech.rig/1\",\"joints\":[" JOINT("hips", "-1", "0,1,0") "," JOINT(
-    "spine", "0", "0,0.5,0") "," JOINT("head", "1", "0.5,0,0") "],\"tags\":["
-    "{\"tag\":\"tag_weapon\",\"joint\":\"head\",\"position\":[0.1,0.2,0.3],\"rotation\":[0.5,0.5,0.5,0.5]},"
-    TAG("tag_muzzle", "head") "," TAG("tag_head", "head") "," TAG("tag_chest", "spine") "," TAG("tag_flag", "spine")
-    "],\"upper\":[\"spine\",\"head\"],\"lower\":[\"hips\"]}";
+    "spine", "0", "0,0.5,0") "," JOINT("head", "1", "0.5,0,0") "],\"sockets\":["
+    "{\"name\":\"tag_weapon\",\"joint\":\"head\",\"position\":[0.1,0.2,0.3],\"rotation\":[0.5,0.5,0.5,0.5]},"
+    SOCKET("tag_muzzle", "head") "," SOCKET("tag_head", "head") "," SOCKET("tag_chest", "spine") ","
+    SOCKET("tag_flag", "spine") "],\"masks\":[{\"name\":\"upper\",\"joints\":[\"spine\",\"head\"]}]}";
 static const char DOLL[] = "{\"schema\":\"motech.ragdoll/1\",\"joints\":[" BONE("hips", "-1", "root") ","
     BONE("spine", "0", "spine") "," BONE("head", "1", "neck") "]}";
 static const char MODEL[] =

@@ -61,19 +61,20 @@ static void write_text(const char *name, const char *text)
 
 static void write_rig(void)
 {
-    static const char *const tags[] = {"tag_weapon", "tag_muzzle", "tag_head", "tag_chest", "tag_flag"};
+    static const char *const sockets[] = {"tag_weapon", "tag_muzzle", "tag_head", "tag_chest", "tag_flag"};
     char text[4096];
-    int n = snprintf(text, sizeof text, "{\"schema\":\"motech.rig/1\",\"upper\":[\"head\"],\"lower\":[\"hips\"],\"joints\":[");
+    int n = snprintf(text, sizeof text,
+                     "{\"schema\":\"motech.rig/1\",\"masks\":[{\"name\":\"upper\",\"joints\":[\"head\"]}],\"joints\":[");
     for (int j = 0; j < JOINTS; ++j) {
         const float *hips = PLACES[0], *at = PLACES[j];
         n += snprintf(text + n, sizeof text - (size_t)n,
                       "%s{\"name\":\"%s\",\"parent\":%d,\"position\":[%g,%g,%g],\"rotation\":[0,0,0,1]}", j ? "," : "", NAMES[j],
                       j ? 0 : -1, (double)(at[0] - (j ? hips[0] : 0)), (double)(at[1] - (j ? hips[1] : 0)), (double)at[2]);
     }
-    n += snprintf(text + n, sizeof text - (size_t)n, "],\"tags\":[");
+    n += snprintf(text + n, sizeof text - (size_t)n, "],\"sockets\":[");
     for (int t = 0; t < 5; ++t)
         n += snprintf(text + n, sizeof text - (size_t)n,
-                      "%s{\"tag\":\"%s\",\"joint\":\"head\",\"position\":[0,0,0],\"rotation\":[0,0,0,1]}", t ? "," : "", tags[t]);
+                      "%s{\"name\":\"%s\",\"joint\":\"head\",\"position\":[0,0,0],\"rotation\":[0,0,0,1]}", t ? "," : "", sockets[t]);
     format_text(text + n, sizeof text - (size_t)n, "]}");
     write_text("rig.json", text);
     write_text("ragdoll.json", "{\"schema\":\"motech.ragdoll/1\",\"joints\":[{\"bone\":\"hips\",\"parent\":-1,\"anatomy\":\"root\","

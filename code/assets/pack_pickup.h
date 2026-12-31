@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The registry of what fighters pick up (motech.pickup/1): how each pickup looks, moves, shines and sounds.
+ * @module The registry of what fighters pick up (monkeywars.pickup/1): how each pickup looks, moves, shines and sounds.
  *
  * A set belongs to one pack. The set of the game has the empty pack id and is written in pack_pickup_base.c. An additive pack
  * brings its own in data/<pack>/pickups.json. Both pass the one check of Pack_PickupsRegister. A set never says what a pickup
@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 /** The schema member of data/<pack>/pickups.json. */
-#define PACK_PICKUP_SCHEMA "motech.pickup/1"
+#define PACK_PICKUP_SCHEMA "monkeywars.pickup/1"
 
 enum {
     PACK_PICKUPS_MOST = 256,

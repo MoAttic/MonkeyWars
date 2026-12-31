@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module A whole motech.weapon/1 document of a made up weapon, in named pieces, so that a test can swap one for a bad one.
+ * @module A whole monkeywars.weapon/1 document of a made up weapon, in named pieces, so that a test can swap one for a bad one.
  */
 #ifndef PACK_WEAPON_FIXTURE_H
 #define PACK_WEAPON_FIXTURE_H
 
-#define FX_ARMS_HEAD(id) "\"schema\":\"motech.weapon/1\",\"id\":\"" id "\","
+#define FX_ARMS_HEAD(id) "\"schema\":\"monkeywars.weapon/1\",\"id\":\"" id "\","
 /* The pool that the weapon draws on, as text of pack.json and as the reader gets it. It takes the keys 1 and 2 from its fallback. */
 #define FX_ARMS_POOLS                                                                                                  \
     "\"ammo_pools\":[{\"id\":\"cells\",\"title\":\"Cells\",\"max\":60,\"start\":24,\"pickup_amount\":12,"            \

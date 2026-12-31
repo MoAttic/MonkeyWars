@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The registry of the pickups (motech.pickup/1): the set of the game, the reader with every refusal, and which look answers for
+/* The registry of the pickups (monkeywars.pickup/1): the set of the game, the reader with every refusal, and which look answers for
  * a theme and a mode. */
 #include "assets/pack_pickup.h"
 
@@ -17,7 +17,7 @@
 #define ICON ",\"icon\":\"images/fixture/medkit.png\""
 
 static const char document[] =
-    "{\"schema\":\"motech.pickup/1\",\"pack\":\"fixture\",\"pickups\":["
+    "{\"schema\":\"monkeywars.pickup/1\",\"pack\":\"fixture\",\"pickups\":["
     "{\"id\":\"health_25\",\"role\":\"health\",\"base\":" LOOK("base", ICON LIGHT) ",\"singleplayer\":" LOOK("solo", "")
     ",\"multiplayer\":" LOOK("arena", "") "},"
     "{\"id\":\"ammo_bullets\",\"role\":\"ammo\",\"base\":" LOOK("clip", "") ",\"singleplayer\":" LOOK("solo", "") "},"
@@ -208,7 +208,8 @@ static void test_refusals(void)
     static const struct {
         const char *from, *to, *word;
     } rows[] = {
-        {"motech.pickup/1", "motech.pickup/2", "not a motech.pickup/1"},
+        {"monkeywars.pickup/1", "monkeywars.pickup/2", "not a monkeywars.pickup/1"},
+        {"monkeywars.pickup/1", "motech.pickup/1", "not a monkeywars.pickup/1"},
         {"\"pack\":\"fixture\"", "\"pack\":\"other\"", "of this pack"},
         {"\"pickups\":[", "\"spare\":1,\"pickups\":[", "of this pack"},
         {"\"id\":\"health_25\"", "\"id\":\"Health 25\"", "the id is malformed"},

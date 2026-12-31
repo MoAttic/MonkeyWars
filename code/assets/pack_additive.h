@@ -98,7 +98,7 @@ static inline bool Pack_CharacterOffered(const Pack_Character *character)
     return !character->hidden && !character->boss;
 }
 
-/** One weapon of a pack, with all that its document says (motech.weapon/1). */
+/** One weapon of a pack, with all that its document says (monkeywars.weapon/1). */
 typedef struct Pack_Weapon {
     Pack_WeaponSpec spec; /* first: it has the widest alignment, so an array of weapons has no hole */
     char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], title[40];

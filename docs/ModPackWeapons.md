@@ -6,8 +6,8 @@ The weapon part of the [mod pack standard](ModPackStandard.md). An entry of `wea
 {"id": "zapper", "title": "Zapper", "order": 1, "weapon": "data/fixture/zapper/weapon.json"}
 ```
 
-`weapon.json` is `motech.weapon/1`. Its JSON Schema, with the span of every number, is
-[motech.weapon.1.schema.json](../code/assets/schemas/motech.weapon.1.schema.json). The weapon is offered on the Weapon
+`weapon.json` is `monkeywars.weapon/1`. Its JSON Schema, with the span of every number, is
+[monkeywars.weapon.1.schema.json](../code/assets/schemas/monkeywars.weapon.1.schema.json). The weapon is offered on the Weapon
 Loadout page, drawn by Quickmatch and carried by bots. Its sounds stand in the cue table under the owner kind `weapon`.
 
 `attack` changes how the body of a fighter moves and nothing about a hit.

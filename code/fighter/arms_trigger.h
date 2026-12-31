@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The hands of a pack weapon and the flight of what it throws, as plain steps over the numbers of motech.weapon/1.
+ * @module The hands of a pack weapon and the flight of what it throws, as plain steps over the numbers of monkeywars.weapon/1.
  * Nothing here knows the game: the caller brings the time, the trigger and the rounds, and carries out what a step answers.
  */
 #ifndef ARMS_TRIGGER_H

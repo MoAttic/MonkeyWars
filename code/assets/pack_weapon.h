@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The document of one pack weapon, data/<pack>/<weapon>/weapon.json (motech.weapon/1). The schema is
- * code/assets/schemas/motech.weapon.1.schema.json. Lengths are metres, times seconds, angles degrees and damage health points.
+ * @module The document of one pack weapon, data/<pack>/<weapon>/weapon.json (monkeywars.weapon/1). The schema is
+ * code/assets/schemas/monkeywars.weapon.1.schema.json. Lengths are metres, times seconds, angles degrees and damage health points.
  */
 #ifndef PACK_WEAPON_H
 #define PACK_WEAPON_H

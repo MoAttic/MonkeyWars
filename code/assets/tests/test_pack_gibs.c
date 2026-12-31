@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Layer 1: the gib sheet of a pack character (gibs.json, motech.gibs/1) on a figure of six joints that the test writes: the hips and a
+/* Layer 1: the gib sheet of a pack character (gibs.json, monkeywars.gibs/1) on a figure of six joints that the test writes: the hips and a
  * joint for each part that is cut from them, with one triangle of skin from the hips to each. */
 #include "assets/pack_gibs.h"
 #include "assets/pack_moves.h"
@@ -142,11 +142,14 @@ static void write_skin(void)
     fx_write(root, "base", figure.model, glb, fx_glb(glb, json, bin, sizeof bin));
 }
 
+/* The schema that the sheet of the next load carries. */
+static const char *sheet_schema = "monkeywars.gibs/1";
+
 /* Loads the figure with a sheet of some parts and what else its document holds. */
 static int load(const char *parts, const char *more, Pack_Fighter *out, char *why, size_t capacity)
 {
     static char text[4096];
-    format_text(text, sizeof text, "{\"schema\":\"motech.gibs/1\",\"parts\":[%s]%s}", parts, more);
+    format_text(text, sizeof text, "{\"schema\":\"%s\",\"parts\":[%s]%s}", sheet_schema, parts, more);
     write_text("gibs.json", text);
     MoTechVfs *vfs = fx_mount(root, nullptr);
     const int status = Pack_FighterLoad(vfs, &figure, out, why, capacity);
@@ -221,8 +224,11 @@ static void check_refusals(void)
     refused(edited("[0,1.5,0]", "[0,1.9,0]"), "", "head has no skin of its joints");
     refused(edited("[0,1.5,0]", "[0,1.05,0]"), "", "head has skin past its bounds");
     refused(edited("[0.5,1.6,0.5]", "[0.5,1.05,0.5]"), "", "torso has skin past its bounds");
-    refused(PARTS, ",\"skins\":{}", "not a motech.gibs/1 document");
+    refused(PARTS, ",\"skins\":{}", "not a monkeywars.gibs/1 document");
     refused(PARTS, ",\"skin\":{\"glow\":1}", "and no other");
+    sheet_schema = "motech.gibs/1";
+    refused(PARTS, "", "is motech.gibs/1 and the game reads monkeywars.gibs/1");
+    sheet_schema = "monkeywars.gibs/1";
     refused(PARTS, ",\"skin\":{\"texture\":\"textures/none.png\"}", "the texture of the skin is not there");
     refused(PARTS, ",\"skin\":{\"color\":[0,0,2]}", "the color of the skin");
     refused(PARTS, ",\"skin\":{\"oil\":1}", "the oil of the skin");

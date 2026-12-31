@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * The reader of one pack character: data/<pack>/<id>/rig.json, clips.json, its tracks, ragdoll.json and gibs.json beside the
- * model. MoTech reads motech.rig/1, motech.clips/1 and motech.ragdoll/1, and motech.gibs/1 is read here. A character without
+ * model. MoTech reads motech.rig/1, motech.clips/1 and motech.ragdoll/1, and monkeywars.gibs/1 is read here. A character without
  * a gibs.json never comes apart. Every other defect refuses the character.
  *
  * A pack is right handed, as glTF is: a character faces +z and its left is +x. The space of the game is the mirror of that,
@@ -630,7 +630,7 @@ static int read_gibs(Reader *r, const char *directory)
     format_text(r->file, sizeof r->file, "%s/gibs.json", directory);
     if (!motech_vfs_exists(r->vfs, r->file)) return MOTECH_OK;
     Com_Json *gibs = nullptr;
-    int status = document(r, directory, "gibs.json", "motech.gibs/1", skinned, 3, "skin", &gibs);
+    int status = document(r, directory, "gibs.json", "monkeywars.gibs/1", skinned, 3, "skin", &gibs);
     r->out->gibs = calloc(1, sizeof *r->out->gibs);
     if (status == MOTECH_OK && !r->out->gibs) status = MOTECH_ERR_NOMEM;
     if (status == MOTECH_OK) {

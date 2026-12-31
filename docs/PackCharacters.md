@@ -24,7 +24,7 @@ player turns them off. `"earned_only": ["characters"]` beside `unlocks` takes th
 open it.
 
 Beside the model a character has a rig (`motech.rig/1`), clips (`motech.clips/1`), a ragdoll (`motech.ragdoll/1`) and, if it
-may come apart, a gib sheet (`motech.gibs/1`).
+may come apart, a gib sheet (`monkeywars.gibs/1`).
 The joints of the rig stand straight, with the head up and the face to +z. Each ragdoll bone names its joint of a body, such as
 `knee`, and gets a box around the skin it carries. [Ragdolls](Ragdolls.md) says how a body falls. The named
 moves are `portrait`, `idle_breath`, `run`, `run_back`, `strafe_left`, `strafe_right`, `jump`, `climb`, `swim_idle`,
@@ -55,7 +55,7 @@ not fit the model refuses the character with the reason, as every other file doe
 
 ```json
 {
-  "schema": "motech.gibs/1",
+  "schema": "monkeywars.gibs/1",
   "parts": [
     {"part": "head", "joints": ["head", "jaw"], "low": [-0.2, 1.4, -0.2], "high": [0.2, 2.0, 0.3],
      "point": [0, 1.52, 0], "normal": [0, 1, 0]},

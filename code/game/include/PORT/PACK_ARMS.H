@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The pack weapons in play (motech.weapon/1). A pack weapon is a record like one of the cartridge, whose operations
+ * @module The pack weapons in play (monkeywars.weapon/1). A pack weapon is a record like one of the cartridge, whose operations
  * and state table lead here: who holds one, how it fires, what it throws, how it is drawn and where it lies.
  */
 #ifndef PORT_PACK_ARMS_H

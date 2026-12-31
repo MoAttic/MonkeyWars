@@ -1,6 +1,6 @@
 # Pickups and items
 
-The standard for how health, ammunition, weapons, powerups, flags and keys look, move and sound (`motech.pickup/1`). A pack
+The standard for how health, ammunition, weapons, powerups, flags and keys look, move and sound (`monkeywars.pickup/1`). A pack
 dresses the pickups of the game with its own models. [Modding.md](../Modding.md) is the guide for a modder.
 
 A pack says how a pickup shows and never what it does. The 25 health of every pack gives 25 health, so a theme changes no match.
@@ -8,11 +8,11 @@ A pack says how a pickup shows and never what it does. The 25 health of every pa
 ## The file
 
 `data/<pack>/pickups.json` is optional. A pack without it keeps the look of the game. Its JSON Schema, with the span of every
-number, is [motech.pickup.1.schema.json](../../code/assets/schemas/motech.pickup.1.schema.json).
+number, is [monkeywars.pickup.1.schema.json](../../code/assets/schemas/monkeywars.pickup.1.schema.json).
 
 ```json
 {
-  "schema": "motech.pickup/1", "pack": "fixture",
+  "schema": "monkeywars.pickup/1", "pack": "fixture",
   "pickups": [{
     "id": "health_25", "role": "health",
     "base": {
@@ -105,4 +105,4 @@ not load hides its pickup, and the one of the game shows.
 those of a pack. `code/game/src/PICKUP/PICKUP_LOOK.c` asks it for the match in play. `PICKUP_TABLES.c` keeps the rules: what a
 pickup gives and what it says.
 
-A weapon of a pack (`motech.weapon/1`) brings its own model and sound to a weapon pickup, which come before the look of this file.
+A weapon of a pack (`monkeywars.weapon/1`) brings its own model and sound to a weapon pickup, which come before the look of this file.

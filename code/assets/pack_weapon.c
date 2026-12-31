@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The reader of data/<pack>/<weapon>/weapon.json (motech.weapon/1). A document is taken whole or refused with the
+ * @module The reader of data/<pack>/<weapon>/weapon.json (monkeywars.weapon/1). A document is taken whole or refused with the
  * field that is wrong. The two fields that stand for another one when they are missing are named in the schema.
  */
 #include "assets/pack_weapon.h"
@@ -1047,8 +1047,8 @@ static int read_document(const Reader *reader, const Com_Json *doc, const char *
                                        "ammo_icon", "crosshair", "second_button", "alt_ammo_icon", nullptr};
     if (!members(reader, doc, "the document", keys, 14))
         return MOTECH_ERR_FORMAT;
-    if (!Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.weapon/1") || !Pack_JsonIs(Com_JsonMember(doc, "id"), id)) {
-        (void)wrong(reader, "not a motech.weapon/1 document of %s", id);
+    if (!Pack_JsonIs(Com_JsonMember(doc, "schema"), "monkeywars.weapon/1") || !Pack_JsonIs(Com_JsonMember(doc, "id"), id)) {
+        (void)wrong(reader, "not a monkeywars.weapon/1 document of %s", id);
         return MOTECH_ERR_FORMAT;
     }
     const int status = read_views(reader, doc, spec);

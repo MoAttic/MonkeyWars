@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Layer 1: the reader of motech.weapon/1 (assets/pack_weapon.h) on a document in memory, and the pose of its clips
+ * @module Layer 1: the reader of monkeywars.weapon/1 (assets/pack_weapon.h) on a document in memory, and the pose of its clips
  * (assets/pack_weapon_view.h) on tracks that a file system in memory serves.
  */
 #include <math.h>
@@ -209,7 +209,8 @@ static void uses(void) {
  */
 static void refused(void) {
     static const struct { const char *old, *new, *why; } bad[] = {
-        {"motech.weapon/1", "motech.weapon/2", "motech.weapon/1"},
+        {"monkeywars.weapon/1", "monkeywars.weapon/2", "monkeywars.weapon/1"},
+        {"monkeywars.weapon/1", "motech.weapon/1", "monkeywars.weapon/1"},
         {"\"id\":\"zapper\"", "\"id\":\"other\"", "zapper"},
         {"\"slot_group\":\"cells\"", "\"slot_group\":\"pocket\"", "slot_group"},
         {"\"slot_group\":\"cells\",", "", "slot_group"},

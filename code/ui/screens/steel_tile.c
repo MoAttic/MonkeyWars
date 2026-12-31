@@ -154,8 +154,11 @@ int SteelTile_BuildSelector(const SteelSelector *selector, MwuiNode out[STEEL_SE
     const MwuiCells at = selector->cells;
     const float side = selector->row != 0 ? ARROW_IN + ARROW_WIDE + WORD_OFF : WORD_IN;
     const bool numbered = selector->count != 0;
-    if (selector->count < 0 || selector->count > STEEL_SELECTOR_TILES ||
-        (numbered && (selector->word != nullptr || selector->picked < 0 || selector->picked >= selector->count))) {
+    const bool too_many = selector->count < 0 || selector->count > STEEL_SELECTOR_TILES;
+    const bool stray = selector->picked < 0 || selector->picked >= selector->count;
+    const bool clashes = selector->word != nullptr || stray;
+    const bool misfit = numbered && clashes;
+    if (too_many || misfit) {
         return 0;
     }
     int count = 0;

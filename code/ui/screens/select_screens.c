@@ -530,10 +530,11 @@ static void add_selector(PageNodes *page, int seat, const SeatPart *part, const 
     static_assert((int)UI_SELECT_COSTUMES <= (int)STEEL_SELECTOR_TILES, "every skin has a tile");
     const bool turns = entry->step != SELECT_STEP_FIGHTER;
     const int row = UI_SELECT_ID_CHARACTER_ROW + seat;
+    const int skins = entry->step == SELECT_STEP_SKIN ? entry->costumes : 0;
     const SteelSelector selector = {.cells = selector_cells(part),
                                     .word = choice_word(entry, seat),
                                     .row = turns ? row : UI_SELECT_ID_NONE,
-                                    .count = entry->step == SELECT_STEP_SKIN ? entry->costumes : 0,
+                                    .count = skins,
                                     .picked = entry->costume,
                                     .mark = seat_colour(seat)};
     MwuiNode nodes[STEEL_SELECTOR_NODES];

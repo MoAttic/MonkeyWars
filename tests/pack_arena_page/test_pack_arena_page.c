@@ -211,11 +211,11 @@ static void check_rotation(void) {
 /** The map of a mode has the pack arenas with the places it needs, and no square for any other one. */
 static void check_omitted(void) {
     static const char *const titles[] = {"YARD", "BACK YARD", "SHED", "LAIR"};
-    enum { YARD = 1, BACK = 2, SHED = 4, TITLES = sizeof titles / sizeof titles[0] };
+    enum : unsigned { YARD = 1, BACK = 2, SHED = 4 };
     static const struct {
         const char *mode;
         bool teams;
-        int shown;
+        unsigned shown;
     } cases[] = {{"mode_blood_lust", false, YARD | BACK},          {"mode_blood_lust", true, BACK},
                  {"mode_frag_tag", false, BACK | SHED},            {"mode_capture_the_flag", true, BACK},
                  {"mode_golden_arrow", false, YARD | BACK | SHED}, {"mode_last_stand", false, YARD | BACK | SHED},
@@ -223,10 +223,10 @@ static void check_omitted(void) {
     for (size_t c = 0; c < sizeof cases / sizeof cases[0]; c++) {
         go_to(cases[c].mode);
         Test_Check(s_match.mode.fixed || s_match.mode.sides == cases[c].teams || Setup_TurnSides() == MOTECH_OK, "the teams of the case");
-        int shown = 0;
+        unsigned shown = 0;
         for (int place = 0; place < s_match.arenas; place++) {
-            for (int t = 0; t < TITLES; t++) {
-                shown |= strcmp(G_MatchArenaName(place), titles[t]) == 0 ? 1 << t : 0;
+            for (size_t t = 0; t < sizeof titles / sizeof titles[0]; t++) {
+                shown |= strcmp(G_MatchArenaName(place), titles[t]) == 0 ? 1U << t : 0U;
             }
         }
         Test_Check(shown == cases[c].shown, "the map has the arenas the mode can play alone");

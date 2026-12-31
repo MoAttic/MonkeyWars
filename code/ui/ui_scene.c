@@ -56,8 +56,11 @@ typedef struct Frame {
 
 /** The wallpaper keeps this share of the rock's height overflow above the window: the rock is centred. */
 static const float k_wallpaper_bias = 0.5f;
-/** The seconds of one focus pulse. */
-static const double k_pulse_seconds = 2.0;
+/** The seconds of one focus pulse, the triangle wave of the respawn prompt of the original: 512 steps, 20 on each of its 30
+ * draws a second. */
+static const double k_pulse_seconds = 512.0 / 20.0 / 30.0;
+/** The times its colour the chosen row shows at the foot and at the peak of a pulse. */
+static const float k_swing_low = 0.9f, k_swing_high = 1.25f;
 /** Taken off a time that is compared: far under any step, far over the rounding of a sum of steps. */
 static const double k_rounding_seconds = 1e-6;
 /** The clear columns every glyph of the menu font ends in. A centred line of glass moves right by half of them, so its ink
@@ -636,6 +639,17 @@ void UI_SceneClearAll(void)
     memset(g_layer, 0, sizeof g_layer);
     memset(g_static, 0, sizeof g_static);
     g_sounds.count = 0;
+    pthread_mutex_unlock(&g_lock);
+}
+
+/**
+ * Drops the pointer from every layer, for a pad that took over from it.
+ */
+void UI_ScenePointerRest(void)
+{
+    pthread_mutex_lock(&g_lock);
+    for (int i = 0; i < UI_LAYER_COUNT; ++i)
+        mwui_nav_rest(&g_layer[i].nav);
     pthread_mutex_unlock(&g_lock);
 }
 
@@ -1798,10 +1812,11 @@ static int draw_wallpaper_open(const UI_Assets *assets, const MoTechRendererApi 
 /** What every part of one scene is drawn with. */
 typedef struct Paint {
     const UI_Assets *assets;
-    const UI_Scene *scene; /* its focus already set */
+    const UI_Scene *scene; /* its focus_id names the row that holds the highlight */
     const Frame *frame;
     MwuiRect whole; /* the whole target */
     float scale;
+    float swing;   /* the times its colour the chosen row shows this frame */
     uint8_t pulse; /* the opacity of the focus drawing this frame */
     uint8_t lit;   /* the alpha of a picture that is a part of the focused row */
     float glow;    /* the brightness of the mark on the focused stage of a map */
@@ -2800,6 +2815,27 @@ static int draw_bar(const MoTechRendererApi *r, SysBarRect track, float level, M
 }
 
 /**
+ * Gives a state colour as a row shows it now. The colour of the chosen row swings with the focus pulse, each channel held to
+ * 255. The pause menu has its own flat bar and stands still.
+ * @param paint the paint
+ * @param state a colour of the theme, or MWUI_COLOR_COUNT for the glyphs as they are
+ * @return the colour
+ */
+static MoTechColor state_tint(const Paint *paint, int state)
+{
+    const MoTechColor color =
+        state < MWUI_COLOR_COUNT ? color_of(paint->scene->theme->color[state]) : (MoTechColor){255, 255, 255, 255};
+    const bool chosen = state == MWUI_COLOR_ROW_FOCUS || state == MWUI_COLOR_GLASS_TEXT_FOCUS;
+    if (!chosen || paint->scene->backdrop == UI_BACKDROP_PAUSE)
+        return color;
+    const float swing = paint->swing;
+    return (MoTechColor){(uint8_t)lroundf(fminf((float)color.r * swing, 255.0f)),
+                         (uint8_t)lroundf(fminf((float)color.g * swing, 255.0f)),
+                         (uint8_t)lroundf(fminf((float)color.b * swing, 255.0f)),
+                         (uint8_t)lroundf(fminf((float)color.a * swing, 255.0f))};
+}
+
+/**
  * Draws the bar of every slider and bar row.
  * @return a MoTechStatus
  * @param paint the paint
@@ -2815,7 +2851,7 @@ static int draw_bars(const Paint *paint, const MoTechRendererApi *r, const MwuiB
             continue;
         if (!scene->level)
             return MOTECH_ERR_CONTRACT;
-        MoTechColor color = color_of(scene->theme->color[state_color(scene, &boxes[i], true)]);
+        MoTechColor color = state_tint(paint, state_color(scene, &boxes[i], true));
         color.a = blend_alpha(color.a, boxes[i].node);
         const int status = draw_bar(r, bar_rect(scene->theme, paint->scale, boxes[i].rect),
                                     scene->level(scene->user, boxes[i].node->id), color);
@@ -2844,19 +2880,19 @@ static MoTechColor plain_color(const UI_Scene *scene, const MwuiNode *node)
  * Finds the colour and the glyph bank of a row. Every pause row is the white bank at full opacity, focused or not: the focus
  * shows as a bar under the words. A disabled row keeps the normal glyphs under its own tint. Only
  * words in glass draw a shadow (draw_word_shadow).
- * @param scene the scene, its focus already set
+ * @param paint the paint
  * @param box the solved row
  * @param glass whether its words stand in glass
  * @param style receives the glyph bank
  * @return the colour
  */
-static MoTechColor words_color(const UI_Scene *scene, const MwuiBox *box, bool glass, UI_FontStyle *style)
+static MoTechColor words_color(const Paint *paint, const MwuiBox *box, bool glass, UI_FontStyle *style)
 {
+    const UI_Scene *scene = paint->scene;
     const MwuiNode *node = box->node;
     const uint32_t *theme = scene->theme->color;
     *style = (UI_FontStyle)node->bank;
-    const int state = state_color(scene, box, glass);
-    MoTechColor color = state < MWUI_COLOR_COUNT ? color_of(theme[state]) : (MoTechColor){255, 255, 255, 255};
+    MoTechColor color = state_tint(paint, state_color(scene, box, glass));
     if (node->plain)
         color = plain_color(scene, node);
     if (node->refusal)
@@ -3052,7 +3088,7 @@ static int draw_row_words(const Paint *paint, const MoTechRendererApi *r, const 
     place_words(paint, box, &words, even);
     part_words(&words, mwui_slider_track(scene->theme, scale, box->rect.x1 - box->rect.x0));
     UI_FontStyle style;
-    const MoTechColor color = words_color(scene, box, words.glass, &style);
+    const MoTechColor color = words_color(paint, box, words.glass, &style);
     const RowLine label = {words.label, label_box(&words, scale), label_align(&words)};
     const RowLine value = {words.value, value_box(&words, scale), UI_TEXT_RIGHT};
     status = draw_line(paint, r, &words, &label, style, color, held);
@@ -3141,16 +3177,34 @@ static bool wears_skin(const MwuiBox *box)
  * Tells whether a bare row shows its highlight now.
  * @param paint the paint
  * @param box the solved box
- * @return true for a row whose page puts a cursor on it, and for one that takes the focus and has it or is under the pointer
+ * @return true for a row whose page puts a cursor on it, and for one that takes the focus and holds the highlight
  */
 static bool shows_bar(const Paint *paint, const MwuiBox *box)
 {
     const MwuiNode *node = box->node;
     if (node->bar != MWUI_BAR_CURSOR)
         return node->bar == MWUI_BAR_STANDS;
-    const bool pointed = node->id != 0 && node->id == paint->frame->marked;
-    const bool aimed = pointed || in_focus(paint->scene, node);
-    return box->focusable && aimed;
+    return box->focusable && in_focus(paint->scene, node);
+}
+
+/**
+ * Finds the row that holds the one highlight of a scene: the row the pointer marks and does not focus, when that row can show
+ * it, else the focused row.
+ * @param marked the row the pointer marks, 0 for none
+ * @param focus the focused row
+ * @param boxes the solved boxes
+ * @param n the box count
+ * @return the id of the row
+ */
+static int highlit_row(int marked, int focus, const MwuiBox *boxes, int n)
+{
+    for (int i = 0; marked != 0 && i < n; ++i) {
+        const MwuiBox *box = &boxes[i];
+        const bool shows = wears_skin(box) || box->node->bar == MWUI_BAR_CURSOR;
+        if (box->focusable && box->node->id == marked && shows)
+            return marked;
+    }
+    return focus;
 }
 
 /**
@@ -3494,6 +3548,7 @@ static int emit_scene(const Paint *given, const MoTechRendererApi *r, bool world
     int n = 0;
     if (solve_scene(&drawn, paint.whole.x1, paint.whole.y1, boxes, &n, &paint.scale) < 0)
         return MOTECH_ERR_CONTRACT;
+    drawn.focus_id = highlit_row(frame->marked, drawn.focus_id, boxes, n);
     const bool folding = !steel && !pose_rests(&frame->view.pose);
     const bool whole_page = folding && page_folds(drawn.root);
     if (sliding)
@@ -3553,14 +3608,17 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
     g_target_w = target_w;
     g_target_h = target_h;
     pthread_mutex_unlock(&g_lock);
-    /* The focus drawing pulses between 0.7 and 1.0 of its opacity, the lit pictures of a row between the alphas the cartridge
-     * gives them and the mark of a stage between 200 and 255 of its brightness. */
-    const float wave = sinf(6.2831853f * (float)turn);
+    /* One triangle wave climbs from 0 to 1 and falls again each pulse. The words of the chosen row swing with it, the focus
+     * drawing keeps the same share of its opacity, the lit pictures of a row run between the alphas the cartridge gives them
+     * and the mark of a stage between 200 and 255 of its brightness. */
+    const float rise = 1.0f - fabsf(2.0f * (float)(turn - floor(turn)) - 1.0f);
+    const float swing = k_swing_low + (k_swing_high - k_swing_low) * rise;
     Paint paint = {.assets = assets,
                    .whole = {0.0f, 0.0f, target_w, target_h},
-                   .pulse = (uint8_t)lroundf(255.0f * (0.85f + 0.15f * wave)),
-                   .lit = (uint8_t)lroundf(185.0f + 65.0f * wave),
-                   .glow = (227.5f + 27.5f * wave) / 255.0f};
+                   .swing = swing,
+                   .pulse = (uint8_t)lroundf(255.0f * swing / k_swing_high),
+                   .lit = (uint8_t)lroundf(120.0f + 130.0f * rise),
+                   .glow = (200.0f + 55.0f * rise) / 255.0f};
     for (int l = first; l < UI_LAYER_COUNT; ++l) {
         if (!frame[l].shown)
             continue;

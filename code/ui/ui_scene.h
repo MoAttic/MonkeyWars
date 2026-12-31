@@ -119,6 +119,13 @@ void UI_SceneClear(int layer);
 void UI_SceneClearAll(void);
 
 /**
+ * Drops the pointer from every layer, for a pad that took over from it.
+ * @behavior The highlight goes back to the focused row, and a resting pointer marks and focuses nothing until it moves.
+ * @invariant Safe when no scene is up.
+ */
+void UI_ScenePointerRest(void);
+
+/**
  * The topmost layer that holds a scene.
  * @behavior Returns UI_LAYER_COVER, UI_LAYER_NOTICE, UI_LAYER_MENU or UI_LAYER_HUD, the highest one held, or -1. A
  *           closing scene is held until its closing ends.

@@ -22,6 +22,7 @@
 #include "sys_local.h"
 #include "sys_video_policy.h"
 #include "ui/ui_cursor.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
 static Sys_EventHook event_hook;
@@ -37,6 +38,13 @@ static MoTechCaptureDecision last_decision;
 /* Whether the player last used a gamepad, rather than the mouse. */
 static bool pad_used_last;
 
+/** The pad takes over: the cursor hides at the end of this poll and the menus drop their pointer. */
+static void note_pad_used(void)
+{
+    pad_used_last = true;
+    UI_ScenePointerRest();
+}
+
 /**
  * Keeps which of the gamepad and the mouse the player used last.
  * @param event The event.
@@ -45,11 +53,11 @@ static void note_pointing_device(const SDL_Event *event)
 {
     switch (event->type) {
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-        pad_used_last = true;
+        note_pad_used();
         break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
         if (Sys_PadAxisUsed(event->gaxis.value))
-            pad_used_last = true;
+            note_pad_used();
         break;
     case SDL_EVENT_MOUSE_MOTION:
         if (event->motion.xrel != 0.0f || event->motion.yrel != 0.0f)

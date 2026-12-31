@@ -73,6 +73,10 @@ enum { MWUI_POINTER_MAX_BOXES = MWUI_HIT_MAX_BOXES };
 /* Finds the row under the pointer again, after the rows moved under it. A keyboard or a pad marks no row. */
 void mwui_nav_follow(MwuiNav *nav, const MwuiBox *boxes, int count, float scale);
 
+/* Drops the pointer, for a pad that took over from it: no row is marked, and the row under a resting pointer takes the focus
+ * again only when the pointer moves. A null nav does nothing. */
+void mwui_nav_rest(MwuiNav *nav);
+
 /* Focuses the first focusable box, or none when there is none. */
 void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count);
 

@@ -206,12 +206,11 @@ static inline bool Sys_AutoWindowSize(uint32_t usable_w, uint32_t usable_h, uint
 enum { SYS_PAD_USE_AXIS = 8000 };
 static inline bool Sys_PadAxisUsed(int value) { return value > SYS_PAD_USE_AXIS || value < -SYS_PAD_USE_AXIS; }
 
-/* Whether the system cursor shows. The capture policy decides, and a fullscreen window shows it only over a menu that
- * was not last driven with a pad. Boot, a demo and play have no menu up, so they never show it, with or without the
- * keyboard focus. */
+/* Whether the system cursor shows. The capture policy decides, a pad used last hides it in every window, and a fullscreen
+ * window shows it only over a menu. Boot, a demo and play have no menu up, so they never show it there, with or without
+ * the keyboard focus. */
 static inline bool Sys_SystemCursorShown(bool capture_shows, bool fullscreen, bool menu_open, bool pad_used_last) {
-    const bool unpointed = !menu_open || pad_used_last;
-    return capture_shows && !(fullscreen && unpointed);
+    return capture_shows && !pad_used_last && !(fullscreen && !menu_open);
 }
 
 /* The mode a window is in, read back from SDL: whether it is fullscreen and whether it holds a display mode of its own. */

@@ -179,6 +179,15 @@ void mwui_nav_follow(MwuiNav *nav, const MwuiBox *boxes, int count, float scale)
     nav->marked = takes_focus(boxes, count, id) ? 0 : id;
 }
 
+void mwui_nav_rest(MwuiNav *nav)
+{
+    if (!nav)
+        return;
+    nav->pointing = false;
+    nav->marked = 0;
+    nav->hover = 0;
+}
+
 /**
  * Keeps where an event of the pointer stands and marks the row there.
  * @param nav the navigation

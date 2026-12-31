@@ -50,6 +50,8 @@ static struct {
  * the fake of fake_cursors.h. */
 static bool system_cursor = true;
 static int hides;
+/* How often the menus were told to drop their pointer. */
+static int pointer_rests;
 
 FAKE(bool, SDL_Init, SDL_InitFlags flags) {
     const char *video = SDL_GetHint(SDL_HINT_VIDEO_DRIVER);
@@ -107,6 +109,9 @@ FAKE(MoTechCvarRegistry *, motech_engine_cvars, MoTechEngine *engine) {
 }
 FAKE(int, UI_ScreenTop, int layer) {
     return layer == UI_LAYER_MENU && desk.menu_open ? 0 : -1;
+}
+FAKE(void, UI_ScenePointerRest, void) {
+    ++pointer_rests;
 }
 FAKE(bool, SDL_HasMouse, void) {
     return desk.has_mouse;
@@ -389,6 +394,16 @@ static void test_menu_cursor(void) {
     poll_once();
     check(system_cursor && shown_side() == 48, "the poll binds the cvars again after an unload");
 
+    check(system_cursor, "the cursor shows over the menu of a plain window");
+    const int rested = pointer_rests;
+    push(SDL_EVENT_GAMEPAD_BUTTON_DOWN);
+    poll_once();
+    check(!system_cursor && pointer_absent() && shown_side() == 0, "a pad button hides the cursor in the same poll");
+    check(pointer_rests == rested + 1, "and the menus drop their pointer");
+    push(SDL_EVENT_MOUSE_BUTTON_DOWN);
+    poll_once();
+    check(system_cursor && shown_side() == 48 && pointer_rests == rested + 1, "the mouse brings the cursor back");
+
     desk.flags = SDL_WINDOW_INPUT_FOCUS | SDL_WINDOW_FULLSCREEN;
     push(SDL_EVENT_GAMEPAD_BUTTON_DOWN);
     poll_once();
@@ -471,7 +486,8 @@ static void test_cursor_policy(void) {
     check(!Sys_SystemCursorShown(true, true, true, true), "a fullscreen menu driven with a pad hides the cursor");
     check(Sys_SystemCursorShown(true, true, true, false), "a fullscreen menu with the mouse in use shows it");
     check(!Sys_SystemCursorShown(true, true, false, false), "fullscreen with no menu up hides it");
-    check(Sys_SystemCursorShown(true, false, false, true), "a plain window shows it whatever was used");
+    check(!Sys_SystemCursorShown(true, false, true, true), "a plain window driven with a pad hides it too");
+    check(Sys_SystemCursorShown(true, false, false, false), "a plain window with the mouse in use shows it");
     check(!Sys_SystemCursorShown(false, false, true, false) && !Sys_SystemCursorShown(false, true, true, false),
           "a captured or missing mouse never shows it");
     check(!Sys_PadAxisUsed(0) && !Sys_PadAxisUsed(SYS_PAD_USE_AXIS) &&

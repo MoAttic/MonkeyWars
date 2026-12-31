@@ -267,6 +267,18 @@ static void rgba_of(uint32_t argb, uint8_t out[4])
     out[3] = (uint8_t)(argb >> 24u);
 }
 
+/** Whether a draw is in the colour of a chosen row: every channel 0.9 to 1.25 times the theme's, held to 255. */
+static bool chosen_shade(const Draw *d, uint32_t argb)
+{
+    uint8_t base[4];
+    rgba_of(argb, base);
+    bool in = true;
+    for (int c = 0; c < 4; ++c)
+        in = in && d->color[c] >= lroundf(fminf((float)base[c] * 0.9f, 255.0f)) &&
+             d->color[c] <= lroundf(fminf((float)base[c] * 1.25f, 255.0f));
+    return in;
+}
+
 /** Whether two rectangles hold the same four values. */
 static bool same_rect(MoTechRect a, MoTechRect b)
 {
@@ -1312,7 +1324,8 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
 }
 
 /**
- * Checks that a settled rock page stands still: 200 ticks draw identical quads but for the opacity of the focus pulse.
+ * Checks that a settled rock page stands still: 200 ticks draw identical quads but for the focus pulse, the opacity of the
+ * highlight and the colour of what stands in the focused row.
  * @param assets the assets
  * @param api the renderer
  * @param scene a scene whose focus sits on a button
@@ -1330,6 +1343,9 @@ static void check_still(const UI_Assets *assets, const MoTechRendererApi *api, c
     const int count = rec.count;
     Test_Check(count > 0 && count <= 512, "the page fits the record");
     memcpy(first, rec.log, (size_t)count * sizeof first[0]);
+    UI_SceneRow row = {0};
+    Test_Check(row_of(UI_LAYER_MENU, paper.focus_id, &row), "the focused row is listed");
+    const float x0 = row.x0 * 1920.0f, x1 = row.x1 * 1920.0f, y0 = row.y0 * 1080.0f, y1 = row.y1 * 1080.0f;
     int moved = 0;
     for (int tick = 0; tick < 200; ++tick) {
         UI_SceneStep(MENU_STEP, nullptr);
@@ -1338,8 +1354,11 @@ static void check_still(const UI_Assets *assets, const MoTechRendererApi *api, c
         for (int i = 0; i < count; ++i) {
             const Draw *a = &first[i], *b = &rec.log[i];
             const bool pulses = a->pixels == skin_px[MWUI_SKIN_FOCUS_BAR] || a->pixels == skin_px[MWUI_SKIN_BUTTON_FOCUS];
+            const float x = a->dst.x + 0.5f * a->dst.w, y = a->dst.y + 0.5f * a->dst.h;
+            const bool chosen = x > x0 && x < x1 && y > y0 && y < y1 && a->dst.h <= y1 - y0 + 2.0f;
+            const bool recoloured = !pulses && !chosen && memcmp(a->color, b->color, 4) != 0;
             moved += a->pixels != b->pixels || a->slice != b->slice || !same_rect(a->dst, b->dst) ||
-                     !same_rect(a->src, b->src) || memcmp(a->color, b->color, pulses ? 3 : 4) != 0;
+                     !same_rect(a->src, b->src) || recoloured;
         }
     }
     Test_Check(moved == 0, "200 ticks of a settled rock page differ only in the focus pulse");
@@ -1617,7 +1636,7 @@ static void check_pause_rows(const MwuiTheme *theme, const UI_Assets *assets, co
 }
 
 /**
- * Checks the rows of a menu page: every row reads the normal gold bank, at alpha 200 under the focus, 100 elsewhere and 50
+ * Checks the rows of a menu page: every row reads the normal gold bank, swinging about alpha 200 under the focus, 100 elsewhere and 50
  * when greyed, at one font scale whatever the row's height, and a caption that is no row is opaque.
  * @param theme the theme
  * @param assets the assets
@@ -1655,9 +1674,10 @@ static void check_row_words(const MwuiTheme *theme, const UI_Assets *assets, con
                 d->dst.y + d->dst.h > y1 + 1.0f)
                 continue;
             ++glyphs;
-            Test_Check(d->pixels == gold && d->color[0] == 255 && d->color[1] == 255 && d->color[2] == 255 &&
-                           d->color[3] == alphas[k],
-                       "a row draws the gold bank at the alpha of its state");
+            const bool idle = d->color[0] == 255 && d->color[1] == 255 && d->color[2] == 255 && d->color[3] == alphas[k];
+            const bool focused = rows[k].id == scene.focus_id;
+            Test_Check(d->pixels == gold && (focused ? chosen_shade(d, theme->color[MWUI_COLOR_ROW_FOCUS]) : idle),
+                       "a row draws the gold bank in the colour of its state");
             Test_Check(near(d->dst.w, (float)FONT_CELL_W * pixel, 1.01f) && near(height, (float)FONT_CELL_H * pixel, 1.01f),
                        "every row, heading and prompt draws at the one font scale");
         }
@@ -1832,8 +1852,31 @@ static void check_text_fit(const MwuiTheme *theme, const UI_Assets *assets, cons
     UI_SceneClearAll();
 }
 
+/** The seconds of one pulse of the original: 512 steps, 20 on each of its 30 draws a second. */
+static const double PULSE_SECONDS = 512.0 / 20.0 / 30.0;
+
 /**
- * Checks the focus bar under the focused row and its one hertz pulse.
+ * Steps the menus and draws the page.
+ * @param assets the assets
+ * @param api the renderer
+ * @param bar_px the pixels of the focus bar skin
+ * @param seconds the length of the step
+ * @return the opacity of the focus bar
+ */
+static int bar_alpha_after(const UI_Assets *assets, const MoTechRendererApi *api, const uint8_t *bar_px, double seconds)
+{
+    UI_SceneStep(seconds, nullptr);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "the pulsing scene draws");
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+        if (rec.log[i].pixels == bar_px)
+            return rec.log[i].color[3];
+    Test_Check(false, "the focus bar draws");
+    return 0;
+}
+
+/**
+ * Checks the focus bar under the focused row and its pulse, the triangle wave of the original.
  * @param assets the assets
  * @param api the renderer
  * @param scene a scene whose focus sits on row 4
@@ -1860,19 +1903,22 @@ static void check_focus_bar(const UI_Assets *assets, const MoTechRendererApi *ap
     Test_Check(first_bar >= 0 && first_row > first_bar, "the focus bar is drawn before the focus skin of the row");
     int low = 255, high = 0;
     for (int tick = 0; tick < 60; ++tick) {
-        UI_SceneStep(MENU_STEP, nullptr);
-        reset(-1);
-        Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "the pulsing scene draws");
-        for (int i = 0; i < rec.count; ++i) {
-            if (rec.log[i].pixels != bar_px)
-                continue;
-            low = rec.log[i].color[3] < low ? rec.log[i].color[3] : low;
-            high = rec.log[i].color[3] > high ? rec.log[i].color[3] : high;
-            break;
-        }
+        const int alpha = bar_alpha_after(assets, api, bar_px, MENU_STEP);
+        low = alpha < low ? alpha : low;
+        high = alpha > high ? alpha : high;
     }
-    Test_Check(low >= 177 && high <= 255 && high - low > 30 && low < 190 && high > 250,
-               "the focus bar pulses once a second between seven tenths and full opacity");
+    Test_Check(low >= 183 && low <= 188 && high >= 252, "the focus bar pulses between 0.9 and 1.25 of 1.25 of its opacity");
+    int last = bar_alpha_after(assets, api, bar_px, 0.0);
+    Test_Check(abs(bar_alpha_after(assets, api, bar_px, PULSE_SECONDS) - last) <= 1, "one pulse takes 512 steps at 20 a draw");
+    /* Eight samples of a triangle wave move by a quarter of its swing each, but for the two that may cross a turn. */
+    const double quarter = (255.0 - 255.0 * 0.9 / 1.25) / 4.0;
+    int straight = 0;
+    for (int eighth = 0; eighth < 8; ++eighth) {
+        const int alpha = bar_alpha_after(assets, api, bar_px, PULSE_SECONDS / 8.0);
+        straight += fabs(fabs((double)(alpha - last)) - quarter) <= 1.5;
+        last = alpha;
+    }
+    Test_Check(straight >= 6, "it climbs and falls in straight lines");
     UI_SceneClearAll();
 }
 
@@ -1997,7 +2043,17 @@ static void check_bare_highlight(const MwuiTheme *theme, const UI_Assets *assets
     check_lit(skin_px, ids, 5, ON_FIRST, "a hover brings the highlight with the focus");
     point_to(assets, api, KEEPS);
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == FIRST, "a row that keeps leaves the focus alone");
-    check_lit(skin_px, ids, 5, ON_FIRST | ON_KEEPS, "and has the highlight under the pointer");
+    check_lit(skin_px, ids, 5, ON_KEEPS, "and takes the one highlight under the pointer");
+    UI_ScenePointerRest();
+    draw_again(assets, api);
+    check_lit(skin_px, ids, 5, ON_FIRST, "a pad that takes over gives it back to the focused row");
+    point_to(assets, api, KEEPS);
+    Test_Check(UI_SceneInput(MWUI_IN_DOWN, 0, 0, &action) && action.id == SECOND, "a pad steps past the resting pointer");
+    draw_again(assets, api);
+    check_lit(skin_px, ids, 5, ON_SECOND, "and only the row of the pad is lit");
+    point_to(assets, api, KEEPS);
+    check_lit(skin_px, ids, 5, ON_KEEPS, "a move of the mouse takes it again");
+    point_to(assets, api, FIRST);
     point_to(assets, api, SHUT);
     check_lit(skin_px, ids, 5, ON_FIRST, "a disabled row has none");
     point_to(assets, api, CLEAN);
@@ -2314,8 +2370,9 @@ static void check_results_frame(const UI_Assets *assets, const MoTechRendererApi
                            "the rock shows in the glass alone");
             if (d->pixels == lit) {
                 ++actions;
-                focused += d->color[3] == 200;
-                Test_Check(d->color[3] == 200 || d->color[3] == 100, "no action is dimmer than an idle one");
+                const bool chosen = chosen_shade(d, theme->color[MWUI_COLOR_ROW_FOCUS]);
+                focused += chosen;
+                Test_Check(chosen || d->color[3] == 100, "no action is dimmer than an idle one");
                 Test_Check(y > glass.y0 && y < glass.y1 && x > glass.x0 && x < glass.x1, "the actions stand in the glass");
             }
             if (d->pixels == white && y > glass.y1) {
@@ -2369,7 +2426,8 @@ static void check_results_words(const MwuiTheme *theme, const UI_Assets *assets,
             Test_Check(rec.count <= MAX_DRAWS, "the recorder holds the match results");
             for (int i = 0; i < rec.count; ++i) {
                 const Draw *d = &rec.log[i];
-                lit += d->pixels == font->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba && d->color[3] == 200;
+                lit += d->pixels == font->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba &&
+                       chosen_shade(d, theme->color[MWUI_COLOR_ROW_FOCUS]);
                 idle += d->pixels == font->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba && d->color[3] == 100;
                 /* The save line reads the small font at the same alpha and stands under the table. */
                 if (d->pixels != font->banks[0]->rgba || d->color[3] != RESULTS_ALPHA_VALUE ||
@@ -3315,6 +3373,36 @@ static bool is_flat(const Draw *d, uint32_t color)
 }
 
 /**
+ * Checks over one pulse that the words and the bar of the chosen row of glass swing between 0.9 and 1.25 times their colour.
+ * The green channel tells it, which the peak does not clip.
+ * @param assets the assets
+ * @param api the renderer
+ * @param color the colour of the chosen words
+ */
+static void check_words_swing(const UI_Assets *assets, const MoTechRendererApi *api, uint32_t color)
+{
+    int low = 255, high = 0, words_seen = 0;
+    for (int tick = 0; tick < 60; ++tick) {
+        UI_SceneStep(MENU_STEP, nullptr);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 1920.0f, 1080.0f) == MOTECH_OK, "the swinging page draws");
+        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+            const Draw *d = &rec.log[i];
+            if (!chosen_shade(d, color))
+                continue;
+            words_seen += d->pixels != nullptr;
+            low = d->color[1] < low ? d->color[1] : low;
+            high = d->color[1] > high ? d->color[1] : high;
+        }
+    }
+    uint8_t base[4];
+    rgba_of(color, base);
+    Test_Check(words_seen > 0, "the words of the chosen row draw in its colour");
+    Test_Check(abs(low - (int)lroundf((float)base[1] * 0.9f)) <= 3 && abs(high - (int)lroundf((float)base[1] * 1.25f)) <= 3,
+               "they swing between 0.9 and 1.25 times it");
+}
+
+/**
  * Checks the bar of a row as the cartridge draws it: an outline and a flat fill in the color of the words, and clear glass between.
  * @param assets the assets
  * @param api the renderer
@@ -3342,9 +3430,12 @@ static void check_bar_look(const UI_Assets *assets, const MoTechRendererApi *api
         Test_Check(UI_SceneEmit(assets, api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws");
         MoTechRect part[PARTS] = {0};
         int count = 0, others = 0;
+        const uint32_t color = theme->color[looks[k].color];
+        const bool swings = looks[k].color == MWUI_COLOR_GLASS_TEXT_FOCUS;
         for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
             const Draw *d = &rec.log[i];
-            if (is_flat(d, theme->color[looks[k].color]) && count++ < PARTS)
+            const bool in_colour = swings ? !d->pixels && chosen_shade(d, color) : is_flat(d, color);
+            if (in_colour && count++ < PARTS)
                 part[count - 1] = d->dst;
             others += is_flat(d, 0xFF000000u | (uint32_t)sys_progress_bed[0] * 0x010101u);
         }
@@ -3357,6 +3448,8 @@ static void check_bar_look(const UI_Assets *assets, const MoTechRendererApi *api
         const MoTechRect fill = part[FILL];
         Test_Check(fill.x > part[LEFT].x + line && fill.y > part[LEFT].y && fill.y + fill.h < foot - line, "a gap runs around the fill");
         Test_Check(near(fill.w, (end - fill.x - (fill.x - part[TOP].x)) * 0.5f, 1.0f), "the fill is as wide as its level");
+        if (swings)
+            check_words_swing(assets, api, color);
     }
     UI_SceneClearAll();
 }

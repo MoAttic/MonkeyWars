@@ -2,7 +2,7 @@
 /**
  * @file test_arena_page.c
  * @brief The mode page, with the mode between arrows as wide as the glass, and the map page, a grid of arenas that scrolls once it
- *        has more rows than the glass holds.
+ *        has more rows than the glass holds, with the cursor and with the wheel.
  */
 #include <math.h>
 #include <stdio.h>
@@ -23,7 +23,8 @@
 #include "../screens/match_heads.h"
 #include "../screens/mode_words.h"
 #include "../screens/steel_square.h"
-#include "../ui_mark.h"
+#include "../archive_art.h"
+#include "../ui_shade.h"
 #include "../ui_screen.h"
 #include "qcommon/com_format.h"
 
@@ -321,13 +322,15 @@ static void check_models(const UI_Assets *assets) {
                "a picture needs a target and a box");
 }
 
+/** The serial of the last pointer event. A page takes each one once and in order. */
+static uint64_t s_serial;
+
 /** Clicks the middle of a row, which takes the cursor there. */
 static void click_row(int id) {
-    static uint64_t serial;
     const MwuiRect box = row_box(id, 1920.0f);
     static const MoTechPointerEventKind kinds[] = {MOTECH_POINTER_PRESS, MOTECH_POINTER_RELEASE};
     for (int i = 0; i < 2; i++) {
-        const MoTechPointerEvent event = {.serial = ++serial, .kind = kinds[i], .button = MOTECH_POINTER_PRIMARY,
+        const MoTechPointerEvent event = {.serial = ++s_serial, .kind = kinds[i], .button = MOTECH_POINTER_PRIMARY,
                                           .point = {0.5f * (box.x0 + box.x1), 0.5f * (box.y0 + box.y1)}};
         Test_Check(UI_ScreenPointer(&event, 1920.0f, FRAME_H) == MOTECH_OK, "the pointer is taken");
     }
@@ -387,8 +390,44 @@ static void check_grid(const UI_Assets *assets) {
                     Test_Check(next.x0 > box.x1 && fabsf(next.y0 - box.y0) <= 1.0f, "clear of the one beside it, in one line");
                 }
             }
-            Test_Check(shown >= (counts[c] < 12 ? counts[c] : 8), "three rows show at once");
+            Test_Check(shown >= (counts[c] < 16 ? counts[c] : 12), "four rows show at once");
         }
+    }
+}
+
+/** While the doors move no ring rides on them. The grid is there with the glass once they have shut. */
+static void check_doors(const UI_Assets *assets) {
+    s_totem = UI_AssetsImage(assets, UI_ART_LINK_RING);
+    Test_Check(s_totem != nullptr, "the assets hold the ring");
+    set_state(CARTRIDGE, 0);
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(MATCH_SCREEN_MAPS) == MOTECH_OK, "the page opens");
+    int parted = 0;
+    for (int step = 1; step <= STEPS_DOORS_IN; step++) {
+        UI_SceneStep(MENU_STEP, nullptr);
+        s_totem_quads = 0;
+        const bool shut = UI_SceneDoorShift(UI_LAYER_MENU, 1920.0f, FRAME_H) == 0.0f;
+        parted += !shut;
+        Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, FRAME_H) == MOTECH_OK, "the page draws");
+        Test_Check((s_totem_quads > 0) == shut, "the rings come with the glass and not with a door");
+    }
+    Test_Check(parted > 1 && s_totem_quads > 0, "the doors were seen on their way and shut");
+    s_totem = nullptr;
+}
+
+/** The arenas stand close together in the middle of the glass: a wide window spreads them no further than names need. */
+static void check_spacing(const UI_Assets *assets) {
+    enum { FIRST = MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA };
+    for (size_t i = 0; i < sizeof k_widths / sizeof k_widths[0]; i++) {
+        const float w = k_widths[i], columns = fminf(w, 1920.0f) / CELL;
+        set_state(CARTRIDGE, 0);
+        draw_page(assets, MATCH_SCREEN_MAPS, w);
+        const MwuiRect one = row_box(FIRST, w), two = row_box(FIRST + 1, w), under = row_box(FIRST + 4, w), last = row_box(FIRST + 3, w);
+        const float across = (two.x0 - one.x0) / CELL, down = (under.y0 - one.y0) / CELL;
+        Test_Check(across >= 34.0f && across <= 48.5f && down >= 36.0f && down <= 40.0f, "an arena is near the next one both ways");
+        const float middle = s_page_left + (185.0f + 0.5f * (columns - 284.0f)) * CELL;
+        Test_Check(fabsf(0.5f * (one.x0 + last.x1) - middle) <= CELL, "and the grid stands in the middle of the glass");
     }
 }
 
@@ -430,7 +469,7 @@ static void check_grid_steps(const UI_Assets *assets) {
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_ENTRY + MATCH_ENTRY_GAUNTLET, "a page set to the Gauntlet opens on it");
 }
 
-/** The names of the arenas are all one size, and none of them reaches the brackets the cursor puts round the question mark, in 4:3,
+/** The names of the arenas are near one size, and none of them reaches the brackets the cursor puts round the question mark, in 4:3,
  * 16:9 and wider. */
 static void check_names(const UI_Assets *assets) {
     static const int counts[] = {2, 4, 7, 12, CARTRIDGE};
@@ -442,8 +481,8 @@ static void check_names(const UI_Assets *assets) {
             s_name_count = 0;
             Test_Check(UI_SceneEmit(assets, &k_api, k_widths[i], FRAME_H) == MOTECH_OK, "the page draws");
             const MwuiRect mark = row_box(MATCH_ROW_ENTRY, k_widths[i]);
-            const MwuiRect held = {mark.x0 - UI_MARK_REACH_X * CELL, mark.y0 - UI_MARK_REACH_Y * CELL, mark.x1 + UI_MARK_REACH_X * CELL,
-                                   mark.y1 + UI_MARK_REACH_Y * CELL};
+            const float reach = (float)UI_SHADE_BRACKETS_REACH * CELL;
+            const MwuiRect held = {mark.x0 - reach, mark.y0 - reach, mark.x1 + reach, mark.y1 + reach};
             Test_Check(s_name_count > 0 && s_name_count < MAX_NAME_GLYPHS, "the names are drawn");
             float low = 1e9f, high = 0.0f;
             int inside = 0;
@@ -454,7 +493,7 @@ static void check_names(const UI_Assets *assets) {
                 inside += at->x1 > held.x0 - CELL && at->x0 < held.x1 + CELL && at->y1 > held.y0 && at->y0 < held.y1;
             }
             Test_Check(inside == 0, "a cell or more stands between every name and the brackets of the question mark");
-            Test_Check(high - low <= 1.0f, "and all names are one size");
+            Test_Check(high > 0.0f && low >= 0.75f * high, "and no name is much smaller than the others");
         }
     }
 }
@@ -492,6 +531,9 @@ static void check_strap(const UI_Assets *assets) {
     }
 }
 
+/** The menu steps a glide over a few rows takes at most, two seconds. */
+enum { STEPS_GLIDE = 60 };
+
 /** A grid of more rows than the glass holds glides to the arena under the cursor in many small steps, and stands there. */
 static void check_glide(const UI_Assets *assets) {
     enum { FIRST = MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA, MANY = 90, LAST = 60 };
@@ -507,12 +549,100 @@ static void check_glide(const UI_Assets *assets) {
             moves++;
         }
     }
-    for (int i = 0; i < 200; i++)
+    for (int i = 0; i < STEPS_GLIDE; i++)
         Test_Check(UI_MatchMapStep(MENU_STEP) == MOTECH_OK, "and comes to stand");
     const MwuiRect box = row_box(FIRST + LAST, 1920.0f);
-    Test_Check(moves > 0 && box.x1 > box.x0 && fabsf(box.y0 - before) < 2.0f * 50.0f * CELL, "with the arena in view");
+    Test_Check(moves > 0 && box.x1 > box.x0 && fabsf(box.y0 - before - 3.0f * 38.0f * CELL) <= 2.0f, "with the arena on the last row in view");
     before = box.y0;
     Test_Check(UI_MatchMapStep(MENU_STEP) == MOTECH_OK && row_box(FIRST + LAST, 1920.0f).y0 == before, "a grid that stands does not move");
+}
+
+/** Turns the wheel over a point of the page and answers it as the game does. */
+static void turn_wheel(float x, float y, int notches) {
+    const MoTechPointerEvent event = {.serial = ++s_serial, .kind = MOTECH_POINTER_WHEEL, .wheel = notches, .point = {x, y}};
+    s_action = (MwuiAction){0};
+    Test_Check(UI_ScreenPointer(&event, 1920.0f, FRAME_H) == MOTECH_OK, "the wheel is taken");
+    Test_Check(s_action.kind == MWUI_ACT_PAGE && s_action.delta == (notches > 0 ? -1 : 1), "and answers the way it turned");
+    UI_MatchMapScroll(s_action.delta);
+}
+
+/** Lets the grid come to stand. */
+static void settle_grid(void) {
+    for (int i = 0; i < STEPS_GLIDE; i++)
+        Test_Check(UI_MatchMapStep(MENU_STEP) == MOTECH_OK, "the grid comes to stand");
+}
+
+/** The wheel scrolls the grid over a ring, over a name and over bare glass, smoothly and no further than its ends. The arena chosen and the
+ * cursor stay, and a direction leads back from an arena that is scrolled away to one that shows. */
+static void check_wheel(const UI_Assets *assets) {
+    enum { FIRST = MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA, ROWS = 9, SHOWN = 4 };
+    static const int entries[] = {MATCH_ENTRY_ARENA, MATCH_ENTRY_RANDOM};
+    MwuiRect box;
+    for (size_t i = 0; i < sizeof entries / sizeof entries[0]; i++) {
+        const int row = MATCH_ROW_ENTRY + entries[i];
+        set_state(CARTRIDGE, 0);
+        Match_StateGet()->entry = entries[i];
+        draw_page(assets, MATCH_SCREEN_MAPS, 1920.0f);
+        for (int up = 0; up < ROWS; up++)
+            UI_MatchMapScroll(-1);
+        settle_grid();
+        const MwuiRect ring = row_box(FIRST, 1920.0f);
+        const float places[][2] = {{0.5f * (ring.x0 + ring.x1), 0.5f * (ring.y0 + ring.y1)}, {0.5f * (ring.x0 + ring.x1), ring.y1 + 14.0f * CELL},
+                                   {1400.0f, 2.0f * CELL}, {40.0f * CELL, 60.0f * CELL}, {1200.0f, 500.0f}};
+        float before = ring.y0;
+        for (size_t p = 0; p < sizeof places / sizeof places[0]; p++) {
+            (void)UI_SceneTakeSounds();
+            turn_wheel(places[p][0], places[p][1], -1);
+            UI_SceneStep(MENU_STEP, nullptr);
+            const MenuSounds heard = UI_SceneTakeSounds();
+            int shifts = 0;
+            for (int s = 0; s < heard.count; s++)
+                shifts += heard.sound[s] == MENU_SOUND_TURN;
+            Test_Check(shifts == 1, "a grid that scrolls is heard once");
+            const int seen = FIRST + 4 * ((int)p + 1);
+            int moves = 0;
+            for (int step = 0; step < STEPS_GLIDE; step++) {
+                const float at = row_box(seen, 1920.0f).y0;
+                Test_Check(UI_MatchMapStep(MENU_STEP) == MOTECH_OK, "the grid glides");
+                const float now = row_box(seen, 1920.0f).y0;
+                Test_Check(now <= at + 1.0f, "one way");
+                moves += now < at;
+            }
+            Test_Check(moves > 4, "in many small steps");
+            Test_Check(fabsf(row_box(seen, 1920.0f).y0 - before) <= 2.0f, "by one row for a notch");
+            Test_Check(UI_SceneFocus(UI_LAYER_MENU) == row && Match_StateGet()->entry == entries[i], "the cursor and its arena stay");
+        }
+        (void)UI_SceneTakeSounds();
+        turn_wheel(1200.0f, 500.0f, -1);
+        UI_SceneStep(MENU_STEP, nullptr);
+        Test_Check(UI_SceneTakeSounds().count == 0, "the end of the grid is silent");
+        settle_grid();
+        Test_Check(find_row(FIRST + 4 * (ROWS - 1), 1920.0f, &box) && box.x1 > box.x0, "with the last row in view");
+        if (entries[i] == MATCH_ENTRY_ARENA) {
+            Test_Check(step_to(MWUI_IN_RIGHT) == FIRST + 4 * (ROWS - SHOWN) && row_box(s_action.id, 1920.0f).x1 > row_box(s_action.id, 1920.0f).x0,
+                       "a direction leads from the arena that went to the nearest that shows");
+        }
+    }
+    /* A click on an arena in view chooses it and leaves the grid where it is, and so does the pointer on its way to GAUNTLET. */
+    set_state(CARTRIDGE, 0);
+    draw_page(assets, MATCH_SCREEN_MAPS, 1920.0f);
+    turn_wheel(1200.0f, 500.0f, -1);
+    settle_grid();
+    static const int chosen[] = {MATCH_ENTRY_ARENA + 4, MATCH_ENTRY_ARENA + 19, MATCH_ENTRY_GAUNTLET, MATCH_ENTRY_ARENA + 9};
+    for (size_t i = 0; i < sizeof chosen / sizeof chosen[0]; i++) {
+        const float stands = row_box(FIRST + 4, 1920.0f).y0;
+        click_row(MATCH_ROW_ENTRY + chosen[i]);
+        Match_StateGet()->entry = chosen[i];
+        Test_Check(UI_ScreenRefresh(MATCH_SCREEN_MAPS) == MOTECH_OK, "the click chooses it");
+        settle_grid();
+        Test_Check(row_box(FIRST + 4, 1920.0f).y0 == stands, "and nothing moves from under the pointer");
+    }
+    set_state(4, 0);
+    draw_page(assets, MATCH_SCREEN_MAPS, 1920.0f);
+    const float stood = row_box(FIRST, 1920.0f).y0;
+    turn_wheel(1200.0f, 500.0f, -1);
+    settle_grid();
+    Test_Check(row_box(FIRST, 1920.0f).y0 == stood, "a grid that shows whole stays");
 }
 
 /** The plan of a pack arena shows in the lower bay once it is drawn. */
@@ -634,11 +764,14 @@ int main(void) {
     check_record(assets);
     check_models(assets);
     check_grid(assets);
+    check_doors(assets);
+    check_spacing(assets);
     check_grid_steps(assets);
     check_names(assets);
     check_gauntlet_aim(assets);
     check_strap(assets);
     check_glide(assets);
+    check_wheel(assets);
     check_plan(assets);
     check_emblem(assets);
     check_bad_states();

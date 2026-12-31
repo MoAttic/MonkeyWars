@@ -168,6 +168,12 @@ int UI_ScreenRefresh(int owner) {
     return UI_ScreenTop(UI_LAYER_MENU) == owner ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
 }
 
+static int s_scrolled; /* the rows the wheel scrolled the arenas by */
+
+void UI_MatchMapScroll(int rows) {
+    s_scrolled += rows;
+}
+
 int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons) {
     (void)player;
     (void)weapons_out;
@@ -1278,6 +1284,11 @@ static void check_every_arena(void) {
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA, 0) == MOTECH_ERR_INVALID &&
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MAPS,
                "a page that prepared no arena confirms nothing");
+    const int entry = s_match.entry, refreshes = s_refreshes;
+    s_scrolled = 0;
+    Test_Check(act(MWUI_ACT_PAGE, MATCH_ROW_ENTRY, 1) == MOTECH_OK && act(MWUI_ACT_PAGE, MATCH_ROW_ENTRY, 1) == MOTECH_OK &&
+                   act(MWUI_ACT_PAGE, MATCH_ROW_ENTRY, -1) == MOTECH_OK && s_scrolled == 1 && s_match.entry == entry && s_refreshes == refreshes,
+               "the wheel scrolls the arenas and chooses none");
     s_depth = 0;
     (void)UI_ScreenOpen(MATCH_SCREEN_MODE);
     Test_Check(Setup_Prepare() == MOTECH_OK, "the mode page prepares its lists");

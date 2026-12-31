@@ -306,7 +306,7 @@ static void walk_graph(int owner, const MwuiBox *boxes, int n, bool walkable) {
                 break;
             case MWUI_IN_PREV_PAGE:
             case MWUI_IN_NEXT_PAGE:
-                check(boxes[0].node->sideways
+                check(boxes[0].node->scrolls == MWUI_SCROLLS_SIDEWAYS
                           ? a.kind == MWUI_ACT_PAGE && a.delta == (in == MWUI_IN_NEXT_PAGE ? 1 : -1) && nav.focus == id
                           : a.kind == MWUI_ACT_NONE && nav.focus == id,
                       "screen %d row %d shifts a sideways page alone", owner, id);

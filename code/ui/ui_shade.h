@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The pictures of the wide menu pages that no archive picture holds, made at load: the veil that covers the glass and
- * the empty squares beside the portrait grid, the steel tab beside a grid that scrolls sideways, and the grey tile behind the portrait of
- * a pack character.
+ * the empty squares beside the portrait grid, the steel tab beside a grid that scrolls sideways, the grey tile behind the portrait of
+ * a pack character, and the brackets around the chosen arena of the map page.
  */
 #ifndef UI_SHADE_H
 #define UI_SHADE_H
@@ -29,12 +29,14 @@
 #define UI_SHADE_TAB_LIT_DOWN "shade/tab/lit/down"
 /** The image key of the grey tile a portrait with a clear background stands on. */
 #define UI_SHADE_PORTRAIT "shade/portrait"
+/** The image key of the four gold brackets around a place, for the box of the place and UI_SHADE_BRACKETS_REACH cells on every side. */
+#define UI_SHADE_BRACKETS "shade/brackets"
 /** All the keys above, the shades an asset set holds from its creation. */
 #define UI_SHADE_KEYS                                                                                                   \
     {UI_SHADE_VEIL_LEFT,        UI_SHADE_VEIL_RIGHT,        UI_SHADE_TAB_LEFT,            UI_SHADE_TAB_RIGHT,            \
      UI_SHADE_TAB_LIT_LEFT,     UI_SHADE_TAB_LIT_RIGHT,     UI_SHADE_TAB_NARROW_LEFT,     UI_SHADE_TAB_NARROW_RIGHT,     \
      UI_SHADE_TAB_NARROW_LIT_LEFT, UI_SHADE_TAB_NARROW_LIT_RIGHT, UI_SHADE_PORTRAIT,       UI_SHADE_TAB_UP,              \
-     UI_SHADE_TAB_DOWN,            UI_SHADE_TAB_LIT_UP,           UI_SHADE_TAB_LIT_DOWN}
+     UI_SHADE_TAB_DOWN,            UI_SHADE_TAB_LIT_UP,           UI_SHADE_TAB_LIT_DOWN,   UI_SHADE_BRACKETS}
 
 /** The size of a tab in cells of the menu grid, and the width of the narrow one, which is as high. */
 constexpr int UI_SHADE_TAB_WIDE = 11, UI_SHADE_TAB_HIGH = 38, UI_SHADE_TAB_NARROW = 8;
@@ -44,6 +46,10 @@ constexpr int UI_SHADE_TAB_FADE = 6;
 
 /** The size of the tile in texels, that of a portrait of the cartridge, so it is as soft on the screen as one. */
 constexpr int UI_SHADE_PORTRAIT_WIDE = 27, UI_SHADE_PORTRAIT_HIGH = 30;
+
+/** The side of the picture of the brackets in texels, about one to a cell as in the pictures of the menu archive, so the filter leaves them
+ * as soft as those, and the cells they stand out past their place. */
+constexpr int UI_SHADE_BRACKETS_SIDE = 20, UI_SHADE_BRACKETS_REACH = 3;
 
 /**
  * Gives how far the veil covers what lies under it.

@@ -663,7 +663,7 @@ static const MwuiNode *build_awards(void *state, int *focus_id) {
                                    glass.right - glass.left, 9);
     caption.fits = 1;
     pages[count++] = (MwuiNode){.kind = MWUI_PAGE, .children = &caption, .child_count = 1};
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_honors_widen, .chrome = PAGE_CHROME_BADGES, .sideways = 1, .children = pages,
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_honors_widen, .chrome = PAGE_CHROME_BADGES, .scrolls = MWUI_SCROLLS_SIDEWAYS, .children = pages,
                       .child_count = count};
     *focus_id = item != BADGE_GRID_NONE ? HONORS_ID_ITEM_FIRST + item : HONORS_ID_STRAP;
     return &root;

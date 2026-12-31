@@ -29,7 +29,7 @@ typedef enum MapLook {
     MAP_LOOK_WIDE_RING, /* the ring of two halves of a chain link */
     MAP_LOOK_PORTRAIT,  /* a picture in a frame */
     MAP_LOOK_SMALL_PORTRAIT,
-    MAP_LOOK_ARCHES, /* the tall ring of two arches with a picture in it, whose ring is white under the pointer */
+    MAP_LOOK_ARCHES, /* the tall ring of two arches with a picture in it, which lights up as the places of a map with lights do */
     MAP_LOOK_COUNT
 } MapLook;
 
@@ -63,6 +63,8 @@ typedef struct MapGraph {
     float size;    /* how much larger than in the archive the places are, 0 for 1 */
     float line;    /* the width of a line in cells, 0 for that of the archive in this size */
     MwuiSoft pane; /* the pane the map scrolls behind, whose ends clear it, all zeros for a map that stands */
+    bool lights;   /* the picture of a ring itself lights up under the cursor and the pointer and pulses, as the arenas of the cartridge
+                      do, and soft brackets stand around the chosen one, in place of the mark that draws a ring over it */
     bool wheels;   /* the wheel over a place answers ADJUST */
 } MapGraph;
 
@@ -70,7 +72,7 @@ typedef struct MapGraph {
 enum { MAP_PAGE_LINKS, MAP_PAGE_PLACES, MAP_PAGE_ROWS, MAP_PAGE_MARKS, MAP_PAGES };
 
 /** The most nodes a place and a link take. */
-enum { MAP_PLACE_NODES = 7, MAP_LINK_NODES = WIRE_WAY_NODES(MAP_CORNERS + 2) };
+enum { MAP_PLACE_NODES = 8, MAP_LINK_NODES = WIRE_WAY_NODES(MAP_CORNERS + 2) };
 
 /**
  * Builds a map. What lies behind an end of the pane is left out, but its rows stay with no area, so the cursor can go there.
@@ -82,8 +84,8 @@ enum { MAP_PLACE_NODES = 7, MAP_LINK_NODES = WIRE_WAY_NODES(MAP_CORNERS + 2) };
  */
 bool MapGraph_Build(const MapGraph *map, MwuiNode *nodes, int room, MwuiNode pages[MAP_PAGES]);
 
-/** The light of a place no way is open to, of one that is open and of one that is finished. */
-enum { MAP_ALPHA_SHUT = 80, MAP_ALPHA_OPEN = 200, MAP_ALPHA_DONE = 230 };
+/** The light of a place no way is open to, of one at rest on a map with lights, of one that is open and of one that is finished. */
+enum { MAP_ALPHA_SHUT = 80, MAP_ALPHA_REST = 140, MAP_ALPHA_OPEN = 200, MAP_ALPHA_DONE = 230 };
 
 /** A number that glides towards where it is aimed, as the camera of a map. */
 typedef struct MapGlide {

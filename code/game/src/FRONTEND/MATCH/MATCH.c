@@ -125,8 +125,8 @@ static int leave_maps(void) {
 }
 
 /**
- * Handles one action of the map page. The cursor chooses the entry it stands on, so the bay shows it, and a press leads on to
- * character select. The strap opens the options over the page, and the entry stays.
+ * Handles one action of the map page. The cursor chooses the entry it stands on, so the window shows it, and a press leads on to
+ * character select. The wheel scrolls the arenas and the strap opens the options over the page, and the entry stays.
  * @param action Solved menu action.
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
@@ -134,6 +134,10 @@ static int match_maps(const MwuiAction *action) {
     const bool pressed = action->kind == MWUI_ACT_ACTIVATE, moved = action->kind == MWUI_ACT_FOCUS;
     if (goes_back(action)) {
         return leave_maps();
+    }
+    if (action->kind == MWUI_ACT_PAGE) {
+        UI_MatchMapScroll(action->delta);
+        return MOTECH_OK;
     }
     if (action->id == MATCH_ROW_STRAP) {
         return pressed ? UI_ScreenOpen(PAUSE_PAGE_OPTIONS) : MOTECH_OK;

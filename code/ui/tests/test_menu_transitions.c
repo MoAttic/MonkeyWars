@@ -569,19 +569,54 @@ static void check_rows_sound_apart(void) {
     UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_MOVE_SOUND);
     Test_Check(HEARD(3709), "and the cursor of the map");
     listen();
+    stand_quiet(MATCH_SCREEN_MODE);
     Test_Check(UI_ScreenOpen(MATCH_SCREEN_OPTIONS) == MOTECH_OK && heard(nullptr, 0), "a page in the same console slides nothing");
     Test_Check(UI_ScreenClose(MATCH_SCREEN_OPTIONS) == MOTECH_OK && heard(nullptr, 0), "and gives its frame back in silence");
 }
 
+/** CONTINUE on the mode page parts the doors and shuts them over the arenas, and the way back does the same: both slides and the thud are
+ * heard, every render between two steps shows another place of the doors, and no input is taken on the way. */
+static void check_mode_to_maps(void) {
+    static const int ways[][2] = {{MATCH_SCREEN_MODE, MATCH_SCREEN_MAPS}, {MATCH_SCREEN_MAPS, MATCH_SCREEN_MODE}};
+    enum { RENDERS = 4 };
+    for (size_t i = 0; i < sizeof ways / sizeof ways[0]; i++) {
+        stand_quiet(ways[i][0]);
+        Test_Check(UI_ScreenClose(ways[i][0]) == MOTECH_OK && UI_ScreenOpen(ways[i][1]) == MOTECH_OK && !UI_SceneSettled(UI_LAYER_MENU) &&
+                       UI_ScreenTop(UI_LAYER_MENU) == ways[i][1],
+                   "the doors part before the next page comes");
+        Test_Check(HEARD(3704, 3704, 3705) && UI_SceneSettled(UI_LAYER_MENU), "they slide away, slide in and land");
+        Test_Check(s_heard.tick[1] == STEPS_DOORS_OUT - 1 && s_heard.tick[2] == s_heard.tick[1] + 4, "each sound on the step of its motion");
+
+        stand_quiet(ways[i][0]);
+        Test_Check(UI_ScreenClose(ways[i][0]) == MOTECH_OK && UI_ScreenOpen(ways[i][1]) == MOTECH_OK, "once more, render by render");
+        float before = 0.0f;
+        int moves = 0;
+        for (int tick = 0; tick < STEPS_DOORS_OUT; tick++) {
+            UI_SceneStep(MENU_STEP, nullptr);
+            for (int render = RENDERS - 1; tick + 1 < STEPS_DOORS_OUT && render >= 0; render--) {
+                menu_lag_set(MENU_STEP * (double)render / RENDERS);
+                const float shift = fabsf(UI_SceneDoorShift(UI_LAYER_MENU, 1920.0f, 1080.0f));
+                Test_Check(shift >= before, "the doors never turn back");
+                moves += shift > before;
+                before = shift;
+            }
+        }
+        menu_lag_set(0.0);
+        Test_Check(moves > STEPS_DOORS_OUT, "and move between the steps too");
+        (void)run_change();
+        (void)UI_SceneTakeSounds();
+    }
+}
+
 static void check_same_frame(void) {
-    stand(MATCH_SCREEN_MAPS);
+    stand(MATCH_SCREEN_MODE);
     Test_Check(UI_ScreenOpen(MATCH_SCREEN_OPTIONS) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU),
                "a page opened over a page of the same console stands at once");
     Test_Check(UI_ScreenClose(MATCH_SCREEN_OPTIONS) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU),
                "and going back stands at once");
 
-    stand(MATCH_SCREEN_MAPS);
-    Test_Check(UI_ScreenClose(MATCH_SCREEN_MAPS) == MOTECH_OK && UI_ScreenOpen(MATCH_SCREEN_OPTIONS) == MOTECH_OK &&
+    stand(MATCH_SCREEN_MODE);
+    Test_Check(UI_ScreenClose(MATCH_SCREEN_MODE) == MOTECH_OK && UI_ScreenOpen(MATCH_SCREEN_OPTIONS) == MOTECH_OK &&
                    UI_SceneSettled(UI_LAYER_MENU),
                "leaving one page of a console for another never parts its doors");
 
@@ -786,6 +821,7 @@ int main(void) {
     check_options_steel();
     check_glass_folds();
     check_rows_sound_apart();
+    check_mode_to_maps();
     check_same_frame();
     check_pause_options_whoosh();
     check_pause_return_whoosh();

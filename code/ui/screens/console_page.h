@@ -139,8 +139,9 @@ static const float k_page_totem_side = 34.0f;
     {.kind = MWUI_LABEL, .text_key = (key), .bare = 1, .thin = 1, .bank = (bank_of_font), .align = (place),             \
      .cells = {(bx), (by), (bw), (bh)}}
 
-/** The sets of consoles the cartridge pages wear, the chrome of a root page. Screens of one set change in place. */
-enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES, PAGE_CHROME_WARRIORS, PAGE_CHROME_CAREER };
+/** The sets of consoles the cartridge pages wear, the chrome of a root page. Screens of one set change in place. The map page looks
+ * like the setup pages and has a set of its own, so its doors part and shut on the way from the mode page and back. */
+enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_MAPS, PAGE_CHROME_BADGES, PAGE_CHROME_WARRIORS, PAGE_CHROME_CAREER };
 
 /** The steel of the two sides: the left console and the narrow bar, each held to its side so it slides as a door. */
 #define PAGE_CONSOLE_LEFT                                                                                               \

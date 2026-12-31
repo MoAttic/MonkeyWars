@@ -2268,11 +2268,13 @@ static int draw_fill_node(const Paint *paint, const MoTechRendererApi *r, const 
  * Finds how much of a picture or a fill is in.
  * @param frame the scene with its lifecycle
  * @param node the node
- * @return the share, 1 for a node that waits for nothing and 0 for the light of a button the pointer is not on
+ * @return the share, 1 for a node that waits for nothing and 0 for the light of a button the pointer or the cursor is not on
  */
 static float node_in(const Frame *frame, const MwuiNode *node)
 {
     if (node->lights == MWUI_LIGHTS_POINTED && node->id != frame->marked)
+        return 0.0f;
+    if (node->lights == MWUI_LIGHTS_CHOSEN && !in_focus(&frame->scene, node))
         return 0.0f;
     if (node->late)
         return frame->late;

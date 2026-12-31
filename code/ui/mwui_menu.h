@@ -53,9 +53,14 @@ typedef enum { MWUI_MARK_RING = 0, MWUI_MARK_FRAME, MWUI_MARK_BRACKETS, MWUI_MAR
  * activates it. KEEPS activates at the first press and leaves the focus on the row it is on. */
 typedef enum { MWUI_PRESS_FOCUSES = 0, MWUI_PRESS_PICKS, MWUI_PRESS_KEEPS } MwuiPress;
 
-/* When an image that is the light of a button shows: while the pointer is on the button of its id, or always. It pulses as the lit
- * pictures of a focused row do. */
-typedef enum { MWUI_LIGHTS_NONE = 0, MWUI_LIGHTS_POINTED, MWUI_LIGHTS_ALWAYS } MwuiLights;
+/* When an image that is the light of a button shows: while the pointer is on the button of its id, while the cursor is, or always. It
+ * pulses as the lit pictures of a focused row do. */
+typedef enum { MWUI_LIGHTS_NONE = 0, MWUI_LIGHTS_POINTED, MWUI_LIGHTS_CHOSEN, MWUI_LIGHTS_ALWAYS } MwuiLights;
+
+/* The way the grid of a page scrolls. SIDEWAYS is left and right without end and never up or down: the inputs of the previous and the
+ * next page answer PAGE, and so does a wheel between the rows. UPRIGHT is up and down behind a pane: a wheel anywhere on the page
+ * answers PAGE, but for one over a row that takes the wheel for itself. */
+typedef enum { MWUI_SCROLLS_NONE = 0, MWUI_SCROLLS_SIDEWAYS, MWUI_SCROLLS_UPRIGHT } MwuiScrolls;
 
 /* How an MWUI_IMAGE fills its box. CONTAIN keeps the whole picture inside the box. COVER fills the box and crops the
  * picture's overflow, with one uniform scale. STRETCH fills the box with the whole picture. TILE_DOWN stretches the picture
@@ -228,8 +233,7 @@ struct MwuiNode {
     int rock;             /* a fill: 1 draws the healed rock of the wallpaper in its box, at the place it has in the window */
     int chrome;          /* the root page of a screen: the set of steel consoles it wears, 0 for none. Its boxes held to a
                              side slide as doors when the set changes, and two screens of one set change in place */
-    int sideways;        /* the root page of a screen: 1 for one with a grid that scrolls left and right without end and never up
-                             or down. The inputs of the previous and the next page then answer */
+    MwuiScrolls scrolls; /* the root page of a screen: the way its grid scrolls */
     int black_surround;  /* the root page of a screen: 1 puts black behind it in place of the screen's backdrop */
     int late;            /* a picture on a page: 1 fades it in once the doors of the page have shut */
     int refusal;         /* a label from a white bank: 1 draws its words in the red of a refusal */

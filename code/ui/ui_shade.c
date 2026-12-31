@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The veil of character select, the tab of a grid that scrolls and the tile behind a portrait.
+ * @module The veil of character select, the tab of a grid that scrolls, the tile behind a portrait and the brackets of the map page.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -253,7 +253,46 @@ static int compose_portrait(uint8_t **rgba) {
     return MOTECH_OK;
 }
 
+/* ---- the brackets ------------------------------------------------------------------------------------------------------- */
+
+/** The texels of a bracket: how thick it is and how long each arm is. */
+constexpr int BRACKET_THICK = 2, BRACKET_ARM = 6;
+/** The gold of the rings of the menu archive, and its lit and its shaded edge. */
+static constexpr Colour BRACKET_GOLD = {239.0f, 158.0f, 0.0f}, BRACKET_LIT = {255.0f, 206.0f, 74.0f}, BRACKET_DARK = {165.0f, 99.0f, 0.0f};
+
+/**
+ * Makes the brackets, lit from above. A clear texel is gold too, so the filter blends no other colour into an edge.
+ * @param rgba Receives the pixels, which the caller frees.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int compose_brackets(uint8_t **rgba) {
+    constexpr int SIDE = UI_SHADE_BRACKETS_SIDE;
+    uint8_t *pixels = calloc((size_t)SIDE * (size_t)SIDE, 4);
+    if (!pixels) {
+        return MOTECH_ERR_NOMEM;
+    }
+    for (int i = 0; i < SIDE * SIDE; i++) {
+        const int x = i % SIDE, y = i / SIDE;
+        const int side = x < SIDE - 1 - x ? x : SIDE - 1 - x; /* the texels to the nearest side, and to the nearest end */
+        const int end = y < SIDE - 1 - y ? y : SIDE - 1 - y;
+        const bool level = end < BRACKET_THICK && side < BRACKET_ARM, upright = side < BRACKET_THICK && end < BRACKET_ARM;
+        const bool arm = level || upright, solid = arm && side + end > 0; /* the corner is cut */
+        Colour colour = BRACKET_GOLD;
+        if (solid && end == 0) {
+            colour = y == 0 ? BRACKET_LIT : BRACKET_DARK;
+        }
+        put(pixels + 4 * (size_t)i, colour, 1.0f, solid ? 1.0f : 0.0f);
+    }
+    *rgba = pixels;
+    return MOTECH_OK;
+}
+
 int UI_ShadeCompose(const char *key, uint8_t **rgba, uint32_t *width, uint32_t *height) {
+    if (strcmp(key, UI_SHADE_BRACKETS) == 0) {
+        *width = (uint32_t)UI_SHADE_BRACKETS_SIDE;
+        *height = (uint32_t)UI_SHADE_BRACKETS_SIDE;
+        return compose_brackets(rgba);
+    }
     if (strcmp(key, UI_SHADE_PORTRAIT) == 0) {
         *width = (uint32_t)UI_SHADE_PORTRAIT_WIDE;
         *height = (uint32_t)UI_SHADE_PORTRAIT_HIGH;

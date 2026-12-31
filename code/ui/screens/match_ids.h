@@ -125,7 +125,13 @@ int Setup_Prepare(void);
 const char *G_MatchArenaName(int place);
 
 /**
- * Glides the grid of the map page to the arena under the cursor, fades in the emblem of a Gauntlet, and builds the page again while
+ * Aims the grid of the map page some rows further, no further than its ends. The entry and the cursor stay. A grid that moves is heard.
+ * @param rows How many rows down, below 0 for up.
+ */
+void UI_MatchMapScroll(int rows);
+
+/**
+ * Glides the grid of the map page to where it is aimed, fades in the emblem of a Gauntlet, and builds the page again while
  * either moves.
  * @param seconds Length of the step.
  * @return MOTECH_OK, or the refusal of the refresh.

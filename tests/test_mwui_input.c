@@ -707,11 +707,32 @@ static void swipes(void)
     Test_Check(a.kind == MWUI_ACT_NONE, "a press on any other button swipes nothing");
 }
 
+/* On a page that scrolls upright a wheel answers the rows above or under those that show, over a row and between two. A row that takes the
+ * wheel keeps it, and no cursor moves. */
+static void wheel_scrolls_an_upright_page(void)
+{
+    enum { PLACE = 81, TURNS = 82 };
+    static const MwuiNode children[] = {{.kind = MWUI_BUTTON, .id = PLACE, .press = MWUI_PRESS_PICKS, .cells = {20, 40, 16, 12}},
+                                        {.kind = MWUI_BUTTON, .id = TURNS, .press = MWUI_PRESS_PICKS, .wheels = 1, .cells = {120, 40, 16, 12}}};
+    static const MwuiNode page = {.kind = MWUI_PAGE, .scrolls = MWUI_SCROLLS_UPRIGHT, MWUI_CHILDREN(children)};
+    MwuiBox b[4];
+    MwuiNav nav;
+    const int n = solve(&page, b);
+    mwui_nav_init(&nav, b, n);
+    const MwuiRect all = b[0].rect, place = box_of(b, n, PLACE)->rect, turns = box_of(b, n, TURNS)->rect;
+    MwuiAction a = point(&nav, b, n, MOTECH_POINTER_WHEEL, all.x1 - 20.0f, all.y1 - 20.0f);
+    Test_Check(a.kind == MWUI_ACT_PAGE && a.delta == -1 && nav.focus == PLACE, "a notch up between the rows leads up");
+    a = point(&nav, b, n, MOTECH_POINTER_WHEEL, 0.5f * (place.x0 + place.x1), 0.5f * (place.y0 + place.y1));
+    Test_Check(a.kind == MWUI_ACT_PAGE && a.delta == -1 && nav.focus == PLACE, "and so does one over a row");
+    a = point(&nav, b, n, MOTECH_POINTER_WHEEL, 0.5f * (turns.x0 + turns.x1), 0.5f * (turns.y0 + turns.y1));
+    Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == TURNS && nav.focus == PLACE, "a row that takes the wheel turns");
+}
+
 /* On a page that scrolls sideways a wheel over empty glass turns the page. On any other page it turns nothing. */
 static void wheel_turns_the_page(void)
 {
     static const MwuiNode children[] = {{.kind = MWUI_BUTTON, .id = YES, .cells = {20, 40, 16, 12}}};
-    static const MwuiNode page = {.kind = MWUI_PAGE, .sideways = 1, MWUI_CHILDREN(children)};
+    static const MwuiNode page = {.kind = MWUI_PAGE, .scrolls = MWUI_SCROLLS_SIDEWAYS, MWUI_CHILDREN(children)};
     static const MwuiNode still = {.kind = MWUI_PAGE, MWUI_CHILDREN(children)};
     MwuiBox b[4];
     MwuiNav nav;
@@ -730,6 +751,7 @@ static void wheel_turns_the_page(void)
 int main(void)
 {
     wheel_turns_the_page();
+    wheel_scrolls_an_upright_page();
     swipes();
     near_a_row();
     hover_is_heard_once();

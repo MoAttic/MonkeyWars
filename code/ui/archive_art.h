@@ -74,8 +74,6 @@
 /* The two arches of a tall ring. */
 #define UI_ART_ARCH_TOP "0194"
 #define UI_ART_ARCH_FOOT "0193"
-#define UI_ART_INK_ARCH_TOP "ink/ui/" UI_ART_ARCH_TOP
-#define UI_ART_INK_ARCH_FOOT "ink/ui/" UI_ART_ARCH_FOOT
 #define UI_ART_LINK_BAR "0200"
 
 #endif

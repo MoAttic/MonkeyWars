@@ -540,15 +540,22 @@ static void answer_gesture(MwuiNav *nav, const MwuiBox *boxes, int count, const 
 }
 
 /**
- * Tells whether an event is a wheel on a page that scrolls sideways, whose glass between the rows scrolls too.
+ * Tells whether an event is a wheel that scrolls the page: one between the rows of a page that scrolls sideways, and one anywhere on
+ * an upright page but over a row that takes the wheel for itself.
  * @param boxes the solved boxes, the root of the page first
+ * @param count the box count
  * @param event the event
+ * @param id the row under the pointer, 0 for none
  * @return true for one
  */
-static bool scrolls_glass(const MwuiBox *boxes, const MoTechPointerEvent *event)
+static bool scrolls_page(const MwuiBox *boxes, int count, const MoTechPointerEvent *event, int id)
 {
-    const bool turned = event->kind == MOTECH_POINTER_WHEEL && event->wheel != 0;
-    return turned && boxes[0].node->sideways != 0;
+    const MwuiNode *page = boxes[0].node;
+    if (event->kind != MOTECH_POINTER_WHEEL || event->wheel == 0)
+        return false;
+    if (page->scrolls == MWUI_SCROLLS_UPRIGHT)
+        return !takes_wheel(find(boxes, count, id));
+    return page->scrolls == MWUI_SCROLLS_SIDEWAYS && id == 0;
 }
 
 int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale,
@@ -575,7 +582,7 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
         return status;
     point_at(nav, boxes, count, event, scale);
     answer_gesture(nav, boxes, count, theme, scale, solved, n, event, &gesture, out);
-    if (gesture.id == 0 && scrolls_glass(boxes, event))
+    if (scrolls_page(boxes, count, event, (int)gesture.id))
         *out = act(MWUI_ACT_PAGE, nav->focus, event->wheel > 0 ? -1 : 1);
     *out = told(nav, boxes, count, *out);
     return MOTECH_OK;
@@ -703,7 +710,7 @@ static MwuiAction press_strap(const MwuiBox *boxes, int count)
 static MwuiAction turn_page(const MwuiNav *nav, const MwuiBox *boxes, MwuiInput input)
 {
     const int way = input == MWUI_IN_NEXT_PAGE ? 1 : -1;
-    return boxes[0].node->sideways ? act(MWUI_ACT_PAGE, nav->focus, way) : act(MWUI_ACT_NONE, 0, 0);
+    return boxes[0].node->scrolls == MWUI_SCROLLS_SIDEWAYS ? act(MWUI_ACT_PAGE, nav->focus, way) : act(MWUI_ACT_NONE, 0, 0);
 }
 
 /**

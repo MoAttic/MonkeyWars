@@ -8,6 +8,7 @@
 
 #include "test_check.h"
 #include "ui/screens/map_graph.h"
+#include "ui/ui_shade.h"
 
 enum { ROOM = 64 };
 static MwuiNode s_nodes[ROOM];
@@ -70,6 +71,39 @@ static void check_corners(void) {
     }
 }
 
+/** Tells whether the one mark of the map is the picture of the brackets, which shows while the cursor is on a row and stands past its place. */
+static bool bracketed(int row) {
+    const MwuiNode *mark = &s_pages[MAP_PAGE_MARKS].children[0], *place = &s_pages[MAP_PAGE_ROWS].children[0];
+    return s_pages[MAP_PAGE_MARKS].child_count == 1 && mark->kind == MWUI_IMAGE && strcmp(mark->text_key, UI_SHADE_BRACKETS) == 0 &&
+           mark->id == row && mark->lights == MWUI_LIGHTS_CHOSEN && near(mark->cells.x, place->cells.x - (float)UI_SHADE_BRACKETS_REACH) &&
+           near(mark->cells.h, place->cells.h + 2.0f * (float)UI_SHADE_BRACKETS_REACH);
+}
+
+/** Each picture of the places is followed by its own light: the same picture in its own colours, there under the pointer alone. */
+static void check_lights(int row) {
+    const MwuiNode *pieces = s_pages[MAP_PAGE_PLACES].children;
+    for (int i = 0; i + 1 < s_pages[MAP_PAGE_PLACES].child_count; i += 2) {
+        const MwuiNode *rest = &pieces[i], *light = &pieces[i + 1];
+        Test_Check(rest->id == row && rest->lights == MWUI_LIGHTS_NONE && light->id == row && light->lights == MWUI_LIGHTS_POINTED,
+                   "the picture is a part of its row and its light is that of the pointer");
+        Test_Check(strcmp(rest->text_key, light->text_key) == 0 && light->rgb == 0 && near(rest->cells.x, light->cells.x) &&
+                       near(rest->cells.w, light->cells.w),
+                   "and the light is the same picture, not a colour of its own");
+    }
+}
+
+/** On a map with lights a ring lights up itself and its mark keeps to the brackets. On any other the mark draws its ring. */
+static void check_lit_rings(void) {
+    const MapPlace place = {.at = {50, 50}, .look = MAP_LOOK_RING, .alpha = MAP_ALPHA_REST, .row = 4};
+    Test_Check(build(&(MapGraph){.place = &place, .places = 1, .lights = true}) && s_pages[MAP_PAGE_PLACES].child_count == 2 &&
+                   bracketed(4),
+               "a ring with its light and the brackets");
+    check_lights(4);
+    Test_Check(build(&(MapGraph){.place = &place, .places = 1}) && s_pages[MAP_PAGE_PLACES].child_count == 1 &&
+                   s_pages[MAP_PAGE_MARKS].children[0].kind == MWUI_MARK && s_pages[MAP_PAGE_MARKS].children[0].mark == MWUI_MARK_RING,
+               "a ring alone and a mark with a ring");
+}
+
 /** A short slope is a bend of the cartridge, and a way that turns to a portrait ends in a cap on its edge. */
 static void check_tree_art(void) {
     const MapPlace places[] = {{.at = {50, 50}, .look = MAP_LOOK_RING, .alpha = MAP_ALPHA_OPEN},
@@ -84,10 +118,10 @@ static void check_tree_art(void) {
     const MapPlace arches = {.at = {50, 50}, .look = MAP_LOOK_ARCHES, .portrait = "mark", .alpha = MAP_ALPHA_OPEN, .row = 3};
     const MwuiCells cap = line(4);
     Test_Check(near(cap.x + cap.w, 79.5f) && near(cap.y + 0.5f * cap.h, 90) && cap.h > line(3).h, "the cap lies on the edge of the portrait, across the way");
-    Test_Check(build(&(MapGraph){.place = &arches, .places = 1}) && s_pages[MAP_PAGE_PLACES].child_count == 5 &&
-                   s_pages[MAP_PAGE_PLACES].children[1].lights == MWUI_LIGHTS_POINTED && s_pages[MAP_PAGE_PLACES].children[1].id == 3 &&
-                   s_pages[MAP_PAGE_MARKS].children[0].mark == MWUI_MARK_BRACKETS,
-               "two arches with the white ones of the pointer over them, the picture in them and a mark that leaves all in view");
+    Test_Check(build(&(MapGraph){.place = &arches, .places = 1}) && s_pages[MAP_PAGE_PLACES].child_count == 6 &&
+                   bracketed(3),
+               "two arches and the picture in them, each with its light, and brackets that leave all in view");
+    check_lights(3);
     const MwuiCells top = s_pages[MAP_PAGE_PLACES].children[0].cells, foot = s_pages[MAP_PAGE_PLACES].children[2].cells;
     Test_Check(near(top.y + top.h, foot.y) && near(top.x, foot.x) && near(top.y + top.h, 50), "the arches meet in the middle");
 }
@@ -169,6 +203,7 @@ int main(void) {
     check_straight();
     check_corners();
     check_tree_art();
+    check_lit_rings();
     check_boss_ways();
     check_stub();
     check_dark();

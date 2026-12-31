@@ -14,6 +14,7 @@
 #include "ui/screens/console_frame.h"
 #include "ui/screens/content_screen.h"
 #include "ui/screens/match_heads.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pack_screen.h"
 #include "ui/screens/pak_card.h"
@@ -237,6 +238,14 @@ int UI_MatchGauntletPicture(float target_w, float target_h, MwuiRect *out) {
     (void)target_h;
     (void)out;
     return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Scrolls no arenas, as there is no map page.
+ * @param rows Not read.
+ */
+void UI_MatchMapScroll(int rows) {
+    (void)rows;
 }
 
 /**

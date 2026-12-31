@@ -37,7 +37,8 @@ typedef enum {
     MWUI_ACT_ADJUST,   /* the slider, choice or tab id turned by delta, -1 or 1 */
     MWUI_ACT_BACK,     /* the screen was asked to go back */
     MWUI_ACT_LEVEL,    /* the pointer set the slider id to level, 0 to 1. Only mwui_nav_pointer answers it */
-    MWUI_ACT_PAGE      /* the previous page, delta -1, or the next one, 1, of a page that scrolls sideways */
+    MWUI_ACT_PAGE      /* the previous page, delta -1, or the next one, 1, of a page that scrolls sideways, and the rows above or
+                          under those that show of an upright one */
 } MwuiActionKind;
 
 typedef struct {
@@ -101,8 +102,9 @@ MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInp
  * and by one on the right arrow. Between them a row that is stepped through answers ADJUST by one, and one that picks answers ACTIVATE
  * on its words and its graphic and turns nothing beside them. A wheel over a slider, choice or tab row focuses it
  * and answers ADJUST by the sign of the wheel, a wheel over a button that takes wheels answers ADJUST too, and over any other
- * row it answers NONE. A secondary press on a choice or tab row focuses it and answers ADJUST by minus one, save on its right
- * arrow, where it answers NONE and changes nothing. On a button that names one in turns_back it answers for that one, and off those rows it answers BACK. Every serial is consumed once.
+ * row it answers NONE, but for a page that scrolls upright, which answers PAGE. A secondary press on a choice or tab row focuses it
+ * and answers ADJUST by minus one, save on its right arrow, where it answers NONE and changes nothing. On a button that names one in
+ * turns_back it answers for that one, and off those rows it answers BACK. Every serial is consumed once.
  *
  * theme and scale give the track of a slider: the right edge of its row less the padding, slider_w wide, all in the
  * target's pixels. The answer is written to *out, NONE when the event made no action.

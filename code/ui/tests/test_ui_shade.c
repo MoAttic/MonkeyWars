@@ -151,6 +151,25 @@ static void check_portrait_tile(void) {
     free(again);
 }
 
+/** The brackets are four soft gold corners alike on every side, with nothing in the middle, and clear texels are gold for the filter. */
+static void check_brackets(void) {
+    uint8_t *made = nullptr;
+    uint32_t w = 0, h = 0;
+    Test_Check(UI_ShadeCompose(UI_SHADE_BRACKETS, &made, &w, &h) == MOTECH_OK && w == 20 && h == 20, "a texel is about a cell of the menu grid");
+    int solid = 0;
+    for (uint32_t i = 0; i < w * h; i++) {
+        const uint32_t x = i % w, y = i / w;
+        const uint8_t *texel = made + 4 * (size_t)i;
+        Test_Check(texel[0] > texel[1] && texel[1] > texel[2], "every texel is gold");
+        Test_Check(texel[3] == made[4 * (size_t)(y * w + w - 1 - x) + 3] && texel[3] == made[4 * (size_t)((h - 1 - y) * w + x) + 3], "all corners are alike");
+        const bool between = x > 6 && x < w - 7, inner = x > 2 && x < w - 3 && y > 2 && y < h - 3;
+        Test_Check((!between && !inner) || texel[3] == 0, "with a gap between two and room for the place");
+        solid += texel[3] == 255;
+    }
+    Test_Check(solid == 4 * (2 * 6 + 2 * 4 - 1), "each has two arms and a corner that is cut");
+    free(made);
+}
+
 /**
  * Runs the checks of the shades.
  * @return 0 when every check passed.
@@ -161,5 +180,6 @@ int main(void) {
     check_tab();
     check_narrow_tab();
     check_portrait_tile();
+    check_brackets();
     return 0;
 }

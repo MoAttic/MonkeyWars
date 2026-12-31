@@ -67,6 +67,11 @@ int UI_ScreenRefresh(int owner) {
     (void)owner;
     return MOTECH_ERR_NOT_FOUND;
 }
+void UI_SceneRaise(int layer, int events) {
+    (void)layer;
+    (void)events;
+}
+
 bool UI_SceneSettled(int layer) {
     (void)layer;
     return true;

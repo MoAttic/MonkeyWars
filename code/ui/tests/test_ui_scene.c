@@ -3470,7 +3470,10 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
 
     UI_SceneClearAll();
     menu_lag_set(0.0);
+    Test_Check(!UI_SceneKeepsDoors(UI_LAYER_MENU, 1) && !UI_SceneKeepsDoors(-1, 1), "no page keeps the doors of an empty layer");
     Test_Check(UI_SceneSet(UI_LAYER_MENU, &first), "a console page sets");
+    Test_Check(UI_SceneKeepsDoors(UI_LAYER_MENU, 1) && !UI_SceneKeepsDoors(UI_LAYER_MENU, 2) && !UI_SceneKeepsDoors(UI_LAYER_MENU, 0),
+               "a page of the same consoles alone keeps its doors");
     for (int tick = 0; tick < STEPS_DOORS_LEAD; ++tick) {
         UI_SceneStep(MENU_STEP, &events);
         reset(-1);
@@ -3498,7 +3501,9 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
                "a change in place keeps its cues");
 
     Test_Check(UI_SceneQueue(UI_LAYER_MENU, &other) && !UI_SceneSettled(UI_LAYER_MENU), "other consoles part the doors");
+    Test_Check(UI_SceneKeepsDoors(UI_LAYER_MENU, 1), "a closing that has not moved is taken back by a page of its consoles");
     UI_SceneStep(MENU_STEP, &events);
+    Test_Check(!UI_SceneKeepsDoors(UI_LAYER_MENU, 1) && !UI_SceneKeepsDoors(UI_LAYER_MENU, 2), "doors that have parted bring in what follows");
     reset(-1);
     Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(middle, nullptr) == 0 && fills_of(side, &right) == 2 &&
                    near(right, tw - side + 0.667f * MENU_DOOR_TRAVEL * tw, 1.5f),

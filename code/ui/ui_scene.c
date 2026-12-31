@@ -343,6 +343,18 @@ static bool leaving_locked(const Layer *l)
 }
 
 /**
+ * Tells whether the page of a layer still stands: it does not leave, or its closing was asked for since the last step and has not
+ * moved. The lock is held.
+ * @param l the layer
+ * @return true when another page may take its place
+ */
+static bool stands_locked(const Layer *l)
+{
+    const bool unmoved = run_leaves(&l->run) && !l->run.stepped;
+    return unmoved || !leaving_locked(l);
+}
+
+/**
  * Tells whether a sweep covers a layer. What goes behind the black is not heard: the whoosh is its sound. The lock is held.
  * @param l the layer
  * @return true when it does
@@ -923,9 +935,7 @@ bool UI_SceneQueue(int layer, const UI_Scene *next)
     pthread_mutex_lock(&g_lock);
     Layer *l = &g_layer[layer];
     const bool ok = l->have;
-    const bool unmoved = run_leaves(&l->run) && !l->run.stepped;
-    const bool stands = unmoved || !leaving_locked(l);
-    if (ok && stands && changes_in_place(&l->scene, next)) {
+    if (ok && stands_locked(l) && changes_in_place(&l->scene, next)) {
         swap_in_place_locked(layer, next);
     } else if (ok) {
         l->next = *next;
@@ -965,6 +975,17 @@ bool UI_SceneChanging(int layer)
     const bool changing = g_layer[layer].queued && !g_layer[layer].due;
     pthread_mutex_unlock(&g_lock);
     return changing;
+}
+
+bool UI_SceneKeepsDoors(int layer, int chrome)
+{
+    if (!layer_known(layer) || chrome == 0)
+        return false;
+    pthread_mutex_lock(&g_lock);
+    const Layer *l = &g_layer[layer];
+    const bool keeps = l->have && stands_locked(l) && l->scene.root->chrome == chrome;
+    pthread_mutex_unlock(&g_lock);
+    return keeps;
 }
 
 /**

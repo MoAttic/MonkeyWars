@@ -19,7 +19,7 @@ enum { BAY_WIDTH_CLASSIC = 100, BAY_WIDTH_WIDE = 200 };
 
 /* How a menu takes the bays over from the menu before. */
 typedef enum BayTransition {
-    BAY_SNAP,       /* at once, for a menu that stands beside pages that never move */
+    BAY_SNAP,       /* at once, for a menu its doors bring in: the bays come with the steel, as wide as they stay */
     BAY_DOOR_SLIDE, /* the inner pillar slides, and the 3D picture opens or closes with it */
     BAY_CROSSFADE   /* the pillars stand still and the picture comes up from black, for a menu as wide as the one before */
 } BayTransition;
@@ -71,17 +71,19 @@ static inline bool bay_motion_moves(const BayMotion *bay)
 }
 
 /* Hands the bays to a menu that wants a width. The same menu with the same width changes nothing, so every build of a page may
- * call it. A slide that is under way goes on from the width in force. */
+ * call it. A slide that is under way goes on from the width in force, and a snap ends it. */
 static inline void bay_motion_aim(BayMotion *bay, int menu, int width, BayTransition how)
 {
     const int now = bay_motion_width(bay), to = bay->to ? bay->to : BAY_WIDTH_CLASSIC;
     const bool entered = bay->menu != menu;
+    if (how == BAY_SNAP) {
+        *bay = (BayMotion){.menu = menu, .from = width, .to = width};
+        return;
+    }
     if (!entered && width == to)
         return;
     const bool first = bay->menu == 0;
     *bay = (BayMotion){.menu = menu, .from = now, .to = width};
-    if (how == BAY_SNAP)
-        return;
     if (width != now) {
         bay->takes = width > now ? BAY_OPEN_SECONDS : BAY_CLOSE_SECONDS;
     } else if (how == BAY_CROSSFADE && !first) {

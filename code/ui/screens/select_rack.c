@@ -62,6 +62,11 @@ MwuiNode Sheet_Close(const Sheet *sheet) {
 static BayMotion s_bays;
 
 void Rack_Take(int owner, int percent) {
+    if (!UI_SceneKeepsDoors(UI_LAYER_MENU, PAGE_CHROME_RACKS)) {
+        /* Bays that kept the width of an earlier menu would come in with the doors and slide only once those have shut. */
+        bay_motion_aim(&s_bays, owner, percent, BAY_SNAP);
+        return;
+    }
     /* a menu as wide as the one before keeps its pillars still and only the picture changes */
     const bool still = percent == bay_motion_width(&s_bays);
     bay_motion_aim(&s_bays, owner, percent, still ? BAY_CROSSFADE : BAY_DOOR_SLIDE);

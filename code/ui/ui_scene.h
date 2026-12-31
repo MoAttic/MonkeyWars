@@ -204,6 +204,15 @@ bool UI_SceneHeld(int layer);
 bool UI_SceneChanging(int layer);
 
 /**
+ * Tells whether a page of a set of consoles would take the place of the page a layer shows, with no door moving, as UI_SceneQueue
+ * would do it now. A page asks while it is built, before it is on the layer.
+ * @param layer the layer
+ * @param chrome the consoles of the page, as in its root
+ * @return false for a page with no consoles, for a layer that shows other ones or none and for one whose doors have parted
+ */
+bool UI_SceneKeepsDoors(int layer, int chrome);
+
+/**
  * Tells whether a layer has finished moving.
  * @behavior True when the layer is open or holds no scene.
  * @invariant False for a layer out of range. Changes nothing.

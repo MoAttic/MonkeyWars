@@ -701,6 +701,49 @@ static void check_player_badges(const UI_Assets *assets) {
 }
 
 /**
+ * Checks that a select page its doors bring in has bays as wide as they stay, from the first picture of the doors to the last one after
+ * they have shut, whatever menu had the bays before.
+ * @param assets The assets.
+ * @param before The menu that had them.
+ * @param owner The page the doors bring in.
+ * @param view The 3D box of its first bay.
+ */
+static void check_doors_bring_bays(const UI_Assets *assets, int before, int owner, int view) {
+    open_page(before);
+    UI_ScreenReset();
+    UI_SceneClearAll(); /* the page of other consoles between the two is gone */
+    MwuiRect first, now;
+    Test_Check(UI_ScreenOpen(owner) == MOTECH_OK && UI_SelectViewportRect(view, 1440.0f, 1080.0f, &first) == MOTECH_OK, "the page opens by its doors");
+    for (int i = 0; i < 2 * STEPS_IN + STEPS_LATE + 2 * STEPS_BAY_IN; i++) {
+        UI_SceneStep(MENU_STEP, nullptr);
+        Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK && UI_SceneEmit(assets, &k_api, 1440.0f, 1080.0f) == MOTECH_OK, "the page draws at every step");
+        Test_Check(UI_SelectViewportRect(view, 1440.0f, 1080.0f, &now) == MOTECH_OK && same_box(first, now, 0.0f), "its bays never change on the way");
+    }
+    open_page(owner);
+    Test_Check(UI_SelectViewportRect(view, 1440.0f, 1080.0f, &now) == MOTECH_OK && same_box(first, now, 0.0f), "and are the ones it stays with");
+}
+
+/**
+ * Checks that doors that part on a page whose bays still slide bring it back with its bays at rest.
+ * @param assets The assets.
+ */
+static void check_doors_end_slide(const UI_Assets *assets) {
+    open_page(UI_SELECT_OWNER_EQUIPMENT);
+    MwuiRect half, now, whole;
+    Test_Check(UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK && UI_SelectStep(MENU_STEP) == MOTECH_OK &&
+                   UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1440.0f, 1080.0f, &half) == MOTECH_OK,
+               "the bays are on their way");
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK && UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1440.0f, 1080.0f, &now) == MOTECH_OK,
+               "the page comes back by its doors");
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1440.0f, 1080.0f, &whole) == MOTECH_OK && same_box(now, whole, 0.0f) &&
+                   half.x1 < whole.x1 && UI_SceneEmit(assets, &k_api, 1440.0f, 1080.0f) == MOTECH_OK,
+               "with its bays whole");
+}
+
+/**
  * The bays of character select stand twice as wide as those of the trials. They grow over their racks from the edge they stand
  * at, the steel is cut around them, and the player's badge stands in the corner of each bay on the side of the grid. The change
  * is a slide from the menu before.
@@ -735,7 +778,7 @@ static void check_wide_bays(const UI_Assets *assets) {
     Test_Check(fabsf(steel - (whole - bays)) < 0.01f * whole, "the steel is cut around a wider bay and nowhere else");
     Test_Check(s_drawn.picture[picture_of(UI_ART_RACK_LEFT_UPPER)] == 0, "which has no rack beside it");
 
-    /* From weapon select to character select the bays slide open once the doors have shut, and the badge goes with them. */
+    /* From weapon select to character select no door moves: the bays slide open in place, and the badge goes with them. */
     for (int i = 0; i < SELECT_CORNERS; i++) {
         s_game.seat[i].costumes = 3;
         s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {WEAPON_ICON_WARHAMMER, 169, 171, 179, 154, 152}};
@@ -743,14 +786,10 @@ static void check_wide_bays(const UI_Assets *assets) {
     open_page(UI_SELECT_OWNER_EQUIPMENT);
     MwuiRect before, now;
     Test_Check(UI_SelectViewportRect(UI_SELECT_ID_EQUIP_VIEW, 1440.0f, 1080.0f, &before) == MOTECH_OK, "weapon select has its bays");
-    UI_ScreenReset();
-    UI_SceneClearAll();
-    Test_Check(UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK && UI_SelectStep(MENU_STEP) == MOTECH_OK &&
+    Test_Check(UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU) &&
                    UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1440.0f, 1080.0f, &now) == MOTECH_OK &&
                    now.x1 - now.x0 == before.x1 - before.x0,
-               "the bays wait for the doors");
-    for (int i = 0; i < 2 * STEPS_IN + STEPS_LATE; i++)
-        UI_SceneStep(MENU_STEP, nullptr);
+               "the slide starts at the bays of the page before");
     memset(&s_drawn, 0, sizeof s_drawn);
     Test_Check(UI_SceneEmit(assets, &k_api, 1440.0f, 1080.0f) == MOTECH_OK && shows("0070") && shows("0072"),
                "the rack in view at 4:3 is covered");
@@ -769,6 +808,9 @@ static void check_wide_bays(const UI_Assets *assets) {
         Test_Check(badge.x1 <= now.x1 + 1.1f && badge.x1 > now.x1 - 2.0f * 1080.0f / 222.0f, "the badge rides with the pillar");
     }
     Test_Check(slid >= 4 && fabsf((now.x1 - now.x0) / (before.x1 - before.x0) - 2.0f) < 0.02f, "it is a slide and ends twice as wide");
+    check_doors_bring_bays(assets, UI_SELECT_OWNER_EQUIPMENT, UI_SELECT_OWNER_CHARACTER, UI_SELECT_ID_CHARACTER_VIEW);
+    check_doors_bring_bays(assets, UI_SELECT_OWNER_CHARACTER, UI_SELECT_OWNER_EQUIPMENT, UI_SELECT_ID_EQUIP_VIEW);
+    check_doors_end_slide(assets);
     s_game = (UI_SelectState){0};
     open_page(UI_SELECT_OWNER_CHARACTER);
 }

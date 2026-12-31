@@ -117,7 +117,8 @@ typedef struct RackFit {
 [[maybe_unused]] static const RackFit k_rack_still = {.percent = BAY_WIDTH_CLASSIC};
 
 /**
- * Hands the bays to a menu, which sets their width. Every build of a menu with bays calls it.
+ * Hands the bays to a menu, which sets their width. Every build of a menu with bays calls it. They slide there on a page that takes
+ * the place of another one in the same steel, and stand there at once on a page its doors bring in.
  * @param owner The screen.
  * @param percent The width it wants.
  */

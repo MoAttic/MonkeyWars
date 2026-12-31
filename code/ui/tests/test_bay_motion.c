@@ -96,6 +96,10 @@ static void check_fade_and_snap(void)
     Test_Check(fabs(seconds - 8.0 / 60.0) <= STEP && bay_motion_black(&bay) == 0, "a fade takes its time");
     bay_motion_aim(&bay, MENU_WIDE, BAY_WIDTH_WIDE, BAY_SNAP);
     Test_Check(!bay_motion_moves(&bay) && bay_motion_width(&bay) == BAY_WIDTH_WIDE && bay_motion_black(&bay) == 0, "a snap is at once");
+    bay_motion_aim(&bay, MENU_NARROW, BAY_WIDTH_CLASSIC, BAY_DOOR_SLIDE);
+    (void)bay_motion_step(&bay, 2.0 / 60.0);
+    bay_motion_aim(&bay, MENU_NARROW, BAY_WIDTH_CLASSIC, BAY_SNAP);
+    Test_Check(!bay_motion_moves(&bay) && bay_motion_width(&bay) == BAY_WIDTH_CLASSIC, "and ends a slide of its own menu that is under way");
 }
 
 /** At every point of a slide the bay ends where its rack starts to show, and in a window with all the extra cells it stands still

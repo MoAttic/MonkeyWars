@@ -93,6 +93,10 @@ bool UI_SceneSettled(int layer) {
     return true;
 }
 
+bool UI_SceneKeepsDoors(int layer, int chrome) {
+    return layer == UI_LAYER_MENU && chrome == PAGE_CHROME_RACKS;
+}
+
 const char *RomText(int id) {
     return id == ROM_TEXT_DEFAULT ? "DEFAULT" : "FREE";
 }

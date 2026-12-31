@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "cl_update_check.h"
-#include <SDL3/SDL_thread.h>
 #include <SDL3/SDL_timer.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -11,15 +10,8 @@ enum { VERSION_TEXT = 64 };
 
 /* Set before a check starts. Thread creation orders the write before the worker's read. */
 static UpdateClockFn update_clock;
-static UpdateFinishedFn update_finished;
-static void *update_finished_context;
 
 void Update_SetClock(UpdateClockFn clock) { update_clock = clock; }
-
-void Update_SetFinished(UpdateFinishedFn finished, void *context) {
-    update_finished = finished;
-    update_finished_context = context;
-}
 
 static bool validate_toggle(void *context, const char *value) {
     (void)context;
@@ -305,40 +297,35 @@ static int SDLCALL update_worker(void *data) {
         job->notice(job->notice_context, line);
     }
     free(job);
-    if (update_finished)
-        update_finished(update_finished_context);
     return 0;
 }
 
-bool Update_Start(const MoTechCvarRegistry *vars, const char *local, UpdateFetchFn fetch, void *fetch_context,
-                  UpdateNoticeFn notice, void *notice_context) {
+SDL_Thread *Update_Start(const MoTechCvarRegistry *vars, const char *local, UpdateFetchFn fetch, void *fetch_context,
+                         UpdateNoticeFn notice, void *notice_context) {
     const char *recomp_launcher = getenv("RECOMPLAUNCHER");
     if (recomp_launcher && recomp_launcher[0] && strcmp(recomp_launcher, "0") != 0)
-        return false;
+        return nullptr;
     if (!vars || !local)
-        return false;
+        return nullptr;
     const MoTechCvar *enable = motech_cvar_find(vars, UPDATE_ENABLE_CVAR), *url = motech_cvar_find(vars, UPDATE_URL_CVAR);
     if (!enable || !url)
-        return false;
+        return nullptr;
     if (strcmp(enable->string, "1") != 0 || !url->string[0])
-        return false;
+        return nullptr;
     UpdateJob *job = calloc(1, sizeof *job);
     if (!job)
-        return false;
+        return nullptr;
     if (snprintf(job->local, sizeof job->local, "%s", local) >= (int)sizeof job->local ||
         snprintf(job->url, sizeof job->url, "%s", url->string) >= (int)sizeof job->url) {
         free(job);
-        return false;
+        return nullptr;
     }
     job->fetch = fetch ? fetch : Update_HttpFetch;
     job->fetch_context = fetch_context;
     job->notice = notice;
     job->notice_context = notice_context;
     SDL_Thread *thread = SDL_CreateThread(update_worker, "update-check", job);
-    if (!thread) {
+    if (!thread)
         free(job);
-        return false;
-    }
-    SDL_DetachThread(thread);
-    return true;
+    return thread;
 }

@@ -6,7 +6,6 @@
 #include "../test_text.h"
 #include "client/cl_update_check.h"
 #include "test_check.h"
-#include <SDL3/SDL_mutex.h>
 #include <SDL3/SDL_stdinc.h>
 #include <limits.h>
 #include <stdint.h>
@@ -195,7 +194,6 @@ static void http_urls(void) {
                "a port that refuses");
 }
 
-static SDL_Semaphore *finished;
 static unsigned notices_seen;
 
 static void notice(void *context, const char *line) {
@@ -204,33 +202,23 @@ static void notice(void *context, const char *line) {
     ++notices_seen;
 }
 
-static void done(void *context) {
-    (void)context;
-    SDL_SignalSemaphore(finished);
-}
-
 /* The worker over the platform HTTP, started and finished again and again. */
 static void worker_churn(void) {
     MoTechCvarRegistry *vars = motech_cvar_registry_create();
     Test_Check(vars != NULL && Update_Register(vars), "the cvars");
     Test_Check(SDL_unsetenv_unsafe("RECOMPLAUNCHER") == 0, "no launcher");
     Test_Check(motech_cvar_set(vars, UPDATE_ENABLE_CVAR, "1") == MOTECH_OK, "on");
-    finished = SDL_CreateSemaphore(0);
-    Test_Check(finished != NULL, "semaphore");
-    Update_SetFinished(done, NULL);
     for (int i = 0; i < 20; ++i) {
         const char *answer = i % 2 ? "HTTP/1.1 200 OK\r\n\r\nmonkeywars 9.0.0 abc 2026\n"
                                    : "HTTP/1.1 500 No\r\n\r\nmonkeywars 9.0.0 abc 2026\n";
         fake_serve(answer, false);
         Test_Check(motech_cvar_set(vars, UPDATE_URL_CVAR, FAKE_URL) == MOTECH_OK, "URL");
-        Test_Check(Update_Start(vars, "monkeywars 1.0.0 abc 2026\n", NULL, NULL, notice, NULL),
-                   "started");
-        SDL_WaitSemaphore(finished);
+        SDL_Thread *started = Update_Start(vars, "monkeywars 1.0.0 abc 2026\n", NULL, NULL, notice, NULL);
+        Test_Check(started != NULL, "started");
+        SDL_WaitThread(started, NULL);
         Test_Check(fake_closed(), "the worker closes its socket");
     }
     Test_Check(notices_seen == 10, "a line for each newer answer");
-    Update_SetFinished(NULL, NULL);
-    SDL_DestroySemaphore(finished);
     motech_cvar_registry_destroy(vars);
 }
 

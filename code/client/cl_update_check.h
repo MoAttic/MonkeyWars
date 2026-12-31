@@ -8,6 +8,7 @@
 #define RWE_UPDATE_CHECK_H
 #include "motech/cvar.h"
 #include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_thread.h>
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -48,16 +49,15 @@ UpdateResult Update_Check(const char *local, const char *url, UpdateFetchFn fetc
 /* Formats the menu line (capitals only, as the menu font has) for a newer version and the host of url, cut to the
  * capacity. The line is empty without a version or a url. */
 void Update_FormatNotice(char *line, size_t capacity, const char *version, const char *url);
-/* Reads the cvars once. When the check is on and a URL is set, starts the worker and returns true at once, without
- * waiting. fetch NULL means the platform HTTP (cl_update_http.c). Returns false when nothing was started. */
-bool Update_Start(const MoTechCvarRegistry *vars, const char *local, UpdateFetchFn fetch, void *fetch_context,
-                  UpdateNoticeFn notice, void *notice_context);
+/* Reads the cvars once. When the check is on and a URL is set, starts the worker and returns it at once, without
+ * waiting. The caller owns the thread and ends it with SDL_WaitThread before the fetch and
+ * notice contexts go away. It is never detached: SDL_DetachThread of a worker that is just ending reads the thread record the worker has freed.
+ * fetch NULL means the platform HTTP (cl_update_http.c). Returns NULL when nothing was started. */
+[[nodiscard]] SDL_Thread *Update_Start(const MoTechCvarRegistry *vars, const char *local, UpdateFetchFn fetch,
+                                       void *fetch_context, UpdateNoticeFn notice, void *notice_context);
 /* The clock seam: milliseconds the cap of Update_Check is measured with. NULL restores SDL_GetTicks. */
 typedef Uint64 (*UpdateClockFn)(void);
 void Update_SetClock(UpdateClockFn clock);
-/* The end seam: called on the worker thread as the last step of every check Update_Start began. NULL: none. */
-typedef void (*UpdateFinishedFn)(void *context);
-void Update_SetFinished(UpdateFinishedFn finished, void *context);
 /* The platform HTTP seam: plain http:// only, no redirects, no TLS. */
 bool Update_HttpFetch(void *context, const char *url, unsigned timeout_ms, char *body, size_t capacity,
                       size_t *length);

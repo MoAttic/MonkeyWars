@@ -4,7 +4,6 @@
 #include "../test_text.h"
 #include "client/cl_update_check.h"
 #include "poisoned.h"
-#include <SDL3/SDL_mutex.h>
 
 enum { TEXT = 64 };
 
@@ -31,7 +30,6 @@ static const struct {
 };
 
 static Uint64 now_ms;
-static SDL_Semaphore *finished;
 static char notice_line[UPDATE_NOTICE];
 
 static Uint64 test_clock(void) {
@@ -64,11 +62,6 @@ static bool fetch(void *context, const char *url, unsigned timeout_ms, char *bod
 static void notice(void *context, const char *line) {
     (void)context;
     Test_Text(notice_line, sizeof notice_line, "%s", line);
-}
-
-static void done(void *context) {
-    (void)context;
-    SDL_SignalSemaphore(finished);
 }
 
 /* One check of a served answer: the result, the version it names and the menu line. */
@@ -157,14 +150,10 @@ static void worker(Digest *digest, Server *server) {
     Test_Check(motech_cvar_set(vars, UPDATE_ENABLE_CVAR, "1") == MOTECH_OK &&
                    motech_cvar_set(vars, UPDATE_URL_CVAR, URL) == MOTECH_OK,
                "on");
-    finished = SDL_CreateSemaphore(0);
-    Test_Check(finished != nullptr, "a semaphore");
-    Update_SetFinished(done, nullptr);
-    Test_Check(Update_Start(vars, LOCAL, fetch, server, notice, nullptr), "started");
-    SDL_WaitSemaphore(finished);
+    SDL_Thread *started = Update_Start(vars, LOCAL, fetch, server, notice, nullptr);
+    Test_Check(started != nullptr, "started");
+    SDL_WaitThread(started, nullptr);
     Digest_Text(digest, notice_line);
-    Update_SetFinished(nullptr, nullptr);
-    SDL_DestroySemaphore(finished);
     motech_cvar_registry_destroy(vars);
 }
 

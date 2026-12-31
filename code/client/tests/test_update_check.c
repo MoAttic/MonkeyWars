@@ -4,7 +4,6 @@
 #include "client/cl_update_check.h"
 #include "qcommon/com_format.h"
 #include "test_check.h"
-#include <SDL3/SDL_mutex.h>
 #include <string.h>
 
 #define LOCAL "monkeywars 1.0.0 abc 2026\n"
@@ -19,7 +18,6 @@ typedef struct {
 } Server;
 
 static Uint64 now_ms;
-static SDL_Semaphore *finished;
 static char notice_line[UPDATE_NOTICE];
 
 static Uint64 test_clock(void) { return now_ms; }
@@ -52,11 +50,6 @@ static bool fetch(void *context, const char *url, unsigned timeout_ms, char *bod
 static void notice(void *context, const char *line) {
     (void)context;
     Com_Text(notice_line, sizeof notice_line, "%s", line);
-}
-
-static void done(void *context) {
-    (void)context;
-    SDL_SignalSemaphore(finished);
 }
 
 static void versions(void) {
@@ -160,14 +153,11 @@ static void start(void) {
                "a launcher owns updates");
     Test_Check(SDL_setenv_unsafe("RECOMPLAUNCHER", "0", 1) == 0 && server.calls == 0, "nothing was fetched");
 
-    finished = SDL_CreateSemaphore(0);
-    Test_Check(finished != nullptr, "a semaphore");
-    Update_SetFinished(done, nullptr);
-    Test_Check(Update_Start(vars, LOCAL, fetch, &server, notice, nullptr), "started");
-    SDL_WaitSemaphore(finished);
+    SDL_Thread *started = Update_Start(vars, LOCAL, fetch, &server, notice, nullptr);
+    Test_Check(started != nullptr && SDL_GetThreadState(started) != SDL_THREAD_DETACHED,
+               "the caller owns a joinable worker");
+    SDL_WaitThread(started, nullptr);
     Test_Check(server.calls == 1 && strcmp(notice_line, "NEWER RELEASE 1.0.1 AT H") == 0, "one fetch, one line");
-    Update_SetFinished(nullptr, nullptr);
-    SDL_DestroySemaphore(finished);
     motech_cvar_registry_destroy(vars);
 }
 

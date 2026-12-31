@@ -292,15 +292,20 @@ static size_t view_count, view_capacity;
 static int active_player = -1;
 static ShadowBody *bodies;
 static size_t body_count, body_capacity;
+enum { SHARE_LINES = 5 }; /* lines from a lamp to a body, one above the other */
 /** What the walls leave of each lamp for one body, kept while it stands still. */
 typedef struct ShareNote {
     uint64_t key;    /* the caster, or 0 for an empty place */
     uint64_t lamps;  /* the lamps_serial it was worked out under */
     float box[5];    /* the middle of the body, its height and half its length across */
     float share[R_LEVEL_LIGHTS];
+    uint32_t walls[R_LEVEL_LIGHTS][SHARE_LINES]; /* the wall that last held each line of each lamp off, counted from 1, or 0 */
 } ShareNote;
 enum { SHARE_NOTES = 256 };
 static ShareNote share_notes[SHARE_NOTES]; /* by the key of the body */
+/* The walls that held the lines to a piece without a body off last, by the place of the piece. Two pieces that share an entry only
+ * search more. */
+static uint32_t piece_walls[SHARE_NOTES][R_LEVEL_LIGHTS][SHARE_LINES];
 /** What the shares of a lamp hang on besides the body. */
 typedef struct LampPlace {
     MoTechVec3 position, direction;
@@ -1959,10 +1964,11 @@ static int preview_note(const R_ModelState *state, const R_Vertex *vertices, uin
  * @param low Least corner in world units.
  * @param high Greatest corner.
  * @param share Receives the shares, from 0 to 1.
+ * @param walls The wall that held each line off for the body last. A body moves little in a frame, so it is tried first.
  */
-static void lamp_shares(const float low[3], const float high[3], float share[R_LEVEL_LIGHTS]) {
-    static constexpr float HEIGHTS[] = {-0.7f, -0.35f, 0.0f, 0.35f, 0.7f};
-    static constexpr size_t LINES = sizeof HEIGHTS / sizeof HEIGHTS[0];
+static void lamp_shares(const float low[3], const float high[3], float share[R_LEVEL_LIGHTS],
+                        uint32_t walls[R_LEVEL_LIGHTS][SHARE_LINES]) {
+    static constexpr float HEIGHTS[SHARE_LINES] = {-0.7f, -0.35f, 0.0f, 0.35f, 0.7f};
     /* A sun stands far outside of any level. */
     static constexpr float SUN_UNITS = 20000.0f;
     const float half = motech_vec3_length((MoTechVec3){high[0] - low[0], high[1] - low[1], high[2] - low[2]}) * 0.5f;
@@ -1981,14 +1987,14 @@ static void lamp_shares(const float low[3], const float high[3], float share[R_L
             continue;
         }
         int open = 0;
-        for (size_t h = 0; h < LINES; ++h) {
+        for (size_t h = 0; h < SHARE_LINES; ++h) {
             const float body[3] = {middle[0], middle[1] + HEIGHTS[h] * (high[1] - low[1]) * 0.5f, middle[2]};
             const float lamp_x = sun ? body[0] - light->direction.x * SUN_UNITS : light->position.x;
             const float lamp_y = sun ? body[1] - light->direction.y * SUN_UNITS : light->position.y;
             const float lamp[3] = {lamp_x, lamp_y, sun ? body[2] - light->direction.z * SUN_UNITS : light->position.z};
-            open += !R_LevelLightBlocked(frame_lights.level, lamp, body);
+            open += !R_LevelLightBlockedAgain(frame_lights.level, lamp, body, &walls[i][h]);
         }
-        share[i] = (float)open / (float)LINES;
+        share[i] = (float)open / (float)SHARE_LINES;
     }
 }
 
@@ -2064,7 +2070,7 @@ static void body_shares(ShadowBody *b) {
         memcpy(b->share, note->share, sizeof b->share);
         return;
     }
-    lamp_shares(b->low, b->high, b->share);
+    lamp_shares(b->low, b->high, b->share, note->walls);
     note->key = b->key;
     note->lamps = lamps_serial;
     memcpy(note->box, box, sizeof note->box);
@@ -3873,6 +3879,21 @@ static bool corners_split(const ModelPart *p, const Pack_LightPiece *piece, Draw
 }
 
 /**
+ * Finds the walls that are kept for a piece at a place.
+ *
+ * @param metres Middle of the piece in metres.
+ * @return Its entry of piece_walls.
+ */
+static uint32_t (*piece_walls_at(const float metres[3]))[SHARE_LINES] {
+    uint32_t hash = 0;
+    for (int k = 0; k < 3; ++k) {
+        const float whole = fminf(fmaxf(floorf(metres[k]), -30000.0f), 30000.0f);
+        hash = hash * 31u + (uint32_t)((int32_t)whole + 30000);
+    }
+    return piece_walls[hash % SHARE_NOTES];
+}
+
+/**
  * Reads the weak light around a drawn mesh from the probes of the level.
  *
  * @param vertices Vertices in the world.
@@ -3897,7 +3918,7 @@ static const R_BodyLight *body_light_of(const R_Vertex *vertices, uint32_t count
     level_air(metres, out->air);
     if (body == 0) {
         room_light(room, frame_lights.set.exposure, out->air);
-        lamp_shares(low, high, out->share);
+        lamp_shares(low, high, out->share, piece_walls_at(metres));
         return out;
     }
     LightNote *note = arena_alloc(sizeof *note);

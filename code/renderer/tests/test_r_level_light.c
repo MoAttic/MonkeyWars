@@ -107,6 +107,11 @@ static void lines_compare(const R_LevelLight *level, int walls) {
         int wall = -1;
         const bool held = each_meet(walls, from, to, near_end, 1.0f - near_end, &wall) < 1.0f - near_end;
         Test_Check(R_LevelLightBlocked(level, from, to) == held, "the tree holds a line off where a wall does");
+        uint32_t before = (uint32_t)(i * 7) % (uint32_t)(walls + 40); /* any wall, none and some past the last */
+        const uint32_t given = before;
+        Test_Check(R_LevelLightBlockedAgain(level, from, to, &before) == held, "a wall of an older line changes no answer");
+        Test_Check(held ? before > 0 && before <= (uint32_t)walls : before == given, "the wall that holds the line off is kept");
+        Test_Check(R_LevelLightBlockedAgain(level, from, to, &before) == held, "and it gives the same answer again");
         blocked += held;
 
         const float ahead[3] = {way[0] / length, way[1] / length, way[2] / length};

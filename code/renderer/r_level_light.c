@@ -329,7 +329,7 @@ static bool box_met(const R_WallBox *box, const float from[3], const float pace[
  * @param along The whole line.
  * @param first Where to begin, as a share of the line.
  * @param last Where to end.
- * @param where Receives the wall when there is one. Null when it is not wanted.
+ * @param where Receives the wall when there is one.
  * @return The place of the wall as a share of the line, or last when there is none.
  */
 static float walls_meet(const R_LevelLight *light, const R_WallBox *box, const float from[3], MoTechVec3 along, float first,
@@ -350,8 +350,7 @@ static float walls_meet(const R_LevelLight *light, const R_WallBox *box, const f
         const float v = motech_vec3_dot(along, q) / det, t = motech_vec3_dot(e2, q) / det;
         if (v >= 0.0f && u + v <= 1.0f && t > first && t < nearest) {
             nearest = t;
-            if (where)
-                *where = (Meeting){.wall = i, .u = u, .v = v};
+            *where = (Meeting){.wall = i, .u = u, .v = v};
         }
     }
     return nearest;
@@ -364,10 +363,11 @@ static float walls_meet(const R_LevelLight *light, const R_WallBox *box, const f
  * @param along The whole line.
  * @param first Where to begin, as a share of the line.
  * @param last Where to end.
- * @param where Receives the wall when there is one. Null when any wall will do, and then the first one found ends the search.
+ * @param any True when any wall will do, and then the first one found ends the search.
+ * @param where Receives the wall when there is one.
  * @return The place of the wall as a share of the line, or last when there is none.
  */
-static float wall_meet(const R_LevelLight *light, const float from[3], MoTechVec3 along, float first, float last,
+static float wall_meet(const R_LevelLight *light, const float from[3], MoTechVec3 along, float first, float last, bool any,
                        Meeting *where) {
     /* A line that stands still along an axis gets a pace so high that only a box around it holds it. */
     static constexpr float STILL = 1.0e-20f;
@@ -384,13 +384,13 @@ static float wall_meet(const R_LevelLight *light, const float from[3], MoTechVec
         ++b;
         if (box->count <= BOX_WALLS)
             nearest = walls_meet(light, box, from, along, first, nearest, where);
-        if (!where && nearest < last)
+        if (any && nearest < last)
             break;
     }
     return nearest;
 }
 
-bool R_LevelLightBlocked(const R_LevelLight *light, const float from[3], const float to[3]) {
+bool R_LevelLightBlockedAgain(const R_LevelLight *light, const float from[3], const float to[3], uint32_t *wall) {
     /* 5 units are 10 centimetres. */
     static constexpr float NEAR_UNITS = 5.0f;
     const MoTechVec3 along = between(to, from);
@@ -398,7 +398,21 @@ bool R_LevelLightBlocked(const R_LevelLight *light, const float from[3], const f
     if (!light || !(length > NEAR_UNITS * 2.0f))
         return false;
     const float first = NEAR_UNITS / length, last = 1.0f - first;
-    return wall_meet(light, from, along, first, last, nullptr) < last;
+    Meeting where = {0};
+    if (*wall > 0 && *wall <= light->wall_count) {
+        const R_WallBox before = {.wall = *wall - 1u, .count = 1};
+        if (walls_meet(light, &before, from, along, first, last, &where) < last)
+            return true;
+    }
+    if (!(wall_meet(light, from, along, first, last, true, &where) < last))
+        return false;
+    *wall = (uint32_t)where.wall + 1u;
+    return true;
+}
+
+bool R_LevelLightBlocked(const R_LevelLight *light, const float from[3], const float to[3]) {
+    uint32_t wall = 0;
+    return R_LevelLightBlockedAgain(light, from, to, &wall);
 }
 
 /**
@@ -425,7 +439,7 @@ R_LevelLook R_LevelLightLook(const R_LevelLight *light, const float from[3], con
         return look;
     const MoTechVec3 along = {way[0] * limit, way[1] * limit, way[2] * limit};
     Meeting where = {0};
-    const float share = wall_meet(light, from, along, 0.0f, 1.0f, &where);
+    const float share = wall_meet(light, from, along, 0.0f, 1.0f, false, &where);
     if (share >= 1.0f)
         return look;
     look.distance = limit * share;

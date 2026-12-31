@@ -175,6 +175,18 @@ int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], const R
 bool R_LevelLightBlocked(const R_LevelLight *light, const float from[3], const float to[3]);
 
 /**
+ * Tells the same as R_LevelLightBlocked for a line that hardly moved since it was last asked about. The wall that held it off
+ * then is tried first, for it most likely still does.
+ *
+ * @param light Light of the level, or null for no walls.
+ * @param from Start of the line, in world units.
+ * @param to End of the line.
+ * @param wall The wall that held the line off, counted from 1, or 0. Receives the one that does now, or keeps its value.
+ * @return True when a wall holds the line off. Any number in wall gives the same answer.
+ */
+bool R_LevelLightBlockedAgain(const R_LevelLight *light, const float from[3], const float to[3], uint32_t *wall);
+
+/**
  * Looks along a line to the first wall that was handed over.
  * @param light Light of the level, or null for one without walls.
  * @param from Its start in world units.

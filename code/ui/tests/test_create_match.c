@@ -1109,7 +1109,7 @@ static void check_skin_step(const UI_Assets *assets) {
                 draw_everywhere(assets, "character select on the skin step");
             }
             memset(&s_drawn, 0, sizeof s_drawn);
-            MwuiRect bay, lit = {0}, mark = {0};
+            MwuiRect bay = {0}, lit = {0}, mark = {0};
             Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK &&
                            UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &bay) == MOTECH_OK,
                        "the seat has a bay");
@@ -1122,7 +1122,7 @@ static void check_skin_step(const UI_Assets *assets) {
     s_game.seat[0].step = SELECT_STEP_FIGHTER;
     open_page(UI_SELECT_OWNER_CHARACTER);
     memset(&s_drawn, 0, sizeof s_drawn);
-    MwuiRect bay, mark = {0};
+    MwuiRect bay = {0}, mark = {0};
     Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK &&
                    UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &bay) == MOTECH_OK &&
                    fills_in(bay, TILE_LIT, &mark) == 0 && fills_in(bay, TILE_IDLE, &mark) == 0,

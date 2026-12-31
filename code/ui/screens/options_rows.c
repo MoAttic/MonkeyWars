@@ -34,6 +34,8 @@ static const char *const k_three_player[] = {"LEFT", "CENTER", "RIGHT", nullptr}
 static const char *const k_window[] = {"WINDOWED", "BORDERLESS", "FULLSCREEN", nullptr};
 static const char *const k_aspect[] = {"NATIVE", "4:3 (N64)", "16:9", "16:10", "21:9", nullptr};
 static const char *const k_filter[] = {"N64 3-POINT", "BILINEAR", "NEAREST", nullptr};
+/* In the order of Sys_OledCare. */
+static const char *const k_oled_care[] = {"OFF", "GENTLE", "STRONG", nullptr};
 static const char *const k_samples[] = {"2X", "4X", "8X", nullptr};
 static const char *const k_samples_values[] = {"2", "4", "8", nullptr};
 static const char *const k_lines[] = {"NATIVE", "240P (N64)", "480P", "720P", "1080P", nullptr};
@@ -99,6 +101,7 @@ static const OptPresetValue k_n64_preset[] = {
     {"r_aaMethod", "0"},
     {"r_msaa", "0"},
     {"r_textureFilter", "0"},
+    {"r_oledCare", "0"},
     {"r_renderScaleSmooth", "1"},
     {SYS_CVAR_SMP, "0"},
     {"r_showFps", "0"},
@@ -213,6 +216,7 @@ static const OptRow k_video_rows[] = {
     SEC_OUTPUT(0, OPT_ROW_SYNC, "VERTICAL SYNC:", SYS_CVAR_VSYNC),
     SEC_OUTPUT(0, OPT_ROW_MONITOR, "DISPLAY:", SYS_CVAR_DISPLAY),
     SEC_CHOICE_TEXT(0, "GRAPHICS API:", SYS_CVAR_RENDERER, k_renderer, k_renderer_values),
+    SEC_CHOICE(0, "OLED CARE:", "r_oledCare", k_oled_care),
     /* Tab 1: GRAPHICS */
     SEC_RANGE(1, ROM(ROM_TEXT_BRIGHTNESS), "r_brightness", 0, 100, 5, true),
     SEC_CHOICE(1, "DYNAMIC LIGHTING:", "r_levelDynamicLighting", k_lighting),

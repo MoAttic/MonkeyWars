@@ -16,6 +16,7 @@ bool sys_headless;
 float sys_brightness = 1.0f;
 Sys_TextureFilter sys_texture_filter = SYS_TEXTURE_FILTER_HARDWARE;
 bool sys_world_smooth = true;
+Sys_OledCare sys_oled_care = SYS_OLED_CARE_OFF;
 
 bool Sys_SetBrightness(float brightness) {
     if (!Sys_BrightnessValid(brightness))
@@ -33,6 +34,12 @@ bool Sys_SetTextureFilter(Sys_TextureFilter filter) {
 Sys_TextureFilter Sys_GetTextureFilter(void) { return sys_texture_filter; }
 void Sys_SetWorldSmooth(bool smooth) { sys_world_smooth = smooth; }
 bool Sys_GetWorldSmooth(void) { return sys_world_smooth; }
+bool Sys_SetOledCare(Sys_OledCare mode) {
+    if ((int)mode < (int)SYS_OLED_CARE_OFF || (int)mode > (int)SYS_OLED_CARE_STRONG)
+        return false;
+    sys_oled_care = mode;
+    return true;
+}
 #ifdef RW_IFACE_FAULTS
 bool Sys_IfaceFault(const char *name) {
     const char *active = SDL_getenv("RW_IFACE_FAULT");

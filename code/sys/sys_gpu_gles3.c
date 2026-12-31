@@ -6,13 +6,16 @@
  * Clip depth arrives as 0 to 1 and is mapped to GL's -1 to 1 by the prologue's RW_CLIP, so a frame
  * is the same picture as the SDL_GPU device draws. Textures keep UV (0,0) at the first row. Frames render into an
  * offscreen target of the window size times the render scale (or a fixed size), optionally multisampled, resolved into a
- * plain target, and filtered to the window. A capture reads the resolved target, so it is the same on every screen. GLES
+ * plain target. The OpenGL device of MoTech shows that target in the window (sys_video_show.h). A capture reads the resolved
+ * target, so it is the same on every screen. GLES
  * 3.0 has no storage buffers, so the lights and shadow tiles are RGBA32F data textures read with texelFetch, and the
  * normals of a lit pass are a vertex stream. Neither list has a fixed count.
  */
 #include "sys_gpu_gl.h"
 #include "renderer/r_draw.h"
 #include "sys_local.h"
+#include "sys_video_show.h"
+#include "motech/status.h"
 #include "shadow_frag.h"
 #include "shadow_vert.h"
 #include "triangle_frag.h"
@@ -75,12 +78,14 @@ typedef struct Bound {
 } Bound;
 
 static struct {
+    MoTechGpuGl *presenter; /* the MoTech device in this context, which shows the picture */
+    bool swapped;           /* the last show reached the window */
     GLuint program, shadow_program, vao;
     GLuint streams[STREAM_COUNT], blocks[BLOCK_COUNT];
     GLuint samplers[SAMPLERS];
     int edge_most;
     uint32_t samples_most;
-    /* full is what the capture and the present blit read. world holds the 3D picture of a frame with a world size, which the
+    /* full is what the capture and the show read. world holds the 3D picture of a frame with a world size, which the
      * frame's composite pass samples into full. */
     GlTargets full, world;
     DataTexture lights, tiles;
@@ -107,12 +112,22 @@ static struct {
 static GLuint sampler_of(uint32_t wrap_u, uint32_t wrap_v, uint32_t filter) { return gl.samplers[(wrap_u * 3u + wrap_v) * 2u + filter]; }
 
 /**
- * Deletes the textures and buffers of one set of targets. The framebuffer names stay for the next size.
+ * Deletes a colour texture that nothing borrows.
+ *
+ * @param texture The texture.
+ */
+static void delete_shown(const SysShowTexture *texture) { glDeleteTextures(1, &texture->gl_texture); }
+
+/**
+ * Deletes the textures and buffers of one set of targets. A colour texture on loan stays until its loan has ended. The
+ * framebuffer names stay for the next size.
  *
  * @param set The targets.
  */
 static void drop_target_images(GlTargets *set) {
-    glDeleteTextures(2, (const GLuint[2]){set->color, set->scene_depth});
+    if (set->color)
+        Sys_ShowDrop(&(SysShowTexture){.gl_texture = set->color});
+    glDeleteTextures(1, &set->scene_depth);
     glDeleteRenderbuffers(3, (const GLuint[3]){set->depth, set->msaa_color, set->msaa_depth});
     set->color = set->scene_depth = set->depth = set->msaa_color = set->msaa_depth = 0;
 }
@@ -247,12 +262,52 @@ static void make_samplers(void) {
     }
 }
 
+/** Finds an OpenGL ES function for the MoTech device. */
+static MoTechGlFn show_load(void *self, const char *name) {
+    (void)self;
+    return SDL_GL_GetProcAddress(name);
+}
+
+/** Gives the MoTech device the size of the window, or no size for a window without pixels. */
+static void show_size(void *self, int32_t *width, int32_t *height) {
+    (void)self;
+    if (!Sys_GlWindowSize(width, height))
+        *width = *height = 0;
+}
+
+/** Swaps for the MoTech device and keeps whether it worked. */
+static void show_swap(void *self) {
+    (void)self;
+    gl.swapped = Sys_GlSwap();
+}
+
+/**
+ * Makes the MoTech device that shows the picture, in the context of this version.
+ *
+ * @return True when made.
+ */
+static bool open_presenter(void) {
+    const MoTechGlHost host = {.table = MOTECH_TABLE_HEADER(MoTechGlHost),
+                               .profile = MOTECH_GL_ES_30,
+                               .load = show_load,
+                               .output_size = show_size,
+                               .swap = show_swap};
+    char reason[512] = "";
+    if (motech_gpu_gl_create(&host, &gl.presenter, reason, sizeof reason) != MOTECH_OK) {
+        Sys_Log(reason);
+        return Sys_VideoFail("make the MoTech OpenGL ES device");
+    }
+    return Sys_ShowOpen(motech_gpu_gl_api(gl.presenter), delete_shown);
+}
+
 /**
  * Makes the programs, the buffers and the samplers.
  *
  * @return True when made.
  */
 static bool es3_open(void) {
+    if (!open_presenter())
+        return false;
     static const char *const attributes[] = {"position", "color", "uv", "normal", NULL};
     static const char *const images[UNIT_COUNT] = {
         [UNIT_COLOR] = "color_texture",   [UNIT_LIGHTS] = "light_data",
@@ -264,7 +319,7 @@ static bool es3_open(void) {
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &texture_edge);
     glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &buffer_edge);
     glGetIntegerv(GL_MAX_SAMPLES, &samples);
-    gl.edge_most = texture_edge < buffer_edge ? texture_edge : buffer_edge;
+    gl.edge_most = SDL_min(SDL_min(texture_edge, buffer_edge), (GLint)Sys_ShowEdge());
     gl.samples_most = samples > 0 ? (uint32_t)samples : 1u;
     gl.program = Sys_GlProgram(&(SysGlStage){"", triangle_vert, sizeof triangle_vert},
                                &(SysGlStage){"", triangle_frag, sizeof triangle_frag}, attributes);
@@ -839,17 +894,24 @@ static bool es3_draw(const R_CommandList *commands, const Sys_GpuPicture *pictur
 }
 
 /**
- * Draws the target into the cleared window.
+ * Shows the target in the window through the MoTech device, which clears the window, draws and swaps. The device is called with
+ * culling off and no sampler on the units it reads. It changes the program, the vertex array, the images and the tests, and a
+ * draw of this version sets every one of those again.
  *
- * @param rect Where, from the top left.
+ * @param window_width Width of the window.
  * @param window_height Height of the window.
- * @param linear True to filter it.
+ * @return True when shown.
  */
-static void es3_show(const Sys_PresentRect *rect, int window_height, bool linear) {
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, gl.full.fbo);
-    const GLint bottom = window_height - (GLint)(rect->y + rect->height);
-    glBlitFramebuffer(0, 0, gl.full.width, gl.full.height, (GLint)rect->x, bottom, (GLint)(rect->x + rect->width),
-                      bottom + (GLint)rect->height, GL_COLOR_BUFFER_BIT, linear ? GL_LINEAR : GL_NEAREST);
+static bool es3_show(int window_width, int window_height) {
+    glDisable(GL_CULL_FACE);
+    glBindSampler(0, 0);
+    glBindSampler(1, 0);
+    const SysShowTexture picture = {.gl_texture = gl.full.color,
+                                    .width = (uint32_t)gl.full.width,
+                                    .height = (uint32_t)gl.full.height,
+                                    .bottom_up = true};
+    gl.swapped = false;
+    return Sys_Show(&picture, (uint32_t)window_width, (uint32_t)window_height) && gl.swapped;
 }
 
 /**
@@ -927,6 +989,8 @@ static SysGlCopy es3_copied(SysGlPicture *out) {
 static void es3_close(void) {
     drop_targets(&gl.full);
     drop_targets(&gl.world);
+    Sys_ShowClose();
+    motech_gpu_gl_destroy(gl.presenter);
     drop_copy();
     glDeleteSamplers(SAMPLERS, gl.samplers);
     glDeleteBuffers(STREAM_COUNT, gl.streams);
@@ -964,6 +1028,7 @@ static uint64_t es3_programs_made(void) { return 2; }
 const SysGlVersion sys_gl_version = {.name = "OpenGL ES 3.0",
                                      .major = 3,
                                      .draws_lights = true,
+                                     .shows_filters = true,
                                      .open = es3_open,
                                      .close = es3_close,
                                      .edge_most = es3_edge_most,

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # r_smp 0 against r_smp 1 on a real GPU device: the renderer plugin over the real platform layer, in SDL's offscreen video
-# driver. smp_parity compares every picture of the scenes, smp_switch turns the render thread on and off between frames.
+# driver. smp_parity compares every picture of the scenes, smp_switch turns the render thread on and off between frames, and
+# smp_shown finds each picture in what the MoTech device shows. OpenGL ES 2.0 shows its picture without that device.
 # The GLES programs run the OpenGL ES devices on the host's EGL, the ones whose context moves between the threads. The scenes
 # are drawn without lights and with one sample on a device that has no more.
 # cmake/test_layers.cmake moves the tests to the slice layer. A machine without the device fails them.
@@ -23,7 +24,15 @@ function(rage_smp_parity device renderer)
             list(APPEND environment "LD_PRELOAD=libEGL.so.1 libEGL_mesa.so.0 libGLESv2.so.2")
         endif()
     endif()
-    foreach(mode parity switch)
+    set(modes parity switch)
+    set(presenter_vulkan motech_sdl3_gpu_api)
+    set(presenter_gles motech_gpu_gl_api)
+    if(DEFINED presenter_${device})
+        list(APPEND modes shown)
+        target_compile_definitions(${target} PRIVATE "SMP_TEST_PRESENTER=\"${presenter_${device}}\"")
+        target_link_options(${target} PRIVATE "LINKER:--wrap=${presenter_${device}}")
+    endif()
+    foreach(mode ${modes})
         add_test(NAME smp_${mode}_${device} COMMAND ${target} ${mode})
         set_tests_properties(smp_${mode}_${device} PROPERTIES LABELS "unit;threads" TIMEOUT 600
             ENVIRONMENT "${environment}")

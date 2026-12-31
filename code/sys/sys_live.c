@@ -24,6 +24,7 @@ static const struct {
     {SYS_CVAR_FPS_CAP, SYS_LIVE_PRESENTATION},
     {"r_brightness", SYS_LIVE_GRAPHICS},
     {"r_textureFilter", SYS_LIVE_GRAPHICS},
+    {"r_oledCare", SYS_LIVE_GRAPHICS},
     {"r_aaMethod", SYS_LIVE_GRAPHICS},
     {"r_msaa", SYS_LIVE_GRAPHICS},
     {"r_levelDynamicLighting", SYS_LIVE_GRAPHICS},

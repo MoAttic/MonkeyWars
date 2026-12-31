@@ -686,13 +686,14 @@ static bool es2_draw(const R_CommandList *commands, const Sys_GpuPicture *pictur
 }
 
 /**
- * Draws the target into the cleared window, as one image without shade.
+ * Draws the target into the window over black, as one image without shade and with its shape kept, and swaps. The GPU devices
+ * of MoTech start at OpenGL ES 3.0, so this version shows its target itself.
  *
- * @param rect Where, from the top left.
+ * @param window_width Width of the window.
  * @param window_height Height of the window.
- * @param linear True to filter it.
+ * @return True when shown.
  */
-static void es2_show(const Sys_PresentRect *rect, int window_height, bool linear) {
+static bool es2_show(int window_width, int window_height) {
     /* GL holds the last row of the target first. */
     static const R_Vertex corners[4] = {{{-1, 1, 0}, {1, 1, 1, 1}, {0, 1}},
                                         {{1, 1, 0}, {1, 1, 1, 1}, {1, 1}},
@@ -700,23 +701,33 @@ static void es2_show(const Sys_PresentRect *rect, int window_height, bool linear
                                         {{1, -1, 0}, {1, 1, 1, 1}, {1, 0}}};
     static const float camera[SYS_CAMERA_FLOATS] = {[0] = 1, [5] = 1, [10] = 1, [15] = 1};
     static const float block[SYS_MATERIAL_FLOATS] = {[8] = R_COMBINER_TEXTURE_ONLY, [11] = 1.0f, [26] = 1.0f, [27] = 1.0f};
+    Sys_PresentRect rect;
+    if (!Sys_PresentFit((uint32_t)gl.full.width, (uint32_t)gl.full.height, (uint32_t)window_width, (uint32_t)window_height, &rect))
+        return Sys_VideoFail("fit the picture into the window");
+    const bool same = (int)rect.width == gl.full.width && (int)rect.height == gl.full.height;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
     const SysGles2State state = Sys_Gles2StateOf(block);
     Program *program = use_program(&state);
     if (!program)
-        return; /* the cause is said, and the window stays black */
+        return Sys_GlSwap(); /* the cause is said, and the window stays black */
     ++gl.pass;
     give_camera(program, camera);
     give_material(program, block);
     uint32_t in_force = SYS_GL_STATE_NONE;
     Sys_GlBatchState(&(R_DrawState){.blend_mode = R_BLEND_NONE}, &in_force);
     glActiveTexture(GL_TEXTURE0);
-    bind_image(&gl.full.color, &(R_SamplerState){.wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP}, linear, false);
+    bind_image(&gl.full.color, &(R_SamplerState){.wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP},
+               Sys_ScaleLinear(same, sys_world_smooth), false);
     glBindBuffer(GL_ARRAY_BUFFER, gl.vertices);
     glBufferData(GL_ARRAY_BUFFER, sizeof corners, corners, GL_STREAM_DRAW);
     gl.pointed = SIZE_MAX;
     point_at(0);
-    glViewport((GLint)rect->x, window_height - (GLint)(rect->y + rect->height), (GLsizei)rect->width, (GLsizei)rect->height);
+    glViewport((GLint)rect.x, window_height - (GLint)(rect.y + rect.height), (GLsizei)rect.width, (GLsizei)rect.height);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    return glGetError() == GL_NO_ERROR ? Sys_GlSwap() : Sys_GlFail("show the picture");
 }
 
 /**
@@ -794,6 +805,7 @@ static uint64_t es2_programs_made(void) { return gl.programs.count + 1; }
 const SysGlVersion sys_gl_version = {.name = "OpenGL ES 2.0",
                                      .major = 2,
                                      .draws_lights = false,
+                                     .shows_filters = false,
                                      .open = es2_open,
                                      .close = es2_close,
                                      .edge_most = es2_edge_most,

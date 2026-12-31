@@ -7,8 +7,12 @@
  *   test_smp_parity parity  draws every frame at r_smp 0, then at r_smp 1, then with four frames ahead of the present
  *   test_smp_parity switch  turns r_smp on or off before each frame, among resizes, sample counts, worker jobs that register
  *                           textures and new GPU devices, and compares each picture with the one of r_smp 0
+ *   test_smp_parity shown   captures what the MoTech device shows in windows of three shapes, at r_smp 0 and 1 and with the
+ *                           OLED Care filter, and finds every pixel of the drawn picture in it with black bars around
  */
+#include "motech/gpu.h"
 #include "motech/render.h"
+#include "motech/status.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_host.h"
 #include "renderer/r_plugin.h"
@@ -17,7 +21,9 @@
 #include "sys/sys_jobs.h"
 #include "sys/sys_public.h"
 #include "sys/sys_thread.h"
+#include "sys/sys_video_policy.h"
 #include "test_check.h"
+#include <SDL3/SDL_thread.h>
 #include <math.h>
 #include <string.h>
 
@@ -361,16 +367,18 @@ static void expect_render_threads(unsigned wanted, const char *what) {
     Test_Check(live == wanted, what);
 }
 
-static void open_platform(bool smp) {
+static void open_window(bool smp, int width, int height) {
     const Sys_Config config = {.application_id = "rage-smp-parity-test",
                                .window_title = "r_smp parity",
-                               .width = 320,
-                               .height = 240,
+                               .width = width,
+                               .height = height,
                                .offscreen = true};
     Test_Check(Sys_Init(&config), "the real platform opens offscreen");
     Test_Check(R_PluginBind(R_HostGetSys(), smp) == MOTECH_OK && R_PluginSmp() == smp, "the plugin binds");
     make_materials();
 }
+
+static void open_platform(bool smp) { open_window(smp, 320, 240); }
 
 static void close_platform(void) {
     R_PluginShutdown();
@@ -535,10 +543,123 @@ static void switch_between_frames(void) {
                  switches, devices, drawn, threaded, (unsigned long long)(slowest / 1000u));
 }
 
+#ifdef SMP_TEST_PRESENTER
+/* The table of the MoTech device is watched through a link wrap: each show then also gives the output it made. */
+enum { OUTPUT_MOST = 400 * 300, CHANNEL_STEP = 2 }; /* what a driver may round a channel by */
+static struct {
+    SDL_ThreadID window_thread;
+    MoTechGpuApi table;
+    int (*show)(void *self, const MoTechGpuShow *show);
+    bool on;
+    unsigned shows;
+    int32_t width, height;
+    uint32_t pixels[OUTPUT_MOST];
+} watch;
+
+const MoTechGpuApi *real_presenter(const void *device) __asm__("__real_" SMP_TEST_PRESENTER);
+const MoTechGpuApi *wrap_presenter(const void *device) __asm__("__wrap_" SMP_TEST_PRESENTER);
+
+static int watched_show(void *self, const MoTechGpuShow *show) {
+    Test_Check(SDL_GetCurrentThreadID() == watch.window_thread, "every show runs on the thread of the window");
+    ++watch.shows;
+    if (!watch.on)
+        return watch.show(self, show);
+    const MoTechGpuReadback capture = {.rect = {0, 0, watch.width, watch.height},
+                                       .pixels = watch.pixels,
+                                       .pixel_count = (size_t)watch.width * (size_t)watch.height};
+    MoTechGpuShow shown = *show;
+    shown.capture = &capture;
+    shown.linear = 0; /* one pixel of the picture for each of the output, so the test can name it */
+    return watch.show(self, &shown);
+}
+
+const MoTechGpuApi *wrap_presenter(const void *device) {
+    watch.table = *real_presenter(device);
+    watch.show = watch.table.show;
+    watch.table.show = watched_show;
+    return &watch.table;
+}
+
+/** Whether the output holds the drawn picture at its place moved by an offset, times a brightness, over black. */
+static bool output_holds(uint32_t width, uint32_t height, int dx, int dy, float brightness) {
+    Sys_PresentRect place;
+    Test_Check(Sys_PresentFit(width, height, (uint32_t)watch.width, (uint32_t)watch.height, &place), "the picture has a place");
+    const int left = (int)place.x + dx, top = (int)place.y + dy;
+    for (int y = 0; y < watch.height; ++y)
+        for (int x = 0; x < watch.width; ++x) {
+            const int across = x - left, down = y - top;
+            const uint32_t got = watch.pixels[(size_t)y * (size_t)watch.width + (size_t)x];
+            const bool inside = across >= 0 && down >= 0 && across < (int)place.width && down < (int)place.height;
+            const size_t from = inside ? ((size_t)(((float)down + 0.5f) * (float)height / (float)place.height + 1.0f / 256.0f) * width +
+                                          (size_t)(((float)across + 0.5f) * (float)width / (float)place.width + 1.0f / 256.0f)) * 4u
+                                       : 0u;
+            for (unsigned channel = 0; channel < 3; ++channel) {
+                const float wanted = inside ? (float)picture[from + channel] * brightness : 0.0f;
+                if (fabsf((float)(got >> channel * 8u & 255u) - wanted) > (float)CHANNEL_STEP)
+                    return false;
+            }
+        }
+    return true;
+}
+
+/** Shows frames of every scene in one window and finds each picture in the output. */
+static void show_in_window(int width, int height, bool smp) {
+    watch.on = false;
+    open_window(smp, width, height);
+    watch.width = width;
+    watch.height = height;
+    watch.on = true;
+    unsigned frames = 0;
+    for (int s = 0; s < SCENES; ++s)
+        for (unsigned n = 0; n < FRAMES; n += 4, ++frames) {
+            const unsigned before = watch.shows;
+            uint32_t w = 0, h = 0;
+            (void)draw_frame((Scene)s, n);
+            Test_Check(Sys_RenderTargetSize(&w, &h) && watch.shows == before + 1, "a frame is shown once");
+            if (!output_holds(w, h, 0, 0, 1.0f))
+                (void)fprintf(stderr, "%s frame %u, %ux%u in %dx%d\n", scene_names[s], n, w, h, width, height);
+            Test_Check(output_holds(w, h, 0, 0, 1.0f), "the window holds the drawn picture between black bars");
+        }
+    /* The filter moves the picture along the edge of a square of two pixels and dims it. */
+    Test_Check(Sys_SetOledCare(SYS_OLED_CARE_GENTLE), "OLED Care turns on");
+    uint32_t w = 0, h = 0;
+    (void)draw_frame(SPLIT, 0);
+    Test_Check(Sys_RenderTargetSize(&w, &h) && !output_holds(w, h, 0, 0, 1.0f), "the filter changes what is shown");
+    unsigned places = 0;
+    for (int dy = -2; dy <= 2; ++dy)
+        for (int dx = -2; dx <= 2; ++dx)
+            if (abs(dx) == 2 || abs(dy) == 2)
+                places += output_holds(w, h, dx, dy, 0.95f) ? 1u : 0u;
+    Test_Check(places == 1, "the filtered picture stands whole at one place of the orbit");
+    Test_Check(Sys_SetOledCare(SYS_OLED_CARE_OFF), "OLED Care turns off");
+    (void)draw_frame(SPLIT, 0);
+    Test_Check(output_holds(w, h, 0, 0, 1.0f), "and the picture is back");
+    watch.on = false;
+    close_platform();
+    (void)printf("shown    %dx%d at r_smp %d, %u frames and the filter\n", width, height, smp, frames);
+}
+
+static void show_everywhere(void) {
+    watch.window_thread = SDL_GetCurrentThreadID();
+    static const int windows[][2] = {{320, 240}, {400, 225}, {225, 300}};
+    for (size_t i = 0; i < sizeof windows / sizeof windows[0]; ++i)
+        for (int smp = 0; smp < 2; ++smp)
+            show_in_window(windows[i][0], windows[i][1], smp != 0);
+}
+#endif
+
 int main(int argc, char **argv) {
+#ifdef SMP_TEST_PRESENTER
+    if (argc == 2 && !strcmp(argv[1], "shown")) {
+        show_everywhere();
+        (void)puts("the shown pictures passed");
+        return EXIT_SUCCESS;
+    }
+    watch.window_thread = SDL_GetCurrentThreadID();
+#endif
     const bool parity = argc == 2 && !strcmp(argv[1], "parity");
     if (!parity && (argc != 2 || strcmp(argv[1], "switch") != 0)) {
-        (void)fprintf(stderr, "usage: test_smp_parity parity|switch\n");
+        (void)fprintf(stderr, "usage: test_smp_parity parity|switch|shown\n");
         return EXIT_FAILURE;
     }
     open_platform(false);

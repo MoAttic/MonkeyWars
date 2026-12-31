@@ -6,11 +6,12 @@
 
 extern bool sys_headless;
 extern SDL_Window *sys_window;
-/* The video settings every backend reads (set in sys_core.c by Sys_SetBrightness, Sys_SetTextureFilter and
- * Sys_SetWorldSmooth, whose rules are sys_video_policy.h). */
+/* The video settings every backend reads (set in sys_core.c by Sys_SetBrightness, Sys_SetTextureFilter,
+ * Sys_SetWorldSmooth and Sys_SetOledCare, whose rules are sys_video_policy.h). */
 extern float sys_brightness;
 extern Sys_TextureFilter sys_texture_filter;
 extern bool sys_world_smooth;
+extern Sys_OledCare sys_oled_care;
 bool Sys_VideoInit(const char *title, int width, int height, Sys_WindowMode mode);
 void Sys_VideoShutdown(void);
 void Sys_InputShutdown(void);

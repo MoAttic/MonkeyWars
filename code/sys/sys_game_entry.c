@@ -1453,6 +1453,19 @@ static bool live_texture_filter(void *user, int mode, char *error, size_t capaci
     return true;
 }
 
+static bool live_oled_care(void *user, int mode, char *error, size_t capacity) {
+    (void)user;
+    if (mode != SYS_OLED_CARE_OFF && !Sys_ShowFiltersSupported()) {
+        Com_Text(error, capacity, "this device shows its picture without filters");
+        return false;
+    }
+    if (!Sys_SetOledCare((Sys_OledCare)mode)) {
+        Com_Text(error, capacity, "OLED Care %d is not a mode", mode);
+        return false;
+    }
+    return true;
+}
+
 /** Makes the render targets with the new sample count now, and puts the old count back when the device refuses. */
 static bool live_msaa(void *user, unsigned samples, char *error, size_t capacity) {
     (void)user;
@@ -1583,6 +1596,7 @@ static bool live_start(void) {
                                       .presentation = live_presentation,
                                       .brightness = live_brightness,
                                       .texture_filter = live_texture_filter,
+                                      .oled_care = live_oled_care,
                                       .msaa = live_msaa,
                                       .lighting = live_lighting,
                                       .fog = live_fog,
@@ -1600,6 +1614,7 @@ static bool live_start(void) {
     (void)SysLive_SetGood(&live, SYS_CVAR_ADAPTER, "auto");
     (void)SysLive_SetGood(&live, "r_brightness", "50");
     (void)SysLive_SetGood(&live, "r_textureFilter", "0");
+    (void)SysLive_SetGood(&live, "r_oledCare", "0");
     (void)SysLive_SetGood(&live, "r_aaMethod", "0");
     (void)SysLive_SetGood(&live, "r_msaa", "0");
     (void)SysLive_SetGood(&live, "r_levelDynamicLighting", "0");

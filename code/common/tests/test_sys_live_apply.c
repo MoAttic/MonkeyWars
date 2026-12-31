@@ -23,7 +23,7 @@ typedef struct Platform {
     unsigned monitor;
     SysDisplay display;
     SysPresentation presentation;
-    int brightness, filter;
+    int brightness, filter, oled_care;
     unsigned msaa;
     bool weapon_lights, prop_lights, bump;
     int light_mode, shadow;
@@ -36,7 +36,7 @@ typedef struct Platform {
     int backend_swaps, drains, remounts;
     /* refusals */
     const char *refuse_display, *refuse_swap, *refuse_backend, *refuse_msaa, *refuse_mods,
-        *refuse_threading, *refuse_monitor, *refuse_filter, *refuse_brightness, *refuse_lights;
+        *refuse_threading, *refuse_monitor, *refuse_filter, *refuse_oled_care, *refuse_brightness, *refuse_lights;
     unsigned refuse_display_width; /* refuse only a display of this width, 0 for every display */
     const char *refuse_backend_name; /* refuse only this renderer, nullptr for every swap */
     unsigned supported_msaa; /* the highest sample count the device takes */
@@ -121,6 +121,14 @@ static bool p_filter(void *user, int mode, char *error, size_t capacity) {
     return true;
 }
 
+static bool p_oled_care(void *user, int mode, char *error, size_t capacity) {
+    Platform *p = user;
+    if (mode != 0 && p->refuse_oled_care)
+        return refused_with(p->refuse_oled_care, error, capacity);
+    p->oled_care = mode;
+    return true;
+}
+
 static bool p_msaa(void *user, unsigned samples, char *error, size_t capacity) {
     Platform *p = user;
     if (p->refuse_msaa)
@@ -191,6 +199,7 @@ static SysLivePlatform table(Platform *p) {
                              .presentation = p_presentation,
                              .brightness = p_brightness,
                              .texture_filter = p_filter,
+                             .oled_care = p_oled_care,
                              .msaa = p_msaa,
                              .lighting = p_lighting,
                              .fog = p_fog,
@@ -301,6 +310,7 @@ static void test_graphics_live(void) {
     rig_open(&rig);
     set(&rig, "r_brightness", "70");
     set(&rig, "r_textureFilter", "2");
+    set(&rig, "r_oledCare", "1");
     set(&rig, "r_aaMethod", "msaa");
     set(&rig, "r_msaa", "4");
     set(&rig, "r_levelDynamicLighting", "1");
@@ -316,6 +326,17 @@ static void test_graphics_live(void) {
     Test_Check(!rig.platform.weapon_lights && !rig.platform.prop_lights && rig.platform.light_mode == 1 &&
                    rig.platform.shadow == 3 && !rig.platform.bump,
                "the light uniforms reached the platform");
+    Test_Check(rig.platform.oled_care == 1, "the OLED Care filter reached the platform");
+    /* A device that shows without filters refuses the filter with its cause, and the setting goes back. */
+    set(&rig, "r_oledCare", "0");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.oled_care == 0, "the filter turns off");
+    rig.platform.refuse_oled_care = "no filters here";
+    set(&rig, "r_oledCare", "2");
+    int care = -1;
+    Test_Check(SysLive_Reconcile(&rig.live) != 0 && rig.platform.oled_care == 0 &&
+                   Sys_CvarInt(rig.cvars, "r_oledCare", &care) == MOTECH_OK && care == 0,
+               "the refused filter goes back to off");
+    rig.platform.refuse_oled_care = nullptr;
     /* A device without dynamic lights refuses them with its cause, and the setting goes back. */
     set(&rig, "r_levelDynamicLighting", "0");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.light_mode == 0, "the baked light is taken");

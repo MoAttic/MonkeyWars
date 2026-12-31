@@ -561,6 +561,7 @@ bool Sys_MsaaSupported(uint32_t samples) {
     return gpu->msaa_supported(samples);
 }
 bool Sys_DynamicLightsSupported(void) { return sys_headless || !gpu_ready || gpu->draws_lights(); }
+bool Sys_ShowFiltersSupported(void) { return sys_headless || !gpu_ready || gpu->shows_filters(); }
 bool Sys_SetMsaa(uint32_t samples) {
     if (!Sys_MsaaSupported(samples))
         return false;

@@ -148,26 +148,6 @@ static inline bool Sys_PresentFit(uint32_t source_width, uint32_t source_height,
     return true;
 }
 
-/* The part of a swapchain the render target is drawn into. A surface may make its swapchain smaller than its window
- * and scale it to the window, so the target is fitted to the window and that rectangle mapped into the swapchain. */
-static inline bool Sys_PresentInto(uint32_t source_width, uint32_t source_height, uint32_t window_width,
-                                   uint32_t window_height, uint32_t swap_width, uint32_t swap_height,
-                                   Sys_PresentRect *rect) {
-    Sys_PresentRect shown;
-    if (!swap_width || !swap_height || !rect)
-        return false;
-    if (!Sys_PresentFit(source_width, source_height, window_width, window_height, &shown))
-        return false;
-    const uint32_t x = (uint32_t)((uint64_t)shown.x * swap_width / window_width);
-    const uint32_t y = (uint32_t)((uint64_t)shown.y * swap_height / window_height);
-    const uint32_t right = (uint32_t)(((uint64_t)(shown.x + shown.width) * swap_width + window_width / 2u) / window_width);
-    const uint32_t bottom =
-        (uint32_t)(((uint64_t)(shown.y + shown.height) * swap_height + window_height / 2u) / window_height);
-    const uint32_t width = right > x ? right - x : 1u;
-    *rect = (Sys_PresentRect){x, y, width, bottom > y ? bottom - y : 1u};
-    return true;
-}
-
 /* What SDL is told for a window mode. Borderless is the desktop fullscreen (no display mode change), the one the game
  * always used. Fullscreen is exclusive: the display's own desktop mode. The window size never chooses it. */
 typedef struct {

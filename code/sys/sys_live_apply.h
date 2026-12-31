@@ -37,6 +37,8 @@ typedef struct SysLivePlatform {
     bool (*brightness)(void *user, int percent, char *error, size_t capacity);
     /** Sets the texture filter of the samplers. */
     bool (*texture_filter)(void *user, int mode, char *error, size_t capacity);
+    /** Sets the OLED Care filter of the shown picture: 0 off, 1 gentle, 2 strong. */
+    bool (*oled_care)(void *user, int mode, char *error, size_t capacity);
     /** Makes the render targets with samples samples, 1 for off. */
     bool (*msaa)(void *user, unsigned samples, char *error, size_t capacity);
     /** Sets the frame's lights: the level mode, the weapon and prop switches, the shadow quality and the bump maps. */

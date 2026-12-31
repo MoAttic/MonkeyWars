@@ -54,7 +54,7 @@ typedef struct Sys_GpuDevice {
     bool (*upload)(const R_Mesh *mesh, size_t keep);
     /** Draws the frame into the target. */
     bool (*draw)(const R_CommandList *commands);
-    /** Shows the target in the window with the present mode. */
+    /** Shows the target in the window with the present mode, on the thread that made the window (sys_video_show.h). */
     bool (*present)(Sys_PresentMode mode);
     /** Reads the target as tightly packed RGB rows from the top, in memory freed with SDL_free. */
     bool (*read_pixels)(unsigned char **rgb, uint32_t *width, uint32_t *height);
@@ -68,6 +68,8 @@ typedef struct Sys_GpuDevice {
     bool (*msaa_supported)(uint32_t samples);
     /** Says whether the device draws lit passes. One that does not draws the baked light of the levels alone. */
     bool (*draws_lights)(void);
+    /** Says whether the target is shown through the filters of MoTech. */
+    bool (*shows_filters)(void);
     /** Sets how many frames the device queues, false when it has no such setting. */
     bool (*frames_in_flight)(uint32_t frames);
     /** Fills the device's description. */

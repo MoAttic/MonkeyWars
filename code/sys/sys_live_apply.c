@@ -253,7 +253,7 @@ static bool apply_lighting(const SysLivePlatform *platform, const Lighting *want
  */
 static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegistry *cvars, char *error,
                            size_t capacity) {
-    int brightness, filter, msaa, fov, fog, particles, interp;
+    int brightness, filter, oled_care, msaa, fov, fog, particles, interp;
     Lighting lighting;
     int player_fov[COM_SEAT_MAX];
     static const char *const player_names[] = {"r_fov1",  "r_fov2",  "r_fov3",  "r_fov4",  "r_fov5",  "r_fov6",
@@ -262,7 +262,7 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
     static_assert(sizeof player_names / sizeof *player_names == COM_SEAT_MAX, "one field of view cvar per seat");
     const CvarRow rows[] = {{"r_brightness", &brightness}, {"r_textureFilter", &filter}, {"r_msaa", &msaa},
                             {"r_fov", &fov},               {"r_fog", &fog},              {"r_particles", &particles},
-                            {"r_texAnimInterp", &interp}};
+                            {"r_texAnimInterp", &interp},  {"r_oledCare", &oled_care}};
     if (!read_rows(cvars, rows, sizeof rows / sizeof *rows) || !read_lighting(cvars, &lighting))
         return refuse(error, capacity, "graphics", "a graphics cvar is not registered");
     for (int player = 0; player < COM_SEAT_MAX; ++player)
@@ -280,6 +280,10 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
     }
     if (!platform->texture_filter(platform->user, filter, cause, sizeof cause)) {
         Com_Text(what, sizeof what, "r_textureFilter %d", filter);
+        return refuse(error, capacity, what, cause);
+    }
+    if (!platform->oled_care(platform->user, oled_care, cause, sizeof cause)) {
+        Com_Text(what, sizeof what, "r_oledCare %d", oled_care);
         return refuse(error, capacity, what, cause);
     }
     if (!platform->brightness(platform->user, brightness, cause, sizeof cause)) {

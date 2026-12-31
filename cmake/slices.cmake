@@ -145,9 +145,13 @@ function(rage_define_slices sdl_target)
     set(gpu_gles3 code/sys/sys_gpu_gl.c code/sys/sys_gpu_gles3.c)
     set(gpu_gles2 code/sys/sys_gpu_gl.c code/sys/sys_gpu_gles2.c)
     set(gpu_backend ${gpu_${RAGE_GPU}})
+    set(gpu_shows motech_gpu motech_oled_care)
+    if(RAGE_GPU STREQUAL "sdl")
+        list(APPEND gpu_shows motech_sdl3_gpu)
+    endif()
     rage_slice_library(rw_renderer
         GLOB code/renderer/*.c code/sys/sys_video*.c ${gpu_backend}
-        LINK ${sdl_target} shimmy motech_decal Threads::Threads ${RAGE_GLESV2})
+        LINK ${sdl_target} shimmy motech_decal ${gpu_shows} Threads::Threads ${RAGE_GLESV2})
     rage_slice_library(rw_ui GLOB code/ui/*.c code/ui/screens/*.c LINK ${sdl_target})
     rage_slice_library(rw_input
         GLOB code/input/*.c code/client/*.c code/sys/sys_input.c

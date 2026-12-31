@@ -102,6 +102,8 @@ static const SysCvarRow table[] = {
     {MOTECH_CVAR_S_VOICEVOLUME, S_MIXER_DEFAULT_VOICE_VOLUME, MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     RANGE("r_brightness", "50", 0, 100),
     RANGE("r_textureFilter", START_TEXTURE_FILTER, 0, 2),
+    /* The numbers of Sys_OledCare: off, gentle, strong. */
+    RANGE("r_oledCare", "0", 0, 2),
     CHOICE("r_msaa", "0", aa_level_choices),
     CHOICE("r_aaMethod", "0", aa_method_choices),
     CHOICE("r_renderLines", "0", render_lines_choices),

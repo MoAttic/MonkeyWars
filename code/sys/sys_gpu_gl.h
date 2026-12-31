@@ -49,6 +49,7 @@ typedef struct SysGlVersion {
     const char *name;
     int major;
     bool draws_lights;
+    bool shows_filters; /* the target is shown through the filters of MoTech */
     /** Makes the programs, the buffers and the samplers. */
     bool (*open)(void);
     /** Deletes every object of the version and forgets every setting. */
@@ -63,8 +64,8 @@ typedef struct SysGlVersion {
     bool (*target)(uint32_t width, uint32_t height, uint32_t samples);
     /** Draws a list with at least one pass into the target. */
     bool (*draw)(const R_CommandList *commands, const Sys_GpuPicture *picture, SysGlTextures *textures);
-    /** Draws the target into the cleared window, at rect from the top left. */
-    void (*show)(const Sys_PresentRect *rect, int window_height, bool linear);
+    /** Shows the target in the window over black, its shape kept, and swaps. */
+    bool (*show)(int window_width, int window_height);
     /** Reads the target, waiting for the GPU. */
     bool (*read)(SysGlPicture *out);
     /** Starts the copy of the target that copied gives later. */
@@ -79,6 +80,20 @@ typedef struct SysGlStage {
     const unsigned char *body;
     size_t body_size;
 } SysGlStage;
+
+/**
+ * Gives the size of the window in pixels.
+ * @param width Receives the width.
+ * @param height Receives the height.
+ * @return True when the window has pixels.
+ */
+[[nodiscard]] bool Sys_GlWindowSize(int *width, int *height);
+
+/**
+ * Shows what the window's own framebuffer holds.
+ * @return True when swapped. False has said why.
+ */
+[[nodiscard]] bool Sys_GlSwap(void);
 
 /** The version this program is built with, which the version's file defines. */
 extern const SysGlVersion sys_gl_version;

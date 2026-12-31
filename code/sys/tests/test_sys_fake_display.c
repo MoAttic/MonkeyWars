@@ -146,22 +146,6 @@ static void cull_angle_never_turns_over(const Display *display) {
 }
 
 /**
- * Checks the present into a swapchain the surface made narrower than its window.
- */
-static void a_narrow_swapchain_keeps_the_picture_whole(void) {
-    Sys_PresentRect r;
-    Test_Check(Sys_PresentInto(32768, 3538, 20000, 2160, 16384, 2160, &r) && r.x == 0 && r.y == 0 && r.width == 16384 &&
-                   r.height == 2160,
-               "a picture of the window's shape fills a narrow swapchain");
-    Test_Check(Sys_PresentInto(640, 480, 20000, 2160, 16384, 2160, &r) && r.height == 2160 && r.width == 2360 &&
-                   r.x == 7012,
-               "bars are measured on the window and mapped into the swapchain");
-    Test_Check(Sys_PresentInto(640, 480, 1920, 1080, 1920, 1080, &r) && r.x == 240 && r.width == 1440,
-               "a swapchain of the window's size is the plain fit");
-    Test_Check(!Sys_PresentInto(640, 480, 1920, 1080, 0, 1080, &r), "no empty swapchain");
-}
-
-/**
  * Checks which device's limit is taken when several answer.
  */
 static void the_picked_device_names_the_limit(void) {
@@ -195,7 +179,6 @@ int main(void) {
     Test_Check(cut_to(UINT32_MAX, 1, 0, &w, &h) && h == 1 && w <= SYS_TARGET_PIXELS_MAX,
                "a one row size still fits");
     the_picked_device_names_the_limit();
-    a_narrow_swapchain_keeps_the_picture_whole();
     puts("sys_fake_display ok");
     return 0;
 }

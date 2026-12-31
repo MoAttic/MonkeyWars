@@ -154,7 +154,7 @@ int main(void) {
     } starts[] = {{"r_fog", "2"}, {"r_particles", "1"}, {"r_texAnimInterp", "1"}, {"r_textureFilter", "0"},
                   {"r_levelDynamicLighting", "1"}, {"r_weaponDynamicLighting", "1"},
                   {"r_propDynamicLighting", "1"}, {"r_bumpMaps", "1"}, {"r_shadowQuality", "3"}, {"r_msaa", "0"},
-                  {"r_aaMethod", "0"}, {"r_renderScaleSmooth", "0"}, {"r_fov", "75"}, {"g_threePlayerLayout", "1"},
+                  {"r_aaMethod", "0"}, {"r_oledCare", "0"}, {"r_renderScaleSmooth", "0"}, {"r_fov", "75"}, {"g_threePlayerLayout", "1"},
                   {"g_corpsefade", "10"}, {"g_flyoverRun", "0"}, {"g_fragTagBug", "0"}, {"g_botRapidSwap", "0"},
                   {"g_censoredModels", "0"}, {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}};
     MoTechCvarRegistry *fresh = motech_cvar_registry_create();

@@ -4,7 +4,8 @@
  * with SPIR-V elsewhere.
  *
  * It holds every SDL_GPU object of the video path: the device, the shaders and pipelines, the colour and depth targets,
- * the mesh and lighting buffers, the texture set, and the armed capture. sys_video.c drives it through Sys_GpuDevice.
+ * the mesh and lighting buffers, the texture set, and the armed capture. sys_video.c drives it through Sys_GpuDevice. The
+ * SDL3 GPU device of MoTech shares the SDL_GPUDevice and takes the swapchain: it shows the full target (sys_video_show.h).
  */
 #include "sys_crash.h"
 #include "sys_frame_ring.h"
@@ -16,7 +17,9 @@
 #include "sys_pipeline_states.h"
 #include "sys_prewarm_budget.h"
 #include "sys_video_policy.h"
+#include "sys_video_show.h"
 #include "sys_video_window.h"
+#include "qcommon/com_format.h"
 #include "renderer/r_present.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_lights.h"
@@ -33,6 +36,8 @@
 #include "triangle_plain_frag.h"
 #include "triangle_program_frag.h"
 #include "triangle_vert.h"
+#include "motech/status.h"
+#include "motech_sdl3_gpu.h"
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>
 #include <SDL3/SDL_vulkan.h>
@@ -52,7 +57,9 @@
 #endif
 
 static SDL_GPUDevice *device;
-/* The largest image and framebuffer edge the open device makes. */
+/* The MoTech device over the same SDL_GPUDevice, which shows the picture. */
+static MoTechSdl3Gpu *presenter;
+/* The largest edge that the open device makes and the MoTech device shows. */
 static uint32_t max_edge;
 static SDL_GPUShader *vertex_shader;
 /* The mesh fragment stage in the sizes of triangle.frag: the whole body, the plain body, the combiner program body, the
@@ -290,13 +297,23 @@ static void release_pipelines(void) {
 }
 
 /**
- * Releases one set of targets and leaves it empty. SDL keeps a released texture alive until the frames using it are done.
+ * Releases a colour target that nothing borrows.
+ *
+ * @param texture The target.
+ */
+static void release_shown(const SysShowTexture *texture) {
+    SDL_ReleaseGPUTexture(device, texture->object);
+}
+
+/**
+ * Releases one set of targets and leaves it empty. SDL keeps a released texture alive until the frames using
+ * it are done, and a colour target on loan stays until its loan has ended.
  *
  * @param set The targets.
  */
 static void release_targets(GpuTargets *set) {
     if (set->color)
-        SDL_ReleaseGPUTexture(device, set->color);
+        Sys_ShowDrop(&(SysShowTexture){.object = set->color});
     if (set->depth)
         SDL_ReleaseGPUTexture(device, set->depth);
     if (set->msaa)
@@ -1066,16 +1083,17 @@ static void create_device(void) {
 }
 
 /**
- * Reads and logs the largest edge the open device makes.
+ * Reads and logs the largest edge the open device makes and shows.
  *
  * @return True when the edge is known.
  */
 static bool read_size_limit(void) {
     /* Direct3D 12 and Metal fix the edge of a 2D texture at 16384. */
     const char *api = SDL_GetGPUDeviceDriver(device);
-    max_edge = api && !strcmp(api, "vulkan") ? vulkan_edge() : 16384u;
-    if (!max_edge)
+    const uint32_t made = api && !strcmp(api, "vulkan") ? vulkan_edge() : 16384u;
+    if (!made)
         return Sys_VideoFail("read the GPU size limit");
+    max_edge = SDL_min(made, Sys_ShowEdge());
     char limit[96];
     if (snprintf(limit, sizeof limit, "video: the GPU makes targets up to %u pixels a side", max_edge) > 0)
         Sys_Log(limit);
@@ -1100,6 +1118,24 @@ static bool claim_window(const char *driver) {
     /* Two frames queued is enough to keep the GPU busy and bounds the targets a cycling pass leaves behind. */
     (void)SDL_SetGPUAllowedFramesInFlight(device, 2);
     return true;
+}
+
+/**
+ * Makes the MoTech device that shows the picture. It takes the swapchain of a claimed window. A window of the offscreen
+ * driver has none, so its shows reach nobody and only a capture of one reads them.
+ *
+ * @return True when made.
+ */
+static bool open_presenter(void) {
+    const MoTechSdl3GpuHost host = {
+        .table = MOTECH_TABLE_HEADER(MoTechSdl3GpuHost), .device = device, .window = claimed ? window : nullptr};
+    char reason[256] = "";
+    if (motech_sdl3_gpu_create(&host, &presenter, reason, sizeof reason) != MOTECH_OK) {
+        char named[320];
+        Com_Text(named, sizeof named, "make the MoTech SDL3 GPU device: %s", reason);
+        return Sys_VideoFail(named);
+    }
+    return Sys_ShowOpen(motech_sdl3_gpu_api(presenter), release_shown);
 }
 
 /**
@@ -1230,7 +1266,7 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     create_device();
     if (!device)
         return Sys_VideoFail("create GPU device");
-    if (!read_size_limit() || !claim_window(driver))
+    if (!claim_window(driver) || !open_presenter() || !read_size_limit())
         return false;
     depth_format = SDL_GPUTextureSupportsFormat(device, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTURETYPE_2D,
                                                 depth_usage)
@@ -2527,78 +2563,45 @@ static bool gpu_present_supported(Sys_PresentMode mode) {
 }
 
 /**
- * Records the blit of the full target onto a swapchain image. The target keeps its aspect: a swapchain of another aspect
- * gets bars cleared to black, never a stretch.
- *
- * @param buffer The command buffer that holds the image. Cancelled on failure.
- * @param swapchain The image.
- * @param width Its width.
- * @param height Its height.
- * @return True when recorded.
- */
-static bool blit_target(SDL_GPUCommandBuffer *buffer, SDL_GPUTexture *swapchain, uint32_t width, uint32_t height) {
-    Sys_PresentRect fit;
-    int window_w = 0, window_h = 0;
-    const bool measured = SDL_GetWindowSizeInPixels(window, &window_w, &window_h);
-    const bool empty = window_w < 1 || window_h < 1;
-    if (!measured || empty ||
-        !Sys_PresentInto(full.width, full.height, (uint32_t)window_w, (uint32_t)window_h, width, height, &fit)) {
-        (void)SDL_CancelGPUCommandBuffer(buffer);
-        return Sys_VideoFail("fit the target to the swapchain of an empty size");
-    }
-    const bool whole = fit.width == width && fit.height == height;
-    const bool exact_size = full.width == fit.width && full.height == fit.height;
-    const SDL_GPUFilter filter =
-        Sys_ScaleLinear(exact_size, sys_world_smooth) ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST;
-    const SDL_GPUBlitInfo blit = {
-        .source = {.texture = full.color, .w = full.width, .h = full.height},
-        .destination = {.texture = swapchain, .x = fit.x, .y = fit.y, .w = fit.width, .h = fit.height},
-        .load_op = whole ? SDL_GPU_LOADOP_DONT_CARE : SDL_GPU_LOADOP_CLEAR,
-        .clear_color = {0.0f, 0.0f, 0.0f, 1.0f},
-        .filter = filter};
-    SDL_BlitGPUTexture(buffer, &blit);
-    return true;
-}
-
-/**
- * Shows the last rendered target again, as a new swapchain frame, without drawing any pass.
+ * Shows the last rendered target again, as a new swapchain frame, without drawing any pass. The MoTech device takes the
+ * swapchain image and presents it. The target keeps its aspect: a window of another aspect gets black bars, never a stretch.
  *
  * @param mode The present mode, applied to the swapchain when it changed.
- * @return True when shown, or when there is no swapchain to show it on.
+ * @return True when shown, or when the window has no pixels to show it on.
  */
 static bool gpu_present(Sys_PresentMode mode) {
     if (!device || !full.color)
         return false;
-    if (!claimed)
-        return true; /* an offscreen target has no swapchain to blit to */
-    if (mode != applied_mode) {
+    if (claimed && mode != applied_mode) {
         if (!SDL_SetGPUSwapchainParameters(device, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, gpu_present_mode(mode)))
             return Sys_VideoFail("set the present mode");
         applied_mode = mode;
     }
-    SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
-    if (!buffer)
-        return Sys_VideoFail("acquire GPU command buffer for present");
-    SDL_GPUTexture *swapchain = NULL;
-    uint32_t width = 0, height = 0;
-    const uint64_t present_start_ns = Sys_Nanoseconds();
-    /* The prewarm does not wait for an image: a window that is not shown yet may never give one. */
-    if (!(Sys_VideoPrewarming() ? SDL_AcquireGPUSwapchainTexture(buffer, window, &swapchain, &width, &height)
-                                : SDL_WaitAndAcquireGPUSwapchainTexture(buffer, window, &swapchain, &width, &height))) {
-        (void)SDL_CancelGPUCommandBuffer(buffer);
-        return Sys_VideoFail("acquire swapchain texture for present");
+    int width = 0, height = 0;
+    if (!SDL_GetWindowSizeInPixels(window, &width, &height))
+        return Sys_VideoFail("read the window size for present");
+    if (width < 1 || height < 1) {
+        if (Sys_VideoPrewarming())
+            Sys_VideoFrameSkipped();
+        return true;
     }
-    Sys_CrashProgress();
-    if (!swapchain && Sys_VideoPrewarming())
-        Sys_VideoFrameSkipped();
-    if (swapchain && !blit_target(buffer, swapchain, width, height))
+    /* The prewarm does not wait for an image: a window that is not shown yet may never give one. */
+    if (motech_sdl3_gpu_set_wait(presenter, !Sys_VideoPrewarming()) != MOTECH_OK)
+        return Sys_VideoFail("set the wait for a swapchain image");
+    if (!claimed && motech_sdl3_gpu_set_output(presenter, width, height) != MOTECH_OK)
+        return Sys_VideoFail("set the size of the offscreen output");
+    const SysShowTexture picture = {.object = full.color, .width = full.width, .height = full.height};
+    const uint64_t shown_before = motech_sdl3_gpu_presented(presenter);
+    const uint64_t start_ns = Sys_Nanoseconds();
+    if (!Sys_Show(&picture, (uint32_t)width, (uint32_t)height))
         return false;
-    if (!SDL_SubmitGPUCommandBuffer(buffer))
-        return Sys_VideoFail("submit present");
-    const uint64_t present_end_ns = Sys_Nanoseconds();
-    if (swapchain)
-        sys_video_window_swap(&video_window, present_end_ns, present_end_ns - present_start_ns);
-    video_window_log(present_end_ns);
+    Sys_CrashProgress();
+    const uint64_t end_ns = Sys_Nanoseconds();
+    if (motech_sdl3_gpu_presented(presenter) != shown_before)
+        sys_video_window_swap(&video_window, end_ns, end_ns - start_ns);
+    else if (claimed && Sys_VideoPrewarming())
+        Sys_VideoFrameSkipped();
+    video_window_log(end_ns);
     return true;
 }
 
@@ -2621,6 +2624,13 @@ static bool gpu_msaa_supported(uint32_t samples) {
  * @return True.
  */
 static bool gpu_draws_lights(void) { return true; }
+
+/**
+ * Says whether the target is shown through the filters of MoTech.
+ *
+ * @return True.
+ */
+static bool gpu_shows_filters(void) { return true; }
 
 /**
  * Sets how many frames the swapchain queues.
@@ -2860,6 +2870,8 @@ static void destroy_device(void) {
     release_frame_buffers();
     release_targets(&full);
     release_targets(&world);
+    Sys_ShowClose();
+    motech_sdl3_gpu_destroy(presenter);
     if (default_white)
         SDL_ReleaseGPUTexture(device, default_white);
     release_drawing_objects();
@@ -2875,6 +2887,7 @@ static void destroy_device(void) {
  */
 static void forget_device(void) {
     device = NULL;
+    presenter = NULL;
     window = NULL;
     vertex_shader = NULL;
     memset((void *)fragment_shaders, 0, sizeof(fragment_shaders));
@@ -2937,6 +2950,7 @@ static const Sys_GpuDevice sdl_device = {.open = gpu_open,
                                          .present_supported = gpu_present_supported,
                                          .msaa_supported = gpu_msaa_supported,
                                          .draws_lights = gpu_draws_lights,
+                                         .shows_filters = gpu_shows_filters,
                                          .frames_in_flight = gpu_frames_in_flight,
                                          .info = gpu_info,
                                          .arm_capture = gpu_arm_capture,

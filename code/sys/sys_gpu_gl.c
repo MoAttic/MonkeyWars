@@ -477,25 +477,11 @@ static bool gl_draw(const R_CommandList *commands) {
     return true;
 }
 
-/**
- * Draws the target into the window with its shape kept, over black.
- *
- * @param width Width of the window.
- * @param height Height of the window.
- * @return True when drawn.
- */
-static bool show_target(int width, int height) {
-    Sys_PresentRect rect;
-    if (!Sys_PresentFit(held.width, held.height, (uint32_t)width, (uint32_t)height, &rect))
-        return Sys_VideoFail("fit the picture into the window");
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glDisable(GL_SCISSOR_TEST);
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
-    const bool same = rect.width == held.width && rect.height == held.height;
-    sys_gl_version.show(&rect, height, Sys_ScaleLinear(same, sys_world_smooth));
-    return glGetError() == GL_NO_ERROR || Sys_GlFail("show the picture");
+bool Sys_GlWindowSize(int *width, int *height) {
+    return SDL_GetWindowSizeInPixels(window, width, height) && *width > 0 && *height > 0;
 }
+
+bool Sys_GlSwap(void) { return SDL_GL_SwapWindow(window) || Sys_VideoFail("swap window"); }
 
 /**
  * Shows the last rendered target in the window and swaps.
@@ -509,16 +495,14 @@ static bool gl_present(Sys_PresentMode mode) {
         return false;
     const int wanted = mode == SYS_PRESENT_VSYNC ? 1 : 0;
     int width = 0, height = 0;
-    bool ok = SDL_GetWindowSizeInPixels(window, &width, &height) && width > 0 && height > 0;
+    bool ok = Sys_GlWindowSize(&width, &height);
     if (!ok) {
         (void)Sys_VideoFail("window size");
     } else if (wanted != swap_interval && !SDL_GL_SetSwapInterval(wanted)) {
         ok = Sys_VideoFail("set the swap interval");
     } else {
         swap_interval = wanted;
-        ok = show_target(width, height);
-        if (ok && !SDL_GL_SwapWindow(window))
-            ok = Sys_VideoFail("swap window");
+        ok = sys_gl_version.show(width, height);
     }
     leave(taken);
     return ok;
@@ -653,6 +637,13 @@ static bool gl_msaa_supported(uint32_t samples) { return context && samples <= s
 static bool gl_draws_lights(void) { return sys_gl_version.draws_lights; }
 
 /**
+ * Says whether the version shows its target through the filters of MoTech.
+ *
+ * @return True when it does.
+ */
+static bool gl_shows_filters(void) { return sys_gl_version.shows_filters; }
+
+/**
  * A GL driver queues its own frames and offers no count to set.
  *
  * @param frames Unused.
@@ -738,6 +729,7 @@ const Sys_GpuDevice *Sys_GpuBackend(void) {
                                          .present_supported = gl_present_supported,
                                          .msaa_supported = gl_msaa_supported,
                                          .draws_lights = gl_draws_lights,
+                                         .shows_filters = gl_shows_filters,
                                          .frames_in_flight = gl_frames_in_flight,
                                          .info = gl_info,
                                          .arm_capture = gl_arm_capture,

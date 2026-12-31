@@ -4,7 +4,7 @@ set(MOTECH_BUILD_PHYSICS ON CACHE BOOL "" FORCE)
 set(MOTECH_BUILD_JOLT OFF CACHE BOOL "" FORCE)
 set(MOTECH_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(MOTECH_GIT_URL "https://github.com/MoAttic/MoTech.git" CACHE STRING "MoTech repository URL")
-set(MOTECH_GIT_TAG "c2272d9c79094069fbd60306c4c994c0050caea7" CACHE STRING "Pinned MoTech commit SHA")
+set(MOTECH_GIT_TAG "fc6dbb38c5ad07d0b6d5110ee81e04ddb20dd376" CACHE STRING "Pinned MoTech commit SHA")
 
 # The engine profiler: Debug and RelWithDebInfo builds on 64 bit Linux carry it, every other build holds none of it.
 # A fuzz build (MOTECH_FUZZ) brings counters of its own and has no profiler.
@@ -56,6 +56,12 @@ add_subdirectory("${motech_SOURCE_DIR}/plugins/netudp" "${CMAKE_BINARY_DIR}/_dep
 # The achievement service that code/sys/sys_game_entry.c opens. No other unit of the game knows it.
 add_subdirectory("${motech_SOURCE_DIR}/plugins/retroachievements"
     "${CMAKE_BINARY_DIR}/_deps/motech_retroachievements-build" EXCLUDE_FROM_ALL)
+# The show of the picture (code/sys/sys_video_show.h): the OLED Care filter, and for SDL_GPU the device that presents. The
+# OpenGL ES 3.0 build shows through the OpenGL device of motech_gpu itself.
+add_subdirectory("${motech_SOURCE_DIR}/plugins/oled_care" "${CMAKE_BINARY_DIR}/_deps/motech_oled_care-build" EXCLUDE_FROM_ALL)
+if(RAGE_GPU STREQUAL "sdl")
+    add_subdirectory("${motech_SOURCE_DIR}/plugins/sdl3_gpu" "${CMAKE_BINARY_DIR}/_deps/motech_sdl3_gpu-build" EXCLUDE_FROM_ALL)
+endif()
 if(RAGE_PROFILER)
     add_subdirectory("${motech_SOURCE_DIR}/plugins/profiler" "${CMAKE_BINARY_DIR}/_deps/motech_profiler-build"
         EXCLUDE_FROM_ALL)

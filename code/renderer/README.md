@@ -108,6 +108,9 @@ In a level with a light profile, shots lift the light of the room on the weapon 
   the level rig of Dynamic, the colour and the Original range are those of the level's atmosphere, by view distance.
 - FXAA (`r_aaMethod fxaa`) draws the world into its own target and smooths its edges in the composite pass, so the HUD and the
   menus stay sharp.
+- The MoTech GPU device shows the finished picture in the window (`code/sys/sys_video_show.h`). The game lends it the texture
+  the frame was drawn into, and nothing is copied. The filters of MoTech wrap that device in `Sys_ShowOpen`, so they change what
+  the window shows and never what a capture reads. The OpenGL ES 2.0 device shows its own picture and takes no filter.
 - Viewport and scissor are in surface pixels.
 - Everything a pass points at lives until the next `R_FrameBegin`. A released model is freed then.
 - No edge or count is capped here. The GPU backend refuses what its device cannot make.

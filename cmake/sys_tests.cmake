@@ -57,6 +57,9 @@ set_tests_properties(sys_test_pipeline_prewarm PROPERTIES LABELS unit TIMEOUT 12
 foreach(name progress_bar boot_bar noise_seed menu_fire present_fit prewarm_pace prewarm_budget pipeline_states frame_ring video_window perf gpu_upload)
     rage_engine_test(sys_test_${name} code/sys/tests/test_sys_${name}.c)
 endforeach()
+# The show of the picture on the software device of MoTech, with the clock of the filter faked.
+rage_engine_test(sys_test_video_show code/sys/tests/test_sys_video_show.c TIMEOUT 10)
+rage_wrap_calls(sys_test_video_show Sys_Nanoseconds)
 # The copies of new textures over a faked GPU that counts every submit, every wait and every byte of staging memory.
 rage_wrap_calls(sys_test_gpu_upload SDL_CreateGPUTransferBuffer SDL_MapGPUTransferBuffer SDL_UnmapGPUTransferBuffer
     SDL_ReleaseGPUTransferBuffer SDL_BeginGPUCopyPass SDL_EndGPUCopyPass SDL_UploadToGPUTexture

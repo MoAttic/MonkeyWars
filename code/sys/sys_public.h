@@ -260,6 +260,12 @@ Sys_TextureFilter Sys_GetTextureFilter(void);
  * (false). The two sizes being equal copies it as it is either way. Takes with the next present, a repeated one too. */
 void Sys_SetWorldSmooth(bool smooth);
 bool Sys_GetWorldSmooth(void);
+/* The OLED Care filter of MoTech over the shown picture: it moves the picture by a few pixels over time and dims it a little.
+ * Captures hold the picture without it. Off by default. Takes with the next present. False for a value that is no mode. */
+typedef enum { SYS_OLED_CARE_OFF, SYS_OLED_CARE_GENTLE, SYS_OLED_CARE_STRONG } Sys_OledCare;
+bool Sys_SetOledCare(Sys_OledCare mode);
+/* Whether the device shows its picture through the filters of MoTech. The OpenGL ES 2.0 device does not. */
+bool Sys_ShowFiltersSupported(void);
 /* Playback device changes: a device added, removed, or its format (including the default's) changed. The hook runs on the
  * thread SDL raises the event on, so it only records and returns. */
 typedef enum { SYS_AUDIO_DEVICE_ADDED, SYS_AUDIO_DEVICE_REMOVED, SYS_AUDIO_DEVICE_CHANGED } Sys_AudioDeviceEvent;

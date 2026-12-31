@@ -478,8 +478,8 @@ enum { FIGHTER_RAPTOR = 17, FIGHTER_MITES = 18 };
 /** How large a fighter stands before the camera of the menu, and how high its head is over its feet there. The bay finds the head and
  * frames it (Preview_Measure), so one size and eye-level height serve every bipedal fighter and every bay. */
 static constexpr float FIGHTER_SCALE = 0.15f, FIGHTER_HEAD = 55.0f;
-static constexpr float RAPTOR_SCALE = 0.12f, RAPTOR_HEAD = 22.0f, RAPTOR_LEFT = 46.0f, RAPTOR_RIGHT = -52.0f;
-static constexpr float MITES_HEAD = 6.0f;
+static constexpr float RAPTOR_SCALE = 0.12f, RAPTOR_HEAD = 26.0f, RAPTOR_ASIDE = 46.0f;
+static constexpr float MITES_SCALE = 0.09f, MITES_HEAD = 10.0f;
 /** Where the heads stand in the picture of that camera: how far aside and how deep, level with the camera eye. */
 static constexpr float HEAD_ASIDE = 40.0f, HEAD_DEPTH = -100.0f;
 
@@ -497,9 +497,10 @@ static int load_portrait(ModelPreview *model, const CharacterRosterRow *row, s32
     float head = FIGHTER_HEAD;
     if (row->characterIndex == FIGHTER_RAPTOR) {
         scale_by = RAPTOR_SCALE;
-        aside = corner % 2 == 0 ? RAPTOR_LEFT : RAPTOR_RIGHT;
+        aside = corner % 2 == 0 ? RAPTOR_ASIDE : -RAPTOR_ASIDE;
         head = RAPTOR_HEAD;
     } else if (row->characterIndex == FIGHTER_MITES) {
+        scale_by = MITES_SCALE;
         head = MITES_HEAD;
     }
     const CVector3 scale = {scale_by, scale_by, scale_by};

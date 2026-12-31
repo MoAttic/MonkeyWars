@@ -74,8 +74,8 @@ extern float g_frameElapsedTime;
 extern u32 g_gameFrameCounter;
 static PreviewIdle s_preview_idle;
 
-/** The actor flag of a model that keeps the lights it was given: its pose samples none from the level around it. */
-static constexpr s32 PREVIEW_OWN_LIGHTS = 0x8;
+/** The actor flags of a menu preview: own lights, no world frustum culling and no match cheat scaling. */
+static constexpr s32 PREVIEW_OWN_LIGHTS = 0x8, PREVIEW_NO_CULL = 0x200000;
 
 /**
  * Stands in for the transform builder of a preview while it is drawn.
@@ -159,7 +159,7 @@ static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
         /* The draw reads the lights at once, where the cartridge read them when its display list ran. So the lights of the
          * menu stand before the draw, and the pose takes none from the level, which would light it as the spot it is in. */
         draw->lighting[0] = draw->lighting[1] = *Preview_BayLight();
-        draw->flags |= PREVIEW_OWN_LIGHTS;
+        draw->flags |= PREVIEW_OWN_LIGHTS | PREVIEW_NO_CULL;
         /* Over a paused match the drawer builds the transform of an actor again, which drops the tilt put on it above. */
         ActorStateCallback *const build = draw->behavior.callback11C;
         draw->behavior.callback11C = keep_transform;
@@ -246,6 +246,7 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
 
 void Preview_SetSkin(ModelPreview *preview, s32 skin) {
     preview->sub190.renderPass = (s8)skin; /* the images of a model go round by it */
+    preview->measured = false;
 }
 
 #if defined(__has_include)

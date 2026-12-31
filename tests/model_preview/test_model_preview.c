@@ -17,8 +17,8 @@
 
 #include "../test_check.h"
 
-/** The flag of an actor that samples no light from the level, and the tilt of the fighter under test. */
-enum { OWN_LIGHTS = 0x8, TILT = 20 };
+/** The flags of a menu preview actor and the tilt of the fighter under test. */
+enum { OWN_LIGHTS = 0x8, NO_CULL = 0x200000, TILT = 20 };
 
 R_ModelState g_selectPreviewState;
 PreviewBay g_selectPreviewBay;
@@ -132,6 +132,7 @@ s32 Gobjinst_DrawVisibleCachedActor(void *actor, void *camera) {
     Test_Check(s_tilted == 1, "the fighter keeps its tilt");
     Test_Check(s_owner != NULL, "the poses of the fighter have an owner");
     Test_Check(((u32)model->flags & (u32)OWN_LIGHTS) != 0u, "the pose samples no light from the level");
+    Test_Check(((u32)model->flags & (u32)NO_CULL) != 0u, "the preview skips world frustum culling and match cheat scaling");
     for (int i = 0; i < 2; i++) {
         Test_Check(memcmp(&model->lighting[i], k_menu_lights, sizeof k_menu_lights) == 0, "the lights of the menu stand before the draw");
     }

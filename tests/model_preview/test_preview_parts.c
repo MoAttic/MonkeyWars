@@ -213,6 +213,8 @@ static void check_measured(ModelPreview *fighter) {
     const float plain = top_with(fighter, LOW, LOW);
     Test_Check(top_with(fighter, TALLER, LOW) < plain - 0.01f, "a taller head has its top higher in the picture");
     Test_Check(fabsf(top_with(fighter, LOW, FLAG_HIGH) - plain) < 1e-6f, "a flag and a shield over the head move nothing");
+    Preview_SetSkin(fighter, 1);
+    Test_Check(!fighter->measured, "switching skin drops the cached shape so a new body part is measured");
 }
 
 int main(void) {

@@ -29,8 +29,10 @@ static bool is_pack_level(int level) {
  * @return True for a fighter of the cartridge that is no boss, or a number in the range of the packs.
  */
 static bool is_bot(int character) {
-    return (character >= 0 && character <= FIGHTER_LAST) || character == FIGHTER_RAPTOR || character == FIGHTER_MITES ||
-           (character >= PACK_CHARACTER_FIRST && character <= PACK_CHARACTER_LAST);
+    const bool fighter = character >= 0 && character <= FIGHTER_LAST;
+    const bool creature = character == FIGHTER_RAPTOR || character == FIGHTER_MITES;
+    const bool packed = character >= PACK_CHARACTER_FIRST && character <= PACK_CHARACTER_LAST;
+    return fighter || creature || packed;
 }
 
 /**
@@ -42,7 +44,8 @@ static const char *arena_fault(int level) {
     if (TrialsBoss_OwnsLevel(level)) {
         return "the arena belongs to a boss";
     }
-    return is_pack_level(level) || (level >= 0 && level < CARTRIDGE_LEVELS) ? nullptr : "no arena has this number";
+    const bool cartridge = level >= 0 && level < CARTRIDGE_LEVELS;
+    return is_pack_level(level) || cartridge ? nullptr : "no arena has this number";
 }
 
 /**
@@ -67,17 +70,18 @@ static const char *boss_fault(const TrialsRoom *room) {
 }
 
 /**
- * Names what is wrong with a room by itself: its fight, its arena, its bots and its numbers.
+ * Names what is wrong with the fight, the bots and the numbers every room has.
  * @param room The room.
- * @return The reason, or nullptr for a good room.
+ * @param boss True for a room of a boss kind.
+ * @return The reason, or nullptr when they are good.
  */
-static const char *room_fault(const TrialsRoom *room) {
-    const bool boss = TrialsKind_HasBoss(room->kind);
-
+static const char *shape_fault(const TrialsRoom *room, bool boss) {
     if (room->kind > TRIALS_MINI_BOSS || room->reward > TRIALS_REWARD_LIFE) {
         return "the kind or the reward is unknown";
     }
-    if (room->bots > TRIALS_ROOM_BOTS - (boss ? 1 : 0) || (!boss && room->bots == 0)) {
+    const bool crowded = room->bots > TRIALS_ROOM_BOTS - (boss ? 1 : 0);
+    const bool empty = !boss && room->bots == 0;
+    if (crowded || empty) {
         return "the count of bots is out of range";
     }
     if (room->opens > TRIALS_ROOM_OPENS) {
@@ -91,16 +95,31 @@ static const char *room_fault(const TrialsRoom *room) {
             return "a bot is no fighter a room may seat";
         }
     }
-    if (boss) {
-        const char *fault = boss_fault(room);
-        if (fault != nullptr)
-            return fault;
-        if (room->mode != TRIALS_TEAM || room->goal != 0)
-            return "a boss room has no goal";
-        if (room->tier > TRIALS_HARD)
-            return "the difficulty of its boss is unknown";
-        return room->respawns == 0 || room->respawns > RESPAWNS_MOST ? "the respawns are out of range" : nullptr;
-    }
+    return nullptr;
+}
+
+/**
+ * Names what is wrong with the rules of a boss room.
+ * @param room The room, of a boss kind.
+ * @return The reason, or nullptr when they are good.
+ */
+static const char *boss_room_fault(const TrialsRoom *room) {
+    const char *fault = boss_fault(room);
+    if (fault != nullptr)
+        return fault;
+    if (room->mode != TRIALS_TEAM || room->goal != 0)
+        return "a boss room has no goal";
+    if (room->tier > TRIALS_HARD)
+        return "the difficulty of its boss is unknown";
+    return room->respawns == 0 || room->respawns > RESPAWNS_MOST ? "the respawns are out of range" : nullptr;
+}
+
+/**
+ * Names what is wrong with the rules of a room with no boss.
+ * @param room The room.
+ * @return The reason, or nullptr when they are good.
+ */
+static const char *plain_room_fault(const TrialsRoom *room) {
     if (room->boss[0] != '\0' || room->tier != 0 || room->respawns != 0) {
         return "a room with no boss names one or counts falls";
     }
@@ -114,6 +133,40 @@ static const char *room_fault(const TrialsRoom *room) {
         return "a pack arena plays Bloodlust alone";
     }
     return arena_fault(room->level);
+}
+
+/**
+ * Names what is wrong with a room by itself: its fight, its arena, its bots and its numbers.
+ * @param room The room.
+ * @return The reason, or nullptr for a good room.
+ */
+static const char *room_fault(const TrialsRoom *room) {
+    const bool boss = TrialsKind_HasBoss(room->kind);
+    const char *fault = shape_fault(room, boss);
+
+    if (fault != nullptr)
+        return fault;
+    return boss ? boss_room_fault(room) : plain_room_fault(room);
+}
+
+/**
+ * Names what is wrong with the way from a room to a room of the same page.
+ * @param up The floors up.
+ * @param across The columns across.
+ * @param target The room it opens.
+ * @return The reason, or nullptr for a good way.
+ */
+static const char *step_fault(int up, int across, const TrialsRoom *target) {
+    if (up == 0) {
+        return across == 1 || across == -1 ? nullptr : "it opens a room that is not beside it";
+    }
+    if (up != 1 && up != 2) {
+        return "it opens a room that is not on the next two floors";
+    }
+    const int most = up == 1 ? 2 : 1; /* the columns a slant may cross */
+    const bool slant = across >= -most && across <= most;
+    const bool to_boss = up == 1 && target->kind == TRIALS_BOSS;
+    return slant || to_boss ? nullptr : "it opens a room too far to the side";
 }
 
 /**
@@ -137,15 +190,7 @@ static const char *link_fault(const TrialsPage *page, const TrialsRoom *from, Tr
     if (target == nullptr) {
         return "it opens no room";
     }
-    if (up == 0) {
-        return across == 1 || across == -1 ? nullptr : "it opens a room that is not beside it";
-    }
-    if (up != 1 && up != 2) {
-        return "it opens a room that is not on the next two floors";
-    }
-    const int most = up == 1 ? 2 : 1; /* the columns a slant may cross */
-    return (across >= -most && across <= most) || (up == 1 && target->kind == TRIALS_BOSS) ? nullptr
-                                                                                          : "it opens a room too far to the side";
+    return step_fault(up, across, target);
 }
 
 /**

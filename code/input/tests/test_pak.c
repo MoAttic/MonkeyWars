@@ -13,6 +13,7 @@
 #include "in_pfs.h"
 #include "in_plugin.h"
 #include "in_test_support.h"
+#include "qcommon/com_format.h"
 
 /**
  * Points a player at a card file.
@@ -22,7 +23,7 @@
 static void set_card(int player, const char *path)
 {
     char name[16];
-    (void)snprintf(name, sizeof name, "in_pak%d", player + 1);
+    Com_Text(name, sizeof name, "in_pak%d", player + 1);
     TEST_CHECK(motech_cvar_set(motech_engine_cvars(InTest_Engine()), name, path) == MOTECH_OK);
 }
 

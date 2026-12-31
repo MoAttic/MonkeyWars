@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_json.h"
 
 /**
@@ -24,7 +25,7 @@
 static int fail(char *why, size_t capacity, const char *array, size_t index, const char *field, const char *problem)
 {
     if (why && capacity)
-        (void)snprintf(why, capacity, "%s[%zu].%s %s", array, index, field, problem);
+        Com_Text(why, capacity, "%s[%zu].%s %s", array, index, field, problem);
     return MOTECH_ERR_FORMAT;
 }
 
@@ -68,6 +69,20 @@ static bool read_integer(const Com_Json *row, const char *field, int64_t low, in
 }
 
 /**
+ * Tells whether a member is a gain: a number from 0 that a float holds.
+ *
+ * @param gain The member.
+ * @return True for a usable gain.
+ */
+static bool gain_usable(const Com_Json *gain)
+{
+    if (!Com_JsonIsNumber(gain))
+        return false;
+    const double value = Com_JsonGetNumber(gain);
+    return isfinite(value) && value >= 0.0 && value <= (double)FLT_MAX;
+}
+
+/**
  * Reads the path, gain and loop flag of a row.
  *
  * @param row The row.
@@ -85,8 +100,7 @@ static const char *read_sound(const Com_Json *row, S_Cue *out)
     const char *text = Com_JsonGetString(path, &length);
     if (length == 0 || length >= S_CUE_PATH || strlen(text) != length)
         return "path";
-    if (!Com_JsonIsNumber(gain) || !isfinite(Com_JsonGetNumber(gain)) || Com_JsonGetNumber(gain) < 0.0 ||
-        Com_JsonGetNumber(gain) > (double)FLT_MAX)
+    if (!gain_usable(gain))
         return "gain";
     if (!Com_JsonIsBool(loop))
         return "loop";
@@ -108,7 +122,9 @@ static const char *read_cue(const Com_Json *row, S_Cue *cue)
     int64_t start, end, cents, base, reach, falloff;
     if (!read_integer(row, "loop_start", 0, UINT32_MAX, &start))
         return "loop_start";
-    if (!read_integer(row, "loop_end", 0, UINT32_MAX, &end) || (cue->loop && end <= start))
+    if (!read_integer(row, "loop_end", 0, UINT32_MAX, &end))
+        return "loop_end";
+    if (cue->loop && end <= start)
         return "loop_end";
     if (!read_integer(row, "cents", INT16_MIN, INT16_MAX, &cents))
         return "cents";
@@ -166,6 +182,59 @@ static const char *read_track(const Com_Json *row, S_Cue *track)
 }
 
 /**
+ * Reads one row of an array.
+ *
+ * @param row The row.
+ * @param name The array member name.
+ * @param index The row index.
+ * @param extra Reads the members only this kind of row has.
+ * @param out Receives the row.
+ * @param why Receives the problem text.
+ * @param capacity The size of why.
+ * @return MOTECH_OK or MOTECH_ERR_FORMAT.
+ */
+static int read_row(const Com_Json *row, const char *name, size_t index, const char *(*extra)(const Com_Json *, S_Cue *),
+                    S_Cue *out, char *why, size_t capacity)
+{
+    const Com_Json *id = Com_JsonMember(row, "id");
+    if (!Com_JsonIsObject(row))
+        return fail(why, capacity, name, index, "row", "is not an object");
+    if (!Com_JsonIsInteger(id) || Com_JsonGetInteger(id) < 0 || Com_JsonGetInteger(id) >= S_CUE_PACK_FIRST)
+        return fail(why, capacity, name, index, "id", "is not below the pack numbers");
+    out->id = (uint32_t)Com_JsonGetInteger(id);
+    const char *bad = read_sound(row, out);
+    if (!bad)
+        bad = extra(row, out);
+    if (bad)
+        return fail(why, capacity, name, index, bad, "is missing or out of range");
+    return MOTECH_OK;
+}
+
+/**
+ * Sorts rows by id and refuses an id that is listed twice.
+ *
+ * @param rows The rows.
+ * @param count The row count.
+ * @param name The array member name.
+ * @param why Receives the problem text.
+ * @param capacity The size of why.
+ * @return MOTECH_OK or MOTECH_ERR_FORMAT.
+ */
+static int sort_rows(S_Cue *rows, size_t count, const char *name, char *why, size_t capacity)
+{
+    if (count > 1)
+        qsort(rows, count, sizeof *rows, by_id);
+    for (size_t i = 1; i < count; i++) {
+        if (rows[i].id == rows[i - 1].id) {
+            if (why && capacity)
+                Com_Text(why, capacity, "%s id %u is listed twice", name, (unsigned)rows[i].id);
+            return MOTECH_ERR_FORMAT;
+        }
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Reads one array of rows.
  *
  * @param doc The document object.
@@ -183,7 +252,7 @@ static int read_rows(const Com_Json *doc, const char *name, const char *(*extra)
     const Com_Json *array = Com_JsonMember(doc, name);
     if (!Com_JsonIsArray(array)) {
         if (why && capacity)
-            (void)snprintf(why, capacity, "%s is missing or not an array", name);
+            Com_Text(why, capacity, "%s is missing or not an array", name);
         return MOTECH_ERR_FORMAT;
     }
     const size_t n = Com_JsonSize(array);
@@ -192,34 +261,16 @@ static int read_rows(const Com_Json *doc, const char *name, const char *(*extra)
         return MOTECH_ERR_NOMEM;
     for (size_t i = 0; i < n; i++) {
         const Com_Json *row = Com_JsonAt(array, i);
-        const Com_Json *id = Com_JsonMember(row, "id");
-        int rc = MOTECH_OK;
-        if (!Com_JsonIsObject(row))
-            rc = fail(why, capacity, name, i, "row", "is not an object");
-        else if (!Com_JsonIsInteger(id) || Com_JsonGetInteger(id) < 0 || Com_JsonGetInteger(id) >= S_CUE_PACK_FIRST)
-            rc = fail(why, capacity, name, i, "id", "is not below the pack numbers");
-        if (rc == MOTECH_OK) {
-            out[i].id = (uint32_t)Com_JsonGetInteger(id);
-            const char *bad = read_sound(row, &out[i]);
-            if (!bad)
-                bad = extra(row, &out[i]);
-            if (bad)
-                rc = fail(why, capacity, name, i, bad, "is missing or out of range");
-        }
+        const int rc = read_row(row, name, i, extra, &out[i], why, capacity);
         if (rc != MOTECH_OK) {
             free(out);
             return rc;
         }
     }
-    if (n > 1)
-        qsort(out, n, sizeof *out, by_id);
-    for (size_t i = 1; i < n; i++) {
-        if (out[i].id == out[i - 1].id) {
-            if (why && capacity)
-                (void)snprintf(why, capacity, "%s id %u is listed twice", name, (unsigned)out[i].id);
-            free(out);
-            return MOTECH_ERR_FORMAT;
-        }
+    const int sorted = sort_rows(out, n, name, why, capacity);
+    if (sorted != MOTECH_OK) {
+        free(out);
+        return sorted;
     }
     *rows = out;
     *count = n;
@@ -249,7 +300,7 @@ int S_CuesParse(const char *json, size_t length, S_CueTable *out, char *why, siz
     if (!doc || !Com_JsonIsObject(doc)) {
         Com_JsonFree(doc);
         if (why && capacity)
-            (void)snprintf(why, capacity, "the document is not one JSON object");
+            Com_Text(why, capacity, "the document is not one JSON object");
         return MOTECH_ERR_FORMAT;
     }
     S_CueTable table = {0};

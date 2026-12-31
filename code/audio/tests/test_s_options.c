@@ -14,6 +14,7 @@
 #include "check.h"
 #include "motech/audio_options.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 
 static MoTechCvarRegistry *s_cvars;
 static int s_refusals;
@@ -69,7 +70,7 @@ static void refused(void *user, const char *id, const char *text, int status)
     (void)text;
     (void)status;
     s_refusals++;
-    (void)snprintf(s_refused_id, sizeof s_refused_id, "%s", id);
+    Com_Text(s_refused_id, sizeof s_refused_id, "%s", id);
 }
 
 static const char *text_of(const char *name)

@@ -59,8 +59,10 @@ static int push_axis(int player, int target, int value)
  */
 int IN_ScriptPad(int player, uint16_t buttons, int stick_x, int stick_y)
 {
-    if (player < 0 || player >= IN_PLAYERS || stick_x < -IN_STICK_MAX || stick_x > IN_STICK_MAX || stick_y < -IN_STICK_MAX ||
-        stick_y > IN_STICK_MAX)
+    const bool seated = player >= 0 && player < IN_PLAYERS;
+    const bool across = stick_x >= -IN_STICK_MAX && stick_x <= IN_STICK_MAX;
+    const bool along = stick_y >= -IN_STICK_MAX && stick_y <= IN_STICK_MAX;
+    if (!seated || !across || !along)
         return MOTECH_ERR_INVALID;
     present[player] = true;
     int result = MOTECH_OK;

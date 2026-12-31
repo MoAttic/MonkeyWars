@@ -9,6 +9,7 @@
 #include "in_sdl.h"
 #include "in_test_support.h"
 #include "in_tune.h"
+#include "qcommon/com_format.h"
 
 /**
  * Reads the integer of a cvar by name.
@@ -38,7 +39,7 @@ static void fresh_table(void)
     TEST_CHECK(motech_cvar_find(registry, "in_touch")->flags & MOTECH_CVAR_ARCHIVE);
     for (int seat = 0; seat < IN_PLAYERS; ++seat) {
         char name[48];
-        (void)snprintf(name, sizeof name, "in_pad%dLookSensitivity", seat + 1);
+        Com_Text(name, sizeof name, "in_pad%dLookSensitivity", seat + 1);
         TEST_CHECK(!strcmp(IN_TuneName(seat, IN_TUNE_LOOK_SENSITIVITY), name));
         TEST_CHECK(value_of(registry, name) == 16 && IN_TunePad(seat).look_sensitivity == 16);
         TEST_CHECK(IN_TuneIsSeatRow(IN_TUNE_VIBRATION_STRENGTH) && IN_TunePad(seat).vibration_strength == 100);

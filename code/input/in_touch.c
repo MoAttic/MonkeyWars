@@ -201,7 +201,9 @@ int IN_TouchSurface(float width, float height)
  */
 void IN_TouchReset(void)
 {
-    if (!layout_ready || !state_ready || (state.count == 0 && sent_x == 0.0f && sent_y == 0.0f && !owed_releases)) {
+    const bool centred = sent_x == 0.0f && sent_y == 0.0f;
+    const bool idle = state.count == 0 && centred && !owed_releases;
+    if (!layout_ready || !state_ready || idle) {
         finger_count = 0;
         return;
     }

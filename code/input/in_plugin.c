@@ -441,11 +441,16 @@ bool IN_MenuDown(int seat, int target)
     static const int scripted[IN_MENU_COUNT] = {
         IN_ACT_DUP, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, IN_ACT_A, IN_ACT_B, IN_ACT_CUP, IN_ACT_L, IN_ACT_R,
     };
-    if (!maps.shared || seat < 0 || seat >= IN_MENU_SEATS || target < 0 || target >= IN_MENU_COUNT)
+    const bool seated = seat >= 0 && seat < IN_MENU_SEATS;
+    const bool named = target >= 0 && target < IN_MENU_COUNT;
+    if (!maps.shared || !seated || !named)
         return false;
-    return (menu_keys_held[seat] & IN_KeymapMenuPadKeys(target)) != 0u ||
-           (seat == 0 && motech_input_action_down(maps.shared, ids.menu[target])) ||
-           (seat < IN_PLAYERS && IN_ScriptPresent(seat) && motech_input_action_down(maps.seat[seat], ids.action[scripted[target]]));
+    if ((menu_keys_held[seat] & IN_KeymapMenuPadKeys(target)) != 0u)
+        return true;
+    if (seat == 0 && motech_input_action_down(maps.shared, ids.menu[target]))
+        return true;
+    return seat < IN_PLAYERS && IN_ScriptPresent(seat) &&
+           motech_input_action_down(maps.seat[seat], ids.action[scripted[target]]);
 }
 
 uint32_t IN_ConsumeMenuEdges(int seat)

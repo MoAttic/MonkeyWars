@@ -54,7 +54,8 @@ void S_CommandRingFree(S_CommandRing *ring)
  */
 int S_CommandRingPush(S_CommandRing *ring, const S_Command *command)
 {
-    if (!ring || !ring->slots || !command || command->size > S_COMMAND_PAYLOAD)
+    const bool ready = ring && ring->slots;
+    if (!ready || !command || command->size > S_COMMAND_PAYLOAD)
         return MOTECH_ERR_INVALID;
     const size_t tail = atomic_load_explicit(&ring->tail, memory_order_relaxed);
     const size_t head = atomic_load_explicit(&ring->head, memory_order_acquire);

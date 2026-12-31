@@ -180,6 +180,36 @@ static int bind_menu(const IN_Maps *maps, const IN_MapIds *ids, MoTechInputSourc
     return status < 0 && status != MOTECH_ERR_EXISTS ? status : MOTECH_OK;
 }
 
+/** The axis a key moves for a statement, and its direction. */
+typedef struct KeyAxis {
+    int axis;
+    float scale;
+} KeyAxis;
+
+/**
+ * Gives the axis of a stick or look statement.
+ * @param target The IN_Target value.
+ * @param pad True for a gamepad key.
+ * @return The axis and the direction.
+ */
+static KeyAxis key_axis(int target, bool pad)
+{
+    /* A key has no travel, so it moves on axes of its own that no dead zone or sensitivity of a pad shapes. */
+    const int across = pad ? IN_AXIS_MOVE_X : IN_AXIS_KEY_X;
+    const int along = pad ? IN_AXIS_MOVE_Y : IN_AXIS_KEY_Y;
+    switch (target) {
+    case IN_ACT_STICK_UP: return (KeyAxis){along, 1.0f};
+    case IN_ACT_STICK_DOWN: return (KeyAxis){along, -1.0f};
+    case IN_ACT_STICK_LEFT: return (KeyAxis){across, -1.0f};
+    case IN_ACT_STICK_RIGHT: return (KeyAxis){across, 1.0f};
+    case IN_ACT_LOOK_UP: return (KeyAxis){IN_AXIS_LOOK_Y, 1.0f};
+    case IN_ACT_LOOK_DOWN: return (KeyAxis){IN_AXIS_LOOK_Y, -1.0f};
+    case IN_ACT_LOOK_LEFT: return (KeyAxis){IN_AXIS_LOOK_X, -1.0f};
+    case IN_ACT_LOOK_RIGHT: return (KeyAxis){IN_AXIS_LOOK_X, 1.0f};
+    default: return (KeyAxis){IN_AXIS_WALK, 1.0f};
+    }
+}
+
 /**
  * Binds the source of one key to one parsed statement on the map of its player or on the shared one.
  * @param maps The maps to bind on.
@@ -206,23 +236,8 @@ static int bind_statement(const IN_Maps *maps, const IN_MapIds *ids, MoTechInput
         if (target < IN_ACT_BUTTON_COUNT) {
             status = motech_input_bind_action(maps->seat[owner], ids->action[target], each);
         } else {
-            /* A key has no travel, so it moves on axes of its own that no dead zone or sensitivity of a pad shapes. */
-            const int across = pad ? IN_AXIS_MOVE_X : IN_AXIS_KEY_X;
-            const int along = pad ? IN_AXIS_MOVE_Y : IN_AXIS_KEY_Y;
-            int axis = IN_AXIS_WALK;
-            float scale = 1.0f;
-            switch (target) {
-            case IN_ACT_STICK_UP: axis = along; break;
-            case IN_ACT_STICK_DOWN: axis = along; scale = -1.0f; break;
-            case IN_ACT_STICK_LEFT: axis = across; scale = -1.0f; break;
-            case IN_ACT_STICK_RIGHT: axis = across; break;
-            case IN_ACT_LOOK_UP: axis = IN_AXIS_LOOK_Y; break;
-            case IN_ACT_LOOK_DOWN: axis = IN_AXIS_LOOK_Y; scale = -1.0f; break;
-            case IN_ACT_LOOK_LEFT: axis = IN_AXIS_LOOK_X; scale = -1.0f; break;
-            case IN_ACT_LOOK_RIGHT: axis = IN_AXIS_LOOK_X; break;
-            default: break;
-            }
-            status = motech_input_bind_axis(maps->seat[owner], ids->axis[axis], each, scale, 0.0f);
+            const KeyAxis bound = key_axis(target, pad);
+            status = motech_input_bind_axis(maps->seat[owner], ids->axis[bound.axis], each, bound.scale, 0.0f);
         }
         if (status < 0 && status != MOTECH_ERR_EXISTS)
             return status;
@@ -582,6 +597,15 @@ int IN_KeymapAssignMenu(MoTechConfig *config, const char *key, int target)
     return replace_statement(config, key, command, true);
 }
 
+/** Tells whether a text of this length is written as one command, with no press sign, separator or comment. */
+static bool one_command(const char *command, size_t length)
+{
+    const bool spaced = isspace((unsigned char)command[0]) || isspace((unsigned char)command[length - 1]);
+    if (spaced || command[0] == '+' || command[0] == '-')
+        return false;
+    return !strpbrk(command, ";\"\r\n") && !strstr(command, "//");
+}
+
 /**
  * Checks that a text is one console command a key can run.
  * @param console The console that runs the command.
@@ -597,10 +621,7 @@ int IN_KeymapCommandCheck(const MoTechConsole *console, const MoTechCvarRegistry
     const size_t length = strlen(command);
     if (!length || length >= IN_KEYMAP_COMMAND_MAX)
         return MOTECH_ERR_INVALID;
-    const bool spaced = isspace((unsigned char)command[0]) || isspace((unsigned char)command[length - 1]);
-    if (spaced || command[0] == '+' || command[0] == '-')
-        return MOTECH_ERR_INVALID;
-    if (strpbrk(command, ";\"\r\n") || strstr(command, "//"))
+    if (!one_command(command, length))
         return MOTECH_ERR_INVALID;
     char name[IN_KEYMAP_COMMAND_MAX];
     char argument[IN_KEYMAP_COMMAND_MAX];

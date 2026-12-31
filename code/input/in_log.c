@@ -8,6 +8,7 @@
 #include <stdio.h>
 
 #include "motech/engine.h"
+#include "qcommon/com_format.h"
 #include "sys/sys_engine.h"
 
 /**
@@ -25,7 +26,7 @@ void IN_Log(int level, const char *format, ...)
     const int written = vsnprintf(text, sizeof text, format, args);
     va_end(args);
     if (written < 0)
-        (void)snprintf(text, sizeof text, "a log line could not be formatted: %s", format);
+        Com_Text(text, sizeof text, "a log line could not be formatted: %s", format);
     const MoTechHost *host = Sys_Host();
     if (host && host->log)
         host->log(host, level, text);

@@ -22,8 +22,9 @@ constexpr size_t FRAMES = 4410;
  */
 static MoTechPcm tone(double hertz, uint32_t rate)
 {
-    MoTechPcm pcm = {.samples = malloc(FRAMES * sizeof(int16_t)), .frames = FRAMES, .sample_rate = rate, .channels = 1};
-    CHECK(pcm.samples != nullptr);
+    int16_t *samples = malloc(FRAMES * sizeof *samples);
+    CHECK(samples != nullptr);
+    MoTechPcm pcm = {.samples = samples, .frames = FRAMES, .sample_rate = rate, .channels = 1};
     for (size_t i = 0; i < FRAMES; i++)
         pcm.samples[i] = (int16_t)lround(10000.0 * sin(2.0 * 3.14159265358979323846 * hertz * (double)i / rate));
     return pcm;

@@ -295,7 +295,9 @@ void IN_LookClear(int player)
 
 int IN_LookScheme(int player, int scheme)
 {
-    if (player < 0 || player >= IN_PLAYERS || scheme < 0 || scheme >= IN_SCHEMES) {
+    const bool seated = player >= 0 && player < IN_PLAYERS;
+    const bool known = scheme >= 0 && scheme < IN_SCHEMES;
+    if (!seated || !known) {
         (void)fprintf(stderr, "in_look: scheme %d for player %d refused\n", scheme, player);
         return 0;
     }

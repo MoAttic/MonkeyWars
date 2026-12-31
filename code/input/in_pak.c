@@ -13,6 +13,7 @@
 #include "in_log.h"
 #include "in_plugin.h"
 #include "motech/engine.h"
+#include "qcommon/com_format.h"
 
 enum { PATH_MAX_BYTES = 512, QUIET_CALLS = 30 };
 
@@ -181,7 +182,7 @@ static PakCard *take_card(const char *path)
         (void)fprintf(stderr, "input: %d Controller Pak slots hold more cards than there are\n", (int)IN_PAK_SLOTS);
         abort();
     }
-    (void)snprintf(place->path, sizeof place->path, "%s", path);
+    Com_Text(place->path, sizeof place->path, "%s", path);
     place->slots = 1;
     load_card(place);
     return place;
@@ -214,6 +215,8 @@ static PakSlot *slot_of(int player)
     if (strlen(path) >= sizeof cards[0].path) {
         IN_Log(MOTECH_LOG_ERROR, "the path of in_pak%d is too long", player + 1);
         slot->refused = strdup(path);
+        if (!slot->refused)
+            IN_Log(MOTECH_LOG_ERROR, "no memory to keep the refused path of in_pak%d", player + 1);
     } else if (path[0]) {
         slot->card = take_card(path);
     }

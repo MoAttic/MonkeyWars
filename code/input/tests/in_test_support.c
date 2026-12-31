@@ -12,6 +12,7 @@
 #include "in_keymap.h"
 #include "in_plugin.h"
 #include "in_sdl.h"
+#include "qcommon/com_format.h"
 #include "sys/sys_engine.h"
 #include "sys/sys_public.h"
 
@@ -106,7 +107,7 @@ static int mem_write(void *self, const char *path, const void *data, size_t size
     free(file->data);
     file->data = bytes;
     file->size = size;
-    (void)snprintf(file->path, sizeof file->path, "%s", path);
+    Com_Text(file->path, sizeof file->path, "%s", path);
     return MOTECH_OK;
 }
 

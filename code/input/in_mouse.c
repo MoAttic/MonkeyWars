@@ -38,7 +38,9 @@ double IN_MouseSmoothWindow(int percent)
 
 NativeMouseLook IN_MouseShape(IN_MouseFilter *filter, const IN_MouseTune *tune, double dx, double dy, double seconds)
 {
-    if (!filter || !tune || !isfinite(dx) || !isfinite(dy)) {
+    const bool missing = !filter || !tune;
+    const bool numbers = isfinite(dx) && isfinite(dy);
+    if (missing || !numbers) {
         if (filter)
             *filter = (IN_MouseFilter){0};
         return (NativeMouseLook){0.0, 0.0};

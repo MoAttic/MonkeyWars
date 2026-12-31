@@ -80,8 +80,10 @@ void IN_CaptureCancel(void)
  */
 bool IN_CaptureFeed(const MoTechInputEvent *event)
 {
-    if (state != CAPTURE_WAITING || !event || event->type != MOTECH_INPUT_BUTTON || !isfinite(event->value) ||
-        event->value == 0.0f)
+    if (state != CAPTURE_WAITING || !event)
+        return false;
+    const bool pressed = event->type == MOTECH_INPUT_BUTTON && isfinite(event->value) && event->value != 0.0f;
+    if (!pressed)
         return false;
     MoTechInputSource source = {event->device, MOTECH_INPUT_BUTTON, event->code};
     if (source.device == MOTECH_DEVICE_KEYBOARD && source.code == KEY_ESCAPE) {

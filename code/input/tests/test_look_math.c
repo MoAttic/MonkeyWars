@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include "test_matrix.h"
 
@@ -80,7 +81,7 @@ static int camera_follows_the_mouse(const TestMatrixRate *rate, void *user)
         us = picture < us ? picture : us;
     }
     char note[96];
-    snprintf(note, sizeof note, "%s: every picture shows the sampled turn, off by %.12f", rate->label, worst);
+    Com_Text(note, sizeof note, "%s: every picture shows the sampled turn, off by %.12f", rate->label, worst);
     Test_Check(worst < 1e-9, note);
     return 0;
 }

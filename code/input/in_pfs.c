@@ -324,6 +324,26 @@ int32_t IN_PfsDeleteFile(int player, uint16_t company_code, uint32_t game_code, 
     return commit(player, image, 3 * IN_CPAK_PAGE, 2 * IN_CPAK_PAGE);
 }
 
+/** Chains the first free data pages of a card into a new run, cleared, and gives the first. */
+static unsigned claim_pages(uint8_t *image, unsigned pages) {
+    unsigned prev = 0;
+    unsigned first = 0;
+    unsigned got = 0;
+    for (unsigned p = IN_CPAK_FIRST_DATA_PAGE; p < IN_CPAK_PAGES && got < pages; p++) {
+        if (get16(INDEX(image) + (size_t)p * 2) != IN_CPAK_INDEX_FREE)
+            continue;
+        if (prev)
+            put16(INDEX(image) + (size_t)prev * 2, (uint16_t)p);
+        else
+            first = p;
+        memset(image + (size_t)p * IN_CPAK_PAGE, 0, IN_CPAK_PAGE);
+        put16(INDEX(image) + (size_t)p * 2, IN_CPAK_INDEX_END);
+        prev = p;
+        got++;
+    }
+    return first;
+}
+
 /**
  * Creates a note of a given size.
  * @param player Zero based player.
@@ -355,21 +375,7 @@ int32_t IN_PfsAllocateFile(int player, uint16_t company_code, uint32_t game_code
             slot = (int)i;
     if (slot < 0)
         return PFS_ERR_DIR_FULL;
-    unsigned prev = 0;
-    unsigned first = 0;
-    unsigned got = 0;
-    for (unsigned p = IN_CPAK_FIRST_DATA_PAGE; p < IN_CPAK_PAGES && got < pages; p++) {
-        if (get16(INDEX(image) + (size_t)p * 2) != IN_CPAK_INDEX_FREE)
-            continue;
-        if (prev)
-            put16(INDEX(image) + (size_t)prev * 2, (uint16_t)p);
-        else
-            first = p;
-        memset(image + (size_t)p * IN_CPAK_PAGE, 0, IN_CPAK_PAGE);
-        put16(INDEX(image) + (size_t)p * 2, IN_CPAK_INDEX_END);
-        prev = p;
-        got++;
-    }
+    const unsigned first = claim_pages(image, pages);
     uint8_t *note = NOTE(image, slot);
     memset(note, 0, IN_CPAK_NOTE_BYTES);
     put32(note, game_code);
@@ -388,6 +394,16 @@ int32_t IN_PfsAllocateFile(int player, uint16_t company_code, uint32_t game_code
     return status;
 }
 
+/** Tells whether a note can take a transfer of whole blocks: a used note, an offset and a size in blocks and a buffer. */
+static bool transfer_valid(const uint8_t *image, int32_t file_no, int offset, int nbytes, const uint8_t *buffer)
+{
+    const bool named = file_no >= 0 && file_no < (int)IN_CPAK_NOTES && note_used(NOTE(image, file_no));
+    if (!named)
+        return false;
+    const bool ranged = offset >= 0 && nbytes > 0 && buffer;
+    return ranged && offset % 32 == 0 && nbytes % 32 == 0;
+}
+
 /**
  * Reads or writes whole 32 byte blocks of a note.
  * @param player Zero based player.
@@ -404,8 +420,7 @@ int32_t IN_PfsReadWriteFile(int player, int32_t file_no, uint8_t write, int offs
     const int32_t status = usable(player, &image);
     if (status)
         return status;
-    if (file_no < 0 || file_no >= (int)IN_CPAK_NOTES || !note_used(NOTE(image, file_no)) || offset < 0 || nbytes <= 0 ||
-        offset % 32 || nbytes % 32 || !buffer)
+    if (!transfer_valid(image, file_no, offset, nbytes, buffer))
         return PFS_ERR_INVALID;
     const unsigned first = get16(NOTE(image, file_no) + 6);
     const unsigned size = chain_length(image, first) * IN_CPAK_PAGE;

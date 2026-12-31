@@ -168,7 +168,8 @@ MoTechSeatLayout IN_SeatLayout(int seat)
  */
 int IN_SeatLayoutSet(int seat, MoTechSeatLayout layout)
 {
-    if (!seat_ok(seat) || (layout != MOTECH_SEAT_SOUTH_CONFIRM && layout != MOTECH_SEAT_EAST_CONFIRM))
+    const bool known = layout == MOTECH_SEAT_SOUTH_CONFIRM || layout == MOTECH_SEAT_EAST_CONFIRM;
+    if (!seat_ok(seat) || !known)
         return MOTECH_ERR_INVALID;
     seats[seat].layout = layout;
     return MOTECH_OK;
@@ -241,7 +242,8 @@ int IN_SeatTuningRead(int seat, MoTechSeatTuning *out)
  */
 float IN_SeatRumbleLevel(const MoTechSeatTuning *tuning, float strength)
 {
-    if (!tuning || !(strength >= 0.0f && strength <= 1.0f))
+    const bool asked = strength >= 0.0f && strength <= 1.0f;
+    if (!tuning || !asked)
         return 0.0f;
     return strength * motech_seat_rumble(tuning);
 }
@@ -255,7 +257,8 @@ float IN_SeatRumbleLevel(const MoTechSeatTuning *tuning, float strength)
  */
 int IN_SeatMotor(int seat, float strength, uint16_t *motor)
 {
-    if (!seat_ok(seat) || !motor || !(strength >= 0.0f && strength <= 1.0f))
+    const bool asked = strength >= 0.0f && strength <= 1.0f;
+    if (!seat_ok(seat) || !motor || !asked)
         return MOTECH_ERR_INVALID;
     MoTechSeatTuning tuning;
     if (IN_SeatTuningRead(seat, &tuning) != MOTECH_OK)

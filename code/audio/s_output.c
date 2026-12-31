@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 
 /** Most playback devices listed beside the system default. */
 constexpr int DEVICES_MAX = 16;
@@ -75,7 +76,7 @@ static int stream_open(S_Output *output, const MoTechAudioOutputConfig *config, 
 static void keep(S_Output *output, const MoTechAudioOutputConfig *config)
 {
     if (config->device != output->device)
-        (void)snprintf(output->device, sizeof output->device, "%s", config->device);
+        Com_Text(output->device, sizeof output->device, "%s", config->device);
     output->speakers = config->speakers;
     output->spatial = config->spatial;
     output->latency = config->latency;
@@ -108,14 +109,25 @@ static uint32_t api_speaker_layouts(void *self)
     return S_OutputLayouts(output->native_channels);
 }
 
+/** Tells whether the open stream already is what a config asks for. */
+static bool stream_serves(const S_Output *output, const MoTechAudioOutputConfig *config)
+{
+    if (!output->stream || strcmp(config->device, output->device) != 0)
+        return false;
+    return config->speakers == output->speakers && config->spatial == output->spatial &&
+           config->latency == output->latency;
+}
+
 static int api_apply(void *self, const MoTechAudioOutputConfig *config)
 {
     S_Output *output = self;
-    if (!config || !config->device || strlen(config->device) >= sizeof output->device ||
-        config->speakers >= MOTECH_SPEAKERS_COUNT || config->latency >= MOTECH_AUDIO_LATENCY_COUNT)
+    if (!config || !config->device)
         return MOTECH_ERR_INVALID;
-    if (output->stream && !strcmp(config->device, output->device) && config->speakers == output->speakers &&
-        config->spatial == output->spatial && config->latency == output->latency)
+    const bool long_name = strlen(config->device) >= sizeof output->device;
+    const bool unknown = config->speakers >= MOTECH_SPEAKERS_COUNT || config->latency >= MOTECH_AUDIO_LATENCY_COUNT;
+    if (long_name || unknown)
+        return MOTECH_ERR_INVALID;
+    if (stream_serves(output, config))
         return MOTECH_OK;
     S_OutSdlClose(output->stream);
     output->stream = nullptr;

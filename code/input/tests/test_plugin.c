@@ -19,6 +19,7 @@
 #include "in_script.h"
 #include "in_sdl.h"
 #include "in_test_support.h"
+#include "qcommon/com_format.h"
 
 /**
  * Reads one player for one tick and checks that the read succeeds.
@@ -136,7 +137,7 @@ static void modifier_keys_bind_and_drive(void)
             listed = listed || !strcmp(bound[k], keys[i].name);
         TEST_CHECK(listed);
         char line[32];
-        (void)snprintf(line, sizeof line, "bind %s ", keys[i].name);
+        Com_Text(line, sizeof line, "bind %s ", keys[i].name);
         char *text = nullptr;
         TEST_CHECK(motech_config_render(IN_Config(), &text) == MOTECH_OK && strstr(text, line) != nullptr);
         free(text);

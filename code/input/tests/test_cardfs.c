@@ -18,6 +18,7 @@
 #include "in_pfs.h"
 #include "in_plugin.h"
 #include "in_test_support.h"
+#include "qcommon/com_format.h"
 
 enum { COMPANY = 0x3031, GAME = 0x4E525745 };
 
@@ -36,7 +37,7 @@ static void insert_card(int player, const char *path, const void *bytes, size_t 
     const MoTechFs *fs = motech_engine_fs(InTest_Engine());
     TEST_CHECK(fs->write(fs->self, path, bytes, size) == MOTECH_OK);
     char name[16];
-    (void)snprintf(name, sizeof name, "in_pak%d", player + 1);
+    Com_Text(name, sizeof name, "in_pak%d", player + 1);
     TEST_CHECK(motech_cvar_set(motech_engine_cvars(InTest_Engine()), name, path) == MOTECH_OK);
     (void)IN_PakReload(player);
 }

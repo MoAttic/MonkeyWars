@@ -189,7 +189,7 @@ static int ensure_packs(void)
         if (packs[i].owner_count == 0)
             continue; /* nothing can ask for a cue of this pack */
         char path[sizeof "data//cues.json" + S_CUE_PACK_ID];
-        (void)snprintf(path, sizeof path, "data/%s/cues.json", packs[i].id);
+        Com_Text(path, sizeof path, "data/%s/cues.json", packs[i].id);
         void *data = nullptr;
         size_t size = 0;
         char why[320] = "";
@@ -201,7 +201,7 @@ static int ensure_packs(void)
         }
         if (rc != MOTECH_OK) {
             char line[480];
-            (void)snprintf(line, sizeof line, "audio: %s: %s", path, why[0] ? why : motech_status_name(rc));
+            Com_Text(line, sizeof line, "audio: %s: %s", path, why[0] ? why : motech_status_name(rc));
             S_HostLog(events.host, MOTECH_LOG_ERROR, line);
             S_PackCuesFree(&events.pack_table);
             return rc;
@@ -223,9 +223,28 @@ static bool declared(const char *pack, S_CueOwner kind, const char *owner)
     return false;
 }
 
+/** Tells whether a row is one of the cue of an owner. */
+static bool row_of_cue(const S_PackRow *row, const char *pack, S_CueOwner kind, const char *owner, const char *cue)
+{
+    if (row->kind != kind || strcmp(row->name, cue) != 0)
+        return false;
+    return strcmp(row->owner, owner) == 0 && strcmp(row->pack, pack) == 0;
+}
+
+/** Logs a cue that was asked for and that no declared owner or known name covers. */
+static void report_no_cue(const char *pack, S_CueOwner kind, const char *owner, const char *cue)
+{
+    if (declared(pack, kind, owner) && S_PackCueNamed(kind, cue))
+        return;
+    char line[256];
+    Com_Text(line, sizeof line, "audio: pack %s has no owner %s with a cue %s", pack, owner, cue);
+    S_HostLog(events.host, MOTECH_LOG_ERROR, line);
+}
+
 uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const char *cue)
 {
-    if (!pack || !owner || !cue || ensure_packs() != MOTECH_OK)
+    const bool named = pack && owner && cue;
+    if (!named || ensure_packs() != MOTECH_OK)
         return 0;
     S_PackRow *first = nullptr;
     uint32_t matches = 0;
@@ -233,24 +252,18 @@ uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const c
     /* count the rows of the cue, then walk to the one the rule picks */
     for (size_t i = 0; i < events.pack_table.count; i++) {
         S_PackRow *row = &events.pack_table.rows[i];
-        if (row->kind == kind && strcmp(row->name, cue) == 0 && strcmp(row->owner, owner) == 0 &&
-            strcmp(row->pack, pack) == 0) {
+        if (row_of_cue(row, pack, kind, owner, cue)) {
             first = first ? first : row;
             matches++;
         }
     }
     if (!first) {
-        if (!declared(pack, kind, owner) || !S_PackCueNamed(kind, cue)) {
-            char line[256];
-            (void)snprintf(line, sizeof line, "audio: pack %s has no owner %s with a cue %s", pack, owner, cue);
-            S_HostLog(events.host, MOTECH_LOG_ERROR, line);
-        }
+        report_no_cue(pack, kind, owner, cue);
         return 0;
     }
     uint32_t skip = (first->cycle ? first->turn++ : motech_rng_next_u32(&events.swing)) % matches;
     for (const S_PackRow *row = first; !chosen; row++) {
-        if (row->kind == kind && strcmp(row->name, cue) == 0 && strcmp(row->owner, owner) == 0 &&
-            strcmp(row->pack, pack) == 0 && skip-- == 0)
+        if (row_of_cue(row, pack, kind, owner, cue) && skip-- == 0)
             chosen = row->cue.id;
     }
     return chosen;
@@ -258,7 +271,8 @@ uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const c
 
 bool S_PackQuipOf(const char *pack, const char *owner, const char *cue, S_PackQuip *out)
 {
-    if (!pack || !owner || !cue || !out || ensure_packs() != MOTECH_OK)
+    const bool named = pack && owner && cue;
+    if (!named || !out || ensure_packs() != MOTECH_OK)
         return false;
     for (size_t i = 0; i < events.pack_table.count; i++) {
         const S_PackRow *row = &events.pack_table.rows[i];
@@ -327,7 +341,7 @@ static int ensure_table(void)
     char line[320];
     int rc = events.host->pack_read(events.host, CUES_PATH, &data, &size);
     if (rc != MOTECH_OK) {
-        (void)snprintf(line, sizeof line, "audio: %s: %s", CUES_PATH, motech_status_name(rc));
+        Com_Text(line, sizeof line, "audio: %s: %s", CUES_PATH, motech_status_name(rc));
         S_HostLog(events.host, MOTECH_LOG_ERROR, line);
         return rc;
     }
@@ -335,7 +349,7 @@ static int ensure_table(void)
     rc = S_CuesParse(data, size, &events.table, why, sizeof why);
     events.host->pack_free(events.host, data);
     if (rc != MOTECH_OK) {
-        (void)snprintf(line, sizeof line, "audio: %s: %s", CUES_PATH, why);
+        Com_Text(line, sizeof line, "audio: %s: %s", CUES_PATH, why);
         S_HostLog(events.host, MOTECH_LOG_ERROR, line);
         return rc;
     }
@@ -364,7 +378,8 @@ static MoTechVec3 as_drawn(MoTechVec3 v)
  */
 void S_ListenerSet(int player, const float position[3], const float forward[3])
 {
-    if (player < 0 || player >= S_EVENT_PLAYERS || !position || !forward) {
+    const bool seated = player >= 0 && player < S_EVENT_PLAYERS;
+    if (!seated || !position || !forward) {
         S_HostLog(events.host, MOTECH_LOG_ERROR, "audio: S_ListenerSet got a bad player or a null vector");
         return;
     }
@@ -435,11 +450,17 @@ float S_EventCents(const S_Cue *cue, MoTechRng *rng)
  */
 static bool source_valid(const S_EventSource *source)
 {
-    if (!source || !isfinite(source->gain) || source->gain < 0.0f || !isfinite(source->pitch) || !(source->pitch > 0.0f))
+    if (!source)
         return false;
-    return !source->spatial ||
-           (source->player >= S_EVENT_NEAREST && source->player < S_EVENT_PLAYERS && isfinite(source->position[0]) &&
-            isfinite(source->position[1]) && isfinite(source->position[2]));
+    const bool gained = isfinite(source->gain) && source->gain >= 0.0f;
+    const bool pitched = isfinite(source->pitch) && source->pitch > 0.0f;
+    if (!gained || !pitched)
+        return false;
+    if (!source->spatial)
+        return true;
+    const bool heard = source->player >= S_EVENT_NEAREST && source->player < S_EVENT_PLAYERS;
+    const bool placed = isfinite(source->position[0]) && isfinite(source->position[1]) && isfinite(source->position[2]);
+    return heard && placed;
 }
 
 int S_EventPlace(const MoTechSpatialListener *listeners, size_t count, const float position[3], float volume,
@@ -670,8 +691,8 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
             return MOTECH_OK;
         }
         char line[96];
-        (void)snprintf(line, sizeof line, "audio: cue %u is not in %s", (unsigned)cue,
-                       packed ? "a pack cue table" : CUES_PATH);
+        Com_Text(line, sizeof line, "audio: cue %u is not in %s", (unsigned)cue,
+                 packed ? "a pack cue table" : CUES_PATH);
         S_HostLog(events.host, MOTECH_LOG_ERROR, line);
         return MOTECH_ERR_NOT_FOUND;
     }
@@ -697,8 +718,8 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
     const int id = S_PlayCue(row->path, class, gain, pan, row->loop, &start);
     if (id < 0) {
         char line[96 + S_CUE_PATH];
-        (void)snprintf(line, sizeof line, "audio: cue %u (%s) did not start: %s", (unsigned)cue, row->path,
-                       motech_status_name(id));
+        Com_Text(line, sizeof line, "audio: cue %u (%s) did not start: %s", (unsigned)cue, row->path,
+                 motech_status_name(id));
         S_HostLog(events.host, MOTECH_LOG_ERROR, line);
         return id;
     }
@@ -861,7 +882,7 @@ int S_MusicEnd(void)
 static int track_missing(uint32_t track, const char *where)
 {
     char line[96];
-    (void)snprintf(line, sizeof line, "audio: track %u is not in %s", (unsigned)track, where);
+    Com_Text(line, sizeof line, "audio: track %u is not in %s", (unsigned)track, where);
     S_HostLog(events.host, MOTECH_LOG_ERROR, line);
     return MOTECH_ERR_NOT_FOUND;
 }

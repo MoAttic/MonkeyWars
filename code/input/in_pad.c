@@ -227,6 +227,49 @@ WeaponWheelInput IN_TakeWeaponInput(int port)
     return input;
 }
 
+/** Feeds the wheel keys of this frame into the wheel of a player. */
+static IN_WheelStep wheel_step(int player, PlayerState *state, const IN_KeyboardTuning *tuning, bool fresh)
+{
+    const MoTechInputMap *map = IN_PluginMaps()->seat[player];
+    const IN_MapIds *ids = IN_Ids();
+    const bool key = motech_input_action_down(map, ids->action[IN_ACT_A]);
+    const bool click = fresh && player == 0 && motech_input_action_pressed(map, ids->action[IN_ACT_Z]);
+    const bool cancel = fresh && motech_input_action_pressed(map, ids->action[IN_ACT_START]);
+    return IN_WheelKeyStep(&state->wheel, tuning, key, click, cancel);
+}
+
+/** Takes a step of the wheel into the input of the player: the press that opened it and the cancel stay latched. */
+static void latch_wheel(WeaponWheelInput *input, IN_WheelStep step, bool opening)
+{
+    input->active = 1;
+    input->pressed = input->pressed || opening;
+    input->held = step.held;
+    if (opening)
+        input->cancel = 0;
+    input->cancel = input->cancel || step.cancel;
+}
+
+/** Gives the direction the movement keys point the wheel, and takes the movement for it. */
+static IN_Stick keys_pick(IN_Stick *move)
+{
+    const float length = hypotf(move->x, move->y);
+    const IN_Stick pick = length > 0 ? (IN_Stick){move->x / length, move->y / length} : (IN_Stick){0};
+    *move = (IN_Stick){0};
+    return pick;
+}
+
+/** Moves the cursor of a held wheel: the mouse counts unless the keys pick, and the pick stick. */
+static void hold_cursor(WeaponWheelInput *input, IN_Stick pick, NativeMouseLook pixels, float gain, bool keys)
+{
+    input->direct = 0;
+    if (!keys) {
+        input->mouse_x += (float)pixels.x * gain;
+        input->mouse_y += (float)pixels.y * gain;
+    }
+    input->stick_x = pick.x;
+    input->stick_y = -pick.y;
+}
+
 /**
  * Steps the weapon wheel of a player and tells whether it is open.
  * @param player Zero based player.
@@ -240,13 +283,8 @@ WeaponWheelInput IN_TakeWeaponInput(int port)
 static bool step_weapon(int player, uint16_t *buttons, IN_Stick *move, IN_Stick aim, NativeMouseLook pixels, bool fresh)
 {
     const IN_KeyboardTuning tuning = IN_TuneKeyboard();
-    const MoTechInputMap *map = IN_PluginMaps()->seat[player];
-    const IN_MapIds *ids = IN_Ids();
-    const bool key = motech_input_action_down(map, ids->action[IN_ACT_A]);
-    const bool click = fresh && player == 0 && motech_input_action_pressed(map, ids->action[IN_ACT_Z]);
-    const bool cancel = fresh && motech_input_action_pressed(map, ids->action[IN_ACT_START]);
     PlayerState *state = &players[player];
-    const IN_WheelStep step = IN_WheelKeyStep(&state->wheel, &tuning, key, click, cancel);
+    const IN_WheelStep step = wheel_step(player, state, &tuning, fresh);
     const bool held = step.held;
     const bool keys = held && tuning.wheel_pick == IN_WHEEL_PICK_KEYS;
     *buttons &= (uint16_t)~(unsigned)IN_PAD_A;
@@ -254,36 +292,56 @@ static bool step_weapon(int player, uint16_t *buttons, IN_Stick *move, IN_Stick 
     if (step.click_used || toggled)
         *buttons &= (uint16_t)IN_PAD_START;
     IN_Stick pick = aim;
-    if (keys) {
-        const float length = hypotf(move->x, move->y);
-        pick = length > 0 ? (IN_Stick){move->x / length, move->y / length} : (IN_Stick){0};
-        *move = (IN_Stick){0};
-    }
+    if (keys)
+        pick = keys_pick(move);
     const float gain = IN_WheelCursorGain(&tuning);
     WeaponWheelInput *input = &state->weapon;
     const bool opening = held && !input->held;
     const bool picking = fresh && player == 0 && tuning.number_keys; /* a number key picks once a frame */
-    input->active = 1;
-    input->pressed = input->pressed || opening;
-    input->held = held;
-    if (opening)
-        input->cancel = 0;
-    input->cancel = input->cancel || step.cancel;
+    latch_wheel(input, step, opening);
     if (held) {
         *buttons &= (uint16_t)~((unsigned)IN_PAD_LEFT | (unsigned)IN_PAD_RIGHT);
-        input->direct = 0;
-        if (!keys) {
-            input->mouse_x += (float)pixels.x * gain;
-            input->mouse_y += (float)pixels.y * gain;
-        }
-        input->stick_x = pick.x;
-        input->stick_y = -pick.y;
+        hold_cursor(input, pick, pixels, gain, keys);
     } else if (picking && number_key) {
         input->direct = number_key;
     }
     if (opening)
         IN_LookClear(player);
     return held;
+}
+
+/** Gives the pad word of this read, with the buttons let go and pressed again and the latched wheel of player 1. */
+static uint16_t pad_buttons(int player, const MoTechInputMap *map, const IN_MapIds *ids, PlayerState *state)
+{
+    uint16_t buttons = 0;
+    for (size_t i = 0; i < sizeof button_bits / sizeof button_bits[0]; ++i)
+        if (motech_input_action_down(map, ids->action[button_bits[i].target]))
+            buttons |= (uint16_t)button_bits[i].bit;
+    /* A button let go and pressed again between two reads would look held. It is up now and pressed in the next read. */
+    const uint16_t again = (uint16_t)((unsigned)state->pending & (unsigned)state->given);
+    buttons = (uint16_t)(((unsigned)buttons | (unsigned)state->pending) & ~(unsigned)again);
+    state->pending = again;
+    state->given = buttons;
+    if (player == 0) {
+        buttons |= wheel_latched > 0 ? (uint16_t)IN_PAD_LEFT : 0u;
+        buttons |= wheel_latched < 0 ? (uint16_t)IN_PAD_RIGHT : 0u;
+        wheel_latched = 0;
+    }
+    return buttons;
+}
+
+/** Gives player 1 the mouse motion of this frame, once a frame. */
+static void take_mouse(int player, NativeMouseLook *mouse, NativeMouseLook *pixels)
+{
+    if (player == 0 && mouse_taken_frame != frame_serial) {
+        mouse_taken_frame = frame_serial;
+        *pixels = (NativeMouseLook){pending_dx, pending_dy};
+        *mouse = mouse_next.units;
+        mouse_filter = (IN_MouseFilter){.x = mouse_next.filter.x, .y = mouse_next.filter.y};
+        mouse_read_ns = mouse_next.polled_ns;
+        mouse_next.units = (NativeMouseLook){0};
+        pending_dx = pending_dy = 0;
+    }
 }
 
 /**
@@ -305,20 +363,7 @@ int IN_PadRead(int player, IN_PadFrame *frame)
     const bool fresh = state->edge_frame != frame_serial;
     state->edge_frame = frame_serial;
     *frame = (IN_PadFrame){.connected = player == 0 || IN_SdlPadConnected(player) || IN_ScriptPresent(player)};
-    uint16_t buttons = 0;
-    for (size_t i = 0; i < sizeof button_bits / sizeof button_bits[0]; ++i)
-        if (motech_input_action_down(map, ids->action[button_bits[i].target]))
-            buttons |= (uint16_t)button_bits[i].bit;
-    /* A button let go and pressed again between two reads would look held. It is up now and pressed in the next read. */
-    const uint16_t again = (uint16_t)((unsigned)state->pending & (unsigned)state->given);
-    buttons = (uint16_t)(((unsigned)buttons | (unsigned)state->pending) & ~(unsigned)again);
-    state->pending = again;
-    state->given = buttons;
-    if (player == 0) {
-        buttons |= wheel_latched > 0 ? (uint16_t)IN_PAD_LEFT : 0u;
-        buttons |= wheel_latched < 0 ? (uint16_t)IN_PAD_RIGHT : 0u;
-        wheel_latched = 0;
-    }
+    uint16_t buttons = pad_buttons(player, map, ids, state);
     const IN_PadTuning pad = IN_TunePad(player);
     const IN_KeyboardTuning keyboard = IN_TuneKeyboard();
     float move_x = motech_input_axis_value(map, ids->axis[IN_AXIS_MOVE_X]);
@@ -348,15 +393,7 @@ int IN_PadRead(int player, IN_PadFrame *frame)
     IN_Stick aim = {looked.x * gain, looked.y * gain};
     NativeMouseLook mouse = {0};
     NativeMouseLook pixels = {0};
-    if (player == 0 && mouse_taken_frame != frame_serial) {
-        mouse_taken_frame = frame_serial;
-        pixels = (NativeMouseLook){pending_dx, pending_dy};
-        mouse = mouse_next.units;
-        mouse_filter = (IN_MouseFilter){.x = mouse_next.filter.x, .y = mouse_next.filter.y};
-        mouse_read_ns = mouse_next.polled_ns;
-        mouse_next.units = (NativeMouseLook){0};
-        pending_dx = pending_dy = 0;
-    }
+    take_mouse(player, &mouse, &pixels);
     /* Use Item sends the cartridge's L bit. The layout has no L or D-Up action. */
     const bool use_item = ((unsigned)buttons & (unsigned)IN_PAD_DOWN) != 0u;
     buttons &= (uint16_t)~((unsigned)IN_PAD_L | (unsigned)IN_PAD_UP | (unsigned)IN_PAD_DOWN);

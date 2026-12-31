@@ -88,8 +88,8 @@ bool ModeHost_Runs(const ModeHost *host) {
  * @return True for a seat that takes part in the round and does not stand.
  */
 bool ModeHost_MayEnter(const ModeHost *host, uint32_t seat) {
-    return host->match.phase == MOTECH_GAME_PHASE_PLAY && seat < MODE_HOST_SEATS &&
-           seat_is(host, seat, MOTECH_GAME_SEAT_PRESENT) &&
+    const bool playing = host->match.phase == MOTECH_GAME_PHASE_PLAY && seat < MODE_HOST_SEATS;
+    return playing && seat_is(host, seat, MOTECH_GAME_SEAT_PRESENT) &&
            !seat_is(host, seat, MOTECH_GAME_SEAT_ALIVE | MOTECH_GAME_SEAT_OUT);
 }
 

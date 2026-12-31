@@ -71,6 +71,13 @@ bool IN_MenuCommand(int target, char *out, size_t capacity)
     return written > 0 && (size_t)written < capacity;
 }
 
+/** Tells whether a command that starts with + names a player, as +p2 does. */
+static bool names_player(const char *command)
+{
+    static_assert(IN_PLAYERS <= 9, "a bind names its player with one digit");
+    return command[1] == 'p' && command[2] >= '1' && command[2] <= '0' + IN_PLAYERS;
+}
+
 /**
  * Parses a bind command into its target.
  * @param command Text such as "+p2_cup" or "+menu_back".
@@ -93,9 +100,7 @@ bool IN_CommandParse(const char *command, int *player, int *target)
             }
         return false;
     }
-    static_assert(IN_PLAYERS <= 9, "a bind names its player with one digit");
-    const bool numbered = command[1] == 'p' && command[2] >= '1' && command[2] <= '0' + IN_PLAYERS;
-    if (numbered && command[3] == '_') {
+    if (names_player(command) && command[3] == '_') {
         for (int i = 0; i < IN_ACT_GAME_COUNT; ++i)
             if (!strcmp(command + 4, target_names[i])) {
                 *player = command[2] - '1';

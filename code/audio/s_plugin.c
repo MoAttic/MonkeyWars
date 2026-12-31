@@ -676,7 +676,9 @@ int S_PackMusicPlay(const char *pack, const char *midi_path, float gain, bool lo
 {
     if (!state.mixer)
         return MOTECH_ERR_CONTRACT;
-    if (!pack || !pack[0] || !midi_path || !midi_path[0])
+    const bool packed = pack && pack[0];
+    const bool pathed = midi_path && midi_path[0];
+    if (!packed || !pathed)
         return MOTECH_ERR_INVALID;
     const S_MidiBank *bank = nullptr;
     const int rc = pack_bank(pack, &bank);
@@ -738,7 +740,10 @@ static void cmd_music(MoTechConsole *console, void *user, int argc, const char *
 {
     (void)user;
     float gain = 1.0f;
-    if (argc < 2 || argc > 4 || (argc >= 3 && !parse_float(argv[2], &gain))) {
+    bool usable = argc >= 2 && argc <= 4;
+    if (usable && argc >= 3)
+        usable = parse_float(argv[2], &gain);
+    if (!usable) {
         motech_console_print(console, "usage: music <path.mid> [gain] [loop]");
         return;
     }
@@ -782,14 +787,45 @@ static void cmd_playsound(MoTechConsole *console, void *user, int argc, const ch
     (void)user;
     float gain = 1.0f;
     float pan = 0.0f;
-    if (argc < 2 || argc > 4 || (argc >= 3 && !parse_float(argv[2], &gain)) ||
-        (argc == 4 && !parse_float(argv[3], &pan))) {
+    bool usable = argc >= 2 && argc <= 4;
+    if (usable && argc >= 3)
+        usable = parse_float(argv[2], &gain);
+    if (usable && argc == 4)
+        usable = parse_float(argv[3], &pan);
+    if (!usable) {
         motech_console_print(console, "usage: playsound <path.wav> [gain] [pan]");
         return;
     }
     const int rc = S_PlayFile(argv[1], MOTECH_AUDIO_SFX, gain, pan, false);
     if (rc < 0)
         print_failure(console, argv[0], rc);
+}
+
+/** Tells whether a host has every call the plugin makes. */
+static bool host_serves(const MoTechHost *host)
+{
+    if (!host->log || !host->cvar_register || !host->cmd_register)
+        return false;
+    return host->pack_read && host->pack_free;
+}
+
+/** Tells whether the host gave every volume cvar. */
+static bool volumes_ready(const S_MixerVolumes *volumes)
+{
+    const bool loud = volumes->master && volumes->sfx;
+    return loud && volumes->music && volumes->voice;
+}
+
+/** Registers the console commands, stopping at the first the host refuses. */
+static int register_commands(const MoTechHost *host)
+{
+    int rc = host->cmd_register(host, "music", cmd_music, nullptr, "music <path.mid> [gain] [loop]: play a song");
+    if (rc == MOTECH_OK)
+        rc = host->cmd_register(host, "stopmusic", cmd_stopmusic, nullptr, "stopmusic: stop the song");
+    if (rc == MOTECH_OK)
+        rc = host->cmd_register(host, "playsound", cmd_playsound, nullptr,
+                                "playsound <path.wav> [gain] [pan]: play a sound");
+    return rc;
 }
 
 /**
@@ -804,7 +840,7 @@ int S_Open(const MoTechHost *host)
         return MOTECH_ERR_INVALID;
     if (state.mixer)
         return MOTECH_ERR_EXISTS;
-    if (!host->log || !host->cvar_register || !host->cmd_register || !host->pack_read || !host->pack_free)
+    if (!host_serves(host))
         return MOTECH_ERR_CONTRACT;
     state.host = host;
     S_EventsAttach(host);
@@ -816,7 +852,7 @@ int S_Open(const MoTechHost *host)
         .voice =
             host->cvar_register(host, MOTECH_CVAR_S_VOICEVOLUME, S_MIXER_DEFAULT_VOICE_VOLUME, MOTECH_CVAR_ARCHIVE),
     };
-    if (!volumes.master || !volumes.sfx || !volumes.music || !volumes.voice) {
+    if (!volumes_ready(&volumes)) {
         state.host = nullptr;
         return MOTECH_ERR_CONTRACT;
     }
@@ -835,12 +871,7 @@ int S_Open(const MoTechHost *host)
         S_Close();
         return rc;
     }
-    rc = host->cmd_register(host, "music", cmd_music, nullptr, "music <path.mid> [gain] [loop]: play a song");
-    if (rc == MOTECH_OK)
-        rc = host->cmd_register(host, "stopmusic", cmd_stopmusic, nullptr, "stopmusic: stop the song");
-    if (rc == MOTECH_OK)
-        rc = host->cmd_register(host, "playsound", cmd_playsound, nullptr,
-                                "playsound <path.wav> [gain] [pan]: play a sound");
+    rc = register_commands(host);
     if (rc != MOTECH_OK) {
         S_Close();
         return rc;

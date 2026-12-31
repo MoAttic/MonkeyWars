@@ -20,6 +20,7 @@
 #include "in_log.h"
 #include "in_runner.h"
 #include "in_sdl.h"
+#include "qcommon/com_format.h"
 
 enum { VPAD_SCRIPT_MAX = 512, KEY_SCRIPT_MAX = 64, VSCRIPT_PLUG = -1, VSCRIPT_UNPLUG = -2 };
 enum { LINE_BYTES = 96, WORDS_MAX = 5 };
@@ -126,9 +127,31 @@ static bool parse_number(const char *word, long low, long high, long *out)
     char *end = nullptr;
     errno = 0;
     const long value = strtol(word, &end, 10);
-    if (end == word || *end != '\0' || errno == ERANGE || value < low || value > high)
+    const bool whole = end != word && *end == '\0';
+    const bool inside = errno != ERANGE && value >= low && value <= high;
+    if (!whole || !inside)
         return false;
     *out = value;
+    return true;
+}
+
+/**
+ * Takes the button words of a pad script line: "BUTTON down|up".
+ * @param words Words of the line.
+ * @param count Number of words.
+ * @param entry Receives the button and its direction.
+ * @return True for a known button and direction.
+ */
+static bool button_words(char *const words[], int count, PadLine *entry)
+{
+    const SDL_GamepadButton button = SDL_GetGamepadButtonFromString(words[2]);
+    if (button == SDL_GAMEPAD_BUTTON_INVALID || count != 4)
+        return false;
+    const bool down = strcmp(words[3], "down") == 0;
+    if (!down && strcmp(words[3], "up") != 0)
+        return false;
+    entry->button = (int)button;
+    entry->down = down;
     return true;
 }
 
@@ -142,24 +165,21 @@ static bool add_pad_line(char *const words[], int count)
 {
     long frame = 0;
     long player = 0;
-    if (pad_count >= VPAD_SCRIPT_MAX || count < 3 || count > 4 || !parse_number(words[0], 0, LONG_MAX, &frame) ||
-        !parse_number(words[1], 1, IN_PLAYERS, &player))
+    const bool sized = count >= 3 && count <= 4;
+    if (pad_count >= VPAD_SCRIPT_MAX || !sized)
+        return false;
+    if (!parse_number(words[0], 0, LONG_MAX, &frame) || !parse_number(words[1], 1, IN_PLAYERS, &player))
         return false;
     PadLine entry = {.frame = frame, .player = (int)player - 1};
     if (strcmp(words[2], "plug") == 0) {
         entry.button = VSCRIPT_PLUG;
-        (void)snprintf(entry.kind, sizeof entry.kind, "%s", count == 4 ? words[3] : "");
+        Com_Text(entry.kind, sizeof entry.kind, "%s", count == 4 ? words[3] : "");
     } else if (strcmp(words[2], "unplug") == 0) {
         if (count != 3)
             return false;
         entry.button = VSCRIPT_UNPLUG;
-    } else {
-        const SDL_GamepadButton button = SDL_GetGamepadButtonFromString(words[2]);
-        if (button == SDL_GAMEPAD_BUTTON_INVALID || count != 4 ||
-            (strcmp(words[3], "down") != 0 && strcmp(words[3], "up") != 0))
-            return false;
-        entry.button = (int)button;
-        entry.down = strcmp(words[3], "down") == 0;
+    } else if (!button_words(words, count, &entry)) {
+        return false;
     }
     /* The tick reads in order, so a line goes behind every waiting line of its frame or an earlier one. */
     int at = pad_count++;
@@ -180,8 +200,10 @@ static bool add_key_line(char *const words[], int count)
     long frame = 0;
     long scancode = 0;
     long down = 0;
-    if (key_count >= KEY_SCRIPT_MAX || count != 3 || !parse_number(words[0], 0, LONG_MAX, &frame) ||
-        !parse_number(words[1], 1, SDL_SCANCODE_COUNT - 1, &scancode) || !parse_number(words[2], 0, 1, &down))
+    if (key_count >= KEY_SCRIPT_MAX || count != 3)
+        return false;
+    if (!parse_number(words[0], 0, LONG_MAX, &frame) || !parse_number(words[1], 1, SDL_SCANCODE_COUNT - 1, &scancode) ||
+        !parse_number(words[2], 0, 1, &down))
         return false;
     int at = key_count++;
     for (; at > key_next && key_script[at - 1].frame > frame; --at)
@@ -263,7 +285,9 @@ static int load_script(const char *path, const char *what, ScriptLineFn take)
         char *words[WORDS_MAX] = {0};
         const int count = split(line, words);
         /* A comment of any length says nothing. */
-        if ((count > 0 && words[0][0] == '#') || (whole && count == 0))
+        const bool comment = count > 0 && words[0][0] == '#';
+        const bool blank = whole && count == 0;
+        if (comment || blank)
             continue;
         if (!whole || !take(words, count)) {
             IN_Log(MOTECH_LOG_ERROR, "%s script line %lu refused", what, number);
@@ -274,7 +298,8 @@ static int load_script(const char *path, const char *what, ScriptLineFn take)
         IN_Log(MOTECH_LOG_ERROR, "reading the %s script %s failed", what, path);
         status = MOTECH_ERR_IO;
     }
-    (void)fclose(f);
+    if (fclose(f) != 0)
+        IN_Log(MOTECH_LOG_ERROR, "closing the %s script %s failed", what, path);
     return status;
 }
 

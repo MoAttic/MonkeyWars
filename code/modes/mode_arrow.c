@@ -77,7 +77,9 @@ static bool lies(void) {
 bool ModeArrow_Reaches(const SharedPlayer *player) {
     const float x = player->actor.position0.x - s_at.x, z = player->actor.position0.z - s_at.z;
     const float y = player->actor.position0.y - s_at.y;
-    return lies() && x * x + z * z < ARROW_REACH * ARROW_REACH && y < ARROW_HEIGHT && y > -ARROW_HEIGHT;
+    const bool beside = x * x + z * z < ARROW_REACH * ARROW_REACH;
+    const bool upright = y < ARROW_HEIGHT && y > -ARROW_HEIGHT;
+    return lies() && beside && upright;
 }
 
 /** Takes the picture out of the arena. */

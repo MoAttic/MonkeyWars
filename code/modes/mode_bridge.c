@@ -91,7 +91,8 @@ static void choose_teams(ModeHostSetup *setup) {
     for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
         setup->seated[i] = g_gameSettings.playerSettings[i].enabled == 1;
         setup->team[i] = G_TeamOfSeat(i);
-        chosen = chosen && (!setup->seated[i] || setup->team[i] != TEAM_ASSIGN_NONE);
+        const bool placed = !setup->seated[i] || setup->team[i] != TEAM_ASSIGN_NONE;
+        chosen = chosen && placed;
     }
     setup->teams = chosen ? G_TeamsCount() : 0;
     for (uint32_t i = 0; !chosen && i < MODE_HOST_SEATS; i++) {

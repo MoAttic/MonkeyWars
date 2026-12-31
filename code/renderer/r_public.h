@@ -151,8 +151,6 @@ typedef struct {
     uint32_t filter;
 } R_SamplerState;
 typedef struct {
-    bool depth_test;
-    bool depth_write;
     uint32_t cull_mode;
     uint32_t blend_mode;
     uint32_t alpha_compare;
@@ -160,23 +158,25 @@ typedef struct {
     uint32_t combiner_mode;
     /* R_COMBINER_GLYPH only: how dark the drop shadow is, 0 to 1. Zero draws no shadow (the black shadow pass of a glyph). */
     float glyph_shadow_strength;
-    R_SamplerState sampler;
     /* Original tile shift, 0 to 15, as the guest tile holds it: 1 to 10 shifts the texture coordinate right (a coarser
      * tile), 11 to 15 shifts it left by 16 minus the value, and 0 leaves it. Applied before wrap, mirror and clamp. */
     uint32_t tile_shift_s;
     uint32_t tile_shift_t;
-    /* R_COMBINER_GUEST only. */
-    float prim_color[4];
-    float env_color[4];
-    uint32_t combine[R_COMBINE_SLOTS]; /* R_CombinerInput per R_COMBINE_SLOT */
-    bool two_cycle;                    /* run the second cycle too, which reads the first as COMBINED */
-    /* A constant tint after the combiner and before the blend: rgb = mix(rgb, tint_color, tint_amount). The amount is 0
-     * to 1 and zero leaves the colour. It has no depth or resolution term, and the alpha is untouched. */
-    float tint_color[3];
     float tint_amount;
     /* How far before the solid surfaces of the scene the alpha of the draw starts to fall, in world units: it is whole there and
      * zero where the draw touches them. 0 fades nothing, and so does a projection without a perspective. */
     float soft;
+    R_SamplerState sampler;
+    /* A constant tint after the combiner and before the blend: rgb = mix(rgb, tint_color, tint_amount). The amount is 0
+     * to 1 and zero leaves the colour. It has no depth or resolution term, and the alpha is untouched. */
+    float tint_color[3];
+    /* R_COMBINER_GUEST only. */
+    float prim_color[4];
+    float env_color[4];
+    uint32_t combine[R_COMBINE_SLOTS]; /* R_CombinerInput per R_COMBINE_SLOT */
+    bool depth_test;
+    bool depth_write;
+    bool two_cycle;                    /* run the second cycle too, which reads the first as COMBINED */
 } R_DrawState;
 typedef struct {
     uint32_t first_index;
@@ -315,20 +315,47 @@ typedef enum {
     R_CHECKED_ALL = 2   /* and the draw states, the materials and the batches */
 } R_Checked;
 typedef struct R_Pass {
-    R_Viewport viewport;
-    R_Scissor scissor;
-    uint32_t clear_flags;
-    float clear_color[4];
-    float clear_depth;
-    R_Projection projection;
-    R_FogState fog;
-    R_LightState lighting;
-    R_Mesh mesh;
-    bool has_mesh;
-    uint8_t pad_has_mesh[sizeof(void *) - sizeof(bool)]; /* the alignment gap, named */
     const R_DrawState *draw_states;
     size_t draw_state_count;
+    const R_LightSet *lights;
+    /* The light around a body, for a rig pass of a linear light set that is not baked. */
+    const R_BodyLight *body_light;
+    R_Mesh mesh;
+    uint32_t clear_flags;
+    float clear_depth;
     uint32_t texture_filter; /* R_TextureFilterMode */
+    /* The player view the pass is seen through, counted from 1, or 0 for a pass of no player. The late turn of a player
+     * (R_FrameLatch) turns the passes of that view alone. */
+    uint32_t view;
+    /* The body this pass draws a part of, which the shadow tiles name, or 0 for a pass that casts no shadow. */
+    uint32_t shadow_caster;
+    /* The row of the light set, counted from 1, whose tile holds the light of lighting off this pass, or 0. The vertex colours
+     * hold that light already. Only a lit pass of a preview may set it. */
+    uint32_t own_shadow;
+    /* The outline of the light set, counted from 1, that says where the background beside this pass is open, so the light behind
+     * in lighting shows there alone. A lit pass with a rim names one, and any other pass has 0. */
+    uint32_t outline;
+    /* The lights that this body fired itself, of which it takes R_SHOT_SELF_SHARE: bit n for the light n after the rig_count and
+     * room_count lights of the set. Only a lit pass may set it. */
+    uint32_t own_shots;
+    /* How far the eye turned to the right and up since the frame before, in radians, by what turns it in ticks alone. A picture
+     * between two frames looks that much of the way. Zero for a pass of something held to the camera. */
+    float turn[2];
+    /* How far the eye moved since the frame before against what the pass shows, in the space of the vertices. The pass is
+     * built at the newest eye, and a picture between two frames stands that much of the way (R_FramePhaseSet). Zero for a pass
+     * whose place on screen does not follow a moving eye. */
+    float step[3];
+    /* The eye that a preview with a rim in lighting is seen from, in the space model writes. The camera of the light set stands
+     * in the level. Only a lit pass has that rim, and without one nothing reads the eye. */
+    float eye[3];
+    float clear_color[4];
+    R_Scissor scissor;
+    R_Viewport viewport;
+    R_FogState fog;
+    R_LightState lighting;
+    R_Projection projection;
+    float model[16];
+    bool has_mesh;
     /* A lit pass adds the frame's point lights to its shaded colour, as the interpreter does. It needs mesh.normals and
      * lights. model is the matrix that writes the space the lights are in: the vertex position and normal go through it
      * before the lights see them. weapon_pass shades the first person weapon by all the lights, with its own highlight. */
@@ -336,16 +363,6 @@ typedef struct R_Pass {
     bool weapon_pass;
     /* A pass of something held to the camera, lit or not: the late turn of a picture leaves it where it is on screen. */
     bool held;
-    /* How far the eye moved since the frame before against what the pass shows, in the space of the vertices. The pass is
-     * built at the newest eye, and a picture between two frames stands that much of the way (R_FramePhaseSet). Zero for a pass
-     * whose place on screen does not follow a moving eye. */
-    float step[3];
-    /* How far the eye turned to the right and up since the frame before, in radians, by what turns it in ticks alone. A picture
-     * between two frames looks that much of the way. Zero for a pass of something held to the camera. */
-    float turn[2];
-    /* The player view the pass is seen through, counted from 1, or 0 for a pass of no player. The late turn of a player
-     * (R_FrameLatch) turns the passes of that view alone. */
-    uint32_t view;
     /* A lit pass of a body that moves, which takes the level's rim light on its outline. */
     bool body;
     /* A pass of the level's world under the light set's rig. Only a lit pass may set it. */
@@ -376,26 +393,8 @@ typedef struct R_Pass {
     bool moves;
     uint8_t checked; /* R_Checked. Whoever sets it owns the arrays and changes none of them while the pass
                       * lives, but for R_ModelsPose, which moves vertices between two checked poses. */
-    float model[16];
-    const R_LightSet *lights;
-    /* The body this pass draws a part of, which the shadow tiles name, or 0 for a pass that casts no shadow. */
-    uint32_t shadow_caster;
-    /* The row of the light set, counted from 1, whose tile holds the light of lighting off this pass, or 0. The vertex colours
-     * hold that light already. Only a lit pass of a preview may set it. */
-    uint32_t own_shadow;
-    /* The outline of the light set, counted from 1, that says where the background beside this pass is open, so the light behind
-     * in lighting shows there alone. A lit pass with a rim names one, and any other pass has 0. */
-    uint32_t outline;
-    /* The eye that a preview with a rim in lighting is seen from, in the space model writes. The camera of the light set stands
-     * in the level. Only a lit pass has that rim, and without one nothing reads the eye. */
-    float eye[3];
-    /* The lights that this body fired itself, of which it takes R_SHOT_SELF_SHARE: bit n for the light n after the rig_count and
-     * room_count lights of the set. Only a lit pass may set it. */
-    uint32_t own_shots;
     /* A wall with baked light: red and green of its vertex colour hold its place in the images of the light set. */
     bool baked;
-    /* The light around a body, for a rig pass of a linear light set that is not baked. */
-    const R_BodyLight *body_light;
 } R_Pass;
 typedef struct R_RenderStats {
     uint64_t frame_us;

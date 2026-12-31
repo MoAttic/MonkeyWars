@@ -52,7 +52,7 @@ static unsigned char *read_ppm(const char *path, unsigned *width, unsigned *heig
     unsigned maxv = 0;
     if (fgetc(file) != 'P' || fgetc(file) != '6' || !ppm_space(read_field(file, width)) ||
         !ppm_space(read_field(file, height)) || read_field(file, &maxv) != '\n' || maxv != 255 || !*width || !*height) {
-        fclose(file);
+        (void)fclose(file);
         return NULL;
     }
     const size_t bytes = (size_t)*width * *height * 3u;
@@ -61,7 +61,7 @@ static unsigned char *read_ppm(const char *path, unsigned *width, unsigned *heig
         free(pixels);
         pixels = NULL;
     }
-    fclose(file);
+    (void)fclose(file);
     return pixels;
 }
 
@@ -231,6 +231,8 @@ enum { SLICES = 32 };
 static void outline_draw(const R_Draw *const *parts, size_t count) {
     R_OutlinePart own[2] = {0};
     check(count <= 2, "a body of the test has one part or two");
+    if (count > 2)
+        return;
     for (size_t i = 0; i < count; ++i)
         own[i] = (R_OutlinePart){.next = i + 1 < count ? &own[i + 1] : NULL, .vertices = parts[i]->vertices,
                                  .indices = parts[i]->indices, .index_count = (uint32_t)parts[i]->index_count};
@@ -281,7 +283,8 @@ static void check_shoulder(R_Build *build, const char *prefix) {
     float normals[(SLICES + 1) * 2][3];
     uint32_t indices[SLICES * 6];
     for (int i = 0; i < (SLICES + 1) * 2; ++i) {
-        const float turn = ((float)(i / 2) / (float)SLICES - 0.5f) * 3.14159265f;
+        const int slice = i / 2;
+        const float turn = ((float)slice / (float)SLICES - 0.5f) * 3.14159265f;
         const float normal[3] = {0.0f, sinf(turn), cosf(turn)};
         vertices[i] = (R_Vertex){.position = {i % 2 ? 0.9f : -0.9f, RADIUS * normal[1], 0.0f}, .color = {1.0f, 1.0f, 1.0f, 1.0f}};
         R_LightShadeVertex(&bay, normal, vertices[i].color);
@@ -294,9 +297,9 @@ static void check_shoulder(R_Build *build, const char *prefix) {
     R_Draw draw;
     R_DrawInit(&draw);
     draw.vertices = vertices;
-    draw.vertex_count = (SLICES + 1) * 2;
+    draw.vertex_count = ((size_t)SLICES + 1u) * 2u;
     draw.indices = indices;
-    draw.index_count = SLICES * 6;
+    draw.index_count = (size_t)SLICES * 6u;
     draw.material = R_RegisterMaterial(&spec);
     draw.normals = (const float (*)[3])normals;
     draw.lit = true;
@@ -319,8 +322,8 @@ static void check_shoulder(R_Build *build, const char *prefix) {
         under[on] = band(pixels, w, h, 0.4f * RADIUS, 0.6f * RADIUS);
         front[on] = band(pixels, w, h, -0.2f * RADIUS, 0.2f * RADIUS);
         foot[on] = band(pixels, w, h, -0.99f * RADIUS, -0.8f * RADIUS);
-        for (float at = 0.8f; at < 0.99f; at += 0.02f)
-            uneven = fmaxf(uneven, unevenness(pixels, w, h, at * RADIUS));
+        for (int step = 0; step < 10; ++step) /* from 0.8 to 0.98 of the radius */
+            uneven = fmaxf(uneven, unevenness(pixels, w, h, (0.8f + 0.02f * (float)step) * RADIUS));
         free(pixels);
     }
     const float before = edge[0].most / under[0].mean, after = edge[1].most / under[1].mean;
@@ -357,7 +360,8 @@ static void check_strap(R_Build *build, const char *prefix) {
     uint32_t strap_indices[SLICES * 6];
     static const uint32_t chest_indices[6] = {0, 1, 3, 0, 3, 2};
     for (int i = 0; i < (SLICES + 1) * 2; ++i) {
-        const float turn = ((float)(i / 2) / (float)SLICES - 0.5f) * 3.14159265f;
+        const int slice = i / 2;
+        const float turn = ((float)slice / (float)SLICES - 0.5f) * 3.14159265f;
         const float normal[3] = {0.0f, sinf(turn), cosf(turn)};
         strap[i] = (R_Vertex){.position = {i % 2 ? 0.9f : -0.9f, RADIUS * normal[1], AHEAD + RADIUS * normal[2]},
                               .color = {1.0f, 1.0f, 1.0f, 1.0f}};
@@ -442,7 +446,7 @@ int main(int argc, char **argv) {
     fill_draw(&draw, &textured, nearest);
     const R_Draw *one[1] = {&draw};
     unsigned w = 0, h = 0;
-    snprintf(path, sizeof(path), "%s-texture.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-texture.ppm", argv[1]);
     unsigned char *pixels = render(&build, one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, 0, 0, 0, 0, 0, 0, "the clear colour shows outside the quad");
@@ -455,7 +459,7 @@ int main(int argc, char **argv) {
 
     /* The three point filter on a material that asks for the linear filter: at a texel centre it is the texel. */
     fill_draw(&draw, &textured, linear);
-    snprintf(path, sizeof(path), "%s-three-point.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-three-point.ppm", argv[1]);
     pixels = render(&build, one, 1, R_TEXFILTER_THREE_POINT, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, w / 4, h / 4, 255, 0, 0, 2, "three point filter, top left texel centre is red");
@@ -477,7 +481,7 @@ int main(int argc, char **argv) {
     fill_draw(&near_draw, &near_quad, flat);
     fill_draw(&far_draw, &far_quad, flat);
     const R_Draw *depth_order[2] = {&near_draw, &far_draw};
-    snprintf(path, sizeof(path), "%s-depth.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-depth.ppm", argv[1]);
     pixels = render(&build, depth_order, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, w / 2, h / 2, 255, 0, 0, 2, "the near draw hides the far draw it was drawn before");
@@ -521,7 +525,7 @@ int main(int argc, char **argv) {
                                 .near_plane = 0.0f, .far_plane = 1.0f};
     (void)R_FogSetLevel(R_FOG_LEVEL_LINEAR);
     const R_Draw *fog_one[1] = {&fog_draw};
-    snprintf(path, sizeof(path), "%s-fog.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-fog.ppm", argv[1]);
     pixels = render(&build, fog_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, w / 2, h / 2, 128, 0, 128, 3, "vertex factor fog mixes red toward blue by the alpha");
@@ -543,7 +547,7 @@ int main(int argc, char **argv) {
     floor_draw.fog = (R_FogState){.enabled = true, .mode = R_FOG_LINEAR_DEPTH, .color = {0, 0, 1, 1},
                                   .near_plane = 0.97f, .far_plane = 1.0f};
     const R_Draw *floor_one[1] = {&floor_draw};
-    snprintf(path, sizeof(path), "%s-fog-floor.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-fog-floor.ppm", argv[1]);
     pixels = render(&build, floor_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_clip(pixels, w, h, 0.0f, -0.9f, 255, 0, 0, "the floor underfoot has no fog");
@@ -568,7 +572,7 @@ int main(int argc, char **argv) {
     fill_draw(&left_draw, &left, nearest);
     fill_draw(&right_draw, &right, cyan_material);
     const R_Draw *pair[2] = {&left_draw, &right_draw};
-    snprintf(path, sizeof(path), "%s-incremental.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-incremental.ppm", argv[1]);
     pixels = render(&build, pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     check(build.table_changed && build.first_new == 1, "the second texture is the only new one in the table");
     if (pixels) {
@@ -586,7 +590,7 @@ int main(int argc, char **argv) {
         for (int quarter = 0; quarter <= 4; ++quarter) {
             fade_marks.next = 2;
             fade_marks.share = (float)quarter / 4.0f;
-            snprintf(path, sizeof(path), "%s-fade-%d-%d.ppm", argv[1], three_point, quarter);
+            (void)snprintf(path, sizeof(path), "%s-fade-%d-%d.ppm", argv[1], three_point, quarter);
             pixels = render(&build, one, 1, filter, path, &w, &h);
             fade_marks.next = 0;
             if (pixels) {
@@ -633,7 +637,7 @@ int main(int argc, char **argv) {
             {view_one, "viewport", "a perspective mesh through a viewport and scissor is not black"},
             {framed_one, "framed", "a framed menu preview mesh is not black"}};
         for (size_t m = 0; m < sizeof meshes / sizeof meshes[0]; ++m) {
-            snprintf(path, sizeof(path), "%s-mesh-%s.ppm", argv[1], meshes[m].name);
+            (void)snprintf(path, sizeof(path), "%s-mesh-%s.ppm", argv[1], meshes[m].name);
             pixels = render(&build, meshes[m].draws, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
             if (pixels) {
                 const unsigned char *centre = pixels + ((size_t)(h / 2) * w + w / 2) * 3u;
@@ -695,7 +699,7 @@ int main(int argc, char **argv) {
             continue;
         }
         const R_Draw *both[2] = {back_draw, glyph_draw};
-        snprintf(path, sizeof(path), "%s-glyph%zu.ppm", argv[1], index);
+        (void)snprintf(path, sizeof(path), "%s-glyph%zu.ppm", argv[1], index);
         pixels = render(&build, both, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
         if (pixels) {
             unsigned ties = 0, over = 0, worst = 0;
@@ -744,7 +748,7 @@ int main(int argc, char **argv) {
     const R_LightSet lamps = {.lights = &lamp, .light_count = 1, .world_light_count = 1};
     R_BuildSetLights(&build, &lamps);
     const R_Draw *lit_pair[2] = {&lit_draw, &plain_draw};
-    snprintf(path, sizeof(path), "%s-lit.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-lit.ppm", argv[1]);
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 113, 113, 113, 3, "the lit quad is brighter near the light");
@@ -1264,7 +1268,7 @@ int main(int argc, char **argv) {
         R_Draw wide_draw;
         fill_draw(&wide_draw, &textured, nearest);
         const R_Draw *wide_one[1] = {&wide_draw};
-        snprintf(path, sizeof(path), "%s-resized.ppm", argv[1]);
+        (void)snprintf(path, sizeof(path), "%s-resized.ppm", argv[1]);
         pixels = render(&build, wide_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
         check(w == 320 && h == 200, "the frame after a resize is the new size");
         if (pixels) {

@@ -91,7 +91,8 @@ static void rings(const MwuiNode *open, const MwuiNode *done, float cell)
 
     at = draw(open, cell, (UI_MarkState){.focused = true, .glow = 1.0f});
     bounds = painted();
-    Test_Check(middle() == GOLD && count_of(WHITE) == 0, "the chosen stage has a solid gold center");
+    Test_Check(middle() != GOLD && middle() != DONE && count_of(GOLD) > 0 && count_of(WHITE) == 0,
+               "the chosen stage has a gold ring, which is open while the stage is");
     Test_Check(fabsf(at.x0 - bounds.x0 - (UI_MARK_REACH_X + 0.6f) * cell) <= 1.0f && fabsf(bounds.y1 - at.y1 - (UI_MARK_REACH_Y + 0.6f) * cell) <= 1.0f,
                "and brackets that stand out past it with their black line");
     Test_Check(s_picture[(int)bounds.y0][(int)bounds.x0] == PAPER && s_picture[(int)bounds.y0 + 1][SIDE / 2] == PAPER &&
@@ -102,8 +103,10 @@ static void rings(const MwuiNode *open, const MwuiNode *done, float cell)
             Test_Check((s_picture[y][x] == PAPER) == (s_picture[SIDE - 1 - y][x] == PAPER) || cell < 3.0f || (int)(at.y1 - at.y0) % 2 != 0,
                        "the upper half is as large as the lower one");
     (void)draw(open, cell, (UI_MarkState){.focused = true, .hovered = true, .glow = 1.0f});
-    Test_Check(middle() == GOLD && count_of(WHITE) > 0, "the pointer on it turns its ring white and leaves its center gold");
-    (void)draw(open, cell, (UI_MarkState){.focused = true, .glow = 200.0f / 255.0f});
+    Test_Check(count_of(GOLD) > 0 && count_of(WHITE) > 0, "the pointer on it turns its ring white and leaves its brackets gold");
+    (void)draw(done, cell, (UI_MarkState){.focused = true, .glow = 1.0f});
+    Test_Check(middle() == GOLD, "a chosen one that is finished has a solid gold center");
+    (void)draw(done, cell, (UI_MarkState){.focused = true, .glow = 200.0f / 255.0f});
     Test_Check(middle() == 0xC89A1C, "the gold pulses in brightness");
 }
 
@@ -144,6 +147,7 @@ int main(void)
     static const MwuiNode small = {.kind = MWUI_MARK, .id = 1, .cells = {0, 0, 8, 8}};
     static const MwuiNode small_done = {.kind = MWUI_MARK, .id = 1, .done = 1, .cells = {0, 0, 8, 8}};
     static const MwuiNode boss = {.kind = MWUI_MARK, .id = 1, .mark = MWUI_MARK_FRAME, .done = 1, .cells = {0, 0, 21, 31}};
+    static const MwuiNode arch = {.kind = MWUI_MARK, .id = 1, .mark = MWUI_MARK_BRACKETS, .cells = {0, 0, 22, 22}};
     /* The sides of a cell at 480, 720, 1080 and 2074 lines. */
     static const float cells[] = {2.16f, 3.24f, 4.86f, 9.34f};
     for (size_t i = 0; i < sizeof cells / sizeof cells[0]; i++) {
@@ -155,6 +159,10 @@ int main(void)
         Test_Check(middle() == PAPER && count_of(GOLD) > 0, "a chosen portrait has a gold frame and brackets and keeps its picture");
         (void)draw(&boss, cells[i], (UI_MarkState){.focused = true, .hovered = true, .glow = 1.0f});
         Test_Check(middle() == PAPER && count_of(GOLD) > 0 && count_of(WHITE) > 0, "and a white frame under the pointer");
+        (void)draw(&arch, cells[i], (UI_MarkState){.hovered = true, .glow = 1.0f});
+        Test_Check(s_quads == 0, "one that takes the brackets alone has a light of its own under the pointer");
+        (void)draw(&arch, cells[i], (UI_MarkState){.focused = true, .hovered = true, .glow = 1.0f});
+        Test_Check(count_of(GOLD) > 0 && count_of(WHITE) == 0 && middle() != GOLD, "and a chosen one has its brackets alone");
     }
     const MwuiBox box = {.node = &wide, .rect = {100, 100, 180, 160}};
     s_quads = 0;

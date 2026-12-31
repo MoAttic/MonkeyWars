@@ -21,9 +21,6 @@ extern "C" {
 /** The pages of the map: its links, its rooms, the rows that take the cursor and the marks over the rooms. */
 enum { TRIAL_MAP_PAGES = 4 };
 
-/** The alphas of a room by its tier, and of a link, which is as dim as the dimmer of its two rooms. */
-enum { TRIAL_MAP_ALPHA_DIM = 80, TRIAL_MAP_ALPHA_OPEN = 200, TRIAL_MAP_ALPHA_CLEARED = 230 };
-
 /** What a room of the map looks like. */
 typedef enum TrialMapLook {
     TRIAL_MAP_ROOM,     /* the wide ring of a match */

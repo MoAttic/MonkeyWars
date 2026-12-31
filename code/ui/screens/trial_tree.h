@@ -15,11 +15,8 @@ extern "C" {
 /** The pages of the tree: its links, its stages, the rows that take the cursor and the marks over the stages. */
 enum { TRIAL_TREE_PAGES = 4 };
 
-/** How far from a stage of the tree or a room of the map the pointer still takes it, in design units. */
-constexpr float TRIAL_SNAP = 12.0f;
-
-/** The alphas of a stage and of a link, by TrialStage. A link is as dim as the dimmer of its two stages. */
-enum { TRIAL_TREE_ALPHA_SHUT = 80, TRIAL_TREE_ALPHA_PENDING = 200, TRIAL_TREE_ALPHA_FINISHED = 230 };
+/** The size of the tree of two fighters, for 1 of that of one. */
+constexpr float TRIAL_TREE_PAIR_SIZE = 0.815f;
 
 /**
  * Builds the tree a catalog shows. A stage that is open is a row with the id TRIALS_ID_LEVEL_FIRST plus its number, and the

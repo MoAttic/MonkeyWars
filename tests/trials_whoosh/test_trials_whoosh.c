@@ -35,6 +35,7 @@
 #include "ui/mwui_input.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/console_frame.h"
+#include "ui/screens/map_graph.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trial_map.h"
 #include "ui/screens/trial_tree.h"
@@ -607,14 +608,14 @@ static void mission_tree(void) {
     /* Three stages in a row: the last two shut or hidden, with the link as dim as the dimmer end. */
     catalog = (TrialsCatalog){.stage = {TRIAL_STAGE_FINISHED, TRIAL_STAGE_SHUT}};
     TrialTree_Build(&catalog, pages);
-    check(pages[0].child_count == 1 && pages[0].children[0].alpha == TRIAL_TREE_ALPHA_SHUT,
+    check(pages[0].child_count == 1 && pages[0].children[0].alpha == MAP_ALPHA_SHUT,
           "a link is drawn only between two stages the character meets, as dim as the dimmer");
-    check(pages[1].children[0].alpha == TRIAL_TREE_ALPHA_FINISHED && pages[2].child_count == 1,
+    check(pages[1].children[0].alpha == MAP_ALPHA_DONE && pages[2].child_count == 1,
           "a finished stage is bright and a shut one takes no cursor");
     check(pages[3].child_count == 1 && pages[3].children[0].done && pages[3].children[0].id == pages[2].children[0].id &&
               pages[2].children[0].press == MWUI_PRESS_PICKS && !(pages[2].children[0].snap < 12.0f),
           "the mark of a finished stage is solid, and its row is picked from 12 units away");
-    static_assert(TRIAL_TREE_ALPHA_SHUT < TRIAL_TREE_ALPHA_PENDING && TRIAL_TREE_ALPHA_PENDING < TRIAL_TREE_ALPHA_FINISHED);
+    static_assert(MAP_ALPHA_SHUT < MAP_ALPHA_OPEN && MAP_ALPHA_OPEN < MAP_ALPHA_DONE);
 }
 
 /* The pictures of a tree with an image key. */
@@ -682,10 +683,10 @@ static void run_map(void) {
     stand_on(TRIALS_OWNER_CATALOG, 0);
     check(TrialMap_Build(&map, pages) == TRIALS_ID_ROOM_FIRST && pages[1].child_count == 2 + 5 + 2,
           "three floors show: the open room, the framed mini-boss over it and one more room");
-    check(pages[1].children[0].alpha == TRIAL_MAP_ALPHA_OPEN && pages[1].children[2].alpha == TRIAL_MAP_ALPHA_DIM &&
+    check(pages[1].children[0].alpha == MAP_ALPHA_OPEN && pages[1].children[2].alpha == MAP_ALPHA_SHUT &&
               strcmp(pages[1].children[2].text_key, "0035") == 0,
           "the open room is bright, and the boss ahead is dim behind its portrait");
-    check(pages[0].child_count == 3 && pages[0].children[0].part.w > 0.0f && pages[0].children[0].alpha == TRIAL_MAP_ALPHA_DIM,
+    check(pages[0].child_count == 3 && pages[0].children[0].part.w > 0.0f && pages[0].children[0].alpha == MAP_ALPHA_SHUT,
           "links run on a slant, and the one into the fog ends in it");
     check(pages[0].children[2].soft.top > 19.0f && pages[0].children[2].soft.rows > 0.0f, "the edge of the fog clears softly");
     g_ticked = 0;
@@ -762,7 +763,7 @@ static void run_start(void) {
                   room_row(pages, 0)->cells.w > 0.0f,
               "the start node is in view and alone takes the cursor");
         check(pages[0].child_count == branches && pages[1].child_count == HALVES * (1 + branches) &&
-                  pages[1].children[0].alpha == TRIAL_MAP_ALPHA_OPEN && pages[1].children[HALVES].alpha == TRIAL_MAP_ALPHA_DIM,
+                  pages[1].children[0].alpha == MAP_ALPHA_OPEN && pages[1].children[HALVES].alpha == MAP_ALPHA_SHUT,
               "it is bright, and a link leads to each dim branch");
         map.room[0].stage = TRIAL_STAGE_FINISHED;
         for (int i = 1; i <= branches; ++i) map.room[i].stage = TRIAL_STAGE_PENDING;

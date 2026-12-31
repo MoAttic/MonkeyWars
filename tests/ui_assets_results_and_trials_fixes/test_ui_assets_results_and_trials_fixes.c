@@ -206,9 +206,9 @@ static void check_tree(void) {
         MwuiNode pages[TRIAL_TREE_PAGES];
         TrialTree_Build(&catalog, pages);
         const bool shown = stages[s] != TRIAL_STAGE_HIDDEN, open = stages[s] >= TRIAL_STAGE_PENDING;
-        Test_Check(pages[0].child_count == (shown ? 107 : 0),
+        Test_Check(pages[0].child_count == (shown ? 114 : 0),
                    "the links hold every one of their pictures");
-        Test_Check(pages[1].child_count == (shown ? 75 : 0),
+        Test_Check(pages[1].child_count == (shown ? 71 : 0),
                    "the stages hold every one of their pictures");
         Test_Check(pages[2].child_count == (open ? TRIALS_LEVEL_COUNT : 0),
                    "only an open stage takes the cursor");

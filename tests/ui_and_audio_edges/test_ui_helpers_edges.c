@@ -8,6 +8,7 @@
 #include "test_check.h"
 #include "ui/mwui_theme.h"
 #include "ui/screens/rom_text.h"
+#include "ui/screens/map_graph.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/steel_caps.h"
 #include "ui/tests/ui_test_pack.h"
@@ -16,7 +17,7 @@
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 /* The pieces the whole tree draws: the pictures of its stages and of its links. */
-enum { ALL_STAGE_PIECES = 75, ALL_LINK_PIECES = 107 };
+enum { ALL_STAGE_PIECES = 71, ALL_LINK_PIECES = 114 };
 
 static void strings_answer_only_their_ids(void) {
     static const int ids[] = {
@@ -24,8 +25,8 @@ static void strings_answer_only_their_ids(void) {
         815, 208, 220,  222,  227,  148,  151,  152,  154,  156,  149,  99,   290, 298,
         370, 340, 341,  342,  25,   32,   42,   45,   46,   47,   49,  51,
         53,  64,  65,   66,   101,  137,  138,  139,  140,  50,   157,  753,  759, 762,
-        768, 781, 783,  784,  811,  820,  823,  827,  830,  831,  832,  833,  796, 86,
-        91,  89,  724,  739,  740,  741,  744,  747,  749,  750,  756,  758,  765,
+        768, 781, 783,  784,  811,  820,  823,  827,  830,  831,  832,  833,  796,
+        91,  89,  756,  758,  765,
         1001, 1002, 1003, 1004, 1005, 1006, 1008, 1009,
         1012, 1013, 1014, 1015, 1016};
     for (size_t i = 0; i < COUNT(ids); i++) {
@@ -61,7 +62,7 @@ static void tree_draws_what_is_met(void) {
     for (int page = 0; page < 2; page++) {
         for (int i = 0; i < pages[page].child_count; i++) {
             const MwuiNode *node = &pages[page].children[i];
-            CHECK(node->text_key != nullptr && node->alpha == TRIAL_TREE_ALPHA_FINISHED);
+            CHECK(node->text_key != nullptr && node->alpha == MAP_ALPHA_DONE);
             CHECK(node->cells.w > 0 && node->cells.h > 0);
         }
     }
@@ -78,7 +79,7 @@ static void tree_draws_what_is_met(void) {
     CHECK(pages[0].child_count == ALL_LINK_PIECES && pages[1].child_count == ALL_STAGE_PIECES);
     CHECK(pages[2].child_count == 0);
     for (int i = 0; i < pages[1].child_count; i++)
-        CHECK(pages[1].children[i].id == 0 && pages[1].children[i].alpha == TRIAL_TREE_ALPHA_SHUT);
+        CHECK(pages[1].children[i].id == 0 && pages[1].children[i].alpha == MAP_ALPHA_SHUT);
 
     /* one stage alone has no link to draw */
     catalog = filled(TRIAL_STAGE_HIDDEN);

@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The mark of a stage on a map of the Trials, in flat steps as large as those of the archive's own pictures, so it reads
- *         on a television. The chosen stage stands between four thick gold brackets with a gold ring and a solid gold center, the
+ *         on a television. The chosen stage stands between four thick gold brackets with a gold ring, the
  *         one under the pointer has a white ring and a finished one a solid center. A portrait keeps its picture and takes the
- *         ring as its frame. The frame of a row that opens a web page is drawn here too, in the colour of its words.
+ *         ring as its frame, and one with more in its ring takes the brackets alone. The frame of a row that opens a web page is
+ *         drawn here too, in the colour of its words.
  */
 #ifndef UI_MARK_H
 #define UI_MARK_H

@@ -185,7 +185,7 @@ static void ring(Pen *pen, MwuiRect at, UI_MarkState state, bool done) {
         pill(pen, inset(at, RING * side + OUTLINE * pen->cell), k_hole);
         pen->glow = glow;
     }
-    if (state.focused || done) {
+    if (done) {
         raised(pen, inset(at, CENTER * side), state.focused ? &k_gold : &k_done);
     }
 }
@@ -252,21 +252,33 @@ static int link_row(const MoTechRendererApi *r, MwuiRect at, uint32_t rgb) {
     return pen.status;
 }
 
+/**
+ * Tells whether a mark shows anything.
+ * @param node The mark.
+ * @param at Its box.
+ * @param state What it shows.
+ * @return False for a stage at rest and for a box with no area.
+ */
+static bool shows(const MwuiNode *node, MwuiRect at, UI_MarkState state) {
+    const bool room = node->cells.h > 0.0f && at.x1 > at.x0 && at.y1 > at.y0;
+    const bool pointed = state.hovered && node->mark != MWUI_MARK_BRACKETS, solid = node->done && node->mark == MWUI_MARK_RING;
+    const bool lit = state.focused || pointed || solid;
+    return room && lit;
+}
+
 int UI_MarkDraw(const MoTechRendererApi *r, const MwuiBox *box, UI_MarkState state) {
     const MwuiNode *node = box->node;
     const MwuiRect at = box->rect;
     if (node->mark == MWUI_MARK_LINK) {
         return link_row(r, at, state.words);
     }
-    const bool shown = node->cells.h > 0.0f && at.x1 > at.x0 && at.y1 > at.y0;
-    const bool round = node->mark == MWUI_MARK_RING, solid = node->done && round;
-    const bool lit = state.focused || state.hovered || solid;
-    if (!shown || !lit) {
+    if (!shows(node, at, state)) {
         return MOTECH_OK;
     }
     Pen pen = {.r = r, .cell = (at.y1 - at.y0) / node->cells.h, .glow = 1.0f, .alpha = HALO_ALPHA, .status = MOTECH_OK};
     /* A light over a portrait would tint its picture. */
-    for (int i = HALOS; state.focused && round && i > 0; i--) {
+    const bool glows = state.focused && node->mark != MWUI_MARK_FRAME;
+    for (int i = HALOS; glows && i > 0; i--) {
         pill(&pen, inset(at, -(float)i * UI_MARK_REACH_X / (float)HALOS * pen.cell), k_done.body);
     }
     pen.alpha = 255;
@@ -274,9 +286,9 @@ int UI_MarkDraw(const MoTechRendererApi *r, const MwuiBox *box, UI_MarkState sta
     if (state.focused) {
         brackets(&pen, at);
     }
-    if (round) {
+    if (node->mark == MWUI_MARK_RING) {
         ring(&pen, at, state, node->done != 0);
-    } else {
+    } else if (node->mark == MWUI_MARK_FRAME) {
         frame(&pen, at, state.hovered);
     }
     return pen.status;

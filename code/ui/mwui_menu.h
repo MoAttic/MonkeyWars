@@ -43,9 +43,10 @@ typedef enum {
     MWUI_MARK       /* the light of a stage on a map, on a page: what it shows depends on the row of its id, never focused */
 } MwuiKind;
 
-/* The shape of a mark: a stage drawn as a ring, or one drawn as a portrait in a frame, whose picture stays in view. LINK is no
- * stage: it is the frame of a row that leaves the game for the web, with the sign for that at its right end. */
-typedef enum { MWUI_MARK_RING = 0, MWUI_MARK_FRAME, MWUI_MARK_LINK } MwuiMark;
+/* The shape of a mark: a stage drawn as a ring, one drawn as a portrait in a frame, whose picture stays in view, or a stage with
+ * more in its ring than a mark leaves in view, which takes the brackets alone. LINK is no stage: it is the frame of a row that leaves
+ * the game for the web, with the sign for that at its right end. */
+typedef enum { MWUI_MARK_RING = 0, MWUI_MARK_FRAME, MWUI_MARK_BRACKETS, MWUI_MARK_LINK } MwuiMark;
 
 /* How a button takes the pointer and a press. FOCUSES is every plain row. PICKS is a row of a page whose chosen row shows
  * something beside it: the pointer over it only marks it, a press on it moves the focus to it and a press on the focused one
@@ -203,7 +204,8 @@ struct MwuiNode {
     int fits;             /* a label: 1 lets its words shrink as far as its box asks, for words of any length */
     int anywhere;         /* a button: 1 makes a pointer anywhere, also in the bars beside the picture, count as on it */
     int turns_back;       /* an image: the id of the choice whose left arrow it is, 0 for any other picture. A press on it or
-                             near it turns that choice back */
+                             near it turns that choice back. A button: the id of the choice a secondary press on it turns back, or
+                             of the button that press counts as in its place, 0 for one it goes back from */
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its
                              children take */
     int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */

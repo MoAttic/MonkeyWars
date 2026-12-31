@@ -111,9 +111,9 @@ static void *audio_device_context;
 bool Sys_VideoFail(const char *stage) {
     char message[512];
     const char *detail = SDL_GetError();
-    (void)snprintf(message, sizeof(message), "video: %s: %s", stage, detail && *detail ? detail : "no SDL error detail");
+    Com_Text(message, sizeof(message), "video: %s: %s", stage, detail && *detail ? detail : "no SDL error detail");
     Sys_Log(message);
-    (void)snprintf(last_error, sizeof(last_error), "%s", message);
+    Com_Text(last_error, sizeof(last_error), "%s", message);
     return false;
 }
 
@@ -132,7 +132,7 @@ void Sys_VideoFrameSkipped(void) { frame_skipped = true; }
 void Sys_GetLastError(char *buffer, size_t size) {
     if (!buffer || !size)
         return;
-    (void)snprintf(buffer, size, "%s", last_error);
+    Com_Text(buffer, size, "%s", last_error);
     last_error[0] = '\0';
 }
 
@@ -153,6 +153,24 @@ static void lifecycle_fire(Sys_LifecycleEvent event) {
 }
 
 /**
+ * Reads the size of the window in pixels. The window must exist.
+ *
+ * @param width Receives the width.
+ * @param height Receives the height.
+ * @return True when the window gives a size with pixels in it.
+ */
+static bool window_pixel_size(int *width, int *height) {
+    return SDL_GetWindowSizeInPixels(sys_window, width, height) && *width > 0 && *height > 0;
+}
+
+/**
+ * Tells whether a GPU device is open on a window.
+ *
+ * @return False for a headless run, a run with no GPU and a run with no window.
+ */
+static bool window_gpu_ready(void) { return !sys_headless && gpu_ready && sys_window; }
+
+/**
  * Keeps the window's pixel size where the render thread can read it without touching SDL's window.
  *
  * @param fallback_w The width to keep when the window gives none.
@@ -164,7 +182,7 @@ static void cache_window_size(int fallback_w, int fallback_h) {
     if (sys_window) {
         int pw = 0;
         int ph = 0;
-        if (SDL_GetWindowSizeInPixels(sys_window, &pw, &ph) && pw > 0 && ph > 0) {
+        if (window_pixel_size(&pw, &ph)) {
             w = pw;
             h = ph;
         }
@@ -173,6 +191,22 @@ static void cache_window_size(int fallback_w, int fallback_h) {
         SDL_SetAtomicInt(&cached_window_w, w);
         SDL_SetAtomicInt(&cached_window_h, h);
     }
+}
+
+/**
+ * Hands an added, removed or changed playback device to the audio hook.
+ *
+ * @param event An audio device event.
+ */
+static void audio_device_changed(const SDL_Event *event) {
+    if (!audio_device_hook || event->adevice.recording)
+        return;
+    Sys_AudioDeviceEvent kind = SYS_AUDIO_DEVICE_CHANGED;
+    if (event->type == SDL_EVENT_AUDIO_DEVICE_ADDED)
+        kind = SYS_AUDIO_DEVICE_ADDED;
+    else if (event->type == SDL_EVENT_AUDIO_DEVICE_REMOVED)
+        kind = SYS_AUDIO_DEVICE_REMOVED;
+    audio_device_hook(audio_device_context, kind, (uint32_t)event->adevice.which);
 }
 
 /**
@@ -203,14 +237,7 @@ static bool SDLCALL video_event_watch(void *userdata, SDL_Event *event) {
     case SDL_EVENT_AUDIO_DEVICE_ADDED:
     case SDL_EVENT_AUDIO_DEVICE_REMOVED:
     case SDL_EVENT_AUDIO_DEVICE_FORMAT_CHANGED:
-        if (audio_device_hook && !event->adevice.recording) {
-            Sys_AudioDeviceEvent kind;
-            if (event->type == SDL_EVENT_AUDIO_DEVICE_ADDED)
-                kind = SYS_AUDIO_DEVICE_ADDED;
-            else
-                kind = event->type == SDL_EVENT_AUDIO_DEVICE_REMOVED ? SYS_AUDIO_DEVICE_REMOVED : SYS_AUDIO_DEVICE_CHANGED;
-            audio_device_hook(audio_device_context, kind, (uint32_t)event->adevice.which);
-        }
+        audio_device_changed(event);
         break;
     case SDL_EVENT_WILL_ENTER_BACKGROUND:
         SDL_SetAtomicInt(&window_paused, 1);
@@ -271,9 +298,11 @@ static bool render_size_for(uint32_t width, uint32_t height, uint32_t *out_w, ui
  * @return True when the device holds a target of that size and the current sample count.
  */
 static bool ensure_target(uint32_t width, uint32_t height) {
-    if (target_valid && width == target_width && height == target_height && target_msaa == msaa_samples)
+    const bool held_size = width == target_width && height == target_height;
+    if (target_valid && held_size && target_msaa == msaa_samples)
         return true;
-    if (failed_width && width == failed_width && height == failed_height && msaa_samples == failed_msaa)
+    const bool refused_size = width == failed_width && height == failed_height;
+    if (failed_width && refused_size && msaa_samples == failed_msaa)
         return false;
     if (!gpu_ready)
         return false;
@@ -305,7 +334,9 @@ bool Sys_UpdateRenderResources(const R_Mesh *mesh, size_t keep) {
     if (!sys_headless) {
         if (!gpu_ready)
             return Sys_VideoFail("set render resources before GPU initialization");
-        if (keep > mesh->texture_count || keep > resources_count || (keep && !resources_ready)) {
+        const bool past_set = keep > mesh->texture_count || keep > resources_count;
+        const bool none_held = keep && !resources_ready;
+        if (past_set || none_held) {
             Sys_Log("video: kept textures are not in the current set");
             return false;
         }
@@ -335,7 +366,9 @@ static bool pass_resources_ok(const R_Pass *passes, size_t pass_count) {
 }
 
 bool Sys_SetFullscreen(bool fullscreen) {
-    return sys_headless || (sys_window && SDL_SetWindowFullscreen(sys_window, fullscreen));
+    if (sys_headless)
+        return true;
+    return sys_window && SDL_SetWindowFullscreen(sys_window, fullscreen);
 }
 
 /**
@@ -347,8 +380,7 @@ bool Sys_SetFullscreen(bool fullscreen) {
 float Sys_VideoAspect(void) {
     int width = 0;
     int height = 0;
-    if (!sys_headless && sys_window && SDL_GetWindowSizeInPixels(sys_window, &width, &height) && width > 0 &&
-        height > 0)
+    if (!sys_headless && sys_window && window_pixel_size(&width, &height))
         return (float)width / (float)height;
     return target_height ? (float)target_width / (float)target_height : 0.0f;
 }
@@ -416,7 +448,9 @@ static bool render_masked(const R_CommandList *commands) {
 }
 
 bool Sys_CaptureFrameToMemory(unsigned char **rgb, uint32_t *width, uint32_t *height) {
-    if (sys_headless || !gpu_ready || !has_frame || !rgb || !width || !height)
+    const bool no_frame = sys_headless || !gpu_ready || !has_frame;
+    const bool no_out = !rgb || !width || !height;
+    if (no_frame || no_out)
         return false;
     return gpu->read_pixels(rgb, width, height);
 }
@@ -441,7 +475,7 @@ bool Sys_CaptureFrame(const char *path) {
 
 /* Only a window the device presents to has a mode to choose: an offscreen target has no swapchain. */
 bool Sys_PresentModeSupported(Sys_PresentMode mode) {
-    if (mode > SYS_PRESENT_IMMEDIATE || sys_headless || !gpu_ready || !sys_window)
+    if (mode > SYS_PRESENT_IMMEDIATE || !window_gpu_ready())
         return false;
     return gpu->present_supported(mode);
 }
@@ -458,8 +492,10 @@ Sys_PresentMode Sys_GetPresentMode(void) { return present_mode; }
 
 bool Sys_VideoSize(uint32_t *width, uint32_t *height) {
     int w = 0, h = 0;
-    if (sys_headless || !sys_window || !width || !height || !SDL_GetWindowSizeInPixels(sys_window, &w, &h) || w < 1 ||
-        h < 1)
+    const bool no_out = !width || !height;
+    if (sys_headless || !sys_window || no_out)
+        return false;
+    if (!window_pixel_size(&w, &h))
         return false;
     *width = (uint32_t)w;
     *height = (uint32_t)h;
@@ -469,7 +505,10 @@ bool Sys_VideoSize(uint32_t *width, uint32_t *height) {
 SDL_Window *Sys_Window(void) { return sys_headless ? NULL : sys_window; }
 
 bool Sys_SetWindowSize(uint32_t width, uint32_t height) {
-    if (sys_headless || !sys_window || !width || !height || width > INT32_MAX || height > INT32_MAX)
+    const bool no_window = sys_headless || !sys_window;
+    const bool empty = !width || !height;
+    const bool huge = width > INT32_MAX || height > INT32_MAX;
+    if (no_window || empty || huge)
         return false;
     int w = (int)width, h = (int)height;
     window_within(&w, &h);
@@ -544,13 +583,13 @@ bool Sys_VideoTargetNow(char *error, size_t size) {
         return true;
     uint32_t width = 0, height = 0;
     if (!Sys_RenderTargetSize(&width, &height)) {
-        (void)snprintf(error, size, "the window has no size to make a render target for");
+        Com_Text(error, size, "the window has no size to make a render target for");
         return false;
     }
     if (ensure_target(width, height))
         return true;
-    (void)snprintf(error, size, "the device cannot make a %ux%u render target with %u samples", width, height,
-                   msaa_samples);
+    Com_Text(error, size, "the device cannot make a %ux%u render target with %u samples", width, height,
+             msaa_samples);
     return false;
 }
 
@@ -601,21 +640,21 @@ static bool backend_open(const char *renderer, const char *adapter, char *error,
     if (!gpu->open(sys_window, false, cause, sizeof cause)) {
         if (!cause[0])
             Sys_GetLastError(cause, sizeof cause);
-        (void)snprintf(error, size, "the %s device did not open: %s", renderer, cause[0] ? cause : "no reason given");
+        Com_Text(error, size, "the %s device did not open: %s", renderer, cause[0] ? cause : "no reason given");
         return false;
     }
     Sys_GpuInfo info = {0};
     (void)gpu->info(&info);
     if (!strcmp(renderer, "software") && !info.software) {
-        (void)snprintf(error, size, "the opened %s device does not report a software rasterizer",
-                       info.renderer[0] ? info.renderer : "GPU");
+        Com_Text(error, size, "the opened %s device does not report a software rasterizer",
+                 info.renderer[0] ? info.renderer : "GPU");
         return false;
     }
     if (strcmp(adapter, "auto") != 0 && !text_has(info.adapter, adapter)) {
         if (info.adapter[0])
-            (void)snprintf(error, size, "the opened device is %s, not %s", info.adapter, adapter);
+            Com_Text(error, size, "the opened device is %s, not %s", info.adapter, adapter);
         else
-            (void)snprintf(error, size, "the opened device names no adapter, so %s cannot be matched", adapter);
+            Com_Text(error, size, "the opened device names no adapter, so %s cannot be matched", adapter);
         return false;
     }
     return true;
@@ -633,17 +672,18 @@ static bool backend_open(const char *renderer, const char *adapter, char *error,
  * @return True when the new backend is in force, or already was.
  */
 bool Sys_VideoSwapBackend(const char *renderer, const char *adapter, char *error, size_t size) {
-    if (!renderer || !adapter || !error || !size)
+    const bool no_name = !renderer || !adapter;
+    if (no_name || !error || !size)
         return false;
     error[0] = '\0';
     if (!strcmp(renderer, backend_renderer) && !strcmp(adapter, backend_adapter))
         return true;
-    if (sys_headless || !sys_window || !gpu_ready) {
-        (void)snprintf(error, size, "no GPU device is open on this window");
+    if (!window_gpu_ready()) {
+        Com_Text(error, size, "no GPU device is open on this window");
         return false;
     }
     if (strlen(renderer) >= sizeof backend_renderer || strlen(adapter) >= sizeof backend_adapter) {
-        (void)snprintf(error, size, "the renderer or adapter name is too long");
+        Com_Text(error, size, "the renderer or adapter name is too long");
         return false;
     }
     if (!gpu->select(renderer, adapter, error, size)) {
@@ -655,8 +695,8 @@ bool Sys_VideoSwapBackend(const char *renderer, const char *adapter, char *error
     gpu->close();
     device_state_reset();
     if (backend_open(renderer, adapter, error, size)) {
-        (void)snprintf(backend_renderer, sizeof backend_renderer, "%s", renderer);
-        (void)snprintf(backend_adapter, sizeof backend_adapter, "%s", adapter);
+        Com_Text(backend_renderer, sizeof backend_renderer, "%s", renderer);
+        Com_Text(backend_adapter, sizeof backend_adapter, "%s", adapter);
         Sys_Log("video: backend swapped on the open window");
         return true;
     }
@@ -668,8 +708,8 @@ bool Sys_VideoSwapBackend(const char *renderer, const char *adapter, char *error
         !backend_open(backend_renderer, backend_adapter, again, sizeof again)) {
         gpu_ready = false;
         char met[256];
-        (void)snprintf(met, sizeof met, "%s", error);
-        (void)snprintf(error, size, "%s, and the previous backend did not open again: %s", met, again);
+        Com_Text(met, sizeof met, "%s", error);
+        Com_Text(error, size, "%s, and the previous backend did not open again: %s", met, again);
     }
     return false;
 }
@@ -681,6 +721,16 @@ bool Sys_SetFramesInFlight(uint32_t frames) {
 }
 
 #if defined(__linux__)
+/**
+ * Closes a file that was only read. A refusal loses nothing that was read, so it is logged and the value stands.
+ *
+ * @param file The file, or NULL for one that did not open.
+ */
+static void close_read_file(FILE *file) {
+    if (file && fclose(file) != 0)
+        Sys_Log("video: a system file did not close");
+}
+
 /**
  * Reads the number that follows a key at the start of a line.
  *
@@ -713,8 +763,7 @@ static uint64_t process_rss_bytes(void) {
     while (status && fgets(line, sizeof line, status))
         if (line_number(line, "VmRSS:", &kib))
             break;
-    if (status)
-        (void)fclose(status);
+    close_read_file(status);
     return kib * 1024u;
 }
 
@@ -730,8 +779,7 @@ static uint64_t cgroup_limit_file(const char *path) {
     uint64_t value = 0;
     if (file && fgets(line, sizeof line, file))
         (void)line_number(line, "", &value);
-    if (file)
-        (void)fclose(file);
+    close_read_file(file);
     return value;
 }
 #else
@@ -765,8 +813,7 @@ static uint64_t process_memory_limit_bytes(void) {
         else if (line_number(line, "MemTotal:", &kib))
             limit = kib * 1024u;
     }
-    if (info)
-        (void)fclose(info);
+    close_read_file(info);
     if (available)
         limit = 0;
     char path[512] = "";
@@ -777,13 +824,13 @@ static uint64_t process_memory_limit_bytes(void) {
                 char *newline = strchr(line, '\n');
                 if (newline)
                     *newline = '\0';
-                (void)snprintf(path, sizeof path, "%s", line + 3);
+                Com_Text(path, sizeof path, "%s", line + 3);
             }
-        (void)fclose(self);
+        close_read_file(self);
     }
     for (;;) {
         char file[600];
-        (void)snprintf(file, sizeof file, "/sys/fs/cgroup%s/memory.max", strcmp(path, "/") ? path : "");
+        Com_Text(file, sizeof file, "/sys/fs/cgroup%s/memory.max", strcmp(path, "/") ? path : "");
         limit = sys_prewarm_tighter(limit, cgroup_limit_file(file));
         char *slash = strrchr(path, '/');
         if (!slash || slash == path)
@@ -1093,6 +1140,12 @@ uint64_t Sys_MemoryLimit(void) {
     return limit ? limit : (uint64_t)SDL_GetSystemRAM() * 1024u * 1024u;
 }
 
+/** Reads the render size of the window. False for a window with no pixels. */
+static bool window_target_size(uint32_t *w, uint32_t *h) {
+    int window_w = 0, window_h = 0;
+    return window_pixel_size(&window_w, &window_h) && render_size_for((uint32_t)window_w, (uint32_t)window_h, w, h);
+}
+
 /**
  * Fills the draw states of the prewarm from their table (sys_pipeline_states.h).
  *
@@ -1140,27 +1193,208 @@ static bool prewarm_picture(SysBootScene *scene, uint32_t w, uint32_t h, uint32_
     return boot_scene(scene, w, h, &log);
 }
 
+/** What every frame of the prewarm draws from. */
+typedef struct PrewarmAssets {
+    const R_Mesh *mesh;
+    R_DrawState *states;
+    const bool *lit;
+    uint32_t width;
+    uint32_t height;
+} PrewarmAssets;
+
+/** How far the prewarm is. */
+typedef struct PrewarmLoop {
+    uint64_t memory_limit;
+    uint64_t memory_start;
+    uint64_t start_ns;
+    uint64_t wait_start_ns;
+    uint64_t took_ns;
+    uint32_t prepared;
+    uint32_t drawn;
+    uint32_t in_frame;
+    bool first;
+    bool last;
+    bool out_of_time;
+} PrewarmLoop;
+
+/** Cuts the states still to prepare when the memory they take leaves no room for more. */
+static void prewarm_bound_memory(PrewarmLoop *loop) {
+    const bool more = !loop->out_of_time && loop->drawn < loop->prepared;
+    if (!loop->first && more &&
+        !sys_prewarm_may_continue(loop->memory_limit, loop->memory_start, process_rss_bytes())) {
+        char note[96];
+        Com_Text(note, sizeof note, "video: pipeline prewarm bounded by memory at %u of %u states", loop->drawn,
+                 (unsigned)SYS_PIPELINE_STATES);
+        Sys_Log(note);
+        loop->prepared = loop->drawn;
+    }
+    const bool at_extra = loop->drawn == SYS_PIPELINE_STATES_FIRST && loop->drawn < loop->prepared;
+    if (!loop->out_of_time && at_extra &&
+        !sys_prewarm_may_extend(loop->memory_limit, loop->memory_start, process_rss_bytes())) {
+        Sys_Log("video: pipeline prewarm leaves the states of the previews, this driver keeps too much for each");
+        loop->prepared = loop->drawn;
+    }
+}
+
+/** Gives the count of states the next frame carries, and marks the frame as the last one when nothing is left. */
+static uint32_t prewarm_next_count(PrewarmLoop *loop) {
+    const uint32_t stop = loop->drawn < SYS_PIPELINE_STATES_FIRST && loop->prepared > SYS_PIPELINE_STATES_FIRST
+                              ? SYS_PIPELINE_STATES_FIRST
+                              : loop->prepared;
+    const uint32_t count = loop->first || loop->out_of_time
+                               ? 0
+                               : sys_prewarm_batch(SYS_PREWARM_STEP_NS, loop->took_ns, loop->in_frame,
+                                                   stop - loop->drawn);
+    loop->last = !loop->first && count == 0;
+    return count;
+}
+
+/** Submits one draw state as a pass on one pixel. */
+static bool prewarm_state_pass(R_CommandList *commands, const R_Mesh *mesh, R_DrawState *state, bool lit) {
+    /* A lit state needs normals and a light set. The set has no light in it. Its shadow tier picks the lit body. */
+    static const float normals[6][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+    static const R_LightSet no_lights = {.shadow_quality = R_SHADOW_HIGH};
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.scissor = (R_Scissor){.x = 0, .y = 0, .width = 1, .height = 1, .enabled = true};
+    pass.mesh = *mesh;
+    pass.has_mesh = true;
+    pass.draw_states = state;
+    pass.draw_state_count = 1;
+    if (lit) {
+        pass.lit = true;
+        pass.lights = &no_lights;
+        pass.mesh.normals = normals;
+    }
+    return R_SubmitPass(commands, &pass);
+}
+
+/**
+ * Draws one frame of the prewarm: the states it carries under the loading screen.
+ *
+ * @param assets What the frame draws from.
+ * @param loop How far the prewarm is.
+ * @param scene The loading screen of this frame.
+ * @param count The states the frame carries.
+ * @param frame_start_ns Receives when the frame was handed on.
+ * @return True when the frame was submitted and rendered.
+ */
+static bool prewarm_render(const PrewarmAssets *assets, const PrewarmLoop *loop, const SysBootScene *scene,
+                           uint32_t count, uint64_t *frame_start_ns) {
+    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    R_CommandList commands;
+    R_Begin(&commands, black);
+    R_Pass clear;
+    R_PassInit(&clear);
+    clear.clear_flags = loop->first ? R_CLEAR_ALL : R_CLEAR_NONE;
+    memcpy(clear.clear_color, black, sizeof black);
+    bool ok = R_SubmitPass(&commands, &clear);
+    for (uint32_t i = 0; ok && i < count; ++i)
+        ok = prewarm_state_pass(&commands, assets->mesh, &assets->states[loop->drawn + i],
+                                assets->lit[loop->drawn + i]);
+    ok = ok && (boot_extract ? extract_submit(&commands, assets->width, assets->height)
+                             : boot_submit_scene(&commands, scene, assets->width, assets->height));
+    *frame_start_ns = Sys_Nanoseconds();
+    if (loop->first && loop->wait_start_ns == 0)
+        Sys_Log("video: pipeline prewarm first frame begins");
+    frame_skipped = false;
+    SDL_PumpEvents(); /* a window shown by the platform is ready for an image once its events are handled */
+    ok = ok && Sys_Render(&commands);
+    R_Free(&commands);
+    return ok;
+}
+
+/**
+ * Waits a moment after a frame that got no swapchain image, so it is tried again.
+ *
+ * @param loop How far the prewarm is.
+ * @return False when the wait has run out, and the rest of the prewarm stays lazy.
+ */
+static bool prewarm_wait_for_image(PrewarmLoop *loop) {
+    if (loop->wait_start_ns == 0)
+        loop->wait_start_ns = Sys_Nanoseconds();
+    if (sys_prewarm_out_of_time(Sys_Nanoseconds(), loop->wait_start_ns, SYS_PREWARM_WINDOW_NS)) {
+        Sys_Log("video: pipeline prewarm stopped, the window or the GPU gave no room for a frame");
+        return false;
+    }
+    SDL_Delay(5);
+    loop->last = false; /* the last frame is drawn again too, the loop must not end on its skipped try */
+    return true;
+}
+
+/** Counts a frame that was drawn and stops the states when their time is spent. */
+static void prewarm_count_frame(PrewarmLoop *loop, uint32_t count, uint64_t frame_start_ns) {
+    loop->wait_start_ns = 0;
+    loop->took_ns = Sys_Nanoseconds() - frame_start_ns;
+    if (loop->drawn == 0 && count == 0 && loop->first) { /* the first frame builds the targets and the first shader */
+        char note[96];
+        Com_Text(note, sizeof note, "video: pipeline prewarm first frame took %llu ms",
+                 (unsigned long long)(loop->took_ns / 1000000u));
+        Sys_Log(note);
+    }
+    loop->drawn += count;
+    loop->in_frame = count;
+    loop->first = false;
+    if (!loop->out_of_time && loop->drawn < loop->prepared &&
+        sys_prewarm_out_of_time(Sys_Nanoseconds(), loop->start_ns, SYS_PREWARM_BUDGET_NS)) {
+        loop->out_of_time = true;
+        char note[96];
+        Com_Text(note, sizeof note, "video: pipeline prewarm drew %u of %u states within its time", loop->drawn,
+                 loop->prepared);
+        Sys_Log(note);
+    }
+}
+
+/**
+ * Runs the frames of the prewarm. The first clears the target and draws the empty bar. Each later frame carries as many
+ * states as fit in a progress step of wall time (sys_prewarm_pace.h) and draws the bar again over the last one (each text
+ * over a black patch, so the old one is covered), with no clear, so a slow device does not clear a full target for every
+ * state. The last frame shows the full bar, after the states or when the loop ran out of its time, and the states not
+ * drawn are built when first used.
+ *
+ * @param assets What the frames draw from.
+ * @param loop How far the prewarm is.
+ * @return True when the frames drew, or when the loop ended early on time or memory.
+ */
+static bool prewarm_frames(const PrewarmAssets *assets, PrewarmLoop *loop) {
+    bool ok = true;
+    while (ok && !loop->last) {
+        prewarm_bound_memory(loop);
+        const uint32_t count = prewarm_next_count(loop);
+        SysBootScene scene = {0};
+        if (!prewarm_picture(&scene, assets->width, assets->height, loop->drawn, loop->prepared, loop->last))
+            return false;
+        uint64_t frame_start_ns = 0;
+        ok = prewarm_render(assets, loop, &scene, count, &frame_start_ns);
+        if (ok && frame_skipped) {
+            /* No swapchain image yet: try this frame again for a short while, then leave the rest of the prewarm lazy. */
+            if (!prewarm_wait_for_image(loop))
+                break;
+            continue;
+        }
+        prewarm_count_frame(loop, count, frame_start_ns);
+    }
+    return ok;
+}
+
 /**
  * Draws each prewarm draw state once, a frame at a time, under the loading bar (sys_boot_bar.h). A device that builds
  * a state's shader when it first runs it (a software Vulkan, a GL driver) takes seconds on a slow core for each new
  * state and stalls a frame mid game. Each state is drawn as a triangle of each winding on one pixel, and the frame shows
  * the loading screen on black filled to the states drawn before it, so a slow start shows smooth progress. A last frame
- * shows the full bar. The states stop when the memory taken is half the room the process had, or when their time is spent. The rest
- * are made when first used.
+ * shows the full bar. The states stop when the memory taken is half the room the process had, or when their time is
+ * spent. The rest are made when first used.
  *
  * @return True when the frames drew, or when the loop ended early on time or memory.
  */
 static bool prewarm_pipelines(void) {
-    if (sys_headless || !gpu_ready || !sys_window)
+    if (!window_gpu_ready())
         return false;
     enum { kStates = SYS_PIPELINE_STATES };
     const uint64_t memory_limit = process_memory_limit_bytes();
     const uint64_t memory_start = process_rss_bytes();
-    uint32_t prepared = kStates;
-    int window_w = 0, window_h = 0;
     uint32_t w = 0, h = 0;
-    if (!SDL_GetWindowSizeInPixels(sys_window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
-        !render_size_for((uint32_t)window_w, (uint32_t)window_h, &w, &h))
+    if (!window_target_size(&w, &h))
         return Sys_VideoFail("size the prewarm frames");
     if (!prewarm_font_upload())
         return false;
@@ -1171,9 +1405,6 @@ static bool prewarm_pipelines(void) {
         {.position = {-1.0f, 3.0f, 0.5f}, .color = {0, 0, 0, 1}},  {.position = {-1.0f, -1.0f, 0.5f}, .color = {0, 0, 0, 1}},
         {.position = {-1.0f, 3.0f, 0.5f}, .color = {0, 0, 0, 1}},  {.position = {3.0f, -1.0f, 0.5f}, .color = {0, 0, 0, 1}}};
     static const uint32_t indices[6] = {0, 1, 2, 3, 4, 5};
-    /* A lit state needs normals and a light set. The set has no light in it. Its shadow tier picks the lit body. */
-    static const float normals[6][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
-    static const R_LightSet no_lights = {.shadow_quality = R_SHADOW_HIGH};
     static const R_Material material = {.texture_index = R_TEXTURE_NONE, .alpha_mode = R_ALPHA_OPAQUE};
     static const R_Batch batch = {.first_index = 0, .index_count = 6, .material_index = 0, .draw_state_index = 0};
     const R_Mesh mesh = {.vertices = vertices, .vertex_count = 6, .indices = indices, .index_count = 6,
@@ -1186,115 +1417,19 @@ static bool prewarm_pipelines(void) {
         SDL_free(states);
         return false;
     }
-    bool ok = true;
-    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-    /* The first frame clears the target and draws the empty bar. Each later frame carries as many states as fit in a
-     * progress step of wall time (sys_prewarm_pace.h) and draws the bar again over the last one (each text over a black
-     * patch, so the old one is covered), with no clear, so a slow device does not clear a full target for every state.
-     * The last frame shows the full bar, after the states or when the loop ran out of its time, and the states not drawn
-     * are built when first used. */
-    const uint64_t loop_start_ns = Sys_Nanoseconds();
-    uint32_t drawn = 0, in_frame = 0;
-    uint64_t took_ns = 0, wait_start_ns = 0;
-    bool first = true, last = false, out_of_time = false;
-    while (ok && !last) {
-        if (!first && !out_of_time && drawn < prepared &&
-            !sys_prewarm_may_continue(memory_limit, memory_start, process_rss_bytes())) {
-            char note[96];
-            (void)snprintf(note, sizeof note, "video: pipeline prewarm bounded by memory at %u of %u states", drawn,
-                           (unsigned)kStates);
-            Sys_Log(note);
-            prepared = drawn;
-        }
-        const bool at_extra = drawn == SYS_PIPELINE_STATES_FIRST && drawn < prepared;
-        if (!out_of_time && at_extra && !sys_prewarm_may_extend(memory_limit, memory_start, process_rss_bytes())) {
-            Sys_Log("video: pipeline prewarm leaves the states of the previews, this driver keeps too much for each");
-            prepared = drawn;
-        }
-        const uint32_t stop = drawn < SYS_PIPELINE_STATES_FIRST && prepared > SYS_PIPELINE_STATES_FIRST
-                                  ? SYS_PIPELINE_STATES_FIRST
-                                  : prepared;
-        const uint32_t count =
-            first || out_of_time ? 0 : sys_prewarm_batch(SYS_PREWARM_STEP_NS, took_ns, in_frame, stop - drawn);
-        last = !first && count == 0;
-        SysBootScene scene = {0};
-        if (!prewarm_picture(&scene, w, h, drawn, prepared, last)) {
-            ok = false;
-            break;
-        }
-        R_CommandList commands;
-        R_Begin(&commands, black);
-        R_Pass clear;
-        R_PassInit(&clear);
-        clear.clear_flags = first ? R_CLEAR_ALL : R_CLEAR_NONE;
-        memcpy(clear.clear_color, black, sizeof black);
-        ok = R_SubmitPass(&commands, &clear);
-        for (uint32_t i = 0; ok && i < count; ++i) {
-            R_Pass pass;
-            R_PassInit(&pass);
-            pass.scissor = (R_Scissor){.x = 0, .y = 0, .width = 1, .height = 1, .enabled = true};
-            pass.mesh = mesh;
-            pass.has_mesh = true;
-            pass.draw_states = &states[drawn + i];
-            pass.draw_state_count = 1;
-            if (lit[drawn + i]) {
-                pass.lit = true;
-                pass.lights = &no_lights;
-                pass.mesh.normals = normals;
-            }
-            ok = R_SubmitPass(&commands, &pass);
-        }
-        ok = ok && (boot_extract ? extract_submit(&commands, w, h) : boot_submit_scene(&commands, &scene, w, h));
-        const uint64_t frame_start_ns = Sys_Nanoseconds();
-        if (first && wait_start_ns == 0)
-            Sys_Log("video: pipeline prewarm first frame begins");
-        frame_skipped = false;
-        SDL_PumpEvents(); /* a window shown by the platform is ready for an image once its events are handled */
-        ok = ok && Sys_Render(&commands);
-        R_Free(&commands);
-        if (ok && frame_skipped) {
-            /* No swapchain image yet: try this frame again for a short while, then leave the rest of the prewarm lazy. */
-            if (wait_start_ns == 0)
-                wait_start_ns = Sys_Nanoseconds();
-            if (sys_prewarm_out_of_time(Sys_Nanoseconds(), wait_start_ns, SYS_PREWARM_WINDOW_NS)) {
-                Sys_Log("video: pipeline prewarm stopped, the window or the GPU gave no room for a frame");
-                break;
-            }
-            SDL_Delay(5);
-            last = false; /* the last frame is drawn again too, the loop must not end on its skipped try */
-            continue;
-        }
-        wait_start_ns = 0;
-        took_ns = Sys_Nanoseconds() - frame_start_ns;
-        if (drawn == 0 && count == 0 && first) { /* the first frame builds the targets and the first shader: name its cost */
-            char note[96];
-            (void)snprintf(note, sizeof note, "video: pipeline prewarm first frame took %llu ms",
-                           (unsigned long long)(took_ns / 1000000u));
-            Sys_Log(note);
-        }
-        drawn += count;
-        in_frame = count;
-        first = false;
-        if (!out_of_time && drawn < prepared &&
-            sys_prewarm_out_of_time(Sys_Nanoseconds(), loop_start_ns, SYS_PREWARM_BUDGET_NS)) {
-            out_of_time = true;
-            char note[96];
-            (void)snprintf(note, sizeof note, "video: pipeline prewarm drew %u of %u states within its time", drawn,
-                           prepared);
-            Sys_Log(note);
-        }
-    }
+    const PrewarmAssets assets = {.mesh = &mesh, .states = states, .lit = lit, .width = w, .height = h};
+    PrewarmLoop loop = {.memory_limit = memory_limit, .memory_start = memory_start, .start_ns = Sys_Nanoseconds(),
+                        .prepared = kStates, .first = true};
+    const bool ok = prewarm_frames(&assets, &loop);
     SDL_free(states);
     return ok;
 }
 
 bool Sys_VideoDrawLoadingBar(const SysBootLog *log) {
-    if (sys_headless || !gpu_ready || !sys_window)
+    if (!window_gpu_ready())
         return true;
-    int window_w = 0, window_h = 0;
     uint32_t w = 0, h = 0;
-    if (!SDL_GetWindowSizeInPixels(sys_window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
-        !render_size_for((uint32_t)window_w, (uint32_t)window_h, &w, &h))
+    if (!window_target_size(&w, &h))
         return false;
     if (!boot_font_upload())
         return false;
@@ -1318,21 +1453,12 @@ bool Sys_VideoDrawLoadingBar(const SysBootLog *log) {
     return ok;
 }
 
-/** Reads the render size of the window. False for a window with no pixels. */
-static bool extract_target_size(uint32_t *w, uint32_t *h) {
-    int window_w = 0, window_h = 0;
-    if (!SDL_GetWindowSizeInPixels(sys_window, &window_w, &window_h))
-        return false;
-    const bool shown = window_w > 0 && window_h > 0;
-    return shown && render_size_for((uint32_t)window_w, (uint32_t)window_h, w, h);
-}
-
 bool Sys_VideoDrawExtract(void) {
     const bool drawable = !sys_headless && gpu_ready;
     if (!drawable || !sys_window || !boot_extract)
         return true;
     uint32_t w = 0, h = 0;
-    if (!extract_target_size(&w, &h))
+    if (!window_target_size(&w, &h))
         return false;
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     R_CommandList commands;
@@ -1352,7 +1478,8 @@ bool Sys_VideoDrawExtract(void) {
 }
 
 bool Sys_VideoPresentRgba(const uint8_t *rgba, uint32_t width, uint32_t height) {
-    if (sys_headless || !gpu_ready || !sys_window || !rgba || !width || !height)
+    const bool no_picture = !rgba || !width || !height;
+    if (!window_gpu_ready() || no_picture)
         return false;
     static const uint32_t quad_indices[6] = {0, 1, 2, 0, 2, 3};
     const R_Texture tex = {
@@ -1424,10 +1551,13 @@ bool Sys_PrewarmPipelines(void) {
     return ok;
 }
 
-bool Sys_GetDisplayInfo(Sys_DisplayInfo *info) {
-    if (!info || sys_headless || !sys_window)
-        return false;
-    *info = (Sys_DisplayInfo){0};
+/**
+ * Counts the displays and finds the one the window is on.
+ *
+ * @param info Receives the count and the index of the window's display.
+ * @return The window's display, 0 when SDL gives none.
+ */
+static SDL_DisplayID describe_window_monitor(Sys_DisplayInfo *info) {
     int count = 0;
     SDL_DisplayID *displays = SDL_GetDisplays(&count);
     info->monitor_count = count > 0 ? (uint32_t)count : 0u;
@@ -1436,6 +1566,14 @@ bool Sys_GetDisplayInfo(Sys_DisplayInfo *info) {
         if (displays[i] == current)
             info->monitor = (uint32_t)i;
     SDL_free(displays);
+    return current;
+}
+
+bool Sys_GetDisplayInfo(Sys_DisplayInfo *info) {
+    if (!info || sys_headless || !sys_window)
+        return false;
+    *info = (Sys_DisplayInfo){0};
+    const SDL_DisplayID current = describe_window_monitor(info);
     const SDL_DisplayMode *mode = current ? SDL_GetCurrentDisplayMode(current) : NULL;
     if (mode) {
         info->desktop_width = mode->w > 0 ? (uint32_t)mode->w : 0u;
@@ -1497,6 +1635,20 @@ void Sys_SetLifecycleHook(Sys_LifecycleHook hook, void *context) {
 }
 uint64_t Sys_LifecycleEpoch(void) { return lifecycle_epoch; }
 
+/** Describes one display: its name, its current mode and whether it is the primary one. */
+static void describe_monitor(Sys_MonitorInfo *m, SDL_DisplayID display, SDL_DisplayID primary) {
+    *m = (Sys_MonitorInfo){0};
+    const char *name = SDL_GetDisplayName(display);
+    Com_Text(m->name, sizeof(m->name), "%s", name ? name : "");
+    const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(display);
+    if (mode) {
+        m->width = mode->w > 0 ? (uint32_t)mode->w : 0u;
+        m->height = mode->h > 0 ? (uint32_t)mode->h : 0u;
+        m->refresh_hz = mode->refresh_rate;
+    }
+    m->primary = display == primary;
+}
+
 bool Sys_GetTopology(Sys_MonitorInfo *monitors, size_t capacity, size_t *count, char *renderer, size_t renderer_size,
                      char *adapter, size_t adapter_size) {
     if (sys_headless || !sys_window || !count)
@@ -1507,26 +1659,15 @@ bool Sys_GetTopology(Sys_MonitorInfo *monitors, size_t capacity, size_t *count, 
         return Sys_VideoFail("list displays");
     const SDL_DisplayID primary = SDL_GetPrimaryDisplay();
     *count = (size_t)total;
-    for (int i = 0; monitors && (size_t)i < capacity && i < total; ++i) {
-        Sys_MonitorInfo *m = &monitors[i];
-        *m = (Sys_MonitorInfo){0};
-        const char *name = SDL_GetDisplayName(displays[i]);
-        (void)snprintf(m->name, sizeof(m->name), "%s", name ? name : "");
-        const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(displays[i]);
-        if (mode) {
-            m->width = mode->w > 0 ? (uint32_t)mode->w : 0u;
-            m->height = mode->h > 0 ? (uint32_t)mode->h : 0u;
-            m->refresh_hz = mode->refresh_rate;
-        }
-        m->primary = displays[i] == primary;
-    }
+    for (int i = 0; monitors && (size_t)i < capacity && i < total; ++i)
+        describe_monitor(&monitors[i], displays[i], primary);
     SDL_free(displays);
     Sys_GpuInfo described = {0};
     const bool known = gpu_ready && gpu->info(&described);
     if (renderer && renderer_size)
-        (void)snprintf(renderer, renderer_size, "%s", known ? described.renderer : "");
+        Com_Text(renderer, renderer_size, "%s", known ? described.renderer : "");
     if (adapter && adapter_size)
-        (void)snprintf(adapter, adapter_size, "%s", known ? described.adapter : "");
+        Com_Text(adapter, adapter_size, "%s", known ? described.adapter : "");
     return true;
 }
 
@@ -1544,71 +1685,130 @@ static bool window_enter_fullscreen(const Sys_WindowPlan *plan) {
            SDL_SetWindowFullscreen(sys_window, true);
 }
 
+/** The window as it was before a display request, which a refused request puts back. */
+typedef struct WindowState {
+    SDL_DisplayMode mode;
+    int width;
+    int height;
+    bool fullscreen;
+    bool exclusive;
+} WindowState;
+
+/** Keeps the fullscreen state, the fullscreen mode and the size of the window. */
+static void window_state_hold(WindowState *held) {
+    *held = (WindowState){.fullscreen = (SDL_GetWindowFlags(sys_window) & SDL_WINDOW_FULLSCREEN) != 0};
+    const SDL_DisplayMode *mode = SDL_GetWindowFullscreenMode(sys_window);
+    held->exclusive = mode != NULL;
+    if (mode)
+        held->mode = *mode;
+    (void)SDL_GetWindowSize(sys_window, &held->width, &held->height);
+}
+
+/** Puts the window back. Each step is tried even after one is refused, and the refusal that was met stays reported. */
+static void window_state_restore(const WindowState *held) {
+    (void)SDL_SetWindowFullscreen(sys_window, false);
+    (void)SDL_SyncWindow(sys_window);
+    if (held->width > 0 && held->height > 0) {
+        (void)SDL_SetWindowSize(sys_window, held->width, held->height);
+        (void)SDL_SyncWindow(sys_window);
+    }
+    (void)SDL_SetWindowFullscreenMode(sys_window, held->exclusive ? &held->mode : NULL);
+    if (held->fullscreen) {
+        (void)SDL_SetWindowFullscreen(sys_window, true);
+        (void)SDL_SyncWindow(sys_window);
+    }
+}
+
+/** Gives the window the size a request asks for. */
+static bool window_request_size(const Sys_DisplayRequest *request) {
+    const bool fits = request->width <= INT32_MAX && request->height <= INT32_MAX;
+    int wanted_w = fits ? (int)request->width : 0;
+    int wanted_h = fits ? (int)request->height : 0;
+    window_within(&wanted_w, &wanted_h);
+    return fits && SDL_SetWindowSize(sys_window, wanted_w, wanted_h) && SDL_SyncWindow(sys_window);
+}
+
+/**
+ * Moves the window to the state of a plan.
+ *
+ * @param request The request, for its window size.
+ * @param plan The fullscreen state asked for.
+ * @param keeps_window True when the window already is in that state.
+ * @return True when the window took every step.
+ */
+static bool window_apply_plan(const Sys_DisplayRequest *request, const Sys_WindowPlan *plan, bool keeps_window) {
+    if (keeps_window)
+        return true;
+    /* A window size only takes while windowed, so leave fullscreen first and enter it last. */
+    if (!SDL_SetWindowFullscreen(sys_window, false) || !SDL_SyncWindow(sys_window))
+        return false;
+    const bool sized = request->width && request->height;
+    if (sized && !window_request_size(request))
+        return false;
+    if (!plan->fullscreen)
+        return true;
+    return window_enter_fullscreen(plan) && SDL_SyncWindow(sys_window);
+}
+
+/** Makes the render target the window state asks for now, so a size the device cannot make fails here. */
+static bool display_target_now(void) {
+    uint32_t pixel_w = 0, pixel_h = 0, target_w = 0, target_h = 0;
+    if (!gpu_ready || !Sys_VideoSize(&pixel_w, &pixel_h))
+        return true;
+    if (!render_size_for(pixel_w, pixel_h, &target_w, &target_h))
+        return Sys_VideoFail("apply display render size");
+    return ensure_target(target_w, target_h);
+}
+
+/**
+ * Applies a request whose window and mode were checked, and puts the old state back when a step is refused.
+ *
+ * @param request The request.
+ * @return True when the window and the render target took the request.
+ */
+static bool display_apply_window(const Sys_DisplayRequest *request) {
+    WindowState held;
+    window_state_hold(&held);
+    Sys_WindowPlan plan = {0};
+    (void)Sys_WindowPlanFor(request->mode, &plan);
+    const uint32_t old_fixed_w = fixed_width, old_fixed_h = fixed_height;
+    /* A window already in the fullscreen state asked for stays in it: a repeated request never shows the desktop. */
+    const bool keeps_window = plan.fullscreen && held.fullscreen && plan.exclusive == held.exclusive;
+    bool ok = window_apply_plan(request, &plan, keeps_window);
+    if (ok) {
+        fixed_width = fixed_height = 0;
+        ok = display_target_now();
+    } else {
+        (void)Sys_VideoFail("apply display window");
+    }
+    if (!ok) {
+        fixed_width = old_fixed_w;
+        fixed_height = old_fixed_h;
+        if (!keeps_window)
+            window_state_restore(&held);
+    }
+    return ok;
+}
+
+/** Refuses a request that has no window to act on or names no window mode. */
+static bool display_request_valid(const Sys_DisplayRequest *request) {
+    if (!request || sys_headless || !sys_window) {
+        Com_Text(last_error, sizeof(last_error), "video: apply display: no window");
+        return false;
+    }
+    if (!Sys_WindowPlanFor(request->mode, &(Sys_WindowPlan){0})) {
+        Com_Text(last_error, sizeof(last_error), "video: apply display: no such window mode");
+        return false;
+    }
+    return true;
+}
+
 bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, char *error, size_t error_size) {
     if (error && error_size)
         error[0] = '\0';
-    bool ok = true;
-    if (!request || sys_headless || !sys_window) {
-        (void)snprintf(last_error, sizeof(last_error), "video: apply display: no window");
-        ok = false;
-    } else if (!Sys_WindowPlanFor(request->mode, &(Sys_WindowPlan){0})) {
-        (void)snprintf(last_error, sizeof(last_error), "video: apply display: no such window mode");
-        ok = false;
-    }
-    if (ok) {
-        const bool was_fullscreen = (SDL_GetWindowFlags(sys_window) & SDL_WINDOW_FULLSCREEN) != 0;
-        SDL_DisplayMode old_mode;
-        const SDL_DisplayMode *held_mode = SDL_GetWindowFullscreenMode(sys_window);
-        const bool was_exclusive = held_mode != NULL;
-        if (held_mode)
-            old_mode = *held_mode;
-        Sys_WindowPlan plan = {0};
-        (void)Sys_WindowPlanFor(request->mode, &plan);
-        int old_w = 0, old_h = 0;
-        (void)SDL_GetWindowSize(sys_window, &old_w, &old_h);
-        const uint32_t old_fixed_w = fixed_width, old_fixed_h = fixed_height;
-        /* A window already in the fullscreen state asked for stays in it: a repeated request never shows the desktop. */
-        const bool keeps_window = plan.fullscreen && was_fullscreen && plan.exclusive == was_exclusive;
-        /* A window size only takes while windowed, so leave fullscreen first and enter it last. */
-        ok = keeps_window || (SDL_SetWindowFullscreen(sys_window, false) && SDL_SyncWindow(sys_window));
-        if (ok && !keeps_window && request->width && request->height) {
-            ok = request->width <= INT32_MAX && request->height <= INT32_MAX;
-            int wanted_w = ok ? (int)request->width : 0;
-            int wanted_h = ok ? (int)request->height : 0;
-            window_within(&wanted_w, &wanted_h);
-            ok = ok && SDL_SetWindowSize(sys_window, wanted_w, wanted_h) && SDL_SyncWindow(sys_window);
-        }
-        if (ok && !keeps_window && plan.fullscreen)
-            ok = window_enter_fullscreen(&plan) && SDL_SyncWindow(sys_window);
-        if (!ok)
-            (void)Sys_VideoFail("apply display window");
-        if (ok)
-            fixed_width = fixed_height = 0;
-        /* Make the render target the new state asks for now, so a size the device cannot make fails here. */
-        uint32_t pixel_w = 0, pixel_h = 0, target_w = 0, target_h = 0;
-        if (ok && gpu_ready && Sys_VideoSize(&pixel_w, &pixel_h))
-            ok = render_size_for(pixel_w, pixel_h, &target_w, &target_h) ? ensure_target(target_w, target_h)
-                                                                         : Sys_VideoFail("apply display render size");
-        if (!ok) {
-            fixed_width = old_fixed_w;
-            fixed_height = old_fixed_h;
-            if (!keeps_window) {
-                (void)SDL_SetWindowFullscreen(sys_window, false);
-                (void)SDL_SyncWindow(sys_window);
-                if (old_w > 0 && old_h > 0) {
-                    (void)SDL_SetWindowSize(sys_window, old_w, old_h);
-                    (void)SDL_SyncWindow(sys_window);
-                }
-                (void)SDL_SetWindowFullscreenMode(sys_window, was_exclusive ? &old_mode : NULL);
-                if (was_fullscreen) {
-                    (void)SDL_SetWindowFullscreen(sys_window, true);
-                    (void)SDL_SyncWindow(sys_window);
-                }
-            }
-        }
-    }
+    const bool ok = display_request_valid(request) && display_apply_window(request);
     if (!ok && error && error_size)
-        (void)snprintf(error, error_size, "%s", last_error);
+        Com_Text(error, error_size, "%s", last_error);
     cache_window_size(0, 0);
     return ok;
 }
@@ -1619,7 +1819,8 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, char *error, size_t err
  * @return True when shown, or when the device has no swapchain to show it on.
  */
 static bool present_masked(void) {
-    if (sys_headless || !gpu_ready || !has_frame || !target_valid)
+    const bool no_target = !has_frame || !target_valid;
+    if (sys_headless || !gpu_ready || no_target)
         return false;
     Sys_VideoStageSet("present");
     const bool ok = gpu->present(present_mode);
@@ -1637,7 +1838,8 @@ bool Sys_CapturePending(void) { return gpu_ready && gpu->capture_pending(); }
 /* Reads the armed capture when its frame has finished on the GPU. It never waits: false means not ready yet or nothing
  * armed, and the caller asks again after a later frame. */
 bool Sys_ReadArmedCapture(unsigned char **out_rgb, uint32_t *out_w, uint32_t *out_h) {
-    if (!out_rgb || !out_w || !out_h || !gpu_ready)
+    const bool no_out = !out_rgb || !out_w || !out_h;
+    if (no_out || !gpu_ready)
         return false;
     return gpu->read_armed(out_rgb, out_w, out_h);
 }
@@ -1664,8 +1866,8 @@ void Sys_VideoShutdown(void) {
         gpu->close();
         (void)gpu->select("auto", "auto", ignored, sizeof ignored);
     }
-    (void)snprintf(backend_renderer, sizeof backend_renderer, "auto");
-    (void)snprintf(backend_adapter, sizeof backend_adapter, "auto");
+    Com_Text(backend_renderer, sizeof backend_renderer, "auto");
+    Com_Text(backend_adapter, sizeof backend_adapter, "auto");
     if (sys_window)
         SDL_DestroyWindow(sys_window);
     gpu = NULL;
@@ -1717,16 +1919,43 @@ static bool run_startup_task(void) {
  */
 static bool auto_window_size(SDL_DisplayID display, uint32_t *width, uint32_t *height) {
     SDL_Rect usable;
-    if (!display || !SDL_GetDisplayUsableBounds(display, &usable) || usable.w < 1 || usable.h < 1 ||
-        !Sys_AutoWindowSize((uint32_t)usable.w, (uint32_t)usable.h, width, height))
+    const bool bounded = display && SDL_GetDisplayUsableBounds(display, &usable) && usable.w > 0;
+    const bool sized = bounded && usable.h > 0 &&
+                       Sys_AutoWindowSize((uint32_t)usable.w, (uint32_t)usable.h, width, height);
+    if (!sized)
         return Sys_VideoFail("size the automatic window");
     return true;
 }
 
 bool Sys_WindowAutoSize(uint32_t *width, uint32_t *height) {
-    if (sys_headless || !sys_window || !width || !height)
+    const bool no_out = !width || !height;
+    if (sys_headless || !sys_window || no_out)
         return false;
     return auto_window_size(SDL_GetDisplayForWindow(sys_window), width, height);
+}
+
+/**
+ * Creates the window of the start and enters the fullscreen state of its plan.
+ *
+ * @param title The window title.
+ * @param width The window width.
+ * @param height The window height.
+ * @param plan The fullscreen state from the first frame.
+ * @return True when the window exists.
+ */
+static bool window_create(const char *title, int width, int height, const Sys_WindowPlan *plan) {
+    sys_window = SDL_CreateWindow(title, width, height,
+                                  Sys_GpuWindowFlags() | (plan->fullscreen ? SDL_WINDOW_FULLSCREEN : 0u));
+    if (!sys_window)
+        return Sys_VideoFail("create window");
+    if (plan->fullscreen) {
+        /* The start frames are laid out for the size the window has, so wait for the platform to give it. */
+        if (!window_enter_fullscreen(plan))
+            Sys_Log("video: fullscreen is refused, keeping the current window");
+        else if (!SDL_SyncWindow(sys_window))
+            Sys_Log("video: the fullscreen window has not settled yet");
+    }
+    return true;
 }
 
 /**
@@ -1756,17 +1985,8 @@ static bool video_init_masked(const char *title, int width, int height, Sys_Wind
         height = (int)auto_h;
     }
     window_within(&width, &height);
-    sys_window = SDL_CreateWindow(title, width, height,
-                                  Sys_GpuWindowFlags() | (plan.fullscreen ? SDL_WINDOW_FULLSCREEN : 0u));
-    if (!sys_window)
-        return Sys_VideoFail("create window");
-    if (plan.fullscreen) {
-        /* The start frames are laid out for the size the window has, so wait for the platform to give it. */
-        if (!window_enter_fullscreen(&plan))
-            Sys_Log("video: fullscreen is refused, keeping the current window");
-        else if (!SDL_SyncWindow(sys_window))
-            Sys_Log("video: the fullscreen window has not settled yet");
-    }
+    if (!window_create(title, width, height, &plan))
+        return false;
     cache_window_size(width, height);
     (void)SDL_AddEventWatch(video_event_watch, NULL);
     gpu = Sys_GpuBackend();

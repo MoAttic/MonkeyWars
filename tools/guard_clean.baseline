@@ -125,7 +125,6 @@ clean.boolean-chain code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 2
 clean.boolean-chain code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c 2
 clean.boolean-chain code/game/src/PICKUP/PICKUP_APPLYSPECIALPICKUP.c 4
 clean.boolean-chain code/sys/sys_game_entry.c 1
-clean.boolean-chain code/sys/sys_video.c 21
 clean.boolean-chain code/ui/binding_menu.c 1
 clean.boolean-chain code/ui/button_icons.c 2
 clean.boolean-chain code/ui/menu_rock.c 2
@@ -274,7 +273,6 @@ clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c 7
 clean.function-complexity code/game/src/PICKUP/PICKUP_APPLYSPECIALPICKUP.c 3
 clean.function-complexity code/game/src/PICKUP/PICKUP_CANCOLLECT.c 6
-clean.function-complexity code/sys/sys_video.c 69
 clean.function-complexity code/ui/menu_rock.c 1
 clean.function-complexity code/ui/mwui_theme.c 31
 clean.function-complexity code/ui/screens/options_rows.c 60
@@ -304,7 +302,6 @@ clean.no-void-error-discard code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c 1
 clean.no-void-error-discard code/game/src/MULTI/VARIABLE/MULTI_ADJUSTTYPEDMENUVARIABLE.c 3
 clean.no-void-error-discard code/game/src/NET/NET_GAME.c 3
 clean.no-void-error-discard code/game/src/WEAPONS/TESTS/test_minigun_uv_golden.c 4
-clean.no-void-error-discard code/sys/sys_video.c 32
 clean.no-void-error-discard code/ui/portrait_key.h 2
 clean.no-void-error-discard code/ui/screens/console_frame.c 1
 clean.no-void-error-discard code/ui/screens/match_screens.c 5

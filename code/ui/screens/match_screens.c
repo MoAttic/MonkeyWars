@@ -9,6 +9,7 @@
 
 #include "match_ids.h"
 #include "motech/gamemode.h"
+#include "ui/menu_transition.h"
 #include "ui/screens/action_pair.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/graphic_row.h"
@@ -63,7 +64,8 @@ static const MwuiNode setup_console[] = {PAGE_SETUP_CONSOLE(setup_left)};
 static const MwuiNode console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(match_console)};
 static const MwuiNode setup_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(setup_console)};
 
-/* The lower bay is a window on the arena the game draws, or for a Gauntlet, which has no one arena, empty glass. */
+/* The lower bay is a window on the arena the game draws. Without one it is empty glass, and on the map page a Gauntlet, which has no one
+ * arena, stands the emblem of the mode in that glass. */
 static const MwuiNode bay_arena[] = {PAGE_ARENA_BAY(MATCH_VIEW_ARENA)};
 static const MwuiNode bay_empty[] = {PAGE_GAUNTLET_BAY};
 /* The lower bay for RANDOM: the question mark of the grid, larger. */
@@ -142,6 +144,35 @@ static void build_arrows(int row, MwuiCells box, ArrowSize size, const MwuiHold 
         out[i].hold = hold[i];
         out[i].pane = 1;
     }
+}
+
+/** The middle of the emblem of a Gauntlet in the lower bay, how much larger its model stands there than on the options, and the side of
+ * the totem that stands for a mode with no model. */
+static constexpr float EMBLEM_X = 51.0f, EMBLEM_Y = 167.5f, EMBLEM_SIZE = 1.4f, EMBLEM_SIDE = 48.0f;
+
+/** How far the emblem of the mode is in, 0 to 1. */
+static float s_emblem;
+
+float UI_MatchEmblemShare(void) {
+    return s_emblem;
+}
+
+/**
+ * Builds the lower bay of a Gauntlet on the map page: the glass of the empty bay without its dots, and on it the totem of a mode that has
+ * no model. The game draws a model. An alpha of 0 draws a picture whole, so there is none before the fade starts.
+ * @return The page of the bay.
+ */
+static MwuiNode emblem_bay(void) {
+    static MwuiNode nodes[3];
+    const int alpha = (int)(s_emblem * (float)HEAD_ALPHA);
+    int count = 0;
+    nodes[count++] = bay_empty[0];
+    nodes[count++] = bay_empty[1];
+    if (match_state.mode.model < 0 && alpha > 0) {
+        const MwuiCells at = {EMBLEM_X - 0.5f * EMBLEM_SIDE, EMBLEM_Y - 0.5f * EMBLEM_SIDE, EMBLEM_SIDE, EMBLEM_SIDE};
+        nodes[count++] = page_picture(UI_ASSETS_TOTEM_KEY, at, alpha);
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
 }
 
 /**
@@ -616,6 +647,9 @@ static const MwuiNode *build_maps(void *state, int *focus_id) {
     }
     strap = (MwuiStep){.right = MATCH_ROW_ENTRY + match_state.entry};
     aim_grid(*focus_id == 0);
+    if (*focus_id == 0 || match_state.entry != MATCH_ENTRY_GAUNTLET) {
+        s_emblem = 0.0f;
+    }
     if (*focus_id == 0) {
         *focus_id = MATCH_ROW_ENTRY + match_state.entry;
     }
@@ -624,7 +658,7 @@ static const MwuiNode *build_maps(void *state, int *focus_id) {
         return nullptr;
     }
     pages[0] = setup_page;
-    pages[1] = bay_page();
+    pages[1] = match_state.entry == MATCH_ENTRY_GAUNTLET ? emblem_bay() : bay_page();
     pages[2] = mode_line_page;
     pages[PAGE_NAMES] = grid_names();
     pages[PAGE_WORD] = grid_words();
@@ -633,11 +667,22 @@ static const MwuiNode *build_maps(void *state, int *focus_id) {
     return &root;
 }
 
+/** Fades the emblem of a Gauntlet in, as long as an arena takes to come through the glass. Tells whether it moved. */
+static bool fade_emblem(double seconds) {
+    if (match_state.entry != MATCH_ENTRY_GAUNTLET || !(s_emblem < 1.0f)) {
+        return false;
+    }
+    s_emblem = fminf(1.0f, s_emblem + (float)(seconds / MENU_ARENA_SECONDS));
+    return true;
+}
+
 int UI_MatchMapStep(double seconds) {
     if (UI_ScreenTop(UI_LAYER_MENU) != MATCH_SCREEN_MAPS || !UI_SceneSettled(UI_LAYER_MENU)) {
         return MOTECH_OK;
     }
-    return MapGlide_Step(&s_grid, seconds) ? UI_ScreenRefresh(MATCH_SCREEN_MAPS) : MOTECH_OK;
+    const bool glides = MapGlide_Step(&s_grid, seconds);
+    const bool fades = fade_emblem(seconds);
+    return glides || fades ? UI_ScreenRefresh(MATCH_SCREEN_MAPS) : MOTECH_OK;
 }
 
 /* ---- match options, screen 21 ----------------------------------------------------------------------------------- */
@@ -1053,6 +1098,10 @@ int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
 
 int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
     return model_picture(target_w, target_h, (MwuiCells){.x = BAY_HEAD_X, .y = BAY_HEAD_Y}, 1.0f, MWUI_HOLD_LEFT, out);
+}
+
+int UI_MatchGauntletPicture(float target_w, float target_h, MwuiRect *out) {
+    return model_picture(target_w, target_h, (MwuiCells){.x = EMBLEM_X, .y = EMBLEM_Y}, EMBLEM_SIZE, MWUI_HOLD_LEFT, out);
 }
 
 /**

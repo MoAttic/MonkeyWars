@@ -178,6 +178,16 @@ int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
     return UI_MatchHeadPicture(target_w, target_h, out);
 }
 
+/** The picture of the emblem of a Gauntlet: the whole target. */
+int UI_MatchGauntletPicture(float target_w, float target_h, MwuiRect *out) {
+    return UI_MatchHeadPicture(target_w, target_h, out);
+}
+
+/** No emblem fades in here. */
+float UI_MatchEmblemShare(void) {
+    return 0.0f;
+}
+
 MoTechVfs *Geometry_ModelsVfs(void) {
     return nullptr;
 }

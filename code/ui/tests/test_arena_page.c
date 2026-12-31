@@ -33,6 +33,11 @@ static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CEL
 static const UI_Font *s_menu_font; /* the font of the assets, over copies of s_font */
 static uint8_t s_plan[PICTURE * PICTURE * 4];
 static int s_plan_quads;
+/* The totem that stands for a mode with no model, the quads that draw it, their alpha and the box of the last. */
+static const MoTechImage *s_totem;
+static int s_totem_quads;
+static float s_totem_alpha;
+static MwuiRect s_totem_box;
 /* The sides of the glyphs drawn in the row of the name of the mode, and how many there are. */
 static float s_mode_left, s_mode_right;
 static int s_mode_glyphs;
@@ -84,6 +89,11 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     const bool glyph = ui_test_is_bank(quad->image, s_menu_font);
     const float cell = FRAME_H / 222.0f;
     s_plan_quads += quad->image && quad->image->rgba == s_plan;
+    if (s_totem && quad->image == s_totem) {
+        s_totem_quads++;
+        s_totem_alpha = quad->color.a;
+        s_totem_box = (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
+    }
     if (glyph && quad->dst.y >= MODE_TOP * cell && quad->dst.y < MODE_END * cell && quad->dst.x > s_page_left + CONSOLE_END * cell) {
         s_mode_left = fminf(s_mode_left, quad->dst.x);
         s_mode_right = fmaxf(s_mode_right, quad->dst.x + quad->dst.w);
@@ -459,6 +469,52 @@ static void check_plan(UI_Assets *assets) {
     Test_Check(UI_ScreenImageRemove("plan/64") == MOTECH_ERR_INVALID, "no menu assets give no picture back");
 }
 
+/** Draws the open page once more and counts the quads of the totem. */
+static void draw_totem(const UI_Assets *assets) {
+    s_totem_quads = 0;
+    s_totem_alpha = 0.0f;
+    Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, FRAME_H) == MOTECH_OK, "the page draws");
+}
+
+/** GAUNTLET fades the emblem of the mode into the lower bay: the totem of a mode with no model, and no picture of the page for one with a
+ * model, which the game draws. Another entry has none, and a return to GAUNTLET fades it in anew. */
+static void check_emblem(const UI_Assets *assets) {
+    MwuiRect box;
+    s_totem = UI_AssetsImage(assets, UI_ASSETS_TOTEM_KEY);
+    Test_Check(s_totem != nullptr, "the assets hold the totem");
+    for (int model = -1; model < MATCH_MODELS; model++) {
+        const int totems = model < 0;
+        set_state(CARTRIDGE, 0);
+        Match_StateGet()->mode.model = model;
+        Match_StateGet()->entry = MATCH_ENTRY_GAUNTLET;
+        draw_page(assets, MATCH_SCREEN_MAPS, 1920.0f);
+        draw_totem(assets);
+        Test_Check(UI_MatchEmblemShare() == 0.0f && s_totem_quads == 0, "the bay opens on bare glass");
+        Test_Check(UI_MatchMapStep(MENU_STEP) == MOTECH_OK, "the emblem starts");
+        draw_totem(assets);
+        const float share = UI_MatchEmblemShare(), faint = s_totem_alpha;
+        Test_Check(share > 0.0f && share < 1.0f && s_totem_quads == totems && (!totems || faint > 0.0f), "faint at first");
+        for (int i = 0; i < 4 * STEPS_IN; i++)
+            Test_Check(UI_MatchMapStep(MENU_STEP) == MOTECH_OK, "it comes in");
+        draw_totem(assets);
+        Test_Check(UI_MatchEmblemShare() == 1.0f && s_totem_quads == totems && (!totems || s_totem_alpha > faint), "and stands whole");
+        Test_Check(!totems || (s_totem_box.x0 >= 18.0f * CELL - 1.0f && s_totem_box.x1 <= 84.0f * CELL + 1.0f &&
+                               s_totem_box.y0 >= 128.0f * CELL - 1.0f && s_totem_box.y1 <= 207.0f * CELL + 1.0f),
+                   "inside the lower bay");
+        Test_Check(!has_node(MATCH_VIEW_ARENA), "with no window on an arena beside it");
+        Match_StateGet()->entry = MATCH_ENTRY_ARENA;
+        Test_Check(UI_ScreenRefresh(MATCH_SCREEN_MAPS) == MOTECH_OK, "another entry is chosen");
+        draw_totem(assets);
+        Test_Check(UI_MatchEmblemShare() == 0.0f && s_totem_quads == 0 && has_node(MATCH_VIEW_ARENA), "an arena has its window and no emblem");
+    }
+    s_totem = nullptr;
+    Test_Check(UI_MatchGauntletPicture(1920.0f, FRAME_H, &box) == MOTECH_OK && fabsf(0.5f * (box.x0 + box.x1) - 51.0f * CELL) <= 1.0f &&
+                   box.y0 < 167.5f * CELL && box.y1 > 167.5f * CELL,
+               "the model of a Gauntlet stands over the middle of the lower bay");
+    Test_Check(UI_MatchGauntletPicture(0.0f, FRAME_H, &box) == MOTECH_ERR_INVALID && UI_MatchGauntletPicture(1920.0f, FRAME_H, nullptr) == MOTECH_ERR_INVALID,
+               "a picture needs a target and a box");
+}
+
 /** A state no match has opens neither page. */
 static void check_bad_states(void) {
     for (int bad = 0; bad < 5; bad++) {
@@ -511,6 +567,7 @@ int main(void) {
     check_grid_steps(assets);
     check_glide(assets);
     check_plan(assets);
+    check_emblem(assets);
     check_bad_states();
     check_goals();
     UI_ScreenReset();

@@ -125,7 +125,8 @@ int Setup_Prepare(void);
 const char *G_MatchArenaName(int place);
 
 /**
- * Glides the grid of the map page to the arena under the cursor, and builds the page again while it moves.
+ * Glides the grid of the map page to the arena under the cursor, fades in the emblem of a Gauntlet, and builds the page again while
+ * either moves.
  * @param seconds Length of the step.
  * @return MOTECH_OK, or the refusal of the refresh.
  */

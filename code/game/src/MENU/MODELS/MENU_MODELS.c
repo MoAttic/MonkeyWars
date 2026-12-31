@@ -244,6 +244,23 @@ static void draw_head(int model, int (*place_of)(float, float, MwuiRect *)) {
     }
 }
 
+/** Draws the model of the mode in the lower bay of the map page while GAUNTLET is chosen, as far as it has faded in. */
+static void draw_gauntlet_emblem(void) {
+    const MatchState *match = Match_StateGet();
+    const float share = UI_MatchEmblemShare();
+    if (match->entry != MATCH_ENTRY_GAUNTLET || !(share > 0.0f)) {
+        return;
+    }
+    const f32 opaque = g_menuModelFillColor[3];
+    if (share < 1.0f) {
+        g_menuModelFillEnabled = GEOMETRY_FILL_FADE;
+        g_menuModelFillColor[3] = share * 255.0f;
+    }
+    draw_head(match->mode.model, UI_MatchGauntletPicture);
+    g_menuModelFillEnabled = GEOMETRY_FILL_OFF;
+    g_menuModelFillColor[3] = opaque;
+}
+
 /**
  * Draws the turning model of a pack weapon by its menu preview, placed afresh for a weapon that was not shown before.
  * @param shown The item, which keeps the weapon it was placed for.
@@ -443,6 +460,8 @@ void Menu_DrawModels(void) {
         draw_head(Match_StateGet()->options.model, UI_MatchBayHeadPicture);
     } else if (top == MATCH_SCREEN_MODE) {
         draw_head(Match_StateGet()->mode.model, UI_MatchHeadPicture);
+    } else if (top == MATCH_SCREEN_MAPS) {
+        draw_gauntlet_emblem();
     }
 }
 

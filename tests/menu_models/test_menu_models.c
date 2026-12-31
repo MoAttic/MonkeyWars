@@ -243,6 +243,17 @@ int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
     return UI_MatchHeadPicture(target_w, target_h, out);
 }
 
+/** The picture of the emblem of a Gauntlet: the page box of the case, as the heads take theirs. */
+int UI_MatchGauntletPicture(float target_w, float target_h, MwuiRect *out) {
+    return UI_MatchHeadPicture(target_w, target_h, out);
+}
+
+static float s_emblem_share; /* how far the emblem of a Gauntlet is in */
+
+float UI_MatchEmblemShare(void) {
+    return s_emblem_share;
+}
+
 void Preview_DrawMenuModelItem(MenuModelItem *item);
 
 void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t key) {
@@ -888,7 +899,27 @@ static void check_window(void) {
     Menu_StepArenaView();
     s_draws = 0;
     Menu_DrawModels();
-    Test_Check(s_draws == 0, "the map page draws none");
+    Test_Check(s_draws == 0, "the map page draws none for RANDOM");
+
+    /* GAUNTLET stands the model of the mode in the lower bay, once its fade has started. */
+    s_match.entry = MATCH_ENTRY_GAUNTLET;
+    static const float shares[] = {0.0f, 0.5f, 1.0f};
+    for (size_t i = 0; i < sizeof shares / sizeof shares[0]; i++) {
+        for (int model = -1; model <= MATCH_MODELS; model++) {
+            s_emblem_share = shares[i];
+            s_match.mode.model = model;
+            s_draws = 0;
+            Menu_DrawModels();
+            Test_Check(s_draws == (shares[i] > 0.0f && model >= 0 && model < MATCH_MODELS), "a Gauntlet draws the model of its mode alone");
+            Test_Check(g_menuModelFillEnabled == 0, "and leaves no fade for other models");
+        }
+    }
+    s_match.entry = MATCH_ENTRY_RANDOM;
+    s_match.mode.model = 0;
+    s_draws = 0;
+    Menu_DrawModels();
+    Test_Check(s_draws == 0, "another entry draws none");
+    s_emblem_share = 0.0f;
 }
 
 /** The trial results turn the reward of the trial, which fades in and holds. A trial that gave nothing draws no model. */

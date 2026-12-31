@@ -618,7 +618,7 @@ static void forget_busts(void) {
 static BayFighter stand_fighter(StandIn *place, const Shared_PlayerSettingsRecord *record, PreviewBaySeat bay) {
     const int number = Fighter_Number(record);
     if (number >= PACK_CHARACTER_FIRST) {
-        return (BayFighter){&place->model, number};
+        return (BayFighter){&place->model, number, 0.0f};
     }
     const bool same = place->number == number && place->skin == record->variant;
     if (!place->loaded || !same) {
@@ -626,7 +626,7 @@ static BayFighter stand_fighter(StandIn *place, const Shared_PlayerSettingsRecor
         place->number = number;
         place->skin = record->variant;
     }
-    return place->loaded ? (BayFighter){&place->model, 0} : (BayFighter){};
+    return place->loaded ? (BayFighter){&place->model, 0, 0.0f} : (BayFighter){};
 }
 
 /**

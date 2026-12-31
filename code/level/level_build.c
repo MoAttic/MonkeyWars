@@ -237,6 +237,17 @@ static void put_grid(LevelBytes *out, const LevelSource *source) {
         Level_BytesFree(&children[i]);
 }
 
+/** Formats a text into a buffer of the caller, cut where it does not fit. */
+[[gnu::format(printf, 3, 4)]] static void say(char *out, size_t capacity, const char *format, ...);
+
+static void say(char *out, size_t capacity, const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    if (vsnprintf(out, capacity, format, args) < 0 && capacity)
+        out[0] = '\0';
+    va_end(args);
+}
+
 /**
  * Writes the sections that hold nothing of the arena but its title and light.
  * @param level The arena.
@@ -272,17 +283,6 @@ static void put_sections(Level *level, const LevelSource *source, const R_Rig *a
     Level_Put(&header, zeros, sizeof zeros);
     Level_Directory(&sections[LEVEL_VISIBILITY], &header, 1);
     Level_BytesFree(&header);
-}
-
-/** Formats a text into a buffer of the caller, cut where it does not fit. */
-[[gnu::format(printf, 3, 4)]] static void say(char *out, size_t capacity, const char *format, ...);
-
-static void say(char *out, size_t capacity, const char *format, ...) {
-    va_list args;
-    va_start(args, format);
-    if (vsnprintf(out, capacity, format, args) < 0 && capacity)
-        out[0] = '\0';
-    va_end(args);
 }
 
 /**

@@ -11,7 +11,7 @@
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/PROFILE_FIELDS.H"
 #include "COMMON/PROFILE_RANK_TITLES.H"
-#include "PORT/HONORS_ROSTER.H"
+#include "PORT/HONORS_PLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -242,8 +242,6 @@ static void check_badges_and_ranks(void) {
     for (size_t i = 0; i < COUNT_OF(k_outside); i++) {
         Test_Check(G_BadgesStat(k_no_player[i], BADGES_STAT_KILLS, &value) == MOTECH_ERR_INVALID,
                    "no such player");
-        Test_Check(G_BadgesPlayer(k_no_player[i], &player) == MOTECH_ERR_INVALID,
-                   "no such player record");
         Test_Check(Match_UpdateRankText(k_no_player[i]) == g_profileRankTitles[0],
                    "no profile reads the first rank");
     }
@@ -254,16 +252,15 @@ static void check_badges_and_ranks(void) {
     Test_Check(value == 123, "a refused read writes nothing");
     Test_Check(G_BadgesStat(0, BADGES_STAT_KILLS, nullptr) == MOTECH_ERR_INVALID,
                "a null count is refused");
-    Test_Check(G_BadgesPlayer(0, nullptr) == MOTECH_ERR_INVALID, "a null record is refused");
+    Test_Check(G_BadgesPlayer(nullptr) == MOTECH_ERR_INVALID, "a null record is refused");
 
     /* A name that fills its eight bytes still ends, and every medal bit set counts the medals only.
      */
     unsigned char *record = ProfileStorage() + (size_t)3 * 400;
     memset(record, 'A', 8);
     memset(record + 0x4A, 0xFF, 8);
-    HonorsRoster_Clear();
-    Test_Check(HonorsRoster_Add("TEST", record) == MOTECH_OK, "a saved player is listed");
-    Test_Check(G_BadgesPlayer(0, &player) == MOTECH_OK && strcmp(player.name, "AAAAAAAA") == 0,
+    HonorsPlayer_Set((const Profile *)(const void *)record);
+    Test_Check(G_BadgesPlayer(&player) == MOTECH_OK && strcmp(player.name, "AAAAAAAA") == 0,
                "a full name ends");
     Test_Check(G_BadgesStat(3, BADGES_STAT_MEDALS, &value) == MOTECH_OK &&
                    value == BADGES_MEDAL_TOTAL,

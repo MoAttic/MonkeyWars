@@ -23,6 +23,7 @@ extern "C" {
 typedef struct GridShift {
     float from, to; /* in columns, counted on past the end of a ring */
     double at;      /* seconds since the last shift */
+    double over;    /* how long that shift takes, 0 for GRID_SHIFT_SECONDS */
     bool due;       /* a shift that is to be heard and was not yet */
 } GridShift;
 
@@ -31,9 +32,14 @@ static inline GridShift grid_shift_rest(void) {
     return (GridShift){.at = GRID_SHIFT_SECONDS};
 }
 
+/** How long the shift under way takes. */
+static inline double grid_shift_length(const GridShift *shift) {
+    return shift->over > 0.0 ? shift->over : GRID_SHIFT_SECONDS;
+}
+
 /** The column at the left edge of the glass now. It starts fast and settles. */
 static inline float grid_shift_at(const GridShift *shift) {
-    const float t = (float)fmin(shift->at / GRID_SHIFT_SECONDS, 1.0), left = 1.0f - t;
+    const float t = (float)fmin(shift->at / grid_shift_length(shift), 1.0), left = 1.0f - t;
     return shift->from + (shift->to - shift->from) * (1.0f - left * left * left);
 }
 
@@ -48,12 +54,13 @@ static inline int grid_shift_way(int ahead, int columns) {
 }
 
 /**
- * Sends the columns some further. A shift under way goes on from where it stands. Shifts that follow each other quickly are
- * heard once.
+ * Sends the columns some further in a time of its own. A shift under way goes on from where it stands. Shifts that follow each
+ * other quickly are heard once.
  * @param shift The shift.
  * @param columns How many, below 0 to the left. 0 changes nothing.
+ * @param seconds How long it takes, 0 for GRID_SHIFT_SECONDS.
  */
-static inline void grid_shift_move(GridShift *shift, int columns) {
+static inline void grid_shift_slide(GridShift *shift, int columns, double seconds) {
     if (columns == 0) {
         return;
     }
@@ -61,6 +68,12 @@ static inline void grid_shift_move(GridShift *shift, int columns) {
     shift->from = grid_shift_at(shift);
     shift->to += (float)columns;
     shift->at = 0.0;
+    shift->over = seconds;
+}
+
+/** Sends the columns some further in the time of a page that is turned. See grid_shift_slide. */
+static inline void grid_shift_move(GridShift *shift, int columns) {
+    grid_shift_slide(shift, columns, 0.0);
 }
 
 /** Tells once whether a shift is to be heard. */
@@ -72,7 +85,7 @@ static inline bool grid_shift_take_sound(GridShift *shift) {
 
 /** Moves the shift by a time. True while the picture changes. */
 static inline bool grid_shift_step(GridShift *shift, double seconds) {
-    const bool moves = shift->at < GRID_SHIFT_SECONDS;
+    const bool moves = shift->at < grid_shift_length(shift);
     shift->at += seconds;
     return moves;
 }

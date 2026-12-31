@@ -110,13 +110,12 @@ function(rage_define_slices sdl_target)
         totem_picture:textures/ui/unexcavated_2_veiled_totem.png random_picture:textures/ui/random_mark.png
         flesh_picture:textures/gibs/flesh.png
         metal_picture:textures/gibs/metal.png ember_picture:textures/gibs/ember.png
-        award_plate:models/award_plate.glb award_crest:models/award_crest.glb
         award_coin:models/award_coin.glb
         award_ragewars:data/awards/ragewars.json award_monkeywars:data/awards/monkeywars.json
         award_bronze:textures/awards/bronze.png award_steel:textures/awards/steel.png award_gold:textures/awards/gold.png
-        award_enamel:textures/awards/enamel.png award_blank:textures/awards/blank.png
+        award_dark:textures/awards/dark.png award_enamel:textures/awards/enamel.png award_blank:textures/awards/blank.png
         award_platinum:textures/awards/platinum.png award_packed_arena:textures/awards/packed_arena.png
-        award_first_contact:textures/awards/first_contact.png award_four_pads:textures/awards/four_pads.png
+        award_four_pads:textures/awards/four_pads.png
         award_world_tour:textures/awards/world_tour.png)
     foreach(weapon assault_rifle mag_60 minigun shotgun boomerang chest_burster emaciator flare_gun freeze_gun inflator
             plasma_rifle tek_crossbow grenades napalm_gel scorpion base-warhammer turok1-knife turok2-raptor_claw turok2-talon

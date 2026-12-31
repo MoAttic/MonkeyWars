@@ -256,8 +256,8 @@ float UI_MatchEmblemShare(void) {
 
 void Preview_DrawMenuModelItem(MenuModelItem *item);
 
-void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t key) {
-    Test_Check(key == ARMS_KEY, "a pack weapon is drawn by its key");
+void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t key, int32_t face) {
+    Test_Check(key == ARMS_KEY && face == 0, "a pack weapon is drawn by its key");
     ++s_arms_draws;
     s_weapon_draw = true;
     Preview_DrawMenuModelItem(item);

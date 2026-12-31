@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The profiles of the local players, the data files of the games, packs and mods, and what a finished match reports.
+ * @module The profile of Player 1, the data files of the games, packs and mods, and what a finished match reports.
  * See PORT/ACHIEVEMENTS.H.
  */
 #include "PORT/ACHIEVEMENTS.H"
@@ -18,7 +18,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/CAREER.H"
 #include "PORT/FIGHTER_SEAT.H"
-#include "PORT/HONORS_ROSTER.H"
+#include "PORT/HONORS_PLAYER.H"
 #include "PORT/NET_GAME.H"
 #include "PORT/RESULTS_AWARDS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
@@ -46,7 +46,9 @@ static_assert(sizeof(Profile) == RECORD_BYTES && offsetof(Profile, achievementFl
 
 /** The two games the program knows. Every other one is a file that was found. */
 static const char k_ragewars[] = "ragewars", k_port[] = "monkeywars";
-/** When a player opened PLAYER AWARDS last, in seconds since 1970. It is kept as a counter, since a counter keeps its highest value. */
+/** The trophy, the one award that shows how far the player is. */
+static const char k_platinum[] = "ragewars.platinum";
+/** When PLAYER AWARDS was opened last, in seconds since 1970. It is kept as a counter, since a counter keeps its highest value. */
 static const char k_opened[] = "awards.last_opened_at";
 
 /** One data file. */
@@ -57,17 +59,13 @@ typedef struct Game {
     size_t size;
 } Game;
 
-/** One open profile. Two seats with the same player share it. */
-typedef struct Store {
-    char path[PATH_BYTES];
-    MoTechAchievements *all;
-} Store;
-
-/** The flat badge of an award, which the menus borrow. */
+/** The flat medal of an award and the same one in dark steel, which the menus borrow. */
 typedef struct Badge {
-    char key[HONORS_KEY_BYTES];
-    uint8_t pixels[AWARD_ART_BYTES];
+    char key[HONORS_KEY_BYTES], locked_key[HONORS_KEY_BYTES];
+    uint8_t pixels[AWARD_ART_BYTES], locked[AWARD_ART_BYTES];
 } Badge;
+/** The pictures of an award in the menus. */
+enum { BADGE_PICTURES = 2 };
 
 static const MoTechFs *s_fs;
 static char s_folder[PATH_BYTES];
@@ -77,28 +75,19 @@ static size_t s_packs;                /* the packs that were read */
 static char s_mod[PACK_ID_BYTES];     /* the mod that was read, empty for none */
 static char s_mounted[PACK_ID_BYTES]; /* the mod that is mounted, and what the player reads for it */
 static char s_mounted_title[HONORS_NAME_BYTES];
-/** A store for each seat and one for the player the pages of HONORS show. */
-enum { SHOWN_SLOT = AWARDS_PLAYERS, STORE_SLOTS };
-static Store s_stores[STORE_SLOTS];
-static int s_store_of[] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
-static_assert(sizeof s_store_of / sizeof s_store_of[0] == STORE_SLOTS, "every slot starts with no profile");
+/** The seat of Player 1, the one player with badges. */
+enum { PLAYER_ONE = 0 };
+/** The open profile. One that does not open stays closed until the data files are read again. */
+static struct Store {
+    MoTechAchievements *all;
+    bool tried;
+} s_store;
 static MoTechAchievementSink s_sinks[MOTECH_ACHIEVEMENT_SINKS];
 static size_t s_sink_count;
 static MoTechAchievements *s_catalog; /* every award with no player, for its words */
 static Badge *s_badges;
-static uint8_t s_glow[AWARD_ART_BYTES], s_locked[AWARD_ART_LOCKED_BYTES];
-/** The pictures all awards share: the light behind a new one and the padlock of one that is not earned. */
-static struct Shared {
-    const char *key;
-    void (*draw)(uint8_t *out);
-    uint8_t *pixels;
-    uint32_t side;
-    bool shown;
-} s_shared[] = {
-    {.key = HONORS_GLOW_KEY, .draw = AwardArt_Glow, .pixels = s_glow, .side = AWARD_ART_SIDE},
-    {.key = HONORS_LOCKED_KEY, .draw = AwardArt_Locked, .pixels = s_locked, .side = AWARD_ART_LOCKED_SIDE},
-};
-constexpr int SHARED_COUNT = sizeof s_shared / sizeof s_shared[0];
+static uint8_t s_glow[AWARD_ART_GLOW_BYTES]; /* the light behind a new award */
+static bool s_glow_shown;
 static int s_badge_count;
 
 /**
@@ -243,116 +232,109 @@ void Awards_SetMod(const char *id, const char *title) {
 /* ---- the profiles --------------------------------------------------------------------------------------------------- */
 
 /**
- * Names the profile file of a player after the player. The names of the cartridge are short and have no lower case. A seat with no
- * name is the guest of that seat and has the file of PLAYER and its number: Player_InitializeProfileSlot gives a guest that name.
- * @param record The record of the player.
- * @param number The number of the seat or of the place in the list of HONORS, from 0.
+ * Names the badge file a player had before all badges went to Player 1. The names of the cartridge are short and have no lower case.
+ * A player with no name was the guest PLAYER1.
+ * @param record The record of the player, or nullptr for the guest.
  * @param out Receives the path.
- * @return False for a path that is too long, which is named on stderr.
+ * @return False for a path that is too long.
  */
-static bool profile_path(const Profile *record, int number, char out[PATH_BYTES]) {
+static bool former_path(const Profile *record, char out[PATH_BYTES]) {
     char name[NAME_BYTES + 1] = "";
-    const u8 *held = record->name;
-    for (size_t i = 0; i < NAME_BYTES && held[i] != 0; i++) {
-        name[i] = isalnum(held[i]) ? (char)toupper(held[i]) : '_';
+    for (size_t i = 0; record != nullptr && i < NAME_BYTES && record->name[i] != 0; i++) {
+        const u8 letter = record->name[i];
+        name[i] = isalnum(letter) ? (char)toupper(letter) : '_';
     }
-    const bool named = name[0] != '\0' || Com_Format(name, sizeof name, "PLAYER%d", number + 1);
-    if (!named || !Com_Format(out, PATH_BYTES, "%s/player-%s.json", s_folder, name)) {
-        (void)fprintf(stderr, "awards: the profile of player %d has a path that is too long\n", number + 1);
-        return false;
-    }
-    return true;
+    return Com_Format(out, PATH_BYTES, "%s/player-%s.json", s_folder, name[0] != '\0' ? name : "PLAYER1");
 }
 
 /**
- * Closes a profile.
- * @param store The profile.
+ * Copies the badges Player 1 had under a name to the one file, once. That is the player at the first seat, else the one on the
+ * Controller Pak of the first controller, else the guest. The file they came from stays as it is and is read no more.
+ * @param path The file, which is not there yet.
  */
-static void close_store(Store *store) {
-    motech_achievements_close(store->all);
-    *store = (Store){0};
-}
-
-/** Closes every profile. */
-static void close_stores(void) {
-    for (int i = 0; i < STORE_SLOTS; i++) {
-        close_store(&s_stores[i]);
-        s_store_of[i] = -1;
+static void carry_over(const char *path) {
+    static constexpr size_t MOST = (size_t)4 << 20;
+    HonorsPlayer_Refresh();
+    const Profile *seat = &g_localPlayerProfiles[PLAYER_ONE], *const players[] = {seat->name[0] != 0 ? seat : HonorsPlayer_Record(),
+                                                                                  HonorsPlayer_Record(), nullptr};
+    for (size_t i = 0; i < sizeof players / sizeof players[0]; i++) {
+        char before[PATH_BYTES];
+        void *file = nullptr;
+        size_t size = 0;
+        if (!former_path(players[i], before) || s_fs->kind(s_fs->self, before) != MOTECH_FS_FILE) {
+            continue;
+        }
+        int status = s_fs->read(s_fs->self, before, MOST, &file, &size);
+        if (status == MOTECH_OK) {
+            status = s_fs->write(s_fs->self, path, file, size);
+            free(file);
+        }
+        if (status != MOTECH_OK) {
+            (void)fprintf(stderr, "awards: the badges of %s are not taken over: %s\n", before, motech_status_name(status));
+        }
+        return;
     }
 }
 
+/** Closes the profile. */
+static void close_store(void) {
+    motech_achievements_close(s_store.all);
+    s_store = (struct Store){0};
+}
+
 /**
- * Opens a profile with every data file and every service.
- * @param store Receives it.
+ * Opens the profile with every data file and every service. A refusal is named on stderr.
  * @param path The file.
- * @return True for an open profile. A refusal is named on stderr.
  */
-static bool open_store(Store *store, const char *path) {
-    Com_Text(store->path, sizeof store->path, "%s", path);
-    const int opened = motech_achievements_open(s_fs, path, &store->all);
+static void open_store(const char *path) {
+    const int opened = motech_achievements_open(s_fs, path, &s_store.all);
     if (opened != MOTECH_OK) {
         (void)fprintf(stderr, "awards: the profile %s is not used and stays as it is: %s\n", path, motech_status_name(opened));
-        return false;
+        s_store.all = nullptr;
+        return;
     }
     for (int i = 0; i < s_game_count; i++) {
-        const int status = motech_achievement_load(store->all, s_games[i].id, s_games[i].file, s_games[i].size);
+        const int status = motech_achievement_load(s_store.all, s_games[i].id, s_games[i].file, s_games[i].size);
         if (status != MOTECH_OK) {
             (void)fprintf(stderr, "awards: the profile %s: %s\n", path, motech_status_name(status));
         }
     }
     for (size_t i = 0; i < s_sink_count; i++) {
-        const int status = motech_achievement_add_sink(store->all, &s_sinks[i]);
+        const int status = motech_achievement_add_sink(s_store.all, &s_sinks[i]);
         if (status != MOTECH_OK) {
             (void)fprintf(stderr, "awards: a service is left out: %s\n", motech_status_name(status));
         }
     }
-    return true;
 }
 
 /**
- * Finds the profile of a file in a slot, which opens when the slot had another file before.
- * @param slot A seat or SHOWN_SLOT.
- * @param path The file.
+ * Finds the profile of Player 1, whatever name the player goes by.
  * @return The profile, or nullptr for one that does not open.
  */
-static MoTechAchievements *profile_at(int slot, const char *path) {
-    const int now = s_store_of[slot];
-    if (now >= 0 && strcmp(s_stores[now].path, path) == 0) {
-        return s_stores[now].all;
-    }
-    s_store_of[slot] = -1;
-    int free_place = -1;
-    for (int i = 0; i < STORE_SLOTS; i++) {
-        bool used = false;
-        for (int other = 0; other < STORE_SLOTS; other++) {
-            used = used || s_store_of[other] == i;
-        }
-        if (used && strcmp(s_stores[i].path, path) == 0) {
-            s_store_of[slot] = i; /* another slot has the same player */
-            return s_stores[i].all;
-        }
-        free_place = used ? free_place : i;
-    }
-    /* The slots never use more profiles than there are slots, so one is free. */
-    Store *store = &s_stores[free_place];
-    close_store(store);
-    s_store_of[slot] = free_place;
-    (void)open_store(store, path); /* one that does not open stays without a profile until the slot changes */
-    return store->all;
-}
-
-/**
- * Finds the profile of a seat.
- * @param player The seat.
- * @return The profile, or nullptr for one that does not open.
- */
-static MoTechAchievements *profile_of(int player) {
+static MoTechAchievements *player_one(void) {
     char path[PATH_BYTES];
-    const bool player_in_range = player >= 0 && player < AWARDS_PLAYERS;
-    if (s_fs == nullptr || !player_in_range || !profile_path(&g_localPlayerProfiles[player], player, path)) {
+    if (s_fs == nullptr || s_store.tried) {
+        return s_store.all;
+    }
+    s_store.tried = true;
+    if (!Com_Format(path, sizeof path, "%s/player1.json", s_folder)) {
+        (void)fprintf(stderr, "awards: the profile has a path that is too long\n");
         return nullptr;
     }
-    return profile_at(player, path);
+    if (s_fs->kind(s_fs->self, path) != MOTECH_FS_FILE) {
+        carry_over(path);
+    }
+    open_store(path);
+    return s_store.all;
+}
+
+/**
+ * Finds the profile a seat reports to.
+ * @param player The seat.
+ * @return The profile, or nullptr for every seat but the first.
+ */
+static MoTechAchievements *profile_of(int player) {
+    return player == PLAYER_ONE ? player_one() : nullptr;
 }
 
 /**
@@ -366,7 +348,7 @@ static void name_refusal(int status) {
 }
 
 /**
- * Reports a counter of a game for a player.
+ * Reports a counter of a game for a player. Only Player 1 keeps one.
  * @param player The player.
  * @param game The game.
  * @param counter The counter.
@@ -383,13 +365,13 @@ void Awards_Report(int player, const char *game, const char *counter, uint32_t v
  * Reports the medals of the cartridge and the trophy of a record, each medal under its own counter. What a player brings on a
  * Controller Pak the profile has never seen is taken over in silence and has no time. While a mod that changes the rules is active the
  * record belongs to that mod (PORT/PLAYER_STORE.H), and what is won there is no medal of the cartridge.
- * @param all The profile, or nullptr for none.
- * @param profile The record.
- * @param player The seat of a match that has just ended, so the medals it gave are earned now, or -1.
+ * @param profile The record of Player 1, or nullptr for none.
+ * @param ended A match has just ended, so the medals it gave are earned now.
  */
-static void report_ragewars(MoTechAchievements *all, const Profile *profile, int player) {
+static void report_ragewars(const Profile *profile, bool ended) {
+    MoTechAchievements *all = player_one();
     const uint8_t *record = (const uint8_t *)profile;
-    if (all == nullptr || Pack_GameplayMod() != nullptr) {
+    if (all == nullptr || record == nullptr || Pack_GameplayMod() != nullptr) {
         return;
     }
     int (*const report)(MoTechAchievements *, const char *, const char *, uint32_t) =
@@ -397,7 +379,7 @@ static void report_ragewars(MoTechAchievements *all, const Profile *profile, int
     motech_achievements_begin(all);
     for (int medal = 0; medal < BADGES_MEDAL_TOTAL; medal++) {
         char counter[16];
-        const bool fresh = player >= 0 && G_ResultsNewMedal(player, medal);
+        const bool fresh = ended && G_ResultsNewMedal(PLAYER_ONE, medal);
         if (holds_medal(record, medal)) {
             Com_Text(counter, sizeof counter, "medal.%02d", medal + 1);
             name_refusal((fresh ? motech_achievement_report : report)(all, k_ragewars, counter, 1));
@@ -407,26 +389,6 @@ static void report_ragewars(MoTechAchievements *all, const Profile *profile, int
     name_refusal(report(all, k_ragewars, "platinum", Awards_RageWarsPlatinum(record) ? 1u : 0u));
     name_refusal(report(all, k_ragewars, "seen", 1));
     name_refusal(motech_achievements_commit(all));
-}
-
-/**
- * Finds the profile of the player the pages of HONORS show. One that comes up takes over what the record holds.
- * @param player The place in the list of HONORS.
- * @return The profile, or nullptr for no player there or a profile that does not open.
- */
-static MoTechAchievements *shown_profile(int player) {
-    char path[PATH_BYTES];
-    const Profile *record = G_HonorsRecord(player);
-    if (s_fs == nullptr || record == nullptr || !profile_path(record, player, path)) {
-        return nullptr;
-    }
-    const int before = s_store_of[SHOWN_SLOT];
-    const bool stays = before >= 0 && strcmp(s_stores[before].path, path) == 0;
-    MoTechAchievements *all = profile_at(SHOWN_SLOT, path);
-    if (!stays) {
-        report_ragewars(all, record, -1);
-    }
-    return all;
 }
 
 /* ---- the badges ----------------------------------------------------------------------------------------------------- */
@@ -464,47 +426,48 @@ static int award_count(void) {
     return total > BADGES_MEDAL_TOTAL ? (int)(total - BADGES_MEDAL_TOTAL) : 0;
 }
 
-/** Takes the pictures all awards share out of the menus. */
-static void drop_shared(void) {
-    for (int i = 0; i < SHARED_COUNT; i++) {
-        if (s_shared[i].shown) {
-            (void)UI_ScreenImageRemove(s_shared[i].key); /* its pixels outlive the menus */
-            s_shared[i].shown = false;
-        }
+/** Takes the light out of the menus. */
+static void drop_glow(void) {
+    if (s_glow_shown) {
+        (void)UI_ScreenImageRemove(HONORS_GLOW_KEY); /* its pixels outlive the menus */
+        s_glow_shown = false;
     }
 }
 
-/** Gives the menus the pictures all awards share when they have them not. */
-static void load_shared(void) {
-    for (int i = 0; i < SHARED_COUNT; i++) {
-        struct Shared *shared = &s_shared[i];
-        const MoTechImage image = {.width = shared->side, .height = shared->side, .rgba = shared->pixels};
-        shared->draw(shared->pixels);
-        const int status = UI_ScreenImageAdd(shared->key, &image);
-        shared->shown = status == MOTECH_OK || status == MOTECH_ERR_EXISTS;
-        if (!shared->shown) {
-            (void)fprintf(stderr, "awards: the menus refuse %s: %s\n", shared->key, motech_status_name(status));
-        }
+/**
+ * Gives the menus a picture.
+ * @param key Its key.
+ * @param image The picture.
+ * @return False for one they refuse, which is named on stderr.
+ */
+static bool add_image(const char *key, const MoTechImage *image) {
+    const int status = UI_ScreenImageAdd(key, image);
+    const bool shown = status == MOTECH_OK || status == MOTECH_ERR_EXISTS;
+    if (!shown) {
+        (void)fprintf(stderr, "awards: the menus refuse %s: %s\n", key, motech_status_name(status));
     }
+    return shown;
 }
 
 /** Takes the badges out of the menus. No page that shows them is open. */
 static void drop_badges(void) {
-    for (int i = 0; i < s_badge_count; i++) {
-        const int status = UI_ScreenImageRemove(s_badges[i].key);
+    for (int i = 0; i < s_badge_count * BADGE_PICTURES; i++) {
+        const Badge *badge = &s_badges[i / BADGE_PICTURES];
+        const char *key = i % BADGE_PICTURES == 0 ? badge->key : badge->locked_key;
+        const int status = UI_ScreenImageRemove(key);
         if (status != MOTECH_OK && status != MOTECH_ERR_NOT_FOUND && status != MOTECH_ERR_INVALID) {
-            (void)fprintf(stderr, "awards: %s stays in the menus: %s\n", s_badges[i].key, motech_status_name(status));
+            (void)fprintf(stderr, "awards: %s stays in the menus: %s\n", key, motech_status_name(status));
             return; /* the menus still read its pixels */
         }
     }
-    drop_shared();
+    drop_glow();
     free(s_badges);
     s_badges = nullptr;
     s_badge_count = 0;
 }
 
 /**
- * Draws the flat badge of an award. One with no picture, or with one that does not read, is the bare plate.
+ * Draws the flat medal of an award. One with no picture, or with one that does not read, is the bare ball.
  * @param index The award.
  * @param badge Receives it.
  */
@@ -512,6 +475,7 @@ static void draw_badge(int index, Badge *badge) {
     MoTechAchievement award;
     Pack_Image picture = {0};
     Com_Text(badge->key, sizeof badge->key, "award/%d", index);
+    Com_Text(badge->locked_key, sizeof badge->locked_key, "award/%d/locked", index);
     if (!award_at(index, &award)) {
         return;
     }
@@ -521,14 +485,18 @@ static void draw_badge(int index, Badge *badge) {
             (void)fprintf(stderr, "awards: the badge %s of %s does not read: %s\n", award.badge, award.id, motech_status_name(status));
         }
     }
-    AwardArt_Draw(AwardArt_Metal(award.metal), &picture, badge->pixels);
+    AwardArt_Medal(&picture, badge->pixels);
+    memcpy(badge->locked, badge->pixels, sizeof badge->locked);
+    AwardArt_Lock(badge->locked);
     Pack_ImageFree(&picture);
 }
 
 /** Draws the badges that are missing and gives the menus those they have not, as after a reload of their pictures. */
 static void load_badges(void) {
-    const int room = UI_ASSETS_AWARDS - SHARED_COUNT, count = award_count() < room ? award_count() : room;
-    load_shared();
+    const int room = (UI_ASSETS_AWARDS - 1) / BADGE_PICTURES, count = award_count() < room ? award_count() : room; /* and the light */
+    const MoTechImage glow = {.width = AWARD_ART_GLOW_SIDE, .height = AWARD_ART_GLOW_SIDE, .rgba = s_glow};
+    AwardArt_Glow(s_glow);
+    s_glow_shown = add_image(HONORS_GLOW_KEY, &glow);
     if (s_badges == nullptr && count > 0) {
         s_badges = calloc((size_t)count, sizeof *s_badges);
         if (s_badges == nullptr) {
@@ -541,13 +509,22 @@ static void load_badges(void) {
         }
     }
     for (int i = 0; i < s_badge_count; i++) {
-        const MoTechImage image = {.width = AWARD_ART_SIDE, .height = AWARD_ART_SIDE, .rgba = s_badges[i].pixels};
-        const int status = UI_ScreenImageAdd(s_badges[i].key, &image);
-        if (status != MOTECH_OK && status != MOTECH_ERR_EXISTS) {
-            (void)fprintf(stderr, "awards: the menus refuse %s: %s\n", s_badges[i].key, motech_status_name(status));
+        const MoTechImage earned = {.width = AWARD_ART_WIDE, .height = AWARD_ART_HIGH, .rgba = s_badges[i].pixels};
+        const MoTechImage locked = {.width = AWARD_ART_WIDE, .height = AWARD_ART_HIGH, .rgba = s_badges[i].locked};
+        if (!add_image(s_badges[i].key, &earned) || !add_image(s_badges[i].locked_key, &locked)) {
             return;
         }
     }
+}
+
+bool Awards_Face(int index, bool held, AwardFace *out) {
+    MoTechAchievement award;
+    if (!award_at(index, &award)) {
+        return false;
+    }
+    out->metal = held ? AwardArt_Metal(award.metal) : AWARD_METAL_DARK;
+    return Com_Format(out->picture, sizeof out->picture, "%s%s", held ? AWARD_ART_MEDAL : AWARD_ART_LOCKED,
+                      award.badge != nullptr ? award.badge : "");
 }
 
 /**
@@ -558,6 +535,7 @@ static void load_badges(void) {
  */
 int Awards_LoadModel(int index, Pack_Model *out) {
     MoTechAchievement award;
+    AwardFace face;
     *out = (Pack_Model){0};
     if (!award_at(index, &award)) {
         return MOTECH_ERR_NOT_FOUND;
@@ -565,7 +543,7 @@ int Awards_LoadModel(int index, Pack_Model *out) {
     if (award.model != nullptr) {
         return Builtin_ModelLoad(Geometry_ModelsVfs(), award.model, out);
     }
-    return AwardArt_Plate(Geometry_ModelsVfs(), AwardArt_Metal(award.metal), award.badge, out);
+    return Awards_Face(index, true, &face) ? AwardArt_Coin(Geometry_ModelsVfs(), &face, 1, out) : MOTECH_ERR_INVALID;
 }
 
 /* ---- what the pages read -------------------------------------------------------------------------------------------- */
@@ -600,25 +578,23 @@ static HonorsWhen when_of(const MoTechAchievementState *state) {
 }
 
 /**
- * Tells when a player earned a medal of the cartridge.
- * @param player The player.
+ * Reads a medal of the cartridge. One that was earned stays earned, whatever name Player 1 goes by now.
  * @param medal The medal.
- * @return The time and the day, nothing for one that came with a Controller Pak.
+ * @return Whether it is earned, with the time and the day. One that came with a Controller Pak has none.
  */
-static HonorsWhen medal_when(int player, int medal) {
+static HonorsMedal read_medal(int medal) {
     MoTechAchievementState state = {0};
-    /* A player with no profile has no times. The medals are the first achievements. */
-    (void)motech_achievement_at(shown_profile(player), (size_t)medal, nullptr, &state);
-    return when_of(&state);
+    /* With no profile nothing is earned. The medals are the first achievements. */
+    (void)motech_achievement_at(player_one(), (size_t)medal, nullptr, &state);
+    return (HonorsMedal){.held = state.unlocked, .when = when_of(&state)};
 }
 
 /**
- * Notes that a player opens PLAYER AWARDS.
- * @param player The player.
+ * Notes that PLAYER AWARDS opens.
  * @return When that was the last time, 0 for never.
  */
-static int64_t visit_awards(int player) {
-    MoTechAchievements *all = shown_profile(player);
+static int64_t visit_awards(void) {
+    MoTechAchievements *all = player_one();
     const int64_t before = motech_achievement_counter(all, k_port, k_opened);
     if (all != nullptr) {
         name_refusal(motech_achievement_report(all, k_port, k_opened, (uint32_t)time(nullptr)));
@@ -627,12 +603,11 @@ static int64_t visit_awards(int player) {
 }
 
 /**
- * Reads the career counters of a player.
- * @param player The player.
+ * Reads the career counters of Player 1.
  * @param out Receives them.
  */
-static void read_career(int player, HonorsCareer *out) {
-    Career_Read(shown_profile(player), out);
+static void read_career(HonorsCareer *out) {
+    Career_Read(player_one(), out);
 }
 
 void Awards_ModeRecord(int player, int type, MatchRecord *out) {
@@ -640,26 +615,38 @@ void Awards_ModeRecord(int player, int type, MatchRecord *out) {
 }
 
 /**
- * Reads an award of a player for the pages.
- * @param player The player.
+ * Tells how many icons of the 36 the trophy asks for Player 1 has.
+ * @param out Receives the words.
+ */
+static void count_icons(char out[HONORS_NAME_BYTES]) {
+    const uint32_t icons = motech_achievement_counter(player_one(), k_ragewars, "icons"), most = BADGES_ICON_TOTAL;
+    Com_Text(out, HONORS_NAME_BYTES, "%u OF %u ICONS", icons < most ? icons : most, most);
+}
+
+/**
+ * Reads an award for the pages.
  * @param index The award.
  * @param out Receives it.
  * @return False past the last one.
  */
-static bool read_award(int player, int index, HonorsAward *out) {
+static bool read_award(int index, HonorsAward *out) {
     MoTechAchievement award;
     MoTechAchievementState state = {0};
     if (index >= s_badge_count || !award_at(index, &award)) {
         return false;
     }
-    /* A player with no profile has earned nothing. */
-    (void)motech_achievement_at(shown_profile(player), (size_t)BADGES_MEDAL_TOTAL + (size_t)index, nullptr, &state);
+    /* With no profile nothing is earned. */
+    (void)motech_achievement_at(player_one(), (size_t)BADGES_MEDAL_TOTAL + (size_t)index, nullptr, &state);
     const Game *game = game_of(award.game);
     *out = (HonorsAward){.held = state.unlocked, .when = when_of(&state)};
     capitals(out->name, sizeof out->name, award.name);
     capitals(out->goal, sizeof out->goal, award.goal);
     Com_Text(out->owner, sizeof out->owner, "%s", game != nullptr ? game->title : "");
     Com_Text(out->picture, sizeof out->picture, "%s", s_badges[index].key);
+    Com_Text(out->locked, sizeof out->locked, "%s", s_badges[index].locked_key);
+    if (strcmp(award.id, k_platinum) == 0) {
+        count_icons(out->count);
+    }
     return true;
 }
 
@@ -700,18 +687,17 @@ static uint32_t games_won(const MoTechAchievements *all) {
 }
 
 /**
- * Reports a match for one player: its counters under each game it counts for, and those of the port.
- * @param player The player.
+ * Reports a match for Player 1: its counters under each game it counts for, and those of the port.
  * @param match The match.
  * @param won The player won it.
  */
-static void report_match(int player, const Finished *match, bool won) {
-    MoTechAchievements *all = profile_of(player);
+static void report_match(const Finished *match, bool won) {
+    MoTechAchievements *all = player_one();
     char games[2][PACK_ID_BYTES];
     if (all == nullptr) {
         return;
     }
-    const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
+    const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[PLAYER_ONE];
     const uint32_t kills = record->score > 0 ? (uint32_t)record->score : 0u;
     const struct {
         const char *counter;
@@ -728,17 +714,16 @@ static void report_match(int player, const Finished *match, bool won) {
     name_refusal(motech_achievement_report(all, k_port, "match.humans", (uint32_t)match->humans));
     name_refusal(motech_achievement_report(all, k_port, "match.online", Net_GameInMatch() ? 1u : 0u));
     name_refusal(motech_achievement_report(all, k_port, "games.won", games_won(all)));
-    name_refusal(Career_AddMatch(all, player, won));
+    name_refusal(Career_AddMatch(all, PLAYER_ONE, won));
     name_refusal(motech_achievements_commit(all));
 }
 
 /**
- * Hands the results screen what a match brought a player. The medals of the cartridge stand there by its own rules.
- * @param player The player.
+ * Hands the results screen what a match brought Player 1. The medals of the cartridge stand there by its own rules.
  */
-static void show_new(int player) {
+static void show_new(void) {
     static char keys[RESULTS_MAX_MEDALS][HONORS_KEY_BYTES];
-    MoTechAchievements *all = profile_of(player);
+    MoTechAchievements *all = player_one();
     size_t index = 0;
     int count = 0;
     while (all != nullptr && motech_achievement_take_notice(all, &index)) {
@@ -747,11 +732,12 @@ static void show_new(int player) {
             Com_Text(keys[count++], HONORS_KEY_BYTES, "%s", s_badges[award].key);
         }
     }
-    G_ResultsSetAwards(player, count, keys);
+    G_ResultsSetAwards(PLAYER_ONE, count, keys);
 }
 
 /**
- * Reports the finished match for every human in it and gives the results screen the badges it brought.
+ * Reports the finished match when Player 1 was in it and gives the results screen the badges it brought. The other players play for
+ * the match alone.
  */
 void Awards_MatchEnd(void) {
     Finished match = {0};
@@ -767,21 +753,22 @@ void Awards_MatchEnd(void) {
         match.humans += i < AWARDS_PLAYERS && record->enabled == 1 && record->locked == 0;
     }
     for (int player = 0; player < AWARDS_PLAYERS; player++) {
-        const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
-        if (record->enabled == 1 && record->locked == 0) {
-            report_match(player, &match, trial ? g_gameSettings.counters.humanWon == 1 : winner == player);
-            report_ragewars(profile_of(player), &g_localPlayerProfiles[player], player);
-            show_new(player);
-        } else {
-            G_ResultsSetAwards(player, 0, nullptr);
-        }
+        G_ResultsSetAwards(player, 0, nullptr);
+    }
+    const Shared_PlayerSettingsRecord *first = &g_gameSettings.playerSettings[PLAYER_ONE];
+    if (first->enabled == 1 && first->locked == 0) {
+        const Profile *profile = &g_localPlayerProfiles[PLAYER_ONE];
+        report_match(&match, trial ? g_gameSettings.counters.humanWon == 1 : winner == PLAYER_ONE);
+        report_ragewars(profile, true);
+        HonorsPlayer_Set(profile);
+        show_new();
     }
 }
 
 /* ---- the start and the end ------------------------------------------------------------------------------------------ */
 
 /**
- * Gives a service a place in every profile.
+ * Gives a service a place in the profile.
  * @param sink The service.
  * @return MOTECH_OK or why it is refused.
  */
@@ -789,10 +776,7 @@ int Awards_AddSink(const MoTechAchievementSink *sink) {
     if (s_sink_count == MOTECH_ACHIEVEMENT_SINKS) {
         return MOTECH_ERR_FULL;
     }
-    int status = MOTECH_OK;
-    for (int i = 0; status == MOTECH_OK && i < STORE_SLOTS; i++) {
-        status = s_stores[i].all != nullptr ? motech_achievement_add_sink(s_stores[i].all, sink) : MOTECH_OK;
-    }
+    const int status = s_store.all != nullptr ? motech_achievement_add_sink(s_store.all, sink) : MOTECH_OK;
     if (status == MOTECH_OK) {
         s_sinks[s_sink_count++] = *sink;
     }
@@ -807,14 +791,14 @@ void Awards_Prepare(void) {
         return;
     }
     if (s_packs != Pack_AdditiveCount() || strcmp(s_mod, s_mounted) != 0) {
-        close_stores();
+        close_store();
         drop_badges();
         Com_Text(s_mod, sizeof s_mod, "%s", s_mounted);
         (void)read_games(); /* a refused file is named there */
+        HonorsPlayer_Clear(); /* the record of the last match may be that of the mod before */
+        HonorsPlayer_Refresh();
     }
-    for (int player = 0; player < AWARDS_PLAYERS; player++) {
-        report_ragewars(profile_of(player), &g_localPlayerProfiles[player], -1);
-    }
+    report_ragewars(HonorsPlayer_Record(), false);
     load_badges();
 }
 
@@ -826,7 +810,7 @@ void Awards_Prepare(void) {
  */
 int Awards_Boot(const char *folder, const MoTechFs *fs) {
     static const HonorsSource source = {
-        .count = shown_count, .read = read_award, .medal = medal_when, .visit = visit_awards, .career = read_career};
+        .count = shown_count, .read = read_award, .medal = read_medal, .visit = visit_awards, .career = read_career};
     s_fs = fs;
     Com_Text(s_folder, sizeof s_folder, "%s", folder);
     Com_Text(s_mod, sizeof s_mod, "%s", s_mounted);
@@ -840,11 +824,12 @@ int Awards_Boot(const char *folder, const MoTechFs *fs) {
 }
 
 /**
- * Lets go of the profiles.
+ * Lets go of the profile.
  */
 void Awards_Shutdown(void) {
     Honors_SetSource(nullptr);
-    close_stores();
+    close_store();
+    HonorsPlayer_Clear();
     drop_badges();
     drop_games();
     motech_achievements_close(s_catalog);

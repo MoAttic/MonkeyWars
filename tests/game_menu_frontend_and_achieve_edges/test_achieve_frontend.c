@@ -12,7 +12,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "PORT/HONORS_ROSTER.H"
+#include "PORT/HONORS_PLAYER.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
 #include "motech/status.h"
@@ -333,21 +333,20 @@ static void check_badges(void) {
                    "no such player");
         Test_Check(G_BadgesStat(0, k_hostile[i], &value) == MOTECH_ERR_INVALID,
                    "no such statistic");
-        Test_Check(G_BadgesPlayer(k_hostile[i], &player) == MOTECH_ERR_INVALID,
-                   "no record for no player");
         Test_Check(G_BadgesMedalName(k_hostile[i]) == NULL, "no name for no medal");
     }
     Test_Check(value == 7, "a refused read writes nothing");
     Test_Check(G_BadgesStat(0, BADGES_STAT_KILLS, NULL) == MOTECH_ERR_INVALID &&
-                   G_BadgesPlayer(0, NULL) == MOTECH_ERR_INVALID &&
-                   G_BadgesPlayer(BADGES_PLAYERS, &player) == MOTECH_ERR_INVALID,
-               "no destination and one past the players are refused");
+                   G_BadgesPlayer(NULL) == MOTECH_ERR_INVALID,
+               "no destination is refused");
+    HonorsPlayer_Clear();
+    Test_Check(G_BadgesPlayer(&player) == MOTECH_OK && player.name[0] == '\0' && !player.medal[0],
+               "with no player there is no name and no medal");
     Test_Check(G_BadgesMedalName(BADGES_MEDAL_TOTAL) == NULL, "one past the medals has no name");
 
     memset(g_localPlayerProfiles, 0xFF, sizeof g_localPlayerProfiles);
-    HonorsRoster_Clear();
-    Test_Check(HonorsRoster_Add("TEST", (const uint8_t *)&g_localPlayerProfiles[3]) == MOTECH_OK, "a saved player is listed");
-    Test_Check(G_BadgesPlayer(0, &player) == MOTECH_OK && strlen(player.name) == 8,
+    HonorsPlayer_Set(&g_localPlayerProfiles[3]);
+    Test_Check(G_BadgesPlayer(&player) == MOTECH_OK && strlen(player.name) == 8,
                "a full name gets its end mark");
     Test_Check(G_BadgesStat(3, BADGES_STAT_MEDALS, &value) == MOTECH_OK &&
                    value == BADGES_MEDAL_TOTAL,

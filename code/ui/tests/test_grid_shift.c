@@ -18,6 +18,23 @@ static void progression(void) {
     Test_Check(grid_shift_step(&shift, 1.0) && grid_shift_at(&shift) == 3.0f && !grid_shift_step(&shift, 1.0), "and lands");
 }
 
+/** A slide takes the time it is given, and the next shift takes its own again. */
+static void slide(void) {
+    static constexpr double LONG = 2.0 * GRID_SHIFT_SECONDS;
+    GridShift shift = grid_shift_rest();
+    grid_shift_slide(&shift, 1, LONG);
+    (void)grid_shift_step(&shift, GRID_SHIFT_SECONDS);
+    const float half = grid_shift_at(&shift);
+    Test_Check(half == 0.875f && grid_shift_step(&shift, 0.0), "a slide of twice the time is half done after a shift");
+    grid_shift_slide(&shift, -1, LONG);
+    Test_Check(grid_shift_at(&shift) == half, "and turns back from where it stands");
+    (void)grid_shift_step(&shift, LONG);
+    Test_Check(grid_shift_at(&shift) == 0.0f && !grid_shift_step(&shift, 0.0), "to where it began");
+    grid_shift_move(&shift, 1);
+    (void)grid_shift_step(&shift, GRID_SHIFT_SECONDS);
+    Test_Check(grid_shift_at(&shift) == 1.0f && !grid_shift_step(&shift, 0.0), "a page turn is as quick as before");
+}
+
 /** A ring turns by the shorter way, so a step across its end leads on and does not run back through every column. */
 static void wrap(void) {
     Test_Check(grid_shift_way(1, 13) == 1 && grid_shift_way(12, 13) == -1, "one on and one back across the end");
@@ -50,6 +67,7 @@ static void sound(void) {
  */
 int main(void) {
     progression();
+    slide();
     wrap();
     sound();
     return 0;

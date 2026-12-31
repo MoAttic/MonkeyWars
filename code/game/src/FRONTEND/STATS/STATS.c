@@ -3,7 +3,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "FRONTEND/FRONTEND_ACCUMULATEPLAYERSTATISTICS.H"
 #include "ACHIEVE/MATCH/MATCH_UPDATERANKTEXT.H"
-#include "PORT/HONORS_ROSTER.H"
+#include "PORT/HONORS_PLAYER.H"
 #include "PORT/PLAYER_STORE.H"
 
 #include "COMMON/PROFILE_FIELDS.H"
@@ -75,22 +75,19 @@ int G_BadgesStat(int player, int stat, int *value) {
 }
 
 /**
- * Reads the pak, the name, the rank and the medals of a saved player on show. With no saved player the first place reads as
- * one with no name and no medal.
- * @param player The place in the list of PORT/HONORS_ROSTER.H.
+ * Reads the name, the rank and the medals of Player 1 (PORT/HONORS_PLAYER.H). With no such player it reads as one with no name and
+ * no medal.
  * @param out Receives them.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for a place or destination out of range.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a missing destination.
  */
-int G_BadgesPlayer(int player, BadgesPlayer *out) {
-    const int count = HonorsRoster_Count();
-    if (!out || player < 0 || player >= (count > 0 ? count : 1)) {
+int G_BadgesPlayer(BadgesPlayer *out) {
+    if (!out) {
         return MOTECH_ERR_INVALID;
     }
     static const Profile nobody;
-    const Profile *profile = count > 0 ? G_HonorsRecord(player) : &nobody;
+    const Profile *known = HonorsPlayer_Record(), *profile = known != nullptr ? known : &nobody;
     const unsigned char *record = (const unsigned char *)profile;
     static_assert(sizeof out->name > PROFILE_NAME_BYTES, "a whole name and its end mark fit");
-    Com_Text(out->pak, sizeof out->pak, "%s", HonorsRoster_PakName(player));
     memcpy(out->name, record, PROFILE_NAME_BYTES);
     out->name[PROFILE_NAME_BYTES] = '\0';
     out->rank = Match_RankTitleOf(profile);

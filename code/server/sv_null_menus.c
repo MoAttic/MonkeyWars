@@ -793,14 +793,6 @@ void Honors_Enter(int owner) {
     (void)owner;}
 
 /**
- * Turns no page.
- *
- * @param owner Not read.
- */
-void Honors_Turn(int owner) {
-    (void)owner;}
-
-/**
  * Names the fighter of no page.
  *
  * @return 0.
@@ -837,6 +829,38 @@ bool Honors_Model(int owner, float target_w, float target_h, HonorsModel *out) {
     (void)owner;
     (void)target_w;
     (void)target_h;
+    (void)out;
+    return false;
+}
+
+/**
+ * Has no badge with a face.
+ *
+ * @param item Not read.
+ * @param out Not written.
+ * @return False.
+ */
+bool Honors_Face(int item, HonorsFace *out) {
+    (void)item;
+    (void)out;
+    return false;
+}
+
+/**
+ * Has no badge that turns.
+ *
+ * @param owner Not read.
+ * @param target_w Not read.
+ * @param target_h Not read.
+ * @param index Not read.
+ * @param out Not written.
+ * @return False.
+ */
+bool Honors_Coin(int owner, float target_w, float target_h, int index, HonorsCoin *out) {
+    (void)owner;
+    (void)target_w;
+    (void)target_h;
+    (void)index;
     (void)out;
     return false;
 }

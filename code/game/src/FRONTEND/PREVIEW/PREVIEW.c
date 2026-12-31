@@ -81,8 +81,9 @@ static bool item_drawable(const MenuModelItem *item, uint32_t packKey) {
  * Draws a menu model item: the model of the world it names, or the pack model of a key.
  * @param item The model item, which places and turns it.
  * @param packKey The key of an adopted pack model, 0 for the model the item names.
+ * @param face Which image of its materials a pack model shows, from 0.
  */
-static void DrawMenuItem(MenuModelItem *item, uint32_t packKey) {
+static void DrawMenuItem(MenuModelItem *item, uint32_t packKey, int32_t face) {
  Matrix matrix;
  CVector3 position, transformed, scale;
  s32 model;
@@ -132,7 +133,7 @@ static void DrawMenuItem(MenuModelItem *item, uint32_t packKey) {
   Geometry_PreviewOwner(item);
   if (packKey != 0) {
    Geometry_BeginModelBatch();
-   Geometry_QueueKey(packKey,item->matrices+buffer,0,Preview_StageLight(),NULL,0,false,0,0);
+   Geometry_QueueKey(packKey,item->matrices+buffer,0,Preview_StageLight(),NULL,face,false,0,0);
   } else {
    model=Scene_GetIndexedModelResource(&g_world,item->model);Geometry_BeginModelBatch();
    Geometry_QueueDirectModel(model,item->matrices+buffer,Preview_StageLight(),0,item->flags);
@@ -143,11 +144,11 @@ static void DrawMenuItem(MenuModelItem *item, uint32_t packKey) {
 }
 
 void Preview_DrawMenuModelItem(MenuModelItem *item) {
- DrawMenuItem(item, 0);
+ DrawMenuItem(item, 0, 0);
 }
 
-void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t packKey) {
- DrawMenuItem(item, packKey);
+void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t packKey, int32_t face) {
+ DrawMenuItem(item, packKey, face);
 }
 
 #if !(defined(VERSION_US_REV1))

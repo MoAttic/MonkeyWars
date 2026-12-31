@@ -90,16 +90,6 @@ static inline void bay_motion_aim(BayMotion *bay, int menu, int width, BayTransi
     }
 }
 
-/* Keeps the picture black while what it shows is not there yet. It comes up from black after that. True when the picture
- * changed. */
-static inline bool bay_motion_hold(BayMotion *bay)
-{
-    const int width = bay_motion_width(bay);
-    const bool lit = bay_motion_black(bay) < 255;
-    *bay = (BayMotion){.menu = bay->menu, .from = width, .to = width, .takes = BAY_FADE_SECONDS, .fades = true};
-    return lit;
-}
-
 /* Moves the bays by a time. True when they changed, so the page is built again. A sum of steps that falls short of the end only
  * by rounding is at the end. */
 static inline bool bay_motion_step(BayMotion *bay, double seconds)

@@ -13,7 +13,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SETTINGSRECAT24.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "PORT/HONORS_ROSTER.H"
+#include "PORT/HONORS_PLAYER.H"
 #include "FRONTEND/SCREEN.H"
 #include "MENU/ITEMS/GAME_AND_PLAYER_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
@@ -159,10 +159,6 @@ static void record_defaults(Det *det, int fill) {
 
 /** Records the stats page, the badges page and the results page of every player. */
 static void record_pages(Det *det, int fill) {
-    HonorsRoster_Clear();
-    for (int player = 0; player < PROFILES; player++) {
-        (void)HonorsRoster_Add("TEST", (const uint8_t *)&g_localPlayerProfiles[player]);
-    }
     for (int player = 0; player < PROFILES; player++) {
         for (int stat = BADGES_STAT_KILLS; stat <= BADGES_STAT_ICONS; stat++) {
             int value = 0;
@@ -171,7 +167,8 @@ static void record_pages(Det *det, int fill) {
         }
         BadgesPlayer page;
         memset(&page, fill, sizeof page);
-        det_int(det, G_BadgesPlayer(player, &page));
+        HonorsPlayer_Set(&g_localPlayerProfiles[player]);
+        det_int(det, G_BadgesPlayer(&page));
         det_text(det, page.name);
         det_text(det, page.rank);
         for (int medal = 0; medal < BADGES_MEDAL_TOTAL; medal++) {

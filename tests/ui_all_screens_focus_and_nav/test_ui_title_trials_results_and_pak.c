@@ -74,13 +74,7 @@ const char *G_TrialsHeading(void) {
     return "";
 }
 
-int G_BadgesChoices(int *player) {
-    *player = 0;
-    return g_badges_status;
-}
-
-int G_BadgesPlayer(int player, BadgesPlayer *out) {
-    (void)player;
+int G_BadgesPlayer(BadgesPlayer *out) {
     *out = (BadgesPlayer){.name = "PLAYER", .rank = ""};
     return g_badges_status;
 }

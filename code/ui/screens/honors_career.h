@@ -14,9 +14,9 @@
 extern "C" {
 #endif
 
-/** What the page shows of a player. */
+/** What the page shows of Player 1. */
 typedef struct HonorsCareerView {
-    const char *pak, *name, *rank;
+    const char *name, *rank;
     HonorsCareer career;
 } HonorsCareerView;
 
@@ -49,11 +49,11 @@ MwuiNode HonorsCareer_Words(const HonorsCareerView *view);
 
 /**
  * Builds the upper bay: the window on the fighter, which takes the whole bay at all times.
- * @param black The black over the picture, 0 for none and 255 for no picture.
+ * @param waits The fighter still loads, so the window is black.
  * @param window Receives the box of the window in cells, for the game to draw the fighter in.
  * @return A page held to the left side, valid until the next build.
  */
-MwuiNode HonorsCareer_Bay(int black, MwuiCells *window);
+MwuiNode HonorsCareer_Bay(bool waits, MwuiCells *window);
 
 #ifdef __cplusplus
 }

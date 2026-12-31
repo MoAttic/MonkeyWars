@@ -3,12 +3,11 @@
  * @module The actions of HONORS: the glass hub opens PLAYER AWARDS and CAREER STATS over itself, and each of them closes back to it. What a page does with its own grid is in ui/screens/honors_screens.c.
  */
 #include "PORT/ACHIEVEMENTS.H"
-#include "PORT/HONORS_ROSTER.H"
+#include "PORT/HONORS_PLAYER.H"
 #include "PORT/MENU_SEAM.H"
 
 #include "motech/status.h"
 #include "ui/screens/honors_screens.h"
-#include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
 /**
@@ -17,8 +16,8 @@
  * @return MOTECH_OK or the refusal of the page.
  */
 static int open_page(int owner) {
+    HonorsPlayer_Refresh();
     Awards_Prepare();
-    HonorsRoster_Refresh();
     Honors_Enter(owner);
     return UI_ScreenOpen(owner);
 }
@@ -65,10 +64,5 @@ int G_MenuHonorsAction(int owner, const MwuiAction *action) {
     if (status != MOTECH_OK || wish == HONORS_WISH_NONE) {
         return status;
     }
-    if (wish == HONORS_WISH_LEAVE) {
-        return UI_ScreenClose(owner);
-    }
-    G_BadgesNext();
-    Honors_Turn(owner);
-    return UI_ScreenRefresh(owner);
+    return UI_ScreenClose(owner);
 }

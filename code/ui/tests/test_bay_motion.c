@@ -98,19 +98,6 @@ static void check_fade_and_snap(void)
     Test_Check(!bay_motion_moves(&bay) && bay_motion_width(&bay) == BAY_WIDTH_WIDE && bay_motion_black(&bay) == 0, "a snap is at once");
 }
 
-/** A picture that is not there yet keeps its bay black and as wide as it was, and the fade starts when it is there. */
-static void check_hold(void)
-{
-    BayMotion bay = {0};
-    bay_motion_aim(&bay, MENU_WIDE, BAY_WIDTH_WIDE, BAY_SNAP);
-    Test_Check(bay_motion_hold(&bay) && bay_motion_black(&bay) == 255 && bay_motion_width(&bay) == BAY_WIDTH_WIDE, "the bay turns black");
-    Test_Check(!bay_motion_hold(&bay) && bay_motion_black(&bay) == 255, "and stays so with nothing to build again");
-    bay_motion_aim(&bay, MENU_WIDE, BAY_WIDTH_WIDE, BAY_SNAP);
-    Test_Check(bay_motion_moves(&bay), "a page that builds again leaves the wait as it is");
-    Test_Check(bay_motion_step(&bay, 4.0 / 60.0) && bay_motion_black(&bay) > 100 && bay_motion_black(&bay) < 155, "it is half clear at half its time");
-    Test_Check(bay_motion_step(&bay, 4.0 / 60.0) && !bay_motion_moves(&bay) && bay_motion_black(&bay) == 0, "and whole at the end");
-}
-
 /** At every point of a slide the bay ends where its rack starts to show, and in a window with all the extra cells it stands still
  * while the rack comes out from under it. */
 static void check_gives(void)
@@ -145,6 +132,5 @@ int main(void)
     check_slides();
     check_turn();
     check_fade_and_snap();
-    check_hold();
     return 0;
 }

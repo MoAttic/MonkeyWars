@@ -14,7 +14,7 @@
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "PORT/HONORS_ROSTER.H"
+#include "PORT/HONORS_PLAYER.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
 #include "TRIALS/TRIALS_FLOW.H"
@@ -674,34 +674,31 @@ static void every_count_takes_turns(void)
     }
 }
 
-/** PLAYER AWARDS and CAREER STATS step through the saved players of the loaded paks, a shared pak once. */
-static void honors_lists_the_players_of_the_paks(void)
+/** PLAYER AWARDS and CAREER STATS show one player: the first of the pak of the first controller until somebody has played, and then
+ * the player at the first seat. No other pak and no other player of a pak is asked. */
+static void honors_shows_player_1(void)
 {
-    int shown = -1;
-    share("shared.mpk", card);
-    HonorsRoster_Refresh();
-    TEST_CHECK(HonorsRoster_Count() == 2 && !strcmp(HonorsRoster_PakName(0), "SHARED"));
-    TEST_CHECK(!memcmp(G_HonorsRecord(0)->name, "ALPHA", 6) && !memcmp(G_HonorsRecord(1)->name, "BETA", 5));
-    TEST_CHECK(!G_HonorsRecord(2) && !G_HonorsRecord(-1) && G_BadgesChoices(nullptr) == MOTECH_ERR_INVALID);
-    TEST_CHECK(G_BadgesChoices(&shown) == MOTECH_OK && shown == 0);
-    G_BadgesNext();
-    TEST_CHECK(G_BadgesChoices(&shown) == MOTECH_OK && shown == 1);
-    HonorsRoster_Refresh(); /* the player on show stays */
-    TEST_CHECK(G_BadgesChoices(&shown) == MOTECH_OK && shown == 1);
-    G_BadgesNext();
-    TEST_CHECK(G_BadgesChoices(&shown) == MOTECH_OK && shown == 0);
-
-    plug(1, "my_friends.mpk", card);
-    HonorsRoster_Refresh();
-    TEST_CHECK(HonorsRoster_Count() == 4 && !strcmp(HonorsRoster_PakName(2), "MY FRIENDS"));
-
     static uint8_t blank[IN_CPAK_BYTES];
+    HonorsPlayer_Clear();
+    TEST_CHECK(!HonorsPlayer_Record());
+    share("shared.mpk", card);
+    HonorsPlayer_Refresh();
+    TEST_CHECK(HonorsPlayer_Record() && !memcmp(HonorsPlayer_Record()->name, "ALPHA", 6));
+
     IN_CpakFormat(blank);
     share("empty.mpk", blank);
-    HonorsRoster_Refresh();
-    TEST_CHECK(HonorsRoster_Count() == 0 && !strcmp(HonorsRoster_PakName(0), "EMPTY") && !G_HonorsRecord(0));
-    G_BadgesNext();
-    TEST_CHECK(G_BadgesChoices(&shown) == MOTECH_OK && shown == 0);
+    plug(1, "my_friends.mpk", card);
+    HonorsPlayer_Refresh();
+    TEST_CHECK(!HonorsPlayer_Record());
+
+    static Profile played;
+    memcpy(played.name, "BETA\0\0\0", sizeof played.name);
+    HonorsPlayer_Set(&played);
+    share("shared.mpk", card);
+    HonorsPlayer_Refresh(); /* the player who played stays */
+    TEST_CHECK(HonorsPlayer_Record() && !memcmp(HonorsPlayer_Record()->name, "BETA", 5));
+    HonorsPlayer_Clear();
+    TEST_CHECK(!HonorsPlayer_Record());
 }
 
 /** A list longer than its room scrolls with the cursor over GUEST, which stays on the last row, and passes a player who is taken.
@@ -1193,7 +1190,7 @@ int main(void)
     writes_go_to_their_own_place();
     guests_have_no_pak();
     every_count_takes_turns();
-    honors_lists_the_players_of_the_paks();
+    honors_shows_player_1();
     long_list_scrolls();
     eight_names_are_capped_alike();
     name_order_has_59_letters();

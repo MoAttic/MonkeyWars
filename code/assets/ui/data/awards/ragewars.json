@@ -51,6 +51,6 @@
     {"id": "ragewars.medal.48", "name": "DEFEATED SYMBIONT", "goal": "WIN THE SYMBIONT TRIAL ALONE", "metal": "steel", "counter": "medal.48", "target": 1},
     {"id": "ragewars.medal.49", "name": "DEFEATED TAL SET", "goal": "WIN THE TAL SET TRIAL ALONE", "metal": "steel", "counter": "medal.49", "target": 1},
     {"id": "ragewars.medal.50", "name": "COOPERATIVE SCENARIO", "goal": "WIN ALL FOUR BOSS TRIALS WITH A FRIEND", "metal": "steel", "counter": "medal.50", "target": 1},
-    {"id": "ragewars.platinum", "name": "PLATINUM TROPHY", "goal": "EARN 50 MEDALS AND 36 ICONS", "badge": "textures/awards/platinum.png", "model": "models/award_crest.glb", "metal": "gold", "counter": "platinum", "target": 1}
+    {"id": "ragewars.platinum", "name": "PLATINUM TROPHY", "goal": "EARN 50 MEDALS AND 36 ICONS", "badge": "textures/awards/platinum.png", "metal": "gold", "counter": "platinum", "target": 1}
   ]
 }

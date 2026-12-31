@@ -10,7 +10,6 @@
 
 #include "qcommon/com_seat.h"
 #include "ui/screens/console_frame.h"
-#include "ui/screens/pak_card.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -32,7 +31,7 @@ enum {
 /** The counts of the cartridge the pages of HONORS read for one player. */
 enum { BADGES_STAT_KILLS, BADGES_STAT_DEATHS, BADGES_STAT_WINS, BADGES_STAT_MEDALS, BADGES_STAT_ICONS };
 
-/** The players the pages of HONORS step through, and what the cartridge counts medals and icons out of. */
+/** The local players whose counts the cartridge keeps, and what it counts medals and icons out of. */
 constexpr int BADGES_PLAYERS = COM_SEAT_LOCAL_MAX;
 constexpr int BADGES_MEDAL_TOTAL = 50;
 constexpr int BADGES_ICON_TOTAL = 36;
@@ -159,15 +158,7 @@ const char *G_TrialsGoal(void);
 const char *G_TrialsHeading(void);
 
 /**
- * Reads the player the pages of HONORS show.
- * @param player Receives the place among the saved players of the loaded paks, 0 when there is none.
- * @return MOTECH_OK or MOTECH_ERR_INVALID for a missing destination.
- * @behavior Implemented by the game in code/game/src/PLAYERSTORE/HONORS_ROSTER.c.
- */
-int G_BadgesChoices(int *player);
-
-/**
- * Reads one accumulated count of one local player for the pages of HONORS.
+ * Reads one accumulated count of one local player.
  * @param player Local player slot, 0 to BADGES_PLAYERS minus one.
  * @param stat A BADGES_STAT value.
  * @param value Receives the count.
@@ -176,22 +167,20 @@ int G_BadgesChoices(int *player);
  */
 int G_BadgesStat(int player, int stat, int *value);
 
-/** Who a player of the pages of HONORS is, on which Controller Pak, and which medals that player holds. */
+/** Who Player 1 of the pages of HONORS is, and which medals the record of that player holds. */
 typedef struct BadgesPlayer {
-    char pak[PAK_NAME_SHOWN + 1];
-    char name[9]; /* empty when no pak has a saved player */
+    char name[9]; /* empty for a player with no saved name */
     const char *rank;
     bool medal[BADGES_MEDAL_TOTAL];
 } BadgesPlayer;
 
 /**
- * Reads the pak, the name, the rank and the medals of a saved player.
- * @param player The place G_BadgesChoices gave.
+ * Reads the name, the rank and the medals of Player 1.
  * @param out Receives them.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for a slot or destination out of range.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a missing destination.
  * @behavior Implemented by the game in code/game/src/FRONTEND/STATS/STATS.c.
  */
-int G_BadgesPlayer(int player, BadgesPlayer *out);
+int G_BadgesPlayer(BadgesPlayer *out);
 
 /**
  * Reads what a medal is given for.
@@ -200,9 +189,6 @@ int G_BadgesPlayer(int player, BadgesPlayer *out);
  * @behavior Implemented by the game in code/game/src/FRONTEND/STATS/STATS.c.
  */
 const char *G_BadgesMedalName(int medal);
-
-/** Shows the next of the players of the pages of HONORS, after the last one the first. */
-void G_BadgesNext(void);
 
 #ifdef __cplusplus
 }

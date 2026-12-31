@@ -212,8 +212,7 @@ MwuiNode HonorsCareer_Rows(const HonorsCareerView *view, float left, float width
  */
 MwuiNode HonorsCareer_Words(const HonorsCareerView *view) {
     static char lines[BAY_WORDS][HONORS_NAME_BYTES + 1];
-    static MwuiNode nodes[BAY_WORDS + 2];
-    static char pak[HONORS_NAME_BYTES + 1];
+    static MwuiNode nodes[BAY_WORDS + 1];
     /* The rank is white, and a gold line parts the player from the fighter. */
     static const struct {
         float y, h, letters;
@@ -223,7 +222,7 @@ MwuiNode HonorsCareer_Words(const HonorsCareerView *view) {
                            {167.5f, 9.0f, 1.0f, UI_FONT_STYLE_THIN_GOLD},
                            {177.5f, 13.0f, 1.35f, UI_FONT_STYLE_THIN_GOLD},
                            {191.3f, 9.0f, 1.0f, UI_FONT_STYLE_THIN_GOLD}};
-    static constexpr float LINE_Y = 161.6f, LINE_INSET = 6.5f, PAK_Y = 141.5f, PAK_H = 8.0f; /* between the player and the rank */
+    static constexpr float LINE_Y = 161.6f, LINE_INSET = 6.5f;
     const uint32_t matches = view->career.fighter_matches;
     Com_Text(lines[0], sizeof lines[0], "%c%s", MWUI_LITERAL_PREFIX, view->name);
     Com_Text(lines[1], sizeof lines[1], "%c%s", MWUI_LITERAL_PREFIX, view->rank);
@@ -235,9 +234,6 @@ MwuiNode HonorsCareer_Words(const HonorsCareerView *view) {
         nodes[i].letters = places[i].letters;
         nodes[i].fits = 1;
     }
-    Com_Text(pak, sizeof pak, "%c%s", MWUI_LITERAL_PREFIX, view->pak != nullptr ? view->pak : "");
-    nodes[BAY_WORDS + 1] = (MwuiNode)PAGE_WORDS(pak, UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, BAY_X, PAK_Y, BAY_W, PAK_H);
-    nodes[BAY_WORDS + 1].fits = 1;
     nodes[BAY_WORDS] = (MwuiNode){.kind = MWUI_FILL, .gold = 1, .alpha = RULE_ALPHA,
                                   .cells = {BAY_X + LINE_INSET, LINE_Y, BAY_W - 2.0f * LINE_INSET, RULE_H}};
     return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(nodes)};
@@ -245,14 +241,14 @@ MwuiNode HonorsCareer_Words(const HonorsCareerView *view) {
 
 /**
  * Builds the upper bay.
- * @param black The black over the picture.
+ * @param waits The fighter still loads.
  * @param window Receives its box.
  * @return The page.
  */
-MwuiNode HonorsCareer_Bay(int black, MwuiCells *window) {
+MwuiNode HonorsCareer_Bay(bool waits, MwuiCells *window) {
     static MwuiNode nodes[2];
     *window = k_upper_bay;
     nodes[0] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = HONORS_ID_VIEW, .window = 1, .cells = k_upper_bay};
-    nodes[1] = (MwuiNode){.kind = MWUI_FILL, .alpha = black, .cells = k_upper_bay};
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = black > 0 ? 2 : 1};
+    nodes[1] = (MwuiNode){.kind = MWUI_FILL, .cells = k_upper_bay};
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = waits ? 2 : 1};
 }

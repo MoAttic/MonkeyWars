@@ -33,17 +33,23 @@ void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record);
  */
 void Menu_PlaceModel(struct MenuModelItem *item, s32 model, f32 scale, CVector3 position, f32 angle, f32 turn);
 
+/** Which model an item draws. A zeroed value is the model the item names. */
+typedef struct MenuModelLook {
+    uint32_t pack_key; /* the key of an adopted pack model, 0 for the model the item names */
+    int32_t face;      /* which image of its materials a pack model shows, from 0 */
+} MenuModelLook;
+
 /**
  * Draws a model in front of the page.
  * @param item The model.
  * @param page The box the camera's picture covers edge for edge, in target pixels.
  * @param w The width of the target.
  * @param h The height of the target.
- * @param pack_key The key of an adopted pack model, 0 for the model the item names.
+ * @param look The model.
  * @param solid True for a model nothing shows through.
  * @param slides True for a model that stands in the left console of its page and moves with it.
  */
-void Menu_DrawModelIn(struct MenuModelItem *item, MwuiRect page, float w, float h, uint32_t pack_key, bool solid,
+void Menu_DrawModelIn(struct MenuModelItem *item, MwuiRect page, float w, float h, MenuModelLook look, bool solid,
                       bool slides);
 
 /**

@@ -20,10 +20,6 @@ extern const uint8_t builtin_ember_picture_data[];
 extern const size_t builtin_ember_picture_size;
 extern const uint8_t builtin_random_picture_data[];
 extern const size_t builtin_random_picture_size;
-extern const uint8_t builtin_award_plate_data[];
-extern const size_t builtin_award_plate_size;
-extern const uint8_t builtin_award_crest_data[];
-extern const size_t builtin_award_crest_size;
 extern const uint8_t builtin_award_coin_data[];
 extern const size_t builtin_award_coin_size;
 extern const uint8_t builtin_award_ragewars_data[];
@@ -36,6 +32,8 @@ extern const uint8_t builtin_award_steel_data[];
 extern const size_t builtin_award_steel_size;
 extern const uint8_t builtin_award_gold_data[];
 extern const size_t builtin_award_gold_size;
+extern const uint8_t builtin_award_dark_data[];
+extern const size_t builtin_award_dark_size;
 extern const uint8_t builtin_award_enamel_data[];
 extern const size_t builtin_award_enamel_size;
 extern const uint8_t builtin_award_blank_data[];
@@ -44,8 +42,6 @@ extern const uint8_t builtin_award_platinum_data[];
 extern const size_t builtin_award_platinum_size;
 extern const uint8_t builtin_award_packed_arena_data[];
 extern const size_t builtin_award_packed_arena_size;
-extern const uint8_t builtin_award_first_contact_data[];
-extern const size_t builtin_award_first_contact_size;
 extern const uint8_t builtin_award_four_pads_data[];
 extern const size_t builtin_award_four_pads_size;
 extern const uint8_t builtin_award_world_tour_data[];
@@ -114,11 +110,11 @@ static const struct {
     {"textures/awards/bronze.png", builtin_award_bronze_data, &builtin_award_bronze_size},
     {"textures/awards/steel.png", builtin_award_steel_data, &builtin_award_steel_size},
     {"textures/awards/gold.png", builtin_award_gold_data, &builtin_award_gold_size},
+    {"textures/awards/dark.png", builtin_award_dark_data, &builtin_award_dark_size},
     {"textures/awards/enamel.png", builtin_award_enamel_data, &builtin_award_enamel_size},
     {"textures/awards/blank.png", builtin_award_blank_data, &builtin_award_blank_size},
     {"textures/awards/platinum.png", builtin_award_platinum_data, &builtin_award_platinum_size},
     {"textures/awards/packed_arena.png", builtin_award_packed_arena_data, &builtin_award_packed_arena_size},
-    {"textures/awards/first_contact.png", builtin_award_first_contact_data, &builtin_award_first_contact_size},
     {"textures/awards/four_pads.png", builtin_award_four_pads_data, &builtin_award_four_pads_size},
     {"textures/awards/world_tour.png", builtin_award_world_tour_data, &builtin_award_world_tour_size},
     {BUILTIN_WEAPON_PICTURES "assault_rifle.png", builtin_weapon_assault_rifle_data, &builtin_weapon_assault_rifle_size},
@@ -154,8 +150,6 @@ static const struct {
     const size_t *size;
 } k_models[] = {
     {BUILTIN_MARK_MODEL, builtin_mark_model_data, &builtin_mark_model_size},
-    {"models/award_plate.glb", builtin_award_plate_data, &builtin_award_plate_size},
-    {"models/award_crest.glb", builtin_award_crest_data, &builtin_award_crest_size},
     {"models/award_coin.glb", builtin_award_coin_data, &builtin_award_coin_size},
 };
 

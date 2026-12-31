@@ -75,7 +75,7 @@ extern s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTrans
 extern void Frontend_SetPreviewRotation(MenuModelItem *item, CVector3 rotation);
 extern void Frontend_SetPreviewRotationSpeed(MenuModelItem *item, CVector3 speed);
 extern void Preview_DrawMenuModelItem(MenuModelItem *item);
-extern void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t packKey);
+extern void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t packKey, int32_t face);
 extern void Pools_ResetActorPools(void *, s32);
 extern void Player_InitializePlayerPool(void *, s32, s32);
 extern s32 Track_RequestTrackByKey(s32);
@@ -216,7 +216,7 @@ void Menu_PlaceLoadoutItem(MenuModelItem *item, s32 player) {
     place(item, 0, ITEM_SCALE, (CVector3){0.0f, k_item_y[corner], ITEM_DEPTH}, ITEM_SEAT_ANGLE * (f32)corner);
 }
 
-void Menu_DrawModelIn(MenuModelItem *item, MwuiRect page, float w, float h, uint32_t pack_key, bool solid, bool slides) {
+void Menu_DrawModelIn(MenuModelItem *item, MwuiRect page, float w, float h, MenuModelLook look, bool solid, bool slides) {
     if (!(page.x1 > page.x0) || !(page.y1 > page.y0)) {
         return; /* the target is so small that the page holds no pixel */
     }
@@ -225,8 +225,8 @@ void Menu_DrawModelIn(MenuModelItem *item, MwuiRect page, float w, float h, uint
         G_Fatal("a model has no page to stand before: %s", motech_status_name(status));
     }
     g_selectPreviewState = (R_ModelState){.preview = true, .overlay = true, .solid = solid, .slides = slides, .owner = 1};
-    if (pack_key != 0) {
-        Preview_DrawMenuPackModel(item, pack_key);
+    if (look.pack_key != 0) {
+        Preview_DrawMenuPackModel(item, look.pack_key, look.face);
     } else {
         Preview_DrawMenuModelItem(item);
     }
@@ -245,7 +245,7 @@ static void draw_head(int model, int (*place_of)(float, float, MwuiRect *)) {
     Hud_TargetSize(&target_w, &target_h);
     const bool known = model >= 0 && model < MATCH_MODELS;
     if (known && place_of((float)target_w, (float)target_h, &picture) == MOTECH_OK) { /* a target with no pixels shows none */
-        Menu_DrawModelIn(&s_heads[model], picture, (float)target_w, (float)target_h, 0, false, false);
+        Menu_DrawModelIn(&s_heads[model], picture, (float)target_w, (float)target_h, (MenuModelLook){0}, false, false);
     }
 }
 
@@ -293,7 +293,7 @@ static void draw_arms(struct ArmsItem *shown, s32 weapon, f32 side, f32 row, CVe
         Frontend_SetPreviewRotationSpeed(&shown->item, (CVector3){0.0f, preview->spin_speed * (f32)g_tickSeconds, 0.0f});
         shown->weapon = weapon;
     }
-    Menu_DrawModelIn(&shown->item, picture, target_w, target_h, key, true, false);
+    Menu_DrawModelIn(&shown->item, picture, target_w, target_h, (MenuModelLook){.pack_key = key}, true, false);
 }
 
 /**
@@ -357,7 +357,7 @@ static void draw_reward(void) {
     const f32 opaque = g_menuModelFillColor[3];
     g_menuModelFillEnabled = GEOMETRY_FILL_FADE;
     g_menuModelFillColor[3] = s_reward_fade;
-    Menu_DrawModelIn(&s_reward, picture, (float)target_w, (float)target_h, 0, false, false);
+    Menu_DrawModelIn(&s_reward, picture, (float)target_w, (float)target_h, (MenuModelLook){0}, false, false);
     g_menuModelFillEnabled = GEOMETRY_FILL_OFF;
     g_menuModelFillColor[3] = opaque;
     s_reward_fade = s_reward_fade + REWARD_FADE_STEP < REWARD_FADE_LAST ? s_reward_fade + REWARD_FADE_STEP : REWARD_FADE_LAST;
@@ -402,7 +402,7 @@ static void draw_loadout_items(void) {
                 continue;
             }
             Menu_DrawModelIn((MenuModelItem *)(void *)g_equipmentAndResultsScreen->badges[player], picture, (float)target_w,
-                          (float)target_h, 0, true, false);
+                          (float)target_h, (MenuModelLook){0}, true, false);
         }
     }
 }
@@ -438,7 +438,7 @@ static void draw_bag_items(void) {
             place(&items[i], looks[i].model, looks[i].scale, stand, ITEM_SEAT_ANGLE * (f32)i);
         }
         if (UI_SelectStateGet()->bag.item[i].held > 0) {
-            Menu_DrawModelIn(&items[i], picture, (float)target_w, (float)target_h, 0, false, false);
+            Menu_DrawModelIn(&items[i], picture, (float)target_w, (float)target_h, (MenuModelLook){0}, false, false);
         }
     }
     placed = true;

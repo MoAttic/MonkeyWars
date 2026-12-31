@@ -155,6 +155,8 @@ static const SysCvarRow table[] = {
     TOGGLE("r_menuRemasteredLook", "1"),
     /* The menu cursor: 0 variant 1, 1 variant 2, 2 off (ui/ui_cursor.h UiCursorStyle). */
     RANGE("ui_cursorStyle", "0", 0, 2),
+    /* PLAYER AWARDS shows the awards of MonkeyWars, the packs and the mods beside the medals of the cartridge. */
+    TOGGLE("ui_awardsExpanded", "0"),
     RANGE("in_controlScheme", "2", 0, 2),
     TOGGLE("g_fragTagBug", "0"),
     TOGGLE("g_flyoverRun", "0"),

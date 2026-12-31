@@ -91,6 +91,26 @@ bool BadgeGrid_Move(BadgeGrid *grid, int across, int down);
  */
 bool BadgeGrid_Page(BadgeGrid *grid, int columns);
 
+/**
+ * Slides a grid that scrolls until the glass shows a column as well as that of the cursor.
+ * @param grid The grid.
+ * @param column The column. It comes in from the right side when both fit that way, else from the left one.
+ * @param seconds How long the slide takes.
+ * @return False for a column in view, and for a glass too narrow for both. The grid then stays.
+ */
+bool BadgeGrid_Bring(BadgeGrid *grid, int column, double seconds);
+
+/**
+ * Slides a grid that scrolls until the glass shows its first columns alone, and among them that of the cursor.
+ * @param grid The grid, whose cursor is on one of them.
+ * @param kept How many columns those are.
+ * @param seconds How long the slide takes.
+ */
+void BadgeGrid_Home(BadgeGrid *grid, int kept, double seconds);
+
+/** Ends the shift where it goes, in the first round of the ring, so the grid can take another number of columns. */
+void BadgeGrid_Settle(BadgeGrid *grid);
+
 /** Moves the shift of the grid by a time. True while the picture changes. */
 bool BadgeGrid_Step(BadgeGrid *grid, double seconds);
 
@@ -102,6 +122,13 @@ typedef struct BadgeGridLook {
     float cursor;           /* how far outside that box the corners of the cursor stand */
     int rows;
 } BadgeGridLook;
+
+/** How far the columns after the first ones have come out. They slide out from behind the steel beside the glass, and the first
+ * ones make room for them. */
+typedef struct BadgeGridFold {
+    int kept;   /* the first columns, which are always there */
+    float open; /* 0 with the others behind the steel to 1 with all of them in place */
+} BadgeGridFold;
 
 /** The most nodes a grid builds: the badges, their buttons, the cursor and the four ways off a badge. */
 constexpr int BADGE_GRID_NODES = 600;
@@ -126,12 +153,13 @@ int BadgeGrid_Room(const BadgeGridLook *look, float width);
  * @param ids Its ids.
  * @param left The left end of the glass in cells.
  * @param width The width of the glass. A grid that stands still is in its middle.
+ * @param fold How far its later columns have come out, or nullptr for a grid with all of them in place.
  * @param draw Draws an item.
  * @param user Handed to draw.
  * @return A page, valid until the next build.
  */
 MwuiNode BadgeGrid_Build(const BadgeGrid *grid, const BadgeGridLook *look, const BadgeGridIds *ids, float left, float width,
-                         BadgeGridDraw draw, void *user);
+                         const BadgeGridFold *fold, BadgeGridDraw draw, void *user);
 
 #ifdef __cplusplus
 }

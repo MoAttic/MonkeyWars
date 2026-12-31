@@ -17,9 +17,6 @@ extern f32 g_difficultyAimHeightOffset;
 
 /** The kinds of a link: one walks along the first, and the others carry a fighter off their ends. */
 enum { LINK_WALK = 1, LINK_LIFT = 5, LINK_TELEPORTER = 9 };
-/** A start place hangs this far above its floor, and a point lies right on it. A fighter set down on the floor itself
- * falls through it. */
-static constexpr float START_LIFT = 51.2f;
 /** The flags of a point in water. */
 static constexpr u32 POINT_WET = 0x30u;
 
@@ -64,7 +61,7 @@ int G_SpawnWalkPoints(CVector3 *out) {
         const NavigationPoint *point = navigationRecord(g_navigationGraph.points, i);
         if (walked[i] && !carried[i] && ((u32)navigation_point_flags(point) & POINT_WET) == 0) {
             out[count] = point->position;
-            out[count++].y += START_LIFT;
+            out[count++].y += SPAWN_LIFT;
         }
     }
     return count;

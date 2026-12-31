@@ -14,9 +14,12 @@
 
 /** More points than any graph has. */
 enum { SPAWN_WALK_MOST = 512 };
+/** A start place hangs this far above its floor, and a point of the graph lies right on it. A fighter set down on the floor
+ * itself falls through it. */
+static constexpr f32 SPAWN_LIFT = 51.2f;
 
 /**
- * Lists the places over the points of the navigation graph that one walks to on dry floor, each hung above its floor, so a
+ * Lists the places over the points of the navigation graph that one walks to on dry floor, each SPAWN_LIFT above its floor, so a
  * floor lookup at the place finds the floor under it.
  *
  * @param out Room for SPAWN_WALK_MOST places.

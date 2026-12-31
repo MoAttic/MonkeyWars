@@ -15,14 +15,18 @@
 #include "COMMON/GEOMETRY_CALLS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "ENGINE/INSTANCE/GOBJINST/GOBJINST.H"
+#include "ENGINE/SCENE/SCENE_FINDACTORTRIGGERRANGE.H"
 #include "ENGINE/SCENE/SCENE_REGISTERACTORINSCENELISTS.H"
 #include "ENGINE/SCENE_DRAWTRANSITIONCOLOROVERLAY.H"
+#include "ENGINE/UNICOL/UNICOL/UNICOL.H"
 #include "PORT/CHICKEN.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/RUNNER_MATCH.H"
 #include "PORT/SPAWN_CROWD.H"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "test_check.h"
@@ -34,6 +38,9 @@ struct CNavData_t g_navigationGraph;
 const NetSeam *g_netSeam;
 int g_fragTagModelId = 1123;
 struct CCollisionInfo2_t g_defaultActorCollisionInfo;
+struct CCollisionInfo2_t g_particleCollisionProbeResult;
+CollisionResult g_currentActorInstance;
+CollisionResult *g_collisionCurrentActor = &g_currentActorInstance;
 
 Shared_Game g_gameSettings;
 GameSession g_gameSession;
@@ -43,8 +50,10 @@ static _Alignas(16) u8 s_points[sizeof(NavigationBuffer) + NODES * sizeof(Naviga
 static _Alignas(16) u8 s_links[sizeof(NavigationBuffer) + LINKS * sizeof(NavigationPortal)];
 static _Alignas(16) u8 s_definition[264];
 static int s_floor, s_random, s_listed, s_splashes, s_cries, s_cvar;
-static int s_only = -1; /* the one node with floor under it, or -1 for all */
 static bool s_no_body, s_no_model;
+static bool s_polygons = true; /* false in an arena whose floors are props alone */
+static bool s_drawn = true;    /* false in a part of the arena whose props are not there yet */
+static bool s_match = true;
 static jmp_buf s_fatal;
 static f32 s_far_floor; /* the height of the floor past x = 0 is this, so a ledge can stand in the way */
 static s32 s_animation;
@@ -75,17 +84,24 @@ s32 Graphu64_NextEventRandom(void) {
 f32 Graphu64_RandomBetween(f32 least, f32 most) {
     return least + (most - least) * 0.5f;
 }
+int Runner_MatchInPlay(void) {
+    return s_match;
+}
 void *Scene_FindFloorPolygon(struct Shared_World *world, struct CVector3_t *at) {
     (void)world;
-    /* A volume floor holds only what is at or above it, and a node lies right on its floor: a lookup at the node's own height
-     * may miss it. */
-    const bool above = at->y > 0.0f;
-    return above && (s_only < 0 || at->x == node_x(s_only)) ? &s_floor : nullptr;
+    (void)at;
+    return s_polygons ? &s_floor : nullptr;
 }
-f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z) {
-    (void)node;
-    (void)z;
-    return x > 0.0f ? s_far_floor : 0.0f;
+void *Scene_ResolveFloorPolygon(void *triangle, CVector3 *position) {
+    (void)triangle;
+    return Scene_FindFloorPolygon(&g_world, position);
+}
+s32 CCollision_SweepPoint(LevelActor *actor, CVector3 from, CVector3 to, CCollisionInfo2_t *settings) {
+    (void)actor;
+    Test_Check(settings->dwFlags == 0x4000U, "the ground is the level and no fighter");
+    const f32 ground = from.x > 0.0f ? s_far_floor : 0.0f;
+    g_collisionCurrentActor->point = (CVector3){from.x, ground, from.z};
+    return s_drawn && from.y >= ground && ground >= to.y ? 1 : 0;
 }
 void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKind) {
     (void)world;
@@ -167,8 +183,6 @@ static void build_world(void) {
     g_navigationGraph.m_nNavNodes = NODES;
     g_navigationGraph.m_pusNavLinks = links;
     g_navigationGraph.m_nNavLinks = LINKS;
-    g_gameSession.menu->m_ActiveList.count = 1;
-    g_gameSettings.local = 1;
     const f32 size[3] = {2.0f, 2.0f, 2.0f};
     memcpy(s_definition + 0xFC, size, sizeof size);
 }
@@ -277,37 +291,59 @@ static void starts_none(const char *lacking) {
 static void backdrop(void) {
     s_cvar = 8;
     Chickens_MatchStart(&g_world);
-    g_gameSession.menu->m_ActiveList.count = 0;
+    s_match = false;
     s_no_body = true; /* nothing of the chickens is asked of a backdrop */
-    starts_none("a load with nobody in play has no chicken");
+    starts_none("a load behind the menus has no chicken, with players in it or not");
     s_no_body = false;
-    g_gameSession.menu->m_ActiveList.count = 1;
-    g_gameSettings.local = 0;
-    starts_none("the intro backdrop has no chicken");
-    g_gameSettings.local = 1;
+    s_match = true;
 }
 
-static void sparse_floor(void) {
-    s_only = 57;
+/* No two living chickens on one point of the graph, 500 apart from the next. */
+static void each_apart(const char *what) {
+    Test_Check(Chickens_Alive() == 8 && Chickens_Apart() == 8, what);
+    for (int i = 0; i < 8; i++) {
+        Test_Check(Chickens_Actor(i)->position0.y == 0.0f, "on the ground of its point");
+    }
+}
+
+/* The ground of many arenas is props, with no region polygon under a point. A chicken stands and walks there all the same. */
+static void prop_floors(void) {
+    s_polygons = false;
     s_cvar = 8;
     for (int match = 0; match < 20; match++) {
+        s_random = match * 13;
         Chickens_MatchStart(&g_world);
-        Test_Check(Chickens_Alive() == 8, "one node with floor in a hundred is enough for every chicken");
-        for (int i = 0; i < 8; i++) {
-            Test_Check(Chickens_Actor(i)->position0.x == node_x(57), "each stands on it");
-        }
+        each_apart("every chicken has a point of its own");
     }
     shoot(3, nullptr, 256);
+    s_random = 0;
     Chickens_Step(&g_world, (f32)CHICKEN_RETURN_TIME);
-    Test_Check(Chickens_Alive() == 8, "and a dead one comes back to it");
-    s_only = -1;
+    Test_Check(Chickens_Alive() == 8 && Chickens_Apart() == 8, "and a dead one comes back to a free one");
+    s_cvar = 1;
+    Chickens_MatchStart(&g_world);
+    LevelActor *actor = Chickens_Actor(0);
+    actor->yaw = 0.0f;
+    const f32 start = actor->position0.z;
+    s_drawn = false;
+    Chickens_Step(&g_world, 1.0f);
+    Test_Check(actor->position0.z == start, "it stays where the ground is not there yet");
+    s_drawn = true;
+    actor->yaw = 0.0f;
+    Chickens_Step(&g_world, 1.0f);
+    Test_Check(actor->position0.z < start - 1.0f && actor->model == nullptr, "and walks once it is");
+    s_polygons = true;
+}
+
+/* Fewer points than chickens: they share. */
+static void few_points(void) {
+    s_cvar = 8;
+    g_navigationGraph.m_nNavNodes = 3;
+    Chickens_MatchStart(&g_world);
+    Test_Check(Chickens_Alive() == 8 && Chickens_Apart() < 8, "three points are enough for every chicken");
+    g_navigationGraph.m_nNavNodes = NODES;
 }
 
 static void barren(void) {
-    s_only = NODES; /* no node has floor */
-    starts_none("an arena with no floor at any node has no chicken");
-    s_only = -1;
-
     NavigationPortal *walks = (NavigationPortal *)(void *)((NavigationBuffer *)(void *)s_links)->data;
     for (int i = 0; i < LINKS; i++) {
         walks[i].kind = LINK_LIFT;
@@ -359,7 +395,8 @@ int main(void) {
     wandering();
     killing();
     backdrop();
-    sparse_floor();
+    prop_floors();
+    few_points();
     barren();
     broken_assets();
     return 0;

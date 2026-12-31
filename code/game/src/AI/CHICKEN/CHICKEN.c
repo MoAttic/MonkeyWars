@@ -20,13 +20,16 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "ENGINE/INSTANCE/GOBJINST/GOBJINST.H"
+#include "ENGINE/SCENE/SCENE_FINDACTORTRIGGERRANGE.H"
 #include "ENGINE/SCENE/SCENE_REGISTERACTORINSCENELISTS.H"
 #include "ENGINE/SCENE_DRAWTRANSITIONCOLOROVERLAY.H"
+#include "ENGINE/UNICOL/UNICOL/UNICOL.H"
 #include "PORT/CAREER_TALLY.H"
 #include "PORT/CHICKEN.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/RUNNER_MATCH.H"
 #include "PORT/SPAWN_CROWD.H"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "renderer/r_interp.h"
@@ -45,7 +48,10 @@ static constexpr u32 PLAYER_FLAGS = 0x300000U; /* of the flags of an actor: a pl
 
 /* World units are centimetres and the game passes 15 time units a second, so a chicken runs 1.5 m/s. */
 static constexpr f32 RUN = 10.0f;
-static constexpr f32 STEP_DOWN = 100.0f; /* the most a floor may rise or drop in one step, so no chicken leaves a ledge */
+static constexpr f32 STEP_UP = 50.0f;    /* the most the ground may rise in one step */
+static constexpr f32 STEP_DOWN = 100.0f; /* and the most it may drop, so no chicken leaves a ledge */
+static constexpr f32 ROOM = 100.0f;      /* a chicken this near takes the place */
+static constexpr u32 TRACE_LEVEL = 0x4000U; /* of the flags of a sweep: it meets the level and no fighter */
 
 /* The sizes of a fighter definition, at the end of the pack record. */
 typedef struct FighterSizes {
@@ -57,20 +63,13 @@ _Static_assert(sizeof(FighterSizes) == 264, "pack record");
 typedef struct Chicken {
     LevelActor actor;
     CVector3 place; /* where it stands. The actor's own position takes root motion, which a chicken does not walk by */
-    void *floor;
     f32 turn_in, cluck_in, return_in;
     bool walking, alive;
 } Chicken;
 
-/* A place a chicken can stand on, and the floor under it. */
-typedef struct Spot {
-    CVector3 place;
-    void *floor;
-} Spot;
-
 static Chicken s_chickens[CHICKENS_MAX];
 static int s_count;
-static Spot s_spots[SPAWN_WALK_MOST]; /* of the level of the match */
+static CVector3 s_spots[SPAWN_WALK_MOST]; /* the walked dry points of the arena, each SPAWN_LIFT above its ground */
 static int s_spot_count;
 
 static f32 between(f32 least, f32 most) {
@@ -123,36 +122,47 @@ static void struck(LevelActor *actor, struct Dest *behavior, CDamageInfo *damage
     }
 }
 
-/* Lists every place of the level a chicken can stand on: the walked dry points of the navigation graph that have floor. */
-static void find_spots(Shared_World *world) {
-    CVector3 points[SPAWN_WALK_MOST];
-    const int count = G_SpawnWalkPoints(points);
-    s_spot_count = 0;
-    for (int i = 0; i < count; i++) {
-        CVector3 at = points[i];
-        void *const under = Scene_FindFloorPolygon(world, &at);
-        if (under != nullptr) {
-            at.y = Region_GetPolygonHeight(under, at.x, at.z);
-            s_spots[s_spot_count++] = (Spot){at, under};
-        }
-    }
+static f32 gap(CVector3 one, CVector3 other) {
+    return hypotf(hypotf(one.x - other.x, one.z - other.z), one.y - other.y);
 }
 
-/* Stands a living chicken in the slot, at a random one of the places. */
+/* How many living chickens stand near a place. */
+static int standing_near(CVector3 place) {
+    int count = 0;
+    for (int i = 0; i < s_count; i++) {
+        count += s_chickens[i].alive && gap(s_chickens[i].place, place) < ROOM ? 1 : 0;
+    }
+    return count;
+}
+
+/* A random one of the places with no chicken on it. Where every place is taken two chickens share one. */
+static CVector3 free_spot(void) {
+    const int first = (int)((u32)Graphu64_NextEventRandom() % (u32)s_spot_count);
+    for (int i = 0; i < s_spot_count; i++) {
+        const CVector3 spot = s_spots[(first + i) % s_spot_count];
+        if (standing_near((CVector3){spot.x, spot.y - SPAWN_LIFT, spot.z}) == 0) {
+            return spot;
+        }
+    }
+    return s_spots[first];
+}
+
+/* Stands a living chicken in the slot. The region polygon under it is there for its surface alone and many arenas have none: the
+ * ground of a level is its props. */
 static void hatch(Shared_World *world, Chicken *chicken) {
     void *const definition = Scene_FindActorDefinition(world, 11, FRAG_TAG_CHARACTER);
     if (definition == nullptr) {
         /* invariant: a match loads the Frag Tag body on every level, and the menus never get here */
         G_Fatal("Chickens: the world has no Frag Tag body");
     }
-    const Spot spot = s_spots[(u32)Graphu64_NextEventRandom() % (u32)s_spot_count];
-    const CVector3 place = spot.place;
-    void *const floor = spot.floor;
+    memset(chicken, 0, sizeof *chicken);
+    CVector3 spot = free_spot();
+    const CVector3 place = {spot.x, spot.y - SPAWN_LIFT, spot.z};
     const FighterSizes *sizes = definition;
     const f32 yaw = between(-3.14159265f, 3.14159265f);
     LevelActor *actor = &chicken->actor;
-    memset(chicken, 0, sizeof *chicken);
-    Gobjinst_InitializeActor((char *)actor, -1, g_fragTagModelId, 0, definition, -1, floor, yaw, place, 0,
+    Gobjinst_InitializeActor((char *)actor, -1, g_fragTagModelId, 0, definition, -1,
+                             Scene_FindFloorPolygon(world, &spot), yaw, place, 0,
                              (CVector3){sizes->x, sizes->y, sizes->z}, (CVector3){0.0f, 0.0f, 0.0f});
     if (actor->kind != 1) {
         /* invariant: a match registers the Frag Tag model with the body */
@@ -163,7 +173,6 @@ static void hatch(Shared_World *world, Chicken *chicken) {
     actor->behavior.health = CHICKEN_LIFE;
     actor->behavior.maxHealth = CHICKEN_LIFE;
     chicken->place = place;
-    chicken->floor = floor;
     chicken->walking = true;
     chicken->alive = true;
     chicken->turn_in = between(15.0f, 45.0f);
@@ -181,14 +190,13 @@ void Chickens_MatchStart(Shared_World *world) {
     Chickens_Clear();
     const int wanted = G_OptionInt("g_chickens");
     const bool unwanted = g_netSeam != nullptr || wanted <= 0;
-    /* The menus load a level behind them too, with nobody in play. That is no match. */
-    const bool backdrop = g_gameSettings.local == 0 || g_gameSession.menu->m_ActiveList.count == 0;
-    if (unwanted || backdrop) {
+    /* The menus load a level behind them too, some with a player in it. */
+    if (unwanted || !Runner_MatchInPlay()) {
         return;
     }
-    find_spots(world);
+    s_spot_count = G_SpawnWalkPoints(s_spots);
     if (s_spot_count == 0) {
-        (void)fprintf(stderr, "chickens: the arena has no floor at a walked point, so it has no chicken\n");
+        (void)fprintf(stderr, "chickens: the arena has no point one walks to on dry ground, so it has no chicken\n");
         return;
     }
     s_count = wanted < CHICKENS_MAX ? wanted : CHICKENS_MAX;
@@ -205,29 +213,40 @@ void Chickens_Register(Shared_World *world) {
     }
 }
 
-/* Runs a step along the yaw. A wall, a ledge or a missing floor turns the chicken back where it stood. */
+/* Sets a place on the ground under it. False when none is within a step: a ledge, or a part of the arena that no camera has
+ * drawn yet, whose props are not there. */
+static bool find_ground(LevelActor *actor, CVector3 *place) {
+    CCollisionInfo2_t level = g_particleCollisionProbeResult;
+    level.dwFlags = TRACE_LEVEL;
+    const CVector3 from = {place->x, place->y + STEP_UP, place->z};
+    const CVector3 to = {place->x, place->y - STEP_DOWN, place->z};
+    if (CCollision_SweepPoint(actor, from, to, &level) == 0) {
+        return false;
+    }
+    place->y = g_collisionCurrentActor->point.y;
+    return true;
+}
+
+/* Runs a step along the yaw. A wall, a ledge or missing ground turns the chicken back where it stood. */
 static void walk(Chicken *chicken, f32 step) {
     LevelActor *actor = &chicken->actor;
+    void *const region = actor->model;
     const f32 stride = RUN * step;
     CVector3 to = chicken->place;
     to.x -= sinf(actor->yaw) * stride;
     to.z -= cosf(actor->yaw) * stride;
     actor->position0 = chicken->place;
-    actor->model = chicken->floor;
     Unicol_MoveActorWithCollision(actor, to, (u32 *)&g_defaultActorCollisionInfo, step);
-    CVector3 reached = actor->position0;
-    void *const floor = actor->model;
-    bool blocked = floor == nullptr || hypotf(reached.x - chicken->place.x, reached.z - chicken->place.z) < stride * 0.4f;
-    if (!blocked) {
-        reached.y = Region_GetPolygonHeight(floor, reached.x, reached.z);
-        blocked = !(fabsf(reached.y - chicken->place.y) <= STEP_DOWN);
-    }
-    if (blocked) {
+    CVector3 reached = {actor->position0.x, chicken->place.y, actor->position0.z};
+    const bool stopped = hypotf(reached.x - chicken->place.x, reached.z - chicken->place.z) < stride * 0.4f;
+    if (stopped || !find_ground(actor, &reached)) {
+        actor->model = region;
         actor->yaw += between(2.0f, 4.3f);
-    } else {
-        chicken->place = reached;
-        chicken->floor = floor;
+        return;
     }
+    chicken->place = reached;
+    CVector3 above = {reached.x, reached.y + SPAWN_LIFT, reached.z};
+    actor->model = Scene_ResolveFloorPolygon(region, &above);
 }
 
 static void wander(Chicken *chicken, f32 step) {
@@ -247,7 +266,6 @@ static void wander(Chicken *chicken, f32 step) {
         walk(chicken, step);
     }
     actor->position0 = chicken->place;
-    actor->model = chicken->floor;
     Gobjinst_RequestAnimationKind(actor, chicken->walking ? CHICKEN_ANIMATION_WALK : CHICKEN_ANIMATION_STAND, 0);
     if (actor->behavior.callback11C != nullptr) {
         actor->behavior.callback11C(actor, &actor->behavior);
@@ -274,6 +292,14 @@ int Chickens_Alive(void) {
         alive += s_chickens[i].alive ? 1 : 0;
     }
     return alive;
+}
+
+int Chickens_Apart(void) {
+    int apart = 0;
+    for (int i = 0; i < s_count; i++) {
+        apart += s_chickens[i].alive && standing_near(s_chickens[i].place) == 1 ? 1 : 0;
+    }
+    return apart;
 }
 
 LevelActor *Chickens_Actor(int index) {

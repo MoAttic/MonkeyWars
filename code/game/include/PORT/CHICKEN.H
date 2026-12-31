@@ -9,9 +9,9 @@
 
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
+#include "PORT/CHICKEN_COUNT.H"
 
 enum {
-    CHICKENS_MAX = 16,
     CHICKEN_PART = 2,               /* of the Frag Tag model: 0 is the monkey, 1 the compy */
     CHICKEN_CLUCK = 6400,           /* SFX_CHICKEN_IDLE */
     CHICKEN_CRY = 6415,             /* SFX_CHICKEN_DEATH */
@@ -22,9 +22,9 @@ enum {
 
 /**
  * Starts the chickens of a match and ends those of the match before. It is told of every level load and starts chickens
- * only for a match: players in play, and not a net match, since the setting is not shared between the machines. It starts
- * g_chickens of them at random walked dry points of the navigation graph. An arena with floor at none of those starts none
- * and says so.
+ * only for a match in play, not behind the menus, and not in a net match, since the setting is not shared between the
+ * machines. It starts g_chickens of them, each at a walked dry point of the navigation graph of its own. An arena with no
+ * such point starts none and says so.
  * @param world The loaded world of the match.
  */
 void Chickens_MatchStart(Shared_World *world);
@@ -44,9 +44,6 @@ void Chickens_Register(Shared_World *world);
  * @param step The game time of the step.
  */
 void Chickens_Step(Shared_World *world, f32 step);
-
-/** @return How many chickens are alive. */
-int Chickens_Alive(void);
 
 /**
  * @param index 0 up to CHICKENS_MAX.

@@ -144,12 +144,14 @@ static size_t comment_end(const char *text, size_t at) {
  * digits of a number starts none. */
 static size_t literal_end(const char *text, size_t at) {
     const char quote = text[at];
-    const bool digits = quote == '\'' && at > 0 && isdigit((unsigned char)text[at - 1]) != 0;
-    if ((quote != '"' && quote != '\'') || digits)
+    const bool after_digit = at > 0 && isdigit((unsigned char)text[at - 1]) != 0;
+    const bool letter = quote == '\'' && !after_digit;
+    if (quote != '"' && !letter)
         return at;
-    size_t end = at + 1;
-    while (text[end] != '\0' && text[end] != '\n' && text[end] != quote)
-        end += text[end] == '\\' && text[end + 1] != '\0' ? 2 : 1;
+    const char stops[] = {quote, '\\', '\n', '\0'};
+    size_t end = at + 1 + strcspn(text + at + 1, stops);
+    while (text[end] == '\\' && text[end + 1] != '\0')
+        end += 2 + strcspn(text + end + 2, stops);
     return text[end] == quote ? end + 1 : end;
 }
 

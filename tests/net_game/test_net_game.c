@@ -95,6 +95,8 @@ int Pack_ContentManifest(Com_ContentManifest *out, char *why, size_t capacity) {
     *out = (Com_ContentManifest){.engine_version = "1.1.0", .net_protocol = 1};
     memcpy(out->sim_abi, digits, sizeof digits);
     out->packs = calloc(1, sizeof *out->packs);
+    if (!out->packs)
+        abort();
     out->pack_count = 1;
     out->packs[0] = (Com_ContentPack){.kind = COM_CONTENT_GAME, .id = "ragewars", .title = "ragewars"};
     memcpy(out->packs[0].gameplay, digits, sizeof digits);
@@ -436,7 +438,8 @@ int main(void) {
     const uint16_t port = ntohs(address.sin_port);
     s_shared = mmap(NULL, sizeof *s_shared, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     Test_Check(s_shared != MAP_FAILED, "memory for both");
-    (void)fflush(NULL);
+    if (fflush(NULL) != 0)
+        perror("fflush");
     const pid_t child = fork();
     Test_Check(child >= 0, "a process");
     if (child == 0) {

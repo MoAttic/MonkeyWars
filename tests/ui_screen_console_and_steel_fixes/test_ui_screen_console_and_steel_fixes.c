@@ -229,6 +229,8 @@ static void console_keeps_geometry_finite(void) {
     for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
         px[i] = calloc((size_t)spec->width * (size_t)spec->height, 4);
+        if (!px[i])
+            abort();
         skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height, px[i]};
     }
     static uint8_t rock_px[4], inset_px[4];

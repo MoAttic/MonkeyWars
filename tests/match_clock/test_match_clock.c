@@ -14,6 +14,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/HUD_ANCHOR.H"
+#include "qcommon/com_format.h"
 #include "split_combos.h"
 
 int Runner_BotPilot(void);
@@ -92,7 +93,7 @@ void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s3
 void Onscrn_DrawTextF(void *text, f32 x, f32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY) {
     Test_Check(centred == 0 && shadow == 0, "the colon is placed by its left edge without a shadow");
     s_colon = (Colon){.x = x, .y = y, .scaleX = scaleX, .scaleY = scaleY, .alpha = alpha};
-    (void)snprintf(s_colon.text, sizeof s_colon.text, "%s", (const char *)text);
+    Com_Text(s_colon.text, sizeof s_colon.text, "%s", (const char *)text);
     ++s_colon_count;
 }
 

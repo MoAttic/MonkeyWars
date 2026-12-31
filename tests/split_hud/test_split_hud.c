@@ -6,6 +6,7 @@
  * authored for a frame at least as wide as its grid, so a narrower frame is not asked to hold the counter, the wheel, the
  * corner icon or a line of text inside a panel. */
 #include "PORT/HUD_COUNTER.H"
+#include "qcommon/com_format.h"
 
 #include <limits.h>
 #include <math.h>
@@ -34,7 +35,7 @@ static int s_checks;
 /** Checks one fact of a panel and names the panel when it fails. */
 static void expect(bool holds, const char *what, const SplitCombo *combo, const SplitFrame *frame, int view) {
     char text[200];
-    (void)snprintf(text, sizeof text, "%s: %s, %s, view %d", what, combo->name, frame->name, view + 1);
+    Com_Text(text, sizeof text, "%s: %s, %s, view %d", what, combo->name, frame->name, view + 1);
     Test_Check(holds, text);
     ++s_checks;
 }

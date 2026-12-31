@@ -129,6 +129,8 @@ static void check_spline(void) {
     static const float weights[] = {-INFINITY, -FLT_MAX, -1.0f,   0.0f,     0.5f, 1.0f,
                                     2.5f,      3.0f,     FLT_MAX, INFINITY, NAN};
     SplineNode *nodes = calloc(4, sizeof *nodes);
+    if (!nodes)
+        abort();
 
     for (int i = 0; i < 4; ++i) {
         nodes[i].p.x = (f32)i;
@@ -213,6 +215,8 @@ static void check_borders_and_requests(void) {
     g_hudReferenceViewportHeight = height;
 
     PakDirectoryEntryKindView *record = calloc(1, sizeof *record);
+    if (!record)
+        abort();
     int requests = 0;
     for (int kind = 0; kind <= UINT8_MAX; ++kind) {
         for (int subtype = 0; subtype <= UINT8_MAX; ++subtype) {

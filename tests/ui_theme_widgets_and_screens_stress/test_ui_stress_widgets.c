@@ -614,6 +614,8 @@ static void text_emit(void) {
         for (size_t b = 0; b < sizeof boxes / sizeof boxes[0]; ++b)
             for (int tail = 0; tail < 2; ++tail) {
                 char *line = malloc(lengths[l] + 1);
+                if (!line)
+                    abort();
                 for (size_t i = 0; i < lengths[l]; ++i)
                     line[i] = (char)(1 + random_below(255));
                 line[lengths[l]] = '\0';
@@ -829,6 +831,8 @@ static void cap_pictures(void) {
         const SteelCap *c = which ? &blank : &cap;
         steel_cap_size(c, &w, &h);
         uint8_t *exact = calloc((size_t)w * (size_t)h, 64u);
+        if (!exact)
+            abort();
         steel_cap_render(c, exact, w * 4, 4);
         free(exact);
     }
@@ -927,6 +931,8 @@ static void hostile_pack(void) {
               MOTECH_OK,
           "the atlas reads");
     char *copy = malloc(size + 1);
+    if (!copy)
+        abort();
     static const char marks[] = {'\0', '"', '\\', '{', '}', '[', ']', ':', '-', '9', (char)0xff};
     for (size_t at = 0; at < size; at += 1 + size / 97)
         damaged_pack(data, at, "a cut atlas", at);
@@ -970,6 +976,8 @@ static void prompt_lines(void) {
     static const char *const texts[] = {"", "OK", "\xff\xfe", "\002cap/kb_enter\002", "%s%n%d"};
     for (size_t capacity = 1; capacity <= PROMPT_LINE_BYTES; ++capacity) {
         char *out = malloc(capacity);
+        if (!out)
+            abort();
         const int confirm = prompt_confirm_input(out, capacity);
         check(strlen(out) < capacity && (confirm == MOTECH_OK || confirm == MOTECH_ERR_INVALID),
               "confirm in %zu: %d", capacity, confirm);
@@ -1007,6 +1015,8 @@ static void bindings(void) {
                                        "\xc3\xa9", "mousewheel",    "f12"};
     for (size_t capacity = 1; capacity <= UI_BINDING_LABEL; ++capacity) {
         char *out = malloc(capacity);
+        if (!out)
+            abort();
         for (size_t i = 0; i <= sizeof keys / sizeof keys[0]; ++i) {
             UI_BindingLabel(i < sizeof keys / sizeof keys[0] ? keys[i] : name, out, capacity);
             check(memchr(out, '\0', capacity) != nullptr, "a label of %zu bytes ends inside them",

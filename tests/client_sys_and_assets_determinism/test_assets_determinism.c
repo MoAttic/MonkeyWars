@@ -218,8 +218,9 @@ static Blob effects_pack(size_t extra) {
     const size_t pool = 24, keys = align8(pool + params + records);
     const size_t templates = align8(keys + 8 + 4 * count);
     const size_t end = align8(templates + 8 + TEMPLATE * count);
-    const Blob out = {calloc(1, end), end};
-    Test_Check(out.bytes != nullptr, "an effects pack");
+    uint8_t *const bytes = calloc(1, end);
+    Test_Check(bytes != nullptr, "an effects pack");
+    const Blob out = {bytes, end};
     uint8_t *b = out.bytes;
     const uint32_t header[] = {3, (uint32_t)pool, (uint32_t)keys, (uint32_t)templates,
                                (uint32_t)end};

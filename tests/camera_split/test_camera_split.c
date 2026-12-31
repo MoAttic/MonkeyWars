@@ -19,6 +19,7 @@
 #include "CINEMA/CINEMA.H"
 #include "CAMERA/CAMERA.H"
 #include "motech/engine.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_split.h"
 #include "../split_combos.h"
 #include "sys/sys_cvars.h"
@@ -117,11 +118,11 @@ static void three_players(int placement, const int *enabled, int transition, con
     Rect r[3];
     char label[96];
     layout(3, enabled, transition, 0, r);
-    (void)snprintf(label, sizeof label, "%s %s player 1", k_place_names[placement], name);
+    Com_Text(label, sizeof label, "%s %s player 1", k_place_names[placement], name);
     expect_rect(label, r[0], 4, 6, 156, 114);
-    (void)snprintf(label, sizeof label, "%s %s player 2", k_place_names[placement], name);
+    Com_Text(label, sizeof label, "%s %s player 2", k_place_names[placement], name);
     expect_rect(label, r[1], 160, 6, 156, 114);
-    (void)snprintf(label, sizeof label, "%s %s player 3", k_place_names[placement], name);
+    Com_Text(label, sizeof label, "%s %s player 3", k_place_names[placement], name);
     expect_rect(label, r[2], k_third_left[placement], 120, 156, 114);
 }
 

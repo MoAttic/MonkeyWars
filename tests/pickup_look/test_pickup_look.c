@@ -119,8 +119,10 @@ static void dress(Pack_PickupLook *look, const char *pack, const char *id, const
 /** Registers a pack that dresses the 25 health with all three looks and the ultra health with the base one. */
 static void add_pack(const char *pack) {
     char why[256] = "";
-    Pack_PickupSet set = {.defs = calloc(2, sizeof(Pack_PickupDef)), .count = 2};
-    Test_Check(set.defs != nullptr && snprintf(set.pack, sizeof set.pack, "%s", pack) > 0, "a pack is made");
+    Pack_PickupDef *const defs = calloc(2, sizeof(Pack_PickupDef));
+    Test_Check(defs != nullptr, "a pack is made");
+    Pack_PickupSet set = {.defs = defs, .count = 2};
+    Test_Check(snprintf(set.pack, sizeof set.pack, "%s", pack) > 0, "a pack is made");
     set.defs[0] = (Pack_PickupDef){.id = "health_25", .role = PACK_ROLE_HEALTH};
     set.defs[1] = (Pack_PickupDef){.id = "health_ultra", .role = PACK_ROLE_HEALTH};
     dress(&set.defs[0].looks[PACK_PICKUP_BASE], pack, "health_25", "base");

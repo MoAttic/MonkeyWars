@@ -14,6 +14,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "assets/pack_cast.h"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include "ui/screens/results_screens.h"
 
@@ -76,7 +77,7 @@ static void match(ResultsGoal goal) {
     for (int i = 0; i < ROSTER; i++) {
         g_characterPortraitRecords[i].portrait = RESULTS_PORTRAIT_FIRST + i;
     }
-    (void)snprintf((char *)g_world.resources.levelNameBuffer, sizeof g_world.resources.levelNameBuffer, "Bomb Shelter");
+    Com_Text((char *)g_world.resources.levelNameBuffer, sizeof g_world.resources.levelNameBuffer, "Bomb Shelter");
     g_currentResultMode.kind = goal;
     s_reason = MATCH_END_TIME_UP;
 }
@@ -114,7 +115,7 @@ static Shared_PlayerSettingsRecord *bot(int slot, const char *name, int difficul
     record->rank = BOT_TEAM;
     record->team = (u8)difficulty;
     record->score = (s16)frags;
-    (void)snprintf((char *)record->name, sizeof record->name, "%s", name);
+    Com_Text((char *)record->name, sizeof record->name, "%s", name);
     return record;
 }
 

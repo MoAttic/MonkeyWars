@@ -359,9 +359,11 @@ static void build_world(Cart *c)
 static void build_cart(Cart *c, const Edition *edition)
 {
     const InstTextFacts *facts = inst_text_facts(edition->cart);
-    *c = (Cart){.rom = calloc(1, CART_BYTES), .graphics = {"graphics", GRAPHICS_AT, GRAPHICS_BYTES},
+    uint8_t *const rom = calloc(1, CART_BYTES);
+    Test_Check(rom != nullptr, edition->cart);
+    *c = (Cart){.rom = rom, .graphics = {"graphics", GRAPHICS_AT, GRAPHICS_BYTES},
                 .audio = {"audio", AUDIO_AT, AUDIO_BYTES}};
-    Test_Check(c->rom && facts && facts->languages == edition->message_languages && facts->hud_pair_count == edition->hud_glyphs &&
+    Test_Check(facts && facts->languages == edition->message_languages && facts->hud_pair_count == edition->hud_glyphs &&
                    facts->message_rows == INST_TEXT_MESSAGE_ROWS,
                edition->cart);
     c->facts = *facts;

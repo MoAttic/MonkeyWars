@@ -9,6 +9,7 @@
 #include "client/cl_runner_script.h"
 #include "client/cl_runner_stats.h"
 #include "game/include/PORT/CAPTURE.H"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include <limits.h>
 #include <math.h>
@@ -85,7 +86,7 @@ static void hostile_words(void) {
     RunnerStep steps[3];
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; ++i) {
         char text[128];
-        (void)snprintf(text, sizeof text, "start %s", refused[i]);
+        Com_Text(text, sizeof text, "start %s", refused[i]);
         int bad = -1;
         Test_Check(runner_steps_parse(text, steps, 3, &bad) == -1 && bad == 1, refused[i]);
     }

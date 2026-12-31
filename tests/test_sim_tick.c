@@ -5,6 +5,7 @@
  * table in the code under test knows any of them. */
 #include "game/include/COMMON/FIXED_STEP.H"
 #include "motech/engine.h"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include "test_matrix.h"
 
@@ -141,12 +142,12 @@ static int check_host(const TestMatrixRate *host, void *user) {
         return 0; /* past the ticks the engine runs in one host frame the game slows down, by design of the engine */
     const double seconds = run_at(rate->hz, host->hz);
     char what[160];
-    (void)snprintf(what, sizeof what, "%u ticks on a %u Hz host: %u of %u steps ran", rate->hz, host->hz, s_sim.ran, s_sim.wanted);
+    Com_Text(what, sizeof what, "%u ticks on a %u Hz host: %u of %u steps ran", rate->hz, host->hz, s_sim.ran, s_sim.wanted);
     Test_Check(s_sim.ran == s_sim.wanted && s_sim.refused == 0, what);
-    (void)snprintf(what, sizeof what, "%u ticks on a %u Hz host: ten seconds take ten host seconds, got %.4f", rate->hz, host->hz,
-                   seconds);
+    Com_Text(what, sizeof what, "%u ticks on a %u Hz host: ten seconds take ten host seconds, got %.4f", rate->hz, host->hz,
+             seconds);
     Test_Check(fabs(seconds - SECONDS) <= 1.0 / (double)host->hz + 1e-9, what);
-    (void)snprintf(what, sizeof what, "%u ticks on a %u Hz host: every step is that of the reference", rate->hz, host->hz);
+    Com_Text(what, sizeof what, "%u ticks on a %u Hz host: every step is that of the reference", rate->hz, host->hz);
     Test_Check(memcmp(s_sim.units, rate->reference.units, s_sim.wanted * sizeof s_sim.units[0]) == 0, what);
     return 0;
 }

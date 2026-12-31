@@ -260,8 +260,10 @@ static bool decode(void *context, const unsigned char *input, size_t size, R_Dec
     }
     if (size && input[0] == 'n')
         return true;
-    *out = (R_DecodedImage){1, 1, calloc(4, 1)};
-    return out->rgba != nullptr;
+    uint8_t *const rgba = calloc(4, 1);
+    const bool made = rgba != nullptr;
+    *out = (R_DecodedImage){1, 1, rgba};
+    return made;
 }
 
 static R_ImageStatus ask(R_ImageCache *cache, const void *bytes, size_t size) {

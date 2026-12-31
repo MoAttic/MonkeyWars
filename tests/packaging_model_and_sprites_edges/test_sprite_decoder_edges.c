@@ -296,15 +296,16 @@ static void rom_sprites(void) {
 static InstWorldFile picture(uint32_t width, uint32_t height, uint8_t type, const uint8_t *extra,
                              size_t extra_size) {
     const size_t channels = type == INST_PNG_RGBA ? 4 : type == INST_PNG_RGB ? 3 : 1;
+    uint8_t *const rows = calloc(channels * width, height);
+    Test_Check(rows != NULL, "memory for a picture");
     InstPng png = {.width = width,
                    .height = height,
                    .depth = 8,
                    .type = type,
                    .stride = channels * width,
-                   .rows = calloc(channels * width, height),
+                   .rows = rows,
                    .extra = (uint8_t *)extra,
                    .extra_size = extra_size};
-    Test_Check(png.rows != NULL, "memory for a picture");
     uint32_t seed = width * 31u + height + type;
     for (size_t i = 0; i < png.stride * height; ++i)
         png.rows[i] = (uint8_t)next_random(&seed);

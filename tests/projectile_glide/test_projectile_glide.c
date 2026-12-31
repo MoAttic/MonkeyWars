@@ -282,7 +282,10 @@ static bool platform_render(const R_CommandList *commands)
 static int image_load(void *user, const char *path, Pack_Image *out)
 {
     (void)user, (void)path;
-    *out = (Pack_Image){.width = 1, .height = 1, .rgba = malloc(4)};
+    uint8_t *const rgba = malloc(4);
+    if (!rgba)
+        abort();
+    *out = (Pack_Image){.width = 1, .height = 1, .rgba = rgba};
     memset(out->rgba, 255, 4);
     return MOTECH_OK;
 }

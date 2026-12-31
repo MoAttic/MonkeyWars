@@ -2,6 +2,7 @@
 /* One tap sends one menu input however many fixed ticks the render frame ran (code/sys/sys_menu_fire.h). A quick tap is
  * down false with the press edge true, and the edge stays true through every tick of the frame. The tick counts per
  * frame come from render rates against the 60 Hz tick: standard rates and odd ones such as 37 Hz and 984 Hz. */
+#include "qcommon/com_format.h"
 #include "sys/sys_menu_fire.h"
 #include "test_check.h"
 
@@ -37,11 +38,11 @@ int main(void)
         const unsigned ticks = (unsigned)ceil(60.0 / render_rates[i]);
         bool fired = false;
         char what[96];
-        (void)snprintf(what, sizeof what, "a quick tap fires once over %u ticks of a %.0f Hz render", ticks, render_rates[i]);
+        Com_Text(what, sizeof what, "a quick tap fires once over %u ticks of a %.0f Hz render", ticks, render_rates[i]);
         Test_Check(frame_fires(&fired, false, ticks) == 1, what);
         /* the next frame has no edge and no hold: the latch clears */
         Test_Check(!sys_menu_fire(&fired, false, false) && !fired, "an idle tick clears the latch");
-        (void)snprintf(what, sizeof what, "a second tap fires again at %.0f Hz", render_rates[i]);
+        Com_Text(what, sizeof what, "a second tap fires again at %.0f Hz", render_rates[i]);
         Test_Check(frame_fires(&fired, false, ticks) == 1, what);
     }
 

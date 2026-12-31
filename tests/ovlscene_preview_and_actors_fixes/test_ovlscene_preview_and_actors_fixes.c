@@ -175,6 +175,8 @@ u32 Graphu64_NextRandom(void) {
 void *Cache_AllocResourceBlock(s32 cache, void *owner, s32 size) {
     (void)cache, (void)owner;
     block.data = calloc(1, (size_t)size);
+    if (!block.data)
+        abort();
     block.size = size;
     return &block;
 }

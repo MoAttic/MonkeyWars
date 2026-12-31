@@ -578,8 +578,10 @@ static void edge_cases(const char *root)
     put(folder, sizeof folder, root, "no-such-folder");
     Test_Check(!inst_i18n_set_load(absent, folder, false, NULL) && inst_i18n_set_count(absent) == 0,
                "a folder that does not exist holds no language and is no error");
-    Image empty = {calloc(1, ARCHIVE + HEADER), ARCHIVE + HEADER};
-    Test_Check(empty.bytes && inst_i18n_extract(set, "us", read_image, &empty, NULL, NULL, NULL) != 0 &&
+    uint8_t *const blank = calloc(1, ARCHIVE + HEADER);
+    Test_Check(blank != NULL, "an archive with no languages gives nothing");
+    Image empty = {blank, ARCHIVE + HEADER};
+    Test_Check(inst_i18n_extract(set, "us", read_image, &empty, NULL, NULL, NULL) != 0 &&
                    inst_i18n_set_count(set) == 0,
                "an archive with no languages gives nothing");
     free(empty.bytes);

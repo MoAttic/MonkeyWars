@@ -544,6 +544,8 @@ static int hostile_load(void *user, uint32_t id, int16_t **pcm, size_t *frames, 
     if (h->status != MOTECH_OK)
         return h->status;
     *pcm = h->no_pcm ? nullptr : calloc(4, sizeof **pcm);
+    if (!h->no_pcm && !*pcm)
+        abort();
     *frames = h->frames;
     *rate = h->rate;
     return MOTECH_OK;

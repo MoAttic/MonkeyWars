@@ -6,6 +6,7 @@
  * no table in the code under test knows any of them. */
 #include "game/include/COMMON/FIXED_STEP.H"
 #include "game/include/COMMON/HUD_FIT.H"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include "test_matrix.h"
 
@@ -81,21 +82,21 @@ static int check_render_rate(const TestMatrixRate *rate, void *user)
     char what[160];
     /* every render after the first build presents: no cap at the rate frames are built */
     const unsigned first_build_renders = rate->hz / sim_hz + 1u;
-    (void)snprintf(what, sizeof what, "%u Hz render presents every render", rate->hz);
+    Com_Text(what, sizeof what, "%u Hz render presents every render", rate->hz);
     Test_Check(r.presents + first_build_renders >= r.renders && r.presents <= r.renders, what);
     /* the simulation runs at its own speed whatever the render rate: its steps and 15 units a second */
-    (void)snprintf(what, sizeof what, "%u Hz render runs %u steps in four seconds, got %u", rate->hz, sim_hz * seconds, r.steps);
+    Com_Text(what, sizeof what, "%u Hz render runs %u steps in four seconds, got %u", rate->hz, sim_hz * seconds, r.steps);
     Test_Check(r.steps == sim_hz * seconds, what);
-    (void)snprintf(what, sizeof what, "%u Hz render passes 15 units a second, got %.2f", rate->hz, (double)r.units);
+    Com_Text(what, sizeof what, "%u Hz render passes 15 units a second, got %.2f", rate->hz, (double)r.units);
     Test_Check(fabsf(r.units - (float)(GAME_TIME_UNITS_PER_SECOND * seconds)) < 1e-3f, what);
-    (void)snprintf(what, sizeof what, "%u Hz render stands in phase 0 to 1", rate->hz);
+    Com_Text(what, sizeof what, "%u Hz render stands in phase 0 to 1", rate->hz);
     Test_Check(r.phase_in_range, what);
     /* a render at any rate moves the phase no faster than wall time does */
     const double allowed = (double)sim_hz / (double)rate->hz + 1e-9;
-    (void)snprintf(what, sizeof what, "%u Hz render phase rises %.4f at most %.4f", rate->hz, r.worst_step, allowed);
+    Com_Text(what, sizeof what, "%u Hz render phase rises %.4f at most %.4f", rate->hz, r.worst_step, allowed);
     Test_Check(r.worst_step <= allowed, what);
     /* a render faster than the builds repeats frames and a render slower never repeats */
-    (void)snprintf(what, sizeof what, "%u Hz render repeats only when it outruns the builds", rate->hz);
+    Com_Text(what, sizeof what, "%u Hz render repeats only when it outruns the builds", rate->hz);
     Test_Check(rate->hz > sim_hz ? r.repeated > 0u : r.repeated == 0u, what);
     return 0;
 }
@@ -114,10 +115,10 @@ static int check_fit(const TestMatrixSize *size, void *user)
     HudFitFrame f;
     char what[96];
     Test_Check(Hud_FitContain(width, height, 640, 480, &f), "a fit solves");
-    (void)snprintf(what, sizeof what, "%s fit stays inside the target", size->label);
+    Com_Text(what, sizeof what, "%s fit stays inside the target", size->label);
     Test_Check(f.x >= 0.0f && f.y >= 0.0f && f.x + f.width <= (float)width + 1.0f && f.y + f.height <= (float)height + 1.0f,
                what);
-    (void)snprintf(what, sizeof what, "%s fit keeps the 4:3 aspect", size->label);
+    Com_Text(what, sizeof what, "%s fit keeps the 4:3 aspect", size->label);
     Test_Check(fabs((double)f.width * 480.0 - (double)f.height * 640.0) <= 1e-3 * (double)f.width * 480.0, what);
     return 0;
 }

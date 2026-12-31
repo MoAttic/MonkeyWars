@@ -63,6 +63,8 @@ static u32 *pack(u32 count, const void *const *sections, const size_t *sizes) {
         total += (sizes[i] + 3u) & ~(size_t)3u;
     }
     u32 *out = calloc(1, total);
+    if (!out)
+        abort();
     size_t at = ((size_t)count + 2u) * 4u;
     out[0] = count;
     for (u32 i = 0; i < count; i++) {
@@ -184,6 +186,8 @@ static void test_splines(void) {
     CVector3 points[4] = {{1, 2, 3}, {4, 5, 6}, {4, 5, 6}, {7, 8, 9}};
     f32 weights[4] = {0.0f, 1.0f, 1.0f, 2.0f};
     Spline *spline = calloc(1, sizeof *spline + 4 * sizeof(SplineNode));
+    if (!spline)
+        abort();
 
     for (s32 count = 0; count <= 4; count++) {
         s_blocks = 0;

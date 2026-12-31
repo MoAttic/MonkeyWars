@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "assets/pack_plugin.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_game.h"
 #include "audio/s_plugin.h"
 #include "game/g_public.h"
@@ -186,7 +187,7 @@ static int write_directory(const char *folder, const char *name, uint32_t count,
     word = (uint32_t)size;
     memcpy(bytes + (1 + (size_t)count) * sizeof word, &word, sizeof word);
     char path[1200];
-    (void)snprintf(path, sizeof path, "%s/%s.bin", folder, name);
+    Com_Text(path, sizeof path, "%s/%s.bin", folder, name);
     FILE *file = fopen(path, "wb");
     if (file == nullptr) {
         free(bytes);
@@ -250,7 +251,7 @@ static int write_empty_table(const char *folder, const char *name, int depth)
     }
     fill_table(tree, depth);
     char path[1200];
-    (void)snprintf(path, sizeof path, "%s/%s.bin", folder, name);
+    Com_Text(path, sizeof path, "%s/%s.bin", folder, name);
     FILE *file = fopen(path, "wb");
     if (file == nullptr) {
         free(tree);
@@ -274,7 +275,7 @@ static int write_zero_section(const char *folder, const char *name)
 {
     static const unsigned char zeros[WORLD_ZERO_SECTION_BYTES];
     char path[1200];
-    (void)snprintf(path, sizeof path, "%s/%s.bin", folder, name);
+    Com_Text(path, sizeof path, "%s/%s.bin", folder, name);
     FILE *file = fopen(path, "wb");
     if (file == nullptr) {
         return MOTECH_ERR_IO;
@@ -302,7 +303,7 @@ static int write_particle_effects(const char *folder, const char *name) {
     words[PARTICLE_PICTURES_WORD] = 0x00FFFFFFu; /* a 16 bit texture and an 8 bit ribbon of -1, light 0 */
     words[PARTICLE_RANGE_MODE_WORD] = UINT32_MAX;
     char path[1200];
-    (void)snprintf(path, sizeof path, "%s/%s.bin", folder, name);
+    Com_Text(path, sizeof path, "%s/%s.bin", folder, name);
     FILE *file = fopen(path, "wb");
     if (file == nullptr) {
         return MOTECH_ERR_IO;
@@ -324,11 +325,11 @@ static int write_particle_effects(const char *folder, const char *name) {
 static int write_pack_file(const MoTechFs *fs, const char *base, const char *folder,
                            const char *name, const void *bytes, size_t size) {
     char path[1200];
-    (void)snprintf(path, sizeof path, "%s/%s", base, folder);
+    Com_Text(path, sizeof path, "%s/%s", base, folder);
     if (motech_fs_mkdirs(fs, path) != MOTECH_OK) {
         return MOTECH_ERR_IO;
     }
-    (void)snprintf(path, sizeof path, "%s/%s/%s", base, folder, name);
+    Com_Text(path, sizeof path, "%s/%s/%s", base, folder, name);
     FILE *file = fopen(path, "wb");
     if (file == nullptr) {
         return MOTECH_ERR_IO;
@@ -391,7 +392,7 @@ static int level_section_is_table(const char *name)
 static int write_world_sections(const MoTechFs *fs, const char *base)
 {
     char folder[1100];
-    (void)snprintf(folder, sizeof folder, "%s/data/world", base);
+    Com_Text(folder, sizeof folder, "%s/data/world", base);
     if (motech_fs_mkdirs(fs, folder) != MOTECH_OK) {
         return MOTECH_ERR_IO;
     }
@@ -413,12 +414,12 @@ static int write_world_sections(const MoTechFs *fs, const char *base)
             return MOTECH_ERR_IO;
         }
     }
-    (void)snprintf(folder, sizeof folder, "%s/levels/0000", base);
+    Com_Text(folder, sizeof folder, "%s/levels/0000", base);
     if (motech_fs_mkdirs(fs, folder) != MOTECH_OK) {
         return MOTECH_ERR_IO;
     }
     char manifest[1200];
-    (void)snprintf(manifest, sizeof manifest, "%s/level.json", folder);
+    Com_Text(manifest, sizeof manifest, "%s/level.json", folder);
     FILE *json = fopen(manifest, "wb");
     if (json == nullptr) {
         return MOTECH_ERR_IO;
@@ -429,7 +430,8 @@ static int write_world_sections(const MoTechFs *fs, const char *base)
         const char *name = Cache_LevelSectionName(index);
         const int status = level_section_is_table(name) ? write_empty_table(folder, name, 1) : write_zero_section(folder, name);
         if (status != MOTECH_OK) {
-            (void)fclose(json);
+            if (fclose(json) != 0)
+                perror("fclose");
             return MOTECH_ERR_IO;
         }
     }
@@ -455,11 +457,11 @@ int main(int argc, char **argv)
     char overrides[1024];
     char config[1024];
     char scratch[1024];
-    (void)snprintf(games_dir, sizeof games_dir, "%s/games/ragewars", work);
-    (void)snprintf(pk3_path, sizeof pk3_path, "%s/conformance.pk3", games_dir);
-    (void)snprintf(overrides, sizeof overrides, "%s/overrides/ragewars", work);
-    (void)snprintf(config, sizeof config, "%s/config", work);
-    (void)snprintf(scratch, sizeof scratch, "%s/scratch", work);
+    Com_Text(games_dir, sizeof games_dir, "%s/games/ragewars", work);
+    Com_Text(pk3_path, sizeof pk3_path, "%s/conformance.pk3", games_dir);
+    Com_Text(overrides, sizeof overrides, "%s/overrides/ragewars", work);
+    Com_Text(config, sizeof config, "%s/config", work);
+    Com_Text(scratch, sizeof scratch, "%s/scratch", work);
     const MoTechFs *fs = motech_fs_host();
     if (motech_fs_mkdirs(fs, games_dir) != MOTECH_OK || motech_fs_mkdirs(fs, overrides) != MOTECH_OK ||
         motech_fs_mkdirs(fs, config) != MOTECH_OK || motech_fs_mkdirs(fs, scratch) != MOTECH_OK) {

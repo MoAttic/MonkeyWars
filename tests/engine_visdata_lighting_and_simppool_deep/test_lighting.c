@@ -65,6 +65,8 @@ void *Cache_AllocateResource(s32 unused, s32 size, u32 flags, const void *tag) {
     }
     free(g_block);
     g_block = malloc((size_t)size);
+    if (!g_block)
+        abort();
     g_handle = g_block;
     return (void *)&g_handle;
 }
@@ -411,6 +413,8 @@ static void model_reset(uint32_t vertices) {
 /* A block of exactly the size the model states, so a write past it is caught. */
 static LitModel *lit_make(uint32_t count) {
     LitModel *lit = calloc(1, LitModel_Bytes(count));
+    if (!lit)
+        abort();
     lit->count = count;
     return lit;
 }

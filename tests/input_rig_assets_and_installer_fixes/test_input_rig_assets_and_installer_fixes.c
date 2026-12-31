@@ -7,6 +7,7 @@
 #include "input/in_log.h"
 #include "input/in_rig.h"
 #include "input/in_sdl.h"
+#include "qcommon/com_format.h"
 #include "renderer/r_host.h"
 
 #include <SDL3/SDL.h>
@@ -77,17 +78,17 @@ static void test_long_comment_lines(void) {
     words[sizeof words - 1] = '\0';
 
     IN_RigStop();
-    (void)snprintf(script, sizeof script, "# %s\n  #%s\n1 4 1\n", words, words);
+    Com_Text(script, sizeof script, "# %s\n  #%s\n1 4 1\n", words, words);
     write_file(key_file, script);
     CHECK(IN_RigLoad(nullptr, key_file) == MOTECH_OK);
     write_file(pad_file, script);
     CHECK(IN_RigLoad(pad_file, nullptr) == MOTECH_ERR_INVALID); /* the key line is no pad line */
-    (void)snprintf(script, sizeof script, "# %s\n", words);
+    Com_Text(script, sizeof script, "# %s\n", words);
     write_file(pad_file, script);
     CHECK(IN_RigLoad(pad_file, nullptr) == MOTECH_OK);
 
     /* A long line that is no comment is still refused. */
-    (void)snprintf(script, sizeof script, "1 4 1 %s\n", words);
+    Com_Text(script, sizeof script, "1 4 1 %s\n", words);
     write_file(key_file, script);
     CHECK(IN_RigLoad(nullptr, key_file) == MOTECH_ERR_INVALID);
     CHECK(IN_RigLoad("no/such/script", nullptr) == MOTECH_ERR_IO);

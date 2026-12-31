@@ -4,6 +4,7 @@
  * --wrap while `faking` is set, so the screens run with no window, gamepad or dialog. */
 #include "motech/status.h"
 #include "packaging/native/inst.h"
+#include "qcommon/com_format.h"
 #include "sys/sys_boot_font.h"
 #include "sys/sys_commands.h"
 #include "sys/sys_crash.h"
@@ -221,8 +222,8 @@ static void perf_log(const uint64_t *fast, size_t fast_count, uint64_t last_ns, 
     text[0] = '\0';
     if (!log || saved < 0 || dup2(fileno(log), STDERR_FILENO) < 0) {
         check(false, "stderr is captured");
-        if (log)
-            (void)fclose(log);
+        if (log && fclose(log) != 0)
+            perror("fclose");
         if (saved >= 0)
             (void)close(saved);
         return;
@@ -233,12 +234,14 @@ static void perf_log(const uint64_t *fast, size_t fast_count, uint64_t last_ns, 
         Sys_PerfFrame(*fast * (i + 1));
     Sys_PerfFrame(last_ns);
     Sys_PerfSet(false);
-    (void)fflush(stderr);
+    if (fflush(stderr) != 0)
+        perror("fflush");
     (void)dup2(saved, STDERR_FILENO);
     (void)close(saved);
     if (fseek(log, 0, SEEK_SET) == 0)
         text[fread(text, 1, capacity - 1, log)] = '\0';
-    (void)fclose(log);
+    if (fclose(log) != 0)
+        perror("fclose");
 }
 
 static void worst_frame_past_the_samples(void) {
@@ -271,7 +274,7 @@ static bool import_refuses(const char *path, char *err, size_t err_cap, void *ct
     (void)ctx;
     ++import_calls;
     check(!strcmp(path, "/roms/a b.z64"), "the picked path is passed on");
-    (void)snprintf(err, err_cap, "bad \x01\xff rom");
+    Com_Text(err, err_cap, "bad \x01\xff rom");
     return false;
 }
 
@@ -362,7 +365,7 @@ static void hostile_files(void) {
         return;
     }
     char path[128];
-    (void)snprintf(path, sizeof path, "%s/file", folder);
+    Com_Text(path, sizeof path, "%s/file", folder);
     size_t size = 9;
     char bytes[4];
     check(Sys_WriteFile(path, "abcd", 4) && !Sys_ReadFile(path, bytes, 3, &size) && !size,

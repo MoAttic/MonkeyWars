@@ -62,9 +62,10 @@ static File read_file(const char *path) {
     const long size = ftell(stream);
     Test_Check(size > (long)sizeof(ElfHeader) && fseek(stream, 0, SEEK_SET) == 0,
                "the program holds an ELF header");
-    File file = {.bytes = malloc((size_t)size), .size = (size_t)size};
-    Test_Check(file.bytes && fread(file.bytes, 1, file.size, stream) == file.size,
+    uint8_t *const bytes = malloc((size_t)size);
+    Test_Check(bytes && fread(bytes, 1, (size_t)size, stream) == (size_t)size,
                "the program reads");
+    File file = {.bytes = bytes, .size = (size_t)size};
     Test_Check(fclose(stream) == 0, "the program closes");
     return file;
 }

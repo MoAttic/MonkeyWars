@@ -36,6 +36,8 @@ extern f32 g_rootMotionFrameAdvanceScale;
 static void check_bits(void)
 {
     u32 *word = malloc(sizeof *word);
+    if (!word)
+        abort();
     *word = 0xA5C3F00FU;
     const uint64_t at = Polytrak2_ByteAddressToBitAddress(word);
     Test_Check((u32)Polytrak2_ReadBitsAtAddress(at, 32) == 0xA5C3F00FU, "a whole last word is read");
@@ -109,6 +111,8 @@ static void check_expand(void)
 {
     enum { FRAMES = 2, CHANNELS = 4, BITS = CHANNELS * (31 + FRAMES * 32) };
     u32 *source = calloc((BITS + 31) / 32, 4);
+    if (!source)
+        abort();
     uint64_t cursor = Polytrak2_ByteAddressToBitAddress(source);
     for (int channel = 0; channel < CHANNELS; ++channel) {
         cursor += 31;
@@ -116,6 +120,8 @@ static void check_expand(void)
             put(&cursor, 32, channel == 3 ? 0x3F800000U : 0x7FC00000U); /* one, or no number */
     }
     s32 *buffer = malloc(16 + FRAMES * 16);
+    if (!buffer)
+        abort();
     g_motionTrackSourceFrameCount = g_motionTrackRotationFrameCount = FRAMES;
     Test_Check(Polytrak2_ExpandAnimationTracks(source, buffer, 1, CHANNELS, 5, 7) == 0, "an unknown encoding is refused");
     Test_Check(Polytrak2_ExpandAnimationTracks(source, buffer, 1, CHANNELS, -1, 2) == 0, "a negative radius is refused");

@@ -77,8 +77,9 @@ const TrialsProvider *Trials_AuthoredFind(const char *key) { return strcmp(key, 
 
 static void add_pack(const char *pack) {
     char why[256] = "";
-    Pack_PickupSet set = {.defs = calloc(1, sizeof(Pack_PickupDef)), .count = 1};
-    Test_Check(set.defs != nullptr, "a pack is made");
+    Pack_PickupDef *const defs = calloc(1, sizeof(Pack_PickupDef));
+    Test_Check(defs != nullptr, "a pack is made");
+    Pack_PickupSet set = {.defs = defs, .count = 1};
     Com_Text(set.pack, sizeof set.pack, "%s", pack);
     set.defs[0] = (Pack_PickupDef){.id = "health_25", .role = PACK_ROLE_HEALTH};
     Pack_PickupLook *look = &set.defs[0].looks[PACK_PICKUP_BASE];

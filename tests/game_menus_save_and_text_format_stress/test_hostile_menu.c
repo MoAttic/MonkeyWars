@@ -73,6 +73,8 @@ static void check_cursor(void) {
     static const s16 starts[] = {INT16_MIN, -1, ENTRIES, INT16_MAX};
     MenuBuildState menu;
     MenuBuildEntry *entries = malloc(ENTRIES * sizeof *entries);
+    if (!entries)
+        abort();
     MenuBuildItem item = {0};
 
     item.confirm = confirm_refuses;
@@ -110,6 +112,8 @@ static void check_cursor(void) {
 static void check_update_and_slider(void) {
     MenuBuildState menu;
     MenuBuildEntry *entries = malloc(ENTRIES * sizeof *entries);
+    if (!entries)
+        abort();
     MenuBuildItem item = {0};
     MenuBuildDefinition definition = {0};
     static struct ControllerProfile pad;
@@ -165,6 +169,8 @@ static void check_spinner(void) {
 static char *line_field(MenuBuildEntry *row, char **slot, const char *text) {
     memset(row, 0, sizeof *row);
     *slot = malloc(strlen(text) + 1);
+    if (!*slot)
+        abort();
     memcpy(*slot, text, strlen(text) + 1);
     row->resource = (intptr_t)slot;
     return *slot;
@@ -249,6 +255,8 @@ static void check_layout(void) {
     static const f32 views[] = {0.0f, 1.0f, -1.0f, 1.0e30f, FLT_MAX, INFINITY, -INFINITY, NAN};
     static const s32 extents[] = {INT_MIN, -1, 0, 1, INT_MAX};
     GameplayCamera *camera = calloc(1, sizeof *camera);
+    if (!camera)
+        abort();
     MenuBuildState menu = {0};
     TextBoundsRecord23 box = {0};
     const s32 width = g_hudReferenceViewportWidth, height = g_hudReferenceViewportHeight;

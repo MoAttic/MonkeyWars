@@ -2,6 +2,7 @@
 /* The tutorial message layout follows the reference viewport as real ratios, for the authored sizes and for odd ones
  * (20000x10984, 1337x777, 419x1999): no whole step jumps, always finite, always growing with the viewport. */
 #include "game/include/PORT/CINEMA_MESSAGE_FIT.H"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 
 #include <math.h>
@@ -17,11 +18,11 @@ static void check_size(int width, int height)
 {
     const CinemaMessageFit fit = Cinema_MessageFit(width, height);
     char what[128];
-    (void)snprintf(what, sizeof what, "%dx%d fit is finite and positive", width, height);
+    Com_Text(what, sizeof what, "%dx%d fit is finite and positive", width, height);
     Test_Check(isfinite(fit.scale_x) && isfinite(fit.scale_y) && fit.scale_x > 0.0f && fit.scale_y > 0.0f, what);
-    (void)snprintf(what, sizeof what, "%dx%d first line stands at the middle", width, height);
+    Com_Text(what, sizeof what, "%dx%d first line stands at the middle", width, height);
     Test_Check(fabsf(fit.first_y - (float)height * 0.5f) < 1e-3f * (float)height, what);
-    (void)snprintf(what, sizeof what, "%dx%d ratios are the real ratios, not whole steps", width, height);
+    Com_Text(what, sizeof what, "%dx%d ratios are the real ratios, not whole steps", width, height);
     const float base_w = fit.large ? CINEMA_MESSAGE_LARGE_WIDTH : CINEMA_MESSAGE_SMALL_WIDTH;
     const float base_h = fit.large ? CINEMA_MESSAGE_LARGE_HEIGHT : CINEMA_MESSAGE_SMALL_HEIGHT;
     Test_Check(fabsf(fit.scale_x - (float)width / base_w) < 1e-4f * fit.scale_x &&

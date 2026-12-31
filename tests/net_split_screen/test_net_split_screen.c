@@ -3,6 +3,7 @@
  * with two players and one with four make nine people. A third machine is refused. Every machine draws its own seats alone,
  * and the digest of the world on each equals that of the host, also when one datagram in ten is lost. */
 #include "net_proof.h"
+#include "qcommon/com_format.h"
 
 #include "test_check.h"
 
@@ -107,7 +108,7 @@ static const char *expect(Machine *machine, const char *wanted) {
             while (start > machine->heard && start[-1] != '\n') {
                 start--;
             }
-            (void)snprintf(line, sizeof line, "%.*s", (int)(end - start), start);
+            Com_Text(line, sizeof line, "%.*s", (int)(end - start), start);
             machine->read = (size_t)(end + 1 - machine->heard);
             return line;
         }
@@ -144,7 +145,8 @@ static void pass_time(double seconds) {
 static Machine *start_machine(const char *name) {
     int down[2], up[2];
     Test_Check(s_open < MACHINES && pipe(down) == 0 && pipe(up) == 0, "pipes");
-    (void)fflush(NULL);
+    if (fflush(NULL) != 0)
+        perror("fflush");
     Machine *machine = &s_machines[s_open];
     const pid_t pid = fork();
     Test_Check(pid >= 0, "a process");
@@ -172,7 +174,7 @@ static void stop_machine(Machine *machine) {
     Test_Check(waitpid(machine->pid, &status, 0) == machine->pid, "a machine ends");
     listen_until(0.0);
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-        (void)snprintf(ending, sizeof ending, "ended with wait status %d", status);
+        Com_Text(ending, sizeof ending, "ended with wait status %d", status);
         fail(machine, ending);
     }
     close(machine->input);

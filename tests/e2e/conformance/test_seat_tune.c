@@ -13,6 +13,7 @@
 #include "input/in_tune.h"
 #include "motech/cvar.h"
 #include "motech/seat.h"
+#include "qcommon/com_format.h"
 
 /**
  * Turns the gamepad rows of a seat into the MoTech tuning.
@@ -163,7 +164,7 @@ int main(void)
     for (int seat = 0; seat < IN_PLAYERS; ++seat)
         for (int row = IN_TUNE_LOOK_SENSITIVITY; row < IN_TUNE_COUNT; ++row) {
             char value[16];
-            (void)snprintf(value, sizeof value, "%d", seat_value(seat, row));
+            Com_Text(value, sizeof value, "%d", seat_value(seat, row));
             E2E_CHECK(motech_cvar_set(registry, IN_TuneName(seat, row), value) == MOTECH_OK, "set %s",
                       IN_TuneName(seat, row));
         }

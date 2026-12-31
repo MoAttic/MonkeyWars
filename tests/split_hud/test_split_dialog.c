@@ -19,6 +19,7 @@
 #include "MENU/OPTION_AND_TEXT_LAYER_VIEWS.H"
 #include "MENU/PAK/pak_menu_entries.H"
 #include "MENU/TEAMMENU.H"
+#include "qcommon/com_format.h"
 #include "split_combos.h"
 
 extern void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, SharedPlayer *player);
@@ -95,7 +96,7 @@ static void record_prompt(MenuBuildEntry *entry, CItemInfo *placed, CItemInfo *b
 
 static void expect(bool holds, const char *what, const SplitCombo *combo, const SplitFrame *frame, int view) {
     char text[200];
-    (void)snprintf(text, sizeof text, "%s: %s, %s, view %d", what, combo->name, frame->name, view + 1);
+    Com_Text(text, sizeof text, "%s: %s, %s, view %d", what, combo->name, frame->name, view + 1);
     Test_Check(holds, text);
 }
 

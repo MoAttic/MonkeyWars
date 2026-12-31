@@ -2,6 +2,7 @@
 /* Pack_Pk3ListDir names every child once, in both read modes. The archives hold empty entries and
  * are written below the working directory, the reader takes a path. */
 #include "assets/pack_pk3.h"
+#include "qcommon/com_format.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,7 +84,7 @@ static int collect(void *user, const char *name) {
     Listed *listed = (Listed *)user;
     if (listed->count >= LISTED_MAX)
         return 1;
-    (void)snprintf(listed->names[listed->count++], NAME_BYTES, "%s", name);
+    Com_Text(listed->names[listed->count++], NAME_BYTES, "%s", name);
     return listed->stop_after && listed->count >= listed->stop_after ? 7 : 0;
 }
 
@@ -155,9 +156,9 @@ static void test_many_shared_names(Opener opener) {
     static char text[MANY * 3][NAME_BYTES];
     static const char *names[MANY * 3];
     for (size_t i = 0; i < MANY; ++i) {
-        (void)snprintf(text[i * 3], NAME_BYTES, "k%04zu", i);
-        (void)snprintf(text[i * 3 + 1], NAME_BYTES, "k%04zu-x", i);
-        (void)snprintf(text[i * 3 + 2], NAME_BYTES, "k%04zu/f", i);
+        Com_Text(text[i * 3], NAME_BYTES, "k%04zu", i);
+        Com_Text(text[i * 3 + 1], NAME_BYTES, "k%04zu-x", i);
+        Com_Text(text[i * 3 + 2], NAME_BYTES, "k%04zu/f", i);
     }
     for (size_t i = 0; i < many_names; ++i)
         names[i] = text[i];

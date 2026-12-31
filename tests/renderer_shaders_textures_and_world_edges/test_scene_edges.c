@@ -288,8 +288,10 @@ static bool decode_one(void *context, const unsigned char *input, size_t size,
     (void)input;
     if (size % 2 == 0)
         return false;
-    *out = (R_DecodedImage){.width = 1, .height = 1, .rgba = calloc(4, 1)};
-    return out->rgba != NULL;
+    uint8_t *const rgba = calloc(4, 1);
+    const bool made = rgba != NULL;
+    *out = (R_DecodedImage){.width = 1, .height = 1, .rgba = rgba};
+    return made;
 }
 
 static void image_cache_edges(void) {

@@ -3,6 +3,7 @@
  * pack in use left alone, so no rectangle the renderer copies ever reaches outside a picture or a cap. */
 #include "motech/fs.h"
 #include "motech/pack.h"
+#include "qcommon/com_format.h"
 #include "ui/steel_caps.h"
 #include "ui/steel_pack.h"
 #include "../source_tree.h"
@@ -68,7 +69,7 @@ static char *damaged(const char *atlas, const char *from, const char *to)
     const size_t room = strlen(atlas) + strlen(to) + 1;
     char *out = calloc(room, 1);
     if (out)
-        (void)snprintf(out, room, "%.*s%s%s", (int)(at - atlas), atlas, to, at + strlen(from));
+        Com_Text(out, room, "%.*s%s%s", (int)(at - atlas), atlas, to, at + strlen(from));
     return out;
 }
 

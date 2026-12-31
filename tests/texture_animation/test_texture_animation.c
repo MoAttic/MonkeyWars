@@ -18,6 +18,7 @@
 #include "RENDER/ANIMATION_FRAME_AND_RIBBON_VIEWS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/RIBBON_SHAPES.H"
+#include "SCENE/MATCH_TEXTURES.H"
 #include "TEXTURE/TEXTURE_KEY.H"
 #include "WEAPONS/WEAPON_RACK.H"
 #include "assets/tests/pack_fixture.h"

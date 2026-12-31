@@ -107,11 +107,11 @@ static const Case cases[] = {
      "LORD OF THE DEAD", "MINI-BOSS", {"CATHEDRAL", "MINI-BOSS", "defeat LORD OF THE DEAD", "in 10 minutes or less", "with 1 life"}},
     {{.kind = TRIALS_BOSS, .level = 35, .mode = TRIALS_TEAM, .boss = "tal-set", .minutes = 10, .respawns = 3},
      "TAL SET", "BOSS", {"CATHEDRAL", "BOSS FIGHT", "defeat TAL SET", "in 10 minutes or less", "with 3 lives"}},
-    /* A pack arena with a title and a pack boss with a name as long as a line. The name is cut to the line. */
-    {{.kind = TRIALS_BOSS, .level = PACK_LEVEL_FIRST, .mode = TRIALS_TEAM, .boss = "fixture:the-longest-named-warden-of-all-packs",
+    /* A pack arena with a title and a champion of a pack with a name as long as a line. The name is cut to the line. */
+    {{.kind = TRIALS_MINI_BOSS, .level = PACK_LEVEL_FIRST, .mode = TRIALS_TEAM, .boss = "fixture:the-longest-named-warden-of-all-packs",
       .minutes = 10, .respawns = 3},
-     "THE LONGEST NAMED WARDEN OF ALL PACKS", "BOSS",
-     {"THE LONG YARD OF THE FIXTURE PACK, NO 1", "BOSS FIGHT", "defeat THE LONGEST NAMED WARDEN OF ALL ", "in 10 minutes or less",
+     "THE LONGEST NAMED WARDEN OF ALL PACKS", "MINI-BOSS",
+     {"THE LONG YARD OF THE FIXTURE PACK, NO 1", "MINI-BOSS", "defeat THE LONGEST NAMED WARDEN OF ALL ", "in 10 minutes or less",
       "with 3 lives"}},
     {{.kind = TRIALS_MATCH, .level = PACK_LEVEL_FIRST, .mode = TRIALS_BLOODLUST, .goal = 6, .minutes = 5},
      "THE LONG YARD OF THE FIXTURE PACK, NO 1", "BLOODLUST",

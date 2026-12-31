@@ -14,9 +14,11 @@ sh tools/ci/n64_gate.sh
 build=${CI_BUILD_DIR:-build/ci}
 jobs=${JOBS:-2}
 [ -f "$build/CMakeCache.txt" ] || cmake --preset linux-x86_64-release -B "$build" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-cmake --build "$build" --parallel "$jobs" --target format_check layer_audit runtime_overlay_lint requirements_check motech_guard
+cmake --build "$build" --parallel "$jobs" --target format_check layer_audit runtime_overlay_lint fatal_lint \
+    requirements_check motech_guard
 "$build/requirements_check" .
 "$build/format_check" . --strict
 "$build/layer_audit" . compiler "$build"
 "$build/runtime_overlay_lint" .
+"$build/fatal_lint" .
 ctest --test-dir "$build" -R '^motech_guard$' --no-tests=error --output-on-failure

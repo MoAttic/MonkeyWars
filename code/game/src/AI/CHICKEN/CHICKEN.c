@@ -142,6 +142,7 @@ static void find_spots(Shared_World *world) {
 static void hatch(Shared_World *world, Chicken *chicken) {
     void *const definition = Scene_FindActorDefinition(world, 11, FRAG_TAG_CHARACTER);
     if (definition == nullptr) {
+        /* invariant: a match loads the Frag Tag body on every level, and the menus never get here */
         G_Fatal("Chickens: the world has no Frag Tag body");
     }
     const Spot spot = s_spots[(u32)Graphu64_NextEventRandom() % (u32)s_spot_count];
@@ -154,6 +155,7 @@ static void hatch(Shared_World *world, Chicken *chicken) {
     Gobjinst_InitializeActor((char *)actor, -1, g_fragTagModelId, 0, definition, -1, floor, yaw, place, 0,
                              (CVector3){sizes->x, sizes->y, sizes->z}, (CVector3){0.0f, 0.0f, 0.0f});
     if (actor->kind != 1) {
+        /* invariant: a match registers the Frag Tag model with the body */
         G_Fatal("Chickens: the world has no Frag Tag model %d", g_fragTagModelId);
     }
     actor->team = CHICKEN_PART;

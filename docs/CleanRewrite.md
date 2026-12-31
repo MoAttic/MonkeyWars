@@ -31,6 +31,21 @@ The block opens with `/**` and has a summary line before any tag. It lists one `
 lint does not require one. Static functions follow the same rule.
 `tools/ci/modoc_lint.c` refuses a missing block, summary, `@param` or `@return`.
 
+## Where the game may stop
+
+`G_Fatal` ends the process, so it is for a broken invariant alone. A level without a floor point, a menu backdrop with nobody
+in play or an unlucky draw is no broken invariant: handle it. `tools/ci/fatal_lint.c` refuses a new call in `code` that does
+not say what always holds, in a comment right above it or beside it:
+
+```c
+/* invariant: a match loads the Frag Tag body on every level */
+G_Fatal("Chickens: the world has no Frag Tag body");
+```
+
+A call after a loop of random draws or attempts always needs the comment, also when a function of the same file holds the
+loop. `tools/ci/fatal_sites.txt` lists the calls from before the lint by file and message. Remove a row with its call and add
+none. The lint does not follow a retry into another file.
+
 ## Where tests live
 
 - Unit tests sit beside the code in `code/<subsys>/tests`, one `CMakeLists.txt` per subsystem, label `unit`. The

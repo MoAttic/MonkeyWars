@@ -271,6 +271,7 @@ static void Random_SeatAttractBot(s32 seat) {
     } else {
         u8 request[3] = {(u8)(character + 1), 2, 0xFF};
         if (Random_AddStageOpponent(request) != Runner_AttractSlot(seat)) {
+            /* invariant: a match has no more seats than the settings have slots, whatever character was drawn */
             G_Fatal("attract demo: seat %d found no slot", (int)seat);
         }
     }

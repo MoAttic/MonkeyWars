@@ -447,6 +447,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
     for (int i = 0; i < seats; i++) {
         const int status = UI_SelectViewportRect(view + i, (float)target_w, (float)target_h, &bays[i]);
         if (status != MOTECH_OK) {
+            /* invariant: every view of the pages has a bay in a target with a size */
             G_Fatal("the select pages have no bay for player %d in a %ux%u target: status %d", i, (unsigned)target_w,
                     (unsigned)target_h, status);
         }

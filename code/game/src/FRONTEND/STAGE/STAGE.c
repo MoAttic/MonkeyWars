@@ -282,6 +282,7 @@ void Stage_PlaceStageOpponents(void) {
         }
         slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
         if (slot < 0) {
+            /* invariant: the settings have twice the slots that the seats of a trial fill */
             G_Fatal("stage start: opponent %d found no seat beside %d players", (int)i, (int)seated);
         }
         seated++;

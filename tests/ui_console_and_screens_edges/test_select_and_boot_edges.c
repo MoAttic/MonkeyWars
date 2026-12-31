@@ -338,7 +338,8 @@ static void check_level_selector(const UI_Assets *assets)
     open_screen(assets, UI_SELECT_OWNER_CHARACTER);
     Test_Check(!spelled("READY") && spelled("NORMAL") && !spelled("EASY") && !spelled("HARD"), "the level in force shows its word, and nobody else has one");
     Test_Check(row_focusable(UI_SELECT_ID_CHARACTER_ROW + 2), "the level takes the cursor");
-    Test_Check(press(MWUI_IN_OPTIONS, 0) == 0, "the page has no strap for the options input");
+    Test_Check(press(MWUI_IN_OPTIONS, 0) == 1 && s_action.kind == MWUI_ACT_ACTIVATE && s_action.id == UI_SELECT_ID_CATEGORY,
+               "the options input presses the strap from there too");
     s_drives[0] = 0;
     s_game = (UI_SelectState){0};
 }

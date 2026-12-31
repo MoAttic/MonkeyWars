@@ -258,6 +258,9 @@ static void walk_focus(int owner, int layer) {
         if (owner == UI_SELECT_OWNER_EQUIPMENT &&
             (rows[i].id == UI_SELECT_ID_EQUIP_DEFAULT || rows[i].id == UI_SELECT_ID_EQUIP_DEFAULT + 1))
             continue;
+        /* And so are those of character select, which turn the category. */
+        if (owner == UI_SELECT_OWNER_CHARACTER && (rows[i].id == UI_SELECT_ID_CATEGORY || rows[i].id == UI_SELECT_ID_CATEGORY + 1))
+            continue;
         /* Row 8 of the trial screens and row 320 of the bot page are strap buttons, which the options input presses. */
         check(seen || ((owner == 10 || owner == 15) && rows[i].id == 8) || (owner == 12 && rows[i].id == 320),
               "the directions reach row %d of screen %d", rows[i].id, owner);

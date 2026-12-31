@@ -36,7 +36,7 @@ static const MwuiNode k_tree_words[] = {
     PAGE_WORDS("trials.name", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 104, 204, 160, 9),
 };
 
-/** The words over the map of a run. The name of its room stands beside the steel bar under it. */
+/** The words over the map of a run. The name and the mode of its room stand beside the steel bar under it. */
 static const MwuiNode k_run_words[] = {
     PAGE_WORDS("trials.heading", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 106, 8, 160, 9),
 };
@@ -87,8 +87,12 @@ static constexpr float RUN_INSET = 1.5f, RUN_BUTTON_W = 38.0f, RUN_BUTTON_H = 10
 /** The steel of the bar and of a button: the frame of each and the face inside it. */
 static const struct BarFrame k_run_frame = {0.6f, 0x69656A, 0x2A292B}, k_run_edge = {0.8f, 0xA29DA4, 0x3C3A3E};
 static constexpr uint32_t RUN_PLATE = 0x3C3A3E, RUN_FACE = 0x565358;
-/** The name of the room, the plate and the frame of the bar, and the face, the frame and the words of each button. */
-enum { RUN_NODES = 1 + 1 + BAR_SIDES + RUN_BUTTONS * (1 + BAR_SIDES + 1) };
+/** The words left of the bar: how large they are and their rows. The mode stands under the name, or alone in the middle. */
+static const struct RunWords {
+    float letters, y, h;
+} k_run_name = {0.75f, 202.5f, 6.5f}, k_run_mode = {0.75f, 209.0f, 6.5f}, k_run_mode_alone = {1.0f, 204.0f, 9.0f};
+/** The name and the mode of the room, the plate and the frame of the bar, and the face, the frame and the words of each button. */
+enum { RUN_NODES = 2 + 1 + BAR_SIDES + RUN_BUTTONS * (1 + BAR_SIDES + 1) };
 
 /** The pages of the tree screen: the console, the bays, the tree and the words. */
 enum {
@@ -146,7 +150,21 @@ static bool on_run_bar(int id) {
 }
 
 /**
- * Builds the steel bar under the map of a run. Its buttons press at the first click and leave the cursor on its room. Left and
+ * Builds words of the room left of the steel bar. They have the room between the bays, which widen with the window, and the bar,
+ * and shrink to fit it.
+ * @param key The key of the words.
+ * @param bank The font.
+ * @param at Their size and row.
+ * @return The node.
+ */
+static MwuiNode run_words(const char *key, int bank, const struct RunWords *at) {
+    return (MwuiNode){.kind = MWUI_LABEL, .text_key = key, .bare = 1, .thin = 1, .bank = bank, .align = MWUI_ALIGN_LEFT,
+                      .letters = at->letters, .fits = 1, .hold = MWUI_HOLD_SPAN, .grow = {.x = 1.0f, .w = -1.0f},
+                      .cells = {104, at->y, 37, at->h}};
+}
+
+/**
+ * Builds the steel bar under the map of a run, with what the room plays beside it. Its buttons press at the first click and leave the cursor on its room. Left and
  * right step between them and up goes back to the room.
  * @param room The row of the room under the cursor.
  * @param named True to show the name of the room beside the bar, which the box of two fighters shows for itself.
@@ -157,11 +175,9 @@ static MwuiNode build_run_bar(int room, bool named) {
     static MwuiStep steps[RUN_BUTTONS];
     int count = 0;
     if (named) {
-        /* It has the room between the bays, which widen with the window, and the bar. */
-        nodes[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "trials.name", .bare = 1, .thin = 1,
-                                    .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_LEFT, .letters = 1.0f, .fits = 1,
-                                    .hold = MWUI_HOLD_SPAN, .grow = {.x = 1.0f, .w = -1.0f}, .cells = {104, 204, 37, 9}};
+        nodes[count++] = run_words("trials.name", UI_FONT_STYLE_THIN_WHITE, &k_run_name);
     }
+    nodes[count++] = run_words("trials.mode", UI_FONT_STYLE_THIN_GOLD, named ? &k_run_mode : &k_run_mode_alone);
     nodes[count++] = bar_part(k_run_bar, MWUI_HOLD_RIGHT, RUN_PLATE);
     count = add_bar_frame(nodes, count, k_run_bar, &k_run_frame, MWUI_HOLD_RIGHT);
     for (int i = 0; i < RUN_BUTTONS; i++) {
@@ -482,6 +498,9 @@ static const char *trials_text(void *state, const char *key) {
     }
     if (strcmp(key, "trials.name") == 0) {
         return G_TrialsName();
+    }
+    if (strcmp(key, "trials.mode") == 0) {
+        return G_TrialsMode();
     }
     if (strcmp(key, "trials.goal") == 0) {
         return G_TrialsGoal();

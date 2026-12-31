@@ -155,6 +155,15 @@ const char *G_TrialsHeading(void)
 }
 
 /**
+ * Stands in for what the room under the cursor plays.
+ * @return the mode
+ */
+const char *G_TrialsMode(void)
+{
+    return "BLOODLUST";
+}
+
+/**
  * Stands in for the goal of the trial under the cursor.
  * @return the goal
  */

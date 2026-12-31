@@ -2205,6 +2205,7 @@ int G_TrialsCatalog(TrialsCatalog *catalog)
     return MOTECH_OK;
 }
 const char *G_TrialsName(void) { return "PROVING GROUNDS"; }
+const char *G_TrialsMode(void) { return "BLOODLUST"; }
 const char *G_TrialsHeading(void) { return "TRIAL OF BASTILLE"; }
 const char *G_TrialsGoal(void) { return "ACQUIRE 5 FRAGS"; }
 int G_BadgesPlayer(BadgesPlayer *out)

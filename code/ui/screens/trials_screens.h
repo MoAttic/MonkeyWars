@@ -142,6 +142,13 @@ int G_TrialsCatalog(TrialsCatalog *catalog);
 const char *G_TrialsName(void);
 
 /**
+ * Reads what the room under the cursor plays.
+ * @return The mode in capitals, or no words in a play mode with no rooms, valid until the next call.
+ * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ */
+const char *G_TrialsMode(void);
+
+/**
  * Reads the goal of the trial under the cursor.
  * @return The goal line of the start of its match in capitals, no words for a boss of a run, whose name says it, or nullptr
  *         when the pack lacks the preset of the trial. Valid until the next call.

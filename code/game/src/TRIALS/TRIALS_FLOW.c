@@ -413,12 +413,80 @@ const char *TrialsFlow_Name(void) {
 }
 
 /**
+ * The room under the cursor, which is the one in play during a match.
+ * @return The room, or nullptr with no run.
+ */
+const TrialsRoom *TrialsFlow_Room(void) {
+    return s_run.phase != TRIALS_PHASE_NONE ? TrialsPage_Room(&s_run.page, s_run.at) : nullptr;
+}
+
+/** The words for what a room plays. */
+typedef struct RoomWords {
+    const char *boss, *mini_boss;
+    const char *mode[TRIALS_TEAM + 1]; /* by TrialsMode. TrialsPage_Check lets no room play TRIALS_NO_MODE */
+} RoomWords;
+
+/**
+ * Tells what the room under the cursor plays. A bonus and a challenge say so behind their mode.
+ * @param words The words to choose from.
+ * @param out Receives them, empty with no run.
+ */
+static void name_mode(const RoomWords *words, char out[NAME_BYTES]) {
+    static const char *const tags[] = {[TRIALS_MATCH] = "", [TRIALS_BONUS] = " BONUS", [TRIALS_CHALLENGE] = " CHALLENGE"};
+    const TrialsRoom *room = TrialsFlow_Room();
+
+    out[0] = '\0';
+    if (room == nullptr) {
+        return;
+    }
+    switch (room->kind) {
+    case TRIALS_BOSS:
+        Com_Text(out, NAME_BYTES, "%s", words->boss);
+        break;
+    case TRIALS_MINI_BOSS:
+        Com_Text(out, NAME_BYTES, "%s", words->mini_boss);
+        break;
+    case TRIALS_MATCH:
+    case TRIALS_BONUS:
+    case TRIALS_CHALLENGE:
+        Com_Text(out, NAME_BYTES, "%s%s", words->mode[room->mode], tags[room->kind]);
+        break;
+    }
+}
+
+/**
+ * The short words under the map: what the room under the cursor plays.
+ * @return The words, empty with no run.
+ */
+const char *TrialsFlow_Mode(void) {
+    static const RoomWords words = {
+        "BOSS", "MINI-BOSS", {[TRIALS_FRAG_TAG] = "FRAG TAG", [TRIALS_BLOODLUST] = "BLOODLUST", [TRIALS_TEAM] = "TEAM"}};
+    static char mode[NAME_BYTES];
+    name_mode(&words, mode);
+    return mode;
+}
+
+/**
+ * The long words over a match: what the room in play plays.
+ * @return The words, empty with no run.
+ */
+const char *TrialsFlow_ModeTitle(void) {
+    static const RoomWords words = {
+        "BOSS FIGHT",
+        "MINI-BOSS",
+        {[TRIALS_FRAG_TAG] = "FRAG TAG", [TRIALS_BLOODLUST] = "BLOODLUST", [TRIALS_TEAM] = "TEAM BLOODLUST"}};
+    static char title[NAME_BYTES];
+    name_mode(&words, title);
+    return title;
+}
+
+/**
  * Writes the goal of the room under the cursor as its match start shows it.
  * @param goal Receives the line, empty for a room with a boss, which ends when he is down, and with no run.
  * @param size The bytes of the line.
  */
 void TrialsFlow_Goal(char *goal, size_t size) {
-    const TrialsRoom *room = s_run.phase != TRIALS_PHASE_NONE ? TrialsPage_Room(&s_run.page, s_run.at) : nullptr;
+    const TrialsRoom *room = TrialsFlow_Room();
     Preset preset;
     goal[0] = '\0';
     if (room != nullptr && !TrialsKind_HasBoss(room->kind) && TrialsMatch_FillPreset(room, &preset) == MOTECH_OK) {
@@ -431,7 +499,7 @@ void TrialsFlow_Goal(char *goal, size_t size) {
  * @return The level.
  */
 int TrialsFlow_Level(void) {
-    const TrialsRoom *room = s_run.phase != TRIALS_PHASE_NONE ? TrialsPage_Room(&s_run.page, s_run.at) : nullptr;
+    const TrialsRoom *room = TrialsFlow_Room();
     return room != nullptr ? room->level : -1;
 }
 
@@ -441,7 +509,7 @@ int TrialsFlow_Level(void) {
  * @return The id of the pack, empty for the cartridge and with no run.
  */
 const char *TrialsFlow_Theme(void) {
-    const TrialsRoom *room = s_run.phase != TRIALS_PHASE_NONE ? TrialsPage_Room(&s_run.page, s_run.at) : nullptr;
+    const TrialsRoom *room = TrialsFlow_Room();
     return room != nullptr ? room->theme : "";
 }
 

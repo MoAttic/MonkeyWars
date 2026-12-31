@@ -85,6 +85,15 @@ const char *TrialsFlow_Heading(void);
 /** The words under the map: the arena or the boss of the room under the cursor. */
 const char *TrialsFlow_Name(void);
 
+/** The room under the cursor, which is the one in play during a match, or nullptr with no run. */
+const TrialsRoom *TrialsFlow_Room(void);
+
+/** The short words under the map: what the room under the cursor plays, empty with no run. */
+const char *TrialsFlow_Mode(void);
+
+/** The long words over a match: what the room in play plays, empty with no run. */
+const char *TrialsFlow_ModeTitle(void);
+
 /**
  * Writes the goal of the room under the cursor as its match start shows it.
  * @param goal Receives the line, empty for a room with a boss, which ends when he is down, and with no run.

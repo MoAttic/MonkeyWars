@@ -538,3 +538,11 @@ const char *G_TrialsGoal(void) {
 const char *G_TrialsName(void) {
     return g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TrialsFlow_Name() : trials_name;
 }
+
+/**
+ * Reads what the room under the cursor plays.
+ * @return The mode in capitals, or no words in a play mode with no rooms, valid until the next call.
+ */
+const char *G_TrialsMode(void) {
+    return g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TrialsFlow_Mode() : "";
+}

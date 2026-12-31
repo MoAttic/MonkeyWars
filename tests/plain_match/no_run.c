@@ -40,6 +40,15 @@ const char *TrialsFlow_Heading(void) {
 const char *TrialsFlow_Name(void) {
     return "";
 }
+const TrialsRoom *TrialsFlow_Room(void) {
+    return nullptr;
+}
+const char *TrialsFlow_Mode(void) {
+    return "";
+}
+const char *TrialsFlow_ModeTitle(void) {
+    return "";
+}
 void TrialsFlow_Goal(char *goal, size_t size) {
     (void)size;
     goal[0] = '\0';

@@ -488,7 +488,7 @@ extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
 extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 extern void *g_characterPreviewTextReferenceShared1, *g_characterPreviewTextReferenceShared2, *g_characterPreviewTextReferenceShared3, *g_characterPreviewTextReferenceShared4, *g_characterPreviewTextReferenceShared5, *g_slotSelectionTextReferenceShared4;
-extern void Cinema_AddMessage(char *);
+extern void Cinema_AddMessage(const char *);
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 
 extern int Player_GetLevelProgress(Profile *, s32);
@@ -530,37 +530,70 @@ missing:
 }
 
 /* Print the level name, then the goal line and the mode's detail line of the results screen. */
-/** Adds the line that counts the lives of the stage. */
-static void addLives(void) {
-    char line[40] = "";
-    if (g_currentStagePreset->lives < 2) {
-        write_line(line, sizeof line, "with %d life", g_currentStagePreset->lives);
+/** The bytes of one line of the flythrough, with its terminator. */
+enum { GOAL_LINE_BYTES = sizeof((Shared_MenuContext *)0)->messages[0] };
+
+/**
+ * Adds the line that counts lives.
+ * @param lives The lives.
+ */
+static void addLives(int lives) {
+    char line[GOAL_LINE_BYTES] = "";
+    if (lives < 2) {
+        write_line(line, sizeof line, "with %d life", lives);
     } else {
-        write_line(line, sizeof line, "with %d lives", g_currentStagePreset->lives);
+        write_line(line, sizeof line, "with %d lives", lives);
     }
     Cinema_AddMessage(line);
 }
 
-/**
- * Adds the lines of a room of a Trials run. One with a boss names it and counts falls, any other names its goal.
- * @param goal The goal.
- */
-static void addRoom(char *goal) {
-    char boss[40] = "";
-    if (g_currentStagePreset->lives == 0) {
-        Cinema_AddMessage(goal);
-        return;
+/** Adds the lines of the room in play of a Trials run: what it plays, how it is won, its minutes and its lives. */
+static void addRoom(void) {
+    char line[GOAL_LINE_BYTES] = "";
+    const TrialsRoom *room = TrialsFlow_Room();
+    if (room == nullptr) {
+        G_Fatal("trials: a flythrough started with no room");
     }
-    Com_Text(boss, sizeof boss, "%s", TrialsFlow_Name());
-    Cinema_AddMessage(boss);
-    addLives();
+    Cinema_AddMessage(TrialsFlow_ModeTitle());
+    if (TrialsKind_HasBoss(room->kind)) {
+        write_line(line, sizeof line, "defeat %s", TrialsFlow_Name());
+    } else {
+        TrialsFlow_Goal(line, sizeof line);
+    }
+    Cinema_AddMessage(line);
+    if (room->minutes > 0) {
+        if (room->minutes < 2) {
+            write_line(line, sizeof line, "in %d minute or less", room->minutes);
+        } else {
+            write_line(line, sizeof line, "in %d minutes or less", room->minutes);
+        }
+        Cinema_AddMessage(line);
+    }
+    if (room->respawns > 0) {
+        addLives(room->respawns);
+    }
+}
+
+/**
+ * Writes how many frags of a team win.
+ * @param preset The preset of the stage.
+ * @param goal Receives the line.
+ * @param size The bytes of the line.
+ */
+static void write_team_frags(const struct Preset *preset, char *goal, size_t size) {
+    if (preset->targetCount < 2) {
+        write_line(goal, size, "acquire %d team frag", preset->targetCount);
+    } else {
+        write_line(goal, size, "acquire %d team frags", preset->targetCount);
+    }
 }
 
 /**
  * Writes the goal line of a stage as its match start shows it.
  * @param levelGoal Its kind (0 rounds, 1 laps, 2 single laps, 3 targets), then the target goal.
  * @param preset Its preset.
- * @param playMode The play mode, 2 for a trial for two.
+ * @param playMode The play mode, 2 for a trial for two. A room of a run asks for team frags in any arena, since only a stage of the
+ *                 cartridge has a boss for its arena alone.
  * @param goal Receives the line, empty for a kind with no goal.
  * @param size The bytes of the line.
  */
@@ -593,6 +626,10 @@ void Scene_GoalLine(const LevelGoal *levelGoal, const struct Preset *preset, s32
         }
         break;
     case 3:
+        if (playMode == PLAY_MODE_TRIALS_GRAPH) {
+            write_team_frags(preset, goal, size);
+            break;
+        }
         switch (levelGoal->goal) {
         case 4:
             write_line(goal, size, "defeat %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared2, g_characterPreviewTextReferenceShared6));
@@ -608,13 +645,7 @@ void Scene_GoalLine(const LevelGoal *levelGoal, const struct Preset *preset, s32
             write_line(goal, size, "defeat %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared5, g_characterPreviewTextReferenceShared8));
             break;
         default:
-            if (preset->targetCount < 2) {
-                write_line(goal, size, "acquire %d team frag",
-                                 preset->targetCount);
-            } else {
-                write_line(goal, size, "acquire %d team frags",
-                                 preset->targetCount);
-            }
+            write_team_frags(preset, goal, size);
             break;
         }
         break;
@@ -658,6 +689,10 @@ void Scene_ShowResultsGoal(void) {
         }
         return;
     }
+    if (currentGame()->controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+        addRoom();
+        return;
+    }
     Scene_GoalLine(&g_currentResultMode, g_currentStagePreset, currentGame()->controllerMode, goal, sizeof goal);
     mode = currentGame()->controllerMode;
     switch (mode) {
@@ -698,10 +733,7 @@ void Scene_ShowResultsGoal(void) {
     case 4:
         add_opponent();
         Cinema_AddMessage(goal);
-        addLives();
-        break;
-    case PLAY_MODE_TRIALS_GRAPH:
-        addRoom(goal);
+        addLives(g_currentStagePreset->lives);
         break;
     case 2:
         Cinema_AddMessage(goal);

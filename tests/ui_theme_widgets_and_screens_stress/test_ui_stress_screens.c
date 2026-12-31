@@ -90,6 +90,10 @@ const char *G_TrialsGoal(void) {
     return "ACQUIRE 5 FRAGS";
 }
 
+const char *G_TrialsMode(void) {
+    return "BLOODLUST";
+}
+
 const char *G_TrialsHeading(void) {
     return "TRIAL OF";
 }

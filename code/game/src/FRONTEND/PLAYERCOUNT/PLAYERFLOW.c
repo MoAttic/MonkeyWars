@@ -9,6 +9,7 @@
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
 #include "motech/status.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_scene.h"
@@ -162,7 +163,8 @@ static int begin_match(void) {
  */
 static int begin(int seat) {
     if (s_mode == PLAYER_FLOW_QUICKMATCH) {
-        return follow_with(start_quickmatch);
+        /* With no notice to open, the count stays up under the sweep to the match. */
+        return G_PauseShowsNotice() ? follow_with(start_quickmatch) : start_quickmatch();
     }
     if (s_mode == PLAYER_FLOW_MATCH) {
         return follow_with(begin_match);

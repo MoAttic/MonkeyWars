@@ -34,7 +34,7 @@
 enum { STACK = 8, DEFS = 64, OK_ROW = UI_SELECT_EQUIP_COLUMNS, SEEDS = 24, FIGHTER = 5, FIGHTER_FIXED = 14 };
 
 static int s_stack[STACK], s_depth, s_opens[STACK * 4], s_opened, s_blocks;
-static int s_open_status, s_close_status;
+static int s_open_status, s_close_status, s_starts;
 static const UI_ScreenDef *s_defs[DEFS];
 static int s_def_count;
 static MoTechEngine *s_engine;
@@ -64,6 +64,10 @@ int UI_ScreenClose(int owner) {
         return MOTECH_ERR_NOT_FOUND;
     }
     s_depth--;
+    return MOTECH_OK;
+}
+int G_PauseOpenMatchStart(void) {
+    s_starts++;
     return MOTECH_OK;
 }
 int UI_ScreenRefresh(int owner) { return UI_ScreenTop(0) == owner ? MOTECH_OK : MOTECH_ERR_NOT_FOUND; }
@@ -135,7 +139,7 @@ static TrialsRun *climb(unsigned seed, int seats, s8 character) {
     g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
     Com_Text(UI_SelectStateGet()->trial.campaign.graph, TRIALS_KEY_BYTES, "%s", TRIALS_ENDLESS_KEY);
     s_open_status = s_close_status = MOTECH_OK;
-    s_depth = s_opened = 0;
+    s_depth = s_opened = s_starts = 0;
     Test_Check(TrialsFlow_Begin() == MOTECH_OK, "the climb starts");
     s_stack[s_depth++] = TRIALS_OWNER_CATALOG;
     return TrialsFlow_Run();
@@ -150,7 +154,7 @@ static const UI_SelectLoadout *racks(void) {
 /** Tells whether the map stands alone again and nothing of the chooser is left. */
 static bool on_the_map(void) {
     return s_depth == 1 && top() == TRIALS_OWNER_CATALOG && g_equipmentAndResultsScreen == nullptr && s_blocks == 0 &&
-           TrialsFlow_Run()->phase == TRIALS_PHASE_MAP && !was_opened(TRIALS_NEXT_MATCH_START);
+           TrialsFlow_Run()->phase == TRIALS_PHASE_MAP && s_starts == 0;
 }
 
 /** Finds the first empty gun column of a rack. */
@@ -170,17 +174,15 @@ static void rooms_start_at_once(void) {
         TrialsRun *run = climb(7, seats, FIGHTER);
         Test_Check(run->arsenal != 0, "the start is in the arsenal");
         Test_Check(act(MWUI_ACT_FOCUS, TRIALS_ID_ROOM_FIRST + run->at, 0) == MOTECH_OK && s_opened == 0, "the cursor opens nothing");
-        Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_ROOM_FIRST + run->at, 0) == MOTECH_OK && s_opened == 1 &&
-                       top() == TRIALS_NEXT_MATCH_START,
+        Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_ROOM_FIRST + run->at, 0) == MOTECH_OK && s_opened == 0 &&
+                       s_starts == 1,
                    "the first level starts at once");
         const TrialsResult won = {.won = true};
         Test_Check(TrialsRun_Enter(run) == MOTECH_OK && TrialsRun_Finish(run, &won) == MOTECH_OK, "the first level is won");
         run->arsenal = 0xFFFE;
         memset(run->bag, 1, sizeof run->bag);
-        s_depth = 1;
-        s_opened = 0;
-        Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_ROOM_FIRST + run->at, 0) == MOTECH_OK && s_opened == 1 &&
-                       top() == TRIALS_NEXT_MATCH_START,
+        Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_ROOM_FIRST + run->at, 0) == MOTECH_OK && s_opened == 0 &&
+                       s_starts == 2,
                    "the second level starts at once, whatever was won");
         Test_Check(!was_opened(UI_SELECT_OWNER_EQUIPMENT) && !was_opened(UI_SELECT_OWNER_BAG), "with no way round");
     }

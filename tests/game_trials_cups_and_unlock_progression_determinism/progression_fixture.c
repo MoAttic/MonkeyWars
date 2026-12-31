@@ -8,6 +8,7 @@
 #include "input/in_cpak.h"
 #include "motech/engine.h"
 #include "sys/sys_public.h"
+#include "ui/screens/pause_ids.h"
 
 enum {
     PRESET_HEADER = 22,
@@ -112,6 +113,11 @@ int UI_ScreenClose(int owner) {
         }
     }
     return MOTECH_ERR_NOT_FOUND;
+}
+
+/* The one start of a match, with its notice on. */
+int G_PauseOpenMatchStart(void) {
+    return UI_ScreenOpen(PAUSE_SCREEN_START);
 }
 
 int UI_ScreenRefresh(int owner) {

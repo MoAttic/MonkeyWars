@@ -113,12 +113,12 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_B, RUNNER_OWNER_CONTROLS, "back to Controls"),                     \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
 
-/* Game from its row on the Options page, its N64 Options tab down past the four toggles to the reset, answered with the Cancel
+/* Game from its row on the Options page, its N64 Options tab down past the five toggles to the reset, answered with the Cancel
  * the question opens on. */
 #define GAME_TREE                                                                   \
     OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Game"),                                     \
     PRESS(P1, RUNNER_DU, "up to the tabs"), TURN, TURN,                           \
-    DOWN, DOWN, DOWN, DOWN, DOWN,                                                 \
+    DOWN, DOWN, DOWN, DOWN, DOWN, DOWN,                                           \
     OPEN(RUNNER_A, RUNNER_OWNER_N64_RESET, "Are you sure"),                        \
     OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Cancel keeps the settings"),                \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
@@ -144,12 +144,9 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     FOLD_BOTS,                                                                    \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials")
 
-/* Quickmatch opens its match notice (screen 25) from the main menu; a press there starts the match, as a player's does. */
+/* Quickmatch starts its match from the main menu with no notice before it, as g_rumbleNotice 0 has it. */
 #define START_QUICKMATCH(note)                                                     \
     START_MATCH(note),                                                            \
-    OWNER(RUNNER_OWNER_OPTIONS_TRANSITION, "Quickmatch match notice"),            \
-    IDLE(20),                                                                     \
-    PRESS(P1, RUNNER_A, "start the match"),                                      \
     MATCH_ON("match in play")
 
 /* A demo is watched with neutral pads: any press returns the cartridge's demo to the menu. */
@@ -321,16 +318,13 @@ static const RunnerStep menu_steps[] = {
     END,
 };
 
-/* Quickmatch seated by console commands: mode, players, then map, which starts the match. Its notice screen takes the press
- * a player's Quickmatch takes. The seated match must be the scenario's, and the level the running match shows too. */
+/* Quickmatch seated by console commands: mode, players, then map, which starts the match. The seated match must be the
+ * scenario's, and the level the running match shows too. */
 #define CONSOLE_QUICKMATCH(mode_line, players_line, map_line, level)                             \
     TO_MAIN_MENU,                                                                               \
     CONSOLE(mode_line),                                                                         \
     CONSOLE(players_line),                                                                      \
     CONSOLE(map_line),                                                                          \
-    OWNER(RUNNER_OWNER_OPTIONS_TRANSITION, "Quickmatch match notice"),                          \
-    IDLE(20),                                                                                   \
-    PRESS(P1, RUNNER_A, "start the match"),                                                    \
     MATCH_ON("match in play"),                                                                  \
     SEATED,                                                                                     \
     {RUNNER_STEP_LEVEL, P1, 0, level, LOAD, "the console's arena is the one in play"},        \
@@ -436,10 +430,10 @@ static const RunnerScenario scenarios[] = {
     /* The in game console starts the match: its commands are typed as key events, and the game must seat what they asked for. */
     {"console-quickmatch-2p-hopeless", "Console Quickmatch with 2 Players on Hopeless",
      "mode bloodlust, players 2, map hopeless typed at the console", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,
-     QUICK_KIND(2, RUNNER_LEVEL_HOPELESS, 2), console_2p_steps, "Main Menu, console, Quickmatch notice, 2 views"},
+     QUICK_KIND(2, RUNNER_LEVEL_HOPELESS, 2), console_2p_steps, "Main Menu, console, Quickmatch, 2 views"},
     {"console-quickmatch-3p-cathedral", "Console Quickmatch with 3 Players on Cathedral",
      "mode fragtag, players 3, map cathedral typed at the console", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,
-     QUICK_KIND(3, RUNNER_LEVEL_CATHEDRAL, 1), console_3p_steps, "Main Menu, console, Quickmatch notice, 3 views"},
+     QUICK_KIND(3, RUNNER_LEVEL_CATHEDRAL, 1), console_3p_steps, "Main Menu, console, Quickmatch, 3 views"},
     {"console-demo-3bot-stronghold", "Console Demo with 3 Bots on Stronghold",
      "players 0, bots 3, map stronghold typed at the console", RUNNER_SUITE_DEMO, 0, 0, 1,
      ATTRACT(3, 33), console_demo_steps, "Main Menu, console, attract demo"},

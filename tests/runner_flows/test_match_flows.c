@@ -23,7 +23,10 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "test_check.h"
+#include "test_menu_steps.h"
+#include "ui/menu_transition.h"
 #include "ui/screens/options_rows.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/players_state.h"
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
@@ -33,7 +36,7 @@ extern int G_MenuOptionsAction(int owner, const MwuiAction *action);
 extern int G_MenuPlayersAction(int owner, const MwuiAction *action);
 extern int G_MenuSelectAction(int owner, const MwuiAction *action);
 
-enum { NOTICE_SCREEN = 25, LEVELS = 36 };
+enum { LEVELS = 36 };
 
 /* ---- the stand ins */
 
@@ -51,6 +54,11 @@ int UI_ScreenOpen(int owner)
 int UI_ScreenClose(int owner)
 {
     s_closed = owner;
+    return MOTECH_OK;
+}
+int UI_ScreenCut(int owner, UI_CutHow how)
+{
+    (void)owner, (void)how;
     return MOTECH_OK;
 }
 int UI_ScreenRefresh(int owner)
@@ -181,7 +189,8 @@ static void demo_3bot_stronghold(void)
 static int s_net_seated;
 static void net_seat(void) { ++s_net_seated; }
 
-/* A network match has nobody at the start notice. It opens the arena itself, and any other match waits at the notice. */
+/* A network match has nobody at the start notice. It opens the arena itself. Any other match starts once its sweep is black, or
+ * waits at the notice while the option shows it. */
 static void match_of_the_net_starts(void)
 {
     game_up();
@@ -189,7 +198,14 @@ static void match_of_the_net_starts(void)
     RunnerMatch match = quickmatch(0, 27, 2);
     match.bots = 9;
     request(&match);
-    Test_Check(s_started == 0 && s_opened == NOTICE_SCREEN, "a match of this machine waits at the start notice");
+    Test_Check(s_started == 0 && s_opened == -1 && menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS,
+               "a match of this machine sweeps with no notice");
+    G_PauseStartTick(SWEEP_WHOLE);
+    Test_Check(s_started == 1 && s_opened == -1, "and starts under the black");
+    s_started = 0;
+    Test_Check(motech_cvar_set(motech_engine_cvars(Sys_Engine()), "g_rumbleNotice", "1") == MOTECH_OK, "the notice is on");
+    request(&match);
+    Test_Check(s_started == 0 && s_opened == PAUSE_SCREEN_START, "then it waits at the start notice");
     s_opened = -1;
     g_netSeam = &seam;
     request(&match);

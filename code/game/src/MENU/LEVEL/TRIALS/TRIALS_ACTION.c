@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Holds the trial map and answers the actions of the trial map, its quit question, the list, the players and the notice
- * of the Trials and the Badges screen. Every move between these screens is a plain open and close with no sound: only screen 25, the match start screen of
- * another slice, whooshes.
+ * of the Trials and the Badges screen. Every move between these screens is a plain open and close with no sound: only the match start of
+ * another slice (G_PauseOpenMatchStart) whooshes.
  */
 #include <ctype.h>
 #include <stdint.h>
@@ -29,6 +29,7 @@
 #include "input/in_pad.h"
 #include "motech/status.h"
 #include "ui/screens/console_frame.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
@@ -237,7 +238,7 @@ static int trials_catalog(int owner, const MwuiAction *action) {
     }
     /* The play mode stays: it picks the preset of the two player trial. */
     Random_SetSelectedStage(g_trialCatalogueStages[trial].first, g_trialCatalogueStages[trial].second);
-    return UI_ScreenOpen(TRIALS_NEXT_MATCH_START); /* over the map, so back from the notice is the map again */
+    return G_PauseOpenMatchStart(); /* over the map, so back from the notice is the map again */
 }
 
 /**

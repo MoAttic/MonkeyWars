@@ -127,8 +127,15 @@ struct Shared_PlayerSettingsRecord;
 int G_PauseOpen(const struct Shared_PlayerSettingsRecord *record);
 
 /**
- * Opens the Rumble Pak notice, screen 25.
- * @return MOTECH_OK or the status of UI_ScreenOpen.
+ * Tells whether a match shows the Rumble Pak notice before it starts, which g_rumbleNotice asks for.
+ * @return True when it does.
+ */
+bool G_PauseShowsNotice(void);
+
+/**
+ * Starts the configured match: from the Rumble Pak notice, screen 25, when G_PauseShowsNotice tells so, else at once with the
+ * sweep that leaves the notice, over the page that stands. Every match a menu starts goes through here.
+ * @return MOTECH_OK, the status of UI_ScreenOpen, or the refusal of the whoosh, which leaves the page as it was.
  */
 int G_PauseOpenMatchStart(void);
 

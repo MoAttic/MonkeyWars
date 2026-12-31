@@ -37,6 +37,7 @@
 #include "ui/screens/console_frame.h"
 #include "ui/screens/map_graph.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/trial_box.h"
 #include "ui/screens/trial_map.h"
 #include "ui/screens/trial_tree.h"
@@ -131,6 +132,11 @@ void Scene_GoalLine(const LevelGoal *levelGoal, const struct Preset *preset, s32
 int G_MenuOpenCharacterSelect(void) {
     ++selections;
     return selection_status == MOTECH_OK ? UI_ScreenOpen(TRIALS_NEXT_CHARACTER) : selection_status;
+}
+
+/* The one start of a match, with its notice on. */
+int G_PauseOpenMatchStart(void) {
+    return UI_ScreenOpen(PAUSE_SCREEN_START);
 }
 
 /* The one opener of the screens that choose the players. */
@@ -314,15 +320,15 @@ static void quit_question(int map, int mode) {
 
 static void moves(void) {
     stand_on(TRIALS_OWNER_CATALOG, 1);
-    check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 3, 0) == MOTECH_OK && top() == TRIALS_NEXT_MATCH_START &&
+    check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 3, 0) == MOTECH_OK && top() == PAUSE_SCREEN_START &&
               open_count == 2 && stage_level == 3 && stage_kind == 103,
-          "catalog trial opens screen 25 over the map with the level and the match kind of the trial selected");
+          "catalog trial starts its match over the map with the level and the match kind of the trial selected");
     quit_question(TRIALS_OWNER_CATALOG, 1);
     check(act(10, MWUI_ACT_ACTIVATE, 9999, 0) == MOTECH_ERR_NOT_FOUND, "catalog refuses an id it does not own");
 
     stand_on(TRIALS_OWNER_OPTIONS, 2);
     stage_kind = stage_level = -1;
-    check(act(15, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 35, 0) == MOTECH_OK && top() == TRIALS_NEXT_MATCH_START &&
+    check(act(15, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 35, 0) == MOTECH_OK && top() == PAUSE_SCREEN_START &&
               g_gameSettings.controllerMode == 2 && stage_level == 35 && stage_kind == 135,
           "the map of two players starts the last trial in the two player play mode");
     quit_question(TRIALS_OWNER_OPTIONS, 2);

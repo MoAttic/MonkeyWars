@@ -42,6 +42,7 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_public.h"
 #include "trials/trials_boss.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/title_state.h"
 #include "ui/screens/trial_map.h"
 #include "ui/ui_screen.h"
@@ -738,10 +739,10 @@ int TrialsFlow_Catalog(TrialsCatalog *catalog) {
 }
 
 /**
- * Opens the notice of the match of the room under the cursor, over the page that stands.
- * @return MOTECH_OK or the refusal of the page.
+ * Starts the match of the room under the cursor, over the page that stands.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND with no room under the cursor, or the refusal of the start.
  */
-static int open_notice(void) {
+static int start_room(void) {
     const TrialsRoom *room = TrialsPage_Room(&s_run.page, s_run.at);
     if (room == nullptr) {
         return MOTECH_ERR_NOT_FOUND;
@@ -749,7 +750,7 @@ static int open_notice(void) {
     keep_run();
     g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
     Random_SetSelectedStage((s32)room->mode, room->level);
-    return UI_ScreenOpen(TRIALS_NEXT_MATCH_START);
+    return G_PauseOpenMatchStart();
 }
 
 /**
@@ -822,7 +823,7 @@ int TrialsFlow_MapAction(const MwuiAction *action) {
     if (status != MOTECH_OK || action->kind != MWUI_ACT_ACTIVATE) {
         return status == MOTECH_OK ? UI_ScreenRefresh(TRIALS_OWNER_CATALOG) : status;
     }
-    return open_notice();
+    return start_room();
 }
 
 /* ---- the weapon chooser ------------------------------------------------------------------------------------------------- */

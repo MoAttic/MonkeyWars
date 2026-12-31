@@ -180,6 +180,8 @@ static const SysCvarRow table[] = {
     TOGGLE("g_skipIntro", "0"),
     {"g_language", "en", MOTECH_CVAR_ARCHIVE, SYS_KIND_LANGUAGE, 0, 0, nullptr},
     TOGGLE("g_censoredModels", "0"),
+    /* The Rumble Pak notice of the cartridge before a match (screen 25). */
+    TOGGLE("g_rumbleNotice", "0"),
     {"g_baseVersion", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_BASE_VERSION, 0, 0, nullptr},
     TOGGLE("g_enableAllCheats", "0"),
     /* Unlock All of the cartridge. Each additive pack has switches of its own (assets/pack_cheats.h). */

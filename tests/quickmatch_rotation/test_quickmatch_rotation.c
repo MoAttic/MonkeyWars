@@ -415,7 +415,6 @@ void Random_SetSelectedStage(s32 kind, s32 level) {
 void Menu_SetQuickmatchOptionsTransition(s32 active) {
     (void)active;
 }
-int UI_ScreenOpen(int owner) {
-    (void)owner;
+int G_PauseOpenMatchStart(void) {
     return MOTECH_OK;
 }

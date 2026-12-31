@@ -19,6 +19,10 @@ entry. A player can choose either.
 A new climb of The Netherscape opens with its intro, one sentence on the page the cartridge uses for the Rumble Pak. Any
 button leads on to character select. Continue and the Trials of The Arena never show it.
 
+The Rumble Pak notice of the cartridge stands before a match only while RUMBLE PAK NOTICE of the N64 Options is on
+(`g_rumbleNotice`). It is off at first, and RESET TO N64 EXPERIENCE turns it on. Without it a match starts straight from the page
+that chose it.
+
 An id with no row is a mod or a pack, and its progress goes to the save file. The Netherscape belongs to MonkeyWars and uses the save
 file too.
 

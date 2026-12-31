@@ -7,12 +7,15 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "ui/screens/cover_screens.h"
 #include "../test_menu_steps.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/PAUSE_STATE.H"
+#include "sys/sys_cvars.h"
+#include "sys/sys_engine.h"
 #include "MENU/MENU_MODELS.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
@@ -33,8 +36,24 @@ GameSession g_gameSession;
 
 enum { MENU_MODE = 8, TRANSITION_MODE = 20, WHOOSH_CUE = 3715 };
 
-static int s_cues, s_cue_answer, s_cuts, s_starts, s_wipe_closed, s_notice_closed, s_black;
+static int s_cues, s_cue_answer, s_cuts, s_starts, s_wipe_closed, s_notice_opened, s_notice_closed, s_black;
 static int s_black_at_start;
+
+/* No engine runs. g_rumbleNotice is the one option the notice reads. */
+static bool s_shows_notice;
+MoTechEngine *Sys_Engine(void) {
+    return nullptr;
+}
+MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
+    (void)engine;
+    return nullptr;
+}
+int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
+    (void)registry;
+    Test_Check(strcmp(name, "g_rumbleNotice") == 0, "the notice reads its own option");
+    *value = s_shows_notice;
+    return MOTECH_OK;
+}
 
 /** The music of the pause is another unit's. */
 void G_PauseMusicOptions(void) {}
@@ -58,7 +77,8 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
 }
 
 int UI_ScreenOpen(int owner) {
-    (void)owner;
+    Test_Check(owner == PAUSE_SCREEN_START, "only the notice opens");
+    ++s_notice_opened;
     return MOTECH_OK;
 }
 
@@ -127,7 +147,7 @@ void Control_SetControllerMode(s32 mode) {
 
 /** Puts the session on the main menu with nothing counted. */
 static void reset(void) {
-    s_cues = s_cuts = s_starts = s_wipe_closed = s_notice_closed = s_black = s_black_at_start = 0;
+    s_cues = s_cuts = s_starts = s_wipe_closed = s_notice_opened = s_notice_closed = s_black = s_black_at_start = 0;
     s_cue_answer = MOTECH_OK;
     g_gameSession.mode = MENU_MODE;
 }
@@ -154,12 +174,66 @@ static void wipe_at_every_rate(void) {
     }
 }
 
+/** Runs a sweep to its end and lets the session leave the menu. */
+static void run_out(MenuSweep sweep) {
+    for (int step = 0; step < SWEEP_STEPS(sweep); ++step) {
+        Test_Check(s_starts == 0, "no match starts before the sweep has ended");
+        G_PauseStartTick(MENU_STEP);
+    }
+    Test_Check(s_starts == 1 && s_black_at_start == 1 && s_wipe_closed == 1 && G_PauseStartBlack(), "the match starts behind the black");
+    g_gameSession.mode = TRANSITION_MODE;
+    G_PauseStartTick(MENU_STEP);
+}
+
+/** Starts the next Quickmatch behind the black of the sweep that left its results, as the results do. */
+static int arrive_at_next(void) {
+    Menu_SetQuickmatchOptionsTransition(1);
+    return G_PauseOpenMatchStart();
+}
+
+/** With the option off no notice opens or closes: the start itself whooshes and wipes, once, for every kind of match. */
+static void starts_without_notice(void) {
+    static const struct {
+        int quick, trial;
+        MenuSweep sweep;
+    } kinds[] = {{0, 0, MENU_SWEEP_MATCH}, {1, 0, MENU_SWEEP_MATCH}, {0, 1, MENU_SWEEP_TRIALS}};
+    s_shows_notice = false;
+    Test_Check(!G_PauseShowsNotice(), "the option is off");
+    for (size_t i = 0; i < sizeof kinds / sizeof kinds[0]; ++i) {
+        reset();
+        s_views_closed = s_setups_released = 0;
+        g_gameSettings.controllerMode = (u8)kinds[i].trial;
+        Menu_SetQuickmatchOptionsTransition(kinds[i].quick);
+        Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && s_cues == 1 && s_cuts == 1, "the start whooshes at once");
+        Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && s_cues == 1 && s_cuts == 1, "and a second press under the sweep does nothing");
+        run_out(kinds[i].sweep);
+        Test_Check(s_notice_opened == 0 && s_notice_closed == 0, "no notice opened or closed");
+        Test_Check(Menu_IsQuickmatchMatch() == kinds[i].quick && s_setups_released == !kinds[i].quick, "the match keeps its origin");
+    }
+    g_gameSettings.controllerMode = 0;
+
+    reset();
+    Test_Check(G_PauseSweep(MENU_SWEEP_MATCH, arrive_at_next) == MOTECH_OK && s_cues == 1, "CONTINUE leaves the results of a Quickmatch");
+    run_out(MENU_SWEEP_MATCH);
+    Test_Check(s_cues == 1 && s_cuts == 1 && Menu_IsQuickmatchMatch(), "and the next one starts under that one sweep");
+
+    reset();
+    s_cue_answer = MOTECH_ERR_NOT_FOUND;
+    Menu_SetQuickmatchOptionsTransition(1);
+    Test_Check(G_PauseOpenMatchStart() == MOTECH_ERR_NOT_FOUND && s_cuts == 0 && menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_IDLE,
+               "a pack without the whoosh is refused and starts nothing");
+    Test_Check(G_PauseNoticeKind() != PAUSE_NOTICE_BOX, "and the match after it is no Quickmatch");
+    s_shows_notice = true;
+}
+
 int main(void) {
     const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
     const MwuiAction back = {.kind = MWUI_ACT_BACK};
 
+    starts_without_notice();
     reset();
-    Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && s_cues == 0, "opening the notice makes no whoosh");
+    s_views_closed = s_setups_released = 0;
+    Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && s_cues == 0 && s_notice_opened == 1, "opening the notice makes no whoosh");
     G_PauseStartTick(MENU_STEP);
     Test_Check(s_starts == 0 && s_cuts == 0, "nothing runs before the accept");
 

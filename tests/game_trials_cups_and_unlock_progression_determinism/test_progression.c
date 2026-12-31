@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "progression_fixture.h"
+#include "ui/screens/pause_ids.h"
 #include "qcommon/com_rng.h"
 
 extern s32 Achieve_CountEarnedAchievements(s32 index);
@@ -41,7 +42,7 @@ static void check_ladder(void) {
         }
         Fixture_ClearScreens();
         Test_Check(press_trial(trial) == MOTECH_OK &&
-                       Fixture_TopScreen() == TRIALS_NEXT_MATCH_START && g_selectedLevelId == trial,
+                       Fixture_TopScreen() == PAUSE_SCREEN_START && g_selectedLevelId == trial,
                    "the open trial starts its own level");
 
         const Profile before = *profile;

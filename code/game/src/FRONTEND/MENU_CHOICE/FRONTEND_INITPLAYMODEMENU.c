@@ -1,5 +1,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -28,7 +29,6 @@
 #include "ui/screens/title_state.h"
 #include "FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.H"
 extern void BeginModeTransition(GameSession *, s32);
-extern int UI_ScreenOpen(int owner);
 extern void Join_ResetJoinRequestEntries(void);
 extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
 extern void Join_SpreadJoinRequestEntries(s32 count);
@@ -233,8 +233,7 @@ static void quickmatch_register_fighters(void) {
  * packs is in the draw, whatever the profile has unlocked. The bots take their difficulty tiers from
  * quickmatch_deal_tiers before Join_ApplyQuickmatchBotCharacters assigns the remaining deduplicated fighters,
  * and Join_SeatJoinRequests seats them in the join order. No scenario setup opens: the match then starts
- * through screen 25, the options image transition every hand built match ends in (Menu_DispatchOptionsTransitionEvent),
- * which lays itself out on the basic animated menu panel for Quickmatch alone and runs Stage_StartConfiguredMatch itself. */
+ * through G_PauseOpenMatchStart, as every hand built match does. */
 void Frontend_StartQuickmatchPlayers(int humans, int bots) {
     CL_QuickMatchSetup setup;
 
@@ -364,11 +363,19 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
                             g_gameSettings.playerSettings[0].variant, &setup);
 }
 
+/* Starts the match a setup seated as a Quickmatch. A refused start leaves the menu as it was and is named on stderr. */
+static void start_seated_quickmatch(void) {
+    Menu_SetQuickmatchOptionsTransition(1);
+    const int status = G_PauseOpenMatchStart();
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "quick-match: the match start was refused, status %d\n", status);
+    }
+}
+
 /* The match of a drawn setup: level is the level id to play, or -1 for the setup's arena entry. */
 void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup_in, int level) {
     quickmatch_seat_setup(humans, setup_in, level, 0);
-    Menu_SetQuickmatchOptionsTransition(1);
-    UI_ScreenOpen(25);
+    start_seated_quickmatch();
 }
 
 void Frontend_StartQuickmatch(void) {
@@ -472,8 +479,7 @@ int Frontend_RunRunnerRequest(int owner) {
         Control_SetControllerMode(1);
         return 1;
     }
-    Menu_SetQuickmatchOptionsTransition(1);
-    UI_ScreenOpen(25);
+    start_seated_quickmatch();
     return 1;
 }
 

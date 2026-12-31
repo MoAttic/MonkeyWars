@@ -100,7 +100,8 @@ MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
 
 int Sys_CvarInt(const void *registry, const char *name, int *value) {
     (void)registry;
-    *value = strcmp(name, HEADCOUNT_MOST_CVAR) == 0 ? COM_SEAT_MAX : 0;
+    /* The start notice is on, so a match starts from its accept. */
+    *value = strcmp(name, HEADCOUNT_MOST_CVAR) == 0 ? COM_SEAT_MAX : strcmp(name, "g_rumbleNotice") == 0;
     return MOTECH_OK;
 }
 

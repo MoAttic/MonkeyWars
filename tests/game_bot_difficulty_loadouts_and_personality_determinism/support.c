@@ -255,6 +255,10 @@ void Random_SetSelectedStage(s32 kind, s32 level) {
 void Menu_SetQuickmatchOptionsTransition(s32 active) {
     (void)active;
 }
+int G_PauseOpenMatchStart(void);
+int G_PauseOpenMatchStart(void) {
+    return MOTECH_OK;
+}
 int UI_ScreenOpen(int owner) {
     (void)owner;
     return MOTECH_OK;

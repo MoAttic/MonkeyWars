@@ -40,7 +40,6 @@ constexpr int BADGES_ICON_TOTAL = 36;
 enum {
     TRIALS_NEXT_MAIN = 3,
     TRIALS_NEXT_CHARACTER = 7,
-    TRIALS_NEXT_MATCH_START = 25,
     TRIALS_NEXT_OPTIONS = 20001 /* the Options page, which the strap of the mission tree opens */
 };
 

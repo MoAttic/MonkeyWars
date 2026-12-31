@@ -249,11 +249,11 @@ void CL_QuickMatch_LogPlayer(int character, int variant, const CL_QuickMatchSetu
     const int *rack;
     if (!setup) return;
     if (character < 0) {
-        (void)fputs("quick-match: bots alone, screen 25 next\n", stderr);
+        (void)fputs("quick-match: bots alone\n", stderr);
         return;
     }
     rack = setup->racks[0];
-    (void)fprintf(stderr, "quick-match: player character %d variant %d, rack %d %d %d %d %d, screen 25 next\n", character,
+    (void)fprintf(stderr, "quick-match: player character %d variant %d, rack %d %d %d %d %d\n", character,
                   variant, rack[0], rack[1], rack[2], rack[3], rack[4]);
 }
 

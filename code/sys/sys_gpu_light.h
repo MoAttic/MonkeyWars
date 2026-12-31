@@ -199,6 +199,21 @@ static inline bool Sys_GpuFrameLights(const R_Pass *passes, size_t count, const 
 }
 
 /**
+ * Finds the passes that cast shadows, so the tiles of a frame look through these alone and not through every pass.
+ * @param passes Passes.
+ * @param count Their number.
+ * @param casters Receives the places of the casting passes in their order, with room for count.
+ * @return How many cast.
+ */
+static inline size_t Sys_GpuCasters(const R_Pass *passes, size_t count, uint32_t *casters) {
+    size_t found = 0;
+    for (size_t p = 0; p < count; ++p)
+        if (passes[p].shadow_caster != 0 && passes[p].has_mesh)
+            casters[found++] = (uint32_t)p;
+    return found;
+}
+
+/**
  * Gives the scale of a texture coordinate for the tile shift of the original tile.
  * @param shift 1 to 10 shifts the coordinate right, 11 to 15 left by 16 minus it, 0 leaves it.
  * @return The scale.

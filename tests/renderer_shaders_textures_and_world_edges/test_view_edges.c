@@ -165,6 +165,21 @@ static void lights_of_a_pass(void) {
                "a preview takes none and keeps the row of its shadow and its outline");
 }
 
+/** The shadow tiles look through the passes that cast alone, in the order they were drawn. */
+static void casters_of_a_frame(void) {
+    enum { PASSES = 6 };
+    R_Pass passes[PASSES];
+    uint32_t casters[PASSES] = {0};
+    for (size_t p = 0; p < PASSES; ++p) {
+        R_PassInit(&passes[p]);
+        passes[p].has_mesh = p != 3;
+        passes[p].shadow_caster = p % 2 == 1 ? 7u : 0u;
+    }
+    Test_Check(Sys_GpuCasters(passes, PASSES, casters) == 2 && casters[0] == 1 && casters[1] == 5,
+               "a pass with no body and one with no mesh cast nothing");
+    Test_Check(Sys_GpuCasters(passes, 1, casters) == 0, "a frame may cast nothing");
+}
+
 /** The shader gets the light behind a preview and the eye of its bay. Any other pass keeps the camera of the level. */
 static void light_behind_a_pass(void) {
     float block[SYS_MATERIAL_FLOATS] = {[16] = 7.0f};
@@ -467,6 +482,7 @@ int main(void) {
         fog_levels_and_validation,
         light_validation_and_shading,
         lights_of_a_pass,
+        casters_of_a_frame,
         light_behind_a_pass,
         pass_validation,
         mesh_validation,

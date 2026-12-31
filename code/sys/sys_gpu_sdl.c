@@ -98,7 +98,7 @@ static SDL_GPUTransferBuffer *armed_download;
 static SDL_GPUFence *armed_fence;
 static uint32_t armed_width, armed_height;
 static bool armed_request;
-/* Per pass offsets, kept across frames so a frame allocates nothing. */
+/* Per pass offsets and the casting passes, kept across frames so a frame allocates nothing. */
 static uint32_t *pass_scratch;
 static size_t pass_scratch_capacity;
 static SDL_GPUSampler *samplers[3][3][2];
@@ -1366,39 +1366,91 @@ static void bind_images(SDL_GPURenderPass *pass, const BatchImages *images) {
     SDL_BindGPUFragmentSamplers(pass, 0, bindings, MESH_IMAGES);
 }
 
+/* What the shadow pass has bound: a batch that repeats it pushes and binds nothing. */
+typedef struct ShadowBound {
+    float cut[4]; /* the block of shadow.frag: the least alpha that casts, nothing, then the scale of the image */
+    SDL_GPUTexture *texture; /* NULL before the first batch */
+    SDL_GPUSampler *sampler;
+} ShadowBound;
+
+/* Where the arrays of each pass start in the buffers of the frame, in bytes. */
+typedef struct PassPlaces {
+    const uint32_t *vertices, *indices;
+} PassPlaces;
+
+/**
+ * Pushes the cutoff and binds the image of a casting batch where they differ from those of the batch before.
+ *
+ * @param buffer The command buffer of the pass.
+ * @param pass The shadow pass.
+ * @param body The pass that casts.
+ * @param batch A batch of its mesh.
+ * @param clock_passed Of the list, by which animated images move.
+ * @param bound What is bound. Receives what is bound after it.
+ */
+static void bind_caster(SDL_GPUCommandBuffer *buffer, SDL_GPURenderPass *pass, const R_Pass *body, const R_Batch *batch,
+                        float clock_passed, ShadowBound *bound) {
+    const R_DrawState state = Sys_GpuBatchState(body, batch);
+    const ShadowBound wanted = {
+        .cut = {Sys_GpuCastCutoff(&state), 0.0f, Sys_GpuTileScale(state.tile_shift_s), Sys_GpuTileScale(state.tile_shift_t)},
+        .texture = texture_of(R_MaterialCaster(&body->mesh.materials[batch->material_index], clock_passed)),
+        .sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][R_FILTER_NEAREST]};
+    const bool first = !bound->texture;
+    const bool scaled = wanted.cut[2] != bound->cut[2] || wanted.cut[3] != bound->cut[3];
+    if (first || scaled || wanted.cut[0] != bound->cut[0])
+        SDL_PushGPUFragmentUniformData(buffer, 0, wanted.cut, sizeof(wanted.cut));
+    if (first || wanted.texture != bound->texture || wanted.sampler != bound->sampler) {
+        const SDL_GPUTextureSamplerBinding binding = {.texture = wanted.texture, .sampler = wanted.sampler};
+        SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+    }
+    *bound = wanted;
+}
+
+/**
+ * Makes the shadow atlas of a size, unless it has that size already.
+ *
+ * @param side Its edge in pixels.
+ * @return True when the atlas stands.
+ */
+static bool make_atlas(uint32_t side) {
+    if (shadow_side == side)
+        return true;
+    const SDL_GPUTextureCreateInfo info = {.type = SDL_GPU_TEXTURETYPE_2D,
+                                           .format = shadow_format,
+                                           .usage = depth_usage | sampled_usage,
+                                           .width = side,
+                                           .height = side,
+                                           .layer_count_or_depth = 1,
+                                           .num_levels = 1,
+                                           .sample_count = SDL_GPU_SAMPLECOUNT_1};
+    SDL_GPUTexture *made = SDL_CreateGPUTexture(device, &info);
+    if (!made)
+        return Sys_VideoFail("create the shadow atlas");
+    if (shadow_atlas)
+        SDL_ReleaseGPUTexture(device, shadow_atlas);
+    shadow_atlas = made;
+    shadow_side = side;
+    return true;
+}
+
 /**
  * Draws the bodies of the frame into the shadow atlas, each tile as its light sees its body.
  *
  * @param buffer The command buffer the pass joins.
  * @param passes The passes, whose vertices and indices are uploaded.
  * @param pass_count Their count.
- * @param vertex_offsets Each pass's byte offset in the vertex buffer.
- * @param index_offsets Each pass's byte offset in the index buffer.
+ * @param places Where the arrays of each pass start.
+ * @param casters Room for one number a pass.
  * @param clock_passed Of the list, by which animated images move.
  * @return True when drawn, or when the frame has no tile.
  */
-static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, size_t pass_count,
-                         const uint32_t *vertex_offsets, const uint32_t *index_offsets, float clock_passed) {
+static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, size_t pass_count, PassPlaces places,
+                         uint32_t *casters, float clock_passed) {
     const R_LightSet *set = NULL;
     if (!Sys_GpuFrameLights(passes, pass_count, &set) || !set || set->tile_count == 0)
         return true;
-    if (shadow_side != set->atlas_side) {
-        const SDL_GPUTextureCreateInfo info = {.type = SDL_GPU_TEXTURETYPE_2D,
-                                               .format = shadow_format,
-                                               .usage = depth_usage | sampled_usage,
-                                               .width = set->atlas_side,
-                                               .height = set->atlas_side,
-                                               .layer_count_or_depth = 1,
-                                               .num_levels = 1,
-                                               .sample_count = SDL_GPU_SAMPLECOUNT_1};
-        SDL_GPUTexture *made = SDL_CreateGPUTexture(device, &info);
-        if (!made)
-            return Sys_VideoFail("create the shadow atlas");
-        if (shadow_atlas)
-            SDL_ReleaseGPUTexture(device, shadow_atlas);
-        shadow_atlas = made;
-        shadow_side = set->atlas_side;
-    }
+    if (!make_atlas(set->atlas_side))
+        return false;
     const SDL_GPUDepthStencilTargetInfo depth = {.texture = shadow_atlas,
                                                  .clear_depth = 1.0f,
                                                  .load_op = SDL_GPU_LOADOP_CLEAR,
@@ -1409,6 +1461,12 @@ static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, siz
     if (!pass)
         return Sys_VideoFail("begin the shadow pass");
     SDL_BindGPUGraphicsPipeline(pass, shadow_pipeline);
+    /* Every body lies in the same two buffers, so they are bound once and each draw names its place in them. */
+    const SDL_GPUBufferBinding vertices = {.buffer = vertex_buffer}, indices = {.buffer = index_buffer};
+    SDL_BindGPUVertexBuffers(pass, 0, &vertices, 1);
+    SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+    const size_t caster_count = Sys_GpuCasters(passes, pass_count, casters);
+    ShadowBound bound = {0};
     for (size_t t = 0; t < set->tile_count; ++t) {
         const MoTechShadowTile *tile = &set->tiles[t];
         const float side = (float)set->atlas_side;
@@ -1421,29 +1479,20 @@ static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, siz
         const SDL_Rect scissor = {(int)viewport.x, (int)viewport.y, (int)viewport.w, (int)viewport.h};
         SDL_SetGPUViewport(pass, &viewport);
         SDL_SetGPUScissor(pass, &scissor);
-        for (size_t p = 0; p < pass_count; ++p) {
+        for (size_t c = 0; c < caster_count; ++c) {
+            const uint32_t p = casters[c];
             const R_Pass *body = &passes[p];
-            if (body->shadow_caster == 0 || !body->has_mesh || body->shadow_caster != (uint32_t)tile->caster)
+            if (body->shadow_caster != (uint32_t)tile->caster)
                 continue;
             float to_clip[16];
             R_MatrixMultiply(to_clip, tile->world_to_clip, body->model);
             SDL_PushGPUVertexUniformData(buffer, 0, to_clip, sizeof(to_clip));
-            const SDL_GPUBufferBinding vertices = {.buffer = vertex_buffer, .offset = vertex_offsets[p]};
-            const SDL_GPUBufferBinding indices = {.buffer = index_buffer, .offset = index_offsets[p]};
-            SDL_BindGPUVertexBuffers(pass, 0, &vertices, 1);
-            SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+            const uint32_t first_index = places.indices[p] / (uint32_t)sizeof(uint32_t);
+            const int32_t first_vertex = (int32_t)(places.vertices[p] / (uint32_t)sizeof(R_Vertex));
             for (size_t i = 0; i < body->mesh.batch_count; ++i) {
                 const R_Batch *batch = &body->mesh.batches[i];
-                const uint32_t image = R_MaterialCaster(&body->mesh.materials[batch->material_index], clock_passed);
-                const R_DrawState state = Sys_GpuBatchState(body, batch);
-                const float cut[4] = {Sys_GpuCastCutoff(&state), 0.0f, Sys_GpuTileScale(state.tile_shift_s),
-                                      Sys_GpuTileScale(state.tile_shift_t)};
-                SDL_PushGPUFragmentUniformData(buffer, 0, cut, sizeof(cut));
-                const SDL_GPUTextureSamplerBinding binding = {
-                    .texture = texture_of(image),
-                    .sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][R_FILTER_NEAREST]};
-                SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
-                SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, batch->first_index, 0, 0);
+                bind_caster(buffer, pass, body, batch, clock_passed, &bound);
+                SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, first_index + batch->first_index, first_vertex, 0);
             }
         }
     }
@@ -1557,13 +1606,13 @@ static bool gpu_draw(const R_CommandList *commands) {
     const uint64_t targets_ns = acquired_ns;
     Sys_VideoStageSet("encode passes");
     /* The pass arrays live across frames and grow, so a frame allocates nothing. */
-    if (pass_count > SIZE_MAX / (4u * sizeof(uint32_t)))
+    if (pass_count > SIZE_MAX / (5u * sizeof(uint32_t)))
         return submit_after_acquire_failed(buffer, "pass count overflows");
     if (pass_scratch_capacity < pass_count) {
         size_t next = pass_scratch_capacity ? pass_scratch_capacity : 64u;
         while (next < pass_count)
             next *= 2u;
-        uint32_t *grown = (uint32_t *)SDL_realloc(pass_scratch, next * 4u * sizeof(uint32_t));
+        uint32_t *grown = (uint32_t *)SDL_realloc(pass_scratch, next * 5u * sizeof(uint32_t));
         if (!grown)
             return submit_after_acquire_failed(buffer, "allocate pass offsets");
         pass_scratch = grown;
@@ -1575,11 +1624,13 @@ static bool gpu_draw(const R_CommandList *commands) {
     uint32_t *index_offsets = offsets + pass_count;
     uint32_t *normal_lo = offsets + pass_count * 2;
     uint32_t *normal_hi = offsets + pass_count * 3;
+    uint32_t *casters = offsets + pass_count * 4;
     if (!upload_passes(buffer, passes, pass_count, vertex_offsets, index_offsets))
         return submit_after_acquire_failed(buffer, "upload mesh");
     if (!upload_lighting(buffer, passes, pass_count, normal_lo, normal_hi))
         return submit_after_acquire_failed(buffer, "upload lighting");
-    if (!draw_shadows(buffer, passes, pass_count, vertex_offsets, index_offsets, commands->clock_passed))
+    const PassPlaces places = {.vertices = vertex_offsets, .indices = index_offsets};
+    if (!draw_shadows(buffer, passes, pass_count, places, casters, commands->clock_passed))
         return submit_after_acquire_failed(buffer, "draw shadows");
     /* One GPU render pass serves every list pass until one asks for a clear. Native lists make one pass per draw and only
      * the first clears, so a frame is one GPU render pass, not one per draw. Viewport, scissor and the per pass uniforms

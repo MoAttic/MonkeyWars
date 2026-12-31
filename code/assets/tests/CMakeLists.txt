@@ -195,7 +195,7 @@ target_compile_options(assets_test_particle_sounds_rom PRIVATE -Wall -Wextra -We
 add_test(NAME assets_test_particle_sounds_rom COMMAND assets_test_particle_sounds_rom "${RAGE_INSTALL_ROM_DIR}")
 set_tests_properties(assets_test_particle_sounds_rom PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
 
-# The body of every fighter of the roster in the actor definitions of every cartridge edition: a slice test, skipped (77)
+# The body and the weapon slots of every fighter of the roster in the actor definitions of every cartridge edition: a slice test, skipped (77)
 # without ROMs.
 add_executable(assets_test_fighter_bodies_rom test_fighter_bodies_rom.c
     "${native}/inst_cart_convert.c" "${native}/inst_cart_layouts.c" "${native}/inst_sprite.c")

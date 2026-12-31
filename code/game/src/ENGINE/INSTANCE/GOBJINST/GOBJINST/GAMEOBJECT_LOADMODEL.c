@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include "COMMON/OBJB.H"
 #line 1
 #include "COMMON/CCOLLISIONINFO2_T.H"
@@ -43,7 +44,7 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
     ((LevelActor *)actorStorage)->resourceHandle = -1;
     ((LevelActor *)actorStorage)->resourceState = 0;
     ((LevelActor *)actorStorage)->resourceWindow = 0;
-    ((LevelActor *)actorStorage)->flags &= 0xFFFBFFFF;
+    BITS_CLEAR(((LevelActor *)actorStorage)->flags, 0x40000U);
     key = GetDirectoryEntry(modelDirectory, directoryBank, (u16)((LevelActor *)actorStorage)->modelIndex);
     resource1 = Cache_RequestResource(0, (u32)key, (u32)key, 24, 0, 0, 0, g_gameObjectAnimIndexText, 1);
     if (resource1 != 0) {
@@ -54,7 +55,7 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
 #line 49
         if (found != 0) {
             ((LevelActor *)actorStorage)->stateE7 = (u8)*animationMetadata;
-            ((LevelActor *)actorStorage)->resourceAlignment = ((*animationMetadata * 4) + 15) & ~7;
+            ((LevelActor *)actorStorage)->resourceAlignment = (__typeof__(((LevelActor *)actorStorage)->resourceAlignment))((u32)((*animationMetadata * 4) + 15) & ~7U);
             Cache_UnlockResource(0, (struct CacheResourceNode *)found);
         }
         ((LevelActor *)actorStorage)->resource = LocatePackSection(entry, key, 0, &((LevelActor *)actorStorage)->resourceFlags);
@@ -74,7 +75,7 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
             Gastate_ResetAnimationReference(&((LevelActor *)actorStorage)->currentTrack.time);
             Gastate_ResetAnimationReference((char *)&((LevelActor *)actorStorage)->previousTrack.time);
             ((LevelActor *)actorStorage)->stateE6 = (u8)((ResourceManagerState *)GetPackSection(node, 1))->count;
-            ((LevelActor *)actorStorage)->flags |= 0x40000;
+            BITS_SET(((LevelActor *)actorStorage)->flags, 0x40000U);
             if (extra > 0) {
                 extra = Gobjinst_ChooseAnimationVariant(actorStorage, extra, -1);
             } else {
@@ -111,21 +112,21 @@ void Gobjinst_PrefetchModel(void *modelDirectory, s32 directoryBank, s32 modelIn
     s32 resourceFlags;
 
     key = GetDirectoryEntry(modelDirectory, directoryBank, (u16)modelIndex);
-    resource1 = Cache_RequestResource(0, (u32)key, (u32)key, 24, 0, 0, 0, g_gameObjectAnimIndexText, 1);
+    resource1 = (void **)Cache_RequestResource(0, (u32)key, (u32)key, 24, 0, 0, 0, g_gameObjectAnimIndexText, 1);
     if (resource1 == 0) {
         return;
     }
-    pins[(*pinCount)++] = resource1;
+    pins[(*pinCount)++] = (void *)resource1;
     entry = ((s32 *)(*(void **)resource1));
     animationKey = GetDirectoryEntry(entry, key, 1);
     found = Cache_RequestWordCountedResource(0, (void **)&animationMetadata, animationKey, &s_animModelsIndexText, 1);
     if (found != 0) {
-        pins[(*pinCount)++] = found;
+        pins[(*pinCount)++] = (void *)found;
     }
     resource = LocatePackSection(entry, key, 0, &resourceFlags);
-    resource2 = Cache_RequestResource(0, (u32)resource, (u32)resource, (u32)resourceFlags, 0, 0, 0, &g_gameObjectResetAnimInfoText, 1);
+    resource2 = (void **)Cache_RequestResource(0, (u32)resource, (u32)resource, (u32)resourceFlags, 0, 0, 0, &g_gameObjectResetAnimInfoText, 1);
     if (resource2 != 0) {
-        pins[(*pinCount)++] = resource2;
+        pins[(*pinCount)++] = (void *)resource2;
     }
 }
 
@@ -163,9 +164,9 @@ void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor, f32 frameStep) {
     void **resource;
     void *box;
     flags = (u32)actor->flags;
-    if (!(flags & 0x40000)) return;
-    if (g_world.mode == 4 && !(flags & 0x2000)) return;
-    mode = flags & 0x300000;
+    if (!((u32)flags & 0x40000U)) return;
+    if (g_world.mode == 4 && !((u32)flags & 0x2000U)) return;
+    mode = (__typeof__(mode))((u32)flags & 0x300000U);
     before = actor->position0;
     Gobjinst_AdvanceActorRootMotion(actor, frameStep);
     after = actor->position0;
@@ -179,7 +180,7 @@ void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor, f32 frameStep) {
         }
     }
     Gobjinst_UpdateActorGroundRotation(actor, frameStep);
-    resource = Cache_RequestResource(0, (u32)actor->resource, (u32)actor->resource, (u32)actor->resourceFlags, 0, 0, 0, (const char *)s_actorModelAllocationTag, 1);
+    resource = (void **)Cache_RequestResource(0, (u32)actor->resource, (u32)actor->resource, (u32)actor->resourceFlags, 0, 0, 0, (const char *)s_actorModelAllocationTag, 1);
     if (resource != 0) {
         box = GetPackSection(((void *)(*(void **)resource)), 0);
         actor->behavior.callback11C(actor, &actor->behavior);
@@ -199,31 +200,41 @@ void Gobjinst_UpdateActorGroundRotation(LevelActor *actor, f32 frameStep) {
     void *rotation;
     void *rotationDestination;
     actorFlags = actor->flags;
-    flags = actorFlags & 0x300000;
-    if (!(actorFlags & 1) && (rotationState = InstHdr_GetActorMotionState(actor), (((void *)(actor->model))!= NULL)) && (vec = Insthdr_BuildActorGroundRotation(actor), resetRotationFlag = ((Node75 *)(actor->model))->flags & 1, (InstHdr_UsesGroundRotation(actor) != 0))) {
-        if (resetRotationFlag != 0) {
-            vec.x = vec.y = vec.z = 0.0f;
-            vec.w = g_actorGroundRotationUnitW;
+    flags = (__typeof__(flags))((u32)actorFlags & 0x300000U);
+    if (BITS_HAS(actorFlags, 1U)) {
+        return;
+    }
+    rotationState = InstHdr_GetActorMotionState(actor);
+    if (((void *)(actor->model)) == NULL) {
+        return;
+    }
+    vec = Insthdr_BuildActorGroundRotation(actor);
+    resetRotationFlag = (s32)BITS_OF(((Node75 *)(actor->model))->flags, 1U);
+    if (InstHdr_UsesGroundRotation(actor) == 0) {
+        return;
+    }
+    if (resetRotationFlag != 0) {
+        vec.x = vec.y = vec.z = 0.0f;
+        vec.w = g_actorGroundRotationUnitW;
+    }
+    if (flags) {
+        rotationDestination = &actor->rotation;
+        const bool moves = !((u32)actor->flags & 0x1000U) && rotationState != 0;
+        if (moves || resetRotationFlag != 0) {
+            Graphu64_ApproachQuaternion(rotationDestination, &vec, frameStep);
         }
-        if (flags) {
-            rotationDestination = &actor->rotation;
-            const bool moves = !(actor->flags & 0x1000) && rotationState != 0;
-            if (moves || resetRotationFlag != 0) {
-                Graphu64_ApproachQuaternion(rotationDestination, &vec, frameStep);
-            }
+    } else {
+        if ((rotationState != 0) && !((u32)actor->flags & 0x1000U)) {
+            rotationBlend = frameStep; rotationBlendRate = g_actorGroundRotationBlendRates[0];
         } else {
-            if ((rotationState != 0) && !(actor->flags & 0x1000)) {
-                rotationBlend = frameStep; rotationBlendRate = g_actorGroundRotationBlendRates[0];
-            } else {
-                rotationBlend = frameStep; rotationBlendRate = g_actorGroundRotationBlendRates[1];
-            }
-            rotationBlend = rotationBlend * rotationBlendRate;
-            rotation = &actor->rotation;
-            if (rotationBlend > g_actorRotationBlendAndResourceTuning[0]) {
-                rotationBlend = g_actorRotationBlendAndResourceTuning[0];
-            }
-            Graphu64_InterpolateQuaternionWithLinearFallback(rotation, rotationBlend, rotation, &vec.x);
+            rotationBlend = frameStep; rotationBlendRate = g_actorGroundRotationBlendRates[1];
         }
+        rotationBlend = rotationBlend * rotationBlendRate;
+        rotation = &actor->rotation;
+        if (rotationBlend > g_actorRotationBlendAndResourceTuning[0]) {
+            rotationBlend = g_actorRotationBlendAndResourceTuning[0];
+        }
+        Graphu64_InterpolateQuaternionWithLinearFallback(rotation, rotationBlend, rotation, &vec.x);
     }
 }
 
@@ -241,7 +252,7 @@ static void dispatch_contact_links(char *actor, void *previous, s32 collided) {
             Link_DispatchObjectLinks(((void *)(view->model)), 64, actor);
         }
     }
-    const bool struck = collided && !(view->flags & 0x300000) && fighter;
+    const bool struck = collided && !((u32)view->flags & 0x300000U) && fighter;
     if (struck && ((uintptr_t)(g_currentActorInstance.actor)) && *((u8 *)(g_currentActorInstance.actor)) == 1) {
         Link_DispatchActorLinks(((void *)(g_currentActorInstance.actor)), 32, actor);
     }
@@ -252,7 +263,7 @@ static void dispatch_contact_links(char *actor, void *previous, s32 collided) {
 void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination, f32 frameStep) {
     LevelActor *view = (LevelActor *)(void *)actor;
 
-    if (!(view->flags & 0x10000) || view->behavior.entry == 0) {
+    if (!((u32)view->flags & 0x10000U) || view->behavior.entry == 0) {
         view->position0 = *destination;
         return;
     }

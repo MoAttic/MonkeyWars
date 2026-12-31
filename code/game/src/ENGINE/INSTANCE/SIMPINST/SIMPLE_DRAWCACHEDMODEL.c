@@ -33,7 +33,7 @@ void Simple_InitSimpleInstance(StaticObject *inst, CROMSimpleInstance *rec, s32 
     inst->scene = rec->visBits;
     inst->position = rec->position;
     inst->position.y = inst->position.y + 10.24f;
-    inst->angle = rec->rotY * (3.1415927f / 127.0f);
+    inst->angle = (f32)rec->rotY * (3.1415927f / 127.0f);
     inst->scale = 0.35f;
     inst->height = 0.0f;
     inst->bounds.min.x = rec->position.x - rec->maxRadius;
@@ -56,7 +56,7 @@ void Simple_InitSimpleInstance(StaticObject *inst, CROMSimpleInstance *rec, s32 
     } else {
         ((inst->room) = (segments + (uintptr_t)rec->region * sizeof(Node75)));
     }
-    inst->flags = rec->flags | 2;
+    inst->flags = (__typeof__(inst->flags))((u32)rec->flags | 2U);
     inst->scaleTime = 0.0f;
     inst->frameDelta = 0.0f;
     inst->levelIndex = rec->id;

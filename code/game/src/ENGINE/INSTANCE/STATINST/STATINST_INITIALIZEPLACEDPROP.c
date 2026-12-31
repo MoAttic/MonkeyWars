@@ -78,16 +78,16 @@ void Statinst_InitializePlacedProp(PlacedProp *prop, PackedPlacedPropDefinition 
     model->radiusSquared = (u32)(model->radius * model->radius);
     x = record->cellX * spacing;
     position.x = x;
-    if (record->placement & 0x10) {
+    if ((u32)record->placement & 0x10U) {
         position.x = -x;
     }
     z = record->cellZ * spacing;
     position.z = z;
-    if (record->placement & 0x20) {
+    if ((u32)record->placement & 0x20U) {
         position.z = -z;
     }
-    position.y = record->height * 5.119999886f;
-    switch (record->placement & 3) {
+    position.y = (f32)record->height * 5.119999886f;
+    switch ((u32)record->placement & 3U) {
     case 0:
         turn = 0.0f;
         break;
@@ -106,7 +106,7 @@ void Statinst_InitializePlacedProp(PlacedProp *prop, PackedPlacedPropDefinition 
     ScaleMatrixLocal(matrix, record->scale, record->scale, record->scale);
     TranslateMatrix(matrix, position.x, position.y, position.z);
     SwapMatrixUpForward(matrix);
-    if (prop->flags & 0x40) {
+    if ((u32)prop->flags & 0x40U) {
         prop->min.x = position.x - 102.3999939f;
         prop->min.y = position.y - 102.3999939f;
         prop->min.z = position.z - 102.3999939f;
@@ -115,12 +115,12 @@ void Statinst_InitializePlacedProp(PlacedProp *prop, PackedPlacedPropDefinition 
         prop->max.z = position.z + 102.3999939f;
         prop->surfaceType = g_defaultCameraSurfaceType;
     } else {
-        prop->min.x = position.x + record->extents[0] * 10.23999977f - 0.5f;
-        prop->min.y = position.y + record->extents[2] * 10.23999977f - 0.5f;
-        prop->min.z = position.z + record->extents[4] * 10.23999977f - 0.5f;
-        prop->max.x = position.x + record->extents[1] * 10.23999977f + 0.5f;
-        prop->max.y = position.y + record->extents[3] * 10.23999977f + 0.5f;
-        prop->max.z = position.z + record->extents[5] * 10.23999977f + 0.5f;
+        prop->min.x = position.x + (f32)record->extents[0] * 10.23999977f - 0.5f;
+        prop->min.y = position.y + (f32)record->extents[2] * 10.23999977f - 0.5f;
+        prop->min.z = position.z + (f32)record->extents[4] * 10.23999977f - 0.5f;
+        prop->max.x = position.x + (f32)record->extents[1] * 10.23999977f + 0.5f;
+        prop->max.y = position.y + (f32)record->extents[3] * 10.23999977f + 0.5f;
+        prop->max.z = position.z + (f32)record->extents[5] * 10.23999977f + 0.5f;
         prop->surfaceType = record->value;
     }
     CopyMatrix(prop->matrix, matrix);
@@ -133,7 +133,7 @@ void Statinst_InitializePlacedProp(PlacedProp *prop, PackedPlacedPropDefinition 
         ((prop->segment) = (segments + (uintptr_t)record->segment * sizeof(Node75)));
 #line 133
     }
-    prop->key = (s32)((u32)advancePropKey() << 10);
+    prop->key = (s32)((u32)advancePropKey() << 10U);
     prop->litModel = 0;
     prop->colorFrame = (u8)g_gameFrameCounter - 1;
 }

@@ -62,7 +62,7 @@ void GameObject_BuildLitActorResource(uintptr_t argument, struct ResourceLoadReq
 
     deref2 = **(void ***)resourcePair;
     ret = Lighting_BuildLitModel(deref2, 0, &object->bounds, ((void *)(object->animationMatrices)), 1, levelActor);
-    Cache_ReplaceResourcePairFirst(0, resourcePair, ((void *)(ret)));
+    Cache_ReplaceResourcePairFirst(0, (void *)resourcePair, ((void *)(ret)));
 #line 62
 }
 
@@ -71,7 +71,7 @@ _Static_assert(sizeof(InteractionDescriptor) == 24, "pack record");
 
 /* A player of a local match waiting on a round reset takes no interaction. */
 static s32 awaits_round_reset(const LevelActor *actor) {
-    if (actor->kind != 1 || (actor->flags & 0x300000) == 0) {
+    if (actor->kind != 1 || ((u32)actor->flags & 0x300000U) == 0) {
         return 0;
     }
     const SharedPlayer *player = ((const SharedPlayer *)(actor->behavior.animation));
@@ -80,22 +80,22 @@ static s32 awaits_round_reset(const LevelActor *actor) {
 
 /* A fighter with a state entry is open until that entry says otherwise. */
 static s32 entry_allows(const LevelActor *actor) {
-    if (actor->kind != 1 || (actor->flags & 0x2000) == 0) {
+    if (actor->kind != 1 || ((u32)actor->flags & 0x2000U) == 0) {
         return 0;
     }
     const StateEntry *entry = ((const StateEntry *)(actor->behavior.entry));
     if (entry == 0) {
         return 0;
     }
-    return !(entry->flags & 0x10000);
+    return !((u32)entry->flags & 0x10000U);
 }
 
 /* A shown fighter is open while it has the interaction flag. */
 static s32 shown_and_open(const LevelActor *actor) {
-    if (actor->kind != 1 || !(actor->flags & 0x2000)) {
+    if (actor->kind != 1 || !((u32)actor->flags & 0x2000U)) {
         return 0;
     }
-    return actor->flags & 0x10000;
+    return (s32)((u32)actor->flags & 0x10000U);
 }
 
 s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {
@@ -106,9 +106,9 @@ s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {
     case 8:
         return 1;
     case 0:
-        return definition->flags & 2;
+        return (s32)((u32)definition->flags & 2U);
     case 2:
-        return actor->kind == 1 ? actor->flags & 0x10000 : 0;
+        return actor->kind == 1 ? (s32)((u32)actor->flags & 0x10000U) : 0;
     case 1:
         return entry_allows(actor);
     case 4:
@@ -117,14 +117,14 @@ s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {
     case 10:
         return shown_and_open(actor);
     case 12:
-        return definition->flags & 1;
+        return (s32)((u32)definition->flags & 1U);
     default:
         return 0;
     }
 }
 
 static f32 player_height(const LevelActor *actor) {
-    if (actor->kind == 1 && (actor->flags & 0x300000)) {
+    if (actor->kind == 1 && ((u32)actor->flags & 0x300000U)) {
         return ((const SharedPlayer *)actor->behavior.animation)->heightDelta;
     }
     return ((const Resource_u1 *)(actor->definition))->valueF4;
@@ -132,7 +132,7 @@ static f32 player_height(const LevelActor *actor) {
 
 static f32 object_height(const LevelActor *actor) {
     const Resource_u1 *resource = ((const Resource_u1 *)(actor->definition));
-    if (resource->flags14 & 1) {
+    if ((u32)resource->flags14 & 1U) {
         return 122.88f;
     }
     return resource->value1C;
@@ -170,7 +170,7 @@ f32 Gobjinst_GetActorHeight(LevelActor *actor) {
 
 /* 8024D018_2.CPP */
 static f32 player_radius(const LevelActor *actor) {
-    if (actor->kind == 1 && (actor->flags & 0x300000) && ((const SharedPlayer *)actor->behavior.animation)->mount) {
+    if (actor->kind == 1 && ((u32)actor->flags & 0x300000U) && ((const SharedPlayer *)actor->behavior.animation)->mount) {
         return g_activePlayerActorRadius;
     }
     return ((const Resource_u1 *)(actor->definition))->valueEC;

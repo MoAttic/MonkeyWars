@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/VALUE_BITS.H"
 #include "include_asm.h"
@@ -84,7 +85,7 @@ static void release_owner_effects(struct EffectSystem *effectSystem, s32 list, c
         const u16 kind = effect->inst.type;
         next = (Shared_Particle *)effect->next;
         const bool wanted = kind == firstKind || kind == secondKind;
-        if (!wanted || effect->owner != ownerAddress || (effect->flags & 0x900) != 0x100) {
+        if (!wanted || effect->owner != ownerAddress || ((u32)effect->flags & 0x900U) != 0x100) {
             continue;
         }
         Particle_FinishActorEffects(effect);
@@ -93,11 +94,11 @@ static void release_owner_effects(struct EffectSystem *effectSystem, s32 list, c
         if (referenceCount != 0) {
             *referenceCount -= 1;
         }
-        effect->flags = (s32)((unsigned int)effect->flags & 0xFDFFFEFF);
+        effect->flags = (s32)((unsigned int)effect->flags & 0xFDFFFEFFU);
         List_RemoveIntrusive(((void *)(effect->list)), effect);
         effect->list = NULL;
         List_PrependIntrusive(&effectSystem->free, effect);
-        if (effect->flags & 0x01000000) {
+        if ((u32)effect->flags & 0x01000000U) {
             List_RemoveIntrusive(&effectSystem->groups, effect);
         }
     }
@@ -145,7 +146,7 @@ s32 Particle_BloodPalette(void) {
 }
 
 s32 Particle_TexturePalette(const Shared_Particle *particle) {
-    if ((particle->desc->flags & EFFECT_BLOOD_COLORS) == 0U) {
+    if (((u32)particle->desc->flags & (u32)EFFECT_BLOOD_COLORS) == 0U) {
         return TEXTURE_PALETTE_STORED;
     }
     if (((u32)particle->flags & 2U) != 0U) {
@@ -179,7 +180,8 @@ void Particle_InitializeAttachmentsAndSound(Shared_Particle *actor, EffectEntry 
     }
     lightType = parameters->lightId;
     actor->handle = lightType == -1 ? NULL : Gdynlight_AllocateWorldLight(&g_world.resources.dynamicLightPool, lightType);
-    if (!(actor->flags & 0x200000) && (soundId = parameters->sound, (soundId != 0))) {
+    soundId = BITS_HAS(actor->flags, 0x200000U) ? 0 : parameters->sound;
+    if (soundId != 0) {
         switch(actor->inst.type) {
         case 34: case 95: case 96:
             Particle_PlayAttachedSound(actor,soundId); break;
@@ -225,12 +227,12 @@ void Particle_ApplyDirectionalAcceleration(Shared_Particle *particle) {
 
 void Particle_FlagKind86ModeTwo(void *particle, s32 mode) {
     if ((((Shared_Particle *)particle)->inst.type == 86) && (mode == 2)) {
-        ((Shared_Particle *)particle)->flags |= 0x04000000;
+        BITS_SET(((Shared_Particle *)particle)->flags, 0x04000000U);
     }
 }
 
 void Particle_CaptureSharedTrailState(void *particle) {
-    ((Shared_Particle *)particle)->flags |= 0x20000;
+    BITS_SET(((Shared_Particle *)particle)->flags, 0x20000U);
     *(CVector3 *)&((Shared_Particle *)particle)->inst.pos = g_currentActorInstance.origin;
     *(CVector3 *)&((Shared_Particle *)particle)->inst.velocity = g_currentActorInstance.direction;
 }
@@ -279,7 +281,7 @@ void Particle_DispatchParticleContactEvents(void *particle) {
 }
 
 int Particle_HasSurfaceFlag(void *particle) {
-    return ((u32)((Shared_Particle *)particle)->flags >> 2) & 1;
+    return ((u32)((Shared_Particle *)particle)->flags >> 2U) & 1U;
 }
 
 /* Size scale for a particle seen through a camera: the out-of-line copy of the inline particleCameraScale

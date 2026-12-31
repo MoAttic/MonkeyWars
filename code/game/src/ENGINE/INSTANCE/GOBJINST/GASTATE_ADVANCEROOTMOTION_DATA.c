@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "PORT/VALUE_BITS.H"
 #include <stddef.h>
@@ -113,19 +114,19 @@ static bool holds_in_mode_four(LevelActor *actor) {
         actor->currentTrack.blending = 1;
     if ((s8)actor->previousTrack.active == 0)
         actor->previousTrack.blending = 1;
-    if ((s8)actor->currentTrack.active == 0 && !(actor->flags & 0x400))
+    if ((s8)actor->currentTrack.active == 0 && !((u32)actor->flags & 0x400U))
         return true;
-    return !(actor->flags & 0x2000);
+    return !((u32)actor->flags & 0x2000U);
 }
 
 /* Sets up the blend from the animation the actor just left, when the new one asks for one. */
 static void start_blend(LevelActor *actor, void *track) {
     const AnimationBlendEntry *entry = (const AnimationBlendEntry *)Gastate_GetAnimationPoseSection(track);
     if (entry->frames == 0) {
-        actor->flags &= ~0x400;
+        BITS_CLEAR(actor->flags, 0x400U);
         return;
     }
-    actor->flags |= 0x400;
+    BITS_SET(actor->flags, 0x400U);
     actor->blendTime = 0.0f;
     actor->blendFrames = (s16)entry->frames;
     actor->state138 = entry->start;
@@ -141,14 +142,14 @@ static void blend_previous(LevelActor *actor, void **resource, f32 frameStep, CV
 
     Gastate_SwitchRequestedAnimation(track, ((uintptr_t)(*(void **)resource)), actor->resourceKey, 0, 0, 0);
     if (Gastate_IsAnimationResourceRetained(track) == 0) {
-        actor->flags &= ~0x400;
+        BITS_CLEAR(actor->flags, 0x400U);
         return;
     }
     const f32 time = actor->blendTime + frameStep;
     const f32 end = (f32)actor->blendFrames;
     actor->blendTime = time;
     if (end < time) {
-        actor->flags &= ~0x400;
+        BITS_CLEAR(actor->flags, 0x400U);
     } else {
         const f32 a = (f32)actor->state139;
         const f32 b = (f32)actor->state138;
@@ -167,7 +168,7 @@ static void apply_root_motion(LevelActor *actor, CVector3 motion, f32 turn) {
     CVector3 moved;
     MatrixF matrix;
 
-    if (actor->flags & 0x20000) {
+    if ((u32)actor->flags & 0x20000U) {
         actor->yaw -= turn;
         Graphu64_WrapPeriodicValue(&actor->yaw);
         motion.z = motion.y;
@@ -176,7 +177,7 @@ static void apply_root_motion(LevelActor *actor, CVector3 motion, f32 turn) {
         Graphu64_TransformPoint(&matrix, &motion, &moved);
         actor->position0.x += moved.x * actor->scale.x;
         actor->position0.z += moved.z * actor->scale.z;
-    } else if (!(actor->flags & 0x300000) && actor->type == 311) {
+    } else if (!((u32)actor->flags & 0x300000U) && actor->type == 311) {
         actor->yaw -= turn;
         Graphu64_WrapPeriodicValue(&actor->yaw);
     }
@@ -198,7 +199,7 @@ static void advance_tracks(LevelActor *actor, void **resource, f32 frameStep) {
     if (switched != 0 && ((Anim *)&actor->previousTrack)->current != -1) {
         start_blend(actor, track);
     }
-    if (actor->flags & 0x400) {
+    if ((u32)actor->flags & 0x400U) {
         blend_previous(actor, resource, frameStep, &motion, &turn, first, firstTurn);
     }
     Gastate_ReleaseAnimationResource(track);
@@ -211,8 +212,8 @@ void Gobjinst_AdvanceActorRootMotion(void *actor, f32 frameStep) {
     if (holds_in_mode_four(mover)) {
         return;
     }
-    void **resource = Cache_RequestResource(0, (u32)mover->resourceKey, (u32)mover->resourceKey,
-        ((mover->stateE6 * 4) + 15) & ~7, 4, 0, 0,
+    void **resource = (void **)Cache_RequestResource(0, (u32)mover->resourceKey, (u32)mover->resourceKey,
+        (s32)((u32)((mover->stateE6 * 4) + 15) & ~7U), 4, 0, 0,
         &g_actorRotationBlendAndResourceTuning + 4, 0);
     if (resource == 0)
         return;
@@ -230,7 +231,7 @@ typedef struct EventModel {
 static s32 bone_shows_event(char *obj, const CROMEventEntry *event, s32 checkMask, EventModel *model) {
     const LevelActor *actor = (const LevelActor *)(void *)obj;
 
-    if (!checkMask || !(g_animationEventEffectDescriptors[event->effect].offset & 4)) {
+    if (!checkMask || !((u32)g_animationEventEffectDescriptors[event->effect].offset & 4U)) {
         return 1;
     }
     if (model->resource == 0) {
@@ -243,7 +244,7 @@ static s32 bone_shows_event(char *obj, const CROMEventEntry *event, s32 checkMas
     if (model->table == 0) {
         return 1;
     }
-    return ((struct AnimationEventMaskView *) (void *)(((char *) model->table) + ((event->bone * model->table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & actor->behavior.handle;
+    return ((struct AnimationEventMaskView *) (void *)(((char *) model->table) + (((ptrdiff_t)event->bone * model->table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & actor->behavior.handle;
 }
 
 static void bone_event_place(char *obj, CROMEventEntry *event, CVector3 *pos) {
@@ -254,7 +255,7 @@ static void bone_event_place(char *obj, CROMEventEntry *event, CVector3 *pos) {
         *pos = actor->position0;
         return;
     }
-    Graphu64_ConvertMatrixToFloat(matrix, ((char *)(actor->alternateAnimationMatrices)) + (event->bone << 6));
+    Graphu64_ConvertMatrixToFloat(matrix, ((char *)(actor->alternateAnimationMatrices)) + (event->bone << 6U));
     Graphu64_TransformPoint(matrix, &event->local, pos);
 }
 
@@ -275,7 +276,7 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
     EventModel model = {0};
     CVector3 pos;
 
-    if (!(actor->flags & 0x4000000) && anim != &actor->currentTrack.time) {
+    if (!((u32)actor->flags & 0x4000000U) && anim != &actor->currentTrack.time) {
         return;
     }
     const s32 checkMask = checks_bone_mask(actor->type);
@@ -314,7 +315,7 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
     f32 angle;
     f32 sine;
 
-    if (((LevelActor *)(void *)actor)->flags & 0x300000) {
+    if ((u32)((LevelActor *)(void *)actor)->flags & 0x300000U) {
         player = ((char *)(((LevelActor *)(void *)actor)->behavior.animation));
 #line 280
         weapon = ((char *)(((SharedPlayer *)(void *)player)->view));
@@ -412,7 +413,7 @@ CQuatern Gobjinst_BuildAssistedAimQuaternion(char *actor, CVector3 point, CQuate
     count = g_world.registeredCount;
     for (; i < count; i++) {
         entity = ((char *)(g_world.registered[i]));
-        if (entity == actor || (((LevelActor *)(void *)(entity))->flags & 1) || ((LevelActor *)(void *)(entity))->behavior.health == 0) {
+        if (entity == actor || ((u32)((LevelActor *)(void *)(entity))->flags & 1U) || ((LevelActor *)(void *)(entity))->behavior.health == 0) {
             continue;
         }
         center = ((LevelActor *)(void *)(entity))->position0;
@@ -474,7 +475,7 @@ void Gobjinst_ApplyImpactBoneTwist(char *actor, char *twistState, char *boneMatr
 #line 423
         boneEntry = (char *)boneTable + ((hitBoneIndex * *boneTable) + 8);
         ancestorBoneIndex = hitBoneIndex;
-        if ((((ModelBoneRecord *)(void *)boneEntry)->flags & 3) == 3) {
+        if (((u32)((ModelBoneRecord *)(void *)boneEntry)->flags & 3U) == 3) {
             Cache_UnlockResource(0, (struct CacheResourceNode *)modelResource);
             return;
         }
@@ -520,15 +521,15 @@ void Gobjinst_ApplyTimedMatrixWobble(void *actor, s32 flags, f32 *matrix) {
     const uintptr_t seed = (uintptr_t)actor;
 
     t = (u32)g_gameLoopFrameCount;
-    t += (flags & 0x38) * 50;
-    t += (u32)(seed & 0xFFFF) / 113;
-    if (!(flags & 4)) {
+    t += ((u32)flags & 0x38U) * 50;
+    t += (u32)((u32)seed & 0xFFFFU) / 113;
+    if (!((u32)flags & 4U)) {
         t += 40;
     }
     axis.x = 0.0f;
     axis.z = 0.0f;
     axis.y = 1.0f;
-    mode = flags & 0xC3;
+    mode = (__typeof__(mode))((u32)flags & 0xC3U);
     if (mode == 2) {
         axis.z = 1.0f;
         axis.x = 0.0f;

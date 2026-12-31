@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include <math.h>
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -36,7 +37,7 @@ void Gobjinst_GetActorOffsetPositionAndModel(char *actor, CVector3 offset, void 
     CVector3 turned;
     CVector3 target;
 
-    if (((LevelActor *)(void *)(actor))->flags & 0x300000) {
+    if ((u32)((LevelActor *)(void *)(actor))->flags & 0x300000U) {
         char *parent;
 
         offset.x = -offset.x;
@@ -151,9 +152,9 @@ f32 Gobjinst_UpdateActorController(LevelActor *base, f32 frameStep) {
 void Gobjinst_SetAttachmentEffectBitTwo(void *object, int enabled) {
     LevelActor *actor = object;
     if (enabled) {
-        actor->renderFlags |= 2;
+        BITS_SET(actor->renderFlags, 2U);
     } else {
-        actor->renderFlags &= ~2;
+        BITS_CLEAR(actor->renderFlags, 2U);
     }
 }
 
@@ -169,7 +170,7 @@ s32 Gobjinst_GetModelRenderMode(void *typedActor) {
         if (modelMetadata != 0) {
             result = ((struct ActorFrameMetadata *)modelMetadata)->renderMode;
         }
-        Cache_UnlockResource(0, modelResource);
+        Cache_UnlockResource(0, (void *)modelResource);
     }
     return result;
 }

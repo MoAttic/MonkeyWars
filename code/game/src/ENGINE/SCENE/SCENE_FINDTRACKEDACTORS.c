@@ -127,7 +127,7 @@ static bool hold_level_record(Shared_World *world, s32 record) {
         return true;
     }
     const u32 file = (u32)world->challengeFile;
-    void **directory = Cache_RequestResource(0, file, file, (u32)world->challengeFileSize, 16, 0, 0, g_sceneResourceRequestSpareDe, 1);
+    void **directory = (void **)Cache_RequestResource(0, file, file, (u32)world->challengeFileSize, 16, 0, 0, g_sceneResourceRequestSpareDe, 1);
     if (directory == 0) {
         return true;
     }
@@ -232,7 +232,7 @@ s32 Scene_GetLevelActorIndex(void *container, void *actorStorage) {
     LevelActor *actor = actorStorage;
     void *base;
 
-    if (((u32)actor->flags & 0x80000u) || scene->actorCount <= 0) {
+    if (((u32)actor->flags & 0x80000U) || scene->actorCount <= 0) {
         return -1;
     }
     base = ((void *)(scene->actors));

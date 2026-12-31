@@ -90,32 +90,32 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
         if (owner->fade <= 0) {
             owner->fade = 0;
             owner->flags =
-                owner->flags | 4;
+                (u32)owner->flags | 4U;
             return 0;
         }
         flagsD8Value = owner->flags;
-        if (flagsD8Value & 0x200) {
-            owner->flags = flagsD8Value | 4;
+        if ((u32)flagsD8Value & 0x200U) {
+            owner->flags = (__typeof__(owner->flags))((u32)flagsD8Value | 4U);
             owner->fade = 0;
             return 0;
         }
-        nextFade = (u8)owner->fade - 1;
+        nextFade = (__typeof__(nextFade))((u8)owner->fade - 1);
         owner->fade = (u8)nextFade;
         if (nextFade < 0) {
             owner->fade = 0;
         }
-        updatedRenderFlags = owner->flags | 4;
+        updatedRenderFlags = (__typeof__(updatedRenderFlags))((u32)owner->flags | 4U);
         goto block_20;
     } else if (owner->fade < 8) {
         next_timer = (u8)owner->fade + 1;
-        if (owner->flags & 0x200) {
+        if ((u32)owner->flags & 0x200U) {
             owner->fade = 8;
             owner->flags =
-                owner->flags & 0xFFFB;
+                (u32)owner->flags & 0xFFFBU;
         } else {
             owner->fade =
                 next_timer;
-            updatedRenderFlags = owner->flags | 4;
+            updatedRenderFlags = (__typeof__(updatedRenderFlags))((u32)owner->flags | 4U);
 block_20:
             owner->flags = updatedRenderFlags;
         }
@@ -132,25 +132,25 @@ void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
     void *instance;
     f32 alpha;
 
-    if (owner->flags & 0x40) {
+    if ((u32)owner->flags & 0x40U) {
         return;
     }
     descriptor = ((StaticModelAnimationDescriptor *)(owner->model));
 #line 146
-    variation = descriptor->variation;
+    variation = (s32)descriptor->variation;
     key = select_key(descriptor, (u32)owner->animationTimer);
     if (key == -1) {
         if (owner->fade <= 0) {
             return;
         }
         g_menuModelFillEnabled = 1;
-        g_menuModelFillColor[3] = (f32)(owner->fade << 5);
-        key = ((StaticModelAnimationDescriptor *)(owner->model))->key;
+        g_menuModelFillColor[3] = (f32)(owner->fade << 5U);
+        key = (s32)((StaticModelAnimationDescriptor *)(owner->model))->key;
 #line 155
     } else {
         if (owner->fade < 8) {
             g_menuModelFillEnabled = 1;
-            alpha = (f32)(owner->fade << 5);
+            alpha = (f32)(owner->fade << 5U);
         } else {
             alpha = g_staticObjectFadeThresholdAndAlpha[1];
             g_menuModelFillEnabled = 0;
@@ -159,11 +159,11 @@ void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
     }
     instance = Statinst_AcquireGeometry(owner, key);
     if (instance != 0) {
-        LitModel *light = Statinst_RequestLight(owner, instance);
+        LitModel *light = Statinst_RequestLight(owner, (void **)instance);
         if (g_menuModelFillEnabled != 0) {
-            Geometry_DrawLevelModel(instance, owner->transform, light, variation, owner->bake);
+            Geometry_DrawLevelModel((void **)instance, owner->transform, light, variation, owner->bake);
         } else {
-            Geometry_QueueLevelModel(instance, owner->transform, light, variation, owner->bake);
+            Geometry_QueueLevelModel((void **)instance, owner->transform, light, variation, owner->bake);
         }
         Cache_UnlockResource(0, instance);
         owner->colorFrame = (u8)g_gameFrameCounter;
@@ -176,20 +176,20 @@ void Statinst_DrawModel(PlacedProp *owner) {
     s32 variation;
     void *instance;
 
-    if (owner->flags & 0x40) {
+    if ((u32)owner->flags & 0x40U) {
         return;
     }
-    variation = ((struct StaticModelAnimationDescriptor *)(owner->model))->variation;
+    variation = (s32)((struct StaticModelAnimationDescriptor *)(owner->model))->variation;
 #line 208
     instance = Statinst_AcquireGeometry(owner, ((struct StaticModelAnimationDescriptor *)(owner->model))->key);
     if (instance == 0) {
         return;
     }
-    LitModel *light = Statinst_RequestLight(owner, instance);
+    LitModel *light = Statinst_RequestLight(owner, (void **)instance);
     if (g_menuModelFillEnabled != 0) {
-        Geometry_DrawLevelModel(instance, owner->transform, light, variation, owner->bake);
+        Geometry_DrawLevelModel((void **)instance, owner->transform, light, variation, owner->bake);
     } else {
-        Geometry_QueueLevelModel(instance, owner->transform, light, variation, owner->bake);
+        Geometry_QueueLevelModel((void **)instance, owner->transform, light, variation, owner->bake);
     }
     Cache_UnlockResource(0, instance);
     owner->colorFrame = (u8)g_gameFrameCounter;
@@ -207,14 +207,14 @@ void Statinst_DispatchAttachmentEvents(void *object, s32 all) {
     s32 count;
     s32 i;
 
-    model = Cache_RequestResource(0, (u32)((PlacedProp *)object)->owner, (u32)((PlacedProp *)object)->owner, 24, 4, 0, 0,
+    model = (s32 **)Cache_RequestResource(0, (u32)((PlacedProp *)object)->owner, (u32)((PlacedProp *)object)->owner, 24, 4, 0, 0,
                           g_statObjectIndexText, 0);
     if (model == 0) {
         return;
     }
     name = LocatePackSection(((void *)(*(void **)model)), ((PlacedProp *)object)->owner, 3, &size);
 #line 275
-    table = Cache_RequestResource(0, (u32)name, (u32)name, (u32)size, 0, 0, 0, s_staticPropResourceTag, 0);
+    table = (s32 **)Cache_RequestResource(0, (u32)name, (u32)name, (u32)size, 0, 0, 0, s_staticPropResourceTag, 0);
     if (table != 0) {
         header = ((s32 *)(*(void **)table));
 #line 288

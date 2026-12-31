@@ -66,7 +66,7 @@ void Particle_SteerSoundTrackingParticle(void *particle, f32 frameStep) {
     f32 amount;
     LevelActor *target;
 
-    if (steeringParticle->flags & 0x10000) {
+    if ((u32)steeringParticle->flags & 0x10000U) {
         Particle_StopSound(steeringParticle);
     } else {
         /* No edition's sound bank holds id 1840, so the cartridge asks for this loop and plays nothing. */
@@ -271,6 +271,8 @@ static inline s32 is_group_a(Shared_Particle *actor) {
         case 273:
         case 294:
             return 1;
+    default:
+        break;
     }
     return 0;
 }
@@ -287,6 +289,8 @@ static inline s32 is_group_b(Shared_Particle *actor) {
         case 257:
         case 272:
             return 1;
+    default:
+        break;
     }
     return 0;
 }
@@ -297,6 +301,8 @@ static inline s32 is_group_c(Shared_Particle *actor) {
         case 13:
         case 18:
             return 1;
+    default:
+        break;
     }
     return 0;
 }
@@ -406,13 +412,13 @@ static void update_common_motion(Shared_Particle *particle, f32 frameStep) {
     LevelActor *target = (LevelActor *)particle->target;
     const EffectEntry *desc = (const EffectEntry *)particle->desc;
 
-    if (target != NULL && (desc->flags & 0x40000) && desc->steeringAngleLimit != 0) {
+    if (target != NULL && ((u32)desc->flags & 0x40000U) && desc->steeringAngleLimit != 0) {
         turn_to_target(particle, target, frameStep);
     }
-    if (!(particle->flags & 0x70000)) {
+    if (!((u32)particle->flags & 0x70000U)) {
         accelerate(particle, frameStep);
     }
-    if (!(particle->flags & 0x30000)) {
+    if (!((u32)particle->flags & 0x30000U)) {
         Particle_UpdateSineMotion(particle, 1.0f, frameStep);
     }
 }
@@ -463,7 +469,7 @@ void Particle_DispatchOwnerContactLinks(Shared_Particle *actor) {
         return;
     }
     owner = ((LevelActor *)(actor->owner));
-    if (owner != 0 && owner->kind == 1 && (owner->flags & 0x300000)) {
+    if (owner != 0 && owner->kind == 1 && ((u32)owner->flags & 0x300000U)) {
         if (is_group_a(actor)) {
             Link_DispatchActorLinks(((LevelActor *)(g_currentActorInstance.actor)), 8, actor);
         }

@@ -56,7 +56,7 @@ void Visdata_DecodeRegionGrid(ResourceBitGrid *grid, s32 originX, s32 originZ,
     grid->originY = originZ;
     select_stream(grid, &source->count, position);
     for (index = 0; index < 17 * 17; index++) {
-        grid->cells[index] = cellValues[CBitReader_ReadBits(&grid->reader, 2) & 3];
+        grid->cells[index] = cellValues[(u32)CBitReader_ReadBits(&grid->reader, 2) & 3U];
     }
     for (index = 0; index < 17 * 17; index++) {
         if (grid->cells[index] == 0) {

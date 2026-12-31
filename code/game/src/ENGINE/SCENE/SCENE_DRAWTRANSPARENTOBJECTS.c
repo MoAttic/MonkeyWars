@@ -45,11 +45,11 @@ void Scene_StepWorld(void *world) {
     input = &g_gameSettings;
     old_flags = g_litGeometryResourceKeyFlags;
     g_litGeometryResourceKeyFlags = (s32)input->lightingGamma;
-    if ((u32)input->flags & 0x4000u) {
-        g_litGeometryResourceKeyFlags = (s32)((u32)g_litGeometryResourceKeyFlags | 0x100u);
+    if ((u32)input->flags & 0x4000U) {
+        g_litGeometryResourceKeyFlags = (s32)((u32)g_litGeometryResourceKeyFlags | 0x100U);
     }
-    if ((u32)input->flags & 0x8000u) {
-        g_litGeometryResourceKeyFlags = (s32)((u32)g_litGeometryResourceKeyFlags | 0x200u);
+    if ((u32)input->flags & 0x8000U) {
+        g_litGeometryResourceKeyFlags = (s32)((u32)g_litGeometryResourceKeyFlags | 0x200U);
     }
     if (old_flags != g_litGeometryResourceKeyFlags) {
         g_litGeometryResourceKeysChanged = 1;
@@ -212,7 +212,7 @@ first_pass_done:
             objectp++;
             animationStep = Gobjinst_UpdateActorController(object, g_frameElapsedTime);
             count++;
-            if ((u32)((LevelActor *)object)->flags & 0x2000u) {
+            if ((u32)((LevelActor *)object)->flags & 0x2000U) {
                 Gobjinst_UpdateActorRootDisplacement(object, animationStep);
             }
             moveActorSound(object);
@@ -317,7 +317,7 @@ static Node75 *weigh_polygon(Node75 *poly, CVector3 *pos, FloorChoice *choice) {
         return NULL;
     }
     const f32 floor = Region_GetPolygonHeight(poly, pos->x, pos->z);
-    if ((u32)poly->flags & 0x40u) {
+    if ((u32)poly->flags & 0x40U) {
         const f32 ceiling = Graphu64_GetTrianglePlaneHeight(poly, pos->x, pos->z);
         return floor <= pos->y && pos->y <= ceiling ? poly : NULL;
     }
@@ -370,7 +370,7 @@ void *Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
 static void add_lava_polygon(Node75 *poly) {
     const Shared_Surface *region = Scene_GetModelRecordByIndexPointer(&g_world, &poly->reservedHalf);
 
-    if (region == 0 || !((u32)region->flags & R_LAVA_REGION_FLAG)) {
+    if (region == 0 || !((u32)region->flags & (u32)R_LAVA_REGION_FLAG)) {
         return;
     }
     const CVector3 *a = ((const CVector3 *)(poly->prev));
@@ -457,7 +457,7 @@ enum {
 };
 /* Whether a platform stands still, takes part in the level and is drawn. */
 static bool platform_stands(const LevelActor *platform) {
-    const bool shown = ((u32)platform->flags & ACTOR_ACTIVE) && ((u32)platform->flags & ACTOR_DRAWN);
+    const bool shown = ((u32)platform->flags & (u32)ACTOR_ACTIVE) && ((u32)platform->flags & (u32)ACTOR_DRAWN);
     return platform->behavior.state == 0 && shown;
 }
 static R_PropPlace prop_place(R_PropKind kind, const LevelActor *actor) {
@@ -519,7 +519,7 @@ void Scene_NativePropLights(f32 x, f32 y, f32 z) {
     for (s32 i = 0; i < g_world.count && i < PROP_TELEPORTERS; i++) {
         const LevelActor *teleporter = g_world.objects[i];
         const SceneSwitchDescriptor *link = teleporter->definition;
-        if (!((u32)link->flags & TELEPORTER_OFF)) {
+        if (!((u32)link->flags & (u32)TELEPORTER_OFF)) {
             places[count++] = prop_place(R_PROP_TELEPORTER, teleporter);
         }
     }

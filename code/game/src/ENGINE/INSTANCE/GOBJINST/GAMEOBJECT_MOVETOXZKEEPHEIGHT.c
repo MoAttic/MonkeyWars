@@ -30,8 +30,8 @@ extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
  extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
 static inline s32 currentEnabled(LevelActor *actor) {
-    if (actor->motionState & 0x3000) return 1;
-    if (actor->motionState & 0x4000) return InstHdr_GetActorMotionState(actor);
+    if ((u32)actor->motionState & 0x3000U) return 1;
+    if ((u32)actor->motionState & 0x4000U) return InstHdr_GetActorMotionState(actor);
     return 0;
 }
 
@@ -84,15 +84,15 @@ static CVector3 directional_current(LevelActor *actor, const HorizontalMovementS
     f32 spin = (strength + 1.0f) * 0.00872664712369442f;
     Graphu64_ScaleVector(&flow, &flow, strength * 3.0f);
     const u16 flags = material->flags;
-    if (flags & 0x600) {
-        if (flags & 0x400) {
+    if ((u32)flags & 0x600U) {
+        if ((u32)flags & 0x400U) {
             spin = -spin;
         }
         if (actor->kind == 1) {
             actor->yaw = (f32) (actor->yaw + spin);
         }
     }
-    if ((material->flags & 0x2000) && (actor->kind == 1)) {
+    if (((u32)material->flags & 0x2000U) && (actor->kind == 1)) {
         turn_rider(actor, material, flow, frameStep);
     }
     return flow;
@@ -116,16 +116,16 @@ void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfa
 
     if (actor->kind == 1) {
         actorCurrentEnabled = currentEnabled(actor);
-        riderMotionFlags = actor->motionState & 3;
+        riderMotionFlags = (s32)((u32)actor->motionState & 3U);
     }
-    const bool drifts = actorCurrentEnabled != 0 || (material->flags & 0x8000);
+    const bool drifts = actorCurrentEnabled != 0 || ((u32)material->flags & 0x8000U);
     if (riderMotionFlags != 0 || !drifts) {
         actor->motionAngles.x = 0.0f;
         actor->motionAngles.y = 0.0f;
         actor->motionAngles.z = 0.0f;
         return;
     }
-    if ((material->flags & 0x100) && (applyDirectionalCurrent != 0)) {
+    if (((u32)material->flags & 0x100U) && (applyDirectionalCurrent != 0)) {
         flow = directional_current(actor, material, frameStep);
     }
     f32 blend = (f32) material->strength * g_materialCurrentStrengthScales[0] * frameStep;
@@ -137,7 +137,7 @@ void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfa
     Graphu64_InterpolateVector(current, blend, current, &flow);
     movement->x = (f32) (movement->x + actor->motionAngles.x);
     movement->z = (f32) (movement->z + actor->motionAngles.z);
-    if (material->flags & 0x100) {
+    if ((u32)material->flags & 0x100U) {
         rise_with_current(actor, flow.y);
         return;
     }

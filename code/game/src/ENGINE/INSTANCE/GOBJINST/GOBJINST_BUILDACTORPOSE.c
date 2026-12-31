@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #line 1
@@ -169,10 +170,10 @@ static inline void trackRot(AnimInfo *t, s32 i, CQuatern *out, s32 slerp) {
         const short *initial = Anim_ClipInitialRotation(clip, (unsigned int)i);
 
         if (initial != 0) {
-            out->x = initial[0] * (1.0f / 32767.0f);
-            out->y = initial[1] * (1.0f / 32767.0f);
-            out->z = initial[2] * (1.0f / 32767.0f);
-            out->w = initial[3] * (1.0f / 32767.0f);
+            out->x = (f32)initial[0] * (1.0f / 32767.0f);
+            out->y = (f32)initial[1] * (1.0f / 32767.0f);
+            out->z = (f32)initial[2] * (1.0f / 32767.0f);
+            out->w = (f32)initial[3] * (1.0f / 32767.0f);
         }
     } else {
         const float *a = pack_anim_clip_rotation(clip, rotation, (unsigned int)t->rotationFirst);
@@ -241,36 +242,36 @@ static inline void packMtx(u32 *out, PoseMatrix m) {
 
         e1 = R_F32ToU32(m[0][0]);
         e2 = R_F32ToU32(m[0][1]);
-        *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
+        *hi++ = ((u32)e1 & 0xFFFF0000U) | (e2 >> 16U);
+        *lo++ = (e1 << 16U) | ((u32)e2 & 0xFFFFU);
         e1 = R_F32ToU32(m[0][2]);
         e2 = 0;
-        *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
+        *hi++ = ((u32)e1 & 0xFFFF0000U) | (e2 >> 16U);
+        *lo++ = (e1 << 16U) | ((u32)e2 & 0xFFFFU);
         e1 = R_F32ToU32(m[1][0]);
         e2 = R_F32ToU32(m[1][1]);
-        *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
+        *hi++ = ((u32)e1 & 0xFFFF0000U) | (e2 >> 16U);
+        *lo++ = (e1 << 16U) | ((u32)e2 & 0xFFFFU);
         e1 = R_F32ToU32(m[1][2]);
         e2 = 0;
-        *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
+        *hi++ = ((u32)e1 & 0xFFFF0000U) | (e2 >> 16U);
+        *lo++ = (e1 << 16U) | ((u32)e2 & 0xFFFFU);
         e1 = R_F32ToU32(m[2][0]);
         e2 = R_F32ToU32(m[2][1]);
-        *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
+        *hi++ = ((u32)e1 & 0xFFFF0000U) | (e2 >> 16U);
+        *lo++ = (e1 << 16U) | ((u32)e2 & 0xFFFFU);
         e1 = R_F32ToU32(m[2][2]);
         e2 = 0;
-        *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
+        *hi++ = ((u32)e1 & 0xFFFF0000U) | (e2 >> 16U);
+        *lo++ = (e1 << 16U) | ((u32)e2 & 0xFFFFU);
         e1 = R_F32ToU32(m[3][0]);
         e2 = R_F32ToU32(m[3][1]);
-        *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
+        *hi++ = ((u32)e1 & 0xFFFF0000U) | (e2 >> 16U);
+        *lo++ = (e1 << 16U) | ((u32)e2 & 0xFFFFU);
         e1 = R_F32ToU32(m[3][2]);
         e2 = 65536;
-        *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
+        *hi++ = ((u32)e1 & 0xFFFF0000U) | (e2 >> 16U);
+        *lo++ = (e1 << 16U) | ((u32)e2 & 0xFFFFU);
 
 }
 
@@ -327,7 +328,7 @@ static void *shadow_bones(const LevelActor *actor, s32 count) {
     }
     s_shadowPoses[at].actor = actor;
     s_shadowPoses[at].frame = g_gameFrameCounter;
-    return s_shadowPoses[at].bones[(u32)g_lightingBufferIndex & 1u];
+    return s_shadowPoses[at].bones[(u32)g_lightingBufferIndex & 1U];
 }
 
 /** What one pose build carries from part to part. */
@@ -347,10 +348,10 @@ typedef struct PoseBuild {
 /* A fighter keeps its place on the ground and takes the size its reserve gives it. */
 static void pose_fighter(PoseBuild *build) {
     const LevelActor *actor = build->actor;
-    if (!(actor->flags & 0x300000)) {
+    if (!((u32)actor->flags & 0x300000U)) {
         return;
     }
-    if (!(actor->flags & 0x100000)) {
+    if (!((u32)actor->flags & 0x100000U)) {
         build->flags.frame = 0;
     } else {
         build->fighter = ((SharedPlayer *)(actor->behavior.animation));
@@ -379,18 +380,18 @@ static void pose_cheats(PoseBuild *build, s32 kind) {
         build->enlarged[k] = -1;
     }
     const bool creature = kind == 1 || kind == 11;
-    if ((build->actor->flags & 0x200000) || !creature) {
+    if (((u32)build->actor->flags & 0x200000U) || !creature) {
         return;
     }
-    if (g_gameSettings.flags & 0x100) {
+    if ((u32)g_gameSettings.flags & 0x100U) {
         for (s32 k = 0; k < 4; k++) {
             build->enlarged[k] = largeParts[k];
         }
     }
-    if (g_gameSettings.flags & 0x20) {
+    if ((u32)g_gameSettings.flags & 0x20U) {
         build->enlarged[4] = 1;
     }
-    if (g_gameSettings.flags & 0x80) {
+    if ((u32)g_gameSettings.flags & 0x80U) {
         build->scaled = 1;
         Graphu64_ScaleVector(&build->scale, &build->scale, 0.5f);
     }
@@ -485,7 +486,7 @@ static void twist_hit_part(PoseBuild *build, s32 i, PoseMatrix cur) {
     if (!takes_impact(build, i)) {
         return;
     }
-    if ((actor->flags & 0x1000000) && ((uintptr_t)(actor->alternateAnimationMatrices)) != 0) {
+    if (((u32)actor->flags & 0x1000000U) && ((uintptr_t)(actor->alternateAnimationMatrices)) != 0) {
         twist_by_impact(build, i);
     }
     build->fighter->impactTwistPending = 0;
@@ -524,7 +525,7 @@ static void store_part(const PoseBuild *build, s32 i, PoseMatrix *cur, u32 *out)
         bone_f32[r * 4 + 3] = (r == 3) ? 1.0f : 0.0f;
     }
     R_InterpGlobalRecord((uint64_t)(uintptr_t)build->actor, R_INTERP_ACTOR_BONE, (uint32_t)i,
-                         ((uint64_t)(uint32_t)build->actor->resourceKey << 16) | (uint32_t)build->count,
+                         ((uint64_t)(uint32_t)build->actor->resourceKey << 16U) | (uint32_t)build->count,
                          (uintptr_t)out, bone_f32, R_INTERP_FLAG_NONE);
 }
 
@@ -554,7 +555,7 @@ static void pose_part(PoseBuild *build, s32 i, u32 *out) {
     }
     Graphu64_MultiplyAffineMatrices(*cur, local, *parent);
     twist_hit_part(build, i, *cur);
-    if (actor->flags & 0x800000) {
+    if ((u32)actor->flags & 0x800000U) {
         Gobjinst_ApplyTimedMatrixWobble(actor, partFlags, *cur);
     }
     enlarge_part(build->enlarged, partFlags, *cur);
@@ -569,7 +570,7 @@ static void settle_creature_eye(LevelActor *actor, PoseMatrix *first) {
     if (actor->eyeHeight < 0.0f) {
         actor->eyeHeight = 0.0f;
     }
-    if ((actor->flags & 0x20000000) && ((uintptr_t)(actor->model)) != 0 && (((StateFlags *)(actor->model))->flags & 0x40)) {
+    if (((u32)actor->flags & 0x20000000U) && ((uintptr_t)(actor->model)) != 0 && ((u32)((StateFlags *)(actor->model))->flags & 0x40U)) {
         const f32 ground = Graphu64_GetTrianglePlaneHeight(((StateFlags *)(actor->model)), actor->position0.x, actor->position0.z);
         const f32 sunk = actor->position0.y + actor->eyeHeight + height - ground;
 
@@ -618,7 +619,7 @@ static void finish_pose(PoseBuild *build, s32 kind, uint32_t modelKey) {
     if (actor->state13B && !s_shadowOnly && !s_forPicture) {
         Fx_AddActorRibbonSamples((RibbonWorld *)(void *)&g_actorParticleScene, actor, (char *)&build->mtx[1]);
     }
-    if (!(actor->flags & 8)) {
+    if (!((u32)actor->flags & 8U)) {
         CVector3 pos = actor->position0;
         pos.y += actor->eyeHeight;
         pos.y += Gobjinst_GetActorHeight(actor) * 0.5f;
@@ -629,7 +630,7 @@ static void finish_pose(PoseBuild *build, s32 kind, uint32_t modelKey) {
 /* Picks the frames of the two clips and how the parts follow them. */
 static void pose_tracks(PoseBuild *build, s32 kind) {
     LevelActor *actor = build->actor;
-    const bool root = (actor->flags & 1) != 0;
+    const bool root = ((u32)actor->flags & 1U) != 0;
     const bool still = actor->currentTrack.active == 0 && actor->previousTrack.active == 0;
     const bool rests = still || kind == 1;
 
@@ -654,7 +655,7 @@ static bool pose_parts(PoseBuild *build, void **mem, void *modelPack, void *mode
         return false;
     }
     build->flags.blend = 0;
-    if (actor->flags & 0x400) {
+    if ((u32)actor->flags & 0x400U) {
         Gastate_SwitchRequestedAnimation(animB, (uintptr_t)*mem, actor->resourceKey, 0, 0, 0);
         build->flags.blend = Gastate_IsAnimationResourceRetained(animB);
     }
@@ -707,11 +708,11 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
     if (actor->animationMatrices == 0) {
         return 0;
     }
-    void **mem = Cache_RequestResource(0, (u32)actor->resourceKey, (u32)actor->resourceKey, ((actor->stateE6 * 4) + 15) & ~7, 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
+    void **mem = Cache_RequestResource(0, (u32)actor->resourceKey, (u32)actor->resourceKey, (s32)((u32)((actor->stateE6 * 4) + 15) & ~7U), 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
     if (mem != 0) {
         if (pose_parts(&build, mem, modelPack, model, modelKey)) {
             ret = 1;
-            actor->flags |= 0x200;
+            BITS_SET(actor->flags, 0x200U);
         }
         Cache_UnlockResource(0, (struct CacheResourceNode *)mem);
     }
@@ -811,7 +812,7 @@ static void draw_shadow_only(LevelActor *object, GameplayCamera *camera, void *m
 
     /* A split screen may have posed it for another view, which is then the pose of its shadow. */
     s_shadowOnly = true;
-    if (((u32)flags & 0x200u) != 0 || Gobjinst_BuildActorPose(object, *(void **)variant, model) != 0) {
+    if (((u32)flags & 0x200U) != 0 || Gobjinst_BuildActorPose(object, *(void **)variant, model) != 0) {
         Geometry_InvalidateMaterialKeys();
         TextLoad_ResetTextureCache();
         context.drawModel = 1;
@@ -843,7 +844,7 @@ static bool bounds_in_view(LevelActor *object, GameplayCamera *camera) {
 
 /** Tells whether an actor is drawn in a view. An actor of one flag is drawn in every view. */
 static bool actor_in_view(LevelActor *object, GameplayCamera *camera) {
-    if (object->flags & 0x200000) {
+    if ((u32)object->flags & 0x200000U) {
         return true;
     }
     if (object->model != NULL && !(camera->floorSurface & ((Node75 *)(object->model))->mask)) {
@@ -859,11 +860,11 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
     ActorRenderSettings context;
 
 
-    if (!(object->flags & 0x40000) || object->behavior.draw == 0) {
+    if (!((u32)object->flags & 0x40000U) || object->behavior.draw == 0) {
         return;
     }
-    if (!(object->flags & 0x2000)) {
-        object->flags &= ~0x200;
+    if (!((u32)object->flags & 0x2000U)) {
+        BITS_CLEAR(object->flags, 0x200U);
         return;
     }
     mem = Cache_RequestResource(0, (u32)object->resource, (u32)object->resource, (u32)object->resourceFlags, 0, 0, 0, s_actorModelVariantResourceTag, 1);
@@ -891,7 +892,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
         Cache_UnlockResource(0, (struct CacheResourceNode *)mem);
         return;
     }
-    if (!(object->flags & 0x200) &&
+    if (!((u32)object->flags & 0x200U) &&
         !Gobjinst_BuildActorPose((LevelActor *)object, ((void *)(*(void **)first)), model)) {
 #line 686
         Cache_UnlockResource(0, first);

@@ -203,7 +203,7 @@ void TransposeRecords(void *sourceBlock, void *destinationBlock, s32 copyBack)
   }
   if (copyBack != 0)
   {
-    memcpy(sourceBlock, destinationBlock, (size_t)((columnCount * rowCount) + 8));
+    memcpy(sourceBlock, destinationBlock, (size_t)columnCount * (size_t)rowCount + 8U);
   }
 }
 

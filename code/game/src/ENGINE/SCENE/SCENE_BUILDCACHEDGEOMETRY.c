@@ -151,7 +151,7 @@ void Scene_RequestVisibleGridSections(Shared_World *world)
     for (s32 z = firstZ; z <= lastZ && count < WORLD_SECTORS_MAX; z++) {
         for (s32 x = firstX; x <= lastX && count < WORLD_SECTORS_MAX; x++) {
             const s32 slot = x + z * xCount;
-            if (cell_is_wanted(&cells[slot], &volume) && load_sector(world, &world->sectors[count], &cells[slot], x, z, slot)) {
+            if (slot >= 0 && cell_is_wanted(&cells[slot], &volume) && load_sector(world, &world->sectors[count], &cells[slot], x, z, slot)) {
                 count++;
             }
         }
@@ -239,11 +239,11 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
                             objects = (PlacedProp *)(void *)table->data;
                             for (p = 0; p < propCount; p++) {
                                 prop = &objects[p];
-                                if (!((u32)prop->flags & 0x40u)) {
+                                if (!((u32)prop->flags & 0x40U)) {
                                     ((prop->resource) = (resource));
                                     prop->bake = R_LevelLightPiece((uint32_t)slot, (uint32_t)p);
                                     Statinst_GiveWalls(prop);
-                                    if (((u32)prop->flags & 4u) ||Statinst_GetPropModelIndex(prop) < 0) {
+                                    if (((u32)prop->flags & 4U) ||Statinst_GetPropModelIndex(prop) < 0) {
                                         ((*nextProp++) = (prop));
                                     } else {
                                         model = Statinst_GetPropModelIndex(prop);
@@ -274,9 +274,9 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     ((*nextProp++) = (void *)(uintptr_t)(0));
     /* The cache owns the resource and prop arrays. Native meshes live in the renderer. */
     resourceBytes = (s32)((u8 *)nextResource - (u8 *)resources);
-    offset = (s32)(((u32)resourceBytes + 7u) & ~7u) + 24;
+    offset = (s32)(((u32)resourceBytes + 7u) & ~7U) + 24;
     propBytes = (s32)((u8 *)nextProp - (u8 *)props);
-    size = (s32)(((u32)propBytes + 7u) & ~7u);
+    size = (s32)(((u32)propBytes + 7u) & ~7U);
     count = offset;
     offset += size;
     handle = Cache_AllocateResource(0, offset, 3, "Multi player data");
@@ -311,7 +311,7 @@ void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera) {
             object = ((PlacedProp *)(*gobjects++));
             /* A wall whose model was still on the way when the level was built is handed over here. */
             Statinst_GiveWalls(object);
-            if (pass == 0 ? !((u32)object->flags & 4u) : ((u32)object->flags & 4u) != 0u) {
+            if (pass == 0 ? !((u32)object->flags & 4U) : ((u32)object->flags & 4U) != 0u) {
                 Statinst_DrawModel(object);
             }
         }
@@ -375,7 +375,7 @@ static bool near_person(const PlacedProp *prop) {
 
 /* An event prop runs everywhere when its definition says so, else near a person. */
 static bool runs_now(const ActorDefinitionHeader *definition, const PlacedProp *prop) {
-    return ((u32)definition->flags & 4u) != 0 || near_person(prop);
+    return ((u32)definition->flags & 4U) != 0 || near_person(prop);
 }
 
 void Scene_QueueEventProps(Shared_World *world) {
@@ -391,7 +391,7 @@ void Scene_QueueEventProps(Shared_World *world) {
         for (s32 p = 0; p < section->count; p++) {
             PlacedProp *prop = &section->props[p];
             const ActorDefinitionHeader *definition = (const ActorDefinitionHeader *)prop->model;
-            const bool absent = ((u32)definition->gate & (u32)g_gameSettings.sceneMask) == 0 || ((u32)prop->flags & 8u) == 0;
+            const bool absent = ((u32)definition->gate & (u32)g_gameSettings.sceneMask) == 0 || ((u32)prop->flags & 8U) == 0;
             const bool grounded = prop->id == ship && g_gameSettings.local != 0;
             if (absent || grounded) {
                 continue;
@@ -445,17 +445,17 @@ static void keep_drawable(Shared_World *scene, void *instance) {
 static void draw_prop(Shared_World *scene, PlacedProp *prop, GameplayCamera *camera) {
     /* min and max are consecutive CVector3 members, which is the Box the frustum test takes. */
     if (!box_in_view(&prop->min, &prop->max, camera) || !Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &prop->min)) {
-        prop->flags = (u16)((u32)prop->flags | 0x200u);
+        prop->flags = (u16)((u32)prop->flags | 0x200U);
         return;
     }
     if (Statinst_UpdateDistanceFade(prop, camera)) {
-        if ((u32)prop->flags & 4u) {
+        if ((u32)prop->flags & 4U) {
             keep_drawable(scene, prop);
         } else {
             Statinst_DrawDistanceFadedModel(prop);
         }
     }
-    prop->flags = (u16)((u32)prop->flags & ~0x200u);
+    prop->flags = (u16)((u32)prop->flags & ~0x200U);
 }
 /* Draws the placed props of a sector that the match shows and the visibility grid lets through. */
 static void draw_sector_props(Shared_World *scene, const WorldSector *sector, ScenePropSection *section, s32 firstPiece, GameplayCamera *camera) {
@@ -481,7 +481,7 @@ static void draw_sector_props(Shared_World *scene, const WorldSector *sector, Sc
 /* Whether a simple instance is shown in the match and on the floor of the camera, and the camera sees it. */
 static bool static_in_view(StaticObject *instance, GameplayCamera *camera) {
     if (!((u32)((ActorDefinitionHeader *)(instance->type))->gate & (u32)g_gameSettings.sceneMask) ||
-        ((u32)instance->flags & 3u) != 2u || !((u32)camera->floorSurface & (u32)instance->scene)) {
+        ((u32)instance->flags & 3U) != 2u || !((u32)camera->floorSurface & (u32)instance->scene)) {
         return false;
     }
     return box_in_view(&instance->bounds.min, &instance->bounds.max, camera) &&
@@ -498,7 +498,7 @@ static void draw_sector_statics(Shared_World *scene, const WorldSector *sector, 
         if (!static_in_view(&statics[i], camera)) {
             continue;
         }
-        if ((u32)statics[i].flags & 0x20u) {
+        if ((u32)statics[i].flags & 0x20U) {
             keep_drawable(scene, &statics[i]);
         } else {
             Simple_DrawCachedModel(&statics[i]);

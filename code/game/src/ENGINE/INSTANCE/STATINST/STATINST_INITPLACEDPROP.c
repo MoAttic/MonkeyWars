@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/LONE/g_defaultCameraSurfaceType.H"
 #include "COMMON/PROPGEOMETRY.H"
@@ -55,16 +56,16 @@ void Statinst_InitPlacedProp(PlacedProp *prop, PlacedPropRecord *record, s32 own
 #line 55
     model->radiusSquared = (u32)(model->radius * model->radius);
     prop->flags = record->flags;
-    rotation[0] = record->rotation[0] * 0.007874016f;
-    rotation[1] = record->rotation[1] * 0.007874016f;
-    rotation[2] = record->rotation[2] * 0.007874016f;
-    rotation[3] = record->rotation[3] * 0.007874016f;
+    rotation[0] = (f32)record->rotation[0] * 0.007874016f;
+    rotation[1] = (f32)record->rotation[1] * 0.007874016f;
+    rotation[2] = (f32)record->rotation[2] * 0.007874016f;
+    rotation[3] = (f32)record->rotation[3] * 0.007874016f;
     Graphu64_NormalizeQuaternion(rotation);
     MatrixFromQuaternion(rotation, (f32 *)(void *)matrix);
     ScaleMatrixLocal(matrix, record->scale.x, record->scale.y, record->scale.z);
     TranslateMatrix(matrix, record->position.x, record->position.y, record->position.z);
     SwapMatrixUpForward(matrix);
-    if (prop->flags & 0x40) {
+    if ((u32)prop->flags & 0x40U) {
         do { (prop->min).x = (record->position).x - (102.399994f); (prop->min).y = (record->position).y - (102.399994f); (prop->min).z = (record->position).z - (102.399994f); } while (0);
         do { (prop->max).x = (record->position).x + (102.399994f); (prop->max).y = (record->position).y + (102.399994f); (prop->max).z = (record->position).z + (102.399994f); } while (0);
         prop->surfaceType = g_defaultCameraSurfaceType;
@@ -87,7 +88,7 @@ void Statinst_InitPlacedProp(PlacedProp *prop, PlacedPropRecord *record, s32 own
         ((prop->segment) = (segments + (uintptr_t)record->segment * sizeof(Node75)));
 #line 86
     }
-    prop->key = (s32)((u32)advancePropKey() << 10);
+    prop->key = (s32)((u32)advancePropKey() << 10U);
     prop->litModel = 0;
     prop->colorFrame = (u8)g_gameFrameCounter - 1;
 }

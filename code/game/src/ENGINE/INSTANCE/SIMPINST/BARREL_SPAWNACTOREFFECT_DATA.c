@@ -44,7 +44,7 @@ void Simpinst_UpdateModelAndScale(void *staticObject) {
 #line 48
         if (*(s32 *)(void *)state == 12) {
             ((StaticObject *)(void *)(o))->frameDelta = g_frameElapsedTime * ((PropGeometry *)(void *)(state))->speed;
-        } else if (((StaticObject *)(void *)(o))->flags & 0x10) {
+        } else if ((u32)((StaticObject *)(void *)(o))->flags & 0x10U) {
             elapsedScaleTime = ((StaticObject *)(void *)(o))->scaleTime + g_frameElapsedTime * g_simpleObjectScaleTransitionTiming[0];
             threshold = g_simpleObjectScaleTransitionTiming[1];
             ((StaticObject *)(void *)(o))->scaleTime = elapsedScaleTime;
@@ -71,7 +71,7 @@ void Simpinst_UpdateScaleTransition(StaticObject *staticObject) {
     f32 threshold;
     f32 final_value;
 
-    if (staticObject->flags & 0x10) {
+    if ((u32)staticObject->flags & 0x10U) {
         elapsedScaleTime = staticObject->scaleTime +
                   g_frameElapsedTime * g_simpleObjectAlternateScaleTransitionTiming[0];
         threshold = g_simpleObjectAlternateScaleTransitionTiming[1];
@@ -124,12 +124,12 @@ void **Simpinst_RequestModelVariant(StaticObject *staticObject, s32 modelVariant
     void **found;
 
     if (modelVariant != staticObject->animation) {
-        resource = Cache_RequestResource(0, (u32)staticObject->animationKey,
+        resource = (void **)Cache_RequestResource(0, (u32)staticObject->animationKey,
                                 (u32)staticObject->animationKey, 24,
                                 0, 0, 0, &g_simpleObjectModelResourceTagData + 4, 1);
         if (resource != 0) {
             key = GetDirectoryEntry(((s32 *)(*(void **)resource)), staticObject->animationKey, 1);
-            Cache_ReleaseResource(0, resource);
+            Cache_ReleaseResource(0, (void *)resource);
             found = Cache_RequestWordCountedResource(0, &modelIndexResource, key, g_simpModelsIndexText, 1);
 #line 147
             if (found != 0) {
@@ -141,13 +141,13 @@ void **Simpinst_RequestModelVariant(StaticObject *staticObject, s32 modelVariant
                 Geometry_ModelKeyRegisterIndexedVariant((uint32_t)staticObject->resource,
                                           staticObject->animationKey, variant);
                 staticObject->animation = modelVariant;
-                Cache_ReleaseResource(0, found);
+                Cache_ReleaseResource(0, (void *)found);
 #line 153
             }
         }
     }
     if (staticObject->resource != 0) {
-        return Cache_RequestResource(0, (u32)staticObject->resource,
+        return (void **)Cache_RequestResource(0, (u32)staticObject->resource,
                              (u32)staticObject->resource, (u32)staticObject->resourceSize,
                              0, 0, (void *)&Geometry_ExpandModelWithSentinel, g_simpModelText, 0);
     }
@@ -168,16 +168,16 @@ s32 Simpinst_SelectModelVariant(StaticObject *staticObject) {
         return 0;
     }
 
-    value = ((PropGeometry *)(obj))->variant;
+    value = (s32)((PropGeometry *)(obj))->variant;
     index = Scene_GetModelIdAtIndex(&g_world, staticObject->id);
     if (index < 1707) {
         if (index < 1705) {
             return value;
         }
-        if (g_gameSettings.flags & 0x800) {
+        if ((u32)g_gameSettings.flags & 0x800U) {
             value = 1;
         }
-        if (g_gameSettings.flags & 0x1000) {
+        if ((u32)g_gameSettings.flags & 0x1000U) {
             value = 2;
         }
     }

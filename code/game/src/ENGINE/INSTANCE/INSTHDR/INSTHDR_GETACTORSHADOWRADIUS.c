@@ -34,7 +34,7 @@ static f32 box_shadow_radius(const Resource_u1 *state) {
 }
 
 static f32 object_shadow_radius(const Resource_u1 *state) {
-    if ((state->flags14 & 1) != 0) {
+    if (((u32)state->flags14 & 1U) != 0) {
         return g_hiddenStaticObjectShadowRadius;
     }
     return state->radius;
@@ -110,7 +110,7 @@ top:
     definition = ((MeasureDefinition *)(object->definition));
     switch (definition->kind) {
     case 11:
-        if (object->kind == 1 && (object->flags & 0x300000) != 0 &&
+        if (object->kind == 1 && ((u32)object->flags & 0x300000U) != 0 &&
             ((SharedPlayer *)object->behavior.animation)->mount != 0) {
             object = ((SharedPlayer *)object->behavior.animation)->mount;
             goto top;
@@ -184,7 +184,7 @@ void *InstHdr_GetTypeOneItemValue(void *actorStorage) {
 int InstHdr_GetActorMotionState(void *levelActor) {
     LevelActor *actor = levelActor;
     if (actor->kind == 1) {
-        return actor->motionState & 7;
+        return (s32)((u32)actor->motionState & 7U);
     }
     return 0;
 }
@@ -199,7 +199,7 @@ float InstHdr_GetShadowGroundHeight(LevelActor *object, s32 mode) {
 
 void *InstHdr_GetEnabledItemValue(void *actorStorage) {
     LevelActor *actor = (LevelActor *)actorStorage;
-    if (actor->kind == 1 && actor->attached != NULL && (actor->motionState & 3) != 0) {
+    if (actor->kind == 1 && actor->attached != NULL && ((u32)actor->motionState & 3U) != 0) {
         return actor->attached;
     }
     return 0;
@@ -231,7 +231,7 @@ f32 InstHdr_GetActorTargetHeight(u8 *player) {
 int InstHdr_GetActorMotionFlags(void *levelActor) {
     LevelActor *actor = levelActor;
     if (actor->kind == 1) {
-        return actor->motionState & 7;
+        return (s32)((u32)actor->motionState & 7U);
     }
     return 0;
 }
@@ -259,7 +259,7 @@ f32 InstHdr_GetModelRecordValue20(void *actorStorage) {
     Node75 *key = (Node75 *)(actor->model);
     const Shared_Surface *entry;
 
-    if (key != NULL && (key->flags & 1)) {
+    if (key != NULL && ((u32)key->flags & 1U)) {
         entry = Scene_GetModelRecordByIndexPointer(&g_world, (const u16 *)key);
         if (entry != 0) {
             return entry->height;
@@ -329,7 +329,7 @@ s32 InstHdr_HasTypeOneFlagOne(void *actorStorage)
       return 0;
     }
   }
-  return (actor->flags) & 1;
+  return (s32)((u32)(actor->flags) & 1U);
 }
 
 /* 8024E914.CPP */
@@ -357,14 +357,14 @@ s32 InstHdr_HasEnabledMotionHooks(void *actor) {
     if (*(u8 *)actor != 1) {
         return 0;
     }
-    if (!(((LevelActor *)actor)->flags & 0x2000)) {
+    if (!((u32)((LevelActor *)actor)->flags & 0x2000U)) {
         return 0;
     }
     actor = ((LevelActor *)actor)->behavior.entry;
     if (actor == 0) {
         goto ret1;
     }
-    if (((StateEntry *)actor)->flags & 0x10000) {
+    if ((u32)((StateEntry *)actor)->flags & 0x10000U) {
         return 0;
     }
 ret1:
@@ -386,7 +386,7 @@ s32 InstHdr_IsActorControllerActive(char *actor)
         if (*(u8 *)actor != 1) {
             return 0;
         }
-        if (!(((LevelActor *)(void *)actor)->flags & 0x300000)) {
+        if (!((u32)((LevelActor *)(void *)actor)->flags & 0x300000U)) {
             return 0;
         }
         if ((((SharedPlayer *)(((LevelActor *)(void *)actor)->behavior.animation)))->mount != 0 || Cinema_IsSequenceInWindow() != 0) {
@@ -394,13 +394,15 @@ s32 InstHdr_IsActorControllerActive(char *actor)
             return 1;
         }
         return 0;
+    default:
+        break;
     }
     return 0;
 }
 
 /** Return bit two of the nested state word. */
 unsigned int InstHdr_UsesGroundRotation(char *object) {
-    return ((((struct NavigationTrack *)(((LevelActor *)(void *)object)->definition)))->flags >> 2) & 1;
+    return (s32)((u32)((((struct NavigationTrack *)(((LevelActor *)(void *)object)->definition)))->flags >> 2U) & 1U);
 #line 476
 }
 

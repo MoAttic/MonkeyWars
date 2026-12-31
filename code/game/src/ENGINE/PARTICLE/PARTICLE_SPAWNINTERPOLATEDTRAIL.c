@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include "GAMEFLOW/GAMEFLOW.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/WORLD.H"
@@ -49,7 +50,7 @@ void Particle_UpdateMatrix(Shared_Particle *particle) {
     } else {
         Particle_BuildMatrix(particle, &particle->mtx[g_lightingBufferIndex], 0, 0.0f);
     }
-    particle->flags |= 0x100000;
+    BITS_SET(particle->flags, 0x100000U);
 }
 
 /* Spawns a sequence of effects along an object's motion segment. */
@@ -117,8 +118,8 @@ void Particle_Release(EffectSystem *owner, Shared_Particle *releasedEffect) {
     s32 flags;
 
     flags = releasedEffect->flags;
-    if (flags & 0x100) {
-        if (!(flags & 0x800)) {
+    if ((u32)flags & 0x100U) {
+        if (!((u32)flags & 0x800U)) {
             Particle_FinishActorEffects(releasedEffect);
             if (releasedEffect->activeSwooshes != 0) {
                 Particle_UpdateMatrix(releasedEffect);
@@ -135,13 +136,13 @@ void Particle_Release(EffectSystem *owner, Shared_Particle *releasedEffect) {
                 *releaseReferenceCount -= 1;
             }
             releasedEffect->flags =
-                (s32)((unsigned int)releasedEffect->flags & 0xFDFFFEFF);
+                (s32)((unsigned int)releasedEffect->flags & 0xFDFFFEFFU);
             List_RemoveIntrusive(((void *)(releasedEffect->list)), releasedEffect);
 #line 184
             ((releasedEffect->list) = (void *)(0));
 #line 185
             List_PrependIntrusive(&owner->free, releasedEffect);
-            if (releasedEffect->flags & 0x01000000) {
+            if ((u32)releasedEffect->flags & 0x01000000U) {
                 List_RemoveIntrusive(&owner->groups, releasedEffect);
             }
         }
@@ -206,14 +207,14 @@ loop:
     if (current != 0) {
         List_InsertBeforeIntrusive(&effectSystem->groups, current, particleEffect);
 #line 257
-    } else if (((EffectEntry *)(particleEffect->desc))->flags & 0x2000) {
+    } else if ((u32)((EffectEntry *)(particleEffect->desc))->flags & 0x2000U) {
 #line 258
         List_PrependIntrusive(&effectSystem->groups, particleEffect);
     } else {
         List_AppendIntrusive(&effectSystem->groups, particleEffect);
     }
 
-    particleEffect->flags |= 0x01000000;
+    BITS_SET(particleEffect->flags, 0x01000000U);
 }
 
 s32 Particle_RandomInclusiveCount(s32 maximumCount) {
@@ -448,6 +449,8 @@ void Particle_UpdateNearbyObjectFlags(int context, Shared_Particle **objects, in
    case 12: break;
    case 34: Particle_MarkCrowdedActor(context,obj,objects,count); break;
    case 87: nearby(context,obj,objects,count); break;
+  default:
+      break;
   }
  }
 }
@@ -469,7 +472,7 @@ void Particle_AverageOwnerEffectPositions(EffectSystem *effectSystem, void *owne
             v = ((Shared_Particle *)(void *)record)->inst.type;
             const bool burns = (v == 1054) || (v == 1007);
             if (burns && (((Shared_Particle *)(void *)record)->owner == ownerId) &&
-                (((Shared_Particle *)(void *)record)->flags & 0x100)) {
+                ((u32)((Shared_Particle *)(void *)record)->flags & 0x100U)) {
                 averagePositionOut->x += ((Shared_Particle *)(void *)record)->inst.pos.x;
                 averagePositionOut->y += ((Shared_Particle *)(void *)record)->inst.pos.y;
                 count += 1;
@@ -496,7 +499,7 @@ void Particle_FindNearestForeignEffectDistance(EffectSystem *effectSystem, Level
 #line 587
     if (node != 0) {
         do {
-            if (((LevelActor *)(((Shared_Particle *)node)->owner))!= actor && (((Shared_Particle *)node)->flags & 0x100)) {
+            if (((LevelActor *)(((Shared_Particle *)node)->owner))!= actor && ((u32)((Shared_Particle *)node)->flags & 0x100U)) {
 #line 590
                 distanceSquared = Graphu64_GetSquaredDistance(&((Shared_Particle *)node)->inst.pos.x, &actor->position0.x);
                 if (distanceSquared < *distanceOut) {

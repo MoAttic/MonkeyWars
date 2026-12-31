@@ -117,7 +117,7 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, struct Shield *out
     }
     if (best != 0) {
         *out = best->shield;
-        if ((((LevelActor *) (void *)obj)->flags & 0x300000) && g_gameSettings.local == 0) {
+        if (((u32)((LevelActor *) (void *)obj)->flags & 0x300000U) && g_gameSettings.local == 0) {
             out->factor = 1.0f;
         }
     }
@@ -170,7 +170,7 @@ selected:
     if (entry != 0 && entry->start != 0) {
         entry->start((LevelActor *)(void *)actor, &((LevelActor *)(void *)actor)->behavior);
     }
-    if ((((struct LevelActor *)(void *)(actor))->flags & 0x08000000) != 0) {
+    if (((u32)((struct LevelActor *)(void *)(actor))->flags & 0x08000000U) != 0) {
         (((struct LevelActor *)(void *)(actor))->behavior.busy)++;
     }
 }

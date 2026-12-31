@@ -57,13 +57,13 @@ static bool particle_is_placed_mine(const Shared_Particle *particle) {
  */
 static void particle_model_section(s32 model, s32 *section, s32 *size) {
     void *modelTable;
-    void **resource = Cache_RequestResource(0, (u32)model, (u32)model, 24, 0, 0, 0, &s_particleModelResourceTag, 1);
+    void **resource = (void **)Cache_RequestResource(0, (u32)model, (u32)model, 24, 0, 0, 0, &s_particleModelResourceTag, 1);
     if (resource == 0) {
         return;
     }
     const s32 key = GetDirectoryEntry(((s32 *)(*(void **)resource)), model, 1);
-    Cache_ReleaseResource(0, resource);
-    void *found = Cache_RequestWordCountedResource(0, &modelTable, key, &g_simpPartModelsIndexText, 1);
+    Cache_ReleaseResource(0, (void *)resource);
+    void *found = (void *)Cache_RequestWordCountedResource(0, &modelTable, key, &g_simpPartModelsIndexText, 1);
     if (found != 0) {
         *section = LocatePackSection(modelTable, key, 0, size);
         Geometry_ModelKeyRegisterIndexedVariant((uint32_t)*section, model, 0);
@@ -112,11 +112,11 @@ void Particle_DrawModel(Shared_Particle *particle, GameplayCamera *view) {
         return;
     }
 
-    resource = Cache_RequestResource(0, (u32)section, (u32)section, (u32)size,
+    resource = (void **)Cache_RequestResource(0, (u32)section, (u32)section, (u32)size,
                             0, 0, (void *)&Geometry_ExpandModelWithSentinel, s_simpPartModelText, 1);
     if (resource != 0) {
         Geometry_QueueModelInstance(resource, matrix, 0,
                       &particle->lighting[g_lightingBufferIndex], 0, -1, (uint64_t)(uintptr_t)particle);
-        Cache_UnlockResource(0, resource);
+        Cache_UnlockResource(0, (void *)resource);
     }
 }

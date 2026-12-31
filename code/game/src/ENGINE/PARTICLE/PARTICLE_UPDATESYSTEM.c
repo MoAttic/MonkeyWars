@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "qcommon/com_opaque.h"
 #include "SCENE/SCENE_STEP.H"
@@ -90,11 +91,11 @@ static __inline__ void Particle_Free(EffectSystem *world, Shared_Particle *p) {
     if (p->ownerId != NULL) {
         --*(p->ownerId);
     }
-    p->flags &= 0xFDFFFEFF;
+    BITS_CLEAR(p->flags, 0x02000100U);
     List_RemoveIntrusive(((IntrusiveList *)(p->list)), p);
     p->list = NULL;
     List_PrependIntrusive(&world->free, p);
-    if (p->flags & 0x01000000) {
+    if ((u32)p->flags & 0x01000000U) {
         List_RemoveIntrusive(&world->groups, p);
     }
 }
@@ -103,7 +104,7 @@ static s32 collect_particles(EffectSystem *world, Shared_Particle **stepped) {
     s32 count = 0;
     for (s32 idx = 0; idx < 3; idx++) {
         for (Shared_Particle *node = ((Shared_Particle *)((world->lists + idx)->head)); node != 0; node = ((struct Shared_Particle *)(node->next))) {
-            node->flags = (s32)(((unsigned int)node->flags & 0xFFEFFFFF) | 0x02000000);
+            node->flags = (s32)(((unsigned int)node->flags & 0xFFEFFFFFU) | 0x02000000U);
             stepped[count++] = node;
         }
     }
@@ -147,10 +148,10 @@ static void fire_expiry_events(EffectSystem *world, Shared_Particle *p) {
 
 /* Frees a particle that owns its end and may go. Tells whether it owns its end. */
 static bool retire_particle(EffectSystem *world, Shared_Particle *p) {
-    if (!(p->flags & 0x100)) {
+    if (!((u32)p->flags & 0x100U)) {
         return false;
     }
-    if (!(p->flags & 0x800)) {
+    if (!((u32)p->flags & 0x800U)) {
         Particle_Free(world, p);
     }
     return true;
@@ -158,7 +159,7 @@ static bool retire_particle(EffectSystem *world, Shared_Particle *p) {
 
 /* Steps one marked particle. Tells whether it may still react to others. */
 static bool step_particle(EffectSystem *world, Shared_Particle *p, f32 frameStep) {
-    if (p->time < (f32)p->life && p->life != 1 && !(p->flags & 0x1000)) {
+    if (p->time < (f32)p->life && p->life != 1 && !((u32)p->flags & 0x1000U)) {
         if (!Scene_StepVolumeHolds(&p->inst.pos) && p->inst.type != 1054) {
             return retire_particle(world, p);
         }
@@ -214,14 +215,14 @@ void Particle_UpdateSystem(EffectSystem *world) {
     const f32 frameStep = g_frameElapsedTime * g_particleSimulationTimeScale;
     for (s32 idx = 0; idx < count; idx++) {
         Shared_Particle *p = stepped[idx];
-        if ((p->flags & 0x02000100) != 0x02000100) {
+        if (((u32)p->flags & 0x02000100U) != 0x02000100U) {
             continue;
         }
-        p->flags &= 0xFFEFFF87;
+        BITS_CLEAR(p->flags, 0x00100078U);
         if (((CDLight_t *)(uintptr_t)(p->handle))) {
             ((CDLight_t *)(uintptr_t)(p->handle))->m_bEnabled = 0;
         }
-        if (!step_particle(world, p, frameStep) || !(p->flags & 0x100)) {
+        if (!step_particle(world, p, frameStep) || !((u32)p->flags & 0x100U)) {
             continue;
         }
         switch (p->inst.type) {
@@ -269,7 +270,7 @@ static bool view_is_first_person(const struct SharedPlayer *player, const Gamepl
 }
 
 static s32 particle_is_view_weapon_effect(const Shared_Particle *particle, const GameplayCamera *view) {
-    return (particle->flags & 0x400000) && view_is_first_person(Particle_Shooter(particle), view);
+    return ((u32)particle->flags & 0x400000U) && view_is_first_person(Particle_Shooter(particle), view);
 }
 
 /**
@@ -328,7 +329,7 @@ static void add_particle_light(const Shared_Particle *particle, GameplayCamera *
         shown[k] = own + (light->tint[k] - own) * light->tint_mix;
     }
     R_ShotLinear(shown, color);
-    if ((shot->flags & R_LIGHT_FLARE) != 0) {
+    if (((u32)shot->flags & (u32)R_LIGHT_FLARE) != 0) {
         R_FlareLifetimeDecay(particle->time, (f32)particle->life, &decay, &unused);
         share *= decay;
     }
@@ -386,7 +387,7 @@ static bool sprite_in_view(const Shared_Particle *node, GameplayCamera *view) {
 /** Tells whether a particle of the draw list is to be drawn in a view. */
 static bool particle_in_view(const Shared_Particle *node, GameplayCamera *view) {
     if (node->inst.region != NULL) return false;
-    if (!(node->flags & 0x400000) && ((const EffectEntry *)(node->desc))->rangeModeFlag == 0) {
+    if (!((u32)node->flags & 0x400000U) && ((const EffectEntry *)(node->desc))->rangeModeFlag == 0) {
         return sprite_in_view(node, view);
     }
     return true;
@@ -404,7 +405,7 @@ static void build_for_pass(Shared_Particle *node, ParticlePass pass) {
     } else {
         Particle_BuildMatrix(node, &node->mtx[g_lightingBufferIndex], 0, 0.0f);
     }
-    node->flags |= 0x100000;
+    BITS_SET(node->flags, 0x100000U);
 }
 
 static void draw_particle(Shared_Particle *node, GameplayCamera *view) {
@@ -421,7 +422,7 @@ static void draw_particle(Shared_Particle *node, GameplayCamera *view) {
 /** Draws one particle of the draw list and gives the samples of its ribbons. */
 static void draw_listed_particle(Shared_Particle *node, GameplayCamera *view, ParticlePass pass) {
     const bool visible = particle_in_view(node, view);
-    const bool built = (node->flags & 0x100000) != 0;
+    const bool built = ((u32)node->flags & 0x100000U) != 0;
     /* A particle that a region hides gives no light. */
     if (node->inst.region == NULL) add_particle_light(node, view);
     if (visible) {
@@ -430,7 +431,7 @@ static void draw_listed_particle(Shared_Particle *node, GameplayCamera *view, Pa
     }
     if (!node->activeSwooshes || built) return;
     if (!visible) build_for_pass(node, pass);
-    if (!(((EffectEntry *)(node->desc))->flags & 0x10000)) {
+    if (!((u32)((EffectEntry *)(node->desc))->flags & 0x10000U)) {
         Fx_AddParticleRibbonSamples((struct RibbonWorld *)(void *)&g_actorParticleScene, node, &node->mtx[g_lightingBufferIndex]);
     }
 }
@@ -481,13 +482,13 @@ void Particle_ReleaseOwnerEmitters(EffectSystem *world, void *owner) {
 
     for (actor = (Shared_Particle *)(world->lists[1].head); actor != NULL; actor = next) {
         next = (Shared_Particle *)(actor->next);
-        const bool emits = actor->inst.type == 1054 && (actor->flags & 0x100);
+        const bool emits = actor->inst.type == 1054 && ((u32)actor->flags & 0x100U);
         if (!emits || actor->owner != owner) {
             continue;
         }
-        actor->flags &= ~0x100;
+        BITS_CLEAR(actor->flags, 0x100U);
         fire_release_events(world, actor);
-        actor->flags |= 0x100;
+        BITS_SET(actor->flags, 0x100U);
         retire_particle(world, actor);
         count++;
     }
@@ -503,7 +504,7 @@ void Particle_RetireOwnedActors(EffectSystem *world, void *owner) {
     for (actor = (Shared_Particle *)(world->lists[1].head); actor != NULL; actor = next) {
         next = (Shared_Particle *)(actor->next);
         const bool burns = actor->inst.type == 1054 || actor->inst.type == 1007;
-        if (!burns || !(actor->flags & 0x100) || actor->owner != owner) {
+        if (!burns || !((u32)actor->flags & 0x100U) || actor->owner != owner) {
             continue;
         }
         fire_release_events(world, actor);

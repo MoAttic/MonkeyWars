@@ -44,7 +44,7 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
     /* The flag word of the part: 4 marks a double sided surface, 0x10000000 a wall to climb, and the top bits its surface. */
     context->flags = part->flags;
     const bool water = context->kind == 1 || context->kind == 7 || context->kind == 8;
-    const int reverse = (context->flags & 4u) || water;
+    const int reverse = ((u32)context->flags & 4U) || water;
     for (u32 i = 0; i < part->index_count; i += 3) {
         CollisionVertex vertices[3];
         CollisionVertex *triangle[] = {vertices, vertices + 1, vertices + 2};
@@ -85,7 +85,7 @@ extern void Graphu64_CrossVectors(CVector3*,CVector3*,CVector3*);
 
 /* Tests a water surface and the floor under it. Tells whether the floor polygon goes on to be traced. */
 static bool trace_water(ActorMotion *ray, const CCollisionInfo2_t *surface, SurfaceHit *polygon) {
-    if (!(surface->dwFlags & 8u) || (surface->dwFlags & 0x80000u)) {
+    if (!((u32)surface->dwFlags & 8U) || ((u32)surface->dwFlags & 0x80000U)) {
         return false;
     }
     polygon->type = 6;
@@ -93,7 +93,7 @@ static bool trace_water(ActorMotion *ray, const CCollisionInfo2_t *surface, Surf
     polygon->kind = 7;
     CCollision_TestSegmentPolygon(ray, polygon, 1);
     polygon->type = 5;
-    polygon->kind = (surface->dwFlags & 0x100000u) ? 7 : (u8)surface->GroundBehavior;
+    polygon->kind = ((u32)surface->dwFlags & 0x100000U) ? 7 : (u8)surface->GroundBehavior;
     const f32 shift = polygon->normal.y != 0.0f ? ray->heightMargin : 0.0f;
     for (s32 i = 0; i < 3; i++) {
         polygon->vertices[i].y += shift;
@@ -111,7 +111,7 @@ static bool is_flat_face(f32 normalY) {
 /* Sets how a solid polygon answers: as a wall when it is flat against the side, else as floor or ceiling. */
 static void set_solid_response(const ContextB0 *mesh, const CCollisionInfo2_t *surface, SurfaceHit *polygon) {
     if (is_flat_face(polygon->normal.y)) {
-        const bool climbs = !((mesh->ray->flags & 0x1000u) || !(mesh->flags & 0x10000000u));
+        const bool climbs = !(((u32)((const ActorMotion *)mesh->ray)->flags & 0x1000U) || !((u32)mesh->flags & 0x10000000U));
         polygon->type = climbs ? 4 : 3;
         polygon->response = 0.0f;
         polygon->kind = (u8)surface->WallBehavior;

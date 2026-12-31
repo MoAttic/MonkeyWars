@@ -58,7 +58,7 @@ void Statinst_RegisterGeometryResources(void *owner) {
     PlacedProp *o = (PlacedProp *) owner;
     void *geometryResource;
 
-    if (!(o->flags & 0x40)) {
+    if (!((u32)o->flags & 0x40U)) {
         geometryResource = Statinst_AcquireGeometry(owner, o->variant);
         if (geometryResource != 0) {
             Cache_UnlockResource(0, geometryResource);
@@ -68,7 +68,7 @@ void Statinst_RegisterGeometryResources(void *owner) {
 
 /** Return the nested signed byte unless flag 0x40 suppresses it. */
 int Statinst_GetPropModelIndex(char *object) {
-    if (((PlacedProp *)(void *)object)->flags & 0x40) {
+    if ((u32)((PlacedProp *)(void *)object)->flags & 0x40U) {
         return 0;
     }
     return (((struct GeometryVariantByteView *)(((PlacedProp *)(void *)object)->model)))->propModelIndex;
@@ -129,7 +129,7 @@ void Statinst_BuildLitGeometryResource(uintptr_t argument, struct ResourceLoadRe
   PlacedProp *binding = wanted;
   void *sourceGeometry = **(void ***)resourcePair;
   void *sectorPack = *(void **)binding->resource;
-  Cache_ReplaceResourcePairFirst(0, resourcePair,
+  Cache_ReplaceResourcePairFirst(0, (void *)resourcePair,
                                  Lighting_BuildLitModel(sourceGeometry, sectorPack, &binding->min, binding->transform, 0, wanted));
 }
 
@@ -149,7 +149,7 @@ LitModel *Statinst_RequestLight(PlacedProp *owner, void **geometry) {
  * @param owner The prop.
  */
 void Statinst_GiveWalls(PlacedProp *owner) {
-    if (((u32)owner->flags & 0x40u) != 0 || !R_LevelLightWallsWanted(owner->bake))
+    if (((u32)owner->flags & 0x40U) != 0 || !R_LevelLightWallsWanted(owner->bake))
         return;
     void **instance = (void **)Statinst_AcquireGeometry(owner, owner->variant);
     if (instance == 0)
@@ -166,11 +166,11 @@ void Statinst_DrawGeometryVariant(PlacedProp *owner, s32 unused, s32 variation, 
     if (instance == 0) {
         return;
     }
-    LitModel *light = Statinst_RequestLight(owner, instance);
+    LitModel *light = Statinst_RequestLight(owner, (void **)instance);
     if (g_menuModelFillEnabled != 0) {
-        Geometry_DrawLevelModel(instance, owner->transform, light, variation, owner->bake);
+        Geometry_DrawLevelModel((void **)instance, owner->transform, light, variation, owner->bake);
     } else {
-        Geometry_QueueLevelModel(instance, owner->transform, light, variation, owner->bake);
+        Geometry_QueueLevelModel((void **)instance, owner->transform, light, variation, owner->bake);
     }
     Cache_UnlockResource(0, instance);
     owner->colorFrame = (u8)g_gameFrameCounter;

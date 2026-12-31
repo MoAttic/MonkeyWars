@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
@@ -78,9 +79,6 @@ static inline f32 Particle_GetPlayerTargetDistanceSquared(Shared_Particle *parti
 
 /* The flag words of particles, actors and effect records are signed where they are stored; these read and write them
  * as bit sets. */
-#define BITS_HAS(value, mask) (((u32)(value) & (u32)(mask)) != 0U)
-#define BITS_SET(field, mask) ((field) = (__typeof__(field))((u32)(field) | (u32)(mask)))
-#define BITS_CLEAR(field, mask) ((field) = (__typeof__(field))((u32)(field) & ~(u32)(mask)))
 
 /* An effect's event record (Shared_ParticleEvents) has one slot for each surface and impact kind. */
 enum { PARTICLE_EVENT_SLOTS = 14 };

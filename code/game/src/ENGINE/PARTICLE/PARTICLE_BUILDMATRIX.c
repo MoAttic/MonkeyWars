@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include <math.h>
 #include "include_asm.h"
 #include "COMMON/LONE/PARTICLE_PITCH_MATRIX_SCRATCH.H"
@@ -78,6 +79,8 @@ f32 *Particle_ParentTransform(Shared_Particle *particle, GameplayCamera *camera)
         value = Region_GetTriangleEdgeAngle(0, particle->space);
         BuildYawMatrix(g_particleYawMatrixScratch, value);
         return g_particleYawMatrixScratch;
+    default:
+        break;
     }
     return 0;
 }
@@ -132,7 +135,7 @@ static void ride_target(Shared_Particle *particle, CVector3 *position, CVector3 
 
 /* The orientation that carries the local position of a particle on its owner. A fighter carries it by its view. */
 static f32 *carrier_orientation(LevelActor *owner, f32 viewTransform[4][4]) {
-    if (!(owner->flags & 0x300000)) {
+    if (!((u32)owner->flags & 0x300000U)) {
         return owner->transform;
     }
     struct SharedPlayer *player = (struct SharedPlayer *)(owner->behavior.animation);
@@ -148,10 +151,10 @@ void Particle_Attach(Shared_Particle *particle, CVector3 *outPosition, CVector3 
     CVector3 direction = particle->inst.velocity;
     f32 viewTransform[4][4];
 
-    if (particle->flags & 0x10000) {
+    if ((u32)particle->flags & 0x10000U) {
         ride_target(particle, &position, &direction);
     }
-    if (particle->flags & 0x400000) {
+    if ((u32)particle->flags & 0x400000U) {
         f32 *transform = carrier_orientation(((LevelActor *)(particle->owner)), viewTransform);
         Graphu64_TransformPoint(transform, &particle->attachmentPosition, &position);
         particle->inst.pos = position;
@@ -211,7 +214,7 @@ extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 
 /* The share of a drawn wobble a particle has: it fades in over the first frames of its descriptor. */
 static f32 wobble_fade(const EffectEntry *desc, f32 frame) {
-    const s32 fadeInFrames = ((struct Shared_ParticleSineWave *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->sineWaveRef)))->fadeInFrames;
+    const s32 fadeInFrames = (s32)((struct Shared_ParticleSineWave *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->sineWaveRef)))->fadeInFrames;
     if (fadeInFrames == 0) {
         return 1.0f;
     }
@@ -237,7 +240,7 @@ static void draw_wobble(Shared_Particle *particle, const EffectEntry *desc, CVec
     CVector3 side;
     CVector3 travel;
 
-    if (particle->flags & (PARTICLE_FLAG_RIDING | PARTICLE_FLAG_STUCK)) {
+    if (particle->flags & ((u32)PARTICLE_FLAG_RIDING | (u32)PARTICLE_FLAG_STUCK)) {
         return;
     }
     const f32 frame = particle->time;
@@ -312,10 +315,10 @@ static void orient_particle(Shared_Particle *particle, CVector3 attachedDirectio
 /* Keeps a floor particle on or just above the floor. */
 static void rest_on_floor(Shared_Particle *particle, const EffectEntry *desc, CVector3 *position) {
     const f32 floorHeight = Region_GetPolygonHeight(0, position->x, position->z);
-    if (desc->flags & PARTICLE_EFFECT_SETTLES) {
+    if ((u32)desc->flags & (u32)PARTICLE_EFFECT_SETTLES) {
         if (position->y < floorHeight + PARTICLE_LANDING_HEIGHT) {
             position->y = floorHeight;
-            particle->flags |= PARTICLE_FLAG_ON_GROUND;
+            BITS_SET(particle->flags, PARTICLE_FLAG_ON_GROUND);
         }
         return;
     }
@@ -354,6 +357,8 @@ static void align_position(Shared_Particle *particle, const EffectEntry *desc, f
     case PARTICLE_ALIGN_EDGE_1:
     case PARTICLE_ALIGN_EDGE_2:
         break;
+    default:
+        break;
     }
 }
 
@@ -389,8 +394,8 @@ static void size_particle(const Shared_Particle *particle, f32 scale, f32 *local
  * of its strength, both shrinking with its square. Gives the matrix to draw: the quivered one, or world itself. */
 static f32 *quiver_matrix(const Shared_Particle *particle, f32 *world, f32 *quivered) {
     f32 quivering[16];
-    const s32 quiver = particle->quiver;
-    if (!(particle->flags & PARTICLE_FLAG_STUCK) || quiver == 0) {
+    const s32 quiver = (s32)particle->quiver;
+    if (!((u32)particle->flags & (u32)PARTICLE_FLAG_STUCK) || quiver == 0) {
         return world;
     }
     const f32 strength = (f32)quiver * (1.0f / PARTICLE_QUIVER_STRENGTH_MAX);
@@ -420,7 +425,7 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
         scale = particleFovScale(particle, depth, fovY);
     }
     /* A standing sprite pivots about its base: it is lifted by its height before it turns. */
-    if (desc->flags & PARTICLE_EFFECT_STANDING) {
+    if ((u32)desc->flags & (u32)PARTICLE_EFFECT_STANDING) {
         lift = particle->size.y * particle->size.z * scale;
     }
     Particle_Attach(particle, &position, &attachedDirection);
@@ -430,10 +435,10 @@ void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, 
         TranslateMatrixLocal(local, 0.0f, lift, 0.0f);
         TranslateMatrix(local, 0.0f, -lift, 0.0f);
     }
-    particle->flags &= ~PARTICLE_FLAG_ON_GROUND;
+    BITS_CLEAR(particle->flags, PARTICLE_FLAG_ON_GROUND);
     align_position(particle, desc, lift, &position);
     Graphu64_LimitVectorLength(&position.x, PARTICLE_MAX_DISTANCE);
-    if ((desc->flags & PARTICLE_EFFECT_OPACITY_SIZE) && (desc->alphaMode == 1)) {
+    if (((u32)desc->flags & (u32)PARTICLE_EFFECT_OPACITY_SIZE) && (desc->alphaMode == 1)) {
         scale = scale * ((f32)particle->opacity / 255.0f);
     }
     size_particle(particle, scale, local);

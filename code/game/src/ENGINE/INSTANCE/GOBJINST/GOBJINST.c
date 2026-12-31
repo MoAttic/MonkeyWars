@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/LONE/PARTICLE_COLLISION_PROBE_RESULT.H"
@@ -128,7 +129,7 @@ s32 Gobjinst_ProbeActorMovement(ActorInstanceHeader *actorState, CVector3 positi
     s32 collisions;
     LevelActor *actor = (LevelActor *)(void *)actorState;
 
-    if (actor->kind == 1 && (actor->flags & 0x300000) != 0) {
+    if (actor->kind == 1 && ((u32)actor->flags & 0x300000U) != 0) {
         set = (char *)&g_portalAlternateCollisionQuery;
     } else {
         grounded = Insthdr_GetModelCollisionFlag1(actorState);
@@ -198,7 +199,7 @@ void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *
     s32 delay;
     Shared_World *world;
 
-    ((LevelActor *)(void *)obj)->flags &= ~0x40000;
+    BITS_CLEAR(((LevelActor *)(void *)obj)->flags, 0x40000U);
     if (model == -1) {
         model = Scene_FindModelIdIndex(&g_world, kind);
         if (model == -1) {
@@ -227,7 +228,7 @@ void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *
     Gastate_ResetAnimationReference((char *)&((LevelActor *)(void *)obj)->currentTrack.time);
     Gastate_ResetAnimationReference((char *)&((LevelActor *)(void *)obj)->previousTrack.time);
     Gobjinst_QueueAnimation(obj, 0);
-    ((LevelActor *)(void *)obj)->flags = (((LevelActor *)(void *)obj)->flags & ~0x400) | 0x2100;
+    ((LevelActor *)(void *)obj)->flags = ((u32)((LevelActor *)(void *)obj)->flags & ~0x400U) | 0x2100U;
     Graphu64_IdentityMatrix((char *)&((LevelActor *)(void *)obj)->transform);
     ((((LevelActor *)(void *)obj)->animationMatrices) = (void *)(0));
 #line 230
@@ -235,11 +236,11 @@ void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *
     ((((LevelActor *)(void *)obj)->shadow) = (void *)(0));
 #line 232
     ((LevelActor *)(void *)obj)->state13B = 0;
-    ((LevelActor *)(void *)obj)->flags |= 0x10000;
-    ((LevelActor *)(void *)obj)->flags |= 0x20000;
-    if (((struct ActorDefinitionFlagsView *)(((LevelActor *)(void *)obj)->definition))->kind == 0 || (((LevelActor *)(void *)obj)->flags & 1)) {
+    BITS_SET(((LevelActor *)(void *)obj)->flags, 0x10000U);
+    BITS_SET(((LevelActor *)(void *)obj)->flags, 0x20000U);
+    if (((struct ActorDefinitionFlagsView *)(((LevelActor *)(void *)obj)->definition))->kind == 0 || ((u32)((LevelActor *)(void *)obj)->flags & 1U)) {
 #line 236
-        ((LevelActor *)(void *)obj)->flags &= ~0x20000;
+        BITS_CLEAR(((LevelActor *)(void *)obj)->flags, 0x20000U);
     }
     lean = 0;
     delay = 0;
@@ -258,11 +259,11 @@ void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *
 #line 252
     if (delay != 0) {
         ((LevelActor *)(void *)obj)->currentTrack.time = (f32)delay;
-        ((LevelActor *)(void *)obj)->flags &= ~0x400;
+        BITS_CLEAR(((LevelActor *)(void *)obj)->flags, 0x400U);
     }
-    ((LevelActor *)(void *)obj)->lightSerial = (s32)((u32)Statinst_AdvanceResourceKey() << 10);
+    ((LevelActor *)(void *)obj)->lightSerial = (s32)((u32)Statinst_AdvanceResourceKey() << 10U);
     ((LevelActor *)(void *)obj)->litModel = 0;
-    if (((LevelActor *)(void *)obj)->flags & 8) {
+    if ((u32)((LevelActor *)(void *)obj)->flags & 8U) {
         ((((LevelActor *)(void *)obj)->behavior.draw) = (Gobjinst_DrawTeamMaskedModel));
 #line 259
         ((LevelActor *)(void *)obj)->lighting[0] = g_defaultParticleLighting;
@@ -294,10 +295,10 @@ s32 Gobjinst_ChooseAnimationVariant(LevelActor *owner, s32 animationKind, s32 ex
     s32 total;
     s32 original;
 
-    if (!(owner->flags & 0x40000)) {
+    if (!((u32)owner->flags & 0x40000U)) {
         goto fail;
     }
-    resource = Cache_RequestResource(0, (u32)owner->resource,
+    resource = (void **)Cache_RequestResource(0, (u32)owner->resource,
                              (u32)owner->resource, (u32)owner->resourceFlags,
                              0, 0, 0, (const char *)g_lookupAIAnimTypeAnimObjectInfoText, 1);
     if (resource == 0) {
@@ -305,7 +306,7 @@ s32 Gobjinst_ChooseAnimationVariant(LevelActor *owner, s32 animationKind, s32 ex
     }
     data = GetPackSection(((void *)(*(void **)resource)), 1);
 #line 281
-    entries = &((struct MenuTextOwnerView *)(data))->flags;
+    entries = (__typeof__(entries))(void *)((char *)data + offsetof(struct MenuTextOwnerView, flags));
     total = ((s32 *)data)[1];
     count = Defs_FindSortedValue(entries, owner->stateE6, animationKind);
     if (count != -1) {

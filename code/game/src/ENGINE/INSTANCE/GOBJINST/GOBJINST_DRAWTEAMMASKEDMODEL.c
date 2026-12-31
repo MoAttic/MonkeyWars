@@ -34,7 +34,7 @@ void Gobjinst_DrawTeamMaskedModel(LevelActor *actor,
     if (params->drawModel == 0 || params->value == 0) {
         return;
     }
-    LitModel *light = Lighting_RequestLitModel(&actor->lightSerial, &actor->litModel, params->value, NULL, 0, actor,
+    LitModel *light = Lighting_RequestLitModel(&actor->lightSerial, &actor->litModel, (void **)params->value, NULL, 0, actor,
                                                GameObject_BuildLitActorResource);
     Geometry_DrawModelResource(((void **)(params->value)), ((void *)(actor->animationMatrices)), 1, 0, light, actor->renderPass);
 }

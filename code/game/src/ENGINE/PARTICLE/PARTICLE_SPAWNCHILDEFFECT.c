@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
@@ -58,7 +59,7 @@ reset_state:
         resource = ((char *)(actor->owner));
 #line 54
         if (resource != 0 && *(u8 *)resource == 1 &&
-            (((LevelActor *)(void *)(resource))->flags & 0x300000) != 0) {
+            ((u32)((LevelActor *)(void *)(resource))->flags & 0x300000U) != 0) {
             Player_SetPlayerState(((SharedPlayer *)(((LevelActor *)(void *)(resource))->behavior.animation)), resource, 2);
 #line 57
         }
@@ -116,7 +117,7 @@ void Particle_SpawnChildEffect(Shared_Particle *actor, s32 model, s32 spawnMode,
     CollisionResult scratch;
     void *parent;
 
-    if (actor->desc->flags & 0x10) {
+    if ((u32)actor->desc->flags & 0x10U) {
 #line 114
         direction = g_currentActorInstance.direction;
     } else {
@@ -145,5 +146,5 @@ void Particle_SpawnChildEffect(Shared_Particle *actor, s32 model, s32 spawnMode,
     }
     Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor->owner, actor->ownerId, actor->target, model,
 #line 139
-                  direction, rotation, point, 0, spawnMode, flags | (actor->flags & 0x200006));
+                  direction, rotation, point, 0, spawnMode, (s32)((u32)flags | BITS_OF(actor->flags, 0x200006U)));
 }

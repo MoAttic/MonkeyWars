@@ -315,7 +315,7 @@ static bool spawn_blood_fits(const EffectSpawn *spawn) {
 
 /* Rolls the chance of a template. One that is sure rolls nothing. */
 static bool spawn_chance_hits(const EffectSpawn *spawn) {
-    const s32 chance = spawn_general(spawn)->chance;
+    const s32 chance = (s32)spawn_general(spawn)->chance;
     return chance == 100 || Graphu64_NextRandom() % 1000 + 1 <= chance * 10;
 }
 

@@ -2101,8 +2101,8 @@ int main(void) {
     check_trials_continue();
     check_new_game_continue();
     check_way_back();
+    check_fixed_melee(); /* its refused kit leaves the character page open, which the next check opens afresh */
     check_fixed_loadout();
-    check_fixed_melee();
     check_no_selection();
     check_rack_edges();
     check_arm_rack();

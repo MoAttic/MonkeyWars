@@ -21,7 +21,7 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "test_check.h"
-#include "ui/portrait_key.h"
+#include "ui/weapon_icon.h"
 #include "ui/mwui_input.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
@@ -192,7 +192,7 @@ static void loadout_comes_back(void) {
     for (int way = 0; way < 2; way++) {
         Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_LOADOUT, 0) == MOTECH_OK && top() == UI_SELECT_OWNER_EQUIPMENT, "it opens");
         const UI_SelectLoadout *rack = racks();
-        Test_Check(rack->badge[EQUIP_MELEE_COLUMN] == UI_BADGE_WARHAMMER, "the melee slot shows the Warhammer");
+        Test_Check(rack->badge[EQUIP_MELEE_COLUMN] == WEAPON_ICON_WARHAMMER, "the melee slot shows the Warhammer");
         for (int column = EQUIP_FIRST_GUN; column < EQUIP_ITEM_COLUMNS; column++) {
             const bool free = run->seat[0].weapon[column] == TRIALS_NO_WEAPON;
             Test_Check(free ? rack->badge[column] == -1 : rack->badge[column] > 0, "an empty slot shows empty and a weapon its badge");

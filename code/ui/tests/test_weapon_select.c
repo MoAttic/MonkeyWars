@@ -107,7 +107,7 @@ int prompt_strap(const char *words, char *out, size_t capacity) {
 static void seat_players(int players, int turn, int column) {
     s_game = (UI_SelectState){0};
     for (int i = 0; i < players; i++) {
-        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = i >= turn, .column = column, .badge = {169, 171, 179, 154, 152, WEAPON_ICON_WARHAMMER}, .item = "SHOTGUN"};
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = i >= turn, .column = column, .badge = {WEAPON_ICON_WARHAMMER, 169, 171, 179, 154, 152}, .item = "SHOTGUN"};
     }
 }
 
@@ -202,7 +202,7 @@ static void check_layout(void) {
     }
 }
 
-/** Checks that a picture is cut into the steel of a slot: a light edge, a dark edge and a floor in its own proportion, inside the slot. */
+/** Checks that a picture is cut into the steel of a slot once, in its own proportion and inside the slot. */
 static void check_cut(const char *key, int slot) {
     const MwuiBox *row = box_of(UI_SelectEquipRow(0, slot));
     int cuts = 0;
@@ -216,7 +216,7 @@ static void check_cut(const char *key, int slot) {
         Test_Check(node->fit == MWUI_FIT_CONTAIN && node->rgb != 0, "a cut keeps the proportion of its shape and has a colour of the steel");
         Test_Check(row && at.x0 >= row->rect.x0 && at.x1 <= row->rect.x1 && at.y0 >= row->rect.y0 && at.y1 <= row->rect.y1, "and lies in its slot");
     }
-    Test_Check(cuts == 3, "a weapon is cut into the steel and nothing lies on it");
+    Test_Check(cuts == 1, "a weapon is cut into the steel once, with no copy beside it for an edge");
 }
 
 /** Counts the boxes of a colour in a slot of the first corner. */
@@ -264,10 +264,29 @@ static void check_icons(void) {
         check_cut(UI_ART_INK_OK, UI_SELECT_EQUIP_COLUMNS);
         Test_Check(lights_of(column, STEEL_AMBER) == swung, "the light under a melee weapon is amber");
     }
+    Test_Check(UI_SELECT_EQUIP_MELEE == 0 && box_of(UI_SelectEquipRow(0, 0))->rect.y0 < box_of(UI_SelectEquipRow(0, 1))->rect.y0,
+               "the melee weapon stands over the guns");
     seat_players(1, 0, 0);
     s_game.loadout[0].badge[2] = 1;
     solve(window);
     Test_Check(box_of(UI_SelectEquipRow(0, 2)) != nullptr, "a badge of no weapon closes no page");
+}
+
+/** The keycap of each strap has its middle on that of the round socket: 69.5 cells from the left edge of the page, as far from the right
+ * one, and 111.5 down. The words end short of it. */
+static void check_sockets(void) {
+    static constexpr float ACROSS = 69.5f, DOWN = 111.5f;
+    for (int side = 0; side < 2; side++) {
+        static const RackStrap strap = {.words = "select.default", .id = UI_SELECT_ID_EQUIP_DEFAULT};
+        MwuiNode nodes[RACK_STRAP_NODES];
+        (void)Rack_Strap(&strap, side, nodes);
+        const MwuiCells words = nodes[0].cells, cap = nodes[1].cells, button = nodes[2].cells;
+        const float middle = side == 0 ? ACROSS : (float)MWUI_PAGE_COLUMNS - ACROSS;
+        Test_Check(near(cap.x + 0.5f * cap.w, middle, 1e-3f) && near(cap.y + 0.5f * cap.h, DOWN, 1e-3f), "a keycap stands in the middle of its socket");
+        Test_Check(near(words.y + 0.5f * words.h, DOWN, 1e-3f), "at the height of the words");
+        Test_Check(side == 0 ? words.x + words.w <= cap.x : words.x >= cap.x + cap.w, "which end short of it");
+        Test_Check(button.x <= fminf(words.x, cap.x) && button.x + button.w >= fmaxf(words.x + words.w, cap.x + cap.w), "and a press on either counts");
+    }
 }
 
 /** Racks of one to twelve slots on either side: every icon has a wire that starts at it, whose pieces meet and that ends at one point. */
@@ -387,6 +406,7 @@ int main(void) {
     check_layout();
     check_slots();
     check_icons();
+    check_sockets();
     check_any_slots();
     check_focus();
     check_turn_passes();

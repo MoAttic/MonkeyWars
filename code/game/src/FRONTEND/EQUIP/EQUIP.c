@@ -11,7 +11,7 @@
 #include "PORT/QUICKMATCH.H"
 #include "TYPES.H"
 #include "assets/pack_arsenal.h"
-#include "ui/portrait_key.h"
+#include "ui/weapon_icon.h"
 
 /** The weapons a player record holds. */
 enum { LOAD_WEAPONS = 22 };
@@ -68,7 +68,7 @@ static const u8 k_columnLevels[EQUIP_ITEM_COLUMNS] = {0, 1, 2, 5, 6, 4};
 static_assert(sizeof((EquipmentPanel *)0)->values == EQUIP_ITEM_COLUMNS * sizeof(s32), "a panel has a value for every column");
 
 /** The melee weapon of the cartridge that every fighter may carry. It turns as the model of its reward, as the guns do. */
-static const EquipEntry k_meleeItems[] = {{UI_BADGE_WARHAMMER, 5034, WEAPON_MELEE_WARHAMMER, "WARHAMMER"}};
+static const EquipEntry k_meleeItems[] = {{WEAPON_ICON_WARHAMMER, 5034, WEAPON_MELEE_WARHAMMER, "WARHAMMER"}};
 
 /** One item table of the free rack. */
 typedef struct LoadTable {

@@ -60,7 +60,7 @@ enum { EQUIP_ITEMS = 15 };
 
 /** An item of a column of the loadout page: a weapon of the cartridge or of a pack. */
 typedef struct EquipItem {
-    s32 badge;         /* its picture (ui/portrait_key.h): an archive record, that of the Warhammer or the number of a pack weapon */
+    s32 badge;         /* its picture (ui/weapon_icon.h): an archive record, that of the Warhammer or the number of a pack weapon */
     s32 resource;      /* its turning model, 0 for a pack weapon */
     s32 weapon;        /* its weapon number */
     const char *label; /* its name */

@@ -37,7 +37,7 @@
 #include "renderer/r_lights.h"
 #include "renderer/r_smoke.h"
 #include "tests/test_check.h"
-#include "ui/portrait_key.h"
+#include "ui/weapon_icon.h"
 
 enum { ZAPPER = PACK_WEAPON_FIRST, BOLT, BROKEN, TWIN, RAZOR, TEK };
 enum { WEAPONS = 6, TRACK_BYTES = 16 + 4 * 28, HELD_FIRE = 0x2000, TOGGLE = 0x4000 };
@@ -690,7 +690,7 @@ static void swings_in_the_loadout(void) {
     const Pack_WeaponSpec before = *razor;
     EquipItem item;
     Test_Check(Equip_ItemCount(EQUIP_MELEE_COLUMN) == 1 && Equip_ItemAt(EQUIP_MELEE_COLUMN, 0, &item) && item.weapon == 0 &&
-                   item.badge == UI_BADGE_WARHAMMER && strcmp(item.label, "WARHAMMER") == 0,
+                   item.badge == WEAPON_ICON_WARHAMMER && strcmp(item.label, "WARHAMMER") == 0,
                "without a pack the column has the Warhammer alone");
     s_weapons[4].hidden = false;
     Com_Text(razor->slot_group, sizeof razor->slot_group, "melee");

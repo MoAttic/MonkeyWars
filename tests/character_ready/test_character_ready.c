@@ -43,7 +43,7 @@
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "test_check.h"
-#include "ui/portrait_key.h"
+#include "ui/weapon_icon.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/player_select.h"
@@ -1106,7 +1106,7 @@ static void check_match_starts(void) {
         int badge;
         const char *name;
     } items[UI_SELECT_EQUIP_COLUMNS] = {
-        {UI_BADGE_WARHAMMER, "WARHAMMER"}, {169, "ASSAULT RIFLE"}, {171, "MAG 60"}, {179, "BOOMERANG"}, {154, "EMACIATOR"}, {152, "GRENADES"}};
+        {WEAPON_ICON_WARHAMMER, "WARHAMMER"}, {169, "ASSAULT RIFLE"}, {171, "MAG 60"}, {179, "BOOMERANG"}, {154, "EMACIATOR"}, {152, "GRENADES"}};
     for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
         Test_Check(act(MWUI_ACT_FOCUS, UI_SelectEquipRow(0, column), 0) == MOTECH_OK, "the cursor walks the rack");
         const UI_SelectLoadout *rack = &shown(UI_SELECT_OWNER_EQUIPMENT)->loadout[0];

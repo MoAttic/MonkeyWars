@@ -144,7 +144,7 @@ typedef struct UI_SelectLoadout {
     bool choosing;
     bool fixed;                          /* the character keeps its own weapons and has no item to turn */
     int column;                          /* the column under the cursor, UI_SELECT_EQUIP_COLUMNS for OK */
-    int badge[UI_SELECT_EQUIP_COLUMNS];  /* the badge of each item (portrait_key.h), -1 for a free slot */
+    int badge[UI_SELECT_EQUIP_COLUMNS];  /* the badge of each item (weapon_icon.h), -1 for a free slot */
     char item[UI_SELECT_TEXT];           /* the name of the item under the cursor, empty on OK */
 } UI_SelectLoadout;
 

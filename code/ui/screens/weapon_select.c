@@ -23,8 +23,8 @@ static_assert(UI_SELECT_EQUIP_ROWS == RACK_ROWS, "every row has a slot of the ra
 
 /* ---- the rack --------------------------------------------------------------------------------------------------- */
 
-/** The lights under the tiles of a rack, column by column: bullets, energy, explosives and the melee weapon, as 0xRRGGBB. */
-static const uint32_t k_ammunition[UI_SELECT_EQUIP_COLUMNS] = {0x5C93D6, 0x5C93D6, 0x74B84E, 0x74B84E, 0xD0603C, STEEL_AMBER};
+/** The lights under the tiles of a rack, column by column: the melee weapon, bullets, energy and explosives, as 0xRRGGBB. */
+static const uint32_t k_ammunition[UI_SELECT_EQUIP_COLUMNS] = {STEEL_AMBER, 0x5C93D6, 0x5C93D6, 0x74B84E, 0x74B84E, 0xD0603C};
 /** The darkness over the bay of a player who waits for the turn. */
 enum { WAITING_DIM = 150 };
 

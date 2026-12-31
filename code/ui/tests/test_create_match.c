@@ -651,7 +651,7 @@ static void check_player_badges(const UI_Assets *assets) {
         s_game = (UI_SelectState){0};
         for (int i = 0; i < players; i++) {
             s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1};
-            s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152, WEAPON_ICON_WARHAMMER}};
+            s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {WEAPON_ICON_WARHAMMER, 169, 171, 179, 154, 152}};
         }
         for (size_t o = 0; o < sizeof owners / sizeof owners[0]; o++) {
             open_page(owners[o]);
@@ -724,7 +724,7 @@ static void check_wide_bays(const UI_Assets *assets) {
     /* From weapon select to character select the bays slide open once the doors have shut, and the badge goes with them. */
     for (int i = 0; i < SELECT_CORNERS; i++) {
         s_game.seat[i].costumes = 3;
-        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152, WEAPON_ICON_WARHAMMER}};
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {WEAPON_ICON_WARHAMMER, 169, 171, 179, 154, 152}};
     }
     open_page(UI_SELECT_OWNER_EQUIPMENT);
     MwuiRect before, now;
@@ -808,7 +808,7 @@ static void check_shapes(const UI_Assets *assets) {
     s_game = (UI_SelectState){0};
     for (int i = 0; i < SELECT_CORNERS; i++) {
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .costumes = 1};
-        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152, WEAPON_ICON_WARHAMMER}};
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {WEAPON_ICON_WARHAMMER, 169, 171, 179, 154, 152}};
     }
     for (int page = 0; page < 2; page++) {
         open_page(page == 0 ? UI_SELECT_OWNER_EQUIPMENT : UI_SELECT_OWNER_CHARACTER);
@@ -970,7 +970,7 @@ static void check_widescreen(const UI_Assets *assets) {
         s_game.open[i] = true;
     for (int i = 0; i < SELECT_CORNERS; i++) {
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = 4 * i, .costumes = 3};
-        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152, WEAPON_ICON_WARHAMMER}};
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {WEAPON_ICON_WARHAMMER, 169, 171, 179, 154, 152}};
     }
     for (size_t p = 0; p < sizeof owners / sizeof owners[0]; p++) {
         open_page(owners[p]);
@@ -2024,7 +2024,7 @@ static void check_wires(const UI_Assets *assets) {
             memset(&s_game, 0, sizeof s_game);
             for (int i = 0; i < SELECT_CORNERS; i++)
                 s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = i == seat, .column = column,
-                                                       .badge = {169, 171, 179, 154, 152, WEAPON_ICON_WARHAMMER}};
+                                                       .badge = {WEAPON_ICON_WARHAMMER, 169, 171, 179, 154, 152}};
             open_page(UI_SELECT_OWNER_EQUIPMENT);
             for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
                 const float w = sizes[s][0], h = sizes[s][1];
@@ -2042,7 +2042,7 @@ static void check_wires(const UI_Assets *assets) {
 static void check_shared_racks(const UI_Assets *assets) {
     memset(&s_game, 0, sizeof s_game);
     for (int i = 0; i < UI_SELECT_PLAYERS; i++)
-        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .column = i / SELECT_CORNERS, .badge = {169, 171, 179, 154, 152, WEAPON_ICON_WARHAMMER}};
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .column = i / SELECT_CORNERS, .badge = {WEAPON_ICON_WARHAMMER, 169, 171, 179, 154, 152}};
     for (int done = 0; done <= SELECT_CORNERS; done++) {
         if (done > 0)
             s_game.loadout[done - 1].choosing = false;
@@ -2091,7 +2091,7 @@ static void check_item_turn(int column) {
 static void check_default(void) {
     memset(&s_game, 0, sizeof s_game);
     for (int i = 0; i < 2; i++)
-        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152, WEAPON_ICON_WARHAMMER}};
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {WEAPON_ICON_WARHAMMER, 169, 171, 179, 154, 152}};
     for (int turn = 0; turn < 2; turn++) {
         s_game.loadout[0].choosing = turn == 0;
         open_page(UI_SELECT_OWNER_EQUIPMENT);
@@ -2117,7 +2117,7 @@ static void check_loadouts(const UI_Assets *assets) {
         for (int column = 0; column <= UI_SELECT_EQUIP_COLUMNS; column++) {
             for (int i = 0; i < SELECT_CORNERS; i++) {
                 s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = i >= turn, .column = column,
-                                                       .badge = {169, 171, 179, 154, 152, WEAPON_ICON_WARHAMMER}};
+                                                       .badge = {WEAPON_ICON_WARHAMMER, 169, 171, 179, 154, 152}};
                 if (column < UI_SELECT_EQUIP_COLUMNS)
                     Test_Text(s_game.loadout[i].item, sizeof s_game.loadout[i].item, "%s", longest);
             }

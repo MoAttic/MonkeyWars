@@ -260,16 +260,16 @@ static void check_words(void) {
     PARALLEL("work", "--no-floors", "--scenarios", "menus");
     Test_Check(strstr(last_words, "--runner-floors") == nullptr, "floors are switched off");
     PARALLEL("work", "--timeout", "45");
-    Test_Check(status_of == 0 && spawn_count == 5 && most_running == 4,
+    Test_Check(status_of == 0 && spawn_count == 9 && most_running == 4,
                "the default scenarios, four at once");
-    says(printed, "5/5 passed");
+    says(printed, "9/9 passed");
     says(last_words, "45 ./runner ");
     Test_Check(setenv("JOBS", "8", 1) == 0, "a wider host");
     PARALLEL("work", "--no-floors");
-    Test_Check(status_of == 0 && most_running == 5, "as many at once as JOBS allows");
+    Test_Check(status_of == 0 && most_running == 8, "as many at once as JOBS allows");
     Test_Check(setenv("JOBS", "2", 1) == 0, "a narrow share of a host");
     PARALLEL("work", "--no-floors");
-    Test_Check(status_of == 0 && spawn_count == 5 && most_running == 2,
+    Test_Check(status_of == 0 && spawn_count == 9 && most_running == 2,
                "never more at once than JOBS allows");
     Test_Check(setenv("JOBS", "soon", 1) == 0, "a bad width");
     PARALLEL("work", "--no-floors");

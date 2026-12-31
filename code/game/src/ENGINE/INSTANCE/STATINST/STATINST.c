@@ -89,8 +89,7 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
     if (selectedResourceKey == -1) {
         if (owner->fade <= 0) {
             owner->fade = 0;
-            owner->flags =
-                (u32)owner->flags | 4U;
+            owner->flags = (__typeof__(owner->flags))((u32)owner->flags | 4U);
             return 0;
         }
         flagsD8Value = owner->flags;

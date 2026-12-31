@@ -16,9 +16,9 @@
  * scenario fails. one exits with the run's own status. A wrong command line exits 2.
  *
  * Without --jobs, parallel runs as many scenarios at once as JOBS says, or 4 when it is unset. */
+#include "client/cl_runner_catalog.h"
 #include "host_checked.h"
 #include "host_run.h"
-#include "client/cl_runner_catalog.h"
 #include "qcommon/com_sha256.h"
 
 #include <dirent.h>
@@ -39,9 +39,12 @@ enum {
     KEY_ROOM = 17,
 };
 
-static const char *const default_scenarios[] = {"4bot-demo-hopeless", "1p-hopeless",
-                                                "2p-splitscreen-hopeless",
-                                                "4p-splitscreen-hopeless", "menus"};
+static const char *const default_scenarios[] = {
+    "4bot-demo-hopeless", "1p-hopeless", "2p-splitscreen-hopeless", "4p-splitscreen-hopeless",
+    "menus",
+    /* g_chickens 8: every chicken on a place of its
+     * own, and none behind the menus. */
+    "chickens-crossroads", "chickens-cathedral", "chickens-hopeless", "chickens-character-select"};
 
 /* Lines a passing run never prints: a frame the menus refused to draw, a refused music track or a
  * closed audio plugin. */
@@ -125,8 +128,8 @@ static int by_name(const void *one, const void *other) {
 typedef char Name[PATH_ROOM / 4];
 
 /** Adds every file below folder whose name ends in one of the endings, relative to top. */
-static void find_files(const char *top, const char *below, const char *const endings[],
-                       Name *found, int *count) {
+static void find_files(const char *top, const char *below, const char *const endings[], Name *found,
+                       int *count) {
     char folder[PATH_ROOM];
     path_to(folder, "%s%s%s", top, *below != '\0' ? "/" : "", below);
     DIR *open_folder = opendir(folder);
@@ -285,8 +288,9 @@ static bool extract_pack(const Options *options, const char *entry) {
     copy_file(options->rom, path);
     path_to(user, "%s/user", staging);
     path_to(path, "%s/log", staging);
-    char *const words[] = {(char *)"--runner", (char *)"menus", (char *)"--runner-steps",
-                           steps,              (char *)"--user-dir", user};
+    char *const words[] = {(char *)"--runner",       (char *)"menus",
+                           (char *)"--runner-steps", steps,
+                           (char *)"--user-dir",     user};
     FILE *log = fopen(path, "w+");
     Host_Require(log != nullptr, path);
     const long process = start_runner(options, words, 6, log, log);
@@ -529,8 +533,7 @@ static void end_run(const Options *options, const Run *run, FILE *rows) {
     (void)printf("  %-12s %-26s %6.2fs  %s\n", label, run->scenario, run->seconds, summary);
     (void)fprintf(rows, "{\"scenario\": ");
     json_text(rows, run->scenario);
-    (void)fprintf(rows, ", \"rc\": %d, \"seconds\": %.2f, \"report\": ", run->status,
-                  run->seconds);
+    (void)fprintf(rows, ", \"rc\": %d, \"seconds\": %.2f, \"report\": ", run->status, run->seconds);
     json_text(rows, report);
     (void)fputs(", \"summary\": ", rows);
     json_text(rows, summary);
@@ -622,8 +625,8 @@ static int run_parallel(const char *checkout, Options *options, const char *root
         runs[i] = (Run){.scenario = options->scenarios[i]};
     int jobs = options->jobs;
     if (jobs == 0)
-        jobs = options->scenario_count < options->widest ? options->scenario_count
-                                                         : options->widest;
+        jobs =
+            options->scenario_count < options->widest ? options->scenario_count : options->widest;
 
     char results[PATH_ROOM];
     char reports[PATH_ROOM];

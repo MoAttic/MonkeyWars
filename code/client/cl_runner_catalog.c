@@ -446,7 +446,7 @@ static const RunnerScenario scenarios[] = {
     {"chickens-demo-stronghold", "Chickens In The Mist on Stronghold", "8 chickens wander a demo of 3 bots on STRONGHOLD",
      RUNNER_SUITE_DEMO, 0, 0, 1, ATTRACT(3, 33), chicken_demo_steps, "Main Menu, console, attract demo"},
     /* Crossroads and Hopeless have next to no region polygon under their graph and Cathedral has one everywhere. An empty level
-     * stands behind Character Select. tests/e2e/chickens plays them. */
+     * stands behind Character Select. run_scenarios plays them in its standard set. */
     {"chickens-crossroads", "Chickens In The Mist on Crossroads", "8 chickens in a match on CROSSROADS", RUNNER_SUITE_GAMEPLAY,
      0, 0, 1, QUICK(1, RUNNER_LEVEL_CROSSROADS, NO_LIMIT, SEATS(0, 3, 8, 5)), chicken_arena_steps, "8 chickens, 1 view"},
     {"chickens-cathedral", "Chickens In The Mist on Cathedral", "8 chickens in a match on CATHEDRAL", RUNNER_SUITE_GAMEPLAY,

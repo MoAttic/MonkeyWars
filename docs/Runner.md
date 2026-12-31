@@ -6,14 +6,8 @@ packaged. Every program links `cl_runner.c`, which runs no scenario unless `--ru
 
 ## Running it
 
-The runner is run by hand, with your own cartridge copy. The screen and match rules of its scenarios are unit tests in
-`tests/runner_flows`. One CTest entry plays the game: `chicken_smoke` (`tests/e2e/chickens`) starts matches with
-`g_chickens 8` on levels 2, 4 and 27 and walks to Character Select, and fails on a crash, a missing chicken or two on one spot. It takes the
-USA v1.1 ROM of `RAGE_TEST_ROM` or `RAGE_DECOMP_ROM` and skips without one:
-
-```sh
-RAGE_TEST_ROM=/path/to/rom.z64 ctest --test-dir build/linux-x86_64-release -R '^chicken_smoke$' --output-on-failure
-```
+The runner is run by hand, with your own cartridge copy. No CTest entry plays the game. The screen and match rules of
+its scenarios are unit tests in `tests/runner_flows`.
 
 The run root keeps one read only copy of the packs. Each run links to it from its own folder under `runs/`, removed on
 a pass and kept on a failure. The tool is `run_scenarios` (`ci/runner/run_scenarios.c`), which every test build
@@ -31,6 +25,18 @@ Several at once, with a summary in `<work>/parallel-summary.json`:
 build/linux-x86_64-release/run_scenarios . parallel --run-root /path/to/root \
   --runner build/linux-x86_64-release/monkeywars_runner --rom /path/to/rom.z64 --work /path/to/work \
   --scenarios menus 4p-splitscreen-hopeless
+```
+
+With no `--scenarios` it plays a standard set, which holds the smoke of the chickens: matches with `g_chickens 8` on
+levels 2, 4 and 27 and the way to Character Select. A crash, a missing chicken, two on one spot or one behind the menus
+fails it. After a change of the chickens or of what a level load runs, play the four alone, with the setting on from the
+first level that loads:
+
+```sh
+build/linux-x86_64-release/run_scenarios . parallel --run-root /path/to/root \
+  --runner build/linux-x86_64-release/monkeywars_runner --rom /path/to/rom.z64 --work /path/to/work --timeout 900 \
+  --scenarios chickens-crossroads chickens-cathedral chickens-hopeless chickens-character-select \
+  --extra +set g_chickens 8
 ```
 
 Other commands:

@@ -168,10 +168,10 @@ static void run(const char *command, const char *const words[]) {
 }
 
 #define PARALLEL(work, ...)                                                                        \
-    run("parallel", (const char *const[]){"--runner", "./runner", "--rom", "fake.z64", "--work",  \
+    run("parallel", (const char *const[]){"--runner", "./runner", "--rom", "fake.z64", "--work",   \
                                           work, "--run-root", "root", __VA_ARGS__, nullptr})
 #define ONE(...)                                                                                   \
-    run("one", (const char *const[]){"--run-root", "root", "--runner", "./runner", "--rom",       \
+    run("one", (const char *const[]){"--run-root", "root", "--runner", "./runner", "--rom",        \
                                      "fake.z64", __VA_ARGS__, nullptr})
 
 static const char *summary_of(const char *work) {
@@ -232,9 +232,9 @@ static void check_cache(void) {
     Test_Check(strcmp(first, other) == 0, "the same inputs, the same key");
 
     Test_Check(rename("fake.z64", "moved.z64") == 0, "the ROM moves");
-    run("parallel", (const char *const[]){"--runner", "./runner", "--rom", "moved.z64", "--work",
-                                          "work 7", "--run-root", "root", "--scenarios", "menus",
-                                          nullptr});
+    run("parallel",
+        (const char *const[]){"--runner", "./runner", "--rom", "moved.z64", "--work", "work 7",
+                              "--run-root", "root", "--scenarios", "menus", nullptr});
     Test_Check(status_of == 0 && rename("moved.z64", "fake.z64") == 0, "the ROM returns");
     says(printed, "cache hit");
     says(summary_of("work 7"), "\"passed\": 1");
@@ -358,8 +358,8 @@ static void check_command_line(void) {
 
 /** An empty root and a checkout with one packaging source. */
 static void write_inputs(void) {
-    static const char *const made[] = {"root", "checkout", "work", "work1", "work2",
-                                       "work3", "work4",   "work5", "work 7"};
+    static const char *const made[] = {"root",  "checkout", "work",  "work1", "work2",
+                                       "work3", "work4",    "work5", "work 7"};
     for (size_t i = 0; i < sizeof made / sizeof *made; i++)
         remove_tree(made[i]);
     make_folders("checkout/packaging/native");
@@ -370,11 +370,25 @@ static void write_inputs(void) {
     Test_Check(chmod("runner", 0755) == 0, "the runner is a program");
 }
 
+/** The set that a run with no names plays starts chickens in the arenas that once had none, and
+ * walks the menus with them. */
+static void check_standard_set(void) {
+    static const char *const wanted[] = {"chickens-crossroads", "chickens-cathedral",
+                                         "chickens-hopeless", "chickens-character-select"};
+    for (size_t i = 0; i < sizeof wanted / sizeof *wanted; i++) {
+        bool held = false;
+        for (size_t k = 0; k < sizeof default_scenarios / sizeof *default_scenarios; k++)
+            held = held || strcmp(default_scenarios[k], wanted[i]) == 0;
+        Test_Check(held, wanted[i]);
+    }
+}
+
 int main(int argc, char **argv) {
     Test_Check(argc == 2, "a work folder");
     tool_test_folder(argv[1]);
     Test_Check(chdir(argv[1]) == 0 && unsetenv("JOBS") == 0, "the work folder is entered");
     write_inputs();
+    check_standard_set();
     check_cache();
     check_words();
     check_failures();

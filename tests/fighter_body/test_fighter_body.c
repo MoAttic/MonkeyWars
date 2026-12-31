@@ -61,6 +61,9 @@ static CVector3 s_heard;
 static const void *s_speaker; /* the player whose own sound it is */
 enum { CAST = 40 }; /* more characters than looks are kept loaded */
 static bool s_held[CAST];
+static bool s_shown[CAST]; /* the models of the bays that are held */
+enum { STAR = 7 };         /* the place in the cast of the one with a model for its bay */
+static const uint32_t BAY_KEY = GEOMETRY_PACK_KEY + 0x100000u + PACK_CHARACTER_FIRST;
 static Pack_Character s_cast[CAST];
 static int s_broken = -1; /* the place in the cast of a character that does not load */
 static int s_tries;       /* how often it was tried */
@@ -92,7 +95,10 @@ int Pack_FighterLoad(const MoTechVfs *vfs, const Pack_Character *character, Pack
         return MOTECH_ERR_FORMAT;
     }
     static R_Vertex top = {.position = {0, 2.0432f, 0}}; /* a feather over the head */
+    static R_Vertex crest = {.position = {0, 3.0f, 0}};
     *out = (Pack_Fighter){.joint_count = JOINTS, .model = {.bone_count = JOINTS, .vertices = &top, .vertex_count = 1}};
+    if (character == &s_cast[STAR])
+        out->preview_model = (Pack_Model){.bone_count = JOINTS, .vertices = &crest, .vertex_count = 1};
     return MOTECH_OK;
 }
 void Pack_FighterFree(Pack_Fighter *fighter) {
@@ -110,18 +116,24 @@ void R_ModelRelease(R_ModelHandle model) {
     Test_Check(model != R_MODEL_INVALID, "a registered model is given back");
     s_models--;
 }
+/* Where a key is noted: among the models of the matches or among those of the bays. */
+static bool *held_at(uint32_t key) {
+    const bool bay = key >= BAY_KEY;
+    const uint32_t place = key - (bay ? BAY_KEY : GEOMETRY_PACK_KEY + PACK_CHARACTER_FIRST);
+    Test_Check(place < CAST && (!bay || place == STAR), "a key is that of a look, and only one look has a model for its bay");
+    return bay ? &s_shown[place] : &s_held[place];
+}
 void Geometry_ModelAdopt(uint32_t key, R_ModelHandle handle, struct Pack_Model *model) {
-    const uint32_t place = key - (GEOMETRY_PACK_KEY + PACK_CHARACTER_FIRST);
     Test_Check(handle != R_MODEL_INVALID, "the worker registered the model");
-    Test_Check(place < CAST && !s_held[place] && model != NULL, "the look takes its own model key");
-    s_held[place] = true;
+    Test_Check(!*held_at(key) && model != NULL, "the look takes its own model key");
+    *held_at(key) = true;
 }
 bool Geometry_ModelHeld(uint32_t key) {
-    return s_held[key - (GEOMETRY_PACK_KEY + PACK_CHARACTER_FIRST)];
+    return *held_at(key);
 }
 void Geometry_ModelDrop(uint32_t key) {
-    s_models--;
-    s_held[key - (GEOMETRY_PACK_KEY + PACK_CHARACTER_FIRST)] = false;
+    s_models -= *held_at(key);
+    *held_at(key) = false;
 }
 void Geometry_ModelBlockWrite(void *pack, uint32_t key) {
     memcpy(pack, &key, sizeof key);
@@ -258,6 +270,7 @@ MenuScissorRect g_menuPlayerScissorRects[4] = {{18, 15, 52, 94}, {232, 15, 267, 
 CharacterRosterRow g_frontendKeyEntries[17];
 static float s_view[16];
 static const float (*s_drawn)[16];
+static uint32_t s_drawn_key; /* of the model that the last bay drew */
 
 s32 Fighter_RosterRow(s32 number) {
     return number;
@@ -286,7 +299,8 @@ void Combine_ConfigurePrimitiveRenderFlags(s32 flags) {
 void Geometry_InitializeModelRenderState(void) {
 }
 void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 variation) {
-    (void)resource, (void)segment, (void)lit, (void)variation;
+    (void)segment, (void)lit, (void)variation;
+    memcpy(&s_drawn_key, ((const CacheResourceNode *)resource)->data, sizeof s_drawn_key);
     Test_Check(lights == &s_light, "a portrait takes the light of a bay");
     Test_Check(s_owner != NULL, "the poses of a portrait have an owner");
     s_drawn = matrix;
@@ -392,6 +406,36 @@ static void check_preview(void) {
     Test_Check(fabsf(nose_x[2] - nose_x[0] - 0.25f * bay_w) < 1.0f, "a move to the right in shares of the width");
     Test_Check(fabsf(nose_y[0] - nose_y[2] - 0.125f * bay_h) < 1.0f, "and up in shares of the height");
     Test_Check(face[3] > face[0] && fabsf(nose_x[3] - nose_x[0]) < 1.0f, "a turn takes the face to the right, the head stays");
+}
+
+/* A look with a model of its own for the bays shows that there and the other one in a match. A look with one model shows it in both. */
+static void check_shown(SharedPlayer *player) {
+    static const int looks[] = {0, STAR};
+    const u16 worn = player->record->look;
+    float size[2];
+    for (int i = 0; i < 2; i++) {
+        const int number = PACK_CHARACTER_FIRST + looks[i];
+        const uint32_t match = GEOMETRY_PACK_KEY + (uint32_t)number;
+        FighterBody body;
+        uint32_t key;
+        Test_Check(Fighter_Ready(number) && s_shown[STAR] == (i == 1), "the model of a bay comes and goes with its look");
+        Fighter_DrawPortrait(number, 0, 0.0f);
+        Test_Check(s_drawn_key == (i ? BAY_KEY + STAR : match), "the bay draws the preview model, or the one model there is");
+        size[i] = s_drawn[0][5]; /* the height of a metre in the bay */
+        Fighter_LeavePortrait(0);
+        player->record->look = (u16)(looks[i] + 1);
+        Fighter_Placed(player);
+        Test_Check(Fighter_BodyOf(player, &body), "the look plays a match");
+        memcpy(&key, ((const CacheResourceNode *)body.resource)->data, sizeof key);
+        Test_Check(key == match, "a match draws the model of the matches");
+    }
+    Test_Check(size[1] < size[0], "the bay fits the crest of the preview model and not the lower crown of the other");
+    /* A live reload releases every model. A look that lost only the one of its bay is read again too. */
+    s_shown[STAR] = false;
+    s_models--;
+    Test_Check(Fighter_Ready(PACK_CHARACTER_FIRST + STAR) && s_shown[STAR], "the bay gets its model back");
+    player->record->look = worn;
+    Fighter_Placed(player);
 }
 
 static CVector3 on(const float m[16], float x, float y, float z) {
@@ -704,11 +748,12 @@ int main(void) {
     Test_Check(Fighter_Ready(near), "a good look is ready");
     check_bays();
     check_preview();
+    check_shown(&player);
     check_wheel();
     check_reload();
     Fighter_Shutdown();
     Test_Check(s_models == 0 && s_rigs == 0, "and gives every model back to the renderer and every rig to the plugin");
     for (int i = 0; i < CAST; i++)
-        Test_Check(!s_held[i], "shutdown releases every model");
+        Test_Check(!s_held[i] && !s_shown[i], "shutdown releases every model");
     return 0;
 }

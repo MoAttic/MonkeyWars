@@ -77,6 +77,8 @@ static constexpr float SWING_LEAN = 0.78539816f; /* 45 degrees: a blade in a fis
 static constexpr CVector3 GUN_GRIP = {-12.0f, 0.0f, 72.0f};
 static constexpr float PORTRAIT_DEPTH = 100.0f; /* before the camera of the menu, as the portraits of the cartridge stand */
 
+static constexpr uint32_t PREVIEW_KEY = GEOMETRY_PACK_KEY + 0x100000u; /* model keys of the bays, above those of the matches */
+
 typedef uint32_t Record[16];
 
 /* A pack character, loaded once and shared by all who wear it. */
@@ -84,7 +86,8 @@ typedef struct Look {
     Pack_Fighter fighter;
     FighterRig *rig;
     uint32_t used; /* the turn it was last asked for */
-    float top;     /* the highest vertex at rest, in metres */
+    float top;     /* the highest vertex of what a bay shows at rest, in metres */
+    bool previewed; /* a bay shows a model of its own */
 } Look;
 
 /* One wearer: a player of the match or a bay of the menu. */
@@ -126,7 +129,7 @@ static struct Reading {
     int number; /* 0 while none is read or waits to be taken */
     const Pack_Character *character;
     Look *look; /* its place, which has no rig until the look is taken */
-    R_ModelHandle model;
+    R_ModelHandle model, preview; /* preview is invalid for a look whose bay shows the model of the matches */
     float top;
     int status;
     char why[256];
@@ -180,6 +183,8 @@ static void drop_look(int number) {
     }
     if (look->rig != NULL) {
         Geometry_ModelDrop(GEOMETRY_PACK_KEY + (uint32_t)number);
+        if (look->previewed)
+            Geometry_ModelDrop(PREVIEW_KEY + (uint32_t)number);
         FighterRig_Destroy(look->rig);
         Pack_FighterFree(&look->fighter);
         s_looks_loaded--;
@@ -224,7 +229,7 @@ void Fighter_Bind(const MoTechAnimationApi *animation, const MoTechPhysicsApi *p
     Fighter_FallenBind(physics);
 }
 
-/* Worker body: the files, the highest vertex and the model with its images. The renderer refuses a model
+/* Worker body: the files, the highest vertex and the models with their images. The renderer refuses a model
  * by an invalid handle, which stops the game when the look is taken. */
 static void read_look(void *context) {
     struct Reading *reading = context;
@@ -240,9 +245,14 @@ static void read_look(void *context) {
     reading->status = status;
     if (status != MOTECH_OK)
         return;
-    for (uint32_t v = 0; v < fighter->model.vertex_count; ++v)
-        reading->top = fmaxf(reading->top, fighter->model.vertices[v].position[1]);
+    const bool previewed = fighter->preview_model.vertex_count != 0;
+    const Pack_Model *shown = previewed ? &fighter->preview_model : &fighter->model;
+    for (uint32_t v = 0; v < shown->vertex_count; ++v)
+        reading->top = fmaxf(reading->top, shown->vertices[v].position[1]);
+    reading->look->previewed = previewed;
     reading->model = R_ModelRegister(&fighter->model);
+    if (previewed)
+        reading->preview = R_ModelRegister(&fighter->preview_model);
 }
 
 static void wait_reading(void) {
@@ -263,7 +273,7 @@ static void begin_look(int number) {
     s_reading.rig = NULL;
     s_reading.clips = 0;
     s_reading.piece_frame = g_gameLoopFrameCount;
-    s_reading.model = R_MODEL_INVALID;
+    s_reading.model = s_reading.preview = R_MODEL_INVALID;
     s_reading.top = 0.0f;
     Sys_JobsSubmitOrRun(jobs, read_look, &s_reading, &s_reading.fence);
 }
@@ -284,6 +294,8 @@ static void drop_reading(void) {
     FighterRig_Destroy(s_reading.rig);
     if (s_reading.model != R_MODEL_INVALID)
         R_ModelRelease(s_reading.model);
+    if (s_reading.preview != R_MODEL_INVALID)
+        R_ModelRelease(s_reading.preview);
     Pack_FighterFree(&s_reading.look->fighter);
     *s_reading.look = (Look){0};
     s_reading.number = 0;
@@ -304,6 +316,8 @@ static void take_look(void) {
     s_reading.number = 0;
     make_room();
     Geometry_ModelAdopt(GEOMETRY_PACK_KEY + (uint32_t)number, s_reading.model, &look->fighter.model);
+    if (look->previewed)
+        Geometry_ModelAdopt(PREVIEW_KEY + (uint32_t)number, s_reading.preview, &look->fighter.preview_model);
     look->rig = s_reading.rig;
     look->top = s_reading.top;
     look->used = ++s_look_turn;
@@ -345,7 +359,8 @@ static Look *loaded_look(int number) {
         G_Fatal("Fighter: %d is no pack character", number);
     const size_t slot = (size_t)(number - PACK_CHARACTER_FIRST);
     Look *look = slot < s_look_slots ? s_looks[slot] : NULL;
-    const bool loaded = look != NULL && look->rig != NULL && Geometry_ModelHeld(GEOMETRY_PACK_KEY + (uint32_t)number);
+    const bool loaded = look != NULL && look->rig != NULL && Geometry_ModelHeld(GEOMETRY_PACK_KEY + (uint32_t)number) &&
+                        (!look->previewed || Geometry_ModelHeld(PREVIEW_KEY + (uint32_t)number));
     return loaded && !hidden(number) ? look : NULL;
 }
 
@@ -409,8 +424,8 @@ bool Fighter_WheelReady(int number) {
     return ask_look(number);
 }
 
-/* Makes a seat ready to wear a look, with a fresh pose. */
-static void dress(Seat *seat, int number, const Look *look) {
+/* Makes a seat ready to wear a look, with a fresh pose. first is the key that its models count from. */
+static void dress(Seat *seat, int number, const Look *look, uint32_t first) {
     if (seat->pose != NULL && seat->number == number) {
         FighterPose_Reset(seat->pose);
         return;
@@ -420,7 +435,7 @@ static void dress(Seat *seat, int number, const Look *look) {
     seat->body = calloc(look->fighter.joint_count, sizeof *seat->body);
     if (seat->body == NULL || FighterPose_Create(look->rig, &seat->pose) != MOTECH_OK)
         G_Fatal("Fighter: no memory for the pose of character %d", number);
-    Geometry_ModelBlockWrite(seat->block, GEOMETRY_PACK_KEY + (uint32_t)number);
+    Geometry_ModelBlockWrite(seat->block, first + (uint32_t)number);
     seat->node = (CacheResourceNode){.data = seat->block, .references = 1, .flags = NODE_IN_USE};
 }
 
@@ -432,7 +447,7 @@ static Seat *seat_of(const SharedPlayer *player) {
 
 /* Dresses the seat of a player that stands where it starts. */
 static void wear(SharedPlayer *player, Seat *seat, int number, const Look *look) {
-    dress(seat, number, look);
+    dress(seat, number, look, GEOMETRY_PACK_KEY);
     seat->player = player;
     seat->frame = g_gameFrameCounter;
     seat->health = player->health;
@@ -798,7 +813,7 @@ void Fighter_DrawPortrait(int number, int seat, float turn) {
         G_Fatal("Fighter_DrawPortrait: character %d is not ready", number);
     const bool fresh = bay->pose == NULL || bay->number != number;
     if (fresh) {
-        dress(bay, number, look);
+        dress(bay, number, look, look->previewed ? PREVIEW_KEY : GEOMETRY_PACK_KEY);
         bay->frame = g_gameFrameCounter;
     }
     const FighterInput input = {.grounded = true, .portrait = true};

@@ -80,7 +80,7 @@ typedef struct Pack_Preview {
     float right, up; /* a move in shares of the width and the height of the bay */
 } Pack_Preview;
 
-/** One character of a pack, with the pack paths of its model and, when it has one, its portrait. */
+/** One character of a pack, with the pack paths of its model and of each file that it may leave out, which is empty then. */
 typedef struct Pack_Character {
     Pack_Preview preview;
     uint16_t order;             /* the place in the menu */
@@ -90,6 +90,8 @@ typedef struct Pack_Character {
     char title[40], pack[PACK_ID_BYTES], id[PACK_ID_BYTES];
     char name[PACK_NAME_BYTES]; /* "<pack>:<id>" */
     char model[160], portrait[160];
+    char preview_model[160]; /* what a bay shows in place of model, on the same rig */
+    char preview_clips[160]; /* the clips document whose portrait the bay plays, only beside a preview_model */
 } Pack_Character;
 
 /** Tells whether the menus and the draws offer a character. */

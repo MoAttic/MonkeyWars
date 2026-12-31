@@ -82,6 +82,10 @@ static void pack(const char *user, const char *rel, const char *id, int arenas, 
 #define HAND(id, order, file)                                                                                          \
     "{\"id\":\"" id "\",\"title\":\"Hand\",\"order\":" order ",\"model\":\"models/zest/" file                             \
     ".glb\",\"moves\":[\"idle_breath\"]}"
+/* A hand with more members, whose model of the matches is the scout. */
+#define SHOWN(id, order, more)                                                                                         \
+    "{\"id\":\"" id "\",\"title\":\"Hand\",\"order\":" order ",\"model\":\"models/zest/scout.glb\","                    \
+    "\"moves\":[\"idle_breath\"]," more "}"
 #define GROUND(id, order)                                                                                              \
     "{\"id\":\"" id "\",\"title\":\"Ground\",\"order\":" order ",\"level\":\"levels/zest/" id                             \
     "/level.json\",\"modes\":[\"frag\"]}"
@@ -96,7 +100,11 @@ static void patchy_pack(const char *user)
         HAND("late", "1", "scout") ","
         SEEN("guard", "4", "{\"yaw\":-12.5,\"zoom\":1.25,\"up\":0.1},\"boss\":true") ","
         SEEN("far", "5", "{\"zoom\":9}") "," SEEN("odd", "6", "{\"tilt\":1}") "," SEEN("word", "7", "{\"yaw\":\"1\"}") ","
-        SEEN("list", "8", "[]") "," SEEN("maybe", "9", "{},\"boss\":1") ",{\"id\":5}],\"weapons\":[],\"ammo_pools\":[],\"arenas\":["
+        SEEN("list", "8", "[]") "," SEEN("maybe", "9", "{},\"boss\":1") ","
+        SHOWN("star", "10", "\"preview_model\":\"models/zest/high.glb\",\"preview_clips\":\"data/zest/star/show.json\"") ","
+        SHOWN("blank", "11", "\"preview_model\":\"models/zest/gone.glb\"") ","
+        SHOWN("mute", "12", "\"preview_model\":\"models/zest/high.glb\",\"preview_clips\":\"data/zest/mute/show.json\"") ","
+        SHOWN("bare", "13", "\"preview_clips\":\"data/zest/star/show.json\"") ",{\"id\":5}],\"weapons\":[],\"ammo_pools\":[],\"arenas\":["
         GROUND("yard", "0") "," GROUND("pit", "1") "," GROUND("dock", "2") "],\"unlocks\":["
         "{\"id\":\"first\",\"title\":\"First\",\"needs\":{\"of\":\"wins\",\"count\":1},"
         "\"opens\":[{\"list\":\"characters\",\"id\":\"brute\"},{\"list\":\"characters\",\"id\":\"guard\"}]},"
@@ -111,6 +119,8 @@ static void patchy_pack(const char *user)
     Test_Check(zip != nullptr, error);
     add(zip, "data/zest/pack.json", json);
     add(zip, "models/zest/scout.glb", "glb");
+    add(zip, "models/zest/high.glb", "glb");
+    add(zip, "data/zest/star/show.json", "{}");
     add(zip, "levels/zest/yard/level.json", "{}");
     add(zip, "levels/zest/dock/level.json", "{}");
     Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);
@@ -124,9 +134,19 @@ static void check_boss_body(const Pack_Additive *zest)
                "a body for bosses alone loads and is offered nowhere");
 }
 
+/** A character names a model and clips for the bays, or has empty paths there and shows its own. */
+static void check_shown(const Pack_Additive *zest)
+{
+    const Pack_Character *star = &zest->characters[2], *scout = &zest->characters[0];
+    Test_Check(!strcmp(star->id, "star") && !strcmp(star->model, "models/zest/scout.glb") &&
+                   !strcmp(star->preview_model, "models/zest/high.glb") && !strcmp(star->preview_clips, "data/zest/star/show.json"),
+               "a preview model stands beside the model of the matches");
+    Test_Check(!scout->preview_model[0] && !scout->preview_clips[0], "a character with one model has no other");
+}
+
 static void check_patchy(const Pack_Additive *zest)
 {
-    Test_Check(zest && !strcmp(zest->id, "zest") && zest->character_count == 2 &&
+    Test_Check(zest && !strcmp(zest->id, "zest") && zest->character_count == 3 &&
                    !strcmp(zest->characters[0].id, "scout") && zest->characters[0].order == 1 &&
                    !strcmp(zest->characters[1].id, "guard"),
                "a missing file, a second id, a second order and a malformed entry are hidden, the good characters stay");
@@ -134,14 +154,16 @@ static void check_patchy(const Pack_Additive *zest)
                    Pack_ArenaFind("zest:pit") == -1,
                "the arena that is left takes the first free number");
     check_boss_body(zest);
+    check_shown(zest);
     const Pack_Preview own = zest->characters[0].preview, seen = zest->characters[1].preview;
     Test_Check(own.yaw == 0 && own.zoom == 1 && own.right == 0 && own.up == 0, "a character without a preview has its own crop");
     Test_Check(seen.yaw == -12.5f && seen.zoom == 1.25f && seen.right == 0 && seen.up == 0.1f, "a preview is read");
-    static const char *const hidden[] = {"brute", "scout", "late", "far", "odd", "word", "list", "maybe", "", "pit", "yard"};
+    static const char *const hidden[] = {"brute", "scout", "late", "far",  "odd", "word", "list",
+                                         "maybe", "blank", "mute", "bare", "",    "pit",  "yard"};
     Test_Check(zest->hidden_count == sizeof hidden / sizeof hidden[0], "every hidden entry is noted");
     for (size_t i = 0; i < zest->hidden_count; ++i)
         Test_Check(!strcmp(zest->hidden[i].id, hidden[i]) &&
-                       zest->hidden[i].list == (i < 9 ? PACK_LIST_CHARACTERS : PACK_LIST_ARENAS),
+                       zest->hidden[i].list == (i < 12 ? PACK_LIST_CHARACTERS : PACK_LIST_ARENAS),
                    "with its list and its id");
     Test_Check(zest->unlock_count == 2 && zest->unlocks[0].open_count == 1 &&
                    !strcmp(zest->unlocks[0].opens[0].id, "guard"),
@@ -150,7 +172,7 @@ static void check_patchy(const Pack_Additive *zest)
 
     Pack_EntryHide("zest", PACK_LIST_CHARACTERS, "guard", "the test says so");
     Pack_EntryHide("zest", PACK_LIST_CHARACTERS, "nobody", "the test says so");
-    Test_Check(zest->character_count == 2 && zest->characters[1].hidden && !zest->characters[0].hidden &&
+    Test_Check(zest->character_count == 3 && zest->characters[1].hidden && !zest->characters[0].hidden &&
                    zest->hidden_count == sizeof hidden / sizeof hidden[0],
                "an entry hidden later is marked and keeps its place");
 

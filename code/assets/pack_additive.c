@@ -184,13 +184,21 @@ static void entry_name(const char *pack, const char *id, char out[PACK_NAME_BYTE
     Com_Text(out, PACK_NAME_BYTES, "%s:%s", pack, id);
 }
 
+/** True when the archive holds a file that an entry may leave out. */
+static bool there_or_none(const Pack_Pk3 *pk3, const char *path)
+{
+    return !path[0] || Pack_Pk3Exists(pk3, path);
+}
+
 /** Why a character that MoTech read hides, nullptr for a good one. */
 static const char *character_fault(const Pack_Pk3 *pk3, const Com_Json *item, const MoTechPackCharacter *entry)
 {
     if (entry->hidden) return entry->fault.text;
     if (!moves_known(Com_JsonMember(item, "moves"))) return "it lists a move that the game does not know";
-    const bool pictured = !entry->portrait[0] || Pack_Pk3Exists(pk3, entry->portrait);
-    return pictured && Pack_Pk3Exists(pk3, entry->model) ? nullptr : "the pack lacks its model or its portrait";
+    if (!there_or_none(pk3, entry->portrait) || !Pack_Pk3Exists(pk3, entry->model))
+        return "the pack lacks its model or its portrait";
+    const bool shown = there_or_none(pk3, entry->preview_model) && there_or_none(pk3, entry->preview_clips);
+    return shown ? nullptr : "the pack lacks its preview_model or its preview_clips";
 }
 
 /** @return The character of the game for an entry of a pack. */
@@ -203,6 +211,8 @@ static Pack_Character character_of(const char *pack, const MoTechPackCharacter *
     Com_Text(out.title, sizeof out.title, "%s", entry->title);
     Com_Text(out.model, sizeof out.model, "%s", entry->model);
     Com_Text(out.portrait, sizeof out.portrait, "%s", entry->portrait);
+    Com_Text(out.preview_model, sizeof out.preview_model, "%s", entry->preview_model);
+    Com_Text(out.preview_clips, sizeof out.preview_clips, "%s", entry->preview_clips);
     entry_name(pack, entry->id, out.name);
     return out;
 }

@@ -54,6 +54,7 @@ typedef struct Pack_Fighter {
     uint32_t bone_count;
     struct GibSheet *gibs; /* where it comes apart (assets/pack_gibs.h), null for one without a gibs.json, which stays whole */
     Pack_Model model;   /* its bind holds the inverse bind matrices */
+    Pack_Model preview_model; /* what a bay shows, with the bind of model. It has no vertex where the bay shows model */
     void *storage;      /* names and keys, one block */
 } Pack_Fighter;
 /**

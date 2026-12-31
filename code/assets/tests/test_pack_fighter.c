@@ -52,6 +52,7 @@ typedef struct {
     const char *file, *find, *put; /* one text of one JSON file */
     size_t cut;                    /* bytes taken from the end of the tracks */
     bool stretched;                /* the first turn of the tracks is not of unit length */
+    bool shifted;                  /* the head of the preview model is bound elsewhere */
 } Change;
 
 static char root[64];
@@ -103,9 +104,33 @@ static void write_clips(const Change *change)
     write_text("data/fixture/scout/clips.json", "clips", json, change);
 }
 
-static void write_model(const Change *change)
+/* The document of a preview: one clip of three frames, in which the hips stand at 2 metres. */
+static void write_show(const Change *change)
 {
-    static const float positions[15] = {0, 1, 0, 0, 1.5f, 0, 0.4f, 1.5f, 0, 0.6f, 1.5f, 0, 0.5f, 1.9f, 0};
+    static const float at[3][3] = {{0, 2, 0}, {0, 0.5f, 0}, {0.5f, 0, 0}};
+    uint8_t tracks[16 + 3 * 3 * sizeof(float[7])];
+    size_t head = 0, size = 16;
+    fx_le32(tracks, &head, 0x4C43544Du);
+    fx_le32(tracks, &head, 1);
+    fx_le32(tracks, &head, 3);
+    fx_le32(tracks, &head, 1);
+    for (int row = 0; row < 9; ++row) {
+        const float *place = at[row % 3];
+        const float key[7] = {place[0], place[1], place[2], 0, 0, 0, 1};
+        memcpy(tracks + size, key, sizeof key);
+        size += sizeof key;
+    }
+    fx_write(root, "base", "data/fixture/scout/show.bin", tracks, size);
+    write_text("data/fixture/scout/show.json", "show",
+               "{\"schema\":\"motech.clips/1\",\"tracks\":\"data/fixture/scout/show.bin\",\"joints\":3,\"clips\":["
+               "{\"name\":\"portrait\",\"source_clip\":0,\"frames\":3,\"rate\":30,\"loop\":true,\"offset\":16}]}",
+               change);
+}
+
+/* A model under a name that a change may give, whose crown is top metres high. */
+static void write_model(const char *path, const char *name, float top, const Change *change)
+{
+    const float positions[15] = {0, 1, 0, 0, 1.5f, 0, 0.4f, 1.5f, 0, 0.6f, 1.5f, 0, 0.5f, top, 0};
     static const uint16_t joints[20] = {0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0};
     static const uint16_t indices[9] = {2, 3, 4, 0, 1, 2, 0, 1, 3};
     uint8_t bin[312] = {0};
@@ -118,13 +143,14 @@ static void write_model(const Change *change)
             const float one = 1.0f;
             memcpy(bin + 120 + j * 64 + i * 20, &one, sizeof one);
         }
-    const float aside = -0.5f; /* the inverse bind matrix of the head moves it back in x */
+    /* the inverse bind matrix of the head moves it back in x */
+    const float aside = change->shifted && !strcmp(name, "high") ? -0.7f : -0.5f;
     memcpy(bin + 296, &aside, sizeof aside); /* element 12 of the third matrix */
     static char json[2048];
     Com_Text(json, sizeof json, "%s", MODEL);
-    const char *hit = change->file && !strcmp(change->file, "model") ? strstr(json, change->find) : nullptr;
+    const char *hit = change->file && !strcmp(change->file, name) ? strstr(json, change->find) : nullptr;
     if (hit) memcpy(json + (hit - json), change->put, strlen(change->put));
-    fx_write(root, "base", scout.model, glb, fx_glb(glb, json, bin, sizeof bin));
+    fx_write(root, "base", path, glb, fx_glb(glb, json, bin, sizeof bin));
 }
 
 /* Writes the files with one change and loads them. */
@@ -133,7 +159,9 @@ static int load(Change change, Pack_Fighter *out, char *why, size_t capacity)
     write_text("data/fixture/scout/rig.json", "rig", RIG, &change);
     write_text("data/fixture/scout/ragdoll.json", "doll", DOLL, &change);
     write_clips(&change);
-    write_model(&change);
+    write_show(&change);
+    write_model(scout.model, "model", 1.9f, &change);
+    write_model("models/fixture/scout_high.glb", "high", 2.5f, &change);
     MoTechVfs *vfs = fx_mount(root, nullptr);
     const int status = Pack_FighterLoad(vfs, &scout, out, why, capacity);
     motech_vfs_destroy(vfs);
@@ -242,11 +270,64 @@ static void check_good(void)
     Pack_FighterFree(&f);
 }
 
+/* Names the files of the preview of the scout. An empty path leaves one out. */
+static void show(const char *model, const char *clips)
+{
+    Com_Text(scout.preview_model, sizeof scout.preview_model, "%s", model);
+    Com_Text(scout.preview_clips, sizeof scout.preview_clips, "%s", clips);
+}
+
+/* What a bay shows: the model and the portrait of the matches, until the character names others for it. */
+static void check_preview(void)
+{
+    static const char HIGH[] = "models/fixture/scout_high.glb", SHOW[] = "data/fixture/scout/show.json";
+    static const struct {
+        const char *model, *clips;
+        uint32_t vertices, frames;
+        float hips;
+    } rows[] = {{"", "", 0, 2, 1}, {HIGH, "", 5, 2, 1}, {HIGH, SHOW, 5, 3, 2}};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        Pack_Fighter f;
+        char why[256] = "";
+        show(rows[i].model, rows[i].clips);
+        CHECK(load((Change){0}, &f, why, sizeof why) == MOTECH_OK);
+        CHECK(f.preview_model.vertex_count == rows[i].vertices);
+        if (rows[i].vertices && f.preview_model.vertex_count == rows[i].vertices) {
+            CHECK(NEAR(f.preview_model.vertices[4].position[1], 2.5f) && NEAR(f.preview_model.vertices[2].position[0], -0.4f));
+        }
+        if (f.storage) {
+            const Pack_Clip *portrait = &f.clips[PACK_CLIP_PORTRAIT];
+            CHECK(portrait->frames == rows[i].frames && NEAR(portrait->keys[0][1], rows[i].hips));
+            /* the matches keep their model, their clips and their rest */
+            CHECK(f.model.vertex_count == 5 && NEAR(f.model.vertices[4].position[1], 1.9f));
+            CHECK(f.clips[PACK_CLIP_IDLE_BREATH].frames == 2 && NEAR(f.clips[PACK_CLIP_IDLE_BREATH].keys[0][1], 1));
+            CHECK(f.clips[PACK_CLIP_RUN].frames == 3 && NEAR(f.bind[0].position.y, 1) && NEAR(f.bones[2].end.y, 0.2f));
+        } else {
+            (void)fprintf(stderr, "%s\n", why);
+            ++failures;
+        }
+        Pack_FighterFree(&f);
+        CHECK(!f.preview_model.vertices);
+    }
+    show("models/fixture/lost.glb", "");
+    refused((Change){0}, "models/fixture/lost.glb: not a readable model");
+    show(HIGH, "data/fixture/scout/lost.json");
+    refused((Change){0}, "data/fixture/scout/lost.json: cannot be read");
+    show(HIGH, SHOW);
+    refused((Change){.shifted = true}, "scout_high.glb: its joint head is not bound as in the model of the matches");
+    refused(EDITED("high", "[0,1,2]", "[0,1]  "), "scout_high.glb: not a readable model");
+    refused(EDITED("show", "\"portrait\"", "\"run\""), "show.json: a preview plays portrait and not run");
+    refused(EDITED("show", "\"joints\":3", "\"joints\":2"), "2 joints where the rig has 3");
+    refused(EDITED("clips", "\"portrait\"", "\"move-0007\""), "clips.json: the clip portrait is missing");
+    show("", "");
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1) return check_real(argc - 2, argv + 2, argv[1]);
     fx_tree(root, sizeof root);
     check_good();
+    check_preview();
     refused(EDITED("rig", "\"schema\"", "\"extra\":1,\"schema\""), "rig.json: not a motech.rig/1");
     refused(EDITED("rig", "\"parent\":0", "\"parent\":2"), "comes before its parent");
     refused(EDITED("rig", "tag_muzzle", "tag_weapon"), "tag_weapon stands twice");

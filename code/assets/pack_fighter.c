@@ -2,7 +2,8 @@
 /*
  * The reader of one pack character: data/<pack>/<id>/rig.json, clips.json, its tracks, ragdoll.json and gibs.json beside the
  * model. MoTech reads motech.rig/1, motech.clips/1 and motech.ragdoll/1, and monkeywars.gibs/1 is read here. A character without
- * a gibs.json never comes apart. Every other defect refuses the character.
+ * a gibs.json never comes apart. One with a preview_model shows that in the bays of the menu, and with preview_clips it plays the
+ * portrait of that document there. Every other defect refuses the character.
  *
  * A pack is right handed, as glTF is: a character faces +z and its left is +x. The space of the game is the mirror of that,
  * since its camera turns x over. So everything is read with x turned over, and the right hand stays the right hand.
@@ -27,6 +28,7 @@ enum { BOX_TURNS = 24 }; /* the turns about a bone that its box is tried in, ove
 enum { KEY_FLOATS = 7, FILE_BYTES = 256 };
 
 #define UNIT_SLACK 0.001f
+#define BIND_SLACK 0.001f
 #define BOX_LEAST_HALF 0.02f        /* metres, so a flat piece of skin still gets a solid box */
 
 static_assert((int)PACK_CLIP_COUNT == (int)PACK_MOVE_NAMES, "a clip for each named move");
@@ -258,9 +260,8 @@ static int store(Reader *r, const MoTechClip *const sources[PACK_CLIP_COUNT])
 
 /** Finds the clip of each named move. A source move with only a number is no move of the game. A fighter that lacks a named one is
  *  refused, for no other clip shows that move. */
-static int take_clips(Reader *r, const MoTechClips *clips)
+static int take_clips(Reader *r, const MoTechClips *clips, const MoTechClip *sources[PACK_CLIP_COUNT])
 {
-    const MoTechClip *sources[PACK_CLIP_COUNT] = {0};
     for (size_t i = 0; i < clips->clip_count; ++i) {
         const int slot = Pack_MoveSlot(clips->clips[i].name);
         if (slot < 0) return refuse(r, "%s is no clip of a fighter", clips->clips[i].name);
@@ -268,11 +269,25 @@ static int take_clips(Reader *r, const MoTechClips *clips)
     }
     for (size_t c = 0; c < PACK_CLIP_COUNT; ++c)
         if (!sources[c]) return refuse(r, "the clip %s is missing, install the pack again", Pack_MoveNames[c]);
-    return store(r, sources);
+    return MOTECH_OK;
 }
 
-/** Reads the tracks that a clip document names and then its clips. */
-static int read_tracks(Reader *r, const MoTechRig *rig, const void *document, size_t size)
+/** Finds the one clip that a bay plays. A preview document with another one is refused, for no page would show it. */
+static int take_preview(Reader *r, const MoTechClips *clips, const MoTechClip **portrait)
+{
+    const char *name = Pack_MoveNames[PACK_CLIP_PORTRAIT];
+    const MoTechClip *found = nullptr;
+    for (size_t i = 0; i < clips->clip_count; ++i) {
+        if (strcmp(clips->clips[i].name, name) != 0) return refuse(r, "a preview plays %s and not %s", name, clips->clips[i].name);
+        found = &clips->clips[i];
+    }
+    if (!found) return refuse(r, "the clip %s is missing", name);
+    *portrait = found;
+    return MOTECH_OK;
+}
+
+/** Reads the tracks that a clip document names and then its clips, which the caller frees. */
+static int read_tracks(Reader *r, const MoTechRig *rig, const void *document, size_t size, MoTechClips *clips)
 {
     char tracks[MOTECH_RIG_PATH_MAX], listing[FILE_BYTES];
     int status = motech_clips_tracks(document, size, tracks, sizeof tracks);
@@ -292,23 +307,39 @@ static int read_tracks(Reader *r, const MoTechRig *rig, const void *document, si
         files.tracks_size = keys_size;
     }
     MoTechPackFault fault = {0};
-    MoTechClips clips = {0};
-    status = told(r, motech_clips_read(&files, rig, &clips, &fault), &fault);
+    status = told(r, motech_clips_read(&files, rig, clips, &fault), &fault);
     motech_vfs_free(keys);
-    if (status == MOTECH_OK) status = take_clips(r, &clips);
-    motech_clips_free(&clips);
     return status;
 }
 
-static int read_clips(Reader *r, const char *directory, const MoTechRig *rig)
+/** Reads the clip document that the reader names. */
+static int read_listing(Reader *r, const MoTechRig *rig, MoTechClips *clips)
 {
     void *bytes = nullptr;
     size_t size = 0;
-    turn_to(r, directory, "clips.json");
     int status = slurp(r, &bytes, &size);
     if (status != MOTECH_OK) return status;
-    status = read_tracks(r, rig, bytes, size);
+    status = read_tracks(r, rig, bytes, size, clips);
     motech_vfs_free(bytes);
+    return status;
+}
+
+/** Reads the clips of the character. The portrait of its preview document, if it has one, takes the place of its own. */
+static int read_clips(Reader *r, const char *directory, const char *preview, const MoTechRig *rig)
+{
+    const MoTechClip *sources[PACK_CLIP_COUNT] = {0};
+    MoTechClips own = {0}, shown = {0};
+    turn_to(r, directory, "clips.json");
+    int status = read_listing(r, rig, &own);
+    if (status == MOTECH_OK) status = take_clips(r, &own, sources);
+    if (status == MOTECH_OK && preview[0]) {
+        format_text(r->file, sizeof r->file, "%s", preview);
+        status = read_listing(r, rig, &shown);
+        if (status == MOTECH_OK) status = take_preview(r, &shown, &sources[PACK_CLIP_PORTRAIT]);
+    }
+    if (status == MOTECH_OK) status = store(r, sources);
+    motech_clips_free(&shown);
+    motech_clips_free(&own);
     return status;
 }
 
@@ -675,18 +706,33 @@ static void model_to_game(Pack_Model *model)
             model->bind[b][turned[k]] = -model->bind[b][turned[k]];
 }
 
-static int read_model(Reader *r, const char *path)
+static int read_model(Reader *r, const char *path, Pack_Model *model)
 {
     format_text(r->file, sizeof r->file, "%s", path);
-    const int status = Pack_ModelLoadPath(r->vfs, path, &r->out->model);
+    const int status = Pack_ModelLoadPath(r->vfs, path, model);
     if (status != MOTECH_OK) {
         (void)refuse(r, "not a readable model (%s)", motech_status_name(status));
         return status;
     }
-    if (r->out->model.bone_count != r->out->joint_count || !r->out->model.vertex_bones)
-        return refuse(r, "its skin has %u joints where the rig has %u", (unsigned)r->out->model.bone_count,
-                      (unsigned)r->out->joint_count);
-    model_to_game(&r->out->model);
+    if (model->bone_count != r->out->joint_count || !model->vertex_bones)
+        return refuse(r, "its skin has %u joints where the rig has %u", (unsigned)model->bone_count, (unsigned)r->out->joint_count);
+    model_to_game(model);
+    return MOTECH_OK;
+}
+
+/** Reads the model of the bays, if the character has one. The rig draws both models with the bind of the first. */
+static int read_preview(Reader *r, const char *path)
+{
+    if (!path[0]) return MOTECH_OK;
+    const Pack_Model *model = &r->out->model;
+    Pack_Model *shown = &r->out->preview_model;
+    const int status = read_model(r, path, shown);
+    if (status != MOTECH_OK) return status;
+    if (!shown->vertex_count) return refuse(r, "it shows nothing");
+    for (uint32_t b = 0; b < model->bone_count; ++b)
+        for (size_t k = 0; k < 16; ++k)
+            if (fabsf(shown->bind[b][k] - model->bind[b][k]) > BIND_SLACK)
+                return refuse(r, "its joint %s is not bound as in the model of the matches", r->out->joints[b].name);
     return MOTECH_OK;
 }
 
@@ -701,9 +747,10 @@ int Pack_FighterLoad(const MoTechVfs *vfs, const Pack_Character *character, Pack
     format_text(directory, sizeof directory, "data/%s/%s", character->pack, character->id);
     MoTechRig rig = {0};
     int status = read_rig(&r, directory, &rig);
-    if (status == MOTECH_OK) status = read_clips(&r, directory, &rig);
+    if (status == MOTECH_OK) status = read_clips(&r, directory, character->preview_clips, &rig);
     if (status == MOTECH_OK) status = read_rest(&r);
-    if (status == MOTECH_OK) status = read_model(&r, character->model);
+    if (status == MOTECH_OK) status = read_model(&r, character->model, &out->model);
+    if (status == MOTECH_OK) status = read_preview(&r, character->preview_model);
     if (status == MOTECH_OK) status = read_doll(&r, directory, &rig);
     if (status == MOTECH_OK) status = read_body(&r, directory);
     if (status == MOTECH_OK) still(out);
@@ -724,6 +771,7 @@ void Pack_FighterFree(Pack_Fighter *fighter)
     free(fighter->gibs);
     free(fighter->storage);
     Pack_ModelFree(&fighter->model);
+    Pack_ModelFree(&fighter->preview_model);
     *fighter = (Pack_Fighter){0};
 }
 

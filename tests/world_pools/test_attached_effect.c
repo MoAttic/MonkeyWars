@@ -51,6 +51,12 @@ s32 Animpool_ReleaseSceneEffect(void *effect)
     return ++releases;
 }
 
+void Events_DeactivateActor(u8 *object, s32 second, s32 third, struct IntPair pair)
+{
+    (void)object; (void)second; (void)third; (void)pair;
+    Test_Check(false, "an empty pool has no turret that gives way");
+}
+
 static void spawn(int kind)
 {
     const struct Extra extra = {.id = kind, .scale = 1.0f};

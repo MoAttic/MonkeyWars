@@ -15,8 +15,8 @@
 
 /* Spawns an effect in a scene when effects are enabled and a count is given: resolves a missing effect id
  * from the variant (Scene_FindModelIdIndex, giving up when unknown) and a default variant from the id
- * (Scene_GetModelIdAtIndex), takes a node from the scene's free list when allowed (always with visibilityEnabled_AnimpoolSpawnsceneeffect, otherwise
- * while fewer than three are active), moves it to the active list and attaches the counted reference, then
+ * (Scene_GetModelIdAtIndex), takes a node from the scene's free list when allowed (see may_take_slot),
+ * moves it to the active list and attaches the counted reference, then
  * initialises it through Gobjinst_InitializeActor with the position, scale, direction and colour vectors and starts it
  * with Gobjinst_DispatchActorTypeUpdate. Returns the effect or 0. */
 
@@ -119,10 +119,26 @@ void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world) {
     }
 }
 
+/* The actors the spawners of a small stage may have in it at once. */
+enum { SPAWNED_ACTORS_MAX = 3 };
+
+/* Whether an actor may take a slot. Only the actors that a spawner of the level counts have a limit, and only they fill
+ * it. What a fighter throws or wears has no count: it takes any free slot. */
+static bool may_take_slot(const struct CAnimPool *effectPool, const s32 *referenceCount) {
+    if (g_world.visibilityEnabled != 0 || referenceCount == 0) {
+        return true;
+    }
+    s32 spawned = 0;
+    for (const SceneActor *actor = effectPool->UsedList.head; actor != 0; actor = actor->next) {
+        spawned += actor->ref != 0 ? 1 : 0;
+    }
+    return spawned < SPAWNED_ACTORS_MAX;
+}
+
 void *Animpool_AcquireSceneEffect(struct CAnimPool *effectPool, s32 *referenceCount) {
     SceneActor *acquiredEffect;
 
-    if ((g_world.visibilityEnabled != 0) || ((u32)effectPool->UsedList.count < 3)) {
+    if (may_take_slot(effectPool, referenceCount)) {
         acquiredEffect = effectPool->FreeList.head;
         if (acquiredEffect != 0) {
             List_RemoveIntrusive(&effectPool->FreeList, acquiredEffect);

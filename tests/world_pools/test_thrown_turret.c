@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* A thrown Sentry Turret from its landing to its end. The real contact effect spawns it through the real pool and the real
  * reader of its info pack, which has two sections as in the cartridge. It then stands until its time or its shots run out or
- * it is shot, and its slot goes back to the pool. */
+ * it is shot, and its slot goes back to the pool. Every throw stands, however many turrets do: the limit of a small stage is
+ * for the actors of its spawners, and a full pool gives the slot of its oldest turret. */
 #include "COMMON/BOX_CONTACT.H"
 #include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -26,6 +27,7 @@ extern void Turret_Code_DEATH(LevelActor *actor, struct Dest *state);
 extern void Turret_DecreaseHealth(LevelActor *actor, struct Dest *state, CDamageInfo *damage);
 
 enum { TURRET = 1036, MODEL = 7, DEFINITION = 3, DIRECTORY_KEY = 100, SHOTS = 200, HEALTH = 50 };
+enum { SLOTS = 32, SPAWNER_LIMIT = 3 };
 enum { ACTIVATE = 1, DEATH = 64, POOLED = 0x80000, ENDS_AT_ONCE = 0x08000000 };
 
 Shared_World g_world;
@@ -43,7 +45,7 @@ static struct CAnimPool *const pool = &g_world.effectPool[0];
 static LevelActor shot, host;
 static SharedPlayer thrower;
 static ActorMotionResource definition;
-static int region, locks;
+static int region, locks, silenced;
 
 /* The descriptor names the info pack as its section 0. The info pack holds the 32 byte record, whose last two halves are
  * the definition and the top half of the scale 1.0, and one more section. */
@@ -74,6 +76,8 @@ void *Cache_RequestResource(s32 heap, u32 key, u32 source, u32 size, u32 mode, u
     return (void *)&handles[key == DIRECTORY_KEY + MODEL ? 0 : 1];
 }
 void Cache_UnlockResource(void *cache, void *resource) { (void)cache; (void)resource; --locks; }
+
+void Barrel_StopActorLoopingSound(void *actor, void *state) { (void)actor; (void)state; ++silenced; }
 
 /* What draws a turret. Nothing is drawn here. */
 void Turret_CalcOrientMtx(LevelActor *owner, struct Dest *rider) { (void)owner; (void)rider; }
@@ -113,18 +117,26 @@ void Gobjinst_InitializeActor(LevelActor *actor, s32 model, s32 kind, s32 surfac
 }
 void Gobjinst_DispatchActorTypeUpdate(LevelActor *actor) { Turret_Setup(actor, &actor->behavior); }
 
-/** Lands a thrown turret and gives the one that stands. */
-static LevelActor *throw_turret(void)
+/** Lands a thrown turret and gives the newest actor of the pool. */
+static LevelActor *land_turret(void)
 {
     const struct Extra extra = {.id = TURRET, .scale = 2.0f};
-    const int before = pool->UsedList.count;
     ContactEffectStyle params;
 
     memcpy(&params, &extra, sizeof params);
     Events_SpawnAttachedEffect(&shot, &host, 0, surface.point, params);
-    Test_Check(pool->UsedList.count == before + 1, "a turret that lands stands in the world");
     Test_Check(locks == 0, "the packs of the turret are given back");
     return &((SceneActor *)pool->UsedList.head)->actor;
+}
+
+/** Lands a thrown turret beside those that stand and gives it. */
+static LevelActor *throw_turret(void)
+{
+    const int before = pool->UsedList.count;
+    LevelActor *const turret = land_turret();
+
+    Test_Check(pool->UsedList.count == before + 1, "a turret that lands stands in the world");
+    return turret;
 }
 
 /** Ends a turret as its death animation does, and checks its slot is free again. */
@@ -181,6 +193,63 @@ static void test_ends(void)
     bury(turret, "it is shot");
 }
 
+/** Takes slots for the actors of a level spawner, and gives how many it got. */
+static int spawn_from_level(s32 *count, int wanted)
+{
+    int got = 0;
+
+    for (int i = 0; i < wanted; ++i) {
+        SceneActor *const slot = Animpool_AcquireSceneEffect(pool, count);
+
+        if (slot != NULL) {
+            slot->actor.type = 0;
+            ++got;
+        }
+    }
+    return got;
+}
+
+/* Fighters throw more turrets than the three actors a small stage lets its spawners have. */
+static void test_many(void)
+{
+    s32 count = 0;
+
+    Ovlgame_InitializeSceneEffectPool(pool);
+    g_world.visibilityEnabled = 0;
+    for (int i = 0; i < SPAWNER_LIMIT + 1; ++i) {
+        throw_turret();
+    }
+    Test_Check(spawn_from_level(&count, SPAWNER_LIMIT + 1) == SPAWNER_LIMIT && count == SPAWNER_LIMIT,
+               "turrets take nothing from the limit of the spawners, which stays");
+    throw_turret();
+}
+
+/* With every slot taken the oldest turret goes, and no other actor does. */
+static void test_full(void)
+{
+    s32 count = 0;
+    LevelActor *oldest, *second;
+
+    Ovlgame_InitializeSceneEffectPool(pool);
+    spawn_from_level(&count, 1);
+    oldest = throw_turret();
+    second = throw_turret();
+    while (pool->FreeList.count > 0) {
+        throw_turret();
+    }
+    silenced = 0;
+    Test_Check(land_turret() == oldest && silenced == 1, "the oldest turret falls silent and gives its slot");
+    Test_Check(land_turret() == second && silenced == 2, "then the next oldest does");
+    Test_Check(oldest->behavior.state == ACTIVATE && pool->UsedList.count == SLOTS && count == 1,
+               "the new ones unfold and the actor of the spawner stays");
+
+    Ovlgame_InitializeSceneEffectPool(pool);
+    g_world.visibilityEnabled = 1;
+    Test_Check(spawn_from_level(&count, SLOTS) == SLOTS, "a large stage lets its spawners fill the pool");
+    land_turret();
+    Test_Check(count == SLOTS + 1 && silenced == 2, "a turret takes no slot of another kind of actor");
+}
+
 int main(void)
 {
     g_collisionCurrentActor = &surface;
@@ -189,6 +258,8 @@ int main(void)
     Ovlgame_InitializeSceneEffectPool(pool);
     test_landing();
     test_ends();
+    test_many();
+    test_full();
     puts("thrown_turret: ok");
     return 0;
 }

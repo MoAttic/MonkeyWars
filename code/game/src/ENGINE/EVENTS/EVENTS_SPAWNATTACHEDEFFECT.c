@@ -37,8 +37,25 @@
 #include "COMMON/TRIPLE_VECTOR.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 #include "PORT/CENSORED_EFFECTS.H"
+#include "ENGINE/EVENTS/EVENTS_INCREMENTNEARBYPLAYERCOUNTER.H"
 #include "ENGINE/EVENTS/EVENTS_SPAWNATTACHEDEFFECT.H"
 #include "WEAPONS/WEAPON_HOLDER.H"
+
+enum { SENTRY_TURRET = 1036 };
+
+/* With no slot free the turret that has stood longest gives its slot to the new one, as the oldest particle does. */
+static void make_room_for_turret(const struct CAnimPool *pool) {
+    if (pool->FreeList.head != 0) {
+        return;
+    }
+    SceneActor *oldest = pool->UsedList.tail;
+    while (oldest != 0 && oldest->actor.type != SENTRY_TURRET) {
+        oldest = oldest->prev;
+    }
+    if (oldest != 0) {
+        Events_DeactivateActor((u8 *)oldest, 0, 0, (struct IntPair){0});
+    }
+}
 
 _Static_assert(sizeof(Extra) == sizeof(ContactEffectStyle), "Events_SpawnAttachedEffect payload has the size of the handler payload");
 void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVector3 position, ContactEffectStyle spawnParamsBits) {
@@ -71,7 +88,8 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
     scale.x = spawn.size;
     scale.y = spawn.size;
     scale.z = spawn.size;
-    if (spawn.kind == 1036) {
+    if (spawn.kind == SENTRY_TURRET) {
+        make_room_for_turret(&g_world.effectPool[0]);
         spawn.position = g_collisionCurrentActor->point;
         velocity.x = 0;
         velocity.y = 0;
@@ -81,7 +99,7 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
     if (effect == 0) {
         return;
     }
-    if (spawn.kind == 1036) {
+    if (spawn.kind == SENTRY_TURRET) {
         effect->actor.behavior.animation = Particle_GetEffectResource(host);
         effect->actor.behavior.tilt = g_collisionCurrentActor->normal;
     } else if ((unsigned)(spawn.kind - 1140) < 4) {

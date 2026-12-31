@@ -29,6 +29,10 @@
 enum { PATH_BYTES = 4096, WHY_BYTES = 256, FADE_MOST_MS = 600000 };
 static const char CHECK_ROOT[] = "@pack";
 
+/* The lists of pack.json that are this game's own, which MoTech leaves to it. */
+static const char *const GAME_LIST_NAMES[] = {"weapons", "ammo_pools"};
+static const MoTechPackLists GAME_LISTS = {.names = GAME_LIST_NAMES, .count = 2};
+
 static_assert((int)MOTECH_PACK_ID_MAX == (int)PACK_ID_BYTES, "an id of the envelope fits an entry");
 static_assert(sizeof((Pack_Character){0}.model) == MOTECH_PACK_PATH_MAX, "a path of the envelope fits a character");
 
@@ -922,7 +926,7 @@ static int read_manifest(Loaded *pack, const char *kind, char *why, size_t capac
     if (read == MOTECH_ERR_NOMEM) return read;
     if (read != MOTECH_OK) return refuse(why, capacity, "%s: cannot be read", path);
     MoTechPackFault fault = {0};
-    int status = motech_character_pack_read(bytes, size, &pack->envelope, &fault);
+    int status = motech_character_pack_read(bytes, size, &GAME_LISTS, &pack->envelope, &fault);
     Com_Json *root = status == MOTECH_OK ? Com_JsonParse(bytes, size) : nullptr;
     free(bytes);
     if (status == MOTECH_ERR_NOMEM) return status;

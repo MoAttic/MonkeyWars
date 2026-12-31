@@ -72,7 +72,12 @@ typedef struct S_FinalStage {
 [[nodiscard]] static inline int S_FinalStageOpen(S_FinalStage *stage, uint32_t channels, uint32_t sample_rate)
 {
     *stage = (S_FinalStage){0};
-    return motech_audio_limiter_init(&stage->limiter, channels, sample_rate);
+    /* the mix is the whole sum already, so its one bus goes in as it is */
+    const MoTechAudioLimiterDesc desc = {.channels = channels,
+                                         .sample_rate = sample_rate,
+                                         .ceiling = (float)S_PEAK_16 / 32768.0f,
+                                         .bus_gain = 1.0f};
+    return motech_audio_limiter_init(&stage->limiter, &desc);
 }
 
 /**
@@ -86,18 +91,11 @@ typedef struct S_FinalStage {
 [[nodiscard]] static inline int S_FinalStageRun(S_FinalStage *stage, float *mix, int16_t *out, size_t frames)
 {
     const size_t samples = frames * stage->limiter.channels;
-    /* the limiter halves each bus to make room for several, and this mix is the whole sum already. Its ceiling is fixed, so
-     * the mix goes in louder by what it comes out quieter. */
-    const float share = (float)S_PEAK_16 / 32768.0f / MOTECH_AUDIO_CEILING;
-    for (size_t i = 0; i < samples; i++)
-        mix[i] /= MOTECH_AUDIO_BUS_HEADROOM * share;
     const float *const bus = mix;
     const MoTechAudioMix sum = {.buses = &bus, .bus_count = 1, .out = mix, .frames = frames};
     const int limited = motech_audio_limit(&stage->limiter, &sum, &stage->stats);
     if (limited < 0)
         return limited;
-    for (size_t i = 0; i < samples; i++)
-        mix[i] *= share;
     return motech_audio_to_pcm16(mix, out, samples);
 }
 

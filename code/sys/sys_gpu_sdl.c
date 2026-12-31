@@ -23,6 +23,7 @@
 #include "renderer/r_public.h"
 #include "shadow_frag.h"
 #include "shadow_vert.h"
+#include "triangle_flat_frag.h"
 #include "triangle_frag.h"
 #include "triangle_fxaa_frag.h"
 #include "triangle_glyph_frag.h"
@@ -55,8 +56,8 @@ static SDL_GPUDevice *device;
 static uint32_t max_edge;
 static SDL_GPUShader *vertex_shader;
 /* The mesh fragment stage in the sizes of triangle.frag: the whole body, the plain body, the combiner program body, the
- * glyph body, the edge smoothing body of the composite and the lit bodies (lights and their shadows), one for each
- * count of texels a shadow edge reads. */
+ * glyph body, the edge smoothing body of the composite, the lit bodies (lights and their shadows), one for each
+ * count of texels a shadow edge reads, and the flat body. */
 typedef enum {
     FRAG_FULL = 0,
     FRAG_PLAIN,
@@ -66,6 +67,7 @@ typedef enum {
     FRAG_LIT_LOW,
     FRAG_LIT_MEDIUM,
     FRAG_LIT_HIGH,
+    FRAG_FLAT,
     FRAG_VARIANTS
 } FragVariant;
 static SDL_GPUShader *fragment_shaders[FRAG_VARIANTS];
@@ -647,16 +649,35 @@ static SDL_GPUColorTargetBlendState blend_state_of(uint32_t blend_mode) {
 }
 
 /**
+ * Whether the flat body holds a batch with no lights: a modulate of the texel by the shade, with no alpha compare, no three
+ * point filter, no fade into a next image and no soft edge. Tint and fog stay in that body.
+ *
+ * @param plan Plan of the batch.
+ * @return True when the flat body draws it as the plain body would.
+ */
+static bool draws_flat(const Sys_GpuBatchPlan *plan) {
+    const bool modulates = plan->state.combiner_mode == R_COMBINER_MODULATE;
+    const bool keeps_all = plan->state.alpha_compare == R_ALPHA_COMPARE_NONE;
+    const bool hardware_filtered = plan->three_point <= 0.0f;
+    const bool still = plan->images.share <= 0.0f;
+    const bool hard_edged = plan->state.soft <= 0.0f;
+    const bool plain_surface = modulates && keeps_all;
+    const bool plain_texel = hardware_filtered && still;
+    return plain_surface && plain_texel && hard_edged;
+}
+
+/**
  * Picks the smallest fragment body that holds what a draw asks for: the glyph body for a glyph, the edge smoothing
- * body for its composite, the plain body for a
+ * body for its composite, the flat body for a draw that draws_flat names, the plain body for any other
  * draw with no combiner program and no lights, the program body for a combiner program with no lights, the
  * lit body of the shadow tier for a draw with lights and no program, and the whole body for the rest.
  *
- * @param state The draw's state.
+ * @param plan Plan of the batch.
  * @param lights The lights of the pass, or NULL when it is not lit.
  * @return The body.
  */
-static FragVariant fragment_variant_of(const R_DrawState *state, const R_LightSet *lights) {
+static FragVariant fragment_variant_of(const Sys_GpuBatchPlan *plan, const R_LightSet *lights) {
+    const R_DrawState *state = &plan->state;
     if (state->combiner_mode == R_COMBINER_GLYPH)
         return FRAG_GLYPH;
     if (state->combiner_mode == R_COMBINER_FXAA)
@@ -664,8 +685,10 @@ static FragVariant fragment_variant_of(const R_DrawState *state, const R_LightSe
     const bool program = state->combiner_mode > R_COMBINER_DECAL;
     if (program && lights)
         return FRAG_FULL;
+    if (!lights && program)
+        return FRAG_PROGRAM;
     if (!lights)
-        return program ? FRAG_PROGRAM : FRAG_PLAIN;
+        return draws_flat(plan) ? FRAG_FLAT : FRAG_PLAIN;
     if (lights->shadow_quality == R_SHADOW_HIGH)
         return FRAG_LIT_HIGH;
     const bool soft_low = lights->shadow_quality == R_SHADOW_LOW && lights->soft;
@@ -1089,6 +1112,8 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
                                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
     fragment_shaders[FRAG_LIT_HIGH] = create_shader(triangle_lit_high_frag, sizeof(triangle_lit_high_frag),
                                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
+    fragment_shaders[FRAG_FLAT] =
+        create_shader(triangle_flat_frag, sizeof(triangle_flat_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
     bool shaders_ready = vertex_shader != NULL;
     for (size_t v = 0; v < FRAG_VARIANTS; ++v)
         shaders_ready = shaders_ready && fragment_shaders[v] != NULL;
@@ -1633,7 +1658,7 @@ static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch
                                                Sys_GpuBatchPlan *plan) {
     *plan = Sys_GpuPlanBatch(pass, batch, picture);
     const R_LightSet *light_set = pass->lit ? pass->lights : NULL;
-    const FragVariant variant = fragment_variant_of(&plan->state, light_set);
+    const FragVariant variant = fragment_variant_of(plan, light_set);
     return get_pipeline(variant, plan->state.depth_test, plan->state.depth_write, plan->state.cull_mode,
                         plan->state.blend_mode,
                         sys_sampler_slot(plan->state.sampler.wrap_u, plan->state.sampler.wrap_v, plan->sampler_filter));

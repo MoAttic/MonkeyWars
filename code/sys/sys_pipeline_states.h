@@ -9,7 +9,7 @@
  *
  * A pipeline differs by fragment body (which the combiner mode and the lights of the pass pick), depth test, depth write, cull
  * mode and blend mode. A software Vulkan holds megabytes for each one, so the prewarm builds only the states the renderer
- * produces: the HUD and the loading bar, the glyphs, and the opaque and alpha blended world draws in the plain body, the
+ * produces: the HUD and the loading bar, the glyphs, and the opaque and alpha blended world draws in the flat body, the
  * combiner program body and, with lights, the whole body and the lit body of the High shadow tier, which is the default. The
  * previews of the select pages and every match draw with them. A
  * player on another tier builds that body with the first picture of a match.

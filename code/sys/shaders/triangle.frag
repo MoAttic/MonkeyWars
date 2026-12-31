@@ -5,7 +5,9 @@
  * and decal combiners, the tint, the alpha compare and distance or vertex factor fog, with no lights, no combiner program and
  * no glyph. 2 (glyph) draws only the glyph. 3 (lit) is plain with the lights and their shadows. 4 (program)
  * is plain with the combiner program. 5 (fxaa) draws only the composite with its edges smoothed. The host picks the smallest
- * body that holds what a draw asks for, so a body never runs a branch the draw cannot take.
+ * body that holds what a draw asks for, so a body never runs a branch the draw cannot take. 6 (flat) is plain for a modulate
+ * with no alpha compare, three point filter, fade or soft edge: those parts of the state are constants in it, so a software
+ * device steps none of their branches.
  * MOTECH_SHADOW_TAPS is how many texels a shadow edge reads: 1, 4 or 9. */
 #ifndef MOTECH_SHADOW_TAPS
 #define MOTECH_SHADOW_TAPS 4
@@ -23,16 +25,24 @@
 /* The parts of the draw state that the body branches on. They are read from the material block, but for a device that makes a
  * program for each state (RW_STATE_FIXED), whose own lines give them as constants. */
 #if !RW_STATE_FIXED
+#if RW_VARIANT == 6
+#define RW_STATE_COMBINER 0.0
+#define RW_STATE_COMPARE 0.0
+#define RW_STATE_HARD 0.0
+#define RW_STATE_FADE 0.0
+#define RW_STATE_SOFT 0.0
+#else
 #define RW_STATE_COMBINER material.combiner.x
 #define RW_STATE_COMPARE material.parameters.y
 #define RW_STATE_HARD material.combiner.y
+#define RW_STATE_FADE material.fade.x
+#define RW_STATE_SOFT material.soft.x
+#endif
 #define RW_STATE_FOG material.fog_color.a
 #define RW_STATE_FOG_MIX material.extra.x
 #define RW_STATE_TWO_CYCLE material.extra.y
 #define RW_STATE_TINT material.tint.a
 #define RW_STATE_SHIFT material.extra.zw
-#define RW_STATE_FADE material.fade.x
-#define RW_STATE_SOFT material.soft.x
 #define RW_STATE_COLOR_1 material.comb[0]
 #define RW_STATE_ALPHA_1 material.comb[1]
 #define RW_STATE_COLOR_2 material.comb[2]

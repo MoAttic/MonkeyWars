@@ -213,15 +213,51 @@ static void report_pads(const char *path, const List *lines, const char *name,
     }
 }
 
+/** What L1 carries from one line of a file to the next. */
+typedef struct {
+    int depth;
+    int body; /* the depth of the outermost open struct or union body, 0 outside every one */
+    char name[NAME_ROOM];
+    size_t *pending;
+    size_t held;
+} Pads;
+
+static bool opens_body(const char *line) {
+    return matches(NAMED, line) || matches(UNNAMED, line);
+}
+
+/** Takes one line, cut at its line comment, and reports the pads of a body that it closes. */
+static void pad_line(const char *path, const List *lines, size_t at, const char *line, Pads *walk) {
+    if (walk->depth == 0 && !capture(NAMED, line, 2, walk->name) && matches(UNNAMED, line))
+        walk->name[0] = '\0';
+    const int opens = count_of(line, '{');
+    const int closes = count_of(line, '}');
+    /* A local array of a function is no member. */
+    if (walk->body == 0 && opens_body(line))
+        walk->body = walk->depth + 1;
+    if (walk->body > 0 && matches(PAD, line))
+        walk->pending[walk->held++] = at;
+    walk->depth += opens - closes;
+    if (walk->depth < walk->body)
+        walk->body = 0;
+    if (walk->depth != 0)
+        return;
+    const bool braced = opens > 0 || closes > 0;
+    if (braced && walk->held > 0) {
+        if (walk->name[0] == '\0')
+            (void)capture(TAIL, line, 1, walk->name);
+        report_pads(path, lines, walk->name, walk->pending, walk->held);
+        walk->held = 0;
+    }
+    walk->name[0] = '\0';
+}
+
 /** L1: names the top level struct or union that holds a pad like array member. */
 static void check_pads(const char *path, const List *lines) {
-    int depth = 0;
-    int body = 0; /* the depth of the outermost open struct or union body, 0 outside every one */
-    char name[NAME_ROOM] = "";
     size_t *pending = calloc(lines->count + 1, sizeof *pending);
-    size_t held = 0;
     if (pending == nullptr)
         abort();
+    Pads walk = {.pending = pending};
     for (size_t at = 0; at < lines->count; at++) {
         char *line = strdup(lines->items[at]);
         if (line == nullptr)
@@ -229,26 +265,7 @@ static void check_pads(const char *path, const List *lines) {
         char *comment = strstr(line, "//");
         if (comment != nullptr)
             *comment = '\0';
-        if (depth == 0 && !capture(NAMED, line, 2, name) && matches(UNNAMED, line))
-            name[0] = '\0';
-        const int opens = count_of(line, '{');
-        const int closes = count_of(line, '}');
-        /* A local array of a function is no member. */
-        if (body == 0 && (matches(NAMED, line) || matches(UNNAMED, line)))
-            body = depth + 1;
-        if (body > 0 && matches(PAD, line))
-            pending[held++] = at;
-        depth += opens - closes;
-        if (depth < body)
-            body = 0;
-        if (depth == 0 && (opens > 0 || closes > 0) && held > 0) {
-            if (name[0] == '\0')
-                (void)capture(TAIL, line, 1, name);
-            report_pads(path, lines, name, pending, held);
-            held = 0;
-        }
-        if (depth == 0)
-            name[0] = '\0';
+        pad_line(path, lines, at, line, &walk);
         free(line);
     }
     free(pending);
@@ -275,7 +292,8 @@ static bool find_body(const List *lines, const char *name, int *first, int *last
     for (size_t at = 0; !done && at < lines->count; at++) {
         const char *line = lines->items[at];
         const bool is_named = regexec(&opens_named, line, 0, nullptr, 0) == 0;
-        if (!found && (is_named || matches(TYPEDEF_OPEN, line))) {
+        const bool opening = is_named || matches(TYPEDEF_OPEN, line);
+        if (!found && opening) {
             found = is_named;
             candidate = !is_named;
             *first = (int)at + 1;
@@ -286,8 +304,10 @@ static bool find_body(const List *lines, const char *name, int *first, int *last
         const int closes = count_of(line, '}');
         depth += opens - closes;
         *last = (int)at + 1;
-        if (depth == 0 && (opens > 0 || closes > 0)) {
-            found = found || (candidate && regexec(&closes_named, line, 0, nullptr, 0) == 0);
+        const bool braced = opens > 0 || closes > 0;
+        if (depth == 0 && braced) {
+            if (!found && candidate)
+                found = regexec(&closes_named, line, 0, nullptr, 0) == 0;
             done = found;
             candidate = false;
         }
@@ -507,7 +527,8 @@ static int scan_tree(const char *scan, const char *wire_list, bool tracked) {
 }
 
 int main(int argc, char **argv) {
-    if ((argc != 2 && argc != 4) || chdir(argv[1]) != 0) {
+    const bool counted = argc == 2 || argc == 4;
+    if (!counted || chdir(argv[1]) != 0) {
         (void)fprintf(stderr, "usage: runtime_overlay_lint ROOT [scan-dir wire-list]\n");
         return USAGE;
     }

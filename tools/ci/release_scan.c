@@ -67,16 +67,24 @@ static bool is_plain_file(const char *path) {
     return lstat(path, &found) == 0 && S_ISREG(found.st_mode);
 }
 
+/** Whether a line is 64 hex digits, two spaces and a plain file name that fits. */
+static bool well_formed(const char *line, size_t length) {
+    if (length <= 66 || strspn(line, "0123456789abcdef") != 64)
+        return false;
+    if (line[64] != ' ' || line[65] != ' ')
+        return false;
+    return strchr(line + 66, '/') == nullptr && length - 66 < NAME_ROOM;
+}
+
 /** Adds one line of SHA256SUMS to the assets. */
 static bool add_listed(const char *folder, char *line, int number) {
     line[strcspn(line, "\n")] = '\0';
     size_t length = strlen(line);
     if (length > 0 && line[length - 1] == '\r')
         line[--length] = '\0';
-    const char *name = line + 66;
-    if (length <= 66 || strspn(line, "0123456789abcdef") != 64 || line[64] != ' ' ||
-        line[65] != ' ' || strchr(name, '/') != nullptr || length - 66 >= NAME_ROOM)
+    if (!well_formed(line, length))
         return refuse("malformed %s line %d", SUMS, number);
+    const char *name = line + 66;
     for (int i = 0; i < asset_count; i++)
         if (strcmp(assets[i].name, name) == 0)
             return refuse("%s lists %s twice or lists itself", SUMS, name);
@@ -183,8 +191,8 @@ static bool write_receipt(const char *receipt, const char *folder, const char *h
         (void)fprintf(file, "%s  %s  %s\n", assets[i].digest, assets[i].name, word);
     (void)fputs(tail, file);
     const bool wrote = !ferror(file);
-    return (fclose(file) == 0 && wrote && rename(temporary, receipt) == 0) ||
-           refuse("cannot write %s", receipt);
+    const bool placed = fclose(file) == 0 && wrote && rename(temporary, receipt) == 0;
+    return placed || refuse("cannot write %s", receipt);
 }
 
 /** Reads what a program left in a temporary file, without the line ends at its end. */
@@ -335,16 +343,32 @@ static bool verify(const char *kind, const Options *options) {
     return Host_Run(arguments, stdout, nullptr) || refuse("the %s receipt is refused", kind);
 }
 
+/** The assets command: prints the proven digest and name of every file. */
+static bool list_assets(int argc, char **argv) {
+    const bool done = argc == 4 && strcmp(argv[2], "--release-dir") == 0
+                          ? release_assets(argv[3])
+                          : refuse("usage: release_scan assets --release-dir DIR");
+    for (int i = 0; done && i < asset_count; i++)
+        (void)printf("%s  %s\n", assets[i].digest, assets[i].name);
+    return done;
+}
+
+/** The verify command, whose first word is the kind of receipt. */
+static bool verify_command(int argc, char **argv, Options *options) {
+    const char *kind = argc >= 3 ? argv[2] : "";
+    if (strcmp(kind, "yarax") != 0 && strcmp(kind, "attestation") != 0)
+        return refuse("receipt kind is yarax or attestation");
+    return read_options(argc - 3, argv + 3, " --release-dir  --receipt  --shimmy-release ",
+                        options) &&
+           verify(kind, options);
+}
+
 int main(int argc, char **argv) {
     Options options = {.yr = "yr", .gh = "gh"};
     const char *command = argc >= 2 ? argv[1] : "";
     bool done = false;
     if (strcmp(command, "assets") == 0) {
-        done = argc == 4 && strcmp(argv[2], "--release-dir") == 0
-                   ? release_assets(argv[3])
-                   : refuse("usage: release_scan assets --release-dir DIR");
-        for (int i = 0; done && i < asset_count; i++)
-            (void)printf("%s  %s\n", assets[i].digest, assets[i].name);
+        done = list_assets(argc, argv);
     } else if (strcmp(command, "scan") == 0) {
         done = read_options(argc - 2, argv + 2, " --release-dir  --rules  --receipt  --yr ",
                             &options) &&
@@ -355,13 +379,7 @@ int main(int argc, char **argv) {
                          " --release-dir  --receipt  --repo  --attestation-id  --gh ", &options) &&
             attest(&options);
     } else if (strcmp(command, "verify") == 0) {
-        const char *kind = argc >= 3 ? argv[2] : "";
-        if (strcmp(kind, "yarax") != 0 && strcmp(kind, "attestation") != 0)
-            done = refuse("receipt kind is yarax or attestation");
-        else
-            done = read_options(argc - 3, argv + 3, " --release-dir  --receipt  --shimmy-release ",
-                                &options) &&
-                   verify(kind, &options);
+        done = verify_command(argc, argv, &options);
     } else {
         done = refuse("usage: release_scan assets|scan|attest|verify ...");
     }

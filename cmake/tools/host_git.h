@@ -62,8 +62,9 @@ static inline char *Git_MergeBase(void) {
  * them. */
 static inline char *Git_CommitsToCheck(const char *tool) {
     const char *named = getenv("CI_COMMITS");
-    if (named != nullptr && *named != '\0')
+    if (named != nullptr && *named != '\0') {
         return strdup(named);
+    }
     char *base = Git_MergeBase();
     if (base == nullptr) {
         (void)fprintf(stderr, "%s: no CI_COMMITS and no trunk ref to find the merge base\n", tool);

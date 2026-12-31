@@ -124,7 +124,8 @@ static bool read_units(const char *database, const char *root, List *units) {
         *end = '\0';
         if (strncmp(at, root, under) == 0 && at[under] == '/')
             at += under + 1;
-        if ((strncmp(at, "code/", 5) == 0 || strncmp(at, "tests/", 6) == 0) && ends_with(at, ".c"))
+        const bool ours = strncmp(at, "code/", 5) == 0 || strncmp(at, "tests/", 6) == 0;
+        if (ours && ends_with(at, ".c"))
             list_add(units, at);
     }
     free(line);
@@ -160,6 +161,14 @@ static void add_name(char *pattern, size_t room, const char *path, bool first) {
         pattern[used++] = *at;
     }
     pattern[used] = '\0';
+}
+
+/** True when the unit is a changed source, or includes a changed header when there is one. */
+static bool is_changed(const char *unit, const List *sources, bool headers,
+                       const regex_t *include) {
+    if (list_holds(sources, unit))
+        return true;
+    return headers && includes(unit, include);
 }
 
 /** The units that changed since base, and those that include a changed header. */
@@ -200,7 +209,7 @@ static bool changed_units(const char *base, const List *all, List *units) {
     const bool headers = !first;
     bool read = !headers || regcomp(&include, pattern, REG_EXTENDED | REG_NOSUB) == 0;
     for (size_t i = 0; read && i < all->count; i++)
-        if (list_holds(&sources, all->items[i]) || (headers && includes(all->items[i], &include)))
+        if (is_changed(all->items[i], &sources, headers, &include))
             list_add(units, all->items[i]);
     if (read && headers)
         regfree(&include);
@@ -286,8 +295,8 @@ static void collapse(char *path) {
 static void hide_retired(char *text) {
     char *to = text;
     for (const char *from = text; *from != '\0';) {
-        if ((*from == 'n' || *from == 'N') &&
-            strncmp(from + 1, RETIRED_DIGITS, strlen(RETIRED_DIGITS)) == 0) {
+        const bool letter = *from == 'n' || *from == 'N';
+        if (letter && strncmp(from + 1, RETIRED_DIGITS, strlen(RETIRED_DIGITS)) == 0) {
             *to++ = '@';
             from += 1 + strlen(RETIRED_DIGITS);
         } else {
@@ -441,7 +450,8 @@ static int gate_units(const char *tidy, const char *build, const char *root, con
     const int made = mkstemp(tally);
     FILE **outputs = calloc(units->count + 1, sizeof *outputs);
     regex_t diagnostic;
-    if (made < 0 || close(made) != 0 || outputs == nullptr ||
+    const bool tallied = made >= 0 && close(made) == 0;
+    if (!tallied || outputs == nullptr ||
         regcomp(&diagnostic, "^([^ ]+:[0-9]+:[0-9]+): (error|warning): .*\\[([^]]*)\\]$",
                 REG_EXTENDED) != 0) {
         free(outputs);

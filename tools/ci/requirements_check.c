@@ -346,7 +346,8 @@ static void check_installs(const char *path, const char *bootstrap) {
     char *at = text;
     for (char *line = next_line(&at); line != nullptr; line = next_line(&at)) {
         assigns = assigns || matches(ANY_PACKAGES, line);
-        own = own || (matches(OWN_PACKAGES, line) && !matches(HELPER_PACKAGES, line));
+        if (!own)
+            own = matches(OWN_PACKAGES, line) && !matches(HELPER_PACKAGES, line);
         if (matches(BLANK_OR_COMMENT, line))
             continue;
         size_t size = strlen(line);
@@ -371,8 +372,9 @@ static void check_installs(const char *path, const char *bootstrap) {
 static bool scanned(const char *path) {
     if (starts_with(path, "tools/ci/test_"))
         return false;
-    return ends_with(path, ".sh") || starts_with(path, "ci/") || starts_with(path, "packaging/") ||
-           (starts_with(path, ".github/") && ends_with(path, ".yml"));
+    if (ends_with(path, ".sh") || starts_with(path, "ci/") || starts_with(path, "packaging/"))
+        return true;
+    return starts_with(path, ".github/") && ends_with(path, ".yml");
 }
 
 /** Folders at the root that .gitignore keeps out of the checkout, and the agent transcripts. */

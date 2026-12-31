@@ -79,19 +79,32 @@ static bool valid_summary(Com_Json *value) {
     return characters > 0 && characters <= 400;
 }
 
+static bool valid_identity(Com_Json *app) {
+    return equal(Com_JsonMember(app, "Name"), "MonkeyWars") &&
+           equal(Com_JsonMember(app, "Kind"), "Program") &&
+           equal(Com_JsonMember(app, "Instances"), "Shared");
+}
+
+static bool valid_command(Com_Json *command) {
+    return Com_JsonType(command) == COM_JSON_ARRAY && Com_JsonSize(command) == 1 &&
+           equal(Com_JsonAt(command, 0), LAUNCHER);
+}
+
+static bool valid_host(Com_Json *app) {
+    Com_Json *pads = Com_JsonMember(app, "HostGamepads");
+    return Com_JsonIsBool(pads) && Com_JsonGetBool(pads) && Com_JsonMember(app, "Owner") == nullptr;
+}
+
+static bool valid_presentation(Com_Json *app) {
+    Com_Json *art = Com_JsonMember(app, "Art");
+    return valid_summary(Com_JsonMember(app, "Summary")) && Com_JsonSize(art) == 1 &&
+           equal(Com_JsonMember(art, "Portrait"), COVER);
+}
+
 static bool valid_record(const char *text, size_t length) {
     Com_Json *app = Com_JsonParse(text, length);
-    Com_Json *command = Com_JsonMember(app, "Command");
-    Com_Json *art = Com_JsonMember(app, "Art");
-    Com_Json *pads = Com_JsonMember(app, "HostGamepads");
-    const bool valid = equal(Com_JsonMember(app, "Name"), "MonkeyWars") &&
-                       equal(Com_JsonMember(app, "Kind"), "Program") &&
-                       equal(Com_JsonMember(app, "Instances"), "Shared") &&
-                       Com_JsonType(command) == COM_JSON_ARRAY && Com_JsonSize(command) == 1 &&
-                       equal(Com_JsonAt(command, 0), LAUNCHER) && Com_JsonIsBool(pads) &&
-                       Com_JsonGetBool(pads) && Com_JsonMember(app, "Owner") == nullptr &&
-                       valid_summary(Com_JsonMember(app, "Summary")) && Com_JsonSize(art) == 1 &&
-                       equal(Com_JsonMember(art, "Portrait"), COVER);
+    bool valid = valid_identity(app) && valid_command(Com_JsonMember(app, "Command"));
+    valid = valid && valid_host(app) && valid_presentation(app);
     Com_JsonFree(app);
     return valid;
 }
@@ -118,7 +131,8 @@ static int entries(const char *path, bool *fit) {
             continue;
         found++;
         const bool program = strcmp(path, LAUNCHER) == 0 || strcmp(path, SERVER) == 0;
-        if (mode[0] != '-' || (program && strchr(mode, 'x') == nullptr))
+        const bool unrunnable = program && strchr(mode, 'x') == nullptr;
+        if (mode[0] != '-' || unrunnable)
             *fit = false;
     }
     Host_Require(!ferror(file) && fclose(file) == 0, "the listing reads");
@@ -173,6 +187,12 @@ static bool check_file(const char *path, const char *name) {
     return same_file(packaged, tracked) || refuse("differs from the checkout", path);
 }
 
+static bool ends_with(const char *text, const char *tail) {
+    const size_t length = strlen(text);
+    const size_t size = strlen(tail);
+    return length >= size && strcmp(text + length - size, tail) == 0;
+}
+
 /** No program links X11 or legacy GL, and each holds Shimmy's X11 backend. */
 static bool check_program(const char *path, const char *name) {
     if (!extract(path, name))
@@ -201,9 +221,7 @@ static bool check_program(const char *path, const char *name) {
     bool held = false;
     while (fgets(line, sizeof line, out) != nullptr) {
         line[strcspn(line, "\n")] = '\0';
-        const size_t length = strlen(line);
-        held = held || (length >= sizeof symbol - 1 &&
-                        strcmp(line + length - (sizeof symbol - 1), symbol) == 0);
+        held = held || ends_with(line, symbol);
     }
     Host_Require(!ferror(out) && fclose(out) == 0, "the file reads");
     return held || refuse("missing Shimmy X11 backend symbol", path);
@@ -309,7 +327,8 @@ static bool check_exec(void) {
         }
     }
     Host_Require(!ferror(file) && fclose(file) == 0, "the desktop file reads");
-    return (lines == 1 && launcher) || refuse("the Exec line is not the launcher", DESKTOP);
+    const bool starts = lines == 1 && launcher;
+    return starts || refuse("the Exec line is not the launcher", DESKTOP);
 }
 
 /** The cover is a PNG of 600 by 900. */
@@ -346,10 +365,22 @@ static bool unpack(void) {
     return true;
 }
 
-static bool verify(const char *apps) {
+/** The desktop file, launcher, cover, dependency lists and programs of the package. */
+static bool check_contents(void) {
     static const char *const depends[] = {"libopengl0", "libegl1", nullptr};
     static const char *const recommends[] = {"libx11-6", "libwayland-client0",
                                              "xdg-desktop-portal", nullptr};
+    if (!check_file(DESKTOP, "monkeywars.desktop") || !check_exec())
+        return false;
+    if (!check_file(LAUNCHER, "launch") || !check_file(COVER, "monkeywars-cover.png"))
+        return false;
+    if (!check_cover() || !check_field("Depends", depends))
+        return false;
+    return check_field("Recommends", recommends) && check_program(PROGRAM, "monkeywars.bin") &&
+           check_server();
+}
+
+static bool verify(const char *apps) {
     if (!unpack())
         return false;
     char record[PATH_ROOM];
@@ -370,11 +401,7 @@ static bool verify(const char *apps) {
     const size_t length = read_all(file, text, sizeof text);
     if (!valid_record(text, length))
         return refuse("invalid MonkeyWars screencast declaration", record);
-    if (!check_file(DESKTOP, "monkeywars.desktop") || !check_exec() ||
-        !check_file(LAUNCHER, "launch") || !check_file(COVER, "monkeywars-cover.png") ||
-        !check_cover() || !check_field("Depends", depends) ||
-        !check_field("Recommends", recommends) || !check_program(PROGRAM, "monkeywars.bin") ||
-        !check_server())
+    if (!check_contents())
         return false;
     return entries(INSTALLER, &fit) == 0 || check_program(INSTALLER, "MonkeyWarsInstaller.bin");
 }

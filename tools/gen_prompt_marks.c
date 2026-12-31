@@ -44,6 +44,42 @@ static uint32_t read_be32(const uint8_t *p)
     return ((uint32_t)p[0] << 24u) | ((uint32_t)p[1] << 16u) | ((uint32_t)p[2] << 8u) | (uint32_t)p[3];
 }
 
+static void swap_pairs(uint8_t *data, size_t len)
+{
+    for (size_t i = 0; i + 1 < len; i += 2) {
+        uint8_t t = data[i];
+        data[i] = data[i + 1];
+        data[i + 1] = t;
+    }
+}
+
+static void reverse_words(uint8_t *data, size_t len)
+{
+    for (size_t i = 0; i + 3 < len; i += 4) {
+        uint8_t t0 = data[i], t1 = data[i + 1];
+        data[i] = data[i + 3];
+        data[i + 1] = data[i + 2];
+        data[i + 2] = t1;
+        data[i + 3] = t0;
+    }
+}
+
+/* Puts an image of at least four bytes into big-endian order, which its first word names. */
+static void order_bytes(const char *path, uint8_t *data, size_t len)
+{
+    static const uint8_t native[4] = {0x80, 0x37, 0x12, 0x40};
+    static const uint8_t paired[4] = {0x37, 0x80, 0x40, 0x12};
+    static const uint8_t little[4] = {0x40, 0x12, 0x37, 0x80};
+    if (memcmp(data, paired, sizeof paired) == 0) {
+        swap_pairs(data, len);
+    } else if (memcmp(data, little, sizeof little) == 0) {
+        reverse_words(data, len);
+    } else if (memcmp(data, native, sizeof native) != 0) {
+        (void)fprintf(stderr, "%s is not a cartridge ROM\n", path);
+        exit(1);
+    }
+}
+
 static uint8_t *load_rom(const char *path, size_t *out_len)
 {
     FILE *fp = fopen(path, "rb");
@@ -63,24 +99,7 @@ static uint8_t *load_rom(const char *path, size_t *out_len)
         fail(path, "cannot read");
     if (fclose(fp) != 0)
         fail(path, "cannot close");
-    if (data[0] == 0x37 && data[1] == 0x80 && data[2] == 0x40 && data[3] == 0x12) {
-        for (size_t i = 0; i + 1 < (size_t)sz; i += 2) {
-            uint8_t t = data[i];
-            data[i] = data[i + 1];
-            data[i + 1] = t;
-        }
-    } else if (data[0] == 0x40 && data[1] == 0x12 && data[2] == 0x37 && data[3] == 0x80) {
-        for (size_t i = 0; i + 3 < (size_t)sz; i += 4) {
-            uint8_t t0 = data[i], t1 = data[i + 1];
-            data[i] = data[i + 3];
-            data[i + 1] = data[i + 2];
-            data[i + 2] = t1;
-            data[i + 3] = t0;
-        }
-    } else if (!(data[0] == 0x80 && data[1] == 0x37 && data[2] == 0x12 && data[3] == 0x40)) {
-        (void)fprintf(stderr, "%s is not a cartridge ROM\n", path);
-        exit(1);
-    }
+    order_bytes(path, data, (size_t)sz);
     *out_len = (size_t)sz;
     return data;
 }

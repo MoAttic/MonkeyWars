@@ -33,7 +33,8 @@ static int parse_size(const char *text) {
     char *end = NULL;
     errno = 0;
     long value = strtol(text, &end, 10);
-    if (errno || end == text || *end || value <= 0 || value > INT_MAX)
+    const bool unread = errno || end == text || *end;
+    if (unread || value <= 0 || value > INT_MAX)
         return 0;
     return (int)value;
 }
@@ -49,7 +50,8 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--size"))
             size = parse_size(argv[i + 1]);
     }
-    if (!input || !output || size <= 0 || argc != 7) {
+    const bool named = input && output;
+    if (!named || size <= 0 || argc != 7) {
         (void)fprintf(stderr, "usage: glow_icon --input M.png --output OUT.png --size N\n");
         return 2;
     }

@@ -38,7 +38,9 @@ static void stable_locale(void) {
 /** The rest of path below folder, with its slash, "" for folder itself, or NULL outside it. */
 static const char *below(const char *path, const char *folder) {
     const size_t length = strlen(folder);
-    if (strncmp(path, folder, length) != 0 || (path[length] != '/' && path[length] != '\0'))
+    if (strncmp(path, folder, length) != 0)
+        return nullptr;
+    if (path[length] != '/' && path[length] != '\0')
         return nullptr;
     return path + length;
 }
@@ -56,8 +58,9 @@ static size_t include_option(const char *argument) {
 static bool runs_in(const char *folder) {
     struct stat here;
     struct stat there;
-    return stat(".", &here) == 0 && stat(folder, &there) == 0 && here.st_dev == there.st_dev &&
-           here.st_ino == there.st_ino;
+    if (stat(".", &here) != 0 || stat(folder, &there) != 0)
+        return false;
+    return here.st_dev == there.st_dev && here.st_ino == there.st_ino;
 }
 
 /** The argument as the compiler reads it: a source path, alone or joined to an include option, goes
@@ -67,12 +70,16 @@ static char *through_view(char *argument, const char *source, const char *binary
     const char *path = argument + option;
     /* The build tree first: it may lie inside the source tree. */
     const char *rest = below(path, binary);
-    const bool built = rest != nullptr && (option > 0 || *rest == '/');
+    bool built = false;
+    if (rest != nullptr)
+        built = option > 0 || *rest == '/';
     if (built && !inside)
         return argument;
     if (!built)
         rest = below(path, source);
-    if (rest == nullptr || (option == 0 && *rest == '\0'))
+    if (rest == nullptr)
+        return argument;
+    if (option == 0 && *rest == '\0')
         return argument;
     const char *folder = built ? "." : ".src";
     if (built && *rest == '/') {
@@ -80,10 +87,15 @@ static char *through_view(char *argument, const char *source, const char *binary
         rest++;
     }
     const size_t room = strlen(argument) + strlen(binary) + sizeof "/.src";
+    const char *root = binary;
+    const char *slash = "/";
+    if (inside) {
+        root = "";
+        slash = "";
+    }
     char *named = malloc(room);
     Host_Require(named != nullptr && Com_Format(named, room, "%.*s%s%s%s%s", (int)option, argument,
-                                                inside ? "" : binary, inside ? "" : "/", folder,
-                                                rest),
+                                                root, slash, folder, rest),
                  "a path is named");
     return named;
 }

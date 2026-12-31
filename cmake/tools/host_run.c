@@ -11,16 +11,25 @@
 
 extern char **environ;
 
+/** Sends stderr of the child to errors. A null errors keeps the caller's. */
+static bool send_errors(posix_spawn_file_actions_t *actions, FILE *errors) {
+    return !errors || !posix_spawn_file_actions_adddup2(actions, fileno(errors), STDERR_FILENO);
+}
+
+/** Sends stdout of the child to out, then stderr as send_errors does. */
+static bool redirect(posix_spawn_file_actions_t *actions, FILE *out, FILE *errors) {
+    return !posix_spawn_file_actions_adddup2(actions, fileno(out), STDOUT_FILENO) &&
+           send_errors(actions, errors);
+}
+
 bool Host_Run(char *const arguments[], FILE *out, FILE *errors) {
     posix_spawn_file_actions_t actions;
     if (posix_spawn_file_actions_init(&actions))
         return false;
     pid_t pid = 0;
     int status = 0;
-    bool ran =
-        !posix_spawn_file_actions_adddup2(&actions, fileno(out), STDOUT_FILENO) &&
-        (!errors || !posix_spawn_file_actions_adddup2(&actions, fileno(errors), STDERR_FILENO)) &&
-        !posix_spawnp(&pid, arguments[0], &actions, NULL, arguments, environ);
+    bool ran = redirect(&actions, out, errors) &&
+               !posix_spawnp(&pid, arguments[0], &actions, NULL, arguments, environ);
     if (ran) {
         pid_t ended = waitpid(pid, &status, 0);
         while (ended < 0 && errno == EINTR)
@@ -53,10 +62,8 @@ long Host_Spawn(char *const arguments[], FILE *out, FILE *errors) {
     if (posix_spawn_file_actions_init(&actions))
         return -1;
     pid_t pid = 0;
-    const bool started =
-        !posix_spawn_file_actions_adddup2(&actions, fileno(out), STDOUT_FILENO) &&
-        (!errors || !posix_spawn_file_actions_adddup2(&actions, fileno(errors), STDERR_FILENO)) &&
-        !posix_spawnp(&pid, arguments[0], &actions, NULL, arguments, environ);
+    const bool started = redirect(&actions, out, errors) &&
+                         !posix_spawnp(&pid, arguments[0], &actions, NULL, arguments, environ);
     (void)posix_spawn_file_actions_destroy(&actions);
     return started ? (long)pid : -1;
 }

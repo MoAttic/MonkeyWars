@@ -81,7 +81,9 @@ static bool wipe_folder(const char *folder) {
     struct stat found;
     if (stat(folder, &found) != 0 || !S_ISDIR(found.st_mode))
         return true;
-    return clear_folder(folder) && (rmdir(folder) == 0 || refuse("cannot remove %s", folder));
+    if (!clear_folder(folder))
+        return false;
+    return rmdir(folder) == 0 || refuse("cannot remove %s", folder);
 }
 
 /** Writes a new file that only its owner reads. */
@@ -129,6 +131,27 @@ static bool decode(const char *text, size_t length, unsigned char *out, size_t *
     return pads <= 2 && (letters + pads) % 4 == 0;
 }
 
+static bool is_line_end(char letter) {
+    return letter == '\r' || letter == '\n';
+}
+
+/** Decodes the keystore and writes its bytes. */
+static bool keep_keystore(const char *path, int secret, const char *value, size_t length) {
+    unsigned char *bytes = malloc(length + 1);
+    if (bytes == nullptr)
+        return false;
+    size_t size = 0;
+    bool kept = false;
+    if (!decode(value, length, bytes, &size))
+        (void)refuse("%s is not base64", subjects[secret]);
+    else if (size == 0)
+        (void)refuse("%s decodes to nothing", subjects[secret]);
+    else
+        kept = write_secret(path, bytes, size);
+    free(bytes);
+    return kept;
+}
+
 /** Writes one fetched value into the folder. The keystore is base64, the others are one line. */
 static bool keep_value(const char *folder, int secret, const char *value, size_t length) {
     char path[PATH_ROOM];
@@ -137,21 +160,13 @@ static bool keep_value(const char *folder, int secret, const char *value, size_t
                  "the text fits its buffer");
     if (lstat(path, &found) == 0)
         return refuse("refusing to overwrite existing file %s", path);
-    if (secret != 0) {
-        while (length > 0 && (value[length - 1] == '\r' || value[length - 1] == '\n'))
-            length--;
-        if (length == 0)
-            return refuse("Secrets returned an empty value for %s", subjects[secret]);
-        return write_secret(path, value, length);
-    }
-    unsigned char *bytes = malloc(length + 1);
-    size_t size = 0;
-    bool kept = bytes != nullptr && (decode(value, length, bytes, &size) ||
-                                     refuse("%s is not base64", subjects[secret]));
-    kept = kept && (size > 0 || refuse("%s decodes to nothing", subjects[secret]));
-    kept = kept && write_secret(path, bytes, size);
-    free(bytes);
-    return kept;
+    if (secret == 0)
+        return keep_keystore(path, secret, value, length);
+    while (length > 0 && is_line_end(value[length - 1]))
+        length--;
+    if (length == 0)
+        return refuse("Secrets returned an empty value for %s", subjects[secret]);
+    return write_secret(path, value, length);
 }
 
 /** The JSON answer of the Secrets tool for one subject, or nullptr when it gave none. */

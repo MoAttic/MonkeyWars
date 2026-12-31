@@ -34,21 +34,41 @@ static bool ends_with(const char *path, const char *suffix) {
 }
 
 static bool is_source(const char *path) {
-    return ends_with(path, ".c") || ends_with(path, ".h") || ends_with(path, ".cc") ||
-           ends_with(path, ".cpp") || ends_with(path, ".hpp");
+    static const char *const suffixes[] = {".c", ".h", ".cc", ".cpp", ".hpp"};
+    for (size_t i = 0; i < sizeof suffixes / sizeof *suffixes; i++)
+        if (ends_with(path, suffixes[i]))
+            return true;
+    return false;
 }
 
 static bool is_build_file(const char *path) {
     return ends_with(path, "/CMakeLists.txt") || ends_with(path, ".cmake");
 }
 
+/** True for a regular source or build file under code/. */
+static bool is_judged(const char *path, bool source) {
+    struct stat found;
+    if (strncmp(path, "code/", strlen("code/")) != 0)
+        return false;
+    if (!source && !is_build_file(path))
+        return false;
+    return stat(path, &found) == 0 && S_ISREG(found.st_mode);
+}
+
+/** True when the line of a source or build file splits the build. */
+static bool splits(const char *line, bool source) {
+    if (!source)
+        return matches(DEFINITION, line) && matches(SPLIT, line);
+    if (!matches(DIRECTIVE, line))
+        return false;
+    return matches(SPLIT, line) || matches(BIG, line);
+}
+
 /** Names each line of one added file that splits the build. False when there is such a line or it
  * cannot be read. */
 static bool check_file(const char *path) {
-    struct stat found;
     const bool source = is_source(path);
-    if (strncmp(path, "code/", strlen("code/")) != 0 || (!source && !is_build_file(path)) ||
-        stat(path, &found) != 0 || !S_ISREG(found.st_mode))
+    if (!is_judged(path, source))
         return true;
     FILE *file = fopen(path, "r");
     if (file == nullptr) {
@@ -60,10 +80,7 @@ static bool check_file(const char *path) {
     size_t room = 0;
     for (int number = 1; getline(&line, &room, file) >= 0; number++) {
         line[strcspn(line, "\n")] = '\0';
-        const bool hit =
-            source ? matches(DIRECTIVE, line) && (matches(SPLIT, line) || matches(BIG, line))
-                   : matches(DEFINITION, line) && matches(SPLIT, line);
-        if (hit) {
+        if (splits(line, source)) {
             (void)fprintf(stderr, "native-module-lint: %s:%d:%s\n", path, number, line);
             clean = false;
         }

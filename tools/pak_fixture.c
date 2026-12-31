@@ -23,7 +23,9 @@ int main(int argc, char **argv) {
     char *end = nullptr;
     errno = 0;
     const unsigned long seed = argc == 3 ? strtoul(argv[1], &end, 10) : 0;
-    if (!end || *end || errno || seed < 1 || seed > UINT32_MAX || argv[1][0] < '0' || argv[1][0] > '9') {
+    const bool unread = !end || *end || errno;
+    const bool outside = unread || seed < 1 || seed > UINT32_MAX;
+    if (outside || argv[1][0] < '0' || argv[1][0] > '9') {
         (void)fprintf(stderr, "usage: pak_fixture SEED CARD.mpk, SEED from 1 to %lu\n", (unsigned long)UINT32_MAX);
         return 2;
     }

@@ -57,10 +57,14 @@ static bool number(const char **at) {
     return true;
 }
 
+/** Steps over the lead byte and the number after it. */
+static bool part(const char **at, char lead) {
+    return *(*at)++ == lead && number(at);
+}
+
 /** Whether a tag is vMAJOR.MINOR.PATCH, with or without -CHANNEL.N. */
 static bool version_tag(const char *at) {
-    if (*at++ != 'v' || !number(&at) || *at++ != '.' || !number(&at) || *at++ != '.' ||
-        !number(&at))
+    if (!part(&at, 'v') || !part(&at, '.') || !part(&at, '.'))
         return false;
     if (*at == '\0')
         return true;
@@ -80,9 +84,11 @@ static bool real_date(const char *text) {
     for (int i = 0; i < 8; i++)
         value = value * 10 + (text[i] - '0');
     const int year = value / 10000, month = value / 100 % 100, day = value % 100;
-    if (year < 1 || month < 1 || month > 12 || day < 1)
+    const bool no_day = month < 1 || month > 12 || day < 1;
+    if (year < 1 || no_day)
         return false;
-    const bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    const bool fourth = year % 4 == 0 && year % 100 != 0;
+    const bool leap = fourth || year % 400 == 0;
     return day <= days[month - 1] + (month == 2 && leap ? 1 : 0);
 }
 
@@ -135,32 +141,45 @@ static bool is_one_of(const char *word, const char *list) {
     return false;
 }
 
+/** Where the stem of a name's file part ends: at .tar.gz, or at its last dot when letters follow.
+ * NULL when it has no such extension. */
+static const char *stem_of(const char *rest) {
+    const size_t length = strlen(rest);
+    if (length > 7 && strcmp(rest + length - 7, ".tar.gz") == 0)
+        return rest + length - 7;
+    const char *dot = last(rest, rest + length, '.');
+    if (dot == nullptr || dot[1] == '\0')
+        return nullptr;
+    for (const char *at = dot + 1; *at != '\0'; at++)
+        if (!lower(*at) && !(*at >= 'A' && *at <= 'Z'))
+            return nullptr;
+    return dot;
+}
+
+/** Copies the four parts of a name, which start at rest and the three marks. False when one is too
+ * long. */
+static bool copy_parts(Asset *asset, const char *rest, const char *platform, const char *arch,
+                       const char *stem_end) {
+    const bool tail = copy(asset->extension, stem_end + 1, strlen(stem_end + 1)) &&
+                      copy(asset->arch, arch + 1, (size_t)(stem_end - arch - 1));
+    return tail && copy(asset->platform, platform + 1, (size_t)(arch - platform - 1)) &&
+           copy(asset->version, rest, (size_t)(platform - rest));
+}
+
 /** Takes a name apart, or says it is no asset name. */
 static bool split(const char *name, Asset *asset) {
     asset->name = name;
     if (strncmp(name, PRODUCT "-", sizeof PRODUCT) != 0)
         return false;
     const char *rest = name + sizeof PRODUCT;
-    const size_t length = strlen(rest);
-    const char *stem_end = nullptr;
-    if (length > 7 && strcmp(rest + length - 7, ".tar.gz") == 0) {
-        stem_end = rest + length - 7;
-    } else {
-        stem_end = last(rest, rest + length, '.');
-        if (stem_end == nullptr || stem_end[1] == '\0')
-            return false;
-        for (const char *at = stem_end + 1; *at != '\0'; at++)
-            if (!lower(*at) && !(*at >= 'A' && *at <= 'Z'))
-                return false;
-    }
+    const char *stem_end = stem_of(rest);
+    if (stem_end == nullptr)
+        return false;
     const char *arch = last(rest, stem_end, '-');
     const char *platform = arch == nullptr ? nullptr : last(rest, arch, '-');
     if (platform == nullptr || platform == rest)
         return false;
-    if (!copy(asset->extension, stem_end + 1, strlen(stem_end + 1)) ||
-        !copy(asset->arch, arch + 1, (size_t)(stem_end - arch - 1)) ||
-        !copy(asset->platform, platform + 1, (size_t)(arch - platform - 1)) ||
-        !copy(asset->version, rest, (size_t)(platform - rest)))
+    if (!copy_parts(asset, rest, platform, arch, stem_end))
         return false;
     if (asset->arch[0] == '\0' ||
         strspn(asset->arch, "abcdefghijklmnopqrstuvwxyz0123456789_") != strlen(asset->arch))
@@ -297,7 +316,8 @@ int main(int argc, char **argv) {
     }
     const bool wants_version = strcmp(argv[1], "version") == 0;
     const bool wants_title = strcmp(argv[1], "title") == 0;
-    if (argc != 3 || (!wants_version && !wants_title && strcmp(argv[1], "prerelease") != 0))
+    const bool unknown = !wants_version && !wants_title && strcmp(argv[1], "prerelease") != 0;
+    if (argc != 3 || unknown)
         return usage();
     const char *version = nullptr;
     bool prerelease = false;

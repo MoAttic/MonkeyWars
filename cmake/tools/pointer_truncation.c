@@ -127,14 +127,13 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     }
     static char config[PATH_ROOM], fixture[PATH_ROOM], sources[PATH_ROOM], tests[PATH_ROOM];
-    Host_Require(Com_Format(config, sizeof config,
-                            "--config-file=%s/cmake/pointer_truncation.clang-tidy", root) &&
-                     Com_Format(fixture, sizeof fixture, "%s/tests/fixtures/pointer_truncation.c",
-                                root) &&
-                     Com_Format(sources, sizeof sources, "%s/code/game/src", root) &&
-                     /* for the unit tests beside the game sources */
-                     Com_Format(tests, sizeof tests, "-I%s/tests", root),
-                 "a path fits");
+    bool fits = Com_Format(config, sizeof config,
+                           "--config-file=%s/cmake/pointer_truncation.clang-tidy", root) &&
+                Com_Format(fixture, sizeof fixture, "%s/tests/fixtures/pointer_truncation.c", root);
+    fits = fits && Com_Format(sources, sizeof sources, "%s/code/game/src", root) &&
+           /* for the unit tests beside the game sources */
+           Com_Format(tests, sizeof tests, "-I%s/tests", root);
+    Host_Require(fits, "a path fits");
 
     command(program, config);
     word(fixture);

@@ -33,10 +33,16 @@ static void path_of(char out[PATH_ROOM], const char *folder, const char *name) {
     Host_Require(Com_Format(out, PATH_ROOM, "%s/%s", folder, name), "a path fits");
 }
 
-static void folder(const char *path) {
+/** True when the folder is made now or stands already. */
+static bool made_folder(const char *path) {
     struct stat found;
-    Host_Require(mkdir(path, 0755) == 0 || (stat(path, &found) == 0 && S_ISDIR(found.st_mode)),
-                 path);
+    if (mkdir(path, 0755) == 0)
+        return true;
+    return stat(path, &found) == 0 && S_ISDIR(found.st_mode);
+}
+
+static void folder(const char *path) {
+    Host_Require(made_folder(path), path);
 }
 
 /** Runs a program with both its outputs in smoke->output, and returns its exit status. */

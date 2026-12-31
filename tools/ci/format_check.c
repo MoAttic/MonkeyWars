@@ -133,8 +133,8 @@ static void check_workflows(void) {
     for (struct dirent *entry = readdir(folder); entry != nullptr; entry = readdir(folder)) {
         const char *name = entry->d_name;
         const size_t length = strlen(name);
-        if (*name == '.' || length < 4 || strcmp(name + length - 4, ".yml") != 0 ||
-            is_one_of(name, standard, sizeof standard / sizeof standard[0]))
+        const bool other = *name == '.' || length < 4 || strcmp(name + length - 4, ".yml") != 0;
+        if (other || is_one_of(name, standard, sizeof standard / sizeof standard[0]))
             continue;
         char path[LINE_ROOM];
         char reason[LINE_ROOM];

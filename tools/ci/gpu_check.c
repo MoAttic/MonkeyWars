@@ -65,8 +65,9 @@ static const char *read_frame(const char *ppm, Frame *frame) {
     if (fread(magic, 1, sizeof magic, file) == sizeof magic && memcmp(magic, "P6\n", 3) == 0) {
         frame->width = side(file, ' ');
         frame->height = side(file, '\n');
-        if (frame->width != 0 && frame->height != 0 &&
-            fread(depth, 1, sizeof depth, file) == sizeof depth && memcmp(depth, "255\n", 4) == 0) {
+        const bool sized = frame->width != 0 && frame->height != 0;
+        if (sized && fread(depth, 1, sizeof depth, file) == sizeof depth &&
+            memcmp(depth, "255\n", 4) == 0) {
             const size_t size = frame->width * frame->height * 3u;
             frame->pixels = malloc(size);
             Host_Require(frame->pixels != nullptr, "the frame fits in memory");
@@ -105,14 +106,20 @@ static const char *judge(const Frame *frame) {
     return nullptr;
 }
 
+/** True when the folder is made now or stands already. */
+static bool made_folder(const char *path) {
+    struct stat found;
+    if (mkdir(path, 0755) == 0)
+        return true;
+    return stat(path, &found) == 0 && S_ISDIR(found.st_mode);
+}
+
 int main(int argc, char **argv) {
     if (argc != 3) {
         (void)fputs("usage: gpu_check TEST_GPU_BIN OUT_DIR\n", stderr);
         return 2;
     }
-    struct stat found;
-    Host_Require(mkdir(argv[2], 0755) == 0 || (stat(argv[2], &found) == 0 && S_ISDIR(found.st_mode)),
-                 "the output folder is made");
+    Host_Require(made_folder(argv[2]), "the output folder is made");
     char out[PATH_MAX];
     Host_Require(realpath(argv[2], out) != nullptr, "the output folder resolves");
     char path[PATH_ROOM], ppm[PATH_ROOM];

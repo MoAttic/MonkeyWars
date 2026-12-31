@@ -39,11 +39,15 @@ static bool is_word(char c) {
     return isalnum((unsigned char)c) != 0 || c == '_';
 }
 
+static bool is_blank(char c) {
+    return c == ' ' || c == '\t';
+}
+
 static char *trimmed(char *text) {
-    while (*text == ' ' || *text == '\t')
+    while (is_blank(*text))
         text++;
     size_t length = strlen(text);
-    while (length > 0 && (text[length - 1] == ' ' || text[length - 1] == '\t'))
+    while (length > 0 && is_blank(text[length - 1]))
         text[--length] = '\0';
     return text;
 }
@@ -63,7 +67,7 @@ static void report(Definition *found, const char *what, const char *detail) {
 /** Cuts the identifier that ends the text into name, and returns where it starts. */
 static size_t last_identifier(const char *text, char name[NAME_ROOM]) {
     size_t end = strlen(text);
-    while (end > 0 && (text[end - 1] == ' ' || text[end - 1] == '\t'))
+    while (end > 0 && is_blank(text[end - 1]))
         end--;
     size_t start = end;
     while (start > 0 && is_word(text[start - 1]))
@@ -107,8 +111,7 @@ static void read_comment(char *text, Comment *read) {
             continue;
         tagged = tagged || *words == '@';
         read->summary = read->summary || !tagged;
-        if (strncmp(words, param, strlen(param)) == 0 &&
-            (words[strlen(param)] == ' ' || words[strlen(param)] == '\t') &&
+        if (strncmp(words, param, strlen(param)) == 0 && is_blank(words[strlen(param)]) &&
             read->count < MOST_PARAMETERS) {
             words += strlen(param);
             words += strspn(words, " \t");
@@ -118,7 +121,7 @@ static void read_comment(char *text, Comment *read) {
         }
         if (strncmp(words, returns, strlen(returns)) == 0) {
             const char after = words[strlen(returns)];
-            read->returns = read->returns || after == '\0' || after == ' ' || after == '\t';
+            read->returns = read->returns || after == '\0' || is_blank(after);
         }
     }
 }
@@ -182,7 +185,8 @@ static void evaluate(Definition *found) {
     for (char *at = parameter;; at++) {
         depth += *at == '(';
         depth -= *at == ')';
-        if (*at == '\0' || (*at == ',' && depth == 0)) {
+        const bool comma = *at == ',' && depth == 0;
+        if (*at == '\0' || comma) {
             const bool last = *at == '\0';
             *at = '\0';
             check_parameter(found, parameter, &comment);
@@ -198,9 +202,15 @@ static void evaluate(Definition *found) {
 
 static char last_character(const char *line) {
     size_t length = strlen(line);
-    while (length > 0 && (line[length - 1] == ' ' || line[length - 1] == '\t'))
+    while (length > 0 && is_blank(line[length - 1]))
         length--;
     return length > 0 ? line[length - 1] : '\0';
+}
+
+/** True when a definition starts at the margin of the line. */
+static bool starts_definition(const char *line) {
+    const bool named = isalpha((unsigned char)*line) != 0 || *line == '_';
+    return named && !matches(KEYWORD, line) && matches(DEFINITION, line);
 }
 
 /** Walks the lines of one file and evaluates every definition that starts at the margin. */
@@ -238,8 +248,7 @@ static bool check_source(const char *path, FILE *file) {
             pending = last != '{' && last != ';';
             if (last == '{')
                 evaluate(&found);
-        } else if ((isalpha((unsigned char)*line) != 0 || *line == '_') &&
-                   !matches(KEYWORD, line) && matches(DEFINITION, line)) {
+        } else if (starts_definition(line)) {
             found.line = number;
             found.documented = adjacent;
             Host_Require(Com_Format(found.signature, sizeof found.signature, "%s", line),
@@ -257,12 +266,18 @@ static bool check_source(const char *path, FILE *file) {
     return found.clean;
 }
 
-static bool check_file(const char *path) {
+/** True for a regular .c file under code/. */
+static bool is_module(const char *path) {
     const size_t length = strlen(path);
     struct stat status;
     if (strncmp(path, "code/", strlen("code/")) != 0 || length < 2 ||
-        strcmp(path + length - 2, ".c") != 0 || stat(path, &status) != 0 ||
-        !S_ISREG(status.st_mode))
+        strcmp(path + length - 2, ".c") != 0)
+        return false;
+    return stat(path, &status) == 0 && S_ISREG(status.st_mode);
+}
+
+static bool check_file(const char *path) {
+    if (!is_module(path))
         return true;
     FILE *file = fopen(path, "r");
     if (file == nullptr) {

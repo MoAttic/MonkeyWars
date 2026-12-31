@@ -69,7 +69,7 @@ static const MwuiNode k_tree_strap[] = {STRAP("trials.strap", TRIALS_ID_OPTIONS)
 #define RUN_STRAP(words, number)                                                                                        \
     PAGE_STRAP_WORDS(words),                                                                                            \
         {.kind = MWUI_LABEL, .text_key = (number), .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,              \
-         .align = MWUI_ALIGN_CENTRE, .hold = MWUI_HOLD_LEFT, .cells = {62, 105, 15, 13}}
+         .align = MWUI_ALIGN_CENTRE, .hold = MWUI_HOLD_LEFT, .cells = PAGE_SOCKET_LEFT}
 static const MwuiNode k_run_strap[] = {RUN_STRAP("=PLAYER", "=1")};
 static const MwuiNode k_run_pair_strap[] = {RUN_STRAP("=PLAYERS", "=2")};
 

@@ -158,10 +158,17 @@ enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES, PAGE_CHROME
 /** The text key of the keycap of the input that presses a strap, which PageStrapCap answers. */
 #define PAGE_STRAP_CAP_KEY "strap.cap"
 
-/** The keycap of the input that presses the strap of the left console, centred in its round socket. */
+/** The room of a keycap in the round socket of each console, 12 cells high as a cap of 13 lines is on a picture of 240, with its middle
+ * on that of the socket: 69.5 cells across on the left console and its mirror on the right one, and 111.5 down. */
+#define PAGE_SOCKET_LEFT {62, 105.5f, 15, 12}
+#define PAGE_SOCKET_RIGHT {207, 105.5f, 15, 12}
+/** How many times larger than the thin letters a keycap asks to be. It ends as large as its socket. */
+constexpr float PAGE_STRAP_CAP_LETTERS = 2.0f;
+
+/** The keycap of the input that presses the strap of the left console, in the middle of its round socket. */
 #define PAGE_STRAP_KEYCAP                                                                                               \
     {.kind = MWUI_LABEL, .text_key = PAGE_STRAP_CAP_KEY, .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,        \
-     .align = MWUI_ALIGN_CENTRE, .hold = MWUI_HOLD_LEFT, .cells = {62, 105, 15, 13}}
+     .letters = PAGE_STRAP_CAP_LETTERS, .align = MWUI_ALIGN_CENTRE, .hold = MWUI_HOLD_LEFT, .cells = PAGE_SOCKET_LEFT}
 
 /**
  * Gives the words of PAGE_STRAP_CAP_KEY.

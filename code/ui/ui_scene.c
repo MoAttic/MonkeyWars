@@ -2574,7 +2574,7 @@ static float fit_letters(const RowWords *words, float scale, float room)
 {
     if (!words->label || !(room > 0.0f))
         return 1.0f;
-    const float wide = UI_TextMeasure(words->font, words->label, (float)words->font->metrics.line_height * words->font_px * scale);
+    const float wide = measure_line(words->font, words->label, (float)words->font->metrics.line_height * words->font_px * scale);
     return wide > room ? room / wide : 1.0f;
 }
 

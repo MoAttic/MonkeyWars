@@ -2832,7 +2832,7 @@ static void check_strap_socket(const UI_Assets *assets, const MoTechRendererApi 
         UI_SceneStep(MENU_STEP, nullptr);
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
         const float w = sizes[s][0], h = sizes[s][1];
-        const MwuiRect socket = mwui_square_box((MwuiRect){0, 0, w, h}, &k_console_widen, (MwuiCells){62, 105, 15, 13},
+        const MwuiRect socket = mwui_square_box((MwuiRect){0, 0, w, h}, &k_console_widen, (MwuiCells)PAGE_SOCKET_LEFT,
                                                 MWUI_HOLD_LEFT);
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "the mission tree draws");
@@ -2846,6 +2846,7 @@ static void check_strap_socket(const UI_Assets *assets, const MoTechRendererApi 
                            "the keycap stands in the middle of the socket");
                 Test_Check(d->dst.x >= socket.x0 - 1.0f && d->dst.x + d->dst.w <= socket.x1 + 1.0f,
                            "the keycap is no wider than the socket");
+                Test_Check(d->dst.w >= 0.9f * (socket.x1 - socket.x0), "and fills it");
             }
             if (d->pixels == words && x < socket.x1 && y > socket.y0 && y < socket.y1) {
                 ++letters;

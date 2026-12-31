@@ -327,14 +327,14 @@ static const struct {
     MwuiCells words, cap, button;
     MwuiAlign align;
     MwuiHold hold;
-} k_straps[2] = {{{16, 108, 44, 9}, {65, 106, 15, 13}, {16, 106, 64, 13}, MWUI_ALIGN_RIGHT, MWUI_HOLD_LEFT},
-                 {{224, 108, 44, 9}, {206, 106, 15, 13}, {206, 106, 62, 13}, MWUI_ALIGN_LEFT, MWUI_HOLD_RIGHT}};
+} k_straps[2] = {{{16, 107, 44, 9}, PAGE_SOCKET_LEFT, {16, 105, 61, 13}, MWUI_ALIGN_RIGHT, MWUI_HOLD_LEFT},
+                 {{224, 107, 44, 9}, PAGE_SOCKET_RIGHT, {207, 105, 61, 13}, MWUI_ALIGN_LEFT, MWUI_HOLD_RIGHT}};
 
 MwuiNode Rack_Strap(const RackStrap *strap, int side, MwuiNode nodes[RACK_STRAP_NODES]) {
     nodes[0] = (MwuiNode){.kind = MWUI_LABEL, .text_key = strap->words, .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,
                           .align = k_straps[side].align, .cells = k_straps[side].words};
     nodes[1] = (MwuiNode){.kind = MWUI_LABEL, .text_key = PAGE_STRAP_CAP_KEY, .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,
-                          .align = MWUI_ALIGN_CENTRE, .cells = k_straps[side].cap};
+                          .letters = PAGE_STRAP_CAP_LETTERS, .align = MWUI_ALIGN_CENTRE, .cells = k_straps[side].cap};
     nodes[2] = (MwuiNode){.kind = MWUI_BUTTON, .id = strap->id + side, .bare = 1, .strap = 1, .say = MWUI_SAY_STRAP,
                           .press = MWUI_PRESS_KEEPS, .seat = strap->seat, .step = &k_sheet_no_step, .cells = k_straps[side].button};
     return (MwuiNode){.kind = MWUI_PAGE, .hold = k_straps[side].hold, .children = nodes, .child_count = RACK_STRAP_NODES};

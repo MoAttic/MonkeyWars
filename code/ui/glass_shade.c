@@ -225,6 +225,19 @@ static float arrow_edge(float x, float y) {
     return fmaxf(x - length, (fabsf(y) * length - x * half) / hypotf(length, half));
 }
 
+/** Measures how far a place lies from a line between two others. */
+static float line_apart(float x, float y, float from_x, float from_y, float to_x, float to_y) {
+    const float across = to_x - from_x, down = to_y - from_y;
+    const float along = clamp_share(((x - from_x) * across + (y - from_y) * down) / (across * across + down * down));
+    return hypotf(x - from_x - along * across, y - from_y - along * down);
+}
+
+/** Measures how far a place past an arrow lies from it, round its corners too, in texels. */
+static float arrow_apart(float x, float y) {
+    const float length = GLASS_ARROW_WIDE * (float)ARROW_TEXELS, half = 0.5f * (float)ARROW_TEXELS, aside = fabsf(y);
+    return fminf(line_apart(x, aside, 0.0f, 0.0f, length, half), line_apart(x, aside, length, 0.0f, length, half));
+}
+
 /** Makes an arrow. */
 static int compose_arrow(bool right, bool light, uint8_t **rgba, uint32_t *width, uint32_t *height) {
     const float room = GLASS_ARROW_ROOM * (float)ARROW_TEXELS;
@@ -239,7 +252,7 @@ static int compose_arrow(bool right, bool light, uint8_t **rgba, uint32_t *width
         const float x = (float)(right ? columns - 1 - column : column) + 0.5f - room, y = (float)row + 0.5f - 0.5f * (float)rows;
         const float edge = arrow_edge(x, y), gold = clamp_share(0.5f - edge), down = clamp_share(y / (float)ARROW_TEXELS + 0.5f);
         const float dent = clamp_share((blot_of((float)column / DENT_WIDE, (float)row / DENT_HIGH) - DENT_FROM) / (1.0f - DENT_FROM));
-        const float near = clamp_share(1.0f - fmaxf(edge, 0.0f) / room), glow = light ? (1.0f - gold) * GLOW_ALPHA * near * near : 0.0f;
+        const float near = clamp_share(1.0f - arrow_apart(x, y) / room), glow = light ? (1.0f - gold) * GLOW_ALPHA * near * near : 0.0f;
         const Colour face = light ? blend_colours(LIT_TOP, LIT_FOOT, down) : blend_colours(GOLD_TOP, GOLD_FOOT, down);
         const float alpha = gold + glow, share = alpha > 0.0f ? gold / alpha : 0.0f;
         write_texel(pixels + 4 * (size_t)i, blend_colours(GLOW, face, share), 1.0f - DENT_DARK * dent * share, alpha);

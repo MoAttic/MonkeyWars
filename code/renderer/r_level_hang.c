@@ -104,7 +104,10 @@ static uint32_t first_of(Piece *pieces, uint32_t piece) {
 /** Makes two pieces one platform. */
 static void pieces_join(Piece *pieces, uint32_t one, uint32_t other) {
     const uint32_t a = first_of(pieces, one), b = first_of(pieces, other);
-    pieces[a > b ? a : b].parent = a > b ? b : a;
+    if (a > b)
+        pieces[a].parent = b;
+    else
+        pieces[b].parent = a;
 }
 
 /**
@@ -163,11 +166,35 @@ static void hangs_number(Piece *pieces, size_t count, R_LevelHangs *out) {
             out->of[i] = out->of[first];
             continue;
         }
-        if (!piece_hangs(&pieces[i]) || !(pieces[i].open > 0.0f) || pieces[i].open < OPEN_SHARE * pieces[i].outline)
+        const bool open = pieces[i].open > 0.0f && pieces[i].open >= OPEN_SHARE * pieces[i].outline;
+        if (!open || !piece_hangs(&pieces[i]))
             continue;
         out->drops[out->count] = pieces[i].drop;
         out->of[i] = (uint32_t)++out->count;
     }
+}
+
+/**
+ * Searches the walls. Everything has its room already.
+ * @param search The search.
+ * @param out Receives the platforms.
+ */
+static void search_run(const Search *search, R_LevelHangs *out) {
+    const R_LevelLight *light = search->light;
+    const size_t count = light->bake.piece_count, walls = light->wall_count;
+    for (uint32_t i = 0; i < count; ++i)
+        search->pieces[i].parent = i;
+    for (size_t w = 0; w < walls; ++w)
+        if (looks_down(light, w))
+            bottom_note(search, w);
+    for (size_t w = 0; w < walls; ++w) {
+        if (!search->hanging[w] || !piece_hangs(&search->pieces[light->skins[w].piece - 1u]))
+            continue;
+        for (size_t corner = 0; corner < 3u; ++corner)
+            edge_follow(search, w, corner);
+    }
+    outlines_add(search->pieces, count);
+    hangs_number(search->pieces, count, out);
 }
 
 int R_LevelHangsFind(const R_LevelLight *light, R_LevelHangs *out) {
@@ -175,27 +202,18 @@ int R_LevelHangsFind(const R_LevelLight *light, R_LevelHangs *out) {
     const size_t count = light->bake.piece_count, walls = light->wall_count;
     if (count == 0 || walls == 0)
         return MOTECH_OK;
-    const Search search = {.light = light, .pieces = calloc(count, sizeof(Piece)), .hanging = calloc(walls, sizeof(uint8_t))};
+    Piece *pieces = calloc(count, sizeof *pieces);
+    uint8_t *hanging = calloc(walls, sizeof *hanging);
     out->of = calloc(count, sizeof *out->of);
     out->drops = calloc(count, sizeof *out->drops);
-    const bool searches = search.pieces && search.hanging;
+    const bool searches = pieces && hanging;
     const bool ready = searches && out->of && out->drops;
-    for (uint32_t i = 0; ready && i < count; ++i)
-        search.pieces[i].parent = i;
-    for (size_t w = 0; ready && w < walls; ++w)
-        if (looks_down(light, w))
-            bottom_note(&search, w);
-    for (size_t w = 0; ready && w < walls; ++w)
-        for (size_t corner = 0; corner < 3u && search.hanging[w] && piece_hangs(&search.pieces[light->skins[w].piece - 1u]); ++corner)
-            edge_follow(&search, w, corner);
-    if (ready) {
-        outlines_add(search.pieces, count);
-        hangs_number(search.pieces, count, out);
-    } else {
+    if (ready)
+        search_run(&(const Search){.light = light, .pieces = pieces, .hanging = hanging}, out);
+    else
         R_LevelHangsFree(out);
-    }
-    free(search.pieces);
-    free(search.hanging);
+    free(pieces);
+    free(hanging);
     return ready ? MOTECH_OK : MOTECH_ERR_NOMEM;
 }
 

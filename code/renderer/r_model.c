@@ -2616,6 +2616,27 @@ static int hang_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count)
 }
 
 /**
+ * Gives one platform or body its tiles. The caller holds the lock.
+ *
+ * @param turn The platform or the body.
+ * @param eyes Eyes of the views.
+ * @param eye_count Their number, at least 1.
+ * @param lights Room for every world light of the frame.
+ * @param numbers Room for their numbers.
+ * @param hangs The platforms that had their turn. One past the most of the tier takes no tile.
+ * @return MOTECH_OK or the refusal of the planner.
+ */
+static int turn_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count, MoTechLight *lights, uint32_t *numbers,
+                     uint32_t *hangs) {
+    if (!(turn->body->drop > 0.0f))
+        return body_plan(turn, eyes, eye_count, lights, numbers);
+    if (*hangs >= shadow_tier()->hangs)
+        return MOTECH_OK;
+    ++*hangs;
+    return hang_plan(turn, eyes, eye_count);
+}
+
+/**
  * Finds the eyes of the frame. The caller holds the lock.
  *
  * @param eyes Receives them, with room for one a view and at least one.
@@ -2645,6 +2666,15 @@ static bool turn_after(const Turn *left, const Turn *right) {
     return left->away > right->away;
 }
 
+/** Gives the rank of a body, as Turn has it. */
+static int body_rank(const ShadowBody *b) {
+    if (b->own_light != 0)
+        return 0;
+    if (b->drop > 0.0f)
+        return 1;
+    return b->pickup ? 3 : 2;
+}
+
 /**
  * Puts the bodies that cast in the order they take their tiles. The caller holds the lock.
  *
@@ -2661,14 +2691,13 @@ static size_t turns_find(const MoTechVec3 *eyes, size_t eye_count, Turn *turns) 
         const float across = motech_vec3_length(motech_vec3_sub(high, low));
         if (!b->casts || !isfinite(across) || !(across > 0.0f))
             continue;
-        const int body_rank = b->pickup ? 3 : 2, unlit_rank = b->drop > 0.0f ? 1 : body_rank;
-        Turn turn = {.body = b, .number = (uint32_t)i + 1u, .rank = b->own_light != 0 ? 0 : unlit_rank,
-                     .away = INFINITY};
+        Turn turn = {.body = b, .number = (uint32_t)i + 1u, .rank = body_rank(b), .away = INFINITY};
         for (size_t e = 0; e < eye_count; ++e) {
-            const MoTechVec3 middle = motech_vec3_scale(motech_vec3_add(low, high), 0.5f);
-            const MoTechVec3 near = {fminf(fmaxf(eyes[e].x, low.x), high.x), fminf(fmaxf(eyes[e].y, low.y), high.y),
-                                     fminf(fmaxf(eyes[e].z, low.z), high.z)};
-            const MoTechVec3 way = motech_vec3_sub(b->drop > 0.0f ? near : middle, eyes[e]);
+            MoTechVec3 to = motech_vec3_scale(motech_vec3_add(low, high), 0.5f);
+            if (b->drop > 0.0f)
+                to = (MoTechVec3){fminf(fmaxf(eyes[e].x, low.x), high.x), fminf(fmaxf(eyes[e].y, low.y), high.y),
+                                  fminf(fmaxf(eyes[e].z, low.z), high.z)};
+            const MoTechVec3 way = motech_vec3_sub(to, eyes[e]);
             turn.away = fminf(turn.away, motech_vec3_dot(way, way));
         }
         size_t at = count++;
@@ -2725,12 +2754,8 @@ static int shadows_plan(void) {
     const size_t count = turns_find(eyes, eye_count, turns);
     int status = MOTECH_OK;
     uint32_t hangs = 0;
-    for (size_t i = 0; status == MOTECH_OK && i < count && plan->tile_count < shadow_tier()->budget.tile_count; ++i) {
-        const bool platform = turns[i].body->drop > 0.0f;
-        if (platform && hangs++ >= shadow_tier()->hangs)
-            continue;
-        status = platform ? hang_plan(&turns[i], eyes, eye_count) : body_plan(&turns[i], eyes, eye_count, lights, numbers);
-    }
+    for (size_t i = 0; status == MOTECH_OK && i < count && plan->tile_count < shadow_tier()->budget.tile_count; ++i)
+        status = turn_plan(&turns[i], eyes, eye_count, lights, numbers, &hangs);
     tiles_sort(plan);
     return status;
 }
@@ -4117,10 +4142,11 @@ static int world_use(const R_ModelState *state, const R_Vertex *vertices, uint32
  */
 static uint32_t hang_of(const R_ModelState *state) {
     const R_LevelLight *level = frame_lights.level;
-    const bool piece = level && state->level && !state->overlay && !state->preview;
-    if (!piece || !level->hangs.of || state->bake == 0 || state->bake > level->bake.piece_count)
+    const bool world = !state->overlay && !state->preview;
+    if (!level || !level->hangs.of || !world)
         return 0;
-    return level->hangs.of[state->bake - 1u];
+    const bool piece = state->bake != 0 && state->bake <= level->bake.piece_count;
+    return state->level && piece ? level->hangs.of[state->bake - 1u] : 0u;
 }
 
 /**

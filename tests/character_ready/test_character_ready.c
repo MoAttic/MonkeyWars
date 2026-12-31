@@ -41,6 +41,7 @@
 #include "TRIALS/TRIALS_MATCH.H"
 #include "assets/pack_cast.h"
 #include "audio/s_events.h"
+#include "fighter_seat/cast_fake.h"
 #include "motech/status.h"
 #include "test_check.h"
 #include "ui/weapon_icon.h"
@@ -1499,6 +1500,61 @@ static void check_netherscape(void) {
     s_select.trial = (UI_SelectTrial){0};
 }
 
+/** Tells whether the page in force shows the three fighters of the whole cast in these ways. */
+static bool cast_shows(TrialsShow scout, TrialsShow brute, TrialsShow rook) {
+    (void)shown(UI_SELECT_OWNER_CHARACTER);
+    return Menu_PackShow(CAST_FAKE_SCOUT) == scout && Menu_PackShow(CAST_FAKE_BRUTE) == brute && Menu_PackShow(CAST_FAKE_ROOK) == rook;
+}
+
+/** The Arena over two packs: everybody of them is faded, a locked one too, and nobody of them is taken. */
+static void check_arena_roster(void) {
+    open_trial(TRIAL_ARENA, 2, true);
+    Test_Check(cast_shows(TRIALS_SHOW_FADED, TRIALS_SHOW_FADED, TRIALS_SHOW_FADED) && s_select.open[ROW_FIRST],
+               "The Arena fades the fighters of every pack and takes the cartridge");
+    for (int place = 0; place < CAST_FAKE_MOST; place++) {
+        Test_Check(s_select.pack_shut(place) && !s_select.pack_hidden(place) &&
+                       act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_PACK_CELL + place, 0) == MOTECH_ERR_INVALID,
+                   "a faded fighter stands in its square and is refused");
+    }
+}
+
+/** The Netherscape over two packs: everybody who is unlocked, of the cartridge and of both. */
+static void check_netherscape_roster(void) {
+    open_trial(TRIAL_NETHERSCAPE, 1, true);
+    Test_Check(cast_shows(TRIALS_SHOW_OPEN, TRIALS_SHOW_HIDDEN, TRIALS_SHOW_OPEN) && s_select.open[ROW_FIRST],
+               "The Netherscape shows the unlocked fighters of the cartridge and of every pack");
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_PACK_CELL + CAST_FAKE_BRUTE, 0) == MOTECH_ERR_INVALID, "and refuses the locked one");
+    CastFake_Lock(CAST_FAKE_BRUTE, false);
+    Test_Check(cast_shows(TRIALS_SHOW_OPEN, TRIALS_SHOW_OPEN, TRIALS_SHOW_OPEN), "an unlock shows it at once");
+}
+
+/** The campaign of a pack beside another pack: its own fighters alone, also for a player whose fighter locks. */
+static void check_campaign_roster(void) {
+    fresh_game();
+    s_select.trial = (UI_SelectTrial){.campaign = {.pack = "fixture", .roster = TRIALS_ROSTER_PACK, .seats = 2}, .count = {1, 0}};
+    g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
+    Test_Check(G_MenuOpenCharacterSelect() == MOTECH_OK && cast_shows(TRIALS_SHOW_OPEN, TRIALS_SHOW_OPEN, TRIALS_SHOW_HIDDEN) &&
+                   entry_of(0)->number == PACK_CHARACTER_FIRST + CAST_FAKE_SCOUT,
+               "the campaign of a pack shows its own fighters and hides those of another pack");
+    CastFake_Lock(CAST_FAKE_SCOUT, true);
+    Test_Check(cast_shows(TRIALS_SHOW_FADED, TRIALS_SHOW_OPEN, TRIALS_SHOW_HIDDEN) &&
+                   entry_of(0)->number == PACK_CHARACTER_FIRST + CAST_FAKE_BRUTE,
+               "a player whose fighter locks goes to another one of the pack, not to the cartridge");
+    CastFake_Lock(CAST_FAKE_SCOUT, false);
+    (void)act(MWUI_ACT_BACK, 0, 0);
+    s_select.trial = (UI_SelectTrial){0};
+}
+
+/** Who stands on character select of each kind of Trial with two packs installed, one of whose fighters is locked at first. */
+static void check_trial_rosters(void) {
+    CastFake_Grow(CAST_FAKE_MOST);
+    CastFake_Lock(CAST_FAKE_BRUTE, true);
+    check_arena_roster();
+    check_netherscape_roster();
+    check_campaign_roster();
+    CastFake_Grow(1);
+}
+
 /** The Trials pages open the character page with its state: the rows turn, confirm and lead on, and the play mode stays. */
 static void check_trials_selection(void) {
     fresh_game();
@@ -2306,6 +2362,7 @@ int main(void) {
     check_trials_back();
     check_trials_bot();
     check_netherscape();
+    check_trial_rosters();
     check_trials_continue();
     check_new_game_continue();
     check_way_back();

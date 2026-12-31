@@ -669,15 +669,25 @@ static bool pack_open(int place) {
     return Menu_PackShow(place) == TRIALS_SHOW_OPEN;
 }
 
-s32 Menu_FirstFighter(s32 player) {
-    /* the characters the four panels of the cartridge open on */
-    static const s32 corner[SELECT_CORNERS] = {0, 1, 7, 5};
+/**
+ * Finds the fighter the page puts a player on by itself: in the campaign of a pack its first own one that may be chosen.
+ * @param character The character of the cartridge for every other play mode, and for a pack with nobody to choose, where the
+ *                  confirm refuses it.
+ * @return The number.
+ */
+static s32 fighter_of_campaign(s32 character) {
     for (int place = 0; roster_in_force() == TRIALS_ROSTER_PACK && place < Menu_OfferedPacks(); place++) {
         if (pack_open(place)) {
             return PACK_CHARACTER_FIRST + place;
         }
     }
-    return corner[player % SELECT_CORNERS];
+    return character;
+}
+
+s32 Menu_FirstFighter(s32 player) {
+    /* the characters the four panels of the cartridge open on */
+    static const s32 corner[SELECT_CORNERS] = {0, 1, 7, 5};
+    return fighter_of_campaign(corner[player % SELECT_CORNERS]);
 }
 
 bool Menu_SeatIsBot(s32 player) {
@@ -746,7 +756,7 @@ void Menu_LeaveHiddenCharacters(void) {
         if (entry == nullptr || entry->number < PACK_CHARACTER_FIRST || offered(entry->number)) {
             continue;
         }
-        const int status = stand_on(entry, player, Fighter_OfCell(SELECT_ROW_ALWAYS_OPEN));
+        const int status = stand_on(entry, player, fighter_of_campaign(Fighter_OfCell(SELECT_ROW_ALWAYS_OPEN)));
         if (status != MOTECH_OK) {
             G_Fatal("no preview model for the character of player %d: status %d", (int)player, status);
         }

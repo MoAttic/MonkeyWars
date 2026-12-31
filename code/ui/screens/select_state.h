@@ -171,7 +171,7 @@ typedef struct UI_SelectState {
     int teams;                                 /* the teams to choose from, 0 for a match without them */
     int packs;                                 /* pack characters of the cast */
     bool (*pack_hidden)(int place);            /* tells whether a pack character is not on show, which takes no square */
-    bool (*pack_shut)(int place);              /* tells whether a pack character is shown grey and may not be chosen, nullptr
+    bool (*pack_shut)(int place);              /* tells whether a pack character is shown faded and may not be chosen, nullptr
                                                   where none is */
     int named;                                 /* the pack character the last cursor move chose, -1 for none */
     char named_title[40];                      /* its title */

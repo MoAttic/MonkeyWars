@@ -146,7 +146,7 @@ bool Menu_BayShows(int seat);
 
 /**
  * Moves each choosing player off a pack character that is hidden or locked, to the character of the cartridge that is always
- * open.
+ * open, or in the campaign of a pack to its first fighter who may be chosen.
  */
 void Menu_LeaveHiddenCharacters(void);
 

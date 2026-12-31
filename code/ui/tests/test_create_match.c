@@ -1903,7 +1903,7 @@ static bool shut_first(int place) {
 }
 
 /**
- * A fighter that a Trial shuts out stands grey in its square and takes no cursor, and a line says why. While a bot plays
+ * A fighter that a Trial shuts out stands faded in its square and takes no cursor, and a line says why. While a bot plays
  * Player 2 the first player moves its cursor after the own choice, and a second controller moves nothing.
  * @param assets The assets.
  */

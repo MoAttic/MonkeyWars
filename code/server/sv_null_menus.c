@@ -14,6 +14,7 @@
 #include "ui/screens/content_screen.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/options_rows.h"
+#include "ui/screens/pack_screen.h"
 #include "ui/screens/pak_card.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/players_state.h"
@@ -345,6 +346,56 @@ int UI_ScreenImageAdd(const char *key, const MoTechImage *image) {
 int UI_ScreenImageRemove(const char *key) {
     (void)key;
     return MOTECH_OK;
+}
+
+/**
+ * Tells that no mod pack showcase is open.
+ *
+ * @param out Not written.
+ * @return False.
+ */
+bool PackScreen_Shown(PackScreenShown *out) {
+    (void)out;
+    return false;
+}
+
+/**
+ * Keeps no plan picture.
+ *
+ * @param level Not read.
+ * @param stands Not read.
+ * @return False.
+ */
+bool PackScreen_PlanStands(uint32_t level, bool stands) {
+    (void)level;
+    (void)stands;
+    return false;
+}
+
+/**
+ * Refuses the place of the weapon of the showcase.
+ *
+ * @param target_w Not read.
+ * @param target_h Not read.
+ * @param out Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int PackScreen_WeaponPicture(float target_w, float target_h, MwuiRect *out) {
+    (void)target_w;
+    (void)target_h;
+    (void)out;
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Refuses a row of the showcase.
+ *
+ * @param action Not read.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int PackScreen_Action(const MwuiAction *action) {
+    (void)action;
+    return MOTECH_ERR_UNSUPPORTED;
 }
 
 /**

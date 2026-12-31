@@ -316,19 +316,15 @@ bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *val
     }
     if ((unsigned)field < COM_MATCH_FIELDS && number_fields[field].refusal)
         return set_number(spec, &number_fields[field], value, err, err_size);
-    switch (field) {
-    case COM_MATCH_FIELD_MAP:
+    if (field == COM_MATCH_FIELD_MAP)
         return set_found(&spec->map, Com_MatchLevelFind(value), 0, "no such arena", value, err, err_size);
-    case COM_MATCH_FIELD_MODE:
+    if (field == COM_MATCH_FIELD_MODE)
         return set_found(&spec->mode, Com_MatchModeFind(value), 1, "no such mode", value, err, err_size);
-    case COM_MATCH_FIELD_CHARACTERS:
+    if (field == COM_MATCH_FIELD_CHARACTERS)
         return Com_MatchParseSeats(value, Com_MatchCharacterFind, spec->characters, "no such character list", err,
                                    err_size);
-    case COM_MATCH_FIELD_WEAPONS:
+    if (field == COM_MATCH_FIELD_WEAPONS)
         return Com_MatchParseSeats(value, Com_MatchWeaponFind, spec->weapons, "no such weapon list", err, err_size);
-    default:
-        break;
-    }
     fail(err, err_size, "no such match field", value);
     return false;
 }

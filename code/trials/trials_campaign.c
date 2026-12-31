@@ -9,7 +9,8 @@ enum { CAMPAIGN_SEATS = 2, CAMPAIGNS = 2 };
 
 static const TrialsCampaign k_campaigns[CAMPAIGNS] = {
     {.title = "THE ARENA", .roster = TRIALS_ROSTER_CARTRIDGE, .seats = CAMPAIGN_SEATS},
-    {.title = "THE NETHERSCAPE", .graph = TRIALS_ENDLESS_KEY, .roster = TRIALS_ROSTER_ANY, .seats = CAMPAIGN_SEATS, .disabled = false},
+    /* The climb is not finished for 1.1. */
+    {.title = "THE NETHERSCAPE", .graph = TRIALS_ENDLESS_KEY, .roster = TRIALS_ROSTER_ANY, .seats = CAMPAIGN_SEATS, .disabled = true},
 };
 
 /**

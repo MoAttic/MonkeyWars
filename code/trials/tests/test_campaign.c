@@ -23,7 +23,7 @@ int main(void) {
     Test_Check(strcmp(netherscape->graph, TRIALS_ENDLESS_KEY) == 0 && netherscape->pack[0] == '\0' && netherscape->seats == 2,
                "they climb the endless map, need no pack and seat two");
 
-    Test_Check(!arena->disabled && !netherscape->disabled, "both can be chosen");
+    Test_Check(!arena->disabled && netherscape->disabled, "The Arena can be chosen and The Netherscape is greyed");
 
     Test_Check(TrialsCampaign_At(-1) == nullptr && TrialsCampaign_At(2) == nullptr, "no Trial stands outside the list");
     return 0;

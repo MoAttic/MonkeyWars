@@ -61,10 +61,18 @@ int G_PlayerFlowBeforeFighters(void);
 int G_MenuPlayerFlowAction(int owner, const MwuiAction *action);
 
 /**
+ * Takes a Trial and leaves the list for the screen that asks who plays it.
+ * @param place The place of the Trial in the list, from 0.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a place past the end of the list or a list that is not open, or the refusal of the screen.
+ * @behavior Also takes a Trial whose row is disabled, which the list itself refuses. Implemented in
+ *           code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c, as the two below.
+ */
+int G_TrialsChoose(int place);
+
+/**
  * Reads who may play the Trial chosen from the list and who did last.
  * @param choice Receives the limits and the count, one player when nobody chose yet.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a missing destination.
- * @behavior Implemented in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c, as the one below.
  */
 int G_TrialsSeats(HeadcountChoice *choice);
 

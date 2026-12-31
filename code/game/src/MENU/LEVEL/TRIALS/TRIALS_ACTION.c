@@ -374,12 +374,7 @@ static bool trials_leaves(const MwuiAction *action, int row) {
     return pressed || action->kind == MWUI_ACT_BACK;
 }
 
-/**
- * Takes a Trial and leaves the list for the screen that asks who plays it.
- * @param place The place of the Trial in the list, from 0.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a place past the end of the list or a list that is not open, or the refusal of the screen.
- */
-static int trials_choose(int place) {
+int G_TrialsChoose(int place) {
     if (TrialsCampaign_At(place) == nullptr) {
         return MOTECH_ERR_NOT_FOUND;
     }
@@ -410,7 +405,7 @@ static int trials_list(const MwuiAction *action) {
     }
     const int place = action->id - TRIALS_ID_LIST_FIRST;
     const TrialsCampaign *campaign = TrialsCampaign_At(place);
-    return campaign != nullptr && campaign->disabled ? MOTECH_ERR_UNSUPPORTED : trials_choose(place);
+    return campaign != nullptr && campaign->disabled ? MOTECH_ERR_UNSUPPORTED : G_TrialsChoose(place);
 }
 
 int G_TrialsList(TrialsList *list) {

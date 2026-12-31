@@ -81,6 +81,9 @@ static bool mode_at(int place, bool teams, MatchMode *out) {
                                     MODEL_CAPTURE_THE_FLAG, true, true}};
     static const MatchMode hunt = {MODES_KIND_TEAM_BLOOD_LUST, "mode_blood_lust", "mode_team_blood_lust", MODEL_TEAM_BLOOD_LUST, true,
                                    false};
+    if (place < 0) {
+        return false;
+    }
     if (place >= PLACE_MORE) {
         return mode_more(place - PLACE_MORE, teams, out);
     }

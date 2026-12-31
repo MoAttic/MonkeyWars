@@ -114,7 +114,8 @@ static void test_reused_slot_holds_no_old_byte(void) {
             s_stopped = 0;
             Test_Check(spawn(KIND[i], aimed ? &target : NULL) == first, "the next spawn takes the freed slot");
             Test_Check(s_stopped == 0xA5A5A5A5U, "the voice left in the slot ends");
-            Test_Check(memcmp(first, &clean, sizeof clean) == 0, "no byte of the earlier effect is left");
+            Test_Check(memcmp((const unsigned char *)first, (const unsigned char *)&clean, sizeof clean) == 0,
+                       "no byte of the earlier effect is left");
         }
     }
 }

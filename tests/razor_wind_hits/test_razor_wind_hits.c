@@ -88,7 +88,7 @@ static void fill_pool(void) {
     List_InitializeIntrusive(&s_pool.groups, offsetof(Shared_Particle, drawLast), offsetof(Shared_Particle, groupNext));
     for (int i = 0; i < 3; ++i)
         List_InitializeIntrusive(&s_pool.lists[i], offsetof(Shared_Particle, last), offsetof(Shared_Particle, next));
-    s_pool.resource = s_pack;
+    s_pool.resource = (void *)s_pack;
 }
 
 static void fill_world(void) {

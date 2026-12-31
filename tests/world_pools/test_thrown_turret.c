@@ -48,7 +48,7 @@ static int region, locks;
 /* The descriptor names the info pack as its section 0. The info pack holds the 32 byte record, whose last two halves are
  * the definition and the top half of the scale 1.0, and one more section. */
 static _Alignas(8) u32 descriptor[] = {1, 12, 84};
-static _Alignas(8) u32 info[18] = {2, 16, 48, 72, [11] = DEFINITION | 0x3F800000U};
+static _Alignas(8) u32 info[18] = {2, 16, 48, 72, [11] = (u32)DEFINITION | 0x3F800000U};
 static void *handles[2] = {descriptor, info};
 
 int G_CensorsEffect(int kind) { (void)kind; return 0; }
@@ -71,7 +71,7 @@ void *Cache_RequestResource(s32 heap, u32 key, u32 source, u32 size, u32 mode, u
     (void)heap; (void)source; (void)mode; (void)owner; (void)tag; (void)name; (void)direct;
     Test_Check(key == DIRECTORY_KEY + MODEL || (key == DIRECTORY_KEY + MODEL + 12 && size == sizeof info), "only the two packs of the turret are read");
     ++locks;
-    return &handles[key == DIRECTORY_KEY + MODEL ? 0 : 1];
+    return (void *)&handles[key == DIRECTORY_KEY + MODEL ? 0 : 1];
 }
 void Cache_UnlockResource(void *cache, void *resource) { (void)cache; (void)resource; --locks; }
 
@@ -106,7 +106,7 @@ void Gobjinst_InitializeActor(LevelActor *actor, s32 model, s32 kind, s32 surfac
     (void)surfaceType; (void)effect;
     memset(actor, 0, sizeof *actor);
     *actor = (LevelActor){.kind = 1, .modelIndex = (s16)model, .type = (u16)kind, .definition = record, .model = owner, .yaw = heading,
-                          .position0 = position, .scale = scale, .position1 = velocity, .flags = flags | 0x2100};
+                          .position0 = position, .scale = scale, .position1 = velocity, .flags = (s32)((u32)flags | 0x2100U)};
     actor->behavior.state = -1;
     actor->behavior.health = HEALTH;
     Turret_Construct(actor, &actor->behavior);
@@ -149,7 +149,7 @@ static void test_landing(void)
     Test_Check(turret->position1.x == 0.0f && turret->position1.y == 0.0f && turret->position1.z == 0.0f, "it does not move");
     Test_Check(turret->scale.x == 2.0f && turret->scale.y == 2.0f && turret->scale.z == 2.0f, "it has its size");
     Test_Check(turret->behavior.animation == &thrower && turret->behavior.tilt.y == 0.8f, "it knows its thrower and the plane it stands on");
-    Test_Check((turret->flags & POOLED) != 0 && turret->behavior.state == ACTIVATE, "it unfolds");
+    Test_Check(((u32)turret->flags & (u32)POOLED) != 0 && turret->behavior.state == ACTIVATE, "it unfolds");
 }
 
 static void test_ends(void)
@@ -158,7 +158,7 @@ static void test_ends(void)
     CDamageInfo hit = {.m_Hits = HEALTH - 1};
 
     g_frameElapsedTime = 0.25f;
-    for (f32 time = 0.0f; time < k_turretStateTimeout; time += g_frameElapsedTime) {
+    for (int tick = 0; (f32)tick * g_frameElapsedTime < k_turretStateTimeout; ++tick) {
         Turret_Advance(turret, &turret->behavior);
     }
     Test_Check(turret->behavior.state == ACTIVATE, "it stands for its whole time");

@@ -102,17 +102,6 @@ static const MapLink k_links[] = {
 };
 enum { LINKS = sizeof k_links / sizeof k_links[0] };
 
-/**
- * Places a point of the tree of two fighters, which is smaller and stands between their bar and the foot of the glass.
- * @param at The point on the tree of one.
- * @return The point.
- */
-static MapPoint under_bar(MapPoint at) {
-    /* The middle and the top of the tree of one, and where they come to stand. */
-    static constexpr float MIDDLE = 184.5f, TOP = 22.0f, TO_MIDDLE = 183.0f, TO_TOP = 66.5f;
-    return (MapPoint){TO_MIDDLE + (at.x - MIDDLE) * TRIAL_TREE_PAIR_SIZE, TO_TOP + (at.y - TOP) * TRIAL_TREE_PAIR_SIZE};
-}
-
 /** Finds the light of a stage, 0 for a hidden one. */
 static int light_of(TrialStage stage) {
     static const int lights[] = {[TRIAL_STAGE_HIDDEN] = 0, [TRIAL_STAGE_SHUT] = MAP_ALPHA_SHUT, [TRIAL_STAGE_PENDING] = MAP_ALPHA_OPEN,
@@ -130,26 +119,16 @@ void TrialTree_Build(const TrialsCatalog *catalog, MwuiNode pages[TRIAL_TREE_PAG
     static MwuiNode nodes[TRIALS_LEVEL_COUNT * MAP_PLACE_NODES + LINKS * MAP_LINK_NODES];
     static MwuiStep steps[TRIALS_LEVEL_COUNT];
     MapPlace places[TRIALS_LEVEL_COUNT];
-    MapLink links[LINKS];
-    const bool pair = catalog->fighters == TRIALS_FIGHTERS;
 
     for (int i = 0; i < TRIALS_LEVEL_COUNT; i++) {
         const TrialNeighbours *next = &catalog->next[i];
-        const MapPoint alone = {k_stages[i].x, k_stages[i].y};
-        const MapPoint at = pair ? under_bar(alone) : alone;
         const bool open = catalog->stage[i] >= TRIAL_STAGE_PENDING;
         steps[i] = (MwuiStep){row_of(next->right), row_of(next->left), row_of(next->up), row_of(next->down)};
-        places[i] = (MapPlace){.at = at, .look = k_stages[i].look, .portrait = k_stages[i].portrait,
+        places[i] = (MapPlace){.at = {k_stages[i].x, k_stages[i].y}, .look = k_stages[i].look, .portrait = k_stages[i].portrait,
                                .alpha = light_of(catalog->stage[i]), .row = open ? row_of(i) : 0,
                                .done = catalog->stage[i] == TRIAL_STAGE_FINISHED, .step = &steps[i]};
     }
-    for (int i = 0; i < LINKS; i++) {
-        links[i] = k_links[i];
-        for (int k = 0; pair && k < links[i].corners; k++) {
-            links[i].corner[k] = under_bar(links[i].corner[k]);
-        }
-    }
-    const MapGraph map = {.place = places, .places = TRIALS_LEVEL_COUNT, .link = links, .links = LINKS, .size = pair ? TRIAL_TREE_PAIR_SIZE : 1.0f};
+    const MapGraph map = {.place = places, .places = TRIALS_LEVEL_COUNT, .link = k_links, .links = LINKS};
     if (!MapGraph_Build(&map, nodes, sizeof nodes / sizeof nodes[0], pages)) {
         (void)fprintf(stderr, "trials: the mission tree does not fit its nodes\n");
     }

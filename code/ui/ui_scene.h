@@ -349,6 +349,17 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity);
 int UI_SceneFocus(int layer);
 
 /**
+ * Finds the selector of a layer.
+ * @behavior Answers the pointer while it gave the last input, else the middle of the focused row, as shares of the target.
+ * @param layer the layer
+ * @param x receives its place across
+ * @param y receives its place down
+ * @return false, with both left as they are, for a layer with no scene that takes input, before a first picture and for a focus on no
+ *         row with an area
+ */
+bool UI_SceneSelector(int layer, float *x, float *y);
+
+/**
  * Tests for a scene.
  * @behavior Returns true while any layer holds a scene.
  * @invariant Changes nothing.

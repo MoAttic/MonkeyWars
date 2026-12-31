@@ -27,6 +27,7 @@
 #include "../screens/rom_text.h"
 #include "../screens/select_state.h"
 #include "../screens/title_state.h"
+#include "../screens/trial_box.h"
 #include "../screens/trials_screens.h"
 #include "../../../tests/fake_trials.h"
 #include "../ui_scene.h"
@@ -2623,63 +2624,133 @@ static void check_trial_bays(const UI_Assets *assets, const MoTechRendererApi *a
     UI_SceneClearAll();
 }
 
+/** The windows the box of a trial for two is checked in. */
+static const float k_box_windows[][2] = {{640, 480}, {1440, 1080}, {1080, 1920}, {1920, 1080}, {3344, 2074}, {2560, 1080}};
+enum { BOX_WINDOWS = sizeof k_box_windows / sizeof k_box_windows[0] };
+
+/** Reads where the stages of the mission tree start and end down a window, as shares of its height. */
+static void read_stages(float out[TRIALS_LEVEL_COUNT][2])
+{
+    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
+    for (int i = 0; i < count; ++i) {
+        const int stage = rows[i].id - TRIALS_ID_LEVEL_FIRST;
+        if (rows[i].focusable && stage >= 0 && stage < TRIALS_LEVEL_COUNT) {
+            out[stage][0] = rows[i].y0;
+            out[stage][1] = rows[i].y1;
+        }
+    }
+}
+
+/** Opens the mission tree and lets its doors shut. */
+static void open_tree(int fighters)
+{
+    s_trial_fighters = fighters;
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(TRIALS_OWNER_CATALOG) == MOTECH_OK, "the mission tree opens");
+    for (int step = 0; step < 2 * STEPS_IN; ++step)
+        UI_SceneStep(MENU_STEP, nullptr);
+}
+
 /**
- * Checks the bar over the mission tree of two fighters at every shape of window: it stands between the console and the narrow bar
- * of steel, over every stage, and nothing is drawn over the arena in it or over either fighter.
+ * Checks one picture of the mission tree of two fighters: the map is as large as that of one, the box stands beside the console and
+ * nothing is drawn over the arena in it or over either fighter, and a point on the box is on the stage under it.
+ * @param assets the assets
+ * @param api the renderer
+ * @param w the width of the window
+ * @param h its height
+ * @param alone the stages of the tree of one fighter in that window
+ */
+static void check_box_picture(const UI_Assets *assets, const MoTechRendererApi *api, float w, float h,
+                              const float alone[TRIALS_LEVEL_COUNT][2])
+{
+    const uint8_t *steel = UI_AssetsImage(assets, UI_ART_CONSOLE_LEFT)->rgba;
+    const float cell = fminf(w / (float)MWUI_PAGE_COLUMNS, h / (float)MWUI_PAGE_ROWS);
+    const MwuiRect box = mwui_square_box((MwuiRect){0, 0, w, h}, PageConsoleWiden(true), TrialBox_Shown(), MWUI_HOLD_SPAN);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "it draws");
+    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
+    MwuiRect views[3] = {{0}}; /* the upper fighter, the lower one and the arena */
+    int hidden = 0;
+    for (int i = 0; i < count; ++i) {
+        const MwuiRect at = {rows[i].x0 * w, rows[i].y0 * h, rows[i].x1 * w, rows[i].y1 * h};
+        if (rows[i].kind == MWUI_VIEWPORT)
+            views[rows[i].id == TRIALS_ID_VIEW_BAR ? 2 : rows[i].id - TRIALS_ID_VIEW_UPPER] = at;
+        if (!rows[i].focusable || rows[i].id < TRIALS_ID_LEVEL_FIRST)
+            continue;
+        const float *one = alone[rows[i].id - TRIALS_ID_LEVEL_FIRST];
+        Test_Check(near(rows[i].y0, one[0], 1e-4f) && near(rows[i].y1, one[1], 1e-4f), "a stage is as large as on the tree of one");
+        const float x = 0.5f * (at.x0 + at.x1), y = 0.5f * (at.y0 + at.y1);
+        const bool under = x > box.x0 && x < box.x1 && y > box.y0 && y < box.y1;
+        hidden += under;
+        Test_Check(!under || UI_SceneHitAt(x / w, y / h) == rows[i].id, "a point on the box is on the stage under it");
+    }
+    Test_Check(hidden > 0, "the box floats over a part of the map");
+    Test_Check(near(views[2].x1 - views[2].x0, 86.0f * cell, 1.0f) && near(views[2].y1 - views[2].y0, 43.0f * cell, 1.0f),
+               "the arena is twice as wide as high");
+    float console = 0.0f;
+    for (int i = 0; i < rec.count; ++i)
+        console = rec.log[i].pixels == steel ? fmaxf(console, rec.log[i].dst.x + rec.log[i].dst.w) : console;
+    Test_Check(views[2].x0 > console && views[0].x1 < console && views[1].x1 < console, "beside the console of the fighters");
+    Test_Check(views[0].y1 < views[1].y0 && near(views[0].x0, views[1].x0, 0.01f), "who stand one over the other");
+    int lines = 0;
+    for (int i = 0; i < rec.count; ++i) {
+        const MoTechRect at = rec.log[i].dst;
+        if (rec.log[i].viewport.width != 0)
+            continue; /* a part of the backdrop, which the windows are cut out of */
+        for (int v = 0; v < 3; ++v)
+            Test_Check(at.x + at.w <= views[v].x0 + 1.0f || at.x >= views[v].x1 - 1.0f || at.y + at.h <= views[v].y0 + 1.0f ||
+                           at.y >= views[v].y1 - 1.0f || rec.log[i].pixels == steel,
+                       "nothing lies over a fighter or the arena");
+        lines += at.x > views[2].x1 && at.y > views[2].y0 && at.y + at.h < views[2].y1 && rec.log[i].pixels != nullptr;
+    }
+    Test_Check(lines > 0, "the name and the goal stand beside it");
+}
+
+/**
+ * Checks the box over the mission tree of two fighters at both ends of the map in every shape of window, and the selector it moves away
+ * from: the pointer while it is in use, else the cursor.
  * @param assets the assets
  * @param api the renderer
  */
-static void check_trial_bar(const UI_Assets *assets, const MoTechRendererApi *api)
+static void check_trial_box(const UI_Assets *assets, const MoTechRendererApi *api)
 {
-    static const float sizes[][2] = {{640, 480}, {1440, 1080}, {1080, 1920}, {1920, 1080}, {3344, 2074}, {2560, 1080}};
-    const uint8_t *steel = UI_AssetsImage(assets, UI_ART_CONSOLE_LEFT)->rgba;
-    s_trial_fighters = 2;
-    UI_ScreenReset();
-    UI_SceneClearAll();
-    Test_Check(UI_ScreenOpen(TRIALS_OWNER_CATALOG) == MOTECH_OK, "the mission tree of two fighters opens");
-    for (int step = 0; step < 2 * STEPS_IN; ++step)
-        UI_SceneStep(MENU_STEP, nullptr);
-    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
-        const float w = sizes[s][0], h = sizes[s][1], cell = fminf(w / (float)MWUI_PAGE_COLUMNS, h / (float)MWUI_PAGE_ROWS);
+    static float alone[BOX_WINDOWS][TRIALS_LEVEL_COUNT][2];
+    open_tree(1);
+    for (size_t s = 0; s < BOX_WINDOWS; ++s) {
         reset(-1);
-        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "it draws");
-        UI_SceneRow rows[UI_SCENE_MAX_BOXES];
-        const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
-        MwuiRect views[3] = {{0}}; /* the upper fighter, the lower one and the arena */
-        float highest = INFINITY, lowest = 0.0f;
-        for (int i = 0; i < count; ++i) {
-            const MwuiRect at = {rows[i].x0 * w, rows[i].y0 * h, rows[i].x1 * w, rows[i].y1 * h};
-            if (rows[i].kind == MWUI_VIEWPORT)
-                views[rows[i].id == TRIALS_ID_VIEW_BAR ? 2 : rows[i].id - TRIALS_ID_VIEW_UPPER] = at;
-            if (rows[i].focusable && rows[i].id >= TRIALS_ID_LEVEL_FIRST) {
-                highest = fminf(highest, at.y0);
-                lowest = fmaxf(lowest, at.y1);
-            }
-        }
-        Test_Check(near(views[2].x1 - views[2].x0, 86.0f * cell, 1.0f) && near(views[2].y1 - views[2].y0, 43.0f * cell, 1.0f),
-                   "the arena is twice as wide as high");
-        float console = 0.0f;
-        for (int i = 0; i < rec.count; ++i)
-            console = rec.log[i].pixels == steel ? fmaxf(console, rec.log[i].dst.x + rec.log[i].dst.w) : console;
-        Test_Check(views[2].x0 > console && views[0].x1 < console && views[1].x1 < console, "beside the console of the fighters");
-        Test_Check(views[0].y1 < views[1].y0 && near(views[0].x0, views[1].x0, 0.01f), "who stand one over the other");
-        Test_Check(highest > views[2].y1 + 6.0f * cell && lowest < h, "with every stage under the bar");
-        int lines = 0;
-        for (int i = 0; i < rec.count; ++i) {
-            const MoTechRect at = rec.log[i].dst;
-            if (rec.log[i].viewport.width != 0)
-                continue; /* a part of the backdrop, which the windows are cut out of */
-            for (int v = 0; v < 3; ++v)
-                Test_Check(at.x + at.w <= views[v].x0 + 1.0f || at.x >= views[v].x1 - 1.0f || at.y + at.h <= views[v].y0 + 1.0f ||
-                               at.y >= views[v].y1 - 1.0f || rec.log[i].pixels == steel,
-                           "nothing lies over a fighter or the arena");
-            lines += at.x > views[2].x1 && at.y > views[2].y0 && at.y + at.h < views[2].y1 && rec.log[i].pixels != nullptr;
-        }
-        Test_Check(lines > 0, "the name and the goal stand beside it");
+        Test_Check(UI_SceneEmit(assets, api, k_box_windows[s][0], k_box_windows[s][1]) == MOTECH_OK, "the tree of one draws");
+        read_stages(alone[s]);
     }
+    open_tree(2);
+    for (int side = TRIAL_BOX_FOOT; side >= TRIAL_BOX_TOP; --side) {
+        TrialBox_Point(side == TRIAL_BOX_FOOT ? 40.0f : 200.0f);
+        Test_Check(TrialBox_Follow() && UI_ScreenRefresh(TRIALS_OWNER_CATALOG) == MOTECH_OK, "the box goes to the other end");
+        for (size_t s = 0; s < BOX_WINDOWS; ++s)
+            check_box_picture(assets, api, k_box_windows[s][0], k_box_windows[s][1], alone[s]);
+    }
+    float x = 0.0f, y = 0.0f;
+    UI_SceneRow row;
+    draw_again(assets, api);
+    Test_Check(row_of(UI_LAYER_MENU, UI_SceneFocus(UI_LAYER_MENU), &row) && UI_SceneSelector(UI_LAYER_MENU, &x, &y) &&
+                   near(y, 0.5f * (row.y0 + row.y1), 1e-3f) && near(x, 0.5f * (row.x0 + row.x1), 1e-3f),
+               "the cursor is the selector");
+    const int pointed = TRIALS_ID_LEVEL_FIRST + 21; /* near the top of the tree, under the box */
+    point_to(assets, api, pointed);
+    Test_Check(row_of(UI_LAYER_MENU, pointed, &row) && UI_SceneSelector(UI_LAYER_MENU, &x, &y) &&
+                   near(y, 0.5f * (row.y0 + row.y1), 1e-3f) && UI_SceneFocus(UI_LAYER_MENU) != pointed,
+               "the pointer is, once it moves, and leaves the cursor alone");
+    Test_Check(UI_ScreenRefresh(TRIALS_OWNER_CATALOG) == MOTECH_OK && UI_SceneSelector(UI_LAYER_MENU, &x, &y) &&
+                   near(y, 0.5f * (row.y0 + row.y1), 1e-3f),
+               "a page built again under it leaves it where it is");
+    UI_ScenePointerRest();
+    Test_Check(UI_SceneSelector(UI_LAYER_MENU, &x, &y) && !near(y, 0.5f * (row.y0 + row.y1), 1e-3f), "a pad gives it back to the cursor");
     s_trial_fighters = 1;
     UI_ScreenReset();
     UI_SceneClearAll();
+    Test_Check(!UI_SceneSelector(UI_LAYER_MENU, &x, &y), "no page has no selector");
 }
 
 /** The window shapes a bay beside a rack is checked in and the cells it is wider than at 4:3 in each. */
@@ -3799,7 +3870,7 @@ int main(void)
     check_strap_socket(assets, &api);
     check_trial_bays(assets, &api);
     check_wide_consoles(assets, &api);
-    check_trial_bar(assets, &api);
+    check_trial_box(assets, &api);
     check_title_prompt(assets, &api);
     check_awards(assets, &api);
     check_awards_locked(assets, &api);

@@ -16,12 +16,9 @@
 /** The cells of the strip: the middle of column 0, one column to the next, how far the camera floor lies
  * over the foot of the pane and one floor to the next. */
 static constexpr float COLUMN_X = 117.0f, COLUMN_STEP = 22.5f, FLOOR_UP = 15.0f, FLOOR_STEP = 30.0f;
-/** The pane of glass the strip stands on, alone and under the bar of two fighters, and the rows its two ends clear in. The fog
- * clears over as many. Both end over the steel bar of the buttons. */
-static const struct Pane {
-    float top, foot;
-} k_panes[2] = {{19.0f, 201.0f}, {(float)CONSOLE_BAR_GLASS_TOP + 1.0f, 201.0f}};
-static constexpr float PANE_SOFT = 14.0f;
+/** The two ends of the pane of glass the strip stands on, which ends over the steel bar of the buttons, and the rows each end clears
+ * in. The fog clears over as many. */
+static constexpr float PANE_TOP = 19.0f, PANE_FOOT = 201.0f, PANE_SOFT = 14.0f;
 /** The floors over the frontier that show, and how far over the last of them the edge of the fog lies. */
 static constexpr float SIGHT_FLOORS = 2.0f, FOG_EDGE = 0.75f;
 /** The floors the camera shows under the room it follows. */
@@ -34,12 +31,11 @@ enum { PEEK_ROWS = 2, KEY_BYTES = 16 };
 /** Where the camera and the edge of the fog stand and where they glide to, in floors. */
 static struct {
     uint64_t climb;
-    struct Pane pane;
     bool stands; /* a strip was built since the start of the game */
     MapGlide camera, fog;
     float follow, low, high; /* the floor the camera has under the cursor, and the lowest and the highest one of a peek */
     int peek;
-} s_view = {.pane = {19.0f, 201.0f}};
+} s_view;
 
 /** Holds a number between two others. */
 static float held(float value, float low, float high) {
@@ -48,7 +44,7 @@ static float held(float value, float low, float high) {
 
 /** Finds the row of cells of a floor as the camera stands. */
 static float floor_y(float floor) {
-    return s_view.pane.foot - FLOOR_UP - FLOOR_STEP * (floor - s_view.camera.at);
+    return PANE_FOOT - FLOOR_UP - FLOOR_STEP * (floor - s_view.camera.at);
 }
 
 /** Tells whether a room is a boss. */
@@ -71,7 +67,7 @@ static MapPoint middle_of(const TrialMapRoom *room) {
 /** Gives the pane of the strip, whose upper end is the edge of the fog once that comes into view. */
 static MwuiSoft pane(void) {
     const float edge = floor_y(s_view.fog.at + FOG_EDGE);
-    return (MwuiSoft){held(edge, s_view.pane.top, s_view.pane.foot - 2.0f * PANE_SOFT), s_view.pane.foot, PANE_SOFT};
+    return (MwuiSoft){held(edge, PANE_TOP, PANE_FOOT - 2.0f * PANE_SOFT), PANE_FOOT, PANE_SOFT};
 }
 
 /** Finds the row id of a room, 0 for none. */
@@ -163,13 +159,12 @@ int TrialMap_Build(const TrialMap *map, MwuiNode pages[TRIAL_MAP_PAGES]) {
     MapLink links[TRIAL_MAP_LINKS];
     int count = 0;
 
-    s_view.pane = k_panes[map->barred];
     take_strip(map);
     for (int i = 0; i < map->rooms; i++) {
         places[i] = place_of(&map->room[i], keys[i], &steps[i]);
     }
-    places[map->rooms] = (MapPlace){.at = {COLUMN_X, s_view.pane.top}, .row = TRIALS_ID_PEEK_UP};
-    places[map->rooms + 1] = (MapPlace){.at = {COLUMN_X, s_view.pane.foot}, .row = TRIALS_ID_PEEK_DOWN};
+    places[map->rooms] = (MapPlace){.at = {COLUMN_X, PANE_TOP}, .row = TRIALS_ID_PEEK_UP};
+    places[map->rooms + 1] = (MapPlace){.at = {COLUMN_X, PANE_FOOT}, .row = TRIALS_ID_PEEK_DOWN};
     for (int i = 0; i < map->links; i++) {
         if (map->room[map->link[i].from].stage != TRIAL_STAGE_HIDDEN) { /* no way starts in the fog */
             links[count++] = (MapLink){.from = map->link[i].from, .to = map->link[i].to};

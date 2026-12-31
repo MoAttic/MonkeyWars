@@ -60,6 +60,7 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/trial_box.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_scene.h"
@@ -492,10 +493,11 @@ void Menu_DrawModels(void) {
     }
 }
 
-/** The target the arena view was last placed on. */
+/** The target the arena view was last placed on, and the row the box of a trial for two was aimed at then. */
 static uint32_t s_placed_w, s_placed_h;
+static float s_placed_row;
 
-/** Names the square the arena shows in: the one in the bar of a trial for two, the lower bay beside the rack of the mission tree, its
+/** Names the square the arena shows in: the one in the box of a trial for two, the lower bay beside the rack of the mission tree, its
  * notice and the options over it and over a match, or the bay of the match setup, which has no rack. */
 static int arena_square(void) {
     if (s_view_trial && Menu_TrialPair()) {
@@ -511,6 +513,7 @@ static void place_view(void) {
     Hud_TargetSize(&target_w, &target_h);
     s_placed_w = target_w;
     s_placed_h = target_h;
+    s_placed_row = TrialBox_Aimed().y;
     if (target_w == 0 || target_h == 0) {
         return; /* a minimized window has no bay */
     }
@@ -544,6 +547,47 @@ static void follow_window(void) {
         if (status != MOTECH_OK) {
             G_Fatal("the map page does not build again: %s", motech_status_name(status));
         }
+    }
+}
+
+/**
+ * Aims the box of a trial for two away from the selector of its map. The selector counts while it is on the columns of the box, from
+ * the top of the page to its foot.
+ */
+static void aim_box(void) {
+    static const MwuiCells box = CONSOLE_BAR;
+    uint32_t target_w = 0, target_h = 0;
+    float x = 0.0f, y = 0.0f, row = 0.0f;
+
+    Hud_TargetSize(&target_w, &target_h);
+    BayView map = BayView_Console((MwuiCells){box.x, 0.0f, box.w, (float)MWUI_PAGE_ROWS}, true, false);
+    map.hold = MWUI_HOLD_SPAN;
+    MwuiRect columns;
+    if (!UI_SceneSelector(UI_LAYER_MENU, &x, &y) || BayView_Box(&map, (float)target_w, (float)target_h, &columns) != MOTECH_OK) {
+        return; /* a page on its way, or a minimized window */
+    }
+    if (TrialBox_Row(columns, x * (float)target_w, y * (float)target_h, &row)) {
+        TrialBox_Point(row);
+    }
+}
+
+void Menu_StepTrialBox(void) {
+    const int top = UI_ScreenTop(UI_LAYER_MENU);
+    const bool tree = top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS;
+    const bool viewed = s_view_open && s_view_trial;
+    if (!tree || !viewed || !Menu_TrialPair()) {
+        return;
+    }
+    /* The frame of this tick shows the arena where the last step placed it, so the page takes its box there now. */
+    if (TrialBox_Follow()) {
+        const int status = UI_ScreenRefresh(top);
+        if (status != MOTECH_OK) {
+            G_Fatal("the map does not build again: %s", motech_status_name(status));
+        }
+    }
+    aim_box();
+    if (TrialBox_Aimed().y != s_placed_row) {
+        place_view();
     }
 }
 

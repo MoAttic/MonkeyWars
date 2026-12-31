@@ -25,11 +25,10 @@ extern "C" {
 #define CONSOLE_BAY_ARENA {18, 128, 66, 79}
 #define CONSOLE_BAY_SECOND {18, 128, 34, 79}
 
-/** The bar over the mission tree of two fighters, whose bays have no room for the arena: its box, which widens with the window, and
- * the window on the arena in it. The glass under it reaches from the first row to the second. */
+/** The box over the mission tree of two fighters, whose bays have no room for the arena: its box, which widens with the window, and
+ * the window on the arena in it, both at the top of the page. trial_box.h moves them to the foot. */
 #define CONSOLE_BAR {105, 3, 158, 56}
 #define CONSOLE_BAR_ARENA {111, 9, 86, 43}
-enum { CONSOLE_BAR_GLASS_TOP = 62, CONSOLE_BAR_GLASS_FOOT = 214 };
 
 /** A box of a page that the game draws into, or beside which a part of the page stands. */
 typedef struct BayView {
@@ -70,6 +69,7 @@ typedef struct BayScale {
  * @param target_w Width of the render target in pixels.
  * @param target_h Height of the render target in pixels.
  * @param out Receives the box in target pixels.
+ * @behavior TRIALS_ID_VIEW_BAR is where the box of trial_box.h is aimed, which the page shows a tick later.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id that is no such square, or MOTECH_ERR_INVALID as BayView_Box.
  */
 [[nodiscard]] int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_h, MwuiRect *out);

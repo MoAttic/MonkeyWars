@@ -140,6 +140,7 @@ void G_MenuFrameTick(double seconds, bool authored) {
     if (UI_ScreenTop(UI_LAYER_MENU) == OPT_PAGE_CREDITS) {
         Options_CreditsStep(seconds);
     }
+    Menu_StepTrialBox();
     if (authored) {
         Menu_StepArenaView();
     }

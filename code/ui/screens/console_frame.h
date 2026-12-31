@@ -62,10 +62,9 @@ enum { CONSOLE_FRAME_PAGES = 2 };
 
 /**
  * Builds the glass and the steel of a console whose bays have a rack beside them.
- * @param barred True for the glass under the bar of two fighters.
  * @param pages Receives the page of the glass and the page of the steel, whose nodes are the same at every call.
  */
-void ConsoleFrame_Console(bool barred, MwuiNode pages[CONSOLE_FRAME_PAGES]);
+void ConsoleFrame_Console(MwuiNode pages[CONSOLE_FRAME_PAGES]);
 
 /**
  * Builds the window on what the game draws in a bay beside a rack.

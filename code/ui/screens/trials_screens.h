@@ -59,7 +59,7 @@ enum {
     TRIALS_ID_OPTIONS = 8,    /* the button on the strap or on the steel bar of a run, which opens the options over the tree */
     TRIALS_ID_YES = 9,        /* leaves the tree for the main menu */
     TRIALS_ID_NO = 10,        /* stays on the tree */
-    TRIALS_ID_VIEW_BAR = 11,  /* the window on the arena in the bar of two fighters */
+    TRIALS_ID_VIEW_BAR = 11,  /* the window on the arena in the box of two fighters */
     TRIALS_ID_LOADOUT = 12,   /* on the steel bar of a run: opens the weapon chooser over the map */
     TRIALS_ID_ITEMS = 13,     /* on the steel bar of a run: opens the items over the map */
     TRIALS_ID_LEVEL_FIRST = 100,
@@ -121,7 +121,7 @@ typedef struct TrialsCatalog {
     TrialStage stage[TRIALS_LEVEL_COUNT];
     TrialNeighbours next[TRIALS_LEVEL_COUNT];
     int focus;                            /* the trial the cursor starts on, always an open one */
-    int fighters;                         /* 1 with the arena in the lower bay, 2 with a fighter in each and the arena in a bar */
+    int fighters;                         /* 1 with the arena in the lower bay, 2 with a fighter in each and the arena in a box over the map */
     ConsoleLoadout loadout[TRIALS_FIGHTERS];
 } TrialsCatalog;
 

@@ -374,7 +374,7 @@ static const MwuiNode *pause_build_trial_notice(const PauseView *view) {
         count = ConsoleFrame_BayParts(bays, count, notice_arena, PAGE_ARENA_BAY_NODES);
     }
     MwuiNode *page = pages + CONSOLE_FRAME_PAGES;
-    ConsoleFrame_Console(false, pages);
+    ConsoleFrame_Console(pages);
     page[0] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_trial_strap)};
     page[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
     page[2] = (MwuiNode){.kind = MWUI_PAGE, .grow = PAGE_MIDDLE_GROWS, MWUI_CHILDREN(notice_lines)};

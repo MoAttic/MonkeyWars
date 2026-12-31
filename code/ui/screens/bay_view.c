@@ -12,6 +12,7 @@
 #include "ui/screens/console_page.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
+#include "ui/screens/trial_box.h"
 #include "ui/screens/trials_screens.h"
 
 int BayView_Box(const BayView *view, float target_w, float target_h, MwuiRect *out) {
@@ -35,15 +36,15 @@ BayView BayView_Console(MwuiCells cells, bool narrow, bool racked) {
 }
 
 int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_h, MwuiRect *out) {
-    /* The match setup has no rack beside its bay, and the bar stands beside the narrow bays of two fighters. */
-    static const struct {
+    /* The match setup has no rack beside its bay, and the box stands beside the narrow bays of two fighters. */
+    const struct {
         int id;
         MwuiCells cells;
         bool racked, barred;
     } squares[] = {{MATCH_VIEW_ARENA, CONSOLE_BAY_ARENA, false, false},
                    {TRIALS_ID_VIEW_LOWER, CONSOLE_BAY_ARENA, true, false},
                    {PAUSE_VIEW_NOTICE_ARENA, CONSOLE_BAY_ARENA, true, false},
-                   {TRIALS_ID_VIEW_BAR, CONSOLE_BAR_ARENA, true, true}};
+                   {TRIALS_ID_VIEW_BAR, TrialBox_Arena(TrialBox_Aimed()), true, true}};
     for (size_t i = 0; i < sizeof squares / sizeof squares[0]; i++) {
         if (squares[i].id == node_id) {
             const BayView view = BayView_Console(squares[i].cells, narrow || squares[i].barred, squares[i].racked);

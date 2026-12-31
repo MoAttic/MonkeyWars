@@ -1302,6 +1302,43 @@ int UI_SceneFocus(int layer)
 }
 
 /**
+ * Finds the selector of a layer: the pointer while it gave the last input, else the middle of the focused row.
+ * @param layer the layer
+ * @param x receives its place across as a share of the target
+ * @param y receives its place down as a share of the target
+ * @return false for a layer with no scene that takes input, before a first picture and for a focus on no row with an area
+ */
+bool UI_SceneSelector(int layer, float *x, float *y)
+{
+    if (!layer_known(layer) || !x || !y)
+        return false;
+    pthread_mutex_lock(&g_lock);
+    const Layer *l = &g_layer[layer];
+    const bool sized = g_target_w > 0.0f && g_target_h > 0.0f;
+    bool found = false;
+    if (l->have && sized && !leaving_locked(l)) {
+        MwuiBox boxes[UI_SCENE_MAX_BOXES];
+        int n = 0;
+        float scale = 0.0f;
+        MoTechPointerPoint at = {l->nav.x, l->nav.y};
+        found = l->nav.pointing;
+        if (!found && solve_scene(&l->scene, g_target_w, g_target_h, boxes, &n, &scale) != 1)
+            n = 0;
+        for (int i = 0; !found && i < n; ++i) {
+            const MwuiRect row = boxes[i].rect;
+            found = boxes[i].focusable && boxes[i].node->id == l->nav.focus && has_area(row);
+            at = (MoTechPointerPoint){0.5f * (row.x0 + row.x1), 0.5f * (row.y0 + row.y1)};
+        }
+        if (found) {
+            *x = at.x / g_target_w;
+            *y = at.y / g_target_h;
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+    return found;
+}
+
+/**
  * Returns true while any layer holds a scene.
  * @return true on success, false otherwise
  */
@@ -1934,6 +1971,26 @@ typedef struct SoftPane {
 } SoftPane;
 
 /**
+ * Cuts a stretch of the source of a quad. The renderer refuses a source that leaves the picture by the last bit of a float, so both
+ * ends are held inside the source of the quad, and the length is taken down until the two add up to no more than that.
+ * @param from the start of the source
+ * @param length its length
+ * @param a the start of the stretch as a share of it
+ * @param b the end of the stretch as a share of it
+ * @param out receives the start of what is left
+ * @return its length
+ */
+static float cut_source(float from, float length, float a, float b, float *out)
+{
+    const float end = fminf(from + b * length, from + length);
+    *out = fminf(from + a * length, end);
+    float left = end - *out;
+    while (*out + left > end)
+        left = nextafterf(left, 0.0f);
+    return left;
+}
+
+/**
  * Draws a quad as the bands of a pane it crosses, each with its share of the quad's alpha and its part of the picture: clear
  * at the two ends of the pane, whole between them. What lies past an end is not drawn.
  * @return a MoTechStatus
@@ -1960,14 +2017,7 @@ static int draw_softened(void *self, const MoTechQuad *quad)
         MoTechQuad band = *quad;
         band.dst.y = a;
         band.dst.h = b - a;
-        /* The renderer refuses a source that leaves the picture by the last bit of a float, so both edges of a band are
-         * held inside the source of the quad, and its height is taken down until the two add up to no more than that. */
-        const float edge = quad->src.y + quad->src.h;
-        const float low = fminf(quad->src.y + (b - y0) / quad->dst.h * quad->src.h, edge);
-        band.src.y = fminf(quad->src.y + (a - y0) / quad->dst.h * quad->src.h, low);
-        band.src.h = low - band.src.y;
-        while (band.src.y + band.src.h > low)
-            band.src.h = nextafterf(band.src.h, 0.0f);
+        band.src.h = cut_source(quad->src.y, quad->src.h, (a - y0) / quad->dst.h, (b - y0) / quad->dst.h, &band.src.y);
         band.color.a = (uint8_t)lroundf((float)quad->color.a * share);
         if (band.color.a == 0)
             continue;
@@ -1976,6 +2026,61 @@ static int draw_softened(void *self, const MoTechQuad *quad)
             return status;
     }
     return MOTECH_OK;
+}
+
+/** The renderer a picture under a floating window draws through, with the pixels of the window. */
+typedef struct FloatedPane {
+    const MoTechRendererApi *r;
+    MwuiRect window;
+} FloatedPane;
+
+/**
+ * Draws the parts of a quad around a floating window: the rows above and under it, and what is left beside it.
+ * @return a MoTechStatus
+ * @param self the FloatedPane
+ * @param quad the quad
+ */
+static int draw_around_window(void *self, const MoTechQuad *quad)
+{
+    const FloatedPane *pane = self;
+    const MoTechRect at = quad->dst;
+    const float x1 = at.x + at.w, y1 = at.y + at.h;
+    const float left = fmaxf(at.x, pane->window.x0), right = fminf(x1, pane->window.x1);
+    const float top = fmaxf(at.y, pane->window.y0), foot = fminf(y1, pane->window.y1);
+    if (!(right > left) || !(foot > top))
+        return pane->r->draw_quad(pane->r->self, quad);
+    MoTechRect src = quad->src;
+    if (quad->image && !(src.w > 0.0f && src.h > 0.0f))
+        src = (MoTechRect){0.0f, 0.0f, (float)quad->image->width, (float)quad->image->height}; /* no size is all of it */
+    const MwuiRect parts[] = {{at.x, at.y, x1, top}, {at.x, top, left, foot}, {right, top, x1, foot}, {at.x, foot, x1, y1}};
+    for (size_t i = 0; i < sizeof parts / sizeof parts[0]; ++i) {
+        const MwuiRect part = parts[i];
+        if (!has_area(part))
+            continue;
+        MoTechQuad cut = *quad;
+        cut.dst = (MoTechRect){part.x0, part.y0, part.x1 - part.x0, part.y1 - part.y0};
+        cut.src.w = cut_source(src.x, src.w, (part.x0 - at.x) / at.w, (part.x1 - at.x) / at.w, &cut.src.x);
+        cut.src.h = cut_source(src.y, src.h, (part.y0 - at.y) / at.h, (part.y1 - at.y) / at.h, &cut.src.y);
+        const int status = pane->r->draw_quad(pane->r->self, &cut);
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Finds the floating window of a tree. A tree has one at most.
+ * @param boxes the solved boxes
+ * @param n the box count
+ * @return its place in the tree, or 0 for none, since nothing comes before the root
+ */
+static int find_floating(const MwuiBox *boxes, int n)
+{
+    int found = 0;
+    for (int i = 0; i < n; ++i)
+        if (boxes[i].node->kind == MWUI_VIEWPORT && boxes[i].node->floats && has_area(boxes[i].rect))
+            found = i;
+    return found;
 }
 
 /**
@@ -2180,7 +2285,7 @@ static int draw_picture(const Paint *paint, const MoTechRendererApi *r, const Mw
  * images zoomed to fill their box, both keeping the picture's aspect, stretched and tiled ones over the whole box, and fills
  * as rectangles of the fade color, as a pane of the rock or as the sweep of a cover. An image with the id of a row is a part of
  * that row: while the row has the focus the image is lit, whatever its own alpha. A layer of a soft pane clears toward the ends of
- * that pane.
+ * that pane. What comes before a floating window is cut out of its box.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a key the assets do not hold, or MOTECH_ERR_CONTRACT for a pane that does not
  * fit its two ends
  * @param paint the paint
@@ -2190,6 +2295,11 @@ static int draw_picture(const Paint *paint, const MoTechRendererApi *r, const Mw
  */
 static int draw_images(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
 {
+    const int floating = find_floating(boxes, n);
+    FloatedPane under = {.r = r, .window = floating > 0 ? boxes[floating].rect : (MwuiRect){0}};
+    MoTechRendererApi around = *r;
+    around.self = &under;
+    around.draw_quad = draw_around_window;
     for (int i = 0; i < n; ++i) {
         const MwuiNode *node = boxes[i].node;
         if (node->kind != MWUI_FILL && node->kind != MWUI_IMAGE && node->kind != MWUI_MARK)
@@ -2197,10 +2307,11 @@ static int draw_images(const Paint *paint, const MoTechRendererApi *r, const Mwu
         const float in = node_in(paint->frame, node);
         if (!(in > 0.0f))
             continue;
-        /* The drawing of one node asks its renderer for quads alone, so a layer of a pane takes a copy that cuts them. */
-        SoftPane pane = {.r = r};
-        MoTechRendererApi softened = *r;
-        const MoTechRendererApi *to = r;
+        /* The drawing of one node asks its renderer for quads alone, so a layer of a pane takes a copy that cuts them, and so does
+         * everything under a floating window. */
+        const MoTechRendererApi *to = i < floating ? &around : r;
+        SoftPane pane = {.r = to};
+        MoTechRendererApi softened = *to;
         if (node->soft.rows > 0.0f) {
             const int placed = place_pane(&boxes[i], &pane);
             if (placed != MOTECH_OK)

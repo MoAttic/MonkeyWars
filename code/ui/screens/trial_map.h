@@ -53,7 +53,6 @@ typedef struct TrialMap {
     int bottom;      /* the lowest floor of the strip, from 0 */
     int frontier;    /* the highest floor with an open room */
     int32_t focus;   /* the number of the room under the cursor */
-    bool barred;     /* the bar of two fighters stands over the glass, so the pane starts and ends lower */
     int rooms, links;
     TrialMapRoom room[TRIAL_MAP_ROOMS];
     TrialMapLink link[TRIAL_MAP_LINKS];

@@ -527,7 +527,7 @@ static void join_strip(TrialMap *map) {
 
     read_strip();
     *map = (TrialMap){.climb = s_run.seed, .frontier = TrialsRun_Frontier(&s_run) - 1, .focus = s_run.at,
-                      .bottom = (first > 0 ? first : 0) * TRIALS_FLOORS, .barred = s_run.seats == TRIALS_FIGHTERS};
+                      .bottom = (first > 0 ? first : 0) * TRIALS_FLOORS};
     memset(place, -1, sizeof place);
     for (int i = 0; i < STRIP_PAGES; i++) {
         for (int k = 0; s_strip.there[i] && k < s_strip.page[i].rooms; k++) {

@@ -37,6 +37,7 @@
 #include "ui/screens/console_frame.h"
 #include "ui/screens/map_graph.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/trial_box.h"
 #include "ui/screens/trial_map.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
@@ -524,6 +525,22 @@ static int count_nodes(const MwuiNode *node, MwuiKind kind, int first) {
     return count;
 }
 
+/* The colour of a fill of a tree with a frame of steel, which the box of two fighters has none of. */
+static bool steel_fill(const MwuiNode *node) {
+    static const uint32_t steel[] = {0x69656A, 0x2A292B, 0xA29DA4, 0x6E6B70, 0x565358, 0x3C3A3E, 0xDBD5DE, 0x918F94};
+    bool found = false;
+    for (size_t i = 0; i < sizeof steel / sizeof steel[0]; ++i) found = found || (node->kind == MWUI_FILL && node->rgb == steel[i]);
+    for (int i = 0; i < node->child_count; ++i) found = found || steel_fill(&node->children[i]);
+    return found;
+}
+
+/* The gold lines of a tree. */
+static int gold_lines(const MwuiNode *node) {
+    int count = node->kind == MWUI_FILL && node->gold;
+    for (int i = 0; i < node->child_count; ++i) count += gold_lines(&node->children[i]);
+    return count;
+}
+
 /* The mission tree with every stage open: its boxes, its links and the way the cursor walks. */
 static void mission_tree(void) {
     static MwuiBox boxes[MWUI_HIT_MAX_BOXES];
@@ -531,6 +548,7 @@ static void mission_tree(void) {
     const UI_ScreenDef *def = &defs[0];
     TrialsCatalog catalog = {.fighters = 1};
     int focus = 0, distinct = 1, inside = 1;
+    MwuiRect alone[TRIALS_LEVEL_COUNT] = {0};
 
     g_gameSettings.controllerMode = 1;
     all_unlocks = 1;
@@ -545,31 +563,57 @@ static void mission_tree(void) {
         if (!box->focusable || box->node->id < TRIALS_ID_LEVEL_FIRST) continue;
         const float x = (box->rect.x0 + box->rect.x1) * 0.5f, y = (box->rect.y0 + box->rect.y1) * 0.5f;
         distinct = distinct && mwui_hit(boxes, count, x, y) == box->node->id;
+        alone[box->node->id - TRIALS_ID_LEVEL_FIRST] = box->rect;
         inside = inside && box->rect.x0 >= 0 && box->rect.y0 >= 0 && box->rect.x1 <= 1280 && box->rect.y1 <= 960;
     }
     check(distinct && inside, "each stage is on the page and takes the pointer at its own place");
     check(count_nodes(root, MWUI_VIEWPORT, 1) == 2, "one player has a fighter in one bay and the arena in the other");
     check(strcmp(def->text(def->state, "trials.heading"), "TRIAL OF BASTILLE") == 0, "the tree is headed by the character");
 
-    /* A trial for two: both fighters on the left, the arena in the bar and every stage clear under it. */
+    /* A trial for two: both fighters on the left, the arena in the box and the tree as large as that of one. */
     g_gameSettings.controllerMode = 2;
     root = def->build(def->state, &focus);
     const int pair =
         root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1920, 1080}, 4.5f, boxes, MWUI_HIT_MAX_BOXES) : -1;
     MwuiRect bar = {0}, fighter[2] = {{0}};
-    float highest = INFINITY;
+    int full = 0, hidden = 0, through = 0;
     for (int i = 0; i < pair; ++i) {
         const int id = boxes[i].node->id;
         if (id == TRIALS_ID_VIEW_BAR) bar = boxes[i].rect;
         if (id == TRIALS_ID_VIEW_UPPER || id == TRIALS_ID_VIEW_LOWER) fighter[id - TRIALS_ID_VIEW_UPPER] = boxes[i].rect;
-        if (boxes[i].focusable && id >= TRIALS_ID_LEVEL_FIRST) highest = fminf(highest, boxes[i].rect.y0);
+        if (!boxes[i].focusable || id < TRIALS_ID_LEVEL_FIRST) continue;
+        const MwuiRect at = boxes[i].rect, one = alone[id - TRIALS_ID_LEVEL_FIRST];
+        full += fabsf(at.y0 / 1080.0f - one.y0 / 960.0f) < 0.002f && fabsf(at.y1 / 1080.0f - one.y1 / 960.0f) < 0.002f &&
+                fabsf((at.x1 - at.x0) / 1080.0f - (one.x1 - one.x0) / 960.0f) < 0.002f;
+        const float x = (at.x0 + at.x1) * 0.5f, y = (at.y0 + at.y1) * 0.5f, cell = 1080.0f / (float)MWUI_PAGE_ROWS;
+        const MwuiCells box = TrialBox_Shown();
+        if (y > box.y * cell && y < (box.y + box.h) * cell) {
+            ++hidden;
+            through += mwui_hit(boxes, pair, x, y) == id;
+        }
     }
+    check(full == TRIALS_LEVEL_COUNT, "the tree of two fighters is as large as the one of a lone fighter, stage by stage");
+    check(hidden > 0 && through == hidden, "a click on the box reaches the stage under it");
+    check(root && gold_lines(root) == 8 && !steel_fill(root), "the box is a plain plate in one gold line, with another around its picture");
     check(pair > 0 && count_nodes(root, MWUI_VIEWPORT, 1) == 3 && bar.x1 - bar.x0 > 400.0f && bar.y1 - bar.y0 > 200.0f,
           "a trial for two shows both fighters and a wide arena");
-    check(fighter[0].y1 < fighter[1].y0 && fighter[0].x0 == fighter[1].x0 && bar.x0 > fighter[0].x1 && bar.x0 > fighter[1].x1 &&
-              highest > bar.y1 + 20.0f,
-          "the fighters stand one over the other and nothing of the bar or the tree lies over them");
-    check(strcmp(def->text(def->state, "trials.goal"), "GOAL 100 OF 0 IN 2") == 0, "the bar tells the goal in capitals");
+    check(fighter[0].y1 < fighter[1].y0 && fighter[0].x0 == fighter[1].x0 && bar.x0 > fighter[0].x1 && bar.x0 > fighter[1].x1,
+          "the fighters stand one over the other and nothing of the box lies over them");
+    TrialBox_Point(40.0f);
+    check(TrialBox_Follow(), "a selector in the upper half moves the box");
+    root = def->build(def->state, &focus);
+    const int low =
+        root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1920, 1080}, 4.5f, boxes, MWUI_HIT_MAX_BOXES) : -1;
+    MwuiRect moved = {0};
+    for (int i = 0; i < low; ++i)
+        if (boxes[i].node->id == TRIALS_ID_VIEW_BAR) moved = boxes[i].rect;
+    check(low == pair && moved.y0 > 540.0f && fabsf((moved.y1 - moved.y0) - (bar.y1 - bar.y0)) <= 1.0f && moved.x0 == bar.x0 &&
+              moved.x1 == bar.x1,
+          "to the foot, with the same window in it");
+    TrialBox_Point(200.0f);
+    (void)TrialBox_Follow();
+    root = def->build(def->state, &focus);
+    check(strcmp(def->text(def->state, "trials.goal"), "GOAL 100 OF 0 IN 2") == 0, "the box tells the goal in capitals");
     check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_LEVEL_FIRST + 7, 0) == MOTECH_OK &&
               strcmp(def->text(def->state, "trials.goal"), "GOAL 107 OF 7 IN 2") == 0,
           "and follows the picked trial");
@@ -710,11 +754,7 @@ static void run_map(void) {
     TrialMap_EndPeek();
     (void)glide(&map, pages, &same, 4, &back);
     check(same == end, "and the camera comes back to the cursor");
-    /* Under the bar of two fighters the strip has less room above and ends over the same steel bar. */
-    map.barred = true;
-    (void)TrialMap_Build(&map, pages);
-    check(room_row(pages, 4)->cells.y == end && pages[1].children[0].soft.bottom == 201.0f && pages[1].children[0].soft.top >= 63.0f,
-          "a run for two stands between its two bars");
+    check(pages[1].children[0].soft.bottom == 201.0f && pages[1].children[0].soft.top < 62.0f, "the strip has the whole glass");
     int cleared = 0, open = 0;
     for (int i = 0; i < pages[3].child_count; ++i) {
         const MwuiNode *mark = &pages[3].children[i];
@@ -722,7 +762,6 @@ static void run_map(void) {
         open += !mark->done && mark->id == TRIALS_ID_ROOM_FIRST + 4;
     }
     check(cleared > 0 && open == 1, "a cleared room is marked solid and the open one takes its light from its row");
-    map.barred = false;
     map.climb = 8;
     map.frontier = map.focus = 0;
     for (int i = 0; i < 8; ++i) map.room[i].stage = i == 0 ? TRIAL_STAGE_PENDING : i < 3 ? TRIAL_STAGE_SHUT : TRIAL_STAGE_HIDDEN;

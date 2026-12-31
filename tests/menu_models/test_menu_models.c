@@ -42,6 +42,7 @@
 #include "ui/screens/honors_screens.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/console_frame.h"
+#include "ui/screens/trial_box.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
@@ -178,7 +179,7 @@ int UI_ScreenImageRemove(const char *key) {
 }
 
 int UI_ScreenRefresh(int owner) {
-    Test_Check(owner == MATCH_SCREEN_MAPS, "the map page is built again");
+    Test_Check(owner == MATCH_SCREEN_MAPS || owner == TRIALS_OWNER_CATALOG, "the map page is built again");
     ++s_refreshes;
     return MOTECH_OK;
 }
@@ -363,6 +364,7 @@ static s32 s_track;
 static int s_loop;
 static float s_lens;
 static int s_view_width; /* the width of that box on the reference screen */
+static int s_view_top;   /* and its first row there */
 static bool s_lower_bay; /* the camera shows in a box of the lower half of the picture, beside its right side */
 
 void Cinema_SetLoopMode(int loopMode) {
@@ -379,6 +381,7 @@ void Cinema_ClearResponse(void) {
 
 void Cinema_SetViewport(int width, int height, int left, int top) {
     s_view_width = width;
+    s_view_top = top;
     s_lower_bay = width > 0 && height > 0 && left >= 0 && left + width < g_hudReferenceViewportWidth &&
                   top > g_hudReferenceViewportHeight / 2 && top + height <= g_hudReferenceViewportHeight;
 }
@@ -707,6 +710,71 @@ static void check_arena(void) {
     Test_Check(!s_waits, "no page, no glass: a paused match has the bay next");
 }
 
+static bool s_selects;             /* the page has a selector */
+static float s_select_x, s_select_y; /* where it is, as shares of the target */
+
+bool UI_SceneSelector(int layer, float *x, float *y) {
+    Test_Check(layer == UI_LAYER_MENU, "the selector of the menu is asked for");
+    if (s_selects) {
+        *x = s_select_x;
+        *y = s_select_y;
+    }
+    return s_selects;
+}
+
+/** Tells whether the arena is drawn where a box has its window. */
+static bool drawn_in(MwuiCells box) {
+    const float row = (TrialBox_Arena(box).y) / (float)MWUI_PAGE_ROWS * (float)g_hudReferenceViewportHeight;
+    return fabsf((float)s_view_top - row) <= 1.0f;
+}
+
+/** The box over the map of a trial for two goes to the end the selector is not in. The arena is drawn there first and the page follows
+ * with the next tick. */
+static void check_trial_box(void) {
+    const MwuiCells top = TrialBox_At(TRIAL_BOX_TOP, false), foot = TrialBox_At(TRIAL_BOX_FOOT, false);
+    s_width = 1920;
+    s_height = 1080;
+    s_top = -1;
+    Menu_StepArenaView();
+    g_gameSettings.controllerMode = 2;
+    s_top = TRIALS_OWNER_CATALOG;
+    (void)arenas_in(30);
+    s_selects = false;
+    s_refreshes = 0;
+    Menu_StepTrialBox();
+    Test_Check(s_refreshes == 0 && drawn_in(top), "with no selector the box stays");
+    s_selects = true;
+    s_select_x = 0.6f;
+    s_select_y = 0.2f;
+    Menu_StepTrialBox();
+    Test_Check(drawn_in(foot) && s_refreshes == 0 && TrialBox_Shown().y == top.y, "the arena goes to the foot before the page does");
+    Menu_StepTrialBox();
+    Test_Check(drawn_in(foot) && s_refreshes == 1 && TrialBox_Shown().y == foot.y, "the page follows with the next tick");
+    for (int tick = 0; tick < 60; tick++) {
+        s_select_y = tick % 2 == 0 ? 0.45f : 0.55f;
+        Menu_StepTrialBox();
+    }
+    Test_Check(s_refreshes == 1, "a selector around the middle moves nothing");
+    s_select_x = 0.1f;
+    s_select_y = 0.9f;
+    Menu_StepTrialBox();
+    Menu_StepTrialBox();
+    Test_Check(s_refreshes == 1 && drawn_in(foot), "nor does one over the console");
+    s_select_x = 0.6f;
+    Menu_StepTrialBox();
+    Menu_StepTrialBox();
+    Test_Check(s_refreshes == 2 && drawn_in(top) && TrialBox_Shown().y == top.y, "one in the lower half brings it back to the top");
+    g_gameSettings.controllerMode = 1;
+    s_select_y = 0.2f;
+    Menu_StepTrialBox();
+    Menu_StepTrialBox();
+    Test_Check(s_refreshes == 2, "a trial for one has no box");
+    g_gameSettings.controllerMode = 0;
+    s_selects = false;
+    s_top = -1;
+    Menu_StepArenaView();
+}
+
 /** CAREER STATS stands its fighter in the upper bay of a scene of its own, with no arena, and takes both down as it closes. */
 static void check_career(void) {
     s_top = -1;
@@ -1002,6 +1070,7 @@ int main(void) {
     check_arms();
     check_plan();
     check_arena();
+    check_trial_box();
     check_career();
     check_pause();
     check_flight();

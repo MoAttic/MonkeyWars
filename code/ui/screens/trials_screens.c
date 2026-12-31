@@ -14,6 +14,7 @@
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/rom_text.h"
+#include "ui/screens/trial_box.h"
 #include "ui/screens/trial_map.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
@@ -40,27 +41,28 @@ static const MwuiNode k_run_words[] = {
     PAGE_WORDS("trials.heading", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 106, 8, 160, 9),
 };
 
-/** The steel of the bar of two fighters from its edge inward: the width of each frame in cells and its colours above and to the
- * left and below and to the right. The last one is the rim of the picture. */
-static const struct BarFrame {
+/** A frame of steel: its width in cells and its colours above and to the left and below and to the right. */
+struct BarFrame {
     float width;
     uint32_t light, shade;
-} k_bar_frames[] = {{0.5f, 0x69656A, 0x2A292B}, {1.2f, 0xA29DA4, 0x6E6B70}, {1.7f, 0x565358, 0x3C3A3E}, {1.0f, 0x060606, 0x060606}},
-  k_bar_rim = {1.0f, 0xDBD5DE, 0x918F94};
-/** The plate behind the words of the bar. */
-static constexpr uint32_t BAR_PLATE = 0x141515;
-/** The frames of the bar, the sides of a frame, the parts of the plate around the picture and the layers of the window. */
-enum { BAR_FRAMES = sizeof k_bar_frames / sizeof k_bar_frames[0], BAR_SIDES = 4, BAR_PLATES = 4, BAR_VIEW = 5,
-       BAR_NODES = BAR_SIDES * (BAR_FRAMES + 1) + BAR_PLATES + BAR_VIEW };
+};
+/** The dark plate of the box of two fighters. */
+static constexpr uint32_t BOX_PLATE = 0x141515;
+/** The width of the one gold line around the box and around its picture, which is that of every gold line of the cartridge. */
+static constexpr float BOX_LINE = 1.0f;
+/** The sides of a frame, the parts of the plate around the picture and the layers of the window. */
+enum { BAR_SIDES = 4, BOX_PLATES = 4, BOX_VIEW = 5, BOX_NODES = 2 * BAR_SIDES + BOX_PLATES + BOX_VIEW };
 
-/** The name and the goal of the trial beside the picture. The name is as large as the bar allows, and both shrink to fit it. */
-#define BAR_WORDS(key, bank_of_font, size, by, bh)                                                                      \
+/** The name and the goal of the trial beside the picture, down from the top of the box. The name is as large as the box allows, and
+ * both shrink to fit it. */
+#define BOX_WORDS(key, bank_of_font, size, by, bh)                                                                      \
     {.kind = MWUI_LABEL, .text_key = (key), .bare = 1, .thin = 1, .bank = (bank_of_font), .align = MWUI_ALIGN_LEFT,     \
      .letters = (size), .fits = 1, .hold = MWUI_HOLD_SPAN, .cells = {205, (by), 53, (bh)}}
-static const MwuiNode k_bar_words[] = {
-    BAR_WORDS("trials.name", UI_FONT_STYLE_THIN_WHITE, 1.9f, 13, 18),
-    BAR_WORDS("trials.goal", UI_FONT_STYLE_THIN_GOLD, 1.45f, 33.5f, 14),
+static const MwuiNode k_box_words[] = {
+    BOX_WORDS("trials.name", UI_FONT_STYLE_THIN_WHITE, 1.9f, 10, 18),
+    BOX_WORDS("trials.goal", UI_FONT_STYLE_THIN_GOLD, 1.45f, 30.5f, 14),
 };
+enum { BOX_LINES = sizeof k_box_words / sizeof k_box_words[0] };
 
 /** The strap of the mission tree, held with the left console. */
 static const MwuiNode k_tree_strap[] = {STRAP("trials.strap", TRIALS_ID_OPTIONS)};
@@ -94,12 +96,12 @@ enum {
     TREE_FIRST = TREE_BAYS + 1,
     TREE_WORDS = TREE_FIRST + TRIAL_TREE_PAGES,
     TREE_STRAP = TREE_WORDS + 1,
-    TREE_MORE = TREE_STRAP + 1, /* the bar of two fighters and the steel bar of a run, each where it stands */
+    TREE_MORE = TREE_STRAP + 1, /* the steel bar of a run, and the box of two fighters over all the rest */
     TREE_PAGES = TREE_MORE + 2
 };
 
 /**
- * Builds a flat part of the bar. It comes with the glass, once the doors have shut.
+ * Builds a flat part of a bar or a box. It comes with the glass, once the doors have shut.
  * @param cells Its box.
  * @param hold Where its sides stay in a wide window.
  * @param rgb Its colour.
@@ -147,7 +149,7 @@ static bool on_run_bar(int id) {
  * Builds the steel bar under the map of a run. Its buttons press at the first click and leave the cursor on its room. Left and
  * right step between them and up goes back to the room.
  * @param room The row of the room under the cursor.
- * @param named True to show the name of the room beside the bar, which the bar of two fighters shows for itself.
+ * @param named True to show the name of the room beside the bar, which the box of two fighters shows for itself.
  * @return The page.
  */
 static MwuiNode build_run_bar(int room, bool named) {
@@ -182,44 +184,59 @@ static MwuiNode build_run_bar(int room, bool named) {
 }
 
 /**
- * Builds the bar of two fighters: its steel, the plate and the window on the arena, which nothing of the bar lies over.
- * @param words Receives the page of the words.
- * @return The page of the bar.
+ * Adds a gold line around a box, on its outer cells.
+ * @param out The nodes.
+ * @param count How many there are.
+ * @param at The box.
+ * @param hold The side of the window it stays at, or MWUI_HOLD_SPAN for a box that widens with the window.
+ * @return The new count.
  */
-static MwuiNode build_bar(MwuiNode *words) {
-    static MwuiNode nodes[BAR_NODES];
-    static const MwuiCells view = CONSOLE_BAR_ARENA;
-    MwuiCells at = CONSOLE_BAR;
-    int count = 0;
-    for (int i = 0; i < BAR_FRAMES; i++) {
-        const float width = k_bar_frames[i].width;
-        count = add_bar_frame(nodes, count, at, &k_bar_frames[i], MWUI_HOLD_SPAN);
-        at = (MwuiCells){at.x + width, at.y + width, at.w - 2.0f * width, at.h - 2.0f * width};
+static int add_gold_line(MwuiNode *out, int count, MwuiCells at, MwuiHold hold) {
+    const int last = add_bar_frame(out, count, at, &(struct BarFrame){.width = BOX_LINE}, hold);
+    for (int i = count; i < last; i++) {
+        out[i].gold = 1;
     }
-    const float rim = k_bar_rim.width;
-    const MwuiCells picture = {view.x - rim, view.y - rim, view.w + 2.0f * rim, view.h + 2.0f * rim};
+    return last;
+}
+
+/**
+ * Builds the box of two fighters: one dark plate in a gold line and the window on the arena in another, which nothing lies over. No
+ * part of it takes the pointer, so a click on it is one on the map under it.
+ * @param words Receives the page of the words.
+ * @return The page of the box.
+ */
+static MwuiNode build_box(MwuiNode *words) {
+    static MwuiNode nodes[BOX_NODES], lines[BOX_LINES];
+    const MwuiCells at = TrialBox_Shown(), view = TrialBox_Arena(at);
+    const MwuiCells picture = {view.x - BOX_LINE, view.y - BOX_LINE, view.w + 2.0f * BOX_LINE, view.h + 2.0f * BOX_LINE};
     const float end = picture.x + picture.w, foot = picture.y + picture.h;
-    count = add_bar_frame(nodes, count, picture, &k_bar_rim, MWUI_HOLD_LEFT);
-    nodes[count++] = bar_part((MwuiCells){at.x, at.y, picture.x - at.x, at.h}, MWUI_HOLD_LEFT, BAR_PLATE);
-    nodes[count++] = bar_part((MwuiCells){picture.x, at.y, picture.w, picture.y - at.y}, MWUI_HOLD_LEFT, BAR_PLATE);
-    nodes[count++] = bar_part((MwuiCells){picture.x, foot, picture.w, at.y + at.h - foot}, MWUI_HOLD_LEFT, BAR_PLATE);
-    nodes[count++] = bar_part((MwuiCells){end, at.y, at.x + at.w - end, at.h}, MWUI_HOLD_SPAN, BAR_PLATE);
+    int count = 0;
+    nodes[count++] = bar_part((MwuiCells){at.x, at.y, picture.x - at.x, at.h}, MWUI_HOLD_LEFT, BOX_PLATE);
+    nodes[count++] = bar_part((MwuiCells){picture.x, at.y, picture.w, picture.y - at.y}, MWUI_HOLD_LEFT, BOX_PLATE);
+    nodes[count++] = bar_part((MwuiCells){picture.x, foot, picture.w, at.y + at.h - foot}, MWUI_HOLD_LEFT, BOX_PLATE);
+    nodes[count++] = bar_part((MwuiCells){end, at.y, at.x + at.w - end, at.h}, MWUI_HOLD_SPAN, BOX_PLATE);
+    count = add_gold_line(nodes, count, at, MWUI_HOLD_SPAN);
+    count = add_gold_line(nodes, count, picture, MWUI_HOLD_LEFT);
     /* The window on the arena, and the empty glass that stands in it until the arena has a picture, as in a bay. */
-    const MwuiNode layers[BAR_VIEW] = {
-        {.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_BAR, .window = MWUI_WINDOW_ARENA},
+    const MwuiNode layers[BOX_VIEW] = {
+        {.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_BAR, .window = MWUI_WINDOW_ARENA, .floats = 1},
         {.kind = MWUI_FILL, .waits = 1},
         {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .waits = 1},
         {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA, .waits = 1},
         {.kind = MWUI_LABEL, .text_key = "=. . . .", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
          .align = MWUI_ALIGN_CENTRE, .waits = 1},
     };
-    for (int i = 0; i < BAR_VIEW; i++) {
+    for (int i = 0; i < BOX_VIEW; i++) {
         nodes[count] = layers[i];
         nodes[count].pane = 1;
         nodes[count].hold = MWUI_HOLD_LEFT;
         nodes[count++].cells = view;
     }
-    *words = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_bar_words)};
+    for (int i = 0; i < BOX_LINES; i++) {
+        lines[i] = k_box_words[i];
+        lines[i].cells.y += at.y;
+    }
+    *words = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(lines)};
     return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
 }
 
@@ -254,7 +271,7 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
         static_assert(sizeof arena / sizeof arena[0] == PAGE_ARENA_BAY_NODES);
         count = ConsoleFrame_BayParts(bays, count, arena, PAGE_ARENA_BAY_NODES);
     }
-    ConsoleFrame_Console(pair, pages);
+    ConsoleFrame_Console(pages);
     pages[TREE_BAYS] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
     static_assert((int)TRIAL_MAP_PAGES == (int)TRIAL_TREE_PAGES, "the map of a run takes the pages of the tree");
     int page = TREE_MORE;
@@ -272,7 +289,8 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
         *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;
     }
     if (pair) {
-        pages[page++] = build_bar(&pages[TREE_WORDS]);
+        TrialBox_Open(catalog.map != nullptr);
+        pages[page++] = build_box(&pages[TREE_WORDS]);
     }
     for (int i = TREE_FIRST; i <= TREE_WORDS; i++) {
         pages[i].grow = (MwuiGrow)PAGE_MIDDLE_GROWS;

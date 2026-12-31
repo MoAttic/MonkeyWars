@@ -375,7 +375,9 @@ static void hear_locked(const Layer *l, unsigned events, MenuSounds *sounds)
     } heard[] = {{MWUI_EVENT_MOVE_SOUND, type->move_sound}, {MWUI_EVENT_TURN, type->turn_sound},
                  {MWUI_EVENT_STRAP, type->strap_sound},     {MWUI_EVENT_LEVEL, MENU_SOUND_LEVEL},
                  {MWUI_EVENT_REFUSE, MENU_SOUND_STRAP},     {MWUI_EVENT_STATIC_SOUND, MENU_SOUND_STATIC},
-                 {MWUI_EVENT_CHOICE, MENU_SOUND_LAND},       {MWUI_EVENT_SHIFT, MENU_SOUND_TURN}};
+                 {MWUI_EVENT_CHOICE, MENU_SOUND_LAND},      {MWUI_EVENT_SHIFT, MENU_SOUND_TURN},
+                 {MWUI_EVENT_FIGHTER, MENU_SOUND_MEDAL},    {MWUI_EVENT_SKILL, MENU_SOUND_PLACE},
+                 {MWUI_EVENT_SKIN, MENU_SOUND_STRAP},       {MWUI_EVENT_TEAM, MENU_SOUND_TICK}};
     for (size_t i = 0; i < sizeof heard / sizeof heard[0]; ++i)
         if ((events & (unsigned)heard[i].event) != 0)
             menu_sounds_add(sounds, heard[i].sound);
@@ -681,8 +683,7 @@ static bool crackles_locked(int layer)
 }
 
 /**
- * Steps the static of a layer that has taken its step. Steel starts its burst as it lands, when its landing sounds. The lock is
- * held.
+ * Steps the static of a layer that has taken its step. Steel starts its burst as it lands. The lock is held.
  * @param layer the layer
  * @param landed whether its doors have shut on this step
  * @param seconds the length of the step
@@ -692,9 +693,9 @@ static bool step_static_locked(int layer, bool landed, double seconds)
 {
     const Layer *l = &g_layer[layer];
     MwuiFlicker *flicker = &g_static[layer];
-    if (landed && l->scene.type->land_sound != MENU_SOUND_NONE) {
+    if (landed && l->run.in->frame == MENU_FRAME_STEEL) {
         mwui_flicker_land(flicker);
-        return false; /* the thud is the sound of this step */
+        return false; /* the landing is the sound of this step, or its silence */
     }
     if (crackles_locked(layer))
         return mwui_flicker_step(flicker, seconds) && !covered_locked(l);

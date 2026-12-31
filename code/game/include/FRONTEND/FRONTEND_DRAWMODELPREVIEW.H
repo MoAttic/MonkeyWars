@@ -33,9 +33,12 @@ typedef struct ModelPreview {
     f32 angleDegrees;
     s32 pitchDegrees;
     bool measured;       /* the shape below is the one of the model that is loaded */
-    bool whole;          /* frame every shown part together instead of one head bone, for a swarm */
     PreviewShape shape;  /* what the framing of its bay needs to know of the bust */
 } ModelPreview;
+/**
+ * Loads the bust of a character. Every bust has the one model id, so its definition finds it.
+ * @return The copy of the definition, or nullptr when the world has no bust of the character. No other one shows then.
+ */
 extern void *Preview_InitModelPreview(ModelPreview *, s32 id, s32 modelKind, s32 previewModelId, s32 animation, CVector3, CVector3, f32, s32);
 extern void Preview_DrawModelPreview(ModelPreview *self);
 /**
@@ -51,20 +54,6 @@ extern void Preview_DrawThrough(ModelPreview *self, ActorDrawCallback *drawer);
  * @return True when the preview holds its shape, false while its model is not there.
  */
 extern bool Preview_Measure(ModelPreview *self, const struct PreviewBay *bay);
-/**
- * Tells whether a bay shows a part of a fighter. The model of the match also holds a flag, a shield and a glow, which a match shows at
- * times, and for one fighter a body for each skin.
- * @param actor The actor of the preview.
- * @param mode The mode word of the part.
- * @return True for a part of the body in the skin it wears.
- */
-extern bool Preview_PartShows(const LevelActor *actor, uint32_t mode);
-/**
- * Dresses a fighter in one of the skins of its model. The skin of the match is the same number.
- * @param preview The preview, whose model is loaded. A new model wears the first skin.
- * @param skin The skin from 0.
- */
-extern void Preview_SetSkin(ModelPreview *preview, s32 skin);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

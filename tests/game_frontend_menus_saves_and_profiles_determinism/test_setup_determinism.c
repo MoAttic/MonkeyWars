@@ -142,10 +142,6 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     return self;
 }
 
-void Preview_SetSkin(ModelPreview *preview, s32 skin) {
-    preview->sub190.renderPass = (s8)skin;
-}
-
 s32 Model_SetPreviewModel(void *record, s32 count);
 s32 Model_SetPreviewModel(void *record, s32 count) {
     (void)record;
@@ -224,6 +220,7 @@ static void act(int seat, MwuiActionKind kind, int id, int delta) {
     if (select) {
         status = G_MenuSelectAction(top, &action);
         det_int(s_det, G_MenuReadyStep(MENU_READY_SECONDS));
+        det_int(s_det, G_EquipReadyStep(MENU_READY_SECONDS));
     } else if (count) {
         status = G_MenuPlayerFlowAction(top, &action);
     } else {

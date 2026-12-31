@@ -96,6 +96,7 @@ static uint64_t run(const Input *in, int fill) {
     for (int player = 0; player < in->humans; player++) {
         Test_Check(Equip_ConfirmSelection(player) == MOTECH_OK, "a loadout confirms");
     }
+    Test_Check(G_EquipReadyStep(MENU_READY_SECONDS) == MOTECH_OK, "and the page leads on");
     g_seen.stack_depth = 0;
     g_gameSettings.laps = (s8)in->time_limit;
     Harness_OpenOptions(in->type, in->entry);

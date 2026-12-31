@@ -1789,6 +1789,9 @@ static void game_tick(void *self, double fixed_dt) {
     const int left = G_MenuReadyStep(fixed_dt);
     if (left != MOTECH_OK)
         (void)fprintf(stderr, "tick: the page after character select was refused: %s\n", motech_status_name(left));
+    const int armed = G_EquipReadyStep(fixed_dt);
+    if (armed != MOTECH_OK)
+        (void)fprintf(stderr, "tick: the page after weapon select was refused: %s\n", motech_status_name(armed));
     const int slid = Honors_Step(fixed_dt);
     if (slid != MOTECH_OK)
         (void)fprintf(stderr, "tick: the awards were refused: %s\n", motech_status_name(slid));

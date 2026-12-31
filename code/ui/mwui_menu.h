@@ -126,7 +126,7 @@ typedef enum {
     MWUI_SAY_STRAP,  /* a button that counts as the strap */
     MWUI_SAY_LEVEL,  /* a slider that is heard */
     MWUI_SAY_REFUSAL, /* a button that may not act yet */
-    MWUI_SAY_SHIFT    /* a row that scrolls a grid, which sounds its own shift (grid_shift.h) */
+    MWUI_SAY_SHIFT    /* a row whose page sounds what it does: a grid its own shift (grid_shift.h), a selector the step it turns */
 } MwuiSay;
 
 /* When a bare row shows the highlight, which is the soft light every row with a skin has under the focus. NONE is for a row whose

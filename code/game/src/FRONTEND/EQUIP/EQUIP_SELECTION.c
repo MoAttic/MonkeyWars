@@ -23,6 +23,7 @@
 #include "TRIALS/TRIALS_MATCH.H"
 #include "TYPES.H"
 #include "motech/status.h"
+#include "ui/preview_blink.h"
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
 
@@ -110,7 +111,7 @@ static int equip_seat(s32 player) {
     if (Fighter_Number(record) >= PACK_CHARACTER_FIRST) {
         return MOTECH_OK;
     }
-    return Menu_LoadLoadoutPreview(&panel->preview, record->character, player, record->variant);
+    return Menu_LoadLoadoutPreview(&panel->preview, record->character, player);
 }
 
 /** Releases the loadout state. */
@@ -196,29 +197,45 @@ static int confirm_run_racks(void) {
     return status;
 }
 
+/** Tells whether the play mode in force has a page after the loadouts. */
+static bool leads_on(void) {
+    return g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH || equip_next_page(g_gameSettings.controllerMode) >= 0;
+}
+
 /**
- * Confirms a player's loadout. The last confirm writes every loadout to the match and opens the page that follows. In a run it
- * goes back to the map, and a refusal lets every player choose again.
+ * Confirms a player's loadout, whose window blinks. G_EquipReadyStep leaves the page after the last one.
  * @param player Player slot below SELECT_HANDS.
- * @return MOTECH_OK, MOTECH_ERR_INVALID or the refusal of the page.
+ * @return MOTECH_OK or MOTECH_ERR_INVALID.
  */
 int Equip_ConfirmSelection(s32 player) {
-    const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
-    const int next = equip_next_page(g_gameSettings.controllerMode);
-
-    const bool leads = run || next >= 0;
-    if (!leads || !Equip_PlayerIsChoosing(player)) {
+    if (!leads_on() || !Equip_PlayerIsChoosing(player)) {
         return MOTECH_ERR_INVALID;
     }
-    g_equipmentAndResultsScreen->panels[player].state = EQUIP_PANEL_CONFIRMED;
-    for (s32 other = 0; other < SELECT_HANDS; other++) {
-        if (Equip_PlayerIsChoosing(other)) {
-            return MOTECH_OK;
-        }
+    EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
+    panel->state = EQUIP_PANEL_CONFIRMED;
+    panel->blink = PREVIEW_BLINK_SECONDS;
+    return MOTECH_OK;
+}
+
+/** Tells whether every player of the page confirmed. A page with no player has nobody who did. */
+static bool all_confirmed(const EquipmentScreen *screen) {
+    bool confirmed = false;
+    for (s32 player = 0; player < SELECT_HANDS; player++) {
+        confirmed = confirmed || screen->panels[player].state == EQUIP_PANEL_CONFIRMED;
     }
-    if (run) {
+    return confirmed && Equip_TurnPlayer(screen) == SELECT_NOBODY;
+}
+
+/**
+ * Writes every loadout to the match and opens the page that follows. A run goes back to its map, and a refusal there lets every player
+ * choose again.
+ * @return MOTECH_OK or the refusal of a rack or of the page.
+ */
+static int leave_confirmed(void) {
+    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
         return confirm_run_racks();
     }
+    const int next = equip_next_page(g_gameSettings.controllerMode);
     Equip_ApplySelectedPlayerLoadouts();
     Equip_EndSelection();
     if (next == EQUIP_NEXT_OPTIONS) {
@@ -229,11 +246,28 @@ int Equip_ConfirmSelection(s32 player) {
     return MOTECH_OK;
 }
 
+int G_EquipReadyStep(double seconds) {
+    EquipmentScreen *screen = g_equipmentAndResultsScreen;
+    if (screen == nullptr || UI_ScreenTop(UI_LAYER_MENU) != UI_SELECT_OWNER_EQUIPMENT) {
+        return MOTECH_OK;
+    }
+    for (s32 player = 0; player < SELECT_HANDS; player++) {
+        screen->panels[player].blink = preview_blink_step(screen->panels[player].blink, seconds);
+    }
+    screen->ready = all_confirmed(screen) ? screen->ready + seconds : 0.0;
+    if (screen->ready < MENU_READY_SECONDS) {
+        return MOTECH_OK;
+    }
+    screen->ready = 0.0;
+    return leave_confirmed();
+}
+
 int Equip_ReopenSelection(s32 player) {
     if (!holds_panel(player) || g_equipmentAndResultsScreen->panels[player].state != EQUIP_PANEL_CONFIRMED) {
         return MOTECH_ERR_NOT_FOUND;
     }
     g_equipmentAndResultsScreen->panels[player].state = EQUIP_PANEL_CHOOSING;
+    g_equipmentAndResultsScreen->panels[player].blink = 0.0;
     return MOTECH_OK;
 }
 

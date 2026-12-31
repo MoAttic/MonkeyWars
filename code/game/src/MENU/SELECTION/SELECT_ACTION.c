@@ -297,7 +297,28 @@ static int count_idle(void) {
 }
 
 /**
- * Takes what a fighter stands on and goes on to its next step, which is heard as a turn. The last step it has, whatever they are for a
+ * Names what a step of a fighter is heard as while it turns and when it is taken: each has a light cue of its own.
+ * @param step The step.
+ * @return One MWUI_EVENT_* bit, or 0 for a fighter who is ready.
+ */
+static int step_event(SelectStep step) {
+    switch (step) {
+    case SELECT_STEP_FIGHTER:
+        return MWUI_EVENT_FIGHTER;
+    case SELECT_STEP_LEVEL:
+        return MWUI_EVENT_SKILL;
+    case SELECT_STEP_SKIN:
+        return MWUI_EVENT_SKIN;
+    case SELECT_STEP_TEAM:
+        return MWUI_EVENT_TEAM;
+    case SELECT_STEP_DONE:
+        break;
+    }
+    return 0;
+}
+
+/**
+ * Takes what a fighter stands on and goes on to its next step, which is heard as the step it took. The last step it has, whatever they are for a
  * person, a bot or a match in teams, makes it ready: that alone is heard as the lock, with its flash. When it starts the turn of another
  * fighter, whose cursor and portrait appear, the cue of a cursor on a new fighter is heard with it.
  * @param fighter Fighter of the match.
@@ -305,13 +326,14 @@ static int count_idle(void) {
  */
 static int lock_in(int fighter) {
     const int idle = count_idle();
+    const SelectStep taken = Menu_FighterStep(fighter);
     const int status = Menu_AcceptStep(fighter);
     if (status != MOTECH_OK) {
         return status;
     }
     const bool ready = !Menu_PlayerIsChoosing(fighter), starts = count_idle() < idle;
     const unsigned turn = starts ? (unsigned)MWUI_EVENT_MOVE_SOUND : 0u;
-    UI_SceneRaise(UI_LAYER_MENU, ready ? (int)((unsigned)MWUI_EVENT_CHOICE | turn) : (int)MWUI_EVENT_TURN);
+    UI_SceneRaise(UI_LAYER_MENU, ready ? (int)((unsigned)MWUI_EVENT_CHOICE | turn) : step_event(taken));
     return status;
 }
 
@@ -372,6 +394,9 @@ static bool act_on_selector(int seat, const MwuiAction *action, int *status) {
     }
     if (action->kind == MWUI_ACT_ADJUST) {
         *status = Menu_TurnStep(fighter, action->delta < 0 ? -1 : 1);
+        if (*status == MOTECH_OK) {
+            UI_SceneRaise(UI_LAYER_MENU, step_event(Menu_FighterStep(fighter)));
+        }
     } else if (action->kind == MWUI_ACT_ACTIVATE) {
         *status = lock_in(fighter);
     }
@@ -530,7 +555,7 @@ static bool turn_item(int player, const MwuiAction *action) {
 
 /**
  * Answers an action on a slot of the own rack: the cursor goes to it, a turn or a press goes through the items and a press on OK
- * confirms.
+ * confirms, which is heard as the lock of a fighter is.
  * @param player The player, who chooses.
  * @param column The slot, UI_SELECT_EQUIP_COLUMNS for OK.
  * @param action Solved menu action.
@@ -545,7 +570,14 @@ static int act_on_slot(int player, int column, const MwuiAction *action) {
         Equip_CycleEquipmentChoice(player, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
         return MOTECH_OK;
     }
-    return action->kind == MWUI_ACT_ACTIVATE ? Equip_ConfirmSelection(player) : MOTECH_OK;
+    if (action->kind != MWUI_ACT_ACTIVATE) {
+        return MOTECH_OK;
+    }
+    const int status = Equip_ConfirmSelection(player);
+    if (status == MOTECH_OK) {
+        UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_CHOICE);
+    }
+    return status;
 }
 
 /**

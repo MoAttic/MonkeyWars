@@ -97,19 +97,6 @@ int PreviewShape_Measure(const PreviewMesh *bust, float axis, float panel, Previ
 }
 
 /**
- * Refuses to measure a whole body.
- *
- * @param bust Not read.
- * @param out Not written.
- * @return MOTECH_ERR_UNSUPPORTED.
- */
-int PreviewShape_MeasureWhole(const PreviewMesh *bust, PreviewShape *out) {
-    (void)bust;
-    (void)out;
-    return MOTECH_ERR_UNSUPPORTED;
-}
-
-/**
  * Refuses to open a bay.
  *
  * @param target Not read.

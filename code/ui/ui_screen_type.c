@@ -35,6 +35,9 @@ static const UI_ScreenSlot cover_slots[] = {
 /* The slide of a console that is heard both ways. */
 #define UI_CONSOLE_SOUNDS .in_sound = MENU_SOUND_SLIDE, .land_sound = MENU_SOUND_LAND, .out_sound = MENU_SOUND_SLIDE
 
+/* The slide of a console where the thud is kept for a fighter or its weapons that are locked in, so its steel lands in silence. */
+#define UI_LOCKING_CONSOLE_SOUNDS .in_sound = MENU_SOUND_SLIDE, .out_sound = MENU_SOUND_SLIDE
+
 /* A pane that grows and folds. */
 #define UI_GLASS_FRAME .in_anim = &MENU_ANIM_SPRING_IN, .out_anim = &MENU_ANIM_FOLD_OUT
 
@@ -80,13 +83,13 @@ const UI_ScreenType UI_SCREEN_PAUSE_DIALOG = {.name = "pause dialog",
 const UI_ScreenType UI_SCREEN_CONSOLE = {.name = "console", UI_CONSOLE_FRAME, UI_CONSOLE_SOUNDS, UI_LIST_SOUNDS};
 const UI_ScreenType UI_SCREEN_FIGHTERS = {.name = "fighters",
                                           UI_CONSOLE_FRAME,
-                                          UI_CONSOLE_SOUNDS,
+                                          UI_LOCKING_CONSOLE_SOUNDS,
                                           .move_sound = MENU_SOUND_FIGHTER,
                                           .turn_sound = MENU_SOUND_FIGHTER,
                                           .strap_sound = MENU_SOUND_STRAP};
 const UI_ScreenType UI_SCREEN_RACKS = {.name = "racks",
                                        UI_CONSOLE_FRAME,
-                                       UI_CONSOLE_SOUNDS,
+                                       UI_LOCKING_CONSOLE_SOUNDS,
                                        .move_sound = MENU_SOUND_ITEM,
                                        .turn_sound = MENU_SOUND_ITEM,
                                        .strap_sound = MENU_SOUND_STRAP};

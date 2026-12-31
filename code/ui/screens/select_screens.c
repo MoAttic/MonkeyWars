@@ -26,7 +26,7 @@
  * character select and cover the rack beside them. The change from one menu to the next is a motion of bay_motion.h, and the
  * steel, the rack, the badge of the player and the 3D box all follow the one width it holds. On character select the bay of a bot
  * stays empty until its turn. One thing at a time is chosen for a fighter (select_step.h), between two arrows at the foot of its
- * portrait, and a bay shows the fighter of the match in the skin that is chosen. The one somebody chooses for has its corner to itself,
+ * portrait. A bay shows the bust of the cartridge, which has one skin, and the match wears the skin that is chosen. The one somebody chooses for has its corner to itself,
  * and the windows of a corner two fighters share follow corner_split.h.
  */
 #include <ctype.h>
@@ -241,7 +241,7 @@ static void add_selector(Sheet *page, int seat, const BayView *window, const UI_
         add_teams(page, window, entry, teams, selector.cells);
     }
     if (turns) {
-        Sheet_Put(page, window, (MwuiNode){.kind = MWUI_CHOICE, .id = row, .bare = 1, .say = MWUI_SAY_PRESS, .step = &k_sheet_no_step,
+        Sheet_Put(page, window, (MwuiNode){.kind = MWUI_CHOICE, .id = row, .bare = 1, .say = MWUI_SAY_SHIFT, .step = &k_sheet_no_step,
                                            .cells = selector.cells});
         Sheet_Put(page, window, (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_CHARACTER_TAKE + seat, .turns_back = row, .bare = 1,
                                            .press = MWUI_PRESS_KEEPS, .step = &k_sheet_no_step,

@@ -61,12 +61,6 @@ void Cache_SetResourceActivityState(unsigned int state) {
     (void)state;
 }
 
-s32 Scene_FindModelIdIndex(void *world, s32 id);
-s32 Scene_FindModelIdIndex(void *world, s32 id) {
-    (void)world, (void)id;
-    return 0;
-}
-
 void Combine_ConfigurePrimitiveRenderFlags(s32 flags);
 void Combine_ConfigurePrimitiveRenderFlags(s32 flags) {
     (void)flags;
@@ -113,12 +107,6 @@ s32 PitchMatrixLocal(void *matrix, f32 angle) {
     (void)matrix;
     s_tilted = angle > 0.0f;
     return 0;
-}
-
-void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights, int32_t variation);
-void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights, int32_t variation) {
-    (void)resource, (void)record, (void)matrix, (void)lights, (void)variation;
-    Test_Check(false, "the fake draw of an actor stops before its drawer");
 }
 
 /** Does what the game's drawer does over a paused match: it builds the transform again and then reads the lights. */

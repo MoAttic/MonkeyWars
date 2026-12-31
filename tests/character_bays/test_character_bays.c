@@ -25,7 +25,6 @@
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "test_check.h"
-#include "COMMON/AIPROFILE.H"
 #include "ui/preview_bay.h"
 #include "ui/preview_blink.h"
 #include "ui/screens/select_state.h"
@@ -115,8 +114,26 @@ void Hud_TargetSize(uint32_t *width, uint32_t *height) {
     *height = TARGET_H;
 }
 
+/** The pack characters drawn since the last reset, with the preview state each was drawn under. */
+static struct {
+    int count, number, seat;
+    R_ModelState state;
+    MoTechSubViewportFit fit;
+} s_looks;
+
+/** The windows a blink lit since the last reset. */
+static MwuiRect s_flash[UI_SELECT_SEATS];
+static int s_flashes;
+
 void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-    Test_Check(s_fills < UI_SELECT_SEATS && s_portraits == 0, "every bay is filled before the first portrait");
+    if (s_portraits + s_looks.count > 0) {
+        Test_Check(s_flashes < UI_SELECT_SEATS && a > 0 && a <= PREVIEW_BLINK_ALPHA && r == (uint8_t)PREVIEW_BLINK_RED &&
+                       g == (uint8_t)PREVIEW_BLINK_GREEN && b == (uint8_t)PREVIEW_BLINK_BLUE,
+                   "what is laid over a portrait is the light of a blink");
+        s_flash[s_flashes++] = (MwuiRect){x0, y0, x1, y1};
+        return;
+    }
+    Test_Check(s_fills < UI_SELECT_SEATS, "every bay is filled before the first portrait");
     Test_Check(r == 0 && g == 0 && b == 0 && a == 255, "a bay is opaque black behind its portrait");
     s_fill[s_fills++] = (MwuiRect){x0, y0, x1, y1};
 }
@@ -185,24 +202,6 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     self->angleDegrees = scale;
     return s_model_missing ? NULL : &self->copy4;
 }
-
-/** The bodies of the fighters, each with a number of its own here. */
-int g_characterModelIds[CHARACTER_BODIES] = {100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119};
-
-/** The skin the last fighter was dressed in. */
-static s32 s_worn;
-
-void Preview_SetSkin(ModelPreview *preview, s32 skin) {
-    preview->sub190.renderPass = (s8)skin;
-    s_worn = skin;
-}
-
-/** The pack characters drawn since the last reset, with the preview state each was drawn under. */
-static struct {
-    int count, number, seat;
-    R_ModelState state;
-    MoTechSubViewportFit fit;
-} s_looks;
 
 static int s_resting; /* the pack character whose look is not there yet, 0 for none */
 static int s_left[UI_SELECT_SEATS]; /* how often each bay took a pose down */
@@ -326,13 +325,21 @@ void Defs_SetBitValue(u8 *bits, s32 index, s32 value) {
 
 /** Clears what the fakes counted. */
 static void reset(void) {
-    s_fills = s_clears = s_portraits = s_loads = 0;
+    s_fills = s_clears = s_portraits = s_loads = s_flashes = 0;
     s_looks.count = 0;
 }
 
 /** Gives a model the loader never saw the shape of a bust, with a head of a size. */
 static void frame(ModelPreview *model, float head) {
     model->shape = (PreviewShape){.top = 0.1f, .chin = 0.1f + 0.1f * head, .floor = 0.5f, .middle = 0.17f, .width = 0.06f * head};
+}
+
+/** Tells whether a light covers the whole bay of a corner, to its edges. */
+static bool lit(int flash, int corner) {
+    const MwuiRect bay = bay_of(corner), at = s_flash[flash];
+    const float x = (float)TARGET_W / GRID_W, y = (float)TARGET_H / GRID_H;
+    return fabsf(at.x0 * x - bay.x0) < 0.01f && fabsf(at.x1 * x - bay.x1) < 0.01f && fabsf(at.y0 * y - bay.y0) < 0.01f &&
+           fabsf(at.y1 * y - bay.y1) < 0.01f;
 }
 
 /** A seat with a pack character draws its look into its bay, on the character page and on the loadout page. */
@@ -460,8 +467,9 @@ static void check_draw(void) {
         Test_Check(s_portrait[i].clears == i + 1, "one depth clear precedes each portrait");
         Test_Check(s_portrait[i].angle == model->angleDegrees, "a fighter who was chosen stands still");
     }
-    Test_Check(s_portrait[0].fill == 0 && s_portrait[1].fill == 3 && menu.players[2].blink == 0.75 * PREVIEW_BLINK_SECONDS,
-               "a fighter just locked in blinks, and a draw takes nothing from the blink");
+    Test_Check(s_portrait[0].fill == 0 && s_portrait[1].fill == 0, "no model is tinted");
+    Test_Check(s_flashes == 1 && lit(0, 2) && menu.players[2].blink == 0.75 * PREVIEW_BLINK_SECONDS,
+               "the whole window of a fighter just locked in blinks, no other does, and a draw takes nothing from the blink");
     Test_Check(!g_selectPreviewState.preview && !g_selectPreviewState.scissor.enabled && g_menuModelFillEnabled == 0,
                "nothing of the preview state is left for the next draw");
 
@@ -496,6 +504,21 @@ static void check_draw(void) {
                    s_portrait[1].model == &loadout.panels[3].preview && s_portrait[0].fill == 0,
                "the loadout page draws the portrait of every seated player");
     Test_Check(s_view == UI_SELECT_ID_EQUIP_VIEW, "the loadout page asks for its own bays");
+    Test_Check(s_flashes == 0, "and no window blinks before an OK");
+    loadout.panels[3].blink = 0.75 * PREVIEW_BLINK_SECONDS;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_flashes == 1 && lit(0, 3), "the whole window of a player who pressed OK blinks");
+    loadout.panels[3].blink = 0.0;
+    loadout.panels[1].state = EQUIP_PANEL_CONFIRMED;
+    loadout.panels[1].blink = 0.75 * PREVIEW_BLINK_SECONDS;
+    loadout.panels[1 + SELECT_CORNERS].state = EQUIP_PANEL_CHOOSING;
+    frame(&loadout.panels[1 + SELECT_CORNERS].preview, 1.0f);
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_portrait[0].model == &loadout.panels[1 + SELECT_CORNERS].preview && s_flashes == 1 && lit(0, 1),
+               "also when the next player takes the corner at once");
+    loadout.panels[1].blink = 0.0;
     g_equipmentAndResultsScreen = NULL;
     reset();
     Menu_DrawCharacterPreviews(true);
@@ -733,6 +756,16 @@ static void check_pairs(void) {
         second = second || s_portrait[i].model == &menu.players[4].model;
     }
     Test_Check(s_portraits == UI_SELECT_SEATS - 1 && second && !first, "and it takes the corner from the one who is ready");
+    Test_Check(s_flashes == 0, "with no blink over");
+    menu.players[0].blink = 0.75 * PREVIEW_BLINK_SECONDS;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_flashes == 1 && lit(0, 0), "whose blink lights the window it gave up");
+    s_unseen = 0;
+    reset();
+    Menu_DrawCharacterPreviews(true);
+    Test_Check(s_flashes == 1, "and its own window alone while both have one");
+    menu.players[0].blink = 0.0;
     menu.players[1].selectionState = 1;
     menu.players[1].bot = true;
     menu.players[5].selectionState = 0;
@@ -756,18 +789,13 @@ static void check_load(void) {
         for (int fighter = 0; fighter < COM_SEAT_MAX; fighter++) {
             const int player = fighter % SELECT_CORNERS; /* the corner it stands in */
             Test_Check(Menu_LoadCharacterPreview(&entry, fighter) == MOTECH_OK, "a roster character loads");
-            Test_Check(s_load.kind == 11 && s_load.character == row->characterIndex &&
-                           s_load.model == Character_ModelId(row->characterIndex) && s_load.extra == 24100,
-                       "the preview is the fighter of the match, standing unarmed");
-            const bool swarm = row->characterIndex == 18;
-            const bool pitched = swarm ? s_load.pitch > 0 : s_load.pitch == 0;
-            Test_Check(s_load.scale.x == s_load.scale.y && s_load.scale.x == s_load.scale.z && s_load.scale.x > 0.0f && pitched &&
-                           (s_load.position.x > 0.0f) == (player % 2 == 0) && s_load.position.y < 0.0f && s_load.angle == row->rotationY[player],
-                       "it keeps its shape, stands level on the side of its panel and turns as the table says");
-            Test_Check(entry.model.whole == swarm, "only the swarm frames its whole body");
-            Test_Check(row->characterIndex < 17 || s_load.position.y > -40.0f,
-                       "the lower non-bipedal fighters stay inside the camera view");
-            Test_Check(s_worn == entry.choice, "and it wears the skin of its entry");
+            Test_Check(s_load.kind == 9 && s_load.character == row->characterIndex + 911 && s_load.model == 75 && s_load.extra == 24000,
+                       "the preview is the character's own bust of the cartridge");
+            const CVector3 *spot = &row->position[player];
+            Test_Check(s_load.scale.x == row->scale[player] && s_load.scale.y == row->scale[player] && s_load.scale.z == row->scale[player] &&
+                           s_load.position.x == spot->x && s_load.position.y == spot->y && s_load.position.z == spot->z &&
+                           s_load.angle == row->rotationY[player] && s_load.pitch == row->flags[player],
+                       "it stands where the table puts it for the panel of its corner, whatever skin is chosen");
             entry.choice = (entry.choice + 1) % 3;
         }
     }
@@ -816,7 +844,7 @@ static void check_refused_choice(void) {
     Test_Check(s_loads == 2 && s_load.character == 0, "whose model is asked for again");
     s_model_missing = false;
     Test_Check(Menu_ChoosePlayerCharacter(0, 1) == MOTECH_OK && menu.players[0].number == 1 && s_load.character == 1 &&
-                   menu.players[0].choice == 0 && s_worn == 0,
+                   menu.players[0].choice == 0,
                "the bust that loads is the one of the fighter chosen");
     g_characterSelectionMenu = NULL;
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);

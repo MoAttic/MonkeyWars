@@ -14,10 +14,13 @@ extern void Cache_UnlockResource(void *, void *);
 #include "COMMON/WORLD.H"
 #include "COMMON/SCENERECAT10C0.H"
 #include "COMMON/ACTOR_DEFINITION.H"
-#include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 extern void Gobjinst_LoadModel(void *, void *, s32, s32);
-extern s32 Scene_FindModelIdIndex(void *world, s32 id);
+#include "SCENE/CACHE_REQUESTRESOURCE.H"
+extern s32 GetDirectoryEntry(void *, s32, s32);
+extern s32 LocatePackSection(void *, s32, s32, s32 *);
+extern void *GetPackSection(void *, s32);
+extern void *Scene_GetActorDefinition(void *, int);
 #include "COMMON/GLOBALS.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -87,36 +90,10 @@ static void keep_transform(struct LevelActor *actor, struct Dest *behavior) {
     (void)behavior;
 }
 
-/** Names the fighter of a preview as a match does, with its character and the skin it wears and no role. */
-static Shared_PlayerSettingsRecord fighter_of(const LevelActor *actor) {
-    return (Shared_PlayerSettingsRecord){.character = (s8)((const ActorDefinitionHeader *)actor->definition)->character,
-                                         .variant = (u8)actor->renderPass};
-}
-
-bool Preview_PartShows(const LevelActor *actor, uint32_t mode) {
-    const Shared_PlayerSettingsRecord fighter = fighter_of(actor);
-    return Geometry_FallenPartShows(&fighter, mode);
-}
-
-/**
- * Draws the parts of a fighter that Preview_PartShows names, and none of the flag, the shield and the glow its model holds too.
- * @param actor The actor of the preview, posed.
- * @param behavior Its behavior.
- * @param settings The model it is drawn with.
- */
-static void draw_body(struct LevelActor *actor, struct Dest *behavior, struct ActorRenderSettings *settings) {
-    (void)behavior;
-    const Shared_PlayerSettingsRecord fighter = fighter_of(actor);
-    if (settings->drawModel != 0) {
-        Geometry_DrawFallenParts((void **)settings->view, &fighter, actor->animationMatrices, &actor->lighting[g_lightingBufferIndex],
-                                 actor->renderPass);
-    }
-}
-
 /**
  * Poses a preview and draws it.
  * @param self The preview.
- * @param drawer The drawer that takes the points of the body, or nullptr to draw it into the view of its bay.
+ * @param drawer The drawer that takes the place of its own, or nullptr to draw it into the view of its bay.
  */
 static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
     CVector3 local10;
@@ -164,7 +141,9 @@ static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
         ActorStateCallback *const build = draw->behavior.callback11C;
         draw->behavior.callback11C = keep_transform;
         ActorDrawCallback *const own = draw->behavior.draw;
-        draw->behavior.draw = drawer != NULL ? drawer : draw_body;
+        if (drawer != NULL) {
+            draw->behavior.draw = drawer;
+        }
         Geometry_PreviewOwner(self);
         Geometry_BeginModelBatch();
         Gobjinst_DrawVisibleCachedActor(draw, view);
@@ -189,9 +168,64 @@ void Preview_DrawThrough(ModelPreview *self, ActorDrawCallback *drawer) {
 extern void *Scene_FindActorDefinition(void *, s32, s32);
 extern void Gobjinst_InitializeActor(void *, s32, s32, s32, void *, s32, void *, f32, CVector3, s32, CVector3, CVector3);
 extern void Gobjinst_DispatchActorTypeUpdate(char *actor);
-/* Starts a menu model preview: spawns the model through Scene_FindActorDefinition, keeps a copy
- * of its record, places it scaled to the screen, runs its first update and starts an animation of the given kind. Returns the copy,
- * or 0 when no model. */
+/** What an object of the model bank starts with: the number of the definition of its actor stands behind 28 bytes. */
+typedef struct PreviewObjectHeader {
+    u8 prefix[28];
+    u16 definition;
+} PreviewObjectHeader;
+_Static_assert(sizeof(PreviewObjectHeader) == 30, "the header of an object is 28 bytes and a halfword");
+/** The bytes of the index of an object, and the answer for an object that does not load. */
+enum { PREVIEW_INDEX_BYTES = 24, PREVIEW_NO_DEFINITION = -1 };
+
+/**
+ * Reads which definition an object of the model bank is of.
+ * @param object The object by its place in the bank.
+ * @return The number of the definition, or PREVIEW_NO_DEFINITION.
+ */
+static s32 definition_of(s32 object) {
+    s32 found = PREVIEW_NO_DEFINITION, bytes = 0;
+    const s32 key = GetDirectoryEntry(g_world.indexedDirectory, g_world.indexedBank, object);
+    void **index = (void **)Cache_RequestResource(0, (u32)key, (u32)key, PREVIEW_INDEX_BYTES, 0, 0, 0, "anim object index", 1);
+    if (index == NULL) {
+        return found;
+    }
+    const s32 at = LocatePackSection(*index, key, 0, &bytes);
+    void **info = (void **)Cache_RequestResource(0, (u32)at, (u32)at, (u32)bytes, 0, 0, 0, "anim object info", 1);
+    if (info != NULL) {
+        found = ((const PreviewObjectHeader *)GetPackSection(*info, 0))->definition;
+        Cache_UnlockResource(0, (void *)info);
+    }
+    Cache_UnlockResource(0, (void *)index);
+    return found;
+}
+
+/**
+ * Binds the bust of a character to a preview. Every bust has one model id, so the definition of each object of that id is read.
+ * @param preview The preview, whose actor stands in the first bust of the world.
+ * @param id The model id of the busts.
+ * @param character The number of the character among the definitions.
+ * @param animation The kind of the animation it starts.
+ * @return False when the world has no bust of the character.
+ */
+static bool bind_bust(ModelPreview *preview, s32 id, s32 character, s32 animation) {
+    const struct SceneModelIdTable *ids = (const struct SceneModelIdTable *)g_world.modelIds;
+    LevelActor *actor = &preview->sub190;
+    for (s32 i = 0; i < ids->count; i++) {
+        const s32 place = ids->entries[i] == id ? definition_of(i) : PREVIEW_NO_DEFINITION;
+        const ActorDefinitionHeader *definition =
+            place != PREVIEW_NO_DEFINITION ? (const ActorDefinitionHeader *)Scene_GetActorDefinition(&g_world, place) : NULL;
+        if (definition != NULL && definition->character == character && definition->kind == preview->actorKind) {
+            actor->modelIndex = (s16)i;
+            actor->type = (u16)id;
+            Gobjinst_LoadModel(actor, g_world.indexedDirectory, g_world.indexedBank, animation);
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Starts a menu model preview: spawns the model through Scene_FindActorDefinition, keeps a copy of its record, places it scaled to the
+ * screen, runs its first update and binds the bust of the character. Returns the copy, or 0 when the world has no such bust. */
 void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 previewModelId, s32 animation, CVector3 position, CVector3 facing,
                        f32 scale, s32 pitchDegrees) {
     CVector3 scales;
@@ -205,14 +239,12 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     memset(&local60, 0, sizeof(local60));
     view = &g_gameSession.players->rendering;
     self->measured = false;
-    self->whole = false;
     self->pitchDegrees = pitchDegrees;
     draw = &self->sub190;
     source = Scene_FindActorDefinition(&g_world, id, modelKind);
-    const bool modelled = source != 0 && Scene_FindModelIdIndex(&g_world, previewModelId) != -1;
     /* The scale divides by both reference sizes, so a view with none places no model. */
     const bool sized = g_hudReferenceViewportWidth > 0 && g_hudReferenceViewportHeight > 0;
-    if (!modelled || !sized) {
+    if (source == 0 || !sized) {
         self->modelLoaded = 0;
         return 0;
     }
@@ -238,16 +270,12 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     Gobjinst_InitializeActor(draw, -1, previewModelId, g_defaultCameraSurfaceType, &self->copy4, -1, 0, self->angleDegrees * 0.017453294f, local80, 0,
                      self->position, local60);
     Gobjinst_DispatchActorTypeUpdate((char *)draw);
-    draw->renderPass = 0;
-    if (animation > 0) { /* the actor starts in its first animation, and this load picks one of the kind asked for */
-        Gobjinst_LoadModel(draw, g_world.indexedDirectory, g_world.indexedBank, animation);
+    /* The actor starts with the first bust of the world. Without the one of the character it would show somebody else. */
+    if (!bind_bust(self, previewModelId, modelKind, animation)) {
+        self->modelLoaded = 0;
+        return 0;
     }
     return &self->copy4;
-}
-
-void Preview_SetSkin(ModelPreview *preview, s32 skin) {
-    preview->sub190.renderPass = (s8)skin; /* the images of a model go round by it */
-    preview->measured = false;
 }
 
 #if defined(__has_include)

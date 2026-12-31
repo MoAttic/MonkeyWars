@@ -17,6 +17,7 @@ typedef struct EquipmentPanel {
     s32 values[6];
     void *item;
     s32 mode;
+    double blink; /* the seconds left of the blink of a player who just pressed OK (ui/preview_blink.h) */
 } EquipmentPanel;
 /* The one record behind g_equipmentAndResultsScreen. */
 typedef struct EquipmentScreen {
@@ -33,6 +34,7 @@ typedef struct EquipmentScreen {
     void *message;
     int next;
     char badges[SELECT_HANDS][0xC0];
+    double ready; /* the seconds since the last player pressed OK */
 } EquipmentScreen;
 extern EquipmentScreen *g_equipmentAndResultsScreen;
 
@@ -197,7 +199,7 @@ void Equip_EndSelection(void);
 bool Equip_PlayerIsChoosing(s32 player);
 
 /**
- * Confirms a player's loadout. The last confirm writes every loadout to the match and opens the page that follows.
+ * Confirms a player's loadout, whose window blinks. G_EquipReadyStep leaves the page after the last one.
  * @param player Player slot below SELECT_HANDS.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a player who is not choosing or a play mode with no loadout page.
  */

@@ -27,16 +27,16 @@ extern "C" {
 typedef enum MenuSound {
     MENU_SOUND_NONE = 0,
     MENU_SOUND_LEVEL = 1120,   /* a volume of the effects turns */
-    MENU_SOUND_TICK = 3700,    /* a row of a list loses the cursor */
+    MENU_SOUND_TICK = 3700,    /* a row of a list loses the cursor, or a team is chosen */
     MENU_SOUND_STATIC = 3701,  /* a dip of static on a standing pane, or on steel that has just landed */
     MENU_SOUND_CLOSE = 3702,   /* a pane of glass folds */
     MENU_SOUND_OPEN = 3703,    /* a pane of glass unfolds */
     MENU_SOUND_SLIDE = 3704,   /* the steel panels start to slide, in or out */
-    MENU_SOUND_LAND = 3705,    /* the steel panels land against the stone, or a fighter is locked in */
+    MENU_SOUND_LAND = 3705,    /* the thud: a fighter or its weapons are locked in, or the steel of a page that locks nothing in lands */
     MENU_SOUND_ITEM = 3707,    /* the cursor of a rack moves or its item turns */
-    MENU_SOUND_STRAP = 3708,   /* the strap of a console is pressed, a costume turns, or a row may not act yet */
-    MENU_SOUND_PLACE = 3709,   /* the cursor goes to another arena or trial */
-    MENU_SOUND_MEDAL = 3710,   /* the cursor goes to another medal */
+    MENU_SOUND_STRAP = 3708,   /* the strap of a console is pressed, a skin is chosen, or a row may not act yet */
+    MENU_SOUND_PLACE = 3709,   /* the cursor goes to another arena or trial, or the level of a bot is chosen */
+    MENU_SOUND_MEDAL = 3710,   /* the cursor goes to another medal, or a character is taken */
     MENU_SOUND_FIGHTER = 3711, /* the cursor goes to another fighter */
     MENU_SOUND_TURN = 3713,    /* the value of a row turns, or a scrolling grid shifts */
     MENU_SOUND_WHOOSH = 3715   /* the picture sweeps to black */
@@ -156,8 +156,13 @@ enum {
     MWUI_EVENT_STRAP = 128,
     MWUI_EVENT_LEVEL = 256,
     MWUI_EVENT_REFUSE = 512,
-    MWUI_EVENT_CHOICE = 1024, /* a fighter is locked in */
-    MWUI_EVENT_SHIFT = 2048   /* a scrolling grid shifts (grid_shift.h), the same cue on every page */
+    MWUI_EVENT_CHOICE = 1024, /* a fighter or its weapons are locked in, with the flash of its window */
+    MWUI_EVENT_SHIFT = 2048,  /* a scrolling grid shifts (grid_shift.h), the same cue on every page */
+    /* A step on the way to a fighter who is ready. Each has a light cue of its own, and none is the thud. */
+    MWUI_EVENT_FIGHTER = 4096, /* its character is taken */
+    MWUI_EVENT_SKILL = 8192,   /* its level turns or is taken */
+    MWUI_EVENT_SKIN = 16384,   /* its skin turns or is taken */
+    MWUI_EVENT_TEAM = 32768    /* its team turns or is taken */
 };
 
 typedef enum { MENU_PHASE_CLOSED = 0, MENU_PHASE_ENTER, MENU_PHASE_OPEN, MENU_PHASE_EXIT } MenuPhase;

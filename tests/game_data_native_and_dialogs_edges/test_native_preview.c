@@ -2,10 +2,12 @@
 /* Edges of the menu model previews: odd window sizes, missing models and reference sizes, outside
  * table counts and the pose step at odd tick rates. The real preview units run. The model draw, the
  * resources and the view are faked. */
+#include "COMMON/ACTOR_DEFINITION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/OBJECTRECAT28.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
+#include "COMMON/SCENERECAT10C0.H"
 #include "COMMON/WORLD.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
 #include "motech/status.h"
@@ -154,12 +156,6 @@ s32 Gobjinst_UpdateActorRootDisplacement(void *actor, f32 frameStep) {
     return 0;
 }
 
-void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights, int32_t variation);
-void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights, int32_t variation) {
-    (void)resource, (void)record, (void)matrix, (void)lights, (void)variation;
-    Test_Check(false, "the fake draw of an actor stops before its drawer");
-}
-
 s32 Gobjinst_DrawVisibleCachedActor(void *actor, void *view) {
     (void)actor;
     (void)view;
@@ -184,9 +180,54 @@ void Gobjinst_DispatchActorTypeUpdate(char *actor) {
     (void)actor;
 }
 
-s32 Scene_FindModelIdIndex(void *world, s32 id) {
+/* The resources of the bust search: object i of the bank has the definition of character i. */
+enum { OBJECTS = 4, BUST_ID = 50 };
+static struct {
+    u8 prefix[28];
+    u16 definitionIndex;
+} object_header;
+static void *resource_box = &object_header;
+static s32 requested, loads, loaded_index, unlocks;
+
+s32 GetDirectoryEntry(void *directory, s32 bank, s32 index) {
+    (void)directory;
+    (void)bank;
+    requested = index;
+    return index;
+}
+
+void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size, u32 mode, uintptr_t owner,
+                            void *tag, const char *spare, u32 direct) {
+    (void)unused, (void)key, (void)source, (void)size, (void)mode, (void)owner, (void)tag,
+        (void)spare, (void)direct;
+    return (void *)&resource_box;
+}
+
+s32 LocatePackSection(void *data, s32 offset, s32 section, s32 *size) {
+    (void)data;
+    (void)section;
+    *size = (s32)sizeof object_header;
+    return offset;
+}
+
+void *GetPackSection(void *data, s32 section) {
+    (void)section;
+    object_header.definitionIndex = (u16)requested;
+    return data;
+}
+
+void *Scene_GetActorDefinition(void *world, int index) {
+    static ActorDefinitionHeader definition;
     (void)world;
-    return id == INT_MAX ? -1 : 0;
+    definition.kind = 9;
+    definition.character = (s16)index;
+    return &definition;
+}
+
+void Cache_UnlockResource(void *unused, void *resource) {
+    (void)unused;
+    (void)resource;
+    ++unlocks;
 }
 
 void Gobjinst_LoadModel(void *actor, void *directory, s32 bank, s32 extra) {
@@ -194,6 +235,8 @@ void Gobjinst_LoadModel(void *actor, void *directory, s32 bank, s32 extra) {
     (void)directory;
     (void)bank;
     (void)extra;
+    loaded_index = requested;
+    ++loads;
 }
 
 s32 Model_SetPreviewModel(void *preview, s32 model) {
@@ -248,6 +291,46 @@ static void check_missing_model(void) {
     Test_Check(draws == 0 && g_geometryFogEffectEnabled == 5, "an unloaded preview draws nothing");
 }
 
+static union {
+    struct SceneModelIdTable table;
+    unsigned char bytes[sizeof(struct SceneModelIdTable) + OBJECTS * sizeof(u16)];
+} objects;
+
+/** Names every object of the bank a bust. */
+static void name_objects(void) {
+    objects.table.count = OBJECTS;
+    for (int i = 0; i < OBJECTS; ++i) {
+        objects.table.entries[i] = BUST_ID;
+    }
+    g_world.modelIds = (void *)&objects;
+}
+
+/** Asks for the bust of a character by a model id. */
+static bool find_bust(s32 id, s32 character) {
+    const CVector3 one = {1.0f, 1.0f, 1.0f};
+    loads = unlocks = 0;
+    return Preview_InitModelPreview(&preview, 9, character, id, 0, one, one, 1.0f, 0) != nullptr;
+}
+
+/* Every bust has one model id, so its definition finds the one of a character, and no other one stands in for it. */
+static void check_bust_search(void) {
+    set_view(320.0f, 240.0f);
+    g_hudReferenceViewportWidth = 320;
+    g_hudReferenceViewportHeight = 240;
+    find_result = &found_definition;
+    static const s32 counts[] = {0, -1, INT_MIN};
+    for (size_t i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
+        objects.table.count = counts[i];
+        Test_Check(!find_bust(BUST_ID, 0) && loads == 0 && preview.modelLoaded == 0, "an empty bank has no bust");
+    }
+    objects.table.count = OBJECTS;
+    Test_Check(!find_bust(INT_MAX, 0) && loads == 0 && unlocks == 0, "an unknown id asks for no resource");
+    Test_Check(!find_bust(BUST_ID, OBJECTS) && loads == 0 && unlocks == OBJECTS * 2 && preview.modelLoaded == 0,
+               "a character without a bust shows nobody and holds no resource");
+    Test_Check(find_bust(BUST_ID, 2) && loads == 1 && loaded_index == 2 && unlocks == 6, "the search stops at the first match");
+    Test_Check(preview.sub190.modelIndex == 2 && preview.sub190.type == BUST_ID, "and binds it");
+}
+
 static void check_window_sizes(void) {
     const CVector3 position = {2.0f, 4.0f, 8.0f};
     const CVector3 facing = {0.0f, 0.0f, 1.0f};
@@ -261,8 +344,8 @@ static void check_window_sizes(void) {
         const float w = sizes[i][0], h = sizes[i][1];
         set_view(w, h);
         const PreviewActorDefinition *copy =
-            Preview_InitModelPreview(&preview, 1, 2, 3, 4, position, facing, 90.0f, -45);
-        Test_Check(copy == &preview.copy4 && preview.modelLoaded == 1 && preview.actorKind == 1,
+            Preview_InitModelPreview(&preview, 9, 2, BUST_ID, 4, position, facing, 90.0f, -45);
+        Test_Check(copy == &preview.copy4 && preview.modelLoaded == 1 && preview.actorKind == 9,
                    "the model loads");
         Test_Check(copy->kind == 0 && copy->gate == 0 && copy->flags == 0 && copy->boundsA == 0 &&
                        copy->boundsB == 0 && copy->presetFloat == 10240.0f,
@@ -285,8 +368,6 @@ static void check_tick_rates(void) {
     g_hudReferenceViewportHeight = 240;
     set_view(419.0f, 1999.0f);
     preview.modelLoaded = 1;
-    Preview_SetSkin(&preview, 2);
-    Test_Check(preview.sub190.renderPass == 2, "a fighter wears the skin it is given");
     preview.pitchDegrees = 10;
     g_frameElapsedTime = 0.0f;
     for (size_t i = 0; i < sizeof hz / sizeof hz[0]; ++i) {
@@ -404,7 +485,9 @@ static void check_vectors(void) {
 }
 
 int main(void) {
+    name_objects();
     check_missing_model();
+    check_bust_search();
     check_window_sizes();
     check_tick_rates();
     check_menu_item();

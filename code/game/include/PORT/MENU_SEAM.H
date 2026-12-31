@@ -86,6 +86,15 @@ static constexpr double MENU_READY_SECONDS = PREVIEW_BLINK_SECONDS + 0.4;
 int G_MenuReadyStep(double seconds);
 
 /**
+ * Runs the blinks of the weapon loadout and counts the time every player there is ready. After MENU_READY_SECONDS it writes the
+ * loadouts to the match and opens the page that follows, or gives the racks of a run back to its map. A player who chooses again starts
+ * the time anew.
+ * @param seconds Length of the step.
+ * @return MOTECH_OK, or the refusal of a rack, after which every player chooses again, or of the page that follows.
+ */
+int G_EquipReadyStep(double seconds);
+
+/**
  * Leads Create Match on to its last page, the match options, from the weapons or for bots alone from their characters. The page it
  * is opened from has closed.
  * @return MOTECH_OK or the refusal of the page.

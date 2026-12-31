@@ -405,31 +405,6 @@ static void check_refusals(void)
                "a bay or a bust with no shape is refused");
 }
 
-/** A swarm with scattered bones frames every shown part together, ignoring points no triangle uses. */
-static void check_whole(void)
-{
-    Boxes swarm = {0};
-    add(&swarm, 1, -0.06f, 0.02f, 0.40f, 0.43f);
-    add(&swarm, 2, 0.06f, 0.02f, 0.49f, 0.52f);
-    swarm.points[swarm.count++] = (PreviewPoint){.x = 2.0f, .y = 0.01f, .bone = 0};
-    const PreviewMesh mesh = mesh_of(&swarm);
-    PreviewShape shape;
-    Test_Check(PreviewShape_MeasureWhole(&mesh, &shape) == MOTECH_OK, "a scattered swarm is measured as one whole");
-    Test_Check(near(shape.left, AXIS - 0.07f) && near(shape.right, AXIS + 0.07f) && near(shape.top, 0.40f) &&
-                   near(shape.chin, 0.52f) && near(shape.floor, 0.52f) && near(shape.middle, AXIS) && near(shape.width, 0.14f),
-               "the whole shape spans every shown bone and ignores unused points");
-    PreviewFrame frame = {0};
-    Test_Check(place(&shape, 1.0f, &frame) == MOTECH_OK, "a wide bay places the swarm");
-    check_always(&shape, frame, 1.0f, "the swarm stays inside its bay");
-    const PreviewPoint flat_pts[3] = {{AXIS, 0.4f, 0}, {AXIS, 0.4f, 0}, {AXIS, 0.4f, 0}};
-    const uint16_t flat_idx[3] = {0, 1, 2};
-    const PreviewMesh flat = {.points = flat_pts, .indices = flat_idx, .count = 3, .index_count = 3};
-    Test_Check(PreviewShape_MeasureWhole(nullptr, &shape) == MOTECH_ERR_INVALID &&
-                   PreviewShape_MeasureWhole(&mesh, nullptr) == MOTECH_ERR_INVALID &&
-                   PreviewShape_MeasureWhole(&flat, &shape) == MOTECH_ERR_NOT_FOUND,
-               "an invalid or empty whole mesh is refused");
-}
-
 /**
  * Runs the checks.
  * @return 0 when every check passed
@@ -449,7 +424,6 @@ int main(void)
     check_headless();
     check_wide();
     check_unseen();
-    check_whole();
     check_refusals();
     return 0;
 }

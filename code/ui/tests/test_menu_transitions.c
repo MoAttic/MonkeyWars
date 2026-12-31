@@ -191,7 +191,7 @@ static const MwuiNode *build_page(void *state, int *focus_id) {
 typedef enum { FRAME_GLASS = 0, FRAME_SETUP, FRAME_RACKS, FRAME_STILL, FRAME_PAGES } FramePage;
 
 /** Two pages of each frame, so a change within a frame has another page to go to. */
-enum { OWNER_FRAME = 200, FRAME_TWINS = 2, OWNER_SUBPAGE = OWNER_FRAME + FRAME_PAGES * FRAME_TWINS };
+enum { OWNER_FRAME = 200, FRAME_TWINS = 2, OWNER_SUBPAGE = OWNER_FRAME + FRAME_PAGES * FRAME_TWINS, OWNER_LOCKS };
 
 static int frame_owner(FramePage frame, int twin) {
     return OWNER_FRAME + (int)frame * FRAME_TWINS + twin;
@@ -455,6 +455,32 @@ static void check_steel_lands(void) {
     Test_Check(s_heard.tick[1] == STEPS_DOORS_OUT - 1 && s_heard.tick[2] == s_heard.tick[1] + 4 &&
                    s_static.count == MWUI_FLICKER_LAND_DIPS - 1,
                "each slide, the thud and its static sound once and apart");
+}
+
+/** The consoles of character select and of weapon select slide in and crackle, and keep the thud for a lock. Each step on the way to it
+ * has a cue of its own. */
+static void check_locks_thud(void) {
+    static const UI_ScreenType *const types[] = {&UI_SCREEN_FIGHTERS, &UI_SCREEN_RACKS};
+    static const struct {
+        int event;
+        uint32_t cue;
+    } steps[] = {{MWUI_EVENT_FIGHTER, 3710}, {MWUI_EVENT_SKILL, 3709}, {MWUI_EVENT_SKIN, 3708}, {MWUI_EVENT_TEAM, 3700}, {MWUI_EVENT_CHOICE, 3705}};
+    for (size_t i = 0; i < sizeof types / sizeof types[0]; i++) {
+        const UI_ScreenDef page = {.owner = OWNER_LOCKS + (int)i, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
+                                   .name = "locks", .build = build_page, .text = no_text, .state = (void *)&k_setup_root, .type = types[i]};
+        Test_Check(UI_ScreenRegister(&page) == MOTECH_OK, "the page registers");
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        listen();
+        Test_Check(UI_ScreenOpen(page.owner) == MOTECH_OK && HEARD(3704) && s_static.count > 0, "its steel lands with a crackle and no thud");
+        for (size_t k = 0; k < sizeof steps / sizeof steps[0]; k++) {
+            listen();
+            UI_SceneRaise(UI_LAYER_MENU, steps[k].event);
+            Test_Check(heard(&steps[k].cue, 1), "a step and a lock have one cue each, and only the lock thuds");
+        }
+    }
+    UI_ScreenReset();
+    UI_SceneClearAll();
 }
 
 /** The bots of a match light up under its humans with the static of a landing, while the steel stands. */
@@ -726,6 +752,7 @@ int main(void) {
     check_notice_start_whoosh();
     check_frame_table();
     check_steel_lands();
+    check_locks_thud();
     check_bots_crackle();
     check_options_steel();
     check_glass_folds();

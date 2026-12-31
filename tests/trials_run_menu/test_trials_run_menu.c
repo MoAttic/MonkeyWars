@@ -91,8 +91,8 @@ void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity) {
 }
 s32 Model_SetPreviewModel(void *record, s32 count) { return (void)record, count; }
 void Menu_PlaceLoadoutItem(struct MenuModelItem *item, s32 player) { (void)item, (void)player; }
-int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 player, s32 skin) {
-    return (void)model, (void)character, (void)player, (void)skin, MOTECH_OK;
+int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 player) {
+    return (void)model, (void)character, (void)player, MOTECH_OK;
 }
 bool Menu_BayWaits(int seat) { return (void)seat, false; }
 void G_FrontendSetModeOne(int flag) { (void)flag; }
@@ -114,7 +114,11 @@ static bool was_opened(int owner) {
 /** Sends an action of a player to the page on top. */
 static int act(MwuiActionKind kind, int id, int seat) {
     const MwuiAction action = {.kind = kind, .id = id, .seat = seat};
-    return top() == UI_SELECT_OWNER_EQUIPMENT ? G_MenuSelectAction(top(), &action) : G_MenuTrialsAction(top(), &action);
+    if (top() != UI_SELECT_OWNER_EQUIPMENT) {
+        return G_MenuTrialsAction(top(), &action);
+    }
+    const int status = G_MenuSelectAction(top(), &action);
+    return status == MOTECH_OK ? G_EquipReadyStep(MENU_READY_SECONDS) : status;
 }
 
 /** Starts a climb with one or two fighters and stands on its map. */

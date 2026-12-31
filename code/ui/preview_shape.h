@@ -55,15 +55,6 @@ typedef struct PreviewShape {
 [[nodiscard]] int PreviewShape_Measure(const PreviewMesh *bust, float axis, float panel, PreviewShape *out);
 
 /**
- * Measures the whole shown body of a model as one frame, for a swarm or creature with no single head bone.
- * @param bust The mesh as the camera sees it.
- * @param out Receives the shape. A refusal leaves it unchanged.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for a null pointer, no triangle, an index or a bone out of range or
- *         a point that is not finite, or MOTECH_ERR_NOT_FOUND for a mesh with no width or height.
- */
-[[nodiscard]] int PreviewShape_MeasureWhole(const PreviewMesh *bust, PreviewShape *out);
-
-/**
  * Tells whether a shape has a head with a width, over a chin and a floor.
  * @param shape The shape.
  * @return True when it does.

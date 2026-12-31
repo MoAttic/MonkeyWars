@@ -44,6 +44,7 @@ static void check_weapon_sets(void) {
                    "a seat with nothing to confirm is refused");
         Test_Check(Equip_ConfirmSelection(0) == MOTECH_OK &&
                        Equip_ConfirmSelection(1) == MOTECH_OK &&
+                       G_EquipReadyStep(MENU_READY_SECONDS) == MOTECH_OK &&
                        g_equipmentAndResultsScreen == nullptr && g_seen.blocks == 0 &&
                        UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
                    "the last confirm releases the racks and opens the options");

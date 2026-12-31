@@ -115,14 +115,16 @@ _Noreturn void G_Fatal(const char *format, ...) {
 static int s_choices; /* how often a fighter was heard to be locked in */
 static int s_turns;   /* how often the turn of another fighter was heard with it */
 static int s_steps;   /* how often a step before the last one was heard */
+static int s_step;    /* what the last of those was heard as */
 
 void UI_SceneRaise(int layer, int events) {
     if (UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN) {
         Test_Check(layer == UI_LAYER_MENU && events == MWUI_EVENT_MOVE_SOUND, "the bots that fold away raise a tick alone");
         return;
     }
-    if (events == MWUI_EVENT_TURN) {
+    if (events == MWUI_EVENT_FIGHTER || events == MWUI_EVENT_SKILL || events == MWUI_EVENT_SKIN || events == MWUI_EVENT_TEAM) {
         s_steps++;
+        s_step = events;
         return;
     }
     Test_Check(layer == UI_LAYER_MENU && ((unsigned)events & ~(unsigned)MWUI_EVENT_MOVE_SOUND) == (unsigned)MWUI_EVENT_CHOICE,
@@ -236,10 +238,6 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     Test_Check(id >= 0 && modelKind >= 0 && previewModelId >= 0 && extra >= 0, "a preview asks for a model that can exist");
     self->actorKind = modelKind;
     return self;
-}
-
-void Preview_SetSkin(ModelPreview *preview, s32 skin) {
-    preview->sub190.renderPass = (s8)skin;
 }
 
 s32 Defs_TestBit(void *bits, s32 index);
@@ -444,7 +442,8 @@ static int act(MwuiActionKind kind, int id, int delta) {
         status = G_MenuSelectAction(top, &action);
         return status == MOTECH_OK ? G_MenuReadyStep(MENU_READY_SECONDS) : status;
     case UI_SELECT_OWNER_EQUIPMENT:
-        return G_MenuSelectAction(top, &action);
+        status = G_MenuSelectAction(top, &action);
+        return status == MOTECH_OK ? G_EquipReadyStep(MENU_READY_SECONDS) : status;
     case TITLE_OWNER_NEW_GAME:
         return G_MenuTitleAction(top, &action);
     case TRIALS_OWNER_CATALOG:
@@ -827,11 +826,11 @@ static void check_match_bots(void) {
     Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && entry_of(1)->level == dealt,
                "and the level from before comes back with another one");
     s_choices = s_turns = s_steps = 0;
-    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && s_choices == 0 && s_steps == 1 && s_turns == 0 &&
+    Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK && s_choices == 0 && s_steps == 1 && s_step == MWUI_EVENT_FIGHTER && s_turns == 0 &&
                    !(entry_of(1)->blink > 0.0) &&
                    entry_of(1)->selectionState == 1 && shown(UI_SELECT_OWNER_CHARACTER)->seat[1].step == SELECT_STEP_LEVEL &&
                    UI_SelectSeatPlace(&s_select, 1) == SELECT_PLACE_WHOLE,
-               "accept on the character goes on to its level with a tick, no lock and no flash");
+               "accept on the character goes on to its level with a light cue of its own, no lock and no flash");
     Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && stands_on(1, ROW_EIGHTH),
                "a pointer over the grid leaves the character");
     Test_Check(act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Menu_FighterStep(1) == SELECT_STEP_FIGHTER && entry_of(0)->selectionState == 3 &&
@@ -843,7 +842,9 @@ static void check_match_bots(void) {
                    act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK,
                "a press on another portrait takes that one");
     set_level(1, 1);
+    s_choices = s_steps = 0;
     check_level_turns();
+    Test_Check(s_choices == 0 && s_steps > 0 && s_step == MWUI_EVENT_SKILL, "a level that turns has a light cue of its own");
     Test_Check(act_as(1, MWUI_ACT_ACTIVATE, selector(1), 0) == MOTECH_OK && entry_of(1)->selectionState == 3 &&
                    g_joinRequestEntries[0].id == Fighter_OfCell(ROW_EIGHTH) && g_joinRequestEntries[0].variant == 1 &&
                    s_turns == 1,
@@ -2238,6 +2239,43 @@ static void check_ready_beat(void) {
                "where it does nothing");
 }
 
+/** An OK on the racks is heard as a lock and its window blinks. The page stays for that, and a rack taken back meanwhile stops it. */
+static void check_loadout_beat(void) {
+    static constexpr double HALF = 0.5 * MENU_READY_SECONDS;
+    const MwuiAction ok = {.kind = MWUI_ACT_ACTIVATE, .id = UI_SelectEquipRow(0, UI_SELECT_EQUIP_COLUMNS), .seat = 0};
+    const MwuiAction back = {.kind = MWUI_ACT_BACK, .seat = 0};
+    const MwuiAction turn = {.kind = MWUI_ACT_ADJUST, .id = UI_SelectEquipRow(0, 1), .delta = 1, .seat = 0};
+    open_characters(SELECT_CORNERS);
+    for (int seat = 0; seat < SELECT_CORNERS; seat++) {
+        (void)confirm_character(seat, ROW_SECOND);
+    }
+    for (int seat = 1; seat < SELECT_CORNERS; seat++) {
+        g_equipmentAndResultsScreen->panels[seat].state = EQUIP_PANEL_CONFIRMED;
+    }
+    const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[0];
+    s_choices = s_steps = 0;
+    Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_EQUIPMENT, &turn) == MOTECH_OK && s_choices == 0 && s_steps == 0 && panel->blink == 0.0,
+               "an item that turns locks nothing in");
+    Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_EQUIPMENT, &ok) == MOTECH_OK && s_choices == 1 && panel->blink == PREVIEW_BLINK_SECONDS,
+               "OK is heard as a lock and starts the blink");
+    Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_EQUIPMENT, &ok) == MOTECH_OK && s_choices == 1, "and once alone");
+    Test_Check(G_EquipReadyStep(HALF) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT && panel->blink == 0.0,
+               "the blink ends on the page");
+    Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_EQUIPMENT, &back) == MOTECH_OK && G_EquipReadyStep(MENU_READY_SECONDS) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
+               "a rack taken back keeps the page");
+    Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_EQUIPMENT, &ok) == MOTECH_OK &&
+                   G_MenuSelectAction(UI_SELECT_OWNER_EQUIPMENT, &back) == MOTECH_OK && panel->blink == 0.0,
+               "and ends the blink");
+    Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_EQUIPMENT, &ok) == MOTECH_OK && G_EquipReadyStep(HALF) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT && G_EquipReadyStep(HALF) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS && g_equipmentAndResultsScreen == nullptr,
+               "the time starts anew and leads to the options");
+    Test_Check(G_EquipReadyStep(MENU_READY_SECONDS) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS, "where it does nothing");
+    Setup_Release();
+    Join_ResetJoinRequestEntries();
+}
+
 /**
  * Runs the Create Match checks.
  * @return 0 when every check passed
@@ -2255,6 +2293,7 @@ int main(void) {
     check_any_pad();
     check_match_starts();
     check_ready_beat();
+    check_loadout_beat();
     check_eight_people();
     check_mode_alone();
     check_mode_in_teams();

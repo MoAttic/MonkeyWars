@@ -97,14 +97,14 @@ static void check_previews(void) {
         const bool known = character >= 0 && character <= 18 && character != 15 && character != 16;
         for (s32 player = -1; player <= UI_SELECT_PLAYERS; player++) {
             const bool seated = player >= 0 && player < UI_SELECT_PLAYERS;
-            const int status = Menu_LoadLoadoutPreview(&preview, character, player, character % 3);
+            const int status = Menu_LoadLoadoutPreview(&preview, character, player);
             Test_Check(status == (known && seated ? MOTECH_OK : MOTECH_ERR_INVALID),
                        "only a roster character in a bay loads");
             Seam_MixInt(status);
             if (status == MOTECH_OK) {
                 const s32 model = preview.sub190.modelIndex;
-                Test_Check(preview.sub190.type == Character_ModelId(character) && preview.sub190.renderPass == character % 3,
-                           "the preview is the fighter of the match in the skin asked for");
+                Test_Check(preview.sub190.type == 75 && model == 1 + character % (SEAM_BUSTS - 1),
+                           "the preview is the bust of the character among those that share its id");
                 Seam_MixInt(model);
                 Seam_MixFloat(preview.angleDegrees);
                 Seam_MixInt(preview.pitchDegrees);
@@ -263,7 +263,7 @@ static void mix_selection(const SelectionScreenState *menu) {
         if (entry->selectionState != 0) {
             Seam_MixInt(entry->number);
             Seam_MixInt(entry->choice);
-            Seam_MixInt(entry->model.sub190.renderPass);
+            Seam_MixInt(entry->model.sub190.modelIndex);
         }
     }
 }
@@ -297,8 +297,8 @@ static void play_bays(int players) {
         Test_Check(Menu_StepPlayerCostume(i, -1) == MOTECH_OK && menu.players[i].choice == i,
                    "the costume turns back to the last one");
         Test_Check(Menu_StepPlayerCostume(i, 1) == MOTECH_OK && Menu_StepPlayerCostume(i, 1) == MOTECH_OK &&
-                       menu.players[i].choice == 1 % (i + 1) && menu.players[i].model.sub190.renderPass == menu.players[i].choice,
-                   "and on, and its fighter wears it in the bay");
+                       menu.players[i].choice == 1 % (i + 1) && menu.players[i].model.sub190.modelIndex == 1,
+                   "and on, and its bay keeps the bust of its fighter");
     }
     Test_Check(Menu_CountCostumes(-1, 0) == 1 && Menu_CountCostumes(UI_SELECT_PLAYERS, 0) == 1,
                "no seat has one costume");
@@ -370,6 +370,7 @@ static void play_bays(int players) {
         }
         Test_Check(Equip_ConfirmSelection(i) == MOTECH_OK, "a loadout is confirmed");
     }
+    Test_Check(G_EquipReadyStep(MENU_READY_SECONDS) == MOTECH_OK, "and the page leads on");
     Test_Check(g_equipmentAndResultsScreen == nullptr, "the last loadout closes the page");
     for (int i = 0; i < players; i++) {
         const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
@@ -470,7 +471,10 @@ static void check_loadouts(void) {
         Test_Check(panel->mode == (fixed ? EQUIP_MODE_FIXED : EQUIP_MODE_FREE),
                    "the loadout mode of the character");
         Seam_MixInt(panel->selection);
-        Test_Check(Equip_ConfirmSelection(0) == MOTECH_OK, "the loadout is confirmed");
+        g_seamScreenTop = UI_SELECT_OWNER_EQUIPMENT;
+        Test_Check(Equip_ConfirmSelection(0) == MOTECH_OK && G_EquipReadyStep(MENU_READY_SECONDS) == MOTECH_OK &&
+                       g_equipmentAndResultsScreen == nullptr,
+                   "the loadout is confirmed");
         Seam_Mix(seat->weapons, sizeof seat->weapons);
         Seam_Mix(seat->loadout, sizeof seat->loadout);
     }

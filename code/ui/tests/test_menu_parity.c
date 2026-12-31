@@ -87,8 +87,8 @@ static void check_font_parity(void)
 
 /**
  * Holds each screen type to what the cartridge's own menu code plays: how the screen comes and goes, and the cue of everything it
- * does. One differs by choice: the cartridge opens the Options of a match with no slide and no thud, and here their steel sounds
- * as every other console does.
+ * does. Two differ by choice. The cartridge opens the Options of a match with no slide and no thud, and here their steel sounds
+ * as every other console does. The steel of character select and of weapon select lands with no thud, which is kept for a lock there.
  */
 static void check_screen_types(void)
 {
@@ -108,8 +108,8 @@ static void check_screen_types(void)
         {&UI_SCREEN_PAUSE, &MENU_ANIM_STILL, &MENU_ANIM_STILL, 0, 0, 0, 3700, 3713, 3708},
         {&UI_SCREEN_PAUSE_DIALOG, &MENU_ANIM_STILL, &MENU_ANIM_STILL, 0, 0, 0, 3700, 3713, 3708},
         {&UI_SCREEN_CONSOLE, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3704, 3700, 3713, 3708},
-        {&UI_SCREEN_FIGHTERS, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3704, 3711, 3711, 3708},
-        {&UI_SCREEN_RACKS, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3704, 3707, 3707, 3708},
+        {&UI_SCREEN_FIGHTERS, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 0, 3704, 3711, 3711, 3708},
+        {&UI_SCREEN_RACKS, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 0, 3704, 3707, 3707, 3708},
         {&UI_SCREEN_MAP, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3704, 3709, 3709, 3708},
         {&UI_SCREEN_MEDALS, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3704, 3710, 3713, 3708},
         {&UI_SCREEN_CAREER, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3704, 0, 0, 3708},

@@ -74,6 +74,20 @@ int32_t g_hudReferenceViewportWidth;
 int32_t g_hudReferenceViewportHeight;
 float g_frameElapsedTime;
 
+/** Names the objects of the world: one the previews never ask for, then the busts, which share an id. */
+static void name_objects(void) {
+    static union {
+        struct SceneModelIdTable table;
+        unsigned char bytes[sizeof(struct SceneModelIdTable) + SEAM_BUSTS * sizeof(u16)];
+    } models;
+    memset(&models, 0, sizeof models);
+    models.table.count = SEAM_BUSTS;
+    for (int i = 0; i < SEAM_BUSTS; i++) {
+        models.table.entries[i] = i == 0 ? 76 : 75;
+    }
+    g_world.modelIds = (void *)&models.table;
+}
+
 void Seam_Start(const SeamInput *input) {
     g_seam = *input;
     s_digest = 14695981039346656037ull;
@@ -108,6 +122,7 @@ void Seam_Start(const SeamInput *input) {
     view->viewHeight = (float)input->height;
     g_world.indexedDirectory = nullptr;
     g_world.indexedBank = 0;
+    name_objects();
 }
 
 _Noreturn void G_Fatal(const char *format, ...) {
@@ -382,6 +397,8 @@ void Cache_FreeMemory(void *allocation) {
     free(allocation);
 }
 
+static s32 s_wanted; /* the bust asked for last */
+
 void *Scene_FindActorDefinition(void *world, s32 kind, s32 character);
 void *Scene_FindActorDefinition(void *world, s32 kind, s32 character) {
     /* A preview copies the whole definition, whose first part is the model with its weapons. */
@@ -393,6 +410,11 @@ void *Scene_FindActorDefinition(void *world, s32 kind, s32 character) {
     (void)world;
     Seam_MixInt(kind);
     Seam_MixInt(character);
+    if (kind == 9) { /* the bust of a character */
+        memset(&definition, 0, sizeof definition);
+        s_wanted = character;
+        return &definition;
+    }
     /* A playable character: eight weapon model ids that follow from its number. Numbers past 18 are
      * not in the world. */
     if (character < 0 || character > 18) {
@@ -409,6 +431,60 @@ s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 id);
 s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 id) {
     (void)world;
     return id % 89 + 1;
+}
+
+s32 GetDirectoryEntry(void *directory, s32 bank, s32 index);
+s32 GetDirectoryEntry(void *directory, s32 bank, s32 index) {
+    (void)directory;
+    (void)bank;
+    return index;
+}
+
+static s32 s_entry;
+
+/* Only the key is read: the other arguments of the loader stay unnamed. */
+void *Cache_RequestResource(s32, u32 key, u32, u32, u32, uintptr_t, void *, const char *, u32);
+void *Cache_RequestResource(s32, u32 key, u32, u32, u32, uintptr_t, void *, const char *, u32) {
+    static void *resource;
+    static unsigned char bytes[64];
+    s_entry = (s32)key;
+    resource = bytes;
+    return (void *)&resource;
+}
+
+s32 LocatePackSection(void *pack, s32 offset, s32 section, s32 *size);
+s32 LocatePackSection(void *pack, s32 offset, s32 section, s32 *size) {
+    (void)pack;
+    (void)section;
+    *size = 30;
+    return offset;
+}
+
+void *GetPackSection(void *pack, s32 section);
+void *GetPackSection(void *pack, s32 section) {
+    static u16 header[15];
+    (void)pack;
+    (void)section;
+    memset(header, 0, sizeof header);
+    header[14] = (u16)s_entry;
+    return header;
+}
+
+/** Of the objects of the busts only one is of the wanted character: object 1 + (number - 911) % 5. */
+void *Scene_GetActorDefinition(void *world, s32 index);
+void *Scene_GetActorDefinition(void *world, s32 index) {
+    static ActorDefinitionHeader definition;
+    (void)world;
+    memset(&definition, 0, sizeof definition);
+    definition.kind = 9;
+    definition.character = (s16)(index == 1 + (s_wanted - 911) % (SEAM_BUSTS - 1) ? s_wanted : 0);
+    return &definition;
+}
+
+void Cache_UnlockResource(void *cache, void *node);
+void Cache_UnlockResource(void *cache, void *node) {
+    (void)cache;
+    (void)node;
 }
 
 s32 Scene_GetIndexedModelResource(void *world, s32 model);
@@ -498,12 +574,6 @@ bool Preview_Measure(ModelPreview *self, const PreviewBay *bay) {
     self->shape = (PreviewShape){.top = 0.1f, .chin = 0.2f, .floor = 0.5f, .middle = axis, .width = 0.5f * panel};
     self->measured = true;
     return true;
-}
-
-void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights, int32_t variation);
-void Geometry_DrawFallenParts(void **resource, const struct Shared_PlayerSettingsRecord *record, void *matrix, void *lights, int32_t variation) {
-    (void)resource, (void)record, (void)matrix, (void)lights, (void)variation;
-    abort(); /* the fake draw of an actor stops before its drawer */
 }
 
 void Gobjinst_DrawVisibleCachedActor(void *actor, void *view);

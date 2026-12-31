@@ -114,11 +114,11 @@ static void struck(LevelActor *actor, struct Dest *behavior, CDamageInfo *damage
 
 /* A random node of the navigation graph with floor under it. */
 static bool spawn_place(Shared_World *world, CVector3 *place, void **floor) {
-    const NavigationBuffer *points = g_navigationGraph.points;
+    NavigationBuffer *const points = g_navigationGraph.points;
     const s32 count = navigation_record_count(points);
     for (int attempt = 0; count > 0 && attempt < SPAWN_TRIES; attempt++) {
         const s32 index = (s32)((u32)Graphu64_NextEventRandom() % (u32)count);
-        CVector3 at = ((const NavigationPoint *)navigationRecord((NavigationBuffer *)points, index))->position;
+        CVector3 at = ((const NavigationPoint *)navigationRecord(points, index))->position;
         void *under = Scene_FindFloorPolygon(world, &at);
         if (under != nullptr) {
             at.y = Region_GetPolygonHeight(under, at.x, at.z);

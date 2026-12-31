@@ -61,13 +61,11 @@ static void test_order_and_joining(bool smp) {
             draw_at((grouped ? i < MANY / 2 : i % 2 == 0) ? red : blue, (float)i, &s);
         packet = frame_close();
         mesh = &packet.list.passes[0].mesh;
-        Test_Check(packet.list.pass_count == 1 &&
-                       mesh->batch_count == (grouped ? 2u : (size_t)MANY),
-                   "only neighbours with one image join into a batch");
+        Test_Check(packet.list.pass_count == 1 && mesh->batch_count == 2u,
+                   "opaque models of one image are one batch, whatever was drawn between them");
         for (size_t b = 0; b < mesh->batch_count; ++b)
-            Test_Check(batch_texel(mesh, b) ==
-                           image_byte((grouped ? b == 0 : b % 2 == 0) ? "red" : "blue"),
-                       "batches stay in the order of submission");
+            Test_Check(batch_texel(mesh, b) == image_byte(b == 0 ? "red" : "blue"),
+                       "images stand in the order they were first submitted");
         R_FramePacketFree(&packet);
     }
 

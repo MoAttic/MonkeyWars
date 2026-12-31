@@ -145,11 +145,10 @@ static void test_world_draws(void) {
                    !scene_batch_state(world, 0)->depth_write,
                "the sky neither tests nor writes depth");
     /* Flat and textured parts of the opaque, alpha tested and translucent models and the ribbon. */
-    enum { WORLD_BATCHES = 7 };
+    enum { WORLD_BATCHES = 5 }; /* the three flat opaque parts are one batch */
     Test_Check(world->mesh.batch_count == WORLD_BATCHES + 1,
-               "the sky, then one batch a run of the world");
-    static const uint32_t blends[WORLD_BATCHES] = {R_BLEND_NONE,     R_BLEND_NONE, R_BLEND_NONE,
-                                                   R_BLEND_NONE,     R_BLEND_NONE, R_BLEND_ALPHA,
+               "the sky, then the opaque parts by kind, then what blends");
+    static const uint32_t blends[WORLD_BATCHES] = {R_BLEND_NONE, R_BLEND_NONE, R_BLEND_NONE, R_BLEND_ALPHA,
                                                    R_BLEND_ADDITIVE};
     const R_Pass *actor = &packet.list.passes[1];
     Test_Check(actor->moves && actor->mesh.batch_count == 1 && scene_batch_state(actor, 0)->blend_mode == R_BLEND_NONE &&
@@ -158,10 +157,10 @@ static void test_world_draws(void) {
     for (size_t b = 0; b < WORLD_BATCHES; ++b)
         Test_Check(scene_batch_state(world, b + 1)->blend_mode == blends[b] &&
                        scene_batch_state(world, b + 1)->depth_test,
-                   "world batches keep submission order");
-    Test_Check(scene_batch_state(world, 4)->alpha_compare == R_ALPHA_COMPARE_THRESHOLD,
+                   "blended batches keep their submission order behind the opaque ones");
+    Test_Check(scene_batch_state(world, 3)->alpha_compare == R_ALPHA_COMPARE_THRESHOLD,
                "the alpha tested part keeps its compare");
-    Test_Check(!scene_batch_state(world, 7)->depth_write, "the additive draw writes no depth");
+    Test_Check(!scene_batch_state(world, 5)->depth_write, "the additive draw writes no depth");
     R_FramePacketFree(&packet);
     scene_shutdown();
 }

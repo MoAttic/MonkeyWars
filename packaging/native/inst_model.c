@@ -255,6 +255,103 @@ static int add_index(Mesh *m, uint32_t index)
     return 0;
 }
 
+/** The commands of one part while they run. */
+typedef struct {
+    const uint8_t *in;
+    size_t bytes, at;
+    const uint8_t *records;
+    size_t record_count;
+    uint32_t tex_w, tex_h, scale_s, scale_t, flags;
+    int32_t slot[SLOTS]; /* the vertex each slot holds, -1 for none */
+    uint16_t bone;
+} Commands;
+
+/** Refuses a command that cannot run. @return -1 with errno EILSEQ. */
+static int unrunnable(void)
+{
+    errno = EILSEQ;
+    return -1;
+}
+
+/** Reports that memory is gone. @return -1 with errno ENOMEM. */
+static int no_memory(void)
+{
+    errno = ENOMEM;
+    return -1;
+}
+
+/** Draws one or two triangles. @param m The collection. @param c The commands. @return 0, or -1 with errno set. */
+static int draw_triangles(Mesh *m, Commands *c)
+{
+    for (int triangle = 0; triangle < 2; ++triangle) {
+        if (triangle == 1 && !(c->at < c->bytes && (c->in[c->at] & 0x80))) break;
+        if (c->at + 2 > c->bytes) return unrunnable();
+        const uint32_t pair = (uint32_t)c->in[c->at] << 8 | c->in[c->at + 1];
+        c->at += 2;
+        const uint32_t corner[3] = {pair >> 10 & 31, pair >> 5 & 31, pair & 31};
+        for (int k = 0; k < 3; ++k)
+            if (c->slot[corner[k]] < 0) return unrunnable();
+        for (int k = 0; k < 3; ++k)
+            if (add_index(m, (uint32_t)c->slot[corner[k]])) return no_memory();
+    }
+    return 0;
+}
+
+/** Loads the next vertex records into slots. @param m The collection. @param c The commands. @return 0, or -1. */
+static int load_vertices(Mesh *m, Commands *c)
+{
+    if (c->at + 2 > c->bytes) return unrunnable();
+    const uint32_t pair = (uint32_t)c->in[c->at] << 8 | c->in[c->at + 1];
+    c->at += 2;
+    const uint32_t first = pair >> 5 & 31;
+    uint32_t n = pair & 31;
+    if (!n) n = 32;
+    if (m->record + n > c->record_count) return unrunnable();
+    for (uint32_t k = 0; k < n; ++k) {
+        const int32_t index = add_vertex(m, c->records + (m->record + k) * RECORD_BYTES, c->bone, nullptr, c->tex_w,
+                                         c->tex_h, c->scale_s, c->scale_t, c->flags);
+        if (index < 0) return no_memory();
+        if (m->baked) inst_model_baked_light(be32(m->baked + (m->record + k) * 4), m->vertices[index].baked);
+        if (m->loaded) m->loaded[m->record + k] = (uint32_t)index + 1u;
+        c->slot[(first + k) % SLOTS] = index;
+    }
+    m->record += n;
+    return 0;
+}
+
+/** Selects the bone of the vertices that load next. @param m The collection. @param c The commands. @return 0, or -1. */
+static int select_bone(Mesh *m, Commands *c)
+{
+    if (c->at + 2 > c->bytes) return unrunnable();
+    c->bone = c->in[c->at + 1];
+    if (c->bone + 1u > m->bones) m->bones = c->bone + 1u;
+    c->at += 2;
+    return 0;
+}
+
+/** Gives the vertex of a slot another texture point. @param m The collection. @param c The commands. @return 0, or -1. */
+static int set_texture_point(Mesh *m, Commands *c)
+{
+    const uint8_t tag = c->in[c->at];
+    if (c->at + 5 > c->bytes || c->slot[tag & 31] < 0) return unrunnable();
+    const uint32_t value = be32(c->in + c->at + 1);
+    const int16_t st[2] = {(int16_t)(value >> 16), (int16_t)(value & 0xFFFFu)};
+    c->at += 5;
+    /* G_MWO_POINT_ST writes the vertex after the RSP scaled it: the value is final s10.5 texels, so it takes the
+     * tile size and not the gSPTexture scale again */
+    const InstGlbVertex old = m->vertices[c->slot[tag & 31]];
+    const int32_t index = add_vertex(m, (const uint8_t[RECORD_BYTES]){0}, old.joints[0], st, c->tex_w, c->tex_h, 65536u,
+                                     65536u, c->flags);
+    if (index < 0) return no_memory();
+    InstGlbVertex *v = &m->vertices[index];
+    const float uv[2] = {v->uv[0], v->uv[1]};
+    *v = old;
+    v->uv[0] = uv[0];
+    v->uv[1] = uv[1];
+    c->slot[tag & 31] = index;
+    return 0;
+}
+
 /**
  * Decodes the packed commands of one part.
  * @param m The collection.
@@ -272,81 +369,25 @@ static int add_index(Mesh *m, uint32_t index)
 static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *records, size_t record_count,
                        uint32_t tex_w, uint32_t tex_h, uint32_t scale_s, uint32_t scale_t, uint32_t flags)
 {
-    int32_t slot[SLOTS];
-    uint16_t bone = 0;
-    for (int i = 0; i < SLOTS; ++i) slot[i] = -1;
-    size_t at = 0;
-    while (at < bytes && in[at] != 0) {
-        const uint8_t tag = in[at];
+    Commands c = {.in = in, .bytes = bytes, .records = records, .record_count = record_count, .tex_w = tex_w,
+                  .tex_h = tex_h, .scale_s = scale_s, .scale_t = scale_t, .flags = flags};
+    for (int i = 0; i < SLOTS; ++i) c.slot[i] = -1;
+    while (c.at < bytes && in[c.at] != 0) {
+        const uint8_t tag = in[c.at];
+        int failed;
         if (tag & 0x80) {
-            for (int triangle = 0; triangle < 2; ++triangle) {
-                if (triangle == 1 && !(at < bytes && (in[at] & 0x80))) break;
-                if (at + 2 > bytes) goto bad;
-                const uint32_t pair = (uint32_t)in[at] << 8 | in[at + 1];
-                at += 2;
-                const uint32_t corner[3] = {pair >> 10 & 31, pair >> 5 & 31, pair & 31};
-                for (int k = 0; k < 3; ++k)
-                    if (slot[corner[k]] < 0) goto bad;
-                for (int k = 0; k < 3; ++k)
-                    if (add_index(m, (uint32_t)slot[corner[k]])) goto nomem;
+            failed = draw_triangles(m, &c);
+        } else {
+            switch (tag & 0x60u) {
+            case 0x20: failed = load_vertices(m, &c); break;
+            case 0x40: failed = select_bone(m, &c); break;
+            case 0x60: failed = set_texture_point(m, &c); break;
+            default: failed = unrunnable(); break;
             }
-            continue;
         }
-        switch (tag & 0x60u) {
-        case 0x20: {
-            if (at + 2 > bytes) goto bad;
-            const uint32_t pair = (uint32_t)in[at] << 8 | in[at + 1];
-            at += 2;
-            const uint32_t first = pair >> 5 & 31;
-            uint32_t n = pair & 31;
-            if (!n) n = 32;
-            if (m->record + n > record_count) goto bad;
-            for (uint32_t k = 0; k < n; ++k) {
-                const int32_t index =
-                    add_vertex(m, records + (m->record + k) * RECORD_BYTES, bone, nullptr, tex_w, tex_h, scale_s, scale_t, flags);
-                if (index < 0) goto nomem;
-                if (m->baked) inst_model_baked_light(be32(m->baked + (m->record + k) * 4), m->vertices[index].baked);
-                if (m->loaded) m->loaded[m->record + k] = (uint32_t)index + 1u;
-                slot[(first + k) % SLOTS] = index;
-            }
-            m->record += n;
-            break;
-        }
-        case 0x40:
-            if (at + 2 > bytes) goto bad;
-            bone = in[at + 1];
-            if (bone + 1u > m->bones) m->bones = bone + 1u;
-            at += 2;
-            break;
-        case 0x60: {
-            if (at + 5 > bytes || slot[tag & 31] < 0) goto bad;
-            const uint32_t value = be32(in + at + 1);
-            const int16_t st[2] = {(int16_t)(value >> 16), (int16_t)(value & 0xFFFFu)};
-            at += 5;
-            /* G_MWO_POINT_ST writes the vertex after the RSP scaled it: the value is final s10.5 texels, so it takes the
-             * tile size and not the gSPTexture scale again */
-            const InstGlbVertex old = m->vertices[slot[tag & 31]];
-            const int32_t index =
-                add_vertex(m, (const uint8_t[RECORD_BYTES]){0}, old.joints[0], st, tex_w, tex_h, 65536u, 65536u, flags);
-            if (index < 0) goto nomem;
-            InstGlbVertex *v = &m->vertices[index];
-            const float uv[2] = {v->uv[0], v->uv[1]};
-            *v = old;
-            v->uv[0] = uv[0];
-            v->uv[1] = uv[1];
-            slot[tag & 31] = index;
-            break;
-        }
-        default: goto bad;
-        }
+        if (failed) return -1;
     }
     return 0;
-bad:
-    errno = EILSEQ;
-    return -1;
-nomem:
-    errno = ENOMEM;
-    return -1;
 }
 
 /**
@@ -400,7 +441,8 @@ static int texture_info(const uint8_t *world, size_t size, size_t id, InstGlbMat
     size_t count = shape->frames;
     if (inst_world_paletted(shape->format) && shape->palettes)
         while (count <= VARIATIONS_MAX && count % shape->palettes) count += shape->frames;
-    if (count > VARIATIONS_MAX || (count > 1 && !shape->frame_ticks)) goto done;
+    const bool untimed = count > 1 && !shape->frame_ticks;
+    if (count > VARIATIONS_MAX || untimed) goto done;
     material->images = calloc(count, sizeof *material->images);
     if (!material->images) {
         errno = ENOMEM;
@@ -443,7 +485,8 @@ static int add_fill(Mesh *m, size_t record_count)
     const uint32_t first = (uint32_t)m->vertex_count;
     for (size_t i = 0; i < fill->vertex_count; ++i) {
         const FillVertex *add = &fill->vertices[i];
-        if (add->record >= record_count || add->texel >= record_count || !m->loaded[add->record] || !m->loaded[add->texel]) {
+        const bool known = add->record < record_count && add->texel < record_count;
+        if (!known || !m->loaded[add->record] || !m->loaded[add->texel]) {
             errno = EILSEQ;
             return -1;
         }
@@ -527,6 +570,18 @@ int inst_model_count(const uint8_t *world, size_t size, size_t *count)
     return world && count ? inst_world_group_count(world, size, INST_MODEL_GROUP, count) : -1;
 }
 
+/** True when a variant of an object entry is a packed stream, which it then names. */
+static bool packed_stream(const uint8_t *entry, size_t entry_size, size_t variant, const uint8_t **stream,
+                          size_t *stream_size)
+{
+    const uint8_t *resource;
+    size_t resource_size;
+    if (inst_world_pack_section(entry, entry_size, 1, &resource, &resource_size) ||
+        inst_world_pack_section(resource, resource_size, variant, stream, stream_size))
+        return false;
+    return *stream_size >= 4 && !memcmp(*stream, "RNC", 3);
+}
+
 /**
  * Finds the model pack of an object entry and unpacks it.
  * @param entry The object entry.
@@ -539,12 +594,10 @@ int inst_model_count(const uint8_t *world, size_t size, size_t *count)
 static int model_pack(const uint8_t *entry, size_t entry_size, size_t variant, uint8_t **owned, const uint8_t **pack,
                       size_t *pack_size)
 {
-    const uint8_t *resource, *stream;
-    size_t resource_size, stream_size;
+    const uint8_t *stream;
+    size_t stream_size;
     *owned = nullptr;
-    if (inst_world_pack_section(entry, entry_size, 1, &resource, &resource_size) ||
-        inst_world_pack_section(resource, resource_size, variant, &stream, &stream_size) || stream_size < 4 ||
-        memcmp(stream, "RNC", 3)) {
+    if (!packed_stream(entry, entry_size, variant, &stream, &stream_size)) {
         errno = ENOENT;
         return -1;
     }
@@ -556,7 +609,8 @@ static int model_pack(const uint8_t *entry, size_t entry_size, size_t variant, u
     const size_t count = inst_world_pack_count(*pack, *pack_size);
     const uint8_t *parts;
     size_t parts_size;
-    if ((count != 3 && count != 4 && count != 6) || inst_world_pack_section(*pack, *pack_size, 2, &parts, &parts_size)) {
+    const bool shaped = count == 3 || count == 4 || count == 6;
+    if (!shaped || inst_world_pack_section(*pack, *pack_size, 2, &parts, &parts_size)) {
         free(*owned);
         *owned = nullptr;
         errno = ENOENT;
@@ -592,14 +646,126 @@ int inst_model_variant_count(const uint8_t *world, size_t size, size_t object, s
     return 0;
 }
 
+/** The sections of a model pack that the parts are decoded from. */
+typedef struct {
+    const uint8_t *records, *parts;
+    size_t record_count, parts_size, parts_n;
+} Geometry;
+
+/** Finds the vertex records and the parts of a model pack. */
+static bool model_geometry(const uint8_t *pack, size_t pack_size, Geometry *g)
+{
+    const uint8_t *vertex_section;
+    size_t vertex_bytes;
+    if (inst_world_pack_section(pack, pack_size, 0, &vertex_section, &vertex_bytes) || vertex_bytes < VERTEX_HEADER ||
+        inst_world_pack_section(pack, pack_size, 2, &g->parts, &g->parts_size))
+        return false;
+    g->parts_n = inst_world_pack_count(g->parts, g->parts_size);
+    g->record_count = (vertex_bytes - VERTEX_HEADER) / RECORD_BYTES;
+    g->records = vertex_section + VERTEX_HEADER;
+    return true;
+}
+
+/**
+ * Takes the baked light and the fill of a model and makes room for its parts.
+ * @return 0 on success, -1 with errno set.
+ */
+static int mesh_prepare(Mesh *m, const uint8_t *pack, size_t pack_size, const Geometry *g)
+{
+    /* section 1: a stride and a count word, then one packed colour for each vertex record. A count of zero is no light. */
+    const uint8_t *baked;
+    size_t baked_bytes;
+    if (inst_world_pack_section(pack, pack_size, 1, &baked, &baked_bytes) || baked_bytes < BAKED_HEADER) return -1;
+    if (be32(baked + 4)) {
+        if ((baked_bytes - BAKED_HEADER) / 4 < g->record_count) return -1;
+        m->baked = baked + BAKED_HEADER;
+    }
+    m->fill = fill_of(g->records, g->record_count);
+    if (m->fill) {
+        m->loaded = calloc(g->record_count, sizeof *m->loaded);
+        if (!m->loaded) return no_memory();
+    }
+    m->parts = calloc(g->parts_n ? g->parts_n : 1, sizeof *m->parts);
+    m->materials = calloc(g->parts_n ? g->parts_n : 1, sizeof *m->materials);
+    m->part_total = (uint32_t)g->parts_n;
+    if (!m->parts || !m->materials || !g->parts_n) {
+        errno = g->parts_n ? ENOMEM : ENOENT;
+        return -1;
+    }
+    return 0;
+}
+
+/** Finds the material and the commands of one part pack. */
+static bool part_sections(const Geometry *g, size_t i, const uint8_t **material, const uint8_t **commands,
+                          size_t *commands_size)
+{
+    const uint8_t *part;
+    size_t part_size, material_size;
+    if (inst_world_pack_section(g->parts, g->parts_size, i, &part, &part_size) ||
+        inst_world_pack_section(part, part_size, 0, material, &material_size) || material_size != MATERIAL_BYTES)
+        return false;
+    return !inst_world_pack_section(part, part_size, 1, commands, commands_size);
+}
+
+/** Decodes every part of a model. @return 0 on success, -1 with errno set. */
+static int add_parts(Mesh *m, const uint8_t *world, size_t size, const Geometry *g)
+{
+    for (size_t i = 0; i < g->parts_n; ++i) {
+        const uint8_t *material, *commands;
+        size_t commands_size;
+        if (!part_sections(g, i, &material, &commands, &commands_size)) return unrunnable();
+        if (add_part(m, world, size, material, commands, commands_size, g->records, g->record_count, i)) return -1;
+    }
+    return 0;
+}
+
+/** Moves the vertices of the bones the fill shifts. */
+static void shift_bones(Mesh *m)
+{
+    for (size_t s = 0; m->fill && s < m->fill->shift_count; ++s)
+        for (size_t i = 0; i < m->vertex_count; ++i)
+            if (m->vertices[i].joints[0] == m->fill->shifts[s].bone)
+                for (int k = 0; k < 3; ++k) m->vertices[i].position[k] += m->fill->shifts[s].delta[k];
+}
+
+/** Raises the bone count to the one a six section model pack states. */
+static void count_posed_bones(Mesh *m, const uint8_t *pack, size_t pack_size)
+{
+    if (inst_world_pack_count(pack, pack_size) != 6) return;
+    const uint8_t *bones;
+    size_t bones_size;
+    if (inst_world_pack_section(pack, pack_size, 5, &bones, &bones_size) || bones_size < 8) return;
+    const uint32_t stated = be32(bones + 4);
+    if (stated > m->bones && stated <= 256) m->bones = stated;
+}
+
+/** Builds the GLB file of a decoded model. @return 0 on success, -1 with errno set. */
+static int write_glb(const Mesh *m, uint8_t **glb, size_t *glb_size)
+{
+    float (*bind)[16] = nullptr;
+    if (m->bones) {
+        bind = calloc(m->bones, sizeof *bind);
+        if (!bind) return no_memory();
+        /* the game poses raw vertex positions by each bone's matrix, so the bind pose is the identity */
+        for (uint32_t b = 0; b < m->bones; ++b) bind[b][0] = bind[b][5] = bind[b][10] = bind[b][15] = 1.0f;
+    }
+    const InstGlbModel model = {.vertices = m->vertices, .vertex_count = (uint32_t)m->vertex_count, .indices = m->indices,
+                                .index_count = (uint32_t)m->index_count, .parts = m->parts, .part_count = m->part_count,
+                                .materials = m->materials, .material_count = m->part_count,
+                                .bind = (const float (*)[16])bind, .bone_count = m->bones};
+    const int result = inst_glb_build(&model, glb, glb_size) ? -1 : 0;
+    free(bind);
+    return result;
+}
+
 int inst_model_build_variant(const uint8_t *world, size_t size, size_t object, size_t variant, uint8_t **glb,
                              size_t *glb_size)
 {
     uint8_t *entry_owned = nullptr, *pack_owned = nullptr;
-    const uint8_t *entry, *pack, *vertex_section, *parts;
-    size_t entry_size, pack_size, vertex_bytes, parts_size;
+    const uint8_t *entry, *pack;
+    size_t entry_size, pack_size;
+    Geometry g;
     Mesh m = {0};
-    float (*bind)[16] = nullptr;
     int result = -1;
     if (!world || !glb || !glb_size) {
         errno = EINVAL;
@@ -611,74 +777,14 @@ int inst_model_build_variant(const uint8_t *world, size_t size, size_t object, s
     }
     if (model_pack(entry, entry_size, variant, &pack_owned, &pack, &pack_size)) goto done;
     errno = EILSEQ;
-    if (inst_world_pack_section(pack, pack_size, 0, &vertex_section, &vertex_bytes) || vertex_bytes < VERTEX_HEADER ||
-        inst_world_pack_section(pack, pack_size, 2, &parts, &parts_size))
-        goto done;
-    const size_t parts_n = inst_world_pack_count(parts, parts_size);
-    const size_t record_count = (vertex_bytes - VERTEX_HEADER) / RECORD_BYTES;
-    /* section 1: a stride and a count word, then one packed colour for each vertex record. A count of zero is no light. */
-    const uint8_t *baked;
-    size_t baked_bytes;
-    if (inst_world_pack_section(pack, pack_size, 1, &baked, &baked_bytes) || baked_bytes < BAKED_HEADER) goto done;
-    if (be32(baked + 4)) {
-        if ((baked_bytes - BAKED_HEADER) / 4 < record_count) goto done;
-        m.baked = baked + BAKED_HEADER;
-    }
-    m.fill = fill_of(vertex_section + VERTEX_HEADER, record_count);
-    if (m.fill) {
-        m.loaded = calloc(record_count, sizeof *m.loaded);
-        if (!m.loaded) {
-            errno = ENOMEM;
-            goto done;
-        }
-    }
-    m.parts = calloc(parts_n ? parts_n : 1, sizeof *m.parts);
-    m.materials = calloc(parts_n ? parts_n : 1, sizeof *m.materials);
-    m.part_total = (uint32_t)parts_n;
-    if (!m.parts || !m.materials || !parts_n) {
-        errno = parts_n ? ENOMEM : ENOENT;
-        goto done;
-    }
-    for (size_t i = 0; i < parts_n; ++i) {
-        const uint8_t *part, *material, *commands;
-        size_t part_size, material_size, commands_size;
-        if (inst_world_pack_section(parts, parts_size, i, &part, &part_size) ||
-            inst_world_pack_section(part, part_size, 0, &material, &material_size) || material_size != MATERIAL_BYTES ||
-            inst_world_pack_section(part, part_size, 1, &commands, &commands_size)) {
-            errno = EILSEQ;
-            goto done;
-        }
-        if (add_part(&m, world, size, material, commands, commands_size, vertex_section + VERTEX_HEADER, record_count, i))
-            goto done;
-    }
-    for (size_t s = 0; m.fill && s < m.fill->shift_count; ++s)
-        for (size_t i = 0; i < m.vertex_count; ++i)
-            if (m.vertices[i].joints[0] == m.fill->shifts[s].bone)
-                for (int k = 0; k < 3; ++k) m.vertices[i].position[k] += m.fill->shifts[s].delta[k];
-    if (inst_world_pack_count(pack, pack_size) == 6) {
-        const uint8_t *bones;
-        size_t bones_size;
-        if (!inst_world_pack_section(pack, pack_size, 5, &bones, &bones_size) && bones_size >= 8 && be32(bones + 4) > m.bones &&
-            be32(bones + 4) <= 256)
-            m.bones = be32(bones + 4);
-    }
-    if (m.bones) {
-        bind = calloc(m.bones, sizeof *bind);
-        if (!bind) {
-            errno = ENOMEM;
-            goto done;
-        }
-        /* the game poses raw vertex positions by each bone's matrix, so the bind pose is the identity */
-        for (uint32_t b = 0; b < m.bones; ++b) bind[b][0] = bind[b][5] = bind[b][10] = bind[b][15] = 1.0f;
-    }
-    const InstGlbModel model = {.vertices = m.vertices, .vertex_count = (uint32_t)m.vertex_count, .indices = m.indices,
-                                .index_count = (uint32_t)m.index_count, .parts = m.parts, .part_count = m.part_count,
-                                .materials = m.materials, .material_count = m.part_count,
-                                .bind = (const float (*)[16])bind, .bone_count = m.bones};
-    if (inst_glb_build(&model, glb, glb_size)) goto done;
+    if (!model_geometry(pack, pack_size, &g)) goto done;
+    if (mesh_prepare(&m, pack, pack_size, &g)) goto done;
+    if (add_parts(&m, world, size, &g)) goto done;
+    shift_bones(&m);
+    count_posed_bones(&m, pack, pack_size);
+    if (write_glb(&m, glb, glb_size)) goto done;
     result = 0;
 done:
-    free(bind);
     mesh_free(&m);
     free(pack_owned);
     free(entry_owned);

@@ -98,13 +98,16 @@ static void add_link(Drawing *draw, const MapLink *link) {
     if (alpha == 0 || !points_of(draw, link, point)) {
         return;
     }
-    const bool turns = link->corners > 0;
     const WireFrame first = {from->at.y, half_of(draw, from).y}, last = {to->at.y, half_of(draw, to).y};
+    WireWay way = {.point = point, .points = link->corners + 2};
+    if (link->corners > 0 && is_portrait(from)) {
+        way.from = &first;
+    }
+    if (link->corners > 0 && is_portrait(to)) {
+        way.to = &last;
+    }
     draw->pen.alpha = alpha;
-    WirePen_Way(&draw->pen, &(const WireWay){.point = point,
-                                             .points = link->corners + 2,
-                                             .from = turns && is_portrait(from) ? &first : nullptr,
-                                             .to = turns && is_portrait(to) ? &last : nullptr});
+    WirePen_Way(&draw->pen, &way);
 }
 
 /** Finds the box of a place. */

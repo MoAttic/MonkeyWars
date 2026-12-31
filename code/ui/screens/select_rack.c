@@ -243,16 +243,19 @@ static void add_opened(Sheet *sheet, bool right, RackFit fit) {
     const BayView outer = outer_of(right), inner = Rack_Inner(right, fit);
     const MwuiRect all = {whole.x, whole.y, whole.x + whole.w, whole.y + whole.h};
     const float bay_end = upper.x + upper.w, over = upper.y + upper.h, under = lower.y + lower.h;
-    /* the columns past the bays on their outer side, those on their inner side, and what runs over, between and under them */
-    const MwuiRect past = {right ? bay_end : all.x0, all.y0, right ? all.x1 : upper.x, all.y1};
-    const float in0 = right ? all.x0 : bay_end, in1 = right ? upper.x : all.x1;
-    const float across0 = right ? all.x0 : upper.x, across1 = right ? bay_end : all.x1;
+    /* the columns past the bays on their outer side, those on their inner side, and those of what runs over, between and under them */
+    MwuiRect past = {all.x0, all.y0, upper.x, all.y1}, within = {bay_end, 0.0f, all.x1, 0.0f}, across = {upper.x, 0.0f, all.x1, 0.0f};
+    if (right) {
+        past = (MwuiRect){bay_end, all.y0, all.x1, all.y1};
+        within = (MwuiRect){all.x0, 0.0f, upper.x, 0.0f};
+        across = (MwuiRect){all.x0, 0.0f, bay_end, 0.0f};
+    }
     add_steel(sheet, &outer, right, past);
-    add_steel(sheet, &inner, right, (MwuiRect){in0, upper.y, in1, over});
-    add_steel(sheet, &inner, right, (MwuiRect){in0, lower.y, in1, under});
-    add_seamed(sheet, right, fit, (MwuiRect){across0, all.y0, across1, upper.y});
-    add_seamed(sheet, right, fit, (MwuiRect){across0, over, across1, lower.y});
-    add_seamed(sheet, right, fit, (MwuiRect){across0, under, across1, all.y1});
+    add_steel(sheet, &inner, right, (MwuiRect){within.x0, upper.y, within.x1, over});
+    add_steel(sheet, &inner, right, (MwuiRect){within.x0, lower.y, within.x1, under});
+    add_seamed(sheet, right, fit, (MwuiRect){across.x0, all.y0, across.x1, upper.y});
+    add_seamed(sheet, right, fit, (MwuiRect){across.x0, over, across.x1, lower.y});
+    add_seamed(sheet, right, fit, (MwuiRect){across.x0, under, across.x1, all.y1});
 }
 
 /**
@@ -264,7 +267,8 @@ static void add_opened(Sheet *sheet, bool right, RackFit fit) {
 static void add_uncovered(Sheet *sheet, int corner, RackFit fit) {
     const MwuiCells rack = k_racks[corner].cells, bay = Rack_Bay(corner, fit).cells;
     const bool right = Rack_CornerOf(corner).right;
-    const float from = right ? rack.x : bay.x + bay.w, to = right ? bay.x : rack.x + rack.w;
+    const float from = right ? rack.x : bay.x + bay.w;
+    const float to = right ? bay.x : rack.x + rack.w;
     if (to <= from) {
         return;
     }

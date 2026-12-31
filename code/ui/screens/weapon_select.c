@@ -54,19 +54,23 @@ static void add_tile(Sheet *sheet, const WeaponRack *rack, int slot) {
     const int badge = ok ? 0 : loadout->badge[slot];
     const bool pack = badge >= PACK_PICTURE_FIRST;
     char *key = keys[rack->corner][slot];
+    /* once the player is done every tile is in force */
+    SteelTile tile = {.cells = Rack_Slot(rack->corner, slot),
+                      .shape_cells = Rack_Icon(rack->corner, slot),
+                      .lit = under || !loadout->choosing};
     if (ok) {
         Com_Text(key, TILE_KEY_MAX, "%s", UI_ART_INK_OK);
-    } else if (pack) {
+    } else {
+        tile.glow = k_ammunition[slot];
+    }
+    if (pack) {
         UI_BadgeKey(badge, key);
     } else {
+        tile.shape = key;
+    }
+    if (!ok && !pack) {
         Com_Text(key, TILE_KEY_MAX, UI_ART_INK_RECORD, badge);
     }
-    /* once the player is done every tile is in force */
-    const SteelTile tile = {.cells = Rack_Slot(rack->corner, slot),
-                            .shape = pack ? nullptr : key,
-                            .shape_cells = Rack_Icon(rack->corner, slot),
-                            .glow = ok ? 0 : k_ammunition[slot],
-                            .lit = under || !loadout->choosing};
     MwuiNode nodes[STEEL_TILE_NODES], frame[STEEL_FRAME_NODES];
     const int count = SteelTile_Build(&tile, nodes);
     for (int i = 0; i < count; i++) {
@@ -94,8 +98,9 @@ static void add_row(Sheet *sheet, const WeaponRack *rack, int slot) {
     const int first = rack->loadout->fixed ? UI_SELECT_EQUIP_COLUMNS : 0;
     const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
     MwuiStep *step = &steps[rack->corner][slot];
-    *step = (MwuiStep){.up = slot > first ? UI_SelectEquipRow(rack->corner, slot - 1) : 0,
-                       .down = ok ? 0 : UI_SelectEquipRow(rack->corner, slot + 1)};
+    *step = (MwuiStep){0};
+    step->up = slot > first ? UI_SelectEquipRow(rack->corner, slot - 1) : 0;
+    step->down = ok ? 0 : UI_SelectEquipRow(rack->corner, slot + 1);
     Sheet_Put(sheet, &inner, (MwuiNode){.kind = ok ? MWUI_BUTTON : MWUI_CHOICE, .id = UI_SelectEquipRow(rack->corner, slot), .bare = 1,
                                         .seat = rack->player + 1, .step = step, .cells = Rack_Slot(rack->corner, slot)});
 }
@@ -110,7 +115,8 @@ static void add_slots(Sheet *sheet, const WeaponRack *rack) {
     const bool bare = rack->fit.percent <= BAY_WIDTH_CLASSIC;
     for (int slot = 0; slot < RACK_ROWS; slot++) {
         const bool ok = slot == UI_SELECT_EQUIP_COLUMNS, own = ok || !loadout->fixed;
-        const bool filled = loadout->seated && own && (ok || loadout->badge[slot] >= 0);
+        const bool holds = ok || loadout->badge[slot] >= 0;
+        const bool filled = loadout->seated && own && holds;
         if (bare && filled) {
             add_tile(sheet, rack, slot);
         } else if (bare) {

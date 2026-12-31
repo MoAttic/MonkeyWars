@@ -16,6 +16,7 @@
 #include "ui/mwui_theme.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/expansions_screen.h"
+#include "ui/screens/pak_card.h"
 #include "ui/screens/rom_text.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"

@@ -18,47 +18,8 @@ picture is optional, and so is `preview`, which adjusts the 3D view on character
 `yaw` turns it -180 to 180 degrees (more faces right), `zoom` from 0.5 to 3 scales that crop (1 is the game's) with the
 top in place, and `right` and `up` move it -0.5 to 0.5 of the view, as in `"preview": {"yaw": -10, "zoom": 1.2}`.
 
-## A model for the menu
-
-A character may have two models. `model` plays the matches. `preview_model` is optional and stands in the bays of character select in
-its place, so a game with finer models for its cutscenes shows them there and its matches keep the look and the cost they had.
-
-```json
-"model": "models/mypack/hero.glb",
-"preview_model": "models/mypack/hero_high.glb",
-"preview_clips": "data/mypack/hero/preview_clips.json"
-```
-
-| The entry has | The bay shows | The bay plays |
-| --- | --- | --- |
-| `model` alone | `model` | `portrait` of `clips.json` |
-| `preview_model` too | `preview_model` | `portrait` of `clips.json` |
-| `preview_model` and `preview_clips` | `preview_model` | `portrait` of `preview_clips` |
-
-- Both models hang on the one `rig.json`: `preview_model` has the same joints in the same order, bound at the same places. Joints of a
-  face or of fingers go into the rig, and `model` may leave them without skin.
-- `preview_clips` is a `motech.clips/1` document with `portrait` alone. It needs a `preview_model`. `clips.json` brings all named moves
-  as ever, `portrait` too.
-- `preview` adjusts the view of what the bay shows. The crop is measured on that model.
-- The ragdoll, the gib sheet, the sockets and the hit boxes come from `model`.
-- A file that is named and is not there, or does not fit the rig, hides the character with the reason. The game never shows `model` in
-  place of a broken `preview_model`.
-
-The sixteen characters of Rage Wars are no pack characters. Their bays show the portrait models of the cartridge, class 9 numbers 0128
-to 0144, and their matches the models of class 11. Nothing here changes them.
-
-### Which model a mod takes
-
-A mod or an import from another game chooses by one rule:
-
-1. Take the full body with the highest fidelity, that of a cutscene too. A bust or a body without limbs is no full body.
-2. Take the set of animations with the highest fidelity that shows the named moves.
-3. If that body has no such set of its own, lay it on the rig of the character's best set from its game and keep those clips.
-
-The result is `model`. Add a `preview_model` only if the best body cannot play a match, because it costs too much there or because the
-match has to look as its game does.
-
-## Bosses and unlock steps
+The optional `preview_model` is a second model that the menu alone shows, and the optional `preview_clips` moves it.
+[Preview models](PreviewModels.md) says how, and which model a mod takes.
 
 `"boss": true` keeps a character out of every menu and draw.
 
@@ -67,8 +28,6 @@ own pack that it opens. A pack without steps is open as a whole. With steps,
 **Options -> Cheats** holds **Unlock All Characters** and **Unlock All Weapons** on the tab of the pack, both on until the
 player turns them off. `"earned_only": ["characters"]` beside `unlocks` in `content` takes that switch away for a list, so only its steps
 open it.
-
-## Rig, clips and sockets
 
 Beside the model a character has a rig (`motech.rig/1`), clips (`motech.clips/1`), a ragdoll (`motech.ragdoll/1`) and, if it
 may come apart, a gib sheet (`monkeywars.gibs/1`).

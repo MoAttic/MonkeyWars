@@ -130,8 +130,7 @@ names its picture by `uri`, a pack path, and has `extras.variations`, a list tha
 ## Character mods
 
 An entry of `characters` has `model`, `moves` (the clips it brings), the optional `portrait` and the optional `preview` with
-`yaw`, `zoom`, `right` and `up`. The optional `preview_model` is a second model for the menu on the same rig, and the optional
-`preview_clips` has its `portrait` clip. [PackCharacters.md](PackCharacters.md) explains them and says who offers the character.
+`yaw`, `zoom`, `right` and `up`. [PackCharacters.md](PackCharacters.md) explains them and says who offers the character.
 
 | File | Schema | Content |
 |---|---|---|

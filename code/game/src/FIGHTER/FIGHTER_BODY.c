@@ -359,9 +359,9 @@ static Look *loaded_look(int number) {
         G_Fatal("Fighter: %d is no pack character", number);
     const size_t slot = (size_t)(number - PACK_CHARACTER_FIRST);
     Look *look = slot < s_look_slots ? s_looks[slot] : NULL;
-    const bool loaded = look != NULL && look->rig != NULL && Geometry_ModelHeld(GEOMETRY_PACK_KEY + (uint32_t)number) &&
-                        (!look->previewed || Geometry_ModelHeld(PREVIEW_KEY + (uint32_t)number));
-    return loaded && !hidden(number) ? look : NULL;
+    const bool loaded = look != NULL && look->rig != NULL && Geometry_ModelHeld(GEOMETRY_PACK_KEY + (uint32_t)number);
+    const bool shown = loaded && look->previewed ? Geometry_ModelHeld(PREVIEW_KEY + (uint32_t)number) : loaded;
+    return shown && !hidden(number) ? look : NULL;
 }
 
 /* The loaded look of a number, NULL for a hidden one: it does not load, or its pack is off. It waits for a look that is not there. */

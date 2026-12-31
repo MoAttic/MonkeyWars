@@ -31,7 +31,8 @@ int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode) {
 }
 
 int G_CensorsEffect(int kind) {
-    return (Censored_IsAttachedEffect(kind) || Censored_IsAnimationVariant(kind)) && G_OptionToggle("g_censoredModels");
+    const bool censored = Censored_IsAttachedEffect(kind) || Censored_IsAnimationVariant(kind);
+    return censored && G_OptionToggle("g_censoredModels");
 }
 
 /* The pictures shown in the window that runs, and the rate of the last whole window, -1 before there is one. */

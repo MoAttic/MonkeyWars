@@ -88,17 +88,23 @@ typedef struct FlagGroup {
     u8 award;
 } FlagGroup;
 
+/* True when all three members of a group are set and its award is not. */
+static bool group_earned(Profile *record, const FlagGroup *group) {
+    for (size_t i = 0; i < sizeof group->members / sizeof group->members[0]; i++) {
+        if (Player_TestAchievementFlag7(record, group->members[i]) != 1) {
+            return false;
+        }
+    }
+    return Player_TestAchievementFlag7(record, group->award) == 0;
+}
+
 /** Sets each group achievement once all three of its members are set. */
 static void award_groups(Profile *record) {
     static const FlagGroup groups[] = {{{17, 1, 8}, 11}, {{2, 6, 9}, 12}, {{3, 18, 10}, 13}};
 
     for (size_t i = 0; i < sizeof groups / sizeof groups[0]; i++) {
-        const FlagGroup *group = &groups[i];
-        if (Player_TestAchievementFlag7(record, group->members[0]) == 1 &&
-            Player_TestAchievementFlag7(record, group->members[1]) == 1 &&
-            Player_TestAchievementFlag7(record, group->members[2]) == 1 &&
-            Player_TestAchievementFlag7(record, group->award) == 0) {
-            Player_SetAchievementFlag7(record, group->award);
+        if (group_earned(record, &groups[i])) {
+            Player_SetAchievementFlag7(record, groups[i].award);
         }
     }
 }
@@ -147,7 +153,9 @@ void Achieve_UpdateUnlockTiers(s32 index) {
 }
 
 Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column) {
-    if (row < 0 || row >= ACHIEVE_PRESET_ROWS || column < 0 || column >= ACHIEVE_PRESET_COLUMNS) {
+    const bool inRows = row >= 0 && row < ACHIEVE_PRESET_ROWS;
+    const bool inColumns = column >= 0 && column < ACHIEVE_PRESET_COLUMNS;
+    if (!inRows || !inColumns) {
         return nullptr;
     }
     const PresetTable *table = Scene_GetBlLevelData(&g_world, key);
@@ -164,8 +172,9 @@ Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column) {
 void Achieve_MarkLevelPlayed(s32 slot) {
     const s32 mode = g_gameSettings.controllerMode;
 
-    if (!is_profile(slot) || mode < 1 || mode > ACHIEVE_PLAY_MODES || g_selectedLevelId < 0 ||
-        g_selectedLevelId >= ACHIEVE_LEVEL_BITS) {
+    const bool played = mode >= 1 && mode <= ACHIEVE_PLAY_MODES;
+    const bool listed = g_selectedLevelId >= 0 && g_selectedLevelId < ACHIEVE_LEVEL_BITS;
+    if (!is_profile(slot) || !played || !listed) {
         return;
     }
     Defs_SetBitValue(g_localPlayerProfiles[slot].levelFlags[mode - 1], g_selectedLevelId, 1);
@@ -240,7 +249,8 @@ void Achieve_ApplyProfileWeaponUnlocks(SharedPlayer *player) {
     const Shared_PlayerSettingsRecord *settings = player->record;
     const Model *model = player->actor.definition;
 
-    if (settings->locked == 1 || settings->enabled == 0 || model == nullptr || !is_profile(settings->slot)) {
+    const bool sits = settings->locked != 1 && settings->enabled != 0;
+    if (!sits || model == nullptr || !is_profile(settings->slot)) {
         return;
     }
     u8 *profile = (u8 *)&g_localPlayerProfiles[settings->slot];

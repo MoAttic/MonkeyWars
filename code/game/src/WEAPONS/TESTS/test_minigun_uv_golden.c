@@ -19,6 +19,8 @@ typedef int minigun_uv_golden_unit;
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "qcommon/com_format.h"
+
 /** One vertex of the housing: position and final normalized UV. */
 typedef struct HousingVertex {
     float x, y, z;
@@ -72,7 +74,7 @@ static int density_check(const HousingVertex *vertices, const uint16_t *indices,
         const float d = triangle_density(&vertices[indices[i]], &vertices[indices[i + 1]], &vertices[indices[i + 2]]);
         /* Every comparison with NaN is false, so a non-finite density would pass the checks below. */
         if (!isfinite(d) || d < 0.0f) {
-            (void)snprintf(why, capacity, "triangle %u has no finite density", i / 3);
+            Com_Text(why, capacity, "triangle %u has no finite density", i / 3);
             return 0;
         }
         lowest = fminf(lowest, d);
@@ -81,16 +83,16 @@ static int density_check(const HousingVertex *vertices, const uint16_t *indices,
         ++measured;
     }
     if (measured == 0) {
-        (void)snprintf(why, capacity, "the triangle list is empty");
+        Com_Text(why, capacity, "the triangle list is empty");
         return 0;
     }
     if (lowest <= 0.0f || highest / lowest > DENSITY_SPREAD_LIMIT) {
-        (void)snprintf(why, capacity, "texel density spread %.3f to %.3f exceeds %.2f", lowest, highest, DENSITY_SPREAD_LIMIT);
+        Com_Text(why, capacity, "texel density spread %.3f to %.3f exceeds %.2f", lowest, highest, DENSITY_SPREAD_LIMIT);
         return 0;
     }
     const float mean = sum / (float)measured;
     if (fabsf(mean - GOLDEN_DENSITY) > GOLDEN_DENSITY * 0.02f) {
-        (void)snprintf(why, capacity, "mean density %.5f is not the golden %.5f", mean, GOLDEN_DENSITY);
+        Com_Text(why, capacity, "mean density %.5f is not the golden %.5f", mean, GOLDEN_DENSITY);
         return 0;
     }
     return 1;

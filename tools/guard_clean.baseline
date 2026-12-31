@@ -1,8 +1,5 @@
 clean.boolean-chain code/assets/builtin_art.c 1
 clean.boolean-chain code/client/cl_runner.c 2
-clean.boolean-chain code/game/src/ACHIEVE/ACHIEVE/ACHIEVE.c 4
-clean.boolean-chain code/game/src/ACHIEVE/MATCH/MATCH_GETRESULTTEXT.c 1
-clean.boolean-chain code/game/src/ACHIEVE/RESULTS/ACHIEVE_RECORDTRIAL.c 1
 clean.boolean-chain code/game/src/AI/BARREL/BARREL_GETFACINGSIDE.c 1
 clean.boolean-chain code/game/src/AI/BARREL/CBARREL_RESOLVETRACKGOAL.c 1
 clean.boolean-chain code/game/src/AI/BARREL/CBARREL_SELECTCOMBATTARGET.c 1
@@ -39,7 +36,6 @@ clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 4
 clean.boolean-chain code/game/src/AI/PLAYERPROFILE/PLAYERPROFILE.c 1
 clean.boolean-chain code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c 8
 clean.boolean-chain code/game/src/AI/WEAPONAI/WEAPON_UPDATEIDLEWEAPONSELECTION.c 1
-clean.boolean-chain code/game/src/DATA/NATIVE/options.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/BOOT_SEQUENCE.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/DRAWSESSIONWITHATTRACTTIMEOUT.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/GAMEFLOW.c 3
@@ -79,9 +75,6 @@ clean.boolean-chain code/game/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEGEOMETRY.c 
 clean.boolean-chain code/game/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEMESHTRIANGLE.c 1
 clean.boolean-chain code/game/src/ENGINE/UNICOL/UNICOL/UNICOL.c 2
 clean.boolean-chain code/game/src/ENGINE/VISDATA/VISDATA.c 1
-clean.boolean-chain code/game/src/FIGHTER/FIGHTER_GROUND.c 2
-clean.boolean-chain code/game/src/NET/NET_GAME.c 2
-clean.boolean-chain code/game/src/NET/WORLD_SNAPSHOT.c 2
 clean.boolean-chain code/sys/sys_game_entry.c 1
 clean.boolean-chain code/ui/binding_menu.c 1
 clean.boolean-chain code/ui/button_icons.c 2
@@ -115,7 +108,6 @@ clean.duplicate-code code/game/src/ENGINE/LISTS/LISTS.c 256
 clean.duplicate-code code/game/src/ENGINE/PARTICLE/PARTICLE_UPDATESYSTEM.c 202
 clean.function-complexity code/client/cl_runner_catalog.c 4
 clean.function-complexity code/fighter/fighter_pose.c 1
-clean.function-complexity code/game/src/ACHIEVE/MATCH/MATCH_GETRESULTTEXT.c 30
 clean.function-complexity code/game/src/AI/BARREL/BARREL_GETFACINGSIDE.c 1
 clean.function-complexity code/game/src/AI/BARREL/BARREL_GETIMPACTSLOT.c 20
 clean.function-complexity code/game/src/AI/BARREL/CBARREL_RESOLVETRACKGOAL.c 18
@@ -198,9 +190,6 @@ clean.no-void-error-discard code/game/src/ENGINE/GAMEFLOW/G_PLUGIN.c 1
 clean.no-void-error-discard code/game/src/ENGINE/GAMEFLOW/UPDATEFADETRANSITION.c 1
 clean.no-void-error-discard code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 24
 clean.no-void-error-discard code/game/src/ENGINE/TENGINE/TENGINE.c 2
-clean.no-void-error-discard code/game/src/MULTI/VARIABLE/MULTI_ADJUSTTYPEDMENUVARIABLE.c 3
-clean.no-void-error-discard code/game/src/NET/NET_GAME.c 3
-clean.no-void-error-discard code/game/src/WEAPONS/TESTS/test_minigun_uv_golden.c 4
 clean.no-void-error-discard code/ui/portrait_key.h 2
 clean.no-void-error-discard code/ui/screens/console_frame.c 1
 clean.no-void-error-discard code/ui/screens/match_screens.c 5
@@ -212,7 +201,6 @@ clean.no-void-error-discard tests/results_screen/test_results_screen.c 10
 clean.no-void-error-discard tests/trials_whoosh/test_trials_whoosh.c 2
 safety.unchecked-allocation code/game/src/ENGINE/GEOMETRY/GEOMETRY_MODEL.c 1
 safety.unchecked-allocation code/game/src/ENGINE/SCENE/tests/test_match_textures.c 1
-safety.unchecked-allocation code/game/src/FIGHTER/FIGHTER_FALLEN.c 2
 safety.unchecked-allocation code/ui/tests/test_ui_boot.c 3
 safety.unchecked-allocation code/ui/tests/test_ui_console.c 1
 safety.unchecked-allocation code/ui/tests/test_ui_fade.c 1

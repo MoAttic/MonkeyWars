@@ -93,7 +93,8 @@ static void record_one_player(int seat) {
 
     Achieve_MarkLevelPlayed(seat);
     /* The reward is given once for each trial and save slot: a trial won before answers with no reward. */
-    if (g_currentStagePreset != nullptr && g_currentStagePreset->recorded != 0 && g_selectedLevelId >= 0 &&
+    const bool recorded = g_currentStagePreset != nullptr && g_currentStagePreset->recorded != 0;
+    if (recorded && g_selectedLevelId >= 0 &&
         Defs_TestBit(profile->slotLevels[profile->slot], g_selectedLevelId)) {
         s_outcome.repeated = 1;
     } else {

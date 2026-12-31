@@ -76,28 +76,8 @@ static const Reward k_rewards[REWARD_CODES] = {
     [57] = {REWARD_ADVANCE, 0},
 };
 
-/**
- * Gives a profile the reward of the current trial, once for each trial and save slot.
- * @param index Profile of the player.
- * @return 5000 plus the reward code (5001 when the single progress step leaves an even count), or -1 when nothing was
- *         given.
- */
-s32 Match_ApplyLevelCompletionReward(s32 index) {
-    if (index < 0 || index >= REWARD_PROFILES || g_currentStagePreset == nullptr || g_selectedLevelId < 0 ||
-        g_selectedLevelId >= REWARD_LEVEL_BITS) {
-        return -1;
-    }
-    Profile *player = &g_localPlayerProfiles[index];
-    if (player->slot >= REWARD_SAVE_SLOTS || Defs_TestBit(player->slotLevels[player->slot], g_selectedLevelId) != 0) {
-        return -1;
-    }
-    Defs_SetBitValue(player->slotLevels[player->slot], g_selectedLevelId, 1);
-    const u32 code = *((const u8 *)(g_currentStagePreset));
-    if (code >= REWARD_CODES) {
-        return -1;
-    }
-    const Reward reward = k_rewards[code];
-    s32 result = (s32)code + 5000;
+/* Gives a profile one reward. Returns the result code of the text that names it, or -1 for an unknown kind. */
+static s32 grant_reward(Profile *player, Reward reward, s32 result) {
     switch ((RewardKind)reward.kind) {
     case REWARD_PROGRESS_TWICE:
         Player_IncrementLevelProgress(player, player->slot);
@@ -106,7 +86,7 @@ s32 Match_ApplyLevelCompletionReward(s32 index) {
     case REWARD_PROGRESS_ONCE:
         Player_IncrementLevelProgress(player, player->slot);
         if ((u32)Player_GetLevelProgress(player, player->slot) % 2U == 0) {
-            result = 5001;
+            return 5001;
         }
         break;
     case REWARD_UNLOCK_FLAG:
@@ -134,136 +114,68 @@ s32 Match_ApplyLevelCompletionReward(s32 index) {
         break;
     case REWARD_UNKNOWN:
     default:
-        result = -1;
-        break;
+        return -1;
     }
     return result;
+}
+
+/**
+ * Gives a profile the reward of the current trial, once for each trial and save slot.
+ * @param index Profile of the player.
+ * @return 5000 plus the reward code (5001 when the single progress step leaves an even count), or -1 when nothing was
+ *         given.
+ */
+s32 Match_ApplyLevelCompletionReward(s32 index) {
+    const bool known = index >= 0 && index < REWARD_PROFILES;
+    const bool staged =
+        g_currentStagePreset != nullptr && g_selectedLevelId >= 0 && g_selectedLevelId < REWARD_LEVEL_BITS;
+    if (!known || !staged) {
+        return -1;
+    }
+    Profile *player = &g_localPlayerProfiles[index];
+    if (player->slot >= REWARD_SAVE_SLOTS || Defs_TestBit(player->slotLevels[player->slot], g_selectedLevelId) != 0) {
+        return -1;
+    }
+    Defs_SetBitValue(player->slotLevels[player->slot], g_selectedLevelId, 1);
+    const u32 code = *((const u8 *)(g_currentStagePreset));
+    if (code >= REWARD_CODES) {
+        return -1;
+    }
+    return grant_reward(player, k_rewards[code], (s32)code + 5000);
 }
 
 /* Returns the message text for a result of Match_ApplyLevelCompletionReward. Result 5002 picks between two texts by the
    parity of the first player's level progress. Any other result has no text. */
 char *Match_GetResultText(s32 result) {
-    Profile *player = g_localPlayerProfiles;
-    char *text = 0;
+    static const struct {
+        s32 result;
+        void **text;
+    } k_texts[] = {
+        {5001, &g_matchResult5001TextDe}, {5004, &g_matchResult5004TextDe}, {5005, &g_matchResult5005TextDe},
+        {5006, &g_matchResult5006TextDe}, {5007, &g_matchResult5007TextDe}, {5008, &g_matchResult5008TextDe},
+        {5009, &g_matchResult5009TextDe}, {5010, &g_matchResult5010TextDe}, {5011, &g_matchResult5011TextDe},
+        {5012, &g_matchResult5012TextDe}, {5013, &g_matchResult5013TextDe}, {5014, &g_matchResult5014TextDe},
+        {5015, &g_matchResult5015TextDe}, {5016, &g_matchResult5016TextDe}, {5017, &g_matchResult5017TextDe},
+        {5018, &g_matchResult5018TextDe}, {5019, &g_matchResult5019TextDe}, {5020, &g_matchResult5020TextDe},
+        {5021, &g_matchResult5021TextDe}, {5022, &g_matchResult5022TextDe}, {5023, &g_matchResult5023TextDe},
+        {5024, &g_matchResult5024TextDe}, {5025, &g_matchResult5025TextDe}, {5026, &g_matchResult5026TextDe},
+        {5027, &g_matchResult5027TextDe}, {5028, &g_matchResult5028TextDe}, {5029, &g_matchResult5029TextDe},
+        {5030, &g_matchResult5030TextDe}, {5031, &g_matchResult5031TextDe}, {5033, &g_matchResult5033TextDe},
+        {5034, &g_matchResult5034TextDe}, {5037, &g_matchResult5037TextDe}, {5052, &g_matchResult5052TextDe},
+        {5053, &g_matchResult5053TextDe}, {5057, &g_matchResult5057TextDe},
+    };
 
-    if (result < 0) {
-        return text;
-    }
-    switch (result) {
-    case 5001:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5001TextDe)), g_matchResult5001TextEu, g_matchResult5001TextEu, g_languageIndex);
-        break;
-    case 5002:
+    if (result == 5002) {
+        Profile *player = g_localPlayerProfiles;
         if ((u32)Player_GetLevelProgress(player, player->slot) % 2U == 0) {
-            text =RW_LOCALIZED_TEXT(((char *)(g_matchResult5002UnplayedTextDe)), g_matchResult5002UnplayedTextEu, g_matchResult5002UnplayedTextEu, g_languageIndex);
-        } else {
-            text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5002PlayedTextDe)), g_matchResult5002PlayedTextEu, g_matchResult5002PlayedTextEu, g_languageIndex);
+            return (char *)g_matchResult5002UnplayedTextDe;
         }
-        break;
-    case 5004:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5004TextDe)), g_matchResult5004TextEu, g_matchResult5004TextEu, g_languageIndex);
-        break;
-    case 5005:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5005TextDe)), g_matchResult5005TextEu, g_matchResult5005TextEuX, g_languageIndex);
-        break;
-    case 5006:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5006TextDe)), g_matchResult5006TextEu, g_matchResult5006TextEu, g_languageIndex);
-        break;
-    case 5007:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5007TextDe)), g_matchResult5007TextEu, g_matchResult5007TextEu, g_languageIndex);
-        break;
-    case 5008:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5008TextDe)), g_matchResult5008TextEu, g_matchResult5008TextEu, g_languageIndex);
-        break;
-    case 5009:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5009TextDe)), g_matchResult5009TextEu, g_matchResult5009TextEu, g_languageIndex);
-        break;
-    case 5010:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5010TextDe)), g_matchResult5010TextEu, g_matchResult5010TextEuX, g_languageIndex);
-        break;
-    case 5011:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5011TextDe)), g_matchResult5011TextEu, g_matchResult5011TextEuX, g_languageIndex);
-        break;
-    case 5012:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5012TextDe)), g_matchResult5012TextEu, g_matchResult5012TextEu, g_languageIndex);
-        break;
-    case 5013:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5013TextDe)), g_matchResult5013TextEu, g_matchResult5013TextEu, g_languageIndex);
-        break;
-    case 5014:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5014TextDe)), g_matchResult5014TextEu, g_matchResult5014TextEu, g_languageIndex);
-        break;
-    case 5015:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5015TextDe)), g_matchResult5015TextEu, g_matchResult5015TextEu, g_languageIndex);
-        break;
-    case 5016:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5016TextDe)), g_matchResult5016TextEu, g_matchResult5016TextEu, g_languageIndex);
-        break;
-    case 5017:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5017TextDe)), g_matchResult5017TextEu, g_matchResult5017TextEu, g_languageIndex);
-        break;
-    case 5018:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5018TextDe)), g_matchResult5018TextEu, g_matchResult5018TextEu, g_languageIndex);
-        break;
-    case 5019:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5019TextDe)), g_matchResult5019TextEu, g_matchResult5019TextEu, g_languageIndex);
-        break;
-    case 5020:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5020TextDe)), g_matchResult5020TextEu, g_matchResult5020TextEu, g_languageIndex);
-        break;
-    case 5021:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5021TextDe)), g_matchResult5021TextEu, g_matchResult5021TextEu, g_languageIndex);
-        break;
-    case 5022:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5022TextDe)), g_matchResult5022TextEu, g_matchResult5022TextEu, g_languageIndex);
-        break;
-    case 5023:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5023TextDe)), g_matchResult5023TextEu, g_matchResult5023TextEu, g_languageIndex);
-        break;
-    case 5024:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5024TextDe)), g_matchResult5024TextEu, g_matchResult5024TextEu, g_languageIndex);
-        break;
-    case 5025:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5025TextDe)), g_matchResult5025TextEu, g_matchResult5025TextEuX, g_languageIndex);
-        break;
-    case 5026:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5026TextDe)), g_matchResult5026TextEu, g_matchResult5026TextEuX, g_languageIndex);
-        break;
-    case 5027:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5027TextDe)), g_matchResult5027TextEu, g_matchResult5027TextEuX, g_languageIndex);
-        break;
-    case 5028:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5028TextDe)), g_matchResult5028TextEu, g_matchResult5028TextEu, g_languageIndex);
-        break;
-    case 5029:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5029TextDe)), g_matchResult5029TextEu, g_matchResult5029TextEu, g_languageIndex);
-        break;
-    case 5030:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5030TextDe)), g_matchResult5030TextEu, g_matchResult5030TextEu, g_languageIndex);
-        break;
-    case 5031:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5031TextDe)), g_matchResult5031TextEu, g_matchResult5031TextEu, g_languageIndex);
-        break;
-    case 5033:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5033TextDe)), g_matchResult5033TextEu, g_matchResult5033TextEu, g_languageIndex);
-        break;
-    case 5034:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5034TextDe)), g_matchResult5034TextEu, g_matchResult5034TextEuX, g_languageIndex);
-        break;
-    case 5037:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5037TextDe)), g_matchResult5037TextEu, g_matchResult5037TextEu, g_languageIndex);
-        break;
-    case 5057:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5057TextDe)), g_matchResult5057TextEu, g_matchResult5057TextEu, g_languageIndex);
-        break;
-    case 5052:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5052TextDe)), g_matchResult5052TextEu, g_matchResult5052TextEu, g_languageIndex);
-        break;
-    case 5053:
-        text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5053TextDe)), g_matchResult5053TextEu, g_matchResult5053TextEu, g_languageIndex);
-        break;
-    default:
-        break;
+        return (char *)g_matchResult5002PlayedTextDe;
     }
-    return text;
+    for (size_t i = 0; i < sizeof k_texts / sizeof k_texts[0]; i++) {
+        if (k_texts[i].result == result) {
+            return (char *)*k_texts[i].text;
+        }
+    }
+    return 0;
 }

@@ -4,7 +4,7 @@
 #include "COMMON/SHARED_DEBUGFIELD.H"
 #include "MENU/MENU_BUILD_STATE.H"
 #include "COMMON/SHARED_MENUSELECTION.H"
-#include <stdio.h>
+#include "qcommon/com_format.h"
 #include "MULTI/VARIABLE/MULTI_ADJUSTTYPEDMENUVARIABLE.H"
 
 /** Sizes of the debug value and label buffers. */
@@ -35,12 +35,12 @@ char *Menu_GetDynamicItemText(MenuBuildEntry *widget) {
     case 8: { u32 *p = value; number = (f32)*p; break; }
     }
     number /= field->scale;
-    (void)snprintf(g_debugVariableValueBuffer, DEBUG_VALUE_BYTES, "%3.2f", (f64)number);
+    Com_Text(g_debugVariableValueBuffer, DEBUG_VALUE_BYTES, "%3.2f", (f64)number);
     if (((uintptr_t)(field->name))!= 0) {
 #line 29
-        (void)snprintf(g_debugVariableLabelBuffer, DEBUG_LABEL_BYTES, "%s %s", (char *)field->name, g_debugVariableValueBuffer);
+        Com_Text(g_debugVariableLabelBuffer, DEBUG_LABEL_BYTES, "%s %s", (char *)field->name, g_debugVariableValueBuffer);
     } else {
-        (void)snprintf(g_debugVariableLabelBuffer, DEBUG_LABEL_BYTES, "%s", g_debugVariableValueBuffer);
+        Com_Text(g_debugVariableLabelBuffer, DEBUG_LABEL_BYTES, "%s", g_debugVariableValueBuffer);
     }
     return g_debugVariableLabelBuffer;
 }

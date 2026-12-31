@@ -6,7 +6,7 @@
 
 #include <math.h>
 #include <stdint.h>
-#include <stdio.h>
+#include "qcommon/com_format.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -101,7 +101,8 @@ static struct ControllerProfile s_noPad;
 /* ---- fighters and slots ---- */
 
 static bool in_play(void) {
-    return s_players != 0 && s_seated && Runner_MatchInPlay() != 0 && g_gameSession.menu[0].m_Players != NULL;
+    const bool seated = s_players != 0 && s_seated;
+    return seated && Runner_MatchInPlay() != 0 && g_gameSession.menu[0].m_Players != NULL;
 }
 
 static SharedPlayer *player_of(uint32_t fighter) {
@@ -306,7 +307,8 @@ static void follow_host(void) {
             Player_PlacePlayerForRound(player); /* weapons and effects start afresh, and the place follows below */
         }
         /* The own walk runs ahead of the host, so only what holds a fighter is taken over from it. */
-        const bool other_life = (shown->action >= HELD || player->actionState >= HELD) && shown->action != player->actionState;
+        const bool holds = shown->action >= HELD || player->actionState >= HELD;
+        const bool other_life = holds && shown->action != player->actionState;
         if (own ? other_life : shown->action != player->actionState) {
             (void)Player_SetPlayerState(player, &player->actor, shown->action);
         }
@@ -336,7 +338,7 @@ static void print_line(void *user, const char *line) {
 static bool queue_match(const Com_MatchSpec *spec, uint32_t players, uint64_t seed, bool shadow, char *error, size_t size) {
     /* A match that was left keeps its seam until its round ends. */
     if (Runner_MatchInPlay() || g_netSeam != NULL) {
-        (void)snprintf(error, size, "a match is in play here, leave it first");
+        Com_Text(error, size, "a match is in play here, leave it first");
         return false;
     }
     if (!Runner_RequestNetMatch(spec, error, size)) {
@@ -378,7 +380,7 @@ static bool content_fits(const char *content, char *error, size_t size) {
         Pack_ContentManifest(&mine, error, size) == MOTECH_OK) {
         fits = Com_ContentCompare(&wanted, &mine, &answer) == COM_CONTENT_MATCH;
         if (!fits) {
-            (void)snprintf(error, size, "%s", answer.message);
+            Com_Text(error, size, "%s", answer.message);
         }
     }
     Com_ContentFree(&wanted);
@@ -428,7 +430,7 @@ static const char *world_content(void *self, char *error, size_t size) {
     s_content = Com_ContentWrite(&mine, NULL);
     Com_ContentFree(&mine);
     if (s_content == NULL) {
-        (void)snprintf(error, size, "no memory is left for the content header");
+        Com_Text(error, size, "no memory is left for the content header");
     }
     return s_content;
 }

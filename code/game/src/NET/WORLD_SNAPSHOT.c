@@ -197,6 +197,17 @@ static size_t record_of(const Entity *entity, void *state) {
 }
 
 /** Notes what an id holds now and moves its generation when that is a new entity. */
+/* True when a projectile slot holds another shot than before: it changed, or its age ran back while the age counts. */
+static bool projectile_reused(const Slot *slot, const Slot *now, const Shared_Particle *particle) {
+    if (slot->definition != now->definition || slot->owner != now->owner) {
+        return true;
+    }
+    if (slot->type != now->type) {
+        return true;
+    }
+    return now->age < slot->age && ((uint32_t)particle->flags & age_held_flags) == 0;
+}
+
 static uint8_t generation_of(uint32_t id, const Entity *entity) {
     Slot *slot = &slots[id];
     Slot now = {.occupant = entity->object, .generation = slot->generation, .live = true};
@@ -204,15 +215,15 @@ static uint8_t generation_of(uint32_t id, const Entity *entity) {
     if (entity->entity_class == WORLD_CLASS_FIGHTER) {
         const SharedPlayer *player = entity->object;
         now.dead = player->health <= 0;
-        fresh = fresh || (slot->dead && !now.dead); /* a respawn */
+        const bool respawned = slot->dead && !now.dead;
+        fresh = fresh || respawned;
     } else if (entity->entity_class == WORLD_CLASS_PROJECTILE) {
         const Shared_Particle *particle = entity->object;
         now.definition = particle->desc;
         now.owner = particle->owner;
         now.type = particle->inst.type;
         now.age = particle->time;
-        fresh = fresh || slot->definition != now.definition || slot->owner != now.owner || slot->type != now.type ||
-                (now.age < slot->age && ((uint32_t)particle->flags & age_held_flags) == 0);
+        fresh = fresh || projectile_reused(slot, &now, particle);
     }
     if (fresh) {
         now.generation++;

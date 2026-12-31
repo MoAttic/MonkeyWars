@@ -103,6 +103,17 @@ static void prop_ground(PlacedProp *prop, const float low[3], const float high[3
     }
 }
 
+/* True when the box of a prop meets the box of the two corners. */
+static bool prop_overlaps(const PlacedProp *prop, const float low[3], const float high[3]) {
+    const float least[3] = {prop->min.x, prop->min.y, prop->min.z};
+    const float most[3] = {prop->max.x, prop->max.y, prop->max.z};
+    for (int axis = 0; axis < 3; ++axis) {
+        if (!(least[axis] <= high[axis]) || !(most[axis] >= low[axis]))
+            return false;
+    }
+    return true;
+}
+
 /* Walks the sectors and their props as the collision trace of the game does. */
 static void level_ground(const float low[3], const float high[3]) {
     typedef struct PropSet {
@@ -112,13 +123,14 @@ static void level_ground(const float low[3], const float high[3]) {
     for (s32 i = 0; i < g_world.sectorCount; ++i) {
         const WorldSector *sector = &g_world.sectors[i];
         const CQuatern *rect = (const CQuatern *)sector->bounds; /* min x, min z, max x, max z */
-        if (rect->x > high[0] || rect->z < low[0] || rect->y > high[2] || rect->w < low[2])
+        const bool beyondX = rect->x > high[0] || rect->z < low[0];
+        const bool beyondZ = rect->y > high[2] || rect->w < low[2];
+        if (beyondX || beyondZ)
             continue;
         PropSet *set = GetPackSection(*(void **)sector->resource, 0);
         PlacedProp *prop = (PlacedProp *)(void *)(set + 1);
         for (s32 n = 0; n < set->count; ++n, ++prop) {
-            if (!((uint32_t)prop->flags & PROP_OPEN) && prop->min.x <= high[0] && prop->max.x >= low[0] && prop->min.y <= high[1] &&
-                prop->max.y >= low[1] && prop->min.z <= high[2] && prop->max.z >= low[2])
+            if (!((uint32_t)prop->flags & PROP_OPEN) && prop_overlaps(prop, low, high))
                 prop_ground(prop, low, high);
         }
     }

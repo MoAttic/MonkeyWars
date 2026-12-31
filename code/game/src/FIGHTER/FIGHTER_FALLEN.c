@@ -412,11 +412,11 @@ typedef struct Skin {
 } Skin;
 
 static Skin skin_of(const Shared_PlayerSettingsRecord *record, const Pack_Model *model, uint32_t bones) {
-    const Skin skin = {.model = model,
-                       .owners = malloc(model->vertex_count * sizeof *skin.owners),
-                       .places = calloc(model->vertex_count, sizeof *skin.places)};
-    if (skin.owners == NULL || skin.places == NULL)
+    uint32_t *owners = malloc(model->vertex_count * sizeof *owners);
+    MoTechSceneVertex *places = calloc(model->vertex_count, sizeof *places);
+    if (owners == NULL || places == NULL)
         G_Fatal("Fighter: no memory for the skin of a body");
+    const Skin skin = {.model = model, .owners = owners, .places = places};
     for (uint32_t v = 0; v < model->vertex_count; ++v)
         skin.owners[v] = BONES;
     bool *shown = shown_parts(record, model);

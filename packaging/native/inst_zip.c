@@ -757,11 +757,17 @@ static bool write_local(FILE *file, const ZipWriteEntry *e, const uint8_t *extra
     return written;
 }
 
-int inst_zip_writer_add(InstZipWriter *w, const char *name, const void *data, size_t size)
+/* True for a writer that can take this name and these bytes. */
+static bool can_add(const InstZipWriter *w, const char *name, const void *data, size_t size)
 {
     const bool usable = w && !w->failed;
     const bool unbacked = size && !data;
-    if (!usable || !valid_entry_name(name) || unbacked) {
+    return usable && valid_entry_name(name) && !unbacked;
+}
+
+int inst_zip_writer_add(InstZipWriter *w, const char *name, const void *data, size_t size)
+{
+    if (!can_add(w, name, data, size)) {
         errno = EINVAL;
         return -1;
     }

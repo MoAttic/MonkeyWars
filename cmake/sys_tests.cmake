@@ -45,7 +45,7 @@ rage_wrap_calls(sys_test_display SDL_Init SDL_Quit SDL_GetCurrentVideoDriver SDL
     SDL_GetWindowFullscreenMode SDL_GetWindowFlags SDL_AddEventWatch SDL_RemoveEventWatch Sys_GpuBackend
     Sys_GpuWindowFlags Sys_PathsInit Sys_PathsShutdown Sys_UserPath Sys_InputShutdown)
 rage_engine_test(sys_test_probe_frames code/sys/tests/probe_sys_frames.c NO_TEST)
-rage_wrap_calls(sys_test_probe_frames Sys_Nanoseconds SDL_CreateGPUGraphicsPipeline)
+rage_wrap_calls(sys_test_probe_frames Sys_Nanoseconds SDL_CreateGPUGraphicsPipeline fopen fopen64)
 # Fake displays and device limits: the sizing, present, HUD fit and cull rules with no window and no GPU.
 rage_engine_test(sys_test_fake_display code/sys/tests/test_sys_fake_display.c)
 target_compile_options(sys_test_fake_display PRIVATE -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")

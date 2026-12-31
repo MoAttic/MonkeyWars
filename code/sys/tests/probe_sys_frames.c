@@ -2,8 +2,9 @@
 /* The GPU path on whatever Vulkan device SDL picks (a software one with SDL_VIDEODRIVER=offscreen), started with an empty
  * shader cache as on a player's first start: it makes an empty home and cache under the folder it is given, anew for
  * every run, so a warm cache never hides a slow first start. The init prepares its pipeline states, so drawing each of them
- * afterwards must make no new pipeline. The engine's clock stands still during the init, so the time budget of the prewarm
- * never cuts it short on a loaded host. The stage times it prints decide nothing. It skips when no device opens. */
+ * afterwards must make no new pipeline. The engine's clock stands still during the init and the process's memory is not
+ * reported, so neither the time budget nor the memory bound of the prewarm cuts it short on a loaded or small host. The
+ * stage times it prints decide nothing. It skips when no device opens. */
 #include "renderer/r_lights.h"
 #include "renderer/r_public.h"
 #include "sys/sys_pipeline_states.h"
@@ -24,6 +25,10 @@ SDL_GPUGraphicsPipeline *real_create_pipeline(SDL_GPUDevice *device, const SDL_G
     __asm__("__real_SDL_CreateGPUGraphicsPipeline");
 SDL_GPUGraphicsPipeline *wrap_create_pipeline(SDL_GPUDevice *device, const SDL_GPUGraphicsPipelineCreateInfo *info)
     __asm__("__wrap_SDL_CreateGPUGraphicsPipeline");
+FILE *real_fopen(const char *path, const char *mode) __asm__("__real_fopen");
+FILE *wrap_fopen(const char *path, const char *mode) __asm__("__wrap_fopen");
+/* What fopen is called on a 32 bit build, which has 64 bit file offsets. */
+FILE *wrap_fopen64(const char *path, const char *mode) __asm__("__wrap_fopen64");
 
 /** The time the engine's clock stands at, or 0 while it runs. */
 static uint64_t frozen_ns;
@@ -31,6 +36,14 @@ static uint64_t frozen_ns;
 static unsigned pipelines_made;
 
 uint64_t wrap_nanoseconds(void) { return frozen_ns ? frozen_ns : real_nanoseconds(); }
+
+/* The prewarm also stops on the memory it takes, which depends on the room the host leaves this test. With no report of
+ * the memory it holds, that bound never cuts it short either. */
+FILE *wrap_fopen(const char *path, const char *mode) {
+    return strcmp(path, "/proc/self/status") ? real_fopen(path, mode) : NULL;
+}
+
+FILE *wrap_fopen64(const char *path, const char *mode) { return wrap_fopen(path, mode); }
 
 SDL_GPUGraphicsPipeline *wrap_create_pipeline(SDL_GPUDevice *device, const SDL_GPUGraphicsPipelineCreateInfo *info) {
     ++pipelines_made;

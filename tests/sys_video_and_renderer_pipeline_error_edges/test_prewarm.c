@@ -129,6 +129,17 @@ static void stops(void) {
     CHECK(harness_seen.state_count > 0 && harness_seen.state_count < SYS_PIPELINE_STATES);
     CHECK(harness_logged("bounded by memory"));
     states_in_table_order(harness_seen.state_count);
+
+    /* A driver that keeps much for each state: the first states take more than a sixteenth of the room and less than
+     * half, so the states of the previews are left for first use and the log names the memory it measured. */
+    harness_reset();
+    harness_fail.available_kib = 1024;
+    harness_fail.rss_growth_pages = 10; /* 40 KiB for each frame */
+    CHECK(again());
+    CHECK(harness_seen.state_count == SYS_PIPELINE_STATES_FIRST);
+    CHECK(harness_logged("leaves the states of the previews at 11 of 16 states"));
+    CHECK(harness_logged("limit"));
+    states_in_table_order(harness_seen.state_count);
 }
 
 static void failures(void) {

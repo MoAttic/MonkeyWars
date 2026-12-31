@@ -1217,21 +1217,27 @@ typedef struct PrewarmLoop {
     bool out_of_time;
 } PrewarmLoop;
 
+/** Logs why the prewarm stops short, with the memory it measured, so a short prewarm names the limit that cut it. */
+static void prewarm_log_memory_cut(const char *why, const PrewarmLoop *loop, uint64_t now) {
+    char note[240];
+    Com_Text(note, sizeof note,
+             "video: pipeline prewarm %s at %u of %u states, %llu MiB at start, %llu MiB now, limit %llu MiB", why,
+             loop->drawn, (unsigned)SYS_PIPELINE_STATES, (unsigned long long)(loop->memory_start >> 20u),
+             (unsigned long long)(now >> 20u), (unsigned long long)(loop->memory_limit >> 20u));
+    Sys_Log(note);
+}
+
 /** Cuts the states still to prepare when the memory they take leaves no room for more. */
 static void prewarm_bound_memory(PrewarmLoop *loop) {
     const bool more = !loop->out_of_time && loop->drawn < loop->prepared;
-    if (!loop->first && more &&
-        !sys_prewarm_may_continue(loop->memory_limit, loop->memory_start, process_rss_bytes())) {
-        char note[96];
-        Com_Text(note, sizeof note, "video: pipeline prewarm bounded by memory at %u of %u states", loop->drawn,
-                 (unsigned)SYS_PIPELINE_STATES);
-        Sys_Log(note);
+    const uint64_t now = process_rss_bytes();
+    if (!loop->first && more && !sys_prewarm_may_continue(loop->memory_limit, loop->memory_start, now)) {
+        prewarm_log_memory_cut("bounded by memory", loop, now);
         loop->prepared = loop->drawn;
     }
     const bool at_extra = loop->drawn == SYS_PIPELINE_STATES_FIRST && loop->drawn < loop->prepared;
-    if (!loop->out_of_time && at_extra &&
-        !sys_prewarm_may_extend(loop->memory_limit, loop->memory_start, process_rss_bytes())) {
-        Sys_Log("video: pipeline prewarm leaves the states of the previews, this driver keeps too much for each");
+    if (!loop->out_of_time && at_extra && !sys_prewarm_may_extend(loop->memory_limit, loop->memory_start, now)) {
+        prewarm_log_memory_cut("leaves the states of the previews", loop, now);
         loop->prepared = loop->drawn;
     }
 }

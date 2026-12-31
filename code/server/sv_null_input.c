@@ -99,6 +99,15 @@ int IN_Rumble(int player, float strength, uint32_t milliseconds) {
 }
 
 /**
+ * Tells that a server has no pad, so none presses Start.
+ *
+ * @return false.
+ */
+bool IN_ConsumeSpareStart(void) {
+    return false;
+}
+
+/**
  * Reads the look and move levels of a player.
  *
  * @param player Not read.

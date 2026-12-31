@@ -72,6 +72,9 @@ if(RAGE_MOA)
             COMMENT "Building the MoA scripts for ${package}"
             VERBATIM)
         add_custom_target(assets_moa_${package} DEPENDS "${built}")
+        # The table that authors build against is the one of this host, byte for byte.
+        add_test(NAME assets_test_moa_table_${package} COMMAND "${CMAKE_COMMAND}" -E compare_files "${RAGE_MOA_TABLE}"
+            "${moaexamplemods_SOURCE_DIR}/scripts/${package}/moa.capabilities.json")
     endforeach()
     foreach(unit weapon level)
         set(test assets_test_pack_moa_${unit})

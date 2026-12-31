@@ -290,7 +290,9 @@ static int open_plugin(Pack_Moa *moa, const Pack_MoaConfig *config) {
 }
 
 int Pack_MoaCreate(const Pack_MoaConfig *config, Pack_Moa **out) {
-    if (!config || !out || !config->host || (unsigned)config->kind >= PACK_MOA_KINDS)
+    if (!config || !out)
+        return MOTECH_ERR_INVALID;
+    if (!config->host || (unsigned)config->kind >= PACK_MOA_KINDS)
         return MOTECH_ERR_INVALID;
     const bool weapons = config->kind == PACK_MOA_WEAPON;
     if (!(weapons ? arms_whole(config->arms) : objects_whole(config->objects)))
@@ -355,16 +357,17 @@ static int load_unit(Pack_Moa *moa, Script *script, const void *wasm, size_t siz
 }
 
 int Pack_MoaLoad(Pack_Moa *moa, const MoTechVfs *vfs, const char *pack, const char *name) {
-    if (!moa || !vfs || !pack || !name)
+    const bool named = pack && name;
+    if (!moa || !vfs || !named)
         return MOTECH_ERR_INVALID;
     if (script_of(moa, pack, name))
         return MOTECH_OK;
     Script script = {};
     char path[PATH_BYTES];
-    const bool named = Com_Format(script.pack, sizeof script.pack, "%s", pack) &&
-                       Com_Format(script.name, sizeof script.name, "%s", name) &&
-                       Com_Format(path, sizeof path, "data/%s/scripts/%s/%s.wasm", pack, moa->rule->folder, name);
-    if (!named)
+    const bool fits = Com_Format(script.pack, sizeof script.pack, "%s", pack) &&
+                      Com_Format(script.name, sizeof script.name, "%s", name) &&
+                      Com_Format(path, sizeof path, "data/%s/scripts/%s/%s.wasm", pack, moa->rule->folder, name);
+    if (!fits)
         return MOTECH_ERR_INVALID;
     void *wasm = nullptr;
     size_t size = 0;
@@ -387,7 +390,9 @@ int Pack_MoaLoad(Pack_Moa *moa, const MoTechVfs *vfs, const char *pack, const ch
 }
 
 int Pack_MoaAttach(Pack_Moa *moa, const Pack_MoaPlace *place) {
-    if (!moa || !place || !place->pack || !place->script)
+    if (!moa || !place)
+        return MOTECH_ERR_INVALID;
+    if (!place->pack || !place->script)
         return MOTECH_ERR_INVALID;
     const Script *script = script_of(moa, place->pack, place->script);
     return script ? motech_moa_attach(moa->plugin, script->unit, place->behavior, place->object) : MOTECH_ERR_NOT_FOUND;

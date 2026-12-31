@@ -1065,10 +1065,11 @@ Pack_AmmoStore Pack_AmmoStoreOf(const char *word) {
  * @return The clip, PACK_VIEW_CLIPS for any other word.
  */
 Pack_ViewClipId Pack_ViewClipOf(const char *word, size_t size) {
-    int clip = 0;
-    while (clip < PACK_VIEW_CLIPS && (strlen(CLIPS[clip]) != size || memcmp(CLIPS[clip], word, size) != 0))
-        ++clip;
-    return (Pack_ViewClipId)clip;
+    for (int clip = 0; clip < PACK_VIEW_CLIPS; ++clip) {
+        if (strlen(CLIPS[clip]) == size && memcmp(CLIPS[clip], word, size) == 0)
+            return (Pack_ViewClipId)clip;
+    }
+    return PACK_VIEW_CLIPS;
 }
 
 /**

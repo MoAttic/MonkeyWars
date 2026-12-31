@@ -80,7 +80,8 @@ void Sv_ConsolePump(Sv_Console *console, Sv_ConsoleRunFn run, void *user) {
         take_bytes(console, bytes, (size_t)count, run, user);
         return;
     }
-    if (count < 0 && (errno == EINTR || errno == EAGAIN))
+    const bool again = errno == EINTR || errno == EAGAIN;
+    if (count < 0 && again)
         return;
     if (count < 0)
         (void)fprintf(stderr, "console: the command input ended: %s\n", strerror(errno));

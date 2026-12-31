@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "cl_runner_catalog.h"
+#include "qcommon/com_format.h"
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static RunnerMatch pending;
@@ -115,7 +116,7 @@ bool Runner_RequestNetMatch(const Com_MatchSpec *spec, char *err, size_t err_siz
 bool Runner_RequestTrial(const Com_TrialSpec *spec, char *err, size_t err_size)
 {
     if (!spec || spec->trial < 0 || spec->trial >= COM_MATCH_LEVELS) {
-        (void)snprintf(err, err_size, "no such trial");
+        Com_Text(err, err_size, "no such trial");
         return false;
     }
     pthread_mutex_lock(&lock);
@@ -158,7 +159,7 @@ void Runner_CancelMatch(void)
 bool Runner_RequestRoundEnd(bool in_play, char *err, size_t err_size)
 {
     if (!in_play) {
-        (void)snprintf(err, err_size, "no match is in play");
+        Com_Text(err, err_size, "no match is in play");
         return false;
     }
     atomic_store(&round_end_waiting, true);

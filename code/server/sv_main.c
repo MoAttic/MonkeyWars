@@ -85,7 +85,8 @@ static uint64_t skipped_ns; /* the waits that a check left out */
     (void)vprintf(format, args);
     va_end(args);
     (void)putchar('\n');
-    (void)fflush(stdout);
+    if (fflush(stdout) != 0)
+        (void)fputs("server: the standard output cannot be flushed\n", stderr);
 }
 
 /**
@@ -279,13 +280,14 @@ static void status_command(MoTechConsole *console, void *user, int argc, const c
     const char *name = level >= 0 ? Com_MatchLevelName(level) : nullptr;
     const int owner = UI_ScreenTop(UI_LAYER_MENU);
     const MwuiScreen *screen = owner >= 0 ? screen_find(owner) : nullptr;
+    const double rate = progress.ticks > 1 ? (double)(progress.ticks - 1) / seconds : 0.0;
+    const char *screen_name = screen ? screen->name : "none";
+    const char *match_name = name ? name : "none";
     char line[MOTECH_CONSOLE_LINE_MAX];
     Com_Text(line, sizeof line,
              "status: tick %llu, %.2f ticks a second, %llu dropped, screen %s, match %s",
              (unsigned long long)motech_engine_tick_count(engine),
-             progress.ticks > 1 ? (double)(progress.ticks - 1) / seconds : 0.0,
-             (unsigned long long)progress.dropped, screen ? screen->name : "none",
-             name ? name : "none");
+             rate, (unsigned long long)progress.dropped, screen_name, match_name);
     motech_console_print(console, line);
 }
 
@@ -500,9 +502,10 @@ static bool commands_start(const SysOptions *options) {
     if (status != MOTECH_OK)
         return refused("the console commands were", status);
     char error[512];
-    if (!Sys_OptionsApply(engine, options, error, sizeof error) ||
-        (options->demo &&
-         !Sys_CommandsDemo((int)options->demo_count, options->demo_args, error, sizeof error))) {
+    bool applied = Sys_OptionsApply(engine, options, error, sizeof error);
+    if (applied && options->demo)
+        applied = Sys_CommandsDemo((int)options->demo_count, options->demo_args, error, sizeof error);
+    if (!applied) {
         (void)fprintf(stderr, "%s\n", error);
         return false;
     }

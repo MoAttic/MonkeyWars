@@ -2,6 +2,7 @@
 /* The Quickmatch draw on arena lists of any length, its refusals and its repeatability, the even spread and the change of
  * the drawn loadouts, the pack fighters beside those of the cartridge, the pause menu shuffle, the intro lines, and the NEXT GAME countdown stepped at odd frame rates from an injected clock. */
 #include "client/cl_quick_match.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
 #include <limits.h>
@@ -415,7 +416,7 @@ static void countdown_at(long long hz) {
         const long long left = 15000 - (now_ms - base);
         const int expected = left <= 0 ? 0 : (int)((left + 999) / 1000);
         char wanted[NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY];
-        (void)snprintf(wanted, sizeof wanted, "NEXT GAME (%d)", expected);
+        Com_Text(wanted, sizeof wanted, "NEXT GAME (%d)", expected);
         Test_Check(strcmp(label, wanted) == 0 && expected <= seconds, "the label counts whole seconds down");
         seconds = expected;
         ++frame;

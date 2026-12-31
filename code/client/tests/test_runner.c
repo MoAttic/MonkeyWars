@@ -10,11 +10,13 @@
 #include "input/in_runner.h"
 #include "input/in_script.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_matchspec.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
 #include "ui/ui_screen.h"
 #include <SDL3/SDL.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -160,9 +162,9 @@ static int boot(int count, const char *const *words) {
     static char text[16][512];
     static char *line[17];
     int argc = count + 1;
-    (void)snprintf(text[0], sizeof text[0], "game");
+    Com_Text(text[0], sizeof text[0], "game");
     for (int i = 0; i < count; ++i)
-        (void)snprintf(text[i + 1], sizeof text[0], "%s", words[i]);
+        Com_Text(text[i + 1], sizeof text[0], "%s", words[i]);
     for (int i = 0; i < argc; ++i)
         line[i] = text[i];
     line[argc] = NULL;
@@ -205,9 +207,10 @@ static void refused_lines(void) {
  */
 static void place(const char *folder, const char *name, const char *text) {
     char path[512];
-    (void)snprintf(path, sizeof path, "%s/%s", folder, name);
+    Com_Text(path, sizeof path, "%s/%s", folder, name);
     if (!text) {
-        (void)remove(path);
+        const bool gone = remove(path) == 0 || errno == ENOENT;
+        Test_Check(gone, "the file is removed");
         return;
     }
     FILE *f = fopen(path, "wb");
@@ -226,11 +229,11 @@ static void place(const char *folder, const char *name, const char *text) {
 static const char *slurp(const char *folder, const char *name) {
     static char text[65536];
     char path[512];
-    (void)snprintf(path, sizeof path, "%s/%s", folder, name);
+    Com_Text(path, sizeof path, "%s/%s", folder, name);
     FILE *f = fopen(path, "rb");
     Test_Check(f != NULL, "the file is there");
     text[fread(text, 1, sizeof text - 1, f)] = 0;
-    (void)fclose(f);
+    Test_Check(fclose(f) == 0, "the read file closes");
     return text;
 }
 
@@ -278,7 +281,7 @@ static void gamepad_rules(void) {
  */
 static void measured_run(const char *folder) {
     static char report[512];
-    (void)snprintf(report, sizeof report, "%s/run.json", folder);
+    Com_Text(report, sizeof report, "%s/run.json", folder);
     static char words[][24] = {"game",           "--runner",    "menus", "--runner-speed", "0",
                                "--runner-steps", "measure=101", "+set",  "name",           "value"};
     static char flag[] = "--runner-report";

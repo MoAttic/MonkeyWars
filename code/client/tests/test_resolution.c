@@ -2,6 +2,7 @@
 /* The display transaction over the real cvar registry, console and config, with a fake window owner and a fake config
  * writer: odd and very large window sizes, refused input, and the rollback of every failure. */
 #include "client/cl_resolution.h"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include <limits.h>
 #include <stdio.h>
@@ -28,7 +29,7 @@ static bool apply(void *context, const CL_Resolution *requested, CL_Resolution *
     Host *host = context;
     if (++host->applies == host->fail_at) {
         if (!host->silent)
-            (void)snprintf(error, capacity, "window refused");
+            Com_Text(error, capacity, "window refused");
         return false;
     }
     host->display = *requested;
@@ -52,7 +53,7 @@ static int write_config(void *user, const char *path, const char *text, size_t s
 
 static void capture(void *user, const char *text) {
     Host *host = user;
-    (void)snprintf(host->last, sizeof host->last, "%s", text);
+    Com_Text(host->last, sizeof host->last, "%s", text);
 }
 
 static const CL_Resolution start = {640, 480, CL_WIN_WINDOWED, CL_ASPECT_AUTO};
@@ -105,14 +106,14 @@ static void any_size(void) {
     open_rig(&rig);
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
         char width[16], height[16], line[64];
-        (void)snprintf(width, sizeof width, "%d", sizes[i].width);
-        (void)snprintf(height, sizeof height, "%d", sizes[i].height);
+        Com_Text(width, sizeof width, "%d", sizes[i].width);
+        Com_Text(height, sizeof height, "%d", sizes[i].height);
         Test_Check(CL_ResolutionApply(&rig.settings, &sizes[i]), "apply a requested size");
         Test_Check(same(&rig.host.display, &sizes[i]) && same(&rig.settings.working, &sizes[i]), "the size is applied");
         Test_Check(strcmp(value(&rig, "r_windowWidth"), width) == 0 &&
                        strcmp(value(&rig, "r_windowHeight"), height) == 0,
                    "the size is archived");
-        (void)snprintf(line, sizeof line, "r_windowWidth \"%s\"", width);
+        Com_Text(line, sizeof line, "r_windowWidth \"%s\"", width);
         Test_Check(strstr(rig.host.saved, line) != nullptr, "the size reaches config.cfg");
         CL_Resolution read;
         Test_Check(CL_ResolutionRead(&rig.settings, &read) && same(&read, &sizes[i]), "the cvars read back");

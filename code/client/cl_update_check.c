@@ -28,20 +28,29 @@ static bool validate_toggle(void *context, const char *value) {
 
 static bool validate_url(void *context, const char *value) {
     (void)context;
-    for (const char *c = value; *c; ++c)
-        if ((unsigned char)*c <= ' ' || (unsigned char)*c >= 0x7f || *c == '"' || *c == ';')
+    for (const char *c = value; *c; ++c) {
+        const unsigned char u = (unsigned char)*c;
+        const bool unprintable = u <= ' ' || u >= 0x7f;
+        if (unprintable || *c == '"' || *c == ';')
             return false;
+    }
     return true;
 }
 
 bool Update_Register(MoTechCvarRegistry *vars) {
-    return motech_cvar_register(vars, UPDATE_ENABLE_CVAR, "0", MOTECH_CVAR_ARCHIVE) &&
-           motech_cvar_set_validator(vars, UPDATE_ENABLE_CVAR, validate_toggle, nullptr) == MOTECH_OK &&
-           motech_cvar_register(vars, UPDATE_URL_CVAR, "", MOTECH_CVAR_ARCHIVE) &&
+    const bool enable = motech_cvar_register(vars, UPDATE_ENABLE_CVAR, "0", MOTECH_CVAR_ARCHIVE) &&
+                        motech_cvar_set_validator(vars, UPDATE_ENABLE_CVAR, validate_toggle, nullptr) == MOTECH_OK;
+    return enable && motech_cvar_register(vars, UPDATE_URL_CVAR, "", MOTECH_CVAR_ARCHIVE) &&
            motech_cvar_set_validator(vars, UPDATE_URL_CVAR, validate_url, nullptr) == MOTECH_OK;
 }
 
 static bool is_blank(char c) { return c == ' ' || c == '\t'; }
+
+/* True for a character of a word: not the end of the text or of its line, and no blank. */
+static bool in_word(char c) {
+    const bool line_end = c == '\n' || c == '\r';
+    return c && !line_end && !is_blank(c);
+}
 
 /* The words of the first line, at most two: the package and the version. */
 static bool first_words(const char *text, const char **package, size_t *package_length, const char **version,
@@ -49,7 +58,7 @@ static bool first_words(const char *text, const char **package, size_t *package_
     while (is_blank(*text))
         ++text;
     const char *end = text;
-    while (*end && !is_blank(*end) && *end != '\n' && *end != '\r')
+    while (in_word(*end))
         ++end;
     if (end == text || !is_blank(*end))
         return false;
@@ -59,7 +68,7 @@ static bool first_words(const char *text, const char **package, size_t *package_
     while (is_blank(*text))
         ++text;
     end = text;
-    while (*end && !is_blank(*end) && *end != '\n' && *end != '\r')
+    while (in_word(*end))
         ++end;
     *version = text;
     *version_length = (size_t)(end - text);
@@ -97,7 +106,9 @@ static size_t semver_length(const char *text, size_t length) {
     const char *at = copy;
     for (int part = 0; part < 3; ++part) {
         at = digits(at);
-        if (!at || (part < 2 && *at != '.'))
+        if (!at)
+            return 0;
+        if (part < 2 && *at != '.')
             return 0;
         if (part < 2)
             ++at;
@@ -117,7 +128,8 @@ bool Update_ParseVersion(const char *text, char *package, size_t package_capacit
                          size_t version_capacity) {
     const char *name, *semver;
     size_t name_length, semver_all;
-    if (!text || !package || !version || !first_words(text, &name, &name_length, &semver, &semver_all))
+    const bool given = text && package && version;
+    if (!given || !first_words(text, &name, &name_length, &semver, &semver_all))
         return false;
     const size_t kept = semver_length(semver, semver_all);
     if (!kept || name_length >= package_capacity || kept >= version_capacity)
@@ -222,8 +234,9 @@ static UpdateResult order_result(int order, const char *version, char *newer, si
 UpdateResult Update_Check(const char *local, const char *url, UpdateFetchFn fetch, void *fetch_context, char *newer,
                           size_t newer_capacity) {
     char local_package[VERSION_TEXT], local_version[VERSION_TEXT];
-    if (!local || !url || !fetch || !Update_ParseVersion(local, local_package, sizeof local_package, local_version,
-                                                          sizeof local_version))
+    const bool given = local && url && fetch;
+    if (!given || !Update_ParseVersion(local, local_package, sizeof local_package, local_version,
+                                       sizeof local_version))
         return UPDATE_INVALID;
     char body[UPDATE_BODY] = {0};
     size_t length = 0;
@@ -265,7 +278,8 @@ void Update_FormatNotice(char *line, size_t capacity, const char *version, const
     host[length] = 0;
     char text[UPDATE_NOTICE];
     /* The menu line is display text of a fixed width: a long version or host is cut there. */
-    (void)snprintf(text, sizeof text, "NEWER RELEASE %s AT %s", version, host);
+    if (snprintf(text, sizeof text, "NEWER RELEASE %s AT %s", version, host) < 0)
+        text[0] = 0;
     size_t out = 0;
     for (const char *c = text; *c && out + 1 < capacity; ++c)
         line[out++] = notice_char(*c);
@@ -304,7 +318,9 @@ bool Update_Start(const MoTechCvarRegistry *vars, const char *local, UpdateFetch
     if (!vars || !local)
         return false;
     const MoTechCvar *enable = motech_cvar_find(vars, UPDATE_ENABLE_CVAR), *url = motech_cvar_find(vars, UPDATE_URL_CVAR);
-    if (!enable || !url || strcmp(enable->string, "1") != 0 || !url->string[0])
+    if (!enable || !url)
+        return false;
+    if (strcmp(enable->string, "1") != 0 || !url->string[0])
         return false;
     UpdateJob *job = calloc(1, sizeof *job);
     if (!job)

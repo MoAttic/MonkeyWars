@@ -10,6 +10,7 @@
 
 #include "game/include/PORT/CAPTURE.H"
 #include "qcommon/com_badge_seed.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_tick_shot.h"
 
 /** Ticks a second of the flyover camera. */
@@ -41,13 +42,13 @@ static struct {
 bool CL_CaptureOpen(const CL_CaptureSetup *setup, char *error, size_t capacity) {
     memset(&capture, 0, sizeof capture);
     if (!setup) {
-        (void)snprintf(error, capacity, "capture: no setup");
+        Com_Text(error, capacity, "capture: no setup");
         return false;
     }
     Com_TickTrack flyover = {.count = 0}, match = {.count = 0};
     if (!Com_TickTrackParse(setup->flyover_ticks, &flyover) ||
         !Com_TickTrackParse(setup->match_ticks, &match)) {
-        (void)snprintf(
+        Com_Text(
             error, capacity,
             "capture: a tick list is rising numbers up to %d joined by commas, at most %d of them",
             COM_TICK_SHOT_LAST, COM_TICK_SHOT_MAX);
@@ -56,8 +57,8 @@ bool CL_CaptureOpen(const CL_CaptureSetup *setup, char *error, size_t capacity) 
     if (flyover.count + match.count > 0) {
         const size_t length = setup->directory ? strlen(setup->directory) : 0;
         if (!length || length >= sizeof capture.directory || !setup->save) {
-            (void)snprintf(error, capacity,
-                           "capture: a tick list needs the folder of its stills in cl_shotDir");
+            Com_Text(error, capacity,
+                     "capture: a tick list needs the folder of its stills in cl_shotDir");
             return false;
         }
         capture.lockstep = true;

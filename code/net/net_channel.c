@@ -143,7 +143,8 @@ int Net_ChannelSend(NetChannel *channel, MoTechNetPeerId peer, uint32_t delivery
     memcpy(packet + 1, body, size);
     int status = MOTECH_OK;
     for (int i = 0; i < PEER_PLACES; ++i) {
-        if (channel->peers[i] == 0 || (peer != 0 && channel->peers[i] != peer))
+        const bool other = peer != 0 && channel->peers[i] != peer;
+        if (channel->peers[i] == 0 || other)
             continue;
         const int sent = channel->inner.send(channel->inner.self, channel->peers[i], delivery, packet, size + 1);
         status = status == MOTECH_OK ? sent : status;
@@ -165,15 +166,31 @@ MoTechNetPeerId Net_ChannelPeerOf(const NetChannel *channel, const MoTechNetPeer
     return 0;
 }
 
+/** Loopback, the private ranges, link local and the shared range of carriers. */
+static bool ipv4_local(const uint8_t *b) {
+    const bool own = b[0] == 127 || b[0] == 10;
+    const bool private_b = b[0] == 172 && b[1] >= 16 && b[1] < 32;
+    const bool private_c = b[0] == 192 && b[1] == 168;
+    const bool link = b[0] == 169 && b[1] == 254;
+    const bool carrier = b[0] == 100 && b[1] >= 64 && b[1] < 128;
+    const bool privately = private_b || private_c;
+    const bool nearby = link || carrier;
+    return own || privately || nearby;
+}
+
+/** Loopback, unique local and link local. */
+static bool ipv6_local(const uint8_t *b) {
+    static const uint8_t self[16] = {[15] = 1};
+    const bool unique = (b[0] & 0xFEu) == 0xFCu;
+    const bool link = b[0] == 0xFE && (b[1] & 0xC0u) == 0x80u;
+    return memcmp(b, self, sizeof self) == 0 || unique || link;
+}
+
 bool Net_AddressLocal(const MoTechNetAddress *address) {
     const uint8_t *b = address->bytes;
     if (address->family == MOTECH_NET_FAMILY_LOOPBACK)
         return true;
     if (address->family == MOTECH_NET_FAMILY_IPV4)
-        return b[0] == 127 || b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] < 32) || (b[0] == 192 && b[1] == 168) ||
-               (b[0] == 169 && b[1] == 254) || (b[0] == 100 && b[1] >= 64 && b[1] < 128);
-    if (address->family != MOTECH_NET_FAMILY_IPV6)
-        return false;
-    static const uint8_t self[16] = {[15] = 1};
-    return memcmp(b, self, sizeof self) == 0 || (b[0] & 0xFEu) == 0xFCu || (b[0] == 0xFE && (b[1] & 0xC0u) == 0x80u);
+        return ipv4_local(b);
+    return address->family == MOTECH_NET_FAMILY_IPV6 && ipv6_local(b);
 }

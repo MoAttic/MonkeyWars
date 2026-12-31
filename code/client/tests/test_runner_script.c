@@ -2,6 +2,7 @@
 /* The script player on malformed step words and seeds, the screen size steps at odd resolutions, and the bounds of the
  * pads and of a weapon check. */
 #include "client/cl_runner_script.h"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include <string.h>
 
@@ -49,7 +50,7 @@ static void malformed_words(void) {
         RunnerStep steps[4];
         char line[128];
         int at = -1;
-        (void)snprintf(line, sizeof line, "start %s", bad[i]);
+        Com_Text(line, sizeof line, "start %s", bad[i]);
         Test_Check(runner_steps_parse(line, steps, 4, &at) == -1 && at == 1, bad[i]);
     }
     RunnerStep one[1] = {{.kind = RUNNER_STEP_IDLE}};
@@ -94,8 +95,8 @@ static void screen_sizes(void) {
         for (int poll = 0; poll < 300 && script.status == RUNNER_RUNNING; ++poll)
             runner_script_poll(&script, &view, pads);
         char want[64];
-        (void)snprintf(want, sizeof want, "%dx%d, not the marked %dx%d", sizes[i][0], sizes[i][1] - 1, sizes[i][0],
-                       sizes[i][1]);
+        Com_Text(want, sizeof want, "%dx%d, not the marked %dx%d", sizes[i][0], sizes[i][1] - 1, sizes[i][0],
+                 sizes[i][1]);
         Test_Check(script.status == RUNNER_FAILED && strstr(script.failure, want), "one line short fails");
     }
 }

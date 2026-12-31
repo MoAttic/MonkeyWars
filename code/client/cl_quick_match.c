@@ -9,6 +9,7 @@
 #endif
 #include "cl_quick_match.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_rng.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -214,7 +215,8 @@ bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices
 {
     const QuickMatchRule *rule;
     int arenas, arena, i;
-    if (!random || !last_arena || !choices || !arena_count || !setup) return false;
+    const bool inputs = random && last_arena && choices;
+    if (!inputs || !arena_count || !setup) return false;
     if (choices->skill < QUICK_MATCH_SKILL_MIN || choices->skill > QUICK_MATCH_SKILL_MAX) return false;
     rule = pick_weighted_rule(random);
     arenas = arena_count(rule->kind);
@@ -238,7 +240,7 @@ bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices
     for (i = 0; i < QUICK_MATCH_COMBATANTS; ++i) draw_rack(random, setup->racks[i]);
     memset(setup->weapons, 1, sizeof setup->weapons);
     /* Every label is a string of the fixed rule table and shorter than the field. */
-    (void)snprintf(setup->rule, sizeof setup->rule, "%s", rule->label);
+    Com_Text(setup->rule, sizeof setup->rule, "%s", rule->label);
     return true;
 }
 
@@ -405,7 +407,7 @@ int CL_QuickMatch_NextGameStep(char *label, int capacity)
     if (left_ms < 0) left_ms = 0;
     if (left_ms > CL_QUICK_NEXT_GAME_SECONDS * 1000LL) left_ms = CL_QUICK_NEXT_GAME_SECONDS * 1000LL;
     seconds = (int)((left_ms + 999) / 1000);
-    (void)snprintf(label, (size_t)capacity, "NEXT GAME (%d)", seconds); /* the capacity check covers every count */
+    Com_Text(label, (size_t)capacity, "NEXT GAME (%d)", seconds); /* the capacity check covers every count */
     if (seconds > 0) return CL_QUICK_COUNTDOWN_RUNNING;
     countdown_running = false;
     return CL_QUICK_COUNTDOWN_LAUNCH;
@@ -442,7 +444,8 @@ int CL_QuickMatch_Shuffle(CL_QuickMatchSetup *setup, int (*arena_count)(int kind
             active_intro_setup = running;
             return 0;
         }
-        if ((setup->kind != running.kind || setup->arena != running.arena) &&
+        const bool moved = setup->kind != running.kind || setup->arena != running.arena;
+        if (moved &&
             memcmp(setup->characters, running.characters, sizeof setup->characters) != 0 &&
             !any_seat_keeps_weapons(setup, &running))
             break;
@@ -504,7 +507,8 @@ static bool line_fits(int length, size_t cap)
 bool QuickMatch_FormatIntroLines(const CL_QuickMatchSetup *setup, char *mode_line, size_t mode_cap,
                                  char *desc_line, size_t desc_cap, char *limit_line, size_t limit_cap)
 {
-    if (!setup || !mode_line || !desc_line || !limit_line) {
+    const bool lines = mode_line && desc_line && limit_line;
+    if (!setup || !lines) {
         return false;
     }
     if (mode_cap < 2 || desc_cap < 2 || limit_cap < 2) {

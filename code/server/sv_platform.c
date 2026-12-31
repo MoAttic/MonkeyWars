@@ -35,7 +35,9 @@ bool Sys_RenderTargetSize(uint32_t *width, uint32_t *height) {
  * @return True for the size of the target.
  */
 bool Sys_SetRenderSize(uint32_t width, uint32_t height) {
-    return (width == 0 && height == 0) || (width == TARGET_WIDTH && height == TARGET_HEIGHT);
+    const bool targets = width == 0 && height == 0;
+    const bool same = width == TARGET_WIDTH && height == TARGET_HEIGHT;
+    return targets || same;
 }
 
 /**

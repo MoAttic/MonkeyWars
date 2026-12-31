@@ -3,6 +3,7 @@
  * folder name, and refused setups. The save seam is a fake, so no test writes a picture. */
 #include "client/cl_capture.h"
 #include "game/include/PORT/CAPTURE.H"
+#include "qcommon/com_format.h"
 #include "qcommon/com_tick_shot.h"
 #include "test_check.h"
 #include <math.h>
@@ -20,7 +21,7 @@ static char last_path[512];
  */
 static bool fake_save(const char *path) {
     ++saves;
-    (void)snprintf(last_path, sizeof last_path, "%s", path);
+    Com_Text(last_path, sizeof last_path, "%s", path);
     return true;
 }
 

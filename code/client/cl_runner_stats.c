@@ -130,7 +130,8 @@ static int floor_number(const char **at, double *value)
     const char *from = skip_blanks(*at);
     char *end = NULL;
     *value = strtod(from, &end);
-    if (end == from || !isfinite(*value) || (*end && !isspace((unsigned char)*end))) return 0;
+    if (end == from || !isfinite(*value)) return 0;
+    if (*end && !isspace((unsigned char)*end)) return 0;
     *at = end;
     return 1;
 }
@@ -144,8 +145,9 @@ static int floor_row(const char *row, RunnerFloor *floor)
     memcpy(floor->scenario, row, n);
     floor->scenario[n] = 0;
     const char *at = row + n;
-    return floor_number(&at, &floor->min_fps) && floor_number(&at, &floor->p1_fps) && !*skip_blanks(at) &&
-           floor->min_fps >= 0 && floor->p1_fps >= floor->min_fps;
+    const bool numbers = floor_number(&at, &floor->min_fps) && floor_number(&at, &floor->p1_fps);
+    if (!numbers || *skip_blanks(at)) return 0;
+    return floor->min_fps >= 0 && floor->p1_fps >= floor->min_fps;
 }
 
 int runner_floors_parse(const char *text, RunnerFloor *floors, int max, int *bad_line)

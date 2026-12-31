@@ -3,6 +3,13 @@
 
 #include "motech/status.h"
 
+/** True when every seam of the loop is there. */
+static bool seams_complete(const Sv_LoopSeams *seams) {
+    const bool clock = seams->now && seams->wait;
+    const bool work = seams->quit && seams->commands && seams->tick;
+    return clock && work;
+}
+
 /**
  * Runs ticks at a fixed rate until a quit.
  *
@@ -13,8 +20,8 @@
  * status of the failed tick.
  */
 int Sv_LoopRun(const Sv_LoopSeams *seams, MoTechTickRate rate, Sv_LoopReport *report) {
-    if (!seams || !report || !seams->now || !seams->wait || !seams->quit || !seams->commands ||
-        !seams->tick || !motech_tick_rate_valid(rate))
+    const bool given = seams && report && seams_complete(seams);
+    if (!given || !motech_tick_rate_valid(rate))
         return MOTECH_ERR_INVALID;
     *report = (Sv_LoopReport){0};
     const uint64_t start = seams->now(seams->user);

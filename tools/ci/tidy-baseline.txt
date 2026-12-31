@@ -1,8 +1,6 @@
 code/assets/tests/pack_fixture.h 1
 code/assets/tests/test_pk3_vfs_inbox.c 1
 code/client/cl_runner.c 1
-code/client/cl_runner_script.c 2
-code/client/cl_update_http.c 1
 code/common/tests/test_crash_report.c 2
 code/common/tests/test_seat_surface.c 1
 code/game/include/COMMON/ITEMRECAT20V1.H 1

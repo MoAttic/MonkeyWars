@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "cl_runner_script.h"
+#include "qcommon/com_format.h"
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
@@ -47,14 +48,16 @@ static int take_number(const char **at, char stop, long lo, long hi, long *out)
     char *end = NULL;
     errno = 0;
     const long value = strtol(from, &end, 10);
-    if (end == from || errno == ERANGE || *end != stop || value < lo || value > hi) return 0;
+    const bool unread = end == from || errno == ERANGE;
+    if (unread || *end != stop) return 0;
+    if (value < lo || value > hi) return 0;
     *out = value;
     *at = stop ? end + 1 : end;
     return 1;
 }
 
 /* A step of every pad, and the largest mask of a press. */
-enum { EVERY_PAD = (1 << RUNNER_PADS) - 1 };
+enum { EVERY_PAD = (int)((1U << (unsigned)RUNNER_PADS) - 1U) };
 static_assert(EVERY_PAD <= UINT8_MAX, "a step names its pads in one byte");
 
 /* The pad mask after the '@' of a press: hexadecimal 1 to EVERY_PAD. */
@@ -87,23 +90,23 @@ static const struct {
  * many polls and has a fixed argument. */
 static const struct {
     const char *word;
-    RunnerStepKind kind;
     long least, most;
-    bool timed;
+    RunnerStepKind kind;
     int32_t given; /* the polls of a waiting step, the argument of a timed one */
+    bool timed;
     uint8_t pads;
 } number_steps[] = {
-    {"owner", RUNNER_STEP_OWNER, INT32_MIN, INT32_MAX, false, 2400, 1},
-    {"match", RUNNER_STEP_MATCH, 0, 1, false, 6000, 1},
-    {"level", RUNNER_STEP_LEVEL, 0, RUNNER_LEVELS - 1, false, 6000, 1},
-    {"boss", RUNNER_STEP_BOSS, RUNNER_BOSS_KIND_FIRST, RUNNER_BOSS_KIND_FIRST + RUNNER_BOSS_KINDS - 1, false, 6000, 1},
-    {"bots", RUNNER_STEP_BOTS, 0, RUNNER_SLOTS, false, 0, 1},
-    {"shot", RUNNER_STEP_SHOT, 0, 999999, false, 240, 1},
-    {"idle", RUNNER_STEP_IDLE, 1, INT32_MAX, true, 0, 1},
-    {"combat", RUNNER_STEP_COMBAT, 1, INT32_MAX, true, 0, EVERY_PAD},
-    {"measure", RUNNER_STEP_MEASURE, 1, INT32_MAX, true, 1, EVERY_PAD},
-    {"flick", RUNNER_STEP_MEASURE, 1, INT32_MAX, true, RUNNER_MEASURE_FLICK, 1},
-    {"show", RUNNER_STEP_MEASURE, 1, INT32_MAX, true, RUNNER_MEASURE_SHOW, 1},
+    {"owner", INT32_MIN, INT32_MAX, RUNNER_STEP_OWNER, 2400, false, 1},
+    {"match", 0, 1, RUNNER_STEP_MATCH, 6000, false, 1},
+    {"level", 0, RUNNER_LEVELS - 1, RUNNER_STEP_LEVEL, 6000, false, 1},
+    {"boss", RUNNER_BOSS_KIND_FIRST, RUNNER_BOSS_KIND_FIRST + RUNNER_BOSS_KINDS - 1, RUNNER_STEP_BOSS, 6000, false, 1},
+    {"bots", 0, RUNNER_SLOTS, RUNNER_STEP_BOTS, 0, false, 1},
+    {"shot", 0, 999999, RUNNER_STEP_SHOT, 240, false, 1},
+    {"idle", 1, INT32_MAX, RUNNER_STEP_IDLE, 0, true, 1},
+    {"combat", 1, INT32_MAX, RUNNER_STEP_COMBAT, 0, true, EVERY_PAD},
+    {"measure", 1, INT32_MAX, RUNNER_STEP_MEASURE, 1, true, EVERY_PAD},
+    {"flick", 1, INT32_MAX, RUNNER_STEP_MEASURE, RUNNER_MEASURE_FLICK, true, 1},
+    {"show", 1, INT32_MAX, RUNNER_STEP_MEASURE, RUNNER_MEASURE_SHOW, true, 1},
 };
 
 static int parse_plain(const char *key, RunnerStep *step)
@@ -288,8 +291,8 @@ static void fail(RunnerScript *script, const RunnerStep *step, const RunnerView 
 {
     script->status = RUNNER_FAILED;
     script->measuring = 0;
-    (void)snprintf(script->failure, sizeof script->failure, "step %zu (%s): %s after %lld polls, owner %d, match %d",
-                   script->step + 1, step->note ? step->note : "", why, script->step_poll, view->owner, view->match);
+    Com_Text(script->failure, sizeof script->failure, "step %zu (%s): %s after %lld polls, owner %d, match %d",
+             script->step + 1, step->note ? step->note : "", why, script->step_poll, view->owner, view->match);
 }
 
 static void next(RunnerScript *script)
@@ -308,8 +311,10 @@ static int plays(const RunnerStep *step, int pad)
 static const char *primary_fault(const RunnerArms *seat, unsigned needs, int condition)
 {
     const int needs_ammo = (needs & (unsigned)RUNNER_PRIMARY_AMMO) != 0;
-    if (condition == RUNNER_ARMS_EMPTY && needs_ammo)
-        return seat->primary || seat->alternate ? "fired with no ammunition" : NULL;
+    const bool dry = condition == RUNNER_ARMS_EMPTY && needs_ammo;
+    const bool fired = seat->primary || seat->alternate;
+    if (dry)
+        return fired ? "fired with no ammunition" : NULL;
     /* The spawns decide whether an opponent stands in its sight, so it may fire or wait. */
     if (!seat->primary) return needs & (unsigned)RUNNER_PRIMARY_TARGET ? NULL : "did not fire";
     return needs_ammo && !seat->spent ? "fired without spending ammunition" : NULL;
@@ -377,7 +382,7 @@ static int arms_check(RunnerScript *script, const RunnerStep *step, const Runner
         if (fault) {
             const char *name = runner_weapon_name(weapon);
             char why[160];
-            (void)snprintf(why, sizeof why, "seat %d with weapon %d %s %s,", seat, weapon, name ? name : "?", fault);
+            Com_Text(why, sizeof why, "seat %d with weapon %d %s %s,", seat, weapon, name ? name : "?", fault);
             fail(script, step, view, why);
             return 0;
         }
@@ -503,7 +508,7 @@ static bool poll_bots(RunnerScript *script, const RunnerStep *step, const Runner
     (void)pads;
     if (view->match && view->bots == step->arg) return pass_step(script);
     char why[96];
-    (void)snprintf(why, sizeof why, "the match seats %d bots, not %d,", view->match ? view->bots : 0, (int)step->arg);
+    Com_Text(why, sizeof why, "the match seats %d bots, not %d,", view->match ? view->bots : 0, (int)step->arg);
     fail(script, step, view, why);
     return false;
 }
@@ -532,8 +537,8 @@ static bool poll_screen_same(RunnerScript *script, const RunnerStep *step, const
     if (view->screen_w == script->marked_w && view->screen_h == script->marked_h) return pass_step(script);
     if (++script->step_poll > step->polls) {
         char why[96];
-        (void)snprintf(why, sizeof why, "the game's screen is %dx%d, not the marked %dx%d,", view->screen_w,
-                       view->screen_h, script->marked_w, script->marked_h);
+        Com_Text(why, sizeof why, "the game's screen is %dx%d, not the marked %dx%d,", view->screen_w,
+                 view->screen_h, script->marked_w, script->marked_h);
         fail(script, step, view, why);
     }
     return false;
@@ -565,9 +570,9 @@ static bool poll_seated(RunnerScript *script, const RunnerStep *step, const Runn
     const bool kind = want->start != RUNNER_QUICKMATCH || view->seated_kind == want->kind;
     if (view->seated_level == want->level && seats && kind) return pass_step(script);
     char why[256]; /* eight numbers of up to 11 characters and the words around them */
-    (void)snprintf(why, sizeof why, "the game seated %d humans and %d bots on level %d, mode %d, not %d, %d, %d and %d,",
-                   view->seated_humans, view->seated_bots, view->seated_level, view->seated_kind, want->humans, want->bots,
-                   want->level, want->kind);
+    Com_Text(why, sizeof why, "the game seated %d humans and %d bots on level %d, mode %d, not %d, %d, %d and %d,",
+             view->seated_humans, view->seated_bots, view->seated_level, view->seated_kind, want->humans, want->bots,
+             want->level, want->kind);
     fail(script, step, view, why);
     return false;
 }

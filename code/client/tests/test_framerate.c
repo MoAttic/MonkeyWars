@@ -2,6 +2,7 @@
 /* The frame cap at any rate: parsing, formatting and reading the display cvars, their bounds, and the unlock transaction
  * repeating with the same outcome. The commands and the rollback paths are covered by tests/framerate. */
 #include "client/cl_framerate.h"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include <string.h>
 
@@ -42,7 +43,7 @@ static void any_rate(void) {
                        first.cap_hz == rates[i].hz && first.unlock == 1 && first.vsync == 1 && first.vrr == 0,
                    "the rate reads back");
         Test_Check(CL_FramerateFormatCap(&first, text, sizeof text), "the rate formats");
-        (void)snprintf(expected, sizeof expected, "%u", (unsigned)rates[i].hz);
+        Com_Text(expected, sizeof expected, "%u", (unsigned)rates[i].hz);
         Test_Check(strcmp(text, expected) == 0, "in decimal");
         Test_Check(motech_cvar_set(cvars, CL_FPS_CAP, text) == MOTECH_OK && CL_FramerateReadDisplay(cvars, &again) &&
                        again.cap_hz == first.cap_hz && again.cap_policy == first.cap_policy,

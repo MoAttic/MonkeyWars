@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 
 struct NetService {
     NetMachine machine;
@@ -30,7 +31,7 @@ void Net_ServiceDestroy(NetService *service) {
 /** Refuses a second match beside a running one. */
 static bool idle(const NetService *service, char *error, size_t size) {
     if (service->match)
-        (void)snprintf(error, size, "a match is running, leave it with net_disconnect");
+        Com_Text(error, size, "a match is running, leave it with net_disconnect");
     return !service->match;
 }
 
@@ -51,8 +52,8 @@ static void print_digests(const NetService *service) {
     Net_MatchStatus(service->match, &status);
     if (status.digest_checks == 0)
         return;
-    (void)snprintf(line, sizeof line, "net: %llu of %llu compared steps equal those of the host",
-                   (unsigned long long)status.digest_matches, (unsigned long long)status.digest_checks);
+    Com_Text(line, sizeof line, "net: %llu of %llu compared steps equal those of the host",
+             (unsigned long long)status.digest_matches, (unsigned long long)status.digest_checks);
     service->machine.print(service->machine.print_user, line);
 }
 
@@ -67,7 +68,8 @@ bool Net_ServiceLeave(NetService *service) {
 
 bool Net_ServicePassphrase(NetService *service, const char *text) {
     const size_t length = strlen(text);
-    if (length != 0 && (length < MOTECH_NET_PASSPHRASE_MIN_BYTES || length > MOTECH_NET_PASSPHRASE_MAX_BYTES))
+    const bool wrong = length < MOTECH_NET_PASSPHRASE_MIN_BYTES || length > MOTECH_NET_PASSPHRASE_MAX_BYTES;
+    if (length != 0 && wrong)
         return false;
     memset(service->passphrase, 0, sizeof service->passphrase);
     memcpy(service->passphrase, text, length);
@@ -83,7 +85,7 @@ static void finish(NetService *service) {
     char line[NET_ERROR_BYTES];
     NetStatus status;
     Net_MatchStatus(service->match, &status);
-    (void)snprintf(line, sizeof line, "net: the match is over: %s", Net_ReasonText(status.reason, status.reason_detail));
+    Com_Text(line, sizeof line, "net: the match is over: %s", Net_ReasonText(status.reason, status.reason_detail));
     service->machine.print(service->machine.print_user, line);
     (void)Net_ServiceLeave(service);
 }
@@ -99,7 +101,7 @@ bool Net_ServiceStep(NetService *service) {
     const int status = Net_MatchStep(service->match);
     if (status != MOTECH_OK) {
         char line[NET_ERROR_BYTES];
-        (void)snprintf(line, sizeof line, "net: the match stops: %s", motech_status_name(status));
+        Com_Text(line, sizeof line, "net: the match stops: %s", motech_status_name(status));
         service->machine.print(service->machine.print_user, line);
         (void)Net_ServiceLeave(service);
     }

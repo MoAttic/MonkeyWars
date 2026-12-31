@@ -13,6 +13,7 @@
 #include "motech_netudp.h"
 #include "net/net_channel.h"
 #include "qcommon/com_content.h"
+#include "qcommon/com_format.h"
 
 /** The title packets, by the byte after the kind. Numbers are little endian and texts have no end byte. */
 enum {
@@ -125,6 +126,18 @@ struct NetMatch {
         match->machine.print(match->machine.print_user, line);
 }
 
+/** Why the connection itself ended. */
+static const char *transport_reason(uint32_t detail) {
+    switch (detail) {
+    case MOTECH_NET_REASON_TIMEOUT: return "no answer, check the address and the port";
+    case MOTECH_NET_REASON_PASSPHRASE: return "the passphrase is wrong";
+    case MOTECH_NET_REASON_LIMITED: return "too many wrong tries, wait a minute";
+    case MOTECH_NET_REASON_FULL: return "the match is full";
+    case MOTECH_NET_REASON_VERSION: return "the versions differ";
+    default: return "the connection broke";
+    }
+}
+
 const char *Net_ReasonText(uint32_t reason, uint32_t detail) {
     switch (reason) {
     case MOTECH_SESSION_REASON_QUIT: return "it left";
@@ -137,16 +150,8 @@ const char *Net_ReasonText(uint32_t reason, uint32_t detail) {
     case MOTECH_SESSION_REASON_PROTOCOL: return "it sent what no match sends";
     case MOTECH_SESSION_REASON_DESYNC: return "the worlds differ";
     case MOTECH_SESSION_REASON_STARTED: return "the match has started";
-    case MOTECH_SESSION_REASON_TRANSPORT: break;
+    case MOTECH_SESSION_REASON_TRANSPORT: return transport_reason(detail);
     default: return "no reason was given";
-    }
-    switch (detail) {
-    case MOTECH_NET_REASON_TIMEOUT: return "no answer, check the address and the port";
-    case MOTECH_NET_REASON_PASSPHRASE: return "the passphrase is wrong";
-    case MOTECH_NET_REASON_LIMITED: return "too many wrong tries, wait a minute";
-    case MOTECH_NET_REASON_FULL: return "the match is full";
-    case MOTECH_NET_REASON_VERSION: return "the versions differ";
-    default: return "the connection broke";
     }
 }
 
@@ -298,7 +303,9 @@ static void take_title(void *user, MoTechNetPeerId peer, const uint8_t *body, si
 
 static int log_apply(void *self, uint32_t kind, const void *data, size_t size) {
     NetMatch *match = self;
-    if (kind != LOG_MATCH || size < 1 || size > MOTECH_LOG_ENTRY_MAX_BYTES || memchr(data, 0, size))
+    if (kind != LOG_MATCH || size < 1 || size > MOTECH_LOG_ENTRY_MAX_BYTES)
+        return MOTECH_ERR_FORMAT;
+    if (memchr(data, 0, size))
         return MOTECH_ERR_FORMAT;
     char *text = malloc(size + 1);
     if (!text)
@@ -346,10 +353,18 @@ static uint8_t priority(void *self, const MoTechEntityRef *entity, MoTechPartici
 
 /* ---- opening and closing ---- */
 
+/** True when the program hands over everything a match of either role needs. */
+static bool machine_complete(const NetMachine *machine) {
+    const NetWorld *world = &machine->world;
+    const bool program = machine->clock && machine->print;
+    const bool state = world->sim && world->replication && world->read_seat;
+    const bool roster = world->leave && world->fighters && world->views;
+    return program && state && roster;
+}
+
 static NetMatch *match_new(const NetMachine *machine, const char *name, char *error, size_t size) {
     const NetWorld *world = &machine->world;
-    if (!machine->clock || !machine->print || !world->sim || !world->replication || !world->read_seat || !world->leave ||
-        !world->fighters || !world->views) {
+    if (!machine_complete(machine)) {
         refuse(error, size, "no game is running");
         return nullptr;
     }
@@ -368,9 +383,10 @@ static NetMatch *match_new(const NetMachine *machine, const char *name, char *er
     match->replication.baseline_save = baseline_save;
     match->replication.baseline_load = baseline_load;
     match->info = (MoTechMatchInfo){.table = NET_TABLE(MoTechMatchInfo)};
-    (void)copy_text(match->name, sizeof match->name, name ? name : "", name ? strlen(name) : 0);
+    const char *given = name ? name : "";
+    (void)copy_text(match->name, sizeof match->name, given, strlen(given));
     if (!match->name[0])
-        (void)snprintf(match->name, sizeof match->name, "Player");
+        Com_Text(match->name, sizeof match->name, "Player");
     return match;
 }
 
@@ -379,16 +395,18 @@ static bool open_udp(NetMatch *match, uint32_t role, uint16_t port, uint32_t pee
                      size_t size) {
     MoTechNetApi udp;
     const size_t length = passphrase ? strlen(passphrase) : 0;
-    if (length && (length < MOTECH_NET_PASSPHRASE_MIN_BYTES || length > MOTECH_NET_PASSPHRASE_MAX_BYTES))
+    const bool wrong = length < MOTECH_NET_PASSPHRASE_MIN_BYTES || length > MOTECH_NET_PASSPHRASE_MAX_BYTES;
+    if (length && wrong)
         return refuse(error, size, "a passphrase has %u to %u characters", MOTECH_NET_PASSPHRASE_MIN_BYTES,
                       MOTECH_NET_PASSPHRASE_MAX_BYTES);
     if (motech_netudp_create(&match->udp) != MOTECH_OK || motech_netudp_api(match->udp, &udp) != MOTECH_OK)
         return refuse(error, size, "no memory is left for the connection");
     match->wire = Net_ChannelWrap(&match->channel, &udp, take_title, match);
+    const uint32_t open_match = length ? 0u : (uint32_t)MOTECH_NET_OPTION_OPEN_MATCH;
     MoTechNetConfig config = {
         .table = NET_TABLE(MoTechNetConfig),
         .role = role,
-        .options = MOTECH_NET_OPTION_IPV4 | MOTECH_NET_OPTION_IPV6 | (length ? 0u : (uint32_t)MOTECH_NET_OPTION_OPEN_MATCH),
+        .options = MOTECH_NET_OPTION_IPV4 | MOTECH_NET_OPTION_IPV6 | open_match,
         .max_peers = peers,
         .port = port,
         .passphrase_size = (uint16_t)length,
@@ -536,12 +554,14 @@ static bool open_loopback(NetMatch *match, char *error, size_t size) {
     if (motech_net_loopback_create(&link, &local->network) != MOTECH_OK)
         return refuse(error, size, "no memory is left for the seats");
     for (uint32_t i = 0; i < LOOPBACK_ENDS; ++i) {
+        const bool hosting = i == 0;
+        const uint32_t role = hosting ? MOTECH_NET_HOST : MOTECH_NET_CLIENT;
         const MoTechNetConfig config = {
             .table = NET_TABLE(MoTechNetConfig),
-            .role = i == 0 ? MOTECH_NET_HOST : MOTECH_NET_CLIENT,
+            .role = role,
             .options = MOTECH_NET_OPTION_OPEN_MATCH,
             .max_peers = 1,
-            .port = i == 0 ? LOOPBACK_PORT : 0,
+            .port = hosting ? LOOPBACK_PORT : 0,
         };
         if (motech_net_loopback_api(local->network, i, &local->ends[i]) != MOTECH_OK ||
             local->ends[i].open(local->ends[i].self, &config) != MOTECH_OK)
@@ -584,7 +604,7 @@ static bool describe(NetMatch *match, const NetHostOptions *options, char *error
     match->described = malloc(room);
     if (!match->described)
         return refuse(error, size, "no memory is left for the match");
-    (void)snprintf(match->described, room, "%u %s\n%s", options->max_players, spec, content);
+    Com_Text(match->described, room, "%u %s\n%s", options->max_players, spec, content);
     if (motech_session_log_append(match->session, LOG_MATCH, match->described, strlen(match->described)) != MOTECH_OK)
         return refuse(error, size, "the match cannot be described");
     return true;
@@ -642,7 +662,9 @@ bool Net_MatchHost(const NetMachine *machine, const NetHostOptions *options, Net
     NetMatch *match = match_new(machine, options->name, error, size);
     if (!match)
         return false;
-    if (!machine->world.start || !machine->world.drive || !machine->world.step || !machine->world.digest)
+    const bool starts = machine->world.start && machine->world.drive;
+    const bool steps = machine->world.step && machine->world.digest;
+    if (!starts || !steps)
         refuse(error, size, "no game is running");
     else if (host_open(match, options, error, size)) {
         *out = match;
@@ -711,23 +733,40 @@ void Net_MatchEnd(NetMatch *match) {
 
 /* ---- running ---- */
 
+/**
+ * Reads what the host plays from the log text: the players, the match and the content header.
+ * @param match A client that joined.
+ * @param content Receives the content header inside the log text.
+ * @param error Receives why the match text does not parse.
+ * @param size Size of error.
+ * @return False for a match this build does not know.
+ */
+static bool read_description(NetMatch *match, char **content, char *error, size_t size) {
+    char *text = match->described;
+    const unsigned long players = text ? strtoul(text, &text, 10) : 0;
+    *content = text ? strchr(text, '\n') : nullptr;
+    if (*content)
+        *(*content)++ = '\0';
+    const bool joined = motech_session_match(match->session, &match->info) == MOTECH_OK;
+    const bool seats = players >= 2 && players <= NET_PLAYERS_MAX;
+    const bool known = joined && seats && *content;
+    if (!known || !Com_MatchSpecParse(&match->spec, text + (*text == ' '), error, size))
+        return false;
+    match->max_players = (uint32_t)players;
+    return true;
+}
+
 /** Enters the world of the host once the join is complete. */
 static bool enter(NetMatch *match) {
     const NetWorld *world = &match->machine.world;
     char error[COM_CONTENT_MESSAGE_BYTES] = "";
-    char *text = match->described;
-    const unsigned long players = text ? strtoul(text, &text, 10) : 0;
-    char *content = text ? strchr(text, '\n') : nullptr;
+    char *content = nullptr;
     MoTechParticipantId seats[NET_LOCAL_SEATS_MAX];
     uint32_t count = 0;
-    if (content)
-        *content++ = '\0';
-    if (motech_session_match(match->session, &match->info) != MOTECH_OK || players < 2 || players > NET_PLAYERS_MAX ||
-        !content || !Com_MatchSpecParse(&match->spec, text + (*text == ' '), error, sizeof error)) {
+    if (!read_description(match, &content, error, sizeof error)) {
         print(match, "net: the host plays a match this build does not know. %s", error);
         return false;
     }
-    match->max_players = (uint32_t)players;
     for (uint32_t seat = 0; seat < match->local_seats; ++seat)
         if (match->info.seat_participants[seat] != MOTECH_PARTICIPANT_NONE)
             seats[count++] = match->info.seat_participants[seat];
@@ -737,10 +776,12 @@ static bool enter(NetMatch *match) {
         print(match, "net: %s", error[0] ? error : "the match does not start");
         return false;
     }
-    if (match->ahead && (motech_rollback_reset(match->ahead, match->info.start_tick) != MOTECH_OK ||
-                         motech_rollback_set_participants(match->ahead, match->info.participants,
-                                                          match->info.local_participants) != MOTECH_OK))
-        return false;
+    if (match->ahead) {
+        const bool reset = motech_rollback_reset(match->ahead, match->info.start_tick) == MOTECH_OK;
+        if (!reset || motech_rollback_set_participants(match->ahead, match->info.participants,
+                                                       match->info.local_participants) != MOTECH_OK)
+            return false;
+    }
     match->state = NET_STATE_JOINED;
     match->tick = match->first_tick = match->info.start_tick;
     match->origin = motech_session_clock(match->session);
@@ -970,18 +1011,21 @@ void Net_MatchStatus(const NetMatch *match, NetStatus *out) {
         .state = match->state,
         .tick = match->tick,
         .local_seats = match->local_seats,
-        .local_views = match->in_world ? world->views(world->self) : 0,
         .people = count_bits(match->seated),
         .players = count_bits(fighters_of(match)),
         .max_peers = match->max_peers,
         .max_players = match->max_players,
-        .snapshot_rate = match->host ? (float)match->snapshot_rate : match->rate,
+        .snapshot_rate = match->rate,
         .digest_checks = match->checks,
         .digest_matches = match->matches,
         .reason = match->reason,
         .reason_detail = match->reason_detail,
         .port = match->host ? match->port : 0,
     };
+    if (match->in_world)
+        out->local_views = world->views(world->self);
+    if (match->host)
+        out->snapshot_rate = (float)match->snapshot_rate;
     if (match->has_newest) {
         out->digest_tick = match->newest;
         out->digest = match->own[match->newest % DIGESTS].digest;
@@ -990,14 +1034,15 @@ void Net_MatchStatus(const NetMatch *match, NetStatus *out) {
         return;
     for (uint32_t slot = match->host ? 1 : 0; slot <= (match->host ? MOTECH_SESSION_PEERS_MAX : 0u); ++slot) {
         MoTechNetPeerStats stats = {.table = NET_TABLE(MoTechNetPeerStats)};
-        if ((match->host && match->local.session && slot == match->info.peer) ||
+        const bool own_seats = match->host && match->local.session && slot == match->info.peer;
+        if (own_seats ||
             motech_session_peer_stats(match->session, slot, &stats) != MOTECH_OK)
             continue;
         NetPeer *peer = &out->peers[out->peer_count++];
         *peer = (NetPeer){.slot = slot, .ping_ms = stats.rtt_ms, .loss = stats.packet_loss};
         memcpy(peer->name, match->guests[slot].name, sizeof peer->name);
         if (!peer->name[0])
-            (void)snprintf(peer->name, sizeof peer->name, "%s", match->host ? "joining" : "host");
+            Com_Text(peer->name, sizeof peer->name, "%s", match->host ? "joining" : "host");
     }
 }
 
@@ -1012,20 +1057,22 @@ int Net_MatchPlayers(const NetMatch *match, NetPlayer out[NET_PLAYERS_MAX]) {
         *player = (NetPlayer){.fighter = (MoTechParticipantId)id, .controller = MOTECH_CONTROLLER_BOT_AI,
                               .peer = MOTECH_PEER_SLOT_NONE};
         if ((match->seated & bit) == 0) {
-            (void)snprintf(player->name, sizeof player->name, "Bot %u", (unsigned)id + 1);
+            Com_Text(player->name, sizeof player->name, "Bot %u", (unsigned)id + 1);
             continue;
         }
         const MoTechParticipant *record = &match->people[id];
-        const bool here = record->peer == match->info.peer && (!match->host || match->local.session);
+        const bool seated_here = !match->host || match->local.session;
+        const bool here = record->peer == match->info.peer && seated_here;
         const char *name = here ? match->name : match->guests[record->peer % (MOTECH_SESSION_PEERS_MAX + 1)].name;
         player->controller = here ? MOTECH_CONTROLLER_LOCAL_HUMAN : MOTECH_CONTROLLER_REMOTE_NET;
         player->peer = record->peer;
         player->seat = record->seat;
         player->local = here;
+        const char *shown = name[0] ? name : "joining";
         if (record->seat == 0)
-            (void)snprintf(player->name, sizeof player->name, "%s", name[0] ? name : "joining");
-        else
-            (void)snprintf(player->name, sizeof player->name, "%s %u", name[0] ? name : "joining", record->seat + 1u);
+            Com_Text(player->name, sizeof player->name, "%s", shown);
+        else if (snprintf(player->name, sizeof player->name, "%s %u", shown, record->seat + 1u) < 0)
+            player->name[0] = '\0'; /* a long name is cut here on purpose, so only a failed format is one */
     }
     return count;
 }

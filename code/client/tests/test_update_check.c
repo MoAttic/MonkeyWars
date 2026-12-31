@@ -2,6 +2,7 @@
 /* The opt in update check with a fake HTTP seam and a fake clock: version parsing and precedence, the time cap, broken
  * answers, the menu line, and the worker start. No test opens a socket. */
 #include "client/cl_update_check.h"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include <SDL3/SDL_mutex.h>
 #include <string.h>
@@ -50,7 +51,7 @@ static bool fetch(void *context, const char *url, unsigned timeout_ms, char *bod
 
 static void notice(void *context, const char *line) {
     (void)context;
-    (void)snprintf(notice_line, sizeof notice_line, "%s", line);
+    Com_Text(notice_line, sizeof notice_line, "%s", line);
 }
 
 static void done(void *context) {

@@ -3,7 +3,6 @@
  * Winsock on Windows). No third party library. Plain http:// only: there is no TLS here, no redirect and no cookie, and
  * every wait is bounded by one deadline for the whole fetch. Resolving a name can block past the deadline in the C
  * library, so this runs on the update worker thread only and the answer is dropped when it comes late. */
-#define _POSIX_C_SOURCE 200809L
 #include "cl_update_check.h"
 #include <SDL3/SDL_timer.h>
 #include <stdio.h>
@@ -222,7 +221,8 @@ bool Update_HttpFetch(void *context, const char *url, unsigned timeout_ms, char 
                       size_t *length) {
     (void)context;
     char host[128], port[8], path[UPDATE_URL];
-    if (!url || !body || !capacity || !length || !split_url(url, host, sizeof host, port, sizeof port, path, sizeof path))
+    const bool room = url && body && capacity;
+    if (!room || !length || !split_url(url, host, sizeof host, port, sizeof port, path, sizeof path))
         return false;
     *length = 0;
     body[0] = 0;

@@ -76,7 +76,8 @@ void Runner_NoteMatch(const RunnerMatch *seated) {
     const char *level = Com_MatchLevelName(seated->level);
     (void)printf("match: %d players and %d bots on %s\n", seated->humans, seated->bots,
                  level ? level : "an unnamed arena");
-    (void)fflush(stdout);
+    if (fflush(stdout) != 0)
+        (void)fputs("server: the standard output cannot be flushed\n", stderr);
 }
 
 /**

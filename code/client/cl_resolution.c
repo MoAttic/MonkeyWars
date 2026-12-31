@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "cl_resolution.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_opaque.h"
 #include <limits.h>
 #include <stdio.h>
@@ -64,13 +65,14 @@ static bool realized(const CL_Resolution *requested, const CL_Resolution *effect
 }
 
 static bool restored_display(const CL_Resolution *prior, const CL_Resolution *actual) {
-    return realized(prior, actual) &&
-           (prior->fullscreen != CL_WIN_WINDOWED ||
-            (actual->width == prior->width && actual->height == prior->height));
+    if (!realized(prior, actual))
+        return false;
+    const bool same_size = actual->width == prior->width && actual->height == prior->height;
+    return prior->fullscreen != CL_WIN_WINDOWED || same_size;
 }
 
 static void failure(CL_ResolutionSettings *settings, const char *message) {
-    (void)snprintf(settings->error, sizeof settings->error, "%s", message);
+    Com_Text(settings->error, sizeof settings->error, "%s", message);
     motech_console_print(settings->console, settings->error);
 }
 
@@ -78,7 +80,7 @@ static void archive(CL_ResolutionSettings *settings, const CL_Resolution *value)
     const int fields[] = {value->width, value->height, value->fullscreen, value->aspect_ratio};
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i) {
         char text[16];
-        (void)snprintf(text, sizeof text, "%d", fields[i]);
+        Com_Text(text, sizeof text, "%d", fields[i]);
         (void)motech_cvar_set_force(settings->cvars, names[i], text);
     }
 }
@@ -89,8 +91,8 @@ bool CL_ResolutionRead(CL_ResolutionSettings *settings, CL_Resolution *requested
         const MoTechCvar *var = motech_cvar_find(settings->cvars, names[i]);
         if (!var || !integer(var->string, i, &fields[i])) {
             char error[CL_RESOLUTION_MESSAGE];
-            (void)snprintf(error, sizeof error, "resolution: %s requires an integer %d..%d; display unchanged",
-                           names[i], minimum[i], maximum[i]);
+            Com_Text(error, sizeof error, "resolution: %s requires an integer %d..%d; display unchanged",
+                     names[i], minimum[i], maximum[i]);
             failure(settings, error);
             if (settings->working_valid)
                 archive(settings, &settings->working);
@@ -162,8 +164,8 @@ bool CL_ResolutionApply(CL_ResolutionSettings *settings, const CL_Resolution *re
     settings->working = effective;
     settings->error[0] = '\0';
     char message[CL_RESOLUTION_MESSAGE];
-    (void)snprintf(message, sizeof message, "resolution: applied window=%dx%d fullscreen=%d",
-                   effective.width, effective.height, effective.fullscreen);
+    Com_Text(message, sizeof message, "resolution: applied window=%dx%d fullscreen=%d",
+             effective.width, effective.height, effective.fullscreen);
     motech_console_print(settings->console, message);
     return true;
 }

@@ -2,6 +2,7 @@
 /* The runner's frame statistics at 984 Hz and 37 Hz, values that are no time, the floor policy's refusals and the JSON
  * string escapes. */
 #include "client/cl_runner_stats.h"
+#include "qcommon/com_format.h"
 #include "test_check.h"
 #include <float.h>
 #include <math.h>
@@ -72,7 +73,7 @@ static void floor_policy(void) {
     int bad = 0;
     char text[1024];
     memset(text, '#', 600);
-    (void)snprintf(text + 600, sizeof text - 600, "\r\n\r\n  menus 37 984\r\n1p-hopeless\t0 0");
+    Com_Text(text + 600, sizeof text - 600, "\r\n\r\n  menus 37 984\r\n1p-hopeless\t0 0");
     Test_Check(runner_floors_parse(text, floors, 2, &bad) == 2 && near(floors[0].min_fps, 37) &&
                    near(floors[0].p1_fps, 984) && strcmp(floors[1].scenario, "1p-hopeless") == 0,
                "comments of any length, blank lines and CRLF");
@@ -82,7 +83,7 @@ static void floor_policy(void) {
         "a 1 2#",    "menus 1 2",   "b 1 2",     "0123456789012345678901234567890123456789012345678901234567890123 1 2",
     };
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; ++i) {
-        (void)snprintf(text, sizeof text, "menus 1 2\n%s\n", refused[i]);
+        Com_Text(text, sizeof text, "menus 1 2\n%s\n", refused[i]);
         bad = 0;
         /* "b 1 2" is good alone, and one floor too many for a table of one. */
         Test_Check(runner_floors_parse(text, floors, i == 14 ? 1 : 2, &bad) == -1 && bad == 2, refused[i]);
@@ -98,7 +99,7 @@ static void json_strings(void) {
     char read[64] = {0};
     Test_Check(fseek(f, 0, SEEK_SET) == 0, "back to the start");
     const size_t got = fread(read, 1, sizeof read - 1, f);
-    (void)fclose(f);
+    Test_Check(fclose(f) == 0, "the written file closes");
     Test_Check(got > 0 && strcmp(read, "\"a\\\"b\\\\c\\u000a\\u0001\"\"\"") == 0, "escaped");
 }
 

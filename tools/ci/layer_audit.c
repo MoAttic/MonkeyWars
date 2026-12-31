@@ -154,7 +154,9 @@ static bool is_allowed(const char *kind, const char *subject) {
     const int length = snprintf(line, sizeof line, "%s %s", kind, subject);
     for (const char *at = allowed; at != nullptr; at = strchr(at, '\n')) {
         at += *at == '\n';
-        if (strncmp(at, line, (size_t)length) == 0 && (at[length] == '\n' || at[length] == '\0'))
+        if (strncmp(at, line, (size_t)length) != 0)
+            continue;
+        if (at[length] == '\n' || at[length] == '\0')
             return true;
     }
     return false;
@@ -223,16 +225,25 @@ static bool has(const Row *row, const char *label) {
     return strstr(row->labels, spaced) != nullptr;
 }
 
+/** True when the test carries one of the labels. */
+static bool has_any(const Row *row, const char *const labels[], size_t count) {
+    for (size_t i = 0; i < count; i++)
+        if (has(row, labels[i]))
+            return true;
+    return false;
+}
+
 /** 1. One layer per test. */
 static void check_layers(void) {
+    static const char *const others[] = {"e2e", "iface", "image", "permutation"};
     for (size_t i = 0; i < row_count; i++) {
         const Row *row = &rows[i];
         const bool fast = has(row, "unit") || has(row, "install");
         const bool slow = has(row, "slice") || has(row, "audit");
         if (fast && slow)
             bad(row->name, "is in a fast and a slow layer");
-        if (!fast && !slow && !has(row, "e2e") && !has(row, "iface") && !has(row, "image") &&
-            !has(row, "permutation"))
+        const bool layered = fast || slow;
+        if (!layered && !has_any(row, others, sizeof others / sizeof others[0]))
             bad(row->name, "has no layer (unit, install, slice or audit)");
     }
 }
@@ -245,11 +256,14 @@ static void check_rom_test(const char *statement) {
     Host_Require(Com_Format(name, sizeof name, "%.*s", (int)(found[1].rm_eo - found[1].rm_so),
                             statement + found[1].rm_so),
                  "the text fits its buffer");
-    for (size_t i = 0; i < row_count; i++)
-        if (strcmp(rows[i].name, name) == 0 &&
-            (has(&rows[i], "unit") || has(&rows[i], "install")) && !is_allowed("rom", name))
+    for (size_t i = 0; i < row_count; i++) {
+        if (strcmp(rows[i].name, name) != 0)
+            continue;
+        const bool fast = has(&rows[i], "unit") || has(&rows[i], "install");
+        if (fast && !is_allowed("rom", name))
             bad(name, "reaches a real ROM and sits in a fast layer: move it to slice in "
                       "cmake/test_layers.cmake");
+    }
 }
 
 /** 2a. The add_test statements that name a ROM belong to a slow layer. */
@@ -353,15 +367,21 @@ static int check_mocking(const char *build) {
     return read ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
+static int usage(void) {
+    (void)fprintf(stderr, "usage: layer_audit ROOT compiler|mocking <build dir> [sanitizers]\n");
+    return USAGE;
+}
+
 int main(int argc, char **argv) {
     const bool compiler = argc >= 4 && strcmp(argv[2], "compiler") == 0;
     const bool mocking = argc == 4 && strcmp(argv[2], "mocking") == 0;
     const bool sanitizers = argc == 5 && strcmp(argv[4], "sanitizers") == 0;
-    if ((!mocking && !(compiler && (argc == 4 || sanitizers))) || chdir(argv[1]) != 0) {
-        (void)fprintf(stderr,
-                      "usage: layer_audit ROOT compiler|mocking <build dir> [sanitizers]\n");
-        return USAGE;
-    }
+    const bool shaped = argc == 4 || sanitizers;
+    const bool compiling = compiler && shaped;
+    if (!mocking && !compiling)
+        return usage();
+    if (chdir(argv[1]) != 0)
+        return usage();
     int compiled = 0;
     while (compiled < PATTERNS &&
            regcomp(&patterns[compiled], expressions[compiled], REG_EXTENDED) == 0)

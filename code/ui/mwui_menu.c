@@ -17,15 +17,26 @@ enum { MAX_DEPTH = 32, MAX_CHILDREN = 128 };
 /* The part of a cell a spare box may pass an edge by, which is the rounding of its place. */
 #define SPARE_SLACK 0.01f
 
+/* Tells whether a scale is a finite number above zero. */
+static bool scale_ok(float scale)
+{
+    return isfinite(scale) && scale > 0.0f;
+}
+
 bool mwui_node_is_glass(const MwuiNode *node)
 {
-    return node && node->kind == MWUI_PANEL && node->skin == MWUI_SKIN_NONE && !node->plain && !node->caption &&
-           !node->bare;
+    if (!node)
+        return false;
+    const bool pane = node->kind == MWUI_PANEL && node->skin == MWUI_SKIN_NONE;
+    const bool worn = node->plain || node->caption || node->bare;
+    return pane && !worn;
 }
 
 MwuiSkin mwui_node_skin(const MwuiNode *node)
 {
-    if (!node || node->plain || node->caption || node->bare)
+    if (!node)
+        return MWUI_SKIN_NONE;
+    if (node->plain || node->caption || node->bare)
         return MWUI_SKIN_NONE;
     if (node->skin != MWUI_SKIN_NONE)
         return node->skin;
@@ -47,8 +58,8 @@ MwuiSkin mwui_node_skin(const MwuiNode *node)
  */
 static int is_container(const MwuiNode *n)
 {
-    return n->kind == MWUI_PANEL || n->kind == MWUI_VBOX || n->kind == MWUI_HBOX || n->kind == MWUI_GRID ||
-           n->kind == MWUI_PAGE;
+    const bool boxed = n->kind == MWUI_VBOX || n->kind == MWUI_HBOX || n->kind == MWUI_GRID;
+    return boxed || n->kind == MWUI_PANEL || n->kind == MWUI_PAGE;
 }
 
 /**
@@ -58,8 +69,10 @@ static int is_container(const MwuiNode *n)
  */
 static int is_focusable(const MwuiNode *n)
 {
-    return !n->disabled && (n->kind == MWUI_BUTTON || n->kind == MWUI_SLIDER || n->kind == MWUI_CHOICE ||
-                            n->kind == MWUI_TABS || n->kind == MWUI_TEXT_ENTRY);
+    const bool pressed = n->kind == MWUI_BUTTON || n->kind == MWUI_SLIDER || n->kind == MWUI_CHOICE;
+    const bool entered = n->kind == MWUI_TABS || n->kind == MWUI_TEXT_ENTRY;
+    const bool takes = pressed || entered;
+    return !n->disabled && takes;
 }
 
 /**
@@ -111,7 +124,8 @@ typedef struct {
 /* A panel without stretch in a VBOX or HBOX is centred at its own size on the cross axis. */
 static int is_free_panel(const MwuiNode *parent, const MwuiNode *child)
 {
-    return (parent->kind == MWUI_VBOX || parent->kind == MWUI_HBOX) && child->kind == MWUI_PANEL && !child->stretch;
+    const bool lined = parent->kind == MWUI_VBOX || parent->kind == MWUI_HBOX;
+    return lined && child->kind == MWUI_PANEL && !child->stretch;
 }
 
 /* A width held between the theme's panel_min_w and panel_max_w at a scale. */
@@ -125,7 +139,8 @@ static float panel_band(const MwuiTheme *theme, float scale, float w)
 
 float mwui_panel_cross(const MwuiNode *panel, const MwuiTheme *theme, float scale, float measured, float box)
 {
-    if (!panel || !theme || !isfinite(scale) || !(scale > 0.0f) || !isfinite(box))
+    const bool given = panel && theme;
+    if (!given || !scale_ok(scale) || !isfinite(box))
         return 0.0f;
     if (panel->stretch)
         return box;
@@ -315,7 +330,10 @@ static MwuiRect square_child(MwuiRect page, PageHold in, const MwuiNode *child)
     const MwuiGrow grow = {in.shift + child->grow.x, child->grow.w};
     MwuiCells cells = held_cells(at.columns, bay_extra_cells(page, widen, child->cells, grow),
                                  child->hold != MWUI_HOLD_PAGE ? child->hold : in.hold);
-    if (child->spare && (cells.x < widen->left - SPARE_SLACK || cells.x + cells.w + child->reach > at.columns - widen->right + SPARE_SLACK))
+    const bool past_left = cells.x < widen->left - SPARE_SLACK;
+    const bool past_right = cells.x + cells.w + child->reach > at.columns - widen->right + SPARE_SLACK;
+    const bool outside = past_left || past_right;
+    if (child->spare && outside)
         cells.w = cells.h = 0.0f;
     return square_rect(&at, cells);
 }
@@ -520,12 +538,6 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, PageHol
     s->theme = outer;
 }
 
-/* Tells whether a scale is a finite number above zero. */
-static bool scale_ok(float scale)
-{
-    return isfinite(scale) && scale > 0.0f;
-}
-
 /* Tells whether a box has an area. */
 static bool has_area(MwuiRect r)
 {
@@ -570,7 +582,11 @@ int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, flo
 
 bool mwui_measure(const MwuiNode *root, const MwuiTheme *theme, float scale, float *width, float *height)
 {
-    if (!root || !theme || !width || !height || !isfinite(scale) || !(scale > 0.0f) || count_nodes(root, 0) < 0)
+    const bool given = root && theme;
+    const bool wanted = width && height;
+    if (!given || !wanted || !scale_ok(scale))
+        return false;
+    if (count_nodes(root, 0) < 0)
         return false;
     const Size s = measure(root, theme, scale, 0);
     *width = s.w;
@@ -620,7 +636,12 @@ static MoTechPointerBox pointer_box(const MwuiBox *b, const MwuiTheme *theme, fl
 int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, MoTechPointerBox *out,
                        int capacity)
 {
-    if ((!boxes && count > 0) || !out || count < 0 || capacity < 0 || (theme && !(isfinite(scale) && scale > 0.0f)))
+    const bool sized = count >= 0 && capacity >= 0;
+    if (!out || !sized)
+        return -1;
+    const bool unlisted = !boxes && count > 0;
+    const bool unscaled = theme && !scale_ok(scale);
+    if (unlisted || unscaled)
         return -1;
     int written = 0;
     for (int i = 0; i < count; i++) {
@@ -770,6 +791,13 @@ static bool toward(const MwuiBox *from, const MwuiBox *b, MwuiDir dir, int *in_l
     return true;
 }
 
+/* Whether a box that lies the way of a step is nearer than the best one so far: one in line before one out of line. */
+static bool nearer(bool first, int in_line, int best_inline, float score, float best_score)
+{
+    const bool closer = in_line == best_inline && score < best_score;
+    return first || in_line > best_inline || closer;
+}
+
 int mwui_focus_step(const MwuiBox *boxes, int count, int current, MwuiDir dir)
 {
     const MwuiBox *from = boxes && current != 0 ? row_box(boxes, count, current) : NULL;
@@ -788,7 +816,7 @@ int mwui_focus_step(const MwuiBox *boxes, int count, int current, MwuiDir dir)
         float score = 0;
         if (!toward(from, b, dir, &in_line, &score))
             continue;
-        if (best == current || in_line > best_inline || (in_line == best_inline && score < best_score)) {
+        if (nearer(best == current, in_line, best_inline, score, best_score)) {
             best = b->node->id;
             best_inline = in_line;
             best_score = score;

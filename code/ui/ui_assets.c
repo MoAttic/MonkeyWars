@@ -158,7 +158,8 @@ static void portrait_room(UI_Assets *assets)
         if (!is_portrait(slot->key) || !slot->pixels.rgba)
             continue;
         ++loaded;
-        if (slot->used != assets->turn && (!oldest || assets->turn - slot->used > assets->turn - oldest->used))
+        const bool older = !oldest || assets->turn - slot->used > assets->turn - oldest->used;
+        if (slot->used != assets->turn && older)
             oldest = slot;
     }
     if (loaded >= UI_ASSETS_PORTRAITS && oldest)
@@ -237,6 +238,45 @@ static int build_vignette(UI_Assets *assets)
 }
 
 /**
+ * Places the inset on the rock, cut to what the rock holds.
+ * @param rock the rock
+ * @param inset the patch, whose corner lies on the rock
+ * @param ox the column of its corner
+ * @param oy the row of its corner
+ * @return the rectangle it covers
+ */
+static MenuRockPatch inset_patch(const MoTechImage *rock, const MoTechImage *inset, int ox, int oy)
+{
+    const uint32_t cw = inset->width < rock->width - (uint32_t)ox ? inset->width : rock->width - (uint32_t)ox;
+    const uint32_t ch = inset->height < rock->height - (uint32_t)oy ? inset->height : rock->height - (uint32_t)oy;
+    return (MenuRockPatch){ox, oy, ox + (int)cw, oy + (int)ch};
+}
+
+/**
+ * Lays the opaque texels of the inset over the rock.
+ * @param rgba the rock's pixels
+ * @param rock the rock
+ * @param inset the patch
+ * @param patch where it goes, cut to the rock
+ */
+static void stamp_inset(uint8_t *rgba, const MoTechImage *rock, const MoTechImage *inset, MenuRockPatch patch)
+{
+    const uint32_t cw = (uint32_t)(patch.x1 - patch.x0), ch = (uint32_t)(patch.y1 - patch.y0);
+    for (uint32_t y = 0; y < ch; ++y) {
+        for (uint32_t x = 0; x < cw; ++x) {
+            const uint8_t *sp = inset->rgba + ((size_t)y * inset->width + x) * 4u;
+            uint8_t *dp = rgba + ((size_t)((uint32_t)patch.y0 + y) * rock->width + ((uint32_t)patch.x0 + x)) * 4u;
+            if (sp[3]) {
+                dp[0] = sp[0];
+                dp[1] = sp[1];
+                dp[2] = sp[2];
+                dp[3] = 255;
+            }
+        }
+    }
+}
+
+/**
  * Composites the rock and its inset patch into the one healed stone, then builds the smooth vignette texture.
  * @param assets the assets, their wallpaper art set
  * @return MOTECH_OK or MOTECH_ERR_NOMEM
@@ -254,24 +294,13 @@ static int build_backdrops(UI_Assets *assets)
     const bool subpatch = inset->width < rock->width || inset->height < rock->height;
     const int ox = subpatch ? ROCK_INSET_X : 0;
     const int oy = subpatch ? ROCK_INSET_Y : 0;
-    if (inset->width > 0 && inset->height > 0 && (uint32_t)ox < rock->width && (uint32_t)oy < rock->height) {
-        const uint32_t cw = inset->width < rock->width - (uint32_t)ox ? inset->width : rock->width - (uint32_t)ox;
-        const uint32_t ch = inset->height < rock->height - (uint32_t)oy ? inset->height : rock->height - (uint32_t)oy;
-        for (uint32_t y = 0; y < ch; ++y) {
-            for (uint32_t x = 0; x < cw; ++x) {
-                const uint8_t *sp = inset->rgba + ((size_t)y * inset->width + x) * 4u;
-                uint8_t *dp = rgba + ((size_t)((uint32_t)oy + y) * rock->width + ((uint32_t)ox + x)) * 4u;
-                if (sp[3]) {
-                    dp[0] = sp[0];
-                    dp[1] = sp[1];
-                    dp[2] = sp[2];
-                    dp[3] = 255;
-                }
-            }
-        }
+    const bool patched = inset->width > 0 && inset->height > 0;
+    const bool inside = (uint32_t)ox < rock->width && (uint32_t)oy < rock->height;
+    if (patched && inside) {
+        const MenuRockPatch patch = inset_patch(rock, inset, ox, oy);
+        stamp_inset(rgba, rock, inset, patch);
         if (subpatch)
-            status = menu_rock_seam(rgba, (int)rock->width, (int)rock->height,
-                                    (MenuRockPatch){ox, oy, ox + (int)cw, oy + (int)ch});
+            status = menu_rock_seam(rgba, (int)rock->width, (int)rock->height, patch);
     }
     /* The whole stone, inset included, heals as one picture, so the patch and the rock stay one stone. */
     if (status == MOTECH_OK)
@@ -426,6 +455,25 @@ static int copy_font(const MoTechImage *const plain[], const UI_FontMetrics *met
 }
 
 /**
+ * Builds what a set derives from its loaded pictures and font: the backdrops, the ink, the shades and the program's own
+ * pictures, in that order, stopping at the first refusal.
+ * @param assets the assets, their art and menu font set
+ * @param vfs the mounted layers, or nullptr
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+static int build_derived(UI_Assets *assets, MoTechVfs *vfs)
+{
+    int status = build_backdrops(assets);
+    if (status == MOTECH_OK)
+        status = build_ink(assets);
+    if (status == MOTECH_OK)
+        status = build_shades(assets);
+    if (status == MOTECH_OK)
+        status = hold_builtins(assets, vfs);
+    return status;
+}
+
+/**
  * Frees every pixel buffer.
  * @param assets the assets
  */
@@ -528,6 +576,48 @@ static int load_hud_font(MoTechVfs *vfs, UI_Assets *assets)
 }
 
 /**
+ * Loads the PNG of each skin of the theme, which must have the size the theme gives it.
+ * @param vfs the vfs
+ * @param theme the theme
+ * @param assets the assets
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+static int load_skins(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets *assets)
+{
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
+        const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
+        const int status = Pack_ImageLoad(vfs, spec->pack_path, &assets->skin_pixels[i]);
+        if (status != MOTECH_OK)
+            return status;
+        const Pack_Image *pixels = &assets->skin_pixels[i];
+        const bool sized = pixels->width == (uint32_t)spec->width && pixels->height == (uint32_t)spec->height;
+        if (!sized)
+            return MOTECH_ERR_FORMAT;
+        assets->skin[i] = (MoTechImage){pixels->width, pixels->height, pixels->rgba};
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Loads the wallpaper pictures.
+ * @param vfs the vfs
+ * @param assets the assets
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+static int load_art(MoTechVfs *vfs, UI_Assets *assets)
+{
+    static const char *const art_path[UI_ART_COUNT] = {UI_ART_ROCK_PATH, UI_ART_ROCK_INSET_PATH};
+    for (int i = 0; i < UI_ART_COUNT; i++) {
+        const int status = Pack_ImageLoad(vfs, art_path[i], &assets->art_pixels[i]);
+        if (status != MOTECH_OK)
+            return status;
+        assets->art[i] = (MoTechImage){assets->art_pixels[i].width, assets->art_pixels[i].height,
+                                       assets->art_pixels[i].rgba};
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Reads and decodes the PNG of each skin of the theme and the font banks through Pack_ImageLoad.
  * @param vfs the vfs
  * @param theme the theme
@@ -542,21 +632,9 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
     UI_Assets *assets = calloc(1, sizeof *assets);
     if (!assets)
         return MOTECH_ERR_NOMEM;
-    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
-        const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
-        int status = Pack_ImageLoad(vfs, spec->pack_path, &assets->skin_pixels[i]);
-        if (status == MOTECH_OK && (assets->skin_pixels[i].width != (uint32_t)spec->width ||
-                                    assets->skin_pixels[i].height != (uint32_t)spec->height))
-            status = MOTECH_ERR_FORMAT;
-        if (status != MOTECH_OK) {
-            UI_AssetsFree(assets);
-            return status;
-        }
-        assets->skin[i] = (MoTechImage){assets->skin_pixels[i].width, assets->skin_pixels[i].height,
-                                        assets->skin_pixels[i].rgba};
-    }
-    int status = load_font(vfs, UI_FONT_PATH, false, UI_FONT_METRICS_PATH, &assets->font_banks,
-                           &assets->font);
+    int status = load_skins(vfs, theme, assets);
+    if (status == MOTECH_OK)
+        status = load_font(vfs, UI_FONT_PATH, false, UI_FONT_METRICS_PATH, &assets->font_banks, &assets->font);
     if (status == MOTECH_OK) {
         /* The thin title prompt font, Archive Font 1, is as required as the menu font: a missing file fails the load. */
         status = load_font(vfs, UI_PROMPT_FONT_PATH, true, UI_PROMPT_FONT_METRICS_PATH,
@@ -565,21 +643,10 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
     }
     if (status == MOTECH_OK)
         status = load_hud_font(vfs, assets);
-    static const char *const art_path[UI_ART_COUNT] = {UI_ART_ROCK_PATH, UI_ART_ROCK_INSET_PATH};
-    for (int i = 0; status == MOTECH_OK && i < UI_ART_COUNT; i++) {
-        status = Pack_ImageLoad(vfs, art_path[i], &assets->art_pixels[i]);
-        if (status == MOTECH_OK)
-            assets->art[i] = (MoTechImage){assets->art_pixels[i].width, assets->art_pixels[i].height,
-                                           assets->art_pixels[i].rgba};
-    }
     if (status == MOTECH_OK)
-        status = build_backdrops(assets);
+        status = load_art(vfs, assets);
     if (status == MOTECH_OK)
-        status = build_ink(assets);
-    if (status == MOTECH_OK)
-        status = build_shades(assets);
-    if (status == MOTECH_OK)
-        status = hold_builtins(assets, vfs);
+        status = build_derived(assets, vfs);
     if (status != MOTECH_OK) {
         UI_AssetsFree(assets);
         return status;
@@ -623,7 +690,9 @@ int UI_AssetsFontMetrics(MoTechVfs *vfs, const char *path, UI_FontMetrics *out)
 int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage *const font_banks[],
                     const UI_FontMetrics *font_metrics, const MoTechImage art[UI_ART_COUNT], UI_Assets **out)
 {
-    if (!skins || !font_banks || !font_metrics || !art || !out)
+    const bool pictured = skins && art;
+    const bool lettered = font_banks && font_metrics;
+    if (!pictured || !lettered || !out)
         return MOTECH_ERR_INVALID;
     *out = nullptr;
     UI_Assets *assets = calloc(1, sizeof *assets);
@@ -641,13 +710,7 @@ int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage 
     if (status == MOTECH_OK)
         status = copy_font(font_banks, font_metrics, &assets->font_banks, &assets->font);
     if (status == MOTECH_OK)
-        status = build_backdrops(assets);
-    if (status == MOTECH_OK)
-        status = build_ink(assets);
-    if (status == MOTECH_OK)
-        status = build_shades(assets);
-    if (status == MOTECH_OK)
-        status = hold_builtins(assets, nullptr);
+        status = build_derived(assets, nullptr);
     if (status != MOTECH_OK) {
         UI_AssetsFree(assets);
         return status;
@@ -725,9 +788,11 @@ static const char *image_path(const char *key, char menu[96])
         return snprintf(menu, 96, "textures/ui/%s.png", key) < 96 ? menu : nullptr;
     char *end = nullptr;
     const long number = strtol(key + 5, &end, 10);
+    const bool numbered = end != key + 5 && *end == '\0';
     if (is_arms(key))
-        return end == key + 5 || *end != '\0' || number > INT_MAX ? nullptr : Pack_ArsenalPicture((int)number);
-    if (end == key + 5 || *end != '\0' || number < PACK_CHARACTER_FIRST || number > PACK_CHARACTER_LAST)
+        return !numbered || number > INT_MAX ? nullptr : Pack_ArsenalPicture((int)number);
+    const bool cast = number >= PACK_CHARACTER_FIRST && number <= PACK_CHARACTER_LAST;
+    if (!numbered || !cast)
         return nullptr;
     const Pack_Character *character = Pack_CastByNumber((int)number);
     return character ? character->portrait : nullptr;

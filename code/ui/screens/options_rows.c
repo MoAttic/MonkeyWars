@@ -742,39 +742,65 @@ static bool limit_held(const char *text, MoTechFrameLimit *out) {
 }
 
 /**
+ * Finds the listed window size in force.
+ * @param text Text of the width cvar.
+ * @return The entry, or -1 for a size that is none of them.
+ */
+static int size_index(const char *text) {
+    long number, height;
+    if (!parse_whole(text, &number) || !cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height))
+        return -1;
+    for (int i = 0; i < s_size_count; ++i)
+        if ((long)s_sizes[i].width == number && (long)s_sizes[i].height == height)
+            return i;
+    return -1;
+}
+
+/**
+ * Finds the VERTICAL SYNC entry in force.
+ * @param text Text of the sync cvar.
+ * @return The entry, or -1 for a pair that is none of them.
+ */
+static int sync_index(const char *text) {
+    const MoTechCvar *vrr = motech_cvar_find(s_bind.cvars, SYS_CVAR_VRR);
+    for (int i = 0; vrr && i < SYNC_COUNT; ++i)
+        if (!strcmp(text, k_syncs[i].vsync) && !strcmp(vrr->string, k_syncs[i].vrr))
+            return i;
+    return -1;
+}
+
+/**
+ * Finds the listed frame limit in force.
+ * @param text Text of the cap cvar.
+ * @return The entry, or -1 for a limit that is none of them.
+ */
+static int limit_index(const char *text) {
+    MoTechFrameLimit held;
+    if (!limit_held(text, &held))
+        return -1;
+    for (int i = 0; i < s_limit_count; ++i)
+        if (s_limits[i].kind == held.kind && s_limits[i].hz == held.hz)
+            return i;
+    return -1;
+}
+
+/**
  * Finds the entry an output row stands on.
  * @param row Output row.
  * @param text Text of its cvar.
  * @return The entry, or -1 for a setting that is none of them.
  */
 static int output_index(const OptRow *row, const char *text) {
-    long number, height;
+    long number;
     switch ((int)row->kind) {
     case OPT_ROW_RESOLUTION:
-        if (!parse_whole(text, &number) || !cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height))
-            return -1;
-        for (int i = 0; i < s_size_count; ++i)
-            if ((long)s_sizes[i].width == number && (long)s_sizes[i].height == height)
-                return i;
-        return -1;
-    case OPT_ROW_SYNC: {
-        const MoTechCvar *vrr = motech_cvar_find(s_bind.cvars, SYS_CVAR_VRR);
-        for (int i = 0; vrr && i < SYNC_COUNT; ++i)
-            if (!strcmp(text, k_syncs[i].vsync) && !strcmp(vrr->string, k_syncs[i].vrr))
-                return i;
-        return -1;
-    }
+        return size_index(text);
+    case OPT_ROW_SYNC:
+        return sync_index(text);
     case OPT_ROW_ANTIALIAS:
         return antialias_index(text);
-    case OPT_ROW_FRAME_LIMIT: {
-        MoTechFrameLimit held;
-        if (!limit_held(text, &held))
-            return -1;
-        for (int i = 0; i < s_limit_count; ++i)
-            if (s_limits[i].kind == held.kind && s_limits[i].hz == held.hz)
-                return i;
-        return -1;
-    }
+    case OPT_ROW_FRAME_LIMIT:
+        return limit_index(text);
     default:
         return parse_whole(text, &number) && number >= 0 && number < s_outputs.monitor_count ? (int)number : -1;
     }
@@ -940,6 +966,24 @@ static int desktop_label(char *out, size_t capacity) {
 }
 
 /**
+ * Writes the value text of the resolution row.
+ * @param set Text of the width cvar.
+ * @param out Destination text.
+ * @param capacity Byte capacity of out.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a size that cannot be read.
+ */
+static int resolution_value(const char *set, char *out, size_t capacity) {
+    long number, height;
+    if (!windowed())
+        return desktop_label(out, capacity);
+    if (!parse_whole(set, &number) || !cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height))
+        return MOTECH_ERR_INVALID;
+    if (!number && !height)
+        return value_text(out, capacity, "AUTO");
+    return value_text(out, capacity, "%ldX%ld", number, height);
+}
+
+/**
  * Writes the value text of an output row.
  * @param row Output row.
  * @param set Text of its cvar.
@@ -950,16 +994,10 @@ static int desktop_label(char *out, size_t capacity) {
 static int output_value(const OptRow *row, const char *set, char *out, size_t capacity) {
     char name[OUTPUT_SHOWN + 1];
     const int index = output_index(row, set);
-    long number, height;
+    long number;
     switch ((int)row->kind) {
     case OPT_ROW_RESOLUTION:
-        if (!windowed())
-            return desktop_label(out, capacity);
-        if (!parse_whole(set, &number) || !cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height))
-            return MOTECH_ERR_INVALID;
-        if (!number && !height)
-            return value_text(out, capacity, "AUTO");
-        return value_text(out, capacity, "%ldX%ld", number, height);
+        return resolution_value(set, out, capacity);
     case OPT_ROW_SYNC:
         if (index < 0)
             return MOTECH_ERR_INVALID; /* to follow a variable display without waiting for it is no setting */
@@ -1097,34 +1135,43 @@ static int mod_value(const OptRow *row, char *out, size_t capacity) {
     return value_text(out, capacity, "%s", now == PACK_SWITCH_OFF ? "OFF" : "ON");
 }
 
-int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
-    if (!row || !out || !capacity)
-        return MOTECH_ERR_INVALID;
-    out[0] = 0;
-    if (row->kind == OPT_ROW_CREDIT) {
-        if (!s_bound)
-            return MOTECH_ERR_NOT_FOUND;
-        /* The cartridge pads its headings with spaces to the middle. A label is centred, so the words alone are shown. */
-        const char *line = s_bind.credits_line(s_credits_top + row->target);
-        return line ? value_text(out, capacity, "%s", line + strspn(line, " ")) : MOTECH_OK;
-    }
-    if (row->kind == OPT_ROW_CHEAT) {
-        if (!s_bound)
-            return MOTECH_ERR_NOT_FOUND;
-        return value_text(out, capacity, "%s", s_bind.cheat_is_on(row->target) ? "ON" : "OFF");
-    }
-    if (row->kind == OPT_ROW_MOD_UNLOCK) {
-        return mod_value(row, out, capacity);
-    }
-    if (!row->cvar)
-        return MOTECH_OK;
-    MoTechAudioOptions *table;
-    const bool hardware = row->kind == OPT_ROW_AUDIO && !row->labels;
-    if (hardware || row_option(row, &table))
-        return audio_value(row, out, capacity);
-    const MoTechCvar *var = row_cvar(row);
-    if (!var)
+/**
+ * Writes the line of a credits row.
+ * @param row Credits row.
+ * @param out Destination text.
+ * @param capacity Byte capacity of out.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND unbound or the status of the text.
+ */
+static int credit_value(const OptRow *row, char *out, size_t capacity) {
+    if (!s_bound)
         return MOTECH_ERR_NOT_FOUND;
+    /* The cartridge pads its headings with spaces to the middle. A label is centred, so the words alone are shown. */
+    const char *line = s_bind.credits_line(s_credits_top + row->target);
+    return line ? value_text(out, capacity, "%s", line + strspn(line, " ")) : MOTECH_OK;
+}
+
+/**
+ * Writes the switch of a cheat row.
+ * @param row Cheat row.
+ * @param out Destination text.
+ * @param capacity Byte capacity of out.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND unbound or the status of the text.
+ */
+static int cheat_value(const OptRow *row, char *out, size_t capacity) {
+    if (!s_bound)
+        return MOTECH_ERR_NOT_FOUND;
+    return value_text(out, capacity, "%s", s_bind.cheat_is_on(row->target) ? "ON" : "OFF");
+}
+
+/**
+ * Writes the value text of a row that shows its saved setting.
+ * @param row Row with a registered cvar.
+ * @param var That cvar.
+ * @param out Destination text.
+ * @param capacity Byte capacity of out.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a setting that cannot be read.
+ */
+static int setting_value(const OptRow *row, const MoTechCvar *var, char *out, size_t capacity) {
     if (row->kind == OPT_ROW_AUDIO_LEVEL) {
         return value_text(out, capacity, "%d%%", (int)(volume_saved(row) * 100.0f + 0.5f));
     }
@@ -1140,6 +1187,28 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
     }
     const int index = choice_index(row, var->string);
     return index < 0 ? MOTECH_ERR_INVALID : value_text(out, capacity, "%s", row->labels[index]);
+}
+
+int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
+    if (!row || !out || !capacity)
+        return MOTECH_ERR_INVALID;
+    out[0] = 0;
+    if (row->kind == OPT_ROW_CREDIT)
+        return credit_value(row, out, capacity);
+    if (row->kind == OPT_ROW_CHEAT)
+        return cheat_value(row, out, capacity);
+    if (row->kind == OPT_ROW_MOD_UNLOCK)
+        return mod_value(row, out, capacity);
+    if (!row->cvar)
+        return MOTECH_OK;
+    MoTechAudioOptions *table;
+    const bool hardware = row->kind == OPT_ROW_AUDIO && !row->labels;
+    if (hardware || row_option(row, &table))
+        return audio_value(row, out, capacity);
+    const MoTechCvar *var = row_cvar(row);
+    if (!var)
+        return MOTECH_ERR_NOT_FOUND;
+    return setting_value(row, var, out, capacity);
 }
 
 /**
@@ -1219,8 +1288,94 @@ static int preset_apply(const OptPresetValue *preset) {
     return MOTECH_OK;
 }
 
-int Options_RowAdjust(const OptRow *row, int delta) {
+/**
+ * Turns an output row to its next entry.
+ * @param row Output row.
+ * @param set Text of its cvar.
+ * @param delta Minus one or one.
+ * @return MOTECH_OK or the refusal.
+ */
+static int output_adjust(const OptRow *row, const char *set, int delta) {
+    const int read = outputs_read();
+    if (read != MOTECH_OK)
+        return read;
+    if (row_disabled(row))
+        return MOTECH_ERR_UNSUPPORTED;
+    const int entries = output_count(row);
+    const int at = output_index(row, set);
+    /* A setting that is no entry, such as a device unplugged since, turns to the first one. */
+    int next;
+    if (row->kind == OPT_ROW_RESOLUTION)
+        next = size_next(delta);
+    else if (row->kind == OPT_ROW_FRAME_LIMIT)
+        next = limit_next(row, set, delta);
+    else
+        next = at < 0 ? 0 : (at + delta + entries) % entries;
+    return next < 0 ? MOTECH_ERR_INVALID : output_store(row, next);
+}
+
+/**
+ * Turns a slider of a cvar by one step.
+ * @param row Range row.
+ * @param set Text of its cvar.
+ * @param delta Minus one or one.
+ * @return MOTECH_OK or the refusal.
+ */
+static int range_adjust(const OptRow *row, const char *set, int delta) {
     char text[OPT_VALUE_BYTES];
+    long number;
+    if (!parse_whole(set, &number))
+        return MOTECH_ERR_INVALID;
+    number += (long)delta * row->step;
+    if (number < row->min)
+        number = row->min;
+    else if (number > row->max)
+        number = row->max;
+    return Com_Format(text, sizeof text, "%ld", number) ? row_store(row, text) : MOTECH_ERR_INVALID;
+}
+
+/**
+ * Turns a row of labels by one.
+ * @param row Row table entry.
+ * @param set Text of its cvar.
+ * @param delta Minus one or one.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a row with no labels to turn.
+ */
+static int label_adjust(const OptRow *row, const char *set, int delta) {
+    char text[OPT_VALUE_BYTES];
+    if (row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE && row->kind != OPT_ROW_AUDIO)
+        return MOTECH_ERR_INVALID;
+    const int count = choice_count(row);
+    if (!count)
+        return MOTECH_ERR_INVALID;
+    int index = choice_index(row, set);
+    /* A choice cvar that holds no choice yet starts at its first label. */
+    index = index < 0 ? 0 : (index + delta + count) % count;
+    if (row->values)
+        return row_store(row, row->values[index]);
+    return Com_Format(text, sizeof text, "%d", index) ? row_store(row, text) : MOTECH_ERR_INVALID;
+}
+
+/**
+ * Turns a row that keeps its setting in a cvar.
+ * @param row Row table entry.
+ * @param delta Minus one or one.
+ * @return MOTECH_OK or the refusal.
+ */
+static int setting_adjust(const OptRow *row, int delta) {
+    if (!is_output(row) && row_disabled(row))
+        return MOTECH_ERR_UNSUPPORTED;
+    const MoTechCvar *var = row_cvar(row);
+    if (!var)
+        return MOTECH_ERR_NOT_FOUND;
+    if (is_output(row))
+        return output_adjust(row, var->string, delta);
+    if (row->kind == OPT_ROW_RANGE)
+        return range_adjust(row, var->string, delta);
+    return label_adjust(row, var->string, delta);
+}
+
+int Options_RowAdjust(const OptRow *row, int delta) {
     if (!row || !s_bound)
         return MOTECH_ERR_INVALID;
     if (delta != -1 && delta != 1)
@@ -1238,51 +1393,7 @@ int Options_RowAdjust(const OptRow *row, int delta) {
         return motech_audio_options_nudge(table, row->cvar, delta);
     if (row->kind == OPT_ROW_AUDIO_LEVEL)
         return volume_save(row, (int)(volume_saved(row) * (float)VOLUME_STEPS + 0.5f) + delta);
-    if (!is_output(row) && row_disabled(row))
-        return MOTECH_ERR_UNSUPPORTED;
-    const MoTechCvar *var = row_cvar(row);
-    if (!var)
-        return MOTECH_ERR_NOT_FOUND;
-    if (is_output(row)) {
-        const int read = outputs_read();
-        if (read != MOTECH_OK)
-            return read;
-        if (row_disabled(row))
-            return MOTECH_ERR_UNSUPPORTED;
-        const int entries = output_count(row);
-        const int at = output_index(row, var->string);
-        /* A setting that is no entry, such as a device unplugged since, turns to the first one. */
-        int next;
-        if (row->kind == OPT_ROW_RESOLUTION)
-            next = size_next(delta);
-        else if (row->kind == OPT_ROW_FRAME_LIMIT)
-            next = limit_next(row, var->string, delta);
-        else
-            next = at < 0 ? 0 : (at + delta + entries) % entries;
-        return next < 0 ? MOTECH_ERR_INVALID : output_store(row, next);
-    }
-    if (row->kind == OPT_ROW_RANGE) {
-        long number;
-        if (!parse_whole(var->string, &number))
-            return MOTECH_ERR_INVALID;
-        number += (long)delta * row->step;
-        if (number < row->min)
-            number = row->min;
-        else if (number > row->max)
-            number = row->max;
-        return Com_Format(text, sizeof text, "%ld", number) ? row_store(row, text) : MOTECH_ERR_INVALID;
-    }
-    if (row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE && row->kind != OPT_ROW_AUDIO)
-        return MOTECH_ERR_INVALID;
-    const int count = choice_count(row);
-    if (!count)
-        return MOTECH_ERR_INVALID;
-    int index = choice_index(row, var->string);
-    /* A choice cvar that holds no choice yet starts at its first label. */
-    index = index < 0 ? 0 : (index + delta + count) % count;
-    if (row->values)
-        return row_store(row, row->values[index]);
-    return Com_Format(text, sizeof text, "%d", index) ? row_store(row, text) : MOTECH_ERR_INVALID;
+    return setting_adjust(row, delta);
 }
 
 int Options_RowIndex(const OptRow *row) {
@@ -1292,8 +1403,75 @@ int Options_RowIndex(const OptRow *row) {
     return var ? choice_index(row, var->string) : -1;
 }
 
-int Options_RowSetLevel(const OptRow *row, float level) {
+/**
+ * Sets an output row straight to a level of its list.
+ * @param row Output row.
+ * @param level A level from 0 to 1.
+ * @return MOTECH_OK or the refusal.
+ */
+static int output_set_level(const OptRow *row, float level) {
+    const int read = outputs_read();
+    if (read != MOTECH_OK)
+        return read;
+    if (row_disabled(row))
+        return MOTECH_ERR_UNSUPPORTED;
+    return output_store(row, (int)(level * (float)(output_count(row) - 1) + 0.5f));
+}
+
+/**
+ * Sets a slider of a cvar to a level of its range, on a step.
+ * @param row Range row.
+ * @param level A level from 0 to 1.
+ * @return MOTECH_OK or the refusal.
+ */
+static int range_set_level(const OptRow *row, float level) {
     char text[OPT_VALUE_BYTES];
+    if (row->step <= 0 || row->max <= row->min)
+        return MOTECH_ERR_INVALID;
+    long number = row->min + (long)(level * (float)(row->max - row->min) / (float)row->step + 0.5f) * row->step;
+    number = number > row->max ? row->max : number;
+    return Com_Format(text, sizeof text, "%ld", number) ? row_store(row, text) : MOTECH_ERR_INVALID;
+}
+
+/**
+ * Sets a row of labels to the label a level stands on.
+ * @param row Row table entry.
+ * @param level A level from 0 to 1.
+ * @return MOTECH_OK or the refusal.
+ */
+static int label_set_level(const OptRow *row, float level) {
+    char text[OPT_VALUE_BYTES];
+    const int count = choice_count(row);
+    if (!count)
+        return MOTECH_ERR_INVALID;
+    const int index = (int)(level * (float)(count - 1) + 0.5f);
+    if (row->values)
+        return row_store(row, row->values[index]);
+    return Com_Format(text, sizeof text, "%d", index) ? row_store(row, text) : MOTECH_ERR_INVALID;
+}
+
+/**
+ * Sets a row that keeps its setting in a cvar.
+ * @param row Row table entry.
+ * @param level A level from 0 to 1.
+ * @return MOTECH_OK or the refusal.
+ */
+static int setting_set_level(const OptRow *row, float level) {
+    const bool levelled = row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_AUDIO || is_choice(row);
+    if (!levelled && !is_output(row))
+        return MOTECH_ERR_INVALID;
+    if (!is_output(row) && row_disabled(row))
+        return MOTECH_ERR_UNSUPPORTED;
+    if (!row_cvar(row))
+        return MOTECH_ERR_NOT_FOUND;
+    if (is_output(row))
+        return output_set_level(row, level);
+    if (row->kind == OPT_ROW_RANGE)
+        return range_set_level(row, level);
+    return label_set_level(row, level);
+}
+
+int Options_RowSetLevel(const OptRow *row, float level) {
     const bool inside = level >= 0.0f && level <= 1.0f; /* false for a level that is no number */
     if (!row || !s_bound || !inside)
         return MOTECH_ERR_INVALID;
@@ -1308,35 +1486,7 @@ int Options_RowSetLevel(const OptRow *row, float level) {
         return audio_set_level(row, level);
     if (row->kind == OPT_ROW_AUDIO_LEVEL)
         return volume_save(row, (int)(level * (float)VOLUME_STEPS + 0.5f));
-    const bool levelled = row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_AUDIO || is_choice(row);
-    if (!levelled && !is_output(row))
-        return MOTECH_ERR_INVALID;
-    if (!is_output(row) && row_disabled(row))
-        return MOTECH_ERR_UNSUPPORTED;
-    if (!row_cvar(row))
-        return MOTECH_ERR_NOT_FOUND;
-    if (is_output(row)) {
-        const int read = outputs_read();
-        if (read != MOTECH_OK)
-            return read;
-        if (row_disabled(row))
-            return MOTECH_ERR_UNSUPPORTED;
-        return output_store(row, (int)(level * (float)(output_count(row) - 1) + 0.5f));
-    }
-    if (row->kind == OPT_ROW_RANGE) {
-        if (row->step <= 0 || row->max <= row->min)
-            return MOTECH_ERR_INVALID;
-        long number = row->min + (long)(level * (float)(row->max - row->min) / (float)row->step + 0.5f) * row->step;
-        number = number > row->max ? row->max : number;
-        return Com_Format(text, sizeof text, "%ld", number) ? row_store(row, text) : MOTECH_ERR_INVALID;
-    }
-    const int count = choice_count(row);
-    if (!count)
-        return MOTECH_ERR_INVALID;
-    const int index = (int)(level * (float)(count - 1) + 0.5f);
-    if (row->values)
-        return row_store(row, row->values[index]);
-    return Com_Format(text, sizeof text, "%d", index) ? row_store(row, text) : MOTECH_ERR_INVALID;
+    return setting_set_level(row, level);
 }
 
 int Options_Save(void) {
@@ -1416,6 +1566,29 @@ static bool is_heard(const OptRow *row) {
 }
 
 /**
+ * Tells whether the cursor steps a row through values it shows.
+ * @param row Row table entry.
+ * @return True for the rows drawn as a choice.
+ */
+static bool is_stepped(const OptRow *row) {
+    switch ((int)row->kind) {
+    case OPT_ROW_TOGGLE:
+    case OPT_ROW_CHOICE:
+    case OPT_ROW_CHEAT:
+    case OPT_ROW_MOD_UNLOCK:
+    case OPT_ROW_RESOLUTION:
+    case OPT_ROW_FRAME_LIMIT:
+    case OPT_ROW_SYNC:
+    case OPT_ROW_MONITOR:
+    case OPT_ROW_ANTIALIAS:
+    case OPT_ROW_AUDIO:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/**
  * Gives the node of a row its kind and the key of its value.
  * @param row Row table entry.
  * @param value The key of its value.
@@ -1434,23 +1607,105 @@ static void row_shape(const OptRow *row, const char *value, MwuiNode *node) {
         node->say = is_heard(row) ? MWUI_SAY_LEVEL : MWUI_SAY_KIND;
         node->value_key = value;
         break;
-    case OPT_ROW_TOGGLE:
-    case OPT_ROW_CHOICE:
-    case OPT_ROW_CHEAT:
-    case OPT_ROW_MOD_UNLOCK:
-    case OPT_ROW_RESOLUTION:
-    case OPT_ROW_FRAME_LIMIT:
-    case OPT_ROW_SYNC:
-    case OPT_ROW_MONITOR:
-    case OPT_ROW_ANTIALIAS:
-    case OPT_ROW_AUDIO:
-        node->kind = MWUI_CHOICE;
-        node->value_key = value;
-        break;
     default:
         node->kind = MWUI_BUTTON;
+        if (is_stepped(row)) {
+            node->kind = MWUI_CHOICE;
+            node->value_key = value;
+        }
         break;
     }
+}
+
+/**
+ * Reads the outputs of the machine for a page that shows one.
+ * @param page Page table.
+ * @return False for a page whose outputs cannot be read.
+ */
+static bool outputs_ready(const OptPage *page) {
+    for (int i = 0; i < page->count; ++i)
+        if (is_output(&page->rows[i]))
+            return outputs_read() == MOTECH_OK;
+    return true;
+}
+
+/**
+ * Makes the node of one row.
+ * @param built Storage of the page.
+ * @param page Page table.
+ * @param i Index of the row.
+ * @param node Receives the node.
+ * @return False for a row with no words.
+ */
+static bool row_node(OptBuilt *built, const OptPage *page, int i, MwuiNode *node) {
+    const OptRow *row = &page->rows[i];
+    if (!Com_Format(built->vkey[i], sizeof built->vkey[i], "v%d", i))
+        return false;
+    /* A credits line is a label of the text the roll gives it, any other row has words of its own. */
+    const char *words = row->kind == OPT_ROW_CREDIT ? built->vkey[i] : Options_RowCaption(row);
+    if (!words)
+        return false;
+    *node = (MwuiNode){.id = i + 1, .text_key = words, .min_h = page->row_h, .letters = page->letters,
+                       .disabled = row_disabled(row)};
+    row_shape(row, built->vkey[i], node);
+    return true;
+}
+
+/** What the nodes of a page hold, as its rows are added. */
+typedef struct OptAdded {
+    int written; /* nodes so far */
+    int first;   /* the first row the cursor stops on, 0 for none */
+    int last;    /* the last one */
+    bool keep;   /* whether the row the cursor was on is still there */
+} OptAdded;
+
+/**
+ * Adds the node of every row a tab shows, with the room above the group at the foot.
+ * @param built Storage of the page.
+ * @param page Page table.
+ * @param tab The tab that shows.
+ * @param kept The row the cursor was on.
+ * @param added What the page holds, updated.
+ * @return False for a row with no words.
+ */
+static bool add_rows(OptBuilt *built, const OptPage *page, int tab, int kept, OptAdded *added) {
+    bool footed = false;
+    for (int i = 0; i < page->count; ++i) {
+        const OptRow *row = &page->rows[i];
+        if (!tab_shows(page, row, tab))
+            continue;
+        if (row->foot && !footed) {
+            built->kids[added->written++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = foot_room(page, tab)};
+            footed = true;
+        }
+        MwuiNode *node = &built->kids[added->written++];
+        if (!row_node(built, page, i, node))
+            return false;
+        if (!node->id || node->disabled)
+            continue;
+        added->first = added->first ? added->first : node->id;
+        added->last = node->id;
+        added->keep = added->keep || node->id == kept;
+    }
+    return true;
+}
+
+/**
+ * Picks the row a built page focuses.
+ * @param page Page table.
+ * @param added What the page holds.
+ * @param kept The row the cursor was on.
+ * @param tabs The tab count of the page.
+ * @return The id to focus, 0 for none.
+ */
+static int page_focus(const OptPage *page, const OptAdded *added, int kept, int tabs) {
+    if (added->keep)
+        return kept;
+    if (page->start_on_back)
+        return added->last;
+    if (added->first)
+        return added->first;
+    return tabs > 0 ? OPT_TAB_ID : 0;
 }
 
 const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
@@ -1463,58 +1718,21 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
     const int tabs = Options_TabCount(page);
     const int active_tab = active_tab_of(page);
     const int kept = focus_id ? *focus_id : 0;
-    int written = 0;
-    int first = 0;
-    int last = 0;
-    bool keep = kept == OPT_TAB_ID && tabs > 0;
-    bool footed = false;
+    OptAdded added = {.keep = kept == OPT_TAB_ID && tabs > 0};
     built->page = page;
-    for (int i = 0; i < page->count; ++i)
-        if (is_output(&page->rows[i])) {
-            if (outputs_read() != MOTECH_OK)
-                return nullptr;
-            break;
-        }
+    if (!outputs_ready(page))
+        return nullptr;
     if (tabs > 0) {
         const char *name = Options_TabName(page, active_tab);
-        built->kids[written++] = (MwuiNode){.kind = MWUI_TABS, .id = OPT_TAB_ID, .text_key = name};
-        built->kids[written++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_SUBPAGE_HEAD_GAP};
+        built->kids[added.written++] = (MwuiNode){.kind = MWUI_TABS, .id = OPT_TAB_ID, .text_key = name};
+        built->kids[added.written++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_SUBPAGE_HEAD_GAP};
     }
-    for (int i = 0; i < page->count; ++i) {
-        const OptRow *row = &page->rows[i];
-        if (!tab_shows(page, row, active_tab))
-            continue;
-        if (row->foot && !footed) {
-            built->kids[written++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = foot_room(page, active_tab)};
-            footed = true;
-        }
-        MwuiNode *node = &built->kids[written++];
-        if (!Com_Format(built->vkey[i], sizeof built->vkey[i], "v%d", i))
-            return nullptr;
-        /* A credits line is a label of the text the roll gives it, any other row has words of its own. */
-        const char *words = row->kind == OPT_ROW_CREDIT ? built->vkey[i] : Options_RowCaption(row);
-        if (!words)
-            return nullptr;
-        *node = (MwuiNode){.id = i + 1, .text_key = words, .min_h = page->row_h, .letters = page->letters,
-                           .disabled = row_disabled(row)};
-        row_shape(row, built->vkey[i], node);
-        if (!node->id || node->disabled)
-            continue;
-        first = first ? first : node->id;
-        last = node->id;
-        keep = keep || node->id == kept;
-    }
-    built->root = (MwuiNode){.kind = MWUI_PANEL, .min_w = page->min_w, .children = built->kids, .child_count = written,
+    if (!add_rows(built, page, active_tab, kept, &added))
+        return nullptr;
+    built->root = (MwuiNode){.kind = MWUI_PANEL, .min_w = page->min_w, .children = built->kids,
+                             .child_count = added.written,
                              .compact = page->row_h <= 0.0f}; /* the first page keeps its larger rows */
-    if (focus_id) {
-        if (keep)
-            *focus_id = kept;
-        else if (page->start_on_back)
-            *focus_id = last;
-        else if (first)
-            *focus_id = first;
-        else
-            *focus_id = tabs > 0 ? OPT_TAB_ID : 0;
-    }
+    if (focus_id)
+        *focus_id = page_focus(page, &added, kept, tabs);
     return &built->root;
 }

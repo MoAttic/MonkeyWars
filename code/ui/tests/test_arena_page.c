@@ -24,6 +24,7 @@
 #include "../screens/mode_words.h"
 #include "../screens/steel_square.h"
 #include "../ui_screen.h"
+#include "qcommon/com_format.h"
 
 enum { RECORDS = 201, PICTURE = 8, GLYPH_W = 9, GLYPH_CELL = 12, FONT_LINE = 10, FONT_BANKS = 7, MAX_IDS = 512 };
 
@@ -136,7 +137,7 @@ static UI_Assets *fixture_assets(void) {
     Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK, "the assets wrap the fixture");
     for (int i = 0; i < RECORDS; i++) {
         char key[8];
-        (void)snprintf(key, sizeof key, "%04d", i);
+        Com_Text(key, sizeof key, "%04d", i);
         pictures[i] = (MoTechImage){PICTURE, PICTURE, s_pictures[i]};
         Test_Check(UI_AssetsAddImage(assets, key, &pictures[i]) == MOTECH_OK, "one set holds the whole archive");
     }
@@ -447,7 +448,7 @@ static void check_plan(UI_Assets *assets) {
     Test_Check(UI_ScreenBind(assets, (MoTechVfs *)&vfs) == MOTECH_OK, "the assets are bound");
     Test_Check(UI_ScreenImageAdd("plan/64", &plan) == MOTECH_OK && UI_ScreenImageAdd("plan/64", &plan) == MOTECH_ERR_EXISTS,
                "a plan is added once");
-    (void)snprintf(match->plan, sizeof match->plan, "plan/64");
+    Com_Text(match->plan, sizeof match->plan, "plan/64");
     draw_page(assets, MATCH_SCREEN_MAPS, 1920.0f);
     Test_Check(s_plan_quads == 1, "the plan shows in the lower bay");
     match->plan[0] = '\0';

@@ -268,10 +268,12 @@ static int whole_object(const char *text)
             quoted = 1;
         } else if (*text == '{' || *text == '[') {
             ++depth;
-        } else if ((*text == '}' || *text == ']') && !--depth) {
-            ++text;
-            while (isspace((unsigned char)*text)) ++text;
-            return !*text;
+        } else if (*text == '}' || *text == ']') {
+            if (!--depth) {
+                ++text;
+                while (isspace((unsigned char)*text)) ++text;
+                return !*text;
+            }
         }
     }
     return 0;
@@ -1034,7 +1036,8 @@ static Verdict judge_run(const RunnerStats *stats)
         Com_Text(verdict.why, sizeof verdict.why, "no frame was measured");
     }
     const RunnerFloor *floor = scenario_floor(&verdict.passed, verdict.why, sizeof verdict.why);
-    if (verdict.passed && run.scenario->gated && floor && !runner_floor_met(floor, stats)) {
+    const bool judged = verdict.passed && run.scenario->gated;
+    if (judged && floor && !runner_floor_met(floor, stats)) {
         verdict.passed = 0;
         Com_Text(verdict.why, sizeof verdict.why, "FPS under the floor: min %.1f (floor %.1f), p1 %.1f (floor %.1f)",
                        stats->min_fps, floor->min_fps, stats->p1_fps, floor->p1_fps);
@@ -1249,7 +1252,7 @@ void RageRunner_Picture(void)
         }
     }
     if (window && run.last_picture_ns) {
-        if (window <= WINDOWS_MAX) window_picture(&run.windows[window - 1], now - run.last_picture_ns);
+        if (window > 0 && window <= WINDOWS_MAX) window_picture(&run.windows[window - 1], now - run.last_picture_ns);
         if (have_render) runner_render_add(&run.render_totals, &drawn);
         runner_frames_add(&run.frames, now - run.last_picture_ns);
         runner_series_add(&run.cpu_series, cpu_ms - run.last_cpu_ms);

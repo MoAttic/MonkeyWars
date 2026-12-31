@@ -84,8 +84,11 @@ static const MoTechCursorDecoder png_decoder = {.user = nullptr, .decode = decod
 
 int UI_CursorDownscale(const MoTechImage *source, int side, uint8_t *out)
 {
-    if (!source || !source->rgba || !out || side < 1 || source->width != source->height || (uint32_t)side > source->width ||
-        source->width > UI_CURSOR_ART_SIDE)
+    const bool given = source && source->rgba && out;
+    if (!given || side < 1)
+        return MOTECH_ERR_INVALID;
+    const bool square = source->width == source->height;
+    if (!square || (uint32_t)side > source->width || source->width > UI_CURSOR_ART_SIDE)
         return MOTECH_ERR_INVALID;
     /* In steps of one side-th of a source pixel, a source pixel is `side` long and an output pixel `from` long, so every
      * overlap is a whole number and an output pixel has the area from * from. */
@@ -249,8 +252,9 @@ static int load_style(MoTechVfs *vfs, UiCursorStyle style, MoTechCursorSet *set)
                                           (MoTechCursorHotspot){tip, tip});
     if (status != MOTECH_OK)
         return status;
-    if (set->normal.width != UI_CURSOR_ART_SIDE || set->normal.height != UI_CURSOR_ART_SIDE ||
-        set->hover.width != UI_CURSOR_ART_SIDE || set->hover.height != UI_CURSOR_ART_SIDE) {
+    const bool normal = set->normal.width == UI_CURSOR_ART_SIDE && set->normal.height == UI_CURSOR_ART_SIDE;
+    const bool hover = set->hover.width == UI_CURSOR_ART_SIDE && set->hover.height == UI_CURSOR_ART_SIDE;
+    if (!normal || !hover) {
         motech_cursor_unload(set);
         return MOTECH_ERR_FORMAT;
     }

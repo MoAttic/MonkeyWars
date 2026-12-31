@@ -23,6 +23,7 @@
 #include "../menu_rock.h"
 #include "../ui_assets.h"
 #include "../ui_text.h"
+#include "qcommon/com_format.h"
 
 enum { CELL_W = 24, CELL_H = 24, PITCH_W = CELL_W + 2 * UI_FONT_GUTTER, PITCH_H = CELL_H + 2 * UI_FONT_GUTTER };
 enum { MAX_QUADS = 64, LINE_HEIGHT = 20, SPACING = 2, VERTICAL_OFFSET = 3, BANKS = 3 };
@@ -276,7 +277,8 @@ static void check_own_cell(const MoTechImage *const banks[BANKS])
     UI_Font font;
     Test_Check(UI_FontInit(&font, banks, &m) == MOTECH_OK, "font");
     const MoTechColor white = {255, 255, 255, 255};
-    for (float box_h = 0.6f; box_h < 900.0f; box_h = box_h * 1.07f + 0.13f) {
+    float box_h = 0.6f;
+    while (box_h < 900.0f) {
         const UI_TextBox box = {0.0f, 0.0f, 20000.0f, box_h};
         float left, scale, glyph_h, top;
         Recorder rec = {0};
@@ -287,8 +289,9 @@ static void check_own_cell(const MoTechImage *const banks[BANKS])
                    "a line draws at every size");
         for (int i = 0; i < rec.quads; i++) {
             const unsigned index = (unsigned)line[i] - UI_FONT_FIRST;
-            const float cell_x = (float)(index % UI_FONT_COLUMNS * PITCH_W + UI_FONT_GUTTER);
-            const float cell_y = (float)(index / UI_FONT_COLUMNS * PITCH_H + UI_FONT_GUTTER);
+            const unsigned column = index % UI_FONT_COLUMNS, row = index / UI_FONT_COLUMNS;
+            const float cell_x = (float)(column * PITCH_W + UI_FONT_GUTTER);
+            const float cell_y = (float)(row * PITCH_H + UI_FONT_GUTTER);
             const float base = (float)m.baselines[index];
             const float y0 = roundf(top + base * scale), height = roundf(top + (base + (float)CELL_H) * scale) - y0;
             const MoTechRect dst = rec.dst[i], src = rec.src[i];
@@ -296,6 +299,7 @@ static void check_own_cell(const MoTechImage *const banks[BANKS])
             Test_Check(dst.h == height && src.h == (float)CELL_H, "a glyph shows every row of its cell");
             Test_Check(src.w == (float)m.widths[index], "a glyph shows its own columns");
         }
+        box_h = box_h * 1.07f + 0.13f;
     }
 }
 
@@ -322,7 +326,8 @@ static void check_neighbours(void)
                    "the atlas gets its gutters");
         held[i] = Bleed_Open(padded[i].rgba, padded[i].width, padded[i].height);
     }
-    const float column = A_CELL % UI_FONT_COLUMNS, row = A_CELL / UI_FONT_COLUMNS;
+    const unsigned cell_column = A_CELL % UI_FONT_COLUMNS, cell_row = A_CELL / UI_FONT_COLUMNS;
+    const float column = (float)cell_column, row = (float)cell_row;
     const BleedRect touching = {column / UI_FONT_COLUMNS, row / UI_FONT_ROWS, (column + 1.0f) / UI_FONT_COLUMNS,
                                 (row + 1.0f) / UI_FONT_ROWS};
     Test_Check(Bleed_Shows(&bare[0], &bare[1], touching, 50.0f, 50.0f), "cells side by side bleed under a filter");
@@ -515,9 +520,9 @@ static void check_metrics_file(void)
     static const char dir[] = "ui_test_metrics_scratch";
     Test_Check(mkdir(dir, 0700) == 0 || errno == EEXIST, "the scratch directory is made");
     char path[160];
-    (void)snprintf(path, sizeof path, "%s/data", dir);
+    Com_Text(path, sizeof path, "%s/data", dir);
     Test_Check(mkdir(path, 0700) == 0 || errno == EEXIST, "data dir");
-    (void)snprintf(path, sizeof path, "%s/%s", dir, UI_FONT_METRICS_PATH);
+    Com_Text(path, sizeof path, "%s/%s", dir, UI_FONT_METRICS_PATH);
     Test_Check(remove(path) == 0 || errno == ENOENT, "no metrics file is left over");
 
     MoTechVfs *vfs = motech_vfs_create();
@@ -533,7 +538,7 @@ static void check_metrics_file(void)
     fake_metrics(&m, BANKS);
     uint8_t bytes[UI_FONT_METRICS_BYTES + 1] = {0};
     encode_metrics(&m, bytes);
-    (void)snprintf(path, sizeof path, "%s/%s", dir, UI_FONT_METRICS_PATH);
+    Com_Text(path, sizeof path, "%s/%s", dir, UI_FONT_METRICS_PATH);
     write_file(path, bytes, UI_FONT_METRICS_BYTES - 1);
     Test_Check(UI_AssetsFontMetrics(vfs, UI_FONT_METRICS_PATH, &out) == MOTECH_ERR_FORMAT, "a short metrics file is refused");
     write_file(path, bytes, UI_FONT_METRICS_BYTES + 1);
@@ -549,7 +554,7 @@ static void check_metrics_file(void)
                "a load over a pack with no skins fails and returns nothing");
     motech_vfs_destroy(vfs);
     Test_Check(remove(path) == 0, "the metrics file is removed");
-    (void)snprintf(path, sizeof path, "%s/data", dir);
+    Com_Text(path, sizeof path, "%s/data", dir);
     Test_Check(rmdir(path) == 0 && rmdir(dir) == 0, "the scratch directories are removed");
 }
 

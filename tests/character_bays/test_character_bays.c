@@ -291,7 +291,7 @@ int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value
 s32 Graphu64_NextRandom(void);
 s32 Graphu64_NextRandom(void) {
     s_random = (s32)((u32)s_random * 1103515245u + 12345u);
-    return (s32)((u32)s_random >> 16);
+    return (s32)((u32)s_random >> 16U);
 }
 
 s32 Player_TestAchievementFlag7(void *profile, s32 character);
@@ -656,7 +656,7 @@ static void check_random(void) {
     memset(shown, 0, sizeof shown);
     Test_Check(watch(&menu, FIGHTERS, shown) == FIGHTERS && shown[UI_SELECT_ROSTER] == 1, "once it is there it has its turn");
 
-    s_open = 1u << 0 | 1u << 5; /* and the second row, which is always open */
+    s_open = 1u << 0U | 1u << 5U; /* and the second row, which is always open */
     memset(shown, 0, sizeof shown);
     (void)watch(&menu, 4 * FIGHTERS, shown);
     for (int i = 1; i < FIGHTERS; i++) {
@@ -688,7 +688,7 @@ static void check_pairs(void) {
     Test_Check(s_portraits == UI_SELECT_SEATS && s_fills == UI_SELECT_SEATS, "eight who are ready are all on show");
     menu.players[4].selectionState = 1;
     menu.players[4].bot = true;
-    s_unseen = 1U << 4;
+    s_unseen = 1U << 4U;
     reset();
     Menu_DrawCharacterPreviews(true);
     Test_Check(s_portraits == UI_SELECT_SEATS - 1, "a bot nobody chooses for yet does not show");
@@ -706,7 +706,7 @@ static void check_pairs(void) {
     menu.players[1].selectionState = 1;
     menu.players[1].bot = true;
     menu.players[5].selectionState = 0;
-    s_unseen = 1U | 1U << 1;
+    s_unseen = 1U | 1U << 1U;
     reset();
     Menu_DrawCharacterPreviews(true);
     for (int i = 0; i < s_portraits; i++) {

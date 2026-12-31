@@ -18,9 +18,9 @@
  */
 static inline void UI_PortraitKey(int portrait, char out[16]) {
     if (portrait >= PACK_PORTRAIT_FIRST) {
-        (void)snprintf(out, 16, "icon/%d", portrait - PACK_PORTRAIT_FIRST);
+        Com_Text(out, 16, "icon/%d", portrait - PACK_PORTRAIT_FIRST);
     } else {
-        (void)snprintf(out, 16, "%04d", portrait);
+        Com_Text(out, 16, "%04d", portrait);
     }
 }
 

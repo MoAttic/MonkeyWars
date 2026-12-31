@@ -60,8 +60,10 @@ uint8_t UI_FadeAlphaAt(uint8_t before, uint8_t now, double phase)
 
 int UI_FadeEmit(const MoTechRendererApi *renderer, float target_w, float target_h)
 {
-    if (!renderer || !renderer->draw_quad || !(target_w > 0.0f) || !(target_h > 0.0f) || !isfinite(target_w) ||
-        !isfinite(target_h))
+    const bool drawing = renderer && renderer->draw_quad;
+    const bool sized = target_w > 0.0f && target_h > 0.0f;
+    const bool finite = isfinite(target_w) && isfinite(target_h);
+    if (!drawing || !sized || !finite)
         return MOTECH_ERR_INVALID;
     pthread_mutex_lock(&g_lock);
     const bool seen = g_seen;

@@ -9,6 +9,7 @@
 #include "edge_support.h"
 #include "packaging/native/inst_png.h"
 
+#include <stdlib.h>
 #include <signal.h>
 #include <sys/wait.h>
 
@@ -52,6 +53,8 @@ EDGE_STUB(InstRomClass, inst_rom_load, InstRom *rom, const InstGame *game, const
     rom->dump = &game->dumps[0];
     rom->size = 16;
     rom->bytes = calloc(1, rom->size);
+    if (!rom->bytes)
+        abort();
     return rom->kind;
 }
 
@@ -72,6 +75,8 @@ EDGE_STUB(int, inst_assets_hud_font, const InstRom *rom, uint8_t **rgba, uint32_
     *width = 192;
     *height = 72;
     *rgba = calloc((size_t)192 * 72, 4);
+    if (!*rgba)
+        abort();
     memset(*rgba, 255, (size_t)192 * 72 * 4);
     memset(widths, 5, 96);
     return 0;

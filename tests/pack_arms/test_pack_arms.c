@@ -102,6 +102,9 @@ static int read_file(void *self, const char *path, size_t max, void **data, size
         return MOTECH_ERR_NOT_FOUND;
     }
     *data = calloc(1, TRACK_BYTES + 1);
+    if (!*data) {
+        return MOTECH_ERR_NOMEM;
+    }
     memcpy(*data, s_track, TRACK_BYTES);
     *size = TRACK_BYTES;
     return MOTECH_OK;
@@ -161,10 +164,16 @@ int Pack_ModelLoadPath(const MoTechVfs *vfs, const char *path, Pack_Model *out) 
     out->vertex_count = 3;
     out->vertices = calloc(3, sizeof *out->vertices);
     out->normals = calloc(3, sizeof *out->normals);
+    if (!out->vertices || !out->normals) {
+        return MOTECH_ERR_NOMEM;
+    }
     out->vertices[1].position[2] = 0.9f;
     out->vertices[2].position[1] = 0.2f;
     out->bone_count = bones;
     out->bind = calloc(bones + 1, sizeof *out->bind);
+    if (!out->bind) {
+        return MOTECH_ERR_NOMEM;
+    }
     for (uint32_t b = 0; b < bones; b++) {
         for (size_t i = 0; i < 4; i++) {
             out->bind[b][i * 5] = 1.0f;

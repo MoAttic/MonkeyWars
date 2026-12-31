@@ -162,12 +162,56 @@ int UI_FontInit(UI_Font *font, const MoTechImage *const banks[], const UI_FontMe
  */
 float UI_TextMeasure(const UI_Font *font, const char *line, float glyph_h)
 {
-    if (!font || font->metrics.line_height <= 0 || !line || !(glyph_h > 0.0f) || !isfinite(glyph_h))
+    const bool bound = font && font->metrics.line_height > 0;
+    const bool sized = glyph_h > 0.0f && isfinite(glyph_h);
+    if (!bound || !line || !sized)
         return -1.0f;
     float width = 0.0f;
     if (!archive_width(font, line, &width))
         return -1.0f;
     return width * glyph_h / (float)font->metrics.line_height;
+}
+
+/**
+ * Says whether a font can lay a line out.
+ * @param font the font, may be nullptr
+ * @return true for a font bound to cells with a line height
+ */
+static bool font_laid(const UI_Font *font)
+{
+    if (!font)
+        return false;
+    return font->cell_w && font->cell_h && font->metrics.line_height > 0;
+}
+
+/**
+ * Says whether every place a layout is written to is given.
+ * @param left the left
+ * @param scale the scale
+ * @param glyph_h the glyph box height
+ * @param top the top
+ * @return true when none is nullptr
+ */
+static bool layout_wanted(const float *left, const float *scale, const float *glyph_h, const float *top)
+{
+    const bool placed = left && top;
+    const bool sized = scale && glyph_h;
+    return placed && sized;
+}
+
+/**
+ * Says whether a box holds text.
+ * @param box the box
+ * @param box_w its width
+ * @param box_h its height
+ * @return true for a finite box of a positive size
+ */
+static bool box_usable(UI_TextBox box, float box_w, float box_h)
+{
+    const bool positive = box_w > 0.0f && box_h > 0.0f;
+    const bool finite_size = isfinite(box_w) && isfinite(box_h);
+    const bool finite_origin = isfinite(box.x0) && isfinite(box.y0);
+    return positive && finite_size && finite_origin;
 }
 
 /**
@@ -185,12 +229,11 @@ float UI_TextMeasure(const UI_Font *font, const char *line, float glyph_h)
 int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_TextAlign align, float *left, float *scale,
                   float *glyph_h, float *top)
 {
-    if (!font || !font->cell_w || !font->cell_h || font->metrics.line_height <= 0 || !line || line[0] == '\0' || !left ||
-        !scale || !glyph_h || !top || (unsigned)align > (unsigned)UI_TEXT_RIGHT)
+    const bool readable = font_laid(font) && line && line[0] != '\0';
+    if (!readable || !layout_wanted(left, scale, glyph_h, top) || (unsigned)align > (unsigned)UI_TEXT_RIGHT)
         return MOTECH_ERR_INVALID;
     const float box_w = box.x1 - box.x0, box_h = box.y1 - box.y0;
-    if (!(box_w > 0.0f) || !(box_h > 0.0f) || !isfinite(box_w) || !isfinite(box_h) || !isfinite(box.x0) ||
-        !isfinite(box.y0))
+    if (!box_usable(box, box_w, box_h))
         return MOTECH_ERR_INVALID;
     float archive = 0.0f;
     if (!archive_width(font, line, &archive))
@@ -240,7 +283,8 @@ static int bank_of(const UI_Font *font, UI_FontStyle style)
 int UI_TextEmitStyle(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
                      UI_TextAlign align, UI_FontStyle style, MoTechColor color)
 {
-    if (!font || !renderer || !renderer->draw_quad || !line)
+    const bool drawing = renderer && renderer->draw_quad;
+    if (!font || !drawing || !line)
         return MOTECH_ERR_INVALID;
     if (line[0] == '\0')
         return MOTECH_OK;
@@ -309,7 +353,9 @@ int UI_TextEmit(const UI_Font *font, const MoTechRendererApi *renderer, const ch
 int UI_TextEmitClipped(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
                        UI_TextAlign align, MoTechColor color, bool keep_tail)
 {
-    if (!font || !renderer || !line || !(box.x1 > box.x0) || !(box.y1 > box.y0))
+    const bool given = font && renderer && line;
+    const bool boxed = box.x1 > box.x0 && box.y1 > box.y0;
+    if (!given || !boxed)
         return MOTECH_ERR_INVALID;
     char buffer[UI_TEXT_CLIP_MAX];
     size_t length = strlen(line);

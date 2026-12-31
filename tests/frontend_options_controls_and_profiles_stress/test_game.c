@@ -97,6 +97,8 @@ struct CacheResourceBlockView *Cache_AllocateResource(s32 unused, s32 bytes, u32
     (void)unused, (void)flags, (void)context;
     Test_Check(bytes > 0 && s_resources_held == 0, "one scratch buffer of a real size at a time");
     s_resource_data = malloc((size_t)bytes);
+    if (!s_resource_data)
+        abort();
     s_block.data = s_resource_data;
     s_resources_held = 1;
     return &s_block;

@@ -54,7 +54,9 @@ static inline bool preview_spin_sample(const PreviewSpinState *prev, const Previ
                                        PreviewSpinPose *out)
 {
     float turn, wobble;
-    if (!prev || !curr || !out || motech_interp_angle((float)prev->turn, (float)curr->turn, alpha, &turn) != MOTECH_OK ||
+    if (!prev || !curr || !out)
+        return false;
+    if (motech_interp_angle((float)prev->turn, (float)curr->turn, alpha, &turn) != MOTECH_OK ||
         motech_interp_angle((float)prev->wobble, (float)curr->wobble, alpha, &wobble) != MOTECH_OK)
         return false;
     *out = (PreviewSpinPose){.turn = turn, .wave = sinf(wobble)};

@@ -116,8 +116,11 @@ static int drawer_layout(const UI_Assets *assets, float target_w, float target_h
                     .top = skin.dst_border.top,
                     .bottom = height - skin.dst_border.bottom,
                     .row_h = row_h};
-    for (float y = out->bottom - 2.0f * row_h; y >= out->top && out->rows < CONSOLE_ROWS_MAX; y -= row_h)
+    float y = out->bottom - 2.0f * row_h;
+    while (y >= out->top && out->rows < CONSOLE_ROWS_MAX) {
         ++out->rows;
+        y -= row_h;
+    }
     return MOTECH_OK;
 }
 

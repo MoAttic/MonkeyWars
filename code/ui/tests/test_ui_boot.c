@@ -604,7 +604,8 @@ static void memory_picture(const char *path, uint32_t width, uint32_t height, ui
 static void memory_metrics(const char *path)
 {
     uint8_t *bytes = calloc(1, UI_FONT_METRICS_BYTES);
-    Test_Check(bytes, path);
+    if (!bytes)
+        abort();
     memset(bytes, FONT1_INK + 2, UI_FONT_COUNT);
     bytes[0] = 4;
     uint8_t *tail = bytes + (size_t)UI_FONT_COUNT * 2u;
@@ -643,7 +644,8 @@ static UI_Assets *memory_assets(void)
         if (memory_find(spec->pack_path) >= 0)
             continue;
         uint8_t *clear = calloc((size_t)spec->width * (size_t)spec->height, 4u);
-        Test_Check(clear, spec->pack_path);
+        if (!clear)
+            abort();
         memory_picture(spec->pack_path, (uint32_t)spec->width, (uint32_t)spec->height, clear);
         free(clear);
     }
@@ -652,7 +654,8 @@ static UI_Assets *memory_assets(void)
     memory_metrics(UI_FONT_METRICS_PATH);
     memory_picture(UI_HUD_FONT_PATH, 384, 144, white);
     uint8_t *hud_widths = malloc(UI_FONT_COUNT);
-    Test_Check(hud_widths, "widths");
+    if (!hud_widths)
+        abort();
     memset(hud_widths, 16, UI_FONT_COUNT);
     memory_add(UI_HUD_FONT_WIDTHS_PATH, hud_widths, UI_FONT_COUNT);
     memory_picture(UI_ART_ROCK_PATH, 8, 8, white);

@@ -622,49 +622,64 @@ static void seed_fail(char *err, size_t size, const char *what, const char *valu
     if (err && size && !Com_Format(err, size, "%s: \"%s\"", what, value)) err[size - 1] = '\0'; /* a long value is cut */
 }
 
+/* The number of bots or of viewports of a seed. */
+static int seed_count(RunnerMatch *match, RunnerSeedKind kind, const char *value, char *err, size_t err_size)
+{
+    const bool bots = kind == RUNNER_SEED_BOTS;
+    const int min = bots ? RUNNER_DEMO_BOTS_MIN : 0;
+    const int max = bots ? (int)RUNNER_SEATS : (int)COM_MATCH_VIEWS;
+    int n = 0;
+    if (!Com_MatchParseInt(value, min, max, &n)) {
+        seed_fail(err, err_size, bots ? "bots take 2 to " COM_SEAT_MAX_TEXT : "viewports take 0 to " COM_SEAT_MAX_TEXT,
+                  value);
+        return 0;
+    }
+    if (bots) match->bots = n;
+    else match->viewports = n;
+    return 1;
+}
+
+static int seed_arena(RunnerMatch *match, const char *value, char *err, size_t err_size)
+{
+    const int level = Com_MatchLevelFind(value);
+    if (level < 0) {
+        seed_fail(err, err_size, "no such arena", value);
+        return 0;
+    }
+    match->level = level;
+    return 1;
+}
+
+static int seed_mode(RunnerMatch *match, const char *value, char *err, size_t err_size)
+{
+    const int mode = Com_MatchModeFind(value);
+    if (!mode) {
+        seed_fail(err, err_size, "no such mode", value);
+        return 0;
+    }
+    match->kind = mode;
+    return 1;
+}
+
 int runner_seed_apply(RunnerMatch *match, RunnerSeedKind kind, const char *value, char *err, size_t err_size)
 {
-    int n = 0;
     if (!match || !value || !*value) {
         seed_fail(err, err_size, "empty seed", value ? value : "");
         return 0;
     }
     switch (kind) {
     case RUNNER_SEED_BOTS:
-    case RUNNER_SEED_VIEWPORTS: {
-        const bool bots = kind == RUNNER_SEED_BOTS;
-        const int min = bots ? RUNNER_DEMO_BOTS_MIN : 0;
-        const int max = bots ? (int)RUNNER_SEATS : (int)COM_MATCH_VIEWS;
-        if (!Com_MatchParseInt(value, min, max, &n)) {
-            seed_fail(err, err_size,
-                      bots ? "bots take 2 to " COM_SEAT_MAX_TEXT : "viewports take 0 to " COM_SEAT_MAX_TEXT, value);
-            return 0;
-        }
-        if (kind == RUNNER_SEED_BOTS) match->bots = n;
-        else match->viewports = n;
-        return 1;
-    }
+    case RUNNER_SEED_VIEWPORTS:
+        return seed_count(match, kind, value, err, err_size);
     case RUNNER_SEED_ARENA:
-        n = Com_MatchLevelFind(value);
-        if (n < 0) {
-            seed_fail(err, err_size, "no such arena", value);
-            return 0;
-        }
-        match->level = n;
-        return 1;
+        return seed_arena(match, value, err, err_size);
     case RUNNER_SEED_CHARACTERS:
         return Com_MatchParseSeats(value, Com_MatchCharacterFind, match->characters, "no such character list", err,
                                    err_size);
     case RUNNER_SEED_LOADOUTS:
         return Com_MatchParseSeats(value, Com_MatchWeaponFind, match->loadouts, "no such weapon list", err, err_size);
     case RUNNER_SEED_MODE:
-        n = Com_MatchModeFind(value);
-        if (!n) {
-            seed_fail(err, err_size, "no such mode", value);
-            return 0;
-        }
-        match->kind = n;
-        return 1;
+        return seed_mode(match, value, err, err_size);
     case RUNNER_SEED_KINDS:
         break;
     }

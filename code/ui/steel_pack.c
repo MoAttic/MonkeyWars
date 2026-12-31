@@ -70,7 +70,9 @@ static const char *parse_int(const char *text, int *value)
     char *stop = nullptr;
     errno = 0;
     const long v = strtol(text, &stop, 10);
-    if (stop == text || errno == ERANGE || v < INT_MIN || v > INT_MAX)
+    const bool unread = stop == text || errno == ERANGE;
+    const bool outside = v < INT_MIN || v > INT_MAX;
+    if (unread || outside)
         return nullptr;
     *value = (int)v;
     return stop;
@@ -126,10 +128,12 @@ static const char *close_of(const char *at, const char *end, size_t *entries)
         } else if (*q == '{' || *q == '[') {
             if (++depth == 2 && *q == '{')
                 ++count;
-        } else if ((*q == '}' || *q == ']') && --depth == 0) {
-            if (entries)
-                *entries = count;
-            return q + 1;
+        } else if (*q == '}' || *q == ']') {
+            if (--depth == 0) {
+                if (entries)
+                    *entries = count;
+                return q + 1;
+            }
         }
     }
     return nullptr;
@@ -182,6 +186,18 @@ static bool read_tone(const char *tones, const char *end, const char *name, uint
     return true;
 }
 /**
+ * Reads the rectangle of an icon, stopping at the first number the object lacks.
+ * @return true when the object holds all four
+ * @param obj the obj
+ * @param obj_end the obj end
+ * @param rec the rec
+ */
+static bool read_rect(const char *obj, const char *obj_end, SteelIconRec *rec)
+{
+    const bool placed = read_int(obj, obj_end, "x", &rec->x) && read_int(obj, obj_end, "y", &rec->y);
+    return placed && read_int(obj, obj_end, "w", &rec->w) && read_int(obj, obj_end, "h", &rec->h);
+}
+/**
  * Parses the icon table of atlas.json.
  * @return a MoTechStatus
  * @param json the json
@@ -214,14 +230,27 @@ static int parse_icons(const char *json, const char *end, Loaded *l)
             return MOTECH_ERR_FORMAT;
         SteelIconRec *rec = &l->icons[n];
         rec->name = l->names[n];
-        if (!read_int(obj, obj_end, "x", &rec->x) || !read_int(obj, obj_end, "y", &rec->y) ||
-            !read_int(obj, obj_end, "w", &rec->w) || !read_int(obj, obj_end, "h", &rec->h))
+        if (!read_rect(obj, obj_end, rec))
             return MOTECH_ERR_FORMAT;
         p = obj_end;
     }
     l->pack.icons = l->icons;
     l->pack.icon_count = (int)count;
     return MOTECH_OK;
+}
+/**
+ * Reads the character of the quoted glyph name that starts at q, one letter or a backslash and one.
+ * @return false when the name does not close there
+ * @param q the opening quote
+ * @param ch receives the character
+ * @param after receives the closing quote
+ */
+static bool glyph_name(const char *q, char *ch, const char **after)
+{
+    const bool escaped = q[1] == '\\';
+    *ch = escaped ? q[2] : q[1];
+    *after = q + (escaped ? 3 : 2);
+    return **after == '"';
 }
 /**
  * Parses the glyph table of atlas.json.
@@ -245,10 +274,9 @@ static int parse_glyphs(const char *json, const char *end, Loaded *l)
         const char *q = strchr(g, '"');
         if (!q || glyphs_end - q < 4)
             return MOTECH_ERR_FORMAT;
-        const bool escaped = q[1] == '\\';
-        const char ch = escaped ? q[2] : q[1];
-        const char *after = q + (escaped ? 3 : 2);
-        if (*after != '"')
+        char ch;
+        const char *after;
+        if (!glyph_name(q, &ch, &after))
             return MOTECH_ERR_FORMAT;
         const char *obj = strchr(after + 1, '{');
         const char *obj_end = obj && obj < glyphs_end ? close_of(obj, glyphs_end, nullptr) : nullptr;
@@ -284,6 +312,32 @@ static int parse_meta(const char *json, Loaded *l)
     return status == MOTECH_OK ? parse_glyphs(json, end, l) : status;
 }
 /**
+ * Whether an icon lies inside the atlas and fits a cap.
+ * @return true when it does
+ * @param r the r
+ * @param atlas the atlas
+ */
+static bool icon_fits(const SteelIconRec *r, const Pack_Image *atlas)
+{
+    const bool wide = r->w >= 1 && r->w <= STEEL_CAP_MAX_W;
+    const bool tall = r->h >= 1 && r->h <= STEEL_CAP_H;
+    const bool placed = r->x >= 0 && r->y >= 0;
+    if (!wide || !tall || !placed)
+        return false;
+    return (int64_t)r->x + r->w <= (int64_t)atlas->width && (int64_t)r->y + r->h <= (int64_t)atlas->height;
+}
+/**
+ * Whether a glyph lies inside the font and fits a cap.
+ * @return true when it does
+ * @param g the g
+ * @param font the font
+ */
+static bool glyph_fits(const SteelGlyphRec *g, const Pack_Image *font)
+{
+    const bool wide = g->w >= 1 && g->w <= STEEL_CAP_MAX_W;
+    return wide && g->x >= 0 && (int64_t)g->x + g->w <= (int64_t)font->width;
+}
+/**
  * Whether the pictures hold everything the tables name. The renderer copies these rectangles into a buffer of
  * STEEL_CAP_MAX_W by STEEL_CAP_H texels, so one that reaches outside a picture or a cap is refused here, once.
  * @return true when every rectangle lies inside its picture and fits a cap
@@ -292,20 +346,15 @@ static int parse_meta(const char *json, Loaded *l)
 static bool pack_fits(const Loaded *l)
 {
     const uint32_t rows = STEEL_CAP_H;
-    if (l->pack.cap_h != STEEL_CAP_H || l->left.height != rows || l->mid.height != rows || l->right.height != rows ||
-        l->mid.width == 0)
+    const bool sliced = l->left.height == rows && l->mid.height == rows && l->right.height == rows;
+    if (l->pack.cap_h != STEEL_CAP_H || !sliced || l->mid.width == 0)
         return false;
-    for (int i = 0; i < l->pack.icon_count; ++i) {
-        const SteelIconRec *r = &l->icons[i];
-        if (r->w < 1 || r->w > STEEL_CAP_MAX_W || r->h < 1 || r->h > STEEL_CAP_H || r->x < 0 || r->y < 0 ||
-            (int64_t)r->x + r->w > (int64_t)l->atlas.width || (int64_t)r->y + r->h > (int64_t)l->atlas.height)
+    for (int i = 0; i < l->pack.icon_count; ++i)
+        if (!icon_fits(&l->icons[i], &l->atlas))
             return false;
-    }
-    for (int i = 0; i < l->pack.glyph_count; ++i) {
-        const SteelGlyphRec *g = &l->glyphs[i];
-        if (g->w < 1 || g->w > STEEL_CAP_MAX_W || g->x < 0 || (int64_t)g->x + g->w > (int64_t)l->font.width)
+    for (int i = 0; i < l->pack.glyph_count; ++i)
+        if (!glyph_fits(&l->glyphs[i], &l->font))
             return false;
-    }
     return true;
 }
 /**

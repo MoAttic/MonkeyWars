@@ -8,6 +8,7 @@
 #include <stdio.h>
 
 #include "ui/screens/console_page.h"
+#include "qcommon/com_format.h"
 
 /** The slots of a rack, and the pages that can wear the console: every options page and every player page. */
 enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = 2 * (1 + CONSOLE_RACK_NODES), ROOT_PAGES = CONSOLE_FRAME_PAGES + 2 };
@@ -45,7 +46,7 @@ static const char *record_key(int record) {
     if (record < 0 || record >= (int)(sizeof s_keys / sizeof s_keys[0])) {
         return nullptr;
     }
-    (void)snprintf(s_keys[record], sizeof s_keys[record], "%04d", record);
+    Com_Text(s_keys[record], sizeof s_keys[record], "%04d", record);
     return s_keys[record];
 }
 

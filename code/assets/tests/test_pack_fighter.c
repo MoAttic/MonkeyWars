@@ -6,6 +6,7 @@
 #include <math.h>
 
 #include "pack_fixture.h"
+#include "qcommon/com_format.h"
 
 #define NEAR(a, b) (fabsf((a) - (b)) < 0.001f)
 #define EDITED(name, from, into) ((Change){.file = (name), .find = (from), .put = (into)})
@@ -61,7 +62,7 @@ static void write_text(const char *path, const char *name, const char *text, con
     const char *hit = change->file && !strcmp(change->file, name) ? strstr(text, change->find) : nullptr;
     CHECK(hit || !change->file || strcmp(change->file, name) != 0);
     if (hit) {
-        (void)snprintf(edited, sizeof edited, "%.*s%s%s", (int)(hit - text), text, change->put, hit + strlen(change->find));
+        Com_Text(edited, sizeof edited, "%.*s%s%s", (int)(hit - text), text, change->put, hit + strlen(change->find));
         text = edited;
     }
     fx_write(root, "base", path, text, strlen(text));
@@ -95,7 +96,7 @@ static void write_clips(const Change *change)
                 size += sizeof key;
             }
     }
-    (void)snprintf(json + n, sizeof json - (size_t)n, "]}");
+    Com_Text(json + n, sizeof json - (size_t)n, "]}");
     const float off = 1.01f;
     if (change->stretched) memcpy(tracks + 16 + sizeof(float[6]), &off, sizeof off);
     fx_write(root, "base", "data/fixture/scout/clips.bin", tracks, size - change->cut);
@@ -120,7 +121,7 @@ static void write_model(const Change *change)
     const float aside = -0.5f; /* the inverse bind matrix of the head moves it back in x */
     memcpy(bin + 296, &aside, sizeof aside); /* element 12 of the third matrix */
     static char json[2048];
-    (void)snprintf(json, sizeof json, "%s", MODEL);
+    Com_Text(json, sizeof json, "%s", MODEL);
     const char *hit = change->file && !strcmp(change->file, "model") ? strstr(json, change->find) : nullptr;
     if (hit) memcpy(json + (hit - json), change->put, strlen(change->put));
     fx_write(root, "base", scout.model, glb, fx_glb(glb, json, bin, sizeof bin));

@@ -19,6 +19,7 @@
 #include "ui/ui_assets.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+#include "qcommon/com_format.h"
 
 /** One human and three bots until a Quickmatch or a Create Match counts others. */
 static MatchState match_state = {.count = {.humans = 1, .bots = 3}};
@@ -374,7 +375,8 @@ static void aim_grid(bool opens) {
     const int place = match_state.entry - MATCH_ENTRY_ARENA, most = grid_rows() - GRID_ROWS;
     if (match_state.entry != MATCH_ENTRY_GAUNTLET) {
         const int row = place >= 0 ? place / GRID_COLUMNS : middle_row();
-        const float wanted = (float)(row - GRID_ROWS / 2), end = most > 0 ? (float)most : 0.0f;
+        const int half = GRID_ROWS / 2;
+        const float wanted = (float)(row - half), end = most > 0 ? (float)most : 0.0f;
         s_grid.aim = fminf(fmaxf(wanted, 0.0f), end);
     }
     if (opens) {
@@ -538,9 +540,9 @@ static int part_name(const char *name, char lines[NAME_ROWS][NAME_BYTES]) {
             longest = longer;
         }
     }
-    (void)snprintf(lines[0], NAME_BYTES, "%c%.*s", MWUI_LITERAL_PREFIX, (int)(cut > 0 ? cut : length), name);
+    Com_Text(lines[0], NAME_BYTES, "%c%.*s", MWUI_LITERAL_PREFIX, (int)(cut > 0 ? cut : length), name);
     if (cut > 0) {
-        (void)snprintf(lines[1], NAME_BYTES, "%c%s", MWUI_LITERAL_PREFIX, name + cut + 1);
+        Com_Text(lines[1], NAME_BYTES, "%c%s", MWUI_LITERAL_PREFIX, name + cut + 1);
     }
     return cut > 0 ? 2 : 1;
 }
@@ -596,7 +598,7 @@ static MwuiNode grid_words(void) {
  * @return The tree root, or nullptr for a state no match has.
  */
 static const MwuiNode *build_maps(void *state, int *focus_id) {
-    enum { PAGE_GRID = 3, PAGE_NAMES = PAGE_GRID + MAP_PAGES, PAGE_WORD, PAGE_ENDS, PAGE_COUNT };
+    enum { PAGE_GRID = 3, PAGE_NAMES = PAGE_GRID + MAP_PAGES, PAGE_WORD = PAGE_NAMES + 1,\n           PAGE_ENDS = PAGE_WORD + 1, PAGE_COUNT = PAGE_ENDS + 1 };
     static MwuiStep strap;
     static const MwuiNode ends[] = {
         PAGE_WORDS("match.arena", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 93, 203, 180, 10),
@@ -813,7 +815,7 @@ static MwuiNode name_page(const MatchOptions *options) {
         const bool article = strncmp(words, "THE ", 4) == 0 || strncmp(words, "OF ", 3) == 0;
         const size_t from = article ? strcspn(words, " ") + 1 : 0;
         const size_t length = used + 1 < NAME_LINES ? from + strcspn(words + from, " ") : strlen(words);
-        (void)snprintf(lines[used++], NAME_LINE_BYTES, "=%.*s", (int)length, words);
+        Com_Text(lines[used++], NAME_LINE_BYTES, "=%.*s", (int)length, words);
         words += length;
         words += *words == ' ';
     }
@@ -928,7 +930,7 @@ static const char *option_value(const MatchOptions *options, const char *key) {
 
     const int limit = slot_of(key, "value."), rule = slot_of(key, "rule."), set = slot_of(key, "set.");
     if (limit >= 0) {
-        (void)snprintf(limits[limit], sizeof limits[limit], "%d", options->limit[limit]);
+        Com_Text(limits[limit], sizeof limits[limit], "%d", options->limit[limit]);
         return limits[limit];
     }
     if (rule >= 0) {
@@ -971,7 +973,7 @@ static const char *record_words(const MatchRecord *record, const char *key) {
     if (slot < 0 || (size_t)slot >= sizeof counts / sizeof counts[0]) {
         return nullptr;
     }
-    (void)snprintf(number, sizeof number, "%u", counts[slot]);
+    Com_Text(number, sizeof number, "%u", counts[slot]);
     return number;
 }
 

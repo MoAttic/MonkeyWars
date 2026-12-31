@@ -38,6 +38,7 @@
 #include "COMMON/WORLD.H"
 #include "PORT/RESULTS_AWARDS.H"
 #include "game/src/FRONTEND/RESULTS/RESULTS_ACTION.h"
+#include "qcommon/com_format.h"
 #endif
 
 
@@ -211,9 +212,9 @@ int prompt_strap(const char *words, char *out, size_t capacity) {
 }
 int prompt_confirm_input(char *out, size_t capacity) {
     if (s_input_status == MOTECH_OK) {
-        (void)snprintf(out, capacity, "%s", MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY");
+        Com_Text(out, capacity, "%s", MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY");
     } else if (s_input_status == MOTECH_ERR_NOT_FOUND) {
-        (void)snprintf(out, capacity, "%s", "NO KEY BOUND");
+        Com_Text(out, capacity, "%s", "NO KEY BOUND");
     }
     return s_input_status;
 }
@@ -319,11 +320,11 @@ static void keys_resolve(const UI_ScreenDef *def, const MwuiNode *node) {
 static void seat(int seats) {
     memset(&s_view, 0, sizeof s_view);
     s_view.seats = seats;
-    (void)snprintf(s_view.level, sizeof s_view.level, "Lost Valley");
+    Com_Text(s_view.level, sizeof s_view.level, "Lost Valley");
     s_view.goal = RESULTS_GOAL_DEATHMATCH;
     for (int i = 0; i < seats; i++) {
-        (void)snprintf(s_view.seat[i].name, sizeof s_view.seat[i].name, "Player%d", i + 1);
-        (void)snprintf(s_view.seat[i].title, sizeof s_view.seat[i].title, "%s", i ? "HARD" : "NOVICE");
+        Com_Text(s_view.seat[i].name, sizeof s_view.seat[i].name, "Player%d", i + 1);
+        Com_Text(s_view.seat[i].title, sizeof s_view.seat[i].title, "%s", i ? "HARD" : "NOVICE");
         s_view.seat[i].portrait = RESULTS_PORTRAIT_FIRST + i;
         s_view.seat[i].team = i % RESULTS_TEAM_COUNT;
         s_view.seat[i].frags = 20 - i;
@@ -772,14 +773,14 @@ static void trial_lines(void) {
     seat(1);
     const int bare = build(RESULTS_OWNER_PREVIEW, &focus)->child_count;
     s_view.notice = RESULTS_NOTICE_FAILED;
-    (void)snprintf(s_view.reward, sizeof s_view.reward, "ACQUIRED INFLATOR");
+    Com_Text(s_view.reward, sizeof s_view.reward, "ACQUIRED INFLATOR");
     Test_Check(build(RESULTS_OWNER_PREVIEW, &focus)->child_count == bare + 2, "a notice and a reward are a line each");
     Test_Check(strcmp(def->text(def->state, "results.notice"), "MISSION FAILED") == 0 &&
                    strcmp(def->text(def->state, "results.reward"), "ACQUIRED INFLATOR") == 0,
                "both are worded");
     s_view.notice = RESULTS_NOTICE_UNLOCKED;
     s_view.repeated = 1;
-    (void)snprintf(s_view.unlocked, sizeof s_view.unlocked, "FIRESEED");
+    Com_Text(s_view.unlocked, sizeof s_view.unlocked, "FIRESEED");
     (void)build(RESULTS_OWNER_PREVIEW, &focus);
     Test_Check(strcmp(def->text(def->state, "results.notice"), "YOU HAVE UNLOCKED FIRESEED") == 0 &&
                    strcmp(def->text(def->state, "results.reward"), "ITEM PREVIOUSLY ACQUIRED") == 0,
@@ -808,7 +809,7 @@ static void save_line(void) {
         int focus = 0;
         seat(1);
         const int rows = build(pages[p], &focus)->child_count;
-        (void)snprintf(s_view.save, sizeof s_view.save, "PLAYER SAVED");
+        Com_Text(s_view.save, sizeof s_view.save, "PLAYER SAVED");
         const MwuiNode *saved = build(pages[p], &focus);
         int lines = 0;
         for (int i = 0; i < saved->child_count; i++) {
@@ -841,7 +842,7 @@ static void demo_match(int bots) {
         record->character = (s8)i;
         record->rank = UINT8_MAX;
         record->score = (s16)(bots - i);
-        (void)snprintf((char *)record->name, sizeof record->name, "Bot%d", i + 1);
+        Com_Text((char *)record->name, sizeof record->name, "Bot%d", i + 1);
     }
 }
 
@@ -873,7 +874,7 @@ static void bots_only(void) {
             for (int i = 0; i < bots; i++) {
                 const MwuiNode *cells = root->children[ROWS + i].children;
                 char name[RESULTS_NAME_CAPACITY];
-                (void)snprintf(name, sizeof name, "BOT%d", i + 1);
+                Com_Text(name, sizeof name, "BOT%d", i + 1);
                 shows(&cells[NAME], name);
                 shows(&cells[TITLE], "HARD");
                 for (int c = 0; c < CELLS; c++) {

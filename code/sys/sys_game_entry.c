@@ -886,7 +886,8 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
     /* An archive install has no setup to run: a ROM in the program folder is staged on first launch. */
     const InstPackImporter importer = inst_ragewars_importer(&inst_game);
     const char *extra = extra_rom_dir();
-    const bool wanted = !options->rom && (status == INST_ASSETS_MISSING || status == INST_ASSETS_OLDER);
+    const bool lacking = status == INST_ASSETS_MISSING || status == INST_ASSETS_OLDER;
+    const bool wanted = !options->rom && lacking;
     const bool idle = wanted && !inst_inbox_has_pending(user, extra, &importer, 1);
     if (idle && inst_portable_auto_rom(base, false, auto_rom, sizeof auto_rom)) {
         (void)fprintf(stderr, "%s: first launch, staging %s\n", inst_game.game, auto_rom);
@@ -1529,7 +1530,7 @@ static int live_reconcile(void *user) {
     if (audio) {
         const int muted = motech_audio_options_set_focus(audio, !Sys_VideoPaused());
         if (muted != MOTECH_OK)
-            fprintf(stderr, "audio: the output did not follow the window focus: %s\n", motech_status_name(muted));
+            (void)fprintf(stderr, "audio: the output did not follow the window focus: %s\n", motech_status_name(muted));
     }
     const int refused = SysLive_Reconcile(&live);
     if (refused < 0)

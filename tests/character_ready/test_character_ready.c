@@ -53,6 +53,7 @@
 #include "PORT/TEAM_ASSIGN.H"
 #include "modes/modes.h"
 #include "ui/screens/mode_words.h"
+#include "qcommon/com_format.h"
 
 enum { STACK_DEPTH = 8, WEAPON_BASE = 1219, CHARACTERS = 20, PROFILE_COSTUMES = 0x57, HEAP_POISON = 0xA5 };
 /** Roster rows of the characters the tests name, and their keys. */
@@ -117,10 +118,10 @@ void UI_SceneRaise(int layer, int events) {
         s_steps++;
         return;
     }
-    Test_Check(layer == UI_LAYER_MENU && (events & ~MWUI_EVENT_MOVE_SOUND) == MWUI_EVENT_CHOICE,
+    Test_Check(layer == UI_LAYER_MENU && ((unsigned)events & ~(unsigned)MWUI_EVENT_MOVE_SOUND) == (unsigned)MWUI_EVENT_CHOICE,
                "the page raises the choice of a fighter and the turn it starts alone");
     s_choices++;
-    s_turns += (events & MWUI_EVENT_MOVE_SOUND) != 0;
+    s_turns += ((unsigned)events & (unsigned)MWUI_EVENT_MOVE_SOUND) != 0;
 }
 
 void Fighter_PlaySelect(int number) {
@@ -297,7 +298,7 @@ void Awards_ModeRecord(int player, int type, MatchRecord *out) {
 void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity);
 void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity) {
     (void)world;
-    (void)snprintf(name, (size_t)capacity, "level %d", (int)level);
+    Com_Text(name, (size_t)capacity, "level %d", (int)level);
 }
 
 /** Every trial leads to the next one. */
@@ -1233,7 +1234,7 @@ static void check_every_arena(void) {
             const int level = g_selectedLevelId;
             Test_Check(level >= 0 && level < ARENAS && !seen[level], "each entry is an arena of its own");
             Test_Check(g_currentResultMode.kind == modes[m].type && !Rotation_Runs(), "an arena plays its mode and no match follows it");
-            (void)snprintf(name, sizeof name, "LEVEL %d", level);
+            Com_Text(name, sizeof name, "LEVEL %d", level);
             Test_Check(strcmp(s_match.arena, name) == 0, "the row names the arena the match starts on");
             seen[level] = true;
             (void)act(MWUI_ACT_BACK, 0, 0);
@@ -1368,11 +1369,11 @@ static void check_trials_bot(void) {
     }
     /* The partner takes the mean tier of the opponents, where a half rounds down and a drawn tier counts as the middle one. */
     static const struct {
-        u8 tiers[3];
         int opponents;
+        u8 tiers[3];
         u8 partner;
-    } scaled[] = {{{2, 2}, 2, 2}, {{0, 0}, 2, 0}, {{0, 1}, 2, 0},    {{0, 0, 2}, 3, 1},
-                  {{3, 3}, 2, 1}, {{0, 2, 2}, 3, 1}, {{1, 2, 2}, 3, 2}, {{2}, 1, 2}};
+    } scaled[] = {{2, {2, 2}, 2}, {2, {0, 0}, 0}, {2, {0, 1}, 0},    {3, {0, 0, 2}, 1},
+                  {2, {3, 3}, 1}, {3, {0, 2, 2}, 1}, {3, {1, 2, 2}, 2}, {1, {2}, 2}};
     for (size_t row = 0; row < sizeof scaled / sizeof scaled[0]; row++) {
         preset = (Preset){0};
         for (int j = 0; j < scaled[row].opponents; j++) {

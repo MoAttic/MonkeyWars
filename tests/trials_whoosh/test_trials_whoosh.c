@@ -41,6 +41,7 @@
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
+#include "qcommon/com_format.h"
 
 enum { MAX_DEFS = 16, MAX_OPEN = 8 };
 
@@ -99,7 +100,7 @@ void Defs_SetBitValue(u8 *bits, s32 index, s32 value) {
 void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity);
 void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity) {
     assert(world == &g_world);
-    (void)snprintf(name, (size_t)capacity, "level %d", (int)level);
+    Com_Text(name, (size_t)capacity, "level %d", (int)level);
 }
 
 /* The presets. A trial links to trial numbers counted from one: trial 0 leads to 2 and, by its second list, 5. Trial 35
@@ -267,7 +268,7 @@ static void trees(void) {
     for (int i = 0; i < def_count; ++i) {
         int focus = 0, rows = 0;
         char line[160];
-        snprintf(line, sizeof line, "screen %d is registered, valid and answers every row", owners[i]);
+        Com_Text(line, sizeof line, "screen %d is registered, valid and answers every row", owners[i]);
         const int valid = defs[i].owner == owners[i] && UI_ScreenCheck(&defs[i], why, sizeof why) == MOTECH_OK;
         const MwuiNode *root = valid ? defs[i].build(defs[i].state, &focus) : nullptr;
         check(valid && root && focus > 0 && walk(&defs[i], root, &rows) && rows > 0, line);
@@ -283,7 +284,7 @@ static void backdrops(void) {
         const bool over = owner == TRIALS_OWNER_NOTICE || owner == TRIALS_OWNER_QUIT;
         const int want = over ? UI_BACKDROP_LIVE : black ? UI_BACKDROP_BLACK : UI_BACKDROP_ROCK;
         char line[96];
-        (void)snprintf(line, sizeof line, "screen %d backdrop is %s", defs[i].owner,
+        Com_Text(line, sizeof line, "screen %d backdrop is %s", defs[i].owner,
                        want == UI_BACKDROP_LIVE ? "live" : want == UI_BACKDROP_BLACK ? "black" : "rock");
         check(defs[i].backdrop == want, line);
     }

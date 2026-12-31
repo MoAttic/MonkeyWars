@@ -1092,7 +1092,7 @@ enum { RING_KEY_MAX = 16 };
  * @return The image key.
  */
 static const char *cell_portrait(int cell, char key[RING_KEY_MAX]) {
-    if (cell < UI_SELECT_ROSTER) {
+    if (cell >= 0 && cell < UI_SELECT_ROSTER) {
         return k_portraits[cell];
     }
     if (cell < CELL_PACK) {

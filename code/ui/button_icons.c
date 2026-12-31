@@ -9,17 +9,25 @@
 #include <string.h>
 
 static_assert((int)INPUT_FAMILY_KBM == (int)MOTECH_PROMPT_KEYBOARD && (int)INPUT_FAMILY_XBOX == (int)MOTECH_PROMPT_XBOX &&
-                  (int)INPUT_FAMILY_PS4 == (int)MOTECH_PROMPT_PLAYSTATION &&
-                  (int)INPUT_FAMILY_SWITCH == (int)MOTECH_PROMPT_NINTENDO &&
-                  (int)INPUT_FAMILY_LEGACY == (int)MOTECH_PROMPT_CLASSIC &&
-                  (int)INPUT_FAMILY_GENERIC == (int)MOTECH_PROMPT_GENERIC &&
-                  (int)INPUT_FAMILY_COUNT == (int)MOTECH_PROMPT_FAMILY_COUNT,
+                  (int)INPUT_FAMILY_PS4 == (int)MOTECH_PROMPT_PLAYSTATION,
               "the input families are the MoTech prompt families");
-static_assert((int)PROMPT_CONFIRM == (int)MOTECH_GLYPH_CONFIRM && (int)PROMPT_BACK == (int)MOTECH_GLYPH_BACK &&
-                  (int)PROMPT_OPTION == (int)MOTECH_GLYPH_OPTION && (int)PROMPT_ACTION == (int)MOTECH_GLYPH_ACTION &&
-                  (int)PROMPT_START == (int)MOTECH_GLYPH_START && (int)PROMPT_RESPAWN == (int)MOTECH_GLYPH_RESPAWN &&
-                  (int)PROMPT_BUMPER_L == (int)MOTECH_GLYPH_BUMPER_L &&
-                  (int)PROMPT_BUMPER_R == (int)MOTECH_GLYPH_BUMPER_R && (int)PROMPT_COUNT == (int)MOTECH_GLYPH_COUNT,
+static_assert((int)INPUT_FAMILY_SWITCH == (int)MOTECH_PROMPT_NINTENDO &&
+                  (int)INPUT_FAMILY_LEGACY == (int)MOTECH_PROMPT_CLASSIC &&
+                  (int)INPUT_FAMILY_GENERIC == (int)MOTECH_PROMPT_GENERIC,
+              "the input families are the MoTech prompt families");
+static_assert((int)INPUT_FAMILY_COUNT == (int)MOTECH_PROMPT_FAMILY_COUNT,
+              "the input families are the MoTech prompt families");
+static_assert((int)PROMPT_CONFIRM == (int)MOTECH_GLYPH_CONFIRM &&
+                  (int)PROMPT_BACK == (int)MOTECH_GLYPH_BACK &&
+                  (int)PROMPT_OPTION == (int)MOTECH_GLYPH_OPTION,
+              "the prompt glyphs are the MoTech prompt glyphs");
+static_assert((int)PROMPT_ACTION == (int)MOTECH_GLYPH_ACTION &&
+                  (int)PROMPT_START == (int)MOTECH_GLYPH_START &&
+                  (int)PROMPT_RESPAWN == (int)MOTECH_GLYPH_RESPAWN,
+              "the prompt glyphs are the MoTech prompt glyphs");
+static_assert((int)PROMPT_BUMPER_L == (int)MOTECH_GLYPH_BUMPER_L &&
+                  (int)PROMPT_BUMPER_R == (int)MOTECH_GLYPH_BUMPER_R &&
+                  (int)PROMPT_COUNT == (int)MOTECH_GLYPH_COUNT,
               "the prompt glyphs are the MoTech prompt glyphs");
 
 int input_player_family(int port, InputFamily *out) {

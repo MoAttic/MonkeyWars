@@ -34,6 +34,7 @@
 #include "ui/screens/results_screens.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
+#include "qcommon/com_format.h"
 
 /** The cells of a table row. */
 enum { CELL_PORTRAIT, CELL_NAME, CELL_TITLE, CELL_FRAGS, CELL_DEATHS, CELL_FIRST, CELL_SECOND, CELL_MEDALS, CELL_COUNT };
@@ -139,7 +140,7 @@ int Results_BadgeRecord(int team) {
  * @return The marked words.
  */
 static const char *literal(char out[RESULTS_WORDS_CAPACITY], const char *words) {
-    (void)snprintf(out, RESULTS_WORDS_CAPACITY, "%c%s", MWUI_LITERAL_PREFIX, words);
+    Com_Text(out, RESULTS_WORDS_CAPACITY, "%c%s", MWUI_LITERAL_PREFIX, words);
     return out;
 }
 
@@ -151,7 +152,7 @@ static const char *literal(char out[RESULTS_WORDS_CAPACITY], const char *words) 
  * @return The marked number.
  */
 static const char *literal_number(char out[RESULTS_WORDS_CAPACITY], int value, const char *unit) {
-    (void)snprintf(out, RESULTS_WORDS_CAPACITY, "%c%d%s", MWUI_LITERAL_PREFIX, value, unit);
+    Com_Text(out, RESULTS_WORDS_CAPACITY, "%c%d%s", MWUI_LITERAL_PREFIX, value, unit);
     return out;
 }
 
@@ -284,8 +285,9 @@ static bool view_valid(void) {
         (void)fprintf(stderr, "results: notice %d\n", (int)s_view.notice);
         return false;
     }
-    if (!memchr(s_view.level, '\0', sizeof s_view.level) || !memchr(s_view.save, '\0', sizeof s_view.save) ||
-        !memchr(s_view.unlocked, '\0', sizeof s_view.unlocked) || !memchr(s_view.reward, '\0', sizeof s_view.reward)) {
+    const bool headed = memchr(s_view.level, '\0', sizeof s_view.level) && memchr(s_view.save, '\0', sizeof s_view.save);
+    const bool ended = headed && memchr(s_view.unlocked, '\0', sizeof s_view.unlocked);
+    if (!ended || !memchr(s_view.reward, '\0', sizeof s_view.reward)) {
         (void)fprintf(stderr, "results: a line of the page does not end\n");
         return false;
     }
@@ -488,7 +490,7 @@ static const char *notice_text(void) {
     case RESULTS_NOTICE_TIME_TRIAL_DONE:
         return RomText(ROM_TEXT_COMPLETED_TIME_TRIAL);
     case RESULTS_NOTICE_UNLOCKED:
-        (void)snprintf(s_unlock_text, sizeof s_unlock_text, "%s %s", RomText(ROM_TEXT_YOU_HAVE_UNLOCKED), s_view.unlocked);
+        Com_Text(s_unlock_text, sizeof s_unlock_text, "%s %s", RomText(ROM_TEXT_YOU_HAVE_UNLOCKED), s_view.unlocked);
         return s_unlock_text;
     case RESULTS_NOTICE_NONE:
     case RESULTS_NOTICE_COUNT:

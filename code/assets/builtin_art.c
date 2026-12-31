@@ -108,7 +108,9 @@ bool Builtin_HasImage(const char *path)
 int Builtin_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out)
 {
     for (size_t i = 0; path && out && i < sizeof k_pictures / sizeof k_pictures[0]; ++i) {
-        if (strcmp(path, k_pictures[i].path) == 0 && (!vfs || !motech_vfs_exists(vfs, path)))
+        if (strcmp(path, k_pictures[i].path) != 0)
+            continue;
+        if (!vfs || !motech_vfs_exists(vfs, path))
             return Pack_PngDecode(k_pictures[i].data, *k_pictures[i].size, out);
     }
     return Pack_ImageLoad(vfs, path, out);

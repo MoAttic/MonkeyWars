@@ -241,6 +241,15 @@ int steel_cap_for_pad_axis(InputFamily family, int axis, int dir, SteelCap *out)
     return icon_or_blank(out, NULL, code);
 }
 
+/* "mouse1" to "mouse9". */
+static bool is_mouse_name(const char *name)
+{
+    if (strncmp(name, "mouse", 5) != 0)
+        return false;
+    const bool digit = name[5] >= '1' && name[5] <= '9';
+    return digit && !name[6];
+}
+
 int steel_cap_for_key_name(const char *name, SteelCap *out) {
     char icon[STEEL_NAME_MAX];
     if (!out)
@@ -248,7 +257,7 @@ int steel_cap_for_key_name(const char *name, SteelCap *out) {
     memset(out, 0, sizeof *out);
     if (!name || !*name)
         return -1;
-    if (!strncmp(name, "mouse", 5) && name[5] >= '1' && name[5] <= '9' && !name[6]) {
+    if (is_mouse_name(name)) {
         int button = name[5] - '0';
         /* Quake key names map mouse2 to right (SDL button 3) and mouse3 to middle (SDL button 2). */
         if (button == 2)
@@ -350,16 +359,9 @@ int steel_cap_inline_trail_gap(const SteelCap *cap, int glyph_spacing) {
     return steel_cap_trail_gap_for_width(w, glyph_spacing);
 }
 
-/* Base resolution cap, 13 rows, clear where nothing is drawn. */
-static void render_base(const SteelPack *p, const SteelCap *cap, uint8_t *px, int w) {
-    const SteelIconRec *rec = cap->icon[0] ? icon_rec(p, cap->icon) : NULL;
-    memset(px, 0, (size_t)w * STEEL_CAP_H * 4u);
-    if (rec) {
-        for (int y = 0; y < rec->h; ++y)
-            memcpy(px + (size_t)y * (size_t)w * 4u, p->atlas + ((size_t)(rec->y + y) * (size_t)p->atlas_w + (size_t)rec->x) * 4u,
-                   (size_t)rec->w * 4u);
-        return;
-    }
+/* The left end, the repeated middle and the right end of a blank cap. */
+static void render_slices(const SteelPack *p, uint8_t *px, int w)
+{
     for (int y = 0; y < STEEL_CAP_H; ++y) {
         for (int x = 0; x < w; ++x) {
             const uint8_t *src;
@@ -372,27 +374,52 @@ static void render_base(const SteelPack *p, const SteelCap *cap, uint8_t *px, in
             memcpy(px + ((size_t)y * (size_t)w + (size_t)x) * 4u, src, 4u);
         }
     }
-    const int tw = text_width(p, cap->code);
-    int x0 = (w - tw) / 2;
+}
+
+/* One glyph of a blank cap's code in one tone, its left edge at x and its top at the row top. */
+static void render_glyph(const SteelPack *p, const SteelGlyphRec *g, const uint8_t *tone, uint8_t *px, int w, int x,
+                         int top)
+{
+    for (int gy = 0; gy < p->font_h; ++gy)
+        for (int gx = 0; gx < g->w; ++gx) {
+            const uint8_t *f = p->font + ((size_t)gy * (size_t)p->font_w + (size_t)(g->x + gx)) * 4u;
+            const int y = top + gy;
+            if (f[3] && y < STEEL_CAP_H && x + gx < w) {
+                uint8_t *d = px + ((size_t)y * (size_t)w + (size_t)(x + gx)) * 4u;
+                d[0] = tone[0], d[1] = tone[1], d[2] = tone[2], d[3] = f[3];
+            }
+        }
+}
+
+/* The code of a blank cap, centred: the shade one row down, then the ink over it. */
+static void render_code(const SteelPack *p, const char *code, uint8_t *px, int w)
+{
+    const int x0 = (w - text_width(p, code)) / 2;
     for (int pass = 0; pass < 2; ++pass) {
         const uint8_t *tone = pass ? p->ink : p->shade;
         int x = x0;
-        for (const char *c = cap->code; *c; ++c) {
+        for (const char *c = code; *c; ++c) {
             const SteelGlyphRec *g = glyph_of(p, *c);
             if (!g)
                 continue;
-            for (int gy = 0; gy < p->font_h; ++gy)
-                for (int gx = 0; gx < g->w; ++gx) {
-                    const uint8_t *f = p->font + ((size_t)gy * (size_t)p->font_w + (size_t)(g->x + gx)) * 4u;
-                    const int y = 3 + gy + (pass ? 0 : 1);
-                    if (f[3] && y < STEEL_CAP_H && x + gx < w) {
-                        uint8_t *d = px + ((size_t)y * (size_t)w + (size_t)(x + gx)) * 4u;
-                        d[0] = tone[0], d[1] = tone[1], d[2] = tone[2], d[3] = f[3];
-                    }
-                }
+            render_glyph(p, g, tone, px, w, x, 3 + (pass ? 0 : 1));
             x += g->w + 1;
         }
     }
+}
+
+/* Base resolution cap, 13 rows, clear where nothing is drawn. */
+static void render_base(const SteelPack *p, const SteelCap *cap, uint8_t *px, int w) {
+    const SteelIconRec *rec = cap->icon[0] ? icon_rec(p, cap->icon) : NULL;
+    memset(px, 0, (size_t)w * STEEL_CAP_H * 4u);
+    if (rec) {
+        for (int y = 0; y < rec->h; ++y)
+            memcpy(px + (size_t)y * (size_t)w * 4u, p->atlas + ((size_t)(rec->y + y) * (size_t)p->atlas_w + (size_t)rec->x) * 4u,
+                   (size_t)rec->w * 4u);
+        return;
+    }
+    render_slices(p, px, w);
+    render_code(p, cap->code, px, w);
 }
 
 /* Composes a cap of one pack at an integer scale. The arguments are checked by the callers. */
@@ -415,7 +442,9 @@ static void render_scaled(const SteelPack *pack, const SteelCap *cap, uint8_t *d
 }
 
 void steel_cap_render(const SteelCap *cap, uint8_t *dst, int stride, int scale) {
-    if (!cap || !dst || scale < 1 || scale > INT_MAX / STEEL_CAP_MAX_W)
+    const bool given = cap && dst;
+    const bool scaled = scale >= 1 && scale <= INT_MAX / STEEL_CAP_MAX_W;
+    if (!given || !scaled)
         return;
     render_scaled(need_pack(), cap, dst, stride, scale);
 }
@@ -446,7 +475,9 @@ int steel_cap_key(const SteelCap *cap, char key[STEEL_CAP_KEY_MAX]) {
  * @return 0 on success, -1 when the key is not a cap key or names an icon the pack lacks
  */
 int steel_cap_from_key(const char *key, SteelCap *out) {
-    if (!key || !out || strncmp(key, "cap/", 4) != 0 || !key[4])
+    if (!key || !out)
+        return -1;
+    if (strncmp(key, "cap/", 4) != 0 || !key[4])
         return -1;
     memset(out, 0, sizeof *out);
     if (key[4] == MWUI_LITERAL_PREFIX) {
@@ -635,6 +666,15 @@ static int blank_slot(const SteelPack *pack, const SteelCap *cap, SheetAt *at)
     return MOTECH_OK;
 }
 
+/* A finite rect with a width and a height above zero. */
+static bool rect_drawable(MoTechRect dst)
+{
+    const bool placed = isfinite(dst.x) && isfinite(dst.y);
+    const bool finite = isfinite(dst.w) && isfinite(dst.h);
+    const bool sized = dst.w > 0.0f && dst.h > 0.0f;
+    return placed && finite && sized;
+}
+
 /**
  * Draws a cap as one quad of the sheet fitted inside a rect.
  * @param cap the cap
@@ -645,8 +685,8 @@ static int blank_slot(const SteelPack *pack, const SteelCap *cap, SheetAt *at)
  */
 int steel_cap_emit(const SteelCap *cap, const MoTechRendererApi *r, MoTechRect dst, MoTechColor tint)
 {
-    if (!cap || !r || !r->draw_quad || !isfinite(dst.x) || !isfinite(dst.y) || !isfinite(dst.w) || !isfinite(dst.h) ||
-        dst.w <= 0.0f || dst.h <= 0.0f)
+    const bool drawing = r && r->draw_quad;
+    if (!cap || !drawing || !rect_drawable(dst))
         return MOTECH_ERR_INVALID;
     const SteelPack *pack = need_pack();
     SheetAt at;

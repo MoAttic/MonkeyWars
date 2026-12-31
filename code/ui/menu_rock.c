@@ -106,8 +106,12 @@ static void heal_edge(uint8_t *rgba, const SeamEdge *edge, float *steps)
 
 int menu_rock_seam(uint8_t *rgba, int width, int height, MenuRockPatch patch)
 {
-    if (!rgba || width <= 0 || height <= 0 || patch.x0 < 0 || patch.y0 < 0 || patch.x1 > width || patch.y1 > height ||
-        patch.x1 <= patch.x0 || patch.y1 <= patch.y0)
+    const bool sized = rgba && width > 0 && height > 0;
+    const bool starts = patch.x0 >= 0 && patch.y0 >= 0;
+    const bool ends = patch.x1 <= width && patch.y1 <= height;
+    const bool inside = starts && ends;
+    const bool ordered = patch.x1 > patch.x0 && patch.y1 > patch.y0;
+    if (!sized || !inside || !ordered)
         return MOTECH_ERR_INVALID;
     const int w = patch.x1 - patch.x0, h = patch.y1 - patch.y0;
     const size_t row = (size_t)width;
@@ -244,20 +248,11 @@ static int held(int at, int side)
     return at >= side ? side - 1 : at;
 }
 
-uint8_t *menu_rock_enlarge(const uint8_t *rgba, int width, int height, int zoom)
+/* Enlarges each row across into three floats a texel. */
+static void enlarge_across(const uint8_t *rgba, int width, int height, int zoom,
+                           const float weights[MENU_ROCK_ZOOM][4], float *across)
 {
-    if (!rgba || width <= 0 || height <= 0 || zoom < 1 || zoom > MENU_ROCK_ZOOM)
-        return nullptr;
-    const size_t wide = (size_t)width * (size_t)zoom, tall = (size_t)height * (size_t)zoom;
-    uint8_t *out = malloc(wide * tall * 4u);
-    float *across = malloc(wide * (size_t)height * 3u * sizeof *across); /* enlarged across, not yet down */
-    if (!out || !across) {
-        free(out);
-        free(across);
-        return nullptr;
-    }
-    float weights[MENU_ROCK_ZOOM][4];
-    cubic_weights(zoom, weights);
+    const size_t wide = (size_t)width * (size_t)zoom;
     for (size_t x = 0; x < wide; ++x) {
         const CubicTap tap = cubic_tap((int)x, zoom, weights);
         for (int y = 0; y < height; ++y) {
@@ -271,6 +266,13 @@ uint8_t *menu_rock_enlarge(const uint8_t *rgba, int width, int height, int zoom)
             }
         }
     }
+}
+
+/* Enlarges the rows enlarged across down into the opaque picture. */
+static void enlarge_down(const float *across, int width, int height, int zoom, const float weights[MENU_ROCK_ZOOM][4],
+                         uint8_t *out)
+{
+    const size_t wide = (size_t)width * (size_t)zoom, tall = (size_t)height * (size_t)zoom;
     for (size_t y = 0; y < tall; ++y) {
         const CubicTap tap = cubic_tap((int)y, zoom, weights);
         const float *from[4];
@@ -287,6 +289,26 @@ uint8_t *menu_rock_enlarge(const uint8_t *rgba, int width, int height, int zoom)
             to[4u * x + 3u] = 255;
         }
     }
+}
+
+uint8_t *menu_rock_enlarge(const uint8_t *rgba, int width, int height, int zoom)
+{
+    const bool sized = rgba && width > 0 && height > 0;
+    const bool zoomed = zoom >= 1 && zoom <= MENU_ROCK_ZOOM;
+    if (!sized || !zoomed)
+        return nullptr;
+    const size_t wide = (size_t)width * (size_t)zoom, tall = (size_t)height * (size_t)zoom;
+    uint8_t *out = malloc(wide * tall * 4u);
+    float *across = malloc(wide * (size_t)height * 3u * sizeof *across); /* enlarged across, not yet down */
+    if (!out || !across) {
+        free(out);
+        free(across);
+        return nullptr;
+    }
+    float weights[MENU_ROCK_ZOOM][4];
+    cubic_weights(zoom, weights);
+    enlarge_across(rgba, width, height, zoom, weights, across);
+    enlarge_down(across, width, height, zoom, weights, out);
     free(across);
     return out;
 }

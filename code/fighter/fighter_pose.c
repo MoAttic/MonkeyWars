@@ -201,6 +201,20 @@ int FighterRig_AddClip(FighterRig *rig, Pack_ClipId id, char *why, size_t capaci
     return status == MOTECH_OK ? MOTECH_OK : refuse(why, capacity, Pack_MoveNames[id], status);
 }
 
+/* Refuses a fighter whose model, joints and tags do not agree. */
+static int check_source(const Pack_Fighter *source, char *why, size_t capacity) {
+    const uint32_t joints = source->joint_count;
+    if (joints == 0 || source->model.bone_count != joints) {
+        return refuse(why, capacity, "the model and the rig differ in bones", MOTECH_ERR_FORMAT);
+    }
+    for (int tag = 0; tag < PACK_TAG_COUNT; tag++) {
+        if (source->tags[tag].joint >= joints) {
+            return refuse(why, capacity, "a tag names no joint", MOTECH_ERR_FORMAT);
+        }
+    }
+    return MOTECH_OK;
+}
+
 int FighterRig_Begin(const MoTechAnimationApi *api, const Pack_Fighter *source, FighterRig **out,
                      char *why, size_t capacity) {
     if (out != nullptr) {
@@ -212,15 +226,11 @@ int FighterRig_Begin(const MoTechAnimationApi *api, const Pack_Fighter *source, 
     if ((api->capabilities & MOTECH_ANIMATION_CAP_IK) == 0) {
         return refuse(why, capacity, "the animation plugin has no aim", MOTECH_ERR_CONTRACT);
     }
+    const int checked = check_source(source, why, capacity);
+    if (checked != MOTECH_OK) {
+        return checked;
+    }
     const uint32_t joints = source->joint_count;
-    if (joints == 0 || source->model.bone_count != joints) {
-        return refuse(why, capacity, "the model and the rig differ in bones", MOTECH_ERR_FORMAT);
-    }
-    for (int tag = 0; tag < PACK_TAG_COUNT; tag++) {
-        if (source->tags[tag].joint >= joints) {
-            return refuse(why, capacity, "a tag names no joint", MOTECH_ERR_FORMAT);
-        }
-    }
     FighterRig *rig = calloc(1, sizeof(*rig));
     if (rig == nullptr) {
         return refuse(why, capacity, "no memory", MOTECH_ERR_NOMEM);

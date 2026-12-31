@@ -36,7 +36,9 @@ static int current_owner(unsigned *out_active_gen, unsigned *out_kbm_gen)
 int name_entry_char(int ch)
 {
     if (ch >= 'a' && ch <= 'z') return ch - 'a' + 'A';
-    if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == ' ') return ch;
+    const bool upper = ch >= 'A' && ch <= 'Z';
+    const bool digit = ch >= '0' && ch <= '9';
+    if (upper || digit || ch == ' ') return ch;
     return 0;
 }
 
@@ -106,9 +108,11 @@ int name_entry_take(int player, NameKey *key)
     const unsigned t = atomic_load_explicit(&tail, memory_order_acquire);
     while (h != t) {
         const QueuedKey entry = queue[h];
-        const int valid = entry.player >= 0 && entry.player < NAME_ENTRY_PLAYERS &&
-                          entry.player == k_player && (mask & (1u << (unsigned)entry.player)) != 0 &&
-                          entry.active_gen == a_gen && entry.kbm_gen == k_gen;
+        const bool seated = entry.player >= 0 && entry.player < NAME_ENTRY_PLAYERS;
+        const bool mine = seated && entry.player == k_player;
+        const bool joined = mine && (mask & (1u << (unsigned)entry.player)) != 0;
+        const bool fresh = entry.active_gen == a_gen && entry.kbm_gen == k_gen;
+        const int valid = joined && fresh;
         if (!valid) {
             h = (h + 1u) % QUEUE;
             atomic_store_explicit(&head, h, memory_order_release);

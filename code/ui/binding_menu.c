@@ -20,6 +20,7 @@
 #include "motech/status.h"
 #include "steel_caps.h"
 #include "sys/sys_engine.h"
+#include "qcommon/com_format.h"
 
 enum { ERROR_BYTES = 160 };
 
@@ -47,7 +48,7 @@ static const char *const pad_labels[26] = {
  */
 static bool refuse(const char *what, int status)
 {
-    snprintf(error_text, sizeof error_text, "%s: %s", what, motech_status_name(status)); /* a long reason is cut */
+    Com_Text(error_text, sizeof error_text, "%s: %s", what, motech_status_name(status)); /* a long reason is cut */
     return false;
 }
 
@@ -74,12 +75,13 @@ static bool save(const char *what)
  */
 bool UI_BindingCapture(int player, int target, const char *replaced)
 {
-    if (!IN_Config() || player < 0 || player >= IN_PLAYERS || !IN_TargetName(target))
+    const bool seated = player >= 0 && player < IN_PLAYERS;
+    if (!IN_Config() || !seated || !IN_TargetName(target))
         return false;
     if (!IN_CaptureBegin())
         return false;
     pending = (Pending){.menu = false, .player = player, .target = target};
-    snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
+    Com_Text(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
     return true;
 }
 
@@ -96,7 +98,7 @@ bool UI_BindingCaptureMenu(int target, const char *replaced)
     if (!IN_CaptureBegin())
         return false;
     pending = (Pending){.menu = true, .player = IN_PLAYER_MENU, .target = target};
-    snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
+    Com_Text(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
     return true;
 }
 
@@ -216,7 +218,7 @@ bool UI_ControlsReset(void)
 {
     MoTechEngine *engine = Sys_Engine();
     if (!engine) {
-        snprintf(error_text, sizeof error_text, "controls: no engine is up");
+        Com_Text(error_text, sizeof error_text, "controls: no engine is up");
         return false;
     }
     MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
@@ -287,12 +289,12 @@ void UI_BindingLabel(const char *key, char *out, size_t capacity)
         char *end = nullptr;
         const unsigned long pad = strtoul(key + 3, &end, 10);
         if (*end == '\0' && pad < sizeof pad_labels / sizeof pad_labels[0]) {
-            snprintf(out, capacity, "%s", pad_labels[pad]); /* a small out cuts the label */
+            Com_Text(out, capacity, "%s", pad_labels[pad]); /* a small out cuts the label */
             return;
         }
     }
     if (!strncmp(key, "mouse", 5)) {
-        snprintf(out, capacity, "MOUSE %s", key + 5);
+        Com_Text(out, capacity, "MOUSE %s", key + 5);
         return;
     }
     size_t i = 0;
@@ -339,25 +341,25 @@ bool UI_BindingTuneSet(int player, int row, int value)
     int minimum = 0;
     int maximum = 0;
     if (!IN_TuneRange(row, &minimum, &maximum)) {
-        snprintf(error_text, sizeof error_text, "tune: row %d does not exist", row);
+        Com_Text(error_text, sizeof error_text, "tune: row %d does not exist", row);
         return false;
     }
     const char *name = IN_TuneName(player, row);
     if (!name) {
-        snprintf(error_text, sizeof error_text, "tune: player %d has no row %d", player, row);
+        Com_Text(error_text, sizeof error_text, "tune: player %d has no row %d", player, row);
         return false;
     }
     if (value < minimum || value > maximum) {
-        snprintf(error_text, sizeof error_text, "tune: %s takes %d to %d, not %d", name, minimum, maximum, value);
+        Com_Text(error_text, sizeof error_text, "tune: %s takes %d to %d, not %d", name, minimum, maximum, value);
         return false;
     }
     MoTechEngine *engine = Sys_Engine();
     if (!engine) {
-        snprintf(error_text, sizeof error_text, "tune: no engine is up");
+        Com_Text(error_text, sizeof error_text, "tune: no engine is up");
         return false;
     }
     char text[16];
-    snprintf(text, sizeof text, "%d", value); /* any int fits */
+    Com_Text(text, sizeof text, "%d", value); /* any int fits */
     const int status = motech_cvar_set(motech_engine_cvars(engine), name, text);
     if (status < 0)
         return refuse(name, status);

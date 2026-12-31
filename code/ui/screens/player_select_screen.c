@@ -272,8 +272,10 @@ static void add_list(void)
     const int scrolled = count - 1, places = shown - 1; /* every row but GUEST, and the places they show in */
     for (int i = 0; i < count; ++i) {
         const bool pinned = i == scrolled;
-        const int at = pinned ? (scrolled < places ? scrolled : places) : i - who->top;
-        const bool seen = pinned || (at >= 0 && at < places);
+        const int foot = scrolled < places ? scrolled : places; /* the place of GUEST */
+        const int at = pinned ? foot : i - who->top;
+        const bool inside = at >= 0 && at < places;
+        const bool seen = pinned || inside;
         const float y = LIST_Y + LIST_PITCH * (float)at, high = 0.5f * LIST_PITCH;
         if (seen)
             add_line(y, LIST_LETTERS, FACE_MENU, row_light(rows[i]), row_words(who, rows[i]));

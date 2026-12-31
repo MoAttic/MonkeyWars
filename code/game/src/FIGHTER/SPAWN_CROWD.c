@@ -15,8 +15,6 @@
 extern s32 CCollision_SweepPoint(void *actor, CVector3 from, CVector3 to, void *motionSettings);
 extern f32 g_difficultyAimHeightOffset;
 
-/** More points than any graph has. */
-enum { FLOOR_MOST = 512 };
 /** The kinds of a link: one walks along the first, and the others carry a fighter off their ends. */
 enum { LINK_WALK = 1, LINK_LIFT = 5, LINK_TELEPORTER = 9 };
 /** A start place hangs this far above its floor, and a point lies right on it. A fighter set down on the floor itself
@@ -45,13 +43,10 @@ static bool opponents(const SharedPlayer *one, const SharedPlayer *other) {
  * Lists the places over the points of the navigation graph that one walks to on dry floor. The graph is there before
  * the first fighter is placed and for the whole arena, while the props that a fighter stands on come and go with the
  * sectors.
- *
- * @param out Room for FLOOR_MOST places.
- * @return How many.
  */
-static int walk_points(CVector3 *out) {
-    bool walked[FLOOR_MOST] = {false}, carried[FLOOR_MOST] = {false};
-    const s32 points = g_navigationGraph.m_nNavNodes < FLOOR_MOST ? g_navigationGraph.m_nNavNodes : FLOOR_MOST;
+int G_SpawnWalkPoints(CVector3 *out) {
+    bool walked[SPAWN_WALK_MOST] = {false}, carried[SPAWN_WALK_MOST] = {false};
+    const s32 points = g_navigationGraph.m_nNavNodes < SPAWN_WALK_MOST ? g_navigationGraph.m_nNavNodes : SPAWN_WALK_MOST;
     int count = 0;
     for (s32 i = 0; points > 0 && i < g_navigationGraph.m_nNavLinks; ++i) {
         const NavigationPortal *link = navigationRecord(g_navigationGraph.m_pusNavLinks, i);
@@ -97,14 +92,14 @@ static bool seen_by(void *game, int other, CVector3 at) {
 
 /** Asks for a place. The question holds everything but the places. */
 static SpawnPlace draw_at(SpawnQuestion question, const Shared_Placed *starts, int startCount) {
-    CVector3 places[SPAWN_STARTS_MOST], floor[FLOOR_MOST];
+    CVector3 places[SPAWN_STARTS_MOST], floor[SPAWN_WALK_MOST];
     for (int i = 0; i < startCount; ++i) {
         places[i] = starts[i].pos;
     }
     question.starts = places;
     question.startCount = startCount;
     question.floor = floor;
-    question.floorCount = walk_points(floor);
+    question.floorCount = G_SpawnWalkPoints(floor);
     return SpawnChoice_Draw(&question, Com_RngSharedAuthority());
 }
 

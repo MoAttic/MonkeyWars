@@ -12,6 +12,18 @@
 
 #include "qcommon/com_seat.h"
 
+/** More points than any graph has. */
+enum { SPAWN_WALK_MOST = 512 };
+
+/**
+ * Lists the places over the points of the navigation graph that one walks to on dry floor, each hung above its floor, so a
+ * floor lookup at the place finds the floor under it.
+ *
+ * @param out Room for SPAWN_WALK_MOST places.
+ * @return How many.
+ */
+int G_SpawnWalkPoints(CVector3 *out);
+
 /** The fighters that have their places while a match is set up. */
 typedef struct SpawnSeated {
     const SharedPlayer *players[COM_SEAT_MAX];

@@ -579,11 +579,7 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     collect_primary_actors(world);
     collect_platform_actors(world);
     start_actors(world);
-    if (g_gameSettings.local != 0) {
-        Chickens_MatchStart(world);
-    } else {
-        Chickens_Clear();
-    }
+    Chickens_MatchStart(world);
     Portal_LinkNavigationObjects(&g_navigationGraph);
     Portal_AssignPlatformEndpoints(&g_navigationGraph);
     (world->mode) = 4;

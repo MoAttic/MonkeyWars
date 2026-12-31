@@ -21,9 +21,10 @@ enum {
 };
 
 /**
- * Starts the chickens of a match and ends those of the match before. It starts g_chickens of them at random nodes of the
- * navigation graph. A net match starts none, since the setting is not shared between the machines. A level with no floor at
- * those nodes, or without the Frag Tag body or model, starts none and says so once.
+ * Starts the chickens of a match and ends those of the match before. It is told of every level load and starts chickens
+ * only for a match: players in play, and not a net match, since the setting is not shared between the machines. It starts
+ * g_chickens of them at random walked dry points of the navigation graph. An arena with floor at none of those starts none
+ * and says so.
  * @param world The loaded world of the match.
  */
 void Chickens_MatchStart(Shared_World *world);

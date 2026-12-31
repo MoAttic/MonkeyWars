@@ -1,13 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The wandering chickens over a faked world: how many a match starts with, where they walk, what a ledge does to them, who is
+/* The wandering chickens over a faked world: which level loads are a match, how many it starts with, where they walk, what a ledge does to them, who is
  * counted for a kill and when a dead one comes back. */
 #include <math.h>
+#include <setjmp.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "TYPES.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/CCOLLISIONINFO2_T.H"
 #include "COMMON/GAMEPLAY_REACTIONS.H"
+#include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/GEOMETRY_CALLS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
@@ -19,6 +23,7 @@
 #include "PORT/CHICKEN.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/SPAWN_CROWD.H"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "test_check.h"
 
@@ -30,11 +35,17 @@ const NetSeam *g_netSeam;
 int g_fragTagModelId = 1123;
 struct CCollisionInfo2_t g_defaultActorCollisionInfo;
 
-enum { NODES = 4 };
+Shared_Game g_gameSettings;
+GameSession g_gameSession;
+
+enum { NODES = 100, LINKS = NODES - 1, LINK_WALK = 1, LINK_LIFT = 5 };
 static _Alignas(16) u8 s_points[sizeof(NavigationBuffer) + NODES * sizeof(NavigationPoint)];
+static _Alignas(16) u8 s_links[sizeof(NavigationBuffer) + LINKS * sizeof(NavigationPortal)];
 static _Alignas(16) u8 s_definition[264];
 static int s_floor, s_random, s_listed, s_splashes, s_cries, s_cvar;
-static bool s_no_floor, s_no_body, s_no_model; /* what the level lacks */
+static int s_only = -1; /* the one node with floor under it, or -1 for all */
+static bool s_no_body, s_no_model;
+static jmp_buf s_fatal;
 static f32 s_far_floor; /* the height of the floor past x = 0 is this, so a ledge can stand in the way */
 static s32 s_animation;
 
@@ -51,6 +62,13 @@ MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
     (void)engine;
     return nullptr;
 }
+_Noreturn void G_Fatal(const char *format, ...) {
+    (void)format;
+    longjmp(s_fatal, 1);
+}
+static f32 node_x(int node) {
+    return -1000.0f - 500.0f * (f32)node;
+}
 s32 Graphu64_NextEventRandom(void) {
     return s_random++;
 }
@@ -59,8 +77,10 @@ f32 Graphu64_RandomBetween(f32 least, f32 most) {
 }
 void *Scene_FindFloorPolygon(struct Shared_World *world, struct CVector3_t *at) {
     (void)world;
-    (void)at;
-    return s_no_floor ? nullptr : &s_floor;
+    /* A volume floor holds only what is at or above it, and a node lies right on its floor: a lookup at the node's own height
+     * may miss it. */
+    const bool above = at->y > 0.0f;
+    return above && (s_only < 0 || at->x == node_x(s_only)) ? &s_floor : nullptr;
 }
 f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z) {
     (void)node;
@@ -134,9 +154,23 @@ static void build_world(void) {
     points->count = NODES;
     NavigationPoint *nodes = (NavigationPoint *)(void *)points->data;
     for (int i = 0; i < NODES; i++) {
-        nodes[i].position = (CVector3){-1000.0f - 500.0f * (f32)i, 0.0f, 0.0f};
+        nodes[i].position = (CVector3){node_x(i), 0.0f, 0.0f};
+    }
+    NavigationBuffer *links = (NavigationBuffer *)(void *)s_links;
+    links->stride = (s32)sizeof(NavigationPortal);
+    links->count = LINKS;
+    NavigationPortal *walks = (NavigationPortal *)(void *)links->data;
+    for (int i = 0; i < LINKS; i++) {
+        walks[i] = (NavigationPortal){(u16)i, (u16)(i + 1), LINK_WALK};
     }
     g_navigationGraph.points = points;
+    g_navigationGraph.m_nNavNodes = NODES;
+    g_navigationGraph.m_pusNavLinks = links;
+    g_navigationGraph.m_nNavLinks = LINKS;
+    static __typeof__(*g_gameSession.menu) players;
+    players.m_ActiveList.count = 1;
+    g_gameSession.menu = &players;
+    g_gameSettings.local = 1;
     const f32 size[3] = {2.0f, 2.0f, 2.0f};
     memcpy(s_definition + 0xFC, size, sizeof size);
 }
@@ -233,7 +267,7 @@ static void killing(void) {
 }
 
 static void starts_none(const char *lacking) {
-    s_cvar = 3;
+    s_cvar = 8;
     s_listed = 0;
     Chickens_MatchStart(&g_world);
     Chickens_Step(&g_world, (f32)CHICKEN_RETURN_TIME);
@@ -241,35 +275,84 @@ static void starts_none(const char *lacking) {
     Test_Check(Chickens_Alive() == 0 && Chickens_Actor(0) == nullptr && s_listed == 0, lacking);
 }
 
+/* A level load behind the menus is no match. It ends the chickens of the match before. */
+static void backdrop(void) {
+    s_cvar = 8;
+    Chickens_MatchStart(&g_world);
+    g_gameSession.menu->m_ActiveList.count = 0;
+    s_no_body = true; /* nothing of the chickens is asked of a backdrop */
+    starts_none("a load with nobody in play has no chicken");
+    s_no_body = false;
+    g_gameSession.menu->m_ActiveList.count = 1;
+    g_gameSettings.local = 0;
+    starts_none("the intro backdrop has no chicken");
+    g_gameSettings.local = 1;
+}
+
+static void sparse_floor(void) {
+    s_only = 57;
+    s_cvar = 8;
+    for (int match = 0; match < 20; match++) {
+        Chickens_MatchStart(&g_world);
+        Test_Check(Chickens_Alive() == 8, "one node with floor in a hundred is enough for every chicken");
+        for (int i = 0; i < 8; i++) {
+            Test_Check(Chickens_Actor(i)->position0.x == node_x(57), "each stands on it");
+        }
+    }
+    shoot(3, nullptr, 256);
+    Chickens_Step(&g_world, (f32)CHICKEN_RETURN_TIME);
+    Test_Check(Chickens_Alive() == 8, "and a dead one comes back to it");
+    s_only = -1;
+}
+
 static void barren(void) {
-    s_no_floor = true;
-    starts_none("a level with no floor at any node has no chicken");
-    s_no_floor = false;
-    NavigationBuffer *const points = g_navigationGraph.points;
-    points->count = 0;
-    starts_none("a level with no node has no chicken");
-    points->count = NODES;
-    g_navigationGraph.points = nullptr;
-    starts_none("a level with no navigation graph has no chicken");
-    g_navigationGraph.points = points;
+    s_only = NODES; /* no node has floor */
+    starts_none("an arena with no floor at any node has no chicken");
+    s_only = -1;
+
+    NavigationPortal *walks = (NavigationPortal *)(void *)((NavigationBuffer *)(void *)s_links)->data;
+    for (int i = 0; i < LINKS; i++) {
+        walks[i].kind = LINK_LIFT;
+    }
+    starts_none("a point of a lift holds no chicken");
+    for (int i = 0; i < LINKS; i++) {
+        walks[i].kind = LINK_WALK;
+    }
+
+    NavigationPoint *nodes = (NavigationPoint *)(void *)((NavigationBuffer *)(void *)s_points)->data;
+    for (int i = 0; i < NODES; i++) {
+        nodes[i].attributes = 0x30u << 16U;
+    }
+    starts_none("a point in water holds no chicken");
+    for (int i = 0; i < NODES; i++) {
+        nodes[i].attributes = 0;
+    }
+
+    g_navigationGraph.m_nNavNodes = 0;
+    g_navigationGraph.m_nNavLinks = 0;
+    starts_none("an arena with no navigation graph has no chicken");
+    g_navigationGraph.m_nNavNodes = NODES;
+    g_navigationGraph.m_nNavLinks = LINKS;
+}
+
+/* Whether the start of a match stops the game. */
+static bool stops(void) {
+    if (setjmp(s_fatal) != 0) {
+        return true;
+    }
+    Chickens_MatchStart(&g_world);
+    return false;
+}
+
+static void broken_assets(void) {
+    s_cvar = 1;
     s_no_body = true;
-    starts_none("a level without the Frag Tag body has no chicken");
+    Test_Check(stops(), "a match without the Frag Tag body stops the game");
     s_no_body = false;
     s_no_model = true;
-    starts_none("a level without the Frag Tag model has no chicken");
+    Test_Check(stops(), "a match without the Frag Tag model stops the game");
     s_no_model = false;
-
-    s_cvar = 1;
-    Chickens_MatchStart(&g_world);
-    shoot(0, nullptr, 256);
-    s_no_floor = true;
-    Chickens_Step(&g_world, (f32)CHICKEN_RETURN_TIME);
-    Test_Check(Chickens_Alive() == 0, "a dead chicken with no floor to come back to stays dead");
-    s_no_floor = false;
-    Chickens_Step(&g_world, (f32)CHICKEN_RETURN_TIME - 1.0f);
-    Test_Check(Chickens_Alive() == 0, "and does not try again at once");
-    Chickens_Step(&g_world, 1.0f);
-    Test_Check(Chickens_Alive() == 1, "but after the same while");
+    Chickens_Clear();
 }
 
 int main(void) {
@@ -277,6 +360,9 @@ int main(void) {
     spawning();
     wandering();
     killing();
+    backdrop();
+    sparse_floor();
     barren();
+    broken_assets();
     return 0;
 }

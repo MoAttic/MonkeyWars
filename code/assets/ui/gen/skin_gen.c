@@ -69,8 +69,11 @@ static bool put_chunk(FILE *f, const char *type, const uint8_t *data, size_t siz
     crc = crc_update(crc, data, size);
     uint8_t tail[4];
     store_be32(tail, crc ^ 0xFFFFFFFFu);
-    return fwrite(head, 1, sizeof head, f) == sizeof head && (!size || fwrite(data, 1, size, f) == size) &&
-           fwrite(tail, 1, sizeof tail, f) == sizeof tail;
+    if (fwrite(head, 1, sizeof head, f) != sizeof head)
+        return false;
+    if (size && fwrite(data, 1, size, f) != size)
+        return false;
+    return fwrite(tail, 1, sizeof tail, f) == sizeof tail;
 }
 /**
  * Wraps the filtered scanlines of an image in a zlib stream of stored deflate blocks.
@@ -141,13 +144,25 @@ static int write_png(const char *path, int w, int h, const uint8_t *rgba)
     uint8_t ihdr[13] = {0, 0, 0, 0, 0, 0, 0, 0, 8, 6, 0, 0, 0};
     store_be32(ihdr, (uint32_t)w);
     store_be32(ihdr + 4, (uint32_t)h);
-    bool ok = fwrite(sig, 1, sizeof sig, f) == sizeof sig && put_chunk(f, "IHDR", ihdr, sizeof ihdr) &&
-              put_chunk(f, "IDAT", z, z_size) && put_chunk(f, "IEND", NULL, 0);
+    const bool opened = fwrite(sig, 1, sizeof sig, f) == sizeof sig && put_chunk(f, "IHDR", ihdr, sizeof ihdr);
+    bool ok = opened && put_chunk(f, "IDAT", z, z_size) && put_chunk(f, "IEND", NULL, 0);
     /* The last bytes reach the disk at the close, so its failure is a failed write too. */
     if (fclose(f) != 0)
         ok = false;
     free(z);
     return ok ? 0 : -1;
+}
+/** Tells whether a side of a skin is one the tool writes. */
+static bool side_usable(int side)
+{
+    return side > 0 && side <= SKIN_GEN_MAX_SIDE;
+}
+/** Tells whether a skin names its file and has a size the tool writes. */
+static bool spec_usable(const MwuiSkinSpec *spec)
+{
+    if (!spec || !spec->pack_path)
+        return false;
+    return side_usable(spec->width) && side_usable(spec->height);
 }
 /**
  * Renders one skin into the output directory.
@@ -159,8 +174,7 @@ static int write_png(const char *path, int w, int h, const uint8_t *rgba)
 static bool write_skin(const MwuiTheme *theme, MwuiSkin skin, const char *dir)
 {
     const MwuiSkinSpec *spec = mwui_theme_skin(theme, skin);
-    if (!spec || !spec->pack_path || spec->width <= 0 || spec->width > SKIN_GEN_MAX_SIDE || spec->height <= 0 ||
-        spec->height > SKIN_GEN_MAX_SIDE) {
+    if (!spec_usable(spec)) {
         (void)fprintf(stderr, "skin_gen: skin %d has no usable spec\n", (int)skin);
         return false;
     }

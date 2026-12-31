@@ -82,8 +82,12 @@ static const Row k_rows[] = {
 int Pack_PickupsBase(Pack_PickupSet *out)
 {
     constexpr size_t rows = sizeof k_rows / sizeof k_rows[0];
-    *out = (Pack_PickupSet){.defs = calloc(rows, sizeof *out->defs)};
-    if (!out->defs) return MOTECH_ERR_NOMEM;
+    Pack_PickupDef *defs = calloc(rows, sizeof *defs);
+    if (!defs) {
+        *out = (Pack_PickupSet){0};
+        return MOTECH_ERR_NOMEM;
+    }
+    *out = (Pack_PickupSet){.defs = defs};
     out->count = rows;
     for (size_t i = 0; i < rows; ++i) {
         const Row *row = &k_rows[i];

@@ -48,7 +48,7 @@ static inline bool R_DisplayAdd(R_DisplayList *list, unsigned id, const char *na
     R_DisplayInfo *info = &list->display[list->count++];
     memset(info, 0, sizeof *info);
     info->id = id;
-    (void)snprintf(info->name, sizeof info->name,"%s", name && name[0] ? name : "Display");
+    if (snprintf(info->name, sizeof info->name, "%s", name && name[0] ? name : "Display") < 0) info->name[0] = '\0';
     info->x = x;
     info->y = y;
     info->width = width;
@@ -123,7 +123,8 @@ static inline bool R_ModesAdd(R_ModeList *list, int width, int height, float ref
             if (mode->refresh_hz < refresh_hz) break;
             continue;
         }
-        if (mode->width < width || (mode->width == width && mode->height < height)) break;
+        const bool shorter = mode->width == width && mode->height < height;
+        if (mode->width < width || shorter) break;
     }
     if (list->count >= R_MODE_MAX) return false;
     memmove(&list->mode[at + 1], &list->mode[at], (size_t)(list->count - at) * sizeof list->mode[0]);
@@ -143,7 +144,7 @@ static inline unsigned R_RefreshHz(float refresh_rate) {
 /* The monitor's name for the Monitor row, "1: <name>" counted from one, never longer than capacity. */
 static inline void R_DisplayLabel(const R_DisplayList *list, int index, char *text, size_t capacity) {
     if (index < 0 || index >= list->count) {
-        (void)snprintf(text, capacity, "%s", "PRIMARY");
+        if (snprintf(text, capacity, "%s", "PRIMARY") < 0 && capacity) text[0] = '\0';
         return;
     }
     char whole[128];

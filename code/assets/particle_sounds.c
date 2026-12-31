@@ -63,32 +63,49 @@ static void wr16(const Pack *p, size_t at, uint16_t v)
 }
 
 /* The directory the importer writes: three sections at 8 byte aligned offsets, the end offset being the pack size. */
-static int parse(Pack *p, const char **why)
+static int parse_directory(const Pack *p, uint32_t off[SECTIONS + 1])
 {
-    *why = "directory";
-    if (!p->pack || p->size < ((size_t)SECTIONS + 2u) * 4u ||p->size > UINT32_MAX) return -1;
+    if (!p->pack || p->size < ((size_t)SECTIONS + 2u) * 4u || p->size > UINT32_MAX) return -1;
     if (rd32(p, 0) != SECTIONS) return -1;
-    uint32_t off[SECTIONS + 1], previous = (SECTIONS + 2) * 4;
+    uint32_t previous = (SECTIONS + 2) * 4;
     for (unsigned i = 0; i <= SECTIONS; i++) {
         off[i] = rd32(p, 4 + (size_t)i * 4);
         if (off[i] < previous || off[i] > p->size || off[i] % 8) return -1;
         previous = off[i];
     }
-    const uint32_t end = off[SECTIONS];
-    if (end != p->size) return -1;
+    return off[SECTIONS] != p->size ? -1 : 0;
+}
+
+/* The key section from at to end. */
+static int parse_keys(Pack *p, uint32_t at, uint32_t end)
+{
+    if (end - at < 8 || rd32(p, at) != 4) return -1;
+    p->count = rd32(p, (size_t)at + 4);
+    if (p->count == 0 || p->count > MAX_ENTRIES || (uint64_t)p->count * 4 + 8 > end - at) return -1;
+    p->keys = at + 8;
+    return 0;
+}
+
+/* The template section from at to end, with one template for each key. */
+static int parse_templates(Pack *p, uint32_t at, uint32_t end)
+{
+    if (end - at < 8 || rd32(p, at) != ENTRY_STRIDE) return -1;
+    if (rd32(p, (size_t)at + 4) != p->count || (uint64_t)p->count * ENTRY_STRIDE + 8 > end - at) return -1;
+    p->entries = at + 8;
+    return 0;
+}
+
+static int parse(Pack *p, const char **why)
+{
+    *why = "directory";
+    uint32_t off[SECTIONS + 1];
+    if (parse_directory(p, off) != 0) return -1;
     p->s0 = off[0];
     p->s0Size = off[1] - off[0];
     *why = "key section";
-    if (off[2] - off[1] < 8 || rd32(p, off[1]) != 4) return -1;
-    p->count = rd32(p, (size_t)off[1] + 4);
-    if (p->count == 0 || p->count > MAX_ENTRIES || (uint64_t)p->count * 4 + 8 > off[2] - off[1]) return -1;
-    p->keys = off[1] + 8;
+    if (parse_keys(p, off[1], off[2]) != 0) return -1;
     *why = "template section";
-    if (end - off[2] < 8 || rd32(p, off[2]) != ENTRY_STRIDE || rd32(p, (size_t)off[2] + 4) != p->count ||
-        (uint64_t)p->count * ENTRY_STRIDE + 8 > end - off[2])
-        return -1;
-    p->entries = off[2] + 8;
-    return 0;
+    return parse_templates(p, off[2], off[SECTIONS]);
 }
 
 static uint32_t key_of(const Pack *p, uint32_t i)
@@ -151,6 +168,58 @@ static int slots_all(const Pack *p, uint32_t model, uint32_t mask, int set)
     return 1;
 }
 
+/* RULE_MOVE: the sounds of the source record go to the target record. */
+static int move_sounds(Pack *p, const Rule *r, uint32_t target, uint32_t source, Pack_ParticleSoundStatus *status)
+{
+    if (!source) return -1;
+    if (slots_all(p, target, r->slots, 1) && slots_all(p, source, r->slots, 0)) {
+        *status = PACK_PSOUND_ALREADY;
+        return 0;
+    }
+    if (!slots_all(p, source, r->slots, 1) || !slots_all(p, target, r->slots, 0)) return -1;
+    if (source == target || references(p, source) != 1 || references(p, target) != 1) return -1;
+    for (unsigned s = 0; s < SOUND_SLOTS; s++) {
+        if (!(r->slots & 1u << s)) continue;
+        wr16(p, (size_t)p->s0 + target + EVENTS_SOUNDS + (size_t)s * 2u, sound_at(p, source, s));
+        wr16(p, (size_t)p->s0 + source + EVENTS_SOUNDS + (size_t)s * 2u, SOUND_NONE);
+    }
+    *status = PACK_PSOUND_APPLIED;
+    return 0;
+}
+
+/* Whether the target record already plays the sounds of the source record. */
+static int sounds_match(const Pack *p, uint32_t mask, uint32_t target, uint32_t source)
+{
+    int same = 1;
+    for (unsigned s = 0; s < SOUND_SLOTS; s++)
+        if ((mask & 1u << s) && sound_at(p, target, s) != sound_at(p, source, s)) same = 0;
+    return same;
+}
+
+/* RULE_COPY: the target record gets a copy of the sounds of the source record. */
+static int copy_sounds(Pack *p, const Rule *r, uint32_t target, uint32_t source, Pack_ParticleSoundStatus *status)
+{
+    if (!source || !slots_all(p, source, r->slots, 1)) return -1;
+    if (sounds_match(p, r->slots, target, source)) {
+        *status = PACK_PSOUND_ALREADY;
+        return 0;
+    }
+    if (!slots_all(p, target, r->slots, 0) || references(p, target) != 1) return -1;
+    for (unsigned s = 0; s < SOUND_SLOTS; s++)
+        if (r->slots & 1u << s)
+            wr16(p, (size_t)p->s0 + target + EVENTS_SOUNDS + (size_t)s * 2u, sound_at(p, source, s));
+    *status = PACK_PSOUND_APPLIED;
+    return 0;
+}
+
+/* The template the sounds come from. A copy rule needs its key to be in the pack. */
+static int pick_source(const Pack *p, const Rule *r, Pick *source)
+{
+    if (r->kind == RULE_MOVE) return pick(p, r->key, r->sourceLife, source);
+    if (pick(p, r->refKey, r->sourceLife, source) != 0) return -1;
+    return source->present ? 0 : -1;
+}
+
 static int apply(Pack *p, const Rule *r, Pack_ParticleSoundStatus *status, const char **why)
 {
     Pick source, target;
@@ -160,41 +229,10 @@ static int apply(Pack *p, const Rule *r, Pack_ParticleSoundStatus *status, const
         *status = PACK_PSOUND_ABSENT;
         return 0;
     }
-    if (r->kind == RULE_MOVE) {
-        if (pick(p, r->key, r->sourceLife, &source) != 0) return -1;
-    } else if (pick(p, r->refKey, r->sourceLife, &source) != 0 || !source.present) {
-        return -1;
-    }
+    if (pick_source(p, r, &source) != 0) return -1;
     if (!target.model) return -1;
-    if (r->kind == RULE_MOVE) {
-        if (!source.model) return -1;
-        if (slots_all(p, target.model, r->slots, 1) && slots_all(p, source.model, r->slots, 0)) {
-            *status = PACK_PSOUND_ALREADY;
-            return 0;
-        }
-        if (!slots_all(p, source.model, r->slots, 1) || !slots_all(p, target.model, r->slots, 0)) return -1;
-        if (source.model == target.model || references(p, source.model) != 1 || references(p, target.model) != 1) return -1;
-        for (unsigned s = 0; s < SOUND_SLOTS; s++) {
-            if (!(r->slots & 1u << s)) continue;
-            wr16(p, (size_t)p->s0 + target.model + EVENTS_SOUNDS + (size_t)s * 2u, sound_at(p, source.model, s));
-            wr16(p, (size_t)p->s0 + source.model + EVENTS_SOUNDS + (size_t)s * 2u, SOUND_NONE);
-        }
-    } else {
-        if (!source.model || !slots_all(p, source.model, r->slots, 1)) return -1;
-        int same = 1;
-        for (unsigned s = 0; s < SOUND_SLOTS; s++)
-            if ((r->slots & 1u << s) && sound_at(p, target.model, s) != sound_at(p, source.model, s)) same = 0;
-        if (same) {
-            *status = PACK_PSOUND_ALREADY;
-            return 0;
-        }
-        if (!slots_all(p, target.model, r->slots, 0) || references(p, target.model) != 1) return -1;
-        for (unsigned s = 0; s < SOUND_SLOTS; s++)
-            if (r->slots & 1u << s)
-                wr16(p, (size_t)p->s0 + target.model + EVENTS_SOUNDS + (size_t)s * 2u, sound_at(p, source.model, s));
-    }
-    *status = PACK_PSOUND_APPLIED;
-    return 0;
+    return r->kind == RULE_MOVE ? move_sounds(p, r, target.model, source.model, status)
+                                : copy_sounds(p, r, target.model, source.model, status);
 }
 
 int pack_particle_sounds_repair(void *pack, size_t size, Pack_ParticleSoundReport *report, const char **why)

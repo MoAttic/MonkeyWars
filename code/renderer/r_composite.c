@@ -102,6 +102,13 @@ static Area drawn_area(const R_Pass *pass, float width, float height) {
     return area;
 }
 
+/** Tells whether two drawn areas share pixels. */
+static bool areas_meet(const Area *a, const Area *b) {
+    const bool across = a->x0 < b->x1 && b->x0 < a->x1;
+    const bool down = a->y0 < b->y1 && b->y0 < a->y1;
+    return across && down;
+}
+
 /**
  * Tells whether a UI pass lies under a world pass that comes after it.
  *
@@ -119,7 +126,7 @@ static bool under_world(const R_CommandList *source, const unsigned char *in_wor
             continue;
         Area theirs = {0.0f, 0.0f, width, height};
         cut(&source->passes[j], &theirs);
-        if (mine.x0 < theirs.x1 && theirs.x0 < mine.x1 && mine.y0 < theirs.y1 && theirs.y0 < mine.y1)
+        if (areas_meet(&mine, &theirs))
             return true;
     }
     return false;
@@ -139,11 +146,13 @@ static bool mark_world(const R_CommandList *source, unsigned char *in_world, flo
     bool any = false;
     for (size_t i = source->pass_count; i-- > 0;) {
         const R_Pass *pass = &source->passes[i];
-        bool world = !pass->has_mesh || (!pass->ui && !pass->overlay);
+        const bool scene = !pass->ui && !pass->overlay;
+        bool world = !pass->has_mesh || scene;
         if (!world && !pass->overlay && any)
             world = under_world(source, in_world, i, width, height);
         in_world[i] = world ? 1 : 0;
-        any = any || (world && pass->has_mesh);
+        const bool world_mesh = world && pass->has_mesh;
+        any = any || world_mesh;
     }
     return any;
 }
@@ -186,7 +195,8 @@ int R_CompositeStage(R_Composite *composite, const R_CommandList *source, uint32
 
     for (size_t i = 0; i < source->pass_count; ++i) {
         const R_Pass *pass = &source->passes[i];
-        if (composite->in_world[i] && (pass->has_mesh || !((uint32_t)pass->clear_flags & (uint32_t)R_CLEAR_DEPTH)))
+        const bool drawn_in_world = pass->has_mesh || !((uint32_t)pass->clear_flags & (uint32_t)R_CLEAR_DEPTH);
+        if (composite->in_world[i] && drawn_in_world)
             continue;
         R_Pass shown = *pass;
         shown.clear_flags &= ~(uint32_t)R_CLEAR_COLOR;

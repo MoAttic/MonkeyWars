@@ -1,5 +1,3 @@
-code/assets/tests/pack_fixture.h 1
-code/assets/tests/test_pk3_vfs_inbox.c 1
 code/client/cl_runner.c 1
 code/game/include/COMMON/ITEMRECAT20V1.H 1
 code/game/include/COMMON/LEVEL_ACTOR.H 1
@@ -69,10 +67,6 @@ code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c 2
 code/game/src/ONSCRN/ONSCRN.c 2
 code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 1
 code/game/src/PICKUP/PICKUP_APPLYSPECIALPICKUP.c 1
-code/renderer/r_public.h 2
-code/renderer/tests/r_host_fake.h 4
-code/renderer/tests/test_draw_gpu.c 21
-code/renderer/tests/test_r_model.c 1
 code/sys/sys_game_entry.c 1
 code/ui/binding_menu.c 11
 code/ui/screens/match_screens.c 1

@@ -107,8 +107,9 @@ static uint8_t *make_png(const Png *png, size_t *size)
     const size_t blocks = png->scan_size / BLOCK + 1u;
     const size_t zsize = 2u + blocks * 5u + png->scan_size + 4u;
     uint8_t *zlib = calloc(zsize, 1u);
-    Writer w = {malloc(zsize + 128u), 0};
-    if (!zlib || !w.bytes) exit(2);
+    uint8_t *encoded = malloc(zsize + 128u);
+    if (!zlib || !encoded) exit(2);
+    Writer w = {encoded, 0};
     Writer z = {zlib, 0};
     const uint8_t head[2] = {0x78, 0x01};
     put(&z, head, sizeof head);

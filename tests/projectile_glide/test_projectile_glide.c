@@ -313,7 +313,7 @@ static void texture_fill(const char *root)
         Test_Text(path, sizeof path, "textures/world/%016llx_%016llx.png",
                  (unsigned long long)Texture_FrameKey(texture.info, texture.texels[i], 4),
                  (unsigned long long)Texture_PaletteKey(texture.colours, sizeof texture.colours));
-        fx_write(root, "base", path, file, fx_png(file, 1, 1, 8, 6, 0, nullptr, 0, scan, sizeof scan));
+        fx_write(root, "base", path, file, fx_png(file, &(FxImage){1, 1, 8, 6, 0}, nullptr, 0, scan, sizeof scan));
     }
     texture_entry = (struct CMemEntry){.resource = &texture, .references = 1};
 }

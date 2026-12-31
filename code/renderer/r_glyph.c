@@ -36,7 +36,9 @@ float R_GlyphAdvance(int32_t cell_width, float scale) { return (float)cell_width
  * @return 1 on success, 0 when a pointer is NULL or the size is empty.
  */
 int R_GlyphExpandI4(const uint8_t *texels, int32_t width, int32_t height, uint8_t *out) {
-    if (!texels || !out || width <= 0 || height <= 0 || (size_t)width > SIZE_MAX / 4u / (size_t)height)
+    if (!texels || !out || width <= 0)
+        return 0;
+    if (height <= 0 || (size_t)width > SIZE_MAX / 4u / (size_t)height)
         return 0;
     for (int32_t y = 0; y < height; ++y)
         for (int32_t x = 0; x < width; ++x) {
@@ -60,7 +62,9 @@ int R_GlyphExpandI4(const uint8_t *texels, int32_t width, int32_t height, uint8_
 float R_GlyphShadowStrength(const uint8_t prim[3], const uint8_t env[3], uint8_t env_alpha) {
     if (!prim || !env)
         return 0.0f;
-    const int black = !prim[0] && !prim[1] && !prim[2] && !env[0] && !env[1] && !env[2];
+    const bool prim_black = !prim[0] && !prim[1] && !prim[2];
+    const bool env_black = !env[0] && !env[1] && !env[2];
+    const int black = prim_black && env_black;
     const float fade = (float)env_alpha / 255.0f;
     if (black || fade <= 0.01f)
         return 0.0f;

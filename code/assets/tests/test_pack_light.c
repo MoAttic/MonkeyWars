@@ -90,7 +90,7 @@ static void write_image(const char *root, const char *path, const uint8_t color[
         for (size_t x = 0; x < 2; ++x)
             memcpy(scan + y * 9 + 1 + x * 4, color, 4);
     }
-    fx_write(root, "base", path, file, fx_png(file, 2, 2, 8, 6, 0, nullptr, 0, scan, sizeof scan));
+    fx_write(root, "base", path, file, fx_png(file, &(FxImage){2, 2, 8, 6, 0}, nullptr, 0, scan, sizeof scan));
 }
 
 static const char document[] =

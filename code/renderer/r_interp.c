@@ -112,8 +112,9 @@ static uint64_t hash_addr(uintptr_t addr)
 
 static bool is_affine_world_kind(uint32_t kind)
 {
-    return kind == R_INTERP_ACTOR_BONE || kind == R_INTERP_SIMPLE || kind == R_INTERP_PARTICLE ||
-           kind == R_INTERP_FX_QUAD || kind == R_INTERP_RIBBON || kind == R_INTERP_MARKER;
+    const bool bodied = kind == R_INTERP_ACTOR_BONE || kind == R_INTERP_SIMPLE || kind == R_INTERP_PARTICLE;
+    const bool effect = kind == R_INTERP_FX_QUAD || kind == R_INTERP_RIBBON || kind == R_INTERP_MARKER;
+    return bodied || effect;
 }
 
 static bool matrices_equal(const float a[16], const float b[16])
@@ -600,10 +601,16 @@ static bool track_ride(InterpTrack *track, uint64_t tag, const float eye[16])
     return track->tag != tag;
 }
 
+/* Whether a matrix lies too far from the previous one of a moving track to blend. */
+static bool jumps_from_prev(const InterpTrack *track, const float curr[16])
+{
+    return !track->snapped && is_teleport_jump(track->prev, curr, track->kind);
+}
+
 /* A track recorded again on its tick (e.g. pause/cinema double update or multi-pass): prev from tick - 1 stays. */
 static void track_repeat(InterpTrack *track, bool cut, const float curr[16])
 {
-    if (cut || (!track->snapped && is_teleport_jump(track->prev, curr, track->kind))) {
+    if (cut || jumps_from_prev(track, curr)) {
         track_snap(track, curr);
         return;
     }
@@ -639,7 +646,8 @@ static void record_track(R_InterpState *state, uint64_t owner, uint32_t kind, ui
 {
     /* A matrix that is not finite is not published: blending it would spread NaN over the picture, and the display list
      * keeps the matrix the game built. */
-    if (!state || !owner || !curr || kind >= R_INTERP_KIND_COUNT || !matrix_finite(curr)) {
+    const bool given = state && owner && curr;
+    if (!given || kind >= R_INTERP_KIND_COUNT || !matrix_finite(curr)) {
         return;
     }
     if (!tracks_ready(state)) {
@@ -751,7 +759,10 @@ bool R_InterpLookupAddr(const R_InterpState *state, uintptr_t addr, R_InterpSamp
 
 bool R_InterpLookupAddrAt(const R_InterpState *state, uintptr_t addr, uint64_t tick, R_InterpSample *out)
 {
-    if (!state || !addr || (tick != state->tick && tick + 1u != state->tick)) {
+    if (!state || !addr) {
+        return false;
+    }
+    if (tick != state->tick && tick + 1u != state->tick) {
         return false;
     }
     const InterpTickSnap *snap = &state->snaps[tick & 1u];
@@ -791,7 +802,8 @@ bool R_InterpLookupAddrAt(const R_InterpState *state, uintptr_t addr, uint64_t t
  */
 bool R_InterpLookupOwner(const R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, R_InterpSample *out)
 {
-    if (!state || !owner || state->track_count == 0 || kind >= R_INTERP_KIND_COUNT) {
+    const bool held = state && owner;
+    if (!held || state->track_count == 0 || kind >= R_INTERP_KIND_COUNT) {
         return false;
     }
     const size_t mask = state->track_cap - 1u;
@@ -899,7 +911,8 @@ static void quat_from_rows(const float r[9], float q[4])
  * first row of two mirrored matrices round before it splits them. */
 static bool extract_rigid_trs(const float m[16], float q[4], float scale_out[3])
 {
-    if (fabsf(m[3]) > 1e-4f || fabsf(m[7]) > 1e-4f || fabsf(m[11]) > 1e-4f || fabsf(m[15] - 1.0f) > 1e-3f) {
+    const bool projective = fabsf(m[3]) > 1e-4f || fabsf(m[7]) > 1e-4f || fabsf(m[11]) > 1e-4f;
+    if (projective || fabsf(m[15] - 1.0f) > 1e-3f) {
         return false;
     }
     const float sx = sqrtf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
@@ -1069,8 +1082,9 @@ static bool factor_view_projection(const float m[16], CameraPose *out)
     }
     const float scale = n0 + n1 + fabsf(qz) + fabsf(qw);
     const float dot01 = r0[0] * r1[0] + r0[1] * r1[1] + r0[2] * r1[2];
-    if (!(fabsf(qw) > 1e-6f) || fabsf(dot01) > 1e-2f || offz > 1e-3f * scale || offw > 1e-3f * scale ||
-        fabsf(sqrtf(r0[0] * r0[0] + r0[1] * r0[1] + r0[2] * r0[2]) - 1.0f) > 1e-2f) {
+    const bool flat = !(fabsf(qw) > 1e-6f) || fabsf(dot01) > 1e-2f;
+    const bool sheared = offz > 1e-3f * scale || offw > 1e-3f * scale;
+    if (flat || sheared || fabsf(sqrtf(r0[0] * r0[0] + r0[1] * r0[1] + r0[2] * r0[2]) - 1.0f) > 1e-2f) {
         return false;
     }
     const float t0 = m[12] / qx, t1 = m[13] / qy, t2 = m[15] / qw;

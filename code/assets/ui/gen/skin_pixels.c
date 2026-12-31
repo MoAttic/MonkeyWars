@@ -86,6 +86,32 @@ typedef struct {
 static const uint32_t k_edge_ramp[7] = {0x524A4Au, 0x414141u, 0x393931u, 0x313131u, 0x292929u, 0x202020u, 0x181818u};
 static const uint32_t k_socket_ramp[4] = {0x313131u, 0x292929u, 0x202020u, 0x181818u};
 
+/* The corner of a raised frame: its ramp along the diagonal, the rivet and the inner notch. */
+static Texel corner_texel(const FrameStyle *s, int x, int y, int cx, int cy)
+{
+    static const uint32_t k_corner[3] = {0x524A4Au, 0x414141u, 0x393931u};
+    const int E = s->edge;
+    Texel t = solid(ramp_at(k_corner, 3, along(cx + cy, 2 * E), x, y), 255);
+    const int rivet_column = cx == 7 || cx == 8;
+    const int rivet_row = cy == 7 || cy == 8;
+    const int riveted = rivet_column && rivet_row && s->rivet;
+    if (riveted)
+        t = solid(cx == 7 && cy == 7 ? k_gun[9] : k_gun[1], 255); /* a 2 texel rivet with its highlight */
+    const int notch_down = cx == E - 3 && cy >= E - 3;
+    const int notch_across = cy == E - 3 && cx >= E - 3;
+    if (notch_down || notch_across)
+        t = blend(t, AMBER_INNER, 50); /* the corner's inner notch */
+    return t;
+}
+
+/* Whether a depth lies in the hair trim: one texel wide on a socket, two on a raised frame. */
+static int in_hair_trim(const FrameStyle *s, int m)
+{
+    if (m == s->edge - 1)
+        return 1;
+    return !s->recessed && m == s->edge - 2;
+}
+
 static Texel frame_texel(const FrameStyle *s, int x, int y, int w, int h)
 {
     const int E = s->edge;
@@ -101,18 +127,10 @@ static Texel frame_texel(const FrameStyle *s, int x, int y, int w, int h)
         const int light = (dt == m || dl == m) != (s->recessed != 0);
         return solid(light ? k_gun[9] : k_gun[1], 255);
     }
-    if (m == E - 1 || (!s->recessed && m == E - 2))
+    if (in_hair_trim(s, m))
         return solid(AMBER_INNER, 255); /* the hair trim between the frame and the bay */
-    Texel t;
-    if (corner && !s->recessed) {
-        static const uint32_t k_corner[3] = {0x524A4Au, 0x414141u, 0x393931u};
-        t = solid(ramp_at(k_corner, 3, along(cx + cy, 2 * E), x, y), 255);
-        if ((cx == 7 || cx == 8) && (cy == 7 || cy == 8) && s->rivet)
-            t = solid(cx == 7 && cy == 7 ? k_gun[9] : k_gun[1], 255); /* a 2 texel rivet with its highlight */
-        if ((cx == E - 3 && cy >= E - 3) || (cy == E - 3 && cx >= E - 3))
-            t = blend(t, AMBER_INNER, 50); /* the corner's inner notch */
-        return t;
-    }
+    if (corner && !s->recessed)
+        return corner_texel(s, x, y, cx, cy);
     if (s->recessed)
         return solid(ramp_at(k_socket_ramp, 4, along(m - 1, E - 3), x, y), 255);
     return solid(ramp_at(k_edge_ramp, 7, along(m - 2, E - 4), x, y), 255);
@@ -173,7 +191,8 @@ static Texel console_texel(int x, int y, int w, int h)
         const int light = dl == imin(dl, imin(dr, db));
         return solid(light ? CON_HIGHLIGHT : CON_SHADOW, 255);
     }
-    Texel t = (in_side && (!in_lip || side <= db)) ? console_edge(side, SIDE) : console_edge(db, LIP);
+    const int side_nearer = !in_lip || side <= db;
+    Texel t = (in_side && side_nearer) ? console_edge(side, SIDE) : console_edge(db, LIP);
     if (in_lip && !in_side && db == LIP - 1)
         t = blend(t, CON_HAIR, 80); /* the hairline atop the lip */
     return t;
@@ -245,11 +264,68 @@ static Texel bar_texel(const BarStyle *s, int x, int y, int w, int h)
     return body;
 }
 
+/* The archive's backing gradient under the panel alpha of 127 of 255: black, alpha 0x38 on the top texel and 0x49 on the
+ * bottom one. */
+static Texel pause_texel(int y)
+{
+    return solid(0x000000u, y == 0 ? 0x38 : 0x49);
+}
+
+/* One texel of a skin. False for a skin this renderer has no look for. */
+static bool skin_texel(MwuiSkin skin, const MwuiSkinSpec *spec, int x, int y, Texel *t)
+{
+    switch ((int)skin) {
+    case MWUI_SKIN_FRAME_INSET:
+        *t = frame_texel(&k_inset, x, y, spec->width, spec->height);
+        break;
+    case MWUI_SKIN_SOCKET:
+        *t = frame_texel(&k_socket, x, y, spec->width, spec->height);
+        break;
+    case MWUI_SKIN_SIDEBAR:
+        *t = sidebar_texel(x, y, spec->width, spec->height);
+        break;
+    case MWUI_SKIN_BACKDROP:
+        *t = backdrop_texel(x, y, spec->height);
+        break;
+    case MWUI_SKIN_CONSOLE:
+        *t = console_texel(x, y, spec->width, spec->height);
+        break;
+    case MWUI_SKIN_CONSOLE_GRIP:
+        *t = solid(CON_NOTCH, 153); /* the grip bar, 60 percent */
+        break;
+    case MWUI_SKIN_BUTTON:
+        *t = clear_texel();
+        break;
+    case MWUI_SKIN_BUTTON_FOCUS:
+        *t = focus_glow_texel(x, y, spec->width, spec->height, 24);
+        break;
+    case MWUI_SKIN_FOCUS_BAR:
+        *t = focus_glow_texel(x, y, spec->width, spec->height, 44);
+        break;
+    case MWUI_SKIN_SCROLL_TRACK:
+        *t = bar_texel(&k_bar[skin], x, y, spec->width, spec->height);
+        break;
+    case MWUI_SKIN_PAUSE_BACKING:
+        *t = pause_texel(y);
+        break;
+    default:
+        return false; /* refused, never drawn blank */
+    }
+    return true;
+}
+
+/* Whether the size of a skin has a byte count a size_t holds. */
+static bool size_usable(const MwuiSkinSpec *spec)
+{
+    if (spec->width <= 0 || spec->height <= 0)
+        return false;
+    return (size_t)spec->width <= SIZE_MAX / 4u / (size_t)spec->height;
+}
+
 size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t capacity)
 {
     const MwuiSkinSpec *spec = mwui_theme_skin(theme, skin);
-    if (!spec || !rgba || spec->width <= 0 || spec->height <= 0 ||
-        (size_t)spec->width > SIZE_MAX / 4u / (size_t)spec->height)
+    if (!spec || !rgba || !size_usable(spec))
         return 0;
     const size_t bytes = (size_t)spec->width * (size_t)spec->height * 4u;
     if (capacity < bytes)
@@ -257,45 +333,8 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
     for (int y = 0; y < spec->height; y++) {
         for (int x = 0; x < spec->width; x++) {
             Texel t;
-            switch ((int)skin) {
-            case MWUI_SKIN_FRAME_INSET:
-                t = frame_texel(&k_inset, x, y, spec->width, spec->height);
-                break;
-            case MWUI_SKIN_SOCKET:
-                t = frame_texel(&k_socket, x, y, spec->width, spec->height);
-                break;
-            case MWUI_SKIN_SIDEBAR:
-                t = sidebar_texel(x, y, spec->width, spec->height);
-                break;
-            case MWUI_SKIN_BACKDROP:
-                t = backdrop_texel(x, y, spec->height);
-                break;
-            case MWUI_SKIN_CONSOLE:
-                t = console_texel(x, y, spec->width, spec->height);
-                break;
-            case MWUI_SKIN_CONSOLE_GRIP:
-                t = solid(CON_NOTCH, 153); /* the grip bar, 60 percent */
-                break;
-            case MWUI_SKIN_BUTTON:
-                t = clear_texel();
-                break;
-            case MWUI_SKIN_BUTTON_FOCUS:
-                t = focus_glow_texel(x, y, spec->width, spec->height, 24);
-                break;
-            case MWUI_SKIN_FOCUS_BAR:
-                t = focus_glow_texel(x, y, spec->width, spec->height, 44);
-                break;
-            case MWUI_SKIN_SCROLL_TRACK:
-                t = bar_texel(&k_bar[skin], x, y, spec->width, spec->height);
-                break;
-            case MWUI_SKIN_PAUSE_BACKING:
-                /* The archive's backing gradient under the panel alpha of 127 of 255: black,
-                 * alpha 0x38 on the top texel and 0x49 on the bottom one. */
-                t = solid(0x000000u, y == 0 ? 0x38 : 0x49);
-                break;
-            default:
-                return 0; /* a skin this renderer has no look for is refused, never drawn blank */
-            }
+            if (!skin_texel(skin, spec, x, y, &t))
+                return 0;
             uint8_t *out = rgba + ((size_t)y * (size_t)spec->width + (size_t)x) * 4u;
             out[0] = (uint8_t)t.r;
             out[1] = (uint8_t)t.g;

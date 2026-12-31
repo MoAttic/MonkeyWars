@@ -205,7 +205,8 @@ int R_LavaSelect(float x, float y, float z, int out[R_LAVA_MAX_LIGHTS])
 {
     float best_d[R_LAVA_MAX_LIGHTS] = {0};
     int n = 0;
-    if (!out || !isfinite(x) || !isfinite(y) || !isfinite(z))
+    const bool seen_from = isfinite(x) && isfinite(y) && isfinite(z);
+    if (!out || !seen_from)
         return 0;
     for (int i = 0; i < g_count; ++i) {
         const R_LavaCluster *c = &g_clusters[i];

@@ -135,13 +135,14 @@ static void *copy_of(const CopyMap *map, unsigned char *storage, const void *sou
  * @return False when a size overflows.
  */
 static bool note_mesh(CopyMap *map, const R_Mesh *mesh, R_TexelCapture texels) {
-    bool ok = note(map, mesh->vertices, mesh->vertex_count, sizeof *mesh->vertices) &&
-              note(map, mesh->indices, mesh->index_count, sizeof *mesh->indices) &&
-              note(map, mesh->textures, mesh->texture_count, sizeof *mesh->textures) &&
-              note(map, mesh->materials, mesh->material_count, sizeof *mesh->materials) &&
-              note(map, mesh->batches, mesh->batch_count, sizeof *mesh->batches) &&
-              note(map, mesh->normals, mesh->normals ? mesh->vertex_count : 0, sizeof *mesh->normals);
-    for (size_t i = 0; ok && texels == R_TEXELS_COPY && mesh->textures && i < mesh->texture_count; ++i) {
+    const bool meshed = note(map, mesh->vertices, mesh->vertex_count, sizeof *mesh->vertices) &&
+                        note(map, mesh->indices, mesh->index_count, sizeof *mesh->indices) &&
+                        note(map, mesh->textures, mesh->texture_count, sizeof *mesh->textures);
+    const bool surfaced = meshed && note(map, mesh->materials, mesh->material_count, sizeof *mesh->materials) &&
+                          note(map, mesh->batches, mesh->batch_count, sizeof *mesh->batches);
+    bool ok = surfaced && note(map, mesh->normals, mesh->normals ? mesh->vertex_count : 0, sizeof *mesh->normals);
+    const bool copied = texels == R_TEXELS_COPY && mesh->textures;
+    for (size_t i = 0; ok && copied && i < mesh->texture_count; ++i) {
         size_t texels_count;
         ok = size_mul(mesh->textures[i].width, mesh->textures[i].height, &texels_count) &&
              note(map, mesh->textures[i].rgba8, texels_count, 4);
@@ -328,7 +329,8 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
         return false;
     packet->list = (R_CommandList){0};
     packet->storage_used = 0;
-    if (!source || (source->pass_count && !source->passes))
+    const bool unheld = source && source->pass_count && !source->passes;
+    if (!source || unheld)
         return false;
     size_t bound = 0;
     CopyMap map;
@@ -388,8 +390,9 @@ struct R_FrameQueue {
  * @return The queue, or NULL for another depth, an unknown policy or no memory.
  */
 R_FrameQueue *R_FrameQueueCreate(unsigned depth, R_FrameQueuePolicy policy) {
-    if ((depth != R_FRAMEQUEUE_DOUBLE && depth != R_FRAMEQUEUE_TRIPLE) ||
-        (policy != R_FRAMEQUEUE_MAILBOX && policy != R_FRAMEQUEUE_FIFO))
+    const bool deep_enough = depth == R_FRAMEQUEUE_DOUBLE || depth == R_FRAMEQUEUE_TRIPLE;
+    const bool known = policy == R_FRAMEQUEUE_MAILBOX || policy == R_FRAMEQUEUE_FIFO;
+    if (!deep_enough || !known)
         return NULL;
     R_FrameQueue *queue = calloc(1, sizeof *queue);
     if (!queue)

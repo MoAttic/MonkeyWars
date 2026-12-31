@@ -151,8 +151,9 @@ void R_HudFrameBegin(void) {
 static size_t state_index(Segment *segment, R_BlendMode blend, R_CombinerMode combiner, float shadow, R_Filter filter) {
     for (size_t i = 0; i < segment->state_count; ++i) {
         const R_DrawState *s = &segment->states[i];
-        if (s->blend_mode == (uint32_t)blend && s->combiner_mode == (uint32_t)combiner &&
-            s->glyph_shadow_strength == shadow && s->sampler.filter == (uint32_t)filter)
+        const bool moded = s->blend_mode == (uint32_t)blend && s->combiner_mode == (uint32_t)combiner;
+        const bool sampled = s->glyph_shadow_strength == shadow && s->sampler.filter == (uint32_t)filter;
+        if (moded && sampled)
             return i;
     }
     if (!reserve((void **)&segment->states, &segment->state_capacity, segment->state_count, 1, sizeof *segment->states))
@@ -223,7 +224,8 @@ static bool quad_ok(const R_Quad *quad) {
         return false;
     if (!isfinite(quad->x1) || !isfinite(quad->y1))
         return false;
-    return isfinite(quad->u0) && isfinite(quad->v0) && isfinite(quad->u1) && isfinite(quad->v1);
+    const bool first_uv = isfinite(quad->u0) && isfinite(quad->v0);
+    return first_uv && isfinite(quad->u1) && isfinite(quad->v1);
 }
 
 /**
@@ -250,9 +252,10 @@ static bool quad_clip(const R_Quad *quad, float clip[4][2]) {
  * @return False when memory or the range of an index ran out.
  */
 static bool quad_room(Segment *seg) {
-    return reserve((void **)&seg->vertices, &seg->vertex_capacity, seg->vertex_count, 4, sizeof *seg->vertices) &&
-           reserve((void **)&seg->indices, &seg->index_capacity, seg->index_count, 6, sizeof *seg->indices) &&
-           seg->vertex_count <= UINT32_MAX - 4 && seg->index_count <= UINT32_MAX - 6;
+    const bool held =
+        reserve((void **)&seg->vertices, &seg->vertex_capacity, seg->vertex_count, 4, sizeof *seg->vertices) &&
+        reserve((void **)&seg->indices, &seg->index_capacity, seg->index_count, 6, sizeof *seg->indices);
+    return held && seg->vertex_count <= UINT32_MAX - 4 && seg->index_count <= UINT32_MAX - 6;
 }
 
 /**
@@ -376,6 +379,19 @@ static int segment_flush(void) {
 }
 
 /**
+ * Tells whether a HUD can be drawn in a viewport.
+ * @param view Viewport in window pixels, or NULL.
+ * @return True for a finite place and a finite area.
+ */
+static bool view_usable(const R_Viewport *view) {
+    if (!view || !isfinite(view->x) || !isfinite(view->y))
+        return false;
+    if (!(view->width > 0.0f) || !(view->height > 0.0f))
+        return false;
+    return isfinite(view->width) && isfinite(view->height);
+}
+
+/**
  * Opens an in-match 2D HUD pass for one player viewport.
  * @param player Zero-based player index.
  * @param view Target viewport in window pixels.
@@ -384,8 +400,7 @@ static int segment_flush(void) {
 int R_HudBegin(int player, const R_Viewport *view) {
     if (hud.open)
         return fail(MOTECH_ERR_CONTRACT, "a HUD pass is already open");
-    if (player < 0 || !view || !isfinite(view->x) || !isfinite(view->y) || !(view->width > 0.0f) ||
-        !(view->height > 0.0f) || !isfinite(view->width) || !isfinite(view->height))
+    if (player < 0 || !view_usable(view))
         return fail(MOTECH_ERR_INVALID, "the HUD viewport is missing or empty");
     {
         R_Viewport enabled = *view;

@@ -609,8 +609,11 @@ static void test_mixes(void) {
 static Pack_BakedLight small_bake(void) {
     Pack_BakedLight bake = {.exposure = 1.0f, .ceiling = 1.0f, .piece_count = 1, .light_scale = 1.0f};
     bake.pieces = calloc(1, sizeof *bake.pieces);
-    bake.light = (Pack_Image){.rgba = calloc(1, 4), .width = 1, .height = 1};
-    bake.visibility = (Pack_Image){.rgba = calloc(1, 4), .width = 1, .height = 1};
+    uint8_t *lit = calloc(1, 4);
+    uint8_t *seen = calloc(1, 4);
+    Test_Check(lit && seen, "memory for the images of a bake");
+    bake.light = (Pack_Image){.rgba = lit, .width = 1, .height = 1};
+    bake.visibility = (Pack_Image){.rgba = seen, .width = 1, .height = 1};
     bake.air = (Pack_LightProbes){.step = {1.0f, 1.0f, 1.0f}, .count = {1, 1, 1}, .sky_scale = 1.0f, .bounce_scale = 1.0f};
     bake.air.probes = malloc(37);
     Test_Check(bake.pieces && bake.light.rgba && bake.visibility.rgba && bake.air.probes, "memory for a small bake");
@@ -643,8 +646,9 @@ static void show_level(uint32_t level) {
     Pack_LightProfile profile = {0};
     Pack_BakedLight bake = small_bake();
     free(bake.light.rgba);
-    bake.light = (Pack_Image){.rgba = calloc((size_t)SIDE * SIDE, 4), .width = SIDE, .height = SIDE};
-    Test_Check(bake.light.rgba != nullptr, "memory for the light of a level");
+    uint8_t *lit = calloc((size_t)SIDE * SIDE, 4);
+    Test_Check(lit != nullptr, "memory for the light of a level");
+    bake.light = (Pack_Image){.rgba = lit, .width = SIDE, .height = SIDE};
     memcpy(bake.light.rgba, &level, sizeof level);
     R_LevelLight *light = nullptr;
     Test_Check(R_LevelLightMake(level, &profile, &bake, &light) == MOTECH_OK, "the light of a level is made");
@@ -882,7 +886,8 @@ static void test_shadows_of_many_lamps(void) {
     lamps_level(0.05f);
     for (size_t tier = 0; tier < 2; ++tier) {
         R_LightsSetShadowQuality(whole[tier]);
-        for (float x = -150.0f; x <= 150.0f; x += 25.0f) {
+        for (int step = 0; step <= 12; ++step) {
+            const float x = -150.0f + 25.0f * (float)step;
             CastBody pair[2] = {{.x = x}, {.x = -x, .z = 60.0f}};
             cast_picture(model, pair, 2);
             for (int i = 0; i < 2; ++i)
@@ -970,13 +975,17 @@ static void test_level_light(void) {
     bake.corner_count = corners;
     if (bake.pieces)
         bake.pieces[0].corner_count = corners;
-    bake.light = (Pack_Image){.rgba = malloc(4), .width = 1, .height = 1};
-    if (bake.light.rgba)
-        memset(bake.light.rgba, 255, 4);
-    bake.visibility = (Pack_Image){.rgba = calloc(1, 4), .width = 1, .height = 1};
+    uint8_t *lit = malloc(4);
+    if (lit)
+        memset(lit, 255, 4);
+    uint8_t *seen = calloc(1, 4);
+    Test_Check(lit && seen, "memory for the images of a bake");
+    bake.light = (Pack_Image){.rgba = lit, .width = 1, .height = 1};
+    bake.visibility = (Pack_Image){.rgba = seen, .width = 1, .height = 1};
     bake.air = (Pack_LightProbes){.step = {1.0f, 1.0f, 1.0f}, .count = {1, 1, 1}, .sky_scale = 0.05f, .bounce_scale = 0.05f};
     bake.air.probes = malloc(37);
-    Test_Check(bake.pieces && bake.light.rgba && bake.visibility.rgba && bake.air.probes, "memory for a small bake");
+    Test_Check(bake.pieces && bake.corners && bake.light.rgba && bake.visibility.rgba && bake.air.probes,
+               "memory for a small bake");
     memset(bake.air.probes, 255, 37);
     uint8_t *const probes = bake.air.probes; /* the level holds them from here on */
     Test_Check(light_set(&profile, &bake) == MOTECH_OK, "the level takes its light");
@@ -2565,6 +2574,15 @@ typedef struct LevelPiece {
     uint8_t light[4][3];
 } LevelPiece;
 
+/** Tells whether two vertices hold the same bits, compared as words since floats have no unique representation. */
+static bool same_vertex_bits(const R_Vertex *a, const R_Vertex *b) {
+    uint32_t first[sizeof(R_Vertex) / sizeof(uint32_t)], second[sizeof(R_Vertex) / sizeof(uint32_t)];
+    static_assert(sizeof first == sizeof(R_Vertex), "a vertex is whole words");
+    memcpy(first, a, sizeof first);
+    memcpy(second, b, sizeof second);
+    return memcmp(first, second, sizeof first) == 0;
+}
+
 /**
  * Checks one drawn level piece against the arithmetic of a piece placed and shaded for this draw alone, bit for bit.
  *
@@ -2578,7 +2596,7 @@ static void level_piece_check(const Fixture *f, const LevelPiece *piece, const R
         R_WeldPlace(piece->bones[0], f->vertices[i].position, want.position);
         for (int k = 0; k < 3; ++k)
             want.color[k] *= (float)piece->light[i][k] / 255.0f;
-        Test_Check(memcmp(&want, &v[i], sizeof want) == 0, "a kept level piece is the piece placed for the draw, bit for bit");
+        Test_Check(same_vertex_bits(&want, &v[i]), "a kept level piece is the piece placed for the draw, bit for bit");
     }
 }
 

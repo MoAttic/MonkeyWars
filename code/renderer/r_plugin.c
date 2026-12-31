@@ -193,6 +193,19 @@ static void drop_draws(void) {
 }
 
 /**
+ * Tells whether a platform table holds every call the plugin needs.
+ *
+ * @param sys Platform table.
+ * @return True when none is missing.
+ */
+static bool platform_complete(const R_HostSys *sys) {
+    const bool drawing = sys->render && sys->present && sys->update_resources;
+    const bool capturing = sys->capture_to_memory && sys->free_capture;
+    const bool sizing = sys->set_render_size && sys->render_target_size;
+    return drawing && capturing && sizing;
+}
+
+/**
  * Binds the platform the frames are drawn on. A render thread that does not start leaves drawing inline, and the plugin
  * reports it so.
  *
@@ -201,8 +214,7 @@ static void drop_draws(void) {
  * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when the table lacks a call the plugin needs.
  */
 static int bind_platform(const R_HostSys *sys, bool smp) {
-    if (!sys || !sys->render || !sys->present || !sys->update_resources || !sys->capture_to_memory ||
-        !sys->free_capture || !sys->set_render_size || !sys->render_target_size)
+    if (!sys || !platform_complete(sys))
         return fail(MOTECH_ERR_CONTRACT, "the platform table lacks render, present, resources, capture or render size");
     frame.raw_sys = sys;
     frame.sys = R_SmpSys(sys, smp);
@@ -387,8 +399,9 @@ static R_TextureHandle texture_for(const MoTechImage *image) {
     const uint64_t epoch = R_RegistryEpoch();
     for (size_t i = 0; i < frame.image_count; ++i) {
         const FrameImage *held = &frame.images[i];
-        if (held->rgba == image->rgba && held->width == image->width && held->height == image->height &&
-            held->epoch == epoch)
+        const bool same_pixels = held->rgba == image->rgba && held->width == image->width;
+        const bool same_age = held->height == image->height && held->epoch == epoch;
+        if (same_pixels && same_age)
             return held->handle;
     }
     const R_TextureHandle texture = R_RegisterTexture(image->width, image->height, image->rgba);
@@ -507,8 +520,11 @@ static int flush_batch(void) {
  * @return True when every field is equal.
  */
 static bool same_viewport(const R_Viewport *a, const R_Viewport *b) {
-    return a->x == b->x && a->y == b->y && a->width == b->width && a->height == b->height &&
-           a->min_depth == b->min_depth && a->max_depth == b->max_depth && a->enabled == b->enabled;
+    const bool placed = a->x == b->x && a->y == b->y;
+    const bool sized = a->width == b->width && a->height == b->height;
+    const bool deep = a->min_depth == b->min_depth && a->max_depth == b->max_depth;
+    const bool boxed = placed && sized;
+    return boxed && deep && a->enabled == b->enabled;
 }
 
 /**
@@ -519,7 +535,9 @@ static bool same_viewport(const R_Viewport *a, const R_Viewport *b) {
  * @return True when every field is equal.
  */
 static bool same_scissor(const R_Scissor *a, const R_Scissor *b) {
-    return a->x == b->x && a->y == b->y && a->width == b->width && a->height == b->height && a->enabled == b->enabled;
+    const bool placed = a->x == b->x && a->y == b->y;
+    const bool sized = a->width == b->width && a->height == b->height;
+    return placed && sized && a->enabled == b->enabled;
 }
 
 /**
@@ -566,8 +584,9 @@ static int push_draw(const R_Vertex *vertices, size_t vertex_count, const uint32
     R_Scissor sc;
     if (!viewport_scissor(viewport, &sc))
         return MOTECH_OK; /* the viewport lies outside the target: nothing can show */
-    const bool same_run = frame.batch_active && frame.batch_material == material &&
-                          same_viewport(&frame.batch_viewport, &vp) && same_scissor(&frame.batch_scissor, &sc) &&
+    const bool same_batch = frame.batch_active && frame.batch_material == material;
+    const bool same_cut = same_batch && same_viewport(&frame.batch_viewport, &vp);
+    const bool same_run = same_cut && same_scissor(&frame.batch_scissor, &sc) &&
                           frame.batch_vertex_count <= (size_t)UINT32_MAX - vertex_count;
     if (!same_run) {
         const int flushed = flush_batch();
@@ -616,7 +635,10 @@ static void put_rect(R_Vertex out[4], MoTechRect dst, const float uv[4], MoTechC
  * @return True when usable.
  */
 static bool rect_ok(MoTechRect rect) {
-    return is_number(rect.x) && is_number(rect.y) && is_number(rect.w) && is_number(rect.h) && rect.w >= 0.0f && rect.h >= 0.0f;
+    const bool placed = is_number(rect.x) && is_number(rect.y);
+    const bool sized = is_number(rect.w) && is_number(rect.h);
+    const bool positive = rect.w >= 0.0f && rect.h >= 0.0f;
+    return placed && sized && positive;
 }
 
 /**
@@ -638,7 +660,9 @@ static int need_frame(void) {
 int R_FrameBegin(uint32_t width, uint32_t height) {
     if (frame.in_frame)
         return fail(MOTECH_ERR_INVALID, "a frame is already open");
-    if (width == 0 || height == 0 || width > INT32_MAX || height > INT32_MAX)
+    const bool empty = width == 0 || height == 0;
+    const bool huge = width > INT32_MAX || height > INT32_MAX;
+    if (empty || huge)
         return fail(MOTECH_ERR_INVALID, "the frame target has no usable size");
     const int bound = ensure_bound();
     if (bound != MOTECH_OK)
@@ -1193,6 +1217,19 @@ static int api_set_viewport(void *self, MoTechViewport viewport) {
 }
 
 /**
+ * Tells whether a 2D camera can be drawn with.
+ *
+ * @param camera Camera, or nullptr.
+ * @return True for a finite offset and a zoom above zero.
+ */
+static bool camera_ok(const MoTechCamera *camera) {
+    if (!camera)
+        return false;
+    const bool finite = is_number(camera->x) && is_number(camera->y) && is_number(camera->zoom);
+    return finite && camera->zoom > 0.0f;
+}
+
+/**
  * Sets the 2D camera of the next draws.
  *
  * @param self Unused.
@@ -1203,7 +1240,7 @@ static int api_set_camera(void *self, const MoTechCamera *camera) {
     (void)self;
     if (need_frame() != MOTECH_OK)
         return MOTECH_ERR_INVALID;
-    if (!camera || !is_number(camera->x) || !is_number(camera->y) || !is_number(camera->zoom) || !(camera->zoom > 0.0f))
+    if (!camera_ok(camera))
         return fail(MOTECH_ERR_INVALID, "the camera has a non finite value or a zoom of zero or less");
     frame.camera = *camera;
     return MOTECH_OK;
@@ -1229,7 +1266,9 @@ static int api_draw_quad(void *self, const MoTechQuad *quad) {
     float uv[4] = {0.0f, 0.0f, 1.0f, 1.0f};
     if (quad->image && quad->src.w != 0.0f && quad->src.h != 0.0f) {
         const float iw = (float)quad->image->width, ih = (float)quad->image->height;
-        if (quad->src.x < 0.0f || quad->src.y < 0.0f || quad->src.x + quad->src.w > iw || quad->src.y + quad->src.h > ih)
+        const bool before = quad->src.x < 0.0f || quad->src.y < 0.0f;
+        const bool past = quad->src.x + quad->src.w > iw || quad->src.y + quad->src.h > ih;
+        if (before || past)
             return fail(MOTECH_ERR_INVALID, "the source rectangle leaves the image");
         uv[0] = quad->src.x / iw;
         uv[1] = quad->src.y / ih;
@@ -1289,7 +1328,8 @@ static bool inset_ok(float width) { return is_number(width) && width >= 0.0f; }
  * @return True when all four can.
  */
 static bool insets_ok(MoTechInsets border) {
-    return inset_ok(border.left) && inset_ok(border.top) && inset_ok(border.right) && inset_ok(border.bottom);
+    const bool first_pair = inset_ok(border.left) && inset_ok(border.top);
+    return first_pair && inset_ok(border.right) && inset_ok(border.bottom);
 }
 
 /**
@@ -1393,7 +1433,8 @@ static int api_draw_mesh(void *self, const MoTechMesh *mesh) {
     (void)self;
     if (need_frame() != MOTECH_OK)
         return MOTECH_ERR_INVALID;
-    if (!mesh || (mesh->vertex_count && !mesh->vertices))
+    const bool hollow = mesh && mesh->vertex_count && !mesh->vertices;
+    if (!mesh || hollow)
         return fail(MOTECH_ERR_INVALID, "the mesh has no vertices");
     const size_t corners = mesh->indices ? mesh->index_count : mesh->vertex_count;
     if (corners % 3 != 0)
@@ -1469,7 +1510,8 @@ static bool picture_method(const char *method, PictureSettings *out) {
     out->supersample = !strcmp(method, "ssaa");
     out->multisample = !strcmp(method, "msaa");
     out->fxaa = !strcmp(method, "fxaa");
-    return out->supersample || out->multisample || out->fxaa || strcmp(method, "0") == 0;
+    const bool sampled = out->supersample || out->multisample;
+    return sampled || out->fxaa || strcmp(method, "0") == 0;
 }
 
 /**
@@ -1482,7 +1524,8 @@ static bool picture_method(const char *method, PictureSettings *out) {
 static bool picture_lines(const char *text, uint32_t *out) {
     if (!picture_number(text, out))
         return false;
-    return *out == 0 || (*out >= R_PLUGIN_LINES_MIN && *out <= R_PLUGIN_LINES_MAX);
+    const bool ranged = *out >= R_PLUGIN_LINES_MIN && *out <= R_PLUGIN_LINES_MAX;
+    return *out == 0 || ranged;
 }
 
 /**
@@ -1495,7 +1538,8 @@ static bool picture_lines(const char *text, uint32_t *out) {
 static bool picture_level(const char *text, uint32_t *out) {
     if (!picture_number(text, out))
         return false;
-    return *out == 0 || *out == 2 || *out == 4 || *out == 8;
+    const bool low = *out == 0 || *out == 2;
+    return low || *out == 4 || *out == 8;
 }
 
 /**
@@ -1510,7 +1554,9 @@ static int read_picture(PictureSettings *out) {
     const char *method = Sys_CvarText(cvars, "r_aaMethod");
     const char *level = Sys_CvarText(cvars, "r_msaa");
     const char *blur = Sys_CvarText(cvars, "r_renderScaleSmooth");
-    if (!lines || !method || !level || !blur)
+    const bool sized = lines && method;
+    const bool smoothed = level && blur;
+    if (!sized || !smoothed)
         return fail(MOTECH_ERR_NOT_FOUND, "a picture cvar is not registered");
     if (!picture_lines(lines, &out->lines))
         return fail(MOTECH_ERR_INVALID, "r_renderLines is not 0 or a count of lines");
@@ -1752,7 +1798,8 @@ static int api_end_frame(void *self) {
         }
         /* The game and its menus lay out against the size the frame began with until the next one begins. Present has
          * drained the render thread, so this costs no wait. */
-        if ((width != frame.width || height != frame.height) && !frame.sys->set_render_size(frame.width, frame.height))
+        const bool resized = width != frame.width || height != frame.height;
+        if (resized && !frame.sys->set_render_size(frame.width, frame.height))
             status = fail(MOTECH_ERR_IO, "the platform refused the frame size back");
     }
     drop_draws();

@@ -195,7 +195,7 @@ static void test_variation_refusals(void)
     memcpy(bin + 36, indices, sizeof indices);
     fx_tree(root, sizeof root);
     for (int i = 0; i < CASES; ++i) {
-        (void)snprintf(json, sizeof json,
+        CHECK(snprintf(json, sizeof json,
                  "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":44}],"
                  "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
                  "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":6}],"
@@ -203,8 +203,8 @@ static void test_variation_refusals(void)
                  "{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"}],"
                  "\"images\":[{\"uri\":\"a.png\"}],\"textures\":[{\"source\":0}],\"materials\":[%s],"
                  "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,\"material\":0}]}]}",
-                 materials[i]);
-        (void)snprintf(path, sizeof path, "models/%04d.glb", i);
+                 materials[i]) > 0);
+        CHECK(snprintf(path, sizeof path, "models/%04d.glb", i) > 0);
         fx_write(root, "base", path, file, fx_glb(file, json, bin, sizeof bin));
     }
     MoTechVfs *vfs = fx_mount(root, nullptr);

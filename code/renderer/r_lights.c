@@ -73,7 +73,9 @@ static int build_candidate(R_DynamicLight *cand,
                            float r, float g, float b, float intensity,
                            float falloff, float wrap, float spec_scale, unsigned flags)
 {
-    if (!isfinite(x) || !isfinite(y) || !isfinite(z) || !isfinite(radius) || !isfinite(intensity))
+    const bool placed = isfinite(x) && isfinite(y) && isfinite(z);
+    const bool sized = isfinite(radius) && isfinite(intensity);
+    if (!placed || !sized)
         return 0;
     if (!isfinite(r) || !isfinite(g) || !isfinite(b))
         return 0;
@@ -411,7 +413,8 @@ void R_LightsAddShot(uintptr_t source, uint64_t shooter, const float position[3]
     }
     pthread_mutex_lock(&g_lock);
     int found = source_find_locked(source);
-    if (found < 0 && (shot->life > 0.0f || shot->burst)) {
+    const bool flashes = shot->life > 0.0f || shot->burst;
+    if (found < 0 && flashes) {
         found = flash_find_locked(&cand);
         if (found >= 0 && g_build.lights[found].intensity > cand.intensity)
             cand = g_build.lights[found];

@@ -29,7 +29,7 @@ enum { MTLM_HEADER_BYTES = 16, ARENA_PATH_BYTES = 256 };
  */
 static int refuse(char *why, size_t capacity, const char *path, const char *reason, int status)
 {
-    (void)snprintf(why, capacity, "%s: %s", path, reason);
+    if (snprintf(why, capacity, "%s: %s", path, reason) < 0 && capacity) why[0] = '\0';
     return status;
 }
 
@@ -91,6 +91,25 @@ static const char *path_member(const Com_Json *object, const char *key)
 }
 
 /**
+ * Tells what is wrong with the vertices and triangles of a whole mesh.
+ * @param mesh The mesh.
+ * @param surfaces The number of surfaces a triangle may name.
+ * @return The reason of a refusal, nullptr for a sound mesh.
+ */
+static const char *mesh_fault(const Pack_CollisionMesh *mesh, uint32_t surfaces)
+{
+    for (uint32_t v = 0; v < mesh->vert_count; ++v)
+        for (int axis = 0; axis < 3; ++axis)
+            if (!isfinite(mesh->verts[v][axis])) return "a vertex is not finite";
+    for (uint32_t t = 0; t < mesh->tri_count; ++t) {
+        for (int corner = 0; corner < 3; ++corner)
+            if (mesh->tris[t][corner] >= mesh->vert_count) return "a triangle names a vertex past the end";
+        if (mesh->surface[t] >= surfaces) return "a triangle names a surface level.json lacks";
+    }
+    return nullptr;
+}
+
+/**
  * Reads a solid mesh. The arrays point into the file bytes.
  * @param vfs The file system.
  * @param path The file.
@@ -120,18 +139,8 @@ static int load_mesh(MoTechVfs *vfs, const char *path, uint32_t surfaces, Pack_C
     mesh->verts = (float (*)[3])(void *)(bytes + MTLM_HEADER_BYTES);
     mesh->tris = (uint32_t (*)[3])(void *)(bytes + MTLM_HEADER_BYTES + 12u * (size_t)header[2]);
     mesh->surface = (uint16_t *)(mesh->tris + header[3]);
-    for (uint32_t v = 0; v < mesh->vert_count; ++v)
-        for (int axis = 0; axis < 3; ++axis)
-            if (!isfinite(mesh->verts[v][axis]))
-                return refuse(why, capacity, path, "a vertex is not finite", MOTECH_ERR_FORMAT);
-    for (uint32_t t = 0; t < mesh->tri_count; ++t) {
-        for (int corner = 0; corner < 3; ++corner)
-            if (mesh->tris[t][corner] >= mesh->vert_count)
-                return refuse(why, capacity, path, "a triangle names a vertex past the end", MOTECH_ERR_FORMAT);
-        if (mesh->surface[t] >= surfaces)
-            return refuse(why, capacity, path, "a triangle names a surface level.json lacks", MOTECH_ERR_FORMAT);
-    }
-    return MOTECH_OK;
+    const char *fault = mesh_fault(mesh, surfaces);
+    return fault ? refuse(why, capacity, path, fault, MOTECH_ERR_FORMAT) : MOTECH_OK;
 }
 
 /**

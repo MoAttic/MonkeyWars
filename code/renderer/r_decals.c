@@ -81,7 +81,9 @@ static bool shape_ok(const R_DecalShape *shape) {
 }
 
 bool R_Decals_Add(const float point[3], const float normal[3], const R_DecalShape *shape, const float color[4]) {
-    if (!s_ground || !point || !normal || !shape || !color)
+    const bool placed = point && normal;
+    const bool pictured = shape && color;
+    if (!s_ground || !placed || !pictured)
         return false;
     if (!shape_ok(shape) || !hit_ok(point, normal))
         return false;

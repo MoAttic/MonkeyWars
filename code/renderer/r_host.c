@@ -43,8 +43,12 @@ static void on_event(void *context, const void *event) {
 }
 
 static bool sys_complete(const R_HostSys *sys) {
-    return sys && sys->init && sys->shutdown && sys->poll_input && sys->present && sys->capture_to_memory &&
-           sys->free_capture && sys->render_target_size && sys->update_resources && sys->render;
+    if (!sys)
+        return false;
+    const bool running = sys->init && sys->shutdown && sys->poll_input;
+    const bool showing = sys->present && sys->capture_to_memory && sys->free_capture;
+    const bool drawing = sys->render_target_size && sys->update_resources && sys->render;
+    return running && showing && drawing;
 }
 
 R_Host *R_HostOpen(const R_HostSys *sys, const R_HostConfig *config) {
@@ -119,7 +123,9 @@ bool R_HostDisplay(R_Host *host, const Sys_DisplayRequest *request, char *error,
 bool R_HostInfo(R_Host *host, Sys_DisplayInfo *info) {
     if (info)
         memset(info, 0, sizeof *info);
-    return host && info && host->sys.get_display_info && host->sys.get_display_info(info);
+    if (!host || !info)
+        return false;
+    return host->sys.get_display_info && host->sys.get_display_info(info);
 }
 
 bool R_HostTopology(R_Host *host, Sys_MonitorInfo *monitors, size_t capacity, size_t *count,
@@ -195,12 +201,22 @@ static void rgb_to_rgba(const unsigned char *rgb, uint32_t sw, uint32_t sh, uint
     }
 }
 
+/* Whether a capture was taken and holds pixels. */
+static bool capture_whole(bool taken, const unsigned char *rgb, uint32_t sw, uint32_t sh) {
+    if (!taken || !rgb)
+        return false;
+    return sw && sh;
+}
+
 bool R_HostRead(R_Host *host, uint32_t *rgba, uint32_t w, uint32_t h) {
-    if (!host || !rgba || !w || !h || !host->have_picture)
+    if (!host || !rgba)
+        return false;
+    if (!w || !h || !host->have_picture)
         return false;
     unsigned char *rgb = NULL;
     uint32_t sw = 0, sh = 0;
-    if (!host->sys.capture_to_memory(&rgb, &sw, &sh) || !rgb || !sw || !sh) {
+    const bool taken = host->sys.capture_to_memory(&rgb, &sw, &sh);
+    if (!capture_whole(taken, rgb, sw, sh)) {
         if (rgb)
             host->sys.free_capture(rgb);
         return false;
@@ -211,11 +227,14 @@ bool R_HostRead(R_Host *host, uint32_t *rgba, uint32_t w, uint32_t h) {
 }
 
 bool R_HostCaptureRgba(R_Host *host, uint32_t *rgba, uint32_t w, uint32_t h) {
-    if (!host || !rgba || !w || !h || !host->sys.read_armed_capture)
+    if (!host || !rgba)
+        return false;
+    if (!w || !h || !host->sys.read_armed_capture)
         return false;
     unsigned char *rgb = NULL;
     uint32_t sw = 0, sh = 0;
-    if (!host->sys.read_armed_capture(&rgb, &sw, &sh) || !rgb || !sw || !sh) {
+    const bool taken = host->sys.read_armed_capture(&rgb, &sw, &sh);
+    if (!capture_whole(taken, rgb, sw, sh)) {
         if (rgb)
             host->sys.free_capture(rgb);
         return false;
@@ -226,7 +245,9 @@ bool R_HostCaptureRgba(R_Host *host, uint32_t *rgba, uint32_t w, uint32_t h) {
 }
 
 bool R_HostCaptureFile(R_Host *host, const char *path) {
-    return host && path && host->have_picture && host->sys.capture_file && host->sys.capture_file(path);
+    if (!host || !path || !host->have_picture)
+        return false;
+    return host->sys.capture_file && host->sys.capture_file(path);
 }
 
 bool R_HostCapturePending(R_Host *host) {
@@ -279,7 +300,9 @@ bool R_HostWorldSmooth(R_Host *host, int on) {
 }
 
 bool R_HostWindowMode(R_Host *host, int mode) {
-    return host && mode >= 0 && mode <= 2 && host->sys.set_window_mode && host->sys.set_window_mode(mode);
+    if (!host || mode < 0 || mode > 2)
+        return false;
+    return host->sys.set_window_mode && host->sys.set_window_mode(mode);
 }
 
 struct SDL_Window *R_HostWindow(R_Host *host) {

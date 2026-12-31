@@ -481,7 +481,9 @@ static bool draw_arrays_ok(const R_Draw *draw) {
         return false;
     if ((uint64_t)draw->vertex_count > UINT32_MAX || (uint64_t)draw->index_count > UINT32_MAX)
         return false;
-    if ((draw->lit && !draw->normals) || (draw->model_factor_count && !draw->model_factors))
+    const bool unshaded = draw->lit && !draw->normals;
+    const bool unfactored = draw->model_factor_count && !draw->model_factors;
+    if (unshaded || unfactored)
         return false;
     return !draw->projection_factor_count || draw->projection_factors;
 }
@@ -575,10 +577,13 @@ static CloneLayout clone_layout(const R_Draw *draw) {
 }
 
 size_t R_DrawCloneBytes(const R_Draw *draw) {
-    if (!draw || draw->vertex_count > SIZE_MAX / sizeof(R_Vertex) / 2 ||
-        draw->index_count > SIZE_MAX / sizeof(uint32_t) / 2 ||
-        draw->model_factor_count > SIZE_MAX / sizeof(R_InterpFactor) / 4 ||
-        draw->projection_factor_count > SIZE_MAX / sizeof(R_InterpFactor) / 4)
+    if (!draw)
+        return 0;
+    const bool mesh_huge = draw->vertex_count > SIZE_MAX / sizeof(R_Vertex) / 2 ||
+                           draw->index_count > SIZE_MAX / sizeof(uint32_t) / 2;
+    const bool factors_huge = draw->model_factor_count > SIZE_MAX / sizeof(R_InterpFactor) / 4 ||
+                              draw->projection_factor_count > SIZE_MAX / sizeof(R_InterpFactor) / 4;
+    if (mesh_huge || factors_huge)
         return 0;
     const CloneLayout at = clone_layout(draw);
     return (at.factor_at + at.model_bytes + at.projection_bytes + 15u) & ~(size_t)15u;
@@ -869,13 +874,16 @@ static void clip_fix(float out[16]) {
  * as its projection, so element 15 is nonzero from the camera translation. What marks perspective is the w row's x, y and z
  * terms (column major indices 3, 7 and 11), which hold the camera's forward vector. An orthographic matrix has them all 0. */
 bool R_IsPerspective(const float projection[16]) {
-    return projection && (fabsf(projection[3]) > 1e-6f || fabsf(projection[7]) > 1e-6f || fabsf(projection[11]) > 1e-6f);
+    if (!projection)
+        return false;
+    return fabsf(projection[3]) > 1e-6f || fabsf(projection[7]) > 1e-6f || fabsf(projection[11]) > 1e-6f;
 }
 
 bool R_AspectCorrection(float out[16], const float projection[16], float ref_aspect, float vp_aspect) {
     R_MatrixIdentity(out);
-    if (!R_IsPerspective(projection) || !(ref_aspect > 0.0f) || !(vp_aspect > 0.0f) || !isfinite(ref_aspect) ||
-        !isfinite(vp_aspect))
+    const bool positive = ref_aspect > 0.0f && vp_aspect > 0.0f;
+    const bool bounded = isfinite(ref_aspect) && isfinite(vp_aspect);
+    if (!R_IsPerspective(projection) || !positive || !bounded)
         return false;
     /* Square world pixels need clip x scaled by ref/vp against clip y. Hor+ narrows x when the viewport is wider than the
      * reference. Vert+ narrows y when it is taller, so the world's width is kept and more of it shows above and below. */
@@ -969,7 +977,8 @@ static bool draw_buildable(const R_Build *build, const R_Draw *draw) {
     if (!R_ValidateDraw(draw) || draw->use_guest_matrices)
         return false;
     R_MaterialSpec def;
-    return (!draw->lit || build->lights) && R_MaterialFromHandle(draw->material, &def);
+    const bool lights_held = !draw->lit || build->lights;
+    return lights_held && R_MaterialFromHandle(draw->material, &def);
 }
 
 /* A menu preview lives in the centred frame of the design aspect: the largest such rectangle that fits the target, in any
@@ -1136,7 +1145,8 @@ static bool pass_place(R_Pass *pass, const R_Draw *draw, const BuildTarget *targ
 static void pass_light(R_Pass *pass, R_Build *build, const R_Draw *draw) {
     const float (*normals)[3] = draw->normals;
     bool lit = draw->lit;
-    if (!lit && draw->world_lit && build->lights && build->lights->light_count > 0) {
+    const bool frame_lights = build->lights && build->lights->light_count > 0;
+    if (!lit && draw->world_lit && frame_lights) {
         /* A vertex coloured world draw has no normals: derive them from its triangles so the frame's lights reach it.
          * When memory runs out the draw stays as its baked colours. */
         normals = world_normals(build, draw);

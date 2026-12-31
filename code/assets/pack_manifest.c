@@ -316,6 +316,19 @@ static bool describe(const Pack_MountedLayer *layer, Com_ContentPack *pack)
 }
 
 /**
+ * Tells whether the layer at a place belongs to the pack that an earlier layer started.
+ * @param index The layer.
+ * @param first The first layer of the pack.
+ * @return true for a layer of the same role and id.
+ */
+static bool continues_pack(size_t index, const Pack_MountedLayer *first)
+{
+    Pack_MountedLayer next;
+    if (!Pack_MountedLayerAt(index, &next)) return false;
+    return next.role == first->role && !strcmp(next.id, first->id);
+}
+
+/**
  * Adds the pack that starts at a layer. Layers of one role and id that follow each other are one pack.
  * @param out The header with room for one more pack.
  * @param index The first layer, moved past the last one of the pack.
@@ -325,7 +338,7 @@ static bool describe(const Pack_MountedLayer *layer, Com_ContentPack *pack)
  */
 static int add_pack(Com_ContentManifest *out, size_t *index, char *why, size_t capacity)
 {
-    Pack_MountedLayer first, next;
+    Pack_MountedLayer first;
     if (!Pack_MountedLayerAt(*index, &first)) return MOTECH_ERR_NOT_FOUND;
     Com_ContentPack *pack = &out->packs[out->pack_count];
     if (!describe(&first, pack)) {
@@ -336,8 +349,7 @@ static int add_pack(Com_ContentManifest *out, size_t *index, char *why, size_t c
     int status;
     do {
         status = add_layer(&files, (*index)++);
-    } while (status == MOTECH_OK && Pack_MountedLayerAt(*index, &next) && next.role == first.role &&
-             !strcmp(next.id, first.id));
+    } while (status == MOTECH_OK && continues_pack(*index, &first));
     if (status == MOTECH_OK)
         status = hash_files(&files, pack, why, capacity);
     else
@@ -390,10 +402,12 @@ int Pack_ContentManifest(Com_ContentManifest *out, char *why, size_t capacity)
         else
             status = add_pack(out, &index, why, capacity);
     }
-    if (status == MOTECH_OK &&
-        (!Com_Format(out->engine_version, sizeof out->engine_version, "%s", com_engine_version) ||
-         !Com_Format(out->sim_abi, sizeof out->sim_abi, "%s", com_sim_abi) || !Com_ContentValid(out, why, capacity)))
-        status = MOTECH_ERR_FORMAT;
+    if (status == MOTECH_OK) {
+        const bool versioned =
+            Com_Format(out->engine_version, sizeof out->engine_version, "%s", com_engine_version) &&
+            Com_Format(out->sim_abi, sizeof out->sim_abi, "%s", com_sim_abi);
+        if (!versioned || !Com_ContentValid(out, why, capacity)) status = MOTECH_ERR_FORMAT;
+    }
     if (status != MOTECH_OK) {
         Com_ContentFree(out);
         return status;

@@ -15,22 +15,30 @@
 static constexpr double CONE_LIMIT = 1.5708;
 
 /**
- * Reads one light of a rig, its lengths turned into world units.
+ * Reads the members every light has: its colour, its intensity and whether it casts a shadow.
  * @param value The light object.
- * @param light Receives the light.
- * @return True when the light is whole: a directional light has a direction, a point light a position and a range, a
- *         spot light all of these and a cone.
+ * @param light Receives them.
+ * @return True when the object holds no unknown member and all three are whole.
  */
-static bool read_light(const Com_Json *value, R_RigLight *light) {
+static bool read_glow(const Com_Json *value, R_RigLight *light) {
     static const char *const names[] = {"type",      "color", "intensity", "shadow", "position",
                                         "direction", "range", "cone",      nullptr};
-    *light = (R_RigLight){0};
-    const Com_Json *type = Com_JsonMember(value, "type");
     const Com_Json *shadow = Com_JsonMember(value, "shadow");
-    if (!Pack_JsonOnly(value, names) || !Pack_JsonVec3(Com_JsonMember(value, "color"), light->color) ||
-        !Pack_JsonFloat(Com_JsonMember(value, "intensity"), 0.0, &light->intensity) || !Com_JsonIsBool(shadow))
+    if (!Pack_JsonOnly(value, names) || !Pack_JsonVec3(Com_JsonMember(value, "color"), light->color))
+        return false;
+    if (!Pack_JsonFloat(Com_JsonMember(value, "intensity"), 0.0, &light->intensity) || !Com_JsonIsBool(shadow))
         return false;
     light->shadow = Com_JsonGetBool(shadow);
+    return true;
+}
+
+/**
+ * Reads the type of a light.
+ * @param type The type member.
+ * @param light Receives the type.
+ * @return True for a known type.
+ */
+static bool read_type(const Com_Json *type, R_RigLight *light) {
     if (Pack_JsonIs(type, "directional"))
         light->type = R_RIG_DIRECTIONAL;
     else if (Pack_JsonIs(type, "point"))
@@ -39,34 +47,92 @@ static bool read_light(const Com_Json *value, R_RigLight *light) {
         light->type = R_RIG_SPOT;
     else
         return false;
+    return true;
+}
+
+/**
+ * Tells whether a light holds exactly the members its type takes.
+ * @param value The light object.
+ * @param light The light with its type.
+ * @return True when position, range, direction and cone fit the type.
+ */
+static bool members_fit(const Com_Json *value, const R_RigLight *light) {
     const bool placed = light->type != R_RIG_DIRECTIONAL;
     const bool aimed = light->type != R_RIG_POINT;
     const bool coned = light->type == R_RIG_SPOT;
-    if (placed != Com_JsonContains(value, "position") || placed != Com_JsonContains(value, "range") ||
-        aimed != Com_JsonContains(value, "direction") || coned != Com_JsonContains(value, "cone"))
+    const bool place_fits =
+        placed == Com_JsonContains(value, "position") && placed == Com_JsonContains(value, "range");
+    const bool aim_fits = aimed == Com_JsonContains(value, "direction");
+    const bool cone_fits = coned == Com_JsonContains(value, "cone");
+    return place_fits && aim_fits && cone_fits;
+}
+
+/**
+ * Reads the position and range of a light, turned into world units.
+ * @param value The light object.
+ * @param light Receives them.
+ * @return True for a whole position and a range above zero.
+ */
+static bool read_place(const Com_Json *value, R_RigLight *light) {
+    if (!Pack_JsonVec3(Com_JsonMember(value, "position"), light->position) ||
+        !Pack_JsonFloat(Com_JsonMember(value, "range"), 0.0, &light->range))
         return false;
-    if (placed) {
-        if (!Pack_JsonVec3(Com_JsonMember(value, "position"), light->position) ||
-            !Pack_JsonFloat(Com_JsonMember(value, "range"), 0.0, &light->range) || light->range <= 0.0f)
-            return false;
-        for (int axis = 0; axis < 3; ++axis)
-            light->position[axis] *= (float)R_RIG_UNITS_PER_METRE;
-        light->range *= (float)R_RIG_UNITS_PER_METRE;
-    }
-    if (aimed) {
-        if (!Pack_JsonVec3(Com_JsonMember(value, "direction"), light->direction))
-            return false;
-        const float length = sqrtf(light->direction[0] * light->direction[0] +
-                                   light->direction[1] * light->direction[1] +
-                                   light->direction[2] * light->direction[2]);
-        if (!(length > 1e-6f))
-            return false;
-        for (int axis = 0; axis < 3; ++axis)
-            light->direction[axis] /= length;
-    }
-    if (coned && (!Pack_JsonFloat(Com_JsonMember(value, "cone"), 0.0, &light->cone) || (double)light->cone > CONE_LIMIT))
+    if (light->range <= 0.0f)
         return false;
+    for (int axis = 0; axis < 3; ++axis)
+        light->position[axis] *= (float)R_RIG_UNITS_PER_METRE;
+    light->range *= (float)R_RIG_UNITS_PER_METRE;
     return true;
+}
+
+/**
+ * Reads the direction of a light and makes it of unit length.
+ * @param value The light object.
+ * @param light Receives the direction.
+ * @return True for a direction with a length.
+ */
+static bool read_aim(const Com_Json *value, R_RigLight *light) {
+    if (!Pack_JsonVec3(Com_JsonMember(value, "direction"), light->direction))
+        return false;
+    const float length =
+        sqrtf(light->direction[0] * light->direction[0] + light->direction[1] * light->direction[1] +
+              light->direction[2] * light->direction[2]);
+    if (!(length > 1e-6f))
+        return false;
+    for (int axis = 0; axis < 3; ++axis)
+        light->direction[axis] /= length;
+    return true;
+}
+
+/**
+ * Reads the cone of a spot light.
+ * @param value The light object.
+ * @param light Receives the cone.
+ * @return True for a cone no wider than the contract takes.
+ */
+static bool read_cone(const Com_Json *value, R_RigLight *light) {
+    if (!Pack_JsonFloat(Com_JsonMember(value, "cone"), 0.0, &light->cone))
+        return false;
+    return !((double)light->cone > CONE_LIMIT);
+}
+
+/**
+ * Reads one light of a rig, its lengths turned into world units.
+ * @param value The light object.
+ * @param light Receives the light.
+ * @return True when the light is whole: a directional light has a direction, a point light a position and a range, a
+ *         spot light all of these and a cone.
+ */
+static bool read_light(const Com_Json *value, R_RigLight *light) {
+    *light = (R_RigLight){0};
+    const Com_Json *type = Com_JsonMember(value, "type");
+    if (!read_glow(value, light) || !read_type(type, light) || !members_fit(value, light))
+        return false;
+    if (light->type != R_RIG_DIRECTIONAL && !read_place(value, light))
+        return false;
+    if (light->type != R_RIG_POINT && !read_aim(value, light))
+        return false;
+    return light->type != R_RIG_SPOT || read_cone(value, light);
 }
 
 /**
@@ -80,8 +146,9 @@ static bool read_light(const Com_Json *value, R_RigLight *light) {
 static bool read_rig(const Com_Json *value, float ambient[3], R_RigLight *lights, uint32_t *count) {
     static const char *const names[] = {"ambient", "lights", nullptr};
     const Com_Json *list = Com_JsonMember(value, "lights");
-    if (!Pack_JsonOnly(value, names) || !Pack_JsonVec3(Com_JsonMember(value, "ambient"), ambient) || !Com_JsonIsArray(list) ||
-        Com_JsonSize(list) > R_RIG_MAX_LIGHTS)
+    if (!Pack_JsonOnly(value, names) || !Pack_JsonVec3(Com_JsonMember(value, "ambient"), ambient))
+        return false;
+    if (!Com_JsonIsArray(list) || Com_JsonSize(list) > R_RIG_MAX_LIGHTS)
         return false;
     *count = (uint32_t)Com_JsonSize(list);
     for (uint32_t i = 0; i < *count; ++i)
@@ -101,10 +168,12 @@ static bool read_rig(const Com_Json *value, float ambient[3], R_RigLight *lights
 static int parse_lights(const void *text, size_t size, R_Rig *authentic, R_Rig *dynamic) {
     static const char *const names[] = {"schema", "authentic", "dynamic", nullptr};
     Com_Json *doc = size <= COM_JSON_MAX_DOCUMENT_BYTES ? Com_JsonParse(text, size) : nullptr;
+    const bool versioned =
+        Pack_JsonOnly(doc, names) && Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.lights/1");
+    const bool lit = versioned && read_rig(Com_JsonMember(doc, "authentic"), authentic->ambient, authentic->lights,
+                                           &authentic->light_count);
     const bool ok =
-        Pack_JsonOnly(doc, names) && Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.lights/1") &&
-        read_rig(Com_JsonMember(doc, "authentic"), authentic->ambient, authentic->lights, &authentic->light_count) &&
-        read_rig(Com_JsonMember(doc, "dynamic"), dynamic->ambient, dynamic->lights, &dynamic->light_count);
+        lit && read_rig(Com_JsonMember(doc, "dynamic"), dynamic->ambient, dynamic->lights, &dynamic->light_count);
     Com_JsonFree(doc);
     return ok ? MOTECH_OK : MOTECH_ERR_FORMAT;
 }
@@ -124,30 +193,45 @@ int Pack_OverlayParseLights(const void *text, size_t size, R_Rig *rig) {
  */
 static bool read_fog(const Com_Json *value, float color[3], float *near_at, float *far_at) {
     static const char *const names[] = {"color", "near", "far", nullptr};
-    if (!Pack_JsonOnly(value, names) || !Pack_JsonVec3(Com_JsonMember(value, "color"), color) ||
-        !Pack_JsonFloat(Com_JsonMember(value, "near"), 0.0, near_at) || !Pack_JsonFloat(Com_JsonMember(value, "far"), 0.0, far_at) ||
-        !(*near_at < *far_at))
+    if (!Pack_JsonOnly(value, names) || !Pack_JsonVec3(Com_JsonMember(value, "color"), color))
+        return false;
+    if (!Pack_JsonFloat(Com_JsonMember(value, "near"), 0.0, near_at) ||
+        !Pack_JsonFloat(Com_JsonMember(value, "far"), 0.0, far_at))
+        return false;
+    if (!(*near_at < *far_at))
         return false;
     *near_at *= (float)R_RIG_UNITS_PER_METRE;
     *far_at *= (float)R_RIG_UNITS_PER_METRE;
     return true;
 }
 
+/** Reads the underwater fog of an atmosphere that has one. */
+static bool read_underwater(const Com_Json *doc, R_Rig *rig) {
+    if (!rig->underwater)
+        return true;
+    return read_fog(Com_JsonMember(doc, "underwater"), rig->underwater_color, &rig->underwater_near,
+                    &rig->underwater_far);
+}
+
+/** Reads the sky colours of an atmosphere. */
+static bool read_sky(const Com_Json *sky, R_Rig *rig) {
+    static const char *const names[] = {"top", "horizon", nullptr};
+    return Pack_JsonOnly(sky, names) && Pack_JsonVec3(Com_JsonMember(sky, "top"), rig->sky_top) &&
+           Pack_JsonVec3(Com_JsonMember(sky, "horizon"), rig->sky_horizon);
+}
+
 int Pack_OverlayParseAtmosphere(const void *text, size_t size, R_Rig *rig) {
     static const char *const names[] = {"schema", "fog", "underwater", "sky", "sampling", nullptr};
-    static const char *const sky_names[] = {"top", "horizon", nullptr};
     Com_Json *doc = size <= COM_JSON_MAX_DOCUMENT_BYTES ? Com_JsonParse(text, size) : nullptr;
-    const Com_Json *sky = Com_JsonMember(doc, "sky");
     const Com_Json *sampling = Com_JsonMember(doc, "sampling");
     rig->underwater = Com_JsonContains(doc, "underwater");
     memset(rig->underwater_color, 0, sizeof rig->underwater_color);
     rig->underwater_near = rig->underwater_far = 0.0f;
-    bool ok = Pack_JsonOnly(doc, names) && Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.atmosphere/1") &&
-              read_fog(Com_JsonMember(doc, "fog"), rig->fog_color, &rig->fog_near, &rig->fog_far) &&
-              (!rig->underwater || read_fog(Com_JsonMember(doc, "underwater"), rig->underwater_color,
-                                            &rig->underwater_near, &rig->underwater_far)) &&
-              Pack_JsonOnly(sky, sky_names) && Pack_JsonVec3(Com_JsonMember(sky, "top"), rig->sky_top) &&
-              Pack_JsonVec3(Com_JsonMember(sky, "horizon"), rig->sky_horizon);
+    const bool fogged = Pack_JsonOnly(doc, names) &&
+                        Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.atmosphere/1") &&
+                        read_fog(Com_JsonMember(doc, "fog"), rig->fog_color, &rig->fog_near, &rig->fog_far);
+    const bool drowned = fogged && read_underwater(doc, rig);
+    bool ok = drowned && read_sky(Com_JsonMember(doc, "sky"), rig);
     if (ok && Pack_JsonIs(sampling, "three-point"))
         rig->sampling = R_RIG_THREE_POINT;
     else if (ok && Pack_JsonIs(sampling, "bilinear"))
@@ -172,12 +256,14 @@ int Pack_OverlayParseAtmosphere(const void *text, size_t size, R_Rig *rig) {
 static int read_overlay(MoTechVfs *vfs, uint32_t id, const char *name, void **bytes, size_t *size) {
     char path[PACK_DIR_BYTES + 24];
     if (id < PACK_LEVEL_FIRST) {
-        (void)snprintf(path, sizeof path, "levels/%04" PRIu32 "/%s.json", id, name);
+        if (snprintf(path, sizeof path, "levels/%04" PRIu32 "/%s.json", id, name) < 0)
+            return MOTECH_ERR_INVALID;
     } else {
         const Pack_Arena *arena = Pack_ArenaByLevel(id);
         if (!arena)
             return MOTECH_ERR_NOT_FOUND;
-        (void)snprintf(path, sizeof path, "%s/%s.json", arena->directory, name);
+        if (snprintf(path, sizeof path, "%s/%s.json", arena->directory, name) < 0)
+            return MOTECH_ERR_INVALID;
     }
     return motech_vfs_read(vfs, path, bytes, size);
 }

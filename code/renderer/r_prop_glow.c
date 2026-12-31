@@ -57,7 +57,8 @@ static int nearest(const float eye[3], const R_PropPlace *places, int count, int
             continue;
         const float distance = distance_of(places[i].base, eye);
         /* Written so a NaN fails the comparison. */
-        if (!(distance < R_PROP_SIGHT) || (found == room && distance >= away[found - 1]))
+        const bool crowded_out = found == room && distance >= away[found - 1];
+        if (!(distance < R_PROP_SIGHT) || crowded_out)
             continue;
         int at = found < room ? found++ : found - 1;
         for (; at > 0 && away[at - 1] > distance; --at) {
@@ -135,7 +136,9 @@ static void shapes_of(const float eye[3], const R_PropPlace *place, R_GlowShape 
 size_t R_PropGlow_Shapes(const float eye[3], const R_PropPlace *places, int count, R_GlowShape *out, size_t room)
 {
     int order[R_GLOW_MAX_PROPS] = {0};
-    if (!eye || !places || !out || !R_LightsPropsShine())
+    if (!eye || !places || !out)
+        return 0;
+    if (!R_LightsPropsShine())
         return 0;
     for (int k = 0; k < 3; ++k)
         if (!isfinite(eye[k]))

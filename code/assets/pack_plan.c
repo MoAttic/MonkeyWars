@@ -36,7 +36,8 @@ static bool floor_of(const Pack_ArenaFile *file, uint32_t t, const float *v[3]) 
     const float ax = v[1][0] - v[0][0], ay = v[1][1] - v[0][1], az = v[1][2] - v[0][2];
     const float bx = v[2][0] - v[0][0], by = v[2][1] - v[0][1], bz = v[2][2] - v[0][2];
     const float x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
-    return (surface->solid || surface->wet) && y > 0.0f && y >= PLAN_FLOOR_Y * sqrtf(x * x + y * y + z * z);
+    const bool shown = surface->solid || surface->wet;
+    return shown && y > 0.0f && y >= PLAN_FLOOR_Y * sqrtf(x * x + y * y + z * z);
 }
 
 /**
@@ -68,6 +69,28 @@ static void paint(PlanDot *dots, float p[3][3], const Pack_Surface *surface) {
                 *dot = (PlanDot){height, true, water};
             }
         }
+    }
+}
+
+/**
+ * Colours the picture: each floor lighter the higher it is, water blue.
+ * @param dots The picture.
+ * @param rgba Receives the pixels, already cleared.
+ * @param bottom Height of the lowest floor.
+ * @param rise Height of the highest floor above it.
+ */
+static void shade(const PlanDot *dots, uint8_t *rgba, float bottom, float rise) {
+    for (int i = 0; i < PLAN_PIXELS; i++) {
+        if (!dots[i].floor) {
+            continue;
+        }
+        const float share = rise > 0.0f ? fminf(fmaxf((dots[i].height - bottom) / rise, 0.0f), 1.0f) : 1.0f;
+        const uint8_t light = (uint8_t)((float)PLAN_DARK + share * (float)(255 - PLAN_DARK));
+        uint8_t *px = rgba + (size_t)i * 4;
+        px[0] = dots[i].water ? light / 4 : light;
+        px[1] = dots[i].water ? light / 2 : light;
+        px[2] = dots[i].water ? 255 : light;
+        px[3] = 255;
     }
 }
 
@@ -103,19 +126,7 @@ int Pack_PlanDraw(const Pack_ArenaFile *file, uint8_t *rgba, size_t size) {
         paint(dots, p, &file->surfaces[file->solid.surface[t]]);
     }
     memset(rgba, 0, (size_t)4 * PLAN_PIXELS);
-    const float rise = high[1] - low[1];
-    for (int i = 0; i < PLAN_PIXELS; i++) {
-        if (!dots[i].floor) {
-            continue;
-        }
-        const float share = rise > 0.0f ? fminf(fmaxf((dots[i].height - low[1]) / rise, 0.0f), 1.0f) : 1.0f;
-        const uint8_t light = (uint8_t)((float)PLAN_DARK + share * (float)(255 - PLAN_DARK));
-        uint8_t *px = rgba + (size_t)i * 4;
-        px[0] = dots[i].water ? light / 4 : light;
-        px[1] = dots[i].water ? light / 2 : light;
-        px[2] = dots[i].water ? 255 : light;
-        px[3] = 255;
-    }
+    shade(dots, rgba, low[1], high[1] - low[1]);
     free(dots);
     return MOTECH_OK;
 }

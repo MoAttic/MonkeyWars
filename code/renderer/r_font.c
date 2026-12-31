@@ -35,7 +35,8 @@ static Slot *find(int language, unsigned code) {
     if (!g_capacity)
         return NULL;
     for (size_t i = hash_of(language, code) % g_capacity;; i = (i + 1) % g_capacity) {
-        if (!g_slots[i].used || (g_slots[i].language == language && g_slots[i].code == code))
+        const bool held = g_slots[i].language == language && g_slots[i].code == code;
+        if (!g_slots[i].used || held)
             return &g_slots[i];
     }
 }
@@ -56,9 +57,15 @@ static int grow(void) {
     return 1;
 }
 
+/* Whether a glyph has an area. A quarter of the address space bounds the four bytes a texel expands to. */
+static bool bitmap_sized(int width, int height) {
+    if (width <= 0 || height <= 0)
+        return false;
+    return (size_t)width <= SIZE_MAX / 4u / (size_t)height;
+}
+
 void R_FontRememberCell(int language, unsigned code, const uint8_t *texels, int width, int height, int cell_width) {
-    /* A quarter of the address space bounds the four bytes a texel expands to. */
-    if (!texels || width <= 0 || height <= 0 || (size_t)width > SIZE_MAX / 4u / (size_t)height)
+    if (!texels || !bitmap_sized(width, height))
         return;
     const int cell = cell_width > 0 ? cell_width : width;
     const size_t bytes = ((size_t)width * (size_t)height + 1u) / 2u;
@@ -183,7 +190,8 @@ static bool utf8_next(const unsigned char **text, unsigned *code) {
             return false;
         value = (value << 6u) | ((unsigned)s[i] & 0x3Fu);
     }
-    if (value < least || value > 0x10FFFFu || (value >= 0xD800u && value <= 0xDFFFu))
+    const bool surrogate = value >= 0xD800u && value <= 0xDFFFu;
+    if (value < least || value > 0x10FFFFu || surrogate)
         return false;
     *code = value;
     *text = s + extra + 1;
@@ -266,7 +274,10 @@ static float glyph_step(int language, unsigned code, const unsigned char *rest, 
  */
 int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale_x, float scale_y, R_FontPlace *out,
                    size_t capacity, size_t *count) {
-    if (!utf8 || !count || !isfinite(x) || !isfinite(y) || !scale_ok(scale_x) || !scale_ok(scale_y))
+    const bool given = utf8 && count;
+    const bool placeable = isfinite(x) && isfinite(y);
+    const bool scaled = scale_ok(scale_x) && scale_ok(scale_y);
+    if (!given || !placeable || !scaled)
         return MOTECH_ERR_INVALID;
     float pen = x;
     size_t placed = 0;

@@ -10,7 +10,7 @@ static void test_rgba(void)
 {
     const uint8_t scan[] = {0, 10, 20, 30, 40, 50, 60, 70, 80};
     uint8_t file[512];
-    const size_t size = fx_png(file, 2, 1, 8, 6, 0, nullptr, 0, scan, sizeof scan);
+    const size_t size = fx_png(file, &(FxImage){2, 1, 8, 6, 0}, nullptr, 0, scan, sizeof scan);
     Pack_Image image;
     CHECK(Pack_PngDecode(file, size, &image) == MOTECH_OK);
     CHECK(image.width == 2 && image.height == 1);
@@ -32,14 +32,14 @@ static void test_palette_and_gray(void)
     fx_chunk(extra, &at, "tRNS", trns, sizeof trns);
     const uint8_t scan[] = {0, 0, 1};
     uint8_t file[512];
-    size_t size = fx_png(file, 2, 1, 8, 3, 0, extra, at, scan, sizeof scan);
+    size_t size = fx_png(file, &(FxImage){2, 1, 8, 3, 0}, extra, at, scan, sizeof scan);
     Pack_Image image;
     CHECK(Pack_PngDecode(file, size, &image) == MOTECH_OK);
     const uint8_t want[8] = {255, 0, 0, 7, 0, 255, 0, 255};
     CHECK(image.rgba && memcmp(image.rgba, want, 8) == 0);
     Pack_ImageFree(&image);
     const uint8_t gray[] = {1, 5, 3};
-    size = fx_png(file, 2, 1, 8, 0, 0, nullptr, 0, gray, sizeof gray);
+    size = fx_png(file, &(FxImage){2, 1, 8, 0, 0}, nullptr, 0, gray, sizeof gray);
     CHECK(Pack_PngDecode(file, size, &image) == MOTECH_OK);
     const uint8_t gwant[8] = {5, 5, 5, 255, 8, 8, 8, 255};
     CHECK(image.rgba && memcmp(image.rgba, gwant, 8) == 0);
@@ -60,7 +60,7 @@ static void test_four_bit(void)
     fx_chunk(extra, &at, "tRNS", trns, sizeof trns);
     const uint8_t scan[] = {0, 0x12, 0x0F, 2, 0x10, 0x10}; /* the second row adds the row above it */
     uint8_t file[512];
-    size_t size = fx_png(file, 3, 2, 4, 3, 0, extra, at, scan, sizeof scan);
+    size_t size = fx_png(file, &(FxImage){3, 2, 4, 3, 0}, extra, at, scan, sizeof scan);
     Pack_Image image;
     CHECK(Pack_PngDecode(file, size, &image) == MOTECH_OK);
     const uint8_t want[24] = {0, 255, 0, 255, 0, 0, 255, 255, 255, 0, 0, 0,
@@ -68,12 +68,12 @@ static void test_four_bit(void)
     CHECK(image.width == 3 && image.height == 2 && image.rgba && memcmp(image.rgba, want, sizeof want) == 0);
     Pack_ImageFree(&image);
     const uint8_t gray[] = {0, 0xF1};
-    size = fx_png(file, 2, 1, 4, 0, 0, nullptr, 0, gray, sizeof gray);
+    size = fx_png(file, &(FxImage){2, 1, 4, 0, 0}, nullptr, 0, gray, sizeof gray);
     CHECK(Pack_PngDecode(file, size, &image) == MOTECH_OK);
     const uint8_t gwant[8] = {255, 255, 255, 255, 17, 17, 17, 255};
     CHECK(image.rgba && memcmp(image.rgba, gwant, 8) == 0);
     Pack_ImageFree(&image);
-    size = fx_png(file, 2, 1, 4, 6, 0, nullptr, 0, gray, sizeof gray);
+    size = fx_png(file, &(FxImage){2, 1, 4, 6, 0}, nullptr, 0, gray, sizeof gray);
     CHECK(Pack_PngDecode(file, size, &image) == MOTECH_ERR_UNSUPPORTED);
 }
 
@@ -90,13 +90,13 @@ static void test_refusals(void)
     memset(file, 0, sizeof file);
     CHECK(Pack_PngDecode(file, 64, &image) == MOTECH_ERR_FORMAT);
     CHECK(image.rgba == nullptr && image.width == 0);
-    size_t size = fx_png(file, 1, 1, 8, 6, 1, nullptr, 0, scan, sizeof scan);
+    size_t size = fx_png(file, &(FxImage){1, 1, 8, 6, 1}, nullptr, 0, scan, sizeof scan);
     CHECK(Pack_PngDecode(file, size, &image) == MOTECH_ERR_UNSUPPORTED);
-    size = fx_png(file, 1, 1, 16, 6, 0, nullptr, 0, scan, sizeof scan);
+    size = fx_png(file, &(FxImage){1, 1, 16, 6, 0}, nullptr, 0, scan, sizeof scan);
     CHECK(Pack_PngDecode(file, size, &image) == MOTECH_ERR_UNSUPPORTED);
-    size = fx_png(file, 1, 1, 8, 6, 0, nullptr, 0, scan, sizeof scan);
+    size = fx_png(file, &(FxImage){1, 1, 8, 6, 0}, nullptr, 0, scan, sizeof scan);
     CHECK(Pack_PngDecode(file, size / 2, &image) == MOTECH_ERR_FORMAT);
-    size = fx_png(file, 4, 4, 8, 6, 0, nullptr, 0, scan, sizeof scan);
+    size = fx_png(file, &(FxImage){4, 4, 8, 6, 0}, nullptr, 0, scan, sizeof scan);
     CHECK(Pack_PngDecode(file, size, &image) == MOTECH_ERR_FORMAT);
 }
 
@@ -140,7 +140,7 @@ static uint8_t *big_gray(uint32_t width, uint32_t height, size_t *size)
     if (!file) exit(1);
     /* the header of a file of the same kind, then the long pixel data */
     static const uint8_t none[1] = {0};
-    (void)fx_png(file, width, height, 4, 0, 0, nullptr, 0, none, 1);
+    (void)fx_png(file, &(FxImage){width, height, 4, 0, 0}, nullptr, 0, none, 1);
     size_t at = 8 + 12 + 13;
     fx_chunk(file, &at, "IDAT", zlib, z);
     fx_chunk(file, &at, "IEND", nullptr, 0);
@@ -174,7 +174,8 @@ static void test_sizes(void)
     const uint8_t scan[] = {0, 1, 2, 3, 4};
     for (size_t s = 0; s < sizeof refused / sizeof refused[0]; ++s) {
         uint8_t file[512];
-        const size_t size = fx_png(file, refused[s][0], refused[s][1], 8, 6, 0, nullptr, 0, scan, sizeof scan);
+        const FxImage image_of = {refused[s][0], refused[s][1], 8, 6, 0};
+        const size_t size = fx_png(file, &image_of, nullptr, 0, scan, sizeof scan);
         Pack_Image image;
         CHECK(Pack_PngDecode(file, size, &image) == MOTECH_ERR_FORMAT && image.rgba == nullptr);
     }
@@ -187,7 +188,7 @@ static void test_truncation(void)
 {
     const uint8_t scan[] = {0, 1, 2, 3, 4};
     uint8_t file[512];
-    const size_t size = fx_png(file, 1, 1, 8, 6, 0, nullptr, 0, scan, sizeof scan);
+    const size_t size = fx_png(file, &(FxImage){1, 1, 8, 6, 0}, nullptr, 0, scan, sizeof scan);
     for (size_t cut = 0; cut < size; ++cut) {
         uint8_t *part = malloc(cut ? cut : 1);
         CHECK(part != nullptr);

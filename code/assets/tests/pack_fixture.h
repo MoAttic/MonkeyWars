@@ -32,13 +32,13 @@ static int failures;
  */
 [[maybe_unused]] static void fx_tree(char *root, size_t capacity)
 {
-    (void)snprintf(root, capacity, "pack_fixture_XXXXXX");
+    if (snprintf(root, capacity, "pack_fixture_XXXXXX") < 0) exit(2);
     if (!mkdtemp(root)) {
         perror("mkdtemp");
         exit(2);
     }
     char base[256];
-    (void)snprintf(base, sizeof base, "%s/base", root);
+    if (snprintf(base, sizeof base, "%s/base", root) < 0) exit(2);
     mkdir(base, 0700);
 }
 
@@ -76,16 +76,16 @@ static int failures;
                                       size_t size)
 {
     char full[512], joined[256];
-    (void)snprintf(full, sizeof full, "%s", root);
-    (void)snprintf(joined, sizeof joined, "%s/%s", layer, path);
+    if (snprintf(full, sizeof full, "%s", root) < 0) exit(2);
+    if (snprintf(joined, sizeof joined, "%s/%s", layer, path) < 0) exit(2);
     const char *cut = joined;
     for (const char *slash; (slash = strchr(cut, '/')); cut = slash + 1) {
         size_t used = strlen(full);
-        (void)snprintf(full + used, sizeof full - used, "/%.*s", (int)(slash - cut), cut);
+        if (snprintf(full + used, sizeof full - used, "/%.*s", (int)(slash - cut), cut) < 0) exit(2);
         mkdir(full, 0700);
     }
     size_t used = strlen(full);
-    (void)snprintf(full + used, sizeof full - used, "/%s", cut);
+    if (snprintf(full + used, sizeof full - used, "/%s", cut) < 0) exit(2);
     FILE *file = fopen(full, "wb");
     if (!file || fwrite(data, 1, size, file) != size || fclose(file) != 0) {
         perror(full);
@@ -156,22 +156,26 @@ static int failures;
     fx_be32(out, at, fx_crc(out + start, size + 4));
 }
 
+/** The header fields of a PNG that fx_png writes. */
+typedef struct {
+    uint32_t width, height;
+    int depth;     /* bits of a sample */
+    int ctype;     /* the PNG color type */
+    int interlace; /* the interlace method byte */
+} FxImage;
+
 /**
  * Encodes a PNG whose pixel data is one stored deflate block.
  * @param out The file buffer, large enough for the scanlines plus 200 bytes.
- * @param width The image width.
- * @param height The image height.
- * @param depth The bit depth.
- * @param ctype The PNG color type.
- * @param interlace The interlace method byte.
+ * @param image The header fields.
  * @param extra A PLTE or tRNS chunk set already encoded, nullptr for none.
  * @param extra_size The size of extra.
  * @param scan The scanlines, each led by its filter byte.
  * @param scan_size Their count.
  * @return The file size.
  */
-[[maybe_unused]] static size_t fx_png(uint8_t *out, uint32_t width, uint32_t height, int depth, int ctype, int interlace,
-                                      const uint8_t *extra, size_t extra_size, const uint8_t *scan, size_t scan_size)
+[[maybe_unused]] static size_t fx_png(uint8_t *out, const FxImage *image, const uint8_t *extra, size_t extra_size,
+                                      const uint8_t *scan, size_t scan_size)
 {
     static const uint8_t signature[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
     size_t at = 0;
@@ -179,19 +183,20 @@ static int failures;
     at = 8;
     uint8_t header[13];
     size_t h = 0;
-    fx_be32(header, &h, width);
-    fx_be32(header, &h, height);
-    header[8] = (uint8_t)depth;
-    header[9] = (uint8_t)ctype;
+    fx_be32(header, &h, image->width);
+    fx_be32(header, &h, image->height);
+    header[8] = (uint8_t)image->depth;
+    header[9] = (uint8_t)image->ctype;
     header[10] = 0;
     header[11] = 0;
-    header[12] = (uint8_t)interlace;
+    header[12] = (uint8_t)image->interlace;
     fx_chunk(out, &at, "IHDR", header, sizeof header);
     if (extra_size) {
         memcpy(out + at, extra, extra_size);
         at += extra_size;
     }
     uint8_t *zlib = malloc(scan_size + 16);
+    if (!zlib) exit(2);
     size_t z = 0;
     zlib[z++] = 0x78;
     zlib[z++] = 0x01;

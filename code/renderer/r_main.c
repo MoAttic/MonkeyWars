@@ -90,8 +90,9 @@ static bool mesh_table_ok(const R_Mesh *mesh) {
     size_t total_bytes = 0;
     for (size_t i = 0; i < mesh->texture_count; ++i) {
         const R_Texture *texture = &mesh->textures[i];
-        if (!texture->rgba8 || !texture->width || !texture->height ||
-            texture->width > (SIZE_MAX - total_bytes) / ((size_t)4 * texture->height))
+        if (!texture->rgba8 || !texture->width || !texture->height)
+            return false;
+        if (texture->width > (SIZE_MAX - total_bytes) / ((size_t)4 * texture->height))
             return false;
         total_bytes += (size_t)texture->width * texture->height * 4u;
     }
@@ -120,8 +121,8 @@ static bool material_later_ok(const R_Mesh *mesh, const R_Material *material) {
     for (int i = 0; i < 2; ++i) {
         if ((material->later_texture[i] != 0) != fades || material->later_texture[i] > mesh->texture_count)
             return false;
-        if ((material->later_normal[i] != 0) != (fades && material->normal_map != 0) ||
-            material->later_normal[i] > mesh->texture_count)
+        const bool bumped = fades && material->normal_map != 0;
+        if ((material->later_normal[i] != 0) != bumped || material->later_normal[i] > mesh->texture_count)
             return false;
     }
     return !fades || material->texture_index != R_TEXTURE_NONE;
@@ -299,8 +300,11 @@ bool R_ValidateScissor(const R_Scissor *scissor) {
         return false;
     if (!scissor->enabled)
         return true;
-    return scissor->x >= 0 && scissor->y >= 0 && scissor->width > 0 && scissor->height > 0 &&
-           scissor->width <= (uint32_t)INT32_MAX - (uint32_t)scissor->x &&
+    const bool placed = scissor->x >= 0 && scissor->y >= 0;
+    const bool sized = scissor->width > 0 && scissor->height > 0;
+    if (!placed || !sized)
+        return false;
+    return scissor->width <= (uint32_t)INT32_MAX - (uint32_t)scissor->x &&
            scissor->height <= (uint32_t)INT32_MAX - (uint32_t)scissor->y;
 }
 
@@ -366,9 +370,10 @@ bool R_ValidateLight(const R_LightState *light) {
         !finite_array(light->diffuse_direction, 3))
         return false;
     for (size_t i = 0; i < 3; ++i) {
-        if (light->ambient[i] < 0.0f || light->ambient[i] > 1.0f ||
-            light->diffuse_color[i] < 0.0f || light->diffuse_color[i] > 1.0f ||
-            light->diffuse_direction[i] < -1.0f || light->diffuse_direction[i] > 1.0f)
+        const bool ambient_out = light->ambient[i] < 0.0f || light->ambient[i] > 1.0f;
+        const bool diffuse_out = light->diffuse_color[i] < 0.0f || light->diffuse_color[i] > 1.0f;
+        const bool direction_out = light->diffuse_direction[i] < -1.0f || light->diffuse_direction[i] > 1.0f;
+        if (ambient_out || diffuse_out || direction_out)
             return false;
     }
     return rim_valid(light);
@@ -431,7 +436,8 @@ static bool pass_state_ok(const R_Pass *pass) {
 /* How many lights and tiles a light set names, and that it holds them. */
 static bool light_counts_ok(const R_LightSet *set) {
     const bool lights = set->light_count || set->preview_count || set->outline_count;
-    if (set->world_light_count > set->light_count || (lights && !set->lights))
+    const bool unheld = lights && !set->lights;
+    if (set->world_light_count > set->light_count || unheld)
         return false;
     const bool tiles = set->tiles && set->atlas_side;
     if (set->tile_count && !tiles)
@@ -471,7 +477,9 @@ static bool outline_ok(const R_Pass *pass, const R_LightSet *set) {
 
 /* What a pass takes from the rig and from the baked images of its level. */
 static bool pass_rig_ok(const R_Pass *pass, const R_LightSet *set) {
-    if ((pass->rig && !set->rig_on) || (pass->pickup && !pass->rig))
+    const bool rig_missing = pass->rig && !set->rig_on;
+    const bool pickup_unrigged = pass->pickup && !pass->rig;
+    if (rig_missing || pickup_unrigged)
         return false;
     const bool placed = pass->baked || pass->body_light;
     if (pass->rig && set->linear && !placed)
@@ -556,20 +564,33 @@ static bool floats_equal(const float *a, const float *b, size_t count) {
 }
 
 static bool viewport_equal(const R_Viewport *a, const R_Viewport *b) {
-    return a->enabled == b->enabled && (!a->enabled || (a->x == b->x && a->y == b->y && a->width == b->width &&
-                                                         a->height == b->height && a->min_depth == b->min_depth &&
-                                                         a->max_depth == b->max_depth));
+    if (a->enabled != b->enabled)
+        return false;
+    if (!a->enabled)
+        return true;
+    const bool placed = a->x == b->x && a->y == b->y;
+    const bool sized = a->width == b->width && a->height == b->height;
+    const bool deep = a->min_depth == b->min_depth && a->max_depth == b->max_depth;
+    return placed && sized && deep;
 }
 
 static bool scissor_equal(const R_Scissor *a, const R_Scissor *b) {
-    return a->enabled == b->enabled &&
-           (!a->enabled || (a->x == b->x && a->y == b->y && a->width == b->width && a->height == b->height));
+    if (a->enabled != b->enabled)
+        return false;
+    if (!a->enabled)
+        return true;
+    const bool placed = a->x == b->x && a->y == b->y;
+    return placed && a->width == b->width && a->height == b->height;
 }
 
 static bool fog_equal(const R_FogState *a, const R_FogState *b) {
-    return a->enabled == b->enabled &&
-           (!a->enabled || (a->mode == b->mode && a->mix == b->mix && a->near_plane == b->near_plane &&
-                            a->far_plane == b->far_plane && floats_equal(a->color, b->color, 4)));
+    if (a->enabled != b->enabled)
+        return false;
+    if (!a->enabled)
+        return true;
+    const bool moded = a->mode == b->mode && a->mix == b->mix;
+    const bool reached = a->near_plane == b->near_plane && a->far_plane == b->far_plane;
+    return moded && reached && floats_equal(a->color, b->color, 4);
 }
 
 static R_DrawState batch_state(const R_Pass *pass, const R_Batch *batch) {
@@ -582,9 +603,10 @@ static bool is_joined(const PassBlock *block, const R_Pass *last) {
 }
 
 static bool light_equal(const R_LightState *a, const R_LightState *b) {
-    return a->enabled == b->enabled && floats_equal(a->ambient, b->ambient, 3) &&
-           floats_equal(a->diffuse_color, b->diffuse_color, 3) && floats_equal(a->diffuse_direction, b->diffuse_direction, 3) &&
-           floats_equal(&a->rim, &b->rim, 1) && floats_equal(a->rim_direction, b->rim_direction, 3);
+    const bool coloured = a->enabled == b->enabled && floats_equal(a->ambient, b->ambient, 3) &&
+                          floats_equal(a->diffuse_color, b->diffuse_color, 3);
+    const bool aimed = coloured && floats_equal(a->diffuse_direction, b->diffuse_direction, 3);
+    return aimed && floats_equal(&a->rim, &b->rim, 1) && floats_equal(a->rim_direction, b->rim_direction, 3);
 }
 
 /* True when two passes are of one kind, so nothing between them has to end the first one. */
@@ -648,7 +670,9 @@ static bool joins(const R_Pass *last, const R_Pass *next) {
         return false;
     if (!same_light_use(last, next) || !same_table(&last->mesh, &next->mesh) || !same_place(last, next))
         return false;
-    return !next->lit || (last->lights == next->lights && floats_equal(last->model, next->model, 16));
+    if (!next->lit)
+        return true;
+    return last->lights == next->lights && floats_equal(last->model, next->model, 16);
 }
 
 static bool reserve(void **items, size_t *capacity, size_t need, size_t item_size) {
@@ -671,10 +695,13 @@ static bool reserve(void **items, size_t *capacity, size_t need, size_t item_siz
 }
 
 static bool joined_reserve(Joined *slot, size_t vertices, size_t indices, size_t batches, bool lit) {
-    return reserve((void **)&slot->vertices, &slot->vertex_capacity, vertices, sizeof(*slot->vertices)) &&
-           (!lit || reserve((void **)&slot->normals, &slot->normal_capacity, vertices, sizeof(*slot->normals))) &&
-           reserve((void **)&slot->indices, &slot->index_capacity, indices, sizeof(*slot->indices)) &&
-           reserve((void **)&slot->batches, &slot->batch_capacity, batches, sizeof(*slot->batches)) &&
+    bool room = reserve((void **)&slot->vertices, &slot->vertex_capacity, vertices, sizeof(*slot->vertices));
+    if (room && lit)
+        room = reserve((void **)&slot->normals, &slot->normal_capacity, vertices, sizeof(*slot->normals));
+    const bool indexed = room &&
+                         reserve((void **)&slot->indices, &slot->index_capacity, indices, sizeof(*slot->indices)) &&
+                         reserve((void **)&slot->batches, &slot->batch_capacity, batches, sizeof(*slot->batches));
+    return indexed &&
            reserve((void **)&slot->materials, &slot->material_capacity, batches, sizeof(*slot->materials)) &&
            reserve((void **)&slot->states, &slot->state_capacity, batches, sizeof(*slot->states));
 }
@@ -867,9 +894,19 @@ static size_t mesh_texture_bytes(const R_Mesh *mesh) {
     return bytes;
 }
 
+/* What a list holds beside its passes. */
+static bool list_frame_ok(const R_CommandList *list) {
+    if (!list || !finite_array(list->clear, 4))
+        return false;
+    const bool unheld = list->pass_count && !list->passes;
+    const bool half_world = !list->world_width != !list->world_height;
+    if (unheld || half_world)
+        return false;
+    return list->clock_passed >= 0.0f && list->clock_passed <= 2.0f;
+}
+
 bool R_Validate(const R_CommandList *list) {
-    if (!list || !finite_array(list->clear, 4) || (list->pass_count && !list->passes) ||
-        !list->world_width != !list->world_height || !(list->clock_passed >= 0.0f && list->clock_passed <= 2.0f))
+    if (!list_frame_ok(list))
         return false;
     bool ok = true;
     for (size_t i = 0; ok && i < list->pass_count; ++i) {

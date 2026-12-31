@@ -350,14 +350,13 @@ bool R_LipsFind(const Pack_Model *model, R_Lips *out) {
         corners += model->parts[p].index_count;
     if (model->bone_count < 2u || corners == 0)
         return true;
-    Search s = {.model = model,
-                .corners = malloc(vertices * sizeof *s.corners),
-                .bone = calloc(vertices, sizeof *s.bone),
-                .point = malloc(vertices * sizeof *s.point),
-                .shell = malloc(vertices * sizeof *s.shell),
-                .sides = malloc(corners * sizeof *s.sides),
-                .side_room = corners,
-                .sum = calloc(vertices, sizeof *s.sum)};
+    Search s = {.model = model, .side_room = corners};
+    s.corners = malloc(vertices * sizeof *s.corners);
+    s.bone = calloc(vertices, sizeof *s.bone);
+    s.point = malloc(vertices * sizeof *s.point);
+    s.shell = malloc(vertices * sizeof *s.shell);
+    s.sides = malloc(corners * sizeof *s.sides);
+    s.sum = calloc(vertices, sizeof *s.sum);
     const bool by_vertex = s.corners && s.bone && s.point;
     const bool by_side = s.shell && s.sides && s.sum;
     bool ok = by_vertex && by_side;

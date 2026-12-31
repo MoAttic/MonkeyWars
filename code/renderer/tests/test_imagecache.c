@@ -135,12 +135,18 @@ static bool sized_decode(void *context, const unsigned char *input, size_t size,
     (void)context;
     uint32_t dims[2];
     if (size != sizeof dims) {
-        out->rgba = malloc(4);
+        uint8_t *left = malloc(4);
+        if (!left)
+            return false;
+        out->rgba = left;
         return false;
     }
     memcpy(dims, input, sizeof dims);
-    *out = (R_DecodedImage){dims[0], dims[1], calloc(1, 4)};
-    return out->rgba != NULL;
+    uint8_t *rgba = calloc(1, 4);
+    if (!rgba)
+        return false;
+    *out = (R_DecodedImage){dims[0], dims[1], rgba};
+    return true;
 }
 
 static void check_sizes_and_refusals(void) {

@@ -3,6 +3,7 @@
  * archives are built in memory and written below the working directory, the reader takes a path. */
 #include "assets/pack_pk3.h"
 
+#include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -84,7 +85,8 @@ static void build(Archive *a, const char *const *names, size_t count)
 
 static void save(const char *path, const uint8_t *bytes, size_t size)
 {
-    (void)remove(path); /* a new file: some filesystems flush on close when one is truncated and rewritten */
+    /* A new file: some filesystems flush on close when one is truncated and rewritten. */
+    if (remove(path) != 0 && errno != ENOENT) exit(2);
     FILE *f = fopen(path, "wb");
     if (!f || (size && fwrite(bytes, 1, size, f) != size) || fclose(f) != 0) exit(2);
 }

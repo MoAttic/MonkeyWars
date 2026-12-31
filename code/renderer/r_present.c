@@ -24,7 +24,9 @@ bool R_ViewportCover(const R_Viewport *viewport, R_Scissor *out) {
     const double x0 = floor((double)viewport->x), y0 = floor((double)viewport->y);
     const double x1 = ceil((double)viewport->x + (double)viewport->width);
     const double y1 = ceil((double)viewport->y + (double)viewport->height);
-    if (x0 < (double)INT32_MIN || y0 < (double)INT32_MIN || x1 > (double)INT32_MAX || y1 > (double)INT32_MAX)
+    const bool under = x0 < (double)INT32_MIN || y0 < (double)INT32_MIN;
+    const bool over = x1 > (double)INT32_MAX || y1 > (double)INT32_MAX;
+    if (under || over)
         return false;
     if (x1 - x0 > (double)INT32_MAX || y1 - y0 > (double)INT32_MAX)
         return false;
@@ -46,9 +48,10 @@ static bool viewport_number(float value) {
 }
 
 static bool viewport_in_range(const R_Viewport *viewport) {
-    return viewport_number(viewport->x) && viewport_number(viewport->y) &&
-           viewport_number(viewport->width) && viewport_number(viewport->height) &&
-           isfinite(viewport->min_depth) && isfinite(viewport->max_depth);
+    const bool placed = viewport_number(viewport->x) && viewport_number(viewport->y);
+    const bool sized = viewport_number(viewport->width) && viewport_number(viewport->height);
+    const bool deep = isfinite(viewport->min_depth) && isfinite(viewport->max_depth);
+    return placed && sized && deep;
 }
 
 /* Cuts the scissor of a pass to the target. One that lies outside becomes empty. */

@@ -17,7 +17,8 @@ static size_t s_budget;
  * @return True for one that Pack_LightAirAt finds light in.
  */
 static bool air_whole(const Pack_LightProbes *air) {
-    return air->probes && air->count[0] > 0 && air->count[1] > 0 && air->count[2] > 0;
+    const bool counted = air->count[0] > 0 && air->count[1] > 0 && air->count[2] > 0;
+    return air->probes && counted;
 }
 
 int R_LevelLightMake(uint32_t level, const Pack_LightProfile *profile, Pack_BakedLight *bake, R_LevelLight **out) {
@@ -160,7 +161,9 @@ uint32_t R_LevelLightPiece(uint32_t sector, uint32_t prop) {
 }
 
 bool R_LevelLightWallsWanted(uint32_t piece) {
-    return s_light && piece > 0 && piece <= s_light->bake.piece_count && !s_light->walled[piece - 1u];
+    if (!s_light || piece == 0)
+        return false;
+    return piece <= s_light->bake.piece_count && !s_light->walled[piece - 1u];
 }
 
 size_t R_LevelLightWallsLeft(size_t *all) {
@@ -348,7 +351,9 @@ static float walls_meet(const R_LevelLight *light, const R_WallBox *box, const f
             continue;
         const MoTechVec3 q = motech_vec3_cross(s, e1);
         const float v = motech_vec3_dot(along, q) / det, t = motech_vec3_dot(e2, q) / det;
-        if (v >= 0.0f && u + v <= 1.0f && t > first && t < nearest) {
+        const bool inside = v >= 0.0f && u + v <= 1.0f;
+        const bool ahead = t > first && t < nearest;
+        if (inside && ahead) {
             nearest = t;
             *where = (Meeting){.wall = i, .u = u, .v = v};
         }
@@ -424,7 +429,9 @@ bool R_LevelLightBlocked(const R_LevelLight *light, const float from[3], const f
  */
 static const uint8_t *texel_at(R_TextureHandle texture, float x, float y) {
     const R_Texture *image = R_TextureFromHandle(texture);
-    if (!image || !image->rgba8 || image->width == 0 || image->height == 0)
+    if (!image || !image->rgba8)
+        return nullptr;
+    if (image->width == 0 || image->height == 0)
         return nullptr;
     const float across = fminf(fmaxf(x, 0.0f), 1.0f) * (float)image->width;
     const float down = fminf(fmaxf(y, 0.0f), 1.0f) * (float)image->height;

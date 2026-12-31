@@ -10,7 +10,7 @@
 static size_t pixel(uint8_t *file, uint8_t red)
 {
     const uint8_t scan[] = {0, red, 0, 0, 255};
-    return fx_png(file, 1, 1, 8, 6, 0, nullptr, 0, scan, sizeof scan);
+    return fx_png(file, &(FxImage){1, 1, 8, 6, 0}, nullptr, 0, scan, sizeof scan);
 }
 
 static void test_load(void)
@@ -72,11 +72,11 @@ static void test_mod_override(void)
     char root[64];
     fx_tree(root, sizeof root);
     char games_dir[256], pk3_path[300];
-    (void)snprintf(games_dir, sizeof games_dir, "%s/games", root);
+    CHECK(snprintf(games_dir, sizeof games_dir, "%s/games", root) > 0);
     mkdir(games_dir, 0700);
-    (void)snprintf(games_dir, sizeof games_dir, "%s/games/ragewars", root);
+    CHECK(snprintf(games_dir, sizeof games_dir, "%s/games/ragewars", root) > 0);
     mkdir(games_dir, 0700);
-    (void)snprintf(pk3_path, sizeof pk3_path, "%s/us-rev1.pk3", games_dir);
+    CHECK(snprintf(pk3_path, sizeof pk3_path, "%s/us-rev1.pk3", games_dir) > 0);
 
     uint8_t file[512];
     size_t size = pixel(file, 1);

@@ -137,7 +137,7 @@ static void texture_fill(int which, u8 format, u8 red, const char *root)
         Com_Text(path, sizeof path, "textures/world/%016llx_%016llx.png",
                  (unsigned long long)Texture_FrameKey(t->info, t->texels[i], 4),
                  (unsigned long long)Texture_PaletteKey(t->colours, sizeof t->colours));
-        fx_write(root, "base", path, file, fx_png(file, 1, 1, 8, 6, 0, nullptr, 0, scan, sizeof scan));
+        fx_write(root, "base", path, file, fx_png(file, &(FxImage){1, 1, 8, 6, 0}, nullptr, 0, scan, sizeof scan));
     }
     texture_entries[which] = (struct CMemEntry){.resource = t, .references = 1};
 }

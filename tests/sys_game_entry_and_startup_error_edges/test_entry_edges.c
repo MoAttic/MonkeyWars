@@ -820,6 +820,7 @@ static int folders_step(void *context) {
 }
 
 static uint64_t stub_level_loads, stub_models_made;
+static R_RenderStats stub_stats;
 static int stub_loads_noted;
 EDGE_STUB(uint64_t, Scene_LevelLoads, void) {
     return stub_level_loads;
@@ -827,12 +828,16 @@ EDGE_STUB(uint64_t, Scene_LevelLoads, void) {
 EDGE_STUB(uint64_t, R_ModelsMade, void) {
     return stub_models_made;
 }
+EDGE_STUB(bool, Sys_GetRenderStats, R_RenderStats *stats) {
+    *stats = stub_stats;
+    return true;
+}
 EDGE_STUB(void, Sys_PlayClockLoaded, void) {
     stub_loads_noted++;
 }
 
-/* A picture that loaded a level, as a flyover and the arena bay do, or a model, as a fighter bay does, tells the clock of
- * the engine once. Any other picture tells it nothing. */
+/* A picture that loaded a level, as a flyover and the arena bay do, a model, or a texture or a pipeline, as the first look
+ * at a fighter does, tells the clock of the engine once. Any other picture tells it nothing. */
 static int loads_step(void *context) {
     (void)context;
     Test_Check(play_config().clock == Sys_PlaySeconds, "the engine runs on the clock that leaves loads out");
@@ -847,6 +852,15 @@ static int loads_step(void *context) {
     frame_picture(0);
     frame_picture(0);
     Test_Check(stub_loads_noted == 2, "a picture that loaded models counts once");
+    stub_stats.textures_made = 7;
+    frame_picture(0);
+    frame_picture(0);
+    Test_Check(stub_loads_noted == 3, "a picture that sent textures to the GPU");
+    stub_stats.pipelines_made = 1;
+    frame_picture(0);
+    stub_stats.frames_drawn = 9;
+    frame_picture(0);
+    Test_Check(stub_loads_noted == 4, "a picture that made a pipeline, and not one that only drew");
     return 0;
 }
 

@@ -2297,10 +2297,16 @@ static bool runner_last(RunnerRenderFrame *out) {
     return true;
 }
 
-/** Tells the clock of the engine when the picture just made loaded a level or a model, as the bay of a menu does. */
+/**
+ * Tells the clock of the engine when the picture just made loaded something: a level, a model, or a texture or a pipeline
+ * that the GPU got for the first time, as when a bay of a menu first shows a fighter.
+ */
 static void note_loads(void) {
     static uint64_t seen;
-    const uint64_t loads = Scene_LevelLoads() + R_ModelsMade();
+    R_RenderStats stats = {0};
+    uint64_t loads = Scene_LevelLoads() + R_ModelsMade();
+    if (Sys_GetRenderStats(&stats))
+        loads += stats.textures_made + stats.pipelines_made;
     if (loads != seen)
         Sys_PlayClockLoaded();
     seen = loads;

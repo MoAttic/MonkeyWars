@@ -32,52 +32,116 @@ static inline s32 Anim_GetSurfaceKind(LevelActor *entity) {
     return 7;
 }
 
-void Instcol_TestEntityContact(ActorMotion *motion, struct Query *sweep, LevelActor *entity) {
-    LevelActor *owner;
-    CCollisionInfo2_t *surface;
-    f32 bounds[4];
-    CVector3 point;
-    CVector3 normal;
-    BoxContactPolygon contact;
-    f32 entityX;
-    f32 entityZ;
-    f32 radius;
-    f32 bottom;
-    f32 top;
-    f32 ownerX;
-    f32 ownerZ;
-    f32 time;
-    f32 deltaX;
-    f32 deltaZ;
-    s32 special;
+static bool is_platform(const LevelActor *actor) {
+    return actor->kind == 1 && ((const struct ActorDefinitionFlagsView *)(actor->definition))->kind == 2;
+}
 
-    entityX = entity->position0.x;
-    entityZ = entity->position0.z;
-    radius = Gobjinst_GetActorRadius(entity);
-    bounds[0] = entityX - radius;
-    bounds[2] = entityX + radius;
-    bounds[1] = entityZ - radius;
-    bounds[3] = entityZ + radius;
-    if (!(bounds[0] < sweep->maxX && sweep->minX < bounds[2] &&
-          bounds[1] < sweep->maxZ && sweep->minZ < bounds[3])) {
-        return;
-    }
-    special = 0;
-    owner = ((LevelActor *)(motion->actor));
-#line 64
-    surface = motion->motionSettings;
-    if (owner->kind == 1 && ((struct ActorDefinitionFlagsView *)(owner->definition))->kind == 2) {
-#line 66
+/* A platform moves its riders or is traced by its own shape. Tells whether it was one of the two. */
+static bool platform_contact(ActorMotion *motion, LevelActor *owner, LevelActor *entity) {
+    if (is_platform(owner)) {
         if (entity->kind == owner->kind) {
             CPlatformCollision_ProcessRiderMotion(motion, entity);
         }
-        return;
+        return true;
     }
-    if (entity->kind == 1 && ((struct ActorDefinitionFlagsView *)(entity->definition))->kind == 2) {
-#line 72
+    if (is_platform(entity)) {
         if (owner->kind == entity->kind) {
             CPlatformCollision_TraceShape(motion, entity);
         }
+        return true;
+    }
+    return false;
+}
+
+/* The round face that closes a cylinder at one end. */
+typedef struct CylinderCap {
+    f32 time;
+    CVector3 centre;
+    f32 radius;
+    s32 kind;
+    f32 normalY;
+} CylinderCap;
+
+/* Takes the contact with a cap when the mover crosses it within the circle. */
+static void test_cap(ActorMotion *motion, LevelActor *owner, BoxContactPolygon *contact, CylinderCap cap) {
+    CVector3 point;
+
+    if (!(cap.time < motion->blend)) {
+        return;
+    }
+    Graphu64_InterpolateVector(&point, cap.time, &owner->position0, &motion->end);
+    const f32 deltaX = cap.centre.x - point.x;
+    const f32 deltaZ = cap.centre.z - point.z;
+    if (!(deltaX * deltaX + deltaZ * deltaZ < cap.radius * cap.radius)) {
+        return;
+    }
+    contact->kind = cap.kind;
+    contact->point = point;
+    contact->normal.x = 0.0f;
+    contact->normal.z = 0.0f;
+    contact->normal.y = cap.normalY;
+    CCollision_TestSegmentPolygon(motion, contact, 1);
+}
+
+/* Tests the underside and the top of an entity a falling or rising mover crosses. */
+static void test_caps(ActorMotion *motion, const struct Query *sweep, LevelActor *entity, BoxContactPolygon *contact,
+                      f32 radius, f32 bottom, f32 top) {
+    LevelActor *owner = ((LevelActor *)(motion->actor));
+    const CCollisionInfo2_t *surface = motion->motionSettings;
+    CylinderCap cap = {.centre = entity->position0, .radius = radius};
+
+    if (sweep->flag == 0 || motion->velocity.y == 0.0f) {
+        return;
+    }
+    if (sweep->top1 <= bottom && bottom < sweep->top2) {
+        cap.time = (bottom - sweep->top1) / motion->velocity.y;
+        cap.kind = 7;
+        cap.normalY = -1.0f;
+        test_cap(motion, owner, contact, cap);
+    }
+    if (top <= sweep->bottom1 && sweep->bottom2 < top) {
+        cap.time = (top - sweep->bottom1) / motion->velocity.y;
+        cap.kind = surface->InstanceBehavior == 1 ? (u8)surface->InstanceBehavior : Anim_GetSurfaceKind(entity);
+        cap.normalY = 1.0f;
+        test_cap(motion, owner, contact, cap);
+    }
+}
+
+/* A pickup the mover already stands in gives a contact at the start of its motion. */
+static void touch_pickup(ActorMotion *motion, const LevelActor *entity, BoxContactPolygon *contact, f32 radius) {
+    const LevelActor *owner = ((const LevelActor *)(motion->actor));
+    const f32 deltaX = entity->position0.x - owner->position0.x;
+    const f32 deltaZ = entity->position0.z - owner->position0.z;
+
+    if (!(deltaX * deltaX + deltaZ * deltaZ < radius * radius)) {
+        return;
+    }
+    contact->t = 0.0f;
+    contact->normal.x = 0.0f;
+    contact->normal.y = 0.0f;
+    contact->normal.z = 0.0f;
+    contact->hit = motion->start;
+    ActorMotion_StoreNearestBoxContact(motion, contact);
+}
+
+static bool spans_meet(f32 low, f32 high, f32 otherLow, f32 otherHigh) {
+    return low < otherHigh && otherLow < high;
+}
+
+void Instcol_TestEntityContact(ActorMotion *motion, struct Query *sweep, LevelActor *entity) {
+    BoxContactPolygon contact;
+    s32 special = 0;
+    f32 radius = Gobjinst_GetActorRadius(entity);
+    const f32 entityX = entity->position0.x;
+    const f32 entityZ = entity->position0.z;
+
+    if (!spans_meet(entityX - radius, entityX + radius, sweep->minX, sweep->maxX) ||
+        !spans_meet(entityZ - radius, entityZ + radius, sweep->minZ, sweep->maxZ)) {
+        return;
+    }
+    LevelActor *owner = ((LevelActor *)(motion->actor));
+    const CCollisionInfo2_t *surface = motion->motionSettings;
+    if (platform_contact(motion, owner, entity)) {
         return;
     }
     if (entity->kind == 3) {
@@ -93,72 +157,18 @@ void Instcol_TestEntityContact(ActorMotion *motion, struct Query *sweep, LevelAc
     contact.flags = 0;
     contact.valid = 1;
     contact.actor = entity;
-#line 89
     contact.index = -1;
-    bottom = entity->position0.y + InstHdr_GetActorBaseOffset(entity);
-    top = Gobjinst_GetActorHeight(entity) + bottom;
-    if (sweep->flag != 0) {
-        normal.x = normal.z = 0.0f;
-    }
-    ownerX = owner->position0.x;
-    ownerZ = owner->position0.z;
+    const f32 bottom = entity->position0.y + InstHdr_GetActorBaseOffset(entity);
+    const f32 top = Gobjinst_GetActorHeight(entity) + bottom;
     radius = Anim_GetContactRadius(sweep, radius);
-    if (sweep->flag != 0) {
-        if (motion->velocity.y != 0.0f) {
-            if (sweep->top1 <= bottom && bottom < sweep->top2) {
-                time = (bottom - sweep->top1) / motion->velocity.y;
-                if (time < motion->blend) {
-                    Graphu64_InterpolateVector(&point, time, &owner->position0, &motion->end);
-                    deltaX = entityX - point.x;
-                    deltaZ = entityZ - point.z;
-                    if (deltaX * deltaX + deltaZ * deltaZ < radius * radius) {
-                        contact.kind = 7;
-                        contact.point = point;
-                        contact.normal.x = 0.0f;
-                        contact.normal.z = 0.0f;
-                        contact.normal.y = -1.0f;
-                        CCollision_TestSegmentPolygon(motion, &contact, 1);
-                    }
-                }
-            }
-            if (top <= sweep->bottom1 && sweep->bottom2 < top) {
-                time = (top - sweep->bottom1) / motion->velocity.y;
-                if (time < motion->blend) {
-                    Graphu64_InterpolateVector(&point, time, &owner->position0, &motion->end);
-                    deltaX = entityX - point.x;
-                    deltaZ = entityZ - point.z;
-                    if (deltaX * deltaX + deltaZ * deltaZ < radius * radius) {
-                        if (surface->InstanceBehavior == 1) {
-                            contact.kind = (u8)surface->InstanceBehavior;
-                        } else {
-                            contact.kind = Anim_GetSurfaceKind(entity);
-                        }
-                        contact.point = point;
-                        contact.normal.x = 0.0f;
-                        contact.normal.z = 0.0f;
-                        contact.normal.y = 1.0f;
-                        CCollision_TestSegmentPolygon(motion, &contact, 1);
-                    }
-                }
-            }
-        }
-    }
+    test_caps(motion, sweep, entity, &contact, radius, bottom, top);
     contact.kind = special != 0 ? 7 : (u8)surface->InstanceBehavior;
     CCollision_TestRayCylinder(motion, &entity->position0, radius,
                     top - sweep->bottom, bottom - sweep->top, 1, &contact, 1);
-    if (special != 0 && motion->hitActor != entity &&
-#line 142
-        sweep->bottom1 <= top && bottom < sweep->top1) {
-        deltaX = entityX - ownerX;
-        deltaZ = entityZ - ownerZ;
-        if (deltaX * deltaX + deltaZ * deltaZ < radius * radius) {
-            contact.t = 0.0f;
-            contact.normal.x = 0.0f;
-            contact.normal.y = 0.0f;
-            contact.normal.z = 0.0f;
-            contact.hit = motion->start;
-            ActorMotion_StoreNearestBoxContact(motion, &contact);
-        }
+    const bool untouched = special != 0 && motion->hitActor != entity;
+    const bool level = sweep->bottom1 <= top && bottom < sweep->top1;
+    if (untouched && level) {
+        touch_pickup(motion, entity, &contact, radius);
     }
 }
 

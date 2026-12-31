@@ -35,13 +35,6 @@ clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c 2
 clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 5
 clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_STEP.c 2
 clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_UNPACKIMAGESWITHHIGHBOOST.c 1
-clean.boolean-chain code/game/src/ENGINE/UNICOL/COLLIDE/CCOLLISION_INTERSECTSEGMENTBOX.c 2
-clean.boolean-chain code/game/src/ENGINE/UNICOL/COLLIDE/CCOLLISION_TESTRAYCYLINDER.c 1
-clean.boolean-chain code/game/src/ENGINE/UNICOL/INSTCOL/INSTCOL.c 2
-clean.boolean-chain code/game/src/ENGINE/UNICOL/INSTCOL/INSTCOL_PROCESSENTITYCONTACTS.c 1
-clean.boolean-chain code/game/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEGEOMETRY.c 2
-clean.boolean-chain code/game/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEMESHTRIANGLE.c 1
-clean.boolean-chain code/game/src/ENGINE/UNICOL/UNICOL/UNICOL.c 2
 clean.boolean-chain code/sys/sys_game_entry.c 1
 clean.boolean-chain code/ui/binding_menu.c 1
 clean.boolean-chain code/ui/button_icons.c 2
@@ -92,12 +85,6 @@ clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_DRAWTRANSPARENTOBJECT
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c 77
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_REGISTERACTORINSCENELISTS.c 1
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 41
-clean.function-complexity code/game/src/ENGINE/UNICOL/INSTCOL/INSTCOL.c 16
-clean.function-complexity code/game/src/ENGINE/UNICOL/INSTCOL/INSTCOL_PROCESSENTITYCONTACTS.c 24
-clean.function-complexity code/game/src/ENGINE/UNICOL/PLANE/PLANE.c 3
-clean.function-complexity code/game/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEGEOMETRY.c 8
-clean.function-complexity code/game/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEMESHTRIANGLE.c 11
-clean.function-complexity code/game/src/ENGINE/UNICOL/UNICOL/UNICOL.c 41
 clean.function-complexity code/ui/menu_rock.c 1
 clean.function-complexity code/ui/mwui_theme.c 31
 clean.function-complexity code/ui/screens/options_rows.c 60

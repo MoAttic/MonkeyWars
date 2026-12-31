@@ -52,296 +52,308 @@ extern float k_collisionUpNormalY_de;
 
 extern void CCollision_SetUniformSweepExtent(ActorMotion *actorMotion, f32 extent);
 
-/* Moves an actor through collision queries and updates its contact flags and resolved position. */
-/* Warning: Gap in callee-saved word stack region.
- * Saved: [0x2d0, 0x2d4, 0x2d8, 0x2dc, 0x2e0, 0x2e4, 0x2e8, 0x2f8, 0x2fc, 0x300, 0x304], gap at: 0x2ec. */
-s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, u32 *motionSettings, f32 frameStep) {
-    ActorMotion frame;
-    CCollisionInfo2_t floorProbe;
-    SurfaceHit groundQuery;
-    f32 headingCosine;
-    f32 surfaceCeilingHeight;
-    f32 high;
-    f32 count;
-    f32 actorReach;
-    f32 headingSine;
-    f32 groundSeparation;
-    s32 collisionFound;
-    u32 flags;
-    s32 motionContinuation;
-    s32 repeatFloorProbe;
-    s32 remainingIterations;
-    s32 collisionCount;
-    s32 groundFollowEnabled;
-    s32 peakMoveCount;
-    s32 horizontalResponseTicks;
-    s32 verticalResponseTicks;
-    u16 *surface;
-    u32 preProbeFlags;
-    u32 settingsFlags;
-    u32 floorProbeBaseFlags;
-    u32 attachmentFlags;
-    u32 loopMask;
-    f32 dropDistance;
-    LevelActor *attachedActor;
-    s32 collisionOne;
-    f32 hitY;
-    f32 actorY;
-    f32 savedY;
+/* The direction a motion probes ahead along. */
+typedef struct Heading {
+    f32 sine;
+    f32 cosine;
+} Heading;
 
-    __builtin_memset(&frame, 0, sizeof(frame));
+/* Fills a motion with the extents and state of its actor and integrates gravity and drag. */
+static void setup_motion(ActorMotion *frame, LevelActor *actor, CVector3 pos, u32 *motionSettings, f32 frameStep) {
     CCollision_ClearResultFlags();
     g_collisionCurrentActor->direction = actor->position1;
     actor->motionState = (s32)((u32)actor->motionState & ~0x18u);
-    frame.actor = actor;
-    motionContinuation = 0;
+    frame->actor = actor;
+    frame->actorFlags = 0;
     if (actor->kind == 1) {
-        motionContinuation = ((u32)actor->flags & 0x300000u) != 0;
+        frame->actorFlags = ((u32)actor->flags & 0x300000u) != 0;
     }
-    frame.actorFlags = motionContinuation;
-    actorReach = InstHdr_GetActorReach(actor);
-    count = Gobjinst_GetActorRadius(actor);
-    high = Gobjinst_GetActorHeight(actor);
-    CCollision_SetSweepRange(&frame, actorReach, count, high, InstHdr_GetActorBaseOffset(actor));
-    frame.start = actor->position0;
-    frame.end = pos;
-    frame.orientation = actor->position1;
-    frame.floorPolygon = actor->model;
-    groundFollowEnabled = 0;
-    if ((*motionSettings & 0x200u) && (actor->position1.y <= 0.0f)) {
-        groundFollowEnabled = 1;
-    }
-    frame.grounded = groundFollowEnabled;
-    frame.candidate = (s32)((*motionSettings >> 1u) & 1u);
-    frame.candidateIndex = (s32)((((u32) actor->motionState >> 2u) ^ 1u) & 1u);
-    frame.orientationActive = 1;
-    frame.flags = (u32)actor->motionState;
-    frame.heightMargin = frame.height * k_collisionHeightMarginScale_de;
-    frame.transitionActive = (s32)((*motionSettings >> 19u) & 1u);
-    frame.motionSettings = (CCollisionInfo2_t *)motionSettings;
-    CCollision_IntegrateGravityAndDrag(&frame, frameStep);
-    if ((frame.grounded != 0) && (frame.flags & 7u) && !(frame.flags & 0x2000u)) {
-        frame.previousContactX = actor->floorDirection.x;
-        __builtin_memcpy(&frame.previousContactBits, &actor->floorDirection.y, sizeof(frame.previousContactBits));
-        frame.previousContactZ = actor->floorDirection.z;
-        frame.groundProbeX = actor->position0.x;
-        frame.groundProbeY = actor->floorHeight;
-        frame.groundProbeZ = actor->position0.z;
-        __builtin_memset(&groundQuery, 0, sizeof(groundQuery));
-        groundQuery.vertices[0].x = frame.groundProbeX;
-        groundQuery.vertices[0].y = frame.groundProbeY;
-        groundQuery.vertices[0].z = frame.groundProbeZ;
-        groundQuery.normal.x = frame.previousContactX;
-        __builtin_memcpy(&groundQuery.normal.y, &frame.previousContactBits, sizeof(groundQuery.normal.y));
-        groundQuery.normal.z = frame.previousContactZ;
-        CCollision_ProjectSegmentOntoSurface(&frame, &groundQuery);
-    }
-    if ((frame.actorFlags != 0) || (frame.start.x != frame.end.x) || (frame.start.y != frame.end.y) || (frame.start.z != frame.end.z)) {
-        peakMoveCount = ++g_collisionMovementCount;
-        if (peakMoveCount < g_collisionPeakMovementCount) {
-            peakMoveCount = g_collisionPeakMovementCount;
-        }
-        g_collisionPeakMovementCount = peakMoveCount;
-        if (((void *)motionSettings != (void *)&g_supportingPlatformCollisionQuery) && (motionSettings != (u32 *)&g_collisionNoDetachSettingsSecond) && ((void *)motionSettings != (void *)&g_particleCollisionProbeResult) && ((void *)motionSettings != (void *)&g_collisionSurfaceExcludedFromTrace)) {
-            actor->attached = 0;
-            frame.flags &= ~0x7Bu;
-        }
-        frame.flags &= ~0x80u;
-        if (actor->kind == 1) {
-            frame.heading = actor->yaw;
-        } else {
-            frame.heading = 0.0f;
-        }
-        headingSine = sinf(frame.heading);
-        headingCosine = cosf(frame.heading);
-        frame.flags &= ~0x2000u;
-        settingsFlags = *motionSettings;
-        if (settingsFlags & 4u) {
-            remainingIterations = 1;
-        } else if (settingsFlags & 0x800u) {
-            remainingIterations = 3;
-        } else {
-            if (actor->kind == 1) remainingIterations = 4;
-            else remainingIterations = 1;
-        }
-        horizontalResponseTicks = remainingIterations;
-        if (remainingIterations >= 3) {
-            horizontalResponseTicks = 2;
-        }
-        frame.horizontalTicks = horizontalResponseTicks;
-        verticalResponseTicks = remainingIterations + 1;
-        if (verticalResponseTicks >= 4) {
-            verticalResponseTicks = 3;
-        }
-        frame.verticalTicks = verticalResponseTicks;
-        CCollision_ResetContactNormal(&frame);
-        collisionCount = 0;
-        loopMask = 0x80000;
-        collisionOne = 1;
-loop_34:
-        if (*motionSettings & loopMask) {
-            frame.floorPolygon = Scene_ResolveFloorPolygon(frame.floorPolygon, &frame.end);
-        }
-        collisionFound = CCollision_TraceActorMotion(&frame);
-        motionContinuation = 0;
-        if (collisionFound != 0) {
-            if (frame.collisionState != collisionOne) {
-                if (frame.collisionState == 4) {
-                    if (((frame.normal.x * -headingSine) + (frame.normal.z * -headingCosine)) < k_collisionWallFacingDotLimit_de) {
-                        frame.flags |= 0x80u;
-                        CCollision_UpdateSurfaceResponseFlags(&frame, (MotionContactResult *)&frame.collisionState);
-                    }
-                } else {
-                    goto block_42;
-                }
-            } else {
-                frame.candidate = 0;
-block_42:
-                frame.flags &= ~0x80u;
-            }
-            CCollision_StoreContactResult(&frame);
-            collisionCount += 1;
-            motionContinuation = CCollision_ApplyMotionResponse(&frame);
-            frame.start = frame.interpolated;
-            frame.end = frame.position;
-            frame.orientation = frame.projectedOrientation;
-        } else {
-            frame.start = frame.end;
-        }
-        remainingIterations -= 1;
-        if (motionContinuation == 0) {
-        } else if (remainingIterations != 0) {
-            goto loop_34;
-        }
-        actor->position0 = frame.start;
-        actor->position1 = frame.orientation;
-        frame.flags &= ~4u;
-        if (*motionSettings & 0x40000u) {
-            frame.end = frame.start;
-            frame.orientationActive = 0;
-            frame.horizontalTicks = 0;
-            frame.verticalTicks = 0;
-            savedY = frame.end.y;
-            dropDistance = k_collisionFloorProbeDrop_de;
-            frame.end.y = savedY - dropDistance;
-            floorProbe = g_playerCollisionProbe;
-            frame.motionSettings = &floorProbe;
-            floorProbeBaseFlags = floorProbe.dwFlags & 0xFFE7FFF7u;
-            floorProbe.dwFlags = floorProbeBaseFlags;
-            floorProbe.dwFlags = floorProbeBaseFlags | (*motionSettings & 0x180008u);
-            frame.probeFlags = floorProbe.dwFlags;
-            frame.transitionActive = 0;
-            CCollision_ResetContactNormal(&frame);
-            actor->floorDirection.x = 0.0f;
-            actor->floorDirection.z = 0.0f;
-            actor->floorDirection.y = k_collisionUpNormalY_de;
-            actor->floorHeight = (f32) (actor->position0.y - dropDistance);
-loop_49:
-            if (CCollision_TraceActorMotion(&frame) != 0) {
-                if (frame.mode == 7) {
-                    frame.grounded = 0;
-                }
-                CCollision_ApplyMotionResponse(&frame);
-                repeatFloorProbe = 0;
-                actor->floorHeight = frame.interpolated.y;
-                actor->floorDirection = frame.normal;
-                actorY = actor->position0.y;
-                hitY = frame.interpolated.y;
-                groundSeparation = actorY - hitY;
-                if ((frame.grounded != 0) && (groundSeparation < k_collisionGroundSnapDistance_de)) {
-                    frame.grounded = 0;
-                    actor->position1.y = 0.0f;
-                    groundSeparation = actor->position1.y;
-                    actor->position0.y = hitY;
-                }
-                if ((actor->position1.y <= 0.0f) && (groundSeparation < k_collisionGroundContactDistance_de)) {
-                    if (frame.collisionState == 5) {
-                        frame.flags |= 0x2004u;
-                        CCollision_UpdateMaterialFlags(&frame, (MotionContactResult *)&frame.collisionState);
-                        repeatFloorProbe = 1;
-                        frame.motionSettings->dwFlags &= ~8u;
-                    } else {
-                        if (frame.collisionState < 5) goto no_attach;
-                        if (frame.collisionState >= 10) goto no_attach;
-                        if (frame.collisionState < 7) goto no_attach;
-                        if (frame.hitActor->kind != 1) goto no_attach;
-                        attachedActor = frame.hitActor;
-                        actor->attached = attachedActor;
-                        flags = (u32)attachedActor->motionState;
-                        attachedActor->motionState = (s32) (flags | 0x20u);
-                        if (frame.actorFlags != 0) {
-                            attachedActor->motionState = (s32) (flags | 0x60u);
-                        }
-                        attachmentFlags = (frame.flags & ~3u) | 2u;
-                        goto attach_done;
-no_attach:
-                        attachmentFlags = frame.flags | 4u;
-attach_done:
-                        frame.flags = attachmentFlags;
-                    }
-                }
-                if (repeatFloorProbe != 0) {
-                    frame.start = frame.interpolated;
-                    goto block_71;
-                }
-            } else {
-                repeatFloorProbe = 0;
-block_71:
-                if (repeatFloorProbe == 0) {
+    const f32 reach = InstHdr_GetActorReach(actor);
+    const f32 radius = Gobjinst_GetActorRadius(actor);
+    const f32 high = Gobjinst_GetActorHeight(actor);
+    CCollision_SetSweepRange(frame, reach, radius, high, InstHdr_GetActorBaseOffset(actor));
+    frame->start = actor->position0;
+    frame->end = pos;
+    frame->orientation = actor->position1;
+    frame->floorPolygon = actor->model;
+    frame->grounded = (*motionSettings & 0x200u) && (actor->position1.y <= 0.0f);
+    frame->candidate = (s32)((*motionSettings >> 1u) & 1u);
+    frame->candidateIndex = (s32)((((u32) actor->motionState >> 2u) ^ 1u) & 1u);
+    frame->orientationActive = 1;
+    frame->flags = (u32)actor->motionState;
+    frame->heightMargin = frame->height * k_collisionHeightMarginScale_de;
+    frame->transitionActive = (s32)((*motionSettings >> 19u) & 1u);
+    frame->motionSettings = (CCollisionInfo2_t *)motionSettings;
+    CCollision_IntegrateGravityAndDrag(frame, frameStep);
+}
 
-                } else {
-                    goto loop_49;
-                }
-            }
-        }
-        preProbeFlags = frame.flags;
-        frame.flags = preProbeFlags & ~0x100u;
-        if ((frame.candidate != 0) || (preProbeFlags & 0x80u)) {
-            frame.start = actor->position0;
-            frame.end = actor->position0;
-            frame.orientationActive = 0;
-            frame.horizontalTicks = 0;
-            frame.verticalTicks = 0;
-            frame.motionSettings = (CCollisionInfo2_t *)&g_playerCollisionProbe.dwFlags;
-            frame.end.x -= headingSine * k_collisionWallProbeReach_de;
-            frame.end.z -= headingCosine * k_collisionWallProbeReach_de;
-            CCollision_ResetContactNormal(&frame);
-            if ((CCollision_TraceActorMotion(&frame) != 0) && (frame.collisionState == 4)) {
-                if (frame.candidate != 0) {
-                    CCollision_ApplyMotionResponse(&frame);
-                    actor->position0.x = frame.interpolated.x;
-                    actor->position0.z = frame.interpolated.z;
-                    frame.flags |= 0x100u;
-                    CCollision_UpdateSurfaceResponseFlags(&frame, (MotionContactResult *)&frame.collisionState);
-                    if (actor->kind == 1) {
-                        Graphu64_EaseValueToward(&frame.heading, frame.heading - Graphu64_GetWrappedDifference(frame.heading, CCollision_GetContactYaw((f32 *) &frame.collisionState)), 0.9f, frameStep);
-                        actor->yaw = frame.heading;
-                    }
-                }
-            } else {
-                frame.flags &= ~0x80u;
-            }
-        }
-        if (*motionSettings & 0x80000u) {
-            surface = Scene_ResolveFloorPolygon(frame.floorPolygon, &actor->position0);
-            frame.flags &= ~0x5000u;
-            if ((surface != 0) && ((surface[1] & 0x41u) == 0x41u) && (Region_GetPolygonHeight(surface, actor->position0.x, actor->position0.z) <= actor->position0.y)) {
-                surfaceCeilingHeight = Graphu64_GetTrianglePlaneHeight(surface, actor->position0.x, actor->position0.z);
-                if (actor->position0.y <= surfaceCeilingHeight) {
-                    frame.flags |= 0x4000u;
-                }
-                surfaceCeilingHeight += frame.heightMargin;
-                if (actor->position0.y <= surfaceCeilingHeight) {
-                    frame.flags |= 0x1000u;
-                }
-                CCollision_UpdateModelSurfaceFlags(&frame, surface);
-            }
-            actor->model = surface;
-        }
-        actor->motionState = (s32)frame.flags;
-        return collisionCount;
+/* A grounded actor first follows the surface it stood on. */
+static void follow_ground(ActorMotion *frame, const LevelActor *actor) {
+    SurfaceHit groundQuery;
+
+    if ((frame->grounded == 0) || !(frame->flags & 7u) || (frame->flags & 0x2000u)) {
+        return;
     }
-    return 0;
+    frame->previousContactX = actor->floorDirection.x;
+    __builtin_memcpy(&frame->previousContactBits, &actor->floorDirection.y, sizeof(frame->previousContactBits));
+    frame->previousContactZ = actor->floorDirection.z;
+    frame->groundProbeX = actor->position0.x;
+    frame->groundProbeY = actor->floorHeight;
+    frame->groundProbeZ = actor->position0.z;
+    __builtin_memset(&groundQuery, 0, sizeof(groundQuery));
+    groundQuery.vertices[0].x = frame->groundProbeX;
+    groundQuery.vertices[0].y = frame->groundProbeY;
+    groundQuery.vertices[0].z = frame->groundProbeZ;
+    groundQuery.normal.x = frame->previousContactX;
+    __builtin_memcpy(&groundQuery.normal.y, &frame->previousContactBits, sizeof(groundQuery.normal.y));
+    groundQuery.normal.z = frame->previousContactZ;
+    CCollision_ProjectSegmentOntoSurface(frame, &groundQuery);
+}
+
+static bool has_motion(const ActorMotion *frame) {
+    const bool shifted = (frame->start.x != frame->end.x) || (frame->start.y != frame->end.y);
+    return frame->actorFlags != 0 || shifted || (frame->start.z != frame->end.z);
+}
+
+/* The queries of the platforms and particles leave an actor on what it rides. */
+static bool keeps_attachment(const u32 *motionSettings) {
+    const void *query = motionSettings;
+    const bool support = query == (const void *)&g_supportingPlatformCollisionQuery || query == (const void *)&g_collisionNoDetachSettingsSecond;
+    return support || query == (const void *)&g_particleCollisionProbeResult || query == (const void *)&g_collisionSurfaceExcludedFromTrace;
+}
+
+/* The most responses one motion takes. */
+static s32 response_limit(const LevelActor *actor, u32 settingsFlags) {
+    if (settingsFlags & 4u) {
+        return 1;
+    }
+    if (settingsFlags & 0x800u) {
+        return 3;
+    }
+    return actor->kind == 1 ? 4 : 1;
+}
+
+/* Counts the motion, lets go of what the actor rode and sets its heading and response budget. */
+static Heading begin_motion(ActorMotion *frame, LevelActor *actor, const u32 *motionSettings, s32 iterations) {
+    Heading heading;
+    s32 peak = ++g_collisionMovementCount;
+
+    if (peak < g_collisionPeakMovementCount) {
+        peak = g_collisionPeakMovementCount;
+    }
+    g_collisionPeakMovementCount = peak;
+    if (!keeps_attachment(motionSettings)) {
+        actor->attached = 0;
+        frame->flags &= ~0x7Bu;
+    }
+    frame->flags &= ~0x80u;
+    frame->heading = 0.0f;
+    if (actor->kind == 1) {
+        frame->heading = actor->yaw;
+    }
+    heading.sine = sinf(frame->heading);
+    heading.cosine = cosf(frame->heading);
+    frame->flags &= ~0x2000u;
+    frame->horizontalTicks = iterations >= 3 ? 2 : iterations;
+    frame->verticalTicks = iterations + 1 >= 4 ? 3 : iterations + 1;
+    CCollision_ResetContactNormal(frame);
+    return heading;
+}
+
+/* Marks a wall met head on, and clears that mark for every other contact. */
+static void mark_contact(ActorMotion *frame, Heading heading) {
+    if (frame->collisionState == 1) {
+        frame->candidate = 0;
+    }
+    if (frame->collisionState != 4) {
+        frame->flags &= ~0x80u;
+        return;
+    }
+    if (((frame->normal.x * -heading.sine) + (frame->normal.z * -heading.cosine)) < k_collisionWallFacingDotLimit_de) {
+        frame->flags |= 0x80u;
+        CCollision_UpdateSurfaceResponseFlags(frame, (MotionContactResult *)&frame->collisionState);
+    }
+}
+
+/* Traces the motion and answers its contacts until none is left or the budget ends. Gives the number of contacts. */
+static s32 run_motion(ActorMotion *frame, const u32 *motionSettings, Heading heading, s32 iterations) {
+    s32 collisionCount = 0;
+    s32 continues;
+
+    do {
+        if (*motionSettings & 0x80000u) {
+            frame->floorPolygon = Scene_ResolveFloorPolygon(frame->floorPolygon, &frame->end);
+        }
+        continues = 0;
+        if (CCollision_TraceActorMotion(frame) != 0) {
+            mark_contact(frame, heading);
+            CCollision_StoreContactResult(frame);
+            collisionCount += 1;
+            continues = CCollision_ApplyMotionResponse(frame);
+            frame->start = frame->interpolated;
+            frame->end = frame->position;
+            frame->orientation = frame->projectedOrientation;
+        } else {
+            frame->start = frame->end;
+        }
+        iterations -= 1;
+    } while (continues != 0 && iterations != 0);
+    return collisionCount;
+}
+
+/* Stands the actor on the floor it met, riding a fighter when it met one from above. Gives the new motion flags. */
+static u32 stand_on(const ActorMotion *frame, LevelActor *actor) {
+    const bool rider = frame->collisionState >= 7 && frame->collisionState < 10;
+
+    if (!rider || frame->hitActor->kind != 1) {
+        return frame->flags | 4u;
+    }
+    LevelActor *attachedActor = frame->hitActor;
+    actor->attached = attachedActor;
+    const u32 flags = (u32)attachedActor->motionState;
+    attachedActor->motionState = (s32) (flags | 0x20u);
+    if (frame->actorFlags != 0) {
+        attachedActor->motionState = (s32) (flags | 0x60u);
+    }
+    return (frame->flags & ~3u) | 2u;
+}
+
+/* Takes what the floor probe met. Tells whether to probe again, below a water surface. */
+static bool land_on_floor(ActorMotion *frame, LevelActor *actor) {
+    if (frame->mode == 7) {
+        frame->grounded = 0;
+    }
+    CCollision_ApplyMotionResponse(frame);
+    actor->floorHeight = frame->interpolated.y;
+    actor->floorDirection = frame->normal;
+    const f32 hitY = frame->interpolated.y;
+    f32 separation = actor->position0.y - hitY;
+    if ((frame->grounded != 0) && (separation < k_collisionGroundSnapDistance_de)) {
+        frame->grounded = 0;
+        actor->position1.y = 0.0f;
+        separation = actor->position1.y;
+        actor->position0.y = hitY;
+    }
+    if (!((actor->position1.y <= 0.0f) && (separation < k_collisionGroundContactDistance_de))) {
+        return false;
+    }
+    if (frame->collisionState == 5) {
+        frame->flags |= 0x2004u;
+        CCollision_UpdateMaterialFlags(frame, (MotionContactResult *)&frame->collisionState);
+        frame->motionSettings->dwFlags &= ~8u;
+        return true;
+    }
+    frame->flags = stand_on(frame, actor);
+    return false;
+}
+
+/* Probes down for the floor under the actor. The probe settings stay in the motion, so the caller owns them. */
+static void probe_floor(ActorMotion *frame, LevelActor *actor, const u32 *motionSettings, CCollisionInfo2_t *floorProbe) {
+    bool again;
+
+    frame->end = frame->start;
+    frame->orientationActive = 0;
+    frame->horizontalTicks = 0;
+    frame->verticalTicks = 0;
+    const f32 dropDistance = k_collisionFloorProbeDrop_de;
+    frame->end.y = frame->end.y - dropDistance;
+    *floorProbe = g_playerCollisionProbe;
+    frame->motionSettings = floorProbe;
+    const u32 baseFlags = floorProbe->dwFlags & 0xFFE7FFF7u;
+    floorProbe->dwFlags = baseFlags | (*motionSettings & 0x180008u);
+    frame->probeFlags = floorProbe->dwFlags;
+    frame->transitionActive = 0;
+    CCollision_ResetContactNormal(frame);
+    actor->floorDirection.x = 0.0f;
+    actor->floorDirection.z = 0.0f;
+    actor->floorDirection.y = k_collisionUpNormalY_de;
+    actor->floorHeight = (f32) (actor->position0.y - dropDistance);
+    do {
+        again = CCollision_TraceActorMotion(frame) != 0 && land_on_floor(frame, actor);
+        if (again) {
+            frame->start = frame->interpolated;
+        }
+    } while (again);
+}
+
+/* Probes ahead for a wall, to push off it or to drop the mark of a wall no longer there. */
+static void probe_wall(ActorMotion *frame, LevelActor *actor, Heading heading, f32 frameStep) {
+    frame->start = actor->position0;
+    frame->end = actor->position0;
+    frame->orientationActive = 0;
+    frame->horizontalTicks = 0;
+    frame->verticalTicks = 0;
+    frame->motionSettings = (CCollisionInfo2_t *)&g_playerCollisionProbe.dwFlags;
+    frame->end.x -= heading.sine * k_collisionWallProbeReach_de;
+    frame->end.z -= heading.cosine * k_collisionWallProbeReach_de;
+    CCollision_ResetContactNormal(frame);
+    if (!((CCollision_TraceActorMotion(frame) != 0) && (frame->collisionState == 4))) {
+        frame->flags &= ~0x80u;
+        return;
+    }
+    if (frame->candidate == 0) {
+        return;
+    }
+    CCollision_ApplyMotionResponse(frame);
+    actor->position0.x = frame->interpolated.x;
+    actor->position0.z = frame->interpolated.z;
+    frame->flags |= 0x100u;
+    CCollision_UpdateSurfaceResponseFlags(frame, (MotionContactResult *)&frame->collisionState);
+    if (actor->kind == 1) {
+        Graphu64_EaseValueToward(&frame->heading, frame->heading - Graphu64_GetWrappedDifference(frame->heading, CCollision_GetContactYaw((f32 *) &frame->collisionState)), 0.9f, frameStep);
+        actor->yaw = frame->heading;
+    }
+}
+
+/* Notes the floor polygon the actor ends over and how far under its ceiling it is. */
+static void settle_floor_surface(ActorMotion *frame, LevelActor *actor) {
+    u16 *surface = Scene_ResolveFloorPolygon(frame->floorPolygon, &actor->position0);
+
+    frame->flags &= ~0x5000u;
+    if ((surface != 0) && ((surface[1] & 0x41u) == 0x41u) && (Region_GetPolygonHeight(surface, actor->position0.x, actor->position0.z) <= actor->position0.y)) {
+        f32 ceiling = Graphu64_GetTrianglePlaneHeight(surface, actor->position0.x, actor->position0.z);
+        if (actor->position0.y <= ceiling) {
+            frame->flags |= 0x4000u;
+        }
+        ceiling += frame->heightMargin;
+        if (actor->position0.y <= ceiling) {
+            frame->flags |= 0x1000u;
+        }
+        CCollision_UpdateModelSurfaceFlags(frame, surface);
+    }
+    actor->model = surface;
+}
+
+/* Moves an actor through collision queries and updates its contact flags and resolved position. */
+s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, u32 *motionSettings, f32 frameStep) {
+    ActorMotion frame;
+    CCollisionInfo2_t floorProbe;
+
+    __builtin_memset(&frame, 0, sizeof(frame));
+    setup_motion(&frame, actor, pos, motionSettings, frameStep);
+    follow_ground(&frame, actor);
+    if (!has_motion(&frame)) {
+        return 0;
+    }
+    const s32 iterations = response_limit(actor, *motionSettings);
+    const Heading heading = begin_motion(&frame, actor, motionSettings, iterations);
+    const s32 collisionCount = run_motion(&frame, motionSettings, heading, iterations);
+    actor->position0 = frame.start;
+    actor->position1 = frame.orientation;
+    frame.flags &= ~4u;
+    if (*motionSettings & 0x40000u) {
+        probe_floor(&frame, actor, motionSettings, &floorProbe);
+    }
+    const u32 preProbeFlags = frame.flags;
+    frame.flags = preProbeFlags & ~0x100u;
+    if ((frame.candidate != 0) || (preProbeFlags & 0x80u)) {
+        probe_wall(&frame, actor, heading, frameStep);
+    }
+    if (*motionSettings & 0x80000u) {
+        settle_floor_surface(&frame, actor);
+    }
+    actor->motionState = (s32)frame.flags;
+    return collisionCount;
 }
 
 /* One sweep of a motion through the collision world: the caller has set the extents of the motion. */

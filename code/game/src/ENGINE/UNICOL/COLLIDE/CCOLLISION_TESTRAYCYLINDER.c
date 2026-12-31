@@ -69,7 +69,8 @@ s32 CCollision_TestRayCylinder(ActorMotion *ray, CVector3 *center, f32 radius, f
     poly->t = (along - sqrtf(disc)) * inv;
     if (accepts(ray, poly) != 0) {
         Graphu64_InterpolateVector(&poly->hit, poly->t, &ray->start, &ray->end);
-        if (clip != 0 && (poly->hit.y > top || poly->hit.y < bottom)) {
+        const bool outside = poly->hit.y > top || poly->hit.y < bottom;
+        if (clip != 0 && outside) {
             return 0;
         }
         if (keep != 0) {

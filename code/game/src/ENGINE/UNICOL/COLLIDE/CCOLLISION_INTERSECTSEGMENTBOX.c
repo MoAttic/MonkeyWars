@@ -212,8 +212,8 @@ static f32 side_parameter(f32 from, f32 to, f32 low, f32 high) {
 }
 
 static bool box_holds(const Box *box, const CVector3 *point) {
-    return box->max.x >= point->x && box->max.y >= point->y && box->max.z >= point->z && box->min.x <= point->x &&
-           box->min.y <= point->y && box->min.z <= point->z;
+    return lies_within(point->x, box->min.x, box->max.x) && lies_within(point->y, box->min.y, box->max.y) &&
+           lies_within(point->z, box->min.z, box->max.z);
 }
 
 
@@ -269,7 +269,7 @@ s32 CCollision_IntersectSegmentRectangle(ActorMotion *ray, CQuatern *rect, f32 *
     const CVector3 *end = &ray->end;
     f32 param;
 
-    if (rect->z >= start->x && rect->w >= start->z && rect->x <= start->x && rect->y <= start->z) {
+    if (lies_within(start->x, rect->x, rect->z) && lies_within(start->z, rect->y, rect->w)) {
         *t = 0.0f;
         return 1;
     }

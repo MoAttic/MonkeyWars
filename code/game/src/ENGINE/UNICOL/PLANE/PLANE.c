@@ -20,6 +20,46 @@ extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
  * passes only when its distance to that edge is at most `radius`. Types 3 and 4 measure the distance
  * to the edge segment (clamped at its end vertex); other types measure it to the edge line and let the
  * projection run past either end by at most `radius`. */
+/* Whether a point beside an edge that ends at its vertices lies farther than the radius from it. */
+static bool beyond_segment(CVector3 edge, CVector3 delta, f32 radius) {
+    if (!(radius > 0.0f)) {
+        return true;
+    }
+    const f32 projection = edge.x * delta.x + edge.y * delta.y + edge.z * delta.z;
+    if (projection > 0.0f) {
+        const f32 lengthSquared = edge.x * edge.x + edge.y * edge.y + edge.z * edge.z;
+        if (!(lengthSquared <= projection)) {
+            Graphu64_ScaleVector(&edge, &edge, projection / lengthSquared);
+        }
+        Graphu64_SubtractVectors(&delta, &delta, &edge);
+    }
+    return radius * radius < delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
+}
+
+/* Whether a point beside the line of an edge lies farther than the radius from it, or past either end by more. */
+static bool beyond_line(CVector3 edge, CVector3 delta, f32 radius) {
+    if (!(radius > 0.0f)) {
+        return true;
+    }
+    f32 projection = edge.x * delta.x + edge.y * delta.y + edge.z * delta.z;
+    const f32 lengthSquared = edge.x * edge.x + edge.y * edge.y + edge.z * edge.z;
+    projection /= lengthSquared;
+    if (projection < 0.0f) {
+        const f32 limit = -radius / sqrtf(lengthSquared);
+        if (projection < limit) {
+            return true;
+        }
+    } else if (1.0f < projection) {
+        const f32 limit = 1.0f + radius / sqrtf(lengthSquared);
+        if (limit < projection) {
+            return true;
+        }
+    }
+    Graphu64_ScaleVector(&edge, &edge, projection);
+    Graphu64_SubtractVectors(&delta, &delta, &edge);
+    return radius * radius < delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
+}
+
 s32 Plane_TestPointNearPolygon(SurfaceHit *polygon,CVector3 *point, f32 radius)
 {
     CVector3 outward;
@@ -27,11 +67,6 @@ s32 Plane_TestPointNearPolygon(SurfaceHit *polygon,CVector3 *point, f32 radius)
     CVector3 delta;
     CVector3 *previousVertex;
     CVector3 *vertex;
-    f32 projection;
-    f32 side;
-    f32 lengthSquared;
-    f32 radiusSquared;
-    f32 limit;
     s32 remaining;
 
     if (polygon->vertexCount == 1) {
@@ -39,63 +74,17 @@ s32 Plane_TestPointNearPolygon(SurfaceHit *polygon,CVector3 *point, f32 radius)
     }
     previousVertex = &polygon->vertices[polygon->vertexCount - 1];
     vertex = polygon->vertices;
-    radiusSquared = radius * radius;
-    remaining = polygon->vertexCount;
-    if (polygon->type == 3 || polygon->type == 4) {
-        for (; --remaining != -1; previousVertex = vertex++) {
-            Graphu64_SubtractVectors(&edge, vertex, previousVertex);
-            Graphu64_CrossVectors(&outward, &polygon->normal, &edge);
-            Graphu64_SubtractVectors(&delta, point, previousVertex);
-            side = outward.x * delta.x + outward.y * delta.y + outward.z * delta.z;
-            if (side > 0.0f) {
-                if (radius > 0.0f) {
-                    projection = edge.x * delta.x + edge.y * delta.y + edge.z * delta.z;
-                    if (projection > 0.0f) {
-                        lengthSquared = edge.x * edge.x + edge.y * edge.y + edge.z * edge.z;
-                        if (lengthSquared <= projection) {
-                            Graphu64_SubtractVectors(&delta, &delta, &edge);
-                        } else {
-                            Graphu64_ScaleVector(&edge, &edge, projection / lengthSquared);
-                            Graphu64_SubtractVectors(&delta, &delta, &edge);
-                        }
-                    }
-                    if (!(radiusSquared < delta.x * delta.x + delta.y * delta.y + delta.z * delta.z)) {
-                        continue;
-                    }
-                }
-                return 0;
-            }
+    const bool segments = polygon->type == 3 || polygon->type == 4;
+    for (remaining = polygon->vertexCount; --remaining != -1; previousVertex = vertex++) {
+        Graphu64_SubtractVectors(&edge, vertex, previousVertex);
+        Graphu64_CrossVectors(&outward, &polygon->normal, &edge);
+        Graphu64_SubtractVectors(&delta, point, previousVertex);
+        if (!(outward.x * delta.x + outward.y * delta.y + outward.z * delta.z > 0.0f)) {
+            continue;
         }
-    } else {
-        for (; --remaining != -1; previousVertex = vertex++) {
-            Graphu64_SubtractVectors(&edge, vertex, previousVertex);
-            Graphu64_CrossVectors(&outward, &polygon->normal, &edge);
-            Graphu64_SubtractVectors(&delta, point, previousVertex);
-            side = outward.x * delta.x + outward.y * delta.y + outward.z * delta.z;
-            if (side > 0.0f) {
-                if (radius > 0.0f) {
-                    projection = edge.x * delta.x + edge.y * delta.y + edge.z * delta.z;
-                    lengthSquared = edge.x * edge.x + edge.y * edge.y + edge.z * edge.z;
-                    projection /= lengthSquared;
-                    if (projection < 0.0f) {
-                        limit = -radius / sqrtf(lengthSquared);
-                        if (projection < limit) {
-                            return 0;
-                        }
-                    } else if (1.0f < projection) {
-                        limit = 1.0f + radius / sqrtf(lengthSquared);
-                        if (limit < projection) {
-                            return 0;
-                        }
-                    }
-                    Graphu64_ScaleVector(&edge, &edge, projection);
-                    Graphu64_SubtractVectors(&delta, &delta, &edge);
-                    if (!(radiusSquared < delta.x * delta.x + delta.y * delta.y + delta.z * delta.z)) {
-                        continue;
-                    }
-                }
-                return 0;
-            }
+        const bool beyond = segments ? beyond_segment(edge, delta, radius) : beyond_line(edge, delta, radius);
+        if (beyond) {
+            return 0;
         }
     }
     return 1;

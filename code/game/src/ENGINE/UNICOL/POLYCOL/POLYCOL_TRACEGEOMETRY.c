@@ -112,98 +112,115 @@ s32 CPolyCollision_TraceCylinderFaces(ActorMotion *ray, LevelActor *platform, vo
     return hitFound;
 }
 
-void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
-    Box box;
+static bool spans_meet(f32 low, f32 high, f32 otherLow, f32 otherHigh) {
+    return low < otherHigh && otherLow < high;
+}
+
+static bool ray_reaches_box(const ActorMotion *ray, const Box *box) {
+    const bool across = spans_meet(box->min.x, box->max.x, ray->boundsMin.x, ray->boundsMax.x) &&
+                        spans_meet(box->min.z, box->max.z, ray->boundsMin.z, ray->boundsMax.z);
+    return across && spans_meet(box->min.y, box->max.y, ray->boundsMin.y, ray->boundsMax.y);
+}
+
+/* Whether the path of a ray enters the rectangle of a sector, widened by the extent of the sweep. */
+static bool enters_sector(ActorMotion *ray, const CQuatern *bounds) {
     CQuatern rect;
+    f32 t;
+
+    rect.x = bounds->x - ray->sweepExtentLast;
+    rect.y = bounds->y - ray->sweepExtentLast;
+    rect.z = bounds->z + ray->sweepExtentLast;
+    rect.w = bounds->w + ray->sweepExtentLast;
+    const bool across = spans_meet(rect.x, rect.z, ray->horizontalBounds[0], ray->horizontalBounds[2]);
+    if (!across || !spans_meet(rect.y, rect.w, ray->horizontalBounds[1], ray->horizontalBounds[3])) {
+        return false;
+    }
+    return CCollision_IntersectSegmentRectangle(ray, &rect, &t) != 0;
+}
+
+/* Tests the box of a placed prop and tells where the ray enters it. */
+static bool hits_prop(ActorMotion *ray, const PlacedProp *element, f32 *t) {
+    Box box;
+
+    if (element->flags & 0x10u) {
+        return false;
+    }
+    box.min.x = element->min.x - ray->sweepExtentLast;
+    box.min.y = element->min.y - ray->sweepExtentLast;
+    box.min.z = element->min.z - ray->sweepExtentLast;
+    box.max.x = element->max.x + ray->sweepExtentLast;
+    box.max.y = element->max.y + ray->sweepExtentLast;
+    box.max.z = element->max.z + ray->sweepExtentLast;
+    return ray_reaches_box(ray, &box) && CCollision_IntersectSegmentBox(ray, &box, t) != 0;
+}
+
+/* Adds the props of a sector that the ray hits, up to the room for 128. */
+static s32 collect_props(ActorMotion *ray, const WorldSector *sector, Hit8 *hits, s32 hitCount) {
+    PropSetHeader *model = GetPackSection(((void *)(*((void **)(sector->resource)))), 0);
+    PlacedProp *element = (PlacedProp *)(void *)(model + 1);
+    s32 remaining = model->count;
+    f32 t;
+
+    /* A count below zero in the pack holds no prop. */
+    for (; remaining-- > 0 && hitCount < 128; element++) {
+        if (hits_prop(ray, element, &t)) {
+            hits[hitCount].element = element;
+            hits[hitCount].t = t;
+            hitCount++;
+        }
+    }
+    return hitCount;
+}
+
+/* The stacked sweeps that cover the height of the motion. */
+static void set_segments(ContextB0 *ctx, const ActorMotion *ray) {
+    if (ray->sweepExtentFirst == 0.0f) {
+        ctx->segments = 1;
+        ctx->step = 1.0f;
+        return;
+    }
+    const s32 wanted = (s32) (ray->height / ray->sweepExtentFirst) + 1;
+    const s32 segments = wanted < 2 ? 2 : wanted;
+    ctx->segments = segments;
+    ctx->step = (ray->height - 2.0f * ray->sweepExtentFirst) / (f32) (segments - 1);
+}
+
+/* Traces the meshes of the hit props, nearest first, until one lies past the nearest contact. */
+static void trace_prop_hits(ContextB0 *ctx, Hit8 *hits, s32 hitCount) {
+    ActorMotion *ray = ctx->ray;
+
+    Graphu64_ComputeViewMatrix(&ctx->matrix, ctx->start, ctx->end, &g_collisionTraceViewUpVector);
+    PpDecom_QuickSortRecords((char *) hits, (u32)hitCount, sizeof(Hit8), CPolyCollision_CompareHitFractions, CPolyCollision_SwapHits);
+    for (s32 j = 0; j < hitCount; j++) {
+        if (!(hits[j].t < ray->blend)) {
+            break;
+        }
+        PlacedProp *element = (PlacedProp *)(hits[j].element);
+        ctx->element = element;
+        ctx->kind = Barrel_GetImpactSlot(element);
+        ctx->isKind9 = ctx->kind == 9;
+        CPolyCollision_TraceElementMesh(ctx);
+    }
+}
+
+void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
     ContextB0 ctx;
     Hit8 hits[128];
-    f32 t;
-    CVector3 *start;
-    CVector3 *end;
-    Hit8 *hit;
-    WorldSector *table;
-    PropSetHeader *model;
-    PlacedProp *element;
-    s32 count;
-    s32 hitCount;
-    s32 segments;
-    s32 remaining;
-    s32 i;
-    s32 j;
+    s32 hitCount = 0;
 
-    start = &ray->start;
-    end = &ray->end;
-    ((ctx.ray) = (ray));
-#line 134
-    ((ctx.start) = (start));
-#line 135
-    ((ctx.end) = (end));
-#line 136
+    ctx.ray = ray;
+    ctx.start = &ray->start;
+    ctx.end = &ray->end;
     ctx.reach = ray->distance * ray->blend + ray->sweepExtentLast;
-    if (ray->sweepExtentFirst != 0.0f) {
-        segments = ((2) > ((s32) (ray->height / ray->sweepExtentFirst) + 1) ? (2) : ((s32) (ray->height / ray->sweepExtentFirst) + 1));
-        ctx.segments = segments;
-        ctx.step = (ray->height - 2.0f * ray->sweepExtentFirst) / (f32) (segments - 1);
-    } else {
-        ctx.segments = 1;
-        ctx.step = 1.0f;
-    }
-    hit = hits;
-    hitCount = 0;
-    table = g_world.sectors;
-    count = g_world.sectorCount;
-    for (i = 0; i < count; i++) {
-        rect.x = ((CQuatern *)(table[i].bounds))->x - ray->sweepExtentLast;
-        rect.y = ((CQuatern *)(table[i].bounds))->y - ray->sweepExtentLast;
-        rect.z = ((CQuatern *)(table[i].bounds))->z + ray->sweepExtentLast;
-        rect.w = ((CQuatern *)(table[i].bounds))->w + ray->sweepExtentLast;
-        if (ray->horizontalBounds[0] < rect.z && rect.x < ray->horizontalBounds[2] && ray->horizontalBounds[1] < rect.w &&
-            rect.y < ray->horizontalBounds[3] &&CCollision_IntersectSegmentRectangle(ray, &rect, &t) != 0) {
-            model = GetPackSection(((void *)(*((void **)(table[i].resource)))), 0);
-            remaining = model->count;
-            element = (PlacedProp *)(void *)(model + 1);
-            /* A count below zero in the pack holds no prop. */
-            while (remaining-- > 0) {
-                if (hitCount >= 128) {
-                    break;
-                }
-                if (!(element->flags & 0x10u)) {
-                    box.min.x = element->min.x - ray->sweepExtentLast;
-                    box.min.y = element->min.y - ray->sweepExtentLast;
-                    box.min.z = element->min.z - ray->sweepExtentLast;
-                    box.max.x = element->max.x + ray->sweepExtentLast;
-                    box.max.y = element->max.y + ray->sweepExtentLast;
-                    box.max.z = element->max.z + ray->sweepExtentLast;
-                    if (box.min.x < ray->boundsMax.x && ray->boundsMin.x < box.max.x && box.min.z < ray->boundsMax.z &&
-                        ray->boundsMin.z < box.max.z && box.min.y < ray->boundsMax.y && ray->boundsMin.y < box.max.y &&
-                        CCollision_IntersectSegmentBox(ray, &box, &t) != 0) {
-                        hitCount++;
-                        ((hit->element) = (element));
-                        hit->t = t;
-                        hit++;
-                    }
-                }
-                element++;
-            }
+    set_segments(&ctx, ray);
+    const WorldSector *table = g_world.sectors;
+    const s32 count = g_world.sectorCount;
+    for (s32 i = 0; i < count; i++) {
+        if (enters_sector(ray, (const CQuatern *)(table[i].bounds))) {
+            hitCount = collect_props(ray, &table[i], hits, hitCount);
         }
     }
     if (hitCount != 0) {
-        Graphu64_ComputeViewMatrix(&ctx.matrix, start, end, &g_collisionTraceViewUpVector);
-        PpDecom_QuickSortRecords((char *) hits, (u32)hitCount, sizeof(Hit8), CPolyCollision_CompareHitFractions, CPolyCollision_SwapHits);
-        hit = hits;
-        for (j = 0; j < hitCount; j++, hit++) {
-            if (!(hit->t < ray->blend)) {
-                break;
-            }
-            element = (PlacedProp *)(hit->element);
-            ((ctx.element) = (element));
-            ctx.kind = Barrel_GetImpactSlot(element);
-            if (ctx.kind == 9) {
-                ctx.isKind9 = 1;
-            } else {
-                ctx.isKind9 = 0;
-            }
-            CPolyCollision_TraceElementMesh(&ctx);
-        }
+        trace_prop_hits(&ctx, hits, hitCount);
     }
 }

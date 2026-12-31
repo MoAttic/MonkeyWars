@@ -43,7 +43,8 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
     ActorMotion *ray = context->ray;
     /* The flag word of the part: 4 marks a double sided surface, 0x10000000 a wall to climb, and the top bits its surface. */
     context->flags = part->flags;
-    const int reverse = (context->flags & 4u) || context->kind == 1 || context->kind == 7 || context->kind == 8;
+    const bool water = context->kind == 1 || context->kind == 7 || context->kind == 8;
+    const int reverse = (context->flags & 4u) || water;
     for (u32 i = 0; i < part->index_count; i += 3) {
         CollisionVertex vertices[3];
         CollisionVertex *triangle[] = {vertices, vertices + 1, vertices + 2};
@@ -79,112 +80,121 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
 }
 
 /* 80241940_5.CPP */
+extern s32 CCollision_TestSegmentPolygon(ActorMotion*,SurfaceHit*,s32);
 extern void Graphu64_CrossVectors(CVector3*,CVector3*,CVector3*);
 
+/* Tests a water surface and the floor under it. Tells whether the floor polygon goes on to be traced. */
+static bool trace_water(ActorMotion *ray, const CCollisionInfo2_t *surface, SurfaceHit *polygon) {
+    if (!(surface->dwFlags & 8u) || (surface->dwFlags & 0x80000u)) {
+        return false;
+    }
+    polygon->type = 6;
+    polygon->response = surface->WaterFriction;
+    polygon->kind = 7;
+    CCollision_TestSegmentPolygon(ray, polygon, 1);
+    polygon->type = 5;
+    polygon->kind = (surface->dwFlags & 0x100000u) ? 7 : (u8)surface->GroundBehavior;
+    const f32 shift = polygon->normal.y != 0.0f ? ray->heightMargin : 0.0f;
+    for (s32 i = 0; i < 3; i++) {
+        polygon->vertices[i].y += shift;
+    }
+    return true;
+}
+
+static bool is_flat_face(f32 normalY) {
+    if (normalY < 0.0f) {
+        return -normalY < g_collisionDownwardNormalThreshold;
+    }
+    return normalY < g_collisionUpwardNormalThreshold;
+}
+
+/* Sets how a solid polygon answers: as a wall when it is flat against the side, else as floor or ceiling. */
+static void set_solid_response(const ContextB0 *mesh, const CCollisionInfo2_t *surface, SurfaceHit *polygon) {
+    if (is_flat_face(polygon->normal.y)) {
+        const bool climbs = !((mesh->ray->flags & 0x1000u) || !(mesh->flags & 0x10000000u));
+        polygon->type = climbs ? 4 : 3;
+        polygon->response = 0.0f;
+        polygon->kind = (u8)surface->WallBehavior;
+        return;
+    }
+    polygon->type = polygon->normal.y < 0.0f ? 2 : 1;
+    polygon->response = surface->GroundFriction;
+    polygon->kind = (u8)surface->GroundBehavior;
+}
+
+/* Whether a stacked sweep of a height tests a polygon: the top skips type 2, the bottom type 1, the rest both. */
+static bool layer_tests(s32 layer, s32 segments, u32 type) {
+    if (layer == segments - 1) {
+        return type != 2;
+    }
+    if (layer == 0) {
+        return type != 1;
+    }
+    return type - 1u >= 2u;
+}
+
+static void trace_polygon(const ContextB0 *mesh, SurfaceHit *polygon) {
+    ActorMotion *ray = mesh->ray;
+    CVector3 offset;
+    s32 i;
+
+    if ((u32)(polygon->type - 5) < 2) {
+        CCollision_TestOffsetPolygon(ray, 0, ray->sweepExtentFirst, polygon, 1);
+        return;
+    }
+    if (ray->sweepExtentFirst == 0.0f && ray->radius == 0.0f) {
+        CCollision_TestSegmentPolygon(ray, polygon, 1);
+        return;
+    }
+    offset.x = 0.0f;
+    offset.y = ray->sweepExtentFirst;
+    offset.z = 0.0f;
+    i = mesh->segments;
+    while (--i != -1) {
+        if (layer_tests(i, mesh->segments, (u32)polygon->type)) {
+            CCollision_TestOffsetPolygon(ray, &offset, ray->sweepExtentFirst, polygon, 1);
+        }
+        offset.y += mesh->step;
+    }
+}
+
 void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
-    extern s32 CCollision_TestSegmentPolygon(ActorMotion*,SurfaceHit*,s32);
     CVector3 vertex;
     CVector3 edgeA;
     CVector3 edgeB;
     SurfaceHit polygon;
-    CVector3 offset;
-    CCollisionInfo2_t *surface;
     ActorMotion *ray;
-    s32 i;
-    s32 sideType;
-    CollisionVertex **cursor;
-    SurfaceHit *base;
-    f32 shift;
     f32 px=points[1]->x;
     f32 p0x=points[0]->x;
     f32 py=points[1]->y;
+
     if (0.0f <= (px-p0x)*(points[2]->y-py) - (py-points[0]->y)*(points[2]->x-px)) return;
     __builtin_memset(&polygon, 0, sizeof(polygon));
-    i=0;
-    base=&polygon;
-    cursor=points;
     ray=mesh->ray;
     polygon.vertexCount=3;
-    do {
-        const float *position=((const float *)((*cursor)->position));
-#line 122
+    for (s32 i = 0; i < 3; i++) {
+        const float *position=((const float *)(points[i]->position));
         vertex.x=position[0];
         vertex.y=position[1];
         vertex.z=position[2];
-        Graphu64_TransformPoint((f32 *)(void *)((PlacedProp *)(mesh->element))->matrix,&vertex,&base->vertices[i]);
-#line 126
-        cursor++;
-        i++;
-    } while(i<3);
+        Graphu64_TransformPoint((f32 *)(void *)((PlacedProp *)(mesh->element))->matrix,&vertex,&polygon.vertices[i]);
+    }
     Graphu64_SubtractVectors(&edgeA,&polygon.vertices[1],&polygon.vertices[0]);
     Graphu64_SubtractVectors(&edgeB,&polygon.vertices[2],&polygon.vertices[1]);
     Graphu64_CrossVectors(&polygon.normal,&edgeB,&edgeA);
     Graphu64_NormalizeVec3(&polygon.normal.x);
-    surface=ray->motionSettings;
+    const CCollisionInfo2_t *surface=ray->motionSettings;
     polygon.input=mesh->element;
     polygon.index=-1;
     polygon.category=mesh->kind;
     polygon.flags=mesh->flags;
     switch(mesh->kind) {
-    case 1: case 7: case 8: {
-        if(!(surface->dwFlags&8u)) return;
-        if(surface->dwFlags&0x80000u) return;
-        polygon.type=6;
-        polygon.response=surface->WaterFriction;
-        polygon.kind=7;
-        CCollision_TestSegmentPolygon(ray,&polygon,1);
-        polygon.type=5;
-        polygon.kind=(surface->dwFlags&0x100000u)?7:(u8)surface->GroundBehavior;
-        if(polygon.normal.y!=0.0f) shift=ray->heightMargin;
-        else shift=0.0f;
-        i=0;
-        do {
-            polygon.vertices[i].y += shift;
-            i++;
-        } while(i<3);
+    case 1: case 7: case 8:
+        if (!trace_water(ray, surface, &polygon)) return;
+        break;
+    default:
+        set_solid_response(mesh, surface, &polygon);
         break;
     }
-    default: {
-        if(polygon.normal.y<0.0f) {
-            if(-polygon.normal.y<g_collisionDownwardNormalThreshold) goto flatFace;
-        } else if(polygon.normal.y<g_collisionUpwardNormalThreshold) {
-flatFace:
-            polygon.type=((ray->flags&0x1000u) || !(mesh->flags&0x10000000u)) ? 3 : 4;
-            polygon.response=0.0f;
-            polygon.kind=(u8)surface->WallBehavior;
-            goto dispatch;
-        }
-        sideType=2;
-        if(!(polygon.normal.y<0.0f)) sideType=1;
-        polygon.type=sideType;
-        polygon.response=surface->GroundFriction;
-        polygon.kind=(u8)surface->GroundBehavior;
-        break;
-    }
-    }
-dispatch:
-    if((u32)(polygon.type-5)<2) {
-        CCollision_TestOffsetPolygon(ray,0,ray->sweepExtentFirst,&polygon,1);
-    } else if(ray->sweepExtentFirst==0.0f && ray->radius==0.0f) {
-        CCollision_TestSegmentPolygon(ray,&polygon,1);
-    } else {
-        offset.x=0.0f;
-        offset.y=ray->sweepExtentFirst;
-        offset.z=0.0f;
-        i=mesh->segments;
-        while(--i!=-1) {
-            if(i==mesh->segments-1) {
-                if(polygon.type==2) goto skipSweep;
-                goto sweep;
-            } else if(i==0) {
-                if(polygon.type==1) goto skipSweep;
-                goto sweep;
-            } else if((u32)(polygon.type-1)>=2) {
-sweep:
-                CCollision_TestOffsetPolygon(ray,&offset,ray->sweepExtentFirst,&polygon,1);
-            }
-skipSweep:
-            offset.y+=mesh->step;
-        }
-    }
+    trace_polygon(mesh, &polygon);
 }

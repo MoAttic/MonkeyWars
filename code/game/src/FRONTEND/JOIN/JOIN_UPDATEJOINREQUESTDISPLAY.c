@@ -1,4 +1,4 @@
-#include <stdio.h>
+#include "qcommon/com_format.h"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
@@ -43,7 +43,7 @@ void Join_SeatJoinRequests(void) {
         player->team = (u8)entry->variant;
         player->rank = (u8)entry->word8;
         player->variant = (u8)entry->variantC;
-        (void)snprintf((char *)player->name, sizeof player->name, "%s", entry->name);
+        Com_Text((char *)player->name, sizeof player->name, "%s", entry->name);
         /* After the name: a pack character names its seat itself. */
         Fighter_Seat(player, entry->id);
     }
@@ -80,11 +80,11 @@ void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count) {
         }
         col = Fighter_RosterRow(id);
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-        (void)snprintf(g_joinRequestEntries[i].name, sizeof g_joinRequestEntries[i].name, "%s",
-                       (const char *)((void **)g_joinPlayerNamesLocalized[skin * 17 + col].names)[g_gameSettings.language]);
+        Com_Text(g_joinRequestEntries[i].name, sizeof g_joinRequestEntries[i].name, "%s",
+                 (const char *)((void **)g_joinPlayerNamesLocalized[skin * 17 + col].names)[g_gameSettings.language]);
 #else
-        (void)snprintf(g_joinRequestEntries[i].name, sizeof g_joinRequestEntries[i].name, "%s",
-                       g_rewardItemTiers[skin * 17 + col].text[g_gameSettings.language]);
+        Com_Text(g_joinRequestEntries[i].name, sizeof g_joinRequestEntries[i].name, "%s",
+                 g_rewardItemTiers[skin * 17 + col].text[g_gameSettings.language]);
 #endif
     }
 }

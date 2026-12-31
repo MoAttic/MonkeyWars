@@ -72,6 +72,11 @@ const unsigned int g_menuModelPreviewAngleScale[1] = {
 static f32 turned(f32 speed) {
  return Preview_StageSpin((PreviewSpinRate){.turn=(double)speed},(u32)g_gameLoopFrameCount).turn;
 }
+/* A model to draw, and a viewport to scale it into: the scale divides by both its sides. */
+static bool item_drawable(const MenuModelItem *item, uint32_t packKey) {
+ const bool modelled = packKey != 0 || item->model != -1;
+ return modelled && g_hudReferenceViewportWidth > 0 && g_hudReferenceViewportHeight > 0;
+}
 /**
  * Draws a menu model item: the model of the world it names, or the pack model of a key.
  * @param item The model item, which places and turns it.
@@ -84,7 +89,7 @@ static void DrawMenuItem(MenuModelItem *item, uint32_t packKey) {
  s32 saved;
  f32 ratio;
  saved=g_geometryFogEffectEnabled; g_geometryFogEffectEnabled=0;
- if ((packKey != 0 || item->model != -1) && g_hudReferenceViewportWidth > 0 && g_hudReferenceViewportHeight > 0) { /* the scale divides by both */
+ if (item_drawable(item, packKey)) {
   Combine_ConfigurePrimitiveRenderFlags(0x33335);
   Geometry_InitializeModelRenderState();
   const GameplayCamera *camera = &g_gameSession.players->rendering;

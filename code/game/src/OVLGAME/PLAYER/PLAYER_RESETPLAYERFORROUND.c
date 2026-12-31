@@ -403,7 +403,8 @@ void Player_ResetRespawnedPlayer(SharedPlayer *player) {
     player->timeScaleCountdown = 0;
     player->held = 0;
     player->toggleState = 0;
-    if (IsModeThirteen() != 0 && g_gameSettings.local == 0 && g_gameLoopFrameCount > 10 && (u32)player->runType < DIALOG_GROUPS) {
+    const bool announced = IsModeThirteen() != 0 && g_gameSettings.local == 0;
+    if (announced && g_gameLoopFrameCount > 10 && (u32)player->runType < DIALOG_GROUPS) {
         G_SoundFlat((uint32_t)g_playerStateDialogGroups[player->runType]);
     }
     if (isOnline()) {

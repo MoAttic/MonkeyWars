@@ -19,7 +19,7 @@
 #include "ui/ui_screen.h"
 #include "PORT/PACK_ARMS.H"
 
-#include <stdio.h>
+#include "qcommon/com_format.h"
 
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_FAIL.H"
@@ -99,15 +99,79 @@ static void side_fighters(void) {
     }
 }
 
-void Stage_StartConfiguredMatch(void) {
-    u8 *settings;
-    Shared_PlayerSettingsRecord *status;
-    s32 views;
-    s32 i;
-    s32 first;
-    int status_code;
-    CGameStatus *match;
+/* Clears the per-match state of every seat and returns the count of views to show. */
+static s32 ready_seats(void) {
+    s32 views = 0;
 
+    for (s32 i = 0; i < COM_SEAT_MAX; i++) {
+        Shared_PlayerSettingsRecord *status = &g_gameSettings.playerSettings[i];
+        status->controlMode = 0;
+        status->active = 0;
+        status->stamina = 0;
+        if (status->locked == 0) {
+            status->rank = 0xFF;
+        }
+        const bool viewed = status->locked == 0 || status->watched != 0;
+        if (viewed && status->enabled == 1) {
+            views++;
+        }
+    }
+    return views;
+}
+
+/* Readies the preset and the opponents of a play mode, which the settings byte names. */
+static void start_play_mode(u8 mode) {
+    s32 first = 0;
+
+    while (first < COM_SEAT_MAX && g_gameSettings.playerSettings[first].enabled == 0) {
+        first++;
+    }
+    if (first == COM_SEAT_MAX) {
+        G_Fatal("stage start: no player is seated for play mode %d", (int)mode);
+    }
+    const Shared_PlayerSettingsRecord *status = &g_gameSettings.playerSettings[first];
+    g_currentStagePreset = stage_of(mode, status->character);
+    /* The rule setup below reads the preset. */
+    if (g_currentStagePreset == nullptr) {
+        G_Fatal("stage start: level %d has no preset for play mode %d", (int)g_selectedLevelId, (int)mode);
+    }
+    g_gameSettings.counters.humanWon = 0;
+    Stage_PlaceStageOpponents();
+    if (mode == PLAY_MODE_TRIALS_GRAPH) {
+        TrialsMatch_SeatLooks();
+    }
+}
+
+/* Gives each human seat the name and the controls of its profile. */
+static void apply_profiles(u8 mode) {
+    for (s32 i = 0; i < IN_PLAYERS; i++) {
+        Shared_PlayerSettingsRecord *status = &g_gameSettings.playerSettings[i];
+        if (status->enabled != 1 || status->locked != 0) {
+            continue;
+        }
+        /* A profile name has no end mark when it uses every byte. */
+        Com_Text((char *)status->name, sizeof status->name, "%.*s", (int)sizeof g_localPlayerProfiles[i].name,
+                 (const char *)g_localPlayerProfiles[i].name);
+        status->rank = mode != 0 ? 0 : 0xFF;
+        status->profileMode = (s8)g_localPlayerProfiles[i].setting[0];
+        status->pitchMode = g_localPlayerProfiles[i].setting[1];
+        status->yawSensitivity = g_localPlayerProfiles[i].setting[2];
+        status->sensitivity = g_localPlayerProfiles[i].setting[3];
+        status->controllerFlag = g_localPlayerProfiles[i].setting[4];
+    }
+}
+
+/* Starts the music of the arena, a track of a pack arena or a drawn one. */
+static void start_arena_music(void) {
+    const uint32_t draw = (uint32_t)Graphu64_NextRandom();
+    const uint32_t own = G_PackArenaTrack(g_selectedLevelId, draw);
+    const int status_code = G_MusicArena(own != 0 ? own : draw % MUSIC_TRACK_RESULTS_COUNT + MUSIC_TRACK_RESULTS_FIRST);
+    if (status_code != MOTECH_OK) {
+        (void)fprintf(stderr, "stage start: arena music refused, status %d\n", status_code);
+    }
+}
+
+void Stage_StartConfiguredMatch(void) {
     Runner_CancelRoundEnd();
     G_MatchReseed();
     /* A match plays the same whichever menu tick starts it, so its authored frames count from here. */
@@ -115,62 +179,16 @@ void Stage_StartConfiguredMatch(void) {
     G_FrontendRequestClose();
     G_ScreenSwitch(STAGE_GAME_SCREEN);
     TrialsFlow_ViewPartners();
-    views = 0;
-    settings = (u8 *)&g_gameSettings;
-    for (i = 0; i < COM_SEAT_MAX; i++) {
-        status = &g_gameSettings.playerSettings[i];
-        status->controlMode = 0;
-        status->active = 0;
-        status->stamina = 0;
-        if (status->locked == 0) {
-            status->rank = 0xFF;
-        }
-        if ((status->locked == 0 || status->watched != 0) && status->enabled == 1) {
-            views++;
-        }
-    }
-    match = &g_gameSettings.counters;
+    const u8 *settings = (const u8 *)&g_gameSettings;
+    const s32 views = ready_seats();
+    CGameStatus *match = &g_gameSettings.counters;
     match->enabled = 0;
     match->m_bPhoenixRoomActive = 0;
     ((g_currentStagePreset) = (0));
     if (settings[13] != 0) {
-        first = 0;
-        while (first < COM_SEAT_MAX && g_gameSettings.playerSettings[first].enabled == 0) {
-            first++;
-        }
-        if (first == COM_SEAT_MAX) {
-            G_Fatal("stage start: no player is seated for play mode %d", (int)settings[13]);
-        }
-        status = &g_gameSettings.playerSettings[first];
-        g_currentStagePreset = stage_of(settings[13], status->character);
-        /* The rule setup below reads the preset. */
-        if (g_currentStagePreset == nullptr) {
-            G_Fatal("stage start: level %d has no preset for play mode %d", (int)g_selectedLevelId, (int)settings[13]);
-        }
-        g_gameSettings.counters.humanWon = 0;
-        Stage_PlaceStageOpponents();
-        if (settings[13] == PLAY_MODE_TRIALS_GRAPH) {
-            TrialsMatch_SeatLooks();
-        }
+        start_play_mode(settings[13]);
     }
-    for (i = 0; i < IN_PLAYERS; i++) {
-        status = &g_gameSettings.playerSettings[i];
-        if (status->enabled == 1 && status->locked == 0) {
-            /* A profile name has no end mark when it uses every byte. */
-            (void)snprintf((char *)status->name, sizeof status->name, "%.*s", (int)sizeof g_localPlayerProfiles[i].name,
-                           (const char *)g_localPlayerProfiles[i].name);
-            if (settings[13] != 0) {
-                status->rank = 0;
-            } else {
-                status->rank = 0xFF;
-            }
-            status->profileMode = (s8)g_localPlayerProfiles[i].setting[0];
-            status->pitchMode = g_localPlayerProfiles[i].setting[1];
-            status->yawSensitivity = g_localPlayerProfiles[i].setting[2];
-            status->sensitivity = g_localPlayerProfiles[i].setting[3];
-            status->controllerFlag = g_localPlayerProfiles[i].setting[4];
-        }
-    }
+    apply_profiles(settings[13]);
     /* After both places above that clear the team of a person. A mode gives each seat its team itself. */
     side_fighters();
     G_GameModeStart(g_currentResultMode.kind);
@@ -180,12 +198,7 @@ void Stage_StartConfiguredMatch(void) {
     } else {
         Frontend_RequestScreenMode(g_gameSettings.resolution);
     }
-    const uint32_t draw = (uint32_t)Graphu64_NextRandom();
-    const uint32_t own = G_PackArenaTrack(g_selectedLevelId, draw);
-    status_code = G_MusicArena(own != 0 ? own : draw % MUSIC_TRACK_RESULTS_COUNT + MUSIC_TRACK_RESULTS_FIRST);
-    if (status_code != MOTECH_OK) {
-        (void)fprintf(stderr, "stage start: arena music refused, status %d\n", status_code);
-    }
+    start_arena_music();
     /* The world behind the title draws numbers until the round loads. The round goes on from here. */
     Com_RngHold();
 }

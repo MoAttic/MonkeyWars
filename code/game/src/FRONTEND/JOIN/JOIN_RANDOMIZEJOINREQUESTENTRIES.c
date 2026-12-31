@@ -3,7 +3,7 @@
    20 points while the budget covers it; each entry then records mode 4 and its tier (points / 10)
    in g_joinRequestEntries and draws random tier items from the seventeen per tier in
    g_rewardItemTiers, copying the item's name in the current language, until it gets one that exists. */
-#include <stdio.h>
+#include "qcommon/com_format.h"
 #include "TYPES.H"
 #include "include_asm.h"
 #include "FRONTEND/JOIN_RANDOMIZEJOINREQUESTENTRIES.H"
@@ -28,8 +28,8 @@ static void deal_request(struct PlayerJoinRequestEntry *entry, s32 tier) {
     do {
         pick = Graphu64_NextRandom() % 17;
         entry->id = g_rewardItemTiers[tier * 17 + pick].id;
-        (void)snprintf(entry->name, sizeof entry->name, "%s",
-                       g_rewardItemTiers[skin * 17 + pick].text[g_gameSettings.language]);
+        Com_Text(entry->name, sizeof entry->name, "%s",
+                 g_rewardItemTiers[skin * 17 + pick].text[g_gameSettings.language]);
     } while (entry->id == -1);
 }
 
@@ -54,7 +54,8 @@ void Join_SpreadJoinRequestEntries(s32 count) {
 s32 Join_Budget(s32 level, s32 count) {
     enum { LEVELS = 5, COLUMNS = 5 };
 
-    if (level < 0 || level >= LEVELS || count <= 0 || count > JOIN_REQUESTS) {
+    const bool known = level >= 0 && level < LEVELS;
+    if (!known || count <= 0 || count > JOIN_REQUESTS) {
         return 0;
     }
     /* The table ends at five bots. More of them spend its last column again for each five. */

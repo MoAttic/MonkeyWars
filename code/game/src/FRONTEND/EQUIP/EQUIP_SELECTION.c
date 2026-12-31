@@ -137,9 +137,13 @@ int Equip_BeginSelection(void) {
     return MOTECH_OK;
 }
 
+/* True when the page is up and holds a panel for the player. */
+static bool holds_panel(s32 player) {
+    return g_equipmentAndResultsScreen != nullptr && player >= 0 && player < SELECT_HANDS;
+}
+
 bool Equip_PlayerIsChoosing(s32 player) {
-    return g_equipmentAndResultsScreen != nullptr && player >= 0 && player < SELECT_HANDS &&
-           g_equipmentAndResultsScreen->panels[player].state == EQUIP_PANEL_CHOOSING;
+    return holds_panel(player) && g_equipmentAndResultsScreen->panels[player].state == EQUIP_PANEL_CHOOSING;
 }
 
 /**
@@ -211,8 +215,7 @@ int Equip_ConfirmSelection(s32 player) {
 }
 
 int Equip_ReopenSelection(s32 player) {
-    if (g_equipmentAndResultsScreen == nullptr || player < 0 || player >= SELECT_HANDS ||
-        g_equipmentAndResultsScreen->panels[player].state != EQUIP_PANEL_CONFIRMED) {
+    if (!holds_panel(player) || g_equipmentAndResultsScreen->panels[player].state != EQUIP_PANEL_CONFIRMED) {
         return MOTECH_ERR_NOT_FOUND;
     }
     g_equipmentAndResultsScreen->panels[player].state = EQUIP_PANEL_CHOOSING;

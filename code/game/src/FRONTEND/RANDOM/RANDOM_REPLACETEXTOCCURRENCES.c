@@ -94,10 +94,10 @@ void Random_BeginMatch(bool teams, bool by_frags) {
     const bool shortClock = game->controllerMode == 2 || game->controllerMode == 3;
     CGameStatus *status = &g_gameSettings.counters;
     f32 duration = (f32)game->laps;
-    s32 frags = game->players;
+    s32 frags = (s32)game->players;
 
-    status->m_FragTagLimit = game->trialScore;
-    status->otherLimit = game->trialOther;
+    status->m_FragTagLimit = (s32)game->trialScore;
+    status->otherLimit = (s32)game->trialOther;
     if (preset != nullptr) {
         duration = (f32)preset->time;
         frags = teams ? preset->limit : preset->score;

@@ -80,11 +80,6 @@ clean.boolean-chain code/game/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEMESHTRIANGL
 clean.boolean-chain code/game/src/ENGINE/UNICOL/UNICOL/UNICOL.c 2
 clean.boolean-chain code/game/src/ENGINE/VISDATA/VISDATA.c 1
 clean.boolean-chain code/game/src/FIGHTER/FIGHTER_GROUND.c 2
-clean.boolean-chain code/game/src/FRONTEND/EQUIP/EQUIP_SELECTION.c 2
-clean.boolean-chain code/game/src/FRONTEND/JOIN/JOIN_RANDOMIZEJOINREQUESTENTRIES.c 1
-clean.boolean-chain code/game/src/FRONTEND/PREVIEW/PREVIEW.c 1
-clean.boolean-chain code/game/src/FRONTEND/STAGE/STAGE.c 1
-clean.boolean-chain code/game/src/FRONTEND/STAGE/TRIAL_START.c 1
 clean.boolean-chain code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c 5
 clean.boolean-chain code/game/src/MENU/ITEMS/OVLSCENE_LOADSCENERESOURCES/G_GRAPHICSETTYPE.c 1
 clean.boolean-chain code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c 2
@@ -95,11 +90,6 @@ clean.boolean-chain code/game/src/MENU/SETTINGS/SETTINGS_ACTION.c 3
 clean.boolean-chain code/game/src/MENU/TRACK/TRACK_UPDATETRACKCAMERA.c 1
 clean.boolean-chain code/game/src/NET/NET_GAME.c 2
 clean.boolean-chain code/game/src/NET/WORLD_SNAPSHOT.c 2
-clean.boolean-chain code/game/src/OVLGAME/MATCH/MATCH.c 1
-clean.boolean-chain code/game/src/OVLGAME/PLAYER/PLAYER_RESETPLAYERFORROUND.c 1
-clean.boolean-chain code/game/src/OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMETRY.c 2
-clean.boolean-chain code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 2
-clean.boolean-chain code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c 2
 clean.boolean-chain code/sys/sys_game_entry.c 1
 clean.boolean-chain code/ui/binding_menu.c 1
 clean.boolean-chain code/ui/button_icons.c 2
@@ -204,10 +194,6 @@ clean.function-complexity code/game/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEGEOME
 clean.function-complexity code/game/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEMESHTRIANGLE.c 11
 clean.function-complexity code/game/src/ENGINE/UNICOL/UNICOL/UNICOL.c 41
 clean.function-complexity code/game/src/ENGINE/VISDATA/VISDATA.c 3
-clean.function-complexity code/game/src/FRONTEND/ACHIEVEMENT/ACHIEVEMENT.c 17
-clean.function-complexity code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c 3
-clean.function-complexity code/game/src/FRONTEND/PREVIEW/PREVIEW.c 1
-clean.function-complexity code/game/src/FRONTEND/STAGE/STAGE.c 5
 clean.function-complexity code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c 4
 clean.function-complexity code/game/src/MENU/MODELS/MENU_MODELS.c 9
 clean.function-complexity code/game/src/MENU/OPTIONS/OPTIONS.c 6
@@ -219,9 +205,6 @@ clean.function-complexity code/game/src/MENU/PLAYER/PLAYER_ACTION.c 5
 clean.function-complexity code/game/src/MENU/SETTINGS/SETTINGS_ACTION.c 5
 clean.function-complexity code/game/src/MENU/TRACK/TRACK_LOADTRACKSEQUENCE.c 10
 clean.function-complexity code/game/src/MENU/TRACK_ANGLES/MENU_PROCESSTRACKITEMEVENTS.c 6
-clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMETRY.c 7
-clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 16
-clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c 7
 clean.function-complexity code/ui/menu_rock.c 1
 clean.function-complexity code/ui/mwui_theme.c 31
 clean.function-complexity code/ui/screens/options_rows.c 60
@@ -239,11 +222,6 @@ clean.no-void-error-discard code/game/src/ENGINE/GAMEFLOW/G_PLUGIN.c 1
 clean.no-void-error-discard code/game/src/ENGINE/GAMEFLOW/UPDATEFADETRANSITION.c 1
 clean.no-void-error-discard code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 24
 clean.no-void-error-discard code/game/src/ENGINE/TENGINE/TENGINE.c 2
-clean.no-void-error-discard code/game/src/FRONTEND/JOIN/JOIN_RANDOMIZEJOINREQUESTENTRIES.c 1
-clean.no-void-error-discard code/game/src/FRONTEND/JOIN/JOIN_UPDATEJOINREQUESTDISPLAY.c 3
-clean.no-void-error-discard code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c 1
-clean.no-void-error-discard code/game/src/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c 1
-clean.no-void-error-discard code/game/src/FRONTEND/STAGE/STAGE.c 1
 clean.no-void-error-discard code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c 1
 clean.no-void-error-discard code/game/src/MULTI/VARIABLE/MULTI_ADJUSTTYPEDMENUVARIABLE.c 3
 clean.no-void-error-discard code/game/src/NET/NET_GAME.c 3

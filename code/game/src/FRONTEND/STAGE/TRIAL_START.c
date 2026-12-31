@@ -70,6 +70,14 @@ static bool tree_holds(s32 trial, s32 character) {
     return false;
 }
 
+/* A launch without a boss takes any character, and one for a boss takes a character the preset seats it for. */
+static bool meets_boss(s32 level, s32 character, bool boss, int kind) {
+    if (!boss) {
+        return true;
+    }
+    return kind != 0 && preset_seats(level, character, kind);
+}
+
 /**
  * Picks the character of a launch.
  * @param level Arena id, which is also the trial number.
@@ -81,8 +89,7 @@ static s32 launch_character(s32 level, s32 asked, bool boss) {
     const int kind = Boss_KindOfLevel(level);
     for (s32 character = asked < 0 ? 0 : asked; character < TRIAL_ROSTER; character++) {
         const bool locked = character >= TRIAL_LOCKED_FIRST && character <= TRIAL_LOCKED_LAST;
-        if (!locked && tree_holds(level, character) &&
-            (!boss || (kind != 0 && preset_seats(level, character, kind)))) {
+        if (!locked && tree_holds(level, character) && meets_boss(level, character, boss, kind)) {
             return character;
         }
         if (asked >= 0) {

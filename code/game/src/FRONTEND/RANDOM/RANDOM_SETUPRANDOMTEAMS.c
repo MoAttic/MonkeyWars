@@ -1,4 +1,4 @@
-#include <stdio.h>
+#include "qcommon/com_format.h"
 #include "include_asm.h"
 #include "COMMON/LEVEL_GOAL.H"
 #include "FRONTEND/JOIN_PLAYER_NAMES.H"
@@ -24,7 +24,7 @@
  * @param name NUL terminated source name.
  */
 static void copy_name(u8 *dst, const u8 *name) {
-    (void)snprintf((char *)dst, sizeof ((Shared_PlayerSettingsRecord *)nullptr)->name, "%s", (const char *)name);
+    Com_Text((char *)dst, sizeof ((Shared_PlayerSettingsRecord *)nullptr)->name, "%s", (const char *)name);
 }
 
 /* Seats a joining player (request: kind+1, team, rank) in the first free player slot of the join order, filling its index, kind (random for 20), team (random for 3, at most 2), rank and name (per language on the European cartridges); returns the slot or -1 when all are taken. */

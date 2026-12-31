@@ -102,6 +102,45 @@ static bool award_all_others_ahead(s32 player) {
 }
 
 /**
+ * Gives the player a medal that the match earned and the profile lacks.
+ * @param list The list of the player.
+ * @param medal The medal.
+ * @param earned True when the match earned it.
+ */
+static void award_if(AwardList *list, s32 medal, bool earned) {
+    if (earned && award_open(list, medal)) {
+        award_give(list, medal);
+    }
+}
+
+/**
+ * Finds the seat of a human who finished a match that counts for medals.
+ * @param player Player slot.
+ * @return The settings of the seat, or nullptr.
+ */
+static const Shared_PlayerSettingsRecord *award_seat(s32 player) {
+    if (player < 0 || player >= IN_PLAYERS || Achieve_MatchQualifies() == 0) {
+        return nullptr;
+    }
+    const Shared_PlayerSettingsRecord *status = &g_gameSettings.playerSettings[player];
+    if (status->enabled != 1 || status->locked != 0) {
+        return nullptr;
+    }
+    return status;
+}
+
+/**
+ * Gives the medals for the matches the player has played.
+ * @param list The list of the player.
+ * @param player Player slot.
+ */
+static void award_play_medals(AwardList *list, s32 player) {
+    for (s32 i = 0; i < AWARD_PLAY_MEDALS; i++) {
+        award_if(list, i, g_localPlayerProfiles[player].plays[i] >= 2);
+    }
+}
+
+/**
  * Gives a human of the finished match the medals it earned.
  * @param player Player slot below IN_PLAYERS.
  * @param awarded Receives the first two new medals, -1 for none. Another slot changes nothing but these.
@@ -112,44 +151,19 @@ void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
     }
     awarded[0] = -1;
     awarded[1] = -1;
-    if (player < 0 || player >= IN_PLAYERS || Achieve_MatchQualifies() == 0) {
-        return;
-    }
-    const Shared_PlayerSettingsRecord *status = &g_gameSettings.playerSettings[player];
-    if (status->enabled != 1 || status->locked != 0) {
+    const Shared_PlayerSettingsRecord *status = award_seat(player);
+    if (status == nullptr) {
         return;
     }
     AwardList list = {g_localPlayerProfiles[player].achievementFlags, awarded, 0};
-    for (s32 i = 0; i < AWARD_PLAY_MEDALS; i++) {
-        if (award_open(&list, i) && g_localPlayerProfiles[player].plays[i] >= 2) {
-            award_give(&list, i);
-        }
-    }
-    if (award_open(&list, 36) && award_quick(status->score, 15, 5, 5.0f)) {
-        award_give(&list, 36);
-    }
-    if (award_open(&list, 37) && award_quick(status->score, 25, 10, 10.0f)) {
-        award_give(&list, 37);
-    }
-    if (award_open(&list, 38) && status->score == 0 && award_long_match()) {
-        award_give(&list, 38);
-    }
-    if (award_open(&list, 39) && status->total >= 5) {
-        award_give(&list, 39);
-    }
-    if (award_open(&list, 40) && g_gameSettings.players >= 20 && award_all_others_ahead(player)) {
-        award_give(&list, 40);
-    }
-    if (award_open(&list, 41) && g_localPlayerProfiles[player].wins > 1000) {
-        award_give(&list, 41);
-    }
-    if (award_open(&list, 42) && g_localPlayerProfiles[player].deaths > 1000) {
-        award_give(&list, 42);
-    }
-    if (award_open(&list, 43) && status->rewardStatistic >= 10 && award_long_match()) {
-        award_give(&list, 43);
-    }
-    if (award_open(&list, 44) && status->unknown02 == 0 && award_long_match()) {
-        award_give(&list, 44);
-    }
+    award_play_medals(&list, player);
+    award_if(&list, 36, award_quick(status->score, 15, 5, 5.0f));
+    award_if(&list, 37, award_quick(status->score, 25, 10, 10.0f));
+    award_if(&list, 38, status->score == 0 && award_long_match());
+    award_if(&list, 39, status->total >= 5);
+    award_if(&list, 40, g_gameSettings.players >= 20 && award_all_others_ahead(player));
+    award_if(&list, 41, g_localPlayerProfiles[player].wins > 1000);
+    award_if(&list, 42, g_localPlayerProfiles[player].deaths > 1000);
+    award_if(&list, 43, status->rewardStatistic >= 10 && award_long_match());
+    award_if(&list, 44, status->unknown02 == 0 && award_long_match());
 }

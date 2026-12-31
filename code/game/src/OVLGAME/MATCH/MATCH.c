@@ -123,7 +123,8 @@ void Match_StartMatchTransition(GameSession *session, s32 key) {
     session->selectionActive = 0;
     session->selector = key;
     session->phase = 2;
-    if (g_netSeam != NULL || (g_gameSettings.local != 0 && g_gameSettings.counters.transitionActive != 0)) {
+    const bool localTransition = g_gameSettings.local != 0 && g_gameSettings.counters.transitionActive != 0;
+    if (g_netSeam != NULL || localTransition) {
         session->target = 13;
     } else {
         session->target = G_LevelIntroMode(key);

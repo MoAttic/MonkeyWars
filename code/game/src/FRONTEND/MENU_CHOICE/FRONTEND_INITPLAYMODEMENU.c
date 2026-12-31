@@ -401,6 +401,22 @@ static void take_cheats(void) {
     Runner_NoteCheats(opened, (int)flags);
 }
 
+/* Quickmatch seats different characters: draws again on one an earlier seat holds. */
+static void draw_runner_character(RunnerMatch *seated, s32 i) {
+    for (s32 tries = 0; seated->characters[i] < 0 && tries < 64; tries++) {
+        seated->characters[i] = Random_ChooseRandomCharacter();
+        for (s32 j = 0; j < i; j++) {
+            if (seated->characters[j] == seated->characters[i]) {
+                seated->characters[i] = -1;
+                break;
+            }
+        }
+    }
+    if (seated->characters[i] < 0) {
+        seated->characters[i] = Random_ChooseRandomCharacter();
+    }
+}
+
 /* The runner's requests (PORT/RUNNER_MATCH.H), each through the path the cartridge or a player takes: the cheat codes
  * through the entry screen's code check, the demo through the idle demo's own seating and start, and a Quickmatch match
  * through the setup Quickmatch builds. A character of -1 is the cartridge's own random pick. */
@@ -432,21 +448,7 @@ int Frontend_RunRunnerRequest(int owner) {
         fighters = QUICKMATCH_DRAWN;
     }
     for (i = 0; i < fighters; i++) {
-        s32 tries, j;
-        bool taken;
-        for (tries = 0; seated.characters[i] < 0 && tries < 64; tries++) {
-            /* Quickmatch seats different characters: draw again on one an earlier seat holds. */
-            seated.characters[i] = Random_ChooseRandomCharacter();
-            for (taken = false, j = 0; j < i; j++) {
-                taken = taken || seated.characters[j] == seated.characters[i];
-            }
-            if (taken) {
-                seated.characters[i] = -1;
-            }
-        }
-        if (seated.characters[i] < 0) {
-            seated.characters[i] = Random_ChooseRandomCharacter();
-        }
+        draw_runner_character(&seated, i);
     }
     for (i = 0; i < (s32)sizeof setup; i++) {
         ((u8 *)&setup)[i] = 0;
@@ -478,9 +480,6 @@ int Frontend_RunRunnerRequest(int owner) {
         return 1;
     }
     Menu_SetQuickmatchOptionsTransition(1);
-    UI_ScreenOpen(25);
-    return 1;
-}
 
 /* PLAYER STATS is always on the main menu. The statistics screen reads the first active profile slot, so a menu with
  * no profile yet gets a fresh slot 0 first. The next main menu build clears it again, as it does any slot of this kind. */

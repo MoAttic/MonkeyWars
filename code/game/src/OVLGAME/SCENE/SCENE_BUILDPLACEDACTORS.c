@@ -112,6 +112,11 @@ static void start_in_crowd(LevelPlacedActorRecord *rec, const SharedPlayer *play
     memcpy(rec->vec4, &place.at, sizeof(CVector3));
 }
 
+/* One computer fighter of level nine has a start place of its own. */
+static bool has_own_start(const Shared_World *world, const Shared_PlayerSettingsRecord *slot, SharedPlayer *player) {
+    return slot->character == 12 && !Player_IsHumanSeat(player) && world->level == 9;
+}
+
 /* Writes the start place of a fighter into the record it is built from. A fighter of a crowded match
    takes a free one. Any other match, and a seat that nobody plays, takes the next one in turn. */
 static void seat_fighter(Shared_World *world, LevelPlacedActorRecord *rec, const Shared_PlayerSettingsRecord *slot,
@@ -121,9 +126,7 @@ static void seat_fighter(Shared_World *world, LevelPlacedActorRecord *rec, const
     s32 count = nspawns;
     /* The places all fighters share decide, not the one of a single fighter. */
     const bool crowded = slot->enabled != 0 && G_SpawnCrowded(nspawns);
-    /* One computer fighter of level nine has a start place of its own. */
-    if (slot->character == 12 && !Player_IsHumanSeat(player) && world->level == 9 &&
-        Scene_FindPlacedObjectsByKey(world, 9, 3101, &extra, 1) != 0) {
+    if (has_own_start(world, slot, player) && Scene_FindPlacedObjectsByKey(world, 9, 3101, &extra, 1) != 0) {
         spawns = spawn = &extra;
         count = 1;
     }
@@ -134,7 +137,8 @@ static void seat_fighter(Shared_World *world, LevelPlacedActorRecord *rec, const
         rec->amount24 = Scene_SpawnHeading(&spawn->heading);
         memcpy(rec->vec4, &spawn->pos, sizeof(CVector3));
         /* The turn goes over the first places alone, one for each seat. */
-        if (++*spawnIndex >= nspawns || *spawnIndex >= COM_SEAT_MAX) {
+        ++*spawnIndex;
+        if (*spawnIndex >= nspawns || *spawnIndex >= COM_SEAT_MAX) {
             *spawnIndex = 0;
         }
     }
@@ -143,144 +147,148 @@ static void seat_fighter(Shared_World *world, LevelPlacedActorRecord *rec, const
     world->offset.z = 0;
 }
 
+/* The section holds its record size, its count and the records. The actors built from them fit one block. */
+static void check_actor_section(const LevelNode *node, s32 packSize) {
+    if (packSize < 8 || node->count < 0) {
+        G_Fatal("the placed actor section of %d bytes does not hold its records", packSize);
+    }
+    const size_t count = (size_t)node->count;
+    const bool overflow = count > (size_t)(packSize - 8) / sizeof(LevelPlacedActorRecord) ||
+                          count > (size_t)(INT32_MAX - 8) / sizeof(LevelActor);
+    const bool missized = node->count > 0 && node->size != (s32)sizeof(LevelPlacedActorRecord);
+    if (overflow || missized) {
+        G_Fatal("the placed actor section of %d bytes does not hold its records", packSize);
+    }
+}
+
+/* Finds the start places of the level, choosing the selection by the first record when none is chosen yet. */
+static s32 find_spawns(Shared_World *world, const LevelNode *node, Shared_Placed *spawns) {
+    if (world->selectionFlags == 0 && node->count > 0) {
+        world->selectionValues[0] =
+            Scene_FindNearestPlacedObject(world, node->records[0].vec4, world->level, &world->selectionSpawn);
+        if (world->selectionValues[0] != 0) {
+            world->selectionFlags = 1;
+        }
+    }
+    if (world->selectionFlags == 0) {
+        return 0;
+    }
+    return Scene_FindPlacedObjectsByKey(world, world->level, world->selectionValues[0], spawns, SPAWN_STARTS_MOST);
+}
+
+/* Every model is resident and pinned before the build asks for any of them. Returns the count of pins. */
+static s32 pin_models(LevelPlacedActorRecord *records, s32 n) {
+    s32 pinCount = 0;
+
+    for (s32 i = 0; i < n && pinCount + 3 <= PLACED_ACTOR_PINS; i++) {
+        Gobjinst_PrefetchPlacedActor(&records[i], s_placedActorPins, &pinCount);
+    }
+    return pinCount;
+}
+
+/* Builds the parts of every player on actor i, each taking a start place when the level has any. */
+static void seat_players(Shared_World *world, LevelPlacedActorRecord *rec, void *mode, s32 i, Shared_Placed *spawns,
+                         s32 nspawns, s32 *spawnIndex) {
+    SpawnSeated seated;
+
+    seated.count = 0;
+    for (s32 playerIndex = 0; playerIndex < g_gameSession.menu->count; playerIndex++) {
+        SharedPlayer *player = (SharedPlayer *)&((SharedPlayer *)g_gameSession.menu->m_Players)[playerIndex];
+        if (nspawns != 0) {
+            seat_fighter(world, rec, &g_gameSettings.playerSettings[playerIndex], player, &seated, spawns, nspawns,
+                         spawnIndex);
+        }
+        Player_InitActorParts(player, rec, mode, i);
+    }
+}
+
+/* Builds the actors of the players: the first record and every record whose definition is a player. */
+static void build_player_actors(Shared_World *world, LevelPlacedActorRecord *records, LevelActor *objects, void *mode,
+                                s32 n, Shared_Placed *spawns, s32 nspawns) {
+    s32 spawnIndex = 0;
+
+    world->actorCapacity = 0;
+    for (s32 i = 0; i < n; i++) {
+        LevelPlacedActorRecord *rec = &records[i];
+        Gobjinst_InitializePlacedActor(&objects[i], rec, mode, i);
+        const s32 *definition = Scene_GetActorDefinition(world, rec->resource22);
+        if (*definition != 11 && i != 0) {
+            continue;
+        }
+        world->actorCapacity++;
+        memcpy(&g_spawnReferencePosition, rec->vec4, sizeof(CVector3));
+        g_spawnReferencePosition.y += 204.79998779296875f;
+        g_spawnReferenceFloorPolygon = Scene_FindFloorPolygon(world, (struct CVector3_t *)(void *)rec->vec4);
+        seat_players(world, rec, mode, i, spawns, nspawns, &spawnIndex);
+    }
+}
+
+/* True when the peer is another actor of the same kind that the object can turn to. */
+static bool is_peer(const LevelActor *obj, LevelActor *other) {
+    const struct ActorDefinitionFlagsView *mine = (const struct ActorDefinitionFlagsView *)(obj->definition);
+    const struct ActorDefinitionFlagsView *theirs = (const struct ActorDefinitionFlagsView *)(other->definition);
+    return mine->kind == theirs->kind && Insthdr_GetModelPropertyFlag1(other) != 0 && obj != other;
+}
+
+/* Turns an actor with the property to the nearest peer among the actors past the players'. */
+static void link_nearest_peer(const Shared_World *world, LevelActor *objects, LevelActor *obj, s32 n) {
+    f32 best = 3.4028235e38f;
+
+    obj->behavior.animation = nullptr;
+    if (Insthdr_GetModelPropertyFlag2(obj) == 0) {
+        return;
+    }
+    for (s32 peerIndex = world->actorCapacity; peerIndex < n; peerIndex++) {
+        LevelActor *other = &objects[peerIndex];
+        if (!is_peer(obj, other)) {
+            continue;
+        }
+        const f32 dist = Barrel_GetEyeDistanceSquared(obj, other->position0);
+        if (obj->behavior.animation == nullptr || dist < best) {
+            obj->behavior.animation = (void *)other;
+            best = dist;
+        }
+    }
+}
+
 void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
     Shared_World *world = (Shared_World *)argument;
     struct CacheResourceBlockView **handle = (struct CacheResourceBlockView **)loadRequest;
     Shared_Placed spawns[SPAWN_STARTS_MOST];
-    SpawnSeated seated;
-    s32 n;
-    LevelActor *objects;
-    void *mode;
-    struct CacheResourceBlockView *block;
-    s32 nspawns;
-    LevelNode *node;
-    LevelPlacedActorRecord *records;
-    LevelBlock *hdr;
-    s32 i;
-    s32 peerIndex;
-    s32 playerIndex;
-    s32 spawnIndex;
-    s32 pinCount;
-    s32 *definition;
-    LevelPlacedActorRecord *rec;
-    LevelActor *obj;
-    Shared_PlayerSettingsRecord *slot;
-    LevelActor *other;
-    SharedPlayer *player;
-    f32 best;
-    f32 dist;
-    s32 packSize;
 
-    if (Ppdecom_UnpackResource((void ***)(void *)handle, 1) != 0) {
-        mode = Scene_GetModelSectionTwoRecord(world, 0);
-        node = ((LevelNode *)(((struct CacheResourceBlockView *)(*(void **)handle))->data));
-        /* The section holds its record size, its count and the records. The actors built from them fit one block. */
-        packSize = ((struct CacheResourceBlockView *)(*(void **)handle))->second;
-        if (packSize < 8 || node->count < 0 ||
-            (size_t)node->count > (size_t)(packSize - 8) / sizeof(LevelPlacedActorRecord) ||
-            (size_t)node->count > (size_t)(INT32_MAX - 8) / sizeof(LevelActor) ||
-            (node->count > 0 && node->size != (s32)sizeof(LevelPlacedActorRecord))) {
-            G_Fatal("the placed actor section of %d bytes does not hold its records", packSize);
-        }
-#line 106
-        n = node->count;
-        block = Cache_AllocResourceBlock(0, (void *)handle, (s32)((size_t)n * (sizeof(LevelActor)) + 8));
-        if (block != 0) {
-            TransposeRecords(node, ((void *)(block->data)), 1);
-#line 110
-            hdr = ((LevelBlock *)(block->data));
-#line 111
-            hdr->size = sizeof(LevelActor);
-            hdr->count = n;
-            records = node->records;
-            objects = hdr->objects;
-            if (world->selectionFlags == 0 && n > 0) {
-                world->selectionValues[0] = Scene_FindNearestPlacedObject(world, node->records[0].vec4, world->level, &world->selectionSpawn);
-                if (world->selectionValues[0] != 0) {
-                    world->selectionFlags = 1;
-                }
-            }
-            nspawns = 0;
-            if (world->selectionFlags != 0) {
-                nspawns = Scene_FindPlacedObjectsByKey(world, world->level, world->selectionValues[0], spawns,
-                                                       SPAWN_STARTS_MOST);
-            }
-            ((world->actors) = (objects));
-#line 127
-            world->actorCount = n;
-            for (i = 0; i < n; i++) {
-                ((objects[i].definition) = (Scene_GetActorDefinition(world, records[i].resource22)));
-#line 137
-            }
-            /* Every model is resident and pinned before the build asks for any of them. */
-            pinCount = 0;
-            for (i = 0; i < n && pinCount + 3 <= PLACED_ACTOR_PINS; i++) {
-                Gobjinst_PrefetchPlacedActor(&records[i], s_placedActorPins, &pinCount);
-            }
-            spawnIndex = 0;
-            world->actorCapacity = 0;
-            for (i = 0; i < n; i++) {
-                rec = &records[i];
-                obj = &objects[i];
-                Gobjinst_InitializePlacedActor(obj, rec, mode, i);
-                definition = Scene_GetActorDefinition(world, rec->resource22);
-                if (*definition != 11 && i != 0) {
-                    continue;
-                }
-                world->actorCapacity++;
-                memcpy(&g_spawnReferencePosition, rec->vec4, sizeof(CVector3));
-                g_spawnReferencePosition.y += 204.79998779296875f;
-                g_spawnReferenceFloorPolygon = Scene_FindFloorPolygon(world, (struct CVector3_t *)(void *)rec->vec4);
-                playerIndex = 0;
-                seated.count = 0;
-                if (playerIndex < g_gameSession.menu->count) {
-                    slot = g_gameSettings.playerSettings;
-                    do {
-                        player = (SharedPlayer *)&((SharedPlayer *)g_gameSession.menu->m_Players)[playerIndex];
-                        if (nspawns != 0) {
-                            seat_fighter(world, rec, slot, player, &seated, spawns, nspawns, &spawnIndex);
-                        }
-                        Player_InitActorParts(player, rec, mode, i);
-                        slot++;
-                        playerIndex++;
-                    } while (playerIndex < g_gameSession.menu->count);
-                }
-            }
-            for (i = world->actorCapacity; i < n; i++) {
-                obj = &objects[i];
-                best = 3.4028235e38f;
-                ((obj->behavior.animation) = (void *)(0));
-#line 203
-                if (Insthdr_GetModelPropertyFlag2(obj) == 0) {
-                    continue;
-                }
-                for (peerIndex = world->actorCapacity; peerIndex < n; peerIndex++) {
-                    other = &objects[peerIndex];
-                    if (((struct ActorDefinitionFlagsView *)(obj->definition))->kind == ((struct ActorDefinitionFlagsView *)(other->definition))->kind && Insthdr_GetModelPropertyFlag1(other) != 0 && obj != other) {
-#line 209
-                        if (((uintptr_t)(obj->behavior.animation))!= 0) {
-#line 210
-                            dist = Barrel_GetEyeDistanceSquared(obj, other->position0);
-                            if (dist < best) {
-                                ((obj->behavior.animation) = (other));
-#line 213
-                                best = dist;
-                            }
-                        } else {
-                            ((obj->behavior.animation) = (other));
-#line 217
-                            best = Barrel_GetEyeDistanceSquared(obj, other->position0);
-                        }
-                    }
-                }
-            }
-            for (i = 0; i < pinCount; i++) {
-                Cache_UnlockResource(0, s_placedActorPins[i]);
-            }
-        }
-        Cache_ReplaceResourceBlock(0, handle, block);
-        world->kind1Cursor = 0;
+    if (Ppdecom_UnpackResource((void ***)(void *)handle, 1) == 0) {
+        return;
     }
+    void *mode = Scene_GetModelSectionTwoRecord(world, 0);
+    LevelNode *node = ((LevelNode *)(((struct CacheResourceBlockView *)(*(void **)handle))->data));
+    check_actor_section(node, ((struct CacheResourceBlockView *)(*(void **)handle))->second);
+    const s32 n = node->count;
+    struct CacheResourceBlockView *block =
+        Cache_AllocResourceBlock(0, (void *)handle, (s32)((size_t)n * (sizeof(LevelActor)) + 8));
+    if (block != 0) {
+        TransposeRecords(node, ((void *)(block->data)), 1);
+        LevelBlock *hdr = ((LevelBlock *)(block->data));
+        hdr->size = sizeof(LevelActor);
+        hdr->count = n;
+        LevelPlacedActorRecord *records = node->records;
+        LevelActor *objects = hdr->objects;
+        const s32 nspawns = find_spawns(world, node, spawns);
+        world->actors = objects;
+        world->actorCount = n;
+        for (s32 i = 0; i < n; i++) {
+            objects[i].definition = Scene_GetActorDefinition(world, records[i].resource22);
+        }
+        const s32 pinCount = pin_models(records, n);
+        build_player_actors(world, records, objects, mode, n, spawns, nspawns);
+        for (s32 i = world->actorCapacity; i < n; i++) {
+            link_nearest_peer(world, objects, &objects[i], n);
+        }
+        for (s32 i = 0; i < pinCount; i++) {
+            Cache_UnlockResource(0, s_placedActorPins[i]);
+        }
+    }
+    Cache_ReplaceResourceBlock(0, handle, block);
+    world->kind1Cursor = 0;
 }
 
 void Scene_InitPreview(Shared_World *world, s32 level) {

@@ -2,7 +2,7 @@
 /**
  * @module Who sits in a seat. See PORT/FIGHTER_SEAT.H.
  */
-#include <stdio.h>
+#include "qcommon/com_format.h"
 
 #include "PORT/FIGHTER_ROSTER.H"
 #include "PORT/FIGHTER_SEAT.H"
@@ -31,7 +31,7 @@ void Fighter_Seat(Shared_PlayerSettingsRecord *record, int number) {
     }
     record->character = FIGHTER_BODY_CHARACTER;
     record->look = (u16)(number - PACK_CHARACTER_FIRST + 1);
-    (void)snprintf((char *)record->name, SEAT_NAME_BYTES + 1, "%s", character->title);
+    Com_Text((char *)record->name, SEAT_NAME_BYTES + 1, "%.*s", SEAT_NAME_BYTES, character->title);
 }
 
 int Fighter_Number(const Shared_PlayerSettingsRecord *record) {

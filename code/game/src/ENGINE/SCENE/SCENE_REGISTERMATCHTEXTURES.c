@@ -33,6 +33,7 @@
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "level/level_draw.h"
 #include "motech/status.h"
+#include "particle/MINE_LAMP.H"
 #include "renderer/r_draw.h"
 
 enum {
@@ -225,6 +226,8 @@ static void register_weapons(Shared_World *world, s32 views) {
     }
     register_model(world, SCOPE_MARKER);
     register_model(world, SCOPE_MARKER + 1);
+    register_object(world, MINE_LAMP_GREEN);
+    register_object(world, MINE_LAMP_RED);
 }
 
 /**

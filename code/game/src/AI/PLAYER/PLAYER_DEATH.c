@@ -591,6 +591,8 @@ void Playerai_ApplyProjectileStatus(void *playerObject, void *projectileEvent) {
         return;
     case 1022:
     case 1232:
+        /* The charged shot: its victim is heard shrinking, a cue that the cartridge holds and never plays. */
+        G_SoundAt(2470, actor->actor.position0, -1);
         Player_DrainReserveAndDamage(actor, 0.3f, ((void *)(event->owner)));
         return;
     case 1074:

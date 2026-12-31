@@ -242,20 +242,12 @@ extern void Fx_AddParticleRibbonSamples(struct RibbonWorld *effectWorld, Shared_
 #include "renderer/r_model.h"
 #include "renderer/r_particle_lights.h"
 #include "PORT/PARTICLE_PASS.H"
+#include "particle/PARTICLE_SHOOTER.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
 /* The pass says which particles one draw call emits and the lens it builds them with (PORT/PARTICLE_PASS.H). */
 #define PARTICLE_BUILD_FOR_PASS(particle, out, camera, depth) \
     Particle_BuildMatrixFov((particle), (out), (camera), (depth), ParticlePass_FovY(pass, (camera)->spriteFovY))
-
-/** Gives the player that a particle belongs to, or null. */
-static const struct SharedPlayer *particle_shooter(const Shared_Particle *particle) {
-    const LevelActor *owner = ((const LevelActor *)(particle->owner));
-    if (owner == 0 || owner->kind != 1 || !(owner->flags & 0x300000)) {
-        return 0;
-    }
-    return ((const struct SharedPlayer *)(owner->behavior.animation));
-}
 
 /** Tells whether a view looks through the eyes of a player. */
 static bool view_is_first_person(const struct SharedPlayer *player, const GameplayCamera *view) {
@@ -263,7 +255,7 @@ static bool view_is_first_person(const struct SharedPlayer *player, const Gamepl
 }
 
 static s32 particle_is_view_weapon_effect(const Shared_Particle *particle, const GameplayCamera *view) {
-    return (particle->flags & 0x400000) && view_is_first_person(particle_shooter(particle), view);
+    return (particle->flags & 0x400000) && view_is_first_person(Particle_Shooter(particle), view);
 }
 
 /**
@@ -304,7 +296,7 @@ static void add_particle_light(const Shared_Particle *particle, GameplayCamera *
     if (light == NULL || shot == NULL) {
         return;
     }
-    const struct SharedPlayer *shooter = particle_shooter(particle);
+    const struct SharedPlayer *shooter = Particle_Shooter(particle);
     const f32 reach = shot->range * R_SHOT_METRE;
     const f32 from[3] = {particle->inst.pos.x, particle->inst.pos.y, particle->inst.pos.z};
     const CVector3 toward = particle_light_toward(particle, shot, shooter);

@@ -264,7 +264,6 @@ code/game/src/FRONTEND/PREVIEW/FRONTEND_DRAWMODELPREVIEW.c "Preview_SetView: R_V
 code/game/src/FRONTEND/PREVIEW/FRONTEND_DRAWMODELPREVIEW.c "Preview_SetView: the fit of player %d is refused with status %d"
 code/game/src/FRONTEND/PREVIEW/PREVIEW.c "Preview_DrawMenuModelItem: R_ViewSet refused the view with status %d"
 code/game/src/FRONTEND/PREVIEW/PREVIEW.c "Preview_DrawMenuModelItem: the fit is refused with status %d"
-code/game/src/FRONTEND/PREVIEW/PREVIEW_MEASURE.c "Preview_Measure: no memory for %u corners"
 code/game/src/FRONTEND/PREVIEW/PREVIEW_MEASURE.c "Preview_Measure: no memory for %u points"
 code/game/src/FRONTEND/PREVIEW/PREVIEW_STAGE.c "Preview_StageLight: MoTech refuses the view of the menus"
 code/game/src/FRONTEND/PREVIEW/PREVIEW_STAGE.c "Preview_StageSpin: a turn of %f and a wobble of %f after %f is no spin"

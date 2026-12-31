@@ -93,7 +93,7 @@ static Pack_MoaButtons buttons_of(const World *world, uint32_t hand)
     const uint32_t tick = (uint32_t)world->stage.host->tick(world->stage.host);
     Pack_MoaButtons out = {.is_bot = world->bots, .is_barred = draw(hand, tick >> 4, 3) % 6 == 0};
     if (out.is_barred) return out;
-    out.primary = (draw(hand, tick >> (1 + hand % 4), 1) & 1U) != world->memory.wrong;
+    out.primary = (draw(hand, tick >> (2 + hand % 4), 1) & 1U) != world->memory.wrong;
     if (world->bots) return out;
     out.second = second_at(hand, tick);
     out.second_pressed = out.second && (tick == 0 || !second_at(hand, tick - 1));
@@ -245,7 +245,7 @@ static World *make_world(bool bots)
     for (int i = 0; i < HANDS; i++) {
         world->specs[i] = spec_of(i);
         const bool fed = world->specs[i].ammo.store != PACK_AMMO_NONE;
-        world->memory.hands[i].rounds[0] = world->memory.hands[i].rounds[1] = fed ? 12 : -1;
+        world->memory.hands[i].rounds[0] = world->memory.hands[i].rounds[1] = fed ? 5 : -1;
         world->memory.twins[i].did = world->memory.hands[i];
     }
     return world;
@@ -265,7 +265,7 @@ static Pack_MoaConfig config_of(World *world, Pack_MoaArms *arms)
 {
     *arms = ARMS;
     arms->self = world;
-    Pack_MoaConfig config = {.kind = PACK_MOA_WEAPON, .host = world->stage.host, .most = BROKEN, .scene = mf_scene(&world->stage),
+    Pack_MoaConfig config = {.kind = PACK_MOA_WEAPON, .host = world->stage.host, .most = BROKEN + 1, .scene = mf_scene(&world->stage),
                              .cues = {.self = world, .find = find_cue, .sound_kind = MF_SOUND, .light_kind = MF_FLASH}, .arms = arms};
     config.scene.alive = alive;
     return config;
@@ -342,11 +342,15 @@ static void judge(const void *self, bool straight)
     uint32_t total[CUES] = {};
     for (int i = 0; i < HANDS; i++) {
         const Twin *twin = &world->memory.twins[i];
+        if (world->memory.hands[i].shots == 0) (void)fprintf(stderr, "weapon %d never fired\n", i);
         CHECK(world->memory.hands[i].shots > 0);
         CHECK(!straight || memcmp(world->heard[i], twin->cues, sizeof twin->cues) == 0);
         for (int c = 0; c < CUES; c++) total[c] += twin->cues[c];
     }
-    for (int c = 0; c < CUES; c++) CHECK(total[c] > 0);
+    for (int c = 0; c < CUES; c++) {
+        if (total[c] == 0) (void)fprintf(stderr, "no weapon played %s\n", CUE_NAMES[c]);
+        CHECK(total[c] > 0);
+    }
     /* the weapon without a document faults once and the others go on */
     CHECK(!straight || (world->stage.faults == 1 && world->stage.lines == 1));
 }

@@ -117,6 +117,8 @@ rage_test_layer(slice tests/packaging_cues_midi_model_and_sprites_determinism pa
 rage_test_layer(slice tests/sys_game_entry_and_startup_error_edges sys_edges_entry_cli)
 rage_test_layer(slice tests/ui_navigation_focus_and_layout_exhaustive ui_nav_graph)
 rage_test_layer(slice tests/ui_theme_widgets_and_screens_stress ui_stress_widgets ui_stress_screens)
+# 40 weapons by the script and by the C hands, three runs each for people and for bots.
+rage_test_layer("slice;sanitize" code/assets/tests assets_test_pack_moa_weapon)
 # A sweep of the reach of every joint, and an arena walked through the real loop at four rates.
 rage_test_layer("slice;sanitize" code/fighter/tests fighter_unit_doll_reach)
 rage_test_layer("slice;sanitize" tests/motion_smoothness motion_smoothness)

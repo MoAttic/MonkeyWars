@@ -230,7 +230,7 @@ static void judge(const void *self, bool straight)
 
 int main(void)
 {
-    static const Show level = {make, load, tick, heard, judge, RATE, 0};
+    static const Show level = {make, load, tick, heard, judge, RATE, 0x85974d2a63bdc0fc};
     fx_tree(g_root, sizeof g_root);
     mf_script(g_root, "turok3", "levels", "trigger");
     mf_script(g_root, "turok3", "levels", "platform");

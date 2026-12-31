@@ -8,10 +8,10 @@ The script part of the [mod pack standard](ModPackStandard.md). A script is writ
 
 | File | Object of the script | Modules it may use |
 |---|---|---|
-| `data/<pack>/scripts/weapons/<script>.wasm` | a weapon that a fighter holds | `engine::entity@1` `engine::sound@1` `play::arms@1` |
-| `data/<pack>/scripts/levels/<script>.wasm` | a placed object of a level | `engine::entity@1` `engine::light@1` `engine::sound@1` `play::mechanism@1` `play::beacon@1` |
+| `data/<pack>/scripts/weapons/<script>.bin` | a weapon that a fighter holds | `engine::entity@1` `engine::sound@1` `play::arms@1` |
+| `data/<pack>/scripts/levels/<script>.bin` | a placed object of a level | `engine::entity@1` `engine::light@1` `engine::sound@1` `play::mechanism@1` `play::beacon@1` |
 
-- `moa build` makes the `.wasm` file. A pack never brings native code.
+- `moa build` makes a `.wasm` file, which a pack holds under the ending `.bin` of its binary files. A pack never brings native code.
 - A script has a name of at most 31 bytes. Packs that carry the same bytes share one module.
 - A script that uses any other module is refused, and the log names the function.
 

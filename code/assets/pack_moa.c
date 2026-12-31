@@ -356,6 +356,23 @@ static int load_unit(Pack_Moa *moa, Script *script, const void *wasm, size_t siz
     return motech_moa_load(moa->plugin, &source);
 }
 
+/** Reads a script of a pack, loads its module and lists it. */
+static int read_script(Pack_Moa *moa, const MoTechVfs *vfs, const char *path, Script *script) {
+    void *wasm = nullptr;
+    size_t size = 0;
+    int status = motech_vfs_read(vfs, path, &wasm, &size);
+    if (status != MOTECH_OK)
+        return status;
+    Script *grown = realloc(moa->scripts, (moa->script_count + 1) * sizeof *grown);
+    if (grown)
+        moa->scripts = grown;
+    status = grown ? load_unit(moa, script, wasm, size) : MOTECH_ERR_NOMEM;
+    motech_vfs_free(wasm);
+    if (status == MOTECH_OK)
+        moa->scripts[moa->script_count++] = *script;
+    return status;
+}
+
 int Pack_MoaLoad(Pack_Moa *moa, const MoTechVfs *vfs, const char *pack, const char *name) {
     const bool named = pack && name;
     if (!moa || !vfs || !named)
@@ -366,26 +383,15 @@ int Pack_MoaLoad(Pack_Moa *moa, const MoTechVfs *vfs, const char *pack, const ch
     char path[PATH_BYTES];
     const bool fits = Com_Format(script.pack, sizeof script.pack, "%s", pack) &&
                       Com_Format(script.name, sizeof script.name, "%s", name) &&
-                      Com_Format(path, sizeof path, "data/%s/scripts/%s/%s.wasm", pack, moa->rule->folder, name);
+                      Com_Format(path, sizeof path, "data/%s/scripts/%s/%s.bin", pack, moa->rule->folder, name);
     if (!fits)
         return MOTECH_ERR_INVALID;
-    void *wasm = nullptr;
-    size_t size = 0;
-    int status = motech_vfs_read(vfs, path, &wasm, &size);
-    if (status != MOTECH_OK)
-        return status;
-    Script *grown = realloc(moa->scripts, (moa->script_count + 1) * sizeof *grown);
-    if (grown)
-        moa->scripts = grown;
-    status = grown ? load_unit(moa, &script, wasm, size) : MOTECH_ERR_NOMEM;
-    motech_vfs_free(wasm);
-    if (status == MOTECH_OK) {
-        moa->scripts[moa->script_count++] = script;
-        return MOTECH_OK;
+    const int status = read_script(moa, vfs, path, &script);
+    if (status != MOTECH_OK) {
+        char line[LINE_BYTES];
+        Com_Text(line, sizeof line, "moa: %s is refused: %s", path, motech_status_name(status));
+        moa->host->log(moa->host, MOTECH_LOG_ERROR, line);
     }
-    char line[LINE_BYTES];
-    Com_Text(line, sizeof line, "moa: %s is refused: %s", path, motech_status_name(status));
-    moa->host->log(moa->host, MOTECH_LOG_ERROR, line);
     return status;
 }
 

@@ -56,7 +56,7 @@ static void mf_script(const char *root, const char *pack, const char *folder, co
     char from[512], path[256];
     const char *modules = getenv("MOA_MODULES");
     if (!modules || snprintf(from, sizeof from, "%s/%s/%s.wasm", modules, folder, script) < 0) exit(2);
-    if (snprintf(path, sizeof path, "data/%s/scripts/%s/%s.wasm", pack, folder, script) < 0) exit(2);
+    if (snprintf(path, sizeof path, "data/%s/scripts/%s/%s.bin", pack, folder, script) < 0) exit(2);
     FILE *file = fopen(from, "rb");
     static uint8_t bytes[1 << 16];
     const size_t size = file ? fread(bytes, 1, sizeof bytes, file) : 0;

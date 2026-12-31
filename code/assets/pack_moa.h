@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The MoA scripts of packs: data/<pack>/scripts/weapons/<script>.wasm and data/<pack>/scripts/levels/<script>.wasm.
+ * @module The MoA scripts of packs: data/<pack>/scripts/weapons/<script>.bin and data/<pack>/scripts/levels/<script>.bin.
+ * Each is a module that `moa build` made. A pack names its binary files .bin, and MoTech refuses any other ending there.
  * The MoA plugin of MoTech runs them. This binds the play modules of the game (code/assets/moa) to it and holds each kind of
  * script to its own modules and limits. A build without RAGE_MOA has none of it (cmake/moa.cmake).
  *

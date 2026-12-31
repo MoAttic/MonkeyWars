@@ -361,8 +361,8 @@ int main(void)
     /* a level script where a weapon script belongs */
     char from[256], to[256];
     mf_script(g_root, "turok1", "levels", "siren");
-    if (snprintf(from, sizeof from, "%s/base/data/turok1/scripts/levels/siren.wasm", g_root) < 0) exit(2);
-    if (snprintf(to, sizeof to, "%s/base/data/turok1/scripts/weapons/siren.wasm", g_root) < 0) exit(2);
+    if (snprintf(from, sizeof from, "%s/base/data/turok1/scripts/levels/siren.bin", g_root) < 0) exit(2);
+    if (snprintf(to, sizeof to, "%s/base/data/turok1/scripts/weapons/siren.bin", g_root) < 0) exit(2);
     CHECK(rename(from, to) == 0);
     mf_play(&people, "weapons of people");
     mf_play(&bots, "weapons of bots");

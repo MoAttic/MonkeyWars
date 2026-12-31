@@ -209,11 +209,12 @@ static void flags_and_read_only(void) {
     MoTechCvarRegistry *cvars = registry();
     size_t archived = 0;
     motech_cvar_each(cvars, count_archive, &archived);
-    Test_Check(motech_cvar_count(cvars) - archived == 12, "twelve cvars stay out of config.cfg");
+    Test_Check(motech_cvar_count(cvars) - archived == 13, "thirteen cvars stay out of config.cfg");
     static const char *const passing[] = {
         SYS_CVAR_HANG_SECONDS, SYS_CVAR_NO_DIALOG, SYS_CVAR_PERF_LOG,   SYS_CVAR_FLYOVER_SHOTS,
         SYS_CVAR_MATCH_SHOTS,  SYS_CVAR_SHOT_DIR,  SYS_CVAR_BADGE_SEED, "g_introLoop",
-        "g_lightingCycle",     "g_viewCycle",      "g_demoSeconds",    "g_deathStage"};
+        "g_lightingCycle",     "g_viewCycle",      "g_demoSeconds",    "g_deathStage",
+        "g_chickens"};
     for (size_t i = 0; i < sizeof passing / sizeof *passing; ++i)
         Test_Check(!(motech_cvar_find(cvars, passing[i])->flags & MOTECH_CVAR_ARCHIVE), passing[i]);
 

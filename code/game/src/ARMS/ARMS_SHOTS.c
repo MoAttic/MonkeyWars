@@ -213,19 +213,25 @@ static R_SmokeStyle smoke_style_of(Pack_SmokeStyle style) {
 static void fill_smoke_profile(R_SmokeStyle style, float scale, float alpha, float life, const float light_rgb[3],
                                const float dark_rgb[3], R_SmokeProfile *out) {
     const bool blast = style == R_SMOKE_STYLE_BLAST;
+    const uint32_t puffs = blast ? 5u : 2u;
+    const float swell_cap = blast ? 0.35f : 0.12f;
+    const float spread = blast ? 0.95f : 0.18f;
+    const float rise = blast ? 0.65f : 0.30f;
+    const float dedup_metres = blast ? 0.90f : 0.30f;
+    const float dedup_seconds = blast ? 0.25f : 0.08f;
     *out = (R_SmokeProfile){.style = style,
-                            .puffs = blast ? 5u : 2u,
+                            .puffs = puffs,
                             .scale = scale,
                             .alpha = alpha,
                             .life_min = fmaxf(0.05f, life * 0.72f),
                             .life_max = life,
-                            .swell = fminf(life * 0.22f, blast ? 0.35f : 0.12f),
-                            .spread = blast ? 0.95f : 0.18f,
-                            .rise = blast ? 0.65f : 0.30f,
+                            .swell = fminf(life * 0.22f, swell_cap),
+                            .spread = spread,
+                            .rise = rise,
                             .cool_seconds = life * 0.25f,
                             .settle_seconds = life * 0.55f,
-                            .dedup_metres = blast ? 0.90f : 0.30f,
-                            .dedup_seconds = blast ? 0.25f : 0.08f};
+                            .dedup_metres = dedup_metres,
+                            .dedup_seconds = dedup_seconds};
     for (int k = 0; k < 3; ++k) {
         const float mid = 0.76f * 0.55f + light_rgb[k] * 0.45f;
         const float end = blast ? 0.50f : 0.72f * 0.70f + light_rgb[k] * 0.30f;
@@ -265,13 +271,14 @@ static void emit_muzzle_smoke(const Pack_WeaponSpec *spec, const Pack_WeaponMode
     }
     if (spec->suppressed || mode->kind == PACK_FIRE_MELEE)
         return;
+    const bool is_projectile = mode->kind == PACK_FIRE_PROJECTILE || mode->kind == PACK_FIRE_HOMING;
     if (mode->kind == PACK_FIRE_BEAM) {
         const float dark[3] = {mode->beam.color[0] * 0.35f, mode->beam.color[1] * 0.35f, mode->beam.color[2] * 0.35f};
         fill_smoke_profile(R_SMOKE_STYLE_VAPOR, 0.26f, 0.32f, 0.65f, mode->beam.color, dark, &profile);
     } else if (mode->kind == PACK_FIRE_EXPLOSIVE || mode->splash_radius > 0.0f) {
         const float light_rgb[3] = {1.00f, 0.84f, 0.60f}, dark_rgb[3] = {0.52f, 0.36f, 0.22f};
         fill_smoke_profile(R_SMOKE_STYLE_WISP, 0.38f, 0.38f, 0.90f, light_rgb, dark_rgb, &profile);
-    } else if ((mode->kind == PACK_FIRE_PROJECTILE || mode->kind == PACK_FIRE_HOMING) && mode->projectile.light.radius > 0.0f) {
+    } else if (is_projectile && mode->projectile.light.radius > 0.0f) {
         const float *c = mode->projectile.light.color;
         const float dark[3] = {c[0] * 0.35f, c[1] * 0.35f, c[2] * 0.35f};
         fill_smoke_profile(R_SMOKE_STYLE_VAPOR, 0.26f, 0.30f, 0.65f, c, dark, &profile);

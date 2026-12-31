@@ -189,11 +189,10 @@ clean.boolean-chain code/renderer/r_interp.c 7
 clean.boolean-chain code/renderer/r_lava_lights.c 1
 clean.boolean-chain code/renderer/r_level_light.c 4
 clean.boolean-chain code/renderer/r_lights.c 2
-clean.boolean-chain code/renderer/r_main.c 14
+clean.boolean-chain code/renderer/r_main.c 13
 clean.boolean-chain code/renderer/r_plugin.c 16
 clean.boolean-chain code/renderer/r_present.c 2
 clean.boolean-chain code/renderer/r_prop_glow.c 2
-clean.boolean-chain code/renderer/r_smoke.c 1
 clean.boolean-chain code/server/sv_console.c 1
 clean.boolean-chain code/server/sv_loop.c 1
 clean.boolean-chain code/server/sv_main.c 1
@@ -209,7 +208,7 @@ clean.boolean-chain code/sys/sys_frame.c 4
 clean.boolean-chain code/sys/sys_game_entry.c 1
 clean.boolean-chain code/sys/sys_gpu_gles3.c 2
 clean.boolean-chain code/sys/sys_gpu_light.h 1
-clean.boolean-chain code/sys/sys_gpu_sdl.c 12
+clean.boolean-chain code/sys/sys_gpu_sdl.c 11
 clean.boolean-chain code/sys/sys_jobs.c 3
 clean.boolean-chain code/sys/sys_live.c 2
 clean.boolean-chain code/sys/sys_live_apply.c 2

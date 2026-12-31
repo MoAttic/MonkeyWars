@@ -426,13 +426,13 @@ static void fx_profiles(void) {
     Test_Check(parse(text, &spec, why) == MOTECH_ERR_FORMAT, "smoke without color is refused");
 
     /* A suppressed weapon may not emit muzzle smoke, though style none is accepted. */
-    Test_Check(parse_use(USED("none", "bullets", "true"), FREE,
+    Test_Check(parse_use(USED("bullets", "bullets", "true"), FED,
                          FX_ARMS_MODE("hitscan", "single", "0",
                                       ",\"fx\":{\"muzzle_smoke\":{\"style\":\"wisp\",\"scale\":0.2,\"alpha\":0.2,"
                                       "\"life\":0.4,\"color\":[1,1,1]}}"),
-                         &spec, why) == MOTECH_ERR_FORMAT,
+                         &spec, why) == MOTECH_ERR_FORMAT && strstr(why, "suppressed") != nullptr,
                "suppressed weapon refuses muzzle smoke");
-    Test_Check(parse_use(USED("none", "bullets", "true"), FREE,
+    Test_Check(parse_use(USED("bullets", "bullets", "true"), FED,
                          FX_ARMS_MODE("hitscan", "single", "0",
                                       ",\"fx\":{\"muzzle_smoke\":{\"style\":\"none\"},"
                                       "\"impact_smoke\":{\"style\":\"dust\",\"scale\":0.2,\"alpha\":0.3,"

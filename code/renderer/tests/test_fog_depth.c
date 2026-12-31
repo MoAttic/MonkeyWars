@@ -68,7 +68,8 @@ int main(void) {
     /* Range-matched enhanced haze: clear foreground at/before near, 0.5 at midpoint, full 1.0 at/past far, softened edges. */
     Test_Check(fog_enhanced(fragment(-6000.0f, FAR_AT, 500.0f), 500.0f, 2500.0f, true) == 0.0f,
                "enhanced haze keeps a clear foreground at near");
-    Test_Check(fog_enhanced(fragment(-6000.0f, FAR_AT, 2500.0f), 500.0f, 2500.0f, true) == 1.0f,
+    Test_Check(same(fog_enhanced(fragment(-6000.0f, FAR_AT, 2500.0f), 500.0f, 2500.0f, true), 1.0f) &&
+                   fog_enhanced(vec2(1.0f, 2500.0f), 500.0f, 2500.0f, true) == 1.0f,
                "enhanced haze reaches full opacity at the authentic far bound");
     Test_Check(same(fog_enhanced(fragment(-6000.0f, FAR_AT, 1500.0f), 500.0f, 2500.0f, true), 0.5f),
                "enhanced haze matches original at the midpoint");

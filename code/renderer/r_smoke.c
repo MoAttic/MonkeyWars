@@ -373,26 +373,38 @@ static bool vec3_finite(const float v[3]) {
     return isfinite(v[0]) && isfinite(v[1]) && isfinite(v[2]);
 }
 
-bool R_Smoke_ValidateProfile(const R_SmokeProfile *p) {
-    if (!p || (unsigned)p->style >= R_SMOKE_STYLES)
+static bool timing_ok(const R_SmokeProfile *p) {
+    if (!positive_finite(p->life_min) || !isfinite(p->life_max))
         return false;
-    if (p->puffs < 1u || p->puffs > R_SMOKE_PUFFS)
+    if (p->life_max < p->life_min || !positive_finite(p->swell))
         return false;
-    if (!positive_finite(p->scale) || !positive_finite(p->alpha) || p->alpha > 1.0f)
+    return nonneg_finite(p->cool_seconds) && nonneg_finite(p->settle_seconds);
+}
+
+static bool motion_ok(const R_SmokeProfile *p) {
+    if (!nonneg_finite(p->spread) || !isfinite(p->rise))
         return false;
-    if (!positive_finite(p->life_min) || !isfinite(p->life_max) || p->life_max < p->life_min)
-        return false;
-    if (!positive_finite(p->swell) || !nonneg_finite(p->spread) || !isfinite(p->rise))
-        return false;
-    if (!nonneg_finite(p->cool_seconds) || !nonneg_finite(p->settle_seconds))
-        return false;
-    if (!nonneg_finite(p->dedup_metres) || !nonneg_finite(p->dedup_seconds))
-        return false;
+    return nonneg_finite(p->dedup_metres) && nonneg_finite(p->dedup_seconds);
+}
+
+static bool colors_ok(const R_SmokeProfile *p) {
     if (!color_ok(p->start_light) || !color_ok(p->start_dark))
         return false;
     if (!color_ok(p->mid_light) || !color_ok(p->mid_dark))
         return false;
     return color_ok(p->end_light) && color_ok(p->end_dark);
+}
+
+bool R_Smoke_ValidateProfile(const R_SmokeProfile *p) {
+    if (!p || (unsigned)p->style >= R_SMOKE_STYLES)
+        return false;
+    if (p->puffs < 1u || p->puffs > R_SMOKE_PUFFS)
+        return false;
+    if (!positive_finite(p->scale) || !positive_finite(p->alpha))
+        return false;
+    if (p->alpha > 1.0f)
+        return false;
+    return timing_ok(p) && motion_ok(p) && colors_ok(p);
 }
 
 const R_SmokeProfile *R_Smoke_ProfileFor(unsigned type) {

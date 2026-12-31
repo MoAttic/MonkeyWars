@@ -126,8 +126,12 @@ static void test_fog(int fill) {
 
     /* FOG OFF unlocks full-arena AI sight even on short-fog levels (e.g. Turok 1 farPlane 300), while walls still block. */
     Test_Check(R_FogSetLevel(R_FOG_LEVEL_OFF), "the fog is Off");
-    Test_Check(isinf(Nav_SightLimit(&bot_players[1])) && sees() && notices(),
+    Test_Check(isinf(Nav_SightLimit(&bot_players[1])) && sees(),
                "with FOG OFF bots see across the full unfogged arena past short farPlane");
+    Bot_SetPosition(1, 0.0f, -1200.0f);
+    bot_brains[0].target = NULL;
+    Test_Check(sees() && notices(),
+               "with FOG OFF bots acquire targets past short farPlane and short level haze");
     bot_wall_x = 10.0f;
     Bot_SetPosition(1, 20.0f, -2500.0f);
     Test_Check(!sees(), "walls still block line of sight when FOG is OFF");

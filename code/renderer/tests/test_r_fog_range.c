@@ -80,13 +80,13 @@ static void test_level_fog(void) {
 
     /* Short-fog level (such as Turok 1): Off unlocks full arena sight, Original and Enhanced respect the short range. */
     R_RigSet(&turok1_short);
-    Test_Check(R_FogSetLevel(R_FOG_LEVEL_OFF) && isinf(R_FogVisibleRange(0.85f, NEAR_CLIP, SHORT_FAR_CLIP)),
+    Test_Check(R_FogSetLevel(R_FOG_LEVEL_OFF) && isinf(R_FogVisibleRange(FOG_START, NEAR_CLIP, SHORT_FAR_CLIP)),
                "Off unlocks full arena sight on short-fog levels");
     Test_Check(R_FogSetLevel(R_FOG_LEVEL_LINEAR) &&
-                   close_to(R_FogVisibleRange(0.85f, NEAR_CLIP, SHORT_FAR_CLIP), 150.0f + HIDDEN * 400.0f),
+                   close_to(R_FogVisibleRange(FOG_START, NEAR_CLIP, SHORT_FAR_CLIP), 150.0f + HIDDEN * 400.0f),
                "Original respects the authentic short-fog level range");
     Test_Check(R_FogSetLevel(R_FOG_LEVEL_ENHANCED) &&
-                   close_to(R_FogVisibleRange(0.85f, NEAR_CLIP, SHORT_FAR_CLIP), 150.0f + ENHANCED_HIDDEN * 400.0f),
+                   close_to(R_FogVisibleRange(FOG_START, NEAR_CLIP, SHORT_FAR_CLIP), 150.0f + ENHANCED_HIDDEN * 400.0f),
                "Enhanced respects the authentic short-fog level range");
 
     Test_Check(R_FogSetLevel(R_FOG_LEVEL_LINEAR), "Original");

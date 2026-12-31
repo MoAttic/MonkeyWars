@@ -514,7 +514,9 @@ static bool throws(Pack_FireKind kind) {
  */
 static bool flashes(const Pack_WeaponMode *mode) {
     const bool smoke = mode->muzzle_smoke.style != PACK_SMOKE_UNSET && mode->muzzle_smoke.style != PACK_SMOKE_NONE;
-    return mode->muzzle_fx.seconds > 0.0f || mode->muzzle_light.radius > 0.0f || mode->beam.seconds > 0.0f || smoke;
+    const bool flash = mode->muzzle_fx.seconds > 0.0f || mode->muzzle_light.radius > 0.0f;
+    const bool beam = mode->beam.seconds > 0.0f;
+    return flash || beam || smoke;
 }
 
 /**

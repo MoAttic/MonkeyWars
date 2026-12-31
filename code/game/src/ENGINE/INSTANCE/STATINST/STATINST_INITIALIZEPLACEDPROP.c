@@ -76,12 +76,12 @@ void Statinst_InitializePlacedProp(PlacedProp *prop, PackedPlacedPropDefinition 
     model = ((PropGeometry *)(prop->model));
 #line 78
     model->radiusSquared = (u32)(model->radius * model->radius);
-    x = (f32)(record->cellX * spacing);
+    x = (f32)record->cellX * spacing;
     position.x = x;
     if ((u32)record->placement & 0x10U) {
         position.x = -x;
     }
-    z = (f32)(record->cellZ * spacing);
+    z = (f32)record->cellZ * spacing;
     position.z = z;
     if ((u32)record->placement & 0x20U) {
         position.z = -z;

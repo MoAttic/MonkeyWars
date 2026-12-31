@@ -817,7 +817,7 @@ static void draw_shadow_only(LevelActor *object, GameplayCamera *camera, void *m
         TextLoad_ResetTextureCache();
         context.drawModel = 1;
         context.camera = camera;
-        context.view = (void *)variant;
+        context.view = (void **)variant;
         context.pad = 0;
         draw_actor(object, &context);
     }
@@ -901,7 +901,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
     }
     context.drawModel = 1;
     ((context.camera) = (camera));
-    ((context.view) = ((void *)first));
+    ((context.view) = ((void **)first));
     context.pad = 0;
     draw_actor(object, &context);
 #line 710

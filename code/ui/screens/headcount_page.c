@@ -32,11 +32,8 @@ enum { PAGE_NODES = STEEL_SQUARE_NODES + STEEL_SLOT_NODES * COM_SEAT_MAX + OTHER
 /** The room of a full row of slots and the gap between two of them, in pixels of the reference window. */
 static constexpr float ROW_WIDE = 984.0f, SLOT_GAP = 15.0f;
 
-/** The most slots of a line. */
-enum { ROW_COLUMNS = 8 };
-
-/** The width of every slot, whatever the number in its row: the one of which a full line fills the room. */
-static constexpr float SLOT_WIDE = (ROW_WIDE - (float)(ROW_COLUMNS - 1) * SLOT_GAP) / (float)ROW_COLUMNS;
+/** The slots with which a row reaches the whole room of a line, and the most slots of a line. */
+enum { ROW_GROWS = 4, ROW_COLUMNS = 8 };
 
 /** The rows of cells between the top of the row that turns and its slots. */
 static constexpr float ROW_CLEAR = 2.0f;
@@ -140,18 +137,20 @@ static void add_slot(MwuiCells cells, const SteelSlot *kind) {
 }
 
 /**
- * Appends a row of warriors, whose lines each stand in the middle of the page.
+ * Appends a row of warriors, whose lines each stand in the middle of the page. It grows to the whole room of a line with slots of one
+ * width, and past that it fills the room with slimmer slots until a line is full.
  * @param look How it stands.
  * @param kind Who is in it.
  * @param count How many.
  */
 static void add_row(const RowLook *look, const SteelSlot *kind, int count) {
-    const float pitch = SLOT_WIDE + SLOT_GAP;
+    const int across = count < ROW_GROWS ? ROW_GROWS : count < ROW_COLUMNS ? count : ROW_COLUMNS;
+    const float pitch = (ROW_WIDE + SLOT_GAP) / (float)across;
     for (int i = 0; i < count; i++) {
         const int line = i / ROW_COLUMNS, left_over = count - line * ROW_COLUMNS;
         const int in_line = left_over < ROW_COLUMNS ? left_over : ROW_COLUMNS;
         const float left = STEEL_MIDDLE + pitch * ((float)(i % ROW_COLUMNS) - 0.5f * (float)in_line) + 0.5f * SLOT_GAP;
-        MwuiCells cells = Steel_Px(left, 0.0f, left + SLOT_WIDE, 0.0f);
+        MwuiCells cells = Steel_Px(left, 0.0f, left + pitch - SLOT_GAP, 0.0f);
         cells.y = (float)look->top[line];
         cells.h = (float)look->high;
         add_slot(cells, kind);

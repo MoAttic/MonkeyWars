@@ -245,9 +245,21 @@ static void check_steel(void) {
     }
 }
 
-/** Checks the slots on show: one for each warrior, all of one width, none over another, and each line of them in the middle. Gives how
- * many there are. */
-static int check_slots(void) {
+/** The width of a slot and of its row by the number of warriors of one kind, from 1 to 8, in pixels of the reference window. A longer
+ * row has the slots of a row of 8. */
+static const struct {
+    float slot, row;
+} k_widths[] = {{234.75f, 234.75f}, {234.75f, 484.5f}, {234.75f, 734.25f}, {234.75f, 984.0f},
+                {184.8f, 984.0f},   {151.5f, 984.0f},  {127.714f, 984.0f}, {109.875f, 984.0f}};
+
+/** Tells whether a box is so wide. The layout puts each edge on a whole pixel, so a width is off by less than one. */
+static bool wide(float x0, float x1, float want) {
+    return fabsf(x1 - x0 - want) <= 1.0f;
+}
+
+/** Checks the slots on show, the humans and then the bots: one for each warrior, as wide as its row asks, none over another, and each
+ * line of them in the middle. Gives how many there are. */
+static int check_slots(int humans, int bots) {
     MwuiRect before = {0};
     float from = 0.0f;
     int slots = 0;
@@ -258,8 +270,8 @@ static int check_slots(void) {
             continue;
         }
         Test_Check(at.x0 >= 466.0f && at.x1 <= 1454.0f && at.y0 > 300.0f && at.y1 < 720.0f, "a slot stands between the arrows");
-        /* The layout puts each edge on a whole pixel, so a width is off by less than one. */
-        Test_Check(fabsf(at.x1 - at.x0 - 109.875f) <= 1.0f, "a slot is as wide in a row of one as in a full one");
+        const int in_row = slots < humans ? humans : bots;
+        Test_Check(in_row > 0 && wide(at.x0, at.x1, k_widths[(in_row < 8 ? in_row : 8) - 1].slot), "a slot is as wide as its row asks");
         const bool same_line = slots > 0 && at.y0 == before.y0;
         Test_Check(slots == 0 || (same_line ? at.x0 > before.x1 : at.y0 > before.y1), "and beside or under the one before");
         Test_Check(slots == 0 || same_line || centred((MwuiRect){from, 0.0f, before.x1, 0.0f}), "a line of slots stands in the middle");
@@ -384,11 +396,39 @@ static void check_clicks(HeadcountStep step) {
     }
 }
 
+/** Checks the width of one row and of each of its slots. Its slots are those after so many others. */
+static void check_width(int after, int count) {
+    float x0 = 1920.0f, x1 = 0.0f;
+    int slots = 0;
+    for (int i = 0; i < s_box_count; i++) {
+        const MwuiNode *node = s_boxes[i].node;
+        const MwuiRect at = s_boxes[i].rect;
+        if (node->kind != MWUI_FILL || node->stays || node->fade_down || after-- > 0 || slots == count) {
+            continue;
+        }
+        Test_Check(wide(at.x0, at.x1, k_widths[count - 1].slot), "up to 4 the slots keep one width, and up to 8 they get slimmer");
+        x0 = fminf(x0, at.x0);
+        x1 = fmaxf(x1, at.x1);
+        slots++;
+    }
+    Test_Check(slots == count && wide(x0, x1, k_widths[count - 1].row), "a row grows up to 4 and holds the whole width up to 8");
+}
+
+/** The rows of humans and of bots from 1 to 8. */
+static void check_widths(void) {
+    for (int count = 1; count <= 8; count++) {
+        (void)open_on(&k_most_humans, (Headcount){count, 0}, HEADCOUNT_STEP_HUMANS);
+        check_width(0, count);
+        (void)open_on(&k_most_humans, (Headcount){1, count}, HEADCOUNT_STEP_BOTS);
+        check_width(1, count);
+    }
+}
+
 /** Every count of a full match on both steps: its symbols, its words and its arrows. */
 static void check_every_picture(const HeadcountLimits *limits) {
     for (int humans = limits->min_humans; humans <= limits->max_humans; humans++) {
         Test_Check(open_on(limits, (Headcount){humans, 0}, HEADCOUNT_STEP_HUMANS) == HEADCOUNT_ID_HUMANS, "an open starts on the humans");
-        Test_Check(check_slots() == humans && pictures(UI_ART_FIGURE) == humans && pictures(UI_ART_SKULL) == 0,
+        Test_Check(check_slots(humans, 0) == humans && pictures(UI_ART_FIGURE) == humans && pictures(UI_ART_SKULL) == 0,
                    "only the humans are drawn, and no free place");
         Test_Check(count_of(humans, "HUMAN") && !count_of(0, "BOT") && !row_of(HEADCOUNT_ID_BOTS), "and nothing speaks of bots yet");
         Test_Check(lit(UI_ART_ARROW_LEFT, HEADCOUNT_ID_HUMANS) == (humans > limits->min_humans) &&
@@ -403,7 +443,7 @@ static void check_every_picture(const HeadcountLimits *limits) {
             }
             Test_Check(open_on(limits, count, HEADCOUNT_STEP_BOTS) == HEADCOUNT_ID_BOTS && !row_of(HEADCOUNT_ID_HUMANS),
                        "the bots take the cursor from the humans");
-            Test_Check(check_slots() == humans + bots && pictures(UI_ART_FIGURE) == humans && pictures(UI_ART_SKULL) == bots,
+            Test_Check(check_slots(humans, bots) == humans + bots && pictures(UI_ART_FIGURE) == humans && pictures(UI_ART_SKULL) == bots,
                        "each warrior has the symbol of its kind");
             const MwuiBox *upper = count_of(humans, "HUMAN"), *under = count_of(bots, "BOT");
             Test_Check(upper && under && centred(upper->rect) && centred(under->rect) && under->rect.y0 > upper->rect.y0 &&
@@ -490,6 +530,7 @@ int main(void) {
     UI_ScreensHeadcount();
     Test_Check(s_def.build && s_def.type == &UI_SCREEN_CONSOLE, "the screen has the doors and the sounds of a steel console");
     check_steel();
+    check_widths();
     check_clicks(HEADCOUNT_STEP_HUMANS);
     check_clicks(HEADCOUNT_STEP_BOTS);
     for (size_t i = 0; i < sizeof modes / sizeof modes[0]; i++) {

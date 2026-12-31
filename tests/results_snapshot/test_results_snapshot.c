@@ -9,6 +9,7 @@
 #include "COMMON/EFFECTRENDER.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
+#include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -26,6 +27,8 @@ struct Shared_Game g_gameSettings;
 LevelGoal g_currentResultMode;
 struct Profile g_localPlayerProfiles[IN_PLAYERS];
 struct PlayerSettingsOptionRow g_characterPortraitRecords[ROSTER];
+static const char *s_lord = "LORD OF THE DEAD";
+struct ResultsHeadingCharacter g_resultCharacterHeadings[ROSTER] = {[6] = {.name = (void *)&s_lord}};
 int g_playerHitCounts[COM_SEAT_MAX];
 int g_playerCountedShots[28];
 int g_resultAchievementBadgeImages[52];
@@ -277,8 +280,18 @@ static void pack_bot(void) {
     match(RESULTS_GOAL_DEATHMATCH);
     bot(7, "Scout Of", EASY, 3)->look = 1;
     G_ResultsSnapshot(&view);
-    order(&view, (const char *const[]){"SCOUT OF THE YA", nullptr});
+    order(&view, (const char *const[]){"SCOUT OF THE YARD", nullptr});
     Test_Check(view.seat[0].portrait == PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST, "the picture of the pack");
+}
+
+/** A champion stands in the table under the whole name of its character, and the same fighter as a bot under its costume's. */
+static void champion(void) {
+    ResultsView view;
+    match(RESULTS_GOAL_DEATHMATCH);
+    bot(6, "MAGGOT", HARD, 3)->controlMode = 2;
+    bot(7, "MAGGOT", HARD, 2)->character = 6;
+    G_ResultsSnapshot(&view);
+    order(&view, (const char *const[]){"LORD OF THE DEAD", "MAGGOT", nullptr});
 }
 
 /** Eight seats with the lowest and highest frags, a perfect hit rate and a level name that fills its bytes. */
@@ -341,6 +354,7 @@ static void new_modes(void) {
 int main(void) {
     new_modes();
     pack_bot();
+    champion();
     full_table();
     every_seat();
     quickmatch();

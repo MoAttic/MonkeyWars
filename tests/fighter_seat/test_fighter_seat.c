@@ -5,6 +5,7 @@
 
 #include "TYPES.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
@@ -14,6 +15,8 @@
 enum { ROSTER = 19, PICTURE_FIRST = 20 };
 
 struct PlayerSettingsOptionRow g_characterPortraitRecords[ROSTER];
+static const char *s_adon = "ADON", *s_lord = "LORD OF THE DEAD";
+struct ResultsHeadingCharacter g_resultCharacterHeadings[ROSTER] = {[5] = {.name = (void *)&s_adon}, [6] = {.name = (void *)&s_lord}};
 
 static jmp_buf s_fatal;
 
@@ -53,6 +56,21 @@ static void pack(void) {
     Test_Check(Fighter_Portrait(&record) == PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST, "the pack picture");
 }
 
+/** A boss or a champion shows under the name of its character, whatever its costume is called. A bot keeps that name. */
+static void boss(void) {
+    Shared_PlayerSettingsRecord record = {.character = 5, .name = "SEEKER"};
+    Test_Check(strcmp(Fighter_Label(&record), "SEEKER") == 0, "a bot shows under the name of its costume");
+    record.controlMode = 2;
+    Test_Check(strcmp(Fighter_Label(&record), "ADON") == 0, "a champion shows under the name of its character");
+    record.controlMode = 1;
+    record.character = 6;
+    Test_Check(strcmp(Fighter_Label(&record), "LORD OF THE DEAD") == 0, "a boss has its name in full");
+    Shared_PlayerSettingsRecord beast = {.character = 15, .controlMode = 2, .name = "WARCLUBS"};
+    Test_Check(strcmp(Fighter_Label(&beast), "WARCLUBS") == 0, "a character off the roster has the name of its seat");
+    Fighter_Seat(&record, PACK_CHARACTER_FIRST);
+    Test_Check(strcmp(Fighter_Label(&record), "Scout Of The Yard") == 0, "a champion of a pack has its title in full");
+}
+
 /** A number that names nobody stops the game and leaves the seat as it was. */
 static void nobody(void) {
     static const int numbers[] = {-1, 19, PACK_CHARACTER_FIRST - 1, PACK_CHARACTER_FIRST + 1, PACK_CHARACTER_LAST};
@@ -72,6 +90,7 @@ int main(void) {
     }
     cartridge();
     pack();
+    boss();
     nobody();
     return 0;
 }

@@ -28,7 +28,7 @@ enum {
 enum { RESULTS_REWARD_CAPACITY = 64 };
 
 /** Limits of the snapshot. The table has a row for every seat of a match, humans and bots. */
-enum { RESULTS_MAX_SEATS = COM_SEAT_MAX,RESULTS_NAME_CAPACITY = 16, RESULTS_TITLE_CAPACITY = 32, RESULTS_LEVEL_CAPACITY = 64,
+enum { RESULTS_MAX_SEATS = COM_SEAT_MAX,RESULTS_NAME_CAPACITY = 20, RESULTS_TITLE_CAPACITY = 32, RESULTS_LEVEL_CAPACITY = 64,
        RESULTS_SAVE_CAPACITY = 32, RESULTS_MAX_MEDALS = 2, RESULTS_AWARD_CAPACITY = 24 };
 
 /** Draw alphas of the cartridge results page, of 255, as ScenarioSetup_FillResultRows sets them. */

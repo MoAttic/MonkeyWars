@@ -12,7 +12,8 @@ enum { FIGHTER_BODY_CHARACTER = 1 };
  * pack character the name too, cut to 8 bytes. It stops the game on a number that names nobody. */
 void Fighter_Seat(struct Shared_PlayerSettingsRecord *record, int number);
 int Fighter_Number(const struct Shared_PlayerSettingsRecord *record);
-/* The name to show: the title of a pack character in full, else the name of the record. */
+/* The name to show: the title of a pack character in full, the name of the character for a boss or a champion, which is a seat
+ * with a control mode, else the name of the record. A pack that leaves takes its title with it. */
 const char *Fighter_Label(const struct Shared_PlayerSettingsRecord *record);
 /* The portrait number for UI_PortraitKey: an archive record, or 10000 plus the number of a pack character. */
 int Fighter_Portrait(const struct Shared_PlayerSettingsRecord *record);

@@ -273,9 +273,10 @@ static bool results_seat(int slot, ResultsSeat *seat) {
             (void)fprintf(stderr, "results: bot in slot %d has difficulty %d\n", slot, record->team);
             return false;
         }
-        /* The record name may fill its bytes with no terminator, a pack title ends. */
-        const size_t room = record->look ? sizeof seat->name - 1 : sizeof record->name;
-        Com_Text(seat->name, sizeof seat->name, "%.*s", (int)room, Fighter_Label(record));
+        /* The record name may fill its bytes with no terminator. A pack title and the name of a boss end. */
+        const char *label = Fighter_Label(record);
+        const size_t room = label == (const char *)record->name ? sizeof record->name : sizeof seat->name - 1;
+        Com_Text(seat->name, sizeof seat->name, "%.*s", (int)room, label);
         for (char *at = seat->name; *at != '\0'; at++) {
             *at = (char)toupper((unsigned char)*at);
         }

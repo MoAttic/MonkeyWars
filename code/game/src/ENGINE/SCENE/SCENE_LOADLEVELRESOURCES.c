@@ -26,6 +26,9 @@ extern CNavData g_navigationGraph;
 #include "COMMON/LEVEL.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "PORT/CHICKEN.H"
+#include "PORT/FIGHTER_SEAT.H"
+#include "assets/pack_additive.h"
+#include "qcommon/com_format.h"
 #include "SCENE/SCENEFONTRESOURCES.H"
 #include "SCENE/SCENEACTORRESOURCES.H"
 #include "SCENE/SCENERESOURCES.H"
@@ -294,16 +297,19 @@ static void reset_scene_pools(Shared_World *world) {
     Hud_StartPanelMovers(&g_gameSession.hud);
 }
 
-/* Shows the status bar the control mode of a player asks for. */
-static void start_status_bar(SharedPlayer *player) {
+void Scene_StartStatusBar(SharedPlayer *player) {
+    /* The gauges keep their words, since a live refresh of the packs takes the title of a pack character away. */
+    static char names[2][sizeof ((Pack_Character *)nullptr)->title];
     const u8 statusBarKind = player->record->controlMode;
     if (statusBarKind == 0) {
         return;
     }
     if (statusBarKind == 1) {
-        OnScreen_StartFirstStatusBar(&g_gameSession.hud, player, (void *)player->record->name);
+        Com_Text(names[0], sizeof names[0], "%s", Fighter_Label(player->record));
+        OnScreen_StartFirstStatusBar(&g_gameSession.hud, player, names[0]);
     } else if (statusBarKind == 2) {
-        OnScreen_StartSecondStatusBar(&g_gameSession.hud, player, player->record->name);
+        Com_Text(names[1], sizeof names[1], "%s", Fighter_Label(player->record));
+        OnScreen_StartSecondStatusBar(&g_gameSession.hud, player, names[1]);
     }
     if (player->record->character == 11) {
         OnScreen_StartFirstStatusBar(&g_gameSession.hud, player, g_firstStatusBarTarget);
@@ -320,7 +326,7 @@ static void start_players(void) {
             Nav_ResetPlayerState(((s32 *)(player->aiController)));
         }
         if (g_matchRoundCounters.enabled != 0) {
-            start_status_bar(player);
+            Scene_StartStatusBar(player);
         }
     }
 }

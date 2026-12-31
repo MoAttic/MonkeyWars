@@ -9,10 +9,12 @@
 #include "PORT/GAME_FAIL.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/REQUESTRECAT10.H"
+#include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "assets/pack_cast.h"
 
 extern struct PlayerSettingsOptionRow g_characterPortraitRecords[];
+extern struct ResultsHeadingCharacter g_resultCharacterHeadings[]; /* by roster row */
 
 /** The last character number of the cartridge, and the bytes of a pack name a record takes. */
 enum { SEAT_CARTRIDGE_LAST = 18, SEAT_NAME_BYTES = 8 };
@@ -40,7 +42,11 @@ int Fighter_Number(const Shared_PlayerSettingsRecord *record) {
 
 const char *Fighter_Label(const Shared_PlayerSettingsRecord *record) {
     if (!record->look) {
-        return (const char *)record->name;
+        /* A bot is named after its costume, so a hard Adon is HUNTRESS. A boss is who it is in every costume. The two characters
+         * off the roster have one name alone, which their seat holds. */
+        const bool boss = record->controlMode != 0 && Fighter_OnRoster(record->character);
+        return boss ? *(const char *const *)g_resultCharacterHeadings[Fighter_RosterRow(record->character)].name
+                    : (const char *)record->name;
     }
     const Pack_Character *character = Pack_CastByNumber(Fighter_Number(record));
     if (!character) {

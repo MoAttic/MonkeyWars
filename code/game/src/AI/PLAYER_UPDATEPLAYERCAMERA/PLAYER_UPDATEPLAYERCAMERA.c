@@ -349,7 +349,7 @@ static void clear_kill_history(SharedPlayer *player) {
 /* Draws the name of one victim in the ticker, left of the names before it, and fades it. */
 static void draw_kill_name(const HudPass *hud, s32 slot, f32 x, f32 y, f32 *priorWidth) {
     SharedPlayer *const player = hud->player;
-    char text[16];
+    char text[sizeof "LORD OF THE DEAD"]; /* the longest name of the cartridge */
     f32 nameZoom = 1.0f;
     s32 indent = 0;
     if (g_frontendCurrentVideoModeIndex == 0 && g_gameSession.players->active.count == 1) {

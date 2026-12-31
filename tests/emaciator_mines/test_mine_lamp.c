@@ -4,6 +4,8 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WORLD.H"
@@ -21,10 +23,11 @@ enum { GREEN = DIRECTORY + MINE_LAMP_GREEN + SECTION, RED = DIRECTORY + MINE_LAM
 GameSession g_gameSession;
 Shared_World g_world;
 s32 g_lightingBufferIndex;
-char s_particleModelResourceTag, g_simpPartModelsIndexText, s_simpPartModelText[32];
+char s_particleModelResourceTag, g_simpPartModelsIndexText;
+const char s_simpPartModelText[16] = "";
 
 static u32 requested, queued;
-static void *resident = &resident;
+static void *resident = (void *)&resident;
 static s32 table = 1;
 
 s32 Scene_GetIndexedModelResource(Shared_World *world, s32 type) {
@@ -35,7 +38,7 @@ void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size, u32 mode,
                             const char *spare, u32 direct) {
     (void)unused, (void)source, (void)size, (void)mode, (void)owner, (void)tag, (void)spare, (void)direct;
     requested = key;
-    return &resident;
+    return (void *)&resident;
 }
 s32 GetDirectoryEntry(s32 *directory, s32 bank, s32 level) {
     (void)directory, (void)level;
@@ -57,7 +60,9 @@ void Cache_UnlockResource(void *cache, void *resource) { (void)cache, (void)reso
 void Geometry_ModelKeyRegisterIndexedVariant(uint32_t key, int32_t resource, uint32_t variant) {
     Test_Check(key == (uint32_t)resource + SECTION && variant == 0, "a section is registered under its model");
 }
-void Geometry_ExpandModelWithSentinel(void) {}
+void Geometry_ExpandModelWithSentinel(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
+    (void)argument, (void)loadRequest;
+}
 void Geometry_QueueModelInstance(void **resource, void *matrix, s32 textures, void *lights, void *lit, s32 variation,
                                  uint64_t caster) {
     (void)resource, (void)matrix, (void)textures, (void)lights, (void)lit, (void)variation, (void)caster;

@@ -167,9 +167,7 @@ static void build_world(void) {
     g_navigationGraph.m_nNavNodes = NODES;
     g_navigationGraph.m_pusNavLinks = links;
     g_navigationGraph.m_nNavLinks = LINKS;
-    static __typeof__(*g_gameSession.menu) players;
-    players.m_ActiveList.count = 1;
-    g_gameSession.menu = &players;
+    g_gameSession.menu->m_ActiveList.count = 1;
     g_gameSettings.local = 1;
     const f32 size[3] = {2.0f, 2.0f, 2.0f};
     memcpy(s_definition + 0xFC, size, sizeof size);

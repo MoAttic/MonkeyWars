@@ -12,6 +12,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/HUMAN_SEAT.H"
+#include "PORT/TRIAL_PARTNER.H"
 
 /** The play modes that count falls: always, and in a run (TRIALS/TRIALS_MATCH.H) for a boss alone. */
 enum { FALLS_MODE_TRIAL = 1, FALLS_MODE_CAMPAIGN = 4, FALLS_MODE_RUN = 5 };
@@ -41,6 +42,29 @@ static inline void Trial_TakeFall(CPlayerPool *pool, SharedPlayer *fallen) {
             player->laps--;
         }
     }
+}
+
+/**
+ * Finds whose falls the view of a player counts. A bot has no falls of its own to lose, so the view of a partner counts those of the
+ * people it plays with.
+ * @param pool The players of the match.
+ * @param viewer The player of the view.
+ * @return The person who holds the count, or nullptr when no fall of the side of this player loses the match.
+ */
+static inline const SharedPlayer *Trial_FallsHolder(const CPlayerPool *pool, const SharedPlayer *viewer) {
+    if (!Trial_CountsFalls()) {
+        return nullptr;
+    }
+    if (Player_IsHumanSeat(viewer)) {
+        return viewer;
+    }
+    const SharedPlayer *const players = (const SharedPlayer *)pool->m_Players;
+    for (int i = 0; Seat_CountsTogether(viewer->record) && i < pool->count; i++) {
+        if (Seat_CountsTogether(players[i].record) && Player_IsHumanSeat(&players[i])) {
+            return &players[i];
+        }
+    }
+    return nullptr;
 }
 
 #endif

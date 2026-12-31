@@ -99,6 +99,7 @@ static void open_menu(Menu *menu, int count, SharedPlayer *player) {
     menu->menu.entries = menu->entries;
     menu->menu.count = count;
     menu->menu.selectionPlayer = player;
+    menu->menu.context = &s_camera;
 }
 
 static void case_respawn(void) {
@@ -113,6 +114,11 @@ static void case_respawn(void) {
     open_menu(&setup, DEATH_ENTRIES, NULL);
     Player_ConfigurePlayerMenuFlags(&setup.menu, NULL);
     Test_Check(setup.entries[2].flags == SHOWN, "no player still shows the prompt");
+    s_players[0].computerControlled = 1;
+    open_menu(&setup, DEATH_ENTRIES, &s_players[0]);
+    setup.entries[2].flags = SHOWN;
+    Player_ConfigurePlayerMenuFlags(&setup.menu, NULL);
+    Test_Check((setup.entries[2].flags & SHOWN) == 0, "the view of a bot has no prompt");
     s_players[0].computerControlled = 0;
     s_players[0].lapTimer = 74;
     Test_Check(Player_UpdatePlayerRespawnDelay(&menu, NULL) == 0 && s_placed == 0,

@@ -49,8 +49,8 @@ int Cinema_IsSequenceActive(void) {
 int Cinema_IsSequenceInWindow(void) {
     return 0;
 }
-void Menu_InitMenuMessageList(void *list) {
-    Test_Check(list == (void *)&cameras[0].messageList, "the messages of the passed camera are cleared");
+void Menu_ClearMenuItemList(MessageList *list) {
+    Test_Check(list == &cameras[0].messageList, "the dialogs of the passed camera are freed");
     ++cleared_messages;
 }
 void Gsky_ResetFadeState(void *camera) {

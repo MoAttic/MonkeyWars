@@ -54,7 +54,7 @@ target_link_libraries(test_split_dialog PRIVATE motech_viewport motech_core mote
 add_test(NAME split_dialog COMMAND test_split_dialog)
 set_tests_properties(split_dialog PROPERTIES LABELS unit TIMEOUT 10)
 
-# test_dialog_handlers runs the real tables of the six match dialogs. The other functions of its units go with their sections.
+# test_dialog_handlers runs the real tables of the three match dialogs. The other functions of its units go with their sections.
 set(handler_units "${game}/DATA/NATIVE/dialogs.c" "${game}/MENU/PAK/MENU/MENU_DRAWMENUMODEL.c"
     "${game}/MENU/PAK/MENU/MENU_CREATEMENUFROMPARAMETERS.c" "${game}/MENU/PAK/MENU/MENU_DRAWANIMATEDMENUSPRITE.c"
     "${game}/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c" "${game}/MENU/ITEMS/PLAYER/PLAYER_CONFIGUREPLAYERMENUFLAGS.c"

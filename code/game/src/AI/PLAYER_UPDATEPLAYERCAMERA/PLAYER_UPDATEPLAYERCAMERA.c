@@ -303,9 +303,9 @@ static void draw_lives(const HudPass *hud) {
     HUD_ANCHOR_END();
 }
 
-static void draw_trial_falls(const HudPass *hud) {
+static void draw_trial_falls(const HudPass *hud, const SharedPlayer *holder) {
     const SharedPlayer *const player = hud->player;
-    s32 falls = player->laps - 1;
+    s32 falls = holder->laps - 1;
     if (falls < 0) {
         falls = 0;
     }
@@ -497,10 +497,11 @@ static void draw_second_counter(const HudPass *hud) {
 }
 
 static void draw_counters(const HudPass *hud) {
+    const SharedPlayer *const holder = Trial_FallsHolder(&g_gameSession.menu[0], hud->player);
     if (g_gameSettings.local == 0) {
         draw_lives(hud);
-    } else if (Trial_CountsFalls() && Player_IsHumanSeat(hud->player)) {
-        draw_trial_falls(hud);
+    } else if (holder != nullptr) {
+        draw_trial_falls(hud, holder);
     }
     if (hudRules()->state == 0 && g_gameSettings.local != 0) {
         draw_score(hud);

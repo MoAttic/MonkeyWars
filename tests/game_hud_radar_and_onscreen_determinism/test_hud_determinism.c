@@ -14,6 +14,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
+#include "PORT/TRIAL_FALLS.H"
 #include "ONSCRN/HUD_DRAW.H"
 
 #include <math.h>
@@ -58,6 +59,7 @@ typedef struct Run {
 } Run;
 
 static SharedPlayer s_players[PLAYERS];
+static bool s_watched_bots; /* bots play the seats of the next match, each seen from its own view */
 static Shared_PlayerSettingsRecord *const s_records = g_gameSettings.playerSettings;
 static GameplayCamera s_cameras[PLAYERS];
 static Com_ViewRect s_rects[SPLIT_COMBO_MAX_VIEWS];
@@ -156,6 +158,9 @@ static void seat_players(const Run *run) {
         g_gameSettings.counters.counts[v] = 2 + v;
         player->record = record;
         player->view = &s_cameras[v];
+        player->computerControlled = s_watched_bots;
+        record->locked = s_watched_bots;
+        record->watched = s_watched_bots;
         player->health = (100 - 7 * v) * 256;
         for (int ammo = 0; ammo < 3; ++ammo) {
             player->ammo[ammo] = (s16)(10 + 17 * ammo + v);
@@ -985,6 +990,122 @@ static void check_matrix(void) {
     }
 }
 
+/** Draws the HUD of one player of a room of a run. Gives the digit of its falls counter, which is drawn right before the skull, or
+ * nullptr when the view has no counter. */
+static const HudRecord *falls_drawn(int seat) {
+    enum { SKULL = 502, VIEWS = 2 };
+    Hud_RecordClear();
+    Hud_FrameOpen();
+    Hud_PanelBegin(VIEWS, seat, s_rects[seat].left, s_rects[seat].top, s_rects[seat].width, s_rects[seat].height);
+    Player_DrawHeadsUpDisplay(&s_players[seat], &s_cameras[seat]);
+    Hud_PanelEnd(VIEWS);
+    direct_close();
+    for (size_t i = 1; i < g_hudRecording.count; ++i) {
+        if (g_hudRecording.records[i].kind == HUD_RECORD_IMAGE && g_hudRecording.records[i].resource == SKULL) {
+            return &g_hudRecording.records[i - 1];
+        }
+    }
+    return nullptr;
+}
+
+/** Whether two draws show the same digit. */
+static bool same_digit(const HudRecord *a, const HudRecord *b) {
+    return a->resource == b->resource && a->entry == b->entry && memcmp(a->uv, b->uv, sizeof a->uv) == 0;
+}
+
+/** A boss room of a run counts the falls of the people. The view of their partner shows that count, and a bot of no side none. */
+static void check_watched_falls(void) {
+    enum { PERSON, PARTNER, FALLS_LEFT = 4 };
+    const Run run = {640, 480, 480, 360, 2, 60, 1};
+    CPlayerPool *const pool = &g_gameSession.menu[0];
+    reset(&run, 0xA5);
+    seat_players(&run);
+    Test_Roles(ROLES_NONE);
+    g_gameSettings.controllerMode = FALLS_MODE_RUN;
+    pool->m_Players = s_players;
+    pool->count = 2;
+    s_records[PERSON].enabled = s_records[PARTNER].enabled = 1;
+    s_records[PARTNER].locked = s_records[PARTNER].watched = 1;
+    s_records[PARTNER].partner = PARTNER_CHOSEN;
+    s_players[PARTNER].computerControlled = 1;
+    s_players[PERSON].laps = FALLS_LEFT;
+
+    const HudRecord *shown = falls_drawn(PERSON);
+    Test_Check(shown != nullptr, "the view of a person shows the falls");
+    const HudRecord person = *shown;
+    shown = falls_drawn(PARTNER);
+    Test_Check(shown != nullptr && same_digit(shown, &person), "the view of its partner shows the same falls");
+    Trial_TakeFall(pool, &s_players[PERSON]);
+    shown = falls_drawn(PARTNER);
+    Test_Check(shown != nullptr && !same_digit(shown, &person), "a fall of the person moves the counter of the partner");
+
+    s_records[PARTNER].partner = PARTNER_NONE;
+    Test_Check(falls_drawn(PARTNER) == nullptr, "a watched bot of the other side has no falls to count");
+    g_gameSettings.controllerMode = FALLS_MODE_TRIAL;
+    Test_Check(falls_drawn(PERSON) != nullptr && falls_drawn(PARTNER) == nullptr, "nor has a bot in a Trial of one player");
+    g_gameSettings.controllerMode = 0;
+    Test_Check(falls_drawn(PERSON) == nullptr, "a plain match counts no falls");
+}
+
+/** Counts the names in the view of one of two players. */
+static size_t names_in_view(int seat) {
+    Hud_RecordClear();
+    Hud_FrameOpen();
+    Hud_PanelBegin(2, seat, s_rects[seat].left, s_rects[seat].top, s_rects[seat].width, s_rects[seat].height);
+    Player_DrawHeadsUpDisplay(&s_players[seat], &s_cameras[seat]);
+    Hud_PanelEnd(2);
+    direct_close();
+    return ticker_names(0);
+}
+
+/** The bot partner of a two player Trial kills a bot. Its view names the fallen at once, as the view of a person who kills does. */
+static void check_partner_kill(int mode, int killer) {
+    enum { PERSON, PARTNER, FOE };
+    const Run run = {640, 480, 480, 360, 2, 60, 1};
+    reset(&run, 0xA5);
+    seat_players(&run);
+    Test_Roles(ROLES_NONE);
+    g_gameSettings.controllerMode = (u8)mode;
+    s_records[PERSON].enabled = s_records[PARTNER].enabled = s_records[FOE].enabled = 1;
+    s_records[PARTNER].locked = s_records[PARTNER].watched = s_records[FOE].locked = 1;
+    s_records[PARTNER].partner = PARTNER_CHOSEN;
+    s_players[PARTNER].computerControlled = 1;
+    memcpy(s_records[FOE].name, "FOE", sizeof "FOE");
+    s_players[FOE].record = &s_records[FOE];
+    for (int seat = PERSON; seat <= PARTNER; ++seat) {
+        s_players[seat].hudMovers[9].state = 1; /* the score rests, which forgets the names before */
+        Test_Check(names_in_view(seat) == 0, "a view at rest names nobody");
+    }
+    s_players[killer].killHistoryIndex = 1;
+    s_players[killer].killHistory[1] = &s_players[FOE];
+    s_players[killer].killHistoryTimers[1] = 0xFF;
+    G_MatchFall(&s_records[FOE], &s_records[killer]);
+    Test_Check(names_in_view(killer) == 1, "the view of the killer names the fallen");
+    Test_Check(names_in_view(1 - killer) == 0, "and the other view does not");
+}
+
+/** Bots that are seen from their own views get every draw that people get, bit for bit, in a match of one to four views: the
+ * score, the ticker of names, the second counter, the icons, the gauges and the hurt flash. */
+static void check_watched(void) {
+    for (int views = 1; views <= 4; ++views) {
+        const Run run = {640, 480, 480, 360, views, 60, FRAMES};
+        s_watched_bots = false;
+        const uint64_t people = run_match(&run, 0xA5);
+        const size_t draws = g_hudRecording.count;
+        Test_Check(ticker_names(0) > 0, "the people see the names of the fallen");
+        s_watched_bots = true;
+        const uint64_t bots = run_match(&run, 0xA5);
+        Test_Check(ticker_names(0) > 0, "the watched bots see the names of the fallen");
+        Test_Check(g_hudRecording.count == draws && bots == people, "a watched bot has the HUD of a person");
+        s_watched_bots = false;
+    }
+    check_watched_falls();
+    for (int killer = 0; killer < 2; ++killer) {
+        check_partner_kill(PARTNER_MODE_TWO_PLAYER, killer);
+        check_partner_kill(PARTNER_MODE_RUN, killer);
+    }
+}
+
 int main(int argc, char **argv) {
     static const struct {
         const char *name;
@@ -992,14 +1113,15 @@ int main(int argc, char **argv) {
     } sections[] = {{"grids", check_grids},       {"markers", check_markers},
                     {"killfeed", check_killfeed}, {"counters", check_counters},
                     {"split", check_split},       {"portrait", check_portrait},
-                    {"dividers", check_dividers}, {"matrix", check_matrix}};
+                    {"dividers", check_dividers}, {"matrix", check_matrix},
+                    {"watched", check_watched}};
     for (size_t i = 0; argc == 2 && i < sizeof sections / sizeof *sections; ++i) {
         if (strcmp(argv[1], sections[i].name) == 0) {
             sections[i].run();
             return 0;
         }
     }
-    (void)fprintf(stderr, "usage: %s grids|markers|killfeed|counters|split|portrait|dividers|matrix\n",
+    (void)fprintf(stderr, "usage: %s grids|markers|killfeed|counters|split|portrait|dividers|matrix|watched\n",
                   argc > 0 ? argv[0] : "test");
     return 1;
 }

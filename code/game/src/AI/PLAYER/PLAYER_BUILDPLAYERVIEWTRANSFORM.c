@@ -146,7 +146,7 @@ static bool spare_start(const CPlayerPool *world) {
 
 /**
  * Tells whether the pause bay may open for a player: the match runs, nothing covers it and the player lives. Nobody waits for a
- * watched bot to come back.
+ * watched bot to come back, so the death dialog over its view holds no pause up.
  * @param player The player whose bay it is.
  * @param watched Whether bots alone play.
  * @return true when it may.
@@ -157,7 +157,7 @@ static bool may_pause(const SharedPlayer *player, bool watched) {
     const bool written = menu_sweep_stage(MENU_COVER_RESULTS) != MENU_SWEEP_IDLE ||
                          Menu_CountLiveNodes(&g_gameSession.match.messages) != 0;
     const bool runs = g_gameSettings.counters.state == 0 || g_gameSettings.local == 0;
-    const bool shown = camera != NULL && camera->messageList.list.count == 0;
+    const bool shown = camera != NULL && (watched || camera->messageList.list.count == 0);
     const bool lives = watched || player->health != 0;
     if (held || written) {
         return false;

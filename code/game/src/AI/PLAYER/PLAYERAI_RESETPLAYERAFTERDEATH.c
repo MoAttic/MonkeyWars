@@ -1,6 +1,5 @@
 #include <stdint.h>
 #include "COMMON/GAME_SESSION.H"
-#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -15,8 +14,8 @@
 #include "AI/PLAYER/PLAYERAI_RESETPLAYERAFTERDEATH.H"
 
 /* Handles a player's death: stops the body's motion at 0x1C to 0x24 and runs Player_ReleaseObjectHandles_PlayeraiResetplayerafterdeath; in a
-   single player game (g_gameSettings.local) a player with limited lives at 0x1450 gets the death menu for its
-   profile slot 0 to 3 on its view, and when g_gameSettings.counters.enabled asks and the player is out of a team game, once
+   local match (g_gameSettings.local) a player with a view, a person or a watched bot, gets the death dialog on it,
+   and when g_gameSettings.counters.enabled asks and the player is out of a team game, once
    every active player among the first eight is out the team is revived through Player_PlacePlayerForRound (every
    active player in mode 2 when the mode 14 leader is down, and the leader in modes below 3); in
    multiplayer the view shows the respawn menu, g_playerRespawnCountDialog when the player has a respawn count at 0x5EA
@@ -33,22 +32,6 @@
 extern void Player_ReleaseObjectHandles(void *);
 extern void *Playerai_GetPlayerByIndex(void *world, u32 playerIndex);
 extern void Player_PlacePlayerForRound(SharedPlayer *);
-
-/* The death menu of a profile slot, or null past the fourth. */
-static typeof(&g_playerDeathDialogSlotFirst) death_dialog(s32 slot) {
-    switch (slot) {
-    case 0:
-        return &g_playerDeathDialogSlotFirst;
-    case 1:
-        return &g_playerDeathDialogSlotSecond;
-    case 2:
-        return &g_playerDeathDialogSlotThird;
-    case 3:
-        return &g_playerDeathDialogSlotFourth;
-    default:
-        return 0;
-    }
-}
 
 static void place_active_players(void) {
     for (s32 i = 0; i < COM_SEAT_MAX; i++) {
@@ -92,9 +75,9 @@ static void revive_team_when_out(void) {
 }
 
 static void end_single_player_life(SharedPlayer *player) {
-    /* a person elsewhere has no dialog here */
-    if (Player_IsHumanSeat(player) && player->view != NULL && death_dialog(player->playerIndex) != 0) {
-        Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, death_dialog(player->playerIndex),
+    /* a person elsewhere and a bot nobody watches have no dialog here */
+    if (player->view != NULL) {
+        Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialog,
                         ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
     }
     const Shared_PlayerSettingsRecord *record = player->record;

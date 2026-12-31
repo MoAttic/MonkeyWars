@@ -104,7 +104,7 @@ static bool near_to(float a, float b, float slack) {
     return fabsf(a - b) <= slack;
 }
 
-/** Draws the death dialog of g_playerDeathDialogSlotFirst in a view and checks where its three parts land. */
+/** Draws the death dialog of g_playerDeathDialog in a view and checks where its three parts land. */
 static void check_dialog(const SplitCombo *combo, const SplitFrame *frame, int index, GameplayCamera *camera) {
     static char line[] = "KILLED BY PLAYER ONE";
     static char *words[] = {line};

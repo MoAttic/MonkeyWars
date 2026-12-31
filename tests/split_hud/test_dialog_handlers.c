@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The six dialogs a match opens over a dead player, from their real tables through the real menu units: each one is built,
+/* The three dialogs a match opens over a dead player, from their real tables through the real menu units: each one is built,
  * opened, drawn and confirmed, so every handler of the tables runs through the callback field that holds it. A sanitizer
  * build stops at a handler whose type is not the type of its field, and at a write past the entries of a dialog: each menu
  * block is a heap block of the exact size the game allocates. The engine calls are recorded. */
@@ -122,6 +122,7 @@ void Match_ResetMatchControllerState(void *) { ++s_seen.resets; }
 /* The open menu with its entries behind it, as the cache hands it out. */
 static MenuBuildState *s_menu;
 static GameplayCamera s_camera = {.viewWidth = 284.0f, .viewHeight = 222.0f};
+static int s_computer; /* a bot plays the player of the next dialog */
 static SharedPlayer s_player;
 static struct ControllerProfile s_pad;
 
@@ -133,6 +134,7 @@ static MenuBuildState *build(MenuBuildDefinition *dialog) {
     Test_Check(s_menu != NULL, "the menu block is allocated");
     memset(&s_seen, 0, sizeof s_seen);
     memset(&s_player, 0, sizeof s_player);
+    s_player.computerControlled = s_computer;
     Menu_InitializeMenu(s_menu, &allocation, dialog, 0, (intptr_t)&s_player, &s_pad, 0, &s_camera.messageList);
     return s_menu;
 }
@@ -152,7 +154,8 @@ static void confirm(MenuBuildState *menu) {
 }
 
 /** The death dialog: a setup, a respawn check each tick, a tint, a caption and a prompt that respawns the player. */
-static void check_death_dialog(MenuBuildDefinition *dialog) {
+static void check_death_dialog(void) {
+    MenuBuildDefinition *const dialog = &g_playerDeathDialog;
     Test_Check(dialog->count == DEATH_ENTRIES, "the death dialog has three entries");
     MenuBuildState *menu = build(dialog);
     Test_Check((menu->entries[DEATH_PROMPT].flags & k_entry_shown) == k_entry_shown, "the setup shows the respawn prompt");
@@ -166,14 +169,58 @@ static void check_death_dialog(MenuBuildDefinition *dialog) {
     Test_Check(s_seen.respawns == 1, "the prompt respawns the player");
 }
 
+/** The death dialog in the view of a watched bot: the same tint and line, no prompt, no button and no respawn. It closes once the
+ * bot is back. */
+static void check_bot_dialog(void) {
+    MenuBuildDefinition *const dialog = &g_playerDeathDialog;
+    static SharedPlayer killer;
+    static Shared_PlayerSettingsRecord record;
+    Test_Check(Com_Format((char *)record.name, sizeof record.name, "MO"), "the text fits");
+    killer.record = &record;
+    s_computer = 1;
+    MenuBuildState *menu = build(dialog);
+    s_player.lastKiller = &killer;
+    s_player.deathReactionVariant = 1;
+    Test_Check(s_player.roundResetWordA == 1, "the setup marks a bot as it marks a person");
+    run_to(menu, MENU_OPEN);
+    dialog->draw(menu, &s_camera.messageList);
+    Test_Check(s_seen.sprites == 1 && s_seen.sprite == TINT_SPRITE, "the view of a bot takes the tint of a death");
+    Test_Check(s_seen.texts == 1 && strcmp(s_seen.caption, "Fragged by MO.") == 0,
+               "the view of a bot says who killed it and asks for no button");
+    s_seen.confirm = true;
+    s_pad.pressedButtons = 0xFFFFFFFFu;
+    for (int tick = 0; tick < 10 * TICKS; ++tick)
+        Test_Check(Menu_UpdateMenuEntries(menu, &s_camera.messageList) == 0, "the dialog of a dead bot stays");
+    Test_Check(menu->state == MENU_OPEN && s_seen.respawns == 0, "no pad and no wait of the dialog brings a bot back");
+    s_player.health = 1;
+    run_to(menu, MENU_CLOSING);
+    Test_Check(s_seen.respawns == 0, "a bot that is back closes its dialog and is not placed again");
+    s_pad.pressedButtons = 0;
+    s_computer = 0;
+}
+
+/** Every view has a line of its own, so the deaths of two views at once never share their words. */
+static void check_lines(void) {
+    const char *lines[COM_SEAT_MAX];
+    for (int view = 0; view < COM_SEAT_MAX; ++view) {
+        s_camera.index = view;
+        const MenuBuildState *menu = build(&g_playerDeathDialog);
+        lines[view] = *(char *const *)menu->entries[DEATH_CAPTION].resource;
+        Test_Check(lines[view][0] == '\0', "the line of a view starts empty");
+        for (int other = 0; other < view; ++other)
+            Test_Check(lines[other] != lines[view], "two views have two lines");
+    }
+    s_camera.index = 0;
+}
+
 /**
  * Opens a death dialog and checks the line it draws.
- * @param dialog The dialog.
  * @param killer Who the player died by, NULL for the arena.
  * @param variant The variant drawn at the death.
  * @param want The line.
  */
-static void check_caption(MenuBuildDefinition *dialog, SharedPlayer *killer, int variant, const char *want) {
+static void check_caption(SharedPlayer *killer, int variant, const char *want) {
+    MenuBuildDefinition *const dialog = &g_playerDeathDialog;
     MenuBuildState *menu = build(dialog);
     s_player.lastKiller = killer;
     s_player.deathReactionVariant = variant;
@@ -186,8 +233,6 @@ static void check_caption(MenuBuildDefinition *dialog, SharedPlayer *killer, int
 
 /** The line of a death dialog names the killer, or how a player died with none, and never shows an unfilled field. */
 static void check_death_captions(void) {
-    static MenuBuildDefinition *const dialogs[] = {&g_playerDeathDialogSlotFirst, &g_playerDeathDialogSlotSecond,
-                                                   &g_playerDeathDialogSlotThird, &g_playerDeathDialogSlotFourth};
     static const char *const by_killer[] = {"Mangled by MO.",    "Fragged by MO.",   "Smacked by MO.", "MO obliterated you.",
                                             "MO butchered you.", "MO crushed you.", "Pounded by MO."};
     static const char *const by_arena[] = {"your other left.", "Oops...", "Bad move...", "Um... Watch your step?",
@@ -196,15 +241,13 @@ static void check_death_captions(void) {
     static Shared_PlayerSettingsRecord record;
     Test_Check(Com_Format((char *)record.name, sizeof record.name, "MO   "), "the text fits");
     killer.record = &record;
-    for (size_t d = 0; d < sizeof dialogs / sizeof dialogs[0]; ++d) {
-        for (int variant = 0; variant < 7; ++variant) {
-            check_caption(dialogs[d], &killer, variant, by_killer[variant]);
-            check_caption(dialogs[d], NULL, variant, by_arena[variant]);
-            check_caption(dialogs[d], &s_player, variant, "You fragged yourself.");
-        }
+    for (int variant = 0; variant < 7; ++variant) {
+        check_caption(&killer, variant, by_killer[variant]);
+        check_caption(NULL, variant, by_arena[variant]);
+        check_caption(&s_player, variant, "You fragged yourself.");
     }
     /* A dialog over no player has no line, and the line of the death before is gone. */
-    MenuBuildState *menu = build(&g_playerDeathDialogSlotFirst);
+    MenuBuildState *menu = build(&g_playerDeathDialog);
     menu->selectionPlayer = NULL;
     run_to(menu, MENU_OPEN);
     Test_Check(**(char *const *)menu->entries[DEATH_CAPTION].resource == '\0', "a dialog over no player says nothing");
@@ -263,15 +306,14 @@ static int check_wait_rate(const TestMatrixRate *rate, void *user) {
 int main(void) {
     for (size_t i = 0; i < sizeof g_menuFontStyles / sizeof g_menuFontStyles[0]; ++i)
         g_menuFontStyles[i] = (TextBoundsFont){.width = 6.0f, .height = 8.4f, .scaleX = 0.25f, .scaleY = 0.25f};
-    check_death_dialog(&g_playerDeathDialogSlotFirst);
-    check_death_dialog(&g_playerDeathDialogSlotSecond);
-    check_death_dialog(&g_playerDeathDialogSlotThird);
-    check_death_dialog(&g_playerDeathDialogSlotFourth);
+    check_death_dialog();
+    check_bot_dialog();
+    check_lines();
     check_death_captions();
     check_continue_dialog();
     check_wait_dialog();
     Test_Check(TestMatrix_EachRate(check_wait_rate, NULL) == 0, "every display rate ends the wait");
     free(s_menu);
-    (void)puts("dialog_handlers: every handler of the six dialogs runs through its own field");
+    (void)puts("dialog_handlers: every handler of the three dialogs runs through its own field");
     return 0;
 }

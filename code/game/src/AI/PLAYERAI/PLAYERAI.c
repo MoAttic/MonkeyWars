@@ -595,7 +595,10 @@ static void draw_parts(LevelActor *actor, SharedPlayer *player, const Lookup *co
                                  &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
 }
 
-/* A stunned body flashes in one colour. */
+/* How far the colour of a stun covers a body, of 255. */
+#define STUN_TINT 70.0f
+
+/* A stunned body flashes in one colour, the same for a person and a bot, seen from their own view or not. */
 static void draw_stunned_body(LevelActor *actor, SharedPlayer *player, const Lookup *context) {
     const bool temporary = !((u32)player->fxFlags & 0x8000u);
     const bool green = ((u32)player->fxFlags & 0x4000u) != 0;
@@ -605,11 +608,7 @@ static void draw_stunned_body(LevelActor *actor, SharedPlayer *player, const Loo
     g_menuModelFillEnabled = 3;
     g_menuModelFillColor[1] = green ? 150.0f : 0.0f;
     g_menuModelFillColor[2] = green ? 0.0f : 150.0f;
-    if (!Player_IsHumanSeat(player) || player->view == NULL) {
-        g_menuModelFillColor[3] = 70.0f;
-    } else {
-        g_menuModelFillColor[3] = (u8)((struct GameplayCamera *)(player->view))->fadeState;
-    }
+    g_menuModelFillColor[3] = STUN_TINT;
     g_menuModelFillColor[4] = 128.0f;
     draw_parts(actor, player, context);
     g_menuModelFillEnabled = 0;

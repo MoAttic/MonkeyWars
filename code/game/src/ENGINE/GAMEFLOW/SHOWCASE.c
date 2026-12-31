@@ -27,7 +27,7 @@
 
 extern s32 Cinema_IsSequenceActive(void);
 extern s32 Cinema_IsSequenceInWindow(void);
-extern void Menu_InitMenuMessageList(void *list);
+extern void Menu_ClearMenuItemList(MessageList *list);
 extern void Gsky_ResetFadeState(void *camera);
 extern CCameraText *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *text, f32 size);
 extern void Gsky_ClearScreenMessage(void *message);
@@ -121,7 +121,7 @@ static const char *pass_view(const Com_ViewAsk *ask) {
         ((Shared_PlayerSettingsRecord *)holder->record)->watched = 0;
         ((Shared_PlayerSettingsRecord *)player->record)->watched = 1;
         player->view = camera;
-        Menu_InitMenuMessageList((void *)&camera->messageList);
+        Menu_ClearMenuItemList(&camera->messageList);
         Gsky_ResetFadeState(camera);
         camera->monochrome = 0;
         camera->effectArg = 0;

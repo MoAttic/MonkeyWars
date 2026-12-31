@@ -961,8 +961,8 @@ static void every_player_pauses(void) {
     }
 }
 
-/* A match of bots alone is paused by any pad from the view of the watched bot, however it was set up and whether or not that bot
- * lives, and any pad leaves it again. */
+/* A match of bots alone is paused by any pad from the view of the watched bot, however it was set up and whether that bot lives or
+ * its view shows how it died, and any pad leaves it again. */
 static void any_pad_pauses_bots_alone(void) {
     enum { WATCHED = 2 };
     in_match(0xA5);
@@ -975,6 +975,7 @@ static void any_pad_pauses_bots_alone(void) {
         for (int pad = 0; pad < IN_PLAYERS; pad++) {
             const int health = s_players[WATCHED].health;
             s_players[WATCHED].health = pad % 2 ? 0 : health;
+            s_cameras[WATCHED].messageList.list.count = pad % 2;
             s_log[0] = '\0';
             press_start(1u << (unsigned)pad);
             Test_Check(G_MatchPaused() && count_of("o1 ") == 1 && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT &&
@@ -983,6 +984,7 @@ static void any_pad_pauses_bots_alone(void) {
             Test_Check(act_pause(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0) == MOTECH_OK && !G_MatchPaused(),
                        "Back resumes");
             s_players[WATCHED].health = health;
+            s_cameras[WATCHED].messageList.list.count = 0;
             steps(8);
         }
     }

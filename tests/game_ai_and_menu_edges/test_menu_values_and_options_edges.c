@@ -238,20 +238,13 @@ static const char *item_text(const MenuBuildItem *item) {
 }
 
 static void test_dialogs(void) {
-    const MenuBuildDefinition *const deaths[] = {&g_playerDeathDialogSlotFirst, &g_playerDeathDialogSlotSecond,
-                                                 &g_playerDeathDialogSlotThird, &g_playerDeathDialogSlotFourth};
+    const MenuBuildDefinition *const dialog = &g_playerDeathDialog;
 
-    for (size_t i = 0; i < sizeof deaths / sizeof deaths[0]; ++i) {
-        const MenuBuildDefinition *dialog = deaths[i];
-        Test_Check(dialog->count == 3 && dialog->initialize == Player_ConfigurePlayerMenuFlags, "a death dialog");
-        Test_Check(dialog->draw == Menu_DrawMenuEntries && dialog->hold == Player_UpdatePlayerRespawnDelay,
-                   "it draws and waits");
-        Test_Check(dialog->items[2].confirm == Player_RespawnItemPlayer, "its last item respawns");
-        Test_Check(dialog->items[1].update == Player_FormatPlayerPartnerStatus && item_text(&dialog->items[1])[0] == '\0',
-                   "its line is written while it is up and starts empty");
-        for (size_t other = 0; other < i; ++other)
-            Test_Check(item_text(&dialog->items[1]) != item_text(&deaths[other]->items[1]), "each has a line of its own");
-    }
+    Test_Check(dialog->count == 3 && dialog->initialize == Player_ConfigurePlayerMenuFlags, "the death dialog");
+    Test_Check(dialog->draw == Menu_DrawMenuEntries && dialog->hold == Player_UpdatePlayerRespawnDelay, "it draws and waits");
+    Test_Check(dialog->items[2].confirm == Player_RespawnItemPlayer, "its last item respawns");
+    Test_Check(dialog->items[1].update == Player_FormatPlayerPartnerStatus && item_text(&dialog->items[1])[0] == '\0',
+               "its line is written while it is up and starts empty");
     const MenuBuildItem *answers = g_playerRespawnCountDialog_de.items;
     Test_Check(g_playerRespawnCountDialog_de.count == 3, "the continue dialog");
     Test_Check(strcmp(item_text(&answers[1]), "yes") == 0 && answers[1].confirm == Menu_ForwardRulesLock, "yes");

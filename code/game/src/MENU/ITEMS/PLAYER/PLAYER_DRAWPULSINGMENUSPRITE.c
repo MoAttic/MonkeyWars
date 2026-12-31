@@ -209,6 +209,11 @@ static bool idle_wait_over(SharedPlayer *player) {
     return respawnFrames >= 76;
 }
 
+/* True once a watched bot is back in the match. Its own timer brings it back, and the dialog over its view only has to close. */
+static bool bot_is_back(const SharedPlayer *player) {
+    return player != 0 && !Player_IsHumanSeat(player) && player->health != 0;
+}
+
 s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *unusedList) {
     (void)unusedList;
     SharedPlayer *player = menu->selectionPlayer;
@@ -220,6 +225,6 @@ s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *unusedLis
         Player_PlacePlayerForRound(player);
         return 1;
     }
-    return round_over(&g_gameSettings.counters);
+    return bot_is_back(player) || round_over(&g_gameSettings.counters);
 }
 

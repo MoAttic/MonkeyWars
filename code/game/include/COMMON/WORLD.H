@@ -82,19 +82,19 @@ typedef struct Shared_World {
     s32 actorCount;
     void *interactive[512];
     s32 interactiveCount;
-    void *movers[128];
     s32 moverCount;
+    void *movers[128];
     void *queued[64];
     s32 queuedCount;
-    void *registered[WORLD_REGISTERED_MAX];
     s32 registeredCount;
+    void *registered[WORLD_REGISTERED_MAX];
     void *kind1[64];
     s32 kind1Count;
     s32 kind1Cursor; /* round-robin position in kind1, wraps at kind1Count */
     void *flagged[32];
     s32 flaggedCount;
-    void *kind5[16];
     s32 kind5Count;
+    void *kind5[16];
     void *model64F[32];
     s32 model64FCount;
     void *model64D[4];
@@ -133,8 +133,8 @@ typedef struct Shared_World {
     CVector3 offset;
     void *objects[16];
     s32 count;
-    void *specialActors[16];
     s32 specialActorCount;
+    void *specialActors[16];
     SceneLevelResources resources;
     void *geometryCache;
     void *geometryHandle;

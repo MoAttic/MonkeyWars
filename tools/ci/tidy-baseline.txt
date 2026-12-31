@@ -1,4 +1,0 @@
-code/game/include/COMMON/ITEMRECAT20V1.H 1
-code/game/include/COMMON/LEVEL_ACTOR.H 1
-code/game/include/COMMON/VECTOR4F.H 1
-code/game/include/COMMON/WORLD.H 1

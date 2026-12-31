@@ -1112,9 +1112,9 @@ struct ControllerProfile {
     s32 mode; /* 0xCC */
     f32 pakAmount; /* 0xD0 */
     f32 pakTimer; /* 0xD4 */
+    s32 reset; /* 0x220 */
     struct RumbleNodePoolView effectPool; /* 0x140 */
     struct RumbleEffectNode effectNodes[3]; /* 0x16C */
-    s32 reset; /* 0x220 */
     void *resource; /* 0x698 */
 };
 

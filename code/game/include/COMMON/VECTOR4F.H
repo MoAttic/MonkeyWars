@@ -77,11 +77,13 @@ struct SharedPlayer {
     s16 selectedWeapon;
     s16 queuedAction;
     s16 lastAction;
+    s16 requestedWeapon;
     u32 trackEventBits;
     u8 eventCounters[2][6];
     s16 actionState;
     s16 previousActionState;
     s16 savedActionState;
+    s16 respawnFrames;
     f32 stateTime;
     s32 savedStateTimer;
     s32 previousTimer;
@@ -90,17 +92,20 @@ struct SharedPlayer {
     f32 shield;
     f32 secondEffectTime;
     f32 powerupCountdown;
-    _Alignas(void *) u8 tuning[16]; /* the input record starts here */
-    struct ControllerProfile *controller;
-    f32 stick;
-    f32 pitchInput;
-    f32 strafe;
-    f32 liftInput;
-    s32 inputFlags;
-    s32 actionFlags;
-    s32 previousInput;
-    s32 heldInput;
-    s32 buttonState;
+    /* The input record of the pad: Shared_Input overlays these members, so they stay together in this order. */
+    struct {
+        _Alignas(void *) u8 tuning[16]; /* the input record starts here */
+        struct ControllerProfile *controller;
+        f32 stick;
+        f32 pitchInput;
+        f32 strafe;
+        f32 liftInput;
+        s32 inputFlags;
+        s32 actionFlags;
+        s32 previousInput;
+        s32 heldInput;
+        s32 buttonState;
+    };
     _Alignas(void *) f32 movementSpeed; /* the first field past the input record */
     f32 sideSpeed;
     f32 verticalSpeed;
@@ -132,18 +137,17 @@ struct SharedPlayer {
     f32 bobStrength;
     f32 bobSpeed;
     CQuatern cameraOrientation;
-    s16 requestedWeapon;
     CVector3 requestedPosition;
     f32 cameraHeightOffset;
     f32 eyeLag; /* how far the eye stands over its place, PORT/PLAYER_EYE.H */
     f32 eyeSpeed;
     f32 movementRate;
     s32 icons;
-    f32 controllerTimer;
     void *controllerOwner;
     s32 carried;
     CVector3 carriedPosition;
     CVector3 carriedVelocity;
+    f32 pendingTime;
     void *candidateTarget;
     s32 target;
     f32 targetTimer;
@@ -156,6 +160,7 @@ struct SharedPlayer {
     f32 modelDistance;
     void *effectModel;
     CVector3 effectPosition;
+    f32 reserve;
     /* The mount a player rides and its kind. The cartridge reads both and stores only a zero mount, so they keep the zero of
      * the cleared player array. */
     LevelActor *mount;
@@ -173,6 +178,7 @@ struct SharedPlayer {
     s32 animationId;
     s32 previousAnimationId;
     struct Shared_Effect effect;
+    f32 rightAxisValue;
     CBarrel weaponWheel;
     CItemMenu toggleMenu;
     s32 selection;
@@ -188,7 +194,6 @@ struct SharedPlayer {
     f32 jumpCooldown;
     f32 timeScaleCountdown;
     f32 timeScale;
-    f32 pendingTime;
     void *attachedEffect; /* the effect attached to the player, cleared on respawn */
     f32 glowDuration;
     f32 spin;
@@ -207,11 +212,8 @@ struct SharedPlayer {
     f32 fxTime;
     f32 fxSpeed;
     s32 fxStage;
-    u8 fxColor[3];
     f32 fxLevel;
-    f32 rightAxisValue;
     struct CDLight_t *effectLights[3];
-    f32 reserve;
     struct SharedPlayer *killHistory[8];
     struct SharedPlayer *lastKiller;
     s32 deathReactionVariant;
@@ -221,14 +223,15 @@ struct SharedPlayer {
     s32 laps;
     s32 lapTimer;
     u8 messageHistory[5][21];
+    u8 fxColor[3];
     s32 historyIndex;
     struct ActionState *character;
     s32 weaponChanged;
     s32 secondaryChanged;
     s32 specialChanged;
-    u8 specialState;
     s32 roundResetWordB;
     s32 toggleState;
+    f32 controllerTimer;
     void *held;
     void *parent;
     s32 messageIndex;
@@ -237,14 +240,14 @@ struct SharedPlayer {
     u8 participant; /* its id, and what G_ParticipantSeat of game/g_participant.h gave it */
     u8 side;
     u8 skill;
-    s16 respawnFrames;
+    u8 specialState;
     struct Profile *profile;
-    s32 computerControlled;
     struct AiController *aiController;
     PlayerDamageTimer damageTimers[5];
     CVector3 aimPoint;
     CVector3 aim;
     CVector3 aimNormal;
+    s32 computerControlled;
     void *aimTarget;
     Matrix beams[2];
     Matrix lasers[2];
@@ -255,6 +258,7 @@ struct SharedPlayer {
     CVector3 resetPosition;
     s32 score;
     u16 pendingBonus;
+    u16 forceMarkerCounter;
     void *previousPlayer;
     void *next;
     s32 scoreFrame;
@@ -263,7 +267,6 @@ struct SharedPlayer {
     struct SharedPlayer *lastSquadVictim;
     s32 killHistoryTail;
     s32 killHistoryIndex;
-    u16 forceMarkerCounter;
     s32 messageNext;
     CVector3 smoothVelocity; /* eased velocity the camera and body follow */
     COverlay hudMovers[15]; /* on screen movers of the player HUD */

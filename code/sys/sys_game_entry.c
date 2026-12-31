@@ -2241,6 +2241,20 @@ static bool runner_work(RunnerRenderWork *out) {
 }
 
 /**
+ * Tells the scenario runner what the renderer drew for the last picture.
+ *
+ * @param out Receives the draws and passes of it.
+ * @return False before the first picture.
+ */
+static bool runner_last(RunnerRenderFrame *out) {
+    R_RenderStats stats;
+    if (!Sys_GetRenderStats(&stats))
+        return false;
+    *out = (RunnerRenderFrame){.draws = stats.batch_count, .passes = stats.pass_count};
+    return true;
+}
+
+/**
  * Gives each picture to the scenario runner and the still capture.
  *
  * @param interpolated 1 when no simulation tick ran for the picture. Neither reads it.
@@ -2417,7 +2431,7 @@ static int engine_play(void) {
                                               .speed = RageRunner_Speed,
                                               .lockstep = CL_CaptureLockstep};
     Sys_FrameHooksSet(&frame_hooks);
-    static const RunnerRenderHooks render_hooks = {.work = runner_work};
+    static const RunnerRenderHooks render_hooks = {.last = runner_last, .work = runner_work};
     runner_render_install(&render_hooks);
     const int result = Sys_FrameRun(engine) == MOTECH_OK ? 0 : EXIT_RUNTIME;
     Sys_FrameHooksSet(nullptr);

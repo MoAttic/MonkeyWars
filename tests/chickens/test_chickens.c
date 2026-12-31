@@ -49,7 +49,7 @@ enum { NODES = 100, LINKS = NODES - 1, LINK_WALK = 1, LINK_LIFT = 5 };
 static _Alignas(16) u8 s_points[sizeof(NavigationBuffer) + NODES * sizeof(NavigationPoint)];
 static _Alignas(16) u8 s_links[sizeof(NavigationBuffer) + LINKS * sizeof(NavigationPortal)];
 static _Alignas(16) u8 s_definition[264];
-static int s_floor, s_random, s_listed, s_splashes, s_cries, s_cvar;
+static int s_floor, s_random, s_listed, s_splashes, s_clucks, s_cries, s_cvar;
 static bool s_no_body, s_no_model;
 static bool s_polygons = true; /* false in an arena whose floors are props alone */
 static bool s_drawn = true;    /* false in a part of the arena whose props are not there yet */
@@ -145,6 +145,7 @@ void Scene_RegisterActorInSceneLists(Shared_World *world, LevelActor *object) {
 uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
     (void)position;
     (void)owner;
+    s_clucks += cue == 6405 ? 1 : 0; /* the number, so a cue the sound bank lacks fails here */
     s_cries += cue == CHICKEN_CRY ? 1 : 0;
     return 1;
 }
@@ -224,6 +225,7 @@ static void wandering(void) {
     LevelActor *actor = Chickens_Actor(0);
     actor->yaw = 0.0f;
     const CVector3 start = actor->position0;
+    s_clucks = 0;
     Chickens_Step(&g_world, 1.0f);
     Test_Check(actor->position0.z < start.z - 1.0f && fabsf(actor->position0.x - start.x) < 0.01f, "it runs the way it faces");
     Test_Check(s_animation == CHICKEN_ANIMATION_WALK, "and shows its run");
@@ -234,6 +236,7 @@ static void wandering(void) {
         Chickens_Step(&g_world, 1.0f);
     }
     Test_Check(actor->position0.x <= 0.0f && actor->position0.y == 0.0f, "it does not run off a ledge");
+    Test_Check(s_clucks > 0, "a living chicken clucks with cue 6405");
     s_far_floor = 0.0f;
 }
 

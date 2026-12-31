@@ -13,7 +13,7 @@
 
 enum {
     CHICKEN_PART = 2,               /* of the Frag Tag model: 0 is the monkey, 1 the compy */
-    CHICKEN_CLUCK = 6400,           /* SFX_CHICKEN_IDLE */
+    CHICKEN_CLUCK = 6405,           /* the call of the Frag Tag chicken skin, as FRAGTAG_CALL.c plays it */
     CHICKEN_CRY = 6415,             /* SFX_CHICKEN_DEATH */
     CHICKEN_ANIMATION_STAND = 1,    /* the idle of the Frag Tag model */
     CHICKEN_ANIMATION_WALK = 2010,  /* its run */

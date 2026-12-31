@@ -18,6 +18,7 @@
  * Without --jobs, parallel runs as many scenarios at once as JOBS says, or 4 when it is unset. */
 #include "host_checked.h"
 #include "host_run.h"
+#include "client/cl_runner_catalog.h"
 #include "qcommon/com_sha256.h"
 
 #include <dirent.h>
@@ -265,15 +266,16 @@ static long start_runner(const Options *options, char *const words[], int count,
     return Host_Spawn(arguments, out, errors);
 }
 
-/** Extracts the packs of the ROM into entry. The roms inbox extracts them at startup, and the short
- * menus scenario then ends the run. */
+/** Extracts the packs of the ROM into entry. The roms inbox extracts them at startup, and a script
+ * that only waits for the Main Menu then ends the run, so no scenario has to pass for the packs. */
 static bool extract_pack(const Options *options, const char *entry) {
     static const char *const endings[] = {".pk3", nullptr};
     static Name packs[MOST_SOURCES];
     char staging[PATH_ROOM];
     char path[PATH_ROOM];
     char user[PATH_ROOM];
-    char report[PATH_ROOM];
+    char steps[32];
+    (void)snprintf(steps, sizeof steps, "owner=%d", RUNNER_OWNER_MAIN_MENU);
     path_to(staging, "%s.tmp", entry);
     remove_tree(staging);
     path_to(path, "%s/user/roms", staging);
@@ -282,10 +284,9 @@ static bool extract_pack(const Options *options, const char *entry) {
     path_to(path, "%s/user/roms/%s", staging, slash != nullptr ? slash + 1 : options->rom);
     copy_file(options->rom, path);
     path_to(user, "%s/user", staging);
-    path_to(report, "%s/report.json", staging);
     path_to(path, "%s/log", staging);
-    char *const words[] = {(char *)"--runner", (char *)"menus", (char *)"--runner-report",
-                           report,             (char *)"--user-dir", user};
+    char *const words[] = {(char *)"--runner", (char *)"menus", (char *)"--runner-steps",
+                           steps,              (char *)"--user-dir", user};
     FILE *log = fopen(path, "w+");
     Host_Require(log != nullptr, path);
     const long process = start_runner(options, words, 6, log, log);

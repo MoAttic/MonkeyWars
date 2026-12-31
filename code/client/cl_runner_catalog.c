@@ -113,11 +113,12 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_B, RUNNER_OWNER_CONTROLS, "back to Controls"),                     \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
 
-/* Game from its row on the Options page, its N64 Options tab down past the three quirks to the reset, answered with the Cancel
+/* Game from its row on the Options page, its N64 Options tab down past the four toggles to the reset, answered with the Cancel
  * the question opens on. */
 #define GAME_TREE                                                                   \
     OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Game"),                                     \
-    PRESS(P1, RUNNER_DU, "up to the tabs"), TURN, TURN, DOWN, DOWN, DOWN, DOWN,   \
+    PRESS(P1, RUNNER_DU, "up to the tabs"), TURN, TURN,                           \
+    DOWN, DOWN, DOWN, DOWN, DOWN,                                                 \
     OPEN(RUNNER_A, RUNNER_OWNER_N64_RESET, "Are you sure"),                        \
     OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Cancel keeps the settings"),                \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")

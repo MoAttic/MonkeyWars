@@ -100,6 +100,8 @@ long Host_Spawn(char *const arguments[], FILE *out, FILE *errors) {
     Test_Check(user != nullptr && scenario != nullptr && spawn_count < MOST_RUNS, "a run");
     char inbox[PATH_ROOM];
     path_to(inbox, "%s/roms", user);
+    Test_Check(!is_folder(inbox) || strstr(last_words, "--runner-steps owner=3 ") != nullptr,
+               "the extraction waits for the Main Menu alone, no scenario script");
     spawned[spawn_count].process = 100 + spawn_count;
     spawned[spawn_count].ended = false;
     spawned[spawn_count].status =

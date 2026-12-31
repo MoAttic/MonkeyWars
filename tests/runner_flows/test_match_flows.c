@@ -12,6 +12,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "client/cl_runner_script.h"
 #include "PORT/CHEATS.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/NET_SEAM.H"
@@ -335,6 +336,28 @@ static void player_options_back(void)
     Test_Check(wrong == 0, "back closes every Controls page");
 }
 
+/* The menus scenario counts its way down the N64 Options tab of Game, so a row added there must move its presses. The first
+ * press from the tabs lands on the first row of the tab. */
+static void menus_reach_n64_reset(void)
+{
+    const OptPage *game = Options_PageFind(RUNNER_OWNER_GAME);
+    Test_Check(game != NULL, "the Game page");
+    int reset = 0;
+    while (reset < game->count && (game->rows[reset].kind != OPT_ROW_LINK || game->rows[reset].target != OPT_PAGE_N64_RESET)) ++reset;
+    Test_Check(reset < game->count, "Game links the reset");
+    int presses = 1;
+    for (int i = 0; i < reset; ++i) presses += game->rows[i].section == game->rows[reset].section;
+    const RunnerScenario *menus = runner_scenario_find("menus");
+    Test_Check(menus != NULL, "the menus scenario");
+    const RunnerStep *open = menus->steps;
+    while (open->kind != RUNNER_STEP_END && (open->kind != RUNNER_STEP_OWNER || open->arg != RUNNER_OWNER_N64_RESET)) ++open;
+    Test_Check(open->kind == RUNNER_STEP_OWNER && open - menus->steps > presses, "the script opens the reset");
+    int downs = 0;
+    for (const RunnerStep *step = open - 2; step >= menus->steps && step->kind == RUNNER_STEP_PRESS && step->buttons == RUNNER_DD; --step)
+        ++downs;
+    Test_Check(downs == presses, "the script presses down as far as the reset row");
+}
+
 /* ---- two views share a window at every picture size */
 
 static void split_views(void)
@@ -373,7 +396,7 @@ static const struct {
     FLOW(match_4p_stronghold), FLOW(console_2p_hopeless), FLOW(console_3p_cathedral), FLOW(demo_3bot_stronghold),
     FLOW(match_random_cast), FLOW(match_every_count), FLOW(cheats_all_open), FLOW(levels_1p), FLOW(levels_2p), FLOW(levels_3p), FLOW(levels_4p),
     FLOW(select_cursors), FLOW(select_take_back), FLOW(options_back), FLOW(options_links), FLOW(player_options_back),
-    FLOW(split_views), FLOW(match_of_the_net_starts),
+    FLOW(split_views), FLOW(match_of_the_net_starts), FLOW(menus_reach_n64_reset),
 #undef FLOW
 };
 

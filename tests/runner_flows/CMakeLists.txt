@@ -22,7 +22,7 @@ foreach(flow create_match_one_bot create_match_options_back create_match_arena_b
     add_test(NAME flow_${flow} COMMAND test_runner_flows ${flow})
     set_tests_properties(flow_${flow} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
-add_executable(test_match_flows test_match_flows.c)
+add_executable(test_match_flows test_match_flows.c "${PROJECT_SOURCE_DIR}/code/client/cl_runner_catalog.c")
 rw_warnings(test_match_flows)
 target_include_directories(test_match_flows PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_match_flows PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
@@ -33,7 +33,7 @@ target_link_options(test_match_flows PRIVATE -Wl,--allow-multiple-definition)
 foreach(flow match_1p_hopeless match_2p_hopeless match_3p_hopeless match_4p_hopeless match_4p_stronghold
         console_2p_hopeless console_3p_cathedral demo_3bot_stronghold match_of_the_net_starts match_random_cast match_every_count cheats_all_open levels_1p
         levels_2p levels_3p levels_4p select_cursors select_take_back options_back options_links player_options_back
-        split_views)
+        split_views menus_reach_n64_reset)
     add_test(NAME flow_${flow} COMMAND test_match_flows ${flow})
     set_tests_properties(flow_${flow} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()

@@ -254,7 +254,7 @@ static bool former_path(const Profile *record, char out[PATH_BYTES]) {
  * @return False for badges that are there and could not be copied, so no empty file may take their place.
  */
 static bool carry_over(const char *path) {
-    static constexpr size_t MOST = (size_t)4 << 20;
+    static constexpr size_t MOST = (size_t)4 * 1024 * 1024;
     HonorsPlayer_Refresh();
     const Profile *seat = &g_localPlayerProfiles[PLAYER_ONE], *saved = HonorsPlayer_Record();
     const Profile *const players[] = {seat->name[0] != 0 ? seat : saved, saved, nullptr};

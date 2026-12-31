@@ -696,6 +696,9 @@ static void swings_in_the_loadout(void) {
 
     SharedPlayer *player = stand(500.0f);
     Shared_PlayerSettingsRecord *record = &s_records[0];
+    for (size_t gun = 1; gun < WEAPON_COUNT; gun++) {
+        player->slots[gun].category = -1; /* the guns of the cartridge are not dealt here */
+    }
     for (int life = 0; life < 4; life++) {
         const bool pack = life != 2; /* the Warhammer again, and then the pack weapon once more */
         Equip_ArmRecord(record, pack ? swung : plain);

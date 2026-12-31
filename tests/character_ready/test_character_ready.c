@@ -1971,10 +1971,10 @@ static void check_hostile_actions(void) {
         }
     }
     Test_Check(act(MWUI_ACT_ACTIVATE, 0, 0) == MOTECH_ERR_NOT_FOUND &&
-                   act(MWUI_ACT_ACTIVATE, UI_SelectEquipRow(SELECT_CORNERS, 0), 0) == MOTECH_ERR_NOT_FOUND &&
+                   act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT + 2, 0) == MOTECH_ERR_NOT_FOUND &&
                    act(MWUI_ACT_ACTIVATE, INT32_MAX, 0) == MOTECH_ERR_NOT_FOUND &&
                    g_equipmentAndResultsScreen->panels[0].selection == column && Equip_PlayerIsChoosing(0),
-               "a row past the racks is refused");
+               "an id past the racks and their DEFAULT buttons is refused");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_blocks == blocks,
                "back releases both pages");
 }

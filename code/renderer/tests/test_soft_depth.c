@@ -34,11 +34,12 @@ static void look(float m[16], float yaw, float pitch, const float eye[3]) {
                          right[0] * ahead[1] - right[1] * ahead[0]};
     const float bend = FAR_AT / (FAR_AT - NEAR_AT);
     float at[3] = {0};
-    for (int k = 0; k < 3; ++k) {
-        m[4 * k] = right[k];
-        m[4 * k + 1] = up[k] * 1.5f;
-        m[4 * k + 2] = ahead[k] * bend;
-        m[4 * k + 3] = ahead[k];
+    for (size_t k = 0; k < 3; ++k) {
+        float *column = m + k * 4u;
+        column[0] = right[k];
+        column[1] = up[k] * 1.5f;
+        column[2] = ahead[k] * bend;
+        column[3] = ahead[k];
         at[0] -= right[k] * eye[k];
         at[1] -= up[k] * eye[k];
         at[2] -= ahead[k] * eye[k];

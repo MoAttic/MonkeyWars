@@ -21,9 +21,9 @@ enum { R_PARTICLES_ORIGINAL = 0, R_PARTICLES_ENHANCED = 1 };
 /** The visual category of a weapon effect plume. */
 typedef enum R_SmokeStyle {
     R_SMOKE_STYLE_BLAST = 0, /* multi-puff expanding blast cloud */
-    R_SMOKE_STYLE_WISP = 1,  /* light drifting muzzle wisp */
-    R_SMOKE_STYLE_DUST = 2,  /* crisp short impact dust puff */
-    R_SMOKE_STYLE_VAPOR = 3, /* tinted energy or bio vapor */
+    R_SMOKE_STYLE_WISP,      /* light drifting muzzle wisp */
+    R_SMOKE_STYLE_DUST,      /* crisp short impact dust puff */
+    R_SMOKE_STYLE_VAPOR,     /* tinted energy or bio vapor */
     R_SMOKE_STYLES
 } R_SmokeStyle;
 

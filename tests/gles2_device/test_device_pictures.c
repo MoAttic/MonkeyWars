@@ -277,8 +277,9 @@ static R_CommandList smoke_list(float soft) {
     static const uint32_t order[12] = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
     static const R_Material flat = {.texture_index = R_TEXTURE_NONE};
     static const R_Batch parts[2] = {{.index_count = 6}, {.first_index = 6, .index_count = 6, .draw_state_index = 1}};
-    static const R_Viewport views[2] = {{.width = WIDTH / 2, .height = HEIGHT, .max_depth = 1, .enabled = true},
-                                        {.x = WIDTH / 2, .y = HEIGHT / 2, .width = WIDTH / 2, .height = HEIGHT / 2,
+    enum { ACROSS = WIDTH / 2, DOWN = HEIGHT / 2 };
+    static const R_Viewport views[2] = {{.width = ACROSS, .height = HEIGHT, .max_depth = 1, .enabled = true},
+                                        {.x = ACROSS, .y = DOWN, .width = ACROSS, .height = DOWN,
                                          .min_depth = 0.25f, .max_depth = 0.75f, .enabled = true}};
     static const float bend = 1000.0f / 990.0f, black[4] = {0, 0, 0, 1};
     static R_DrawState kinds[2];

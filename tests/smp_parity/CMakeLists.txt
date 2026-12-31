@@ -38,9 +38,6 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     find_library(RAGE_GLESV2_HOST GLESv2 REQUIRED)
     set(es3_dir "${CMAKE_CURRENT_BINARY_DIR}/es3")
     rage_shaders_es(gles3 "${es3_dir}" es3_headers)
-    # clang-tidy reads the device's unit after a build of rage_shaders alone.
-    add_custom_target(rage_shaders_es3 DEPENDS ${es3_headers})
-    add_dependencies(rage_shaders rage_shaders_es3)
     # This device's Sys_GpuBackend comes before the desktop one of the renderer library, which is then not linked.
     rage_smp_parity(gles opengl "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gl.c" "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gles3.c"
         ${es3_headers})
@@ -48,6 +45,9 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     target_link_libraries(test_smp_parity_gles PRIVATE "${RAGE_GLESV2_HOST}")
     set(es2_dir "${CMAKE_CURRENT_BINARY_DIR}/es2")
     rage_shaders_es(gles2 "${es2_dir}" es2_headers)
+    # clang-tidy reads the units of both devices after a build of rage_shaders alone.
+    add_custom_target(rage_shaders_es DEPENDS ${es3_headers} ${es2_headers})
+    add_dependencies(rage_shaders rage_shaders_es)
     rage_smp_parity(gles2 opengl "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gl.c" "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gles2.c"
         ${es2_headers})
     target_include_directories(test_smp_parity_gles2 BEFORE PRIVATE "${es2_dir}")

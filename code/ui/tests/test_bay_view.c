@@ -78,7 +78,7 @@ static void check_page_parity(void) {
         const int count = mwui_layout(&page, mwui_theme_shared(), (MwuiRect){0.0f, 0.0f, w, h}, 1.0f, boxes, BOXES);
         Test_Check(count == PAGE_ARENA_BAY_NODES + 2, "the page solves");
         const BayView view = BayView_Console(fighter, narrow, true);
-        MwuiRect upper, lower;
+        MwuiRect upper = {0}, lower = {0};
         Test_Check(BayView_Box(&view, w, h, &upper) == MOTECH_OK &&
                        UI_ArenaViewportRect(racked ? TRIALS_ID_VIEW_LOWER : MATCH_VIEW_ARENA, narrow, w, h, &lower) == MOTECH_OK,
                    "both bays have a box");

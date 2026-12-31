@@ -423,7 +423,6 @@ clean.function-complexity code/input/in_map.c 1
 clean.function-complexity code/input/in_pad.c 13
 clean.function-complexity code/input/in_pfs.c 5
 clean.function-complexity code/input/in_rig.c 1
-clean.function-complexity code/level/level_mesh.c 2
 clean.function-complexity code/level/level_nav.c 24
 clean.function-complexity code/level/level_root.c 27
 clean.function-complexity code/level/level_tour.c 1

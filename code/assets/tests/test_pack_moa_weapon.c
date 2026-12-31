@@ -360,8 +360,8 @@ static void judge(const void *self, bool straight)
 
 int main(void)
 {
-    static const Show people = {make_people, load, tick, heard, judge, RATE, 0};
-    static const Show bots = {make_bots, load, tick, heard, judge, RATE, 0};
+    static const Show people = {make_people, load, tick, heard, judge, RATE, 0x7c18830d7a389a6a};
+    static const Show bots = {make_bots, load, tick, heard, judge, RATE, 0x905b8dd11965122a};
     fx_tree(g_root, sizeof g_root);
     mf_script(g_root, "turok1", "weapons", "weapon");
     mf_script(g_root, "turok2", "weapons", "weapon");

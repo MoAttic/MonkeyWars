@@ -54,7 +54,7 @@ static struct {
     int most[RECORDS];    /* the strongest alpha of any of them */
     float area[RECORDS];  /* the pixels all of them cover */
     bool alphas[RECORDS][256]; /* the alphas any of them was drawn at */
-    MwuiRect span[RECORDS]; /* the box around every quad of each archive picture */
+    MwuiRect span[RECORDS]; /* the box around every quad of each archive picture, less the borders of the weapon tiles */
     MwuiRect rock;          /* the box around every quad of the rock */
     MwuiRect icon[PORTRAITS]; /* the box of the portrait of each pack character */
     struct {
@@ -223,6 +223,19 @@ static void keep_portrait(const MoTechQuad *quad) {
     cover(&s_drawn.icon[i], quad);
 }
 
+/** Tells whether a quad of the left console is a part of the border of a weapon tile, which is cut from the same picture. */
+static bool is_tile_border(const MoTechQuad *quad) {
+    static const SteelTile tile = {.cells = {0.0f, 0.0f, 30.0f, 12.0f}};
+    MwuiNode nodes[STEEL_TILE_NODES];
+    const int count = SteelTile_Build(&tile, nodes);
+    for (int i = count - STEEL_BORDER_NODES; i < count; i++) {
+        const MwuiCells part = nodes[i].part;
+        if (quad->src.x == part.x && quad->src.y == part.y && quad->src.w == part.w && quad->src.h == part.h)
+            return true;
+    }
+    return false;
+}
+
 static int r_quad(void *self, const MoTechQuad *quad) {
     (void)self;
     /* A letter of a line a few pixels long can round to no width. */
@@ -275,7 +288,8 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         s_drawn.most[i] = quad->color.a > s_drawn.most[i] ? quad->color.a : s_drawn.most[i];
         s_drawn.area[i] += quad->dst.w * quad->dst.h;
         s_drawn.alphas[i][quad->color.a] = true;
-        cover(&s_drawn.span[i], quad);
+        if (i != (size_t)strtol(UI_ART_CONSOLE_LEFT, nullptr, 10) || !is_tile_border(quad))
+            cover(&s_drawn.span[i], quad);
     }
     keep_portrait(quad);
     return MOTECH_OK;

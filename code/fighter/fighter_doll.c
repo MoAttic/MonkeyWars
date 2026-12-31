@@ -27,6 +27,9 @@ constexpr uint16_t GROUP_DOLL = 1u, GROUP_LEVEL = 2u, GROUP_PART = 4u;
 /* The ground has no thickness and a shin turns fast, so with 60 steps in a second limbs swing through it. */
 constexpr uint32_t STEPS = 240;
 constexpr double STEP_SECONDS = 1.0 / STEPS;
+/* A pile of bodies on uneven ground takes most of a tick on one thread. The world gives the same bits for any number, and wakes
+ * the others only for a pile. */
+constexpr uint32_t STEP_THREADS = 4;
 constexpr MoTechTickRate WORLD_RATE = {STEPS, MOTECH_NS_PER_SECOND};
 constexpr float CELL_SIDE = 8.0f;      /* metres */
 constexpr float LEVEL_REACH = 1000.0f; /* metres from the origin. No level is that large */
@@ -388,7 +391,7 @@ int FighterDolls_Create(const MoTechPhysicsApi *api, FighterGround ground, Fight
                                         .gravity = {0.0f, -GRAVITY, 0.0f},
                                         .max_bodies = BODY_LIMIT,
                                         .max_ragdolls = FIGHTER_DOLLS_MOST,
-                                        .threads = 1,
+                                        .threads = STEP_THREADS,
                                         .max_speed = SPEED_MOST,
                                         .max_spin = SPIN_MOST,
                                         .max_kick = KICK_MOST,

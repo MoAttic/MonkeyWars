@@ -52,8 +52,9 @@ static char *read_whole_file(const char *path) {
         buf[len++] = (char)c;
     }
     CHECK(fclose(f) == 0);
-    if (!buf)
+    if (!buf) {
         return calloc(1, 1);
+    }
     buf[len] = '\0';
     return buf;
 }

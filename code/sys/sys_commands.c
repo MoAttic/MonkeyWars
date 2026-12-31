@@ -22,6 +22,7 @@ enum { LINE = 256 };
 static Com_MatchConsole match_console;
 static Com_AwardConsole award_console;
 static SysCheatOps cheat_ops;
+static const SysPackOps *pack_ops;
 static SysViewFn step_view, show_slot;
 static void *view_context;
 static bool commands_live;
@@ -587,6 +588,89 @@ static void say_command(MoTechConsole *console, void *user, int argc, const char
         net_refused(console, argv[0], error);
 }
 
+/** Prints every pack with its id, its title and the counts of its three parts. */
+static void pack_list(MoTechConsole *console) {
+    const size_t count = pack_ops->count();
+    if (count == 0)
+        say(console, "pack: no packs installed");
+    for (size_t i = 0; i < count; ++i) {
+        const Pack_Additive *pack = pack_ops->at(i);
+        say(console, "%s  %s  %zu characters, %zu weapons, %zu levels%s", pack->id, pack->title,
+            Pack_PartCount(pack, PACK_PART_CHARACTERS), Pack_PartCount(pack, PACK_PART_WEAPONS),
+            Pack_PartCount(pack, PACK_PART_LEVELS), pack->off ? "  (off)" : "");
+    }
+}
+
+/**
+ * The pack command: lists the mod packs, or opens the showcase of one at a part and an entry. It takes exact ids alone.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv Arguments: [<id> [characters|weapons|levels] [entry]].
+ */
+static void pack_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    static const char *const one[PACK_PART_COUNT] = {"character", "weapon", "level"};
+    (void)user;
+    if (argc > 4) {
+        say(console, "usage: pack [<id> [characters|weapons|levels] [entry]]");
+        return;
+    }
+    if (!pack_ops) {
+        say(console, "pack: no game is running");
+        return;
+    }
+    if (pack_ops->match_in_play()) {
+        say(console, "pack: leave the match first");
+        return;
+    }
+    if (argc == 1) {
+        pack_list(console);
+        return;
+    }
+    const Pack_Additive *pack = nullptr;
+    for (size_t i = 0; !pack && i < pack_ops->count(); ++i)
+        if (!strcmp(pack_ops->at(i)->id, argv[1]))
+            pack = pack_ops->at(i);
+    if (!pack) {
+        say(console, "pack: no pack \"%s\". Type pack for the list", argv[1]);
+        return;
+    }
+    if (pack->off) {
+        say(console, "pack: %s is off. Turn it on in Content Options", pack->id);
+        return;
+    }
+    Pack_Part part = PACK_PART_COUNT;
+    if (argc > 2) {
+        for (int i = 0; i < PACK_PART_COUNT; ++i)
+            if (!strcmp(argv[2], Pack_PartName((Pack_Part)i)))
+                part = (Pack_Part)i;
+        if (part == PACK_PART_COUNT) {
+            say(console, "pack: \"%s\" is not characters, weapons or levels", argv[2]);
+            return;
+        }
+        if (Pack_PartCount(pack, part) == 0) {
+            say(console, "pack: %s has no %s", pack->id, Pack_PartName(part));
+            return;
+        }
+    } else if (!Pack_HasShowcase(pack)) {
+        say(console, "pack: %s has nothing to show", pack->id);
+        return;
+    }
+    const char *entry = argc > 3 ? argv[3] : nullptr;
+    if (entry && Pack_PartFind(pack, part, entry) < 0) {
+        say(console, "pack: %s has no %s \"%s\"", pack->id, one[part], entry);
+        return;
+    }
+    if (!pack_ops->at_menu()) {
+        say(console, "pack: go to the main menu first");
+        return;
+    }
+    const int status = pack_ops->open(pack->id, part, entry);
+    if (status != MOTECH_OK)
+        say(console, "pack: the screen did not open: %s", motech_status_name(status));
+}
+
 static const struct {
     const char *name;
     bool boss;
@@ -675,6 +759,7 @@ static const struct {
     {"net_players", net_players_command, nullptr, "net_players : every fighter and who drives it"},
     {"net_kick", net_kick_command, nullptr, "net_kick <slot|peer> : send a machine out of the match"},
     {"say", say_command, nullptr, "say <text> : talk to everyone in the match"},
+    {"pack", pack_command, nullptr, "pack [<id> [characters|weapons|levels] [entry]] : list the mod packs or open one"},
 };
 #define OWN_COMMANDS (sizeof own_commands / sizeof own_commands[0])
 
@@ -741,6 +826,7 @@ int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks) {
     show_slot = hooks->show_slot;
     view_context = hooks->match_context;
     net_service = hooks->net;
+    pack_ops = hooks->packs;
     if (!Com_MatchConsoleInit(&match_console, console, hooks->start_match, hooks->end_match, hooks->start_trial,
                               hooks->match_context)) {
         remove_own(console, OWN_COMMANDS);
@@ -816,5 +902,6 @@ void Sys_CommandsUnregister(MoTechEngine *engine) {
     Com_MatchConsoleShutdown(&match_console);
     remove_own(console, OWN_COMMANDS);
     net_service = nullptr;
+    pack_ops = nullptr;
     commands_live = false;
 }

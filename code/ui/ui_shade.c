@@ -56,12 +56,20 @@ typedef struct TabShape {
     float corner;    /* the cut of its two corners toward the grid */
     float tip, back; /* where the tip and the back of the arrow stand */
     float half;      /* half the height of the arrow */
+    int way;         /* where the arrow points: 0 at the steel, -1 up, 1 down */
 } TabShape;
 
 static constexpr TabShape k_tab = {.columns = UI_SHADE_TAB_WIDE + UI_SHADE_TAB_FADE, .wide = (float)UI_SHADE_TAB_WIDE,
                                    .corner = 3.5f, .tip = 3.9f, .back = 8.5f, .half = 12.0f};
 static constexpr TabShape k_narrow = {.columns = UI_SHADE_TAB_NARROW, .wide = (float)UI_SHADE_TAB_NARROW,
                                       .corner = 2.0f, .tip = 3.6f, .back = 6.4f, .half = 7.3f};
+/** The tab with an arrow up or down: tip and back are then rows about its middle and half is half its width. */
+static constexpr TabShape k_up = {.columns = UI_SHADE_TAB_WIDE + UI_SHADE_TAB_FADE, .wide = (float)UI_SHADE_TAB_WIDE,
+                                  .corner = 3.5f, .tip = 2.6f, .back = -2.6f, .half = 3.8f, .way = -1};
+static constexpr TabShape k_down = {.columns = UI_SHADE_TAB_WIDE + UI_SHADE_TAB_FADE, .wide = (float)UI_SHADE_TAB_WIDE,
+                                    .corner = 3.5f, .tip = 2.6f, .back = -2.6f, .half = 3.8f, .way = 1};
+/** The column the middle of an arrow up or down stands on. */
+static constexpr float UPRIGHT_ARROW = 6.0f;
 /** How black the shadow is at the edge of the tab, and how much of its light a scanline takes. */
 static constexpr float SHADOW = 0.4f, SCANLINE = 0.2f;
 /** The strongest alpha of the glow on the tab around a lit arrow and of the glow on the glass, and how far the first reaches. */
@@ -109,6 +117,12 @@ static float tab_edge(const TabShape *tab, float x, float y) {
  * @return The distance, below 0 on the arrow.
  */
 static float arrow_edge(const TabShape *tab, float x, float y) {
+    if (tab->way != 0) {
+        /* The way from the middle of the tab toward the tip. */
+        const float along = (float)tab->way * (y - 0.5f * TAB_HIGH), length = tab->tip - tab->back;
+        const float slope = (fabsf(x - UPRIGHT_ARROW) * length - (tab->tip - along) * tab->half) / hypotf(length, tab->half);
+        return fmaxf(tab->back - along, slope);
+    }
     const float aside = fabsf(y - 0.5f * TAB_HIGH), length = tab->back - tab->tip;
     const float slope = (aside * length - (x - tab->tip) * tab->half) / hypotf(length, tab->half);
     return fmaxf(x - tab->back, slope);
@@ -244,6 +258,29 @@ int UI_ShadeCompose(const char *key, uint8_t **rgba, uint32_t *width, uint32_t *
         *width = (uint32_t)UI_SHADE_PORTRAIT_WIDE;
         *height = (uint32_t)UI_SHADE_PORTRAIT_HIGH;
         return compose_portrait(rgba);
+    }
+    static const struct {
+        const char *key;
+        const TabShape *tab;
+        bool light;
+    } uprights[] = {{UI_SHADE_TAB_UP, &k_up, false},
+                    {UI_SHADE_TAB_DOWN, &k_down, false},
+                    {UI_SHADE_TAB_LIT_UP, &k_up, true},
+                    {UI_SHADE_TAB_LIT_DOWN, &k_down, true}};
+    for (size_t i = 0; i < sizeof uprights / sizeof uprights[0]; i++) {
+        if (strcmp(key, uprights[i].key) != 0) {
+            continue;
+        }
+        const int columns = uprights[i].tab->columns * TAB_TEXELS;
+        uint8_t *pixels = calloc((size_t)columns * (size_t)TAB_ROWS, 4);
+        if (!pixels) {
+            return MOTECH_ERR_NOMEM;
+        }
+        draw_tab(pixels, uprights[i].tab, true, uprights[i].light);
+        *rgba = pixels;
+        *width = (uint32_t)columns;
+        *height = (uint32_t)TAB_ROWS;
+        return MOTECH_OK;
     }
     static const char *const keys[] = UI_SHADE_KEYS;
     constexpr int count = sizeof keys / sizeof keys[0];

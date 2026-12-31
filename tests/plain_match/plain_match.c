@@ -23,7 +23,7 @@ bool Fighter_Ready(int number);
 bool Fighter_PortraitReady(int number, int seat);
 bool Fighter_WheelReady(int number);
 void Fighter_LeavePortrait(int seat);
-void Fighter_DrawPortrait(int number, int seat);
+void Fighter_DrawPortrait(int number, int seat, float turn);
 void G_Fatal(const char *format, ...);
 
 int Runner_BotPilot(void) {
@@ -93,7 +93,8 @@ void Fighter_LeavePortrait(int seat) {
     abort();
 }
 
-void Fighter_DrawPortrait(int number, int seat) {
+void Fighter_DrawPortrait(int number, int seat, float turn) {
+    (void)turn;
     (void)fprintf(stderr, "a match without packs drew the picture of character %d for seat %d\n",
                   number, seat);
     abort();

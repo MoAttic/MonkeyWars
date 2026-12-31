@@ -23,4 +23,5 @@ void UI_ScreensRegisterAll(void) {
     UI_ScreensResults();
     UI_ScreensPak();
     UI_ScreensContent();
+    UI_ScreensPack();
 }

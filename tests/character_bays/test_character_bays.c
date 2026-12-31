@@ -250,7 +250,8 @@ void Fighter_LeavePortrait(int seat) {
     s_left[seat]++;
 }
 
-void Fighter_DrawPortrait(int number, int seat) {
+void Fighter_DrawPortrait(int number, int seat, float turn) {
+    (void)turn;
     s_looks.count++;
     s_looks.number = number;
     s_looks.seat = seat;

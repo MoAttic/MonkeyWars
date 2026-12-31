@@ -6,6 +6,8 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
 endif()
 set(menu "${PROJECT_SOURCE_DIR}/code/game/src/MENU")
 set(units
+    "${PROJECT_SOURCE_DIR}/tests/menu_models/no_showcase.c"
+    "${PROJECT_SOURCE_DIR}/tests/menu_models/no_showcase_fighter.c"
     "${menu}/ROUTER/ROUTER.c"
     "${menu}/PLAYER/PLAYER_ACTION.c"
     "${menu}/SETTINGS/SETTINGS_ACTION.c"

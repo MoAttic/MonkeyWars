@@ -58,9 +58,10 @@ void Fighter_LeavePortrait(int seat) {
     (void)seat;
 }
 
-void Fighter_DrawPortrait(int number, int seat) {
+void Fighter_DrawPortrait(int number, int seat, float turn) {
     (void)number;
     (void)seat;
+    (void)turn;
 }
 
 bool Fighter_PlayCue(struct SharedPlayer *player, const char *cue) {

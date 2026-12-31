@@ -228,6 +228,7 @@ int Menu_ReopenPlayerCharacter(s32 player);
 typedef struct BayFighter {
     struct ModelPreview *model;
     int pack;
+    float turn; /* degrees a pack character stands turned from the way the bay turns it */
 } BayFighter;
 
 /**
@@ -237,6 +238,12 @@ typedef struct BayFighter {
  * @param lower The fighter of the lower bay.
  */
 void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower);
+
+/**
+ * Sets the fighter Menu_DrawCharacterPreviews draws in the upper bay of the mod pack showcase, in the place of those above.
+ * @param fighter The fighter.
+ */
+void Menu_ShowPackFighter(BayFighter fighter);
 
 /**
  * Sets the fighter Menu_DrawCharacterPreviews draws in the window of CAREER STATS, in the place of those above.

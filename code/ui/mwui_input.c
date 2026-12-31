@@ -332,6 +332,24 @@ static int turn_of(const MwuiBox *boxes, int count, const MwuiTheme *theme, floa
 }
 
 /**
+ * Tells whether a press stands on the name of a choice that leads, left of the room of its value.
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param theme the theme
+ * @param scale window pixels per design unit
+ * @param id the row
+ * @param at the press
+ * @return true for such a press
+ */
+static bool on_name(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, MoTechPointerPoint at)
+{
+    const MwuiBox *row = find(boxes, count, id);
+    if (!row || !row->node->leads || !theme)
+        return false;
+    return at.x < row->rect.x1 - mwui_slider_track(theme, scale, row->rect.x1 - row->rect.x0);
+}
+
+/**
  * Follows the drag of a slider: a press that set a level starts it, and any other press, the release or a lost slider ends it.
  * @param nav the navigation
  * @param event the event
@@ -500,6 +518,10 @@ static void answer_gesture(MwuiNav *nav, const MwuiBox *boxes, int count, const 
         out->level = level_of(solved_box(solved, solved_count, id), event->point.x, gesture->fraction);
         break;
     case MOTECH_GESTURE_TURN:
+        if (on_name(boxes, count, theme, scale, id, event->point)) {
+            *out = click_on(nav, boxes, count, id);
+            break;
+        }
         press_on(nav, id);
         *out = act(MWUI_ACT_ADJUST, id, turn_of(boxes, count, theme, scale, id, event->point));
         break;

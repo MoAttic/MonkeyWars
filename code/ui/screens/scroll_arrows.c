@@ -14,6 +14,24 @@ static constexpr float TUCKED = 3.0f, MIDDLE = 110.0f;
 static constexpr float SEEN = (float)UI_SHADE_TAB_WIDE - TUCKED, SEEN_NARROW = (float)UI_SHADE_TAB_NARROW - TUCKED,
                        HIGH = (float)UI_SHADE_TAB_HIGH;
 
+int ScrollArrows_Upright(const ScrollUpright *upright, MwuiNode nodes[SCROLL_UPRIGHT_NODES]) {
+    static constexpr float TALL = HIGH + 2.0f * (float)UI_SHADE_TAB_FADE;
+    static constexpr float WIDE = (float)(UI_SHADE_TAB_WIDE + UI_SHADE_TAB_FADE);
+    MwuiNode tab = {.kind = MWUI_IMAGE, .text_key = upright->up ? UI_SHADE_TAB_UP : UI_SHADE_TAB_DOWN, .fit = MWUI_FIT_STRETCH,
+                    .hold = MWUI_HOLD_RIGHT,
+                    .cells = {upright->steel + TUCKED - WIDE, upright->middle - 0.5f * TALL, WIDE, TALL}};
+    MwuiNode light = tab;
+    light.text_key = upright->up ? UI_SHADE_TAB_LIT_UP : UI_SHADE_TAB_LIT_DOWN;
+    light.id = upright->id;
+    light.lights = MWUI_LIGHTS_POINTED;
+    nodes[0] = tab;
+    nodes[1] = light;
+    nodes[2] = (MwuiNode){.kind = MWUI_BUTTON, .id = upright->id, .bare = 1, .wheels = 1, .press = MWUI_PRESS_KEEPS,
+                          .say = MWUI_SAY_SHIFT, .hold = MWUI_HOLD_RIGHT,
+                          .cells = {upright->steel - SEEN, upright->middle - 0.5f * HIGH, SEEN, HIGH}};
+    return SCROLL_UPRIGHT_NODES;
+}
+
 /**
  * Builds the tabs.
  * @param arrows What the page says.

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Mods & Expansions tab: one row for each installed pack or mod with its ON or OFF, then REFRESH. */
+/* The Mods & Expansions tab: one row for each installed pack or mod with its ON or OFF, then REFRESH. A press on a row
+ * opens the showcase of its pack and left and right switch it. */
 #include "ui/screens/expansions_screen.h"
 
 #include <ctype.h>
@@ -8,6 +9,7 @@
 #include <string.h>
 
 #include "qcommon/com_format.h"
+#include "ui/ui_scene.h"
 
 /* The most rows of one column. A longer list takes more columns, so REFRESH and GO BACK stay on the screen. The columns
  * share the characters of one line, since the frame refuses words drawn under a quarter of their width. */
@@ -73,7 +75,8 @@ static size_t read_rows(void) {
             *at = (char)(c >= ' ' && c <= '~' ? toupper(c) : '?');
         }
         s_rows[i] = (MwuiNode){.kind = MWUI_CHOICE, .id = EXPANSIONS_ROW_PACK + (int)i, .text_key = key,
-                               .value_key = entry.on ? "exp.on" : "exp.off", .disabled = entry.fixed};
+                               .value_key = entry.on ? "exp.on" : "exp.off", .disabled = entry.fixed, .leads = 1,
+                               .say = MWUI_SAY_PRESS};
     }
     return count;
 }
@@ -128,10 +131,20 @@ static bool turn_row(int id) {
     return true;
 }
 
+/** Opens the showcase of the pack of a row. A row with none to show sounds the refusal. */
+static void open_row(int id) {
+    const size_t place = (size_t)(id - EXPANSIONS_ROW_PACK);
+    if (Expansions_Holds(id) && (!s_hooks.open || !s_hooks.open(s_hooks.ctx, place)))
+        UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_REFUSE);
+}
+
 bool Expansions_Act(const MwuiAction *action) {
-    const bool turns = action->kind == MWUI_ACT_ACTIVATE || action->kind == MWUI_ACT_ADJUST;
-    if (turns && turn_row(action->id))
+    if (action->kind == MWUI_ACT_ADJUST && turn_row(action->id))
         return true;
+    if (action->kind == MWUI_ACT_ACTIVATE && action->id >= EXPANSIONS_ROW_PACK) {
+        open_row(action->id);
+        return false;
+    }
     if (action->kind != MWUI_ACT_ACTIVATE || action->id != EXPANSIONS_ROW_REFRESH)
         return false;
     if (s_hooks.refresh)

@@ -49,6 +49,25 @@ typedef struct ScrollArrows {
  */
 int ScrollArrows_Build(const ScrollArrows *arrows, MwuiNode nodes[SCROLL_ARROWS_NODES]);
 
+/** The nodes a tab beside a grid that scrolls up and down builds. */
+constexpr int SCROLL_UPRIGHT_NODES = 3;
+
+/** The tab at the right beside some rows that have more above or below them. */
+typedef struct ScrollUpright {
+    float steel;  /* the cell the steel of the right side ends at */
+    float middle; /* the cell row the middle of the tab stands on */
+    bool up;      /* the arrow points to rows above, not below */
+    int id;       /* what a press or a wheel on it answers */
+} ScrollUpright;
+
+/**
+ * Builds such a tab.
+ * @param tab What the page says.
+ * @param nodes Receives SCROLL_UPRIGHT_NODES nodes.
+ * @return How many there are.
+ */
+int ScrollArrows_Upright(const ScrollUpright *tab, MwuiNode nodes[SCROLL_UPRIGHT_NODES]);
+
 #ifdef __cplusplus
 }
 #endif

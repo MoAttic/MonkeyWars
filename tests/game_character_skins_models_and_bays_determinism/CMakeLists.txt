@@ -41,7 +41,7 @@ set(own test_character_determinism.c engine_seam.c)
 set_source_files_properties(${own} PROPERTIES COMPILE_OPTIONS "-Werror")
 set(target test_game_character_determinism)
 add_executable(${target} ${own} "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c" "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"
-    "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c"
+    "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c" "${PROJECT_SOURCE_DIR}/tests/menu_models/no_showcase.c"
     "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arms.c" "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arsenal.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/no_packs.c" "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c"
     "${PROJECT_SOURCE_DIR}/code/assets/pack_unlock.c" ${units})

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The turning models of the Create Match pages and of the trial reward, the fighters of the mission tree and the
- * live view of the arena.
+ * @module The turning models of the Create Match pages and of the trial reward, the fighters of the mission tree, the
+ * fighter, weapon and level plans of the mod pack showcase and the live view of the arena.
  *
  * The cartridge draws both through the one full screen camera of the menu, so a model stands where its table puts it on the
  * 284 by 222 grid. The fit lays the camera's 4:3 picture over the square cells of the console page, so the models keep their
@@ -9,6 +9,7 @@
  */
 #include "MENU/MENU_MODELS.H"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -55,6 +56,7 @@
 #include "ui/screens/honors_screens.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
+#include "ui/screens/pack_screen.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/select_state.h"
@@ -119,7 +121,11 @@ static constexpr f32 ARMS_REWARD_SIDE = 60.0f;
 static struct ArmsItem {
     MenuModelItem item;
     s32 weapon; /* 0 before the first one is placed */
-} s_arms[SELECT_CORNERS], s_reward_arms;
+} s_arms[SELECT_CORNERS], s_reward_arms, s_pack_arms;
+
+/** The longest side of a weapon in the bay of the showcase, and the degrees its fighter turns in an engine tick. */
+static constexpr f32 ARMS_PACK_SIDE = 19.0f;
+static constexpr f32 PACK_TURN = 2.0f;
 
 static MenuModelItem s_heads[MATCH_MODELS];
 
@@ -358,6 +364,23 @@ static void draw_reward(void) {
     s_reward_fade = s_reward_fade + REWARD_FADE_STEP < REWARD_FADE_LAST ? s_reward_fade + REWARD_FADE_STEP : REWARD_FADE_LAST;
 }
 
+/** Draws the turning weapon the showcase of a mod pack stands on. */
+static void draw_pack_weapon(void) {
+    PackScreenShown shown;
+    uint32_t target_w = 0, target_h = 0;
+    MwuiRect picture;
+
+    if (!PackScreen_Shown(&shown) || shown.part != PACK_PART_WEAPONS || shown.number < 0) {
+        return;
+    }
+    Hud_TargetSize(&target_w, &target_h);
+    if (PackScreen_WeaponPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
+        return; /* a target with no pixels shows no weapon */
+    }
+    draw_arms(&s_pack_arms, shown.number, ARMS_PACK_SIDE, ARMS_PACK_SIDE, (CVector3){0.0f, 0.0f, ITEM_DEPTH}, 0.0f, picture,
+              (float)target_w, (float)target_h);
+}
+
 /** Draws the one item of the loadout page: the one under the cursor of the player whose turn it is, or that player's fixed kit. */
 static void draw_loadout_items(void) {
     uint32_t target_w = 0, target_h = 0;
@@ -452,6 +475,10 @@ void Menu_DrawModels(void) {
     }
     if (top == RESULTS_OWNER_PREVIEW) {
         draw_reward();
+        return;
+    }
+    if (top == PACK_SCREEN_OWNER) {
+        draw_pack_weapon();
         return;
     }
     if (!s_view_open || s_view_trial) {
@@ -796,6 +823,11 @@ static struct Plan *plan_room(void) {
     if (oldest->level != 0) {
         char key[PLAN_KEY_BYTES];
         plan_key(oldest->level, key);
+        /* Neither page may name the picture once it is gone. */
+        (void)PackScreen_PlanStands(oldest->level, false);
+        if (strcmp(Match_StateGet()->plan, key) == 0) {
+            Match_StateGet()->plan[0] = '\0';
+        }
         const int status = UI_ScreenImageRemove(key);
         if (status != MOTECH_OK && status != MOTECH_ERR_NOT_FOUND) { /* a reload of the assets drops it before */
             G_Fatal("the plan %s does not leave the screens: %s", key, motech_status_name(status));
@@ -888,6 +920,87 @@ static void step_plan(int top) {
     }
 }
 
+/** Puts a drawn plan among the screen's pictures and builds the showcase again when it shows it now. */
+static void publish_plan(struct Plan *plan) {
+    char key[PLAN_KEY_BYTES];
+    plan_key(plan->level, key);
+    plan->used = ++s_plan_turn;
+    const MoTechImage image = {PACK_PLAN_SIDE, PACK_PLAN_SIDE, plan->pixels};
+    int status = UI_ScreenImageAdd(key, &image);
+    if (status != MOTECH_OK && status != MOTECH_ERR_EXISTS) {
+        G_Fatal("the plan %s: %s", key, motech_status_name(status));
+    }
+    const bool added = status == MOTECH_OK;
+    if (PackScreen_PlanStands(plan->level, true) || added) {
+        status = UI_ScreenRefresh(PACK_SCREEN_OWNER);
+        if (status != MOTECH_OK) {
+            G_Fatal("the showcase does not build again: %s", motech_status_name(status));
+        }
+    }
+}
+
+/** Has the plans of the levels on show drawn, one at a time, the drawn ones kept first so none of them makes room. */
+static void step_pack_plans(const PackScreenShown *shown) {
+    uint32_t missing = 0;
+    for (int i = 0; i < shown->plan_count; i++) {
+        struct Plan *plan = plan_of(shown->plans[i]);
+        if (plan) {
+            publish_plan(plan);
+        } else if (missing == 0) {
+            missing = shown->plans[i];
+        }
+    }
+    if (missing == 0) {
+        return;
+    }
+    const Pack_Arena *arena = Pack_ArenaByLevel(missing);
+    if (!arena) {
+        G_Fatal("the showcase names level %u, which is no pack arena", (unsigned)missing);
+    }
+    struct Plan *plan = drawn_plan(arena);
+    if (plan) {
+        publish_plan(plan);
+    }
+}
+
+/**
+ * Stands the fighter of the mod pack showcase in its bay, where it turns by the ticks since it was chosen, and draws the
+ * plans of its levels. Takes the fighter off once the page is gone.
+ * @return True while the showcase is on top.
+ */
+static bool step_pack(void) {
+    static StandIn s_stand;
+    static bool s_on;
+    static int s_number = -1;
+    static u32 s_since;
+    PackScreenShown shown;
+
+    if (!PackScreen_Shown(&shown)) {
+        if (s_on) {
+            Menu_ShowPackFighter((BayFighter){});
+            s_on = false;
+            s_number = -1;
+        }
+        return false;
+    }
+    Menu_CloseArenaView();
+    s_on = true;
+    BayFighter fighter = {};
+    if (shown.part == PACK_PART_CHARACTERS && shown.number >= 0) {
+        if (shown.number != s_number) {
+            s_number = shown.number;
+            s_since = (u32)g_gameLoopFrameCount;
+        }
+        const f32 turn = fmodf((f32)((u32)g_gameLoopFrameCount - s_since) * PACK_TURN, 360.0f);
+        fighter = (BayFighter){&s_stand.model, shown.number, turn};
+    } else {
+        s_number = -1;
+    }
+    Menu_ShowPackFighter(fighter);
+    step_pack_plans(&shown);
+    return true;
+}
+
 bool Menu_ArenaShown(void) {
     const MatchState *match = Match_StateGet();
     if (match->packed) {
@@ -956,6 +1069,9 @@ static void ensure_view(bool trial) {
 void Menu_StepArenaView(void) {
     const int top = page_on_show();
     follow_window();
+    if (step_pack()) {
+        return;
+    }
     if (s_paused) {
         step_pause(top);
         return;

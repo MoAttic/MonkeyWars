@@ -121,14 +121,45 @@ static bool is_arms(const char *key)
     return strncmp(key, "arms/", 5) == 0;
 }
 
+/** What the key of the picture of a pack level starts with. */
+static const char k_level[] = "level/";
+
 /**
- * Tells whether a key names the portrait of a pack character.
+ * Tells whether a key names the picture of a pack level.
  * @param key the key
- * @return true for "icon/" or "arms/" and a number
+ * @return true for "level/" and a number
+ */
+static bool is_level(const char *key)
+{
+    return strncmp(key, k_level, sizeof k_level - 1) == 0;
+}
+
+/**
+ * Finds the picture of a pack level by its number.
+ * @param key a level key
+ * @return the pack path, nullptr for a number that names no pack level
+ */
+static const char *level_picture(const char *key)
+{
+    char *end = nullptr;
+    const unsigned long number = strtoul(key + sizeof k_level - 1, &end, 10);
+    for (size_t p = 0; *end == '\0' && p < Pack_AdditiveCount(); ++p) {
+        const Pack_Additive *pack = Pack_AdditiveAt(p);
+        for (size_t i = 0; i < pack->arena_count; ++i)
+            if (pack->arenas[i].level == number)
+                return pack->arenas[i].portrait;
+    }
+    return nullptr;
+}
+
+/**
+ * Tells whether a key names a picture of a pack, which is loaded on demand and leaves again.
+ * @param key the key
+ * @return true for "icon/", "arms/" or "level/" and a number
  */
 static bool is_portrait(const char *key)
 {
-    return strncmp(key, "icon/", 5) == 0 || is_arms(key);
+    return strncmp(key, "icon/", 5) == 0 || is_arms(key) || is_level(key);
 }
 
 /** What the key of an ink starts with. */
@@ -786,6 +817,8 @@ static const char *image_path(const char *key, char menu[96])
         return snprintf(menu, 96, "textures/%s.png", key + sizeof k_ink - 1) < 96 ? menu : nullptr;
     if (!is_portrait(key))
         return snprintf(menu, 96, "textures/ui/%s.png", key) < 96 ? menu : nullptr;
+    if (is_level(key))
+        return level_picture(key);
     char *end = nullptr;
     const long number = strtol(key + 5, &end, 10);
     const bool numbered = end != key + 5 && *end == '\0';
@@ -828,6 +861,10 @@ static int load_picture(MoTechVfs *vfs, const char *key, const char *path, Pack_
     const int status = Builtin_ImageLoad(vfs, path, out);
     if (status == MOTECH_OK || status == MOTECH_ERR_NOMEM || !is_portrait(key))
         return status;
+    if (is_level(key)) {
+        (void)fprintf(stderr, "ui: the picture %s of a pack level does not decode\n", path);
+        return clear_pixel(out);
+    }
     const int number = (int)strtol(key + 5, nullptr, 10);
     if (is_arms(key))
         Pack_ArsenalHide(PACK_WEAPON_FIRST + (number - PACK_PICTURE_FIRST) / PACK_PICTURE_COUNT, "its icon does not decode");

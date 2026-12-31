@@ -61,6 +61,7 @@ enum {
     UI_SELECT_ID_EQUIP_ITEM_TURN = 245,  /* + corner: the turning model of that item, a choice for the pointer */
     UI_SELECT_ID_TREE_VIEW = 250,        /* + corner: the same bay on the mission tree */
     UI_SELECT_ID_CAREER_VIEW = 350,      /* + player: the window on the fighter of CAREER STATS, which has one */
+    UI_SELECT_ID_PACK_VIEW = 360,        /* + corner: the upper bay of the mod pack showcase, which has one */
     UI_SELECT_ID_RING_PREV = 390,        /* the tab that turns the ring one column back */
     UI_SELECT_ID_RING_NEXT = 391,        /* the tab that turns it one column on */
     UI_SELECT_ID_PACK_CELL = 400         /* + place in the cast: the portrait of a pack character */

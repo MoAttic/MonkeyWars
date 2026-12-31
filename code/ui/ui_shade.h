@@ -22,13 +22,19 @@
 #define UI_SHADE_TAB_NARROW_RIGHT "shade/tab/narrow/right"
 #define UI_SHADE_TAB_NARROW_LIT_LEFT "shade/tab/narrow/lit/left"
 #define UI_SHADE_TAB_NARROW_LIT_RIGHT "shade/tab/narrow/lit/right"
+/** The tab of the right side with its arrow up or down, for rows that scroll, and the light of each arrow. */
+#define UI_SHADE_TAB_UP "shade/tab/up"
+#define UI_SHADE_TAB_DOWN "shade/tab/down"
+#define UI_SHADE_TAB_LIT_UP "shade/tab/lit/up"
+#define UI_SHADE_TAB_LIT_DOWN "shade/tab/lit/down"
 /** The image key of the grey tile a portrait with a clear background stands on. */
 #define UI_SHADE_PORTRAIT "shade/portrait"
 /** All the keys above, the shades an asset set holds from its creation. */
 #define UI_SHADE_KEYS                                                                                                   \
     {UI_SHADE_VEIL_LEFT,        UI_SHADE_VEIL_RIGHT,        UI_SHADE_TAB_LEFT,            UI_SHADE_TAB_RIGHT,            \
      UI_SHADE_TAB_LIT_LEFT,     UI_SHADE_TAB_LIT_RIGHT,     UI_SHADE_TAB_NARROW_LEFT,     UI_SHADE_TAB_NARROW_RIGHT,     \
-     UI_SHADE_TAB_NARROW_LIT_LEFT, UI_SHADE_TAB_NARROW_LIT_RIGHT, UI_SHADE_PORTRAIT}
+     UI_SHADE_TAB_NARROW_LIT_LEFT, UI_SHADE_TAB_NARROW_LIT_RIGHT, UI_SHADE_PORTRAIT,       UI_SHADE_TAB_UP,              \
+     UI_SHADE_TAB_DOWN,            UI_SHADE_TAB_LIT_UP,           UI_SHADE_TAB_LIT_DOWN}
 
 /** The size of a tab in cells of the menu grid, and the width of the narrow one, which is as high. */
 constexpr int UI_SHADE_TAB_WIDE = 11, UI_SHADE_TAB_HIGH = 38, UI_SHADE_TAB_NARROW = 8;

@@ -17,6 +17,7 @@
 #include "ui/screens/content_screen.h"
 #include "ui/screens/honors_screens.h"
 #include "ui/screens/options_rows.h"
+#include "ui/screens/pack_screen.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/title_state.h"
@@ -37,6 +38,12 @@ static int content_action(int owner, const MwuiAction *action) {
     return G_MenuContentAction(action);
 }
 
+/** Hands an action to the showcase of a mod pack, which is one screen. */
+static int pack_action(int owner, const MwuiAction *action) {
+    (void)owner;
+    return PackScreen_Action(action);
+}
+
 /** The slice that answers each screen, by the owners of screens.h. */
 static const struct {
     int owner;
@@ -51,6 +58,7 @@ static const struct {
     {20028, G_MenuOptionsAction}, {20032, G_MenuOptionsAction}, {OPT_PAGE_CREDITS, G_MenuOptionsAction},
     {OPT_PAGE_N64_RESET, G_MenuOptionsAction},
     {CONTENT_SCREEN_OWNER, content_action},
+    {PACK_SCREEN_OWNER, pack_action},
     {5, G_MenuPlayersAction}, {20003, G_MenuPlayersAction}, {20013, G_MenuPlayersAction},
     {20022, G_MenuPlayersAction}, {20023, G_MenuPlayersAction}, {20024, G_MenuPlayersAction},
     {7, G_MenuSelectAction}, {8, G_MenuSelectAction}, {12, G_MenuSelectAction},

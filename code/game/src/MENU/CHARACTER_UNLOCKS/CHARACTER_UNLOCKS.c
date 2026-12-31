@@ -123,6 +123,7 @@ typedef struct Portrait {
     ModelPreview *model;
     float light; /* the alpha of its blink, 0 for none */
     int pack;   /* the number of a pack character, drawn from its look and not from the model, 0 for none */
+    float turn; /* degrees a pack character stands turned */
 } Portrait;
 
 /** The walk of the question mark of one player through the fighters: a start and a step that shares no factor with their count
@@ -163,6 +164,12 @@ void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower) {
     s_tree_fighters[0] = upper;
     s_tree_fighters[1] = lower;
     s_tree_view = UI_SELECT_ID_TREE_VIEW;
+}
+
+void Menu_ShowPackFighter(BayFighter fighter) {
+    s_tree_fighters[0] = fighter;
+    s_tree_fighters[1] = (BayFighter){0};
+    s_tree_view = UI_SELECT_ID_PACK_VIEW;
 }
 
 void Menu_ShowCareerFighter(BayFighter fighter) {
@@ -275,7 +282,8 @@ static int collect_portraits(Portrait out[UI_SELECT_SEATS]) {
         return UI_SELECT_ID_EQUIP_VIEW;
     }
     if (s_tree_fighters[0].model != NULL || s_tree_fighters[1].model != NULL) {
-        out[PREVIEW_BAY_UPPER] = (Portrait){.model = s_tree_fighters[0].model, .pack = s_tree_fighters[0].pack};
+        out[PREVIEW_BAY_UPPER] = (Portrait){.model = s_tree_fighters[0].model, .pack = s_tree_fighters[0].pack,
+                                            .turn = s_tree_fighters[0].turn};
         out[PREVIEW_BAY_LOWER] = (Portrait){.model = s_tree_fighters[1].model, .pack = s_tree_fighters[1].pack};
         return s_tree_view;
     }
@@ -403,7 +411,7 @@ static void draw_portrait(const Portrait *portrait, int seat, MoTechViewportSize
     /* The parts of a portrait share one depth, cleared of the world and of the portrait before. */
     Hud_DepthClear();
     if (portrait->pack != 0) {
-        Fighter_DrawPortrait(portrait->pack, seat);
+        Fighter_DrawPortrait(portrait->pack, seat, portrait->turn);
     } else {
         Preview_DrawModelPreview(portrait->model);
     }

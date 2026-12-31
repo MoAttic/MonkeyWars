@@ -193,6 +193,8 @@ struct MwuiNode {
     uint32_t rgb;         /* a fill: its own colour as 0xRRGGBB in place of the two above, 0 for none. An image: the colour its
                              picture is drawn through, 0 for its own colours */
     MwuiSay say;          /* a row: what a press or a turn of it counts as */
+    int leads;            /* a choice: 1 makes a pointer press left of its value accept the row as a button does. A press on
+                             the value, and left and right, turn it */
     int strap;            /* a button: 1 makes it the button on the strap of a console, which the options input presses */
     int wheels;           /* a button: 1 makes a wheel over it answer ADJUST by the sign of the wheel */
     int swipes;           /* a button: 1 makes a drag across it answer ADJUST by its way, right as a wheel up, in place of

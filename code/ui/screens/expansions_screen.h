@@ -33,6 +33,8 @@ typedef struct ExpansionsEntry {
 typedef struct ExpansionsHooks {
     /** Reads the installed pack or mod at index from 0. False past the last. */
     bool (*entry)(void *ctx, size_t index, ExpansionsEntry *out);
+    /** Opens the showcase of the pack or mod at index. False for one with none to show. */
+    bool (*open)(void *ctx, size_t index);
     /** Turns the pack or mod at index on or off, with no restart. */
     void (*turn)(void *ctx, size_t index, bool on);
     /** Scans the roms folder and the packs again and loads what is new, with no restart. */
@@ -66,7 +68,7 @@ bool Expansions_Holds(int id);
 const char *Expansions_Words(const char *key);
 
 /**
- * Takes a press or a turn of a row of the tab.
+ * Takes a press or a turn of a row of the tab. A press on a pack row opens its showcase and a turn switches it.
  * @param action The action.
  * @return True when a row took it, so the page is built again.
  */

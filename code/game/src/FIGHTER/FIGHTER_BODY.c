@@ -789,7 +789,7 @@ void Fighter_LeavePortrait(int seat) {
     drop_seat(&s_bays[seat]);
 }
 
-void Fighter_DrawPortrait(int number, int seat) {
+void Fighter_DrawPortrait(int number, int seat, float turn) {
     if (seat < 0 || seat >= BAYS)
         G_Fatal("Fighter_DrawPortrait: there is no bay %d", seat);
     Seat *bay = &s_bays[seat];
@@ -822,7 +822,7 @@ void Fighter_DrawPortrait(int number, int seat) {
     if (R_ViewSet((int)g_selectPreviewState.owner - 1, projection, identity) != MOTECH_OK)
         G_Fatal("Fighter_DrawPortrait: the renderer refused the view of bay %d", seat);
     const Pack_Preview *preview = &Pack_CastByNumber(number)->preview;
-    stand_portrait(world, view, seat, (row->rotationY[seat % CORNERS] - preview->yaw) * (HALF_TURN / 180.0f), preview);
+    stand_portrait(world, view, seat, (row->rotationY[seat % CORNERS] - preview->yaw + turn) * (HALF_TURN / 180.0f), preview);
     write_body(bay->body, look, FighterPose_Joints(bay->pose), world);
     const int fog = g_geometryFogEffectEnabled;
     g_geometryFogEffectEnabled = 0;

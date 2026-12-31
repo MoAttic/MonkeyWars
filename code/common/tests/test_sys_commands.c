@@ -342,6 +342,107 @@ static void capture(void *user, const char *text) {
     Test_Check(snprintf(last, sizeof last, "%s", text) >= 0, "the line is kept");
 }
 
+/* The packs of the pack command: a whole one, one that is off, one with characters alone and an empty one. */
+static const Pack_Character pack_people[] = {{.id = "sam"}, {.id = "gone", .hidden = true}, {.id = "warlord", .boss = true}};
+static const Pack_Weapon pack_guns[] = {{.id = "bow"}};
+static const Pack_Arena pack_places[] = {{.id = "yard"}};
+static const Pack_Additive packs[] = {
+    {.id = "full", .title = "Full", .characters = pack_people, .character_count = 3, .weapons = pack_guns, .weapon_count = 1,
+     .arenas = pack_places, .arena_count = 1},
+    {.id = "dark", .title = "Dark", .off = true, .characters = pack_people, .character_count = 1},
+    {.id = "people", .title = "People", .characters = pack_people, .character_count = 1},
+    {.id = "bare", .title = "Bare"},
+};
+static bool pack_match, pack_menu = true;
+static int pack_opens, pack_status;
+static char pack_opened[96];
+
+static size_t fake_pack_count(void) {
+    return sizeof packs / sizeof packs[0];
+}
+
+static const Pack_Additive *fake_pack_at(size_t index) {
+    return &packs[index];
+}
+
+static bool fake_match_in_play(void) {
+    return pack_match;
+}
+
+static bool fake_at_menu(void) {
+    return pack_menu;
+}
+
+static int fake_pack_open(const char *id, Pack_Part part, const char *entry) {
+    ++pack_opens;
+    Test_Check(Com_Format(pack_opened, sizeof pack_opened, "%s %d %s", id, (int)part, entry ? entry : "-"), "the call fits");
+    return pack_status;
+}
+
+/**
+ * The pack command: every refusal has its words and opens nothing, and exact ids open the showcase.
+ *
+ * @param engine The engine, with no command of its own registered.
+ * @param hooks Hooks with no pack calls.
+ */
+static void check_pack_command(MoTechEngine *engine, const SysCommandHooks *hooks) {
+    static const struct {
+        const char *line, *answer;
+    } refused[] = {
+        {"pack turok9", "pack: no pack \"turok9\". Type pack for the list"},
+        {"pack FULL", "pack: no pack \"FULL\". Type pack for the list"},
+        {"pack dark", "pack: dark is off. Turn it on in Content Options"},
+        {"pack full maps", "pack: \"maps\" is not characters, weapons or levels"},
+        {"pack people levels", "pack: people has no levels"},
+        {"pack people weapons bow", "pack: people has no weapons"},
+        {"pack full weapons raygun", "pack: full has no weapon \"raygun\""},
+        {"pack full characters gone", "pack: full has no character \"gone\""},
+        {"pack full characters warlord", "pack: full has no character \"warlord\""},
+        {"pack full levels yar", "pack: full has no level \"yar\""},
+        {"pack bare", "pack: bare has nothing to show"},
+        {"pack full weapons bow now", "usage: pack [<id> [characters|weapons|levels] [entry]]"},
+    };
+    MoTechConsole *console = motech_engine_console(engine);
+    Test_Check(Sys_CommandsRegister(engine, hooks) == MOTECH_OK, "the commands register with no packs");
+    (void)motech_console_exec(console, "pack");
+    Test_Check(!strcmp(last, "pack: no game is running"), "no game says so");
+    Sys_CommandsUnregister(engine);
+
+    static const SysPackOps ops = {fake_pack_count, fake_pack_at, fake_match_in_play, fake_at_menu, fake_pack_open};
+    SysCommandHooks live = *hooks;
+    live.packs = &ops;
+    Test_Check(Sys_CommandsRegister(engine, &live) == MOTECH_OK, "the commands register with packs");
+    for (size_t i = 0; i < sizeof refused / sizeof refused[0]; ++i) {
+        (void)motech_console_exec(console, refused[i].line);
+        Test_Check(!strcmp(last, refused[i].answer) && pack_opens == 0, refused[i].line);
+    }
+    (void)motech_console_exec(console, "pack");
+    Test_Check(!strcmp(last, "bare  Bare  0 characters, 0 weapons, 0 levels"), "the list ends with the last pack");
+
+    pack_match = true;
+    static const char *const in_match[] = {"pack", "pack full", "pack turok9"};
+    for (size_t i = 0; i < sizeof in_match / sizeof in_match[0]; ++i) {
+        (void)motech_console_exec(console, in_match[i]);
+        Test_Check(!strcmp(last, "pack: leave the match first") && pack_opens == 0, "a match refuses every form");
+    }
+    pack_match = false;
+    pack_menu = false;
+    (void)motech_console_exec(console, "pack full");
+    Test_Check(!strcmp(last, "pack: go to the main menu first") && pack_opens == 0, "another page refuses");
+    pack_menu = true;
+
+    (void)motech_console_exec(console, "pack full");
+    Test_Check(pack_opens == 1 && !strcmp(pack_opened, "full 3 -"), "a pack opens on its first entry");
+    (void)motech_console_exec(console, "pack full weapons");
+    Test_Check(pack_opens == 2 && !strcmp(pack_opened, "full 1 -"), "a part opens on its first entry");
+    (void)motech_console_exec(console, "pack full weapons bow");
+    Test_Check(pack_opens == 3 && !strcmp(pack_opened, "full 1 bow"), "an entry opens");
+    pack_status = MOTECH_ERR_NOT_FOUND;
+    (void)motech_console_exec(console, "pack full levels yard");
+    Test_Check(pack_opens == 4 && strstr(last, "pack: the screen did not open"), "a refusal of the screen is told");
+    Sys_CommandsUnregister(engine);
+}
+
 /**
  * Runs the engine command checks.
  *
@@ -373,8 +474,8 @@ int main(void) {
                    !(motech_cvar_find(cvars, SYS_CVAR_BOSS)->flags & MOTECH_CVAR_ARCHIVE),
                "they are never archived");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "the commands register");
-    Test_Check(motech_console_command_count(console) == builtin + 1 + 3 + 1 + 1 + 1 + 8 + 16 + 4,
-               "quit, 3 view, light, content, cheat, 8 net, 16 match and 4 award commands");
+    Test_Check(motech_console_command_count(console) == builtin + 1 + 3 + 1 + 1 + 1 + 8 + 16 + 4 + 1,
+               "quit, 3 view, light, content, cheat, 8 net, 16 match, 4 award and pack commands");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_ERR_CONTRACT, "a second registration is refused");
 
     (void)motech_console_exec(console, "quit");
@@ -480,6 +581,8 @@ int main(void) {
     Sys_CommandsUnregister(engine);
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_TRIAL, "1") == MOTECH_OK && trials_started == 3,
                "unregistered commands launch nothing");
+
+    check_pack_command(engine, &hooks);
 
     motech_engine_destroy(engine);
     return 0;

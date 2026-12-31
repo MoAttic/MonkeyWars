@@ -328,7 +328,7 @@ static void check_bays(void) {
         Test_Check(fit(w, h, cells, bay), "the bay has pixels");
         g_selectPreviewState.owner = (uint64_t)seat + 1;
         s_drawn = NULL;
-        Fighter_DrawPortrait(PACK_CHARACTER_FIRST, seat);
+        Fighter_DrawPortrait(PACK_CHARACTER_FIRST, seat, 0.0f);
         Test_Check(s_drawn != NULL && g_geometryFogEffectEnabled == 1, "the bay draws the fighter");
         const float *feet = &s_drawn[0][12], *nose = &s_drawn[1][12];
         float top[3], chest[3], waist[3], x, y, depth, feet_y, feet_depth;
@@ -370,7 +370,7 @@ static void check_preview(void) {
     for (int i = 0; i < 4; i++) {
         float x, y, depth, top[3], side[3];
         s_cast[0].preview = shown[i];
-        Fighter_DrawPortrait(PACK_CHARACTER_FIRST, 0);
+        Fighter_DrawPortrait(PACK_CHARACTER_FIRST, 0, 0.0f);
         const float *feet = &s_drawn[0][12], *nose = &s_drawn[1][12], *ahead = &s_drawn[0][8];
         for (int k = 0; k < 3; k++) {
             top[k] = feet[k] + s_drawn[0][4 + k] * 2.0432f + ahead[k] * 0.1f; /* over the nose */

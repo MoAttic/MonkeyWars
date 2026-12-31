@@ -2092,7 +2092,8 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
                  {UI_SELECT_ID_EQUIP_VIEW, SELECT_CORNERS, k_bay},
                  {UI_SELECT_ID_EQUIP_ITEM_VIEW, SELECT_CORNERS, k_item},
                  {UI_SELECT_ID_TREE_VIEW, SELECT_CORNERS, k_bay},
-                 {UI_SELECT_ID_CAREER_VIEW, SELECT_CORNERS, k_bay}};
+                 {UI_SELECT_ID_CAREER_VIEW, SELECT_CORNERS, k_bay},
+                 {UI_SELECT_ID_PACK_VIEW, SELECT_CORNERS, k_bay}};
     const bool finite = isfinite(target_w) && isfinite(target_h);
     if (!out || !finite || !(fminf(target_w, target_h) > 0.0f)) {
         return MOTECH_ERR_INVALID;
@@ -2116,6 +2117,11 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
                 cells = bay_extra_cells(target, widen, cells, (MwuiGrow)PAGE_BAY_GROWS);
             }
             *out = mwui_square_box(target, widen, cells, MWUI_HOLD_LEFT);
+            break;
+        }
+        case UI_SELECT_ID_PACK_VIEW: { /* under the title of the pack, in a bay that keeps its width */
+            static const MwuiCells under_title = {18, 29, 66, 65};
+            *out = mwui_square_box(target, &k_narrow_widen, under_title, MWUI_HOLD_LEFT);
             break;
         }
         case UI_SELECT_ID_CAREER_VIEW:

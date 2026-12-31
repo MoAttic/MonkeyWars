@@ -124,6 +124,7 @@
 #include "ui/screens/honors_screens.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/options_rows.h"
+#include "ui/screens/pack_screen.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/support_state.h"
@@ -1089,6 +1090,17 @@ static bool console_show_slot(void *context, int slot, char *error, size_t capac
     return G_ShowcaseViewSlot(slot, error, capacity) != 0;
 }
 
+/** Tells the pack command whether a match is in play. */
+static bool console_match_in_play(void) {
+    return Runner_MatchInPlay() != 0;
+}
+
+/** Tells the pack command whether the top of the menu is a page the showcase may open over. */
+static bool console_at_menu(void) {
+    const int top = UI_ScreenTop(UI_LAYER_MENU);
+    return top == TITLE_OWNER_MAIN || top == TITLE_OWNER_PRESS || top == PACK_SCREEN_OWNER;
+}
+
 /**
  * Reads whether a profile slot is in use.
  *
@@ -1324,6 +1336,9 @@ static int hot_reload_vfs(const char *fs_game) {
     /* Content Options was built before the remount and lists what was mounted then. */
     if (UI_ScreenTop(UI_LAYER_MENU) == CONTENT_SCREEN_OWNER && UI_ScreenRefresh(CONTENT_SCREEN_OWNER) != MOTECH_OK)
         (void)fprintf(stderr, "vfs: Content Options did not refresh\n");
+    /* The showcase was built from the pack as it was. */
+    if (UI_ScreenTop(UI_LAYER_MENU) == PACK_SCREEN_OWNER && UI_ScreenClose(PACK_SCREEN_OWNER) != MOTECH_OK)
+        (void)fprintf(stderr, "vfs: the showcase did not close\n");
     (void)fprintf(stderr, "vfs: live hot-reload complete (mod=%s)\n", active_fs_game[0] ? active_fs_game : "vanilla");
     return MOTECH_OK;
 }
@@ -1693,6 +1708,13 @@ static bool expansions_entry(void *ctx, size_t index, ExpansionsEntry *out) {
     return true;
 }
 
+/** Opens the showcase of the pack of a row of the tab. A mod, a pack that is off and one with nothing to show have none. */
+static bool expansions_open(void *ctx, size_t index) {
+    (void)ctx;
+    const Pack_Additive *pack = Pack_AdditiveAt(index);
+    return pack && PackScreen_Open(pack->id, PACK_PART_COUNT, nullptr) == MOTECH_OK;
+}
+
 /** Turns a pack or mod and saves the choice. The settings it writes make the next frame reload the packs. */
 static void expansions_turn(void *ctx, size_t index, bool on) {
     (void)ctx;
@@ -2017,6 +2039,7 @@ static int bind_assets(void) {
     Awards_SetMod(Mods_Id(Mods_Current()), Mods_Name(Mods_Current()));
     const ExpansionsHooks exp_hooks = {
         .entry = expansions_entry,
+        .open = expansions_open,
         .turn = expansions_turn,
         .refresh = expansions_refresh,
         .ctx = nullptr,
@@ -2354,7 +2377,10 @@ static int engine_boot(const SysOptions *options) {
     const Com_AwardStore awards = {award_present, award_get, award_set};
     const SysCheatOps cheats = {CHEAT_COUNT, Cheat_IsOn, Cheat_Set, Cheat_Need, Cheat_Total, Cheat_Locked,
                                 Cheat_UnlockAll};
+    static const SysPackOps packs = {Pack_AdditiveCount, Pack_AdditiveAt, console_match_in_play, console_at_menu,
+                                     PackScreen_Open};
     const SysCommandHooks hooks = {.start_match = console_start_match, .end_match = console_end_match,
+                                   .packs = &packs,
                                    .start_trial = console_start_trial,
                                    .step_view = console_step_view, .show_slot = console_show_slot,
                                    .awards = &awards, .cheats = &cheats,

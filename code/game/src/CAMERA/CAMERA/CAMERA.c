@@ -1907,8 +1907,11 @@ void Camera_DrawActiveViews(void *owner, void *world)
         Camera_DrawViewportOverlays((GameplayCamera *) racer);
         Camera_DrawAndAdvanceMessages(owner, racer);
         HUD_PANEL_END(cameras->active.count); Menu_DispatchMenuListCallback(&racer->messageList); /* menus outside the panel */
-        HUD_PANEL_BEGIN_PLAYER(cameras->active.count, player, racer->viewLeft, racer->viewTop, racer->viewWidth, racer->viewHeight); Camera_DrawViewportBorder(racer); HUD_PANEL_END(cameras->active.count);
-        if (Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0) {
+        const bool sequence = Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0;
+        if (Com_SplitDivides(cameras->active.count, sequence)) {
+            HUD_PANEL_BEGIN_PLAYER(cameras->active.count, player, racer->viewLeft, racer->viewTop, racer->viewWidth, racer->viewHeight); Camera_DrawViewportBorder(racer); HUD_PANEL_END(cameras->active.count);
+        }
+        if (sequence) {
             racer = 0;
         } else {
             racer = ((GameplayCamera *)(racer->next));

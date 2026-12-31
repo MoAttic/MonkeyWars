@@ -99,6 +99,10 @@ bool Com_SplitClamp(float left, float top, float width, float height, float surf
     return right > left && bottom > top;
 }
 
+bool Com_SplitDivides(int views, bool sequence) {
+    return views > 1 && !sequence;
+}
+
 /* Gives each view its seat: the views of the shared surface first, then those with a window of their own. Returns the
  * count on the shared surface, or -1 for a port that is no seat. */
 static int number_seats(Com_SplitRoute *route, const Com_SplitSeatSurface *surfaces, const int *ports, int views) {

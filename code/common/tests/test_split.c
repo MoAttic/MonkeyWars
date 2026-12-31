@@ -82,6 +82,12 @@ static void test_aspect_and_clamp(void) {
     Test_Check(!Com_SplitClamp(500.0f, 0.0f, 10.0f, 10.0f, 427.0f, 240.0f, &out), "a view outside has no area");
 }
 
+static void test_dividers(void) {
+    Test_Check(!Com_SplitDivides(0, false) && !Com_SplitDivides(1, false), "a view on its own has no divider");
+    Test_Check(Com_SplitDivides(2, false) && Com_SplitDivides(COM_SPLIT_MAX, false), "the views of a split screen have them");
+    Test_Check(!Com_SplitDivides(1, true) && !Com_SplitDivides(4, true), "nor has the one a sequence draws, however many wait behind it");
+}
+
 static void test_routing(void) {
     Com_SplitSeatSurface surfaces[COM_SEAT_MAX] = {0};
     Com_SurfaceDivision spec = {0};
@@ -170,6 +176,7 @@ int main(void) {
     test_layout();
     test_ports();
     test_aspect_and_clamp();
+    test_dividers();
     test_routing();
     test_forward();
     return 0;

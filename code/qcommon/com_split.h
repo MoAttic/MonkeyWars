@@ -99,6 +99,15 @@ float Com_SplitAspect(float width, float height);
 bool Com_SplitClamp(float left, float top, float width, float height, float surface_width, float surface_height,
                     Com_SurfaceEdges *out);
 
+/**
+ * Tells whether dividers lie between the views of a frame. A view on its own has no neighbour, and a sequence draws the first view alone.
+ * A line along the edges of such a view divides nothing: it would stand as a black frame inside the bay of the menu that shows it.
+ * @param views How many views there are.
+ * @param sequence Whether a sequence is drawn.
+ * @return True when more than one view is drawn.
+ */
+bool Com_SplitDivides(int views, bool sequence);
+
 /** The most views a routing holds. */
 enum { COM_SPLIT_MAX = COM_SEAT_MAX };
 

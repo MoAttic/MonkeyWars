@@ -418,7 +418,7 @@ static void check_shown(SharedPlayer *player) {
         const uint32_t match = GEOMETRY_PACK_KEY + (uint32_t)number;
         FighterBody body;
         uint32_t key;
-        Test_Check(Fighter_Ready(number) && s_shown[STAR] == (i == 1), "the model of a bay comes and goes with its look");
+        Test_Check(Fighter_Ready(number) && s_shown[looks[i]] == (i == 1), "a look brings a model for its bay only where it has one");
         Fighter_DrawPortrait(number, 0, 0.0f);
         Test_Check(s_drawn_key == (i ? BAY_KEY + STAR : match), "the bay draws the preview model, or the one model there is");
         size[i] = s_drawn[0][5]; /* the height of a metre in the bay */
@@ -748,9 +748,9 @@ int main(void) {
     Test_Check(Fighter_Ready(near), "a good look is ready");
     check_bays();
     check_preview();
-    check_shown(&player);
     check_wheel();
     check_reload();
+    check_shown(&player); /* after the wheel, whose turns depend on the looks that are loaded when it starts */
     Fighter_Shutdown();
     Test_Check(s_models == 0 && s_rigs == 0, "and gives every model back to the renderer and every rig to the plugin");
     for (int i = 0; i < CAST; i++)

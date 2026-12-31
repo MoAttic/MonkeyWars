@@ -33,6 +33,7 @@
 #include "../screens/pause_ids.h"
 #include "../screens/seat_colours.h"
 #include "../screens/select_state.h"
+#include "../screens/steel_tile.h"
 #include "../ui_scene.h"
 #include "../ui_shade.h"
 #include "../ui_screen.h"

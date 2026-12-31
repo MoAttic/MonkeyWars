@@ -19,6 +19,7 @@
 #include "ui_console.h"
 #include "ui_cursor.h"
 #include "ui_fade.h"
+#include "ui_message.h"
 #include "ui_scene.h"
 #include "ui_screen.h"
 #include "ui_text.h"
@@ -426,6 +427,8 @@ int UI_FrameEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, con
      * startup bar and the console, as the cartridge fades the whole frame it built. */
     if (status == MOTECH_OK)
         status = UI_FadeEmit(renderer, target_w, target_h);
+    if (status == MOTECH_OK)
+        status = UI_MessageEmit(assets, renderer, target_w, target_h);
     if (status == MOTECH_OK && g_overlay.active)
         status = draw_work(assets, renderer, target_w, target_h);
     if (status == MOTECH_OK && console)

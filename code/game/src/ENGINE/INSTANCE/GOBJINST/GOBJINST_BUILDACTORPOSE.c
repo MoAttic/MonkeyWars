@@ -708,7 +708,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
     if (actor->animationMatrices == 0) {
         return 0;
     }
-    void **mem = (void **)Cache_RequestResource(0, (u32)actor->resourceKey, (u32)actor->resourceKey, (s32)((u32)((actor->stateE6 * 4) + 15) & ~7U), 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
+    void **mem = (void **)Cache_RequestResource(0, (u32)actor->resourceKey, (u32)actor->resourceKey, (u32)((actor->stateE6 * 4) + 15) & ~7U, 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
     if (mem != 0) {
         if (pose_parts(&build, mem, modelPack, model, modelKey)) {
             ret = 1;

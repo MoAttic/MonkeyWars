@@ -213,7 +213,7 @@ void Gobjinst_AdvanceActorRootMotion(void *actor, f32 frameStep) {
         return;
     }
     void **resource = (void **)Cache_RequestResource(0, (u32)mover->resourceKey, (u32)mover->resourceKey,
-        (s32)((u32)((mover->stateE6 * 4) + 15) & ~7U), 4, 0, 0,
+        (u32)((mover->stateE6 * 4) + 15) & ~7U, 4, 0, 0,
         &g_actorRotationBlendAndResourceTuning + 4, 0);
     if (resource == 0)
         return;

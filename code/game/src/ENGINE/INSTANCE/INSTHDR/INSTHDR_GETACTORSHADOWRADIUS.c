@@ -402,7 +402,7 @@ s32 InstHdr_IsActorControllerActive(char *actor)
 
 /** Return bit two of the nested state word. */
 unsigned int InstHdr_UsesGroundRotation(char *object) {
-    return (s32)((u32)((((struct NavigationTrack *)(((LevelActor *)(void *)object)->definition)))->flags >> 2U) & 1U);
+    return (u32)((((struct NavigationTrack *)(((LevelActor *)(void *)object)->definition)))->flags >> 2U) & 1U;
 #line 476
 }
 

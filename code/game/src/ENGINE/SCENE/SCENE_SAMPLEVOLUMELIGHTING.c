@@ -216,8 +216,10 @@ static void store_lighting(Shared_ParticleLighting *lighting, const LightSums *s
     const f32 diffuse[3] = {sums->diffuse.x, sums->diffuse.y, sums->diffuse.z};
 
     for (s32 i = 0; i < 3; i++) {
-        lighting->ambient[i] = lighting->ambientCopy[i] = (u8)(u32)lit_level(ambient[i], brightness);
-        lighting->diffuse[i] = lighting->diffuseCopy[i] = (u8)(u32)lit_level(diffuse[i], brightness);
+        const f32 ambientLevel = lit_level(ambient[i], brightness);
+        lighting->ambient[i] = lighting->ambientCopy[i] = (u8)(u32)ambientLevel;
+        const f32 diffuseLevel = lit_level(diffuse[i], brightness);
+        lighting->diffuse[i] = lighting->diffuseCopy[i] = (u8)(u32)diffuseLevel;
     }
     lighting->direction[0] = directionByte(sums->direction.x);
     lighting->direction[1] = directionByte(sums->direction.y);

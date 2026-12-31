@@ -111,7 +111,7 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
         if ((u32)owner->flags & 0x200U) {
             owner->fade = 8;
             owner->flags =
-                (u32)owner->flags & 0xFFFBU;
+                (u16)((u32)owner->flags & 0xFFFBU);
         } else {
             owner->fade =
                 next_timer;

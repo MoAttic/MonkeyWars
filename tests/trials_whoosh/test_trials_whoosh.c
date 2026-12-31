@@ -754,7 +754,6 @@ static void run_map(void) {
     TrialMap_EndPeek();
     (void)glide(&map, pages, &same, 4, &back);
     check(same == end, "and the camera comes back to the cursor");
-    check(pages[1].children[0].soft.bottom == 201.0f && pages[1].children[0].soft.top < 62.0f, "the strip has the whole glass");
     int cleared = 0, open = 0;
     for (int i = 0; i < pages[3].child_count; ++i) {
         const MwuiNode *mark = &pages[3].children[i];
@@ -762,6 +761,13 @@ static void run_map(void) {
         open += !mark->done && mark->id == TRIALS_ID_ROOM_FIRST + 4;
     }
     check(cleared > 0 && open == 1, "a cleared room is marked solid and the open one takes its light from its row");
+    /* With the cursor two floors under the frontier the fog lies over the pane, whose ends are then those of the glass. */
+    map.focus = 2;
+    (void)TrialMap_Build(&map, pages);
+    for (int i = 0; i < 200; ++i) (void)TrialMap_Step(MENU_STEP);
+    (void)TrialMap_Build(&map, pages);
+    check(pages[1].child_count > 0 && pages[1].children[0].soft.top == 19.0f && pages[1].children[0].soft.bottom == 201.0f,
+          "the strip has the whole glass, for one fighter and for two");
     map.climb = 8;
     map.frontier = map.focus = 0;
     for (int i = 0; i < 8; ++i) map.room[i].stage = i == 0 ? TRIAL_STAGE_PENDING : i < 3 ? TRIAL_STAGE_SHUT : TRIAL_STAGE_HIDDEN;

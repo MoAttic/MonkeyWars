@@ -348,8 +348,8 @@ static bool open_scene(int layer, const UI_Scene *scene)
  */
 static bool row_of(int layer, int id, UI_SceneRow *out)
 {
-    UI_SceneRow rows[32];
-    const int n = UI_SceneRows(layer, rows, 32);
+    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    const int n = UI_SceneRows(layer, rows, UI_SCENE_MAX_BOXES);
     for (int i = 0; i < n; ++i) {
         if (rows[i].id == id) {
             *out = rows[i];

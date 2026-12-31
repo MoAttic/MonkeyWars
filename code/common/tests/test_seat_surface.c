@@ -177,7 +177,9 @@ static void test_refusals(void) {
     spec.ideal_cell_aspect = 0.0f;
     Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "no ideal aspect is refused");
     spec = spec_of(&shapes[0], 2);
-    spec.last_row = (MoTechViewportLastRow)9;
+    const int unnamed_row = 9; /* laid as bytes: no value of the enum, which is the point */
+    static_assert(sizeof spec.last_row == sizeof unnamed_row);
+    memcpy(&spec.last_row, &unnamed_row, sizeof spec.last_row);
     Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "a last row that names no place is refused");
     spec = spec_of(&shapes[0], 2);
     spec.columns = 3;

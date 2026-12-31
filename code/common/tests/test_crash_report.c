@@ -323,7 +323,7 @@ static void watch(Watch kind, char *output, size_t capacity) {
     const int result = dog.run(dog.data);
     CHECK(fflush(stderr) == 0 && dup2(saved, STDERR_FILENO) >= 0);
     close(saved);
-    rewind(file);
+    CHECK(fseek(file, 0, SEEK_SET) == 0);
     const size_t got = fread(output, 1, capacity - 1, file);
     output[got] = '\0';
     CHECK(fclose(file) == 0);

@@ -336,7 +336,7 @@ static bool TakeMember(Com_Json *object, char *key, size_t length, Com_Json *val
     }
     bool found;
     const size_t index = Locate(object, key, length, &found);
-    if (found) {
+    if (found && object->as.object.members) {
         free(key);
         if (object->as.object.members[index].value == value)
             return true; /* the member set to itself: freeing it first would leave it dangling */
@@ -525,8 +525,13 @@ static void Put(Buffer *buffer, const void *bytes, size_t length)
     }
     if (buffer->length + length + 1 > buffer->capacity) {
         size_t grown = buffer->capacity ? buffer->capacity : 64;
-        while (grown < buffer->length + length + 1)
-            grown = grown > SIZE_MAX / 2 ? SIZE_MAX : grown * 2;
+        while (grown < buffer->length + length + 1) {
+            if (grown > SIZE_MAX / 2) {
+                buffer->failed = true; /* no such block can be had */
+                return;
+            }
+            grown *= 2;
+        }
         char *bigger = realloc(buffer->data, grown);
         if (!bigger) {
             buffer->failed = true;

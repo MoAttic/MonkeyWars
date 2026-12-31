@@ -1,3 +1,0 @@
-1 .recomp.json
-2 recomplauncher.json
-5 tools/ci/sdk-deny.txt

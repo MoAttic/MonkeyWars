@@ -165,6 +165,40 @@ static int fixed_block(Inflate *s)
 }
 
 /**
+ * Reads the run length coded code lengths of a dynamic block.
+ * @param s The inflate state.
+ * @param lencode The decoder of the length codes.
+ * @param lengths Receives total lengths.
+ * @param total Their count.
+ * @return 0 or -1.
+ */
+static int code_lengths(Inflate *s, const Huffman *lencode, uint8_t *lengths, int total)
+{
+    for (int i = 0; i < total;) {
+        const int sym = decode(s, lencode);
+        if (sym < 0) return -1;
+        if (sym < 16) {
+            lengths[i++] = (uint8_t)sym;
+            continue;
+        }
+        int value = 0;
+        if (sym == 16) {
+            if (!i) return -1;
+            value = lengths[i - 1];
+        }
+        int bits = 2;
+        if (sym != 16)
+            bits = sym == 17 ? 3 : 7;
+        const int extra = need(s, bits);
+        if (extra < 0) return -1;
+        int repeat = extra + (sym == 18 ? 11 : 3);
+        if (i + repeat > total) return -1;
+        while (repeat--) lengths[i++] = (uint8_t)value;
+    }
+    return 0;
+}
+
+/**
  * Inflates one block that carries its own codes.
  * @param s The inflate state.
  * @return 0 or -1.
@@ -187,27 +221,7 @@ static int dynamic_block(Inflate *s)
     Huffman lencode, lit, dist;
     if (build(&lencode, lengths, 19)) return -1;
     memset(lengths, 0, sizeof lengths);
-    for (int i = 0; i < nlen + ndist;) {
-        const int sym = decode(s, &lencode);
-        if (sym < 0) return -1;
-        if (sym < 16) {
-            lengths[i++] = (uint8_t)sym;
-            continue;
-        }
-        int value = 0;
-        if (sym == 16) {
-            if (!i) return -1;
-            value = lengths[i - 1];
-        }
-        int bits = 2;
-        if (sym != 16)
-            bits = sym == 17 ? 3 : 7;
-        const int extra = need(s, bits);
-        if (extra < 0) return -1;
-        int repeat = extra + (sym == 18 ? 11 : 3);
-        if (i + repeat > nlen + ndist) return -1;
-        while (repeat--) lengths[i++] = (uint8_t)value;
-    }
+    if (code_lengths(s, &lencode, lengths, nlen + ndist)) return -1;
     if (!lengths[256] || build(&lit, lengths, nlen) || build(&dist, lengths + nlen, ndist)) return -1;
     return codes(s, &lit, &dist);
 }
@@ -315,6 +329,125 @@ void inst_zip_close(InstZip *zip)
     free(zip);
 }
 
+/** Where the central directory stands. */
+typedef struct {
+    size_t entries;
+    uint32_t size, offset;
+} Directory;
+
+/**
+ * Reads the end of central directory record.
+ * @param zip The archive, its size known.
+ * @param end The size of the file.
+ * @param out Receives where the directory stands.
+ * @param error Receives the reason of a refusal.
+ * @param capacity Its size.
+ * @return True when the record was found.
+ */
+static bool find_directory(const InstZip *zip, long end, Directory *out, char *error, size_t capacity)
+{
+    const size_t tail = zip->file_size < 65557 ? (size_t)zip->file_size : 65557;
+    uint8_t *buffer = malloc(tail);
+    const bool read = buffer && !fseek(zip->file, end - (long)tail, SEEK_SET) && fread(buffer, 1, tail, zip->file) == tail;
+    if (!read) {
+        free(buffer);
+        fail(error, capacity, "cannot read the file");
+        return false;
+    }
+    long eocd = -1;
+    for (long i = (long)tail - 22; i >= 0; i--)
+        if (read_le32(buffer + i) == 0x06054b50u && (size_t)i + 22 + read_le16(buffer + i + 20) <= tail) {
+            eocd = i;
+            break;
+        }
+    if (eocd < 0) {
+        free(buffer);
+        fail(error, capacity, "not a zip file (no end of central directory)");
+        return false;
+    }
+    out->entries = read_le16(buffer + eocd + 10);
+    out->size = read_le32(buffer + eocd + 12);
+    out->offset = read_le32(buffer + eocd + 16);
+    free(buffer);
+    return true;
+}
+
+/**
+ * Loads the central directory.
+ * @param zip The archive.
+ * @param where Where the directory stands.
+ * @param error Receives the reason of a refusal.
+ * @param capacity Its size.
+ * @return The directory, freed by the caller, nullptr on a refusal.
+ */
+static uint8_t *load_directory(const InstZip *zip, const Directory *where, char *error, size_t capacity)
+{
+    if (where->entries == 0xffff || where->size == 0xffffffffu || where->offset == 0xffffffffu) {
+        fail(error, capacity, "zip64 archives are not supported");
+        return nullptr;
+    }
+    if ((uint64_t)where->offset + where->size > zip->file_size || where->size > (64u << 20u)) {
+        fail(error, capacity, "damaged zip directory");
+        return nullptr;
+    }
+    uint8_t *directory = malloc(where->size ? where->size : 1);
+    if (!directory || fseek(zip->file, (long)where->offset, SEEK_SET) ||
+        fread(directory, 1, where->size, zip->file) != where->size) {
+        free(directory);
+        fail(error, capacity, "cannot read the zip directory");
+        return nullptr;
+    }
+    return directory;
+}
+
+/**
+ * Reads the entries of the central directory into the archive.
+ * @param zip The archive.
+ * @param directory The central directory.
+ * @param where Its size and entry count.
+ * @param error Receives the reason of a refusal.
+ * @param capacity Its size.
+ * @return True when every entry was read.
+ */
+static bool read_entries(InstZip *zip, const uint8_t *directory, const Directory *where, char *error, size_t capacity)
+{
+    zip->entries = calloc(where->entries ? where->entries : 1, sizeof *zip->entries);
+    if (!zip->entries) {
+        fail(error, capacity, "out of memory");
+        return false;
+    }
+    size_t at = 0;
+    for (size_t i = 0; i < where->entries; i++) {
+        if (where->size - at < 46 || read_le32(directory + at) != 0x02014b50u) {
+            fail(error, capacity, "damaged zip directory");
+            return false;
+        }
+        const uint8_t *p = directory + at;
+        const size_t name_len = read_le16(p + 28), extra = read_le16(p + 30), comment = read_le16(p + 32);
+        if (where->size - at - 46 < name_len + extra + comment) {
+            fail(error, capacity, "damaged zip directory");
+            return false;
+        }
+        ZipEntry *e = &zip->entries[i];
+        e->flags = read_le16(p + 8);
+        e->method = read_le16(p + 10);
+        e->crc = read_le32(p + 16);
+        e->compressed = read_le32(p + 20);
+        e->size = read_le32(p + 24);
+        e->offset = read_le32(p + 42);
+        e->name = malloc(name_len + 1);
+        if (!e->name) {
+            fail(error, capacity, "out of memory");
+            return false;
+        }
+        memcpy(e->name, p + 46, name_len);
+        e->name[name_len] = 0;
+        zip->count = i + 1;
+        at += 46 + name_len + extra + comment;
+    }
+    return true;
+}
+
 InstZip *inst_zip_open(const char *path, char *error, size_t capacity)
 {
     InstZip *zip = calloc(1, sizeof *zip);
@@ -334,75 +467,10 @@ InstZip *inst_zip_open(const char *path, char *error, size_t capacity)
         goto bad;
     }
     zip->file_size = (uint64_t)end;
-    const size_t tail = zip->file_size < 65557 ? (size_t)zip->file_size : 65557;
-    uint8_t *buffer = malloc(tail);
-    if (!buffer || fseek(zip->file, end - (long)tail, SEEK_SET) || fread(buffer, 1, tail, zip->file) != tail) {
-        free(buffer);
-        fail(error, capacity, "cannot read the file");
-        goto bad;
-    }
-    long eocd = -1;
-    for (long i = (long)tail - 22; i >= 0; i--)
-        if (read_le32(buffer + i) == 0x06054b50u && (size_t)i + 22 + read_le16(buffer + i + 20) <= tail) {
-            eocd = i;
-            break;
-        }
-    if (eocd < 0) {
-        free(buffer);
-        fail(error, capacity, "not a zip file (no end of central directory)");
-        goto bad;
-    }
-    const size_t entries = read_le16(buffer + eocd + 10);
-    const uint32_t dir_size = read_le32(buffer + eocd + 12), dir_offset = read_le32(buffer + eocd + 16);
-    free(buffer);
-    if (entries == 0xffff || dir_size == 0xffffffffu || dir_offset == 0xffffffffu) {
-        fail(error, capacity, "zip64 archives are not supported");
-        goto bad;
-    }
-    if ((uint64_t)dir_offset + dir_size > zip->file_size || dir_size > (64u << 20u)) {
-        fail(error, capacity, "damaged zip directory");
-        goto bad;
-    }
-    directory = malloc(dir_size ? dir_size : 1);
-    if (!directory || fseek(zip->file, (long)dir_offset, SEEK_SET) ||
-        fread(directory, 1, dir_size, zip->file) != dir_size) {
-        fail(error, capacity, "cannot read the zip directory");
-        goto bad;
-    }
-    zip->entries = calloc(entries ? entries : 1, sizeof *zip->entries);
-    if (!zip->entries) {
-        fail(error, capacity, "out of memory");
-        goto bad;
-    }
-    size_t at = 0;
-    for (size_t i = 0; i < entries; i++) {
-        if (dir_size - at < 46 || read_le32(directory + at) != 0x02014b50u) {
-            fail(error, capacity, "damaged zip directory");
-            goto bad;
-        }
-        const uint8_t *p = directory + at;
-        const size_t name_len = read_le16(p + 28), extra = read_le16(p + 30), comment = read_le16(p + 32);
-        if (dir_size - at - 46 < name_len + extra + comment) {
-            fail(error, capacity, "damaged zip directory");
-            goto bad;
-        }
-        ZipEntry *e = &zip->entries[i];
-        e->flags = read_le16(p + 8);
-        e->method = read_le16(p + 10);
-        e->crc = read_le32(p + 16);
-        e->compressed = read_le32(p + 20);
-        e->size = read_le32(p + 24);
-        e->offset = read_le32(p + 42);
-        e->name = malloc(name_len + 1);
-        if (!e->name) {
-            fail(error, capacity, "out of memory");
-            goto bad;
-        }
-        memcpy(e->name, p + 46, name_len);
-        e->name[name_len] = 0;
-        zip->count = i + 1;
-        at += 46 + name_len + extra + comment;
-    }
+    Directory where = {0};
+    if (!find_directory(zip, end, &where, error, capacity)) goto bad;
+    directory = load_directory(zip, &where, error, capacity);
+    if (!directory || !read_entries(zip, directory, &where, error, capacity)) goto bad;
     free(directory);
     return zip;
 bad:
@@ -427,40 +495,54 @@ bool inst_zip_is_directory(const InstZip *zip, size_t index)
     return n && zip->entries[index].name[n - 1] == '/';
 }
 
+/**
+ * Tells why an entry is refused before anything of it is read.
+ * @param e The entry.
+ * @param maximum The largest size allowed.
+ * @return The reason, nullptr when it can be extracted.
+ */
+static const char *entry_refusal(const ZipEntry *e, size_t maximum)
+{
+    if (e->flags & 1u) return "encrypted entries are not supported";
+    if (e->method != 0 && e->method != 8) return "unsupported compression method";
+    if (e->size > maximum) return "entry is larger than allowed";
+    if (e->method == 0 && e->compressed != e->size) return "damaged entry";
+    return nullptr;
+}
+
+/**
+ * Finds where the packed bytes of an entry start.
+ * @param zip The archive.
+ * @param e The entry.
+ * @param data Receives the place.
+ * @return The reason of a refusal, nullptr on success.
+ */
+static const char *entry_start(const InstZip *zip, const ZipEntry *e, uint64_t *data)
+{
+    uint8_t header[30];
+    const bool inside = (uint64_t)e->offset + 30 <= zip->file_size;
+    const bool read = inside && !fseek(zip->file, (long)e->offset, SEEK_SET) &&
+                      fread(header, 1, sizeof header, zip->file) == sizeof header;
+    if (!read || read_le32(header) != 0x04034b50u) return "damaged entry header";
+    *data = (uint64_t)e->offset + 30 + read_le16(header + 26) + read_le16(header + 28);
+    return *data + e->compressed > zip->file_size ? "damaged entry extent" : nullptr;
+}
+
 void *inst_zip_extract(InstZip *zip, size_t index, size_t maximum, size_t *size, char *error, size_t capacity)
 {
     const ZipEntry *e = &zip->entries[index];
     *size = 0;
-    if (e->flags & 1u) {
-        fail(error, capacity, "encrypted entries are not supported");
-        return nullptr;
-    }
-    if (e->method != 0 && e->method != 8) {
-        fail(error, capacity, "unsupported compression method");
-        return nullptr;
-    }
-    if (e->size > maximum) {
-        fail(error, capacity, "entry is larger than allowed");
-        return nullptr;
-    }
-    if (e->method == 0 && e->compressed != e->size) {
-        fail(error, capacity, "damaged entry");
-        return nullptr;
-    }
-    uint8_t header[30];
-    if ((uint64_t)e->offset + 30 > zip->file_size || fseek(zip->file, (long)e->offset, SEEK_SET) ||
-        fread(header, 1, sizeof header, zip->file) != sizeof header || read_le32(header) != 0x04034b50u) {
-        fail(error, capacity, "damaged entry header");
-        return nullptr;
-    }
-    const uint64_t data = (uint64_t)e->offset + 30 + read_le16(header + 26) + read_le16(header + 28);
-    if (data + e->compressed > zip->file_size) {
-        fail(error, capacity, "damaged entry extent");
+    uint64_t data = 0;
+    const char *refused = entry_refusal(e, maximum);
+    if (!refused) refused = entry_start(zip, e, &data);
+    if (refused) {
+        fail(error, capacity, refused);
         return nullptr;
     }
     uint8_t *packed = malloc(e->compressed ? e->compressed : 1);
     uint8_t *out = malloc((size_t)e->size + 1);
-    if (!packed || !out || fseek(zip->file, (long)data, SEEK_SET) ||
+    const bool room = packed && out;
+    if (!room || fseek(zip->file, (long)data, SEEK_SET) ||
         fread(packed, 1, e->compressed, zip->file) != e->compressed) {
         free(packed);
         free(out);
@@ -529,16 +611,25 @@ static void write_le32(uint8_t *p, uint32_t v)
     p[3] = (uint8_t)((v >> 24u) & 0xffu);
 }
 
+/* True for a path segment that is empty, "." or "..". */
+static bool bad_segment(const char *p, size_t seg)
+{
+    if (!seg) return true;
+    if (seg == 1) return p[0] == '.';
+    return seg == 2 && p[0] == '.' && p[1] == '.';
+}
+
 static bool valid_entry_name(const char *name)
 {
-    if (!name || !*name || *name == '/' || strchr(name, '\\')) return false;
+    if (!name || !*name) return false;
+    if (*name == '/' || strchr(name, '\\')) return false;
     const size_t len = strlen(name);
     if (len > 4096u || name[len - 1] == '/') return false;
     const char *p = name;
     while (*p) {
         const char *slash = strchr(p, '/');
         const size_t seg = slash ? (size_t)(slash - p) : strlen(p);
-        if (seg == 0 || (seg == 1 && p[0] == '.') || (seg == 2 && p[0] == '.' && p[1] == '.')) return false;
+        if (bad_segment(p, seg)) return false;
         if (!slash) break;
         p = slash + 1;
     }
@@ -620,6 +711,52 @@ InstZipWriter *inst_zip_writer_create(const char *path, char *error, size_t capa
     return w;
 }
 
+/* Fills the extra field that brings the payload to an 8 byte boundary. Returns 0 when it is there already, else 4..11. */
+static uint16_t alignment_extra(uint64_t after_name, uint8_t extra[static 16])
+{
+    const uint32_t rem = (uint32_t)(after_name & (ZIP_ALIGN_BYTES - 1u));
+    if (rem == 0) return 0;
+    const uint32_t need = ZIP_ALIGN_BYTES - rem;
+    const uint16_t extra_len = (uint16_t)(need < 4u ? need + ZIP_ALIGN_BYTES : need);
+    write_le16(extra, ZIP_ALIGN_EXTRA_TAG);
+    write_le16(extra + 2, (uint16_t)(extra_len - 4u));
+    return extra_len;
+}
+
+/* Makes room for one more entry and its hash slot. */
+static bool writer_reserve(InstZipWriter *w)
+{
+    if (w->count == w->cap) {
+        const size_t next = w->cap ? w->cap * 2u : 512u;
+        ZipWriteEntry *grown = realloc(w->entries, next * sizeof *grown);
+        if (!grown) return false;
+        w->entries = grown;
+        w->cap = next;
+    }
+    return (w->count + 1u) * 10u < w->hash_cap * 7u || writer_rehash(w, w->hash_cap * 2u);
+}
+
+/* Writes the local header, the name, the alignment and the data. Each part is written only after the one before it. */
+static bool write_local(FILE *file, const ZipWriteEntry *e, const uint8_t *extra, uint16_t extra_len, const void *data)
+{
+    uint8_t hdr[30] = {0};
+    write_le32(hdr + 0, 0x04034b50u); /* Local file header signature */
+    write_le16(hdr + 4, 20u);         /* Version needed: 2.0 */
+    write_le16(hdr + 6, 0x0800u);     /* UTF-8 filename flag */
+    write_le16(hdr + 8, 0u);          /* Compression method: 0 (STORE) */
+    write_le32(hdr + 14, e->crc);
+    write_le32(hdr + 18, e->size);
+    write_le32(hdr + 22, e->size);
+    write_le16(hdr + 26, e->name_len);
+    write_le16(hdr + 28, extra_len);
+
+    bool written = fwrite(hdr, 1, sizeof hdr, file) == sizeof hdr;
+    written = written && fwrite(e->name, 1, e->name_len, file) == e->name_len;
+    if (written && extra_len) written = fwrite(extra, 1, extra_len, file) == extra_len;
+    if (written && e->size) written = fwrite(data, 1, e->size, file) == e->size;
+    return written;
+}
+
 int inst_zip_writer_add(InstZipWriter *w, const char *name, const void *data, size_t size)
 {
     const bool usable = w && !w->failed;
@@ -641,38 +778,15 @@ int inst_zip_writer_add(InstZipWriter *w, const char *name, const void *data, si
     }
     /* Compute 8-byte payload alignment extra field (0 bytes if already aligned, else 4..11 bytes). */
     const uint64_t after_name = w->offset + 30u + name_len;
-    const uint32_t rem = (uint32_t)(after_name & (ZIP_ALIGN_BYTES - 1u));
-    uint16_t extra_len = 0;
     uint8_t extra[16] = {0};
-    if (rem != 0) {
-        const uint32_t need = ZIP_ALIGN_BYTES - rem;
-        extra_len = (uint16_t)(need < 4u ? need + ZIP_ALIGN_BYTES : need);
-        write_le16(extra, ZIP_ALIGN_EXTRA_TAG);
-        write_le16(extra + 2, (uint16_t)(extra_len - 4u));
-    }
+    const uint16_t extra_len = alignment_extra(after_name, extra);
     const uint64_t entry_total = 30u + name_len + extra_len + (uint64_t)size;
     if (w->offset > 0xffffffffu || w->offset + entry_total > 0xffffffffu) {
         w->failed = true;
         errno = EFBIG;
         return -1;
     }
-    if (w->count == w->cap) {
-        const size_t next = w->cap ? w->cap * 2u : 512u;
-        ZipWriteEntry *grown = realloc(w->entries, next * sizeof *grown);
-        if (!grown) {
-            w->failed = true;
-            errno = ENOMEM;
-            return -1;
-        }
-        w->entries = grown;
-        w->cap = next;
-    }
-    if ((w->count + 1u) * 10u >= w->hash_cap * 7u && !writer_rehash(w, w->hash_cap * 2u)) {
-        w->failed = true;
-        errno = ENOMEM;
-        return -1;
-    }
-    char *copy = malloc(name_len + 1u);
+    char *copy = writer_reserve(w) ? malloc(name_len + 1u) : nullptr;
     if (!copy) {
         w->failed = true;
         errno = ENOMEM;
@@ -680,24 +794,15 @@ int inst_zip_writer_add(InstZipWriter *w, const char *name, const void *data, si
     }
     memcpy(copy, name, name_len + 1u);
 
-    const uint32_t crc = inst_zip_crc32(data, size);
-    uint8_t hdr[30] = {0};
-    write_le32(hdr + 0, 0x04034b50u); /* Local file header signature */
-    write_le16(hdr + 4, 20u);         /* Version needed: 2.0 */
-    write_le16(hdr + 6, 0x0800u);     /* UTF-8 filename flag */
-    write_le16(hdr + 8, 0u);          /* Compression method: 0 (STORE) */
-    write_le32(hdr + 14, crc);
-    write_le32(hdr + 18, (uint32_t)size);
-    write_le32(hdr + 22, (uint32_t)size);
-    write_le16(hdr + 26, (uint16_t)name_len);
-    write_le16(hdr + 28, extra_len);
-
-    /* Each part is written only after the one before it. */
-    bool written = fwrite(hdr, 1, sizeof hdr, w->file) == sizeof hdr;
-    written = written && fwrite(name, 1, name_len, w->file) == name_len;
-    if (written && extra_len) written = fwrite(extra, 1, extra_len, w->file) == extra_len;
-    if (written && size) written = fwrite(data, 1, size, w->file) == size;
-    if (!written) {
+    const ZipWriteEntry entry = {
+        .name = copy,
+        .name_len = (uint16_t)name_len,
+        .name_hash = hash,
+        .crc = inst_zip_crc32(data, size),
+        .size = (uint32_t)size,
+        .local_offset = (uint32_t)w->offset,
+    };
+    if (!write_local(w->file, &entry, extra, extra_len, data)) {
         const int saved = errno ? errno : EIO;
         free(copy);
         w->failed = true;
@@ -705,14 +810,7 @@ int inst_zip_writer_add(InstZipWriter *w, const char *name, const void *data, si
         return -1;
     }
     const size_t idx = w->count++;
-    w->entries[idx] = (ZipWriteEntry){
-        .name = copy,
-        .name_len = (uint16_t)name_len,
-        .name_hash = hash,
-        .crc = crc,
-        .size = (uint32_t)size,
-        .local_offset = (uint32_t)w->offset,
-    };
+    w->entries[idx] = entry;
     const size_t mask = w->hash_cap - 1u;
     size_t pos = hash & mask;
     while (w->hash_slots[pos]) pos = (pos + 1u) & mask;
@@ -737,6 +835,23 @@ void inst_zip_writer_abort(InstZipWriter *writer)
     writer_free_inner(writer);
 }
 
+/* Writes the central directory record of one entry and its name. */
+static bool write_central(FILE *file, const ZipWriteEntry *e)
+{
+    uint8_t cd[46] = {0};
+    write_le32(cd + 0, 0x02014b50u); /* Central directory header signature */
+    write_le16(cd + 4, 20u);         /* Version made by */
+    write_le16(cd + 6, 20u);         /* Version needed */
+    write_le16(cd + 8, 0x0800u);     /* UTF-8 filename flag */
+    write_le16(cd + 10, 0u);         /* Method: 0 (STORE) */
+    write_le32(cd + 16, e->crc);
+    write_le32(cd + 20, e->size);
+    write_le32(cd + 24, e->size);
+    write_le16(cd + 28, e->name_len);
+    write_le32(cd + 42, e->local_offset);
+    return fwrite(cd, 1, sizeof cd, file) == sizeof cd && fwrite(e->name, 1, e->name_len, file) == e->name_len;
+}
+
 int inst_zip_writer_finish(InstZipWriter *w, char *error, size_t capacity)
 {
     if (!w) {
@@ -754,25 +869,13 @@ int inst_zip_writer_finish(InstZipWriter *w, char *error, size_t capacity)
     uint64_t cd_size = 0;
     for (size_t i = 0; i < w->count; ++i) {
         const ZipWriteEntry *e = &w->entries[i];
-        uint8_t cd[46] = {0};
-        write_le32(cd + 0, 0x02014b50u); /* Central directory header signature */
-        write_le16(cd + 4, 20u);         /* Version made by */
-        write_le16(cd + 6, 20u);         /* Version needed */
-        write_le16(cd + 8, 0x0800u);     /* UTF-8 filename flag */
-        write_le16(cd + 10, 0u);         /* Method: 0 (STORE) */
-        write_le32(cd + 16, e->crc);
-        write_le32(cd + 20, e->size);
-        write_le32(cd + 24, e->size);
-        write_le16(cd + 28, e->name_len);
-        write_le32(cd + 42, e->local_offset);
-        if (fwrite(cd, 1, sizeof cd, w->file) != sizeof cd ||
-            fwrite(e->name, 1, e->name_len, w->file) != e->name_len) {
+        if (!write_central(w->file, e)) {
             fail(error, capacity, "cannot write archive directory");
             inst_zip_writer_abort(w);
             errno = EIO;
             return -1;
         }
-        cd_size += sizeof cd + e->name_len;
+        cd_size += 46u + e->name_len;
     }
     if (cd_size > 0xffffffffu || w->offset + cd_size + 22u > 0xffffffffu) {
         fail(error, capacity, "archive exceeds 4 GiB zip limit");

@@ -257,7 +257,7 @@ static void trial_pair(void) {
 static void trial_opponents(void) {
     enum { FIRST = 0, SECOND = 1, OPPONENT = 2, FIGHTERS = 3 };
     for (int row = 0; row < 4; ++row) {
-        const bool teams = row & 1, partnered = row & 2;
+        const bool teams = row % 2 != 0, partnered = row / 2 != 0;
         for (int target = FIRST; target < FIGHTERS; ++target) {
             place(1);
             g_gameSettings.controllerMode = PARTNER_MODE_TWO_PLAYER;

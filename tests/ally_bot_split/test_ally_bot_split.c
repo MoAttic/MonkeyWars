@@ -23,7 +23,7 @@ extern CCameraText *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *te
 
 /** The sides of a match, and the play mode of a match that is no Trial. */
 enum { PEOPLE = 0, OPPONENTS = 1, MODE_MATCH = 0 };
-#define SEAT(number) (1U << (number))
+#define SEAT(number) (1U << (unsigned)(number))
 
 static MoTechCvarRegistry *s_cvars;
 

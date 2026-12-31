@@ -222,7 +222,8 @@ static bool beside_person(const Shared_PlayerSettingsRecord *bot) {
     for (int i = 0; i < COM_SEAT_MAX; i++) {
         const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
         const bool person = seat->enabled == 1 && seat->locked == 0;
-        beside = beside || (person && seat->rank == bot->rank);
+        const bool mate = person && seat->rank == bot->rank;
+        beside = beside || mate;
     }
     return beside && g_gameSettings.counters.teams != 0;
 }

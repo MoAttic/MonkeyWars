@@ -321,7 +321,7 @@ static bool hunts(AiController *brain, const SharedPlayer *player) {
 static void trial_opponents(void) {
     enum { FIRST = 0, SECOND = 1, OPPONENTS = 2, FIGHTERS = 4 };
     for (int row = 0; row < 4; ++row) {
-        const bool teams = row & 1, partnered = row & 2;
+        const bool teams = row % 2 != 0, partnered = row / 2 != 0;
         seat(FIGHTERS);
         g_gameSettings.controllerMode = PARTNER_MODE_TWO_PLAYER;
         g_gameSettings.counters.teams = teams;

@@ -88,7 +88,7 @@ typedef enum {
     R_FOG_VERTEX_FACTOR = 1,
     R_FOG_ENHANCED = 2
 } R_FogMode;
-/* The r_fog setting: Off draws no distance fog, Linear the original N64 fog, Enhanced the range-matched softened haze. */
+/* The r_fog setting: Off draws no distance fog, Linear the original fog, Enhanced the range-matched softened haze. */
 enum { R_FOG_LEVEL_OFF = 0, R_FOG_LEVEL_LINEAR = 1, R_FOG_LEVEL_ENHANCED = 2 };
 typedef enum {
     R_CLEAR_NONE = 0,

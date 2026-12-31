@@ -5,6 +5,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
+#include "PICKUP/AMMO_IN_PLAY.H"
 #include "test_check.h"
 #include "match_roles.h"
 
@@ -36,6 +37,10 @@ static void reset_player(void)
 {
     memset(&player, 0, sizeof player);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    /* The rows of the tables are checked in a Trial of the cartridge, which takes all ammunition. */
+    g_gameSettings.controllerMode = 2;
+    g_gameSession.menu->m_Players = &player;
+    g_gameSession.menu->count = 1;
     G_RolesEnd();
     character.health.health = 100;
     for (int i = 0; i < AMMO_CLASS_COUNT; i++)
@@ -230,6 +235,98 @@ static void check_specials_and_refusals(void)
     Test_Check(!can_collect(g_pickupWeaponDefinitions[0].head.id), "an actor that is no player collects nothing");
 }
 
+/* The pack weapon that lies at the items of the arena, -1 for none. These definitions win over the game's, which read the
+ * installed packs. */
+static s32 lying_pack = -1;
+static Pack_Weapon launcher;
+
+s32 PackArms_Lying(const void *pickup)
+{
+    (void)pickup;
+    return lying_pack;
+}
+
+const Pack_Weapon *Pack_ArsenalByNumber(int number)
+{
+    return number == lying_pack ? &launcher : nullptr;
+}
+
+/* A cartridge weapon whose two modes fire bullets, and the ammunition item of each store. */
+enum { BULLET_WEAPON = 3, BULLETS = 3014, ENERGY = 3012, EXPLOSIVES = 3016 };
+
+/** Gives the test the player of a standard match. */
+static void reset_match_player(void)
+{
+    reset_player();
+    g_gameSettings.controllerMode = 0;
+}
+
+/** A standard match takes the ammunition that one of its weapons fires, and no other. */
+static void check_ammo_in_play(void)
+{
+    PickupBundleRow *row = &g_pickupAmmoDefinitions[0];
+    static SharedPlayer rival;
+
+    reset_match_player();
+    player.slots[BULLET_WEAPON].category = 1;
+    Test_Check(can_collect(BULLETS), "ammunition of a held weapon is collectable");
+    Test_Check(!can_collect(ENERGY) && !can_collect(EXPLOSIVES), "ammunition that no weapon fires is refused, so it stays");
+    row->ammo[0] = 1, row->ammo[1] = 2, row->ammo[2] = 3;
+    Test_Check(can_collect(row->head.id), "a mixed pack is collectable");
+    Test_Check(Pickup_DispatchHandler(&player, nullptr, row->head.id) == 1, "a mixed pack is taken");
+    Test_Check(player.ammo[0] == 1 && player.ammo[1] == 0 && player.ammo[2] == 0, "a pack gives the stores in play alone");
+    row->ammo[0] = 0;
+    Test_Check(!can_collect(row->head.id), "a pack with no store in play is refused");
+
+    /* The rack of any fighter puts a store in play. */
+    reset_match_player();
+    memset(&rival, 0, sizeof rival);
+    for (int i = 0; i < WEAPON_COUNT; i++)
+        rival.slots[i].category = i == BULLET_WEAPON ? 1 : -1;
+    g_gameSession.menu->m_Players = &rival;
+    Test_Check(can_collect(BULLETS) && !can_collect(ENERGY), "the weapon of another fighter puts its store in play");
+
+    /* A pack weapon draws on the store its pool falls back to. */
+    static Pack_AmmoPool cells = {.id = "cells", .max = 10, .fallback = PACK_AMMO_ENERGY};
+    static WeaponOperations pooled = {.pool = &cells};
+    static WeaponRecord cell_gun = {.operations = &pooled};
+    reset_match_player();
+    player.packs[0] = (WeaponHeld){.record = &cell_gun, .number = WEAPON_COUNT + 42, .owned = 1};
+    Test_Check(can_collect(ENERGY) && !can_collect(BULLETS), "a pack weapon puts the store of its pool in play");
+
+    /* A weapon that lies in a sector of the arena. */
+    static _Alignas(StaticObject) struct {
+        u32 words[4];
+        SceneStaticSection section;
+        StaticObject item;
+    } pack = {.words = {2, 16, 16, sizeof pack}};
+    static struct CacheResourceNode node = {.data = &pack};
+    reset_match_player();
+    pack.section.count = 1;
+    ((LevelActor *)(void *)&pack.item)->modelIndex = 1;
+    pack.item.state = 3;
+    launcher.spec.ammo.store = PACK_AMMO_EXPLOSIVES;
+    lying_pack = WEAPON_COUNT + 43;
+    g_world.sectors[0].resource = &node;
+    g_world.sectorCount = 1;
+    models.ids[1] = (u16)g_pickupPowerupDefinitions[0].head.id;
+    g_world.modelIds = &models;
+    Test_Check(Ammo_InPlay(2) && !Ammo_InPlay(0), "a pack weapon that lies in the arena puts its store in play");
+    lying_pack = -1;
+    Test_Check(!Ammo_InPlay(2), "a power weapon of the cartridge fills no store");
+    g_world.sectorCount = 0;
+
+    /* A Trial of the cartridge takes all, with one player and with two. */
+    for (int mode = 1; mode <= 2; mode++) {
+        reset_player();
+        g_gameSettings.controllerMode = (u8)mode;
+        row->ammo[0] = 1, row->ammo[1] = 2, row->ammo[2] = 3;
+        Test_Check(Pickup_DispatchHandler(&player, nullptr, row->head.id) == 1, "a Trial takes a pack");
+        Test_Check(player.ammo[0] == 1 && player.ammo[1] == 2 && player.ammo[2] == 3, "a Trial takes every store");
+    }
+    memset(row->ammo, 0, sizeof row->ammo);
+}
+
 /**
  * Runs the pickup checks.
  *
@@ -245,6 +342,7 @@ int main(void)
     check_bundles();
     check_timed();
     check_specials_and_refusals();
+    check_ammo_in_play();
     puts("pickup collect: ok");
     return 0;
 }

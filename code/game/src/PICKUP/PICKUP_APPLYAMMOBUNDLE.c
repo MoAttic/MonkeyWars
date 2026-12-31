@@ -18,6 +18,7 @@
 #include "PORT/PICKUP_LOOK.H"
 #include "WEAPONS/WEAPON_POOLS.H"
 #include "qcommon/com_opaque.h"
+#include "PICKUP/AMMO_IN_PLAY.H"
 
 /* 802ABDBC_16.CPP */
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -25,12 +26,15 @@
 
 extern int Player_AddAmmo(void *, int, int);
 
-/** Add the pack's three ammunition counts and announce it. */
+/** Add the pack's ammunition counts of the stores a weapon of the match fires from, and announce it. */
 s32 Pickup_ApplyAmmoBundle(SharedPlayer *player, const PickupBundleRow *row) {
     if (player == nullptr || row == nullptr) {
         return 0;
     }
-    for (s32 i = 0; i < 3; i++) {
+    for (s32 i = 0; i < AMMO_STORES; i++) {
+        if (!Ammo_InPlay(i)) {
+            continue;
+        }
         Player_AddAmmo(player, i, row->ammo[i]);
         if (row->ammo[i] > 0) {
             Weapon_PoolsRefill(player, i);

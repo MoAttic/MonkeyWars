@@ -14,6 +14,7 @@
 #include "WEAPONS/WEAPON_POOLS.H"
 #include "COMMON/GAME_SYSTEM_CALLS.H"
 #include "PICKUP/PICKUP_CANCOLLECT.H"
+#include "PICKUP/AMMO_IN_PLAY.H"
 
 extern s32 InstHdr_GetActorType(void *prop);
 extern s32 Player_GetMaxHealth(SharedPlayer *actor);
@@ -27,7 +28,7 @@ static bool arms_item(s32 id) {
     return Pickup_FindPowerup(id) != 0 || Pickup_FindWeapon(id) != 0 || Pickup_FindBundle(id) != 0;
 }
 
-/* Returns whether a player actor can use the item picked up through InstHdr_GetActorType: never for non-players or disabled actors, always during a team round when the model says so, and otherwise by the item's table: a g_pickupPowerupDefinitions power-up when the actor's team matches a g_playerSpecialModelIds entry or its slot is free while not both states 3 and 7 are in use, a g_pickupWeaponDefinitions weapon when on those teams or below the level from Player_GetAmmoCapacity, a g_pickupHealthDefinitions item when Player_GetMaxHealth exceeds the actor's health, any g_pickupAmmoDefinitions item, and a g_pickupSpecialDefinitions item unless it is item 0xBD6. A life or timed item is refused: only a tagged player of a Frag Tag match touches one. */
+/* Returns whether a player actor can use the item picked up through InstHdr_GetActorType: never for non-players or disabled actors, always during a team round when the model says so, and otherwise by the item's table: a g_pickupPowerupDefinitions power-up when the actor's team matches a g_playerSpecialModelIds entry or its slot is free while not both states 3 and 7 are in use, a g_pickupWeaponDefinitions weapon when on those teams or below the level from Player_GetAmmoCapacity, a g_pickupHealthDefinitions item when Player_GetMaxHealth exceeds the actor's health, a g_pickupAmmoDefinitions item when a weapon of the match fires from one of its stores (a weapon item asks the same of its own store), and a g_pickupSpecialDefinitions item unless it is item 0xBD6. A life or timed item is refused: only a tagged player of a Frag Tag match touches one. */
 s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     const PickupPowerupRow *powerup;
     const PickupWeaponRow *weapon;
@@ -77,13 +78,15 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
         if (weapon->ammoSlot < 0 || weapon->ammoSlot >= (s32)(sizeof actor->ammo / sizeof actor->ammo[0])) {
             return 0;
         }
-        return actor->ammo[weapon->ammoSlot] < level || Weapon_PoolsWant(actor, weapon->ammoSlot);
+        return Ammo_InPlay(weapon->ammoSlot) &&
+               (actor->ammo[weapon->ammoSlot] < level || Weapon_PoolsWant(actor, weapon->ammoSlot));
     }
     if (Pickup_FindHealth(id) != 0) {
         return actor->health < Player_GetMaxHealth(actor);
     }
-    if (Pickup_FindBundle(id) != 0) {
-        return 1;
+    const PickupBundleRow *bundle = Pickup_FindBundle(id);
+    if (bundle != 0) {
+        return Ammo_BundleInPlay(bundle);
     }
     special = Pickup_FindSpecial(id);
     if (special != 0) {

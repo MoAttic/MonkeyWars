@@ -53,6 +53,13 @@ struct StaticObject {
 extern char g_simpleObjectModelResourceTagData;
 extern char g_simpModelText[];
 extern char g_simpModelsIndexText[];
+
+/* The instance section 1 of a sector's model pack as the loader builds it in memory. */
+typedef struct SceneStaticSection {
+    s32 kind;
+    s32 count;
+    struct StaticObject statics[];
+} SceneStaticSection;
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

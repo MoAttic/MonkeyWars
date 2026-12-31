@@ -560,10 +560,10 @@ static int leave_racks(int player) {
  * @return True for an action of a model.
  */
 static bool turn_item(int player, const MwuiAction *action) {
-    const int corner = action->id - UI_SELECT_ID_EQUIP_ITEM_TURN;
-    if (corner < 0 || corner >= SELECT_CORNERS) {
+    if (action->id < UI_SELECT_ID_EQUIP_ITEM_TURN || action->id >= UI_SELECT_ID_EQUIP_ITEM_TURN + SELECT_CORNERS) {
         return false;
     }
+    const int corner = action->id - UI_SELECT_ID_EQUIP_ITEM_TURN;
     const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
     const bool own = corner == player % SELECT_CORNERS && Equip_PlayerIsChoosing(player);
     const bool item = panel->mode == EQUIP_MODE_FREE && panel->selection < UI_SELECT_EQUIP_COLUMNS;

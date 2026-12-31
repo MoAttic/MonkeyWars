@@ -302,7 +302,7 @@ static void check_ammo_in_play(void)
     static struct CacheResourceNode node = {.data = &pack};
     reset_match_player();
     pack.section.count = 1;
-    ((LevelActor *)(void *)&pack.item)->modelIndex = 1;
+    pack.item.id = 1; /* the model index, which a LevelActor holds at the same place */
     pack.item.state = 3;
     launcher.spec.ammo.store = PACK_AMMO_EXPLOSIVES;
     lying_pack = WEAPON_COUNT + 43;

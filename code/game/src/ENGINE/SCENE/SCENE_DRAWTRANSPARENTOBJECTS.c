@@ -1,6 +1,7 @@
 #include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/MATCH_ROLES.H"
+#include "PORT/CHICKEN.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/FLOOR_RESOURCE.H"
 #include "COMMON/LONE/SCREEN_IMAGE_RESOURCES_ENABLED.H"
@@ -218,6 +219,7 @@ first_pass_done:
             moveActorSound(object);
         } while (count < total);
     }
+    Chickens_Step(world, g_frameElapsedTime);
 }
 extern void Scene_SwapDistanceSortEntries(void *, void *);
 extern s32 Scene_CompareDistanceDescending(void *, void *);

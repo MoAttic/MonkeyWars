@@ -9,6 +9,7 @@
 typedef struct CareerTally {
     u16 killed, gibbed, monkeys; /* enemies: all, those that burst and the monkeys of Frag Tag */
     u16 streak, longest; /* the kills since the last fall, and the most of them in this round */
+    u16 chickens; /* the wandering chickens shot (PORT/CHICKEN.H) */
 } CareerTally;
 typedef struct Shared_PlayerSettingsRecord Shared_PlayerSettingsRecord;
 struct Shared_PlayerSettingsRecord {

@@ -30,9 +30,7 @@ static const char k_matches[] = "career.matches", k_wins[] = "career.wins", k_ki
                   k_deaths[] = "career.deaths", k_killed[] = "career.enemies_killed",
                   k_gibbed[] = "career.enemies_gibbed", k_snipes[] = "career.snipe_kills", k_monkeys[] = "career.monkeys_killed",
                   k_suicides[] = "career.suicides", k_shots[] = "career.shots_fired", k_hits[] = "career.shots_hit",
-                  k_streak[] = "career.longest_killstreak";
-/** The game has no chickens yet, so nothing adds to this one. */
-static const char k_chickens[] = "career.chickens_killed";
+                  k_streak[] = "career.longest_killstreak", k_chickens[] = "career.chickens_killed";
 
 /**
  * Names the counter of the matches with a fighter. A pack character is named by its pack and its id, since its number changes with the
@@ -117,6 +115,7 @@ int Career_AddMatch(MoTechAchievements *all, int player, bool won) {
                   {k_killed, tally->killed},
                   {k_gibbed, tally->gibbed},
                   {k_monkeys, tally->monkeys},
+                  {k_chickens, tally->chickens},
                   {k_snipes, whole(record->rewardStatistic)},
                   {k_suicides, whole(record->total)},
                   {k_shots, whole(g_playerCountedShots[player])},

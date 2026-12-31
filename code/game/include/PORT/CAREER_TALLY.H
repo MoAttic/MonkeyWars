@@ -42,6 +42,14 @@ static inline void Career_CountFall(Shared_PlayerSettingsRecord *killer, Shared_
 }
 
 /**
+ * Counts a shot chicken (PORT/CHICKEN.H), which is nobody's teammate and no part of a killstreak.
+ * @param killer The record of the player that shot it.
+ */
+static inline void Career_CountChicken(Shared_PlayerSettingsRecord *killer) {
+    killer->career.chickens++;
+}
+
+/**
  * Counts a body that burst into pieces.
  * @param killer The record of the player that caused it.
  * @param victim The record of the player that fell.

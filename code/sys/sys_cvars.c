@@ -173,6 +173,8 @@ static const SysCvarRow table[] = {
     SESSION_RANGE("g_viewCycle", 60),
     SESSION_RANGE("g_demoSeconds", 3600),
     SESSION_RANGE("g_deathStage", 10),
+    /* Chickens In The Mist: how many chickens wander the arena of the next match (game PORT/CHICKEN.H). */
+    SESSION_RANGE("g_chickens", 16),
     TOGGLE("g_skipIntro", "0"),
     {"g_language", "en", MOTECH_CVAR_ARCHIVE, SYS_KIND_LANGUAGE, 0, 0, nullptr},
     TOGGLE("g_censoredModels", "0"),

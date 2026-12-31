@@ -353,6 +353,19 @@ static const RunnerStep console_demo_steps[] = {
     END,
 };
 
+/* Chickens In The Mist: eight chickens wander a demo of three bots, long enough to record them. */
+static const RunnerStep chicken_demo_steps[] = {
+    OWNER(RUNNER_OWNER_MAIN_MENU, "Main Menu"),
+    CONSOLE("set g_chickens 8"),
+    CONSOLE("players 0"),
+    CONSOLE("bots 3"),
+    CONSOLE("map stronghold"),
+    MATCH_ON("demo in play"),
+    SEATED,
+    IDLE(900),
+    END,
+};
+
 #define NO_LIMIT 0
 /* The four seats a scenario names, then the ones past them left to the cartridge. */
 #define SEATS(a, b, c, d) {a, b, c, d, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}
@@ -406,6 +419,8 @@ static const RunnerScenario scenarios[] = {
     {"console-demo-3bot-stronghold", "Console Demo with 3 Bots on Stronghold",
      "players 0, bots 3, map stronghold typed at the console", RUNNER_SUITE_DEMO, 0, 0, 1,
      ATTRACT(3, 33), console_demo_steps, "Main Menu, console, attract demo"},
+    {"chickens-demo-stronghold", "Chickens In The Mist on Stronghold", "8 chickens wander a demo of 3 bots on STRONGHOLD",
+     RUNNER_SUITE_DEMO, 0, 0, 1, ATTRACT(3, 33), chicken_demo_steps, "Main Menu, console, attract demo"},
     /* The rest of the cartridge's demo space. The first one drives the frame oracle. */
     {"4bot-demo-hopeless", "Attract Demo with 4 Bots on Hopeless", "Cartridge attract demo, 4 bots on HOPELESS", RUNNER_SUITE_DEMO, 1, 0, 2,
      ATTRACT(4, RUNNER_LEVEL_HOPELESS), demo_steps, "Main Menu, attract demo"},

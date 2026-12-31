@@ -245,7 +245,7 @@ static void a_match(void) {
     mo->rewardStatistic = 2;
     mo->total = 1;
     mo->unknown02 = 5;
-    mo->career = (CareerTally){.killed = 11, .gibbed = 4, .monkeys = 3, .streak = 1, .longest = 5};
+    mo->career = (CareerTally){.killed = 11, .gibbed = 4, .monkeys = 3, .streak = 1, .longest = 5, .chickens = 3};
     g_playerCountedShots[0] = 40;
     g_playerHitCounts[0] = 10;
     s_winner = 0;
@@ -282,7 +282,8 @@ static void the_career(void) {
     Test_Check(career.matches == 2 && career.wins == 2 && career.kills == 24 && career.deaths == 10 && career.killed == 22 && career.gibbed == 8 && career.monkeys == 6 &&
                    career.snipes == 4 && career.suicides == 2 && career.shots == 80 && career.hits == 20 && career.streak == 5,
                "two matches add up");
-    Test_Check(career.chickens == 0, "there are no chickens to count");
+    Test_Check(career.chickens == 6 && file_has("user/achievements/player-MO.json", "\"career.chickens_killed\": 6"),
+               "the chickens of both matches are on the page and in the profile");
     Test_Check(career.fighter == 6 && career.fighter_matches == 2 && strcmp(career.fighter_name, "LORD OF THE DEAD") == 0, "the most played fighter");
     Test_Check(file_has("user/achievements/player-MO.json", "\"career.enemies_killed\": 22") &&
                    file_has("user/achievements/player-MO.json", "\"career.fighter.6\": 2"),

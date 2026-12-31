@@ -99,7 +99,8 @@ static bool strike_boomerang(ActorMotion *ray, LevelActor *actor) {
     style.green = (s8)(s32)projectile->inst.velocity.y;
     style.blue = (s8)(s32)projectile->inst.velocity.z;
     Events_DeliverContactEffect(actor, projectile, 2, -1, effectPosition, style);
-    if (*((s32 *)(actor->definition)) == 11 && projectile->inst.type == 1069) {
+    /* A chicken wears a fighter definition and is no player, so only a player's actor is slowed. */
+    if (*((s32 *)(actor->definition)) == 11 && ((u32)actor->flags & 0x300000U) != 0U && projectile->inst.type == 1069) {
         Particle_GetEffectResource(projectile);
         Player_AddSlowMotion(actor, 2.0f);
     }

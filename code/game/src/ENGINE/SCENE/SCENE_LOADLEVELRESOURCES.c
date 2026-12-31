@@ -25,6 +25,7 @@ extern CNavData g_navigationGraph;
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/LEVEL.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "PORT/CHICKEN.H"
 #include "SCENE/SCENEFONTRESOURCES.H"
 #include "SCENE/SCENEACTORRESOURCES.H"
 #include "SCENE/SCENERESOURCES.H"
@@ -578,6 +579,11 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     collect_primary_actors(world);
     collect_platform_actors(world);
     start_actors(world);
+    if (g_gameSettings.local != 0) {
+        Chickens_MatchStart(world);
+    } else {
+        Chickens_Clear();
+    }
     Portal_LinkNavigationObjects(&g_navigationGraph);
     Portal_AssignPlatformEndpoints(&g_navigationGraph);
     (world->mode) = 4;
@@ -903,6 +909,7 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
         }
     }
     Animpool_UpdateSceneEffects((struct CAnimPool *)world->effectPool, world);
+    Chickens_Register(world);
     world->kind1Cursor++;
     if (world->kind1Cursor >= world->kind1Count) {
         world->kind1Cursor = 0;

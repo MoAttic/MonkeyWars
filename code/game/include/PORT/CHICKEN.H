@@ -1,0 +1,55 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Chickens In The Mist: chickens that wander the arena of a match and die when shot. A chicken is the chicken body of the
+ * cartridge's Frag Tag model with its voice, listed with the actors of the level, so the engine draws it, poses it and lets every
+ * weapon strike it. The g_chickens setting says how many a match starts with, and a chicken that was shot comes back.
+ */
+#ifndef PORT_CHICKEN_H
+#define PORT_CHICKEN_H
+
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/WORLD.H"
+
+enum {
+    CHICKENS_MAX = 16,
+    CHICKEN_PART = 2,               /* of the Frag Tag model: 0 is the monkey, 1 the compy */
+    CHICKEN_CLUCK = 6400,           /* SFX_CHICKEN_IDLE */
+    CHICKEN_CRY = 6415,             /* SFX_CHICKEN_DEATH */
+    CHICKEN_ANIMATION_STAND = 1,    /* the idle of the Frag Tag model */
+    CHICKEN_ANIMATION_WALK = 2010,  /* its run */
+    CHICKEN_RETURN_TIME = 150,      /* game time units from a death to the next chicken, ten seconds */
+};
+
+/**
+ * Starts the chickens of a match and ends those of the match before. It starts g_chickens of them at random nodes of the
+ * navigation graph. A net match starts none, since the setting is not shared between the machines.
+ * @param world The loaded world of the match.
+ */
+void Chickens_MatchStart(Shared_World *world);
+
+/** Ends every chicken. */
+void Chickens_Clear(void);
+
+/**
+ * Lists the living chickens with the actors of the step, so they are drawn, posed and struck.
+ * @param world The world, after its actor lists are built anew.
+ */
+void Chickens_Register(Shared_World *world);
+
+/**
+ * Walks the living chickens one step, after the actors have taken their animation, and brings back the dead ones.
+ * @param world The world.
+ * @param step The game time of the step.
+ */
+void Chickens_Step(Shared_World *world, f32 step);
+
+/** @return How many chickens are alive. */
+int Chickens_Alive(void);
+
+/**
+ * @param index 0 up to CHICKENS_MAX.
+ * @return The actor of a living chicken, or nullptr.
+ */
+LevelActor *Chickens_Actor(int index);
+
+#endif

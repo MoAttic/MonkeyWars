@@ -1,0 +1,241 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The wandering chickens over a faked world: how many a match starts with, where they walk, what a ledge does to them, who is
+ * counted for a kill and when a dead one comes back. */
+#include <math.h>
+#include <string.h>
+
+#include "TYPES.H"
+#include "COMMON/AIPROFILE.H"
+#include "COMMON/CCOLLISIONINFO2_T.H"
+#include "COMMON/GAMEPLAY_REACTIONS.H"
+#include "COMMON/GEOMETRY_CALLS.H"
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/NAVIGATION_GRAPH.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "ENGINE/INSTANCE/GOBJINST/GOBJINST.H"
+#include "ENGINE/SCENE/SCENE_REGISTERACTORINSCENELISTS.H"
+#include "ENGINE/SCENE_DRAWTRANSITIONCOLOROVERLAY.H"
+#include "PORT/CHICKEN.H"
+#include "PORT/GAME_AUDIO.H"
+#include "PORT/NET_SEAM.H"
+#include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
+#include "test_check.h"
+
+/* ---- the world around the chickens ---------------------------------------------------------------------------------------- */
+
+Shared_World g_world;
+struct CNavData_t g_navigationGraph;
+const NetSeam *g_netSeam;
+int g_fragTagModelId = 1123;
+struct CCollisionInfo2_t g_defaultActorCollisionInfo;
+
+enum { NODES = 4 };
+static _Alignas(16) u8 s_points[sizeof(NavigationBuffer) + NODES * sizeof(NavigationPoint)];
+static _Alignas(16) u8 s_definition[264];
+static int s_floor, s_random, s_listed, s_splashes, s_cries, s_cvar;
+static f32 s_far_floor; /* the height of the floor past x = 0 is this, so a ledge can stand in the way */
+static s32 s_animation;
+
+int Sys_CvarInt(MoTechCvarRegistry *registry, const char *name, int *value) {
+    (void)registry;
+    Test_Check(strcmp(name, "g_chickens") == 0, "the only setting read is g_chickens");
+    *value = s_cvar;
+    return MOTECH_OK;
+}
+MoTechEngine *Sys_Engine(void) {
+    return nullptr;
+}
+MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
+    (void)engine;
+    return nullptr;
+}
+_Noreturn void G_Fatal(const char *format, ...) {
+    Test_Check(false, format);
+    abort();
+}
+s32 Graphu64_NextEventRandom(void) {
+    return s_random++;
+}
+f32 Graphu64_RandomBetween(f32 least, f32 most) {
+    return least + (most - least) * 0.5f;
+}
+void *Scene_FindFloorPolygon(struct Shared_World *world, struct CVector3_t *at) {
+    (void)world;
+    (void)at;
+    return &s_floor;
+}
+f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z) {
+    (void)node;
+    (void)z;
+    return x > 0.0f ? s_far_floor : 0.0f;
+}
+void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKind) {
+    (void)world;
+    Test_Check(selection == 11 && modelKind == FRAG_TAG_CHARACTER, "a chicken wears the Frag Tag body");
+    return s_definition;
+}
+void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *info, s32 effect, void *owner, f32 heading,
+                              CVector3 pos, s32 flags, CVector3 extent, CVector3 offset) {
+    (void)unused;
+    (void)effect;
+    (void)flags;
+    (void)offset;
+    LevelActor *actor = (LevelActor *)(void *)obj;
+    Test_Check(model == -1 && kind == 1123 && extent.x == 2.0f, "the Frag Tag model at the size of its definition");
+    actor->kind = 1;
+    actor->definition = info;
+    actor->model = owner;
+    actor->yaw = heading;
+    actor->position0 = pos;
+}
+s32 Gobjinst_RequestAnimationKind(void *actor, s32 kind, s32 flag) {
+    (void)actor;
+    (void)flag;
+    s_animation = kind;
+    return 1;
+}
+s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, u32 *settings, f32 step) {
+    (void)settings;
+    (void)step;
+    actor->position0 = pos;
+    return 0;
+}
+void Scene_RegisterActorInSceneLists(Shared_World *world, LevelActor *object) {
+    (void)world;
+    (void)object;
+    s_listed++;
+}
+uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
+    (void)position;
+    (void)owner;
+    s_cries += cue == CHICKEN_CRY ? 1 : 0;
+    return 1;
+}
+s32 Particle_SpawnEffectGroup(struct EffectSystem *sys, void *source, void *owner, s32 *refCount, void *followTarget, s32 kind,
+                              CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode,
+                              s32 spawnFlags) {
+    (void)sys, (void)source, (void)owner, (void)refCount, (void)followTarget, (void)kind, (void)inheritedVelocity;
+    (void)rotation, (void)pos, (void)aim, (void)requestedMode, (void)spawnFlags;
+    s_splashes++;
+    return 0;
+}
+CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *direction) {
+    (void)direction;
+    return (CQuatern){0.0f, 0.0f, 0.0f, 1.0f};
+}
+void R_InterpGlobalCutOwner(uint64_t owner) {
+    (void)owner;
+}
+
+static void build_world(void) {
+    NavigationBuffer *points = (NavigationBuffer *)(void *)s_points;
+    points->stride = (s32)sizeof(NavigationPoint);
+    points->count = NODES;
+    NavigationPoint *nodes = (NavigationPoint *)(void *)points->data;
+    for (int i = 0; i < NODES; i++) {
+        nodes[i].position = (CVector3){-1000.0f - 500.0f * (f32)i, 0.0f, 0.0f};
+    }
+    g_navigationGraph.points = points;
+    const f32 size[3] = {2.0f, 2.0f, 2.0f};
+    memcpy(s_definition + 0xFC, size, sizeof size);
+}
+
+static void shoot(int chicken, void *damager, s32 damage) {
+    LevelActor *actor = Chickens_Actor(chicken);
+    Test_Check(actor != nullptr && actor->behavior.hit != nullptr, "a living chicken can be struck");
+    CDamageInfo packet = {.target = damager, .m_Hits = damage};
+    actor->behavior.hit(actor, &actor->behavior, &packet);
+}
+
+/* ---- the cases -------------------------------------------------------------------------------------------------------------- */
+
+static void spawning(void) {
+    s_cvar = 0;
+    Chickens_MatchStart(&g_world);
+    Test_Check(Chickens_Alive() == 0 && s_random == 0, "at 0 there is no chicken and no random number is taken");
+    s_cvar = 3;
+    g_netSeam = (const NetSeam *)(const void *)s_definition;
+    Chickens_MatchStart(&g_world);
+    Test_Check(Chickens_Alive() == 0, "a net match has no chicken");
+    g_netSeam = nullptr;
+    Chickens_MatchStart(&g_world);
+    Test_Check(Chickens_Alive() == 3, "a match starts with the number asked for");
+    for (int i = 0; i < 3; i++) {
+        const LevelActor *actor = Chickens_Actor(i);
+        Test_Check(actor != nullptr && actor->team == CHICKEN_PART && actor->behavior.health > 0, "each is a live chicken");
+    }
+    Chickens_Register(&g_world);
+    Test_Check(s_listed == 3, "every living chicken is listed with the actors");
+    s_cvar = 99;
+    Chickens_MatchStart(&g_world);
+    Test_Check(Chickens_Alive() == CHICKENS_MAX, "no match has more than the most");
+}
+
+static void wandering(void) {
+    s_cvar = 1;
+    Chickens_MatchStart(&g_world);
+    LevelActor *actor = Chickens_Actor(0);
+    actor->yaw = 0.0f;
+    const CVector3 start = actor->position0;
+    Chickens_Step(&g_world, 1.0f);
+    Test_Check(actor->position0.z < start.z - 1.0f && fabsf(actor->position0.x - start.x) < 0.01f, "it runs the way it faces");
+    Test_Check(s_animation == CHICKEN_ANIMATION_WALK, "and shows its run");
+    actor->yaw = -1.5707963f; /* toward +x */
+    s_far_floor = -5000.0f;
+    for (int i = 0; i < 400 && actor->position0.x < 0.0f; i++) {
+        actor->yaw = -1.5707963f;
+        Chickens_Step(&g_world, 1.0f);
+    }
+    Test_Check(actor->position0.x <= 0.0f && actor->position0.y == 0.0f, "it does not run off a ledge");
+    s_far_floor = 0.0f;
+}
+
+static void killing(void) {
+    s_cvar = 3;
+    Chickens_MatchStart(&g_world);
+    static SharedPlayer player;
+    static Shared_PlayerSettingsRecord record;
+    player.record = &record;
+    static LevelActor body;
+    body.kind = 1;
+    body.flags = 0x100000;
+    body.behavior.animation = &player;
+    static Shared_Particle shot;
+    shot.inst.kind = 2;
+    shot.owner = &body;
+    static LevelActor turret;
+    turret.kind = 1;
+
+    s_cries = s_splashes = 0;
+    shoot(0, &body, 0);
+    Test_Check(Chickens_Alive() == 3, "a hit that does no damage kills nothing");
+    LevelActor *first = Chickens_Actor(0);
+    shoot(0, &shot, 256);
+    Test_Check(Chickens_Alive() == 2 && record.career.chickens == 1 && s_cries == 1 && s_splashes == 1,
+               "a shot kills one, cries, bursts and counts for the shooter");
+    CDamageInfo again = {.target = &body, .m_Hits = 256};
+    first->behavior.hit(first, &first->behavior, &again);
+    Test_Check(record.career.chickens == 1 && s_cries == 1, "a dead chicken is not killed again");
+    shoot(1, &body, 1);
+    Test_Check(record.career.chickens == 2, "a blow of the player counts too");
+    shoot(2, &turret, 256);
+    Test_Check(Chickens_Alive() == 0 && record.career.chickens == 2, "a turret's kill counts for nobody");
+    s_listed = 0;
+    Chickens_Register(&g_world);
+    Test_Check(s_listed == 0, "a dead chicken is not listed");
+    Chickens_Step(&g_world, (f32)CHICKEN_RETURN_TIME - 1.0f);
+    Test_Check(Chickens_Alive() == 0, "a dead chicken stays dead for a while");
+    Chickens_Step(&g_world, 1.0f);
+    Test_Check(Chickens_Alive() == 3, "and then comes back");
+    Chickens_Clear();
+    Test_Check(Chickens_Alive() == 0 && Chickens_Actor(0) == nullptr, "a cleared match has none");
+}
+
+int main(void) {
+    build_world();
+    spawning();
+    wandering();
+    killing();
+    return 0;
+}

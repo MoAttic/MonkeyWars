@@ -552,6 +552,7 @@ static void addRoom(void) {
     char line[GOAL_LINE_BYTES] = "";
     const TrialsRoom *room = TrialsFlow_Room();
     if (room == nullptr) {
+        /* invariant: a match of a run starts from a room alone, and menus and demos show no flythrough in this play mode */
         G_Fatal("trials: a flythrough started with no room");
     }
     Cinema_AddMessage(TrialsFlow_ModeTitle());

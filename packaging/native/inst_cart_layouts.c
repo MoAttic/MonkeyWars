@@ -453,35 +453,37 @@ static const InstCartType level_bit_set_types[LB_COUNT] = {
 static const InstCartLayout layout_level_bit_sets = {.name = "LevelBitSetTree", .types = level_bit_set_types,
                                                      .type_count = LB_COUNT, .root = LB_LevelBitSetTreeStream};
 
+/* The layout of each root group of the world, by group number. */
+static const InstCartLayout *const root_layouts[] = {
+    [0] = &layout_models,
+    [1] = &layout_intelligence,
+    [2] = &layout_object_types,
+    [3] = &layout_textures,
+    [4] = &layout_particles,
+    [5] = &layout_levels,
+    [6] = &layout_bit_sets,
+    [7] = &layout_level_bit_sets,
+    [8] = &layout_warps,
+    [9] = &layout_binaries,
+    [10] = &layout_object_types,
+    [11] = &layout_swooshes,
+    [12] = &layout_dynamic_lights,
+    [13] = &layout_curves,
+    [14] = &layout_rumble_labels,
+    [15] = &layout_rumble_keys,
+    [16] = &layout_sprites,
+    [17] = &layout_graphic_set_types,
+    [18] = &layout_cinemas,
+    [19] = &layout_link_group_types,
+    [20] = &layout_empty,
+    [21] = &layout_bloodlust,
+    [22] = &layout_names,
+    [23] = &layout_weapons,
+};
+
 const InstCartLayout *inst_cart_root_layout(uint32_t group)
 {
-    switch (group) {
-    case 0: return &layout_models;
-    case 1: return &layout_intelligence;
-    case 2: return &layout_object_types;
-    case 3: return &layout_textures;
-    case 4: return &layout_particles;
-    case 5: return &layout_levels;
-    case 6: return &layout_bit_sets;
-    case 7: return &layout_level_bit_sets;
-    case 8: return &layout_warps;
-    case 9: return &layout_binaries;
-    case 10: return &layout_object_types;
-    case 11: return &layout_swooshes;
-    case 12: return &layout_dynamic_lights;
-    case 13: return &layout_curves;
-    case 14: return &layout_rumble_labels;
-    case 15: return &layout_rumble_keys;
-    case 16: return &layout_sprites;
-    case 17: return &layout_graphic_set_types;
-    case 18: return &layout_cinemas;
-    case 19: return &layout_link_group_types;
-    case 20: return &layout_empty;
-    case 21: return &layout_bloodlust;
-    case 22: return &layout_names;
-    case 23: return &layout_weapons;
-    default: return nullptr;
-    }
+    return group < sizeof root_layouts / sizeof *root_layouts ? root_layouts[group] : nullptr;
 }
 
 const InstCartLayout *inst_cart_level_layout(void)
@@ -504,6 +506,15 @@ static uint32_t be32(const uint8_t *p)
     return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
 }
 
+/* True when the head counts every root group and ends at the size of the world. */
+static bool world_head_ok(const uint8_t *world, size_t size)
+{
+    const size_t head = 4u * (INST_CART_ROOT_GROUPS + 2u);
+    if (size < head) return false;
+    const bool counted = be32(world) == INST_CART_ROOT_GROUPS && be32(world + 4u + 4u * INST_CART_ROOT_GROUPS) == size;
+    return counted && be32(world + 4u) >= head;
+}
+
 int inst_cart_world_convert(const uint8_t *world, size_t size, InstCartWorld *out)
 {
     if (!out) {
@@ -515,9 +526,7 @@ int inst_cart_world_convert(const uint8_t *world, size_t size, InstCartWorld *ou
         errno = EINVAL;
         return -1;
     }
-    const size_t head = 4u * (INST_CART_ROOT_GROUPS + 2u);
-    if (size < head || be32(world) != INST_CART_ROOT_GROUPS || be32(world + 4u + 4u * INST_CART_ROOT_GROUPS) != size ||
-        be32(world + 4u) < head) {
+    if (!world_head_ok(world, size)) {
         errno = EILSEQ;
         return -1;
     }

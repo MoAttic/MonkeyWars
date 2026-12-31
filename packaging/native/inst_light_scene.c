@@ -406,6 +406,22 @@ static bool add_piece(const Read *read, const Sector *sector, size_t place, size
     return true;
 }
 
+/** Adds the pieces that the game draws of one sector. */
+static bool add_sector(const Read *read, Bytes data, size_t place, double spacing, const Parts *actors, InstLightScene *out)
+{
+    Sector sector;
+    bool good = read_sector(data, spacing, &sector) || refuse(read, "a sector is broken");
+    for (size_t i = 0; good && i < sector.piece_count; ++i) {
+        const Piece *piece = &sector.pieces[i];
+        if (piece->hidden) continue;
+        const bool held = piece->actor < actors->count && actors->items[piece->actor].size > ACTOR_VARIANT;
+        good = held ? add_piece(read, &sector, place, i, actors->items[piece->actor], out)
+                    : refuse(read, "a piece names actor %u, which the pack does not hold", piece->actor);
+    }
+    free(sector.pieces);
+    return good;
+}
+
 /** Adds every piece of the sectors. */
 static bool read_scene(const Read *read, Bytes info, Bytes index, InstLightScene *out)
 {
@@ -415,18 +431,8 @@ static bool read_scene(const Read *read, Bytes info, Bytes index, InstLightScene
     bool good = read_parts(index, &sectors) && sectors.count && spaced;
     if (!good) refuse(read, "the level has no sectors");
     if (good && !read_parts((Bytes){read->shelf->actors, read->shelf->actors_size}, &actors)) good = refuse(read, "scene_geometry.bin is broken");
-    for (size_t s = 0; good && s < sectors.count; ++s) {
-        Sector sector;
-        good = read_sector(sectors.items[s], spacing, &sector) || refuse(read, "a sector is broken");
-        for (size_t i = 0; good && i < sector.piece_count; ++i) {
-            const Piece *piece = &sector.pieces[i];
-            if (piece->hidden) continue;
-            const bool held = piece->actor < actors.count && actors.items[piece->actor].size > ACTOR_VARIANT;
-            good = held ? add_piece(read, &sector, s, i, actors.items[piece->actor], out)
-                        : refuse(read, "a piece names actor %u, which the pack does not hold", piece->actor);
-        }
-        free(sector.pieces);
-    }
+    for (size_t s = 0; good && s < sectors.count; ++s)
+        good = add_sector(read, sectors.items[s], s, spacing, &actors, out);
     free(sectors.items);
     free(actors.items);
     if (good && !out->face_count) good = refuse(read, "the level draws no still piece");

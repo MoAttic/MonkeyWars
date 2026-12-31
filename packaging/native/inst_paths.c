@@ -8,9 +8,13 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+static bool is_sep(char c) {
+    return c == '/' || c == '\\';
+}
+
 static void trim_trailing_seps(char *out) {
     size_t w = strlen(out);
-    while (w > 1 && (out[w - 1] == '/' || out[w - 1] == '\\')) {
+    while (w > 1 && is_sep(out[w - 1])) {
         if (w == 3 && out[1] == ':')
             break; /* preserve Windows drive root C:\ or C:/ */
         w--;
@@ -18,21 +22,23 @@ static void trim_trailing_seps(char *out) {
     out[w] = '\0';
 }
 
-static int copy_dir(char *out, size_t capacity, const char *a, const char *b) {
-    int n;
-    if (b) {
-        size_t alen = strlen(a);
-        while (alen > 1 && (a[alen - 1] == '/' || a[alen - 1] == '\\')) {
-            if (alen == 3 && a[1] == ':')
-                break;
-            alen--;
-        }
-        const bool has_sep = alen > 0 && (a[alen - 1] == '/' || a[alen - 1] == '\\');
-        n = has_sep ? snprintf(out, capacity, "%.*s%s", (int)alen, a, b)
-                    : snprintf(out, capacity, "%.*s/%s", (int)alen, a, b);
-    } else {
-        n = snprintf(out, capacity, "%s", a);
+/* Writes a, or a and b with one separator between them. Returns what snprintf does. */
+static int join_dir(char *out, size_t capacity, const char *a, const char *b) {
+    if (!b)
+        return snprintf(out, capacity, "%s", a);
+    size_t alen = strlen(a);
+    while (alen > 1 && is_sep(a[alen - 1])) {
+        if (alen == 3 && a[1] == ':')
+            break;
+        alen--;
     }
+    const bool has_sep = alen > 0 && is_sep(a[alen - 1]);
+    return has_sep ? snprintf(out, capacity, "%.*s%s", (int)alen, a, b)
+                   : snprintf(out, capacity, "%.*s/%s", (int)alen, a, b);
+}
+
+static int copy_dir(char *out, size_t capacity, const char *a, const char *b) {
+    const int n = join_dir(out, capacity, a, b);
     if (n < 0 || (size_t)n >= capacity)
         return -1;
     /* one form for every caller: no trailing separator, no doubled one */
@@ -147,8 +153,11 @@ void inst_log_rotate(const char *logs, const char *name, int count) {
         int a = i == 1 ? snprintf(from, sizeof from, "%s/%s.log", logs, name)
                        : snprintf(from, sizeof from, "%s/%s.%d.log", logs, name, i - 1);
         int b = snprintf(to, sizeof to, "%s/%s.%d.log", logs, name, i);
-        if (a < 0 || b < 0 || (size_t)a >= sizeof from || (size_t)b >= sizeof to)
+        const bool from_cut = a < 0 || (size_t)a >= sizeof from;
+        const bool to_cut = b < 0 || (size_t)b >= sizeof to;
+        if (from_cut || to_cut)
             return;
-        (void)rename(from, to); /* the oldest is replaced, a missing one is skipped */
+        if (rename(from, to)) /* the oldest is replaced, a missing one is skipped */
+            continue;
     }
 }

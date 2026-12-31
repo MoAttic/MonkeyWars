@@ -41,7 +41,7 @@ static size_t captured_count;
         return -1;
     }
     CapturedFile *f = &captured[captured_count++];
-    strcpy(f->path, path);
+    memcpy(f->path, path, strlen(path) + 1);
     f->bytes = malloc(size ? size : 1);
     if (!f->bytes) return -1;
     memcpy(f->bytes, bytes, size);
@@ -78,9 +78,9 @@ static size_t captured_count;
  */
 [[maybe_unused]] static void put_be32(uint8_t *p, uint32_t v)
 {
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8);
+    p[0] = (uint8_t)(v >> 24U);
+    p[1] = (uint8_t)(v >> 16U);
+    p[2] = (uint8_t)(v >> 8U);
     p[3] = (uint8_t)v;
 }
 
@@ -130,9 +130,9 @@ static size_t captured_count;
     put_be32(out + 4, (uint32_t)size);
     put_be32(out + 8, (uint32_t)packed);
     const uint16_t crc_out = inst_rnc_crc16(data, size), crc_in = inst_rnc_crc16(out + 18, packed);
-    out[12] = (uint8_t)(crc_out >> 8);
+    out[12] = (uint8_t)((unsigned)crc_out >> 8U);
     out[13] = (uint8_t)crc_out;
-    out[14] = (uint8_t)(crc_in >> 8);
+    out[14] = (uint8_t)((unsigned)crc_in >> 8U);
     out[15] = (uint8_t)crc_in;
     out[16] = out[17] = 0;
     return 18 + packed;
@@ -145,7 +145,7 @@ static size_t captured_count;
  */
 [[maybe_unused]] static uint32_t read_be32(const uint8_t *p)
 {
-    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+    return (uint32_t)p[0] << 24U | (uint32_t)p[1] << 16U | (uint32_t)p[2] << 8U | (uint32_t)p[3];
 }
 
 /**
@@ -155,7 +155,7 @@ static size_t captured_count;
  */
 [[maybe_unused]] static uint32_t le32(const uint8_t *p)
 {
-    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8U | (uint32_t)p[2] << 16U | (uint32_t)p[3] << 24U;
 }
 
 /**

@@ -85,7 +85,8 @@ static bool take(InstLightReader *reader, int chance)
 
 bool inst_light_model_make(InstLightModel *model, const int *sizes, size_t views, size_t mixes, int most)
 {
-    *model = (InstLightModel){.views = views, .most = most, .trust = calloc(mixes, sizeof *model->trust)};
+    *model = (InstLightModel){.views = views, .most = most};
+    model->trust = calloc(mixes, sizeof *model->trust);
     bool good = model->trust != nullptr;
     for (size_t v = 0; v < views; ++v) {
         const size_t count = (size_t)sizes[v] * INST_LIGHT_PLACES;

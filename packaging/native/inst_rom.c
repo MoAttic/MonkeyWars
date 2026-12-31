@@ -116,47 +116,49 @@ static const InstDump *supported_dump(const InstGame *game) {
     return NULL;
 }
 
-InstRomClass inst_rom_identify(InstRom *rom, const InstGame *game, uint8_t *bytes, size_t size) {
-    *rom = (InstRom){.bytes = bytes, .size = size};
-    if (size >= 4 && (!memcmp(bytes, "PK\3\4", 4) || !memcmp(bytes, "PK\5\6", 4) || !memcmp(bytes, "7z\xBC\xAF", 4) ||
-                      !memcmp(bytes, "Rar!", 4))) {
-        snprintf(rom->message, sizeof rom->message,
-                 "This is a compressed archive. Extract the ROM file from it first.");
-        return done(rom, INST_ROM_ARCHIVE);
-    }
-    int order = inst_normalise(bytes, size, &rom->order);
-    if (order) {
-        snprintf(rom->message, sizeof rom->message, "This file is not a Nintendo 64 ROM%s.",
-                 order == -2 ? " (its size does not fit its byte order)" : "");
-        return done(rom, INST_ROM_NOT_ROM);
-    }
-    char sha1[41];
-    inst_sha1(bytes, size, sha1);
-    Com_SHA256(bytes, size, rom->sha256);
-    const InstDump *known = NULL;
+static bool has_magic(const uint8_t *bytes, size_t size, const char *magic) {
+    return size >= 4 && !memcmp(bytes, magic, 4);
+}
+
+/* A zip file, or an empty one. */
+static bool is_zip(const uint8_t *bytes, size_t size) {
+    return has_magic(bytes, size, "PK\3\4") || has_magic(bytes, size, "PK\5\6");
+}
+
+static bool is_other_archive(const uint8_t *bytes, size_t size) {
+    return has_magic(bytes, size, "7z\xBC\xAF") || has_magic(bytes, size, "Rar!");
+}
+
+/* The catalogued dump with this size and both digests. */
+static const InstDump *known_dump(const InstGame *game, size_t size, const char *sha1, const char *sha256) {
     for (size_t i = 0; i < game->dump_count; ++i) {
         const InstDump *dump = &game->dumps[i];
-        if (dump->size == size && !strcmp(dump->sha1, sha1) && !strcmp(dump->sha256, rom->sha256)) {
-            known = dump;
-            break;
-        }
+        if (dump->size == size && !strcmp(dump->sha1, sha1) && !strcmp(dump->sha256, sha256))
+            return dump;
     }
+    return NULL;
+}
+
+/* A catalogued dump: supported, or a release that cannot run. */
+static InstRomClass catalogued(InstRom *rom, const InstGame *game, const InstDump *known) {
     const InstDump *runs = supported_dump(game);
-    if (known) {
-        rom->dump = known;
-        if (known->supported)
-            return done(rom, INST_ROM_SUPPORTED);
-        if (runs)
-            snprintf(rom->message, sizeof rom->message,
-                     "This is %s (%s). %s currently supports only the %s release (cartridge %s, "
-                     "revision %d).",
-                     game->title, known->label, game->product, runs->label, runs->cart,
-                     runs->revision);
-        else
-            snprintf(rom->message, sizeof rom->message, "This is %s (%s). %s cannot run it yet.",
-                     game->title, known->label, game->product);
-        return done(rom, INST_ROM_UNSUPPORTED);
-    }
+    rom->dump = known;
+    if (known->supported)
+        return done(rom, INST_ROM_SUPPORTED);
+    if (runs)
+        snprintf(rom->message, sizeof rom->message,
+                 "This is %s (%s). %s currently supports only the %s release (cartridge %s, "
+                 "revision %d).",
+                 game->title, known->label, game->product, runs->label, runs->cart,
+                 runs->revision);
+    else
+        snprintf(rom->message, sizeof rom->message, "This is %s (%s). %s cannot run it yet.",
+                 game->title, known->label, game->product);
+    return done(rom, INST_ROM_UNSUPPORTED);
+}
+
+/* A ROM that no dump matches: a bad dump of this game, or another game. */
+static InstRomClass unmatched(InstRom *rom, const InstGame *game, const uint8_t *bytes, size_t size) {
     char cart[5], title[21];
     printable(cart, bytes + 0x3B, 4);
     printable(title, bytes + 0x20, 20);
@@ -178,6 +180,26 @@ InstRomClass inst_rom_identify(InstRom *rom, const InstGame *game, uint8_t *byte
     snprintf(rom->message, sizeof rom->message,
              "This is a Nintendo 64 ROM, but it is not %s (found '%s').", game->title, title);
     return done(rom, INST_ROM_OTHER_GAME);
+}
+
+InstRomClass inst_rom_identify(InstRom *rom, const InstGame *game, uint8_t *bytes, size_t size) {
+    *rom = (InstRom){.bytes = bytes, .size = size};
+    if (is_zip(bytes, size) || is_other_archive(bytes, size)) {
+        snprintf(rom->message, sizeof rom->message,
+                 "This is a compressed archive. Extract the ROM file from it first.");
+        return done(rom, INST_ROM_ARCHIVE);
+    }
+    int order = inst_normalise(bytes, size, &rom->order);
+    if (order) {
+        snprintf(rom->message, sizeof rom->message, "This file is not a Nintendo 64 ROM%s.",
+                 order == -2 ? " (its size does not fit its byte order)" : "");
+        return done(rom, INST_ROM_NOT_ROM);
+    }
+    char sha1[41];
+    inst_sha1(bytes, size, sha1);
+    Com_SHA256(bytes, size, rom->sha256);
+    const InstDump *known = known_dump(game, size, sha1, rom->sha256);
+    return known ? catalogued(rom, game, known) : unmatched(rom, game, bytes, size);
 }
 
 /* A .zip holding exactly one file (directories and macOS "__MACOSX/" droppings aside): that file is the ROM. */
@@ -210,8 +232,7 @@ static InstRomClass unzip_rom(InstRom *rom, const InstGame *game, const char *pa
         return done(rom, INST_ROM_ARCHIVE);
     }
     inst_zip_close(zip);
-    if (size >= 4 && (!memcmp(bytes, "PK\3\4", 4) || !memcmp(bytes, "7z\xBC\xAF", 4) ||
-                      !memcmp(bytes, "Rar!", 4))) {
+    if (has_magic(bytes, size, "PK\3\4") || is_other_archive(bytes, size)) {
         free(bytes);
         snprintf(rom->message, sizeof rom->message, "The zip holds another archive. Extract the ROM file first.");
         return done(rom, INST_ROM_ARCHIVE);
@@ -224,9 +245,7 @@ static InstRomClass rom_io_error(InstRom *rom, const char *path, int code) {
     return done(rom, INST_ROM_IO);
 }
 
-static InstRomClass load_rom(InstRom *rom, const InstGame *game, const char *path,
-                             int (*read_stat)(int, struct stat *)) {
-    *rom = (InstRom){0};
+static int open_rom(const char *path) {
     int flags = O_RDONLY;
 #ifdef O_NONBLOCK
     /* On POSIX, opening a FIFO must not wait for a writer before we can reject it. */
@@ -235,7 +254,29 @@ static InstRomClass load_rom(InstRom *rom, const InstGame *game, const char *pat
 #ifdef O_BINARY
     flags |= O_BINARY;
 #endif
-    int fd = open(path, flags);
+    return open(path, flags);
+}
+
+/* Reads the whole stream, which must hold exactly size bytes, and closes it. Returns NULL with the cause in code. */
+static uint8_t *read_whole(FILE *f, size_t size, int *code) {
+    uint8_t *bytes = malloc(size ? size : 1);
+    errno = 0;
+    const bool filled = bytes && fread(bytes, 1, size, f) == size;
+    const bool whole = filled && fgetc(f) == EOF && !ferror(f);
+    if (!whole) {
+        *code = errno ? errno : EIO;
+        free(bytes);
+        fclose(f);
+        return NULL;
+    }
+    fclose(f);
+    return bytes;
+}
+
+static InstRomClass load_rom(InstRom *rom, const InstGame *game, const char *path,
+                             int (*read_stat)(int, struct stat *)) {
+    *rom = (InstRom){0};
+    int fd = open_rom(path);
     if (fd < 0)
         return rom_io_error(rom, path, errno);
 
@@ -267,32 +308,35 @@ static InstRomClass load_rom(InstRom *rom, const InstGame *game, const char *pat
         return rom_io_error(rom, path, code);
     }
     size_t size = (size_t)st.st_size;
-    uint8_t *bytes = malloc(size ? size : 1);
-    errno = 0;
-    if (!bytes || fread(bytes, 1, size, f) != size || fgetc(f) != EOF || ferror(f)) {
-        int code = errno ? errno : EIO;
-        free(bytes);
-        fclose(f);
+    int code = 0;
+    uint8_t *bytes = read_whole(f, size, &code);
+    if (!bytes)
         return rom_io_error(rom, path, code);
-    }
-    fclose(f);
-    if (size >= 4 && (!memcmp(bytes, "PK\3\4", 4) || !memcmp(bytes, "PK\5\6", 4))) { /* a zip (or an empty one) */
+    if (is_zip(bytes, size)) {
         free(bytes);
         return unzip_rom(rom, game, path);
     }
     return inst_rom_identify(rom, game, bytes, size);
 }
 
+/* The part of the path after its last separator. */
+static const char *file_name(const char *path) {
+    const char *name = strrchr(path, '/');
+#ifdef _WIN32
+    const char *backslash = strrchr(path, '\\');
+    if (backslash) {
+        const bool later = !name || backslash > name;
+        if (later)
+            name = backslash;
+    }
+#endif
+    return name ? name + 1 : path;
+}
+
 InstRomClass inst_rom_load(InstRom *rom, const InstGame *game, const char *path) {
     InstRomClass kind = load_rom(rom, game, path, fstat);
     if (kind == INST_ROM_BAD_DUMP || kind == INST_ROM_OTHER_GAME || kind == INST_ROM_NOT_ROM) {
-        const char *name = strrchr(path, '/');
-#ifdef _WIN32
-        const char *backslash = strrchr(path, '\\');
-        if (backslash && (!name || backslash > name))
-            name = backslash;
-#endif
-        name = name ? name + 1 : path;
+        const char *name = file_name(path);
         char detail[sizeof rom->message];
         memcpy(detail, rom->message, sizeof detail);
         snprintf(rom->message, sizeof rom->message, "Unknown ROM %.255s. %.740s", name, detail);

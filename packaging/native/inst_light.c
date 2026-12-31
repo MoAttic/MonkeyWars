@@ -54,6 +54,9 @@ typedef struct {
     char why[WHY_BYTES]; /* why it is refused */
 } Level;
 
+/** The width and height of a wall in texels. */
+typedef int WallSize[2];
+
 /** The whole work. */
 typedef struct {
     const char *pack_path;
@@ -142,7 +145,7 @@ static bool make_images(Level *level)
 {
     const InstLightWalls *walls = &level->walls;
     const size_t count = INST_LIGHT_WIDTH * walls->height;
-    int (*sizes)[2] = calloc(walls->count, sizeof *sizes);
+    WallSize *sizes = calloc(walls->count, sizeof *sizes);
     uint8_t *light = calloc(count, 3), *open = calloc(count, INST_LIGHT_CHANNELS), *black = calloc(count, 1), *texels = nullptr;
     const bool drawn = light && open && black, room = sizes && drawn;
     for (size_t i = 0; room && i < walls->count; ++i) memcpy(sizes[i], walls->walls[walls->order[i]].size, sizeof sizes[i]);
@@ -221,10 +224,40 @@ static Com_Json *image_of(const Level *level, const char *name, double scale)
     return length > 0 && (size_t)length < sizeof text ? Com_JsonString(text) : nullptr;
 }
 
+/** Names the channel of each named light. Sets every one, also after a failure. */
+static bool set_channels(Com_Json *channels, const InstLightTiles *tiles)
+{
+    static const char *const letters[] = {"r", "g", "b", "a"};
+    bool good = true;
+    for (size_t i = 0; i < tiles->named_count; ++i)
+        good = Com_JsonSet(channels, tiles->named[i].name, Com_JsonString(letters[tiles->named[i].channel])) && good;
+    return good;
+}
+
+/** Names the image of each part of the light. Sets every one, also after a failure. */
+static bool set_parts(Com_Json *parts, const Level *level)
+{
+    const InstLightTiles *tiles = &level->tiles;
+    bool good = Com_JsonSet(parts, "lamps", image_of(level, "lamps", tiles->builds[level->build].scale));
+    good = Com_JsonSet(parts, "sky", image_of(level, "none", DIMMEST)) && good;
+    good = Com_JsonSet(parts, "bounce", image_of(level, "none", DIMMEST)) && good;
+    return good;
+}
+
+/** Sets the sizes of the light and the files of its corners and probes. Sets every one, also after a failure. */
+static bool set_sizes(Com_Json *doc, const Level *level)
+{
+    bool good = Com_JsonSet(doc, "width", Com_JsonInteger(INST_LIGHT_WIDTH));
+    good = Com_JsonSet(doc, "height", Com_JsonInteger((long long)level->walls.height)) && good;
+    good = Com_JsonSet(doc, "texels_per_metre", Com_JsonFloat(level->tiles.density)) && good;
+    good = Com_JsonSet(doc, "corners", name_of("levels/ragewars-light/%04u/baked-light.bin", level->level)) && good;
+    good = Com_JsonSet(doc, "probes", name_of("levels/ragewars-light/%04u/light-probes.bin", level->level)) && good;
+    return good;
+}
+
 /** Makes the document that names the other files. */
 static bool make_document(Level *level)
 {
-    static const char *const letters[] = {"r", "g", "b", "a"};
     const InstLightTiles *tiles = &level->tiles;
     const InstLightFiles *files = &inst_light_files[level->level];
     char source[PATH_BYTES], profile[65];
@@ -233,21 +266,14 @@ static bool make_document(Level *level)
     Com_Json *doc = Com_JsonObject(), *sources = Com_JsonObject(), *parts = Com_JsonObject(), *channels = Com_JsonObject();
     Com_Json *visibility = image_of(level, "visibility", 0.0);
     good = good && Com_JsonSet(sources, source, Com_JsonString(tiles->builds[level->build].source));
-    good = Com_JsonSet(parts, "lamps", image_of(level, "lamps", tiles->builds[level->build].scale)) && good;
-    good = Com_JsonSet(parts, "sky", image_of(level, "none", DIMMEST)) && good;
-    good = Com_JsonSet(parts, "bounce", image_of(level, "none", DIMMEST)) && good;
-    for (size_t i = 0; i < tiles->named_count; ++i)
-        good = Com_JsonSet(channels, tiles->named[i].name, Com_JsonString(letters[tiles->named[i].channel])) && good;
+    good = set_parts(parts, level) && good;
+    good = set_channels(channels, tiles) && good;
     good = Com_JsonSet(visibility, "channels", channels) && good;
     good = Com_JsonSet(doc, "schema", Com_JsonString("motech.baked-light/1")) && good;
     good = Com_JsonSet(doc, "level", name_of("ragewars:%04u", level->level)) && good;
     good = Com_JsonSet(doc, "source", sources) && good;
     good = Com_JsonSet(doc, "profile", Com_JsonString(profile)) && good;
-    good = Com_JsonSet(doc, "width", Com_JsonInteger(INST_LIGHT_WIDTH)) && good;
-    good = Com_JsonSet(doc, "height", Com_JsonInteger((long long)level->walls.height)) && good;
-    good = Com_JsonSet(doc, "texels_per_metre", Com_JsonFloat(tiles->density)) && good;
-    good = Com_JsonSet(doc, "corners", name_of("levels/ragewars-light/%04u/baked-light.bin", level->level)) && good;
-    good = Com_JsonSet(doc, "probes", name_of("levels/ragewars-light/%04u/light-probes.bin", level->level)) && good;
+    good = set_sizes(doc, level) && good;
     good = Com_JsonSet(doc, "parts", parts) && good;
     good = Com_JsonSet(doc, "visibility", visibility) && good;
     good = Com_JsonSet(doc, "exposure", Com_JsonFloat(tiles->builds[level->build].exposure)) && good;
@@ -369,8 +395,9 @@ static bool write_pack(const Work *work, const char *edition, const char *out_pa
 int inst_light_build(const char *pack_path, const char *edition, const char *out_path, InstLightProgressFn progress, void *progress_ctx,
                      char *err, size_t capacity)
 {
-    Work work = {.pack_path = pack_path, .levels = calloc(inst_light_file_count + 1, sizeof(Level))};
-    bool good = work.levels != nullptr;
+    Level *levels = calloc(inst_light_file_count + 1, sizeof(Level));
+    bool good = levels != nullptr;
+    Work work = {.pack_path = pack_path, .levels = levels};
     if (capacity) err[0] = '\0';
     if (good) {
         make_levels(&work, progress, progress_ctx);

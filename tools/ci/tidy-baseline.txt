@@ -89,7 +89,6 @@ code/ui/screens/match_screens.c 1
 code/ui/screens/select_screens.c 3
 code/ui/tests/test_ui_text.c 4
 code/ui/ui_console.c 1
-packaging/native/tests/export_support.h 12
 tests/character_bays/test_character_bays.c 3
 tests/character_ready/test_character_ready.c 4
 tests/trials_whoosh/test_trials_whoosh.c 1

@@ -15,6 +15,23 @@ static int be16(const uint8_t *p) {
     return (int16_t)(uint16_t)((unsigned)p[0] << 8U | (unsigned)p[1]);
 }
 
+static bool title_shape(int bits, int w, int h, int colours) {
+    const bool paletted = bits == 8 && colours >= 1 && colours <= 256;
+    const bool wide_enough = w >= 16 && h >= 16;
+    const bool small_enough = w <= INST_TITLE_MAX && h <= INST_TITLE_MAX;
+    return paletted && wide_enough && small_enough;
+}
+
+/* Turns colours big endian 5551 words into RGB. */
+static void read_colours(const uint8_t *words, int colours, uint8_t colour[static 256][3]) {
+    for (int i = 0; i < colours; ++i) {
+        const unsigned word = (unsigned)be16(words + (size_t)2 * (unsigned)i) & 0xffffU;
+        colour[i][0] = (uint8_t)(((word >> 11U) & 31U) * 255U / 31U);
+        colour[i][1] = (uint8_t)(((word >> 6U) & 31U) * 255U / 31U);
+        colour[i][2] = (uint8_t)(((word >> 1U) & 31U) * 255U / 31U);
+    }
+}
+
 uint8_t *inst_title_decode(const uint8_t *rom, size_t size, int *width, int *height) {
     if (size < ARCHIVE + (size_t)4 * (IMAGES_WORD + 1))
         return NULL;
@@ -26,22 +43,19 @@ uint8_t *inst_title_decode(const uint8_t *rom, size_t size, int *width, int *hei
     const uint8_t *record = rom + ARCHIVE + table;
     const int bits = be16(record + 8), w = be16(record + 10), h = be16(record + 12), colours = be16(record + 14);
     const uint32_t image = be32(record + 20), palette = be32(record + 24);
-    if (bits != 8 || w < 16 || h < 16 || w > INST_TITLE_MAX || h > INST_TITLE_MAX || colours < 1 || colours > 256)
+    if (!title_shape(bits, w, h, colours))
         return NULL;
     const size_t base = ARCHIVE + images, room = size - base;
     const size_t stride = ((size_t)w + 7U) & ~(size_t)7U;
-    if (image > room || stride * (size_t)h > room - image || palette > room || 2u * (size_t)colours > room - palette)
+    const bool image_out = image > room || stride * (size_t)h > room - image;
+    const bool palette_out = palette > room || 2u * (size_t)colours > room - palette;
+    if (image_out || palette_out)
         return NULL;
     uint8_t *out = malloc((size_t)w * (size_t)h * 4);
     if (!out)
         return NULL;
     uint8_t colour[256][3] = {{0}};
-    for (int i = 0; i < colours; ++i) {
-        const unsigned word = (unsigned)be16(rom + base + palette + (size_t)2 * (unsigned)i) & 0xffffU;
-        colour[i][0] = (uint8_t)(((word >> 11U) & 31U) * 255U / 31U);
-        colour[i][1] = (uint8_t)(((word >> 6U) & 31U) * 255U / 31U);
-        colour[i][2] = (uint8_t)(((word >> 1U) & 31U) * 255U / 31U);
-    }
+    read_colours(rom + base + palette, colours, colour);
     for (int y = 0; y < h; ++y) {
         const uint8_t *src_row = rom + base + image + (size_t)y * stride;
         uint8_t *dst_row = out + (size_t)y * (size_t)w * 4u;

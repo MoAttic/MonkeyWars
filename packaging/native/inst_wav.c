@@ -31,7 +31,9 @@ static uint32_t get32(const uint8_t *p) {
 int inst_wav_write(const uint8_t *adpcm, size_t frames, const int16_t *book, int np, uint8_t **out,
                    size_t *size) {
     const size_t samples = frames * FRAME_SAMPLES, data = samples * 2, keep = frames * FRAME_BYTES;
-    if (!frames || np < 1 || np > 16 || data > 0x40000000u || keep > 0x40000000u)
+    const bool bad_order = np < 1 || np > 16;
+    const bool too_long = data > 0x40000000u || keep > 0x40000000u;
+    if (!frames || bad_order || too_long)
         return -1;
     int16_t *pcm = malloc(samples * sizeof *pcm);
     const size_t keep_padded = keep + (keep & 1), total = HEAD_BYTES + data + 8 + keep_padded;
@@ -134,44 +136,69 @@ static void encode_frame(uint8_t *out, int16_t last[16], const int16_t *book, in
     memcpy(last, best_last, sizeof best_last);
 }
 
-int inst_wav_read(const uint8_t *wav, size_t size, size_t frames, const int16_t *book, int np,
-                  uint8_t *adpcm) {
-    if (!frames || frames > SIZE_MAX / FRAME_SAMPLES || np < 1 || np > 16 || size < 12 ||
-        memcmp(wav, "RIFF", 4) != 0 || memcmp(wav + 8, "WAVE", 4) != 0)
-        return -1;
-    const uint8_t *data = NULL, *keep = NULL;
-    size_t data_size = 0, keep_size = 0;
-    bool fmt_ok = false;
+/* True for a request that can be served from a file with a RIFF WAVE head. */
+static bool wav_readable(const uint8_t *wav, size_t size, size_t frames, int np) {
+    const bool bad_frames = !frames || frames > SIZE_MAX / FRAME_SAMPLES;
+    const bool bad_order = np < 1 || np > 16;
+    if (bad_frames || bad_order || size < 12)
+        return false;
+    return memcmp(wav, "RIFF", 4) == 0 && memcmp(wav + 8, "WAVE", 4) == 0;
+}
+
+/* The chunks of a file that the reader uses. */
+typedef struct {
+    const uint8_t *data, *keep;
+    size_t data_size, keep_size;
+    bool fmt_ok;
+} Chunks;
+
+static Chunks find_chunks(const uint8_t *wav, size_t size) {
+    Chunks found = {0};
     for (size_t at = 12; size - at >= 8;) {
         const uint8_t *chunk = wav + at + 8;
         size_t n = get32(wav + at + 4), room = size - at - 8;
         if (n > room)
             n = room; /* a writer that left the last length too large */
         if (!memcmp(wav + at, "fmt ", 4) && n >= 16)
-            fmt_ok = get16(chunk) == 1 && get16(chunk + 2) == 1 && get16(chunk + 14) == 16;
-        else if (!memcmp(wav + at, "data", 4) && !data)
-            data = chunk, data_size = n;
-        else if (!memcmp(wav + at, KEEP_ID, 4) && !keep)
-            keep = chunk, keep_size = n;
+            found.fmt_ok = get16(chunk) == 1 && get16(chunk + 2) == 1 && get16(chunk + 14) == 16;
+        else if (!memcmp(wav + at, "data", 4) && !found.data)
+            found.data = chunk, found.data_size = n;
+        else if (!memcmp(wav + at, KEEP_ID, 4) && !found.keep)
+            found.keep = chunk, found.keep_size = n;
         at += 8 + n + (n & 1);
         if (at > size)
             break;
     }
-    if (!fmt_ok || !data || data_size < 2)
+    return found;
+}
+
+/* True when the kept frames still decode to exactly the samples of the file. */
+static bool kept_gives(const uint8_t *keep, size_t frames, const int16_t *book, int np, const int16_t *pcm) {
+    const size_t wanted = frames * FRAME_SAMPLES;
+    int16_t *old = malloc(wanted * sizeof *old);
+    const bool same = old && !inst_adpcm_decode(keep, frames, book, np, NULL, old) &&
+                      !memcmp(old, pcm, wanted * sizeof *old);
+    free(old);
+    return same;
+}
+
+int inst_wav_read(const uint8_t *wav, size_t size, size_t frames, const int16_t *book, int np,
+                  uint8_t *adpcm) {
+    if (!wav_readable(wav, size, frames, np))
         return -1;
-    const size_t wanted = frames * FRAME_SAMPLES, have = data_size / 2;
+    const Chunks found = find_chunks(wav, size);
+    const uint8_t *data = found.data, *keep = found.keep;
+    if (!found.fmt_ok || !data || found.data_size < 2)
+        return -1;
+    const size_t wanted = frames * FRAME_SAMPLES, have = found.data_size / 2;
     int16_t *pcm = calloc(wanted, sizeof *pcm); /* silence past the end of a short file */
     if (!pcm)
         return -1;
     for (size_t i = 0; i < wanted && i < have; i++)
         pcm[i] = (int16_t)get16(data + 2 * i);
     bool same = false;
-    if (keep && keep_size == frames * FRAME_BYTES && have == wanted) {
-        int16_t *old = malloc(wanted * sizeof *old);
-        same = old && !inst_adpcm_decode(keep, frames, book, np, NULL, old) &&
-               !memcmp(old, pcm, wanted * sizeof *old);
-        free(old);
-    }
+    if (keep && found.keep_size == frames * FRAME_BYTES && have == wanted)
+        same = kept_gives(keep, frames, book, np, pcm);
     if (same) {
         memcpy(adpcm, keep, frames * FRAME_BYTES);
     } else {

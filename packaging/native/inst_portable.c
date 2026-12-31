@@ -7,10 +7,15 @@
 #include <strings.h>
 #include <sys/stat.h>
 
+static bool is_sep(char c)
+{
+    return c == '/' || c == '\\';
+}
+
 static size_t trimmed(const char *dir)
 {
     size_t length = strlen(dir);
-    while (length > 1 && (dir[length - 1] == '/' || dir[length - 1] == '\\'))
+    while (length > 1 && is_sep(dir[length - 1]))
         length--;
     return length;
 }
@@ -32,8 +37,8 @@ bool inst_portable_requested(const char *program_dir, bool flag)
     char marker[4096];
     if (flag)
         return true;
-    return program_dir && *program_dir && join(marker, sizeof marker, program_dir, INST_PORTABLE_MARKER) &&
-           is_file(marker);
+    const bool named = program_dir && *program_dir;
+    return named && join(marker, sizeof marker, program_dir, INST_PORTABLE_MARKER) && is_file(marker);
 }
 
 int inst_portable_user_dir(const char *program_dir, char *out, size_t capacity)
@@ -46,13 +51,16 @@ int inst_portable_user_dir(const char *program_dir, char *out, size_t capacity)
 static bool rom_name(const char *name)
 {
     const char *dot = strrchr(name, '.');
-    return dot && dot != name &&
-           (!strcasecmp(dot, ".z64") || !strcasecmp(dot, ".v64") || !strcasecmp(dot, ".n64"));
+    if (!dot || dot == name)
+        return false;
+    return !strcasecmp(dot, ".z64") || !strcasecmp(dot, ".v64") || !strcasecmp(dot, ".n64");
 }
 
 bool inst_portable_auto_rom(const char *program_dir, bool extracted, char *rom, size_t capacity)
 {
-    if (extracted || !program_dir || !*program_dir || !rom || !capacity)
+    const bool no_program = !program_dir || !*program_dir;
+    const bool no_room = !rom || !capacity;
+    if (extracted || no_program || no_room)
         return false;
     DIR *dir = opendir(program_dir);
     if (!dir)
@@ -60,8 +68,8 @@ bool inst_portable_auto_rom(const char *program_dir, bool extracted, char *rom, 
     char best[256] = "";
     for (const struct dirent *entry; (entry = readdir(dir));) {
         char path[4096];
-        if (!rom_name(entry->d_name) || strlen(entry->d_name) >= sizeof best ||
-            !join(path, sizeof path, program_dir, entry->d_name) || !is_file(path))
+        const bool candidate = rom_name(entry->d_name) && strlen(entry->d_name) < sizeof best;
+        if (!candidate || !join(path, sizeof path, program_dir, entry->d_name) || !is_file(path))
             continue;
         if (!best[0] || strcmp(entry->d_name, best) < 0)
             snprintf(best, sizeof best, "%s", entry->d_name);

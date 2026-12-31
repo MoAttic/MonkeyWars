@@ -343,9 +343,14 @@ typedef struct {
     int recent;        /* how much was missed of late, in quarters */
 } Kept;
 
-/** Looks at one number of a probe. values and missed point at its first number. */
-static void look_at_air(Look *look, const InstLightGuess *guess, const uint8_t *values, const int16_t *missed, const Beside *beside,
-                        const Kept *kept, int v)
+/** What the probes beside one tell about one of its numbers. */
+typedef struct {
+    int from;   /* their mean, where the guess starts */
+    int spread; /* how far the nearest ones lie apart */
+    int around; /* how much was missed in them */
+} Neighbourhood;
+
+static Neighbourhood neighbourhood_of(const uint8_t *values, const int16_t *missed, const Beside *beside, int v)
 {
     int sum = 0, near = 0, least = 255, most = 0, around = 0;
     for (int s = 0; s < 3; ++s) {
@@ -362,8 +367,14 @@ static void look_at_air(Look *look, const InstLightGuess *guess, const uint8_t *
         sum += beside->open >> s & 1 ? values[beside->back[s] * INST_LIGHT_PROBE + v] : 0;
         near += beside->open >> s & 1;
     }
-    look->from = v ? values[v - 1] : 0;
-    if (near) look->from = (2 * sum + near) / (2 * near);
+    int from = v ? values[v - 1] : 0;
+    if (near) from = (2 * sum + near) / (2 * near);
+    return (Neighbourhood){.from = from, .spread = spread, .around = around};
+}
+
+/** Fills the taps of the guess of one number, from the values beside it and before it. */
+static void air_taps(Look *look, const uint8_t *values, const Beside *beside, const Kept *kept, int v)
+{
     size_t count = 0;
     for (int s = 0; s < SIDES; ++s)
         look->taps[count++] = beside->open >> s & 1 ? values[beside->back[s] * INST_LIGHT_PROBE + v] - look->from : 0;
@@ -372,7 +383,17 @@ static void look_at_air(Look *look, const InstLightGuess *guess, const uint8_t *
     look->taps[count++] = k > 1 ? kept->above[v - 2] : 0;
     for (int back = 3; back < VALUES / 2; back += 3) look->taps[count++] = inside >= back ? kept->above[v - back] : 0;
     look->tap_count = count;
+}
+
+/** Looks at one number of a probe. values and missed point at its first number. */
+static void look_at_air(Look *look, const InstLightGuess *guess, const uint8_t *values, const int16_t *missed, const Beside *beside,
+                        const Kept *kept, int v)
+{
+    const Neighbourhood by = neighbourhood_of(values, missed, beside, v);
+    look->from = by.from;
+    air_taps(look, values, beside, kept, v);
     ask(look, guess);
+    const int k = v % 3, spread = by.spread, around = by.around;
     static const int rest_marks[] = {-5, -2, 1, 4};
     const int part = ABOVE(look->lean - 16 * (look->base - look->from), rest_marks);
     const int before = k ? abs(missed[v - 1]) : 0;
@@ -494,6 +515,37 @@ static bool stream_at(const uint8_t *at, const uint8_t *end, const uint8_t **str
     return (size_t)(end - *stream) == *size;
 }
 
+/** Reads the named lights. Gives the place after them, or nullptr when they are broken. */
+static const uint8_t *read_names(const uint8_t *at, const uint8_t *end, InstLightTiles *out)
+{
+    out->named_count = *at++;
+    if (out->named_count > INST_LIGHT_NAMED) return nullptr;
+    for (size_t i = 0; i < out->named_count; ++i) {
+        const size_t length = at < end ? *at++ : 0;
+        const bool named = length && length < INST_LIGHT_NAME_BYTES;
+        if (!named || (size_t)(end - at) < length + 1) return nullptr;
+        memcpy(out->named[i].name, at, length);
+        at += length;
+        out->named[i].channel = *at++;
+        if (out->named[i].channel >= INST_LIGHT_CHANNELS) return nullptr;
+    }
+    return at;
+}
+
+/** Reads the builds. Gives the place after them, or nullptr when they are broken. */
+static const uint8_t *read_builds(const uint8_t *at, const uint8_t *end, InstLightTiles *out)
+{
+    out->build_count = at < end ? *at++ : 0;
+    const bool counted = out->build_count && out->build_count <= INST_LIGHT_BUILDS;
+    if (!counted || (size_t)(end - at) < out->build_count * BUILD_BYTES) return nullptr;
+    for (size_t i = 0; i < out->build_count; ++i, at += BUILD_BYTES) {
+        memcpy(out->builds[i].source, at, 64);
+        if (!real(at + 64, &out->builds[i].exposure) || !real(at + 72, &out->builds[i].scale)) return nullptr;
+        out->builds[i].check = word(at + 80);
+    }
+    return at;
+}
+
 bool inst_light_tiles_open(const uint8_t *bytes, size_t size, InstLightTiles *out)
 {
     *out = (InstLightTiles){0};
@@ -502,26 +554,9 @@ bool inst_light_tiles_open(const uint8_t *bytes, size_t size, InstLightTiles *ou
     out->rows = word(bytes + 24);
     out->walls = word(bytes + 28);
     const uint8_t *at = bytes + 32, *end = bytes + size;
-    out->named_count = *at++;
-    if (out->named_count > INST_LIGHT_NAMED) return false;
-    for (size_t i = 0; i < out->named_count; ++i) {
-        const size_t length = at < end ? *at++ : 0;
-        const bool named = length && length < INST_LIGHT_NAME_BYTES;
-        if (!named || (size_t)(end - at) < length + 1) return false;
-        memcpy(out->named[i].name, at, length);
-        at += length;
-        out->named[i].channel = *at++;
-        if (out->named[i].channel >= INST_LIGHT_CHANNELS) return false;
-    }
-    out->build_count = at < end ? *at++ : 0;
-    const bool counted = out->build_count && out->build_count <= INST_LIGHT_BUILDS;
-    if (!counted || (size_t)(end - at) < out->build_count * BUILD_BYTES) return false;
-    for (size_t i = 0; i < out->build_count; ++i, at += BUILD_BYTES) {
-        memcpy(out->builds[i].source, at, 64);
-        if (!real(at + 64, &out->builds[i].exposure) || !real(at + 72, &out->builds[i].scale)) return false;
-        out->builds[i].check = word(at + 80);
-    }
-    return stream_at(at, end, &out->stream, &out->stream_size);
+    at = read_names(at, end, out);
+    if (at) at = read_builds(at, end, out);
+    return at && stream_at(at, end, &out->stream, &out->stream_size);
 }
 
 bool inst_light_air_open(const uint8_t *bytes, size_t size, InstLightAir *out)

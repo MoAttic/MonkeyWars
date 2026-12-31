@@ -17,6 +17,9 @@
 static const double FLAT = 0.999; /* the least cosine between two triangles of one wall */
 static const double SMALLEST = 1e-12;
 
+/** The direction a triangle faces. */
+typedef double Normal[3];
+
 /** An edge of a triangle, its ends in order. */
 typedef struct {
     double ends[2][3];
@@ -118,7 +121,7 @@ static void join_edge(const Edge *edges, size_t count, const double (*normals)[3
 static uint32_t *group_faces(const InstLightFace *faces, size_t count)
 {
     Edge *edges = calloc(count, 3 * sizeof *edges);
-    double (*normals)[3] = calloc(count, sizeof *normals);
+    Normal *normals = calloc(count, sizeof *normals);
     uint32_t *parent = calloc(count, sizeof *parent);
     if (edges && normals && parent) {
         for (size_t i = 0; i < 3 * count; ++i) {
@@ -309,6 +312,21 @@ static bool put_in_order(const InstLightFace *faces, InstLightWalls *out)
     return good;
 }
 
+/** Numbers the walls in the order of their first face, and lists the faces of each. */
+static void list_members(const uint32_t *group, size_t count, InstLightWalls *out)
+{
+    for (size_t i = 0; i < count; ++i) {
+        out->of[i] = group[i] == i ? (uint32_t)out->count++ : out->of[group[i]];
+        ++out->walls[out->of[i]].count;
+    }
+    for (size_t i = 1; i < out->count; ++i) out->walls[i].first = out->walls[i - 1].first + out->walls[i - 1].count;
+    for (size_t i = 0; i < out->count; ++i) out->walls[i].count = 0;
+    for (size_t i = 0; i < count; ++i) {
+        InstLightWall *wall = &out->walls[out->of[i]];
+        out->members[wall->first + wall->count++] = (uint32_t)i;
+    }
+}
+
 bool inst_light_walls_make(const InstLightFace *faces, size_t count, double density, InstLightWalls *out)
 {
     *out = (InstLightWalls){0};
@@ -321,17 +339,8 @@ bool inst_light_walls_make(const InstLightFace *faces, size_t count, double dens
     out->of = calloc(count, sizeof *out->of);
     const bool room = out->walls && out->members && out->where;
     bool good = group && out->of && room;
-    for (size_t i = 0; good && i < count; ++i) {
-        out->of[i] = group[i] == i ? (uint32_t)out->count++ : out->of[group[i]];
-        ++out->walls[out->of[i]].count;
-    }
+    if (good) list_members(group, count, out);
     free(group);
-    for (size_t i = 1; good && i < out->count; ++i) out->walls[i].first = out->walls[i - 1].first + out->walls[i - 1].count;
-    for (size_t i = 0; good && i < out->count; ++i) out->walls[i].count = 0;
-    for (size_t i = 0; good && i < count; ++i) {
-        InstLightWall *wall = &out->walls[out->of[i]];
-        out->members[wall->first + wall->count++] = (uint32_t)i;
-    }
     for (size_t i = 0; good && i < out->count; ++i)
         good = measure(&out->walls[i], faces, out->members + out->walls[i].first, density, out->where);
     good = good && lay(out) && put_in_order(faces, out);

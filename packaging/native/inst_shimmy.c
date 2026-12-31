@@ -79,6 +79,15 @@ void inst_shimmy_setup(ShimmyGameDescriptor *desc, const InstShimmyPayload *payl
     desc->userdata = Com_Opaque(payload);
 }
 
+/* Writes a new file of exactly these bytes. errno tells why it could not. */
+static bool put_bytes(const char *path, const uint8_t *bytes, size_t size) {
+    FILE *f = fopen(path, "wb");
+    bool ok = f && fwrite(bytes, 1, size, f) == size;
+    if (f && fclose(f))
+        ok = false;
+    return ok;
+}
+
 /* Writes bytes to path through path.tmp renamed into place. */
 static bool write_file(const char *path, const uint8_t *bytes, size_t size, bool executable, char *err,
                        size_t err_cap) {
@@ -87,10 +96,7 @@ static bool write_file(const char *path, const uint8_t *bytes, size_t size, bool
         snprintf(err, err_cap, "Path too long: %.400s", path);
         return false;
     }
-    FILE *f = fopen(tmp, "wb");
-    bool ok = f && fwrite(bytes, 1, size, f) == size;
-    if (f && fclose(f))
-        ok = false;
+    bool ok = put_bytes(tmp, bytes, size);
 #ifndef _WIN32
     if (ok && executable && chmod(tmp, 0755))
         ok = false;

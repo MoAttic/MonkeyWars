@@ -731,12 +731,12 @@ f32 k_xmathAtanQuadrantOffsets[4] = {
 };
 int g_uiFrameCounter = 0;
 /* A line, a closed pentagon and a short line, each before the point it shrinks to. */
-static const RibbonCorner ribbonLine[2] = {{{5.0f, 0.0f, 0.0f}, {0.0f, 0.0f}}, {{-5.0f, 0.0f, 0.0f}, {0.0f, 0.0f}}};
+static const RibbonCorner ribbonLine[2] = {{{5.0f, 0.0f, 0.0f}}, {{-5.0f, 0.0f, 0.0f}}};
 static const RibbonCorner ribbonPentagon[6] = {
-    {{5.0f, 0.0f, 0.0f}, {0.0f, 0.0f}}, {{1.54508460f, 4.75528240f, 0.0f}, {0.0f, 0.0f}}, {{-4.04508448f, 2.93892598f, 0.0f}, {0.0f, 0.0f}},
-    {{-4.04508448f, -2.93892598f, 0.0f}, {0.0f, 0.0f}}, {{1.54508460f, -4.75528240f, 0.0f}, {0.0f, 0.0f}}, {{5.0f, 0.0f, 0.0f}, {0.0f, 0.0f}},
+    {{5.0f, 0.0f, 0.0f}}, {{1.54508460f, 4.75528240f, 0.0f}}, {{-4.04508448f, 2.93892598f, 0.0f}},
+    {{-4.04508448f, -2.93892598f, 0.0f}}, {{1.54508460f, -4.75528240f, 0.0f}}, {{5.0f, 0.0f, 0.0f}},
 };
-static const RibbonCorner ribbonShortLine[2] = {{{0.0f, 1.0f, 0.0f}, {0.0f, 0.0f}}, {{0.0f, -1.0f, 0.0f}, {0.0f, 0.0f}}};
+static const RibbonCorner ribbonShortLine[2] = {{{0.0f, 1.0f, 0.0f}}, {{0.0f, -1.0f, 0.0f}}};
 static const RibbonCorner ribbonPoint[6];
 const RibbonCorner *const g_ribbonBlendResourceTable[RIBBON_SHAPES] = {
     ribbonLine, ribbonPoint, ribbonPentagon, ribbonPoint, ribbonShortLine, ribbonPoint,

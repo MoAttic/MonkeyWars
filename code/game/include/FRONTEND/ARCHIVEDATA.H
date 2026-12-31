@@ -36,6 +36,7 @@ typedef struct ArchiveFontRecord {
     s32 bitmapSizesOffset;
     s32 unused1C;
 } ArchiveFontRecord;
+_Static_assert(sizeof(ArchiveFontRecord) == 32, "archive font record");
 /* Records of the menu resource file (original names from the debug type catalog). */
 /* The resource file header (0x54 bytes): where each table sits in the file and how long it is. */
 typedef struct t_res_header {

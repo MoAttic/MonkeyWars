@@ -47,20 +47,6 @@ struct StateFrontendInitModelPreviewTransform {
     s32 modelId;
 };
 
-struct MenuModelScreen;
-struct MenuModelScreen {
-    char p0[40];
-    f32 heading;
-    char p2C[0x160 - 0x2C];
-    Matrix camera;
-    char p1[0x29C-0x1A0];
-    f32 width;
-    f32 height;
-    char p2[0x380-0x2A4];
-    Matrix matrices[2];
-};
-
-
 struct Pulse;
 typedef struct Pulse Pulse;
 
@@ -69,10 +55,6 @@ typedef struct MenuModelItem MenuModelItem;
 
 struct Shared_Body;
 typedef struct Shared_Body Shared_Body;
-
-struct MenuModelScreen;
-typedef struct MenuModelScreen MenuModelScreen;
-
 
 typedef s32 (*MenuEventHandler)(void *, s32, s32, s32, s32);
 #if defined(__has_include)

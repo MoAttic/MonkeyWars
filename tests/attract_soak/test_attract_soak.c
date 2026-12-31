@@ -363,7 +363,7 @@ static void draw_menu(void) {
         CVector3 offset, scale;
         f32 turn;
     } wanted = {.model = FIGHTER_CLASS, .scale = {1.0f, 1.0f, 1.0f}};
-    static MenuModelScreen screen = {.width = 320.0f, .height = 240.0f};
+    static GameplayCamera screen = {.viewWidth = 320.0f, .viewHeight = 240.0f};
     for (int slot = 0; slot < SLOTS; ++slot) {
         static MenuCharacterPreviewState preview;
         memset(&preview, 0, sizeof preview);

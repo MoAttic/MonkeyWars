@@ -51,6 +51,7 @@ void Menu_DrawLayeredMenuText(MenuBuildEntry *entry, CItemInfo *placed, CItemInf
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/OBJECTRECAT28.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "renderer/r_model.h"
 #include "COMMON/MATH_HELPERS.H"
 #include "PORT/PREVIEW_STAGE.H"
@@ -124,17 +125,17 @@ void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unu
     def = ((PakModelDefinition *)(entry->resource));
     draw = &widget->actor;
     if (widget->active == 0) return;
+    /* The menu stands in the view of the camera that owns its list. */
+    GameplayCamera *camera = context->context;
     {
-        /* The preview owns one projection per lighting buffer and no separate modelview: its view is the identity. */
+        /* The camera's float projection holds its view, so the modelview is the identity. */
         static const float preview_modelview[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
                                                     0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
-        const float *projection = (const float *)&((MenuModelScreen *)(context->context))->matrices[g_lightingBufferIndex];
-        if (R_ViewSet(0, projection, preview_modelview) < 0) return;
+        if (R_ViewSet(0, camera->viewProjection, preview_modelview) < 0) return;
     }
     {
-        MenuModelScreen *screen = ((MenuModelScreen *)(context->context));
-        ratioX = screen->width / (f32)g_hudReferenceViewportWidth;
-        ratioY = screen->height;
+        ratioX = camera->viewWidth / (f32)g_hudReferenceViewportWidth;
+        ratioY = camera->viewHeight;
         scaled.x = def->scale.x * ratioX;
         scaled.z = def->scale.z * ratioX;
         ratioY /= (f32)g_hudReferenceViewportHeight;
@@ -147,10 +148,10 @@ void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unu
     }
     offset = def->offset;
     offset.y = offset.y - widget->size * scaled.y * 0.8f;
-    Graphu64_TransformPoint(&((MenuModelScreen *)(context->context))->camera, &offset, &placed);
+    Graphu64_TransformPoint(camera->viewOrient, &offset, &placed);
     if (link != 0 && (entry->flags & 0x2000000u) == 0) {
         Gobjinst_InitializeActor((u8 *)draw, -1, def->kind, g_defaultCameraSurfaceType, (u8 *)link, -1, 0,
-                         ((MenuModelScreen *)(context->context))->heading + RW_PI_F6, placed, 0,
+                         camera->lensFlareInputOne + RW_PI_F6, placed, 0,
                          def->scale, zero);
         Gobjinst_DispatchActorTypeUpdate((u8 *)draw);
         widget->spinStart = (u32)g_gameLoopFrameCount;
@@ -186,12 +187,12 @@ void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unu
     draw->position0 = placed;
     draw->behavior.previousPosition = placed;
     Gobjinst_UpdateActorRootDisplacement((u8 *)draw, g_frameElapsedTime);
-    draw->yaw = ((MenuModelScreen *)(context->context))->heading + RW_PI_F6 + spin.turn;
+    draw->yaw = camera->lensFlareInputOne + RW_PI_F6 + spin.turn;
     draw->position0 = placed;
     draw->behavior.previousPosition = placed;
     Geometry_PreviewOwner(widget);
     Geometry_BeginModelBatch();
-    Gobjinst_DrawVisibleCachedActor(draw, ((MenuModelScreen *)(context->context)));
+    Gobjinst_DrawVisibleCachedActor(draw, camera);
     Geometry_FlushModelBatch();
     Geometry_PreviewOwner(NULL);
 }

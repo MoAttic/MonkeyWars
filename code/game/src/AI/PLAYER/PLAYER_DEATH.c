@@ -162,7 +162,7 @@ settings_loop:
                     roundPlayerModel = ((void *)(((struct SharedPlayer *)roundPlayer)->actor.definition));
                     ((struct Shared_ModelView *)roundPlayerModel)->flags = (s32) ((u32)((struct Shared_ModelView *)roundPlayerModel)->flags & ~4u);
                     Actor_RequestActorState(&((struct SharedPlayer *)roundPlayer)->weapon, &((struct SharedPlayer *)roundPlayer)->weapon.behavior.flags, 2);
-                    Player_PlacePlayerAtSpawnPoint(roundPlayer, g_gameSettings.talsetSpawnPoint, 0, 0);
+                    Player_PlacePlayerAtSpawnPoint(roundPlayer, 0, 0, 0);
                     List_RemoveIntrusive(&playersGlobal->m_FreeList, roundPlayer);
                     List_PrependIntrusive(&playersGlobal->m_ActiveList, roundPlayer);
                     } else if (talsetRises) {

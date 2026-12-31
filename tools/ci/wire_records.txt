@@ -21,6 +21,7 @@ AnimTrack code/game/include/GAME/SOUNDINFO.H
 AnimationBlendEntry code/game/include/COMMON/OBJRECAT5F14.H
 AnimationPoseFrameSet code/game/include/ENGINE/SCENE_SETLEVELACTORSTATEBIT.H
 AnimationTriggerResource code/game/include/COMMON/ANIMATIONTRIGGERDEFINITION.H
+ArchiveFontRecord code/game/include/FRONTEND/ARCHIVEDATA.H
 AttachmentEventTableView code/game/include/COMMON/ITEMRECAT20V1.H
 BallisticParams code/game/include/COMMON/BALLISTICPARAMS.H
 BallisticResourceKeys code/game/include/COMMON/ACTORREC.H
@@ -98,6 +99,8 @@ Shared_ParticleSineWave code/game/include/COMMON/SHARED_PARTICLEINSTANCE.H
 Shared_PoseModel code/game/include/COMMON/RUNTIME_DECLARATIONS.H
 Shared_PosePartTable code/game/include/COMMON/RUNTIME_DECLARATIONS.H
 Six code/game/include/COMMON/OBJRECAT5F14.H
+SpawnDefinition code/game/include/COMMON/ANIMATIONTRIGGERDEFINITION.H
+SpawnDispatchDefinition code/game/include/COMMON/ANIMATIONTRIGGERDEFINITION.H
 SpecialPickupActorDefinitionView code/game/include/COMMON/PICKUP_VIEWS.H
 SplineNode code/game/include/COMMON/ENTRYRECAT8V4.H
 SplineSource code/game/include/COMMON/ENTRYRECAT8V4.H

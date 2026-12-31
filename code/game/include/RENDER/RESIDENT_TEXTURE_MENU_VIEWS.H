@@ -25,7 +25,6 @@ struct CacheResourceNode;
 struct ArtsendTextureMenuState {
     u8 alternateTitle; /* +0x0 */
     u8 state; /* +0x1 */
-    u8 unused0[2];
     s32 reservedWord;
     s32 active; /* +0x8: item count, the selection modulus */
     s32 selectionIndex; /* +0xC */

@@ -8,11 +8,9 @@ struct SkyLayerRuntimeView {
     void *descriptor;
 #line 79
     u16 mask;
-    char gap12[2];
     s32 texture[2];
     f32 offsetS;
     f32 offsetT;
-    char gap24[4];
     UnitVtx vertices[2][15];
     f32 throttle;
     f32 phase;

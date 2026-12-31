@@ -6,8 +6,8 @@
  * With ROOT alone it scans the tracked C sources under code/game against tools/ci/wire_records.txt.
  * wire-list lines are "<struct> <file>": a fixed record read from pack bytes, which may keep unread
  * pad bytes.
- * L1 a pad*, padding*, reserved*, unk* or unknown* array member in a struct that is not a wire
- * record. L2 a wire record with a pointer member, with no sizeof _Static_assert, or missing from
+ * L1 a pad*, padding*, reserved*, unk*, unknown*, unused*, unobserved*, gap* or p<hex> (p0, p1C)
+ * array member in a struct that is not a wire record.L2 a wire record with a pointer member, with no sizeof _Static_assert, or missing from
  * its file. L3 STORAGE_VIEW. L4 a view<hex>_<n> member. L5 a byte or uintptr_t cast plus a literal
  * outside a wire record body. L6 (unsigned int) or (u32) of an address: a cast of &expr, or of a
  * global that is a whole initializer element. L7 a five digit 0x1XXXX literal used as an offset
@@ -35,7 +35,8 @@ enum { NAMED, UNNAMED, PAD, TYPEDEF_OPEN, TAIL, POINTER, L3, L4, L5, L6, WORLD, 
 static const char *const expressions[PATTERNS] = {
     "(struct|union)[[:space:]]+(" IDENTIFIER ")[[:space:]]*\\{",
     "(struct|union)[[:space:]]*\\{",
-    "[^A-Za-z0-9_](pad|padding|reserved|unk|unknown)[A-Za-z0-9_]*[[:space:]]*\\[",
+    "[^A-Za-z0-9_]((pad|padding|reserved|unk|unknown|unused|unobserved|gap)[A-Za-z0-9_]*"
+    "|p[0-9][0-9A-Fa-f]*)[[:space:]]*\\[",
     "typedef[[:space:]]+(struct|union)[[:space:]]*\\{",
     "\\}[[:space:]]*(" IDENTIFIER ")[[:space:]]*;",
     "(\\*[[:space:]]*" IDENTIFIER "[[:space:]]*(\\[[^]]*\\])*[[:space:]]*;|\\(\\*)",
@@ -198,6 +199,7 @@ static int count_of(const char *text, char wanted) {
 /** L1: names the top level struct or union that holds a pad like array member. */
 static void check_pads(const char *path, const List *lines) {
     int depth = 0;
+    int body = 0; /* the depth of the outermost open struct or union body, 0 outside every one */
     char name[NAME_ROOM] = "";
     size_t *pending = calloc(lines->count + 1, sizeof *pending);
     size_t held = 0;
@@ -214,9 +216,14 @@ static void check_pads(const char *path, const List *lines) {
             name[0] = '\0';
         const int opens = count_of(line, '{');
         const int closes = count_of(line, '}');
-        if ((depth > 0 || opens > 0) && matches(PAD, line))
+        /* A local array of a function is no member. */
+        if (body == 0 && (matches(NAMED, line) || matches(UNNAMED, line)))
+            body = depth + 1;
+        if (body > 0 && matches(PAD, line))
             pending[held++] = at;
         depth += opens - closes;
+        if (depth < body)
+            body = 0;
         if (depth == 0 && (opens > 0 || closes > 0) && held > 0) {
             if (name[0] == '\0')
                 (void)capture(TAIL, line, 1, name);

@@ -210,7 +210,7 @@ void SpawnAI_DispatchSpawnChoice(LevelActor *object, Dest *owner) {
         first = -1;
         second = -1;
         third = -1;
-        if (((SpawnDispatchConfig *)&g_gameSettings)->enabled) {
+        if (g_gameSettings.local) {
             if (definition->flags & 0x20) {
                 first = (s16)Lists_ChooseWeightedEntry((s16 *)spawnTable1());
             }

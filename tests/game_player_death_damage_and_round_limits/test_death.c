@@ -223,7 +223,6 @@ static void Prepare(int poison, int hz) {
 
     g_gameSettings.local = 1;
     g_gameSettings.language = 0;
-    g_gameSettings.talsetSpawnPoint = 3;
     memset(&g_gameSettings.counters, 0, sizeof g_gameSettings.counters);
 
     IntrusiveList *active = &g_gameSession.menu[0].m_ActiveList;

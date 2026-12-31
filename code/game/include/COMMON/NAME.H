@@ -78,40 +78,6 @@ extern void *g_pakProfileGameNames[];
 
 
 
-struct Blk;
-typedef struct Blk Blk;
-
-
-
-
-
-
-
-
-
-
-struct Blk;
-struct Blk {
-    char p0[4];
-    s32 reservedWord4;
-    char p1[36];
-    s32 animationClock;
-    char p2[40];
-    s32 panelState;
-    char p3[2772];
-    s32 selectedNote;
-    s32 noteScrollOffset;
-    void *noteLabel;
-#line 228
-    char p4[100];
-    s32 nameEntryPhase;
-    s32 nameEntryTimer;
-};
-
-
-
-
-
 struct Triple;
 
 #if defined(__has_include)

@@ -41,7 +41,6 @@ struct Shared_Game {
     u8 resolution;
     u8 language;
     s32 state;
-    s32 talsetSpawnPoint;
     CGameStatus counters; /* g_matchRoundCounters */
 };
 extern struct Shared_Game g_gameSettings;

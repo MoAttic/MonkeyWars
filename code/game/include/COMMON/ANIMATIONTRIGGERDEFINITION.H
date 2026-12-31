@@ -186,9 +186,11 @@ typedef struct {
 _Static_assert(sizeof(Hold54E0) == 84, "pack record");
 
 typedef struct { s16 id, weight; } SpawnChoice;
+/* The spawner definition as the pack holds it, so its unread bytes stay. */
 typedef struct { u32 flags; s32 kind; u8 unused8[0xC]; s16 id, selector; CVector3 velocity; s16 count; } SpawnDefinition;
+_Static_assert(sizeof(SpawnDefinition) == 40, "pack spawn record");
 typedef struct { u8 unused0[0x14]; SpawnDefinition spawn; } SpawnDispatchDefinition;
-typedef struct { u8 unused0[0x1D]; u8 enabled; } SpawnDispatchConfig;
+_Static_assert(sizeof(SpawnDispatchDefinition) == 60, "pack spawner record");
 extern s32 Player_IsAmmoPickupBelowCapacity(void *context, s32 pickupType);
 extern int Playerai_IsHealthBelowThreshold(struct SharedPlayer *object, s32 unused1);
 

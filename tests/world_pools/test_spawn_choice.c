@@ -149,7 +149,7 @@ int main(void)
 {
     SceneActor *slots = g_world.effectPool[0].DynAnims;
 
-    ((SpawnDispatchConfig *)&g_gameSettings)->enabled = 1;
+    g_gameSettings.local = 1;
     check(true, "an empty pool leaves the spawn open");
     check_spawned(FIXED, "the fixed spawn runs once");
     check_spawned(CHOICE, "the chosen spawn runs once");

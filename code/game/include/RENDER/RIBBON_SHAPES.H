@@ -2,12 +2,11 @@
 #define RENDER_RIBBON_SHAPES_H
 #include "COMMON/VECTOR3.H"
 
-/* One corner of the cross section a ribbon is drawn with. The two words after the position are zero in every shape. */
+/* One corner of the cross section a ribbon is drawn with. */
 typedef struct RibbonCorner {
     CVector3 position;
-    f32 unused[2];
 } RibbonCorner;
-_Static_assert(sizeof(RibbonCorner) == 20, "ribbon corner record");
+_Static_assert(sizeof(RibbonCorner) == 12, "ribbon corner record");
 
 enum { RIBBON_SHAPES = 6 };
 

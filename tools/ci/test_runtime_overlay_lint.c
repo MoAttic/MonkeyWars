@@ -67,6 +67,21 @@ static void check_written_tree(const char *work) {
     tool_test_text("wire.txt", "# none\n");
     tool_test_text("a dir/my view.c", pad);
     refused(work, "a dir", "wire.txt", "L1 a dir/my view.c:2:");
+    static const char *const names[] = {"p0", "p1C", "gap12", "unused0", "unobserved0"};
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        char text[PATH_ROOM];
+        int status = 0;
+        Test_Check(Com_Format(text, sizeof text, "typedef struct {\n    char %s[4];\n} Loose;\n", names[i]),
+                   "the text fits its buffer");
+        tool_test_text("a dir/my view.c", text);
+        refused(work, "a dir", "wire.txt", "L1 a dir/my view.c:2:");
+        /* The same name is no finding as a local array of a function. */
+        Test_Check(Com_Format(text, sizeof text, "void f(void) {\n    char %s[4] = {0};\n    %s[1] = 0;\n}\n",
+                              names[i], names[i]),
+                   "the text fits its buffer");
+        tool_test_text("a dir/my view.c", text);
+        Test_Check(*lint(work, "a dir", "wire.txt", &status) == '\0' && status == EXIT_SUCCESS, names[i]);
+    }
     tool_test_text("a dir/my view.c", "int x = STORAGE_VIEW;\n");
     refused(work, "a dir", "wire.txt", "L3 a dir/my view.c:1:");
     static const char *const strides[] = {

@@ -92,11 +92,13 @@ void Tengine_LoadSelectedTexture(void) {
                 break;
             }
         }
-        (void)snprintf(g_artsendTextureViewer.displayData, sizeof g_artsendTextureViewer.displayData, "tex %d frm %d of %d, %s", g_artsendTextureViewer.selectionIndex, frame,
-                         *textures, name);
-    } else {
-        (void)snprintf(g_artsendTextureViewer.displayData, sizeof g_artsendTextureViewer.displayData, "tex %d frm %d of %d",g_artsendTextureViewer.selectionIndex, texture,
-                         *textures);
+        if (snprintf(g_artsendTextureViewer.displayData, sizeof g_artsendTextureViewer.displayData,
+                     "tex %d frm %d of %d, %s", g_artsendTextureViewer.selectionIndex, frame, *textures, name) < 0) {
+            G_Fatal("texture resource %d has a title that cannot be written", (int)key - 1);
+        }
+    } else if (snprintf(g_artsendTextureViewer.displayData, sizeof g_artsendTextureViewer.displayData,
+                        "tex %d frm %d of %d", g_artsendTextureViewer.selectionIndex, texture, *textures) < 0) {
+        G_Fatal("texture resource %d has a title that cannot be written", (int)key - 1);
     }
     g_artsendTextureViewer.frameCount = 0;
 }
@@ -123,141 +125,109 @@ struct ArtsendTextureSelection;
 
 
 
+/* Counts one held frame of a button and tells when the hold repeats. */
+static s32 hold_repeats(s32 *count) {
+    const s32 held = *count;
+    *count = held + 1;
+    if (held < 3) {
+        return 0;
+    }
+    *count = 0;
+    return 1;
+}
+
+static void toggle_title(u32 buttons) {
+    if ((buttons & 0x10U) == 0U) {
+        g_artsendToggleButtonHeld = 0;
+        return;
+    }
+    if (g_artsendToggleButtonHeld != 0) {
+        return;
+    }
+    if (g_artsendTextureViewer.alternateTitle == 0) {
+        Camera_PostScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, Com_Opaque(s_artsendActivatedText));
+        g_artsendTextureViewer.titleWasShown = 1;
+    } else {
+        Camera_PostScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, s_artsendDeactivatedText);
+    }
+    g_artsendToggleButtonHeld = 1;
+    g_artsendTextureViewer.alternateTitle = (u8) ((u8) g_artsendTextureViewer.alternateTitle < 1U);
+}
+
+static void step_frame(u32 buttons) {
+    if ((buttons & 0x200U) != 0U && hold_repeats(&g_artsendPreviousFrameHoldCount)) {
+        g_artsendTextureSelectionChanged = 1;
+        g_artsendTextureFrameSelection -= 1;
+    }
+    if ((buttons & 0x100U) != 0U && hold_repeats(&g_artsendNextFrameHoldCount)) {
+        g_artsendTextureSelectionChanged = 1;
+        g_artsendTextureFrameSelection += 1;
+    }
+}
+
+static void select_previous_texture(void) {
+    s32 lower = g_artsendTextureSelectionIndex - 1;
+    s32 wrapped = (lower + g_artsendTextureSelection.count) % g_artsendTextureSelection.count;
+    g_artsendTextureViewer.titleWasShown = 1;
+    ((struct ArtsendTextureSelection *)&g_artsendTextureSelectionIndex)->index = lower;
+    g_artsendTextureSelectionIndex = wrapped;
+    if (wrapped < 0) {
+        wrapped = -wrapped;
+    }
+    g_artsendTextureViewer.selectionIndex = wrapped;
+}
+
+static void select_forward_texture(s32 step) {
+    const s32 next = g_artsendTextureSelectionIndex + step;
+    const s32 wrapped = next % g_artsendTextureSelection.count;
+    g_artsendTextureSelectionChanged = 1;
+    g_artsendTextureViewer.selectionIndex = next;
+    g_artsendTextureSelectionIndex = wrapped;
+}
+
+static void step_texture(u32 buttons) {
+    if ((buttons & 0x200U) != 0U && hold_repeats(&g_artsendPreviousTextureHoldCount)) {
+        select_previous_texture();
+    }
+    if ((buttons & 0x100U) != 0U && hold_repeats(&g_artsendNextTextureHoldCount)) {
+        select_forward_texture(1);
+    }
+}
+
+static void select_previous_page(void) {
+    const s32 lower = g_artsendTextureSelectionIndex - 5;
+    s32 wrapped = (lower + g_artsendTextureSelection.count) % g_artsendTextureSelection.count;
+    struct ArtsendTextureSelection *selection = (struct ArtsendTextureSelection *)&g_artsendTextureSelectionIndex;
+    g_artsendTextureViewer.selectionIndex = lower;
+    g_artsendTextureSelectionIndex = wrapped;
+    if (wrapped < 0) {
+        wrapped = -wrapped;
+    }
+    selection->index = wrapped;
+    selection->changed = 1;
+}
+
+static void step_page(u32 buttons) {
+    if ((buttons & 0x400U) != 0U && hold_repeats(&g_artsendPreviousPageHoldCount)) {
+        select_previous_page();
+    }
+    if ((buttons & 0x800U) != 0U && hold_repeats(&g_artsendNextPageHoldCount)) {
+        select_forward_texture(5);
+    }
+}
+
 void Tengine_UpdateArtsendTexturePreview(void) {
     f32 scale;
-    s32 wrappedSelection;
-    s32 regpart_temp_a0;
-    s32 count_0;
-    s32 count_1;
-    s32 count_2;
-    s32 count_3;
-    s32 count_4;
-    s32 count_5;
-    s32 previousTextureWrappedInput;
-    s32 previousPageWrappedInput;
-    s32 previousFrameHold;
-    s32 nextFrameHold;
-    s32 previousTextureHold;
-    s32 nextTextureHold;
-    s32 nextTextureIndex;
-    s32 previousPageHold;
-    s32 nextPageHold;
-    s32 nextPageIndex;
-    s32 previousTextureIndex;
-    s32 previousPageIndex;
-    s32 minusOne;
-    struct ArtsendTextureSelection *selection;
-
 
     /* The selection wraps by the texture count, so a pack of none has nothing to view. */
     if (g_textureVariationBypassEnabled != 0 && g_artsendTextureSelection.count > 0) {
         const u32 buttons = (u32)g_controllerProfiles[0].buttons;
-        if ((buttons & 0x10U) != 0U) {
-            if (g_artsendToggleButtonHeld == 0) {
-                if (g_artsendTextureViewer.alternateTitle == 0) {
-                    Camera_PostScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, Com_Opaque(s_artsendActivatedText));
-                    g_artsendTextureViewer.titleWasShown = 1;
-                } else {
-                    Camera_PostScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, s_artsendDeactivatedText);
-                }
-                g_artsendToggleButtonHeld = 1;
-                g_artsendTextureViewer.alternateTitle = (u8) ((u8) g_artsendTextureViewer.alternateTitle < 1U);
-            }
-        } else {
-            g_artsendToggleButtonHeld = 0;
-        }
+        toggle_title(buttons);
         if ((buttons & 0x2000U) != 0U) {
-            if ((buttons & 0x200U) != 0U) {
-                count_0 = g_artsendPreviousFrameHoldCount;
-                previousFrameHold = count_0;
-                count_0 += 1;
-                g_artsendPreviousFrameHoldCount = count_0;
-                if (previousFrameHold >= 3) {
-                    g_artsendTextureSelectionChanged = 1;
-                    g_artsendPreviousFrameHoldCount = 0;
-                    g_artsendTextureFrameSelection -= 1;
-                }
-            }
-            if ((buttons & 0x100U) != 0U) {
-                count_1 = g_artsendNextFrameHoldCount;
-                nextFrameHold = count_1;
-                count_1 += 1;
-                g_artsendNextFrameHoldCount = count_1;
-                if (nextFrameHold >= 3) {
-                    g_artsendTextureSelectionChanged = 1;
-                    g_artsendNextFrameHoldCount = 0;
-                    g_artsendTextureFrameSelection += 1;
-                }
-            }
+            step_frame(buttons);
         } else {
-            if ((buttons & 0x200U) != 0U) {
-                count_2 = g_artsendPreviousTextureHoldCount;
-                previousTextureHold = count_2;
-                count_2 += 1;
-                g_artsendPreviousTextureHoldCount = count_2;
-                if (previousTextureHold >= 3) {
-                    minusOne = g_artsendTextureSelectionIndex;
-                    minusOne -= 1;
-                    previousTextureWrappedInput = minusOne + g_artsendTextureSelection.count;
-                    previousTextureIndex = previousTextureWrappedInput % g_artsendTextureSelection.count;
-                    g_artsendTextureViewer.titleWasShown = 1;
-                    ((struct ArtsendTextureSelection *)&g_artsendTextureSelectionIndex)->index = minusOne;
-                    g_artsendTextureSelectionIndex = previousTextureIndex;
-                    if ((f32) previousTextureIndex < 0.0f) {
-                        previousTextureIndex = -previousTextureIndex;
-                    }
-                    g_artsendTextureViewer.selectionIndex = previousTextureIndex;
-                    g_artsendPreviousTextureHoldCount = 0;
-                }
-            }
-            if ((buttons & 0x100U) != 0U) {
-                count_3 = g_artsendNextTextureHoldCount;
-                nextTextureHold = count_3;
-                count_3 += 1;
-                g_artsendNextTextureHoldCount = count_3;
-                if (nextTextureHold >= 3) {
-                    nextTextureIndex = g_artsendTextureSelectionIndex + 1;
-                    wrappedSelection = nextTextureIndex % g_artsendTextureSelection.count;
-                    g_artsendNextTextureHoldCount = 0;
-                    g_artsendTextureSelectionChanged = 1;
-                    g_artsendTextureViewer.selectionIndex = nextTextureIndex;
-                    g_artsendTextureSelectionIndex = wrappedSelection;
-                }
-            }
-            if ((buttons & 0x400U) != 0U) {
-                count_4 = g_artsendPreviousPageHoldCount;
-                previousPageHold = count_4;
-                count_4 += 1;
-                g_artsendPreviousPageHoldCount = count_4;
-                if (previousPageHold >= 3) {
-                    regpart_temp_a0 = g_artsendTextureSelectionIndex - 5;
-                    previousPageWrappedInput = regpart_temp_a0 + g_artsendTextureSelection.count;
-                    previousPageIndex = previousPageWrappedInput % g_artsendTextureSelection.count;
-                    g_artsendTextureViewer.selectionIndex = regpart_temp_a0;
-                    selection = (struct ArtsendTextureSelection *)&g_artsendTextureSelectionIndex;
-                    g_artsendTextureSelectionIndex = previousPageIndex;
-                    if ((f32) previousPageIndex < 0.0f) {
-                        previousPageIndex = -previousPageIndex;
-                    }
-                    selection->index = previousPageIndex;
-                    selection->changed = 1;
-                    g_artsendPreviousPageHoldCount = 0;
-                }
-            }
-            if ((buttons & 0x800U) != 0U) {
-                count_5 = g_artsendNextPageHoldCount;
-                nextPageHold = count_5;
-                count_5 += 1;
-                g_artsendNextPageHoldCount = count_5;
-                if (nextPageHold >= 3) {
-                    nextPageIndex = g_artsendTextureSelectionIndex + 5;
-                    wrappedSelection = nextPageIndex % g_artsendTextureSelection.count;
-                    g_artsendNextPageHoldCount = 0;
-                    g_artsendTextureSelectionChanged = 1;
-                    g_artsendTextureViewer.selectionIndex = nextPageIndex;
-                    g_artsendTextureSelectionIndex = wrappedSelection;
-                }
-            }
+            step_texture(buttons);
+            step_page(buttons);
         }
         g_artsendTextureViewer.frameCount += 1;
         if (g_artsendTextureViewer.titleWasShown != 0) {

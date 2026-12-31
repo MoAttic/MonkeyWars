@@ -17,6 +17,42 @@ extern s32 **Cache_AllocResourceBlock(s32, void *, s32);
 extern void Cache_ReplaceResourceBlock(s32, void *, s32 **);
 
 
+/* The RGBA5551 pixel of a colour mode, or the pixel itself for a mode that changes nothing. */
+static u32 recolour_pixel(u32 pixel, s32 mode) {
+    u32 r = (pixel >> 8U) & 0xF8U;
+    u32 g = (pixel >> 3U) & 0xF8U;
+    u32 b = (pixel << 2U) & 0xF8U;
+    u32 a = pixel & 1U;
+    switch (mode) {
+    case 1:
+        return (g << 8U) | (r << 3U) | (b >> 2U) | a;
+    case 2:
+        return (r << 8U) | (r << 3U) | (b >> 2U) | a;
+    case 3:
+        return (g << 8U) | (g << 3U) | (b >> 2U) | a;
+    case 4:
+        return (r + b + g) / 12U | a;
+    default:
+        return pixel;
+    }
+}
+
+/* Recolours every entry of a palette list. The palette entries are big endian RGBA5551 pixels, the bytes the
+ * installer wrote and keyed its PNGs by. */
+static void recolour_frames(s32 *palettes, s32 count, s32 mode) {
+    for (s32 i = 0; i < count; i++) {
+        u32 size;
+        u8 *data = ((u8 *)(GetSizedPackSection(palettes, i, (s32 *)&size)));
+        const s32 pixels = (s32)((u32)size >> 1U);
+        for (s32 j = 0; j < pixels; j++) {
+            u8 *const texel = data + (size_t)j * 2;
+            const u32 pixel = recolour_pixel(((u32)texel[0] << 8U) | texel[1], mode);
+            texel[0] = (u8)(pixel >> 8U);
+            texel[1] = (u8)pixel;
+        }
+    }
+}
+
 /* Recolours the RGBA5551 frames of a resource by the global colour mode or the palette of its cache key, then rebuilds it as a three-part block holding the header, one selected entry of list 1 and one of list 2. */
 void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
     s32 textureResource = (s32)argument;
@@ -28,9 +64,6 @@ void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadReq
     s32 *list1;
     s32 count;
     s32 mode;
-    s32 i;
-    s32 j;
-    s32 n;
     s32 kind;
     s32 len0;
     s32 len1;
@@ -68,38 +101,8 @@ void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadReq
     }
     if (mode != 0) {
         kind = *(u8 *)GetPackSection(obj, 0);
-        if (kind < 2) if (kind >= 0) {
-            for (i = 0; i < count; i++) {
-                /* The palette entries are big endian RGBA5551 pixels, the bytes the installer wrote and keyed its PNGs by. */
-                u8 *data = ((u8 *)(GetSizedPackSection(list2, i, (s32 *)&size)));
-                n = (s32)((u32)size >> 1U);
-                for (j = 0; j < n; j++) {
-                    u8 *const texel = data + (size_t)j * 2;
-                    u32 pixel = ((u32)texel[0] << 8U) | texel[1];
-                    u32 r = (pixel >> 8U) & 0xF8U;
-                    u32 g = (pixel >> 3U) & 0xF8U;
-                    u32 b = (pixel << 2U) & 0xF8U;
-                    u32 a = pixel & 1U;
-                    switch (mode) {
-                    case 1:
-                        pixel = (g << 8U) | (r << 3U) | (b >> 2U) | a;
-                        break;
-                    case 2:
-                        pixel = (r << 8U) | (r << 3U) | (b >> 2U) | a;
-                        break;
-                    case 3:
-                        pixel = (g << 8U) | (g << 3U) | (b >> 2U) | a;
-                        break;
-                    case 4:
-                        pixel = (r + b + g) / 12U | a;
-                        break;
-                    default:
-                        continue;
-                    }
-                    texel[0] = (u8)(pixel >> 8U);
-                    texel[1] = (u8)pixel;
-                }
-            }
+        if (kind < 2 && kind >= 0) {
+            recolour_frames(list2, count, mode);
         }
     }
     if (textureResource < 0) {

@@ -49,17 +49,39 @@ static inline void normalize_copy(CVector3 *out, CVector3 *in) {
 
 extern CVector3 *Graphu64_GetCachedSurfaceNormal(CVector3 *out, Node75 *node);
 
-CQuatern *Region_GetPolygonUpQuat(CQuatern *out, Node75 *polygon) {
-    CVector3 normal;
-    CVector3 up;
+/* The quaternion that tilts the up axis of height one onto a unit normal, identity when the normal is vertical. */
+static CQuatern tilt_quaternion(CVector3 normal, f32 one, f32 halfScale) {
+    CVector3 up = {0.0f, one, 0.0f};
     CVector3 axis;
     CQuatern result;
+    f32 len;
+    f32 scale;
+    f32 angle;
+
+    Graphu64_CrossVectors(&axis, &up, &normal);
+    len = sqrtf(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z);
+    if (len == 0.0f) {
+        result.z = 0.0f;
+        result.y = 0.0f;
+        result.x = 0.0f;
+        result.w = one;
+        return result;
+    }
+    Graphu64_ScaleVector(&axis, &axis, one / len);
+    angle = Graphu64_ArcCos(up.x * normal.x + up.y * normal.y + up.z * normal.z);
+    angle *= halfScale;
+    scale = sinf(angle);
+    result.x = axis.x * scale;
+    result.y = axis.y * scale;
+    result.z = axis.z * scale;
+    g_turretAimSine = scale;
+    result.w = cosf(angle);
+    return result;
+}
+
+CQuatern *Region_GetPolygonUpQuat(CQuatern *out, Node75 *polygon) {
     CVector3 edge0;
     CVector3 edge1;
-    f32 one;
-    f32 len;
-    f32 angle;
-    f32 scale;
 
     if (polygon == 0) {
         g_regionCachedUnitNormal.x = 0.0f;
@@ -76,68 +98,16 @@ CQuatern *Region_GetPolygonUpQuat(CQuatern *out, Node75 *polygon) {
         ((g_regionCachedEdgePolygon) = (polygon));
         normalize_copy(&g_regionCachedUnitNormal, &g_regionCachedEdgeCross);
     }
-    one = 1.0f;
     ((g_regionCachedNormalPolygon) = (polygon));
-    normal = g_regionCachedUnitNormal;
-    up.x = 0.0f;
-    up.y = one;
-    up.z = 0.0f;
-    Graphu64_CrossVectors(&axis, &up, &normal);
-    len = sqrtf(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z);
-    if (len == 0.0f) {
-        result.z = 0.0f;
-        result.y = 0.0f;
-        result.x = 0.0f;
-        result.w = one;
-    } else {
-        Graphu64_ScaleVector(&axis, &axis, one / len);
-        angle = Graphu64_ArcCos(up.x * normal.x + up.y * normal.y + up.z * normal.z);
-        angle *= 0.5f;
-        scale = sinf(angle);
-        result.x = axis.x * scale;
-        result.y = axis.y * scale;
-        result.z = axis.z * scale;
-        g_turretAimSine = scale;
-        result.w = cosf(angle);
-    }
-    *out = result;
+    *out = tilt_quaternion(g_regionCachedUnitNormal, 1.0f, 0.5f);
     return out;
 }
 
 CQuatern *Region_GetCachedUpQuat(CQuatern *out, Node75 *polygon) {
-    CVector3 a;
-    CVector3 up;
-    CVector3 axis;
-    CQuatern result;
-    float len;
-    float angle;
-    float scale;
-    float one;
+    CVector3 normal;
 
-    Graphu64_GetCachedSurfaceNormal(&a, polygon);
-    one = g_regionUpQuaternionConstants[1];
-    up.x = 0;
-    up.y = one;
-    up.z = 0;
-    Graphu64_CrossVectors(&axis, &up, &a);
-    len = sqrtf(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z);
-    if (len == 0) {
-        result.z = 0;
-        result.y = 0;
-        result.x = 0;
-        result.w = one;
-    } else {
-        Graphu64_ScaleVector(&axis, &axis, one / len);
-        angle = Graphu64_ArcCos(up.x * a.x + up.y * a.y + up.z * a.z);
-        angle *= g_regionUpQuaternionHalfAngleScale[0];
-        scale = sinf(angle);
-        result.x = axis.x * scale;
-        result.y = axis.y * scale;
-        result.z = axis.z * scale;
-        g_turretAimSine = scale;
-        result.w = cosf(angle);
-    }
-    *out = result;
+    Graphu64_GetCachedSurfaceNormal(&normal, polygon);
+    *out = tilt_quaternion(normal, g_regionUpQuaternionConstants[1], g_regionUpQuaternionHalfAngleScale[0]);
     return out;
 }
 

@@ -39,175 +39,134 @@ s16 Ghot_ParticleLifetime(f32 lifetime) {
     return lifetime < (f32)INT16_MAX ? (s16)(s32)lifetime : INT16_MAX;
 }
 
-void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s32 attachmentsRemaining, struct MatrixF *attachmentMatrices, LevelActor *actor, AttachmentTable *attachmentNodes) {
-    Triple pos;
+/* Effect masks of the two places a model names, which follow every step. */
+enum { AIM_PLACE = 64, MUZZLE_PLACE = 0x10000000 };
+
+typedef struct MaskValue {
+    u32 mask;
+    s32 value;
+} MaskValue;
+
+/* The barrel effect each mask spawns. */
+static const MaskValue k_barrelEffects[] = {
+    {2, 81}, {8, 92}, {128, 172}, {0x100, 173}, {0x200, 174}, {0x400, 175}, {0x800, 176}, {0x1000, 177},
+    {0x2000, 178}, {0x4000, 179}, {0x8000, 180}, {0x10000, 181}, {0x20000, 182}, {0x40000, 183}, {0x80000, 184},
+    {0x100000, 185}, {0x200000, 186}, {0x400000, 187}, {0x20000000, 489}, {0x40000000, 490}, {0x80000000, 491},
+    {0x8000000, 284},
+};
+
+/* The particle life range each mask sends. */
+static const MaskValue k_lifeRanges[] = {{0x800000, 5}, {0x1000000, 10}, {0x2000000, 15}, {0x4000000, 20}};
+
+/* The value of the mask in a table, 0 when the table does not list it. */
+static s32 mask_value(const MaskValue *table, size_t count, u32 mask) {
+    for (size_t i = 0; i < count; i++) {
+        if (table[i].mask == mask) {
+            return table[i].value;
+        }
+    }
+    return 0;
+}
+
+static s32 actor_aims(const LevelActor *actor) {
+    const s32 kind = *((const s32 *)(actor->definition));
+    const s32 enemy = kind == 1 && actor->behavior.state == 33;
+    if (enemy) {
+        return 1;
+    }
+    return kind == 11 && ((const SharedPlayer *)(actor->behavior.animation))->actionState == 38;
+}
+
+static void spawn_aim_particle(LevelActor *actor, s32 effect, CQuatern rotation, Triple mapped, s32 flags) {
+    Triple zero = {0};
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, effect,
+                              *(CVector3 *)&zero, rotation, *(CVector3 *)&mapped, 0, -1, (s32)((u32)flags | 1U));
+}
+
+static void aim_at(LevelActor *actor, Triple pos, s32 flags, bool sends) {
     Triple direction;
     Triple mapped;
-    Triple zero;
-    CQuatern rotation;
-    AttachmentEffectArgs params;
     void *room;
-    f32 actorParticleScale;
-    f32 lifetime;
-    s32 actorDefinitionKind;
-    s32 attachmentEffectFlags;
-    s32 particleLifeRange;
-    u16 attachmentNodeIndex;
-    u32 attachmentMask;
-    u8 *node;
-    AttachmentEffectBinding *effectBinding;
+    CQuatern rotation;
 
+    __builtin_memcpy(&actor->behavior.attachmentPosition, &pos, sizeof pos);
+    const s32 aims = actor_aims(actor);
+    if (!sends || !aims) {
+        return;
+    }
+    InstHdr_CopyActorPositionAndModel(actor, pos, &mapped, &room, 0, 1);
+    __builtin_memcpy(&direction, &actor->behavior.attachmentDirection, sizeof direction);
+    rotation = Graphu64_BuildDirectionQuaternion(&direction);
+    if (actor->behavior.stateTimer < g_attachmentParticleEmissionThreshold) {
+        spawn_aim_particle(actor, 230, rotation, mapped, flags);
+    }
+    spawn_aim_particle(actor, 138, rotation, mapped, flags);
+}
+
+static void send_life_particles(LevelActor *actor, s32 range, Triple pos) {
+    AttachmentEffectArgs params;
+    const f32 scale = Gobjinst_GetModelParticleScale(actor);
+    f32 lifetime;
+
+    params.fields.lifeRange = (s16)(range * 256);
+    params.fields.countRange = 0;
+    params.fields.countBase = 0;
+    params.fields.modifier = 0;
+    params.fields.chance = 0;
+    lifetime = g_attachmentParticleLifetimeBase;
+    lifetime /= scale;
+    lifetime *= g_attachmentParticleLifetimeScale;
+    params.fields.lifeBase = Ghot_ParticleLifetime(lifetime);
+    Events_DeliverContactEffect(actor, actor, 3, -1, pos, params);
+}
+
+static void send_attachment(LevelActor *actor, u32 mask, Triple pos, s32 flags, bool sends) {
+    if (mask == AIM_PLACE) {
+        aim_at(actor, pos, flags, sends);
+        return;
+    }
+    if (mask == MUZZLE_PLACE) {
+        __builtin_memcpy(&actor->behavior.muzzle, &pos, sizeof pos);
+        return;
+    }
+    const s32 effect = mask_value(k_barrelEffects, sizeof k_barrelEffects / sizeof k_barrelEffects[0], mask);
+    if (effect != 0) {
+        Barrel_SpawnActorEffect(actor, effect, pos, flags);
+        return;
+    }
+    const s32 range = mask_value(k_lifeRanges, sizeof k_lifeRanges / sizeof k_lifeRanges[0], mask);
+    if (range != 0) {
+        send_life_particles(actor, range, pos);
+    }
+}
+
+void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s32 attachmentsRemaining, struct MatrixF *attachmentMatrices, LevelActor *actor, AttachmentTable *attachmentNodes) {
     /* The flags stay up while an effect lasts and every pose finds them, so what they send goes out once an authored
      * frame. The two places they name follow every step. */
-    enum { AIM_PLACE = 64, MUZZLE_PLACE = 0x10000000 };
     const bool sends = Game_AuthoredFrameDue();
-    attachmentsRemaining = attachmentsRemaining - 1;
-    if (attachmentsRemaining != -1) {
-        do {
-            effectBinding = (void *)&effectAttachments->effectMask;
-            if ((effectBinding->effectMask & (u32)actor->renderFlags) != 0U) {
-                attachmentNodeIndex = effectBinding->boneIndex;
-                node = attachmentNodes->bytes + (ptrdiff_t)attachmentNodeIndex * attachmentNodes->stride;
-                attachmentEffectFlags = (*node == 5) * 2;
-                Graphu64_TransformPoint(&attachmentMatrices[attachmentNodeIndex], effectAttachments, &pos);
-                Graphu64_ScaleVector(&pos, &pos, 0.000015258789f);
-                /* A place on the gun bone moves with the gun of a pack character. */
-                CVector3 moved;
-                __builtin_memcpy(&moved, &pos, sizeof moved);
-                moved = Fighter_GunPlace(actor, attachmentNodeIndex, moved);
-                __builtin_memcpy(&pos, &moved, sizeof pos);
-                particleLifeRange = 0;
-                attachmentMask = effectBinding->effectMask;
-                if (!sends && attachmentMask != AIM_PLACE && attachmentMask != MUZZLE_PLACE) {
-                    attachmentMask = 0;
-                }
-                switch (attachmentMask) {                  /* irregular */
-                case 2:
-                    Barrel_SpawnActorEffect(actor, 81, pos, attachmentEffectFlags);
-                    break;
-                case 8:
-                    Barrel_SpawnActorEffect(actor, 92, pos, attachmentEffectFlags);
-                    break;
-                case 1:
-                case 4:
-                case 16:
-                case 32:
-                    break;
-                case AIM_PLACE:
-                    __builtin_memcpy(&actor->behavior.attachmentPosition, &pos, sizeof pos);
-                    actorDefinitionKind = *((s32 *)(actor->definition));
-#line 68
-                    if (sends && (((actorDefinitionKind == 1) && (actor->behavior.state == 33)) || ((actorDefinitionKind == 11) && (((SharedPlayer *)(actor->behavior.animation))->actionState == 38)))) {
-#line 69
-                        InstHdr_CopyActorPositionAndModel(actor, pos, &mapped, &room, 0, 1);
-                        __builtin_memcpy(&direction, &actor->behavior.attachmentDirection, sizeof direction);
-                        rotation = Graphu64_BuildDirectionQuaternion(&direction);
-                        zero.x = 0;
-                        zero.y = 0;
-                        zero.z = 0;
-                        if (actor->behavior.stateTimer <
-                            g_attachmentParticleEmissionThreshold
-                        ) {
-                            Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 230, *(CVector3 *)&zero, *(CQuatern *)&rotation, *(CVector3 *)&mapped, 0, -1, (s32)((u32)attachmentEffectFlags | 1U));
-                        }
-                        Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 138, *(CVector3 *)&zero, *(CQuatern *)&rotation, *(CVector3 *)&mapped, 0, -1, (s32)((u32)attachmentEffectFlags | 1U));
-                    }
-                    break;
-                case 128:
-                    Barrel_SpawnActorEffect(actor, 172, pos, attachmentEffectFlags);
-                    break;
-                case 0x100:
-                    Barrel_SpawnActorEffect(actor, 173, pos, attachmentEffectFlags);
-                    break;
-                case 0x200:
-                    Barrel_SpawnActorEffect(actor, 174, pos, attachmentEffectFlags);
-                    break;
-                case 0x400:
-                    Barrel_SpawnActorEffect(actor, 175, pos, attachmentEffectFlags);
-                    break;
-                case 0x800:
-                    Barrel_SpawnActorEffect(actor, 176, pos, attachmentEffectFlags);
-                    break;
-                case 0x1000:
-                    Barrel_SpawnActorEffect(actor, 177, pos, attachmentEffectFlags);
-                    break;
-                case 0x2000:
-                    Barrel_SpawnActorEffect(actor, 178, pos, attachmentEffectFlags);
-                    break;
-                case 0x4000:
-                    Barrel_SpawnActorEffect(actor, 179, pos, attachmentEffectFlags);
-                    break;
-                case 0x8000:
-                    Barrel_SpawnActorEffect(actor, 180, pos, attachmentEffectFlags);
-                    break;
-                case 0x10000:
-                    Barrel_SpawnActorEffect(actor, 181, pos, attachmentEffectFlags);
-                    break;
-                case 0x20000:
-                    Barrel_SpawnActorEffect(actor, 182, pos, attachmentEffectFlags);
-                    break;
-                case 0x40000:
-                    Barrel_SpawnActorEffect(actor, 183, pos, attachmentEffectFlags);
-                    break;
-                case 0x80000:
-                    Barrel_SpawnActorEffect(actor, 184, pos, attachmentEffectFlags);
-                    break;
-                case 0x100000:
-                    Barrel_SpawnActorEffect(actor, 185, pos, attachmentEffectFlags);
-                    break;
-                case 0x200000:
-                    Barrel_SpawnActorEffect(actor, 186, pos, attachmentEffectFlags);
-                    break;
-                case 0x400000:
-                    Barrel_SpawnActorEffect(actor, 187, pos, attachmentEffectFlags);
-                    break;
-                case 0x20000000:
-                    Barrel_SpawnActorEffect(actor, 489, pos, attachmentEffectFlags);
-                    break;
-                case 0x40000000:
-                    Barrel_SpawnActorEffect(actor, 490, pos, attachmentEffectFlags);
-                    break;
-                case 0x80000000:
-                    Barrel_SpawnActorEffect(actor, 491, pos, attachmentEffectFlags);
-                    break;
-                case 0x8000000:
-                    Barrel_SpawnActorEffect(actor, 284, pos, attachmentEffectFlags);
-                    break;
-                case MUZZLE_PLACE:
-                    __builtin_memcpy(&actor->behavior.muzzle, &pos, sizeof pos);
-                    break;
-                case 0x800000:
-                    particleLifeRange = 5;
-                    break;
-                case 0x1000000:
-                    particleLifeRange = 10;
-                    break;
-                case 0x2000000:
-                    particleLifeRange = 15;
-                    break;
-                case 0x4000000:
-                    particleLifeRange = 20;
-                    break;
-                default:
-                    break;
-                }
-                if (particleLifeRange != 0) {
-                    actorParticleScale = Gobjinst_GetModelParticleScale(actor);
-                    params.fields.lifeRange = (s16)(particleLifeRange * 256);
-                    params.fields.countRange = 0;
-                    params.fields.countBase = 0;
-                    params.fields.modifier = 0;
-                    params.fields.chance = 0;
-                    lifetime = g_attachmentParticleLifetimeBase;
-                    lifetime /= actorParticleScale;
-                    lifetime *= g_attachmentParticleLifetimeScale;
-                    params.fields.lifeBase = Ghot_ParticleLifetime(lifetime);
-                    Events_DeliverContactEffect(actor, actor, 3, -1, pos, params);
-                }
-            }
-            effectAttachments++;
-            attachmentsRemaining -= 1;
-        } while (attachmentsRemaining != -1);
+
+    for (attachmentsRemaining -= 1; attachmentsRemaining != -1; attachmentsRemaining -= 1, effectAttachments++) {
+        const AttachmentEffectBinding *binding = (void *)&effectAttachments->effectMask;
+        if ((binding->effectMask & (u32)actor->renderFlags) == 0U) {
+            continue;
+        }
+        const u16 boneIndex = binding->boneIndex;
+        const u8 *node = attachmentNodes->bytes + (ptrdiff_t)boneIndex * attachmentNodes->stride;
+        const s32 flags = (*node == 5) * 2;
+        Triple pos;
+        Graphu64_TransformPoint(&attachmentMatrices[boneIndex], effectAttachments, &pos);
+        Graphu64_ScaleVector(&pos, &pos, 0.000015258789f);
+        /* A place on the gun bone moves with the gun of a pack character. */
+        CVector3 moved;
+        __builtin_memcpy(&moved, &pos, sizeof moved);
+        moved = Fighter_GunPlace(actor, boneIndex, moved);
+        __builtin_memcpy(&pos, &moved, sizeof pos);
+        u32 mask = binding->effectMask;
+        const s32 place = mask == AIM_PLACE || mask == MUZZLE_PLACE;
+        if (!sends && !place) {
+            mask = 0;
+        }
+        send_attachment(actor, mask, pos, flags, sends);
     }
 }
 

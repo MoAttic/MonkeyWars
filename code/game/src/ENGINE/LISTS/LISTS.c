@@ -75,178 +75,52 @@ int Lists_Remove(ListLinkHeader *listHeader, ListLink *listLink) {
     listHeader->count -= 1;
     return listHeader->count;
 }
-/* Reset a pool list header. */
-static inline void clear_list(ListHeader *list) {
-    ((list->head) = (void *)(0));
-#line 68
-    ((list->tail) = (void *)(0));
-#line 69
-    list->count = 0;
-}
-/* Append a free node and return the new list length. */
-static inline s32 append(ListHeader *list, ListLink *node) {
-    s32 count;
-    if (list->count == 0) {
-        ((list->head) = (node));
-#line 76
-        ((list->tail) = (node));
-#line 77
-        ((node->next) = (void *)(0));
-#line 78
-        ((node->prev) = (void *)(0));
-#line 79
-    } else {
-        node->next = list->tail;
-        ((node->prev) = (void *)(0));
-#line 82
-        (((((ListLink *)(list->tail)))->prev) = (node));
-#line 83
-        ((list->tail) = (node));
-#line 84
-    }
-    count = list->count + 1;
-    list->count = count;
-    return count;
-}
 /* Reset the free and active headers and link every fixed-size pool node. */
 void Lists_InitFromPool(ListHeader *lists, void *pool, s32 stride, s32 count) {
     s32 remaining;
-    clear_list(lists);
-    clear_list(lists + 1);
+    Lists_ClearHeader(lists);
+    Lists_ClearHeader(lists + 1);
     for (remaining = count - 1; remaining != -1; remaining--) {
-        append(lists, (ListLink *)pool);
+        Lists_Append(lists, pool);
         pool = (char *)pool + stride;
     }
 }
 ListLink *Lists_MoveHeadToInactiveList(Lists18 *lists) {
-    ListLink *node;
-    ListLink *tail;
-    ListLinkHeader *inactive;
-    node = ((ListLink *)(lists->active.head));
-#line 104
+    ListLink *node = ((ListLink *)(lists->active.head));
     if (node != 0) {
-        if (((uintptr_t)(node->prev))!= 0) {
-#line 106
-            ((ListLink *)(node->prev))->next = node->next;
-#line 107
-        }
-        if (((uintptr_t)(node->next))!= 0) {
-#line 109
-            ((ListLink *)(node->next))->prev = node->prev;
-#line 110
-        }
-        if (((ListLink *)(lists->active.head))== node) {
-#line 112
-            lists->active.head = node->prev;
-        }
-        if (((ListLink *)(lists->active.tail))== node) {
-#line 115
-            lists->active.tail = node->next;
-        }
-        lists->active.count -= 1;
-        inactive = &lists->inactive;
-        if (inactive->count == 0) {
-            ((inactive->head) = (node));
-#line 121
-            ((inactive->tail) = (node));
-#line 122
-            ((node->next) = (void *)(0));
-#line 123
-            ((node->prev) = (void *)(0));
-#line 124
-        } else {
-            tail = ((ListLink *)(inactive->tail));
-#line 126
-            ((node->prev) = (void *)(0));
-#line 127
-            ((node->next) = (tail));
-#line 128
-            ((((ListLink *)(inactive->tail))->prev) = (node));
-#line 129
-            ((inactive->tail) = (node));
-#line 130
-        }
-        inactive->count += 1;
+        Lists_Remove(&lists->active, node);
+        Lists_Append(&lists->inactive, node);
     }
     return node;
 }
 void Lists_MoveNodeToActiveList(Lists18 *lists, ListLink *node) {
-    ListLinkHeader *inactive;
-    ListLink *tail;
-    inactive = &lists->inactive;
-    if (((uintptr_t)(node->prev))!= 0) {
-#line 140
-        ((ListLink *)(node->prev))->next = node->next;
-#line 141
-    }
-    if (((uintptr_t)(node->next))!= 0) {
-#line 143
-        ((ListLink *)(node->next))->prev = node->prev;
-#line 144
-    }
-    if (((ListLink *)(inactive->head))== node) {
-#line 146
-        inactive->head = node->prev;
-    }
-    if (((ListLink *)(inactive->tail))== node) {
-#line 149
-        inactive->tail = node->next;
-    }
-    inactive->count -= 1;
-    if (lists->active.count == 0) {
-        ((lists->active.head) = (node));
-#line 154
-        ((lists->active.tail) = (node));
-#line 155
-        ((node->next) = (void *)(0));
-#line 156
-        ((node->prev) = (void *)(0));
-#line 157
-    } else {
-        tail = ((ListLink *)(lists->active.tail));
-#line 159
-        ((node->prev) = (void *)(0));
-#line 160
-        ((node->next) = (tail));
-#line 161
-        ((((ListLink *)(lists->active.tail))->prev) = (node));
-#line 162
-        ((lists->active.tail) = (node));
-#line 163
-    }
-    lists->active.count += 1;
+    Lists_Remove(&lists->inactive, node);
+    Lists_Append(&lists->active, node);
 }
-s16 Lists_ChooseWeightedEntry(s16 *weightedEntries) {
-    s16 *entry;
-    s16 *start;
-    s32 random;
-    s32 total;
+/* Draws one value from a table of value and weight pairs that ends with the value -1. */
+static s16 pick_weighted(const s16 *start) {
+    const s16 *entry;
+    s32 total = 0;
     s32 value;
-    entry = weightedEntries;
-    total = 0;
-    start = entry;
-    if (*entry != -1) {
-        do {
-            total += entry[1];
-            entry += 2;
-        } while (*entry != -1);
+    for (entry = start; *entry != -1; entry += 2) {
+        total += entry[1];
     }
     /* A table with no weight offers no choice. */
     if (total <= 0) {
         return -1;
     }
-    random = Graphu64_NextRandom();
-    entry = start;
-    value = random % total;
+    value = Graphu64_NextRandom() % total;
     total = 0;
-    while (*entry != -1) {
+    for (entry = start; *entry != -1; entry += 2) {
         total += entry[1];
         if (total >= value) {
             break;
         }
-        entry += 2;
     }
     return *entry;
+}
+s16 Lists_ChooseWeightedEntry(s16 *weightedEntries) {
+    return pick_weighted(weightedEntries);
 }
 /** Clear the leading halfword of the supplied object. */
 void Lists_ClearWeightedTable(WeightedTable *object) {
@@ -266,37 +140,9 @@ s32 Lists_AppendWeightedEntry(WeightedTable *table, s16 value, s16 weight)
   return 1;
 }
 s16 Lists_ChooseWeightedTableEntry(WeightedTable *weightedTable) {
-    s16 *entry;
-    s16 *start;
-    s32 random;
-    s32 total;
-    s32 value;
     if (weightedTable->count == 0) {
         return -1;
     }
     weightedTable->entries[weightedTable->count][0] = -1;
-    entry = &weightedTable->entries[0][0];
-    total = 0;
-    start = entry;
-    if (*entry != -1) {
-        do {
-            total += entry[1];
-            entry += 2;
-        } while (*entry != -1);
-    }
-    if (total <= 0) {
-        return -1;
-    }
-    random = Graphu64_NextRandom();
-    entry = start;
-    value = random % total;
-    total = 0;
-    while (*entry != -1) {
-        total += entry[1];
-        if (total >= value) {
-            break;
-        }
-        entry += 2;
-    }
-    return *entry;
+    return pick_weighted(&weightedTable->entries[0][0]);
 }

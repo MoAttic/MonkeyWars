@@ -17,55 +17,53 @@
 s32 CBitReader_ReadBits(BitReader *, s32);
 
 extern void AnimPool_InitializeBitReader(BitReader *reader, void *data);
+static s32 between_bounds(f32 value, f32 minimum, f32 maximum) {
+    return value > minimum && value < maximum;
+}
+
+/* Reads the bounds that open a stream and tells whether the position lies strictly inside them. */
+static s32 stream_holds(ResourceBitGrid *grid, const CVector3 *position) {
+    CVector3 minimum, maximum;
+    *(s32 *)&minimum.x = CBitReader_ReadBits(&grid->reader, 32);
+    *(s32 *)&minimum.y = CBitReader_ReadBits(&grid->reader, 32);
+    *(s32 *)&minimum.z = CBitReader_ReadBits(&grid->reader, 32);
+    *(s32 *)&maximum.x = CBitReader_ReadBits(&grid->reader, 32);
+    *(s32 *)&maximum.y = CBitReader_ReadBits(&grid->reader, 32);
+    *(s32 *)&maximum.z = CBitReader_ReadBits(&grid->reader, 32);
+    return between_bounds(position->x, minimum.x, maximum.x) && between_bounds(position->y, minimum.y, maximum.y) &&
+           between_bounds(position->z, minimum.z, maximum.z);
+}
+
+/* Leaves the reader on the stream whose bounds hold the position, or on stream 0 when none does. */
+static void select_stream(ResourceBitGrid *grid, s32 *streamTable, const CVector3 *position) {
+    const u32 streamCount = (u32)*streamTable;
+    for (u32 streamIndex = 1; streamIndex < streamCount; streamIndex++) {
+        AnimPool_InitializeBitReader(&grid->reader, GetPackSection(streamTable, (s32)streamIndex));
+        if (stream_holds(grid, position)) {
+            return;
+        }
+    }
+    AnimPool_InitializeBitReader(&grid->reader, GetPackSection(streamTable, 0));
+}
+
 /* Decode a 17-by-17 region grid, then replace variable cells with stream offsets. */
 void Visdata_DecodeRegionGrid(ResourceBitGrid *grid, s32 originX, s32 originZ,
                    DraftStreamData *source, CVector3 *position) {
-    CVector3 minimum, maximum;
-    u32 streamCount, streamIndex;
-    s32 row, column, cellCode, index;
-    s32 *streamTable = &source->count;
+    /* The two bit codes of a cell: empty, a sentinel of one, a variable cell to offset and a sentinel of three. */
+    static const s16 cellValues[4] = {-3, -2, 0, 3};
+    s32 index;
     grid->originX = originX;
     grid->originY = originZ;
-    streamCount = (u32)*streamTable;
-    streamIndex = 1;
-    while (streamIndex < streamCount) {
-        AnimPool_InitializeBitReader(&grid->reader, GetPackSection(streamTable, (s32)streamIndex));
-#line 32
-        *(s32 *)&minimum.x = CBitReader_ReadBits(&grid->reader, 32);
-        *(s32 *)&minimum.y = CBitReader_ReadBits(&grid->reader, 32);
-        *(s32 *)&minimum.z = CBitReader_ReadBits(&grid->reader, 32);
-        *(s32 *)&maximum.x = CBitReader_ReadBits(&grid->reader, 32);
-        *(s32 *)&maximum.y = CBitReader_ReadBits(&grid->reader, 32);
-        *(s32 *)&maximum.z = CBitReader_ReadBits(&grid->reader, 32);
-        if (position->x > minimum.x && position->x < maximum.x &&
-            position->y > minimum.y && position->y < maximum.y &&
-            position->z > minimum.z && position->z < maximum.z) break;
-        streamIndex++;
+    select_stream(grid, &source->count, position);
+    for (index = 0; index < 17 * 17; index++) {
+        grid->cells[index] = cellValues[CBitReader_ReadBits(&grid->reader, 2) & 3];
     }
-    if (streamIndex == streamCount) {
-        AnimPool_InitializeBitReader(&grid->reader, GetPackSection(streamTable, 0));
-#line 45
-    }
-    for (index = row = 0; row < 17; row++) {
-        for (column = 0; column < 17; column++, index++) {
-            cellCode = CBitReader_ReadBits(&grid->reader, 2);
-            if (cellCode != 1) {
-                if (cellCode != 0) {
-                    if (cellCode != 2) {
-                        if (cellCode == 3) grid->cells[index] = 3;
-                    } else grid->cells[index] = 0;
-                } else grid->cells[index] = -3;
-            } else grid->cells[index] = -2;
-        }
-    }
-    for (index = row = 0; row < 17; row++) {
-        for (column = 0; column < 17; column++, index++) {
-            if (grid->cells[index] == 0) {
-                /* The cell keeps the low 16 bits of the offset. Readers take it back unsigned. */
-                const u16 streamOffset = (u16)grid->reader.bitPos;
-                __builtin_memcpy(&grid->cells[index], &streamOffset, sizeof streamOffset);
-                grid->reader.bitPos += CBitReader_ReadBits(&grid->reader, 9);
-            }
+    for (index = 0; index < 17 * 17; index++) {
+        if (grid->cells[index] == 0) {
+            /* The cell keeps the low 16 bits of the offset. Readers take it back unsigned. */
+            const u16 streamOffset = (u16)grid->reader.bitPos;
+            __builtin_memcpy(&grid->cells[index], &streamOffset, sizeof streamOffset);
+            grid->reader.bitPos += CBitReader_ReadBits(&grid->reader, 9);
         }
     }
 }

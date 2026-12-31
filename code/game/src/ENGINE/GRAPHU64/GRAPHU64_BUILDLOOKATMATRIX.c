@@ -132,8 +132,9 @@ f32 Graphu64_IntegrateBoundedValue(f32 value, f32 velocity, f32 limit, f32 frame
             return value;
         }
     }
-    if ((value < 0.0f && 0.0f < velocity) ||
-        (0.0f < value && velocity < 0.0f)) {
+    const s32 rising_from_below = value < 0.0f && 0.0f < velocity;
+    const s32 falling_from_above = 0.0f < value && velocity < 0.0f;
+    if (rising_from_below || falling_from_above) {
         velocity *= g_boundedIntegrationAndEaseConstants[0];
     }
     value += velocity * frameStep;

@@ -5,12 +5,36 @@
 
 /* Sorts num elements of the given width with a comparator and a swap routine using an iterative quicksort: partitions around the middle element, pushes the larger side onto a 30-entry stack and continues with the smaller, and hands ranges of eight or fewer elements to PpDecom_SelectionSortRange. Written from the classic iterative quicksort structure. */
 
+/* Puts the middle record first and parts the range around it. Gives the first record of the upper part and returns
+ * the place of the pivot. */
+static char *partition_records(char *lo, char *hi, u32 width, RecordCompareCallback *compare, RecordSwapCallback *swap,
+                               char **upper) {
+    const u32 size = (u32)((size_t)(hi - lo) / width + 1);
+    char *loguy = lo;
+    char *higuy = hi + width;
+    swap(lo + (size_t)(size / 2) * width, lo);
+    for (;;) {
+        do {
+            loguy += width;
+        } while (loguy <= hi && compare(loguy, lo) <= 0);
+        do {
+            higuy -= width;
+        } while (higuy > lo && compare(higuy, lo) >= 0);
+        if (higuy < loguy) {
+            break;
+        }
+        swap(loguy, higuy);
+    }
+    swap(lo, higuy);
+    *upper = loguy;
+    return higuy;
+}
+
 void PpDecom_QuickSortRecords(char *base, u32 num, u32 width, RecordCompareCallback *compare, RecordSwapCallback *swap) {
     char *lo;
     char *hi;
     char *loguy;
     char *higuy;
-    u32 size;
     char *lostk[30];
     char *histk[30];
     s32 stkptr;
@@ -22,27 +46,10 @@ void PpDecom_QuickSortRecords(char *base, u32 num, u32 width, RecordCompareCallb
     lo = base;
     hi = base + (size_t)width * (num - 1);
 recurse:
-    size = (u32)((size_t)(hi - lo) / width + 1);
-    if (size <= 8) {
+    if ((u32)((size_t)(hi - lo) / width + 1) <= 8) {
         PpDecom_SelectionSortRange(lo, hi, (s32)width, compare, swap);
-#line 28
     } else {
-        swap(lo + (size_t)(size / 2) * width, lo);
-        loguy = lo;
-        higuy = hi + width;
-        for (;;) {
-            do {
-                loguy += width;
-            } while (loguy <= hi && compare(loguy, lo) <= 0);
-            do {
-                higuy -= width;
-            } while (higuy > lo && compare(higuy, lo) >= 0);
-            if (higuy < loguy) {
-                break;
-            }
-            swap(loguy, higuy);
-        }
-        swap(lo, higuy);
+        higuy = partition_records(lo, hi, width, compare, swap, &loguy);
         if (higuy - 1 - lo >= hi - loguy) {
             if (lo + width < higuy) {
                 lostk[stkptr] = lo;

@@ -70,14 +70,26 @@ static s32 shift_down(s32 value, u32 places) {
 }
 
 /**
+ * Tells whether a coordinate lies in the span of a volume on one axis.
+ * @param low Lowest coordinate, inside the span.
+ * @param high Highest coordinate, outside the span.
+ * @param value Coordinate.
+ * @return Non zero when it does.
+ */
+static s32 axis_holds(f32 low, f32 high, f32 value) {
+    return high > value && low <= value;
+}
+
+/**
  * Tells whether a point lies in the bounds of a volume.
  * @param volume Light volume.
  * @param point World position.
  * @return Non zero when it does.
  */
 static s32 volume_holds(const SceneLightVolume *volume, const CVector3 *point) {
-    return volume->bounds.max.x > point->x && volume->bounds.max.y > point->y && volume->bounds.max.z > point->z &&
-           volume->bounds.min.x <= point->x && volume->bounds.min.y <= point->y && volume->bounds.min.z <= point->z;
+    return axis_holds(volume->bounds.min.x, volume->bounds.max.x, point->x) &&
+           axis_holds(volume->bounds.min.y, volume->bounds.max.y, point->y) &&
+           axis_holds(volume->bounds.min.z, volume->bounds.max.z, point->z);
 }
 
 /**
@@ -207,7 +219,9 @@ void *Lighting_BuildLitModel(void *modelResource, void *lightResource, void *bou
     Lighting_QueryLightVolumes(bounds, lightResource, lights, &lightCount, wanted);
     /* The level's own light shades the model only when vertex lighting is off or no volume lights the world. */
     const s32 volumetric = g_vertexLightingMode != 0;
-    const s32 directional = !volumetric || (lightCount == 0 && world_volumes() == 0);
+    s32 directional = 1;
+    if (volumetric)
+        directional = lightCount == 0 && world_volumes() == 0;
     void **resource =
         (void **)Cache_AllocateResource(0, (s32)LitModel_Bytes(pack->lit_count), 0, s_litVerticesAllocationTag);
     if (resource == NULL)

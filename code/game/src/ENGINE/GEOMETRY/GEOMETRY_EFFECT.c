@@ -303,7 +303,9 @@ static int submit(size_t length) {
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 int Effect_DrawTriangles(const void *records, uint32_t count, const uint16_t *indices, uint32_t index_count) {
-    if (records == NULL || indices == NULL || count == 0 || index_count == 0 || index_count % 3u != 0)
+    const bool missing = records == NULL || indices == NULL;
+    const bool malformed = count == 0 || index_count == 0 || index_count % 3u != 0;
+    if (missing || malformed)
         return MOTECH_ERR_INVALID;
     reserve(&s_vertices, &s_vertex_capacity, count);
     for (uint32_t i = 0; i < count; ++i)
@@ -343,7 +345,9 @@ int Effect_DrawQuad(const void *records) {
  */
 int Effect_DrawRibbon(const void *first, const void *second, const void *matrix_first, const void *matrix_second,
                       uint32_t count, bool closed) {
-    if (first == NULL || second == NULL || matrix_first == NULL || matrix_second == NULL || count < 2)
+    const bool no_rows = first == NULL || second == NULL;
+    const bool no_matrices = matrix_first == NULL || matrix_second == NULL;
+    if (no_rows || no_matrices || count < 2)
         return MOTECH_ERR_INVALID;
     float m0[16], m1[16];
     Graphu64_UnpackFixedMatrix(m0, Com_Opaque(matrix_first));

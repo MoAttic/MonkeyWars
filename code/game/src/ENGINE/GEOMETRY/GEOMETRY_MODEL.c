@@ -543,6 +543,119 @@ void Geometry_PreviewOwner(const void *owner) {
 static uint64_t pose_key(uint32_t key) { return (s_pose_owner ^ (key * UINT64_C(0x9E3779B97F4A7C15))) | 1u; }
 
 /**
+ * Fills where a part is seen from: a portrait keeps its own target, any other draw takes the active view.
+ * @param state Model state to fill.
+ */
+static void view_state(R_ModelState *state) {
+    if (g_selectPreviewState.preview) {
+        /* A portrait draws in the whole target, cut to its bay. Its parts keep one depth: the caller cleared it once. */
+        state->scissor = g_selectPreviewState.scissor;
+        state->overlay = g_selectPreviewState.overlay;
+        state->slides = g_selectPreviewState.slides;
+        state->preview = true; /* a bay over a paused match takes no light of the level behind it */
+        return;
+    }
+    state->preview = s_owner_preview;
+    const CameraViewState *active = Camera_ActiveViewState();
+    if (active == NULL)
+        return;
+    state->view = active->viewport;
+    state->scissor = active->scissor;
+    /* A level without fog, a menu backdrop and a preview draw unfogged. The renderer's fog level then decides
+     * whether the distance fog shows, and the view's screen and underwater tints are not part of it. */
+    if (g_geometryFogEffectEnabled != 0)
+        state->fog = active->fog;
+}
+
+/**
+ * Fills the draw state of one part: its view, colours, pose identity and light.
+ * @param entry Loaded model.
+ * @param key Cartridge source key of the model.
+ * @param part Part index.
+ * @param draw Placement, lighting and colours.
+ * @param look Look of the part.
+ * @param state Zeroed model state to fill.
+ */
+static void part_draw_state(GeometryEntry *entry, uint32_t key, uint32_t part, const GeometryDraw *draw,
+                            const GeometryLook *look, R_ModelState *state) {
+    const Pack_Model *pack = &entry->pack;
+    const uint32_t material = pack->parts[part].material;
+    view_state(state);
+    state->mix = look->mix;
+    state->fill = look->fill;
+    memcpy(state->prim, look->prim, sizeof state->prim);
+    memcpy(state->env, look->env, sizeof state->env);
+    state->zbuffer = draw->zbuffer;
+    state->solid = draw->solid;
+    state->owner = s_pose_owner != 0 ? pose_key(key) : 0;
+    if (state->owner == 0)
+        memcpy(state->step, s_step, sizeof state->step);
+    /* All parts of a preview are one body, whatever each draw names, so they shade each other. */
+    state->caster = s_owner_preview ? s_pose_owner : draw->caster;
+    state->bake = draw->bake;
+    state->pickup = draw->pickup;
+    state->level = draw->level;
+    state->variation = draw->variation == GEOMETRY_VARIATION_FLICKER
+                           ? flicker_image(&pack->materials[material], &entry->flicker[material])
+                           : draw->variation;
+    state->play = s_play;
+    state->clock = g_gameLoopFrameCount;
+    state->blend = draw->blend_forced ? draw->blend : (R_BlendMode)pack->materials[material].blend_mode;
+    part_light_state(pack->parts[part].flags, draw->lights, s_owner_preview, &state->lights);
+    if (draw->lit == NULL)
+        return;
+    if (draw->lit->model != key)
+        G_Fatal("Geometry: the light of model key %u was given to model key %u", draw->lit->model, key);
+    state->vertex_light = (const uint8_t (*)[3])LitModel_Colors(draw->lit);
+    state->vertex_light_count = draw->lit->count;
+}
+
+/** One unpacked bone matrix. */
+typedef float BoneMatrix[16];
+
+/**
+ * Gives the scratch for the bone matrices of a draw, grown to hold the wanted count.
+ * @param wanted Matrices needed.
+ * @return The scratch.
+ */
+static BoneMatrix *bone_scratch(uint32_t wanted) {
+    static BoneMatrix *bones;
+    static uint32_t capacity;
+    if (wanted <= capacity)
+        return bones;
+    BoneMatrix *grown = realloc(bones, (size_t)wanted * sizeof *grown);
+    if (grown == NULL)
+        G_Fatal("Geometry: out of memory for %u bone matrices", wanted);
+    bones = grown;
+    capacity = wanted;
+    return bones;
+}
+
+/**
+ * Unpacks the bone matrices of a draw and publishes each as a pose of the owner.
+ * @param draw Placement of the part.
+ * @param owner Pose key of the model, 0 for none.
+ * @param wanted Matrices to unpack.
+ * @param bones Receives the matrices.
+ */
+static void pose_bones(const GeometryDraw *draw, uint64_t owner, uint32_t wanted, BoneMatrix *bones) {
+    /* A cut names the thing, and its poses are published under a key for each of its models. */
+    if (owner != 0 && R_InterpGlobalOwnerCut(s_pose_owner))
+        R_InterpGlobalCutOwner(owner);
+    for (uint32_t i = 0; i < wanted; ++i) {
+        const uint8_t *record = (const uint8_t *)draw->matrix + (size_t)i * GEOMETRY_MATRIX_RECORD_BYTES;
+        Graphu64_UnpackFixedMatrix(bones[i], Com_Opaque(record));
+        bones[i][13] += s_lift;
+        if (owner == 0)
+            continue;
+        if (s_held)
+            R_InterpGlobalRecordHeld(owner, i, s_held_tag + wanted * UINT64_C(0x9E3779B97F4A7C15), s_held_eye, bones[i]);
+        else
+            R_InterpGlobalRecord(owner, R_INTERP_ACTOR_BONE, i, wanted, (uintptr_t)record, bones[i], R_INTERP_FLAG_NONE);
+    }
+}
+
+/**
  * Draws one part of a loaded model through R_ModelDraw.
  * @param key Cartridge source key of a loaded model.
  * @param part Part index.
@@ -554,7 +667,6 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     Pack_Model *pack = &entry->pack;
     if (part >= pack->part_count)
         G_Fatal("Geometry: model key %u has no part %u", key, part);
-    const uint32_t material = pack->parts[part].material;
     GeometryLook look;
     if (draw->look != NULL)
         look = *draw->look;
@@ -562,76 +674,10 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
         return MOTECH_OK;
 
     R_ModelState state = {0};
-    if (g_selectPreviewState.preview) {
-        /* A portrait draws in the whole target, cut to its bay. Its parts keep one depth: the caller cleared it once. */
-        state.scissor = g_selectPreviewState.scissor;
-        state.overlay = g_selectPreviewState.overlay;
-        state.slides = g_selectPreviewState.slides;
-        state.preview = true; /* a bay over a paused match takes no light of the level behind it */
-    } else {
-        state.preview = s_owner_preview;
-        const CameraViewState *active = Camera_ActiveViewState();
-        if (active != NULL) {
-            state.view = active->viewport;
-            state.scissor = active->scissor;
-            /* A level without fog, a menu backdrop and a preview draw unfogged. The renderer's fog level then decides
-             * whether the distance fog shows, and the view's screen and underwater tints are not part of it. */
-            if (g_geometryFogEffectEnabled != 0)
-                state.fog = active->fog;
-        }
-    }
-    state.mix = look.mix;
-    state.fill = look.fill;
-    memcpy(state.prim, look.prim, sizeof state.prim);
-    memcpy(state.env, look.env, sizeof state.env);
-    state.zbuffer = draw->zbuffer;
-    state.solid = draw->solid;
-    state.owner = s_pose_owner != 0 ? pose_key(key) : 0;
-    if (state.owner == 0)
-        memcpy(state.step, s_step, sizeof state.step);
-    /* All parts of a preview are one body, whatever each draw names, so they shade each other. */
-    state.caster = s_owner_preview ? s_pose_owner : draw->caster;
-    state.bake = draw->bake;
-    state.pickup = draw->pickup;
-    state.level = draw->level;
-    state.variation = draw->variation == GEOMETRY_VARIATION_FLICKER
-                          ? flicker_image(&pack->materials[material], &entry->flicker[material])
-                          : draw->variation;
-    state.play = s_play;
-    state.clock = g_gameLoopFrameCount;
-    state.blend = draw->blend_forced ? draw->blend : (R_BlendMode)pack->materials[material].blend_mode;
-    part_light_state(pack->parts[part].flags, draw->lights, s_owner_preview, &state.lights);
-    if (draw->lit != NULL) {
-        if (draw->lit->model != key)
-            G_Fatal("Geometry: the light of model key %u was given to model key %u", draw->lit->model, key);
-        state.vertex_light = (const uint8_t (*)[3])LitModel_Colors(draw->lit);
-        state.vertex_light_count = draw->lit->count;
-    }
-
+    part_draw_state(entry, key, part, draw, &look, &state);
     const uint32_t wanted = draw->bones && pack->bone_count != 0 ? pack->bone_count : 1u;
-    static float (*bones)[16];
-    static uint32_t bones_capacity;
-    if (wanted > bones_capacity) {
-        float (*grown)[16] = realloc(bones, (size_t)wanted * sizeof *grown);
-        if (grown == NULL)
-            G_Fatal("Geometry: out of memory for %u bone matrices", wanted);
-        bones = grown;
-        bones_capacity = wanted;
-    }
-    /* A cut names the thing, and its poses are published under a key for each of its models. */
-    if (state.owner != 0 && R_InterpGlobalOwnerCut(s_pose_owner))
-        R_InterpGlobalCutOwner(state.owner);
-    for (uint32_t i = 0; i < wanted; ++i) {
-        const uint8_t *record = (const uint8_t *)draw->matrix + (size_t)i * GEOMETRY_MATRIX_RECORD_BYTES;
-        Graphu64_UnpackFixedMatrix(bones[i], Com_Opaque(record));
-        bones[i][13] += s_lift;
-        if (state.owner == 0)
-            continue;
-        if (s_held)
-            R_InterpGlobalRecordHeld(state.owner, i, s_held_tag + wanted * UINT64_C(0x9E3779B97F4A7C15), s_held_eye, bones[i]);
-        else
-            R_InterpGlobalRecord(state.owner, R_INTERP_ACTOR_BONE, i, wanted, (uintptr_t)record, bones[i], R_INTERP_FLAG_NONE);
-    }
+    BoneMatrix *bones = bone_scratch(wanted);
+    pose_bones(draw, state.owner, wanted, bones);
     return R_ModelDraw(entry->handle, part, (const float (*)[16])bones, wanted, &state);
 }
 

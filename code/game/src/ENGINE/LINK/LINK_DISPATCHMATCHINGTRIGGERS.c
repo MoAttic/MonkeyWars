@@ -279,58 +279,68 @@ void Link_SetActorStateBit(struct LevelActor *object,
     actor->flags = (s32)((u32)actor->flags | 0x10000U);
 }
 
+/* Marks a trigger entered and runs its enter action. */
+static void enter_trigger(Shared_World *world, Trigger *trigger) {
+    trigger->flags.bytes.state |= 0x40U;
+    if (trigger->flags.bytes.id == 0) {
+        Link_DispatchTriggerExit((Record14 *)trigger);
+        return;
+    }
+    if (Scene_TestTriggerKindFlags(world, trigger->flags.bytes.id) != 0) {
+        Scene_DispatchSecondaryTriggersOfKind(world, trigger->flags.bytes.id);
+    }
+}
+
+/* Whether a mask was asked for and the trigger mask meets none of its bits. */
+static s32 mask_lacks(u32 mask, s32 wanted) {
+    return wanted != 0 && (mask & (u32)wanted) == 0U;
+}
+
+/* A trigger is active when its mask meets every mask that was asked for. The message check runs for every usable
+ * trigger, since it shows the message of the trigger. */
+static s32 trigger_active(Trigger *trigger, u32 mask, s32 require, s32 enter, s32 exclude, s32 group,
+                          struct SharedPlayer *arg) {
+    const s32 lacking = mask_lacks(mask, require) || mask_lacks(mask, enter);
+    const s32 excluded = (mask & (u32)group) != 0U && (mask & (u32)group & (u32)exclude) == 0U;
+    const s32 spent = ((u32)trigger->flags.bytes.state & 0x11U) == 0x10U;
+    const s32 told = Link_CheckTriggerMessage(trigger, arg);
+    const s32 blocked = lacking || excluded || spent;
+    return !blocked && told != 0;
+}
+
+/* Runs the fire action of an active trigger once. */
+static void fire_trigger(Shared_World *world, Trigger *trigger) {
+    if (trigger->flags.bytes.id == 0) {
+        Link_ActivateTrigger(trigger);
+        return;
+    }
+    if (((u32)trigger->flags.bytes.state & 0x80U) != 0U) {
+        return;
+    }
+    Scene_SetTriggerStateBit(world, trigger, 1);
+    trigger->flags.bytes.state |= 0x80U;
+    Scene_DecrementTriggerCounter(world, trigger->flags.bytes.id);
+    if (Scene_TestTriggerCounterZero(world, trigger->flags.bytes.id) != 0) {
+        Scene_ActivateTriggersOfKind(world, trigger->flags.bytes.id);
+    }
+}
+
 void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s32 enter, s32 exclude, s32 group, struct SharedPlayer *arg) {
     s32 i;
-    s32 active;
-    s32 usable;
-    Shared_World *world;
     Trigger *trigger;
 
     for (trigger = triggers, i = 0; i < count; trigger++, i++) {
-        world = &g_world;
-        usable = 1;
-        if (world->mode != 4) {
-            usable = Scene_TestTriggerStateBit(world, trigger) == 0;
-        }
-        if (!usable) {
+        Shared_World *world = &g_world;
+        if (world->mode != 4 && Scene_TestTriggerStateBit(world, trigger) != 0) {
             continue;
         }
         const u32 mask = (u32)trigger->mask;
-        if (((u32)trigger->flags.bytes.state & 0x20U) == 0U && enter != 0 && (mask & (u32)enter) != 0U) {
-            trigger->flags.bytes.state |= 0x40U;
-            if (trigger->flags.bytes.id != 0) {
-                if (Scene_TestTriggerKindFlags(world, trigger->flags.bytes.id) != 0) {
-                    Scene_DispatchSecondaryTriggersOfKind(world, trigger->flags.bytes.id);
-                }
-            } else {
-                Link_DispatchTriggerExit((Record14 *)trigger);
-            }
+        const s32 unentered = ((u32)trigger->flags.bytes.state & 0x20U) == 0U;
+        if (unentered && enter != 0 && (mask & (u32)enter) != 0U) {
+            enter_trigger(world, trigger);
         }
-        /* A trigger is active when its mask meets every mask that was asked for. */
-        active = !((require != 0 && (mask & (u32)require) == 0U) || (enter != 0 && (mask & (u32)enter) == 0U));
-        if ((mask & (u32)group) != 0U && (mask & (u32)group & (u32)exclude) == 0U) {
-            active = 0;
-        }
-        if (((u32)trigger->flags.bytes.state & 0x11U) == 0x10U) {
-            active = 0;
-        }
-        if (Link_CheckTriggerMessage(trigger, arg) == 0) {
-            active = 0;
-        }
-        if (!active) {
-            continue;
-        }
-        if (trigger->flags.bytes.id != 0) {
-            if (((u32)trigger->flags.bytes.state & 0x80U) == 0U) {
-                Scene_SetTriggerStateBit(world, trigger, 1);
-                trigger->flags.bytes.state |= 0x80U;
-                Scene_DecrementTriggerCounter(world, trigger->flags.bytes.id);
-                if (Scene_TestTriggerCounterZero(world, trigger->flags.bytes.id) != 0) {
-                    Scene_ActivateTriggersOfKind(world, trigger->flags.bytes.id);
-                }
-            }
-        } else {
-            Link_ActivateTrigger(trigger);
+        if (trigger_active(trigger, mask, require, enter, exclude, group, arg)) {
+            fire_trigger(world, trigger);
         }
     }
 }

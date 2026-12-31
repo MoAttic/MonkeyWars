@@ -84,6 +84,9 @@ void UI_ScreensPak(void) {
 void UI_ScreensContent(void) {
     called(-10);
 }
+void UI_ScreensPack(void) {
+    called(-11);
+}
 
 void G_ResultsSnapshot(ResultsView *view) {
     *view = s_view;
@@ -99,7 +102,7 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
 
 static void check_register_order(void) {
     static const int order[] = {
-        -1, -15, -12, -2, -3, -4, -5, -6, -13, -7, -14, RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW, -9, -10};
+        -1, -15, -12, -2, -3, -4, -5, -6, -13, -7, -14, RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW, -9, -10, -11};
     UI_ScreensRegisterAll();
     Test_Check(s_call_count == (int)(sizeof order / sizeof order[0]),
                "every screen group registers once");

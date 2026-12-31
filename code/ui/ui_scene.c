@@ -49,6 +49,8 @@ typedef struct Frame {
     float late;      /* how far its late pictures are in, 0 to 1 */
     float glass;     /* how much of the glass over an arena that came in is left, 0 to 1 */
     int marked;      /* the row the pointer marks, 0 for none */
+    bool pointed;    /* the pointer gave the last input to its scene and stands at */
+    float x, y;      /* this place on the target */
     MenuView view;
     bool shown;
     bool holding;
@@ -474,6 +476,9 @@ static Frame frame_locked(int layer)
                    .holding = l->holding};
     frame.scene.focus_id = l->nav.focus;
     frame.marked = l->nav.marked;
+    frame.pointed = l->nav.pointing && layer == top_locked() && !leaving_locked(l);
+    frame.x = l->nav.x;
+    frame.y = l->nav.y;
     /* A holding layer draws its backdrop with no panel, as the cartridge's screen holds between its close and open. */
     frame.shown = frame.view.visible || frame.holding;
     return frame;
@@ -1240,6 +1245,24 @@ bool UI_SceneTrack(int id, float *x0, float *x1)
 }
 
 /**
+ * Finds the zone of an arrow of a row as fractions of the target. The lock is held.
+ * @param boxes the solved boxes
+ * @param n the box count
+ * @param theme the theme
+ * @param scale the scale
+ * @param box the row
+ * @param right true for its right arrow
+ * @return the zone, all 0 for a row that shows no such arrow
+ */
+static MwuiRect zone_share(const MwuiBox *boxes, int n, const MwuiTheme *theme, float scale, const MwuiBox *box, bool right)
+{
+    MwuiRect zone;
+    if (!box->focusable || !mwui_arrow_zone(boxes, n, theme, scale, box->node->id, right, &zone))
+        return (MwuiRect){0.0f, 0.0f, 0.0f, 0.0f};
+    return (MwuiRect){zone.x0 / g_target_w, zone.y0 / g_target_h, zone.x1 / g_target_w, zone.y1 / g_target_h};
+}
+
+/**
  * Writes one row per node with an id, as window fractions, in tree order.
  * @param layer the layer
  * @param out the rows
@@ -1266,9 +1289,7 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
                     rows = -1;
                     break;
                 }
-                MwuiRect back = {0.0f, 0.0f, 0.0f, 0.0f};
-                if (boxes[i].focusable)
-                    (void)mwui_back_zone(boxes, n, g_layer[layer].scene.theme, scale, boxes[i].node->id, &back);
+                const MwuiTheme *theme = g_layer[layer].scene.theme;
                 out[rows++] = (UI_SceneRow){.id = boxes[i].node->id,
                                             .kind = boxes[i].node->kind,
                                             .x0 = boxes[i].rect.x0 / g_target_w,
@@ -1278,8 +1299,9 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
                                             .focusable = boxes[i].focusable != 0,
                                             .wheels = boxes[i].node->wheels != 0,
                                             .press = boxes[i].node->press,
-                                            .back = {back.x0 / g_target_w, back.y0 / g_target_h, back.x1 / g_target_w,
-                                                     back.y1 / g_target_h}};
+                                            .back = zone_share(boxes, n, theme, scale, &boxes[i], false),
+                                            .on = zone_share(boxes, n, theme, scale, &boxes[i], true),
+                                            .picks = boxes[i].node->picks != 0};
             }
         }
     }
@@ -3273,6 +3295,88 @@ static int draw_overs(const Paint *paint, const MoTechRendererApi *r, const Mwui
 }
 
 /**
+ * Draws an outline on the inner edge of a box, in the gold of the lines and tick boxes of the archive.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the r
+ * @param around the box
+ */
+static int draw_outline(const Paint *paint, const MoTechRendererApi *r, MwuiRect around)
+{
+    const MwuiRect at = glass_box(around);
+    const float line = mwui_outline_line(paint->scale);
+    const MwuiRect inside = {at.x0 + line, at.y0 + line, at.x1 - line, at.y1 - line};
+    if (!has_area(inside))
+        return MOTECH_OK;
+    const MoTechColor gold = color_of(paint->scene->theme->color[MWUI_COLOR_GOLD]);
+    const MwuiRect sides[] = {{at.x0, at.y0, at.x1, inside.y0},
+                              {at.x0, inside.y1, at.x1, at.y1},
+                              {at.x0, inside.y0, inside.x0, inside.y1},
+                              {inside.x1, inside.y0, at.x1, inside.y1}};
+    int status = MOTECH_OK;
+    for (size_t i = 0; status == MOTECH_OK && i < sizeof sides / sizeof sides[0]; ++i)
+        status = draw_solid(r, sides[i], gold);
+    return status;
+}
+
+/**
+ * Finds the two arrows of a selector where they are drawn.
+ * @return 1 for a row that shows both, 0 for one that does not, or a negative MoTechStatus
+ * @param paint the paint
+ * @param boxes the solved boxes
+ * @param n the box count
+ * @param row the selector
+ * @param arrow receives the left and the right one
+ */
+static int find_arrows(const Paint *paint, const MwuiBox *boxes, int n, const MwuiBox *row, MwuiRect arrow[2])
+{
+    if (row->node->kind == MWUI_TABS) {
+        RowWords words;
+        const int status = read_words(paint, row, &words);
+        if (status != MOTECH_OK || too_low(row, paint->scale))
+            return status;
+        place_words(paint, row, &words, 1.0f);
+        arrow[0] = words.arrow[0];
+        arrow[1] = words.arrow[1];
+        return 1;
+    }
+    for (int right = 0; right < 2; ++right) {
+        const MwuiBox *picture = mwui_arrow_picture(boxes, n, row->node->id, right != 0);
+        if (!picture)
+            return 0;
+        arrow[right] = picture->rect;
+    }
+    return 1;
+}
+
+/**
+ * Draws the outlines of the selector under the pointer: one around the whole control, and one more around the arrow a press there
+ * turns it with. A row that shows no arrows has none.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the r
+ * @param boxes the solved boxes
+ * @param n the box count
+ */
+static int draw_pointed(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
+{
+    const Frame *frame = paint->frame;
+    if (!frame->pointed)
+        return MOTECH_OK;
+    const int id = mwui_reach(boxes, n, paint->scale, frame->x, frame->y);
+    const MwuiBox *row = mwui_selector_of(boxes, n, id);
+    MwuiRect arrow[2];
+    const int found = row ? find_arrows(paint, boxes, n, row, arrow) : 0;
+    if (found <= 0)
+        return found;
+    const int status = draw_outline(paint, r, row->rect);
+    const MwuiPart part = mwui_part_at(boxes, n, paint->scene->theme, paint->scale, id, frame->x, frame->y);
+    if (status != MOTECH_OK || (part != MWUI_PART_BACK && part != MWUI_PART_ON))
+        return status;
+    return draw_outline(paint, r, mwui_arrow_outline(row->rect, arrow[part == MWUI_PART_ON], paint->scale));
+}
+
+/**
  * Tells whether a box wears the skins of a row.
  * @param box the solved box
  * @return false for a row in glass, which shows its focus in the light of its words, and for a bare one, which may have the
@@ -3674,6 +3778,9 @@ static int emit_scene(const Paint *given, const MoTechRendererApi *r, bool world
     if (whole_page)
         return draw_folding_page(&paint, r, boxes, n);
     status = folding ? draw_folding(&paint, r, boxes, rest, n) : draw_standing(&paint, r, boxes, n);
+    /* The pointer turns nothing of a page on its way, whose rows are not where they will stand. */
+    if (status == MOTECH_OK && !folding && !sliding)
+        status = draw_pointed(&paint, r, boxes, n);
     return status == MOTECH_OK ? draw_overs(&paint, r, boxes, rest, n) : status;
 }
 

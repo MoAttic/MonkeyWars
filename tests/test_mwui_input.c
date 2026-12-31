@@ -393,7 +393,7 @@ static void left_arrow_and_the_rest(void)
     for (int id = 71; id <= 73; id++) {
         const MwuiRect row = box_of(b, n, id)->rect;
         MwuiRect zone = {0};
-        const bool arrow = mwui_back_zone(b, n, mwui_theme_shared(), 1.0f, id, &zone);
+        const bool arrow = mwui_arrow_zone(b, n, mwui_theme_shared(), 1.0f, id, false, &zone);
         Test_Check(arrow == (id != 73), "a row that shows a left arrow has a box that turns it back");
         int back = 0, on = 0;
         for (int step = 0; step < (int)(row.x1 - row.x0); step++) {
@@ -410,7 +410,7 @@ static void left_arrow_and_the_rest(void)
     }
     const MwuiRect picture = b[3].rect;
     MwuiRect zone = {0};
-    Test_Check(mwui_back_zone(b, n, mwui_theme_shared(), 1.0f, 72, &zone) && fabsf(picture.x0 - zone.x0 - MWUI_ARROW_REACH) < 0.01f &&
+    Test_Check(mwui_arrow_zone(b, n, mwui_theme_shared(), 1.0f, 72, false, &zone) && fabsf(picture.x0 - zone.x0 - MWUI_ARROW_REACH) < 0.01f &&
                    fabsf(zone.x1 - picture.x1 - MWUI_ARROW_REACH) < 0.01f && fabsf(picture.y0 - zone.y0 - MWUI_ARROW_REACH) < 0.01f &&
                    fabsf(zone.y1 - picture.y1 - MWUI_ARROW_REACH) < 0.01f,
                "the box lies on every side of the drawn arrow");
@@ -419,12 +419,157 @@ static void left_arrow_and_the_rest(void)
     const MwuiRect right = mwui_tab_arrow(mwui_theme_shared(), 1.0f, tab, 10.0f, true);
     Test_Check(fabsf((left.x0 - tab.x0) - (tab.x1 - right.x1)) < 0.01f && fabsf(left.x0 - tab.x0 - mwui_theme_shared()->spacing.pad) < 0.01f,
                "the arrows of a tab selector stand one pad off the two edges of its row");
-    Test_Check(!mwui_back_zone(b, n, mwui_theme_shared(), 1.0f, 99, &zone) && !mwui_back_zone(NULL, 0, NULL, 1.0f, 71, &zone),
+    Test_Check(!mwui_arrow_zone(b, n, mwui_theme_shared(), 1.0f, 99, false, &zone) &&
+                   !mwui_arrow_zone(NULL, 0, NULL, 1.0f, 71, false, &zone),
                "a row that is not there has no arrow");
+    Test_Check(!mwui_arrow_zone(b, n, mwui_theme_shared(), 1.0f, 72, true, &zone), "a picture that names no row is no arrow of it");
+}
+
+/* The two kinds of selector and what a press does on each part: a tab selector and a choice are stepped through, a mode is picked. */
+enum { ZONE_TAB = 91, ZONE_STEP, ZONE_PICK };
+static const MwuiNode k_zone_children[] = {
+    {.kind = MWUI_TABS, .id = ZONE_TAB, .text_key = "=TAB", .cells = {40, 10, 200, 15}},
+    {.kind = MWUI_CHOICE, .id = ZONE_STEP, .bare = 1, .cells = {40, 40, 200, 16}},
+    {.kind = MWUI_IMAGE, .turns_back = ZONE_STEP, .cells = {44, 43, 4, 10}},
+    {.kind = MWUI_IMAGE, .turns_on = ZONE_STEP, .cells = {232, 43, 4, 10}},
+    {.kind = MWUI_CHOICE, .id = ZONE_PICK, .bare = 1, .picks = 1, .say = MWUI_SAY_PRESS, .cells = {40, 80, 200, 80}},
+    {.kind = MWUI_IMAGE, .turns_back = ZONE_PICK, .cells = {44, 100, 4, 10}},
+    {.kind = MWUI_IMAGE, .turns_on = ZONE_PICK, .cells = {232, 100, 4, 10}},
+    {.kind = MWUI_VIEWPORT, .graphic_of = ZONE_PICK, .cells = {120, 84, 40, 40}},
+    {.kind = MWUI_LABEL, .id = ZONE_PICK, .text_key = "=MODE", .bare = 1, .cells = {80, 142, 120, 14}},
+};
+static const MwuiNode k_zone_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(k_zone_children)};
+enum { ZONE_BOXES = 1 + sizeof k_zone_children / sizeof k_zone_children[0], ZONE_GRAPHIC = 8, ZONE_WORDS = 9 };
+
+/* The middle of an arrow of a selector. */
+static MoTechPointerPoint arrow_middle(const MwuiBox *b, int n, int id, bool right)
+{
+    const MwuiRect row = box_of(b, n, id)->rect;
+    const MwuiBox *picture = mwui_arrow_picture(b, n, id, right);
+    const MwuiRect at = picture ? picture->rect : mwui_tab_arrow(mwui_theme_shared(), 1.0f, row, row.y1 - row.y0, right);
+    return (MoTechPointerPoint){0.5f * (at.x0 + at.x1), 0.5f * (at.y0 + at.y1)};
+}
+
+/* All six clicks of every selector: the left arrow goes back under both buttons, the right one goes on under the left button and does
+ * nothing under the right one, and what stands between them goes back under the right button. Under the left one it goes on, or accepts
+ * a choice that picks. */
+static void six_click_zones(void)
+{
+    static const struct {
+        int id;
+        MwuiActionKind middle;
+    } rows[] = {{ZONE_TAB, MWUI_ACT_ADJUST}, {ZONE_STEP, MWUI_ACT_ADJUST}, {ZONE_PICK, MWUI_ACT_ACTIVATE}};
+    MwuiBox b[12];
+    const int n = solve(&k_zone_page, b);
+    Test_Check(n == ZONE_BOXES, "the page of selectors solves");
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        const int id = rows[i].id;
+        const MoTechPointerPoint left = arrow_middle(b, n, id, false), right = arrow_middle(b, n, id, true);
+        const MoTechPointerPoint middle = {0.5f * (left.x + right.x), left.y};
+        const struct {
+            MoTechPointerPoint at;
+            MoTechPointerEventKind press;
+            MwuiActionKind kind;
+            int delta;
+        } clicks[] = {{left, MOTECH_POINTER_PRESS, MWUI_ACT_ADJUST, -1},
+                      {left, MOTECH_POINTER_BACK, MWUI_ACT_ADJUST, -1},
+                      {middle, MOTECH_POINTER_PRESS, rows[i].middle, rows[i].middle == MWUI_ACT_ADJUST ? 1 : 0},
+                      {middle, MOTECH_POINTER_BACK, MWUI_ACT_ADJUST, -1},
+                      {right, MOTECH_POINTER_PRESS, MWUI_ACT_ADJUST, 1},
+                      {right, MOTECH_POINTER_BACK, MWUI_ACT_NONE, 0}};
+        for (size_t k = 0; k < sizeof clicks / sizeof clicks[0]; k++) {
+            MwuiNav nav;
+            mwui_nav_init(&nav, b, n);
+            const bool still = clicks[k].kind == MWUI_ACT_NONE;
+            nav.focus = still ? ZONE_BOXES : ZONE_TAB; /* on another row than the one of the click, or on none */
+            const int before = nav.focus;
+            const MwuiAction a = point(&nav, b, n, clicks[k].press, clicks[k].at.x, clicks[k].at.y);
+            Test_Check(a.kind == clicks[k].kind && a.delta == clicks[k].delta && a.id == (still ? 0 : id), "each zone answers each button");
+            Test_Check(nav.focus == (still ? before : id), "a click that turns or accepts takes the focus, and the omitted one leaves it");
+            const int turn = mwui_nav_take_events(&nav) & MWUI_EVENT_TURN;
+            Test_Check((turn != 0) == (a.delta != 0), "and only a turn is heard as one");
+        }
+    }
+}
+
+/* A choice that picks accepts on its words, on its graphic and in the grace around the graphic, and nowhere else. */
+static void graphic_grace(void)
+{
+    MwuiBox b[12];
+    MwuiNav nav;
+    const int n = solve(&k_zone_page, b);
+    mwui_nav_init(&nav, b, n);
+    nav.focus = ZONE_PICK;
+    const MwuiRect graphic = b[ZONE_GRAPHIC].rect, words = b[ZONE_WORDS].rect;
+    const float x = 0.5f * (graphic.x0 + graphic.x1), y = 0.5f * (graphic.y0 + graphic.y1);
+    const float in = MWUI_GRAPHIC_GRACE - 0.5f, out = MWUI_GRAPHIC_GRACE + 0.5f;
+    const struct {
+        float x, y;
+        MwuiPart part;
+    } spots[] = {{x, y, MWUI_PART_PICK},
+                 {graphic.x0 + 0.5f, graphic.y0 + 0.5f, MWUI_PART_PICK},
+                 {graphic.x0 - in, y, MWUI_PART_PICK},
+                 {graphic.x1 + in, y, MWUI_PART_PICK},
+                 {x, graphic.y1 + in, MWUI_PART_PICK},
+                 {graphic.x0 - out, y, MWUI_PART_GAP},
+                 {graphic.x1 + out, y, MWUI_PART_GAP},
+                 {x, graphic.y1 + out, MWUI_PART_GAP},
+                 {words.x0 + 1.0f, words.y0 + 1.0f, MWUI_PART_PICK},
+                 {words.x0 - 1.0f, words.y0 + 1.0f, MWUI_PART_GAP}};
+    for (size_t i = 0; i < sizeof spots / sizeof spots[0]; i++) {
+        const bool picks = spots[i].part == MWUI_PART_PICK;
+        Test_Check(mwui_part_at(b, n, mwui_theme_shared(), 1.0f, ZONE_PICK, spots[i].x, spots[i].y) == spots[i].part,
+                   "the bound of the graphic has its grace on every side");
+        MwuiAction a = point(&nav, b, n, MOTECH_POINTER_PRESS, spots[i].x, spots[i].y);
+        Test_Check(a.kind == (picks ? MWUI_ACT_ACTIVATE : MWUI_ACT_NONE) && a.delta == 0, "a press there accepts, and one on bare glass does nothing");
+        a = point(&nav, b, n, MOTECH_POINTER_RELEASE, spots[i].x, spots[i].y);
+        Test_Check(a.kind == MWUI_ACT_NONE, "its release does nothing");
+        a = point(&nav, b, n, MOTECH_POINTER_BACK, spots[i].x, spots[i].y);
+        Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == ZONE_PICK && a.delta == -1, "a right press goes back on all of it");
+    }
+    nav.focus = ZONE_TAB;
+    const MwuiAction a = point(&nav, b, n, MOTECH_POINTER_PRESS, graphic.x1 + out, y);
+    Test_Check(a.kind == MWUI_ACT_FOCUS && a.id == ZONE_PICK && nav.focus == ZONE_PICK, "a press on its bare glass still takes the cursor to it");
+
+    /* A graphic as wide as its row leaves the arrows their presses. */
+    static const MwuiNode wide[] = {
+        {.kind = MWUI_CHOICE, .id = ZONE_PICK, .bare = 1, .picks = 1, .cells = {40, 80, 200, 40}},
+        {.kind = MWUI_VIEWPORT, .graphic_of = ZONE_PICK, .cells = {40, 80, 200, 40}},
+        {.kind = MWUI_IMAGE, .turns_back = ZONE_PICK, .cells = {44, 95, 4, 10}},
+        {.kind = MWUI_IMAGE, .turns_on = ZONE_PICK, .cells = {232, 95, 4, 10}},
+    };
+    static const MwuiNode page = {.kind = MWUI_PAGE, MWUI_CHILDREN(wide)};
+    const int count = solve(&page, b);
+    for (int right = 0; right < 2; right++) {
+        const MoTechPointerPoint at = arrow_middle(b, count, ZONE_PICK, right != 0);
+        Test_Check(mwui_part_at(b, count, mwui_theme_shared(), 1.0f, ZONE_PICK, at.x, at.y) == (right ? MWUI_PART_ON : MWUI_PART_BACK),
+                   "an arrow comes before the graphic behind it");
+    }
+    Test_Check(mwui_part_at(b, count, mwui_theme_shared(), 1.0f, 99, x, y) == MWUI_PART_NONE &&
+                   mwui_part_at(NULL, 0, mwui_theme_shared(), 1.0f, ZONE_PICK, x, y) == MWUI_PART_NONE,
+               "a row that is not there has no parts");
+}
+
+/* A selector is found by its own id and by that of a button over its middle, and by no other. */
+static void selector_of_a_row(void)
+{
+    enum { ROW = 101, TAKE, ARROW, PLAIN };
+    static const MwuiNode children[] = {
+        {.kind = MWUI_CHOICE, .id = ROW, .bare = 1, .cells = {40, 10, 100, 16}},
+        {.kind = MWUI_BUTTON, .id = TAKE, .turns_back = ROW, .cells = {70, 10, 40, 16}},
+        {.kind = MWUI_BUTTON, .id = ARROW, .turns_back = ARROW, .cells = {160, 10, 10, 16}},
+        {.kind = MWUI_BUTTON, .id = PLAIN, .cells = {180, 10, 40, 16}},
+    };
+    static const MwuiNode page = {.kind = MWUI_PAGE, MWUI_CHILDREN(children)};
+    MwuiBox b[8];
+    const int n = solve(&page, b);
+    Test_Check(mwui_selector_of(b, n, ROW) == &b[1] && mwui_selector_of(b, n, TAKE) == &b[1], "the row and the button over it are one selector");
+    Test_Check(!mwui_selector_of(b, n, ARROW) && !mwui_selector_of(b, n, PLAIN) && !mwui_selector_of(b, n, 0) && !mwui_selector_of(b, n, 999),
+               "a plain button, an arrow of a grid and no row are none");
 }
 
 /* On a choice as tall as a panel only the arrow itself turns back under a left press. A right press turns back anywhere on a choice
- * or tab selector, and goes back from every other row, a disabled choice and empty space. */
+ * or tab selector but on its right arrow, where it does nothing, and goes back from every other row, a disabled choice and empty space. */
 static void right_press_turns_back(void)
 {
     enum { TAB = 81, TALL, LEVEL, GO, SHUT, TAKE, PREV, NEXT, GONE };
@@ -432,7 +577,7 @@ static void right_press_turns_back(void)
         {.kind = MWUI_TABS, .id = TAB, .text_key = "=TAB", .cells = {40, 5, 200, 15}},
         {.kind = MWUI_CHOICE, .id = TALL, .bare = 1, .cells = {40, 30, 200, 80}},
         {.kind = MWUI_IMAGE, .turns_back = TALL, .cells = {50, 35, 4, 10}},
-        {.kind = MWUI_IMAGE, .id = TALL, .cells = {226, 35, 4, 10}},
+        {.kind = MWUI_IMAGE, .id = TALL, .turns_on = TALL, .cells = {226, 35, 4, 10}},
         {.kind = MWUI_SLIDER, .id = LEVEL, .cells = {40, 125, 200, 15}},
         {.kind = MWUI_BUTTON, .id = GO, .cells = {40, 155, 200, 15}},
         {.kind = MWUI_CHOICE, .id = SHUT, .disabled = 1, .cells = {40, 185, 200, 15}},
@@ -461,9 +606,11 @@ static void right_press_turns_back(void)
         a = point(&nav, b, n, MOTECH_POINTER_RELEASE, presses[i].x, presses[i].y);
         Test_Check(a.kind == MWUI_ACT_NONE, "and its release does nothing");
         (void)mwui_nav_take_events(&nav);
+        const bool on_right = i == 1;
         a = point(&nav, b, n, MOTECH_POINTER_BACK, presses[i].x, presses[i].y);
-        Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == TALL && a.delta == -1 && nav.focus == TALL, "a right press turns back anywhere on it");
-        Test_Check(mwui_nav_take_events(&nav) == MWUI_EVENT_TURN, "and is heard as a turn");
+        Test_Check(on_right ? a.kind == MWUI_ACT_NONE : a.kind == MWUI_ACT_ADJUST && a.id == TALL && a.delta == -1 && nav.focus == TALL,
+                   "a right press turns back anywhere on it but on the right arrow");
+        Test_Check(mwui_nav_take_events(&nav) == (on_right ? 0 : MWUI_EVENT_TURN), "and a turn is heard as one");
     }
     static const struct {
         int id;
@@ -589,6 +736,9 @@ int main(void)
     empty_space();
     pick_then_go();
     left_arrow_and_the_rest();
+    six_click_zones();
+    graphic_grace();
+    selector_of_a_row();
     right_press_turns_back();
     beside_a_track();
     sizes_and_broken_input();

@@ -20,9 +20,8 @@
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
 
-/** The nodes beside the steel and the slots: the heading, the row in force with two arrows, two counts, and CONTINUE and GO BACK with
- * their words. */
-enum { OTHER_NODES = 10 };
+/** The nodes beside the steel and the slots: the heading, the row in force, two counts, and CONTINUE and GO BACK with their words. */
+enum { OTHER_NODES = 7 + GRAPHIC_ROW_NODES };
 enum { PAGE_NODES = STEEL_SQUARE_NODES + STEEL_SLOT_NODES * COM_SEAT_MAX + OTHER_NODES, WORD_BYTES = 24 };
 
 /** The middles of the two arrows across, in pixels of the reference window. */
@@ -191,8 +190,8 @@ static float count_y(const RowLook *look) {
 }
 
 /**
- * Appends the row left and right turn, with its arrows. An accept on it leads on, and a press of the pointer turns it. The box of the
- * row goes from its slots to the foot of its count, so the pointer and the highlight take the slots, the arrows and the count as one.
+ * Appends the row left and right turn, with its arrows. An accept on it leads on, as a press of the pointer on its slots or its count
+ * does, and a press on an arrow turns it. The box of the row goes from its slots to the foot of its count, so the pointer and the highlight take the slots, the arrows and the count as one.
  * @param choice The choice.
  * @param id The row.
  * @param look How the row stands.

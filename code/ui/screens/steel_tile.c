@@ -194,7 +194,8 @@ int SteelTile_BuildSelector(const SteelSelector *selector, MwuiNode out[STEEL_SE
     if (selector->row != 0) {
         out[count] = arrow(at, false);
         out[count++].turns_back = selector->row;
-        out[count++] = arrow(at, true);
+        out[count] = arrow(at, true);
+        out[count++].turns_on = selector->row;
     }
     return count;
 }

@@ -311,27 +311,6 @@ static void aim(const MwuiBox *boxes, int count, const MoTechPointerBox *solved,
 }
 
 /**
- * Tells which way a press turns a choice or tab selector: back on its left arrow, on anywhere else.
- * @param boxes the solved boxes
- * @param count the box count
- * @param theme the theme
- * @param scale window pixels per design unit
- * @param id the row
- * @param at the pressed point, on the row or near it
- * @return minus one or one
- */
-static int turn_of(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, MoTechPointerPoint at)
-{
-    const MwuiBox *row = find(boxes, count, id);
-    MwuiRect zone;
-    if (!row || !mwui_back_zone(boxes, count, theme, scale, id, &zone))
-        return 1;
-    const float y = hold_inside(at.y, row->rect.y0, row->rect.y1 - row->rect.y0); /* a press just over the row counts as on it */
-    const bool across = at.x >= zone.x0 && at.x < zone.x1, down = y >= zone.y0 && y < zone.y1;
-    return across && down ? -1 : 1;
-}
-
-/**
  * Tells whether a press stands on the name of a choice that leads, left of the room of its value.
  * @param boxes the solved boxes
  * @param count the box count
@@ -347,6 +326,30 @@ static bool on_name(const MwuiBox *boxes, int count, const MwuiTheme *theme, flo
     if (!row || !row->node->leads || !theme)
         return false;
     return at.x < row->rect.x1 - mwui_slider_track(theme, scale, row->rect.x1 - row->rect.x0);
+}
+
+/**
+ * Answers a primary press on a choice or tab selector by the part it lands on.
+ * @param nav the navigation
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param theme the theme
+ * @param scale window pixels per design unit
+ * @param id the row
+ * @param at the pressed point, on the row or near it
+ * @return the action
+ */
+static MwuiAction press_selector(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id,
+                                 MoTechPointerPoint at)
+{
+    const MwuiPart part = mwui_part_at(boxes, count, theme, scale, id, at.x, at.y);
+    if (part == MWUI_PART_PICK || on_name(boxes, count, theme, scale, id, at))
+        return click_on(nav, boxes, count, id);
+    const bool moves = id != nav->focus;
+    press_on(nav, id);
+    if (part == MWUI_PART_GAP)
+        return act(moves ? MWUI_ACT_FOCUS : MWUI_ACT_NONE, id, 0);
+    return act(MWUI_ACT_ADJUST, id, part == MWUI_PART_BACK ? -1 : 1);
 }
 
 /**
@@ -458,19 +461,24 @@ static bool takes_sides(MwuiKind kind)
 
 /**
  * Answers a secondary press: it turns the choice or tab selector under the pointer back, counts as the arrow back on a button that
- * names one, and goes back from anywhere else.
+ * names one, and goes back from anywhere else. On a right arrow, which points on, it does nothing.
  * @param nav the navigation
  * @param boxes the solved boxes
  * @param count the box count
+ * @param theme the theme
  * @param scale window pixels per design unit
  * @param at where the pointer is
  * @return the action
  */
-static MwuiAction secondary_on(MwuiNav *nav, const MwuiBox *boxes, int count, float scale, MoTechPointerPoint at)
+static MwuiAction secondary_on(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale,
+                               MoTechPointerPoint at)
 {
-    const MwuiBox *row = find(boxes, count, mwui_reach(boxes, count, scale, at.x, at.y));
+    const int id = mwui_reach(boxes, count, scale, at.x, at.y);
+    const MwuiBox *row = find(boxes, count, id);
     if (!row)
         return act(MWUI_ACT_BACK, 0, 0);
+    if (mwui_part_at(boxes, count, theme, scale, id, at.x, at.y) == MWUI_PART_ON)
+        return act(MWUI_ACT_NONE, 0, 0);
     if (row->node->kind == MWUI_BUTTON && row->node->turns_back != 0) {
         row = find(boxes, count, row->node->turns_back);
         if (!row || row->node->disabled)
@@ -518,12 +526,7 @@ static void answer_gesture(MwuiNav *nav, const MwuiBox *boxes, int count, const 
         out->level = level_of(solved_box(solved, solved_count, id), event->point.x, gesture->fraction);
         break;
     case MOTECH_GESTURE_TURN:
-        if (on_name(boxes, count, theme, scale, id, event->point)) {
-            *out = click_on(nav, boxes, count, id);
-            break;
-        }
-        press_on(nav, id);
-        *out = act(MWUI_ACT_ADJUST, id, turn_of(boxes, count, theme, scale, id, event->point));
+        *out = press_selector(nav, boxes, count, theme, scale, id, event->point);
         break;
     case MOTECH_GESTURE_WHEEL_TURN:
         wheel_on(nav, id, focuses);
@@ -531,7 +534,7 @@ static void answer_gesture(MwuiNav *nav, const MwuiBox *boxes, int count, const 
             *out = act(MWUI_ACT_ADJUST, id, gesture->turn);
         break;
     case MOTECH_GESTURE_BACK:
-        *out = secondary_on(nav, boxes, count, scale, event->point);
+        *out = secondary_on(nav, boxes, count, theme, scale, event->point);
         break;
     }
 }

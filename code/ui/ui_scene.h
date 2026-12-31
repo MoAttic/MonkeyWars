@@ -272,9 +272,10 @@ bool UI_SceneInputAt(MwuiInput input, float window_x, float window_y, MwuiAction
  * Applies one pointer event to the topmost scene through the one pointer grammar of the widgets (mwui_nav_pointer).
  * @behavior Maps the point of the event from the window into the target of the last emit (letterboxed at the target's own
  *           aspect), solves the scene there and steps the stream of the layer. A row takes the pointer on it and near it.
- *           Hover focuses, a click activates, a press or drag on a slider track sets its level, a press on the left arrow of a
- *           choice or tab turns it back and a press anywhere else on it turns it on, a wheel turns the row under the pointer. A
- *           secondary press on a choice, a tab or a button that is an arrow turns back, and goes back from anywhere else. A move or release in the bars
+ *           Hover focuses, a click activates, a press or drag on a slider track sets its level, a press on an arrow of a choice
+ *           or tab turns it the way it points, and one between them turns it on or accepts one that picks, a wheel turns the row
+ *           under the pointer. A secondary press on a choice, a tab or a button that is an arrow turns back, does nothing on a right
+ *           arrow of a choice or tab, and goes back from anywhere else. A move or release in the bars
  *           holds to the picture's edge, a press or wheel in the bars hits nothing. The answer is written to *out.
  * @param event the pointer event, its point in window units and its serial above every serial consumed before
  * @param window_w the window width in window units, above zero
@@ -318,8 +319,9 @@ bool UI_SceneTrack(int id, float *x0, float *x1);
 /**
  * One node of a solved scene that carries an id.
  * @behavior Names the id, the kind, whether focus can reach it, its rectangle as fractions of the window and whether it is a
- * button that takes wheels, and how it takes a press. back is the box in which a press turns a choice or tab back, as
- * fractions of the window and all 0 for a row that shows no left arrow.
+ * button that takes wheels, and how it takes a press. back and on are the boxes in which a press counts as on the left and the right
+ * arrow of a choice or tab, as fractions of the window and all 0 for a row that shows no such arrow. picks tells a choice whose words
+ * and graphic accept it from one that is stepped through.
  * @invariant Only nodes with an id above zero are listed.
  */
 typedef struct UI_SceneRow {
@@ -329,7 +331,8 @@ typedef struct UI_SceneRow {
     bool focusable;
     bool wheels;
     MwuiPress press;
-    MwuiRect back;
+    MwuiRect back, on;
+    bool picks;
 } UI_SceneRow;
 
 /**

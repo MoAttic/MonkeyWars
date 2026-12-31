@@ -126,8 +126,9 @@ static void check_selector(void) {
         int labels = 0;
         Test_Check(count == WORDED_NODES - i, "the word is all that a picture takes the place of");
         Test_Check(pictures_of(nodes, count, UI_ART_INK_ARROW_LEFT, &left) == 1 && pictures_of(nodes, count, UI_ART_INK_ARROW_RIGHT, &right) == 1 &&
-                       left->cells.x + left->cells.w < right->cells.x && left->turns_back == ROW && right->turns_back == 0,
-                   "it has an arrow on each side, and the left one turns it back");
+                       left->cells.x + left->cells.w < right->cells.x && left->turns_back == ROW && right->turns_back == 0 &&
+                       left->turns_on == 0 && right->turns_on == ROW,
+                   "it has an arrow on each side, the left one turns it back and the right one on");
         Test_Check(fills_of(nodes, count, FACE) == 1 && nodes[0].rgb == FACE && nodes[0].alpha == 179,
                    "on one plate the portrait shows through");
         for (int k = 0; k < count; k++) {

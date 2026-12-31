@@ -718,35 +718,115 @@ static const MwuiBox *row_box(const MwuiBox *boxes, int count, int id)
     return NULL;
 }
 
-/* The picture that is the left arrow of a row, or NULL when the row shows none. A button that turns the row back is no arrow. */
-static const MwuiBox *arrow_box(const MwuiBox *boxes, int count, int id)
+/* Tells whether a kind of row is turned by left and right and shows it with arrows. */
+static bool is_selector(MwuiKind kind)
 {
-    for (int i = 0; i < count; i++)
-        if (boxes[i].node->kind != MWUI_BUTTON && boxes[i].node->turns_back == id && has_area(boxes[i].rect))
+    return kind == MWUI_CHOICE || kind == MWUI_TABS;
+}
+
+/* A box with so much room on every side. */
+static MwuiRect grown(MwuiRect box, float by)
+{
+    return (MwuiRect){box.x0 - by, box.y0 - by, box.x1 + by, box.y1 + by};
+}
+
+/* Tells whether a box holds a point. Its last edges belong to the box after it. */
+static bool holds(MwuiRect box, float x, float y)
+{
+    const bool across = x >= box.x0 && x < box.x1, down = y >= box.y0 && y < box.y1;
+    return across && down;
+}
+
+/* A button that turns the row back is no arrow. */
+const MwuiBox *mwui_arrow_picture(const MwuiBox *boxes, int count, int id, bool right)
+{
+    for (int i = 0; boxes && id > 0 && i < count; i++) {
+        const MwuiNode *node = boxes[i].node;
+        const int turns = right ? node->turns_on : node->turns_back;
+        if (node->kind != MWUI_BUTTON && turns == id && has_area(boxes[i].rect))
             return &boxes[i];
+    }
     return NULL;
 }
 
-bool mwui_back_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, MwuiRect *zone)
+const MwuiBox *mwui_selector_of(const MwuiBox *boxes, int count, int id)
+{
+    const MwuiBox *row = id > 0 ? row_box(boxes, count, id) : NULL;
+    if (row && row->node->kind == MWUI_BUTTON)
+        row = row->node->turns_back > 0 ? row_box(boxes, count, row->node->turns_back) : NULL;
+    return row && is_selector(row->node->kind) ? row : NULL;
+}
+
+/* The zone of an arrow of a tab selector, which ends as far past the edge of the row as the pointer takes the row. */
+static MwuiRect tab_zone(const MwuiTheme *theme, float scale, MwuiRect row, bool right)
+{
+    const float past = MWUI_POINTER_REACH * scale, reach = MWUI_ARROW_REACH * scale;
+    const MwuiRect arrow = mwui_tab_arrow(theme, scale, row, row.y1 - row.y0, right);
+    if (right)
+        return (MwuiRect){arrow.x0 - reach, row.y0, row.x1 + past, row.y1};
+    return (MwuiRect){row.x0 - past, row.y0, arrow.x1 + reach, row.y1};
+}
+
+bool mwui_arrow_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, bool right, MwuiRect *zone)
 {
     const bool given = boxes && theme;
     if (!given || !zone)
         return false;
     if (id <= 0 || !scale_ok(scale))
         return false;
-    const MwuiBox *row = row_box(boxes, count, id), *arrow = arrow_box(boxes, count, id);
-    if (!row)
+    const MwuiBox *row = row_box(boxes, count, id);
+    if (!row || !is_selector(row->node->kind))
         return false;
-    const float reach = MWUI_ARROW_REACH * scale;
     if (row->node->kind == MWUI_TABS) {
-        const float x1 = mwui_tab_arrow(theme, scale, row->rect, row->rect.y1 - row->rect.y0, false).x1 + reach;
-        *zone = (MwuiRect){row->rect.x0 - MWUI_POINTER_REACH * scale, row->rect.y0, x1, row->rect.y1};
+        *zone = tab_zone(theme, scale, row->rect, right);
         return true;
     }
-    if (row->node->kind != MWUI_CHOICE || !arrow)
+    const MwuiBox *arrow = mwui_arrow_picture(boxes, count, id, right);
+    if (!arrow)
         return false;
-    *zone = (MwuiRect){arrow->rect.x0 - reach, arrow->rect.y0 - reach, arrow->rect.x1 + reach, arrow->rect.y1 + reach};
+    *zone = grown(arrow->rect, MWUI_ARROW_REACH * scale);
     return true;
+}
+
+/* Tells whether a point is on the words of a choice that picks or on its graphic with the grace around it. */
+static bool on_pick(const MwuiBox *boxes, int count, float scale, int id, float x, float y)
+{
+    for (int i = 0; i < count; i++) {
+        const MwuiNode *node = boxes[i].node;
+        const bool words = node->kind == MWUI_LABEL && node->id == id;
+        if (!words && node->graphic_of != id)
+            continue;
+        if (has_area(boxes[i].rect) && holds(grown(boxes[i].rect, words ? 0.0f : MWUI_GRAPHIC_GRACE * scale), x, y))
+            return true;
+    }
+    return false;
+}
+
+MwuiPart mwui_part_at(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, float x, float y)
+{
+    const MwuiBox *row = boxes && id > 0 ? row_box(boxes, count, id) : NULL;
+    if (!row || !is_selector(row->node->kind))
+        return MWUI_PART_NONE;
+    const float at = fmaxf(fminf(y, nextafterf(row->rect.y1, row->rect.y0)), row->rect.y0);
+    MwuiRect zone;
+    if (mwui_arrow_zone(boxes, count, theme, scale, id, false, &zone) && holds(zone, x, at))
+        return MWUI_PART_BACK;
+    if (mwui_arrow_zone(boxes, count, theme, scale, id, true, &zone) && holds(zone, x, at))
+        return MWUI_PART_ON;
+    if (!row->node->picks)
+        return MWUI_PART_STEP;
+    return on_pick(boxes, count, scale, id, x, at) ? MWUI_PART_PICK : MWUI_PART_GAP;
+}
+
+float mwui_outline_line(float scale)
+{
+    return fmaxf(1.0f, roundf(MWUI_OUTLINE_LINE * scale));
+}
+
+MwuiRect mwui_arrow_outline(MwuiRect row, MwuiRect arrow, float scale)
+{
+    const MwuiRect room = grown(row, -2.0f * mwui_outline_line(scale)), wide = grown(arrow, MWUI_OUTLINE_ROOM * scale);
+    return (MwuiRect){fmaxf(wide.x0, room.x0), fmaxf(wide.y0, room.y0), fminf(wide.x1, room.x1), fminf(wide.y1, room.y1)};
 }
 
 int mwui_focus_first(const MwuiBox *boxes, int count)

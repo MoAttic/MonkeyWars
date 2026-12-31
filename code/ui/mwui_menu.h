@@ -210,6 +210,12 @@ struct MwuiNode {
     int turns_back;       /* an image: the id of the choice whose left arrow it is, 0 for any other picture. A press on it or
                              near it turns that choice back. A button: the id of the choice a secondary press on it turns back, or
                              of the button that press counts as in its place, 0 for one it goes back from */
+    int turns_on;         /* an image: the id of the choice whose right arrow it is, 0 for any other picture. A primary press on
+                             it or near it turns that choice on and a secondary one does nothing */
+    int picks;            /* a choice: 1 for one that is picked and then confirmed, as a mode is. A primary press on its words or
+                             on its graphic accepts it. 0 for one that is stepped through, which such a press turns on */
+    int graphic_of;       /* a viewport or an image: the id of the choice that picks whose graphic it is, 0 for any other. The box
+                             is the bound of the graphic, also of a 3D model the game draws there */
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its
                              children take */
     int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */
@@ -339,8 +345,14 @@ int mwui_hit(const MwuiBox *boxes, int count, float x, float y);
 /* How far past the edge of a row the pointer still takes it, in design units: a little more than a third of a row. */
 static constexpr float MWUI_POINTER_REACH = 6.0f;
 
-/* How far on each side of a left arrow a press still turns its row back, in design units. */
+/* How far on each side of an arrow a press still counts as on it, in design units. */
 static constexpr float MWUI_ARROW_REACH = 8.0f;
+
+/* How far past the bound of the graphic of a choice that picks a press still accepts it, in design units. */
+static constexpr float MWUI_GRAPHIC_GRACE = 6.0f;
+
+/* The outlines of a selector under the pointer, in design units: the width of their line, and the room an arrow has inside its own. */
+static constexpr float MWUI_OUTLINE_LINE = 0.5f, MWUI_OUTLINE_ROOM = 2.0f;
 
 /* The id of the row the pointer takes at a point: the box under it as mwui_hit finds it, else the nearest focusable box with
  * an area within MWUI_POINTER_REACH, or within its own snap, at scale window pixels per design unit. A point on a disabled row takes nothing, so a
@@ -351,10 +363,31 @@ int mwui_reach(const MwuiBox *boxes, int count, float scale, float x, float y);
  * pad off the edge of the row. It depends on the row alone, so the arrow stands still whatever the tab is called. */
 MwuiRect mwui_tab_arrow(const MwuiTheme *theme, float scale, MwuiRect row, float height, bool right);
 
-/* The box of a choice or tab selector in which a press turns it back: its left arrow with MWUI_ARROW_REACH on every side, and
- * all from the edge of the row and as tall as the row for a tab selector. A press anywhere else on the row turns it on. False for
- * a row that is no focusable choice or tab selector or that shows no left arrow, which turns on wherever it is pressed. */
-bool mwui_back_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, MwuiRect *zone);
+/* The parts of a choice or tab selector a press can land on. STEP is all between the arrows of one that is stepped through. One that
+ * picks has PICK on its words and its graphic and GAP on the bare glass around them. NONE is for a row that is no selector. */
+typedef enum { MWUI_PART_NONE = 0, MWUI_PART_BACK, MWUI_PART_STEP, MWUI_PART_PICK, MWUI_PART_GAP, MWUI_PART_ON } MwuiPart;
+
+/* The box in which a press counts as on an arrow of a choice or tab selector: the arrow with MWUI_ARROW_REACH on every side, and all
+ * to the edge of the row and as tall as the row for a tab selector. False for a row that is no focusable choice or tab selector or
+ * that shows no such arrow. */
+bool mwui_arrow_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, bool right, MwuiRect *zone);
+
+/* The part of a choice or tab selector a point is on. The point is on the row or near it, and one over or under the row counts as on
+ * its edge. An arrow comes before what it reaches over. */
+MwuiPart mwui_part_at(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, float x, float y);
+
+/* The focusable choice or tab selector a row is, or that a button over the middle of one names in turns_back. NULL for any other. */
+const MwuiBox *mwui_selector_of(const MwuiBox *boxes, int count, int id);
+
+/* The picture that is an arrow of a choice, or NULL for a row that shows none. The scene draws the arrows of a tab selector itself. */
+const MwuiBox *mwui_arrow_picture(const MwuiBox *boxes, int count, int id, bool right);
+
+/* The width of the line of an outline in whole pixels, one at least. */
+float mwui_outline_line(float scale);
+
+/* The outline of one arrow of a selector: MWUI_OUTLINE_ROOM around the drawn arrow, and inside the outline of the whole row with a
+ * line free between the two. */
+MwuiRect mwui_arrow_outline(MwuiRect row, MwuiRect arrow, float scale);
 
 /* The id of the first focusable box in tree order, or 0 when there is none. */
 int mwui_focus_first(const MwuiBox *boxes, int count);

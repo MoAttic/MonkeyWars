@@ -2,9 +2,9 @@
 /* Every menu widget shares one pointer grammar. Every screen the game routes in code/game/src/MENU/ROUTER/ROUTER.c is opened
  * through the real registry (UI_ScreensRegisterAll and UI_ScreenOpen) and its tree is solved by the real layout. Each focusable
  * row of each screen then takes the pointer of its kind: hover focuses it, a click on a button activates it, a press or drag
- * on a slider track sets its level, a press on the left arrow of a choice or tab turns it by minus one and a press anywhere
- * else on it by one, the wheel turns it, a secondary press on it turns it by minus one and goes back from anywhere else. Every
- * event serial is consumed once.
+ * on a slider track sets its level, a press on the left arrow of a choice or tab turns it by minus one and one on its right
+ * arrow by one, a press between them turns it by one or accepts one that picks, the wheel turns it, a secondary press on it
+ * turns it by minus one, does nothing on its right arrow and goes back from anywhere else. Every event serial is consumed once.
  *
  * A window is a size of the test matrix, either with the target's own aspect or with bars around the picture. The tree is
  * solved for the theme's design size whatever the window, and the window only maps the pointer into it, so rows and windows
@@ -375,9 +375,72 @@ static void press_turns(int owner, int layer, const UI_SceneRow *row, const Wind
     check(to_game(window, &e) == MOTECH_OK && g_calls == 0, "the release after a turn of row %d does nothing", row->id);
 }
 
+/** The arrow zones of a row a place across it can be on. EDGE is so near the edge of one that rounding decides. */
+typedef enum Side { SIDE_BETWEEN, SIDE_BACK, SIDE_ON, SIDE_EDGE } Side;
+
 /**
- * Proves a choice or tab row turns minus one on its left arrow and one anywhere else, minus one under a secondary press anywhere
- * on it, and by the sign of a wheel.
+ * Tells which arrow of a row a place across it is on.
+ * @param row the row
+ * @param fx the place as a fraction of the picture
+ * @return the side
+ */
+static Side side_of(const UI_SceneRow *row, float fx)
+{
+    static const float edge = 1.0e-3f;
+    const MwuiRect zones[2] = {row->back, row->on};
+    for (int i = 0; i < 2; ++i) {
+        const bool shown = zones[i].x1 > zones[i].x0;
+        if (shown && fx > zones[i].x0 + edge && fx < zones[i].x1 - edge)
+            return i == 0 ? SIDE_BACK : SIDE_ON;
+        if (shown && fx >= zones[i].x0 - edge && fx <= zones[i].x1 + edge)
+            return SIDE_EDGE;
+    }
+    return SIDE_BETWEEN;
+}
+
+/**
+ * Presses an arrow of a row at three places and proves which way it turns.
+ * @param owner the screen owner
+ * @param layer the layer of the screen
+ * @param row the row
+ * @param window the window
+ * @param zone the zone of the arrow
+ * @param delta minus one or one
+ */
+static void press_arrow(int owner, int layer, const UI_SceneRow *row, const Window *window, MwuiRect zone, int delta)
+{
+    if (!(zone.x1 > zone.x0))
+        return;
+    const float from = fmaxf(zone.x0, row->x0), to = fminf(zone.x1, row->x1);
+    const float ay = 0.5f * (fmaxf(zone.y0, row->y0) + fminf(zone.y1, row->y1));
+    static const float shares[] = {0.05f, 0.5f, 0.95f};
+    for (size_t i = 0; i < sizeof shares / sizeof shares[0]; ++i)
+        press_turns(owner, layer, row, window, from + shares[i] * (to - from), ay, delta);
+}
+
+/**
+ * Presses a row that picks at one place between its arrows, which accepts it on its words and its graphic and turns it nowhere.
+ * @param owner the screen owner
+ * @param row the row
+ * @param window the window
+ * @param fx the press x as a fraction of the picture
+ * @param fy the press y as a fraction of the picture
+ * @return 1 when it accepted the row
+ */
+static int press_picks(int owner, const UI_SceneRow *row, const Window *window, float fx, float fy)
+{
+    MoTechPointerEvent e = event_at(window, MOTECH_POINTER_PRESS, fx, fy, 0);
+    check(to_game(window, &e) == MOTECH_OK && (g_calls == 0 || (g_owner == owner && g_kind == (int)MWUI_ACT_ACTIVATE && g_id == row->id)),
+          "a press at %.4f of row %d of screen %d accepts it or does nothing", (double)fx, row->id, owner);
+    const int accepted = g_calls;
+    e = event_at(window, MOTECH_POINTER_RELEASE, fx, fy, 0);
+    check(to_game(window, &e) == MOTECH_OK && g_calls == 0, "the release after a press on row %d does nothing", row->id);
+    return accepted;
+}
+
+/**
+ * Proves a choice or tab row turns minus one on its left arrow and one on its right one, and between them one or not at all as it is
+ * stepped through or picks. A secondary press turns it minus one, save on its right arrow, and a wheel by its sign.
  * @param owner the screen owner
  * @param layer the layer of the screen
  * @param row the row
@@ -389,23 +452,34 @@ static void check_turn(int owner, int layer, const UI_SceneRow *row, const Windo
     const float right = row->x0 + 0.75f * (row->x1 - row->x0);
     const bool arrow = row->back.x1 > row->back.x0;
     check(arrow || row->kind != MWUI_TABS, "tab row %d of screen %d has a left arrow", row->id, owner);
-    if (arrow) {
-        const float from = fmaxf(row->back.x0, row->x0), to = row->back.x1;
-        const float ay = 0.5f * (fmaxf(row->back.y0, row->y0) + fminf(row->back.y1, row->y1));
-        press_turns(owner, layer, row, window, from + 0.05f * (to - from), ay, -1);
-        press_turns(owner, layer, row, window, (from + to) * 0.5f, ay, -1);
-        press_turns(owner, layer, row, window, from + 0.95f * (to - from), ay, -1);
-    }
+    check(row->on.x1 > row->on.x0 || row->kind != MWUI_TABS, "tab row %d of screen %d has a right arrow", row->id, owner);
+    press_arrow(owner, layer, row, window, row->back, -1);
+    press_arrow(owner, layer, row, window, row->on, 1);
+    int accepted = 0;
     for (int i = 0; i < 10; ++i) {
         const float fx = row->x0 + ((float)i + 0.5f) * 0.1f * (row->x1 - row->x0);
-        if (!arrow || fx < row->back.x0 - 1.0e-3f || fx > row->back.x1 + 1.0e-3f)
+        if (side_of(row, fx) != SIDE_BETWEEN)
+            continue;
+        if (row->picks)
+            accepted += press_picks(owner, row, window, fx, fy);
+        else
             press_turns(owner, layer, row, window, fx, fy, 1);
     }
+    check(!row->picks || accepted > 0, "a press in the middle of row %d of screen %d accepts it", row->id, owner);
     MoTechPointerEvent e;
     for (int i = 0; i < 10; ++i) {
-        e = event_at(window, MOTECH_POINTER_BACK, row->x0 + ((float)i + 0.5f) * 0.1f * (row->x1 - row->x0), fy, 0);
-        check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_owner == owner && g_kind == (int)MWUI_ACT_ADJUST &&
-                  g_id == row->id && g_delta == -1,
+        const float fx = row->x0 + ((float)i + 0.5f) * 0.1f * (row->x1 - row->x0);
+        const Side side = side_of(row, fx);
+        if (side == SIDE_EDGE)
+            continue;
+        e = event_at(window, MOTECH_POINTER_BACK, fx, fy, 0);
+        const int status = to_game(window, &e);
+        if (side == SIDE_ON) {
+            check(status == MOTECH_OK && g_calls == 0, "a secondary press on the right arrow of row %d of screen %d does nothing", row->id,
+                  owner);
+            continue;
+        }
+        check(status == MOTECH_OK && g_calls == 1 && g_owner == owner && g_kind == (int)MWUI_ACT_ADJUST && g_id == row->id && g_delta == -1,
               "a secondary press on row %d of screen %d turns it back", row->id, owner);
     }
     for (int wheel = -1; wheel <= 1; wheel += 2) {

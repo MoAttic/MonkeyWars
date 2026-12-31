@@ -30,6 +30,7 @@ static MwuiNode arrow_of(const GraphicRow *row, bool back) {
     } else {
         arrow.text_key = UI_ART_ARROW_RIGHT;
         arrow.cells.x = row->right;
+        arrow.turns_on = row->id;
     }
     if (row->mode == GRAPHIC_ROW_SELECT) {
         arrow.id = row->id;
@@ -45,13 +46,15 @@ static MwuiNode arrow_of(const GraphicRow *row, bool back) {
 
 void GraphicRow_Build(const GraphicRow *row, MwuiNode out[GRAPHIC_ROW_NODES]) {
     out[0] = (MwuiNode){.kind = MWUI_CHOICE, .id = row->id, .bare = 1, .bar = MWUI_BAR_CURSOR, .say = MWUI_SAY_PRESS,
-                        .step = row->step, .cells = row->box};
+                        .picks = 1, .step = row->step, .cells = row->box};
+    out[1] = arrow_of(row, true);
+    out[2] = arrow_of(row, false);
+    out[3] = (MwuiNode){.kind = MWUI_VIEWPORT, .graphic_of = row->id, .cells = row->graphic};
     if (row->mode == GRAPHIC_ROW_SELECT) {
         out[0].pane = 1;
         out[0].hold = MWUI_HOLD_SPAN;
+        out[3].hold = MWUI_HOLD_CENTRE;
     }
-    out[1] = arrow_of(row, true);
-    out[2] = arrow_of(row, false);
 }
 
 MwuiCells GraphicRow_Caption(MwuiCells graphic, float x, float w, float h) {

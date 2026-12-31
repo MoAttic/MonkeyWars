@@ -2078,6 +2078,162 @@ static void check_bare_highlight(const MwuiTheme *theme, const UI_Assets *assets
     UI_SceneClearAll();
 }
 
+/** Gives the box of a draw. */
+static MwuiRect box_of_draw(const Draw *d)
+{
+    return (MwuiRect){d->dst.x, d->dst.y, d->dst.x + d->dst.w, d->dst.y + d->dst.h};
+}
+
+/** The most outlines and arrows a test of the outlines looks at. */
+enum { OUTLINES_MAX = 4 };
+
+/**
+ * Finds the outlines of the last picture, each of four gold sides drawn one after another.
+ * @param theme the theme
+ * @param out receives the box of each
+ * @return how many there are
+ */
+static int outlines_of(const MwuiTheme *theme, MwuiRect out[OUTLINES_MAX])
+{
+    uint8_t gold[4];
+    rgba_of(theme->color[MWUI_COLOR_GOLD], gold);
+    int sides = 0;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+        const Draw *d = &rec.log[i];
+        if (d->pixels || memcmp(d->color, gold, sizeof gold) != 0)
+            continue;
+        const int at = sides++ / 4;
+        Test_Check(at < OUTLINES_MAX, "the outlines fit");
+        const MwuiRect side = box_of_draw(d);
+        out[at] = sides % 4 == 1 ? side
+                                 : (MwuiRect){fminf(out[at].x0, side.x0), fminf(out[at].y0, side.y0), fmaxf(out[at].x1, side.x1),
+                                              fmaxf(out[at].y1, side.y1)};
+    }
+    Test_Check(sides % 4 == 0, "an outline has four sides");
+    return sides / 4;
+}
+
+/**
+ * Moves the pointer to a point of the page and draws it.
+ * @param assets the assets
+ * @param api the renderer
+ * @param x the point across in pixels
+ * @param y the point down in pixels
+ */
+static void point_at_px(const UI_Assets *assets, const MoTechRendererApi *api, float x, float y)
+{
+    static uint64_t serial = 1u << 24u;
+    MwuiAction action;
+    const MoTechPointerEvent move = {.serial = ++serial, .kind = MOTECH_POINTER_MOVE, .point = {x, y}};
+    Test_Check(UI_ScenePointer(&move, 640.0f, 480.0f, &action) == MOTECH_OK, "the pointer moves");
+    draw_again(assets, api);
+}
+
+/** Tells whether a box lies inside another and touches none of its edges. */
+static bool well_inside(MwuiRect in, MwuiRect out)
+{
+    return in.x0 > out.x0 && in.x1 < out.x1 && in.y0 > out.y0 && in.y1 < out.y1;
+}
+
+/**
+ * Checks the outlines of one selector: one around the whole control under the pointer, one more around an arrow while the pointer is on
+ * it, and none once the pointer leaves, a pad takes over or a notice lies over the page.
+ * @param theme the theme
+ * @param assets the assets, with the pictures of the archive
+ * @param api the renderer
+ * @param root the page, whose first child is the selector and whose only pictures are the two arrows
+ * @param id the row
+ */
+static void check_outlined(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api, const MwuiNode *root, int id)
+{
+    const UI_Scene scene = {.root = root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                            .design_h = theme->design_h, .focus_id = id, .text = words};
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page of a selector sets");
+    draw_again(assets, api);
+    MwuiRect outline[OUTLINES_MAX], arrow[2] = {0};
+    Test_Check(outlines_of(theme, outline) == 0, "a focus from a pad draws no outline");
+    const uint8_t *const art = UI_AssetsImage(assets, UI_ART_ARROW_LEFT)->rgba;
+    int arrows = 0;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+        if (rec.log[i].pixels == art && arrows++ < 2)
+            arrow[arrows - 1] = box_of_draw(&rec.log[i]);
+    Test_Check(arrows == 2 && arrow[0].x1 < arrow[1].x0, "it draws its two arrows");
+    UI_SceneRow row;
+    Test_Check(row_of(UI_LAYER_MENU, id, &row), "its row is listed");
+    const MwuiRect whole = {row.x0 * 640.0f, row.y0 * 480.0f, row.x1 * 640.0f, row.y1 * 480.0f};
+    const float middle = 0.5f * (whole.x0 + whole.x1), y = 0.5f * (arrow[0].y0 + arrow[0].y1);
+
+    point_at_px(assets, api, middle, y);
+    Test_Check(outlines_of(theme, outline) == 1, "between the arrows the whole control alone has an outline");
+    const MwuiRect frame = outline[0];
+    Test_Check(near(frame.x0, whole.x0, 0.51f) && near(frame.x1, whole.x1, 0.51f) && near(frame.y0, whole.y0, 0.51f) &&
+                   near(frame.y1, whole.y1, 0.51f),
+               "which runs along its edge");
+    for (int right = 0; right < 2; ++right) {
+        point_at_px(assets, api, 0.5f * (arrow[right].x0 + arrow[right].x1), y);
+        Test_Check(outlines_of(theme, outline) == 2, "on an arrow the control and that arrow have an outline each");
+        Test_Check(near(outline[0].x0, frame.x0, 0.01f) && near(outline[0].x1, frame.x1, 0.01f) && near(outline[0].y0, frame.y0, 0.01f) &&
+                       near(outline[0].y1, frame.y1, 0.01f),
+                   "the one of the control stays");
+        Test_Check(well_inside(outline[1], frame) && well_inside(arrow[right], outline[1]), "the other lies in it, around its arrow");
+        Test_Check(right ? outline[1].x0 > middle : outline[1].x1 < middle, "and on the side of that arrow");
+    }
+    UI_ScenePointerRest();
+    draw_again(assets, api);
+    Test_Check(outlines_of(theme, outline) == 0, "a pad that takes over clears both");
+    point_at_px(assets, api, middle, y);
+    point_at_px(assets, api, 320.0f, 470.0f);
+    Test_Check(outlines_of(theme, outline) == 0, "and so does the pointer over empty space");
+    point_at_px(assets, api, middle, y);
+    static const MwuiNode notice = {.kind = MWUI_PANEL, .min_w = 10.0f, .min_h = 10.0f};
+    UI_Scene over = scene;
+    over.root = &notice;
+    over.focus_id = 0;
+    Test_Check(open_scene(UI_LAYER_NOTICE, &over), "a notice opens over it");
+    draw_again(assets, api);
+    Test_Check(outlines_of(theme, outline) == 0, "a page under a notice shows none");
+    UI_SceneClearAll();
+}
+
+/**
+ * Checks the outlines under the pointer of a tab selector, of a choice, and of one with a button over its middle, as the small selectors
+ * of character select have. A choice with no arrows has none.
+ * @param theme the theme
+ * @param assets the assets, with the pictures of the archive
+ * @param api the renderer
+ */
+static void check_hover_outlines(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    enum { ROW = 421, TAKE };
+    static const MwuiNode tab[] = {{.kind = MWUI_TABS, .id = ROW, .text_key = "=TAB", .cells = {40, 40, 200, 16}}};
+    static const MwuiNode choice[] = {
+        {.kind = MWUI_CHOICE, .id = ROW, .bare = 1, .cells = {40, 40, 200, 16}},
+        {.kind = MWUI_IMAGE, .text_key = UI_ART_ARROW_LEFT, .fit = MWUI_FIT_STRETCH, .turns_back = ROW, .cells = {46, 43, 4, 10}},
+        {.kind = MWUI_IMAGE, .text_key = UI_ART_ARROW_RIGHT, .fit = MWUI_FIT_STRETCH, .turns_on = ROW, .cells = {230, 43, 4, 10}},
+    };
+    static const MwuiNode small[] = {
+        {.kind = MWUI_CHOICE, .id = ROW, .bare = 1, .cells = {40, 40, 40, 14}},
+        {.kind = MWUI_IMAGE, .text_key = UI_ART_ARROW_LEFT, .fit = MWUI_FIT_STRETCH, .turns_back = ROW, .cells = {42.2f, 43.3f, 3.4f, 7.4f}},
+        {.kind = MWUI_IMAGE, .text_key = UI_ART_ARROW_RIGHT, .fit = MWUI_FIT_STRETCH, .turns_on = ROW, .cells = {74.4f, 43.3f, 3.4f, 7.4f}},
+        {.kind = MWUI_BUTTON, .id = TAKE, .bare = 1, .turns_back = ROW, .press = MWUI_PRESS_KEEPS, .cells = {49, 40, 22, 14}},
+    };
+    static const MwuiNode pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(tab)},
+                                     {.kind = MWUI_PAGE, MWUI_CHILDREN(choice)},
+                                     {.kind = MWUI_PAGE, MWUI_CHILDREN(small)}};
+    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; ++i)
+        check_outlined(theme, assets, api, &pages[i], ROW);
+
+    static const MwuiNode bare = {.kind = MWUI_PAGE, .children = choice, .child_count = 1};
+    const UI_Scene scene = {.root = &bare, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                            .design_h = theme->design_h, .focus_id = ROW, .text = words};
+    MwuiRect outline[OUTLINES_MAX];
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page of a choice with no arrows sets");
+    point_at_px(assets, api, 0.5f * 640.0f, 48.0f * 480.0f / (float)MWUI_PAGE_ROWS);
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == ROW && outlines_of(theme, outline) == 0, "a choice that shows no arrows has no outline");
+    UI_SceneClearAll();
+}
+
 /** The parts of the highlight of one row as they were drawn, and the box they fill. */
 typedef struct Light {
     Draw part[96];
@@ -4090,6 +4246,7 @@ int main(void)
     Test_Check(saw_glyph_alpha && !saw_opaque_glyph, "a label node draws its glyphs at its alpha");
     UI_SceneClearAll();
 
+    check_hover_outlines(theme, assets, &api);
     keycap_page(assets, &api);
 
     UI_AssetsFree(assets);

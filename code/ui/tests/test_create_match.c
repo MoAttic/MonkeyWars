@@ -2414,14 +2414,16 @@ static void check_steel(const UI_Assets *assets) {
     Test_Check(fabsf((wide.x1 - wide.x0) - 1920.0f) <= 2.0f, "a console page stops widening at 16:9");
 }
 
-/** Checks the selector of what is chosen for a bot: left and right turn it, a press in its middle takes it and one at its ends turns it,
- * and a secondary press turns it back anywhere. */
+/** Checks the selector of what is chosen for a bot: left and right turn it, a press in its middle takes it and one at its ends turns it.
+ * A secondary press turns it back, save at its right end, where it does nothing. The pointer brings an outline of the whole plate, and at
+ * an end one of the arrow. */
 static void check_choice(const UI_Assets *assets, int bot, MwuiRect bay) {
     static constexpr float ROUNDING = 2.0f; /* a 3D box ends on whole pixels inside its bay */
+    enum { OUTLINE = 0xEE9C00, SIDES = 4 };
     static const SelectStep steps[] = {SELECT_STEP_LEVEL, SELECT_STEP_SKIN, SELECT_STEP_TEAM};
     const int choice = UI_SELECT_ID_CHARACTER_ROW + bot, take_row = UI_SELECT_ID_CHARACTER_TAKE + bot;
     UI_SceneRow row, middle;
-    MwuiRect plate;
+    MwuiRect plate, found;
     const int hand = s_drives[0];
     s_drives[0] = bot;
     for (size_t i = 0; i < sizeof steps / sizeof steps[0]; i++) {
@@ -2434,6 +2436,7 @@ static void check_choice(const UI_Assets *assets, int bot, MwuiRect bay) {
                    "along the foot of the window");
         memset(&s_drawn, 0, sizeof s_drawn);
         s_words_in = (MwuiRect){row.x0 * 1920.0f, row.y0 * 1080.0f, row.x1 * 1920.0f, row.y1 * 1080.0f};
+        const MwuiRect around = {s_words_in.x0 - 1.0f, s_words_in.y0 - 1.0f, s_words_in.x1 + 1.0f, s_words_in.y1 + 1.0f};
         Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && fills_in(bay, CHOICE_PLATE, &plate) == 1, "one selector draws");
         Test_Check((s_drawn.words.x1 > s_drawn.words.x0) == (steps[i] != SELECT_STEP_TEAM), "with a word, or the signs of the teams");
         for (int way = 0; way < 2; way++) {
@@ -2445,11 +2448,18 @@ static void check_choice(const UI_Assets *assets, int bot, MwuiRect bay) {
             (void)point_with(MOTECH_POINTER_RELEASE, end, level);
             Test_Check(turned.kind == MWUI_ACT_ADJUST && turned.id == choice && turned.delta == (way == 0 ? -1 : 1), "and so does the pointer at an end");
             const MwuiAction back = point_with(MOTECH_POINTER_BACK, end, level);
-            Test_Check(back.kind == MWUI_ACT_ADJUST && back.id == choice && back.delta == -1, "a secondary press on either arrow turns it back");
+            Test_Check(way == 0 ? back.kind == MWUI_ACT_ADJUST && back.id == choice && back.delta == -1 : back.kind == MWUI_ACT_NONE,
+                       "a secondary press turns it back on the left arrow and does nothing on the right one");
+            memset(&s_drawn, 0, sizeof s_drawn);
+            Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && fills_in(around, OUTLINE, &found) == 2 * SIDES,
+                       "the plate and the arrow under the pointer have an outline each");
         }
         const float across = 0.5f * (middle.x0 + middle.x1), down = 0.5f * (middle.y0 + middle.y1);
         const MwuiAction back = point_with(MOTECH_POINTER_BACK, across, down);
-        Test_Check(back.kind == MWUI_ACT_ADJUST && back.id == choice && back.delta == -1, "and so does one between them");
+        Test_Check(back.kind == MWUI_ACT_ADJUST && back.id == choice && back.delta == -1, "between them it turns it back");
+        memset(&s_drawn, 0, sizeof s_drawn);
+        Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && fills_in(around, OUTLINE, &found) == SIDES,
+                   "and there the plate alone has an outline");
         const MwuiAction taken = click_button(across, down);
         Test_Check(taken.kind == MWUI_ACT_ACTIVATE && taken.id == take_row, "the pointer takes it in the middle");
         Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ACTIVATE && s_action.id == choice, "and accept anywhere");
@@ -2670,13 +2680,16 @@ static void arrows_of(const UI_Assets *assets, MwuiRect *left, MwuiRect *right) 
     *right = s_drawn.span[picture_of(UI_ART_ARROW_RIGHT)];
 }
 
-/** Presses a row on its left arrow, on its value and on its right arrow: back, on and on. */
-static void check_presses(int id, MwuiRect left, MwuiRect right) {
+/** Presses a row on its left arrow, on its value and on its right arrow: back, on and on. A row that picks is accepted on its value. */
+static void check_presses(int id, MwuiRect left, MwuiRect right, bool picks) {
     const float y = (left.y0 + left.y1) * 0.5f / 1080.0f;
     const float at[] = {left.x0 - 8.0f, (left.x0 + left.x1) * 0.5f, left.x1 + 8.0f, (left.x0 + right.x1) * 0.5f, (right.x0 + right.x1) * 0.5f};
     for (size_t i = 0; i < sizeof at / sizeof at[0]; i++) {
         const MwuiAction action = press_at(at[i] / 1920.0f, y);
-        Test_Check(action.kind == MWUI_ACT_ADJUST && action.id == id && action.delta == (i < 3 ? -1 : 1),
+        (void)point_with(MOTECH_POINTER_RELEASE, at[i] / 1920.0f, y);
+        const bool accepts = picks && i == 3;
+        Test_Check(action.kind == (accepts ? MWUI_ACT_ACTIVATE : MWUI_ACT_ADJUST) && action.id == id, "a press on a selector reaches it");
+        Test_Check(accepts || action.delta == (i < 3 ? -1 : 1),
                    "on and near the left arrow a press turns back, on the value and the right arrow it turns on");
     }
 }
@@ -2692,7 +2705,7 @@ static void check_page_arrows(const UI_Assets *assets) {
         open_page(MATCH_SCREEN_MODE);
         arrows_of(assets, &left[i], &right[i]);
         Test_Check(same_box(left[i], left[0], 0.01f) && same_box(right[i], right[0], 0.01f), "no title moves the arrows");
-        check_presses(MATCH_ROW_MODE, left[i], right[i]);
+        check_presses(MATCH_ROW_MODE, left[i], right[i], true);
     }
     set_match();
 }
@@ -2739,7 +2752,7 @@ static void check_arrows_and_closing(const UI_Assets *assets) {
         Test_Check(UI_ScreenRefresh(TAB_SCREEN) == MOTECH_OK, "the name changes");
         arrows_of(assets, &now_left, &now_right);
         Test_Check(same_box(now_left, left, 0.01f) && same_box(now_right, right, 0.01f), "and the arrows stand still");
-        check_presses(1, now_left, now_right);
+        check_presses(1, now_left, now_right, false);
     }
     k_tab_rows[0].text_key = "=CONTROLLER 1";
     open_page(PAUSE_PANEL_SCREEN);

@@ -97,11 +97,12 @@ MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInp
  * that picks or keeps, as MwuiPress says, is marked in nav->marked and leaves the focus alone, and a click on a row that picks
  * and is not focused answers FOCUS. A primary press and release on one button or text entry row focuses it and answers ACTIVATE. A press or drag on
  * the track of a slider focuses it and answers LEVEL with the fraction of the track, and a press just beside the track sets the
- * end it is next to. A press on the left arrow of a choice or tab row, inside mwui_back_zone, focuses it and answers ADJUST
- * by minus one, and a press anywhere else on the row answers ADJUST by one. A wheel over a slider, choice or tab row focuses it
+ * end it is next to. A press on a choice or tab row focuses it and answers by its MwuiPart: ADJUST by minus one on the left arrow
+ * and by one on the right arrow. Between them a row that is stepped through answers ADJUST by one, and one that picks answers ACTIVATE
+ * on its words and its graphic and turns nothing beside them. A wheel over a slider, choice or tab row focuses it
  * and answers ADJUST by the sign of the wheel, a wheel over a button that takes wheels answers ADJUST too, and over any other
- * row it answers NONE. A secondary press anywhere on a choice or tab row focuses it and answers ADJUST by minus one, on a button
- * that names one in turns_back it answers for that one, and off those rows it answers BACK. Every serial is consumed once.
+ * row it answers NONE. A secondary press on a choice or tab row focuses it and answers ADJUST by minus one, save on its right
+ * arrow, where it answers NONE and changes nothing. On a button that names one in turns_back it answers for that one, and off those rows it answers BACK. Every serial is consumed once.
  *
  * theme and scale give the track of a slider: the right edge of its row less the padding, slider_w wide, all in the
  * target's pixels. The answer is written to *out, NONE when the event made no action.

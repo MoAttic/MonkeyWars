@@ -633,8 +633,32 @@ static void glass_panel(void)
                "glass never passes the widest a panel grows");
 }
 
+/** The outline of an arrow has its room around the arrow, stands inside the outline of the whole row with a line free between the two,
+ * and is the mirror of the one at the other end. */
+static void arrow_outlines(void)
+{
+    static const float scales[] = {1.0f, 1.5f, 3.0f, 4.5f, 9.0f};
+    for (size_t i = 0; i < sizeof scales / sizeof scales[0]; i++) {
+        const float s = scales[i], line = mwui_outline_line(s), room = MWUI_OUTLINE_ROOM * s;
+        Test_Check(line >= 1.0f && near(line, roundf(line)) && fabsf(line - MWUI_OUTLINE_LINE * s) <= 0.5f + 1e-3f, "a line is whole pixels");
+        const MwuiRect row = {10.0f, 20.0f, 10.0f + 160.0f * s, 20.0f + 16.0f * s};
+        const MwuiRect left = {row.x0 + 6.0f * s, row.y0 + 5.0f * s, row.x0 + 9.0f * s, row.y1 - 5.0f * s};
+        const MwuiRect right = {row.x1 - 9.0f * s, left.y0, row.x1 - 6.0f * s, left.y1};
+        const MwuiRect a = mwui_arrow_outline(row, left, s), b = mwui_arrow_outline(row, right, s);
+        Test_Check(near(left.x0 - a.x0, room) && near(a.x1 - left.x1, room) && near(left.y0 - a.y0, room) && near(a.y1 - left.y1, room),
+                   "the outline has its room on every side of the arrow");
+        Test_Check(near(a.x0 - row.x0, row.x1 - b.x1) && near(a.x1 - row.x0, row.x1 - b.x0) && near(a.y0, b.y0) && near(a.y1, b.y1),
+                   "both arrows have the same one");
+        const MwuiRect tight = {row.x0 + 0.5f, row.y0, row.x0 + 4.0f * s, row.y1};
+        const MwuiRect held = mwui_arrow_outline(row, tight, s);
+        Test_Check(near(held.x0, row.x0 + 2.0f * line) && near(held.y0, row.y0 + 2.0f * line) && near(held.y1, row.y1 - 2.0f * line),
+                   "an arrow at the edge keeps its outline off the one of the row");
+    }
+}
+
 int main(void)
 {
+    arrow_outlines();
     page_cells();
     square_page();
     growing_page();

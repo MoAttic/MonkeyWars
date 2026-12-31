@@ -139,6 +139,7 @@ static void build_arrows(int row, MwuiCells box, ArrowSize size, const MwuiHold 
     out[0] = page_picture(UI_ART_ARROW_LEFT, (MwuiCells){box.x, y, size.w, size.h}, ARROW_ALPHA_IDLE);
     out[1] = page_picture(UI_ART_ARROW_RIGHT, (MwuiCells){box.x + box.w - size.w, y, size.w, size.h}, ARROW_ALPHA_IDLE);
     out[0].turns_back = row;
+    out[1].turns_on = row;
     for (int i = 0; i < 2; i++) {
         out[i].id = row;
         out[i].hold = hold[i];
@@ -253,7 +254,8 @@ static MwuiNode mode_choice(void) {
                                          .cells = GraphicRow_Caption(head, 97.0f, 173.0f, 18.0f)}, MWUI_HOLD_CENTRE);
     if (turns) {
         nodes[count++] = on_glass((MwuiNode){.kind = MWUI_CHOICE, .id = MATCH_ROW_SIDES, .bare = 1, .bar = MWUI_BAR_CURSOR,
-                                             .say = MWUI_SAY_PRESS, .step = &steps[1], .cells = k_sides_box}, MWUI_HOLD_CENTRE);
+                                             .say = MWUI_SAY_PRESS, .picks = 1, .step = &steps[1], .cells = k_sides_box},
+                                  MWUI_HOLD_CENTRE);
         build_arrows(MATCH_ROW_SIDES, k_sides_box, k_sides_arrow, k_middle, &nodes[count]);
         count += 2;
     }

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The Graphic Row Selector: a row left and right turn, which shows a graphic between two arrows and a caption under it, all in
- * one box that takes the cursor and the highlight. The headcount counts warriors with it and the mode page picks a mode.
+ * one box that takes the cursor and the highlight. A press on an arrow turns it and one on the graphic or the caption accepts it. The
+ * headcount counts warriors with it and the mode page picks a mode.
  */
 #ifndef UI_SCREENS_GRAPHIC_ROW_H
 #define UI_SCREENS_GRAPHIC_ROW_H
@@ -28,19 +29,19 @@ typedef struct GraphicRow {
     int id;
     const MwuiStep *step;   /* where the directions lead from the row */
     MwuiCells box;          /* what takes the cursor and the highlight */
-    MwuiCells graphic;      /* what the arrows stand beside */
+    MwuiCells graphic;      /* what the arrows stand beside, and what a press accepts the row on */
     float left, right;      /* the left edges of the two arrows */
     float arrow_w, arrow_h; /* the size of an arrow */
     bool takes, adds;       /* a counter alone: whether the left and the right arrow have something to do */
 } GraphicRow;
 
-/** The nodes GraphicRow_Build writes: the box and the two arrows. */
-enum { GRAPHIC_ROW_NODES = 3 };
+/** The nodes GraphicRow_Build writes: the box, the two arrows and the bound of the graphic. */
+enum { GRAPHIC_ROW_NODES = 4 };
 
 /**
- * Builds the box of a row and its arrows.
+ * Builds the box of a row, its arrows and the bound of its graphic, which draws nothing.
  * @param row The row.
- * @param out Receives the box, the left arrow and the right one.
+ * @param out Receives the box, the left arrow, the right one and the bound.
  */
 void GraphicRow_Build(const GraphicRow *row, MwuiNode out[GRAPHIC_ROW_NODES]);
 

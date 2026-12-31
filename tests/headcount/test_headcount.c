@@ -343,9 +343,13 @@ static MwuiAction point(MwuiNav *nav, MoTechPointerEventKind kind, float x, floa
     return action;
 }
 
-/** A click on the row in force, on either step: left adds a warrior and right takes one away wherever it lands, on the slots, between
- * them and on every edge of the count. A left click on an arrow turns the way it points. A hover anywhere on the row lights it. Past
- * the reach of the row, and in the middle of the count of the humans while the bots turn, the pointer finds no row. */
+/** What a left click on a place of the row does beside turning it by minus one or one. */
+enum { NOTHING = 0, ACCEPTS = 2 };
+
+/** A click on the row in force, on either step. A left click on an arrow turns the way it points, on the slots and on every edge of the
+ * count it accepts the row, and on the bare steel beside the slots it does nothing. A right click takes a warrior away wherever it lands
+ * but on the right arrow, where it does nothing. A hover anywhere on the row lights it. Past the reach of the row, and in the middle of
+ * the count of the humans while the bots turn, the pointer finds no row. */
 static void check_clicks(HeadcountStep step) {
     const HeadcountLimits limits = Headcount_MatchLimits(8);
     const bool bots = step == HEADCOUNT_STEP_BOTS;
@@ -358,14 +362,14 @@ static void check_clicks(HeadcountStep step) {
         int left_click;
     } places[] = {{0.5f * (left.x0 + left.x1), 0.5f * (left.y0 + left.y1), -1},
                   {0.5f * (right.x0 + right.x1), 0.5f * (right.y0 + right.y1), 1},
-                  {0.5f * (slot.x0 + slot.x1), 0.5f * (slot.y0 + slot.y1), 1},
-                  {960.0f, 0.5f * (words.y0 + words.y1), 1},
-                  {960.0f, words.y0 + 2.0f, 1},
-                  {960.0f, words.y1 - 2.0f, 1},
-                  {words.x0 + 4.0f, 0.5f * (words.y0 + words.y1), 1},
-                  {whole.x0 + 4.0f, whole.y0 + 4.0f, 1},
-                  {whole.x1 - 4.0f, whole.y1 - 4.0f, 1},
-                  {0.5f * (left.x0 + left.x1), whole.y1 - 4.0f, 1}};
+                  {0.5f * (slot.x0 + slot.x1), 0.5f * (slot.y0 + slot.y1), ACCEPTS},
+                  {960.0f, 0.5f * (words.y0 + words.y1), ACCEPTS},
+                  {960.0f, words.y0 + 2.0f, ACCEPTS},
+                  {960.0f, words.y1 - 2.0f, ACCEPTS},
+                  {words.x0 + 4.0f, 0.5f * (words.y0 + words.y1), ACCEPTS},
+                  {whole.x0 + 4.0f, whole.y0 + 4.0f, NOTHING},
+                  {whole.x1 - 4.0f, whole.y0 + 4.0f, NOTHING},
+                  {0.5f * (left.x0 + left.x1), whole.y1 - 4.0f, ACCEPTS}};
     for (size_t i = 0; i < sizeof places / sizeof places[0]; i++) {
         MwuiNav nav;
         mwui_nav_init(&nav, s_boxes, s_box_count);
@@ -375,11 +379,18 @@ static void check_clicks(HeadcountStep step) {
         static const MoTechPointerEventKind clicks[] = {MOTECH_POINTER_PRESS, MOTECH_POINTER_BACK};
         for (size_t click = 0; click < sizeof clicks / sizeof clicks[0]; click++) {
             HeadcountChoice choice = {limits, start, step};
+            const bool on_right = places[i].left_click == 1;
+            const int right_click = on_right ? NOTHING : -1;
+            const int want = clicks[click] == MOTECH_POINTER_PRESS ? places[i].left_click : right_click;
             action = point(&nav, clicks[click], places[i].x, places[i].y);
-            Test_Check(Headcount_Act(&choice, &action), "a click on it turns it");
+            if (want == NOTHING || want == ACCEPTS) {
+                Test_Check(action.kind == (want == ACCEPTS ? MWUI_ACT_ACTIVATE : MWUI_ACT_NONE) && action.id == (on_right ? 0 : row),
+                           "a click on the slots or the count accepts the row, and one beside them turns nothing");
+                continue;
+            }
+            Test_Check(Headcount_Act(&choice, &action), "a click on an arrow and a right click turn it");
             const int turned = bots ? choice.count.bots - start.bots : choice.count.humans - start.humans;
-            Test_Check(turned == (clicks[click] == MOTECH_POINTER_PRESS ? places[i].left_click : -1),
-                       "left adds one, right takes one away and an arrow goes its own way");
+            Test_Check(turned == want, "right takes one away and an arrow goes its own way");
         }
     }
     const MwuiRect humans = count_of(2, "HUMAN")->rect;

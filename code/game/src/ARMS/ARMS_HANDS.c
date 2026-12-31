@@ -234,6 +234,7 @@ static void spend(SharedPlayer *player, const Arm *arm, WeaponHeld *held, s32 be
  */
 static void discharge(SharedPlayer *player, Arm *arm, ArmsSeat *seat, uint32_t m, float power) {
     Arms_Fire(player, arm, m, power);
+    Fighter_Fired(player, (int)m + 1);
     recoil(player, seat, &arm->spec->modes[m]);
     seat->clip = m == 1 && arm->spec->views[PACK_DETAIL_HIGH].clips[PACK_VIEW_ALT_FIRE].frames != 0 ? PACK_VIEW_ALT_FIRE : PACK_VIEW_FIRE;
     seat->clock = 0.0f;

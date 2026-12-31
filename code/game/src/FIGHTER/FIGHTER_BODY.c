@@ -26,6 +26,7 @@
 #include "COMMON/WORLD.H"
 #include "MENU/GFX/COMBINE_CONFIGUREPRIMITIVERENDERFLAGS.H"
 #include "PORT/FIGHTER_BODY.H"
+#include "WEAPONS/WEAPON_RACK.H"
 #include "PORT/FIGHTER_FALLEN.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_AUDIO.H"
@@ -70,6 +71,7 @@ static constexpr uint32_t CLIMB_BITS = 0x2000u; /* of the motion state */
 static constexpr uint32_t SWIM_BITS = 0x1000u;
 static constexpr float LONGEST_STEP = 0.25f;  /* a fighter that was not drawn for a while does not rush to catch up */
 static constexpr float HALF_TURN = 3.14159265f;
+static constexpr float SWING_LEAN = 0.78539816f; /* 45 degrees: a blade in a fist that swings, over the line of the hand */
 /* The place of a gun model that the right hand of a base body holds, in the units of the model: the middle of the wrists of
  * the base bodies. Every gun of the game is made for it. The barrel runs from there along -z, and -y of the model is up. */
 static constexpr CVector3 GUN_GRIP = {-12.0f, 0.0f, 72.0f};
@@ -93,8 +95,9 @@ typedef struct Seat {
     CacheResourceNode node;
     int number;
     uint32_t frame;
-    s32 health, gun_state, animation;
+    s32 health;
     uint32_t shots, hurts;
+    WeaponAttack attack; /* the last one that shots counts */
     uint32_t block[4];
     Record gun[PART_BONES], flag[PART_BONES];
 } Seat;
@@ -433,8 +436,6 @@ static void wear(SharedPlayer *player, Seat *seat, int number, const Look *look)
     seat->player = player;
     seat->frame = g_gameFrameCounter;
     seat->health = player->health;
-    seat->gun_state = (uint8_t)player->weapon.behavior.state;
-    seat->animation = player->animationId;
 }
 
 /* Makes a player whose look does not load the base character it plays as, by name too, so its body, its voice and its name are of one
@@ -532,13 +533,16 @@ static void write_part(Record out[PART_BONES], float matrix[16]) {
         memcpy(out[i], out[0], sizeof(Record));
 }
 
-/* The matrix of the gun in the hand of a look. The weapon tag holds the grip, its +z is the way of the barrel and its +y is up.
+/* The matrix of the gun in the hand of a look. The weapon tag holds the grip, its +z is the way of the barrel and its +y is up. A fist
+ * holds a blade across the hand and not along it, so a weapon that swings leans up from +z toward +y.
  * The base bone gives the size alone, for its turn belongs to the arms of the base body, which nobody sees. As on the
  * cartridge, the matrix turns all three axes of the model over. */
 static void gun_matrix(float out[16], const LevelActor *actor, const Look *look, const MoTechPose *joints,
-                       const float world[16]) {
+                       const float world[16], float fist) {
+    const float half = fist * SWING_LEAN * 0.5f;
     MoTechPose tag;
     FighterRig_Tag(look->rig, joints, PACK_TAG_WEAPON, &tag);
+    tag.rotation = motech_quat_mul(tag.rotation, motech_quat(-sinf(half), 0.0f, 0.0f, cosf(half)));
     base_bone(out, actor, BASE_GUN_BONE);
     const float size = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]) / (f32)FIGHTER_UNITS_PER_METRE;
     const CVector3 at = apply(world, tag.position);
@@ -636,24 +640,28 @@ static bool fire_animation(s32 id) {
     }
 }
 
+void Fighter_Fired(SharedPlayer *player, int mode) {
+    if (player->record->look == 0)
+        return;
+    const WeaponRecord *weapon = Weapon_Info(player, player->selectedWeapon);
+    if (weapon == NULL || mode < 1 || mode > (int)(sizeof weapon->attacks / sizeof weapon->attacks[0]))
+        G_Fatal("Fighter: weapon %d of player %d has no mode %d", player->selectedWeapon, player->playerIndex, mode);
+    Seat *seat = seat_of(player);
+    seat->attack = weapon->attacks[mode - 1];
+    seat->shots++;
+}
+
 static void step_pose(Seat *seat, float seconds) {
     const SharedPlayer *player = seat->player;
-    const s32 gun = (uint8_t)player->weapon.behavior.state;
-    const s32 animation = player->animationId;
-    const bool gun_fired = gun == GUN_FIRING && seat->gun_state != GUN_FIRING;
-    const bool arm_fired = animation != seat->animation && fire_animation(animation);
-    if (gun_fired || arm_fired)
-        seat->shots++;
     if (player->health < seat->health)
         seat->hurts++;
-    seat->gun_state = gun;
-    seat->animation = animation;
     float along, side;
     ground_speed(player, &along, &side);
     const FighterInput input = {.along = along, .side = side, .pitch = player->pitch, .grounded = player->onGround != 0,
                                 .climbing = ((uint32_t)player->actor.motionState & CLIMB_BITS) != 0,
                                 .swimming = ((uint32_t)player->actor.motionState & SWIM_BITS) != 0,
-                                .dead = player->health == 0, .shots = seat->shots, .hurts = seat->hurts};
+                                .dead = player->health == 0, .shots = seat->shots, .hurts = seat->hurts,
+                                .attack = (Pack_Attack)seat->attack.move, .attack_seconds = seat->attack.seconds};
     if (FighterPose_Step(seat->pose, &input, seconds) != MOTECH_OK)
         G_Fatal("Fighter: the pose of character %d did not step", seat->number);
 }
@@ -680,7 +688,7 @@ bool Fighter_BodyOf(SharedPlayer *player, FighterBody *out) {
     const MoTechPose *joints = shown(seat, world);
     write_body(seat->body, look, joints, world);
     float part[16];
-    gun_matrix(part, &player->actor, look, joints, world);
+    gun_matrix(part, &player->actor, look, joints, world, FighterPose_Fist(seat->pose));
     write_part(seat->gun, part);
     const CVector3 flag = tag_place(look, joints, world, PACK_TAG_FLAG);
     base_bone(part, &player->actor, BASE_FLAG_BONE); /* the flag keeps the turn and the size of its bone */
@@ -704,7 +712,7 @@ CVector3 Fighter_GunPlace(const LevelActor *actor, int bone, CVector3 place) {
         const Look *look = s_looks[seat->number - PACK_CHARACTER_FIRST];
         float world[16], base[16], gun[16];
         const MoTechPose *joints = shown(seat, world);
-        gun_matrix(gun, actor, look, joints, world);
+        gun_matrix(gun, actor, look, joints, world, FighterPose_Fist(seat->pose));
         base_bone(base, actor, BASE_GUN_BONE);
         /* The three axes of a bone are square to each other and of one length, so a product with each gives the way back. */
         const float off[3] = {place.x - base[12], place.y - base[13], place.z - base[14]};

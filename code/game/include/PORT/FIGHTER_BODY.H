@@ -31,6 +31,8 @@ typedef struct FighterBody {
 } FighterBody;
 /* The picture of a player in this built frame. False for a base character and for one that wears the frag tag body. */
 bool Fighter_BodyOf(struct SharedPlayer *player, FighterBody *out);
+/* An attack leaves the weapon in the hands of a player, in its mode 1 or 2. The look makes the move of its class once for each. */
+void Fighter_Fired(struct SharedPlayer *player, int mode);
 /* Where a place on the gun of the base body, bone 16, lies on the gun of the look. The same place for any other bone and for a
  * base character. */
 CVector3 Fighter_GunPlace(const struct LevelActor *actor, int bone, CVector3 place);

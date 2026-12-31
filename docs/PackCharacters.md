@@ -28,8 +28,14 @@ may come apart, a gib sheet (`motech.gibs/1`).
 The joints of the rig stand straight, with the head up and the face to +z. Each ragdoll bone names its joint of a body, such as
 `knee`, and gets a box around the skin it carries. [Ragdolls](Ragdolls.md) says how a body falls. The named
 moves are `portrait`, `idle_breath`, `run`, `run_back`, `strafe_left`, `strafe_right`, `jump`, `climb`, `swim_idle`,
-`swim_forward`, `shoot`, `pain` and `death`. `portrait` is the preview's move. A source move without a name is `move-`
-and four digits. A character that lacks a named move holds its first one.
+`swim_forward`, `shoot`, `swing`, `stab`, `throw`, `pain` and `death`. `portrait` is the preview's move. A source move without a name
+is `move-` and four digits. A character that lacks a named move is refused with the name of it.
+
+`shoot` is the kick of a gun and adds to the upper body. `swing`, `stab` and `throw` are whole poses that take the upper body over for
+their length and give it back, while the legs go on. The weapon says which of the four an attack plays
+([Attacks](ModPackWeapons.md#attacks)). A hit falls as the attack starts, so let the blow land within the first fifth of a second.
+A fist holds a blade across the hand, so in `swing` the weapon leans 45 degrees from +z of `tag_weapon` toward its +y. In `stab` and
+`throw` it stays along +z.
 
 All files are right handed with y up, as glTF is: the character faces +z, its left hand at +x. The rig has the tags
 `tag_weapon`, `tag_muzzle`, `tag_head`, `tag_chest` and `tag_flag`, each with the character's axes in the first frame

@@ -22,6 +22,11 @@ bool Fighter_BodyOf(struct SharedPlayer *player, FighterBody *out) {
     return false;
 }
 
+void Fighter_Fired(struct SharedPlayer *player, int mode) {
+    (void)player;
+    (void)mode;
+}
+
 CVector3 Fighter_GunPlace(const struct LevelActor *actor, int bone, CVector3 place) {
     (void)actor;
     (void)bone;

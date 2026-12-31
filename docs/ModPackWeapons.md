@@ -10,7 +10,8 @@ The weapon part of the [mod pack standard](ModPackStandard.md). An entry of `wea
 [motech.weapon.1.schema.json](../code/assets/schemas/motech.weapon.1.schema.json). The weapon is offered on the Weapon
 Loadout page, drawn by Quickmatch and carried by bots. Its sounds stand in the cue table under the owner kind `weapon`.
 
-The fields of `motech.weapon/1` are frozen for 1.1. No field or word that adds firing behavior joins them.
+The fields of `motech.weapon/1` are frozen for 1.1. No field or word that adds firing behavior joins them. `attack` changes how the
+body of a fighter moves and nothing about a hit.
 
 An optional field without a value is left out. `null` stands for nothing and is refused. A weapon without rounds has the
 `ammo_pool` `none`, not a missing one.
@@ -135,6 +136,7 @@ leaves when its rounds are too few for a shot. A weapon of a `power_pickup` pool
 |---|---|
 | `kind` | `hitscan`, `projectile`, `beam`, `melee`, `homing` or `explosive` |
 | `trigger` | `single` fires once a press, `auto` while held, `spin` while held after `windup`, `charge` as it is let go, with the damage in the share of `windup` that was held |
+| `attack` | the move of the body: `swing`, `stab` or `throw`, see [Attacks](#attacks). Without it the mode is a shot |
 | `damage` | health points of one pellet or projectile, and of a beam in one `interval` |
 | `head_multiplier`, `limb_multiplier` | the factors on the head and on arms and legs |
 | `interval`, `windup` | seconds between two shots, and seconds to wind up, 0 for `single` and `auto` |
@@ -151,6 +153,23 @@ for a boomerang and for `homing`, which follows the foe nearest to its way withi
 splash of a weapon never hurts the one who fired it.
 
 A fighter has 100 health points. Keep the feel of the source game and tune the damage to that.
+
+## Attacks
+
+`attack` groups the weapons by how a body uses them. A fighter brings one [move](PackCharacters.md) for each class, so every fighter
+uses every weapon of the class, whatever pack each comes from.
+
+| `attack` | Move | For |
+|---|---|---|
+| `swing` | the weapon sweeps across the body | blades, axes, clubs and claws |
+| `stab` | the weapon is thrust ahead | spears and what hurts with its point alone |
+| `throw` | the arm goes back over the shoulder and forward | what leaves the hand itself, as a boomerang or a grenade does |
+
+- A `melee` mode is a `swing` or a `stab`, and it has to say which.
+- A boomerang is a `throw`. Another `projectile`, `homing` or `explosive` mode may be one. A gun and a bow are not.
+- A `hitscan` or `beam` mode has no `attack`.
+
+A move that lasts longer than `interval` plays faster, so it is over by the next attack.
 
 ## Bots
 

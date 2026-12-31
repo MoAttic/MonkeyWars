@@ -168,6 +168,63 @@ static void upper_body(FighterPose *pose) {
     CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_ARM].rotation, 0), 0.0f));
 }
 
+/* Each class of attack plays its own move over the upper body once, and the legs keep theirs. */
+static void strikes(FighterPose *pose) {
+    static const struct {
+        Pack_Attack attack;
+        int axis;
+        float turn;
+    } moves[] = {{PACK_ATTACK_SWING, 1, 0.8f}, {PACK_ATTACK_STAB, 2, 0.6f}, {PACK_ATTACK_THROW, 0, -1.2f}};
+    FighterInput input = STANDING;
+    const MoTechPose *joints = FighterPose_Joints(pose);
+    for (size_t i = 0; i < sizeof(moves) / sizeof(*moves); i++) {
+        input = STANDING;
+        input.shots = 1;
+        input.attack = moves[i].attack;
+        (void)after(pose, input, 0.01f);
+        CHECK(near(turn(joints[FIXTURE_ARM].rotation, moves[i].axis), 0.0f)); /* it eases in */
+        CHECK(FighterPose_Step(pose, &input, 0.1f) == MOTECH_OK);
+        CHECK(near(turn(joints[FIXTURE_ARM].rotation, moves[i].axis), moves[i].turn));
+        CHECK(near(turn(joints[FIXTURE_LEG_RIGHT].rotation, 0), 0.0f));
+        /* a blade that swings leans up in the fist. What is thrust or thrown lies in the hand as a gun does */
+        CHECK(near(FighterPose_Fist(pose), moves[i].attack == PACK_ATTACK_SWING ? 1.0f : 0.0f));
+        CHECK(FighterPose_Step(pose, &input, 0.2f) == MOTECH_OK); /* the clip lasts 3 of 8 of a second */
+        CHECK(near(turn(joints[FIXTURE_ARM].rotation, moves[i].axis), moves[i].turn));
+        CHECK(FighterPose_Step(pose, &input, 0.2f) == MOTECH_OK);
+        CHECK(near(turn(joints[FIXTURE_ARM].rotation, moves[i].axis), 0.0f));
+        CHECK(near(FighterPose_Fist(pose), 0.0f));
+    }
+
+    /* a move that is longer than the time to the next attack is over by then */
+    input = STANDING;
+    input.shots = 1;
+    input.attack = PACK_ATTACK_SWING;
+    input.attack_seconds = 0.1f;
+    (void)after(pose, input, 0.01f);
+    CHECK(FighterPose_Step(pose, &input, 0.05f) == MOTECH_OK);
+    CHECK(near(turn(joints[FIXTURE_ARM].rotation, 1), 0.8f));
+    CHECK(FighterPose_Step(pose, &input, 0.06f) == MOTECH_OK);
+    CHECK(near(turn(joints[FIXTURE_ARM].rotation, 1), 0.0f));
+    input.shots = 2; /* and the next one starts at once */
+    CHECK(FighterPose_Step(pose, &input, 0.01f) == MOTECH_OK);
+    CHECK(FighterPose_Step(pose, &input, 0.05f) == MOTECH_OK);
+    CHECK(near(turn(joints[FIXTURE_ARM].rotation, 1), 0.8f));
+
+    /* pain lies over a swing */
+    input.attack_seconds = 0.0f;
+    input.hurts = 1;
+    (void)after(pose, input, 0.01f);
+    CHECK(FighterPose_Step(pose, &input, 0.15f) == MOTECH_OK);
+    CHECK(near(turn(joints[FIXTURE_ARM].rotation, 1), 0.0f));
+    CHECK(near(turn(joints[FIXTURE_CHEST].rotation, 0), 0.4f));
+
+    input.attack = PACK_ATTACK_COUNT;
+    CHECK(FighterPose_Step(pose, &input, 0.01f) == MOTECH_ERR_INVALID);
+    input.attack = PACK_ATTACK_SWING;
+    input.attack_seconds = -1.0f;
+    CHECK(FighterPose_Step(pose, &input, 0.01f) == MOTECH_ERR_INVALID);
+}
+
 static void aim_and_portrait(const FighterRig *rig, FighterPose *pose) {
     FighterInput input = STANDING;
     input.pitch = 0.5f;
@@ -361,6 +418,7 @@ int main(void) {
     stride(pose);
     ladder_and_water(pose);
     upper_body(pose);
+    strikes(pose);
     aim_and_portrait(rig, pose);
     dies(pose);
     death_and_refusals(api, &fixture, rig, pose);

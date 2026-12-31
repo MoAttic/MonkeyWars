@@ -2,9 +2,10 @@
 /**
  * @file fighter_pose.c
  * @brief The pose of pack characters. The motion clips blend by weights that move with time, and
- * those that step over the ground share one stride, which goes as fast as the ground does. Pain
- * eases over the upper body and back, shoot adds to it once, the chest leans to the pitch of the
- * look with the arms and the weapon, and an aim solve turns the head.
+ * those that step over the ground share one stride, which goes as fast as the ground does. A swing,
+ * a stab or a throw eases over the upper body and back, and pain does so over them. shoot adds to
+ * it once, the chest leans to the pitch of the look with the arms and the weapon, and an aim solve
+ * turns the head.
  */
 #include "fighter/fighter_pose.h"
 
@@ -13,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assets/pack_moves.h"
 #include "motech/status.h"
 
 enum {
@@ -20,16 +22,17 @@ enum {
     MOVE_SWIM_FORWARD, MOVE_COUNT
 };
 /* The sample buffers: one for each motion, then these. */
-enum { SAMPLE_PAIN = MOVE_COUNT, SAMPLE_SHOOT, SAMPLE_DEATH, SAMPLE_RESULT, SAMPLE_COUNT };
+enum {
+    SAMPLE_STRIKE = MOVE_COUNT, SAMPLE_PAIN, SAMPLE_SHOOT, SAMPLE_DEATH, SAMPLE_RESULT, SAMPLE_COUNT
+};
 
 static const Pack_ClipId MOVE_CLIPS[MOVE_COUNT] = {
     PACK_CLIP_IDLE_BREATH,  PACK_CLIP_RUN,  PACK_CLIP_RUN_BACK, PACK_CLIP_STRAFE_LEFT,
     PACK_CLIP_STRAFE_RIGHT, PACK_CLIP_JUMP, PACK_CLIP_CLIMB,    PACK_CLIP_SWIM_IDLE,
     PACK_CLIP_SWIM_FORWARD};
-static const char *const CLIP_NAMES[PACK_CLIP_COUNT] = {
-    "portrait",     "idle_breath", "run",   "run_back",  "strafe_left",
-    "strafe_right", "jump",        "climb", "swim_idle", "swim_forward",
-    "shoot",        "pain",        "death"};
+/* The move of each class of attack. */
+static const Pack_ClipId ATTACK_CLIPS[PACK_ATTACK_COUNT] = {PACK_CLIP_SHOOT, PACK_CLIP_SWING,
+                                                            PACK_CLIP_STAB, PACK_CLIP_THROW};
 
 constexpr float BLEND_SECONDS = 0.15f;       /* from one motion to the next */
 constexpr float DEATH_BLEND_SECONDS = 0.15f; /* from the motions into death, on a cubic */
@@ -40,6 +43,7 @@ constexpr float SOLE = 0.05f;      /* metres over the floor within which a foot 
 constexpr float PACE_LEAST = 3.0f; /* metres a second. Below it the feet would patter */
 constexpr float AIM_METRES = 20.0f;
 constexpr float PAIN_SECONDS = 0.1f; /* the ease of pain at either end */
+constexpr float STRIKE_SECONDS = 0.06f; /* that of a swing, a stab and a throw */
 constexpr float HEAD_WEIGHT = 0.6f;
 constexpr float PITCH_MOST = 1.04719755f; /* 60 degrees */
 constexpr float STOPPED = -1.0f;          /* the time of a clip that does not play */
@@ -60,7 +64,10 @@ struct FighterPose {
     const FighterRig *rig;
     float weight[MOVE_COUNT], time[MOVE_COUNT];
     float stride; /* the share of a stride that is over, for all motions that step */
-    float shoot, pain, portrait, death;
+    float shoot, strike, pain, portrait, death;
+    Pack_ClipId strike_clip; /* the swing, the stab or the throw that strike is the time of */
+    float strike_rate;
+    float fist; /* how far the weapon leans up in the hand */
     uint32_t shots, hurts;
     bool fresh;               /* no step since the reset */
     float *under;             /* the weight of each joint below the layer of pain */
@@ -191,7 +198,7 @@ int FighterRig_AddClip(FighterRig *rig, Pack_ClipId id, char *why, size_t capaci
         return refuse(why, capacity, "no such clip to add", MOTECH_ERR_INVALID);
     }
     const int status = make_clip(rig, (int)id);
-    return status == MOTECH_OK ? MOTECH_OK : refuse(why, capacity, CLIP_NAMES[id], status);
+    return status == MOTECH_OK ? MOTECH_OK : refuse(why, capacity, Pack_MoveNames[id], status);
 }
 
 int FighterRig_Begin(const MoTechAnimationApi *api, const Pack_Fighter *source, FighterRig **out,
@@ -304,6 +311,10 @@ static void stand_idle(FighterPose *pose) {
     }
     pose->stride = 0.0f;
     pose->shoot = STOPPED;
+    pose->strike = STOPPED;
+    pose->strike_clip = PACK_CLIP_SWING;
+    pose->strike_rate = 1.0f;
+    pose->fist = 0.0f;
     pose->pain = STOPPED;
 }
 
@@ -449,16 +460,17 @@ static void move_weights(FighterPose *pose, const FighterInput *input, float sec
     }
 }
 
-/* The share that pain has of the upper body. It eases in from the motions and out to them. */
-static float pain_share(const FighterPose *pose) {
-    if (pose->pain < 0.0f) {
+/* The share of the upper body that a clip has at a time. It eases in from what lies below it and out
+ * to that. */
+static float eased(const FighterPose *pose, Pack_ClipId id, float time, float seconds) {
+    if (time < 0.0f) {
         return 0.0f;
     }
-    const float left = pose->rig->seconds[PACK_CLIP_PAIN] - pose->pain;
-    return fminf(fminf(pose->pain, left) / PAIN_SECONDS, 1.0f);
+    const float left = pose->rig->seconds[id] - time;
+    return fminf(fminf(time, left) / seconds, 1.0f);
 }
 
-/* shoot and pain play once from the step that sees their counter change. */
+/* An attack and pain play once from the step that sees their counter change. */
 static float once(const FighterPose *pose, Pack_ClipId id, float time, float seconds,
                   bool started) {
     if (started) {
@@ -470,34 +482,65 @@ static float once(const FighterPose *pose, Pack_ClipId id, float time, float sec
     return time + seconds;
 }
 
+/* Starts the move of an attack that was counted, and moves on the one that plays. A move that would
+ * outlast the time to the next attack plays faster. */
+static void attack(FighterPose *pose, const FighterInput *input, float seconds) {
+    const bool counted = !pose->fresh && input->shots != pose->shots;
+    const bool strikes = counted && input->attack != PACK_ATTACK_SHOT;
+    if (strikes) {
+        pose->strike_clip = ATTACK_CLIPS[input->attack];
+        const float length = pose->rig->seconds[pose->strike_clip];
+        pose->strike_rate =
+            input->attack_seconds > 0.0f ? fmaxf(length / input->attack_seconds, 1.0f) : 1.0f;
+    }
+    pose->shoot = once(pose, PACK_CLIP_SHOOT, pose->shoot, seconds, counted && !strikes);
+    pose->strike =
+        once(pose, pose->strike_clip, pose->strike, seconds * pose->strike_rate, strikes);
+}
+
+/* Adds a clip that has a share of the upper body to the layers. */
+static int add_upper(const FighterPose *pose, Pack_ClipId id, float time, int into, float share,
+                     MoTechBlendLayer *layers, size_t *count) {
+    if (share <= 0.0f) {
+        return MOTECH_OK;
+    }
+    layers[(*count)++] =
+        (MoTechBlendLayer){buffer(pose, into), pose->rig->source->upper, share, 0};
+    return sample(pose, id, time, into);
+}
+
 static int blend_body(FighterPose *pose) {
     const FighterRig *rig = pose->rig;
-    const float pain = pain_share(pose);
-    const float *under = pain > 0.0f ? pose->under : nullptr;
+    const float pain = eased(pose, PACK_CLIP_PAIN, pose->pain, PAIN_SECONDS);
+    const float strike =
+        (1.0f - pain) * eased(pose, pose->strike_clip, pose->strike, STRIKE_SECONDS);
+    const float over = pain + strike;
+    pose->fist = pose->strike_clip == PACK_CLIP_SWING ? strike : 0.0f;
+    const float *under = over > 0.0f ? pose->under : nullptr;
     for (uint32_t j = 0; j < rig->source->joint_count; j++) {
-        pose->under[j] = fmaxf(0.0f, 1.0f - pain * rig->source->upper[j]);
+        pose->under[j] = fmaxf(0.0f, 1.0f - over * rig->source->upper[j]);
     }
-    MoTechBlendLayer layers[MOVE_COUNT + 2];
+    MoTechBlendLayer layers[MOVE_COUNT + 3];
     size_t count = 0;
     for (int i = 0; i < MOVE_COUNT; i++) {
         if (pose->weight[i] > 0.0f) {
-            const int status = sample(pose, MOVE_CLIPS[i], pose->time[i], i);
-            if (status != MOTECH_OK) {
-                return status;
+            const int sampled = sample(pose, MOVE_CLIPS[i], pose->time[i], i);
+            if (sampled != MOTECH_OK) {
+                return sampled;
             }
             layers[count++] = (MoTechBlendLayer){buffer(pose, i), under, pose->weight[i], 0};
         }
     }
-    if (pain > 0.0f) {
-        const int status = sample(pose, PACK_CLIP_PAIN, pose->pain, SAMPLE_PAIN);
-        if (status != MOTECH_OK) {
-            return status;
-        }
-        layers[count++] =
-            (MoTechBlendLayer){buffer(pose, SAMPLE_PAIN), rig->source->upper, pain, 0};
+    int status =
+        add_upper(pose, pose->strike_clip, pose->strike, SAMPLE_STRIKE, strike, layers, &count);
+    if (status == MOTECH_OK) {
+        status = add_upper(pose, PACK_CLIP_PAIN, pose->pain, SAMPLE_PAIN, pain, layers, &count);
+    }
+    if (status != MOTECH_OK) {
+        return status;
     }
     if (pose->shoot >= 0.0f) {
-        const int status = sample(pose, PACK_CLIP_SHOOT, pose->shoot, SAMPLE_SHOOT);
+        status = sample(pose, PACK_CLIP_SHOOT, pose->shoot, SAMPLE_SHOOT);
         if (status != MOTECH_OK) {
             return status;
         }
@@ -566,8 +609,7 @@ static int step_match(FighterPose *pose, const FighterInput *input, float second
     pose->portrait = STOPPED;
     pose->death = STOPPED;
     move_weights(pose, input, seconds);
-    pose->shoot = once(pose, PACK_CLIP_SHOOT, pose->shoot, seconds,
-                       !pose->fresh && input->shots != pose->shots);
+    attack(pose, input, seconds);
     /* a flinch plays out, so a stream of hits does not hold a fighter in its first frames */
     pose->pain = once(pose, PACK_CLIP_PAIN, pose->pain, seconds,
                       !pose->fresh && input->hurts != pose->hurts && pose->pain < 0.0f);
@@ -591,6 +633,7 @@ static float ease(float over) {
 /* death takes over from the motions that ran, plays once and holds its last frame. */
 static int step_death(FighterPose *pose, float seconds) {
     const FighterRig *rig = pose->rig;
+    pose->fist = 0.0f;
     pose->death = pose->death < 0.0f ? 0.0f : fold(rig, PACK_CLIP_DEATH, pose->death + seconds);
     const float share = ease(pose->death / DEATH_BLEND_SECONDS);
     MoTechBlendLayer layers[MOVE_COUNT + 1];
@@ -640,6 +683,9 @@ int FighterPose_Step(FighterPose *pose, const FighterInput *input, float seconds
     if (!isfinite(input->along) || !isfinite(input->side) || !isfinite(input->pitch)) {
         return MOTECH_ERR_INVALID;
     }
+    if ((unsigned)input->attack >= PACK_ATTACK_COUNT || !time_ok(input->attack_seconds)) {
+        return MOTECH_ERR_INVALID;
+    }
     const size_t bytes = pose->rig->source->joint_count * sizeof(*pose->joints);
     memcpy(pose->before, pose->joints, bytes);
     int status;
@@ -662,6 +708,10 @@ int FighterPose_Step(FighterPose *pose, const FighterInput *input, float seconds
 
 const MoTechPose *FighterPose_Joints(const FighterPose *pose) {
     return pose->joints;
+}
+
+float FighterPose_Fist(const FighterPose *pose) {
+    return pose->fist;
 }
 
 const MoTechPose *FighterPose_Before(const FighterPose *pose) {

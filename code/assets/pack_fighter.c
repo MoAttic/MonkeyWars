@@ -251,8 +251,8 @@ static int store(Reader *r, const MoTechClip *const sources[PACK_CLIP_COUNT])
     return MOTECH_OK;
 }
 
-/** Finds the clip of each named move. A source move with only a number is no move of the game, and a named one that the fighter
- *  lacks takes his first clip. */
+/** Finds the clip of each named move. A source move with only a number is no move of the game. A fighter that lacks a named one is
+ *  refused, for no other clip shows that move. */
 static int take_clips(Reader *r, const MoTechClips *clips)
 {
     const MoTechClip *sources[PACK_CLIP_COUNT] = {0};
@@ -262,7 +262,7 @@ static int take_clips(Reader *r, const MoTechClips *clips)
         if (slot < PACK_CLIP_COUNT) sources[slot] = &clips->clips[i];
     }
     for (size_t c = 0; c < PACK_CLIP_COUNT; ++c)
-        if (!sources[c]) sources[c] = &clips->clips[0];
+        if (!sources[c]) return refuse(r, "the clip %s is missing, install the pack again", Pack_MoveNames[c]);
     return store(r, sources);
 }
 

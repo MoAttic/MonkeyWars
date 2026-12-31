@@ -34,6 +34,12 @@ typedef struct WeaponRecordBounds {
     f32 scopeBounds[4];
 } WeaponRecordBounds;
 
+/* How the body of a fighter uses one mode of a weapon. */
+typedef struct WeaponAttack {
+    s32 move;    /* a Pack_Attack. 0 is a shot */
+    f32 seconds; /* from one attack to the next, 0 for a weapon of the cartridge, whose own states time it */
+} WeaponAttack;
+
 /* What a weapon answers for itself. A weapon of the cartridge has none of it and is told by its number. */
 typedef struct WeaponOperations {
     /* The rounds the player has for the weapon, -1 for a weapon that needs none. */
@@ -62,5 +68,6 @@ typedef struct WeaponRecord {
     ActorPoseCallback *update; /* turns the bones of the weapon model */
     ActorStateCallback *draw; /* runs once a frame after the state of the weapon */
     const WeaponOperations *operations; /* NULL for a weapon of the cartridge */
+    WeaponAttack attacks[2]; /* of the first and the second mode */
 } WeaponRecord;
 #endif

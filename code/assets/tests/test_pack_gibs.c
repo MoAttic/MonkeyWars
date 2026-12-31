@@ -2,6 +2,7 @@
 /* Layer 1: the gib sheet of a pack character (gibs.json, motech.gibs/1) on a figure of six joints that the test writes: the hips and a
  * joint for each part that is cut from them, with one triangle of skin from the hips to each. */
 #include "assets/pack_gibs.h"
+#include "assets/pack_moves.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -79,22 +80,30 @@ static void write_rig(void)
                                "\"mass\":1,\"strength\":0.5}]}");
 }
 
-/* One clip of one frame, which every move takes. */
+/* One frame, which every move plays. */
 static void write_clip(void)
 {
     static uint8_t tracks[16 + JOINTS * 28];
+    static char json[4096];
     size_t at = 0;
     fx_le32(tracks, &at, 0x4C43544Du); /* MTCL */
     fx_le32(tracks, &at, 1);
     fx_le32(tracks, &at, JOINTS);
-    fx_le32(tracks, &at, 1);
+    fx_le32(tracks, &at, PACK_MOVE_NAMES);
     for (int j = 0; j < JOINTS; ++j, at += 28) {
         const float key[7] = {PLACES[j][0], PLACES[j][1] - (j ? PLACES[0][1] : 0), PLACES[j][2], 0, 0, 0, 1};
         memcpy(tracks + at, key, sizeof key);
     }
     fx_write(root, "base", "data/fixture/figure/clips.bin", tracks, at);
-    write_text("clips.json", "{\"schema\":\"motech.clips/1\",\"tracks\":\"data/fixture/figure/clips.bin\",\"joints\":6,\"clips\":["
-                             "{\"name\":\"idle_breath\",\"source_clip\":0,\"frames\":1,\"rate\":30,\"loop\":true,\"offset\":16}]}");
+    format_text(json, sizeof json, "{\"schema\":\"motech.clips/1\",\"tracks\":\"data/fixture/figure/clips.bin\",\"joints\":6,\"clips\":[");
+    for (int m = 0; m < PACK_MOVE_NAMES; ++m) {
+        const size_t used = strlen(json);
+        format_text(json + used, sizeof json - used, "%s{\"name\":\"%s\",\"source_clip\":0,\"frames\":1,\"rate\":30,\"loop\":true,\"offset\":16}",
+                    m ? "," : "", Pack_MoveNames[m]);
+    }
+    const size_t used = strlen(json);
+    format_text(json + used, sizeof json - used, "]}");
+    write_text("clips.json", json);
 }
 
 static void write_skin(void)

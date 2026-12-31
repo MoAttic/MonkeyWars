@@ -8,11 +8,12 @@
 #include <string.h>
 
 /** The named moves, in the order of Pack_ClipId. PACK_MOVE_OTHER stands for a source move with only a number. */
-enum { PACK_MOVE_NAMES = 13, PACK_MOVE_OTHER = PACK_MOVE_NAMES };
+enum { PACK_MOVE_NAMES = 16, PACK_MOVE_OTHER = PACK_MOVE_NAMES };
 
 static const char *const Pack_MoveNames[PACK_MOVE_NAMES] = {
     "portrait",     "idle_breath", "run",   "run_back",  "strafe_left",  "strafe_right", "jump",
-    "climb",        "swim_idle",   "swim_forward", "shoot", "pain",      "death"};
+    "climb",        "swim_idle",   "swim_forward", "shoot", "swing",     "stab",  "throw",
+    "pain",         "death"};
 
 /**
  * Reads a move name.

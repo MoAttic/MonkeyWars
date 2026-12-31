@@ -129,8 +129,11 @@ static int parse_use(const char *use, const char *ammo, const char *mode, Pack_W
     "{\"kind\":\"" kind "\",\"trigger\":\"single\",\"damage\":12,\"head_multiplier\":2,\"limb_multiplier\":1,"               \
     "\"interval\":0.5,\"windup\":0,\"pellets\":1,\"spread\":0,\"range\":4,\"cost\":" cost ","                              \
     "\"recoil\":{\"pitch\":0,\"yaw\":0,\"kick\":0}" turn "}"
-#define SWING COSTS("melee", "0", "")
-#define THROW COSTS("projectile", "0", FX_ARMS_SHOT("720"))
+#define ATTACK(word) ",\"attack\":\"" word "\""
+#define SWING COSTS("melee", "0", ATTACK("swing"))
+#define STAB COSTS("melee", "0", ATTACK("stab"))
+#define THROW COSTS("projectile", "0", FX_ARMS_SHOT("720") ATTACK("throw"))
+#define LOB COSTS("projectile", "0", FX_ARMS_SHOT("0") ATTACK("throw"))
 #define SHOOT COSTS("hitscan", "1", "")
 #define FED "\"ammo\":{\"magazine\":0,\"reload_seconds\":0,\"start\":50,\"pickup\":25},"
 
@@ -150,15 +153,21 @@ static void uses(void) {
         {USED("none", "melee", "false"), FREE, COSTS("hitscan", "0", ""), "of the kind melee"},
         {USED("none", "thrown", "false"), FREE, SWING, "thrown"},
         {USED("none", "melee", "false"), FREE, SWING "," COSTS("hitscan", "0", ""), "all melee"},
-        {USED("none", "thrown", "false"), FREE, THROW "," COSTS("homing", "0", FX_ARMS_SHOT("720")), "all projectile"},
-        {USED("none", "thrown", "false"), FREE, THROW "," COSTS("projectile", "0", FX_ARMS_SHOT("0")), "turn_rate"},
+        {USED("none", "thrown", "false"), FREE, THROW "," COSTS("homing", "0", FX_ARMS_SHOT("720") ATTACK("throw")), "all projectile"},
+        {USED("none", "thrown", "false"), FREE, THROW "," LOB, "turn_rate"},
+        {USED("none", "melee", "false"), FREE, COSTS("melee", "0", ""), "swing or stab for melee"},
+        {USED("none", "melee", "false"), FREE, COSTS("melee", "0", ATTACK("throw")), "swing or stab for melee"},
+        {USED("none", "melee", "false"), FREE, COSTS("melee", "0", ATTACK("kick")), "attack is no swing"},
+        {USED("none", "thrown", "false"), FREE, COSTS("projectile", "0", FX_ARMS_SHOT("0") ATTACK("stab")), "for melee alone"},
+        {USED("none", "thrown", "false"), FREE, COSTS("projectile", "0", FX_ARMS_SHOT("720")), "throw for a boomerang"},
+        {USED("bullets", "bullets", "false"), FED, COSTS("hitscan", "1", ATTACK("throw")), "without a projectile"},
         {USED("none", "melee", "true"), FREE, SWING, "suppressed"},
         {USED("none", "melee", "false"), FED, SWING, "ammo holds an unknown field"},
         {USED("cells", "cells", "false"), FED, SHOOT, "ammo holds an unknown field"},
         {USED("bullets", "bullets", "false"), FREE, SHOOT, "ammo has no start"},
         {USED("sun", "energy", "false"), FREE, SHOOT, "power_pickup"},
         {USED("sun", "sun", "false"), FREE, COSTS("hitscan", "4", ""), "ammo_pool holds"},
-        {USED("none", "melee", "false"), FREE, COSTS("melee", "1", ""), "without ammunition"},
+        {USED("none", "melee", "false"), FREE, COSTS("melee", "1", ATTACK("swing")), "without ammunition"},
     };
     Pack_WeaponSpec spec;
     char why[256];
@@ -174,6 +183,18 @@ static void uses(void) {
         if (!strstr(why, bad[i].why))
             (void)fprintf(stderr, "the reason is: %s\n", why);
         Test_Check(strstr(why, bad[i].why) != nullptr, bad[i].why);
+    }
+    static const struct { const char *use, *mode; Pack_Attack attack; } moves[] = {
+        {USED("none", "melee", "false"), SWING, PACK_ATTACK_SWING},
+        {USED("none", "melee", "false"), STAB, PACK_ATTACK_STAB},
+        {USED("none", "thrown", "false"), THROW, PACK_ATTACK_THROW},
+        {USED("none", "thrown", "false"), LOB, PACK_ATTACK_THROW},
+        {USED("none", "thrown", "false"), COSTS("projectile", "0", FX_ARMS_SHOT("0")), PACK_ATTACK_SHOT},
+    };
+    for (size_t i = 0; i < sizeof moves / sizeof *moves; ++i) {
+        Test_Check(parse_use(moves[i].use, FREE, moves[i].mode, &spec, why) == MOTECH_OK, why);
+        Test_Check(spec.modes[0].attack == moves[i].attack, "a mode says how the body uses it");
+        Pack_WeaponFree(&spec);
     }
     Test_Check(Pack_AmmoReserved("none") && Pack_AmmoReserved("melee") && Pack_AmmoReserved("power") && !Pack_AmmoReserved("cells"),
                "the contract keeps its own words");

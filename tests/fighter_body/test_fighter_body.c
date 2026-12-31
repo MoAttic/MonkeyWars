@@ -20,6 +20,8 @@
 #include "PORT/PREVIEW_STAGE.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "WEAPONS/WEAPON_RACK.H"
+#include "assets/pack_attack.h"
 #include "assets/pack_cast.h"
 #include "assets/pack_fighter.h"
 #include "assets/pack_gibs.h"
@@ -43,6 +45,7 @@ int g_fragTagModelId = 999;
 uint32_t g_gameFrameCounter = 100;
 uint32_t g_gameLoopFrameCount = 100;
 double g_tickSeconds = 1.0 / 30.0;
+WeaponRecord *g_weaponInfoByType[WEAPON_COUNT];
 
 struct FighterRig {
     int unused;
@@ -187,6 +190,11 @@ void FighterRig_Skin(const FighterRig *rig, const MoTechPose *joints, float (*ou
         out[j][0] = out[j][5] = out[j][10] = out[j][15] = 1.0f;
         memcpy(&out[j][12], &joints[j].position, sizeof joints[j].position);
     }
+}
+static float s_fist;
+float FighterPose_Fist(const FighterPose *pose) {
+    (void)pose;
+    return s_fist;
 }
 static MoTechQuat s_aim = {0, 0, 0, 1};
 void FighterRig_Tag(const FighterRig *rig, const MoTechPose *joints, Pack_TagId tag, MoTechPose *out) {
@@ -402,6 +410,27 @@ static bool same_record(const float a[16], const float b[16]) {
     return true;
 }
 
+/* Each attack counts once with the class and the time that its weapon declares for the mode. */
+static void check_attacks(SharedPlayer *player) {
+    static WeaponRecord blade = {.attacks = {{PACK_ATTACK_SWING, 0.6f}, {PACK_ATTACK_STAB, 0.9f}}}, gun;
+    FighterBody body;
+    WeaponRecord *const before = g_weaponInfoByType[player->selectedWeapon];
+    const uint32_t shots = s_input.shots;
+    g_weaponInfoByType[player->selectedWeapon] = &blade;
+    Fighter_Fired(player, 1);
+    Test_Check(Fighter_BodyOf(player, &body) && s_input.shots == shots + 1, "an attack counts once");
+    Test_Check(s_input.attack == PACK_ATTACK_SWING && s_input.attack_seconds == 0.6f, "the first mode swings");
+    Fighter_Fired(player, 2);
+    Test_Check(Fighter_BodyOf(player, &body) && s_input.shots == shots + 2 && s_input.attack == PACK_ATTACK_STAB &&
+                   s_input.attack_seconds == 0.9f,
+               "the second mode stabs");
+    Test_Check(Fighter_BodyOf(player, &body) && s_input.shots == shots + 2, "and no frame counts it again");
+    g_weaponInfoByType[player->selectedWeapon] = &gun;
+    Fighter_Fired(player, 1);
+    Test_Check(Fighter_BodyOf(player, &body) && s_input.attack == PACK_ATTACK_SHOT, "a gun kicks");
+    g_weaponInfoByType[player->selectedWeapon] = before;
+}
+
 /* The gun lies in the hand of the look, whatever the arms of the base body do. */
 static void check_gun(SharedPlayer *player, float base[22][16]) {
     FighterBody body;
@@ -415,6 +444,11 @@ static void check_gun(SharedPlayer *player, float base[22][16]) {
     const CVector3 flash = on(base[16], -12, -10, -28);
     const CVector3 moved = Fighter_GunPlace(&player->actor, 16, flash);
     Test_Check(close_to(moved, 70, 340, 50), "a flash of the base gun comes out of the barrel in the hand");
+    s_fist = 1.0f;
+    Test_Check(Fighter_BodyOf(player, &body), "a weapon strikes");
+    Test_Check(close_to(on(((const float (*)[16])body.gun)[0], -12, 0, -28), 70, 320 + 200 * sinf(0.78539816f), 250 - 200 * cosf(0.78539816f)),
+               "a blade that swings leans up in the fist");
+    s_fist = 0.0f;
     const CVector3 other = Fighter_GunPlace(&player->actor, 9, flash);
     Test_Check(close_to(other, flash.x, flash.y, flash.z), "no other bone moves");
 }
@@ -564,6 +598,7 @@ int main(void) {
     player.weapon.behavior.state = 0;
     Test_Check(!Fighter_Shoots(&player), "a gun at rest does not");
 
+    check_attacks(&player);
     player.health = 60;
     g_gameFrameCounter++;
     Fighter_BodyOf(&player, &body);

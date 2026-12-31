@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file fighter_fixture.h
- * @brief One pack character made in code: 8 joints with a box each, 13 clips of 4 frames, five
+ * @brief One pack character made in code: 8 joints with a box each, 16 clips of 4 frames, five
  * tags and a doll of 5 bones. It faces +z, so its right hand is at -x. Each clip moves its own
  * joints, so a test can tell from a pose which clips played.
  */
@@ -85,7 +85,9 @@ static inline void FighterFixture_Clips(FighterFixture *f) {
         }
         f->fighter.clips[c] = (Pack_Clip){FIXTURE_FRAMES, FIXTURE_RATE,
                                           c != PACK_CLIP_PORTRAIT && c != PACK_CLIP_JUMP &&
-                                              c != PACK_CLIP_SHOOT && c != PACK_CLIP_PAIN &&
+                                              c != PACK_CLIP_SHOOT && c != PACK_CLIP_SWING &&
+                                              c != PACK_CLIP_STAB && c != PACK_CLIP_THROW &&
+                                              c != PACK_CLIP_PAIN &&
                                               c != PACK_CLIP_DEATH,
                                           f->keys[c]};
     }
@@ -104,6 +106,12 @@ static inline void FighterFixture_Clips(FighterFixture *f) {
         FighterFixture_Turn(f, PACK_CLIP_SWIM_FORWARD, i, FIXTURE_LEG_RIGHT, 2, 0.7f);
         FighterFixture_Turn(f, PACK_CLIP_SHOOT, i, FIXTURE_ARM, 0, -0.3f);
         FighterFixture_Turn(f, PACK_CLIP_SHOOT, i, FIXTURE_LEG_RIGHT, 0, 0.9f);
+        FighterFixture_Turn(f, PACK_CLIP_SWING, i, FIXTURE_ARM, 1, 0.8f);
+        FighterFixture_Turn(f, PACK_CLIP_STAB, i, FIXTURE_ARM, 2, 0.6f);
+        FighterFixture_Turn(f, PACK_CLIP_THROW, i, FIXTURE_ARM, 0, -1.2f);
+        for (int c = PACK_CLIP_SWING; c <= PACK_CLIP_THROW; c++) {
+            FighterFixture_Turn(f, (Pack_ClipId)c, i, FIXTURE_LEG_RIGHT, 0, 0.9f);
+        }
         FighterFixture_Turn(f, PACK_CLIP_PAIN, i, FIXTURE_CHEST, 0, 0.4f);
         FighterFixture_Turn(f, PACK_CLIP_PAIN, i, FIXTURE_LEG_RIGHT, 0, 1.2f);
         FighterFixture_Turn(f, PACK_CLIP_DEATH, i, FIXTURE_HIPS, 2, 0.3f * step);

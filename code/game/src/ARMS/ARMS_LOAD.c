@@ -278,6 +278,8 @@ static void make_record(Arm *arm) {
         .states = g_packWeaponStates,
         .operations = &arm->operations,
     };
+    for (uint32_t m = 0; m < spec->mode_count; ++m)
+        arm->record.attacks[m] = (WeaponAttack){.move = (s32)spec->modes[m].attack, .seconds = spec->modes[m].interval};
 }
 
 /**

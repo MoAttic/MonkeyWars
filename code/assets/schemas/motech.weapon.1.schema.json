@@ -83,6 +83,7 @@
   "items": {"type": "object", "additionalProperties": false,
   "required": ["kind", "trigger", "damage", "head_multiplier", "limb_multiplier", "interval", "windup", "pellets", "spread", "range", "cost", "recoil"], "properties": {
   "kind": {"type": "string", "enum": ["hitscan", "projectile", "beam", "melee", "homing", "explosive"], "description": "projectile, homing and explosive need projectile, and explosive needs splash. beam needs beam."},
+  "attack": {"type": "string", "enum": ["swing", "stab", "throw"], "description": "The move that the body of the fighter makes, which every melee mode and every boomerang names."},
   "trigger": {"type": "string", "enum": ["single", "auto", "spin", "charge"], "description": "single fires once a press and auto while held. spin turns up for windup first and then fires while held. charge fires on release with damage in the share of windup that was held."},
   "damage": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Of one pellet or one projectile, and of a beam in one interval."},
   "head_multiplier": {"type": "number", "minimum": 0, "maximum": 10},

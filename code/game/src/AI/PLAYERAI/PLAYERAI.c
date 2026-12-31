@@ -895,6 +895,7 @@ void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
     }
     if (aimPlayer->selectedWeapon != 0 && aimPlayer->selectedWeapon != 16) goto spawn;
 fire:
+    Fighter_Fired(aimPlayer, 1 + (int)second);
     if (weapon) aim = aimPlayer->aimRotation;
     if (aimPlayer->selectedWeapon != 0 && aimPlayer->selectedWeapon != 16) {
         ammo = &aimPlayer->ammo[mode[0]];

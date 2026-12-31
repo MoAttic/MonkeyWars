@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "assets/pack_attack.h"
 #include "assets/pack_fighter.h"
 #include "motech/animation.h"
 
@@ -27,7 +28,9 @@ typedef struct FighterInput {
     float pitch; /* radians, up is positive */
     bool grounded, climbing, swimming, portrait;
     bool dead; /* plays death once and holds its end */
-    uint32_t shots, hurts; /* counters. A change starts shoot or pain from its first frame */
+    uint32_t shots, hurts; /* counters. A change starts an attack or pain from its first frame */
+    Pack_Attack attack;    /* the class of the attack that shots counted last */
+    float attack_seconds;  /* the time to the next one, so its move is over by then. 0 for no limit */
 } FighterInput;
 typedef struct FighterPose FighterPose;
 int FighterPose_Create(const FighterRig *rig, FighterPose **out);
@@ -38,6 +41,9 @@ int FighterPose_Step(FighterPose *pose, const FighterInput *input, float seconds
  * it. */
 const MoTechPose *FighterPose_Joints(const FighterPose *pose);
 const MoTechPose *FighterPose_Before(const FighterPose *pose);
+/* How far the weapon leans up in the fist after the last step: 0 for a gun and a thrust, which lie along +z of the weapon tag, and 1
+ * for a blade in the middle of a swing, which leans from there toward +y. */
+float FighterPose_Fist(const FighterPose *pose);
 /* The death clip at a time, for the drive of the ragdoll: the place of each joint in the space of the
  * model. */
 int FighterRig_Death(const FighterRig *rig, float seconds, MoTechPose *places, size_t joint_count);

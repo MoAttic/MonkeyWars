@@ -25,11 +25,13 @@ static const char *const TAGS[] = {"tag_muzzle", "tag_eject", nullptr};
 static const char *const STORES[] = {"none", "bullets", "energy", "explosives", nullptr};
 static const char *const KINDS[] = {"hitscan", "projectile", "beam", "melee", "homing", "explosive", nullptr};
 static const char *const TRIGGERS[] = {"single", "auto", "spin", "charge", nullptr};
+static const char *const ATTACKS[] = {"swing", "stab", "throw", nullptr}; /* a mode without the field is a shot */
 static_assert(sizeof CLIPS / sizeof *CLIPS == PACK_VIEW_CLIPS + 1, "a word for each clip");
 static_assert(sizeof TAGS / sizeof *TAGS == PACK_VIEW_TAGS + 1, "a word for each tag");
 static_assert(sizeof STORES / sizeof *STORES == PACK_AMMO_POOL + 1, "a word for each store that is no pool");
 static_assert(sizeof KINDS / sizeof *KINDS == PACK_FIRE_COUNT + 1, "a word for each kind");
 static_assert(sizeof TRIGGERS / sizeof *TRIGGERS == PACK_TRIGGER_COUNT + 1, "a word for each trigger");
+static_assert(sizeof ATTACKS / sizeof *ATTACKS == PACK_ATTACK_COUNT, "a word for each attack but the shot");
 
 /** The groups that need no pool. */
 static const struct {
@@ -546,6 +548,41 @@ static bool mode_fits(const Reader *reader, const Pack_WeaponMode *mode, const P
 }
 
 /**
+ * Reads the class of the attack of a mode.
+ * @param reader The reader.
+ * @param item The mode.
+ * @param out Receives it. A mode without the field is a shot.
+ * @return True when it is missing or a known word.
+ */
+static bool read_attack(const Reader *reader, const Com_Json *item, Pack_WeaponMode *out) {
+    if (!Com_JsonContains(item, "attack"))
+        return true;
+    const int attack = word(ATTACKS, Com_JsonMember(item, "attack"));
+    if (attack < 0)
+        return wrong(reader, "attack is no swing, no stab and no throw");
+    out->attack = (Pack_Attack)(PACK_ATTACK_SWING + attack);
+    return true;
+}
+
+/**
+ * Checks the class of the attack against the kind of its mode. A melee mode always says how it strikes, and what comes back to the
+ * hand was thrown.
+ * @param reader The reader.
+ * @param mode The mode, which stands in the weapon.
+ * @param spec The weapon with its first mode.
+ * @return True when they fit.
+ */
+static bool attack_fits(const Reader *reader, const Pack_WeaponMode *mode, const Pack_WeaponSpec *spec) {
+    const bool strikes = mode->attack == PACK_ATTACK_SWING || mode->attack == PACK_ATTACK_STAB;
+    const bool thrown = mode->attack == PACK_ATTACK_THROW;
+    if (strikes != (mode->kind == PACK_FIRE_MELEE))
+        return wrong(reader, "attack is swing or stab for melee and for melee alone");
+    if (thrown && !throws(mode->kind))
+        return wrong(reader, "attack is throw without a projectile");
+    return thrown || !Pack_WeaponReturns(spec) || wrong(reader, "attack is throw for a boomerang");
+}
+
+/**
  * Tells whether every mode of a weapon is of one kind.
  * @param spec The weapon with its modes.
  * @param kind The kind.
@@ -699,7 +736,7 @@ static bool read_looks(const Reader *reader, const Com_Json *item, Pack_WeaponMo
 static bool read_mode(const Reader *reader, const Com_Json *item, const Pack_WeaponSpec *spec, Pack_WeaponMode *out) {
     static const char *const keys[] = {"kind", "trigger", "damage", "head_multiplier", "limb_multiplier", "interval", "windup",
                                        "pellets", "spread", "range", "cost", "recoil", "splash", "projectile", "beam",
-                                       "muzzle_fx", "impact_fx", "muzzle_light", "impact_light", "fx", nullptr};
+                                       "muzzle_fx", "impact_fx", "muzzle_light", "impact_light", "fx", "attack", nullptr};
     static const char *const recoil_keys[] = {"pitch", "yaw", "kick", nullptr};
     if (!members(reader, item, "a mode", keys, 12))
         return false;
@@ -722,7 +759,9 @@ static bool read_mode(const Reader *reader, const Com_Json *item, const Pack_Wea
         return false;
     if (Com_JsonContains(item, "projectile") && !read_projectile(reader, Com_JsonMember(item, "projectile"), &out->projectile))
         return false;
-    return read_looks(reader, item, out) && mode_fits(reader, out, spec);
+    if (!read_attack(reader, item, out) || !read_looks(reader, item, out))
+        return false;
+    return mode_fits(reader, out, spec) && attack_fits(reader, out, spec);
 }
 
 /**

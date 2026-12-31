@@ -121,6 +121,12 @@ static char s_cues[512];
 static uint32_t s_random;
 static int s_high = 1; /* the option for the detail of the weapons */
 
+static int s_told, s_told_mode; /* what the body heard: how often, and the last mode */
+void Fighter_Fired(SharedPlayer *player, int mode) {
+    (void)player;
+    s_told++;
+    s_told_mode = mode;
+}
 int use_hd_weapon_models(int mode) { return (void)mode, s_high; }
 
 bool Geometry_ModelHeld(uint32_t key) {
@@ -695,6 +701,19 @@ static void stands_before_the_eye(void) {
     *place = before;
 }
 
+/** Each shot tells the body its mode once, and the record holds what the weapon declares for that mode. */
+static void tells_the_body(void) {
+    Pack_WeaponMode *mode = &s_weapons[0].spec.modes[0];
+    SharedPlayer *player = stand(500.0f);
+    const WeaponRecord *record = Weapon_Info(player, ZAPPER);
+    Test_Check(record->attacks[0].move == (s32)mode->attack && record->attacks[0].seconds == mode->interval, "the record holds the attack of the mode");
+    const int before = g_playerCountedShots[player->playerIndex];
+    ticks(player, 47, 0); /* it is raised and loads */
+    s_told = 0;
+    ticks(player, 30, HELD_FIRE);
+    Test_Check(s_told > 0 && s_told == g_playerCountedShots[player->playerIndex] - before && s_told_mode == 1, "the body hears of every shot");
+}
+
 /** The option for the detail of the weapons picks the view. A weapon without a low one shows its high one. */
 static void draws_in_low_detail(void) {
     SharedPlayer *player = stand(500.0f);
@@ -788,6 +807,7 @@ int main(void) {
     stands_in_the_loadout();
     draws();
     stands_before_the_eye();
+    tells_the_body();
     draws_in_low_detail();
     passes_a_check();
     bots_use_them();

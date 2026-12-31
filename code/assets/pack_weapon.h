@@ -10,6 +10,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "assets/pack_attack.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -137,6 +139,7 @@ typedef struct Pack_Projectile {
 typedef struct Pack_WeaponMode {
     Pack_FireKind kind;
     Pack_Trigger trigger;
+    Pack_Attack attack; /* the move that the body of the fighter makes */
     float damage, head, limb; /* the two factors for a hit on the head and on an arm or a leg */
     float interval, windup, spread, range;
     uint32_t pellets, cost;

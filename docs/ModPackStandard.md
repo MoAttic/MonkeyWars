@@ -134,7 +134,7 @@ An entry of `characters` has `model`, `moves` (the clips it brings), the optiona
 - Tags, all required: `tag_weapon`, `tag_muzzle`, `tag_head`, `tag_chest`, `tag_flag`. `tag_weapon` lies in the right palm with
   +z along the barrel and +y up. Every weapon is held there.
 - Clips: `portrait`, `idle_breath`, `run`, `run_back`, `strafe_left`, `strafe_right`, `jump`, `climb`, `swim_idle`,
-  `swim_forward`, `shoot`, `pain`, `death`. A character that lacks one holds its first clip.
+  `swim_forward`, `shoot`, `swing`, `stab`, `throw`, `pain`, `death`. A character that lacks one is refused.
 - Tracks: `MTCL`, then the version 1, the joint count and the clip count as little endian 32 bit words. At the `offset` of a
   clip stand its frames, each with seven 32 bit floats for every joint: place `x y z` and turn `x y z w` in the space of the
   parent.

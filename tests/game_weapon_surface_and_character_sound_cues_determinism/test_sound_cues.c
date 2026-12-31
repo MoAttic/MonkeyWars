@@ -42,8 +42,7 @@ extern void Weaponai_TryEnterChargedAlternateMode(LevelActor *, struct Dest *);
 extern void Weaponai_UpdateHeldFire(LevelActor *, struct Dest *);
 extern void Weapon_UpdateTriggerReleaseState(struct LevelActor *, struct Dest *);
 extern void Particle_HandleTypedContact(Shared_Particle *);
-extern void Particle_HandleMaterialContact(Shared_Particle *);
-extern void Particle_HandleSelectedSurfaceContact(Shared_Particle *);
+extern void Particle_AnswerLevelHit(Shared_Particle *);
 extern void Events_PlayClipEvent(void *, void *, s32, CVector3, ContactEffectStyle);
 extern void Events_StopClipEvent(void *, void *, s32, CVector3, ContactEffectStyle);
 extern void Events_PlayTeamClip(void *, void *, s32, CVector3, ContactEffectStyle);
@@ -120,23 +119,12 @@ int S_EventState(uint32_t voice) {
  * -------------------------------------------------------------------------- */
 
 static uint32_t s_weaponOwned;
-static s32 s_surfaceKind;
-static s32 s_slope;
 static s32 s_random;
 static uint32_t s_requestedState;
 static struct Shared_ParticleEvents s_events;
 
 void *GetPackSection(void *table, s32 index) {
     return &s_events;
-}
-s32 Region_GetModelBlendByte58(s32 unused) {
-    return s_surfaceKind;
-}
-s32 Region_GetModelBlendByte59(s32 unused) {
-    return s_surfaceKind + 1;
-}
-s32 Region_TestPolygonSlopeFlag(s32 unused) {
-    return s_slope;
 }
 void Player_SetPlayerState(void *player, void *body, s32 state) {
     s_requestedState = (uint32_t)state;
@@ -227,8 +215,6 @@ static SharedPlayer *fresh_player(void) {
     g_world.frozen = 0;
     g_world.selectionValues[0] = 0;
     s_weaponOwned = UINT32_MAX;
-    s_surfaceKind = 0;
-    s_slope = 0;
     s_random = 1;
     s_requestedState = 0;
     /* Past the gap of any frag tag call an earlier case gave. */
@@ -467,7 +453,8 @@ static Shared_Particle *fresh_particle(void) {
     particle->mode2 = 0;
     g_world.batchSlotPool.resource = (void *)&s_events;
     g_currentActorInstance.typedHitPosition = ACTOR_AT;
-    g_currentActorInstance.spaceHitPosition = CAMERA_AT;
+    g_currentActorInstance.point = CAMERA_AT;
+    g_currentActorInstance.actor = NULL;
     return particle;
 }
 
@@ -484,30 +471,44 @@ static void surface_contacts(void) {
         Test_Check(s_count == 1, "a typed contact makes one sound");
         expect_at(0, typed[i].cue, ACTOR_AT, 1.0f, "typed contact cue and place");
     }
-    /* Surface kinds 0 to 13 of the level. Kind 10 takes the plain kind 0. */
-    for (s32 kind = 0; kind < 14; kind++) {
-        const uint32_t cue = kind == 10 ? 1000 : 1000 + (uint32_t)kind;
+}
+
+/* A hit of the level takes slot 3 at the place of the contact: a floor, a ceiling, a wall and a climbed wall. */
+static void level_hits(void) {
+    static const struct {
+        s32 kind;
+        u32 silencedBy; /* the descriptor flag that asks for no events of this kind */
+    } hits[] = {{1, 0x20000000U}, {2, 0x20000000U}, {3, 0x10000000U}, {4, 0x10000000U}};
+    for (size_t i = 0; i < sizeof hits / sizeof hits[0]; i++) {
         Shared_Particle *particle = fresh_particle();
-        s_surfaceKind = kind - 1; /* the stub of byte 59 adds one */
+        g_currentActorInstance.kind = hits[i].kind;
         clear_log();
-        Particle_HandleMaterialContact(particle);
-        Test_Check(s_count == 1, "a material contact makes one sound");
-        expect_at(0, cue, CAMERA_AT, 1.0f, "material contact cue and place");
-        for (s32 slope = 0; slope < 2; slope++) {
-            particle = fresh_particle();
-            s_slope = slope;
-            s_surfaceKind = slope ? kind - 1 : kind;
-            clear_log();
-            Particle_HandleSelectedSurfaceContact(particle);
-            Test_Check(s_count == 1, "a surface contact makes one sound");
-            expect_at(0, cue, CAMERA_AT, 1.0f, "floor and slope read their own surface");
-        }
+        Particle_AnswerLevelHit(particle);
+        Test_Check(s_count == 1, "a level hit makes one sound");
+        expect_at(0, 1003, CAMERA_AT, 1.0f, "level hit cue and place");
+
+        particle = fresh_particle();
+        ((struct EffectEntry *)s_rig.effect.bytes)->flags = hits[i].silencedBy;
+        clear_log();
+        Particle_AnswerLevelHit(particle);
+        expect_none("a particle without events of this kind stays silent");
+
+        particle = fresh_particle();
+        g_currentActorInstance.actor = &s_rig.other.actor;
+        clear_log();
+        Particle_AnswerLevelHit(particle);
+        expect_none("a hit of an actor is no hit of the level");
     }
     Shared_Particle *particle = fresh_particle();
-    s_events.sounds[2] = 0xFFFF;
-    s_surfaceKind = 1;
+    g_currentActorInstance.kind = 5;
     clear_log();
-    Particle_HandleMaterialContact(particle);
+    Particle_AnswerLevelHit(particle);
+    expect_none("water is no hit of the level");
+    particle = fresh_particle();
+    s_events.sounds[3] = 0xFFFF;
+    g_currentActorInstance.kind = 3;
+    clear_log();
+    Particle_AnswerLevelHit(particle);
     expect_none("a silent surface stays silent");
 }
 
@@ -882,6 +883,7 @@ static void cue_tour(void) {
     fire_and_charge();
     attached_cues_and_round_reset();
     surface_contacts();
+    level_hits();
     explosions_and_alerts();
     landing_and_jump();
     frag_tag_call_gap();

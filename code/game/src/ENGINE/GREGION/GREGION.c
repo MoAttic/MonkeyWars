@@ -1,4 +1,3 @@
-#include "ENGINE/SCENE_MODEL_RECORD.H"
 #include <math.h>
 #include "COMMON/PACKED.H"
 #include "COMMON/OBJ.H"
@@ -470,22 +469,6 @@ CVector3 *Region_GetCachedCeilingNormal(CVector3 *out, Node75 *node) {
     g_cachedCeilingCrossProductNode = node;
 #line 435
     return out;
-}
-
-u8 Region_GetModelBlendByte58(const u16 *modelId) {
-    const ModelBlend *blend = (const ModelBlend *)Scene_GetModelRecordByIndexPointer(&g_world, modelId);
-    if (blend == 0) {
-        return 0;
-    }
-    return blend->byte58;
-}
-
-u8 Region_GetModelBlendByte59(const u16 *modelId) {
-    const ModelBlend *blend = (const ModelBlend *)Scene_GetModelRecordByIndexPointer(&g_world, modelId);
-    if (blend == 0) {
-        return 0;
-    }
-    return blend->byte59;
 }
 
 f32 Region_GetTriangleEdgeAngle(void *triangle, s32 edgeIndex) {

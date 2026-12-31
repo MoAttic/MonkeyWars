@@ -48,13 +48,9 @@ void Particle_UpdateTypedMotion(Shared_Particle *particle, f32 frameStep);
 
 void Particle_DispatchOwnerContactLinks(Shared_Particle *particle);
 
-void Particle_HandleInitialMaterialContact(Shared_Particle *particle);
-
 void Particle_HandleTypedContact(Shared_Particle *particle);
 
-void Particle_HandleSelectedSurfaceContact(Shared_Particle *particle);
-
-void Particle_HandleMaterialContact(Shared_Particle *particle);
+void Particle_AnswerLevelHit(Shared_Particle *particle);
 
 void Particle_HitTarget(void *particle);
 
@@ -79,8 +75,6 @@ static inline f32 Particle_GetPlayerTargetDistanceSquared(Shared_Particle *parti
     return Graphu64_GetSquaredDistance(&particle->inst.pos, &pos);
 }
 
-
-extern unsigned char Region_GetModelBlendByte59(const u16 *);
 
 /* The flag words of particles, actors and effect records are signed where they are stored; these read and write them
  * as bit sets. */
@@ -113,10 +107,6 @@ extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 extern void Particle_Release(void *, void *);
 /* Picks an animation slot from a global mode, then plays the slot's effect, spawns its object at the owner or a fixed position, plays its sound, and flags the owner. Adapted from Particle_HandleMaterialContact, with the slot chosen by a switch on the material of the contact (the extra case below 7 that shares the default body is needed for the decision tree; its value is not recoverable), the constant triple, one argument, the dropped Graphu64_ScaleVector call, and the final test changed. */
 
-
-extern s32 Region_TestPolygonSlopeFlag(struct Node75 *polygon);
-
-extern unsigned char Region_GetModelBlendByte58(const u16 *);
 
 extern void Particle_SpawnChildEffect(void *, s32, s32, s32);
 
@@ -402,17 +392,6 @@ static void end_at_first_hit(Shared_Particle *particle) {
     }
 }
 
-/* Answers the wall a live particle struck. */
-static void answer_wall(Shared_Particle *particle) {
-    if (g_currentActorInstance.materialHit == 0) {
-        return;
-    }
-    if (!BITS_HAS(particle->desc->flags, 0x10000000U)) {
-        Particle_HandleInitialMaterialContact(particle);
-    }
-    end_at_first_hit(particle);
-}
-
 /* Answers the actor a live particle struck. */
 static void answer_actor(Shared_Particle *particle) {
     const LevelActor *struck = g_currentActorInstance.actor;
@@ -427,18 +406,6 @@ static void answer_actor(Shared_Particle *particle) {
     end_at_first_hit(particle);
 }
 
-/* Answers the floor or the ceiling a live particle struck. */
-static void answer_surface(Shared_Particle *particle) {
-    if (g_currentActorInstance.surfaceHitKind == 0 || BITS_HAS(particle->desc->flags, 0x20000000U)) {
-        return;
-    }
-    if (g_currentActorInstance.surfaceHitKind == 1) {
-        Particle_HandleSelectedSurfaceContact(particle);
-    } else {
-        Particle_HandleMaterialContact(particle);
-    }
-}
-
 /* Runs the answers to all the last move struck. An answer can end the particle, which clears flag 0x100. */
 static void answer_contacts(Shared_Particle *particle) {
     Particle_DispatchOwnerContactLinks(particle);
@@ -446,13 +413,10 @@ static void answer_contacts(Shared_Particle *particle) {
         Particle_HandleTypedContact(particle);
     }
     if (BITS_HAS(particle->flags, 0x100U)) {
-        answer_wall(particle);
-    }
-    if (BITS_HAS(particle->flags, 0x100U)) {
         answer_actor(particle);
     }
     if (BITS_HAS(particle->flags, 0x100U)) {
-        answer_surface(particle);
+        Particle_AnswerLevelHit(particle);
     }
 }
 
@@ -534,11 +498,6 @@ void Particle_Update(Shared_Particle *particle, f32 frameStep) {
     }
 }
 
-/* The event slot of a surface kind. Kind 10 shares slot 0. */
-static s32 surface_slot(s32 surfaceKind) {
-    return Particle_EventSlot(surfaceKind == 10 ? 0 : surfaceKind);
-}
-
 /* Spawns the effect group of a contact at its place, flying the way the hit points when the descriptor asks for that and
  * the way the particle flew when it does not. */
 static void spawn_contact_group(Shared_Particle *particle, s32 kind, const CVector3 *place, const s32 *space) {
@@ -577,19 +536,6 @@ static void run_surface_events(Shared_Particle *particle, s32 slot, const CVecto
     }
 }
 
-void Particle_HandleInitialMaterialContact(Shared_Particle *particle) {
-    if (!BITS_HAS(particle->flags, 0x400U) || !BITS_HAS(particle->desc->flags, 0x800U)) {
-        run_surface_events(particle, surface_slot(Region_GetModelBlendByte59(0)), &g_currentActorInstance.materialHitPosition,
-                           &g_currentActorInstance.materialHitSpace);
-    }
-    Graphu64_ScaleVector(&particle->rotSpeed, &particle->rotSpeed,
-                  particle->rotationScale);
-    BITS_SET(particle->flags, 0x400U);
-    if (particle->mode1 == 1) {
-        end_particle(particle);
-    }
-}
-
 void Particle_HandleTypedContact(Shared_Particle *particle) {
     static const s32 space = PARTICLE_ALIGN_FLAT;
     s32 surfaceKind;
@@ -613,30 +559,62 @@ void Particle_HandleTypedContact(Shared_Particle *particle) {
     }
 }
 
+/* The contact kinds of a level hit, which is one that struck no actor. */
+enum { LEVEL_FLOOR = 1, LEVEL_CEILING = 2, LEVEL_WALL = 3, LEVEL_CLIMB = 4 };
+
+/* A pack arena names no surface kind for its triangles, so every hit of the level takes one event slot. */
+enum { LEVEL_EVENT_SLOT = 3 };
+
+/* Runs the events of a wall, and ends a particle that ends there or at its first hit. */
+static void contact_wall(Shared_Particle *particle) {
+    static const s32 space = PARTICLE_ALIGN_WORLD;
+
+    if (!BITS_HAS(particle->desc->flags, 0x10000000U)) {
+        if (!BITS_HAS(particle->flags, 0x400U) || !BITS_HAS(particle->desc->flags, 0x800U)) {
+            run_surface_events(particle, LEVEL_EVENT_SLOT, &g_currentActorInstance.point, &space);
+        }
+        Graphu64_ScaleVector(&particle->rotSpeed, &particle->rotSpeed, particle->rotationScale);
+        BITS_SET(particle->flags, 0x400U);
+        if (particle->mode1 == 1) {
+            end_particle(particle);
+            return;
+        }
+    }
+    end_at_first_hit(particle);
+}
+
 /* Runs the events of a floor or a ceiling, slows the spin and ends a particle that ends there. */
-static void contact_level_surface(Shared_Particle *particle, s32 surfaceKind, s32 space) {
-    run_surface_events(particle, surface_slot(surfaceKind), &g_currentActorInstance.spaceHitPosition, &space);
-    Graphu64_ScaleVector(&particle->rotSpeed, &particle->rotSpeed,
-                  particle->rotationScale);
+static void contact_level_surface(Shared_Particle *particle, s32 space) {
+    if (BITS_HAS(particle->desc->flags, 0x20000000U)) {
+        return;
+    }
+    run_surface_events(particle, LEVEL_EVENT_SLOT, &g_currentActorInstance.point, &space);
+    Graphu64_ScaleVector(&particle->rotSpeed, &particle->rotSpeed, particle->rotationScale);
     BITS_SET(particle->flags, 0x200U);
     if (particle->mode2 == 1) {
         end_particle(particle);
     }
 }
 
-void Particle_HandleSelectedSurfaceContact(Shared_Particle *particle) {
-    s32 surfaceKind;
-
-    if (Region_TestPolygonSlopeFlag(0) != 0) {
-        surfaceKind = Region_GetModelBlendByte59(0);
-    } else {
-        surfaceKind = Region_GetModelBlendByte58(0);
+/* Answers the wall, floor or ceiling of the level that a live particle struck. */
+void Particle_AnswerLevelHit(Shared_Particle *particle) {
+    if (g_currentActorInstance.actor != NULL) {
+        return;
     }
-    contact_level_surface(particle, surfaceKind, PARTICLE_ALIGN_FLOOR);
-}
-
-void Particle_HandleMaterialContact(Shared_Particle *particle) {
-    contact_level_surface(particle, Region_GetModelBlendByte59(0), PARTICLE_ALIGN_CEILING);
+    switch (g_currentActorInstance.kind) {
+    case LEVEL_FLOOR:
+        contact_level_surface(particle, PARTICLE_ALIGN_FLOOR);
+        break;
+    case LEVEL_CEILING:
+        contact_level_surface(particle, PARTICLE_ALIGN_CEILING);
+        break;
+    case LEVEL_WALL:
+    case LEVEL_CLIMB:
+        contact_wall(particle);
+        break;
+    default:
+        break;
+    }
 }
 
 extern char g_actorParticleScene;

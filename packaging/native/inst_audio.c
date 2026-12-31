@@ -109,7 +109,8 @@ static int32_t ctl_file(const uint8_t *ctl, int32_t len, int32_t n, uint32_t *fi
     if (!ctl || len < 4) return 0;
     Rd r = {.c = ctl, .len = (uint32_t)len};
     const int32_t count = s32at(&r, 0);
-    if (count <= 0 || count > 256 || n < 0 || n >= count) return 0;
+    const bool count_ok = count > 0 && count <= 256;
+    if (!count_ok || n < 0 || n >= count) return 0;
     const uint32_t o = offat(&r, 4 + 8 * (uint32_t)n);
     if (r.bad || o >= (uint32_t)len) return 0;
     if (file_offset) *file_offset = o;
@@ -270,6 +271,45 @@ static InstAlSound read_sound(Rd *r, uint32_t o, uint32_t instrument)
     return s;
 }
 
+/**
+ * Gives the place in a bank record that holds an instrument's offset.
+ * @param bo The bank record offset.
+ * @param i The instrument, -1 for the percussion set.
+ * @return The offset of the slot.
+ */
+static uint32_t instrument_slot(uint32_t bo, int32_t i)
+{
+    return i < 0 ? bo + 8 : bo + 12 + 4 * (uint32_t)i;
+}
+
+/**
+ * Reads the sounds of one instrument.
+ * @param r The reader, marked bad on a bad record.
+ * @param io The instrument record offset.
+ * @param instrument The program number of the instrument.
+ * @param out Receives the sounds, may be nullptr.
+ * @param max Its room.
+ * @param count The number of sounds seen so far, which grows.
+ */
+static void instrument_sounds(Rd *r, uint32_t io, uint32_t instrument, InstAlSound *out, int32_t max, int32_t *count)
+{
+    const int32_t sounds = s16at(r, io + 14);
+    if (sounds < 0 || sounds > 4096) {
+        r->bad = 1;
+        return;
+    }
+    for (int32_t k = 0; k < sounds && !r->bad; k++) {
+        InstAlSound s = read_sound(r, offat(r, io + 16 + 4 * (uint32_t)k), instrument);
+        const int32_t bend = s16at(r, io + 12);
+        s.instrument_volume = (uint8_t)u8at(r, io);
+        s.instrument_pan = (uint8_t)u8at(r, io + 1);
+        s.bend_cents = (uint16_t)(bend > 0 ? bend : 200);
+        if (r->bad) break;
+        if (out && *count < max) out[*count] = s;
+        (*count)++;
+    }
+}
+
 int32_t inst_al_sounds(const uint8_t *ctl, int32_t len, int32_t file, int32_t bank, int32_t *instruments, InstAlSound *out,
                        int32_t max)
 {
@@ -281,28 +321,15 @@ int32_t inst_al_sounds(const uint8_t *ctl, int32_t len, int32_t file, int32_t ba
     const uint32_t bo = offat(&r, fo + 4 + 4 * (uint32_t)bank);
     /* the bank's sampleRate word at bo + 4 is not read: the cartridge's synth never reads it either */
     const int32_t n = s16at(&r, bo);
-    if (r.bad || !bo || n < 0 || n > 4096) return -1;
+    const bool n_ok = n >= 0 && n <= 4096;
+    if (r.bad || !bo || !n_ok) return -1;
     *instruments = n;
     int32_t count = 0;
     /* the percussion set comes first in the container, then each instrument */
     for (int32_t i = -1; i < n && !r.bad; i++) {
-        const uint32_t io = offat(&r, i < 0 ? bo + 8 : bo + 12 + 4 * (uint32_t)i);
+        const uint32_t io = offat(&r, instrument_slot(bo, i));
         if (!io) continue;
-        const int32_t sounds = s16at(&r, io + 14);
-        if (sounds < 0 || sounds > 4096) {
-            r.bad = 1;
-            break;
-        }
-        for (int32_t k = 0; k < sounds && !r.bad; k++) {
-            InstAlSound s = read_sound(&r, offat(&r, io + 16 + 4 * (uint32_t)k), i < 0 ? INST_AL_PERCUSSION : (uint32_t)i);
-            const int32_t bend = s16at(&r, io + 12);
-            s.instrument_volume = (uint8_t)u8at(&r, io);
-            s.instrument_pan = (uint8_t)u8at(&r, io + 1);
-            s.bend_cents = (uint16_t)(bend > 0 ? bend : 200);
-            if (r.bad) break;
-            if (out && count < max) out[count] = s;
-            count++;
-        }
+        instrument_sounds(&r, io, i < 0 ? INST_AL_PERCUSSION : (uint32_t)i, out, max, &count);
     }
     return r.bad ? -1 : count;
 }
@@ -321,6 +348,56 @@ static void put_le32(uint8_t *p, uint32_t v)
 }
 
 enum { BANK_HEAD = 16, BANK_RECORD = 48, BANK_VERSION = 1 };
+
+/**
+ * Tells whether a sound fits a record of the packed bank.
+ * @param s The sound.
+ * @return True when every field is in range.
+ */
+static bool bank_sound_ok(const InstAlSound *s)
+{
+    const uint32_t frames = s->wave_len / 9u * 16u;
+    const bool wave_ok = s->wave_type == INST_AL_ADPCM_WAVE && s->wave_len && !(s->wave_len % 9u);
+    const bool ranges_ok = s->key_min <= s->key_max && s->vel_min <= s->vel_max;
+    const bool key_ok = s->key_base <= 127 && s->attack_vol <= 127 && s->decay_vol <= 127;
+    const bool level_ok = s->volume <= 127 && s->pan <= 127 && s->instrument_volume <= 127;
+    const bool loop_outside = s->loop_start >= s->loop_end || s->loop_end > frames;
+    if (!wave_ok || !ranges_ok || !key_ok) return false;
+    if (!level_ok || s->instrument_pan > 127) return false;
+    return !s->loop_count || !loop_outside;
+}
+
+/**
+ * Writes one record of the packed bank.
+ * @param s The sound.
+ * @param sample_base The offset of the sample data.
+ * @param r BANK_RECORD writable bytes.
+ */
+static void put_bank_record(const InstAlSound *s, uint32_t sample_base, uint8_t *r)
+{
+    put_le32(r, s->instrument);
+    put_le32(r + 4, sample_base + s->wave_base);
+    r[8] = s->vel_min;
+    r[9] = s->vel_max;
+    r[10] = s->key_min;
+    r[11] = s->key_max;
+    r[12] = s->key_base;
+    r[13] = (uint8_t)s->detune;
+    r[14] = s->pan;
+    r[15] = s->volume;
+    put_le32(r + 16, s->attack_us);
+    put_le32(r + 20, s->decay_us);
+    put_le32(r + 24, s->release_us);
+    r[28] = s->attack_vol;
+    r[29] = s->decay_vol;
+    put_le32(r + 32, s->loop_start);
+    put_le32(r + 36, s->loop_end);
+    put_le32(r + 40, s->loop_count);
+    r[44] = s->instrument_volume;
+    r[45] = s->instrument_pan;
+    r[46] = (uint8_t)s->bend_cents;
+    r[47] = (uint8_t)(s->bend_cents >> 8);
+}
 
 int inst_al_bank_pack(const uint8_t *ctl, int32_t len, int32_t file, int32_t bank, uint32_t sample_base, uint8_t **out,
                       size_t *size)
@@ -341,35 +418,8 @@ int inst_al_bank_pack(const uint8_t *ctl, int32_t len, int32_t file, int32_t ban
     put_le32(bytes + 12, (uint32_t)n);
     for (int32_t i = 0; i < n; i++) {
         const InstAlSound *s = &sounds[i];
-        const uint32_t frames = s->wave_len / 9u * 16u;
-        if (s->wave_type != INST_AL_ADPCM_WAVE || !s->wave_len || s->wave_len % 9u || s->key_min > s->key_max ||
-            s->vel_min > s->vel_max || s->key_base > 127 || s->attack_vol > 127 || s->decay_vol > 127 || s->volume > 127 ||
-            s->pan > 127 || s->instrument_volume > 127 || s->instrument_pan > 127 ||
-            (s->loop_count && (s->loop_start >= s->loop_end || s->loop_end > frames)))
-            goto fail;
-        uint8_t *r = bytes + BANK_HEAD + (size_t)i * BANK_RECORD;
-        put_le32(r, s->instrument);
-        put_le32(r + 4, sample_base + s->wave_base);
-        r[8] = s->vel_min;
-        r[9] = s->vel_max;
-        r[10] = s->key_min;
-        r[11] = s->key_max;
-        r[12] = s->key_base;
-        r[13] = (uint8_t)s->detune;
-        r[14] = s->pan;
-        r[15] = s->volume;
-        put_le32(r + 16, s->attack_us);
-        put_le32(r + 20, s->decay_us);
-        put_le32(r + 24, s->release_us);
-        r[28] = s->attack_vol;
-        r[29] = s->decay_vol;
-        put_le32(r + 32, s->loop_start);
-        put_le32(r + 36, s->loop_end);
-        put_le32(r + 40, s->loop_count);
-        r[44] = s->instrument_volume;
-        r[45] = s->instrument_pan;
-        r[46] = (uint8_t)s->bend_cents;
-        r[47] = (uint8_t)(s->bend_cents >> 8);
+        if (!bank_sound_ok(s)) goto fail;
+        put_bank_record(s, sample_base, bytes + BANK_HEAD + (size_t)i * BANK_RECORD);
     }
     free(sounds);
     *out = bytes;
@@ -384,10 +434,13 @@ fail:
 int inst_al_book(const uint8_t *ctl, int32_t len, uint32_t offset, int32_t *order, int32_t *npredictors, int16_t *out,
                  int32_t cap)
 {
-    if (!ctl || len < 0 || !offset || !order || !npredictors) return 0;
+    const bool source_ok = ctl && len >= 0 && offset;
+    if (!source_ok || !order || !npredictors) return 0;
     Rd r = {.c = ctl, .len = (uint32_t)len};
     const int32_t o = s32at(&r, offset), np = s32at(&r, offset + 4);
-    if (r.bad || o < 0 || np < 0 || o > 16 || np > 64) return 0;
+    const bool order_ok = o >= 0 && o <= 16;
+    const bool predictors_ok = np >= 0 && np <= 64;
+    if (r.bad || !order_ok || !predictors_ok) return 0;
     *order = o;
     *npredictors = np;
     if (!out) return 1;

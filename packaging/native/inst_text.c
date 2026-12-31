@@ -125,7 +125,8 @@ int inst_text_menu_read(const uint8_t *archive, size_t size, size_t language, In
     const uint8_t *entry = archive + index + language * LANGUAGE_BYTES;
     const size_t first = be32(entry), count = be32(entry + 4);
     const size_t last = language + 1 < languages ? be32(entry + LANGUAGE_BYTES) : strings_size;
-    if (first >= last || last > strings_size || !count || count > last - first) return refuse();
+    const bool span_ok = first < last && last <= strings_size;
+    if (!span_ok || !count || count > last - first) return refuse();
     table->rows = calloc(count, sizeof *table->rows);
     if (!table->rows) return -1;
     size_t at = strings + first;
@@ -159,6 +160,47 @@ static bool resident(uint32_t address, size_t end, size_t *at)
     return true;
 }
 
+/**
+ * Adds the strings of a list that a zero word ends.
+ * @param table The table.
+ * @param rom The cartridge.
+ * @param end Where the resident data ends.
+ * @param at The list's offset.
+ * @param row The row, whose count grows.
+ * @return 0 on success, -1 with errno EILSEQ for a bad list and ENOMEM.
+ */
+static int add_list(InstTextTable *table, const uint8_t *rom, size_t end, size_t at, InstTextRow *row)
+{
+    for (;; at += 4) {
+        size_t item;
+        if (end - at < 4 || row->count > LIST_LIMIT) return refuse();
+        const uint32_t word = be32(rom + at);
+        if (!word) return 0;
+        if (!resident(word, end, &item)) return refuse();
+        if (add_string(table, rom, end, item)) return -1;
+        ++row->count;
+    }
+}
+
+/**
+ * Reads one message row. A row whose target opens with a resident address names a list of strings.
+ * @param table The table.
+ * @param rom The cartridge.
+ * @param end Where the resident data ends.
+ * @param at The row's target.
+ * @param row The row.
+ * @return 0 on success, -1 with errno EILSEQ for bad data and ENOMEM.
+ */
+static int read_message(InstTextTable *table, const uint8_t *rom, size_t end, size_t at, InstTextRow *row)
+{
+    size_t item;
+    row->list = end - at >= 4 && resident(be32(rom + at), end, &item);
+    if (row->list) return add_list(table, rom, end, at, row);
+    if (add_string(table, rom, end, at)) return -1;
+    row->count = 1;
+    return 0;
+}
+
 int inst_text_messages_read(const uint8_t *rom, size_t size, const InstTextFacts *facts, size_t language,
                             InstTextTable *table)
 {
@@ -166,30 +208,16 @@ int inst_text_messages_read(const uint8_t *rom, size_t size, const InstTextFacts
     if (!rom || !facts || size <= RESIDENT_START) return refuse();
     const size_t end = size < RESIDENT_END ? size : RESIDENT_END;
     const size_t bytes = facts->message_rows * facts->languages * 4;
-    if (language >= facts->languages || !facts->message_rows || facts->messages > end || bytes > end - facts->messages)
-        return refuse();
+    const bool rows_inside = facts->messages <= end && bytes <= end - facts->messages;
+    if (language >= facts->languages || !facts->message_rows || !rows_inside) return refuse();
     table->rows = calloc(facts->message_rows, sizeof *table->rows);
     if (!table->rows) return -1;
     for (size_t i = 0; i < facts->message_rows; ++i) {
-        size_t at, item;
+        size_t at;
         InstTextRow *row = &table->rows[table->row_count++];
         *row = (InstTextRow){.first = table->string_count};
         if (!resident(be32(rom + facts->messages + 4 * (i * facts->languages + language)), end, &at)) goto bad;
-        /* a row whose target opens with a resident address names a list of strings that a zero word ends */
-        row->list = end - at >= 4 && resident(be32(rom + at), end, &item);
-        if (!row->list) {
-            if (add_string(table, rom, end, at)) goto fail;
-            row->count = 1;
-            continue;
-        }
-        for (;; at += 4) {
-            if (end - at < 4 || row->count > LIST_LIMIT) goto bad;
-            const uint32_t word = be32(rom + at);
-            if (!word) break;
-            if (!resident(word, end, &item)) goto bad;
-            if (add_string(table, rom, end, item)) goto fail;
-            ++row->count;
-        }
+        if (read_message(table, rom, end, at, row)) goto fail;
     }
     return 0;
 bad:
@@ -255,6 +283,25 @@ static int put_string(Text *t, const InstTextString *s)
     return put_text(t, "\"");
 }
 
+/**
+ * Appends one row, a string or a list of strings.
+ * @param t The text.
+ * @param table The table.
+ * @param i The row.
+ * @return 0 on success, -1 with errno ENOMEM.
+ */
+static int put_row(Text *t, const InstTextTable *table, size_t i)
+{
+    const InstTextRow *row = &table->rows[i];
+    if (put_text(t, i ? ",\n" : "\n")) return -1;
+    if (row->list && put_text(t, "[")) return -1;
+    for (size_t k = 0; k < row->count; ++k) {
+        if (k && put_text(t, ",")) return -1;
+        if (put_string(t, &table->strings[row->first + k])) return -1;
+    }
+    return row->list && put_text(t, "]") ? -1 : 0;
+}
+
 int inst_text_json(const InstTextTable *table, const char *language, char **json, size_t *size)
 {
     Text t = {0};
@@ -263,13 +310,8 @@ int inst_text_json(const InstTextTable *table, const char *language, char **json
         return -1;
     }
     if (put_text(&t, "{\"language\":\"") || put_text(&t, language) || put_text(&t, "\",\"strings\":[")) goto fail;
-    for (size_t i = 0; i < table->row_count; ++i) {
-        const InstTextRow *row = &table->rows[i];
-        if (put_text(&t, i ? ",\n" : "\n") || (row->list && put_text(&t, "["))) goto fail;
-        for (size_t k = 0; k < row->count; ++k)
-            if ((k && put_text(&t, ",")) || put_string(&t, &table->strings[row->first + k])) goto fail;
-        if (row->list && put_text(&t, "]")) goto fail;
-    }
+    for (size_t i = 0; i < table->row_count; ++i)
+        if (put_row(&t, table, i)) goto fail;
     if (put_text(&t, "\n]}\n")) goto fail;
     *json = t.bytes;
     *size = t.size;
@@ -379,26 +421,43 @@ static int write_pairs(const char *stage, const InstTextFacts *facts, const uint
     return bad ? -1 : 0;
 }
 
-int inst_text_export(const char *stage, const InstTextFacts *facts, const uint8_t *rom, size_t size, const uint8_t *archive,
-                     size_t archive_size, InstWriteFile write)
+/**
+ * Writes the menu strings of every language.
+ * @return 0 on success, -1 with errno set.
+ */
+static int export_menus(const char *stage, const InstTextFacts *facts, const uint8_t *archive, size_t archive_size,
+                        size_t languages, InstWriteFile write)
 {
-    size_t languages, pages;
     InstTextTable table;
-    if (!stage || !facts || !rom || !archive || !write) {
-        errno = EINVAL;
-        return -1;
-    }
-    if (inst_text_menu_languages(archive, archive_size, &languages) || inst_text_page_count(archive, archive_size, &pages))
-        return -1;
     for (size_t l = 0; l < languages; ++l)
         if (inst_text_menu_read(archive, archive_size, l, &table) ||
             write_table(stage, INST_TEXT_MENU, inst_i18n_cart_code(facts->cart, l), &table, write))
             return -1;
+    return 0;
+}
+
+/**
+ * Writes the messages of every language.
+ * @return 0 on success, -1 with errno set.
+ */
+static int export_messages(const char *stage, const InstTextFacts *facts, const uint8_t *rom, size_t size,
+                           InstWriteFile write)
+{
+    InstTextTable table;
     for (size_t l = 0; l < facts->languages; ++l)
         if (inst_text_messages_read(rom, size, facts, l, &table) ||
             write_table(stage, INST_TEXT_MESSAGES, inst_i18n_cart_code(facts->cart, l), &table, write))
             return -1;
-    if (write_pairs(stage, facts, rom, size, write)) return -1;
+    return 0;
+}
+
+/**
+ * Writes every menu page.
+ * @return 0 on success, -1 with errno set.
+ */
+static int export_pages(const char *stage, const uint8_t *archive, size_t archive_size, size_t pages,
+                        InstWriteFile write)
+{
     for (size_t i = 0; i < pages; ++i) {
         InstMenuPage page;
         char path[64];
@@ -407,4 +466,21 @@ int inst_text_export(const char *stage, const InstTextFacts *facts, const uint8_
             return -1;
     }
     return 0;
+}
+
+int inst_text_export(const char *stage, const InstTextFacts *facts, const uint8_t *rom, size_t size, const uint8_t *archive,
+                     size_t archive_size, InstWriteFile write)
+{
+    size_t languages, pages;
+    const bool given = stage && facts && rom;
+    if (!given || !archive || !write) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (inst_text_menu_languages(archive, archive_size, &languages) || inst_text_page_count(archive, archive_size, &pages))
+        return -1;
+    if (export_menus(stage, facts, archive, archive_size, languages, write)) return -1;
+    if (export_messages(stage, facts, rom, size, write)) return -1;
+    if (write_pairs(stage, facts, rom, size, write)) return -1;
+    return export_pages(stage, archive, archive_size, pages, write);
 }

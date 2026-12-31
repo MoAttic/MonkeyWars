@@ -38,6 +38,53 @@ static int make_dir(const char *path)
     return mkdir(path, 0755) && errno != EEXIST ? -1 : 0;
 }
 
+/**
+ * Tells whether the arguments of a level write are complete.
+ * @param stage The staging folder.
+ * @param pack The level pack.
+ * @param glb The geometry, may be nullptr.
+ * @param glb_size Its length, not 0 when there is geometry.
+ * @param write Writes one new file.
+ * @return True when the level can be written.
+ */
+static bool write_args_ok(const char *stage, const uint8_t *pack, const uint8_t *glb, size_t glb_size,
+                          InstWriteFile write)
+{
+    const bool given = stage && pack && write;
+    const bool glb_empty = glb && !glb_size;
+    return given && !glb_empty;
+}
+
+/**
+ * Writes every section of one level pack and lists it in the level's JSON text.
+ * @param dir The level folder.
+ * @param pack The level pack.
+ * @param size Its length.
+ * @param write Writes one new file.
+ * @param json The JSON text.
+ * @param json_capacity Its room.
+ * @param json_size Its length, which grows.
+ * @return 0 on success, -1 with errno set.
+ */
+static int write_sections(const char *dir, const uint8_t *pack, size_t size, InstWriteFile write, char *json,
+                          size_t json_capacity, size_t *json_size)
+{
+    char path[4096];
+    for (size_t s = 0; s < INST_CART_LEVEL_SECTIONS; ++s) {
+        const uint8_t *bytes;
+        size_t length;
+        if (inst_cart_section(pack, size, (uint32_t)s, &bytes, &length)) {
+            errno = EILSEQ;
+            return -1;
+        }
+        if (snprintf(path, sizeof path, "%s/%s.bin", dir, section_names[s]) >= (int)sizeof path || write(path, bytes, length))
+            return -1;
+        *json_size += (size_t)snprintf(json + *json_size, json_capacity - *json_size, "%s\"%s\"", s ? "," : "",
+                                       section_names[s]);
+    }
+    return 0;
+}
+
 int inst_level_write(const char *stage, size_t id, const uint8_t *pack, size_t size, const uint8_t *glb, size_t glb_size,
                      InstWriteFile write)
 {
@@ -46,7 +93,7 @@ int inst_level_write(const char *stage, size_t id, const uint8_t *pack, size_t s
     size_t json_size = 0;
     const size_t json_capacity = 1024;
     int result = -1;
-    if (!stage || !pack || !write || (glb && !glb_size)) {
+    if (!write_args_ok(stage, pack, glb, glb_size, write)) {
         errno = EINVAL;
         return -1;
     }
@@ -69,18 +116,7 @@ int inst_level_write(const char *stage, size_t id, const uint8_t *pack, size_t s
         if (snprintf(path, sizeof path, "%s/level.glb", dir) >= (int)sizeof path || write(path, glb, glb_size)) goto done;
     }
     json_size += (size_t)snprintf(json + json_size, json_capacity - json_size, "\"sections\":[");
-    for (size_t s = 0; s < INST_CART_LEVEL_SECTIONS; ++s) {
-        const uint8_t *bytes;
-        size_t length;
-        if (inst_cart_section(pack, size, (uint32_t)s, &bytes, &length)) {
-            errno = EILSEQ;
-            goto done;
-        }
-        if (snprintf(path, sizeof path, "%s/%s.bin", dir, section_names[s]) >= (int)sizeof path || write(path, bytes, length))
-            goto done;
-        json_size += (size_t)snprintf(json + json_size, json_capacity - json_size, "%s\"%s\"", s ? "," : "",
-                                      section_names[s]);
-    }
+    if (write_sections(dir, pack, size, write, json, json_capacity, &json_size)) goto done;
     json_size += (size_t)snprintf(json + json_size, json_capacity - json_size, "]}");
     if (snprintf(path, sizeof path, "%s/level.json", dir) >= (int)sizeof path || write(path, (const uint8_t *)json, json_size))
         goto done;

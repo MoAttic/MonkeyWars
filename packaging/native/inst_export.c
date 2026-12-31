@@ -38,6 +38,82 @@ int inst_export_levels(const char *stage, const uint8_t *world, size_t size, Ins
 }
 
 /**
+ * Exports the pictures of a world slice and the menu art, then counts its model objects.
+ * @param stage The staging folder.
+ * @param world The world slice, big endian.
+ * @param size Its length.
+ * @param write Writes one new file.
+ * @param counts Receives the number of images.
+ * @param objects Receives the number of model objects.
+ * @return 0 on success, -1 with errno set.
+ */
+static int export_pictures(const char *stage, const uint8_t *world, size_t size, InstWriteFile write,
+                           InstExportCounts *counts, size_t *objects)
+{
+    if (inst_images_export(stage, world, size, write, &counts->images)) return -1;
+    if (inst_images_export_whoosh(stage, world, size, write, nullptr)) return -1;
+    if (inst_images_export_skins(stage, write)) return -1;
+    if (inst_steel_export(stage, write)) return -1;
+    if (inst_cursor_export(stage, write)) return -1;
+    if (inst_images_export_font(stage, world, size, write)) return -1;
+    return inst_model_count(world, size, objects) ? -1 : 0;
+}
+
+/**
+ * Builds and writes one variant of a model object.
+ * @param stage The staging folder.
+ * @param world The world slice, big endian.
+ * @param size Its length.
+ * @param i The model object.
+ * @param v The variant.
+ * @param write Writes one new file.
+ * @return 0 on success, -1 with errno set.
+ */
+static int export_variant(const char *stage, const uint8_t *world, size_t size, size_t i, size_t v, InstWriteFile write)
+{
+    uint8_t *glb = nullptr;
+    size_t glb_size = 0;
+    char path[4096];
+    if (inst_model_build_variant(world, size, i, v, &glb, &glb_size)) {
+        fprintf(stderr, "import: variant %zu of model object %zu does not read\n", v, i);
+        if (errno == ENOENT) errno = EILSEQ;
+        return -1;
+    }
+    char name[64];
+    const int bad = inst_model_path(name, sizeof name, i, v) ||
+                    snprintf(path, sizeof path, "%s/%s", stage, name) >= (int)sizeof path || write(path, glb, glb_size);
+    free(glb);
+    return bad ? -1 : 0;
+}
+
+/**
+ * Exports every variant of one model object.
+ * @param stage The staging folder.
+ * @param world The world slice, big endian.
+ * @param size Its length.
+ * @param i The model object.
+ * @param objects The number of model objects.
+ * @param write Writes one new file.
+ * @param counts The number of models grows.
+ * @return 0 on success, -1 with errno set.
+ */
+static int export_object(const char *stage, const uint8_t *world, size_t size, size_t i, size_t objects,
+                         InstWriteFile write, InstExportCounts *counts)
+{
+    size_t variants = 0;
+    if (inst_model_variant_count(world, size, i, &variants) || !variants) {
+        fprintf(stderr, "import: model object %zu of %zu holds no model\n", i, objects);
+        errno = EILSEQ;
+        return -1;
+    }
+    for (size_t v = 0; v < variants; ++v) {
+        if (export_variant(stage, world, size, i, v, write)) return -1;
+        ++counts->models;
+    }
+    return 0;
+}
+
+/**
  * Exports the pictures and the models of a world slice below a staging folder, with the menu art of the installer.
  * @param stage The staging folder, which already exists.
  * @param world The world slice, big endian.
@@ -57,39 +133,14 @@ int inst_export_world(const char *stage, const uint8_t *world, size_t size, Inst
         errno = EINVAL;
         return -1;
     }
-    if (inst_images_export(stage, world, size, write, &counts->images) ||
-        inst_images_export_whoosh(stage, world, size, write, nullptr) || inst_images_export_skins(stage, write) ||
-        inst_steel_export(stage, write) || inst_cursor_export(stage, write) || inst_images_export_font(stage, world, size, write) ||
-        inst_model_count(world, size, &objects))
-        return -1;
+    if (export_pictures(stage, world, size, write, counts, &objects)) return -1;
     if (snprintf(dir, sizeof dir, "%s/models", stage) >= (int)sizeof dir) {
         errno = ENAMETOOLONG;
         return -1;
     }
     if (mkdir(dir, 0755) && errno != EEXIST) return -1;
     for (size_t i = 0; i < objects; ++i) {
-        size_t variants = 0;
-        if (inst_model_variant_count(world, size, i, &variants) || !variants) {
-            fprintf(stderr, "import: model object %zu of %zu holds no model\n", i, objects);
-            errno = EILSEQ;
-            return -1;
-        }
-        for (size_t v = 0; v < variants; ++v) {
-            uint8_t *glb = nullptr;
-            size_t glb_size = 0;
-            char path[4096];
-            if (inst_model_build_variant(world, size, i, v, &glb, &glb_size)) {
-                fprintf(stderr, "import: variant %zu of model object %zu does not read\n", v, i);
-                if (errno == ENOENT) errno = EILSEQ;
-                return -1;
-            }
-            char name[64];
-            const int bad = inst_model_path(name, sizeof name, i, v) ||
-                            snprintf(path, sizeof path, "%s/%s", stage, name) >= (int)sizeof path || write(path, glb, glb_size);
-            free(glb);
-            if (bad) return -1;
-            ++counts->models;
-        }
+        if (export_object(stage, world, size, i, objects, write, counts)) return -1;
     }
     if (!counts->images || !counts->models) {
         errno = EILSEQ;

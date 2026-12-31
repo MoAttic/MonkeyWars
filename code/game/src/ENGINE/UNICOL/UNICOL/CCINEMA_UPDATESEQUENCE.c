@@ -66,13 +66,12 @@ extern float g_frameElapsedTime;
  * (Cinema_InitializeSequenceOnce, Cinema_CloseSequenceOnce) and releases its sound; otherwise a playing, unpaused, non-looping cue with
  * no pending game event fires its cue callback past its cue point and, past its length, releases its sound
  * and fires its end callback; a still-playing cue then refreshes channel 10 through Cache_SetResourceActivityState. */
-typedef void (*FuncPtr)(void);
-
 extern s32 g_gameFrameCounter;
 
 extern GameState g_gameStateBlock;
 
 extern void Cinema_CloseSequenceOnce(void);
+extern void Cinema_BoundSequenceTime(void);
 
 
 extern void Cache_SetResourceActivityState(unsigned int);
@@ -129,154 +128,124 @@ void CCinema_EnterSequenceScene(void) {
 }
 
 s32 CCinema_ProcessPendingTrack(void) {
-    s32 none;
-    f32 value;
-    f32 limit;
-    Shared_MenuContext *record;
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+    const s32 none = -1;
 
-    none = -1;
-    if (((Shared_MenuContext *)(g_cinemaSequenceState))->resourceDC == none) {
+    if (record->resourceDC == none) {
         return 0;
     }
-    Track_LoadTrackSequence(((Shared_MenuContext *)(g_cinemaSequenceState))->resourceDC);
+    Track_LoadTrackSequence(record->resourceDC);
     ((Shared_MenuContext *)(g_cinemaSequenceState))->resourceDC = none;
     if (Cinema_IsSequenceActive() != 0) {
+        record = ((Shared_MenuContext *)(g_cinemaSequenceState));
         if (Cinema_GetPlaybackPauseState() != 0) {
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->time20 = ((Shared_MenuContext *)(g_cinemaSequenceState))->time;
+            record->time20 = record->time;
         } else {
-            record = ((Shared_MenuContext *)(g_cinemaSequenceState));
             record->time20 = *(volatile f32 *)&record->time;
             record->time += g_frameElapsedTime * g_cinemaSequenceTimeScale;
             if (record->start <= record->time) {
                 CCinema_EnterSequenceScene();
             }
-            value = ((Shared_MenuContext *)(g_cinemaSequenceState))->time;
-            limit = ((Shared_MenuContext *)(g_cinemaSequenceState))->clipEnd;
-            if (limit <= value) {
-                if (((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[0] == 1) {
-                    ((Shared_MenuContext *)(g_cinemaSequenceState))->time = value - limit;
-                } else {
-                    ((Shared_MenuContext *)(g_cinemaSequenceState))->time = limit;
-                    if (((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceEndRequested != 0) {
-                        ((Shared_MenuContext *)(g_cinemaSequenceState))->state3C = 1;
-                        ((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceEndRequested = 0;
-                    }
-                }
-            }
+            Cinema_BoundSequenceTime();
         }
     }
     Menu_ProcessTrackItemEvents();
     return 1;
 }
 
-void CCinema_UpdateSequence(void) {
-    Shared_MenuContext *record;
-    f32 value;
-    f32 limit;
+/* One tick of the sequence clock at its scale, looping or holding at the end of the clip. A looped intro of the showcase
+ * keeps its own time. */
+static void advance_sequence(void) {
+    if (Cinema_IsSequenceActive() == 0) {
+        return;
+    }
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+    if (Cinema_GetPlaybackPauseState() != 0) {
+        record->time20 = record->time;
+        return;
+    }
+    record->time20 = *(volatile f32 *)&record->time;
+    if (G_ShowcaseIntroLoop()) {
+        record->time = G_ShowcaseIntroTime(record->time, g_frameElapsedTime * 0.06666667f, record->start,
+                                           record->end < record->clipEnd ? record->end : record->clipEnd);
+    } else {
+        record->time += g_frameElapsedTime * 0.06666667f;
+    }
+    if (record->start <= record->time) {
+        CCinema_EnterSequenceScene();
+    }
+    Cinema_BoundSequenceTime();
+}
 
+/* Fades a sequence asked to fade. Returns whether the fade is over. */
+static s32 fade_is_over(void) {
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+    if (record->fadeRequested == 0) {
+        return 0;
+    }
+    record->fade -= 2.0f * (g_frameElapsedTime * 0.06666667f);
+    return record->fade < -0.5f;
+}
+
+static void end_faded_sequence(void) {
+    ((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested = 0;
+    ((Shared_MenuContext *)(g_cinemaSequenceState))->fade = 0.0f;
+    if (Cinema_IsSequenceActive() == 0) {
+        return;
+    }
+    Cinema_InitializeSequenceOnce(1);
+    Cinema_CloseSequenceOnce();
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+    if (record->owner != 0) {
+        Cache_ReleaseResource(0, (void *)(record->owner));
+    }
+    record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+    record->owner = 0;
+    record->resource = 0;
+    record->active = 0;
+    record->state3C = 0;
+    record->fadeRequested = 0;
+}
+
+/* Whether the cues of the sequence can fire: it plays once, unpaused, and no game event waits. */
+static s32 cues_run(void) {
+    if (Cinema_IsSequenceActive() == 0 || Cinema_GetPlaybackPauseState() != 0) {
+        return 0;
+    }
+    if (g_gameStateBlock.busy != 0 || g_gameStateBlock.paused != 0) {
+        return 0;
+    }
+    return ((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[0] == 0;
+}
+
+static void fire_cues(void) {
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+    if (record->time >= record->end) {
+        Cinema_InitializeSequenceOnce(1);
+    }
+    record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+    if (record->time >= record->clipEnd) {
+        Cinema_CloseSequenceOnce();
+    }
+}
+
+void CCinema_UpdateSequence(void) {
     if (g_cinemaLastUpdatedFrame == g_gameFrameCounter) {
         return;
     }
     g_cinemaLastUpdatedFrame = g_gameFrameCounter;
     if (CCinema_ProcessPendingTrack() == 0) {
-        if (Cinema_IsSequenceActive() != 0) {
-            if (Cinema_GetPlaybackPauseState() != 0) {
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->time20 = ((Shared_MenuContext *)(g_cinemaSequenceState))->time;
-            } else {
-                record = ((Shared_MenuContext *)(g_cinemaSequenceState));
-                record->time20 = *(volatile f32 *)&record->time;
-                if (G_ShowcaseIntroLoop()) {
-                    record->time = G_ShowcaseIntroTime(record->time, g_frameElapsedTime * 0.06666667f, record->start,
-                                                       record->end < record->clipEnd ? record->end : record->clipEnd);
-                } else {
-                    record->time += g_frameElapsedTime * 0.06666667f;
-                }
-                if (record->start <= record->time) {
-                    CCinema_EnterSequenceScene();
-                }
-                value = ((Shared_MenuContext *)(g_cinemaSequenceState))->time;
-                limit = ((Shared_MenuContext *)(g_cinemaSequenceState))->clipEnd;
-                if (limit <= value) {
-                    if (((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[0] == 1) {
-                        ((Shared_MenuContext *)(g_cinemaSequenceState))->time = value - limit;
-                    } else {
-                        ((Shared_MenuContext *)(g_cinemaSequenceState))->time = limit;
-                        if (((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceEndRequested != 0) {
-                            ((Shared_MenuContext *)(g_cinemaSequenceState))->state3C = 1;
-                            ((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceEndRequested = 0;
-                        }
-                    }
-                }
-            }
-        }
+        advance_sequence();
         Menu_ProcessTrackItemEvents();
     }
     CCinema_ProcessPendingTrack();
-    s32 faded = 0;
-    if (((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested != 0) {
-        ((Shared_MenuContext *)(g_cinemaSequenceState))->fade -= 2.0f * (g_frameElapsedTime * 0.06666667f);
-        faded = ((Shared_MenuContext *)(g_cinemaSequenceState))->fade < -0.5f;
-    }
-    if (faded) {
-        ((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested = 0;
-        ((Shared_MenuContext *)(g_cinemaSequenceState))->fade = 0.0f;
-        if (Cinema_IsSequenceActive() != 0) {
-            Cinema_InitializeSequenceOnce(1);
-            Cinema_CloseSequenceOnce();
-            if (((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->owner))!= 0) {
-#line 218
-                Cache_ReleaseResource(0, ((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->owner)));
-#line 219
-            }
-            ((((Shared_MenuContext *)(g_cinemaSequenceState))->owner) = (void *)(0));
-#line 221
-            ((((Shared_MenuContext *)(g_cinemaSequenceState))->resource) = (void *)(0));
-#line 222
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->active = 0;
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->state3C = 0;
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested = 0;
-        }
+    if (fade_is_over()) {
+        end_faded_sequence();
         return;
     }
     CCinema_ProcessPendingTrack();
-    if (Cinema_IsSequenceActive() != 0 && Cinema_GetPlaybackPauseState() == 0 && g_gameStateBlock.busy == 0 && g_gameStateBlock.paused == 0 &&
-        ((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[0] == 0) {
-        if (((Shared_MenuContext *)(g_cinemaSequenceState))->time >= ((Shared_MenuContext *)(g_cinemaSequenceState))->end && ((Shared_MenuContext *)(g_cinemaSequenceState))->initialized44 == 0) {
-            FuncPtr cue = ((FuncPtr)(((Shared_MenuContext *)(g_cinemaSequenceState))->callback10));
-#line 233
-
-            if (cue != 0) {
-                ((((Shared_MenuContext *)(g_cinemaSequenceState))->callback10) = (void *)(0));
-#line 236
-                cue();
-            }
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->initialized44 = 1;
-        }
-        if (((Shared_MenuContext *)(g_cinemaSequenceState))->time >= ((Shared_MenuContext *)(g_cinemaSequenceState))->clipEnd && ((Shared_MenuContext *)(g_cinemaSequenceState))->closed == 0) {
-            if (((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->owner))!= 0) {
-#line 242
-                Cache_ReleaseResource(0, ((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->owner)));
-#line 243
-            }
-            {
-                FuncPtr end = ((FuncPtr)(((Shared_MenuContext *)(g_cinemaSequenceState))->onClose));
-#line 246
-
-                ((((Shared_MenuContext *)(g_cinemaSequenceState))->owner) = (void *)(0));
-#line 248
-                ((((Shared_MenuContext *)(g_cinemaSequenceState))->resource) = (void *)(0));
-#line 249
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->active = 0;
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->state3C = 0;
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested = 0;
-                if (end != 0) {
-                    ((((Shared_MenuContext *)(g_cinemaSequenceState))->onClose) = (void *)(0));
-#line 254
-                    end();
-                }
-            }
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->closed = 1;
-        }
+    if (cues_run()) {
+        fire_cues();
     }
     CCinema_ProcessPendingTrack();
     if (((Shared_MenuContext *)(g_cinemaSequenceState))->active != 0) {

@@ -45,6 +45,8 @@ float k_damageSecondaryShakeScale = 1.0f, k_damageSecondaryShakeLevel = 10.0f;
 float k_damageEffectHeightOffset = 12.0f, k_damageTurnScale = 0.5f;
 float k_damageEffectFirstScale = 10.24f, k_damageEffectSecondScale = 1.0f;
 float k_damageDefaultScale = 1.0f;
+float k_damageSpecialScale = 1.0f;
+float k_damageEuropeanFalloffScale[2] = {102.399994f, 1.0f};
 const f32 k_damageEventScaleConstants[16] = {0.5f,      0.04f,  1.0f,      1.0f,  1.0f,  1.0f,
                                              0.04f,     102.4f, 0.666667f, 0.25f, 75.0f, 11.0f,
                                              0.666667f, 0.25f,  75.0f,     11.0f};

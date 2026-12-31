@@ -205,7 +205,10 @@ int Anim_ObjectInfoForResource(const void *pack, unsigned short info[2]) {
 }
 
 int Anim_LocateSection(const void *pack, int bankKey, int index, int *key, int *size) {
-    if (pack == NULL || ((uintptr_t)pack & 3u) != 0 || index < 0 || key == NULL || size == NULL) {
+    if (pack == NULL || ((uintptr_t)pack & 3u) != 0 || index < 0) {
+        return 0;
+    }
+    if (key == NULL || size == NULL) {
         return 0;
     }
     const uint32_t n = pack_word(pack, 0);

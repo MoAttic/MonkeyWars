@@ -203,14 +203,25 @@ void Polytrak2_DecodeScalarSamples(uint64_t *stream, float *samples, s32 count) 
  * then normalize quaternion samples. */
 extern void Bitarray_ExpandCurveSamples(uint64_t *stream, float *samples, int count);
 
+static int count_within(s32 count, s32 most) {
+    return count >= 0 && count <= most;
+}
+
 /** Gives 1 when the request names a decoder's shape and the frame counts fit the buffer it sizes. */
 static int expansion_valid(const void *source, const AnimationSampleTable *buffer, s32 tracks, s32 channels, s32 radius) {
     const s32 frames = g_motionTrackRotationFrameCount;
 
-    return source != NULL && buffer != NULL && tracks >= 0 && tracks <= (s32)PACK_ANIM_MAX_CHANNELS &&
-           channels >= 1 && channels <= 4 && radius >= 0 && radius <= (s32)PACK_ANIM_MAX_FRAMES && frames >= 0 &&
-           frames <= (s32)PACK_ANIM_MAX_FRAMES && g_motionTrackSourceFrameCount >= 0 &&
-           g_motionTrackSourceFrameCount <= frames;
+    if (source == NULL || buffer == NULL) {
+        return 0;
+    }
+    if (channels < 1 || channels > 4) {
+        return 0;
+    }
+    if (!count_within(tracks, (s32)PACK_ANIM_MAX_CHANNELS) || !count_within(radius, (s32)PACK_ANIM_MAX_FRAMES) ||
+        !count_within(frames, (s32)PACK_ANIM_MAX_FRAMES)) {
+        return 0;
+    }
+    return count_within(g_motionTrackSourceFrameCount, frames);
 }
 
 /** Averages each component of a looping track over the frames within a radius of it, in place. */

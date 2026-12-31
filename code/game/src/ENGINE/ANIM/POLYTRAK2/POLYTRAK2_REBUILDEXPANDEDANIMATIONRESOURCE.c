@@ -83,11 +83,15 @@ static inline s32 motion_storage(s32 channels, s32 frames) {
     return data * frames + offsets;
 }
 
+static inline int count_within(s32 count, s32 most) {
+    return count >= 0 && count <= most;
+}
+
 /** Tells whether the counts of a motion header describe a motion this build can hold. */
 static inline int motion_counts_valid(const CAnimCompInfo *header) {
-    return header->frames >= 0 && header->frames <= (s32)PACK_ANIM_MAX_FRAMES &&
-           header->translations >= 0 && header->translations <= (s32)PACK_ANIM_MAX_CHANNELS &&
-           header->rotations >= 0 && header->rotations <= (s32)PACK_ANIM_MAX_CHANNELS;
+    return count_within(header->frames, (s32)PACK_ANIM_MAX_FRAMES) &&
+           count_within(header->translations, (s32)PACK_ANIM_MAX_CHANNELS) &&
+           count_within(header->rotations, (s32)PACK_ANIM_MAX_CHANNELS);
 }
 
 /* Rebuild the resource motion blocks, then replace the original handle. */

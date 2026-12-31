@@ -123,30 +123,33 @@ void Events_PlayTeamEffect(void *actorArg, void *sourceArg, s32 unused,
     intptr_t owner = -1;
     u8 kind;
     (void)unused;
-    if (g_gameSession.simFrozen == 0 && actorArg != 0 && sourceArg != 0 &&
-        InstHdr_GetActorMotionIndex(actorArg) == params.team) {
-        kind = *(const u8 *)sourceArg;
-        switch (kind) {
-        case 0:
-            owner = (intptr_t)((Shared_Particle *)sourceArg)->ownerId;
-            break;
-        case 1: {
-            LevelActor *actor = actorArg;
-            if (actor->definition != 0 && ((SoundDefinition *)(actor->definition))->kind == 1) {
-                if ((u32)g_gameSettings.flags & 0x40U) {
-                    gain = k_positionedSoundAlternateGain;
-                }
-                if ((u32)g_gameSettings.flags & 0x20U) {
-                    gain = k_nearbyPlayerBlastConstants[0];
-                }
-            }
-            break;
-        }
-        default:
-            break;
-        }
-        G_SoundAtGain((uint32_t)params.value, position, owner, gain);
+    if (g_gameSession.simFrozen != 0) {
+        return;
     }
+    if (actorArg == 0 || sourceArg == 0 || InstHdr_GetActorMotionIndex(actorArg) != params.team) {
+        return;
+    }
+    kind = *(const u8 *)sourceArg;
+    switch (kind) {
+    case 0:
+        owner = (intptr_t)((Shared_Particle *)sourceArg)->ownerId;
+        break;
+    case 1: {
+        LevelActor *actor = actorArg;
+        if (actor->definition != 0 && ((SoundDefinition *)(actor->definition))->kind == 1) {
+            if ((u32)g_gameSettings.flags & 0x40U) {
+                gain = k_positionedSoundAlternateGain;
+            }
+            if ((u32)g_gameSettings.flags & 0x20U) {
+                gain = k_nearbyPlayerBlastConstants[0];
+            }
+        }
+        break;
+    }
+    default:
+        break;
+    }
+    G_SoundAtGain((uint32_t)params.value, position, owner, gain);
 }
 #if defined(__has_include)
 #endif

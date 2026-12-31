@@ -92,74 +92,72 @@ extern void Events_UpdateNodeAtPosition(void *actor, CVector3 input, s32 enableN
 extern s32 Gsky_ContainsVisiblePoint(void *cameraAddress, CVector3 testPoint);
 
 
-f32 Events_ComputeDamageScale(LevelActor *self, LevelActor *target, CVector3 position, f32 radius, s32 falloff, s32 flags, struct Shield **found) {
-    SharedPlayer *player;
-    s32 shielded;
-    s32 scaled;
-    s32 special;
-    struct Shield *shield;
-    f32 scale;
-    f32 bottom;
-    f32 top;
-    f32 reach;
-    f32 distance;
-    CVector3 body;
+/* The shield of the object the current collision holds: that of self, for a target other than the two the shield does
+ * not stop. Null when there is none. */
+static struct Shield *held_shield(const LevelActor *self, const LevelActor *target) {
+    if (target->kind != 2 || target->modelIndex == 1028 || target->modelIndex == 1026) {
+        return 0;
+    }
+    if ((LevelActor *)(g_currentActorInstance.actor) != self || g_currentActorInstance.matrixIndex == -1) {
+        return 0;
+    }
+    return &g_currentActorInstance.bounds;
+}
 
-    special = 0;
-    shielded = 1;
-    player = 0;
-    scale = k_damageEuropeanFalloffScale[1];
-    scaled = 1;
-    if ((u32)self->flags & 0x300000U) {
-        player = ((SharedPlayer *)(self->behavior.animation));
-#line 111
+/* Whether an invulnerable player takes nothing from a hit that no shield changed. */
+static s32 shrugs_off(const LevelActor *self, f32 scale, s32 flags) {
+    if (!((u32)self->flags & 0x300000U)) {
+        return 0;
     }
-    if (g_gameSettings.local != 0 && ((u32)flags & 0x200U)) {
-        shielded = 0;
+    const SharedPlayer *player = (const SharedPlayer *)(self->behavior.animation);
+    if (player == 0 || !((u32)player->fxFlags & 2U)) {
+        return 0;
     }
-    if (target->kind == 2) {
-        if (target->modelIndex == 1028 || target->modelIndex == 1026) {
-            special = 1;
-        }
-        if (target->kind == 2 && ((LevelActor *)(g_currentActorInstance.actor))== self && g_currentActorInstance.matrixIndex != -1 && !special) {
-#line 120
-            shield = &g_currentActorInstance.bounds;
-            falloff = 0;
-            goto have;
-        }
+    return scale == k_damageSpecialScale && ((u32)flags & 0x200U);
+}
+
+/* The scale of a hit that loses strength with the distance to the body it reaches. */
+static f32 falloff_scale(LevelActor *self, CVector3 position, f32 radius, f32 scale) {
+    CVector3 body = self->position0;
+    const f32 bottom = self->position0.y + self->eyeHeight;
+    const f32 top = bottom + Gobjinst_GetActorHeight(self);
+    if (top < position.y) {
+        body.y = top;
+    } else if (position.y < bottom) {
+        body.y = bottom;
+    } else {
+        body.y = position.y;
     }
-    shield = Gobjinst_FindNearestBoneBounds(self, position, &g_damageBoneBoundsShield) ? &g_damageBoneBoundsShield : 0;
-have:
+    const f32 reach = radius + Gobjinst_GetActorRadius(self);
+    const f32 distance = Graphu64_GetPointDistance(&position, &body);
+    if (reach < distance) {
+        return 0.0f;
+    }
+    /* A point inside a body of no size is at no distance from it, not 0 / 0 of the way out. */
+    return scale * (1.0f - (reach > 0.0f ? distance / reach : 0.0f));
+}
+
+f32 Events_ComputeDamageScale(LevelActor *self, LevelActor *target, CVector3 position, f32 radius, s32 falloff, s32 flags, struct Shield **found) {
+    const s32 shielded = g_gameSettings.local == 0 || !((u32)flags & 0x200U);
+    f32 scale = k_damageEuropeanFalloffScale[1];
+    struct Shield *shield = held_shield(self, target);
+
+    if (shield != 0) {
+        falloff = 0;
+    } else {
+        shield = Gobjinst_FindNearestBoneBounds(self, position, &g_damageBoneBoundsShield) ? &g_damageBoneBoundsShield : 0;
+    }
     *found = shield;
     if (shielded && shield != 0) {
         scale *= shield->factor;
     }
-    if (falloff != 0) {
-        if (player != 0 && ((u32)player->fxFlags & 2U) && scale == k_damageSpecialScale && ((u32)flags & 0x200U)) {
-            scale = 0.0f;
-        } else {
-            body = self->position0;
-            bottom = self->position0.y + self->eyeHeight;
-            top = bottom + Gobjinst_GetActorHeight(self);
-            if (top < position.y) {
-                body.y = top;
-            } else if (position.y < bottom) {
-                body.y = bottom;
-            } else {
-                body.y = position.y;
-            }
-            reach = radius + Gobjinst_GetActorRadius(self);
-            distance = Graphu64_GetPointDistance(&position, &body);
-            if (reach < distance) {
-                return 0.0f;
-            }
-            if (scaled) {
-                /* A point inside a body of no size is at no distance from it, not 0 / 0 of the way out. */
-                scale *= 1.0f - (reach > 0.0f ? distance / reach : 0.0f);
-            }
-        }
+    if (falloff == 0) {
+        return scale;
     }
-    return scale;
+    if (shrugs_off(self, scale, flags)) {
+        return 0.0f;
+    }
+    return falloff_scale(self, position, radius, scale);
 }
 
 _Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_ApplyDirectDamage payload has the size of the handler payload");

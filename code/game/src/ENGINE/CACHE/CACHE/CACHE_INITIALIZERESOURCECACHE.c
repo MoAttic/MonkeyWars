@@ -106,37 +106,11 @@ static inline CMemEntry *find_stale(CMemEntry **recent) {
     return 0;
 }
 
-/* Allocates a node from the free pool g_resourceFreeNodeCount (as Cache_AcquirePendingResourceEntry does: pops it, resets its fields,
- * stamps the current frame and links it through List_PrependIntrusive with the caller's 0xC flags); when the pool
- * is empty it runs the collector Cache_EvictResource (keeping the 0x10-flagged kind) and retries once, returning
- * 0 when nothing could be freed. Adapted by inlining Cache_AcquirePendingResourceEntry as a static helper. */
-
-
-static inline void *pool_alloc(s32 byteCount) {
-    struct CMemEntry *cacheEntry;
-
-    if (g_resourceFreeNodeCount == 0) {
-        return 0;
-    }
-    g_resourceFreeNodeCount -= 1;
-    cacheEntry = ((struct CMemEntry *)(((void **)(g_resourceFreeNodeStack))[g_resourceFreeNodeCount]));
-    cacheEntry->flags = 0x800;
-    cacheEntry->references = 0;
-    cacheEntry->resource = 0;
-    cacheEntry->callback = 0;
-    cacheEntry->pending = 0;
-    cacheEntry->owner = 0;
-    cacheEntry->lastUsed = g_resourceActivityState.count;
-    List_PrependIntrusive(&g_resourceRecencyList, cacheEntry);
-    cacheEntry->flags = (s32)((u32)cacheEntry->flags | ((u32)byteCount & 0xCU));
-    return cacheEntry;
-}
-
+extern void *Cache_AcquirePendingResourceEntry(s32 unused0, s32 requestFlags);
+extern void Cache_InsertResourceByAddress(s32 unused, void *object);
+extern void *Cache_FindHashValue(s32 resourceKey);
 
 extern void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount);
-
-
-/* Looks up a key in the hash table under the queue lock and, if found, bumps the object's reference count, flags it, stamps it and passes it to List_MoveIntrusiveToHead, returning the object. Adapted from Cache_TouchResourceByKey, with the count/flag updates added and the object returned. */
 
 
 extern void Cache_AcknowledgeResourceSlotRelease(s32 unused, s32 request);
@@ -201,12 +175,12 @@ void *Cache_AcquireResourceNodeWithEviction(s32 unused0, s32 flags) {
     (void)unused0;
     void *node;
 
-    node = pool_alloc(flags);
+    node = Cache_AcquirePendingResourceEntry(0, flags);
     if (node == 0) {
         s32 keep = (s32)((u32)flags & 0x10U);
 
         if (Cache_EvictResource(0, 2, keep == 0) != 0) {
-            node = pool_alloc(flags);
+            node = Cache_AcquirePendingResourceEntry(0, flags);
         }
     }
     return node;
@@ -217,7 +191,6 @@ void Cache_CompactResourceHeap(s32 unused, s32 compactAll) {
     IntrusiveList queue;
     CacheEvictionNode *node;
     CacheEvictionNode *next;
-    CacheEvictionNode *scan;
     u8 *split;
     HeapArena_Entryrecat18v3 *arena;
 
@@ -253,76 +226,26 @@ void Cache_CompactResourceHeap(s32 unused, s32 compactAll) {
 
 drain:
     node = ((CacheEvictionNode *)(queue.head));
-#line 344
     while (node != 0) {
         next = ((CacheEvictionNode *)(node->next));
-#line 346
         List_DropIntrusiveHead(&queue);
-        scan = ((CacheEvictionNode *)(g_resourcesByAddress.head));
-#line 348
-        while (scan != 0) {
-            if (scan->start > node->start) {
-                List_InsertBeforeIntrusive(&g_resourcesByAddress, scan, node);
-#line 351
-                break;
-            }
-            scan = ((CacheEvictionNode *)(scan->next));
-#line 354
-        }
-        if (scan == 0) {
-            List_AppendIntrusive(&g_resourcesByAddress, node);
-        }
-        node->flags |= 0x1000U;
+        Cache_InsertResourceByAddress(0, node);
         node = next;
     }
 }
 
+/* Takes a reference to the cached resource of a key: pins it, stamps it and moves it to the head of the recency list. */
 void *Cache_RetainResourceByKey(s32 unusedCache, s32 resourceKey) {
     (void)unusedCache;
-    HashNode *node;
-    void *value;
-    void **out;
-    CMemEntry *object;
+    void *value = Cache_FindHashValue(resourceKey);
+    CMemEntry *object = 0;
 
-
-    out = &value;
-    node = (HashNode *)g_resourceHashBuckets + (((((u32)resourceKey << 5U) ^ ((u32)resourceKey >> 1U) ^ ((u32)resourceKey >> 9U) ^ ((u32)resourceKey >> 17U))) & g_resourceHashEvenIndexMask);
-#line 387
-    if (node->key != resourceKey) {
-        goto not_initial;
-    }
-    value = ((void *)(node->value));
-#line 391
-    goto found;
-loop_found:
-    *out = ((void *)(node->value));
-#line 394
-    goto found;
-not_initial:
-    value = 0;
-    if (node == 0) {
-        goto found;
-    }
-loop:
-    if (node->key == resourceKey) {
-        goto loop_found;
-    }
-    node = ((HashNode *)(node->next));
-#line 405
-    if (node != 0) {
-        goto loop;
-    }
-found:
-
-    object = 0;
     if (value != 0) {
         object = ((void *)(*(void **)value));
         object->references += 1;
         object->flags = (s32)((u32)object->flags | 0x100U);
         object->lastUsed = g_resourceActivityState.count;
         List_MoveIntrusiveToHead(&g_resourceRecencyList, object);
-#line 417
     }
-
     return object;
 }

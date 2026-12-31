@@ -120,6 +120,11 @@ void Control_SetMenuControlFlag(void) {
     g_controlMenuControlFlag = 1;
 }
 
+/* Whether the player no longer holds the item of the replay, or is in an action a replay cannot start from. */
+static bool player_left_snapshot(const SharedPlayer *player) {
+    return g_world.selectionValues[0] != player->currentItem || (u16)(player->actionState - 22) < 12;
+}
+
 void Control_CycleActorSnapshotMode(void) {
     Snapshot *snapshot;
     void *player;
@@ -150,9 +155,7 @@ void Control_CycleActorSnapshotMode(void) {
         if (options->local == 0) {
             player = Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
             if (player != 0) {
-                if (snapshot->mode == 1 &&
-                    (g_world.selectionValues[0] != ((SharedPlayer *)player)->currentItem ||
-                     (u16)(((SharedPlayer *)player)->actionState - 22) < 12)) {
+                if (snapshot->mode == 1 && player_left_snapshot(player)) {
                     snapshot->mode = 2;
                 }
                 snapshot->savedActorId = ((SharedPlayer *)player)->currentItem;

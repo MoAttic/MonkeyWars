@@ -19,6 +19,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/FIGHTER_FALLEN.H"
 #include "ENGINE/EVENTS/EVENTS_APPLYDAMAGEEVENT.H"
+#include "SYSTEM/EVENTS_COMPUTEDAMAGESCALE.H"
 
 typedef struct DamageDefinition { s32 kind; } DamageDefinition;
 
@@ -33,32 +34,6 @@ static inline int has_any(u32 flags, u32 mask) {
     return (flags & mask) != 0U;
 }
 
-/* Whether source may hurt target: never itself, nor when source is a player whose hit InstHdr_CanActorReceiveInteraction refuses;
- * a stand-in (category 2) is safe when its owner is a player canDamage protects, when source owns it and it has
- * property 0x40, or for source kind 1 on team 0xCA against kind 0x14; players (category 1) go through canDamage. */
-static inline s32 canDamage(LevelActor *source, LevelActor *actor) {
-    if (g_gameSettings.local) {
-        return 1;
-    }
-    if (actor->type == source->type) {
-        return 0;
-    }
-    if (!has_any((u32)source->flags, 0x310000U)) {
-        return 0;
-    }
-    if (g_world.visibilityEnabled && !has_any((u32)actor->flags, 0x300000U) && !has_any((u32)source->flags, 0x300000U)) {
-        return 0;
-    }
-    switch (((DamageDefinition *)(source->definition))->kind) {
-    case 1:
-    case 4:
-    case 7:
-    case 11:
-        return 1;
-    default:
-        return 0;
-    }
-}
 s32 Events_CanDamageActor(LevelActor *source, LevelActor *target) {
     LevelActor *owner;
     Shared_Particle *standIn;
@@ -73,7 +48,7 @@ s32 Events_CanDamageActor(LevelActor *source, LevelActor *target) {
             standIn = (Shared_Particle *)target;
             owner = ((LevelActor *)(standIn->owner));
             if (owner) {
-                if (owner->kind == 1 && !canDamage(source, owner)) {
+                if (owner->kind == 1 && !Events_CanAffectActor((char *)owner, (char *)source)) {
                     return 0;
                 }
                 if (source == owner && has_any(standIn->desc->flags, 0x40U)) {
@@ -84,7 +59,7 @@ s32 Events_CanDamageActor(LevelActor *source, LevelActor *target) {
                 return 0;
             }
         }
-    } else if (!canDamage(source, target)) {
+    } else if (!Events_CanAffectActor((char *)target, (char *)source)) {
         return 0;
     }
     return 1;
@@ -148,40 +123,52 @@ static inline void applyShieldReaction(LevelActor *target,SharedPlayer *player, 
     }
 }
 
+/* The attacker's view shakes for the two heaviest kinds of hit. */
+static void shake_attacker(LevelActor *source, const LevelActor *target, CVector3 position) {
+    if (!has_any((u32)source->flags, 0x300000U)) {
+        return;
+    }
+    SharedPlayer *player = (SharedPlayer *)(source->behavior.animation);
+    if (!player->view) {
+        return;
+    }
+    if (has_any(target->behavior.entry_flags, 0x4000U)) {
+        Gsky_StartScaledShake(player->view, k_damagePrimaryShakeLevel, 100.0f, k_damagePrimaryShakeLevel,
+                              k_damagePrimaryShakeScale, 1, position);
+    } else if (has_any(target->behavior.entry_flags, 0x2000U)) {
+        Gsky_StartScaledShake(player->view, k_damageSecondaryShakeLevel, 50.0f, k_damageSecondaryShakeLevel,
+                              k_damageSecondaryShakeScale, 1, position);
+    }
+}
+
+/* A player's reflect shield sparks when it absorbs a hit. */
+static void spark_reflect_shield(LevelActor *target, CVector3 position, CVector3 impulse, struct Shield *shield) {
+    if (shield && has_any((u32)target->flags, 0x300000U) && isReflectShield(shield)) {
+        applyShieldReaction(target, (SharedPlayer *)(target->behavior.animation), position, impulse, shield->effectKind);
+    }
+}
+
 /* Applies a hit's reaction: a player victim gets its hit flag, the attacker's screen shake, and (when the hit is
  * absorbed) a reflect-shield spark plus sound with the impulse cancelled; walking/flying attackers then take the
  * impulse and optionally turn toward the target. */
 static void Events_ApplyDamageReaction(LevelActor *source, LevelActor *target, s32 absorbImpulse, CVector3 position, CVector3 impulse,
                       s32 applyTurn, struct Shield *shield, u32 hitFlags) {
-    s32 absorb = absorbImpulse;
-    f32 angle;
     if (target->kind == 1) {
         target->behavior.flags = ((u32)target->behavior.flags | 0x8000U);
-        if (has_any((u32)source->flags, 0x300000U) && ((SharedPlayer *)(source->behavior.animation))->view) {
-            if (has_any(target->behavior.entry_flags, 0x4000U)) {
-                Gsky_StartScaledShake(((SharedPlayer *)(source->behavior.animation))->view, k_damagePrimaryShakeLevel,
-                                 100.0f, k_damagePrimaryShakeLevel, k_damagePrimaryShakeScale, 1, position);
-            } else if (has_any(target->behavior.entry_flags, 0x2000U)) {
-                Gsky_StartScaledShake(((SharedPlayer *)(source->behavior.animation))->view, k_damageSecondaryShakeLevel,
-                                 50.0f, k_damageSecondaryShakeLevel, k_damageSecondaryShakeScale, 1, position);
-            }
-        }
-        if (absorb) {
-            if (shield && has_any((u32)target->flags, 0x300000U) &&
-                isReflectShield(shield)) {
-                applyShieldReaction(target, ((SharedPlayer *)(target->behavior.animation)), position, impulse, shield->effectKind);
-            }
+        shake_attacker(source, target, position);
+        if (absorbImpulse) {
+            spark_reflect_shield(target, position, impulse, shield);
             impulse.x = 0.0f; impulse.y = 0.0f; impulse.z = 0.0f;
         }
         if (has_any((u32)target->flags, 0x300000U) && has_any(hitFlags, 0x200U)) {
             Link_DispatchActorLinks(source, 16, target);
         }
     }
-    if (((DamageDefinition *)(source->definition))->kind == 1 || ((DamageDefinition *)(source->definition))->kind == 11) {
+    const s32 sourceKind = ((DamageDefinition *)(source->definition))->kind;
+    if (sourceKind == 1 || sourceKind == 11) {
         Graphu64_AddVec3(&source->position1, &source->position1, &impulse);
         if (applyTurn) {
-            angle = Barrel_GetSignedAngleToPoint((LevelActor *)source, target->position0);
-            source->yaw += angle * k_damageTurnScale;
+            source->yaw += Barrel_GetSignedAngleToPoint(source, target->position0) * k_damageTurnScale;
         }
     }
 }
@@ -207,42 +194,173 @@ static inline void storePlayerHealth(SharedPlayer *player, s32 value) {
     player->actor.behavior.health = player->health;
     storeActorHealth(&player->weapon, player->health);
 }
-static inline void buildDamage(CDamageInfo *event, LevelActor *target, f32 damage, f32 radius, s32 flags, struct Shield **shield) {
-    Barrel_FillDamagePacket(event, target, (s32)damage, radius, flags, *shield);
+
+/* One hit while the powers of the players around it change what it does. */
+typedef struct {
+    LevelActor *target;
+    SharedPlayer *attacker;
+    f32 damage;
+    f32 radius;
+    s32 flags;
+    struct Shield *shield;
+    CDamageInfo packet;
+} PendingHit;
+
+static void pack_hit(PendingHit *hit) {
+    Barrel_FillDamagePacket(&hit->packet, hit->target, (s32)hit->damage, hit->radius, hit->flags, hit->shield);
 }
-static inline void reflectedProjectile(SharedPlayer *player, LevelActor *target, f32 damage, f32 radius, s32 flags, struct Shield **shield) {
-    CDamageInfo event;
-    CDamageInfo *p = &event;
-    buildDamage(p, target, damage * 2.0f, radius, flags, shield);
-    if (damage * k_damageEventScaleConstants[9] > 0.0f) Barrel_RunDamageHook(player, &player->actor.behavior, p);
+
+/* Gives a player health, up to the most that the player of limit holds. */
+static void heal_player(SharedPlayer *player, void *limit, s32 gain) {
+    const s32 restored = player->health + gain;
+    s32 maximum = Player_GetMaxHealth(limit);
+    if (restored < maximum) {
+        maximum = restored;
+    }
+    storePlayerHealth(player, maximum);
 }
-static inline void reflectedActor(SharedPlayer *player, LevelActor *target, f32 damage, f32 radius, s32 flags, struct Shield **shield) {
-    CDamageInfo event;
-    CDamageInfo *p = &event;
-    f32 value = damage * k_damageEventScaleConstants[13];
-    buildDamage(p, target, value, radius, flags, shield);
-    if (value > 0.0f) Barrel_RunDamageHook(player, &player->actor.behavior, p);
+
+/* Sends a part of the hit back at the attacker's side of it: player runs a packet of value when test is damage. */
+static void reflect_hit(SharedPlayer *player, const PendingHit *hit, f32 value, f32 test) {
+    CDamageInfo packet;
+    Barrel_FillDamagePacket(&packet, hit->target, (s32)value, hit->radius, hit->flags, hit->shield);
+    if (test > 0.0f) {
+        Barrel_RunDamageHook(player, &player->actor.behavior, &packet);
+    }
 }
-static inline s32 adjustHit(LevelActor *target, CVector3 *position) {
-    s32 adjusted;
-    s16 ownerState;
-    SharedPlayer *owner;
-    CVector3 body, origin;
-        adjusted = 0;
-        if ((target->kind == 1) && has_any((u32)target->flags, 0x300000U)) {
-            owner = ((SharedPlayer *)(target->behavior.animation));
-#line 268
-            ownerState = owner->selectedWeapon;
-            if (((void *)target == (void *)&owner->weapon) && (ownerState == 0 || ownerState == 17 || ownerState == 16)) {
-                body = (*position);
-                origin = owner->actor.position0;
-                Graphu64_InterpolateVector(&(*position), 0.75f, &body, &origin);
-                (*position).y += Gobjinst_GetActorHeight(owner) * k_damageEventScaleConstants[0];
-                adjusted = 1;
-            }
+
+/* A victim that strikes back marks its attacker for a while. */
+static void mark_attacker(const PendingHit *hit, const SharedPlayer *victim, f32 cooldown) {
+    SharedPlayer *attacker = hit->attacker;
+    if (!(hit->damage > 0.0f) || attacker == NULL) {
+        return;
+    }
+    if (victim != attacker && has_any(victim->fxFlags, 8U)) {
+        attacker->fxFlags = ((u32)attacker->fxFlags | 0x4000U);
+        attacker->jumpCooldown = cooldown;
+    }
+}
+
+static void weaken_hit(PendingHit *hit, const SharedPlayer *protector, f32 factor) {
+    if (has_any(protector->fxFlags, 0x200U)) {
+        hit->damage *= factor;
+        pack_hit(hit);
+    }
+}
+
+/* A hit on a thing a player owns: the owner's powers and the attacker's apply. */
+static void hit_owned_thing(PendingHit *hit, SharedPlayer *owner) {
+    SharedPlayer *attacker = hit->attacker;
+    if (attacker != NULL) {
+        if (has_any(owner->fxFlags, 0x40U)) {
+            heal_player(owner, owner, (s32)(hit->damage * k_damageEventScaleConstants[8]));
         }
-        return adjusted;
+        if (has_any(attacker->fxFlags, 0x10U)) {
+            reflect_hit(owner, hit, hit->damage * 2.0f, hit->damage * k_damageEventScaleConstants[9]);
+        }
+        if (has_any(attacker->fxFlags, 0x1000U) && Particle_HasKindOneEntry(hit->target) != 0) {
+            const s32 gain = (s32)hit->damage;
+            hit->damage = 0.0f;
+            heal_player(attacker, owner, gain);
+        }
+    }
+    mark_attacker(hit, owner, k_damageEventScaleConstants[10]);
+    weaken_hit(hit, owner, k_damageEventScaleConstants[11]);
 }
+
+/* A carried thing takes its carrier's protection. */
+static void hit_carried_thing(PendingHit *hit, const LevelActor *owner) {
+    if (hit->target->modelIndex != 1063 || owner->type != 1036) {
+        return;
+    }
+    const SharedPlayer *carrier = (const SharedPlayer *)(owner->behavior.animation);
+    if (carrier != NULL) {
+        weaken_hit(hit, carrier, k_damageEventScaleConstants[11]);
+    }
+}
+
+/* The attacker's powers that take all the damage from a player's thing. */
+static void spare_thing(PendingHit *hit) {
+    const SharedPlayer *attacker = hit->attacker;
+    if (attacker == NULL) {
+        return;
+    }
+    if (has_any(attacker->fxFlags, 0x800U)) {
+        if (Particle_HasKindZeroEntry(hit->target) != 0 || Particle_HasKindTwoEntry(hit->target) != 0) {
+            hit->damage = 0.0f;
+        }
+    }
+    if (has_any(attacker->fxFlags, 0x400U)) {
+        hit->damage = 0.0f;
+    }
+}
+
+static void hit_thing(PendingHit *hit) {
+    LevelActor *owner = ((Shared_Particle *)hit->target)->owner;
+    if (owner == NULL || owner->kind != 1) {
+        return;
+    }
+    if (has_any((u32)owner->flags, 0x300000U)) {
+        hit_owned_thing(hit, (SharedPlayer *)(owner->behavior.animation));
+    } else {
+        hit_carried_thing(hit, owner);
+    }
+    spare_thing(hit);
+}
+
+/* The powers that act when a player is the victim. */
+static void apply_victim_powers(PendingHit *hit, SharedPlayer *victim) {
+    SharedPlayer *attacker = hit->attacker;
+    if (attacker != NULL) {
+        if (has_any(victim->fxFlags, 0x40U)) {
+            heal_player(victim, victim, (s32)(hit->damage * k_damageEventScaleConstants[12]));
+        }
+        if (has_any(attacker->fxFlags, 0x10U)) {
+            const f32 value = hit->damage * k_damageEventScaleConstants[13];
+            reflect_hit(victim, hit, value, value);
+        }
+    }
+    mark_attacker(hit, victim, k_damageEventScaleConstants[14]);
+    weaken_hit(hit, victim, k_damageEventScaleConstants[15]);
+}
+
+static void hit_body(PendingHit *hit) {
+    if (has_any((u32)hit->target->flags, 0x300000U)) {
+        apply_victim_powers(hit, (SharedPlayer *)(hit->target->behavior.animation));
+    }
+    SharedPlayer *attacker = hit->attacker;
+    if (attacker == NULL) {
+        return;
+    }
+    if (has_any(attacker->fxFlags, 0x400U)) {
+        hit->damage = 0.0f;
+    }
+    if (hit->damage > 0.0f) {
+        attacker->impactTwistPending = (s32)(attacker->impactTwistPending == 0);
+    }
+}
+
+static bool holds_reaching_weapon(s16 weapon) {
+    return weapon == 0 || weapon == 17 || weapon == 16;
+}
+
+/* A hit on the held weapon of a player whose weapon reaches out of the body moves toward the body. Returns whether it
+ * moved. */
+static s32 pull_weapon_hit(LevelActor *object, CVector3 *position, f32 heightScale) {
+    if (object->kind != 1 || !has_any((u32)object->flags, 0x300000U)) {
+        return 0;
+    }
+    SharedPlayer *owner = (SharedPlayer *)(object->behavior.animation);
+    if ((void *)object != (void *)&owner->weapon || !holds_reaching_weapon(owner->selectedWeapon)) {
+        return 0;
+    }
+    CVector3 hit = *position;
+    CVector3 origin = owner->actor.position0;
+    Graphu64_InterpolateVector(position, 0.75f, &hit, &origin);
+    position->y += Gobjinst_GetActorHeight(owner) * heightScale;
+    return 1;
+}
+
 static inline f32 hitSize(LevelActor *target) {
     if (target->kind == 1) return Gobjinst_GetRootMeanSquareScale(target);
     else return k_damageEventScaleConstants[2];
@@ -264,75 +382,6 @@ static inline void hitImpulse(LevelActor *source, LevelActor *target, Shared_Dam
         }
     }
 }
-static inline f32 scaleHit(LevelActor *self, LevelActor *target, CVector3 position, f32 radius, s32 falloff, s32 flags, struct Shield **found) {
-    SharedPlayer *player;
-    s32 shielded;
-    s32 scaled;
-    s32 special;
-    struct Shield *shield;
-    f32 scale;
-    f32 bottom;
-    f32 top;
-    f32 reach;
-    f32 distance;
-    CVector3 body;
-
-    special = 0;
-    shielded = 1;
-    player = 0;
-    scale = k_damageEventScaleConstants[3];
-    scaled = 1;
-    if (has_any((u32)self->flags, 0x300000U)) {
-        player = ((SharedPlayer *)(self->behavior.animation));
-#line 327
-    }
-    if (g_gameSettings.local != 0 && has_any((u32)flags, 0x200U)) {
-        shielded = 0;
-    }
-    if (target->kind == 2) {
-        if (target->modelIndex == 1028 || target->modelIndex == 1026) {
-            special = 1;
-        }
-        if (target->kind == 2 && ((void *)(g_currentActorInstance.actor)) == (void *)self && g_currentActorInstance.matrixIndex != -1 && !special) {
-            shield = &g_currentActorInstance.bounds;
-            falloff = 0;
-            goto have;
-        }
-    }
-    shield = Gobjinst_FindNearestBoneBounds(self, position, &g_damageBoneBoundsShield) ? &g_damageBoneBoundsShield : 0;
-have:
-    *found = shield;
-    if (shielded && shield != 0) {
-        scale *= shield->factor;
-    }
-    if (falloff != 0) {
-        if (player != 0 && has_any(player->fxFlags, 2U) && scale == k_damageEventScaleConstants[4] && has_any((u32)flags, 0x200U)) {
-            scale = 0.0f;
-        } else {
-            body = self->position0;
-            bottom = self->position0.y + self->eyeHeight;
-            top = bottom + Gobjinst_GetActorHeight(self);
-            if (top < position.y) {
-                body.y = top;
-            } else if (position.y < bottom) {
-                body.y = bottom;
-            } else {
-                body.y = position.y;
-            }
-            reach = radius + Gobjinst_GetActorRadius(self);
-            distance = Graphu64_GetPointDistance(&position, &body);
-            if (reach < distance) {
-                return 0.0f;
-            }
-            if (scaled) {
-                /* A point inside a body of no size is at no distance from it, not 0 / 0 of the way out. */
-                scale *= k_damageEventScaleConstants[5] - (reach > 0.0f ? distance / reach : 0.0f);
-            }
-        }
-    }
-    return scale;
-}
-
 static constexpr f32 k_damageHealthPoint = 1.0f / 256.0f; /* the game counts health in 256ths of a point */
 
 /* A hit that reaches all around it also reaches the bodies of the dead. */
@@ -346,152 +395,39 @@ void Events_PushFallen(void *damager, CVector3 position, ContactEffectStyle styl
 
 void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, CVector3 position, Shared_DamageParameters params, s32 falloff, s32 knockback, s32 flags) {
     (void)kind;
-    s32 restored2;
-    s32 restored;
-    f32 damage;
+    PendingHit hit = {.target = target, .flags = flags};
     CVector3 impulse;
-    s32 adjusted;
-    LevelActor *owner;
-    SharedPlayer *ownerPlayer;
-    s32 restored3;
-    SharedPlayer *carrier;
-    s32 maximum;
-    s32 maximum2;
-    u8 category;
-    struct Shield *shield;
-    LevelActor *projectile;
-    CDamageInfo hit;
-    CDamageInfo *event;
-    f32 radius;
-    s32 maximum3;
-    SharedPlayer *attacker;
-    SharedPlayer *victim;
 
-    attacker = NULL;
     if (has_any((u32)source->flags, 0x300000U)) {
-        attacker = ((SharedPlayer *)(source->behavior.animation));
-#line 399
+        hit.attacker = (SharedPlayer *)(source->behavior.animation);
     }
-    if (Events_CanDamageActor(source, target) != 0) {
-        adjusted = adjustHit(target, &position);
-        radius = (f32) params.radius * k_damageEventScaleConstants[1];
-        radius *= hitSize(target);
-        damage = (f32)params.damage;
-        damage *= scaleHit(source, target, position, radius, falloff, flags, &shield);
-        if (!(damage <= 0.0f)) {
-            hitImpulse(source, target, params, &impulse);
-            event = &hit;
-            Barrel_FillDamagePacket(event, target, (s32)damage, radius, flags, shield);
-            category = target->kind;
-            if (category == 2) {
-                projectile = target;
-                owner = ((Shared_Particle *)target)->owner;
-#line 414
-                if ((owner != NULL) && (owner->kind == 1)) {
-                    if (has_any((u32)owner->flags, 0x300000U)) {
-                        ownerPlayer = ((SharedPlayer *)(owner->behavior.animation));
-#line 417
-                        if (attacker != NULL) {
-                            if (has_any(ownerPlayer->fxFlags, 0x40U)) {
-                                restored = ownerPlayer->health + (s32) (damage * k_damageEventScaleConstants[8]);
-                                maximum = Player_GetMaxHealth(ownerPlayer);
-                                if (restored < maximum) {
-                                    maximum = restored;
-                                }
-                                storePlayerHealth(ownerPlayer, maximum);
-                            }
-                        }
-                        if (attacker != NULL) {
-                            {
-                                if (has_any(attacker->fxFlags, 0x10U)) {
-                                    reflectedProjectile(ownerPlayer, target, damage, radius, flags, &shield);
-                                }
-                                if ((attacker != NULL) && has_any(attacker->fxFlags, 0x1000U) && (Particle_HasKindOneEntry(projectile) != 0)) {
-                                    restored2 = attacker->health + (s32) damage;
-                                    maximum2 = Player_GetMaxHealth(ownerPlayer);
-                                    if (restored2 < maximum2) {
-                                        maximum2 = restored2;
-                                    }
-                                    damage = 0.0f;
-                                    storePlayerHealth(attacker, maximum2);
-                                }
-                            }
-                        }
-                        if ((damage > 0.0f) && (attacker != NULL) && has_any(ownerPlayer->fxFlags, 8U) && (ownerPlayer != attacker)) {
-                            attacker->fxFlags = ((u32)attacker->fxFlags | 0x4000U);
-                            attacker->jumpCooldown = (f32) k_damageEventScaleConstants[10];
-                        }
-                        if (has_any(ownerPlayer->fxFlags, 0x200U)) {
-                            damage *= k_damageEventScaleConstants[11];
-                            Barrel_FillDamagePacket(&hit, target, (s32)damage, radius, flags, shield);
-                        }
-                    } else if (target->modelIndex == 1063) {
-                        carrier = NULL;
-                        if (owner->type == 1036) {
-                            carrier = ((SharedPlayer *)(owner->behavior.animation));
-#line 455
-                        }
-                        if ((carrier != NULL) && has_any(carrier->fxFlags, 0x200U)) {
-                            damage *= k_damageEventScaleConstants[11];
-                            Barrel_FillDamagePacket(event, target, (s32)damage, radius, flags, shield);
-                        }
-                    }
-                    if (attacker != NULL) {
-                        if (has_any(attacker->fxFlags, 0x800U) && ((Particle_HasKindZeroEntry(projectile) != 0) || (Particle_HasKindTwoEntry(projectile) != 0))) {
-                            damage = 0.0f;
-                        }
-                        if ((attacker != NULL) && has_any(attacker->fxFlags, 0x400U)) {
-                            damage = 0.0f;
-                        }
-                    }
-                }
-            } else if (category == 1) {
-                if (has_any((u32)target->flags, 0x300000U)) {
-                    victim = ((SharedPlayer *)(target->behavior.animation));
-#line 473
-                    if (attacker != NULL) {
-                        if (has_any(victim->fxFlags, 0x40U)) {
-                            restored3 = victim->health + (s32) (damage * k_damageEventScaleConstants[12]);
-                            maximum3 = Player_GetMaxHealth(victim);
-                            if (restored3 < maximum3) {
-                                maximum3 = restored3;
-                            }
-                            storePlayerHealth(victim, maximum3);
-                        }
-                    }
-                    if (attacker != NULL) {
-                        {
-                            if (has_any(attacker->fxFlags, 0x10U)) {
-                                reflectedActor(victim, target, damage, radius, flags, &shield);
-                            }
-                        }
-                    }
-                    if ((damage > 0.0f) && (attacker != NULL) && (attacker != victim) && has_any(victim->fxFlags, 8U)) {
-                        attacker->fxFlags = ((u32)attacker->fxFlags | 0x4000U);
-                        attacker->jumpCooldown = (f32) k_damageEventScaleConstants[14];
-                    }
-                    if (has_any(victim->fxFlags, 0x200U)) {
-                        damage *= k_damageEventScaleConstants[15];
-                        Barrel_FillDamagePacket(&hit, target, (s32)damage, radius, flags, shield);
-                    }
-                }
-                if ((attacker != NULL) && has_any(attacker->fxFlags, 0x400U)) {
-                    damage = 0.0f;
-                }
-                if ((damage > 0.0f) && (attacker != NULL)) {
-                    attacker->impactTwistPending = (s32) (attacker->impactTwistPending == 0);
-                }
-            }
-            if (damage != 0.0f) {
-                if (attacker != NULL) {
-                    const FighterHit blow = {target, position, damage * k_damageHealthPoint, radius, falloff != 0};
-                    Fighter_NoteHit(attacker, &blow);
-                }
-                Barrel_RunDamageHook(source, &source->behavior, &hit);
-                Events_ApplyDamageReaction(source, target, adjusted, position, impulse, knockback, shield, (u32)flags);
-            }
-        }
+    if (Events_CanDamageActor(source, target) == 0) {
+        return;
     }
+    const s32 pulled = pull_weapon_hit(target, &position, k_damageEventScaleConstants[0]);
+    hit.radius = (f32)params.radius * k_damageEventScaleConstants[1];
+    hit.radius *= hitSize(target);
+    hit.damage = (f32)params.damage;
+    hit.damage *= Events_ComputeDamageScale(source, target, position, hit.radius, falloff, flags, &hit.shield);
+    if (hit.damage <= 0.0f) {
+        return;
+    }
+    hitImpulse(source, target, params, &impulse);
+    pack_hit(&hit);
+    if (target->kind == 2) {
+        hit_thing(&hit);
+    } else if (target->kind == 1) {
+        hit_body(&hit);
+    }
+    if (hit.damage == 0.0f) {
+        return;
+    }
+    if (hit.attacker != NULL) {
+        const FighterHit blow = {target, position, hit.damage * k_damageHealthPoint, hit.radius, falloff != 0};
+        Fighter_NoteHit(hit.attacker, &blow);
+    }
+    Barrel_RunDamageHook(source, &source->behavior, &hit.packet);
+    Events_ApplyDamageReaction(source, target, pulled, position, impulse, knockback, hit.shield, (u32)flags);
 }
 
 
@@ -615,29 +551,7 @@ void Events_SpawnActorEffect(void *actor, void *unused1, s32 unused2, CVector3 i
 }
 
 s32 Events_AdjustWeaponHitPosition(void *levelActor, CVector3 *hitPosition) {
-    CVector3 first;
-    CVector3 second;
-    LevelActor *object = levelActor;
-    SharedPlayer *actor;
-    s16 state;
-    s32 result;
-
-    result = 0;
-    if ((object->kind == 1) && has_any((u32)object->flags, 0x300000U)) {
-        actor = ((SharedPlayer *)(object->behavior.animation));
-#line 618
-        if (levelActor == &actor->weapon) {
-            state = actor->selectedWeapon;
-            if ((state == 0) || (state == 17) || (state == 16)) {
-                first = *hitPosition;
-                second = ((LevelActor *)actor)->position0;
-                Graphu64_InterpolateVector(hitPosition, 0.75f, &first, &second);
-                hitPosition->y += Gobjinst_GetActorHeight(actor) * k_weaponHitHeightScale;
-                result = 1;
-            }
-        }
-    }
-    return result;
+    return pull_weapon_hit(levelActor, hitPosition, k_weaponHitHeightScale);
 }
 
 s32 Events_CanAffectActor(char *actor, char *target)

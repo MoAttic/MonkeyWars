@@ -24,7 +24,26 @@
 #include "sys/sys_jobs.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { (void)fprintf(stderr, "cache_sections:%d: %s\n", __LINE__, #x); failures++; } } while (0)
+#define CHECK(x) do { if (!(x)) check_failed(__LINE__, #x); } while (0)
+
+/* A report that cannot be written stops the test, so no failure passes unseen. */
+static void check_failed(int line, const char *what) {
+    if (fprintf(stderr, "cache_sections:%d: %s\n", line, what) < 0) {
+        abort();
+    }
+    failures++;
+}
+
+/* Formats a test path or name, which must fit. */
+static void format(char *out, size_t capacity, const char *pattern, ...) {
+    va_list args;
+    va_start(args, pattern);
+    const int length = vsnprintf(out, capacity, pattern, args);
+    va_end(args);
+    if (length < 0 || (size_t)length >= capacity) {
+        abort();
+    }
+}
 
 enum { FATAL_EXIT = 42 };
 
@@ -35,14 +54,18 @@ static int s_levelCloses;
 
 /* The fatal seam ends the process, as the game's does. An expected stop runs in a child, which hands the text to its
  * parent. */
-_Noreturn void G_Fatal(const char *format, ...) {
+_Noreturn void G_Fatal(const char *pattern, ...) {
     char text[256];
     va_list args;
-    va_start(args, format);
-    (void)vsnprintf(text, sizeof text, format, args);
+    va_start(args, pattern);
+    if (vsnprintf(text, sizeof text, pattern, args) < 0) {
+        abort();
+    }
     va_end(args);
     if (s_fatalPipe < 0) {
-        (void)fprintf(stderr, "cache_sections: unexpected stop: %s\n", text);
+        if (fprintf(stderr, "cache_sections: unexpected stop: %s\n", text) < 0) {
+            _exit(1);
+        }
         _exit(1);
     }
     _exit(write(s_fatalPipe, text, strlen(text)) == (ssize_t)strlen(text) ? FATAL_EXIT : 1);
@@ -67,6 +90,9 @@ int Pack_LevelOpen(MoTechVfs *vfs, uint32_t id, Pack_Level *out) {
     memset(out, 0, sizeof *out);
     out->id = id;
     out->sections = calloc(13, sizeof out->sections[0]);
+    if (out->sections == NULL) {
+        abort();
+    }
     for (int i = 0; i < 13; i++) {
         static const char *names[13] = {"level_info", "collision", "level_paths", "animated_instances", "grid_bounds",
                                         "scene_index", "sky_layers", "actor_links", "section_08", "nav_points",
@@ -75,9 +101,12 @@ int Pack_LevelOpen(MoTechVfs *vfs, uint32_t id, Pack_Level *out) {
             continue;
         }
         Pack_LevelSectionData *section = &out->sections[out->section_count++];
-        (void)snprintf(section->name, sizeof section->name, "%s", names[i]);
+        format(section->name, sizeof section->name, "%s", names[i]);
         section->size = 16 + (size_t)i;
         section->bytes = malloc(section->size);
+        if (section->bytes == NULL) {
+            abort();
+        }
         memset(section->bytes, 0x40 + i + (int)id, section->size);
     }
     return MOTECH_OK;
@@ -127,7 +156,7 @@ const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
 int Level_Open(MoTechVfs *vfs, uint32_t level, Level **out, char *why, size_t capacity) {
     (void)vfs;
     if (level != PACK_LEVEL_FIRST) {
-        (void)snprintf(why, capacity, "level %u: no pack holds this arena", (unsigned)level);
+        format(why, capacity, "level %u: no pack holds this arena", (unsigned)level);
         return MOTECH_ERR_NOT_FOUND;
     }
     for (int i = 0; i < LEVEL_PARTS; i++) {
@@ -176,6 +205,9 @@ int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char
     CHECK(group == 1 || (group >= 5 && group <= 8));
     if (group == 8) {
         uint8_t *longer = malloc(*size + 1);
+        if (longer == NULL) {
+            abort();
+        }
         memcpy(longer, *bytes, *size);
         longer[*size] = 0x99;
         motech_vfs_free(*bytes);
@@ -273,8 +305,8 @@ static void put(const char *root, const char *relative, const void *bytes, size_
     char path[512];
     char parent[512];
     FILE *file;
-    (void)snprintf(path, sizeof path, "%s/%s", root, relative);
-    (void)snprintf(parent, sizeof parent, "%s", path);
+    format(path, sizeof path, "%s/%s", root, relative);
+    format(parent, sizeof parent, "%s", path);
     for (char *slash = strchr(parent + strlen(root) + 1, '/'); slash != NULL; slash = strchr(slash + 1, '/')) {
         *slash = 0;
         mkdir(parent, 0700);
@@ -292,7 +324,7 @@ static void put_root_section(const char *root, int index, size_t size) {
     uint8_t bytes[64];
     char relative[96];
     memset(bytes, 0x10 + index, sizeof bytes);
-    (void)snprintf(relative, sizeof relative, "data/world/%s.bin",Cache_RootSectionName(index));
+    format(relative, sizeof relative, "data/world/%s.bin", Cache_RootSectionName(index));
     put(root, relative, bytes, size);
 }
 
@@ -348,7 +380,7 @@ static void test_root_and_levels(const char *root) {
     const uint32_t warpsSize = set->size[8];
     s_arenaEnd++;
     CHECK(Cache_RefreshRootSections());
-    CHECK(s_carried == ((1u << 1) | (1u << 5) | (1u << 6) | (1u << 7) | (1u << 8)));
+    CHECK(s_carried == ((1u << 1u) | (1u << 5u) | (1u << 6u) | (1u << 7u) | (1u << 8u)));
     CHECK(set->base[5] > levelsBase && set->base[3] == texturesBase && set->size[8] == warpsSize);
     CHECK(Cache_SourceRead(levelsBase, 4, got) == MOTECH_ERR_NOT_FOUND);
     CHECK(Cache_SourceRead(set->base[5], 4, got) == MOTECH_OK && got[0] == 0x15);
@@ -386,7 +418,7 @@ static void test_missing_sections(const char *root) {
     for (size_t m = 0; m < sizeof missing / sizeof missing[0]; m++) {
         char want[16];
         s_levelHasSection[missing[m]] = 0;
-        (void)snprintf(want, sizeof want, "section %d", missing[m]);
+        format(want, sizeof want, "section %d", missing[m]);
         s_stopLevel = 9;
         CHECK(expects_fatal(open_level, want, ""));
         s_levelHasSection[missing[m]] = 1;
@@ -410,7 +442,7 @@ int main(void) {
     char root[] = "/tmp/cache_sections_XXXXXX";
     MoTechVfs *vfs;
     if (mkdtemp(root) == NULL) {
-        (void)fprintf(stderr, "cache_sections: no temp directory\n");
+        check_failed(__LINE__, "no temp directory");
         return 1;
     }
     vfs = motech_vfs_create();
@@ -432,8 +464,8 @@ int main(void) {
     Scene_LevelsUnbind();
     Sys_JobsDestroy(s_pool);
     motech_vfs_destroy(vfs);
-    if (failures == 0) {
-        (void)printf("cache_sections: all checks passed\n");
+    if (failures == 0 && printf("cache_sections: all checks passed\n") < 0) {
+        return 1;
     }
     return failures == 0 ? 0 : 1;
 }

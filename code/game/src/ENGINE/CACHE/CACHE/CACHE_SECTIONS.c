@@ -182,6 +182,14 @@ int Cache_SourceRead(uint32_t source, uint32_t bytes, void *destination) {
     return status;
 }
 
+/* The groups read by level number: the warp destinations and the four lists beside the level index. */
+static bool root_group_grows(int index) {
+    if (index == 1) {
+        return true;
+    }
+    return index >= 5 && index <= 8;
+}
+
 /**
  * Adds the rows of the pack arenas to a root group that is read by level number.
  * @param root The root set, which records a section that grew.
@@ -192,7 +200,7 @@ int Cache_SourceRead(uint32_t source, uint32_t bytes, void *destination) {
 static void root_extend(CacheSectionSet *root, int index, void **data, size_t *size) {
     char why[256] = "";
     const void *read = *data;
-    if (index != 1 && (index < 5 || index > 8)) {
+    if (!root_group_grows(index)) {
         return;
     }
     if (LevelRoot_Extend(Scene_LevelsVfs(), index, data, size, why, sizeof why) != MOTECH_OK) {
@@ -212,7 +220,9 @@ static void root_read(CacheSectionSet *root, int index) {
     char path[96];
     void *data = NULL;
     size_t size = 0;
-    (void)snprintf(path, sizeof path, "data/world/%s.bin", k_rootNames[index]);
+    if (snprintf(path, sizeof path, "data/world/%s.bin", k_rootNames[index]) < 0) {
+        G_Fatal("the path of root world section %d did not format", index);
+    }
     const int status = motech_vfs_read(Scene_LevelsVfs(), path, &data, &size);
     if (status != MOTECH_OK) {
         G_Fatal("required root world section %d (%s) did not read from %s: status %d", index, k_rootNames[index], path, status);
@@ -532,7 +542,9 @@ s32 Cache_LevelSectionCopy(uint32_t id, s32 index, void *destination, s32 capaci
         }
         return copy_section(destination, capacity, arena->title, strlen(arena->title));
     }
-    (void)snprintf(path, sizeof path, "levels/%04u/%s.bin", (unsigned)id, name);
+    if (snprintf(path, sizeof path, "levels/%04u/%s.bin", (unsigned)id, name) < 0) {
+        G_Fatal("the path of level %u section %d did not format", (unsigned)id, index);
+    }
     status = motech_vfs_read(Scene_LevelsVfs(), path, &data, &size);
     if (status != MOTECH_OK) {
         G_Fatal("reading %s failed with status %d", path, status);

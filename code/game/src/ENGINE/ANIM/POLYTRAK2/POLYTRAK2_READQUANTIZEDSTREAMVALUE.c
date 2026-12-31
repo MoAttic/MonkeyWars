@@ -64,7 +64,10 @@ char *Polytrak2_AppendOutputPackSection(Pack *pack, const void *source, s32 size
     while (filled <= pack->count && pack->offsets[filled] != OUTPUT_PACK_EMPTY) {
         filled++;
     }
-    if (filled == 0 || filled > pack->count || size < 0 || size > INT32_MAX - pack->offsets[filled - 1]) {
+    if (filled == 0 || filled > pack->count) {
+        return NULL;
+    }
+    if (size < 0 || size > INT32_MAX - pack->offsets[filled - 1]) {
         return NULL;
     }
     pack->offsets[filled] = pack->offsets[filled - 1] + size;

@@ -42,9 +42,17 @@ s8 Control_CombineStick(s32 sum) {
 /* The rumble motor runs for this long after each tick that asks for it, so a lost tick lets it stop by itself. */
 enum { CONTROL_RUMBLE_MILLISECONDS = 100 };
 
+/* Whether the motor stays still: rumble is off for the pad, or the game is not being played. */
+static bool rumble_silenced(const ControllerProfile *profile) {
+    if (!profile->mode || g_gameSession.simFrozen || g_gameSession.rumbleHeld) {
+        return true;
+    }
+    return g_world.frozen || g_gameSession.target != 13;
+}
+
 void Control_UpdateControllerRumble(ControllerProfile *profile) {
     if (!profile->pakActive) return;
-    if (!profile->mode || g_gameSession.simFrozen || g_gameSession.rumbleHeld || g_world.frozen || g_gameSession.target != 13) {
+    if (rumble_silenced(profile)) {
         profile->pakAmount = 0.0f;
         Rumble_FreeAllPoolNodes(&profile->effectPool);
     } else {

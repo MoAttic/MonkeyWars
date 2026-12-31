@@ -319,7 +319,9 @@ void Cinema_AddMessage(const char *goal) {
     if (idx < 0 || idx >= lines) {
         G_Fatal("Cinema_AddMessage: line %d of %d", idx, lines);
     }
-    (void)snprintf(record->messages[idx], sizeof record->messages[idx], "%s", goal);
+    if (snprintf(record->messages[idx], sizeof record->messages[idx], "%s", goal) < 0) {
+        G_Fatal("Cinema_AddMessage: line %d did not format", idx);
+    }
     record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     record->messageCount = record->messageCount + 1;
 }
@@ -418,36 +420,44 @@ extern float g_frameElapsedTime;
 
 /** Read the word at offset 0x38 from the globally selected record. */
 
-void Cinema_AdvanceSequenceTime(void) {
-    f32 value;
-    f32 limit;
-    Shared_MenuContext *record;
+void Cinema_BoundSequenceTime(void);
 
-    if (Cinema_IsSequenceActive() != 0) {
-        if (Cinema_GetPlaybackPauseState() != 0) {
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->time20 = ((Shared_MenuContext *)(g_cinemaSequenceState))->time;
-            return;
-        }
-        record = ((Shared_MenuContext *)(g_cinemaSequenceState));
-        record->time20 = *(volatile f32 *)&record->time;
-        record->time += g_frameElapsedTime * g_cinemaTimeScale;
-        if (record->start <= record->time) {
-            CCinema_EnterSequenceScene();
-        }
-        value = ((Shared_MenuContext *)(g_cinemaSequenceState))->time;
-        limit = ((Shared_MenuContext *)(g_cinemaSequenceState))->clipEnd;
-        if (limit <= value) {
-            if (((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[0] == 1) {
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->time = value - limit;
-                return;
-            }
-            ((Shared_MenuContext *)(g_cinemaSequenceState))->time = limit;
-            if (((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceEndRequested != 0) {
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->state3C = 1;
-                ((Shared_MenuContext *)(g_cinemaSequenceState))->sequenceEndRequested = 0;
-            }
-        }
+/* Keeps the sequence time within its clip: a looped one starts over, another holds at the end, and one that was asked
+ * to end pauses there. */
+void Cinema_BoundSequenceTime(void) {
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+    const f32 value = record->time;
+    const f32 limit = record->clipEnd;
+
+    if (!(limit <= value)) {
+        return;
     }
+    if (record->loopBounds[0] == 1) {
+        record->time = value - limit;
+        return;
+    }
+    record->time = limit;
+    if (record->sequenceEndRequested != 0) {
+        record->state3C = 1;
+        record->sequenceEndRequested = 0;
+    }
+}
+
+void Cinema_AdvanceSequenceTime(void) {
+    if (Cinema_IsSequenceActive() == 0) {
+        return;
+    }
+    Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+    if (Cinema_GetPlaybackPauseState() != 0) {
+        record->time20 = record->time;
+        return;
+    }
+    record->time20 = *(volatile f32 *)&record->time;
+    record->time += g_frameElapsedTime * g_cinemaTimeScale;
+    if (record->start <= record->time) {
+        CCinema_EnterSequenceScene();
+    }
+    Cinema_BoundSequenceTime();
 }
 
 int Cinema_GetSequenceActiveState(void) {

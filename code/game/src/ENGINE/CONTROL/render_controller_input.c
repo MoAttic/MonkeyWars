@@ -228,6 +228,9 @@ void Control_RefreshControllerConnection(ControllerProfile *profile) {
     profile->connected = bit;
 }
 
+/* The buttons whose history a pad keeps: the 16 of the pad and the 4 directions of its stick. */
+static constexpr u32 CONTROL_HISTORY_BUTTONS = 20U;
+
 /**
  * Gives how many counts of the button history a read of a pad passes. The history counts sixtieths of a second, so a double
  * tap, a short hold and the repeat of a held button take as long at any tick rate.
@@ -244,67 +247,95 @@ static s32 historyCounts(s32 port) {
     return counts;
 }
 
-void Control_UpdateControllerInput(ControllerProfile *state, s8 x, s8 y, u32 buttons) {
-    f32 fx, fy;
-    u32 old, pressed, mask;
-    ControllerButtonHistory *button;
-    s32 i;
-    if (state->connected == 0) return;
-    buttons &= 0xFFFFU;
+/* The directions of a deflected stick, as button bits above the 16 of the pad. */
+static u32 stick_buttons(s8 x, s8 y) {
+    u32 buttons = 0U;
     if (x < -30) buttons |= 0x20000U;
     else if (x > 30) buttons |= 0x40000U;
     if (y < -30) buttons |= 0x80000U;
     else if (y > 30) buttons |= 0x10000U;
-    if (x > 0) { x = (s8)(x - 3); if (x < 0) x = 0; }
-    else { x = (s8)(x + 3); if (x > 0) x = 0; }
-    if (y > 0) { y = (s8)(y - 3); if (y < 0) y = 0; }
-    else { y = (s8)(y + 3); if (y > 0) y = 0; }
-    /* fakematch: the one-shot loop weights fx's references by loop depth, so gcc's global allocator gives fx
-       $f0 and fy $f1 (plain `fx = x; fy = y;` swaps them); no plain source form found that does it. */
-    do { fx = x; } while (0);
-    fy = y;
-    if (fx == -128.0f) fx = -127.0f;
-    if (fy == -128.0f) fy = -127.0f;
-    if (fx < -80.0f) fx = -80.0f;
-    if (80.0f < fx) fx = 80.0f;
-    if (fy < -80.0f) fy = -80.0f;
-    if (80.0f < fy) fy = 80.0f;
-    old = (u32)state->inputButtons;
-    state->stickX = (s8)fx;
-    state->stickY = (s8)fy;
+    return buttons;
+}
+
+/* Takes the dead zone of three counts out of one axis. */
+static s8 without_dead_zone(s8 axis) {
+    if (axis > 0) {
+        const s8 moved = (s8)(axis - 3);
+        return moved < 0 ? 0 : moved;
+    }
+    const s8 moved = (s8)(axis + 3);
+    return moved > 0 ? 0 : moved;
+}
+
+/* Holds one axis within the reach of the stick. */
+static s8 within_reach(s8 axis) {
+    if (axis < -80) return -80;
+    return axis > 80 ? 80 : axis;
+}
+
+/* A press: a second one soon after the first is a double tap. */
+static void record_press(ControllerProfile *state, ControllerButtonHistory *button, u32 mask) {
+    if ((s8)button->age >= 30) {
+        button->taps = 1;
+        button->age = 0;
+        return;
+    }
+    button->age = 0;
+    button->taps++;
+    if (button->taps > 1) {
+        or_word(&state->inputHistory[1], (s32)mask);
+        button->taps = 0;
+    }
+}
+
+/* A button still down grows older as held and repeats. */
+static void record_held(ControllerProfile *state, ControllerButtonHistory *button, u32 mask, s32 counts) {
+    for (s32 count = 0; count < counts; count++) {
+        if ((s8)button->held >= 0) button->held += 2;
+        button->repeat--;
+        if ((s8)button->repeat < 0) {
+            button->repeat += 5;
+            or_word(&state->inputHistory[2], (s32)mask);
+        }
+    }
+}
+
+/* A button that is up: one let go after a short hold was tapped. */
+static void record_up(ControllerProfile *state, ControllerButtonHistory *button, u32 mask) {
+    if ((u8)button->held < 17 && ((u32)state->inputPreviousButtons & mask) != 0U) {
+        or_word(&state->inputHistory[0], (s32)mask);
+    }
+    button->held = 0;
+    state->inputHistory[2] = (s32)((u32)state->inputHistory[2] & ~mask);
+    button->repeat = 48;
+}
+
+/* Moves the history of the 20 buttons of a pad on by the counts of this read. */
+static void record_history(ControllerProfile *state, u32 buttons, u32 pressed, s32 counts) {
+    for (u32 bit = 0U; bit < CONTROL_HISTORY_BUTTONS; bit++) {
+        ControllerButtonHistory *button = &state->buttonHistory[bit];
+        const u32 mask = 1U << bit;
+        if ((pressed & mask) != 0U) record_press(state, button, mask);
+        for (s32 count = 0; count < counts && (s8)button->age < 30; count++) button->age++;
+        if ((buttons & mask) != 0U) {
+            record_held(state, button, mask, counts);
+        } else {
+            record_up(state, button, mask);
+        }
+    }
+}
+
+void Control_UpdateControllerInput(ControllerProfile *state, s8 x, s8 y, u32 buttons) {
+    if (state->connected == 0) return;
+    buttons = (buttons & 0xFFFFU) | stick_buttons(x, y);
+    const u32 old = (u32)state->inputButtons;
+    state->stickX = within_reach(without_dead_zone(x));
+    state->stickY = within_reach(without_dead_zone(y));
     state->inputButtons = (s32)buttons;
     state->inputPreviousButtons = (s32)old;
-    pressed = (old ^ buttons) & buttons;
+    const u32 pressed = (old ^ buttons) & buttons;
     Control_RecordButtons(state, old, buttons);
     or_word(&state->inputHistory[2], (s32)pressed);
     const s32 counts = historyCounts(state->port); /* the record above refused a port out of range */
-    mask = 1;
-    button = state->buttonHistory;
-    i = 19;
-    do {
-        if ((pressed & mask) != 0U) {
-            if ((s8)button->age < 30) {
-                button->age = 0;
-                button->taps++;
-                if (button->taps > 1) { or_word(&state->inputHistory[1], (s32)mask); button->taps = 0; }
-            } else { button->taps = 1; button->age = 0; }
-        }
-        for (s32 count = 0; count < counts && (s8)button->age < 30; count++) button->age++;
-        if ((buttons & mask) != 0U) {
-            for (s32 count = 0; count < counts; count++) {
-                if ((s8)button->held >= 0) button->held += 2;
-                button->repeat--;
-                if ((s8)button->repeat < 0) { button->repeat += 5; or_word(&state->inputHistory[2], (s32)mask); }
-            }
-        } else {
-            if ((u8)button->held < 17) {
-                if (((u32)state->inputPreviousButtons & mask) == 0U) button->held = 0;
-                else { or_word(&state->inputHistory[0], (s32)mask); button->held = 0; }
-            } else button->held = 0;
-            state->inputHistory[2] = (s32)((u32)state->inputHistory[2] & ~mask);
-            button->repeat = 48;
-        }
-        button++;
-        mask <<= 1U;
-    } while (i-- != 0);
+    record_history(state, buttons, pressed, counts);
 }

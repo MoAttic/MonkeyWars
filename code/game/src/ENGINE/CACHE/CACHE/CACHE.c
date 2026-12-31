@@ -69,79 +69,50 @@ void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **hand
 
 }
 
+/* Drops one reference of a node, if there is one. A node with no reference left loses its pin. */
+static void release_reference(CacheResourceNode *node) {
+    if (node == 0) {
+        return;
+    }
+    node->references -= 1;
+    if (node->references == 0) {
+        node->flags &= ~0x100U;
+    }
+}
+
 void Cache_ReplaceResourcePairFirst(s32 unusedCache, ResourceNodePair *resourcePair, CacheResourceNode *replacementResource) {
     (void)unusedCache;
-    ResourceNodePair *pairToUpdate;
-    CacheResourceNode *newFirstResource;
-    CacheResourceNode *node;
+    release_reference((CacheResourceNode *)(resourcePair->first));
+    release_reference((CacheResourceNode *)(resourcePair->second));
+    resourcePair->first = replacementResource;
+}
 
-    pairToUpdate = resourcePair;
-    newFirstResource = replacementResource;
+void *Cache_FindHashValue(s32 resourceKey);
 
-    node = ((CacheResourceNode *)(pairToUpdate->first));
-#line 118
-    if (node != 0) {
-        node->references -= 1;
-        if (node->references == 0) {
-            node->flags &= ~0x100U;
+/* Gives the value the hash table holds for a resource key, or null. */
+void *Cache_FindHashValue(s32 resourceKey) {
+    const u32 key = (u32)resourceKey;
+    const u32 hash = (key << 5U) ^ (key >> 1U) ^ (key >> 9U) ^ (key >> 17U);
+    HashNode *node = (HashNode *)g_resourceHashBuckets + (hash & g_resourceHashEvenIndexMask);
+
+    while (node != 0) {
+        if (node->key == resourceKey) {
+            return (void *)(node->value);
         }
+        node = (HashNode *)(node->next);
     }
-    node = ((CacheResourceNode *)(pairToUpdate->second));
-#line 125
-    if (node != 0) {
-        node->references -= 1;
-        if (node->references == 0) {
-            node->flags &= ~0x100U;
-        }
-    }
-    ((pairToUpdate->first) = (newFirstResource));
-#line 132
-
+    return 0;
 }
 
 void Cache_TouchResourceByKey(s32 unusedCache, s32 resourceKey) {
     (void)unusedCache;
-    HashNode *node;
-    void *value;
-    void **out;
-
-
-    out = &value;
-    node = (HashNode *)g_resourceHashBuckets + (((((u32)resourceKey << 5U) ^ ((u32)resourceKey >> 1U) ^ ((u32)resourceKey >> 9U) ^ ((u32)resourceKey >> 17U))) & g_resourceHashEvenIndexMask);
-#line 168
-    if (node->key != resourceKey) {
-        goto not_initial;
-    }
-    value = ((void *)(node->value));
-#line 172
-    goto found;
-loop_found:
-    *out = ((void *)(node->value));
-#line 175
-    goto found;
-not_initial:
-    value = 0;
-    if (node == 0) {
-        goto found;
-    }
-loop:
-    if (node->key == resourceKey) {
-        goto loop_found;
-    }
-    node = ((HashNode *)(node->next));
-#line 186
-    if (node != 0) {
-        goto loop;
-    }
-found:
+    void *value = Cache_FindHashValue(resourceKey);
 
     if (value != 0) {
-        void *object = ((void *)(*(void **)value));
+        void *object = *(void **)value;
         ((CachedResource *)object)->stamp = g_resourceActivityState.count;
         List_MoveIntrusiveToHead(&g_resourceRecencyList, object);
-#line 195
     }
-
 }
 
 /**

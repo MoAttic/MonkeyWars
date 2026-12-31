@@ -35,24 +35,6 @@ extern void Gobjinst_InitializeActor(LevelActor *, s32, s32, s32, void *, s32, v
 
 extern void Gobjinst_DispatchActorTypeUpdate(LevelActor *);
 
-static inline SceneActor *take_effect(struct CAnimPool *scene, s32 *ref) {
-    SceneActor *effect;
-
-    if (g_world.visibilityEnabled == 0 && (unsigned int)scene->UsedList.count >= 3) {
-        return 0;
-    }
-    effect = scene->FreeList.head;
-    if (effect != 0) {
-        List_RemoveIntrusive(&scene->FreeList, effect);
-        List_PrependIntrusive(&scene->UsedList, effect);
-        effect->ref = ref;
-        if (ref != 0) {
-            *ref += 1;
-        }
-    }
-    return effect;
-}
-
 /* Culls a scene's active effects against the step volume: effects whose bounds overlap it are passed to Scene_RegisterActorInSceneLists and, when idle, drop their counted reference; the others are
  * reset, release their reference, and are unlinked from the active list (List_RemoveIntrusive) and returned to
  * the free list (List_AppendIntrusive). */
@@ -62,12 +44,19 @@ static inline SceneActor *take_effect(struct CAnimPool *scene, s32 *ref) {
 
 extern void Scene_RegisterActorInSceneLists(void *, LevelActor *);
 
+/* Whether two ranges share more than an end point. */
+static inline s32 ranges_overlap(f32 min, f32 max, f32 other_min, f32 other_max) {
+    return max > other_min && min < other_max;
+}
+
 static inline s32 overlaps(LevelActor *effect) {
-    if (g_stepVolumeBounds.max.x > effect->bounds.min.x && g_stepVolumeBounds.min.x < effect->bounds.max.x && g_stepVolumeBounds.max.z > effect->bounds.min.z &&
-        g_stepVolumeBounds.min.z < effect->bounds.max.z && g_stepVolumeBounds.max.y > effect->bounds.min.y && g_stepVolumeBounds.min.y < effect->bounds.max.y) {
-        return 1;
+    if (!ranges_overlap(g_stepVolumeBounds.min.x, g_stepVolumeBounds.max.x, effect->bounds.min.x, effect->bounds.max.x)) {
+        return 0;
     }
-    return 0;
+    if (!ranges_overlap(g_stepVolumeBounds.min.z, g_stepVolumeBounds.max.z, effect->bounds.min.z, effect->bounds.max.z)) {
+        return 0;
+    }
+    return ranges_overlap(g_stepVolumeBounds.min.y, g_stepVolumeBounds.max.y, effect->bounds.min.y, effect->bounds.max.y);
 }
 
 SceneActor *Animpool_SpawnSceneEffect(struct CAnimPool *scene, s32 id, s32 variant, void *count, void *owner, CVector3 position, f32 scale,
@@ -86,7 +75,7 @@ SceneActor *Animpool_SpawnSceneEffect(struct CAnimPool *scene, s32 id, s32 varia
     if ((unsigned int)(variant + 1) < 2) {
         variant = Scene_GetModelIdAtIndex(&g_world, id);
     }
-    effect = take_effect(scene, ref);
+    effect = Animpool_AcquireSceneEffect(scene, ref);
     if (effect == 0) {
         return 0;
     }

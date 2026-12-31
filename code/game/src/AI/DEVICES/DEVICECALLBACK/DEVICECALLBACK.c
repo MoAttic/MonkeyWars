@@ -35,8 +35,7 @@ void Device_RespondToActivation(LevelActor *actor, struct Dest *responseContext)
     actor->flags = (s32)((unsigned int)actor->flags & 0xFFFEFFFF);
     Link_DispatchActorLinks(actor, 0x40000, actor);
     if (rec->activationMode == 0) {
-        actor->flags &= ~0x2000;
-        actor->flags &= ~0x100;
+        actor->flags = (s32)((u32)actor->flags & ~0x2000U & ~0x100U);
     }
     if (g_world.mode == 4) {
         if (rec->soundId != -1) {
@@ -58,10 +57,10 @@ void Device_ClearCollisionFlagsOnHit(struct LevelActor *levelActor, struct Dest 
 #line 52
     Dest *state = hitState;
     if (state->busy != 0 &&
-        (nested->flags & 0x20) != 0) {
+        ((u32)nested->flags & 0x20U) != 0) {
         unsigned int flags = (unsigned int)object->flags;
-        flags &= (unsigned int)~0x2000;
-        flags &= (unsigned int)~0x100;
+        flags &= ~0x2000U;
+        flags &= ~0x100U;
         object->flags = (s32)flags;
     }
 }

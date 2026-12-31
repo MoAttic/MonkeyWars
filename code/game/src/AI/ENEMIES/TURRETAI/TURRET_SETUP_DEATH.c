@@ -37,7 +37,7 @@ void Turret_Setup_DEATH(struct LevelActor *actor, struct Dest *state) {
     LevelActor *actorView = actor;
     Dest *stateView = state;
     ActorMotionDefinition *motion;
-    s32 clearedFlags;
+    u32 clearedFlags;
     Shared_World *world;
 
     motion = &(((ActorMotionResource *)(actorView->definition)))->motion;
@@ -48,15 +48,15 @@ void Turret_Setup_DEATH(struct LevelActor *actor, struct Dest *state) {
 #line 47
     Rumble_SetActorStateBit(world, actor, 1);
     Link_DispatchActorLinks(actor, 1, actor);
-    clearedFlags = (s32)((unsigned int)actorView->flags & 0xFFFEFFFF);
-    actorView->flags = clearedFlags;
+    clearedFlags = (u32)actorView->flags & 0xFFFEFFFFU;
+    actorView->flags = (s32)clearedFlags;
     if (world->mode != 4) {
-        actorView->flags = clearedFlags | 0x08000000;
+        actorView->flags = (s32)(clearedFlags | 0x08000000U);
     }
 }
 
 void Turret_Code_DEATH(LevelActor *actor, Dest *state) {
-    if ((state->busy != 0) && (actor->flags & 0x80000)) {
+    if ((state->busy != 0) && ((u32)actor->flags & 0x80000U)) {
         Animpool_ReleaseSceneEffect(actor);
     }
 }
@@ -67,6 +67,6 @@ void Turret_LinkEffect_MakeVisible(LevelActor *actor,
     (void)unusedBehavior;
     (void)unusedTriggerRecord;
     if (Rumble_TestActorStateBit(&g_world, actor) == 0) {
-        actor->flags |= 0x2100;
+        actor->flags = (s32)((u32)actor->flags | 0x2100U);
     }
 }

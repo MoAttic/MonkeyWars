@@ -12,6 +12,7 @@
 #include "../mwui_theme.h"
 #include "../prompt_line.h"
 #include "../screens/console_page.h"
+#include "../screens/console_strap.h"
 #include "../screens/rom_text.h"
 #include "../screens/select_rack.h"
 #include "../screens/select_state.h"
@@ -282,9 +283,10 @@ static void check_icons(void) {
 static void check_sockets(void) {
     static constexpr float ACROSS = 69.5f, DOWN = 111.5f;
     for (int side = 0; side < 2; side++) {
-        static const RackStrap strap = {.words = "select.default", .id = UI_SELECT_ID_EQUIP_DEFAULT};
-        MwuiNode nodes[RACK_STRAP_NODES];
-        (void)Rack_Strap(&strap, side, nodes);
+        static const ConsoleStrap strap = {.text = "DEFAULT", .button = PAGE_STRAP_CAP_KEY, .id = UI_SELECT_ID_EQUIP_DEFAULT, .beside = true};
+        ConsoleStrapPage page;
+        (void)ConsoleStrap_Build(&strap, side == 0 ? CONSOLE_SIDE_LEFT : CONSOLE_SIDE_RIGHT, &page);
+        const MwuiNode *nodes = page.node;
         const MwuiCells words = nodes[0].cells, cap = nodes[1].cells, button = nodes[2].cells;
         const float middle = side == 0 ? ACROSS : (float)MWUI_PAGE_COLUMNS - ACROSS;
         Test_Check(near(cap.x + 0.5f * cap.w, middle, 1e-3f) && near(cap.y + 0.5f * cap.h, DOWN, 1e-3f), "a keycap stands in the middle of its socket");
@@ -497,7 +499,7 @@ static void check_turn_passes(void) {
 static void check_words_and_ids(void) {
     seat_players(2, 0, 1);
     s_state = s_game;
-    Test_Check(strcmp(s_page.text(s_page.state, "select.default"), "DEFAULT") == 0 && strcmp(s_page.text(s_page.state, "select.item.1"), "SHOTGUN") == 0 &&
+    Test_Check(s_page.text(s_page.state, "select.default") == nullptr && strcmp(s_page.text(s_page.state, "select.item.1"), "SHOTGUN") == 0 &&
                    strcmp(s_page.text(s_page.state, "select.free"), "FREE") == 0 && strcmp(s_page.text(s_page.state, PAGE_STRAP_CAP_KEY), "[A]") == 0,
                "every node has its words");
     static const char *const strangers[] = {"select.item.", "select.item.4", "select.item.11", "select.named", ""};

@@ -163,6 +163,7 @@ typedef struct UI_SelectRing {
  */
 typedef struct UI_SelectState {
     SelectCategory category;     /* whose portraits the character screen shows. The game side keeps it */
+    bool category_straps;        /* the straps of the character screen show the category. Off, so its steel is unbroken */
     bool open[UI_SELECT_ROSTER]; /* the characters the profiles unlocked, of the category */
     UI_SelectSeat seat[UI_SELECT_SEATS];
     int drives[UI_SELECT_PLAYERS]; /* the seat of the character screen the input of each player moves, SELECT_NOBODY for none */

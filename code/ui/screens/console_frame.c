@@ -8,10 +8,11 @@
 #include <stdio.h>
 
 #include "ui/screens/console_page.h"
+#include "ui/screens/console_strap.h"
 #include "qcommon/com_format.h"
 
 /** The slots of a rack, and the pages that can wear the console: every options page and every player page. */
-enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = 2 * (1 + CONSOLE_RACK_NODES), ROOT_PAGES = CONSOLE_FRAME_PAGES + 2 };
+enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = 2 * (1 + CONSOLE_RACK_NODES), ROOT_PAGES = CONSOLE_FRAME_PAGES + 3 };
 
 /** One page on the glass. A page that closes and the one that follows it are drawn at once, so each keeps its own nodes. */
 typedef struct WrappedPage {
@@ -19,6 +20,7 @@ typedef struct WrappedPage {
     MwuiNode rows;        /* the rows of the panel in a plain column */
     MwuiNode column[3];   /* the rows between two spacers, which centre them on the glass */
     MwuiNode glass;
+    ConsoleStrapPage strap;
     MwuiNode bays[BAY_NODES];
     MwuiNode pages[ROOT_PAGES];
     MwuiNode root;
@@ -187,9 +189,10 @@ const MwuiNode *ConsoleFrame_Wrap(const MwuiNode *page) {
     wrapped->glass = (MwuiNode){.kind = MWUI_VBOX, MWUI_CHILDREN(wrapped->column), .grow = PAGE_MIDDLE_GROWS,
                                 .cells = k_rows_room};
     ConsoleFrame_Console(wrapped->pages);
-    wrapped->pages[2] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = wrapped->bays,
+    wrapped->pages[2] = ConsoleStrap_Build(nullptr, CONSOLE_SIDE_LEFT, &wrapped->strap);
+    wrapped->pages[3] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = wrapped->bays,
                                    .child_count = build_bays(wrapped->bays)};
-    wrapped->pages[3] = (MwuiNode){.kind = MWUI_PAGE, .children = &wrapped->glass, .child_count = 1};
+    wrapped->pages[4] = (MwuiNode){.kind = MWUI_PAGE, .children = &wrapped->glass, .child_count = 1};
     wrapped->root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(wrapped->pages));
     wrapped->root.square = PageConsoleWiden(s_frame.narrow || s_frame.fighters == CONSOLE_FRAME_FIGHTERS);
     return &wrapped->root;

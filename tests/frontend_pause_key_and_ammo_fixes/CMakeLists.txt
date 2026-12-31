@@ -8,7 +8,8 @@ set(target test_frontend_pause_key_and_ammo_fixes)
 add_executable(${target} test_frontend_pause_key_and_ammo_fixes.c "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"
     "${game}/FRONTEND/PAUSE/PAUSE_ACTION.c"
     "${game}/FRONTEND/PAUSE/PAUSE_STATE.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c")
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c")
 target_compile_features(${target} PRIVATE c_std_23)
 target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

@@ -19,8 +19,9 @@
  * with it, and a pin at its edge stands for each seat past it. The question mark stands in the middle of the grid at every turn, and
  * what slides under it on one side comes out on the other.
  *
- * The strap of both consoles turns the category of the portraits on show (select_category.h), as DEFAULT stands on those of weapon
- * select. A fighter who is ready or past the choice of its character stays who it is when its portrait goes.
+ * The options input turns the category of the portraits on show (select_category.h). The straps of both consoles are off, so their steel is
+ * unbroken. UI_SelectState.category_straps shows the category on them, as DEFAULT stands on those of weapon select. A fighter who is ready
+ * or past the choice of its character stays who it is when its portrait goes.
  *
  * The bays of the fighters have a width of their own on every menu. They stand twice as wide on
  * character select and cover the rack beside them. The change from one menu to the next is a motion of bay_motion.h, and the
@@ -48,6 +49,7 @@
 #include "ui/ui_screen.h"
 #include "ui/ui_shade.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/console_strap.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/scroll_arrows.h"
 #include "ui/screens/select_rack.h"
@@ -1040,8 +1042,8 @@ static MwuiNode build_seats(const UI_SelectState *state, bool snaps) {
     for (int corner = 0; corner < SELECT_CORNERS; corner++) {
         const BayView bay = Rack_Bay(corner, fit);
         aim_split(state, corner, snaps);
-        /* the rack a bay of the width of the cartridge leaves in view has nothing on it */
-        for (int slot = 0; fit.percent <= BAY_WIDTH_CLASSIC && slot < RACK_ROWS; slot++) {
+        /* what a bay leaves in view of its rack has nothing on it */
+        for (int slot = 0; slot < RACK_ROWS; slot++) {
             Rack_Cover(&page, corner, slot, fit);
         }
         if (!s_splits[corner].known) {
@@ -1070,13 +1072,16 @@ static MwuiNode build_seats(const UI_SelectState *state, bool snaps) {
 }
 
 /**
- * Builds the button of a strap that turns the category. It is everybody's, as the ring is.
+ * Builds the strap of a console: plain steel, or the category on show with the button that turns it. It is everybody's, as the ring is.
+ * @param state The select state.
  * @param side 0 for the left console, 1 for the right one.
  * @return The page.
  */
-static MwuiNode build_category(int side) {
-    static MwuiNode nodes[2][RACK_STRAP_NODES];
-    return Rack_Strap(&(const RackStrap){.words = "select.category", .id = UI_SELECT_ID_CATEGORY}, side, nodes[side]);
+static MwuiNode build_category(const UI_SelectState *state, int side) {
+    static ConsoleStrapPage pages[CONSOLE_SIDES];
+    const ConsoleStrap strap = {.text = SelectCategory_Label(state->category), .button = PAGE_STRAP_CAP_KEY, .id = UI_SELECT_ID_CATEGORY + side,
+                                .beside = true};
+    return ConsoleStrap_Build(state->category_straps ? &strap : nullptr, side == 0 ? CONSOLE_SIDE_LEFT : CONSOLE_SIDE_RIGHT, &pages[side]);
 }
 
 /** Gives every character on show its square: the one of the cartridge, or one close to the others in a category of a few. */
@@ -1095,7 +1100,7 @@ static void place_characters(const UI_SelectState *state) {
  * @return The root.
  */
 static const MwuiNode *select_build_character(void *state, int *focus_id) {
-    static MwuiNode pages[10];
+    static MwuiNode press, pages[11];
     static MwuiNode root;
     UI_SelectState *select = state;
     G_SelectSnapshot(UI_SELECT_OWNER_CHARACTER, select);
@@ -1116,9 +1121,12 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     pages[3] = build_tabs(window);
     Rack_Consoles(Rack_Fit(), &pages[4]);
     pages[6] = build_seats(select, fresh);
-    pages[7] = build_category(0);
-    pages[8] = build_category(1);
+    pages[7] = build_category(select, 0);
+    pages[8] = build_category(select, 1);
     pages[9] = build_pins(select, window);
+    /* the options input turns the category with the straps off too */
+    press = ConsoleStrap_Press(UI_SELECT_ID_CATEGORY, 0);
+    pages[10] = (MwuiNode){.kind = MWUI_PAGE, .children = &press, .child_count = select->category_straps ? 0 : 1};
     root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_rack_page, .chrome = PAGE_CHROME_RACKS, .scrolls = MWUI_SCROLLS_SIDEWAYS,
                       MWUI_CHILDREN(pages)};
     return &root;
@@ -1151,12 +1159,6 @@ int UI_SelectStep(double seconds) {
 }
 
 /* ---- the items of a Trials run, owner 20049 ------------------------------------------------------------------------ */
-
-static const MwuiNode k_bag_strap_left[] = {
-    PAGE_WORDS("select.bag.go", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_LEFT, 18, 108, 64, 9),
-    {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_BAG_GO, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1,
-     .cells = {15, 103, 66, 15}},
-};
 
 MwuiCells UI_SelectBagCells(int item) {
     return square_cells(item % GRID_COLUMNS, item / GRID_COLUMNS);
@@ -1210,7 +1212,8 @@ static MwuiNode build_bag(const UI_SelectBag *bag) {
  */
 static const MwuiNode *select_build_bag(void *state, int *focus_id) {
     static Sheet bays;
-    static MwuiNode pages[7];
+    static ConsoleStrapPage straps[CONSOLE_SIDES];
+    static MwuiNode pages[8];
     static MwuiNode root;
     UI_SelectState *select = state;
     G_SelectSnapshot(UI_SELECT_OWNER_BAG, select);
@@ -1228,7 +1231,9 @@ static const MwuiNode *select_build_bag(void *state, int *focus_id) {
     pages[2] = build_bag(&select->bag);
     Rack_Consoles(k_rack_still, &pages[3]);
     pages[5] = Sheet_Close(&bays);
-    pages[6] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_bag_strap_left)};
+    const ConsoleStrap go = {.text = RomText(ROM_TEXT_CONTINUE), .button = PAGE_STRAP_CAP_KEY, .id = UI_SELECT_ID_BAG_GO, .beside = true};
+    pages[6] = ConsoleStrap_Build(&go, CONSOLE_SIDE_LEFT, &straps[CONSOLE_SIDE_LEFT]);
+    pages[7] = ConsoleStrap_Build(nullptr, CONSOLE_SIDE_RIGHT, &straps[CONSOLE_SIDE_RIGHT]);
     root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_rack_page, .chrome = PAGE_CHROME_RACKS, MWUI_CHILDREN(pages)};
     return &root;
 }
@@ -1266,15 +1271,8 @@ static const char *select_text(void *user, const char *key) {
             return k_words[i].rom_id ? RomText(k_words[i].rom_id) : k_words[i].text;
         }
     }
-    if (strcmp(key, "select.category") == 0) {
-        return SelectCategory_Label(state->category);
-    }
     if (strcmp(key, PAGE_STRAP_CAP_KEY) == 0) {
         return PageStrapCap();
-    }
-    if (strcmp(key, "select.bag.go") == 0) {
-        static char go[PROMPT_LINE_BYTES];
-        return prompt_strap(RomText(ROM_TEXT_CONTINUE), go, sizeof go) == MOTECH_OK ? go : nullptr;
     }
     if (strcmp(key, "select.named") == 0) {
         return state->named >= 0 && memchr(state->named_title, '\0', sizeof state->named_title) ? state->named_title : nullptr;

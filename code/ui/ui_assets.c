@@ -7,6 +7,7 @@
 #include "menu_transition.h"
 #include "ui_shade.h"
 #include "archive_art.h"
+#include "ui/screens/console_strap.h"
 #include "assets/pack_arsenal.h"
 
 #include <math.h>
@@ -183,6 +184,19 @@ static const char k_ink[] = "ink/";
 static bool is_ink(const char *key)
 {
     return strncmp(key, k_ink, sizeof k_ink - 1) == 0;
+}
+
+/** What the key of a console with its strap painted out starts with. */
+static const char k_plain[] = "plain/";
+
+/**
+ * Tells whether a key names a console with its strap painted out.
+ * @param key the key
+ * @return true for "plain/" and the key of the console
+ */
+static bool is_plain(const char *key)
+{
+    return strncmp(key, k_plain, sizeof k_plain - 1) == 0;
 }
 
 /**
@@ -994,6 +1008,35 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
 }
 
 /**
+ * Makes the picture of a console with its strap painted out from that of the console, which the set then holds too.
+ * @param assets the assets
+ * @param vfs the vfs
+ * @param key the key, which is not held yet
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+static int make_plain(UI_Assets *assets, MoTechVfs *vfs, const char *key)
+{
+    const char *console = key + sizeof k_plain - 1;
+    int status = slot_of(assets, console) ? MOTECH_OK : load_key(assets, vfs, console);
+    if (status != MOTECH_OK)
+        return status;
+    const MoTechImage from = *UI_AssetsImage(assets, console);
+    ImageSlot *slot = slot_take(assets, key, &status);
+    if (!slot)
+        return status;
+    const size_t bytes = (size_t)4 * from.width * from.height;
+    slot->composed = malloc(bytes);
+    if (!slot->composed)
+        return MOTECH_ERR_NOMEM;
+    memcpy(slot->composed, from.rgba, bytes);
+    ConsoleStrap_Plain(slot->composed, from.width, from.height,
+                       strcmp(console, UI_ART_CONSOLE_RIGHT) == 0 ? CONSOLE_SIDE_RIGHT : CONSOLE_SIDE_LEFT);
+    slot->image = (MoTechImage){from.width, from.height, slot->composed};
+    assets->image_count++;
+    return MOTECH_OK;
+}
+
+/**
  * Makes sure the picture of one image key can be drawn. A "cap/" key is drawn from the sheet of the steel pack, so it is
  * checked and never held. Every other key is loaded once.
  * @param assets the assets
@@ -1009,7 +1052,7 @@ static int ready_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
     }
     ImageSlot *held = slot_of(assets, key);
     if (!held)
-        return load_key(assets, vfs, key);
+        return is_plain(key) ? make_plain(assets, vfs, key) : load_key(assets, vfs, key);
     held->used = assets->turn;
     return MOTECH_OK;
 }

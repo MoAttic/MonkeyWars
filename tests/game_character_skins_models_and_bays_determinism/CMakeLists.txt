@@ -12,6 +12,7 @@ set(units
     "${PROJECT_SOURCE_DIR}/code/ui/screens/bay_view.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_box.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c"
     "${game}/FIGHTER/FIGHTER_ROSTER.c"
     "${game}/FRONTEND/MODEL/MODEL.c"
     "${game}/FRONTEND/PREVIEW/PREVIEW.c"

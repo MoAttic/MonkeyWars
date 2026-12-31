@@ -1765,14 +1765,25 @@ typedef struct PixelBox {
 } PixelBox;
 
 /**
+ * Tells whether a node is a window that is shut while the doors of its page move: one the game draws nothing in for as long.
+ * @return true for such a window
+ * @param node the node
+ */
+static bool shuts_with_doors(const MwuiNode *node)
+{
+    return node->kind == MWUI_VIEWPORT && node->window == 1 && !node->slides;
+}
+
+/**
  * Collects the window viewports of a solved tree, cut to the target.
  * @return the count, or -1 for a tree with more windows than WINDOWS_MAX
  * @param boxes the boxes
  * @param n the n
+ * @param sliding whether the doors of the page move
  * @param target the target in pixels
  * @param out receives the windows that hold a pixel
  */
-static int find_windows(const MwuiBox *boxes, int n, PixelBox target, PixelBox out[WINDOWS_MAX])
+static int find_windows(const MwuiBox *boxes, int n, bool sliding, PixelBox target, PixelBox out[WINDOWS_MAX])
 {
     int count = 0;
     for (int i = 0; i < n; ++i) {
@@ -1780,6 +1791,8 @@ static int find_windows(const MwuiBox *boxes, int n, PixelBox target, PixelBox o
             continue;
         if (boxes[i].node->window == MWUI_WINDOW_ARENA && g_arena_waits)
             continue; /* it is shut: the glass of the empty bay stands in it */
+        if (sliding && shuts_with_doors(boxes[i].node))
+            continue;
         PixelBox box = {(int32_t)lroundf(boxes[i].rect.x0), (int32_t)lroundf(boxes[i].rect.y0),
                         (int32_t)lroundf(boxes[i].rect.x1), (int32_t)lroundf(boxes[i].rect.y1)};
         box.x0 = box.x0 > target.x0 ? box.x0 : target.x0;
@@ -1857,15 +1870,16 @@ static int cut_windows(PixelBox target, const PixelBox *windows, int count,
  * @param scene the scene
  * @param boxes the boxes
  * @param n the n
+ * @param sliding whether the doors of the page move
  * @param world_live whether a match runs behind the menu
  * @param whole the whole target
  */
 static int draw_wallpaper_open(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene,
-                               const MwuiBox *boxes, int n, bool world_live, MwuiRect whole)
+                               const MwuiBox *boxes, int n, bool sliding, bool world_live, MwuiRect whole)
 {
     const PixelBox target = {0, 0, (int32_t)whole.x1, (int32_t)whole.y1};
     PixelBox windows[WINDOWS_MAX];
-    const int count = find_windows(boxes, n, target, windows);
+    const int count = find_windows(boxes, n, sliding, target, windows);
     if (count < 0)
         return MOTECH_ERR_CONTRACT;
     if (count == 0)
@@ -2199,6 +2213,37 @@ static int draw_sweep(const Paint *paint, const MoTechRendererApi *r, const Mwui
 }
 
 /**
+ * Draws a whole picture inside its box, in the middle. A box cut at a side shows what is left of the picture there.
+ * @return a MoTechStatus
+ * @param r the r
+ * @param image the picture
+ * @param box the solved image
+ * @param tint the tint, alpha included
+ */
+static int draw_contained(const MoTechRendererApi *r, const MoTechImage *image, const MwuiBox *box, MoTechColor tint)
+{
+    const float iw = (float)image->width, ih = (float)image->height;
+    const float left = box->cut_left, shown = 1.0f - left - box->cut_right;
+    const float bw = (box->rect.x1 - box->rect.x0) / shown, bh = box->rect.y1 - box->rect.y0;
+    const float disp_w = iw * (box->node->pixel_aspect > 0.0f ? box->node->pixel_aspect : 1.0f);
+    const float fit = fminf(bw / disp_w, bh / ih);
+    const float w = disp_w * fit, h = ih * fit;
+    MoTechQuad q = {.dst = {box->rect.x0 - left * bw + (bw - w) * 0.5f, box->rect.y0 + (bh - h) * 0.5f, w, h},
+                    .src = {0.0f, 0.0f, iw, ih},
+                    .image = image,
+                    .color = tint};
+    if (shown < 1.0f) {
+        const float x = q.dst.x, x0 = fmaxf(x, box->rect.x0), x1 = fminf(x + w, box->rect.x1);
+        if (!(x1 > x0))
+            return MOTECH_OK;
+        q.dst.x = x0;
+        q.dst.w = x1 - x0;
+        q.src.w = cut_source(0.0f, iw, (x0 - x) / w, (x1 - x) / w, &q.src.x);
+    }
+    return r->draw_quad(r->self, &q);
+}
+
+/**
  * Draws a picture in its box by the fit of its node.
  * @return a MoTechStatus
  * @param r the r
@@ -2225,14 +2270,7 @@ static int draw_fitted(const MoTechRendererApi *r, const MoTechImage *image, con
                               .color = tint};
         return r->draw_quad(r->self, &q);
     }
-    const float disp_w = iw * (node->pixel_aspect > 0.0f ? node->pixel_aspect : 1.0f);
-    const float fit = fminf(bw / disp_w, bh / ih);
-    const float w = disp_w * fit, h = ih * fit;
-    const MoTechQuad q = {.dst = {box->rect.x0 + (bw - w) * 0.5f, box->rect.y0 + (bh - h) * 0.5f, w, h},
-                          .src = {0.0f, 0.0f, iw, ih},
-                          .image = image,
-                          .color = tint};
-    return r->draw_quad(r->self, &q);
+    return draw_contained(r, image, box, tint);
 }
 
 /**
@@ -3769,6 +3807,22 @@ static int draw_folding(const Paint *paint, const MoTechRendererApi *r, const Mw
 }
 
 /**
+ * Draws the windows that are shut while the doors of a page move black, over the backdrop and under the steel.
+ * @return a MoTechStatus
+ * @param r the renderer
+ * @param boxes the solved boxes, where the doors have them
+ * @param n the box count
+ */
+static int draw_shut_windows(const MoTechRendererApi *r, const MwuiBox *boxes, int n)
+{
+    int status = MOTECH_OK;
+    for (int i = 0; i < n && status == MOTECH_OK; ++i)
+        if (shuts_with_doors(boxes[i].node) && has_area(boxes[i].rect))
+            status = draw_solid(r, boxes[i].rect, (MoTechColor){0, 0, 0, 255});
+    return status;
+}
+
+/**
  * Draws one scene: the backdrop and then its parts as its run has them.
  * @return a MoTechStatus
  * @param given the paint of the scene, whose scale is not set yet
@@ -3796,7 +3850,9 @@ static int emit_scene(const Paint *given, const MoTechRendererApi *r, bool world
     memcpy(rest, boxes, (size_t)n * sizeof rest[0]);
     if (folding && !whole_page)
         apply_glass(boxes, n, frame->view.pose.glass);
-    int status = draw_wallpaper_open(paint.assets, r, &drawn, boxes, n, world_live, paint.whole);
+    int status = draw_wallpaper_open(paint.assets, r, &drawn, boxes, n, sliding, world_live, paint.whole);
+    if (status == MOTECH_OK && sliding)
+        status = draw_shut_windows(r, boxes, n);
     if (status != MOTECH_OK)
         return status;
     if (whole_page)

@@ -155,10 +155,30 @@ MwuiCells Rack_Icon(int seat, int slot) {
     return (MwuiCells){at.x + middle - 0.5f * ICON_WIDE, at.y + ICON_DOWN, ICON_WIDE, ICON_HIGH};
 }
 
-void Rack_Cover(Sheet *sheet, int seat, int slot, RackFit fit) {
+/** Finds the part of the rack of a corner its bay leaves free: all of it beside a bay of the cartridge, and none, with no width, under a wide
+ * one. */
+static MwuiCells uncovered(int corner, RackFit fit) {
+    const MwuiCells rack = k_racks[corner].cells, bay = Rack_Bay(corner, fit).cells;
+    const bool right = Rack_CornerOf(corner).right;
+    const float from = right ? rack.x : fmaxf(bay.x + bay.w, rack.x);
+    const float to = right ? fminf(bay.x, rack.x + rack.w) : rack.x + rack.w;
+    return (MwuiCells){from, rack.y, fmaxf(to - from, 0.0f), rack.h};
+}
+
+void Rack_Put(Sheet *sheet, int seat, RackFit fit, MwuiNode node) {
     const BayView inner = Rack_Inner(seat, fit);
+    if (fit.percent > BAY_WIDTH_CLASSIC) {
+        node.seen = uncovered(Rack_CornerOf(seat).index, fit);
+        if (!(node.seen.w > 0.0f)) {
+            return;
+        }
+    }
+    Sheet_Put(sheet, &inner, node);
+}
+
+void Rack_Cover(Sheet *sheet, int seat, int slot, RackFit fit) {
     const char *plate = k_racks[Rack_CornerOf(seat).index].plate[slot * RACK_PLATES / RACK_ROWS];
-    Sheet_Put(sheet, &inner, Sheet_Image(plate, Rack_Slot(seat, slot), 0));
+    Rack_Put(sheet, seat, fit, Sheet_Image(plate, Rack_Slot(seat, slot), 0));
 }
 
 /* ---- what stands in a bay --------------------------------------------------------------------------------------- */
@@ -276,16 +296,13 @@ static void add_opened(Sheet *sheet, bool right, RackFit fit) {
  * @param fit The width of the bays.
  */
 static void add_uncovered(Sheet *sheet, int corner, RackFit fit) {
-    const MwuiCells rack = k_racks[corner].cells, bay = Rack_Bay(corner, fit).cells;
-    const bool right = Rack_CornerOf(corner).right;
-    const float from = right ? rack.x : bay.x + bay.w;
-    const float to = right ? bay.x : rack.x + rack.w;
-    if (to <= from) {
+    const MwuiCells rack = k_racks[corner].cells, free = uncovered(corner, fit);
+    if (!(free.w > 0.0f)) {
         return;
     }
     const BayView inner = Rack_Inner(corner, fit);
-    MwuiNode piece = Sheet_Image(k_racks[corner].art, (MwuiCells){from, rack.y, to - from, rack.h}, 0);
-    piece.part = (MwuiCells){from - rack.x, 0, to - from, rack.h};
+    MwuiNode piece = Sheet_Image(k_racks[corner].art, free, 0);
+    piece.part = (MwuiCells){free.x - rack.x, 0, free.w, rack.h};
     Sheet_Put(sheet, &inner, piece);
 }
 
@@ -325,24 +342,6 @@ MwuiNode Rack_Glass(RackFit fit) {
         layers[i] = PageGlassGives(panes[i], fit.gives, fit.gives);
     }
     return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(layers)};
-}
-
-/** The words, the round socket and the reach of the button on each strap, left and right, and the end the words stand at. */
-static const struct {
-    MwuiCells words, cap, button;
-    MwuiAlign align;
-    MwuiHold hold;
-} k_straps[2] = {{{16, 107, 44, 9}, PAGE_SOCKET_LEFT, {16, 105, 61, 13}, MWUI_ALIGN_RIGHT, MWUI_HOLD_LEFT},
-                 {{224, 107, 44, 9}, PAGE_SOCKET_RIGHT, {207, 105, 61, 13}, MWUI_ALIGN_LEFT, MWUI_HOLD_RIGHT}};
-
-MwuiNode Rack_Strap(const RackStrap *strap, int side, MwuiNode nodes[RACK_STRAP_NODES]) {
-    nodes[0] = (MwuiNode){.kind = MWUI_LABEL, .text_key = strap->words, .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,
-                          .align = k_straps[side].align, .cells = k_straps[side].words};
-    nodes[1] = (MwuiNode){.kind = MWUI_LABEL, .text_key = PAGE_STRAP_CAP_KEY, .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,
-                          .letters = PAGE_STRAP_CAP_LETTERS, .align = MWUI_ALIGN_CENTRE, .cells = k_straps[side].cap};
-    nodes[2] = (MwuiNode){.kind = MWUI_BUTTON, .id = strap->id + side, .bare = 1, .strap = 1, .say = MWUI_SAY_STRAP,
-                          .press = MWUI_PRESS_KEEPS, .seat = strap->seat, .step = &k_sheet_no_step, .cells = k_straps[side].button};
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = k_straps[side].hold, .children = nodes, .child_count = RACK_STRAP_NODES};
 }
 
 const char *Rack_Text(const char *key) {

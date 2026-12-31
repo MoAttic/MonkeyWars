@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The categories of fighters the strap of character select turns through. One that has nobody to choose is passed over.
+ * @module The categories of fighters the options input turns character select through. One that has nobody to choose is passed over.
  */
 #ifndef UI_SELECT_CATEGORY_H
 #define UI_SELECT_CATEGORY_H

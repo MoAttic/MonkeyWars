@@ -158,7 +158,8 @@ void UI_AssetsEtch(struct Pack_Image *picture);
  *           none that this tree names is dropped. A portrait that does not decode hides its character with the reason and
  *           leaves a clear picture. An "ink/<path>" key is the shape in textures/<path>.png that UI_AssetsInk leaves, for a
  *           node to draw through a colour of its own. An "etch/<number>" key is the picture of a pack weapon as UI_AssetsEtch
- *           leaves it. It counts as a portrait.
+ *           leaves it. It counts as a portrait. A "plain/<console>" key is the picture of a console with its strap painted out
+ *           (console_strap.h), made from the one the set holds or loads for it.
  * @invariant A missing image is MOTECH_ERR_NOT_FOUND and nothing is substituted. The VFS may be nullptr only when every
  *            key is held already.
  */

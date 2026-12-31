@@ -12,6 +12,9 @@
 #define UI_ART_CONSOLE_RIGHT "0002"
 #define UI_ART_CONSOLE_LEFT "0003"
 #define UI_ART_CONSOLE_BAR "0006"
+/* The consoles with their strap painted out (console_strap.h), made from the two pictures above. */
+#define UI_ART_CONSOLE_PLAIN_RIGHT "plain/" UI_ART_CONSOLE_RIGHT
+#define UI_ART_CONSOLE_PLAIN_LEFT "plain/" UI_ART_CONSOLE_LEFT
 #define UI_ART_GLASS_RIGHT "0008"
 #define UI_ART_GLASS_LEFT "0009"
 #define UI_ART_SCANLINE "0187"

@@ -167,6 +167,16 @@ MwuiCells Rack_Slot(int seat, int slot);
 MwuiCells Rack_Icon(int seat, int slot);
 
 /**
+ * Adds a picture or a fill that lies on a rack. While a bay slides over the rack it shows as far as the rack does, so the rack comes and goes
+ * with all that lies on it.
+ * @param sheet The sheet.
+ * @param seat The seat.
+ * @param fit The width of the bays.
+ * @param node The node, in the box it has on the whole rack.
+ */
+void Rack_Put(Sheet *sheet, int seat, RackFit fit, MwuiNode node);
+
+/**
  * Covers a rack slot with its steel plate.
  * @param sheet The sheet.
  * @param seat The seat.
@@ -225,26 +235,6 @@ void Rack_Consoles(RackFit fit, MwuiNode pages[2]);
  * @return The page.
  */
 MwuiNode Rack_Glass(RackFit fit);
-
-/** The nodes of the button on a strap: its words, the keycap of the input that presses it and the reach of the pointer. */
-constexpr int RACK_STRAP_NODES = 3;
-
-/** What the button on the straps of a select page says and answers. */
-typedef struct RackStrap {
-    const char *words; /* the text key */
-    int id;            /* + side, 0 left and 1 right: what a press on that strap answers */
-    int seat;          /* the one seat, from 1, whose button it is, 0 for every seat */
-} RackStrap;
-
-/**
- * Builds the button on the strap of a side, with its keycap in the round socket. No direction leads to it, and a press leaves every
- * cursor where it stands. The page answers PAGE_STRAP_CAP_KEY.
- * @param strap The button.
- * @param side 0 for the left console, 1 for the right one.
- * @param nodes Receives the nodes, which the page keeps as long as its scene.
- * @return The page.
- */
-MwuiNode Rack_Strap(const RackStrap *strap, int side, MwuiNode nodes[RACK_STRAP_NODES]);
 
 /**
  * Answers the words of a node this file adds.

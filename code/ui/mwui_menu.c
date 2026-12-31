@@ -338,15 +338,32 @@ static MwuiRect square_child(MwuiRect page, PageHold in, const MwuiNode *child)
     return square_rect(&at, cells);
 }
 
-/* Cuts a solved child of a square page that asks for it at the two edges, on whole pixels, and names the shares of its picture
- * that went. A box past an edge is left with no width. */
-static void cut_box(MwuiRect page, const MwuiWiden *widen, MwuiBox *box)
+/* The columns a child of a square page is cut to: those between the two edges, those it shows in, or what the two share. */
+static MwuiRect cut_room(MwuiRect page, PageHold in, const MwuiNode *child)
 {
-    if (!widen || !box->node->cut)
-        return;
+    const MwuiWiden *widen = in.square;
     const SquarePage at = square_page(page, widen);
-    const MwuiRect room = square_rect(&at, (MwuiCells){widen->left - widen->behind, 0.0f,
-                                                        at.columns - widen->left - widen->right + 2.0f * widen->behind, 0.0f});
+    MwuiRect room = {-INFINITY, 0.0f, INFINITY, 0.0f};
+    if (child->cut)
+        room = square_rect(&at, (MwuiCells){widen->left - widen->behind, 0.0f,
+                                            at.columns - widen->left - widen->right + 2.0f * widen->behind, 0.0f});
+    if (child->seen.w > 0.0f) {
+        const MwuiNode columns = {.hold = child->hold, .grow = {.x = child->grow.x}, .cells = child->seen};
+        const MwuiRect seen = square_child(page, in, &columns);
+        room.x0 = fmaxf(room.x0, seen.x0);
+        room.x1 = fminf(room.x1, seen.x1);
+    }
+    return room;
+}
+
+/* Cuts a solved child of a square page that asks for it, on whole pixels, and names the shares of its picture that went. A box past an
+ * end is left with no width. */
+static void cut_box(MwuiRect page, PageHold in, MwuiBox *box)
+{
+    const bool cuts = box->node->cut || box->node->seen.w > 0.0f;
+    if (!in.square || !cuts)
+        return;
+    const MwuiRect room = cut_room(page, in, box->node);
     const MwuiRect whole = box->rect;
     const float width = whole.x1 - whole.x0;
     if (!(width > 0.0f))
@@ -376,7 +393,7 @@ static void place_page(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, Pa
                                      : mwui_page_box(rect, child->cells);
         MwuiBox *placed = &s->out[s->written];
         place(s, child, child_rect, depth + 1, here);
-        cut_box(rect, here.square, placed);
+        cut_box(rect, here, placed);
     }
 }
 

@@ -11,6 +11,7 @@
 #include "motech/status.h"
 #include "ui/archive_art.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/console_strap.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/select_rack.h"
 #include "ui/screens/select_state.h"
@@ -106,7 +107,6 @@ static MwuiCells tile_cells(int corner, int place) {
 static void add_tile(Sheet *sheet, const WeaponRack *rack, int place) {
     static char keys[SELECT_CORNERS][UI_SELECT_EQUIP_COLUMNS][WEAPON_ICON_KEY];
     const UI_SelectLoadout *loadout = rack->loadout;
-    const BayView inner = Rack_Inner(rack->corner, rack->fit);
     const int slot = rack->places.slot[place];
     const bool ok = slot == UI_SELECT_EQUIP_COLUMNS, under = rack->active && slot == loadout->column;
     /* once the player is done every tile is in force */
@@ -124,11 +124,11 @@ static void add_tile(Sheet *sheet, const WeaponRack *rack, int place) {
     MwuiNode nodes[STEEL_TILE_NODES], frame[STEEL_FRAME_NODES];
     const int count = SteelTile_Build(&tile, nodes);
     for (int i = 0; i < count; i++) {
-        Sheet_Put(sheet, &inner, nodes[i]);
+        Rack_Put(sheet, rack->corner, rack->fit, nodes[i]);
     }
     SteelTile_BuildFrame(tile.cells, Rack_CornerOf(rack->corner).colour, frame);
     for (int i = 0; under && i < STEEL_FRAME_NODES; i++) {
-        Sheet_Put(sheet, &inner, frame[i]);
+        Rack_Put(sheet, rack->corner, rack->fit, frame[i]);
     }
 }
 
@@ -183,16 +183,15 @@ static void add_row(Sheet *sheet, const WeaponRack *rack, int place) {
 }
 
 /**
- * Adds the places of a rack. One with nothing in it is covered. A bay that closes still lies over them, so only their rows are there.
+ * Adds the places of a rack. One with nothing in it is covered. While the bay closes they come out from under it with the rack.
  * @param sheet The sheet.
  * @param rack The rack.
  */
 static void add_slots(Sheet *sheet, const WeaponRack *rack) {
-    const bool bare = rack->fit.percent <= BAY_WIDTH_CLASSIC;
     for (int place = 0; place < RACK_ROWS; place++) {
-        if (bare && rack->loadout->seated && has_tile(rack, place)) {
+        if (rack->loadout->seated && has_tile(rack, place)) {
             add_tile(sheet, rack, place);
-        } else if (bare) {
+        } else {
             Rack_Cover(sheet, rack->corner, place, rack->fit);
         }
         if (rack->active && has_row(rack, place)) {
@@ -314,9 +313,10 @@ static MwuiNode build_items(const UI_SelectState *state) {
  * @return The page.
  */
 static MwuiNode build_default(int side, int turn) {
-    static MwuiNode nodes[2][RACK_STRAP_NODES];
-    const RackStrap strap = {.words = "select.default", .id = UI_SELECT_ID_EQUIP_DEFAULT, .seat = turn + 1};
-    return Rack_Strap(&strap, side, nodes[side]);
+    static ConsoleStrapPage pages[CONSOLE_SIDES];
+    const ConsoleStrap strap = {.text = RomText(ROM_TEXT_DEFAULT), .button = PAGE_STRAP_CAP_KEY, .id = UI_SELECT_ID_EQUIP_DEFAULT + side,
+                                .seat = turn + 1, .beside = true};
+    return ConsoleStrap_Build(&strap, side == 0 ? CONSOLE_SIDE_LEFT : CONSOLE_SIDE_RIGHT, &pages[side]);
 }
 
 /* ---- the page --------------------------------------------------------------------------------------------------- */
@@ -389,9 +389,6 @@ static const char *weapon_text(void *user, const char *key) {
     const UI_SelectState *state = user;
     if (!state || !key) {
         return nullptr;
-    }
-    if (strcmp(key, "select.default") == 0) {
-        return RomText(ROM_TEXT_DEFAULT);
     }
     if (strcmp(key, PAGE_STRAP_CAP_KEY) == 0) {
         return PageStrapCap();

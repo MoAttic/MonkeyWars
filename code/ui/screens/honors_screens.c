@@ -18,6 +18,7 @@
 #include "ui/archive_art.h"
 #include "ui/screens/award_turn.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/console_strap.h"
 #include "ui/screens/honors_career.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/scroll_arrows.h"
@@ -253,10 +254,6 @@ static Glass glass_now(void) {
 }
 
 /* ---- PLAYER AWARDS, owner 20054 ------------------------------------------------------------------------------------- */
-
-/** The words of the strap: what a press of it brings. They are one size, that of the longer ones. */
-#define STRAP_OPENS "=ALL AWARDS"
-#define STRAP_CLOSES "=CLASSIC"
 
 /** The ids of the grid. */
 static const BadgeGridIds k_ids = {.first = HONORS_ID_ITEM_FIRST,
@@ -603,17 +600,15 @@ static bool award_waits(void) {
 }
 
 /**
- * Builds the words of the strap and its keycap. They turn gold while a new award waits behind them.
- * @return The page, with nothing in it for a program with no award beside the medals.
+ * Builds the strap of PLAYER AWARDS, whose words say what a press of it brings. They are one size, that of the longer ones, and turn gold
+ * while a new award waits behind them. The button of a press lies in the glass, where a lost focus finds it.
+ * @return The page. The strap is off for a program with no award beside the medals.
  */
 static MwuiNode build_strap(void) {
-    static MwuiNode nodes[2];
-    nodes[0] = (MwuiNode)PAGE_STRAP_WORDS(s_page.open ? STRAP_CLOSES : STRAP_OPENS);
-    nodes[0].tall_as = STRAP_OPENS;
-    nodes[0].fits = 1;
-    nodes[0].bank = award_waits() ? UI_FONT_STYLE_THIN_GOLD : UI_FONT_STYLE_THIN_STRAP;
-    nodes[1] = (MwuiNode)PAGE_STRAP_KEYCAP;
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = s_page.awards > 0 ? 2 : 0};
+    static ConsoleStrapPage page;
+    const ConsoleStrap strap = {.text = s_page.open ? "CLASSIC" : "ALL AWARDS", .tall_as = "=ALL AWARDS", .button = PAGE_STRAP_CAP_KEY,
+                                .gold = award_waits()};
+    return ConsoleStrap_Build(s_page.awards > 0 ? &strap : nullptr, CONSOLE_SIDE_LEFT, &page);
 }
 
 /**
@@ -676,7 +671,8 @@ static const MwuiNode *build_awards(void *state, int *focus_id) {
  * @return The root, or nullptr for a player the game does not hold.
  */
 static const MwuiNode *build_career(void *state, int *focus_id) {
-    static MwuiNode title, pages[STEEL_PAGES + 5], root;
+    static ConsoleStrapPage strap;
+    static MwuiNode title, pages[STEEL_PAGES + 6], root;
     (void)state;
     if (read_player() != MOTECH_OK) {
         return nullptr;
@@ -687,6 +683,7 @@ static const MwuiNode *build_career(void *state, int *focus_id) {
     int count = 0;
     pages[count++] = k_career_glass_page;
     count += build_steel(&pages[count]);
+    pages[count++] = ConsoleStrap_Build(nullptr, CONSOLE_SIDE_LEFT, &strap);
     pages[count++] = HonorsCareer_Bay(s_page.waits, &UI_SelectStateGet()->career_bay);
     pages[count++] = HonorsCareer_Words(&s_page.career);
     pages[count++] = HonorsCareer_Rows(&s_page.career, glass.left, width);

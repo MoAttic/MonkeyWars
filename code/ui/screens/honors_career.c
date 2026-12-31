@@ -247,7 +247,7 @@ MwuiNode HonorsCareer_Words(const HonorsCareerView *view) {
 MwuiNode HonorsCareer_Bay(bool waits, MwuiCells *window) {
     static MwuiNode nodes[2];
     *window = k_upper_bay;
-    nodes[0] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = HONORS_ID_VIEW, .window = 1, .cells = k_upper_bay};
+    nodes[0] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = HONORS_ID_VIEW, .window = 1, .slides = 1, .cells = k_upper_bay};
     nodes[1] = (MwuiNode){.kind = MWUI_FILL, .cells = k_upper_bay};
     return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = waits ? 2 : 1};
 }

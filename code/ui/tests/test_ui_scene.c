@@ -3434,6 +3434,55 @@ static void check_folding_page(const MwuiTheme *theme, const UI_Assets *assets, 
     UI_SceneClearAll();
 }
 
+/** How many black fills of a width stand in the last frame. */
+static int shut_of(float width)
+{
+    int found = 0;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+        const Draw *d = &rec.log[i];
+        const bool black = d->color[0] == 0 && d->color[1] == 0 && d->color[2] == 0 && d->color[3] == 255;
+        found += d->pixels == nullptr && black && near(d->dst.w, width, 1.0f);
+    }
+    return found;
+}
+
+/**
+ * Checks the windows of a console page while its doors move: one the game draws nothing in is shut black, so what lies behind never shows,
+ * and one that slides stays open. Both are open once the doors stand.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_door_windows(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const MwuiNode body[] = {
+        {.kind = MWUI_VIEWPORT, .id = 1, .window = 1, .hold = MWUI_HOLD_LEFT, .cells = {18, 15, 66, 80}},
+        {.kind = MWUI_VIEWPORT, .id = 2, .window = 1, .slides = 1, .hold = MWUI_HOLD_LEFT, .cells = {18, 128, 50, 79}},
+    };
+    static const MwuiNode root = {.kind = MWUI_PAGE, .chrome = 1, MWUI_CHILDREN(body)};
+    const float tw = 1136.0f, th = 888.0f; /* four pixels a cell */
+    const UI_Scene page = {.root = &root, .theme = theme, .type = &UI_SCREEN_CONSOLE, .design_w = theme->design_w, .design_h = theme->design_h,
+                           .backdrop = UI_BACKDROP_BLACK, .text = words};
+    UI_SceneClearAll();
+    menu_lag_set(0.0);
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &page), "a page with windows sets");
+    int shut = 0;
+    for (int tick = 0; tick < 2 * STEPS_DOORS_IN && !UI_SceneSettled(UI_LAYER_MENU); ++tick) {
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && shut_of(50.0f * 4.0f) == 0, "a window that slides is never shut");
+        shut += shut_of(66.0f * 4.0f);
+        UI_SceneStep(MENU_STEP, nullptr);
+    }
+    reset(-1);
+    Test_Check(shut > 0 && UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && shut_of(66.0f * 4.0f) == 0, "doors that stand open the other one");
+    Test_Check(UI_SceneDismiss(UI_LAYER_MENU), "the page leaves");
+    UI_SceneStep(MENU_STEP, nullptr);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && shut_of(66.0f * 4.0f) == 1 && shut_of(50.0f * 4.0f) == 0,
+               "and its window is shut from the first picture of the doors");
+    UI_SceneClearAll();
+}
+
 /**
  * Checks the console doors: the sides of a page that names its consoles slide in from past the screen with the middle
  * hidden, a page of the same consoles changes in place, another set closes and opens them, and a pause panel is up and
@@ -4087,6 +4136,7 @@ int main(void)
     check_pause_rows(theme, assets, &api, UI_AssetsFont(assets)->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba, skin_px);
     check_folding_page(theme, assets, &api);
     check_consoles(theme, assets, &api);
+    check_door_windows(theme, assets, &api);
     check_middle_doors(theme, assets, &api);
     check_row_words(theme, assets, &api);
     check_windows(theme, assets, &api);

@@ -173,6 +173,8 @@ struct MwuiNode {
                              MWUI_WINDOW_ARENA does so while the arena has a picture */
     int floats;           /* a window: 1 for one that floats over the page. The pictures, fills and marks before it in the tree are
                              cut out of its box, so none of them is drawn over the 3D there. Its rows still take the pointer */
+    int slides;           /* a window: 1 for one the game draws in while the doors move. Any other is shut black for as long, since
+                             nothing covers what lies behind it */
     int waits;            /* 1 for a part of the glass that stands in the window on the arena until the arena has a picture. Its
                              words go at once then, and its fills and pictures clear over MENU_ARENA_SECONDS */
     int caption;          /* a label or button: 1 draws a line of a notice, caption_h tall in the amber of an idle row at the
@@ -245,6 +247,8 @@ struct MwuiNode {
     MwuiGrow grow;        /* a child of a square page: what it does with the cells the bays of the page gain */
     MwuiCells cells;      /* a child of a page: its box. A page inside a page groups children on the same grid and has none */
     MwuiCells part;       /* a stretched image: the part of the picture to draw in its own pixels, no width for the whole */
+    MwuiCells seen;       /* a fill or an image on a square page: the columns it shows in, which move as its box does, no width for all.
+                             The box and the picture in it are cut at both ends, so it comes out from under what slides over it */
     MwuiSoft soft;        /* a fill or an image on a page: the pane it is a layer of, whose ends clear into what is behind */
 };
 

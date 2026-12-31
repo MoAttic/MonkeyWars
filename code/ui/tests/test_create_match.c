@@ -806,6 +806,9 @@ static void check_wide_bays(const UI_Assets *assets) {
         MwuiRect badge = {0};
         Test_Check(fills_in(now, BADGE_RIM, &badge) == 1, "the sliding bay has its badge");
         Test_Check(badge.x1 <= now.x1 + 1.1f && badge.x1 > now.x1 - 2.0f * 1080.0f / 222.0f, "the badge rides with the pillar");
+        const MwuiRect rack = s_drawn.span[picture_of(UI_ART_RACK_LEFT_UPPER)], cover = s_drawn.span[picture_of("0080")];
+        Test_Check(shows(UI_ART_RACK_LEFT_UPPER) == shows("0080") && fabsf(rack.x0 - cover.x0) <= 1.0f && fabsf(rack.x1 - cover.x1) <= 1.0f,
+                   "what is left of a rack is covered to the last step");
     }
     Test_Check(slid >= 4 && fabsf((now.x1 - now.x0) / (before.x1 - before.x0) - 2.0f) < 0.02f, "it is a slide and ends twice as wide");
     check_doors_bring_bays(assets, UI_SELECT_OWNER_EQUIPMENT, UI_SELECT_OWNER_CHARACTER, UI_SELECT_ID_CHARACTER_VIEW);
@@ -908,6 +911,10 @@ static void check_shapes(const UI_Assets *assets) {
         Test_Check(fabsf(rack.x0 - now.x1) <= 1.0f && rack.x1 - rack.x0 >= shown - 1.0f, "and the rack comes out from under it");
         slid += rack.x1 - rack.x0 > shown;
         shown = rack.x1 - rack.x0;
+        const MwuiRect icon = s_drawn.span[picture_of("0169")]; /* 20.8 cells wide in the middle of the rack */
+        const bool out = shows("0169");
+        Test_Check(!out || (icon.x0 >= rack.x0 - 1.0f && icon.x1 <= rack.x1 + 1.0f), "with its weapons, cut where the bay still lies over them");
+        Test_Check(out || shown < 27.0f * 1080.0f / 222.0f, "and none that comes on later");
     }
     Test_Check(slid >= 3 && fabsf(shown - 33.0f * 1080.0f / 222.0f) <= 1.0f, "until all of it shows");
     check_rack_shape(SHAPES - 2);
@@ -1142,7 +1149,7 @@ static void check_characters(const UI_Assets *assets) {
     s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
     Test_Check(UI_ScreenInput(MWUI_IN_OPTIONS, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ACTIVATE &&
                    s_action.id == UI_SELECT_ID_CATEGORY && s_action.seat == 0,
-               "the options input presses the strap");
+               "the options input turns the category with the straps off");
     s_game.cursor[0] = UI_SELECT_ID_CHARACTER_RANDOM; /* as the game keeps it */
     Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK &&
                    UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_CHARACTER_RANDOM,
@@ -1787,6 +1794,7 @@ static void category_game(SelectCategory category, int packs) {
     const bool cast = category == SELECT_CATEGORY_ALL || category == SELECT_CATEGORY_MODS;
     cast_game(packs);
     s_game.category = category;
+    s_game.category_straps = true;
     for (int i = 0; i < UI_SELECT_ROSTER; i++)
         s_game.open[i] = category == SELECT_CATEGORY_MELEE_ONLY ? i == RAPTOR || i == MITES : category != SELECT_CATEGORY_MODS;
     for (int i = 0; i < packs; i++)
@@ -1813,6 +1821,29 @@ static int reach_from(int start) {
         }
     }
     return length;
+}
+
+/** With the straps off no letter and no keycap stands on the steel of either console, a click on it does nothing, and the options input of
+ * every seat still turns the category. */
+static void check_plain_steel(const UI_Assets *assets) {
+    static const MwuiCells steel[2] = {{0, 100, 81, 22}, {203, 100, 81, 22}};
+    category_game(SELECT_CATEGORY_ALL, 13);
+    s_game.category_straps = false;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    for (int side = 0; side < 2; side++) {
+        const MwuiRect at = square_of(steel[side], side == 0 ? SIDE_LEFT : SIDE_RIGHT, 1920.0f, 1080.0f);
+        s_words_in = at;
+        show_at(assets, 1920.0f, 1080.0f);
+        Test_Check(s_drawn.letters == 0, "no letter stands on the steel");
+        Test_Check(click_at(0.5f * (at.x0 + at.x1), 0.5f * (at.y0 + at.y1), 1920.0f, 1080.0f) == UI_SELECT_ID_NONE, "and it is no button");
+    }
+    s_words_in = (MwuiRect){0};
+    for (int seat = 0; seat < SELECT_CORNERS; seat++) {
+        s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+        Test_Check(UI_ScreenInput(MWUI_IN_OPTIONS, seat, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ACTIVATE &&
+                       s_action.id == UI_SELECT_ID_CATEGORY && s_action.seat == seat,
+                   "the options input of every seat turns the category with the straps off");
+    }
 }
 
 /** The words of the category stand whole on both straps in every shape of window: no letter is cut, and none runs into the socket. */
@@ -1881,6 +1912,7 @@ static void check_categories(const UI_Assets *assets) {
     } pages[] = {{SELECT_CATEGORY_ALL, 13, 3, 31},       {SELECT_CATEGORY_RAGE_WARS, 13, 8, 18}, {SELECT_CATEGORY_MELEE_ONLY, 13, 9, 3},
                  {SELECT_CATEGORY_MODS, 1, 4, 2},        {SELECT_CATEGORY_MODS, 2, 4, 3},        {SELECT_CATEGORY_MODS, 3, 4, 4},
                  {SELECT_CATEGORY_MODS, 13, 4, 14},      {SELECT_CATEGORY_MODS, CAST, 4, CAST + 1}};
+    check_plain_steel(assets);
     for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
         category_game(pages[i].category, pages[i].packs);
         open_page(UI_SELECT_OWNER_CHARACTER);

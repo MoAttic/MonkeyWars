@@ -16,6 +16,7 @@ set(units
     "${PROJECT_SOURCE_DIR}/code/ui/screens/bay_view.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_box.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/support_state.c"
     "${menu}/OPTIONSCENE/OPTIONSCENE.c"
     "${menu}/ITEMS/GAME/ITEMS_SETDEFAULTPLAYERNAME.c"

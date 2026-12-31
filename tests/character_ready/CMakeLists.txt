@@ -54,6 +54,7 @@ set(units
     "${root}/code/game/src/DATA/NATIVE/state.c"
     "${root}/code/ui/menu_transition.c"
     "${root}/code/ui/screens/console_frame.c"
+    "${root}/code/ui/screens/console_strap.c"
     "${root}/code/ui/screens/rom_text.c"
     "${root}/code/ui/screens/support_state.c"
     "${root}/code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c"

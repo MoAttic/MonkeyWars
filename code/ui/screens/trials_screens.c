@@ -13,6 +13,7 @@
 #include "ui/prompt_line.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/console_strap.h"
 #include "ui/screens/notice_page.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/trial_box.h"
@@ -23,12 +24,6 @@
 
 /** Room for the words of one row. */
 constexpr int TRIALS_TEXT_SIZE = 64;
-
-/** The strap: its words, its keycap and the button the options input presses, which leaves the cursor where it stands. */
-#define STRAP(key, row)                                                                                                 \
-    PAGE_STRAP_WORDS(key), PAGE_STRAP_KEYCAP,                                                                           \
-        {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .press = MWUI_PRESS_KEEPS,    \
-         .hold = MWUI_HOLD_LEFT, .cells = {15, 103, 62, 15}}
 
 /* ---- the mission tree, owners 10 and 15 -------------------------------------------------------------------------- */
 
@@ -59,17 +54,6 @@ static const MwuiNode k_box_words[] = {
     BOX_WORDS("trials.goal", UI_FONT_STYLE_THIN_GOLD, 1.45f, 30.5f, 14),
 };
 enum { BOX_LINES = sizeof k_box_words / sizeof k_box_words[0] };
-
-/** The strap of the mission tree, held with the left console. */
-static const MwuiNode k_tree_strap[] = {STRAP("trials.strap", TRIALS_ID_OPTIONS)};
-
-/** The strap of the map of a run, whose options stand on the steel bar: who plays, with the number in the round socket. */
-#define RUN_STRAP(words, number)                                                                                        \
-    PAGE_STRAP_WORDS(words),                                                                                            \
-        {.kind = MWUI_LABEL, .text_key = (number), .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,              \
-         .align = MWUI_ALIGN_CENTRE, .hold = MWUI_HOLD_LEFT, .cells = PAGE_SOCKET_LEFT}
-static const MwuiNode k_run_strap[] = {RUN_STRAP("=PLAYER", "=1")};
-static const MwuiNode k_run_pair_strap[] = {RUN_STRAP("=PLAYERS", "=2")};
 
 /** The buttons on the steel bar under the map of a run, from the left. */
 static const struct RunButton {
@@ -236,6 +220,20 @@ static MwuiNode build_box(MwuiNode *words) {
 }
 
 /**
+ * Builds the strap of the left console. That of the mission tree opens the options. A run has its options on the steel bar, so its strap says
+ * who plays, with the number in the round socket.
+ * @param run Whether the page is the map of a run.
+ * @param pair Whether two fighters play it.
+ * @return The page.
+ */
+static MwuiNode build_strap(bool run, bool pair) {
+    static ConsoleStrapPage page;
+    const ConsoleStrap options = {.text = RomText(ROM_TEXT_OPTIONS), .button = PAGE_STRAP_CAP_KEY, .id = TRIALS_ID_OPTIONS};
+    const ConsoleStrap players = {.text = pair ? "PLAYERS" : "PLAYER", .button = pair ? "=2" : "=1"};
+    return ConsoleStrap_Build(run ? &players : &options, CONSOLE_SIDE_LEFT, &page);
+}
+
+/**
  * Gives the mission tree or the map of a run and puts the cursor on the stage the game suggests. On the steel bar of a run it
  * stays where it is, also while the map glides under it.
  * @param state Unused.
@@ -277,12 +275,10 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     static_assert((int)TRIAL_MAP_PAGES == (int)TRIAL_TREE_PAGES, "the map of a run takes the pages of the tree");
     int page = TREE_MORE;
     pages[TREE_WORDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_tree_words)};
-    pages[TREE_STRAP] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_tree_strap)};
+    pages[TREE_STRAP] = build_strap(catalog.map != nullptr, pair);
     if (catalog.map != nullptr) {
         const int room = TrialMap_Build(catalog.map, &pages[TREE_FIRST]);
         *focus_id = on_run_bar(*focus_id) ? *focus_id : room;
-        pages[TREE_STRAP].children = pair ? k_run_pair_strap : k_run_strap;
-        pages[TREE_STRAP].child_count = sizeof k_run_strap / sizeof k_run_strap[0];
         pages[page++] = build_run_bar(room);
     } else {
         TrialTree_Build(&catalog, &pages[TREE_FIRST]);
@@ -410,21 +406,24 @@ static const MwuiNode intro_words[] = {
     NOTICE_LINE(0, "=A DIFFICULT CHALLENGE:"), NOTICE_LINE(1, "=AN ENDLESS CLIMB"),
     NOTICE_LINE(2, "=THROUGH WORLDS LOST"), NOTICE_LINE(3, "=TO OBLIVION."), NOTICE_PROMPT(TRIALS_ID_OK),
 };
-static const MwuiNode intro_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(intro_console)},
-                                       {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(intro_bay)},
-                                       {.kind = MWUI_PAGE, MWUI_CHILDREN(intro_words)}};
-static const MwuiNode intro_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(intro_pages));
 
 /**
- * Gives the intro of a new climb and focuses its prompt.
+ * Gives the intro of a new climb and focuses its prompt. Its strap is off.
  * @param state Unused.
  * @param focus_id Receives the prompt.
- * @return The constant root.
+ * @return The root.
  */
 static const MwuiNode *trials_build_intro(void *state, int *focus_id) {
+    static ConsoleStrapPage strap;
+    static MwuiNode pages[4], root;
     (void)state;
+    pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(intro_console)};
+    pages[1] = ConsoleStrap_Build(nullptr, CONSOLE_SIDE_LEFT, &strap);
+    pages[2] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(intro_bay)};
+    pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(intro_words)};
+    root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
     *focus_id = TRIALS_ID_OK;
-    return &intro_root;
+    return &root;
 }
 
 /* ---- words --------------------------------------------------------------------------------------------------------- */

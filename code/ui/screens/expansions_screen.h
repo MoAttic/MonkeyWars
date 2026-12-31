@@ -19,7 +19,7 @@ extern "C" {
 
 /** The rows of the tab that take the cursor, and the most nodes it adds. The packs count on from EXPANSIONS_ROW_PACK, over the rows
  * of the page. */
-enum { EXPANSIONS_ROW_REFRESH = 1, EXPANSIONS_ROW_END, EXPANSIONS_ROW_PACK = 100 };
+enum { EXPANSIONS_ROW_REFRESH = 1, EXPANSIONS_ROW_END = 2, EXPANSIONS_ROW_PACK = 100 };
 enum { EXPANSIONS_NODES = 2 };
 
 /** What the tab shows of a pack or mod. */

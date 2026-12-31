@@ -117,7 +117,8 @@ void Wheel_MeasureWheelReach(SharedPlayer *body, s32 wheel)
     const CVector3 *from = &body->actor.position0, *side = &g_actorRadialDirections[wheel];
     f32 *reach = &((AiController *)body->aiController)->reach[wheel];
     *reach = clear_way[wheel];
-    for (f32 way = 0.0f; in_match && way < FAR_SIDE; way += 16.0f) {
+    for (int stride = 0; in_match && (f32)stride * 16.0f < FAR_SIDE; ++stride) {
+        const f32 way = (f32)stride * 16.0f;
         const CVector3 to = {from->x + side->x * way, 0.0f, from->z + side->z * way};
         if (is_inside(&to) && !is_walled(from, &to)) continue;
         *reach = way;
@@ -127,7 +128,8 @@ void Wheel_MeasureWheelReach(SharedPlayer *body, s32 wheel)
 
 static CVector3 place_of(int node)
 {
-    return (CVector3){GAP * (f32)(node % WIDE), 0.0f, GAP * (f32)(node / WIDE)};
+    const int column = node % WIDE, row = node / WIDE;
+    return (CVector3){GAP * (f32)column, 0.0f, GAP * (f32)row};
 }
 
 /** Tells whether a row of nodes leads through the wall in the middle. */
@@ -301,7 +303,7 @@ static void test_steps(void)
     for (int kind = 0; kind < 7; ++kind) {
         beside(kind == 6 ? 760.0f : 80.0f, 0.0f);
         if (kind == 0) clear_ground = 0.0f;
-        if (kind == 1) players[0].actor.motionState |= CLIMBING;
+        if (kind == 1) players[0].actor.motionState = (s32)((u32)players[0].actor.motionState | (u32)CLIMBING);
         if (kind == 2) players[0].actor.motionState = 0;
         if (kind == 3) brains[0].queue[0] = 1, brains[0].holdMovement = 1;
         if (kind == 4) brains[0].target = &players[1];
@@ -499,7 +501,7 @@ static void think(AiController *brain, SharedPlayer *player)
     look_around(brain, player);
     SharedPlayer *target = brain->target;
     const f32 away = target ? Graphu64_GetPointDistance(&player->actor.position0, &target->actor.position0) : INFINITY;
-    if (away < SHOOTS && !is_walled(&player->actor.position0, &target->actor.position0)) {
+    if (target && away < SHOOTS && !is_walled(&player->actor.position0, &target->actor.position0)) {
         target->health -= HIT;
         target->aiController->lastAttacker = player;
         target->aiController->attackedTimer = 500;

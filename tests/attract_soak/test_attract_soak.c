@@ -224,7 +224,7 @@ static void open_world(void) {
     g_world.actorDefinitions = &s_definitions;
     g_world.modelIds = &s_models;
     static char *names[] = {"WEAPON", "WEAPON", "WEAPON", "WEAPON", "WEAPON", "WEAPON"};
-    s_weapon.name = names;
+    s_weapon.name = (void *)names;
     s_weapon.states = s_weapon_states;
     for (int i = 0; i < WEAPONS; ++i) {
         g_weaponInfoByType[i] = &s_weapon;
@@ -241,8 +241,7 @@ static MoTechEngine *boot(void) {
     Test_Check(motech_cvar_set(motech_engine_cvars(engine), "g_rngSeed", "1") == MOTECH_OK,
                "every run plays alike");
     Sys_EngineBind(engine);
-    char *arena = calloc(1, HEAP_BYTES);
-    Test_Check(arena != nullptr, "memory for the heap");
+    static _Alignas(16) char arena[HEAP_BYTES];
     Heap_InitializeArena(&g_runtimeHeap, arena, HEAP_BYTES);
     Cache_InitializeResourceCache(0, 0);
     Pools_ResetPlayers(g_gameSession.players);

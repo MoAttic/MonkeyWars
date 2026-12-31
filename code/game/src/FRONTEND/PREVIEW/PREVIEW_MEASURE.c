@@ -67,7 +67,7 @@ static const uint16_t *shown_corners(const struct LevelActor *actor, const Pack_
         capacity = model->index_count;
     }
     *count = 0;
-    for (uint32_t i = 0; i < model->part_count; i++) {
+    for (uint32_t i = 0; corners != NULL && i < model->part_count; i++) {
         const Pack_ModelPart *part = &model->parts[i];
         if (Preview_PartShows(actor, part->mode)) {
             memcpy(corners + *count, model->indices + part->first_index, part->index_count * sizeof *corners);

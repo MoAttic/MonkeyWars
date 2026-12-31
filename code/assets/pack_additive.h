@@ -82,13 +82,14 @@ typedef struct Pack_Preview {
 
 /** One character of a pack, with the pack paths of its model and, when it has one, its portrait. */
 typedef struct Pack_Character {
-    char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], title[40], model[160], portrait[160];
-    char name[PACK_NAME_BYTES]; /* "<pack>:<id>" */
     Pack_Preview preview;
     uint16_t order;             /* the place in the menu */
     bool hidden;                /* as for an arena */
     bool failed;
     bool boss;                  /* a body for bosses alone, which no menu offers and no draw picks */
+    char title[40], pack[PACK_ID_BYTES], id[PACK_ID_BYTES];
+    char name[PACK_NAME_BYTES]; /* "<pack>:<id>" */
+    char model[160], portrait[160];
 } Pack_Character;
 
 /** Tells whether the menus and the draws offer a character. */

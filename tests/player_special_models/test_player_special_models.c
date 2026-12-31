@@ -18,6 +18,7 @@
 #include "match_roles.h"
 
 #include <math.h>
+#include <stddef.h>
 #include <string.h>
 
 extern float g_playerWalkAnimationSwapTime;
@@ -178,7 +179,7 @@ static void check_body_before_a_draw(void)
     static_assert(sizeof pack.of / sizeof pack.of[0] == CHARACTER_BODIES, "a definition for each character and the monkey");
     pack.head[0] = CHARACTER_BODIES;
     for (int i = 0; i < CHARACTER_BODIES; i++) {
-        pack.head[1 + i] = (s32)((char *)&pack.of[i] - (char *)&pack);
+        pack.head[1 + i] = (s32)(offsetof(typeof(pack), of) + (size_t)i * sizeof pack.of[0]);
         /* the parts run against the numbers, so neither stands for the other */
         pack.of[i].header = (ActorDefinitionHeader){.kind = FIGHTER, .character = (s16)i, .first = (s8)(CHARACTER_BODIES - i)};
     }

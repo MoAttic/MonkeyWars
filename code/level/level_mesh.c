@@ -123,6 +123,7 @@ static bool build_grid(LevelMesh *mesh) {
             for (uint32_t z = first[1]; z <= last[1]; ++z) {
                 for (uint32_t x = first[0]; x <= last[0]; ++x) {
                     const size_t at = (size_t)z * mesh->side[0] + x;
+                    if (at >= cells) return false;
                     if (pass) mesh->items[--mesh->start[at]] = i;
                     else ++mesh->start[at];
                 }

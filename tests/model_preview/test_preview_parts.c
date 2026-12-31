@@ -184,12 +184,12 @@ static uint32_t draw_as(ModelPreview *fighter, s16 character, s32 skin) {
 
 /** A bay shows the body alone, and of the last fighter the one body of its skin. */
 static void check_drawn(ModelPreview *fighter) {
-    const uint32_t extras = 1u << 5 | 1u << 6; /* the flag and the shield */
-    for (s16 character = 0; character < LAST_FIGHTER; character++) {
-        const uint32_t drawn = draw_as(fighter, character, 1);
-        Test_Check((drawn & 1u) != 0 && (drawn & (extras | 1u << 1)) == 0, "the body shows, with no glow, no flag and no shield");
+    const uint32_t extras = 1u << 5u | 1u << 6u; /* the flag and the shield */
+    for (int character = 0; character < LAST_FIGHTER; character++) {
+        const uint32_t drawn = draw_as(fighter, (s16)character, 1);
+        Test_Check((drawn & 1u) != 0 && (drawn & (extras | 1u << 1u)) == 0, "the body shows, with no glow, no flag and no shield");
     }
-    static const uint32_t bodies[] = {1u << 4, 1u << 3, 1u << 2};
+    static const uint32_t bodies[] = {1u << 4u, 1u << 3u, 1u << 2u};
     for (s32 skin = 0; skin < 3; skin++) {
         Test_Check(draw_as(fighter, LAST_FIGHTER, skin) == bodies[skin], "a fighter with a body for each skin shows one of them");
     }

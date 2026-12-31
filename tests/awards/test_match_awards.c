@@ -176,7 +176,7 @@ static void boot(void) {
 static void frag(int seats) {
     for (int player = 0; player < seats; player++) {
         Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
-        record->score = 3 + player;
+        record->score = (s16)(3 + player);
         record->unknown02 = (s16)(1 + player);
         record->total = 1;
     }

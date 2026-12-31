@@ -6,6 +6,7 @@
 #ifndef TRIAL_STAGE_H
 #define TRIAL_STAGE_H
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "COMMON/GAMEPLAY_SETTINGS.H"
@@ -133,7 +134,7 @@ void Particle_ReleaseOwnerListOneEffects(void *pool, void *owner) {
 /** Puts a fighter of the match in the pool, as the start of the round does. */
 static void pool_add(Shared_PlayerSettingsRecord *record) {
     const int at = s_pool->count++;
-    Test_Check(at < COM_SEAT_MAX, "the stage has a place for every fighter");
+    if (at >= COM_SEAT_MAX) abort(); /* the stage has a place for every fighter */
     SharedPlayer *player = &s_players[at];
     *player = (SharedPlayer){.record = record, .playerIndex = at, .controlKind = 1, .health = 1};
     player->computerControlled = record->locked;

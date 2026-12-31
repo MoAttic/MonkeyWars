@@ -32,7 +32,7 @@ static void synthetic(uint8_t *image, const char *cart, unsigned revision) {
 
 /* The image as a file of another byte order holds it. */
 static void reorder(uint8_t *out, const uint8_t *in, size_t size, InstOrder order) {
-    const size_t unit = order == INST_ORDER_V64 ? 2 : order == INST_ORDER_N64 ? 4 : 1;
+    const size_t unit = order == INST_ORDER_V64 ? 2 : order == INST_ORDER_LE ? 4 : 1;
     for (size_t i = 0; i < size; ++i)
         out[i] = in[i - i % unit + (unit - 1 - i % unit)];
 }
@@ -64,8 +64,8 @@ static void expect_identity(const InstGame *as, uint8_t *bytes, size_t size, Ins
 }
 
 static void orders(void) {
-    static const InstOrder all[] = {INST_ORDER_Z64, INST_ORDER_V64, INST_ORDER_N64};
-    static const char *const names[] = {"z64", "v64", "n64"};
+    static const InstOrder all[] = {INST_ORDER_Z64, INST_ORDER_V64, INST_ORDER_LE};
+    static const char *const names[] = {"z64", "v64", INST_ROM_NAME_LE};
     for (size_t i = 0; i < 3; ++i) {
         CHECK(strcmp(inst_order_name(all[i]), names[i]) == 0);
         uint8_t *bytes = copy_of(good, SIZE, all[i]);
@@ -85,7 +85,7 @@ static void orders(void) {
     CHECK(inst_normalise(small, 64, &order) == 0 && order == INST_ORDER_Z64);
     reorder(small, good, 66, INST_ORDER_V64);
     CHECK(inst_normalise(small, 65, &order) == -2);
-    reorder(small, good, 68, INST_ORDER_N64);
+    reorder(small, good, 68, INST_ORDER_LE);
     CHECK(inst_normalise(small, 66, &order) == -2);
     memset(small, 0x11, sizeof small);
     CHECK(inst_normalise(small, sizeof small, &order) == -1);
@@ -93,7 +93,7 @@ static void orders(void) {
 }
 
 static void identities(void) {
-    expect_identity(&game, copy_of(later, SIZE, INST_ORDER_N64), SIZE, INST_ROM_UNSUPPORTED,
+    expect_identity(&game, copy_of(later, SIZE, INST_ORDER_LE), SIZE, INST_ROM_UNSUPPORTED,
                     "currently supports only");
     InstDump only_later = dumps[1];
     InstGame nothing_runs = game;
@@ -160,7 +160,7 @@ static const char *zip_of(const char *leaf, const Member *members, size_t count)
 }
 
 static void files(void) {
-    static const char *const leaves[] = {"cart.z64", "cart.v64", "cart.n64"};
+    static const char *const leaves[] = {"cart.z64", "cart.v64", "cart" INST_ROM_EXT_LE};
     static uint8_t swapped[SIZE];
     for (size_t i = 0; i < 3; ++i) {
         reorder(swapped, good, SIZE, (InstOrder)i);

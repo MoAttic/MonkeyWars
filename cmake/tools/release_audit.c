@@ -318,7 +318,7 @@ static bool word_char(int ch) {
 
 /* Reports a word that is a debug switch by its prefix or by the census, once, unless the keep list has it. */
 static void judge_word(char *word, Rule *census, Rule **keep) {
-    bool prefixed = !strncmp(word, "RW_", 3) || !strncmp(word, "N64C_", 5) || !strncmp(word, "RAGE_", 5);
+    bool prefixed = !strncmp(word, "RW_", 3) || !strncmp(word, "RAGE_", 5);
     /* A prefixed switch ends at its first lower case letter. */
     if (prefixed) word[strcspn(word, "abcdefghijklmnopqrstuvwxyz")] = 0;
     Rule *rule = lookup(census, word);

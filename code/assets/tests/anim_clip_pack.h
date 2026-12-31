@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Test builder for the expanded animation resource pack that code/assets/anim_clip.h decodes: seven sections, the
  * layout Polytrak2_RebuildExpandedAnimationResource and Polytrak2_ExpandAnimationTracks write. */
-#ifndef N64C_TESTS_ANIM_CLIP_PACK_H
-#define N64C_TESTS_ANIM_CLIP_PACK_H
+#ifndef RAGE_TESTS_ANIM_CLIP_PACK_H
+#define RAGE_TESTS_ANIM_CLIP_PACK_H
 #include "assets/anim_clip.h"
 
 #include <stdio.h>

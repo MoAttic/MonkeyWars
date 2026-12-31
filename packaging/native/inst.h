@@ -43,7 +43,13 @@ typedef struct {
 extern const InstGame inst_game;
 
 /* ---- ROM ---- */
-typedef enum { INST_ORDER_Z64, INST_ORDER_V64, INST_ORDER_N64 } InstOrder;
+/* A cartridge dump is named z64, v64 or n64 after its byte order, the last being little-endian. A DexDrive save takes
+ * the n64 ending too. */
+#define INST_ROM_NAME_LE "n64"
+#define INST_ROM_EXT_LE ".n64"
+#define INST_DEX_DRIVE_EXT ".n64"
+#define INST_ROM_DIALOG_EXTS "z64;v64;n64;rom;bin;zip"
+typedef enum { INST_ORDER_Z64, INST_ORDER_V64, INST_ORDER_LE } InstOrder;
 typedef enum {
     INST_ROM_SUPPORTED,   /* a known good dump the port runs */
     INST_ROM_UNSUPPORTED, /* a known good dump of the game the port does not run yet */

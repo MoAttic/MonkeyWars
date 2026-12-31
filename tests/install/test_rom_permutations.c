@@ -29,7 +29,7 @@ static void check_byte_order_permutations(const uint8_t *canonical, size_t size)
     Test_Check(buf != nullptr, "byte order scratch allocates");
 
     memcpy(buf, canonical, size);
-    InstOrder order = INST_ORDER_N64;
+    InstOrder order = INST_ORDER_LE;
     Test_Check(inst_normalise(buf, size, &order) == 0 && order == INST_ORDER_Z64, "z64 normalises");
     Test_Check(memcmp(buf, canonical, size) == 0, "z64 matches canonical");
 
@@ -46,7 +46,7 @@ static void check_byte_order_permutations(const uint8_t *canonical, size_t size)
         buf[i + 2] = canonical[i + 1];
         buf[i + 3] = canonical[i];
     }
-    Test_Check(inst_normalise(buf, size, &order) == 0 && order == INST_ORDER_N64, "n64 normalises");
+    Test_Check(inst_normalise(buf, size, &order) == 0 && order == INST_ORDER_LE, "n64 normalises");
     Test_Check(memcmp(buf, canonical, size) == 0, "n64 matches canonical");
 
     free(buf);

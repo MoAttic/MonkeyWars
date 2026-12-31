@@ -70,7 +70,7 @@ static void byte_order(void) {
     Test_Check(load("v64", &v64) == INST_ROM_SUPPORTED, "v64 fixture is supported");
     Test_Check(load("n64", &n64) == INST_ROM_SUPPORTED, "n64 fixture is supported");
     Test_Check(good.order == INST_ORDER_Z64 && v64.order == INST_ORDER_V64 &&
-                   n64.order == INST_ORDER_N64,
+                   n64.order == INST_ORDER_LE,
                "byte orders detected");
     Test_Check(good.size == v64.size && !memcmp(good.bytes, v64.bytes, good.size) &&
                    !memcmp(good.bytes, n64.bytes, good.size),
@@ -883,7 +883,7 @@ static void all_variants_all_byte_orders(void) {
                     buf[k] = buf[k + 1];
                     buf[k + 1] = t;
                 }
-            } else if (ord == INST_ORDER_N64) {
+            } else if (ord == INST_ORDER_LE) {
                 for (size_t k = 0; k < SYNTH_SIZE; k += 4) {
                     uint8_t a = buf[k], b = buf[k + 1];
                     buf[k] = buf[k + 3];

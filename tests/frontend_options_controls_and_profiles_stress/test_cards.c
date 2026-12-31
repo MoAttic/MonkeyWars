@@ -146,10 +146,10 @@ static void wrong_sized_files_leave_the_slot_empty(void) {
         drop_file(path);
     }
     bytes[0] = '9';
-    put_file("magic.n64", bytes, IN_CPAK_DEX_BYTES);
-    insert("magic.n64");
+    put_file("magic.dex", bytes, IN_CPAK_DEX_BYTES);
+    insert("magic.dex");
     TEST_CHECK(!IN_PakPresent(0));
-    drop_file("magic.n64");
+    drop_file("magic.dex");
 
     static char overlong[700];
     memset(overlong, 'p', sizeof overlong - 1);

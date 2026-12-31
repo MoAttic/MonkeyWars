@@ -4,7 +4,7 @@
  * Usage:
  *   gen_prompt_marks us-rev1=<rom> us=<rom> eu=<rom> eu-x=<rom> de=<rom>
  *
- * A ROM is a z64, v64, or n64 image.
+ * A ROM is a cartridge image in any byte order.
  */
 #include "prompt_mark_rules.h"
 
@@ -78,7 +78,7 @@ static uint8_t *load_rom(const char *path, size_t *out_len)
             data[i + 3] = t0;
         }
     } else if (!(data[0] == 0x80 && data[1] == 0x37 && data[2] == 0x12 && data[3] == 0x40)) {
-        (void)fprintf(stderr, "%s is not an N64 ROM\n", path);
+        (void)fprintf(stderr, "%s is not a cartridge ROM\n", path);
         exit(1);
     }
     *out_len = (size_t)sz;

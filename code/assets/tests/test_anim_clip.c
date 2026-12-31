@@ -355,10 +355,10 @@ static void test_object_info(void) {
     }
 }
 
-/* Optional: a real resource dumped from the running game (N64C_ANIM_PACK_DIR names a folder of *.pack files in host
+/* Optional: a real resource dumped from the running game (RAGE_ANIM_PACK_LIST names a list of *.pack files in host
  * order). Each must decode, and every bone channel it names must resolve. */
 static void test_dumped(void) {
-    const char *dir = getenv("N64C_ANIM_PACK_LIST");
+    const char *dir = getenv("RAGE_ANIM_PACK_LIST");
     if (dir == NULL) {
         return;
     }

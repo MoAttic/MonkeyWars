@@ -41,8 +41,8 @@ typedef struct {
 /** One indexed run of triangles drawn with one material under one bone. */
 typedef struct {
     uint32_t first_index, index_count, material, bone;
-    uint32_t flags; /* the N64 part material flag word, written as primitive extras.flags */
-    uint32_t mode;  /* the N64 part material mode byte, written as primitive extras.mode */
+    uint32_t flags; /* the cartridge's part material flag word, written as primitive extras.flags */
+    uint32_t mode;  /* the cartridge's part material mode byte, written as primitive extras.mode */
 } InstGlbPart;
 
 /** Room for one image path, its end included. */

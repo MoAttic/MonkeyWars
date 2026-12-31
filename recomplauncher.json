@@ -7,7 +7,7 @@
     {
       "id": "game",
       "role": "game",
-      "label": "Your Turok: Rage Wars N64 ROM (.z64, .v64, .n64, or .zip)",
+      "label": "Your Turok: Rage Wars cartridge ROM, in any byte order or zipped",
       "help": "Supports USA Rev 1 (recommended), USA v1.0, Europe, Europe Multi-Language, and Germany dumps.",
       "formats": [
         {
@@ -317,7 +317,7 @@
   },
   "exit_codes": {
     "2": "MonkeyWars received invalid launch arguments; check custom launch options and try again.",
-    "3": "MonkeyWars could not verify your Turok: Rage Wars N64 ROM; pick your ROM again on the game page.",
+    "3": "MonkeyWars could not verify your Turok: Rage Wars ROM; pick your ROM again on the game page.",
     "4": "MonkeyWars installation files are incomplete; reinstall the game from RecompLauncher."
   },
   "system": {

@@ -3,6 +3,7 @@
  * a whole install of a made up 4 KiB "ROM". Every drop in has its own stem. */
 #include <fcntl.h>
 
+#include "packaging/native/inst.h"
 #include "packaging/native/inst_inbox.h"
 #include "packaging/native/inst_sha1.h"
 #include "qcommon/com_sha256.h"
@@ -166,7 +167,7 @@ static void controller_paks(const InstPackImporter *importer) {
     user_folder(user, "paks");
     drop(user, "roms/alpha.pak", g_blank, PAK);
     drop(user, "roms/bravo.DEX", dex, DEX);
-    drop(user, "roms/charlie.n64", g_blank, PAK);
+    drop(user, "roms/charlie" INST_DEX_DRIVE_EXT, g_blank, PAK);
     drop(user, "roms/delta.mpk", "", 0);
     drop(user, "roms/echo.pak", g_blank, PAK + 1);
     drop(user, "roms/foxtrot.dex", g_blank, DEX);
@@ -177,7 +178,7 @@ static void controller_paks(const InstPackImporter *importer) {
     CHECK(!r.installed_count && !r.io_error && g_calls == 6);
     CHECK(has(user, "saves/alpha.mpk") && has(user, "saves/bravo.mpk"));
     CHECK(has(user, "saves/charlie.mpk") && !has(user, "saves/delta.mpk"));
-    CHECK(!has(user, "roms/alpha.pak") && !has(user, "roms/charlie.n64"));
+    CHECK(!has(user, "roms/alpha.pak") && !has(user, "roms/charlie" INST_DEX_DRIVE_EXT));
     CHECK(has(user, "roms/rejected/delta.mpk") && has(user, "roms/rejected/echo.pak"));
     CHECK(has(user, "roms/rejected/foxtrot.dex") && !has(user, "roms/foxtrot.dex"));
     CHECK(rejection(&r, "delta.mpk") && rejection(&r, "delta.mpk")->reason[0]);

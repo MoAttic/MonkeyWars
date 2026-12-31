@@ -166,7 +166,7 @@ vec4 surface_texel(vec2 coord) {
 #if RW_HAS_GLYPH
 /* A glyph, as the guest's 2D enhance pass draws it (OnScreen_DrawScaledIntensityTexture under combiner mode 26): the
  * intensity image is the coverage of the vertex colour, read with sharp bilinear sampling, over a soft drop shadow from
- * two taps behind and left of it. Sampling and shadow are the guest shader's sample2DClean, n64cSample2DAlphaSmooth
+ * two taps behind and left of it. Sampling and shadow are the guest shader's sample2DClean, its alpha smoothing
  * and sample2DDropShadow on a clamped image. The result is premultiplied (colour times coverage, then the covered
  * alpha), so one R_BLEND_PREMULTIPLIED draw gives the guest's colour over its shadow. */
 float glyph_alpha_smooth(vec2 uv, vec2 size) {

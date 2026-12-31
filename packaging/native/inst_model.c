@@ -19,7 +19,7 @@ enum { RECORD_BYTES = 16, VERTEX_HEADER = 8, BAKED_HEADER = 8, MATERIAL_BYTES = 
 /* The most images one material cycles through: a damaged texture's frame and palette counts can ask for billions. */
 enum { VARIATIONS_MAX = 4096 };
 
-/* The N64 part flag bits the importer reads here. The addressing and scale bits are in inst_model_uv.h. */
+/* The cartridge's part flag bits the importer reads here. The addressing and scale bits are in inst_model_uv.h. */
 enum { FLAG_TRANSLUCENT = 0x700 };
 
 /** One added vertex: the record it copies, the record whose texture point it takes, its bone and its place on that bone. */

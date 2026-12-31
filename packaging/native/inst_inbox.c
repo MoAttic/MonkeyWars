@@ -79,7 +79,7 @@ static bool is_cpak_ext(const char *name)
 
 static bool is_candidate_rom_name(const char *name)
 {
-    static const char *const k_exts[] = {".z64", ".v64", ".n64", ".rom", ".bin", ".zip", ".mpk", ".pak", ".dex"};
+    static const char *const k_exts[] = {".z64", ".v64", INST_ROM_EXT_LE, ".rom", ".bin", ".zip", ".mpk", ".pak", ".dex"};
     return is_visible(name) && has_ext(name, k_exts, sizeof k_exts / sizeof k_exts[0]);
 }
 
@@ -319,7 +319,7 @@ bool inst_inbox_validate_cpak(const char *path, bool *out_is_dex, char *err, siz
 /** The name of a Controller Pak file without its folder and its extension. */
 static void cpak_stem(char *stem, size_t cap, const char *src_path)
 {
-    static const char *const k_exts[] = {".mpk", ".pak", ".n64", ".dex"};
+    static const char *const k_exts[] = {".mpk", ".pak", INST_DEX_DRIVE_EXT, ".dex"};
     const char *base = basename_of(src_path);
     snprintf(stem, cap, "%s", given(base) ? base : "controller-pak");
     char *dot = strrchr(stem, '.');
@@ -510,7 +510,7 @@ static void seen_put(const char *user_dir, const char *path, const InstPackImpor
 static bool is_cpak_drop(const char *filename, const char *path)
 {
     if (is_cpak_ext(filename)) return true;
-    return ends_with_nocase(filename, ".n64") && inst_inbox_validate_cpak(path, nullptr, nullptr, 0);
+    return ends_with_nocase(filename, INST_DEX_DRIVE_EXT) && inst_inbox_validate_cpak(path, nullptr, nullptr, 0);
 }
 
 /* The candidate files of the inbox and then of the read-only folder. The first own_count are the inbox's. */

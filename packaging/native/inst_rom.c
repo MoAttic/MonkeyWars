@@ -16,7 +16,7 @@
 const char *inst_order_name(InstOrder order) {
     if (order == INST_ORDER_V64)
         return "v64";
-    return order == INST_ORDER_N64 ? "n64" : "z64";
+    return order == INST_ORDER_LE ? "n64" : "z64";
 }
 
 int inst_normalise(uint8_t *bytes, size_t size, InstOrder *order) {
@@ -49,7 +49,7 @@ int inst_normalise(uint8_t *bytes, size_t size, InstOrder *order) {
             bytes[i + 2] = b;
             bytes[i + 3] = a;
         }
-        *order = INST_ORDER_N64;
+        *order = INST_ORDER_LE;
         return 0;
     }
     return -1;

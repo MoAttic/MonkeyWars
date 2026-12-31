@@ -117,7 +117,7 @@ static bool pick_file_dialog(const SDL_DialogFileFilter *filters, int filter_cou
 bool Sys_PickRomDialog(char *out_path, size_t out_cap)
 {
     static const SDL_DialogFileFilter filters[] = {
-        {"Game ROMs", "z64;v64;n64;rom;bin;zip"},
+        {"Game ROMs", INST_ROM_DIALOG_EXTS},
         {"All files", "*"},
     };
     return pick_file_dialog(filters, 2, "rom", out_path, out_cap);

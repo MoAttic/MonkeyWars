@@ -3,6 +3,7 @@
  * temporary user folder. */
 #include "harness.h"
 
+#include "packaging/native/inst.h"
 #include "packaging/native/inst_inbox.h"
 #include "packaging/native/inst_text.h"
 
@@ -317,8 +318,8 @@ static void cpak_tests(void) {
     write_file(under("raw.mpk"), pak, RAW);
     CHECK(inst_inbox_validate_cpak(under("raw.mpk"), &dex, err, sizeof err) && !dex);
     memcpy(pak, "123-456-STD", sizeof "123-456-STD");
-    write_file(under("note.n64"), pak, DEX);
-    CHECK(inst_inbox_validate_cpak(under("note.n64"), &dex, err, sizeof err) && dex);
+    write_file(under("note" INST_DEX_DRIVE_EXT), pak, DEX);
+    CHECK(inst_inbox_validate_cpak(under("note" INST_DEX_DRIVE_EXT), &dex, err, sizeof err) && dex);
     pak[0] = 'x';
     write_file(under("bad.dex"), pak, DEX);
     CHECK(!inst_inbox_validate_cpak(under("bad.dex"), &dex, err, sizeof err) && !dex);
@@ -339,9 +340,9 @@ static void cpak_tests(void) {
     CHECK(!inst_inbox_validate_cpak(nullptr, &dex, err, sizeof err));
 
     char saved[INST_PATH] = "";
-    CHECK(!inst_inbox_import_cpak(user, under("note.n64"), saved, sizeof saved, err, sizeof err));
+    CHECK(!inst_inbox_import_cpak(user, under("note" INST_DEX_DRIVE_EXT), saved, sizeof saved, err, sizeof err));
     CHECK(!strcmp(saved + strlen(user), "/saves/note.mpk") && exists(saved));
-    CHECK(exists(under("note.n64")));
+    CHECK(exists(under("note" INST_DEX_DRIVE_EXT)));
     CHECK(!inst_inbox_import_cpak(user, saved, nullptr, 0, err, sizeof err));
     CHECK(inst_inbox_import_cpak(user, under("pipe.mpk"), saved, sizeof saved, err, sizeof err) ==
           -1);
@@ -416,7 +417,7 @@ static void install_tests(void) {
     uint8_t *pak = calloc(32768, 1);
     CHECK(pak);
     write_file(under("user/roms/good.z64"), "synthetic", 9);
-    write_file(under("user/roms/save.n64"), pak, 32768);
+    write_file(under("user/roms/save" INST_DEX_DRIVE_EXT), pak, 32768);
 
     outcome.extract = -1;
     int rc = inst_inbox_process(user, nullptr, &fake, 1, nullptr, nullptr, result);
@@ -426,13 +427,13 @@ static void install_tests(void) {
 
     outcome = (Outcome){0};
     unsigned ticks = 0;
-    write_file(under("user/roms/save.n64"), pak, 32768);
+    write_file(under("user/roms/save" INST_DEX_DRIVE_EXT), pak, 32768);
     scribble_stack();
     rc = inst_inbox_process(user, nullptr, &fake, 1, fold_progress, &ticks, result);
     fold_result(rc, result);
     CHECK(!rc && result->installed_count == 1 && result->cpak_installed_count == 1 && ticks == 4);
     CHECK(!strcmp(result->installed[0].edition_id, "syn") && !strcmp(result->working, "syn"));
-    CHECK(exists(under("user/roms/good.z64")) && !exists(under("user/roms/save.n64")));
+    CHECK(exists(under("user/roms/good.z64")) && !exists(under("user/roms/save" INST_DEX_DRIVE_EXT)));
     CHECK(exists(under("user/saves/save.mpk")) && exists(under("user/games/synthetic/syn.pk3")));
     free(pak);
     free(result);

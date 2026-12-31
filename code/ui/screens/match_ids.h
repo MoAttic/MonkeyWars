@@ -98,7 +98,7 @@ typedef struct MatchState {
     int entry;                             /* the MatchEntry chosen, or MATCH_ENTRY_ARENA plus the place of an arena */
     int arenas;                            /* the arenas of the mode */
     int level;                             /* the level of the cartridge the entry names, -1 for any other entry */
-    bool packed;                           /* the entry is a pack arena, whose bay shows its plan */
+    bool packed;                           /* the entry is a pack arena, whose window shows its plan */
     char arena[MATCH_ARENA_NAME_CAPACITY]; /* the name of the entry, set with it */
     char plan[16];                         /* the picture key of the plan, empty until it is drawn */
 } MatchState;
@@ -131,7 +131,7 @@ const char *G_MatchArenaName(int place);
 void UI_MatchMapScroll(int rows);
 
 /**
- * Glides the grid of the map page to where it is aimed, fades in the emblem of a Gauntlet, and builds the page again while
+ * Glides the grid of the map page to where it is aimed, fades in the emblem of RANDOM and of a Gauntlet, and builds the page again while
  * either moves.
  * @param seconds Length of the step.
  * @return MOTECH_OK, or the refusal of the refresh.

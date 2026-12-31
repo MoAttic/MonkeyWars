@@ -73,22 +73,22 @@ static void check_map(void) {
 
 /** The hole in the page and the box of the game are one box, to the pixel. */
 static void check_page_parity(void) {
-    static const MwuiNode setup[] = {PAGE_ARENA_BAY(MATCH_VIEW_ARENA)}, parts[] = {PAGE_ARENA_BAY(TRIALS_ID_VIEW_LOWER)};
+    static const MwuiNode setup[] = {SIDE_WINDOW_ARENA(MATCH_VIEW_ARENA)}, parts[] = {SIDE_WINDOW_ARENA(TRIALS_ID_VIEW_LOWER)};
     static const MwuiCells fighter = CONSOLE_BAY_FIGHTER;
     for (int i = 0; i < WINDOWS * 4; i++) {
         const float w = k_windows[i % WINDOWS][0], h = k_windows[i % WINDOWS][1];
         const bool narrow = i / WINDOWS % 2 != 0, racked = i / WINDOWS / 2 != 0;
-        MwuiNode bays[PAGE_ARENA_BAY_NODES + 1];
+        MwuiNode bays[SIDE_WINDOW_ARENA_NODES + 1];
         MwuiBox boxes[BOXES];
         bays[0] = ConsoleFrame_Bay(TRIALS_ID_VIEW_UPPER, fighter);
         if (racked) {
-            (void)ConsoleFrame_BayParts(bays, 1, parts, PAGE_ARENA_BAY_NODES);
+            (void)ConsoleFrame_BayParts(bays, 1, parts, SIDE_WINDOW_ARENA_NODES);
         } else {
             memcpy(&bays[1], setup, sizeof setup);
         }
         const MwuiNode page = {.kind = MWUI_PAGE, .square = PageConsoleWiden(narrow), .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bays)};
         const int count = mwui_layout(&page, mwui_theme_shared(), (MwuiRect){0.0f, 0.0f, w, h}, 1.0f, boxes, BOXES);
-        Test_Check(count == PAGE_ARENA_BAY_NODES + 2, "the page solves");
+        Test_Check(count == SIDE_WINDOW_ARENA_NODES + 2, "the page solves");
         const BayView view = BayView_Console(fighter, narrow, true);
         MwuiRect upper = {0}, lower = {0};
         Test_Check(BayView_Box(&view, w, h, &upper) == MOTECH_OK &&

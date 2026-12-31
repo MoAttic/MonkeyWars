@@ -330,8 +330,8 @@ static const char *const k_rumble_keys[PAUSE_NOTICE_LINES] = {"rumble.line0", "r
 
 static const MwuiNode notice_left[] = {PAGE_SETUP_LEFT("rumble.strap")};
 static const MwuiNode notice_console[] = {PAGE_SETUP_CONSOLE(notice_left)};
-static const MwuiNode notice_arena[] = {PAGE_ARENA_BAY(PAUSE_VIEW_NOTICE_ARENA)};
-static const MwuiNode notice_gauntlet[] = {PAGE_GAUNTLET_BAY};
+static const MwuiNode notice_arena[] = {SIDE_WINDOW_ARENA(PAUSE_VIEW_NOTICE_ARENA)};
+static const MwuiNode notice_gauntlet[] = {SIDE_WINDOW_SHUTTER(0)};
 static const MwuiNode notice_lines[] = {
     NOTICE_LINE(0, "rumble.line0"), NOTICE_LINE(1, "rumble.line1"), NOTICE_LINE(2, "rumble.line2"),
     NOTICE_LINE(3, "rumble.line3"), NOTICE_LINE(4, "rumble.line4"), NOTICE_PROMPT(PAUSE_ROW_NOTICE_START),
@@ -353,8 +353,8 @@ static const MwuiNode notice_gauntlet_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notic
  * @return The root.
  */
 static const MwuiNode *pause_build_trial_notice(const PauseView *view) {
-    static MwuiNode bays[1 + PAGE_ARENA_BAY_NODES + 2 * CONSOLE_RACK_NODES], pages[CONSOLE_FRAME_PAGES + 3], root;
-    static_assert(sizeof notice_arena / sizeof notice_arena[0] == PAGE_ARENA_BAY_NODES);
+    static MwuiNode bays[1 + SIDE_WINDOW_ARENA_NODES + 2 * CONSOLE_RACK_NODES], pages[CONSOLE_FRAME_PAGES + 3], root;
+    static_assert(sizeof notice_arena / sizeof notice_arena[0] == SIDE_WINDOW_ARENA_NODES);
     int count = 0;
     bays[count++] = ConsoleFrame_Bay(PAUSE_VIEW_NOTICE_FIGHTER, (MwuiCells)CONSOLE_BAY_FIGHTER);
     count = ConsoleFrame_Rack(bays, count, false, view->loadout[0].badge, view->loadout[0].badges);
@@ -362,7 +362,7 @@ static const MwuiNode *pause_build_trial_notice(const PauseView *view) {
         bays[count++] = ConsoleFrame_Bay(PAUSE_VIEW_NOTICE_SECOND, (MwuiCells)CONSOLE_BAY_SECOND);
         count = ConsoleFrame_Rack(bays, count, true, view->loadout[1].badge, view->loadout[1].badges);
     } else {
-        count = ConsoleFrame_BayParts(bays, count, notice_arena, PAGE_ARENA_BAY_NODES);
+        count = ConsoleFrame_BayParts(bays, count, notice_arena, SIDE_WINDOW_ARENA_NODES);
     }
     MwuiNode *page = pages + CONSOLE_FRAME_PAGES;
     ConsoleFrame_Console(pages);

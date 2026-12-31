@@ -17,6 +17,7 @@
 #include "ui/screens/match_heads.h"
 #include "ui/screens/mode_words.h"
 #include "ui/screens/rom_text.h"
+#include "ui/screens/side_window.h"
 #include "ui/screens/steel_square.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_scene.h"
@@ -52,8 +53,9 @@ static constexpr float GLASS_MIDDLE = 183.0f;
 enum { PICTURE_W = MWUI_PAGE_ROWS * 4 / 3 };
 /** The middle of a model of a mode in that picture, in cells down, and how tall the model stands there. */
 static constexpr float MODEL_Y = 38.5f, MODEL_H = 35.0f;
-/** The place of the model in the upper bay of the match options: its middle in cells. */
-enum { BAY_HEAD_X = 51, BAY_HEAD_Y = 42 };
+/** The middle of the windows of the left console, that of the model in the upper one of the match options, and the side of the totem
+ * that stands there for a mode with no model. */
+static constexpr float WINDOW_X = 51.0f, WINDOW_HEAD_Y = 42.0f, WINDOW_TOTEM = 34.0f;
 
 /** The chrome of the match options page: the glass, the left console and the narrow bar. */
 static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap.title")};
@@ -64,51 +66,33 @@ static const MwuiNode setup_console[] = {PAGE_SETUP_CONSOLE(setup_left)};
 static const MwuiNode console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(match_console)};
 static const MwuiNode setup_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(setup_console)};
 
-/* The lower bay is a window on the arena the game draws. Without one it is empty glass, and on the map page a Gauntlet, which has no one
- * arena, stands the emblem of the mode in that glass. */
-static const MwuiNode bay_arena[] = {PAGE_ARENA_BAY(MATCH_VIEW_ARENA)};
-static const MwuiNode bay_empty[] = {PAGE_GAUNTLET_BAY};
-/* The lower bay for RANDOM: the question mark of the grid, larger. */
-static const MwuiNode bay_random[] = {
-    PAGE_BAY_GLASS(18, 128, 66, 79),
-    {.kind = MWUI_IMAGE, .text_key = UI_ART_ARCH_TOP, .fit = MWUI_FIT_STRETCH, .cells = {34.75f, 148.5f, 32.5f, 19}},
-    {.kind = MWUI_IMAGE, .text_key = UI_ART_ARCH_FOOT, .fit = MWUI_FIT_STRETCH, .cells = {34.75f, 167.5f, 32.5f, 19}},
-    {.kind = MWUI_IMAGE, .text_key = UI_ASSETS_RANDOM_KEY, .fit = MWUI_FIT_STRETCH, .cells = {44, 159.4f, 14, 16.2f}},
-};
-/* The lower bay of a pack arena once its plan is drawn. Until then it is empty glass. */
-static const MwuiNode bay_plan[] = {
-    PAGE_BAY_GLASS(18, 128, 66, 79),
-    {.kind = MWUI_IMAGE, .text_key = match_state.plan, .fit = MWUI_FIT_CONTAIN, .cells = CONSOLE_BAY_ARENA},
-};
+/** The parts of the lower window: the arena, and the shutter where there is none to show. */
+static const MwuiNode window_arena[] = {SIDE_WINDOW_ARENA(MATCH_VIEW_ARENA)};
+static const MwuiNode window_shutter[] = {SIDE_WINDOW_SHUTTER(0)};
 
-/** One count of the lower bay of the mode page: its label at the left and its number at the right, which shrinks when it is long. */
-static constexpr float COUNT_LETTERS = 1.15f;
-#define BAY_COUNT(label, value, y)                                                                                      \
-    {.kind = MWUI_LABEL, .text_key = (label), .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,                    \
-     .align = MWUI_ALIGN_LEFT, .letters = COUNT_LETTERS, .cells = {23, (y), 36, 12}},                                   \
-        {.kind = MWUI_LABEL, .text_key = (value), .bare = 1, .thin = 1, .fits = 1, .bank = UI_FONT_STYLE_THIN_GOLD,     \
-         .align = MWUI_ALIGN_RIGHT, .letters = COUNT_LETTERS, .cells = {59, (y), 20, 12}}
-/* The lower bay of the mode page: what the first player has done in the mode. */
-static const MwuiNode bay_record[] = {
-    PAGE_BAY_GLASS(18, 128, 66, 79),
-    BAY_COUNT("=PLAYED", "match.record.0", 139),
-    BAY_COUNT("=WINS", "match.record.1", 154),
-    BAY_COUNT("=KILLS", "match.record.2", 169),
-    BAY_COUNT("=DEATHS", "match.record.3", 184),
-};
-static const MwuiNode record_page = {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_record)};
+/** The name of the question mark, which stands under its picture. */
+static const char RANDOM_NAME[] = "=RANDOM";
 
-/** One line of the upper bay. The lines of a bay are as large as each other. */
-static constexpr float BAY_LETTERS = 1.3f;
-#define BAY_LINE(key, y)                                                                                                \
-    {.kind = MWUI_LABEL, .text_key = (key), .bare = 1, .thin = 1, .even = 1, .bank = UI_FONT_STYLE_THIN_GOLD,           \
-     .align = MWUI_ALIGN_CENTRE, .letters = BAY_LETTERS, .cells = {18, (y), 66, 12}}
-/* What the upper bay says: how to win the mode, and on the map page which mode the arenas are for. */
-static const MwuiNode goal_lines[MODE_GOAL_LINES] = {
-    BAY_LINE("match.goal.0", 26), BAY_LINE("match.goal.1", 41), BAY_LINE("match.goal.2", 56), BAY_LINE("match.goal.3", 71)};
-static const MwuiNode mode_lines[] = {BAY_LINE("match.mode", 40), BAY_LINE("match.sides", 56)};
-static const MwuiNode goal_page = {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(goal_lines)};
-static const MwuiNode mode_line_page = {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(mode_lines)};
+/** Builds the lower window of the mode page: what the first player has done in the mode. */
+static MwuiNode record_page(void) {
+    static SideWindowPage page;
+    static const SideWindowCount counts[] = {
+        {"=PLAYED", "match.record.0"}, {"=WINS", "match.record.1"}, {"=KILLS", "match.record.2"}, {"=DEATHS", "match.record.3"}};
+    static_assert(sizeof counts / sizeof counts[0] <= SIDE_WINDOW_COUNTS);
+    SideWindow_Begin(&page, SIDE_WINDOW_LOWER);
+    SideWindow_AddGlass(&page);
+    SideWindow_AddCounts(&page, counts, (int)(sizeof counts / sizeof counts[0]));
+    return SideWindow_Page(&page);
+}
+
+/** Builds the upper window of the mode page: how to win the mode. */
+static MwuiNode goal_page(void) {
+    static SideWindowPage page;
+    static const char *const keys[MODE_GOAL_LINES] = {"match.goal.0", "match.goal.1", "match.goal.2", "match.goal.3"};
+    SideWindow_Begin(&page, SIDE_WINDOW_UPPER);
+    SideWindow_AddLines(&page, &(const SideWindowLines){.key = keys, .count = MODE_GOAL_LINES});
+    return SideWindow_Page(&page);
+}
 
 /** The size of an arrow in cells. */
 typedef struct ArrowSize {
@@ -147,9 +131,13 @@ static void build_arrows(int row, MwuiCells box, ArrowSize size, const MwuiHold 
     }
 }
 
-/** The middle of the emblem of a Gauntlet in the lower bay, how much larger its model stands there than on the options, and the side of
- * the totem that stands for a mode with no model. */
-static constexpr float EMBLEM_X = 51.0f, EMBLEM_Y = 167.5f, EMBLEM_SIZE = 1.4f, EMBLEM_SIDE = 48.0f;
+/** Where the emblem of the mode stands in the lower window: the row of its middle, and how much larger its model is than on the options. */
+typedef struct EmblemPlace {
+    float y, size;
+} EmblemPlace;
+
+/** The emblem of a Gauntlet stands alone in the middle, as on the cartridge, and that of RANDOM over its name. */
+static const EmblemPlace k_emblems[MATCH_ENTRY_ARENA] = {[MATCH_ENTRY_RANDOM] = {158.0f, 1.2f}, [MATCH_ENTRY_GAUNTLET] = {167.5f, 1.4f}};
 
 /** How far the emblem of the mode is in, 0 to 1. */
 static float s_emblem;
@@ -158,38 +146,79 @@ float UI_MatchEmblemShare(void) {
     return s_emblem;
 }
 
-/**
- * Builds the lower bay of a Gauntlet on the map page: the glass of the empty bay without its dots, and on it the totem of a mode that has
- * no model. The game draws a model. An alpha of 0 draws a picture whole, so there is none before the fade starts.
- * @return The page of the bay.
- */
-static MwuiNode emblem_bay(void) {
-    static MwuiNode nodes[3];
-    const int alpha = (int)(s_emblem * (float)HEAD_ALPHA);
-    int count = 0;
-    nodes[count++] = bay_empty[0];
-    nodes[count++] = bay_empty[1];
-    if (match_state.mode.model < 0 && alpha > 0) {
-        const MwuiCells at = {EMBLEM_X - 0.5f * EMBLEM_SIDE, EMBLEM_Y - 0.5f * EMBLEM_SIDE, EMBLEM_SIDE, EMBLEM_SIDE};
-        nodes[count++] = page_picture(UI_ASSETS_TOTEM_KEY, at, alpha);
-    }
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
+/** Tells whether the entry is RANDOM or GAUNTLET, which have no one arena and show the emblem of the mode. */
+static bool emblem_entry(void) {
+    return match_state.entry < MATCH_ENTRY_ARENA;
 }
 
 /**
- * Picks the lower bay: the arena, the plan of a pack arena, the question mark, or empty glass.
- * @return The page of the bay.
+ * Builds the lower window of RANDOM and of GAUNTLET on the map page: bare glass, on it the totem of a mode that has no model, and under it
+ * the name of RANDOM. The game draws a model. An alpha of 0 draws a picture whole, so there is none before the fade starts.
+ * @return The page of the window.
  */
-static MwuiNode bay_page(void) {
-    MwuiNode page = {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_empty)};
-    if (match_state.entry == MATCH_ENTRY_RANDOM) {
-        page = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_random)};
-    } else if (match_state.packed && match_state.plan[0] != '\0') {
-        page = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_plan)};
-    } else if (!match_state.packed && match_state.entry >= MATCH_ENTRY_ARENA) {
-        page = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_arena)};
+static MwuiNode emblem_page(void) {
+    static SideWindowPage page;
+    const EmblemPlace *place = &k_emblems[match_state.entry];
+    const int alpha = (int)(s_emblem * (float)HEAD_ALPHA);
+    SideWindow_Begin(&page, SIDE_WINDOW_LOWER);
+    SideWindow_AddGlass(&page);
+    if (match_state.mode.model < 0 && alpha > 0) {
+        const float side = WINDOW_TOTEM * place->size;
+        SideWindow_Add(&page, page_picture(UI_ASSETS_TOTEM_KEY, (MwuiCells){WINDOW_X - 0.5f * side, place->y - 0.5f * side, side, side}, alpha));
     }
-    return page;
+    if (match_state.entry == MATCH_ENTRY_RANDOM) {
+        SideWindow_AddCaption(&page, RANDOM_NAME);
+    }
+    return SideWindow_Page(&page);
+}
+
+/** Builds the lower window of RANDOM on the options, where the upper one has the emblem: the question mark of the grid over its name. */
+static MwuiNode question_page(void) {
+    static SideWindowPage page;
+    static constexpr float ARCH_W = 32.5f, ARCH_H = 19.0f, MARK_W = 14.0f, MARK_H = 16.2f;
+    const float middle = k_emblems[MATCH_ENTRY_RANDOM].y, left = WINDOW_X - 0.5f * ARCH_W;
+    SideWindow_Begin(&page, SIDE_WINDOW_LOWER);
+    SideWindow_AddGlass(&page);
+    SideWindow_Add(&page, page_picture(UI_ART_ARCH_TOP, (MwuiCells){left, middle - ARCH_H, ARCH_W, ARCH_H}, HEAD_ALPHA));
+    SideWindow_Add(&page, page_picture(UI_ART_ARCH_FOOT, (MwuiCells){left, middle, ARCH_W, ARCH_H}, HEAD_ALPHA));
+    SideWindow_Add(&page, page_picture(UI_ASSETS_RANDOM_KEY,
+                                       (MwuiCells){WINDOW_X - 0.5f * MARK_W, middle - 0.5f * MARK_H, MARK_W, MARK_H}, HEAD_ALPHA));
+    SideWindow_AddCaption(&page, RANDOM_NAME);
+    return SideWindow_Page(&page);
+}
+
+/** Builds the lower window of a pack arena whose plan is drawn. */
+static MwuiNode plan_page(void) {
+    static SideWindowPage page;
+    SideWindow_Begin(&page, SIDE_WINDOW_LOWER);
+    SideWindow_AddGlass(&page);
+    SideWindow_Add(&page, (MwuiNode){.kind = MWUI_IMAGE, .text_key = match_state.plan, .fit = MWUI_FIT_CONTAIN, .cells = SIDE_WINDOW_LOWER_CELLS});
+    return SideWindow_Page(&page);
+}
+
+/**
+ * Picks the lower window of an arena: the arena itself, the plan of a pack arena, or the shutter until that is drawn.
+ * @return The page of the window.
+ */
+static MwuiNode arena_page(void) {
+    if (match_state.packed && match_state.plan[0] != '\0') {
+        return plan_page();
+    }
+    if (match_state.packed) {
+        return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(window_shutter)};
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(window_arena)};
+}
+
+/** Picks the lower window of the options. A Gauntlet, whose emblem stands in the upper one, shows the shutter. */
+static MwuiNode options_window(void) {
+    if (match_state.entry == MATCH_ENTRY_RANDOM) {
+        return question_page();
+    }
+    if (match_state.entry == MATCH_ENTRY_GAUNTLET) {
+        return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(window_shutter)};
+    }
+    return arena_page();
 }
 
 /**
@@ -300,8 +329,8 @@ static const MwuiNode *build_mode(void *state, int *focus_id) {
         *focus_id = MATCH_ROW_MODE;
     }
     pages[0] = setup_page;
-    pages[1] = record_page;
-    pages[2] = goal_page;
+    pages[1] = record_page();
+    pages[2] = goal_page();
     pages[3] = mode_choice();
     pages[4] = mode_actions();
     root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
@@ -610,6 +639,19 @@ static int part_name(const char *name, char lines[NAME_ROWS][NAME_BYTES]) {
     return cut > 0 ? 2 : 1;
 }
 
+/** Builds the upper window of the map page: which mode the arenas are for, a long name in two lines, and whether teams play. */
+static MwuiNode mode_page(void) {
+    static SideWindowPage page;
+    static char name[NAME_ROWS][NAME_BYTES];
+    const char *keys[NAME_ROWS + 1] = {name[0], name[1]};
+    const char *words = ModeWords(match_state.mode.title);
+    int count = words ? part_name(words, name) : 0;
+    keys[count++] = "match.sides";
+    SideWindow_Begin(&page, SIDE_WINDOW_UPPER);
+    SideWindow_AddLines(&page, &(const SideWindowLines){.key = keys, .count = count});
+    return SideWindow_Page(&page);
+}
+
 /** Finds the light of a line of a name, which goes out before it reaches an end of the pane. */
 static int name_light(float y, bool chosen) {
     const float in = fminf(y - GRID_TOP, GRID_FOOT - y - NAME_H) / GRID_SOFT;
@@ -714,7 +756,7 @@ static const MwuiNode *build_maps(void *state, int *focus_id) {
     }
     strap = (MwuiStep){.right = MATCH_ROW_ENTRY + match_state.entry};
     const bool opens = *focus_id == 0;
-    if (opens || match_state.entry != MATCH_ENTRY_GAUNTLET) {
+    if (opens || match_state.entry != s_aimed || !emblem_entry()) {
         s_emblem = 0.0f;
     }
     aim_grid(opens);
@@ -726,8 +768,8 @@ static const MwuiNode *build_maps(void *state, int *focus_id) {
         return nullptr;
     }
     pages[0] = setup_page;
-    pages[1] = match_state.entry == MATCH_ENTRY_GAUNTLET ? emblem_bay() : bay_page();
-    pages[2] = mode_line_page;
+    pages[1] = emblem_entry() ? emblem_page() : arena_page();
+    pages[2] = mode_page();
     pages[PAGE_NAMES] = grid_names();
     pages[PAGE_AWAY] = grid_away();
     pages[PAGE_WORD] = grid_words();
@@ -738,9 +780,9 @@ static const MwuiNode *build_maps(void *state, int *focus_id) {
     return &root;
 }
 
-/** Fades the emblem of a Gauntlet in, as long as an arena takes to come through the glass. Tells whether it moved. */
+/** Fades the emblem of the mode in, as long as an arena takes to come through the glass. Tells whether it moved. */
 static bool fade_emblem(double seconds) {
-    if (match_state.entry != MATCH_ENTRY_GAUNTLET || !(s_emblem < 1.0f)) {
+    if (!emblem_entry() || !(s_emblem < 1.0f)) {
         return false;
     }
     s_emblem = fminf(1.0f, s_emblem + (float)(seconds / MENU_ARENA_SECONDS));
@@ -922,9 +964,9 @@ static MwuiNode option_page(const MatchOptions *options) {
     return (MwuiNode){.kind = MWUI_PAGE, .children = page.node, .child_count = page.count};
 }
 
-/** The lines of the name of a mode in the upper bay, the row of the first one of two and of three, and the rows of each. */
-enum { NAME_LINES = 3, NAME_LINE_BYTES = 16, NAME_TWO_Y = 63, NAME_THREE_Y = 59, NAME_LINE_H = 12 };
-static constexpr float NAME_LETTERS = 1.3f;
+/** The lines of the name of a mode in the upper window, the rows under the head they stand in and the most cells from one to the next. */
+enum { NAME_LINES = 3, NAME_LINE_BYTES = 16 };
+static constexpr float NAME_TOP = 57.0f, NAME_FOOT = 90.0f, NAME_PITCH = 12.0f;
 
 /**
  * Builds the upper bay of the options: under the head of the mode, which the game draws, its name with a word to a line. A mode
@@ -934,10 +976,11 @@ static constexpr float NAME_LETTERS = 1.3f;
  */
 static MwuiNode name_page(const MatchOptions *options) {
     static char lines[NAME_LINES][NAME_LINE_BYTES];
-    static MwuiNode nodes[NAME_LINES + 1];
+    static SideWindowPage page;
+    static const char *const keys[NAME_LINES] = {lines[0], lines[1], lines[2]};
     static char name[MODE_NAME_BYTES];
     const char *words = options->teamed ? team_name(options->mode, name) : ModeWords(options->mode);
-    int count = 0, used = 0;
+    int used = 0;
     while (words && *words != '\0' && used < NAME_LINES) {
         /* The last line takes the rest. THE goes with the word after it. */
         const bool article = strncmp(words, "THE ", 4) == 0 || strncmp(words, "OF ", 3) == 0;
@@ -947,17 +990,13 @@ static MwuiNode name_page(const MatchOptions *options) {
         words += length;
         words += *words == ' ';
     }
+    SideWindow_Begin(&page, SIDE_WINDOW_UPPER);
     if (options->model < 0) {
-        nodes[count++] = page_picture(UI_ASSETS_TOTEM_KEY,
-                                      (MwuiCells){(float)BAY_HEAD_X - 0.5f * k_page_totem_side, (float)BAY_HEAD_Y - 0.5f * k_page_totem_side,
-                                                  k_page_totem_side, k_page_totem_side}, HEAD_ALPHA);
+        const MwuiCells head = {WINDOW_X - 0.5f * WINDOW_TOTEM, WINDOW_HEAD_Y - 0.5f * WINDOW_TOTEM, WINDOW_TOTEM, WINDOW_TOTEM};
+        SideWindow_Add(&page, page_picture(UI_ASSETS_TOTEM_KEY, head, HEAD_ALPHA));
     }
-    for (int i = 0; i < used; i++) {
-        const float y = (float)((used < NAME_LINES ? NAME_TWO_Y : NAME_THREE_Y) + NAME_LINE_H * i);
-        nodes[count] = (MwuiNode)PAGE_WORDS(lines[i], UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, y, 66, NAME_LINE_H);
-        nodes[count++].letters = NAME_LETTERS;
-    }
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
+    SideWindow_AddLines(&page, &(const SideWindowLines){.key = keys, .count = used, .top = NAME_TOP, .bottom = NAME_FOOT, .pitch = NAME_PITCH});
+    return SideWindow_Page(&page);
 }
 
 /**
@@ -974,7 +1013,7 @@ static const MwuiNode *build_options(void *state, int *focus_id) {
         *focus_id = MATCH_ROW_START;
     }
     pages[0] = console_page;
-    pages[1] = bay_page();
+    pages[1] = options_window();
     pages[2] = name_page(&match->options);
     pages[3] = option_page(&match->options);
     root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
@@ -1176,11 +1215,15 @@ int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
 }
 
 int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
-    return model_picture(target_w, target_h, (MwuiCells){.x = BAY_HEAD_X, .y = BAY_HEAD_Y}, 1.0f, MWUI_HOLD_LEFT, out);
+    return model_picture(target_w, target_h, (MwuiCells){.x = WINDOW_X, .y = WINDOW_HEAD_Y}, 1.0f, MWUI_HOLD_LEFT, out);
 }
 
-int UI_MatchGauntletPicture(float target_w, float target_h, MwuiRect *out) {
-    return model_picture(target_w, target_h, (MwuiCells){.x = EMBLEM_X, .y = EMBLEM_Y}, EMBLEM_SIZE, MWUI_HOLD_LEFT, out);
+int UI_MatchEmblemPicture(float target_w, float target_h, MwuiRect *out) {
+    if (!emblem_entry()) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    const EmblemPlace *place = &k_emblems[match_state.entry];
+    return model_picture(target_w, target_h, (MwuiCells){.x = WINDOW_X, .y = place->y}, place->size, MWUI_HOLD_LEFT, out);
 }
 
 /**

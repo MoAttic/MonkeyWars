@@ -26,12 +26,16 @@ Loadout. This is its canonical name in code, comments and docs.
 - Every box is a span of grid cells mapped to pixels by `mwui_page_box`. No fixed pixel size appears in the layout.
 - Boxes that share a cell edge share the pixel edge. No gap and no overlap.
 - The rock behind the frame fills the window and never moves a box.
+- The upper and the lower bay of the left console are its side windows. What a page writes or shows there keeps five cells of glass to
+  the steel on every side, stands in the middle and shrinks when it is wider than that room.
 - A bay beside a weapon rack widens with the window. The bays of two fighters, of the map of a run and of the options over a
   paused match are narrow: they keep the width of the cartridge in every window.
 
 ## Code and tests
 
 - `code/ui/screens/console_page.h` holds the parts every console page shares, as cells of the grid.
+- `code/ui/screens/side_window.c` holds the two side windows: their glass, the shutter with its four dots, the window on the arena,
+  lines of words, lists of numbers and captions.
 - `code/ui/screens/console_frame.c` puts the console around an options page opened over a match or the Trials tree.
 - `code/ui/screens/select_rack.c` holds the two consoles, the bays and the racks of character select, weapon select and the items
   of a Trials run. `select_screens.c` and `weapon_select.c` fill them.
@@ -39,4 +43,5 @@ Loadout. This is its canonical name in code, comments and docs.
 - `code/ui/screens/bay_view.c` turns the box of a bay into pixels, for the page and for the 3D the game draws in it.
 - `code/ui/screens/wire_line.c` draws the lines of a map and the wire from a weapon icon to its model.
 - `code/ui/mwui_menu.c` maps cells to pixels.
+- `code/ui/tests/test_arena_page.c` checks that every word of a side window keeps its room in every mode and window shape.
 - `code/ui/tests/test_create_match.c` checks the consoles on wide, odd and tall windows up to 20000x10984.

@@ -12,13 +12,8 @@
 #include "ui/mwui_menu.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/bay_view.h"
+#include "ui/screens/side_window.h"
 #include "ui/ui_text.h"
-
-/** The alpha of the dark glass behind the scanlines. */
-#define PAGE_GLASS_ALPHA 200
-
-/** The alpha of the scanlines. Their picture is opaque and the cartridge blends it in half, so what is under it shows. */
-#define PAGE_SCAN_ALPHA 128
 
 /** The cells a spare box of a console page keeps clear of the right edge, where the bar stands. */
 enum { PAGE_SPARE_RIGHT = 12 };
@@ -75,19 +70,9 @@ static inline MwuiNode PageGlassGives(MwuiNode layer, float left, float right) {
 /** Marks a layer of the pane that reaches from one cell row to another. */
 #define PAGE_SOFT(top_row, bottom_row) .soft = {(top_row), (bottom_row), PAGE_SOFT_ROWS}
 
-/** Scanlines over a box. */
-#define PAGE_SCANLINES(bx, by, bw, bh)                                                                                  \
-    {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,              \
-     .cells = {(bx), (by), (bw), (bh)}}
-
 /** A picture of the archive stretched over a box. */
 #define PAGE_PICTURE(key, bx, by, bw, bh)                                                                               \
     {.kind = MWUI_IMAGE, .text_key = (key), .fit = MWUI_FIT_STRETCH, .cells = {(bx), (by), (bw), (bh)}}
-
-/** The dark glass of a bay: a shade with scanlines over it. */
-#define PAGE_BAY_GLASS(bx, by, bw, bh)                                                                                  \
-    {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .cells = {(bx), (by), (bw), (bh)}},                                  \
-    PAGE_SCANLINES(bx, by, bw, bh)
 
 /** The glass between the consoles, from bx, bw cells wide: a shade that clears downward, scanlines and the gold edges.
  * The pane is soft at both ends. */
@@ -130,9 +115,6 @@ static inline int PageRingAlpha(int ring, int full) {
     const int alpha = full * k_page_ring_share[ring < last ? ring : last] / 100;
     return alpha > 1 ? alpha : 1;
 }
-
-/** The square in cells of the totem that stands for a mode with no model, in a bay. */
-static const float k_page_totem_side = 34.0f;
 
 /** Words of the thin font from one of its banks. */
 #define PAGE_WORDS(key, bank_of_font, place, bx, by, bw, bh)                                                            \
@@ -180,8 +162,8 @@ static inline const char *PageStrapCap(void) {
     return prompt_strap("", cap, sizeof cap) == MOTECH_OK ? cap : nullptr;
 }
 
-/** The left side of the match setup pages, for a page held left: the upper bay, the console and the words of its strap. */
-#define PAGE_SETUP_LEFT(strap_key) PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_CONSOLE_LEFT, PAGE_STRAP_WORDS(strap_key)
+/** The left side of the match setup pages, for a page held left: the glass of the upper window, the console and the words of its strap. */
+#define PAGE_SETUP_LEFT(strap_key) SIDE_WINDOW_UPPER_GLASS, PAGE_CONSOLE_LEFT, PAGE_STRAP_WORDS(strap_key)
 
 /** The glass of a match setup page: a pane of the rock under it. The page around it is black, as on the cartridge. */
 #define PAGE_SETUP_GLASS                                                                                                \
@@ -197,23 +179,5 @@ static inline const char *PageStrapCap(void) {
  * the glass alone, so nothing behind the menu shows past it. Takes the children, as MWUI_CHILDREN or by hand. */
 #define PAGE_SETUP_ROOT(...)                                                                                            \
     {.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, .black_surround = 1, __VA_ARGS__}
-
-/** The glass of an empty lower bay with its four dots. The wait is 1 for a bay that shows it only until its arena stands. */
-#define PAGE_EMPTY_BAY(wait)                                                                                            \
-    {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .waits = (wait), .cells = CONSOLE_BAY_ARENA},                        \
-        {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,          \
-         .waits = (wait), .cells = CONSOLE_BAY_ARENA},                                                                  \
-        {.kind = MWUI_LABEL, .text_key = "=. . . .", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,             \
-         .align = MWUI_ALIGN_CENTRE, .waits = (wait), .cells = {18, 158, 66, 12}}
-
-/** The lower bay of the left console, a window on the arena the game draws under the page where UI_ArenaViewportRect puts it. The cartridge shows the empty bay
- * there until the arena has loaded, and the arena then comes through its glass. The black under the glass clears with it. */
-#define PAGE_ARENA_BAY(view)                                                                                            \
-    {.kind = MWUI_VIEWPORT, .id = (view), .window = MWUI_WINDOW_ARENA, .cells = CONSOLE_BAY_ARENA},                     \
-        {.kind = MWUI_FILL, .waits = 1, .cells = CONSOLE_BAY_ARENA}, PAGE_EMPTY_BAY(1)
-/** The nodes of PAGE_ARENA_BAY. */
-enum { PAGE_ARENA_BAY_NODES = 5 };
-/** The lower bay for a Gauntlet, which has no one arena. */
-#define PAGE_GAUNTLET_BAY PAGE_EMPTY_BAY(0)
 
 #endif

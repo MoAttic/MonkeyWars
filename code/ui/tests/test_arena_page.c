@@ -2,7 +2,8 @@
 /**
  * @file test_arena_page.c
  * @brief The mode page, with the mode between arrows as wide as the glass, and the map page, a grid of arenas that scrolls once it
- *        has more rows than the glass holds, with the cursor and with the wheel.
+ *        has more rows than the glass holds, with the cursor and with the wheel. The words in the windows of the console keep clear
+ *        of its steel in every window shape.
  */
 #include <math.h>
 #include <stdio.h>
@@ -21,6 +22,7 @@
 #include "../screens/match_ids.h"
 #include "../ui_scene.h"
 #include "../screens/match_heads.h"
+#include "../screens/side_window.h"
 #include "../screens/mode_words.h"
 #include "../screens/steel_square.h"
 #include "../archive_art.h"
@@ -47,6 +49,10 @@ static int s_mode_glyphs;
 enum { MAX_NAME_GLYPHS = 2048 };
 static MwuiRect s_names[MAX_NAME_GLYPHS];
 static int s_name_count;
+/* The boxes of the glyphs drawn on the left console, but for those of its strap. */
+enum { MAX_WINDOW_GLYPHS = 256 };
+static MwuiRect s_window_words[MAX_WINDOW_GLYPHS];
+static int s_window_count;
 
 int Setup_Prepare(void) {
     return MOTECH_OK;
@@ -104,6 +110,10 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         s_mode_left = fminf(s_mode_left, quad->dst.x);
         s_mode_right = fmaxf(s_mode_right, quad->dst.x + quad->dst.w);
         s_mode_glyphs++;
+    }
+    const bool strap = quad->dst.y > 97.0f * cell && quad->dst.y < 126.0f * cell;
+    if (glyph && !strap && quad->dst.x < s_page_left + CONSOLE_END * cell && s_window_count < MAX_WINDOW_GLYPHS) {
+        s_window_words[s_window_count++] = (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
     }
     if (glyph && quad->dst.y >= 19.0f * cell && quad->dst.y + quad->dst.h <= 184.0f * cell && quad->dst.x > s_page_left + CONSOLE_END * cell &&
         s_name_count < MAX_NAME_GLYPHS) {
@@ -193,6 +203,7 @@ static void draw_page(const UI_Assets *assets, int owner, float w) {
     s_mode_left = 1e9f;
     s_mode_right = -1e9f;
     s_mode_glyphs = 0;
+    s_window_count = 0;
     s_page_left = fmaxf(0.0f, 0.5f * (w - 1920.0f));
     Test_Check(UI_SceneEmit(assets, &k_api, w, FRAME_H) == MOTECH_OK, "the page draws");
 }
@@ -288,6 +299,51 @@ static void check_mode_steps(const UI_Assets *assets) {
     draw_page(assets, MATCH_SCREEN_MODE, 1920.0f);
     Test_Check(!find_row(MATCH_ROW_SIDES, 1920.0f, &box), "a mode that is played one way alone has nothing to turn");
     Test_Check(step_to(MWUI_IN_DOWN) == MATCH_ROW_CONTINUE && step_to(MWUI_IN_UP) == MATCH_ROW_MODE, "so the mode leads to CONTINUE");
+}
+
+/** Checks that some words stand in each window and that every glyph of the console keeps to the room of its window. The thin font of the
+ * cartridge has ink in the middle six of the nine rows of its line, and the cell of the fixture is two rows higher than its line. */
+static void check_window_words(const char *page, bool lower_words) {
+    int found[SIDE_WINDOWS] = {0};
+    Test_Check(s_window_count > 0 && s_window_count < MAX_WINDOW_GLYPHS, "the console has words");
+    for (int i = 0; i < s_window_count; i++) {
+        const MwuiRect *at = &s_window_words[i];
+        const SideWindow window = at->y0 > 0.5f * FRAME_H ? SIDE_WINDOW_LOWER : SIDE_WINDOW_UPPER;
+        const MwuiCells room = SideWindow_Room(window);
+        const bool across = at->x0 >= s_page_left + room.x * CELL - 1.0f && at->x1 <= s_page_left + (room.x + room.w) * CELL + 1.0f;
+        const float line = (at->y1 - at->y0) * (float)FONT_LINE / (float)GLYPH_CELL;
+        const bool down = at->y0 + line / 6.0f >= room.y * CELL - 1.0f && at->y0 + line * 5.0f / 6.0f <= (room.y + room.h) * CELL + 1.0f;
+        if (!across || !down) {
+            (void)fprintf(stderr, "%s: a glyph at %.0f to %.0f, %.0f to %.0f\n", page, (double)at->x0, (double)at->x1, (double)at->y0, (double)at->y1);
+        }
+        Test_Check(across && down, "a word keeps clear of the steel on every side");
+        found[window]++;
+    }
+    Test_Check(found[SIDE_WINDOW_UPPER] > 0 && (found[SIDE_WINDOW_LOWER] > 0) == lower_words, "in the windows that have words");
+}
+
+/** The words of both windows keep their padding in 4:3, 16:9 and wider, on the mode page, the map page and the options, for every mode. */
+static void check_windows(const UI_Assets *assets) {
+    static const char *const titles[] = {"mode_blood_lust", "mode_team_blood_lust", "mode_frag_tag", "mode_capture_the_flag"};
+    static const float widths[] = {1440.0f, 1920.0f, 2520.0f};
+    for (size_t m = 0; m < sizeof titles / sizeof titles[0]; m++) {
+        for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
+            set_state(CARTRIDGE, 0);
+            MatchState *match = Match_StateGet();
+            match->mode.title = match->mode.goal = match->options.mode = titles[m];
+            match->record = (MatchRecord){UINT32_MAX, UINT32_MAX, 120, 88};
+            draw_page(assets, MATCH_SCREEN_MODE, widths[i]);
+            check_window_words("mode page", true);
+            match->entry = MATCH_ENTRY_RANDOM;
+            draw_page(assets, MATCH_SCREEN_MAPS, widths[i]);
+            check_window_words("map page", true);
+            draw_page(assets, MATCH_SCREEN_OPTIONS, widths[i]);
+            check_window_words("match options", true);
+            match->entry = MATCH_ENTRY_ARENA;
+            draw_page(assets, MATCH_SCREEN_MAPS, widths[i]);
+            check_window_words("map page on an arena", false);
+        }
+    }
 }
 
 /** The lower bay of the mode page has the numbers of the player in the mode and no window on an arena. */
@@ -674,20 +730,20 @@ static void check_plan(UI_Assets *assets) {
 static void draw_totem(const UI_Assets *assets) {
     s_totem_quads = 0;
     s_totem_alpha = 0.0f;
+    s_window_count = 0;
     Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, FRAME_H) == MOTECH_OK, "the page draws");
 }
 
-/** GAUNTLET fades the emblem of the mode into the lower bay: the totem of a mode with no model, and no picture of the page for one with a
- * model, which the game draws. Another entry has none, and a return to GAUNTLET fades it in anew. */
+/** RANDOM and GAUNTLET fade the emblem of the mode into the lower window: the totem of a mode with no model, and no picture of the page for
+ * one with a model, which the game draws. RANDOM has its name under it. An arena has none, and a return fades it in anew. */
 static void check_emblem(const UI_Assets *assets) {
-    MwuiRect box;
     s_totem = UI_AssetsImage(assets, UI_ASSETS_TOTEM_KEY);
     Test_Check(s_totem != nullptr, "the assets hold the totem");
-    for (int model = -1; model < MATCH_MODELS; model++) {
-        const int totems = model < 0;
+    for (int turn = 0; turn < MATCH_ENTRY_ARENA * (MATCH_MODELS + 1); turn++) {
+        const int entry = turn % MATCH_ENTRY_ARENA, model = turn / MATCH_ENTRY_ARENA - 1, totems = model < 0;
         set_state(CARTRIDGE, 0);
         Match_StateGet()->mode.model = model;
-        Match_StateGet()->entry = MATCH_ENTRY_GAUNTLET;
+        Match_StateGet()->entry = entry;
         draw_page(assets, MATCH_SCREEN_MAPS, 1920.0f);
         draw_totem(assets);
         Test_Check(UI_MatchEmblemShare() == 0.0f && s_totem_quads == 0, "the bay opens on bare glass");
@@ -703,17 +759,26 @@ static void check_emblem(const UI_Assets *assets) {
                                s_totem_box.y0 >= 128.0f * CELL - 1.0f && s_totem_box.y1 <= 207.0f * CELL + 1.0f),
                    "inside the lower bay");
         Test_Check(!has_node(MATCH_VIEW_ARENA), "with no window on an arena beside it");
+        int named = 0;
+        for (int i = 0; i < s_window_count; i++) {
+            named += s_window_words[i].y0 > 180.0f * CELL;
+            Test_Check(!totems || s_window_words[i].y0 < 0.5f * FRAME_H || s_window_words[i].y0 >= s_totem_box.y1 - CELL, "and no word over it");
+        }
+        Test_Check((named > 0) == (entry == MATCH_ENTRY_RANDOM), "RANDOM has its name under the emblem");
+        MwuiRect place;
+        Test_Check(UI_MatchEmblemPicture(1920.0f, FRAME_H, &place) == MOTECH_OK && fabsf(0.5f * (place.x0 + place.x1) - 51.0f * CELL) <= 1.0f &&
+                       place.y0 < 158.0f * CELL && place.y1 > 158.0f * CELL,
+                   "the model stands over the middle of the window");
+        Test_Check(UI_MatchEmblemPicture(0.0f, FRAME_H, &place) == MOTECH_ERR_INVALID && UI_MatchEmblemPicture(1920.0f, FRAME_H, nullptr) == MOTECH_ERR_INVALID,
+                   "a picture needs a target and a box");
         Match_StateGet()->entry = MATCH_ENTRY_ARENA;
         Test_Check(UI_ScreenRefresh(MATCH_SCREEN_MAPS) == MOTECH_OK, "another entry is chosen");
         draw_totem(assets);
         Test_Check(UI_MatchEmblemShare() == 0.0f && s_totem_quads == 0 && has_node(MATCH_VIEW_ARENA), "an arena has its window and no emblem");
     }
     s_totem = nullptr;
-    Test_Check(UI_MatchGauntletPicture(1920.0f, FRAME_H, &box) == MOTECH_OK && fabsf(0.5f * (box.x0 + box.x1) - 51.0f * CELL) <= 1.0f &&
-                   box.y0 < 167.5f * CELL && box.y1 > 167.5f * CELL,
-               "the model of a Gauntlet stands over the middle of the lower bay");
-    Test_Check(UI_MatchGauntletPicture(0.0f, FRAME_H, &box) == MOTECH_ERR_INVALID && UI_MatchGauntletPicture(1920.0f, FRAME_H, nullptr) == MOTECH_ERR_INVALID,
-               "a picture needs a target and a box");
+    MwuiRect box;
+    Test_Check(UI_MatchEmblemPicture(1920.0f, FRAME_H, &box) == MOTECH_ERR_NOT_FOUND, "an arena has no emblem to place");
 }
 
 /** A state no match has opens neither page. */
@@ -762,6 +827,7 @@ int main(void) {
     check_mode_names(assets);
     check_mode_steps(assets);
     check_record(assets);
+    check_windows(assets);
     check_models(assets);
     check_grid(assets);
     check_doors(assets);

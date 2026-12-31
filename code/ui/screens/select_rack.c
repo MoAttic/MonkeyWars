@@ -168,7 +168,7 @@ void Rack_Window(Sheet *sheet, int id, const BayView *bay) {
 
 void Rack_Dark(Sheet *sheet, const BayView *bay) {
     const MwuiCells at = bay->cells;
-    const MwuiNode glass[] = {PAGE_BAY_GLASS(at.x, at.y, at.w, at.h)};
+    const MwuiNode glass[] = {SIDE_WINDOW_GLASS(at.x, at.y, at.w, at.h)};
     for (size_t i = 0; i < sizeof glass / sizeof glass[0]; i++) {
         Sheet_Put(sheet, bay, glass[i]);
     }

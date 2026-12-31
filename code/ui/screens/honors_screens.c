@@ -213,8 +213,8 @@ static const MwuiNode k_steel[] = {
     PAGE_PICTURE(UI_ART_CONSOLE_LEFT, 2, 2, 100, 217),
     PAGE_CONSOLE_BAR,
 };
-static const MwuiNode k_upper_bay[] = {PAGE_BAY_GLASS(18, 15, 66, 80)};
-static const MwuiNode k_lower_bay[] = {PAGE_BAY_GLASS(18, 128, 66, 79)};
+static const MwuiNode k_upper_bay[] = {SIDE_WINDOW_UPPER_GLASS};
+static const MwuiNode k_lower_bay[] = {SIDE_WINDOW_LOWER_GLASS};
 
 /** The pages the steel takes. */
 constexpr int STEEL_PAGES = 2;
@@ -276,7 +276,7 @@ constexpr int LINE_COUNT = LINE_GOAL + LINES_GOAL;
 static char s_lines[LINE_COUNT][HONORS_GOAL_BYTES + 1];
 
 /**
- * Builds a line of words in the lower or the upper bay.
+ * Builds a line of words in the lower window.
  * @param line The place that keeps the words.
  * @param words The words.
  * @param y The top of the line.
@@ -285,9 +285,8 @@ static char s_lines[LINE_COUNT][HONORS_GOAL_BYTES + 1];
 static MwuiNode bay_line(int line, const char *words, float y) {
     static constexpr float LINE_H = 10.0f, LETTERS = 0.9f;
     Com_Text(s_lines[line], sizeof s_lines[line], "%c%s", MWUI_LITERAL_PREFIX, words);
-    MwuiNode node = PAGE_WORDS(s_lines[line], UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 20, y, 62, LINE_H);
+    MwuiNode node = SideWindow_Line(SIDE_WINDOW_LOWER, s_lines[line], UI_FONT_STYLE_THIN_GOLD, y, LINE_H);
     node.letters = LETTERS;
-    node.fits = 1;
     return node;
 }
 
@@ -529,9 +528,8 @@ static MwuiNode build_badge_bay(void) {
         nodes[count++] = badge_picture(open, at, LOCKED_SIDE);
     }
     Com_Text(s_lines[LINE_NAME], sizeof s_lines[LINE_NAME], "%c%s", MWUI_LITERAL_PREFIX, shown_name());
-    nodes[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = s_lines[LINE_NAME], .bare = 1, .align = MWUI_ALIGN_CENTRE,
-                                .fits = 1,
-                                .cells = {20, 18, 62, 12}};
+    nodes[count] = SideWindow_Line(SIDE_WINDOW_UPPER, s_lines[LINE_NAME], UI_FONT_STYLE_NORMAL, 20.0f, 12.0f);
+    nodes[count++].thin = 0; /* the name stands in the bold menu font */
     return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
 }
 
@@ -559,7 +557,7 @@ static MwuiNode build_goal_bay(void) {
         goal = item < MAP_MEDALS ? "WIN 2 MATCHES HERE" : G_BadgesMedalName(item); /* the name of a feat says what it is for */
     }
     if (goal == nullptr) {
-        nodes[count++] = (MwuiNode)PAGE_WORDS("honors.dots", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, 159, 66, 11);
+        nodes[count++] = SideWindow_Line(SIDE_WINDOW_LOWER, "honors.dots", UI_FONT_STYLE_THIN_GOLD, 159.0f, 11.0f);
         nodes[count++] = bay_line(LINE_DAY, k_locked_words, DAY_Y);
         return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
     }

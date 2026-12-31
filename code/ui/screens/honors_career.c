@@ -29,9 +29,8 @@ static constexpr float LINE_H = 12.0f, LABEL_LETTERS = 0.9f, NUMBER_LETTERS = 1.
  * the middle of the label is and how far down that of the number. */
 static constexpr float STACK_LABEL_UP = 4.2f, STACK_NUMBER_DOWN = 3.6f;
 
-/** The bays of the left console. */
-static constexpr MwuiCells k_upper_bay = {18, 15, 66, 80};
-static constexpr float BAY_X = 20.0f, BAY_W = 62.0f;
+/** The upper window of the left console. */
+static constexpr MwuiCells k_upper_bay = SIDE_WINDOW_UPPER_CELLS;
 
 /** The glass while it is built. */
 typedef struct Glass {
@@ -217,12 +216,13 @@ MwuiNode HonorsCareer_Words(const HonorsCareerView *view) {
     static const struct {
         float y, h, letters;
         int bank;
-    } places[BAY_WORDS] = {{129.5f, 13.0f, 1.4f, UI_FONT_STYLE_THIN_GOLD},
+    } places[BAY_WORDS] = {{132.5f, 13.0f, 1.4f, UI_FONT_STYLE_THIN_GOLD},
                            {149.5f, 10.5f, 1.05f, UI_FONT_STYLE_THIN_WHITE},
                            {167.5f, 9.0f, 1.0f, UI_FONT_STYLE_THIN_GOLD},
                            {177.5f, 13.0f, 1.35f, UI_FONT_STYLE_THIN_GOLD},
                            {191.3f, 9.0f, 1.0f, UI_FONT_STYLE_THIN_GOLD}};
-    static constexpr float LINE_Y = 161.6f, LINE_INSET = 6.5f;
+    static constexpr float LINE_Y = 162.6f, LINE_INSET = 3.5f;
+    const MwuiCells room = SideWindow_Room(SIDE_WINDOW_LOWER);
     const uint32_t matches = view->career.fighter_matches;
     Com_Text(lines[0], sizeof lines[0], "%c%s", MWUI_LITERAL_PREFIX, view->name);
     Com_Text(lines[1], sizeof lines[1], "%c%s", MWUI_LITERAL_PREFIX, view->rank);
@@ -230,12 +230,11 @@ MwuiNode HonorsCareer_Words(const HonorsCareerView *view) {
     Com_Text(lines[3], sizeof lines[3], "%c%s", MWUI_LITERAL_PREFIX, view->career.fighter_name);
     Com_Text(lines[4], sizeof lines[4], "%c%u %s", MWUI_LITERAL_PREFIX, matches, matches == 1u ? "MATCH" : "MATCHES");
     for (int i = 0; i < BAY_WORDS; i++) {
-        nodes[i] = (MwuiNode)PAGE_WORDS(lines[i], places[i].bank, MWUI_ALIGN_CENTRE, BAY_X, places[i].y, BAY_W, places[i].h);
+        nodes[i] = SideWindow_Line(SIDE_WINDOW_LOWER, lines[i], places[i].bank, places[i].y, places[i].h);
         nodes[i].letters = places[i].letters;
-        nodes[i].fits = 1;
     }
     nodes[BAY_WORDS] = (MwuiNode){.kind = MWUI_FILL, .gold = 1, .alpha = RULE_ALPHA,
-                                  .cells = {BAY_X + LINE_INSET, LINE_Y, BAY_W - 2.0f * LINE_INSET, RULE_H}};
+                                  .cells = {room.x + LINE_INSET, LINE_Y, room.w - 2.0f * LINE_INSET, RULE_H}};
     return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(nodes)};
 }
 

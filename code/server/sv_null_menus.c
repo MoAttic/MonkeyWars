@@ -227,13 +227,13 @@ int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
 }
 
 /**
- * Refuses the place of the emblem of a Gauntlet.
+ * Refuses the place of the emblem of the map page.
  * @param target_w Not read.
  * @param target_h Not read.
  * @param out Not written.
  * @return MOTECH_ERR_UNSUPPORTED.
  */
-int UI_MatchGauntletPicture(float target_w, float target_h, MwuiRect *out) {
+int UI_MatchEmblemPicture(float target_w, float target_h, MwuiRect *out) {
     (void)target_w;
     (void)target_h;
     (void)out;

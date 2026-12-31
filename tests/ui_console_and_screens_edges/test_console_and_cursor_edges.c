@@ -369,8 +369,8 @@ static bool on_grid(MwuiCells cells)
 
 static void check_page_parts(void)
 {
-    static const MwuiNode parts[] = {PAGE_SETUP_GLASS, PAGE_SETUP_LEFT("strap"), PAGE_CONSOLE_BAR, PAGE_ARENA_BAY(7),
-                                     PAGE_GAUNTLET_BAY};
+    static const MwuiNode parts[] = {PAGE_SETUP_GLASS, PAGE_SETUP_LEFT("strap"), PAGE_CONSOLE_BAR, SIDE_WINDOW_ARENA(7),
+                                     SIDE_WINDOW_SHUTTER(0)};
     for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
         /* The narrow bar is the one part the cartridge hangs past the right edge. */
         const bool bar = parts[i].text_key != nullptr && strcmp(parts[i].text_key, UI_ART_CONSOLE_BAR) == 0;

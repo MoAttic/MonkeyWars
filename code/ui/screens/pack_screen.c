@@ -339,38 +339,20 @@ static int build_bays(MwuiNode *out, const Pack_Additive *pack, const Shape *sha
         literal(title, pack->title);
         literal(chosen, Pack_PartTitle(pack, s_part, at));
         back.up = PackScreen_Cell(s_part, s_nth);
-        out[count++] = (MwuiNode){.kind = MWUI_LABEL,
-                                  .text_key = title,
-                                  .bare = 1,
-                                  .thin = 1,
-                                  .fits = 1,
-                                  .bank = UI_FONT_STYLE_THIN_GOLD,
-                                  .align = MWUI_ALIGN_CENTRE,
-                                  .cells = {20, 17, 62, 11}};
+        out[count++] = SideWindow_Line(SIDE_WINDOW_UPPER, title, UI_FONT_STYLE_THIN_GOLD,
+                                       20.0f, 11.0f);
         if (s_part == PACK_PART_LEVELS)
-            count = add_picture(out, count, pack, s_part, at, (MwuiCells){19, 30, 64, 63}, 0);
-        out[count++] = (MwuiNode){.kind = MWUI_LABEL,
-                                  .text_key = chosen,
-                                  .bare = 1,
-                                  .thin = 1,
-                                  .fits = 1,
-                                  .bank = UI_FONT_STYLE_THIN_GOLD,
-                                  .align = MWUI_ALIGN_CENTRE,
-                                  .cells = {20, 132, 62, 13}};
+            count = add_picture(out, count, pack, s_part, at, (MwuiCells){23, 33, 56, 56}, 0);
+        out[count++] = SideWindow_Line(SIDE_WINDOW_LOWER, chosen, UI_FONT_STYLE_THIN_GOLD,
+                                       133.0f, 13.0f);
         float y = 150.0f;
         for (int part = 0; part < PACK_PART_COUNT; ++part) {
             if (shape->count[part] == 0)
                 continue;
             Com_Text(counts[part], WORDS, "%c%d %s", MWUI_LITERAL_PREFIX, shape->count[part],
                      shape->count[part] == 1 ? one[part] : counted[part]);
-            out[count++] = (MwuiNode){.kind = MWUI_LABEL,
-                                      .text_key = counts[part],
-                                      .bare = 1,
-                                      .thin = 1,
-                                      .fits = 1,
-                                      .bank = UI_FONT_STYLE_THIN_WHITE,
-                                      .align = MWUI_ALIGN_CENTRE,
-                                      .cells = {20, y, 62, 10}};
+            out[count++] = SideWindow_Line(SIDE_WINDOW_LOWER, counts[part], UI_FONT_STYLE_THIN_WHITE,
+                                       y, 10.0f);
             y += 11.0f;
         }
     }
@@ -383,14 +365,14 @@ static int build_bays(MwuiNode *out, const Pack_Additive *pack, const Shape *sha
                               .align = MWUI_ALIGN_CENTRE,
                               .bar = MWUI_BAR_CURSOR,
                               .step = &back,
-                              .cells = {20, 190, 62, 12}};
+                              .cells = {23, 189, 56, 12}};
     return count;
 }
 
 static const MwuiNode *build(void *state, int *focus_id) {
     static const MwuiNode glass[] = {PAGE_SETUP_GLASS};
-    static const MwuiNode steel[] = {PAGE_BAY_GLASS(18, 15, 66, 80),
-                                     PAGE_BAY_GLASS(18, 128, 66, 79), PAGE_CONSOLE_LEFT,
+    static const MwuiNode steel[] = {SIDE_WINDOW_UPPER_GLASS,
+                                     SIDE_WINDOW_LOWER_GLASS, PAGE_CONSOLE_LEFT,
                                      PAGE_STRAP_WORDS("=PACK")};
     static const MwuiNode bar[] = {PAGE_CONSOLE_BAR};
     static MwuiNode grid[GRID_NODES], bays[BAY_NODES + PACK_PART_COUNT], pages[5], root;

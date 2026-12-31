@@ -243,7 +243,7 @@ static MwuiNode build_box(MwuiNode *words) {
  * @return The root, or nullptr when the game holds no mission tree.
  */
 static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
-    static MwuiNode bays[1 + PAGE_ARENA_BAY_NODES + 2 * CONSOLE_RACK_NODES], pages[TREE_PAGES], root;
+    static MwuiNode bays[1 + SIDE_WINDOW_ARENA_NODES + 2 * CONSOLE_RACK_NODES], pages[TREE_PAGES], root;
     TrialsCatalog catalog = {0};
     int count = 0;
     (void)state;
@@ -264,13 +264,13 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
         bays[count++] = ConsoleFrame_Bay(TRIALS_ID_VIEW_LOWER, (MwuiCells)CONSOLE_BAY_SECOND);
         count = ConsoleFrame_Rack(bays, count, true, catalog.loadout[1].badge, catalog.loadout[1].badges);
     } else if (hover_box) {
-        static const MwuiNode dark[] = {PAGE_BAY_GLASS(18, 128, 66, 79)};
-        static_assert(sizeof dark / sizeof dark[0] <= PAGE_ARENA_BAY_NODES);
+        static const MwuiNode dark[] = {SIDE_WINDOW_LOWER_GLASS};
+        static_assert(sizeof dark / sizeof dark[0] <= SIDE_WINDOW_ARENA_NODES);
         count = ConsoleFrame_BayParts(bays, count, dark, sizeof dark / sizeof dark[0]);
     } else {
-        static const MwuiNode arena[] = {PAGE_ARENA_BAY(TRIALS_ID_VIEW_LOWER)};
-        static_assert(sizeof arena / sizeof arena[0] == PAGE_ARENA_BAY_NODES);
-        count = ConsoleFrame_BayParts(bays, count, arena, PAGE_ARENA_BAY_NODES);
+        static const MwuiNode arena[] = {SIDE_WINDOW_ARENA(TRIALS_ID_VIEW_LOWER)};
+        static_assert(sizeof arena / sizeof arena[0] == SIDE_WINDOW_ARENA_NODES);
+        count = ConsoleFrame_BayParts(bays, count, arena, SIDE_WINDOW_ARENA_NODES);
     }
     ConsoleFrame_Console(pages);
     pages[TREE_BAYS] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
@@ -402,9 +402,9 @@ static const MwuiNode *trials_build_quit(void *state, int *focus_id) {
 /* ---- the intro of a new climb of The Netherscape, owner 20057 ------------------------------------------------------- */
 
 /* The page the cartridge uses for its Rumble Pak notice: the console, its empty bays, the sentence and the prompt. */
-static const MwuiNode intro_left[] = {PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_CONSOLE_LEFT};
+static const MwuiNode intro_left[] = {SIDE_WINDOW_UPPER_GLASS, PAGE_CONSOLE_LEFT};
 static const MwuiNode intro_console[] = {PAGE_SETUP_CONSOLE(intro_left)};
-static const MwuiNode intro_bay[] = {PAGE_GAUNTLET_BAY};
+static const MwuiNode intro_bay[] = {SIDE_WINDOW_SHUTTER(0)};
 static const MwuiNode intro_words[] = {
     PAGE_WORDS("=THE NETHERSCAPE", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 106, 8, 160, 9),
     NOTICE_LINE(0, "=A DIFFICULT CHALLENGE:"), NOTICE_LINE(1, "=AN ENDLESS CLIMB"),

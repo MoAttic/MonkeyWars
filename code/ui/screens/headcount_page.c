@@ -144,7 +144,8 @@ static void add_slot(MwuiCells cells, const SteelSlot *kind) {
  * @param count How many.
  */
 static void add_row(const RowLook *look, const SteelSlot *kind, int count) {
-    const int across = count < ROW_GROWS ? ROW_GROWS : count < ROW_COLUMNS ? count : ROW_COLUMNS;
+    const int grown = count > ROW_GROWS ? count : ROW_GROWS;
+    const int across = grown < ROW_COLUMNS ? grown : ROW_COLUMNS;
     const float pitch = (ROW_WIDE + SLOT_GAP) / (float)across;
     for (int i = 0; i < count; i++) {
         const int line = i / ROW_COLUMNS, left_over = count - line * ROW_COLUMNS;

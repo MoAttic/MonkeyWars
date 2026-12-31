@@ -626,9 +626,9 @@ static void the_trial_notice_holds_the_loadout(void) {
     g_gameSettings.playerSettings[0].enabled = 1;
     s_notice_kind = PAUSE_NOTICE_TRIAL;
     G_PauseSnapshot(&view);
-    Test_Check(view.notice == PAUSE_NOTICE_TRIAL && view.fighters == 1 && !view.narrow && view.loadout[0].badges == 1 &&
+    Test_Check(view.notice == PAUSE_NOTICE_TRIAL && view.fighters == 1 && view.narrow && view.loadout[0].badges == 1 &&
                    view.loadout[0].badge[0] == BADGE && view.loadout[1].badges == 0,
-               "a trial has its rack");
+               "a trial has its rack, beside the narrow bay of its map");
     s_notice_kind = PAUSE_NOTICE_ARENA;
     G_PauseSnapshot(&view);
     Test_Check(view.fighters == 0 && view.loadout[0].badges == 0, "a match set up by hand has none");

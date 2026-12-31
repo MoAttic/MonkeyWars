@@ -4,6 +4,7 @@
  * rather than on a count of frames. Pure data and lookups, so a unit test reads it without the game. */
 #ifndef RAGE_RUNNER_CATALOG_H
 #define RAGE_RUNNER_CATALOG_H
+#include "../game/include/PORT/CHICKEN_COUNT.H"
 #include "../game/include/PORT/RUNNER_MATCH.H"
 #include "../qcommon/com_matchspec.h"
 #include <stddef.h>
@@ -17,6 +18,7 @@ enum {
     RUNNER_LEVELS = 36,      /* level ids 0 to 35 */
     RUNNER_PADS = COM_SEAT_LOCAL_MAX,
     RUNNER_CHARACTERS = 19,  /* character ids 0 to 18, as Random_AddStageOpponent seats them (19 is its random pick) */
+    RUNNER_LEVEL_CROSSROADS = 2,
     RUNNER_LEVEL_CATHEDRAL = 4, /* trial row 4: a first win shows a reward model and badge 45 on the trial results */
     RUNNER_LEVEL_WAREHOUSE = 9,      /* trial row 9: the Mantid boss trial */
     RUNNER_LEVEL_AMPHITHEATER = 22,  /* trial row 22: the boss trial */
@@ -89,6 +91,9 @@ enum { RUNNER_MEASURE_NEUTRAL = 0, RUNNER_MEASURE_COMBAT = 1, RUNNER_MEASURE_TAP
  * once its picture stands. */
 enum { RUNNER_FLICK_POLLS = 4, RUNNER_SHOW_POLLS = 12 };
 
+/* The polls a match has to stand its chickens up: they come with the level. */
+enum { RUNNER_CHICKENS_POLLS = 30 };
+
 /* The cartridge pad word bits, as IN_PadFrame.buttons holds them (input/in_pad.h). */
 enum {
     RUNNER_A = 0x8000, RUNNER_B = 0x4000, RUNNER_Z = 0x2000, RUNNER_START = 0x1000,
@@ -131,6 +136,8 @@ typedef enum {
     RUNNER_STEP_ARMS_PRIMARY,   /* require of every seat what the primary mode of its weapon does in the check's condition */
     RUNNER_STEP_ARMS_ALTERNATE, /* the same of its alternate mode */
     RUNNER_STEP_BOTS,      /* require the running match to seat arg bots */
+    RUNNER_STEP_CHICKENS,  /* require arg living chickens on the loaded level, each on a place of its own, within polls. Behind the menus
+                               there are none */
     RUNNER_STEP_SHOT,      /* leave the picture on the screen as still number arg in cl_shotDir, and wait until it is taken */
 } RunnerStepKind;
 

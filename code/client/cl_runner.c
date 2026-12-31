@@ -709,6 +709,8 @@ static RunnerView view_now(void)
     if (view.match) print_match_rng();
     view.level = Runner_LevelInPlay();
     view.bots = Runner_BotsSeated();
+    view.chickens = Chickens_Alive();
+    view.chickens_apart = Chickens_Apart();
     if (run.seated_known) {
         view.seated_known = 1;
         view.seated_humans = run.seated.humans;

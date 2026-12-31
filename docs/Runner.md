@@ -6,8 +6,14 @@ packaged. Every program links `cl_runner.c`, which runs no scenario unless `--ru
 
 ## Running it
 
-The runner is run by hand, with your own cartridge copy. No CTest entry plays the game. The screen and match rules of
-its scenarios are unit tests in `tests/runner_flows`.
+The runner is run by hand, with your own cartridge copy. The screen and match rules of its scenarios are unit tests in
+`tests/runner_flows`. One CTest entry plays the game: `chicken_smoke` (`tests/e2e/chickens`) starts matches with
+`g_chickens 8` on levels 2, 4 and 27 and walks to Character Select, and fails on a crash, a missing chicken or two on one spot. It takes the
+USA v1.1 ROM of `RAGE_TEST_ROM` or `RAGE_DECOMP_ROM` and skips without one:
+
+```sh
+RAGE_TEST_ROM=/path/to/rom.z64 ctest --test-dir build/linux-x86_64-release -R '^chicken_smoke$' --output-on-failure
+```
 
 The run root keeps one read only copy of the packs. Each run links to it from its own folder under `runs/`, removed on
 a pass and kept on a failure. The tool is `run_scenarios` (`ci/runner/run_scenarios.c`), which every test build
@@ -38,6 +44,7 @@ Other commands:
 - `--runner-steps "<words>"` replaces a scenario's script with steps written as words, to explore a screen or
   author a new script without a rebuild. The words are listed in `cl_runner_script.h`.
   `mark` keeps the game's screen size and `same` fails unless the size is the marked one again.
+- The word `chickens=8` fails unless the level holds that many living chickens, each on a place of its own.
 - The run logs every change of the game's screen size, which `mark` and `same` check.
 - `--runner-mode last-stand` plays the match of a scenario in another mode, by any name the `mode` command takes.
 - `--runner-speed 0` runs a scenario unpaced, as fast as the host runs it.

@@ -26,6 +26,8 @@ typedef struct {
     unsigned boss_kinds;    /* bit (kind - RUNNER_BOSS_KIND_FIRST) for each stage opponent kind 12 to 15 the match placed */
     const RunnerArms *arms; /* what each seat's pinned weapon did in the running weapon check, RUNNER_SEATS of them, or NULL */
     int bots;               /* the bots the player settings seat; read only while match is 1 */
+    int chickens;           /* the living chickens of the level, behind the menus too */
+    int chickens_apart;     /* those of them with no other within a metre */
     int previews;           /* the previews the page on top has, 0 for none */
     int preview_shown;      /* 1 once the page shows the preview the last request asked for */
 } RunnerView;
@@ -79,7 +81,7 @@ int runner_script_visited(const RunnerScript *script, int owner);
  *   owner=N  match=0|1  level=N  press=A+DD[@pads]  stick=X,Y:polls  idle=N  combat=N  measure=N  start  cheats  timeup  win
  *   flick=N  show=N (a sweep of the previews of the page, at most N polls)
  *   shot=N (the picture on the screen becomes menu_N.ppm in cl_shotDir)
- *   mark  same  seated  bots=N  boss=K (K is a stage opponent kind 12 to 15; console lines carry spaces as the note of a console step)
+ *   mark  same  seated  bots=N  chickens=N  boss=K (K is a stage opponent kind 12 to 15; console lines carry spaces as the note of a console step)
  * Buttons: A B Z START DU DD DL DR L R CU CD CL CR. pads is a mask in hex (1 pad 1, F the first four, FF all). An END step is appended. Answers
  * the step count, or -1 with the word's index in *bad. */
 int runner_steps_parse(const char *text, RunnerStep *steps, int max, int *bad);

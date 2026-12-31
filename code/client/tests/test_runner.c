@@ -91,6 +91,24 @@ int Runner_BotsSeated(void) {
 }
 
 /**
+ * No chicken lives.
+ *
+ * @return 0.
+ */
+int Chickens_Alive(void) {
+    return 0;
+}
+
+/**
+ * No chicken stands apart.
+ *
+ * @return 0.
+ */
+int Chickens_Apart(void) {
+    return 0;
+}
+
+/**
  * The weapon check is not under test.
  *
  * @param condition Ignored.

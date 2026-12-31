@@ -101,6 +101,7 @@ static const struct {
     {"level", 0, RUNNER_LEVELS - 1, RUNNER_STEP_LEVEL, 6000, false, 1},
     {"boss", RUNNER_BOSS_KIND_FIRST, RUNNER_BOSS_KIND_FIRST + RUNNER_BOSS_KINDS - 1, RUNNER_STEP_BOSS, 6000, false, 1},
     {"bots", 0, RUNNER_SLOTS, RUNNER_STEP_BOTS, 0, false, 1},
+    {"chickens", 0, CHICKENS_MAX, RUNNER_STEP_CHICKENS, RUNNER_CHICKENS_POLLS, false, 1},
     {"shot", 0, 999999, RUNNER_STEP_SHOT, 240, false, 1},
     {"idle", 1, INT32_MAX, RUNNER_STEP_IDLE, 0, true, 1},
     {"combat", 1, INT32_MAX, RUNNER_STEP_COMBAT, 0, true, EVERY_PAD},
@@ -513,6 +514,16 @@ static bool poll_bots(RunnerScript *script, const RunnerStep *step, const Runner
     return false;
 }
 
+static bool poll_chickens(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
+{
+    (void)pads;
+    if (view->chickens == step->arg && view->chickens_apart == step->arg) return pass_step(script);
+    char why[96];
+    Com_Text(why, sizeof why, "the level holds %d chickens and %d stand apart, not %d,", view->chickens, view->chickens_apart,
+             (int)step->arg);
+    return keep_waiting(script, step, view, why);
+}
+
 static bool poll_shot(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
 {
     (void)pads;
@@ -681,6 +692,7 @@ static const StepFn step_polls[] = {
     [RUNNER_STEP_LEVEL] = poll_level,
     [RUNNER_STEP_BOSS] = poll_boss,
     [RUNNER_STEP_BOTS] = poll_bots,
+    [RUNNER_STEP_CHICKENS] = poll_chickens,
     [RUNNER_STEP_SHOT] = poll_shot,
     [RUNNER_STEP_SCREEN_MARK] = poll_screen_mark,
     [RUNNER_STEP_SCREEN_SAME] = poll_screen_same,

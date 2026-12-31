@@ -353,6 +353,7 @@ static const RunnerStep console_demo_steps[] = {
     END,
 };
 
+#define CHICKENS(count, note) {RUNNER_STEP_CHICKENS, P1, 0, count, RUNNER_CHICKENS_POLLS, note}
 /* Chickens In The Mist: eight chickens wander a demo of three bots, long enough to record them. */
 static const RunnerStep chicken_demo_steps[] = {
     OWNER(RUNNER_OWNER_MAIN_MENU, "Main Menu"),
@@ -362,7 +363,30 @@ static const RunnerStep chicken_demo_steps[] = {
     CONSOLE("map stronghold"),
     MATCH_ON("demo in play"),
     SEATED,
+    CHICKENS(8, "every chicken stands in the arena"),
     IDLE(900),
+    END,
+};
+/* A match that must start with every chicken, then fights among them. */
+static const RunnerStep chicken_arena_steps[] = {
+    TO_MAIN_MENU,
+    CONSOLE("set g_chickens 8"),
+    START_QUICKMATCH("Quickmatch match"),
+    SEATED,
+    CHICKENS(8, "every chicken stands in the arena"),
+    COMBAT(ALL, 300, "active combat among the chickens"),
+    END,
+};
+/* Character Select from Map Select, whose arena view leaves an empty level behind the page. No chicken belongs there. */
+static const RunnerStep chicken_select_steps[] = {
+    OWNER(RUNNER_OWNER_MAIN_MENU, "Main Menu"),
+    CONSOLE("set g_chickens 8"),
+    CHICKENS(0, "no chicken behind the title"),
+    TO_MAP_SELECT,
+    OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "Character Select"),
+    IDLE(120),
+    CHICKENS(0, "no chicken behind Character Select"),
+    OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
     END,
 };
 
@@ -421,6 +445,17 @@ static const RunnerScenario scenarios[] = {
      ATTRACT(3, 33), console_demo_steps, "Main Menu, console, attract demo"},
     {"chickens-demo-stronghold", "Chickens In The Mist on Stronghold", "8 chickens wander a demo of 3 bots on STRONGHOLD",
      RUNNER_SUITE_DEMO, 0, 0, 1, ATTRACT(3, 33), chicken_demo_steps, "Main Menu, console, attract demo"},
+    /* Crossroads and Hopeless have next to no region polygon under their graph and Cathedral has one everywhere. An empty level
+     * stands behind Character Select. tests/e2e/chickens plays them. */
+    {"chickens-crossroads", "Chickens In The Mist on Crossroads", "8 chickens in a match on CROSSROADS", RUNNER_SUITE_GAMEPLAY,
+     0, 0, 1, QUICK(1, RUNNER_LEVEL_CROSSROADS, NO_LIMIT, SEATS(0, 3, 8, 5)), chicken_arena_steps, "8 chickens, 1 view"},
+    {"chickens-cathedral", "Chickens In The Mist on Cathedral", "8 chickens in a match on CATHEDRAL", RUNNER_SUITE_GAMEPLAY,
+     0, 0, 1, QUICK(1, RUNNER_LEVEL_CATHEDRAL, NO_LIMIT, SEATS(0, 3, 8, 5)), chicken_arena_steps, "8 chickens, 1 view"},
+    {"chickens-hopeless", "Chickens In The Mist on Hopeless", "8 chickens in a match on HOPELESS", RUNNER_SUITE_GAMEPLAY,
+     0, 0, 1, QUICK(1, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5)), chicken_arena_steps, "8 chickens, 1 view"},
+    {"chickens-character-select", "Chickens In The Mist behind Character Select", "g_chickens 8 on the way to Character Select",
+     RUNNER_SUITE_MENU, 0, 0, 1, QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), chicken_select_steps,
+     "Map Select, Character Select"},
     /* The rest of the cartridge's demo space. The first one drives the frame oracle. */
     {"4bot-demo-hopeless", "Attract Demo with 4 Bots on Hopeless", "Cartridge attract demo, 4 bots on HOPELESS", RUNNER_SUITE_DEMO, 1, 0, 2,
      ATTRACT(4, RUNNER_LEVEL_HOPELESS), demo_steps, "Main Menu, attract demo"},

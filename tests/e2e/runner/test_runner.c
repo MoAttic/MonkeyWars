@@ -863,6 +863,56 @@ static void test_console_steps(void)
           "the seated word parses");
 }
 
+/* A chicken step wants the exact number, gives the level a moment to stand them up and names what it found. The scenarios ask
+ * for it in the arenas and behind Character Select. */
+static void test_chicken_steps(void)
+{
+    int bad = -1;
+    RunnerStep steps[4];
+    CHECK(runner_steps_parse("chickens=17", steps, 4, &bad) == -1, "no level holds more than the most");
+    CHECK(runner_steps_parse("chickens=8", steps, 4, &bad) == 1 && steps[0].kind == RUNNER_STEP_CHICKENS && steps[0].arg == 8,
+          "the chickens word parses");
+    RunnerScenario scenario = *runner_scenario(0);
+    scenario.steps = steps;
+    RunnerScript script;
+    RunnerPad pads[RUNNER_PADS];
+    RunnerView view = {.owner = RUNNER_OWNER_NONE, .match = 1, .chickens = 7, .chickens_apart = 7};
+    runner_script_begin(&script, &scenario);
+    runner_script_poll(&script, &view, pads);
+    CHECK(script.status == RUNNER_RUNNING, "one short waits");
+    view.chickens = 8;
+    runner_script_poll(&script, &view, pads);
+    CHECK(script.status == RUNNER_RUNNING, "one stacked on another waits");
+    view.chickens_apart = 8;
+    runner_script_poll(&script, &view, pads);
+    CHECK(script.status == RUNNER_PASSED, "all of them pass: %s", script.failure);
+    view.chickens = view.chickens_apart = 0;
+    runner_script_begin(&script, &scenario);
+    for (int i = 0; i < 100 && script.status == RUNNER_RUNNING; ++i) runner_script_poll(&script, &view, pads);
+    CHECK(script.status == RUNNER_FAILED && strstr(script.failure, "holds 0 chickens and 0 stand apart, not 8"), "none fails: %s", script.failure);
+
+    static const struct {
+        const char *id;
+        int level, chickens;
+    } wanted[] = {{"chickens-crossroads", 2, 8},
+                  {"chickens-cathedral", 4, 8},
+                  {"chickens-hopeless", 27, 8},
+                  {"chickens-character-select", 0, 0}};
+    for (size_t i = 0; i < sizeof wanted / sizeof wanted[0]; ++i) {
+        const RunnerScenario *s = runner_scenario_find(wanted[i].id);
+        CHECK(s && s->match.level == wanted[i].level, "%s", wanted[i].id);
+        if (!s) continue;
+        int asked = 0;
+        int checked = 0;
+        for (size_t k = 0; k < runner_scenario_steps(s); ++k) {
+            const RunnerStep *step = &s->steps[k];
+            asked += step->kind == RUNNER_STEP_CONSOLE && !strcmp(step->note, "set g_chickens 8");
+            checked += step->kind == RUNNER_STEP_CHICKENS && step->arg == wanted[i].chickens;
+        }
+        CHECK(asked == 1 && checked > 0, "%s asks for 8 chickens and counts them", wanted[i].id);
+    }
+}
+
 /* What the pinned weapons of a well behaved game do in one pass. */
 static void fake_arms(RunnerArms arms[RUNNER_SEATS], const RunnerMatch *match, int condition, int alternate)
 {
@@ -996,6 +1046,7 @@ int main(int argc, char **argv)
     test_seat_weapon();
     test_match_spec();
     test_console_steps();
+    test_chicken_steps();
     test_stats();
     test_shot_step();
     test_bots_step();

@@ -30,7 +30,7 @@ extern TextBoundsFont g_menuFontStyles[];
 /* The style an entry's flags name, one bit each from 32 on. None named is the first. */
 static s32 style_of(u32 flags) {
     for (s32 style = 0; style < 9; style++) {
-        if ((flags & 0x3FE0u) == 32u << style) {
+        if ((flags & 0x3FE0u) == 32u << (u32)style) {
             return style;
         }
     }

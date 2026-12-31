@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MENU_TRACK_SEQUENCE_H
+#define MENU_TRACK_SEQUENCE_H
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/ENTRYRECAT8V4.H"
@@ -64,3 +65,4 @@ static inline void Track_FollowActors(Shared_MenuContext *context, const LevelAc
     context->position.z = 0.0f;
     context->yaw = 0.0f;
 }
+#endif

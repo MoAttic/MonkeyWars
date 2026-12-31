@@ -480,6 +480,9 @@ int Frontend_RunRunnerRequest(int owner) {
         return 1;
     }
     Menu_SetQuickmatchOptionsTransition(1);
+    UI_ScreenOpen(25);
+    return 1;
+}
 
 /* PLAYER STATS is always on the main menu. The statistics screen reads the first active profile slot, so a menu with
  * no profile yet gets a fresh slot 0 first. The next main menu build clears it again, as it does any slot of this kind. */

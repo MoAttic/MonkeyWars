@@ -2,6 +2,7 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "FRONTEND/FRONTEND_ACCUMULATEPLAYERSTATISTICS.H"
+#include "PORT/HONORS_ROSTER.H"
 #include "PORT/PLAYER_STORE.H"
 
 #include "COMMON/PROFILE_FIELDS.H"
@@ -11,9 +12,10 @@
 
 #include "motech/status.h"
 #include "input/in_players.h"
+#include "qcommon/com_format.h"
 #include "ui/screens/trials_screens.h"
 
-extern char *Match_UpdateRankText(s32 index);
+extern char *Match_RankTitleOf(const Profile *profile);
 
 /** Bytes of one player's profile record, and where its icon count, win count and achievement bits sit in it. */
 constexpr int PROFILE_RECORD_BYTES = 400;
@@ -73,20 +75,25 @@ int G_BadgesStat(int player, int stat, int *value) {
 }
 
 /**
- * Reads the name, the rank and the medals of one local player.
- * @param player Local player slot, 0 to BADGES_PLAYERS minus one.
+ * Reads the pak, the name, the rank and the medals of a saved player on show. With no saved player the first place reads as
+ * one with no name and no medal.
+ * @param player The place in the list of PORT/HONORS_ROSTER.H.
  * @param out Receives them.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for a slot or destination out of range.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a place or destination out of range.
  */
 int G_BadgesPlayer(int player, BadgesPlayer *out) {
-    if (!out || player < 0 || player >= BADGES_PLAYERS) {
+    const int count = HonorsRoster_Count();
+    if (!out || player < 0 || player >= (count > 0 ? count : 1)) {
         return MOTECH_ERR_INVALID;
     }
-    const unsigned char *record = ProfileStorage() + (size_t)PROFILE_RECORD_BYTES * (size_t)player;
+    static const Profile nobody;
+    const Profile *profile = count > 0 ? G_HonorsRecord(player) : &nobody;
+    const unsigned char *record = (const unsigned char *)profile;
     static_assert(sizeof out->name > PROFILE_NAME_BYTES, "a whole name and its end mark fit");
+    Com_Text(out->pak, sizeof out->pak, "%s", HonorsRoster_PakName(player));
     memcpy(out->name, record, PROFILE_NAME_BYTES);
     out->name[PROFILE_NAME_BYTES] = '\0';
-    out->rank = Match_UpdateRankText(player);
+    out->rank = Match_RankTitleOf(profile);
     for (int medal = 0; medal < BADGES_MEDAL_TOTAL; medal++) {
         out->medal[medal] = holds_medal(record, medal);
     }

@@ -16,7 +16,7 @@ extern "C" {
 
 /** What the page shows of a player. */
 typedef struct HonorsCareerView {
-    const char *name, *rank;
+    const char *pak, *name, *rank;
     HonorsCareer career;
 } HonorsCareerView;
 

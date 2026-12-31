@@ -3,6 +3,7 @@
  * @module The actions of HONORS: the glass hub opens PLAYER AWARDS and CAREER STATS over itself, and each of them closes back to it. What a page does with its own grid is in ui/screens/honors_screens.c.
  */
 #include "PORT/ACHIEVEMENTS.H"
+#include "PORT/HONORS_ROSTER.H"
 #include "PORT/MENU_SEAM.H"
 
 #include "motech/status.h"
@@ -17,6 +18,7 @@
  */
 static int open_page(int owner) {
     Awards_Prepare();
+    HonorsRoster_Refresh();
     Honors_Enter(owner);
     return UI_ScreenOpen(owner);
 }

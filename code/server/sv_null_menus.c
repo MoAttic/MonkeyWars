@@ -560,6 +560,16 @@ int Pak_PlayerRead(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES
  * @param record Not read.
  * @return MOTECH_ERR_NOT_FOUND.
  */
+void Pak_PlayersList(int player, PakPlayers *out) {
+    (void)player;
+    *out = (PakPlayers){.condition = PAK_UNPLUGGED};
+}
+
+void Pak_ShownName(const char *path, char out[PAK_NAME_SHOWN + 1]) {
+    (void)path;
+    out[0] = '\0';
+}
+
 int Pak_PlayerSave(int player, int place, const uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
     (void)player;
     (void)place;

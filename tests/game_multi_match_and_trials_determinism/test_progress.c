@@ -12,6 +12,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/STATERECAT91.H"
+#include "PORT/HONORS_ROSTER.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "FRONTEND/RESULTS_MARKLINKEDTRIALSAVAILABLE.H"
 #include "TYPES.H"
@@ -122,6 +123,8 @@ static void check_medals(Digest *digest) {
                "and the others are still given");
 }
 
+extern char *Match_UpdateRankText(s32 index);
+
 /** Ranks and unlock tiers follow the medal count, and both outlive a wipe of the match settings. */
 static void check_ranks(Digest *digest) {
     static const struct {
@@ -135,7 +138,9 @@ static void check_ranks(Digest *digest) {
         Achieve_UpdateUnlockTiers(0);
         BadgesPlayer badges;
         Poison_Buffer(&badges, sizeof badges);
-        Test_Check(G_BadgesPlayer(0, &badges) == MOTECH_OK &&
+        HonorsRoster_Clear();
+        Test_Check(HonorsRoster_Add("TEST", (const uint8_t *)&g_localPlayerProfiles[0]) == MOTECH_OK &&
+                       G_BadgesPlayer(0, &badges) == MOTECH_OK && strcmp(badges.rank, Match_UpdateRankText(0)) == 0 &&
                        g_localPlayerProfiles[0].rank == ranks[i].rank,
                    "the rank follows the medals");
         memset(&g_gameSettings, 0, sizeof g_gameSettings);

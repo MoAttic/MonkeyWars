@@ -111,6 +111,10 @@ void G_ResultsSetAwards(int player, int count, char keys[][HONORS_KEY_BYTES]) {
 bool G_ResultsNewMedal(int player, int medal) {
     return player == 0 && medal == 2;
 }
+/** The players the pages of HONORS show are those of the seats here. */
+const Profile *G_HonorsRecord(int player) {
+    return &g_localPlayerProfiles[player];
+}
 void Honors_SetSource(const HonorsSource *source) {
     s_source = source != nullptr ? *source : (HonorsSource){0};
 }

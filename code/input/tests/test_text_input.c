@@ -189,6 +189,18 @@ static void nothing_taken(void)
 }
 
 /**
+ * Checks the pending line of the console and its cursor.
+ * @param line The expected line.
+ * @param cursor The expected cursor.
+ */
+static void pending(const char *line, size_t cursor)
+{
+    const MoTechConsole *c = motech_engine_console(InTest_Engine());
+    TEST_CHECK(strcmp(motech_console_input_line(c), line) == 0);
+    TEST_CHECK(motech_console_input_cursor(c) == cursor);
+}
+
+/**
  * A name entry comes up with the keyboard closed, where a physical keyboard still types, and only a tap on it opens text
  * input. With no keyboard focus, as under touch on Android, that goes to the primary window, and with no window at all it
  * waits for one.
@@ -261,18 +273,6 @@ static void console_and_name_entry_overlap(void)
     console(false);
     (void)InTest_Frame();
     TEST_CHECK(stops == ended + 2 && active == nullptr);
-}
-
-/**
- * Checks the pending line of the console and its cursor.
- * @param line The expected line.
- * @param cursor The expected cursor.
- */
-static void pending(const char *line, size_t cursor)
-{
-    const MoTechConsole *c = motech_engine_console(InTest_Engine());
-    TEST_CHECK(strcmp(motech_console_input_line(c), line) == 0);
-    TEST_CHECK(motech_console_input_cursor(c) == cursor);
 }
 
 /**
@@ -396,6 +396,59 @@ static void typed_name_arrives_once(void)
     TEST_CHECK(IN_ConsumeMenuEdges(0) == 0u);
 }
 
+/** Typed characters no name and no console line takes, each in UTF-8. */
+static const char *const unsupported[] = {
+    "\xC3\xA9",             /* U+00E9 e with an acute accent */
+    "\xCC\x81",             /* U+0301 a combining acute accent */
+    "\xC3\x9F",             /* U+00DF sharp s */
+    "\xC2\xA0",             /* U+00A0 a no break space */
+    "\xE2\x80\x8D",         /* U+200D a zero width joiner */
+    "\xE2\x80\x99",         /* U+2019 the quote a phone keyboard puts for an apostrophe */
+    "\xE4\xB8\xAD",         /* U+4E2D a Han character */
+    "\xEF\xBC\xA1",         /* U+FF21 a full width A */
+    "\xF0\x9F\x98\x80",     /* U+1F600 an emoji */
+    "\x80\xFF",             /* bytes of no UTF-8 sequence */
+    "\xF0\x9F",             /* a sequence cut short */
+    "\x01\x1B\x7F\t\r\n",   /* control characters */
+};
+
+/**
+ * Unsupported characters are dropped whole, from a name and from the console, and the supported ones around them stay.
+ */
+static void unsupported_characters_are_dropped(void)
+{
+    name_page(true);
+    (void)InTest_Frame();
+    for (size_t i = 0; i < sizeof unsupported / sizeof unsupported[0]; ++i) {
+        text(unsupported[i]);
+        nothing_taken();
+    }
+    text("a\xF0\x9F\x98\x80z\xC3\xA9" "0\xE4\xB8\xAD" "9");
+    static const char kept[] = "AZ09";
+    for (size_t i = 0; kept[i] != '\0'; ++i)
+        taken(NAME_KEY_CHAR, kept[i]);
+    nothing_taken();
+    for (char letter = 'a'; letter <= 'z'; ++letter) {
+        const char typed[] = {letter, '\0'};
+        text(typed);
+        taken(NAME_KEY_CHAR, letter - 'a' + 'A');
+    }
+    text(" ");
+    taken(NAME_KEY_CHAR, ' ');
+    name_page(false);
+
+    console(true);
+    (void)InTest_Frame();
+    text("say ");
+    for (size_t i = 0; i < sizeof unsupported / sizeof unsupported[0]; ++i)
+        text(unsupported[i]);
+    text("h\xC3\xA9i!~");
+    pending("say hi!~", 8);
+    key(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    console(false);
+    (void)InTest_Frame();
+}
+
 /**
  * When the player dismisses the on screen keyboard SDL ends text input. The keys of a physical keyboard type again, and the
  * next tap raises the keyboard.
@@ -428,6 +481,7 @@ int main(void)
     console_and_name_entry_overlap();
     console_keys();
     typed_name_arrives_once();
+    unsupported_characters_are_dropped();
     dismissed_keyboard_returns_on_a_tap();
     name_page(true);
     tap();

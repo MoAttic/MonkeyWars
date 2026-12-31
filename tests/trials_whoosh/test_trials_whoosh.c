@@ -887,17 +887,6 @@ static void trial_map(void) {
     all_unlocks = 1;
 }
 
-/* PLAYER AWARDS and CAREER STATS step through the local players and come round to the first. */
-static void players(void) {
-    int player = -1;
-    check(G_BadgesChoices(&player) == MOTECH_OK && player == 0 && G_BadgesChoices(nullptr) == MOTECH_ERR_INVALID,
-          "the pages of HONORS start on the first player");
-    for (int i = 1; i <= BADGES_PLAYERS; ++i) {
-        G_BadgesNext();
-        check(G_BadgesChoices(&player) == MOTECH_OK && player == i % BADGES_PLAYERS, "and step on by one");
-    }
-}
-
 static void refusals(void) {
     const MwuiAction action = {.kind = MWUI_ACT_ACTIVATE, .id = TRIALS_ID_BACK};
     check(G_MenuTrialsAction(TRIALS_OWNER_CATALOG, nullptr) == MOTECH_ERR_INVALID, "a missing action is invalid");
@@ -919,7 +908,6 @@ int main(void) {
     run_start();
     tree_options();
     trial_map();
-    players();
     refusals();
     if (failures) {
         (void)fprintf(stderr, "%d check(s) failed\n", failures);

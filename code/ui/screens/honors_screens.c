@@ -152,18 +152,23 @@ static int read_player(void) {
     if (status == MOTECH_OK) {
         status = G_BadgesPlayer(s_page.player, &s_page.shown);
     }
-    if (s_page.shown.name[0] == '\0') { /* a seat nobody has named */
-        Com_Text(s_page.shown.name, sizeof s_page.shown.name, "PLAYER%d", s_page.player + 1);
-    }
     const int awards = s_source.count != nullptr ? s_source.count() : 0;
     s_page.awards = awards < AWARD_SLOTS_AWARDS ? awards : AWARD_SLOTS_AWARDS;
     return status;
 }
 
+/**
+ * Names the player on show.
+ * @return The saved name, or words for a pak with no saved player.
+ */
+static const char *shown_name(void) {
+    return s_page.shown.name[0] != '\0' ? s_page.shown.name : "NO SAVED PLAYERS";
+}
+
 /** Reads the career of the player on show. */
 static void read_career(void) {
     HonorsCareerView *view = &s_page.career;
-    *view = (HonorsCareerView){.name = s_page.shown.name, .rank = s_page.shown.rank};
+    *view = (HonorsCareerView){.pak = s_page.shown.pak, .name = shown_name(), .rank = s_page.shown.rank};
     if (s_source.career != nullptr) {
         s_source.career(s_page.player, &view->career);
     }
@@ -241,7 +246,7 @@ static const BadgeGridLook k_look = {.y = 19.0f, .pitch_x = 28.5f, .pitch_y = 20
 static constexpr float BADGE_SIDE = 14.0f, GLOW_SIDE = 26.0f;
 
 /** The words a page builds with literal keys, each in its own place. */
-enum { LINE_CAPTION, LINE_OWNER, LINE_DAY, LINE_NAME, LINE_GOAL };
+enum { LINE_CAPTION, LINE_OWNER, LINE_DAY, LINE_NAME, LINE_PAK, LINE_GOAL };
 /** The most lines of a goal. */
 constexpr int LINES_GOAL = 3;
 constexpr int LINE_COUNT = LINE_GOAL + LINES_GOAL;
@@ -468,14 +473,16 @@ static int wrap_goal(const char *words, char lines[LINES_GOAL][HONORS_GOAL_BYTES
 /** The middle of the upper bay under the name of the player, where the badge turns, and the side of a badge that is not earned. */
 static constexpr HonorsPoint BADGE_STAND = {51.0f, 62.0f};
 static constexpr float LOCKED_SIDE = 36.0f;
+/** The line of the Controller Pak, between the name and the badge. */
+static constexpr float PAK_LINE_Y = 30.0f;
 
 /**
- * Builds the upper bay: the name of the player and the locked picture of a badge that is not earned. The game turns an
+ * Builds the upper bay: the name of the player, the Controller Pak of that player and the locked picture of a badge that is not earned. The game turns an
  * earned one there.
  * @return The page.
  */
 static MwuiNode build_badge_bay(void) {
-    static MwuiNode nodes[4];
+    static MwuiNode nodes[5];
     const int item = BadgeGrid_Under(&s_page.grid);
     int count = 0;
     nodes[count++] = k_upper_bay[0];
@@ -484,8 +491,10 @@ static MwuiNode build_badge_bay(void) {
         const MwuiCells at = {BADGE_STAND.x, BADGE_STAND.y, 0.0f, 0.0f};
         nodes[count++] = badge_picture(locked_picture(item), at, LOCKED_SIDE);
     }
-    Com_Text(s_lines[LINE_NAME], sizeof s_lines[LINE_NAME], "%c%s", MWUI_LITERAL_PREFIX, s_page.shown.name);
+    nodes[count++] = bay_line(LINE_PAK, s_page.shown.pak, PAK_LINE_Y);
+    Com_Text(s_lines[LINE_NAME], sizeof s_lines[LINE_NAME], "%c%s", MWUI_LITERAL_PREFIX, shown_name());
     nodes[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = s_lines[LINE_NAME], .bare = 1, .align = MWUI_ALIGN_CENTRE,
+                                .fits = 1,
                                 .cells = {20, 18, 62, 12}};
     return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = nodes, .child_count = count};
 }

@@ -544,7 +544,8 @@ static bool typed(const SDL_KeyboardEvent *event)
 
 /**
  * Gives typed text to the open console, else to the text entry one character at a time. An on screen keyboard may send
- * several characters at once. A name holds ASCII alone, so the bytes of any other character are passed over.
+ * several characters at once. Printable ASCII alone goes on. Every byte of another UTF-8 character is above it, so such a
+ * character is dropped whole, as is a control character or a broken sequence.
  * @param text The text as SDL delivered it, in UTF-8.
  */
 static void text_typed(const char *text)
@@ -552,13 +553,18 @@ static void text_typed(const char *text)
     if (!text)
         return;
     MoTechConsole *c = console();
-    if (c && motech_console_is_open(c)) {
-        motech_console_input_text(c, text);
-        return;
+    const bool to_console = c && motech_console_is_open(c);
+    for (const char *at = text; *at != '\0'; ++at) {
+        const unsigned char byte = (unsigned char)*at;
+        if (byte < ' ' || byte > '~')
+            continue;
+        if (to_console) {
+            const char one[2] = {*at, '\0'};
+            motech_console_input_text(c, one);
+        } else if (typing) {
+            (void)typing(IN_TYPED_CHAR, (int)byte);
+        }
     }
-    for (const char *at = text; typing && *at != '\0'; ++at)
-        if ((unsigned char)*at < 128)
-            (void)typing(IN_TYPED_CHAR, (int)*at);
 }
 
 /** Log lines the open console scrolls for each notch of the wheel. */

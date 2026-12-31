@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "input/in_pak_shelf.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
 #include "qcommon/com_seat.h"
@@ -68,7 +69,7 @@ static constexpr float UNDER_ROOM = 984.0f, UNDER_PITCH = 180.0f;
 enum { READY_WIDE_MOST = 4 };
 static const SlotLook k_ready_wide = {249.75f, 15.0f, 96, 24, 620.0f, LIST_LETTERS};
 static const SlotLook k_ready_narrow = {124.875f, 15.0f, 96, 24, 620.0f, LIST_LETTERS};
-/** The middle of the numbers over them. */
+/** The middle of the pak names over them. */
 #define NUMBERS_Y 436.0f
 
 /** The nodes of the page. */
@@ -401,20 +402,65 @@ static void add_slots(const SlotLook *look)
     }
 }
 
-/** Builds the page of a player's turn: who it is, the boxed icon over the square, and the list or the name over the slots of everyone. */
+/**
+ * Names the Controller Pak a player reads.
+ * @param panel The player.
+ * @param out Receives the words.
+ */
+static void pak_of(const PlayerSelectPanel *panel, char out[PAK_NAME_SHOWN + 1])
+{
+    const char *path = IN_PakShelfPath(panel->slot);
+    if (path[0] == '\0')
+        Com_Text(out, PAK_NAME_SHOWN + 1, "%s", "NO CONTROLLER PAK");
+    else
+        Pak_ShownName(path, out);
+}
+
+/**
+ * Appends the saved players of a pak on one line, as many as fit whole. Dots stand for the rest.
+ * @param panel The player.
+ */
+static void add_saved(const PlayerSelectPanel *panel)
+{
+    static const char more[] = " ...";
+    char line[WORD_BYTES - 1] = "SAVED:"; /* a byte of the words of a node is the mark of literal words */
+    size_t used = strlen(line);
+    for (int place = 0; place < PAK_PLAYERS; ++place) {
+        const char *name = panel->pak.name[place];
+        if (name[0] == '\0')
+            continue;
+        if (used + 1 + strlen(name) + sizeof more > sizeof line) {
+            Com_Text(line + used, sizeof line - used, "%s", more);
+            break;
+        }
+        Com_Text(line + used, sizeof line - used, " %s", name);
+        used = strlen(line);
+    }
+    if (panel->pak.count > 0)
+        add_line(NOTICE_Y, 1.0f, FACE_SMALL, LIGHT_IDLE, line);
+}
+
+/** Builds the page of a player's turn: whose pak it is, the boxed icon over the square, and the list or the name over the slots of everyone. */
 static void page_turn(void)
 {
     const PlayerSelectState *state = PlayerSelect_State();
     const PlayerSelectPanel *who = &state->panel[state->turn];
     const bool naming = who->phase == PLAYER_NAMING, alone = state->players == 1;
     const char *notice = notice_of(who);
+    char pak[PAK_NAME_SHOWN + 1];
     char heading[WORD_BYTES];
-    Com_Text(heading, sizeof heading, "PLAYER %d", state->turn + 1);
-    const char *own = naming ? "NEW PLAYER" : "PLAYERS";
+    pak_of(who, pak);
+    const char *own = naming ? "NEW PLAYER ON " : "";
+    if (alone)
+        Com_Text(heading, sizeof heading, "%s%s", own, pak);
+    else
+        Com_Text(heading, sizeof heading, "P%d - %s%s", state->turn + 1, own, pak);
     add_icon(naming ? UI_ART_PAK_CREATE : UI_ART_PAK_LOAD, STEEL_MIDDLE, 92.0f, BOXED_WIDE, BOXED_HIGH)->alpha = ALPHA_EMBLEM;
-    add_line(STEEL_HEADING, STEEL_HEADING_LETTERS, FACE_SMALL, LIGHT_HEAD, alone ? own : heading);
+    add_line(STEEL_HEADING, STEEL_HEADING_LETTERS, FACE_SMALL, LIGHT_HEAD, heading);
     if (notice)
         add_line(NOTICE_Y, 1.0f, FACE_SMALL, LIGHT_IDLE, notice);
+    else if (naming)
+        add_saved(who);
     if (naming)
         add_name();
     else
@@ -425,7 +471,7 @@ static void page_turn(void)
     add_slots(&under);
 }
 
-/** Builds the page once everyone is ready: the slots with their numbers and names in the middle, over the two actions. */
+/** Builds the page once everyone is ready: the slots with their paks and names in the middle, over the two actions. */
 static void page_ready(void)
 {
     const PlayerSelectState *state = PlayerSelect_State();
@@ -433,9 +479,9 @@ static void page_ready(void)
     add_icon(UI_ART_PAK_LOAD, STEEL_MIDDLE, 92.0f, BOXED_WIDE, BOXED_HIGH)->alpha = ALPHA_EMBLEM;
     add_line(STEEL_HEADING, STEEL_HEADING_LETTERS, FACE_SMALL, LIGHT_HEAD, "PLAYERS");
     for (int player = 0; player < state->players; ++player) {
-        char number[WORD_BYTES];
-        Com_Text(number, sizeof number, "PLAYER %d", player + 1);
-        (void)add_words(slot_middle(look, player), NUMBERS_Y, 0.5f * (look->pitch - look->gap), 1.0f, FACE_SMALL, LIGHT_HEAD, number);
+        char pak[PAK_NAME_SHOWN + 1];
+        pak_of(&state->panel[player], pak);
+        (void)add_words(slot_middle(look, player), NUMBERS_Y, 0.5f * (look->pitch - look->gap), 1.0f, FACE_SMALL, LIGHT_HEAD, pak);
     }
     add_slots(look);
     add_actions(nullptr, PLAYER_ROW_NONE);

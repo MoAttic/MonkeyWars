@@ -63,8 +63,6 @@ constexpr int TRIALS_NOT_KEPT = -1;
 static int trials_kept = TRIALS_NOT_KEPT;
 /** The place of the Trial chosen last in the list. */
 static int trials_place;
-/** The player the Badges screen shows. */
-static int badges_player;
 
 /**
  * Closes one screen and opens another.
@@ -386,23 +384,6 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
     default:
         return MOTECH_ERR_NOT_FOUND;
     }
-}
-
-/**
- * Reads the player the pages of HONORS show.
- * @param player Receives the player slot.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for a missing destination.
- */
-int G_BadgesChoices(int *player) {
-    if (!player) {
-        return MOTECH_ERR_INVALID;
-    }
-    *player = badges_player;
-    return MOTECH_OK;
-}
-
-void G_BadgesNext(void) {
-    badges_player = (badges_player + 1) % BADGES_PLAYERS;
 }
 
 /**

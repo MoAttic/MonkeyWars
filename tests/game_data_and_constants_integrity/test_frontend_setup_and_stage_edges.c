@@ -10,6 +10,7 @@
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/PROFILE_FIELDS.H"
 #include "COMMON/PROFILE_RANK_TITLES.H"
+#include "PORT/HONORS_ROSTER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -283,7 +284,9 @@ static void check_badges_and_ranks(void) {
     unsigned char *record = ProfileStorage() + (size_t)3 * 400;
     memset(record, 'A', 8);
     memset(record + 0x4A, 0xFF, 8);
-    Test_Check(G_BadgesPlayer(3, &player) == MOTECH_OK && strcmp(player.name, "AAAAAAAA") == 0,
+    HonorsRoster_Clear();
+    Test_Check(HonorsRoster_Add("TEST", record) == MOTECH_OK, "a saved player is listed");
+    Test_Check(G_BadgesPlayer(0, &player) == MOTECH_OK && strcmp(player.name, "AAAAAAAA") == 0,
                "a full name ends");
     Test_Check(G_BadgesStat(3, BADGES_STAT_MEDALS, &value) == MOTECH_OK &&
                    value == BADGES_MEDAL_TOTAL,

@@ -11,6 +11,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/HONORS_ROSTER.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
 #include "motech/status.h"
@@ -365,7 +366,9 @@ static void check_badges(void) {
     Test_Check(G_BadgesMedalName(BADGES_MEDAL_TOTAL) == NULL, "one past the medals has no name");
 
     memset(g_localPlayerProfiles, 0xFF, sizeof g_localPlayerProfiles);
-    Test_Check(G_BadgesPlayer(3, &player) == MOTECH_OK && strlen(player.name) == 8,
+    HonorsRoster_Clear();
+    Test_Check(HonorsRoster_Add("TEST", (const uint8_t *)&g_localPlayerProfiles[3]) == MOTECH_OK, "a saved player is listed");
+    Test_Check(G_BadgesPlayer(0, &player) == MOTECH_OK && strlen(player.name) == 8,
                "a full name gets its end mark");
     Test_Check(G_BadgesStat(3, BADGES_STAT_MEDALS, &value) == MOTECH_OK &&
                    value == BADGES_MEDAL_TOTAL,

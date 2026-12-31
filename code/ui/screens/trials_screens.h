@@ -10,6 +10,7 @@
 
 #include "qcommon/com_seat.h"
 #include "ui/screens/console_frame.h"
+#include "ui/screens/pak_card.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -158,9 +159,9 @@ const char *G_TrialsHeading(void);
 
 /**
  * Reads the player the pages of HONORS show.
- * @param player Receives the player slot, 0 to BADGES_PLAYERS minus one.
+ * @param player Receives the place among the saved players of the loaded paks, 0 when there is none.
  * @return MOTECH_OK or MOTECH_ERR_INVALID for a missing destination.
- * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ * @behavior Implemented by the game in code/game/src/PLAYERSTORE/HONORS_ROSTER.c.
  */
 int G_BadgesChoices(int *player);
 
@@ -174,16 +175,17 @@ int G_BadgesChoices(int *player);
  */
 int G_BadgesStat(int player, int stat, int *value);
 
-/** Who a player of the pages of HONORS is and which medals that player holds. */
+/** Who a player of the pages of HONORS is, on which Controller Pak, and which medals that player holds. */
 typedef struct BadgesPlayer {
-    char name[9];
+    char pak[PAK_NAME_SHOWN + 1];
+    char name[9]; /* empty when no pak has a saved player */
     const char *rank;
     bool medal[BADGES_MEDAL_TOTAL];
 } BadgesPlayer;
 
 /**
- * Reads the name, the rank and the medals of one local player.
- * @param player Local player slot, 0 to BADGES_PLAYERS minus one.
+ * Reads the pak, the name, the rank and the medals of a saved player.
+ * @param player The place G_BadgesChoices gave.
  * @param out Receives them.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a slot or destination out of range.
  * @behavior Implemented by the game in code/game/src/FRONTEND/STATS/STATS.c.

@@ -28,7 +28,8 @@ enum {
     PAK_NOTES = IN_CPAK_NOTES,
     PAK_NAME_FIELD = 8, /* the name bytes of a player record */
     PAK_NAME_CHARS = 7, /* the letters the name entry types */
-    PAK_NAME_BYTES = 17
+    PAK_NAME_BYTES = 17,
+    PAK_NAME_SHOWN = 20 /* the letters of a pak's file name that a page shows */
 };
 
 /** What can be done with the pak of a player. */
@@ -45,6 +46,14 @@ typedef struct PakPlayers {
     bool room; /* one more player fits */
     char name[PAK_PLAYERS][PAK_NAME_BYTES]; /* empty for a free place */
 } PakPlayers;
+
+/**
+ * Writes the name of a pak as a page shows it: its file name in capitals with no folder and no ending. A name cut short ends
+ * in three dots.
+ * @param path The path of the pak.
+ * @param out Receives PAK_NAME_SHOWN characters and an end mark.
+ */
+void Pak_ShownName(const char *path, char out[PAK_NAME_SHOWN + 1]);
 
 /**
  * Reads a whole card through IN_PakRead.

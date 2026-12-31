@@ -126,18 +126,28 @@ static s32 rank_for(s32 achievements) {
     return rank;
 }
 
-char *Match_UpdateRankText(s32 index) {
+/* The rank a record has earned, from the achievements it holds. */
+static s32 rank_of(const Profile *profile) {
     enum { ACHIEVEMENTS = 50 };
     s32 count = 0;
-    if (index < 0 || index >= IN_PLAYERS) {
-        return rank_title(0);
-    }
     for (s32 i = 0; i < ACHIEVEMENTS; i++) {
-        if (Defs_TestBit(g_localPlayerProfiles[index].achievementFlags, i) == 1) {
+        if (Defs_TestBit((void *)profile->achievementFlags, i) == 1) {
             count++;
         }
     }
-    const s32 rank = rank_for(count);
+    return rank_for(count);
+}
+
+/* The title of the rank of a record, which is not written. */
+char *Match_RankTitleOf(const Profile *profile) {
+    return rank_title(rank_of(profile));
+}
+
+char *Match_UpdateRankText(s32 index) {
+    if (index < 0 || index >= IN_PLAYERS) {
+        return rank_title(0);
+    }
+    const s32 rank = rank_of(&g_localPlayerProfiles[index]);
     g_localPlayerProfiles[index].rank = (u8)rank;
     return rank_title(rank);
 }

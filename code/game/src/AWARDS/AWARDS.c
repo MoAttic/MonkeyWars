@@ -18,6 +18,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/CAREER.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "PORT/HONORS_ROSTER.H"
 #include "PORT/NET_GAME.H"
 #include "PORT/RESULTS_AWARDS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
@@ -76,9 +77,11 @@ static size_t s_packs;                /* the packs that were read */
 static char s_mod[PACK_ID_BYTES];     /* the mod that was read, empty for none */
 static char s_mounted[PACK_ID_BYTES]; /* the mod that is mounted, and what the player reads for it */
 static char s_mounted_title[HONORS_NAME_BYTES];
-static Store s_stores[AWARDS_PLAYERS];
-static int s_store_of[] = {-1, -1, -1, -1, -1, -1, -1, -1};
-static_assert(sizeof s_store_of / sizeof s_store_of[0] == AWARDS_PLAYERS, "every local player starts with no profile");
+/** A store for each seat and one for the player the pages of HONORS show. */
+enum { SHOWN_SLOT = AWARDS_PLAYERS, STORE_SLOTS };
+static Store s_stores[STORE_SLOTS];
+static int s_store_of[] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
+static_assert(sizeof s_store_of / sizeof s_store_of[0] == STORE_SLOTS, "every slot starts with no profile");
 static MoTechAchievementSink s_sinks[MOTECH_ACHIEVEMENT_SINKS];
 static size_t s_sink_count;
 static MoTechAchievements *s_catalog; /* every award with no player, for its words */
@@ -241,21 +244,21 @@ void Awards_SetMod(const char *id, const char *title) {
 
 /**
  * Names the profile file of a player after the player. The names of the cartridge are short and have no lower case. A seat with no
- * name is the guest of that seat and has the file of PLAYER and its number: Player_InitializeProfileSlot gives a guest that name,
- * the main menu takes it off the seat again, and HONORS still reads the guest of the match before.
- * @param player The player.
+ * name is the guest of that seat and has the file of PLAYER and its number: Player_InitializeProfileSlot gives a guest that name.
+ * @param record The record of the player.
+ * @param number The number of the seat or of the place in the list of HONORS, from 0.
  * @param out Receives the path.
  * @return False for a path that is too long, which is named on stderr.
  */
-static bool profile_path(int player, char out[PATH_BYTES]) {
+static bool profile_path(const Profile *record, int number, char out[PATH_BYTES]) {
     char name[NAME_BYTES + 1] = "";
-    const u8 *held = g_localPlayerProfiles[player].name;
+    const u8 *held = record->name;
     for (size_t i = 0; i < NAME_BYTES && held[i] != 0; i++) {
         name[i] = isalnum(held[i]) ? (char)toupper(held[i]) : '_';
     }
-    const bool named = name[0] != '\0' || Com_Format(name, sizeof name, "PLAYER%d", player + 1);
+    const bool named = name[0] != '\0' || Com_Format(name, sizeof name, "PLAYER%d", number + 1);
     if (!named || !Com_Format(out, PATH_BYTES, "%s/player-%s.json", s_folder, name)) {
-        (void)fprintf(stderr, "awards: the profile of player %d has a path that is too long\n", player + 1);
+        (void)fprintf(stderr, "awards: the profile of player %d has a path that is too long\n", number + 1);
         return false;
     }
     return true;
@@ -272,7 +275,7 @@ static void close_store(Store *store) {
 
 /** Closes every profile. */
 static void close_stores(void) {
-    for (int i = 0; i < AWARDS_PLAYERS; i++) {
+    for (int i = 0; i < STORE_SLOTS; i++) {
         close_store(&s_stores[i]);
         s_store_of[i] = -1;
     }
@@ -307,39 +310,49 @@ static bool open_store(Store *store, const char *path) {
 }
 
 /**
- * Finds the profile of a player, which opens when the seat has another player than before.
- * @param player The player.
+ * Finds the profile of a file in a slot, which opens when the slot had another file before.
+ * @param slot A seat or SHOWN_SLOT.
+ * @param path The file.
+ * @return The profile, or nullptr for one that does not open.
+ */
+static MoTechAchievements *profile_at(int slot, const char *path) {
+    const int now = s_store_of[slot];
+    if (now >= 0 && strcmp(s_stores[now].path, path) == 0) {
+        return s_stores[now].all;
+    }
+    s_store_of[slot] = -1;
+    int free_place = -1;
+    for (int i = 0; i < STORE_SLOTS; i++) {
+        bool used = false;
+        for (int other = 0; other < STORE_SLOTS; other++) {
+            used = used || s_store_of[other] == i;
+        }
+        if (used && strcmp(s_stores[i].path, path) == 0) {
+            s_store_of[slot] = i; /* another slot has the same player */
+            return s_stores[i].all;
+        }
+        free_place = used ? free_place : i;
+    }
+    /* The slots never use more profiles than there are slots, so one is free. */
+    Store *store = &s_stores[free_place];
+    close_store(store);
+    s_store_of[slot] = free_place;
+    (void)open_store(store, path); /* one that does not open stays without a profile until the slot changes */
+    return store->all;
+}
+
+/**
+ * Finds the profile of a seat.
+ * @param player The seat.
  * @return The profile, or nullptr for one that does not open.
  */
 static MoTechAchievements *profile_of(int player) {
     char path[PATH_BYTES];
     const bool player_in_range = player >= 0 && player < AWARDS_PLAYERS;
-    if (s_fs == nullptr || !player_in_range || !profile_path(player, path)) {
+    if (s_fs == nullptr || !player_in_range || !profile_path(&g_localPlayerProfiles[player], player, path)) {
         return nullptr;
     }
-    const int now = s_store_of[player];
-    if (now >= 0 && strcmp(s_stores[now].path, path) == 0) {
-        return s_stores[now].all;
-    }
-    s_store_of[player] = -1;
-    int free_place = -1;
-    for (int i = 0; i < AWARDS_PLAYERS; i++) {
-        bool used = false;
-        for (int seat = 0; seat < AWARDS_PLAYERS; seat++) {
-            used = used || s_store_of[seat] == i;
-        }
-        if (used && strcmp(s_stores[i].path, path) == 0) {
-            s_store_of[player] = i; /* another seat has the same player */
-            return s_stores[i].all;
-        }
-        free_place = used ? free_place : i;
-    }
-    /* The seats never use more profiles than there are seats, so one is free. */
-    Store *store = &s_stores[free_place];
-    close_store(store);
-    s_store_of[player] = free_place;
-    (void)open_store(store, path); /* one that does not open stays without a profile until the seat changes */
-    return store->all;
+    return profile_at(player, path);
 }
 
 /**
@@ -367,15 +380,15 @@ void Awards_Report(int player, const char *game, const char *counter, uint32_t v
 }
 
 /**
- * Reports the medals of the cartridge and the trophy of a player, each medal under its own counter. What a player brings on a
+ * Reports the medals of the cartridge and the trophy of a record, each medal under its own counter. What a player brings on a
  * Controller Pak the profile has never seen is taken over in silence and has no time. While a mod that changes the rules is active the
  * record belongs to that mod (PORT/PLAYER_STORE.H), and what is won there is no medal of the cartridge.
- * @param player The player.
- * @param ended A match has just ended, so the medals it gave are earned now.
+ * @param all The profile, or nullptr for none.
+ * @param profile The record.
+ * @param player The seat of a match that has just ended, so the medals it gave are earned now, or -1.
  */
-static void report_ragewars(int player, bool ended) {
-    MoTechAchievements *all = profile_of(player);
-    const uint8_t *record = (const uint8_t *)&g_localPlayerProfiles[player];
+static void report_ragewars(MoTechAchievements *all, const Profile *profile, int player) {
+    const uint8_t *record = (const uint8_t *)profile;
     if (all == nullptr || Pack_GameplayMod() != nullptr) {
         return;
     }
@@ -384,7 +397,7 @@ static void report_ragewars(int player, bool ended) {
     motech_achievements_begin(all);
     for (int medal = 0; medal < BADGES_MEDAL_TOTAL; medal++) {
         char counter[16];
-        const bool fresh = ended && G_ResultsNewMedal(player, medal);
+        const bool fresh = player >= 0 && G_ResultsNewMedal(player, medal);
         if (holds_medal(record, medal)) {
             Com_Text(counter, sizeof counter, "medal.%02d", medal + 1);
             name_refusal((fresh ? motech_achievement_report : report)(all, k_ragewars, counter, 1));
@@ -394,6 +407,26 @@ static void report_ragewars(int player, bool ended) {
     name_refusal(report(all, k_ragewars, "platinum", Awards_RageWarsPlatinum(record) ? 1u : 0u));
     name_refusal(report(all, k_ragewars, "seen", 1));
     name_refusal(motech_achievements_commit(all));
+}
+
+/**
+ * Finds the profile of the player the pages of HONORS show. One that comes up takes over what the record holds.
+ * @param player The place in the list of HONORS.
+ * @return The profile, or nullptr for no player there or a profile that does not open.
+ */
+static MoTechAchievements *shown_profile(int player) {
+    char path[PATH_BYTES];
+    const Profile *record = G_HonorsRecord(player);
+    if (s_fs == nullptr || record == nullptr || !profile_path(record, player, path)) {
+        return nullptr;
+    }
+    const int before = s_store_of[SHOWN_SLOT];
+    const bool stays = before >= 0 && strcmp(s_stores[before].path, path) == 0;
+    MoTechAchievements *all = profile_at(SHOWN_SLOT, path);
+    if (!stays) {
+        report_ragewars(all, record, -1);
+    }
+    return all;
 }
 
 /* ---- the badges ----------------------------------------------------------------------------------------------------- */
@@ -575,7 +608,7 @@ static HonorsWhen when_of(const MoTechAchievementState *state) {
 static HonorsWhen medal_when(int player, int medal) {
     MoTechAchievementState state = {0};
     /* A player with no profile has no times. The medals are the first achievements. */
-    (void)motech_achievement_at(profile_of(player), (size_t)medal, nullptr, &state);
+    (void)motech_achievement_at(shown_profile(player), (size_t)medal, nullptr, &state);
     return when_of(&state);
 }
 
@@ -585,7 +618,7 @@ static HonorsWhen medal_when(int player, int medal) {
  * @return When that was the last time, 0 for never.
  */
 static int64_t visit_awards(int player) {
-    MoTechAchievements *all = profile_of(player);
+    MoTechAchievements *all = shown_profile(player);
     const int64_t before = motech_achievement_counter(all, k_port, k_opened);
     if (all != nullptr) {
         name_refusal(motech_achievement_report(all, k_port, k_opened, (uint32_t)time(nullptr)));
@@ -599,7 +632,7 @@ static int64_t visit_awards(int player) {
  * @param out Receives them.
  */
 static void read_career(int player, HonorsCareer *out) {
-    Career_Read(profile_of(player), out);
+    Career_Read(shown_profile(player), out);
 }
 
 /**
@@ -616,7 +649,7 @@ static bool read_award(int player, int index, HonorsAward *out) {
         return false;
     }
     /* A player with no profile has earned nothing. */
-    (void)motech_achievement_at(profile_of(player), (size_t)BADGES_MEDAL_TOTAL + (size_t)index, nullptr, &state);
+    (void)motech_achievement_at(shown_profile(player), (size_t)BADGES_MEDAL_TOTAL + (size_t)index, nullptr, &state);
     const Game *game = game_of(award.game);
     *out = (HonorsAward){.held = state.unlocked, .when = when_of(&state)};
     capitals(out->name, sizeof out->name, award.name);
@@ -733,7 +766,7 @@ void Awards_MatchEnd(void) {
         const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
         if (record->enabled == 1 && record->locked == 0) {
             report_match(player, &match, trial ? g_gameSettings.counters.humanWon == 1 : winner == player);
-            report_ragewars(player, true);
+            report_ragewars(profile_of(player), &g_localPlayerProfiles[player], player);
             show_new(player);
         } else {
             G_ResultsSetAwards(player, 0, nullptr);
@@ -753,7 +786,7 @@ int Awards_AddSink(const MoTechAchievementSink *sink) {
         return MOTECH_ERR_FULL;
     }
     int status = MOTECH_OK;
-    for (int i = 0; status == MOTECH_OK && i < AWARDS_PLAYERS; i++) {
+    for (int i = 0; status == MOTECH_OK && i < STORE_SLOTS; i++) {
         status = s_stores[i].all != nullptr ? motech_achievement_add_sink(s_stores[i].all, sink) : MOTECH_OK;
     }
     if (status == MOTECH_OK) {
@@ -776,7 +809,7 @@ void Awards_Prepare(void) {
         (void)read_games(); /* a refused file is named there */
     }
     for (int player = 0; player < AWARDS_PLAYERS; player++) {
-        report_ragewars(player, false);
+        report_ragewars(profile_of(player), &g_localPlayerProfiles[player], -1);
     }
     load_badges();
 }

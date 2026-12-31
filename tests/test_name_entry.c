@@ -25,6 +25,13 @@ static void test_characters(void)
     check(name_entry_char('a') == 'A' && name_entry_char('z') == 'Z' && name_entry_char('Q') == 'Q' &&
               name_entry_char('7') == '7' && name_entry_char(' ') == ' ',
           "letters go upper case, digits and space stay");
+    for (int ch = '0'; ch <= '9'; ++ch)
+        check(name_entry_char(ch) == ch, "every digit is kept");
+    for (int ch = 'A'; ch <= 'Z'; ++ch)
+        check(name_entry_char(ch) == ch && name_entry_char(ch - 'A' + 'a') == ch, "every letter is kept in upper case");
+    static const int unsupported[] = {0x7F, 0x80, 0xA0, 0xC9, 0xE9, 0xFF, 0x301, 0x200D, 0x2019, 0x4E2D, 0xFF21, 0xFFFD, 0x1F600};
+    for (size_t i = 0; i < sizeof unsupported / sizeof unsupported[0]; ++i)
+        check(!name_entry_char(unsupported[i]), "an unsupported codepoint is dropped");
     check(!name_entry_char('-') && !name_entry_char(0) && !name_entry_char(-97) && !name_entry_char(INT_MIN) &&
               !name_entry_char(INT_MAX),
           "anything else types nothing");

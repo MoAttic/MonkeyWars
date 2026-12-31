@@ -4,6 +4,7 @@
  */
 #include "ui/screens/pak_card.h"
 
+#include <ctype.h>
 #include <string.h>
 
 #include "input/in_pak.h"
@@ -44,6 +45,26 @@ static void put_be16(uint8_t *bytes, unsigned value)
 {
     bytes[0] = (uint8_t)(value >> 8u);
     bytes[1] = (uint8_t)value;
+}
+
+void Pak_ShownName(const char *path, char out[PAK_NAME_SHOWN + 1])
+{
+    const char *leaf = path;
+    for (const char *at = path; *at; ++at)
+        if (*at == '/' || *at == '\\')
+            leaf = at + 1;
+    const char *dot = strrchr(leaf, '.');
+    const size_t length = dot && dot != leaf ? (size_t)(dot - leaf) : strlen(leaf);
+    size_t shown = 0;
+    for (; shown < length && shown < PAK_NAME_SHOWN; ++shown) {
+        const unsigned char letter = (unsigned char)leaf[shown];
+        const bool ascii = letter > ' ' && letter < 0x7F;
+        const bool joins = letter == '-' || letter == '_'; /* the words of a file name stand apart */
+        out[shown] = ascii && !joins ? (char)toupper(letter) : ' ';
+    }
+    out[shown] = '\0';
+    if (length > PAK_NAME_SHOWN)
+        memcpy(out + PAK_NAME_SHOWN - 3, "...", 3);
 }
 
 int Pak_CardRead(int player, uint8_t image[IN_CPAK_BYTES])

@@ -4,7 +4,6 @@
  */
 #include "ui/screens/content_screen.h"
 
-#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,7 +32,7 @@ enum { TAB_ROWS = 4, PAGE_NODES = 12 };
 static_assert(EXPANSIONS_NODES + 4 <= PAGE_NODES, "the rows of the mods fit the page");
 
 /** The letters of the name of a pak that show, and its room with the words of the question around it. */
-enum { PAK_NAME_SHOWN = 20, LINE_BYTES = 48 };
+enum { LINE_BYTES = 48 };
 
 static ContentPakHost s_host;
 static ContentTab s_tab;
@@ -56,41 +55,15 @@ unsigned Content_TakeSwapped(void)
     return swapped;
 }
 
-/**
- * Writes the name of a pak as the page shows it: its file name in capitals with no folder and no ending. A name cut short ends
- * in three dots.
- * @param path The path of the pak.
- * @param out Receives PAK_NAME_SHOWN characters and an end mark.
- */
-static void pak_name(const char *path, char out[PAK_NAME_SHOWN + 1])
-{
-    const char *leaf = path;
-    for (const char *at = path; *at; ++at)
-        if (*at == '/' || *at == '\\')
-            leaf = at + 1;
-    const char *dot = strrchr(leaf, '.');
-    const size_t length = dot && dot != leaf ? (size_t)(dot - leaf) : strlen(leaf);
-    size_t shown = 0;
-    for (; shown < length && shown < PAK_NAME_SHOWN; ++shown) {
-        const unsigned char letter = (unsigned char)leaf[shown];
-        const bool ascii = letter > ' ' && letter < 0x7F;
-        const bool joins = letter == '-' || letter == '_'; /* the words of a file name stand apart */
-        out[shown] = ascii && !joins ? (char)toupper(letter) : ' ';
-    }
-    out[shown] = '\0';
-    if (length > PAK_NAME_SHOWN)
-        memcpy(out + PAK_NAME_SHOWN - 3, "...", 3);
-}
-
 /** Writes the lines of the Controller Pak tab from the slots as they are now. */
 static void pak_lines(void)
 {
     char name[PAK_NAME_SHOWN + 1];
     const char *path = IN_PakShelfPath(s_player);
-    pak_name(path, name);
+    Pak_ShownName(path, name);
     Com_Text(s_player_line, sizeof s_player_line, "PLAYER %d", s_player + 1);
     Com_Text(s_pak_line, sizeof s_pak_line, "%s", path[0] ? name : "UNPLUGGED");
-    pak_name(s_picked, name);
+    Pak_ShownName(s_picked, name);
     Com_Text(s_question, sizeof s_question, "OVERWRITE %s?", name);
 }
 

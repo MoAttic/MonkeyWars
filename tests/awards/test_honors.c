@@ -38,7 +38,7 @@ void G_BadgesNext(void) {
     s_player = (s_player + 1) % BADGES_PLAYERS;
 }
 int G_BadgesPlayer(int player, BadgesPlayer *out) {
-    *out = (BadgesPlayer){.rank = "ASSASSIN"};
+    *out = (BadgesPlayer){.pak = "SHARED", .rank = "ASSASSIN"};
     if (player != 3) {
         Com_Text(out->name, sizeof out->name, "SEAT%d", player + 1);
     }
@@ -551,13 +551,14 @@ static void career_page(void) {
     const UI_ScreenDef *def = &s_defs[HONORS_OWNER_CAREER - HONORS_OWNER_HUB];
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == HONORS_ID_STRAP && count_highlights(def->build(def->state, &focus_id)) == 0,
                "the focus rests on the strap of the player, and nothing is drawn around it");
+    Test_Check(shown("=SHARED") == 1, "the page names the Controller Pak");
     press(MWUI_IN_ACCEPT);
     Test_Check(s_player == 1 && Honors_Fighter() == 2 && shown("=SEAT2") == 1 && top() == HONORS_OWNER_CAREER, "a press shows the next player");
     press(MWUI_IN_NEXT_PAGE);
     Test_Check(top() == HONORS_OWNER_CAREER, "the page does not scroll");
     press(MWUI_IN_OPTIONS);
     press(MWUI_IN_OPTIONS);
-    Test_Check(s_player == 3 && shown("=PLAYER4") == 1, "a seat with no name is called by its number");
+    Test_Check(s_player == 3 && shown("=NO SAVED PLAYERS") == 1 && shown("=PLAYER4") == 0, "a pak with no saved player says so");
     s_player = 0;
     press(MWUI_IN_BACK);
     Test_Check(top() == HONORS_OWNER_HUB, "back leaves");

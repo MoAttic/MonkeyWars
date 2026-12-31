@@ -92,8 +92,8 @@ void UI_SelectBaysTake(int owner) {
 enum { RACK_SLOTS = 6, PAGE_NODES_MAX = 512 };
 /** The steps of a button the pointer alone presses. */
 static const MwuiStep k_no_step = {0};
-/** The alpha of a badge out of the cursor, of one under it and of the name of an item. */
-enum { BADGE_ALPHA_IDLE = 35, BADGE_ALPHA_CHOSEN = 255, ITEM_NAME_ALPHA = 150 };
+/** The alpha of a solid box and of the name of an item. */
+enum { BADGE_ALPHA_CHOSEN = 255, ITEM_NAME_ALPHA = 150 };
 /** Seats 1 and 3 have the right console, and so do the seats that share their corners. */
 static bool seat_is_right(int seat) {
     return seat % 2 != 0;
@@ -444,20 +444,16 @@ static constexpr float TEAM_SIDE = 9.0f, TEAM_PITCH = 11.5f, TEAM_FRAME = 0.8f;
  * Finds the word of what is chosen for a fighter in its step.
  * @param entry The fighter.
  * @param seat The seat.
- * @return The text key: its name, its level or its skin, or nullptr for its team, which has a sign.
+ * @return The text key: its name or its level, or nullptr for its skin, which has numbered tiles, and its team, which has a sign.
  */
 static const char *choice_word(const UI_SelectSeat *entry, int seat) {
     static const char *const levels[UI_SELECT_LEVELS] = {"select.level.0", "select.level.1", "select.level.2"};
     static char words[UI_SELECT_SEATS][UI_SELECT_TEXT];
-    if (entry->step == SELECT_STEP_TEAM) {
+    if (entry->step == SELECT_STEP_SKIN || entry->step == SELECT_STEP_TEAM) {
         return nullptr;
     }
     if (entry->step == SELECT_STEP_LEVEL) {
         return levels[entry->level];
-    }
-    if (entry->step == SELECT_STEP_SKIN) {
-        Com_Text(words[seat], sizeof words[seat], "%cSKIN %d", MWUI_LITERAL_PREFIX, entry->costume + 1);
-        return words[seat];
     }
     Com_Text(words[seat], sizeof words[seat], "%c%s", MWUI_LITERAL_PREFIX, entry->name);
     for (char *letter = words[seat]; *letter != '\0'; letter++) {
@@ -531,11 +527,15 @@ static void add_locked(PageNodes *page, int seat, const SeatPart *part, const UI
  * @param teams The teams of the match.
  */
 static void add_selector(PageNodes *page, int seat, const SeatPart *part, const UI_SelectSeat *entry, int teams) {
+    static_assert((int)UI_SELECT_COSTUMES <= (int)STEEL_SELECTOR_TILES, "every skin has a tile");
     const bool turns = entry->step != SELECT_STEP_FIGHTER;
     const int row = UI_SELECT_ID_CHARACTER_ROW + seat;
     const SteelSelector selector = {.cells = selector_cells(part),
                                     .word = choice_word(entry, seat),
-                                    .row = turns ? row : UI_SELECT_ID_NONE};
+                                    .row = turns ? row : UI_SELECT_ID_NONE,
+                                    .count = entry->step == SELECT_STEP_SKIN ? entry->costumes : 0,
+                                    .picked = entry->costume,
+                                    .mark = seat_colour(seat)};
     MwuiNode nodes[STEEL_SELECTOR_NODES];
     add_part_nodes(page, seat, part, nodes, SteelTile_BuildSelector(&selector, nodes));
     if (entry->step == SELECT_STEP_TEAM) {
@@ -1455,26 +1455,6 @@ static MwuiNode build_pins(const UI_SelectState *state, SelectWindow window) {
     return page_of(&page);
 }
 
-/**
- * Adds the rack of a corner beside a bay as wide as the cartridge's: the badges of the costumes its fighter may wear stand at the
- * end next to the strap and every other slot is covered.
- * @param page The page.
- * @param corner The corner.
- * @param seat The fighter whose costumes it shows.
- */
-static void add_costume_rack(PageNodes *page, int corner, const UI_SelectSeat *seat) {
-    static const char *const badges[SELECT_CORNERS][UI_SELECT_COSTUMES] = UI_ART_COSTUMES;
-    for (int slot = 0; slot < RACK_SLOTS; slot++) {
-        const int costume = seat_is_lower(corner) ? slot : RACK_SLOTS - 1 - slot;
-        if (!seat->seated || costume >= seat->costumes || costume >= UI_SELECT_COSTUMES) {
-            add_plate(page, corner, slot);
-            continue;
-        }
-        add_inner(page, corner, picture(badges[corner][costume], badge_cells(corner, slot),
-                                        costume == seat->costume ? BADGE_ALPHA_CHOSEN : BADGE_ALPHA_IDLE));
-    }
-}
-
 /** Tells whether somebody chose a fighter or chooses for it now. One whose turn has not come has no window. */
 static bool seat_stands(const UI_SelectSeat *entry) {
     return entry->seated && !entry->idle;
@@ -1543,7 +1523,10 @@ static MwuiNode build_seats(const UI_SelectState *state, bool snaps) {
         const int seats[2] = {corner, corner + SELECT_CORNERS};
         aim_split(state, corner, snaps);
         if (width <= BAY_WIDTH_CLASSIC) {
-            add_costume_rack(&page, corner, &state->seat[seats[UI_SelectSeatPlace(state, corner) == SELECT_PLACE_NONE]]);
+            /* the rack a bay of this width leaves in view has nothing on it */
+            for (int slot = 0; slot < RACK_SLOTS; slot++) {
+                add_plate(&page, corner, slot);
+            }
         }
         const MwuiCells bay = wide_bay(corner, width);
         const MwuiGrow grow = bay_grow(corner, page.gives);

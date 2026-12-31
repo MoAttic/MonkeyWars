@@ -4,6 +4,8 @@
  */
 #include "ui/screens/steel_tile.h"
 
+#include <math.h>
+
 #include "ui/archive_art.h"
 #include "ui/ui_text.h"
 
@@ -21,6 +23,8 @@ static constexpr float FRAME = 0.8f;
 static constexpr float ARROW_WIDE = 3.4f, ARROW_HIGH = 7.4f, ARROW_IN = 2.2f, ARROW_END = 9.0f;
 /** The word of a selector and its way to the ends of a plate with no arrows and to an arrow. */
 static constexpr float WORD_LETTERS = 1.3f, WORD_IN = 1.0f, WORD_OFF = 0.5f;
+/** The numbered tiles of a selector: their size at most, the way between two and the size of their numbers. */
+static constexpr float TILE_WIDE = 13.0f, TILE_HIGH = 10.0f, TILE_GAP = 1.5f, TILE_LETTERS = 0.26f;
 
 /** The colours of the steel, as 0xRRGGBB. */
 enum {
@@ -117,9 +121,43 @@ static MwuiNode arrow(MwuiCells at, bool after) {
     return ink(key, (MwuiCells){x, at.y + 0.5f * (at.h - ARROW_HIGH), ARROW_WIDE, ARROW_HIGH}, SELECTOR_AMBER, SOLID);
 }
 
+/**
+ * Builds the numbered tiles of a selector in the middle of its room, narrower when the room asks. Tiles with no room inside
+ * their rim are left out.
+ */
+static int build_numbers(const SteelSelector *selector, float side, MwuiNode *out) {
+    static const char *const numbers[STEEL_SELECTOR_TILES] = {"=1", "=2", "=3"};
+    const MwuiCells at = selector->cells;
+    const float tiles = (float)selector->count, gaps = TILE_GAP * (tiles - 1.0f);
+    const float wide = fminf(TILE_WIDE, (at.w - 2.0f * side - gaps) / tiles);
+    const float left = at.x + 0.5f * (at.w - wide * tiles - gaps);
+    int count = 0;
+    for (int i = 0; i < selector->count; i++) {
+        const MwuiCells cells = {left + (wide + TILE_GAP) * (float)i, at.y + 0.5f * (at.h - TILE_HIGH), wide, TILE_HIGH};
+        const bool picked = i == selector->picked;
+        const int plate = SteelTile_BuildPlate(cells, SteelTile_Paint(picked ? STEEL_FACE_LIT : STEEL_FACE_IDLE), out + count);
+        if (plate == 0) {
+            continue;
+        }
+        count += plate;
+        out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = numbers[i], .bare = 1, .bold = 1, .fits = 1,
+                                  .letters = TILE_LETTERS, .align = MWUI_ALIGN_CENTRE, .cells = cells};
+        if (picked) {
+            SteelTile_BuildFrame(cells, selector->mark, out + count);
+            count += STEEL_FRAME_NODES;
+        }
+    }
+    return count;
+}
+
 int SteelTile_BuildSelector(const SteelSelector *selector, MwuiNode out[STEEL_SELECTOR_NODES]) {
     const MwuiCells at = selector->cells;
     const float side = selector->row != 0 ? ARROW_IN + ARROW_WIDE + WORD_OFF : WORD_IN;
+    const bool numbered = selector->count != 0;
+    if (selector->count < 0 || selector->count > STEEL_SELECTOR_TILES ||
+        (numbered && (selector->word != nullptr || selector->picked < 0 || selector->picked >= selector->count))) {
+        return 0;
+    }
     int count = 0;
     out[count] = box(at, SELECTOR_FACE);
     out[count++].alpha = SELECTOR_ALPHA;
@@ -127,6 +165,9 @@ int SteelTile_BuildSelector(const SteelSelector *selector, MwuiNode out[STEEL_SE
         out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = selector->word, .bare = 1, .thin = 1, .fits = 1,
                                   .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_CENTRE, .letters = WORD_LETTERS,
                                   .cells = {at.x + side, at.y, at.w - 2.0f * side, at.h}};
+    }
+    if (numbered) {
+        count += build_numbers(selector, side, out + count);
     }
     if (selector->row != 0) {
         out[count] = arrow(at, false);

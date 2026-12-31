@@ -735,6 +735,8 @@ static void check_wide_bays(const UI_Assets *assets) {
         Test_Check(UI_SceneEmit(assets, &k_api, 1440.0f, 1080.0f) == MOTECH_OK, "the page draws while it slides");
         MwuiRect badge = {0};
         Test_Check(fills_in(now, BADGE_RIM, &badge) == 1, "the sliding bay has its badge");
+        Test_Check(!shows("0160") && !shows("0157") && !shows("0158") && !shows("0159"), "no rack counts the skins a second way");
+        Test_Check(i > 0 || (shows("0070") && shows("0072")), "the rack in view at 4:3 is covered");
         Test_Check(badge.x1 <= now.x1 + 1.1f && badge.x1 > now.x1 - 2.0f * 1080.0f / 222.0f, "the badge rides with the pillar");
     }
     Test_Check(slid >= 4 && fabsf((now.x1 - now.x0) / (before.x1 - before.x0) - 2.0f) < 0.02f, "it is a slide and ends twice as wide");
@@ -1089,6 +1091,43 @@ static void check_characters(const UI_Assets *assets) {
     }
     check_reach(UI_SELECT_ID_CHARACTER_CELL);
     check_seat_cursors();
+}
+
+/** The faces of an idle and of a picked steel tile. */
+enum { TILE_IDLE = 0x4A4D53, TILE_LIT = 0x767A82 };
+
+/** The skin step shows a numbered tile for each skin, the picked one lit and framed, and no other step shows one. */
+static void check_skin_step(const UI_Assets *assets) {
+    for (int skins = 2; skins <= UI_SELECT_COSTUMES; skins++) {
+        float lit_at = -1.0f;
+        for (int picked = 0; picked < skins; picked++) {
+            s_game = (UI_SelectState){0};
+            s_game.seat[0] = (UI_SelectSeat){.seated = true, .choosing = true, .step = SELECT_STEP_SKIN, .costume = picked, .costumes = skins};
+            open_page(UI_SELECT_OWNER_CHARACTER);
+            if (picked == 0 && skins == UI_SELECT_COSTUMES) {
+                draw_everywhere(assets, "character select on the skin step");
+            }
+            memset(&s_drawn, 0, sizeof s_drawn);
+            MwuiRect bay, lit = {0}, mark = {0};
+            Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK &&
+                           UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &bay) == MOTECH_OK,
+                       "the seat has a bay");
+            Test_Check(fills_in(bay, TILE_LIT, &lit) == 1 && fills_in(bay, TILE_IDLE, &mark) == skins - 1, "a tile for each skin, one lit");
+            Test_Check(fills_in(bay, colour_of(0), &mark) == 1 + STEEL_FRAME_NODES, "the badge bar and the frame have the player's colour");
+            Test_Check(lit.x0 > lit_at && lit.y0 > 0.5f * (bay.y0 + bay.y1) && lit.y1 <= bay.y1, "the lit tile moves along the foot");
+            lit_at = lit.x0;
+        }
+    }
+    s_game.seat[0].step = SELECT_STEP_FIGHTER;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    memset(&s_drawn, 0, sizeof s_drawn);
+    MwuiRect bay, mark = {0};
+    Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK &&
+                   UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &bay) == MOTECH_OK &&
+                   fills_in(bay, TILE_LIT, &mark) == 0 && fills_in(bay, TILE_IDLE, &mark) == 0,
+               "the other steps show no skin tile");
+    s_game = (UI_SelectState){0};
+    open_page(UI_SELECT_OWNER_CHARACTER);
 }
 
 /** Which places of the fake cast did not load. */
@@ -2583,6 +2622,7 @@ int main(int argc, char **argv) {
     check_corners(assets);
     check_bot_turn(assets);
     check_team_step(assets);
+    check_skin_step(assets);
     check_page_arrows(assets);
     check_notice(assets);
     check_notice_click();

@@ -15,9 +15,11 @@
 extern "C" {
 #endif
 
-/** The most nodes of each part, and the most choices a selector counts. */
-enum { STEEL_PLATE_NODES = 3, STEEL_FRAME_NODES = 4 };
-enum { STEEL_TILE_NODES = STEEL_PLATE_NODES + 4, STEEL_SELECTOR_NODES = 4 };
+/** The most nodes of each part, and the most numbered tiles a selector shows. */
+enum { STEEL_PLATE_NODES = 3, STEEL_FRAME_NODES = 4, STEEL_SELECTOR_TILES = 3 };
+enum { STEEL_TILE_NODES = STEEL_PLATE_NODES + 4 };
+/* its plate, a plate and a number for each tile, the frame of the picked one and two arrows */
+enum { STEEL_SELECTOR_NODES = 1 + STEEL_SELECTOR_TILES * (STEEL_PLATE_NODES + 1) + STEEL_FRAME_NODES + 2 };
 
 /** The faces a plate has. */
 typedef enum SteelFace { STEEL_FACE_IDLE, STEEL_FACE_LIT } SteelFace;
@@ -36,11 +38,17 @@ typedef struct SteelTile {
     bool lit;              /* it is the one that is picked */
 } SteelTile;
 
-/** A selector: what is chosen in white on a plate of black glass, between two arrows when they turn it. */
+/**
+ * A selector: what is chosen on a plate of black glass, between two arrows when they turn it. The choice is a word in white, or
+ * one small steel tile with its number for each of a few choices, the picked one lit in a frame.
+ */
 typedef struct SteelSelector {
     MwuiCells cells;
-    const char *word; /* the text key of the choice, nullptr for one the page draws as a picture */
+    const char *word; /* the text key of the choice, nullptr for one of numbered tiles or one the page draws as a picture */
     int row;          /* the id of the choice its arrows turn, 0 for a plate with no arrows */
+    int count;        /* the numbered tiles, 1 to STEEL_SELECTOR_TILES, 0 for none */
+    int picked;       /* the tile that is picked, from 0 */
+    uint32_t mark;    /* the colour of the frame of the picked tile as 0xRRGGBB */
 } SteelSelector;
 
 /**
@@ -79,7 +87,7 @@ void SteelTile_BuildFrame(MwuiCells cells, uint32_t rgb, MwuiNode out[STEEL_FRAM
  * Builds a selector.
  * @param selector The selector.
  * @param out Receives the nodes.
- * @return How many there are.
+ * @return How many there are, 0 for a count of tiles or a picked tile out of range or a word beside tiles.
  */
 int SteelTile_BuildSelector(const SteelSelector *selector, MwuiNode out[STEEL_SELECTOR_NODES]);
 

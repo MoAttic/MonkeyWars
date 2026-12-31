@@ -32,9 +32,6 @@
 /* The four cursors of the cartridge are one frame in four colours, so the first serves as an ink for the colour of every player. */
 #define UI_ART_INK_CURSOR "ink/ui/0047"
 
-/* The costume badges of each seat. */
-#define UI_ART_COSTUMES {{"0160", "0161", "0156"}, {"0157", "0158", "0159"}, {"0166", "0167", "0168"}, {"0163", "0164", "0165"}}
-
 /* The empty socket of a medal. */
 #define UI_ART_SOCKET "0180"
 

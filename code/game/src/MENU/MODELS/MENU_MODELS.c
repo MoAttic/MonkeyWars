@@ -579,6 +579,7 @@ void Menu_StepTrialBox(void) {
     if (TrialBox_Follow()) {
         const int status = UI_ScreenRefresh(top);
         if (status != MOTECH_OK) {
+            /* invariant: the map is the open page on top here, and the same trials built it when it opened */
             G_Fatal("the map does not build again: %s", motech_status_name(status));
         }
     }

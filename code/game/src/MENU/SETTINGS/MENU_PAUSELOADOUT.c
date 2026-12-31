@@ -66,8 +66,10 @@ static int carried_weapons(const Shared_PlayerSettingsRecord *record, int *weapo
             count = pause_loadout_append_icon(weapons_out, count, max_weapons, Results_GetWeaponIconValue(i));
         }
     }
-    for (size_t place = 0; place < sizeof record->packWeapons / sizeof record->packWeapons[0]; place++) {
-        const s32 number = record->packWeapons[place];
+    /* the melee weapon at place 0 follows the guns */
+    constexpr size_t PLACES = sizeof record->packWeapons / sizeof record->packWeapons[0];
+    for (size_t i = 1; i <= PLACES; i++) {
+        const s32 number = record->packWeapons[i % PLACES];
         if (number >= PACK_WEAPON_FIRST) {
             count = pause_loadout_append_icon(weapons_out, count, max_weapons, Pack_ArsenalPictureOf(number, PACK_PICTURE_ICON));
         }

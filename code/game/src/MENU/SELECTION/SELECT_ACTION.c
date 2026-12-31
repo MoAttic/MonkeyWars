@@ -153,6 +153,7 @@ static void snapshot_characters(UI_SelectState *state) {
  * @param state Receives them.
  */
 static void snapshot_loadouts(UI_SelectState *state) {
+    static_assert(UI_SELECT_EQUIP_COLUMNS == EQUIP_ITEM_COLUMNS && UI_SELECT_EQUIP_MELEE == EQUIP_MELEE_COLUMN, "the page shows every column of the rack");
     const EquipmentScreen *screen = g_equipmentAndResultsScreen;
 
     memset(state->loadout, 0, sizeof state->loadout);

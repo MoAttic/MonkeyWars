@@ -290,6 +290,11 @@ static void test_next_usable_weapon(void) {
     Test_Check(Weaponai_FindNextUsableWeapon(&player) == 0,
                "nothing usable falls back to weapon 0");
 
+    static WeaponRecord blade;
+    player.packs[0] = (WeaponHeld){.record = &blade, .number = 64, .owned = 1};
+    Test_Check(Weaponai_FindNextUsableWeapon(&player) == 64, "and to the melee weapon of a pack that took its place");
+    player.packs[0].owned = 0;
+
     armed = 0x3FFFFF;
     const int outside[] = {-128, -1, 8, 127};
     for (size_t i = 0; i < sizeof outside / sizeof outside[0]; ++i) {

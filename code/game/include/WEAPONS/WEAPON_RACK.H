@@ -101,6 +101,19 @@ static inline s32 Weapon_InPlace(const SharedPlayer *player, s32 place) {
     return place >= 0 && place < WEAPON_PLACES && player->packs[place].owned != 0 ? player->packs[place].number : -1;
 }
 
+/** The place of the wheel the melee weapon stands at. */
+enum { WEAPON_PLACE_MELEE = 0 };
+
+/**
+ * Finds the melee weapon of a player, which needs no rounds and is what is left when every gun is dry.
+ * @param player The player.
+ * @return The weapon at the melee place, the Warhammer for a player with none there.
+ */
+static inline s32 Weapon_Melee(const SharedPlayer *player) {
+    const s32 number = Weapon_InPlace(player, WEAPON_PLACE_MELEE);
+    return number >= 0 ? number : WEAPON_MELEE_WARHAMMER;
+}
+
 /**
  * Takes a weapon away from a player. The record of a pack weapon stays until its place is given away, so the hands can still
  * put it down.

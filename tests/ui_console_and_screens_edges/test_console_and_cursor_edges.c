@@ -387,7 +387,7 @@ static void check_page_parts(void)
 
 static void check_rack(void)
 {
-    static const int badge[CONSOLE_FRAME_BADGES] = {0, 255, 256, -1, INT_MAX};
+    static const int badge[CONSOLE_FRAME_BADGES] = {0, 255, 256, -1, INT_MAX, 7};
     static const int counts[] = {INT_MIN, -1, 0, 1, CONSOLE_FRAME_BADGES, 99, INT_MAX};
     for (size_t c = 0; c < sizeof counts / sizeof counts[0]; c++) {
         for (int lower = 0; lower < 2; lower++) {
@@ -405,7 +405,7 @@ static void check_rack(void)
     Test_Check(strcmp(out[1].text_key, "0000") == 0 && strcmp(out[2].text_key, "0255") == 0,
                "the first and the last record are named");
     Test_Check(!out[3].text_key && !out[4].text_key && !out[5].text_key, "a number that is no record names no picture");
-    Test_Check(out[6].text_key != nullptr, "the sixth slot keeps its plate past the badges");
+    Test_Check(strcmp(out[6].text_key, "0007") == 0, "the sixth slot shows the last badge");
     static const int arms[] = {PACK_PICTURE_FIRST, PACK_PICTURE_LAST, PACK_PICTURE_LAST + 1};
     (void)ConsoleFrame_Rack(out, 0, true, arms, 3);
     Test_Check(strcmp(out[1].text_key, "arms/1048576") == 0 && strcmp(out[2].text_key, "arms/1212095") == 0,

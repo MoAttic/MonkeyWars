@@ -675,7 +675,7 @@ static int run_seat(s32 player) {
 }
 
 /**
- * Reads the pictures of the weapons a player of the run carries into the next match. The record of the seat is armed only as that
+ * Reads the pictures of the guns a player of the run carries into the next match. The record of the seat is armed only as that
  * match starts, so every page before it reads the run.
  * @param player The player.
  * @param badges Receives the pictures.
@@ -685,8 +685,8 @@ static int run_seat(s32 player) {
 int TrialsFlow_Loadout(s32 player, int *badges, int most) {
     const int seat = run_seat(player);
     int count = 0;
-    for (int column = 0; seat >= 0 && column < EQUIP_ITEM_COLUMNS && count < most; column++) {
-        const EquipEntry *item = Equip_ColumnItem(column, Equip_ColumnEntry(column, s_run.seat[seat].weapon[column + 1]));
+    for (int column = 0; seat >= 0 && column < EQUIP_GUN_COLUMNS && count < most; column++) {
+        const EquipEntry *item = Equip_ColumnItem(column, Equip_ColumnEntry(column, s_run.seat[seat].weapon[Equip_RunSlot(column)]));
         if (item != nullptr) {
             badges[count++] = item->item;
         }
@@ -713,7 +713,7 @@ bool TrialsFlow_WeaponOpen(s32 player, s32 weapon) {
 void TrialsFlow_ReadRack(s32 player, s32 values[EQUIP_ITEM_COLUMNS]) {
     const int seat = run_seat(player);
     for (int column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
-        values[column] = seat >= 0 ? Equip_ColumnEntry(column, s_run.seat[seat].weapon[column + 1]) : -1;
+        values[column] = seat >= 0 ? Equip_ColumnEntry(column, s_run.seat[seat].weapon[Equip_RunSlot(column)]) : -1;
     }
 }
 
@@ -730,13 +730,12 @@ int TrialsFlow_TakeRack(s32 player, const s32 values[EQUIP_ITEM_COLUMNS]) {
     if (seat < 0) {
         return MOTECH_ERR_INVALID;
     }
-    weapon[0] = s_run.seat[seat].kit.melee;
     for (int column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
         const EquipEntry *item = Equip_ColumnItem(column, values[column]);
         if (item == nullptr && values[column] >= 0) {
             return MOTECH_ERR_INVALID;
         }
-        weapon[column + 1] = item != nullptr ? (int8_t)item->kind : TRIALS_NO_WEAPON;
+        weapon[Equip_RunSlot(column)] = item != nullptr ? (int8_t)item->kind : TRIALS_NO_WEAPON;
     }
     return TrialsRun_Arm(&s_run, seat, weapon);
 }

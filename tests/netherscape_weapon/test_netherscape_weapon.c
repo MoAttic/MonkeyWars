@@ -256,7 +256,7 @@ static void fixed_weapons_stay(void) {
  * hammer is in hand, with bullets alone. */
 static void the_cartridge_trial_stays(void) {
     const s32 rack[EQUIP_ITEM_COLUMNS] = {-1, -1, 6, -1,
-                                          -1}; /* the Plasma Rifle in the third column */
+                                          -1, 0}; /* the Plasma Rifle in the third column */
     (void)climb(1, 1, false, FIGHTER);
     g_gameSettings.controllerMode = PARTNER_MODE_TWO_PLAYER;
     Equip_ArmRecord(&g_gameSettings.playerSettings[0], rack);

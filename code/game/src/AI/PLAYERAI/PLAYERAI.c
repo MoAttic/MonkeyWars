@@ -1148,7 +1148,7 @@ static s32 starting_weapon(SharedPlayer *actor) {
     }
     const s32 carried = weapon_in_hand(actor);
     supply_run_weapon(actor, carried);
-    return carried >= 0 ? carried : 0;
+    return carried >= 0 ? carried : Weapon_Melee(actor);
 }
 
 static void take_weapon(SharedPlayer *actor, s32 weapon) {
@@ -1168,6 +1168,8 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
     for (s32 i = 21; i >= 0; i--) {
         actor->slots[i].kind = 0;
     }
+    /* A melee weapon of a pack took the place of the Warhammer in the life before. The record says again who has it. */
+    actor->slots[WEAPON_MELEE_WARHAMMER].category = WEAPON_PLACE_MELEE;
     if (game->local == 1 && ((uintptr_t)(actor->actor.definition))!= 0) {
         reset_match_slots(actor);
     }

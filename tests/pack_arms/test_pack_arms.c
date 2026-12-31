@@ -37,6 +37,7 @@
 #include "renderer/r_lights.h"
 #include "renderer/r_smoke.h"
 #include "tests/test_check.h"
+#include "ui/weapon_icon.h"
 
 enum { ZAPPER = PACK_WEAPON_FIRST, BOLT, BROKEN, TWIN, RAZOR, TEK };
 enum { WEAPONS = 6, TRACK_BYTES = 16 + 4 * 28, HELD_FIRE = 0x2000, TOGGLE = 0x4000 };
@@ -647,7 +648,7 @@ static void comes_back(void) {
 
 /** Equipment Select shows the weapons of the cartridge first and then those of the packs, by the keys and the group of each. */
 static void stands_in_the_loadout(void) {
-    static const s32 page[EQUIP_ITEM_COLUMNS] = {4, 5, 8, 9, 0};
+    static const s32 page[EQUIP_ITEM_COLUMNS] = {4, 5, 8, 9, 0, 0};
     Pack_WeaponSpec *twin = &s_weapons[3].spec, *bolt = &s_weapons[1].spec;
     const Pack_WeaponSpec twin_before = *twin, bolt_before = *bolt;
     s_weapons[3].hidden = s_weapons[4].hidden = false;
@@ -672,6 +673,57 @@ static void stands_in_the_loadout(void) {
     *twin = twin_before;
     *bolt = bolt_before;
     s_weapons[3].hidden = s_weapons[4].hidden = true;
+}
+
+/** The melee column has the Warhammer and the swung weapons of the packs. The chosen one takes the place of the Warhammer at every spawn,
+ * and gives it back once the Warhammer is chosen again. */
+static void swings_in_the_loadout(void) {
+    static const s32 swung[EQUIP_ITEM_COLUMNS] = {0, 1, 0, 1, 0, 1}, plain[EQUIP_ITEM_COLUMNS] = {0, 1, 0, 1, 0, 0};
+    static const s32 emptied[EQUIP_ITEM_COLUMNS] = {0, 1, 0, 1, 0, -1};
+    Pack_WeaponSpec *razor = &s_weapons[4].spec;
+    const Pack_WeaponSpec before = *razor;
+    EquipItem item;
+    Test_Check(Equip_ItemCount(EQUIP_MELEE_COLUMN) == 1 && Equip_ItemAt(EQUIP_MELEE_COLUMN, 0, &item) && item.weapon == 0 &&
+                   item.badge == WEAPON_ICON_WARHAMMER && strcmp(item.label, "WARHAMMER") == 0,
+               "without a pack the column has the Warhammer alone");
+    s_weapons[4].hidden = false;
+    Com_Text(razor->slot_group, sizeof razor->slot_group, "melee");
+    razor->rank = PACK_RANK_MELEE;
+    razor->keys = PACK_KEYS_MELEE;
+    Test_Check(Equip_ItemCount(EQUIP_MELEE_COLUMN) == 2 && Equip_ItemCount(2) == 8 && Equip_ItemAt(EQUIP_MELEE_COLUMN, 1, &item) &&
+                   item.weapon == RAZOR && item.badge == Pack_ArsenalPictureOf(RAZOR, PACK_PICTURE_ICON),
+               "a melee weapon of a pack stands in the melee column alone");
+
+    SharedPlayer *player = stand(500.0f);
+    Shared_PlayerSettingsRecord *record = &s_records[0];
+    for (int life = 0; life < 4; life++) {
+        const bool pack = life != 2; /* the Warhammer again, and then the pack weapon once more */
+        Equip_ArmRecord(record, pack ? swung : plain);
+        Test_Check(record->weapons[0] == !pack && record->packWeapons[0] == (pack ? RAZOR : 0), "the record holds one melee weapon");
+        player->slots[0].kind = (s8)record->weapons[0]; /* as the reset of a spawn leaves it */
+        player->slots[0].category = 0;
+        player->selectedWeapon = player->requestedWeapon = 5;
+        PackArms_Arm(player);
+        Test_Check(Weapon_InPlace(player, 0) == (pack ? RAZOR : 0) && Weapon_Melee(player) == (pack ? RAZOR : 0), "the spawn puts it in the melee place");
+        Test_Check((Weapon_PlaceOf(player, 0) == 0) == !pack && (player->slots[0].kind != 0) == !pack, "and nobody holds two");
+    }
+    Equip_ArmRecord(record, emptied);
+    Test_Check(record->weapons[0] == 1 && record->packWeapons[0] == 0, "an empty column leaves the Warhammer");
+
+    /* A bot draws it now and then, and then has no Warhammer. */
+    s_records[0].locked = 1;
+    int swings = 0;
+    for (int i = 0; i < 200; i++) {
+        player->slots[0].kind = 1;
+        player->slots[0].category = 0;
+        PackArms_Arm(player);
+        const bool holds = Weapon_PlaceOf(player, RAZOR) == 0;
+        Test_Check(Weapon_Melee(player) == (holds ? RAZOR : 0), "a bot has one melee weapon too");
+        swings += holds;
+    }
+    Test_Check(swings > 60 && swings < 140, "the Warhammer is as likely as the one of the pack");
+    *razor = before;
+    s_weapons[4].hidden = true;
 }
 
 static void draws(void) {
@@ -883,6 +935,7 @@ int main(void) {
     shares_a_pool();
     comes_back();
     stands_in_the_loadout();
+    swings_in_the_loadout();
     draws();
     stands_before_the_eye();
     tells_the_body();

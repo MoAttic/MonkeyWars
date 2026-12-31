@@ -18,11 +18,13 @@ extern "C" {
 
 enum { PACK_WEAPON_PATH_BYTES = 160, PACK_WEAPON_NAME_BYTES = 65, PACK_WEAPON_JOINTS = 256, PACK_WEAPON_MODES = 2 };
 
-/** The keys of the wheel a weapon goes to: 1 and 2, 5 and 6, 4, and 3 and 7. A weapon of the last two is in no loadout: it lies in
- * the arena. */
-typedef enum Pack_Keys { PACK_KEYS_BULLETS, PACK_KEYS_ENERGY, PACK_KEYS_EXPLOSIVES, PACK_KEYS_POWER, PACK_KEYS_COUNT } Pack_Keys;
+/** The keys of the wheel a weapon goes to: 1 and 2, 5 and 6, 4, 3 and 7, and 0. A weapon of 3 and 7 is in no loadout: it lies in the
+ * arena. One of 0 takes the place of the Warhammer. */
+typedef enum Pack_Keys {
+    PACK_KEYS_BULLETS, PACK_KEYS_ENERGY, PACK_KEYS_EXPLOSIVES, PACK_KEYS_POWER, PACK_KEYS_MELEE, PACK_KEYS_COUNT
+} Pack_Keys;
 
-/** The order of the groups that share keys: that of the game, then the pools, then what is thrown and what is swung. */
+/** The order of the groups that share keys: that of the game, then the pools, then what is thrown. What is swung has a key alone. */
 typedef enum Pack_GroupRank { PACK_RANK_GAME, PACK_RANK_POOL, PACK_RANK_THROWN, PACK_RANK_MELEE } Pack_GroupRank;
 
 /** The first person clips. Those before PACK_VIEW_REQUIRED are in every weapon. */

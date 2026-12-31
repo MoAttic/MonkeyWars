@@ -426,6 +426,8 @@ static s32 Nav_PlaceChoice(AiController *brain, const s32 *ammo, u32 place, bool
     weapon -= 1219;
     if (racked) {
         weapon = Weapon_InPlace(player, (s32)place);
+    } else if (weapon == WEAPON_MELEE_WARHAMMER && Weapon_Melee(player) != weapon) {
+        return -1; /* a melee weapon of a pack took its place */
     }
     if (weapon < 0 || ammo[place] == 0 || Playerai_PlayerHasAmmoForWeapon(player, weapon) == 0) {
 #line 52

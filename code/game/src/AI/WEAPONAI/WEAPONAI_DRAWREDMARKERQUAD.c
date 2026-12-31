@@ -114,7 +114,7 @@ s32 Weaponai_FindNextUsableWeapon(void *player) {
             return weapon;
         }
     }
-    return 0;
+    return Weapon_Melee(actor);
 }
 
 s32 Weaponai_NextAvailableWeapon(SharedPlayer *player) {

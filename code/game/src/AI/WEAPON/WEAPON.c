@@ -325,7 +325,8 @@ s32 Weapon_PickRandomArmedWeapon(void *player) {
             }
         } while (remainingArmedSteps >= 0);
     }
-    return weapon;
+    /* the walk counts the Warhammer, whose place a melee weapon of a pack may have */
+    return weapon == WEAPON_MELEE_WARHAMMER ? Weapon_Melee(player) : weapon;
 }
 
 /* 80231F5C_9.CPP */

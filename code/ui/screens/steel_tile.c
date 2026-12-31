@@ -37,8 +37,7 @@ enum {
     CUT_DEEP = 0x08090B, /* its upper edge */
     CUT_IDLE = 0x24262B, /* the floor of one with no light behind it */
     FOOT_DARK = 0x1C1D21,
-    SELECTOR_FACE = 0x08080A,
-    SELECTOR_AMBER = 0xE09A1C
+    SELECTOR_FACE = 0x08080A
 };
 /** The alpha of the plate of a selector, which the portrait shows through. */
 enum { SELECTOR_ALPHA = 179 };
@@ -123,7 +122,7 @@ void SteelTile_BuildFrame(MwuiCells cells, uint32_t rgb, MwuiNode out[STEEL_FRAM
 static MwuiNode arrow(MwuiCells at, bool after) {
     const float x = after ? at.x + at.w - ARROW_IN - ARROW_WIDE : at.x + ARROW_IN;
     const char *key = after ? UI_ART_INK_ARROW_RIGHT : UI_ART_INK_ARROW_LEFT;
-    return ink(key, (MwuiCells){x, at.y + 0.5f * (at.h - ARROW_HIGH), ARROW_WIDE, ARROW_HIGH}, SELECTOR_AMBER, SOLID);
+    return ink(key, (MwuiCells){x, at.y + 0.5f * (at.h - ARROW_HIGH), ARROW_WIDE, ARROW_HIGH}, STEEL_AMBER, SOLID);
 }
 
 /**

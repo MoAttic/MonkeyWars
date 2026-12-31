@@ -143,7 +143,7 @@ static int parse_use(const char *use, const char *ammo, const char *mode, Pack_W
  */
 static void uses(void) {
     static const struct { const char *use, *ammo, *mode; Pack_Keys keys; Pack_GroupRank rank; Pack_AmmoStore store; } good[] = {
-        {USED("none", "melee", "false"), FREE, SWING, PACK_KEYS_ENERGY, PACK_RANK_MELEE, PACK_AMMO_NONE},
+        {USED("none", "melee", "false"), FREE, SWING, PACK_KEYS_MELEE, PACK_RANK_MELEE, PACK_AMMO_NONE},
         {USED("none", "thrown", "false"), FREE, THROW, PACK_KEYS_ENERGY, PACK_RANK_THROWN, PACK_AMMO_NONE},
         {USED("bullets", "bullets", "true"), FED, SHOOT, PACK_KEYS_BULLETS, PACK_RANK_GAME, PACK_AMMO_BULLETS},
         {USED("energy", "explosives", "false"), FED, SHOOT, PACK_KEYS_EXPLOSIVES, PACK_RANK_GAME, PACK_AMMO_ENERGY},

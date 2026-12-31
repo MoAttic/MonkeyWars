@@ -491,6 +491,20 @@ void PackArms_Supply(SharedPlayer *player, s32 number) {
 }
 
 /**
+ * Gives a player a pack weapon at a spawn, with the rounds it brings. At the melee place it takes the Warhammer away.
+ * @param player The player.
+ * @param number The weapon number.
+ * @param place The place of the wheel.
+ */
+static void arm_place(SharedPlayer *player, s32 number, s32 place) {
+    if (!PackArms_Give(player, number, place))
+        return;
+    if (place == WEAPON_PLACE_MELEE)
+        Weapon_Drop(player, WEAPON_MELEE_WARHAMMER);
+    supply_shared(player, Arms_Of((int)number));
+}
+
+/**
  * Arms a bot from the open weapons of the packs: one for each key of a loadout, or the weapon of the cartridge there, each as
  * likely as any other. A match without pack weapons draws nothing.
  * @param player The bot.
@@ -498,15 +512,16 @@ void PackArms_Supply(SharedPlayer *player, s32 number) {
 static void arm_bot(SharedPlayer *player) {
     extern s32 Graphu64_NextRandom(void);
     static const struct { u8 place; Pack_Keys keys; u32 others; } rows[] = {
-        {1, PACK_KEYS_BULLETS, 4}, {2, PACK_KEYS_BULLETS, 4}, {5, PACK_KEYS_ENERGY, 8}, {6, PACK_KEYS_ENERGY, 8}, {4, PACK_KEYS_EXPLOSIVES, 3}};
+        {1, PACK_KEYS_BULLETS, 4}, {2, PACK_KEYS_BULLETS, 4}, {5, PACK_KEYS_ENERGY, 8}, {6, PACK_KEYS_ENERGY, 8}, {4, PACK_KEYS_EXPLOSIVES, 3},
+        {WEAPON_PLACE_MELEE, PACK_KEYS_MELEE, 1}};
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
         const u32 open = (u32)Pack_ArsenalOpenCount(rows[i].keys);
         if (open == 0)
             continue;
         const u32 drawn = (u32)Graphu64_NextRandom() % (open + rows[i].others);
         const s32 number = drawn < open ? Pack_ArsenalOpen(rows[i].keys, drawn) : -1;
-        if (number >= 0 && Weapon_Info(player, number) == NULL && PackArms_Give(player, number, rows[i].place))
-            supply_shared(player, Arms_Of((int)number));
+        if (number >= 0 && Weapon_Info(player, number) == NULL)
+            arm_place(player, number, rows[i].place);
     }
 }
 
@@ -543,8 +558,8 @@ void PackArms_Arm(SharedPlayer *player) {
         return;
     for (s32 place = 0; place < WEAPON_PLACES; ++place) {
         const s32 number = record->packWeapons[place];
-        if (number >= PACK_WEAPON_FIRST && PackArms_Give(player, number, place))
-            supply_shared(player, Arms_Of((int)number));
+        if (number >= PACK_WEAPON_FIRST)
+            arm_place(player, number, place);
     }
 }
 

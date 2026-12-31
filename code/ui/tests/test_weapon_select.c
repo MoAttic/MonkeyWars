@@ -14,6 +14,7 @@
 #include "../screens/rom_text.h"
 #include "../screens/select_rack.h"
 #include "../screens/select_state.h"
+#include "../screens/steel_tile.h"
 #include "../screens/weapon_select.h"
 #include "../ui_scene.h"
 #include "../ui_screen.h"
@@ -39,8 +40,8 @@ static const char *const k_arms[] = {"turok1:knife", "turok2:raptor_claw", "turo
                                      "turok3:claw",  "turok3:spear",       "turok3:tomahawk", "fixture:zapper"};
 enum { ARMS = sizeof k_arms / sizeof k_arms[0] };
 
-/** The badges of the 15 guns of the cartridge. */
-static const int k_guns[] = {169, 171, 172, 177, 179, 162, 154, 155, 153, 170, 174, 176, 152, 173, 175};
+/** The badges of the 15 guns of the cartridge and of the Warhammer. */
+static const int k_guns[] = {169, 171, 172, 177, 179, 162, 154, 155, 153, 170, 174, 176, 152, 173, 175, WEAPON_ICON_WARHAMMER};
 enum { GUNS = sizeof k_guns / sizeof k_guns[0] };
 
 const char *Pack_ArsenalName(int number) {
@@ -101,11 +102,11 @@ int prompt_strap(const char *words, char *out, size_t capacity) {
 
 /* ---- the page ---------------------------------------------------------------------------------------------------- */
 
-/** Seats players with five items each. The ones before the turn are done. */
+/** Seats players with an item in each column. The ones before the turn are done. */
 static void seat_players(int players, int turn, int column) {
     s_game = (UI_SelectState){0};
     for (int i = 0; i < players; i++) {
-        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = i >= turn, .column = column, .badge = {169, 171, 179, 154, 152}, .item = "SHOTGUN"};
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = i >= turn, .column = column, .badge = {169, 171, 179, 154, 152, WEAPON_ICON_WARHAMMER}, .item = "SHOTGUN"};
     }
 }
 
@@ -217,6 +218,33 @@ static void check_cut(const char *key, int slot) {
     Test_Check(cuts == 3, "a weapon is cut into the steel and nothing lies on it");
 }
 
+/** Counts the boxes of a colour in a slot of the first corner. */
+static int lights_of(int slot, uint32_t rgb) {
+    const MwuiBox *row = box_of(UI_SelectEquipRow(0, slot));
+    int count = 0;
+    for (int i = 0; row && i < s_count; i++) {
+        const MwuiRect at = s_boxes[i].rect;
+        count += s_boxes[i].node->kind == MWUI_FILL && s_boxes[i].node->rgb == rgb && at.y0 >= row->rect.y0 && at.y1 <= row->rect.y1;
+    }
+    return count;
+}
+
+/** The slots of a rack fill its height one under the other, and an icon stands inside its slot in the proportion of its picture, clear of
+ * the light at the foot. */
+static void check_slots(void) {
+    for (int corner = 0; corner < SELECT_CORNERS; corner++) {
+        for (int slot = 0; slot < RACK_ROWS; slot++) {
+            const MwuiCells at = Rack_Slot(corner, slot), icon = Rack_Icon(corner, slot);
+            const float foot = slot + 1 < RACK_ROWS ? Rack_Slot(corner, slot + 1).y : Rack_Slot(corner, 0).y + 82.0f;
+            Test_Check(near(at.y + at.h, foot, 1e-3f), "a slot ends where the next one starts, the last one at the foot of the rack");
+            Test_Check(near(icon.w * 30.0f, icon.h * 78.0f, 1e-2f), "an icon has the proportion of its picture");
+            Test_Check(icon.x > at.x && icon.x + icon.w < at.x + at.w && icon.y > at.y && icon.y + icon.h < at.y + at.h - 2.0f,
+                       "and is clear of the rim and the light");
+        }
+    }
+    Test_Check(UI_SelectEquipRow(SELECT_CORNERS - 1, UI_SELECT_EQUIP_ROWS - 1) < UI_SELECT_ID_EQUIP_DEFAULT, "the rows share no id with DEFAULT");
+}
+
 /** Every weapon is cut into its tile, whoever brings it. A badge of no weapon leaves the steel whole. */
 static void check_icons(void) {
     static const float window[2] = {1920, 1080};
@@ -224,15 +252,16 @@ static void check_icons(void) {
         const int badge = i < GUNS ? k_guns[i] : Pack_ArsenalPictureOf(PACK_WEAPON_FIRST + i - GUNS, PACK_PICTURE_ICON);
         char key[WEAPON_ICON_KEY];
         Test_Check(WeaponIcon_Key(badge, key), "a weapon has a picture");
-        seat_players(1, 0, 1);
-        s_game.loadout[0].badge[0] = -1;
-        s_game.loadout[0].badge[1] = -1;
-        s_game.loadout[0].badge[2] = badge;
-        s_game.loadout[0].badge[3] = -1;
-        s_game.loadout[0].badge[4] = -1;
+        const bool swung = badge == WEAPON_ICON_WARHAMMER || (i >= GUNS && i < GUNS + ARMS - 1);
+        const int column = swung ? UI_SELECT_EQUIP_MELEE : 2;
+        seat_players(1, 0, column);
+        for (int other = 0; other < UI_SELECT_EQUIP_COLUMNS; other++) {
+            s_game.loadout[0].badge[other] = other == column ? badge : -1;
+        }
         solve(window);
-        check_cut(key, 2);
+        check_cut(key, column);
         check_cut(UI_ART_INK_OK, UI_SELECT_EQUIP_COLUMNS);
+        Test_Check(lights_of(column, STEEL_AMBER) == swung, "the light under a melee weapon is amber");
     }
     seat_players(1, 0, 0);
     s_game.loadout[0].badge[2] = 1;
@@ -329,6 +358,7 @@ int main(void) {
     WeaponSelect_Register();
     Test_Check(s_page.owner == UI_SELECT_OWNER_EQUIPMENT && s_page.build && s_page.state == &s_state, "the page registers itself");
     check_layout();
+    check_slots();
     check_icons();
     check_any_slots();
     check_focus();

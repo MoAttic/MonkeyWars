@@ -126,7 +126,8 @@ static WeaponInventory available_weapons(SharedPlayer *actor) {
         const WeaponRow entry = weapon_row(actor, row);
         int at;
         /* The game falls back to weapon zero when the barrel has no melee entry. */
-        if (row && !row_is_filled(entry)) continue;
+        const bool fallback = row == 0 && Weapon_Melee(actor) == 0;
+        if (!fallback && !row_is_filled(entry)) continue;
         if (!weapon_is_selectable(actor, entry.weapon)) continue;
         for (at = inventory.count; at > 0 && inventory.weapon[at - 1] != 0 &&
              Weapon_PlaceOf(actor, inventory.weapon[at - 1]) > entry.place; --at)

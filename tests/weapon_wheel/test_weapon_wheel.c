@@ -578,6 +578,22 @@ static void test_pack_weapon_on_the_wheel(void) {
     assert(actor->requestedWeapon == 710);
     Weapon_Drop(actor, 710);
 
+    /* A melee weapon took the place of the Warhammer: the wheel shows it at 12 o'clock and the cycle has no Warhammer. */
+    setup_player(33);
+    Weapon_Drop(actor, 0);
+    actor->packs[0] = (WeaponHeld){.record = &record, .number = 720, .owned = 1};
+    actor->selectedWeapon = actor->requestedWeapon = 7;
+    g_controllerProfiles[0].pressedButtons = 0x0100U;
+    step_frame();
+    assert(actor->requestedWeapon == 720);
+    step_frame();
+    assert(actor->requestedWeapon == 3);
+    g_controllerProfiles[0].pressedButtons = 0;
+    open_wheel();
+    assert(barrel_of()->m_WeaponList[0].m_Weapon == 720);
+
+    setup_player(34);
+    actor->packs[5] = (WeaponHeld){.record = &record, .number = 700, .owned = 1};
     Weapon_Drop(actor, 700);
     assert(Weapon_PlaceOf(actor, 700) == -1 && Weapon_InPlace(actor, 5) == -1);
     assert(Weapon_Info(actor, 700) == &record); /* the hands still put it away */

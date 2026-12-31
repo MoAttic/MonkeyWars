@@ -17,10 +17,7 @@ extern s32 Player_HasProfileUnlockFlag(u8 *profileBytes, s32 unlockIndex);
 
 extern void Model_SetPreviewModel(void *, s32);
 
-/** The column values of a rack. */
-enum { RACK_COLUMNS = 6 };
-
-/** The panel mode of the three column rack. The free mode has five columns. */
+/** The panel mode of the three column rack. The free mode has every column. */
 enum { RACK_MODE_SHORT = 1 };
 
 /** The item a profile must unlock, and the game flag that opens it to every profile. */
@@ -40,18 +37,18 @@ static EquipmentPanel *rack_panel(s32 player) {
 }
 
 /**
- * Puts a player's column cursor on a column and shows that column's current choice.
+ * Puts a player's column cursor on a column and shows that column's current choice. OK, the place past the columns, shows none.
  * @param player Player slot.
- * @param column Column to select, 0 to 5. Another value or slot changes nothing.
+ * @param column Column to select, 0 to EQUIP_ITEM_COLUMNS. Another value or slot changes nothing.
  */
 void Equip_SelectEquipmentColumn(s32 player, s32 column) {
     EquipmentPanel *panel = rack_panel(player);
 
-    if (panel == nullptr || column < 0 || column >= RACK_COLUMNS) {
+    if (panel == nullptr || column < 0 || column > EQUIP_ITEM_COLUMNS) {
         return;
     }
     panel->selection = column;
-    Equip_ShowEquipChoice(player, column, panel->values[column]);
+    Equip_ShowEquipChoice(player, column, column < EQUIP_ITEM_COLUMNS ? panel->values[column] : -1);
 }
 
 /**
@@ -102,8 +99,9 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
     if (count == 0) {
         return;
     }
-    /* Columns 0 and 1 turn through one list, 2 and 3 through another, and 4 has its own. */
-    const s32 low = category - category % 2, high = category < 4 ? low + 1 : low;
+    /* Columns 0 and 1 turn through one list, 2 and 3 through another, and each of the others has its own. */
+    const bool paired = category < EQUIP_GUN_COLUMNS - 1;
+    const s32 low = paired ? category - category % 2 : category, high = paired ? low + 1 : low;
     const s32 turn = step < 0 ? -1 : 1;
     s32 value = panel->values[category];
     if (value < 0 || value >= count) {
@@ -145,7 +143,7 @@ void Equip_ShowEquipChoice(s32 player, s32 category, s32 choice) {
         return;
     }
     /* The three column rack shows columns 0, 2 and 4 of the free one. */
-    const bool inRack = category >= 0 && category < RACK_COLUMNS;
+    const bool inRack = category >= 0 && category < EQUIP_ITEM_COLUMNS;
     s32 column = -1;
     if (inRack)
         column = panel->mode == RACK_MODE_SHORT ? category * 2 : category;

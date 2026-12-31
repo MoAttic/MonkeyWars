@@ -42,6 +42,7 @@
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "test_check.h"
+#include "ui/weapon_icon.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/options_rows.h"
@@ -1098,7 +1099,7 @@ static void check_match_starts(void) {
         int badge;
         const char *name;
     } items[UI_SELECT_EQUIP_COLUMNS] = {
-        {169, "ASSAULT RIFLE"}, {171, "MAG 60"}, {179, "BOOMERANG"}, {154, "EMACIATOR"}, {152, "GRENADES"}};
+        {169, "ASSAULT RIFLE"}, {171, "MAG 60"}, {179, "BOOMERANG"}, {154, "EMACIATOR"}, {152, "GRENADES"}, {WEAPON_ICON_WARHAMMER, "WARHAMMER"}};
     for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
         Test_Check(act(MWUI_ACT_FOCUS, UI_SelectEquipRow(0, column), 0) == MOTECH_OK, "the cursor walks the rack");
         const UI_SelectLoadout *rack = &shown(UI_SELECT_OWNER_EQUIPMENT)->loadout[0];
@@ -1112,6 +1113,10 @@ static void check_match_starts(void) {
     Test_Check(act(MWUI_ACT_FOCUS, UI_SelectEquipRow(0, UI_SELECT_EQUIP_COLUMNS), 0) == MOTECH_OK &&
                    shown(UI_SELECT_OWNER_EQUIPMENT)->loadout[0].item[0] == '\0',
                "OK names no item");
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SelectEquipRow(0, UI_SELECT_EQUIP_MELEE), 0) == MOTECH_OK && s_badge == 5034 &&
+                   act(MWUI_ACT_ADJUST, UI_SelectEquipRow(0, UI_SELECT_EQUIP_MELEE), 1) == MOTECH_OK &&
+                   panels[0].values[UI_SELECT_EQUIP_MELEE] == 0 && panels[0].values[4] == 0,
+               "the Warhammer turns as a model, and with no pack there is no other melee weapon");
     Test_Check(act(MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 4), 1) == MOTECH_OK && panels[0].values[4] == 1 &&
                    panels[1].values[4] == 0,
                "a loadout column turns");
@@ -1152,7 +1157,7 @@ static void check_match_starts(void) {
     Test_Check(confirm_loadout(1) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS && g_equipmentAndResultsScreen == nullptr && s_blocks == 0,
                "the last confirm opens the match options and releases the loadout");
-    Test_Check(seats[0].weapons[12] == 1 && seats[0].weapons[10] == 0 && seats[0].loadout[12] == 4 && seats[1].weapons[10] == 1 &&
+    Test_Check(seats[0].weapons[0] == 1 && seats[0].loadout[0] == 0 && seats[0].weapons[12] == 1 && seats[0].weapons[10] == 0 && seats[0].loadout[12] == 4 && seats[1].weapons[10] == 1 &&
                    seats[1].weapons[12] == 0,
                "each player takes the chosen loadout into the match");
 
@@ -1671,13 +1676,16 @@ static void check_rack_edges(void) {
 
     screen.panels[0].mode = EQUIP_MODE_FREE;
     s_badge = -5;
-    Equip_SelectEquipmentColumn(0, 6);
+    Equip_SelectEquipmentColumn(0, EQUIP_ITEM_COLUMNS + 1);
     Equip_SelectEquipmentColumn(0, -1);
     Equip_SelectEquipmentColumn(4, 0);
     Equip_CycleEquipmentChoice(4, 1);
     Test_Check(panel->selection == 0 && s_badge == -5, "a column or a player outside the rack is refused");
     Equip_ShowEquipChoice(0, 0, 99);
     Test_Check(s_badge == 0, "a choice outside its table shows no badge");
+    s_badge = -5;
+    Equip_SelectEquipmentColumn(0, EQUIP_ITEM_COLUMNS);
+    Test_Check(panel->selection == EQUIP_ITEM_COLUMNS && s_badge == 0 && Equip_PackWeaponShown(0) == -1, "OK shows no weapon");
 
     screen.panels[0].selection = 9;
     Equip_CycleEquipmentChoice(0, 1);
@@ -1709,13 +1717,13 @@ static void check_rack_edges(void) {
 
 /** The loadout page arms two main guns, two weapons and one heavy weapon. A drawn rack takes any items on the same keys. */
 static void check_arm_rack(void) {
-    static const u8 levels[EQUIP_ITEM_COLUMNS] = {1, 2, 5, 6, 4};
-    static const s32 page[EQUIP_ITEM_COLUMNS] = {3, 0, 7, 1, 2};
-    static const s32 drawn[EQUIP_ITEM_COLUMNS] = {14, 4, 11, 12, 3};
+    static const u8 levels[EQUIP_ITEM_COLUMNS] = {1, 2, 5, 6, 4, 0};
+    static const s32 page[EQUIP_ITEM_COLUMNS] = {3, 0, 7, 1, 2, 0};
+    static const s32 drawn[EQUIP_GUN_COLUMNS] = {14, 4, 11, 12, 3};
     const s32 page_kinds[EQUIP_ITEM_COLUMNS] = {g_loadoutColumnOneItems[3].kind, g_loadoutColumnOneItems[0].kind,
                                                 g_loadoutWeaponItems[7].kind, g_loadoutWeaponItems[1].kind,
-                                                g_loadoutColumnFourItems[2].kind};
-    const s32 drawn_kinds[EQUIP_ITEM_COLUMNS] = {g_loadoutColumnFourItems[2].kind, g_loadoutWeaponItems[0].kind,
+                                                g_loadoutColumnFourItems[2].kind, WEAPON_MELEE_WARHAMMER};
+    const s32 drawn_kinds[EQUIP_GUN_COLUMNS] = {g_loadoutColumnFourItems[2].kind, g_loadoutWeaponItems[0].kind,
                                                  g_loadoutWeaponItems[7].kind, g_loadoutColumnFourItems[0].kind,
                                                  g_loadoutColumnOneItems[3].kind};
     Shared_PlayerSettingsRecord by_page = {0};
@@ -1728,16 +1736,18 @@ static void check_arm_rack(void) {
     for (size_t i = 0; i < sizeof by_page.weapons; i++) {
         owned += by_page.weapons[i] + by_draw.weapons[i];
     }
-    Test_Check(owned == 2 * (EQUIP_ITEM_COLUMNS + 1) && by_page.weapons[0] == 1 && by_draw.weapons[0] == 1,
+    Test_Check(owned == 2 * EQUIP_ITEM_COLUMNS && by_page.weapons[0] == 1 && by_draw.weapons[0] == 1,
                "five weapons beside the first one");
     for (int i = 0; i < EQUIP_ITEM_COLUMNS; i++) {
         Test_Check(by_page.weapons[page_kinds[i]] == 1 && by_page.loadout[page_kinds[i]] == levels[i],
                    "a column of the page arms its own table");
+    }
+    for (int i = 0; i < EQUIP_GUN_COLUMNS; i++) {
         Test_Check(by_draw.weapons[drawn_kinds[i]] == 1 && by_draw.loadout[drawn_kinds[i]] == levels[i],
                    "a drawn item takes the key it was drawn for");
     }
 
-    static const s32 outside[EQUIP_ITEM_COLUMNS] = {-1, EQUIP_ITEMS, INT32_MAX, INT32_MIN, 5};
+    static const s32 outside[EQUIP_GUN_COLUMNS] = {-1, EQUIP_ITEMS, INT32_MAX, INT32_MIN, 5};
     Equip_ArmDrawn(&by_draw, outside);
     owned = 0;
     for (size_t i = 0; i < sizeof by_draw.weapons; i++) {

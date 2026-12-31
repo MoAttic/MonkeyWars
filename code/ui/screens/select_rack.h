@@ -93,8 +93,8 @@ enum { RACK_PAGE_MOST = 1666, RACK_GLASS_LEFT = 90, RACK_GLASS_RIGHT = 195 };
 /** The rows that glass starts and ends at. */
 enum { RACK_GLASS_TOP = 8, RACK_GLASS_FOOT = 212 };
 
-/** The slots of a rack. */
-enum { RACK_ROWS = 6 };
+/** The slots of a rack: five guns, the melee weapon and OK. The picture of the cartridge has six, so the slots share its height. */
+enum { RACK_ROWS = 7 };
 
 /** Where a seat stands. Seats that share a corner share all of it. */
 typedef struct RackCorner {
@@ -158,7 +158,7 @@ BayView Rack_Inner(int seat, RackFit fit);
 MwuiCells Rack_Slot(int seat, int slot);
 
 /**
- * Finds the box of the icon in a rack slot.
+ * Finds the box of the icon in a rack slot, in the proportion of the pictures of the cartridge, clear of the light at the foot.
  * @param seat The seat.
  * @param slot The slot, 0 on top.
  * @return The box.

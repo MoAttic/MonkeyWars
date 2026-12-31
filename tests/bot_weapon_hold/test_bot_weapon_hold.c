@@ -167,6 +167,23 @@ static void leaves_a_hammer(void) {
     Test_Check(serve(), "and goes at once where only a gun reaches");
 }
 
+/** A bot whose Warhammer gave way to a melee weapon of a pack no longer reaches for the Warhammer. */
+static void leaves_the_hammer_behind(void) {
+    static WeaponRecord blade;
+    stand(false, FIRST);
+    s_model.slots[0] = ITEM_BASE + WARHAMMER;
+    s_player.slots[WARHAMMER].category = -1;
+    for (s32 weapon = 1; weapon < WEAPONS; weapon++)
+        s_player.slots[weapon].category = -1;
+    s_player.packs[0] = (WeaponHeld){.record = &blade, .number = PACK, .owned = 1};
+    for (int i = 0; i < CHOICES; i++) {
+        s_brain.swapWait = 0;
+        Nav_SelectAvailableWeapon(&s_brain, s_every);
+        (void)serve();
+        Test_Check(s_player.selectedWeapon != WARHAMMER, "it is not there to draw");
+    }
+}
+
 static void holds_a_pack_weapon(void) {
     for (int rapid = 0; rapid < 2; rapid++) {
         stand(rapid != 0, PACK);
@@ -208,6 +225,7 @@ int main(void) {
     keeps_the_request();
     swaps_as_the_console();
     leaves_a_hammer();
+    leaves_the_hammer_behind();
     holds_a_pack_weapon();
     waits_in_state_fourteen();
     return 0;

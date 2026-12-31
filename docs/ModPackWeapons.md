@@ -25,7 +25,7 @@ An optional field without a value is left out. `null` stands for nothing and is 
 | `muzzle_world` | the end of the barrel of `model_world` |
 | `pickup_pose` | how `model_world` lies at a pickup |
 | `menu_model` | optional, the turning model of the menus, without a skin, else `model_world` |
-| `icon` | the picture of the loadout slot, the weapon wheel, the pause page and the ammunition counter |
+| `icon` | the picture of the weapon wheel, the pause page and the ammunition counter. The loadout slot has its outline cut into steel, so leave the ground around it clear |
 | `alt_icon`, `ammo_icon` | optional, the wheel in the second mode and the picture beside the count, else `icon` |
 | `crosshair` | optional, else the crosshair of the game |
 
@@ -114,15 +114,17 @@ The packs of Turok 1, 2 and 3 use these pools. Name one with the same values to 
 | `slot_group` | Keys |
 |---|---|
 | `bullets` | 1 and 2 |
-| `energy`, `thrown`, `melee` | 5 and 6 |
+| `energy`, `thrown` | 5 and 6 |
+| `melee` | 0 |
 | `explosives` | 4 |
 | `power` | 3 and 7 |
 | the id of a `shared` pool | those of its `fallback_pool` |
 | the id of a `power_pickup` pool | 3 and 7 |
 
-A column of the page shows the weapons of the game first. Those of the packs follow: the group of the game, each pool, `thrown` and
-`melee`. The next and the previous weapon walk the keys in their order. `melee` is for a first mode of the kind `melee`,
-and `thrown` for `projectile`, `homing` and `explosive`.
+A column of the page shows the weapons of the game first. Those of the packs follow: the group of the game, each pool and `thrown`.
+The melee column has the Warhammer and the weapons of `melee`. One of them takes the place of the Warhammer in the match and is what a
+fighter falls back to with no rounds. The next and the previous weapon walk the keys in their order. `melee` is for a first mode of the
+kind `melee`, and `thrown` for `projectile`, `homing` and `explosive`.
 
 A weapon of keys 3 and 7 is in no loadout. It takes turns with the weapon of the game at each weapon pickup of an arena and
 leaves when its rounds are too few for a shot. A weapon of a `power_pickup` pool always takes these keys.

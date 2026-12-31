@@ -93,18 +93,22 @@ static const struct {
     float seam;
 } k_consoles[2] = {{UI_ART_CONSOLE_LEFT, {2, 2, 100, 217}, PAGE_SEAM_LEFT}, {UI_ART_CONSOLE_RIGHT, {182, 2, 100, 217}, PAGE_SEAM_RIGHT}};
 
+/** The plates the archive has for a rack. */
+enum { RACK_PLATES = 6 };
 /** The rack of each corner: its picture, its box, the rows its slots start and end at and the plates that cover them. */
 static const struct {
     const char *art;
     MwuiCells cells;
-    float row[RACK_ROWS + 1];
-    const char *plate[RACK_ROWS];
+    float top, foot;
+    const char *plate[RACK_PLATES];
 } k_racks[SELECT_CORNERS] = {
-    {UI_ART_RACK_LEFT_UPPER, {52, 13, 33, 83}, {13, 27, 40, 53, 67, 81, 95}, UI_ART_PLATES_LEFT_UPPER},
-    {UI_ART_RACK_RIGHT_UPPER, {199, 13, 33, 83}, {13, 27, 40, 53, 67, 81, 95}, UI_ART_PLATES_RIGHT_UPPER},
-    {UI_ART_RACK_LEFT_LOWER, {52, 126, 33, 81}, {126, 139, 153, 166, 180, 194, 208}, UI_ART_PLATES_LEFT_LOWER},
-    {UI_ART_RACK_RIGHT_LOWER, {199, 126, 33, 81}, {126, 139, 153, 166, 180, 194, 208}, UI_ART_PLATES_RIGHT_LOWER},
+    {UI_ART_RACK_LEFT_UPPER, {52, 13, 33, 83}, 13, 95, UI_ART_PLATES_LEFT_UPPER},
+    {UI_ART_RACK_RIGHT_UPPER, {199, 13, 33, 83}, 13, 95, UI_ART_PLATES_RIGHT_UPPER},
+    {UI_ART_RACK_LEFT_LOWER, {52, 126, 33, 81}, 126, 208, UI_ART_PLATES_LEFT_LOWER},
+    {UI_ART_RACK_RIGHT_LOWER, {199, 126, 33, 81}, 126, 208, UI_ART_PLATES_RIGHT_LOWER},
 };
+/** An icon: its size, the rows over it and its middle from the outer edge of the rack on each side. */
+static constexpr float ICON_WIDE = 20.8f, ICON_HIGH = 8.0f, ICON_DOWN = 1.5f, ICON_MIDDLE_LEFT = 18.0f, ICON_MIDDLE_RIGHT = 15.0f;
 
 RackCorner Rack_CornerOf(int seat) {
     const int index = seat % SELECT_CORNERS;
@@ -135,19 +139,21 @@ BayView Rack_Inner(int seat, RackFit fit) {
 
 MwuiCells Rack_Slot(int seat, int slot) {
     const int corner = Rack_CornerOf(seat).index;
-    const float *row = k_racks[corner].row;
     const MwuiCells rack = k_racks[corner].cells;
-    return (MwuiCells){rack.x, row[slot], rack.w, row[slot + 1] - row[slot]};
+    const float high = (k_racks[corner].foot - k_racks[corner].top) / (float)RACK_ROWS;
+    return (MwuiCells){rack.x, k_racks[corner].top + (float)slot * high, rack.w, high};
 }
 
 MwuiCells Rack_Icon(int seat, int slot) {
     const MwuiCells at = Rack_Slot(seat, slot);
-    return (MwuiCells){at.x + (Rack_CornerOf(seat).right ? 2.0f : 5.0f), at.y + 2, 26, 10};
+    const float middle = Rack_CornerOf(seat).right ? ICON_MIDDLE_RIGHT : ICON_MIDDLE_LEFT;
+    return (MwuiCells){at.x + middle - 0.5f * ICON_WIDE, at.y + ICON_DOWN, ICON_WIDE, ICON_HIGH};
 }
 
 void Rack_Cover(Sheet *sheet, int seat, int slot, RackFit fit) {
     const BayView inner = Rack_Inner(seat, fit);
-    Sheet_Put(sheet, &inner, Sheet_Image(k_racks[Rack_CornerOf(seat).index].plate[slot], Rack_Slot(seat, slot), 0));
+    const char *plate = k_racks[Rack_CornerOf(seat).index].plate[slot * RACK_PLATES / RACK_ROWS];
+    Sheet_Put(sheet, &inner, Sheet_Image(plate, Rack_Slot(seat, slot), 0));
 }
 
 /* ---- what stands in a bay --------------------------------------------------------------------------------------- */

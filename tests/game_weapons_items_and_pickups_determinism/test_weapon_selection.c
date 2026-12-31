@@ -46,7 +46,7 @@ static void check_reset(Det *det) {
 }
 
 /** Arms a seat with a drawn rack and resets its weapons, as every spawn and respawn of a local match does. */
-static SharedPlayer *spawn_drawn(const s32 items[EQUIP_ITEM_COLUMNS]) {
+static SharedPlayer *spawn_drawn(const s32 items[EQUIP_GUN_COLUMNS]) {
     SharedPlayer *player = &g_fixPlayers[0];
     Equip_ArmDrawn(&g_fixRecords[0], items);
     fill_classes(player, 7);
@@ -77,10 +77,10 @@ static bool every_drawn_weapon_fires(SharedPlayer *player) {
 
 /* Places of the loadout page: 0 to 3 the main guns, 4 to 11 the energy weapons, 12 to 14 the explosive ones. */
 static void check_drawn_rack_ammo(Det *det) {
-    static const s32 special[EQUIP_ITEM_COLUMNS] = {4, 5, 12, 13, 14};
-    static const s32 bulletsOnly[EQUIP_ITEM_COLUMNS] = {0, 1, 2, 3, -1};
-    static const s32 mixed[EQUIP_ITEM_COLUMNS] = {3, 11, 4, 0, 6};
-    static const s32 page[EQUIP_ITEM_COLUMNS] = {0, 1, 0, 1, 0};
+    static const s32 special[EQUIP_GUN_COLUMNS] = {4, 5, 12, 13, 14};
+    static const s32 bulletsOnly[EQUIP_GUN_COLUMNS] = {0, 1, 2, 3, -1};
+    static const s32 mixed[EQUIP_GUN_COLUMNS] = {3, 11, 4, 0, 6};
+    static const s32 page[EQUIP_ITEM_COLUMNS] = {0, 1, 0, 1, 0, 0};
     SharedPlayer *player = spawn_drawn(special);
 
     Test_Check(ammo_is(player, 0, 100, 5), "energy and explosive weapons bring their own rounds");
@@ -102,7 +102,9 @@ static void check_drawn_rack_ammo(Det *det) {
     Player_ResetPlayerWeapons(player);
     Test_Check(ammo_is(player, 50, 0, 0), "an unmarked seat spawns as before");
     Equip_ArmRecord(&g_fixRecords[0], page);
+    player->slots[0].category = -1; /* a pack melee weapon had the place in the life before */
     Player_ResetPlayerWeapons(player);
+    Test_Check(player->slots[0].kind == 1 && player->slots[0].category == 0, "the Warhammer has its place back");
     Test_Check(ammo_is(player, 50, 0, 0), "a rack of the loadout page spawns with bullets alone");
     (void)spawn_drawn(special);
     player->computerControlled = 1;

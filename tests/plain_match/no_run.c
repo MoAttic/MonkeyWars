@@ -59,11 +59,11 @@ bool TrialsFlow_WeaponOpen(s32 player, s32 weapon) {
     (void)weapon;
     return true;
 }
-void TrialsFlow_ReadRack(s32 player, s32 values[5]) {
+void TrialsFlow_ReadRack(s32 player, s32 values[6]) {
     (void)player;
     (void)values;
 }
-int TrialsFlow_TakeRack(s32 player, const s32 values[5]) {
+int TrialsFlow_TakeRack(s32 player, const s32 values[6]) {
     (void)player;
     (void)values;
     return MOTECH_ERR_NOT_FOUND;

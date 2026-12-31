@@ -51,15 +51,15 @@ extern void Equip_ApplySelectedPlayerLoadouts(void);
 
 struct Shared_PlayerSettingsRecord;
 
-/** Item columns of the free rack: two of the first item table, two of the weapon table and one of the fourth. */
-enum { EQUIP_ITEM_COLUMNS = 5 };
+/** Item columns of the free rack: two of the first item table, two of the weapon table, one of the fourth and the melee weapon. */
+enum { EQUIP_GUN_COLUMNS = 5, EQUIP_MELEE_COLUMN = EQUIP_GUN_COLUMNS, EQUIP_ITEM_COLUMNS };
 
-/** Items of the three tables of the free rack together. */
+/** Guns of the three tables of the free rack together. */
 enum { EQUIP_ITEMS = 15 };
 
 /** An item of a column of the loadout page: a weapon of the cartridge or of a pack. */
 typedef struct EquipItem {
-    s32 badge;         /* the archive record of its picture, or the picture number of a pack weapon */
+    s32 badge;         /* its picture (ui/weapon_icon.h): an archive record, that of the Warhammer or the number of a pack weapon */
     s32 resource;      /* its turning model, 0 for a pack weapon */
     s32 weapon;        /* its weapon number */
     const char *label; /* its name */
@@ -95,8 +95,17 @@ s32 Equip_PackWeaponShown(s32 player);
 int Equip_PackWeapons(void);
 
 /**
- * Gives a seat the weapons of a rack: only the chosen items are owned, each at the level of its column, and item 0 at
- * level 0.
+ * Finds the slot of a Trials run that a column stands for. The melee weapon of a run is in slot 0.
+ * @param column The column, 0 to EQUIP_ITEM_COLUMNS minus one.
+ * @return The slot.
+ */
+static inline s32 Equip_RunSlot(s32 column) {
+    return column == EQUIP_MELEE_COLUMN ? 0 : column + 1;
+}
+
+/**
+ * Gives a seat the weapons of a rack: only the chosen items are owned, each at the level of its column. The Warhammer has level 0
+ * unless the melee column holds a pack weapon, which takes its place.
  * @param record Settings of the seat.
  * @param values Entry of each column in its table. A value that names no entry adds nothing.
  */
@@ -126,9 +135,9 @@ s32 Equip_ColumnEntry(s32 column, s32 weapon);
  * drawn rack, so every spawn brings ammunition for it; any other way of arming a seat clears the mark.
  * @param record Settings of the seat.
  * @param items Places from 0, counted through the first item table, the weapon table, the fourth table and the open pack
- * weapons that join those three tables, in that order. A place outside them adds nothing.
+ * weapons of each column, in that order. A place outside them adds nothing.
  */
-void Equip_ArmDrawn(struct Shared_PlayerSettingsRecord *record, const s32 items[EQUIP_ITEM_COLUMNS]);
+void Equip_ArmDrawn(struct Shared_PlayerSettingsRecord *record, const s32 items[EQUIP_GUN_COLUMNS]);
 
 /**
  * Tells whether a character keeps its own weapons and turns no column.

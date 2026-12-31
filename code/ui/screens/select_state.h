@@ -36,8 +36,10 @@ constexpr int UI_SELECT_SEATS = SELECT_SET;
 constexpr int UI_SELECT_LEVELS = 3;
 /** Costumes of a character the rack of a seat has room for. */
 constexpr int UI_SELECT_COSTUMES = 3;
-/** Equipment columns a player turns: two of the first kind, two weapons and one of the last kind. */
-constexpr int UI_SELECT_EQUIP_COLUMNS = 5;
+/** Equipment columns a player turns: two of the first kind, two weapons, one of the last kind and the melee weapon. */
+constexpr int UI_SELECT_EQUIP_COLUMNS = 6;
+/** The column of the melee weapon. */
+constexpr int UI_SELECT_EQUIP_MELEE = UI_SELECT_EQUIP_COLUMNS - 1;
 /** Rows of the rack a player's loadout cursor walks: the equipment columns, then OK. */
 constexpr int UI_SELECT_EQUIP_ROWS = UI_SELECT_EQUIP_COLUMNS + 1;
 /** Longest text value, with its terminator. */
@@ -55,7 +57,7 @@ enum {
     UI_SELECT_ID_CHARACTER_ROW = 140,    /* + seat: the selector of what is chosen for that seat now, which left and right turn */
     UI_SELECT_ID_CHARACTER_TAKE = 150,   /* + seat: the middle of it, where the pointer takes the choice */
     UI_SELECT_ID_EQUIP_ROW = 200,        /* + UI_SELECT_EQUIP_ROWS * corner + row, see UI_SelectEquipRow */
-    UI_SELECT_ID_EQUIP_DEFAULT = 225,    /* + side, 0 left and 1 right: the DEFAULT button on the strap of that console */
+    UI_SELECT_ID_EQUIP_DEFAULT = 228,    /* + side, 0 left and 1 right: the DEFAULT button on the strap of that console */
     UI_SELECT_ID_EQUIP_VIEW = 230,       /* + corner: the 3D preview box of the character there */
     UI_SELECT_ID_EQUIP_ITEM_VIEW = 240,  /* + corner: the 3D preview box of the item under the cursor there */
     UI_SELECT_ID_EQUIP_ITEM_TURN = 245,  /* + corner: the turning model of that item, a choice for the pointer */
@@ -66,6 +68,10 @@ enum {
     UI_SELECT_ID_RING_NEXT = 391,        /* the tab that turns it one column on */
     UI_SELECT_ID_PACK_CELL = 400         /* + place in the cast: the portrait of a pack character */
 };
+
+static_assert(UI_SELECT_ID_EQUIP_ROW + UI_SELECT_EQUIP_ROWS * SELECT_CORNERS <= UI_SELECT_ID_EQUIP_DEFAULT &&
+                  UI_SELECT_ID_EQUIP_DEFAULT + 2 <= UI_SELECT_ID_EQUIP_VIEW,
+              "no two ids of the equipment screen are the same");
 
 /**
  * The row id of a slot of the rack in a corner.
@@ -136,7 +142,7 @@ typedef struct UI_SelectLoadout {
     bool choosing;
     bool fixed;                          /* the character keeps its own weapons and has no item to turn */
     int column;                          /* the column under the cursor, UI_SELECT_EQUIP_COLUMNS for OK */
-    int badge[UI_SELECT_EQUIP_COLUMNS];  /* the archive record of each item's badge, -1 for a free slot */
+    int badge[UI_SELECT_EQUIP_COLUMNS];  /* the badge of each item (weapon_icon.h), -1 for a free slot */
     char item[UI_SELECT_TEXT];           /* the name of the item under the cursor, empty on OK */
 } UI_SelectLoadout;
 

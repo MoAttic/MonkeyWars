@@ -41,7 +41,7 @@ static const struct {
     Pack_Keys keys;
 } GROUPS[] = {{"bullets", PACK_RANK_GAME, PACK_KEYS_BULLETS}, {"energy", PACK_RANK_GAME, PACK_KEYS_ENERGY},
               {"explosives", PACK_RANK_GAME, PACK_KEYS_EXPLOSIVES}, {"power", PACK_RANK_GAME, PACK_KEYS_POWER},
-              {"thrown", PACK_RANK_THROWN, PACK_KEYS_ENERGY}, {"melee", PACK_RANK_MELEE, PACK_KEYS_ENERGY}};
+              {"thrown", PACK_RANK_THROWN, PACK_KEYS_ENERGY}, {"melee", PACK_RANK_MELEE, PACK_KEYS_MELEE}};
 
 /** What a refusal calls the parts of a view. */
 static const struct ViewNames {

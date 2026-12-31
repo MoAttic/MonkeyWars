@@ -11,6 +11,7 @@
 #include "PORT/QUICKMATCH.H"
 #include "TYPES.H"
 #include "assets/pack_arsenal.h"
+#include "ui/weapon_icon.h"
 
 /** The weapons a player record holds. */
 enum { LOAD_WEAPONS = 22 };
@@ -61,8 +62,12 @@ void Equip_LoadEquipmentSelections(s32 player) {
     }
 }
 
-/** Level the item of each column of the free rack takes. Level 1 is in hand when a match starts. */
-static const u8 k_columnLevels[EQUIP_ITEM_COLUMNS] = {1, 2, 5, 6, 4};
+/** Level the item of each column of the free rack takes. Level 1 is in hand when a match starts, and level 0 is the melee weapon. */
+static const u8 k_columnLevels[EQUIP_ITEM_COLUMNS] = {1, 2, 5, 6, 4, 0};
+static_assert(sizeof((EquipmentPanel *)0)->values == EQUIP_ITEM_COLUMNS * sizeof(s32), "a panel has a value for every column");
+
+/** The melee weapon of the cartridge that every fighter may carry. It turns as the model of its reward, as the guns do. */
+static const EquipEntry k_meleeItems[] = {{WEAPON_ICON_WARHAMMER, 5034, WEAPON_MELEE_WARHAMMER, "WARHAMMER"}};
 
 /** One item table of the free rack. */
 typedef struct LoadTable {
@@ -70,23 +75,25 @@ typedef struct LoadTable {
     s32 count;
 } LoadTable;
 
-enum { LOAD_TABLE_MAIN, LOAD_TABLE_WEAPON, LOAD_TABLE_FOURTH, LOAD_TABLES };
+/** The tables. Those before LOAD_GUN_TABLES hold the guns, which a drawn rack is dealt from. */
+enum { LOAD_TABLE_MAIN, LOAD_TABLE_WEAPON, LOAD_TABLE_FOURTH, LOAD_GUN_TABLES, LOAD_TABLE_MELEE = LOAD_GUN_TABLES, LOAD_TABLES };
 
 static const LoadTable k_tables[LOAD_TABLES] = {
     [LOAD_TABLE_MAIN] = {g_loadoutColumnOneItems, sizeof g_loadoutColumnOneItems / sizeof g_loadoutColumnOneItems[0]},
     [LOAD_TABLE_WEAPON] = {g_loadoutWeaponItems, sizeof g_loadoutWeaponItems / sizeof g_loadoutWeaponItems[0]},
     [LOAD_TABLE_FOURTH] = {g_loadoutColumnFourItems,
                            sizeof g_loadoutColumnFourItems / sizeof g_loadoutColumnFourItems[0]},
+    [LOAD_TABLE_MELEE] = {k_meleeItems, sizeof k_meleeItems / sizeof k_meleeItems[0]},
 };
 
 static_assert((sizeof g_loadoutColumnOneItems + sizeof g_loadoutWeaponItems + sizeof g_loadoutColumnFourItems) /
                       sizeof(EquipEntry) ==
                   EQUIP_ITEMS,
-              "the three tables hold every item of the loadout page");
+              "the three tables hold every gun of the loadout page");
 
 /** Table each column of the free rack chooses from. */
 static const u8 k_columnTables[EQUIP_ITEM_COLUMNS] = {LOAD_TABLE_MAIN, LOAD_TABLE_MAIN, LOAD_TABLE_WEAPON,
-                                                      LOAD_TABLE_WEAPON, LOAD_TABLE_FOURTH};
+                                                      LOAD_TABLE_WEAPON, LOAD_TABLE_FOURTH, LOAD_TABLE_MELEE};
 
 const EquipEntry *Equip_ColumnItem(s32 column, s32 entry) {
     const LoadTable *table = &k_tables[k_columnTables[column]];
@@ -103,9 +110,10 @@ s32 Equip_ColumnEntry(s32 column, s32 weapon) {
     return -1;
 }
 
-/** The keys of the pack weapons that join each table. The tables hold one ammunition store of the game each. */
+/** The keys of the pack weapons that join each table. The tables of guns hold one ammunition store of the game each. */
 static const Pack_Keys k_tableKeys[LOAD_TABLES] = {
-    [LOAD_TABLE_MAIN] = PACK_KEYS_BULLETS, [LOAD_TABLE_WEAPON] = PACK_KEYS_ENERGY, [LOAD_TABLE_FOURTH] = PACK_KEYS_EXPLOSIVES};
+    [LOAD_TABLE_MAIN] = PACK_KEYS_BULLETS, [LOAD_TABLE_WEAPON] = PACK_KEYS_ENERGY, [LOAD_TABLE_FOURTH] = PACK_KEYS_EXPLOSIVES,
+    [LOAD_TABLE_MELEE] = PACK_KEYS_MELEE};
 
 /** Counts the open pack weapons that join a table. */
 static s32 open_weapons(s32 table) {
@@ -179,8 +187,9 @@ s32 Equip_PackWeaponShown(s32 player) {
         return -1;
     }
     const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
+    const bool turns = panel->mode == EQUIP_MODE_FREE && panel->selection >= 0 && panel->selection < EQUIP_ITEM_COLUMNS;
     EquipItem item;
-    if (panel->mode != EQUIP_MODE_FREE || !Equip_ItemAt(panel->selection, panel->values[panel->selection], &item)) {
+    if (!turns || !Equip_ItemAt(panel->selection, panel->values[panel->selection], &item)) {
         return -1;
     }
     return item.weapon >= PACK_WEAPON_FIRST ? item.weapon : -1;
@@ -205,22 +214,26 @@ static void disarm(Shared_PlayerSettingsRecord *record) {
     record->drawnRack = 0;
 }
 
-/** Gives a seat a weapon at the level of a column. A number that is no weapon of a loadout adds nothing. */
+/** Gives a seat a weapon at the level of a column. A pack weapon of level 0 takes the place of the Warhammer. A number that is no
+ * weapon of a loadout adds nothing. */
 static void own_weapon(Shared_PlayerSettingsRecord *record, s32 weapon, s32 column) {
     if (weapon > 0 && weapon < LOAD_WEAPONS) {
         record->weapons[weapon] = 1;
         record->loadout[weapon] = k_columnLevels[column];
     } else if (weapon >= PACK_WEAPON_FIRST) {
         record->packWeapons[k_columnLevels[column]] = (s16)weapon;
+        if (column == EQUIP_MELEE_COLUMN) {
+            record->weapons[WEAPON_MELEE_WARHAMMER] = 0;
+        }
     }
 }
 
-/** The weapon at a place counted through the three tables and then through the open pack weapons that join them. */
+/** The weapon at a place counted through the tables of guns and then through the open pack weapons of every column. */
 static s32 drawn_weapon(s32 place) {
     if (place < 0) {
         return -1;
     }
-    for (s32 table = 0; table < LOAD_TABLES; table++) {
+    for (s32 table = 0; table < LOAD_GUN_TABLES; table++) {
         if (place < k_tables[table].count) {
             return k_tables[table].items[place].kind;
         }
@@ -246,10 +259,10 @@ void Equip_ArmRecord(Shared_PlayerSettingsRecord *record, const s32 values[EQUIP
     }
 }
 
-void Equip_ArmDrawn(Shared_PlayerSettingsRecord *record, const s32 items[EQUIP_ITEM_COLUMNS]) {
+void Equip_ArmDrawn(Shared_PlayerSettingsRecord *record, const s32 items[EQUIP_GUN_COLUMNS]) {
     disarm(record);
     record->drawnRack = 1;
-    for (s32 column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
+    for (s32 column = 0; column < EQUIP_GUN_COLUMNS; column++) {
         own_weapon(record, drawn_weapon(items[column]), column);
     }
 }

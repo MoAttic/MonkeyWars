@@ -364,7 +364,7 @@ static void play_bays(int players) {
     g_seamScreenTop = UI_SELECT_OWNER_EQUIPMENT;
     draw_second();
     for (int i = 0; i < players; i++) {
-        for (int column = 0; column < 5; column++) {
+        for (int column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
             Equip_SelectEquipmentColumn(i, column);
             Equip_CycleEquipmentChoice(i, i % 2 ? -1 : 1);
         }

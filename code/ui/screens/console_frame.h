@@ -17,8 +17,8 @@
 extern "C" {
 #endif
 
-/** The most badges the upper bay shows, the slots of a rack less the one of its OK. */
-enum { CONSOLE_FRAME_BADGES = 5 };
+/** The most badges the upper bay shows, one for each slot of its rack: five guns and a melee weapon of a pack. */
+enum { CONSOLE_FRAME_BADGES = 6 };
 
 /** The most fighters the bays of a console hold. */
 enum { CONSOLE_FRAME_FIGHTERS = 2 };

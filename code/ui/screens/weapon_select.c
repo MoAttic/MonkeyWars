@@ -23,8 +23,8 @@ static_assert(UI_SELECT_EQUIP_ROWS == RACK_ROWS, "every row has a slot of the ra
 
 /* ---- the rack --------------------------------------------------------------------------------------------------- */
 
-/** The lights of the ammunition under the tiles of a rack, column by column: bullets, energy and explosives, as 0xRRGGBB. */
-static const uint32_t k_ammunition[UI_SELECT_EQUIP_COLUMNS] = {0x5C93D6, 0x5C93D6, 0x74B84E, 0x74B84E, 0xD0603C};
+/** The lights under the tiles of a rack, column by column: bullets, energy, explosives and the melee weapon, as 0xRRGGBB. */
+static const uint32_t k_ammunition[UI_SELECT_EQUIP_COLUMNS] = {0x5C93D6, 0x5C93D6, 0x74B84E, 0x74B84E, 0xD0603C, STEEL_AMBER};
 /** The darkness over the bay of a player who waits for the turn. */
 enum { WAITING_DIM = 150 };
 
@@ -37,7 +37,7 @@ typedef struct WeaponRack {
 } WeaponRack;
 
 /**
- * Adds the tile of a slot: the shape of the weapon cut into steel over the light of its ammunition, whoever brings the weapon. The one
+ * Adds the tile of a slot: the shape of the weapon cut into steel over the light of its column, whoever brings the weapon. The one
  * under the cursor is framed in the colour of the player.
  * @param sheet The sheet.
  * @param rack The rack.

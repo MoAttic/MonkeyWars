@@ -111,7 +111,7 @@ const char *TrialsFlow_Theme(void);
 int TrialsFlow_MapAction(const MwuiAction *action);
 
 /**
- * Reads the pictures of the weapons a player of the run carries into the next match. The record of the seat is armed only as that
+ * Reads the pictures of the guns a player of the run carries into the next match. The record of the seat is armed only as that
  * match starts, so every page before it reads the run.
  * @param player The player.
  * @param badges Receives the pictures.
@@ -127,14 +127,14 @@ bool TrialsFlow_WeaponOpen(s32 player, s32 weapon);
  * Shows in the chooser what a player carries.
  * @param values Receives the entry of each column, -1 for an empty one and for every one outside a run.
  */
-void TrialsFlow_ReadRack(s32 player, s32 values[5]);
+void TrialsFlow_ReadRack(s32 player, s32 values[6]);
 
 /**
  * Takes the rack a player chose.
  * @param values The entry of each column, below 0 for an empty one.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a rack the run refuses.
  */
-int TrialsFlow_TakeRack(s32 player, const s32 values[5]);
+int TrialsFlow_TakeRack(s32 player, const s32 values[6]);
 
 /** Keeps the run with the racks it took and closes the weapon chooser, so the map stands again. */
 int TrialsFlow_AfterRacks(void);

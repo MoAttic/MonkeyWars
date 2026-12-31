@@ -21,6 +21,9 @@ enum { STEEL_TILE_NODES = STEEL_PLATE_NODES + 4 };
 /* its plate, a plate and a number for each tile, the frame of the picked one and two arrows */
 enum { STEEL_SELECTOR_NODES = 1 + STEEL_SELECTOR_TILES * (STEEL_PLATE_NODES + 1) + STEEL_FRAME_NODES + 2 };
 
+/** The amber of the arrows of a selector and of the light under a melee weapon, as 0xRRGGBB. */
+enum { STEEL_AMBER = 0xE09A1C };
+
 /** The faces a plate has. */
 typedef enum SteelFace { STEEL_FACE_IDLE, STEEL_FACE_LIT } SteelFace;
 

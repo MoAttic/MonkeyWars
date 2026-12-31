@@ -131,7 +131,7 @@ static void arm_players(const TrialsRun *run) {
             TrialsMatch_ArmOwn(record);
         } else {
             for (int column = 0; column < EQUIP_ITEM_COLUMNS; column++) {
-                rack[column] = Equip_ColumnEntry(column, seat->weapon[column + 1]);
+                rack[column] = Equip_ColumnEntry(column, seat->weapon[Equip_RunSlot(column)]);
             }
             Equip_ArmRecord(record, rack);
         }

@@ -143,7 +143,7 @@ enum { QUICKMATCH_ARENA_LISTS = 4 };
 static const int s_quickmatchLists[QUICKMATCH_ARENA_LISTS] = {QUICK_MATCH_KIND_FRAG_TAG, QUICK_MATCH_KIND_CTF,
                                                               QUICK_MATCH_KIND_INDIVIDUAL, QUICK_MATCH_KIND_TEAM};
 
-static_assert((int)EQUIP_ITEMS == (int)CL_QUICK_RACK_POOL && (int)EQUIP_ITEM_COLUMNS == (int)CL_QUICK_RACK_WEAPONS,
+static_assert((int)EQUIP_ITEMS == (int)CL_QUICK_RACK_POOL && (int)EQUIP_GUN_COLUMNS == (int)CL_QUICK_RACK_WEAPONS,
               "a drawn rack names the items of the loadout page");
 
 /* The entries of an arena list the player can pick. Entry 0 is the list's own heading. */

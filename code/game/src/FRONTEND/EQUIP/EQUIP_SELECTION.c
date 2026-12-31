@@ -33,7 +33,7 @@ static constexpr s32 EQUIP_CHARACTER_CLASS = 11;
 /** Weapon slots a character definition lists. */
 static constexpr s32 EQUIP_CHARACTER_SLOTS = 8;
 /** The place of the cursor past the item columns, on OK. */
-static constexpr s32 EQUIP_COLUMN_OK = 5;
+static constexpr s32 EQUIP_COLUMN_OK = EQUIP_ITEM_COLUMNS;
 
 extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
 

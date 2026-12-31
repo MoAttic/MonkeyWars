@@ -4,6 +4,7 @@
 #include "level/level_build.h"
 
 #include <math.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -263,7 +264,7 @@ static void put_sections(Level *level, const LevelSource *source, const R_Rig *a
     put_empty_leaves(&sections[LEVEL_LINKS], links, 4);
 
     char title[sizeof level->arena->title] = {0};
-    (void)snprintf(title, sizeof title, "%s", level->arena->title);
+    say(title, sizeof title, "%s", level->arena->title);
     Level_Put(&sections[LEVEL_TITLE], title, sizeof title);
 
     uint32_t zeros[6] = {0};
@@ -271,6 +272,17 @@ static void put_sections(Level *level, const LevelSource *source, const R_Rig *a
     Level_Put(&header, zeros, sizeof zeros);
     Level_Directory(&sections[LEVEL_VISIBILITY], &header, 1);
     Level_BytesFree(&header);
+}
+
+/** Formats a text into a buffer of the caller, cut where it does not fit. */
+[[gnu::format(printf, 3, 4)]] static void say(char *out, size_t capacity, const char *format, ...);
+
+static void say(char *out, size_t capacity, const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    if (vsnprintf(out, capacity, format, args) < 0 && capacity)
+        out[0] = '\0';
+    va_end(args);
 }
 
 /**
@@ -291,7 +303,7 @@ static int build(Level *level, MoTechVfs *vfs, char *why, size_t capacity) {
     if (status == MOTECH_OK)
         status = Pack_OverlayLoadAuthentic(vfs, level->arena->level, &authentic);
     if (status != MOTECH_OK) {
-        (void)snprintf(why, capacity, "%s: lights.json and atmosphere.json did not load, status %d",
+        say(why, capacity, "%s: lights.json and atmosphere.json did not load, status %d",
                        directory, status);
         return status;
     }
@@ -302,7 +314,7 @@ static int build(Level *level, MoTechVfs *vfs, char *why, size_t capacity) {
         return status;
     status = LevelMesh_Create(&level->file, &level->mesh);
     if (status != MOTECH_OK) {
-        (void)snprintf(why, capacity, "%s: the collision mesh did not build, status %d", directory,
+        say(why, capacity, "%s: the collision mesh did not build, status %d", directory,
                        status);
         return status;
     }
@@ -317,7 +329,7 @@ static int build(Level *level, MoTechVfs *vfs, char *why, size_t capacity) {
     put_sections(level, &source, &authentic);
     for (int i = 0; i < LEVEL_PARTS; ++i)
         if (level->sections[i].failed) {
-            (void)snprintf(why, capacity, "%s: no memory for section %d", directory, i);
+            say(why, capacity, "%s: no memory for section %d", directory, i);
             return MOTECH_ERR_NOMEM;
         }
     return MOTECH_OK;
@@ -336,13 +348,13 @@ int Level_Open(MoTechVfs *vfs, uint32_t id, Level **out, char *why, size_t capac
     *out = nullptr;
     const Pack_Arena *arena = Pack_ArenaByLevel(id);
     if (!arena || arena->hidden) {
-        (void)snprintf(why, capacity, "level %u: %s", (unsigned)id,
+        say(why, capacity, "level %u: %s", (unsigned)id,
                        arena ? "the arena is hidden, it did not load" : "no pack holds this arena");
         return MOTECH_ERR_NOT_FOUND;
     }
     Level *level = calloc(1, sizeof *level);
     if (!level) {
-        (void)snprintf(why, capacity, "%s: no memory for the arena", arena->directory);
+        say(why, capacity, "%s: no memory for the arena", arena->directory);
         return MOTECH_ERR_NOMEM;
     }
     level->arena = arena;

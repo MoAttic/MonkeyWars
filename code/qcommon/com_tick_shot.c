@@ -24,7 +24,8 @@ bool Com_TickTrackParse(const char *text, Com_TickTrack *track) {
             if (tick > COM_TICK_SHOT_LAST)
                 return false;
         }
-        if (at == first || out.count == COM_TICK_SHOT_MAX || (out.count && tick <= out.ticks[out.count - 1]))
+        const bool late = out.count && tick <= out.ticks[out.count - 1];
+        if (at == first || out.count == COM_TICK_SHOT_MAX || late)
             return false;
         out.ticks[out.count++] = tick;
         if (*at == ',' && at[1])

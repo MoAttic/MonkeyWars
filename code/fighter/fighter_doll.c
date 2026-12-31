@@ -939,6 +939,15 @@ static int begin(FighterDoll *doll, const MoTechPose *animation, MoTechVec3 feet
     return FighterDoll_Middle(doll, &doll->died);
 }
 
+/* The drive strength of each bone from its share of the blend. Legs that stay stiff would hold the body up on their own,
+ * so they give way as its weight comes back. */
+static void stiffen(const Pack_Fighter *source, const bool *bears, float *strengths) {
+    for (uint32_t i = 0; i < source->bone_count; i++) {
+        const float held = bears[i] ? RagdollHandoff_Grip(strengths[i]) : strengths[i];
+        strengths[i] = held * source->bones[i].strength;
+    }
+}
+
 int FighterDoll_Drive(FighterDoll *doll, const MoTechPose *animation, MoTechVec3 feet, size_t joint_count) {
     if (doll == nullptr || animation == nullptr || joint_count != doll->source->joint_count) {
         return MOTECH_ERR_INVALID;
@@ -971,11 +980,7 @@ int FighterDoll_Drive(FighterDoll *doll, const MoTechPose *animation, MoTechVec3
     if (status != MOTECH_OK) {
         return status;
     }
-    for (uint32_t i = 0; i < source->bone_count; i++) {
-        /* legs that stay stiff would hold the body up on their own, so they give way as its weight comes back */
-        const float held = bears[i] ? RagdollHandoff_Grip(strengths[i]) : strengths[i];
-        strengths[i] = held * source->bones[i].strength;
-    }
+    stiffen(source, bears, strengths);
     bone_turns(source, animation, targets);
     const MoTechRagdollDrive drive = {targets,     strengths,           source->bone_count,
                                       BLEND.hertz, BLEND.damping_ratio, BLEND.max_torque};

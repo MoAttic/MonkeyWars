@@ -19,7 +19,8 @@ static void say(const Com_MatchConsole *match, const char *format, ...) {
     char line[LINE];
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(line, sizeof line, format, args);
+    if (vsnprintf(line, sizeof line, format, args) < 0)
+        line[0] = '\0';
     va_end(args);
     motech_console_print(match->console, line);
 }
@@ -375,6 +376,12 @@ static void demo_command(MoTechConsole *console, void *user, int argc, const cha
         say(match, "demo: %s", err[0] ? err : "couldn't start the demo");
 }
 
+/** Gives the caller the reason of a refusal. */
+static void refuse_with(char *err, size_t err_size, const char *reason) {
+    if (snprintf(err, err_size, "%s", reason) < 0 && err_size)
+        err[0] = '\0';
+}
+
 /**
  * Runs the demo arguments on the pending spec and hands the result to the start callback.
  *
@@ -390,7 +397,7 @@ bool Com_MatchConsoleDemo(Com_MatchConsole *match, int argc, const char *const *
     if (!Com_MatchSpecDemoArgs(&work, argc, argv, err, err_size))
         return false;
     if (!match->start) {
-        (void)snprintf(err, err_size, "no game is running");
+        refuse_with(err, err_size, "no game is running");
         return false;
     }
     return match->start(match->context, &work, err, err_size);
@@ -447,14 +454,14 @@ bool Com_MatchConsoleTrial(Com_MatchConsole *match, bool boss, int argc, const c
                            size_t err_size) {
     Com_TrialSpec spec;
     if (argc < 1 || argc > 2) {
-        (void)snprintf(err, err_size, "takes a target and an optional character");
+        refuse_with(err, err_size, "takes a target and an optional character");
         return false;
     }
     const char *character = argc > 1 ? argv[1] : nullptr;
     if (!Com_TrialSpecParse(&spec, boss, argv[0], character, err, err_size))
         return false;
     if (!match->start_trial) {
-        (void)snprintf(err, err_size, "no game is running");
+        refuse_with(err, err_size, "no game is running");
         return false;
     }
     return match->start_trial(match->context, &spec, err, err_size);

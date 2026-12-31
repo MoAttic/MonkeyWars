@@ -38,7 +38,8 @@ uint32_t LevelRoot_End(void) {
 }
 
 static int refuse(char *why, size_t capacity, const char *where, const char *reason) {
-    (void)snprintf(why, capacity, "%s: %s", where, reason);
+    if (snprintf(why, capacity, "%s: %s", where, reason) < 0 && capacity)
+        why[0] = '\0';
     return MOTECH_ERR_INVALID;
 }
 
@@ -67,9 +68,15 @@ static bool vec3(const Com_Json *value, float out[3]) {
     return true;
 }
 
+static bool ordered(const float low[3], const float high[3]) {
+    const bool flat = low[0] <= high[0] && low[1] <= high[1];
+    return flat && low[2] <= high[2];
+}
+
 static bool box(const Com_Json *value, float low[3], float high[3]) {
-    return only(value, "low high ") && vec3(Com_JsonMember(value, "low"), low) &&
-           vec3(Com_JsonMember(value, "high"), high) && low[0] <= high[0] && low[1] <= high[1] && low[2] <= high[2];
+    const bool corners = only(value, "low high ") && vec3(Com_JsonMember(value, "low"), low) &&
+                         vec3(Com_JsonMember(value, "high"), high);
+    return corners && ordered(low, high);
 }
 
 /* Reads the flag and the bases of Capture the Flag. An arena has both or none. */
@@ -89,23 +96,16 @@ static const char *capture_read(const Com_Json *root, LevelSpawns *out) {
     return nullptr;
 }
 
-/* Fills out from a parsed document and returns null, or returns what is wrong with it. */
-static const char *spawns_read(const Com_Json *root, LevelSpawns *out) {
-    static const char *const kinds[] = {"health", "ammo", "weapon"}; /* in the order of LevelPickupKind */
-    if (!only(root, "schema bounds starts items kill flag bases ")) return "is no object of motech.spawns/1";
-    const char *schema = Com_JsonGetString(Com_JsonMember(root, "schema"), nullptr);
-    if (!schema || strcmp(schema, "motech.spawns/1") != 0) return "the schema is not motech.spawns/1";
-    if (!box(Com_JsonMember(root, "bounds"), out->low, out->high)) return "bad bounds";
-    const Com_Json *starts = Com_JsonMember(root, "starts");
-    const Com_Json *items = Com_JsonMember(root, "items");
-    const Com_Json *kills = Com_JsonMember(root, "kill");
+/* What is wrong with the three lists of a document, null for sound ones. */
+static const char *lists_fault(const Com_Json *starts, const Com_Json *items, const Com_Json *kills) {
     if (!Com_JsonIsArray(starts) || !Com_JsonIsArray(items) || !Com_JsonIsArray(kills)) return "a list is missing";
     if (Com_JsonSize(starts) < 6 || Com_JsonSize(starts) > LEVEL_ROOT_STARTS) return "needs 6 to 64 starts";
     if (Com_JsonSize(items) > LEVEL_ROOT_ITEMS) return "more than 256 items";
     if (Com_JsonSize(kills) > LEVEL_ROOT_KILLS) return "more than 32 kill boxes";
-    out->start_count = (uint32_t)Com_JsonSize(starts);
-    out->item_count = (uint32_t)Com_JsonSize(items);
-    out->kill_count = (uint32_t)Com_JsonSize(kills);
+    return nullptr;
+}
+
+static const char *starts_read(const Com_Json *starts, LevelSpawns *out) {
     for (uint32_t i = 0; i < out->start_count; i++) {
         const Com_Json *row = Com_JsonAt(starts, i);
         if (!only(row, "position yaw ") || !vec3(Com_JsonMember(row, "position"), out->starts[i].position) ||
@@ -113,13 +113,18 @@ static const char *spawns_read(const Com_Json *root, LevelSpawns *out) {
             return "bad start";
         }
     }
+    return nullptr;
+}
+
+static const char *items_read(const Com_Json *items, LevelSpawns *out) {
+    static const char *const kinds[] = {"health", "ammo", "weapon"}; /* in the order of LevelPickupKind */
     for (uint32_t i = 0; i < out->item_count; i++) {
         const Com_Json *row = Com_JsonAt(items, i);
         LevelSpawnItem *item = &out->items[i];
         const char *kind = Com_JsonGetString(Com_JsonMember(row, "kind"), nullptr);
-        if (!only(row, "kind name position seconds ") || !kind ||
-            !vec3(Com_JsonMember(row, "position"), item->position) ||
-            !number(Com_JsonMember(row, "seconds"), &item->seconds) || item->seconds < 0) {
+        const bool named = only(row, "kind name position seconds ") && kind;
+        const bool placed = named && vec3(Com_JsonMember(row, "position"), item->position);
+        if (!placed || !number(Com_JsonMember(row, "seconds"), &item->seconds) || item->seconds < 0) {
             return "bad item";
         }
         size_t k = 0;
@@ -127,6 +132,26 @@ static const char *spawns_read(const Com_Json *root, LevelSpawns *out) {
         if (k == 3) return "an item kind that this game has no item for";
         item->kind = (LevelPickupKind)k;
     }
+    return nullptr;
+}
+
+/* Fills out from a parsed document and returns null, or returns what is wrong with it. */
+static const char *spawns_read(const Com_Json *root, LevelSpawns *out) {
+    if (!only(root, "schema bounds starts items kill flag bases ")) return "is no object of motech.spawns/1";
+    const char *schema = Com_JsonGetString(Com_JsonMember(root, "schema"), nullptr);
+    if (!schema || strcmp(schema, "motech.spawns/1") != 0) return "the schema is not motech.spawns/1";
+    if (!box(Com_JsonMember(root, "bounds"), out->low, out->high)) return "bad bounds";
+    const Com_Json *starts = Com_JsonMember(root, "starts");
+    const Com_Json *items = Com_JsonMember(root, "items");
+    const Com_Json *kills = Com_JsonMember(root, "kill");
+    const char *fault = lists_fault(starts, items, kills);
+    if (fault) return fault;
+    out->start_count = (uint32_t)Com_JsonSize(starts);
+    out->item_count = (uint32_t)Com_JsonSize(items);
+    out->kill_count = (uint32_t)Com_JsonSize(kills);
+    fault = starts_read(starts, out);
+    if (!fault) fault = items_read(items, out);
+    if (fault) return fault;
     for (uint32_t i = 0; i < out->kill_count; i++) {
         if (!box(Com_JsonAt(kills, i), out->kills[i].low, out->kills[i].high)) return "bad kill box";
     }
@@ -137,7 +162,8 @@ int LevelRoot_Spawns(MoTechVfs *vfs, const char *directory, LevelSpawns *out, ch
     char path[192];
     void *text = nullptr;
     size_t size = 0;
-    (void)snprintf(path, sizeof path, "%s/spawns.json", directory);
+    if (snprintf(path, sizeof path, "%s/spawns.json", directory) < 0)
+        path[0] = '\0';
     const int status = motech_vfs_read(vfs, path, &text, &size);
     if (status != MOTECH_OK) {
         refuse(why, capacity, path, "does not read");
@@ -278,13 +304,30 @@ static void bit_set(LevelBytes *out, uint32_t bits, bool ones_after_first) {
     Level_Directory(out, parts, 2);
 }
 
-/* Groups 6 and 7 hold one directory of bit sets for each level id as their first child. Group 6 has 3 sets a level,
- * actors, instances and triggers. Group 7 has 1 set, one bit for each region triangle. */
+/* The bit sets of one level: group 6 has 3 sets, actors, instances and triggers. Group 7 has 1 set, one bit for each
+ * region triangle. An arena that no pack holds gets empty sets. */
+static void level_sets(LevelBytes *level, const Arena *arena, int group) {
+    LevelBytes set[3] = {0};
+    const uint32_t sets = group == 6 ? 3 : 1;
+    for (uint32_t i = 0; i < sets; i++) {
+        uint32_t bits = 0;
+        if (arena && group == 7) bits = LEVEL_ROOT_REGIONS;
+        const bool actors = group == 6 && i == 0;
+        if (arena && actors) bits = LevelRoot_ActorCount(&arena->spawns);
+        bit_set(&set[i], bits, actors);
+    }
+    Level_Directory(level, set, sets);
+    for (uint32_t i = 0; i < sets; i++) {
+        if (set[i].failed) level->failed = true;
+        Level_BytesFree(&set[i]);
+    }
+}
+
+/* Groups 6 and 7 hold one directory of bit sets for each level id as their first child. */
 static const char *add_bit_sets(MoTechVfs *vfs, int group, const uint8_t *data, size_t size, LevelBytes *out,
                                 char *why, size_t capacity) {
     LevelBytes top[2] = {0}, grown = {0};
     const uint32_t children = group == 6 ? 2 : 1;
-    const uint32_t sets = group == 6 ? 3 : 1;
     const uint32_t end = LevelRoot_End();
     if (split(data, size, top, 2) != (int)children) return "is damaged";
     LevelBytes *levels = calloc(end, sizeof *levels);
@@ -298,22 +341,11 @@ static const char *add_bit_sets(MoTechVfs *vfs, int group, const uint8_t *data, 
     for (uint32_t level = (uint32_t)base; !fault && level < end; level++) {
         const Pack_Arena *info = Pack_ArenaByLevel(level);
         Arena *arena = nullptr;
-        LevelBytes set[3] = {0};
         if (info && arena_of(vfs, info, &arena, why, capacity) != MOTECH_OK) {
             fault = why;
             break;
         }
-        for (uint32_t i = 0; i < sets; i++) {
-            uint32_t bits = 0;
-            if (arena && group == 7) bits = LEVEL_ROOT_REGIONS;
-            if (arena && group == 6 && i == 0) bits = LevelRoot_ActorCount(&arena->spawns);
-            bit_set(&set[i], bits, group == 6 && i == 0);
-        }
-        Level_Directory(&levels[level], set, sets);
-        for (uint32_t i = 0; i < sets; i++) {
-            if (set[i].failed) levels[level].failed = true;
-            Level_BytesFree(&set[i]);
-        }
+        level_sets(&levels[level], arena, group);
         if (levels[level].failed) fault = "no memory";
     }
     if (!fault) {
@@ -328,60 +360,86 @@ static const char *add_bit_sets(MoTechVfs *vfs, int group, const uint8_t *data, 
     return fault;
 }
 
+/* The warps being written: the base keys and rows in top, the longer ones in keys and rows. */
+typedef struct Warps {
+    LevelBytes top[2];
+    uint32_t count, taken, total;
+    int32_t *keys;
+    uint8_t *rows;
+} Warps;
+
+/* Takes the two leaves of the base group. False when they are damaged. */
+static bool warps_read(Warps *warps, const uint8_t *data, size_t size) {
+    LevelBytes *top = warps->top;
+    if (split(data, size, top, 2) != 2 || top[0].size < 8 || top[1].size < 8) return false;
+    uint32_t row_count;
+    memcpy(&warps->count, top[0].data + 4, sizeof warps->count);
+    memcpy(&row_count, top[1].data + 4, sizeof row_count);
+    const uint32_t count = warps->count;
+    return count == row_count && 8 + 4 * (size_t)count <= top[0].size && 8 + (size_t)WARP_BYTES * count <= top[1].size;
+}
+
+/* Carries the base warps up to a key, all that are left when there is no further arena. */
+static void take_base(Warps *warps, bool end, int32_t key) {
+    const LevelBytes *top = warps->top;
+    for (; warps->taken < warps->count; warps->taken++, warps->total++) {
+        const uint32_t taken = warps->taken, total = warps->total;
+        memcpy(&warps->keys[total], top[0].data + 8 + 4 * (size_t)taken, sizeof *warps->keys);
+        if (!end && warps->keys[total] > key) break;
+        memcpy(warps->rows + (size_t)WARP_BYTES * total, top[1].data + 8 + (size_t)WARP_BYTES * taken, WARP_BYTES);
+    }
+}
+
+/* Adds a warp for each start of an arena. */
+static void add_starts(Warps *warps, const Arena *arena, uint32_t level, int32_t key) {
+    for (uint32_t i = 0; i < arena->spawns.start_count; i++, warps->total++) {
+        const LevelSpawnStart *start = &arena->spawns.starts[i];
+        const uint32_t total = warps->total;
+        float place[4];
+        /* No region, as warps of the base game have it: the movement code finds the floor. */
+        const int16_t tail[2] = {(int16_t)level, -1};
+        Level_ToUnits(start->position, place);
+        place[3] = -start->yaw;
+        warps->keys[total] = key;
+        memcpy(warps->rows + (size_t)WARP_BYTES * total, place, sizeof place);
+        memcpy(warps->rows + (size_t)WARP_BYTES * total + sizeof place, tail, sizeof tail);
+    }
+}
+
 /* Group 8: a leaf of sorted keys and a leaf of warp rows. The starts of an arena share its scene key. */
 static const char *add_warps(MoTechVfs *vfs, const uint8_t *data, size_t size, LevelBytes *out, char *why,
                              size_t capacity) {
-    LevelBytes top[2] = {0}, leaf[2] = {0};
-    if (split(data, size, top, 2) != 2 || top[0].size < 8 || top[1].size < 8) return "is damaged";
-    uint32_t count, row_count;
-    memcpy(&count, top[0].data + 4, sizeof count);
-    memcpy(&row_count, top[1].data + 4, sizeof row_count);
-    if (count != row_count || 8 + 4 * (size_t)count > top[0].size || 8 + (size_t)WARP_BYTES * count > top[1].size) {
-        return "is damaged";
-    }
+    LevelBytes leaf[2] = {0};
+    Warps warps = {0};
+    if (!warps_read(&warps, data, size)) return "is damaged";
     const uint32_t last = LevelRoot_End();
-    const size_t limit = count + (size_t)(last - PACK_LEVEL_FIRST) * LEVEL_ROOT_STARTS;
-    int32_t *keys = malloc(limit * sizeof *keys);
-    uint8_t *rows = malloc(limit * WARP_BYTES);
-    const char *fault = keys && rows ? nullptr : "no memory";
-    uint32_t taken = 0, total = 0;
+    const size_t limit = warps.count + (size_t)(last - PACK_LEVEL_FIRST) * LEVEL_ROOT_STARTS;
+    warps.keys = malloc(limit * sizeof *warps.keys);
+    warps.rows = malloc(limit * WARP_BYTES);
+    const char *fault = warps.keys && warps.rows ? nullptr : "no memory";
     for (uint32_t level = PACK_LEVEL_FIRST; !fault && level <= last; level++) {
         const bool end = level == last;
         const Pack_Arena *info = end ? nullptr : Pack_ArenaByLevel(level);
         const int32_t key = (int32_t)level * 10 + 3010;
         Arena *arena = nullptr;
-        for (; taken < count; taken++, total++) {
-            memcpy(&keys[total], top[0].data + 8 + 4 * (size_t)taken, sizeof *keys);
-            if (!end && keys[total] > key) break;
-            memcpy(rows + (size_t)WARP_BYTES * total, top[1].data + 8 + (size_t)WARP_BYTES * taken, WARP_BYTES);
-        }
+        take_base(&warps, end, key);
         if (end) break;
         if (arena_of(vfs, info, &arena, why, capacity) != MOTECH_OK) {
             fault = why;
             break;
         }
-        for (uint32_t i = 0; i < arena->spawns.start_count; i++, total++) {
-            const LevelSpawnStart *start = &arena->spawns.starts[i];
-            float place[4];
-            /* No region, as warps of the base game have it: the movement code finds the floor. */
-            const int16_t tail[2] = {(int16_t)level, -1};
-            Level_ToUnits(start->position, place);
-            place[3] = -start->yaw;
-            keys[total] = key;
-            memcpy(rows + (size_t)WARP_BYTES * total, place, sizeof place);
-            memcpy(rows + (size_t)WARP_BYTES * total + sizeof place, tail, sizeof tail);
-        }
+        add_starts(&warps, arena, level, key);
     }
     if (!fault) {
-        Level_Leaf(&leaf[0], keys, sizeof *keys, total, false);
-        Level_Leaf(&leaf[1], rows, WARP_BYTES, total, false);
+        Level_Leaf(&leaf[0], warps.keys, sizeof *warps.keys, warps.total, false);
+        Level_Leaf(&leaf[1], warps.rows, WARP_BYTES, warps.total, false);
         Level_Directory(out, leaf, 2);
         if (leaf[0].failed || leaf[1].failed) fault = "no memory";
     }
     Level_BytesFree(&leaf[0]);
     Level_BytesFree(&leaf[1]);
-    free(keys);
-    free(rows);
+    free(warps.keys);
+    free(warps.rows);
     return fault;
 }
 
@@ -430,7 +488,9 @@ void LevelRoot_CarryBits(int group, void *old, size_t old_size, void *fresh, siz
 
 int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char *why, size_t capacity) {
     const uint32_t end = LevelRoot_End();
-    if (end == PACK_LEVEL_FIRST || (group != 1 && (group < 5 || group > 8))) return MOTECH_OK;
+    const bool outside = group < 5 || group > 8;
+    const bool untouched = group != 1 && outside;
+    if (end == PACK_LEVEL_FIRST || untouched) return MOTECH_OK;
     LevelBytes out = {0};
     char inner[256] = "";
     const char *fault;
@@ -453,7 +513,8 @@ int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char
     if (fault) {
         char where[32];
         Level_BytesFree(&out);
-        (void)snprintf(where, sizeof where, "root group %d", group);
+        if (snprintf(where, sizeof where, "root group %d", group) < 0)
+            where[0] = '\0';
         return refuse(why, capacity, where, fault);
     }
     motech_vfs_free(*bytes);

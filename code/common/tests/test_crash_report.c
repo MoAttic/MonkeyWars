@@ -44,18 +44,17 @@ static char *read_whole_file(const char *path) {
             char *grown = realloc(buf, cap);
             if (!grown) {
                 free(buf);
-                (void)fclose(f);
+                CHECK(fclose(f) == 0);
                 return NULL;
             }
             buf = grown;
         }
         buf[len++] = (char)c;
     }
-    (void)fclose(f);
+    CHECK(fclose(f) == 0);
     if (!buf)
-        buf = calloc(1, 1);
-    else
-        buf[len] = '\0';
+        return calloc(1, 1);
+    buf[len] = '\0';
     return buf;
 }
 
@@ -111,7 +110,7 @@ static void test_cvars(void) {
 #if defined(__linux__)
 static void make_temp_dir(char *out, size_t cap, const char *tag) {
     const char *base = getenv("TMPDIR");
-    (void)snprintf(out, cap, "%s/mw-crash-%s-XXXXXX", base && base[0] ? base : "/tmp", tag);
+    CHECK(snprintf(out, cap, "%s/mw-crash-%s-XXXXXX", base && base[0] ? base : "/tmp", tag) >= 0);
     CHECK(mkdtemp(out) != NULL);
 }
 
@@ -119,7 +118,7 @@ static void make_temp_dir(char *out, size_t cap, const char *tag) {
 static void test_context_lines(void) {
     char dir[512], log[640];
     make_temp_dir(dir, sizeof dir, "context");
-    (void)snprintf(log, sizeof log, "%s/context.log", dir);
+    CHECK(snprintf(log, sizeof log, "%s/context.log", dir) >= 0);
     CHECK(fflush(stderr) == 0);
     const int saved = dup(STDERR_FILENO);
     const int fd = open(log, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -141,7 +140,7 @@ static void test_context_lines(void) {
     CHECK(strstr(text, "crash: graphics: SDL=dummy GPU=TestGPU\n") != NULL);
     CHECK(strstr(text, "crash: peripherals:\n  Input:\n    Gamepad 1: DualSense\n  Audio:\n") != NULL);
     free(text);
-    (void)remove(log);
+    CHECK(remove(log) == 0);
     (void)rmdir(dir);
 }
 
@@ -162,7 +161,7 @@ STUB(bool, shimmy_crash_install, const ShimmyCrashConfig *cfg, char *err, size_t
     shim.seen = *cfg;
     shim.pending_first = shim.pendings > 0;
     if (shim.refuse)
-        (void)snprintf(err, err_cap, "no room");
+        CHECK(snprintf(err, err_cap, "no room") >= 0);
     return !shim.refuse;
 }
 
@@ -370,7 +369,7 @@ static void check_absent(const char *text, const char *token, const char *where)
 
 static char *read_repo_file(const char *repo_root, const char *relative) {
     char path[1024];
-    (void)snprintf(path, sizeof path, "%s/%s", repo_root, relative);
+    CHECK(snprintf(path, sizeof path, "%s/%s", repo_root, relative) >= 0);
     char *text = read_whole_file(path);
     if (!text)
         (void)fprintf(stderr, "missing %s\n", relative);
@@ -437,11 +436,11 @@ static void test_source_invariants(const char *repo_root) {
     };
     for (size_t i = 0; i < sizeof retired / sizeof retired[0]; ++i) {
         char path[1024];
-        (void)snprintf(path, sizeof path, "%s/%s", repo_root, retired[i]);
+        CHECK(snprintf(path, sizeof path, "%s/%s", repo_root, retired[i]) >= 0);
         FILE *f = fopen(path, "rb");
         if (f) {
             (void)fprintf(stderr, "retired crash or uninstall unit present: %s\n", retired[i]);
-            (void)fclose(f);
+            CHECK(fclose(f) == 0);
         }
         CHECK(f == NULL);
     }

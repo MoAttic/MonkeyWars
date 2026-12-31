@@ -38,7 +38,8 @@ static bool config_ok(const RagdollHandoffConfig *config) {
     const bool limits = above_zero(config->spin_most) && above_zero(config->launch_speed);
     const bool tips = above_zero(config->lean) && above_zero(config->lean_seconds);
     const bool ends = above_zero(config->lean_below) && config->lies_below > 0.0f && config->lies_below < 1.0f;
-    return slows && follows && limits && tips && ends;
+    const bool steers = slows && follows && limits;
+    return steers && tips && ends;
 }
 
 static bool frame_ok(float share, float seconds) {
@@ -124,13 +125,18 @@ int RagdollHandoff_Step(RagdollHandoff *handoff, const RagdollHandoffConfig *con
     return MOTECH_OK;
 }
 
+static bool stand_ok(const RagdollStand *stand, MoTechVec3 velocity) {
+    const bool sized = isfinite(stand->height) && above_zero(stand->standing);
+    return sized && finite3(stand->way) && finite3(velocity);
+}
+
 int RagdollHandoff_Tip(RagdollHandoff *handoff, const RagdollHandoffConfig *config, const RagdollStand *stand,
                        MoTechVec3 velocity, float seconds, MoTechVec3 *out) {
-    if (handoff == nullptr || config == nullptr || stand == nullptr || out == nullptr) {
+    const bool unset = handoff == nullptr || config == nullptr;
+    if (unset || stand == nullptr || out == nullptr) {
         return MOTECH_ERR_INVALID;
     }
-    const bool body = isfinite(stand->height) && above_zero(stand->standing) && finite3(stand->way) && finite3(velocity);
-    if (!config_ok(config) || !body || !from_zero(seconds)) {
+    if (!config_ok(config) || !stand_ok(stand, velocity) || !from_zero(seconds)) {
         return MOTECH_ERR_INVALID;
     }
     *out = motech_vec3(0.0f, 0.0f, 0.0f);

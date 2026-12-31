@@ -714,8 +714,7 @@ static uint8_t color_byte(float share) {
 /* The material of the caps: the picture of the skin from the colour of the flesh to white. */
 static int cap_material(R_MaterialDef *out, const GibSource *source) {
     const float *color = source->color;
-    *out = (R_MaterialDef){.images = calloc(1, sizeof *out->images),
-                           .image_count = 1,
+    *out = (R_MaterialDef){.image_count = 1,
                            .frame_ticks = 1,
                            .wrap_u = PACK_WRAP_CLAMP,
                            .wrap_v = PACK_WRAP_CLAMP,
@@ -723,6 +722,7 @@ static int cap_material(R_MaterialDef *out, const GibSource *source) {
                            .cull_mode = PACK_CULL_NONE,
                            .prim = {255, 255, 255, 255},
                            .env = {color_byte(color[0]), color_byte(color[1]), color_byte(color[2]), 255}};
+    out->images = calloc(1, sizeof *out->images);
     if (out->images == nullptr) {
         out->image_count = 0;
         return MOTECH_ERR_NOMEM;
@@ -783,7 +783,8 @@ static int fill_model(Weld *weld, Pack_Model *model, const GibSource *source, co
 
 static int build_model(Pack_Model *model, const GibSource *source, const GibSplit *split, const GibPart *gib) {
     const size_t corners = (size_t)gib->triangle_count * 3;
-    Weld weld = {calloc(corners * 2, sizeof *weld.table), corners * 2};
+    Weld weld = {nullptr, corners * 2};
+    weld.table = calloc(corners * 2, sizeof *weld.table);
     model->vertices = calloc(corners, sizeof *model->vertices);
     model->normals = calloc(corners, sizeof *model->normals);
     model->indices = calloc(corners, sizeof *model->indices);

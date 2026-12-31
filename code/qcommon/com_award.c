@@ -28,9 +28,15 @@ static uint64_t full_mask(Com_AwardBank bank) {
     return count >= 64 ? ~(uint64_t)0 : ((uint64_t)1 << (unsigned)count) - 1;
 }
 
+/* Whether the bank and the profile number both exist. */
+static bool known(Com_AwardBank bank, int profile) {
+    const bool banked = bank >= 0 && bank < COM_AWARD_BANKS;
+    return banked && profile >= 0 && profile < COM_PROFILES;
+}
+
 uint64_t Com_AwardMask(const Com_AwardConsole *console, int profile, Com_AwardBank bank) {
     uint64_t mask = 0;
-    if (!console || !console->store.get || bank < 0 || bank >= COM_AWARD_BANKS || profile < 0 || profile >= COM_PROFILES)
+    if (!console || !console->store.get || !known(bank, profile))
         return 0;
     for (int i = 0; i < banks[bank].count; ++i)
         if (console->store.get(console->context, profile, bank, i))
@@ -39,8 +45,8 @@ uint64_t Com_AwardMask(const Com_AwardConsole *console, int profile, Com_AwardBa
 }
 
 bool Com_AwardSetMask(const Com_AwardConsole *console, int profile, Com_AwardBank bank, uint64_t mask) {
-    if (!console || !console->store.set || !console->store.present || bank < 0 || bank >= COM_AWARD_BANKS ||
-        profile < 0 || profile >= COM_PROFILES || !console->store.present(console->context, profile))
+    const bool writes = console && console->store.set && console->store.present;
+    if (!writes || !known(bank, profile) || !console->store.present(console->context, profile))
         return false;
     for (int i = 0; i < banks[bank].count; ++i)
         console->store.set(console->context, profile, bank, i, (mask >> (unsigned)i & 1U) != 0);
@@ -59,7 +65,8 @@ static void say(Com_AwardConsole *console, const char *format, ...) {
     char line[COM_AWARD_LINE];
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(line, sizeof line, format, args);
+    if (vsnprintf(line, sizeof line, format, args) < 0)
+        line[0] = '\0';
     va_end(args);
     motech_console_print(console->console, line);
 }
@@ -75,8 +82,10 @@ static int popcount64(uint64_t value) {
 static bool parse_mask(const char *text, uint64_t *out) {
     uint64_t value = 0;
     size_t digits = 0;
-    if (text[0] == '0' && (text[1] == 'x' || text[1] == 'X'))
-        text += 2;
+    if (text[0] == '0') {
+        if (text[1] == 'x' || text[1] == 'X')
+            text += 2;
+    }
     for (; text[digits]; ++digits) {
         const char c = text[digits];
         int digit;
@@ -166,6 +175,46 @@ static bool for_profiles(Com_AwardConsole *console, Com_AwardBank bank, int firs
     return any;
 }
 
+/** What one award command asks for. */
+typedef struct Request {
+    uint64_t arg;
+    int code;  /* 'l' list, 'g' grant, 'r' revoke, 'm' set the mask */
+    int index; /* the award of a grant or revoke, -1 for all */
+    int used;  /* the words the verb takes, the command name included */
+} Request;
+
+/* Reads the verb and its operand. False after the usage or the fault was printed. */
+static bool parse_verb(Com_AwardConsole *console, Com_AwardBank bank, int argc, const char *const *argv,
+                       Request *request) {
+    const char *verb = argc > 1 ? argv[1] : "list";
+    const char *name = banks[bank].name;
+    if (!strcmp(verb, "list")) {
+        request->code = 'l';
+    } else if (!strcmp(verb, "grant") || !strcmp(verb, "revoke")) {
+        request->code = verb[0] == 'g' ? 'g' : 'r';
+        if (argc < 3 || !parse_award(console, bank, argv[2], &request->index)) {
+            if (argc < 3)
+                say(console, "usage: %s %s <0-%d|all> [profile]", name, verb, banks[bank].count - 1);
+            return false;
+        }
+        request->used = 3;
+    } else if (!strcmp(verb, "mask")) {
+        request->code = 'm';
+        if (argc < 3 || !parse_mask(argv[2], &request->arg)) {
+            say(console, "usage: %s mask <hex> [profile]", name);
+            return false;
+        }
+        request->used = 3;
+    } else if (!strcmp(verb, "all") || !strcmp(verb, "none")) {
+        request->code = 'm';
+        request->arg = verb[0] == 'a' ? full_mask(bank) : 0;
+    } else {
+        say(console, "usage: %s <list|grant|revoke|mask|all|none> ...", name);
+        return false;
+    }
+    return true;
+}
+
 /**
  * One award command: badge, medal, icon or unlock, by the bank its slot names.
  *
@@ -179,46 +228,22 @@ static void award_command(MoTechConsole *console_unused, void *context, int argc
     const Com_AwardSlot *slot = context;
     Com_AwardConsole *console = slot->console;
     const Com_AwardBank bank = slot->bank;
-    const char *verb = argc > 1 ? argv[1] : "list";
-    const char *name = banks[bank].name;
     const char *profile_text = NULL;
-    uint64_t arg = 0;
-    int index = -1, code, first, last;
-    int used = 2;
+    Request request = {.index = -1, .used = 2};
+    int first, last;
 
-    if (!strcmp(verb, "list")) {
-        code = 'l';
-    } else if (!strcmp(verb, "grant") || !strcmp(verb, "revoke")) {
-        code = verb[0] == 'g' ? 'g' : 'r';
-        if (argc < 3 || !parse_award(console, bank, argv[2], &index)) {
-            if (argc < 3)
-                say(console, "usage: %s %s <0-%d|all> [profile]", name, verb, banks[bank].count - 1);
-            return;
-        }
-        used = 3;
-    } else if (!strcmp(verb, "mask")) {
-        code = 'm';
-        if (argc < 3 || !parse_mask(argv[2], &arg)) {
-            say(console, "usage: %s mask <hex> [profile]", name);
-            return;
-        }
-        used = 3;
-    } else if (!strcmp(verb, "all") || !strcmp(verb, "none")) {
-        code = 'm';
-        arg = verb[0] == 'a' ? full_mask(bank) : 0;
-    } else {
-        say(console, "usage: %s <list|grant|revoke|mask|all|none> ...", name);
+    if (!parse_verb(console, bank, argc, argv, &request))
+        return;
+    if (argc > request.used + 1) {
+        say(console, "%s: too many arguments", banks[bank].name);
         return;
     }
-    if (argc > used + 1) {
-        say(console, "%s: too many arguments", name);
-        return;
-    }
-    if (argc > used)
-        profile_text = argv[used];
+    if (argc > request.used)
+        profile_text = argv[request.used];
     if (!parse_profiles(console, profile_text, &first, &last))
         return;
-    (void)for_profiles(console, bank, first, last, profile_text && strcmp(profile_text, "all") != 0, arg, index, code);
+    (void)for_profiles(console, bank, first, last, profile_text && strcmp(profile_text, "all") != 0, request.arg,
+                       request.index, request.code);
 }
 
 static const char *const award_help[COM_AWARD_BANKS] = {
@@ -238,7 +263,10 @@ static const char *const award_help[COM_AWARD_BANKS] = {
  * @return True when all four registered, false with none registered otherwise.
  */
 bool Com_AwardConsoleInit(Com_AwardConsole *award, MoTechConsole *console, const Com_AwardStore *store, void *context) {
-    if (!award || !console || !store || !store->present || !store->get || !store->set)
+    const bool given = award && console && store;
+    if (!given)
+        return false;
+    if (!store->present || !store->get || !store->set)
         return false;
     *award = (Com_AwardConsole){.console = console, .store = *store, .context = context};
     for (int i = 0; i < COM_AWARD_BANKS; ++i) {

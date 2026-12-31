@@ -52,7 +52,7 @@ void Pack_ArenaFree(Pack_ArenaFile *file) { *file = (Pack_ArenaFile){0}; }
 
 static void put(const char *root, const char *relative, const void *bytes, size_t size) {
     char path[512];
-    (void)snprintf(path, sizeof path, "%s/%s", root, relative);
+    CHECK(snprintf(path, sizeof path, "%s/%s", root, relative) >= 0);
     for (char *slash = strchr(path + strlen(root) + 1, '/'); slash; slash = strchr(slash + 1, '/')) {
         *slash = 0;
         mkdir(path, 0700);
@@ -61,8 +61,8 @@ static void put(const char *root, const char *relative, const void *bytes, size_
     FILE *file = fopen(path, "wb");
     CHECK(file != nullptr);
     if (!file) return;
-    (void)fwrite(bytes, 1, size, file);
-    (void)fclose(file);
+    CHECK(fwrite(bytes, 1, size, file) == size);
+    CHECK(fclose(file) == 0);
 }
 
 static const char k_spawns[] =
@@ -125,7 +125,7 @@ static uint8_t *extended(MoTechVfs *vfs, int group, const char *name) {
     char path[96], why[256] = "";
     void *bytes = nullptr;
     size_t size = 0;
-    (void)snprintf(path, sizeof path, "data/world/%s.bin", name);
+    CHECK(snprintf(path, sizeof path, "data/world/%s.bin", name) >= 0);
     CHECK(motech_vfs_read(vfs, path, &bytes, &size) == MOTECH_OK);
     CHECK(LevelRoot_Extend(vfs, group, &bytes, &size, why, sizeof why) == MOTECH_OK);
     return bytes;

@@ -28,7 +28,7 @@ static int step(char letter, char *why, size_t capacity) {
     s_order[at + 1] = 0;
     if (s_failing != letter)
         return MOTECH_OK;
-    (void)snprintf(why, capacity, "builder %c refused", letter);
+    CHECK(snprintf(why, capacity, "builder %c refused", letter) >= 0);
     return MOTECH_ERR_FORMAT;
 }
 

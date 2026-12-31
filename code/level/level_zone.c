@@ -61,7 +61,8 @@ typedef struct Cuts {
 } Cuts;
 
 static int refuse(const LevelSource *source, char *why, size_t capacity, const char *reason) {
-    (void)snprintf(why, capacity, "%s: collision.bin: %s", source->arena->name, reason);
+    if (snprintf(why, capacity, "%s: collision.bin: %s", source->arena->name, reason) < 0 && capacity)
+        why[0] = '\0';
     return MOTECH_ERR_FORMAT;
 }
 
@@ -373,16 +374,9 @@ static bool write_geometry(const Zones *zones, LevelBytes leaves[3]) {
     return ok;
 }
 
-int LevelZone_Build(const LevelSource *source, LevelBytes *collision, char *why, size_t capacity) {
-    const Pack_ArenaFile *file = source->file;
-    const Pack_CollisionMesh *solid = &file->solid;
-    Zones zones = {0};
-    Water *waters = malloc(((size_t)file->surface_count + 1) * sizeof *waters);
-    size_t water_count = 0;
-    LevelBytes leaves[4] = {0};
-    int status = MOTECH_ERR_NOMEM;
-    float low[3], high[3];
-    if (!waters) goto done;
+/* The arena box with its collision mesh and the rim around it, and the lowest ground. */
+static float unit_bounds(const LevelSource *source, float low[3], float high[3]) {
+    const Pack_CollisionMesh *solid = &source->file->solid;
     Level_BoxToUnits(source->low, source->high, low, high);
     float ground = low[1];
     for (uint32_t i = 0; i < solid->vert_count; ++i) {
@@ -398,57 +392,109 @@ int LevelZone_Build(const LevelSource *source, LevelBytes *collision, char *why,
     low[2] -= RIM;
     high[0] += RIM;
     high[2] += RIM;
+    return ground;
+}
+
+/* The index of the water of a height and damage, which is added when it is new. */
+static size_t water_of(Water *waters, size_t *count, float height, float damage) {
+    size_t w = 0;
+    while (w < *count) {
+        const bool same = waters[w].height == height && waters[w].damage == damage;
+        if (same) break;
+        ++w;
+    }
+    if (w == *count) waters[(*count)++] = (Water){height, damage};
+    return w;
+}
+
+/* The water zones of one wet triangle, none when it is a wall. */
+static void add_wet(const LevelSource *source, uint32_t i, Water *waters, size_t *water_count, Zones *zones) {
+    const Pack_CollisionMesh *solid = &source->file->solid;
+    const Pack_Surface *surface = &source->file->surfaces[solid->surface[i]];
+    float corner[3][3], ab[3], ac[3];
+    Level_TriangleToUnits(solid, i, corner);
+    for (int k = 0; k < 3; ++k) {
+        ab[k] = corner[1][k] - corner[0][k];
+        ac[k] = corner[2][k] - corner[0][k];
+    }
+    const float normal[3] = {ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2],
+                             ab[0] * ac[1] - ab[1] * ac[0]};
+    const float length = sqrtf(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
+    if (!(normal[1] > LEAST_RISE * length)) return;
+    const float height = surface->water_y * LEVEL_UNITS_PER_METRE;
+    const size_t w = water_of(waters, water_count, height, surface->damage);
+    add_water(zones, corner, height, (uint16_t)(w + 1));
+}
+
+/* The water zones of all solid wet surfaces. */
+static int wet_surfaces(const LevelSource *source, Water *waters, size_t *water_count, Zones *zones, char *why,
+                        size_t capacity) {
+    const Pack_ArenaFile *file = source->file;
+    for (uint32_t i = 0; i < file->solid.tri_count; ++i) {
+        const Pack_Surface *surface = &file->surfaces[file->solid.surface[i]];
+        if (!surface->solid) continue;
+        if (surface->wet) {
+            add_wet(source, i, waters, water_count, zones);
+        } else if (surface->damage > 0.0f) {
+            return refuse(source, why, capacity, "a dry surface has damage, which no zone carries");
+        }
+    }
+    return MOTECH_OK;
+}
+
+/* The dry space over each piece of water, up to the top. */
+static void cover_water(Zones *zones, size_t water_zones, float top) {
+    for (size_t i = 0; i < water_zones && !zones->failed; ++i) {
+        Zone over = zones->items[i];
+        over.record = DRY_RECORD;
+        over.flags = ZONE_RANGED;
+        for (int c = 0; c < 3; ++c) {
+            over.floor[c] = over.ceiling[c];
+            over.ceiling[c] = top;
+        }
+        push(zones, over);
+    }
+}
+
+/* Adds the dry tiles around the water. False when memory ran out. */
+static bool tile_dry(Zones *zones, size_t water_zones, const float low[3], const float high[3], float y, bool *apart) {
+    const Zones wet = {.items = zones->items, .count = water_zones};
+    Zones dry = {0};
+    *apart = dry_tiles(&dry, &wet, low, high, y);
+    for (size_t i = 0; i < dry.count; ++i) push(zones, dry.items[i]);
+    const bool short_of_memory = dry.failed || zones->failed;
+    free(dry.items);
+    return !short_of_memory;
+}
+
+static bool whole(const LevelBytes *collision, const LevelBytes leaves[4]) {
+    bool ok = !collision->failed;
+    for (int i = 0; i < 4; ++i) ok = ok && !leaves[i].failed;
+    return ok;
+}
+
+int LevelZone_Build(const LevelSource *source, LevelBytes *collision, char *why, size_t capacity) {
+    Zones zones = {0};
+    Water *waters = malloc(((size_t)source->file->surface_count + 1) * sizeof *waters);
+    size_t water_count = 0;
+    LevelBytes leaves[4] = {0};
+    int status = MOTECH_ERR_NOMEM;
+    float low[3], high[3];
+    if (!waters) goto done;
+    const float ground = unit_bounds(source, low, high);
 
     /* The water zones come first: the game takes the first ranged zone that holds a point. */
-    for (uint32_t i = 0; i < solid->tri_count; ++i) {
-        const Pack_Surface *surface = &file->surfaces[solid->surface[i]];
-        if (!surface->solid) continue;
-        if (!surface->wet) {
-            if (surface->damage > 0.0f) {
-                status = refuse(source, why, capacity, "a dry surface has damage, which no zone carries");
-                goto done;
-            }
-            continue;
-        }
-        float corner[3][3], ab[3], ac[3];
-        Level_TriangleToUnits(solid, i, corner);
-        for (int k = 0; k < 3; ++k) {
-            ab[k] = corner[1][k] - corner[0][k];
-            ac[k] = corner[2][k] - corner[0][k];
-        }
-        const float normal[3] = {ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2],
-                                 ab[0] * ac[1] - ab[1] * ac[0]};
-        const float length = sqrtf(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
-        if (!(normal[1] > LEAST_RISE * length)) continue;
-        const float height = surface->water_y * LEVEL_UNITS_PER_METRE;
-        size_t w = 0;
-        while (w < water_count && (waters[w].height != height || waters[w].damage != surface->damage)) ++w;
-        if (w == water_count) waters[water_count++] = (Water){height, surface->damage};
-        add_water(&zones, corner, height, (uint16_t)(w + 1));
-    }
+    status = wet_surfaces(source, waters, &water_count, &zones, why, capacity);
+    if (status != MOTECH_OK) goto done;
+    status = MOTECH_ERR_NOMEM;
     const size_t water_zones = zones.count;
     if (water_zones && !source->rig->underwater) {
         status = refuse(source, why, capacity, "the arena has water and atmosphere.json has no underwater fog");
         goto done;
     }
-    /* The dry space over each piece of water. */
-    for (size_t i = 0; i < water_zones && !zones.failed; ++i) {
-        Zone over = zones.items[i];
-        over.record = DRY_RECORD;
-        over.flags = ZONE_RANGED;
-        for (int c = 0; c < 3; ++c) {
-            over.floor[c] = over.ceiling[c];
-            over.ceiling[c] = high[1] + SKY;
-        }
-        push(&zones, over);
-    }
-    const Zones wet = {.items = zones.items, .count = water_zones};
-    Zones dry = {0};
-    const bool apart = dry_tiles(&dry, &wet, low, high, ground - DRY_DEPTH);
-    for (size_t i = 0; i < dry.count; ++i) push(&zones, dry.items[i]);
-    const bool short_of_memory = dry.failed || zones.failed;
-    free(dry.items);
-    if (short_of_memory) goto done;
+    cover_water(&zones, water_zones, high[1] + SKY);
+    bool apart = true;
+    if (!tile_dry(&zones, water_zones, low, high, ground - DRY_DEPTH, &apart)) goto done;
     if (!apart) {
         status = refuse(source, why, capacity, "two waters of another height or damage lie one over the other");
         goto done;
@@ -462,9 +508,7 @@ int LevelZone_Build(const LevelSource *source, LevelBytes *collision, char *why,
     status = MOTECH_ERR_NOMEM;
     if (!write_geometry(&zones, &leaves[1])) goto done;
     Level_Directory(collision, leaves, 4);
-    if (!collision->failed && !leaves[0].failed && !leaves[1].failed && !leaves[2].failed && !leaves[3].failed) {
-        status = MOTECH_OK;
-    }
+    if (whole(collision, leaves)) status = MOTECH_OK;
 done:
     if (status == MOTECH_ERR_NOMEM) refuse(source, why, capacity, "memory ran out");
     for (int i = 0; i < 4; ++i) Level_BytesFree(&leaves[i]);

@@ -268,7 +268,8 @@ static bool differ(const Com_ContentPack *a, const Com_ContentPack *b, bool stri
     if (!a) a = &no_files;
     if (!b) b = &no_files;
     *looks = !strcmp(a->gameplay, b->gameplay);
-    return !*looks || (strict && strcmp(a->cosmetic, b->cosmetic) != 0);
+    const bool cosmetic = strict && strcmp(a->cosmetic, b->cosmetic) != 0;
+    return !*looks || cosmetic;
 }
 
 /**
@@ -428,9 +429,11 @@ static bool set_text(Com_Json *object, const char *key, const char *text)
 static Com_Json *pack_object(const Com_ContentPack *pack)
 {
     Com_Json *object = Com_JsonObject();
-    if (object && set_text(object, "kind", Com_ContentKindName(pack->kind)) && set_text(object, "id", pack->id) &&
-        set_text(object, "title", pack->title) && set_text(object, "gameplay_sha256", pack->gameplay) &&
-        set_text(object, "cosmetic_sha256", pack->cosmetic))
+    const bool named = object && set_text(object, "kind", Com_ContentKindName(pack->kind)) &&
+                       set_text(object, "id", pack->id);
+    const bool titled = named && set_text(object, "title", pack->title) &&
+                        set_text(object, "gameplay_sha256", pack->gameplay);
+    if (titled && set_text(object, "cosmetic_sha256", pack->cosmetic))
         return object;
     Com_JsonFree(object);
     return nullptr;
@@ -477,10 +480,13 @@ char *Com_ContentWrite(const Com_ContentManifest *manifest, size_t *length)
     Com_Json *root = Com_JsonObject();
     if (!root) return nullptr;
     char *text = nullptr;
-    if (set_text(root, "schema", COM_CONTENT_SCHEMA) && set_text(root, "engine_version", manifest->engine_version) &&
-        set_value(root, "net_protocol", Com_JsonInteger(manifest->net_protocol)) &&
-        set_text(root, "sim_abi", manifest->sim_abi) && set_text(root, "fs_game", manifest->fs_game) &&
-        set_value(root, "strict", Com_JsonBool(manifest->strict)) && set_value(root, "packs", pack_array(manifest)))
+    const bool headed = set_text(root, "schema", COM_CONTENT_SCHEMA) &&
+                        set_text(root, "engine_version", manifest->engine_version);
+    const bool numbered = headed && set_value(root, "net_protocol", Com_JsonInteger(manifest->net_protocol)) &&
+                          set_text(root, "sim_abi", manifest->sim_abi);
+    const bool ruled = numbered && set_text(root, "fs_game", manifest->fs_game) &&
+                       set_value(root, "strict", Com_JsonBool(manifest->strict));
+    if (ruled && set_value(root, "packs", pack_array(manifest)))
         text = Com_JsonDump(root, -1, length);
     Com_JsonFree(root);
     return text;
@@ -513,10 +519,12 @@ static bool read_pack(const Com_Json *object, Com_ContentPack *pack)
 {
     enum { MEMBERS = 5 };
     char kind[16];
-    if (!Com_JsonIsObject(object) || Com_JsonSize(object) != MEMBERS || !get_text(object, "kind", kind, sizeof kind) ||
-        !get_text(object, "id", pack->id, sizeof pack->id) ||
-        !get_text(object, "title", pack->title, sizeof pack->title) ||
-        !get_text(object, "gameplay_sha256", pack->gameplay, sizeof pack->gameplay) ||
+    if (!Com_JsonIsObject(object) || Com_JsonSize(object) != MEMBERS)
+        return false;
+    if (!get_text(object, "kind", kind, sizeof kind) || !get_text(object, "id", pack->id, sizeof pack->id) ||
+        !get_text(object, "title", pack->title, sizeof pack->title))
+        return false;
+    if (!get_text(object, "gameplay_sha256", pack->gameplay, sizeof pack->gameplay) ||
         !get_text(object, "cosmetic_sha256", pack->cosmetic, sizeof pack->cosmetic))
         return false;
     for (int i = 0; i < COM_CONTENT_KIND_COUNT; ++i)
@@ -558,11 +566,13 @@ static const char *read_root(const Com_Json *root, Com_ContentManifest *out)
     if (!get_text(root, "schema", schema, sizeof schema) || strcmp(schema, COM_CONTENT_SCHEMA) != 0)
         return "it is no " COM_CONTENT_SCHEMA;
     const Com_Json *protocol = Com_JsonMember(root, "net_protocol"), *strict = Com_JsonMember(root, "strict");
-    if (Com_JsonSize(root) != MEMBERS || !Com_JsonIsInteger(protocol) || !Com_JsonIsBool(strict) ||
-        !get_text(root, "engine_version", out->engine_version, sizeof out->engine_version) ||
+    static const char broken[] = "a member is missing, unknown or malformed";
+    if (Com_JsonSize(root) != MEMBERS || !Com_JsonIsInteger(protocol) || !Com_JsonIsBool(strict))
+        return broken;
+    if (!get_text(root, "engine_version", out->engine_version, sizeof out->engine_version) ||
         !get_text(root, "sim_abi", out->sim_abi, sizeof out->sim_abi) ||
         !get_text(root, "fs_game", out->fs_game, sizeof out->fs_game))
-        return "a member is missing, unknown or malformed";
+        return broken;
     const long long number = Com_JsonGetInteger(protocol);
     if (number < 1 || number > INT32_MAX) return "net_protocol is out of range";
     out->net_protocol = (uint32_t)number;

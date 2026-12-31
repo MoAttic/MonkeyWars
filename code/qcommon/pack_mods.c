@@ -108,8 +108,10 @@ static int display_name(const char *user, const char *id, char **name)
     const char *version = Com_JsonGetString(Com_JsonMember(info, "version"), &version_length);
     const char *title = Com_JsonGetString(Com_JsonMember(info, "name"), &name_length);
     int status = MOTECH_OK;
-    if (!Com_JsonIsObject(info) || !version || version_length != 3 || memcmp(version, "1.1", 3) != 0 ||
-        (Com_JsonContains(info, "name") && (!title || !printable(title, name_length))))
+    const bool unversioned = !Com_JsonIsObject(info) || !version || version_length != 3;
+    const bool unreadable = !title || !printable(title, name_length);
+    const bool misnamed = Com_JsonContains(info, "name") && unreadable;
+    if (unversioned || memcmp(version, "1.1", 3) != 0 || misnamed)
         status = MOTECH_ERR_FORMAT;
     else {
         *name = copy_text(title ? title : id);
@@ -261,8 +263,9 @@ static void SDLCALL save_pending(void *unused)
 void Mods_Select(int index)
 {
     int idle = -1;
-    if (!save_choice || index < 0 || index >= Mods_Count() || index == atomic_load(&selected) ||
-        !atomic_compare_exchange_strong(&pending, &idle, index))
+    if (!save_choice || index < 0 || index >= Mods_Count())
+        return;
+    if (index == atomic_load(&selected) || !atomic_compare_exchange_strong(&pending, &idle, index))
         return;
     if (!SDL_RunOnMainThread(save_pending, nullptr, false)) atomic_store(&pending, -1);
 }

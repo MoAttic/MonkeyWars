@@ -45,7 +45,7 @@ typedef struct Platform {
 } Platform;
 
 static bool refused_with(const char *cause, char *error, size_t capacity) {
-    (void)snprintf(error, capacity, "%s", cause);
+    Test_Check(snprintf(error, capacity, "%s", cause) >= 0, "the text formats");
     return false;
 }
 
@@ -66,8 +66,8 @@ static bool p_backend(void *user, const char *renderer, const char *adapter, cha
         return true;
     if (p->refuse_backend && (!p->refuse_backend_name || !strcmp(renderer, p->refuse_backend_name)))
         return refused_with(p->refuse_backend, error, capacity);
-    (void)snprintf(p->renderer, sizeof p->renderer, "%s", renderer);
-    (void)snprintf(p->adapter, sizeof p->adapter, "%s", adapter);
+    Test_Check(snprintf(p->renderer, sizeof p->renderer, "%s", renderer) >= 0, "the text formats");
+    Test_Check(snprintf(p->adapter, sizeof p->adapter, "%s", adapter) >= 0, "the text formats");
     p->backend_swaps++;
     /* A new device starts without targets, samplers or textures. */
     p->msaa = 1;
@@ -126,7 +126,8 @@ static bool p_msaa(void *user, unsigned samples, char *error, size_t capacity) {
     if (p->refuse_msaa)
         return refused_with(p->refuse_msaa, error, capacity);
     if (samples > p->supported_msaa) {
-        (void)snprintf(error, capacity, "MSAA %ux is not supported by this device", samples);
+        Test_Check(snprintf(error, capacity, "MSAA %ux is not supported by this device", samples) >= 0,
+            "the text formats");
         return false;
     }
     p->msaa = samples;
@@ -172,7 +173,7 @@ static bool p_mods(void *user, const char *fs_game, char *error, size_t capacity
     Platform *p = user;
     if (p->refuse_mods)
         return refused_with(p->refuse_mods, error, capacity);
-    (void)snprintf(p->fs_game, sizeof p->fs_game, "%s", fs_game);
+    Test_Check(snprintf(p->fs_game, sizeof p->fs_game, "%s", fs_game) >= 0, "the text formats");
     p->remounts++;
     return true;
 }
@@ -346,7 +347,7 @@ static void test_graphics_live(void) {
     }
     for (int tier = 0; tier <= 3; ++tier) {
         char value[4];
-        (void)snprintf(value, sizeof value, "%d", tier);
+        Test_Check(snprintf(value, sizeof value, "%d", tier) >= 0, "the text formats");
         set(&rig, "r_shadowQuality", value);
         Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.shadow == tier, "each shadow tier applies live");
     }
@@ -367,7 +368,7 @@ static void test_graphics_live(void) {
     for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
         char name[20], value[16];
         Test_Check(snprintf(name, sizeof name, "r_fov%d", seat + 1) < (int)sizeof name, "the name fits");
-        (void)snprintf(value, sizeof value, "%d", 60 + seat);
+        Test_Check(snprintf(value, sizeof value, "%d", 60 + seat) >= 0, "the text formats");
         set(&rig, name, value);
     }
     Test_Check(SysLive_Reconcile(&rig.live) == 0, "the seat fields of view apply");
@@ -453,7 +454,7 @@ static void test_threading_live_smp_both(void) {
         Test_Check(SysLive_Reconcile(&rig.live) == 0, "the first switch applies");
         Test_Check(rig.platform.smp == !smp, "the first switch reached the platform");
         char value[8];
-        (void)snprintf(value, sizeof value, "%d", smp);
+        Test_Check(snprintf(value, sizeof value, "%d", smp) >= 0, "the text formats");
         set(&rig, "r_smp", value);
         set(&rig, "com_workerThreads", smp ? "6" : "0");
         Test_Check(SysLive_Reconcile(&rig.live) == 0, "applies");
@@ -558,7 +559,7 @@ static void test_backend_refusal_exact(void) {
     set(&rig, "r_renderer", "software");
     rig.platform.refuse_backend = "the opened vulkan device does not report a software rasterizer";
     /* The refusal stands only for the swap, the old backend asks for no swap, so it is taken at once. */
-    (void)snprintf(rig.platform.renderer, sizeof rig.platform.renderer, "vulkan");
+    Test_Check(snprintf(rig.platform.renderer, sizeof rig.platform.renderer, "vulkan") >= 0, "the text formats");
     Test_Check(SysLive_Reconcile(&rig.live) == 1, "the backend is refused once and rolled back");
     Test_Check(!strcmp(rig.live.refusals[0].error,
                        "r_renderer software and r_adapter auto: the opened vulkan device does not report a software "

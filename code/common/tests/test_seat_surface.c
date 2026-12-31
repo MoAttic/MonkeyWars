@@ -41,7 +41,7 @@ static Com_SurfaceDivision spec_of(const Shape *shape, int count) {
 
 static void check_message(bool condition, const char *what, const Shape *shape, int count) {
     char text[160];
-    (void)snprintf(text, sizeof text, "%s (%s, %d views)", what, shape->name, count);
+    Test_Check(snprintf(text, sizeof text, "%s (%s, %d views)", what, shape->name, count) >= 0, "the text formats");
     Test_Check(condition, text);
 }
 

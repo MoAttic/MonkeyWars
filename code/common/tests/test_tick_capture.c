@@ -22,7 +22,7 @@ static bool refuse_save;
 static bool fake_save(const char *path) {
     if (refuse_save)
         return false;
-    (void)snprintf(saved[saves++], sizeof saved[0], "%s", path);
+    Test_Check(snprintf(saved[saves++], sizeof saved[0], "%s", path) >= 0, "the text formats");
     return true;
 }
 

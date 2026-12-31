@@ -25,22 +25,35 @@ int Com_SplitApplyPlacement(int placement, Com_SurfaceDivision *division) {
     return COM_SPLIT_OK;
 }
 
-int Com_SplitPortOf(const int *devices, int count, int owner, int seats) {
-    bool taken[COM_SEAT_MAX] = {false};
-    if (devices == NULL || count < 1 || owner < 0 || owner >= count || seats < 1 || seats > COM_SEAT_MAX) {
-        return 0;
-    }
-    if (devices[owner] >= 0 && devices[owner] < seats) {
-        return devices[owner];
-    }
+/* Whether a device number is one of the seats. */
+static bool names_seat(int device, int seats) {
+    return device >= 0 && device < seats;
+}
+
+/* A device that is a seat holds that seat. */
+static void take_named(bool *taken, const int *devices, int count, int seats) {
     for (int i = 0; i < count; i++) {
-        if (devices[i] >= 0 && devices[i] < seats) {
+        if (names_seat(devices[i], seats)) {
             taken[devices[i]] = true;
         }
     }
+}
+
+int Com_SplitPortOf(const int *devices, int count, int owner, int seats) {
+    bool taken[COM_SEAT_MAX] = {false};
+    const bool no_devices = devices == NULL || count < 1;
+    const bool bad_owner = owner < 0 || owner >= count;
+    const bool bad_seats = seats < 1 || seats > COM_SEAT_MAX;
+    if (no_devices || bad_owner || bad_seats) {
+        return 0;
+    }
+    if (names_seat(devices[owner], seats)) {
+        return devices[owner];
+    }
+    take_named(taken, devices, count, seats);
     for (int i = 0; i < count; i++) {
         int slot = 0;
-        if (devices[i] >= 0 && devices[i] < seats) {
+        if (names_seat(devices[i], seats)) {
             continue;
         }
         while (slot < seats && taken[slot]) {
@@ -62,6 +75,10 @@ float Com_SplitAspect(float width, float height) {
     return isfinite(aspect) ? aspect : 0.0f;
 }
 
+static bool finite_pair(float a, float b) {
+    return isfinite(a) && isfinite(b);
+}
+
 bool Com_SplitClamp(float left, float top, float width, float height, float surface_width, float surface_height,
                     Com_SurfaceEdges *out) {
     float right = left + width;
@@ -70,8 +87,7 @@ bool Com_SplitClamp(float left, float top, float width, float height, float surf
         return false;
     }
     /* A NaN surface edge would pass every comparison below and leave the view unclamped. */
-    if (!isfinite(left) || !isfinite(top) || !isfinite(width) || !isfinite(height) || !isfinite(surface_width) ||
-        !isfinite(surface_height)) {
+    if (!finite_pair(left, top) || !finite_pair(width, height) || !finite_pair(surface_width, surface_height)) {
         *out = (Com_SurfaceEdges){0.0f, 0.0f, 0.0f, 0.0f};
         return false;
     }
@@ -83,19 +99,14 @@ bool Com_SplitClamp(float left, float top, float width, float height, float surf
     return right > left && bottom > top;
 }
 
-int Com_SplitRouteViews(Com_SplitRoute *route, Com_SurfaceDivision division, const Com_SplitSeatSurface *surfaces,
-                        const int *ports, int views, float reference_width, float reference_height,
-                        float base_aspect) {
+/* Gives each view its seat: the views of the shared surface first, then those with a window of their own. Returns the
+ * count on the shared surface, or -1 for a port that is no seat. */
+static int number_seats(Com_SplitRoute *route, const Com_SplitSeatSurface *surfaces, const int *ports, int views) {
     int shared = 0;
     int dedicated = 0;
-    int shared_surface;
-    if (route == NULL || surfaces == NULL || ports == NULL || views < 1 || views > COM_SPLIT_MAX) {
-        return COM_SPLIT_ERR_RANGE;
-    }
-    memset(route, 0, sizeof *route);
     for (int view = 0; view < views; view++) {
         if (ports[view] < 0 || ports[view] >= COM_SEAT_MAX) {
-            return COM_SPLIT_ERR_RANGE;
+            return -1;
         }
         if (surfaces[ports[view]].window == 0) {
             route->seat_of[view] = shared++;
@@ -106,22 +117,22 @@ int Com_SplitRouteViews(Com_SplitRoute *route, Com_SurfaceDivision division, con
             route->seat_of[view] = shared + dedicated++;
         }
     }
-    route->views = views;
-    route->shared = shared;
-    if (Com_SurfaceMapInit(&route->map, views) != COM_SURFACE_OK) {
-        return COM_SPLIT_ERR_SURFACE;
-    }
-    if (shared > 0) {
-        division.count = shared;
-        division.width = reference_width;
-        division.height = reference_height;
-        if (Com_SurfaceMapAdd(&route->map, COM_SURFACE_SHARED, reference_width, reference_height, 0, &shared_surface) !=
-                COM_SURFACE_OK ||
-            Com_SurfaceMapSplit(&route->map, shared_surface, 0, &division, base_aspect) != COM_SURFACE_OK) {
-            return COM_SPLIT_ERR_SURFACE;
-        }
-    }
-    for (int view = 0; view < views; view++) {
+    return shared;
+}
+
+static bool add_shared(Com_SplitRoute *route, Com_SurfaceDivision division, float width, float height,
+                       float base_aspect) {
+    int shared_surface;
+    division.count = route->shared;
+    division.width = width;
+    division.height = height;
+    return Com_SurfaceMapAdd(&route->map, COM_SURFACE_SHARED, width, height, 0, &shared_surface) == COM_SURFACE_OK &&
+           Com_SurfaceMapSplit(&route->map, shared_surface, 0, &division, base_aspect) == COM_SURFACE_OK;
+}
+
+static bool add_dedicated(Com_SplitRoute *route, const Com_SplitSeatSurface *surfaces, const int *ports,
+                          float base_aspect) {
+    for (int view = 0; view < route->views; view++) {
         const Com_SplitSeatSurface *own = &surfaces[ports[view]];
         int surface;
         if (own->window == 0) {
@@ -130,15 +141,43 @@ int Com_SplitRouteViews(Com_SplitRoute *route, Com_SurfaceDivision division, con
         if (Com_SurfaceMapAdd(&route->map, COM_SURFACE_DEDICATED, own->width, own->height, own->window, &surface) !=
                 COM_SURFACE_OK ||
             Com_SurfaceMapDedicate(&route->map, route->seat_of[view], surface, base_aspect) != COM_SURFACE_OK) {
-            return COM_SPLIT_ERR_SURFACE;
+            return false;
         }
+    }
+    return true;
+}
+
+int Com_SplitRouteViews(Com_SplitRoute *route, Com_SurfaceDivision division, const Com_SplitSeatSurface *surfaces,
+                        const int *ports, int views, float reference_width, float reference_height,
+                        float base_aspect) {
+    const bool missing = route == NULL || surfaces == NULL || ports == NULL;
+    if (missing || views < 1 || views > COM_SPLIT_MAX) {
+        return COM_SPLIT_ERR_RANGE;
+    }
+    memset(route, 0, sizeof *route);
+    const int shared = number_seats(route, surfaces, ports, views);
+    if (shared < 0) {
+        return COM_SPLIT_ERR_RANGE;
+    }
+    route->views = views;
+    route->shared = shared;
+    if (Com_SurfaceMapInit(&route->map, views) != COM_SURFACE_OK) {
+        return COM_SPLIT_ERR_SURFACE;
+    }
+    if (shared > 0 && !add_shared(route, division, reference_width, reference_height, base_aspect)) {
+        return COM_SPLIT_ERR_SURFACE;
+    }
+    if (!add_dedicated(route, surfaces, ports, base_aspect)) {
+        return COM_SPLIT_ERR_SURFACE;
     }
     return COM_SPLIT_OK;
 }
 
 int Com_SplitTarget(const Com_SplitRoute *route, int view, Com_SurfaceTarget *out) {
-    if (route == NULL || view < 0 || view >= route->views ||
-        Com_SurfaceMapTarget(&route->map, route->seat_of[view], out) != COM_SURFACE_OK) {
+    if (route == NULL || view < 0 || view >= route->views) {
+        return COM_SPLIT_ERR_RANGE;
+    }
+    if (Com_SurfaceMapTarget(&route->map, route->seat_of[view], out) != COM_SURFACE_OK) {
         return COM_SPLIT_ERR_RANGE;
     }
     return COM_SPLIT_OK;

@@ -29,9 +29,10 @@ static bool fake_apply(void *user, SysLiveDomain domain, const MoTechCvarRegistr
     if (fake->order_count < 32)
         fake->order[fake->order_count++] = domain;
     if (domain == SYS_LIVE_GRAPHICS)
-        (void)snprintf(fake->seen_msaa, sizeof fake->seen_msaa, "%s", Sys_CvarText(cvars, "r_msaa"));
+        Test_Check(snprintf(fake->seen_msaa, sizeof fake->seen_msaa, "%s", Sys_CvarText(cvars, "r_msaa")) >= 0,
+            "the text formats");
     if (fake->refuse[domain]) {
-        (void)snprintf(error, capacity, "%s", fake->text[domain]);
+        Test_Check(snprintf(error, capacity, "%s", fake->text[domain]) >= 0, "the text formats");
         if (fake->refuse_times[domain] > 0) {
             fake->refuse_times[domain]--;
             if (fake->refuse_times[domain] == 0)
@@ -179,7 +180,8 @@ static void test_rollback(void) {
     (void)motech_cvar_set(registry, "r_brightness", "70");
     fake.refuse[SYS_LIVE_GRAPHICS] = true;
     fake.refuse_times[SYS_LIVE_GRAPHICS] = 1;
-    (void)snprintf(fake.text[SYS_LIVE_GRAPHICS], SYS_LIVE_ERROR, "r_msaa 8: MSAA 8x is not supported by this device");
+    Test_Check(snprintf(fake.text[SYS_LIVE_GRAPHICS], SYS_LIVE_ERROR, "r_msaa 8: MSAA 8x is not supported by this device") >= 0,
+        "the text formats");
     Test_Check(SysLive_Reconcile(&live) == 1, "one refusal");
     Test_Check(live.refusal_count == 1 && live.refusals[0].domain == SYS_LIVE_GRAPHICS, "the refusal names its domain");
     Test_Check(!strcmp(live.refusals[0].error, "r_msaa 8: MSAA 8x is not supported by this device"),
@@ -225,7 +227,8 @@ static void test_rollback_every_domain(void) {
         (void)motech_cvar_set(registry, cases[i].name, cases[i].value);
         fake.refuse[cases[i].domain] = true;
         fake.refuse_times[cases[i].domain] = 1;
-        (void)snprintf(fake.text[cases[i].domain], SYS_LIVE_ERROR, "%s", cases[i].text);
+        Test_Check(snprintf(fake.text[cases[i].domain], SYS_LIVE_ERROR, "%s", cases[i].text) >= 0,
+            "the text formats");
         Test_Check(SysLive_Reconcile(&live) == 1, cases[i].name);
         Test_Check(live.refusals[0].domain == cases[i].domain && !strcmp(live.refusals[0].error, cases[i].text),
                    "the refusal is reported exactly");
@@ -250,7 +253,8 @@ static void test_backend_chain(void) {
     (void)motech_cvar_set(registry, "r_renderer", "software");
     fake.refuse[SYS_LIVE_BACKEND] = true;
     fake.refuse_times[SYS_LIVE_BACKEND] = 1;
-    (void)snprintf(fake.text[SYS_LIVE_BACKEND], SYS_LIVE_ERROR, "the opened vulkan device does not report a software rasterizer");
+    Test_Check(snprintf(fake.text[SYS_LIVE_BACKEND], SYS_LIVE_ERROR, "the opened vulkan device does not report a software rasterizer") >= 0,
+        "the text formats");
     Test_Check(SysLive_Reconcile(&live) == 1, "the refused backend is reported");
     Test_Check(!strcmp(Sys_CvarText(registry, "r_renderer"), "vulkan"), "the renderer cvar is the prior backend");
     Test_Check(fake.applied[SYS_LIVE_BACKEND] == 2 && fake.applied[SYS_LIVE_DISPLAY] == 1 &&
@@ -268,7 +272,8 @@ static void test_rollback_refused(void) {
     (void)motech_cvar_set(registry, "r_renderer", "vulkan");
     (void)motech_cvar_set(registry, "fs_game", "m");
     fake.refuse[SYS_LIVE_BACKEND] = true; /* always: the old backend does not open again either */
-    (void)snprintf(fake.text[SYS_LIVE_BACKEND], SYS_LIVE_ERROR, "the device did not open");
+    Test_Check(snprintf(fake.text[SYS_LIVE_BACKEND], SYS_LIVE_ERROR, "the device did not open") >= 0,
+        "the text formats");
     Test_Check(SysLive_Reconcile(&live) == -1, "the seam reports an unknown state");
     Test_Check(live.failed, "the failed mark is set");
     Test_Check(fake.applied[SYS_LIVE_VFS_MODS] == 0, "no later domain applies on an unknown state");
@@ -325,7 +330,7 @@ static void test_startup_baseline_rollback(void) {
     SysLive_MarkDirty(&live, SYS_LIVE_BACKEND);
     fake.refuse[SYS_LIVE_BACKEND] = true;
     fake.refuse_times[SYS_LIVE_BACKEND] = 1;
-    (void)snprintf(fake.text[SYS_LIVE_BACKEND], SYS_LIVE_ERROR, "opengl unavailable");
+    Test_Check(snprintf(fake.text[SYS_LIVE_BACKEND], SYS_LIVE_ERROR, "opengl unavailable") >= 0, "the text formats");
     Test_Check(SysLive_Reconcile(&live) == 1, "refused once and rolled back cleanly");
     Test_Check(!live.failed, "seam stays healthy");
     Test_Check(!strcmp(motech_cvar_find(registry, "r_renderer")->string, "auto"), "restored live baseline");

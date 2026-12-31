@@ -220,8 +220,9 @@ static int add_point_within(Graph *g, MoTechNavPoint place, uint32_t attributes,
         made.attributes |= POINT_WATER;
     for (uint32_t i = 0; i < g->points; i++) {
         Point *p = &g->point[i];
-        if (p->part == made.part && p->area == made.area && distance(p->at, made.at) <= merge &&
-            (p->attributes & made.attributes & POINT_ITEM) == 0) {
+        const bool alike = p->part == made.part && p->area == made.area;
+        const bool both_items = (p->attributes & made.attributes & POINT_ITEM) != 0;
+        if (alike && distance(p->at, made.at) <= merge && !both_items) {
             p->attributes |= made.attributes;
             return (int)i;
         }
@@ -361,13 +362,13 @@ static int add_dive(Graph *g, const int ends[2]) {
 }
 
 /**
- * Adds the game links of one off mesh link.
+ * Adds the points at the two ends of an off mesh link.
  * @param g The graph.
  * @param link The off mesh link.
+ * @param end Receives the two points.
  * @return MOTECH_OK or a negative status.
  */
-static int add_off_mesh(Graph *g, const MoTechNavLink *link) {
-    int end[2];
+static int add_ends(Graph *g, const MoTechNavLink *link, int end[2]) {
     for (int i = 0; i < 2; i++) {
         MoTechNavPoint place;
         if (!snap(g, i ? link->end : link->start, MOTECH_NAV_ANY_AREA, &place))
@@ -376,6 +377,31 @@ static int add_off_mesh(Graph *g, const MoTechNavLink *link) {
         if (end[i] < 0)
             return MOTECH_ERR_FORMAT;
     }
+    return MOTECH_OK;
+}
+
+/**
+ * Adds the two links of a shore: into the water and back out.
+ * @param g The graph.
+ * @param end The two points.
+ * @param wet Whether the first one is in the water.
+ * @return Whether both links stand.
+ */
+static bool link_shore(Graph *g, const int end[2], bool wet) {
+    return add_link(g, end[wet], end[!wet], INTO_WATER) && add_link(g, end[!wet], end[wet], LEAP);
+}
+
+/**
+ * Adds the game links of one off mesh link.
+ * @param g The graph.
+ * @param link The off mesh link.
+ * @return MOTECH_OK or a negative status.
+ */
+static int add_off_mesh(Graph *g, const MoTechNavLink *link) {
+    int end[2];
+    const int added = add_ends(g, link, end);
+    if (added != MOTECH_OK)
+        return added;
     const int low = g->point[end[0]].at[1] <= g->point[end[1]].at[1] ? 0 : 1;
     const int lower = end[low];
     const int upper = end[1 - low];
@@ -394,8 +420,7 @@ static int add_off_mesh(Graph *g, const MoTechNavLink *link) {
     case MOTECH_NAV_LINK_SHORE:
         if (wet == other_wet)
             return refuse(g, "navmesh.bin", "a shore does not join floor and water");
-        fit =
-            add_link(g, end[wet], end[!wet], INTO_WATER) && add_link(g, end[!wet], end[wet], LEAP);
+        fit = link_shore(g, end, wet);
         break;
     case MOTECH_NAV_LINK_LIFT:
         return refuse(g, "navmesh.bin", "a lift link, and an arena has no lifts");
@@ -444,6 +469,73 @@ static bool lies_in(const MoTechNavPoly *poly, MoTechNavArea area) {
     return poly && poly->area == area;
 }
 
+/** The places of the shores made so far. */
+typedef struct Shores {
+    float (*at)[3];
+    uint32_t count, room;
+} Shores;
+
+/**
+ * Tells whether a shore stands near a place already.
+ * @param shores The shores.
+ * @param at The place in units.
+ * @return True within the distance that keeps two shores apart.
+ */
+static bool taken_near(const Shores *shores, const float at[3]) {
+    bool taken = false;
+    for (uint32_t i = 0; i < shores->count && !taken; i++)
+        taken = distance(shores->at[i], at) < SHORE_APART;
+    return taken;
+}
+
+/**
+ * Keeps the place of a shore.
+ * @param shores The shores.
+ * @param at The place in units.
+ * @return False when there is no memory.
+ */
+static bool keep_shore(Shores *shores, const float at[3]) {
+    if (shores->count == shores->room) {
+        shores->room = shores->room ? shores->room * 2 : 32;
+        float (*grown)[3] = realloc(shores->at, sizeof(*shores->at) * shores->room);
+        if (!grown)
+            return false;
+        shores->at = grown;
+    }
+    memcpy(shores->at[shores->count++], at, sizeof(shores->at[0]));
+    return true;
+}
+
+/**
+ * Adds the shore of one edge between a floor and a water polygon.
+ * @param g The graph.
+ * @param shores The shores made so far.
+ * @param p The floor polygon.
+ * @param e Its edge.
+ * @return MOTECH_OK or a negative status.
+ */
+static int add_shore(Graph *g, Shores *shores, int p, int e) {
+    const MoTechNavPoly *dry = motech_nav_poly(g->nav, p);
+    const int n = dry->neighbours[e];
+    const MoTechNavPoly *wet = motech_nav_poly(g->nav, n);
+    if (!lies_in(wet, MOTECH_NAV_SWIM))
+        return MOTECH_OK;
+    const MoTechVec3 mid = motech_vec3_scale(
+        motech_vec3_add(dry->verts[e], dry->verts[(e + 1) % dry->vert_count]), 0.5F);
+    float at[3];
+    units(mid, at);
+    if (taken_near(shores, at))
+        return MOTECH_OK;
+    const int a =
+        add_point(g, (MoTechNavPoint){p, motech_vec3_scale(motech_vec3_add(mid, centre(dry)), 0.5F)}, 0);
+    const int b =
+        add_point(g, (MoTechNavPoint){n, motech_vec3_scale(motech_vec3_add(mid, centre(wet)), 0.5F)}, 0);
+    const bool missing = a < 0 || b < 0;
+    if (missing || !add_link(g, a, b, INTO_WATER) || !add_link(g, b, a, LEAP))
+        return MOTECH_ERR_FORMAT;
+    return keep_shore(shores, at) ? MOTECH_OK : MOTECH_ERR_NOMEM;
+}
+
 /**
  * Where shallow floor and water share an edge there is no off mesh link, and no straight way
  * crosses the change of area. Such an edge is a shore: a point on each side, at most one pair each
@@ -452,51 +544,22 @@ static bool lies_in(const MoTechNavPoly *poly, MoTechNavArea area) {
  * @return MOTECH_OK or a negative status.
  */
 static int add_shallows(Graph *g) {
-    float (*made)[3] = nullptr;
-    uint32_t count = 0, room = 0;
+    Shores shores = {0};
     int status = MOTECH_OK;
     for (int p = 0; status == MOTECH_OK && p < g->polys; p++) {
         const MoTechNavPoly *dry = motech_nav_poly(g->nav, p);
         if (!lies_in(dry, MOTECH_NAV_WALK))
             continue;
-        for (int e = 0; status == MOTECH_OK && e < dry->vert_count; e++) {
-            const int n = dry->neighbours[e];
-            const MoTechNavPoly *wet = motech_nav_poly(g->nav, n);
-            if (!lies_in(wet, MOTECH_NAV_SWIM))
-                continue;
-            const MoTechVec3 mid = motech_vec3_scale(
-                motech_vec3_add(dry->verts[e], dry->verts[(e + 1) % dry->vert_count]), 0.5F);
-            float at[3];
-            units(mid, at);
-            bool taken = false;
-            for (uint32_t i = 0; i < count && !taken; i++)
-                taken = distance(made[i], at) < SHORE_APART;
-            if (taken)
-                continue;
-            const int a = add_point(
-                g, (MoTechNavPoint){p, motech_vec3_scale(motech_vec3_add(mid, centre(dry)), 0.5F)},
-                0);
-            const int b = add_point(
-                g, (MoTechNavPoint){n, motech_vec3_scale(motech_vec3_add(mid, centre(wet)), 0.5F)},
-                0);
-            if (a < 0 || b < 0 || !add_link(g, a, b, INTO_WATER) || !add_link(g, b, a, LEAP)) {
-                status = MOTECH_ERR_FORMAT;
-                break;
-            }
-            if (count == room) {
-                room = room ? room * 2 : 32;
-                float (*grown)[3] = realloc(made, sizeof(*made) * room);
-                if (!grown) {
-                    status = MOTECH_ERR_NOMEM;
-                    break;
-                }
-                made = grown;
-            }
-            memcpy(made[count++], at, sizeof(at));
-        }
+        for (int e = 0; status == MOTECH_OK && e < dry->vert_count; e++)
+            status = add_shore(g, &shores, p, e);
     }
-    free(made);
+    free(shores.at);
     return status;
+}
+
+/** Whether there is a text and it is the name. */
+static bool is_name(const char *text, const char *name) {
+    return text && strcmp(text, name) == 0;
 }
 
 /**
@@ -508,7 +571,7 @@ static int add_shallows(Graph *g) {
 static size_t kind_of(const Com_Json *row, const char *const *names) {
     const char *kind = Com_JsonGetString(Com_JsonMember(row, "kind"), nullptr);
     size_t i = 0;
-    while (names[i] && (!kind || strcmp(kind, names[i]) != 0))
+    while (names[i] && !is_name(kind, names[i]))
         i++;
     return i;
 }
@@ -633,6 +696,12 @@ static int add_waypoints(Graph *g) {
     return status;
 }
 
+/** Whether spawns.json holds a start list that the graph can take. */
+static bool sound_starts(const Com_Json *starts) {
+    const bool listed = Com_JsonIsArray(starts) && Com_JsonSize(starts) != 0;
+    return listed && Com_JsonSize(starts) <= POINT_MOST;
+}
+
 /**
  * Adds the items, the flag and the bases, then the waypoints, then the starts.
  * @param g The graph.
@@ -649,8 +718,7 @@ static int add_places(Graph *g) {
     if (status == MOTECH_OK)
         status = add_waypoints(g);
     const Com_Json *starts = Com_JsonMember(doc, "starts");
-    if (status == MOTECH_OK && (!Com_JsonIsArray(starts) || Com_JsonSize(starts) == 0 ||
-                                Com_JsonSize(starts) > POINT_MOST))
+    if (status == MOTECH_OK && !sound_starts(starts))
         status = refuse(g, "spawns.json", "has no sound start list");
     if (status == MOTECH_OK) {
         g->start = malloc(sizeof(*g->start) * Com_JsonSize(starts));
@@ -704,8 +772,10 @@ static bool crowded(const Graph *g, uint32_t a, uint32_t b) {
     const float length = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
     for (uint32_t i = 0; i < g->points; i++) {
         const float *at = g->point[i].at;
-        if (i == a || i == b || g->point[i].part < 0 || distance(at, from) <= CLEARANCE ||
-            distance(at, to) <= CLEARANCE)
+        const bool end = i == a || i == b;
+        if (end || g->point[i].part < 0)
+            continue;
+        if (distance(at, from) <= CLEARANCE || distance(at, to) <= CLEARANCE)
             continue;
         const float t =
             ((at[0] - from[0]) * d[0] + (at[1] - from[1]) * d[1] + (at[2] - from[2]) * d[2]) /
@@ -733,6 +803,23 @@ static int by_length(const void *left, const void *right) {
 }
 
 /**
+ * Tells whether two points may be joined by a straight link.
+ * @param g The graph.
+ * @param a One point.
+ * @param b The other.
+ * @param length Their distance.
+ * @return True for two points of the mesh and one area, in reach, with no point on the line.
+ */
+static bool may_join(const Graph *g, uint32_t a, uint32_t b, float length) {
+    const Point *from = &g->point[a];
+    const Point *to = &g->point[b];
+    const bool meshed = from->part >= 0 && to->part >= 0;
+    if (!meshed || from->area != to->area || length > JOIN_REACH)
+        return false;
+    return !crowded(g, a, b);
+}
+
+/**
  * Joins the points that have a straight way between them, the shortest first, while both ends have
  * room.
  * @param g The graph.
@@ -749,8 +836,7 @@ static int add_straight(Graph *g) {
             const Point *from = &g->point[a];
             const Point *to = &g->point[b];
             const float length = distance(from->at, to->at);
-            if (from->part < 0 || to->part < 0 || from->area != to->area || length > JOIN_REACH ||
-                crowded(g, a, b))
+            if (!may_join(g, a, b, length))
                 continue;
             const int found = straight(g, &from->place, &to->place);
             if (found < 0)
@@ -846,7 +932,8 @@ static int link_way(Graph *g, const MoTechNavPoint *way, size_t count, const int
         }
         /* No merge over the clearance: a point that near may stand behind the wall. */
         const int next = j == count - 1 ? ends[1] : add_point_within(g, way[j], 0, 1.0F);
-        if (next < 0 || (next != last && !add_link(g, last, next, kind)))
+        const bool unlinked = next >= 0 && next != last && !add_link(g, last, next, kind);
+        if (next < 0 || unlinked)
             return MOTECH_ERR_FORMAT;
         last = next;
     }
@@ -881,6 +968,98 @@ static int join_pair(Graph *g, const Reached *reached, int *group, const int pai
     return link_way(g, way, n, ends);
 }
 
+/** The spread of the points over the polygons and the groups that the links make of them. */
+typedef struct Spread {
+    int *group; /* one for each possible point */
+    Reached *reached; /* one for each polygon */
+    int *queue; /* polygons reached, in order */
+    MoTechNavPoint *way; /* room for the places of the longest way */
+    size_t head, tail;
+} Spread;
+
+/**
+ * Groups the points that walk or swim links already join, and marks no polygon as reached.
+ * @param g The graph.
+ * @param spread The spread.
+ */
+static void group_linked(const Graph *g, Spread *spread) {
+    for (int i = 0; i < POINT_MOST; i++)
+        spread->group[i] = i;
+    for (uint32_t i = 0; i < g->links; i++)
+        if (g->link[i].kind == WALK || g->link[i].kind == SWIM)
+            spread->group[group_of(spread->group, g->link[i].first)] = group_of(spread->group, g->link[i].second);
+    for (size_t p = 0; p < (size_t)g->polys; p++)
+        spread->reached[p] = (Reached){-1, -1};
+}
+
+/**
+ * Puts each point on its polygon. Two points of one polygon are linked at once.
+ * @param g The graph.
+ * @param spread The spread.
+ * @return MOTECH_OK or a negative status.
+ */
+static int seed_spread(Graph *g, Spread *spread) {
+    int status = MOTECH_OK;
+    const uint32_t placed = g->points;
+    for (uint32_t i = 0; status == MOTECH_OK && i < placed; i++) {
+        if (g->point[i].part < 0)
+            continue;
+        const int p = g->point[i].place.poly;
+        const int other = spread->reached[p].point;
+        if (other < 0) {
+            spread->reached[p].point = (int)i;
+            spread->queue[spread->tail++] = p;
+        } else if (group_of(spread->group, (int)i) != group_of(spread->group, other)) {
+            /* Two points of one convex polygon. */
+            const int ends[2] = {other, (int)i};
+            const MoTechNavPoint both[2] = {g->point[other].place, g->point[i].place};
+            spread->group[group_of(spread->group, other)] = group_of(spread->group, (int)i);
+            status = link_way(g, both, 2, ends);
+        }
+    }
+    return status;
+}
+
+/**
+ * Spreads every point over the neighbour polygons of its area.
+ * @param g The graph.
+ * @param spread The seeded spread.
+ */
+static void spread_out(const Graph *g, Spread *spread) {
+    while (spread->head < spread->tail) {
+        const int p = spread->queue[spread->head++];
+        const MoTechNavPoly *poly = motech_nav_poly(g->nav, p);
+        for (int e = 0; e < poly->vert_count; e++) {
+            const int n = poly->neighbours[e];
+            if (n >= 0 && spread->reached[n].point < 0 && motech_nav_poly(g->nav, n)->area == poly->area) {
+                spread->reached[n] = (Reached){spread->reached[p].point, p};
+                spread->queue[spread->tail++] = n;
+            }
+        }
+    }
+}
+
+/**
+ * Links the points of the spreads that meet over an edge of a polygon.
+ * @param g The graph.
+ * @param spread The finished spread.
+ * @param p The polygon.
+ * @return MOTECH_OK or a negative status.
+ */
+static int join_edges(Graph *g, Spread *spread, int p) {
+    const MoTechNavPoly *poly = motech_nav_poly(g->nav, p);
+    int status = MOTECH_OK;
+    for (int e = 0; status == MOTECH_OK && e < poly->vert_count; e++) {
+        const int n = poly->neighbours[e];
+        if (n <= p)
+            continue;
+        const bool both = spread->reached[p].point >= 0 && spread->reached[n].point >= 0;
+        if (both && motech_nav_poly(g->nav, n)->area == poly->area)
+            status = join_pair(g, spread->reached, spread->group, (const int[2]){p, n}, spread->way);
+    }
+    return status;
+}
+
 /**
  * Joins the points that stand on connected polygons of one area but have no chain of straight
  * links, as around a wall. Every point spreads over the mesh, and where two spreads of different
@@ -890,63 +1069,26 @@ static int join_pair(Graph *g, const Reached *reached, int *group, const int pai
  */
 static int join_splits(Graph *g) {
     const size_t polys = (size_t)g->polys;
-    int *group = malloc(sizeof(*group) * POINT_MOST);
-    Reached *reached = malloc(sizeof(*reached) * polys);
-    int *queue = malloc(sizeof(*queue) * polys);
+    Spread spread = {0};
+    spread.group = malloc(sizeof(*spread.group) * POINT_MOST);
+    spread.reached = malloc(sizeof(*spread.reached) * polys);
+    spread.queue = malloc(sizeof(*spread.queue) * polys);
     /* A way holds both points, one shared edge and two walks back of at most 2 places a polygon. */
-    MoTechNavPoint *way = malloc(sizeof(*way) * (4 * polys + 3));
-    int status = group && reached && queue && way ? MOTECH_OK : MOTECH_ERR_NOMEM;
-    const uint32_t placed = g->points;
-    size_t head = 0, tail = 0;
+    spread.way = malloc(sizeof(*spread.way) * (4 * polys + 3));
+    const bool held = spread.group && spread.reached;
+    int status = held && spread.queue && spread.way ? MOTECH_OK : MOTECH_ERR_NOMEM;
     if (status == MOTECH_OK) {
-        for (int i = 0; i < POINT_MOST; i++)
-            group[i] = i;
-        for (uint32_t i = 0; i < g->links; i++)
-            if (g->link[i].kind == WALK || g->link[i].kind == SWIM)
-                group[group_of(group, g->link[i].first)] = group_of(group, g->link[i].second);
-        for (size_t p = 0; p < polys; p++)
-            reached[p] = (Reached){-1, -1};
+        group_linked(g, &spread);
+        status = seed_spread(g, &spread);
     }
-    for (uint32_t i = 0; status == MOTECH_OK && i < placed; i++) {
-        if (g->point[i].part < 0)
-            continue;
-        const int p = g->point[i].place.poly;
-        const int other = reached[p].point;
-        if (other < 0) {
-            reached[p].point = (int)i;
-            queue[tail++] = p;
-        } else if (group_of(group, (int)i) != group_of(group, other)) {
-            /* Two points of one convex polygon. */
-            const int ends[2] = {other, (int)i};
-            const MoTechNavPoint both[2] = {g->point[other].place, g->point[i].place};
-            group[group_of(group, other)] = group_of(group, (int)i);
-            status = link_way(g, both, 2, ends);
-        }
-    }
-    while (status == MOTECH_OK && head < tail) {
-        const int p = queue[head++];
-        const MoTechNavPoly *poly = motech_nav_poly(g->nav, p);
-        for (int e = 0; e < poly->vert_count; e++) {
-            const int n = poly->neighbours[e];
-            if (n >= 0 && reached[n].point < 0 && motech_nav_poly(g->nav, n)->area == poly->area) {
-                reached[n] = (Reached){reached[p].point, p};
-                queue[tail++] = n;
-            }
-        }
-    }
-    for (int p = 0; status == MOTECH_OK && p < g->polys; p++) {
-        const MoTechNavPoly *poly = motech_nav_poly(g->nav, p);
-        for (int e = 0; status == MOTECH_OK && e < poly->vert_count; e++) {
-            const int n = poly->neighbours[e];
-            if (n > p && reached[p].point >= 0 && reached[n].point >= 0 &&
-                motech_nav_poly(g->nav, n)->area == poly->area)
-                status = join_pair(g, reached, group, (const int[2]){p, n}, way);
-        }
-    }
-    free(group);
-    free(reached);
-    free(queue);
-    free(way);
+    if (status == MOTECH_OK)
+        spread_out(g, &spread);
+    for (int p = 0; status == MOTECH_OK && p < g->polys; p++)
+        status = join_edges(g, &spread, p);
+    free(spread.group);
+    free(spread.reached);
+    free(spread.queue);
+    free(spread.way);
     return status;
 }
 
@@ -958,7 +1100,9 @@ static int join_splits(Graph *g) {
  * @return The other end, or -1 for a link of another kind or point, or to a point off the mesh.
  */
 static int walks_to(const Graph *g, const Link *link, int point) {
-    if ((link->kind != WALK && link->kind != SWIM) || (link->first != point && link->second != point))
+    const bool walked = link->kind == WALK || link->kind == SWIM;
+    const bool its_own = link->first == point || link->second == point;
+    if (!walked || !its_own)
         return -1;
     const int other = link->first == point ? link->second : link->first;
     return g->point[other].part < 0 ? -1 : other;

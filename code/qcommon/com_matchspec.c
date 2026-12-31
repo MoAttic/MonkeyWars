@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -90,15 +91,27 @@ static void slugify(const char *text, char *out, size_t size) {
 
 bool Com_MatchParseInt(const char *text, int lo, int hi, int *out) {
     /* strtol also skips blanks and takes a plus sign, neither is part of a whole decimal number here. */
-    if (!text || !out || !(*text == '-' || (*text >= '0' && *text <= '9')))
+    if (!text || !out)
+        return false;
+    const bool digit = *text >= '0' && *text <= '9';
+    if (!digit && *text != '-')
         return false;
     char *end;
     errno = 0;
     long n = strtol(text, &end, 10);
-    if (end == text || *end || errno == ERANGE || n < lo || n > hi)
+    const bool partial = end == text || *end;
+    const bool outside = errno == ERANGE || n < lo || n > hi;
+    if (partial || outside)
         return false;
     *out = (int)n;
     return true;
+}
+/* Whether strtol would read all of a non empty text as one decimal number, however large. */
+static bool whole_number(const char *text) {
+    const char *digits = text + strspn(text, " \t\n\v\f\r");
+    if (*digits == '+' || *digits == '-')
+        ++digits;
+    return *digits && !digits[strspn(digits, "0123456789")];
 }
 int Com_MatchLevelFind(const char *text) {
     int id;
@@ -106,9 +119,7 @@ int Com_MatchLevelFind(const char *text) {
         return -1;
     if (Com_MatchParseInt(text, 0, COM_MATCH_LEVELS - 1, &id))
         return id;
-    char *end;
-    (void)strtol(text, &end, 10);
-    if (!*end)
+    if (whole_number(text))
         return -1; /* a number outside the arenas */
     char slug[48], other[48];
     slugify(text, slug, sizeof slug);
@@ -126,9 +137,7 @@ int Com_MatchWeaponFind(const char *text) {
         return -1;
     if (Com_MatchParseInt(text, 0, COM_MATCH_WEAPONS - 1, &id))
         return id;
-    char *end;
-    (void)strtol(text, &end, 10);
-    if (!*end)
+    if (whole_number(text))
         return -1;
     slugify(text, slug, sizeof slug);
     for (int i = 0; i < COM_MATCH_WEAPONS; ++i) {
@@ -156,8 +165,9 @@ int Com_MatchModeFind(const char *text) {
     slugify(text, slug, sizeof slug);
     if (!strcmp(slug, "1") || !strcmp(slug, "fragtag") || !strcmp(slug, "frag-tag"))
         return COM_MATCH_MODE_FRAG_TAG;
-    if (!strcmp(slug, "2") || !strcmp(slug, "bloodlust") || !strcmp(slug, "blood-lust") ||
-        !strcmp(slug, "individual"))
+    const bool blood = !strcmp(slug, "2") || !strcmp(slug, "bloodlust");
+    const bool lust = !strcmp(slug, "blood-lust") || !strcmp(slug, "individual");
+    if (blood || lust)
         return COM_MATCH_MODE_INDIVIDUAL;
     for (int mode = COM_MATCH_MODE_GOLDEN_ARROW; mode <= COM_MATCH_MODE_ARSENAL_OF_WAR; ++mode) {
         if (!strcmp(slug, Com_MatchModeName(mode)))
@@ -185,8 +195,29 @@ const char *Com_MatchModeName(int mode) {
 }
 
 static void fail(char *err, size_t size, const char *what, const char *value) {
-    if (err && size)
-        (void)snprintf(err, size, "%s: \"%s\"", what, value);
+    if (err && size) {
+        if (snprintf(err, size, "%s: \"%s\"", what, value) < 0)
+            err[0] = '\0';
+    }
+}
+/* One seat of a list: "-" and "random" ask for the pick, anything else must be found. */
+static bool parse_seat(const char *entry, int (*find)(const char *), int *out) {
+    if (!strcmp(entry, "-") || !strcmp(entry, "random")) {
+        *out = -1;
+        return true;
+    }
+    *out = find(entry);
+    return *out >= 0;
+}
+/* Copies the entry at *text up to its comma or end. False when it does not fit. */
+static bool next_entry(const char **text, char *entry, size_t size) {
+    const char *p = *text;
+    size_t n = 0;
+    while (*p && *p != ',' && n + 1 < size)
+        entry[n++] = *p++;
+    entry[n] = 0;
+    *text = p;
+    return !*p || *p == ',';
 }
 bool Com_MatchParseSeats(const char *value, int (*find)(const char *), int *out, const char *what, char *err,
                          size_t err_size) {
@@ -201,26 +232,10 @@ bool Com_MatchParseSeats(const char *value, int (*find)(const char *), int *out,
     }
     while (1) {
         char entry[COM_MATCH_NAME_BYTES];
-        size_t n = 0;
-        while (*p && *p != ',' && n + 1 < sizeof entry)
-            entry[n++] = *p++;
-        entry[n] = 0;
-        if (*p && *p != ',') {
+        if (!next_entry(&p, entry, sizeof entry) || count == COM_MATCH_SEATS ||
+            !parse_seat(entry, find, &parsed[count])) {
             fail(err, err_size, what, value);
             return false;
-        }
-        if (count == COM_MATCH_SEATS) {
-            fail(err, err_size, what, value);
-            return false;
-        }
-        if (!strcmp(entry, "-") || !strcmp(entry, "random")) {
-            parsed[count] = -1;
-        } else {
-            parsed[count] = find(entry);
-            if (parsed[count] < 0) {
-                fail(err, err_size, what, value);
-                return false;
-            }
         }
         ++count;
         if (!*p)
@@ -250,81 +265,63 @@ bool Com_MatchSpecDemo(size_t index, Com_MatchSpec *spec) {
     return true;
 }
 
-bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *value, char *err, size_t err_size) {
+/* The fields that hold one number from 0: the highest, the refusal and the member of the spec. */
+typedef struct NumberField {
+    int max;
+    const char *refusal;
+    size_t offset;
+} NumberField;
+static const NumberField number_fields[COM_MATCH_FIELDS] = {
+    [COM_MATCH_FIELD_PLAYERS] = {COM_MATCH_HUMANS, "players take 0 to " COM_SEAT_LOCAL_MAX_TEXT,
+                                 offsetof(Com_MatchSpec, players)},
+    [COM_MATCH_FIELD_BOTS] = {COM_MATCH_SEATS, "bots take 0 to " COM_SEAT_MAX_TEXT, offsetof(Com_MatchSpec, bots)},
+    [COM_MATCH_FIELD_DIFFICULTY] = {COM_MATCH_SKILL_MAX, "difficulty takes 0 to 4",
+                                    offsetof(Com_MatchSpec, difficulty)},
+    [COM_MATCH_FIELD_MINUTES] = {COM_MATCH_MINUTES_MAX, "minutes take 0 to 120", offsetof(Com_MatchSpec, minutes)},
+    [COM_MATCH_FIELD_FRAGS] = {COM_MATCH_LIMIT_MAX, "limits take 0 to 999", offsetof(Com_MatchSpec, frag_limit)},
+    [COM_MATCH_FIELD_TAGS] = {COM_MATCH_LIMIT_MAX, "limits take 0 to 999", offsetof(Com_MatchSpec, tag_limit)},
+    [COM_MATCH_FIELD_VIEWPORTS] = {COM_MATCH_VIEWS, "viewports take 0 to " COM_SEAT_MAX_TEXT,
+                                   offsetof(Com_MatchSpec, viewports)},
+};
+
+static bool set_number(Com_MatchSpec *spec, const NumberField *number, const char *value, char *err, size_t err_size) {
     int n;
+    if (!Com_MatchParseInt(value, 0, number->max, &n)) {
+        fail(err, err_size, number->refusal, value);
+        return false;
+    }
+    memcpy((char *)spec + number->offset, &n, sizeof n);
+    return true;
+}
+/* Takes a found id, or refuses the value where the find gave less than the least id. */
+static bool set_found(int *member, int found, int least, const char *refusal, const char *value, char *err,
+                      size_t err_size) {
+    if (found < least) {
+        fail(err, err_size, refusal, value);
+        return false;
+    }
+    *member = found;
+    return true;
+}
+
+bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *value, char *err, size_t err_size) {
     if (!spec || !value || !*value) {
         fail(err, err_size, "empty seed", value ? value : "");
         return false;
     }
+    if ((unsigned)field < COM_MATCH_FIELDS && number_fields[field].refusal)
+        return set_number(spec, &number_fields[field], value, err, err_size);
     switch (field) {
     case COM_MATCH_FIELD_MAP:
-        n = Com_MatchLevelFind(value);
-        if (n < 0) {
-            fail(err, err_size, "no such arena", value);
-            return false;
-        }
-        spec->map = n;
-        return true;
+        return set_found(&spec->map, Com_MatchLevelFind(value), 0, "no such arena", value, err, err_size);
     case COM_MATCH_FIELD_MODE:
-        n = Com_MatchModeFind(value);
-        if (!n) {
-            fail(err, err_size, "no such mode", value);
-            return false;
-        }
-        spec->mode = n;
-        return true;
-    case COM_MATCH_FIELD_PLAYERS:
-        if (!Com_MatchParseInt(value, 0, COM_MATCH_HUMANS, &n)) {
-            fail(err, err_size, "players take 0 to " COM_SEAT_LOCAL_MAX_TEXT, value);
-            return false;
-        }
-        spec->players = n;
-        return true;
-    case COM_MATCH_FIELD_BOTS:
-        if (!Com_MatchParseInt(value, 0, COM_MATCH_SEATS, &n)) {
-            fail(err, err_size, "bots take 0 to " COM_SEAT_MAX_TEXT, value);
-            return false;
-        }
-        spec->bots = n;
-        return true;
-    case COM_MATCH_FIELD_DIFFICULTY:
-        if (!Com_MatchParseInt(value, 0, COM_MATCH_SKILL_MAX, &n)) {
-            fail(err, err_size, "difficulty takes 0 to 4", value);
-            return false;
-        }
-        spec->difficulty = n;
-        return true;
-    case COM_MATCH_FIELD_MINUTES:
-        if (!Com_MatchParseInt(value, 0, COM_MATCH_MINUTES_MAX, &n)) {
-            fail(err, err_size, "minutes take 0 to 120", value);
-            return false;
-        }
-        spec->minutes = n;
-        return true;
-    case COM_MATCH_FIELD_FRAGS:
-    case COM_MATCH_FIELD_TAGS:
-        if (!Com_MatchParseInt(value, 0, COM_MATCH_LIMIT_MAX, &n)) {
-            fail(err, err_size, "limits take 0 to 999", value);
-            return false;
-        }
-        if (field == COM_MATCH_FIELD_FRAGS)
-            spec->frag_limit = n;
-        else
-            spec->tag_limit = n;
-        return true;
-    case COM_MATCH_FIELD_VIEWPORTS:
-        if (!Com_MatchParseInt(value, 0, COM_MATCH_VIEWS, &n)) {
-            fail(err, err_size, "viewports take 0 to " COM_SEAT_MAX_TEXT, value);
-            return false;
-        }
-        spec->viewports = n;
-        return true;
+        return set_found(&spec->mode, Com_MatchModeFind(value), 1, "no such mode", value, err, err_size);
     case COM_MATCH_FIELD_CHARACTERS:
         return Com_MatchParseSeats(value, Com_MatchCharacterFind, spec->characters, "no such character list", err,
                                    err_size);
     case COM_MATCH_FIELD_WEAPONS:
         return Com_MatchParseSeats(value, Com_MatchWeaponFind, spec->weapons, "no such weapon list", err, err_size);
-    case COM_MATCH_FIELDS:
+    default:
         break;
     }
     fail(err, err_size, "no such match field", value);
@@ -338,7 +335,8 @@ static bool refuse(char *err, size_t size, const char *format, ...) {
     if (err && size) {
         va_list args;
         va_start(args, format);
-        (void)vsnprintf(err, size, format, args);
+        if (vsnprintf(err, size, format, args) < 0)
+            err[0] = '\0';
         va_end(args);
     }
     return false;
@@ -348,28 +346,31 @@ static bool weapon_exists(int weapon) {
     const bool named = weapon < COM_MATCH_WEAPONS || source_weapon(weapon) != NULL;
     return weapon >= -1 && named;
 }
-bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size) {
-    if (!spec)
-        return refuse(err, err_size, "no match spec");
-    if (!Com_MatchLevelName(spec->map))
-        return refuse(err, err_size, "arena %d is outside 0 to 35 and no pack holds it", spec->map);
-    if (!Com_MatchModeName(spec->mode))
-        return refuse(err, err_size, "no match plays mode %d", spec->mode);
+static bool seats_valid(const Com_MatchSpec *spec, char *err, size_t err_size) {
     if (spec->players < 0 || spec->players > COM_MATCH_HUMANS)
         return refuse(err, err_size, "players %d is outside 0 to %d", spec->players, COM_MATCH_HUMANS);
-    if (spec->players == 0 && (spec->bots < COM_MATCH_BOTS_MIN || spec->bots > COM_MATCH_SEATS))
+    const bool demo_bots_off = spec->bots < COM_MATCH_BOTS_MIN || spec->bots > COM_MATCH_SEATS;
+    if (spec->players == 0 && demo_bots_off)
         return refuse(err, err_size, "a demo seats %d to %d bots, not %d", COM_MATCH_BOTS_MIN, COM_MATCH_BOTS_MAX,
                       spec->bots);
-    if (spec->players > 0 && (spec->bots < 0 || spec->bots > COM_MATCH_SEATS - spec->players))
+    const bool match_bots_off = spec->bots < 0 || spec->bots > COM_MATCH_SEATS - spec->players;
+    if (spec->players > 0 && match_bots_off)
         return refuse(err, err_size, "%d players seat 0 to %d bots, not %d", spec->players,
                       COM_MATCH_SEATS - spec->players, spec->bots);
+    return true;
+}
+static bool rules_valid(const Com_MatchSpec *spec, char *err, size_t err_size) {
     if (spec->difficulty < 0 || spec->difficulty > COM_MATCH_SKILL_MAX)
         return refuse(err, err_size, "difficulty %d is outside 0 to 4", spec->difficulty);
     if (spec->minutes < 0 || spec->minutes > COM_MATCH_MINUTES_MAX)
         return refuse(err, err_size, "minutes %d is outside 0 to 120", spec->minutes);
-    if (spec->frag_limit < 0 || spec->frag_limit > COM_MATCH_LIMIT_MAX || spec->tag_limit < 0 ||
-        spec->tag_limit > COM_MATCH_LIMIT_MAX)
+    const bool frags_off = spec->frag_limit < 0 || spec->frag_limit > COM_MATCH_LIMIT_MAX;
+    const bool tags_off = spec->tag_limit < 0 || spec->tag_limit > COM_MATCH_LIMIT_MAX;
+    if (frags_off || tags_off)
         return refuse(err, err_size, "a limit is outside 0 to 999");
+    return true;
+}
+static bool views_valid(const Com_MatchSpec *spec, char *err, size_t err_size) {
     if (spec->viewports < 0 || spec->viewports > COM_MATCH_VIEWS)
         return refuse(err, err_size, "viewports %d is outside 0 to %d", spec->viewports, COM_MATCH_VIEWS);
     if (spec->players == 0 && spec->viewports > spec->bots)
@@ -378,14 +379,33 @@ bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size
     if (spec->players > 0 && spec->viewports > spec->players + spec->bots)
         return refuse(err, err_size, "%d views need %d fighters, the match has %d", spec->viewports, spec->viewports,
                       spec->players + spec->bots);
+    return true;
+}
+static bool roster_valid(const Com_MatchSpec *spec, char *err, size_t err_size) {
     for (int i = 0; i < COM_MATCH_SEATS; ++i) {
-        if (spec->characters[i] < -1 ||
-            (spec->characters[i] >= COM_MATCH_CHARACTERS && !source_character(spec->characters[i])))
+        const int character = spec->characters[i];
+        const bool unnamed = character >= COM_MATCH_CHARACTERS && !source_character(character);
+        if (character < -1 || unnamed)
             return refuse(err, err_size, "seat %d character %d does not exist", i + 1, spec->characters[i]);
         if (!weapon_exists(spec->weapons[i]))
             return refuse(err, err_size, "seat %d weapon %d does not exist", i + 1, spec->weapons[i]);
     }
     return true;
+}
+bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size) {
+    if (!spec)
+        return refuse(err, err_size, "no match spec");
+    if (!Com_MatchLevelName(spec->map))
+        return refuse(err, err_size, "arena %d is outside 0 to 35 and no pack holds it", spec->map);
+    if (!Com_MatchModeName(spec->mode))
+        return refuse(err, err_size, "no match plays mode %d", spec->mode);
+    if (!seats_valid(spec, err, err_size))
+        return false;
+    if (!rules_valid(spec, err, err_size))
+        return false;
+    if (!views_valid(spec, err, err_size))
+        return false;
+    return roster_valid(spec, err, err_size);
 }
 
 int Com_MatchCameras(const Com_MatchSpec *spec) {
@@ -398,40 +418,59 @@ int Com_MatchCameras(const Com_MatchSpec *spec) {
     return spec->bots < COM_MATCH_VIEWS_UNASKED ? spec->bots : COM_MATCH_VIEWS_UNASKED;
 }
 
-bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *argv, char *err, size_t err_size) {
-    Com_MatchSpec work;
-    int n;
-    if (!spec || argc < 0 || argc > COM_MATCH_DEMO_ARGS || (argc && !argv))
-        return refuse(err, err_size, "usage: demo [players [cameras [arena [mode]]]]");
+static bool words_present(int argc, const char *const *argv) {
     for (int i = 0; i < argc; ++i)
         if (!argv[i])
-            return refuse(err, err_size, "usage: demo [players [cameras [arena [mode]]]]");
-    work = *spec;
-    work.players = 0;
+            return false;
+    return true;
+}
+/* The players and cameras words of the demo command. */
+static bool demo_seats(Com_MatchSpec *work, int argc, const char *const *argv, char *err, size_t err_size) {
+    int n;
     if (argc >= 1) {
         if (!Com_MatchParseInt(argv[0], COM_MATCH_BOTS_MIN, COM_MATCH_BOTS_MAX, &n))
             return refuse(err, err_size, "players take %d to %d: \"%s\"", COM_MATCH_BOTS_MIN, COM_MATCH_BOTS_MAX,
                           argv[0]);
-        work.bots = n;
-        work.viewports = 0; /* cameras left out: Com_MatchCameras counts them */
-    } else if (work.bots < COM_MATCH_BOTS_MIN) {
-        work.bots = COM_MATCH_FILL;
+        work->bots = n;
+        work->viewports = 0; /* cameras left out: Com_MatchCameras counts them */
+    } else if (work->bots < COM_MATCH_BOTS_MIN) {
+        work->bots = COM_MATCH_FILL;
     }
     if (argc >= 2) {
-        if (!Com_MatchParseInt(argv[1], COM_MATCH_CAMERAS_MIN, work.bots, &n))
-            return refuse(err, err_size, "cameras take %d to %d: \"%s\"", COM_MATCH_CAMERAS_MIN, work.bots, argv[1]);
-        work.viewports = n;
+        if (!Com_MatchParseInt(argv[1], COM_MATCH_CAMERAS_MIN, work->bots, &n))
+            return refuse(err, err_size, "cameras take %d to %d: \"%s\"", COM_MATCH_CAMERAS_MIN, work->bots, argv[1]);
+        work->viewports = n;
     }
+    return true;
+}
+/* The arena and mode words of the demo command. */
+static bool demo_place(Com_MatchSpec *work, int argc, const char *const *argv, char *err, size_t err_size) {
     if (argc >= 3) {
-        work.map = Com_MatchLevelFind(argv[2]);
-        if (work.map < 0)
+        work->map = Com_MatchLevelFind(argv[2]);
+        if (work->map < 0)
             return refuse(err, err_size, "no such arena: \"%s\"", argv[2]);
     }
     if (argc >= 4) {
-        work.mode = Com_MatchModeFind(argv[3]);
-        if (!work.mode)
+        work->mode = Com_MatchModeFind(argv[3]);
+        if (!work->mode)
             return refuse(err, err_size, "no such mode: \"%s\"", argv[3]);
     }
+    return true;
+}
+bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *argv, char *err, size_t err_size) {
+    Com_MatchSpec work;
+    const bool bad_count = argc < 0 || argc > COM_MATCH_DEMO_ARGS;
+    const bool no_words = argc && !argv;
+    if (!spec || bad_count || no_words)
+        return refuse(err, err_size, "usage: demo [players [cameras [arena [mode]]]]");
+    if (!words_present(argc, argv))
+        return refuse(err, err_size, "usage: demo [players [cameras [arena [mode]]]]");
+    work = *spec;
+    work.players = 0;
+    if (!demo_seats(&work, argc, argv, err, err_size))
+        return false;
+    if (!demo_place(&work, argc, argv, err, err_size))
+        return false;
     work.viewports = Com_MatchCameras(&work);
     if (!Com_MatchSpecValidate(&work, err, err_size))
         return false;
@@ -455,8 +494,8 @@ static size_t seats_format(const int *seats, int numbers, const char *(*source)(
             piece = "-";
         else if (seats[i] >= numbers)
             piece = source(seats[i]);
-        else
-            (void)snprintf(number, sizeof number, "%d", seats[i]);
+        else if (snprintf(number, sizeof number, "%d", seats[i]) < 0)
+            number[0] = '\0';
         const size_t length = piece ? strlen(piece) : 0;
         if (!piece || used + length + (i ? 1 : 0) + 1 > capacity) {
             out[0] = '\0';
@@ -490,8 +529,8 @@ size_t Com_MatchSpecFormat(const Com_MatchSpec *spec, char *out, size_t capacity
         map = Com_MatchLevelName(spec->map);
         if (!map)
             return 0;
-    } else {
-        (void)snprintf(number, sizeof number, "%d", spec->map);
+    } else if (snprintf(number, sizeof number, "%d", spec->map) < 0) {
+        number[0] = '\0';
     }
     int length = snprintf(out, capacity, "map=%s mode=%d players=%d bots=%d skill=%d min=%d frags=%d tags=%d views=%d chars=%s weapons=%s",
                           map, spec->mode, spec->players, spec->bots, spec->difficulty, spec->minutes,
@@ -514,6 +553,37 @@ static const struct {
                   {"weapons", COM_MATCH_FIELD_WEAPONS}};
 #define KEYS (sizeof field_keys / sizeof field_keys[0])
 
+/* The index of the key, or KEYS for none. */
+static size_t find_key(const char *key, size_t length) {
+    size_t k = 0;
+    while (k < KEYS && !(strlen(field_keys[k].key) == length && !memcmp(field_keys[k].key, key, length)))
+        ++k;
+    return k;
+}
+static bool set_copy(Com_MatchSpec *work, Com_MatchField field, const char *text, size_t length, char *err,
+                     size_t err_size) {
+    char *value = malloc(length + 1);
+    if (!value)
+        return refuse(err, err_size, "out of memory");
+    memcpy(value, text, length);
+    value[length] = '\0';
+    bool ok = Com_MatchSpecSet(work, field, value, err, err_size);
+    free(value);
+    return ok;
+}
+/* One key=value word of a match text, from start up to end. */
+static bool take_seed(Com_MatchSpec *work, bool *seen, const char *start, const char *end, char *err,
+                      size_t err_size) {
+    const char *equals = memchr(start, '=', (size_t)(end - start));
+    const size_t k = equals ? find_key(start, (size_t)(equals - start)) : KEYS;
+    if (k == KEYS || seen[k]) {
+        const size_t token = (size_t)(end - start);
+        const char *reason = k == KEYS ? "not a match seed" : "seed given twice";
+        return refuse(err, err_size, "%s: \"%.*s\"", reason, token > INT_MAX ? INT_MAX : (int)token, start);
+    }
+    seen[k] = true;
+    return set_copy(work, field_keys[k].field, equals + 1, (size_t)(end - equals) - 1, err, err_size);
+}
 bool Com_MatchSpecParse(Com_MatchSpec *spec, const char *text, char *err, size_t err_size) {
     Com_MatchSpec work;
     bool seen[KEYS] = {false};
@@ -531,27 +601,7 @@ bool Com_MatchSpecParse(Com_MatchSpec *spec, const char *text, char *err, size_t
         const char *start = p;
         while (*p && *p != ' ')
             ++p;
-        const char *equals = memchr(start, '=', (size_t)(p - start));
-        size_t key_length = equals ? (size_t)(equals - start) : 0;
-        size_t k = 0;
-        while (equals && k < KEYS && !(strlen(field_keys[k].key) == key_length && !memcmp(field_keys[k].key, start, key_length)))
-            ++k;
-        if (!equals || k == KEYS || seen[k]) {
-            const size_t token = (size_t)(p - start);
-            const char *reason = !equals || k == KEYS ? "not a match seed" : "seed given twice";
-            return refuse(err, err_size, "%s: \"%.*s\"", reason,
-                          token > INT_MAX ? INT_MAX : (int)token, start);
-        }
-        seen[k] = true;
-        size_t length = (size_t)(p - equals) - 1;
-        char *value = malloc(length + 1);
-        if (!value)
-            return refuse(err, err_size, "out of memory");
-        memcpy(value, equals + 1, length);
-        value[length] = '\0';
-        bool ok = Com_MatchSpecSet(&work, field_keys[k].field, value, err, err_size);
-        free(value);
-        if (!ok)
+        if (!take_seed(&work, seen, start, p, err, err_size))
             return false;
     }
     if (!Com_MatchSpecValidate(&work, err, err_size))
@@ -591,8 +641,8 @@ bool Com_TrialSpecParse(Com_TrialSpec *spec, bool boss, const char *target, cons
         return false;
     if (character) {
         work.character = Com_MatchCharacterFind(character);
-        if (work.character < 0 ||
-            (work.character >= COM_TRIAL_LOCKED_FIRST && work.character <= COM_TRIAL_LOCKED_LAST))
+        const bool locked = work.character >= COM_TRIAL_LOCKED_FIRST && work.character <= COM_TRIAL_LOCKED_LAST;
+        if (work.character < 0 || locked)
             return refuse(err, err_size, "no such trial character: \"%s\"", character);
     }
     *spec = work;

@@ -96,7 +96,9 @@ static int menu_textures(const Walk *w)
         const unsigned bits = be16(r + 8), width = be16(r + 10), height = be16(r + 12);
         const size_t at = be32(r + 20);
         /* the files are numbered in the order of the pixels, so a record is its own number only when they ascend */
-        if (at >= extent || (i && at <= previous) || !width || !height) return refuse();
+        const bool out_of_order = i && at <= previous;
+        const bool flat = !width || !height;
+        if (at >= extent || out_of_order || flat) return refuse();
         previous = at;
         char path[64];
         snprintf(path, sizeof path, INST_IMAGES_UI_DIR "/%04zu.png", i);
@@ -109,55 +111,117 @@ static int menu_textures(const Walk *w)
     return 0;
 }
 
+/** The font blocks of the menu archive and their catalog tables. */
+typedef struct {
+    const uint8_t *records, *palettes, *glyphs, *bitmaps;
+    size_t records_size, palettes_size, glyphs_size, bitmaps_size;
+    size_t palette_count, glyph_count;
+    int font_table, palette_table, glyph_table;
+} Fonts;
+
+/** Finds the four font blocks. @param w The walk. @param b Receives them. @return 0, or -1 with errno set. */
+static int font_blocks(const Walk *w, Fonts *b)
+{
+    if (menu_block(w, FONT_WORD, &b->records, &b->records_size)) return -1;
+    if (menu_block(w, PALETTE_WORD, &b->palettes, &b->palettes_size)) return -1;
+    if (menu_block(w, GLYPH_WORD, &b->glyphs, &b->glyphs_size)) return -1;
+    return menu_block(w, BITMAP_WORD, &b->bitmaps, &b->bitmaps_size);
+}
+
+/**
+ * Adds the palettes of one font.
+ * @param w The walk.
+ * @param b The font blocks.
+ * @param r The font record.
+ * @param f The font.
+ * @param palette The next palette, which advances.
+ * @return 0, or -1 with errno set.
+ */
+static int font_palettes(const Walk *w, const Fonts *b, const uint8_t *r, size_t f, size_t *palette)
+{
+    const size_t banks = be16(r + 14);
+    char path[64];
+    for (size_t k = 0; k < banks; ++k, ++*palette) {
+        const size_t at = be32(b->palettes + *palette * PALETTE_BYTES), size = 2 * (size_t)be16(r + 8);
+        if (at > b->bitmaps_size || size > b->bitmaps_size - at ||
+            inst_images_font_path(path, sizeof path, (unsigned)f, (unsigned)k))
+            return refuse();
+        if (inst_catalog_add(w->catalog, b->palette_table,
+                             &(InstCatalogRow){.index = *palette, .kind = "font_atlas", .rom = rom_at(w, b->bitmaps) + at,
+                                               .size = size, .path = path}))
+            return -1;
+    }
+    return 0;
+}
+
+/**
+ * Adds the glyphs of one font.
+ * @param w The walk.
+ * @param b The font blocks.
+ * @param first The font's first glyph.
+ * @param path The font's first atlas.
+ * @return 0, or -1 with errno set.
+ */
+static int font_glyphs(const Walk *w, const Fonts *b, size_t first, const char *path)
+{
+    for (size_t k = 0; k < FONT_GLYPHS; ++k) {
+        const uint8_t *g = b->glyphs + (first + k) * GLYPH_BYTES;
+        const bool inked = (int8_t)g[4] > 0 && (int8_t)g[5] > 0;
+        const size_t bytes = inked ? (size_t)g[5] * (g[6] / 2u) : 0;
+        const unsigned width = inked ? g[4] : 0;
+        if (inst_catalog_add(w->catalog, b->glyph_table,
+                             &(InstCatalogRow){.index = first + k, .kind = "glyph", .rom = rom_at(w, b->bitmaps) + be32(g),
+                                               .size = bytes, .width = width,
+                                               .height = inked ? g[5] : 0, .within = true, .path = path}))
+            return -1;
+    }
+    return 0;
+}
+
+/**
+ * Adds one font, its palettes and glyphs.
+ * @param w The walk.
+ * @param b The font blocks.
+ * @param f The font.
+ * @param palette The next palette, which advances.
+ * @return 0, or -1 with errno set.
+ */
+static int add_font(const Walk *w, const Fonts *b, size_t f, size_t *palette)
+{
+    const uint8_t *r = b->records + f * FONT_BYTES;
+    const size_t banks = be16(r + 14), first = be32(r + 20) / GLYPH_BYTES;
+    char path[64];
+    const bool glyphs_inside =
+        !(be32(r + 20) % GLYPH_BYTES) && first <= b->glyph_count && FONT_GLYPHS <= b->glyph_count - first;
+    if (!glyphs_inside || banks > b->palette_count - *palette ||
+        inst_images_font_metrics_path(path, sizeof path, (unsigned)f))
+        return refuse();
+    if (inst_catalog_add(w->catalog, b->font_table,
+                         &(InstCatalogRow){.index = f, .kind = "font", .rom = rom_at(w, r), .size = FONT_BYTES, .path = path}))
+        return -1;
+    if (font_palettes(w, b, r, f, palette)) return -1;
+    if (inst_images_font_path(path, sizeof path, (unsigned)f, 0)) return refuse();
+    return font_glyphs(w, b, first, path);
+}
+
 /** Adds the fonts of the menu archive, their palettes and glyphs. @param w The walk. @return 0, or -1 with errno set. */
 static int menu_fonts(const Walk *w)
 {
-    const uint8_t *records, *palettes, *glyphs, *bitmaps;
-    size_t records_size, palettes_size, glyphs_size, bitmaps_size, palette = 0;
-    if (menu_block(w, FONT_WORD, &records, &records_size) || menu_block(w, PALETTE_WORD, &palettes, &palettes_size) ||
-        menu_block(w, GLYPH_WORD, &glyphs, &glyphs_size) || menu_block(w, BITMAP_WORD, &bitmaps, &bitmaps_size))
-        return -1;
-    if (!records_size || records_size % FONT_BYTES || palettes_size % PALETTE_BYTES || glyphs_size % GLYPH_BYTES)
-        return refuse();
-    const size_t fonts = records_size / FONT_BYTES, palette_count = palettes_size / PALETTE_BYTES;
-    const size_t glyph_count = glyphs_size / GLYPH_BYTES;
-    const int font_table = inst_catalog_table(w->catalog, "menu/fonts", fonts);
-    const int palette_table = inst_catalog_table(w->catalog, "menu/font_palettes", palette_count);
-    const int glyph_table = inst_catalog_table(w->catalog, "menu/glyphs", glyph_count);
-    if (font_table < 0 || palette_table < 0 || glyph_table < 0) return -1;
-    for (size_t f = 0; f < fonts; ++f) {
-        const uint8_t *r = records + f * FONT_BYTES;
-        const size_t banks = be16(r + 14), first = be32(r + 20) / GLYPH_BYTES;
-        char path[64];
-        if (be32(r + 20) % GLYPH_BYTES || first > glyph_count || FONT_GLYPHS > glyph_count - first ||
-            banks > palette_count - palette || inst_images_font_metrics_path(path, sizeof path, (unsigned)f))
-            return refuse();
-        if (inst_catalog_add(w->catalog, font_table,
-                             &(InstCatalogRow){.index = f, .kind = "font", .rom = rom_at(w, r), .size = FONT_BYTES, .path = path}))
-            return -1;
-        for (size_t b = 0; b < banks; ++b, ++palette) {
-            const size_t at = be32(palettes + palette * PALETTE_BYTES), size = 2 * (size_t)be16(r + 8);
-            if (at > bitmaps_size || size > bitmaps_size - at || inst_images_font_path(path, sizeof path, (unsigned)f, (unsigned)b))
-                return refuse();
-            if (inst_catalog_add(w->catalog, palette_table,
-                                 &(InstCatalogRow){.index = palette, .kind = "font_atlas", .rom = rom_at(w, bitmaps) + at,
-                                                   .size = size, .path = path}))
-                return -1;
-        }
-        if (inst_images_font_path(path, sizeof path, (unsigned)f, 0)) return refuse();
-        for (size_t k = 0; k < FONT_GLYPHS; ++k) {
-            const uint8_t *g = glyphs + (first + k) * GLYPH_BYTES;
-            const bool inked = (int8_t)g[4] > 0 && (int8_t)g[5] > 0;
-            const size_t bytes = inked ? (size_t)g[5] * (g[6] / 2u) : 0;
-            const unsigned width = inked ? g[4] : 0;
-            if (inst_catalog_add(w->catalog, glyph_table,
-                                 &(InstCatalogRow){.index = first + k, .kind = "glyph", .rom = rom_at(w, bitmaps) + be32(g),
-                                                   .size = bytes, .width = width,
-                                                   .height = inked ? g[5] : 0, .within = true, .path = path}))
-                return -1;
-        }
-    }
-    return palette == palette_count ? 0 : refuse();
+    Fonts b;
+    size_t palette = 0;
+    if (font_blocks(w, &b)) return -1;
+    const bool records_ok = b.records_size && !(b.records_size % FONT_BYTES);
+    if (!records_ok || b.palettes_size % PALETTE_BYTES || b.glyphs_size % GLYPH_BYTES) return refuse();
+    const size_t fonts = b.records_size / FONT_BYTES;
+    b.palette_count = b.palettes_size / PALETTE_BYTES;
+    b.glyph_count = b.glyphs_size / GLYPH_BYTES;
+    b.font_table = inst_catalog_table(w->catalog, "menu/fonts", fonts);
+    b.palette_table = inst_catalog_table(w->catalog, "menu/font_palettes", b.palette_count);
+    b.glyph_table = inst_catalog_table(w->catalog, "menu/glyphs", b.glyph_count);
+    if (b.font_table < 0 || b.palette_table < 0 || b.glyph_table < 0) return -1;
+    for (size_t f = 0; f < fonts; ++f)
+        if (add_font(w, &b, f, &palette)) return -1;
+    return palette == b.palette_count ? 0 : refuse();
 }
 
 /**
@@ -270,10 +334,9 @@ static int audio_parts(const Walk *w, size_t *control, size_t *samples, size_t *
     *control = be32(head);
     *samples = be32(head + 8);
     *bank = be32(head + 12);
-    return *control < a->offset + 32 || *control >= *samples || *samples >= *bank || *bank >= a->offset + a->size ||
-                   *samples - *control > INT32_MAX
-               ? refuse()
-               : 0;
+    const bool ordered = *control < *samples && *samples < *bank;
+    const bool inside = *control >= a->offset + 32 && *bank < a->offset + a->size;
+    return !ordered || !inside || *samples - *control > INT32_MAX ? refuse() : 0;
 }
 
 /** Adds the samples and the music instruments. @param w The walk. @return 0 on success, -1 with errno set. */
@@ -322,31 +385,47 @@ done:
     return result;
 }
 
-/** Adds the sound variants, presets and songs. @param w The walk. @return 0 on success, -1 with errno set. */
-static int audio_bank(const Walk *w)
-{
-    enum { VARIANT_SECTION = 2, FIRST_PRESET = 3, PRESET_TABLES = 3 };
-    size_t control, samples, at, sounds_size, songs_size, variants_size, keys_size, index_size;
+/** The sections of the sound bank. */
+enum { VARIANT_SECTION = 2, FIRST_PRESET = 3, PRESET_TABLES = 3 };
+
+/** The parts of the sound bank the catalog lists. */
+typedef struct {
     const uint8_t *sounds, *songs, *variants, *keys, *index;
-    if (audio_parts(w, &control, &samples, &at)) return -1;
-    const uint8_t *bank = w->source->rom + at;
-    const size_t bank_size = w->source->audio->offset + w->source->audio->size - at;
-    if (inst_world_pack_section(bank, bank_size, 0, &sounds, &sounds_size) ||
-        inst_world_pack_section(bank, bank_size, 1, &songs, &songs_size) ||
-        inst_world_pack_section(sounds, sounds_size, VARIANT_SECTION, &variants, &variants_size) ||
-        inst_world_pack_section(songs, songs_size, 0, &keys, &keys_size) ||
-        inst_world_pack_section(songs, songs_size, 1, &index, &index_size))
+    size_t sounds_size, songs_size, variants_size, keys_size, index_size;
+} SoundBank;
+
+/**
+ * Finds the parts of the sound bank.
+ * @param bank The bank.
+ * @param bank_size Its length.
+ * @param s Receives the parts.
+ * @return 0 on success, -1 with errno EILSEQ.
+ */
+static int bank_sections(const uint8_t *bank, size_t bank_size, SoundBank *s)
+{
+    if (inst_world_pack_section(bank, bank_size, 0, &s->sounds, &s->sounds_size)) return refuse();
+    if (inst_world_pack_section(bank, bank_size, 1, &s->songs, &s->songs_size)) return refuse();
+    if (inst_world_pack_section(s->sounds, s->sounds_size, VARIANT_SECTION, &s->variants, &s->variants_size))
         return refuse();
-    const size_t variant_count = inst_world_pack_count(variants, variants_size), song_parts = inst_world_pack_count(index, index_size);
-    if (!variant_count || !song_parts || song_parts % 2 || keys_size < 8 || be32(keys + 4) != song_parts / 2 ||
-        song_parts / 2 > (keys_size - 8) / 4)
-        return refuse();
+    if (inst_world_pack_section(s->songs, s->songs_size, 0, &s->keys, &s->keys_size)) return refuse();
+    return inst_world_pack_section(s->songs, s->songs_size, 1, &s->index, &s->index_size) ? refuse() : 0;
+}
+
+/**
+ * Adds the voices of the sound variants.
+ * @param w The walk.
+ * @param s The bank's parts.
+ * @param variant_count The number of variants.
+ * @return 0 on success, -1 with errno set.
+ */
+static int sound_voices(const Walk *w, const SoundBank *s, size_t variant_count)
+{
     const int variant_table = inst_catalog_table(w->catalog, "audio/sounds", variant_count);
     if (variant_table < 0) return -1;
     for (size_t i = 0; i < variant_count; ++i) {
         const uint8_t *variant, *group;
         size_t variant_size, group_size;
-        if (inst_world_pack_section(variants, variants_size, i, &variant, &variant_size) ||
+        if (inst_world_pack_section(s->variants, s->variants_size, i, &variant, &variant_size) ||
             inst_world_pack_section(variant, variant_size, 1, &group, &group_size) || group_size < 8)
             return refuse();
         const size_t stride = be32(group), records = be32(group + 4);
@@ -358,25 +437,43 @@ static int audio_bank(const Walk *w)
                                                    .path = INST_CUES_BANK_FILE}))
                 return -1;
     }
+    return 0;
+}
+
+/** Adds the preset tables. @param w The walk. @param s The bank's parts. @return 0 on success, -1 with errno set. */
+static int sound_presets(const Walk *w, const SoundBank *s)
+{
     const int preset_table = inst_catalog_table(w->catalog, "audio/presets", PRESET_TABLES);
     if (preset_table < 0) return -1;
     for (size_t i = 0; i < PRESET_TABLES; ++i) {
         const uint8_t *presets;
         size_t size;
-        if (inst_world_pack_section(sounds, sounds_size, FIRST_PRESET + i, &presets, &size)) return refuse();
+        if (inst_world_pack_section(s->sounds, s->sounds_size, FIRST_PRESET + i, &presets, &size)) return refuse();
         if (inst_catalog_add(w->catalog, preset_table,
                              &(InstCatalogRow){.index = i, .kind = "presets", .rom = rom_at(w, presets), .size = size,
                                                .path = INST_CUES_BANK_FILE}))
             return -1;
     }
+    return 0;
+}
+
+/**
+ * Adds the songs, a header and a sequence each.
+ * @param w The walk.
+ * @param s The bank's parts.
+ * @param song_parts The number of parts.
+ * @return 0 on success, -1 with errno set.
+ */
+static int sound_songs(const Walk *w, const SoundBank *s, size_t song_parts)
+{
     const int song_table = inst_catalog_table(w->catalog, "audio/songs", song_parts / 2);
     if (song_table < 0) return -1;
     for (size_t i = 0; i < song_parts; ++i) {
         const uint8_t *part;
         size_t size;
         char path[96];
-        const uint32_t id = be32(keys + 8 + 4 * (i / 2));
-        if (inst_world_pack_section(index, index_size, i, &part, &size) ||
+        const uint32_t id = be32(s->keys + 8 + 4 * (i / 2));
+        if (inst_world_pack_section(s->index, s->index_size, i, &part, &size) ||
             (i % 2 ? inst_cues_track_path(path, sizeof path, id) : inst_cues_track_meta_path(path, sizeof path, id)))
             return refuse();
         if (inst_catalog_add(w->catalog, song_table,
@@ -386,6 +483,25 @@ static int audio_bank(const Walk *w)
             return -1;
     }
     return 0;
+}
+
+/** Adds the sound variants, presets and songs. @param w The walk. @return 0 on success, -1 with errno set. */
+static int audio_bank(const Walk *w)
+{
+    size_t control, samples, at;
+    SoundBank s;
+    if (audio_parts(w, &control, &samples, &at)) return -1;
+    const uint8_t *bank = w->source->rom + at;
+    const size_t bank_size = w->source->audio->offset + w->source->audio->size - at;
+    if (bank_sections(bank, bank_size, &s)) return -1;
+    const size_t variant_count = inst_world_pack_count(s.variants, s.variants_size);
+    const size_t song_parts = inst_world_pack_count(s.index, s.index_size);
+    const bool paired = song_parts && !(song_parts % 2) && s.keys_size >= 8;
+    if (!variant_count || !paired) return refuse();
+    if (be32(s.keys + 4) != song_parts / 2 || song_parts / 2 > (s.keys_size - 8) / 4) return refuse();
+    if (sound_voices(w, &s, variant_count)) return -1;
+    if (sound_presets(w, &s)) return -1;
+    return sound_songs(w, &s, song_parts);
 }
 
 /**
@@ -464,10 +580,52 @@ static int group_entries(const Walk *w, const char *name, const char *kind, size
     return 0;
 }
 
+/** The sections of a model object. */
+enum { VARIANTS = 1, ANIMATIONS = 2 };
+
+/** The catalog tables of the models and the animation clips. */
+typedef struct {
+    int models, animations;
+    const char *clip_path;
+    size_t clips; /**< The next clip. */
+} Models;
+
+/**
+ * Adds the variants and animations of one model object.
+ * @param w The walk.
+ * @param m The tables.
+ * @param object The object.
+ * @param object_size Its length.
+ * @param i Its number.
+ * @return 0 on success, -1 with errno set.
+ */
+static int object_parts(const Walk *w, Models *m, const uint8_t *object, size_t object_size, size_t i)
+{
+    for (unsigned section = VARIANTS; section <= ANIMATIONS; ++section) {
+        const uint8_t *list, *part;
+        size_t list_size, part_size;
+        if (inst_world_pack_section(object, object_size, section, &list, &list_size)) return refuse();
+        const size_t parts = inst_world_pack_count(list, list_size);
+        for (size_t p = 0; p < parts; ++p) {
+            char path[64];
+            if (inst_world_pack_section(list, list_size, p, &part, &part_size) || inst_model_path(path, sizeof path, i, p))
+                return refuse();
+            const bool model = section == VARIANTS;
+            const size_t index = model ? i : m->clips++;
+            const char *kind = model ? "model" : "animation";
+            InstCatalogRow row = {.index = index, .part = {(unsigned)p}, .part_count = 1,
+                                  .kind = kind, .rom = rom_at(w, part), .size = part_size,
+                                  .path = model ? path : m->clip_path};
+            if (!model) row.part[0] = (unsigned)i, row.part[1] = (unsigned)p, row.part_count = 2;
+            if (inst_catalog_add(w->catalog, model ? m->models : m->animations, &row)) return -1;
+        }
+    }
+    return 0;
+}
+
 /** Adds the models and their animations. @param w The walk. @return 0 on success, -1 with errno set. */
 static int world_models(const Walk *w)
 {
-    enum { VARIANTS = 1, ANIMATIONS = 2 };
     const uint8_t *directory;
     size_t size, clips = 0;
     char clip_path[64];
@@ -482,31 +640,48 @@ static int world_models(const Walk *w)
             return refuse();
         clips += inst_world_pack_count(list, list_size);
     }
-    const int models = inst_catalog_table(w->catalog, "world/models", count);
-    const int animations = inst_catalog_table(w->catalog, "world/animations", clips);
-    if (models < 0 || animations < 0) return -1;
-    clips = 0;
+    Models m = {.models = inst_catalog_table(w->catalog, "world/models", count),
+                .animations = inst_catalog_table(w->catalog, "world/animations", clips),
+                .clip_path = clip_path};
+    if (m.models < 0 || m.animations < 0) return -1;
     for (size_t i = 0; i < count; ++i) {
-        const uint8_t *object, *list, *part;
-        size_t object_size, list_size, part_size;
+        const uint8_t *object;
+        size_t object_size;
         if (inst_world_pack_section(directory, size, i, &object, &object_size)) return refuse();
-        for (unsigned section = VARIANTS; section <= ANIMATIONS; ++section) {
-            if (inst_world_pack_section(object, object_size, section, &list, &list_size)) return refuse();
-            const size_t parts = inst_world_pack_count(list, list_size);
-            for (size_t p = 0; p < parts; ++p) {
-                char path[64];
-                if (inst_world_pack_section(list, list_size, p, &part, &part_size) || inst_model_path(path, sizeof path, i, p))
-                    return refuse();
-                const bool model = section == VARIANTS;
-                const size_t index = model ? i : clips++;
-                const char *kind = model ? "model" : "animation";
-                InstCatalogRow row = {.index = index, .part = {(unsigned)p}, .part_count = 1,
-                                      .kind = kind, .rom = rom_at(w, part), .size = part_size,
-                                      .path = model ? path : clip_path};
-                if (!model) row.part[0] = (unsigned)i, row.part[1] = (unsigned)p, row.part_count = 2;
-                if (inst_catalog_add(w->catalog, model ? models : animations, &row)) return -1;
-            }
-        }
+        if (object_parts(w, &m, object, object_size, i)) return -1;
+    }
+    return 0;
+}
+
+/**
+ * Adds every variation of one world texture.
+ * @param w The walk.
+ * @param table The catalog table.
+ * @param i The texture.
+ * @param row The row of the texture, complete but for its part and path.
+ * @param block The texture block.
+ * @param block_size Its length.
+ * @param shape Its shape.
+ * @return 0 on success, -1 with errno set.
+ */
+static int texture_variations(const Walk *w, int table, size_t i, InstCatalogRow row, const uint8_t *block,
+                              size_t block_size, const InstWorldTexture *shape)
+{
+    const size_t palettes = inst_world_paletted(shape->format) ? shape->palettes : 1;
+    const size_t variations = shape->frames * palettes * inst_images_modes(shape->format);
+    const size_t modes = inst_images_modes(shape->format);
+    for (size_t v = 0; v < variations; ++v) {
+        const size_t mode = v % modes, palette = v / modes % palettes, frame = v / modes / palettes;
+        char name[48], path[96];
+        if (inst_images_variation_name(block, block_size, frame, palette, (unsigned)mode, name, sizeof name) ||
+            snprintf(path, sizeof path, INST_IMAGES_DIR "/%s", name) >= (int)sizeof path)
+            return refuse();
+        row.index = i;
+        row.part[0] = (unsigned)frame;
+        row.part[1] = (unsigned)palette;
+        row.part[2] = (unsigned)mode;
+        row.path = path;
+        if (inst_catalog_add(w->catalog, table, &row)) return -1;
     }
     return 0;
 }
@@ -532,24 +707,45 @@ static int world_textures(const Walk *w)
                           inst_world_texture_shape(block, block_size, &shape)
                       ? refuse()
                       : 0;
-        const size_t palettes = !bad && inst_world_paletted(shape.format) ? shape.palettes : 1;
-        const size_t variations = bad ? 0 : shape.frames * palettes * inst_images_modes(shape.format);
-        const size_t modes = bad ? 1 : inst_images_modes(shape.format);
-        for (size_t v = 0; !bad && v < variations; ++v) {
-            const size_t mode = v % modes, palette = v / modes % palettes, frame = v / modes / palettes;
-            char name[48], path[96];
-            if (inst_images_variation_name(block, block_size, frame, palette, (unsigned)mode, name, sizeof name) ||
-                snprintf(path, sizeof path, INST_IMAGES_DIR "/%s", name) >= (int)sizeof path)
-                bad = refuse();
-            else
-                bad = inst_catalog_add(w->catalog, table,
-                                       &(InstCatalogRow){.index = i, .part = {(unsigned)frame, (unsigned)palette, (unsigned)mode},
-                                                         .part_count = 3, .kind = "texture", .rom = rom_at(w, entry),
-                                                         .size = entry_size, .width = shape.width, .height = shape.height,
-                                                         .path = path});
-        }
+        if (!bad)
+            bad = texture_variations(w, table, i,
+                                     (InstCatalogRow){.part_count = 3, .kind = "texture", .rom = rom_at(w, entry),
+                                                      .size = entry_size, .width = shape.width, .height = shape.height},
+                                     block, block_size, &shape);
         free(owned);
         if (bad) return -1;
+    }
+    return 0;
+}
+
+/**
+ * Adds every frame of one sprite bundle.
+ * @param w The walk.
+ * @param table The catalog table.
+ * @param i The sprite.
+ * @param row The row of the sprite, complete but for its part, size on screen and path.
+ * @param bundle The bundle.
+ * @param bundle_size Its length.
+ * @return 0 on success, -1 with errno set.
+ */
+static int sprite_frames(const Walk *w, int table, size_t i, InstCatalogRow row, const uint8_t *bundle,
+                         size_t bundle_size)
+{
+    if (bundle_size < 8 || !be16(bundle) || be16(bundle) > (bundle_size - 8) / 8) return refuse();
+    const size_t frames = be16(bundle);
+    for (size_t f = 0; f < frames; ++f) {
+        /* a frame's grid opens with its columns, rows, width and height */
+        const size_t grid = be32(bundle + 8 + 8 * f);
+        char path[64];
+        if (grid > bundle_size || bundle_size - grid < 8 ||
+            inst_images_sprite_path(path, sizeof path, i, be16(bundle + 2), f))
+            return refuse();
+        row.index = i;
+        row.part[0] = (unsigned)f;
+        row.width = be16(bundle + grid + 4);
+        row.height = be16(bundle + grid + 6);
+        row.path = path;
+        if (inst_catalog_add(w->catalog, table, &row)) return -1;
     }
     return 0;
 }
@@ -570,25 +766,14 @@ static int world_sprites(const Walk *w)
         size_t entry_size = 0, bundle_size = 0;
         uint8_t *owned = nullptr;
         int bad = inst_world_pack_section(directory, size, i, &entry, &entry_size) ||
-                          inst_world_sprite_block(world, s->size, i, &owned, &bundle, &bundle_size) || bundle_size < 8 ||
-                          !be16(bundle) || be16(bundle) > (bundle_size - 8) / 8
+                          inst_world_sprite_block(world, s->size, i, &owned, &bundle, &bundle_size)
                       ? refuse()
                       : 0;
-        const size_t frames = bad ? 0 : be16(bundle);
-        for (size_t f = 0; !bad && f < frames; ++f) {
-            /* a frame's grid opens with its columns, rows, width and height */
-            const size_t grid = be32(bundle + 8 + 8 * f);
-            char path[64];
-            if (grid > bundle_size || bundle_size - grid < 8 ||
-                inst_images_sprite_path(path, sizeof path, i, be16(bundle + 2), f))
-                bad = refuse();
-            else
-                bad = inst_catalog_add(w->catalog, table,
-                                       &(InstCatalogRow){.index = i, .part = {(unsigned)f}, .part_count = 1, .kind = "sprite",
-                                                         .rom = rom_at(w, entry), .size = entry_size,
-                                                         .width = be16(bundle + grid + 4), .height = be16(bundle + grid + 6),
-                                                         .path = path});
-        }
+        if (!bad)
+            bad = sprite_frames(w, table, i,
+                                (InstCatalogRow){.part_count = 1, .kind = "sprite", .rom = rom_at(w, entry),
+                                                 .size = entry_size},
+                                bundle, bundle_size);
         free(owned);
         if (bad) return -1;
     }
@@ -632,6 +817,15 @@ static int world_scripts(const Walk *w)
     return group_entries(w, "world/cinemas", "cinema", CINEMAS) || group_entries(w, "world/trials", "trial", TRIALS) ? -1 : 0;
 }
 
+/** True when a catalog source names its cartridge, its facts and its three slices. */
+static bool source_complete(const InstCatalogSource *source)
+{
+    const bool image = source && source->rom && source->cart;
+    if (!image) return false;
+    const bool slices = source->audio && source->graphics && source->world;
+    return source->facts && slices;
+}
+
 int inst_catalog_cart(InstCatalog *catalog, const InstCatalogSource *source, char *err, size_t err_cap)
 {
     static const Step steps[] = {
@@ -641,8 +835,7 @@ int inst_catalog_cart(InstCatalog *catalog, const InstCatalogSource *source, cha
         {"world textures", world_textures}, {"sprites", world_sprites},     {"levels", world_levels},
         {"cinemas and trials", world_scripts},
     };
-    if (!catalog || !source || !source->rom || !source->cart || !source->facts || !source->audio || !source->graphics ||
-        !source->world) {
+    if (!catalog || !source_complete(source)) {
         errno = EINVAL;
         return -1;
     }

@@ -59,7 +59,7 @@ The Freeze Gun and the Chest Burster leave nothing in the world, so they are no 
 | Pool | Slots | When full |
 |---|---|---|
 | Particles, `g_world.batchSlotPool` | 128, for all but the standing turret | `effect_spawn_allocate` ends the oldest effect of the lowest list, up to the list of the new one. Else it gives nothing |
-| Scene actors, `g_world.effectPool` | 32, but 3 in use on a match level | `Animpool_AcquireSceneEffect` gives nothing (P1) |
+| Scene actors, `g_world.effectPool` | 32, of which level spawners fill 3 on a match level | `Animpool_AcquireSceneEffect` gives nothing. A thrown turret first ends the oldest one |
 | Pack shots, effects, lines in `ARMS/ARMS_SHOTS.c` | 256, 256, 128 | a ring: the next slot is written over (P13) |
 
 ## Classes
@@ -86,7 +86,7 @@ The marker of the Scorpion, `Playerai_ToggleForceMarker`, bends rockets in `Play
 | Napalm Gel | hit of 1007, `hang_flare` on a body | list 1 of the pool | 3 a fighter, `Weaponai_WeaponBlocked` | `Particle_ReleaseOwnerEmitters`, or the death of its owner |
 | PFM Mine | 1034 arms as 1078, then 1035 | `touch_players` in `PARTICLE.c:344` | none | first fighter in reach, or its lifetime |
 | Iron Claw | 1038 opens as 1039 | `touch_players`, `Particle_HandlePlayerContact` | none | as the mine |
-| Sentry Turret | `Events_SpawnAttachedEffect` in `ENGINE/EVENTS/EVENTS_SPAWNATTACHEDEFFECT.c:44` | `AI/ENEMIES/TURRETAI/`, shots 1063 by `Barrel_SpawnActorEffect` | 3 in the world (P1) | 200 shots, 45 seconds or its health |
+| Sentry Turret | `Events_SpawnAttachedEffect` in `ENGINE/EVENTS/EVENTS_SPAWNATTACHEDEFFECT.c:44` | `AI/ENEMIES/TURRETAI/`, shots 1063 by `Barrel_SpawnActorEffect` | the 32 slots of the pool, then the oldest one ends | 200 shots, 45 seconds or its health |
 
 **Beam and special: 13, 14, 15.** `Weaponai_UpdateSpinAndRepeatCue` fires the Emaciator each time `cueTimer` runs out.
 `AI/PLAYER/PLAYER_DEATH.c:570` to `:595` shrinks, swells or bursts a body.

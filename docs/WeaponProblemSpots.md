@@ -11,7 +11,7 @@ that was not read. Write the failing test first for the last two.
 
 | | Spot | What happens | Proof | Way out |
 |---|---|---|---|---|
-| P1 | `ENGINE/ANIMPOOL/ANIMPOOL_SPAWNSCENEEFFECT.c:125` | All thrown turrets, the bodies of some deaths and the actors of level spawners share 3 slots of 32. The next turret gets nothing and vanishes | test | commit `239a162d99` on its own branch, not in `main` yet: only spawners are limited, and the oldest turret yields |
+| P1 | `ENGINE/ANIMPOOL/ANIMPOOL_SPAWNSCENEEFFECT.c:125` | Fixed. All thrown turrets, the bodies of some deaths and the actors of level spawners shared 3 slots of 32. The next turret got nothing and vanished | test | done in commit `0ab54dc3b4`: only spawners are limited, and in a full pool the oldest turret yields |
 | P2 | `AI/PLAYERAI/PLAYERAI.c:984`, `:922` | The round is spent before the spawn, and the count that `Particle_SpawnEffectGroup` returns is dropped. Holds for each cartridge weapon with rounds. `EVENTS_SPAWNATTACHEDEFFECT.c:81` drops a failed turret the same way after it landed | read | spend after a spawn that gave an effect, and give the round of a turret back |
 | P3 | `PARTICLE/PARTICLE_UPDATESYSTEM.c:169` and `:170`, `PARTICLE/PARTICLE.c:891` and `:906`, `:579` and `:584`, `:596` and `:600`, `PARTICLE/PARTICLE_HASKINDZEROENTRY.c:161` and `:166` | A shot spawns its blast and then frees itself. In a full pool the blast can take the slot of that very shot, if it is the oldest. The free then ends the blast at once | read | take the shot off its list before its events run, as `Particle_ReleaseOwnerEmitters` hides it at `:489` |
 | P4 | `PARTICLE/GHOT_DISPATCHATTACHMENTEFFECTS_DATA.c:126` to `:135` | A full pool ends the oldest effect of the lowest list with no blast and no refund. Trails and blood stand in the same pool as an armed mine | data: the list of each effect | keep deployables out of eviction, or give them slots of their own |
@@ -40,7 +40,7 @@ that was not read. Write the failing test first for the last two.
 | P17 | `AI/ENEMIES/TURRETAI/TURRET_MOVE.c:69` and `:104` | A turret on a track adds its speed each tick, so it runs faster at a higher rate. A thrown one is safe if its record has no track |
 | P18 | `AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c:900` | Close to a marker the pull on a rocket is one unit a tick, not scaled by the step |
 | P19 | `AI/WEAPONAI/WEAPONAI_UPDATEHELDFIRE.c:98` | The held fire of the Mag 60 asks for energy, which it does not use. The cartridge does the same |
-| P20 | `OVLGAME/PLAYER/PLAYER_RESETPLAYERFORROUND.c:430` | A respawn frees `attachedEffect` with no check of who holds that slot now. It is safe as long as no body is evicted, so a fix of P1 must evict turrets alone |
+| P20 | `OVLGAME/PLAYER/PLAYER_RESETPLAYERFORROUND.c:430` | A respawn frees `attachedEffect` with no check of who holds that slot now. It is safe as long as no body is evicted, and the fix of P1 evicts turrets alone |
 
 ## Looked at and sound
 
@@ -60,7 +60,7 @@ that was not read. Write the failing test first for the last two.
 | Trail | a trail of no segment | the count over one second at 30, 60 and 240 Hz (P5) |
 | Melee | the blow in `test_fighter_force` | the hit of a swing on a body at each tick rate |
 | Returning | `razor_wind_hits` | the return after a weapon switch, with the Scorpion in hand (P9) |
-| Deployable | `thrown_turret`, one mine that goes off once | a fourth turret in `main` (P1), a wall, a ceiling, two on one spot (P10), owner and teammates (P12), four gels |
+| Deployable | `thrown_turret`, one mine that goes off once | a wall, a ceiling, two on one spot (P10), owner and teammates (P12), four gels |
 | Special | the hits in `test_weapon_fire_damage`, the total of a burn at four rates in `test_hazards` | the time to burst at each tick rate (P6) |
 | Pack | `pack_arms`, `test_arms_trigger` | more than 256 shots (P13) |
 | Network | `world_snapshot` | a turret and a pack shot on a joined machine (P11) |

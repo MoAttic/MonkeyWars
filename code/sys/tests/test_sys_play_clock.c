@@ -32,7 +32,8 @@ static struct {
     unsigned after;      /* the ticks of all of them */
     uint64_t stalled_at; /* when the stalled picture was made */
     bool stalled;        /* the last tick was the stalled one */
-    double seconds;      /* the clock of the engine at the last picture */
+    double seconds;      /* the clock of the engine when the game last drew */
+    const MoTechHost *host;
 } s;
 
 /* Defines fake_<symbol> under the name the linker gives the wrapped symbol, so no C identifier here is reserved. */
@@ -86,7 +87,8 @@ FAKE(bool, SysLive_ReadPresentation, const MoTechCvarRegistry *cvars, SysPresent
 }
 
 static int mod_init(void *self, const MoTechHost *host) {
-    (void)self, (void)host;
+    (void)self;
+    s.host = host;
     return MOTECH_OK;
 }
 static void mod_shutdown(void *self) {
@@ -101,6 +103,9 @@ static void mod_tick(void *self, double fixed_dt) {
 }
 static void mod_render(void *self, double alpha) {
     (void)self, (void)alpha;
+    const double seconds = s.host->clock(s.host);
+    Test_Check(seconds >= s.seconds, "the clock never goes back, or the game stops at the picture after a load");
+    s.seconds = seconds;
     s.now_ns += s.cap != 0 ? 0 : UNCAPPED_WORK_NS;
 }
 static void mod_input(void *self, const MoTechInputEvent *event) {
@@ -133,10 +138,7 @@ static const MoTechGameModApi mod_api = {.table = TABLE_HEADER(MoTechGameModApi)
 /* Counts the ticks of each picture, and tells the clock of the load as the program root does. */
 static void picture(int interpolated) {
     (void)interpolated;
-    const double seconds = Sys_PlaySeconds(nullptr);
     const unsigned ticks = s.ticks - s.before;
-    Test_Check(seconds >= s.seconds, "the clock never goes back");
-    s.seconds = seconds;
     s.before = s.ticks;
     if (s.stalled) {
         s.stalled = false;

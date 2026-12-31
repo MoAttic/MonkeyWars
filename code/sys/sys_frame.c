@@ -439,9 +439,7 @@ static double picture_period_ns(void) {
  * @return The ticks that ran, or a negative status.
  */
 static int picture_step(MoTechEngine *engine) {
-    const double period = picture_period_ns();
-    Sys_PlayClockPicture(period > 0.0 ? period : motech_engine_fixed_dt(engine) * 1e9);
-    const int named = motech_engine_set_picture_period(engine, period);
+    const int named = motech_engine_set_picture_period(engine, picture_period_ns());
     return named == MOTECH_OK ? motech_engine_frame(engine) : named;
 }
 
@@ -550,6 +548,8 @@ static int frame_loop(MoTechEngine *engine, bool lockstep) {
             deadline = 0;
             continue;
         }
+        const double period = picture_period_ns();
+        Sys_PlayClockPicture(period > 0.0 ? period : 1e9 / fixed_hz);
         const unsigned speed = hooks.speed ? hooks.speed() : 1u;
         const int ticks = frame_ticks(engine, speed, lockstep);
         if (ticks < 0) {

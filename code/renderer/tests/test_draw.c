@@ -77,8 +77,43 @@ static void released_textures(void) {
     R_RegistryClear();
 }
 
+/* A table reads the pixels it was built with, whatever the registry releases, registers or clears before the next one. */
+static void table_holds_its_pixels(void) {
+    uint8_t first[4 * 4 * 4], stays[4 * 4 * 4], later[4 * 4 * 4];
+    static const uint8_t clear[4];
+    fill(first, 4, 4, 1);
+    fill(stays, 4, 4, 2);
+    fill(later, 4, 4, 3);
+    R_Build build = {0};
+    R_RegistryClear();
+    Test_Check(R_RegisterTexture(4, 4, first) == 0 && R_RegisterTexture(4, 4, stays) == 1, "two pictures");
+    table_up(&build);
+    R_ReleaseTexture(0);
+    Test_Check(same_bytes(build.table[0].rgba8, first, sizeof first), "a released picture stays readable in the table");
+    Test_Check(R_RegisterTexture(4, 4, later) == 0, "another picture takes its place");
+    Test_Check(build.table[0].width == 4 && same_bytes(build.table[0].rgba8, first, sizeof first), "the table still has the first");
+
+    table_up(&build);
+    Test_Check(build.first_new == 0 && same_bytes(build.table[0].rgba8, later, sizeof later), "the next table has the other");
+    Test_Check(same_bytes(build.table[1].rgba8, stays, sizeof stays), "and the one that stayed");
+
+    /* The place of a released picture is a texture of the table too. */
+    R_ReleaseTexture(0);
+    table_up(&build);
+    Test_Check(R_RegisterTexture(4, 4, first) == 0, "a picture takes the empty place");
+    Test_Check(build.table[0].width == 1 && build.table[0].height == 1 && same_bytes(build.table[0].rgba8, clear, sizeof clear),
+               "the table reads the clear pixel of the place that was empty");
+
+    R_RegistryClear();
+    Test_Check(same_bytes(build.table[1].rgba8, stays, sizeof stays), "a cleared registry leaves the table its pixels");
+    table_up(&build);
+    Test_Check(build.table_count == 0 && !build.table, "the next table is empty");
+    R_BuildRelease(&build);
+}
+
 int main(void) {
     released_textures();
+    table_holds_its_pixels();
     R_RegistryClear();
     uint8_t a[4 * 4 * 4];
     uint8_t b[4 * 4 * 4];

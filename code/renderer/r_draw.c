@@ -11,8 +11,16 @@
 /* The registry. Entries are allocated one by one so a pointer to a texture stays stable while the tables grow. A
  * table of slots holds entry index plus one and doubles at half full, so lookups stay constant time with no cap. */
 
+/* The pixels of a texture. The place that has it registered holds them, and so does every table that names them, so a table
+ * can be read whatever the registry lets go meanwhile. The last holder frees them. The lock guards the count. */
+struct R_Texels {
+    uint64_t holders;
+    uint8_t rgba8[];
+};
+
 typedef struct {
-    R_Texture texture; /* rgba8 points at the bytes after this struct */
+    R_Texture texture;
+    struct R_Texels *texels; /* what texture.rgba8 points into, NULL for an empty place */
     uint64_t hash;
     uint64_t uses; /* registrations not given back, 0 for an empty place */
 } TextureEntry;
@@ -37,6 +45,15 @@ static size_t material_count, material_capacity;
 static Index material_index;
 static uint64_t registry_generation; /* moves whenever a texture is added or the registry is cleared */
 static uint64_t registry_epoch;      /* moves only when the registry is cleared, so a table that grows keeps its epoch */
+
+/* What an empty place shows, since a table has no holes. */
+static const uint8_t empty_pixel[4];
+
+/* Gives back one hold of the pixels. The caller holds the lock. */
+static void texels_drop(struct R_Texels *texels) {
+    if (--texels->holders == 0)
+        free(texels);
+}
 
 /* One FNV style step over a whole word. The fold brings the high bits down, because the index uses the low ones. */
 static uint64_t hash_word(uint64_t hash, uint64_t word) {
@@ -177,21 +194,28 @@ static R_TextureHandle texture_add(uint64_t hash, const TextureKey *key) {
     if (place >= texture_capacity && !texture_grow())
         return R_TEXTURE_NONE;
     const size_t bytes = (size_t)key->width * key->height * 4u;
-    TextureEntry *entry = malloc(sizeof(*entry) + bytes);
-    if (!entry)
+    struct R_Texels *texels = malloc(sizeof(*texels) + bytes);
+    if (!texels)
         return R_TEXTURE_NONE;
-    uint8_t *copy = (uint8_t *)(entry + 1);
-    memcpy(copy, key->rgba8, bytes);
-    entry->texture = (R_Texture){.width = key->width, .height = key->height, .rgba8 = copy, .serial = ++texture_serial};
-    entry->hash = hash;
-    entry->uses = 1;
-    if (place < texture_count) {
-        free(textures[place]);
-        --texture_empty;
+    if (place == texture_count) {
+        TextureEntry *entry = malloc(sizeof(*entry));
+        if (!entry) {
+            free(texels);
+            return R_TEXTURE_NONE;
+        }
+        textures[texture_count++] = entry;
     } else {
-        ++texture_count;
+        --texture_empty;
     }
-    textures[place] = entry;
+    texels->holders = 1;
+    memcpy(texels->rgba8, key->rgba8, bytes);
+    *textures[place] = (TextureEntry){.texture = {.width = key->width,
+                                                  .height = key->height,
+                                                  .rgba8 = texels->rgba8,
+                                                  .serial = ++texture_serial},
+                                      .texels = texels,
+                                      .hash = hash,
+                                      .uses = 1};
     const size_t at = probe(&texture_index, hash, texture_match, key);
     /* The probe matched the new entry's own bytes only if it were in the table: it is not, so it ends empty. */
     texture_index.slots[at] = (uint32_t)place + 1;
@@ -201,9 +225,9 @@ static R_TextureHandle texture_add(uint64_t hash, const TextureKey *key) {
 }
 
 R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8) {
-    /* The texels and their entry are one allocation, so the entry must fit beside them. */
+    /* The texels and the count of their holders are one allocation, so the count must fit beside them. */
     const bool asked = rgba8 && width && height;
-    if (!asked || width > (SIZE_MAX - sizeof(TextureEntry)) / 4u / height)
+    if (!asked || width > (SIZE_MAX - sizeof(struct R_Texels)) / 4u / height)
         return R_TEXTURE_NONE;
     uint64_t hash = COM_FNV64_OFFSET;
     hash = fnv_u32(hash, width);
@@ -227,14 +251,9 @@ void R_ReleaseTexture(R_TextureHandle texture) {
     if (last) {
         const TextureKey key = {entry->texture.width, entry->texture.height, entry->texture.rgba8};
         vacate(&texture_index, probe(&texture_index, entry->hash, texture_match, &key), texture_hash_of);
-        /* One clear pixel holds the place, since a table has no holes. An entry has room for it: it held a pixel at least. */
-        TextureEntry *smaller = realloc(entry, sizeof(*entry) + 4u);
-        if (smaller)
-            entry = smaller;
-        uint8_t *pixel = (uint8_t *)(entry + 1);
-        memset(pixel, 0, 4u);
-        entry->texture = (R_Texture){.width = 1, .height = 1, .rgba8 = pixel, .serial = ++texture_serial};
-        textures[texture] = entry;
+        texels_drop(entry->texels);
+        entry->texels = NULL;
+        entry->texture = (R_Texture){.width = 1, .height = 1, .rgba8 = empty_pixel, .serial = ++texture_serial};
         ++texture_empty;
         ++registry_generation;
     }
@@ -398,8 +417,11 @@ bool R_MaterialFromHandle(R_MaterialHandle material, R_MaterialSpec *out) {
 
 void R_RegistryClear(void) {
     pthread_mutex_lock(&lock);
-    for (size_t i = 0; i < texture_count; ++i)
+    for (size_t i = 0; i < texture_count; ++i) {
+        if (textures[i]->texels)
+            texels_drop(textures[i]->texels);
         free(textures[i]);
+    }
     for (size_t i = 0; i < material_count; ++i)
         free(materials[i]);
     free((void *)textures);
@@ -723,10 +745,24 @@ R_Draw *R_DrawFromQuadsInto(void *memory, const R_DrawQuad *quads, size_t count,
 /* A new frame hands its normal blocks back for reuse. They are kept, so a steady frame allocates none. */
 static void free_normals(R_Build *build) { build->normal_block_count = 0; }
 
+/* Frees the table and gives back the pixels it holds. */
+static void table_release(R_Build *build) {
+    pthread_mutex_lock(&lock);
+    for (size_t i = 0; i < build->table_count; ++i)
+        if (build->table_texels[i])
+            texels_drop(build->table_texels[i]);
+    pthread_mutex_unlock(&lock);
+    free((void *)build->table_texels);
+    free(build->table);
+    build->table_texels = NULL;
+    build->table = NULL;
+    build->table_count = 0;
+}
+
 void R_BuildRelease(R_Build *build) {
     if (!build)
         return;
-    free(build->table);
+    table_release(build);
     free(build->materials);
     free(build->batches);
     free(build->states);
@@ -816,6 +852,19 @@ static size_t table_kept(const R_Build *build, const R_Texture *table, size_t co
     return kept;
 }
 
+/* Copies the registry into a new table that holds the pixels it names. A texture that stays at its place takes the hold of
+ * the last table over, so only the places that changed cost one. The caller holds the lock. */
+static void table_fill(R_Build *build, R_Texture *table, struct R_Texels **texels) {
+    for (size_t i = 0; i < texture_count; ++i) {
+        table[i] = textures[i]->texture;
+        texels[i] = textures[i]->texels;
+        if (i < build->table_count && build->table[i].serial == table[i].serial)
+            build->table_texels[i] = NULL;
+        else if (texels[i])
+            ++texels[i]->holders;
+    }
+}
+
 /* Brings the texture table up to the registry. Sets table_changed when it was rebuilt. */
 static bool build_table(R_Build *build) {
     if (build->table_ready && build->table_held)
@@ -825,17 +874,24 @@ static bool build_table(R_Build *build) {
     const uint64_t generation = registry_generation;
     const size_t count = texture_count;
     const bool current = build->table_ready && build->generation == generation && build->table_count == count;
-    R_Texture *table = !current && count && count <= SIZE_MAX / sizeof(*table) ? malloc(count * sizeof(*table)) : NULL;
-    for (size_t i = 0; table && i < count; ++i)
-        table[i] = textures[i]->texture;
+    const bool wanted = !current && count && count <= SIZE_MAX / sizeof(R_Texture);
+    R_Texture *table = wanted ? malloc(count * sizeof(*table)) : NULL;
+    struct R_Texels **texels = wanted ? (struct R_Texels **)malloc(count * sizeof(*texels)) : NULL;
+    const bool made = table && texels;
+    if (made)
+        table_fill(build, table, texels);
     pthread_mutex_unlock(&lock);
     if (current)
         return true;
-    if (count && !table)
+    if (count && !made) {
+        free(table);
+        free((void *)texels);
         return false;
+    }
     build->first_new = table_kept(build, table, count);
-    free(build->table);
+    table_release(build);
     build->table = table;
+    build->table_texels = texels;
     build->table_count = count;
     build->generation = generation;
     build->table_ready = true;

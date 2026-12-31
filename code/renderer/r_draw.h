@@ -18,14 +18,16 @@ typedef uint32_t R_MaterialHandle;
  * a second call with equal size and bytes returns the first handle, found by a 64 bit content hash and confirmed
  * byte for byte. R_TEXTURE_NONE on a bad size or when memory ran out. Thread safe. */
 R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8);
-/* Gives back one registration of a texture that no material names. After the last one its texels are freed and the next new
- * texture takes its place, so its handle is dead. Call it on the thread that builds the frames, where no recorded pass holds
- * the texture. A handle that names no texture does nothing. */
+/* Gives back one registration of a texture that no material names. After the last one the registry lets its texels go and the
+ * next new texture takes its place, so its handle is dead. The table of an R_Build that names the texels still holds them.
+ * Call it on the thread that builds the frames, where no recorded pass holds the texture. A handle that names no texture does
+ * nothing. */
 void R_ReleaseTexture(R_TextureHandle texture);
 /* Whether this renderer keeps what R_RegisterTexture takes. A host that shows nothing answers false, and a caller then
  * reads no picture for it ahead of time. */
 bool R_TexturesKept(void);
-/* The registered image. The pointer and its texels stay stable until R_RegistryClear. NULL for a bad handle. */
+/* The registered image. The pointer and its texels stay stable until the last registration is given back or R_RegistryClear.
+ * NULL for a bad handle. */
 const R_Texture *R_TextureFromHandle(R_TextureHandle texture);
 /* True when every one of count handles names a registered image. */
 bool R_TexturesHeld(const R_TextureHandle *handles, size_t count);
@@ -228,6 +230,8 @@ R_Draw *R_DrawFromQuadsInto(void *memory, const R_DrawQuad *quads, size_t count,
  * list is drawn. It grows with use and has no fixed count. Start it zeroed. */
 typedef struct {
     R_Texture *table;      /* the registry in handle order: a material's texture handle is its index here */
+    struct R_Texels **table_texels; /* the pixels the table points at. It holds them, so they stay readable until the next
+                                       table or R_BuildRelease, whatever any thread releases or registers meanwhile */
     size_t table_count;
     R_Material *materials; /* one per draw of the last build */
     R_Batch *batches;

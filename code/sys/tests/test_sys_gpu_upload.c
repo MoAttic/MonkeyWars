@@ -1,12 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The copies of new textures (sys/sys_gpu_upload.h) over a faked SDL GPU: a texture that turns up in a match joins the frame
  * drawn next with no submit and no wait, a load of any size goes through one staging buffer of a fixed size, a texture
- * larger than that buffer arrives whole, the mip chain is right, and nothing is lost or released twice. */
+ * larger than that buffer arrives whole, the mip chain is right, nothing is lost or released twice, and the pixels of an
+ * arena that unloads before its upload are still there to copy. */
 #include "sys/sys_gpu_upload.h"
 
 #include <SDL3/SDL_gpu.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "motech/status.h"
+#include "renderer/r_draw.h"
+#include "renderer/r_level_light.h"
+#include "sys/sys_thread.h"
 #include "test_check.h"
 
 enum { TEXTURES = 64, LEVELS = 12, SIDE = 64, MATCH_FRAMES = 3600, NEW_EVERY = 47, PICTURE_SIDE = 1024, REGIONS = 8192 };
@@ -437,6 +443,144 @@ static void test_refusals(void) {
     close_and_forget(&uploads);
 }
 
+enum { ARENA_SIDE = 256, ARENA_BYTES = ARENA_SIDE * ARENA_SIDE * 4, ARENA_IMAGES = 2, ARENA_ROUNDS = 100 };
+
+/** The light of an arena that the worker reads for its preview. */
+typedef struct Arena {
+    uint32_t number; /* 1 and up */
+    R_LevelLight *light;
+} Arena;
+
+/**
+ * Gives one byte of an image of an arena. No two images of any arenas are alike.
+ * @param number The arena.
+ * @param image 0 for its light and 1 for its visibility.
+ * @param i The byte.
+ * @return Its value.
+ */
+static unsigned char arena_byte(uint32_t number, uint32_t image, size_t i) {
+    if (i % 4u == 0)
+        return (unsigned char)number;
+    if (i % 4u == 1u)
+        return (unsigned char)((number >> 8u) * 2u + image);
+    return (unsigned char)(i * 7u + number);
+}
+
+/**
+ * Makes an image of an arena.
+ * @param number The arena.
+ * @param image Which of its images.
+ * @return The image. The bake owns it.
+ */
+static Pack_Image arena_image(uint32_t number, uint32_t image) {
+    Pack_Image out = {.width = ARENA_SIDE, .height = ARENA_SIDE};
+    out.rgba = malloc(ARENA_BYTES);
+    Test_Check(out.rgba != nullptr, "memory for an image of an arena");
+    for (size_t i = 0; i < ARENA_BYTES; ++i)
+        out.rgba[i] = arena_byte(number, image, i);
+    return out;
+}
+
+/**
+ * Worker body: reads the light of an arena, which registers its images.
+ * @param context The Arena.
+ * @return The status of the light.
+ */
+static int read_arena(void *context) {
+    Arena *const arena = context;
+    const Pack_LightProfile profile = {0};
+    Pack_BakedLight bake = {.exposure = 1.0f, .ceiling = 1.0f, .piece_count = 1, .light_scale = 1.0f};
+    bake.pieces = calloc(1, sizeof *bake.pieces);
+    bake.light = arena_image(arena->number, 0);
+    bake.visibility = arena_image(arena->number, 1);
+    bake.air = (Pack_LightProbes){.step = {1.0f, 1.0f, 1.0f}, .count = {1, 1, 1}, .sky_scale = 1.0f, .bounce_scale = 1.0f};
+    bake.air.probes = calloc(37, 1);
+    Test_Check(bake.pieces && bake.air.probes, "memory for a small bake");
+    return R_LevelLightMake(arena->number, &profile, &bake, &arena->light);
+}
+
+/**
+ * Has the worker read the next arena, to its end.
+ * @param arena The arena. Its light left before.
+ */
+static void next_arena(Arena *arena) {
+    ++arena->number;
+    arena->light = nullptr;
+    Sys_Thread *const worker = Sys_ThreadStart("arena", read_arena, arena);
+    Test_Check(worker != nullptr, "the worker starts");
+    Test_Check(Sys_ThreadJoin(worker) == MOTECH_OK && arena->light, "the light of the arena is made");
+}
+
+/**
+ * Brings the table up to the registry, as a frame does before its upload.
+ * @param build The table.
+ */
+static void table_up(R_Build *build) {
+    R_CommandList none = {0};
+    Test_Check(R_BuildPasses(&none, build, nullptr, 0, 64, 64, nullptr, R_TEXFILTER_HARDWARE), "the table is built");
+    Test_Check(build->table_changed && build->first_new == 0 && build->table_count == ARENA_IMAGES,
+               "both images of the arena are new to the table");
+}
+
+/**
+ * Uploads the new textures of the table and checks what arrives.
+ * @param uploads The waiting copies.
+ * @param build The table.
+ * @param number The arena the table was built with, or 0 for places that were empty then.
+ */
+static void table_upload(SysTextureUploads *uploads, const R_Build *build, uint32_t number) {
+    static unsigned char arrived[ARENA_IMAGES][ARENA_BYTES];
+    SDL_GPUTexture *targets[ARENA_IMAGES];
+    memset(arrived, 0xee, sizeof arrived);
+    for (size_t i = 0; i < ARENA_IMAGES; ++i) {
+        textures[i] = (FakeTexture){.level = {arrived[i]}};
+        targets[i] = texture(i);
+    }
+    gpu.regions = 0;
+    Test_Check(Sys_TextureUploadsStage(uploads, device, targets, build->table, ARENA_IMAGES) && record(uploads),
+               "the table is uploaded");
+    size_t wrong = 0;
+    for (uint32_t image = 0; image < ARENA_IMAGES; ++image) {
+        const size_t bytes = number ? ARENA_BYTES : 4u;
+        Test_Check((size_t)build->table[image].width * build->table[image].height * 4u == bytes, "the size of the source");
+        for (size_t i = 0; i < bytes; ++i)
+            wrong += arrived[image][i] == (number ? arena_byte(number, image, i) : 0u) ? 0u : 1u;
+        textures[image] = (FakeTexture){0};
+    }
+    Test_Check(wrong == 0, "the pixels that arrive are those the table was built with");
+}
+
+/**
+ * The cursor runs over the arenas of the map page. Between the table of a frame and its upload one arena unloads and the
+ * worker registers the next in its place, both for a table that names the images of an arena and for one that names the empty
+ * places of an arena that left. The upload copies what the table was built with every time.
+ */
+static void test_arena_cycling_keeps_its_sources(void) {
+    SysTextureUploads uploads = {0};
+    R_Build build = {0};
+    Arena arena = {0};
+    R_RegistryClear();
+    next_arena(&arena);
+    for (int round = 0; round < ARENA_ROUNDS; ++round) {
+        table_up(&build);
+        const uint32_t named = arena.number;
+        R_LevelLightFree(arena.light);
+        next_arena(&arena);
+        table_upload(&uploads, &build, named);
+
+        R_LevelLightFree(arena.light);
+        table_up(&build);
+        next_arena(&arena);
+        table_upload(&uploads, &build, 0);
+    }
+    table_up(&build);
+    R_LevelLightFree(arena.light);
+    R_RegistryClear();
+    table_upload(&uploads, &build, arena.number);
+    R_BuildRelease(&build);
+    close_and_forget(&uploads);
+}
+
 /**
  * Runs the tests.
  * @return EXIT_SUCCESS. A failed check stops the program.
@@ -448,6 +592,7 @@ int main(void) {
     test_mip_chain();
     test_released_texture_is_dropped();
     test_refusals();
+    test_arena_cycling_keeps_its_sources();
     puts("sys_gpu_upload: ok");
     return EXIT_SUCCESS;
 }

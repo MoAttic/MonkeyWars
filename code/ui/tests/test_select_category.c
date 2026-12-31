@@ -12,6 +12,11 @@
 /** The categories somebody is in, one bit for each. */
 static unsigned s_filled;
 
+/**
+ * Tells whether somebody is in a category.
+ * @param category The category, never the one of everybody.
+ * @return True for one of s_filled.
+ */
 static bool has(SelectCategory category) {
     Test_Check(category != SELECT_CATEGORY_ALL, "everybody is always there and is not asked for");
     return (s_filled >> (unsigned)category & 1U) != 0;
@@ -50,6 +55,10 @@ static void check_gathers(void) {
     Test_Check(SelectCategory_Gathers(SELECT_CATEGORY_MELEE_ONLY) && SelectCategory_Gathers(SELECT_CATEGORY_MODS), "the others close up");
 }
 
+/**
+ * Runs the checks of the categories.
+ * @return 0 when every check passed.
+ */
 int main(void) {
     check_labels();
     check_turns();

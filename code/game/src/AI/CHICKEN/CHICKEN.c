@@ -34,11 +34,11 @@ extern CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *direction);
 enum {
     CHICKEN_LIFE = 256,       /* one point of health in 256ths: any hit kills */
     EFFECT_SPLASH = 31,       /* the splash of a hit on flesh */
-    PLAYER_FLAGS = 0x300000,  /* of the flags of an actor: a player */
-    STANDS = 0x2000 | 0x100,  /* shown and stepped */
     KIND_PARTICLE = 2,
     SPAWN_TRIES = 32,
 };
+
+static constexpr u32 PLAYER_FLAGS = 0x300000U; /* of the flags of an actor: a player */
 
 /* World units are centimetres and the game passes 15 time units a second, so a chicken runs 1.5 m/s. */
 static constexpr f32 RUN = 10.0f;

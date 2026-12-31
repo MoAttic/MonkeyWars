@@ -45,6 +45,7 @@
 #include "test_check.h"
 #include "ui/weapon_icon.h"
 #include "ui/screens/match_ids.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/select_state.h"
@@ -1189,7 +1190,7 @@ static void check_bots_alone(void) {
                        UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
                    "bots alone lead from the map to their characters");
         Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MAPS &&
-                       act(MWUI_ACT_ACTIVATE, MATCH_ROW_STRAP, 0) == MOTECH_OK,
+                       act(MWUI_ACT_ACTIVATE, arena_row(LEVEL_HOPELESS), 0) == MOTECH_OK,
                    "and back to the map");
         Test_Check(bots_ready() == MOTECH_OK, "every bot is ready");
         Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS && g_characterSelectionMenu == nullptr && s_blocks == 0 &&
@@ -1215,6 +1216,27 @@ static void check_bots_alone(void) {
             Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == way[i],
                        "after the match back leads through the count to the main menu");
         }
+    }
+    Join_ResetJoinRequestEntries();
+}
+
+/** The strap of the mode page and of the map page opens the options over the page. Neither page leads on, and closing the options
+ * leaves the page and its choice as they were. */
+static void check_strap(void) {
+    static const int pages[] = {MATCH_SCREEN_MODE, MATCH_SCREEN_MAPS};
+    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
+        open_modes((Headcount){1, 3});
+        if (pages[i] == MATCH_SCREEN_MAPS) {
+            to_maps();
+        }
+        const int entry = s_match.entry, depth = s_depth;
+        Test_Check(act(MWUI_ACT_FOCUS, MATCH_ROW_STRAP, 0) == MOTECH_OK && s_depth == depth && s_match.entry == entry,
+                   "the cursor on the strap changes nothing");
+        Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_STRAP, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_PAGE_OPTIONS &&
+                       s_depth == depth + 1,
+                   "the strap opens the options over the page");
+        Test_Check(UI_ScreenClose(PAUSE_PAGE_OPTIONS) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == pages[i] && s_match.entry == entry,
+                   "which close back to it");
     }
     Join_ResetJoinRequestEntries();
 }
@@ -1247,7 +1269,8 @@ static void check_every_arena(void) {
     s_match.count = (Headcount){1, 3};
     Setup_Release();
     (void)UI_ScreenOpen(MATCH_SCREEN_MAPS);
-    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_STRAP, 0) == MOTECH_ERR_INVALID && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MAPS,
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA, 0) == MOTECH_ERR_INVALID &&
+                   UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MAPS,
                "a page that prepared no arena confirms nothing");
     s_depth = 0;
     (void)UI_ScreenOpen(MATCH_SCREEN_MODE);
@@ -1262,7 +1285,8 @@ static void check_every_arena(void) {
             char name[32];
             (void)act(MWUI_ACT_FOCUS, MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + place, 0);
             g_selectedLevelId = -1;
-            Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_STRAP, 0) == MOTECH_OK, "an arena confirms");
+            Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + place, 0) == MOTECH_OK,
+                       "an arena confirms");
             const int level = g_selectedLevelId;
             Test_Check(level >= 0 && level < ARENAS && !seen[level], "each entry is an arena of its own");
             Test_Check(g_currentResultMode.kind == modes[m].type && !Rotation_Runs(), "an arena plays its mode and no match follows it");
@@ -2239,6 +2263,7 @@ int main(void) {
     check_mode_in_teams();
     check_team_blood_lust();
     check_bots_alone();
+    check_strap();
     check_every_arena();
     check_pack_modes();
     check_trials_selection();

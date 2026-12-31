@@ -25,7 +25,7 @@ enum {
 /** Row identifiers the screens hand to G_MenuMatchAction. */
 enum {
     MATCH_ROW_BACK = 1,
-    MATCH_ROW_STRAP = 2, /* the strap of the mode page and of the map page, which leads on */
+    MATCH_ROW_STRAP = 2, /* the strap of the mode page and of the map page, which opens the options */
     MATCH_ROW_CONTINUE = 3,
     MATCH_ROW_START = 7,
     MATCH_ROW_VERSUS = 8,

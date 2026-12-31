@@ -23,6 +23,7 @@
 #include "../screens/match_heads.h"
 #include "../screens/mode_words.h"
 #include "../screens/steel_square.h"
+#include "../ui_mark.h"
 #include "../ui_screen.h"
 #include "qcommon/com_format.h"
 
@@ -41,6 +42,10 @@ static MwuiRect s_totem_box;
 /* The sides of the glyphs drawn in the row of the name of the mode, and how many there are. */
 static float s_mode_left, s_mode_right;
 static int s_mode_glyphs;
+/* The boxes of the glyphs drawn on the glass between the head of the grid and its foot, which are those of the names of the arenas. */
+enum { MAX_NAME_GLYPHS = 2048 };
+static MwuiRect s_names[MAX_NAME_GLYPHS];
+static int s_name_count;
 
 int Setup_Prepare(void) {
     return MOTECH_OK;
@@ -98,6 +103,10 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         s_mode_left = fminf(s_mode_left, quad->dst.x);
         s_mode_right = fmaxf(s_mode_right, quad->dst.x + quad->dst.w);
         s_mode_glyphs++;
+    }
+    if (glyph && quad->dst.y >= 19.0f * cell && quad->dst.y + quad->dst.h <= 184.0f * cell && quad->dst.x > s_page_left + CONSOLE_END * cell &&
+        s_name_count < MAX_NAME_GLYPHS) {
+        s_names[s_name_count++] = (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
     }
     return MOTECH_OK;
 }
@@ -158,7 +167,8 @@ static UI_Assets *fixture_assets(void) {
 /** The arenas of the cartridge, and the mode a fixture plays, which leaves its teams to the player. */
 enum { CARTRIDGE = 36 };
 const char *G_MatchArenaName(int place) {
-    static const char *const names[] = {"GRIM RETREAT", "FALLOUT", "THE TREE OF WOE", "PROVING GROUNDS", "", "STRONGHOLD"};
+    static const char *const names[] = {"GRIM RETREAT", "FALLOUT", "THE TREE OF WOE", "PROVING GROUNDS", "", "STRONGHOLD",
+                                        "AMPHITHEATER", "BOTTLENECK", "THE PIT", "TIGHTROPE"};
     return names[place % (int)(sizeof names / sizeof names[0])];
 }
 
@@ -421,6 +431,68 @@ static void check_grid_steps(const UI_Assets *assets) {
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_ENTRY + MATCH_ENTRY_GAUNTLET, "a page set to the Gauntlet opens on it");
 }
 
+/** The names of the arenas are all one size, and none of them reaches the brackets the cursor puts round the question mark, in 4:3,
+ * 16:9 and wider. */
+static void check_names(const UI_Assets *assets) {
+    static const int counts[] = {2, 4, 7, 12, CARTRIDGE};
+    for (size_t c = 0; c < sizeof counts / sizeof counts[0]; c++) {
+        for (size_t i = 0; i < sizeof k_widths / sizeof k_widths[0]; i++) {
+            set_state(counts[c], 0);
+            Match_StateGet()->entry = MATCH_ENTRY_RANDOM;
+            draw_page(assets, MATCH_SCREEN_MAPS, k_widths[i]);
+            s_name_count = 0;
+            Test_Check(UI_SceneEmit(assets, &k_api, k_widths[i], FRAME_H) == MOTECH_OK, "the page draws");
+            const MwuiRect mark = row_box(MATCH_ROW_ENTRY, k_widths[i]);
+            const MwuiRect held = {mark.x0 - UI_MARK_REACH_X * CELL, mark.y0 - UI_MARK_REACH_Y * CELL, mark.x1 + UI_MARK_REACH_X * CELL,
+                                   mark.y1 + UI_MARK_REACH_Y * CELL};
+            Test_Check(s_name_count > 0 && s_name_count < MAX_NAME_GLYPHS, "the names are drawn");
+            float low = 1e9f, high = 0.0f;
+            int inside = 0;
+            for (int g = 0; g < s_name_count; g++) {
+                const MwuiRect *at = &s_names[g];
+                low = fminf(low, at->y1 - at->y0);
+                high = fmaxf(high, at->y1 - at->y0);
+                inside += at->x1 > held.x0 - CELL && at->x0 < held.x1 + CELL && at->y1 > held.y0 && at->y0 < held.y1;
+            }
+            Test_Check(inside == 0, "a cell or more stands between every name and the brackets of the question mark");
+            Test_Check(high - low <= 1.0f, "and all names are one size");
+        }
+    }
+}
+
+/** GAUNTLET stands under the last row, whatever the page showed before: a mode of fewer or of more arenas. */
+static void check_gauntlet_aim(const UI_Assets *assets) {
+    enum { FIRST = MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA, GAUNTLET = MATCH_ROW_ENTRY + MATCH_ENTRY_GAUNTLET };
+    static const int counts[] = {CARTRIDGE, 4, CARTRIDGE, 5, 100, 1, 12, CARTRIDGE};
+    for (size_t c = 0; c < sizeof counts / sizeof counts[0]; c++) {
+        const int arenas = counts[c], last = arenas - 1;
+        MwuiRect box = {0};
+        set_state(arenas, 0);
+        Match_StateGet()->entry = MATCH_ENTRY_GAUNTLET;
+        draw_page(assets, MATCH_SCREEN_MAPS, 1920.0f);
+        Test_Check(UI_SceneFocus(UI_LAYER_MENU) == GAUNTLET && find_row(FIRST + last, 1920.0f, &box) && box.x1 > box.x0,
+                   "the page opens with its last arena in view");
+        Test_Check(arenas > 12 || (find_row(MATCH_ROW_ENTRY, 1920.0f, &box) && box.x1 > box.x0 && find_row(FIRST, 1920.0f, &box) && box.x1 > box.x0),
+                   "and a grid of three rows or less whole");
+        const int above = step_to(MWUI_IN_UP);
+        Test_Check(above == FIRST + last && row_box(above, 1920.0f).x1 > row_box(above, 1920.0f).x0, "up leads into the grid");
+        Test_Check(step_to(MWUI_IN_DOWN) == GAUNTLET, "and down leads back");
+    }
+}
+
+/** The options input and a click press the strap of both pages and leave the cursor where it stands. */
+static void check_strap(const UI_Assets *assets) {
+    static const int pages[] = {MATCH_SCREEN_MODE, MATCH_SCREEN_MAPS};
+    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
+        set_state(CARTRIDGE, 0);
+        draw_page(assets, pages[i], 1920.0f);
+        const int focus = UI_SceneFocus(UI_LAYER_MENU);
+        Test_Check(step_to(MWUI_IN_OPTIONS) == MATCH_ROW_STRAP && s_action.kind == MWUI_ACT_ACTIVATE &&
+                       UI_SceneFocus(UI_LAYER_MENU) == focus,
+                   "the options input presses the strap");
+    }
+}
+
 /** A grid of more rows than the glass holds glides to the arena under the cursor in many small steps, and stands there. */
 static void check_glide(const UI_Assets *assets) {
     enum { FIRST = MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA, MANY = 90, LAST = 60 };
@@ -565,6 +637,9 @@ int main(void) {
     check_models(assets);
     check_grid(assets);
     check_grid_steps(assets);
+    check_names(assets);
+    check_gauntlet_aim(assets);
+    check_strap(assets);
     check_glide(assets);
     check_plan(assets);
     check_emblem(assets);

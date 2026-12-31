@@ -264,7 +264,7 @@ static MwuiNode mode_choice(void) {
 }
 
 /**
- * Builds CONTINUE over GO BACK, and the button on the strap, which leads on as CONTINUE does.
+ * Builds CONTINUE over GO BACK, and the button on the strap, which opens the options.
  * @return The page that holds them.
  */
 static MwuiNode mode_actions(void) {
@@ -276,7 +276,7 @@ static MwuiNode mode_actions(void) {
                      GLASS_MIDDLE, nodes);
     nodes[ACTION_PAIR_NODES] =
         (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_STRAP, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .say = MWUI_SAY_STRAP,
-                   .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}};
+                   .press = MWUI_PRESS_KEEPS, .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}};
     return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
 }
 
@@ -312,7 +312,10 @@ static const MwuiNode *build_mode(void *state, int *focus_id) {
 enum { GRID_COLUMNS = 4, GRID_ROWS = 3 };
 static constexpr float GRID_SIZE = 1.6f, GRID_LINE = 3.0f;
 /** The cells the grid spreads between, held to the console and to the bar, the row of its first line and the way to the next. */
-static constexpr float GRID_LEFT = 104.0f, GRID_RIGHT = 266.0f, GRID_Y = 36.0f, GRID_STEP = 50.0f;
+static constexpr float GRID_LEFT = 103.0f, GRID_RIGHT = 267.0f, GRID_Y = 36.0f, GRID_STEP = 50.0f;
+/** The cells the right pair of columns stands further from the left one, which hold the question mark and its brackets clear of the names
+ * beside it. */
+static constexpr float GRID_AISLE = 24.0f;
 /** The pane a grid of more rows scrolls behind, and the rows its ends clear in. */
 static constexpr float GRID_TOP = 19.0f, GRID_FOOT = 184.0f, GRID_SOFT = 8.0f;
 /** The rows of the grid that are built past each end of those that show, for the cursor and the glide. */
@@ -321,9 +324,9 @@ enum { GRID_PAST = 2, GRID_BUILT_ROWS = GRID_ROWS + 2 * GRID_PAST, GRID_BUILT = 
 enum { GRID_PAIRS = GRID_COLUMNS / 2 };
 /** The name of an arena under its ring: its lines, the row of the first one, the way to the next and how large it is at most. */
 enum { NAME_ROWS = 2, NAME_BYTES = MATCH_ARENA_NAME_CAPACITY + 1 };
-static constexpr float NAME_UNDER = 10.0f, NAME_H = 9.0f, NAME_LETTERS_MOST = 1.2f, NAME_LETTERS_NARROW = 1.0f;
-/** The least cells from ring to ring that have room for the large names. */
-static constexpr float NAME_PITCH = 50.0f;
+static constexpr float NAME_UNDER = 10.0f, NAME_H = 9.0f, NAME_LETTERS = 1.2f;
+/** The widest line of a name of the cartridge. No name is drawn larger than this one fits its room, so all are one size. */
+static const char NAME_WIDEST[] = "AMPHITHEATER";
 /** GAUNTLET at the lower right corner of the glass and how large it is at most. */
 static constexpr MwuiCells k_gauntlet = {201, 185, 62, 12};
 static constexpr float WORDS_LARGE = 1.4f;
@@ -404,14 +407,17 @@ static MwuiStep random_step(void) {
                       .down = or_gauntlet(arena_row(ASIDE_LEFT, row + 1))};
 }
 
-/** Aims the grid so the entry stands in its middle, and never past its ends. A page that opens stands there at once. */
+/** Aims the grid so the entry stands in its middle, and never past its ends. GAUNTLET stands under the last row, so the grid aims at its
+ * end. A page that opens stands there at once. */
 static void aim_grid(bool opens) {
     const int place = match_state.entry - MATCH_ENTRY_ARENA, most = grid_rows() - GRID_ROWS;
-    if (match_state.entry != MATCH_ENTRY_GAUNTLET) {
+    const float end = most > 0 ? (float)most : 0.0f;
+    if (match_state.entry == MATCH_ENTRY_GAUNTLET) {
+        s_grid.aim = end;
+    } else {
         const int row = place >= 0 ? place / GRID_COLUMNS : middle_row();
         const int half = GRID_ROWS / 2;
-        const float wanted = (float)(row - half), end = most > 0 ? (float)most : 0.0f;
-        s_grid.aim = fminf(fmaxf(wanted, 0.0f), end);
+        s_grid.aim = fminf(fmaxf((float)(row - half), 0.0f), end);
     }
     if (opens) {
         s_grid.at = s_grid.aim;
@@ -428,12 +434,14 @@ typedef struct GridView {
 static GridView grid_view(void) {
     const float top = floorf(s_grid.at);
     const int above = (int)top - GRID_PAST, first = above > 0 ? above : 0, left = grid_rows() - first;
-    return (GridView){(GRID_RIGHT - GRID_LEFT + page_spare()) / (float)GRID_COLUMNS, first, left < GRID_BUILT_ROWS ? left : GRID_BUILT_ROWS};
+    const float pitch = (GRID_RIGHT - GRID_LEFT - GRID_AISLE + page_spare()) / (float)GRID_COLUMNS;
+    return (GridView){pitch, first, left < GRID_BUILT_ROWS ? left : GRID_BUILT_ROWS};
 }
 
 /** Finds a point of the grid. A column may be between two. */
 static MapPoint grid_point(const GridView *view, float column, int row) {
-    return (MapPoint){GRID_LEFT + view->pitch * (column + 0.5f), GRID_Y + GRID_STEP * ((float)row - s_grid.at)};
+    const float aisle = GRID_AISLE * fminf(fmaxf(column - (float)ASIDE_LEFT, 0.0f), 1.0f);
+    return (MapPoint){GRID_LEFT + view->pitch * (column + 0.5f) + aisle, GRID_Y + GRID_STEP * ((float)row - s_grid.at)};
 }
 
 /** Counts the arenas of a row. */
@@ -592,8 +600,6 @@ static MwuiNode grid_names(void) {
     static char words[GRID_BUILT][NAME_ROWS][NAME_BYTES];
     static MwuiNode nodes[GRID_BUILT * NAME_ROWS];
     const GridView view = grid_view();
-    /* On a narrow glass the long names shrink to their room, so the short ones start smaller and stay near them. */
-    const float letters = view.pitch >= NAME_PITCH ? NAME_LETTERS_MOST : NAME_LETTERS_NARROW;
     int count = 0;
     for (int i = 0; i < GRID_BUILT && view.first * GRID_COLUMNS + i < match_state.arenas; i++) {
         const int place = view.first * GRID_COLUMNS + i, column = place % GRID_COLUMNS, row = place / GRID_COLUMNS;
@@ -604,7 +610,7 @@ static MwuiNode grid_names(void) {
             if (name_light(y) > 0) {
                 nodes[count++] = on_glass((MwuiNode){.kind = MWUI_LABEL, .text_key = words[i][line], .bare = 1, .thin = 1, .fits = 1,
                                                      .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE,
-                                                     .letters = letters, .alpha = name_light(y),
+                                                     .letters = NAME_LETTERS, .tall_as = NAME_WIDEST, .alpha = name_light(y),
                                                      .cells = {at.x - 0.5f * view.pitch + 1.0f, y, view.pitch - 2.0f, NAME_H}}, MWUI_HOLD_LEFT);
             }
         }
@@ -638,7 +644,7 @@ static const MwuiNode *build_maps(void *state, int *focus_id) {
     static const MwuiNode ends[] = {
         PAGE_WORDS("match.arena", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 93, 203, 180, 10),
         {.kind = MWUI_BUTTON, .id = MATCH_ROW_STRAP, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .say = MWUI_SAY_STRAP,
-         .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}}};
+         .press = MWUI_PRESS_KEEPS, .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}}};
     static MwuiNode pages[PAGE_COUNT];
     static MwuiNode root;
     (void)state;

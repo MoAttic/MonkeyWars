@@ -4,7 +4,7 @@
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(razor_wind_hits_units "${game}/ENGINE/UNICOL/INSTCOL/INSTCOL_PROCESSENTITYCONTACTS.c"
     "${game}/ENGINE/PARTICLE/GHOT_DISPATCHATTACHMENTEFFECTS_DATA.c" "${game}/ENGINE/PARTICLE/PARTICLE_SPAWNINTERPOLATEDTRAIL.c"
-    "${game}/ENGINE/CACHE/LIST/LIST.c" "${game}/DATA/NATIVE/game_values.c")
+    "${game}/ENGINE/GREGION/GREGION_SHIFTCOLORHUE.c" "${game}/ENGINE/CACHE/LIST/LIST.c" "${game}/DATA/NATIVE/game_values.c")
 set(motech_include "$<TARGET_PROPERTY:motech_core,INTERFACE_INCLUDE_DIRECTORIES>")
 set_source_files_properties(${razor_wind_hits_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"

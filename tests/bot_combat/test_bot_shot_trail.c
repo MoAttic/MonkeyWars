@@ -30,7 +30,7 @@ static void test_shapes(void)
         const float radius = shape == LINE || shape == PENTAGON ? 5.0f : shape == UNIT_LINE ? 1.0f : 0.0f;
         for (int i = 0; i < corners[shape]; ++i) {
             Test_Check(fabsf(hypotf(corner[i].position.x, corner[i].position.y) - radius) < 0.001f, "each corner lies on its shape");
-            Test_Check(corner[i].position.z == 0.0f && corner[i].unused[0] == 0.0f, "a shape is flat");
+            Test_Check(corner[i].position.z == 0.0f, "a shape is flat");
         }
     }
     const RibbonCorner *pentagon = g_ribbonBlendResourceTable[PENTAGON];

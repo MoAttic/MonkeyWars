@@ -29,6 +29,14 @@ enum { BANDS = sizeof k_bands / sizeof k_bands[0] };
 
 static_assert(CONSOLE_STEEL_STILL_NODES == 1 + OPENINGS + BANDS && CONSOLE_STEEL_NODES == 1 + OPENINGS + 3 * BANDS);
 
+/** What differs between the consoles: the picture, the side it is held to and the column it starts at. */
+static const struct {
+    const char *art;
+    MwuiHold hold;
+    float edge;
+} k_sides[CONSOLE_SIDES] = {[CONSOLE_SIDE_LEFT] = {UI_ART_CONSOLE_LEFT, MWUI_HOLD_LEFT, CONSOLE_STEEL_LEFT},
+                            [CONSOLE_SIDE_RIGHT] = {UI_ART_CONSOLE_RIGHT, MWUI_HOLD_RIGHT, MWUI_PAGE_COLUMNS - CONSOLE_STEEL_RIGHT}};
+
 /** A console and what its bays take of a wide window. */
 typedef struct Steel {
     ConsoleSide side;
@@ -46,17 +54,22 @@ typedef enum SteelMove { STEEL_STANDS, STEEL_WIDENS, STEEL_MOVES } SteelMove;
  * @return The node.
  */
 static MwuiNode piece(const Steel *steel, SteelMove move, MwuiRect box) {
-    const bool right = steel->side == CONSOLE_SIDE_RIGHT;
-    const float wide = box.x1 - box.x0, x = right ? (float)MWUI_PAGE_COLUMNS - box.x1 : box.x0;
-    const float edge = (float)(right ? MWUI_PAGE_COLUMNS - CONSOLE_STEEL_RIGHT : CONSOLE_STEEL_LEFT);
-    const float moves = move == STEEL_MOVES ? steel->gives : 0.0f, widens = move == STEEL_WIDENS ? steel->gives : 0.0f;
+    const float wide = box.x1 - box.x0, high = box.y1 - box.y0;
+    const float moves = move == STEEL_MOVES ? steel->gives : 0.0f;
+    const float widens = move == STEEL_WIDENS ? steel->gives : 0.0f;
+    float x = box.x0;
+    MwuiGrow grow = {.x = moves, .w = widens};
+    if (steel->side == CONSOLE_SIDE_RIGHT) {
+        x = (float)MWUI_PAGE_COLUMNS - box.x1;
+        grow.x = -moves - widens;
+    }
     return (MwuiNode){.kind = MWUI_IMAGE,
-                      .text_key = right ? UI_ART_CONSOLE_RIGHT : UI_ART_CONSOLE_LEFT,
+                      .text_key = k_sides[steel->side].art,
                       .fit = MWUI_FIT_STRETCH,
-                      .hold = right ? MWUI_HOLD_RIGHT : MWUI_HOLD_LEFT,
-                      .grow = {.x = right ? -moves - widens : moves, .w = widens},
-                      .cells = {x, box.y0, wide, box.y1 - box.y0},
-                      .part = {x - edge, box.y0 - (float)CONSOLE_STEEL_TOP, wide, box.y1 - box.y0}};
+                      .hold = k_sides[steel->side].hold,
+                      .grow = grow,
+                      .cells = {x, box.y0, wide, high},
+                      .part = {x - k_sides[steel->side].edge, box.y0 - (float)CONSOLE_STEEL_TOP, wide, high}};
 }
 
 int ConsoleSteel_Build(ConsoleSide side, float bay_end, float gives, MwuiNode out[CONSOLE_STEEL_NODES]) {

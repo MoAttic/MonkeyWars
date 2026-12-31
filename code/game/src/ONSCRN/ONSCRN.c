@@ -22,8 +22,9 @@
    hud->bars[1]: steps the gauge's scripted mover, walks its shown amount toward the gauge's target
    count by eight a frame up or four a frame down without passing it, fills the bar from x+80 to the
    right margin in the gauge's own colour at the options fade g_gameSettings.hudFade times 180/255, and draws the
-   gauge's label at the bar's left edge. The first gauge also draws its two end caps, at the screen
-   edges, unit width and one and a half times the panel scale. */
+   gauge's label at the bar's left edge. The first gauge also draws its two end caps, one at each end of
+   its bar. The label and the caps take one scale for both axes, so they keep their shape in a low
+   resolution mode and in a split screen. The caps are one and a half times as tall as their art. */
 
 extern s32 IsModeThirteen(void);
 
@@ -35,7 +36,6 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
     f32 scale;
     f32 wide;
     s32 target;
-    f32 shift;
     s32 red;
     s32 green;
     s32 blue;
@@ -102,21 +102,17 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
                   (s32) ((f32) y + scale * 15.0f), (unsigned char)red, (unsigned char)green, (unsigned char)blue,
                   (u8) (*fade * 180 / 255));
     if (which == 1) {
-        shift = scale * 27.0f;
-        OnScreen_DrawSpriteResource(514, 0, (s16) (x + 70), (s16) (s32) (bar->mover.y + shift), 1.0f, scale * 1.5f, which, (0xffffff00u | (u8)(*fade)));
-        OnScreen_DrawSpriteResource(515, 0, (s16) (g_hudReferenceViewportWidth + x - 109), (s16) (s32) (bar->mover.y + shift), 1.0f, scale * 1.5f, which, (0xffffff00u | (u8)(*fade)));
-        OnScreen_SetupTextRendering();
-        OnScreen_SetTextScale(0.4f, scale * 0.4f);
-        OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 200, 200, 200);
-        Onscrn_DrawText(((void *)(hud->bars[0].label)), left, y - 2, *fade, 0, 0, 1.0f, 1.0f);
-#line 116
-    } else {
-        OnScreen_SetupTextRendering();
-        OnScreen_SetTextScale(0.4f, scale * 0.4f);
-        OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 200, 200, 200);
-        Onscrn_DrawText(((void *)(hud->bars[1].label)), left, y - 2, *fade, 0, 0, 1.0f, 1.0f);
-#line 121
+        /* A cap stands off the end of the bar by a share of its own width. */
+        const f32 across = scale * Hud_TextAspectScale();
+        const f32 top = (f32)(s32)(bar->mover.y + scale * 27.0f);
+        const u32 tint = 0xffffff00u | (u8)(*fade);
+        OnScreen_DrawSpriteResource(514, 0, (f32)left - across * 10.0f, top, scale, scale * 1.5f, 1, tint);
+        OnScreen_DrawSpriteResource(515, 0, (f32)right + across * 3.0f, top, scale, scale * 1.5f, 1, tint);
     }
+    OnScreen_SetupTextRendering();
+    OnScreen_SetTextScale(scale * 0.4f, scale * 0.4f);
+    OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 200, 200, 200);
+    Onscrn_DrawText(bar->label, left, y - 2, *fade, 0, 0, 1.0f, 1.0f);
 }
 
 /* 802A8A94.CPP */

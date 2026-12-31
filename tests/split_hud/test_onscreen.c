@@ -41,6 +41,8 @@ s32 Cinema_IsSequenceInWindow(void) { return 0; }
 s32 IsModeThirteen(void) { return 1; }
 s32 Frontend_GetScreenMode(void) { return 1; }
 
+float Hud_TextAspectScale(void) { return 1.0f; }
+
 static float s_right;
 void Hud_ArtFill(float, float, float x1, float, uint8_t, uint8_t, uint8_t, uint8_t) {
     s_right = x1;

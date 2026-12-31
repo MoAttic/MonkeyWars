@@ -13,6 +13,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
+#include "COMMON/HUD_FIT.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/FRAME_RATE_HUD.H"
 #include "test_edges.h"
@@ -245,6 +246,63 @@ static void status_bars(void) {
                    g_record.color[3] == 1,
                "a box with no border is its face, with colours and alpha taken by their low byte");
     Test_FrameEnd();
+}
+
+/** The label and the caps of a gauge keep the shape of their art on every target, in both kinds of screen mode and in every
+ * split. A label with a width of its own was a third too wide in the low resolution mode and twice as wide in a split. */
+static void status_bar_shape(void) {
+    static const struct {
+        uint32_t width, height;
+    } k_targets[] = {{640, 480}, {1920, 1080}, {3440, 1440}, {1080, 1920}};
+    static const f32 k_shares[] = {1.0f, 0.5f, 1.0f / 3.0f};
+    static GameplayCamera camera;
+    static u8 label[] = "ADON";
+    TestImage *image = TestImage_Intensity(2, 1);
+    void *const head = g_gameSession.players[0].active.head;
+    g_gameSession.players[0].active.head = (void *)&camera;
+    g_gameSettings.hudFade = 255;
+    g_screenImageResourcesEnabled = 1;
+    g_resourceTable = image->table;
+    for (size_t t = 0; t < sizeof k_targets / sizeof k_targets[0]; ++t) {
+        for (size_t s = 0; s < sizeof k_shares / sizeof k_shares[0]; ++s) {
+            for (int mode = 0; mode < 2; ++mode) {
+                Hud hud = {0};
+                camera.viewHeight = 360.0f * k_shares[s];
+                s_screenMode = mode;
+                for (int bar = 0; bar < 2; ++bar) {
+                    hud.bars[bar].label = label;
+                    hud.bars[bar].target = hud.bars[bar].mover.handle = 100;
+                    hud.bars[bar].mover.state = 1;
+                }
+                Test_Frame(k_targets[t].width, k_targets[t].height);
+                const f32 unit = Hud_FitUnit((f32)k_targets[t].width / 480.0f, (f32)k_targets[t].height / 360.0f, 480, 360);
+                const f32 scale = k_shares[s] * (mode == 0 ? 0.75f : 1.0f) * unit;
+                for (int bar = 0; bar < 2; ++bar) {
+                    Test_Reset();
+                    hud.bars[bar].enabled = 1;
+                    hud.bars[1 - bar].enabled = 0;
+                    OnScreen_DrawStatusBars(&hud);
+                    Test_Check(g_record.texts == 1 && strcmp(g_record.text, "ADON") == 0, "a gauge draws its label");
+                    Test_Check(fabsf(g_record.textScaleY - 0.4f * scale) < 0.001f, "the label is as tall as its gauge asks");
+                    Test_Check(fabsf(g_record.textScaleX - g_record.textScaleY) < 0.001f, "the label is not stretched");
+                    Test_Check(g_record.images == (bar == 0 ? 2 : 0), "the first gauge alone has caps");
+                    if (bar == 0) {
+                        const f32 wide = g_record.quad[2] - g_record.quad[0], tall = g_record.quad[3] - g_record.quad[1];
+                        Test_Check(fabsf(wide - 8.0f * scale) < 0.01f && fabsf(tall - 3.0f * scale) < 0.01f,
+                                   "a cap of 8 by 2 texels is drawn 8 by 3");
+                        Test_Check(fabsf(g_record.quad[0] - g_record.fill[2] - 3.0f * scale) < 0.01f,
+                                   "the right cap stands off the bar by its share");
+                    }
+                }
+                Test_FrameEnd();
+            }
+        }
+    }
+    s_screenMode = 1;
+    g_screenImageResourcesEnabled = 0;
+    g_resourceTable = NULL;
+    g_gameSession.players[0].active.head = head;
+    TestImage_Free(image);
 }
 
 static void sprites(void) {
@@ -525,6 +583,7 @@ static void text(void) {
 void Test_Onscrn(void) {
     movers();
     status_bars();
+    status_bar_shape();
     sprites();
     sprite_picture();
     sprite_numbers();

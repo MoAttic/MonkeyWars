@@ -68,6 +68,7 @@
 extern R_ModelState g_selectPreviewState;
 extern PreviewBay g_selectPreviewBay;
 extern s32 g_hudReferenceViewportWidth;
+extern u32 g_gameLoopFrameCount;
 
 extern s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTransform *preview, s32 modelId, CVector3 scale,
                                               CVector3 position);

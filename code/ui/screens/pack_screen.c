@@ -23,7 +23,8 @@
 #include "ui/ui_text.h"
 
 /* The grid on the glass, in cells. A part is a heading, a row of squares and their titles. */
-enum { GRID_X = 96, CELL_HIGH = 36, HEAD_HIGH = 10, TITLE_HIGH = 9, ROW_STEP = 56, PART_STEP = 60 };
+static constexpr float GRID_X = 96.0f, CELL_HIGH = 36.0f, HEAD_HIGH = 10.0f, TITLE_HIGH = 9.0f,
+                       ROW_STEP = 56.0f, PART_STEP = 60.0f;
 /** The columns of a square: four of them, or three wide ones for weapons or levels alone. */
 enum { FOUR = 4, FOUR_WIDE = 38, FOUR_PITCH = 41, THREE = 3, THREE_WIDE = 52, THREE_PITCH = 55 };
 /** The heading row of the first part by the number of parts: one, two or three. */
@@ -118,7 +119,7 @@ static void settle(const Shape *shape) {
         if (s_scroll[part] < 0)
             s_scroll[part] = 0;
     }
-    const int row = s_nth / columns_of(shape, s_part);
+    const int row = s_nth / columns_of(shape, (int)s_part);
     if (row < s_scroll[s_part])
         s_scroll[s_part] = row;
     if (row >= s_scroll[s_part] + visible)
@@ -440,7 +441,10 @@ int PackScreen_Open(const char *id, Pack_Part part, const char *entry) {
         return MOTECH_ERR_NOT_FOUND;
     const Shape shape = shape_of(pack);
     if (part == PACK_PART_COUNT)
-        part = (Pack_Part)neighbour(&shape, -1, 1);
+    {
+        const int first = neighbour(&shape, -1, 1);
+        part = (Pack_Part)first;
+    }
     if (part < 0 || part >= PACK_PART_COUNT || shape.count[part] == 0)
         return MOTECH_ERR_NOT_FOUND;
     const int nth = entry ? Pack_PartFind(pack, part, entry) : 0;
@@ -463,7 +467,7 @@ static bool scroll_part(const Shape *shape, int part, int way) {
     const int visible = visible_rows(shape), to = s_scroll[part] + way;
     if (to < 0 || to > rows_of(shape, part) - visible)
         return false;
-    const int column = s_nth % columns_of(shape, s_part);
+    const int column = s_nth % columns_of(shape, (int)s_part);
     s_scroll[part] = to;
     s_part = (Pack_Part)part;
     s_nth =

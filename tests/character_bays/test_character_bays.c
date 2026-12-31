@@ -841,9 +841,9 @@ static void check_refused_choice(void) {
     reset();
     Test_Check(Menu_ChoosePlayerCharacter(0, 1) == MOTECH_ERR_NOT_FOUND, "a Mantid Drone with no bust is refused");
     Test_Check(menu.players[0].number == 0 && menu.players[0].choice == 1, "and the player stays on Turok in his costume");
-    Test_Check(s_loads == 2 && s_load.character == 0, "whose model is asked for again");
+    Test_Check(s_loads == 2 && s_load.character == 911, "whose model is asked for again");
     s_model_missing = false;
-    Test_Check(Menu_ChoosePlayerCharacter(0, 1) == MOTECH_OK && menu.players[0].number == 1 && s_load.character == 1 &&
+    Test_Check(Menu_ChoosePlayerCharacter(0, 1) == MOTECH_OK && menu.players[0].number == 1 && s_load.character == 912 &&
                    menu.players[0].choice == 0,
                "the bust that loads is the one of the fighter chosen");
     g_characterSelectionMenu = NULL;

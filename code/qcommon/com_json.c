@@ -344,7 +344,7 @@ static bool TakeMember(Com_Json *object, char *key, size_t length, Com_Json *val
         object->as.object.members[index].value = value;
         return true;
     }
-    if (object->as.object.count == object->as.object.capacity) {
+    if (!object->as.object.members || object->as.object.count == object->as.object.capacity) {
         const size_t grown = object->as.object.capacity ? object->as.object.capacity * 2 : 8;
         Member *bigger = realloc(object->as.object.members, grown * sizeof *bigger);
         if (!bigger) {

@@ -251,12 +251,13 @@ static bool former_path(const Profile *record, char out[PATH_BYTES]) {
  * Copies the badges Player 1 had under a name to the one file, once. That is the player at the first seat, else the one on the
  * Controller Pak of the first controller, else the guest. The file they came from stays as it is and is read no more.
  * @param path The file, which is not there yet.
+ * @return False for badges that are there and could not be copied, so no empty file may take their place.
  */
-static void carry_over(const char *path) {
+static bool carry_over(const char *path) {
     static constexpr size_t MOST = (size_t)4 << 20;
     HonorsPlayer_Refresh();
-    const Profile *seat = &g_localPlayerProfiles[PLAYER_ONE], *const players[] = {seat->name[0] != 0 ? seat : HonorsPlayer_Record(),
-                                                                                  HonorsPlayer_Record(), nullptr};
+    const Profile *seat = &g_localPlayerProfiles[PLAYER_ONE], *saved = HonorsPlayer_Record();
+    const Profile *const players[] = {seat->name[0] != 0 ? seat : saved, saved, nullptr};
     for (size_t i = 0; i < sizeof players / sizeof players[0]; i++) {
         char before[PATH_BYTES];
         void *file = nullptr;
@@ -272,8 +273,9 @@ static void carry_over(const char *path) {
         if (status != MOTECH_OK) {
             (void)fprintf(stderr, "awards: the badges of %s are not taken over: %s\n", before, motech_status_name(status));
         }
-        return;
+        return status == MOTECH_OK;
     }
+    return true;
 }
 
 /** Closes the profile. */
@@ -321,10 +323,9 @@ static MoTechAchievements *player_one(void) {
         (void)fprintf(stderr, "awards: the profile has a path that is too long\n");
         return nullptr;
     }
-    if (s_fs->kind(s_fs->self, path) != MOTECH_FS_FILE) {
-        carry_over(path);
+    if (s_fs->kind(s_fs->self, path) == MOTECH_FS_FILE || carry_over(path)) {
+        open_store(path);
     }
-    open_store(path);
     return s_store.all;
 }
 

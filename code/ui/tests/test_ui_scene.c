@@ -2206,10 +2206,10 @@ int G_TrialsCatalog(TrialsCatalog *catalog)
 const char *G_TrialsName(void) { return "PROVING GROUNDS"; }
 const char *G_TrialsHeading(void) { return "TRIAL OF BASTILLE"; }
 const char *G_TrialsGoal(void) { return "ACQUIRE 5 FRAGS"; }
-int G_BadgesPlayer(int player, BadgesPlayer *out)
+int G_BadgesPlayer(BadgesPlayer *out)
 {
     *out = (BadgesPlayer){.name = "BETA", .rank = "ROOKIE"};
-    out->medal[player] = true;
+    out->medal[1] = true;
     return MOTECH_OK;
 }
 const char *G_BadgesMedalName(int medal) { return medal == 1 ? "A MEDAL" : ""; }
@@ -2223,11 +2223,6 @@ int prompt_turn(int right, char *out, size_t capacity)
 {
     const int length = snprintf(out, capacity, "%s", right ? "< OR >" : "MOVE STICK");
     return length >= 0 && (size_t)length < capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
-}
-int G_BadgesChoices(int *player)
-{
-    *player = 1;
-    return MOTECH_OK;
 }
 
 static int g_results_seats = 2; /* the players of the finished match */
@@ -2963,25 +2958,32 @@ static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
 
 /** The awards of the scrolling page: enough for more columns than the widest window holds, and none of them earned. */
 static int locked_count(void) { return 160; }
-static bool locked_read(int player, int index, HonorsAward *out)
+static bool locked_read(int index, HonorsAward *out)
 {
-    (void)player;
-    *out = (HonorsAward){.name = "AN AWARD", .goal = "A GOAL", .owner = "A GAME", .picture = "award/0"};
+    *out = (HonorsAward){.name = "AN AWARD", .goal = "A GOAL", .owner = "A GAME", .picture = "award/0", .locked = "award/0/locked"};
     return index >= 0 && index < locked_count();
+}
+static HonorsMedal locked_medal(int medal)
+{
+    (void)medal;
+    return (HonorsMedal){0};
 }
 
 /**
- * Checks PLAYER AWARDS with awards that are not earned at 16:9, 21:9 and 4:3, at rest and while it shifts: each is the whole padlock,
+ * Checks PLAYER AWARDS with awards that are not earned at 16:9, 21:9 and 4:3, at rest and while it shifts: each is its whole dark medal,
  * also in the columns that run on under the steel at both sides, and the picture of the award itself is not drawn.
  * @param assets the assets, whose "award/0" is the picture of every award
  * @param api the renderer
  */
 static void check_awards_locked(const UI_Assets *assets, const MoTechRendererApi *api)
 {
-    static const HonorsSource source = {.count = locked_count, .read = locked_read};
+    static const HonorsSource source = {.count = locked_count, .read = locked_read, .medal = locked_medal};
     static const float sizes[][2] = {{1920, 1080}, {1920, 810}, {640, 480}};
-    const uint8_t *padlock = UI_AssetsImage(assets, HONORS_LOCKED_KEY)->rgba, *own = UI_AssetsImage(assets, "award/0")->rgba;
+    const uint8_t *dark = UI_AssetsImage(assets, "award/0/locked")->rgba, *own = UI_AssetsImage(assets, "award/0")->rgba;
     const uint8_t *socket = UI_AssetsImage(assets, UI_ART_SOCKET)->rgba;
+    MoTechCvarRegistry *cvars = motech_cvar_registry_create();
+    Test_Check(cvars && motech_cvar_register(cvars, HONORS_EXPANDED_CVAR, "1", 0), "the awards are kept in view");
+    Honors_Bind(cvars);
     Honors_SetSource(&source);
     UI_ScreenReset();
     UI_SceneClearAll();
@@ -2999,7 +3001,7 @@ static void check_awards_locked(const UI_Assets *assets, const MoTechRendererApi
             for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
                 const Draw *d = &rec.log[i];
                 Test_Check(d->pixels != own, "no ghost of the picture of an award");
-                if (d->pixels != padlock && d->pixels != socket)
+                if (d->pixels != dark && d->pixels != socket)
                     continue;
                 Test_Check(d->color[3] == 255, "a badge that is not earned is whole");
                 const bool bay = d->dst.y + d->dst.h * 0.5f > 60.0f * cell && near(d->dst.w, 36.0f * cell, 1.01f);
@@ -3018,6 +3020,8 @@ static void check_awards_locked(const UI_Assets *assets, const MoTechRendererApi
         }
     }
     Honors_SetSource(nullptr);
+    Honors_Bind(nullptr);
+    motech_cvar_registry_destroy(cvars);
     UI_ScreenReset();
     UI_SceneClearAll();
 }
@@ -3670,11 +3674,11 @@ int main(void)
                 art_of_key.rgba = own_px[k];
         Test_Check(UI_AssetsAddImage(assets, key, &art_of_key) == MOTECH_OK, "a picture of the archive is added");
     }
-    static uint8_t padlock_px[sizeof image_px], award_px[sizeof image_px];
-    const MoTechImage padlock = {8, 4, padlock_px}, award = {8, 4, award_px};
-    Test_Check(UI_AssetsAddImage(assets, HONORS_LOCKED_KEY, &padlock) == MOTECH_OK &&
+    static uint8_t dark_px[sizeof image_px], award_px[sizeof image_px];
+    const MoTechImage dark = {8, 4, dark_px}, award = {8, 4, award_px};
+    Test_Check(UI_AssetsAddImage(assets, "award/0/locked", &dark) == MOTECH_OK &&
                    UI_AssetsAddImage(assets, "award/0", &award) == MOTECH_OK,
-               "the padlock and the picture of an award are added");
+               "both pictures of an award are added");
     Test_Check(UI_AssetsImage(assets, "portrait") != nullptr && UI_AssetsImage(assets, "missing") == nullptr,
                "an image is found by its key");
     static const MwuiNode cells[] = {

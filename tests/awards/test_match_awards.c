@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* A finished match reports to the profile of each human, over files in memory: the medals of the cartridge one to one, the trophy from
- * the medals and the icon count alone, the counters of the port and of a mod, the career, and the badges the results screens show. The
- * profile record is never written. */
+/* A finished match reports to the one badge file of Player 1, over files in memory: the medals of the cartridge one to one, the trophy
+ * from the medals and the icon count alone, the counters of the port and of a mod, the career, and the badges the results screens show.
+ * The other players bring nothing to it, and what Player 1 had in a file of a name is carried over once. The profile record is never
+ * written. */
 #include <stdlib.h>
 #include <string.h>
 
@@ -11,7 +12,9 @@
 #include "COMMON/EFFECTRENDER.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "PORT/ACHIEVEMENTS.H"
+#include "PORT/CAREER.H"
 #include "PORT/CAREER_TALLY.H"
+#include "PORT/HONORS_PLAYER.H"
 #include "PORT/RESULTS_AWARDS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "assets/pack_manifest.h"
@@ -59,9 +62,13 @@ static int fs_read(void *self, const char *path, size_t max, void **data, size_t
     *size = file->size;
     return MOTECH_OK;
 }
+static bool s_disk_full;
 static int fs_write(void *self, const char *path, const void *data, size_t size) {
     struct File *file = file_of(path);
     (void)self;
+    if (s_disk_full) {
+        return MOTECH_ERR_IO;
+    }
     file = file != nullptr ? file : file_of("");
     Test_Check(file != nullptr && size < FILE_BYTES, "the disk has room");
     Com_Text(file->path, sizeof file->path, "%s", path);
@@ -87,7 +94,8 @@ static bool file_has(const char *path, const char *text) {
 static MoTechVfs *s_vfs;
 static int s_winner = -1, s_shown[AWARDS_PLAYERS], s_images;
 static char s_keys[AWARDS_PLAYERS][2][HONORS_KEY_BYTES];
-static bool s_online, s_padlock;
+static bool s_online;
+static int s_locked; /* the dark medals the menus were given */
 static const char *s_rules; /* the active mod that changes the rules, nullptr for none */
 static HonorsSource s_source; /* what the pages read */
 
@@ -113,19 +121,16 @@ void G_ResultsSetAwards(int player, int count, char keys[][HONORS_KEY_BYTES]) {
 bool G_ResultsNewMedal(int player, int medal) {
     return player == 0 && medal == 2;
 }
-/** The players the pages of HONORS show are those of the seats here. */
-const Profile *G_HonorsRecord(int player) {
-    return &g_localPlayerProfiles[player];
-}
 void Honors_SetSource(const HonorsSource *source) {
     s_source = source != nullptr ? *source : (HonorsSource){0};
 }
 int UI_ScreenImageAdd(const char *key, const MoTechImage *image) {
-    const uint32_t side = strcmp(key, HONORS_LOCKED_KEY) == 0 ? 64 : 32;
-    Test_Check(strncmp(key, "award/", 6) == 0 && image->width == side && image->height == side &&
-                   image->rgba[4 * (side / 2 * side + side / 2) + 3] == 255 && image->rgba[3] == 0,
-               "a flat badge and the padlock are octagons and the light is round");
-    s_padlock = s_padlock || side == 64;
+    const bool glow = strcmp(key, HONORS_GLOW_KEY) == 0;
+    const uint32_t wide = glow ? 32 : 16, high = glow ? 32 : 18;
+    Test_Check(strncmp(key, "award/", 6) == 0 && image->width == wide && image->height == high &&
+                   image->rgba[4 * (high / 2 * wide + wide / 2) + 3] == 255 && image->rgba[3] == 0,
+               "a badge has the size of a medal of the cartridge and is round, as the light is");
+    s_locked += strstr(key, "/locked") != nullptr;
     s_images++;
     return MOTECH_OK;
 }
@@ -174,6 +179,9 @@ static void trophy_rule(void) {
     Test_Check(!Awards_RageWarsPlatinum(record), "the bits past the last medal do not count");
 }
 
+/** The one badge file. */
+static const char k_file[] = "user/achievements/player1.json";
+
 static void boot(void) {
     Test_Check(Awards_Boot("user/achievements", &k_fs) == MOTECH_OK, "the files of the program are good");
 }
@@ -188,48 +196,100 @@ static void frag(int seats) {
     }
 }
 
-/** Every local seat holds a guest and all of them finish two matches. Between the two the main menu takes the names off the seats
- * and the program starts again, and each seat still has the matches, the win, the kills and the deaths of its own file. */
-static void every_guest(void) {
-    for (int player = 0; player < AWARDS_PLAYERS; player++) {
+/** What Player 1 had under a name comes to the one file once: that of the seat first, and with no name at the seat that of the guest. No
+ * file of another player is taken, and none is read again. */
+static void carries_over(void) {
+    static const char *const saved[] = {"user/achievements/player-MO.json", "user/achievements/player-PLAYER1.json",
+                                        "user/achievements/player-BETA.json"};
+    static const int matches[] = {7, 5, 9};
+    for (int named = 1; named >= 0; named--) {
+        HonorsCareer career;
+        memset(s_files, 0, sizeof s_files);
+        for (size_t i = 0; i < sizeof saved / sizeof saved[0]; i++) {
+            char json[256];
+            Test_Check(Com_Format(json, sizeof json, "{\"schema\": \"" MOTECH_ACHIEVEMENT_SCHEMA "\", \"counters\": {\"monkeywars\": "
+                                                     "{\"career.matches\": %d}}, \"unlocked\": {}}", matches[i]) &&
+                           fs_write(nullptr, saved[i], json, strlen(json)) == MOTECH_OK,
+                       "a file of a name");
+        }
+        name_player(0, named ? "MO" : "");
+        name_player(1, "BETA");
+        HonorsPlayer_Clear();
+        s_disk_full = true;
+        boot();
+        s_source.career(&career);
+        Awards_Report(0, "monkeywars", "match.humans", 2);
+        Awards_Shutdown();
+        s_disk_full = false;
+        Test_Check(career.matches == 0 && file_of(k_file) == nullptr, "a copy that fails leaves no empty file in the way of the next one");
+        boot();
+        s_source.career(&career);
+        Test_Check(career.matches == (named ? 7u : 5u) && file_of(k_file) != nullptr, "the badges of Player 1 move to the one file");
+        Awards_Shutdown();
+        name_player(0, "BETA");
+        boot();
+        s_source.career(&career);
+        Test_Check(career.matches == (named ? 7u : 5u), "a new name keeps them, and no other file is read");
+        Awards_Shutdown();
+    }
+    memset(s_files, 0, sizeof s_files);
+}
+
+/** Every local seat is taken and all of them finish two matches. Between the two the main menu takes the names off the seats and the
+ * program starts again. Player 1 has the matches, and nobody else has a file. */
+static void one_save(void) {
+    HonorsCareer career;
+    name_player(0, "MO");
+    for (int player = 1; player < AWARDS_PLAYERS; player++) {
         char name[sizeof g_localPlayerProfiles[0].name + 1];
         Test_Check(Com_Format(name, sizeof name, "PLAYER%d", player + 1), "a guest has a name");
         name_player(player, name);
+        memset(g_localPlayerProfiles[player].achievementFlags, 0xFF, 6);
     }
     seat(AWARDS_PLAYERS, AWARDS_PLAYERS);
     frag(AWARDS_PLAYERS);
     s_winner = 1;
     boot();
     Awards_MatchEnd();
-    Awards_Shutdown();
-    for (int player = 0; player < AWARDS_PLAYERS; player++) {
-        name_player(player, "");
+    Test_Check(s_shown[0] == 1, "Player 1 is shown the award of the match");
+    for (int player = 1; player < AWARDS_PLAYERS; player++) {
+        Test_Check(s_shown[player] == 0, "and no other player is");
     }
+    Awards_Shutdown();
+    name_player(0, "");
     boot();
-    for (int player = 0; player < AWARDS_PLAYERS; player++) {
-        HonorsCareer career;
-        s_source.career(player, &career);
-        Test_Check(career.matches == 1 && career.wins == (player == 1 ? 1u : 0u), "each guest keeps the match of its seat");
-        Test_Check(career.kills == 3u + (uint32_t)player && career.deaths == 1u + (uint32_t)player,
-                   "each guest keeps the kills and deaths of its seat");
+    s_source.career(&career);
+    Test_Check(career.matches == 1 && career.wins == 0 && career.kills == 3 && career.deaths == 1,
+               "the win and the kills of the others are not those of Player 1");
+    for (int medal = 0; medal < BADGES_MEDAL_TOTAL; medal++) {
+        Test_Check(!s_source.medal(medal).held, "and neither are their medals");
     }
     seat(AWARDS_PLAYERS, AWARDS_PLAYERS);
     frag(AWARDS_PLAYERS);
     g_gameSettings.playerSettings[0].score = -2; /* more suicides than frags */
+    s_winner = 0;
     Awards_MatchEnd();
-    for (int player = 0; player < AWARDS_PLAYERS; player++) {
-        HonorsCareer career;
-        s_source.career(player, &career);
-        Test_Check(career.matches == 2 && career.wins == (player == 1 ? 2u : 0u), "a seat with no name adds to the same guest");
-        Test_Check(career.kills == (player == 0 ? 3u : 2u * (3u + (uint32_t)player)) && career.deaths == 2u * (1u + (uint32_t)player),
-                   "the kills and deaths add up, and a match below 0 frags takes no kill away");
+    s_source.career(&career);
+    Test_Check(career.matches == 2 && career.wins == 1 && career.kills == 3 && career.deaths == 2,
+               "the matches add up under any name, and one below 0 frags takes no kill away");
+    seat(2, 1);
+    g_gameSettings.playerSettings[0].locked = 1;
+    g_gameSettings.playerSettings[1].locked = 0;
+    Awards_MatchEnd();
+    s_source.career(&career);
+    Test_Check(career.matches == 2, "a match without Player 1 counts for nobody");
+    int files = 0;
+    for (int i = 0; i < FILES; i++) {
+        files += s_files[i].path[0] != '\0';
     }
+    Test_Check(files == 1 && file_of(k_file) != nullptr, "there is one file");
     Awards_Shutdown();
     memset(s_files, 0, sizeof s_files);
     s_images = 0;
+    s_locked = 0;
 }
 
-/** A match of 16 with two humans: each has a file of the own name, and the results show the new badge of the port once. */
+/** A match of 16 with two humans: it counts for Player 1, and the results show the new badge of the port once. */
 static void a_match(void) {
     name_player(0, "MO");
     name_player(1, "BETA");
@@ -253,24 +313,25 @@ static void a_match(void) {
     Awards_MatchEnd();
     memcpy(after, &g_localPlayerProfiles[0], sizeof after);
     Test_Check(memcmp(before, after, sizeof before) == 0, "the record of the cartridge is only read");
-    Test_Check(file_has("user/achievements/player-MO.json", "\"ragewars.medal.01\"") &&
-                   file_has("user/achievements/player-MO.json", "\"ragewars.medal.03\"") &&
-                   !file_has("user/achievements/player-MO.json", "\"ragewars.medal.02\"") &&
-                   !file_has("user/achievements/player-MO.json", "ragewars.platinum"),
+    Test_Check(file_has(k_file, "\"ragewars.medal.01\"") &&
+                   file_has(k_file, "\"ragewars.medal.03\"") &&
+                   !file_has(k_file, "\"ragewars.medal.02\"") &&
+                   !file_has(k_file, "ragewars.platinum"),
                "each medal is one achievement");
-    Test_Check(file_has("user/achievements/player-MO.json", "\"match.kills\": 12") &&
-                   file_has("user/achievements/player-MO.json", "\"match.wins\": 1") &&
-                   file_has("user/achievements/player-BETA.json", "\"match.played\": 1") &&
-                   !file_has("user/achievements/player-BETA.json", "\"match.wins\": 1"),
-               "the match counts for both, the win for one");
-    Test_Check(s_padlock && s_images >= 6 && s_shown[0] == 1 && s_shown[1] == 1 && s_shown[2] == 0 && strcmp(s_keys[0][0], "award/1") == 0,
+    Test_Check(file_has(k_file, "\"match.kills\": 12") &&
+                   file_has(k_file, "\"match.wins\": 1") &&
+                   file_of("user/achievements/player-BETA.json") == nullptr && file_of("user/achievements/player-MO.json") == nullptr,
+               "the match and the win count in the one file");
+    Test_Check(s_locked == 4 && s_images >= 9 && s_shown[0] == 1 && s_shown[1] == 0 && strcmp(s_keys[0][0], "award/1") == 0,
                "the results show PACKED ARENA and none of the medals the cartridge shows itself");
-    Test_Check(s_source.medal(0, 0).at == 0 && s_source.medal(0, 0).day[0] == '\0' && s_source.medal(0, 2).at > 0 &&
-                   s_source.medal(0, 2).day[0] != '\0',
+    const HonorsMedal old = s_source.medal(0), won = s_source.medal(2), open = s_source.medal(1);
+    Test_Check(old.held && old.when.at == 0 && old.when.day[0] == '\0' && won.held && won.when.at > 0 && won.when.day[0] != '\0' && !open.held,
                "a medal of this match has its time and one from before has none");
-    HonorsCareer career;
-    s_source.career(1, &career);
-    Test_Check(career.matches == 1 && career.wins == 0 && career.killed == 0 && career.streak == 0, "each player has a career of its own");
+    HonorsAward award;
+    Test_Check(s_source.count() == 4 && s_source.read(0, &award) && !award.held && strcmp(award.count, "3 OF 36 ICONS") == 0 &&
+                   strcmp(award.picture, "award/0") == 0 && strcmp(award.locked, "award/0/locked") == 0,
+               "the trophy shows how many icons Player 1 has");
+    Test_Check(s_source.read(1, &award) && award.held && award.count[0] == '\0' && !s_source.read(4, &award), "and no other award counts");
     Awards_MatchEnd();
     Test_Check(s_shown[0] == 0, "an award is new once");
 }
@@ -278,15 +339,15 @@ static void a_match(void) {
 /** The counters add up over the matches, the streak keeps its longest, and the page shows the fighter with the most matches. */
 static void the_career(void) {
     HonorsCareer career;
-    s_source.career(0, &career);
+    s_source.career(&career);
     Test_Check(career.matches == 2 && career.wins == 2 && career.kills == 24 && career.deaths == 10 && career.killed == 22 && career.gibbed == 8 && career.monkeys == 6 &&
                    career.snipes == 4 && career.suicides == 2 && career.shots == 80 && career.hits == 20 && career.streak == 5,
                "two matches add up");
-    Test_Check(career.chickens == 6 && file_has("user/achievements/player-MO.json", "\"career.chickens_killed\": 6"),
+    Test_Check(career.chickens == 6 && file_has(k_file, "\"career.chickens_killed\": 6"),
                "the chickens of both matches are on the page and in the profile");
     Test_Check(career.fighter == 6 && career.fighter_matches == 2 && strcmp(career.fighter_name, "LORD OF THE DEAD") == 0, "the most played fighter");
-    Test_Check(file_has("user/achievements/player-MO.json", "\"career.enemies_killed\": 22") &&
-                   file_has("user/achievements/player-MO.json", "\"career.fighter.6\": 2"),
+    Test_Check(file_has(k_file, "\"career.enemies_killed\": 22") &&
+                   file_has(k_file, "\"career.fighter.6\": 2"),
                "all of it stands in the local profile");
     MatchRecord record, team, other;
     Awards_ModeRecord(0, MODES_KIND_BLOOD_LUST, &record);
@@ -296,13 +357,13 @@ static void the_career(void) {
                "the mode of the matches has them too");
     Test_Check(memcmp(&record, &team, sizeof record) == 0 && other.matches == 0 && other.kills == 0,
                "alone and in teams it is one mode, and another mode has none of them");
-    Awards_ModeRecord(AWARDS_PLAYERS, MODES_KIND_BLOOD_LUST, &other);
-    Test_Check(other.matches == 0, "a seat past the players has done nothing");
-    s_source.career(3, &career);
+    Awards_ModeRecord(1, MODES_KIND_BLOOD_LUST, &other);
+    Test_Check(other.matches == 0, "a second player has done nothing");
+    Career_Read(nullptr, &career);
     Test_Check(career.matches == 0 && career.fighter == 0 && career.fighter_matches == 0 && strcmp(career.fighter_name, "TUROK") == 0,
                "a player with no match sees Turok");
-    const int64_t first = s_source.visit(0), second = s_source.visit(0);
-    Test_Check(first == 0 && second > 0 && file_has("user/achievements/player-MO.json", "awards.last_opened_at"),
+    const int64_t first = s_source.visit(), second = s_source.visit();
+    Test_Check(first == 0 && second > 0 && file_has(k_file, "awards.last_opened_at"),
                "a visit of PLAYER AWARDS notes its time");
 }
 
@@ -340,28 +401,49 @@ static void the_trophy(void) {
     s_winner = 1;
     Awards_MatchEnd();
     Test_Check(s_shown[0] == 1 && strcmp(s_keys[0][0], "award/0") == 0, "the trophy comes first among the awards");
-    const Profile full = g_localPlayerProfiles[0];
-    g_localPlayerProfiles[1] = full;
-    memcpy(g_localPlayerProfiles[1].name, "NEW\0\0\0\0", 8);
-    seat(3, 2);
+    HonorsAward award;
+    Test_Check(s_source.read(0, &award) && award.held && strcmp(award.count, "36 OF 36 ICONS") == 0, "with all of its icons");
+    g_localPlayerProfiles[0].count = 40;
     Awards_MatchEnd();
-    Test_Check(s_shown[1] == 0 && file_has("user/achievements/player-NEW.json", "ragewars.platinum"),
-               "a player who had it before gets no late news");
+    Test_Check(s_shown[0] == 0 && s_source.read(0, &award) && strcmp(award.count, "36 OF 36 ICONS") == 0, "and more icons than it asks for show as all");
+
+    /* A new player who had all of it before. */
+    const Profile full = g_localPlayerProfiles[0];
+    Awards_Shutdown();
+    memset(s_files, 0, sizeof s_files);
+    boot();
+    HonorsPlayer_Set(&full);
+    Awards_Prepare();
+    seat(3, 1);
+    Awards_MatchEnd();
+    Test_Check(s_shown[0] == 0 && file_has(k_file, "ragewars.platinum"), "a player who had it before gets no late news");
 }
 
-/** A mod that changes the rules has a record of its own, and its medals are none of the cartridge. */
+/** A mod that changes the rules has a record of its own, and its medals are none of the cartridge, also after the mod is gone. */
 static void a_record_of_a_mod(void) {
-    memset(g_localPlayerProfiles[1].name, 0, sizeof g_localPlayerProfiles[1].name);
-    memcpy(g_localPlayerProfiles[1].name, "MODDER", 6);
-    memset(g_localPlayerProfiles[1].achievementFlags, 0xFF, 6);
-    seat(2, 2);
-    s_winner = 1;
+    Awards_Shutdown();
+    memset(s_files, 0, sizeof s_files);
+    boot();
+    name_player(0, "MODDER");
+    memset(g_localPlayerProfiles[0].achievementFlags, 0xFF, 6);
+    seat(2, 1);
+    s_winner = 0;
     s_rules = "arcade";
+    Awards_SetMod("rules", "Rules");
+    Awards_Prepare();
     Awards_MatchEnd();
+    Test_Check(HonorsPlayer_Record() != nullptr, "the player is known by the match");
     s_rules = nullptr;
-    Test_Check(file_has("user/achievements/player-MODDER.json", "\"career.matches\": 1") &&
-                   !file_has("user/achievements/player-MODDER.json", "ragewars.medal"),
+    Awards_SetMod(nullptr, nullptr);
+    Awards_Prepare();
+    Test_Check(file_has(k_file, "\"career.matches\": 1") && !file_has(k_file, "ragewars.medal") && HonorsPlayer_Record() == nullptr,
                "the match counts for the career and no medal of the mod for Rage Wars");
+    name_player(0, "MO");
+    g_localPlayerProfiles[0].count = 36;
+    memset(g_localPlayerProfiles[0].achievementFlags, 0xFF, 6);
+    g_localPlayerProfiles[0].achievementFlags[6] = 0x03;
+    seat(16, 1);
+    Awards_MatchEnd();
 }
 
 /** The active mod counts for itself and its file is read from its folder. */
@@ -382,10 +464,9 @@ static void a_mod(void) {
     s_winner = 0;
     Awards_MatchEnd();
     Test_Check(s_shown[0] == 1 && strcmp(s_keys[0][0], "award/4") == 0, "only the award of the mod is new after an online match");
-    Test_Check(file_has("user/achievements/player-MO.json", "\"arcade.first_win\"") &&
-                   file_has("user/achievements/player-MO.json", "\"monkeywars.packed_arena\"") &&
-                   !file_has("user/achievements/player-MO.json", "monkeywars.first_contact") &&
-                   file_has("user/achievements/player-MO.json", "\"ragewars.platinum\""),
+    Test_Check(file_has(k_file, "\"arcade.first_win\"") &&
+                   file_has(k_file, "\"monkeywars.packed_arena\"") &&
+                   file_has(k_file, "\"ragewars.platinum\""),
                "one file holds them all");
 }
 
@@ -394,7 +475,8 @@ int main(void) {
     Test_Check(s_vfs != nullptr, "the test has a file system");
     motech_vfs_set_fs(s_vfs, &k_fs);
     trophy_rule();
-    every_guest();
+    carries_over();
+    one_save();
     a_match();
     the_career();
     the_tally();

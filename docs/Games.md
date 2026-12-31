@@ -63,11 +63,18 @@ A guest has neither store.
 
 ## Awards and career
 
-`achievements/player-<NAME>.json` holds what **Honors** shows beside the record of the cartridge: the awards of MonkeyWars, the games
-and the mods with the time each was earned, and the career counters of the player, with the KILLS and DEATHS of **Career Stats** and the matches, wins, kills and deaths in each
+`achievements/player1.json` holds what **Honors** shows of Player 1: the medals of the cartridge, the awards of MonkeyWars, the games
+and the mods with the time each was earned, and the career counters, with the KILLS and DEATHS of **Career Stats** and the matches, wins, kills and deaths in each
 mode, which the mode page of Create Match shows. `code/game/src/AWARDS` writes it after each match and
 never writes a Controller Pak. The medals of *Turok: Rage Wars* are read from its record, and not while a mod that changes the rules is
 active.
+
+Only the player at the first seat has badges and a career. The others play every match and bring nothing to the file, and no other
+Controller Pak is read for it. The file stays with the first seat, so a new name keeps the badges. When there is no such file yet, the
+game copies the `player-<NAME>.json` that Player 1 had in an earlier version once and reads the old files no more.
+
+**Player Awards** opens with the 50 medals of *Turok: Rage Wars*. The button on the strap slides the other awards in and out, and the
+setting `ui_awardsExpanded` keeps that choice. Its default is 0, the medals alone.
 
 ## Who writes a Controller Pak
 

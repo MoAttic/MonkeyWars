@@ -151,8 +151,7 @@ int Honors_Fighter(void);
 
 /** The badge PLAYER AWARDS turns in its upper bay. */
 typedef struct HonorsModel {
-    int item;         /* a medal or an award */
-    const char *coin; /* the image key of the picture of a map medal, which is a coin, nullptr for any other item */
+    int item;         /* a medal or an award, which is earned */
     MwuiRect picture; /* the box the picture of the menu camera covers edge for edge, in target pixels */
 } HonorsModel;
 

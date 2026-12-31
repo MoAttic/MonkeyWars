@@ -51,8 +51,8 @@ typedef enum { UI_ART_ROCK = 0, UI_ART_ROCK_INSET, UI_ART_COUNT } UI_AssetsArt;
 constexpr int UI_ASSETS_PORTRAITS = 128;
 /** The plans of pack arenas the arena page keeps in one asset set. */
 constexpr int UI_ASSETS_PLANS = 12;
-/** The flat badges of the awards beside the medals of the cartridge. */
-constexpr int UI_ASSETS_AWARDS = 256;
+/** The flat badges of the awards beside the medals of the cartridge, two for each award, and the light behind a new one. */
+constexpr int UI_ASSETS_AWARDS = 512;
 /** The engraved weapons of the program. */
 constexpr int UI_ASSETS_WEAPONS = 24;
 /** The most images, beyond the skins and the font, one asset set holds: the 201 pictures of the menu archive, the port's, the

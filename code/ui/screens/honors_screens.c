@@ -51,7 +51,7 @@ static struct Page {
     bool waits; /* the fighter of CAREER STATS still loads */
     Turning turning[HONORS_ITEMS_MOST];
     int turning_count;
-} s_page;
+} s_page = {.turned = AWARD_TURN_NONE};
 
 static MoTechCvarRegistry *s_cvars;
 static HonorsSource s_source;
@@ -996,7 +996,6 @@ bool Honors_Model(int owner, float target_w, float target_h, HonorsModel *out) {
         return false;
     }
     out->item = item;
-    out->coin = item < MAP_MEDALS ? k_medals[item] : nullptr;
     out->picture = Honors_Picture(target_w, target_h, &k_honors_widen, HONORS_STAND_MEDAL, BADGE_STAND, CLOSER, MWUI_HOLD_LEFT);
     return true;
 }

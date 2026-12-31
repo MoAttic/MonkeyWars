@@ -24,15 +24,13 @@ This directory holds the committed menu art:
   `ember.png`. Black shows the colour of the gib skin and white stays white ([Ragdolls](../../../docs/Ragdolls.md)). The
   program carries them.
 - `data/awards/`: the achievement files of Rage Wars and of the port ([Modding](../../../docs/Modding.md#achievements)). The program
-  carries them, and the badges, the metals and the two models below.
-- `textures/awards/`: the badges, 32 by 32, the metals of the rims, and `blank.png` for an award with no picture.
-- `models/award_plate.glb`: the octagon every award shares, 54 units wide with Z up as the medals of the cartridge. Its three materials
-  are the rim, the enamel and the picture, and the program names their pictures as it loads it (`../award_art.h`).
-  `models/award_crest.glb` is the winged crest of the Platinum Trophy.
-- `models/award_coin.glb`: the round coin of a map medal, as wide and as thick as the plate and with its three materials. The rim
-  is gold and the picture is the one of the medal from the menu archive. The coin loads it as a face (`../award_art.h`):
-  clear texels take the colour of the nearest art, the clear surround turns opaque so the art reaches the rim, and the
-  sampler clamps.
+  carries them, and the medals, the metals and the coin below.
+- `textures/awards/`: the four medals of the port, 16 by 18 with 16 colors and the outline of the medals of the cartridge, the metals of
+  the rims with `dark.png` for a medal that is not earned, and `enamel.png` and `blank.png` for the coin.
+- `models/award_coin.glb`: the round coin every medal turns as, 54 units wide with Z up as the medals of the cartridge. Its three materials
+  are the rim, the enamel and the picture, and the program names their pictures as it loads it (`../award_art.h`), one for each badge of
+  the grid. It loads a picture as a face: clear texels take the color of the nearest art, the clear surround turns opaque so the art
+  reaches the rim, and the sampler clamps.
 - `textures/ui/buttons/`: the steel cap pack (`atlas.png`, `font.png`, `cap-left.png`, `cap-middle.png`,
   `cap-right.png`). See [its README](textures/ui/buttons/README.md).
 - `data/ui/buttons/atlas.json`: the index of the steel cap pack.

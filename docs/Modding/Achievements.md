@@ -18,9 +18,9 @@ file is data alone, and the [sample mod](../Modding.md#sample-mod) holds one:
 | `game` | the mod id or the pack id |
 | `id` | that word, a dot and a name of your choice |
 | `name`, `goal` | what the player reads. The menus show capitals |
-| `badge` | the path of a PNG in the mod or pack, best `textures/<id>/<name>.png` and 32 by 32. The game puts it on a metal octagon. Clear parts show the enamel. It may be left out |
-| `metal` | the rim: `bronze`, `steel` or `gold` |
-| `model` | the path of a GLB, `models/<name>.glb`, in place of the octagon plate. It may be left out |
+| `badge` | the path of a PNG in the mod or pack, best `textures/<id>/<name>.png` and 32 by 32. The game draws it on a round steel medal of 16 by 18, and clear parts show the steel. A PNG of 16 by 18 is taken as the whole medal. It may be left out |
+| `metal` | the rim of the medal when it turns: `bronze`, `steel` or `gold` |
+| `model` | the path of a GLB, `models/<name>.glb`, in place of the coin in the large window. It may be left out |
 | `counter`, `target` | the counter that unlocks it, and the value it has to reach |
 
 The game counts these for a mod while it is active, and for a pack when a match uses its arena or a fighter of it:
@@ -32,5 +32,6 @@ The game counts these for a mod while it is active, and for a pack when a match 
 
 No text holds a quote, a backslash or a control character. A file with one wrong entry is left out as a whole, with the reason on
 stderr. The progress is kept in
-`achievements/player-<NAME>.json` in the user folder, one file for each player, and stays there when the mod is gone. Nothing of it
-goes to a Controller Pak. New awards show on the results screen, and all of them under **Honors**, **Player Awards**.
+`achievements/player1.json` in the user folder, for Player 1 alone, and stays there when the mod is gone. Nothing of it goes to a
+Controller Pak. New awards show on the results screen, and all of them under **Honors**, **Player Awards** after a press of the button on
+the strap. An award that is not earned shows the same medal in dark steel.

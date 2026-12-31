@@ -2325,10 +2325,11 @@ static void check_results_bounds(const UI_Assets *assets, const MoTechRendererAp
  * Draws the match results and checks the frame of the page: black over the whole window, the rock in the plain glass alone,
  * no glow of a console, the gold lines on no heading, the actions inside the foot of the glass and the level name under it.
  * Nobody can be saved: SAVE stands at the light of QUIT and CONTINUE has the focus.
+ * @param theme the theme
  * @param assets the assets
  * @param api the renderer
  */
-static void check_results_frame(const UI_Assets *assets, const MoTechRendererApi *api)
+static void check_results_frame(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
 {
     static const uint8_t gold[3] = {0xEE, 0x9C, 0x00}, black[4] = {0, 0, 0, 255};
     const UI_Font *font = UI_AssetsFont(assets);
@@ -3797,7 +3798,7 @@ int main(void)
     check_awards_locked(assets, &api);
     check_honors_doors(assets, &api);
     check_results_words(theme, assets, &api);
-    check_results_frame(assets, &api);
+    check_results_frame(theme, assets, &api);
     SteelPack_Unload();
     check_results_bounds(assets, &api);
     Test_Check(RomText(ROM_TEXT_OK) && strcmp(RomText(ROM_TEXT_OK), "OK") == 0 && RomText(ROM_TEXT_NAME) &&

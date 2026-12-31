@@ -342,7 +342,7 @@ static void pad_events(void) {
     for (SDL_JoystickID id = 1; id <= FAKE_PADS; ++id)
         device_event(SDL_EVENT_GAMEPAD_ADDED, id);
     device_event(SDL_EVENT_GAMEPAD_ADDED, 1);
-    TEST_CHECK(opened == IN_PLAYERS && closed == 0);
+    TEST_CHECK(opened == FAKE_PADS && closed == 0); /* the pad past the last seat is open for the menus */
     drain(&events);
 
     const uint32_t analog = IN_CODE_PAD(0, IN_PAD_ANALOG_BASE + SDL_GAMEPAD_AXIS_LEFTX);
@@ -392,6 +392,8 @@ static void pad_events(void) {
         device_event(SDL_EVENT_GAMEPAD_REMOVED, id);
     drain(&events);
     TEST_CHECK(closed == IN_PLAYERS);
+    device_event(SDL_EVENT_GAMEPAD_REMOVED, FAKE_PADS);
+    TEST_CHECK(closed == FAKE_PADS);
 }
 
 /**

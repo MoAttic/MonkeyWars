@@ -310,7 +310,7 @@ int main(void)
     /* Nobody is seated before the gamepad subsystem runs. */
     TEST_CHECK(IN_SdlScan() == 0 && seated(-1, -1, -1));
     gamepads_started = true;
-    TEST_CHECK(IN_SdlScan() == PADS && seated(0, 1, 2));
+    TEST_CHECK(IN_SdlScan() == 3 && seated(0, 1, 2));
 
     /* Out of range, the first player and a state already reached. */
     TEST_CHECK(IN_SdlSeatPlug(0, false) == MOTECH_ERR_INVALID && IN_SdlSeatPlug(IN_PLAYERS, true) == MOTECH_ERR_INVALID);

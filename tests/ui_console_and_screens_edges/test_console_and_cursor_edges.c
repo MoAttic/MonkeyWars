@@ -416,7 +416,9 @@ static void check_rack(void)
 /** Lays a wrapped page out at every size and returns how many nodes its bays hold. */
 static int check_wrapped(const MwuiNode *root)
 {
-    Test_Check(root && root->kind == MWUI_PAGE && root->child_count == 4, "a wrapped page is four layers");
+    Test_Check(root && root->kind == MWUI_PAGE && root->child_count == 5, "a wrapped page is four layers and its strap");
+    const MwuiNode *strap = &root->children[4];
+    Test_Check(strap->child_count == 1 && strcmp(strap->children[0].text_key, UI_ART_CONSOLE_PLAIN_LEFT) == 0, "which is off, so it is plain steel");
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
         static MwuiBox boxes[BOXES_MAX];
         const MwuiRect view = {0.0f, 0.0f, (float)test_matrix_sizes[s].width, (float)test_matrix_sizes[s].height};

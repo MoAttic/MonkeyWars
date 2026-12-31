@@ -592,6 +592,19 @@ static void check_back(int owner, const Window *window)
 }
 
 /**
+ * Proves that a row with no area, the press of a strap that is not drawn, answers the options input.
+ * @param owner the screen owner
+ * @param row the row
+ */
+static void check_press_alone(int owner, const UI_SceneRow *row)
+{
+    g_calls = g_kind = g_id = 0;
+    check(UI_ScreenInput(MWUI_IN_OPTIONS, 0, 0.5f, 0.5f) == MOTECH_OK && g_calls == 1 && g_owner == owner && g_kind == (int)MWUI_ACT_ACTIVATE &&
+              g_id == row->id,
+          "the options input presses row %d of screen %d", row->id, owner);
+}
+
+/**
  * Proves that the pad of every seat has a page in hand as the first one does: it moves, turns, confirms and goes back, and the game gets
  * the same action. The pause pages and the front end are among them, so nobody has to find the first pad. Player Select has one player
  * here. With more of them each has a pad and a corner of its own.
@@ -668,6 +681,11 @@ int main(void)
         for (int i = 0; i < count; ++i) {
             if (!rows[i].focusable)
                 continue;
+            if (!(rows[i].x1 > rows[i].x0)) {
+                check_press_alone(owner, &rows[i]);
+                ++swept;
+                continue;
+            }
             const Gesture gesture = gesture_of(&rows[i]);
             const size_t turn = turns[gesture]++;
             const size_t sizes = turn == 0 ? TEST_MATRIX_SIZE_COUNT : 1;

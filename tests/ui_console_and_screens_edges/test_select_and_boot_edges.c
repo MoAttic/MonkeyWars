@@ -581,6 +581,7 @@ static UI_Assets *fixture_assets(void)
         Test_Check(UI_AssetsAddImage(assets, key, &one) == MOTECH_OK, "a picture joins the set");
     }
     static const char *const inks[] = {UI_ART_INK_CURSOR, UI_ART_INK_ARROW_LEFT, UI_ART_INK_ARROW_RIGHT, UI_ART_INK_OK, "ink/ui/0000",
+                                       UI_ART_CONSOLE_PLAIN_LEFT, UI_ART_CONSOLE_PLAIN_RIGHT,
                                        "ink/ui/0095", "ink/ui/0096", "ink/ui/0097", "ink/ui/0098", "ink/ui/0099"};
     for (size_t i = 0; i < sizeof inks / sizeof inks[0]; i++)
         Test_Check(UI_AssetsAddImage(assets, inks[i], &one) == MOTECH_OK, "and so do the inks of the select pages");

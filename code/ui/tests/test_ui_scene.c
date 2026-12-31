@@ -4025,6 +4025,9 @@ int main(void)
                 art_of_key.rgba = own_px[k];
         Test_Check(UI_AssetsAddImage(assets, key, &art_of_key) == MOTECH_OK, "a picture of the archive is added");
     }
+    Test_Check(UI_AssetsAddImage(assets, UI_ART_CONSOLE_PLAIN_LEFT, &picture) == MOTECH_OK &&
+                   UI_AssetsAddImage(assets, UI_ART_CONSOLE_PLAIN_RIGHT, &picture) == MOTECH_OK,
+               "and the consoles with no strap");
     static uint8_t dark_px[sizeof image_px], award_px[sizeof image_px];
     const MoTechImage dark = {8, 4, dark_px}, award = {8, 4, award_px};
     Test_Check(UI_AssetsAddImage(assets, "award/0/locked", &dark) == MOTECH_OK &&

@@ -314,6 +314,9 @@ static int r_read(void *self, uint8_t *out, size_t capacity, uint32_t *w, uint32
 static const MoTechRendererApi k_api = {&s_drawn, r_begin, r_clear, r_viewport, r_camera, r_quad,
                                         r_slice,  r_mesh,  r_end,   r_read,     r_end};
 
+/** The records that stand for the plain left console and, after it, the plain right one. */
+enum { PLAIN_LEFT = 148 };
+
 /**
  * Builds assets that hold every archive picture under the key the importer gives it.
  * @return The assets.
@@ -358,6 +361,10 @@ static UI_Assets *fixture_assets(void) {
         pictures[i] = (MoTechImage){PICTURE, PICTURE, s_pictures[i]};
         Test_Check(UI_AssetsAddImage(assets, key, &pictures[i]) == MOTECH_OK, "one set holds the whole archive");
     }
+    /* The plain consoles count as two records no page draws. */
+    Test_Check(UI_AssetsAddImage(assets, UI_ART_CONSOLE_PLAIN_LEFT, &pictures[PLAIN_LEFT]) == MOTECH_OK &&
+                   UI_AssetsAddImage(assets, UI_ART_CONSOLE_PLAIN_RIGHT, &pictures[PLAIN_LEFT + 1]) == MOTECH_OK,
+               "and the consoles with no strap");
     /* The inks of the select pages are the shapes of pictures, so each counts as the picture it is cut from. */
     static const int inks[] = {47, 95, 96, 97, 98, 99, 178, 195, 196};
     for (size_t i = 0; i < sizeof inks / sizeof inks[0]; i++) {
@@ -1835,6 +1842,11 @@ static void check_plain_steel(const UI_Assets *assets) {
         s_words_in = at;
         show_at(assets, 1920.0f, 1080.0f);
         Test_Check(s_drawn.letters == 0, "no letter stands on the steel");
+        const MwuiRect socket = square_of(side == 0 ? (MwuiCells)PAGE_SOCKET_LEFT : (MwuiCells)PAGE_SOCKET_RIGHT, side == 0 ? SIDE_LEFT : SIDE_RIGHT,
+                                          1920.0f, 1080.0f);
+        const MwuiRect plain = s_drawn.span[PLAIN_LEFT + side];
+        Test_Check(s_drawn.picture[PLAIN_LEFT + side] == 1 && plain.x0 < socket.x0 && plain.x1 > socket.x1 && plain.y0 < socket.y0 && plain.y1 > socket.y1,
+                   "which lies over all of the socket");
         Test_Check(click_at(0.5f * (at.x0 + at.x1), 0.5f * (at.y0 + at.y1), 1920.0f, 1080.0f) == UI_SELECT_ID_NONE, "and it is no button");
     }
     s_words_in = (MwuiRect){0};

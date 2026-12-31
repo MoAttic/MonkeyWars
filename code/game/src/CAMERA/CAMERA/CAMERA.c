@@ -54,6 +54,7 @@
 #include "PORT/PACK_ARMS.H"
 /* The view the native part draws use: the projection goes to R_ViewSet and the viewport state to Camera_ViewState. */
 #include "renderer/r_model.h"
+#include "renderer/r_font.h"
 #include "renderer/r_hud.h"
 #include "renderer/r_present.h"
 #include "sys/sys_public.h"
@@ -2101,6 +2102,19 @@ extern float g_cameraMessageFadeOutAmplitude;
 extern float g_cameraMessageLineOffsetScale;
 extern s32 g_frontendCurrentVideoModeIndex;
 extern void Onscrn_DrawText(void *, s32, s32, s32, s32, s32, f32, f32);
+extern s32 g_creditsTextDrawingEnabled;
+
+/* The rows of the tallest glyph of a line of game text in the font of the open text pass. */
+static f32 message_glyph_rows(const u8 *text) {
+    f32 rows = 0.0f;
+    for (; *text != '\0' && *text != '\n'; text++) {
+        R_FontGlyph glyph;
+        if (R_FontLookup(g_creditsTextDrawingEnabled, *text == ' ' ? '0' : *text, &glyph)) {
+            rows = fmaxf(rows, (f32)glyph.height);
+        }
+    }
+    return rows;
+}
 
 /* Draws and advances the screen messages of one view, retiring finished ones. */
 void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer) {
@@ -2138,6 +2152,7 @@ void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer) {
     drop = scaleY * g_cameraMessageDropScale;
     left = height * g_cameraMessageVerticalOffsetScale + y;
     offsetY = left - drop;
+    f32 below = INFINITY; /* the top of the line drawn last, which no later line reaches into */
     message = ((CCameraText *)(((GameplayCamera *)racer)->objects.tail));
 #line 2214
     for (; message != 0; message = prev) {
@@ -2155,6 +2170,9 @@ void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer) {
                 scale = g_cameraMessageDefaultScale;
                 centered = 1;
             }
+            const f32 tall = message_glyph_rows((const u8 *)(message->text)) * message->alpha * scaleY * scale;
+            offsetY = fminf(offsetY, below - tall);
+            below = offsetY;
             HUD_ANCHOR_BEGIN(HUD_ANCHOR_CENTRE, HUD_ANCHOR_BOTTOM);
             Onscrn_DrawTextF(((void *)(message->text)), offsetXf, offsetY, message->m_nAlpha, centered, centered,
                              message->alpha * scaleX * scale, message->alpha * scaleY * scale);

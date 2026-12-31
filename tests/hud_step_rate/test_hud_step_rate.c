@@ -13,6 +13,7 @@
 #include "MENU/BUILD/NATIVE.H"
 #include "MENU/MENU_BUILD_STATE.H"
 #include "SYSTEM/LIST.H"
+#include "renderer/r_font.h"
 
 extern void OnScreen_UpdateMoverScript(COverlay *mover);
 extern s32 OnScreen_StartMoverScript(void *widget, s32 *script);
@@ -29,8 +30,20 @@ void Player_PlacePlayerForRound(SharedPlayer *player) {
     s_returned++;
 }
 
-/* The draws are not looked at. */
-void Onscrn_DrawTextF(void *, f32, f32, s32, s32, s32, f32, f32) {}
+/* A text draw keeps the box of its line, its top and its height. The other draws are not looked at. */
+enum { LINES = 3, GLYPH_WIDE = 24, GLYPH_TALL = 32 };
+static struct {
+    f32 top, tall;
+} s_drawn[LINES];
+static int s_lines;
+
+void Onscrn_DrawTextF(void *, f32, f32 y, s32, s32, s32, f32, f32 scale_y) {
+    if (s_lines < LINES) {
+        s_drawn[s_lines].top = y;
+        s_drawn[s_lines].tall = (f32)GLYPH_TALL * scale_y;
+        s_lines++;
+    }
+}
 void Onscrn_DrawText(void *, s32, s32, s32, s32, s32, f32, f32) {}
 void OnScreen_FillRectangle(s32, s32, s32, s32, u8, u8, u8, u8) {}
 void Hud_AnchorBegin(int, int) {}
@@ -224,8 +237,58 @@ static void test_dialog(void) {
     }
 }
 
+/* Draws count held messages in one view. A flagged message takes the large text scale in a full screen too. */
+static void draw_messages(GameplayCamera *camera, int count, bool flagged) {
+    static u8 texts[LINES][20] = {"MAG 60", "YOU TAGGED ENTRAIL", "FLAG RETURNED"};
+    static CCameraText messages[LINES];
+    memset(messages, 0, sizeof messages);
+    memset(&message_owner, 0, sizeof message_owner);
+    List_InitializeIntrusive(&message_owner.activeMessages, 0, sizeof(void *));
+    List_InitializeIntrusive(&camera->objects, 0, sizeof(void *));
+    for (int i = 0; i < count; i++) {
+        messages[i].text = texts[i];
+        messages[i].kind = 3;
+        messages[i].alpha = 1.0f;
+        messages[i].m_Time = messages[i].m_DisplayTime = 1000.0f;
+        messages[i].pad20 = flagged && i == 0;
+        List_AppendIntrusive(&camera->objects, &messages[i]);
+    }
+    s_lines = 0;
+    Camera_DrawAndAdvanceMessages(&message_owner, camera);
+}
+
+/* No line of a view reaches into the line under it, and one player keeps the rows of the cartridge step. */
+static void test_message_lines(void) {
+    static const ViewSurface surfaces[] = {{640, 480}, {854, 480}, {1120, 480}};
+    static const uint8_t texels[GLYPH_WIDE * GLYPH_TALL / 2];
+    for (unsigned code = '0'; code <= 'Z'; code++)
+        R_FontRememberCell(0, code, texels, GLYPH_WIDE, GLYPH_TALL, GLYPH_WIDE);
+    for (size_t s = 0; s < sizeof surfaces / sizeof surfaces[0]; s++) {
+        for (int players = 1; players <= VIEW_PLAYERS; players++) {
+            /* Every view, with two and with three messages, without and with a flagged one. */
+            for (int pass = 0; pass < players * 4; pass++) {
+                const int seat = pass / 4, count = 2 + pass % 2;
+                const bool flagged = pass % 4 >= 2;
+                view_world(players, surfaces[s], GAME_AUTHORED_STEP);
+                Camera_UpdateViewportLayoutAndBounds(&g_gameSession.players[0]);
+                draw_messages(&view_cams[seat], count, flagged);
+                EXPECT(s_lines == count, "%d of %d lines drawn", s_lines, count);
+                for (int i = 1; i < s_lines; i++)
+                    EXPECT(s_drawn[i].top + s_drawn[i].tall <= s_drawn[i - 1].top + 0.001f,
+                           "%d views at %d wide: view %d, line %d of %d ends at %g under the top %g", players,
+                           surfaces[s].width, seat, i, count, (double)(s_drawn[i].top + s_drawn[i].tall),
+                           (double)s_drawn[i - 1].top);
+                for (int i = 0; players == 1 && !flagged && i < s_lines; i++)
+                    EXPECT(close_to(s_drawn[i].top, 366.0f - 22.5f * (float)i, 0.001f),
+                           "one player line %d stands at %g", i, (double)s_drawn[i].top);
+            }
+        }
+    }
+}
+
 int main(void) {
     view_boot();
+    test_message_lines();
     test_same_time();
     test_press_between_authored_frames();
     test_dialog();

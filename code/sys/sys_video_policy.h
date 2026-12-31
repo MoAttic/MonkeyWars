@@ -210,7 +210,9 @@ static inline bool Sys_PadAxisUsed(int value) { return value > SYS_PAD_USE_AXIS 
  * window shows it only over a menu. Boot, a demo and play have no menu up, so they never show it there, with or without
  * the keyboard focus. */
 static inline bool Sys_SystemCursorShown(bool capture_shows, bool fullscreen, bool menu_open, bool pad_used_last) {
-    return capture_shows && !pad_used_last && !(fullscreen && !menu_open);
+    const bool mouse_in_use = capture_shows && !pad_used_last;
+    const bool full_without_menu = fullscreen && !menu_open;
+    return mouse_in_use && !full_without_menu;
 }
 
 /* The mode a window is in, read back from SDL: whether it is fullscreen and whether it holds a display mode of its own. */

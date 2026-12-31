@@ -626,11 +626,12 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
             const bool word = d->pixels == ink;
             last_word = word ? i : last_word;
             first_word = word && first_word < 0 ? i : first_word;
-            if (word && d->color[0] == 0xDD) {
+            const bool chosen = word && chosen_shade(d, theme->color[MWUI_COLOR_GLASS_TEXT_FOCUS]);
+            if (chosen) {
                 word_x0 = fminf(word_x0, d->dst.x);
                 word_x1 = fmaxf(word_x1, d->dst.x + d->dst.w);
             }
-            lit += word && d->color[0] == 0xDD && d->color[1] == 0xAA && d->color[2] == 0x4C && d->color[3] == 255;
+            lit += chosen;
             idle += word && d->color[0] == 0xA6 && d->color[1] == 0x7E && d->color[2] == 0x46 && d->color[3] == 255;
             near_ring += word && d->color[0] == 0 && d->color[3] == SHADOW_NEAR;
             far_ring += word && d->color[0] == 0 && d->color[3] == SHADOW_FAR;

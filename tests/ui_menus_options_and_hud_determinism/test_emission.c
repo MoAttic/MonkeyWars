@@ -14,7 +14,8 @@
 #include "ui/steel_caps.h"
 #include "ui/ui_scene.h"
 
-enum { MENU_HZ = 30, TICKS = 20, PULSE_TICKS = 60, ROWS = 64 };
+/* PULSE_TICKS menu ticks are five whole focus pulses of 25.6 ticks each. */
+enum { MENU_HZ = 30, TICKS = 20, PULSE_TICKS = 128, ROWS = 64 };
 
 typedef struct Size {
     float w, h;

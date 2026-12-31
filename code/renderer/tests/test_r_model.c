@@ -788,39 +788,19 @@ static void test_level_light_changes_under_a_frame(void) {
     R_ModelRelease(model);
 }
 
-/** A frame of the shadow move test: who stands where, and what its one shadow tile shows. */
-typedef struct MoveBody {
-    float x, z;       /* of its translation. The middle of the fixture's quad lies half a unit beyond in x. */
-    MoTechVec3 way;   /* of its shadow, read from the tile */
-    float light;      /* the row the tile darkens */
-} MoveBody;
+/** What the tiles of one body show in the test of many lamps. */
+typedef struct CastBody {
+    float x, z;        /* of its translation. The middle of the fixture's quad lies half a unit beyond in x. */
+    float strength[2]; /* of the shadow of each lamp, 0 without a tile */
+    float rest;        /* of the shadow of all other light */
+} CastBody;
 
 /**
- * Gives the way from a lamp of the shadow move test to the middle of a body.
+ * Puts a new level on screen with one lamp on each side and weak light around.
  *
- * @param lamp_x Place of the lamp along x. Both lamps stand at a height of 200 and at z 0.
- * @param body The body.
- * @return The way, of unit length.
+ * @param air How strong the weak light is.
  */
-static MoTechVec3 move_way(float lamp_x, const MoveBody *body) {
-    return motech_vec3_normalize((MoTechVec3){body->x + 0.5f - lamp_x, 0.5f - 200.0f, body->z});
-}
-
-/**
- * Gives the angle between two ways of unit length, in degrees.
- *
- * @param a One way.
- * @param b The other.
- * @return The angle.
- */
-static float degrees_between(MoTechVec3 a, MoTechVec3 b) {
-    return acosf(fminf(motech_vec3_dot(a, b), 1.0f)) * 180.0f / 3.14159265f;
-}
-
-/**
- * Puts a new level on screen with a lamp on each side, so what bodies kept of an earlier one is gone.
- */
-static void move_level(void) {
+static void lamps_level(float air) {
     Pack_LightProfile profile = {.baked_light_count = 2};
     for (int i = 0; i < 2; ++i)
         profile.baked_lights[i] = (MoTechLight){.type = MOTECH_LIGHT_POINT,
@@ -833,19 +813,19 @@ static void move_level(void) {
     profile.level.rim_direction = (MoTechVec3){0.0f, -1.0f, 0.0f};
     Test_Check(motech_light_style_find("clean-directional", &profile.level.style), "the style is known");
     Pack_BakedLight bake = small_bake();
-    bake.air.sky_scale = bake.air.bounce_scale = 0.05f;
+    bake.air.sky_scale = bake.air.bounce_scale = air;
     Test_Check(light_set(&profile, &bake) == MOTECH_OK, "the level takes its two lamps");
 }
 
 /**
- * Builds one picture of the shadow move test and reads the shadow of each body from its tile.
+ * Builds one picture of bodies between the lamps and reads the shadows of each from its tiles. Every shadow of a lamp has to lie
+ * on the line from that lamp through the body, whatever the pictures before showed.
  *
  * @param model Model of one part.
  * @param bodies The bodies, drawn in their order.
  * @param count Their number.
- * @param seconds Time of the picture.
  */
-static void move_picture(R_ModelHandle model, MoveBody *bodies, uint32_t count, double seconds) {
+static void cast_picture(R_ModelHandle model, CastBody *bodies, uint32_t count) {
     const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 40};
     float identity[16];
     R_MatrixIdentity(identity);
@@ -858,32 +838,39 @@ static void move_picture(R_ModelHandle model, MoveBody *bodies, uint32_t count, 
         R_ModelState s = plain_state(0);
         s.caster = i + 1u;
         Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a body between the lamps");
+        bodies[i].strength[0] = bodies[i].strength[1] = bodies[i].rest = 0.0f;
     }
-    Test_Check(R_ModelFrameTimeSet(seconds) == MOTECH_OK, "the picture has its time");
     R_FramePacket packet = {0};
     frame_close(&packet);
     const R_LightSet *set = packet.list.passes[0].lights;
-    Test_Check(set && set->tile_count == count, "every body has one tile of the level, also while it moves over");
+    Test_Check(set && set->room_count == 3 && set->tile_count >= count, "two lamps and the rest, and every body casts");
     for (uint32_t t = 0; set && t < set->tile_count; ++t) {
         const MoTechShadowTile *tile = &set->tiles[t];
-        const uint32_t body = (uint32_t)tile->caster - 1u;
-        Test_Check(body < count, "a tile names its body");
-        /* The last row of a lamp's matrix is the way it looks, which is from the light to the middle of the body. */
-        bodies[body % count].way = motech_vec3_normalize(
+        const uint32_t number = (uint32_t)tile->light;
+        Test_Check(tile->caster >= 1.0f && tile->caster <= (float)count && number < 3, "a tile names its body and its light");
+        CastBody *body = &bodies[((uint32_t)tile->caster - 1u) % count];
+        Test_Check(tile->strength >= 0.0f && tile->strength <= 1.0f, "a strength is a share");
+        if (number > 1) {
+            body->rest = tile->strength;
+            continue;
+        }
+        body->strength[number] = tile->strength;
+        /* The last row of a lamp's matrix is the way it looks, which is from the lamp to the middle of the body. */
+        const MoTechVec3 looks = motech_vec3_normalize(
             (MoTechVec3){tile->world_to_clip[3], tile->world_to_clip[7], tile->world_to_clip[11]});
-        bodies[body % count].light = tile->light;
-        Test_Check(near(set->lights[(uint32_t)tile->light].flags, 1.0f), "the light of a tile takes its whole shadow");
+        const MoTechVec3 line = motech_vec3_normalize(
+            (MoTechVec3){body->x + 0.5f - (number ? 200.0f : -200.0f), 0.5f - 200.0f, body->z});
+        Test_Check(motech_vec3_dot(looks, line) > 0.99999f, "the shadow of a lamp falls away from that lamp");
     }
     R_FramePacketFree(&packet);
 }
 
 /**
- * The shadow of a body that a better lamp takes over turns there by picture time, alike at 30, 60 and 120 frames a second, and
- * two bodies that the same lamp takes over at different times turn each on its own. A shadow that is taken back on its way
- * turns around from where it stands.
+ * A body between two lamps casts from both at once, each by its own light, and from the rest of the light. With a tile for one
+ * lamp alone the shadow of the weaker lamp goes into that of the rest as the body walks, with no step and no turn. A picture
+ * depends on nothing that an earlier one showed, and no body changes the shadows of another.
  */
-static void test_shadow_move(void) {
-    static constexpr double MOVE = 0.45;
+static void test_shadows_of_many_lamps(void) {
     Fixture f;
     fixture_init(&f);
     f.model.part_count = 1;
@@ -891,67 +878,63 @@ static void test_shadow_move(void) {
     const R_ModelHandle model = R_ModelRegister(&f.model);
     R_LightsReset();
     R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
-    static const int rates[] = {30, 60, 120};
-    static const int tiers[] = {R_SHADOW_LOW, R_SHADOW_HIGH};
+    static const int whole[] = {R_SHADOW_MEDIUM, R_SHADOW_HIGH};
+    lamps_level(0.05f);
     for (size_t tier = 0; tier < 2; ++tier) {
-        R_LightsSetShadowQuality(tiers[tier]);
-        for (size_t r = 0; r < 3; ++r) {
-            const double frame = 1.0 / rates[r];
-            const int lag = rates[r] / 10; /* the second body crosses a tenth of a second after the first */
-            move_level();
-            MoveBody bodies[2] = {{.x = -60.0f}, {.x = -60.0f, .z = 100.0f}};
-            double now = 10.0;
-            move_picture(model, bodies, 2, now);
-            Test_Check(bodies[0].light == 0.0f && degrees_between(bodies[0].way, move_way(-200.0f, &bodies[0])) < 0.5f,
-                       "a new body casts from its lamp at once");
-            /* A step to the middle keeps the lamp, and one more hands the body to the other lamp. */
-            bodies[0].x = bodies[1].x = 0.0f;
-            move_picture(model, bodies, 2, now += frame);
-            const MoTechVec3 from[2] = {move_way(-200.0f, &bodies[0]), move_way(-200.0f, &bodies[1])};
-            bodies[0].x = 60.0f;
-            const int frames = (int)ceil(MOVE * rates[r]) + lag + 2;
-            MoTechVec3 last = bodies[0].way;
-            for (int k = 0; k < frames; ++k) {
-                if (k == lag)
-                    bodies[1].x = 60.0f;
-                move_picture(model, bodies, 2, now += frame);
-                for (int body = 0; body < 2; ++body) {
-                    const int since = k - (body ? lag : 0);
-                    if (since < 0)
-                        continue;
-                    const float passed = (float)fmin((since + 1) * frame / MOVE, 1.0);
-                    const MoTechVec3 to = move_way(200.0f, &bodies[body]);
-                    const float want = passed * passed * (3.0f - 2.0f * passed) * degrees_between(from[body], to);
-                    Test_Check(bodies[body].light == 1.0f && fabsf(degrees_between(bodies[body].way, from[body]) - want) < 0.5f &&
-                                   fabsf(degrees_between(bodies[body].way, to) - (degrees_between(from[body], to) - want)) < 0.5f,
-                               "the shadow stands where the time of its own move puts it");
-                }
-                /* Even turning by 80 degrees in 0.45 s, eased, is at most 267 degrees a second. */
-                Test_Check(degrees_between(last, bodies[0].way) < 280.0f * (float)frame, "no frame jumps");
-                last = bodies[0].way;
-            }
-            Test_Check(degrees_between(bodies[0].way, move_way(200.0f, &bodies[0])) < 0.5f, "it arrives at the new lamp");
+        R_LightsSetShadowQuality(whole[tier]);
+        for (float x = -150.0f; x <= 150.0f; x += 25.0f) {
+            CastBody pair[2] = {{.x = x}, {.x = -x, .z = 60.0f}};
+            cast_picture(model, pair, 2);
+            for (int i = 0; i < 2; ++i)
+                Test_Check(near(pair[i].strength[0], 1.0f) && near(pair[i].strength[1], 1.0f) && pair[i].rest > 0.0f &&
+                               pair[i].rest < 0.5f,
+                           "both lamps cast their whole shadow at once, and the weak light its small part");
         }
     }
-    /* A wall takes the new lamp off the body half way over, so the old one takes it back. */
-    move_level();
-    MoveBody body = {.x = -60.0f};
-    double now = 20.0;
-    move_picture(model, &body, 1, now);
-    body.x = 0.0f;
-    move_picture(model, &body, 1, now += 1.0 / 60.0);
-    body.x = 60.0f;
-    for (int k = 0; k < 13; ++k)
-        move_picture(model, &body, 1, now += 1.0 / 60.0);
-    const MoTechVec3 half = body.way;
+    /* More weak light gives the shadow of the rest more, and takes nothing off that of a lamp. */
+    CastBody dim = {.x = 10.0f}, bright = {.x = 10.0f};
+    cast_picture(model, &dim, 1);
+    lamps_level(0.5f);
+    cast_picture(model, &bright, 1);
+    Test_Check(bright.rest > dim.rest * 1.5f && near(bright.strength[0], 1.0f), "the rest weighs by its share of the light");
+    lamps_level(0.05f);
+
+    R_LightsSetShadowQuality(R_SHADOW_LOW);
+    CastBody walker = {.x = -150.0f}, still = {.x = -150.0f, .z = 100.0f};
+    CastBody last = walker;
+    float middle_rest = 0.0f;
+    for (int step = 0; step <= 300; ++step) {
+        CastBody pair[2] = {{.x = -150.0f + (float)step}, {.x = still.x, .z = still.z}};
+        cast_picture(model, pair, 2);
+        walker = pair[0];
+        Test_Check(step == 0 || (fabsf(walker.strength[0] - last.strength[0]) < 0.06f &&
+                                 fabsf(walker.strength[1] - last.strength[1]) < 0.06f && fabsf(walker.rest - last.rest) < 0.06f),
+                   "no shadow jumps on the way");
+        Test_Check(walker.strength[0] == 0.0f || walker.strength[1] == 0.0f, "Low has a tile for one lamp");
+        if (step == 0) {
+            Test_Check(near(walker.strength[0], 1.0f), "the near lamp casts its whole shadow");
+            still = pair[1];
+        }
+        Test_Check(near(pair[1].strength[0], still.strength[0]) && near(pair[1].rest, still.rest),
+                   "a body that stands still keeps its shadows, whoever walks by");
+        middle_rest = fmaxf(middle_rest, walker.rest);
+        last = walker;
+    }
+    Test_Check(near(walker.strength[1], 1.0f) && walker.strength[0] == 0.0f, "the other lamp has it at the end");
+    Test_Check(middle_rest > walker.rest * 1.5f && middle_rest > 0.9f, "between them the rest holds the light of both");
+    /* The next picture shows the body at the other side as if it had always stood there. */
+    CastBody back = {.x = -150.0f};
+    cast_picture(model, &back, 1);
+    Test_Check(near(back.strength[0], 1.0f) && back.strength[1] == 0.0f, "a picture keeps nothing of the one before");
+
+    /* A wall that holds one lamp off leaves the shadow of the other as it was. */
+    R_LightsSetShadowQuality(R_SHADOW_HIGH);
     static const float wall[1][3][3] = {{{170.0f, 60.0f, -100.0f}, {90.0f, 140.0f, -100.0f}, {130.0f, 100.0f, 200.0f}}};
     const R_WallSkin skin = {.paint = {0.5f, 0.5f, 0.5f}, .known = true};
-    Test_Check(R_LevelLightWallsAdd(1, wall, &skin, 1) == MOTECH_OK, "a wall before the new lamp");
-    move_picture(model, &body, 1, now += 1.0 / 60.0);
-    Test_Check(body.light == 0.0f && degrees_between(body.way, half) < 1.0f, "the way back starts where the shadow stands");
-    for (int k = 0; k < 30; ++k)
-        move_picture(model, &body, 1, now += 1.0 / 60.0);
-    Test_Check(degrees_between(body.way, move_way(-200.0f, &body)) < 0.5f, "and ends at the old lamp");
+    Test_Check(R_LevelLightWallsAdd(1, wall, &skin, 1) == MOTECH_OK, "a wall before the second lamp");
+    CastBody shaded = {.x = 60.0f};
+    cast_picture(model, &shaded, 1);
+    Test_Check(near(shaded.strength[0], 1.0f) && shaded.strength[1] == 0.0f, "a lamp behind a wall casts nothing");
     R_LevelLightForget();
     R_LightsSetShadowQuality(R_SHADOW_OFF);
     R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
@@ -1033,8 +1016,10 @@ static void test_level_light(void) {
     const R_LightSet *set = body->lights;
     Test_Check(set && set->linear && set->rig_count == 0 && set->room_count == 2,
                "the baked lamp follows the level lights, and the weak light comes last");
-    Test_Check(set && set->tile_count == 1 && set->tiles[0].light == 0.0f && near(set->lights[0].flags, 1.0f),
+    Test_Check(set && set->tile_count == 2 && set->tiles[0].light == 0.0f && near(set->tiles[0].strength, 1.0f),
                "the fighter casts from the baked lamp at full");
+    Test_Check(set && set->tiles[1].light == 1.0f && set->tiles[1].strength > 0.0f && set->tiles[1].strength < 0.5f,
+               "and a little from the weak light around it");
     Test_Check(body->body_light && near(body->body_light->share[0], 1.0f) && near(body->body_light->level, 1.0f),
                "the lamp reaches the fighter, who takes all of it");
     Test_Check(weapon->body_light && weapon->body_light->level > 0.0f && weapon->body_light->level < 0.9f,
@@ -1143,7 +1128,7 @@ static void test_level_light(void) {
     Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a fighter that no lamp reaches");
     frame_close(&packet);
     set = packet.list.passes[0].lights;
-    Test_Check(set && set->tile_count == 1 && set->tiles[0].light == 1.0f && near(set->lights[1].flags, 1.0f),
+    Test_Check(set && set->tile_count == 1 && set->tiles[0].light == 1.0f && near(set->tiles[0].strength, 1.0f),
                "the fighter casts from the weak light");
     R_FramePacketFree(&packet);
 
@@ -1391,16 +1376,16 @@ static const R_Rig k_sunny = {.ambient = {0.2f, 0.2f, 0.2f},
                               .light_count = 1};
 
 /**
- * The eight tiles of the Low tier go to the eight bodies nearest to the eye, also when the camera is folded into the projection
+ * The sixteen tiles of the Low tier go to the sixteen bodies nearest to the eye, also when the camera is folded into the projection
  * as the game does it, and no two tiles share a place.
  */
 static void test_nearest_bodies_cast(void) {
-    enum { BODIES = 9, TILES = 8 };
+    enum { BODIES = 17, TILES = 16 };
     Fixture f;
     fixture_init(&f);
     const R_ModelHandle model = R_ModelRegister(&f.model);
-    /* An eye at 8000, 0, 10 that looks along -z. */
-    const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, -8000, 0, 0, 10};
+    /* An eye at 16000, 0, 10 that looks along -z. */
+    const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, -16000, 0, 0, 10};
     const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     R_LightsReset();
     R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
@@ -1428,7 +1413,7 @@ static void test_nearest_bodies_cast(void) {
     R_FramePacket packet = {0};
     frame_close(&packet);
     const R_LightSet *set = packet.list.passes[0].lights;
-    Test_Check(set && set->tile_count == TILES, "Low has eight tiles under Dynamic");
+    Test_Check(set && set->tile_count == TILES, "Low has sixteen tiles");
     for (size_t i = 0; set && i < set->tile_count; ++i) {
         Test_Check(set->tiles[i].caster > 1.0f, "the farthest body has no tile");
         for (size_t k = 0; k < i; ++k)
@@ -3828,7 +3813,7 @@ static void run(bool smp) {
     test_outline_settings();
     test_solid_preview();
     test_level_light();
-    test_shadow_move();
+    test_shadows_of_many_lamps();
     test_level_light_needs_its_bake();
     test_level_lights_have_a_budget();
     test_level_light_changes_under_a_frame();

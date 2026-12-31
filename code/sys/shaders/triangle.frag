@@ -129,6 +129,9 @@ vec4 wall_visibility = vec4(1.0);
 /* The flat normal of the face, zero on a body. A wall has rounded normals, which lean over its rim, and a light behind the
  * wall would draw a thin bright strip there. A body keeps its soft edge between light and shade. */
 vec3 face_normal = vec3(0.0);
+/* Whether a light is the last one of a level with a light profile. It gives no light: its tiles hold the shadow of all light on
+ * a body that has no tile of its own. */
+bool is_rest(int light) { return material.room.x > 0.5 && light == level_total() - 1; }
 /* The share of a light that the walls of the level let through. */
 float motech_light_visibility(int light) {
     if (dot(face_normal, face_normal) > 0.0) {
@@ -301,9 +304,8 @@ float lamp_share(int path, int light, vec3 reach) {
 struct Gathered {
     vec3 own;    /* of the level's lights */
     vec3 shots;  /* of the frame's others */
-    vec3 kept;   /* what bodies take of the level's shining lights on a wall */
     vec3 held;   /* what bodies take of the lamps that the bake of a wall holds */
-    float dark;  /* the deepest shadow of a body on a wall */
+    float dark;  /* what bodies hold off a wall of the light that has no tile of its own */
     float open;  /* how much of the light of the draw passes the preview itself */
 };
 /* Adds up the lights on a surface with the normal N: as own up to own_end, and as shots from shots_first on. around is the baked
@@ -313,7 +315,7 @@ struct Gathered {
  * shadows from this one loop: a device without hardware compiles the light and its shadow again for each place that calls them,
  * which took seconds for each body. */
 Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smooth_side, vec3 around) {
-    Gathered sum = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0);
+    Gathered sum = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0);
     bool weapon = material.light_info.w > 0.5;
     bool wall = path == LIT_WALL;
     bool baked = path == LIT_BAKED;
@@ -326,6 +328,7 @@ Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smoo
         int row = light * MOTECH_LIGHT_ROWS;
         bool shot = light >= shots_first && light < light_total();
         if (!itself && baked && !shot) continue;
+        if (!itself && !wall && is_rest(light)) continue;
         /* A lamp of the bake changes a wall only where a body casts from it. */
         if (!itself && !baked && !shot && light >= own_end && motech_light_at(row + 3).z < 0.5) continue;
         vec3 toward;
@@ -341,7 +344,6 @@ Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smoo
         }
         vec3 whole = reach * (dot(N, toward) / MOTECH_PI) * own_share(light);
         float reaches = motech_light_visibility(light);
-        vec4 last = motech_light_at(row + 3);
         if (shot) {
             float near = 1.0;
             if (wall && !weapon) {
@@ -361,15 +363,14 @@ Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smoo
             float parallel = step(motech_light_at(row).w, 0.0);
             sum.own += whole * (reaches * visible) +
                        material.rig_tint.rgb * (parallel * shade * dot(N, toward) / MOTECH_PI);
-            sum.kept += whole * (shade * reaches);
         } else {
             if (dot(face_normal, toward) < 0.0) continue;
             /* The bake holds no visibility of its lamps. Where it is darker than the lamp alone would make it, a wall is between. */
             const vec3 EYE = vec3(0.2126, 0.7152, 0.0722);
             reaches = smoothstep(0.4, 0.8, dot(around, EYE) / max(dot(whole, EYE), 1e-7));
-            sum.held += whole * (shade * last.w * reaches);
+            if (is_rest(light)) sum.dark = shade * reaches;
+            else sum.held += whole * (shade * reaches);
         }
-        sum.dark = max(sum.dark, shade * last.w * reaches);
     }
     return sum;
 }
@@ -527,16 +528,16 @@ vec3 air_light(vec3 N) {
     return weight.x * material.air[N.x < 0.0 ? 1 : 0].rgb + weight.y * material.air[N.y < 0.0 ? 3 : 2].rgb +
            weight.z * material.air[N.z < 0.0 ? 5 : 4].rgb;
 }
-/* The least part of all light on a wall that the shadow of a body takes, and the most of the baked light. */
-const float SHADOW_LEAST = 0.45;
+/* What a body close to a wall holds off it of the light that comes from all sides, and the most that the shadows of all lamps
+ * take of the baked light, which holds the light that bounced too. */
+const float SHADOW_REST = 0.45;
 const float SHADOW_MOST = 0.55;
-/* The lamps and the baked light on a wall, with the shadows of the bodies. A body casts from one light of the level. Its shadow
- * takes that lamp's own light, from the baked light when the bake holds the lamp. That can be little beside the other lamps, so
- * the shadow takes at least SHADOW_LEAST of the whole, and a fighter always stands on the floor. Where a wall holds the lamp
- * off already, the body takes nothing more, so no shadow lies in a shadow. */
+/* The lamps and the baked light on a wall, with the shadows of the bodies. A body casts from each of its strongest lamps, and
+ * that shadow takes the light of its own lamp alone, from the baked light when the bake holds the lamp. The rest of the light
+ * has one shadow, by the share that it has of all light on the body, so a fighter stands on the floor under many lamps and
+ * under none. Where a wall holds a lamp off already, the body takes nothing more, so no shadow lies in a shadow. */
 vec3 wall_light(Gathered light, vec3 around) {
-    vec3 whole = around + light.own + light.kept;
-    return min(around - min(light.held, around * SHADOW_MOST) + light.own, whole * (1.0 - SHADOW_LEAST * light.dark));
+    return (around - min(light.held, around * SHADOW_MOST) + light.own) * (1.0 - SHADOW_REST * light.dark);
 }
 /* The colour of a lit surface. tex is its texel and shaded its colour before any light. */
 vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
@@ -602,7 +603,7 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
             around = pickup_floor(around * exposure, N, tint) / max(exposure, 1e-6);
         }
     }
-    Gathered light = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0);
+    Gathered light = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0);
     if (!flat_draw) {
         light = gather_lights(path, own_end, shots_first, N, smooth_side, around);
         if (material.own_diffuse.w > 0.5) shaded = relief(shaded, vertex_normal * inversesqrt(len2), light.open);

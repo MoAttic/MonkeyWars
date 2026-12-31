@@ -169,7 +169,7 @@ static void make_lights(Lights *lights, unsigned n) {
     tile->world_to_clip[13] = 0.72f;
     tile->world_to_clip[14] = 0.5f;
     tile->world_to_clip[15] = 1.0f;
-    tile->scale[0] = tile->scale[1] = 1.0f;
+    tile->scale = tile->strength = 1.0f;
     tile->depth_bias = 0.004f;
     tile->normal_offset = 0.02f;
     tile->far_plane = 20.0f;

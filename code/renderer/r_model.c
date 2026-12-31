@@ -185,23 +185,6 @@ typedef struct ShadowBody {
     float air[6][4];             /* of a weapon, the even light on it in place of that of the probes */
 } ShadowBody;
 
-/** Where a shadow of the level is thrown from. */
-typedef struct ShadowAim {
-    MoTechVec3 way; /* the way the light travels, unit length */
-    float far;      /* from a lamp to the body, 0 for a sun */
-    float size;     /* of the light, which softens the shadow */
-    float throw_length;
-} ShadowAim;
-
-/** The level light that shades a body and where its shadow stands on the way there. Bodies are told apart by their place, since
- * a draw names a body only for its own frame. */
-typedef struct BodyLamp {
-    MoTechVec3 place;
-    uint32_t light; /* number of a level light counted from 1, 0 for none */
-    float moved;    /* from 0 to 1, how much of the time of the move to this light has passed */
-    ShadowAim from, shown; /* what the shadow moved off, and what this frame shows */
-} BodyLamp;
-
 /** Light of a draw that waits for the whole box of its body. */
 typedef struct LightNote {
     struct LightNote *next;
@@ -242,19 +225,22 @@ typedef struct FrameLights {
 } FrameLights;
 
 /** What the shadows of each tier may cost, by R_SHADOW_*. Lengths are world units, 50 a metre. Every tile of a tier has one
- * side, or a shadow would jump in sharpness when the camera moves. Low gives each of the nearest four bodies the shadow of its
- * strongest light, Medium two and High four. */
-static const MoTechShadowBudget shadow_budgets[R_SHADOW_LEVELS] = {
-    [R_SHADOW_LOW] = {.atlas_side = 512, .tile_side_max = 256, .tile_side_min = 256, .tile_count = 4,
-                      .tiles_per_caster = 1, .throw_length = 250.0f},
-    [R_SHADOW_MEDIUM] = {.atlas_side = 1024, .tile_side_max = 256, .tile_side_min = 256, .tile_count = 12,
-                         .tiles_per_caster = 2, .throw_length = 300.0f},
-    [R_SHADOW_HIGH] = {.atlas_side = 2048, .tile_side_max = 256, .tile_side_min = 256, .tile_count = 24,
-                       .tiles_per_caster = 4, .throw_length = 300.0f}};
-
-/** Low where pickups or previews take tiles beside the fighters. */
-static const MoTechShadowBudget shared_low_budget = {.atlas_side = 1024, .tile_side_max = 256, .tile_side_min = 256,
-                                                     .tile_count = 8, .tiles_per_caster = 1, .throw_length = 250.0f};
+ * side, or a shadow would jump in sharpness when the camera moves. In a level with a light profile the last tile of a body holds
+ * the light that has no tile of its own, so Low gives it the shadow of its strongest lamp beside that, Medium two and High
+ * three. Such a body has tiles for shots beside those of the level, so no flash takes the shadow of a lamp away. */
+typedef struct ShadowTier {
+    MoTechShadowBudget budget;
+    uint32_t shots;
+} ShadowTier;
+static const ShadowTier shadow_tiers[R_SHADOW_LEVELS] = {
+    [R_SHADOW_LOW] = {.budget = {.atlas_side = 1024, .tile_side_max = 256, .tile_side_min = 256, .tile_count = 16,
+                                 .tiles_per_caster = 2, .throw_length = 250.0f}},
+    [R_SHADOW_MEDIUM] = {.budget = {.atlas_side = 2048, .tile_side_max = 256, .tile_side_min = 256, .tile_count = 36,
+                                    .tiles_per_caster = 3, .throw_length = 300.0f},
+                         .shots = 1},
+    [R_SHADOW_HIGH] = {.budget = {.atlas_side = 2048, .tile_side_max = 256, .tile_side_min = 256, .tile_count = 64,
+                                  .tiles_per_caster = 4, .throw_length = 300.0f},
+                       .shots = 2}};
 
 /** How far the shadow of level geometry that hangs or moves reaches: full over 8 metres, as it fades over its last quarter. */
 static constexpr float ELEVATED_THROW = 540.0f;
@@ -324,13 +310,8 @@ static LampPlace lamp_places[R_LEVEL_LIGHTS];
 static size_t lamp_place_count, lamp_walls;
 static uint64_t lamp_level;       /* serial of the level light of the kept shares */
 static uint64_t lamps_serial = 1; /* another one each time a lamp or a wall of the level changed */
-enum { BODY_LAMPS = 64 };
-static BodyLamp body_lamps[2][BODY_LAMPS]; /* of this frame and of the last one */
-static size_t body_lamp_count[2];
-static uint64_t body_lamp_level; /* the serial of the level light they belong to, or 0 */
-/* The time of the picture of the open frame and of the last finished one, in seconds. Shadows move by what lies between. */
-static double picture_seconds, finished_seconds;
 enum { WEAPON_VIEWS = 8 };
+static uint64_t weapon_level; /* the serial of the level light that weapon_amount belongs to, or 0 */
 static R_WeaponLight weapon_measured;
 static float weapon_amount[2][WEAPON_VIEWS]; /* the light on the weapon in each view, this frame and the last. 0 for none */
 static bool frame_unseen;   /* no picture shows the open frame, so its draws are left out */
@@ -353,11 +334,7 @@ static uint64_t frame_serial = 1;
 static Motion *motions; /* the moving draws of the frame */
 
 /** Gives what the shadows of the frame may cost. */
-static const MoTechShadowBudget *shadow_budget(void) {
-    const uint32_t tier = frame_lights.set.shadow_quality;
-    const bool shared = frame_lights.dynamic || frame_lights.set.preview_count > 0;
-    return tier == R_SHADOW_LOW && shared ? &shared_low_budget : &shadow_budgets[tier];
-}
+static const ShadowTier *shadow_tier(void) { return &shadow_tiers[frame_lights.set.shadow_quality]; }
 
 /**
  * Reports a failure through the host log and returns its status.
@@ -1424,10 +1401,6 @@ void R_ModelFrameBegin(void) {
     for (size_t i = 0; i < view_count; ++i)
         views[i].has_world = false;
     if (frame_finished) {
-        memcpy(body_lamps[1], body_lamps[0], sizeof body_lamps[1]);
-        body_lamp_count[1] = body_lamp_count[0];
-        body_lamp_count[0] = 0;
-        finished_seconds = picture_seconds;
         memcpy(weapon_amount[1], weapon_amount[0], sizeof weapon_amount[1]);
         memset(weapon_amount[0], 0, sizeof weapon_amount[0]);
     }
@@ -1465,7 +1438,6 @@ void R_ModelShutdown(void) {
     weapon_pass = false;
     held_draws = false;
     shooter_drawn = 0;
-    picture_seconds = finished_seconds = 0.0;
     frame_lights.ready = false;
     frame_lights.level = nullptr;
     R_LevelLightForget();
@@ -1730,8 +1702,8 @@ static size_t level_lights_fill(void) {
         frame_lights.lights[at++] = on->profile.baked_lights[i];
         ++set->room_count;
     }
-    /* The last one stands for the weak light in the air. It gives none itself. A body that no lamp and no sun reaches casts
-     * from it, along the way that most of that light comes. */
+    /* The last one stands for the light on a body that has no tile of its own: the weak light in the air, and lamps past those
+     * that have one. It gives none itself. Every body casts from it, along the way that most of the weak light comes. */
     frame_lights.lights[at++] = (MoTechLight){.type = MOTECH_LIGHT_DIRECTIONAL,
                                               .direction = {0.0f, -1.0f, 0.0f},
                                               .color = {1.0f, 1.0f, 1.0f},
@@ -2190,6 +2162,28 @@ static float lamp_left(const MoTechLight *light, MoTechVec3 way) {
     return window * window / (square + light->source_radius * light->source_radius);
 }
 
+/** The mean cosine of a surface that faces a light at all, over every way it may face. */
+static constexpr float MEAN_COSINE = 0.5f;
+
+/**
+ * Measures what one light of the level gives a place, before any wall.
+ *
+ * @param light A lamp or a sun.
+ * @param at The place in world units.
+ * @param from Receives where the light comes from. A sun stands far outside of any level.
+ * @return Its brightness on a surface that faces it, in the measure of the baked light.
+ */
+static float light_arrives(const MoTechLight *light, MoTechVec3 at, MoTechVec3 *from) {
+    static constexpr float SUN_UNITS = 20000.0f;
+    const float whole = brightness(light->color.x, light->color.y, light->color.z) * light->intensity / PI;
+    if (light->type == MOTECH_LIGHT_DIRECTIONAL) {
+        *from = motech_vec3_add(at, motech_vec3_scale(light->direction, -SUN_UNITS));
+        return whole;
+    }
+    *from = light->position;
+    return whole * lamp_left(light, motech_vec3_sub(at, light->position));
+}
+
 /**
  * Measures the light of the level at a place. The caller holds the lock.
  *
@@ -2201,8 +2195,6 @@ static float lamp_left(const MoTechLight *light, MoTechVec3 way) {
  */
 static float light_at(MoTechVec3 at, const float *share, const MoTechVec3 faces[3]) {
     static constexpr float PARTS[3] = {0.5f, 0.25f, 0.25f};
-    static constexpr float SUN_UNITS = 20000.0f;
-    static constexpr float MEAN_COSINE = 0.5f; /* of a surface that faces the light at all */
     const float place[3] = {at.x, at.y, at.z};
     const float metres[3] = {at.x / (float)R_RIG_UNITS_PER_METRE, at.y / (float)R_RIG_UNITS_PER_METRE,
                              at.z / (float)R_RIG_UNITS_PER_METRE};
@@ -2214,15 +2206,10 @@ static float light_at(MoTechVec3 at, const float *share, const MoTechVec3 faces[
         const MoTechLight *light = &frame_lights.lights[i];
         if (share && !(share[i] > 0.0f))
             continue;
-        float arrives = brightness(light->color.x, light->color.y, light->color.z) * light->intensity / PI;
-        MoTechVec3 from = motech_vec3_add(at, motech_vec3_scale(light->direction, -SUN_UNITS));
-        if (light->type != MOTECH_LIGHT_DIRECTIONAL) {
-            from = light->position;
-            const float left = lamp_left(light, motech_vec3_sub(at, from));
-            if (left == 0.0f)
-                continue;
-            arrives *= left;
-        }
+        MoTechVec3 from;
+        float arrives = light_arrives(light, at, &from);
+        if (arrives == 0.0f)
+            continue;
         float facing = faces ? 0.0f : MEAN_COSINE;
         const MoTechVec3 toward = motech_vec3_normalize(motech_vec3_sub(from, at));
         for (int k = 0; faces && k < 3; ++k)
@@ -2434,168 +2421,6 @@ typedef struct Turn {
 } Turn;
 
 /**
- * Rates a light of the level as the one whose shadow a player reads best: the light that arrives, and less of it the steeper it
- * falls. From straight above a fighter's shadow is one lump, and from the side it shows legs, arms and weapon.
- *
- * @param light The light.
- * @param share What no wall holds off the body.
- * @param middle Middle of the body.
- * @return The rate, 0 for a light that does not reach the body.
- */
-static float lamp_rate(const MoTechLight *light, float share, MoTechVec3 middle) {
-    static constexpr float STEEP = 0.25f, SLANTED = 0.6f; /* the sine of the angle from straight above */
-    if ((light->flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) != 0 || !(share > 0.0f))
-        return 0.0f;
-    float arrives = motech_vec3_largest(light->color) * light->intensity * share;
-    MoTechVec3 way = light->direction;
-    if (light->type != MOTECH_LIGHT_DIRECTIONAL) {
-        way = motech_vec3_sub(middle, light->position);
-        const float square = motech_vec3_dot(way, way), range = light->attenuation.range;
-        const float far_off = range > 0.0f ? square / (range * range) : 0.0f;
-        if (far_off >= 1.0f || !(square > 0.0f))
-            return 0.0f;
-        arrives *= (1.0f - far_off * far_off) * (1.0f - far_off * far_off) / square;
-        if (light->type == MOTECH_LIGHT_SPOT &&
-            motech_vec3_dot(motech_vec3_normalize(way), motech_vec3_normalize(light->direction)) <= cosf(light->outer_cone))
-            return 0.0f;
-    }
-    const float side = sqrtf(way.x * way.x + way.z * way.z) / motech_vec3_length(way);
-    const float t = fminf(fmaxf((side - STEEP) / (SLANTED - STEEP), 0.0f), 1.0f);
-    return arrives * (0.05f + 0.95f * Com_Smoothstep(t));
-}
-
-/**
- * Turns one way toward another at an even rate. Two opposite ways meet through straight down.
- *
- * @param from Way of unit length at share 0.
- * @param to Way of unit length at share 1.
- * @param share 0 to 1.
- * @return The way between them, of unit length.
- */
-static MoTechVec3 way_between(MoTechVec3 from, MoTechVec3 to, float share) {
-    static constexpr float LINED_UP = 1.0e-3f;
-    const float cosine = fminf(fmaxf(motech_vec3_dot(from, to), -1.0f), 1.0f);
-    MoTechVec3 side = motech_vec3_sub(to, motech_vec3_scale(from, cosine));
-    if (motech_vec3_length(side) < LINED_UP) {
-        if (cosine > 0.0f)
-            return to;
-        side = motech_vec3_sub((MoTechVec3){0.0f, -1.0f, 0.0f}, motech_vec3_scale(from, -from.y));
-        if (motech_vec3_length(side) < LINED_UP)
-            side = (MoTechVec3){1.0f, 0.0f, 0.0f};
-    }
-    const float turned = acosf(cosine) * share;
-    return motech_vec3_add(motech_vec3_scale(from, cosf(turned)),
-                           motech_vec3_scale(motech_vec3_normalize(side), sinf(turned)));
-}
-
-/**
- * Gives where the shadow of a body stands on the way from one light to another.
- *
- * @param from What it moved off.
- * @param to What it moves to.
- * @param share 0 to 1.
- * @return The aim between them. A sun has no distance, so the other side gives it.
- */
-static ShadowAim aim_between(const ShadowAim *from, const ShadowAim *to, float share) {
-    const float near_end = from->far > 0.0f ? from->far : to->far;
-    const float far_end = to->far > 0.0f ? to->far : from->far;
-    return (ShadowAim){.way = way_between(from->way, to->way, share),
-                       .far = near_end + (far_end - near_end) * share,
-                       .size = from->size + (to->size - from->size) * share,
-                       .throw_length = from->throw_length + (to->throw_length - from->throw_length) * share};
-}
-
-/**
- * Gives where a light throws the shadow of a body from.
- *
- * @param light A sun, a lamp or the weak light, which has the way of the air at the body.
- * @param middle Middle of the body.
- * @param throw_length How far behind the body the shadow ends.
- * @return The aim.
- */
-static ShadowAim aim_of(const MoTechLight *light, MoTechVec3 middle, float throw_length) {
-    const bool sun = light->type == MOTECH_LIGHT_DIRECTIONAL;
-    const MoTechVec3 way = sun ? light->direction : motech_vec3_sub(middle, light->position);
-    return (ShadowAim){.way = motech_vec3_normalize(way),
-                       .far = sun ? 0.0f : motech_vec3_length(way),
-                       .size = light->source_radius,
-                       .throw_length = throw_length};
-}
-
-/**
- * Makes the light that the planner throws a moving shadow from. A lamp stands where the aim has it and shines to all sides,
- * with a reach that holds the body, so the planner gives it a tile all the way over. The shader reads the light of the level
- * itself, so this changes where the shadow falls and nothing of what it takes.
- *
- * @param light The light the body moves to.
- * @param aim Where the shadow stands.
- * @param middle Middle of the body.
- * @return The light to plan with.
- */
-static MoTechLight light_along(const MoTechLight *light, const ShadowAim *aim, MoTechVec3 middle) {
-    MoTechLight out = *light;
-    out.direction = aim->way;
-    out.source_radius = aim->size;
-    if (out.type != MOTECH_LIGHT_DIRECTIONAL) {
-        out.type = MOTECH_LIGHT_POINT;
-        out.position = motech_vec3_sub(middle, motech_vec3_scale(aim->way, aim->far));
-        out.attenuation.range = fmaxf(out.attenuation.range, 2.0f * aim->far);
-    }
-    return out;
-}
-
-/**
- * Chooses the level light that shades a body. It keeps the light of the last frame until another one is clearly better, and then
- * the shadow moves over from where it stands, in 0.45 seconds of picture time. The caller holds the lock.
- *
- * @param b The body.
- * @param middle Its middle.
- * @param air The rate of the weak light there, which the last level light stands for. A lamp must beat it.
- * @return Its lamp, without what this frame shows.
- */
-static BodyLamp lamp_choose(const ShadowBody *b, MoTechVec3 middle, float air) {
-    static constexpr float SAME_BODY = 75.0f; /* no body moves farther in a frame, in world units */
-    static constexpr float BETTER = 1.4f;
-    static constexpr float MOVE_SECONDS = 0.45f;
-    const BodyLamp *before = nullptr;
-    float nearest = SAME_BODY;
-    for (size_t i = 0; i < body_lamp_count[1]; ++i) {
-        const float away = motech_vec3_length(motech_vec3_sub(body_lamps[1][i].place, middle));
-        if (away < nearest) {
-            nearest = away;
-            before = &body_lamps[1][i];
-        }
-    }
-    const uint32_t level = (uint32_t)(frame_lights.set.rig_count + frame_lights.set.room_count);
-    BodyLamp lamp = before ? *before : (BodyLamp){.moved = 1.0f};
-    lamp.place = middle;
-    float kept = 0.0f;
-    if (lamp.light == level)
-        kept = air;
-    else if (lamp.light && lamp.light < level)
-        kept = lamp_rate(&frame_lights.lights[lamp.light - 1u], b->share[lamp.light - 1u], middle);
-    uint32_t best = level;
-    float most = air;
-    for (uint32_t i = 0; i + 1u < level; ++i) {
-        const float rate = lamp_rate(&frame_lights.lights[i], b->share[i], middle);
-        if (rate > most) {
-            most = rate;
-            best = i + 1u;
-        }
-    }
-    if (best != lamp.light && most > kept * BETTER) {
-        /* A shadow that is on its way already goes on from where it stands. */
-        const bool shown = lamp.light != 0;
-        lamp.from = lamp.shown;
-        lamp.light = best;
-        lamp.moved = shown ? 0.0f : 1.0f;
-    }
-    const float passed = (float)fmax(picture_seconds - finished_seconds, 0.0);
-    lamp.moved = fminf(lamp.moved + passed / MOVE_SECONDS, 1.0f);
-    return lamp;
-}
-
-/**
  * Plans tiles of one body and puts them behind the tiles of the frame. The caller holds the lock.
  *
  * @param caster The body.
@@ -2611,7 +2436,7 @@ static BodyLamp lamp_choose(const ShadowBody *b, MoTechVec3 middle, float air) {
 static int tiles_plan(const MoTechShadowCaster *caster, const MoTechVec3 *eyes, size_t eye_count, const MoTechLight *lights,
                       const uint32_t *numbers, uint32_t count, uint32_t tiles, float throw_length) {
     MoTechShadowPlan *plan = &frame_lights.plan;
-    MoTechShadowBudget budget = *shadow_budget();
+    MoTechShadowBudget budget = shadow_tier()->budget;
     const uint32_t left = budget.tile_count - plan->tile_count, across = budget.atlas_side / budget.tile_side_max;
     const float side = (float)budget.tile_side_max / (float)budget.atlas_side;
     if (count == 0 || tiles == 0 || left == 0)
@@ -2646,12 +2471,9 @@ static int tiles_plan(const MoTechShadowCaster *caster, const MoTechVec3 *eyes, 
  * Finds the way most of the weak light around a place travels, held between a steep and a slanted fall.
  *
  * @param middle The place in world units.
- * @param rate Receives how strong that light is beside the lamps, in the measure of lamp_rate.
  * @return The way, of unit length.
  */
-static MoTechVec3 air_way(MoTechVec3 middle, float *rate) {
-    /* A lamp that gives less than a sixth of the weak light throws no shadow that a player would look for. */
-    static constexpr float SMALL_LAMP = 0.15f;
+static MoTechVec3 air_way(MoTechVec3 middle) {
     static constexpr float LEAN = 0.6f, FALL = 0.8f; /* 37 degrees from straight down */
     const float metres[3] = {middle.x / (float)R_RIG_UNITS_PER_METRE, middle.y / (float)R_RIG_UNITS_PER_METRE,
                              middle.z / (float)R_RIG_UNITS_PER_METRE};
@@ -2659,7 +2481,6 @@ static MoTechVec3 air_way(MoTechVec3 middle, float *rate) {
     level_air(metres, air);
     for (int face = 0; face < 6; ++face)
         all += from[face] = brightness(air[face][0], air[face][1], air[face][2]);
-    *rate = SMALL_LAMP * PI * all / 6.0f;
     /* A small lean of its own keeps the way steady where the light comes evenly from all sides. */
     const MoTechVec3 side = motech_vec3_normalize(
         (MoTechVec3){from[0] - from[1] + 0.06f * all + 1.0e-6f, 0.0f, from[4] - from[5] + 0.04f * all});
@@ -2667,46 +2488,62 @@ static MoTechVec3 air_way(MoTechVec3 middle, float *rate) {
 }
 
 /**
- * Gives one body its one tile of the level, thrown by the light which shades it, or from between that light and the one before
- * while the shadow moves over. The caller holds the lock.
+ * Gives one body its tiles of the level: one for each of the lamps and suns that give it most light, and one for all the rest of
+ * its light. The shadow of a lamp takes the light of that lamp alone. The last one has as much strength as the rest has of all
+ * light on the body, so what the lamps without a tile give is never lost and a lamp that gains or loses its tile changes nothing
+ * at once. The caller holds the lock.
  *
  * @param b The body.
  * @param caster The body as the planner takes it.
  * @param eyes Eyes of the views.
  * @param eye_count Their number, at least 1.
  * @param level Number of lights of the level, at least 1.
+ * @param lights Room for every world light of the frame.
+ * @param numbers Room for their numbers.
  * @param thrown How far behind the body its shadow ends.
  * @return MOTECH_OK or the refusal of the planner.
  */
 static int level_tiles_plan(const ShadowBody *b, const MoTechShadowCaster *caster, const MoTechVec3 *eyes, size_t eye_count,
-                            size_t level, float thrown) {
-    /* Weak light has no far shadow, and a longer one would show on the floor below. */
+                            size_t level, MoTechLight *lights, uint32_t *numbers, float thrown) {
+    /* The rest has no far shadow, and a longer one would show on the floor below. */
     static constexpr float SHORT_THROW = 100.0f;
-    float air = 0.0f;
-    const MoTechVec3 way = air_way(caster->center, &air);
-    BodyLamp lamp = lamp_choose(b, caster->center, air);
-    const bool lit = lamp.light != 0 && lamp.light <= level;
-    const uint32_t number = lit ? lamp.light - 1u : 0u;
-    MoTechLight light = {0};
-    if (lit) {
-        light = frame_lights.lights[number];
-        const bool weak = lamp.light == level;
-        if (weak)
-            light.direction = way;
-        const ShadowAim to = aim_of(&light, caster->center, weak && !b->elevated ? SHORT_THROW : thrown);
-        lamp.shown = to;
-        if (lamp.moved < 1.0f) {
-            lamp.shown = aim_between(&lamp.from, &to, Com_Smoothstep(lamp.moved));
-            light = light_along(&light, &lamp.shown, caster->center);
-        }
+    static constexpr uint32_t PICKUP_TILES = 2;
+    MoTechShadowPlan *plan = &frame_lights.plan;
+    const uint32_t rest = (uint32_t)level - 1u, before = plan->tile_count;
+    uint32_t most = shadow_tier()->budget.tiles_per_caster, count = 0;
+    if (b->pickup && most > PICKUP_TILES)
+        most = PICKUP_TILES;
+    for (uint32_t i = 0; i < rest; ++i) {
+        if ((frame_lights.lights[i].flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) != 0 || !(b->share[i] > 0.0f))
+            continue;
+        /* A wall that holds a part of the lamp off the body leaves it that much less to count by. */
+        lights[count] = frame_lights.lights[i];
+        lights[count].intensity *= b->share[i];
+        numbers[count++] = i;
     }
-    if (body_lamp_count[0] < BODY_LAMPS)
-        body_lamps[0][body_lamp_count[0]++] = lamp;
-    return lit ? tiles_plan(caster, eyes, eye_count, &light, &number, 1, 1, lamp.shown.throw_length) : MOTECH_OK;
+    const int status = tiles_plan(caster, eyes, eye_count, lights, numbers, count, most - 1u, thrown);
+    if (status != MOTECH_OK)
+        return status;
+    float held = 0.0f;
+    for (uint32_t t = before; t < plan->tile_count; ++t) {
+        MoTechShadowTile *tile = &plan->tiles[t];
+        const uint32_t number = (uint32_t)tile->light;
+        MoTechVec3 from;
+        tile->strength *= b->share[number];
+        held += tile->strength * MEAN_COSINE * light_arrives(&frame_lights.lights[number], caster->center, &from);
+    }
+    const uint32_t last = plan->tile_count;
+    MoTechLight light = frame_lights.lights[rest];
+    light.direction = air_way(caster->center);
+    const int ended = tiles_plan(caster, eyes, eye_count, &light, &rest, 1, 1, b->elevated ? thrown : SHORT_THROW);
+    const float all = light_at(caster->center, b->share, nullptr);
+    if (plan->tile_count > last)
+        plan->tiles[last].strength = all > 0.0f ? fminf(fmaxf(1.0f - held / all, 0.0f), 1.0f) : 1.0f;
+    return ended;
 }
 
 /**
- * Gives one body its tiles: one light of the level, and the strongest shots beside it. A preview takes the tile of its own light
+ * Gives one body its tiles: those of the level, and the strongest shots beside them. A preview takes the tile of its own light
  * and no other. The caller holds the lock.
  *
  * @param turn The body.
@@ -2719,19 +2556,21 @@ static int level_tiles_plan(const ShadowBody *b, const MoTechShadowCaster *caste
 static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count, MoTechLight *lights, uint32_t *numbers) {
     const ShadowBody *b = turn->body;
     const size_t level = frame_lights.level ? frame_lights.set.rig_count + frame_lights.set.room_count : 0u;
-    const MoTechShadowBudget *budget = shadow_budget();
-    const uint32_t before = frame_lights.plan.tile_count;
+    const ShadowTier *tier = shadow_tier();
     const MoTechVec3 low = {b->low[0], b->low[1], b->low[2]}, high = {b->high[0], b->high[1], b->high[2]};
     const MoTechShadowCaster caster = {.center = motech_vec3_scale(motech_vec3_add(low, high), 0.5f),
                                        .radius = motech_vec3_length(motech_vec3_sub(high, low)) * 0.5f,
                                        .id = turn->number};
-    const float thrown = b->elevated ? fmaxf(budget->throw_length, ELEVATED_THROW) : budget->throw_length;
+    const float thrown = b->elevated ? fmaxf(tier->budget.throw_length, ELEVATED_THROW) : tier->budget.throw_length;
     if (b->own_light != 0) {
         /* Nothing behind a preview takes its shadow, so the tile ends close behind it and keeps its depth fine. */
         const uint32_t row = b->own_light - 1u;
         return tiles_plan(&caster, eyes, eye_count, &frame_lights.lights[row], &row, 1, 1, caster.radius);
     }
-    const int status = level > 0 ? level_tiles_plan(b, &caster, eyes, eye_count, level, thrown) : MOTECH_OK;
+    const int status =
+        level > 0 ? level_tiles_plan(b, &caster, eyes, eye_count, level, lights, numbers, thrown) : MOTECH_OK;
+    if (status != MOTECH_OK)
+        return status;
     uint32_t count = 0;
     for (size_t i = level; i < frame_lights.set.world_light_count; ++i) {
         if ((frame_lights.lights[i].flags & (uint32_t)MOTECH_LIGHT_NO_SHADOW) != 0)
@@ -2739,10 +2578,8 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
         lights[count] = frame_lights.lights[i];
         numbers[count++] = (uint32_t)i;
     }
-    const uint32_t used = frame_lights.plan.tile_count - before;
-    return status != MOTECH_OK ? status
-                               : tiles_plan(&caster, eyes, eye_count, lights, numbers, count,
-                                            budget->tiles_per_caster - used, thrown);
+    return tiles_plan(&caster, eyes, eye_count, lights, numbers, count, level > 0 ? tier->shots : tier->budget.tiles_per_caster,
+                      thrown);
 }
 
 /**
@@ -2831,11 +2668,9 @@ static int shadows_plan(void) {
     MoTechShadowPlan *plan = &frame_lights.plan;
     const size_t world = frame_lights.set.world_light_count;
     *plan = (MoTechShadowPlan){0};
-    body_lamp_count[0] = 0;
     const uint64_t level = frame_lights.level ? frame_lights.level->serial : 0u;
-    if (body_lamp_level != level) {
-        body_lamp_level = level;
-        body_lamp_count[1] = 0;
+    if (weapon_level != level) {
+        weapon_level = level;
         memset(weapon_amount, 0, sizeof weapon_amount);
     }
     if (!frame_lights.casting || world + frame_lights.set.preview_count == 0)
@@ -2853,7 +2688,7 @@ static int shadows_plan(void) {
     const size_t eye_count = eyes_find(eyes);
     const size_t count = turns_find(eyes, eye_count, turns);
     int status = MOTECH_OK;
-    for (size_t i = 0; status == MOTECH_OK && i < count && plan->tile_count < shadow_budget()->tile_count; ++i)
+    for (size_t i = 0; status == MOTECH_OK && i < count && plan->tile_count < shadow_tier()->budget.tile_count; ++i)
         status = body_plan(&turns[i], eyes, eye_count, lights, numbers);
     tiles_sort(plan);
     return status;
@@ -3024,8 +2859,6 @@ static int lights_pack(void) {
         const int status = motech_light_pack(&frame_lights.lights[i], i, look, &frame_lights.plan, &frame_lights.rows[i]);
         if (status != MOTECH_OK)
             return fail(status, "a light of the frame was refused");
-        if (frame_lights.level && i < set->rig_count + set->room_count)
-            frame_lights.rows[i].flags = frame_lights.rows[i].tile_count > 0.0f ? 1.0f : 0.0f;
     }
     return MOTECH_OK;
 }
@@ -3050,15 +2883,6 @@ static int outlines_pack(void) {
     return MOTECH_OK;
 }
 
-int R_ModelFrameTimeSet(double seconds) {
-    if (!isfinite(seconds))
-        return fail(MOTECH_ERR_INVALID, "the time of a picture is a number");
-    pthread_mutex_lock(&lock);
-    picture_seconds = seconds;
-    pthread_mutex_unlock(&lock);
-    return MOTECH_OK;
-}
-
 int R_ModelFrameFinish(void) {
     pthread_mutex_lock(&lock);
     int status = MOTECH_OK;
@@ -3073,7 +2897,7 @@ int R_ModelFrameFinish(void) {
             bodies_light();
         R_LightSet *set = &frame_lights.set;
         set->tile_count = frame_lights.plan.tile_count;
-        set->atlas_side = set->tile_count ? shadow_budget()->atlas_side : 0u;
+        set->atlas_side = set->tile_count ? shadow_tier()->budget.atlas_side : 0u;
         if (status == MOTECH_OK)
             status = lights_pack();
         if (status == MOTECH_OK)

@@ -254,8 +254,9 @@ typedef struct {
      * shade, and every other pass skips them. A level in its original light has none, and no body shades it. */
     size_t rig_count;
     /* The room_count lights after them are lamps whose light the baked walls hold already. They light bodies, and where a body
-     * stands in the way of one, its shadow takes that lamp's light off a wall again. In the row of a level light, flags holds
-     * how dark the shadows of its tiles are, from 0 to 1. */
+     * stands in the way of one, its shadow takes that lamp's light off a wall again. In a level with a light profile the last
+     * of them gives no light. It stands for all light on a body that has no tile of its own, and the strength of its tiles is
+     * the share that this light has of the whole. */
     size_t room_count;
     /* The preview_count rows after all lights shine on nothing. Each names the tile of one menu preview, which holds the light
      * of the preview's own light state off the preview itself. */

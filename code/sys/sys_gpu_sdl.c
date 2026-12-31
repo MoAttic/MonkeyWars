@@ -1597,8 +1597,8 @@ static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, siz
         const float side = (float)set->atlas_side;
         const SDL_GPUViewport viewport = {.x = tile->offset[0] * side,
                                           .y = tile->offset[1] * side,
-                                          .w = tile->scale[0] * side,
-                                          .h = tile->scale[1] * side,
+                                          .w = tile->scale * side,
+                                          .h = tile->scale * side,
                                           .min_depth = 0.0f,
                                           .max_depth = 1.0f};
         const SDL_Rect scissor = {(int)viewport.x, (int)viewport.y, (int)viewport.w, (int)viewport.h};

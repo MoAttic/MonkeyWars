@@ -292,14 +292,6 @@ typedef struct R_WeaponLight {
 void R_ModelWeaponLight(R_WeaponLight *out);
 
 /**
- * Says when the picture of the open frame is made. A shadow that moves from one light to another moves by the time between the
- * finished frames, so it takes as long at every frame rate. With no time said, none passes.
- * @param seconds Of the monotonic clock of the engine.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for a time that is not a number.
- */
-int R_ModelFrameTimeSet(double seconds);
-
-/**
  * Ends the draws of a frame: plans the shadow tiles of the bodies that were drawn and fills the lights that the passes
  * of the frame point at. Calling it again gives the same result.
  * @return MOTECH_OK, MOTECH_ERR_NOMEM, or the refusal of a light or of the shadow plan.

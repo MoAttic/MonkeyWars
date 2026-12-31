@@ -592,8 +592,8 @@ static bool draw_shadows(const R_CommandList *commands, const R_LightSet *set, S
     for (size_t t = 0; t < set->tile_count; ++t) {
         const MoTechShadowTile *tile = &set->tiles[t];
         /* The prologue turns clip space over, so row 0 of the atlas is its top on this device too. */
-        glViewport((GLint)(tile->offset[0] * side), (GLint)(tile->offset[1] * side), (GLsizei)(tile->scale[0] * side),
-                   (GLsizei)(tile->scale[1] * side));
+        glViewport((GLint)(tile->offset[0] * side), (GLint)(tile->offset[1] * side), (GLsizei)(tile->scale * side),
+                   (GLsizei)(tile->scale * side));
         for (size_t p = 0; p < commands->pass_count; ++p) {
             const R_Pass *body = &commands->passes[p];
             if (body->shadow_caster != 0 && body->has_mesh && body->shadow_caster == (uint32_t)tile->caster)

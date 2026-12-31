@@ -816,6 +816,64 @@ int main(int argc, char **argv) {
             free(pixels);
         }
     }
+    /* Two suns throw two shadows of one body, and each takes the light of its own sun times the strength of its tile. The second
+     * sun moves the shadow by 80 and up by 15, so there are points under both, under one and under none. What is wanted comes
+     * from MoTech's own reading of the tiles and from the shape of the triangle, so the shader has to agree with both. */
+    {
+        MoTechLight suns[2] = {slant, slant};
+        suns[0].intensity = 0.3f * 3.14159265f;
+        suns[1].intensity = 0.15f * 3.14159265f;
+        suns[1].direction = motech_vec3_normalize((MoTechVec3){-80.0f, 15.0f, -80.0f});
+        static const float strengths[3][2] = {{1.0f, 1.0f}, {1.0f, 0.5f}, {0.0f, 1.0f}};
+        static const struct {
+            float x, y;
+            bool held[2];
+            const char *what;
+        } spots[] = {{-55.0f, -15.0f, {false, false}, "no shadow lies beside both"},
+                     {-30.0f, -2.0f, {true, false}, "the shadow of the first sun leaves the light of the second"},
+                     {-30.0f, 37.0f, {false, true}, "the shadow of the second sun leaves the light of the first"},
+                     {-25.0f, 15.0f, {true, true}, "where they cross both take their own"}};
+        for (size_t i = 0; i < 3; ++i) {
+            const MoTechShadowRequest request = {.lights = suns, .casters = &triangle, .eyes = &eye, .light_count = 2,
+                                                 .caster_count = 1, .eye_count = 1,
+                                                 .budget = {.atlas_side = 2048, .tile_side_max = 256, .tile_side_min = 256,
+                                                            .tile_count = 4, .tiles_per_caster = 2, .throw_length = 300.0f}};
+            MoTechShadowPlan plan = {0};
+            MoTechLightRow rows[2];
+            check(motech_shadow_plan(&request, &plan) == MOTECH_OK && plan.tile_count == 2 && plan.left_out == 0,
+                  "each sun has a tile of the body");
+            for (uint32_t n = 0; n < 2; ++n) {
+                check(plan.tiles[n].light == (float)n && plan.tiles[n].strength == 1.0f, "and its whole shadow");
+                plan.tiles[n].strength = strengths[i][n];
+                check(motech_light_pack(&suns[n], n, NULL, &plan, &rows[n]) == MOTECH_OK, "a sun packs");
+            }
+            const R_LightSet pair = {.lights = rows, .light_count = 2, .world_light_count = 2, .tiles = plan.tiles,
+                                     .tile_count = plan.tile_count, .atlas_side = 2048, .rig_count = 2,
+                                     .rig_sky = {0.2f, 0.2f, 0.2f}, .rig_ground = {0.2f, 0.2f, 0.2f}, .rig_ceiling = 1.0f,
+                                     .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true,
+                                     .shadow_quality = R_SHADOW_HIGH};
+            R_BuildSetLights(&build, &pair);
+            rig_marks.on = rig_marks.casts = true;
+            check(motech_text_format(path, sizeof(path), "%s-two-shadows%zu.ppm", argv[1], i) == MOTECH_OK, "the frame path fits");
+            pixels = render(&build, shadow_trio, 3, R_TEXFILTER_HARDWARE, path, &w, &h);
+            rig_marks.on = rig_marks.casts = false;
+            for (size_t s = 0; pixels && s < sizeof spots / sizeof spots[0]; ++s) {
+                float light = 0.2f;
+                for (uint32_t n = 0; n < 2; ++n) {
+                    MoTechVec3 at;
+                    const bool inside = motech_shadow_project(&plan.tiles[n], (MoTechVec3){spots[s].x, spots[s].y, 0.0f},
+                                                              (MoTechVec3){0.0f, 0.0f, 1.0f}, &at);
+                    check(inside || !spots[s].held[n], "a point in a shadow lies in its tile");
+                    light += suns[n].intensity / 3.14159265f * -suns[n].direction.z *
+                             (spots[s].held[n] ? 1.0f - plan.tiles[n].strength : 1.0f);
+                }
+                const int want = (int)lroundf(0.4f * light * 255.0f);
+                expect_pixel(pixels, w, (unsigned)(128.0f + spots[s].x * 1.28f), (unsigned)(128.0f - spots[s].y * 1.28f), want,
+                             want, want, 3, spots[s].what);
+            }
+            free(pixels);
+        }
+    }
     /* A preview shades itself by the light in its colours. The light is 0.2 from all sides and 0.6 from the way of the sun, at a
      * cosine of 0.707: 0.624 in all. Where the body holds the sun off, the quad keeps 0.22 of 0.644 of its 0.4, which is 35. */
     {
@@ -1123,6 +1181,58 @@ int main(int argc, char **argv) {
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 153, 102, 51, 3, "a baked liquid keeps every channel of its colour");
         expect_pixel(pixels, w, 190, 128, 153, 102, 51, 3, "wherever it lies in the baked images");
+        free(pixels);
+    }
+    /* A baked wall of 0.5 that holds two suns of 0.16 and 0.10, and a body before it. Each sun's shadow takes that sun's light
+     * alone out of the bake. The rest of the light, 0.24 of the 0.5, has a tile of its own that lies where that of the first sun
+     * does: with a strength of 0.48 it takes 0.45 times that. */
+    {
+        static const float parts[2] = {0.16f, 0.10f};
+        const MoTechVec3 second = motech_vec3_normalize((MoTechVec3){-80.0f, 15.0f, -80.0f});
+        MoTechLight suns[3] = {slant, slant, slant};
+        suns[1].direction = second;
+        suns[0].intensity = parts[0] * 3.14159265f / -slant.direction.z;
+        suns[1].intensity = parts[1] * 3.14159265f / -second.z;
+        suns[2].intensity = 1.0e-6f;
+        const MoTechShadowRequest request = {.lights = suns, .casters = &triangle, .eyes = &eye, .light_count = 3,
+                                             .caster_count = 1, .eye_count = 1,
+                                             .budget = {.atlas_side = 2048, .tile_side_max = 256, .tile_side_min = 256,
+                                                        .tile_count = 4, .tiles_per_caster = 3, .throw_length = 300.0f}};
+        MoTechShadowPlan plan = {0};
+        MoTechLightRow rows[3];
+        check(motech_shadow_plan(&request, &plan) == MOTECH_OK && plan.tile_count == 3, "two suns and the rest have a tile");
+        plan.tiles[2].strength = 0.48f;
+        for (uint32_t n = 0; n < 3; ++n)
+            check(motech_light_pack(&suns[n], n, NULL, &plan, &rows[n]) == MOTECH_OK, "a light of the bake packs");
+        R_LightSet shaded_room = baked_room;
+        shaded_room.lights = rows;
+        shaded_room.light_count = shaded_room.world_light_count = shaded_room.room_count = 3;
+        shaded_room.tiles = plan.tiles;
+        shaded_room.tile_count = plan.tile_count;
+        shaded_room.atlas_side = 2048;
+        shaded_room.shadow_quality = R_SHADOW_HIGH;
+        shaded_room.bake_scale = 0.5f;
+        R_BuildSetLights(&build, &shaded_room);
+        rig_marks.on = rig_marks.baked = rig_marks.casts = true;
+        check(motech_text_format(path, sizeof(path), "%s-baked-shadows.ppm", argv[1]) == MOTECH_OK, "the frame path fits");
+        pixels = render(&build, shadow_trio, 3, R_TEXFILTER_HARDWARE, path, &w, &h);
+        rig_marks.on = rig_marks.baked = rig_marks.casts = false;
+        const struct {
+            float x, y, light;
+            const char *what;
+        } spots[] = {{-55.0f, -15.0f, 0.5f, "a baked wall keeps its light beside the shadows"},
+                     {-30.0f, -2.0f, 0.34f * (1.0f - 0.45f * 0.48f), "the first shadow takes its sun and its part of the rest"},
+                     {-30.0f, 37.0f, 0.4f, "the second takes its sun alone, however little that is"},
+                     {-25.0f, 15.0f, 0.24f * (1.0f - 0.45f * 0.48f), "and where they cross all of it goes"}};
+        for (size_t s = 0; pixels && s < sizeof spots / sizeof spots[0]; ++s) {
+            int want[3];
+            for (int k = 0; k < 3; ++k) {
+                const float linear_paint = powf((paint[k] + 0.055f) / 1.055f, 2.4f);
+                want[k] = (int)lroundf((1.055f * powf(linear_paint * spots[s].light, 1.0f / 2.4f) - 0.055f) * 255.0f);
+            }
+            expect_pixel(pixels, w, (unsigned)(128.0f + spots[s].x * 1.28f), (unsigned)(128.0f - spots[s].y * 1.28f), want[0],
+                         want[1], want[2], 3, spots[s].what);
+        }
         free(pixels);
     }
     R_BuildSetLights(&build, NULL);

@@ -68,7 +68,11 @@ the faces around it, by area. The first person weapon shows no map.
 Lit passes carry the frame's lights, the level's first, then the world's, then those of the viewmodel. A draw with
 `state.caster` belongs to that body. `R_ModelFrameFinish` puts a box around each body and has MoTech plan one shadow tile
 for each light and body. The device then draws the body's own triangles into the tile, so a shadow has the shape of the
-body on every tier. Low has an atlas of 512 texels a side, and under Dynamic one of 1024 with eight tiles.
+body on every tier. In a level with a light profile a body casts from each of the lamps that give it most, one on Low, two on
+Medium and three on High, and each shadow takes the light of its own lamp alone. One more tile stands for all the rest of the
+light on the body, and its shadow is as strong as that rest is bright. A lamp whose light falls behind that of the next one
+loses the strength of its shadow on the way there (MoTech's `strength`), and the rest takes it over, so nothing turns, moves
+or switches between lamps. Low has an atlas of 1024 texels a side with 16 tiles, the others one of 2048 with 36 and 64.
 
 Under Dynamic every body shades itself, pickups and menu previews too. The lookup steps along the normal without the relief of
 a normal map, or the bumps would speckle the body. A preview gets one light row of its own behind the lights of the frame

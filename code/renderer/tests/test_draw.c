@@ -391,7 +391,7 @@ int main(void) {
         const R_Draw *lp[1] = {&ld};
         const MoTechLightRow lamps[2] = {{.position = {0, 0, 1}, .inverse_range = 0.5f, .radiance = {1, 1, 1}},
                                          {.position = {4, 0, 1}, .inverse_range = 0.5f, .radiance = {1, 0, 0}}};
-        const MoTechShadowTile shades[1] = {{.scale = {1, 1}, .caster = 1}};
+        const MoTechShadowTile shades[1] = {{.scale = 1, .strength = 1, .caster = 1}};
         const R_LightSet light_set = {.lights = lamps, .light_count = 2, .world_light_count = 1, .tiles = shades,
                                       .tile_count = 1, .atlas_side = 64, .camera = {0, 0, 10}};
         R_CommandList ll = {0};

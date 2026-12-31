@@ -42,23 +42,7 @@ Runs natively on **Linux**, **Windows**, and **Android**.
 
 ## Install
 
-Get the file for your platform from the [releases page](https://github.com/MoAttic/MonkeyWars/releases).
-
-**Windows and Linux**
-
-1. Run the installer: the `.exe` on Windows or the `.run` on Linux.
-2. Select your *Turok: Rage Wars* cartridge copy when it asks.
-3. Launch MonkeyWars and adjust **Options** in the game.
-
-**Android**
-
-1. Install the single universal `.apk`.
-2. On first start, pick your *Turok: Rage Wars* ROM or ZIP archive in the file picker.
-3. When it has been checked and unpacked, adjust **Options** in the game.
-
-See [the ROM folder](docs/Launchers.md#the-rom-folder) for where your copy is kept.
-
-For project milestones, see [ROADMAP.md](ROADMAP.md). For building from source, see [docs/Building.md](docs/Building.md). For the fuzz programs, see [docs/Fuzzing.md](docs/Fuzzing.md).
+Head over to the [releases page](https://github.com/MoAttic/MonkeyWars/releases).
 
 ## License
 

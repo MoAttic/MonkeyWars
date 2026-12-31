@@ -27,7 +27,7 @@ enum { PACK_ROW_BACK = 1, PACK_ROW_TAB = 2, PACK_ROW_CELL = 100, PACK_ROW_STRIDE
 
 /** The most levels whose plans a build may ask for: the squares of two rows and the one in the bay.
  */
-enum { PACK_SCREEN_PLANS = 9 };
+enum { PACK_PLAN_LIMIT = 9 };
 
 /** Gives the row of the square of the shown entry nth of a part. */
 static inline int PackScreen_Cell(Pack_Part part, int nth) {
@@ -36,10 +36,10 @@ static inline int PackScreen_Cell(Pack_Part part, int nth) {
 
 /** What the game draws for the screen. */
 typedef struct PackScreenShown {
-    Pack_Part part;                    /* the part of the chosen entry */
-    int number;                        /* the pack character or weapon number, -1 for a level */
-    uint32_t plans[PACK_SCREEN_PLANS]; /* the levels on show that bring no picture and so show their
-                                          plan */
+    Pack_Part part;                  /* the part of the chosen entry */
+    int number;                      /* the pack character or weapon number, -1 for a level */
+    uint32_t plans[PACK_PLAN_LIMIT]; /* the levels on show that bring no picture and so show their
+                                        plan */
     int plan_count;
 } PackScreenShown;
 

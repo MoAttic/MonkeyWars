@@ -55,7 +55,7 @@ static int s_nth;                  /* which shown entry of it */
 static bool s_on_back;             /* the cursor stands on GO BACK */
 static int s_scroll[PACK_PART_COUNT];
 static uint32_t
-    s_plans[PACK_SCREEN_PLANS * 2]; /* the levels whose plan picture stands, 0 for a free place */
+    s_plans[PACK_PLAN_LIMIT * 2]; /* the levels whose plan picture stands, 0 for a free place */
 
 /** Finds the accepted pack of an id. */
 static const Pack_Additive *pack_of(const char *id) {
@@ -561,7 +561,7 @@ bool PackScreen_Shown(PackScreenShown *out) {
          ++slot) {
         const int nth = first + slot;
         const Pack_Arena *arena = &pack->arenas[Pack_PartAt(pack, PACK_PART_LEVELS, (size_t)nth)];
-        if (!arena->portrait[0] && out->plan_count < PACK_SCREEN_PLANS)
+        if (!arena->portrait[0] && out->plan_count < PACK_PLAN_LIMIT)
             out->plans[out->plan_count++] = arena->level;
     }
     return true;

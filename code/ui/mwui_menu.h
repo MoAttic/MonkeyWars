@@ -209,7 +209,6 @@ struct MwuiNode {
     int swipes;           /* a button: 1 makes a drag across it answer ADJUST by its way, right as a wheel up, in place of
                              its press. Each stretch as long as the button is wide is one answer */
     MwuiPress press;      /* a button: how it takes the pointer and a press */
-    float snap;           /* a row: how far past its edge the pointer takes it in design units, 0 for MWUI_POINTER_REACH */
     MwuiMark mark;        /* a mark: its shape */
     int done;             /* a mark: 1 for a stage that is finished, whose center is solid */
     int fits;             /* a label: 1 lets its words shrink as far as its box asks, for words of any length */
@@ -222,7 +221,8 @@ struct MwuiNode {
     int picks;            /* a choice: 1 for one that is picked and then confirmed, as a mode is. A primary press on its words or
                              on its graphic accepts it. 0 for one that is stepped through, which such a press turns on */
     int graphic_of;       /* a viewport or an image: the id of the choice that picks whose graphic it is, 0 for any other. The box
-                             is the bound of the graphic, also of a 3D model the game draws there */
+                             is the bound of the graphic. The scene narrows it to the room a 3D model in it turns in
+                             (UI_SceneModelBound) */
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its
                              children take */
     int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */
@@ -339,48 +339,61 @@ enum { MWUI_HIT_MAX_BOXES = 640 };
  * theme, or a quarter of a row too narrow for it, so that the track gives way and the words keep their size. */
 float mwui_slider_track(const MwuiTheme *theme, float scale, float row_w);
 
-/* The pointer boxes of the focusable boxes with an id, in tree order, for motech_pointer_hit and motech_pointer_step. A
+/* The pointer boxes of the focusable boxes with an id, in tree order, for motech_pointer_step. A
  * button and a text entry row are buttons, a slider keeps its track, a choice is a stepper and a tab selector is a tab. The
  * track of a slider is the right edge of its row less the theme's padding, as wide as mwui_slider_track, at scale window pixels per design
  * unit, and it is the whole row for a null theme. Returns the box count, or -1 for a missing argument, a scale not above zero
- * with a theme or a capacity too small. */
+ * with a theme, a capacity too small or two boxes of one id. */
 int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, MoTechPointerBox *out,
                        int capacity);
 
-/* The id of the focusable box under a point, deepest first, or 0 when none is. It reads motech_pointer_hit. */
+/* The id of the row whose box holds a point, the last of them in tree order, or 0 when none does. A greyed row over another one takes
+ * the point from it and answers 0. It has no grace: mwui_target_at has. */
 int mwui_hit(const MwuiBox *boxes, int count, float x, float y);
 
-/* How far past the edge of a row the pointer still takes it, and past the bound of the graphic of a choice that picks a press still
- * accepts it, in design units: a little more than a third of a row. */
+/* The one grace of the pointer in design units: how far past its edge the pointer still takes a row, an arrow, the words or the graphic
+ * of a choice and the track of a slider. */
 static constexpr float MWUI_POINTER_REACH = 6.0f;
 
-/* How far on each side of an arrow a press still counts as on it, in design units. */
-static constexpr float MWUI_ARROW_REACH = 8.0f;
+/* The room between the words of a row and its value or its track, in design units. */
+static constexpr float MWUI_ROW_GUTTER = 4.0f;
 
 /* The outlines of a selector under the pointer, in design units: the width of their line, and the room an arrow has inside its own. */
 static constexpr float MWUI_OUTLINE_LINE = 0.5f, MWUI_OUTLINE_ROOM = 2.0f;
 
-/* The id of the row the pointer takes at a point: the box under it as mwui_hit finds it, else the nearest focusable box with
- * an area within MWUI_POINTER_REACH, or within its own snap, at scale window pixels per design unit. A point on a disabled row takes nothing, so a
- * press on a greyed row never lands on its neighbour. 0 when no row is near or the scale is not above zero. */
-int mwui_reach(const MwuiBox *boxes, int count, float scale, float x, float y);
+/* The parts of a row the pointer can be on. STEP is all between the arrows of a selector that is stepped through. One that picks has
+ * PICK on its words and its graphic and GAP on the bare glass around them. TRACK is the track of a slider. NONE is any other row and the
+ * words of a slider. */
+typedef enum {
+    MWUI_PART_NONE = 0,
+    MWUI_PART_BACK,
+    MWUI_PART_STEP,
+    MWUI_PART_PICK,
+    MWUI_PART_GAP,
+    MWUI_PART_ON,
+    MWUI_PART_TRACK
+} MwuiPart;
+
+/* What the pointer is on: a row, 0 for none, and the part of it. */
+typedef struct {
+    int id;
+    MwuiPart part;
+} MwuiTarget;
+
+/* Finds what the pointer takes at a point. The clicks and the outlines under the pointer both ask this and nothing else.
+ * A box that holds the point comes first: the last row in tree order, and in it an arrow before the graphic behind it. With no box on the
+ * point, the one with the nearest edge takes it, in a straight line and up to MWUI_POINTER_REACH at scale window pixels per design unit.
+ * So two boxes share the room between them at its middle. The parts of a row compete in the same way. A greyed row competes as any other
+ * and takes nothing, so a press on it never lands on its neighbor. No row for a null theme or a scale not above zero. */
+MwuiTarget mwui_target_at(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, float x, float y);
 
 /* The place of an arrow of a tab selector: in the 4 by 10 shape of its picture, height tall in the middle of the row and one
  * pad off the edge of the row. It depends on the row alone, so the arrow stands still whatever the tab is called. */
 MwuiRect mwui_tab_arrow(const MwuiTheme *theme, float scale, MwuiRect row, float height, bool right);
 
-/* The parts of a choice or tab selector a press can land on. STEP is all between the arrows of one that is stepped through. One that
- * picks has PICK on its words and its graphic and GAP on the bare glass around them. NONE is for a row that is no selector. */
-typedef enum { MWUI_PART_NONE = 0, MWUI_PART_BACK, MWUI_PART_STEP, MWUI_PART_PICK, MWUI_PART_GAP, MWUI_PART_ON } MwuiPart;
-
-/* The box in which a press counts as on an arrow of a choice or tab selector: the arrow with MWUI_ARROW_REACH on every side, and all
- * to the edge of the row and as tall as the row for a tab selector. False for a row that is no focusable choice or tab selector or
- * that shows no such arrow. */
-bool mwui_arrow_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, bool right, MwuiRect *zone);
-
-/* The part of a choice or tab selector a point is on. The point is on the row or near it, and one over or under the row counts as on
- * its edge. An arrow comes before what it reaches over. */
-MwuiPart mwui_part_at(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, float x, float y);
+/* The box of an arrow of a choice or tab selector: its picture, and for a tab selector all from the arrow to the edge of the row and as
+ * tall as the row. False for a row that is no focusable choice or tab selector or that shows no such arrow. */
+bool mwui_arrow_box(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, bool right, MwuiRect *box);
 
 /* The focusable choice or tab selector a row is, or that a button over the middle of one names in turns_back. NULL for any other. */
 const MwuiBox *mwui_selector_of(const MwuiBox *boxes, int count, int id);

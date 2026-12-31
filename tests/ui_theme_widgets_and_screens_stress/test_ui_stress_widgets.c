@@ -259,19 +259,19 @@ static void layout_shapes(void) {
     const MwuiNode columns_on_box = {.kind = MWUI_VBOX, .columns = 2};
     check(mwui_layout(&columns_on_box, theme, view, 1.0f, boxes, BOXES) == -1, "columns on a box");
 
-    /* More rows than a hit reads answer none. */
+    /* Rows that share their ids answer none, as a click could mean any of them. */
     static MwuiNode groups[4];
     for (int i = 0; i < 4; ++i)
         groups[i] = (MwuiNode){.kind = MWUI_VBOX, .children = many, .child_count = 128};
     const MwuiNode crowd = {.kind = MWUI_HBOX, MWUI_CHILDREN(groups)};
     const int n = mwui_layout(&crowd, theme, view, 1.0f, boxes, BOXES);
     check(n == 517, "512 rows solve, got %d", n);
-    check(mwui_hit(boxes, n, 10.0f, 1.0f) == 0, "a list past the hit limit hits nothing");
+    check(mwui_hit(boxes, n, 10.0f, 1.0f) == 0, "a row that shares its id takes no point");
     MwuiNav nav = {0};
     MwuiAction out;
     const MoTechPointerEvent move = {.serial = 1, .kind = MOTECH_POINTER_MOVE, .point = {1, 1}};
     check(mwui_nav_pointer(&nav, boxes, n, theme, 1.0f, &move, &out) == MOTECH_ERR_INVALID,
-          "a pointer over too many boxes");
+          "and a page of such rows refuses the pointer");
 }
 
 /* Each float a node or a theme holds takes each hostile value: the solve answers a count or a

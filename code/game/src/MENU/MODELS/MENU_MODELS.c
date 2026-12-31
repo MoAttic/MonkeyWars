@@ -77,6 +77,7 @@ extern void Frontend_SetPreviewRotation(MenuModelItem *item, CVector3 rotation);
 extern void Frontend_SetPreviewRotationSpeed(MenuModelItem *item, CVector3 speed);
 extern void Preview_DrawMenuModelItem(MenuModelItem *item);
 extern void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t packKey, int32_t face);
+extern bool Preview_MenuModelBound(const MenuModelItem *item, MwuiRect *out);
 extern void Pools_ResetActorPools(void *, s32);
 extern void Player_InitializePlayerPool(void *, s32, s32);
 extern s32 Track_RequestTrackByKey(s32);
@@ -237,16 +238,28 @@ void Menu_DrawModelIn(MenuModelItem *item, MwuiRect page, float w, float h, Menu
  * Draws the model of a mode on a page of the match setup.
  * @param model The model, -1 for a mode with none, whose page has the faint head.
  * @param place Finds the picture of the menu camera that stands it on the page.
+ * @return True when it is drawn.
  */
-static void draw_head(int model, int (*place_of)(float, float, MwuiRect *)) {
+static bool draw_head(int model, int (*place_of)(float, float, MwuiRect *)) {
     uint32_t target_w = 0, target_h = 0;
     MwuiRect picture;
 
     Hud_TargetSize(&target_w, &target_h);
     const bool known = model >= 0 && model < MATCH_MODELS;
-    if (known && place_of((float)target_w, (float)target_h, &picture) == MOTECH_OK) { /* a target with no pixels shows none */
-        Menu_DrawModelIn(&s_heads[model], picture, (float)target_w, (float)target_h, (MenuModelLook){0}, false, false);
+    if (!known || place_of((float)target_w, (float)target_h, &picture) != MOTECH_OK) { /* a target with no pixels shows none */
+        return false;
     }
+    Menu_DrawModelIn(&s_heads[model], picture, (float)target_w, (float)target_h, (MenuModelLook){0}, false, false);
+    return true;
+}
+
+/** Draws the model of the mode page and tells the page the room it turns in, which a press accepts the mode on. */
+static void draw_mode(void) {
+    const int model = Match_StateGet()->mode.model;
+    UI_ModelBound bound = {.id = MATCH_ROW_MODE};
+    const bool drawn = draw_head(model, UI_MatchHeadPicture);
+    const bool stands = drawn && Preview_MenuModelBound(&s_heads[model], &bound.box);
+    UI_SceneModelBound(UI_LAYER_MENU, stands ? &bound : nullptr);
 }
 
 /** Draws the model of the mode in the lower window of the map page while RANDOM or GAUNTLET is chosen, as far as it has faded in. */
@@ -484,9 +497,9 @@ void Menu_DrawModels(void) {
         return;
     }
     if (top == MATCH_SCREEN_OPTIONS) {
-        draw_head(Match_StateGet()->options.model, UI_MatchBayHeadPicture);
+        (void)draw_head(Match_StateGet()->options.model, UI_MatchBayHeadPicture);
     } else if (top == MATCH_SCREEN_MODE) {
-        draw_head(Match_StateGet()->mode.model, UI_MatchHeadPicture);
+        draw_mode();
     } else if (top == MATCH_SCREEN_MAPS) {
         draw_emblem();
     }

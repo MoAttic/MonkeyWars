@@ -27,6 +27,15 @@
  */
 
 /**
+ * The room the 3D model of a choice turns in.
+ * @behavior Names the choice, 0 for none, and the box of the model as shares of the target, whatever way the model has turned.
+ */
+typedef struct UI_ModelBound {
+    int id;
+    MwuiRect box;
+} UI_ModelBound;
+
+/**
  * The scene.
  * @behavior Names the tree, the theme, the surface the theme is laid for and the words and levels of the rows.
  * @invariant The tree, the theme and the type outlive the scene. design_w and design_h are above zero. backdrop is one of
@@ -47,6 +56,8 @@ typedef struct UI_Scene {
     void *user;
     /* The screen type, which names how the scene comes and goes and what it sounds. */
     const UI_ScreenType *type;
+    /* Where the game last drew the model of a choice of the scene. UI_SceneModelBound sets it and an update of the scene keeps it. */
+    UI_ModelBound model;
 } UI_Scene;
 
 /**
@@ -328,8 +339,9 @@ bool UI_SceneTrack(int id, float *x0, float *x1);
 /**
  * One node of a solved scene that carries an id.
  * @behavior Names the id, the kind, whether focus can reach it, its rectangle as fractions of the window and whether it is a
- * button that takes wheels, and how it takes a press. back and on are the boxes in which a press counts as on the left and the right
- * arrow of a choice or tab, as fractions of the window and all 0 for a row that shows no such arrow. picks tells a choice whose words
+ * button that takes wheels, and how it takes a press. back and on are the boxes of the left and the right arrow of a choice or tab
+ * (mwui_arrow_box), as fractions of the window and all 0 for a row that shows no such arrow. The pointer takes them with the grace of
+ * mwui_target_at. picks tells a choice whose words
  * and graphic accept it from one that is stepped through.
  * @invariant Only nodes with an id above zero are listed.
  */
@@ -399,6 +411,16 @@ void UI_SceneSetWorld(bool live);
  * @invariant Starts false.
  */
 void UI_SceneArenaWaits(bool waits);
+
+/**
+ * Tells the scene of a layer where the game draws the 3D model of a choice.
+ * @behavior The graphic of that choice (MwuiNode.graphic_of) counts for the pointer in the part of its viewport the model turns in. With
+ *           no model it is the whole viewport. Clicks and outlines both read it. A new scene starts with none.
+ * @param layer The layer.
+ * @param model The model, or nullptr for none.
+ * @invariant Changes nothing for a layer out of range.
+ */
+void UI_SceneModelBound(int layer, const UI_ModelBound *model);
 
 /**
  * Draws the scenes.

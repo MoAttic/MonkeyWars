@@ -280,6 +280,17 @@ void UI_SceneArenaWaits(bool waits) {
 }
 
 /**
+ * Takes the room the model of a choice turns in.
+ *
+ * @param layer Not read.
+ * @param model Not read.
+ */
+void UI_SceneModelBound(int layer, const UI_ModelBound *model) {
+    (void)layer;
+    (void)model;
+}
+
+/**
  * Gives the match setup the menus and the game share.
  *
  * @return The state, never null.

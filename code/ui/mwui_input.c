@@ -173,9 +173,9 @@ static MwuiAction click_on(MwuiNav *nav, const MwuiBox *boxes, int count, int id
     return act(picked ? MWUI_ACT_FOCUS : MWUI_ACT_ACTIVATE, id, 0);
 }
 
-void mwui_nav_follow(MwuiNav *nav, const MwuiBox *boxes, int count, float scale)
+void mwui_nav_follow(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale)
 {
-    const int id = nav->pointing ? mwui_reach(boxes, count, scale, nav->x, nav->y) : 0;
+    const int id = nav->pointing ? mwui_target_at(boxes, count, theme, scale, nav->x, nav->y).id : 0;
     nav->marked = takes_focus(boxes, count, id) ? 0 : id;
 }
 
@@ -194,14 +194,14 @@ void mwui_nav_rest(MwuiNav *nav)
  * @param boxes the solved boxes
  * @param count the box count
  * @param event the event
- * @param scale window pixels per design unit
+ * @param id the row the event is on, 0 for none
  */
-static void point_at(MwuiNav *nav, const MwuiBox *boxes, int count, const MoTechPointerEvent *event, float scale)
+static void point_at(MwuiNav *nav, const MwuiBox *boxes, int count, const MoTechPointerEvent *event, int id)
 {
     nav->pointing = true;
     nav->x = event->point.x;
     nav->y = event->point.y;
-    mwui_nav_follow(nav, boxes, count, scale);
+    nav->marked = takes_focus(boxes, count, id) ? 0 : id;
 }
 
 /**
@@ -255,9 +255,6 @@ static MwuiAction told(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiAction
     return action;
 }
 
-/** How far left of its track a press still takes a slider, in design units: the gap to the words of its level. */
-static constexpr float TRACK_REACH = 4.0f;
-
 /**
  * Finds the pointer box of a row.
  * @param solved the pointer boxes
@@ -289,24 +286,16 @@ static float hold_inside(float value, float from, float length)
 /**
  * Moves the point of an event onto the row that takes it, so a pointer in a gap or just past an edge counts as on the row, and
  * a press just beside a track as on its end.
- * @param boxes the solved boxes
- * @param count the box count
- * @param solved the pointer boxes of them
- * @param solved_count the count of those
- * @param scale window pixels per design unit
+ * @param box the pointer box of the row
+ * @param part the part of the row the event is on
  * @param event the event, whose point moves
  */
-static void aim(const MwuiBox *boxes, int count, const MoTechPointerBox *solved, int solved_count, float scale,
-                MoTechPointerEvent *event)
+static void aim(const MoTechPointerBox *box, MwuiPart part, MoTechPointerEvent *event)
 {
-    const MoTechPointerBox *box =
-        solved_box(solved, solved_count, mwui_reach(boxes, count, scale, event->point.x, event->point.y));
-    if (!box)
-        return;
     const float x = event->point.x;
     event->point.x = hold_inside(x, box->rect.x, box->rect.w);
     event->point.y = hold_inside(event->point.y, box->rect.y, box->rect.h);
-    if (box->kind == MOTECH_POINTER_SLIDER && event->kind == MOTECH_POINTER_PRESS && x >= box->track.x - TRACK_REACH * scale)
+    if (part == MWUI_PART_TRACK && event->kind == MOTECH_POINTER_PRESS)
         event->point.x = hold_inside(x, box->track.x, box->track.w);
 }
 
@@ -335,21 +324,21 @@ static bool on_name(const MwuiBox *boxes, int count, const MwuiTheme *theme, flo
  * @param count the box count
  * @param theme the theme
  * @param scale window pixels per design unit
- * @param id the row
+ * @param on the row and the part of it that is pressed
  * @param at the pressed point, on the row or near it
  * @return the action
  */
-static MwuiAction press_selector(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id,
+static MwuiAction press_selector(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, MwuiTarget on,
                                  MoTechPointerPoint at)
 {
-    const MwuiPart part = mwui_part_at(boxes, count, theme, scale, id, at.x, at.y);
-    if (part == MWUI_PART_PICK || on_name(boxes, count, theme, scale, id, at))
+    const int id = on.id;
+    if (on.part == MWUI_PART_PICK || on_name(boxes, count, theme, scale, id, at))
         return click_on(nav, boxes, count, id);
     const bool moves = id != nav->focus;
     press_on(nav, id);
-    if (part == MWUI_PART_GAP)
+    if (on.part == MWUI_PART_GAP)
         return act(moves ? MWUI_ACT_FOCUS : MWUI_ACT_NONE, id, 0);
-    return act(MWUI_ACT_ADJUST, id, part == MWUI_PART_BACK ? -1 : 1);
+    return act(MWUI_ACT_ADJUST, id, on.part == MWUI_PART_BACK ? -1 : 1);
 }
 
 /**
@@ -369,26 +358,31 @@ static void follow_drag(MwuiNav *nav, const MoTechPointerEvent *event, MoTechPoi
 }
 
 /**
- * Steps the pointer stream with the event on the row that takes it.
+ * Steps the pointer stream with the event on the row that takes it. The stream sees that row alone, so no other one that lies there
+ * can take the event from it.
  * @param nav the navigation
- * @param boxes the solved boxes
- * @param count the box count
- * @param solved the pointer boxes of them
- * @param solved_count the count of those
- * @param scale window pixels per design unit
+ * @param solved the pointer boxes of the page
+ * @param count the count of them
+ * @param on the row and the part of it the event is on
  * @param event the event
  * @param gesture receives what the event made
  * @return the status of motech_pointer_step
  */
-static int step_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MoTechPointerBox *solved, int solved_count,
-                        float scale, const MoTechPointerEvent *event, MoTechPointerGesture *gesture)
+static int step_pointer(MwuiNav *nav, const MoTechPointerBox *solved, int count, MwuiTarget on, const MoTechPointerEvent *event,
+                        MoTechPointerGesture *gesture)
 {
     MoTechPointerEvent aimed = *event;
     /* A drag follows its slider wherever the pointer goes. */
     const bool follows = nav->dragging && event->kind == MOTECH_POINTER_MOVE;
-    if (event->kind != MOTECH_POINTER_BACK && !follows)
-        aim(boxes, count, solved, solved_count, scale, &aimed);
-    const int status = motech_pointer_step(&nav->pointer, solved, (size_t)solved_count, &aimed, gesture);
+    const MoTechPointerBox *seen = solved;
+    size_t boxes = (size_t)count;
+    if (!follows) {
+        seen = solved_box(solved, count, on.id);
+        boxes = seen ? 1 : 0;
+    }
+    if (seen && !follows && event->kind != MOTECH_POINTER_BACK)
+        aim(seen, on.part, &aimed);
+    const int status = motech_pointer_step(&nav->pointer, seen, boxes, &aimed, gesture);
     if (status == MOTECH_OK || status == MOTECH_ERR_NOT_FOUND)
         follow_drag(nav, event, gesture->kind, status);
     return status;
@@ -400,17 +394,16 @@ static int step_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MoT
  * @param nav the navigation
  * @param boxes the solved boxes
  * @param count the box count
- * @param scale window pixels per design unit
+ * @param id the row the event is on, 0 for none
  * @param event the event
  * @param out receives the turn, unchanged for none
  * @return true for an event the swipe took, which the pointer stream does not see
  */
-static bool follow_swipe(MwuiNav *nav, const MwuiBox *boxes, int count, float scale, const MoTechPointerEvent *event,
-                         MwuiAction *out)
+static bool follow_swipe(MwuiNav *nav, const MwuiBox *boxes, int count, int id, const MoTechPointerEvent *event, MwuiAction *out)
 {
     const bool primary = event->button == MOTECH_POINTER_PRIMARY;
     if (event->kind == MOTECH_POINTER_PRESS && primary) {
-        const MwuiBox *box = find(boxes, count, mwui_reach(boxes, count, scale, event->point.x, event->point.y));
+        const MwuiBox *box = find(boxes, count, id);
         nav->swipe_id = box && box->node->swipes ? box->node->id : 0;
         nav->swipe_from = event->point.x;
         nav->swipe_step = box ? box->rect.x1 - box->rect.x0 : 0.0f;
@@ -465,19 +458,15 @@ static bool takes_sides(MwuiKind kind)
  * @param nav the navigation
  * @param boxes the solved boxes
  * @param count the box count
- * @param theme the theme
- * @param scale window pixels per design unit
- * @param at where the pointer is
+ * @param on the row and the part of it the pointer is on
  * @return the action
  */
-static MwuiAction secondary_on(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale,
-                               MoTechPointerPoint at)
+static MwuiAction secondary_on(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiTarget on)
 {
-    const int id = mwui_reach(boxes, count, scale, at.x, at.y);
-    const MwuiBox *row = find(boxes, count, id);
+    const MwuiBox *row = find(boxes, count, on.id);
     if (!row)
         return act(MWUI_ACT_BACK, 0, 0);
-    if (mwui_part_at(boxes, count, theme, scale, id, at.x, at.y) == MWUI_PART_ON)
+    if (on.part == MWUI_PART_ON)
         return act(MWUI_ACT_NONE, 0, 0);
     if (row->node->kind == MWUI_BUTTON && row->node->turns_back != 0) {
         row = find(boxes, count, row->node->turns_back);
@@ -501,12 +490,13 @@ static MwuiAction secondary_on(MwuiNav *nav, const MwuiBox *boxes, int count, co
  * @param scale window pixels per design unit
  * @param solved the pointer boxes of them
  * @param solved_count the count of those
+ * @param on the row and the part of it the event is on
  * @param event the event
  * @param gesture what the event made
  * @param out receives the action, unchanged for none
  */
 static void answer_gesture(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale,
-                           const MoTechPointerBox *solved, int solved_count, const MoTechPointerEvent *event,
+                           const MoTechPointerBox *solved, int solved_count, MwuiTarget on, const MoTechPointerEvent *event,
                            const MoTechPointerGesture *gesture, MwuiAction *out)
 {
     const int id = (int)gesture->id;
@@ -526,7 +516,7 @@ static void answer_gesture(MwuiNav *nav, const MwuiBox *boxes, int count, const 
         out->level = level_of(solved_box(solved, solved_count, id), event->point.x, gesture->fraction);
         break;
     case MOTECH_GESTURE_TURN:
-        *out = press_selector(nav, boxes, count, theme, scale, id, event->point);
+        *out = press_selector(nav, boxes, count, theme, scale, on, event->point);
         break;
     case MOTECH_GESTURE_WHEEL_TURN:
         wheel_on(nav, id, focuses);
@@ -534,7 +524,7 @@ static void answer_gesture(MwuiNav *nav, const MwuiBox *boxes, int count, const 
             *out = act(MWUI_ACT_ADJUST, id, gesture->turn);
         break;
     case MOTECH_GESTURE_BACK:
-        *out = secondary_on(nav, boxes, count, theme, scale, event->point);
+        *out = secondary_on(nav, boxes, count, on);
         break;
     }
 }
@@ -572,16 +562,17 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
     const int n = mwui_pointer_boxes(boxes, count, theme, scale, solved, MWUI_POINTER_MAX_BOXES);
     if (n < 0)
         return MOTECH_ERR_INVALID;
-    if (follow_swipe(nav, boxes, count, scale, event, out)) {
+    const MwuiTarget on = mwui_target_at(boxes, count, theme, scale, event->point.x, event->point.y);
+    if (follow_swipe(nav, boxes, count, on.id, event, out)) {
         *out = told(nav, boxes, count, *out);
         return MOTECH_OK;
     }
     MoTechPointerGesture gesture = {0};
-    const int status = step_pointer(nav, boxes, count, solved, n, scale, event, &gesture);
+    const int status = step_pointer(nav, solved, n, on, event, &gesture);
     if (status != MOTECH_OK)
         return status;
-    point_at(nav, boxes, count, event, scale);
-    answer_gesture(nav, boxes, count, theme, scale, solved, n, event, &gesture, out);
+    point_at(nav, boxes, count, event, on.id);
+    answer_gesture(nav, boxes, count, theme, scale, solved, n, on, event, &gesture, out);
     if (scrolls_page(boxes, count, event, (int)gesture.id))
         *out = act(MWUI_ACT_PAGE, nav->focus, event->wheel > 0 ? -1 : 1);
     *out = told(nav, boxes, count, *out);

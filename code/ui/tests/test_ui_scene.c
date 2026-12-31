@@ -2234,6 +2234,66 @@ static void check_hover_outlines(const MwuiTheme *theme, const UI_Assets *assets
     UI_SceneClearAll();
 }
 
+/**
+ * Presses a point of a page of the size of its design and tells whether that accepted a row.
+ * @param theme the theme
+ * @param x the point across in pixels of the design
+ * @param y the point down
+ * @param id the row
+ * @return true when the press activated it
+ */
+static bool press_accepts(const MwuiTheme *theme, float x, float y, int id)
+{
+    static uint64_t serial = 1u << 25u;
+    MwuiAction action;
+    const MoTechPointerEvent press = {.serial = ++serial, .kind = MOTECH_POINTER_PRESS, .point = {x, y}};
+    Test_Check(UI_ScenePointer(&press, theme->design_w, theme->design_h, &action) == MOTECH_OK, "a press on the page is read");
+    return action.kind == MWUI_ACT_ACTIVATE && action.id == id;
+}
+
+/**
+ * Checks that a choice accepts a press where the 3D model in its viewport turns, with the grace of every part, and not on the rest of
+ * the viewport. A model that reaches past its viewport counts for the part inside it.
+ * @param theme the theme
+ */
+static void check_model_bound(const MwuiTheme *theme)
+{
+    enum { ROW = 431 };
+    static const MwuiNode nodes[] = {{.kind = MWUI_CHOICE, .id = ROW, .bare = 1, .picks = 1, .cells = {40, 20, 200, 160}},
+                                     {.kind = MWUI_VIEWPORT, .graphic_of = ROW, .cells = {90, 40, 100, 100}}};
+    static const MwuiNode root = {.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
+    const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                            .design_h = theme->design_h, .focus_id = ROW, .text = words};
+    const float w = theme->design_w, h = theme->design_h, in = MWUI_POINTER_REACH - 0.5f, out = MWUI_POINTER_REACH + 0.5f;
+    const MwuiRect view = mwui_page_box((MwuiRect){0.0f, 0.0f, w, h}, nodes[1].cells);
+    const float y = 0.5f * (view.y0 + view.y1), left = view.x0 + 40.0f, right = view.x0 + 60.0f;
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page of a choice with a model sets");
+    Test_Check(press_accepts(theme, view.x0 + 1.0f, y, ROW), "with no model the whole viewport accepts");
+    UI_ModelBound model = {.id = ROW, .box = {left / w, view.y0 / h - 1.0f, right / w, (view.y1 - 20.0f) / h}};
+    UI_SceneModelBound(UI_LAYER_MENU, &model);
+    for (int updated = 0; updated < 2; ++updated) {
+        Test_Check(press_accepts(theme, 0.5f * (left + right), y, ROW) && press_accepts(theme, left - in, y, ROW) &&
+                       press_accepts(theme, right + in, y, ROW),
+                   "a press on the model or near it accepts");
+        Test_Check(!press_accepts(theme, left - out, y, ROW) && !press_accepts(theme, right + out, y, ROW) &&
+                       !press_accepts(theme, left + 1.0f, view.y1 - 20.0f + out, ROW),
+                   "and one on the bare rest of the viewport does not");
+        Test_Check(press_accepts(theme, left + 1.0f, view.y0 - in, ROW) && !press_accepts(theme, left + 1.0f, view.y0 - out, ROW),
+                   "a model that reaches past the viewport ends with it");
+        Test_Check(UI_SceneUpdate(UI_LAYER_MENU, &scene), "the page builds again and keeps the model");
+    }
+    model.id = ROW + 1;
+    UI_SceneModelBound(UI_LAYER_MENU, &model);
+    Test_Check(press_accepts(theme, view.x0 + 1.0f, y, ROW), "the model of another choice changes nothing");
+    model.id = ROW;
+    UI_SceneModelBound(UI_LAYER_MENU, &model);
+    UI_SceneModelBound(UI_LAYER_MENU, nullptr);
+    UI_SceneModelBound(UI_LAYER_COUNT, &model);
+    Test_Check(press_accepts(theme, view.x0 + 1.0f, y, ROW), "and a page with no model has its whole viewport again");
+    UI_SceneClearAll();
+}
+
 /** The parts of the highlight of one row as they were drawn, and the box they fill. */
 typedef struct Light {
     Draw part[96];
@@ -4312,6 +4372,7 @@ int main(void)
     UI_SceneClearAll();
 
     check_hover_outlines(theme, assets, &api);
+    check_model_bound(theme);
     keycap_page(assets, &api);
 
     UI_AssetsFree(assets);

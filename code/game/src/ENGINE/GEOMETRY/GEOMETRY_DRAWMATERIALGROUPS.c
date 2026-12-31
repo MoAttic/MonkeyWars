@@ -129,26 +129,28 @@ void Geometry_ModelKeyRegisterIndexedResource(uint32_t key, int32_t resource_key
 }
 
 /**
- * Queues a model by object index: finds the model resource of the index and variant, registers its key and queues the
- * draw in the given texture variation.
+ * Finds the model resource of an object index and variant and registers its key.
+ * @param modelIndex The object index.
+ * @param textures The variant, counted on past the last one from the first.
+ * @param direct Non zero to load it at once.
+ * @return The resource, locked, or null while it is not there.
  */
-void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 textures, s32 variation, s32 direct) {
+static s32 **request_model(s32 modelIndex, s32 textures, s32 direct) {
     s32 *modelVariantTable;
     s32 modelResourceSize;
     s32 **objectIndexResource;
-    s32 **resource;
     s32 modelResourceKey;
     s32 directoryEntryResult;
     void **modelIndexResource;
     s32 modelVariantCount;
     objectIndexResource = (s32 **)Cache_RequestResource(0, (u32)modelIndex, (u32)modelIndex, 24, 0, 0, 0, s_simpObjectIndexText, 1);
     if (objectIndexResource == 0)
-        return;
+        return NULL;
     directoryEntryResult = GetDirectoryEntry(((s32 *)(*(void * *)objectIndexResource)), modelIndex, 1);
     Cache_UnlockResource(0, (void *)objectIndexResource);
     modelIndexResource = Cache_RequestWordCountedResource(0, (void **) &modelVariantTable, directoryEntryResult, &s_simpModelsIndexText, 1);
     if (modelIndexResource == 0)
-        return;
+        return NULL;
     modelVariantCount = *modelVariantTable;
     if (modelVariantCount <= 0 || textures < 0)
         G_Fatal("Geometry_QueueModelById: model %d has %d variants, asked for %d", modelIndex, modelVariantCount, textures);
@@ -156,7 +158,23 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
     modelResourceKey = LocatePackSection(modelVariantTable, directoryEntryResult, (s32)variantIndex, &modelResourceSize);
     Cache_UnlockResource(0, (void *)modelIndexResource);
     Geometry_ModelKeyRegisterIndexedVariant((uint32_t)modelResourceKey, modelIndex, variantIndex);
-    resource = (s32 **)Cache_RequestResource(0, (u32)modelResourceKey,(u32)modelResourceKey, (u32)modelResourceSize, 0, 0, (void *)&Geometry_ExpandModelWithSentinel, s_simpModelText, (u32)direct);
+    return (s32 **)Cache_RequestResource(0, (u32)modelResourceKey,(u32)modelResourceKey, (u32)modelResourceSize, 0, 0, (void *)&Geometry_ExpandModelWithSentinel, s_simpModelText, (u32)direct);
+}
+
+const Pack_Model *Geometry_DirectModel(s32 modelIndex) {
+    s32 **resource = request_model(modelIndex, 0, 1);
+    if (resource == NULL)
+        return NULL;
+    const Pack_Model *model = Geometry_ModelPack(Geometry_ModelBlockKey(*resource));
+    Cache_UnlockResource(0, (void *)resource);
+    return model;
+}
+
+/**
+ * Queues a model by object index in the given texture variation.
+ */
+void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 textures, s32 variation, s32 direct) {
+    s32 **resource = request_model(modelIndex, textures, direct);
     if (resource != 0) {
         /* A model that is asked for directly is a sign, a shield or a picture of the menu and no body of the level, so it casts nothing there. */
         Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights, NULL, variation, false,

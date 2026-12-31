@@ -168,6 +168,26 @@ static int drop_waited(MwuiBox *boxes, int n)
 }
 
 /**
+ * Narrows the graphic of a choice to the part of its viewport the 3D model in it turns in.
+ * @param boxes the solved boxes
+ * @param n the box count
+ * @param model the model, with id 0 for none
+ * @param target_w the target w
+ * @param target_h the target h
+ */
+static void narrow_graphic(MwuiBox *boxes, int n, const UI_ModelBound *model, float target_w, float target_h)
+{
+    for (int i = 0; model->id != 0 && i < n; ++i) {
+        const MwuiNode *node = boxes[i].node;
+        if (node->kind != MWUI_VIEWPORT || node->graphic_of != model->id)
+            continue;
+        const MwuiRect view = boxes[i].rect, box = model->box;
+        boxes[i].rect = (MwuiRect){fmaxf(view.x0, box.x0 * target_w), fmaxf(view.y0, box.y0 * target_h),
+                                   fminf(view.x1, box.x1 * target_w), fminf(view.y1, box.y1 * target_h)};
+    }
+}
+
+/**
  * Solves the scene for a target at its full size, centred.
  * @return 1 for a solved tree, -1 for a tree that does not solve
  * @param scene the scene
@@ -199,6 +219,7 @@ static int solve_scene(const UI_Scene *scene, float target_w, float target_h, Mw
     if (n < 0)
         return -1;
     *count = drop_waited(boxes, n);
+    narrow_graphic(boxes, *count, &scene->model, target_w, target_h);
     *scale_out = scale;
     return 1;
 }
@@ -622,7 +643,9 @@ bool UI_SceneUpdate(int layer, const UI_Scene *scene)
     if (ok && l->queued) {
         l->next = *scene;
     } else if (ok) {
+        const UI_ModelBound model = l->scene.model;
         l->scene = *scene;
+        l->scene.model = model;
         l->nav.focus = scene->focus_id;
         MwuiBox boxes[UI_SCENE_MAX_BOXES];
         int n = 0;
@@ -630,7 +653,7 @@ bool UI_SceneUpdate(int layer, const UI_Scene *scene)
         const bool sized = g_target_w > 0.0f && g_target_h > 0.0f;
         l->nav.marked = 0;
         if (sized && l->nav.pointing && solve_scene(&l->scene, g_target_w, g_target_h, boxes, &n, &scale) == 1)
-            mwui_nav_follow(&l->nav, boxes, n, scale);
+            mwui_nav_follow(&l->nav, boxes, n, l->scene.theme, scale);
     }
     pthread_mutex_unlock(&g_lock);
     return ok;
@@ -1226,7 +1249,7 @@ int UI_SceneHitAt(float window_x, float window_y)
     const int top = top_locked();
     if (top >= 0 && g_target_w > 0.0f &&
         solve_scene(&g_layer[top].scene, g_target_w, g_target_h, boxes, &n, &scale) == 1)
-        id = mwui_reach(boxes, n, scale, window_x * g_target_w, window_y * g_target_h);
+        id = mwui_target_at(boxes, n, g_layer[top].scene.theme, scale, window_x * g_target_w, window_y * g_target_h).id;
     pthread_mutex_unlock(&g_lock);
     return id;
 }
@@ -1266,21 +1289,21 @@ bool UI_SceneTrack(int id, float *x0, float *x1)
 }
 
 /**
- * Finds the zone of an arrow of a row as fractions of the target. The lock is held.
+ * Finds the box of an arrow of a row as fractions of the target. The lock is held.
  * @param boxes the solved boxes
  * @param n the box count
  * @param theme the theme
  * @param scale the scale
  * @param box the row
  * @param right true for its right arrow
- * @return the zone, all 0 for a row that shows no such arrow
+ * @return the box, all 0 for a row that shows no such arrow
  */
-static MwuiRect zone_share(const MwuiBox *boxes, int n, const MwuiTheme *theme, float scale, const MwuiBox *box, bool right)
+static MwuiRect arrow_share(const MwuiBox *boxes, int n, const MwuiTheme *theme, float scale, const MwuiBox *box, bool right)
 {
-    MwuiRect zone;
-    if (!box->focusable || !mwui_arrow_zone(boxes, n, theme, scale, box->node->id, right, &zone))
+    MwuiRect arrow;
+    if (!box->focusable || !mwui_arrow_box(boxes, n, theme, scale, box->node->id, right, &arrow))
         return (MwuiRect){0.0f, 0.0f, 0.0f, 0.0f};
-    return (MwuiRect){zone.x0 / g_target_w, zone.y0 / g_target_h, zone.x1 / g_target_w, zone.y1 / g_target_h};
+    return (MwuiRect){arrow.x0 / g_target_w, arrow.y0 / g_target_h, arrow.x1 / g_target_w, arrow.y1 / g_target_h};
 }
 
 /**
@@ -1320,8 +1343,8 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
                                             .focusable = boxes[i].focusable != 0,
                                             .wheels = boxes[i].node->wheels != 0,
                                             .press = boxes[i].node->press,
-                                            .back = zone_share(boxes, n, theme, scale, &boxes[i], false),
-                                            .on = zone_share(boxes, n, theme, scale, &boxes[i], true),
+                                            .back = arrow_share(boxes, n, theme, scale, &boxes[i], false),
+                                            .on = arrow_share(boxes, n, theme, scale, &boxes[i], true),
                                             .picks = boxes[i].node->picks != 0};
             }
         }
@@ -1414,6 +1437,15 @@ void UI_SceneArenaWaits(bool waits)
     if (waits)
         g_arena_age = 0.0f;
     g_arena_waits = waits;
+}
+
+void UI_SceneModelBound(int layer, const UI_ModelBound *model)
+{
+    if (!layer_known(layer))
+        return;
+    pthread_mutex_lock(&g_lock);
+    g_layer[layer].scene.model = model ? *model : (UI_ModelBound){.id = 0};
+    pthread_mutex_unlock(&g_lock);
 }
 
 /**
@@ -2839,7 +2871,7 @@ static void place_words(const Paint *paint, const MwuiBox *box, RowWords *words,
     words->y1 = rc.y1 - inset;
     words->x0 = rc.x0 + pad;
     words->x1 = rc.x1 - pad;
-    words->gutter = words->row ? 4.0f * scale : 0.0f;
+    words->gutter = words->row ? MWUI_ROW_GUTTER * scale : 0.0f;
     for (int right = 0; right < 2; ++right)
         words->arrow[right] = mwui_tab_arrow(theme, scale, rc, words->y1 - words->y0, right != 0);
 }
@@ -3449,18 +3481,17 @@ static int draw_pointed(const Paint *paint, const MoTechRendererApi *r, const Mw
     const Frame *frame = paint->frame;
     if (!frame->pointed || doors_slide(frame))
         return MOTECH_OK;
-    const int id = mwui_reach(boxes, n, paint->scale, frame->x, frame->y);
-    const MwuiBox *row = mwui_selector_of(boxes, n, id);
+    const MwuiTarget on = mwui_target_at(boxes, n, paint->scene->theme, paint->scale, frame->x, frame->y);
+    const MwuiBox *row = mwui_selector_of(boxes, n, on.id);
     MwuiRect arrow[2];
     const int found = row ? find_arrows(paint, boxes, n, row, arrow) : 0;
     if (found <= 0)
         return found;
     const int status = draw_outline(paint, r, row->rect);
-    const MwuiPart part = mwui_part_at(boxes, n, paint->scene->theme, paint->scale, id, frame->x, frame->y);
-    const bool on_arrow = part == MWUI_PART_BACK || part == MWUI_PART_ON;
+    const bool on_arrow = on.part == MWUI_PART_BACK || on.part == MWUI_PART_ON;
     if (status != MOTECH_OK || !on_arrow)
         return status;
-    return draw_outline(paint, r, mwui_arrow_outline(row->rect, arrow[part == MWUI_PART_ON], paint->scale));
+    return draw_outline(paint, r, mwui_arrow_outline(row->rect, arrow[on.part == MWUI_PART_ON], paint->scale));
 }
 
 /**

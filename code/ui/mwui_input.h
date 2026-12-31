@@ -72,7 +72,7 @@ int mwui_nav_take_events(MwuiNav *nav);
 enum { MWUI_POINTER_MAX_BOXES = MWUI_HIT_MAX_BOXES };
 
 /* Finds the row under the pointer again, after the rows moved under it. A keyboard or a pad marks no row. */
-void mwui_nav_follow(MwuiNav *nav, const MwuiBox *boxes, int count, float scale);
+void mwui_nav_follow(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale);
 
 /* Drops the pointer, for a pad that took over from it: no row is marked, and the row under a resting pointer takes the focus
  * again only when the pointer moves. A null nav does nothing. */
@@ -91,7 +91,7 @@ void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count);
 MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input, float x, float y);
 
 /* The one pointer grammar of every widget, over motech_pointer_step. event is one MoTech pointer event whose point is
- * already in the target of the boxes. A row takes the pointer on it and near it, as mwui_reach tells. Hover focuses the focusable row under the pointer and answers FOCUS when the focus
+ * already in the target of the boxes. mwui_target_at alone names the row and the part of it an event is on. Hover focuses the focusable row under the pointer and answers FOCUS when the focus
  * moved. Over empty space the last row keeps the focus. A move that comes onto a row raises MWUI_EVENT_MOVE_SOUND once, also a
  * row the pointer left and came back to and one that already had the focus. A move within one design unit of the point where the
  * row under the pointer last changed sounds nothing and focuses nothing, so a shaking hand on an edge is not heard twice. A row

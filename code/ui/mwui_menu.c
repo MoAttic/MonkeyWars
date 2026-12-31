@@ -63,16 +63,25 @@ static int is_container(const MwuiNode *n)
 }
 
 /**
- * Tells whether a node takes the focus.
+ * Tells whether a node is a control, greyed or not.
  * @param n the node
- * @return 1 for an enabled button, slider, choice, tab selector or text entry, else 0
+ * @return true for a button, slider, choice, tab selector or text entry
  */
-static int is_focusable(const MwuiNode *n)
+static bool is_control(const MwuiNode *n)
 {
     const bool pressed = n->kind == MWUI_BUTTON || n->kind == MWUI_SLIDER || n->kind == MWUI_CHOICE;
     const bool entered = n->kind == MWUI_TABS || n->kind == MWUI_TEXT_ENTRY;
-    const bool takes = pressed || entered;
-    return !n->disabled && takes;
+    return pressed || entered;
+}
+
+/**
+ * Tells whether a node takes the focus.
+ * @param n the node
+ * @return 1 for a control that is not greyed, else 0
+ */
+static int is_focusable(const MwuiNode *n)
+{
+    return !n->disabled && is_control(n);
 }
 
 /**
@@ -634,11 +643,17 @@ static MoTechPointerBoxKind pointer_kind(MwuiKind kind)
     }
 }
 
+/* The box in which a pointer is on a row. */
+static MwuiRect taken_box(const MwuiBox *b)
+{
+    return b->node->anywhere ? (MwuiRect){-ANYWHERE_EDGE, -ANYWHERE_EDGE, ANYWHERE_EDGE, ANYWHERE_EDGE} : b->rect;
+}
+
 /* The pointer box of a solved box, with the track of a slider when there is a theme. */
 static MoTechPointerBox pointer_box(const MwuiBox *b, const MwuiTheme *theme, float scale)
 {
     const MoTechPointerBoxKind kind = pointer_kind(b->node->kind);
-    const MwuiRect on = b->node->anywhere ? (MwuiRect){-ANYWHERE_EDGE, -ANYWHERE_EDGE, ANYWHERE_EDGE, ANYWHERE_EDGE} : b->rect;
+    const MwuiRect on = taken_box(b);
     const MoTechViewportRect rect = {on.x0, on.y0, on.x1 - on.x0, on.y1 - on.y0};
     MoTechViewportRect track = rect;
     if (kind == MOTECH_POINTER_SLIDER && theme) {
@@ -648,6 +663,15 @@ static MoTechPointerBox pointer_box(const MwuiBox *b, const MwuiTheme *theme, fl
             track = (MoTechViewportRect){left, rect.y, right - left, rect.h};
     }
     return (MoTechPointerBox){(uint32_t)b->node->id, kind, rect, track, true};
+}
+
+/* Tells whether a pointer box before a place in a list has an id. */
+static bool has_id(const MoTechPointerBox *boxes, int count, uint32_t id)
+{
+    for (int i = 0; i < count; i++)
+        if (boxes[i].id == id)
+            return true;
+    return false;
 }
 
 int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, MoTechPointerBox *out,
@@ -665,54 +689,89 @@ int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, 
         const MwuiBox *b = &boxes[i];
         if (!b->focusable || b->node->id <= 0)
             continue;
-        if (written >= capacity)
+        if (written >= capacity || has_id(out, written, (uint32_t)b->node->id))
             return -1;
         out[written++] = pointer_box(b, theme, scale);
     }
     return written;
 }
 
-int mwui_hit(const MwuiBox *boxes, int count, float x, float y)
+/* Tells whether a box holds a point. Its last edges belong to the box after it. */
+static bool holds(MwuiRect box, float x, float y)
 {
-    MoTechPointerBox solved[MWUI_HIT_MAX_BOXES];
-    const int n = mwui_pointer_boxes(boxes, count, NULL, 1.0f, solved, MWUI_HIT_MAX_BOXES);
-    size_t at = 0;
-    if (n <= 0 || motech_pointer_hit(solved, (size_t)n, (MoTechPointerPoint){x, y}, &at) != MOTECH_OK)
-        return 0;
-    return (int)solved[at].id;
+    const bool across = x >= box.x0 && x < box.x1, down = y >= box.y0 && y < box.y1;
+    return across && down;
 }
 
-/* The square of the distance from a point to a box, 0 on it, or infinity when it is further than reach across or down. */
-static float apart_from(MwuiRect r, float x, float y, float reach)
+/* The square of the distance from a point to the nearest edge of a box, 0 on it. */
+static float apart_from(MwuiRect r, float x, float y)
 {
     const float dx = fmaxf(fmaxf(r.x0 - x, x - r.x1), 0.0f), dy = fmaxf(fmaxf(r.y0 - y, y - r.y1), 0.0f);
-    return dx <= reach && dy <= reach ? dx * dx + dy * dy : INFINITY;
+    return dx * dx + dy * dy;
 }
 
-int mwui_reach(const MwuiBox *boxes, int count, float scale, float x, float y)
+/* The boxes that compete for a point: the one that holds it leads, else the nearest one within the grace. */
+typedef struct Contest {
+    float x, y;
+    float grace; /* the square of the grace in window pixels */
+    float best;  /* the square of the distance of the nearest box so far */
+    bool held;   /* a box holds the point */
+} Contest;
+
+/* Opens a contest for a point with a grace in window pixels. */
+static Contest contest_at(float x, float y, float grace)
 {
-    const int hit = mwui_hit(boxes, count, x, y);
-    const bool listed = boxes && count <= MWUI_HIT_MAX_BOXES, placed = isfinite(x) && isfinite(y);
-    if (hit != 0 || !listed)
-        return hit;
-    if (!placed || !scale_ok(scale))
-        return 0;
-    int nearest = 0;
-    float best = INFINITY;
-    for (int i = 0; i < count; i++) {
+    return (Contest){.x = x, .y = y, .grace = grace * grace, .best = INFINITY};
+}
+
+/* Lets a box compete and tells whether it leads now. Of two that hold the point or are as near the first one stays. */
+static bool leads(Contest *contest, MwuiRect box)
+{
+    if (contest->held || !has_area(box))
+        return false;
+    contest->held = holds(box, contest->x, contest->y);
+    if (contest->held)
+        return true;
+    const float apart = apart_from(box, contest->x, contest->y);
+    if (apart > contest->grace || !(apart < contest->best))
+        return false;
+    contest->best = apart;
+    return true;
+}
+
+/* Tells whether no other focusable box has the id of a row. */
+static bool is_named_once(const MwuiBox *boxes, int count, const MwuiBox *row)
+{
+    for (int i = 0; i < count; i++)
+        if (&boxes[i] != row && boxes[i].focusable && boxes[i].node->id == row->node->id)
+            return false;
+    return true;
+}
+
+/* The row that takes a point with a grace in window pixels, 0 for the boxes alone, or NULL for none. A greyed row competes as any other
+ * and takes nothing, and so does one that shares its id, as a click on it could mean the other. The rows compete from the last one to
+ * the first, as a later one lies over those before it. */
+static const MwuiBox *row_at(const MwuiBox *boxes, int count, float x, float y, float grace)
+{
+    const bool listed = boxes && count > 0 && count <= MWUI_HIT_MAX_BOXES;
+    if (!listed || !isfinite(x) || !isfinite(y))
+        return NULL;
+    Contest contest = contest_at(x, y, grace);
+    const MwuiBox *found = NULL;
+    for (int i = count - 1; i >= 0; i--) {
         const MwuiBox *b = &boxes[i];
-        if (b->node->id <= 0 || !has_area(b->rect))
-            continue;
-        const float reach = b->node->snap > 0.0f ? b->node->snap : MWUI_POINTER_REACH;
-        const float apart = apart_from(b->rect, x, y, reach * scale);
-        if (b->node->disabled && !(apart > 0.0f))
-            return 0;
-        if (b->focusable && apart < best) {
-            best = apart;
-            nearest = b->node->id;
-        }
+        if (is_control(b->node) && b->node->id > 0 && leads(&contest, taken_box(b)))
+            found = b;
     }
-    return nearest;
+    const bool taken = contest.held || grace > 0.0f;
+    const bool live = taken && found && found->focusable;
+    return live && is_named_once(boxes, count, found) ? found : NULL;
+}
+
+int mwui_hit(const MwuiBox *boxes, int count, float x, float y)
+{
+    const MwuiBox *row = row_at(boxes, count, x, y, 0.0f);
+    return row ? row->node->id : 0;
 }
 
 /* The width of the picture of an arrow for each unit of its height. */
@@ -741,19 +800,6 @@ static bool is_selector(MwuiKind kind)
     return kind == MWUI_CHOICE || kind == MWUI_TABS;
 }
 
-/* A box with so much room on every side. */
-static MwuiRect grown(MwuiRect box, float by)
-{
-    return (MwuiRect){box.x0 - by, box.y0 - by, box.x1 + by, box.y1 + by};
-}
-
-/* Tells whether a box holds a point. Its last edges belong to the box after it. */
-static bool holds(MwuiRect box, float x, float y)
-{
-    const bool across = x >= box.x0 && x < box.x1, down = y >= box.y0 && y < box.y1;
-    return across && down;
-}
-
 /* A button that turns the row back is no arrow. */
 const MwuiBox *mwui_arrow_picture(const MwuiBox *boxes, int count, int id, bool right)
 {
@@ -774,20 +820,10 @@ const MwuiBox *mwui_selector_of(const MwuiBox *boxes, int count, int id)
     return row && is_selector(row->node->kind) ? row : NULL;
 }
 
-/* The zone of an arrow of a tab selector, which ends as far past the edge of the row as the pointer takes the row. */
-static MwuiRect tab_zone(const MwuiTheme *theme, float scale, MwuiRect row, bool right)
-{
-    const float past = MWUI_POINTER_REACH * scale, reach = MWUI_ARROW_REACH * scale;
-    const MwuiRect arrow = mwui_tab_arrow(theme, scale, row, row.y1 - row.y0, right);
-    if (right)
-        return (MwuiRect){arrow.x0 - reach, row.y0, row.x1 + past, row.y1};
-    return (MwuiRect){row.x0 - past, row.y0, arrow.x1 + reach, row.y1};
-}
-
-bool mwui_arrow_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, bool right, MwuiRect *zone)
+bool mwui_arrow_box(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, bool right, MwuiRect *box)
 {
     const bool given = boxes && theme;
-    if (!given || !zone)
+    if (!given || !box)
         return false;
     if (id <= 0 || !scale_ok(scale))
         return false;
@@ -795,44 +831,73 @@ bool mwui_arrow_zone(const MwuiBox *boxes, int count, const MwuiTheme *theme, fl
     if (!row || !is_selector(row->node->kind))
         return false;
     if (row->node->kind == MWUI_TABS) {
-        *zone = tab_zone(theme, scale, row->rect, right);
+        const MwuiRect at = row->rect, arrow = mwui_tab_arrow(theme, scale, at, at.y1 - at.y0, right);
+        *box = right ? (MwuiRect){arrow.x0, at.y0, at.x1, at.y1} : (MwuiRect){at.x0, at.y0, arrow.x1, at.y1};
         return true;
     }
     const MwuiBox *arrow = mwui_arrow_picture(boxes, count, id, right);
     if (!arrow)
         return false;
-    *zone = grown(arrow->rect, MWUI_ARROW_REACH * scale);
+    *box = arrow->rect;
     return true;
 }
 
-/* Tells whether a point is on the words of a choice that picks or on its graphic with the grace around it. */
-static bool on_pick(const MwuiBox *boxes, int count, float scale, int id, float x, float y)
+/* The part of a selector that takes the point of a contest. The arrows compete first, as they lie over the graphic. */
+static MwuiPart selector_part(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, const MwuiBox *row, Contest contest)
 {
+    static const MwuiPart arrows[2] = {MWUI_PART_BACK, MWUI_PART_ON};
+    const int id = row->node->id;
+    MwuiPart part = row->node->picks ? MWUI_PART_GAP : MWUI_PART_STEP;
+    for (int right = 0; right < 2; right++) {
+        MwuiRect box;
+        if (mwui_arrow_box(boxes, count, theme, scale, id, right != 0, &box) && leads(&contest, box))
+            part = arrows[right];
+    }
     for (int i = 0; i < count; i++) {
         const MwuiNode *node = boxes[i].node;
         const bool words = node->kind == MWUI_LABEL && node->id == id;
-        if (!words && node->graphic_of != id)
-            continue;
-        if (has_area(boxes[i].rect) && holds(grown(boxes[i].rect, words ? 0.0f : MWUI_POINTER_REACH * scale), x, y))
-            return true;
+        const bool middle = words || node->graphic_of == id;
+        if (middle && leads(&contest, boxes[i].rect))
+            part = row->node->picks ? MWUI_PART_PICK : MWUI_PART_STEP;
     }
-    return false;
+    return part;
 }
 
-MwuiPart mwui_part_at(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, float x, float y)
+/* The part of a slider that takes the point of a contest. The track counts to the edge of the row, and the words of the level end one
+ * gutter before it. */
+static MwuiPart slider_part(const MwuiTheme *theme, float scale, const MwuiBox *row, Contest contest)
 {
-    const MwuiBox *row = boxes && id > 0 ? row_box(boxes, count, id) : NULL;
-    if (!row || !is_selector(row->node->kind))
-        return MWUI_PART_NONE;
-    const float at = fmaxf(fminf(y, nextafterf(row->rect.y1, row->rect.y0)), row->rect.y0);
-    MwuiRect zone;
-    if (mwui_arrow_zone(boxes, count, theme, scale, id, false, &zone) && holds(zone, x, at))
-        return MWUI_PART_BACK;
-    if (mwui_arrow_zone(boxes, count, theme, scale, id, true, &zone) && holds(zone, x, at))
-        return MWUI_PART_ON;
-    if (!row->node->picks)
-        return MWUI_PART_STEP;
-    return on_pick(boxes, count, scale, id, x, at) ? MWUI_PART_PICK : MWUI_PART_GAP;
+    const float from = pointer_box(row, theme, scale).track.x;
+    const MwuiRect at = row->rect, words = {at.x0, at.y0, from - MWUI_ROW_GUTTER * scale, at.y1};
+    MwuiPart part = MWUI_PART_NONE;
+    if (leads(&contest, (MwuiRect){from, at.y0, at.x1, at.y1}))
+        part = MWUI_PART_TRACK;
+    if (row->node->value_key && leads(&contest, words))
+        part = MWUI_PART_NONE;
+    return part;
+}
+
+MwuiTarget mwui_target_at(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, float x, float y)
+{
+    static const MwuiTarget none = {0, MWUI_PART_NONE};
+    if (!theme || !scale_ok(scale))
+        return none;
+    const float grace = MWUI_POINTER_REACH * scale;
+    const MwuiBox *row = row_at(boxes, count, x, y, grace);
+    if (!row)
+        return none;
+    MwuiTarget target = {row->node->id, MWUI_PART_NONE};
+    if (is_selector(row->node->kind))
+        target.part = selector_part(boxes, count, theme, scale, row, contest_at(x, y, grace));
+    else if (row->node->kind == MWUI_SLIDER)
+        target.part = slider_part(theme, scale, row, contest_at(x, y, grace));
+    return target;
+}
+
+/* A box with so much room on every side. */
+static MwuiRect grown(MwuiRect box, float by)
+{
+    return (MwuiRect){box.x0 - by, box.y0 - by, box.x1 + by, box.y1 + by};
 }
 
 float mwui_outline_line(float scale)

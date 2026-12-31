@@ -7,6 +7,7 @@
 #include "motech/status.h"
 #include "ui/binding_menu.h"
 #include "ui/mwui_menu.h"
+#include "ui/model_sweep.h"
 #include "ui/preview_bay.h"
 #include "ui/screens/bay_view.h"
 #include "ui/screens/honors_screens.h"
@@ -95,6 +96,45 @@ int PreviewShape_Measure(const PreviewMesh *bust, float axis, float panel, Previ
     (void)panel;
     (void)out;
     return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Opens an empty room for a model.
+ *
+ * @param x Not read.
+ * @param z Not read.
+ * @return A cylinder of no size.
+ */
+ModelSweep ModelSweep_Open(float x, float z) {
+    (void)x;
+    (void)z;
+    return (ModelSweep){0};
+}
+
+/**
+ * Takes a point of a model.
+ *
+ * @param sweep Not written.
+ * @param at Not read.
+ */
+void ModelSweep_Take(ModelSweep *sweep, const float at[3]) {
+    (void)sweep;
+    (void)at;
+}
+
+/**
+ * Refuses the box of a model.
+ *
+ * @param sweep Not read.
+ * @param projection Not read.
+ * @param out Not written.
+ * @return False.
+ */
+bool ModelSweep_Project(const ModelSweep *sweep, const float projection[16], MwuiRect *out) {
+    (void)sweep;
+    (void)projection;
+    (void)out;
+    return false;
 }
 
 /**

@@ -651,8 +651,8 @@ static void mission_tree(void) {
     check(pages[1].children[0].alpha == MAP_ALPHA_DONE && pages[2].child_count == 1,
           "a finished stage is bright and a shut one takes no cursor");
     check(pages[3].child_count == 1 && pages[3].children[0].done && pages[3].children[0].id == pages[2].children[0].id &&
-              pages[2].children[0].press == MWUI_PRESS_PICKS && !(pages[2].children[0].snap < 12.0f),
-          "the mark of a finished stage is solid, and its row is picked from 12 units away");
+              pages[2].children[0].press == MWUI_PRESS_PICKS,
+          "the mark of a finished stage is solid, and its row is picked");
     static_assert(MAP_ALPHA_SHUT < MAP_ALPHA_OPEN && MAP_ALPHA_OPEN < MAP_ALPHA_DONE);
 }
 

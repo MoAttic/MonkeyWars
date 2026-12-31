@@ -409,6 +409,27 @@ void UI_SceneArenaWaits(bool waits) {
     s_waits = waits;
 }
 
+static int s_bounds;            /* how often the page was told where its model turns */
+static UI_ModelBound s_bound;   /* what it was told last, with id 0 for no model */
+static bool s_no_bound;         /* the model is not there yet */
+static const MwuiRect k_turns = {0.25f, 0.25f, 0.5f, 0.75f};
+
+bool Preview_MenuModelBound(const MenuModelItem *item, MwuiRect *out);
+bool Preview_MenuModelBound(const MenuModelItem *item, MwuiRect *out) {
+    Test_Check(item != nullptr && s_draws == 1, "the room of a model is asked for once it is drawn");
+    if (s_no_bound) {
+        return false;
+    }
+    *out = k_turns;
+    return true;
+}
+
+void UI_SceneModelBound(int layer, const UI_ModelBound *model) {
+    Test_Check(layer == UI_LAYER_MENU, "a model stands on the menu");
+    s_bound = model != nullptr ? *model : (UI_ModelBound){.id = 0};
+    ++s_bounds;
+}
+
 void Cinema_ReleaseSequenceContext(void) {
     s_plays = false;
     ++s_releases;
@@ -1037,15 +1058,25 @@ static void check_window(void) {
             s_match.options.model = page == 1 ? model : -1;
             s_draws = 0;
             Menu_DrawModels();
-            Test_Check(s_draws == (model >= 0 && model < MATCH_MODELS), "a page draws the model of its mode alone");
+            const bool drawn = model >= 0 && model < MATCH_MODELS;
+            Test_Check(s_draws == drawn, "a page draws the model of its mode alone");
+            Test_Check(page == 1 || (s_bound.id == (drawn ? MATCH_ROW_MODE : 0) && (!drawn || memcmp(&s_bound.box, &k_turns, sizeof k_turns) == 0)),
+                       "the mode page learns where its model turns, and that a mode has none");
         }
     }
     s_match.mode.model = s_match.options.model = 0;
+    s_top = MATCH_SCREEN_MODE;
+    s_no_bound = true;
+    s_draws = 0;
+    Menu_DrawModels();
+    Test_Check(s_draws == 1 && s_bound.id == 0, "a model that is not there yet has no room");
+    s_no_bound = false;
+    const int bounds = s_bounds;
     s_top = MATCH_SCREEN_MAPS;
     Menu_StepArenaView();
     s_draws = 0;
     Menu_DrawModels();
-    Test_Check(s_draws == 0, "the map page draws none before the emblem of the mode comes in");
+    Test_Check(s_draws == 0 && s_bounds == bounds, "the map page draws none before the emblem of the mode comes in, and names no choice for one");
 
     /* RANDOM and GAUNTLET stand the model of the mode in the lower window, once its fade has started. The page keeps it out for an arena. */
     static const float shares[] = {0.0f, 0.5f, 1.0f};

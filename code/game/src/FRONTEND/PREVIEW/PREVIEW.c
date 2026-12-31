@@ -20,6 +20,9 @@
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "motech/viewport.h"
+#include "assets/pack_model.h"
+#include "ENGINE/GEOMETRY/GEOMETRY_DRAWMATERIALGROUPS.H"
+#include "ui/model_sweep.h"
 #include "ui/preview_bay.h"
 #include "COMMON/MENU_SCREEN_SETUP.H"
 #include "FRONTEND/PREVIEW/PREVIEW.H"
@@ -78,6 +81,48 @@ static bool item_drawable(const MenuModelItem *item, uint32_t packKey) {
  return modelled && g_hudReferenceViewportWidth > 0 && g_hudReferenceViewportHeight > 0;
 }
 /**
+ * Lays the camera of the menus over the page of the model that is drawn.
+ * @param fitted Receives the projection.
+ */
+static void project_page(float fitted[16]) {
+ /* The camera has the lens of the menus only while a sequence runs or a select page is up. A page keeps that lens for its
+  * models, so they stay where they are when the page lets a sequence go. */
+ const GameplayCamera *camera = &g_gameSession.players->rendering;
+ const float *projection = camera->viewProjection;
+ const float gain = Camera_MenuLensGain(camera->fovY, camera->aspect);
+ float lens[16];
+ for (int column = 0; column < 4; ++column) {
+  lens[column * 4 + 0] = projection[column * 4 + 0] * gain;
+  lens[column * 4 + 1] = projection[column * 4 + 1] * gain;
+  lens[column * 4 + 2] = projection[column * 4 + 2];
+  lens[column * 4 + 3] = projection[column * 4 + 3];
+ }
+ const int folded = motech_viewport_embed_project(&g_selectPreviewBay.fit, lens, fitted);
+ if (folded != MOTECH_OK) G_Fatal("Preview_DrawMenuModelItem: the fit is refused with status %d", folded);
+}
+/**
+ * Stands a menu model before the camera.
+ * @param item The model item.
+ * @param spins Whether it has turned by its own speed, or stands as it was placed.
+ * @param matrix Receives the way from the points of the model to the space of the camera.
+ */
+static void stand_item(const MenuModelItem *item, bool spins, Matrix *matrix) {
+ CVector3 position = item->position, transformed, scale;
+ Graphu64_TransformPoint(g_gameSession.players->rendering.viewOrient,&position,&transformed);
+ Graphu64_BuildTranslationMatrix(matrix, transformed.x, transformed.y, transformed.z);
+ if(spins&&item->speed.x!=0.0f)PitchMatrixLocal(matrix,turned(item->speed.x*g_menuModelPreviewPitchSpeedScale));
+ if(spins&&item->speed.y!=0.0f)YawMatrixLocal(matrix,turned(item->speed.y*g_menuModelPreviewYawSpeedScale));
+ if(spins&&item->speed.z!=0.0f)RollMatrixLocal(matrix,turned(item->speed.z*g_menuModelPreviewRollAndRotationScales[0]));
+ if(item->rotation.x!=0.0f)PitchMatrixLocal(matrix,item->rotation.x*(g_menuModelPreviewRollAndRotationScales[1]));
+ if(item->rotation.y!=0.0f)YawMatrixLocal(matrix,item->rotation.y*(g_menuModelPreviewRollAndRotationScales[2]));
+ if(item->rotation.z!=0.0f)RollMatrixLocal(matrix,item->rotation.z*(g_menuModelPreviewRollAndRotationScales[3]));
+ const f32 ratio=g_gameSession.players->rendering.viewWidth/(f32)g_hudReferenceViewportWidth;
+ scale.x=item->scale.x*ratio;
+ scale.z=item->scale.z*ratio;
+ scale.y=item->scale.y*(g_gameSession.players->rendering.viewHeight/(f32)g_hudReferenceViewportHeight);
+ ScaleMatrixLocal(matrix,scale.x,scale.y,scale.z);SwapMatrixUpForward(matrix);
+}
+/**
  * Draws a menu model item: the model of the world it names, or the pack model of a key.
  * @param item The model item, which places and turns it.
  * @param packKey The key of an adopted pack model, 0 for the model the item names.
@@ -85,49 +130,21 @@ static bool item_drawable(const MenuModelItem *item, uint32_t packKey) {
  */
 static void DrawMenuItem(MenuModelItem *item, uint32_t packKey, int32_t face) {
  Matrix matrix;
- CVector3 position, transformed, scale;
  s32 model;
  s32 saved;
- f32 ratio;
  saved=g_geometryFogEffectEnabled; g_geometryFogEffectEnabled=0;
  if (item_drawable(item, packKey)) {
   Combine_ConfigurePrimitiveRenderFlags(0x33335);
   Geometry_InitializeModelRenderState();
-  const GameplayCamera *camera = &g_gameSession.players->rendering;
-  const float *projection = camera->viewProjection;
+  const float *projection = g_gameSession.players->rendering.viewProjection;
   float fitted[16];
   if (g_selectPreviewState.preview) { /* a model of a page stands on the grid of the page */
-   /* The camera has the lens of the menus only while a sequence runs or a select page is up. A page keeps that lens for its
-    * models, so they stay where they are when the page lets a sequence go. */
-   const float gain = Camera_MenuLensGain(camera->fovY, camera->aspect);
-   float lens[16];
-   for (int column = 0; column < 4; ++column) {
-    lens[column * 4 + 0] = projection[column * 4 + 0] * gain;
-    lens[column * 4 + 1] = projection[column * 4 + 1] * gain;
-    lens[column * 4 + 2] = projection[column * 4 + 2];
-    lens[column * 4 + 3] = projection[column * 4 + 3];
-   }
-   const int folded = motech_viewport_embed_project(&g_selectPreviewBay.fit, lens, fitted);
-   if (folded != MOTECH_OK) G_Fatal("Preview_DrawMenuModelItem: the fit is refused with status %d", folded);
+   project_page(fitted);
    projection = fitted;
   }
   const int status = R_ViewSet(0, projection, k_item_modelview);
   if (status != MOTECH_OK) G_Fatal("Preview_DrawMenuModelItem: R_ViewSet refused the view with status %d", status);
-#line 65
-  position=item->position;
-  Graphu64_TransformPoint(g_gameSession.players->rendering.viewOrient,&position,&transformed);
-  Graphu64_BuildTranslationMatrix(&matrix, transformed.x, transformed.y, transformed.z);
-  if(item->speed.x!=0.0f)PitchMatrixLocal(&matrix,turned(item->speed.x*g_menuModelPreviewPitchSpeedScale));
-  if(item->speed.y!=0.0f)YawMatrixLocal(&matrix,turned(item->speed.y*g_menuModelPreviewYawSpeedScale));
-  if(item->speed.z!=0.0f)RollMatrixLocal(&matrix,turned(item->speed.z*g_menuModelPreviewRollAndRotationScales[0]));
-  if(item->rotation.x!=0.0f)PitchMatrixLocal(&matrix,item->rotation.x*(g_menuModelPreviewRollAndRotationScales[1]));
-  if(item->rotation.y!=0.0f)YawMatrixLocal(&matrix,item->rotation.y*(g_menuModelPreviewRollAndRotationScales[2]));
-  if(item->rotation.z!=0.0f)RollMatrixLocal(&matrix,item->rotation.z*(g_menuModelPreviewRollAndRotationScales[3]));
-  ratio=g_gameSession.players->rendering.viewWidth/(f32)g_hudReferenceViewportWidth;
-  scale.x=item->scale.x*ratio;
-  scale.z=item->scale.z*ratio;
-  scale.y=item->scale.y*(g_gameSession.players->rendering.viewHeight/(f32)g_hudReferenceViewportHeight);
-  ScaleMatrixLocal(&matrix,scale.x,scale.y,scale.z);SwapMatrixUpForward(&matrix);
+  stand_item(item, true, &matrix);
   const size_t buffer=(size_t)g_lightingBufferIndex*64u;
   Graphu64_ConvertMatrixToFixed(&matrix,item->matrices+buffer);
   Geometry_PreviewOwner(item);
@@ -149,6 +166,32 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
 
 void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t packKey, int32_t face) {
  DrawMenuItem(item, packKey, face);
+}
+
+bool Preview_MenuModelBound(const MenuModelItem *item, MwuiRect *out) {
+ /* only a turn about the upright axis keeps a model in its cylinder */
+ const bool upright = item->speed.x == 0.0f && item->speed.z == 0.0f;
+ if (!upright || !item_drawable(item, 0)) {
+  return false;
+ }
+ const Pack_Model *model = Geometry_DirectModel(Scene_GetIndexedModelResource(&g_world, item->model));
+ if (model == NULL) {
+  return false;
+ }
+ Matrix stood;
+ stand_item(item, false, &stood);
+ ModelSweep sweep = ModelSweep_Open(stood.m[12], stood.m[14]);
+ for (uint32_t i = 0; i < model->vertex_count; i++) {
+  const float *at = model->vertices[i].position;
+  float point[3];
+  for (int axis = 0; axis < 3; axis++) {
+   point[axis] = stood.m[axis] * at[0] + stood.m[4 + axis] * at[1] + stood.m[8 + axis] * at[2] + stood.m[12 + axis];
+  }
+  ModelSweep_Take(&sweep, point);
+ }
+ float projection[16];
+ project_page(projection);
+ return ModelSweep_Project(&sweep, projection, out);
 }
 
 #if !(defined(VERSION_US_REV1))

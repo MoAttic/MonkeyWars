@@ -375,7 +375,7 @@ static void press_turns(int owner, int layer, const UI_SceneRow *row, const Wind
     check(to_game(window, &e) == MOTECH_OK && g_calls == 0, "the release after a turn of row %d does nothing", row->id);
 }
 
-/** The arrow zones of a row a place across it can be on. EDGE is so near the edge of one that rounding decides. */
+/** The arrows of a row a place across it can be on. EDGE is beside one, where the arrow and what stands next to it share the room. */
 typedef enum Side { SIDE_BETWEEN, SIDE_BACK, SIDE_ON, SIDE_EDGE } Side;
 
 /**
@@ -386,11 +386,12 @@ typedef enum Side { SIDE_BETWEEN, SIDE_BACK, SIDE_ON, SIDE_EDGE } Side;
  */
 static Side side_of(const UI_SceneRow *row, float fx)
 {
-    static const float edge = 1.0e-3f;
+    static const float rounding = 1.0e-3f;
+    const float edge = rounding + MWUI_POINTER_REACH / mwui_theme_shared()->design_w;
     const MwuiRect zones[2] = {row->back, row->on};
     for (int i = 0; i < 2; ++i) {
         const bool shown = zones[i].x1 > zones[i].x0;
-        if (shown && fx > zones[i].x0 + edge && fx < zones[i].x1 - edge)
+        if (shown && fx > zones[i].x0 + rounding && fx < zones[i].x1 - rounding)
             return i == 0 ? SIDE_BACK : SIDE_ON;
         if (shown && fx >= zones[i].x0 - edge && fx <= zones[i].x1 + edge)
             return SIDE_EDGE;
@@ -404,7 +405,7 @@ static Side side_of(const UI_SceneRow *row, float fx)
  * @param layer the layer of the screen
  * @param row the row
  * @param window the window
- * @param zone the zone of the arrow
+ * @param zone the box of the arrow
  * @param delta minus one or one
  */
 static void press_arrow(int owner, int layer, const UI_SceneRow *row, const Window *window, MwuiRect zone, int delta)

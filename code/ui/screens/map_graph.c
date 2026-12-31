@@ -12,8 +12,6 @@
 
 /** The width of the rim of a portrait in cells. */
 static constexpr float RIM = 3.0f;
-/** The most a place may take the pointer from past its edge, in design units. */
-static constexpr float SNAP = 12.0f;
 /** The part of the way left a glide goes in a second, as a rate, and how near to its aim it stands. */
 static constexpr float GLIDE_RATE = 5.2306f, GLIDE_STANDS = 0.004f;
 
@@ -192,7 +190,7 @@ static void add_row(Drawing *draw, const MapPlace *place) {
         return;
     }
     const float y = scrolls ? fminf(fmaxf(place->at.y, pane->top), pane->bottom) : place->at.y;
-    WirePen_Put(&draw->pen, (MwuiNode){.kind = MWUI_BUTTON, .id = place->row, .bare = 1, .wheels = draw->map->wheels, .press = MWUI_PRESS_PICKS, .snap = SNAP,
+    WirePen_Put(&draw->pen, (MwuiNode){.kind = MWUI_BUTTON, .id = place->row, .bare = 1, .wheels = draw->map->wheels, .press = MWUI_PRESS_PICKS,
                          .step = place->step, .cells = shown ? box_of(draw, place) : (MwuiCells){place->at.x, y, 0.0f, 0.0f}});
 }
 

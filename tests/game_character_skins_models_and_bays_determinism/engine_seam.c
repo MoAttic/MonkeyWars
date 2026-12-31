@@ -21,6 +21,7 @@
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/GAME_FAIL.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
+#include "assets/pack_model.h"
 #include "engine_seam.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
@@ -621,6 +622,23 @@ void Geometry_QueueDirectModel(s32 model, void *matrix, void *lights, s32 textur
     Seam_MixInt(model);
     Seam_MixInt(textures);
     Seam_MixInt(variation);
+}
+
+/** A model of two points. */
+const struct Pack_Model *Geometry_DirectModel(s32 model);
+const struct Pack_Model *Geometry_DirectModel(s32 model) {
+    static R_Vertex corner[] = {{.position = {300.0f, -200.0f, 500.0f}}, {.position = {-100.0f, 400.0f, -600.0f}}};
+    static const Pack_Model shape = {.vertices = corner, .vertex_count = sizeof corner / sizeof corner[0]};
+    Seam_MixInt(model);
+    return &shape;
+}
+
+void UI_SceneModelBound(int layer, const UI_ModelBound *model) {
+    Seam_MixInt(layer);
+    Seam_MixInt(model != nullptr ? model->id : 0);
+    if (model != nullptr) {
+        Seam_Mix(&model->box, sizeof model->box);
+    }
 }
 
 void Graphu64_ConvertMatrixToFixed(const float *matrix, void *out);

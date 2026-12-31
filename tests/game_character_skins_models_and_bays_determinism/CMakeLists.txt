@@ -16,6 +16,7 @@ set(units
     "${game}/FIGHTER/FIGHTER_ROSTER.c"
     "${game}/FRONTEND/MODEL/MODEL.c"
     "${game}/FRONTEND/PREVIEW/PREVIEW.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/model_sweep.c"
     "${PROJECT_SOURCE_DIR}/code/ui/preview_bay.c"
     "${PROJECT_SOURCE_DIR}/code/ui/preview_shape.c"
     "${game}/FRONTEND/PREVIEW/PREVIEW_STAGE.c"

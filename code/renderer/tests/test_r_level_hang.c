@@ -9,8 +9,8 @@
 #include <string.h>
 
 /** The pieces of the made level. A platform of two slabs, a walkway along a wall, a step on the floor and a closed room. */
-enum { FLOOR = 1, SLAB, SLAB_BESIDE, WALKWAY, STEP, WALL, ROOM, ROOF, PIECES = ROOF };
-enum { MOST = 12 };
+enum { FLOOR = 1, SLAB, SLAB_BESIDE, WALKWAY, STEP, WALL, ROOM, ROOF };
+enum { PIECES = ROOF, MOST = 12 };
 
 static float s_walls[MOST][3][3];
 static size_t s_count;

@@ -1517,7 +1517,8 @@ static void flat_square(float m[16], float x, float y, float z, float side, bool
 }
 
 /** The pieces of a small level with a platform: its floor, the bottom and the top of the platform. */
-enum { YARD = 1, UNDERSIDE, TOPSIDE, YARD_PIECES = TOPSIDE };
+enum { YARD = 1, UNDERSIDE, TOPSIDE };
+enum { YARD_PIECES = TOPSIDE };
 
 /**
  * Draws a frame of the level with the platform and a crowd before it.

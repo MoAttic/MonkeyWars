@@ -92,7 +92,7 @@ static void bottom_note(const Search *search, size_t wall) {
 /** Tells whether enough of the bottom of a piece hangs. */
 static bool piece_hangs(const Piece *piece) { return piece->hanging > 0.0f && piece->hanging >= HANGING_SHARE * piece->bottom; }
 
-/** Finds the first piece of the platform that a piece belongs to. */
+/** Finds the first piece of the platform that a piece belongs to. Its number is the lowest one there, as pieces_join has it. */
 static uint32_t first_of(Piece *pieces, uint32_t piece) {
     while (pieces[piece].parent != piece) {
         pieces[piece].parent = pieces[pieces[piece].parent].parent;
@@ -150,7 +150,7 @@ static void edge_follow(const Search *search, size_t wall, size_t corner) {
 static void outlines_add(Piece *pieces, size_t count) {
     for (uint32_t i = 0; i < count; ++i) {
         const uint32_t first = first_of(pieces, i);
-        if (first == i)
+        if (first >= i)
             continue;
         pieces[first].outline += pieces[i].outline;
         pieces[first].open += pieces[i].open;
@@ -162,7 +162,7 @@ static void outlines_add(Piece *pieces, size_t count) {
 static void hangs_number(Piece *pieces, size_t count, R_LevelHangs *out) {
     for (uint32_t i = 0; i < count; ++i) {
         const uint32_t first = first_of(pieces, i);
-        if (first != i) {
+        if (first < i) {
             out->of[i] = out->of[first];
             continue;
         }

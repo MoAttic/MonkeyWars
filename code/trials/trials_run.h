@@ -101,7 +101,8 @@ typedef struct TrialsResult {
 
 /**
  * Starts a run on the first page. Each seat carries the melee and the first ranged weapon of its fighter. On an endless map the
- * seed draws another weapon in place of the ranged one for every fighter whose weapons are not fixed.
+ * seed draws another weapon in place of the ranged one for every fighter whose weapons are not fixed, and one item of any kind
+ * for the bag of the run.
  * @param run Receives the run. A refusal leaves it with no phase.
  * @param provider The map.
  * @param seed The seed.
@@ -192,6 +193,12 @@ bool TrialsRun_CanUse(const TrialsRun *run, TrialsItem item);
  * @return MOTECH_OK, MOTECH_ERR_CONTRACT when TrialsRun_CanUse is false, or the refusal of the new page, which changes nothing.
  */
 int TrialsRun_Use(TrialsRun *run, TrialsItem item);
+
+/**
+ * MAP: takes back one of an item that is brought along. A reroll has worked at once, so there is none to take back.
+ * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when none is brought or off the map, which changes nothing.
+ */
+int TrialsRun_TakeBack(TrialsRun *run, TrialsItem item);
 
 /**
  * Tells how many of an item the room under the cursor uses. An ally stays in the bag for a room of Frag Tag, where everyone plays

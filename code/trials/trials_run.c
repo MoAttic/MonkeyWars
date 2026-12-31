@@ -152,8 +152,19 @@ static void draw_start(TrialsRun *run, int number) {
 }
 
 /**
+ * Draws the one item the bag of a climb starts with. It is for the run, not for each seat.
+ * @param run The run, with its seed and an empty bag.
+ */
+static void draw_item(TrialsRun *run) {
+    MoTechRng rng;
+    motech_rng_seed(&rng, run->seed, motech_rng_key("monkeywars.trials.start.item.1"));
+    run->bag[draw(&rng, TRIALS_ITEMS)] = 1;
+}
+
+/**
  * Starts a run on the first page. Each seat carries the melee and the first ranged weapon of its fighter. On an endless map the
- * seed draws another weapon in place of the ranged one for every fighter whose weapons are not fixed.
+ * seed draws another weapon in place of the ranged one for every fighter whose weapons are not fixed, and one item of any kind
+ * for the bag of the run.
  * @param run Receives the run. A refusal leaves it with no phase.
  * @param provider The map.
  * @param seed The seed.
@@ -190,6 +201,9 @@ int TrialsRun_Start(TrialsRun *run, const TrialsProvider *provider, uint64_t see
     }
     for (int i = 0; i < run->page.starts; i++) {
         run->opened |= bit_of(run->page.start[i]);
+    }
+    if (provider->endless) {
+        draw_item(run);
     }
     run->lives = provider->lives;
     run->phase = TRIALS_PHASE_MAP;
@@ -456,6 +470,20 @@ int TrialsRun_Use(TrialsRun *run, TrialsItem item) {
         run->bag[item]--;
     }
     return status;
+}
+
+/**
+ * MAP: takes back one of an item that is brought along. A reroll has worked at once, so there is none to take back.
+ * @param run The run.
+ * @param item The item.
+ * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when none is brought or off the map, which changes nothing.
+ */
+int TrialsRun_TakeBack(TrialsRun *run, TrialsItem item) {
+    if (run->phase != TRIALS_PHASE_MAP || item < 0 || item >= TRIALS_ITEMS || run->brought[item] == 0) {
+        return MOTECH_ERR_CONTRACT;
+    }
+    run->brought[item]--;
+    return MOTECH_OK;
 }
 
 /**

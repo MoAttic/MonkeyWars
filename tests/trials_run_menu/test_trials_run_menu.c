@@ -302,6 +302,7 @@ static void fixed_weapons_show(void) {
 /** The items open with an empty bag too, and neither the strap nor back starts a match. */
 static void items_come_back(void) {
     TrialsRun *run = climb(9, 1, FIGHTER);
+    memset(run->bag, 0, sizeof run->bag); /* the item of the start would move the cursor */
     for (int full = 0; full < 2; full++) {
         run->bag[TRIALS_ITEM_BULLETS] = (uint8_t)full;
         for (int way = 0; way < 2; way++) {

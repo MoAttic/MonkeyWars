@@ -94,6 +94,79 @@ static void keeps_the_own_start(void) {
     Test_Check(TrialsRun_Owns(&run, 0, 3) && !TrialsRun_Owns(&run, 0, 1), "and each keeps the own weapon to itself");
 }
 
+/**
+ * Counts what the bag holds.
+ * @param run The run.
+ * @return The items of every kind.
+ */
+static int held(const TrialsRun *run) {
+    int count = 0;
+    for (int item = 0; item < TRIALS_ITEMS; item++) {
+        count += run->bag[item];
+    }
+    return count;
+}
+
+/** A climb starts with one item of any kind for the run, which its seed draws again. A map with an end gives none. */
+static void starts_with_an_item(void) {
+    enum { SEEDS = 200 };
+    TrialsProvider map = *Trials_Endless();
+    map.endless = false;
+    unsigned seen = 0;
+    for (uint64_t seed = 1; seed <= SEEDS; seed++) {
+        TrialsRun run, again;
+        const int seats = 1 + (int)(seed % 2);
+        Test_Check(TrialsRun_Start(&run, Trials_Endless(), seed, k_kits, seats) == MOTECH_OK &&
+                       TrialsRun_Start(&again, Trials_Endless(), seed, k_kits, seats) == MOTECH_OK,
+                   "a climb starts");
+        Test_Check(held(&run) == 1, "one item for the run, not one for each seat");
+        Test_Check(memcmp(run.bag, again.bag, sizeof run.bag) == 0, "a seed draws the same item");
+        for (int item = 0; item < TRIALS_ITEMS; item++) {
+            Test_Check(run.brought[item] == 0, "nothing is brought yet");
+            seen |= run.bag[item] != 0 ? 1U << (unsigned)item : 0U;
+        }
+        Test_Check(TrialsRun_Start(&run, &map, seed, k_kits, seats) == MOTECH_OK && held(&run) == 0, "a map with an end gives none");
+    }
+    Test_Check(seen == (1U << (unsigned)TRIALS_ITEMS) - 1U, "climbs start with every kind of item");
+}
+
+/**
+ * Checks that taking an item back is refused and changes nothing.
+ * @param run The run.
+ * @param item The item.
+ */
+static void keeps_brought(TrialsRun *run, TrialsItem item) {
+    TrialsRun before;
+    memcpy(&before, run, sizeof before);
+    Test_Check(TrialsRun_TakeBack(run, item) == MOTECH_ERR_CONTRACT && memcmp(&before, run, sizeof before) == 0,
+               "a refusal changes nothing");
+}
+
+/** What is brought can be taken back on the map, until the match starts. A reroll cannot. */
+static void takes_back(void) {
+    TrialsRun run = climb(1);
+    memset(run.bag, 0, sizeof run.bag);
+    run.bag[TRIALS_ITEM_SUPPLY] = 1;
+    keeps_brought(&run, TRIALS_ITEM_SUPPLY);
+    keeps_brought(&run, TRIALS_ITEMS);
+    Test_Check(TrialsRun_Use(&run, TRIALS_ITEM_SUPPLY) == MOTECH_OK && !TrialsRun_CanUse(&run, TRIALS_ITEM_SUPPLY), "it is used");
+    Test_Check(TrialsRun_TakeBack(&run, TRIALS_ITEM_SUPPLY) == MOTECH_OK && run.brought[TRIALS_ITEM_SUPPLY] == 0 &&
+                   run.bag[TRIALS_ITEM_SUPPLY] == 1 && TrialsRun_CanUse(&run, TRIALS_ITEM_SUPPLY),
+               "it is taken back and can be used again");
+    run.bag[TRIALS_ITEM_BULLETS] = 2;
+    Test_Check(TrialsRun_Use(&run, TRIALS_ITEM_BULLETS) == MOTECH_OK && TrialsRun_Use(&run, TRIALS_ITEM_BULLETS) == MOTECH_OK &&
+                   TrialsRun_TakeBack(&run, TRIALS_ITEM_BULLETS) == MOTECH_OK && run.brought[TRIALS_ITEM_BULLETS] == 1,
+               "one pack at a time");
+    Test_Check(TrialsRun_Enter(&run) == MOTECH_OK, "the room is entered");
+    keeps_brought(&run, TRIALS_ITEM_BULLETS);
+
+    run = climb(1);
+    memset(run.bag, 0, sizeof run.bag);
+    run.bag[TRIALS_ITEM_REROLL] = 1;
+    Test_Check(TrialsRun_Use(&run, TRIALS_ITEM_REROLL) == MOTECH_OK, "a reroll works at once");
+    keeps_brought(&run, TRIALS_ITEM_REROLL);
+}
+
 /** Every climb stands on its start node, the one room that is open. A win there opens its one to three branches and nothing else. */
 static void starts_at_one_node(void) {
     enum { SEEDS = 200 };
@@ -132,6 +205,8 @@ static void wins(void) {
     TrialsRun run = climb(2);
     const TrialsRoom room = *TrialsPage_Room(&run.page, run.at);
     const unsigned start = run.arsenal;
+    uint8_t bag[TRIALS_ITEMS];
+    memcpy(bag, run.bag, sizeof bag);
     play(&run, &k_won);
     bool leads = false;
     for (int i = 0; i < room.opens; i++) {
@@ -150,7 +225,7 @@ static void wins(void) {
     }
     Test_Check(carried == 1, "it stands in a free slot");
     Test_Check(run.spoils.ammunition >= TRIALS_ITEM_BULLETS && run.spoils.ammunition <= TRIALS_ITEM_EXPLOSIVES &&
-                   run.bag[run.spoils.ammunition] == 1,
+                   run.bag[run.spoils.ammunition] == bag[run.spoils.ammunition] + 1,
                "a win gives ammunition");
     Test_Check(TrialsRun_Focus(&run, room.id) == MOTECH_ERR_INVALID && TrialsRun_Focus(&run, room.open[0]) == MOTECH_OK,
                "the won room is over and the next one is open");
@@ -187,6 +262,7 @@ static void arms(void) {
 /** Items: brought ones are used up by the match, an ally needs a seat and a side, and a reroll changes the open rooms at once. */
 static void uses_items(void) {
     TrialsRun run = climb(1);
+    memset(run.bag, 0, sizeof run.bag);
     Test_Check(!TrialsRun_CanUse(&run, TRIALS_ITEM_ALLY) && TrialsRun_Use(&run, TRIALS_ITEM_ALLY) == MOTECH_ERR_CONTRACT,
                "an empty bag gives nothing");
     run.bag[TRIALS_ITEM_ALLY] = 2;
@@ -320,6 +396,8 @@ int main(void) {
     starts_at_one_node();
     draws_the_start();
     keeps_the_own_start();
+    starts_with_an_item();
+    takes_back();
     wins();
     draws_the_same_weapon();
     fog_lifts();

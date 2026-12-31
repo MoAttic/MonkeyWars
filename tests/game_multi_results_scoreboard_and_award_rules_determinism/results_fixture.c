@@ -159,6 +159,7 @@ static Shared_PlayerSettingsRecord *seat(int slot, int frags) {
     Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
     record->enabled = 1;
     record->character = 0;
+    record->controlMode = 0;
     record->rank = NO_TEAM;
     record->score = (s16)frags;
     record->total = 0;

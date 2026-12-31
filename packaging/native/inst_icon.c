@@ -54,8 +54,82 @@ static uint8_t clamp_byte(double v) {
     return (uint8_t)(v + 0.5);
 }
 
+/* Where the scaled source lands in the square of side size. */
+typedef struct {
+    int size, draw_w, draw_h, off_x, off_y;
+} Fit;
+
+/* Enlarging pixel art keeps hard edges: nearest sample, no blur and no colour bleed. */
+static void scale_nearest(const uint8_t *src, int src_w, int src_h, uint8_t *dst, const Fit *fit) {
+    for (int y = 0; y < fit->draw_h; ++y) {
+        const int sy = (int)((2u * (size_t)y + 1u) * (size_t)src_h / (2u * (size_t)fit->draw_h));
+        for (int x = 0; x < fit->draw_w; ++x) {
+            const int sx = (int)((2u * (size_t)x + 1u) * (size_t)src_w / (2u * (size_t)fit->draw_w));
+            memcpy(dst + ((size_t)(fit->off_y + y) * (size_t)fit->size + (size_t)(fit->off_x + x)) * 4u,
+                   src + ((size_t)sy * (size_t)src_w + (size_t)sx) * 4u, 4u);
+        }
+    }
+}
+
+/* Premultiplied alpha bilinear sample of the four pixels around a point, which avoids dark transparent fringes. */
+static void blend_quad(const uint8_t *const quad[4], double fx, double fy, uint8_t *out) {
+    const uint8_t *p00 = quad[0], *p10 = quad[1], *p01 = quad[2], *p11 = quad[3];
+
+    const double w00 = (1.0 - fx) * (1.0 - fy);
+    const double w10 = fx * (1.0 - fy);
+    const double w01 = (1.0 - fx) * fy;
+    const double w11 = fx * fy;
+
+    const double a00 = p00[3] * w00;
+    const double a10 = p10[3] * w10;
+    const double a01 = p01[3] * w01;
+    const double a11 = p11[3] * w11;
+    const double a = a00 + a10 + a01 + a11;
+
+    if (a > 0.001) {
+        const double r = (p00[0] * a00 + p10[0] * a10 + p01[0] * a01 + p11[0] * a11) / a;
+        const double g = (p00[1] * a00 + p10[1] * a10 + p01[1] * a01 + p11[1] * a11) / a;
+        const double b = (p00[2] * a00 + p10[2] * a10 + p01[2] * a01 + p11[2] * a11) / a;
+        out[0] = clamp_byte(r);
+        out[1] = clamp_byte(g);
+        out[2] = clamp_byte(b);
+        out[3] = clamp_byte(a);
+    }
+}
+
+static void scale_bilinear(const uint8_t *src, int src_w, int src_h, uint8_t *dst, const Fit *fit) {
+    for (int y = 0; y < fit->draw_h; ++y) {
+        const double sy = ((double)y + 0.5) * (double)src_h / (double)fit->draw_h - 0.5;
+        int y0 = floor_int(sy);
+        int y1 = y0 + 1;
+        const double fy = sy - (double)y0;
+        if (y0 < 0)
+            y0 = 0;
+        if (y1 >= src_h)
+            y1 = src_h - 1;
+        for (int x = 0; x < fit->draw_w; ++x) {
+            const double sx = ((double)x + 0.5) * (double)src_w / (double)fit->draw_w - 0.5;
+            int x0 = floor_int(sx);
+            int x1 = x0 + 1;
+            const double fx = sx - (double)x0;
+            if (x0 < 0)
+                x0 = 0;
+            if (x1 >= src_w)
+                x1 = src_w - 1;
+
+            const uint8_t *const quad[4] = {src + ((size_t)y0 * (size_t)src_w + (size_t)x0) * 4u,
+                                            src + ((size_t)y0 * (size_t)src_w + (size_t)x1) * 4u,
+                                            src + ((size_t)y1 * (size_t)src_w + (size_t)x0) * 4u,
+                                            src + ((size_t)y1 * (size_t)src_w + (size_t)x1) * 4u};
+            uint8_t *out = dst + ((size_t)(fit->off_y + y) * (size_t)fit->size + (size_t)(fit->off_x + x)) * 4u;
+            blend_quad(quad, fx, fy, out);
+        }
+    }
+}
+
 uint8_t *inst_icon_scale_rgba(const uint8_t *src, int src_w, int src_h, int dst_size) {
-    if (!src || src_w <= 0 || src_h <= 0 || dst_size <= 0 || dst_size > 1024)
+    const bool source_ok = src && src_w > 0 && src_h > 0;
+    if (!source_ok || dst_size <= 0 || dst_size > 1024)
         return NULL;
     uint8_t *dst = calloc((size_t)dst_size * (size_t)dst_size, 4u);
     if (!dst)
@@ -72,70 +146,12 @@ uint8_t *inst_icon_scale_rgba(const uint8_t *src, int src_w, int src_h, int dst_
         if (draw_w < 1)
             draw_w = 1;
     }
-    const int off_x = (dst_size - draw_w) / 2;
-    const int off_y = (dst_size - draw_h) / 2;
-
-    /* Enlarging pixel art keeps hard edges: nearest sample, no blur and no colour bleed. */
-    if (draw_w >= src_w && draw_h >= src_h) {
-        for (int y = 0; y < draw_h; ++y) {
-            const int sy = (int)((2u * (size_t)y + 1u) * (size_t)src_h / (2u * (size_t)draw_h));
-            for (int x = 0; x < draw_w; ++x) {
-                const int sx = (int)((2u * (size_t)x + 1u) * (size_t)src_w / (2u * (size_t)draw_w));
-                memcpy(dst + ((size_t)(off_y + y) * (size_t)dst_size + (size_t)(off_x + x)) * 4u,
-                       src + ((size_t)sy * (size_t)src_w + (size_t)sx) * 4u, 4u);
-            }
-        }
-        return dst;
-    }
-
-    for (int y = 0; y < draw_h; ++y) {
-        const double sy = ((double)y + 0.5) * (double)src_h / (double)draw_h - 0.5;
-        int y0 = floor_int(sy);
-        int y1 = y0 + 1;
-        const double fy = sy - (double)y0;
-        if (y0 < 0)
-            y0 = 0;
-        if (y1 >= src_h)
-            y1 = src_h - 1;
-        for (int x = 0; x < draw_w; ++x) {
-            const double sx = ((double)x + 0.5) * (double)src_w / (double)draw_w - 0.5;
-            int x0 = floor_int(sx);
-            int x1 = x0 + 1;
-            const double fx = sx - (double)x0;
-            if (x0 < 0)
-                x0 = 0;
-            if (x1 >= src_w)
-                x1 = src_w - 1;
-
-            const uint8_t *p00 = src + ((size_t)y0 * (size_t)src_w + (size_t)x0) * 4u;
-            const uint8_t *p10 = src + ((size_t)y0 * (size_t)src_w + (size_t)x1) * 4u;
-            const uint8_t *p01 = src + ((size_t)y1 * (size_t)src_w + (size_t)x0) * 4u;
-            const uint8_t *p11 = src + ((size_t)y1 * (size_t)src_w + (size_t)x1) * 4u;
-
-            const double w00 = (1.0 - fx) * (1.0 - fy);
-            const double w10 = fx * (1.0 - fy);
-            const double w01 = (1.0 - fx) * fy;
-            const double w11 = fx * fy;
-
-            /* Premultiplied alpha bilinear sample avoids dark transparent fringes. */
-            const double a00 = p00[3] * w00;
-            const double a10 = p10[3] * w10;
-            const double a01 = p01[3] * w01;
-            const double a11 = p11[3] * w11;
-            const double a = a00 + a10 + a01 + a11;
-
-            uint8_t *out = dst + ((size_t)(off_y + y) * (size_t)dst_size + (size_t)(off_x + x)) * 4u;
-            if (a > 0.001) {
-                const double r = (p00[0] * a00 + p10[0] * a10 + p01[0] * a01 + p11[0] * a11) / a;
-                const double g = (p00[1] * a00 + p10[1] * a10 + p01[1] * a01 + p11[1] * a11) / a;
-                const double b = (p00[2] * a00 + p10[2] * a10 + p01[2] * a01 + p11[2] * a11) / a;
-                out[0] = clamp_byte(r);
-                out[1] = clamp_byte(g);
-                out[2] = clamp_byte(b);
-                out[3] = clamp_byte(a);
-            }
-        }
-    }
+    const Fit fit = {.size = dst_size, .draw_w = draw_w, .draw_h = draw_h,
+                     .off_x = (dst_size - draw_w) / 2, .off_y = (dst_size - draw_h) / 2};
+    if (draw_w >= src_w && draw_h >= src_h)
+        scale_nearest(src, src_w, src_h, dst, &fit);
+    else
+        scale_bilinear(src, src_w, src_h, dst, &fit);
     return dst;
 }
 
@@ -160,12 +176,9 @@ static int rgb_min(const uint8_t *p) {
     return m < p[2] ? m : p[2];
 }
 
-uint32_t inst_icon_glow_color(const uint8_t *rgba, int width, int height) {
-    const uint32_t soft_white = 0xF8FAFCu;
-    if (!rgba || width <= 0 || height <= 0)
-        return soft_white;
+/* The mean of the bright, saturated opaque pixels. False when there is none. */
+static bool vivid_mean(const uint8_t *rgba, size_t count, double c[3]) {
     double sum_r = 0.0, sum_g = 0.0, sum_b = 0.0, sum_w = 0.0;
-    const size_t count = (size_t)width * (size_t)height;
     for (size_t i = 0; i < count; ++i) {
         const uint8_t *p = rgba + i * 4u;
         if (p[3] != 255)
@@ -183,8 +196,20 @@ uint32_t inst_icon_glow_color(const uint8_t *rgba, int width, int height) {
         sum_w += w;
     }
     if (sum_w <= 0.0)
+        return false;
+    c[0] = sum_r / sum_w;
+    c[1] = sum_g / sum_w;
+    c[2] = sum_b / sum_w;
+    return true;
+}
+
+uint32_t inst_icon_glow_color(const uint8_t *rgba, int width, int height) {
+    const uint32_t soft_white = 0xF8FAFCu;
+    if (!rgba || width <= 0 || height <= 0)
         return soft_white;
-    double c[3] = {sum_r / sum_w, sum_g / sum_w, sum_b / sum_w};
+    double c[3];
+    if (!vivid_mean(rgba, (size_t)width * (size_t)height, c))
+        return soft_white;
     double hi = c[0] > c[1] ? c[0] : c[1];
     hi = hi > c[2] ? hi : c[2];
     if (hi < 1.0)
@@ -203,6 +228,21 @@ uint32_t inst_icon_glow_color(const uint8_t *rgba, int width, int height) {
            (uint32_t)clamp_byte(c[2]);
 }
 
+/* True when an opaque pixel lies within the edge ring of a pixel. */
+static bool touches_opaque(const uint8_t *rgba, int width, int height, int x, int y) {
+    for (int dy = -GLOW_EDGE_RING; dy <= GLOW_EDGE_RING; ++dy) {
+        const int ny = y + dy;
+        if (ny < 0 || ny >= height)
+            continue;
+        for (int dx = -GLOW_EDGE_RING; dx <= GLOW_EDGE_RING; ++dx) {
+            const int nx = x + dx;
+            if (nx >= 0 && nx < width && rgba[((size_t)ny * (size_t)width + (size_t)nx) * 4u + 3u] == 255)
+                return true;
+        }
+    }
+    return false;
+}
+
 void inst_icon_lift_shadow(uint8_t *rgba, int width, int height) {
     if (!rgba || width <= 0 || height <= 0)
         return;
@@ -212,21 +252,7 @@ void inst_icon_lift_shadow(uint8_t *rgba, int width, int height) {
             if (p[3] == 0 || p[3] == 255 || rgb_max(p) >= GLOW_SHADOW_MAX)
                 continue;
             /* Opaque pixels never change here, so the edge test reads them while clearing. */
-            bool edge = false;
-            for (int dy = -GLOW_EDGE_RING; dy <= GLOW_EDGE_RING && !edge; ++dy) {
-                const int ny = y + dy;
-                if (ny < 0 || ny >= height)
-                    continue;
-                for (int dx = -GLOW_EDGE_RING; dx <= GLOW_EDGE_RING; ++dx) {
-                    const int nx = x + dx;
-                    if (nx >= 0 && nx < width &&
-                        rgba[((size_t)ny * (size_t)width + (size_t)nx) * 4u + 3u] == 255) {
-                        edge = true;
-                        break;
-                    }
-                }
-            }
-            if (!edge)
+            if (!touches_opaque(rgba, width, height, x, y))
                 memset(p, 0, 4u);
         }
     }
@@ -265,9 +291,8 @@ static void plane_pass(const float *in, float *out, int size, int r, bool vertic
     }
 }
 
-/* Crops src to its visible bounds and fits that core centred into a transparent size x size square,
- * leaving `margin` clear on each side. */
-static uint8_t *fit_core(const uint8_t *src, int src_w, int src_h, int size, int margin) {
+/* The box around the pixels that are not clear. False when all are. */
+static bool visible_bounds(const uint8_t *src, int src_w, int src_h, int box[4]) {
     int x0 = src_w, y0 = src_h, x1 = -1, y1 = -1;
     for (int y = 0; y < src_h; ++y)
         for (int x = 0; x < src_w; ++x)
@@ -277,8 +302,20 @@ static uint8_t *fit_core(const uint8_t *src, int src_w, int src_h, int size, int
                 y0 = y < y0 ? y : y0;
                 y1 = y > y1 ? y : y1;
             }
-    if (x1 < 0)
+    box[0] = x0;
+    box[1] = y0;
+    box[2] = x1;
+    box[3] = y1;
+    return x1 >= 0;
+}
+
+/* Crops src to its visible bounds and fits that core centred into a transparent size x size square,
+ * leaving `margin` clear on each side. */
+static uint8_t *fit_core(const uint8_t *src, int src_w, int src_h, int size, int margin) {
+    int box[4];
+    if (!visible_bounds(src, src_w, src_h, box))
         return NULL;
+    const int x0 = box[0], y0 = box[1], x1 = box[2], y1 = box[3];
     const int bw = x1 - x0 + 1, bh = y1 - y0 + 1, inner = size - 2 * margin;
     int draw_w = inner, draw_h = inner;
     if (bw > bh)
@@ -309,9 +346,50 @@ static uint8_t *fit_core(const uint8_t *src, int src_w, int src_h, int size, int
     return core;
 }
 
+/* Fills plane with the blurred coverage of the core: a little spread, then three box passes that make a smooth
+ * Gaussian-like falloff that stays inside the margin. */
+static void blur_silhouette(const uint8_t *core, int size, float *plane, float *tmp) {
+    const size_t count = (size_t)size * (size_t)size;
+    for (size_t i = 0; i < count; ++i)
+        plane[i] = (float)core[i * 4u + 3u] / 255.0f;
+    const int spread = size / 128 > 1 ? size / 128 : 1;
+    const int blur = size / 32 > 1 ? size / 32 : 1;
+    plane_pass(plane, tmp, size, spread, false, true);
+    plane_pass(tmp, plane, size, spread, true, true);
+    for (int pass = 0; pass < 3; ++pass) {
+        plane_pass(plane, tmp, size, blur, false, false);
+        plane_pass(tmp, plane, size, blur, true, false);
+    }
+}
+
+/* Composites the core over its halo. */
+static void light_from_behind(uint8_t *out, const float *plane, size_t count, uint32_t glow) {
+    const double gr = (double)((glow >> 16) & 0xFFu), gg = (double)((glow >> 8) & 0xFFu),
+                 gb = (double)(glow & 0xFFu);
+    for (size_t i = 0; i < count; ++i) {
+        uint8_t *p = out + i * 4u;
+        double halo = (double)plane[i] * GLOW_GAIN;
+        /* Under every pixel the core touches the halo is at full strength, so an anti-aliased
+         * dark edge is lit from behind and never reads as shadow. */
+        halo = (halo > 1.0 || p[3] ? 1.0 : halo) * GLOW_PEAK;
+        const double a = (double)p[3] / 255.0;
+        /* The core composited over its halo: opaque pixels come through untouched. */
+        const double under = halo * (1.0 - a);
+        const double out_a = a + under;
+        if (out_a <= 0.0)
+            continue;
+        p[0] = clamp_byte(((double)p[0] * a + gr * under) / out_a);
+        p[1] = clamp_byte(((double)p[1] * a + gg * under) / out_a);
+        p[2] = clamp_byte(((double)p[2] * a + gb * under) / out_a);
+        p[3] = clamp_byte(out_a * 255.0);
+    }
+}
+
 uint8_t *inst_icon_glow_rgba(const uint8_t *src, int src_w, int src_h, int size) {
-    if (!src || src_w <= 0 || src_h <= 0 || src_w > 4096 || src_h > 4096 || size < 16 ||
-        size > 1024)
+    const bool source_ok = src && src_w > 0 && src_h > 0;
+    const bool source_small = src_w <= 4096 && src_h <= 4096;
+    const bool size_ok = size >= 16 && size <= 1024;
+    if (!source_ok || !source_small || !size_ok)
         return NULL;
     uint8_t *lifted = malloc((size_t)src_w * (size_t)src_h * 4u);
     if (!lifted)
@@ -334,39 +412,9 @@ uint8_t *inst_icon_glow_rgba(const uint8_t *src, int src_w, int src_h, int size)
         free(out);
         return NULL;
     }
-    for (size_t i = 0; i < count; ++i)
-        plane[i] = (float)out[i * 4u + 3u] / 255.0f;
-    /* Spread the silhouette a little, then three box passes make a smooth Gaussian-like falloff
-     * that stays inside the margin. */
-    const int spread = size / 128 > 1 ? size / 128 : 1;
-    const int blur = size / 32 > 1 ? size / 32 : 1;
-    plane_pass(plane, tmp, size, spread, false, true);
-    plane_pass(tmp, plane, size, spread, true, true);
-    for (int pass = 0; pass < 3; ++pass) {
-        plane_pass(plane, tmp, size, blur, false, false);
-        plane_pass(tmp, plane, size, blur, true, false);
-    }
+    blur_silhouette(out, size, plane, tmp);
     free(tmp);
-
-    const double gr = (double)((glow >> 16) & 0xFFu), gg = (double)((glow >> 8) & 0xFFu),
-                 gb = (double)(glow & 0xFFu);
-    for (size_t i = 0; i < count; ++i) {
-        uint8_t *p = out + i * 4u;
-        double halo = (double)plane[i] * GLOW_GAIN;
-        /* Under every pixel the core touches the halo is at full strength, so an anti-aliased
-         * dark edge is lit from behind and never reads as shadow. */
-        halo = (halo > 1.0 || p[3] ? 1.0 : halo) * GLOW_PEAK;
-        const double a = (double)p[3] / 255.0;
-        /* The core composited over its halo: opaque pixels come through untouched. */
-        const double under = halo * (1.0 - a);
-        const double out_a = a + under;
-        if (out_a <= 0.0)
-            continue;
-        p[0] = clamp_byte(((double)p[0] * a + gr * under) / out_a);
-        p[1] = clamp_byte(((double)p[1] * a + gg * under) / out_a);
-        p[2] = clamp_byte(((double)p[2] * a + gb * under) / out_a);
-        p[3] = clamp_byte(out_a * 255.0);
-    }
+    light_from_behind(out, plane, count, glow);
     free(plane);
     return out;
 }
@@ -384,11 +432,19 @@ static size_t append_chunk(uint8_t *buf, size_t at, const char type[4], const ui
     return at + 12u + len;
 }
 
+/* True for a picture the encoder takes. The side limit keeps width * 4 and the chunk lengths inside their types. */
+static bool encodable(const uint8_t *pixels, int width, int height, int pitch, const size_t *out_size) {
+    const bool given = pixels && out_size;
+    const bool positive = width > 0 && height > 0;
+    const bool bounded = width <= ENCODE_MAX_SIDE && height <= ENCODE_MAX_SIDE;
+    if (!given || !positive || !bounded)
+        return false;
+    return pitch >= width * 4;
+}
+
 uint8_t *inst_icon_encode_png(const uint8_t *pixels, int width, int height, int pitch,
                               size_t *out_size) {
-    /* the side limit keeps width * 4 and the chunk lengths inside their types */
-    if (!pixels || width <= 0 || height <= 0 || width > ENCODE_MAX_SIDE || height > ENCODE_MAX_SIDE ||
-        pitch < width * 4 || !out_size)
+    if (!encodable(pixels, width, height, pitch, out_size))
         return NULL;
     const size_t row_bytes = 1u + (size_t)width * 4u;
     const size_t raw_size = row_bytes * (size_t)height;
@@ -523,7 +579,8 @@ static uint8_t *encode_dib32(const uint8_t *rgba, int size, size_t *out_size) {
 }
 
 bool inst_icon_build_pe_group(const uint8_t *src, int src_w, int src_h, InstPeIconGroup *out) {
-    if (!src || src_w <= 0 || src_h <= 0 || !out)
+    const bool source_ok = src && src_w > 0 && src_h > 0;
+    if (!source_ok || !out)
         return false;
     memset(out, 0, sizeof *out);
     for (size_t i = 0; i < INST_ICON_ICO_SIZES; ++i) {

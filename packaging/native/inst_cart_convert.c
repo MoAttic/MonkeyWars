@@ -1076,7 +1076,8 @@ static int convert_inplace(Run *c, InstCartTypeId type, const uint8_t *in, size_
     const size_t base = out->size;
     int status = -1;
     if (buffer_append(out, in, size)) return -1;
-    c->s = (Scan){.data = in, .bytes = size, .map = calloc(size + 1, 1)};
+    c->s = (Scan){.data = in, .bytes = size};
+    c->s.map = calloc(size + 1, 1);
     if (!c->s.map) {
         no_memory();
         goto done;

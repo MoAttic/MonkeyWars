@@ -738,8 +738,9 @@ static void lift_title_logo(const Picture *splash, const Picture *rock, const Pi
     if (splash->width < ART_WIDTH || splash->height < ART_TOP + BOX_Y1) return;
     if (rock->width < ART_WIDTH || rock->height < BOX_Y1) return;
     const size_t bytes = (size_t)rock->width * (size_t)rock->height * 4u;
-    const Picture clean = {malloc(bytes), rock->width, rock->height};
-    if (!clean.rgba) return;
+    uint8_t *cleaned = malloc(bytes);
+    if (!cleaned) return;
+    const Picture clean = {cleaned, rock->width, rock->height};
     memcpy(clean.rgba, rock->rgba, bytes);
     plug_inset(&clean, inset);
     *logo = (Picture){.width = BOX_X1 - BOX_X0, .height = BOX_Y1 - BOX_Y0};
@@ -1333,8 +1334,9 @@ static int export_skin(const char *stage, const MwuiTheme *theme, MwuiSkin skin,
     if (spec->width != width || spec->height != height) return malformed();
     if (join(path, stage, spec->pack_path)) return -1;
     const size_t bytes = (size_t)width * (size_t)height * 4u;
-    const Picture picture = {malloc(bytes), (uint32_t)width, (uint32_t)height};
-    if (!picture.rgba) return -1;
+    uint8_t *rgba = malloc(bytes);
+    if (!rgba) return -1;
+    const Picture picture = {rgba, (uint32_t)width, (uint32_t)height};
     const bool drawn = skin_pixels(theme, skin, picture.rgba, bytes) == bytes;
     const int result = drawn ? write_picture(path, &picture, write) : malformed();
     free(picture.rgba);

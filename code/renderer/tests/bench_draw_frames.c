@@ -2,13 +2,100 @@
 /* Frame time of the native GPU backend for one to four players. Each player draws a grid of textured, depth tested,
  * fogged quads into its own viewport of the frame, as a split screen does. It prints the frame rate over the run, at the
  * 99th percentile and at the slowest frame (the p100 minimum), for the CPU cost of building and submitting a frame and
- * for the whole run with the GPU drained at the end. It is a measurement, not a pass or fail test.
- * usage: bench_draw_frames PLAYERS QUADS_PER_PLAYER FRAMES */
+ * for the whole run with the GPU drained at the end, also as a mean frame time, and names the adapter that drew. It is a
+ * measurement, not a pass or fail test.
+ * usage: bench_draw_frames WIDTH HEIGHT RENDER_LINES PLAYERS QUADS_PER_PLAYER FRAMES
+ * WIDTH and HEIGHT size the window. RENDER_LINES is r_renderLines: 0 draws at the window's lines, any other count draws
+ * that many lines at the window's shape. */
 #include "renderer/r_draw.h"
 #include "sys/sys_public.h"
+#include <SDL3/SDL.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define USAGE "usage: bench_draw_frames WIDTH HEIGHT RENDER_LINES PLAYERS QUADS_PER_PLAYER FRAMES\n"
+
+typedef struct {
+    uint32_t width, height, lines;
+    unsigned players;
+    size_t quads, frames;
+} BenchArgs;
+
+/* A decimal count from least to most, with nothing before or after it. */
+static bool parse_count(const char *text, uint64_t least, uint64_t most, uint64_t *out) {
+    if (text[0] < '0' || text[0] > '9')
+        return false;
+    char *end = NULL;
+    errno = 0;
+    const unsigned long long value = strtoull(text, &end, 10);
+    if (errno || *end || value < least || value > most)
+        return false;
+    *out = value;
+    return true;
+}
+
+static bool parse_args(int argc, char **argv, BenchArgs *args) {
+    /* The bounds of WIDTH, HEIGHT, RENDER_LINES, PLAYERS, QUADS_PER_PLAYER and FRAMES. */
+    static const uint64_t least[6] = {1, 1, 0, 1, 1, 10};
+    static const uint64_t most[6] = {32768, 32768, 32768, 4, 1000000, 1000000};
+    uint64_t value[6];
+    if (argc != 7)
+        return false;
+    for (int i = 0; i < 6; ++i)
+        if (!parse_count(argv[i + 1], least[i], most[i], &value[i]))
+            return false;
+    *args = (BenchArgs){.width = (uint32_t)value[0], .height = (uint32_t)value[1], .lines = (uint32_t)value[2],
+                        .players = (unsigned)value[3], .quads = (size_t)value[4], .frames = (size_t)value[5]};
+    return true;
+}
+
+/* SDL_GPU 3.2 has no call for the adapter's name. Its Vulkan driver logs it as it makes the device. */
+static char adapter[256];
+
+static void SDLCALL keep_adapter(void *user, int category, SDL_LogPriority priority, const char *message) {
+    static const char prefix[] = "Vulkan Device: ";
+    if (category == SDL_LOG_CATEGORY_GPU && strncmp(message, prefix, sizeof prefix - 1u) == 0)
+        (void)snprintf(adapter, sizeof adapter, "%s", message + sizeof prefix - 1u);
+    SDL_GetDefaultLogOutputFunction()(user, category, priority, message);
+}
+
+/* Opens the window at the size asked for, sets the render lines and reports the size of the target. A size the platform
+ * or the device cuts is a failure, so no number stands under the wrong size. */
+static bool open_target(const BenchArgs *args, uint32_t *width, uint32_t *height) {
+    SDL_SetLogPriority(SDL_LOG_CATEGORY_GPU, SDL_LOG_PRIORITY_INFO);
+    SDL_SetLogOutputFunction(keep_adapter, NULL);
+    const Sys_Config config = {.application_id = "rage-renderer-bench", .window_title = "Native frame bench",
+                               .width = args->width, .height = args->height};
+    if (!Sys_Init(&config))
+        return false;
+    if (!adapter[0]) {
+        (void)fprintf(stderr, "the device named no adapter\n");
+        return false;
+    }
+    uint32_t window_w = 0, window_h = 0;
+    if (!Sys_VideoSize(&window_w, &window_h))
+        return false;
+    if (window_w != args->width || window_h != args->height) {
+        (void)fprintf(stderr, "the window is %ux%u, not %ux%u\n", window_w, window_h, args->width, args->height);
+        return false;
+    }
+    uint32_t want_w = args->width, want_h = args->height;
+    if (args->lines) {
+        want_w = (uint32_t)(((uint64_t)args->width * args->lines + args->height / 2u) / args->height);
+        want_h = args->lines;
+        if (!Sys_SetRenderSize(want_w, want_h))
+            return false;
+    }
+    if (!Sys_RenderTargetSize(width, height))
+        return false;
+    if (*width != want_w || *height != want_h) {
+        (void)fprintf(stderr, "the target is %ux%u, not %ux%u\n", *width, *height, want_w, want_h);
+        return false;
+    }
+    return true;
+}
 
 static int compare_u64(const void *a, const void *b) {
     const uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
@@ -64,18 +151,15 @@ static bool time_texture_uploads(R_Build *build, R_CommandList *list, const R_Dr
 }
 
 int main(int argc, char **argv) {
-    if (argc < 4) {
-        (void)fprintf(stderr, "usage: bench_draw_frames PLAYERS QUADS_PER_PLAYER FRAMES\n");
+    BenchArgs args;
+    if (!parse_args(argc, argv, &args)) {
+        (void)fprintf(stderr, USAGE);
         return EXIT_FAILURE;
     }
-    const unsigned players = (unsigned)strtoul(argv[1], NULL, 10);
-    const size_t quads = (size_t)strtoull(argv[2], NULL, 10);
-    const size_t frames = (size_t)strtoull(argv[3], NULL, 10);
-    if (players < 1 || players > 4 || !quads || frames < 10)
-        return EXIT_FAILURE;
-    const Sys_Config config = {.application_id = "rage-renderer-bench", .window_title = "Native frame bench", .width = 1280,
-                               .height = 720};
-    if (!Sys_Init(&config))
+    const unsigned players = args.players;
+    const size_t quads = args.quads, frames = args.frames;
+    uint32_t w = 0, h = 0;
+    if (!open_target(&args, &w, &h))
         return EXIT_FAILURE;
     R_RegistryClear();
     uint8_t texels[64 * 64 * 4];
@@ -113,8 +197,7 @@ int main(int argc, char **argv) {
     }
     R_Draw draws[4];
     const R_Draw *list_draws[4];
-    uint32_t w = 0, h = 0;
-    if (!Sys_RenderTargetSize(&w, &h))
+    if (!R_FogSetLevel(R_FOG_LEVEL_LINEAR))
         return EXIT_FAILURE;
     for (unsigned p = 0; p < players; ++p) {
         R_DrawInit(&draws[p]);
@@ -123,7 +206,6 @@ int main(int argc, char **argv) {
         draws[p].indices = indices;
         draws[p].index_count = quads * 6u;
         draws[p].material = material;
-        (void)R_FogSetLevel(R_FOG_LEVEL_LINEAR);
         draws[p].fog = (R_FogState){.enabled = true, .mode = R_FOG_LINEAR_DEPTH, .color = {0.3f, 0.3f, 0.4f, 1.0f},
                                     .near_plane = 0.2f, .far_plane = 1.0f};
         /* A player's share of the frame: the whole of it, halves or quarters, in design space so it scales. */
@@ -169,10 +251,12 @@ int main(int argc, char **argv) {
     }
     unsigned char *rgb = NULL;
     uint32_t cw = 0, ch = 0;
-    (void)Sys_CaptureFrameToMemory(&rgb, &cw, &ch); /* waits for the GPU to finish the run */
+    if (!Sys_CaptureFrameToMemory(&rgb, &cw, &ch)) { /* waits for the GPU to finish the run */
+        (void)fprintf(stderr, "the GPU did not drain\n");
+        return EXIT_FAILURE;
+    }
     const uint64_t total_ns = Sys_Nanoseconds() - run_start;
-    if (rgb)
-        Sys_FreeCapture(rgb);
+    Sys_FreeCapture(rgb);
     uint64_t sum = 0, worst = 0;
     for (size_t f = 0; f < frames; ++f) {
         sum += cpu_ns[f];
@@ -193,10 +277,13 @@ int main(int argc, char **argv) {
         cpu_ns[f] = cpu_ns[f] ? cpu_ns[f] : build_ns[f] + render_ns[f];
     qsort(cpu_ns, frames, sizeof(*cpu_ns), compare_u64);
     const uint64_t p99 = cpu_ns[(frames * 99u) / 100u];
-    printf("bench players=%u quads=%zu frames=%zu target=%ux%u\n", players, quads, frames, w, h);
+    printf("adapter: %s\n", adapter);
+    printf("bench players=%u quads=%zu frames=%zu window=%ux%u lines=%u target=%ux%u\n", players, quads, frames,
+           args.width, args.height, args.lines, w, h);
     printf("cpu submit fps: avg %.1f p99 %.1f min(p100) %.1f\n", 1e9 * (double)frames / (double)sum, 1e9 / (double)p99,
            1e9 / (double)worst);
-    printf("whole run fps with the GPU drained: %.1f\n", 1e9 * (double)frames / (double)total_ns);
+    printf("whole run with the GPU drained: %.1f fps, %.2f ms a frame\n", 1e9 * (double)frames / (double)total_ns,
+           (double)total_ns / 1e6 / (double)frames);
     if (!time_texture_uploads(&build, &list, list_draws, players, w, h))
         return EXIT_FAILURE;
     R_Free(&list);

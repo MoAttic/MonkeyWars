@@ -385,7 +385,6 @@ clean.no-void-error-discard code/qcommon/com_award.c 1
 clean.no-void-error-discard code/qcommon/com_matchcmd.c 4
 clean.no-void-error-discard code/qcommon/com_matchspec.c 6
 clean.no-void-error-discard code/renderer/r_display.h 2
-clean.no-void-error-discard code/renderer/tests/bench_draw_frames.c 1
 clean.no-void-error-discard code/sys/sys_video.c 32
 clean.no-void-error-discard code/ui/portrait_key.h 2
 clean.no-void-error-discard code/ui/screens/console_frame.c 1

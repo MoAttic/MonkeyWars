@@ -540,9 +540,9 @@ static bool waits_for_turn(int player) {
  * @return True for an action of a DEFAULT button.
  */
 static bool press_default(int player, const MwuiAction *action, int *status) {
-    const int side = action->id - UI_SELECT_ID_EQUIP_DEFAULT;
     *status = MOTECH_OK;
-    if (side < 0 || side > 1) {
+    /* Compared before any subtraction: an id far below the buttons would overflow it. */
+    if (action->id < UI_SELECT_ID_EQUIP_DEFAULT || action->id > UI_SELECT_ID_EQUIP_DEFAULT + 1) {
         return false;
     }
     const bool pressed = action->kind == MWUI_ACT_ACTIVATE && Equip_PlayerIsChoosing(player);

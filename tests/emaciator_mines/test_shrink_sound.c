@@ -2,6 +2,7 @@
 /* The charged shot of the Emaciator plays its shrink cue on each victim it hits. The real hit handler runs, and the cues
  * and the drains it asks for are recorded here. */
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/PLAYER_CALLS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -38,6 +39,25 @@ void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource) {
     (void)damageSource;
     Test_Check(actor == &victim, "the victim is drained");
     ++drains;
+}
+
+/* The hit handler also serves other weapons, whose shots this test never fires. */
+void Playerai_StartDamageTimer(void *obj, float target, float rate, void *source, int tag) {
+    (void)obj, (void)target, (void)rate, (void)source, (void)tag;
+    Test_Check(false, "no damage over time");
+}
+void Playerai_AddReactionReserve(SharedPlayer *actor, f32 amount, void *source) {
+    (void)actor, (void)amount, (void)source;
+    Test_Check(false, "no inflation");
+}
+void Player_StartSourceEffect(void *actor, void *effectSource) {
+    (void)actor, (void)effectSource;
+    Test_Check(false, "no source effect");
+}
+s32 Player_SetPlayerState(SharedPlayer *player, void *stateContext, s32 state) {
+    (void)player, (void)stateContext, (void)state;
+    Test_Check(false, "no change of state");
+    return 0;
 }
 
 static void hit(u16 type) {

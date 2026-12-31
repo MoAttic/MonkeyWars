@@ -235,9 +235,11 @@ static int add_picture(MwuiNode *out, int count, const Pack_Additive *pack, Pack
             Com_Text(key, KEY_BYTES, "plan/%u", (unsigned)arena->level);
     }
     if (key[0]) {
+        /* A view of a level fills its box, cut at the sides. A plan and the rest show whole. */
+        const bool view = strncmp(key, "level/", 6) == 0;
         out[count++] = (MwuiNode){.kind = MWUI_IMAGE,
                                   .text_key = picture_key(),
-                                  .fit = MWUI_FIT_CONTAIN,
+                                  .fit = view ? MWUI_FIT_COVER : MWUI_FIT_CONTAIN,
                                   .alpha = alpha,
                                   .cells = cells};
         ++s_picture_count;

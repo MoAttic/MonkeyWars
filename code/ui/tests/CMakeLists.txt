@@ -40,6 +40,8 @@ if(TARGET rw_ui)
     # The PNG writer names its header from the source root.
     target_include_directories(ui_test_boot PRIVATE "${PROJECT_SOURCE_DIR}")
     ui_unit(assets test_ui_assets.c)
+    # The test's own packs win over those of the libraries.
+    target_link_options(ui_test_assets PRIVATE -Wl,--allow-multiple-definition)
     ui_unit(console test_ui_console.c)
     ui_unit(text test_ui_text.c)
     ui_unit(screen test_ui_screen.c)

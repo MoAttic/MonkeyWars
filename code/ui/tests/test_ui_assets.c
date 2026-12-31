@@ -220,6 +220,43 @@ const char *Pack_CastName(int number)
     return number == PACK_CHARACTER_FIRST ? "fixture:scout" : nullptr;
 }
 
+/* One pack with two arenas: one brings a view of itself, the other names one that is not there. */
+static const Pack_Arena g_places[] = {{.level = 64, .portrait = "textures/ui/button.png"},
+                                      {.level = 65, .portrait = "textures/ui/torn.png"}};
+static const Pack_Additive g_views = {.id = "fixture", .arenas = g_places, .arena_count = 2};
+
+size_t Pack_AdditiveCount(void)
+{
+    return 1;
+}
+
+const Pack_Additive *Pack_AdditiveAt(size_t index)
+{
+    return index == 0 ? &g_views : nullptr;
+}
+
+/** The key of a level loads the view its arena names. A view that is not there is clear, and a number of none is refused. */
+static void check_level_views(const Fixture *fixture)
+{
+    const MoTechImage art[UI_ART_COUNT] = {{1, 1, g_one}, {1, 1, g_one}};
+    UI_Assets *assets = nullptr;
+    MoTechVfs *vfs = motech_vfs_create();
+    motech_vfs_set_fs(vfs, motech_fs_host());
+    Test_Check(vfs && motech_vfs_add_layer(vfs, "ui", Test_SourcePath("code/assets/ui")) == MOTECH_OK &&
+                   UI_AssetsBorrow(fixture->skins, fixture->banks, &fixture->metrics, art, &assets) == MOTECH_OK,
+               "the view fixture mounts");
+    const MwuiNode view = {.kind = MWUI_IMAGE, .text_key = "level/64"};
+    Test_Check(UI_AssetsPrepare(assets, vfs, &view) == MOTECH_OK, "a level view loads");
+    const MoTechImage *drawn = UI_AssetsImage(assets, "level/64");
+    Test_Check(drawn && drawn->width > 1, "with its own picture");
+    const MwuiNode torn = {.kind = MWUI_IMAGE, .text_key = "level/65"};
+    Test_Check(UI_AssetsPrepare(assets, vfs, &torn) == MOTECH_OK, "a view that is not there closes no page");
+    const MwuiNode none = {.kind = MWUI_IMAGE, .text_key = "level/66"};
+    Test_Check(UI_AssetsPrepare(assets, vfs, &none) == MOTECH_ERR_NOT_FOUND, "a number of no arena is refused");
+    UI_AssetsFree(assets);
+    motech_vfs_destroy(vfs);
+}
+
 /** A portrait number has its picture key, and the key of a pack character loads the icon its pack names. */
 static void check_portraits(const Fixture *fixture)
 {
@@ -324,6 +361,7 @@ int main(void)
     fixture_fill(&fixture);
     check_refused_sizes(&fixture);
     check_portraits(&fixture);
+    check_level_views(&fixture);
     check_portrait_bound(&fixture);
     check_edge_fill();
     check_ink();

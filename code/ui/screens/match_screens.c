@@ -598,7 +598,8 @@ static MwuiNode grid_words(void) {
  * @return The tree root, or nullptr for a state no match has.
  */
 static const MwuiNode *build_maps(void *state, int *focus_id) {
-    enum { PAGE_GRID = 3, PAGE_NAMES = PAGE_GRID + MAP_PAGES, PAGE_WORD = PAGE_NAMES + 1,\n           PAGE_ENDS = PAGE_WORD + 1, PAGE_COUNT = PAGE_ENDS + 1 };
+    enum { PAGE_GRID = 3, PAGE_NAMES = PAGE_GRID + MAP_PAGES, PAGE_WORD = PAGE_NAMES + 1,
+           PAGE_ENDS = PAGE_WORD + 1, PAGE_COUNT = PAGE_ENDS + 1 };
     static MwuiStep strap;
     static const MwuiNode ends[] = {
         PAGE_WORDS("match.arena", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 93, 203, 180, 10),

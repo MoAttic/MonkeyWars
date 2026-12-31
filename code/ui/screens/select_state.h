@@ -55,6 +55,7 @@ enum {
     UI_SELECT_ID_CHARACTER_ROW = 140,    /* + seat: the selector of what is chosen for that seat now, which left and right turn */
     UI_SELECT_ID_CHARACTER_TAKE = 150,   /* + seat: the middle of it, where the pointer takes the choice */
     UI_SELECT_ID_EQUIP_ROW = 200,        /* + UI_SELECT_EQUIP_ROWS * corner + row, see UI_SelectEquipRow */
+    UI_SELECT_ID_EQUIP_DEFAULT = 225,    /* + side, 0 left and 1 right: the DEFAULT button on the strap of that console */
     UI_SELECT_ID_EQUIP_VIEW = 230,       /* + corner: the 3D preview box of the character there */
     UI_SELECT_ID_EQUIP_ITEM_VIEW = 240,  /* + corner: the 3D preview box of the item under the cursor there */
     UI_SELECT_ID_EQUIP_ITEM_TURN = 245,  /* + corner: the turning model of that item, a choice for the pointer */
@@ -196,13 +197,29 @@ static inline SelectPlace UI_SelectSeatPlace(const UI_SelectState *state, int se
 bool UI_SelectSeatOnShow(int seat);
 
 /**
+ * Finds whose turn it is on the equipment screen. The players choose one after another, the lowest one who still chooses first.
+ * @param state The state.
+ * @return The player, or SELECT_NOBODY once every seated player confirmed.
+ */
+static inline int UI_SelectTurn(const UI_SelectState *state) {
+    for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
+        if (state->loadout[player].seated && state->loadout[player].choosing) {
+            return player;
+        }
+    }
+    return SELECT_NOBODY;
+}
+
+/**
  * Finds the player whose rack a corner of the equipment screen shows.
  * @param state The state.
  * @param corner The corner, 0 to SELECT_CORNERS - 1.
  * @return The player.
  */
 static inline int UI_SelectRackPlayer(const UI_SelectState *state, int corner) {
-    return SelectCorner_Rack(corner, state->loadout[corner].choosing, state->loadout[corner + SELECT_CORNERS].seated);
+    const UI_SelectLoadout *second = &state->loadout[corner + SELECT_CORNERS];
+    const bool shown = second->seated && (!second->choosing || UI_SelectTurn(state) == corner + SELECT_CORNERS);
+    return SelectCorner_Rack(corner, state->loadout[corner].choosing, shown);
 }
 
 /**

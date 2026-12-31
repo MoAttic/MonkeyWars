@@ -59,9 +59,24 @@ static int equip_next_page(u8 mode) {
 }
 
 /**
+ * Fills the columns of a panel with what a visit starts from: the weapons of the character, and in a Trials run the rack the run
+ * carries.
+ * @param player Player slot below SELECT_HANDS.
+ */
+static void seed_rack(s32 player) {
+    EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
+    memset(panel->values, 0, sizeof panel->values);
+    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+        TrialsFlow_ReadRack(player, panel->values);
+    } else {
+        Equip_LoadEquipmentSelections(player);
+    }
+}
+
+/**
  * Gives a seated player the weapons of the character, each at the level of its slot, and shows them in the panel.
  * @param player Player slot below SELECT_HANDS.
- * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when the world lacks the character.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when the world lacks the character or a fixed kit has no weapon.
  */
 static int equip_seat(s32 player) {
     Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
@@ -84,11 +99,11 @@ static int equip_seat(s32 player) {
     }
     panel->mode = Equip_IsFixed(record->character) ? EQUIP_MODE_FIXED : EQUIP_MODE_FREE;
     panel->state = EQUIP_PANEL_CHOOSING;
-    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
-        TrialsFlow_ReadRack(player, panel->values);
-    } else {
-        Equip_LoadEquipmentSelections(player);
+    EquipItem kit;
+    if (panel->mode == EQUIP_MODE_FIXED && !Equip_FixedItem(player, &kit)) {
+        return MOTECH_ERR_NOT_FOUND;
     }
+    seed_rack(player);
     Menu_PlaceLoadoutItem((struct MenuModelItem *)(void *)g_equipmentAndResultsScreen->badges[player], player);
     Equip_SelectEquipmentColumn(player, panel->mode == EQUIP_MODE_FIXED ? EQUIP_COLUMN_OK : 0);
     /* The bay of a pack character is drawn from its look, so the model of its base body is not loaded. */
@@ -127,7 +142,7 @@ int Equip_BeginSelection(void) {
         }
         const int status = equip_seat(player);
         if (status != MOTECH_OK) {
-            (void)fprintf(stderr, "weapon loadout: the world has no character %d for player %d\n",
+            (void)fprintf(stderr, "weapon loadout: the world has no character %d, or no weapon for it, for player %d\n",
                           (int)g_gameSettings.playerSettings[player].character, (int)player + 1);
             Equip_EndSelection();
             return status;
@@ -219,5 +234,17 @@ int Equip_ReopenSelection(s32 player) {
         return MOTECH_ERR_NOT_FOUND;
     }
     g_equipmentAndResultsScreen->panels[player].state = EQUIP_PANEL_CHOOSING;
+    return MOTECH_OK;
+}
+
+int Equip_ResetSelection(s32 player) {
+    if (!Equip_PlayerIsChoosing(player)) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
+    if (panel->mode != EQUIP_MODE_FIXED) {
+        seed_rack(player);
+        Equip_SelectEquipmentColumn(player, panel->selection);
+    }
     return MOTECH_OK;
 }

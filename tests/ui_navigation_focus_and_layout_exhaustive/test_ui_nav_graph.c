@@ -212,15 +212,16 @@ static int row_of(const Rows *rows, const MwuiBox *boxes, int id) {
 }
 
 /**
- * Tells whether the pointer alone takes a row. The turning item of equipment select turns as its slot does, and the directions
- * turn it on that slot.
+ * Tells whether no direction takes a row. The turning item of equipment select turns as its slot does, and the directions
+ * turn it on that slot. The DEFAULT buttons are on the straps, which the options input and the pointer press.
  * @param owner the screen
  * @param id the row
  * @return true for a row no direction leads to
  */
 static bool pointer_alone(int owner, int id) {
-    return owner == UI_SELECT_OWNER_EQUIPMENT && id >= UI_SELECT_ID_EQUIP_ITEM_TURN &&
-           id < UI_SELECT_ID_EQUIP_ITEM_TURN + SELECT_CORNERS;
+    const bool item = id >= UI_SELECT_ID_EQUIP_ITEM_TURN && id < UI_SELECT_ID_EQUIP_ITEM_TURN + SELECT_CORNERS;
+    const bool strap = id == UI_SELECT_ID_EQUIP_DEFAULT || id == UI_SELECT_ID_EQUIP_DEFAULT + 1;
+    return owner == UI_SELECT_OWNER_EQUIPMENT && (item || strap);
 }
 
 /**

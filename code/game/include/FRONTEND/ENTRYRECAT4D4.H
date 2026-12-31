@@ -143,15 +143,38 @@ static inline bool Equip_IsFixed(s32 character) {
 enum { EQUIP_PANEL_EMPTY = 0, EQUIP_PANEL_CHOOSING = 1, EQUIP_PANEL_CONFIRMED = 2 };
 
 /**
+ * Finds whose turn it is on the loadout page. The players choose one after another, the lowest one who still chooses first.
+ * @param screen The page.
+ * @return The player slot, or SELECT_NOBODY once every seated player confirmed.
+ */
+static inline int Equip_TurnPlayer(const EquipmentScreen *screen) {
+    for (int player = 0; player < SELECT_HANDS; player++) {
+        if (screen->panels[player].state == EQUIP_PANEL_CHOOSING) {
+            return player;
+        }
+    }
+    return SELECT_NOBODY;
+}
+
+/**
  * Finds the player whose rack a corner of the loadout page shows.
  * @param screen The page.
  * @param corner The corner, 0 to SELECT_CORNERS minus one.
  * @return The player slot.
  */
 static inline int Equip_CornerPlayer(const EquipmentScreen *screen, int corner) {
-    return SelectCorner_Rack(corner, screen->panels[corner].state == EQUIP_PANEL_CHOOSING,
-                             screen->panels[corner + SELECT_CORNERS].state != EQUIP_PANEL_EMPTY);
+    const bool shown = screen->panels[corner + SELECT_CORNERS].state == EQUIP_PANEL_CONFIRMED ||
+                       Equip_TurnPlayer(screen) == corner + SELECT_CORNERS;
+    return SelectCorner_Rack(corner, screen->panels[corner].state == EQUIP_PANEL_CHOOSING, shown);
 }
+
+/**
+ * Finds the built-in weapon of a player whose character has a fixed kit, among the weapons the record owns.
+ * @param player Player slot below SELECT_HANDS.
+ * @param item Receives its turning model and its name. The badge is 0, since a fixed rack shows no tile.
+ * @return False for a player whose record owns no weapon the loadout page can show.
+ */
+bool Equip_FixedItem(s32 player, EquipItem *item);
 
 /** Modes of a player's loadout panel: the loadout of the character stands as it is, or every column turns. */
 enum { EQUIP_MODE_FIXED = 0, EQUIP_MODE_FREE = 2 };
@@ -185,6 +208,14 @@ int Equip_ConfirmSelection(s32 player);
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a player who has not confirmed.
  */
 int Equip_ReopenSelection(s32 player);
+
+/**
+ * Gives the rack of a player who chooses its first weapons back: the weapons of the character, and in a Trials run the rack the
+ * run carries. A fixed kit stays as it is.
+ * @param player Player slot below SELECT_HANDS.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a player who does not choose.
+ */
+int Equip_ResetSelection(s32 player);
 
 #if defined(__has_include)
 #endif

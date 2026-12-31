@@ -1660,12 +1660,15 @@ static const uint32_t k_ammunition[UI_SELECT_EQUIP_COLUMNS] = {0x5C93D6, 0x5C93D
 /** The alpha of the picture of a pack weapon out of the cursor. */
 enum { PACK_TILE_IDLE = 130 };
 
-static const MwuiNode k_equip_strap_left[] = {
+/** The words, the round socket and the pointer's reach of the DEFAULT button on each strap, left and right. */
+static const MwuiNode k_default_words[2] = {
     PAGE_WORDS("select.default", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 16, 108, 44, 9),
-};
-static const MwuiNode k_equip_strap_right[] = {
     PAGE_WORDS("select.default", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_LEFT, 224, 108, 44, 9),
 };
+static const MwuiCells k_default_cap[2] = {{65, 106, 15, 13}, {206, 106, 15, 13}};
+static const MwuiCells k_default_button[2] = {{16, 106, 64, 13}, {206, 106, 62, 13}};
+/** The darkness over the bay of a player who waits for the turn. */
+enum { WAITING_DIM = 150 };
 
 /** What stands in a slot of a rack. */
 typedef struct RackSlot {
@@ -1676,13 +1679,20 @@ typedef struct RackSlot {
     bool cursor; /* the cursor of a player who chooses stands on it */
 } RackSlot;
 
-/** Reads a slot of the rack of a player. */
-static RackSlot read_slot(const UI_SelectLoadout *loadout, int corner, int slot) {
+/**
+ * Reads a slot of the rack of a player.
+ * @param loadout What that player has.
+ * @param corner The corner.
+ * @param slot The slot.
+ * @param active Whether it is the turn of that player. The rack of one who waits is dark.
+ * @return What stands there.
+ */
+static RackSlot read_slot(const UI_SelectLoadout *loadout, int corner, int slot, bool active) {
     const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
     const bool item = !ok && !loadout->fixed && loadout->badge[slot] >= 0, holds = ok || item;
-    const bool under = slot == loadout->column;
+    const bool under = active && slot == loadout->column;
     return (RackSlot){.corner = corner, .slot = slot, .ok = ok, .empty = !loadout->seated || !holds,
-                      .lit = under || !loadout->choosing, .cursor = under && loadout->choosing};
+                      .lit = under || (loadout->seated && !loadout->choosing), .cursor = under};
 }
 
 /**
@@ -1725,26 +1735,27 @@ static void add_tile(PageNodes *page, const RackSlot *at, int badge) {
 }
 
 /**
- * Adds the rack of a corner. A slot with nothing in it is covered. The rack of a player who chooses takes the cursor of that player
- * alone, also while a bay that closes still covers what it shows.
+ * Adds the rack of a corner. A slot with nothing in it is covered. The rack of the player whose turn it is takes the cursor of that
+ * player alone, also while a bay that closes still covers what it shows.
  * @param page The page.
  * @param corner The corner.
  * @param player The player whose rack it is.
  * @param loadout What that player has.
+ * @param active Whether it is the turn of that player.
  */
-static void add_rack(PageNodes *page, int corner, int player, const UI_SelectLoadout *loadout) {
+static void add_rack(PageNodes *page, int corner, int player, const UI_SelectLoadout *loadout, bool active) {
     static MwuiStep steps[SELECT_CORNERS][RACK_SLOTS];
     const bool bare = bay_motion_width(&s_bays) <= BAY_WIDTH_CLASSIC;
     const int first = loadout->fixed ? UI_SELECT_EQUIP_COLUMNS : 0; /* a fixed rack has OK alone */
     for (int slot = 0; slot < RACK_SLOTS; slot++) {
-        const RackSlot at = read_slot(loadout, corner, slot);
+        const RackSlot at = read_slot(loadout, corner, slot, active);
         const bool own = at.ok || !loadout->fixed; /* a slot the player has */
         if (bare && at.empty) {
             add_plate(page, corner, slot);
         } else if (bare) {
             add_tile(page, &at, at.ok ? 0 : loadout->badge[slot]);
         }
-        if (own && loadout->choosing) {
+        if (own && active) {
             MwuiStep *step = &steps[corner][slot];
             /* up and down walk the rack alone, past the model of the item beside it */
             *step = (MwuiStep){0};
@@ -1757,7 +1768,8 @@ static void add_rack(PageNodes *page, int corner, int player, const UI_SelectLoa
 }
 
 /**
- * Builds the bays and the racks of the corners: the tile of the item in each column and OK in the last slot.
+ * Builds the bays and the racks of the corners: the tile of the item in each column and OK in the last slot. The bay of a player
+ * who waits for the turn is dimmed.
  * @param state The select state.
  * @return The page.
  */
@@ -1766,24 +1778,29 @@ static MwuiNode build_racks(const UI_SelectState *state) {
     page.count = 0;
     const int width = bay_motion_width(&s_bays);
     page.gives = bay_motion_gives(width);
+    const int turn = UI_SelectTurn(state);
     for (int i = 0; i < SELECT_CORNERS; i++) {
         const int player = UI_SelectRackPlayer(state, i);
         const UI_SelectLoadout *loadout = &state->loadout[player];
         const MwuiCells bay = wide_bay(i, width);
         add_bay(&page, i, loadout->seated && !state->waiting[i], UI_SELECT_ID_EQUIP_VIEW,
                 (SeatPart){bay, bay_grow(i, page.gives)});
+        if (loadout->seated && loadout->choosing && player != turn) {
+            add_seat(&page, i, (MwuiNode){.kind = MWUI_FILL, .alpha = WAITING_DIM, .grow = bay_grow(i, page.gives), .cells = bay});
+        }
         if (loadout->seated) {
             add_player_badge(&page, i, &(const SeatPart){bay, bay_grow(i, page.gives)}, player + 1);
         }
-        add_rack(&page, i, player, loadout);
+        add_rack(&page, i, player, loadout, player == turn);
     }
     return page_of(&page);
 }
 
 /**
- * Builds what stands between the consoles: the anchor dot of every seat, and for a player who chooses the wire from the
- * slot under the cursor to the dot, the room of the 3D item, which the pointer turns through the items, and its name. A wire bends beside its rack at every window
- * width: the straight piece stays with the rack and the slope widens from the elbow to the middle. A wire with no
+ * Builds what stands between the consoles: the anchor dot of every seat, and for the player whose turn it is the wire from the
+ * slot under the cursor to the dot, the room of the 3D item, which the pointer turns through the items, and its name. A fighter
+ * with a fixed kit has the room of its own weapon and the name, with no wire and nothing to turn. A wire bends beside its rack at
+ * every window width: the straight piece stays with the rack and the slope widens from the elbow to the middle. A wire with no
  * slope widens as a whole.
  * @param state The select state.
  * @return The page.
@@ -1798,9 +1815,16 @@ static MwuiNode build_items(const UI_SelectState *state) {
         const int player = UI_SelectRackPlayer(state, i);
         const UI_SelectLoadout *loadout = &state->loadout[player];
         add(&page, picture(UI_ART_DOT, (MwuiCells){138, k_dot_y[i], 6, 6}, ITEM_NAME_ALPHA));
-        const bool turns = loadout->choosing && !loadout->fixed;
-        const bool item = loadout->column >= 0 && loadout->column < UI_SELECT_EQUIP_COLUMNS;
-        if (!turns || !item) {
+        const bool item = !loadout->fixed && loadout->column >= 0 && loadout->column < UI_SELECT_EQUIP_COLUMNS;
+        if (player != UI_SelectTurn(state) || !(item || loadout->fixed)) {
+            continue;
+        }
+        const MwuiNode name = {.kind = MWUI_LABEL, .text_key = names[i], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
+                               .align = MWUI_ALIGN_CENTRE, .alpha = ITEM_NAME_ALPHA, .cells = {103, k_item_name_y[i], 79, 13}};
+        const MwuiNode view = {.kind = MWUI_VIEWPORT, .id = UI_SELECT_ID_EQUIP_ITEM_VIEW + i, .cells = k_item[i]};
+        if (loadout->fixed) {
+            add(&page, name);
+            add(&page, view);
             continue;
         }
         const Wire *wire = &k_wires[i][loadout->column];
@@ -1813,9 +1837,8 @@ static MwuiNode build_items(const UI_SelectState *state) {
             add_inner(&page, i, straight);
         }
         add(&page, to_middle);
-        add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = names[i], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
-                              .align = MWUI_ALIGN_CENTRE, .alpha = ITEM_NAME_ALPHA, .cells = {103, k_item_name_y[i], 79, 13}});
-        add(&page, (MwuiNode){.kind = MWUI_VIEWPORT, .id = UI_SELECT_ID_EQUIP_ITEM_VIEW + i, .cells = k_item[i]});
+        add(&page, name);
+        add(&page, view);
         /* The model is a choice as its slot is: a press goes on to the next item, a secondary press goes back and a wheel does both. No
          * direction leads to it, and up and down lead from it back to its slot. */
         const int slot = UI_SelectEquipRow(i, loadout->column);
@@ -1827,20 +1850,38 @@ static MwuiNode build_items(const UI_SelectState *state) {
 }
 
 /**
+ * Builds the DEFAULT button of a strap: the words, the keycap of the input that presses it in the round socket, and the button,
+ * which belongs to the player whose turn it is.
+ * @param side 0 for the left console, 1 for the right one.
+ * @param turn The player whose turn it is, or SELECT_NOBODY.
+ * @return The page.
+ */
+static MwuiNode build_default(int side, int turn) {
+    static MwuiNode nodes[2][3];
+    nodes[side][0] = k_default_words[side];
+    nodes[side][1] = (MwuiNode){.kind = MWUI_LABEL, .text_key = PAGE_STRAP_CAP_KEY, .bare = 1, .thin = 1,
+                                .bank = UI_FONT_STYLE_THIN_STRAP, .align = MWUI_ALIGN_CENTRE, .cells = k_default_cap[side]};
+    nodes[side][2] = (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_EQUIP_DEFAULT + side, .bare = 1, .strap = 1,
+                                .say = MWUI_SAY_STRAP, .press = MWUI_PRESS_KEEPS, .seat = turn + 1, .step = &k_no_step,
+                                .cells = k_default_button[side]};
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = side == 0 ? MWUI_HOLD_LEFT : MWUI_HOLD_RIGHT, MWUI_CHILDREN(nodes[side])};
+}
+
+/**
  * Finds the slot the cursor of a player stands on. A player who confirmed keeps a cursor, which only takes the confirm back.
  * @param state The select state.
  * @param seat The player.
- * @return The row, or 0 for a player who has no seat and for one who waits for the corner.
+ * @return The row, or 0 for a player who has no seat and for one who waits for the turn.
  */
 static int equipment_focus(void *state, int seat) {
     const UI_SelectState *select = state;
     if (seat < 0 || seat >= UI_SELECT_PLAYERS || !select->loadout[seat].seated) {
         return UI_SELECT_ID_NONE;
     }
-    if (seat >= SELECT_CORNERS && select->loadout[seat - SELECT_CORNERS].choosing) {
+    const UI_SelectLoadout *loadout = &select->loadout[seat];
+    if (loadout->choosing && seat != UI_SelectTurn(select)) {
         return UI_SELECT_ID_NONE;
     }
-    const UI_SelectLoadout *loadout = &select->loadout[seat];
     const int column = loadout->fixed ? UI_SELECT_EQUIP_COLUMNS : loadout->column;
     return column >= 0 && column < UI_SELECT_EQUIP_ROWS ? UI_SelectEquipRow(seat_corner(seat), column) : UI_SELECT_ID_NONE;
 }
@@ -1877,8 +1918,8 @@ static const MwuiNode *select_build_equipment(void *state, int *focus_id) {
     build_consoles(bay_motion_width(&s_bays), &pages[1]);
     pages[3] = build_racks(select);
     pages[4] = build_items(select);
-    pages[5] = (MwuiNode)SELECT_LEFT(k_equip_strap_left);
-    pages[6] = (MwuiNode)SELECT_RIGHT(k_equip_strap_right);
+    pages[5] = build_default(0, UI_SelectTurn(select));
+    pages[6] = build_default(1, UI_SelectTurn(select));
     root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_widen, .chrome = PAGE_CHROME_RACKS, MWUI_CHILDREN(pages)};
     return &root;
 }
@@ -2025,6 +2066,9 @@ static const char *select_text(void *user, const char *key) {
     }
     if (strncmp(key, item, sizeof item - 1) == 0) {
         return item_text(state, key + sizeof item - 1);
+    }
+    if (strcmp(key, PAGE_STRAP_CAP_KEY) == 0) {
+        return PageStrapCap();
     }
     if (strcmp(key, "select.bag.go") == 0) {
         static char go[PROMPT_LINE_BYTES];

@@ -134,7 +134,14 @@ void Equip_ShowEquipChoice(s32 player, s32 category, s32 choice) {
     const EquipmentPanel *panel = rack_panel(player);
     EquipItem item = {0};
 
-    if (panel == nullptr || panel->mode == EQUIP_MODE_FIXED) {
+    if (panel == nullptr) {
+        return;
+    }
+    if (panel->mode == EQUIP_MODE_FIXED) {
+        /* A fixed kit shows its own weapon whatever slot the cursor is on. */
+        if (Equip_FixedItem(player, &item)) {
+            Model_SetPreviewModel(g_equipmentAndResultsScreen->badges[player], item.resource);
+        }
         return;
     }
     /* The three column rack shows columns 0, 2 and 4 of the free one. */

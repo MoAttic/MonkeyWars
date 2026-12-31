@@ -358,7 +358,7 @@ static void draw_reward(void) {
     s_reward_fade = s_reward_fade + REWARD_FADE_STEP < REWARD_FADE_LAST ? s_reward_fade + REWARD_FADE_STEP : REWARD_FADE_LAST;
 }
 
-/** Draws the item under the cursor of every player who still chooses a loadout. */
+/** Draws the one item of the loadout page: the one under the cursor of the player whose turn it is, or that player's fixed kit. */
 static void draw_loadout_items(void) {
     uint32_t target_w = 0, target_h = 0;
     MwuiRect picture;
@@ -370,8 +370,8 @@ static void draw_loadout_items(void) {
     for (s32 i = 0; g_equipmentAndResultsScreen != nullptr && i < SELECT_CORNERS; i++) {
         const s32 player = Equip_CornerPlayer(g_equipmentAndResultsScreen, i);
         const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
-        if (panel->state == EQUIP_PANEL_CHOOSING && panel->mode != EQUIP_MODE_FIXED &&
-            panel->selection < UI_SELECT_EQUIP_COLUMNS) {
+        if (player == Equip_TurnPlayer(g_equipmentAndResultsScreen) &&
+            (panel->mode == EQUIP_MODE_FIXED || panel->selection < UI_SELECT_EQUIP_COLUMNS)) {
             const s32 weapon = Equip_PackWeaponShown(player);
             if (weapon >= 0) {
                 draw_arms(&s_arms[i], weapon, ARMS_SIDE, ARMS_ROW, (CVector3){0.0f, k_item_y[i], ITEM_DEPTH},

@@ -881,6 +881,17 @@ static void check_window(void) {
     s_draws = 0;
     Menu_DrawModels();
     Test_Check(s_draws == 1, "the loadout page draws the item of the choosing player");
+    equipment.panels[1] = (EquipmentPanel){.state = EQUIP_PANEL_CHOOSING, .mode = EQUIP_MODE_FREE};
+    s_draws = 0;
+    Menu_DrawModels();
+    Test_Check(s_draws == 1, "one item turns, that of the player whose turn it is");
+    equipment.panels[0].mode = EQUIP_MODE_FIXED;
+    equipment.panels[0].selection = UI_SELECT_EQUIP_COLUMNS;
+    s_draws = 0;
+    Menu_DrawModels();
+    Test_Check(s_draws == 1, "a fixed kit turns its own weapon");
+    equipment.panels[0] = (EquipmentPanel){.state = EQUIP_PANEL_CHOOSING, .mode = EQUIP_MODE_FREE};
+    equipment.panels[1] = (EquipmentPanel){0};
 
     /* The mode page stands the model of the mode on its glass and the options in their upper bay, and a mode of code/modes has none. */
     for (int page = 0; page < 2; page++) {

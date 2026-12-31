@@ -362,19 +362,23 @@ static void scenario(const DetInput *input, Det *det) {
     record_page();
     record_settings();
 
+    /* One after another: every player turns a column, and all but the last confirm. */
     for (int seat = 0; seat < players; seat++) {
         act(seat, MWUI_ACT_FOCUS,
             UI_SelectEquipRow(seat, (seat + input->seed) % UI_SELECT_EQUIP_COLUMNS), 0);
         act(seat, MWUI_ACT_ADJUST,
             UI_SelectEquipRow(seat, (seat + input->seed) % UI_SELECT_EQUIP_COLUMNS), 1);
+        if (seat < players - 1) {
+            act(seat, MWUI_ACT_ACTIVATE, UI_SelectEquipRow(seat, UI_SELECT_EQUIP_COLUMNS), 0);
+        }
     }
     record_page();
-    act(0, MWUI_ACT_ACTIVATE, UI_SelectEquipRow(0, UI_SELECT_EQUIP_COLUMNS), 0);
     act(0, MWUI_ACT_BACK, 0, 0);
     record_page();
-    for (int seat = 0; seat < players; seat++) {
-        act(seat, MWUI_ACT_ACTIVATE, UI_SelectEquipRow(seat, UI_SELECT_EQUIP_COLUMNS), 0);
-    }
+    act(0, MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT, 0);
+    record_page();
+    act(0, MWUI_ACT_ACTIVATE, UI_SelectEquipRow(0, UI_SELECT_EQUIP_COLUMNS), 0);
+    act(players - 1, MWUI_ACT_ACTIVATE, UI_SelectEquipRow(players - 1, UI_SELECT_EQUIP_COLUMNS), 0);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
                "the last loadout opens the options");
     record_settings();

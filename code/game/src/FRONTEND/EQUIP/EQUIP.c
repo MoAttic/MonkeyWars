@@ -8,6 +8,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/EQUIP_LOADEQUIPMENTSELECTIONS.H"
+#include "PORT/QUICKMATCH.H"
 #include "TYPES.H"
 #include "assets/pack_arsenal.h"
 
@@ -135,6 +136,42 @@ bool Equip_ItemAt(s32 column, s32 value, EquipItem *item) {
     }
     *item = (EquipItem){Pack_ArsenalPictureOf(number, PACK_PICTURE_ICON), 0, number, Pack_ArsenalByNumber(number)->title};
     return true;
+}
+
+/** The turning models of the melee weapons of the fixed kits, which no table of the rack holds: the jump claw and the acid spit
+ * of the menu archive. */
+static const EquipItem k_fixedMelee[] = {
+    {0, 5008, WEAPON_MELEE_RAPTOR_CLAW, "RAPTOR CLAW"},
+    {0, 5010, WEAPON_MELEE_MITE_BITE, "MITE BITE"},
+};
+
+bool Equip_FixedItem(s32 player, EquipItem *item) {
+    if (player < 0 || player >= SELECT_HANDS) {
+        return false;
+    }
+    const u8 *owned = g_gameSettings.playerSettings[player].weapons;
+    /* Every fighter carries the Warhammer, so the kit is the first weapon past it. */
+    for (s32 weapon = WEAPON_MELEE_WARHAMMER + 1; weapon < LOAD_WEAPONS; weapon++) {
+        if (owned[weapon] != 1) {
+            continue;
+        }
+        for (size_t i = 0; i < sizeof k_fixedMelee / sizeof k_fixedMelee[0]; i++) {
+            if (k_fixedMelee[i].weapon == weapon) {
+                *item = k_fixedMelee[i];
+                return true;
+            }
+        }
+        for (s32 table = 0; table < LOAD_TABLES; table++) {
+            for (s32 entry = 0; entry < k_tables[table].count; entry++) {
+                const EquipEntry *found = &k_tables[table].items[entry];
+                if (found->kind == weapon) {
+                    *item = (EquipItem){0, found->resource, found->kind, found->label};
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
 }
 
 s32 Equip_PackWeaponShown(s32 player) {

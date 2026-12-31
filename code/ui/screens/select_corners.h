@@ -263,14 +263,15 @@ static inline void SelectCorner_Places(const SelectPair pair[2], SelectPlace pla
 }
 
 /**
- * Finds whose rack a corner of equipment select shows. The player who shares the corner takes it over once the first one is done.
+ * Finds whose rack a corner of equipment select shows. The player who shares the corner takes it over once the first one is done
+ * and its own turn has come, and keeps it from then on.
  * @param corner The corner.
  * @param first_chooses Whether the first player of the corner still chooses.
- * @param second_seated Whether another player shares it.
+ * @param second_shown Whether another player shares it and has its turn or has confirmed.
  * @return The player.
  */
-static inline int SelectCorner_Rack(int corner, bool first_chooses, bool second_seated) {
-    return second_seated && !first_chooses ? corner + SELECT_CORNERS : corner;
+static inline int SelectCorner_Rack(int corner, bool first_chooses, bool second_shown) {
+    return second_shown && !first_chooses ? corner + SELECT_CORNERS : corner;
 }
 
 /** The cells between the windows of two fighters who share a bay. */

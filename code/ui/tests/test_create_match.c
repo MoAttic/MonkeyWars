@@ -777,7 +777,8 @@ static void check_rack_shape(int shape) {
         Test_Check(fabsf(gap) <= 0.01f && fabsf(rack.x1 - rack.x0 - 33.0f * cell) <= 1.0f, "its rack stands whole against it");
         Test_Check(right ? s_drawn.rock.x1 < rack.x0 : s_drawn.rock.x0 > rack.x1, "the glass ends short of the rack");
         Test_Check(item.x0 >= s_drawn.rock.x0 && item.x1 <= s_drawn.rock.x1, "and the item turns on the glass");
-        for (int slot = 0; slot < UI_SELECT_EQUIP_ROWS; slot++) {
+        /* The first player has the turn, so the first rack alone has rows. */
+        for (int slot = 0; i == 0 && slot < UI_SELECT_EQUIP_ROWS; slot++) {
             UI_SceneRow row;
             Test_Check(row_of(UI_SelectEquipRow(i, slot), &row) && fabsf(row.x0 * w - rack.x0) <= 1.0f && fabsf(row.x1 * w - rack.x1) <= 1.0f,
                        "the slots lie on the rack");
@@ -1806,17 +1807,18 @@ static void check_trial_seats(const UI_Assets *assets) {
 }
 
 /**
- * Checks that every seat walks its own rack and no other.
- * @param first The first seat that still chooses.
+ * Checks that the seat whose turn it is walks its own rack, that the ones who confirmed only go back and that the ones who wait do
+ * nothing.
+ * @param turn The seat whose turn it is.
  * @param column The slot every cursor stands on.
  */
-static void check_racks(int first, int column) {
+static void check_racks(int turn, int column) {
     for (int seat = 0; seat < SELECT_CORNERS; seat++) {
         UI_SceneRow row;
         for (int slot = 0; slot < UI_SELECT_EQUIP_ROWS; slot++)
-            Test_Check(row_of(UI_SelectEquipRow(seat, slot), &row) == (seat >= first), "a player who chooses has six rows");
+            Test_Check(row_of(UI_SelectEquipRow(seat, slot), &row) == (seat == turn), "the player whose turn it is has six rows");
         static const MwuiInput steps[] = {MWUI_IN_UP, MWUI_IN_DOWN};
-        for (int i = 0; i < 2 && seat >= first; i++) {
+        for (int i = 0; i < 2 && seat == turn; i++) {
             const int next = column + (i == 0 ? -1 : 1);
             s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
             Test_Check(UI_ScreenInput(steps[i], seat, 0.0f, 0.0f) == MOTECH_OK, "the rack takes the input");
@@ -1826,8 +1828,10 @@ static void check_racks(int first, int column) {
                 Test_Check(s_action.kind == MWUI_ACT_FOCUS && s_action.seat == seat && s_action.id == UI_SelectEquipRow(seat, next),
                            "a cursor steps along its own rack");
         }
-        Test_Check(UI_ScreenInput(MWUI_IN_BACK, seat, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_BACK && s_action.seat == seat,
-                   "back works for every seat, confirmed or not");
+        s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+        Test_Check(UI_ScreenInput(MWUI_IN_BACK, seat, 0.0f, 0.0f) == MOTECH_OK, "the page reads back");
+        Test_Check(seat > turn ? s_action.kind == MWUI_ACT_NONE : s_action.kind == MWUI_ACT_BACK && s_action.seat == seat,
+                   "back works for the turn and for a seat that confirmed, not for one that waits");
     }
 }
 
@@ -1892,7 +1896,7 @@ static void check_wires(const UI_Assets *assets) {
     }
 }
 
-/** Eight people on the loadout page: 5 to 8 wait for the corner of 1 to 4 and take its rack, its badge and its cursor over. */
+/** Eight people on the loadout page choose one after another, and 5 takes the rack of 1 over on the own turn. */
 static void check_shared_racks(const UI_Assets *assets) {
     memset(&s_game, 0, sizeof s_game);
     for (int i = 0; i < UI_SELECT_PLAYERS; i++)
@@ -1902,16 +1906,17 @@ static void check_shared_racks(const UI_Assets *assets) {
             s_game.loadout[done - 1].choosing = false;
         open_page(UI_SELECT_OWNER_EQUIPMENT);
         draw_everywhere(assets, "weapon select with eight people");
-        for (int corner = 0; corner < SELECT_CORNERS; corner++) {
-            const int holder = corner < done ? corner + SELECT_CORNERS : corner, waits = corner + SELECT_CORNERS;
+        Test_Check(UI_SelectTurn(&s_game) == done && UI_SelectRackPlayer(&s_game, 0) == (done == SELECT_CORNERS ? done : 0),
+                   "the turn goes on one seat at a time");
+        s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+        Test_Check(UI_ScreenInput(MWUI_IN_DOWN, done, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS && s_action.seat == done &&
+                       s_action.id == UI_SelectEquipRow(done % SELECT_CORNERS, s_game.loadout[done].column + 1),
+                   "the player whose turn it is walks the rack of the corner");
+        for (int waits = done + 1; waits < UI_SELECT_PLAYERS; waits++) {
             s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
-            Test_Check(UI_ScreenInput(MWUI_IN_DOWN, holder, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS &&
-                           s_action.seat == holder && s_action.id == UI_SelectEquipRow(corner, s_game.loadout[holder].column + 1),
-                       "the player who has the corner walks its rack");
-            s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
-            Test_Check(corner < done || (UI_ScreenInput(MWUI_IN_DOWN, waits, 0.0f, 0.0f) == MOTECH_OK &&
-                                         UI_ScreenInput(MWUI_IN_BACK, waits, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_NONE),
-                       "and the one who waits moves nothing");
+            Test_Check(UI_ScreenInput(MWUI_IN_DOWN, waits, 0.0f, 0.0f) == MOTECH_OK &&
+                           UI_ScreenInput(MWUI_IN_BACK, waits, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_NONE,
+                       "and the ones who wait move nothing");
         }
     }
 }
@@ -1940,6 +1945,27 @@ static void check_item_turn(int column) {
     }
 }
 
+/** The options input presses DEFAULT for the player whose turn it is, and for nobody else. */
+static void check_default(void) {
+    memset(&s_game, 0, sizeof s_game);
+    for (int i = 0; i < 2; i++)
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {169, 171, 179, 154, 152}};
+    for (int turn = 0; turn < 2; turn++) {
+        s_game.loadout[0].choosing = turn == 0;
+        open_page(UI_SELECT_OWNER_EQUIPMENT);
+        UI_SceneRow row;
+        for (int side = 0; side < 2; side++)
+            Test_Check(row_of(UI_SELECT_ID_EQUIP_DEFAULT + side, &row) && row.kind == MWUI_BUTTON, "each strap has its button");
+        s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+        Test_Check(UI_ScreenInput(MWUI_IN_OPTIONS, 1 - turn, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_NONE,
+                   "a player without the turn presses nothing");
+        Test_Check(UI_ScreenInput(MWUI_IN_OPTIONS, turn, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ACTIVATE &&
+                       s_action.id == UI_SELECT_ID_EQUIP_DEFAULT && s_action.seat == turn,
+                   "the player whose turn it is presses DEFAULT");
+    }
+    memset(&s_game, 0, sizeof s_game);
+}
+
 /** The loadout page: the badge, the name and the wire of the item under the cursor in every seat and column. */
 static void check_loadouts(const UI_Assets *assets) {
     /* The longest name of the loadout tables. */
@@ -1963,8 +1989,8 @@ static void check_loadouts(const UI_Assets *assets) {
             for (int i = 0; i < SELECT_CORNERS; i++) {
                 UI_SceneRow row;
                 check_view(UI_SELECT_ID_EQUIP_VIEW + i);
-                Test_Check(row_of(UI_SELECT_ID_EQUIP_ITEM_VIEW + i, &row) == (!ok && i >= turn),
-                           "a player who chooses has room for the 3D item");
+                Test_Check(row_of(UI_SELECT_ID_EQUIP_ITEM_VIEW + i, &row) == (!ok && i == turn),
+                           "one 3D item turns, that of the player whose turn it is");
             }
             if (!ok && turn == 0)
                 check_item_turn(column);
@@ -1972,11 +1998,16 @@ static void check_loadouts(const UI_Assets *assets) {
         }
     }
     memset(&s_game, 0, sizeof s_game);
-    s_game.loadout[0] = (UI_SelectLoadout){.seated = true, .choosing = true, .fixed = true, .column = UI_SELECT_EQUIP_COLUMNS};
+    s_game.loadout[0] = (UI_SelectLoadout){.seated = true, .choosing = true, .fixed = true, .column = UI_SELECT_EQUIP_COLUMNS,
+                                           .item = "RAPTOR CLAW"};
     open_page(UI_SELECT_OWNER_EQUIPMENT);
     draw_everywhere(assets, "weapon select with a fixed loadout");
     Test_Check(shows(UI_ART_OK) && UI_SceneFocus(UI_LAYER_MENU) == UI_SelectEquipRow(0, UI_SELECT_EQUIP_COLUMNS),
                "a fixed loadout offers OK alone");
+    UI_SceneRow row;
+    Test_Check(row_of(UI_SELECT_ID_EQUIP_ITEM_VIEW, &row) && !row_of(UI_SELECT_ID_EQUIP_ITEM_TURN, &row) && !shows(UI_ART_WIRE),
+               "its weapon turns with no wire and nothing to choose");
+    check_default();
     check_scanlines();
 }
 

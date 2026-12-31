@@ -230,8 +230,6 @@ static void confirm_never_sticks(void) {
                 (void)racks();
                 Test_Check(act(MWUI_ACT_ACTIVATE, UI_SelectEquipRow(seat, column), seat) == MOTECH_OK, "a slot turns");
             }
-        }
-        for (int seat = 0; seat < seats; seat++) {
             (void)racks();
             Test_Check(act(MWUI_ACT_ACTIVATE, UI_SelectEquipRow(seat, OK_ROW), seat) == MOTECH_OK, "a player confirms");
         }
@@ -259,6 +257,10 @@ static void refusal_opens_the_racks(void) {
         shut++;
     }
     g_equipmentAndResultsScreen->panels[0].values[column] = shut; /* a weapon the run has not */
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT, 0) == MOTECH_OK &&
+                   g_equipmentAndResultsScreen->panels[0].values[column] == -1,
+               "DEFAULT gives the rack of the run back, with its empty column");
+    g_equipmentAndResultsScreen->panels[0].values[column] = shut;
     Test_Check(act(MWUI_ACT_ACTIVATE, UI_SelectEquipRow(0, OK_ROW), 0) == MOTECH_OK && !Equip_PlayerIsChoosing(0), "the first confirms");
     Test_Check(act(MWUI_ACT_ACTIVATE, UI_SelectEquipRow(1, OK_ROW), 1) == MOTECH_ERR_INVALID, "the run refuses the rack");
     Test_Check(top() == UI_SELECT_OWNER_EQUIPMENT && Equip_PlayerIsChoosing(0) && Equip_PlayerIsChoosing(1), "both choose again");
@@ -283,7 +285,8 @@ static void refusal_opens_the_racks(void) {
 static void fixed_weapons_show(void) {
     TrialsRun *run = climb(3, 1, FIGHTER_FIXED);
     Test_Check(run->seat[0].kit.fixed && run->arsenal == 0, "the climb draws nothing for fixed weapons");
-    Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_LOADOUT, 0) == MOTECH_OK && racks()->fixed, "the chooser opens");
+    Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_LOADOUT, 0) == MOTECH_OK && racks()->fixed && racks()->item[0] != '\0', "the chooser opens");
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT, 0) == MOTECH_OK && racks()->choosing, "DEFAULT leaves a fixed kit");
     Test_Check(act(MWUI_ACT_ACTIVATE, UI_SelectEquipRow(0, OK_ROW), 0) == MOTECH_OK && on_the_map(), "and closes");
 }
 

@@ -95,6 +95,8 @@ static int s_audio_status = MOTECH_OK;
 static int s_refreshes;
 static bool s_unlocked[CHARACTERS];
 static bool s_world_empty;
+/** The one weapon every character of the world holds beside the war hammer, or -1 for the usual set. */
+static int s_one_weapon = -1;
 static bool s_look_broken; /* no pack character loads */
 
 _Noreturn void G_Fatal(const char *format, ...) {
@@ -209,6 +211,11 @@ void *Scene_FindActorDefinition(void *world, s32 kind, s32 character) {
                                  WEAPON_BASE + 10, WEAPON_BASE + 1, WEAPON_BASE + 13, 0};
     Test_Check(kind == 11, "the world is asked for a playable character");
     memcpy(model.slots, slots, sizeof slots);
+    if (s_one_weapon >= 0) {
+        memset(model.slots, 0, sizeof model.slots);
+        model.slots[0] = WEAPON_BASE;
+        model.slots[1] = WEAPON_BASE + s_one_weapon;
+    }
     return s_world_empty ? nullptr : &model;
 }
 
@@ -1108,17 +1115,24 @@ static void check_match_starts(void) {
     Test_Check(act(MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 4), 1) == MOTECH_OK && panels[0].values[4] == 1 &&
                    panels[1].values[4] == 0,
                "a loadout column turns");
-    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SelectEquipRow(1, 3), 0) == MOTECH_OK && panels[1].selection == 3 && panels[0].selection == 4,
-               "the second player has an own cursor");
-    Test_Check(act_as(1, MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 4), 1) == MOTECH_OK && panels[0].values[4] == 1 && panels[1].values[4] == 0,
-               "a player turns nothing on the rack of another");
+    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SelectEquipRow(1, 3), 0) == MOTECH_OK && panels[1].selection == 0 &&
+                   act_as(1, MWUI_ACT_ADJUST, UI_SelectEquipRow(1, 3), 1) == MOTECH_OK && panels[1].values[3] == 2 &&
+                   act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT, 0) == MOTECH_OK && panels[0].values[4] == 1,
+               "the second player waits for the turn and moves nothing");
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_EQUIP_DEFAULT, 0) == MOTECH_OK && panels[0].values[4] == 1,
+               "a pointer that only passes DEFAULT resets nothing");
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT + 1, 0) == MOTECH_OK && panels[0].values[0] == 0 &&
+                   panels[0].values[1] == 1 && panels[0].values[2] == 0 && panels[0].values[3] == 2 && panels[0].values[4] == 0 &&
+                   panels[0].selection == 4,
+               "DEFAULT gives the weapons of the character back and leaves the cursor");
+    Test_Check(act(MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 4), 1) == MOTECH_OK && panels[0].values[4] == 1, "the column turns again");
     /* The model of the item under the cursor turns as its slot does: on with a press, back with a secondary press. */
     enum { MODEL = UI_SELECT_ID_EQUIP_ITEM_TURN };
     const s32 other = panels[1].values[3];
     Test_Check(act(MWUI_ACT_ADJUST, MODEL, 1) == MOTECH_OK && panels[0].values[4] == 2 && act(MWUI_ACT_ADJUST, MODEL, -1) == MOTECH_OK &&
                    panels[0].values[4] == 1 && panels[0].selection == 4,
                "the model turns the slot under the cursor and leaves the cursor there");
-    Test_Check(act_as(1, MWUI_ACT_ADJUST, MODEL, 1) == MOTECH_OK && act(MWUI_ACT_FOCUS, MODEL, 0) == MOTECH_OK && panels[0].values[4] == 1 &&
+    Test_Check(act_as(1, MWUI_ACT_ADJUST, MODEL + 1, 1) == MOTECH_OK && act(MWUI_ACT_FOCUS, MODEL, 0) == MOTECH_OK && panels[0].values[4] == 1 &&
                    panels[1].values[3] == other,
                "another player and a pointer that only passes turn nothing");
     Test_Check(confirm_loadout(0) == MOTECH_OK && panels[0].state == EQUIP_PANEL_CONFIRMED && Equip_PlayerIsChoosing(1) &&
@@ -1128,6 +1142,12 @@ static void check_match_starts(void) {
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
                "back takes the own confirm back");
     (void)confirm_loadout(0);
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT, 0) == MOTECH_OK && panels[0].values[4] == 1,
+               "a player who confirmed keeps the rack");
+    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SelectEquipRow(1, 3), 0) == MOTECH_OK && panels[1].selection == 3 && panels[0].selection == 4,
+               "the second player has an own cursor on the own turn");
+    Test_Check(act_as(1, MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 4), 1) == MOTECH_OK && panels[0].values[4] == 1 && panels[1].values[4] == 0,
+               "a player turns nothing on the rack of another");
     Test_Check(confirm_loadout(1) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS && g_equipmentAndResultsScreen == nullptr && s_blocks == 0,
                "the last confirm opens the match options and releases the loadout");
@@ -1571,13 +1591,43 @@ static void check_fixed_loadout(void) {
     Test_Check(stands_on(0, ROW_FIXED), "an unlocked character takes the cursor");
     (void)confirm_character(0, ROW_FIXED);
     const UI_SelectLoadout *rack = &shown(UI_SELECT_OWNER_EQUIPMENT)->loadout[0];
-    Test_Check(g_equipmentAndResultsScreen->panels[0].mode == EQUIP_MODE_FIXED && rack->fixed && rack->item[0] == '\0' &&
+    Test_Check(g_equipmentAndResultsScreen->panels[0].mode == EQUIP_MODE_FIXED && rack->fixed && strcmp(rack->item, "BOOMERANG") == 0 &&
                    rack->column == UI_SELECT_EQUIP_COLUMNS,
-               "a fixed loadout offers no item and starts on OK");
+               "a fixed loadout names its weapon and starts on OK");
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT, 0) == MOTECH_OK && Equip_PlayerIsChoosing(0), "DEFAULT leaves a fixed kit");
     (void)confirm_loadout(0);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS && g_gameSettings.playerSettings[0].weapons[13] == 1 &&
                    g_gameSettings.playerSettings[0].loadout[13] == 6,
                "a fixed loadout goes into the match unchanged");
+}
+
+/** The melee weapons of the fixed kits show under their names with their models of the menu archive, and a kit of no weapon is
+ * refused. */
+static void check_fixed_melee(void) {
+    static const struct {
+        int weapon;
+        const char *name;
+        int model;
+    } kits[] = {{16, "RAPTOR CLAW", 5008}, {17, "MITE BITE", 5010}};
+    for (size_t i = 0; i < sizeof kits / sizeof kits[0]; i++) {
+        s_one_weapon = kits[i].weapon;
+        open_characters(1);
+        s_unlocked[14] = true;
+        (void)act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIXED, 0);
+        s_badge = 0;
+        (void)confirm_character(0, ROW_FIXED);
+        const UI_SelectLoadout *rack = &shown(UI_SELECT_OWNER_EQUIPMENT)->loadout[0];
+        Test_Check(rack->fixed && strcmp(rack->item, kits[i].name) == 0 && s_badge == kits[i].model, "a melee kit shows its weapon");
+        (void)confirm_loadout(0);
+        Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS, "and confirms");
+    }
+    s_one_weapon = 0;
+    open_characters(1);
+    s_unlocked[14] = true;
+    (void)act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIXED, 0);
+    Test_Check(confirm_character(0, ROW_FIXED) == MOTECH_ERR_NOT_FOUND && g_equipmentAndResultsScreen == nullptr,
+               "a fixed kit with no weapon of its own is refused");
+    s_one_weapon = -1;
 }
 
 /** A character page with no selection behind it refuses its rows and still closes. */
@@ -1964,14 +2014,22 @@ static void check_eight_people(void) {
         const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[player];
         Test_Check(seat->enabled == 1 && seat->locked == 0 && seat->slot == player && Equip_PlayerIsChoosing(player), "the match seats every person");
     }
-    for (int player = SELECT_CORNERS; player < UI_SELECT_PLAYERS; player++) {
+    for (int player = 1; player < UI_SELECT_PLAYERS; player++) {
         Test_Check(confirm_loadout(player) == MOTECH_OK && act_as(player, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Equip_PlayerIsChoosing(player) &&
                        UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
-                   "a person who waits for a rack neither confirms nor leaves");
+                   "a person who waits for the turn neither confirms nor leaves");
     }
-    Test_Check(confirm_loadout(0) == MOTECH_OK && Equip_CornerPlayer(g_equipmentAndResultsScreen, 0) == SELECT_CORNERS, "person 5 takes the rack of person 1");
-    Test_Check(act_as(0, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Equip_CornerPlayer(g_equipmentAndResultsScreen, 0) == 0, "who may take it back");
-    for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
+    for (int player = 0; player < SELECT_CORNERS; player++) {
+        Test_Check(Equip_CornerPlayer(g_equipmentAndResultsScreen, 0) == 0 && confirm_loadout(player) == MOTECH_OK &&
+                       Equip_TurnPlayer(g_equipmentAndResultsScreen) == player + 1,
+                   "the turn goes on to the next person");
+    }
+    Test_Check(Equip_CornerPlayer(g_equipmentAndResultsScreen, 0) == SELECT_CORNERS, "person 5 takes the rack of person 1 on the own turn");
+    Test_Check(act_as(0, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Equip_CornerPlayer(g_equipmentAndResultsScreen, 0) == 0 &&
+                   Equip_TurnPlayer(g_equipmentAndResultsScreen) == 0,
+               "person 1 may take the choice and the turn back");
+    Test_Check(confirm_loadout(0) == MOTECH_OK && Equip_TurnPlayer(g_equipmentAndResultsScreen) == SELECT_CORNERS, "and hands it on again");
+    for (int player = SELECT_CORNERS; player < UI_SELECT_PLAYERS; player++) {
         Test_Check(confirm_loadout(player) == MOTECH_OK, "each person confirms the own rack");
     }
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS && s_match.count.humans == UI_SELECT_PLAYERS, "the last rack leads to the options");
@@ -2043,6 +2101,7 @@ int main(void) {
     check_new_game_continue();
     check_way_back();
     check_fixed_loadout();
+    check_fixed_melee();
     check_no_selection();
     check_rack_edges();
     check_arm_rack();

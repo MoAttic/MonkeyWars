@@ -174,6 +174,10 @@ static void snapshot_loadouts(UI_SelectState *state) {
         loadout->choosing = panel->state == EQUIP_PANEL_CHOOSING;
         loadout->fixed = panel->mode == EQUIP_MODE_FIXED;
         loadout->column = panel->selection;
+        EquipItem kit;
+        if (loadout->fixed && Equip_FixedItem(player, &kit)) {
+            Com_Text(loadout->item, sizeof loadout->item, "%s", kit.label);
+        }
         for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS && !loadout->fixed; column++) {
             EquipItem item;
             if (panel->values[column] < 0) {
@@ -515,8 +519,18 @@ static int act_on_slot(int player, int column, const MwuiAction *action) {
 }
 
 /**
- * Handles one equipment select action of the player it came from, on that player's rack. Back takes the player's own confirm
- * back, and leaves the page for a player who has none. A player who confirmed only goes back.
+ * Tells whether a player still waits for the turn: one who chooses after another one.
+ * @param player The player.
+ * @return True for such a player, whose input does nothing.
+ */
+static bool waits_for_turn(int player) {
+    return Equip_PlayerIsChoosing(player) && Equip_TurnPlayer(g_equipmentAndResultsScreen) != player;
+}
+
+/**
+ * Handles one equipment select action of the player it came from, on that player's rack. The players choose one after another, and
+ * one who waits for the turn moves nothing. Back takes the player's own confirm back, and leaves the page for a player who has
+ * none. A player who confirmed only goes back. DEFAULT gives the player whose turn it is the first weapons back.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, or MOTECH_ERR_INVALID for no such player.
  */
@@ -526,14 +540,21 @@ static int select_equipment_action(const MwuiAction *action) {
         return MOTECH_ERR_INVALID;
     }
     const int corner = player % SELECT_CORNERS;
-    if (player != corner && Equip_PlayerIsChoosing(corner)) {
-        return MOTECH_OK; /* the corner still belongs to the first player there */
+    if (waits_for_turn(player) || (player != corner && Equip_PlayerIsChoosing(corner))) {
+        return MOTECH_OK; /* the turn is another player's, or the corner still belongs to the first player there */
     }
     if (action->kind == MWUI_ACT_BACK) {
         return leave_racks(player);
     }
     if (g_equipmentAndResultsScreen == nullptr) {
         return MOTECH_ERR_INVALID;
+    }
+    if (action->id == UI_SELECT_ID_EQUIP_DEFAULT || action->id == UI_SELECT_ID_EQUIP_DEFAULT + 1) {
+        /* A player who confirmed keeps the rack as it stands. */
+        if (action->kind == MWUI_ACT_ACTIVATE && Equip_PlayerIsChoosing(player)) {
+            return Equip_ResetSelection(player);
+        }
+        return MOTECH_OK;
     }
     if (turn_item(player, action)) {
         return MOTECH_OK;

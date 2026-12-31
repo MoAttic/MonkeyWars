@@ -1615,6 +1615,9 @@ static void check_trials_selection(void) {
     Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 7, 0) == MOTECH_ERR_INVALID &&
                    UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_CATALOG,
                "a trial that is not open does not start");
+    Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 6, 0) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_CATALOG,
+               "a first tap on a trial shows it on the map");
     Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 6, 0) == MOTECH_OK && g_selectedLevelId == 6 &&
                    g_currentResultMode.kind == 1,
                "a trial starts on its level in its own match kind");

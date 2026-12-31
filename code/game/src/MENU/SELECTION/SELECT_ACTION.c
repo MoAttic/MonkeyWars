@@ -160,8 +160,34 @@ static void snapshot_characters(UI_SelectState *state) {
 }
 
 /**
- * Copies the loadout of every seated player, each item by its badge and the one under the cursor by its name. An empty slot has
- * the badge -1 and no name. The rack of The Netherscape is packed, since a climb starts with most of its slots empty.
+ * Copies one column of a rack that turns: the badge of its item, and the name when the cursor is on it. An empty slot has the badge -1
+ * and no name.
+ * @param player The player.
+ * @param column The equipment column.
+ * @param loadout The loadout of the player, which knows its cursor and whether it is packed.
+ */
+static void snapshot_column(int player, int column, UI_SelectLoadout *loadout) {
+    s32 *value = &g_equipmentAndResultsScreen->panels[player].values[column];
+    EquipItem item;
+    if (*value < 0) {
+        loadout->badge[column] = -1; /* an empty slot of a run stays empty */
+        loadout->spare[column] = loadout->packed && Equip_ColumnTurns(player, column);
+        return;
+    }
+    if (!Equip_ItemAt(column, *value, &item)) {
+        /* The weapon was hidden while the page stood open. The column goes back to its first item. */
+        *value = 0;
+        (void)Equip_ItemAt(column, 0, &item);
+    }
+    loadout->badge[column] = item.badge;
+    if (column == loadout->column) {
+        Com_Text(loadout->item, sizeof loadout->item, "%s", item.label);
+    }
+}
+
+/**
+ * Copies the loadout of every seated player, each item by its badge and the one under the cursor by its name. The rack of
+ * The Netherscape is packed, since a climb starts with most of its slots empty.
  * @param state Receives them.
  */
 static void snapshot_loadouts(UI_SelectState *state) {
@@ -193,21 +219,7 @@ static void snapshot_loadouts(UI_SelectState *state) {
             Com_Text(loadout->item, sizeof loadout->item, "%s", kit.label);
         }
         for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS && !loadout->fixed; column++) {
-            EquipItem item;
-            if (panel->values[column] < 0) {
-                loadout->badge[column] = -1; /* an empty slot of a run stays empty */
-                loadout->spare[column] = loadout->packed && Equip_ColumnTurns(player, column);
-                continue;
-            }
-            if (!Equip_ItemAt(column, panel->values[column], &item)) {
-                /* The weapon was hidden while the page stood open. The column goes back to its first item. */
-                g_equipmentAndResultsScreen->panels[player].values[column] = 0;
-                (void)Equip_ItemAt(column, 0, &item);
-            }
-            loadout->badge[column] = item.badge;
-            if (column == panel->selection) {
-                Com_Text(loadout->item, sizeof loadout->item, "%s", item.label);
-            }
+            snapshot_column(player, column, loadout);
         }
     }
 }

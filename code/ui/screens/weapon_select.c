@@ -135,7 +135,17 @@ static void add_tile(Sheet *sheet, const WeaponRack *rack, int place) {
 /** Tells whether a place of a rack takes the cursor: OK does, and every column on show unless the rack is fixed. */
 static bool has_row(const WeaponRack *rack, int place) {
     const int slot = rack->places.slot[place];
-    return slot == UI_SELECT_EQUIP_COLUMNS || (slot != PLACE_BARE && !rack->loadout->fixed);
+    const bool turns = slot != PLACE_BARE && !rack->loadout->fixed;
+    return slot == UI_SELECT_EQUIP_COLUMNS || turns;
+}
+
+/** Tells whether a place of a rack has a tile: OK does, and every column with a row and a weapon. */
+static bool has_tile(const WeaponRack *rack, int place) {
+    const int slot = rack->places.slot[place];
+    if (slot == UI_SELECT_EQUIP_COLUMNS) {
+        return true;
+    }
+    return has_row(rack, place) && rack->loadout->badge[slot] >= 0;
 }
 
 /**
@@ -178,18 +188,14 @@ static void add_row(Sheet *sheet, const WeaponRack *rack, int place) {
  * @param rack The rack.
  */
 static void add_slots(Sheet *sheet, const WeaponRack *rack) {
-    const UI_SelectLoadout *loadout = rack->loadout;
     const bool bare = rack->fit.percent <= BAY_WIDTH_CLASSIC;
     for (int place = 0; place < RACK_ROWS; place++) {
-        const int slot = rack->places.slot[place];
-        const bool own = has_row(rack, place);
-        const bool filled = loadout->seated && own && (slot == UI_SELECT_EQUIP_COLUMNS || loadout->badge[slot] >= 0);
-        if (bare && filled) {
+        if (bare && rack->loadout->seated && has_tile(rack, place)) {
             add_tile(sheet, rack, place);
         } else if (bare) {
             Rack_Cover(sheet, rack->corner, place, rack->fit);
         }
-        if (own && rack->active) {
+        if (rack->active && has_row(rack, place)) {
             add_row(sheet, rack, place);
         }
     }

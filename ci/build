@@ -1,0 +1,25 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The build and the checks of a checkout. First tools/ci/n64_gate.sh, which takes a second. Then the game, tools and tests with
+# Clang 23 through the preset linux-x86_64-release, the layout, layer and overlay checks, the requirements check and the
+# tests with the MoTech guard. The sanitizers, clang-tidy, the arm64 build and the packages are left to the GitHub jobs.
+# It writes to build/ci alone and needs what docs/Building.md lists. JOBS sets how many compilers and tests run at once.
+#
+#   sh ci/build
+
+set -eu
+cd "$(dirname -- "$0")/.."
+sh tools/ci/n64_gate.sh
+. tools/ci/require-llvm.sh
+
+build=build/ci
+jobs=${JOBS:-2}
+cmake --preset linux-x86_64-release -B "$build" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build "$build" --parallel "$jobs" --target all format_check layer_audit runtime_overlay_lint requirements_check \
+    motech_guard
+"$build/requirements_check" .
+"$build/format_check" . --strict
+"$build/layer_audit" . compiler "$build"
+"$build/layer_audit" . mocking "$build"
+"$build/runtime_overlay_lint" .
+ctest --test-dir "$build" -L '^(unit|install|audit|slice)$' --parallel "$jobs" --no-tests=error --output-on-failure

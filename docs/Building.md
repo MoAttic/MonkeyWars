@@ -2,8 +2,8 @@
 
 ## Dependencies (Debian trixie)
 
-Run these as root. [tools/ci/requirements.txt](../tools/ci/requirements.txt) lists every package, toolchain version and
-source pin once, and the workflows install from the same file.
+Run these as root. [tools/ci/requirements.txt](../tools/ci/requirements.txt) pins every package, toolchain and source,
+also for the workflows.
 
 ```sh
 apt install --no-install-recommends $(sh tools/ci/requirements.sh apt build shaders linux linux-x86_64)
@@ -27,7 +27,7 @@ cmake --build --preset linux-x86_64-release
 ctest --test-dir build/linux-x86_64-release -L unit --output-on-failure
 ```
 
-While you work, build only the programs you changed and run their tests. The whole build belongs to the CI script:
+While you work, build and test only what you changed:
 
 ```sh
 cmake --build build/linux-x86_64-release --target test_build_env
@@ -49,6 +49,11 @@ ROM (with `RAGE_RUN_ROOT`, the folder of the shared packs and run folders) and `
 `baserom.<id>.z64` files. Without the ROMs the real ROM tests skip.
 `RAGE_TEST_SCRATCH` names a folder, best one in memory, for the files the installer and packaging tests write.
 
+## ci/build
+
+`sh ci/build` checks a checkout: `tools/ci/n64_gate.sh`, a release build in `build/ci`, the checks and the tests with the MoTech
+guard. Sanitizers, clang-tidy, arm64 and packages stay with the GitHub jobs.
+
 ## Shared dependency sources
 
 `FETCHCONTENT_BASE_DIR` (CMake cache or environment) names one shared folder for pinned third-party sources (`<name>-<pin>`, published by rename, then read-only). Without it, each build folder fetches its own copy under `_deps`.
@@ -56,8 +61,6 @@ ROM (with `RAGE_RUN_ROOT`, the folder of the shared packs and run folders) and `
 ## Build folders and the compiler cache
 
 Give each worktree its own build folder. Name a compiler cache in `CMAKE_{C,CXX}_COMPILER_LAUNCHER` to share objects.
-
-These rules keep a second worktree and a repeated build warm:
 
 - A compile command names no worktree. `tools/build_env.c` runs before each compile. It names a source file through the
   `.src` link in the build folder and writes every path of the build folder relative to it. The `-ffile-prefix-map` values
@@ -121,7 +124,7 @@ ctest --test-dir build/linux-clang-debug -L unit --output-on-failure
 
 ## Address and undefined behavior sanitizers
 
-The preset of `tools/ci/sanitize-gate.sh`. It is optimized, so the long tests take a fraction of the time they take in a Debug tree.
+The optimized preset of `tools/ci/sanitize-gate.sh`, far faster than Debug on long tests.
 
 ```sh
 cmake --preset linux-x86_64-sanitize
@@ -141,4 +144,4 @@ ctest --test-dir build/linux-clang-tsan -L threads --output-on-failure
 
 `tests/smp_parity` draws menus, an attract demo and four split views at `r_smp` 0 and 1 on a real device and compares every
 picture. It runs on SDL_GPU, and on 64-bit Linux also on the Android OpenGL ES device, whose context moves between the
-threads. Its scenes are its own and need no cartridge.
+threads. Its scenes need no cartridge.

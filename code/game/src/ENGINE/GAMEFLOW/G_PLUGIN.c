@@ -76,12 +76,13 @@ void G_Fatal(const char *format, ...) {
     char message[256];
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(message, sizeof message, format, args);
+    const bool formatted = vsnprintf(message, sizeof message, format, args) >= 0;
     va_end(args);
+    const char *shown = formatted ? message : format;
     if (s_module.host != NULL && s_module.host->log != NULL) {
-        s_module.host->log(s_module.host, 0, message);
+        s_module.host->log(s_module.host, 0, shown);
     } else {
-        (void)fprintf(stderr, "%s\n", message);
+        (void)fprintf(stderr, "%s\n", shown);
     }
     abort();
 }
@@ -121,9 +122,14 @@ MoTechPluginInfo G_Plugin(void) {
     };
 }
 
+/** Tells whether the engine gave the host functions the game calls. */
+static bool host_usable(const MoTechHost *host) {
+    return host != NULL && host->log != NULL && host->clock != NULL;
+}
+
 int G_Init(void *self, const MoTechHost *host) {
     GameModule *module = self;
-    if (module != &s_module || host == NULL || host->log == NULL || host->clock == NULL) {
+    if (module != &s_module || !host_usable(host)) {
         return MOTECH_ERR_CONTRACT;
     }
     module->host = host;
@@ -169,7 +175,8 @@ void G_Tick(void *self, double fixed_dt) {
     /* A scenario runner's or a console command's match starts where the idle demo starts, without the idle wait: from
      * the main menu or the press prompt, once no mode transition runs. */
     const int owner = UI_ScreenTop(UI_LAYER_MENU);
-    if ((owner == 3 || owner == 24) && g_gameSettings.counters.transitionActive == 0) {
+    const bool waiting = owner == 3 || owner == 24;
+    if (waiting && g_gameSettings.counters.transitionActive == 0) {
         (void)Frontend_RunRunnerRequest(owner);
     }
     Preview_RunSweep(owner);

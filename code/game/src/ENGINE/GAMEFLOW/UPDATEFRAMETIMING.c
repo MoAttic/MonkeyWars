@@ -92,6 +92,11 @@ static void noteBuiltFrame(int drawn) {
     }
 }
 /* Update the frame timestep, render the frame, and advance the session mode. */
+/** Tells whether mode thirteen is on with a message of the match still shown. */
+static bool shows_match_messages(GameSession *world) {
+    return IsModeThirteen() != 0 && Menu_CountLiveNodes((void *)&world->players->rendering.messageList.list.head) != 0;
+}
+
 void UpdateFrameTiming(GameSession *world) {
     const u32 framesBuilt = g_gameFrameCounter;
     s32 idle;
@@ -100,8 +105,7 @@ void UpdateFrameTiming(GameSession *world) {
     if (!G_FrontendActive()) {
         /* No screen is up, so no pause bay stands. */
         G_PauseReason(MOTECH_PAUSE_MENU, false);
-        G_PauseWorldHold(starting || (IsModeThirteen() != 0 &&
-                                      Menu_CountLiveNodes((void *)&world->players->rendering.messageList.list.head) != 0));
+        G_PauseWorldHold(starting || shows_match_messages(world));
     } else if (starting) {
         G_PauseWorldHold(true);
     }

@@ -29,7 +29,8 @@ void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 ta
     s32 pending;
     s32 *flags;
 
-    if ((session->mode == 11 || session->mode == 12) && !g_gameSettings.counters.transitionActive) {
+    const bool entering = session->mode == 11 || session->mode == 12;
+    if (entering && !g_gameSettings.counters.transitionActive) {
         if (G_SequenceEnterTake()) {
             BeginModeTransition(session, target);
             return;

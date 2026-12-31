@@ -52,7 +52,11 @@ void G_SequencePress(bool any, bool confirm) {
     const bool demo = g_gameSettings.counters.transitionActive == 1;
     const bool opening = !demo && s_context == SEQUENCE_ACTIVE;
 
-    if (((demo || G_BootActive()) && any) || (opening && confirm)) {
+    const bool skippable = demo || G_BootActive();
+    const bool skips = skippable && any;
+    const bool opens = opening && confirm;
+
+    if (skips || opens) {
         G_BootPress();
     }
 }

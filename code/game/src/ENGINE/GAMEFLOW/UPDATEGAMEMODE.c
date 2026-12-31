@@ -51,8 +51,8 @@ extern void Cinema_RequestSequenceFade(void);
 extern void Session_ResetMode4Effects(struct GameSession *gameSession);
 
 static int SkipBootSequence(GameSession *session) {
-    if (g_gameSettings.counters.transitionActive ||
-        (!Boot_ModeIsIntro(session->mode) && session->mode != BOOT_MODE_TRANSITION))
+    const bool introducing = Boot_ModeIsIntro(session->mode) || session->mode == BOOT_MODE_TRANSITION;
+    if (g_gameSettings.counters.transitionActive || !introducing)
         return 0;
     const int skip_intro = G_BootSkip();
     if (!skip_intro && !G_SequencePending()) return 0;
@@ -61,8 +61,9 @@ static int SkipBootSequence(GameSession *session) {
        the same init, so the title never draws in green noise. */
     Session_ResetMode4Effects(session);
     if (session->mode == BOOT_MODE_TRANSITION) {
-        if ((skip_intro && session->target == BOOT_MODE_PAK_PROBE) ||
-            (session->target > BOOT_MODE_PAK_PROBE && Boot_ModeIsIntro(session->target))) {
+        const bool probes = skip_intro && session->target == BOOT_MODE_PAK_PROBE;
+        const bool intro = session->target > BOOT_MODE_PAK_PROBE && Boot_ModeIsIntro(session->target);
+        if (probes || intro) {
             session->target = BOOT_MODE_TITLE;
         }
     } else if (session->mode != BOOT_MODE_TITLE) {

@@ -1,3 +1,4 @@
+#include "PORT/GAME_FAIL.H"
 #include <stdio.h>
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "include_asm.h"
@@ -107,7 +108,10 @@ int Runner_BotsSeated(void) {
  * Writes the build version text shown on the debug overlay.
  */
 void Game_FormatVersion(void) {
-    (void)snprintf(g_buildVersionTextBuffer, sizeof(g_buildVersionTextBuffer), "%s %s", g_buildDateTimeTextRev1, g_buildVersionSuffix);
+    if (snprintf(g_buildVersionTextBuffer, sizeof(g_buildVersionTextBuffer), "%s %s", g_buildDateTimeTextRev1,
+                 g_buildVersionSuffix) < 0) {
+        G_Fatal("the build version text cannot be written");
+    }
 }
 
 /** Reset three large-offset fields and mark the record active. */

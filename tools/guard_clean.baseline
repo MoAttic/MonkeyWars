@@ -27,12 +27,6 @@ clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYERAI.c 4
 clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 1
 clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 4
 clean.boolean-chain code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c 8
-clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/BOOT_SEQUENCE.c 1
-clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/DRAWSESSIONWITHATTRACTTIMEOUT.c 1
-clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/GAMEFLOW.c 3
-clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/G_PLUGIN.c 2
-clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/UPDATEFRAMETIMING.c 1
-clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/UPDATEGAMEMODE.c 2
 clean.boolean-chain code/game/src/ENGINE/INSTANCE/GOBJINST/GAMEOBJECT_MOVETOXZKEEPHEIGHT.c 1
 clean.boolean-chain code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST/GAMEOBJECT_LOADMODEL.c 3
 clean.boolean-chain code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORPOSE.c 7
@@ -99,8 +93,6 @@ clean.function-complexity code/game/src/AI/PLAYER/PLAYER_UPDATESWIMMINGSTATE.c 2
 clean.function-complexity code/game/src/AI/PLAYERAI/PLAYERAI.c 120
 clean.function-complexity code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 89
 clean.function-complexity code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c 260
-clean.function-complexity code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c 8
-clean.function-complexity code/game/src/ENGINE/GAMEFLOW/GAMEFLOW.c 4
 clean.function-complexity code/game/src/ENGINE/INSTANCE/GOBJINST/GAMEOBJECT_GETACTORHEIGHT.c 13
 clean.function-complexity code/game/src/ENGINE/INSTANCE/GOBJINST/GAMEOBJECT_MOVETOXZKEEPHEIGHT.c 8
 clean.function-complexity code/game/src/ENGINE/INSTANCE/GOBJINST/GASTATE_ADVANCEROOTMOTION_DATA.c 7
@@ -131,8 +123,6 @@ clean.no-void-error-discard code/assets/tests/test_pack_fighter.c 3
 clean.no-void-error-discard code/game/src/AI/PLAYER/PLAYER_GIVEAMMOWITHMESSAGE_DATA.c 1
 clean.no-void-error-discard code/game/src/AI/PLAYER/PLAYER_STARTSOURCEEFFECT.c 1
 clean.no-void-error-discard code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 2
-clean.no-void-error-discard code/game/src/ENGINE/GAMEFLOW/G_PLUGIN.c 1
-clean.no-void-error-discard code/game/src/ENGINE/GAMEFLOW/UPDATEFADETRANSITION.c 1
 clean.no-void-error-discard code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 24
 clean.no-void-error-discard code/ui/portrait_key.h 2
 clean.no-void-error-discard code/ui/screens/console_frame.c 1

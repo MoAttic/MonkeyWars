@@ -320,60 +320,70 @@ SceneEffect *SpawnModelEffect(EffectSlotPool *pool, s32 *referenceCounter, s32 m
 
 extern float g_frameElapsedTime;
 
-void UpdateEffectPool(EffectSlotPool *world) {
-    SceneEffect *actor;
-    SceneEffect *next;
-    s32 expired;
-    f32 lifetime;
+static s32 overlaps_axis(f32 low, f32 high, f32 boxLow, f32 boxHigh) {
+    return boxHigh > low && boxLow < high;
+}
 
-    next = ((SceneEffect *)(world->head));
-    if (next == 0) {
+/* Tells whether the bounds of an effect overlap a box on all three axes. */
+static s32 effect_overlaps(const SceneEffect *effect, const CVector3 *min, const CVector3 *max) {
+    const s32 across = overlaps_axis(effect->minX, effect->maxX, min->x, max->x);
+    const s32 deep = overlaps_axis(effect->minZ, effect->maxZ, min->z, max->z);
+    return across && deep && overlaps_axis(effect->minY, effect->maxY, min->y, max->y);
+}
+
+/* Moves an active effect to the free list and takes it off its owner's count. */
+static void recycle_effect(EffectSlotPool *pool, SceneEffect *node) {
+    if (!((u32)node->state & 1U)) {
         return;
     }
-    do {
-        actor = next;
+    node->state = (s32)((u32)node->state & ~1U);
+    if (node->counter != NULL) {
+        (*((s32 *)(node->counter)))--;
+    }
+    if (node->prev != NULL) {
+        ((SceneEffect *)(node->prev))->next = node->next;
+    }
+    if (node->next != NULL) {
+        ((SceneEffect *)(node->next))->prev = node->prev;
+    }
+    if (((SceneEffect *)(pool->head)) == node) {
+        pool->head = node->next;
+    }
+    if (((SceneEffect *)(pool->tail)) == node) {
+        pool->tail = node->prev;
+    }
+    SceneEffect *oldHead = ((SceneEffect *)(pool->free));
+    node->prev = NULL;
+    node->next = oldHead;
+    pool->free = node;
+}
+
+/* Counts the lifetime of an effect down. Tells whether it ran out. */
+static s32 outlived(SceneEffect *effect) {
+    if (!(effect->lifetime > 0.0f)) {
+        return 0;
+    }
+    const f32 lifetime = effect->lifetime - g_frameElapsedTime;
+    effect->lifetime = lifetime;
+    return lifetime <= 0.0f;
+}
+
+void UpdateEffectPool(EffectSlotPool *world) {
+    SceneEffect *next = ((SceneEffect *)(world->head));
+
+    while (next != 0) {
+        SceneEffect *actor = next;
         next = ((SceneEffect *)(actor->next));
-        expired = 0;
-        if (actor->lifetime > 0.0f) {
-            lifetime = actor->lifetime - g_frameElapsedTime;
-            actor->lifetime = lifetime;
-            if (lifetime <= 0.0f) {
-                expired = 1;
-            }
-        }
-        if (!((g_stepVolumeBounds.max.x > actor->minX) && (g_stepVolumeBounds.min.x < actor->maxX) &&
-              (g_stepVolumeBounds.max.z > actor->minZ) && (g_stepVolumeBounds.min.z < actor->maxZ) &&
-              (g_stepVolumeBounds.max.y > actor->minY) && (g_stepVolumeBounds.min.y < actor->maxY))) {
-            if (!((u32)actor->flags & 0x200U)) {
-                expired = 1;
-            }
+        s32 expired = outlived(actor);
+        if (!effect_overlaps(actor, &g_stepVolumeBounds.min, &g_stepVolumeBounds.max) && !((u32)actor->flags & 0x200U)) {
+            expired = 1;
         }
         if (expired) {
-            if ((u32)actor->state & 1U) {
-                actor->state = (s32)((u32)actor->state & ~1U);
-                if (((uintptr_t)(actor->counter))!= 0) {
-                    (*((s32 *)(actor->counter)))--;
-                }
-                if (((uintptr_t)(actor->prev))!= 0) {
-                    ((SceneEffect *)(actor->prev))->next = actor->next;
-                }
-                if (((uintptr_t)(actor->next))!= 0) {
-                    ((SceneEffect *)(actor->next))->prev = actor->prev;
-                }
-                if (((SceneEffect *)(world->head))== actor) {
-                    world->head = actor->next;
-                }
-                if (((SceneEffect *)(world->tail))== actor) {
-                    world->tail = actor->prev;
-                }
-                actor->next = world->free;
-                ((actor->prev) = (void *)(0));
-                ((world->free) = (actor));
-            }
+            recycle_effect(world, actor);
         } else {
             UpdateEffectMotionAndBounds(actor);
         }
-    } while (next != 0);
+    }
 }
 
 void InitializeEffectSlot(struct EffectSlot *effectSlot) {
@@ -433,30 +443,7 @@ void UpdateEffectMotionAndBounds(SceneEffect *effect)
 
 /** Unlink an active node and return it to the global free list. */
 void RecycleGlobalEffectNode(SceneEffect *node) {
-    SceneEffect *oldHead;
-
-    if ((u32)node->state & 1U) {
-        node->state = (s32)((u32)node->state & ~1U);
-        if (node->counter != NULL) {
-            (*((s32 *)(node->counter)))--;
-        }
-        if (node->prev != NULL) {
-            ((SceneEffect *)(node->prev))->next = node->next;
-        }
-        if (node->next != NULL) {
-            ((SceneEffect *)(node->next))->prev = node->prev;
-        }
-        if (((SceneEffect *)(g_world.system11778.head)) == node) {
-            g_world.system11778.head = node->next;
-        }
-        if (((SceneEffect *)(g_world.system11778.tail)) == node) {
-            g_world.system11778.tail = node->prev;
-        }
-        oldHead = ((SceneEffect *)(g_world.system11778.free));
-        node->prev = NULL;
-        node->next = oldHead;
-        g_world.system11778.free = node;
-    }
+    recycle_effect(&g_world.system11778, node);
 }
 
 void DrawVisibleEffects(char *effectPool, char *view) {
@@ -475,12 +462,7 @@ void DrawVisibleEffects(char *effectPool, char *view) {
         upper = g_effectDefaultUpperBound;
         scale = g_effectDefaultScale;
         do {
-            if ((camera->clipBounds[1].x > entry->minX) &&
-                (camera->clipBounds[0].x < entry->maxX) &&
-                (camera->clipBounds[1].z > entry->minZ) &&
-                (camera->clipBounds[0].z < entry->maxZ) &&
-                (camera->clipBounds[1].y > entry->minY) &&
-                (camera->clipBounds[0].y < entry->maxY) &&
+            if (effect_overlaps(entry, &camera->clipBounds[0], &camera->clipBounds[1]) &&
                 (Visdata_TestBoxAgainstFrustum((f32 (*)[4])camera->clipPlanes, &entry->minX) != 0)) {
                 value = entry->lifetime;
                 g_menuModelFillEnabled = 0;
@@ -506,15 +488,10 @@ void CollectVisibleEffectNodes(EffectSlotPool *effectPool, Shared_World *world) 
     if (node != NULL) {
         limit = 512;
         do {
-            if ((((u32)node->flags & 3U) == 2U) &&
-                (InstHdr_CanActorReceiveInteraction((LevelActor *)node) != 0) &&
-                !((u32)node->flags & 0x100U) &&
-                (g_stepVolumeBounds.max.x > node->minX) &&
-                (g_stepVolumeBounds.min.x < node->maxX) &&
-                (g_stepVolumeBounds.max.z > node->minZ) &&
-                (g_stepVolumeBounds.min.z < node->maxZ) &&
-                (g_stepVolumeBounds.max.y > node->minY) &&
-                (g_stepVolumeBounds.min.y < node->maxY)) {
+            const bool candidate = (((u32)node->flags & 3U) == 2U) &&
+                                   (InstHdr_CanActorReceiveInteraction((LevelActor *)node) != 0) &&
+                                   !((u32)node->flags & 0x100U);
+            if (candidate && effect_overlaps(node, &g_stepVolumeBounds.min, &g_stepVolumeBounds.max)) {
                 count = world->interactiveCount;
                 if (count != limit) {
                     world->interactive[count] = node;

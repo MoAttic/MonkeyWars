@@ -229,8 +229,9 @@ static MwuiNode build_box(MwuiNode *words) {
 static MwuiNode build_strap(bool run, bool pair) {
     static ConsoleStrapPage page;
     const ConsoleStrap options = {.text = RomText(ROM_TEXT_OPTIONS), .button = PAGE_STRAP_CAP_KEY, .id = TRIALS_ID_OPTIONS};
-    const ConsoleStrap players = {.text = pair ? "PLAYERS" : "PLAYER", .button = pair ? "=2" : "=1"};
-    return ConsoleStrap_Build(run ? &players : &options, CONSOLE_SIDE_LEFT, &page);
+    const ConsoleStrap one = {.text = "PLAYER", .button = "=1"}, two = {.text = "PLAYERS", .button = "=2"};
+    const ConsoleStrap *players = pair ? &two : &one;
+    return ConsoleStrap_Build(run ? players : &options, CONSOLE_SIDE_LEFT, &page);
 }
 
 /**

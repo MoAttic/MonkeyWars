@@ -1081,7 +1081,8 @@ static MwuiNode build_category(const UI_SelectState *state, int side) {
     static ConsoleStrapPage pages[CONSOLE_SIDES];
     const ConsoleStrap strap = {.text = SelectCategory_Label(state->category), .button = PAGE_STRAP_CAP_KEY, .id = UI_SELECT_ID_CATEGORY + side,
                                 .beside = true};
-    return ConsoleStrap_Build(state->category_straps ? &strap : nullptr, side == 0 ? CONSOLE_SIDE_LEFT : CONSOLE_SIDE_RIGHT, &pages[side]);
+    const ConsoleSide console = side == 0 ? CONSOLE_SIDE_LEFT : CONSOLE_SIDE_RIGHT;
+    return ConsoleStrap_Build(state->category_straps ? &strap : nullptr, console, &pages[side]);
 }
 
 /** Gives every character on show its square: the one of the cartridge, or one close to the others in a category of a few. */

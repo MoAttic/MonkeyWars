@@ -1775,6 +1775,22 @@ static bool shuts_with_doors(const MwuiNode *node)
 }
 
 /**
+ * Tells whether a box is a window that is open now. That on the arena is shut while it waits, and the glass of the empty bay stands in it.
+ * @return true for an open window with an area
+ * @param box the solved box
+ * @param sliding whether the doors of the page move
+ */
+static bool window_open(const MwuiBox *box, bool sliding)
+{
+    const MwuiNode *node = box->node;
+    if (node->kind != MWUI_VIEWPORT || !node->window || !has_area(box->rect))
+        return false;
+    if (node->window == MWUI_WINDOW_ARENA && g_arena_waits)
+        return false;
+    return !sliding || !shuts_with_doors(node);
+}
+
+/**
  * Collects the window viewports of a solved tree, cut to the target.
  * @return the count, or -1 for a tree with more windows than WINDOWS_MAX
  * @param boxes the boxes
@@ -1787,11 +1803,7 @@ static int find_windows(const MwuiBox *boxes, int n, bool sliding, PixelBox targ
 {
     int count = 0;
     for (int i = 0; i < n; ++i) {
-        if (boxes[i].node->kind != MWUI_VIEWPORT || !boxes[i].node->window || !has_area(boxes[i].rect))
-            continue;
-        if (boxes[i].node->window == MWUI_WINDOW_ARENA && g_arena_waits)
-            continue; /* it is shut: the glass of the empty bay stands in it */
-        if (sliding && shuts_with_doors(boxes[i].node))
+        if (!window_open(&boxes[i], sliding))
             continue;
         PixelBox box = {(int32_t)lroundf(boxes[i].rect.x0), (int32_t)lroundf(boxes[i].rect.y0),
                         (int32_t)lroundf(boxes[i].rect.x1), (int32_t)lroundf(boxes[i].rect.y1)};

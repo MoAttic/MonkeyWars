@@ -126,9 +126,10 @@ static int build_on(const ConsoleStrap *strap, ConsoleSide side, ConsoleStrapPag
     const bool right = side == CONSOLE_SIDE_RIGHT;
     page->text[0] = MWUI_LITERAL_PREFIX;
     memcpy(page->text + 1, strap->text, strlen(strap->text) + 1);
+    const int bank = strap->gold ? UI_FONT_STYLE_THIN_GOLD : UI_FONT_STYLE_THIN_STRAP;
+    const MwuiAlign align = strap->beside == right ? MWUI_ALIGN_LEFT : MWUI_ALIGN_RIGHT;
     page->node[0] = (MwuiNode){.kind = MWUI_LABEL, .text_key = page->text, .bare = 1, .thin = 1, .fits = 1, .tall_as = strap->tall_as,
-                               .bank = strap->gold ? UI_FONT_STYLE_THIN_GOLD : UI_FONT_STYLE_THIN_STRAP,
-                               .align = strap->beside == right ? MWUI_ALIGN_LEFT : MWUI_ALIGN_RIGHT, .cells = k_sides[side].words};
+                               .bank = bank, .align = align, .cells = k_sides[side].words};
     page->node[1] = (MwuiNode){.kind = MWUI_LABEL, .text_key = strap->button, .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,
                                .letters = strcmp(strap->button, PAGE_STRAP_CAP_KEY) == 0 ? PAGE_STRAP_CAP_LETTERS : 0.0f,
                                .align = MWUI_ALIGN_CENTRE, .cells = k_sides[side].socket};
@@ -152,8 +153,9 @@ MwuiNode ConsoleStrap_Build(const ConsoleStrap *strap, ConsoleSide side, Console
     } else if (words_fit(strap->text) && button_fits(strap->button)) {
         count = build_on(strap, side, page);
     } else {
-        (void)fprintf(stderr, "console strap: \"%s\" with \"%s\" does not fit, the words have 1 to %d letters\n", strap->text ? strap->text : "",
-                      strap->button ? strap->button : "", CONSOLE_STRAP_LETTERS);
+        const char *text = strap->text ? strap->text : "";
+        const char *button = strap->button ? strap->button : "";
+        (void)fprintf(stderr, "console strap: \"%s\" with \"%s\" does not fit, the words have 1 to %d letters\n", text, button, CONSOLE_STRAP_LETTERS);
         return (MwuiNode){.kind = MWUI_GRID}; /* a grid with no columns does not solve */
     }
     return (MwuiNode){.kind = MWUI_PAGE, .hold = k_sides[side].hold, .children = page->node, .child_count = count};

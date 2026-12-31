@@ -153,7 +153,9 @@ static int mf_init(void *self, const MoTechHost *host)
 {
     const Game *game = self;
     game->stage->host = host;
-    return game->show->load(game->stage);
+    const int status = game->show->load(game->stage);
+    if (status != MOTECH_OK) (void)fprintf(stderr, "the scripts do not load: %s\n", motech_status_name(status));
+    return status;
 }
 
 static void mf_shutdown(void *self)
@@ -212,7 +214,7 @@ static void mf_event(void *self, const MoTechTickEvent *event)
 static void mf_log(void *user, int level, const char *message)
 {
     Stage *stage = user;
-    if (level > MOTECH_LOG_WARN) return;
+    if (level < MOTECH_LOG_WARN) return;
     stage->lines++;
     stage->faults += strncmp(message, "moa: fault", strlen("moa: fault")) == 0;
     (void)fprintf(stderr, "%s\n", message);

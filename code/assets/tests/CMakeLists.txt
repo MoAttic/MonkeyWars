@@ -57,6 +57,13 @@ if(RAGE_MOA)
     set(moa_modules "${CMAKE_CURRENT_BINARY_DIR}/moa_modules")
     foreach(package weapons levels)
         file(GLOB scripts CONFIGURE_DEPENDS "${moaexamplemods_SOURCE_DIR}/scripts/${package}/*.moa")
+        # The table that authors build against has to be the one of this host.
+        file(READ "${moaexamplemods_SOURCE_DIR}/scripts/${package}/moa.capabilities.json" theirs)
+        file(READ "${RAGE_MOA_TABLE}" ours)
+        string(JSON same EQUAL "${ours}" "${theirs}")
+        if(NOT same)
+            message(FATAL_ERROR "scripts/${package}/moa.capabilities.json of MoAExampleMods is not ${RAGE_MOA_TABLE}")
+        endif()
         set(sources "${CMAKE_CURRENT_BINARY_DIR}/moa_packages/${package}")
         file(REMOVE_RECURSE "${sources}")
         foreach(file IN LISTS scripts ITEMS "${moaexamplemods_SOURCE_DIR}/scripts/${package}/moa.json" "${RAGE_MOA_TABLE}")
@@ -72,9 +79,6 @@ if(RAGE_MOA)
             COMMENT "Building the MoA scripts for ${package}"
             VERBATIM)
         add_custom_target(assets_moa_${package} DEPENDS "${built}")
-        # The table that authors build against is the one of this host, byte for byte.
-        add_test(NAME assets_test_moa_table_${package} COMMAND "${CMAKE_COMMAND}" -E compare_files "${RAGE_MOA_TABLE}"
-            "${moaexamplemods_SOURCE_DIR}/scripts/${package}/moa.capabilities.json")
     endforeach()
     foreach(unit weapon level)
         set(test assets_test_pack_moa_${unit})

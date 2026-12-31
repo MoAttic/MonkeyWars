@@ -24,7 +24,7 @@ function(rage_game target)
     if(NOT target STREQUAL "monkeywars_runner")
         rage_release_lto(${target})
     endif()
-    target_link_libraries(${target} PRIVATE rage_install rw_engine rw_crash_deps)
+    target_link_libraries(${target} PRIVATE rage_install rw_engine rw_crash_deps motech_retroachievements)
     rage_safety(${target})
     rage_carries_build_version(${target})
     set_target_properties(${target} PROPERTIES RAGE_LIGHT_FILES ON) # its ROM import lights the levels

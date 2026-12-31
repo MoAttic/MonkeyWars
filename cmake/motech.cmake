@@ -53,6 +53,9 @@ FetchContent_MakeAvailable(MoTech)
 unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
 # The UDP network plugin is its own project inside the engine source and builds against the engine's motech_net.
 add_subdirectory("${motech_SOURCE_DIR}/plugins/netudp" "${CMAKE_BINARY_DIR}/_deps/motech_netudp-build" EXCLUDE_FROM_ALL)
+# The achievement service that code/sys/sys_game_entry.c opens. No other unit of the game knows it.
+add_subdirectory("${motech_SOURCE_DIR}/plugins/retroachievements"
+    "${CMAKE_BINARY_DIR}/_deps/motech_retroachievements-build" EXCLUDE_FROM_ALL)
 if(RAGE_PROFILER)
     add_subdirectory("${motech_SOURCE_DIR}/plugins/profiler" "${CMAKE_BINARY_DIR}/_deps/motech_profiler-build"
         EXCLUDE_FROM_ALL)

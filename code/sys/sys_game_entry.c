@@ -57,6 +57,7 @@
 #include "game/include/PORT/LOAD_SOURCE.H"
 #include "game/include/PORT/MENU_SEAM.H"
 #include "game/include/PORT/NET_GAME.H"
+#include "game/include/PORT/OBSERVER.H"
 #include "game/include/PORT/PACK_ARMS.H"
 #include "game/include/PORT/PAUSE_STATE.H"
 #include "game/include/MENU/MENU_MODELS.H"
@@ -82,6 +83,7 @@
 #include "motech/pack.h"
 #include "motech_jolt.h"
 #include "motech_ozz.h"
+#include "motech_retroachievements.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_import.h"
 #include "packaging/native/inst_inbox.h"
@@ -132,6 +134,7 @@
 #include "ui/screens/title_state.h"
 #include "ui/ui_boot.h"
 #include "ui/ui_fade.h"
+#include "ui/ui_message.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_unpack_hold.h"
@@ -1760,6 +1763,16 @@ static void note_pause_reasons(void) {
 static bool tick_unseen(void) { return ++picture_ticks < PICTURE_TICKS_MAX && motech_engine_alpha(engine) >= 1.0; }
 
 /**
+ * Lets the achievement service see the game after a tick and steps its message.
+ *
+ * @param ran True when the tick ran the game.
+ */
+static void observer_tick(bool ran) {
+    UI_MessageStep(tick_seconds);
+    Observer_Tick(ran);
+}
+
+/**
  * Frees the songs that are over, runs the scenario script of the tick, which does nothing without a scenario, and the menu
  * inputs, then the game's tick, then steps the menus by the time of the tick and plays their sounds.
  *
@@ -1773,6 +1786,7 @@ static void game_tick(void *self, double fixed_dt) {
     RageRunner_Poll();
     if (UI_UnpackHoldActive()) {
         unpack_hold_tick();
+        observer_tick(false);
         return; /* the boot sequence waits for the dismiss press */
     }
     note_pause_reasons();
@@ -1801,6 +1815,7 @@ static void game_tick(void *self, double fixed_dt) {
     const int glided = UI_MatchMapStep(fixed_dt);
     if (glided != MOTECH_OK)
         (void)fprintf(stderr, "tick: the map page was refused: %s\n", motech_status_name(glided));
+    observer_tick(true); /* last, so it sees what the tick did and the page it opened */
 }
 
 /** The menu input each menu action of the Input plugin sends. */
@@ -2447,6 +2462,40 @@ static bool audio_start(void) {
     return status == MOTECH_OK;
 }
 
+/* The cartridge that the achievement service has a set for, and its fingerprint there: the MD5 of the image. */
+static const char SERVICE_DUMP[] = "us-rev1", SERVICE_HASH[] = "9b2ffe72080b03a5f92eb87ea849cac4";
+
+/**
+ * Opens the achievement service for a player who installed from the cartridge it knows. It has no page in the game: the sign in is a
+ * file that the plugin keeps in <user>/service. A scripted run opens none. The game plays on without it.
+ *
+ * @param base The program's own data folder.
+ */
+static void service_open(const char *base) {
+    static InstAssets assets;
+    if (RageRunner_Drives() || inst_assets_check(&assets, &inst_game, user_dir, base) != INST_ASSETS_OK)
+        return;
+    if (!assets.dump || strcmp(assets.dump->id, SERVICE_DUMP) != 0) {
+        (void)fprintf(stderr, "observer: the achievement service knows no set for the installed cartridge\n");
+        return;
+    }
+    char folder[INST_PATH + 16], version[64];
+    Com_Text(folder, sizeof folder, "%s/service", user_dir);
+    /* "<package> <version>+<build> <commit>": the service takes the version alone. */
+    const char *second = strchr(inst_game.version, ' ');
+    const char *number = second ? second + 1 : inst_game.version;
+    Com_Text(version, sizeof version, "%.*s", (int)strcspn(number, " +"), number);
+    const MoTechObserverSetup setup = {.table = MOTECH_TABLE_HEADER(MoTechObserverSetup),
+                                       .client = inst_game.product,
+                                       .version = version,
+                                       .content_hash = SERVICE_HASH,
+                                       .folder = folder,
+                                       .fs = motech_engine_fs(engine)};
+    const int status = Observer_Open(motech_retroachievements_open, &setup);
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "observer: the achievement service did not open: %s\n", motech_status_name(status));
+}
+
 /**
  * Runs the frame loop with the hooks of the scenario runner. Each hook does nothing when no scenario runs.
  *
@@ -2478,6 +2527,7 @@ static int engine_play(void) {
  */
 static int engine_teardown(bool window, bool booted, int result) {
     Net_GameClose(); /* tells the other machines while the clock and the game still run */
+    Observer_Close(); /* writes its unlocks while the disk and the memory of the game are there */
     TrialsFlow_Shutdown();
     Awards_Shutdown();
     Honors_Bind(nullptr);
@@ -2626,6 +2676,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     }
     /* A start that extracted a ROM holds its screen until a press. A run with no screen has nobody to press. */
     extract_finish(!Sys_CrashDetectHeadless());
+    service_open(base);
     result = engine_play();
 done:
     return engine_teardown(window, booted, result);

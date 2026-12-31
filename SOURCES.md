@@ -16,6 +16,7 @@ retain their original notices and licenses.
 | SDL3 HIDAPI Autoconf macros | Unused by this CMake build | GPL-2.0-or-later with their stated exceptions; original notices retained |
 | Pixel Sagas Turok font (title wordmark) | Free font by Pixel Sagas, https://www.pixelsagas.com/; rendered into docs/assets/monkeywars-logo.png and the setup wizard (font files not redistributed) | SIL Open Font License 1.1; packaging/linux/licenses/pixel-sagas-turok/OFL.txt |
 | Monocypher | 4.0.2, unchanged in the UDP plugin of the engine source (`plugins/netudp/vendor/monocypher`), fetched by CMake | BSD-2-Clause or CC0-1.0; packaging/linux/licenses/monocypher/LICENCE.txt |
+| rcheevos | 12.5.0, unchanged in the achievement plugin of the engine source (`plugins/retroachievements/vendor/rcheevos`), fetched by CMake | MIT; packaging/linux/licenses/rcheevos/LICENSE |
 | ozz-animation | 744eb9d99f606eda849acb0b1204f7a3dc20bca1 (0.17.0), fetched by CMake for the animation plugin of the engine source | MIT; packaging/linux/licenses/ozz-animation/LICENSE |
 | Jolt Physics | cf16769bb0ede9c45d57d06068ff0689e9702f5c (5.7.0), fetched by CMake for the physics plugin of the engine source | MIT; packaging/linux/licenses/jolt-physics/LICENSE |
 
@@ -45,6 +46,7 @@ the package under `licenses/<name>/`, from `packaging/linux/licenses/` and from 
 | ozz-animation (pin above) | static in `monkeywars` | MIT | licenses/ozz-animation/LICENSE |
 | Jolt Physics (pin above) | static in `monkeywars` | MIT | licenses/jolt-physics/LICENSE |
 | Monocypher | static in `monkeywars` | BSD-2-Clause or CC0-1.0 | licenses/monocypher/LICENCE.txt |
+| rcheevos | static in `monkeywars` | MIT | licenses/rcheevos/LICENSE |
 | Pixel Sagas Turok (title wordmark) | rendered artwork in setup wizard and README | OFL-1.1 | licenses/pixel-sagas-turok/OFL.txt |
 | Wayland client and cursor | lib/ | MIT | licenses/libwayland-client, licenses/libwayland-cursor |
 | libxkbcommon | lib/ | MIT and MIT-style notices | licenses/libxkbcommon/copyright |

@@ -177,6 +177,10 @@ void G_PauseMusicFade(void) {
     }
 }
 
+bool G_PauseStands(void) {
+    return motech_pause_outputs(&s_pause).sim_frozen;
+}
+
 bool G_MatchPaused(void) {
     return g_gameSession.matchPaused != 0;
 }

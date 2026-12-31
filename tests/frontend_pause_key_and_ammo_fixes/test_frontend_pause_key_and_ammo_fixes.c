@@ -237,6 +237,21 @@ static void pause_waits_for_room_in_the_mixer(void) {
     Test_Check(!s_hold, "the sounds go on with the match");
 }
 
+/** The player holds the game with the bay, the console or another window. A hold of the game's own rules is no pause of the player. */
+static void pause_stands_for_the_player_alone(void) {
+    static const MoTechPauseReason reasons[] = {MOTECH_PAUSE_MENU, MOTECH_PAUSE_CONSOLE, MOTECH_PAUSE_FOCUS_LOST};
+    G_PauseStateReset();
+    Test_Check(!G_PauseStands(), "a new session runs");
+    for (size_t i = 0; i < sizeof reasons / sizeof reasons[0]; i++) {
+        G_PauseReason(reasons[i], true);
+        Test_Check(G_PauseStands(), "each reason of the player holds the game");
+        G_PauseReason(reasons[i], false);
+    }
+    G_PauseWorldHold(true);
+    Test_Check(!G_PauseStands() && g_gameSession.simFrozen != 0, "a dialog of the game stops the clock alone");
+    G_PauseWorldHold(false);
+}
+
 /** No action, a screen of another slice, a row that is not there and a kind that is not an
  * activation do nothing. */
 static void pause_refuses_what_it_does_not_own(void) {
@@ -298,6 +313,7 @@ static void pause_quits_from_any_mode(void) {
 int main(void) {
     G_PauseStateReset();
     pause_waits_for_room_in_the_mixer();
+    pause_stands_for_the_player_alone();
     pause_refuses_what_it_does_not_own();
     pause_quits_from_any_mode();
     return 0;

@@ -44,6 +44,13 @@ void G_PauseWorldHold(bool held);
  */
 void G_PauseWorldHidden(bool hidden);
 
+/**
+ * Says whether the player stopped the game: the pause bay, the console or a window without the focus. A hold of the
+ * game's own rules is none, and in a match over a network nothing is.
+ * @return True while the game stands.
+ */
+bool G_PauseStands(void);
+
 /** Gives the music back at once for a confirmed quit, while the pause bay still stands. */
 void G_PauseMusicLeave(void);
 

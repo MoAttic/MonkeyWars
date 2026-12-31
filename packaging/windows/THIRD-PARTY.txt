@@ -4,6 +4,7 @@ SDL3                 zlib licence        https://github.com/libsdl-org/SDL
 MoTech               MIT                 https://github.com/MoAttic/MoTech
 Installer kit        MIT
 Monocypher           BSD-2-Clause / CC0
+rcheevos 12.5.0      MIT                 https://github.com/RetroAchievements/rcheevos
 stb                  MIT / public domain
 ozz-animation 0.17.0 MIT
 Jolt Physics 5.7.0   MIT

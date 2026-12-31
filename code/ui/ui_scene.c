@@ -2816,7 +2816,7 @@ static int draw_bar(const MoTechRendererApi *r, SysBarRect track, float level, M
 
 /**
  * Gives a state colour as a row shows it now. The colour of the chosen row swings with the focus pulse, each channel held to
- * 255. The pause menu has its own flat bar and stands still.
+ * 255, and an opaque colour stays opaque. The pause menu has its own flat bar and stands still.
  * @param paint the paint
  * @param state a colour of the theme, or MWUI_COLOR_COUNT for the glyphs as they are
  * @return the colour
@@ -2832,7 +2832,7 @@ static MoTechColor state_tint(const Paint *paint, int state)
     return (MoTechColor){(uint8_t)lroundf(fminf((float)color.r * swing, 255.0f)),
                          (uint8_t)lroundf(fminf((float)color.g * swing, 255.0f)),
                          (uint8_t)lroundf(fminf((float)color.b * swing, 255.0f)),
-                         (uint8_t)lroundf(fminf((float)color.a * swing, 255.0f))};
+                         color.a == 255 ? color.a : (uint8_t)lroundf(fminf((float)color.a * swing, 255.0f))};
 }
 
 /**

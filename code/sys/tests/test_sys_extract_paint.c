@@ -133,7 +133,8 @@ static void same_layout(const MoTechExtractFrame *a, const MoTechExtractFrame *b
     Test_Check(same_rect(a->track, b->track) && same_rect(a->fill, b->fill), "the bar keeps its place and size");
     for (int i = 0; i < MOTECH_EXTRACT_WORDMARK_PARTS; ++i)
         Test_Check(same_rect(a->wordmark[i].dst, b->wordmark[i].dst), "the wordmark keeps its place");
-    Test_Check(a->line_count == 2 && b->line_count == 2, "the row and the line under the bar, before and after");
+    Test_Check(a->line_count == 3 && b->line_count == 3,
+               "the row, the line under the bar and the label of the wordmark, before and after");
     for (size_t i = 0; i < a->line_count; ++i) {
         const MoTechExtractLine *one = &a->lines[i], *two = &b->lines[i];
         Test_Check(one->x == two->x && one->baseline_y == two->baseline_y && one->size == two->size, "a line keeps its place");
@@ -199,7 +200,79 @@ static void the_font_swaps_in_place(void) {
     }
 }
 
+/* The line of a frame that holds a text, whatever the case of its letters. */
+static const MoTechExtractLine *line_of(const MoTechExtractFrame *frame, const char *text) {
+    const MoTechExtractLine *found = nullptr;
+    for (size_t i = 0; i < frame->line_count; ++i)
+        if (strcmp(frame->lines[i].text, text) == 0) {
+            Test_Check(!found, "a line stands once");
+            found = &frame->lines[i];
+        }
+    Test_Check(found != nullptr, "the frame has the line");
+    return found;
+}
+
+/* POWERED BY and the wordmark hang in the top right corner, the bar runs across the bottom edge with the small line centered
+ * under it and the prompt stands in the middle, in every shape of window. A full list of ROMs draws every line of its frame. */
+static void the_layout_hangs_on_the_edges(void) {
+    static uint8_t rgba[ATLAS_W * ATLAS_H * 4];
+    uint8_t widths[SYS_BOOT_FONT_COUNT];
+    memset(rgba, 255, sizeof rgba);
+    memset(widths, CELL, sizeof widths);
+    SysBootFont font;
+    Test_Check(sys_boot_font_init(&font, rgba, ATLAS_W, ATLAS_H, 1, widths, 0), "a font");
+    static const float sizes[][2] = {{640.0f, 480.0f}, {1280.0f, 720.0f}, {3440.0f, 1440.0f}, {720.0f, 1280.0f}};
+    static MoTechExtractScreen screen;
+    const MoTechExtractTheme theme = sys_extract_theme();
+    const MoTechExtractProgress work = {
+        .activity = MOTECH_EXTRACT_READING, .file = "a.z64", .done = 0u, .total = 1u, .fraction = 0.5f};
+    const MoTechExtractSummary summary = {.assets = 2u, .bytes = 1u, .seconds = 0.5};
+    Test_Check(motech_extract_screen_init(&screen, MOTECH_EXTRACT_MAX_ROMS, (MoTechExtractSounds){silent, nullptr}) == MOTECH_OK &&
+                   motech_extract_screen_fonts_ready(&screen, &theme) == MOTECH_OK &&
+                   motech_extract_screen_advance(&screen, MOTECH_EXTRACT_PAUSE_SECONDS) == MOTECH_OK &&
+                   motech_extract_screen_progress(&screen, &work) == MOTECH_OK,
+               "a screen at work");
+    for (int i = 0; i < MOTECH_EXTRACT_MAX_ROMS; ++i)
+        Test_Check(motech_extract_screen_add_rom(&screen, "NUS-NRWE-USA") == MOTECH_OK, "a full list");
+    Test_Check(motech_extract_screen_complete(&screen, &summary) == MOTECH_OK, "a completed screen");
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        const float w = sizes[s][0], h = sizes[s][1];
+        static MoTechExtractFrame frame;
+        static SysExtractPaint paint;
+        Test_Check(motech_extract_screen_frame(&screen, w, h, &frame) == MOTECH_OK, "its frame");
+        Test_Check(frame.line_count == MOTECH_EXTRACT_MAX_LINES, "every line of the frame is taken");
+        const MoTechExtractLine *label = line_of(&frame, "POWERED BY"), *prompt = line_of(&frame, "PRESS ANY BUTTON");
+        const MoTechExtractLine *status = &frame.lines[MOTECH_EXTRACT_MAX_ROMS];
+        const MoTechRect mark = frame.wordmark[0].dst;
+        Test_Check(label->x > w * 0.5f && label->x < mark.x + mark.w && label->baseline_y < h * 0.25f && label->size < prompt->size * 0.5f,
+                   "the small label stands left of the wordmark at the top right");
+        const float left = frame.track.x, right = w - frame.track.x - frame.track.w;
+        Test_Check(fabsf(left - right) < 0.01f * w && left < 0.05f * w && frame.track.y > h * 0.8f, "the bar spans the bottom edge");
+        Test_Check(frame.fill.w == frame.track.w, "and is full");
+        Test_Check(status->centered && fabsf(status->x - w * 0.5f) < 0.5f && status->size < prompt->size * 0.5f &&
+                       status->baseline_y > frame.track.y + frame.track.h && status->baseline_y < h,
+                   "the small line is centered under the bar");
+        Test_Check(prompt->centered && fabsf(prompt->x - w * 0.5f) < 0.5f &&
+                       fabsf(prompt->baseline_y - 0.35f * prompt->size - h * 0.5f) < 0.02f * h,
+                   "the prompt stands in the middle");
+        sys_extract_paint(&frame, &font, (uint32_t)w, (uint32_t)h, &paint);
+        for (uint32_t i = 0; i < paint.count; ++i) {
+            const SysExtractQuad *q = &paint.quad[i];
+            Test_Check(q->x >= -0.5f && q->y >= -0.5f && q->x + q->w <= w + 0.5f && q->y + q->h <= h + 0.5f, "on the target");
+        }
+        size_t letters = 0;
+        for (size_t i = 0; i < frame.line_count; ++i)
+            for (const char *c = frame.lines[i].text; *c; ++c)
+                letters += *c != ' ';
+        size_t drawn = 0;
+        for (uint32_t i = 0; i < paint.count; ++i)
+            drawn += paint.quad[i].skin == SYS_EXTRACT_TEXT;
+        Test_Check(drawn >= letters, "every line of the frame is drawn, the last one too");
+    }
+}
+
 int main(void) {
+    the_layout_hangs_on_the_edges();
     steps_read_back();
     frames_become_rectangles();
     the_font_swaps_in_place();

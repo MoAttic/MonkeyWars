@@ -4,7 +4,7 @@ set(MOTECH_BUILD_PHYSICS ON CACHE BOOL "" FORCE)
 set(MOTECH_BUILD_JOLT OFF CACHE BOOL "" FORCE)
 set(MOTECH_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(MOTECH_GIT_URL "https://github.com/MoAttic/MoTech.git" CACHE STRING "MoTech repository URL")
-set(MOTECH_GIT_TAG "69ebd5ca488c26d05e25ad8ac2471e5144351d3e" CACHE STRING "Pinned MoTech commit SHA")
+set(MOTECH_GIT_TAG "204310965b37e6420b82e88840bdd3fbefe32599" CACHE STRING "Pinned MoTech commit SHA")
 
 # The engine profiler: Debug and RelWithDebInfo builds on 64 bit Linux carry it, every other build holds none of it.
 # A fuzz build (MOTECH_FUZZ) brings counters of its own and has no profiler.

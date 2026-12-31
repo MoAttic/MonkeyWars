@@ -27,7 +27,9 @@ if(BUILD_TESTING)
     # The scripts that the tests run. Nothing else of that repository is built.
     rage_dep(MoAExampleMods "${rage_moa_server}/MoAExampleMods.git" 49ae1b9b61060f3b914d8eb4ce9cddb84fee0c2b
         SOURCE_SUBDIR fetch-only)
+    set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
     FetchContent_MakeAvailable(MoAExampleMods)
+    unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
 endif()
 set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
 add_subdirectory("${motech_SOURCE_DIR}/plugins/moa" "${CMAKE_BINARY_DIR}/_deps/motech_moa-build" EXCLUDE_FROM_ALL)

@@ -37,7 +37,7 @@
 #include "renderer/r_lights.h"
 #include "renderer/r_smoke.h"
 #include "tests/test_check.h"
-#include "ui/weapon_icon.h"
+#include "ui/portrait_key.h"
 
 enum { ZAPPER = PACK_WEAPON_FIRST, BOLT, BROKEN, TWIN, RAZOR, TEK };
 enum { WEAPONS = 6, TRACK_BYTES = 16 + 4 * 28, HELD_FIRE = 0x2000, TOGGLE = 0x4000 };
@@ -654,7 +654,7 @@ static void comes_back(void) {
 
 /** Equipment Select shows the weapons of the cartridge first and then those of the packs, by the keys and the group of each. */
 static void stands_in_the_loadout(void) {
-    static const s32 page[EQUIP_ITEM_COLUMNS] = {4, 5, 8, 9, 0, 0};
+    static const s32 page[EQUIP_ITEM_COLUMNS] = {0, 4, 5, 8, 9, 0};
     Pack_WeaponSpec *twin = &s_weapons[3].spec, *bolt = &s_weapons[1].spec;
     const Pack_WeaponSpec twin_before = *twin, bolt_before = *bolt;
     s_weapons[3].hidden = s_weapons[4].hidden = false;
@@ -664,14 +664,14 @@ static void stands_in_the_loadout(void) {
     Com_Text(bolt->slot_group, sizeof bolt->slot_group, "arrows");
     bolt->rank = PACK_RANK_POOL;
     bolt->keys = PACK_KEYS_ENERGY;
-    Test_Check(Equip_ItemCount(0) == 6 && Equip_ItemCount(1) == 6 && Equip_ItemCount(2) == 10 && Equip_ItemCount(3) == 10 && Equip_ItemCount(4) == 3,
+    Test_Check(Equip_ItemCount(1) == 6 && Equip_ItemCount(2) == 6 && Equip_ItemCount(3) == 10 && Equip_ItemCount(4) == 10 && Equip_ItemCount(5) == 3,
                "each column offers its table and the pack weapons of its keys");
     EquipItem item;
-    static const struct { s32 column, value, weapon; } rows[] = {{0, 3, 4}, {0, 4, TWIN}, {0, 5, ZAPPER}, {2, 8, BOLT}, {2, 9, RAZOR}};
+    static const struct { s32 column, value, weapon; } rows[] = {{1, 3, 4}, {1, 4, TWIN}, {1, 5, ZAPPER}, {3, 8, BOLT}, {3, 9, RAZOR}};
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
         Test_Check(Equip_ItemAt(rows[i].column, rows[i].value, &item) && item.weapon == rows[i].weapon, "the group of the game, then a pool, then what is thrown");
     }
-    Test_Check(!Equip_ItemAt(0, 6, &item) && Equip_PackWeapons() == 4, "and no more");
+    Test_Check(!Equip_ItemAt(1, 6, &item) && Equip_PackWeapons() == 4, "and no more");
     Shared_PlayerSettingsRecord record = {0};
     Equip_ArmRecord(&record, page);
     Test_Check(record.packWeapons[1] == TWIN && record.packWeapons[2] == ZAPPER && record.packWeapons[5] == BOLT && record.packWeapons[6] == RAZOR && record.weapons[10] == 1,
@@ -684,19 +684,19 @@ static void stands_in_the_loadout(void) {
 /** The melee column has the Warhammer and the swung weapons of the packs. The chosen one takes the place of the Warhammer at every spawn,
  * and gives it back once the Warhammer is chosen again. */
 static void swings_in_the_loadout(void) {
-    static const s32 swung[EQUIP_ITEM_COLUMNS] = {0, 1, 0, 1, 0, 1}, plain[EQUIP_ITEM_COLUMNS] = {0, 1, 0, 1, 0, 0};
-    static const s32 emptied[EQUIP_ITEM_COLUMNS] = {0, 1, 0, 1, 0, -1};
+    static const s32 swung[EQUIP_ITEM_COLUMNS] = {1, 0, 1, 0, 1, 0}, plain[EQUIP_ITEM_COLUMNS] = {0, 0, 1, 0, 1, 0};
+    static const s32 emptied[EQUIP_ITEM_COLUMNS] = {-1, 0, 1, 0, 1, 0};
     Pack_WeaponSpec *razor = &s_weapons[4].spec;
     const Pack_WeaponSpec before = *razor;
     EquipItem item;
     Test_Check(Equip_ItemCount(EQUIP_MELEE_COLUMN) == 1 && Equip_ItemAt(EQUIP_MELEE_COLUMN, 0, &item) && item.weapon == 0 &&
-                   item.badge == WEAPON_ICON_WARHAMMER && strcmp(item.label, "WARHAMMER") == 0,
+                   item.badge == UI_BADGE_WARHAMMER && strcmp(item.label, "WARHAMMER") == 0,
                "without a pack the column has the Warhammer alone");
     s_weapons[4].hidden = false;
     Com_Text(razor->slot_group, sizeof razor->slot_group, "melee");
     razor->rank = PACK_RANK_MELEE;
     razor->keys = PACK_KEYS_MELEE;
-    Test_Check(Equip_ItemCount(EQUIP_MELEE_COLUMN) == 2 && Equip_ItemCount(2) == 8 && Equip_ItemAt(EQUIP_MELEE_COLUMN, 1, &item) &&
+    Test_Check(Equip_ItemCount(EQUIP_MELEE_COLUMN) == 2 && Equip_ItemCount(3) == 8 && Equip_ItemAt(EQUIP_MELEE_COLUMN, 1, &item) &&
                    item.weapon == RAZOR && item.badge == Pack_ArsenalPictureOf(RAZOR, PACK_PICTURE_ICON),
                "a melee weapon of a pack stands in the melee column alone");
 

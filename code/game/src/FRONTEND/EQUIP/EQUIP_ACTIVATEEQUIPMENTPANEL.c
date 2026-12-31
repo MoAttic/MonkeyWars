@@ -83,6 +83,19 @@ static bool item_shut(s32 player, s32 category, s32 value) {
 }
 
 /**
+ * Finds the column that turns through the same list as a column. The first two guns share one and the next two another.
+ * @param column The column.
+ * @return The other column of the pair, or the column itself when it has a list of its own.
+ */
+static s32 paired_column(s32 column) {
+    const s32 gun = column - EQUIP_FIRST_GUN;
+    if (gun < 0 || gun >= EQUIP_GUN_COLUMNS - 1) {
+        return column;
+    }
+    return gun % 2 == 0 ? column + 1 : column - 1;
+}
+
+/**
  * Turns the item of the column under a player's cursor to the next one that no paired column holds and that the player may
  * take. With none of those the column stays as it is, and an empty one stays empty.
  * @param player Player slot.
@@ -99,10 +112,7 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
     if (count == 0) {
         return;
     }
-    /* Columns 0 and 1 turn through one list, 2 and 3 through another, and each of the others has its own. */
-    const bool paired = category < EQUIP_GUN_COLUMNS - 1;
-    const s32 low = paired ? category - category % 2 : category;
-    const s32 high = low + (paired ? 1 : 0);
+    const s32 pair = paired_column(category);
     const s32 turn = step < 0 ? -1 : 1;
     s32 value = panel->values[category];
     if (value < 0 || value >= count) {
@@ -111,10 +121,7 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
     /* Each pass looks at the next entry, so one lap sees them all. */
     for (s32 tries = 0; tries < count; tries++) {
         value = (value + turn + count) % count;
-        bool taken = false;
-        for (s32 i = low; i <= high; i++) {
-            taken = taken || panel->values[i] == value;
-        }
+        const bool taken = panel->values[category] == value || panel->values[pair] == value;
         if (!taken && !item_shut(player, category, value)) {
             Equip_ShowEquipChoice(player, category, value);
             panel->values[category] = value;
@@ -143,11 +150,11 @@ void Equip_ShowEquipChoice(s32 player, s32 category, s32 choice) {
         }
         return;
     }
-    /* The three column rack shows columns 0, 2 and 4 of the free one. */
+    /* The three column rack shows the first, the third and the fifth gun of the free one. */
     const bool inRack = category >= 0 && category < EQUIP_ITEM_COLUMNS;
     s32 column = -1;
     if (inRack)
-        column = panel->mode == RACK_MODE_SHORT ? category * 2 : category;
+        column = panel->mode == RACK_MODE_SHORT ? EQUIP_FIRST_GUN + category * 2 : category;
     (void)Equip_ItemAt(column, choice, &item);
     Model_SetPreviewModel(g_equipmentAndResultsScreen->badges[player], item.resource);
 }

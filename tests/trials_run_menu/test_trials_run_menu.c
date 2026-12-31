@@ -21,7 +21,7 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "test_check.h"
-#include "ui/weapon_icon.h"
+#include "ui/portrait_key.h"
 #include "ui/mwui_input.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
@@ -149,10 +149,10 @@ static bool on_the_map(void) {
            TrialsFlow_Run()->phase == TRIALS_PHASE_MAP && !was_opened(TRIALS_NEXT_MATCH_START);
 }
 
-/** Finds the first empty column of a rack. */
+/** Finds the first empty gun column of a rack. */
 static int empty_column(const TrialsRun *run, int seat) {
-    int column = 0;
-    while (column < EQUIP_GUN_COLUMNS && run->seat[seat].weapon[column + 1] != TRIALS_NO_WEAPON) {
+    int column = EQUIP_FIRST_GUN;
+    while (column < EQUIP_ITEM_COLUMNS && run->seat[seat].weapon[column] != TRIALS_NO_WEAPON) {
         column++;
     }
     return column;
@@ -192,9 +192,9 @@ static void loadout_comes_back(void) {
     for (int way = 0; way < 2; way++) {
         Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_LOADOUT, 0) == MOTECH_OK && top() == UI_SELECT_OWNER_EQUIPMENT, "it opens");
         const UI_SelectLoadout *rack = racks();
-        Test_Check(rack->badge[EQUIP_MELEE_COLUMN] == WEAPON_ICON_WARHAMMER, "the melee slot shows the Warhammer");
-        for (int column = 0; column < EQUIP_GUN_COLUMNS; column++) {
-            const bool free = run->seat[0].weapon[column + 1] == TRIALS_NO_WEAPON;
+        Test_Check(rack->badge[EQUIP_MELEE_COLUMN] == UI_BADGE_WARHAMMER, "the melee slot shows the Warhammer");
+        for (int column = EQUIP_FIRST_GUN; column < EQUIP_ITEM_COLUMNS; column++) {
+            const bool free = run->seat[0].weapon[column] == TRIALS_NO_WEAPON;
             Test_Check(free ? rack->badge[column] == -1 : rack->badge[column] > 0, "an empty slot shows empty and a weapon its badge");
             Test_Check((g_equipmentAndResultsScreen->panels[0].values[column] < 0) == free, "and drawing the page fills none");
         }
@@ -211,7 +211,7 @@ static void loadout_comes_back(void) {
                "an empty slot turns to a weapon");
     Test_Check(act(MWUI_ACT_ACTIVATE, UI_SelectEquipRow(0, OK_ROW), 0) == MOTECH_OK && on_the_map(), "it is confirmed");
     TrialsRun kept;
-    Test_Check(run->seat[0].weapon[column + 1] > 0 &&
+    Test_Check(run->seat[0].weapon[column] > 0 &&
                    PlayerSave_GetRun(PlayerStore_Save(0), Trials_Endless(), &kept) == MOTECH_OK &&
                    memcmp(kept.seat[0].weapon, run->seat[0].weapon, sizeof kept.seat[0].weapon) == 0,
                "the run and its save carry it");

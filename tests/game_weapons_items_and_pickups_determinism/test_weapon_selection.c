@@ -80,7 +80,7 @@ static void check_drawn_rack_ammo(Det *det) {
     static const s32 special[EQUIP_GUN_COLUMNS] = {4, 5, 12, 13, 14};
     static const s32 bulletsOnly[EQUIP_GUN_COLUMNS] = {0, 1, 2, 3, -1};
     static const s32 mixed[EQUIP_GUN_COLUMNS] = {3, 11, 4, 0, 6};
-    static const s32 page[EQUIP_ITEM_COLUMNS] = {0, 1, 0, 1, 0, 0};
+    static const s32 page[EQUIP_ITEM_COLUMNS] = {0, 0, 1, 0, 1, 0};
     SharedPlayer *player = spawn_drawn(special);
 
     Test_Check(ammo_is(player, 0, 100, 5), "energy and explosive weapons bring their own rounds");

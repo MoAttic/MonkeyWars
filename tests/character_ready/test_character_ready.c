@@ -43,7 +43,7 @@
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "test_check.h"
-#include "ui/weapon_icon.h"
+#include "ui/portrait_key.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/player_select.h"
@@ -1098,15 +1098,15 @@ static void check_match_starts(void) {
     }
 
     const EquipmentPanel *panels = g_equipmentAndResultsScreen->panels;
-    Test_Check(panels[0].values[0] == 0 && panels[0].values[1] == 1 &&
-                   panels[0].values[2] == 0 && panels[0].values[3] == 2 && panels[0].values[4] == 0,
+    Test_Check(panels[0].values[1] == 0 && panels[0].values[2] == 1 &&
+                   panels[0].values[3] == 0 && panels[0].values[4] == 2 && panels[0].values[5] == 0,
                "the loadout starts from the weapons of the character");
     /* The badges and the names of the cartridge's own tables, never a number in their place. */
     static const struct {
         int badge;
         const char *name;
     } items[UI_SELECT_EQUIP_COLUMNS] = {
-        {169, "ASSAULT RIFLE"}, {171, "MAG 60"}, {179, "BOOMERANG"}, {154, "EMACIATOR"}, {152, "GRENADES"}, {WEAPON_ICON_WARHAMMER, "WARHAMMER"}};
+        {UI_BADGE_WARHAMMER, "WARHAMMER"}, {169, "ASSAULT RIFLE"}, {171, "MAG 60"}, {179, "BOOMERANG"}, {154, "EMACIATOR"}, {152, "GRENADES"}};
     for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
         Test_Check(act(MWUI_ACT_FOCUS, UI_SelectEquipRow(0, column), 0) == MOTECH_OK, "the cursor walks the rack");
         const UI_SelectLoadout *rack = &shown(UI_SELECT_OWNER_EQUIPMENT)->loadout[0];
@@ -1122,30 +1122,30 @@ static void check_match_starts(void) {
                "OK names no item");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SelectEquipRow(0, UI_SELECT_EQUIP_MELEE), 0) == MOTECH_OK && s_badge == 5034 &&
                    act(MWUI_ACT_ADJUST, UI_SelectEquipRow(0, UI_SELECT_EQUIP_MELEE), 1) == MOTECH_OK &&
-                   panels[0].values[UI_SELECT_EQUIP_MELEE] == 0 && panels[0].values[4] == 0,
+                   panels[0].values[UI_SELECT_EQUIP_MELEE] == 0 && panels[0].values[5] == 0,
                "the Warhammer turns as a model, and with no pack there is no other melee weapon");
-    Test_Check(act(MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 4), 1) == MOTECH_OK && panels[0].values[4] == 1 &&
-                   panels[1].values[4] == 0,
+    Test_Check(act(MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 5), 1) == MOTECH_OK && panels[0].values[5] == 1 &&
+                   panels[1].values[5] == 0,
                "a loadout column turns");
-    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SelectEquipRow(1, 3), 0) == MOTECH_OK && panels[1].selection == 0 &&
-                   act_as(1, MWUI_ACT_ADJUST, UI_SelectEquipRow(1, 3), 1) == MOTECH_OK && panels[1].values[3] == 2 &&
-                   act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT, 0) == MOTECH_OK && panels[0].values[4] == 1,
+    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SelectEquipRow(1, 4), 0) == MOTECH_OK && panels[1].selection == 0 &&
+                   act_as(1, MWUI_ACT_ADJUST, UI_SelectEquipRow(1, 4), 1) == MOTECH_OK && panels[1].values[4] == 2 &&
+                   act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT, 0) == MOTECH_OK && panels[0].values[5] == 1,
                "the second player waits for the turn and moves nothing");
-    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_EQUIP_DEFAULT, 0) == MOTECH_OK && panels[0].values[4] == 1,
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_EQUIP_DEFAULT, 0) == MOTECH_OK && panels[0].values[5] == 1,
                "a pointer that only passes DEFAULT resets nothing");
-    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT + 1, 0) == MOTECH_OK && panels[0].values[0] == 0 &&
-                   panels[0].values[1] == 1 && panels[0].values[2] == 0 && panels[0].values[3] == 2 && panels[0].values[4] == 0 &&
-                   panels[0].selection == 4,
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT + 1, 0) == MOTECH_OK && panels[0].values[1] == 0 &&
+                   panels[0].values[2] == 1 && panels[0].values[3] == 0 && panels[0].values[4] == 2 && panels[0].values[5] == 0 &&
+                   panels[0].selection == 5,
                "DEFAULT gives the weapons of the character back and leaves the cursor");
-    Test_Check(act(MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 4), 1) == MOTECH_OK && panels[0].values[4] == 1, "the column turns again");
+    Test_Check(act(MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 5), 1) == MOTECH_OK && panels[0].values[5] == 1, "the column turns again");
     /* The model of the item under the cursor turns as its slot does: on with a press, back with a secondary press. */
     enum { MODEL = UI_SELECT_ID_EQUIP_ITEM_TURN };
-    const s32 other = panels[1].values[3];
-    Test_Check(act(MWUI_ACT_ADJUST, MODEL, 1) == MOTECH_OK && panels[0].values[4] == 2 && act(MWUI_ACT_ADJUST, MODEL, -1) == MOTECH_OK &&
-                   panels[0].values[4] == 1 && panels[0].selection == 4,
+    const s32 other = panels[1].values[4];
+    Test_Check(act(MWUI_ACT_ADJUST, MODEL, 1) == MOTECH_OK && panels[0].values[5] == 2 && act(MWUI_ACT_ADJUST, MODEL, -1) == MOTECH_OK &&
+                   panels[0].values[5] == 1 && panels[0].selection == 5,
                "the model turns the slot under the cursor and leaves the cursor there");
-    Test_Check(act_as(1, MWUI_ACT_ADJUST, MODEL + 1, 1) == MOTECH_OK && act(MWUI_ACT_FOCUS, MODEL, 0) == MOTECH_OK && panels[0].values[4] == 1 &&
-                   panels[1].values[3] == other,
+    Test_Check(act_as(1, MWUI_ACT_ADJUST, MODEL + 1, 1) == MOTECH_OK && act(MWUI_ACT_FOCUS, MODEL, 0) == MOTECH_OK && panels[0].values[5] == 1 &&
+                   panels[1].values[4] == other,
                "another player and a pointer that only passes turn nothing");
     Test_Check(confirm_loadout(0) == MOTECH_OK && panels[0].state == EQUIP_PANEL_CONFIRMED && Equip_PlayerIsChoosing(1) &&
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
@@ -1154,12 +1154,12 @@ static void check_match_starts(void) {
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
                "back takes the own confirm back");
     (void)confirm_loadout(0);
-    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT, 0) == MOTECH_OK && panels[0].values[4] == 1,
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT, 0) == MOTECH_OK && panels[0].values[5] == 1,
                "a player who confirmed keeps the rack");
-    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SelectEquipRow(1, 3), 0) == MOTECH_OK && panels[1].selection == 3 &&
+    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SelectEquipRow(1, 4), 0) == MOTECH_OK && panels[1].selection == 4 &&
                    panels[0].selection == UI_SELECT_EQUIP_COLUMNS,
                "the second player has an own cursor on the own turn");
-    Test_Check(act_as(1, MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 4), 1) == MOTECH_OK && panels[0].values[4] == 1 && panels[1].values[4] == 0,
+    Test_Check(act_as(1, MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 5), 1) == MOTECH_OK && panels[0].values[5] == 1 && panels[1].values[5] == 0,
                "a player turns nothing on the rack of another");
     Test_Check(confirm_loadout(1) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS && g_equipmentAndResultsScreen == nullptr && s_blocks == 0,
@@ -1689,10 +1689,10 @@ static void check_rack_edges(void) {
     screen.panels[0].item = &screen;
     Equip_LoadEquipmentSelections(0);
     const EquipmentPanel *panel = &screen.panels[0];
-    Test_Check(panel->values[0] == 0 && panel->values[1] == 1 && panel->values[2] == 0 && panel->values[3] == 1 &&
-                   panel->values[4] == 0 && panel->values[5] == 0 && panel->item == &screen && panel->mode == EQUIP_MODE_FREE &&
+    Test_Check(panel->values[0] == 0 && panel->values[1] == 0 && panel->values[2] == 1 && panel->values[3] == 0 &&
+                   panel->values[4] == 1 && panel->values[5] == 0 && panel->item == &screen && panel->mode == EQUIP_MODE_FREE &&
                    screen.panels[1].state == 77,
-               "a character that owns every weapon fills the five columns and nothing past them");
+               "a character that owns every weapon fills the five guns and leaves the melee weapon");
 
     screen.panels[0].mode = 1;
     Equip_LoadEquipmentSelections(0);
@@ -1708,7 +1708,7 @@ static void check_rack_edges(void) {
     Equip_SelectEquipmentColumn(4, 0);
     Equip_CycleEquipmentChoice(4, 1);
     Test_Check(panel->selection == 0 && s_badge == -5, "a column or a player outside the rack is refused");
-    Equip_ShowEquipChoice(0, 0, 99);
+    Equip_ShowEquipChoice(0, EQUIP_FIRST_GUN, 99);
     Test_Check(s_badge == 0, "a choice outside its table shows no badge");
     s_badge = -5;
     Equip_SelectEquipmentColumn(0, EQUIP_ITEM_COLUMNS);
@@ -1716,20 +1716,20 @@ static void check_rack_edges(void) {
 
     screen.panels[0].selection = 9;
     Equip_CycleEquipmentChoice(0, 1);
-    screen.panels[0].selection = 2;
-    screen.panels[0].values[2] = INT32_MAX;
-    screen.panels[0].values[3] = 1;
+    screen.panels[0].selection = 3;
+    screen.panels[0].values[3] = INT32_MAX;
+    screen.panels[0].values[4] = 1;
     Equip_CycleEquipmentChoice(0, 0);
-    Test_Check(panel->values[2] >= 0 && panel->values[2] < 8 && panel->values[2] != 1,
+    Test_Check(panel->values[3] >= 0 && panel->values[3] < 8 && panel->values[3] != 1,
                "a damaged choice and a step of none still land on a free entry");
     Equip_CycleEquipmentChoice(0, INT32_MIN);
-    Test_Check(panel->values[2] >= 0 && panel->values[2] < 8, "a large step turns back by one");
+    Test_Check(panel->values[3] >= 0 && panel->values[3] < 8, "a large step turns back by one");
 
-    screen.panels[0].values[0] = -1;
-    screen.panels[0].values[1] = 99;
-    screen.panels[0].values[2] = 0;
-    screen.panels[0].values[3] = 8;
-    screen.panels[0].values[4] = 3;
+    screen.panels[0].values[1] = -1;
+    screen.panels[0].values[2] = 99;
+    screen.panels[0].values[3] = 0;
+    screen.panels[0].values[4] = 8;
+    screen.panels[0].values[5] = 3;
     Equip_ApplySelectedPlayerLoadouts();
     int owned = 0;
     for (size_t i = 0; i < sizeof record->weapons; i++) {
@@ -1744,12 +1744,12 @@ static void check_rack_edges(void) {
 
 /** The loadout page arms two main guns, two weapons and one heavy weapon. A drawn rack takes any items on the same keys. */
 static void check_arm_rack(void) {
-    static const u8 levels[EQUIP_ITEM_COLUMNS] = {1, 2, 5, 6, 4, 0};
-    static const s32 page[EQUIP_ITEM_COLUMNS] = {3, 0, 7, 1, 2, 0};
+    static const u8 levels[EQUIP_ITEM_COLUMNS] = {0, 1, 2, 5, 6, 4};
+    static const s32 page[EQUIP_ITEM_COLUMNS] = {0, 3, 0, 7, 1, 2};
     static const s32 drawn[EQUIP_GUN_COLUMNS] = {14, 4, 11, 12, 3};
-    const s32 page_kinds[EQUIP_ITEM_COLUMNS] = {g_loadoutColumnOneItems[3].kind, g_loadoutColumnOneItems[0].kind,
-                                                g_loadoutWeaponItems[7].kind, g_loadoutWeaponItems[1].kind,
-                                                g_loadoutColumnFourItems[2].kind, WEAPON_MELEE_WARHAMMER};
+    const s32 page_kinds[EQUIP_ITEM_COLUMNS] = {WEAPON_MELEE_WARHAMMER, g_loadoutColumnOneItems[3].kind,
+                                                g_loadoutColumnOneItems[0].kind, g_loadoutWeaponItems[7].kind,
+                                                g_loadoutWeaponItems[1].kind, g_loadoutColumnFourItems[2].kind};
     const s32 drawn_kinds[EQUIP_GUN_COLUMNS] = {g_loadoutColumnFourItems[2].kind, g_loadoutWeaponItems[0].kind,
                                                  g_loadoutWeaponItems[7].kind, g_loadoutColumnFourItems[0].kind,
                                                  g_loadoutColumnOneItems[3].kind};
@@ -1770,7 +1770,7 @@ static void check_arm_rack(void) {
                    "a column of the page arms its own table");
     }
     for (int i = 0; i < EQUIP_GUN_COLUMNS; i++) {
-        Test_Check(by_draw.weapons[drawn_kinds[i]] == 1 && by_draw.loadout[drawn_kinds[i]] == levels[i],
+        Test_Check(by_draw.weapons[drawn_kinds[i]] == 1 && by_draw.loadout[drawn_kinds[i]] == levels[EQUIP_FIRST_GUN + i],
                    "a drawn item takes the key it was drawn for");
     }
 

@@ -93,7 +93,7 @@ enum { RACK_PAGE_MOST = 1666, RACK_GLASS_LEFT = 90, RACK_GLASS_RIGHT = 195 };
 /** The rows that glass starts and ends at. */
 enum { RACK_GLASS_TOP = 8, RACK_GLASS_FOOT = 212 };
 
-/** The slots of a rack: five guns, the melee weapon and OK. The picture of the cartridge has six, so the slots share its height. */
+/** The slots of a rack: the melee weapon, five guns and OK. The picture of the cartridge has six, so the slots share its height. */
 enum { RACK_ROWS = 7 };
 
 /** Where a seat stands. Seats that share a corner share all of it. */

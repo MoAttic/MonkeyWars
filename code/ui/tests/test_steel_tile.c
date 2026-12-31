@@ -54,8 +54,8 @@ static void check_tile(void) {
     const int count = SteelTile_Build(&tile, idle);
     tile.lit = true;
     Test_Check(count == STEEL_TILE_NODES && SteelTile_Build(&tile, lit) == count, "a tile has the same parts picked or not");
-    Test_Check(pictures_of(idle, count, tile.shape, &cut) == 3 && pictures_of(lit, count, tile.shape, &bright) == 3,
-               "the shape is cut with a light edge, a dark edge and a floor");
+    Test_Check(pictures_of(idle, count, tile.shape, &cut) == 1 && pictures_of(lit, count, tile.shape, &bright) == 1,
+               "the shape is drawn once, with no edge beside it");
     Test_Check(cut->cells.x == tile.shape_cells.x && cut->rgb != bright->rgb, "the floor lies where the shape is and lights up");
     Test_Check(fills_of(lit, count, GLOW) == 1 && fills_of(idle, count, GLOW) == 0, "the light along the foot is full on the picked tile alone");
     Test_Check(SteelTile_Paint(STEEL_FACE_LIT).face != SteelTile_Paint(STEEL_FACE_IDLE).face, "and its steel is brighter");

@@ -11,7 +11,7 @@
 #include "PORT/QUICKMATCH.H"
 #include "TYPES.H"
 #include "assets/pack_arsenal.h"
-#include "ui/weapon_icon.h"
+#include "ui/portrait_key.h"
 
 /** The weapons a player record holds. */
 enum { LOAD_WEAPONS = 22 };
@@ -29,7 +29,7 @@ typedef struct LoadGroup {
 
 /**
  * Fills a player's column values from the items the player owns: each owned item takes the next slot of its group, and a
- * group takes no more items than it has columns.
+ * group takes no more items than it has columns. The melee column of the free rack keeps its value.
  * @param player Player slot below SELECT_HANDS.
  */
 void Equip_LoadEquipmentSelections(s32 player) {
@@ -42,11 +42,12 @@ void Equip_LoadEquipmentSelections(s32 player) {
     }
     const bool shortRack = panel->mode == LOAD_MODE_SHORT;
     const int step = shortRack ? 1 : 2;
-    const int lastColumn = shortRack ? 2 : 4;
+    /* the short rack has no melee column before its guns */
+    const int first = shortRack ? 0 : EQUIP_FIRST_GUN;
     const LoadGroup groups[3] = {
-        {g_loadoutColumnOneItems, 4, 0, step},
-        {g_loadoutColumnFourItems, 3, lastColumn, 1},
-        {g_loadoutWeaponItems, 8, step, step},
+        {g_loadoutColumnOneItems, 4, first, step},
+        {g_loadoutColumnFourItems, 3, first + 2 * step, 1},
+        {g_loadoutWeaponItems, 8, first + step, step},
     };
     const u8 *owned = g_gameSettings.playerSettings[player].weapons;
 
@@ -63,11 +64,11 @@ void Equip_LoadEquipmentSelections(s32 player) {
 }
 
 /** Level the item of each column of the free rack takes. Level 1 is in hand when a match starts, and level 0 is the melee weapon. */
-static const u8 k_columnLevels[EQUIP_ITEM_COLUMNS] = {1, 2, 5, 6, 4, 0};
+static const u8 k_columnLevels[EQUIP_ITEM_COLUMNS] = {0, 1, 2, 5, 6, 4};
 static_assert(sizeof((EquipmentPanel *)0)->values == EQUIP_ITEM_COLUMNS * sizeof(s32), "a panel has a value for every column");
 
 /** The melee weapon of the cartridge that every fighter may carry. It turns as the model of its reward, as the guns do. */
-static const EquipEntry k_meleeItems[] = {{WEAPON_ICON_WARHAMMER, 5034, WEAPON_MELEE_WARHAMMER, "WARHAMMER"}};
+static const EquipEntry k_meleeItems[] = {{UI_BADGE_WARHAMMER, 5034, WEAPON_MELEE_WARHAMMER, "WARHAMMER"}};
 
 /** One item table of the free rack. */
 typedef struct LoadTable {
@@ -93,8 +94,8 @@ static_assert((sizeof g_loadoutColumnOneItems + sizeof g_loadoutWeaponItems + si
               "the three tables hold every gun of the loadout page");
 
 /** Table each column of the free rack chooses from. */
-static const u8 k_columnTables[EQUIP_ITEM_COLUMNS] = {LOAD_TABLE_MAIN, LOAD_TABLE_MAIN, LOAD_TABLE_WEAPON,
-                                                      LOAD_TABLE_WEAPON, LOAD_TABLE_FOURTH, LOAD_TABLE_MELEE};
+static const u8 k_columnTables[EQUIP_ITEM_COLUMNS] = {LOAD_TABLE_MELEE,  LOAD_TABLE_MAIN,   LOAD_TABLE_MAIN,
+                                                      LOAD_TABLE_WEAPON, LOAD_TABLE_WEAPON, LOAD_TABLE_FOURTH};
 
 const EquipEntry *Equip_ColumnItem(s32 column, s32 entry) {
     const LoadTable *table = &k_tables[k_columnTables[column]];
@@ -263,8 +264,8 @@ void Equip_ArmRecord(Shared_PlayerSettingsRecord *record, const s32 values[EQUIP
 void Equip_ArmDrawn(Shared_PlayerSettingsRecord *record, const s32 items[EQUIP_GUN_COLUMNS]) {
     disarm(record);
     record->drawnRack = 1;
-    for (s32 column = 0; column < EQUIP_GUN_COLUMNS; column++) {
-        own_weapon(record, drawn_weapon(items[column]), column);
+    for (s32 gun = 0; gun < EQUIP_GUN_COLUMNS; gun++) {
+        own_weapon(record, drawn_weapon(items[gun]), EQUIP_FIRST_GUN + gun);
     }
 }
 

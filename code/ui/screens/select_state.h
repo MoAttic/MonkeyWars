@@ -37,10 +37,10 @@ constexpr int UI_SELECT_SEATS = SELECT_SET;
 constexpr int UI_SELECT_LEVELS = 3;
 /** Costumes of a character the rack of a seat has room for. */
 constexpr int UI_SELECT_COSTUMES = 3;
-/** Equipment columns a player turns: two of the first kind, two weapons, one of the last kind and the melee weapon. */
+/** Equipment columns a player turns: the melee weapon, two of the first kind, two weapons and one of the last kind. */
 constexpr int UI_SELECT_EQUIP_COLUMNS = 6;
 /** The column of the melee weapon. */
-constexpr int UI_SELECT_EQUIP_MELEE = UI_SELECT_EQUIP_COLUMNS - 1;
+constexpr int UI_SELECT_EQUIP_MELEE = 0;
 /** Rows of the rack a player's loadout cursor walks: the equipment columns, then OK. */
 constexpr int UI_SELECT_EQUIP_ROWS = UI_SELECT_EQUIP_COLUMNS + 1;
 /** Longest text value, with its terminator. */
@@ -144,7 +144,7 @@ typedef struct UI_SelectLoadout {
     bool choosing;
     bool fixed;                          /* the character keeps its own weapons and has no item to turn */
     int column;                          /* the column under the cursor, UI_SELECT_EQUIP_COLUMNS for OK */
-    int badge[UI_SELECT_EQUIP_COLUMNS];  /* the badge of each item (weapon_icon.h), -1 for a free slot */
+    int badge[UI_SELECT_EQUIP_COLUMNS];  /* the badge of each item (portrait_key.h), -1 for a free slot */
     char item[UI_SELECT_TEXT];           /* the name of the item under the cursor, empty on OK */
 } UI_SelectLoadout;
 

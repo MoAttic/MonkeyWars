@@ -15,8 +15,6 @@ enum { SOLID = 255 };
 static constexpr float RIM = 0.5f, EDGE = 0.8f;
 /** The light along the foot of a tile: how far it stands in from the sides and the foot, and its height. */
 static constexpr float FOOT_IN = 1.2f, FOOT_UP = 0.6f, FOOT_HIGH = 0.9f;
-/** How far the lower edge of a cut catches the light and its upper edge throws its shade, in cells. */
-static constexpr float CUT_LIGHT = 0.45f, CUT_SHADE = 0.35f;
 /** The width of the frame of a picked tile. */
 static constexpr float FRAME = 0.8f;
 /** The arrows of a selector: their size, how far they stand in from its ends and the width of the end that takes a press on one. */
@@ -33,9 +31,7 @@ enum {
     STEEL_IDLE_EDGE = 0x74787F,
     STEEL_LIT = 0x767A82,
     STEEL_LIT_EDGE = 0xB4B9C1,
-    CUT_EDGE = 0xD2D7DE, /* the lower edge of a cut */
-    CUT_DEEP = 0x08090B, /* its upper edge */
-    CUT_IDLE = 0x24262B, /* the floor of one with no light behind it */
+    CUT_IDLE = 0x24262B, /* the floor of a cut with no light behind it */
     FOOT_DARK = 0x1C1D21,
     SELECTOR_FACE = 0x08080A
 };
@@ -60,11 +56,6 @@ static MwuiNode box(MwuiCells cells, uint32_t rgb) {
 /** Builds an ink in a colour that fills its box. */
 static MwuiNode ink(const char *key, MwuiCells cells, uint32_t rgb, int alpha) {
     return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .rgb = rgb, .alpha = alpha, .cells = cells};
-}
-
-/** Moves a box. */
-static MwuiCells moved(MwuiCells cells, float x, float y) {
-    return (MwuiCells){cells.x + x, cells.y + y, cells.w, cells.h};
 }
 
 SteelPaint SteelTile_Paint(SteelFace face) {
@@ -100,13 +91,8 @@ int SteelTile_Build(const SteelTile *tile, MwuiNode out[STEEL_TILE_NODES]) {
         const uint32_t behind = tile->glow != 0 ? tile->glow : (uint32_t)STEEL_LIT_EDGE; /* the light a lit cut lets through */
         const uint32_t floor = tile->lit ? mix_rgb(behind, 0xFFFFFF, 90) : (uint32_t)CUT_IDLE;
         /* the icon of a pack may be of any shape, so a cut keeps its proportion */
-        const int first = count;
-        out[count++] = ink(tile->shape, moved(tile->shape_cells, CUT_LIGHT, CUT_LIGHT), CUT_EDGE, 120);
-        out[count++] = ink(tile->shape, moved(tile->shape_cells, -CUT_SHADE, -CUT_SHADE), CUT_DEEP, SOLID);
-        out[count++] = ink(tile->shape, tile->shape_cells, floor, SOLID);
-        for (int i = first; i < count; i++) {
-            out[i].fit = MWUI_FIT_CONTAIN;
-        }
+        out[count] = ink(tile->shape, tile->shape_cells, floor, SOLID);
+        out[count++].fit = MWUI_FIT_CONTAIN;
     }
     return count;
 }

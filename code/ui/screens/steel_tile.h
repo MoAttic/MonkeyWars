@@ -17,7 +17,7 @@ extern "C" {
 
 /** The most nodes of each part, and the most numbered tiles a selector shows. */
 enum { STEEL_PLATE_NODES = 3, STEEL_FRAME_NODES = 4, STEEL_SELECTOR_TILES = 3 };
-enum { STEEL_TILE_NODES = STEEL_PLATE_NODES + 4 };
+enum { STEEL_TILE_NODES = STEEL_PLATE_NODES + 2 };
 /* its plate, a plate and a number for each tile, the frame of the picked one and two arrows */
 enum { STEEL_SELECTOR_NODES = 1 + STEEL_SELECTOR_TILES * (STEEL_PLATE_NODES + 1) + STEEL_FRAME_NODES + 2 };
 

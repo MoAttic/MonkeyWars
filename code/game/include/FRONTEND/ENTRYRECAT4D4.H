@@ -51,15 +51,16 @@ extern void Equip_ApplySelectedPlayerLoadouts(void);
 
 struct Shared_PlayerSettingsRecord;
 
-/** Item columns of the free rack: two of the first item table, two of the weapon table, one of the fourth and the melee weapon. */
-enum { EQUIP_GUN_COLUMNS = 5, EQUIP_MELEE_COLUMN = EQUIP_GUN_COLUMNS, EQUIP_ITEM_COLUMNS = EQUIP_GUN_COLUMNS + 1 };
+/** Item columns of the free rack: the melee weapon, two of the first item table, two of the weapon table and one of the fourth. A
+ * Trials run numbers the slots of its weapons in the same order. */
+enum { EQUIP_MELEE_COLUMN = 0, EQUIP_FIRST_GUN = 1, EQUIP_GUN_COLUMNS = 5, EQUIP_ITEM_COLUMNS = EQUIP_FIRST_GUN + EQUIP_GUN_COLUMNS };
 
 /** Guns of the three tables of the free rack together. */
 enum { EQUIP_ITEMS = 15 };
 
 /** An item of a column of the loadout page: a weapon of the cartridge or of a pack. */
 typedef struct EquipItem {
-    s32 badge;         /* its picture (ui/weapon_icon.h): an archive record, that of the Warhammer or the number of a pack weapon */
+    s32 badge;         /* its picture (ui/portrait_key.h): an archive record, that of the Warhammer or the number of a pack weapon */
     s32 resource;      /* its turning model, 0 for a pack weapon */
     s32 weapon;        /* its weapon number */
     const char *label; /* its name */
@@ -93,15 +94,6 @@ s32 Equip_PackWeaponShown(s32 player);
  * @return The count.
  */
 int Equip_PackWeapons(void);
-
-/**
- * Finds the slot of a Trials run that a column stands for. The melee weapon of a run is in slot 0.
- * @param column The column, 0 to EQUIP_ITEM_COLUMNS minus one.
- * @return The slot.
- */
-static inline s32 Equip_RunSlot(s32 column) {
-    return column == EQUIP_MELEE_COLUMN ? 0 : column + 1;
-}
 
 /**
  * Gives a seat the weapons of a rack: only the chosen items are owned, each at the level of its column. The Warhammer has level 0

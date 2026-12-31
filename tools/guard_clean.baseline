@@ -223,7 +223,6 @@ clean.boolean-chain packaging/native/inst_icon.c 4
 clean.boolean-chain packaging/native/inst_import.c 8
 clean.boolean-chain packaging/native/inst_level.c 1
 clean.boolean-chain packaging/native/inst_media.c 12
-clean.boolean-chain packaging/native/inst_midi.c 6
 clean.boolean-chain packaging/native/inst_model.c 6
 clean.boolean-chain packaging/native/inst_text.c 5
 clean.boolean-chain packaging/native/inst_texture.c 5
@@ -406,7 +405,6 @@ clean.function-complexity packaging/native/inst_icon.c 21
 clean.function-complexity packaging/native/inst_import.c 34
 clean.function-complexity packaging/native/inst_level.c 7
 clean.function-complexity packaging/native/inst_media.c 36
-clean.function-complexity packaging/native/inst_midi.c 74
 clean.function-complexity packaging/native/inst_model.c 40
 clean.function-complexity packaging/native/inst_text.c 14
 clean.function-complexity packaging/native/inst_texture.c 29

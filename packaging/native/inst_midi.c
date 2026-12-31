@@ -80,7 +80,9 @@ static int rd_byte(Rd *r) {
         return -1;
     size_t distance = (high << 8) | r->d[r->position++];
     size_t length = r->d[r->position++];
-    if (distance > marker || marker - distance < HEAD || !length || length > distance)
+    const bool outside = distance > marker || marker - distance < HEAD;
+    const bool oversized = !length || length > distance;
+    if (outside || oversized)
         return -1;
     r->repeat = marker - distance;
     r->remaining = length - 1;
@@ -100,80 +102,101 @@ static bool rd_var(Rd *r, uint32_t *value) {
     return false;
 }
 
+static bool read_tempo(Rd *r, Ev *e) {
+    e->type = EV_TEMPO;
+    for (int i = 0; i < 3; i++) {
+        int b = rd_byte(r);
+        if (b < 0)
+            return false;
+        e->value = (e->value << 8) | (uint32_t)b;
+    }
+    return e->value != 0;
+}
+
+static bool read_id(Rd *r, Ev *e) {
+    int id = rd_byte(r);
+    if (id < 0 || id > 127 || rd_byte(r) != 0xff)
+        return false;
+    e->type = EV_ID;
+    e->a = (uint8_t)id;
+    return true;
+}
+
+static bool read_loop(Rd *r, Ev *e) {
+    if (r->remaining || r->end - r->position < 6)
+        return false;
+    const uint8_t *body = r->d + r->position;
+    r->position += 6;
+    uint32_t distance = be32(body + 2);
+    if (distance < 8 || distance > r->position - r->start)
+        return false;
+    e->type = EV_LOOP;
+    e->c0 = body[0];
+    e->c1 = body[1];
+    e->value = (uint32_t)(r->position - distance); /* the raw place it restarts at, until it is found below */
+    return true;
+}
+
+static bool read_meta(Rd *r, Ev *e) {
+    int type = rd_byte(r);
+    if (type == 0x2f) {
+        e->type = EV_END;
+        return true;
+    }
+    if (type == 0x51)
+        return read_tempo(r, e);
+    if (type == 0x2e)
+        return read_id(r, e);
+    return type == 0x2d && read_loop(r, e);
+}
+
+/* A channel event whose first byte was read: a new status, or data under the running one. */
+static bool read_channel(Rd *r, int byte, int *status, Ev *e) {
+    if (byte >= 0x80 && byte < 0xf0) {
+        *status = byte;
+        byte = rd_byte(r);
+    }
+    if (!*status || byte < 0 || byte >= 128)
+        return false;
+    e->type = EV_CH;
+    e->status = (uint8_t)*status;
+    e->a = (uint8_t)byte;
+    unsigned kind = (unsigned)*status >> 4;
+    if (kind != 0xc && kind != 0xd) {
+        byte = rd_byte(r);
+        if (byte < 0 || byte >= 128)
+            return false;
+        e->b = (uint8_t)byte;
+    }
+    return kind != 9 || rd_var(r, &e->value);
+}
+
+/* One delta time and the event after it. */
+static bool read_event(Rd *r, uint32_t *tick, int *status, Ev *e) {
+    uint32_t delta;
+    if (!rd_var(r, &delta) || delta > UINT32_MAX - *tick)
+        return false;
+    *tick += delta;
+    e->tick = *tick;
+    int byte = rd_byte(r);
+    if (byte < 0)
+        return false;
+    if (byte != 0xff)
+        return read_channel(r, byte, status, e);
+    *status = 0;
+    return read_meta(r, e);
+}
+
 static int parse_track(const uint8_t *d, size_t offset, size_t end, Track *t) {
     Rd r = {.d = d, .start = offset, .position = offset, .end = end};
     uint32_t tick = 0;
     int status = 0;
     for (;;) {
         Ev e = {.pos = r.position, .pos_ok = !r.remaining};
-        uint32_t delta;
-        if (!rd_var(&r, &delta) || delta > UINT32_MAX - tick)
+        if (!read_event(&r, &tick, &status, &e) || push(t, e))
             return -1;
-        tick += delta;
-        e.tick = tick;
-        int byte = rd_byte(&r);
-        if (byte < 0)
-            return -1;
-        if (byte == 0xff) {
-            status = 0;
-            int type = rd_byte(&r);
-            if (type == 0x2f) {
-                e.type = EV_END;
-                return push(t, e);
-            } else if (type == 0x51) {
-                e.type = EV_TEMPO;
-                for (int i = 0; i < 3; i++) {
-                    int b = rd_byte(&r);
-                    if (b < 0)
-                        return -1;
-                    e.value = (e.value << 8) | (uint32_t)b;
-                }
-                if (!e.value)
-                    return -1;
-            } else if (type == 0x2e) {
-                int id = rd_byte(&r);
-                if (id < 0 || id > 127 || rd_byte(&r) != 0xff)
-                    return -1;
-                e.type = EV_ID;
-                e.a = (uint8_t)id;
-            } else if (type == 0x2d) {
-                if (r.remaining || r.end - r.position < 6)
-                    return -1;
-                const uint8_t *body = d + r.position;
-                r.position += 6;
-                uint32_t distance = be32(body + 2);
-                if (distance < 8 || distance > r.position - r.start)
-                    return -1;
-                e.type = EV_LOOP;
-                e.c0 = body[0];
-                e.c1 = body[1];
-                e.value = (uint32_t)(r.position - distance); /* the raw place it restarts at, until
-                                                                it is found below */
-            } else {
-                return -1;
-            }
-        } else {
-            if (byte >= 0x80 && byte < 0xf0) {
-                status = byte;
-                byte = rd_byte(&r);
-            }
-            if (!status || byte < 0 || byte >= 128)
-                return -1;
-            e.type = EV_CH;
-            e.status = (uint8_t)status;
-            e.a = (uint8_t)byte;
-            unsigned kind = (unsigned)status >> 4;
-            if (kind != 0xc && kind != 0xd) {
-                byte = rd_byte(&r);
-                if (byte < 0 || byte >= 128)
-                    return -1;
-                e.b = (uint8_t)byte;
-            }
-            if (kind == 9 && !rd_var(&r, &e.value))
-                return -1;
-        }
-        if (push(t, e))
-            return -1;
+        if (e.type == EV_END)
+            return 0;
     }
 }
 
@@ -284,15 +307,12 @@ static void put_mark(Buf *b, const uint8_t *body, size_t n) {
     put_n(b, body, n);
 }
 
-static int write_track(Buf *out, const Track *src, int slot, const uint8_t *keep,
-                       size_t keep_size) {
-    size_t n = src->n;
-    Ev *ev = malloc((2 * n + 1) * sizeof *ev);
-    if (!ev)
-        return -1;
+/* Lists the events of a track with a note off for each note on, and one end. ev holds 2 * src->n + 1 events. Returns
+ * their count, or 0 for a note that ends past the last tick. */
+static size_t timed_events(const Track *src, Ev *ev) {
     size_t count = 0, order = 0;
     uint32_t last = 0;
-    for (size_t i = 0; i < n; i++) {
+    for (size_t i = 0; i < src->n; i++) {
         Ev e = src->ev[i];
         if (e.type == EV_END)
             continue;
@@ -301,10 +321,8 @@ static int write_track(Buf *out, const Track *src, int slot, const uint8_t *keep
         if (e.tick > last)
             last = e.tick;
         if (e.type == EV_CH && e.status >> 4 == 9) {
-            if (e.value > UINT32_MAX - e.tick) {
-                free(ev);
-                return -1;
-            }
+            if (e.value > UINT32_MAX - e.tick)
+                return 0;
             Ev off = {.tick = e.tick + e.value,
                       .type = EV_OFF,
                       .status = (uint8_t)(0x80 | (e.status & 15)),
@@ -316,59 +334,81 @@ static int write_track(Buf *out, const Track *src, int slot, const uint8_t *keep
         }
     }
     ev[count++] = (Ev){.tick = last, .type = EV_END, .order = order};
+    return count;
+}
+
+/* The mark that keeps the compact bytes of the whole song. */
+static void put_keep(Buf *body, const uint8_t *keep, size_t keep_size) {
+    Buf mark = {0};
+    put(&mark, MARK_KEEP);
+    put_n(&mark, keep, keep_size);
+    put_var(body, 0, false);
+    put_mark(body, mark.p, mark.n);
+    free(mark.p);
+    if (mark.bad)
+        body->bad = true;
+}
+
+/* The bytes of one event of a MIDI track, after its delta time. */
+static void put_midi_event(Buf *body, const Ev *e) {
+    if (e->type == EV_CH || e->type == EV_OFF) {
+        put(body, e->status);
+        put(body, e->a);
+        unsigned kind = (unsigned)e->status >> 4;
+        if (e->type == EV_OFF)
+            put(body, 64);
+        else if (kind != 0xc && kind != 0xd)
+            put(body, e->b);
+    } else if (e->type == EV_TEMPO) {
+        const uint8_t t[] = {0xff,
+                             0x51,
+                             3,
+                             (uint8_t)(e->value >> 16),
+                             (uint8_t)(e->value >> 8),
+                             (uint8_t)e->value};
+        put_n(body, t, sizeof t);
+    } else if (e->type == EV_ID) {
+        const uint8_t m[] = {MARK_ID, e->a};
+        put_mark(body, m, 2);
+    } else if (e->type == EV_LOOP) {
+        const uint8_t m[] = {MARK_LOOP,
+                             e->c0,
+                             e->c1,
+                             (uint8_t)(e->value >> 24),
+                             (uint8_t)(e->value >> 16),
+                             (uint8_t)(e->value >> 8),
+                             (uint8_t)e->value,
+                             e->skip};
+        put_mark(body, m, sizeof m);
+    } else {
+        const uint8_t m[] = {0xff, 0x2f, 0};
+        put_n(body, m, sizeof m);
+    }
+}
+
+static int write_track(Buf *out, const Track *src, int slot, const uint8_t *keep,
+                       size_t keep_size) {
+    Ev *ev = malloc((2 * src->n + 1) * sizeof *ev);
+    if (!ev)
+        return -1;
+    const size_t count = timed_events(src, ev);
+    if (!count) {
+        free(ev);
+        return -1;
+    }
     qsort(ev, count, sizeof *ev, by_time);
     Buf body = {0};
     const uint8_t slot_mark[2] = {MARK_SLOT, (uint8_t)slot};
     put_var(&body, 0, false);
     put_mark(&body, slot_mark, 2);
-    if (keep) {
-        Buf mark = {0};
-        put(&mark, MARK_KEEP);
-        put_n(&mark, keep, keep_size);
-        put_var(&body, 0, false);
-        put_mark(&body, mark.p, mark.n);
-        free(mark.p);
-        if (mark.bad)
-            body.bad = true;
-    }
+    if (keep)
+        put_keep(&body, keep, keep_size);
     uint32_t previous = 0;
     for (size_t i = 0; i < count; i++) {
         const Ev *e = &ev[i];
         put_var(&body, e->tick - previous, false);
         previous = e->tick;
-        if (e->type == EV_CH || e->type == EV_OFF) {
-            put(&body, e->status);
-            put(&body, e->a);
-            unsigned kind = (unsigned)e->status >> 4;
-            if (e->type == EV_OFF)
-                put(&body, 64);
-            else if (kind != 0xc && kind != 0xd)
-                put(&body, e->b);
-        } else if (e->type == EV_TEMPO) {
-            const uint8_t t[] = {0xff,
-                                 0x51,
-                                 3,
-                                 (uint8_t)(e->value >> 16),
-                                 (uint8_t)(e->value >> 8),
-                                 (uint8_t)e->value};
-            put_n(&body, t, sizeof t);
-        } else if (e->type == EV_ID) {
-            const uint8_t m[] = {MARK_ID, e->a};
-            put_mark(&body, m, 2);
-        } else if (e->type == EV_LOOP) {
-            const uint8_t m[] = {MARK_LOOP,
-                                 e->c0,
-                                 e->c1,
-                                 (uint8_t)(e->value >> 24),
-                                 (uint8_t)(e->value >> 16),
-                                 (uint8_t)(e->value >> 8),
-                                 (uint8_t)e->value,
-                                 e->skip};
-            put_mark(&body, m, sizeof m);
-        } else {
-            const uint8_t m[] = {0xff, 0x2f, 0};
-            put_n(&body, m, sizeof m);
-        }
+        put_midi_event(&body, e);
     }
     free(ev);
     put_n(out, (const uint8_t *)"MTrk", 4);
@@ -379,6 +419,28 @@ static int write_track(Buf *out, const Track *src, int slot, const uint8_t *keep
     return body.bad || out->bad ? -1 : 0;
 }
 
+/* Reads where each track starts, and counts those that are there. */
+static bool track_offsets(const uint8_t *seq, size_t size, uint32_t offset[TRACKS], size_t *active) {
+    *active = 0;
+    for (int i = 0; i < TRACKS; i++) {
+        offset[i] = be32(seq + 4 * i);
+        const bool outside = offset[i] < HEAD || offset[i] >= size;
+        if (offset[i] && outside)
+            return false;
+        *active += offset[i] != 0;
+    }
+    return *active != 0;
+}
+
+/* A track ends where the next one starts, or at the end. */
+static size_t track_end(const uint32_t offset[TRACKS], int track, size_t size) {
+    size_t end = size;
+    for (int j = 0; j < TRACKS; j++)
+        if (offset[j] > offset[track] && offset[j] < end)
+            end = offset[j];
+    return end;
+}
+
 /* Reads the header and every track of a compact sequence. Returns the tracks, or null for one that is not sound. */
 static Track *read_song(const uint8_t *seq, size_t size, uint32_t offset[TRACKS], uint32_t *division, size_t *active) {
     if (size < HEAD || size > 0x01000000)
@@ -386,14 +448,7 @@ static Track *read_song(const uint8_t *seq, size_t size, uint32_t offset[TRACKS]
     *division = be32(seq + 4 * TRACKS);
     if (!*division || *division > 32767)
         return NULL;
-    *active = 0;
-    for (int i = 0; i < TRACKS; i++) {
-        offset[i] = be32(seq + 4 * i);
-        if (offset[i] && (offset[i] < HEAD || offset[i] >= size))
-            return NULL;
-        *active += offset[i] != 0;
-    }
-    if (!*active)
+    if (!track_offsets(seq, size, offset, active))
         return NULL;
     Track *tracks = calloc(TRACKS, sizeof *tracks);
     if (!tracks)
@@ -401,10 +456,7 @@ static Track *read_song(const uint8_t *seq, size_t size, uint32_t offset[TRACKS]
     for (int i = 0; i < TRACKS; i++) {
         if (!offset[i])
             continue;
-        size_t end = size;
-        for (int j = 0; j < TRACKS; j++)
-            if (offset[j] > offset[i] && offset[j] < end)
-                end = offset[j];
+        const size_t end = track_end(offset, i, size);
         tracks[i].slot = i;
         if (parse_track(seq, offset[i], end, &tracks[i]) || resolve_loops(&tracks[i])) {
             tracks_free(tracks, TRACKS);
@@ -412,6 +464,14 @@ static Track *read_song(const uint8_t *seq, size_t size, uint32_t offset[TRACKS]
         }
     }
     return tracks;
+}
+
+/* A loop without a count, which never ends. */
+static bool endless_loop(const Ev *e) {
+    if (e->type != EV_LOOP)
+        return false;
+    const bool uncounted = !e->c0 && !e->c1;
+    return uncounted || e->c1 == 255;
 }
 
 int inst_midi_loops(const uint8_t *seq, size_t size) {
@@ -422,10 +482,8 @@ int inst_midi_loops(const uint8_t *seq, size_t size) {
         return -1;
     int loops = 0;
     for (int i = 0; i < TRACKS; i++)
-        for (size_t k = 0; k < tracks[i].n; k++) {
-            const Ev *e = &tracks[i].ev[k];
-            loops |= e->type == EV_LOOP && ((!e->c0 && !e->c1) || e->c1 == 255);
-        }
+        for (size_t k = 0; k < tracks[i].n; k++)
+            loops |= endless_loop(&tracks[i].ev[k]);
     tracks_free(tracks, TRACKS);
     return loops;
 }
@@ -481,99 +539,131 @@ static bool take_var(const uint8_t *m, size_t end, size_t *p, uint32_t *value) {
     return false;
 }
 
+/* What one event of a MIDI track gives the compact track. */
+typedef enum { TAKE_BROKEN, TAKE_NOTHING, TAKE_EVENT } Taken;
+
+/* Where a MIDI track is read, and the compact bytes that a mark of it keeps. */
+typedef struct {
+    const uint8_t *m;
+    size_t at, end;
+    int status;
+    const uint8_t **keep;
+    size_t *keep_size;
+} MidiIn;
+
+/* The sequencer specific event of this file. */
+static Taken take_mark(MidiIn *in, const uint8_t *data, uint32_t len, Track *t, Ev *e) {
+    if (data[4] == MARK_SLOT && len == 6) {
+        if (data[5] >= TRACKS)
+            return TAKE_BROKEN;
+        t->slot = data[5];
+        return TAKE_NOTHING;
+    }
+    if (data[4] == MARK_KEEP) {
+        if (!*in->keep) {
+            *in->keep = data + 5;
+            *in->keep_size = len - 5;
+        }
+        return TAKE_NOTHING;
+    }
+    if (data[4] == MARK_ID && len == 6 && data[5] < 128) {
+        e->type = EV_ID;
+        e->a = data[5];
+        return TAKE_EVENT;
+    }
+    if (data[4] == MARK_LOOP && len == 12) {
+        e->type = EV_LOOP;
+        e->c0 = data[5];
+        e->c1 = data[6];
+        e->value = be32(data + 7);
+        e->skip = data[11];
+        return TAKE_EVENT;
+    }
+    return TAKE_NOTHING;
+}
+
+/* A meta event or a system exclusive one. */
+static Taken take_system(MidiIn *in, uint8_t byte, Track *t, Ev *e) {
+    uint8_t type = 0;
+    if (byte == 0xff) {
+        if (in->at >= in->end)
+            return TAKE_BROKEN;
+        type = in->m[in->at++];
+    }
+    uint32_t len;
+    if (!take_var(in->m, in->end, &in->at, &len) || len > in->end - in->at)
+        return TAKE_BROKEN;
+    const uint8_t *data = in->m + in->at;
+    in->at += len;
+    in->status = 0;
+    if (byte != 0xff)
+        return TAKE_NOTHING;
+    if (type == 0x2f) {
+        e->type = EV_END;
+        return TAKE_EVENT;
+    }
+    if (type == 0x51 && len == 3) {
+        e->type = EV_TEMPO;
+        e->value = (uint32_t)data[0] << 16 | (uint32_t)data[1] << 8 | data[2];
+        return e->value ? TAKE_EVENT : TAKE_NOTHING;
+    }
+    if (type == 0x7f && len >= 5 && !memcmp(data, tag, 4))
+        return take_mark(in, data, len, t, e);
+    return TAKE_NOTHING; /* text, time signature and the like have no place in a compact track */
+}
+
+static Taken take_channel(MidiIn *in, uint8_t byte, Ev *e) {
+    uint8_t first = byte;
+    if (byte >= 0x80) {
+        if (byte >= 0xf0)
+            return TAKE_BROKEN; /* a system message has no channel, 0xfe would read as a copy marker */
+        in->status = byte;
+        if (in->at >= in->end)
+            return TAKE_BROKEN;
+        first = in->m[in->at++];
+    } else if (!in->status) {
+        return TAKE_BROKEN;
+    }
+    unsigned kind = (unsigned)in->status >> 4;
+    uint8_t second = 0;
+    if (kind != 0xc && kind != 0xd) {
+        if (in->at >= in->end)
+            return TAKE_BROKEN;
+        second = in->m[in->at++];
+    }
+    if (first > 127 || second > 127)
+        return TAKE_BROKEN;
+    e->type = EV_CH;
+    e->status = (uint8_t)in->status;
+    e->a = first;
+    e->b = second;
+    const bool silent = kind == 9 && !second;
+    if (kind == 8 || silent) {
+        e->type = EV_OFF;
+        e->status = (uint8_t)(0x80 | (in->status & 15));
+    }
+    return TAKE_EVENT;
+}
+
 static int parse_midi_track(const uint8_t *m, size_t start, size_t end, Track *t,
                             const uint8_t **keep, size_t *keep_size) {
-    size_t p = start;
+    MidiIn in = {.m = m, .at = start, .end = end, .keep = keep, .keep_size = keep_size};
     uint32_t tick = 0;
-    int status = 0;
     bool done = false;
-    while (p < end && !done) {
+    while (in.at < end && !done) {
         uint32_t delta;
-        if (!take_var(m, end, &p, &delta) || delta > UINT32_MAX - tick || p >= end)
+        if (!take_var(m, end, &in.at, &delta) || delta > UINT32_MAX - tick || in.at >= end)
             return -1;
         tick += delta;
         Ev e = {.tick = tick};
-        uint8_t byte = m[p++];
-        if (byte == 0xff || byte == 0xf0 || byte == 0xf7) {
-            uint8_t type = 0;
-            if (byte == 0xff) {
-                if (p >= end)
-                    return -1;
-                type = m[p++];
-            }
-            uint32_t len;
-            if (!take_var(m, end, &p, &len) || len > end - p)
-                return -1;
-            const uint8_t *data = m + p;
-            p += len;
-            status = 0;
-            if (byte != 0xff)
-                continue;
-            if (type == 0x2f) {
-                e.type = EV_END;
-                done = true;
-            } else if (type == 0x51 && len == 3) {
-                e.type = EV_TEMPO;
-                e.value = (uint32_t)data[0] << 16 | (uint32_t)data[1] << 8 | data[2];
-                if (!e.value)
-                    continue;
-            } else if (type == 0x7f && len >= 5 && !memcmp(data, tag, 4)) {
-                if (data[4] == MARK_SLOT && len == 6) {
-                    if (data[5] >= TRACKS)
-                        return -1;
-                    t->slot = data[5];
-                    continue;
-                } else if (data[4] == MARK_KEEP) {
-                    if (!*keep) {
-                        *keep = data + 5;
-                        *keep_size = len - 5;
-                    }
-                    continue;
-                } else if (data[4] == MARK_ID && len == 6 && data[5] < 128) {
-                    e.type = EV_ID;
-                    e.a = data[5];
-                } else if (data[4] == MARK_LOOP && len == 12) {
-                    e.type = EV_LOOP;
-                    e.c0 = data[5];
-                    e.c1 = data[6];
-                    e.value = be32(data + 7);
-                    e.skip = data[11];
-                } else {
-                    continue;
-                }
-            } else {
-                continue; /* text, time signature and the like have no place in a compact track */
-            }
-        } else {
-            uint8_t first = byte;
-            if (byte >= 0x80) {
-                if (byte >= 0xf0)
-                    return -1; /* a system message has no channel, 0xfe would read as a copy marker */
-                status = byte;
-                if (p >= end)
-                    return -1;
-                first = m[p++];
-            } else if (!status) {
-                return -1;
-            }
-            unsigned kind = (unsigned)status >> 4;
-            uint8_t second = 0;
-            if (kind != 0xc && kind != 0xd) {
-                if (p >= end)
-                    return -1;
-                second = m[p++];
-            }
-            if (first > 127 || second > 127)
-                return -1;
-            e.type = EV_CH;
-            e.status = (uint8_t)status;
-            e.a = first;
-            e.b = second;
-            if (kind == 8 || (kind == 9 && !second)) {
-                e.type = EV_OFF;
-                e.status = (uint8_t)(0x80 | (status & 15));
-            }
-        }
+        uint8_t byte = m[in.at++];
+        const bool system = byte == 0xff || byte == 0xf0 || byte == 0xf7;
+        const Taken taken = system ? take_system(&in, byte, t, &e) : take_channel(&in, byte, &e);
+        if (taken == TAKE_BROKEN)
+            return -1;
+        if (taken == TAKE_NOTHING)
+            continue;
+        done = e.type == EV_END;
         if (push(t, e))
             return -1;
     }
@@ -582,12 +672,19 @@ static int parse_midi_track(const uint8_t *m, size_t start, size_t end, Track *t
     return 0;
 }
 
+static bool midi_head(const uint8_t *m, size_t n) {
+    if (n < 14 || memcmp(m, "MThd", 4) != 0)
+        return false;
+    const uint32_t head = be32(m + 4);
+    return head >= 6 && head <= n - 8;
+}
+
 static int parse_midi(const uint8_t *m, size_t n, Track **out, size_t *count, uint32_t *division,
                       const uint8_t **keep, size_t *keep_size) {
     *out = NULL;
     *count = 0;
     *keep = NULL;
-    if (n < 14 || memcmp(m, "MThd", 4) != 0 || be32(m + 4) < 6 || be32(m + 4) > n - 8)
+    if (!midi_head(m, n))
         return -1;
     uint32_t d = (uint32_t)m[12] << 8 | m[13];
     if (!d || d >= 0x8000)
@@ -656,6 +753,73 @@ static int note_lengths(Track *t) {
     return 0;
 }
 
+/* True for an event whose delta or note length a compact track cannot say. */
+static bool too_long(const Ev *e, uint32_t previous) {
+    const bool note = e->type == EV_CH && (unsigned)e->status >> 4U == 9;
+    const bool long_note = note && e->value > MAX_DELTA;
+    return e->tick - previous > MAX_DELTA || long_note;
+}
+
+static void put_channel(Buf *b, const Ev *e, int *status) {
+    unsigned kind = (unsigned)e->status >> 4;
+    if (e->status != *status) {
+        put(b, e->status);
+        *status = e->status;
+    }
+    put(b, e->a);
+    if (kind != 0xc && kind != 0xd)
+        put(b, e->b);
+    if (kind == 9)
+        put_var(b, e->value, true);
+}
+
+/* A byte of an event's body, doubled when it would read as a copy marker. */
+static void put_escaped(Buf *b, uint8_t byte) {
+    put(b, byte);
+    if (byte == 0xfe)
+        put(b, 0xfe);
+}
+
+static void put_tempo(Buf *b, uint32_t value) {
+    put(b, 0xff);
+    put(b, 0x51);
+    put_escaped(b, (uint8_t)(value >> 16));
+    put_escaped(b, (uint8_t)(value >> 8));
+    put_escaped(b, (uint8_t)value);
+}
+
+/* The events written so far: where each starts in the track and which event of the source it is. */
+typedef struct {
+    const size_t *place, *kept;
+    size_t count, start;
+} Written;
+
+/* The loop event, the last of the written ones. Returns false when its target cannot be named. */
+static bool put_loop(Buf *b, const Track *t, const Written *w, const Ev *e) {
+    /* the first event at the target tick, then skip more: the event the loop restarts at */
+    size_t at = 0, high = w->count - 1;
+    while (at < high) {
+        const size_t middle = at + (high - at) / 2;
+        if (t->ev[w->kept[middle]].tick < e->value)
+            at = middle + 1;
+        else
+            high = middle;
+    }
+    at += e->skip;
+    if (at + 1 >= w->count || t->ev[w->kept[at]].tick != e->value)
+        return false;
+    put(b, 0xff);
+    put(b, 0x2d);
+    size_t after = b->n - w->start + 6;
+    uint32_t distance = (uint32_t)(after - w->place[at]);
+    if (distance < 8)
+        return false;
+    put(b, e->c0);
+    put(b, e->c1);
+    put32(b, distance);
+    return true;
+}
+
 /* One track's compact bytes, appended to out. Copy markers are not made: every byte of the track is
  * written out. */
 static int encode_track(Buf *out, Track *t) {
@@ -676,69 +840,30 @@ static int encode_track(Buf *out, Track *t) {
             continue;
         place[written] = out->n - start;
         kept[written++] = i;
-        Buf *b = out;
         /* skipped events add their deltas up, past what a track can say */
-        if (e->tick - previous > MAX_DELTA ||
-            (e->type == EV_CH && (unsigned)e->status >> 4U == 9 && e->value > MAX_DELTA))
+        if (too_long(e, previous))
             goto done;
-        put_var(b, e->tick - previous, true);
+        put_var(out, e->tick - previous, true);
         previous = e->tick;
         if (e->type == EV_CH) {
-            unsigned kind = (unsigned)e->status >> 4;
-            if (e->status != status) {
-                put(b, e->status);
-                status = e->status;
-            }
-            put(b, e->a);
-            if (kind != 0xc && kind != 0xd)
-                put(b, e->b);
-            if (kind == 9)
-                put_var(b, e->value, true);
+            put_channel(out, e, &status);
         } else if (e->type == EV_TEMPO) {
             status = 0;
-            put(b, 0xff);
-            put(b, 0x51);
-            put(b, (uint8_t)(e->value >> 16));
-            if ((uint8_t)(e->value >> 16) == 0xfe)
-                put(b, 0xfe);
-            put(b, (uint8_t)(e->value >> 8));
-            if ((uint8_t)(e->value >> 8) == 0xfe)
-                put(b, 0xfe);
-            put(b, (uint8_t)e->value);
-            if ((uint8_t)e->value == 0xfe)
-                put(b, 0xfe);
+            put_tempo(out, e->value);
         } else if (e->type == EV_ID) {
             status = 0;
-            put(b, 0xff);
-            put(b, 0x2e);
-            put(b, e->a);
-            put(b, 0xff);
+            put(out, 0xff);
+            put(out, 0x2e);
+            put(out, e->a);
+            put(out, 0xff);
         } else if (e->type == EV_LOOP) {
-            /* the first event at the target tick, then skip more: the event the loop restarts at */
-            size_t at = 0, high = written - 1;
-            while (at < high) {
-                const size_t middle = at + (high - at) / 2;
-                if (t->ev[kept[middle]].tick < e->value)
-                    at = middle + 1;
-                else
-                    high = middle;
-            }
-            at += e->skip;
-            if (at + 1 >= written || t->ev[kept[at]].tick != e->value)
-                goto done;
             status = 0;
-            put(b, 0xff);
-            put(b, 0x2d);
-            size_t after = out->n - start + 6;
-            uint32_t distance = (uint32_t)(after - place[at]);
-            if (distance < 8)
+            const Written so_far = {place, kept, written, start};
+            if (!put_loop(out, t, &so_far, e))
                 goto done;
-            put(b, e->c0);
-            put(b, e->c1);
-            put32(b, distance);
         } else {
-            put(b, 0xff);
-            put(b, 0x2f);
+            put(out, 0xff);
+            put(out, 0x2f);
         }
     }
     rc = out->bad ? -1 : 0;
@@ -753,15 +878,14 @@ static int by_slot(const void *a, const void *b) {
     return x->slot - y->slot;
 }
 
-static int encode_compact(Track *tracks, size_t count, uint32_t division, size_t room,
-                          uint8_t *seq) {
-    /* a track without a slot of its own takes the next one that is free */
+/* Gives each track without a slot of its own the next one that is free. False when two claim one slot, or none is. */
+static bool assign_slots(Track *tracks, size_t count) {
     bool taken[TRACKS] = {0};
     for (size_t i = 0; i < count; i++) {
         if (tracks[i].slot < 0)
             continue;
         if (taken[tracks[i].slot])
-            return -1;
+            return false;
         taken[tracks[i].slot] = true;
     }
     for (size_t i = 0, slot = 0; i < count; i++) {
@@ -770,10 +894,17 @@ static int encode_compact(Track *tracks, size_t count, uint32_t division, size_t
         while (slot < TRACKS && taken[slot])
             slot++;
         if (slot == TRACKS)
-            return -1;
+            return false;
         tracks[i].slot = (int)slot;
         taken[slot++] = true;
     }
+    return true;
+}
+
+static int encode_compact(Track *tracks, size_t count, uint32_t division, size_t room,
+                          uint8_t *seq) {
+    if (!assign_slots(tracks, count))
+        return -1;
     qsort(tracks, count, sizeof *tracks, by_slot);
     Buf out = {0};
     uint32_t offset[TRACKS] = {0};

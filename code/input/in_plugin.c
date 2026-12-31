@@ -276,6 +276,25 @@ static bool runs_command_alone(const MoTechInputEvent *event)
 }
 
 /**
+ * Latches what a press means to the menus and the match, beside the actions of the maps.
+ * @param event A press.
+ */
+static void press_latch(const MoTechInputEvent *event)
+{
+    if (!runs_command_alone(event))
+        any_button_pending = true;
+    if (event->device == MOTECH_DEVICE_GAMEPAD &&
+        event->code == IN_CODE_PAD(IN_PAD_MENU_SEAT + IN_MENU_SEAT_SPARE, IN_PAD_KEY_START))
+        spare_start_pending = true;
+    if (event->device != MOTECH_DEVICE_MOUSE)
+        return;
+    if (event->code == IN_KeymapMouseCode(SDL_BUTTON_LEFT))
+        pointer_press_pending = true;
+    if (event->code == IN_CODE_WHEEL_UP || event->code == IN_CODE_WHEEL_DOWN)
+        IN_PadWheel(event->code == IN_CODE_WHEEL_UP);
+}
+
+/**
  * Feeds one event to the binding capture first, then to the maps. While the console is open the maps get nothing: the keys of
  * the console went to it with their SDL event.
  * @param event The event just taken from the ring.
@@ -298,16 +317,7 @@ static bool feed(const MoTechInputEvent *event)
         for (int seat = 0; seat < IN_MENU_SEATS; ++seat)
             menu_edges_pending[seat] |= after[seat] & ~before[seat];
         if (event->type == MOTECH_INPUT_BUTTON && event->value != 0.0f) {
-            if (!runs_command_alone(event))
-                any_button_pending = true;
-            if (event->device == MOTECH_DEVICE_GAMEPAD &&
-                event->code == IN_CODE_PAD(IN_PAD_MENU_SEAT + IN_MENU_SEAT_SPARE, IN_PAD_KEY_START))
-                spare_start_pending = true;
-            if (event->device == MOTECH_DEVICE_MOUSE && event->code == IN_KeymapMouseCode(SDL_BUTTON_LEFT))
-                pointer_press_pending = true;
-            if (event->device == MOTECH_DEVICE_MOUSE &&
-                (event->code == IN_CODE_WHEEL_UP || event->code == IN_CODE_WHEEL_DOWN))
-                IN_PadWheel(event->code == IN_CODE_WHEEL_UP);
+            press_latch(event);
         } else if (event->type == MOTECH_INPUT_MOTION && event->device == MOTECH_DEVICE_MOUSE) {
             pointer_move_pending = true;
         }

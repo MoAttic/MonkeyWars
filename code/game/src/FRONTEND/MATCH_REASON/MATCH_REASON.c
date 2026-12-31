@@ -3,6 +3,7 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/PLAYER_CALLS.H"
 #include "PORT/ACHIEVEMENTS.H"
+#include "PORT/ARENA_ROTATION.H"
 #include "PORT/MATCH_ROLES.H"
 #include "PORT/MATCH_SCORE.H"
 #include "PORT/PLAYER_STORE.H"
@@ -41,13 +42,12 @@ extern int Menu_ResolveMatchExitScreen(int screen);
 extern void Frontend_StartNextQuickmatch(void);
 
 /* Ends the roles of the match, then calls G_ScreenSwitch with 0x14
-   unless ScenarioSetup_IsCupSelected_MatchReason and ScenarioSetup_StartRandomCupStage both report something, in which case it calls
+   unless the rotation has an arena for the next match, in which case it calls
    Stage_StartConfiguredMatch. */
 
 
 
 
-extern s32 ScenarioSetup_StartRandomCupStage(void);
 
 extern void Stage_StartConfiguredMatch(void);
 
@@ -90,8 +90,8 @@ void Frontend_ContinueCupOrOpenResults(void) {
         Frontend_StartNextQuickmatch();
         return;
     }
-    if (ScenarioSetup_IsCupSelected() == 0 || ScenarioSetup_StartRandomCupStage() == 0) {
-        G_ScreenSwitch(Menu_ResolveMatchExitScreen(MATCH_SCREEN_SCENARIO));
+    if (!Rotation_Next()) {
+        G_ScreenSwitch(Menu_ResolveMatchExitScreen(MATCH_SCREEN_MODE));
     } else {
         G_PauseHoldBlack(); /* the veil takes the black of the sweep over before the results close under it */
         Stage_StartConfiguredMatch();

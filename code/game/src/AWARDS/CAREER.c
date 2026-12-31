@@ -7,12 +7,14 @@
 #include <ctype.h>
 
 #include "COMMON/EFFECTRENDER.H"
+#include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "TYPES.H"
 #include "assets/pack_cast.h"
+#include "modes/modes.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
 
@@ -48,12 +50,50 @@ static bool fighter_counter(int number, char out[MOTECH_ACHIEVEMENT_ID_BYTES]) {
 }
 
 /**
+ * Names a counter of a mode by the id of the mode, since its number changes with the modes there are.
+ * @param type The match type.
+ * @param what What is counted.
+ * @param out Receives the name.
+ * @return False for a type that is no mode.
+ */
+static bool mode_counter(int type, const char *what, char out[MOTECH_ACHIEVEMENT_ID_BYTES]) {
+    const int one = type == MODES_KIND_TEAM_BLOOD_LUST ? (int)MODES_KIND_BLOOD_LUST : type; /* a mode is one with and without teams */
+    const MoTechGameModeDef *mode = one < MODES_KIND_FIRST ? Modes_Cartridge(one) : Modes_OfKind(one);
+    return mode != nullptr && Com_Format(out, MOTECH_ACHIEVEMENT_ID_BYTES, "career.mode.%s.%s", mode->id, what);
+}
+
+/** What is counted for each mode. */
+static const char k_mode_matches[] = "matches", k_mode_wins[] = "wins", k_mode_kills[] = "kills", k_mode_deaths[] = "deaths";
+
+/**
  * Takes a count of the game, which never goes below 0.
  * @param count The count.
  * @return The count.
  */
 static uint32_t whole(int count) {
     return count > 0 ? (uint32_t)count : 0u;
+}
+
+/**
+ * Adds a finished match to the counters of its mode.
+ * @param all The profile.
+ * @param record The seat of the player.
+ * @param won The player won the match.
+ * @return MOTECH_OK or the first refusal.
+ */
+static int add_mode(MoTechAchievements *all, const Shared_PlayerSettingsRecord *record, bool won) {
+    const struct {
+        const char *what;
+        uint32_t by;
+    } counts[] = {{k_mode_matches, 1u}, {k_mode_wins, won ? 1u : 0u}, {k_mode_kills, whole(record->score)}, {k_mode_deaths, whole(record->unknown02)}};
+    int first = MOTECH_OK;
+    for (size_t i = 0; i < sizeof counts / sizeof counts[0]; i++) {
+        char counter[MOTECH_ACHIEVEMENT_ID_BYTES];
+        const bool named = mode_counter(g_currentResultMode.kind, counts[i].what, counter);
+        const int status = named ? motech_achievement_count(all, k_port, counter, counts[i].by) : MOTECH_ERR_INVALID;
+        first = first == MOTECH_OK ? status : first;
+    }
+    return first;
 }
 
 /**
@@ -90,7 +130,28 @@ int Career_AddMatch(MoTechAchievements *all, int player, bool won) {
     first = first == MOTECH_OK ? longest : first;
     const int counted = fighter_counter(Fighter_Number(record), fighter) ? motech_achievement_count(all, k_port, fighter, 1u)
                                                                          : MOTECH_ERR_INVALID;
-    return first == MOTECH_OK ? counted : first;
+    first = first == MOTECH_OK ? counted : first;
+    const int played = add_mode(all, record, won);
+    return first == MOTECH_OK ? played : first;
+}
+
+/**
+ * Reads a counter of a mode.
+ * @param all The profile, or nullptr.
+ * @param type The match type.
+ * @param what What is counted.
+ * @return The count, 0 for a type that is no mode.
+ */
+static uint32_t read_mode(const MoTechAchievements *all, int type, const char *what) {
+    char counter[MOTECH_ACHIEVEMENT_ID_BYTES];
+    return mode_counter(type, what, counter) ? motech_achievement_counter(all, k_port, counter) : 0u;
+}
+
+void Career_ReadMode(const MoTechAchievements *all, int type, MatchRecord *out) {
+    *out = (MatchRecord){.matches = read_mode(all, type, k_mode_matches),
+                         .wins = read_mode(all, type, k_mode_wins),
+                         .kills = read_mode(all, type, k_mode_kills),
+                         .deaths = read_mode(all, type, k_mode_deaths)};
 }
 
 /**

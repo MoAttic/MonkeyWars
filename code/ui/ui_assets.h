@@ -66,6 +66,8 @@ constexpr uint32_t UI_ASSETS_INK_LINES = 34;
 
 /** The key of the veiled totem, which every set holds from the start. */
 #define UI_ASSETS_TOTEM_KEY "builtin/veiled_totem"
+/** The key of the question mark of a random arena, which every set holds too. */
+#define UI_ASSETS_RANDOM_KEY "builtin/random_mark"
 
 /**
  * The loaded pictures.

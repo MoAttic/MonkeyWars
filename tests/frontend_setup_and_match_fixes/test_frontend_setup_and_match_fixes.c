@@ -28,9 +28,8 @@ static void check_setup_rows(void) {
     }
     for (size_t i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
         const MwuiAction action = {.kind = kinds[i], .id = INT_MIN};
-        const int status = G_MenuMatchAction(MATCH_SCREEN_SCENARIO, &action);
-        Test_Check(status == (kinds[i] == MWUI_ACT_FOCUS ? MOTECH_OK : MOTECH_ERR_NOT_FOUND),
-                   "the arena page takes no stage from the least id");
+        Test_Check(G_MenuMatchAction(MATCH_SCREEN_MAPS, &action) == MOTECH_ERR_NOT_FOUND,
+                   "the map page takes no arena from the least id");
     }
 }
 

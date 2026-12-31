@@ -141,9 +141,9 @@ void G_PauseReleaseMatch(void) {
     s_releases++;
 }
 
-void ScenarioSetup_SetCupCategory(s32 value);
-void ScenarioSetup_SetCupCategory(s32 value) {
-    s_cup = value;
+void Rotation_End(void);
+void Rotation_End(void) {
+    s_cup = -1;
 }
 
 void Frontend_ContinueCupOrOpenResults(void);

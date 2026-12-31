@@ -212,7 +212,6 @@ void Fixture_Options(bool all_unlocks, bool all_cheats) {
 void Fixture_Boot(uint8_t poison) {
     memset(g_localPlayerProfiles, poison, sizeof g_localPlayerProfiles);
     memset(&g_trialCatalogue, poison, sizeof g_trialCatalogue);
-    memset(&g_scenarioCupProgress, poison, sizeof g_scenarioCupProgress);
     memset(&s_match_preset, poison, sizeof s_match_preset);
     /* The boot zeroes the match settings. */
     memset(&g_gameSettings, 0, sizeof g_gameSettings);

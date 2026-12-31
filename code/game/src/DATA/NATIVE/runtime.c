@@ -103,6 +103,5 @@ void *g_frontendResourceScreenFlags;
 struct PlayerJoinRequestEntry g_joinRequestEntries[] = {EMPTY_REQUESTS, EMPTY_REQUESTS, EMPTY_REQUESTS, EMPTY_REQUESTS};
 static_assert(sizeof g_joinRequestEntries / sizeof g_joinRequestEntries[0] == JOIN_REQUESTS);
 #undef EMPTY_REQUESTS
-struct Cup g_scenarioCupProgress;
 LevelGoal g_currentResultMode;
 s32 g_initialMatchStartPending;

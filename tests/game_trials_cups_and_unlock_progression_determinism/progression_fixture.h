@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "ACHIEVE/ACHIEVE.H"
+#include "PORT/ARENA_ROTATION.H"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/CONTROL.H"
 #include "COMMON/PLAYERPROFILES.H"
@@ -44,12 +45,6 @@ extern void Menu_DrawCharacterPreviews(bool fighters);
 extern void Achieve_SelectPostResultScreen(void);
 extern void Achieve_AwardAllMilestoneAchievement(s32 player, s32 *award);
 
-extern void ScenarioSetup_SetCupCategory(s32 value);
-extern void ScenarioSetup_SetCupStageCount(s32 value);
-extern void ScenarioSetup_ClearFlagBits(void);
-extern s32 ScenarioSetup_StartRandomCupStage(void);
-extern s32 ScenarioSetup_IsCupSelected(void);
-extern s32 ScenarioSetup_IsCupComplete(void);
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
 extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
 

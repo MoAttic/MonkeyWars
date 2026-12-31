@@ -92,9 +92,9 @@ void Frontend_ContinueCupOrOpenResults(void) {
     g_log.continues++;
 }
 
-void ScenarioSetup_SetCupCategory(s32 value);
-void ScenarioSetup_SetCupCategory(s32 value) {
-    g_log.cup = value;
+void Rotation_End(void);
+void Rotation_End(void) {
+    g_log.cup = -1;
 }
 
 int Menu_IsQuickmatchMatch(void) {

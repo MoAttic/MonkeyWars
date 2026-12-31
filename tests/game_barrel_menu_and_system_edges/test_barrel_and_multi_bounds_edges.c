@@ -35,7 +35,6 @@ extern void Lists_ClearWeightedTable(WeightedTable *table);
 extern s32 Lists_AppendWeightedEntry(WeightedTable *table, s16 value, s16 weight);
 extern s16 Lists_ChooseWeightedTableEntry(WeightedTable *table);
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
-extern int ScenarioSetup_CategoryToList(int category);
 extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
 extern s32 Achieve_MatchQualifies(void);
 extern void Frontend_AwardMatchAchievements(s32 player, s32 *awarded);
@@ -281,9 +280,6 @@ static void test_arena_bounds(void) {
                        "a row outside has no arena");
         }
     }
-    Test_Check(ScenarioSetup_CategoryToList(INT_MIN) == 0 &&
-                   ScenarioSetup_CategoryToList(INT_MAX) == 0,
-               "an unknown category takes the first list");
 }
 
 static void test_match_counts(void) {

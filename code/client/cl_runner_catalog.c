@@ -63,9 +63,11 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
 #define PICK_PLAYERS(mask, next, note)                                                            \
     OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_SELECT, "Player Select"),                                  \
     {RUNNER_STEP_ADVANCE, mask, RUNNER_A, next, WAIT, note}, IDLE(30)
-/* Create Match goes on from Player Select to the map page, which opens on the Gauntlet of Blood Lust, and a press there leads on. */
+/* Create Match goes on from Player Select to the mode page, which opens on Blood Lust, and to the map page, which opens on the
+ * question mark. A press on either leads on. */
 #define PICK_PLAYERS_AND_MAP(mask, note)                                                          \
-    PICK_PLAYERS(mask, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select"),                              \
+    PICK_PLAYERS(mask, RUNNER_OWNER_MODE_SELECT, "Mode Select"),                                  \
+    OPEN(RUNNER_A, RUNNER_OWNER_MAP_SELECT, "Map Select"),                                        \
     OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, note)
 #define OWNER(owner, note) {RUNNER_STEP_OWNER, P1, 0, owner, WAIT, note}
 #define MATCH_ON(note) {RUNNER_STEP_MATCH, P1, 0, 1, LOAD, note}
@@ -201,25 +203,26 @@ static const RunnerStep charselect_steps[] = {
     SWEEP(RUNNER_MEASURE_FLICK, SWEEP_MOST, "flick over every preview again"),     \
     SWEEP(RUNNER_MEASURE_SHOW, SWEEP_MOST, "show every preview again")
 #define SWEEP_MOST 216000 /* an hour of polls: a slow machine shows fifty arenas twice */
-#define TO_ARENA_SELECT                                                             \
+#define TO_MAP_SELECT                                                               \
     TO_MAIN_MENU,                                                                  \
     DOWN,                                                                         \
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),                       \
     DOWN,                                                                         \
     WHO_PLAYS("a human and three bots"),                                           \
     SHOW_BOTS, ONE_MORE, ONE_MORE,                                                \
-    PICK_PLAYERS(P1, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select")
+    PICK_PLAYERS(P1, RUNNER_OWNER_MODE_SELECT, "Mode Select"),                     \
+    OPEN(RUNNER_A, RUNNER_OWNER_MAP_SELECT, "Map Select")
 static const RunnerStep character_sweep_steps[] = {
-    TO_ARENA_SELECT,
+    TO_MAP_SELECT,
     OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "Character Select"),
     SWEEP_PAGE,
     OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
     END,
 };
 static const RunnerStep arena_sweep_steps[] = {
-    TO_ARENA_SELECT,
+    TO_MAP_SELECT,
     SWEEP_PAGE,
-    OWNER(RUNNER_OWNER_SCENARIO_SETUP, "still on Arena Select"),
+    OWNER(RUNNER_OWNER_MAP_SELECT, "still on Map Select"),
     END,
 };
 
@@ -383,12 +386,12 @@ static const RunnerScenario scenarios[] = {
     {"character-previews", "Every Fighter Preview", "Every fighter of Character Select, flicked over and shown, twice",
      RUNNER_SUITE_MENU, 1, 0, 1, QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), character_sweep_steps,
      "Multiplayer, Match Setup local players, Match Setup humans and bots, every Character Select preview"},
-    {"arena-previews", "Every Arena Preview", "Every arena of Arena Select, flicked over and shown, twice", RUNNER_SUITE_MENU,
+    {"arena-previews", "Every Arena Preview", "Every arena of Level Select, flicked over and shown, twice", RUNNER_SUITE_MENU,
      1, 0, 1, QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), arena_sweep_steps,
-     "Character Select, Weapon Select, every Arena Select preview"},
+     "Character Select, Weapon Select, every Level Select preview"},
     {"create-match-2p", "Create Match with 2 Players", "2 players choosing at once, each with the own cursor", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(2, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), create_match_2p_steps,
-     "2 player Character Select and Weapon Select, Arena Select"},
+     "2 player Character Select and Weapon Select, Level Select"},
     {"cheats-4p-random", "Every Cheat Code with 4 Random Characters", "Every cheat code, 4 random characters", RUNNER_SUITE_GAMEPLAY, 1, 0, 1,
      QUICK(4, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(-1, -1, -1, -1)), cheat_steps,
      "every cheat code, random characters, active combat"},

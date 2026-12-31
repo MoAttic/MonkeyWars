@@ -32,14 +32,14 @@ int G_MenuOpenPlayerSelect(int players, int slot) {
 }
 
 /**
- * Opens the page that follows Player Select. A match goes on to its map page. A Trials run opens what TrialsFlow_Enter does. A saved
+ * Opens the page that follows Player Select. A match goes on to its mode page. A Trials run opens what TrialsFlow_Enter does. A saved
  * player of a one player trial is asked whether to start a new game or play the trials on. Anyone else goes to character select.
  * @param saved True when the first player is on a pak.
  * @return The status of the page.
  */
 static int open_next(bool saved) {
     if (g_gameSettings.controllerMode == PAK_MODE_MATCH) {
-        return UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+        return UI_ScreenOpen(MATCH_SCREEN_MODE);
     }
     if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
         return TrialsFlow_Enter();

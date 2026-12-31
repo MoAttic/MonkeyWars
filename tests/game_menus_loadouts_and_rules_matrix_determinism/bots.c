@@ -56,7 +56,7 @@ static void check_bot_matrix(void) {
             for (int skill = 0; skill < BOT_SKILLS; skill++) {
                 Harness_Fresh(POISON_A, 100u + (uint32_t)(humans * 40 + bots * 8 + skill));
                 Harness_SeatHumans(humans);
-                Harness_OpenOptions(0, 1);
+                Harness_OpenOptions(MODES_KIND_BLOOD_LUST, MATCH_ENTRY_ARENA);
                 Test_Check(options->bots == least, "one local player has a bot at least");
                 Harness_ChooseBots(bots, skill);
                 if (bots > 0) {
@@ -147,20 +147,20 @@ static void wipe_to_start(void) {
 static void check_wipe_and_re_entry(void) {
     Harness_Fresh(POISON_A, 21);
     Harness_SeatHumans(1);
-    Harness_OpenOptions(0, 1);
+    Harness_OpenOptions(MODES_KIND_BLOOD_LUST, MATCH_ENTRY_ARENA);
     Harness_ChooseBots(3, 4);
     g_gameSettings.players = 25;
     Menu_SetQuickmatchOptionsTransition(0);
     wipe_to_start();
     check_seated(1, 3);
-    Test_Check(!Menu_IsQuickmatchMatch() && Match_StateGet()->category_count == 0,
+    Test_Check(!Menu_IsQuickmatchMatch() && Match_StateGet()->mode_count == 0,
                "the wipe releases the setup");
 
     for (int humans = 2; humans <= HUMANS_MAX; humans++) {
         g_seen.stack_depth = 0;
         Join_ResetJoinRequestEntries();
         Harness_SeatHumans(humans);
-        Harness_OpenOptions(0, 1);
+        Harness_OpenOptions(MODES_KIND_BLOOD_LUST, MATCH_ENTRY_ARENA);
         Test_Check(Match_StateGet()->options.bots == 0 &&
                        Match_StateGet()->options.limit[MATCH_LIMIT_FRAG] == 25,
                    "the next setup keeps the rules and deals no bot of the match before");
@@ -173,7 +173,7 @@ static void check_wipe_and_re_entry(void) {
         g_seen.stack_depth = 0;
         Join_ResetJoinRequestEntries();
         Harness_SeatHumans(2);
-        Harness_OpenOptions(0, 1);
+        Harness_OpenOptions(MODES_KIND_BLOOD_LUST, MATCH_ENTRY_ARENA);
         Menu_SetQuickmatchOptionsTransition(origins[i]);
         wipe_to_start();
         Test_Check(Menu_IsQuickmatchMatch() == origins[i], "each start takes its own origin");

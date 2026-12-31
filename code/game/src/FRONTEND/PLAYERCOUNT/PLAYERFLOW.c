@@ -98,7 +98,7 @@ int G_PlayerFlowProfiles(void) {
 }
 
 /**
- * Opens the page before the map page of Create Match again: Player Select, or for bots alone, who have no profile, the humans and bots.
+ * Opens the page before the mode page of Create Match again: Player Select, or for bots alone, who have no profile, the humans and bots.
  * @return MOTECH_OK or the refusal of the page.
  */
 int G_PlayerFlowBeforeMaps(void) {
@@ -110,7 +110,7 @@ int G_PlayerFlowBeforeMaps(void) {
  * @return MOTECH_OK or the refusal of the page.
  */
 int G_PlayerFlowBeforeFighters(void) {
-    return mode_in_force() == PLAYER_FLOW_MATCH ? UI_ScreenOpen(MATCH_SCREEN_SCENARIO) : G_PlayerFlowProfiles();
+    return mode_in_force() == PLAYER_FLOW_MATCH ? UI_ScreenOpen(MATCH_SCREEN_MAPS) : G_PlayerFlowProfiles();
 }
 
 /**
@@ -143,7 +143,7 @@ static int start_quickmatch(void) {
 }
 
 /**
- * Leads Create Match on to Player Select, or for bots alone, who have no profile, to its map page.
+ * Leads Create Match on to Player Select, or for bots alone, who have no profile, to its mode page.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
 static int begin_match(void) {
@@ -152,7 +152,7 @@ static int begin_match(void) {
     if (begun != MOTECH_OK) {
         return begun;
     }
-    return count.humans > 0 ? G_PlayerFlowProfiles() : UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+    return count.humans > 0 ? G_PlayerFlowProfiles() : UI_ScreenOpen(MATCH_SCREEN_MODE);
 }
 
 /**

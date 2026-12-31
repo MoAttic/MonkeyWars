@@ -99,12 +99,21 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
     }
 }
 
-/** No level is loaded, so the maps of a mode have no names here. */
+/** The mode page and the map page stand on Blood Lust and its arenas. */
 int Setup_Prepare(void)
 {
     MatchState *match = Match_StateGet();
-    match->map_count = match->map_end = 17;
+    match->mode = (MatchMode){.type = 2, .title = "mode_blood_lust", .goal = "mode_blood_lust"};
+    match->mode_count = 7;
+    match->arenas = 36;
     return MOTECH_OK;
+}
+
+/** No level is loaded, so every arena has one name here. */
+const char *G_MatchArenaName(int place)
+{
+    (void)place;
+    return "ARENA";
 }
 
 /**

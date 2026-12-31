@@ -223,7 +223,6 @@ void Harness_Fresh(int fill, uint32_t seed) {
     memset(&g_gameSettings, fill, sizeof g_gameSettings);
     memset(g_localPlayerProfiles, fill, sizeof g_localPlayerProfiles);
     memset(g_joinRequestEntries, fill, sizeof g_joinRequestEntries);
-    memset(&g_scenarioCupProgress, fill, sizeof g_scenarioCupProgress);
     memset(&g_currentResultMode, fill, sizeof g_currentResultMode);
     memset(&g_trialCatalogue, fill, sizeof g_trialCatalogue);
     g_selectedLevelId = 0;
@@ -241,8 +240,8 @@ void Harness_Fresh(int fill, uint32_t seed) {
     }
     Player_InitializeProfiles();
     Join_ResetJoinRequestEntries();
-    s_match.category_count = 0;
-    s_match.selection_count = 0;
+    s_match.mode_count = 0;
+    s_match.mode.sides = false;
     s_match.count = (Headcount){1, 0};
     g_trialCatalogue.player = 0;
     g_trialCatalogue.selection = 0;
@@ -273,20 +272,25 @@ void Harness_SeatHumans(int humans) {
 }
 
 void Harness_OpenRacks(void) {
-    Harness_OpenOptions(0, 1);
+    Harness_OpenOptions(MODES_KIND_BLOOD_LUST, MATCH_ENTRY_ARENA);
     Test_Check(UI_ScreenClose(MATCH_SCREEN_OPTIONS) == MOTECH_OK && UI_ScreenOpen(UI_SELECT_OWNER_EQUIPMENT) == MOTECH_OK &&
                    Equip_BeginSelection() == MOTECH_OK,
                "the loadout page opens");
 }
 
-void Harness_OpenOptions(int category, int entry) {
-    Test_Check(Setup_Prepare() == MOTECH_OK, "the arena page prepares its lists");
-    Test_Check(UI_ScreenOpen(MATCH_SCREEN_SCENARIO) == MOTECH_OK, "the arena page is up");
+void Harness_OpenOptions(int type, int entry) {
+    Test_Check(Setup_Prepare() == MOTECH_OK && UI_ScreenOpen(MATCH_SCREEN_MODE) == MOTECH_OK, "the mode page is up");
+    if (s_match.mode.sides != (type == MODES_KIND_TEAM_BLOOD_LUST)) {
+        Test_Check(Harness_Match(MATCH_SCREEN_MODE, MWUI_ACT_ADJUST, MATCH_ROW_SIDES, 1) == MOTECH_OK, "the teams turn");
+    }
+    for (int turn = 0; turn < s_match.mode_count && s_match.mode.type != type; turn++) {
+        Test_Check(Harness_Match(MATCH_SCREEN_MODE, MWUI_ACT_ADJUST, MATCH_ROW_MODE, 1) == MOTECH_OK, "the mode turns");
+    }
+    Test_Check(s_match.mode.type == type && UI_ScreenClose(MATCH_SCREEN_MODE) == MOTECH_OK && UI_ScreenOpen(MATCH_SCREEN_MAPS) == MOTECH_OK,
+               "to the match type, whose arenas follow");
     /* Nobody chooses a fighter here, so the match options follow the arena at once. */
-    Test_Check(Harness_Match(MATCH_SCREEN_SCENARIO, MWUI_ACT_FOCUS,
-                             MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + entry,
-                             0) == MOTECH_OK &&
-                   Setup_Confirm() == MOTECH_OK && UI_ScreenClose(MATCH_SCREEN_SCENARIO) == MOTECH_OK &&
+    Test_Check(Harness_Match(MATCH_SCREEN_MAPS, MWUI_ACT_FOCUS, MATCH_ROW_ENTRY + entry, 0) == MOTECH_OK &&
+                   Setup_Confirm() == MOTECH_OK && UI_ScreenClose(MATCH_SCREEN_MAPS) == MOTECH_OK &&
                    G_MenuOpenMatchOptions() == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
                "an arena entry sets the match the options show");

@@ -635,6 +635,10 @@ static void read_career(int player, HonorsCareer *out) {
     Career_Read(shown_profile(player), out);
 }
 
+void Awards_ModeRecord(int player, int type, MatchRecord *out) {
+    Career_ReadMode(profile_of(player), type, out);
+}
+
 /**
  * Reads an award of a player for the pages.
  * @param player The player.

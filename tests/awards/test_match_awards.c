@@ -9,11 +9,13 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/EFFECTRENDER.H"
+#include "COMMON/LEVEL_GOAL.H"
 #include "PORT/ACHIEVEMENTS.H"
 #include "PORT/CAREER_TALLY.H"
 #include "PORT/RESULTS_AWARDS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "assets/pack_manifest.h"
+#include "modes/modes.h"
 #include "motech/pack.h"
 #include "qcommon/com_badge_seed.h"
 #include "qcommon/com_format.h"
@@ -236,6 +238,7 @@ static void a_match(void) {
     uint8_t before[RECORD], after[RECORD];
     memcpy(before, &g_localPlayerProfiles[0], sizeof before);
     seat(16, 2);
+    g_currentResultMode.kind = MODES_KIND_BLOOD_LUST;
     Shared_PlayerSettingsRecord *mo = &g_gameSettings.playerSettings[0];
     mo->score = 12;
     mo->character = 6;
@@ -284,6 +287,16 @@ static void the_career(void) {
     Test_Check(file_has("user/achievements/player-MO.json", "\"career.enemies_killed\": 22") &&
                    file_has("user/achievements/player-MO.json", "\"career.fighter.6\": 2"),
                "all of it stands in the local profile");
+    MatchRecord record, team, other;
+    Awards_ModeRecord(0, MODES_KIND_BLOOD_LUST, &record);
+    Awards_ModeRecord(0, MODES_KIND_TEAM_BLOOD_LUST, &team);
+    Awards_ModeRecord(0, MODES_KIND_FIRST, &other);
+    Test_Check(record.matches == 2 && record.wins == 2 && record.kills == 24 && record.deaths == 10,
+               "the mode of the matches has them too");
+    Test_Check(memcmp(&record, &team, sizeof record) == 0 && other.matches == 0 && other.kills == 0,
+               "alone and in teams it is one mode, and another mode has none of them");
+    Awards_ModeRecord(AWARDS_PLAYERS, MODES_KIND_BLOOD_LUST, &other);
+    Test_Check(other.matches == 0, "a seat past the players has done nothing");
     s_source.career(3, &career);
     Test_Check(career.matches == 0 && career.fighter == 0 && career.fighter_matches == 0 && strcmp(career.fighter_name, "TUROK") == 0,
                "a player with no match sees Turok");

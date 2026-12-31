@@ -58,7 +58,6 @@ struct PlayerJoinRequestEntry g_joinRequestEntries[JOIN_REQUESTS];
 struct Profile g_localPlayerProfiles[IN_PLAYERS];
 LevelGoal g_currentResultMode;
 Shared_World g_world;
-struct Cup g_scenarioCupProgress;
 
 /* The yard plays both kinds of Blood Lust, the shed Blood Lust and Frag Tag. */
 static constexpr uint32_t YARD_MODES = 1u << PACK_MODE_FRAG | 1u << PACK_MODE_TEAM;

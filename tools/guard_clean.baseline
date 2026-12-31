@@ -352,7 +352,7 @@ clean.no-void-error-discard code/ui/portrait_key.h 2
 clean.no-void-error-discard code/ui/screens/console_frame.c 1
 clean.no-void-error-discard code/ui/screens/match_screens.c 5
 clean.no-void-error-discard code/ui/screens/results_screens.c 3
-clean.no-void-error-discard code/ui/tests/test_arena_page.c 3
+clean.no-void-error-discard code/ui/tests/test_arena_page.c 2
 clean.no-void-error-discard code/ui/tests/test_ui_text.c 4
 clean.no-void-error-discard tests/character_ready/test_character_ready.c 2
 clean.no-void-error-discard tests/results_screen/test_results_screen.c 10

@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "PORT/ARENA_ROTATION.H"
 #include "PORT/MENU_SOUND.H"
 #include "PORT/RESULTS_AWARDS.H"
 #include "PORT/FIGHTER_SEAT.H"
@@ -48,16 +49,12 @@ extern void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex);
 extern int g_resultAchievementBadgeImages[];
 extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
 extern s32 g_selectedLevelId;
-extern void ScenarioSetup_SetCupCategory(s32 value);
 
 /** Screen id the match exit resolves from, and the trial page. */
 enum { RESULTS_SCREEN_SETUP = 20, RESULTS_SCREEN_TRIALS = 15 };
 
 /** The rank of a player without a team. */
 enum { RESULTS_RANK_NONE = 0xFF };
-
-/** The cup category of a match that plays no cup. */
-enum { RESULTS_NO_CUP = -1 };
 
 /** Bytes of the level name the pack holds, less the terminator. */
 enum { RESULTS_LEVEL_BYTES = 63 };
@@ -467,11 +464,11 @@ static int preview_quit(void) {
 }
 
 /**
- * Leaves the results for the exit screen of the match mode, and a cup with stages left ends there.
+ * Leaves the results for the exit screen of the match mode, and a rotation with arenas left ends there.
  * @return MOTECH_OK.
  */
 static int results_exit(void) {
-    ScenarioSetup_SetCupCategory(RESULTS_NO_CUP);
+    Rotation_End();
     G_PauseReleaseMatch();
     if (g_gameSettings.controllerMode == 0) {
         G_ScreenSwitch(Menu_ResolveMatchExitScreen(RESULTS_SCREEN_SETUP));

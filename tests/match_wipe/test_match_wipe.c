@@ -208,11 +208,11 @@ int main(void) {
     wipe_at_every_rate();
 
     /* The notice stands in the console of the setup pages, with the arena or the Gauntlet of the match in the lower bay. */
-    s_match.selection = 0;
+    s_match.entry = MATCH_ENTRY_GAUNTLET;
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_GAUNTLET, "a Gauntlet shows its glass");
-    s_match.selection = 3;
+    s_match.entry = MATCH_ENTRY_ARENA + 3;
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "a match shows its arena");
-    s_match.selection = 0;
+    s_match.entry = MATCH_ENTRY_GAUNTLET;
     g_gameSettings.controllerMode = 1;
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_TRIAL, "a trial keeps its fighter, whatever Create Match chose last");
     Menu_SetQuickmatchOptionsTransition(1);

@@ -31,7 +31,7 @@ static const int k_picking[] = {
     MATCH_SCREEN_MULTIPLAYER, HEADCOUNT_SCREEN};
 /* The screens that build from the row the cursor is on, besides the options pages. */
 static const int k_keeping[] = {
-    MATCH_SCREEN_SCENARIO, MATCH_SCREEN_OPTIONS,  PLAYERS_SCREEN_HUB,     PLAYERS_SCREEN_BINDINGS,
+    MATCH_SCREEN_MODE,     MATCH_SCREEN_MAPS,     MATCH_SCREEN_OPTIONS,   PLAYERS_SCREEN_HUB,     PLAYERS_SCREEN_BINDINGS,
     PLAYERS_SCREEN_RESET,  PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_KEYBOARD, PLAYERS_SCREEN_GAMEPAD};
 
 static PauseView g_pause;
@@ -57,11 +57,19 @@ void G_PauseSnapshot(PauseView *view) {
     *view = g_pause;
 }
 
+/** No level is loaded, so every arena has one name here. */
+const char *G_MatchArenaName(int place) {
+    (void)place;
+    return "PROVING GROUNDS";
+}
+
+/** The page has the arenas of the cartridge. */
 int Setup_Prepare(void) {
-    static const int entries[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
     MatchState *match = Match_StateGet();
-    if (match->category >= 0 && match->category < MATCH_CATEGORY_COUNT) {
-        match->map_count = match->map_end = entries[match->category];
+    if (match->mode_count == 0) {
+        match->mode = (MatchMode){.type = 2, .title = "mode_blood_lust", .goal = "mode_blood_lust"};
+        match->mode_count = 7;
+        match->arenas = 36;
     }
     return MOTECH_OK;
 }
@@ -139,9 +147,13 @@ static void pointer(int owner) {
         Test_Check(motech_viewport_fit(w, h, aspect, &fit) == MOTECH_OK,
                    "the picture fits the window");
         for (int i = 0; i < count; ++i) {
+            if (!(rows[i].x1 > rows[i].x0))
+                continue; /* scrolled off its pane, where nobody points */
             const float x = fit.x + 0.5f * (rows[i].x0 + rows[i].x1) * fit.w;
             const float y = fit.y + 0.5f * (rows[i].y0 + rows[i].y1) * fit.h;
+            const bool picks = rows[i].press == MWUI_PRESS_PICKS; /* a map keeps its cursor until the click */
             Test_Check(send(MOTECH_POINTER_MOVE, x, y, w, h) == MOTECH_OK &&
+                           (!picks || (send(MOTECH_POINTER_PRESS, x, y, w, h) == MOTECH_OK && send(MOTECH_POINTER_RELEASE, x, y, w, h) == MOTECH_OK)) &&
                            UI_SceneFocus(layer) == rows[i].id,
                        "a pointer on a row takes the cursor there");
         }
@@ -273,27 +285,19 @@ static void refused_state(void) {
     g_pause = (PauseView){0};
 
     MatchState *match = Match_StateGet();
-    static const int chosen[][2] = {{-1, 0}, {MATCH_CATEGORY_COUNT, 0}, {0, -1}, {0, 17},
-                                    {3, 5},  {INT_MAX, INT_MIN}};
-    for (size_t i = 0; i < sizeof chosen / sizeof chosen[0]; ++i) {
+    static const int strangers[] = {-1, MATCH_ENTRY_ARENA + 36, INT_MIN, INT_MAX};
+    (void)Setup_Prepare();
+    for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; ++i) {
         UI_ScreenReset();
-        match->category = chosen[i][0];
-        match->selection = chosen[i][1];
-        Test_Check(UI_ScreenOpen(MATCH_SCREEN_SCENARIO) == MOTECH_ERR_CONTRACT,
+        match->entry = strangers[i];
+        Test_Check(UI_ScreenOpen(MATCH_SCREEN_MODE) == MOTECH_ERR_CONTRACT && UI_ScreenOpen(MATCH_SCREEN_MAPS) == MOTECH_ERR_CONTRACT,
                    "an arena out of range is refused");
     }
-    static const int last[MATCH_CATEGORY_COUNT] = {16, 10, 6, 4};
-    for (int category = 0; category < MATCH_CATEGORY_COUNT; ++category) {
-        match->category = category;
-        match->selection = last[category];
-        match->map_count = match->map_end = last[category] + 1;
-        const int layer = open_alone(MATCH_SCREEN_SCENARIO);
-        Test_Check(UI_SceneFocus(layer) ==
-                       MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + last[category],
-                   "the chosen arena is under the cursor");
+    for (match->entry = 0; match->entry < MATCH_ENTRY_ARENA + match->arenas; ++match->entry) {
+        const int layer = open_alone(MATCH_SCREEN_MAPS);
+        Test_Check(UI_SceneFocus(layer) == MATCH_ROW_ENTRY + match->entry, "the chosen entry is under the cursor");
     }
-    match->category = 0;
-    match->selection = 0;
+    match->entry = MATCH_ENTRY_ARENA;
     for (int i = 0; i < MATCH_LIMIT_COUNT; ++i)
         match->options.limit_off[i] = 1;
     Test_Check(on_a_row(open_alone(MATCH_SCREEN_OPTIONS)), "every limit off leaves the other rows");
@@ -312,7 +316,7 @@ static Above above_of(const UI_SceneRow *rows, int count, float y) {
     Above above = {0};
     for (int i = 0; i < count; ++i) {
         const float middle = 0.5f * (rows[i].y0 + rows[i].y1);
-        if (middle < y) {
+        if (middle < y && rows[i].kind != MWUI_VIEWPORT) { /* a window of the console stands beside them */
             above.edge = fmaxf(above.edge, rows[i].y1);
             above.middle = fmaxf(above.middle, middle);
         }

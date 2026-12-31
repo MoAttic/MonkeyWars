@@ -349,22 +349,27 @@ static int build_shades(UI_Assets *assets)
 }
 
 /**
- * Decodes the veiled totem and holds it under its key.
+ * Decodes the pictures of the program the menus draw and holds each under its key.
  * @param assets the assets
  * @param vfs the mounted layers, whose picture at its path takes the place of the program's own, or nullptr
  * @return MOTECH_OK or a negative MoTechStatus
  */
-static int hold_totem(UI_Assets *assets, MoTechVfs *vfs)
+static int hold_builtins(UI_Assets *assets, MoTechVfs *vfs)
 {
-    int status;
-    ImageSlot *slot = slot_take(assets, UI_ASSETS_TOTEM_KEY, &status);
-    if (!slot)
-        return status;
-    status = Builtin_ImageLoad(vfs, BUILTIN_TOTEM_PICTURE, &slot->pixels);
-    if (status != MOTECH_OK)
-        return status;
-    slot->image = (MoTechImage){slot->pixels.width, slot->pixels.height, slot->pixels.rgba};
-    assets->image_count++;
+    static const struct {
+        const char *key, *path;
+    } held[] = {{UI_ASSETS_TOTEM_KEY, BUILTIN_TOTEM_PICTURE}, {UI_ASSETS_RANDOM_KEY, BUILTIN_RANDOM_PICTURE}};
+    for (size_t i = 0; i < sizeof held / sizeof held[0]; ++i) {
+        int status;
+        ImageSlot *slot = slot_take(assets, held[i].key, &status);
+        if (!slot)
+            return status;
+        status = Builtin_ImageLoad(vfs, held[i].path, &slot->pixels);
+        if (status != MOTECH_OK)
+            return status;
+        slot->image = (MoTechImage){slot->pixels.width, slot->pixels.height, slot->pixels.rgba};
+        assets->image_count++;
+    }
     return MOTECH_OK;
 }
 
@@ -574,7 +579,7 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
     if (status == MOTECH_OK)
         status = build_shades(assets);
     if (status == MOTECH_OK)
-        status = hold_totem(assets, vfs);
+        status = hold_builtins(assets, vfs);
     if (status != MOTECH_OK) {
         UI_AssetsFree(assets);
         return status;
@@ -642,7 +647,7 @@ int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage 
     if (status == MOTECH_OK)
         status = build_shades(assets);
     if (status == MOTECH_OK)
-        status = hold_totem(assets, nullptr);
+        status = hold_builtins(assets, nullptr);
     if (status != MOTECH_OK) {
         UI_AssetsFree(assets);
         return status;

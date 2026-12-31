@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "../test_menu_steps.h"
+#include "PORT/ARENA_ROTATION.H"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/BOSS_STATE.H"
 #include "COMMON/GAME_SESSION.H"
@@ -39,7 +40,6 @@
 
 extern void G_ResultsFrameTick(double seconds);
 extern void Player_InitializeProfiles(void);
-extern void ScenarioSetup_SetCupCategory(s32 value);
 extern void Achieve_SelectPostResultScreen(void);
 extern void Frontend_InitMatchResultsMenu(void);
 extern s32 Frontend_GetMatchEndReason(void);
@@ -151,7 +151,7 @@ static MwuiAction activate(int id)
 
 static const MwuiAction back = {.kind = MWUI_ACT_BACK};
 
-/* ---- Create Match: one bot dealt for one player, each page's back leads to the one before it, results go to Arena Select */
+/* ---- Create Match: one bot dealt for one player, each page's back leads to the one before it, results go to the mode page */
 
 int Join_CountUsedSlots(void) { return s_dealt_slots; }
 int Join_CountOpenPlayerSlots(void) { return 15; } /* one person at the console */
@@ -168,7 +168,7 @@ static void create_match_one_bot(void)
 {
     reset();
     g_currentResultMode.kind = 2;
-    (void)UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+    (void)UI_ScreenOpen(MATCH_SCREEN_MODE);
     (void)MatchOptions_Open();
     Test_Check(s_dealt_bots == 1, "a single player is dealt one bot");
 }
@@ -191,11 +191,11 @@ static void create_match_arena_back(void)
     Sys_EngineBind(engine);
     reset();
     Match_StateGet()->count = (Headcount){0, 4};
-    (void)UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
-    (void)G_MenuMatchAction(MATCH_SCREEN_SCENARIO, &back);
+    (void)UI_ScreenOpen(MATCH_SCREEN_MODE);
+    (void)G_MenuMatchAction(MATCH_SCREEN_MODE, &back);
     Match_StateGet()->count = (Headcount){1, 3};
     Test_Check(s_setup_releases == 1 && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN,
-               "back releases a lone Arena Select and opens the count of bots alone");
+               "back releases a lone mode page and opens the count of bots alone");
     Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);
 }
@@ -214,10 +214,10 @@ static void create_match_continue(void)
 {
     reset();
     Menu_SetQuickmatchOptionsTransition(0);
-    ScenarioSetup_SetCupCategory(-1);
+    Rotation_End();
     Frontend_ContinueCupOrOpenResults();
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && !s_starts,
-               "Continue after a match set up by hand returns to Arena Select");
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MODE && !s_starts,
+               "Continue after a match set up by hand returns to the mode page");
 }
 
 /* ---- the time limit ends the match, the results record it for Player Stats once, Quit goes to the Main Menu */
@@ -421,7 +421,7 @@ static void boss(int level, int kind)
     motech_engine_destroy(engine);
 }
 
-/* ---- Arena Select: the cursor's row chooses each arena of the cartridge in turn */
+/* ---- Level Select: the cursor's row chooses each arena of the cartridge in turn */
 
 static s32 s_named[64];
 static int s_names;
@@ -440,24 +440,18 @@ static void arena_select(void)
     reset();
     int seen[36] = {0};
     int arenas = 0;
-    for (int category = 0; category < MATCH_CATEGORY_COUNT; ++category) {
-        for (int entry = 0; entry < MATCH_ENTRY_STRIDE; ++entry) {
-            const MwuiAction focus = {.kind = MWUI_ACT_FOCUS, .id = MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + entry};
-            s_names = 0;
-            const int status = G_MenuMatchAction(MATCH_SCREEN_SCENARIO, &focus);
-            if (status != MOTECH_OK) break;
-            Test_Check(Match_StateGet()->category == category && Match_StateGet()->selection == entry,
-                       "the cursor chooses the arena it stands on");
-            if (entry == 0) continue;
-            /* the chosen map is named first, then every map on the page */
-            Test_Check(s_names > 0, "each arena is named");
-            const s32 level = s_named[0];
-            Test_Check(level >= 0 && level < 36 && !seen[level], "each arena of the cartridge once");
-            seen[level] = 1;
-            ++arenas;
-        }
+    Test_Check(Setup_Prepare() == MOTECH_OK, "the first mode has its arenas");
+    for (int entry = MATCH_ENTRY_ARENA; entry < MATCH_ENTRY_ARENA + Match_StateGet()->arenas; ++entry) {
+        const MwuiAction focus = {.kind = MWUI_ACT_FOCUS, .id = MATCH_ROW_ENTRY + entry};
+        s_names = 0;
+        Test_Check(G_MenuMatchAction(MATCH_SCREEN_MAPS, &focus) == MOTECH_OK && Match_StateGet()->entry == entry, "the cursor chooses the arena it stands on");
+        Test_Check(s_names == 1, "which is named");
+        const s32 level = s_named[0];
+        Test_Check(level >= 0 && level < 36 && !seen[level], "each arena of the cartridge once");
+        seen[level] = 1;
+        ++arenas;
     }
-    Test_Check(arenas == 36, "the four heads reach all 36 arenas");
+    Test_Check(arenas == 36, "Blood Lust plays on all 36 arenas");
 }
 
 /* ---- the four bot demo on Hopeless seats four locked bots on that arena */

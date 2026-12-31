@@ -28,6 +28,7 @@
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "MENU/PAUSELOADOUT.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "PORT/ARENA_ROTATION.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/PACK_ARMS.H"
@@ -38,7 +39,6 @@
 #include "SCENE/LEVEL_LIGHT.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
-#include "assets/builtin_art.h"
 #include "assets/pack_additive.h"
 #include "assets/pack_arsenal.h"
 #include "assets/pack_cast.h"
@@ -73,8 +73,6 @@ extern void Frontend_SetPreviewRotation(MenuModelItem *item, CVector3 rotation);
 extern void Frontend_SetPreviewRotationSpeed(MenuModelItem *item, CVector3 speed);
 extern void Preview_DrawMenuModelItem(MenuModelItem *item);
 extern void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t packKey);
-extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
-extern int ScenarioSetup_CategoryToList(int category);
 extern void Pools_ResetActorPools(void *, s32);
 extern void Player_InitializePlayerPool(void *, s32, s32);
 extern s32 Track_RequestTrackByKey(s32);
@@ -85,7 +83,6 @@ extern void Cache_SetResourceActivityState(unsigned int);
 extern void Menu_ReleaseOptionsScene(void);
 extern s32 Cinema_IsSequenceActive(void);
 extern void Menu_SetOptionsSceneSelection(int key);
-extern const Pack_Arena *Setup_PackArena(int index);
 
 /** The degrees a model turns in a built frame. */
 static constexpr f32 MODEL_TURN = 5.0f;
@@ -97,14 +94,11 @@ static const f32 k_item_y[SELECT_CORNERS] = {28.0f, 12.0f, -3.0f, -18.0f};
 /** The angle between the items of two seats, so they do not turn as one. */
 static constexpr f32 ITEM_SEAT_ANGLE = 45.0f;
 
-/** The head of category 0. The heads follow each other in category order. */
+/** The model of Blood Lust. Those of the other modes of the cartridge follow it. */
 static constexpr s32 HEAD_MODEL = 3750;
 static constexpr f32 HEAD_DEPTH = -50.0f;
 static constexpr f32 HEAD_SCALE = 0.018f;
 static constexpr f32 HEAD_Y = 13.0f;
-/** The question mark of the pack arenas beside the heads, its key and its height. */
-static constexpr uint32_t MARK_KEY = GEOMETRY_PACK_KEY + 0x100000u;
-static constexpr f32 MARK_Y = 13.4f;
 /** The lower bay in cells of the menu grid, where the arena shows, and the window in the bar of a trial for two. */
 static const MwuiCells k_arena_bay = CONSOLE_BAY_ARENA, k_arena_bar = CONSOLE_BAR_ARENA;
 /** The camera lens of the arena view, in degrees. */
@@ -127,8 +121,7 @@ static struct ArmsItem {
     s32 weapon; /* 0 before the first one is placed */
 } s_arms[SELECT_CORNERS], s_reward_arms;
 
-static MenuModelItem s_heads[MATCH_CATEGORY_COUNT];
-static MenuModelItem s_mark;
+static MenuModelItem s_heads[MATCH_MODELS];
 
 /**
  * The turning model of a trial reward, as Achieve_ConfigureResultModelPreview places it: the talismans are large, two of
@@ -235,55 +228,20 @@ void Menu_DrawModelIn(MenuModelItem *item, MwuiRect page, float w, float h, uint
     g_selectPreviewState = (R_ModelState){0};
 }
 
-/** Draws the head of each category on the map page. */
-static void draw_heads(void) {
-    uint32_t target_w = 0, target_h = 0;
-
-    Hud_TargetSize(&target_w, &target_h);
-    for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
-        MwuiRect picture;
-        if (UI_MatchHeadPicture(i, (float)target_w, (float)target_h, &picture) == MOTECH_OK) { /* a target with no pixels shows none */
-            Menu_DrawModelIn(&s_heads[i], picture, (float)target_w, (float)target_h, 0, false, false);
-        }
-    }
-}
-
-/** Draws the head of the mode in the upper bay of the match options. */
-static void draw_bay_head(void) {
-    const int head = Match_StateGet()->options.head;
+/**
+ * Draws the model of a mode on a page of the match setup.
+ * @param model The model, -1 for a mode with none, whose page has the faint head.
+ * @param place Finds the picture of the menu camera that stands it on the page.
+ */
+static void draw_head(int model, int (*place_of)(float, float, MwuiRect *)) {
     uint32_t target_w = 0, target_h = 0;
     MwuiRect picture;
 
     Hud_TargetSize(&target_w, &target_h);
-    if (head < 0 || head >= MATCH_CATEGORY_COUNT ||
-        UI_MatchBayHeadPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
-        return; /* the page has the faint head for a mode with none */
+    const bool known = model >= 0 && model < MATCH_MODELS;
+    if (known && place_of((float)target_w, (float)target_h, &picture) == MOTECH_OK) { /* a target with no pixels shows none */
+        Menu_DrawModelIn(&s_heads[model], picture, (float)target_w, (float)target_h, 0, false, false);
     }
-    Menu_DrawModelIn(&s_heads[head], picture, (float)target_w, (float)target_h, 0, false, false);
-}
-
-/** Draws the question mark of the pack arenas, when there are any. It loads on its first draw and again after
- * a live reload released the models. A mod whose mark does not load stops the game. */
-static void draw_mark(void) {
-    uint32_t target_w = 0, target_h = 0;
-    MwuiRect picture;
-
-    if (Match_StateGet()->packs <= 0) {
-        return;
-    }
-    Hud_TargetSize(&target_w, &target_h);
-    if (UI_MatchMarkPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
-        return; /* a target with no pixels shows no mark */
-    }
-    if (!Geometry_ModelHeld(MARK_KEY)) {
-        Pack_Model model;
-        const int status = Builtin_ModelLoad(Geometry_ModelsVfs(), BUILTIN_MARK_MODEL, &model);
-        if (status != MOTECH_OK) {
-            G_Fatal("Menu: %s does not load, status %d", BUILTIN_MARK_MODEL, status);
-        }
-        Geometry_ModelAdopt(MARK_KEY, R_ModelRegister(&model), &model);
-    }
-    Menu_DrawModelIn(&s_mark, picture, (float)target_w, (float)target_h, MARK_KEY, false, false);
 }
 
 /**
@@ -448,10 +406,10 @@ static void draw_bag_items(void) {
 /**
  * Tells whether a screen is a page of the match setup.
  * @param owner The screen.
- * @return True for the arena page, the mode page and the match options.
+ * @return True for the mode page, the map page and the match options.
  */
 static bool setup_page(int owner) {
-    return owner == MATCH_SCREEN_SCENARIO || owner == MATCH_SCREEN_MODES || owner == MATCH_SCREEN_OPTIONS;
+    return owner == MATCH_SCREEN_MODE || owner == MATCH_SCREEN_MAPS || owner == MATCH_SCREEN_OPTIONS;
 }
 
 /**
@@ -481,10 +439,9 @@ void Menu_DrawModels(void) {
         return;
     }
     if (top == MATCH_SCREEN_OPTIONS) {
-        draw_bay_head();
-    } else if (top == MATCH_SCREEN_SCENARIO) {
-        draw_heads();
-        draw_mark();
+        draw_head(Match_StateGet()->options.model, UI_MatchBayHeadPicture);
+    } else if (top == MATCH_SCREEN_MODE) {
+        draw_head(Match_StateGet()->mode.model, UI_MatchHeadPicture);
     }
 }
 
@@ -517,7 +474,7 @@ static void place_view(void) {
                        (int)(bay.x0 * to_x + 0.5f), (int)(bay.y0 * to_y + 0.5f));
 }
 
-/** Follows a window that got another size: the arena view goes back over its bay, and the map page writes its maps as large as fits. */
+/** Follows a window that got another size: the arena view goes back over its bay, and the map page spreads its arenas over the glass. */
 static void follow_window(void) {
     static uint32_t last_w, last_h;
     uint32_t target_w = 0, target_h = 0;
@@ -532,8 +489,8 @@ static void follow_window(void) {
     if (shown && moved) {
         place_view();
     }
-    if (resized && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO) {
-        const int status = UI_ScreenRefresh(MATCH_SCREEN_SCENARIO);
+    if (resized && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MAPS) {
+        const int status = UI_ScreenRefresh(MATCH_SCREEN_MAPS);
         if (status != MOTECH_OK) {
             G_Fatal("the map page does not build again: %s", motech_status_name(status));
         }
@@ -563,10 +520,9 @@ static void step_arena_bay(int level, bool ready) {
 /** Opens the scene of the arena view: the heads in place, the camera over the lower bay and one actor pool on the idle track. The one
  * who sees the arena is in play whether or not seat 1 is taken, as a page may show it before anybody has a seat. */
 static void open_view(void) {
-    for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
+    for (int i = 0; i < MATCH_MODELS; i++) {
         place(&s_heads[i], HEAD_MODEL + i, HEAD_SCALE, (CVector3){0.0f, HEAD_Y, HEAD_DEPTH}, 0.0f);
     }
-    place(&s_mark, 0, HEAD_SCALE, (CVector3){0.0f, MARK_Y, HEAD_DEPTH}, 0.0f);
     Cinema_SetLoopMode(1);
     Cinema_SetResponse(ARENA_LENS);
     place_view();
@@ -739,11 +695,10 @@ static void show_fighters(void) {
  * @param framed True under the options over the mission tree.
  * @param tree True on the mission tree.
  * @param notice True under the match start notice of a trial.
- * @return The level, or -1 for a page that shows none, as a Gauntlet. The options and the notice of a trial for two have no window on
+ * @return The level, or -1 for a page that shows none, as RANDOM and a Gauntlet. The options and the notice of a trial for two have no window on
  *         it and keep it loaded behind them, since the fighters in their bays leave with it.
  */
 static int view_level(bool framed, bool tree, bool notice) {
-    const MatchState *match = Match_StateGet();
     if (page_on_show() == HONORS_OWNER_CAREER) {
         return -1;
     }
@@ -760,10 +715,7 @@ static int view_level(bool framed, bool tree, bool notice) {
     if (tree) {
         return g_trialCatalogue.selection;
     }
-    if (match->selection == 0 || match->category == MATCH_CATEGORY_PACK) {
-        return -1; /* a pack arena shows its plan, it has no camera track */
-    }
-    return ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(match->category), match->selection);
+    return Match_StateGet()->level; /* a pack arena shows its plan, it has no camera track */
 }
 
 /**
@@ -879,13 +831,13 @@ void Menu_DropPlan(void) {
  */
 static void step_plan(int top) {
     MatchState *match = Match_StateGet();
-    if (match->category != MATCH_CATEGORY_PACK || match->plan[0] != '\0') {
+    if (!match->packed || match->plan[0] != '\0') {
         s_plan_level = 0;
         return;
     }
-    const Pack_Arena *arena = Setup_PackArena(match->selection - 1);
+    const Pack_Arena *arena = Arenas_Pack(match->mode.type, match->entry - MATCH_ENTRY_ARENA);
     if (!arena) {
-        G_Fatal("the arena page names pack arena %d, which is not installed", match->selection);
+        G_Fatal("the map page names pack arena %d, which is not installed", match->entry);
     }
     struct Plan *plan = plan_of(arena->level);
     if (!plan) {
@@ -917,10 +869,10 @@ static void step_plan(int top) {
 
 bool Menu_ArenaShown(void) {
     const MatchState *match = Match_StateGet();
-    if (match->category == MATCH_CATEGORY_PACK) {
+    if (match->packed) {
         return match->plan[0] != '\0';
     }
-    if (match->selection == 0) {
+    if (match->level < 0) {
         return true;
     }
     return s_view_level == view_level(false, false, false) && s_arena_bay.phase == MOTECH_BAY_LIVE;

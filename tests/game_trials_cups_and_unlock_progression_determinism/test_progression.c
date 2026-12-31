@@ -155,7 +155,7 @@ static void check_cups(void) {
         Com_RngReseed(UINT64_C(0x1234) + (uint64_t)cup);
         Test_Check(ScenarioSetup_GetCategoryEntryCount(cup) == entries[cup], "the cup length");
         bool seen[TRIALS] = {false};
-        /* The arenas the list entries of the cup name, which the stage draws must cover. */
+        /* The arenas the list entries of the cup name, which its Gauntlet must cover. */
         bool named[TRIALS] = {false};
         for (int entry = 1; entry < entries[cup]; entry++) {
             const s32 arena = ScenarioSetup_ResolveArenaFromSelection(cup, entry);
@@ -166,41 +166,30 @@ static void check_cups(void) {
         Test_Check(ScenarioSetup_ResolveArenaFromSelection(cup, 0) ==
                        ScenarioSetup_ResolveArenaFromSelection(cup, 1),
                    "the cup entry shows its first arena");
-        ScenarioSetup_SetCupCategory(cup);
-        ScenarioSetup_ClearFlagBits();
-        ScenarioSetup_SetCupStageCount(0);
-        Test_Check(ScenarioSetup_IsCupSelected() == 1 && ScenarioSetup_IsCupComplete() == 0,
-                   "a new cup is not over");
+        stages_total += entries[cup] - 1;
+        Rotation_Start(ROTATION_GAUNTLET, cup);
 
-        /* The first stage opens with the setup, the rest each follow a finished match. */
-        Test_Check(ScenarioSetup_StartRandomCupStage() == 1, "the first stage");
-        for (int stage = 1; stage < entries[cup]; stage++) {
-            Test_Check(g_scenarioCupProgress.stages == stage, "the stages are counted");
-            Test_Check(g_selectedLevelId >= 0 && g_selectedLevelId < TRIALS &&
-                           !seen[g_selectedLevelId],
-                       "a cup never repeats an arena");
+        /* The first arena opens with the setup, the rest each follow a finished match. */
+        const int arenas = Arenas_Count(cup);
+        Test_Check(Rotation_Next(), "the first arena");
+        for (int stage = 1; stage <= arenas; stage++) {
+            Test_Check(g_selectedLevelId >= 0 && g_selectedLevelId < TRIALS && !seen[g_selectedLevelId], "a Gauntlet never repeats an arena");
             seen[g_selectedLevelId] = true;
-            Test_Check(ScenarioSetup_IsCupComplete() == (stage == entries[cup] - 1),
-                       "over at last");
             Fixture_ClearScreens();
             Frontend_ContinueCupOrOpenResults();
-            if (stage + 1 < entries[cup]) {
-                Test_Check(Fixture_MatchStarts() == 1, "the next stage starts");
+            if (stage < arenas) {
+                Test_Check(Fixture_MatchStarts() == 1, "the next arena starts");
             } else {
-                Test_Check(Fixture_MatchStarts() == 0 && Fixture_TopScreen() >= 0,
-                           "the finished cup leaves for the setup");
+                Test_Check(Fixture_MatchStarts() == 0 && Fixture_TopScreen() >= 0, "the finished Gauntlet leaves for the setup");
             }
         }
-        Test_Check(memcmp(seen, named, sizeof seen) == 0, "a full cup plays every arena it names");
-        Test_Check(ScenarioSetup_StartRandomCupStage() == 0, "a finished cup draws no stage");
-        stages_total += g_scenarioCupProgress.stages;
+        for (int arena = 0; arena < TRIALS; arena++) {
+            Test_Check(!named[arena] || seen[arena], "it plays every arena the list of its type names");
+        }
+        Test_Check(!Rotation_Next(), "a finished Gauntlet draws no arena");
     }
-    Test_Check(stages_total == 4 + 6 + 16 + 10, "the four ladders hold thirty six stages");
-
-    ScenarioSetup_SetCupCategory(-1);
-    Test_Check(ScenarioSetup_IsCupSelected() == 0 && ScenarioSetup_IsCupComplete() == 1 &&
-                   ScenarioSetup_StartRandomCupStage() == 0,
-               "no cup draws no stage");
+    Test_Check(stages_total == 4 + 6 + 16 + 10, "the four lists hold thirty six arenas");
+    Rotation_End();
     Test_Check(ScenarioSetup_ResolveArenaFromSelection(CUPS, 1) == 0 &&
                    ScenarioSetup_ResolveArenaFromSelection(0, 5) == 0,
                "an unknown cup or entry names no arena");

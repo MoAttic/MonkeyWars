@@ -26,43 +26,35 @@ int PlayerCount_Begin(Headcount count);
 void MatchOptions_DealBots(int bots);
 
 /**
- * Applies the chosen category and arena to the match that starts next. Entry 0 of a category starts a cup of random
- * stages and draws its first one, any other entry selects its own arena and no cup.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID when the scenario screen prepared no choice or the cup has no stage.
+ * Applies the chosen mode and entry to the match that starts next. RANDOM and GAUNTLET start a rotation at its first arena, any
+ * other entry selects its own arena and ends the rotation.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when no page prepared a choice or the mode has no such arena.
  */
 int Setup_Confirm(void);
 
-/** Forgets the arena catalogue sizes so the next visit prepares them again. */
+/** Forgets the choice, so the next visit starts on Blood Lust and its first arena. */
 void Setup_Release(void);
 
 /**
- * Sets the match to the entry a row of the scenario screen stands for, names it and refreshes the screen.
- * @param row MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + entry.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a row that is no entry or a level with no name, or the refusal of the refresh.
- */
-int Setup_Choose(int row);
-
-/**
- * Turns the mode of the scenario screen to the next one, around both ends: the four heads, every mode that needs nothing but places
- * to start from, and the pack arenas while there are any. Its maps follow it.
+ * Turns the mode to the next one, around both ends. The arena stays where the next mode plays on it too.
  * @param delta Below zero turns back, any other value turns forward.
- * @return MOTECH_OK or a negative MoTechStatus code.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a level with no name, or the refusal of the refresh of the mode page.
  */
 int Setup_TurnMode(int delta);
 
 /**
- * Sets the scenario screen to the mode of a head.
- * @param row MATCH_ROW_HEAD + a category, or + MATCH_CATEGORY_PACK.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a row that is no head on show, or the refusal of the refresh.
+ * Turns the mode between free for all and teams. A mode that plays one of them alone stays as it is.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a level with no name, or the refusal of the refresh of the mode page.
  */
-int Setup_ChooseHead(int row);
+int Setup_TurnSides(void);
 
 /**
- * Sets the match to a mode of the mode page and refreshes the page.
- * @param row MATCH_ROW_KIND + the place of the mode.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a row that is no mode of the arena, or the refusal of the refresh.
+ * Sets the match to the entry a row of the map page stands for.
+ * @param row MATCH_ROW_ENTRY + the entry.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a row that is no entry of the mode or a level with no name, or the refusal of the
+ *         refresh of the map page.
  */
-int Setup_ChooseKind(int row);
+int Setup_Choose(int row);
 
 /**
  * Reads the rules of the mode into the shared state and opens the match options screen. The bots stay as character select left them.

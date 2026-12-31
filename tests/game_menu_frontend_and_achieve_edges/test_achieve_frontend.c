@@ -3,6 +3,7 @@
  * statistics and the match setup actions, each with ids, counts and texts at and past their limits.
  */
 #include "../test_text.h"
+#include "PORT/ARENA_ROTATION.H"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/CONTROL.H"
 #include "COMMON/GAME_SESSION.H"
@@ -35,14 +36,7 @@ extern void Random_ReplaceTextOccurrences(char *text, char *find, char *replacem
 extern void Random_BeginMatch(bool teams, bool by_frags);
 extern s32 Random_ChooseRandomCharacter(void);
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
-extern int ScenarioSetup_CategoryToList(int category);
 extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
-extern void ScenarioSetup_SetCupCategory(s32 value);
-extern void ScenarioSetup_SetCupStageCount(s32 value);
-extern s32 ScenarioSetup_IsCupSelected(void);
-extern s32 ScenarioSetup_IsCupComplete(void);
-extern void ScenarioSetup_ClearFlagBits(void);
-extern s32 ScenarioSetup_StartRandomCupStage(void);
 extern int G_MenuMatchAction(int owner, const MwuiAction *action);
 extern int PlayerCount_Begin(Headcount count);
 extern int MatchOptions_Step(int row, int delta);
@@ -184,8 +178,6 @@ static void check_cups(void) {
     for (size_t i = 0; i < HOSTILE; i++) {
         const s32 bad = k_hostile[i];
         Test_Check(ScenarioSetup_GetCategoryEntryCount(bad) == 0, "no list past the four");
-        Test_Check(ScenarioSetup_CategoryToList(bad) == 0,
-                   "an unknown category takes the first list");
         Test_Check(ScenarioSetup_ResolveArenaFromSelection(bad, 1) == 0,
                    "no arena for an unknown cup");
         Test_Check(ScenarioSetup_ResolveArenaFromSelection(0, bad) == 0,
@@ -199,35 +191,22 @@ static void check_cups(void) {
                    "entry zero reads as entry one");
     }
 
-    ScenarioSetup_SetCupCategory(-1);
-    Test_Check(!ScenarioSetup_IsCupSelected() && ScenarioSetup_IsCupComplete() == 1,
-               "no cup is a finished cup");
-    Test_Check(ScenarioSetup_StartRandomCupStage() == 0, "no cup draws no stage");
-    ScenarioSetup_SetCupCategory(INT_MIN);
-    Test_Check(ScenarioSetup_IsCupSelected() && ScenarioSetup_IsCupComplete() == 1,
-               "a negative cup is finished");
-    ScenarioSetup_SetCupCategory(INT_MAX);
-    ScenarioSetup_SetCupStageCount(INT_MIN);
-    Test_Check(ScenarioSetup_StartRandomCupStage() == 0, "a cup past the four draws no stage");
-
-    for (int cup = 0; cup < 4; cup++) {
-        ScenarioSetup_SetCupCategory(cup);
-        ScenarioSetup_SetCupStageCount(INT_MAX);
-        Test_Check(ScenarioSetup_IsCupComplete() == 1 && ScenarioSetup_StartRandomCupStage() == 0,
-                   "a stage count past the cup ends it");
-        ScenarioSetup_SetCupStageCount(0);
-        ScenarioSetup_ClearFlagBits();
+    Rotation_End();
+    Test_Check(!Rotation_Runs() && !Rotation_Next(), "no rotation draws no arena");
+    for (int type = 0; type < 4; type++) {
+        const int arenas = Arenas_Count(type);
+        s32 drawn[40];
         int stages = 0;
-        s32 drawn[17];
-        while (stages <= counts[cup] && ScenarioSetup_StartRandomCupStage() != 0) {
-            stages++;
-            for (int earlier = 0; earlier < stages - 1; earlier++) {
-                Test_Check(drawn[earlier] != g_selectedLevelId, "no arena is drawn twice");
+        Rotation_Start(ROTATION_GAUNTLET, type);
+        while (stages < arenas && Rotation_Next()) {
+            for (int earlier = 0; earlier < stages; earlier++) {
+                Test_Check(drawn[earlier] != g_selectedLevelId, "no arena comes twice");
             }
-            drawn[stages - 1] = g_selectedLevelId;
+            drawn[stages++] = g_selectedLevelId;
         }
-        Test_Check(stages == counts[cup] - 1, "a cup plays each of its stages once");
+        Test_Check(stages == arenas && !Rotation_Next(), "a Gauntlet plays each of its arenas once");
     }
+    Rotation_End();
 }
 
 static void check_match_starts(void) {
@@ -387,7 +366,7 @@ static void check_match_actions(void) {
 
     reset();
     Setup_Release();
-    Test_Check(G_MenuMatchAction(MATCH_SCREEN_SCENARIO, NULL) == MOTECH_ERR_INVALID, "no action");
+    Test_Check(G_MenuMatchAction(MATCH_SCREEN_MAPS, NULL) == MOTECH_ERR_INVALID, "no action");
     MwuiAction action = {.kind = MWUI_ACT_ACTIVATE};
     for (size_t i = 0; i < HOSTILE; i++) {
         Test_Check(G_MenuMatchAction(k_hostile[i], &action) == MOTECH_ERR_NOT_FOUND &&
@@ -406,14 +385,13 @@ static void check_match_actions(void) {
     }
     for (int below = -1; below < MATCH_ROW_ENTRY; below += 50) {
         action = (MwuiAction){.kind = MWUI_ACT_FOCUS, .id = below};
-        Test_Check(G_MenuMatchAction(MATCH_SCREEN_SCENARIO, &action) == MOTECH_OK,
+        Test_Check(G_MenuMatchAction(MATCH_SCREEN_MAPS, &action) == MOTECH_ERR_NOT_FOUND,
                    "a focus off the arenas");
         Test_Check(Setup_Choose(below) == MOTECH_ERR_NOT_FOUND,
                    "a row below the arenas is no arena");
     }
-    Test_Check(Setup_Choose(MATCH_ROW_ENTRY + MATCH_CATEGORY_COUNT * MATCH_ENTRY_STRIDE) ==
-                       MOTECH_ERR_NOT_FOUND &&
-                   Setup_Choose(MATCH_ROW_ENTRY + MATCH_ENTRY_STRIDE - 1) == MOTECH_ERR_NOT_FOUND &&
+    Test_Check(Setup_Choose(MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + 1000) == MOTECH_ERR_NOT_FOUND &&
+                   Setup_Choose(INT_MIN) == MOTECH_ERR_NOT_FOUND &&
                    Setup_Choose(INT_MAX) == MOTECH_ERR_NOT_FOUND,
                "a row past the arenas is no arena");
     Test_Check(Setup_Confirm() == MOTECH_ERR_INVALID, "nothing was prepared to confirm");

@@ -84,7 +84,7 @@ int PlayerCount_Begin(Headcount count) {
     clear_seats();
     MatchOptions_DealBots(count.bots);
     G_TeamsClear();
-    G_FrontendSetModeOne(2); /* the map page stands on its own */
+    G_FrontendSetModeOne(2); /* the mode page stands on its own */
     return MOTECH_OK;
 }
 
@@ -95,9 +95,7 @@ int PlayerCount_Begin(Headcount count) {
  * @return The teams.
  */
 static int team_choices(int fighters) {
-    const MatchState *state = Match_StateGet();
-    const bool listed = state->category == MATCH_CATEGORY_PACK && state->kind[state->kind_chosen].type >= MODES_KIND_FIRST;
-    const bool own = state->extra.title || listed;
+    const bool own = Match_StateGet()->mode.type >= MODES_KIND_FIRST;
     return own && fighters > TEAM_LOOK_CARTRIDGE ? fighters : TEAM_LOOK_CARTRIDGE;
 }
 
@@ -190,7 +188,7 @@ int G_MenuOpenCharacterSelect(void) {
     if (match) {
         seat_bots(menu, players);
     }
-    menu->teams = match && Match_HasSides(Match_StateGet()) ? team_choices(fighters) : 0;
+    menu->teams = match && Match_StateGet()->mode.sides ? team_choices(fighters) : 0;
     const int stood = stand_fighters(menu);
     if (stood != MOTECH_OK) {
         Cache_FreeMemory(menu);

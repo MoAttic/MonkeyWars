@@ -17,6 +17,7 @@
 #include "motech/achievement.h"
 #include "motech/fs.h"
 #include "qcommon/com_seat.h"
+#include "ui/screens/match_ids.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -67,6 +68,14 @@ void Awards_Report(int player, const char *game, const char *counter, uint32_t v
 
 /** Reports the finished match for every human in it, adds it to their career counters and gives the results screen the badges it brought. */
 void Awards_MatchEnd(void);
+
+/**
+ * Reads what a player has done in a mode since this build counts it. A player with no profile has done nothing.
+ * @param player The player, 0 to AWARDS_PLAYERS minus one.
+ * @param type The match type, or the kind of a mode of code/modes. Blood Lust and Team Blood Lust are one mode here.
+ * @param out Receives it.
+ */
+void Awards_ModeRecord(int player, int type, MatchRecord *out);
 
 /**
  * The trophy rule of Rage Wars. It reads the profile record of the cartridge and writes nothing to it.

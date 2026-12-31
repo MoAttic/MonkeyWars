@@ -13,7 +13,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/RUNNER_MATCH.H"
-#include "PORT/TEAM_ASSIGN.H"
 #include "TYPES.H"
 #include "modes/modes.h"
 #include "motech/gamemode.h"
@@ -22,27 +21,12 @@
 #include "ui/ui_screen.h"
 
 extern LevelGoal g_currentResultMode;
-extern int ScenarioSetup_CategoryToList(int category);
 extern s32 Join_GetJoinRequestRank(void);
 extern void Join_ResetJoinRequestEntries(void);
 extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
 
 /** The match types, as the result mode numbers them. */
 enum { MATCH_TYPE_CAPTURE_THE_FLAG = 0, MATCH_TYPE_FRAG_TAG = 1, MATCH_TYPE_BLOOD_LUST = 2, MATCH_TYPE_TEAM_BLOOD_LUST = 3 };
-
-/**
- * Finds the head of the map page that stands for a match type.
- * @param type The match type.
- * @return Its category, or -1 for a mode past the four.
- */
-static int type_head(int type) {
-    for (int category = 0; category < MATCH_CATEGORY_COUNT; category++) {
-        if (ScenarioSetup_CategoryToList(category) == type) {
-            return category;
-        }
-    }
-    return -1;
-}
 
 /**
  * Finds the game setting a limit is kept in.
@@ -113,11 +97,11 @@ static void read_rules(MatchOptions *options) {
         options->rule[i] = ruled ? mode->rules[i].label : nullptr;
         options->rule_kind[i] = ruled ? mode->rules[i].kind : 0;
     }
-    const bool sides = Match_HasSides(Match_StateGet());
+    const MatchMode *chosen = &Match_StateGet()->mode;
+    const bool sides = chosen->sides;
     options->mode = mode ? mode->title : ModeTypeTitle(type);
     options->teamed = mode && sides;
-    options->head = type_head(type);
-    options->one_holds_all = sides && G_TeamsOneHoldsAll();
+    options->model = chosen->model;
     options->friend_off = !sides;
     options->kill_friend = g_gameSettings.multiplayerRuleBytes[0] != 0;
 }

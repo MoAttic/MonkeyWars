@@ -29,7 +29,6 @@ struct CompactOptionsCommitContext {
 };
 
 
-extern s32 ScenarioSetup_IsCupSelected(void);
 enum MatchEnd {
     MATCH_END_TIME_UP,
     MATCH_END_SCORE_LIMIT,

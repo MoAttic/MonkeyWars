@@ -183,8 +183,8 @@ static void check_join_requests(void) {
                    "no such model");
 
         Join_ResetJoinRequestEntries();
-        Test_Check(Join_SeatBot(value, 0, 0) == MOTECH_ERR_INVALID && Join_SeatBot(1, 0, value) == MOTECH_ERR_INVALID &&
-                       Join_SeatBot(1, value, 0) == MOTECH_ERR_INVALID && !Join_PlaysTier(value, 0) && !Join_PlaysTier(0, value),
+        Test_Check(Join_SeatBot(value, 0, 0, 0) == MOTECH_ERR_INVALID && Join_SeatBot(1, 0, value, 0) == MOTECH_ERR_INVALID &&
+                       Join_SeatBot(1, value, 0, 0) == MOTECH_ERR_INVALID && !Join_PlaysTier(value, 0) && !Join_PlaysTier(0, value),
                    "no such request, tier or character");
         Test_Check(Join_CountUsedSlots() == 0, "a refused bot is not seated");
 
@@ -202,7 +202,7 @@ static void check_join_requests(void) {
     for (int tier = 0; tier < 3; tier++) {
         for (s32 id = 0; id < 19; id++) {
             const bool plays = Join_PlaysTier(id, tier);
-            Test_Check((Join_SeatBot(2, id, tier) == MOTECH_OK) == plays, "a bot takes the characters of its tier");
+            Test_Check((Join_SeatBot(2, id, tier, 0) == MOTECH_OK) == plays, "a bot takes the characters of its tier");
             Test_Check(!plays || (g_joinRequestEntries[2].id == id && g_joinRequestEntries[2].variant == tier &&
                                   memchr(g_joinRequestEntries[2].name, 0, sizeof g_joinRequestEntries[2].name)),
                        "and the name the tier gives it");

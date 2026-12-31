@@ -91,7 +91,14 @@ void G_SelectSnapshot(int owner, UI_SelectState *state) {
     memset(state, 0, sizeof *state);
 }
 
+/** No level is loaded, so every arena has one name here. */
+const char *G_MatchArenaName(int place) {
+    (void)place;
+    return "PROVING GROUNDS";
+}
+
 int Setup_Prepare(void) {
+    *Match_StateGet() = (MatchState){.mode = {.type = 2, .title = "mode_blood_lust", .goal = "mode_blood_lust"}, .mode_count = 7, .arenas = 36};
     return MOTECH_OK;
 }
 
@@ -430,7 +437,7 @@ static void check_steel_lands(void) {
     UI_ScreenReset();
     UI_SceneClearAll();
     listen();
-    Test_Check(UI_ScreenOpen(MATCH_SCREEN_SCENARIO) == MOTECH_OK && HEARD(3704, 3705), "the arena page slides in and lands");
+    Test_Check(UI_ScreenOpen(MATCH_SCREEN_MAPS) == MOTECH_OK && HEARD(3704, 3705), "the map page slides in and lands");
     Test_Check(s_heard.tick[0] == 0 && s_heard.tick[1] == STEPS_DOORS_IN - 1 && s_heard.tick[1] == 4,
                "it lands on the tick its doors shut, four ticks after they start");
     Test_Check(s_static.count == MWUI_FLICKER_LAND_DIPS - 1 && s_static.tick[0] > s_heard.tick[1] &&
@@ -504,7 +511,7 @@ static void check_rows_sound_apart(void) {
     stand_quiet(MATCH_SCREEN_OPTIONS);
     UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_TURN);
     Test_Check(HEARD(3713), "a turned value has a sound of its own");
-    stand_quiet(MATCH_SCREEN_SCENARIO);
+    stand_quiet(MATCH_SCREEN_MAPS);
     UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_STRAP);
     Test_Check(HEARD(3708), "so has the strap");
     listen();
@@ -516,14 +523,14 @@ static void check_rows_sound_apart(void) {
 }
 
 static void check_same_frame(void) {
-    stand(MATCH_SCREEN_SCENARIO);
+    stand(MATCH_SCREEN_MAPS);
     Test_Check(UI_ScreenOpen(MATCH_SCREEN_OPTIONS) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU),
                "a page opened over a page of the same console stands at once");
     Test_Check(UI_ScreenClose(MATCH_SCREEN_OPTIONS) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU),
                "and going back stands at once");
 
-    stand(MATCH_SCREEN_SCENARIO);
-    Test_Check(UI_ScreenClose(MATCH_SCREEN_SCENARIO) == MOTECH_OK && UI_ScreenOpen(MATCH_SCREEN_OPTIONS) == MOTECH_OK &&
+    stand(MATCH_SCREEN_MAPS);
+    Test_Check(UI_ScreenClose(MATCH_SCREEN_MAPS) == MOTECH_OK && UI_ScreenOpen(MATCH_SCREEN_OPTIONS) == MOTECH_OK &&
                    UI_SceneSettled(UI_LAYER_MENU),
                "leaving one page of a console for another never parts its doors");
 
@@ -636,9 +643,9 @@ static void check_exit_whoosh(void) {
         uint32_t in[2];
     } ways[] = {
         {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, TITLE_OWNER_MAIN, {3703}},
-        {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, MATCH_SCREEN_SCENARIO, {3704, 3705}},
+        {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, MATCH_SCREEN_MODE, {3704, 3705}},
         {RESULTS_OWNER_RESULTS, -1, PAUSE_SCREEN_START, {3703}},
-        {RESULTS_OWNER_RESULTS, -1, MATCH_SCREEN_SCENARIO, {3704, 3705}},
+        {RESULTS_OWNER_RESULTS, -1, MATCH_SCREEN_MODE, {3704, 3705}},
     };
     s_notice = PAUSE_NOTICE_BOX;
     for (size_t i = 0; i < sizeof ways / sizeof ways[0]; i++) {

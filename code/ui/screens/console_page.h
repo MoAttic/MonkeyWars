@@ -130,14 +130,8 @@ static inline int PageRingAlpha(int ring, int full) {
     return alpha > 1 ? alpha : 1;
 }
 
-/** The alphas of the veiled totems past the heads of the map page, the nearest first: 26, 16 and 9 in 100. */
-static const int k_page_totem_alpha[] = {66, 41, 23};
-
-/** The veiled totems of a page with no pack arena. */
-enum { PAGE_TOTEMS = (int)(sizeof k_page_totem_alpha / sizeof k_page_totem_alpha[0]) };
-
-/** The square of a totem in cells and the row of its top edge. */
-static const float k_page_totem_side = 34.0f, k_page_totem_top = 21.5f;
+/** The square in cells of the totem that stands for a mode with no model, in a bay. */
+static const float k_page_totem_side = 34.0f;
 
 /** Words of the thin font from one of its banks. */
 #define PAGE_WORDS(key, bank_of_font, place, bx, by, bw, bh)                                                            \
@@ -189,7 +183,7 @@ static inline const char *PageStrapCap(void) {
 #define PAGE_SETUP_CONSOLE(left)                                                                                        \
     PAGE_SETUP_GLASS, {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(left)}, PAGE_CONSOLE_BAR
 
-/** The root of every page in the setup console: Arena Select, Match Options, the bot configuration, the match start notice, the
+/** The root of every page in the setup console: the mode, the map, Match Options, the bot configuration, the match start notice, the
  * mission tree and the options over a match or over the tree. It is black above and under its glass, and the rock stands behind
  * the glass alone, so nothing behind the menu shows past it. Takes the children, as MWUI_CHILDREN or by hand. */
 #define PAGE_SETUP_ROOT(...)                                                                                            \

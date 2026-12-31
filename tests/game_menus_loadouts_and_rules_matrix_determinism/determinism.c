@@ -22,7 +22,7 @@ static const s32 SCREEN_SIZES[][2] = {{284, 222}, {480, 360}, {480, 240}};
 typedef struct Input {
     s32 screen, hz;
     uint32_t seed;
-    int humans, bots, skill, category, entry, time_limit;
+    int humans, bots, skill, type, entry, time_limit;
 } Input;
 
 static uint64_t s_digest;
@@ -55,9 +55,7 @@ static void mix_match(void) {
     mix_int(g_selectedLevelId);
     mix_int(g_currentResultMode.kind);
     mix_int(g_currentResultMode.goal);
-    mix_int(g_scenarioCupProgress.index);
-    mix_int(g_scenarioCupProgress.stages);
-    mix(g_scenarioCupProgress.played, sizeof g_scenarioCupProgress.played);
+    mix_int(Rotation_Runs());
     for (int i = 0; i < SEATS; i++) {
         const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
         mix_int(seat->enabled);
@@ -100,7 +98,7 @@ static uint64_t run(const Input *in, int fill) {
     }
     g_seen.stack_depth = 0;
     g_gameSettings.laps = (s8)in->time_limit;
-    Harness_OpenOptions(in->category, in->entry);
+    Harness_OpenOptions(in->type, in->entry);
     Harness_ChooseBots(in->bots, in->skill);
     Test_Check(Harness_Match(MATCH_SCREEN_OPTIONS, MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0) ==
                        MOTECH_OK &&
@@ -139,8 +137,8 @@ void Determinism_Run(void) {
                                .humans = 1,
                                .bots = 3,
                                .skill = 4,
-                               .category = 0,
-                               .entry = 1,
+                               .type = MODES_KIND_BLOOD_LUST,
+                               .entry = MATCH_ENTRY_ARENA,
                                .time_limit = 10};
     enum { SCREENS = 3, RATES = 4, CHANGES = 7 };
     uint64_t digests[SCREENS * RATES + CHANGES];
@@ -161,8 +159,8 @@ void Determinism_Run(void) {
     changed[1].bots = 2;
     changed[2].bots = 2;
     changed[3].skill = 0;
-    changed[4].category = 1;
-    changed[5].entry = 0;
+    changed[4].type = MODES_KIND_TEAM_BLOOD_LUST;
+    changed[5].entry = MATCH_ENTRY_GAUNTLET;
     changed[6].time_limit = 11;
     for (int i = 0; i < CHANGES; i++) {
         digests[count++] = agreed(&changed[i]);

@@ -1254,12 +1254,13 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     return MOTECH_OK;
 }
 
-/** No level is loaded, so the maps of a mode have no names here. */
+/** No level is loaded, so the page has the arenas of the cartridge with no names. */
 int Setup_Prepare(void) {
-    static const int entries[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
     MatchState *match = Match_StateGet();
-    if (match->category >= 0 && match->category < MATCH_CATEGORY_COUNT) {
-        match->map_count = match->map_end = entries[match->category];
+    if (match->mode_count == 0) {
+        match->mode = (MatchMode){.type = 2, .title = "mode_blood_lust", .goal = "mode_blood_lust"};
+        match->mode_count = 7;
+        match->arenas = 36;
     }
     return MOTECH_OK;
 }

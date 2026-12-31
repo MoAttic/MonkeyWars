@@ -17,6 +17,8 @@
 #define BUILTIN_MARK_PICTURE "textures/ui/mystic_qmark.png"
 /** The pack path of the veiled totem. */
 #define BUILTIN_TOTEM_PICTURE "textures/ui/unexcavated_2_veiled_totem.png"
+/** The pack path of the flat question mark of a random arena on a map. */
+#define BUILTIN_RANDOM_PICTURE "textures/ui/random_mark.png"
 /** The pack paths of what the cut of a split fighter shows: flesh round a bone, the inside of a machine and embers. */
 #define BUILTIN_FLESH_PICTURE "textures/gibs/flesh.png"
 #define BUILTIN_METAL_PICTURE "textures/gibs/metal.png"

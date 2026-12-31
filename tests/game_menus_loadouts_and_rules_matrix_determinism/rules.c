@@ -8,9 +8,8 @@
 
 #include "harness.h"
 
-/** The match types of the result mode, and the arena category that sets each. */
+/** The match types of the result mode. */
 enum { TYPE_FLAG, TYPE_TAG, TYPE_BLOOD, TYPE_TEAM_BLOOD, TYPES };
-static const int k_category_of_type[TYPES] = {3, 2, 0, 1};
 
 static s8 *setting_of(int limit) {
     s8 *const settings[MATCH_LIMIT_COUNT] = {&g_gameSettings.players, &g_gameSettings.laps,
@@ -65,8 +64,8 @@ static void check_type(int type, int humans) {
     const MatchOptions *options = &Match_StateGet()->options;
     Harness_Fresh(POISON_A, 7);
     Harness_SeatHumans(humans);
-    Harness_OpenOptions(k_category_of_type[type], 1);
-    Test_Check(g_currentResultMode.kind == type, "the arena category sets the match type");
+    Harness_OpenOptions(type, MATCH_ENTRY_ARENA);
+    Test_Check(g_currentResultMode.kind == type, "the mode sets the match type");
 
     check_limit(MATCH_LIMIT_FRAG, type == TYPE_BLOOD || type == TYPE_TEAM_BLOOD);
     check_limit(MATCH_LIMIT_TIME, true);
@@ -83,7 +82,7 @@ static void check_type(int type, int humans) {
     }
 
     static const int bad_rows[] = {
-        0, -1, MATCH_ROW_CONFIRM, MATCH_ROW_LIMIT - 1, MATCH_ROW_MODE + 1, INT32_MAX};
+        0, -1, MATCH_ROW_CONTINUE, MATCH_ROW_LIMIT - 1, MATCH_ROW_MODE + 1, INT32_MAX};
     s8 limits[MATCH_LIMIT_COUNT];
     for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
         limits[i] = *setting_of(i);

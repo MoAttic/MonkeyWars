@@ -121,6 +121,7 @@
 #include "ui/screens/content_screen.h"
 #include "ui/screens/expansions_screen.h"
 #include "ui/screens/honors_screens.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/select_state.h"
@@ -1770,6 +1771,9 @@ static void game_tick(void *self, double fixed_dt) {
     const int scrolled = TrialMap_Step(fixed_dt);
     if (scrolled != MOTECH_OK)
         (void)fprintf(stderr, "tick: the map of the run was refused: %s\n", motech_status_name(scrolled));
+    const int glided = UI_MatchMapStep(fixed_dt);
+    if (glided != MOTECH_OK)
+        (void)fprintf(stderr, "tick: the map page was refused: %s\n", motech_status_name(glided));
 }
 
 /** The menu input each menu action of the Input plugin sends. */

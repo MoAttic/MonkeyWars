@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "ui/screens/cover_screens.h"
+#include "PORT/ARENA_ROTATION.H"
 #include "../test_menu_steps.h"
 #include "../test_fresh.h"
 #include "../test_text.h"
@@ -438,13 +439,11 @@ int CL_Attract_Roll(CL_AttractDraw *draw, uint64_t seed, int (*arena_count)(int 
     return 1;
 }
 
-int ScenarioSetup_IsCupSelected(void);
-int ScenarioSetup_IsCupSelected(void) {
+bool Rotation_Runs(void) {
     return s_cup;
 }
 
-s32 ScenarioSetup_StartRandomCupStage(void);
-s32 ScenarioSetup_StartRandomCupStage(void) {
+bool Rotation_Next(void) {
     return s_stage_left;
 }
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Routes scenario, arena, match options and multiplayer screen actions.
+ * @module Routes the actions of the mode, map, match options and multiplayer screens.
  */
 #include "MATCH_INTERNAL.h"
 #include "PORT/MENU_SEAM.H"
@@ -49,93 +49,97 @@ static int match_multiplayer(const MwuiAction *action) {
     }
 }
 
-/**
- * Leaves the map page (20) for Player Select before it, or for the humans and bots when bots play alone. A match that ended leads here
- * too.
- * @return MOTECH_OK or a negative MoTechStatus code.
- */
-static int match_scenario_back(void) {
-    Setup_Release();
-    const int closed = UI_ScreenClose(MATCH_SCREEN_SCENARIO);
-    return closed != MOTECH_OK ? closed : G_PlayerFlowBeforeMaps();
+/** Opens the page of the arenas. */
+static int open_maps(void) {
+    return UI_ScreenOpen(MATCH_SCREEN_MAPS);
 }
 
 /**
- * Sets the match to the map and mode chosen and leads on to character select. The map page opens again when the next one refuses.
- * @param from The page the choice was made on: the map page, or the mode page over it.
+ * Puts the page that follows in place of a setup page, which opens again when that page refuses.
+ * @param from The setup page.
+ * @param open Opens the page that follows.
  * @return MOTECH_OK or the first failing status.
  */
-static int match_chosen(int from) {
-    const int set = Setup_Confirm();
-    if (set != MOTECH_OK) {
-        return set;
-    }
-    int closed = UI_ScreenClose(from);
-    if (closed == MOTECH_OK && from != MATCH_SCREEN_SCENARIO) {
-        closed = UI_ScreenClose(MATCH_SCREEN_SCENARIO);
-    }
+static int lead_on(int from, int (*open)(void)) {
+    const int closed = UI_ScreenClose(from);
     if (closed != MOTECH_OK) {
         return closed;
     }
-    const int opened = G_MenuOpenCharacterSelect();
+    const int opened = open();
     if (opened == MOTECH_OK) {
         return MOTECH_OK;
     }
-    const int restored = UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+    const int restored = UI_ScreenOpen(from);
     return restored != MOTECH_OK ? restored : opened;
 }
 
 /**
- * Handles one action of the scenario and arena screen (20).
- * @param action Solved menu action.
+ * Leaves the mode page for Player Select before it, or for the humans and bots when bots play alone. A match that ended leads here
+ * too.
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
-static int match_scenario(const MwuiAction *action) {
-    if (goes_back(action)) {
-        return match_scenario_back();
-    }
-    if (action->kind == MWUI_ACT_FOCUS) {
-        /* The cursor chooses the map it stands on. On the mode, a head, the strap or no row the map stays. */
-        return action->id >= MATCH_ROW_ENTRY ? Setup_Choose(action->id) : MOTECH_OK;
-    }
-    if (action->id == MATCH_ROW_MODE) {
-        return Setup_TurnMode(action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
-    }
-    if (action->kind != MWUI_ACT_ACTIVATE) {
-        return MOTECH_OK;
-    }
-    if (action->id >= MATCH_ROW_HEAD && action->id <= MATCH_ROW_HEAD + MATCH_CATEGORY_PACK) {
-        return Setup_ChooseHead(action->id);
-    }
-    if (action->id != MATCH_ROW_CONFIRM) {
-        const int chosen = Setup_Choose(action->id);
-        if (chosen != MOTECH_OK) {
-            return chosen;
-        }
-    }
-    if (Match_StateGet()->category == MATCH_CATEGORY_PACK) {
-        return UI_ScreenOpen(MATCH_SCREEN_MODES);
-    }
-    return match_chosen(MATCH_SCREEN_SCENARIO);
+static int leave_mode(void) {
+    Setup_Release();
+    const int closed = UI_ScreenClose(MATCH_SCREEN_MODE);
+    return closed != MOTECH_OK ? closed : G_PlayerFlowBeforeMaps();
 }
 
 /**
- * Handles one action of the mode page of a pack arena. The cursor chooses the mode it stands on, as on the arena page.
+ * Handles one action of the mode page. Left and right turn the mode and its teams, and a press anywhere leads on, as on the page of
+ * the warriors before it.
  * @param action Solved menu action.
- * @return MOTECH_OK or a negative MoTechStatus code.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a press on a row the page does not have, or another negative MoTechStatus code.
  */
-static int match_modes(const MwuiAction *action) {
+static int match_mode(const MwuiAction *action) {
     if (goes_back(action)) {
-        return UI_ScreenClose(MATCH_SCREEN_MODES);
+        return leave_mode();
     }
-    if (action->kind == MWUI_ACT_FOCUS) {
-        return action->id >= MATCH_ROW_KIND ? Setup_ChooseKind(action->id) : MOTECH_OK;
+    if (action->kind == MWUI_ACT_ADJUST) {
+        return action->id == MATCH_ROW_SIDES ? Setup_TurnSides() : Setup_TurnMode(action->delta);
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
-    const int status = Setup_ChooseKind(action->id);
-    return status != MOTECH_OK ? status : match_chosen(MATCH_SCREEN_MODES);
+    switch (action->id) {
+    case MATCH_ROW_MODE:
+    case MATCH_ROW_SIDES:
+    case MATCH_ROW_CONTINUE:
+    case MATCH_ROW_STRAP:
+        return lead_on(MATCH_SCREEN_MODE, open_maps);
+    default:
+        return MOTECH_ERR_NOT_FOUND;
+    }
+}
+
+/** Sets the match to the choice and leads on to character select. */
+static int start_choice(void) {
+    const int status = Setup_Confirm();
+    return status != MOTECH_OK ? status : lead_on(MATCH_SCREEN_MAPS, G_MenuOpenCharacterSelect);
+}
+
+/** Leaves the map page for the mode page before it. The mode and the arena stay. */
+static int leave_maps(void) {
+    const int closed = UI_ScreenClose(MATCH_SCREEN_MAPS);
+    return closed != MOTECH_OK ? closed : UI_ScreenOpen(MATCH_SCREEN_MODE);
+}
+
+/**
+ * Handles one action of the map page. The cursor chooses the entry it stands on, so the bay shows it, and a press leads on to
+ * character select. On the strap the entry stays.
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus code.
+ */
+static int match_maps(const MwuiAction *action) {
+    const bool pressed = action->kind == MWUI_ACT_ACTIVATE, moved = action->kind == MWUI_ACT_FOCUS;
+    if (goes_back(action)) {
+        return leave_maps();
+    }
+    const bool aside = action->id == MATCH_ROW_STRAP || action->id == 0, chooses = pressed || moved;
+    if (aside || !chooses) {
+        return pressed ? start_choice() : MOTECH_OK;
+    }
+    const int status = Setup_Choose(action->id);
+    return status == MOTECH_OK && pressed ? start_choice() : status;
 }
 
 int G_MenuOpenMatchOptions(void) {
@@ -173,19 +177,15 @@ static int match_options(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
-    const MatchOptions *options = &Match_StateGet()->options;
     if (action->id != MATCH_ROW_START) {
         return MatchOptions_Step(action->id, 1);
-    }
-    if (options->one_holds_all) {
-        return MOTECH_OK; /* the row refuses */
     }
     MatchOptions_SeatBots();
     return G_PauseOpenMatchStart();
 }
 
 /**
- * Handles scenario, arena, mode page, match options and multiplayer actions.
+ * Handles the actions of the mode, map, match options and multiplayer screens.
  * @param owner Screen owner identifier of the match setup slice.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a null action, or MOTECH_ERR_NOT_FOUND for an owner or row this slice lacks.
@@ -195,10 +195,10 @@ int G_MenuMatchAction(int owner, const MwuiAction *action) {
         return MOTECH_ERR_INVALID;
     }
     switch (owner) {
-    case MATCH_SCREEN_SCENARIO:
-        return match_scenario(action);
-    case MATCH_SCREEN_MODES:
-        return match_modes(action);
+    case MATCH_SCREEN_MODE:
+        return match_mode(action);
+    case MATCH_SCREEN_MAPS:
+        return match_maps(action);
     case MATCH_SCREEN_OPTIONS:
         return match_options(action);
     case MATCH_SCREEN_MULTIPLAYER:

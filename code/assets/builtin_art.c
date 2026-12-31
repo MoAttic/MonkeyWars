@@ -18,6 +18,8 @@ extern const uint8_t builtin_metal_picture_data[];
 extern const size_t builtin_metal_picture_size;
 extern const uint8_t builtin_ember_picture_data[];
 extern const size_t builtin_ember_picture_size;
+extern const uint8_t builtin_random_picture_data[];
+extern const size_t builtin_random_picture_size;
 extern const uint8_t builtin_award_plate_data[];
 extern const size_t builtin_award_plate_size;
 extern const uint8_t builtin_award_crest_data[];
@@ -57,6 +59,7 @@ static const struct {
 } k_pictures[] = {
     {BUILTIN_MARK_PICTURE, builtin_mark_picture_data, &builtin_mark_picture_size},
     {BUILTIN_TOTEM_PICTURE, builtin_totem_picture_data, &builtin_totem_picture_size},
+    {BUILTIN_RANDOM_PICTURE, builtin_random_picture_data, &builtin_random_picture_size},
     {BUILTIN_FLESH_PICTURE, builtin_flesh_picture_data, &builtin_flesh_picture_size},
     {BUILTIN_METAL_PICTURE, builtin_metal_picture_data, &builtin_metal_picture_size},
     {BUILTIN_EMBER_PICTURE, builtin_ember_picture_data, &builtin_ember_picture_size},

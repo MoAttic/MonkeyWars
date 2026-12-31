@@ -1,15 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Scenario, arena, match options and multiplayer screens as UI_Scene trees.
+ * @module The mode, map, match options and multiplayer screens as UI_Scene trees.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "match_ids.h"
 #include "motech/gamemode.h"
-#include "ui/prompt_line.h"
+#include "ui/screens/action_pair.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/map_graph.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/mode_words.h"
 #include "ui/screens/rom_text.h"
@@ -37,110 +39,77 @@ static const MwuiNode multiplayer_rows[] = {
 };
 static const MwuiNode multiplayer_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(multiplayer_rows)};
 
-/* ---- scenario and arena, screen 20 ------------------------------------------------------------------------------ */
+/* ---- what the setup pages share ----------------------------------------------------------------------------------- */
 
-/** The entries of each category, its Gauntlet included. */
-static const int entry_count[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
-/** The alpha of a map out of the choice, of an arrow beside the mode without the cursor, and of the corners around the chosen head.
- * An arrow with the cursor pulses from 120 to 250, so one without it has half the lowest of that. */
-enum { MAP_ALPHA_IDLE = 172, ARROW_ALPHA_IDLE = 60, HEAD_ALPHA = 250, HEAD_PARTS = 8 };
-/** The heads: the middle of the first, the cells from one to the next, their box and the row of its top. */
-enum { HEAD_X = 114, HEAD_PITCH = 36, HEAD_W = 34, HEAD_H = 35, HEAD_Y = 21 };
+/** The alpha of a picture that stands for the mode, and of an arrow without the cursor. One with the cursor pulses from 120 to 250. */
+enum { HEAD_ALPHA = 250, ARROW_ALPHA_IDLE = 100 };
+/** The middle of the glass between the console and the bar. */
+static constexpr float GLASS_MIDDLE = 183.0f;
 /** The width of the picture of the menu camera in cells: it is 4:3 and as tall as the page. */
 enum { PICTURE_W = MWUI_PAGE_ROWS * 4 / 3 };
-/** The place of the head in the upper bay of the match options: its middle in cells. */
+/** The middle of a model of a mode in that picture, in cells down, and how tall the model stands there. */
+static constexpr float MODEL_Y = 38.5f, MODEL_H = 35.0f;
+/** The place of the model in the upper bay of the match options: its middle in cells. */
 enum { BAY_HEAD_X = 51, BAY_HEAD_Y = 42 };
-/** The name of the mode and its two arrows. */
-enum { MODE_Y = 62, MODE_H = 18, MODE_ARROW_LEFT = 97, MODE_ARROW_RIGHT = 268 };
-/** The two columns of the maps. Each widens with the window up to its middle. */
-static const MwuiCells k_map_column[2] = {{106, 87, 82, 11}, {193, 87, 80, 11}};
-static const MwuiHold k_map_hold[2] = {MWUI_HOLD_LEFT_CENTRE, MWUI_HOLD_CENTRE_RIGHT};
-static constexpr float MAP_PITCH = 12.3f;
-/** How much larger the maps may be written on a 16:9 page and the name of a mode at most. Longer words are as large as fits. */
-static constexpr float MAP_LETTERS = 1.35f, MODE_LETTERS = 2.0f;
-/** How far the heads and the two columns of the maps stand from the left console on a 16:9 page, more than on a 4:3 page. */
-static constexpr float HEAD_IN = 16.0f, MAP_IN[2] = {19.0f, 5.0f};
 
-/** The chrome of the arena and match options pages: the glass, the left console and the narrow bar. */
+/** The chrome of the match options page: the glass, the left console and the narrow bar. */
 static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap.title")};
-/* Arena Select's strap is a button, so its words name the input that presses it. */
-static const MwuiNode arena_left[] = {PAGE_SETUP_LEFT("match.strap"), PAGE_STRAP_KEYCAP};
+/* The strap of the mode page and of the map page is a button, so its words name the input that presses it. */
+static const MwuiNode setup_left[] = {PAGE_SETUP_LEFT("match.strap"), PAGE_STRAP_KEYCAP};
 static const MwuiNode match_console[] = {PAGE_SETUP_CONSOLE(match_left)};
+static const MwuiNode setup_console[] = {PAGE_SETUP_CONSOLE(setup_left)};
 static const MwuiNode console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(match_console)};
-/* The arena page builds the same chrome in two parts, so that the bar is drawn over the faint heads and they tint no pixel of its
- * bevel. */
-static const MwuiNode arena_glass[] = {PAGE_SETUP_GLASS, {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(arena_left)}};
-static const MwuiNode arena_bar[] = {PAGE_CONSOLE_BAR};
-
-/** The row of the title of the mode page, in the black bar over the glass. */
-enum { MODE_NAME_Y = 7 };
+static const MwuiNode setup_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(setup_console)};
 
 /* The lower bay is a window on the arena the game draws, or for a Gauntlet, which has no one arena, empty glass. */
 static const MwuiNode bay_arena[] = {PAGE_ARENA_BAY(MATCH_VIEW_ARENA)};
-static const MwuiNode bay_gauntlet[] = {PAGE_GAUNTLET_BAY};
-static const MwuiNode bay_pages[2] = {{.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_arena)},
-                                      {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_gauntlet)}};
-
-/* The lower bay of a pack arena once its plan is drawn. Until then it is the glass of bay_pages[1]. */
+static const MwuiNode bay_empty[] = {PAGE_GAUNTLET_BAY};
+/* The lower bay for RANDOM: the question mark of the grid, larger. */
+static const MwuiNode bay_random[] = {
+    PAGE_BAY_GLASS(18, 128, 66, 79),
+    {.kind = MWUI_IMAGE, .text_key = UI_ART_ARCH_TOP, .fit = MWUI_FIT_STRETCH, .cells = {34.75f, 148.5f, 32.5f, 19}},
+    {.kind = MWUI_IMAGE, .text_key = UI_ART_ARCH_FOOT, .fit = MWUI_FIT_STRETCH, .cells = {34.75f, 167.5f, 32.5f, 19}},
+    {.kind = MWUI_IMAGE, .text_key = UI_ASSETS_RANDOM_KEY, .fit = MWUI_FIT_STRETCH, .cells = {44, 159.4f, 14, 16.2f}},
+};
+/* The lower bay of a pack arena once its plan is drawn. Until then it is empty glass. */
 static const MwuiNode bay_plan[] = {
     PAGE_BAY_GLASS(18, 128, 66, 79),
     {.kind = MWUI_IMAGE, .text_key = match_state.plan, .fit = MWUI_FIT_CONTAIN, .cells = {18, 128, 66, 79}},
 };
 
-/** One line of the upper bay. */
-#define BAY_LINE(key, y) PAGE_WORDS(key, UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, y, 66, 10)
-/* What the page says in the upper bay: how to choose a map, or what a Gauntlet is. */
-static const MwuiNode words_arena[] = {
-    BAY_LINE("match.prompt.press", 31),
-    BAY_LINE("match.prompt.input", 42),
-    BAY_LINE("match.prompt.select", 52),
-    BAY_LINE("match.prompt.map", 62),
+/** One count of the lower bay of the mode page: its label at the left and its number at the right, which shrinks when it is long. */
+static constexpr float COUNT_LETTERS = 1.15f;
+#define BAY_COUNT(label, value, y)                                                                                      \
+    {.kind = MWUI_LABEL, .text_key = (label), .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,                    \
+     .align = MWUI_ALIGN_LEFT, .letters = COUNT_LETTERS, .cells = {23, (y), 36, 12}},                                   \
+        {.kind = MWUI_LABEL, .text_key = (value), .bare = 1, .thin = 1, .fits = 1, .bank = UI_FONT_STYLE_THIN_GOLD,     \
+         .align = MWUI_ALIGN_RIGHT, .letters = COUNT_LETTERS, .cells = {59, (y), 20, 12}}
+/* The lower bay of the mode page: what the first player has done in the mode. */
+static const MwuiNode bay_record[] = {
+    PAGE_BAY_GLASS(18, 128, 66, 79),
+    BAY_COUNT("=PLAYED", "match.record.0", 139),
+    BAY_COUNT("=WINS", "match.record.1", 154),
+    BAY_COUNT("=KILLS", "match.record.2", 169),
+    BAY_COUNT("=DEATHS", "match.record.3", 184),
 };
-static const MwuiNode words_gauntlet[] = {
-    BAY_LINE("match.gauntlet.0", 29), BAY_LINE("match.gauntlet.1", 38), BAY_LINE("match.gauntlet.2", 47),
-    BAY_LINE("match.gauntlet.3", 56), BAY_LINE("match.gauntlet.4", 65), BAY_LINE("match.gauntlet.5", 74),
-};
-static const MwuiNode words_pages[2] = {{.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(words_arena)},
-                                        {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(words_gauntlet)}};
-/**
- * Tells how far a window is on the way from 4:3 to 16:9, which gives the map page more room.
- * @param w Its width in pixels.
- * @param h Its height in pixels.
- * @return 0 to 1, 0 for a window with no pixels.
- */
-static float window_opens(float w, float h) {
-    if (!(w > 0.0f) || !(h > 0.0f)) {
-        return 0.0f;
-    }
-    const float most = k_console_widen.most;
-    const float columns = mwui_square_columns(w, h, &k_console_widen);
-    const float open = (columns - (float)PICTURE_W) / (most - (float)PICTURE_W);
-    return open < 0.0f ? 0.0f : open;
-}
+static const MwuiNode record_page = {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_record)};
 
-/** Tells the same of the window the pages stand in, 0 before there is a target. */
-static float page_opens(void) {
-    float w = 0.0f, h = 0.0f;
-    UI_SceneTarget(&w, &h);
-    return window_opens(w, h);
-}
+/** One line of the upper bay. The lines of a bay are as large as each other. */
+static constexpr float BAY_LETTERS = 1.3f;
+#define BAY_LINE(key, y)                                                                                                \
+    {.kind = MWUI_LABEL, .text_key = (key), .bare = 1, .thin = 1, .even = 1, .bank = UI_FONT_STYLE_THIN_GOLD,           \
+     .align = MWUI_ALIGN_CENTRE, .letters = BAY_LETTERS, .cells = {18, (y), 66, 12}}
+/* What the upper bay says: how to win the mode, and on the map page which mode the arenas are for. */
+static const MwuiNode goal_lines[MODE_GOAL_LINES] = {
+    BAY_LINE("match.goal.0", 26), BAY_LINE("match.goal.1", 41), BAY_LINE("match.goal.2", 56), BAY_LINE("match.goal.3", 71)};
+static const MwuiNode mode_lines[] = {BAY_LINE("match.mode", 40), BAY_LINE("match.sides", 56)};
+static const MwuiNode goal_page = {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(goal_lines)};
+static const MwuiNode mode_line_page = {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(mode_lines)};
 
-/**
- * Finds the middle of a head in cells of the page.
- * @param place Its place in the row, from 0.
- * @param opens What window_opens tells.
- * @return The column.
- */
-static float head_middle(int place, float opens) {
-    return (float)(HEAD_X + HEAD_PITCH * place) + HEAD_IN * opens;
-}
-
-/** Marks a node of the glass between the consoles, which is hidden while the doors move. */
-static MwuiNode on_glass(MwuiNode node, MwuiHold hold) {
-    node.pane = 1;
-    node.hold = hold;
-    return node;
-}
+/** The size of an arrow in cells. */
+typedef struct ArrowSize {
+    float w, h;
+} ArrowSize;
 
 /**
  * Builds a picture stretched over a box.
@@ -154,67 +123,518 @@ static MwuiNode page_picture(const char *key, MwuiCells cells, int alpha) {
 }
 
 /**
- * Finds the row of an entry of the list on show.
- * @param entry The entry.
- * @return Its row id.
+ * Builds the two arrows of a row that turns, inside the ends of its box. They light up with the row.
+ * @param row The row.
+ * @param box Its box.
+ * @param size The size of an arrow.
+ * @param hold Where each stays when the page is wide.
+ * @param out Receives the left one and the right one.
  */
-static int entry_row(int entry) {
-    return match_state.category == MATCH_CATEGORY_PACK ? MATCH_ROW_PACK + entry - 1
-                                                       : MATCH_ROW_ENTRY + match_state.category * MATCH_ENTRY_STRIDE + entry;
-}
-
-/** Counts the heads: one for each category of the cartridge and the mark of the pack arenas, while there are any. */
-static int head_count(void) {
-    return MATCH_CATEGORY_COUNT + (match_state.packs > 0 ? 1 : 0);
+static void build_arrows(int row, MwuiCells box, ArrowSize size, const MwuiHold hold[2], MwuiNode out[2]) {
+    const float y = box.y + 0.5f * (box.h - size.h);
+    out[0] = page_picture(UI_ART_ARROW_LEFT, (MwuiCells){box.x, y, size.w, size.h}, ARROW_ALPHA_IDLE);
+    out[1] = page_picture(UI_ART_ARROW_RIGHT, (MwuiCells){box.x + box.w - size.w, y, size.w, size.h}, ARROW_ALPHA_IDLE);
+    out[0].turns_back = row;
+    for (int i = 0; i < 2; i++) {
+        out[i].id = row;
+        out[i].hold = hold[i];
+        out[i].pane = 1;
+    }
 }
 
 /**
- * Finds the place among the heads of the mode in force. The modes of code/modes have the faint heads past the others.
- * @return The place, from 0.
+ * Picks the lower bay: the arena, the plan of a pack arena, the question mark, or empty glass.
+ * @return The page of the bay.
  */
-static int chosen_head(void) {
-    return match_state.extra.title ? head_count() + match_state.extra.type - MATCH_CATEGORY_COUNT : match_state.category;
+static MwuiNode bay_page(void) {
+    MwuiNode page = {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_empty)};
+    if (match_state.entry == MATCH_ENTRY_RANDOM) {
+        page = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_random)};
+    } else if (match_state.packed && match_state.plan[0] != '\0') {
+        page = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_plan)};
+    } else if (!match_state.packed && match_state.entry >= MATCH_ENTRY_ARENA) {
+        page = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_arena)};
+    }
+    return page;
 }
 
 /**
- * Builds the row of the heads, which the game draws: a button for each, the faint heads of modes that have none of their own, and
- * gold corners around the one of the mode in force.
+ * Tells whether the state names a mode with arenas and an entry of it, and says what is wrong when it does not.
+ * @return True for a state the pages can show.
+ */
+static bool choice_valid(void) {
+    const MatchState *match = &match_state;
+    const bool mode = match->mode.title != nullptr && match->mode.model >= -1 && match->mode.model < MATCH_MODELS;
+    const bool entry = match->entry >= 0 && match->entry < MATCH_ENTRY_ARENA + match->arenas;
+    if (mode && entry && match->arenas > 0) {
+        return true;
+    }
+    (void)fprintf(stderr, "match: type %d entry %d of %d arenas\n", match->mode.type, match->entry, match->arenas);
+    return false;
+}
+
+/** Marks a node of the glass between the consoles, which is hidden while the doors move. */
+static MwuiNode on_glass(MwuiNode node, MwuiHold hold) {
+    node.pane = 1;
+    node.hold = hold;
+    return node;
+}
+
+/* ---- the mode page, screen 20 ------------------------------------------------------------------------------------- */
+
+/** The model of the mode on the glass: its middle in cells and its height. */
+static constexpr float HEAD_Y = 56.0f, HEAD_H = 58.0f;
+/** The row of the mode, which is as wide as the glass with an arrow at each end, the box of the name and those of the teams under both. */
+static const MwuiCells k_mode_box = {103, 25, 162, 87}, k_mode_arrows = {106, 38, 156, 36}, k_mode_name = {97, 93, 173, 18},
+                       k_sides_box = {115, 125, 137, 16}, k_sides_name = {128, 126, 111, 14};
+static const ArrowSize k_mode_arrow = {9.0f, 21.0f}, k_sides_arrow = {5.0f, 12.0f};
+/** How much larger than the words of a page the name of the mode and that of its teams are at most. Longer words are as large as fits. */
+static constexpr float NAME_LARGE = 2.6f, SIDES_LARGE = 1.6f;
+
+/**
+ * Builds the model and the name of the mode between two arrows, and under them what it is played in. A mode that is played one way
+ * alone has the words with no arrows and no row.
  * @return The page that holds them.
  */
-static MwuiNode heads_page(void) {
-    static MwuiNode nodes[MATCH_CATEGORY_COUNT + 1 + PAGE_TOTEMS + HEAD_PARTS];
-    static MwuiStep steps[MATCH_CATEGORY_COUNT + 1];
-    /* The two strokes of each corner, from the corner of the box of the head. */
-    static const MwuiCells marks[HEAD_PARTS] = {{0, 0, 1.5f, 7},      {1.5f, 0, 5.5f, 1.5f},     {32.5f, 0, 1.5f, 7},  {27, 0, 5.5f, 1.5f},
-                                                {0, 28, 1.5f, 7},     {1.5f, 33.5f, 5.5f, 1.5f}, {32.5f, 28, 1.5f, 7}, {27, 33.5f, 5.5f, 1.5f}};
-    const int heads = head_count(), chosen = chosen_head();
-    const float opens = page_opens();
+static MwuiNode mode_choice(void) {
+    static MwuiNode nodes[10];
+    static MwuiStep steps[2];
+    static const MwuiHold k_ends[2] = {MWUI_HOLD_LEFT, MWUI_HOLD_RIGHT}, k_middle[2] = {MWUI_HOLD_CENTRE, MWUI_HOLD_CENTRE};
+    const bool turns = !match_state.mode.fixed;
     int count = 0;
-    for (int i = 0; i < heads; i++) {
-        const MwuiCells at = {head_middle(i, opens) - 0.5f * (float)HEAD_W, HEAD_Y, HEAD_W, HEAD_H};
-        steps[i] = (MwuiStep){.left = i > 0 ? MATCH_ROW_HEAD + i - 1 : 0, .down = MATCH_ROW_MODE};
-        steps[i].right = i + 1 < heads ? MATCH_ROW_HEAD + i + 1 : 0;
-        nodes[count++] = on_glass((MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_HEAD + i, .bare = 1, .bar = MWUI_BAR_CURSOR,
-                                             .say = MWUI_SAY_TURN, .step = &steps[i], .cells = at}, MWUI_HOLD_LEFT);
+
+    steps[0] = (MwuiStep){.down = turns ? MATCH_ROW_SIDES : MATCH_ROW_CONTINUE};
+    steps[1] = (MwuiStep){.up = MATCH_ROW_MODE, .down = MATCH_ROW_CONTINUE};
+    nodes[count++] = on_glass((MwuiNode){.kind = MWUI_CHOICE, .id = MATCH_ROW_MODE, .bare = 1, .bar = MWUI_BAR_CURSOR,
+                                         .say = MWUI_SAY_PRESS, .step = &steps[0], .cells = k_mode_box}, MWUI_HOLD_SPAN);
+    if (match_state.mode.model < 0) {
+        const MwuiCells at = {GLASS_MIDDLE - 0.5f * HEAD_H, HEAD_Y - 0.5f * HEAD_H, HEAD_H, HEAD_H};
+        nodes[count++] = on_glass(page_picture(UI_ASSETS_TOTEM_KEY, at, HEAD_ALPHA), MWUI_HOLD_CENTRE);
     }
-    for (int i = 0; i < PAGE_TOTEMS; i++) {
-        const float x = head_middle(heads + i, opens) - 0.5f * k_page_totem_side;
-        const bool named = chosen == heads + i;
-        MwuiNode totem = page_picture(UI_ASSETS_TOTEM_KEY, (MwuiCells){x, k_page_totem_top, k_page_totem_side, k_page_totem_side},
-                                      named ? HEAD_ALPHA : k_page_totem_alpha[i]);
-        totem.spare = 1;
-        nodes[count++] = on_glass(totem, MWUI_HOLD_LEFT);
+    build_arrows(MATCH_ROW_MODE, k_mode_arrows, k_mode_arrow, k_ends, &nodes[count]);
+    count += 2;
+    nodes[count++] = on_glass((MwuiNode){.kind = MWUI_LABEL, .id = MATCH_ROW_MODE, .text_key = "match.mode", .bare = 1, .thin = 1,
+                                         .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .letters = NAME_LARGE,
+                                         .cells = k_mode_name}, MWUI_HOLD_CENTRE);
+    if (turns) {
+        nodes[count++] = on_glass((MwuiNode){.kind = MWUI_CHOICE, .id = MATCH_ROW_SIDES, .bare = 1, .bar = MWUI_BAR_CURSOR,
+                                             .say = MWUI_SAY_PRESS, .step = &steps[1], .cells = k_sides_box}, MWUI_HOLD_CENTRE);
+        build_arrows(MATCH_ROW_SIDES, k_sides_box, k_sides_arrow, k_middle, &nodes[count]);
+        count += 2;
     }
-    const float x = head_middle(chosen, opens) - 0.5f * (float)HEAD_W;
-    for (int i = 0; chosen < heads + PAGE_TOTEMS && i < HEAD_PARTS; i++) {
-        MwuiNode mark = page_picture(UI_ART_LINK_BAR, (MwuiCells){x + marks[i].x, (float)HEAD_Y + marks[i].y, marks[i].w, marks[i].h},
-                                     HEAD_ALPHA);
-        mark.spare = 1;
-        mark.reach = x + (float)HEAD_W - mark.cells.x - mark.cells.w; /* the corners come and go together */
-        nodes[count++] = on_glass(mark, MWUI_HOLD_LEFT);
+    nodes[count++] = on_glass((MwuiNode){.kind = MWUI_LABEL, .id = turns ? MATCH_ROW_SIDES : 0, .text_key = "match.sides", .bare = 1,
+                                         .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE,
+                                         .letters = SIDES_LARGE, .cells = k_sides_name}, MWUI_HOLD_CENTRE);
+    return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
+}
+
+/**
+ * Builds CONTINUE over GO BACK, and the button on the strap, which leads on as CONTINUE does.
+ * @return The page that holds them.
+ */
+static MwuiNode mode_actions(void) {
+    static MwuiStep on;
+    static const MwuiStep back = {.up = MATCH_ROW_CONTINUE}, strap = {.right = MATCH_ROW_CONTINUE};
+    static MwuiNode nodes[ACTION_PAIR_NODES + 1];
+    on = (MwuiStep){.up = match_state.mode.fixed ? MATCH_ROW_MODE : MATCH_ROW_SIDES, .down = MATCH_ROW_BACK, .left = MATCH_ROW_STRAP};
+    ActionPair_Build(&(const ActionWay){MATCH_ROW_CONTINUE, "match.continue", &on}, &(const ActionWay){MATCH_ROW_BACK, "match.back", &back},
+                     GLASS_MIDDLE, nodes);
+    nodes[ACTION_PAIR_NODES] =
+        (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_STRAP, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .say = MWUI_SAY_STRAP,
+                   .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}};
+    return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
+}
+
+/**
+ * Builds the mode page.
+ * @param state Unused.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: an open starts on the mode.
+ * @return The tree root, or nullptr for a state no match has.
+ */
+static const MwuiNode *build_mode(void *state, int *focus_id) {
+    (void)state;
+    static MwuiNode pages[5];
+    static MwuiNode root;
+    if (Setup_Prepare() != MOTECH_OK || !choice_valid()) {
+        return nullptr;
+    }
+    const bool gone = *focus_id == MATCH_ROW_SIDES && match_state.mode.fixed;
+    if (*focus_id == 0 || gone) {
+        *focus_id = MATCH_ROW_MODE;
+    }
+    pages[0] = setup_page;
+    pages[1] = record_page;
+    pages[2] = goal_page;
+    pages[3] = mode_choice();
+    pages[4] = mode_actions();
+    root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
+    return &root;
+}
+
+/* ---- the map page, screen 20048 ----------------------------------------------------------------------------------- */
+
+/** The grid of arenas: its columns, the rows that show at once, how much larger than on the mission tree its rings are and its lines. */
+enum { GRID_COLUMNS = 4, GRID_ROWS = 3 };
+static constexpr float GRID_SIZE = 1.6f, GRID_LINE = 3.0f;
+/** The cells the grid spreads between, held to the console and to the bar, the row of its first line and the way to the next. */
+static constexpr float GRID_LEFT = 104.0f, GRID_RIGHT = 266.0f, GRID_Y = 36.0f, GRID_STEP = 50.0f;
+/** The pane a grid of more rows scrolls behind, and the rows its ends clear in. */
+static constexpr float GRID_TOP = 19.0f, GRID_FOOT = 184.0f, GRID_SOFT = 8.0f;
+/** The rows of the grid that are built past each end of those that show, for the cursor and the glide. */
+enum { GRID_PAST = 2, GRID_BUILT_ROWS = GRID_ROWS + 2 * GRID_PAST, GRID_BUILT = GRID_BUILT_ROWS * GRID_COLUMNS };
+/** The uprights of the maze, one between each pair of columns. */
+enum { GRID_PAIRS = GRID_COLUMNS / 2 };
+/** The name of an arena under its ring: its lines, the row of the first one, the way to the next and how large it is at most. */
+enum { NAME_ROWS = 2, NAME_BYTES = MATCH_ARENA_NAME_CAPACITY + 1 };
+static constexpr float NAME_UNDER = 10.0f, NAME_H = 9.0f, NAME_LETTERS_MOST = 1.2f, NAME_LETTERS_NARROW = 1.0f;
+/** The least cells from ring to ring that have room for the large names. */
+static constexpr float NAME_PITCH = 50.0f;
+/** GAUNTLET at the lower right corner of the glass and how large it is at most. */
+static constexpr MwuiCells k_gauntlet = {201, 185, 62, 12};
+static constexpr float WORDS_LARGE = 1.4f;
+
+/** The first row of the grid that shows, on its way to the one that brings the entry into view. */
+static MapGlide s_grid;
+
+/** Finds the cells the window has more than the menu grid. */
+static float page_spare(void) {
+    float w = 0.0f, h = 0.0f;
+    UI_SceneTarget(&w, &h);
+    return w > 0.0f && h > 0.0f ? mwui_square_columns(w, h, &k_console_widen) - (float)MWUI_PAGE_COLUMNS : 0.0f;
+}
+
+/** Counts the rows of the grid. */
+static int grid_rows(void) {
+    return (match_state.arenas + GRID_COLUMNS - 1) / GRID_COLUMNS;
+}
+
+/** Finds the row of the question mark, the middle one. */
+static int middle_row(void) {
+    return grid_rows() / 2;
+}
+
+/**
+ * Finds the row id of the arena at a place of the grid.
+ * @param column The column, 0 to GRID_COLUMNS - 1.
+ * @param row The row.
+ * @return The id of the last arena for a place after it, or 0 for a row the grid does not have.
+ */
+static int arena_row(int column, int row) {
+    const int place = row * GRID_COLUMNS + column, last = match_state.arenas - 1;
+    if (row < 0 || row >= grid_rows()) {
+        return 0;
+    }
+    return MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + (place < last ? place : last);
+}
+
+/** Gives a row, or that of GAUNTLET under the last row of the grid. */
+static int or_gauntlet(int row) {
+    return row != 0 ? row : MATCH_ROW_ENTRY + MATCH_ENTRY_GAUNTLET;
+}
+
+/** The columns beside the question mark. */
+enum { ASIDE_LEFT = GRID_COLUMNS / 2 - 1, ASIDE_RIGHT };
+
+/** Finds the last column of a row that has an arena. */
+static int last_column(int row) {
+    const int last = match_state.arenas - 1 - row * GRID_COLUMNS;
+    return last < GRID_COLUMNS - 1 ? last : GRID_COLUMNS - 1;
+}
+
+/** Finds the column on the left of the question mark, which a short row has nearer to its start. */
+static int aside_left(void) {
+    const int last = last_column(middle_row());
+    return last < ASIDE_LEFT ? last : ASIDE_LEFT;
+}
+
+/** Names where the directions lead from an arena. Its row goes round, and the middle one through the question mark. */
+static MwuiStep arena_step(int place) {
+    const int column = place % GRID_COLUMNS, row = place / GRID_COLUMNS, ends = last_column(row);
+    const int right = column < ends ? column + 1 : 0;
+    const int left = column > 0 ? column - 1 : ends;
+    MwuiStep step = {.right = arena_row(right, row), .left = arena_row(left, row),
+                     .up = arena_row(column, row - 1), .down = or_gauntlet(arena_row(column, row + 1))};
+    if (row == middle_row() && column == aside_left()) {
+        step.right = MATCH_ROW_ENTRY + MATCH_ENTRY_RANDOM;
+    } else if (row == middle_row() && column == ASIDE_RIGHT) {
+        step.left = MATCH_ROW_ENTRY + MATCH_ENTRY_RANDOM;
+    }
+    return step;
+}
+
+/** Names where the directions lead from the question mark. */
+static MwuiStep random_step(void) {
+    const int row = middle_row(), right = last_column(row) >= ASIDE_RIGHT ? ASIDE_RIGHT : 0;
+    return (MwuiStep){.right = arena_row(right, row), .left = arena_row(aside_left(), row), .up = arena_row(ASIDE_LEFT, row - 1),
+                      .down = or_gauntlet(arena_row(ASIDE_LEFT, row + 1))};
+}
+
+/** Aims the grid so the entry stands in its middle, and never past its ends. A page that opens stands there at once. */
+static void aim_grid(bool opens) {
+    const int place = match_state.entry - MATCH_ENTRY_ARENA, most = grid_rows() - GRID_ROWS;
+    if (match_state.entry != MATCH_ENTRY_GAUNTLET) {
+        const int row = place >= 0 ? place / GRID_COLUMNS : middle_row();
+        const float wanted = (float)(row - GRID_ROWS / 2), end = most > 0 ? (float)most : 0.0f;
+        s_grid.aim = fminf(fmaxf(wanted, 0.0f), end);
+    }
+    if (opens) {
+        s_grid.at = s_grid.aim;
+    }
+}
+
+/** The grid as it stands now: the cells from one column to the next, its first row that is built and how many there are. */
+typedef struct GridView {
+    float pitch;
+    int first, rows;
+} GridView;
+
+/** Finds how the grid stands now. */
+static GridView grid_view(void) {
+    const float top = floorf(s_grid.at);
+    const int above = (int)top - GRID_PAST, first = above > 0 ? above : 0, left = grid_rows() - first;
+    return (GridView){(GRID_RIGHT - GRID_LEFT + page_spare()) / (float)GRID_COLUMNS, first, left < GRID_BUILT_ROWS ? left : GRID_BUILT_ROWS};
+}
+
+/** Finds a point of the grid. A column may be between two. */
+static MapPoint grid_point(const GridView *view, float column, int row) {
+    return (MapPoint){GRID_LEFT + view->pitch * (column + 0.5f), GRID_Y + GRID_STEP * ((float)row - s_grid.at)};
+}
+
+/** Counts the arenas of a row. */
+static int row_arenas(int row) {
+    const int left = match_state.arenas - row * GRID_COLUMNS;
+    return left < GRID_COLUMNS ? left : GRID_COLUMNS;
+}
+
+/** Adds a way between the last two places of a map, or between two others. */
+static void add_way(MapGraph *map, MapLink *links, int from, int to) {
+    links[map->links++] = (MapLink){.from = (int16_t)from, .to = (int16_t)to};
+}
+
+/**
+ * Stands the question mark in the middle of its row, on the bar between the arenas beside it and on the upright from the row before.
+ * @param view How the grid stands.
+ * @param map The map, which counts what is added.
+ * @param places Receives the place.
+ * @param links Receives the ways.
+ * @param first The place of the first arena of the row.
+ * @param joint The place in the middle of the row before, -1 for none. Receives that of the question mark.
+ */
+static void lay_random(const GridView *view, MapGraph *map, MapPlace *places, MapLink *links, int first, int *joint) {
+    static MwuiStep step;
+    const int row = middle_row(), mark = map->places++;
+    step = random_step();
+    places[mark] = (MapPlace){.at = grid_point(view, 0.5f * (float)(ASIDE_LEFT + ASIDE_RIGHT), row), .look = MAP_LOOK_ARCHES,
+                              .portrait = UI_ASSETS_RANDOM_KEY, .alpha = MAP_ALPHA_OPEN, .row = MATCH_ROW_ENTRY + MATCH_ENTRY_RANDOM, .step = &step};
+    add_way(map, links, first + aside_left(), mark);
+    if (last_column(row) >= ASIDE_RIGHT) {
+        add_way(map, links, mark, first + ASIDE_RIGHT);
+    }
+    if (*joint >= 0) {
+        add_way(map, links, *joint, mark);
+    }
+    *joint = mark;
+}
+
+/** Joins the bar of the row before or after the question mark to it by an upright. The arguments are those of lay_random. */
+static void lay_beside_random(const GridView *view, int row, MapGraph *map, MapPlace *places, MapLink *links, int *joint) {
+    const int middle = map->places++;
+    places[middle] = (MapPlace){.at = grid_point(view, 0.5f * (float)(ASIDE_LEFT + ASIDE_RIGHT), row), .alpha = MAP_ALPHA_OPEN};
+    if (*joint >= 0) {
+        add_way(map, links, *joint, middle);
+    }
+    *joint = middle;
+}
+
+/**
+ * Lays a row of the grid: a bar through each pair of its arenas, one between the pairs on every other row and beside the question mark,
+ * and an upright from the middle of each pair to the row before. An arena alone in its pair hangs on the upright.
+ * @param view How the grid stands.
+ * @param row The row.
+ * @param map The map, which counts what is added.
+ * @param places Receives the places.
+ * @param links Receives the ways.
+ * @param joints The places of the uprights on the row before, and on this one after the call. The last one is that of the question mark,
+ * -1 for none.
+ */
+static void lay_row(const GridView *view, int row, MapGraph *map, MapPlace *places, MapLink *links, int joints[GRID_PAIRS + 1]) {
+    static MwuiStep steps[GRID_BUILT];
+    const int arenas = row_arenas(row), first = map->places, apart = abs(row - middle_row());
+    for (int column = 0; column < arenas; column++) {
+        MwuiStep *step = &steps[(row - view->first) * GRID_COLUMNS + column];
+        *step = arena_step(row * GRID_COLUMNS + column);
+        places[map->places++] = (MapPlace){.at = grid_point(view, (float)column, row), .look = MAP_LOOK_RING, .alpha = MAP_ALPHA_OPEN,
+                                           .row = arena_row(column, row), .step = step};
+        const bool marked = apart == 0 && column == ASIDE_RIGHT; /* the question mark stands there */
+        const bool joined = row % 2 == 0 || apart == 1, paired = column % 2 == 1; /* its pairs, and the two of one */
+        const bool follows = joined ? column > 0 : paired;
+        if (follows && !marked) {
+            add_way(map, links, first + column - 1, first + column);
+        }
+    }
+    for (int pair = 0; 2 * pair < arenas; pair++) {
+        const int joint = map->places++;
+        places[joint] = (MapPlace){.at = grid_point(view, 2.0f * (float)pair + 0.5f, row), .alpha = MAP_ALPHA_OPEN};
+        if (2 * pair + 1 >= arenas && grid_rows() > 1) {
+            add_way(map, links, first + 2 * pair, joint);
+        }
+        if (row > view->first) {
+            add_way(map, links, joints[pair], joint);
+        }
+        joints[pair] = joint;
+    }
+    if (apart == 0) {
+        lay_random(view, map, places, links, first, &joints[GRID_PAIRS]);
+    } else if (apart == 1 && last_column(row) >= ASIDE_RIGHT) {
+        lay_beside_random(view, row, map, places, links, &joints[GRID_PAIRS]);
+    }
+}
+
+/**
+ * Builds the grid of arenas: those of the cartridge in the order of the mission tree and those of the packs after them. More rows than
+ * the glass holds scroll with the cursor.
+ * @param pages Receives the pages of the map.
+ * @return True for a grid that fits its nodes.
+ */
+static bool build_grid(MwuiNode pages[MAP_PAGES]) {
+    enum { PLACES = GRID_BUILT + GRID_BUILT_ROWS * GRID_PAIRS + 3, LINKS = GRID_BUILT + 2 * GRID_BUILT_ROWS * GRID_PAIRS + 4 };
+    static MwuiNode nodes[PLACES * MAP_PLACE_NODES + LINKS * MAP_LINK_NODES];
+    MapPlace places[PLACES];
+    MapLink links[LINKS];
+    int joints[GRID_PAIRS + 1] = {[GRID_PAIRS] = -1};
+    const GridView view = grid_view();
+    MapGraph map = {.place = places, .link = links, .size = GRID_SIZE, .line = GRID_LINE};
+    if (grid_rows() > GRID_ROWS) {
+        map.pane = (MwuiSoft){GRID_TOP, GRID_FOOT, GRID_SOFT};
+    }
+    for (int row = view.first; row < view.first + view.rows; row++) {
+        lay_row(&view, row, &map, places, links, joints);
+    }
+    if (!MapGraph_Build(&map, nodes, sizeof nodes / sizeof nodes[0], pages)) {
+        return false;
+    }
+    for (int i = 0; i < MAP_PAGES; i++) {
+        pages[i].hold = MWUI_HOLD_LEFT; /* the places are spread over the glass already */
+    }
+    return true;
+}
+
+/** The longest name of an arena that stays in one line, in letters. */
+enum { NAME_WHOLE = 10 };
+
+/**
+ * Parts a long name of an arena into lines, at the space that leaves the longer line the shortest.
+ * @param name The name.
+ * @param lines Receives the lines as literal keys.
+ * @return How many there are.
+ */
+static int part_name(const char *name, char lines[NAME_ROWS][NAME_BYTES]) {
+    const size_t length = strlen(name);
+    size_t cut = 0, longest = length;
+    for (size_t i = 1; length > NAME_WHOLE && i + 1 < length; i++) {
+        const size_t right = length - i - 1, longer = i > right ? i : right;
+        if (name[i] == ' ' && longer < longest) {
+            cut = i;
+            longest = longer;
+        }
+    }
+    (void)snprintf(lines[0], NAME_BYTES, "%c%.*s", MWUI_LITERAL_PREFIX, (int)(cut > 0 ? cut : length), name);
+    if (cut > 0) {
+        (void)snprintf(lines[1], NAME_BYTES, "%c%s", MWUI_LITERAL_PREFIX, name + cut + 1);
+    }
+    return cut > 0 ? 2 : 1;
+}
+
+/** Finds the light of a line of a name, which goes out before it reaches an end of the pane. */
+static int name_light(float y) {
+    const float in = fminf(y - GRID_TOP, GRID_FOOT - y - NAME_H) / GRID_SOFT;
+    return grid_rows() > GRID_ROWS ? (int)(255.0f * fminf(fmaxf(in, 0.0f), 1.0f)) : 255;
+}
+
+/** Builds the names under the rings. They are as bright as the map, and the mark of a ring shows where the cursor is. */
+static MwuiNode grid_names(void) {
+    static char words[GRID_BUILT][NAME_ROWS][NAME_BYTES];
+    static MwuiNode nodes[GRID_BUILT * NAME_ROWS];
+    const GridView view = grid_view();
+    /* On a narrow glass the long names shrink to their room, so the short ones start smaller and stay near them. */
+    const float letters = view.pitch >= NAME_PITCH ? NAME_LETTERS_MOST : NAME_LETTERS_NARROW;
+    int count = 0;
+    for (int i = 0; i < GRID_BUILT && view.first * GRID_COLUMNS + i < match_state.arenas; i++) {
+        const int place = view.first * GRID_COLUMNS + i, column = place % GRID_COLUMNS, row = place / GRID_COLUMNS;
+        const MapPoint at = grid_point(&view, (float)column, row);
+        const int lines = part_name(G_MatchArenaName(place), words[i]);
+        for (int line = 0; line < lines; line++) {
+            const float y = at.y + NAME_UNDER + NAME_H * (float)line;
+            if (name_light(y) > 0) {
+                nodes[count++] = on_glass((MwuiNode){.kind = MWUI_LABEL, .text_key = words[i][line], .bare = 1, .thin = 1, .fits = 1,
+                                                     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE,
+                                                     .letters = letters, .alpha = name_light(y),
+                                                     .cells = {at.x - 0.5f * view.pitch + 1.0f, y, view.pitch - 2.0f, NAME_H}}, MWUI_HOLD_LEFT);
+            }
+        }
     }
     return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
 }
+
+/** Builds GAUNTLET at the lower right corner of the glass. */
+static MwuiNode grid_words(void) {
+    enum { ROW = MATCH_ROW_ENTRY + MATCH_ENTRY_GAUNTLET };
+    static MwuiStep step;
+    static MwuiNode nodes[2];
+    step = (MwuiStep){.left = MATCH_ROW_STRAP, .up = arena_row(GRID_COLUMNS - 1, grid_rows() - 1)};
+    nodes[0] = on_glass((MwuiNode){.kind = MWUI_BUTTON, .id = ROW, .bare = 1, .bar = MWUI_BAR_CURSOR, .step = &step, .cells = k_gauntlet},
+                        MWUI_HOLD_RIGHT);
+    nodes[1] = on_glass((MwuiNode){.kind = MWUI_LABEL, .id = ROW, .text_key = "=GAUNTLET", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
+                                   .align = MWUI_ALIGN_RIGHT, .letters = WORDS_LARGE, .cells = k_gauntlet}, MWUI_HOLD_RIGHT);
+    return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
+}
+
+/**
+ * Builds the map page. The entry chosen is the one the cursor went to last.
+ * @param state Unused.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: an open starts on the entry chosen.
+ * @return The tree root, or nullptr for a state no match has.
+ */
+static const MwuiNode *build_maps(void *state, int *focus_id) {
+    enum { PAGE_GRID = 3, PAGE_NAMES = PAGE_GRID + MAP_PAGES, PAGE_WORD, PAGE_ENDS, PAGE_COUNT };
+    static MwuiStep strap;
+    static const MwuiNode ends[] = {
+        PAGE_WORDS("match.arena", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 93, 203, 180, 10),
+        {.kind = MWUI_BUTTON, .id = MATCH_ROW_STRAP, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .say = MWUI_SAY_STRAP,
+         .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}}};
+    static MwuiNode pages[PAGE_COUNT];
+    static MwuiNode root;
+    (void)state;
+    if (Setup_Prepare() != MOTECH_OK || !choice_valid()) {
+        return nullptr;
+    }
+    strap = (MwuiStep){.right = MATCH_ROW_ENTRY + match_state.entry};
+    aim_grid(*focus_id == 0);
+    if (*focus_id == 0) {
+        *focus_id = MATCH_ROW_ENTRY + match_state.entry;
+    }
+    if (!build_grid(&pages[PAGE_GRID])) {
+        (void)fprintf(stderr, "match: the grid of %d arenas does not fit its nodes\n", match_state.arenas);
+        return nullptr;
+    }
+    pages[0] = setup_page;
+    pages[1] = bay_page();
+    pages[2] = mode_line_page;
+    pages[PAGE_NAMES] = grid_names();
+    pages[PAGE_WORD] = grid_words();
+    pages[PAGE_ENDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(ends)};
+    root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
+    return &root;
+}
+
+int UI_MatchMapStep(double seconds) {
+    if (UI_ScreenTop(UI_LAYER_MENU) != MATCH_SCREEN_MAPS || !UI_SceneSettled(UI_LAYER_MENU)) {
+        return MOTECH_OK;
+    }
+    return MapGlide_Step(&s_grid, seconds) ? UI_ScreenRefresh(MATCH_SCREEN_MAPS) : MOTECH_OK;
+}
+
+/* ---- match options, screen 21 ----------------------------------------------------------------------------------- */
 
 /** Bytes of the name of a mode played in teams, with its terminator. */
 enum { MODE_NAME_BYTES = 40 };
@@ -234,132 +654,9 @@ static const char *team_name(const char *title, char name[MODE_NAME_BYTES]) {
     return length > 0 && length < MODE_NAME_BYTES ? name : nullptr;
 }
 
-/**
- * Answers the name of the mode in force: that of the chosen head, of a mode past the four, or of the list of the pack arenas.
- * @param match The state.
- * @return The words, or nullptr for a category with no mode.
- */
-static const char *mode_name(const MatchState *match) {
-    static const char *const heads[MATCH_CATEGORY_COUNT] = {"mode_blood_lust", "mode_team_blood_lust", "mode_frag_tag",
-                                                            "mode_capture_the_flag"};
-    static char name[MODE_NAME_BYTES];
-    if (match->extra.title) {
-        return match->extra.sides ? team_name(match->extra.title, name) : ModeWords(match->extra.title);
-    }
-    if (match->category == MATCH_CATEGORY_PACK) {
-        return "PACK ARENAS";
-    }
-    return match->category >= 0 && match->category < MATCH_CATEGORY_COUNT ? ModeWords(heads[match->category]) : nullptr;
-}
-
-/**
- * Builds the name of the mode in big letters between its two arrows, which light up with the cursor, and the button on the strap.
- * @return The page that holds them.
- */
-static MwuiNode mode_page(void) {
-    static MwuiNode nodes[5];
-    static MwuiStep turn, strap;
-    const int chosen = entry_row(match_state.selection);
-
-    turn = (MwuiStep){.up = MATCH_ROW_HEAD + (chosen_head() < head_count() ? chosen_head() : 0), .down = chosen};
-    strap = (MwuiStep){.right = chosen, .up = MATCH_ROW_MODE};
-    nodes[0] = on_glass((MwuiNode){.kind = MWUI_CHOICE, .id = MATCH_ROW_MODE, .bare = 1, .bar = MWUI_BAR_CURSOR, .step = &turn,
-                                   .cells = {93, MODE_Y, 180, MODE_H}}, MWUI_HOLD_CENTRE);
-    nodes[1] = on_glass((MwuiNode){.kind = MWUI_LABEL, .text_key = "match.scenario.mode", .bare = 1, .thin = 1,
-                                   .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE,
-                                   .letters = MODE_LETTERS, .cells = {105, MODE_Y, 160, MODE_H}},
-                        MWUI_HOLD_CENTRE);
-    nodes[2] = on_glass(page_picture(UI_ART_ARROW_LEFT, (MwuiCells){MODE_ARROW_LEFT, MODE_Y + 4, 5, 10}, ARROW_ALPHA_IDLE), MWUI_HOLD_CENTRE);
-    nodes[2].id = MATCH_ROW_MODE;
-    nodes[2].turns_back = MATCH_ROW_MODE;
-    nodes[3] = on_glass(page_picture(UI_ART_ARROW_RIGHT, (MwuiCells){MODE_ARROW_RIGHT, MODE_Y + 4, 5, 10}, ARROW_ALPHA_IDLE), MWUI_HOLD_CENTRE);
-    nodes[3].id = MATCH_ROW_MODE;
-    nodes[4] = (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1,
-                          .say = MWUI_SAY_STRAP, .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}};
-    return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
-}
-
-/**
- * Names where the four directions lead from a map. Up from the head of a column is the mode, the foot of the first column leads on
- * to the second and the first column leads left to the strap. A list longer than the page goes on past both ends.
- * @param at The place of the map on show.
- * @return The steps.
- */
-static MwuiStep map_step(int at) {
-    const int first = match_state.map_first, count = match_state.map_count;
-    const int column = at / MATCH_MAP_ROWS, row = at % MATCH_MAP_ROWS;
-    const int beside = at + MATCH_MAP_ROWS < count ? at + MATCH_MAP_ROWS : count - 1;
-    const bool before = at == 0 && match_state.category == MATCH_CATEGORY_PACK && first > 1;
-    MwuiStep step = {.up = row > 0 ? entry_row(first + at - 1) : MATCH_ROW_MODE};
-    step.down = first + at + 1 < match_state.map_end ? entry_row(first + at + 1) : 0;
-    if (before) {
-        step.up = entry_row(first - 1);
-    }
-    if (column == 0) {
-        step.left = MATCH_ROW_CONFIRM;
-        step.right = count > MATCH_MAP_ROWS ? entry_row(first + beside) : 0;
-    } else {
-        step.left = entry_row(first + at - MATCH_MAP_ROWS);
-    }
-    return step;
-}
-
-/**
- * Builds the maps of the mode in two columns, the chosen one bright wherever the cursor is, so its words are no part of the row. A list longer than the page has a button with no area for the
- * map before the first one on show and for the one after the last, so a cursor steps on to it.
- * @return The page that holds them.
- */
-static MwuiNode maps_page(void) {
-    static const char *const names[MATCH_MAPS_SHOWN] = {
-        "match.map.0",  "match.map.1",  "match.map.2",  "match.map.3",  "match.map.4",  "match.map.5",
-        "match.map.6",  "match.map.7",  "match.map.8",  "match.map.9",  "match.map.10", "match.map.11",
-        "match.map.12", "match.map.13", "match.map.14", "match.map.15", "match.map.16", "match.map.17"};
-    static MwuiNode nodes[2 * MATCH_MAPS_SHOWN + 2];
-    static MwuiStep steps[MATCH_MAPS_SHOWN];
-    const float opens = page_opens(), letters = 1.0f + (MAP_LETTERS - 1.0f) * opens;
-    const int first = match_state.map_first, end = first + match_state.map_count;
-    int count = 0;
-    for (int i = 0; i < match_state.map_count; i++) {
-        const int column = i / MATCH_MAP_ROWS;
-        MwuiCells at = k_map_column[column];
-        at.y += MAP_PITCH * (float)(i % MATCH_MAP_ROWS);
-        at.x += MAP_IN[column] * opens;
-        at.w -= MAP_IN[column] * opens;
-        steps[i] = map_step(i);
-        nodes[count++] = on_glass((MwuiNode){.kind = MWUI_BUTTON, .id = entry_row(first + i), .bare = 1, .bar = MWUI_BAR_CURSOR,
-                                             .step = &steps[i], .cells = at},
-                                  k_map_hold[column]);
-        nodes[count++] = on_glass((MwuiNode){.kind = MWUI_LABEL, .text_key = names[i], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
-                                             .align = MWUI_ALIGN_LEFT, .letters = letters,
-                                             .alpha = first + i == match_state.selection ? 0 : MAP_ALPHA_IDLE, .cells = at},
-                                  k_map_hold[column]);
-    }
-    const bool before = match_state.category == MATCH_CATEGORY_PACK && first > 1;
-    const bool after = end < match_state.map_end;
-    const int past[2] = {before * (first - 1), after * end}; /* 0 for none */
-    for (int i = 0; i < 2; i++) {
-        if (past[i] > 0) {
-            nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = entry_row(past[i]), .bare = 1,
-                                        .cells = {k_map_column[i].x, k_map_column[i].y, 0, 0}};
-        }
-    }
-    return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
-}
-
-/* ---- match options, screen 21 ----------------------------------------------------------------------------------- */
-
-/** The boxes of START GAME and GO BACK at the heights of the two actions on every page of the menu grid. Each is as high as the way
- * from one to the other, so they meet and never overlap. */
-static constexpr float ACTION_H = (STEEL_GO_BACK - STEEL_CONTINUE) / STEEL_GRID_PX;
-static constexpr float ACTION_START_Y = STEEL_CONTINUE / STEEL_GRID_PX - 0.5f * ACTION_H, ACTION_BACK_Y = ACTION_START_Y + ACTION_H;
-#define ACTION_BUTTON(row, y)                                                                                           \
-    {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .bar = MWUI_BAR_CURSOR, .cells = {93, (y), 180, ACTION_H}}
-
 /** A row of the options page is the box that takes the cursor. Its words carry the id of the row and light up with it. */
 #define OPTION_ROW(row, y)                                                                                              \
     {.kind = MWUI_CHOICE, .id = (row), .bare = 1, .bar = MWUI_BAR_CURSOR, .cells = {93, (y), 180, 12}}
-#define OPTION_BUTTON(row, y)                                                                                           \
-    {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .bar = MWUI_BAR_CURSOR, .cells = {93, (y), 180, 12}}
 #define OPTION_WORDS(row, key, place, x, y, w)                                                                          \
     {.kind = MWUI_LABEL, .id = (row), .text_key = (key), .bare = 1, .align = (place), .cells = {(x), (y), (w), 12}}
 #define OPTION_LIMIT(limit, x, y, label, value, unit)                                                                   \
@@ -395,62 +692,13 @@ static const MwuiNode options_friend[] = {
     OPTION_WORDS(MATCH_ROW_KILL_FRIEND, "match.options.friend.value", MWUI_ALIGN_RIGHT, 195, 0, 22),
 };
 
-/* What stands on the page in every mode: the two buttons, and the name of the map under the glass. */
-static const MwuiNode options_ends[] = {
-    OPTION_WORDS(MATCH_ROW_START, "match.options.start", MWUI_ALIGN_LEFT, 151, ACTION_START_Y + 0.5f, 71),
-    {.kind = MWUI_LABEL, .id = MATCH_ROW_BACK, .text_key = "match.back", .bare = 1, .thin = 1,
-     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_LEFT, .cells = {166, ACTION_BACK_Y, 38, ACTION_H}},
-    PAGE_WORDS("match.scenario.arena.value", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 105, 203, 160, 10),
-};
-
-/** The notice of a match whose fighters are all in one team, over START GAME, and the alpha of START GAME meanwhile. */
-static const MwuiNode options_notice = {.kind = MWUI_LABEL, .text_key = "=ONE TEAM HOLDS EVERYONE", .bare = 1, .thin = 1,
-                                        .bank = UI_FONT_STYLE_THIN_WHITE, .refusal = 1, .align = MWUI_ALIGN_CENTRE,
-                                        .cells = {98, ACTION_START_Y - 10.0f, 170, 10}};
-enum { START_REFUSED_ALPHA = 77 };
+/* The name of the map under the glass. */
+static const MwuiNode options_map = PAGE_WORDS("match.arena", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 105, 203, 160, 10);
 
 /** The rows of the settings: the middle of the group, the cells from one row to the next with few of them and with many, and how
  * many are few. */
 static constexpr float OPTION_MIDDLE = 85.0f, OPTION_PITCH = 22.5f, OPTION_PITCH_MANY = 18.0f;
 enum { OPTION_FEW = 3 };
-
-/**
- * Tells whether the match is set to a Gauntlet, entry 0 of a category.
- * @return 1 for a Gauntlet, 0 for one arena.
- */
-static int is_gauntlet(void) {
-    return match_state.selection == 0;
-}
-
-/**
- * Tells whether the state names an entry of a category, and says what is wrong when it does not.
- * @return true for a known category and an entry of it.
- */
-static bool selection_valid(void) {
-    const bool pack = match_state.category == MATCH_CATEGORY_PACK;
-    const bool known = pack || (unsigned)match_state.category < MATCH_CATEGORY_COUNT;
-    const int first = pack ? 1 : 0; /* pack arenas have no Gauntlet */
-    int end = 0;
-    if (known) {
-        end = pack ? match_state.packs + 1 : entry_count[match_state.category];
-    }
-    if (match_state.selection < first || match_state.selection >= end) {
-        (void)fprintf(stderr, "match: category %d entry %d\n", match_state.category, match_state.selection);
-        return false;
-    }
-    return true;
-}
-
-/**
- * Picks the lower bay: the arena, the head of a Gauntlet, or the plan of a pack arena.
- * @return The page of the bay.
- */
-static MwuiNode bay_page(void) {
-    if (match_state.category != MATCH_CATEGORY_PACK) {
-        return bay_pages[is_gauntlet()];
-    }
-    return match_state.plan[0] == '\0' ? bay_pages[1] : (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_plan)};
-}
 
 /**
  * Builds the multiplayer screen tree.
@@ -464,102 +712,13 @@ static const MwuiNode *build_multiplayer(void *state, int *focus_id) {
     return &multiplayer_root;
 }
 
-/**
- * Builds the map page: the heads, the name of the mode and its maps. The chosen map is the one the cursor went to last.
- * @param state Unused.
- * @param focus_id Receives the first focused row.
- * @return The tree root.
- */
-static const MwuiNode *build_scenario(void *state, int *focus_id) {
-    (void)state;
-    if (Setup_Prepare() != MOTECH_OK || !selection_valid()) {
-        return nullptr;
-    }
-    static MwuiNode pages[7];
-    static MwuiNode root;
-    if (*focus_id == 0) {
-        *focus_id = entry_row(match_state.selection);
-    }
-    pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(arena_glass)};
-    pages[1] = bay_page();
-    pages[2] = heads_page();
-    pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(arena_bar)};
-    pages[4] = mode_page();
-    pages[5] = maps_page();
-    pages[6] = words_pages[is_gauntlet()];
-    root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
-    return &root;
-}
-
-/* ---- the mode page of a pack arena, screen 20048 ------------------------------------------------------------------ */
-
-/** The row of the first mode and the way to the next one. */
-enum { KIND_FIRST_Y = 30, KIND_PITCH = 12 };
-
-/* The words over the rows, the arena under them and the way back. */
-static const MwuiNode modes_words[] = {
-    PAGE_WORDS("=CHOOSE A GAME MODE", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 93, MODE_NAME_Y, 180, 10),
-    PAGE_WORDS("match.scenario.arena.value", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 93, 203, 180, 10),
-    ACTION_BUTTON(MATCH_ROW_BACK, ACTION_BACK_Y),
-    {.kind = MWUI_LABEL, .id = MATCH_ROW_BACK, .text_key = "match.back", .bare = 1, .thin = 1,
-     .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .cells = {93, ACTION_BACK_Y, 180, ACTION_H}},
-};
-/* How to win the mode under the cursor, in the upper bay. */
-static const MwuiNode modes_goal[MODE_GOAL_LINES] = {
-    BAY_LINE("match.goal.0", 36), BAY_LINE("match.goal.1", 46), BAY_LINE("match.goal.2", 56), BAY_LINE("match.goal.3", 66)};
-
-/**
- * Builds the mode page of a pack arena.
- * @param state The MatchState of the screens.
- * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: an open starts on the chosen mode.
- * @return The tree root, or nullptr for a state with no pack arena, no mode or more modes than the page has room for.
- */
-static const MwuiNode *build_modes(void *state, int *focus_id) {
-    static const char *const names[] = {"match.kind.0", "match.kind.1", "match.kind.2", "match.kind.3", "match.kind.4",
-                                        "match.kind.5", "match.kind.6", "match.kind.7", "match.kind.8", "match.kind.9",
-                                        "match.kind.10", "match.kind.11"};
-    static_assert(sizeof names / sizeof names[0] == MATCH_KIND_ROWS, "each row has a name");
-    static constexpr float LAST_MIDDLE = KIND_FIRST_Y + KIND_PITCH * (MATCH_KIND_ROWS - 1) + 6; /* a row is twelve cells high */
-    static constexpr bool CLEAR = LAST_MIDDLE + STEEL_ACTIONS_CLEAR / STEEL_GRID_PX <= STEEL_GO_BACK / STEEL_GRID_PX;
-    static_assert(CLEAR, "GO BACK stands clear of the last row");
-    static MwuiNode rows[2 * MATCH_KIND_ROWS];
-    static MwuiNode pages[5];
-    static MwuiNode root;
-    const MatchState *match = state;
-    const int modes = match->kind_count, chosen = match->kind_chosen;
-
-    if (match->category != MATCH_CATEGORY_PACK || !selection_valid()) {
-        return nullptr;
-    }
-    const bool fits = modes >= 1 && modes <= MATCH_KIND_ROWS, listed = chosen >= 0 && chosen < modes;
-    if (!fits || !listed) {
-        (void)fprintf(stderr, "match: mode %d of %d on %s\n", chosen, modes, match->arena);
-        return nullptr;
-    }
-    for (int i = 0; i < modes; i++) {
-        const float y = (float)(KIND_FIRST_Y + KIND_PITCH * i);
-        rows[2 * i] = (MwuiNode)OPTION_BUTTON(MATCH_ROW_KIND + i, y);
-        rows[2 * i + 1] = (MwuiNode)OPTION_WORDS(MATCH_ROW_KIND + i, names[i], MWUI_ALIGN_CENTRE, 93, y, 180);
-    }
-    if (*focus_id == 0) {
-        *focus_id = MATCH_ROW_KIND + chosen;
-    }
-    pages[0] = console_page;
-    pages[1] = bay_page();
-    pages[2] = (MwuiNode){.kind = MWUI_PAGE, .children = rows, .child_count = 2 * modes};
-    pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(modes_words)};
-    pages[4] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(modes_goal)};
-    root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
-    return &root;
-}
-
 /** The nodes of a table. */
 #define NODES_OF(table) ((int)(sizeof(table) / sizeof(table)[0]))
 /** The most settings of a page, the most words of one and the nodes the page has in every mode. */
 enum {
     OPTION_SETTINGS = MATCH_LIMIT_COUNT + 1,
     OPTION_SETTING_NODES = NODES_OF(options_limits[0]) + 1,
-    OPTION_NODES = OPTION_SETTINGS * OPTION_SETTING_NODES + NODES_OF(options_ends) + 3
+    OPTION_NODES = OPTION_SETTINGS * OPTION_SETTING_NODES + ACTION_PAIR_NODES + 1
 };
 
 /** The nodes of the options page as it is built. */
@@ -602,7 +761,7 @@ static int setting_count(const MatchOptions *options) {
 
 /**
  * Builds the settings of the mode in force around the middle of the glass, START GAME and GO BACK under them and the name of the
- * map. While one team holds everyone START GAME is dim, refuses and has a notice over it.
+ * map.
  * @param options What the page shows.
  * @return The page that holds them.
  */
@@ -626,20 +785,10 @@ static MwuiNode option_page(const MatchOptions *options) {
     if (!options->friend_off) {
         add_setting(&page, (MwuiNode)OPTION_ROW(MATCH_ROW_KILL_FRIEND, 0), options_friend, NODES_OF(options_friend), y);
     }
-    MwuiNode start = ACTION_BUTTON(MATCH_ROW_START, ACTION_START_Y);
-    start.say = options->one_holds_all ? MWUI_SAY_REFUSAL : MWUI_SAY_KIND;
-    page.node[page.count++] = start;
-    page.node[page.count++] = (MwuiNode)ACTION_BUTTON(MATCH_ROW_BACK, ACTION_BACK_Y);
-    for (int i = 0; i < NODES_OF(options_ends); i++) {
-        MwuiNode *node = &page.node[page.count++];
-        *node = options_ends[i];
-        if (node->id == MATCH_ROW_START && options->one_holds_all) {
-            node->alpha = START_REFUSED_ALPHA;
-        }
-    }
-    if (options->one_holds_all) {
-        page.node[page.count++] = options_notice;
-    }
+    ActionPair_Build(&(const ActionWay){MATCH_ROW_START, "match.options.start", nullptr},
+                     &(const ActionWay){MATCH_ROW_BACK, "match.back", nullptr}, GLASS_MIDDLE, &page.node[page.count]);
+    page.count += ACTION_PAIR_NODES;
+    page.node[page.count++] = options_map;
     return (MwuiNode){.kind = MWUI_PAGE, .children = page.node, .child_count = page.count};
 }
 
@@ -668,7 +817,7 @@ static MwuiNode name_page(const MatchOptions *options) {
         words += length;
         words += *words == ' ';
     }
-    if (options->head < 0) {
+    if (options->model < 0) {
         nodes[count++] = page_picture(UI_ASSETS_TOTEM_KEY,
                                       (MwuiCells){(float)BAY_HEAD_X - 0.5f * k_page_totem_side, (float)BAY_HEAD_Y - 0.5f * k_page_totem_side,
                                                   k_page_totem_side, k_page_totem_side}, HEAD_ALPHA);
@@ -711,19 +860,12 @@ typedef struct MatchWord {
 
 static const MatchWord match_words[] = {
     {"match.back", ROM_TEXT_GO_BACK, nullptr},
+    {"match.continue", ROM_TEXT_CONTINUE, nullptr},
     /* Port literals below: the cartridge has no Create Match or Quickmatch string. */
     /* Create Match row of the multiplayer menu. */
     {"match.multiplayer.versus", 0, "Create Match"},
     /* Quickmatch row of the multiplayer menu. */
     {"match.multiplayer.quickmatch", 0, "Quickmatch"},
-    {"match.gauntlet.0", ROM_TEXT_THE_GAUNTLET, nullptr},
-    {"match.gauntlet.1", ROM_TEXT_RANDOMLY, nullptr},
-    {"match.gauntlet.2", ROM_TEXT_PLAYS_ALL, nullptr},
-    {"match.gauntlet.3", ROM_TEXT_MAPS_IN_THE, nullptr},
-    {"match.gauntlet.4", ROM_TEXT_MISSION_TREE, nullptr},
-    {"match.gauntlet.5", ROM_TEXT_AS_A_SERIES, nullptr},
-    {"match.prompt.select", ROM_TEXT_TO_SELECT, nullptr},
-    {"match.prompt.map", ROM_TEXT_A_MAP, nullptr},
     {"match.options.frag", ROM_TEXT_FRAG_LIMIT, nullptr},
     {"match.options.time", ROM_TEXT_TIME_LIMIT, nullptr},
     {"match.options.tag", ROM_TEXT_TAG_LIMIT, nullptr},
@@ -735,90 +877,6 @@ static const MatchWord match_words[] = {
     {"match.options.friend", ROM_TEXT_KILL_FRIEND, nullptr},
     {"match.options.start", ROM_TEXT_START_GAME, nullptr},
 };
-
-/**
- * Writes the prompt of the arena page over its two lines: PRESS with the keycap Player 1 confirms with, then the noun of
- * that input. With no key bound the first line says so and the second is empty.
- * @param first True for the first line.
- * @return The words, or nullptr when the input of Player 1 does not read.
- */
-static const char *prompt_words(bool first) {
-    static char press[PROMPT_LINE_BYTES + 8], noun[PROMPT_LINE_BYTES];
-    char input[PROMPT_LINE_BYTES] = "";
-    const int status = prompt_confirm_input(input, sizeof input);
-
-    if (status == MOTECH_ERR_NOT_FOUND) {
-        (void)snprintf(press, sizeof press, "%s", input);
-        return first ? press : "";
-    }
-    if (status != MOTECH_OK) {
-        return nullptr;
-    }
-    const char *mark = strrchr(input, MWUI_CAP_MARK[0]);
-    if (!mark) {
-        return nullptr;
-    }
-    (void)snprintf(press, sizeof press, "PRESS %.*s", (int)(mark - input) + 1, input);
-    (void)snprintf(noun, sizeof noun, "%s", mark + 1 + strspn(mark + 1, " "));
-    return first ? press : noun;
-}
-
-/**
- * Reads the number at the end of a key.
- * @param digits What stands there.
- * @param count How many there are.
- * @return The number, or -1 for other characters or a number past the last one.
- */
-static int key_number(const char *digits, int count) {
-    char *end = nullptr;
-    const long number = strtol(digits, &end, 10);
-    const bool whole = end != digits && *end == '\0';
-    const bool known = number >= 0 && number < count;
-    return whole && known ? (int)number : -1;
-}
-
-/**
- * Answers the name of a map on show.
- * @param match The state.
- * @param key The text key.
- * @return The name, or nullptr for another key or a place with no map.
- */
-static const char *map_name(const MatchState *match, const char *key) {
-    static const char head[] = "match.map.";
-    if (strncmp(key, head, sizeof head - 1) != 0) {
-        return nullptr;
-    }
-    const int place = key_number(key + sizeof head - 1, match->map_count < MATCH_MAPS_SHOWN ? match->map_count : MATCH_MAPS_SHOWN);
-    return place >= 0 && memchr(match->map[place], '\0', sizeof match->map[place]) ? match->map[place] : nullptr;
-}
-
-/**
- * Answers the words of the mode page: the name of a row, or a line of how to win the chosen mode.
- * @param match The state.
- * @param key The text key.
- * @return The words, or nullptr for a key of another page or a row with no mode.
- */
-static const char *kind_words(const MatchState *match, const char *key) {
-    const bool name = strncmp(key, "match.kind.", 11) == 0, goal = strncmp(key, "match.goal.", 11) == 0;
-    if (!name && !goal) {
-        return nullptr;
-    }
-    const int number = key_number(key + 11, MATCH_KIND_ROWS);
-    if (number < 0) {
-        return nullptr;
-    }
-    const int place = name ? number : match->kind_chosen;
-    if (place < 0 || place >= match->kind_count) {
-        return nullptr;
-    }
-    const MatchKind *kind = &match->kind[place];
-    if (goal) {
-        return ModeGoal(kind->title, number);
-    }
-    /* The types of the cartridge have a name of their own in teams. */
-    static char names[MATCH_KIND_ROWS][MODE_NAME_BYTES];
-    return kind->sides && kind->type >= MATCH_CATEGORY_COUNT ? team_name(kind->title, names[number]) : ModeWords(kind->title);
-}
 
 /**
  * Reads the slot at the end of a key.
@@ -886,7 +944,7 @@ static const char *option_value(const MatchOptions *options, const char *key) {
 }
 
 /**
- * Answers the words of a strap: with the keycap of the input that presses it on Arena Select, or alone.
+ * Answers the words of a strap: with the keycap of the input that presses it on the mode and the map page, or alone.
  * @param key The text key.
  * @return The words, or nullptr for another key or a keycap that does not read.
  */
@@ -898,6 +956,23 @@ static const char *strap_words(const char *key) {
         return RomText(ROM_TEXT_OPTIONS);
     }
     return nullptr;
+}
+
+/**
+ * Answers the words of what the first player has done in the mode.
+ * @param record The numbers.
+ * @param key The text key.
+ * @return The words, or nullptr for another key.
+ */
+static const char *record_words(const MatchRecord *record, const char *key) {
+    static char number[sizeof "4294967295"];
+    const uint32_t counts[] = {record->matches, record->wins, record->kills, record->deaths};
+    const int slot = slot_of(key, "match.record.");
+    if (slot < 0 || (size_t)slot >= sizeof counts / sizeof counts[0]) {
+        return nullptr;
+    }
+    (void)snprintf(number, sizeof number, "%u", counts[slot]);
+    return number;
 }
 
 /**
@@ -916,8 +991,13 @@ static const char *match_text(void *state, const char *key) {
     if (strap) {
         return strap;
     }
-    if (strcmp(key, "match.prompt.press") == 0 || strcmp(key, "match.prompt.input") == 0) {
-        return prompt_words(strcmp(key, "match.prompt.press") == 0);
+    const char *done = record_words(&match->record, key);
+    if (done) {
+        return done;
+    }
+    const int goal = slot_of(key, "match.goal.");
+    if (goal >= 0) {
+        return ModeGoal(match->mode.goal, goal);
     }
     if (strncmp(key, "match.options.", 14) == 0) {
         const char *value = option_value(&match->options, key + 14);
@@ -925,18 +1005,13 @@ static const char *match_text(void *state, const char *key) {
             return value;
         }
     }
-    if (strcmp(key, "match.scenario.mode") == 0) {
-        return mode_name(match);
+    if (strcmp(key, "match.mode") == 0) {
+        return ModeWords(match->mode.title);
     }
-    const char *map = map_name(match, key);
-    if (map) {
-        return map;
+    if (strcmp(key, "match.sides") == 0) {
+        return match->mode.sides ? RomText(ROM_TEXT_TEAM) : "FREE FOR ALL"; /* a port label: the cartridge names no match without teams */
     }
-    const char *kind = kind_words(match, key);
-    if (kind) {
-        return kind;
-    }
-    if (strcmp(key, "match.scenario.arena.value") == 0) {
+    if (strcmp(key, "match.arena") == 0) {
         return memchr(match->arena, '\0', sizeof match->arena) ? match->arena : nullptr;
     }
     for (size_t i = 0; i < sizeof match_words / sizeof match_words[0]; i++) {
@@ -948,38 +1023,30 @@ static const char *match_text(void *state, const char *key) {
 }
 
 /**
- * Finds the box of a picture of the menu camera that stands a model on the left side of a page.
+ * Finds the box of the picture of the menu camera that stands a model on a page: 4:3, with the middle of the model at a place.
  * @param target_w Width of the target in pixels.
  * @param target_h Height of the target in pixels.
- * @param middle The column of the middle of the picture.
- * @param down How far the picture stands below the page, in cells.
+ * @param at The middle of the model in cells.
+ * @param size How much larger the model stands than with a picture as tall as the page.
+ * @param hold Where it stays when the page is wide.
  * @param out Receives the box.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a null box or a target with no pixels.
  */
-static int model_picture(float target_w, float target_h, float middle, float down, MwuiRect *out) {
+static int model_picture(float target_w, float target_h, MwuiCells at, float size, MwuiHold hold, MwuiRect *out) {
     if (!out || !(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }
-    /* The camera's picture is 4:3 and as tall as the page. */
-    const MwuiCells picture = {middle - 0.5f * (float)PICTURE_W, down, PICTURE_W, MWUI_PAGE_ROWS};
-    *out = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, &k_console_widen, picture, MWUI_HOLD_LEFT);
+    const MwuiCells picture = {at.x - 0.5f * size * (float)PICTURE_W, at.y - size * MODEL_Y, size * (float)PICTURE_W, size * (float)MWUI_PAGE_ROWS};
+    *out = mwui_square_box((MwuiRect){0.0f, 0.0f, target_w, target_h}, &k_console_widen, picture, hold);
     return MOTECH_OK;
 }
 
-int UI_MatchHeadPicture(int category, float target_w, float target_h, MwuiRect *out) {
-    if (category < 0 || category >= MATCH_CATEGORY_COUNT) {
-        return MOTECH_ERR_INVALID;
-    }
-    return model_picture(target_w, target_h, head_middle(category, window_opens(target_w, target_h)), 0.0f, out);
+int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
+    return model_picture(target_w, target_h, (MwuiCells){.x = GLASS_MIDDLE, .y = HEAD_Y}, HEAD_H / MODEL_H, MWUI_HOLD_CENTRE, out);
 }
 
 int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
-    /* The camera stands a head in the middle of the row of the heads. */
-    return model_picture(target_w, target_h, BAY_HEAD_X, (float)BAY_HEAD_Y - ((float)HEAD_Y + 0.5f * (float)HEAD_H), out);
-}
-
-int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
-    return model_picture(target_w, target_h, head_middle(MATCH_CATEGORY_COUNT, window_opens(target_w, target_h)), 0.0f, out);
+    return model_picture(target_w, target_h, (MwuiCells){.x = BAY_HEAD_X, .y = BAY_HEAD_Y}, 1.0f, MWUI_HOLD_LEFT, out);
 }
 
 /**
@@ -995,16 +1062,16 @@ static void match_register(const UI_ScreenDef *def) {
     }
 }
 
-/** Registers scenario, arena, mode, match options and multiplayer screens. */
+/** Registers the mode, map, match options and multiplayer screens. */
 void UI_ScreensMatch(void) {
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_SCENARIO, .type = &UI_SCREEN_MAP,
+    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_MODE, .type = &UI_SCREEN_CONSOLE,
                                          .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU,
-                                         .name = "Scenario and arena setup", .build = build_scenario, .text = match_text,
+                                         .name = "Mode select", .build = build_mode, .text = match_text,
                                          .state = &match_state});
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_MODES, .type = &UI_SCREEN_CONSOLE,
+    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_MAPS, .type = &UI_SCREEN_MAP,
                                          .backdrop = UI_BACKDROP_BLACK,
-                                         .layer = UI_LAYER_MENU, .name = "Arena modes",
-                                         .build = build_modes, .text = match_text, .state = &match_state});
+                                         .layer = UI_LAYER_MENU, .name = "Map select",
+                                         .build = build_maps, .text = match_text, .state = &match_state});
     match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_OPTIONS, .type = &UI_SCREEN_CONSOLE,
                                          .backdrop = UI_BACKDROP_BLACK,
                                          .layer = UI_LAYER_MENU, .name = "Match options",

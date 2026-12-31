@@ -94,8 +94,8 @@ static void check_options_rematches(void) {
     g_gameSettings.playerSettings[0].enabled = 1;
     g_gameSettings.playerSettings[1].enabled = 1;
     g_currentResultMode.kind = 3;
-    Match_StateGet()->extra = (MatchKind){0}; /* the map page sets both before the options open */
-    Match_StateGet()->category = 1;
+    /* the mode page sets it before the options open */
+    Match_StateGet()->mode = (MatchMode){.type = 3, .title = "mode_blood_lust", .goal = "mode_team_blood_lust", .model = 1, .sides = true};
     Test_Check(MatchOptions_Open() == MOTECH_OK, "the options screen opens");
     const MatchOptions *options = &Match_StateGet()->options;
     for (int match = 0; match < MATCHES; ++match) {

@@ -187,14 +187,11 @@ static uint64_t play(const Input *input, uint8_t poison, unsigned hz, unsigned w
     }
 
     for (int cup = 0; cup < CUPS; cup++) {
-        ScenarioSetup_SetCupCategory(cup);
-        ScenarioSetup_ClearFlagBits();
-        ScenarioSetup_SetCupStageCount(0);
-        while (ScenarioSetup_StartRandomCupStage() != 0) {
+        Rotation_Start(ROTATION_RANDOM, cup);
+        for (int match = 0; match < 40 && Rotation_Next(); match++) {
             hash = Fixture_Hash(hash, &g_selectedLevelId, sizeof g_selectedLevelId);
         }
-        hash =
-            Fixture_Hash(hash, g_scenarioCupProgress.played, sizeof g_scenarioCupProgress.played);
+        Rotation_End();
     }
 
     g_gameSettings.counters.timeLimit = run_clock(hz, input->seconds);

@@ -9,6 +9,7 @@
 #include <stdlib.h>
 
 #include "COMMON/GAME_SESSION.H"
+#include "PORT/ARENA_ROTATION.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -132,14 +133,13 @@ int Menu_IsQuickmatchMatch(void) {
     return 0;
 }
 
-s32 ScenarioSetup_IsCupSelected(void) {
-    return 0;
+bool Rotation_Runs(void) {
+    return false;
 }
 
-s32 ScenarioSetup_StartRandomCupStage(void);
-s32 ScenarioSetup_StartRandomCupStage(void) {
+bool Rotation_Next(void) {
     s_calls++;
-    return 0;
+    return false;
 }
 
 void Stage_StartConfiguredMatch(void);

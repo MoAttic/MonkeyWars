@@ -57,6 +57,24 @@ void UI_SceneTarget(float *width, float *height) {
     *width = *height = 0.0f;
 }
 
+/* No page is up here, so nothing glides. */
+int UI_ScreenTop(int layer) {
+    (void)layer;
+    return -1;
+}
+int UI_ScreenRefresh(int owner) {
+    (void)owner;
+    return MOTECH_ERR_NOT_FOUND;
+}
+bool UI_SceneSettled(int layer) {
+    (void)layer;
+    return true;
+}
+const char *G_MatchArenaName(int place) {
+    (void)place;
+    return "PROVING GROUNDS"; /* the longest name of a level */
+}
+
 int UI_ScreenRegister(const UI_ScreenDef *def) {
     for (int i = 0; i < s_def_count; i++) {
         if (s_defs[i].owner == def->owner) {
@@ -168,15 +186,13 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
 }
 #endif
 
-/**
- * The fake catalogue preparation of the scenario screen.
- * @return MOTECH_OK.
- */
+/** No level is loaded, so the page has the arenas of the cartridge with no names. */
 int Setup_Prepare(void) {
-    static const int entries[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
     MatchState *match = Match_StateGet();
-    if (match->category >= 0 && match->category < MATCH_CATEGORY_COUNT) {
-        match->map_count = match->map_end = entries[match->category];
+    if (match->mode_count == 0) {
+        match->mode = (MatchMode){.type = 2, .title = "mode_blood_lust", .goal = "mode_blood_lust"};
+        match->mode_count = 7;
+        match->arenas = 36;
     }
     return MOTECH_OK;
 }
@@ -880,9 +896,9 @@ static void bots_only(void) {
 }
 #endif
 
-/** Both setup pages solve the same way twice at every size of the matrix. */
+/** The setup pages solve the same way twice at every size of the matrix. */
 static void setup_pages_at_every_size(void) {
-    static const int owners[] = {MATCH_SCREEN_SCENARIO, MATCH_SCREEN_OPTIONS};
+    static const int owners[] = {MATCH_SCREEN_MODE, MATCH_SCREEN_MAPS, MATCH_SCREEN_OPTIONS};
     static MwuiBox first[UI_SCENE_MAX_BOXES], again[UI_SCENE_MAX_BOXES];
     for (size_t o = 0; o < sizeof owners / sizeof owners[0]; o++) {
         for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
@@ -900,31 +916,22 @@ static void setup_pages_at_every_size(void) {
     }
 }
 
-/** A category or entry outside the chains refuses the arena page, and every entry inside them builds. */
+/** An entry outside the arenas of the mode refuses the map page, and every one inside them builds. */
 static void setup_state_bounds(void) {
-    static const int entries[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
-    static const int bad_categories[] = {INT_MIN, -1, MATCH_CATEGORY_COUNT, INT_MAX};
-    const UI_ScreenDef *def = def_of(MATCH_SCREEN_SCENARIO);
+    static const int strangers[] = {INT_MIN, -1, MATCH_ENTRY_ARENA + 36, INT_MAX};
+    const UI_ScreenDef *def = def_of(MATCH_SCREEN_MAPS);
     MatchState *match = Match_StateGet();
     int focus = 0;
-    for (int category = 0; category < MATCH_CATEGORY_COUNT; category++) {
-        match->category = category;
-        for (match->selection = 0; match->selection < entries[category]; match->selection++) {
-            focus = 0;
-            (void)build(MATCH_SCREEN_SCENARIO, &focus);
-            Test_Check(focus == MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + match->selection,
-                       "the cursor stands on the chosen entry");
-        }
-        Test_Check(def->build(def->state, &focus) == nullptr, "an entry past the chain refuses the page");
-        match->selection = -1;
-        Test_Check(def->build(def->state, &focus) == nullptr, "a negative entry refuses the page");
+    for (match->entry = 0; match->entry < MATCH_ENTRY_ARENA + match->arenas; match->entry++) {
+        focus = 0;
+        (void)build(MATCH_SCREEN_MAPS, &focus);
+        Test_Check(focus == MATCH_ROW_ENTRY + match->entry, "the cursor stands on the chosen entry");
     }
-    match->selection = 0;
-    for (size_t i = 0; i < sizeof bad_categories / sizeof bad_categories[0]; i++) {
-        match->category = bad_categories[i];
-        Test_Check(def->build(def->state, &focus) == nullptr, "an unknown category refuses the page");
+    for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++) {
+        match->entry = strangers[i];
+        Test_Check(def->build(def->state, &focus) == nullptr, "an unknown entry refuses the page");
     }
-    match->category = 0;
+    match->entry = 0;
 }
 
 /** The setup words show whole numbers at their extremes and refuse what names no value. */
@@ -954,37 +961,32 @@ static void setup_words_bounds(void) {
     }
     Test_Check(def->text(def->state, "match.options.set.3") == nullptr, "a slot with no rule has no words");
     memset(match->arena, 'A', sizeof match->arena);
-    Test_Check(def->text(def->state, "match.scenario.arena.value") == nullptr, "an arena name that does not end is refused");
+    Test_Check(def->text(def->state, "match.arena") == nullptr, "an arena name that does not end is refused");
     *match = (MatchState){0};
 }
 
-/** The arena prompt follows the confirm input, and a failed query shows no words. */
-static void setup_prompt(void) {
-    const UI_ScreenDef *def = def_of(MATCH_SCREEN_SCENARIO);
-    Test_Check(strcmp(def->text(def->state, "match.prompt.press"), "PRESS " MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK) == 0,
-               "the first line holds the keycap");
-    Test_Check(strcmp(def->text(def->state, "match.prompt.input"), "KEY") == 0, "the second line holds the noun");
-    s_input_status = MOTECH_ERR_NOT_FOUND;
-    Test_Check(strcmp(def->text(def->state, "match.prompt.press"), "NO KEY BOUND") == 0, "no bound key says so");
-    Test_Check(strcmp(def->text(def->state, "match.prompt.input"), "") == 0, "and leaves the second line empty");
-    s_input_status = MOTECH_ERR_IO;
-    Test_Check(def->text(def->state, "match.prompt.press") == nullptr, "a failed query shows no first line");
-    Test_Check(def->text(def->state, "match.prompt.input") == nullptr, "a failed query shows no second line");
-    s_input_status = MOTECH_OK;
-}
-
-/** The arena page is the plain setup page, with nothing of a finished match on it. */
+/** The setup pages are plain console pages, with nothing of a finished match on them, and name the mode and its teams. */
 static void arena_page(void) {
     int focus = 0;
-    MatchState *match = Match_StateGet();
-    match->map_count = match->map_end = 17; /* the maps of the first head, with no names */
-    const MwuiNode *setup = build(MATCH_SCREEN_SCENARIO, &focus);
-    Test_Check(find(setup, MATCH_ROW_ENTRY) != nullptr && focus >= MATCH_ROW_ENTRY && count_kind(setup, MWUI_LABEL, "match.results") == 0,
-               "the map page opens on its maps");
+    const UI_ScreenDef *def = def_of(MATCH_SCREEN_MODE);
+    const MwuiNode *setup = build(MATCH_SCREEN_MODE, &focus);
+    Test_Check(find(setup, MATCH_ROW_CONTINUE) != nullptr && focus == MATCH_ROW_MODE && count_kind(setup, MWUI_LABEL, "match.results") == 0,
+               "the mode page opens on the mode");
+    Test_Check(strcmp(def->text(def->state, "match.mode"), "BLOOD LUST") == 0 && strcmp(def->text(def->state, "match.sides"), "FREE FOR ALL") == 0 &&
+                   strcmp(def->text(def->state, "match.goal.3"), "FRAG LIMIT") == 0 && def->text(def->state, "match.goal.4") == nullptr,
+               "it names the mode, how it is played and how it is won");
+    Match_StateGet()->record = (MatchRecord){.matches = 12, .wins = 7, .kills = 120, .deaths = 88};
+    static const char *const done[][2] = {{"match.record.0", "12"}, {"match.record.1", "7"}, {"match.record.2", "120"}, {"match.record.3", "88"}};
+    for (size_t i = 0; i < sizeof done / sizeof done[0]; i++) {
+        Test_Check(strcmp(def->text(def->state, done[i][0]), done[i][1]) == 0, "it has the numbers of the player in the mode");
+    }
+    Test_Check(def->text(def->state, "match.record.4") == nullptr, "and no more of them");
+    Match_StateGet()->mode.sides = true;
+    Test_Check(strcmp(def->text(def->state, "match.sides"), "TEAM") == 0, "and its teams");
+    Match_StateGet()->mode.sides = false;
     setup_pages_at_every_size();
     setup_state_bounds();
     setup_words_bounds();
-    setup_prompt();
 }
 
 /** The sweep over a finished match is a cover of its own: one node that draws the sweep over the whole match. */

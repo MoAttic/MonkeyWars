@@ -318,16 +318,17 @@ static void scenario(const DetInput *input, Det *det) {
         Test_Check(G_MenuPakAction(PLAYER_SELECT_OWNER, &guest) == MOTECH_OK, "a guest is ready");
     }
     act(players - 1, MWUI_ACT_ACTIVATE, PlayerSelect_Id(players - 1, PLAYER_ROW_CONTINUE), 0);
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK, "CONTINUE opens the map page");
-    act(0, MWUI_ACT_FOCUS, MATCH_ROW_ENTRY + 1 + input->seed, 0);
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MODE && Setup_Prepare() == MOTECH_OK, "CONTINUE opens the mode page");
+    act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_CONTINUE, 0);
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MAPS, "and the next one the map page");
+    act(0, MWUI_ACT_FOCUS, MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + input->seed, 0);
     det_text(det, s_match.arena);
-    act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + 1 + input->seed, 0);
+    act(0, MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + input->seed, 0);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER, "the map opens the character bays");
     record_page();
 
     for (int seat = 0; seat < players; seat++) {
         act(seat, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + rows[input->seed][seat], 0);
-        act(seat, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_COSTUME, 0);
     }
     act(0, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_RANDOM, 0);
     record_page();
@@ -343,16 +344,17 @@ static void scenario(const DetInput *input, Det *det) {
     }
     record_page();
     /* The bots of the match, each on the first character and the level after the one it was dealt. */
-    for (int press = 0; press < 2 * COM_SEAT_MAX && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER; press++) {
+    for (int press = 0; press < 4 * COM_SEAT_MAX && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER; press++) {
         for (int player = 0; player < players && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER; player++) {
             const int seat = Menu_DrivenSeat(player);
             if (seat == SELECT_NOBODY || !Menu_PlayerIsChoosing(Menu_FirstOnShow() + seat)) {
                 continue;
             }
-            const bool level = Menu_FighterStep(Menu_FirstOnShow() + seat) == SELECT_STEP_LEVEL;
-            const int plate = (s_select.seat[seat].level + 1) % UI_SELECT_LEVELS;
-            act(seat, MWUI_ACT_ACTIVATE, level ? UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * seat + plate
-                                               : UI_SELECT_ID_CHARACTER_CELL + rows[input->seed][0], 0);
+            const bool fighter = Menu_FighterStep(Menu_FirstOnShow() + seat) == SELECT_STEP_FIGHTER;
+            if (!fighter) {
+                act(seat, MWUI_ACT_ADJUST, UI_SELECT_ID_CHARACTER_ROW + seat, 1);
+            }
+            act(seat, MWUI_ACT_ACTIVATE, fighter ? UI_SELECT_ID_CHARACTER_CELL + rows[input->seed][0] : UI_SELECT_ID_CHARACTER_ROW + seat, 0);
         }
     }
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,

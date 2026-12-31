@@ -13,8 +13,10 @@ This directory holds the committed menu art:
 - `models/mystic_qmark.glb` and `textures/ui/mystic_qmark.png`: the question mark that turns over the chain of the pack
   arenas, the house's own model, 300 units tall with Z up. The program carries both (`../builtin_art.h`), so no pack
   holds them unless a mod puts its own there.
-- `textures/ui/unexcavated_2_veiled_totem.png`: the veiled totem, the house's own art, 256 by 256. Arena Select draws it
+- `textures/ui/unexcavated_2_veiled_totem.png`: the veiled totem, the house's own art, 256 by 256. The mode page draws it
   faint over three empty chains while there is no pack arena. The program carries it, as it does the question mark.
+- `textures/ui/random_mark.png`: the flat question mark of a random arena on Level Select, the house's own art, 128 by 148. The program
+  carries it. The ring around it is two arches of the menu archive of the cartridge.
 - `textures/gibs/`: what the cut of a split fighter shows, the house's own art, 128 by 128: `flesh.png`, `metal.png` and
   `ember.png`. Black shows the colour of the gib skin and white stays white ([Ragdolls](../../../docs/Ragdolls.md)). The
   program carries them.

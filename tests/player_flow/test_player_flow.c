@@ -254,10 +254,12 @@ static void everyone_picks(int humans) {
     }
 }
 
-/** Takes the map the page stands on, which every match of a player is asked for after the profiles. */
+/** Takes the mode and the arena the pages stand on, which every match is asked for after the profiles. */
 static void take_map(void) {
-    Test_Check(top() == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK, "the players are set before the map");
-    press(MATCH_ROW_CONFIRM);
+    Test_Check(top() == MATCH_SCREEN_MODE && Setup_Prepare() == MOTECH_OK, "the players are set before the mode");
+    press(MATCH_ROW_CONTINUE);
+    Test_Check(top() == MATCH_SCREEN_MAPS, "the mode leads to its arenas");
+    press(MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA);
 }
 
 /* ---- the three modes ------------------------------------------------------------------------------------------------ */
@@ -335,12 +337,14 @@ static void create_match(void) {
         Test_Check(top() == UI_SELECT_OWNER_CHARACTER && Match_StateGet()->count.humans == humans &&
                        Match_StateGet()->count.bots == counts[i].bots && s_starts == 0,
                    "the map opens character select with the count");
-        back_to(MATCH_SCREEN_SCENARIO, 3);
+        back_to(MATCH_SCREEN_MAPS, 3);
+        back_to(MATCH_SCREEN_MODE, 3);
         back_to(PLAYER_SELECT_OWNER, 3);
         everyone_picks(humans);
         take_map();
         Test_Check(top() == UI_SELECT_OWNER_CHARACTER, "and the way on is open again");
-        back_to(MATCH_SCREEN_SCENARIO, 3);
+        back_to(MATCH_SCREEN_MAPS, 3);
+        back_to(MATCH_SCREEN_MODE, 3);
         back_to(PLAYER_SELECT_OWNER, 3);
         back_to(HEADCOUNT_SCREEN, 3);
         Test_Check(Headcount_Choice()->count.humans == humans && Headcount_Choice()->count.bots == counts[i].bots, "the count is kept");
@@ -349,13 +353,14 @@ static void create_match(void) {
         back_to(TITLE_OWNER_MAIN, 1);
     }
 
-    /* Bots alone have no profile to load, so the map page follows the bots and leads back to them. */
+    /* Bots alone have no profile to load, so the mode page follows the bots and leads back to them. */
     enter(PLAYER_FLOW_MATCH);
     choose(0, 9);
     press(HEADCOUNT_ID_CONTINUE);
     take_map();
     Test_Check(top() == UI_SELECT_OWNER_CHARACTER, "bots alone go on to their characters");
-    back_to(MATCH_SCREEN_SCENARIO, 3);
+    back_to(MATCH_SCREEN_MAPS, 3);
+    back_to(MATCH_SCREEN_MODE, 3);
     back_to(HEADCOUNT_SCREEN, 3);
     Test_Check(Headcount_Choice()->count.bots == 9, "nine of them");
     fold(0, 3);
@@ -366,7 +371,7 @@ static void create_match(void) {
     press(HEADCOUNT_ID_CONTINUE);
     s_depth = 0;
     (void)UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER);
-    static const int way[] = {MATCH_SCREEN_SCENARIO, PLAYER_SELECT_OWNER, HEADCOUNT_SCREEN,
+    static const int way[] = {MATCH_SCREEN_MAPS, MATCH_SCREEN_MODE, PLAYER_SELECT_OWNER, HEADCOUNT_SCREEN,
                               /* the bots, then the humans */ HEADCOUNT_SCREEN, MATCH_SCREEN_MULTIPLAYER, TITLE_OWNER_MAIN};
     for (size_t i = 0; i < sizeof way / sizeof way[0]; i++) {
         back_to(way[i], 1);

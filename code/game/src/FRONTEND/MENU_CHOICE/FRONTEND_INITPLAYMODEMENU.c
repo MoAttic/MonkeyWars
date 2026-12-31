@@ -6,6 +6,7 @@
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/PLAYERPROFILES.H"
+#include "PORT/ARENA_ROTATION.H"
 #include "PORT/CAPTURE.H"
 #include "PORT/CHEATS.H"
 #include "PORT/BOOT_SEQUENCE.H"
@@ -54,7 +55,6 @@ extern void Player_SetAchievementFlag7(char *, s32);
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileUnlockGroupFlags ((u8 *)(ProfileStorage() + 0x7d))
 
-extern void ScenarioSetup_SetCupCategory(int);
 extern void Random_SetSelectedStage(s32, s32);
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern s32 Control_IsControllerConnected(s32);
@@ -93,14 +93,14 @@ void Frontend_EndAttractDemo(void) {
     g_gameSettings.trialOther = demo_options.flags;
 }
 
-/* Clears the match the previous main menu left: the cup category, the stage draw, every seat and every profile that a
+/* Clears the match the previous main menu left: the rotation, the stage draw, every seat and every profile that a
  * seat enabled. The main menu calls it each time it opens, through G_MenuTitleEnter. */
 void G_MenuTitleEnter(void) {
     CGameStatus *counters = &g_gameSettings.counters;
     s32 i;
 
     Frontend_EndAttractDemo();
-    ScenarioSetup_SetCupCategory(-1);
+    Rotation_End();
     Random_SetSelectedStage(0, 0);
     counters->humanWon = 0;
     g_gameSettings.local = 1;
@@ -365,7 +365,7 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
     }
     G_TeamsClear(); /* those of the Create Match before are not of this one */
     menu_sweep_reset(MENU_COVER_MAIN);
-    ScenarioSetup_SetCupCategory(-1);
+    Rotation_End();
     Random_SetSelectedStage(setup.kind, level >= 0 ? level : quickmatch_arena_level(setup.kind, setup.arena));
     CL_QuickMatch_LogPlayer(humans > 0 ? Fighter_Number(&g_gameSettings.playerSettings[0]) : -1,
                             g_gameSettings.playerSettings[0].variant, &setup);
@@ -617,7 +617,7 @@ int Frontend_StartAttractDemo(void) {
     g_gameSettings.trialScore = 0;
     g_gameSettings.trialOther = 0;
     CL_QuickMatch_ClearIntroOverlay();
-    ScenarioSetup_SetCupCategory(-1);
+    Rotation_End();
     Random_SetSelectedStage(draw.kind, draw.level);
     G_PauseHoldBlack(); /* before the start closes the title */
     Stage_StartConfiguredMatch();

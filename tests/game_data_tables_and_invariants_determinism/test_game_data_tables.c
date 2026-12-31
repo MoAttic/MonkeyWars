@@ -50,7 +50,6 @@ extern Arena g_scenarioCatalogueWidgetPairs[];
 extern s32 g_scenarioArenaSelectionTable[157];
 extern s32 g_cupCategoryZeroArenaControls[], g_cupCategoryOneArenaControls[],
     g_cupCategoryTwoArenaControls[], g_cupCategoryThreeArenaControls[];
-extern struct Cup g_scenarioCupProgress;
 extern struct ResultsOptionEntry g_trialCatalogueStages[36];
 extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
 extern u32 g_characterPortraitRecords[476];
@@ -65,12 +64,7 @@ extern void *g_characterPreviewTextReferenceShared1[12], *g_characterPreviewText
 extern s32 g_barrelPrimaryFlagSoundTable[66], g_barrelSecondaryFlagSoundTable[16];
 
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
-extern int ScenarioSetup_CategoryToList(int category);
 extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
-extern void ScenarioSetup_SetCupCategory(s32 value);
-extern void ScenarioSetup_SetCupStageCount(s32 value);
-extern s32 ScenarioSetup_IsCupSelected(void);
-extern s32 ScenarioSetup_IsCupComplete(void);
 extern void Join_ResetJoinRequestEntries(void);
 extern s32 Join_CountUsedSlots(void);
 extern s32 Join_ScoreJoinRequestEntries(void);
@@ -433,27 +427,12 @@ static void check_arenas_and_trials(void) {
                    "a negative selection is refused");
         Test_Check(ScenarioSetup_ResolveArenaFromSelection(cup, sizes[cup]) == 0,
                    "a selection past the list is refused");
-        ScenarioSetup_SetCupCategory(cup);
-        for (int stages = 0; stages <= sizes[cup]; ++stages) {
-            ScenarioSetup_SetCupStageCount(stages);
-            Test_Check(ScenarioSetup_IsCupSelected() == 1, "a cup is selected");
-            Test_Check(ScenarioSetup_IsCupComplete() == (stages >= sizes[cup] - 1),
-                       "a cup ends after its stages");
-        }
     }
     Test_Check(entries == ARENAS, "the cup lists cover the catalogue");
-    ScenarioSetup_SetCupCategory(-1);
-    Test_Check(!ScenarioSetup_IsCupSelected() && ScenarioSetup_IsCupComplete(),
-               "no cup is a finished cup");
     for (int bad = -1; bad <= CUPS; bad += CUPS + 1) {
         Test_Check(ScenarioSetup_GetCategoryEntryCount(bad) == 0, "an unknown list is empty");
         Test_Check(ScenarioSetup_ResolveArenaFromSelection(bad, 1) == 0,
                    "an unknown cup resolves nothing");
-    }
-    for (int category = -1; category <= 3; ++category) {
-        const int list = ScenarioSetup_CategoryToList(category);
-        Test_Check(list >= 0 && list < CUPS, "a category maps to a list");
-        mix(list);
     }
 
     _Static_assert(TRIAL_CATALOGUE_COUNT == TRIALS && TRIAL_CATALOGUE_BYTES * 8 >= TRIALS,
@@ -639,7 +618,6 @@ static uint64_t scan(int fill) {
     memset(&g_gameSettings, fill, sizeof g_gameSettings);
     memset(g_localPlayerProfiles, fill, sizeof g_localPlayerProfiles);
     memset(g_joinRequestEntries, fill, sizeof g_joinRequestEntries);
-    memset(&g_scenarioCupProgress, fill, sizeof g_scenarioCupProgress);
     g_gameSettings.language = 0;
     paint_stack(fill);
     digest = 0xCBF29CE484222325ULL;

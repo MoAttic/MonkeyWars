@@ -3,6 +3,7 @@
  * match setup rows, the random seats, the loadout page, the badge statistics, the match end reason
  * and the fixed step. */
 #include "COMMON/CONTROL.H"
+#include "PORT/ARENA_ROTATION.H"
 #include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_GOAL.H"
@@ -34,14 +35,7 @@
 #define COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
 
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
-extern int ScenarioSetup_CategoryToList(int category);
 extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
-extern void ScenarioSetup_ClearFlagBits(void);
-extern void ScenarioSetup_SetCupCategory(s32 value);
-extern void ScenarioSetup_SetCupStageCount(s32 value);
-extern s32 ScenarioSetup_IsCupSelected(void);
-extern s32 ScenarioSetup_IsCupComplete(void);
-extern s32 ScenarioSetup_StartRandomCupStage(void);
 extern s32 Random_ChooseRandomCharacter(void);
 extern s32 Random_AddStageOpponent(u8 *request);
 extern void Random_ReplaceTextOccurrences(char *text, char *find, char *replacement);
@@ -58,8 +52,6 @@ static const int k_no_player[] = {INT_MIN, -1, IN_PLAYERS, INT_MAX};
 static void check_arena_lookups(void) {
     for (size_t i = 0; i < COUNT_OF(k_outside); i++) {
         Test_Check(ScenarioSetup_GetCategoryEntryCount(k_outside[i]) == 0, "no list past the four");
-        Test_Check(ScenarioSetup_CategoryToList(k_outside[i]) == 0,
-                   "an unknown category reads list 0");
         Test_Check(ScenarioSetup_ResolveArenaFromSelection(k_outside[i], 1) == 0,
                    "no arena in an unknown list");
     }
@@ -77,38 +69,23 @@ static void check_arena_lookups(void) {
 }
 
 static void check_cups(void) {
-    static const s32 no_cup[] = {INT_MIN, -1, 4, INT_MAX};
-    for (size_t i = 0; i < COUNT_OF(no_cup); i++) {
-        ScenarioSetup_SetCupCategory(no_cup[i]);
-        ScenarioSetup_SetCupStageCount(0);
-        Test_Check(ScenarioSetup_StartRandomCupStage() == 0,
-                   "a cup of no category starts no stage");
-        Test_Check(ScenarioSetup_IsCupSelected() == (no_cup[i] != -1), "only -1 is no cup");
-    }
-    for (int cup = 0; cup < 4; cup++) {
-        const int stages = ScenarioSetup_GetCategoryEntryCount(cup) - 1;
+    for (int type = 0; type < 4; type++) {
+        const int arenas = Arenas_Count(type);
         bool played[40] = {false};
-
-        ScenarioSetup_ClearFlagBits();
-        ScenarioSetup_SetCupCategory(cup);
-        ScenarioSetup_SetCupStageCount(0);
-        for (int stage = 0; stage < stages; stage++) {
-            Test_Check(ScenarioSetup_IsCupComplete() == 0 &&
-                           ScenarioSetup_StartRandomCupStage() == 1,
-                       "a cup with stages left starts one");
-            Test_Check(g_selectedLevelId >= 0 && g_selectedLevelId < 36 &&
-                           !played[g_selectedLevelId],
-                       "a cup stage is a level not yet played");
+        Rotation_Start(ROTATION_GAUNTLET, type);
+        for (int stage = 0; stage < arenas; stage++) {
+            Test_Check(Rotation_Runs() && Rotation_Next(), "a Gauntlet with arenas left starts one");
+            Test_Check(g_selectedLevelId >= 0 && g_selectedLevelId < 36 && !played[g_selectedLevelId], "an arena not yet played");
             played[g_selectedLevelId] = true;
         }
-        Test_Check(ScenarioSetup_IsCupComplete() == 1 && ScenarioSetup_StartRandomCupStage() == 0,
-                   "a finished cup starts no stage");
-        ScenarioSetup_SetCupStageCount(INT_MAX);
-        Test_Check(ScenarioSetup_StartRandomCupStage() == 0,
-                   "an overfull stage count starts no stage");
+        Test_Check(!Rotation_Next(), "a finished Gauntlet starts none");
+        for (size_t i = 0; i < COUNT_OF(k_outside); i++) {
+            const bool there = k_outside[i] >= 0 && k_outside[i] < arenas;
+            Test_Check((Arenas_Level(type, k_outside[i]) >= 0) == there && Arenas_Pack(type, k_outside[i]) == nullptr, "no arena stands outside the list");
+        }
     }
-    ScenarioSetup_SetCupCategory(-1);
-    Test_Check(ScenarioSetup_IsCupComplete() == 1, "no cup counts as over");
+    Rotation_End();
+    Test_Check(!Rotation_Runs() && !Rotation_Next(), "no rotation starts nothing");
 }
 
 static void check_setup_rows(void) {
@@ -116,15 +93,15 @@ static void check_setup_rows(void) {
     memset(match, 0, sizeof *match);
 
     Test_Check(Setup_Confirm() == MOTECH_ERR_INVALID, "nothing prepared confirms nothing");
-    match->selection_count = INT_MIN;
-    Test_Check(Setup_Confirm() == MOTECH_ERR_INVALID, "a negative entry count confirms nothing");
+    match->mode_count = INT_MIN;
+    Test_Check(Setup_Confirm() == MOTECH_ERR_INVALID, "a negative mode count confirms nothing");
+    match->mode_count = 0;
 
     const int rows[] = {INT_MIN + MATCH_ROW_ENTRY,
                         -1,
                         0,
                         MATCH_ROW_ENTRY - 1,
-                        MATCH_ROW_ENTRY + MATCH_ENTRY_STRIDE - 1,
-                        MATCH_ROW_ENTRY + MATCH_CATEGORY_COUNT * MATCH_ENTRY_STRIDE,
+                        MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA,
                         INT_MAX};
     for (size_t i = 0; i < COUNT_OF(rows); i++) {
         Test_Check(Setup_Choose(rows[i]) == MOTECH_ERR_NOT_FOUND, "a row of no arena is refused");

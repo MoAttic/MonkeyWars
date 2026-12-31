@@ -235,13 +235,8 @@ _Noreturn void G_Fatal(const char *format, ...) {
     (void)fprintf(stderr, "the units stopped the game: %s\n", format);
     abort();
 }
-void ScenarioSetup_SetCupCategory(int category) {
-    (void)category;
-}
-int ScenarioSetup_CategoryToList(int category) {
-    static const int lists[MATCH_CATEGORY_COUNT] = {2, 3, 1, 0};
-    return lists[category];
-}
+void Rotation_End(void);
+void Rotation_End(void) {}
 int ScenarioSetup_GetCategoryEntryCount(int kind) {
     return Fixture_ArenaCount(kind) + 1;
 }

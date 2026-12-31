@@ -21,6 +21,7 @@
 #include "FRONTEND/SCREEN.H"
 #include "MENU/MENU_MODELS.H"
 #include "MENU/PAUSELOADOUT.H"
+#include "PORT/ARENA_ROTATION.H"
 #include "PORT/MUSIC_TRACKS.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/GAME_AUDIO.H"
@@ -40,8 +41,6 @@ extern void Player_InitializePlayerPool(void *, s32, s32);
 extern void Scene_LoadLevelResources(void *, s32, s32);
 extern s32 Cache_GetResourceActivityState(void);
 extern void Cache_SetResourceActivityState(unsigned int);
-extern s32 ScenarioSetup_IsCupSelected(void);
-extern s32 ScenarioSetup_StartRandomCupStage(void);
 extern int Frontend_ShuffleQuickmatch(void);
 extern void Stage_StartConfiguredMatch(void);
 
@@ -176,21 +175,21 @@ static int pause_confirm_quit(void) {
 }
 
 /**
- * Goes on to the next match behind the black of the sweep. A Quickmatch with no cup seats a new shuffled match and a cup draws
- * its next stage: either starts over the released level, with no screen mode or session mode of a quit. Otherwise the match is
+ * Goes on to the next match behind the black of the sweep. A Quickmatch seats a new shuffled match and a rotation goes on to
+ * its next arena: either starts over the released level, with no screen mode or session mode of a quit. Otherwise the match is
  * released and the multiplayer setup opens. A refused shuffle leaves the match paused under its confirmation.
  * @return The status of the screens it closed or opened.
  */
 static int pause_arrive_next(void) {
     bool next;
-    if (Menu_IsQuickmatchMatch() && !ScenarioSetup_IsCupSelected()) {
+    if (Menu_IsQuickmatchMatch() && !Rotation_Runs()) {
         if (!Frontend_ShuffleQuickmatch()) {
             (void)fprintf(stderr, "pause: no next Quickmatch could be seated\n");
             return MOTECH_OK;
         }
         next = true;
     } else {
-        next = ScenarioSetup_StartRandomCupStage() != 0;
+        next = Rotation_Next();
     }
     if (!next) {
         G_PauseReleaseMatch();

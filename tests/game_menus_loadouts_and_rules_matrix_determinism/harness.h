@@ -12,6 +12,8 @@
 #include <stdint.h>
 
 #include "COMMON/CHARACTERSELECTIONROOT.H"
+#include "PORT/ARENA_ROTATION.H"
+#include "modes/modes.h"
 #include "COMMON/CONTROL.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_GOAL.H"
@@ -73,7 +75,7 @@ int Harness_Match(int owner, MwuiActionKind kind, int id, int delta);
 /** Seats a number of humans with the characters 0, 1, 2 and 3. */
 void Harness_SeatHumans(int humans);
 /** Confirms an arena entry, which opens the match options. */
-void Harness_OpenOptions(int category, int entry);
+void Harness_OpenOptions(int type, int entry);
 /** Opens the loadout page of a match whose map is set. */
 void Harness_OpenRacks(void);
 /** Turns the bot row until it shows a count, then the skill row until it shows a skill. */
@@ -93,11 +95,7 @@ extern s32 Join_GetJoinRequestRank(void);
 extern s32 Join_GetJoinRankThreshold(s32 column, s32 row);
 extern s32 Join_ScoreJoinRequestEntries(void);
 extern s32 Random_AddStageOpponent(u8 *request);
-extern s32 ScenarioSetup_IsCupSelected(void);
-extern s32 ScenarioSetup_IsCupComplete(void);
-extern s32 ScenarioSetup_StartRandomCupStage(void);
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
-extern int ScenarioSetup_CategoryToList(int category);
 extern int Setup_Confirm(void);
 extern s32 Defs_TestBit(void *bits, s32 index);
 extern void Defs_SetBitValue(u8 *bits, s32 index, s32 value);

@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "COMMON/GAME_SESSION.H"
+#include "PORT/ARENA_ROTATION.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
@@ -196,12 +197,11 @@ int Menu_IsQuickmatchMatch(void) {
     return s_quick;
 }
 
-s32 ScenarioSetup_IsCupSelected(void) {
+bool Rotation_Runs(void) {
     return s_cup;
 }
 
-s32 ScenarioSetup_StartRandomCupStage(void);
-s32 ScenarioSetup_StartRandomCupStage(void) {
+bool Rotation_Next(void) {
     note("stage ");
     return s_stage_answer;
 }

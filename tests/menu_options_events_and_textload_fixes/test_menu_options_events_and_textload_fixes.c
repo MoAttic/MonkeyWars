@@ -356,10 +356,10 @@ static void check_return_cue(void) {
 static void check_notice(void) {
     Test_Check(Menu_ResolveMatchExitScreen(INT_MIN) == INT_MIN, "any other exit screen is kept");
     g_gameSettings.controllerMode = 0;
-    s_match.selection = 0;
+    s_match.entry = MATCH_ENTRY_RANDOM;
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_GAUNTLET,
                "the first selection alone is the gauntlet");
-    s_match.selection = INT_MAX;
+    s_match.entry = INT_MAX;
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "any other selection is an arena");
     g_gameSettings.controllerMode = 1;
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_TRIAL, "a one player match is a trial, which has its own notice");

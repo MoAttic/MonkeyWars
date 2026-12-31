@@ -92,7 +92,7 @@ The default set leads with one player on the trouble level HOPELESS.
 - `8p-splitscreen-hopeless`: eight people on one machine and eight bots, eight views on HOPELESS in pad combat, measured.
 - `menus`: every main menu entry and Options page and back.
 - `charselect-4p-sweep`: four cursors sweeping Character Select, each move loading a preview model, measured.
-- `character-previews` and `arena-previews`: one cursor over every 3D preview of Character Select and of Arena Select,
+- `character-previews` and `arena-previews`: one cursor over every 3D preview of Character Select and of Level Select,
   packs included, measured. Each flicks over all of them, shows each until its picture stands, and does both again. The
   report lists the four steps under `windows`: frame times, longest picture, textures, pipelines and models made, texture
   bytes, memory and the longest wait. The two repeats should make nothing.

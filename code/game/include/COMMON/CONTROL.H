@@ -8,7 +8,6 @@
 
 
 
-extern void ScenarioSetup_ClearFlagBits(void);
 
 
 
@@ -18,15 +17,6 @@ struct ResourceSmpFlickerCreateFlickerWidget;
 struct ResourceSmpFlickerCreateFlickerWidget;
 
 
-struct Cup;
-struct Cup {
-    s32 index;
-    s32 stages;
-    u8 played[5]; /* one bit for each of the 40 arenas of the catalogue */
-};
-
-/* The cup being played. */
-extern struct Cup g_scenarioCupProgress;
 
 
 

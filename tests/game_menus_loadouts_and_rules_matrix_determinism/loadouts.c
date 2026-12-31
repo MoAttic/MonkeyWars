@@ -86,9 +86,9 @@ static void read_roster(bool open[UI_SELECT_ROSTER]) {
                    G_MenuPlayerFlowAction(HEADCOUNT_SCREEN, &go_on) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER &&
                    G_MenuPakAction(PLAYER_SELECT_OWNER, &guest) == MOTECH_OK &&
-                   UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && Setup_Prepare() == MOTECH_OK,
-               "Create Match lets the player pick a map");
-    Test_Check(UI_ScreenClose(MATCH_SCREEN_SCENARIO) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MODE && Setup_Prepare() == MOTECH_OK,
+               "Create Match lets the player pick a mode");
+    Test_Check(UI_ScreenClose(MATCH_SCREEN_MODE) == MOTECH_OK &&
                    G_MenuOpenCharacterSelect() == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
                "and goes on to the character page");
@@ -160,55 +160,36 @@ static void check_character_unlocks(void) {
                "the unlocked characters open on the character page");
 }
 
-/** Every entry names one arena, and the Gauntlet of a category plays each stage once and then ends.
- */
+/** Every arena of Blood Lust plays its own level, and its Gauntlet plays each once and then ends. */
 static void check_arenas_and_cups(void) {
     bool seen[40] = {false};
-    int arenas = 0;
-    for (int category = 0; category < MATCH_CATEGORY_COUNT; category++) {
-        const int entries =
-            ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(category));
-        for (int entry = 1; entry < entries; entry++) {
-            Harness_Fresh(POISON_A, 9);
-            Harness_SeatHumans(1);
-            Harness_OpenOptions(category, entry);
-            const s32 level = g_selectedLevelId;
-            Test_Check(level >= 0 && level < 40 && !seen[level] && !ScenarioSetup_IsCupSelected() &&
-                           ScenarioSetup_IsCupComplete() &&
-                           ScenarioSetup_StartRandomCupStage() == 0,
-                       "an entry plays its own arena and no cup");
-            seen[level] = true;
-            arenas++;
-        }
-
-        Harness_Fresh(POISON_B, 11u + (uint32_t)category);
+    for (int place = 0; place < ARENAS; place++) {
+        Harness_Fresh(POISON_A, 9);
         Harness_SeatHumans(1);
-        Harness_OpenOptions(category, 0);
-        bool played[40] = {false};
-        int stages = 0;
-        do {
-            const s32 level = g_selectedLevelId;
-            Test_Check(level >= 0 && level < 40 && !played[level], "a cup plays each stage once");
-            played[level] = true;
-            stages++;
-            Test_Check(g_scenarioCupProgress.stages == stages && ScenarioSetup_IsCupSelected(),
-                       "the cup counts its stages");
-        } while (ScenarioSetup_StartRandomCupStage() != 0 && stages < 40);
-        Test_Check(stages == entries - 1 && ScenarioSetup_IsCupComplete(),
-                   "the cup ends after its last stage");
+        Harness_OpenOptions(MODES_KIND_BLOOD_LUST, MATCH_ENTRY_ARENA + place);
+        const s32 level = g_selectedLevelId;
+        Test_Check(level >= 0 && level < 40 && !seen[level] && !Rotation_Runs() && !Rotation_Next(), "an entry plays its own arena and none follows it");
+        seen[level] = true;
     }
-    Test_Check(arenas == ARENAS, "the four categories hold every arena");
+    Harness_Fresh(POISON_B, 11u);
+    Harness_SeatHumans(1);
+    Harness_OpenOptions(MODES_KIND_BLOOD_LUST, MATCH_ENTRY_GAUNTLET);
+    bool played[40] = {false};
+    int stages = 0;
+    do {
+        const s32 level = g_selectedLevelId;
+        Test_Check(level >= 0 && level < 40 && seen[level] && !played[level] && Rotation_Runs(), "the Gauntlet plays each arena once");
+        played[level] = true;
+        stages++;
+    } while (Rotation_Next() && stages < 40);
+    Test_Check(stages == ARENAS, "and ends after the last one");
 
-    static const int bad_rows[] = {MATCH_ROW_ENTRY - 1,
-                                   MATCH_ROW_ENTRY + MATCH_CATEGORY_COUNT * MATCH_ENTRY_STRIDE,
-                                   MATCH_ROW_ENTRY + MATCH_ENTRY_STRIDE - 1, INT32_MAX, -1};
+    const int bad_rows[] = {MATCH_ROW_ENTRY - 1, MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + ARENAS, INT32_MAX, -1};
     Harness_Fresh(POISON_A, 9);
-    Test_Check(Setup_Prepare() == MOTECH_OK && UI_ScreenOpen(MATCH_SCREEN_SCENARIO) == MOTECH_OK,
-               "the arena page is up");
+    Test_Check(Setup_Prepare() == MOTECH_OK && UI_ScreenOpen(MATCH_SCREEN_MAPS) == MOTECH_OK, "the map page is up");
     for (size_t i = 0; i < sizeof bad_rows / sizeof bad_rows[0]; i++) {
-        Test_Check(Harness_Match(MATCH_SCREEN_SCENARIO, MWUI_ACT_ACTIVATE, bad_rows[i], 0) ==
-                           MOTECH_ERR_NOT_FOUND &&
-                       UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO,
+        Test_Check(Harness_Match(MATCH_SCREEN_MAPS, MWUI_ACT_ACTIVATE, bad_rows[i], 0) == MOTECH_ERR_NOT_FOUND &&
+                       UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MAPS,
                    "a row that is no arena starts nothing");
     }
 }

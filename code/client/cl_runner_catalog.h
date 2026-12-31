@@ -54,7 +54,8 @@ enum {
     RUNNER_OWNER_WEAPON_SELECT = 8,
     RUNNER_OWNER_RESULTS = 17,
     RUNNER_OWNER_TRIAL_RESULTS = 18, /* the trial results */
-    RUNNER_OWNER_SCENARIO_SETUP = 20,
+    RUNNER_OWNER_MODE_SELECT = 20,
+    RUNNER_OWNER_MAP_SELECT = 20048,
     RUNNER_OWNER_MATCH_OPTIONS = 21,
     RUNNER_OWNER_PRESS_ANY_BUTTON = 24,
     RUNNER_OWNER_OPTIONS_TRANSITION = 25,
@@ -80,7 +81,7 @@ enum {
     RUNNER_OWNER_CAREER = 20055,
 };
 
-/* A rest is long enough for the live view of Arena Select to load and show the arena under the cursor. */
+/* A rest is long enough for the live view of Level Select to load and show the arena under the cursor. */
 enum { RUNNER_MEASURE_NEUTRAL = 0, RUNNER_MEASURE_COMBAT = 1, RUNNER_MEASURE_TAP = 2, RUNNER_MEASURE_REST = 3,
        RUNNER_MEASURE_FLICK = 4, RUNNER_MEASURE_SHOW = 5,
        RUNNER_TAP_POLLS = 16, RUNNER_REST_POLLS = 120 };

@@ -398,7 +398,7 @@ static bool is_up(void)
 /** Tells whether a match went on to its map page. */
 static bool on_maps(void)
 {
-    return UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO;
+    return UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MODE;
 }
 
 /** A pak of four notes holds sixteen players. The first note is the one of the cartridge and is not touched by the others. */
@@ -1175,7 +1175,7 @@ int main(void)
     build_card();
     build_container();
     UI_ScreensPak();
-    static const int around[] = {HEADCOUNT_SCREEN, MATCH_SCREEN_SCENARIO};
+    static const int around[] = {HEADCOUNT_SCREEN, MATCH_SCREEN_MODE};
     for (size_t i = 0; i < sizeof around / sizeof around[0]; ++i)
         TEST_CHECK(UI_ScreenRegister(&(UI_ScreenDef){.owner = around[i], .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
                                                      .name = "A page around", .type = &UI_SCREEN_MENU, .build = empty_page,

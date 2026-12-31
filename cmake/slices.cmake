@@ -106,7 +106,8 @@ function(rage_define_slices sdl_target)
     file(MAKE_DIRECTORY "${builtin_dir}")
     set(builtin_sources "")
     set(builtin_art mark_model:models/mystic_qmark.glb mark_picture:textures/ui/mystic_qmark.png
-        totem_picture:textures/ui/unexcavated_2_veiled_totem.png flesh_picture:textures/gibs/flesh.png
+        totem_picture:textures/ui/unexcavated_2_veiled_totem.png random_picture:textures/ui/random_mark.png
+        flesh_picture:textures/gibs/flesh.png
         metal_picture:textures/gibs/metal.png ember_picture:textures/gibs/ember.png
         award_plate:models/award_plate.glb award_crest:models/award_crest.glb
         award_coin:models/award_coin.glb

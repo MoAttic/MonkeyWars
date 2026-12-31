@@ -109,16 +109,16 @@ static bool s_camera;    /* a player in play has a camera in the world */
 static int s_previews;   /* how often a fighter was loaded */
 static bool s_no_model;  /* the world holds no model yet */
 static BayFighter s_upper, s_lower;
-static int s_mark_loads, s_mark_draws;
 static float s_reward_alpha; /* the fade the reward was drawn with */
-static uint32_t s_mark_key; /* the key the mark is held under, 0 while it is not */
 
 enum { ARENAS = 30 }; /* more arenas than plans are kept */
 static Pack_Arena s_arenas[ARENAS];
 static bool s_plan_held[ARENAS]; /* the plans the screens hold */
 static int s_removes;
 
-const Pack_Arena *Setup_PackArena(int index) {
+const Pack_Arena *Arenas_Pack(int type, int place) {
+    const int index = place;
+    (void)type;
     if (index < 0 || index >= ARENAS) {
         return nullptr;
     }
@@ -178,7 +178,7 @@ int UI_ScreenImageRemove(const char *key) {
 }
 
 int UI_ScreenRefresh(int owner) {
-    Test_Check(owner == MATCH_SCREEN_SCENARIO, "the arena page is built again");
+    Test_Check(owner == MATCH_SCREEN_MAPS, "the map page is built again");
     ++s_refreshes;
     return MOTECH_OK;
 }
@@ -224,9 +224,8 @@ static MwuiRect item_picture(void) {
     return (MwuiRect){10.0f, 20.0f, 10.0f + (float)s_height * 0.4f, 20.0f + (float)s_height * 0.3f};
 }
 
-/** The picture of the arena heads: the page box of the case. Where it stands on a window is the arena page's test. */
-int UI_MatchHeadPicture(int category, float target_w, float target_h, MwuiRect *out) {
-    Test_Check(category >= 0 && category < MATCH_CATEGORY_COUNT, "each head has a category");
+/** The picture of the model of the mode: the page box of the case. Where it stands on a window is the test of the page. */
+int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
     if (!(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }
@@ -236,52 +235,20 @@ int UI_MatchHeadPicture(int category, float target_w, float target_h, MwuiRect *
 
 /** The picture of the trial reward: the page box of the case, as the heads take theirs. */
 int UI_ResultsModelPicture(float target_w, float target_h, MwuiRect *out) {
-    return UI_MatchHeadPicture(0, target_w, target_h, out);
+    return UI_MatchHeadPicture(target_w, target_h, out);
 }
 
 /** The picture of the head in the bay of the options: the page box of the case, as the heads take theirs. */
 int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
-    return UI_MatchHeadPicture(0, target_w, target_h, out);
-}
-
-/** The picture of the question mark: the page box of the case, as the heads take theirs. */
-int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
-    return UI_MatchHeadPicture(0, target_w, target_h, out);
-}
-
-int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, Pack_Model *out) {
-    (void)vfs;
-    Test_Check(strcmp(path, BUILTIN_MARK_MODEL) == 0, "the mark loads by its pack path");
-    *out = (Pack_Model){0};
-    ++s_mark_loads;
-    return MOTECH_OK;
-}
-
-R_ModelHandle R_ModelRegister(const Pack_Model *model) {
-    Test_Check(model != nullptr, "the mark goes to the renderer");
-    return 1;
-}
-
-void Geometry_ModelAdopt(uint32_t key, R_ModelHandle handle, struct Pack_Model *model) {
-    Test_Check(handle == 1, "with the handle it got there");
-    (void)model;
-    s_mark_key = key;
-}
-
-bool Geometry_ModelHeld(uint32_t key) {
-    return key == s_mark_key;
+    return UI_MatchHeadPicture(target_w, target_h, out);
 }
 
 void Preview_DrawMenuModelItem(MenuModelItem *item);
 
 void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t key) {
-    Test_Check(key == ARMS_KEY || key == s_mark_key, "the mark is drawn by the key it was adopted under");
-    if (key == ARMS_KEY) {
-        ++s_arms_draws;
-    } else {
-        ++s_mark_draws;
-    }
-    s_weapon_draw = key == ARMS_KEY;
+    Test_Check(key == ARMS_KEY, "a pack weapon is drawn by its key");
+    ++s_arms_draws;
+    s_weapon_draw = true;
     Preview_DrawMenuModelItem(item);
     s_weapon_draw = false;
 }
@@ -377,10 +344,6 @@ s32 Model_SetPreviewModel(MenuModelItem *item, s32 model) {
 s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection) {
     (void)gameMode;
     return arenaSelection;
-}
-
-int ScenarioSetup_CategoryToList(int category) {
-    return category;
 }
 
 static Shared_MenuContext s_context;
@@ -524,9 +487,10 @@ static void step_and_work(int frames) {
 
 /** A pack arena shows its plan once the cursor rested on it, loads it once in a run and asks for no live view. */
 static void check_plan(void) {
-    s_top = MATCH_SCREEN_SCENARIO;
-    s_match.category = MATCH_CATEGORY_PACK;
-    s_match.selection = 1;
+    s_top = MATCH_SCREEN_MAPS;
+    s_match.packed = true;
+    s_match.level = -1;
+    s_match.entry = MATCH_ENTRY_ARENA;
     s_match.plan[0] = '\0';
     s_views = 0;
     Menu_StepArenaView();
@@ -549,7 +513,7 @@ static void check_plan(void) {
 
     /* A walk through more arenas than plans are kept: the longest unused leave, the last ones are there at once. */
     for (int arena = 1; arena <= ARENAS; arena++) {
-        s_match.selection = arena;
+        s_match.entry = MATCH_ENTRY_ARENA + arena - 1;
         s_match.plan[0] = '\0';
         step_and_work(30);
         Test_Check(plan_index(s_match.plan) == arena - 1 && s_plan_held[arena - 1], "the plan of the row shows");
@@ -560,33 +524,33 @@ static void check_plan(void) {
     }
     Test_Check(held == 12 && s_removes == ARENAS - 12 && !s_plan_held[0] && s_plan_held[ARENAS - 12], "twelve plans are kept");
     Test_Check(s_loads == ARENAS, "each arena was loaded once");
-    s_match.selection = ARENAS - 11;
+    s_match.entry = MATCH_ENTRY_ARENA + ARENAS - 12;
     s_match.plan[0] = '\0';
     Menu_StepArenaView();
     Test_Check(s_loads == ARENAS && s_match.plan[0] != '\0', "a kept plan is not drawn again");
-    s_match.selection = 1;
+    s_match.entry = MATCH_ENTRY_ARENA;
     s_match.plan[0] = '\0';
     step_and_work(30);
     Test_Check(s_loads == ARENAS + 1 && s_plan_held[0] && s_plan_held[ARENAS - 12] && !s_plan_held[ARENAS - 11],
                "a plan that left is drawn again in the place of the longest unused");
 
     /* A cursor that moves on while a plan is drawn gets the plan of its own arena, and the other one is kept. */
-    s_match.selection = 2;
+    s_match.entry = MATCH_ENTRY_ARENA + 1;
     s_match.plan[0] = '\0';
     for (int frame = 0; frame < 20; frame++) {
         Menu_StepArenaView();
     }
     Test_Check(s_jobs.run != nullptr, "a worker draws the second arena");
-    s_match.selection = 3;
+    s_match.entry = MATCH_ENTRY_ARENA + 2;
     step_and_work(30);
     Test_Check(plan_index(s_match.plan) == 2 && s_loads == ARENAS + 3, "the third one shows");
-    s_match.selection = 2;
+    s_match.entry = MATCH_ENTRY_ARENA + 1;
     s_match.plan[0] = '\0';
     Menu_StepArenaView();
     Test_Check(plan_index(s_match.plan) == 1 && s_loads == ARENAS + 3, "and the second one is there at once");
 
     /* Packs that are mounted again wait for the worker and drop its plan. */
-    s_match.selection = 4;
+    s_match.entry = MATCH_ENTRY_ARENA + 3;
     s_match.plan[0] = '\0';
     for (int frame = 0; frame < 20; frame++) {
         Menu_StepArenaView();
@@ -594,7 +558,7 @@ static void check_plan(void) {
     Test_Check(s_jobs.run != nullptr, "a worker draws the fourth arena");
     Menu_DropPlan();
     Test_Check(s_jobs.run == nullptr, "and has let go of the packs");
-    s_match.selection = 2;
+    s_match.entry = MATCH_ENTRY_ARENA + 1;
     step_and_work(2);
 }
 
@@ -611,8 +575,8 @@ static int arenas_in(int frames) {
 static void check_arena(void) {
     s_top = -1;
     Menu_StepArenaView();
-    s_match = (MatchState){.category = 0, .selection = 1};
-    s_top = MATCH_SCREEN_SCENARIO;
+    s_match = (MatchState){.entry = MATCH_ENTRY_ARENA, .level = 1};
+    s_top = MATCH_SCREEN_MAPS;
     /* Create Match opens the map page before anybody has a seat. */
     for (size_t seat = 0; seat < sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]; seat++) {
         Test_Check(g_gameSettings.playerSettings[seat].enabled == 0, "no seat is taken on the map page");
@@ -625,29 +589,29 @@ static void check_arena(void) {
     Menu_StepArenaView();
     Test_Check(!s_waits, "then the arena stands");
     s_releases = 0;
-    s_match.selection = 2;
+    s_match.level = 2;
     Test_Check(arenas_in(20) == 0 && s_releases == 0 && s_waits, "the bay is glass from the frame the cursor moves on");
     Test_Check(arenas_in(1) == 1 && s_releases == 1 && s_waits, "the arena before goes when the next one is asked for");
-    s_top = MATCH_SCREEN_MODES;
-    Test_Check(arenas_in(1) == 0 && s_releases == 1, "the mode page over the arena page keeps the view");
+    s_top = MATCH_SCREEN_MODE;
+    Test_Check(arenas_in(1) == 0 && s_releases == 1, "the mode page before the map page keeps the view");
     s_top = MATCH_SCREEN_OPTIONS;
     s_plays = true;
     Test_Check(arenas_in(3) == 0 && !s_waits, "the arena stands under the options");
-    s_top = MATCH_SCREEN_SCENARIO;
-    s_match.selection = 0;
+    s_top = MATCH_SCREEN_MAPS;
+    s_match.level = -1;
     Test_Check(arenas_in(30) == 0 && s_releases == 2 && s_waits, "a Gauntlet shows no arena and lets the last one go");
-    s_match.selection = 1;
+    s_match.level = 1;
     Test_Check(arenas_in(20) == 0 && s_waits, "from there the bay stays glass until the cursor has rested and the arena stands");
 
     /* The light of an arena is read ahead of its load, and a flick reads none. */
     s_light_asks = 0;
     for (int move = 0; move < 30; move++) {
-        s_match.selection = 2 + move % 8;
+        s_match.level = 2 + move % 8;
         Test_Check(arenas_in(4) == 0, "a flick loads no arena");
     }
     Test_Check(s_light_asks == 0, "and asks for no light");
     s_lit = false;
-    s_match.selection = 5;
+    s_match.level = 5;
     Test_Check(arenas_in(200) == 0 && s_waits && s_light_level == 5, "the glass stands while a worker reads the light");
     s_lit = true;
     Test_Check(arenas_in(1) == 1, "and the arena loads in the frame that has it");
@@ -894,7 +858,7 @@ static void check_flight(void) {
     memset(&g_gameSettings.playerSettings[1], 0, sizeof g_gameSettings.playerSettings[1]);
 }
 
-/** Draws the item of the one player who chooses a loadout, and the four heads of the arena page. */
+/** Draws the item of the one player who chooses a loadout, and the model of the mode on the pages that have one. */
 static void check_window(void) {
     static EquipmentScreen equipment;
 
@@ -907,37 +871,24 @@ static void check_window(void) {
     Menu_DrawModels();
     Test_Check(s_draws == 1, "the loadout page draws the item of the choosing player");
 
-    s_top = MATCH_SCREEN_SCENARIO;
+    /* The mode page stands the model of the mode on its glass and the options in their upper bay, and a mode of code/modes has none. */
+    for (int page = 0; page < 2; page++) {
+        s_top = page == 0 ? MATCH_SCREEN_MODE : MATCH_SCREEN_OPTIONS;
+        Menu_StepArenaView();
+        for (int model = -1; model <= MATCH_MODELS; model++) {
+            s_match.mode.model = page == 0 ? model : -1;
+            s_match.options.model = page == 1 ? model : -1;
+            s_draws = 0;
+            Menu_DrawModels();
+            Test_Check(s_draws == (model >= 0 && model < MATCH_MODELS), "a page draws the model of its mode alone");
+        }
+    }
+    s_match.mode.model = s_match.options.model = 0;
+    s_top = MATCH_SCREEN_MAPS;
     Menu_StepArenaView();
     s_draws = 0;
     Menu_DrawModels();
-    Test_Check(s_draws == MATCH_CATEGORY_COUNT, "the arena page draws the category heads alone");
-
-    /* The options stand the one head of the mode in their upper bay, and a mode past the four has none. */
-    s_top = MATCH_SCREEN_OPTIONS;
-    Menu_StepArenaView();
-    for (int head = -1; head < MATCH_CATEGORY_COUNT; head++) {
-        s_match.options.head = head;
-        s_draws = 0;
-        Menu_DrawModels();
-        Test_Check(s_draws == (head >= 0), "the options draw the head of their mode");
-    }
-    s_match.options.head = 0;
-    s_top = MATCH_SCREEN_SCENARIO;
-    Menu_StepArenaView();
-
-    /* With pack arenas the question mark turns beside the heads. It loads once, and again after its model was released. */
-    s_match.packs = 1;
-    const int draws = s_mark_draws;
-    Menu_DrawModels();
-    Menu_DrawModels();
-    Test_Check(s_mark_draws == draws + 2 && s_mark_loads == 1, "the mark is drawn each frame and loaded once");
-    s_mark_key = 0;
-    Menu_DrawModels();
-    Test_Check(s_mark_loads == 2, "a released mark loads again");
-    s_mark_key = 0;
-    s_mark_loads = 0;
-    s_match.packs = 0;
+    Test_Check(s_draws == 0, "the map page draws none");
 }
 
 /** The trial results turn the reward of the trial, which fades in and holds. A trial that gave nothing draws no model. */
@@ -1018,7 +969,7 @@ int main(void) {
         s_width = empty[i][0];
         s_height = empty[i][1];
         s_draws = 0;
-        s_top = MATCH_SCREEN_SCENARIO;
+        s_top = MATCH_SCREEN_MODE;
         Menu_DrawModels();
         s_top = UI_SELECT_OWNER_EQUIPMENT;
         Menu_DrawModels();

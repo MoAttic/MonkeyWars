@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "../test_text.h"
+#include "PORT/ARENA_ROTATION.H"
 #include "COMMON/CONTROL.H"
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -59,7 +60,6 @@ extern void Track_BuildWeightedSpline(s32 count, CVector3 *points, f32 *weights,
 extern void Random_SetupRandomTeams(void);
 extern s32 Random_AddStageOpponent(u8 *request);
 extern void Join_ResetJoinRequestEntries(void);
-extern s32 ScenarioSetup_StartRandomCupStage(void);
 extern void ItemMenu_ResetEntries(CItemMenu *menu);
 extern void Track_DrawLetterboxBands(void);
 extern void OnScreen_DrawBevelBox(s32 x0, s32 y0, s32 x1, s32 y1, s32 border, s32 invert, s32 red,
@@ -70,13 +70,7 @@ extern s32 ItemMenu_SetEntry(char *menu, s32 value, s32 key, s32 image, s32 fram
                              s32 extra, void *select, void *update);
 extern s32 ItemMenu_AdvanceSelection(ToggleMenu *menu, s32 backward);
 extern int ScenarioSetup_GetCategoryEntryCount(int index);
-extern int ScenarioSetup_CategoryToList(int category);
 extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 mode, s32 selection);
-extern void ScenarioSetup_SetCupCategory(s32 value);
-extern void ScenarioSetup_SetCupStageCount(s32 value);
-extern s32 ScenarioSetup_IsCupSelected(void);
-extern s32 ScenarioSetup_IsCupComplete(void);
-extern void ScenarioSetup_ClearFlagBits(void);
 extern void Random_ReplaceTextOccurrences(char *text, char *find, char *replacement);
 extern void Frontend_AccumulatePlayerStatistics(void);
 extern int use_hd_weapon_models(int player_weapon_class_mode);
@@ -319,7 +313,6 @@ static void records_poison(void) {
     memset(&g_localPlayerProfiles, s_poison, sizeof g_localPlayerProfiles);
     memset(&g_combinedControllerProfile, s_poison, sizeof g_combinedControllerProfile);
     memset(g_joinRequestEntries, s_poison, sizeof g_joinRequestEntries);
-    memset(&g_scenarioCupProgress, s_poison, sizeof g_scenarioCupProgress);
     memset(&g_currentResultMode, s_poison, sizeof g_currentResultMode);
 }
 
@@ -571,7 +564,7 @@ static void case_join(void) {
                 MIX(Join_ScoreJoinRequestEntries());
                 MIX(Join_GetJoinRequestRank());
                 for (int row = -1; row <= 3; row++) {
-                    MIX(Join_SeatBot(row, row + 1, level % 3));
+                    MIX(Join_SeatBot(row, row + 1, level % 3, (row + 1) % 3));
                 }
                 mix_text(g_joinRequestEntries[0].name);
             }
@@ -637,24 +630,21 @@ static void case_cup(void) {
         for (int entry = -1; entry <= count; entry++) {
             MIX(ScenarioSetup_ResolveArenaFromSelection(category, entry));
         }
-        MIX(ScenarioSetup_CategoryToList(category));
         Com_RngReseed(77u + (uint64_t)category);
-        ScenarioSetup_ClearFlagBits();
-        ScenarioSetup_SetCupCategory(category);
-        ScenarioSetup_SetCupStageCount(0);
-        int stages = 0;
-        while (ScenarioSetup_StartRandomCupStage() != 0) {
-            MIX(g_currentResultMode.kind);
-            MIX(g_currentResultMode.goal);
-            MIX(g_selectedLevelId);
-            Test_Check(++stages < 20, "a cup ends");
+        for (int kind = ROTATION_RANDOM; kind <= ROTATION_GAUNTLET; kind++) {
+            Rotation_Start((ArenaRotation)kind, category);
+            int stages = 0;
+            while (stages < 50 && Rotation_Next()) {
+                MIX(g_currentResultMode.kind);
+                MIX(g_currentResultMode.goal);
+                MIX(g_selectedLevelId);
+                stages++;
+            }
+            Test_Check(stages == (kind == ROTATION_RANDOM ? 50 : Arenas_Count(category)), "a Gauntlet ends and RANDOM goes on");
         }
-        Test_Check(stages == count - 1 && ScenarioSetup_IsCupComplete(), "a cup plays its stages");
-        mix(g_scenarioCupProgress.played, sizeof g_scenarioCupProgress.played);
     }
-    ScenarioSetup_SetCupCategory(-1);
-    MIX(ScenarioSetup_IsCupSelected());
-    MIX(ScenarioSetup_IsCupComplete());
+    Rotation_End();
+    MIX(Rotation_Runs());
 }
 
 static void case_statistics(void) {

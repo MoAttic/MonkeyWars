@@ -129,7 +129,13 @@ const char *G_TrialsName(void) {
     return "LEVEL";
 }
 
-/** The lists of the maps are those of set_arena. */
+/** No level is loaded, so every arena has one name here. */
+const char *G_MatchArenaName(int place) {
+    (void)place;
+    return "PROVING GROUNDS";
+}
+
+/** The mode and its arenas are those of set_arena. */
 int Setup_Prepare(void) {
     return MOTECH_OK;
 }
@@ -302,7 +308,8 @@ static void walk_graph(int owner, const MwuiBox *boxes, int n, bool walkable) {
                 break;
             case MWUI_IN_POINTER_MOVE:
             case MWUI_IN_POINTER_PRESS:
-                if (walkable)
+                /* A row scrolled off its pane keeps its place in the walk and has no area to point at. */
+                if (walkable && from->rect.x1 > from->rect.x0)
                     check(mwui_hit(boxes, n, x, y) != 0, "screen %d row %d is under its own middle",
                           owner, id);
                 break;
@@ -487,22 +494,11 @@ static void check_refusals(void) {
     check(UI_ScreenStep(MENU_STEP, nullptr) == MOTECH_ERR_INVALID, "a tick with no seam");
 }
 
-/**
- * Gives the match setup screens the arena a screen needs: a pack arena with two modes for the mode page, the first
- * arena of the cartridge for any other.
- * @param owner the screen
- */
-static void set_arena(int owner) {
-    static const MatchKind kinds[] = {{0, "mode_blood_lust", false}, {1, "mode_frag_tag", false}};
-    MatchState *match = Match_StateGet();
-    const bool pack = owner == MATCH_SCREEN_MODES;
-    match->category = pack ? MATCH_CATEGORY_PACK : 0;
-    match->selection = match->packs = pack ? 1 : 0;
-    match->kind_count = pack ? 2 : 0;
-    match->map_first = pack ? 1 : 0;
-    match->map_count = pack ? 1 : 17;
-    match->map_end = match->map_first + match->map_count;
-    memcpy(match->kind, kinds, sizeof kinds);
+/** Gives the match setup screens Blood Lust and its first arena. */
+static void set_arena(void) {
+    /* As many arenas as the page shows at once: a walk over one tree does not scroll it. */
+    *Match_StateGet() = (MatchState){.count = {1, 3}, .mode = {.type = 2, .title = "mode_blood_lust", .goal = "mode_blood_lust"}, .mode_count = 7,
+                                     .entry = MATCH_ENTRY_ARENA, .arenas = 12};
 }
 
 int main(void) {
@@ -517,7 +513,7 @@ int main(void) {
     static const unsigned rates[] = {1, 37, 60, 984};
     for (int s = 0; s < g_screen_count; ++s) {
         const UI_ScreenDef *def = &g_screens[s];
-        set_arena(def->owner);
+        set_arena();
         for (g_players = 1; g_players <= MAX_PLAYERS; ++g_players) {
             check(PlayerSelect_Begin(g_players, 0) == MOTECH_OK, "%d players pick", g_players);
             walk_screen(def);

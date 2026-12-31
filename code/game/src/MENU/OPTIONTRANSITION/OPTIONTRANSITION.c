@@ -94,7 +94,7 @@ int G_PauseNoticeKind(void) {
     if (g_gameSettings.controllerMode != 0) {
         return PAUSE_NOTICE_TRIAL;
     }
-    return Match_StateGet()->selection == 0 ? PAUSE_NOTICE_GAUNTLET : PAUSE_NOTICE_ARENA;
+    return Match_StateGet()->entry < MATCH_ENTRY_ARENA ? PAUSE_NOTICE_GAUNTLET : PAUSE_NOTICE_ARENA;
 }
 
 bool G_PauseNoticeLeaves(void) {

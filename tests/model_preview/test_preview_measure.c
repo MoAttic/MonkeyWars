@@ -31,7 +31,7 @@ s32 g_gameLoopFrameCount, g_lightingBufferIndex;
 u32 g_gameFrameCounter;
 
 /** The parts of the made model: a body and a head over it. */
-enum { BODY, HEAD, PARTS, CORNERS = 6 };
+enum { BODY = 0, HEAD = 1, PARTS = 2, CORNERS = 6 };
 
 static Pack_ModelPart s_parts[PARTS];
 static R_Vertex s_vertices[PARTS * 4];
@@ -39,7 +39,8 @@ static uint16_t s_indices[PARTS * CORNERS];
 static Pack_Model s_model = {.vertices = s_vertices, .vertex_count = PARTS * 4, .indices = s_indices, .index_count = PARTS * CORNERS,
                              .parts = s_parts, .part_count = PARTS};
 /** How often the bust was drawn, and the images it was drawn in last. */
-static int s_draws, s_variation;
+static int s_draws;
+static s8 s_variation;
 
 _Noreturn void G_Fatal(const char *format, ...) {
     Test_Check(false, format);

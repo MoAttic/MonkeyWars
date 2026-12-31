@@ -127,7 +127,7 @@ static int s_flashes;
 
 void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
     if (r != 0) {
-        Test_Check(s_flashes < UI_SELECT_SEATS && a > 0 && a <= PREVIEW_BLINK_ALPHA && r == (uint8_t)PREVIEW_BLINK_RED &&
+        Test_Check(s_flashes < UI_SELECT_SEATS && a > 0 && a <= (uint8_t)PREVIEW_BLINK_ALPHA && r == (uint8_t)PREVIEW_BLINK_RED &&
                        g == (uint8_t)PREVIEW_BLINK_GREEN && b == (uint8_t)PREVIEW_BLINK_BLUE,
                    "what is laid over a bay is the light of a blink");
         s_flash[s_flashes++] = (MwuiRect){x0, y0, x1, y1};

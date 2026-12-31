@@ -191,7 +191,7 @@ static const MwuiNode *build_page(void *state, int *focus_id) {
 typedef enum { FRAME_GLASS = 0, FRAME_SETUP, FRAME_RACKS, FRAME_STILL, FRAME_PAGES } FramePage;
 
 /** Two pages of each frame, so a change within a frame has another page to go to. */
-enum { OWNER_FRAME = 200, FRAME_TWINS = 2, OWNER_SUBPAGE = OWNER_FRAME + FRAME_PAGES * FRAME_TWINS, OWNER_LOCKS };
+enum { OWNER_FRAME = 200, FRAME_TWINS = 2, OWNER_SUBPAGE = OWNER_FRAME + FRAME_PAGES * FRAME_TWINS, OWNER_LOCKS = OWNER_SUBPAGE + 1 };
 
 static int frame_owner(FramePage frame, int twin) {
     return OWNER_FRAME + (int)frame * FRAME_TWINS + twin;

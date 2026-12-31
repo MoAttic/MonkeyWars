@@ -124,6 +124,7 @@ rage_test_layer("slice;sanitize" tests/motion_smoothness motion_smoothness)
 rage_test_layer("slice;sanitize" tests/attract_soak attract_soak)
 # Minutes of falls through the real physics, and a world full of bodies.
 rage_test_layer("slice;sanitize" code/fighter/tests fighter_unit_fighter_doll fighter_unit_gib_ground fighter_unit_ragdoll_ceiling
+    fighter_unit_ragdoll_wall
     fighter_unit_ragdoll_ground_flat_over_limp fighter_unit_ragdoll_ground_flat_over_driven
     fighter_unit_ragdoll_ground_flat_under_limp fighter_unit_ragdoll_ground_flat_under_driven
     fighter_unit_ragdoll_ground_slope_over_limp fighter_unit_ragdoll_ground_slope_over_driven

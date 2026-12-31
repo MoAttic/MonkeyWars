@@ -50,4 +50,4 @@ target_compile_definitions(fighter_unit_doll_reach PRIVATE _GNU_SOURCE)
 target_link_libraries(fighter_unit_doll_reach PRIVATE motech_pack motech_character)
 set_tests_properties(fighter_unit_doll_reach PROPERTIES TIMEOUT 120)
 # Falls through the real physics take half a minute of processor time with sanitizers.
-set_tests_properties(fighter_unit_ragdoll_ceiling PROPERTIES TIMEOUT 120)
+set_tests_properties(fighter_unit_ragdoll_ceiling fighter_unit_ragdoll_wall PROPERTIES TIMEOUT 120)

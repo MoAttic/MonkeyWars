@@ -26,6 +26,7 @@ static void give_line(MenuBuildEntry *entry, const GameplayCamera *view) {
     const s32 index = view->index;
 
     if (index < 0 || index >= COM_SEAT_MAX) {
+        /* invariant: Pools_ResetActorPools makes at most COM_SEAT_MAX views and numbers them from 0 */
         G_Fatal("the death dialog of view %d has no line", (int)index);
     }
     text[index][0] = '\0';

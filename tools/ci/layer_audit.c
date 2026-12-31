@@ -367,6 +367,15 @@ static int check_mocking(const char *build) {
     return read ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
+/** Compiles the expressions in order. Returns how many compiled before the first that did not. */
+static int compile_patterns(void) {
+    int compiled = 0;
+    while (compiled < PATTERNS &&
+           regcomp(&patterns[compiled], expressions[compiled], REG_EXTENDED) == 0)
+        compiled++;
+    return compiled;
+}
+
 static int usage(void) {
     (void)fprintf(stderr, "usage: layer_audit ROOT compiler|mocking <build dir> [sanitizers]\n");
     return USAGE;
@@ -382,10 +391,7 @@ int main(int argc, char **argv) {
         return usage();
     if (chdir(argv[1]) != 0)
         return usage();
-    int compiled = 0;
-    while (compiled < PATTERNS &&
-           regcomp(&patterns[compiled], expressions[compiled], REG_EXTENDED) == 0)
-        compiled++;
+    int compiled = compile_patterns();
     failures = 0;
     int status = EXIT_FAILURE;
     if (compiled == PATTERNS)

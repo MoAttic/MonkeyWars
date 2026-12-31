@@ -181,7 +181,8 @@ static void check_quip(SharedPlayer *player, SharedPlayer *foe) {
     Test_Check(hears(90, ""), "and the next begins before the cooldown is over");
     s_spots = true;
     Fighter_SoundReset();
-    Test_Check(hears(90, " enemy_spot"), "a fighter with both lines says one of them");
+    const bool spotted = hears(90, " enemy_spot"), quipped = strcmp(s_heard, " quip") == 0; /* as the draw falls */
+    Test_Check(spotted || quipped, "a fighter with both lines says one of them, once");
     s_spots = false;
     s_speaks = false;
     Fighter_SoundReset();

@@ -2,6 +2,7 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "FRONTEND/FRONTEND_ACCUMULATEPLAYERSTATISTICS.H"
+#include "ACHIEVE/MATCH/MATCH_UPDATERANKTEXT.H"
 #include "PORT/HONORS_ROSTER.H"
 #include "PORT/PLAYER_STORE.H"
 
@@ -15,7 +16,6 @@
 #include "qcommon/com_format.h"
 #include "ui/screens/trials_screens.h"
 
-extern char *Match_RankTitleOf(const Profile *profile);
 
 /** Bytes of one player's profile record, and where its icon count, win count and achievement bits sit in it. */
 constexpr int PROFILE_RECORD_BYTES = 400;

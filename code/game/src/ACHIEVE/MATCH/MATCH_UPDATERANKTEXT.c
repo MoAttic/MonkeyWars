@@ -1,3 +1,4 @@
+#include <string.h>
 #include "include_asm.h"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -129,9 +130,11 @@ static s32 rank_for(s32 achievements) {
 /* The rank a record has earned, from the achievements it holds. */
 static s32 rank_of(const Profile *profile) {
     enum { ACHIEVEMENTS = 50 };
+    u8 flags[sizeof profile->achievementFlags]; /* the bit test takes a writable array */
     s32 count = 0;
+    memcpy(flags, profile->achievementFlags, sizeof flags);
     for (s32 i = 0; i < ACHIEVEMENTS; i++) {
-        if (Defs_TestBit((void *)profile->achievementFlags, i) == 1) {
+        if (Defs_TestBit(flags, i) == 1) {
             count++;
         }
     }

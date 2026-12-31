@@ -28,10 +28,10 @@
 
 enum { SKIPPED = 77, EDITIONS = 5, FILE_LIMIT = 256 << 20 };
 
-#define US_REV1 "ragewars-us-rev1-recipe-1"
-#define US "ragewars-us-recipe-1"
-#define EU "ragewars-eu-recipe-1"
-#define DE "ragewars-de-recipe-1"
+#define US_REV1 "ragewars-us-rev1-recipe-2"
+#define US "ragewars-us-recipe-2"
+#define EU "ragewars-eu-recipe-2"
+#define DE "ragewars-de-recipe-2"
 
 static const char *const k_editions[EDITIONS] = {"us-rev1", "us", "eu", "eu-x", "de"};
 
@@ -98,7 +98,7 @@ static void later_revision_supersedes(const char *work)
     put_pack(user, "us-rev1", US_REV1, nullptr);
     Test_Check(kept(user, "us-rev1") && kept(user, "us"), "the later revision leaves the first one nothing to add");
     Test_Check(!kept(user, "eu") && !kept(user, "de"), "another edition still adds its own files");
-    put_pack(user, "us", "ragewars-us-recipe-2", nullptr);
+    put_pack(user, "us", "ragewars-us-recipe-1", nullptr);
     Test_Check(!kept(user, "us"), "a stale pack of the first one is mounted and so is made again");
     drop_pack(user, "us");
     drop_pack(user, "us-rev1");
@@ -128,10 +128,10 @@ static void pack_beside_needs_its_whole_one(const char *work)
     Test_Check(inst_assets_check(&assets, &inst_game, user, nullptr) == INST_ASSETS_MISSING, "it never plays alone");
     put_pack(user, "eu", EU, nullptr);
     Test_Check(!kept(user, "de"), "another whole pack does not stand in for the one it names");
-    put_pack(user, "us-rev1", "ragewars-us-rev1-recipe-2", nullptr);
+    put_pack(user, "us-rev1", "ragewars-us-rev1-recipe-1", nullptr);
     Test_Check(!kept(user, "de"), "a whole pack of an older version does not either");
     put_pack(user, "us-rev1", US_REV1, nullptr);
-    put_pack(user, "de", DE, "ragewars-us-rev1-recipe-2");
+    put_pack(user, "de", DE, "ragewars-us-rev1-recipe-1");
     Test_Check(inst_assets_verify_pk3(&inst_game, path, &dump, err, sizeof err) == INST_ASSETS_OLDER && !kept(user, "de"),
                "a pack made beside an older version is made again");
     put_pack(user, "de", DE, nullptr);

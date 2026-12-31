@@ -261,7 +261,8 @@ static const InstCartType model_types[MD_COUNT] = {
     REC(MD, AnimationBounds, "4 4 4 4 4 4"),
     TAIL(MD, ModelBounds, MD_ModelBoundsHead, MD_ModelBoundsTail),
     REC(MD, ModelBoundsHead, "4 4"),
-    REC(MD, ModelBoundsTail, "4 4 4 4 1111 2 11"),
+    /* The last two halves are the definition and the scale, the upper half of a float. */
+    REC(MD, ModelBoundsTail, "4 4 4 4 1111 2 2"),
     LEAF(MD, ModelBindings, MD_ModelAnimationKind),
     REC(MD, ModelAnimationKind, "4"),
     TAIL(MD, ModelParts, MD_ModelSectionHead, MD_ModelPart),

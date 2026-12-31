@@ -12,6 +12,7 @@
 #include <sys/stat.h>
 
 #include "../../../tests/test_check.h"
+#include "code/assets/anim_clip.h"
 #include "export_support.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
@@ -352,6 +353,25 @@ static void layout_tables(void)
         snprintf(what, sizeof what, "%s is %zu bytes", fixed[i].name, fixed[i].size);
         Test_Check(world_size(fixed[i].name) == fixed[i].size, what);
     }
+}
+
+/** The game reads the definition and the scale of the Sentry Turret from its converted record as the cartridge holds them. */
+static void model_scale(void)
+{
+    enum { DEFINITION = 157, HALF = 0x3F00 }; /* the upper half of 0.5 */
+    static const uint8_t turret[72] = {[3] = 2, [7] = 16, [11] = 48, [15] = 72, [40] = 0xFF, 0xFF, 1, 0, 0, DEFINITION, HALF >> 8, 0};
+    const InstCartLayout *const models = inst_cart_root_layout(0);
+    InstCartTypeId metadata = 0;
+    InstCartBuffer native = {0};
+    Pack_AnimObjectInfo info = {0};
+
+    while (metadata < models->type_count && strcmp(models->types[metadata].name, "ModelMetadata") != 0) ++metadata;
+    Test_Check(metadata < models->type_count, "the model layout has its metadata");
+    Test_Check(!inst_cart_convert(models, metadata, turret, sizeof turret, &native, nullptr), inst_cart_error());
+    Test_Check(pack_anim_object_info_decode(native.bytes, native.size, PACK_ANIM_ORDER_HOST, &info), "the game takes the record");
+    Test_Check(info.count == DEFINITION, "the definition of the turret");
+    Test_Check(info.angle == HALF, "the turret has half its model's size, not none");
+    inst_cart_buffer_free(&native);
 }
 
 /**
@@ -1804,6 +1824,7 @@ static void material_colours(const uint8_t *world, size_t size)
 static void synthetic_checks(void)
 {
     layout_tables();
+    model_scale();
     glb_writer();
     vertex_look();
     voice_record();

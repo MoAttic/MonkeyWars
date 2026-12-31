@@ -133,7 +133,7 @@ foreach(cursor normal:cursor.png hover:cursor_hover.png tekbow_normal:cursor_tek
         VERBATIM)
     list(APPEND export_cursor_sources "${cursor_c}")
 endforeach()
-add_executable(test_export test_export.c "${native}/inst_images.c" "${native}/inst_glb.c" "${native}/inst_level.c"
+add_executable(test_export test_export.c "${format_root}/code/assets/anim_clip.c" "${native}/inst_images.c" "${native}/inst_glb.c" "${native}/inst_level.c"
     "${native}/inst_embedded.c" "${native}/inst_cursor.c" ${export_cursor_sources}
     "${native}/inst_json_text.c" "${native}/inst_cues.c" "${native}/inst_midi.c" "${native}/inst_model.c" "${native}/inst_world.c" "${native}/inst_sprite.c"
     "${native}/inst_png.c" "${native}/inst_title.c" "${native}/inst_cart_convert.c" "${native}/inst_cart_layouts.c"

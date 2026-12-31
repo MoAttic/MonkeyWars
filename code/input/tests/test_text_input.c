@@ -481,8 +481,8 @@ int main(void)
     console_and_name_entry_overlap();
     console_keys();
     typed_name_arrives_once();
-    unsupported_characters_are_dropped();
     dismissed_keyboard_returns_on_a_tap();
+    unsupported_characters_are_dropped();
     name_page(true);
     tap();
     (void)InTest_Frame();

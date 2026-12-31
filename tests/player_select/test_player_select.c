@@ -24,6 +24,7 @@
 #include "motech/engine.h"
 #include "qcommon/com_format.h"
 #include "in_pak.h"
+#include "in_pak_shelf.h"
 #include "in_pakfmt.h"
 #include "in_plugin.h"
 #include "in_test_support.h"
@@ -284,6 +285,20 @@ static void plug(int slot, const char *path, const uint8_t *bytes)
         put_file(path, bytes, IN_CPAK_BYTES);
     set_card(slot, path);
     (void)IN_PakReload(slot);
+}
+
+/** Opens the shelf of paks, as the program does at its start. A controller that was given no pak stays without one. */
+static void open_shelf(void)
+{
+    MoTechCvarRegistry *cvars = motech_engine_cvars(InTest_Engine());
+    for (int slot = 0; slot < IN_PAK_SLOTS; ++slot) {
+        char name[16];
+        Com_Text(name, sizeof name, "in_pak%d", slot + 1);
+        const MoTechCvar *held = motech_cvar_find(cvars, name);
+        if (!held || !held->string || !held->string[0])
+            set_card(slot, IN_PAK_UNPLUGGED);
+    }
+    TEST_CHECK(IN_PakShelfOpen(cvars, motech_engine_fs(InTest_Engine()), "saves") == MOTECH_OK);
 }
 
 /** Puts one pak in the controllers of all eight players. */
@@ -1085,6 +1100,7 @@ int main(void)
     players_edit_through_the_checksum();
     first_note_takes_any_extension();
     pak_holds_sixteen();
+    open_shelf();
     one_player_has_the_list();
     guest_beside_a_working_pak();
     trial_asks_for_a_new_game();

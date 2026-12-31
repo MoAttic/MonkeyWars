@@ -226,7 +226,6 @@ clean.boolean-chain packaging/native/inst_media.c 12
 clean.boolean-chain packaging/native/inst_model.c 6
 clean.boolean-chain packaging/native/inst_text.c 5
 clean.boolean-chain packaging/native/inst_texture.c 5
-clean.boolean-chain packaging/native/inst_world.c 12
 clean.boolean-chain tools/ci/layer_audit.c 4
 clean.duplicate-code code/game/src/AI/DEVICES/PLAYERMATRIX/PLAYERMATRIX.c 528
 clean.duplicate-code code/game/src/AI/NAV/BALLISTIC/BALLISTIC.c 268
@@ -408,7 +407,6 @@ clean.function-complexity packaging/native/inst_media.c 36
 clean.function-complexity packaging/native/inst_model.c 40
 clean.function-complexity packaging/native/inst_text.c 14
 clean.function-complexity packaging/native/inst_texture.c 29
-clean.function-complexity packaging/native/inst_world.c 73
 clean.function-complexity tools/ci/layer_audit.c 1
 clean.no-void-error-discard code/assets/pack_arena.c 1
 clean.no-void-error-discard code/assets/pack_overlay.c 2

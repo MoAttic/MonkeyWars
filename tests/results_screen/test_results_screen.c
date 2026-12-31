@@ -23,6 +23,7 @@
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
 #include "../source_tree.h"
+#include "qcommon/com_format.h"
 
 #ifdef RESULTS_GAME_SNAPSHOT
 #include "TYPES.H"
@@ -38,7 +39,6 @@
 #include "COMMON/WORLD.H"
 #include "PORT/RESULTS_AWARDS.H"
 #include "game/src/FRONTEND/RESULTS/RESULTS_ACTION.h"
-#include "qcommon/com_format.h"
 #endif
 
 

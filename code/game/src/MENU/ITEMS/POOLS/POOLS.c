@@ -27,6 +27,8 @@ extern void Pool_InitEntryPool(void *storage);
 extern void Camera_UpdateViewProjectionAndEffects(void *);
 void Graphu64_IdentityMatrix(void *);                            /* extern */
 void Menu_InitMenuMessageList(void *);                    /* extern */
+extern void Menu_ClearMenuItemList(MessageList *list);
+extern void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, GameplayCamera *pool);
 
 
 extern s32 g_hudReferenceViewportWidth;
@@ -193,6 +195,15 @@ void *Pools_RecycleModel(void *state) {
         List_AppendIntrusive(&owner->active, object);
     }
     return object;
+}
+
+void Pools_ReleaseCamera(struct ScreenMessageOwner *owner, GameplayCamera *camera) {
+    Menu_ClearMenuItemList(&camera->messageList);
+    while (camera->objects.tail != 0) {
+        Gsky_ActivateMessagePool(owner, camera);
+    }
+    List_RemoveIntrusive(&owner->active, camera);
+    List_AppendIntrusive(&owner->available, camera);
 }
 #if defined(__has_include)
 #endif

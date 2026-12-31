@@ -129,11 +129,15 @@ int main(void) {
                    takes(registry, "g_twoPlayerLayout", "1") && !takes(registry, "g_twoPlayerLayout", "2") &&
                    !takes(registry, "g_twoPlayerLayout", ""),
                "the two player layout always holds side by side (0) or stacked (1)");
-    int partner = -1;
-    Test_Check(Sys_CvarInt(registry, "g_trialBotSplit", &partner) == MOTECH_OK && partner == 1 &&
-                   takes(registry, "g_trialBotSplit", "0") && takes(registry, "g_trialBotSplit", "1") &&
-                   !takes(registry, "g_trialBotSplit", "2") && !takes(registry, "g_trialBotSplit", ""),
-               "the Trial bot split screen is a toggle that starts on");
+    int allies = -1;
+    Test_Check(Sys_CvarInt(registry, "g_allyBotSplit", &allies) == MOTECH_OK && allies == 1,
+               "one ally bot is shown in a split screen at first");
+    Test_Check(takes(registry, "g_allyBotSplit", "0") && takes(registry, "g_allyBotSplit", "1") &&
+                   takes(registry, "g_allyBotSplit", "10") && takes(registry, "g_allyBotSplit", "16"),
+               "from no ally bot to one in every seat may be shown");
+    Test_Check(!takes(registry, "g_allyBotSplit", "-1") && !takes(registry, "g_allyBotSplit", "17") &&
+                   !takes(registry, "g_allyBotSplit", "") && !takes(registry, "g_allyBotSplit", "one"),
+               "a count of ally bots outside 0 to 16 is refused");
     int warriors = -1;
     Test_Check(Sys_CvarInt(registry, "g_maxWarriors", &warriors) == MOTECH_OK && warriors == 4 &&
                    takes(registry, "g_maxWarriors", "2") && takes(registry, "g_maxWarriors", COM_SEAT_MAX_TEXT) &&

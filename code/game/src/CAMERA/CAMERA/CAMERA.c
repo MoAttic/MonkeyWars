@@ -1442,6 +1442,14 @@ static void camera_follow_listener(const GameplayCamera *view, const SharedPlaye
     }
 }
 
+void Camera_ListenFromViews(void) {
+    S_ListenersClear();
+    for (const GameplayCamera *view = g_gameSession.players->active.head; view != 0; view = (const GameplayCamera *)view->next) {
+        const SharedPlayer *owner = find_owner(view);
+        camera_follow_listener(view, owner, camera_owner_port(owner));
+    }
+}
+
 /* The scissor is the cover the HUD pass of the same view uses, so both draw the same pixels. The open HUD frame maps
  * the view: the full target, or the contain frame of a boot screen. */
 static void camera_set_pane(const GameplayCamera *view, const Com_SplitSeatSurface *surface, CameraViewState *state) {

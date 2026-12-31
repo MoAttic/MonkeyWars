@@ -99,10 +99,8 @@ static void side_fighters(void) {
     }
 }
 
-/* Clears the per-match state of every seat and returns the count of views to show. */
-static s32 ready_seats(void) {
-    s32 views = 0;
-
+/* Clears the per-match state of every seat. */
+static void ready_seats(void) {
     for (s32 i = 0; i < COM_SEAT_MAX; i++) {
         Shared_PlayerSettingsRecord *status = &g_gameSettings.playerSettings[i];
         status->controlMode = 0;
@@ -111,6 +109,15 @@ static s32 ready_seats(void) {
         if (status->locked == 0) {
             status->rank = 0xFF;
         }
+    }
+}
+
+/* Counts the views to show: one for each person and for each watched bot. */
+static s32 count_views(void) {
+    s32 views = 0;
+
+    for (s32 i = 0; i < COM_SEAT_MAX; i++) {
+        const Shared_PlayerSettingsRecord *status = &g_gameSettings.playerSettings[i];
         const bool viewed = status->locked == 0 || status->watched != 0;
         if (viewed && status->enabled == 1) {
             views++;
@@ -178,9 +185,8 @@ void Stage_StartConfiguredMatch(void) {
     Game_AuthoredClockReset();
     G_FrontendRequestClose();
     G_ScreenSwitch(STAGE_GAME_SCREEN);
-    TrialsFlow_ViewPartners();
     const u8 *settings = (const u8 *)&g_gameSettings;
-    const s32 views = ready_seats();
+    ready_seats();
     CGameStatus *match = &g_gameSettings.counters;
     match->enabled = 0;
     match->m_bPhoenixRoomActive = 0;
@@ -193,7 +199,9 @@ void Stage_StartConfiguredMatch(void) {
     side_fighters();
     G_GameModeStart(g_currentResultMode.kind);
     PackArms_Reset();
-    if (g_gameSettings.resolution == 2 && views >= 2) {
+    /* The run seated its ally above, and the mode gave each fighter a team. */
+    TrialsFlow_ViewPartners();
+    if (g_gameSettings.resolution == 2 && count_views() >= 2) {
         Frontend_RequestScreenMode(1);
     } else {
         Frontend_RequestScreenMode(g_gameSettings.resolution);

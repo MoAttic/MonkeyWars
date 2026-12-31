@@ -571,6 +571,27 @@ static void check_lighting(MoTechCvarRegistry *cvars) {
 }
 
 /**
+ * ALLY BOT SPLIT SCREEN reads ON for every count of bots from 1. A turn off writes 0 and a turn on writes 1.
+ * @param cvars Registry.
+ */
+static void check_ally_split(MoTechCvarRegistry *cvars) {
+    static const char *const counts[] = {"1", "10", "16"};
+    int id = 0;
+    const OptRow *row = row_named(20005, "ALLY BOT SPLIT SCREEN:", &id);
+    Test_Check(row && row->kind == OPT_ROW_TOGGLE && row == Options_RowFind("g_allyBotSplit"), "a toggle turns the ally bot views");
+    for (size_t i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
+        put(cvars, "g_allyBotSplit", counts[i]);
+        reads(row, "ON");
+        Test_Check(Options_RowIndex(row) == 1 && Options_RowAdjust(row, i % 2 ? -1 : 1) == MOTECH_OK, "the row turns off");
+        holds(cvars, "g_allyBotSplit", "0");
+        reads(row, "OFF");
+        Test_Check(Options_RowIndex(row) == 0 && Options_RowAdjust(row, i % 2 ? -1 : 1) == MOTECH_OK, "the row turns on");
+        holds(cvars, "g_allyBotSplit", "1");
+        reads(row, "ON");
+    }
+}
+
+/**
  * RESET TO N64 EXPERIENCE asks first, resets the controls and writes the original console over every page.
  * @param cvars Registry.
  */
@@ -583,7 +604,7 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
                 {"g_weaponModels", "1"}, {"r_aaMethod", "0"},
                 {"r_textureFilter", "0"}, {"r_renderScaleSmooth", "1"}, {MOTECH_CVAR_S_VOLUME, "0.8"},
                 {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}, {"g_bloodColor", "0"}, {"g_blood", "1"},
-                {"g_twoPlayerLayout", "0"}, {"g_threePlayerLayout", "1"}, {"g_trialBotSplit", "0"}, {"g_ragdoll", "0"}, {"g_gibs", "1"},
+                {"g_twoPlayerLayout", "0"}, {"g_threePlayerLayout", "1"}, {"g_allyBotSplit", "0"}, {"g_ragdoll", "0"}, {"g_gibs", "1"},
                 {"g_corpsefade", "0"}, {"g_fragTagBug", "1"}, {"g_flyoverRun", "1"}, {"g_botRapidSwap", "1"},
                 {"g_censoredModels", "0"}};
     int id = 0, focus = 0;
@@ -931,7 +952,7 @@ static void check_game_tabs(void) {
         int tab;
         const char *caption;
     } rows[] = {{0, "BLOOD COLOR:"}, {0, "BLOOD:"}, {0, "RAGDOLLS:"}, {0, "GIBS:"}, {0, "CORPSE DURATION:"}, {0, "SKIP INTRO:"},
-                {1, "2P SPLIT SCREEN:"}, {1, "3P SPLIT POSITION:"}, {1, "TRIAL BOT SPLIT SCREEN:"},
+                {1, "2P SPLIT SCREEN:"}, {1, "3P SPLIT POSITION:"}, {1, "ALLY BOT SPLIT SCREEN:"},
                 {2, "ORIGINAL FRAG TAG BUG:"}, {2, "FLYOVER RUN IN PLACE BUG:"},
                 {2, "CLASSIC BOT WEAPON SWAP:"}, {2, "CENSORED MODELS:"}, {2, "RESET TO N64 EXPERIENCE"}, {-1, "GO BACK"}};
     static const char *const tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
@@ -945,8 +966,6 @@ static void check_game_tabs(void) {
         Test_Check(!strcmp(game->tabs[t], tabs[t]), tabs[t]);
     Test_Check(game->rows[ROWS - 2].kind == OPT_ROW_LINK && game->rows[ROWS - 2].target == OPT_PAGE_N64_RESET,
                "the reset opens its question");
-    const OptRow *partner = Options_RowFind("g_trialBotSplit");
-    Test_Check(partner && partner->kind == OPT_ROW_TOGGLE, "a toggle turns the split screen of the Trial bot");
     Test_Check(Options_RowFind("g_footik") == nullptr, "no row turns the retired foot placement");
 }
 
@@ -1344,6 +1363,7 @@ static void check_menus(bool threaded) {
     const OptRow ghost = {.kind = OPT_ROW_TOGGLE, .caption = {.text = "GHOST"}, .cvar = "no_such_cvar", .labels = ghost_labels};
     Test_Check(Options_RowAdjust(&ghost, 1) == MOTECH_ERR_NOT_FOUND, "a missing cvar is named, never defaulted");
     holds(cvars, SYS_CVAR_SMP, threaded ? "1" : "0"); /* no other row moved it */
+    check_ally_split(cvars);
     check_n64_reset(cvars);
     test_audio_table_close();
     motech_config_destroy(config);

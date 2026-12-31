@@ -46,7 +46,7 @@ extern "C" {
 /** What a row does. */
 typedef enum OptRowKind {
     OPT_ROW_LABEL = 0, /**< Caption only, never focused. */
-    OPT_ROW_TOGGLE,    /**< A cvar of 0 or 1 shown as OFF or ON. */
+    OPT_ROW_TOGGLE,    /**< A cvar shown as OFF at 0 and ON from 1. A turn writes 0 or 1. */
     OPT_ROW_RANGE,     /**< A whole number cvar from min to max in steps, drawn as a slider. */
     OPT_ROW_AUDIO_LEVEL, /**< A slider of the audio options table, shown in percent. */
     OPT_ROW_CHOICE,    /**< A cvar that takes one of the labels, by index or by the matching values text. */

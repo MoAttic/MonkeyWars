@@ -52,6 +52,9 @@ const CameraViewState *Camera_ActiveViewState(void);
  */
 int Camera_PlayerOf(const void *camera);
 
+/** Lets the players with a view hear and nobody else, after a camera left its player in the middle of a match. */
+void Camera_ListenFromViews(void);
+
 /**
  * Makes the world view of a camera the active view of the draws, with how far its eye moved and a stick or its bot turned
  * it since the frame before. A view the renderer refuses stops the run.

@@ -194,8 +194,8 @@ static const SysCvarRow table[] = {
     RANGE("g_twoPlayerLayout", "0", 0, 1),
     /* The most warriors of Quickmatch and Create Match, humans and bots together (ui/screens/headcount.h). */
     RANGE("g_maxWarriors", "4", 2, COM_SEAT_MAX),
-    /* The bot chosen for Player 2 of a Trial is shown in a split screen beside the human. */
-    TOGGLE("g_trialBotSplit", "1"),
+    /* The most bots on the side of the people that are shown in a split screen beside them, 0 for none. */
+    RANGE("g_allyBotSplit", "1", 0, COM_SEAT_MAX),
     /* The colour of the arrow over a teammate: 0 the green of the cartridge, 1 its team, 2 the player of the view
      * (game PORT/MATE_ARROW.H). */
     RANGE("g_mateArrow", "0", 0, 2),

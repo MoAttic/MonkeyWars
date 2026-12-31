@@ -71,10 +71,15 @@ int TrialsFlow_Begin(void);
 int TrialsFlow_Resume(void);
 
 /**
- * Gives the bot chosen for Player 2 a view of its own or takes it away, as the g_trialBotSplit option says. The match start
- * calls it before it counts the views. People, the ally of a run and a mark left from another play mode keep what they have.
+ * Gives the first g_allyBotSplit bots on the side of the people a view of their own and takes it from the others: the bot
+ * chosen for Player 2 first, then the ally of a run, then the bots on the team of a person in the order they join. The match
+ * start calls it once every fighter has a seat and a team, before it counts the views. People, opponents and a match of bots
+ * alone keep what they have, and so does a network match, where a locked seat may hold a person of another machine.
  */
 void TrialsFlow_ViewPartners(void);
+
+/** Follows a change of g_allyBotSplit in the match in play: its ally bots gain and lose their views at once. */
+void TrialsFlow_FollowViews(void);
 
 /** Fills the map page from the run. @return MOTECH_OK or MOTECH_ERR_NOT_FOUND with no run. */
 int TrialsFlow_Catalog(TrialsCatalog *catalog);

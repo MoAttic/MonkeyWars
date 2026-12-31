@@ -12,19 +12,25 @@
 
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
+#include "CAMERA/CAMERA_VIEW.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
+#include "MENU/ITEMS/POOLS/POOLS.H"
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/ACHIEVEMENTS.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/NET_SEAM.H"
 #include "PORT/PLAYER_STORE.H"
 #include "PORT/QUICKMATCH.H"
+#include "PORT/RUNNER_MATCH.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "assets/pack_cast.h"
@@ -196,20 +202,112 @@ static int fighter_number(const char *fighter) {
     return character != nullptr && !character->hidden ? number : -1;
 }
 
+/** The bots on the side of the people, in the order they are given a view. The last one is every other seat. */
+typedef enum AllyKind { ALLY_CHOSEN, ALLY_OF_RUN, ALLY_OF_TEAM, ALLY_NONE } AllyKind;
+
+/** The views the g_allyBotSplit option gave in the match in play: how many it asked for and the seats that got one. */
+static struct {
+    int asked;
+    uint32_t seats; /* one bit each */
+} s_ally_views;
+static_assert(COM_SEAT_MAX <= 32, "every seat has a bit");
+
 /**
- * Tells whether the bot chosen for Player 2 is shown beside the human, as the g_trialBotSplit option says.
- * @return True for a split screen.
+ * Tells whether a bot is on the team of a person.
+ * @param bot The seat of the bot.
+ * @return True in a match with teams for a team that holds a person.
  */
-static bool partner_shown(void) {
-    return G_OptionToggle("g_trialBotSplit");
+static bool beside_person(const Shared_PlayerSettingsRecord *bot) {
+    bool beside = false;
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        const bool person = seat->enabled == 1 && seat->locked == 0;
+        beside = beside || (person && seat->rank == bot->rank);
+    }
+    return beside && g_gameSettings.counters.teams != 0;
+}
+
+/**
+ * Tells why a seat is one of an ally bot.
+ * @param record The seat.
+ * @return The kind of ally, ALLY_NONE for a person, an opponent and an empty seat.
+ */
+static AllyKind ally_kind(const Shared_PlayerSettingsRecord *record) {
+    if (record->enabled != 1 || record->locked == 0) {
+        return ALLY_NONE;
+    }
+    if (Seat_IsTrialPartner(record)) {
+        return record->partner == PARTNER_CHOSEN ? ALLY_CHOSEN : ALLY_OF_RUN;
+    }
+    return beside_person(record) ? ALLY_OF_TEAM : ALLY_NONE;
+}
+
+/** Marks the first ally bots as watched, as many as the option asks for, and the others as not. A seat has one view at most. */
+static void deal_ally_views(void) {
+    int left = s_ally_views.asked;
+    for (AllyKind kind = ALLY_CHOSEN; kind < ALLY_NONE; kind++) {
+        for (int order = 0; order < RUNNER_SLOTS; order++) {
+            const int seat = Runner_JoinSlot(order);
+            Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[seat];
+            if (ally_kind(record) != kind) {
+                continue;
+            }
+            record->watched = left > 0;
+            if (left > 0) {
+                s_ally_views.seats |= 1U << (unsigned)seat;
+                left--;
+            }
+        }
+    }
 }
 
 void TrialsFlow_ViewPartners(void) {
+    s_ally_views.asked = G_OptionInt("g_allyBotSplit");
+    s_ally_views.seats = 0;
+    if (g_netSeam == nullptr) {
+        deal_ally_views();
+    }
+}
+
+/**
+ * Gives a bot in play the camera its seat asks for, or takes the one it has.
+ * @param player The player.
+ * @return True when it lost its camera.
+ */
+static bool follow_view(SharedPlayer *player) {
+    const bool watched = player->record->watched != 0;
+    if (Player_IsHumanSeat(player) || watched == (player->view != nullptr)) {
+        return false;
+    }
+    if (watched) {
+        player->view = Pools_RecycleModel(g_gameSession.players);
+        return false;
+    }
+    Pools_ReleaseCamera(g_gameSession.players, (GameplayCamera *)player->view);
+    player->view = nullptr;
+    return true;
+}
+
+void TrialsFlow_FollowViews(void) {
+    const int asked = G_OptionInt("g_allyBotSplit");
+    bool lost = false;
+
+    if (asked == s_ally_views.asked || g_netSeam != nullptr) {
+        return;
+    }
     for (int i = 0; i < COM_SEAT_MAX; i++) {
-        Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[i];
-        if (record->partner == PARTNER_CHOSEN && Seat_IsTrialPartner(record)) {
-            record->watched = partner_shown();
+        if ((s_ally_views.seats >> (unsigned)i & 1U) != 0) {
+            g_gameSettings.playerSettings[i].watched = 0; /* a mode may have moved the bot to another team since */
         }
+    }
+    s_ally_views.asked = asked;
+    s_ally_views.seats = 0;
+    deal_ally_views();
+    for (SharedPlayer *player = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; player != nullptr; player = player->next) {
+        lost = follow_view(player) || lost;
+    }
+    if (lost) {
+        Camera_ListenFromViews();
     }
 }
 
@@ -224,7 +322,7 @@ static void seat_fighter(int seat, int number, bool bot) {
     record->enabled = 1;
     record->locked = bot;
     record->partner = bot ? PARTNER_CHOSEN : PARTNER_NONE;
-    record->watched = bot && partner_shown();
+    record->watched = 0; /* the match start gives the views */
     record->slot = (u8)seat;
     record->variant = 0;
     Fighter_Seat(record, number);

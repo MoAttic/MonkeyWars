@@ -117,7 +117,7 @@ static const OptPresetValue k_n64_preset[] = {
     {"g_blood", "1"},
     {"g_twoPlayerLayout", "0"},
     {"g_threePlayerLayout", "1"},
-    {"g_trialBotSplit", "0"},
+    {"g_allyBotSplit", "0"},
     {"g_ragdoll", "0"},
     {"g_gibs", "1"},
     {"g_corpsefade", "0"},
@@ -247,7 +247,7 @@ static const OptRow k_game_rows[] = {
     /* Tab 1: MULTIPLAYER */
     SEC_CHOICE_TEXT(1, "2P SPLIT SCREEN:", "g_twoPlayerLayout", k_two_player, k_two_player_values),
     SEC_CHOICE(1, "3P SPLIT POSITION:", "g_threePlayerLayout", k_three_player),
-    SEC_TOGGLE(1, "TRIAL BOT SPLIT SCREEN:", "g_trialBotSplit"),
+    SEC_TOGGLE(1, "ALLY BOT SPLIT SCREEN:", "g_allyBotSplit"),
     /* Tab 2: N64 OPTIONS */
     SEC_TOGGLE(2, "ORIGINAL FRAG TAG BUG:", "g_fragTagBug"),
     SEC_TOGGLE(2, "FLYOVER RUN IN PLACE BUG:", "g_flyoverRun"),
@@ -506,7 +506,7 @@ static bool parse_whole(const char *text, long *out) {
 }
 
 /**
- * Finds the choice index of a cvar text.
+ * Finds the choice index of a cvar text. A toggle is on at every number from 1, so one that counts reads ON whatever its count.
  * @param row Choice row.
  * @param text Cvar text.
  * @return The index, or -1 when the text names no choice.
@@ -521,6 +521,8 @@ static int choice_index(const OptRow *row, const char *text) {
     }
     if (!parse_whole(text, &number) || number < 0)
         return -1;
+    if (row->kind == OPT_ROW_TOGGLE)
+        return number > 0;
     for (int i = 0; row->labels[i]; ++i)
         if (i == number)
             return i;

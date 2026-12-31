@@ -241,6 +241,33 @@ static void start(const Pin *pin, unsigned char fill) {
     g_gameSettings.counters.m_CTFMode = 3;
 }
 
+/** The stage start gives a view to a bot on the team of the person, once the teams stand. */
+static void ally_views(void) {
+    const Pin team = {.kind = KIND_TEAM}, alone = {.kind = KIND_BLOOD_LUST};
+    enum { PERSON = 0, ALLY = SEATS - TEAMS };
+    start(&team, 0);
+    for (int i = 0; i < SEATS; i++) {
+        Test_Check(g_gameSettings.playerSettings[i].watched == 0, "a team match of bots alone has no ally bot");
+    }
+    for (int split = 0; split < 2; split++) {
+        Test_Check(motech_cvar_set(motech_engine_cvars(Sys_Engine()), "g_allyBotSplit", split ? "1" : "0") == MOTECH_OK,
+                   "the option sets");
+        g_gameSettings.playerSettings[PERSON].locked = 0;
+        Random_SetSelectedStage(team.kind, 0);
+        Stage_StartConfiguredMatch();
+        for (int i = 0; i < SEATS; i++) {
+            Test_Check(g_gameSettings.playerSettings[i].watched == (split && i == ALLY),
+                       "a team match shows the first team mate of the person, as the option says");
+        }
+    }
+    start(&alone, 0);
+    g_gameSettings.playerSettings[PERSON].locked = 0;
+    Stage_StartConfiguredMatch();
+    for (int i = 0; i < SEATS; i++) {
+        Test_Check(g_gameSettings.playerSettings[i].watched == 0, "a match without teams has no ally bot");
+    }
+}
+
 /** One lethal hit through the damage unit. The victim is then ready to fall again. */
 static void kill(int killer, int victim) {
     s_players[victim].health = 1;
@@ -404,6 +431,7 @@ int main(void) {
     MoTechEngine *engine = motech_engine_create(nullptr);
     Test_Check(engine && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "the option table registers");
     Sys_EngineBind(engine);
+    ally_views();
     bool same = sizeof k_pins / sizeof k_pins[0] == ROWS;
     for (int row = 0; row < ROWS; row++) {
         const Pin setup = {.kind = row / 8, .rate = rates[row / 2 % 2], .limited = row / 4 % 2 == 0, .seed = seeds[row % 2]};

@@ -157,7 +157,8 @@ static bool may_pause(const SharedPlayer *player, bool watched) {
     const bool written = menu_sweep_stage(MENU_COVER_RESULTS) != MENU_SWEEP_IDLE ||
                          Menu_CountLiveNodes(&g_gameSession.match.messages) != 0;
     const bool runs = g_gameSettings.counters.state == 0 || g_gameSettings.local == 0;
-    const bool shown = camera != NULL && (watched || camera->messageList.list.count == 0);
+    const bool covered = !watched && camera != NULL && camera->messageList.list.count != 0;
+    const bool shown = camera != NULL && !covered;
     const bool lives = watched || player->health != 0;
     if (held || written) {
         return false;

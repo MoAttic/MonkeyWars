@@ -57,8 +57,6 @@ if(RAGE_MOA)
     set(moa_modules "${CMAKE_CURRENT_BINARY_DIR}/moa_modules")
     foreach(package weapons levels)
         file(GLOB scripts CONFIGURE_DEPENDS "${RAGE_MOA_SCRIPTS}/${package}/*.moa")
-        # The elevator needs play_loop and stop of engine::sound, which the pinned MoTech does not have yet (AhiR31AitJVy).
-        list(FILTER scripts EXCLUDE REGEX "/elevator\\.moa$")
         set(sources "${CMAKE_CURRENT_BINARY_DIR}/moa_packages/${package}")
         file(REMOVE_RECURSE "${sources}")
         foreach(file IN LISTS scripts ITEMS "${RAGE_MOA_SCRIPTS}/${package}/moa.json" "${RAGE_MOA_TABLE}")

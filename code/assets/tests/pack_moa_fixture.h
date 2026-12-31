@@ -13,7 +13,7 @@
 #include "motech/engine.h"
 #include "pack_fixture.h"
 
-enum { MF_TICKS = 160, MF_MIDDLE = 80, MF_GUESSED = 3, MF_GUESS_EVERY = 8, MF_SAVE_BYTES = 1 << 17, MF_SOUND = 1, MF_FLASH = 2 };
+enum { MF_TICKS = 160, MF_MIDDLE = 60, MF_GUESSED = 3, MF_GUESS_EVERY = 8, MF_SAVE_BYTES = 1 << 17, MF_SOUND = 1, MF_FLASH = 2 };
 
 /** What a world shares with the fixture. It is the first member of the world. */
 typedef struct Stage {
@@ -25,6 +25,7 @@ typedef struct Stage {
     size_t memory_bytes;
     size_t hashed_bytes; /* the first bytes of it, which have no padding */
     uint32_t *wrong;     /* in the memory: the input of this tick is a wrong guess */
+    bool guessing;       /* the ticks that run now are taken back */
     uint32_t faults, lines; /* of the log */
     MoTechStatePart parts[3];
 } Stage;
@@ -273,7 +274,9 @@ static void mf_guess(Game *game, uint8_t *block)
     size_t size = 0;
     const uint64_t before = mf_total(game);
     CHECK(motech_state_save(&game->set, block, MF_SAVE_BYTES, &size) == MOTECH_OK);
+    game->stage->guessing = true;
     for (int i = 0; i < MF_GUESSED; i++) mf_run(game, true);
+    game->stage->guessing = false;
     CHECK(mf_total(game) != before);
     CHECK(motech_state_restore(&game->set, block, size) == MOTECH_OK);
     CHECK(mf_total(game) == before);

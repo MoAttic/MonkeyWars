@@ -84,7 +84,7 @@ typedef struct Pack_MoaObjects {
 typedef struct Pack_MoaConfig {
     Pack_MoaKind kind;
     const MoTechHost *host;
-    uint32_t most;                /* the most objects with a script at once */
+    uint32_t most;                /* the most objects with a script and the most sounds that repeat at once */
     MoTechMoaScene scene;
     MoTechMoaCues cues;
     const Pack_MoaArms *arms;       /* with PACK_MOA_WEAPON alone */
@@ -135,12 +135,12 @@ typedef struct Pack_MoaPlace {
 [[nodiscard]] int Pack_MoaAttach(Pack_Moa *moa, const Pack_MoaPlace *place);
 
 /**
- * Takes the scripts of an object away.
- * @param moa The host.
- * @param object The object.
- * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND for an object without one.
+ * Gives the plugin that runs the scripts. The caller steps it once in each tick, detaches an object that goes, reads the fields
+ * of a script and matches its voices to the sounds that repeat, all by motech_moa.h.
+ * @param moa The host, which owns the plugin.
+ * @return The plugin.
  */
-int Pack_MoaDetach(Pack_Moa *moa, MoaEntity object);
+[[nodiscard]] MoTechMoa *Pack_MoaPlugin(Pack_Moa *moa);
 
 /**
  * Tells an object that something touches it in this tick.
@@ -150,22 +150,6 @@ int Pack_MoaDetach(Pack_Moa *moa, MoaEntity object);
  * @return MOTECH_OK or a refusal of motech_moa_send.
  */
 [[nodiscard]] int Pack_MoaTouch(Pack_Moa *moa, MoaEntity object, MoaEntity actor);
-
-/**
- * Steps every script by one tick of the engine.
- * @param moa The host.
- * @return MOTECH_OK or a refusal of motech_moa_tick.
- */
-[[nodiscard]] int Pack_MoaTick(Pack_Moa *moa);
-
-/**
- * Reads one state field of a script.
- * @param moa The host.
- * @param field The object, its behavior and the field.
- * @param out Receives the value.
- * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND.
- */
-[[nodiscard]] int Pack_MoaField(const Pack_Moa *moa, const MoTechMoaField *field, MoaValue *out);
 
 /**
  * Makes the part of the tick state that saves, restores and hashes every script of the host.

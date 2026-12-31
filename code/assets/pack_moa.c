@@ -276,6 +276,7 @@ static int open_plugin(Pack_Moa *moa, const Pack_MoaConfig *config) {
                                     .limits = moa->rule->limits,
                                     .max_instances = config->most,
                                     .max_events = moa->rule->events,
+                                    .max_loops = config->most,
                                     .scene = config->scene,
                                     .cues = config->cues};
     int status = motech_moa_create(&plugin, &moa->plugin);
@@ -392,8 +393,8 @@ int Pack_MoaAttach(Pack_Moa *moa, const Pack_MoaPlace *place) {
     return script ? motech_moa_attach(moa->plugin, script->unit, place->behavior, place->object) : MOTECH_ERR_NOT_FOUND;
 }
 
-int Pack_MoaDetach(Pack_Moa *moa, MoaEntity object) {
-    return moa ? motech_moa_detach(moa->plugin, object) : MOTECH_ERR_INVALID;
+MoTechMoa *Pack_MoaPlugin(Pack_Moa *moa) {
+    return moa->plugin;
 }
 
 int Pack_MoaTouch(Pack_Moa *moa, MoaEntity object, MoaEntity actor) {
@@ -401,14 +402,6 @@ int Pack_MoaTouch(Pack_Moa *moa, MoaEntity object, MoaEntity actor) {
         return MOTECH_ERR_INVALID;
     const MoTechMoaEvent event = {.event = moa->touch, .count = 1, .args = {moa_entity(actor)}};
     return motech_moa_send(moa->plugin, object, &event);
-}
-
-int Pack_MoaTick(Pack_Moa *moa) {
-    return moa ? motech_moa_tick(moa->plugin) : MOTECH_ERR_INVALID;
-}
-
-int Pack_MoaField(const Pack_Moa *moa, const MoTechMoaField *field, MoaValue *out) {
-    return moa ? motech_moa_field(moa->plugin, field, out) : MOTECH_ERR_INVALID;
 }
 
 int Pack_MoaStatePart(Pack_Moa *moa, MoTechStatePart *out) {

@@ -12,7 +12,7 @@
 #include "pack_moa_fixture.h"
 
 enum { HANDS = 40, BROKEN = HANDS + 1, SUPPLY_EVERY = 50, SUPPLY = 6, CUES = 6 };
-static const MoTechTickRate RATE = {30, MOTECH_NS_PER_SECOND};
+static constexpr MoTechTickRate RATE = {30, MOTECH_NS_PER_SECOND};
 static constexpr float STEP = 1.0f / 30.0f;
 
 static const char *const CUE_NAMES[CUES] = {"fire", "alt_fire", "reload", "empty", "spin_up", "charge"};
@@ -207,7 +207,7 @@ static MoaValue field(const World *world, uint32_t i, const char *name)
 {
     MoaValue out = {};
     const MoTechMoaField place = {i + 1, "Weapon", name};
-    CHECK(Pack_MoaField(world->stage.moa, &place, &out) == MOTECH_OK);
+    CHECK(motech_moa_field(Pack_MoaPlugin(world->stage.moa), &place, &out) == MOTECH_OK);
     return out;
 }
 
@@ -324,7 +324,7 @@ static void tick(void *self)
         memory->hands[i].clips = 0;
         twin_step(world, i, &memory->twins[i]);
     }
-    CHECK(Pack_MoaTick(world->stage.moa) == MOTECH_OK);
+    CHECK(motech_moa_tick(Pack_MoaPlugin(world->stage.moa)) == MOTECH_OK);
     for (uint32_t i = 0; i < HANDS; i++) compare(world, i);
 }
 

@@ -34,6 +34,8 @@ The tables stand in `code/assets/moa/`. The engine modules come from `plugins/mo
 - `play::mechanism`: the way of a lift, the values of a trigger zone and the signal to linked objects.
 - `play::beacon`: the values of a flashing light.
 
+A sound of `play_loop` is state and no event. The plugin lists it until `stop`, also after a load or a rollback.
+
 A script starts as it is attached. Attach it inside a tick, or the sounds of its start are not heard.
 
 ## Build

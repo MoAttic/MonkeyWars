@@ -203,12 +203,12 @@ static void check_places(void) {
 
 /** Every fighter goes through the steps it has in one order, and back the same way. */
 static void check_steps(void) {
-    for (int mask = 0; mask < 8; mask++) {
-        const SelectNeeds needs = {.level = (mask & 1) != 0, .skin = (mask & 2) != 0, .team = (mask & 4) != 0};
+    for (unsigned mask = 0; mask < 8u; mask++) {
+        const SelectNeeds needs = {.level = (mask & 1u) != 0, .skin = (mask & 2u) != 0, .team = (mask & 4u) != 0};
         SelectStep way[SELECT_STEP_DONE + 1] = {SELECT_STEP_FIGHTER};
         int steps = 1;
         for (int step = SELECT_STEP_LEVEL; step <= SELECT_STEP_DONE; step++) {
-            if (step == SELECT_STEP_DONE || (mask & 1 << (step - 1)) != 0) {
+            if (step == SELECT_STEP_DONE || (mask & 1u << (unsigned)(step - 1)) != 0) {
                 way[steps++] = (SelectStep)step;
             }
         }

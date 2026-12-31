@@ -15,6 +15,7 @@ static void fill(uint8_t *p, size_t n, unsigned seed) {
 static void round_trip(unsigned bits, unsigned width, unsigned height, unsigned colors, const char *what) {
     size_t pixel_bytes = inst_texture_pixel_bytes(bits, width, height);
     uint8_t *pixels = malloc(pixel_bytes), *back = malloc(pixel_bytes + 1), palette[514], palette_back[514];
+    Test_Check(pixels && back, what);
     fill(pixels, pixel_bytes, width * 7 + height); /* the padding of every row is random too */
     fill(palette, sizeof palette, colors + 3);
     uint8_t *png;
@@ -197,6 +198,7 @@ static void padding(void) {
     inst_png_free(&image);
     /* 284 wide at 8 bits: the first texture of the cartridge, rows of 288 bytes of which 4 are padding */
     uint8_t *big = calloc(288, 2);
+    Test_Check(big != NULL, "two wide rows");
     for (unsigned i = 0; i < 284; ++i) {
         big[i] = (uint8_t)i;
         big[288 + i] = (uint8_t)(255 - i);
@@ -213,6 +215,7 @@ static void padding(void) {
 static uint8_t *make_png(uint32_t w, uint32_t h, uint8_t depth, uint8_t type, size_t colors, size_t alpha, size_t *size) {
     InstPng image = {.width = w, .height = h, .depth = depth, .type = type, .stride = inst_png_stride(w, depth, type)};
     image.rows = calloc(image.stride, h);
+    Test_Check(image.rows != NULL, "the rows of a built PNG");
     image.palette_count = colors;
     image.alpha_count = alpha;
     for (size_t i = 0; i < alpha; ++i)

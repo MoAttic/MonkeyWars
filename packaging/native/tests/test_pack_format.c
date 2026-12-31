@@ -257,6 +257,7 @@ static void world(void) {
     strcpy(big.files[0].sha256, SHA);
     big.world = make_world(1200);
     big.world->merges = calloc(1, sizeof *big.world->merges);
+    Test_Check(big.world->merges != NULL, "the merges");
     big.world->merges[0].into = 5;
     big.world->merges[0].from = malloc(3 * sizeof(uint32_t));
     Test_Check(big.world->merges[0].from != NULL, "a merge");
@@ -266,6 +267,7 @@ static void world(void) {
     big.world->merges[0].from_count = 3;
     big.world->merge_count = 1;
     big.world->remaps = calloc(1, sizeof *big.world->remaps);
+    Test_Check(big.world->remaps != NULL, "a remap");
     big.world->remaps[0] = (InstWorldRemap){.texture = 6, .into = 5, .map = {0, 1, 2, 3}};
     big.world->remap_count = 1;
     size_t length = 0;

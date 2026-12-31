@@ -260,6 +260,7 @@ static InstWorldFile frame_png(unsigned width, unsigned height, const uint8_t *e
                                int white) {
     InstPng image = {.width = width, .height = height, .depth = 8, .type = INST_PNG_RGBA, .stride = 4 * (size_t)width};
     image.rows = malloc(image.stride * height);
+    Test_Check(image.rows != NULL, "the rows of a frame");
     for (size_t i = 0; i < (size_t)width * height; ++i) {
         unsigned v = (unsigned)(i * 7 + seed) % 5;
         image.rows[4 * i] = white || v & 1U ? 255 : 0;
@@ -307,6 +308,7 @@ static void sprites(void) {
     size_t pad_pixels = (size_t)4 * height; /* 16 columns for 12 */
     size_t extra_size = 4 + 4 * 2 + pad_pixels * 3;
     uint8_t *extra = calloc(extra_size, 1);
+    Test_Check(extra != NULL, "a private chunk");
     put32(extra, 2);
     put32(extra + 4, 5);
     put32(extra + 8, 40);
@@ -362,6 +364,7 @@ static void sprites(void) {
     free(gray_file.data);
     InstPng wide = {.width = 2100, .height = 1, .depth = 8, .type = INST_PNG_RGBA, .stride = 8400};
     uint8_t *wide_rows = calloc(8400, 1);
+    Test_Check(wide_rows != NULL, "a wide row");
     wide.rows = wide_rows;
     InstWorldFile wide_file;
     Test_Check(inst_png_write(&wide, &wide_file.data, &wide_file.size) == 0, "a wide PNG");

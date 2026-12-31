@@ -194,6 +194,7 @@ int inst_catalog_finish(InstCatalog *catalog, char **json, size_t *size, char *e
         return -1;
     }
     *json = calloc(1, 3);
+    Test_Check(*json != nullptr, "empty catalog text");
     *size = 2;
     return 0;
 }

@@ -282,6 +282,7 @@ static void fill(uint8_t *p, size_t n, unsigned seed) {
 static InstPng make(uint32_t w, uint32_t h, uint8_t depth, uint8_t type, size_t colors, size_t alpha) {
     InstPng image = {.width = w, .height = h, .depth = depth, .type = type, .stride = inst_png_stride(w, depth, type)};
     image.rows = malloc(image.stride * h);
+    Test_Check(image.rows != NULL, "the rows of an image");
     fill(image.rows, image.stride * h, w * 31 + h);
     if (type == INST_PNG_INDEXED) {
         image.palette_count = colors;
@@ -326,11 +327,13 @@ static void round_trips(void) {
     InstPng padded = make(5, 3, 8, INST_PNG_INDEXED, 7, 7);
     padded.extra_size = 40;
     padded.extra = malloc(40);
+    Test_Check(padded.extra != NULL, "a private chunk");
     fill(padded.extra, 40, 3);
     round_trip(padded, "an indexed image with the private padding chunk");
     InstPng plain = make(5, 3, 8, INST_PNG_GRAY, 0, 0);
     plain.extra_size = 1;
     plain.extra = malloc(1);
+    Test_Check(plain.extra != NULL, "a private chunk of one byte");
     plain.extra[0] = 0;
     round_trip(plain, "a gray image with one byte of padding");
 }
@@ -1126,6 +1129,7 @@ static void filters(void) {
         uint8_t depth = 8, type = kind ? INST_PNG_RGBA : INST_PNG_GRAY;
         size_t stride = inst_png_stride(w, depth, type), bpp = kind ? 4 : 1;
         uint8_t *rows = malloc(stride * h), *raw = malloc((stride + 1) * h);
+        Test_Check(rows && raw, "rows to filter");
         fill(rows, stride * h, 5 + (unsigned)kind);
         for (uint32_t y = 0; y < h; ++y) {
             raw[y * (stride + 1)] = (uint8_t)y;
@@ -1155,6 +1159,7 @@ static void filters(void) {
     }
     /* the Paeth predictor's three outcomes over many rows */
     uint8_t *rows = malloc(64 * 16), *raw = malloc(65 * 16);
+    Test_Check(rows && raw, "rows for the Paeth filter");
     fill(rows, 64 * 16, 99);
     for (int y = 0; y < 16; ++y) {
         raw[y * 65] = 4;

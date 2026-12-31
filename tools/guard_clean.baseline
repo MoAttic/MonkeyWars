@@ -517,11 +517,6 @@ safety.unchecked-allocation code/sys/sys_prepack.c 1
 safety.unchecked-allocation code/ui/tests/test_ui_boot.c 3
 safety.unchecked-allocation code/ui/tests/test_ui_console.c 1
 safety.unchecked-allocation code/ui/tests/test_ui_fade.c 1
-safety.unchecked-allocation packaging/native/tests/test_import_media.c 1
-safety.unchecked-allocation packaging/native/tests/test_pack_format.c 2
-safety.unchecked-allocation packaging/native/tests/test_png.c 7
-safety.unchecked-allocation packaging/native/tests/test_texture.c 4
-safety.unchecked-allocation packaging/native/tests/test_world.c 3
 safety.unchecked-allocation tests/frontend_options_controls_and_profiles_stress/test_game.c 1
 safety.unchecked-allocation tests/pack_arms/test_pack_arms.c 4
 safety.unchecked-allocation tests/sys_game_entry_and_startup_error_edges/test_entry_edges.c 2

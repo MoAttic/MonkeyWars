@@ -1,6 +1,10 @@
 <p align="center">
-  <a href="https://ko-fi.com/moalawi">
-    <img src="https://img.shields.io/badge/Support%20me%20on%20Ko--fi-f57873?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Support me on Ko-fi">
+  <a href="https://itsmo.me/support">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-support-colophon-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-support-colophon-light.svg">
+      <img src="docs/assets/readme-support-colophon-light.svg" alt="support this project, itsmo.me/support" width="340">
+    </picture>
   </a>
 </p>
 

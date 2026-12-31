@@ -110,11 +110,9 @@ static inline BayScale BayView_Scale(float target_w, float target_h, int screen_
  */
 static inline BayUnits BayView_Cover(MwuiRect box, BayScale to) {
     static constexpr float SLACK = 1e-3f; /* an edge that is on a unit but for the last bits of a float stays there */
-    const int left = (int)floorf(box.x0 * to.x + SLACK), top = (int)floorf(box.y0 * to.y + SLACK);
-    return (BayUnits){.left = left,
-                      .top = top,
-                      .width = (int)ceilf(box.x1 * to.x - SLACK) - left,
-                      .height = (int)ceilf(box.y1 * to.y - SLACK) - top};
+    const float left = floorf(box.x0 * to.x + SLACK), right = ceilf(box.x1 * to.x - SLACK);
+    const float top = floorf(box.y0 * to.y + SLACK), foot = ceilf(box.y1 * to.y - SLACK);
+    return (BayUnits){.left = (int)left, .top = (int)top, .width = (int)(right - left), .height = (int)(foot - top)};
 }
 
 #ifdef __cplusplus

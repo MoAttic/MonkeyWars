@@ -126,14 +126,14 @@ static MwuiRect s_flash[UI_SELECT_SEATS];
 static int s_flashes;
 
 void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-    if (s_portraits + s_looks.count > 0) {
+    if (r != 0) {
         Test_Check(s_flashes < UI_SELECT_SEATS && a > 0 && a <= PREVIEW_BLINK_ALPHA && r == (uint8_t)PREVIEW_BLINK_RED &&
                        g == (uint8_t)PREVIEW_BLINK_GREEN && b == (uint8_t)PREVIEW_BLINK_BLUE,
-                   "what is laid over a portrait is the light of a blink");
+                   "what is laid over a bay is the light of a blink");
         s_flash[s_flashes++] = (MwuiRect){x0, y0, x1, y1};
         return;
     }
-    Test_Check(s_fills < UI_SELECT_SEATS, "every bay is filled before the first portrait");
+    Test_Check(s_fills < UI_SELECT_SEATS && s_portraits + s_looks.count + s_flashes == 0, "every bay is filled before the first portrait");
     Test_Check(r == 0 && g == 0 && b == 0 && a == 255, "a bay is opaque black behind its portrait");
     s_fill[s_fills++] = (MwuiRect){x0, y0, x1, y1};
 }
@@ -478,7 +478,7 @@ static void check_draw(void) {
     s_no_shape = true;
     reset();
     Menu_DrawCharacterPreviews(true);
-    Test_Check(s_fills == 2 && s_portraits == 0, "a bust whose model is not there leaves its bay black");
+    Test_Check(s_fills == 2 && s_portraits == 0 && s_flashes == 1, "a bust whose model is not there leaves its bay black, and its window blinks");
     s_no_shape = false;
 
     s_top = 3;

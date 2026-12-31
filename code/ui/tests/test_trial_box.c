@@ -46,7 +46,8 @@ static void check_every_row(void) {
     for (int i = 0; i < 2 * 2 * 4 * MWUI_PAGE_ROWS; i++) {
         const bool run = i % 2 != 0;
         const TrialBoxSide side = i / 2 % 2 != 0 ? TRIAL_BOX_FOOT : TRIAL_BOX_TOP;
-        const float row = (float)(i / 4) * 0.25f;
+        const int quarter = i / 4;
+        const float row = (float)quarter * 0.25f;
         const TrialBoxSide next = TrialBox_SideFor(side, row, run);
         Test_Check(!under(TrialBox_At(next, run), row), "the selector is never under the box");
         Test_Check(TrialBox_SideFor(next, row, run) == next, "a selector at rest moves the box once at most");

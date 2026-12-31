@@ -613,7 +613,7 @@ static void mission_tree(void) {
     TrialBox_Point(200.0f);
     (void)TrialBox_Follow();
     root = def->build(def->state, &focus);
-    check(strcmp(def->text(def->state, "trials.goal"), "GOAL 100 OF 0 IN 2") == 0, "the box tells the goal in capitals");
+    check(root && strcmp(def->text(def->state, "trials.goal"), "GOAL 100 OF 0 IN 2") == 0, "the box tells the goal in capitals");
     check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_LEVEL_FIRST + 7, 0) == MOTECH_OK &&
               strcmp(def->text(def->state, "trials.goal"), "GOAL 107 OF 7 IN 2") == 0,
           "and follows the picked trial");

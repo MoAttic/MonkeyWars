@@ -200,6 +200,10 @@ uint32_t G_SoundShot(uint32_t cue, CVector3 position, intptr_t owner, const void
     return cue + 1;
 }
 
+uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
+    return G_SoundShot(cue, position, owner, nullptr);
+}
+
 bool G_SoundVoicePlays(uint32_t voice, uint32_t cue) {
     return voice != 0 && voice == cue + 1;
 }

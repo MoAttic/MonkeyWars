@@ -37,13 +37,13 @@ typedef enum MapLook {
 
 /** A place. */
 typedef struct MapPlace {
-    MapPoint at; /* its middle */
-    MapLook look;
     const char *portrait; /* the picture of a portrait or in the arches, which outlives the nodes */
-    int alpha;            /* its light, 0 for a place that is not drawn */
-    int row;              /* the row that takes the cursor there, 0 for none */
-    bool done;            /* it has the mark of a place that is finished */
     const MwuiStep *step; /* where the directions lead from the row, nullptr for the nearest one */
+    MapLook look;
+    int alpha;   /* its light, 0 for a place that is not drawn */
+    int row;     /* the row that takes the cursor there, 0 for none */
+    MapPoint at; /* its middle */
+    bool done;   /* it has the mark of a place that is finished */
 } MapPlace;
 
 /** The most corners of a link. */

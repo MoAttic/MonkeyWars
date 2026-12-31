@@ -33,7 +33,7 @@ enum {
     MATCH_ROW_LIMIT = 15, /* + a MatchLimit */
     MATCH_ROW_KILL_FRIEND = MATCH_ROW_LIMIT + 4,
     MATCH_ROW_MODE = MATCH_ROW_KILL_FRIEND + 1, /* the model and the name of the mode */
-    MATCH_ROW_SIDES,       /* free for all or teams, for a mode that plays both */
+    MATCH_ROW_SIDES = MATCH_ROW_MODE + 1,       /* free for all or teams, for a mode that plays both */
     MATCH_ROW_ENTRY = 100  /* + a MatchEntry, or + MATCH_ENTRY_ARENA + the place of an arena */
 };
 

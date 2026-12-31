@@ -2380,7 +2380,7 @@ static void check_team_step(const UI_Assets *assets) {
                 s_game.open[i] = true;
             for (int i = 0; i < SELECT_CORNERS; i++)
                 s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i == 0, .cell = i, .costumes = 1, .barred = barred,
-                                                 .step = i == 0 ? SELECT_STEP_TEAM : SELECT_STEP_DONE, .team = i == 0 ? team : barred & 3, .name = "TUROK"};
+                                                 .step = i == 0 ? SELECT_STEP_TEAM : SELECT_STEP_DONE, .team = i == 0 ? team : (barred + TEAMS) % TEAMS, .name = "TUROK"};
             s_game.teams = TEAMS;
             open_page(UI_SELECT_OWNER_CHARACTER);
             const MwuiRect bay = portrait_at(assets, 0);

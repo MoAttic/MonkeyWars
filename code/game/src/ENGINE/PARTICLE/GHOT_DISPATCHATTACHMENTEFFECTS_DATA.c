@@ -24,6 +24,8 @@
 #include "PORT/GAME_FAIL.H"
 #include "renderer/r_interp.h"
 
+#include <string.h>
+
 /* Spawns the effects that template block 2 of the system lists for a kind: for each template in the kind's range it filters by player mask, existing owner effects, anchor distance, mode, team flags and a percent chance, builds a spawn matrix (source matrix, mirror, translation or rotation), then for a random count allocates effects, fills their timing, spread, colour, render and direction fields from the template's packed floats, links them into their group, aims shots at the held target for kinds 0x2D and 0x4F, and plays their sound. Returns the number spawned. */
 
 /* These canonical scalar owners are immutable ROM rodata. */
@@ -54,6 +56,7 @@ extern void Playerai_StartTransitionState(void *, int);
 extern void Fx_AttachActorRibbon(void *, Shared_Particle *, s32);
 extern void *Gdynlight_AllocateWorldLight(void *, s32);
 extern void Particle_PlayAttachedSound(Shared_Particle *, s32);
+extern void Particle_StopSound(void *);
 extern void Gregion_ShiftColorHue(s8, u8, u8, u8, u8 *, u8 *, u8 *);
 
 extern void Gregion_DarkenColor(u8, u8, u8, u8, u8 *, u8 *, u8 *);
@@ -102,6 +105,19 @@ static inline Shared_Particle *effect_spawn_find_owned(IntrusiveList *list, void
     return 0;
 }
 
+/* Clears all that an earlier effect left in a slot taken from the free list. The slot keeps its kind and definition, and
+ * the list it joins sets its links. A slot freed by eviction still holds its looping voice, which ends here. */
+static inline void effect_spawn_clear(Shared_Particle *effect) {
+    const u8 kind = effect->inst.kind;
+    void *const definition = effect->inst.definition;
+
+    Particle_StopSound(effect);
+    memset(effect, 0, sizeof *effect);
+    effect->inst.kind = kind;
+    effect->inst.definition = definition;
+    effect->flags = 0x100;
+}
+
 static inline Shared_Particle *effect_spawn_allocate(EffectSystem *sys, u8 index) {
     Shared_Particle *effect;
     IntrusiveList *list;
@@ -125,14 +141,10 @@ static inline Shared_Particle *effect_spawn_allocate(EffectSystem *sys, u8 index
         return 0;
     }
     List_RemoveIntrusive(&sys->free, effect);
+    effect_spawn_clear(effect);
     list = &sys->lists[index];
     List_PrependIntrusive(list, effect);
     effect->list = list;
-#line 104
-    effect->groupNext = NULL;
-#line 105
-    effect->drawLast = NULL;
-    effect->flags = 0x100;
     return effect;
 }
 
@@ -395,12 +407,9 @@ static void spawn_identify(const EffectSpawn *spawn, Shared_Particle *effect) {
     R_InterpGlobalCutOwner((uint64_t)(uintptr_t)effect);
     Textload_LocateTextureResource(bits, spawn->entry->textureId);
     GameObject_ResetActorMotion(effect);
-    effect->resource = 0;
-    effect->resourceSize = 0;
     effect->inst.type = (u16)spawn->kind;
     effect->desc = spawn->entry;
     effect->space = (__typeof__(effect->space))spawn->mode;
-    effect->source = NULL;
     if (spawn_source_kind(spawn) == 2) {
         effect->source = spawn->source;
     }
@@ -411,11 +420,7 @@ static void spawn_identify(const EffectSpawn *spawn, Shared_Particle *effect) {
         (*spawn->refCount)++;
     }
     effect->target = spawn->followTarget;
-    /* The pool hands the slot of the last released effect out first. A Razor Wind that kept the fighter its predecessor struck
-     * would pass through that fighter. The cartridge clears this word when it allocates an effect. */
-    effect->lastHit = NULL;
-    effect->flags = (__typeof__(effect->flags))(((u32)effect->flags & ~0xE600U) | (u32)spawn->spawnFlags | (u32)spawn->extraFlags);
-    effect->activeSwooshes = 0;
+    EFFECT_SET(effect->flags, (u32)spawn->spawnFlags | (u32)spawn->extraFlags);
 }
 
 /* Sets when an effect starts, how it sways and which frame it begins with. */
@@ -436,13 +441,9 @@ static void spawn_set_timing(const EffectSpawn *spawn, Shared_Particle *effect, 
     effect->sineAmplitudeY = spawn_sample(spawn, wave, 3);
     if (EFFECT_HAS(spawn->entry->flags, 2U)) {
         effect->frame = (f32)(effect_spawn_random_count(life));
-    } else {
-        effect->frame = 0.0f;
     }
     effect->lifetime = spawn_general(spawn)->animationParameter;
     effect->life = (__typeof__(effect->life))life;
-    effect->frameMoved = 0.0f;
-    effect->spriteFrame = 0;
     effect->fixedSpriteFrame = -1;
 }
 
@@ -644,7 +645,6 @@ static void spawn_attach(const EffectSpawn *spawn, Shared_Particle *effect) {
     if (entry->ribbonId != -1) {
         Fx_AttachActorRibbon(&g_actorParticleScene, effect, entry->ribbonId);
     }
-    effect->handle = 0;
     if (entry->lightId != -1) {
         effect->handle = Gdynlight_AllocateWorldLight(&g_world.resources.dynamicLightPool, entry->lightId);
     }

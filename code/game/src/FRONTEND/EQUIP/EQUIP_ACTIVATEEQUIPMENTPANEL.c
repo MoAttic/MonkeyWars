@@ -101,7 +101,8 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
     }
     /* Columns 0 and 1 turn through one list, 2 and 3 through another, and each of the others has its own. */
     const bool paired = category < EQUIP_GUN_COLUMNS - 1;
-    const s32 low = paired ? category - category % 2 : category, high = paired ? low + 1 : low;
+    const s32 low = paired ? category - category % 2 : category;
+    const s32 high = low + (paired ? 1 : 0);
     const s32 turn = step < 0 ? -1 : 1;
     s32 value = panel->values[category];
     if (value < 0 || value >= count) {

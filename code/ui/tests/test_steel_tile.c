@@ -45,6 +45,36 @@ static int pictures_of(const MwuiNode *nodes, int count, const char *key, const 
     return found;
 }
 
+/** The border of a tile is eight parts of the left console at 1.4 cells a side, over its shape, in the order of the design. */
+static void check_border(void) {
+    static constexpr MwuiCells slot = {10.0f, 20.0f, 30.0f, 82.0f / 7.0f};
+    static const struct {
+        MwuiCells part, cells;
+    } border[STEEL_BORDER_NODES] = {
+        {{50, 11.5f, 32, 2}, {1.4f, 0, 27.2f, 1.8667f}},      {{50, 91.5f, 32, 2}, {1.4f, 9.8476f, 27.2f, 1.8667f}},
+        {{14.5f, 13, 2, 79}, {0, 1.4f, 1.8667f, 8.9143f}},    {{81.5f, 13, 2, 79}, {28.1333f, 1.4f, 1.8667f, 8.9143f}},
+        {{14.5f, 11.5f, 1.5f, 1.5f}, {0, 0, 1.4f, 1.4f}},     {{82, 11.5f, 1.5f, 1.5f}, {28.6f, 0, 1.4f, 1.4f}},
+        {{14.5f, 92, 1.5f, 1.5f}, {0, 10.3143f, 1.4f, 1.4f}}, {{82, 92, 1.5f, 1.5f}, {28.6f, 10.3143f, 1.4f, 1.4f}}};
+    MwuiNode nodes[STEEL_TILE_NODES];
+    const SteelTile tile = {.cells = slot, .shape = "ink/ui/0176", .shape_cells = {13.8f, 21.557f, 22.4f, 8.6f}, .glow = 0x74B84E};
+    const int count = SteelTile_Build(&tile, nodes);
+    const MwuiNode *first = nodes + count - STEEL_BORDER_NODES;
+    Test_Check(count == STEEL_TILE_NODES && strcmp(first[-1].text_key, tile.shape) == 0, "the border lies right over the shape");
+    for (int i = 0; i < STEEL_BORDER_NODES; i++) {
+        const MwuiNode *node = &first[i];
+        const MwuiCells part = border[i].part, at = node->cells, want = border[i].cells;
+        Test_Check(node->kind == MWUI_IMAGE && node->fit == MWUI_FIT_STRETCH && node->rgb == 0 &&
+                       strcmp(node->text_key, UI_ART_CONSOLE_LEFT) == 0,
+                   "a part of the border is the steel of the left console in its own colours");
+        Test_Check(node->part.x == part.x && node->part.y == part.y && node->part.w == part.w && node->part.h == part.h,
+                   "from its own place in the picture");
+        Test_Check(fabsf(at.x - slot.x - want.x) < 1e-3f && fabsf(at.y - slot.y - want.y) < 1e-3f && fabsf(at.w - want.w) < 1e-3f &&
+                       fabsf(at.h - want.h) < 1e-3f,
+                   "at 1.4 cells a side");
+        Test_Check(inside(at, slot), "nothing of the border leaves the tile");
+    }
+}
+
 /** A tile has its shape cut into it, and its light and its floor are brighter once it is picked. */
 static void check_tile(void) {
     enum { GLOW = 0x74B84E };
@@ -64,7 +94,8 @@ static void check_tile(void) {
     }
     tile.shape = nullptr;
     tile.glow = 0;
-    Test_Check(SteelTile_Build(&tile, idle) == STEEL_PLATE_NODES, "a tile with no shape and no light is a plate");
+    Test_Check(SteelTile_Build(&tile, idle) == STEEL_PLATE_NODES + STEEL_BORDER_NODES,
+               "a tile with no shape and no light is a framed plate");
     tile.cells.w = 0.5f;
     Test_Check(SteelTile_Build(&tile, idle) == 0, "and one with no room is nothing");
 }
@@ -140,6 +171,8 @@ static void check_numbered(MwuiCells box, int tiles, int picked) {
         }
     }
     Test_Check(labels == tiles, "one tile for each skin");
+    const MwuiNode *steel = nullptr;
+    Test_Check(pictures_of(nodes, count, UI_ART_CONSOLE_LEFT, &steel) == 0, "a numbered tile is a plain plate with no border");
     for (int i = 0; i < tiles; i++) {
         const MwuiCells at = label[i]->cells;
         Test_Check(at.x >= left->cells.x + left->cells.w && at.x + at.w <= right->cells.x, "a tile stands clear of the arrows");
@@ -234,6 +267,7 @@ static void check_blink(void) {
 }
 
 int main(void) {
+    check_border();
     check_tile();
     check_frame();
     check_selector();

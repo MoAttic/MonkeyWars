@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The steel parts the select pages share: a plate, a tile with a shape cut into it and a selector that turns through a few
- * choices. Each part is built into nodes the page places, so a weapon, a skin and the level of a bot are picked on one kind of steel.
+ * @module The steel parts the select pages share: a plate, a tile with a shape cut into it inside the border of the 3D view and a
+ * selector that turns through a few choices. Each part is built into nodes the page places, so a weapon, a skin and the level of a bot are picked on one kind of steel.
  */
 #ifndef UI_SCREENS_STEEL_TILE_H
 #define UI_SCREENS_STEEL_TILE_H
@@ -17,7 +17,8 @@ extern "C" {
 
 /** The most nodes of each part, and the most numbered tiles a selector shows. */
 enum { STEEL_PLATE_NODES = 3, STEEL_FRAME_NODES = 4, STEEL_SELECTOR_TILES = 3 };
-enum { STEEL_TILE_NODES = STEEL_PLATE_NODES + 2 };
+/* the border of a tile: a lip, a foot, two sides and four corners. Its plate, its light and its shape lie under them */
+enum { STEEL_BORDER_NODES = 8, STEEL_TILE_NODES = STEEL_PLATE_NODES + 2 + STEEL_BORDER_NODES };
 /* its plate, a plate and a number for each tile, the frame of the picked one and two arrows */
 enum { STEEL_SELECTOR_NODES = 1 + STEEL_SELECTOR_TILES * (STEEL_PLATE_NODES + 1) + STEEL_FRAME_NODES + 2 };
 
@@ -32,7 +33,7 @@ typedef struct SteelPaint {
     uint32_t face, light; /* the face and the light along its top edge, as 0xRRGGBB */
 } SteelPaint;
 
-/** A tile: a shape cut into steel over a light along its foot. */
+/** A tile: a shape cut into steel over a light along its foot, in the border of the 3D view. */
 typedef struct SteelTile {
     MwuiCells cells;       /* its box */
     const char *shape;     /* the shape, an "ink/" or "etch/" key, or nullptr for a tile with none */
@@ -71,10 +72,10 @@ SteelPaint SteelTile_Paint(SteelFace face);
 int SteelTile_BuildPlate(MwuiCells cells, SteelPaint paint, MwuiNode out[STEEL_PLATE_NODES]);
 
 /**
- * Builds a tile.
+ * Builds a tile. The border lies over everything else in it.
  * @param tile The tile.
  * @param out Receives the nodes.
- * @return How many there are.
+ * @return How many there are, 0 for a box with no room inside its border.
  */
 int SteelTile_Build(const SteelTile *tile, MwuiNode out[STEEL_TILE_NODES]);
 

@@ -15,6 +15,9 @@ enum { SOLID = 255 };
 static constexpr float RIM = 0.5f, EDGE = 0.8f;
 /** The light along the foot of a tile: how far it stands in from the sides and the foot, and its height. */
 static constexpr float FOOT_IN = 1.2f, FOOT_UP = 0.6f, FOOT_HIGH = 0.9f;
+/** The border of a tile, as wide as a corner of it in cells. It is cut from the steel of the left console, a texel and a half of that
+ * picture to a corner and two to a side, so a side ends in the middle of the clear texel inside and fades into the floor. */
+static constexpr float BORDER = 1.4f, BORDER_DEEP = BORDER * 2.0f / 1.5f;
 /** The width of the frame of a picked tile. */
 static constexpr float FRAME = 0.8f;
 /** The arrows of a selector: their size, how far they stand in from its ends and the width of the end that takes a press on one. */
@@ -78,7 +81,32 @@ static MwuiCells foot_of(MwuiCells cells) {
     return (MwuiCells){cells.x + FOOT_IN, cells.y + cells.h - RIM - FOOT_UP - FOOT_HIGH, cells.w - 2.0f * FOOT_IN, FOOT_HIGH};
 }
 
+/** Builds the border of the 3D view round a box: the gold lip, the foot, the two sides and the corners over their ends. */
+static void build_border(MwuiCells at, MwuiNode out[STEEL_BORDER_NODES]) {
+    /* the parts of the picture of the console, in its own pixels */
+    static const MwuiCells parts[STEEL_BORDER_NODES] = {
+        {50.0f, 11.5f, 32.0f, 2.0f}, {50.0f, 91.5f, 32.0f, 2.0f}, {14.5f, 13.0f, 2.0f, 79.0f},  {81.5f, 13.0f, 2.0f, 79.0f},
+        {14.5f, 11.5f, 1.5f, 1.5f},  {82.0f, 11.5f, 1.5f, 1.5f},  {14.5f, 92.0f, 1.5f, 1.5f},   {82.0f, 92.0f, 1.5f, 1.5f}};
+    const float wide = at.w - 2.0f * BORDER, high = at.h - 2.0f * BORDER;
+    const float right = at.x + at.w - BORDER, foot = at.y + at.h - BORDER;
+    const MwuiCells boxes[STEEL_BORDER_NODES] = {{at.x + BORDER, at.y, wide, BORDER_DEEP},
+                                                 {at.x + BORDER, at.y + at.h - BORDER_DEEP, wide, BORDER_DEEP},
+                                                 {at.x, at.y + BORDER, BORDER_DEEP, high},
+                                                 {at.x + at.w - BORDER_DEEP, at.y + BORDER, BORDER_DEEP, high},
+                                                 {at.x, at.y, BORDER, BORDER},
+                                                 {right, at.y, BORDER, BORDER},
+                                                 {at.x, foot, BORDER, BORDER},
+                                                 {right, foot, BORDER, BORDER}};
+    for (int i = 0; i < STEEL_BORDER_NODES; i++) {
+        out[i] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_LEFT, .fit = MWUI_FIT_STRETCH, .alpha = SOLID,
+                            .part = parts[i], .cells = boxes[i]};
+    }
+}
+
 int SteelTile_Build(const SteelTile *tile, MwuiNode out[STEEL_TILE_NODES]) {
+    if (!(tile->cells.w > 2.0f * BORDER) || !(tile->cells.h > 2.0f * BORDER)) {
+        return 0;
+    }
     int count = SteelTile_BuildPlate(tile->cells, SteelTile_Paint(tile->lit ? STEEL_FACE_LIT : STEEL_FACE_IDLE), out);
     if (count == 0) {
         return 0;
@@ -94,7 +122,8 @@ int SteelTile_Build(const SteelTile *tile, MwuiNode out[STEEL_TILE_NODES]) {
         out[count] = ink(tile->shape, tile->shape_cells, floor, SOLID);
         out[count++].fit = MWUI_FIT_CONTAIN;
     }
-    return count;
+    build_border(tile->cells, out + count);
+    return count + STEEL_BORDER_NODES;
 }
 
 void SteelTile_BuildFrame(MwuiCells cells, uint32_t rgb, MwuiNode out[STEEL_FRAME_NODES]) {

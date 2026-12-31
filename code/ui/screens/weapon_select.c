@@ -27,6 +27,8 @@ static_assert(UI_SELECT_EQUIP_ROWS == RACK_ROWS, "every row has a slot of the ra
 static const uint32_t k_ammunition[UI_SELECT_EQUIP_COLUMNS] = {STEEL_AMBER, 0x5C93D6, 0x5C93D6, 0x74B84E, 0x74B84E, 0xD0603C};
 /** The darkness over the bay of a player who waits for the turn. */
 enum { WAITING_DIM = 150 };
+/** A weapon tile is narrower than its slot and stands at the inner edge of the rack. Its icon stands in the middle of it. */
+static constexpr float TILE_WIDE = 30.0f, TILE_ICON_WIDE = 22.4f, TILE_ICON_HIGH = 8.6f;
 
 /** The rack of a corner and whose it is. */
 typedef struct WeaponRack {
@@ -35,6 +37,14 @@ typedef struct WeaponRack {
     bool active; /* it is the turn of that player. The rack of one who waits is dark */
     RackFit fit;
 } WeaponRack;
+
+/** Finds the box of the tile in a rack slot. */
+static MwuiCells tile_cells(int corner, int slot) {
+    MwuiCells at = Rack_Slot(corner, slot);
+    at.x += Rack_CornerOf(corner).right ? 0.0f : at.w - TILE_WIDE;
+    at.w = TILE_WIDE;
+    return at;
+}
 
 /**
  * Adds the tile of a slot: the shape of the weapon cut into steel over the light of its column, whoever brings the weapon. The one
@@ -49,9 +59,11 @@ static void add_tile(Sheet *sheet, const WeaponRack *rack, int slot) {
     const BayView inner = Rack_Inner(rack->corner, rack->fit);
     const bool ok = slot == UI_SELECT_EQUIP_COLUMNS, under = rack->active && slot == loadout->column;
     /* once the player is done every tile is in force */
-    SteelTile tile = {.cells = Rack_Slot(rack->corner, slot),
+    const MwuiCells at = tile_cells(rack->corner, slot);
+    SteelTile tile = {.cells = at,
                       .shape = UI_ART_INK_OK,
-                      .shape_cells = Rack_Icon(rack->corner, slot),
+                      .shape_cells = {at.x + 0.5f * (at.w - TILE_ICON_WIDE), at.y + 0.5f * (at.h - TILE_ICON_HIGH), TILE_ICON_WIDE,
+                                      TILE_ICON_HIGH},
                       .lit = under || !loadout->choosing};
     if (!ok) {
         char *key = keys[rack->corner][slot];

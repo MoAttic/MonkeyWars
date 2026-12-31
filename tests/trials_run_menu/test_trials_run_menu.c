@@ -352,6 +352,17 @@ static const MwuiBox *row_of(const Page *page, int id) {
     return found;
 }
 
+/** Finds the solved box of the words of a key, or nullptr. */
+static const MwuiBox *words_of(const Page *page, const char *key) {
+    for (int i = 0; i < page->count; i++) {
+        const MwuiNode *node = page->boxes[i].node;
+        if (node->kind == MWUI_LABEL && node->text_key != nullptr && strcmp(node->text_key, key) == 0) {
+            return &page->boxes[i];
+        }
+    }
+    return nullptr;
+}
+
 /** Presses a key or a pad button on the page. */
 static MwuiAction key(Page *page, MwuiInput input) { return mwui_nav_input(&page->nav, page->boxes, page->count, input, 0.0f, 0.0f); }
 
@@ -422,12 +433,13 @@ static void clicks_reach_the_bar(void) {
             const float w = sizes[s][0], h = sizes[s][1];
             lay_out(&page, w, h, 0);
             const MwuiRect stage = row_of(&page, room)->rect;
-            float edge = 0.0f;
-            for (int i = 0; i < page.count; i++) {
-                const MwuiNode *node = page.boxes[i].node;
-                const bool name = node->kind == MWUI_LABEL && node->text_key != nullptr && strcmp(node->text_key, "trials.name") == 0;
-                edge = name && seats == 1 ? page.boxes[i].rect.x1 : edge; /* the name of the room stands left of the bar */
-            }
+            const MwuiBox *name = words_of(&page, "trials.name"), *mode = words_of(&page, "trials.mode");
+            Test_Check(name != nullptr && mode != nullptr, "the page names the room and its mode");
+            Test_Check(mode->node->fits && mode->rect.x1 > mode->rect.x0 && mode->rect.y0 >= stage.y1 && mode->rect.y1 <= h,
+                       "the mode stands under the map and shrinks to its box");
+            Test_Check(name->rect.y1 <= mode->rect.y0 + 0.5f, "the name ends over the mode");
+            Test_Check(seats == 2 || name->rect.x1 == mode->rect.x1, "the name of a room for one is as wide as its mode");
+            float edge = mode->rect.x1; /* the words of the room stand left of the bar */
             for (size_t i = 0; i < sizeof ids / sizeof ids[0]; i++) {
                 const MwuiRect at = row_of(&page, ids[i])->rect;
                 Test_Check(at.x0 >= edge && at.x1 <= w && at.y0 >= stage.y1 && at.y1 <= h && at.x1 - at.x0 > 3.0f * (at.y1 - at.y0),

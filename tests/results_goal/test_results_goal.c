@@ -105,11 +105,24 @@ int main(void)
         {{0, 1}, {.rounds = 3}, 2, "acquire 3 team captures"}, {{0, 1}, {.rounds = 3}, 1, "capture the flag 3 times"},
         {{1, 2}, {.laps = 4}, 2, "acquire 4 creature tags"},  {{3, 1}, {.targetCount = 7}, 2, "acquire 7 team frags"},
         {{9, 1}, {.laps = 4}, 2, ""},
+        /* A room of a run asks for team frags in the arenas of the cartridge bosses too. */
+        {{3, 4}, {.targetCount = 7}, PLAY_MODE_TRIALS_GRAPH, "acquire 7 team frags"},
+        {{3, 9}, {.targetCount = 1}, PLAY_MODE_TRIALS_GRAPH, "acquire 1 team frag"},
+        {{3, 22}, {.targetCount = 7}, PLAY_MODE_TRIALS_GRAPH, "acquire 7 team frags"},
+        {{3, 35}, {.targetCount = 7}, PLAY_MODE_TRIALS_GRAPH, "acquire 7 team frags"},
     };
     for (size_t i = 0; i < sizeof goals / sizeof goals[0]; i++) {
         char line[LINE] = "before";
         Scene_GoalLine(&goals[i].goal, &goals[i].preset, goals[i].mode, line, sizeof line);
         Test_Check(strcmp(line, goals[i].line) == 0, goals[i].line);
+    }
+
+    /* A stage of the cartridge in those arenas still asks for its boss. */
+    static const int bosses[] = {4, 9, 22, 35};
+    for (size_t i = 0; i < sizeof bosses / sizeof bosses[0]; i++) {
+        char line[LINE] = "";
+        Scene_GoalLine(&(LevelGoal){.kind = 3, .goal = bosses[i]}, &preset, 1, line, sizeof line);
+        Test_Check(strncmp(line, "defeat ", 7) == 0, "a cartridge trial names its boss");
     }
 
     g_gameSettings.controllerMode = MODE_NO_GOAL;

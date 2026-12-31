@@ -873,6 +873,7 @@ static void trial_map(void) {
               catalog.stage[1] == TRIAL_STAGE_HIDDEN && catalog.stage[35] == TRIAL_STAGE_HIDDEN,
           "the tree holds only the trials the character meets");
     check(strcmp(def->text(def->state, "trials.name"), "LEVEL 0") == 0, "the map names the trial under the cursor");
+    check(def->text(def->state, "trials.mode")[0] == '\0', "the mission tree says no mode");
 
     g_localPlayerProfiles[1].levelFlags[0][0] = 1;
     check(G_TrialsCatalog(&catalog) == MOTECH_OK && strcmp(open_trials(&catalog), "0.2..5..............................") == 0,

@@ -139,7 +139,7 @@ EDGE_STUB(int, Sys_FrameOpen, MoTechEngine *owner, bool offscreen) {
 /* What the start drew: frames of the loading bar, and frames of the extraction screen, each laid out as the video does. */
 typedef struct Drawn {
     int bars, frames, swaps;
-    size_t swap_lines; /* the lines of the frame that changed the font */
+    size_t swap_lines; /* the lines of the frame that changed the font, the label of the wordmark with them */
     MoTechExtractFrame first, last;
 } Drawn;
 
@@ -747,7 +747,7 @@ static void steady_start(const char *user, const char *what) {
     drawn = (Drawn){0};
     Test_Check(inbox_task(user) == 0, what);
     Test_Check(drawn.frames > 0 && drawn.bars == 0, "the extraction screen draws and the loading bar never does");
-    Test_Check(drawn.first.font == MOTECH_EXTRACT_BUILTIN_FONT && drawn.first.line_count > 0,
+    Test_Check(drawn.first.font == MOTECH_EXTRACT_BUILTIN_FONT && drawn.first.line_count > 1u,
                "the first frame has text in the built in font");
     Test_Check(drawn.swaps == 1 && drawn.last.font == SYS_EXTRACT_MENU_FONT, "the font swaps once");
     Test_Check(extract_start.open && bound_screen == &extract_start.screen, "the prewarm gets the same screen");
@@ -765,7 +765,7 @@ static int steady_step(void *context) {
     edge_path(path, sizeof path, step->user, "refused");
     roms_file(path, "junk.z64");
     steady_start(path, "a refused file leaves a start that plays");
-    Test_Check(drawn.swap_lines == 1u && !extract_start.installed, "the font swaps under the line of the file");
+    Test_Check(drawn.swap_lines == 2u && !extract_start.installed, "the font swaps under the line of the file");
     extract_finish(true);
     Test_Check(!extract_start.open && !bound_screen && !UI_UnpackHoldActive(), "with nothing installed there is no press");
 
@@ -775,7 +775,7 @@ static int steady_step(void *context) {
     edge_path(path, sizeof path, step->user, "failed");
     roms_file(path, "dump.z64");
     steady_start(path, "a failed extraction leaves a start that plays");
-    Test_Check(drawn.swap_lines == 2u && extract_start.screen.rom_count == 1u, "the font swaps under the row of the ROM");
+    Test_Check(drawn.swap_lines == 3u && extract_start.screen.rom_count == 1u, "the font swaps under the row of the ROM");
     Test_Check(!extract_start.installed && stub_notices == 0, "a failed run completes nothing");
     extract_finish(true);
     Test_Check(!extract_start.open && !UI_UnpackHoldActive(), "and asks for no press");

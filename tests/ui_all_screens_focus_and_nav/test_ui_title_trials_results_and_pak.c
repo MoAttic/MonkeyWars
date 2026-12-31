@@ -18,6 +18,7 @@
 #include "ui/screens/player_select.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/rom_text.h"
+#include "ui/screens/support_state.h"
 #include "ui/screens/title_state.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
@@ -229,6 +230,49 @@ static void title_pages(void) {
     Test_Check(focusable_count(open_alone(TITLE_OWNER_BACKDROP)) == 0, "the backdrop has no row");
     walk(TRIALS_OWNER_SUBMENU, false);
     walk(TRIALS_OWNER_NOTICE, false);
+}
+
+/** Keeps no address: the page only names the row to the game. */
+static void no_link(const char *url) {
+    (void)url;
+}
+
+/* The support screen opens on CONTINUE under its two links, which name where they lead, and draws no picture of any vendor. */
+static void support_page(void) {
+    MoTechSupportSplash splash = {.heading = "HEADING", .link_label = "LINK", .support_url = "https://one.invalid",
+                                  .more_work_label = "WORK", .more_work_url = "https://two.invalid",
+                                  .continue_label = "CONTINUE", .footer = "FOOTER"};
+    Test_Check(Support_Follow(SUPPORT_ID_LINK) == MOTECH_ERR_INVALID, "a screen that was never armed has no link");
+    Test_Check(Support_Arm(nullptr, no_link) == MOTECH_ERR_INVALID && Support_Arm(&splash, nullptr) == MOTECH_ERR_INVALID,
+               "a missing argument is refused");
+    static char far[SUPPORT_HELPER_CAP];
+    memset(far, 'a', sizeof far - 1);
+    MoTechSupportSplash refused_splash = splash;
+    refused_splash.support_url = far;
+    Test_Check(Support_Arm(&refused_splash, no_link) == MOTECH_ERR_INVALID, "an address with no room in its line is refused");
+    refused_splash = splash;
+    refused_splash.more_work_url = nullptr;
+    Test_Check(Support_Arm(&refused_splash, no_link) == MOTECH_ERR_INVALID && !Support_Waits(), "and so is half a link");
+    Test_Check(Support_Arm(&splash, no_link) == MOTECH_OK && Support_Waits(), "the screen waits");
+    Test_Check(strcmp(Support_Copy()->link_helper, "Opens https://one.invalid") == 0 &&
+                   strcmp(Support_Copy()->more_work_helper, "Opens https://two.invalid") == 0,
+               "each link names where it leads");
+    const int layer = open_alone(TITLE_OWNER_SUPPORT);
+    Test_Check(UI_SceneFocus(layer) == SUPPORT_ID_CONTINUE && focusable_count(layer) == 3, "it opens on CONTINUE");
+    static const struct {
+        MwuiInput input;
+        int focus;
+    } steps[] = {{MWUI_IN_UP, SUPPORT_ID_MORE_WORK}, {MWUI_IN_UP, SUPPORT_ID_LINK},
+                 {MWUI_IN_DOWN, SUPPORT_ID_MORE_WORK}, {MWUI_IN_DOWN, SUPPORT_ID_CONTINUE}};
+    for (size_t i = 0; i < sizeof steps / sizeof steps[0]; ++i) {
+        press(steps[i].input);
+        Test_Check(UI_SceneFocus(layer) == steps[i].focus, "the cursor walks the three rows");
+    }
+    press(MWUI_IN_ACCEPT);
+    Test_Check(g_action.kind == MWUI_ACT_ACTIVATE && g_action.id == SUPPORT_ID_CONTINUE, "CONTINUE is pressed");
+    Support_Done();
+    Test_Check(!Support_Waits(), "the screen does not come again");
+    walk(TITLE_OWNER_SUPPORT, false);
 }
 
 /* Clicks the middle of a row through the registry. */
@@ -482,6 +526,7 @@ int main(void) {
     sweeps_at_every_rate();
     title_prompt();
     title_pages();
+    support_page();
     disabled_trial();
     trials();
     results();

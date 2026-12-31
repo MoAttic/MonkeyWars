@@ -41,6 +41,7 @@ add_executable(test_game_flow_determinism "${PROJECT_SOURCE_DIR}/tests/plain_mat
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_showcase.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
     "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/support_state.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/title_prompt.c")
 target_compile_features(test_game_flow_determinism PRIVATE c_std_23)
 target_include_directories(test_game_flow_determinism PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")

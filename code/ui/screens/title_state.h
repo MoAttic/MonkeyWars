@@ -16,7 +16,8 @@ enum {
     TITLE_OWNER_MAIN = 3,
     TITLE_OWNER_NEW_GAME = 9, /* a loaded player of the trials: a new game or the one on the card */
     TITLE_OWNER_PRESS = 24,
-    TITLE_OWNER_PAIR = 33
+    TITLE_OWNER_PAIR = 33,
+    TITLE_OWNER_SUPPORT = 20056 /* the support screen of the third start (support_state.h) */
 };
 
 /** Node ids of the focusable rows of the title screens. */

@@ -19,6 +19,14 @@ static constexpr float BRACKET = 2.2f, ARM_X = 6.0f, ARM_Y = 5.0f, NOTCH = 0.7f;
 static constexpr float ARM_SHARE = 0.36f;
 /** The width of the frame of a portrait as a share of its width. */
 static constexpr float FRAME = 0.1f;
+/** The frame of a link row as shares of its height: its line, the side of the sign at its right end, how far that stands from
+ * the end and its stroke. */
+static constexpr float LINK_LINE = 0.02f, LINK_SIGN = 0.37f, LINK_END = 0.34f, LINK_STROKE = 0.045f;
+/** The sign as shares of its side: how far its open box runs along the two sides the arrow leaves through, where the shaft of
+ * the arrow starts, and how long the two strokes of its head are. */
+static constexpr float SIGN_BOX = 0.3f, SIGN_SHAFT = 0.36f, SIGN_HEAD = 0.42f;
+/** The alpha of the dark ground of a link row and the steps of the shaft of its arrow. */
+enum { LINK_GROUND = 110, LINK_STEPS = 12 };
 /** The steps of a round corner, and the layers of the light behind the chosen stage with the alpha of each. */
 enum { STEPS = 4, HALOS = 3, HALO_ALPHA = 20 };
 
@@ -199,9 +207,57 @@ static void frame(Pen *pen, MwuiRect at, bool hovered) {
     pen->glow = glow;
 }
 
+/**
+ * Draws the sign for a page that opens outside the game: a box open at its upper right corner and an arrow out of it.
+ * @param pen The pen.
+ * @param at The square the sign fills.
+ * @param stroke The width of its strokes in pixels.
+ * @param rgb Its colour.
+ */
+static void outside_sign(Pen *pen, MwuiRect at, float stroke, uint32_t rgb) {
+    const float side = at.x1 - at.x0, box = SIGN_BOX * side, head = SIGN_HEAD * side;
+    block(pen, (MwuiRect){at.x0, at.y0, at.x0 + stroke, at.y1}, rgb);
+    block(pen, (MwuiRect){at.x0, at.y1 - stroke, at.x1, at.y1}, rgb);
+    block(pen, (MwuiRect){at.x0, at.y0, at.x0 + box, at.y0 + stroke}, rgb);
+    block(pen, (MwuiRect){at.x1 - stroke, at.y1 - box, at.x1, at.y1}, rgb);
+    block(pen, (MwuiRect){at.x1 - head, at.y0, at.x1, at.y0 + stroke}, rgb);
+    block(pen, (MwuiRect){at.x1 - stroke, at.y0, at.x1, at.y0 + head}, rgb);
+    const float run = side * (1.0f - SIGN_SHAFT) - stroke;
+    for (int i = 0; i < LINK_STEPS; i++) {
+        const float up = run * (float)i / (float)(LINK_STEPS - 1);
+        const float x = at.x0 + SIGN_SHAFT * side + up, y = at.y1 - SIGN_SHAFT * side - stroke - up;
+        block(pen, (MwuiRect){x, y, x + stroke, y + stroke}, rgb);
+    }
+}
+
+/**
+ * Draws the frame of a link row over its dark ground, with the sign at its right end.
+ * @param r The renderer.
+ * @param at The box of the row.
+ * @param rgb The colour of its words.
+ * @return MOTECH_OK or the refusal of a draw.
+ */
+static int link_row(const MoTechRendererApi *r, MwuiRect at, uint32_t rgb) {
+    const float tall = at.y1 - at.y0;
+    if (!(at.x1 > at.x0) || !(tall > 0.0f)) {
+        return MOTECH_OK;
+    }
+    Pen pen = {.r = r, .glow = 1.0f, .alpha = LINK_GROUND, .status = MOTECH_OK};
+    block(&pen, at, k_black);
+    pen.alpha = 255;
+    sides(&pen, at, fmaxf(1.0f, roundf(LINK_LINE * tall)), rgb, rgb);
+    const float side = roundf(LINK_SIGN * tall), x1 = roundf(at.x1 - LINK_END * tall);
+    const float y0 = roundf(at.y0 + 0.5f * (tall - side));
+    outside_sign(&pen, (MwuiRect){x1 - side, y0, x1, y0 + side}, fmaxf(1.0f, roundf(LINK_STROKE * tall)), rgb);
+    return pen.status;
+}
+
 int UI_MarkDraw(const MoTechRendererApi *r, const MwuiBox *box, UI_MarkState state) {
     const MwuiNode *node = box->node;
     const MwuiRect at = box->rect;
+    if (node->mark == MWUI_MARK_LINK) {
+        return link_row(r, at, state.words);
+    }
     const bool shown = node->cells.h > 0.0f && at.x1 > at.x0 && at.y1 > at.y0;
     const bool round = node->mark == MWUI_MARK_RING, solid = node->done && round;
     const bool lit = state.focused || state.hovered || solid;

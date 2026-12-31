@@ -170,6 +170,9 @@ void UI_ScreensRegisterAll(void);
 /** Registers title, boot, legal, and main menu screens. */
 void UI_ScreensTitle(void);
 
+/** Registers the support screen of the third start. */
+void UI_ScreensSupport(void);
+
 /** Registers the covers of the sweeps to black. */
 void UI_ScreensCovers(void);
 /** Registers pause, match menu and match confirmation screens. */

@@ -113,6 +113,7 @@
 #include "sys_process.h"
 #include "sys_profiler.h"
 #include "sys_public.h"
+#include "sys_support.h"
 #include "ui/binding_menu.h"
 #include "ui/menu_transition.h"
 #include "ui/mwui_theme.h"
@@ -123,6 +124,7 @@
 #include "ui/screens/options_rows.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/support_state.h"
 #include "ui/screens/trial_map.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_boot.h"
@@ -2503,6 +2505,22 @@ static int refuse_unusable_mod(bool dialogs, const char *user) {
 }
 
 /**
+ * Counts this start and arms the support screen on the third one. The game plays on without the screen when the count is
+ * refused.
+ */
+static void support_start(void) {
+    const MoTechSupportSplashRun run = {.headless = Sys_CrashDetectHeadless(),
+                                        .testbench = RageRunner_Drives() || Sys_SupportTestBench()};
+    MoTechSupportSplash splash = {0};
+    bool opened = false;
+    int status = Sys_SupportBoot(motech_engine_fs(engine), config_dir, run, &splash, &opened);
+    if (status == MOTECH_OK && opened)
+        status = Support_Arm(&splash, Sys_SupportOpenLink);
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "support: %s/" SYS_BOOT_COUNT_FILE " is refused: %s\n", config_dir, motech_status_name(status));
+}
+
+/**
  * Creates the engine, boots it, runs the frame loop and tears everything down.
  *
  * @param options Parsed options.
@@ -2539,6 +2557,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     /* +quit ends the run once the window opened and the startup inbox installed and checked the game data. */
     if (options->quit)
         goto done;
+    support_start();
     /* Start the worker pool after the platform window is open so a failed Sys_Init never calls SDL_Quit with live
      * worker threads still attached. */
     if (!Com_ThreadsStart(&threading))

@@ -1288,6 +1288,11 @@ void RageRunner_UnlockCheck(int live)
     if (live) atomic_fetch_add_explicit(&run.game_frames, 1ULL, memory_order_relaxed);
 }
 
+bool RageRunner_Drives(void)
+{
+    return run.scenario != NULL;
+}
+
 int RageRunner_Exit(int status)
 {
     if (!run.scenario) return status;

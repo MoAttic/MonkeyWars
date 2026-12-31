@@ -43,7 +43,7 @@ static const struct {
     int (*handle)(int owner, const MwuiAction *action);
 } k_owners[] = {
     {0, G_MenuTitleAction}, {2, G_MenuTitleAction}, {3, G_MenuTitleAction}, {9, G_MenuTitleAction},
-    {24, G_MenuTitleAction}, {33, G_MenuTitleAction},
+    {24, G_MenuTitleAction}, {33, G_MenuTitleAction}, {TITLE_OWNER_SUPPORT, G_MenuTitleAction},
     {20037, wipe_action}, {20038, wipe_action},
     {1, G_MenuPauseAction}, {14, G_MenuPauseAction}, {23, G_MenuPauseAction}, {25, G_MenuPauseAction},
     {31, G_MenuPauseAction}, {32, G_MenuPauseAction},

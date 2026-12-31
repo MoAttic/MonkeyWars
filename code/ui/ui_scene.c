@@ -2149,10 +2149,14 @@ static int draw_picture(const Paint *paint, const MoTechRendererApi *r, const Mw
     const MwuiNode *node = box->node;
     if (node->kind == MWUI_FILL)
         return draw_fill_node(paint, r, box, in);
-    if (node->kind == MWUI_MARK)
-        return UI_MarkDraw(r, box, (UI_MarkState){.focused = in_focus(paint->scene, node),
+    if (node->kind == MWUI_MARK) {
+        const bool focused = in_focus(paint->scene, node);
+        const MwuiColor words = focused ? MWUI_COLOR_GLASS_TEXT_FOCUS : MWUI_COLOR_GLASS_TEXT;
+        return UI_MarkDraw(r, box, (UI_MarkState){.focused = focused,
                                                   .hovered = node->id != 0 && node->id == paint->frame->marked,
-                                                  .glow = paint->glow});
+                                                  .glow = paint->glow,
+                                                  .words = paint->scene->theme->color[words] & 0xFFFFFFu});
+    }
     return draw_image(paint, r, box, in);
 }
 

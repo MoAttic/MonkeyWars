@@ -82,5 +82,6 @@ The device formats a pak file that does not exist yet, and **Import Pak** copies
 
 ## Every other file
 
-Settings go to `config/config.cfg`. Caches, logs, crash reports, captures and the packs built from ROMs go to their own folders.
+Settings go to `config/config.cfg`. `config/boot_count` counts the starts of the game, and the third one shows the support screen
+once. A run with no window and a run with `SHIMMY_TESTBENCH` set neither count nor show it. Caches, logs, crash reports, captures and the packs built from ROMs go to their own folders.
 None of them holds progress and none touches a Controller Pak.

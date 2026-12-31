@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Game side of the title screens: boot and legal, title, press any button, main menu with its whoosh, new game or
- *         continue, six choice and paired choices. G_MenuTitleAction answers one solved action of a screen and
+ * @module Game side of the title screens: boot and legal, title, press any button, the support screen of the third start, main
+ *         menu with its whoosh, new game or continue, six choice and paired choices. G_MenuTitleAction answers one solved action of a screen and
  *         G_MenuTitleTick steps the sweep by the time of each engine tick.
  */
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -19,6 +19,7 @@
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "sys/sys_frame.h"
+#include "ui/screens/support_state.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
@@ -92,8 +93,8 @@ static int title_boot(const MwuiAction *action) {
 }
 
 /**
- * Puts the main menu in the place of the title: the backdrop closes at once, with no fade and no black, and the menu unfolds
- * from the bare rock with its open cue.
+ * Puts the main menu in the place of the title, or before it the support screen while that waits: the backdrop closes at once,
+ * with no fade and no black, and the glass unfolds from the bare rock with its open cue.
  * @return MOTECH_OK or the status of the screen change.
  */
 static int title_enter_menu(void) {
@@ -103,7 +104,7 @@ static int title_enter_menu(void) {
             return status;
         }
     }
-    return UI_ScreenCut(TITLE_OWNER_MAIN, UI_CUT_OPENING);
+    return UI_ScreenCut(Support_Waits() ? TITLE_OWNER_SUPPORT : TITLE_OWNER_MAIN, UI_CUT_OPENING);
 }
 
 /**
@@ -124,7 +125,35 @@ static int title_press(const MwuiAction *action) {
 }
 
 /**
- * Takes the press of the title when the intro is skipped: the main menu unfolds in the place of the press page.
+ * Leaves the support screen for good: its glass folds away and the main menu unfolds after it.
+ * @return MOTECH_OK or the first failing status. A refused main menu leaves the screen open.
+ */
+static int title_leave_support(void) {
+    const int opened = UI_ScreenOpen(TITLE_OWNER_MAIN);
+    if (opened != MOTECH_OK) {
+        return opened;
+    }
+    Support_Done();
+    return UI_ScreenClose(TITLE_OWNER_SUPPORT); /* it stands under the menu now, so nothing is drawn for it */
+}
+
+/**
+ * Answers an action on the support screen. A link opens outside the game and leaves the screen up.
+ * @param action The solved action.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for an unknown row, or the status of the screen change.
+ */
+static int title_support(const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_BACK) {
+        return title_leave_support();
+    }
+    if (action->kind != MWUI_ACT_ACTIVATE) {
+        return MOTECH_OK;
+    }
+    return action->id == SUPPORT_ID_CONTINUE ? title_leave_support() : Support_Follow(action->id);
+}
+
+/**
+ * Takes the press of the title when the intro is skipped: the page after it unfolds in the place of the press page.
  * @return MOTECH_OK, MOTECH_ERR_CONTRACT when the session still changes mode, or the status of the screen change.
  */
 int G_MenuTitleSkip(void) {
@@ -252,6 +281,8 @@ int G_MenuTitleAction(int owner, const MwuiAction *action) {
         return MOTECH_OK;
     case TITLE_OWNER_PRESS:
         return title_press(action);
+    case TITLE_OWNER_SUPPORT:
+        return title_support(action);
     case TITLE_OWNER_MAIN:
         return title_menu(action);
     case TITLE_OWNER_NEW_GAME:

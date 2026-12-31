@@ -35,6 +35,18 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(sys_test_crash PRIVATE "LINKER:--wrap=SDL_GetTicks")
 endif()
 
+# The boot count over a fake disk, with the link opener of Shimmy wrapped.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(sys_test_support test_sys_support.c)
+    target_link_libraries(sys_test_support PRIVATE rw_sys)
+    target_include_directories(sys_test_support PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+    target_compile_definitions(sys_test_support PRIVATE _GNU_SOURCE)
+    target_link_options(sys_test_support PRIVATE "LINKER:--wrap=shimmy_runtime_open_url")
+    rw_warnings(sys_test_support)
+    add_test(NAME sys_test_support COMMAND sys_test_support)
+    set_tests_properties(sys_test_support PROPERTIES TIMEOUT 10)
+endif()
+
 # The loading bar's held font, the platform lifecycle, the engine binding and the live seam's bounds.
 foreach(module boot_font core engine extract_paint live split_finite)
     add_executable(sys_test_${module} test_sys_${module}.c)

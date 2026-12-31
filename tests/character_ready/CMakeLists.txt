@@ -54,6 +54,7 @@ set(units
     "${root}/code/ui/menu_transition.c"
     "${root}/code/ui/screens/console_frame.c"
     "${root}/code/ui/screens/rom_text.c"
+    "${root}/code/ui/screens/support_state.c"
     "${root}/code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c"
     "${root}/tests/fighter_seat/cast_fake.c"
     "${root}/tests/fighter_body/body_fake.c"

@@ -46,6 +46,7 @@ set(RAGE_SERVER_SHARED
     code/ui/screens/headcount.c
     code/ui/screens/mode_words.c
     code/ui/screens/rom_text.c
+    code/ui/screens/support_state.c
     code/ui/screens/title_prompt.c)
 list(TRANSFORM RAGE_SERVER_SEAMS PREPEND "${PROJECT_SOURCE_DIR}/")
 list(TRANSFORM RAGE_SERVER_SHARED PREPEND "${PROJECT_SOURCE_DIR}/")

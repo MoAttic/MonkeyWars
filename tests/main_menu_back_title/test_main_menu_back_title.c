@@ -14,6 +14,8 @@
    9. The press page left idle for 20 seconds starts the demo once. A press or another page starts the wait over, and a
       refused demo is offered again the next tick.
    10. At every display rate the sweep shows the frame of the game tick and the prompt breathes smoothly between ticks.
+   11. While the support screen waits the press and the skipped intro cut to it. Its links open outside the game and leave it
+      up, and CONTINUE and Back lead on to the main menu once.
    The real whoosh and the real G_MenuTitleAction run. The screen registry, the audio events, the frame loop and the game
    state the rows seat are faked. */
 #include <assert.h>
@@ -28,6 +30,7 @@
 #include "PORT/PLAYER_FLOW.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
+#include "ui/screens/support_state.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
@@ -44,6 +47,7 @@ static int closed[OPEN_MAX], closed_count;
 static int opened[OPEN_MAX], opened_count;
 static int refreshes;
 static int cuts, cut_owner;
+static int open_status;
 static UI_CutHow cut_how;
 static int cue_plays, last_cue;
 static int voice_sounding;
@@ -56,7 +60,7 @@ static int hud_top = TITLE_OWNER_BACKDROP;
 int UI_ScreenOpen(int owner) {
     assert(opened_count < OPEN_MAX);
     opened[opened_count++] = owner;
-    return MOTECH_OK;
+    return open_status;
 }
 int UI_ScreenClose(int owner) {
     assert(closed_count < OPEN_MAX);
@@ -146,6 +150,7 @@ static void reset_world(void) {
     selections = continues = played_levels = 0;
     selection_status = continue_status = MOTECH_OK;
     cuts = cut_owner = 0;
+    open_status = MOTECH_OK;
     last_cue = 0;
     boot_presses = 0;
     voice_sounding = 0;
@@ -500,7 +505,49 @@ static void test_prompt_at_every_rate(void) {
     puts("ok: the press prompt pulses the same at every rate");
 }
 
+static const char *followed;
+static int follows;
+
+static void fake_open_link(const char *url) {
+    followed = url;
+    ++follows;
+}
+
+/* The support screen of the third start stands between the press and the main menu, once. */
+static void test_support_screen(void) {
+    static const MoTechSupportSplash splash = {.heading = "HELLO", .link_label = "ONE", .support_url = "https://one.invalid",
+                                               .more_work_label = "TWO", .more_work_url = "https://two.invalid",
+                                               .continue_label = "GO", .footer = "ONCE"};
+    const MwuiAction title = press(TITLE_ID_PRESS), link = press(SUPPORT_ID_LINK), more = press(SUPPORT_ID_MORE_WORK);
+    const MwuiAction leave[] = {press(SUPPORT_ID_CONTINUE), back()};
+    for (size_t i = 0; i < sizeof leave / sizeof leave[0]; ++i) {
+        reset_world();
+        follows = 0;
+        assert(Support_Arm(&splash, fake_open_link) == MOTECH_OK && Support_Waits());
+        if (i == 0) {
+            assert(G_MenuTitleAction(TITLE_OWNER_PRESS, &title) == MOTECH_OK);
+        } else {
+            assert(G_MenuTitleSkip() == MOTECH_OK);
+        }
+        assert(cuts == 1 && cut_owner == TITLE_OWNER_SUPPORT && cut_how == UI_CUT_OPENING && opened_count == 0);
+        assert(G_MenuTitleAction(TITLE_OWNER_SUPPORT, &link) == MOTECH_OK && strcmp(followed, splash.support_url) == 0);
+        assert(G_MenuTitleAction(TITLE_OWNER_SUPPORT, &more) == MOTECH_OK && strcmp(followed, splash.more_work_url) == 0);
+        assert(follows == 2 && opened_count == 0 && closed_count == 1 && Support_Waits());
+        const MwuiAction unknown = press(9999);
+        assert(G_MenuTitleAction(TITLE_OWNER_SUPPORT, &unknown) == MOTECH_ERR_INVALID && follows == 2);
+        open_status = MOTECH_ERR_IO;
+        assert(G_MenuTitleAction(TITLE_OWNER_SUPPORT, &leave[i]) == MOTECH_ERR_IO && Support_Waits() && closed_count == 1);
+        open_status = MOTECH_OK;
+        assert(G_MenuTitleAction(TITLE_OWNER_SUPPORT, &leave[i]) == MOTECH_OK && !Support_Waits());
+        assert(opened[opened_count - 1] == TITLE_OWNER_MAIN && closed_count == 2 && closed[1] == TITLE_OWNER_SUPPORT);
+        assert(strcmp(Support_Copy()->splash.heading, "HELLO") == 0); /* the glass that folds away keeps its words */
+        assert(G_MenuTitleAction(TITLE_OWNER_PRESS, &title) == MOTECH_OK && cut_owner == TITLE_OWNER_MAIN);
+    }
+    puts("ok: the support screen stands before the main menu once");
+}
+
 int main(void) {
+    test_support_screen();
     test_sweep_at_every_rate();
     test_prompt_at_every_rate();
     test_idle_press_page_starts_demo();

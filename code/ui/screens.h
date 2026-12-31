@@ -114,6 +114,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {20053, "Honors", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20054, "Player awards", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {20055, "Career stats", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
+        {20056, "Support", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
     };
 #undef CP
 #undef CT

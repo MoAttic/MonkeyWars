@@ -27,6 +27,8 @@ extern "C" {
 int RageRunner_Boot(int *argc, char ***argv);
 /* After the game returned its status: the runner's own status when a scenario ran, else the game's. */
 int RageRunner_Exit(int status);
+/* Whether a scenario drives this run. */
+bool RageRunner_Drives(void);
 #ifdef __cplusplus
 }
 #endif

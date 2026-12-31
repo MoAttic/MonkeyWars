@@ -43,8 +43,9 @@ typedef enum {
     MWUI_MARK       /* the light of a stage on a map, on a page: what it shows depends on the row of its id, never focused */
 } MwuiKind;
 
-/* The shape of a mark: a stage drawn as a ring, or one drawn as a portrait in a frame, whose picture stays in view. */
-typedef enum { MWUI_MARK_RING = 0, MWUI_MARK_FRAME } MwuiMark;
+/* The shape of a mark: a stage drawn as a ring, or one drawn as a portrait in a frame, whose picture stays in view. LINK is no
+ * stage: it is the frame of a row that leaves the game for the web, with the sign for that at its right end. */
+typedef enum { MWUI_MARK_RING = 0, MWUI_MARK_FRAME, MWUI_MARK_LINK } MwuiMark;
 
 /* How a button takes the pointer and a press. FOCUSES is every plain row. PICKS is a row of a page whose chosen row shows
  * something beside it: the pointer over it only marks it, a press on it moves the focus to it and a press on the focused one

@@ -107,8 +107,38 @@ static void rings(const MwuiNode *open, const MwuiNode *done, float cell)
     Test_Check(middle() == 0xC89A1C, "the gold pulses in brightness");
 }
 
+/** The frame of a link row: a line on every edge in the colour of its words, a dark ground and the sign at its right end. */
+static void link_rows(void)
+{
+    enum { WORDS = 0xA67E46, LIT = 0xDDAA4C };
+    static const MwuiNode link = {.kind = MWUI_MARK, .id = 1, .mark = MWUI_MARK_LINK, .cells = {0, 0, 200, 40}};
+    static const float cells[] = {0.5f, 1.0f, 2.4f};
+    for (size_t i = 0; i < sizeof cells / sizeof cells[0]; i++) {
+        MwuiRect at = draw(&link, cells[i], (UI_MarkState){.words = WORDS});
+        const int x0 = (int)at.x0, y0 = (int)at.y0, x1 = (int)at.x1 - 1, y1 = (int)at.y1 - 1;
+        const MwuiRect bounds = painted();
+        Test_Check(bounds.x0 == at.x0 && bounds.y0 == at.y0 && bounds.x1 == at.x1 && bounds.y1 == at.y1, "the frame fills its row");
+        for (int x = x0; x <= x1; x++)
+            Test_Check(s_picture[y0][x] == WORDS && s_picture[y1][x] == WORDS, "a line above and below");
+        for (int y = y0; y <= y1; y++)
+            Test_Check(s_picture[y][x0] == WORDS && s_picture[y][x1] == WORDS, "and at both ends");
+        const float tall = at.y1 - at.y0;
+        int sign = 0;
+        for (int y = y0 + 6; y < y1 - 5; y++)
+            for (int x = x0 + 6; x < x1 - 5; x++) {
+                const bool inked = s_picture[y][x] == WORDS;
+                Test_Check(!inked || (float)x > at.x1 - tall, "nothing but the sign stands in the row, and that at its right end");
+                sign += inked;
+            }
+        Test_Check(sign > 0 && count_of(GOLD) + count_of(WHITE) == 0, "the sign has the colour of the words");
+        (void)draw(&link, cells[i], (UI_MarkState){.focused = true, .words = LIT});
+        Test_Check(count_of(LIT) > 0 && count_of(WORDS) == 0, "and lights up with them");
+    }
+}
+
 int main(void)
 {
+    link_rows();
     static const MwuiNode wide = {.kind = MWUI_MARK, .id = 1, .cells = {0, 0, 16, 12}};
     static const MwuiNode wide_done = {.kind = MWUI_MARK, .id = 1, .done = 1, .cells = {0, 0, 16, 12}};
     static const MwuiNode small = {.kind = MWUI_MARK, .id = 1, .cells = {0, 0, 8, 8}};

@@ -3,13 +3,13 @@
  * through Pack_LevelOpen on a Sys_Jobs pool, the resource address space that serves the cache, the slack of the word
  * counted reads, a closed level that leaves no mapping, and the stops for a missing section. Pack_LevelOpen is a faked
  * seam, the virtual file system is the real one over a generated tree. */
-#include <setjmp.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "assets/pack_additive.h"
@@ -26,21 +26,26 @@
 static int failures;
 #define CHECK(x) do { if (!(x)) { (void)fprintf(stderr, "cache_sections:%d: %s\n", __LINE__, #x); failures++; } } while (0)
 
-static jmp_buf s_stop;
-static char s_stopText[256];
-static int s_stopped;
+enum { FATAL_EXIT = 42 };
+
+static int s_fatalPipe = -1; /* Set only in the child of expects_fatal. */
 static Sys_Jobs *s_pool;
 static int s_levelOpens;
 static int s_levelCloses;
 
-/* The fatal seam: the stop text is kept and control returns to the test that expected it. */
+/* The fatal seam ends the process, as the game's does. An expected stop runs in a child, which hands the text to its
+ * parent. */
 _Noreturn void G_Fatal(const char *format, ...) {
+    char text[256];
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(s_stopText, sizeof s_stopText, format, args);
+    (void)vsnprintf(text, sizeof text, format, args);
     va_end(args);
-    s_stopped = 1;
-    longjmp(s_stop, 1);
+    if (s_fatalPipe < 0) {
+        (void)fprintf(stderr, "cache_sections: unexpected stop: %s\n", text);
+        _exit(1);
+    }
+    _exit(write(s_fatalPipe, text, strlen(text)) == (ssize_t)strlen(text) ? FATAL_EXIT : 1);
 }
 
 Sys_Jobs *Com_ThreadsJobs(void) {
@@ -180,6 +185,67 @@ int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char
     return MOTECH_OK;
 }
 
+/* Runs a call in a child process and tells whether it stopped with both texts. The pool is stopped across the fork, so
+ * the child starts from one thread and makes a pool of its own. */
+static int expects_fatal(void (*call)(void), const char *want, const char *also) {
+    char text[256] = "";
+    int ends[2];
+    int status = 0;
+    Sys_JobsDestroy(s_pool);
+    s_pool = NULL;
+    if (pipe(ends) != 0) {
+        return 0;
+    }
+    const pid_t child = fork();
+    if (child == 0) {
+        (void)close(ends[0]);
+        s_fatalPipe = ends[1];
+        s_pool = Sys_JobsCreate(1, 0);
+        call();
+        _exit(1);
+    }
+    (void)close(ends[1]);
+    const ssize_t length = read(ends[0], text, sizeof text - 1);
+    (void)close(ends[0]);
+    const int waited = child > 0 && waitpid(child, &status, 0) == child;
+    s_pool = Sys_JobsCreate(1, 0);
+    return waited && s_pool != NULL && length > 0 && WIFEXITED(status) && WEXITSTATUS(status) == FATAL_EXIT
+           && strstr(text, want) != NULL && strstr(text, also) != NULL;
+}
+
+static CacheSectionSet *s_stopSet;
+static uint32_t s_stopLevel;
+
+static void open_level(void) {
+    (void)Cache_LevelOpen(s_stopLevel);
+}
+
+static void read_past_level(void) {
+    (void)Cache_SectionKey(s_stopSet, 13);
+}
+
+static void request_collision(void) {
+    (void)Cache_RequestSection(s_stopSet, 1, NULL, NULL, NULL);
+}
+
+static void open_root(void) {
+    (void)Cache_RootSections();
+}
+
+static void key_retired_group(void) {
+    (void)Cache_SectionKey(Cache_RootSections(), 22);
+}
+
+static void copy_arena_collision(void) {
+    char name[64];
+    (void)Cache_LevelSectionCopy(PACK_LEVEL_FIRST, 1, name, 63);
+}
+
+static void copy_absent_name(void) {
+    char name[64];
+    (void)Cache_LevelSectionCopy(8, 8, name, 63);
+}
+
 /* A pack arena opens through Level_Open, is in play until it closes and reads its title without being open. */
 static void test_pack_arena(void) {
     uint8_t got[40];
@@ -189,7 +255,7 @@ static void test_pack_arena(void) {
     CHECK(Cache_SourceRead(root->base[8] + 28, 1, got) == MOTECH_OK && got[0] == 0x99);
 
     CacheSectionSet *set = Cache_LevelOpen(PACK_LEVEL_FIRST);
-    CHECK(set->count == 13 && set->arena == &s_arena && s_inPlay == &s_arena && s_levelOpens == 4);
+    CHECK(set->count == 13 && set->arena == &s_arena && s_inPlay == &s_arena && s_levelOpens == 2);
     CHECK(Cache_SectionSize(set, 12) == 13 && Cache_SourceRead(set->base[3], 4, got) == MOTECH_OK && got[0] == 0x73);
     Cache_LevelClose(set);
     CHECK(s_drawReleases == 1 && s_arenaCloses == 1 && s_inPlay == NULL && s_levelCloses == 2);
@@ -197,16 +263,9 @@ static void test_pack_arena(void) {
     memset(name, 0x7F, sizeof name);
     CHECK(Cache_LevelSectionCopy(PACK_LEVEL_FIRST, 8, name, 63) == 4);
     CHECK(strcmp(name, "Yard") == 0 && name[62] == 0 && name[63] == 0x7F);
-    s_stopped = 0;
-    if (setjmp(s_stop) == 0) {
-        (void)Cache_LevelSectionCopy(PACK_LEVEL_FIRST, 1, name, 63);
-    }
-    CHECK(s_stopped && strstr(s_stopText, "collision") != NULL);
-    s_stopped = 0;
-    if (setjmp(s_stop) == 0) {
-        (void)Cache_LevelOpen(PACK_LEVEL_FIRST + 1);
-    }
-    CHECK(s_stopped && strstr(s_stopText, "no pack holds") != NULL);
+    CHECK(expects_fatal(copy_arena_collision, "collision", ""));
+    s_stopLevel = PACK_LEVEL_FIRST + 1;
+    CHECK(expects_fatal(open_level, "no pack holds", ""));
 }
 
 /* Writes one file of a generated pack tree. */
@@ -251,18 +310,14 @@ static void test_names(void) {
     CHECK(Cache_LevelSectionName(13) == NULL);
 }
 
-/* Every named root section is required: a missing 21 stops the run with its name, and the set is not kept. */
+/* Every named root section is required: a missing 21 stops the run with its name. */
 static void test_missing_root_section(const char *root) {
     for (int i = 0; i < 24; i++) {
         if (Cache_RootSectionName(i) != NULL && i != 21) {
             put_root_section(root, i, 20 + (size_t)i);
         }
     }
-    s_stopped = 0;
-    if (setjmp(s_stop) == 0) {
-        (void)Cache_RootSections();
-    }
-    CHECK(s_stopped && strstr(s_stopText, "bloodlust_levels_index") != NULL && strstr(s_stopText, "section 21") != NULL);
+    CHECK(expects_fatal(open_root, "bloodlust_levels_index", "section 21"));
 }
 
 static void test_root_and_levels(const char *root) {
@@ -309,18 +364,11 @@ static void test_root_and_levels(const char *root) {
     CHECK(Cache_SourceRead(first->base[2], 4, got) == MOTECH_OK && got[0] == 0x40 + 2 + 3);
     const uint32_t firstBase = first->base[0];
     CHECK(Cache_SectionKey(first, 10) == (s32)first->base[10]);
-    s_stopped = 0;
-    if (setjmp(s_stop) == 0) {
-        (void)Cache_SectionKey(first, 13);
-    }
-    CHECK(s_stopped && strstr(s_stopText, "section 13") != NULL);
+    s_stopSet = first;
+    CHECK(expects_fatal(read_past_level, "section 13", ""));
 
     /* A request that yields no cache node stops the run naming the section. */
-    s_stopped = 0;
-    if (setjmp(s_stop) == 0) {
-        (void)Cache_RequestSection(first, 1, NULL, NULL, NULL);
-    }
-    CHECK(s_stopped && strstr(s_stopText, "collision") != NULL && strstr(s_stopText, "did not load") != NULL);
+    CHECK(expects_fatal(request_collision, "collision", "did not load"));
 
     /* Closing the level removes its mapping, and a second level never reuses the address range. */
     Cache_LevelClose(first);
@@ -339,20 +387,13 @@ static void test_missing_sections(const char *root) {
         char want[16];
         s_levelHasSection[missing[m]] = 0;
         (void)snprintf(want, sizeof want, "section %d", missing[m]);
-        s_stopped = 0;
-        if (setjmp(s_stop) == 0) {
-            (void)Cache_LevelOpen(9);
-        }
-        CHECK(s_stopped && strstr(s_stopText, want) != NULL);
+        s_stopLevel = 9;
+        CHECK(expects_fatal(open_level, want, ""));
         s_levelHasSection[missing[m]] = 1;
     }
 
     /* Retired root group 22 has no name and no section. */
-    s_stopped = 0;
-    if (setjmp(s_stop) == 0) {
-        (void)Cache_SectionKey(Cache_RootSections(), 22);
-    }
-    CHECK(s_stopped && strstr(s_stopText, "section 22") != NULL);
+    CHECK(expects_fatal(key_retired_group, "section 22", ""));
     (void)root;
 }
 
@@ -362,11 +403,7 @@ static void test_level_name(const char *root) {
     put(root, "levels/0007/section_08.bin", "Lava Pit", 8);
     CHECK(Cache_LevelSectionCopy(7, 8, name, 63) == 8);
     CHECK(memcmp(name, "Lava Pit", 8) == 0 && name[8] == 0 && name[62] == 0 && name[63] == 0x7F);
-    s_stopped = 0;
-    if (setjmp(s_stop) == 0) {
-        (void)Cache_LevelSectionCopy(8, 8, name, 63);
-    }
-    CHECK(s_stopped && strstr(s_stopText, "section_08") != NULL);
+    CHECK(expects_fatal(copy_absent_name, "section_08", ""));
 }
 
 int main(void) {
@@ -389,11 +426,12 @@ int main(void) {
     test_root_and_levels(root);
     test_missing_sections(root);
     test_level_name(root);
-    CHECK(s_levelOpens == 4 && s_levelCloses == 2);
+    CHECK(s_levelOpens == 2 && s_levelCloses == 2);
     test_pack_arena();
 
     Scene_LevelsUnbind();
     Sys_JobsDestroy(s_pool);
+    motech_vfs_destroy(vfs);
     if (failures == 0) {
         (void)printf("cache_sections: all checks passed\n");
     }

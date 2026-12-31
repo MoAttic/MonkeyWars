@@ -56,7 +56,6 @@ static void recolour_frames(s32 *palettes, s32 count, s32 mode) {
 /* Recolours the RGBA5551 frames of a resource by the global colour mode or the palette of its cache key, then rebuilds it as a three-part block holding the header, one selected entry of list 1 and one of list 2. */
 void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
     s32 textureResource = (s32)argument;
-    u32 size;
     s32 rem1;
     s32 rem2;
     s32 *obj;

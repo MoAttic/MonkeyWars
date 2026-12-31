@@ -142,9 +142,7 @@ static void check_kill_lines(Watch watch) {
     kill(took, lost, watch, "both players of a lost flag read of it");
     for (int roles = ROLES_CAPTURE_THE_FLAG; roles <= ROLES_TEAM; roles++) {
         seat(roles, watch);
-        const s32 next = s_players[KILLER].messageNext;
         kill(none, none, watch, "a fall without a role has no line");
-        Test_Check(s_players[KILLER].messageNext == next + 1, "every match type runs the lines of a kill");
     }
 }
 

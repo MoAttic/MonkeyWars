@@ -1029,6 +1029,8 @@ static void check_watched_falls(void) {
     s_records[PARTNER].partner = PARTNER_CHOSEN;
     s_players[PARTNER].computerControlled = 1;
     s_players[PERSON].laps = FALLS_LEFT;
+    /* The counter is as clear as the score, which a match starts in full. */
+    s_players[PERSON].hudMovers[9].fade = s_players[PARTNER].hudMovers[9].fade = 255.0f;
 
     const HudRecord *shown = falls_drawn(PERSON);
     Test_Check(shown != nullptr, "the view of a person shows the falls");
@@ -1073,7 +1075,9 @@ static void check_partner_kill(int mode, int killer) {
     memcpy(s_records[FOE].name, "FOE", sizeof "FOE");
     s_players[FOE].record = &s_records[FOE];
     for (int seat = PERSON; seat <= PARTNER; ++seat) {
-        s_players[seat].hudMovers[9].state = 1; /* the score rests, which forgets the names before */
+        /* The score rests on its number, which forgets the names before. */
+        s_players[seat].hudMovers[9].state = 1;
+        s_players[seat].hudMovers[9].handle = Seat_SideFrags(&s_records[seat]);
         Test_Check(names_in_view(seat) == 0, "a view at rest names nobody");
     }
     s_players[killer].killHistoryIndex = 1;

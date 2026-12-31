@@ -44,28 +44,14 @@ void G_PauseSnapshot(PauseView *view) {
 }
 
 /**
- * The fake confirm line of the pause notice, which no case here reads.
- * @param out Receives an empty line.
+ * The fake strap, which shows its words alone.
+ * @param words The words.
+ * @param out Receives them.
  * @param capacity Size of out.
- * @return MOTECH_OK.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for words that do not fit.
  */
 int prompt_strap(const char *words, char *out, size_t capacity) {
     return snprintf(out, capacity, "%s", words) < (int)capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
-}
-int prompt_press_confirm(char *out, size_t capacity) {
-    Test_Text(out, capacity, "%s", "");
-    return MOTECH_OK;
-}
-
-/**
- * The fake confirm input of the arena page, which no case here reads.
- * @param out Receives an empty line.
- * @param capacity Size of out.
- * @return MOTECH_OK.
- */
-int prompt_confirm_input(char *out, size_t capacity) {
-    Test_Text(out, capacity, "%s", "");
-    return MOTECH_OK;
 }
 
 /**

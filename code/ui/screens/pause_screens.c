@@ -15,8 +15,8 @@
 #include "motech/status.h"
 #include "qcommon/com_format.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/notice_page.h"
 #include "ui/screens/pause_ids.h"
-#include "ui/prompt_line.h"
 #include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
 
@@ -85,7 +85,6 @@ static const PauseWord k_words[] = {
     {"rumble.line2", ROM_TEXT_RUMBLE_INSERT, nullptr},
     {"rumble.line3", ROM_TEXT_RUMBLE_NOW_IF, nullptr},
     {"rumble.line4", ROM_TEXT_RUMBLE_WISH, nullptr},
-    {"rumble.continue", ROM_TEXT_TO_CONTINUE, nullptr},
 };
 
 /**
@@ -329,21 +328,13 @@ static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
 static const char *const k_rumble_keys[PAUSE_NOTICE_LINES] = {"rumble.line0", "rumble.line1", "rumble.line2",
                                                               "rumble.line3", "rumble.line4"};
 
-/** One line of the notice on its cartridge page, from the corner of its words to the narrow bar, at the light of an idle row.
- * Its one button is the prompt, which a click anywhere presses. */
-#define NOTICE_LINE(node_kind, row, key, x, y)                                                                          \
-    {.kind = (node_kind), .id = (row), .text_key = (key), .bare = 1, .caption = 1, .align = MWUI_ALIGN_LEFT,                    \
-     .anywhere = (node_kind) == MWUI_BUTTON, .cells = {(x), (y), 262 - (x), 12}}
-
 static const MwuiNode notice_left[] = {PAGE_SETUP_LEFT("rumble.strap")};
 static const MwuiNode notice_console[] = {PAGE_SETUP_CONSOLE(notice_left)};
 static const MwuiNode notice_arena[] = {PAGE_ARENA_BAY(PAUSE_VIEW_NOTICE_ARENA)};
 static const MwuiNode notice_gauntlet[] = {PAGE_GAUNTLET_BAY};
 static const MwuiNode notice_lines[] = {
-    NOTICE_LINE(MWUI_LABEL, 0, "rumble.line0", 122, 65),  NOTICE_LINE(MWUI_LABEL, 0, "rumble.line1", 136, 78),
-    NOTICE_LINE(MWUI_LABEL, 0, "rumble.line2", 125, 91),  NOTICE_LINE(MWUI_LABEL, 0, "rumble.line3", 128, 104),
-    NOTICE_LINE(MWUI_LABEL, 0, "rumble.line4", 108, 118), NOTICE_LINE(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, "rumble.press", 121, 156),
-    NOTICE_LINE(MWUI_LABEL, 0, "rumble.continue", 146, 170),
+    NOTICE_LINE(0, "rumble.line0"), NOTICE_LINE(1, "rumble.line1"), NOTICE_LINE(2, "rumble.line2"),
+    NOTICE_LINE(3, "rumble.line3"), NOTICE_LINE(4, "rumble.line4"), NOTICE_PROMPT(PAUSE_ROW_NOTICE_START),
 };
 static const MwuiNode notice_arena_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(notice_console)},
                                               {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_arena)},
@@ -388,11 +379,10 @@ static const MwuiNode notice_gone_room[] = {{.kind = MWUI_SPACER, .weight = 1.0f
 static const MwuiNode notice_gone_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(notice_gone_room)};
 
 /**
- * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, a blank, then its press the A button prompt over to
- * continue, with the keycap of the input Player 1 confirms with. The prompt is the row the accept press and a click
- * anywhere on the screen land on, so the notice has no Back row, and it reads as a line of the notice: no line of it wears a
- * bar. A match set up by hand or a trial shows the lines where the cartridge has them, inside the steel console of the setup
- * pages. A box that leaves for its match gives way to the bare rock.
+ * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, a blank, then the prompt of every notice. The prompt is
+ * the row that any button and a click anywhere on the screen land on, so the notice has no Back row, and it reads as a line of
+ * the notice: no line of it wears a bar. A match set up by hand or a trial shows the lines of a notice page inside the steel
+ * console of the setup pages. A box that leaves for its match gives way to the bare rock.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the row the focus starts on.
  * @return The root.
@@ -424,9 +414,9 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
     }
     tree->rows[count] = pause_spacer(0.0f);
     tree->rows[count++].min_h = PAUSE_NOTICE_BLANK_H;
-    tree->rows[count] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, "rumble.press", nullptr);
+    tree->rows[count] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, NOTICE_PRESS_KEY, nullptr);
     tree->rows[count++].anywhere = 1;
-    tree->rows[count++] = pause_node(MWUI_LABEL, 0, "rumble.continue", nullptr);
+    tree->rows[count++] = pause_node(MWUI_LABEL, 0, NOTICE_CONTINUE_KEY, nullptr);
     for (int i = 0; i < count; i++) {
         tree->rows[i].min_w = PAUSE_NOTICE_ROW_W;
         tree->rows[i].caption = tree->rows[i].kind != MWUI_SPACER;
@@ -496,14 +486,6 @@ static const char *pause_text(void *state, const char *key) {
     }
     if (strncmp(key, "value.", 6) == 0) {
         return pause_value(&tree->view, key + 6);
-    }
-    if (strcmp(key, "rumble.press") == 0) {
-        /* The line names the input Player 1 confirms with now, so it is read again at every draw. */
-        static char ring[4][PROMPT_LINE_BYTES];
-        static unsigned next;
-        char *line = ring[next++ % 4];
-        const int status = prompt_press_confirm(line, PROMPT_LINE_BYTES);
-        return status == MOTECH_OK || status == MOTECH_ERR_NOT_FOUND ? line : nullptr;
     }
     for (size_t i = 0; i < sizeof k_words / sizeof k_words[0]; i++) {
         if (strcmp(k_words[i].key, key) == 0) {

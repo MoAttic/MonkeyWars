@@ -20,6 +20,7 @@
 #include "ui/menu_transition.h"
 #include "ui/mwui_input.h"
 #include "ui/screens.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/title_state.h"
 #include "ui/screens/trials_screens.h"
@@ -139,6 +140,7 @@ static void any_button_moves_on(void) {
     Test_Check(!screen_accepts_any_button(-1, TRIALS_OWNER_INTRO, true, false), "the press that opened the intro is spent");
     Test_Check(!screen_accepts_any_button(TRIALS_OWNER_INTRO, TRIALS_OWNER_INTRO, false, false), "no button, no accept");
     Test_Check(screen_accepts_any_button(TITLE_OWNER_PRESS, TITLE_OWNER_PRESS, true, false), "Press Any Button still takes any");
+    Test_Check(screen_accepts_any_button(PAUSE_SCREEN_START, PAUSE_SCREEN_START, true, false), "and so does the Rumble Pak notice");
     Test_Check(!screen_accepts_any_button(TRIALS_OWNER_CATALOG, TRIALS_OWNER_CATALOG, true, false), "the Trials map does not");
 }
 

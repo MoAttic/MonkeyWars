@@ -325,12 +325,12 @@ static void stress_console(void) {
 
 /**
  * Reads a prompt into every capacity: a line is whole or empty, never cut.
- * @param words the strap words, or nullptr for the confirm line
+ * @param words the strap words, or nullptr for the confirm cap
  */
 static void check_capacities(const char *words) {
     char whole[PROMPT_LINE_BYTES];
     const int status = words ? prompt_strap(words, whole, sizeof whole)
-                             : prompt_press_confirm(whole, sizeof whole);
+                             : prompt_confirm_cap(whole, sizeof whole);
     Test_Check(status == MOTECH_OK || status == MOTECH_ERR_NOT_FOUND ||
                    status == MOTECH_ERR_INVALID,
                "a prompt status");
@@ -338,7 +338,7 @@ static void check_capacities(const char *words) {
         char *out = malloc(capacity);
         Test_Check(out != nullptr, "prompt room");
         const int got =
-            words ? prompt_strap(words, out, capacity) : prompt_press_confirm(out, capacity);
+            words ? prompt_strap(words, out, capacity) : prompt_confirm_cap(out, capacity);
         if (status != MOTECH_ERR_INVALID && strlen(whole) < capacity)
             Test_Check(got == status && !strcmp(out, whole), "a line that fits is whole");
         else
@@ -360,7 +360,7 @@ static void stress_prompts(void) {
                        IN_KeymapAssignMenu(IN_Config(), "f5", IN_MENU_OPTIONS) == MOTECH_OK,
                    binds[b]);
         char confirm[PROMPT_LINE_BYTES];
-        Test_Check(prompt_press_confirm(confirm, sizeof confirm) == MOTECH_OK, binds[b]);
+        Test_Check(prompt_confirm_cap(confirm, sizeof confirm) == MOTECH_OK, binds[b]);
         check_capacities(nullptr);
         check_capacities("OPTIONS");
         for (int i = 0; i < BAD_WORDS; ++i)
@@ -375,8 +375,8 @@ static void stress_prompts(void) {
                            "Player 1 takes a pad");
             }
             char alone[PROMPT_LINE_BYTES], line[PROMPT_LINE_BYTES];
-            Test_Check(prompt_press_confirm(alone, sizeof alone) == MOTECH_OK,
-                       "the confirm line of a family");
+            Test_Check(prompt_confirm_cap(alone, sizeof alone) == MOTECH_OK,
+                       "the confirm cap of a family");
             for (int players = 2; players <= PLAYERS; ++players) {
                 Test_Check(IN_SeatFamilySet(
                                players - 1,
@@ -384,9 +384,9 @@ static void stress_prompts(void) {
                                                             (MOTECH_PROMPT_FAMILY_COUNT - 1))) ==
                                MOTECH_OK,
                            "another player joins");
-                Test_Check(prompt_press_confirm(line, sizeof line) == MOTECH_OK &&
+                Test_Check(prompt_confirm_cap(line, sizeof line) == MOTECH_OK &&
                                !strcmp(line, alone),
-                           "only Player 1 decides the line");
+                           "only Player 1 decides the cap");
                 for (int port = 0; port < players; ++port) {
                     InputFamily seat;
                     SteelCap cap;

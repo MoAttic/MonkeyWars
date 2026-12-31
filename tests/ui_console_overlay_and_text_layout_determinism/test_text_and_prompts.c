@@ -232,7 +232,7 @@ static void check_marks_expand(void) {
     Test_Check(prompts > 0, "the carts have prompts");
 }
 
-/* The confirm line read into exact and short buffers, on the keyboard and each pad family. */
+/* The confirm cap read into exact and short buffers, on the keyboard and each pad family. */
 static void check_prompt_lines(void) {
     Test_Check(InTest_Engine() != nullptr, "the test engine builds");
     const MoTechPluginInfo info = IN_Plugin();
@@ -248,18 +248,15 @@ static void check_prompt_lines(void) {
         if (families[i] != MOTECH_PROMPT_KEYBOARD)
             Test_Check(IN_SeatFamilySet(0, families[i]) == MOTECH_OK, "Player 1 takes a pad");
         char line[PROMPT_LINE_BYTES], cut[PROMPT_LINE_BYTES];
-        Test_Check(prompt_press_confirm(line, sizeof line) == MOTECH_OK, "the line reads");
-        const char *open = strchr(line, MWUI_CAP_MARK[0]);
-        const char *close = open ? strchr(open + 1, MWUI_CAP_MARK[0]) : nullptr;
-        Test_Check(
-            !strncmp(line, "PRESS THE ", 10) && close && !strchr(close + 1, MWUI_CAP_MARK[0]) &&
-                !strcmp(close + 1, families[i] == MOTECH_PROMPT_KEYBOARD ? " KEY" : " BUTTON"),
-            "one keycap token and the noun of the device");
+        Test_Check(prompt_confirm_cap(line, sizeof line) == MOTECH_OK, "the cap reads");
+        const char *close = strchr(line + 1, MWUI_CAP_MARK[0]);
+        Test_Check(line[0] == MWUI_CAP_MARK[0] && close && close[1] == '\0',
+                   "one keycap token and no word");
         const size_t need = strlen(line) + 1;
-        Test_Check(prompt_press_confirm(cut, need) == MOTECH_OK && !strcmp(cut, line),
+        Test_Check(prompt_confirm_cap(cut, need) == MOTECH_OK && !strcmp(cut, line),
                    "an exact buffer holds it");
         for (size_t cap = 1; cap < need; ++cap)
-            Test_Check(prompt_press_confirm(cut, cap) == MOTECH_ERR_INVALID && cut[0] == '\0',
+            Test_Check(prompt_confirm_cap(cut, cap) == MOTECH_ERR_INVALID && cut[0] == '\0',
                        "a short buffer is emptied, never half a keycap");
     }
     IN_SeatUnbind(0);

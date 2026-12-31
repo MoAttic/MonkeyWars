@@ -91,8 +91,7 @@ if(TARGET rw_ui)
     target_sources(ui_test_button_icons PRIVATE "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c")
     target_include_directories(ui_test_button_icons PRIVATE "${PROJECT_SOURCE_DIR}/code/input"
         "${PROJECT_SOURCE_DIR}/code/input/tests")
-    # The confirm line, and the Rumble Pak notice and the arena page that show it, read the config binds and the seat of Player 1 through the
-    # same plugin support.
+    # The keycaps of the menus read the config binds and the seat of Player 1 through the same plugin support.
     foreach(name prompt_line pause_overlay create_match arena_page)
         target_sources(ui_test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c")
         target_include_directories(ui_test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code/input"

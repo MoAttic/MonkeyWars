@@ -19,8 +19,6 @@
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
 #include "../../game/include/PORT/MENU_SEAM.H"
-#include "input/in_actions.h"
-#include "input/in_keymap.h"
 #include "input/in_life.h"
 #include "input/in_plugin.h"
 #include "input/tests/in_test_support.h"
@@ -411,16 +409,6 @@ static void check_split_combos(void)
 }
 
 /**
- * Binds one key to confirm and nothing else.
- * @param key the key name
- */
-static void bind_confirm(const char *key)
-{
-    motech_config_unbind_all(IN_Config());
-    Test_Check(IN_KeymapAssignMenu(IN_Config(), key, IN_MENU_CONFIRM) == MOTECH_OK, "the key binds to confirm");
-}
-
-/**
  * Draws the menus at 1920 by 1080 between the menu tick before and the newest one, leaving its counts in rec.
  * @param phase 0 for the tick before to 1 for the newest
  */
@@ -488,14 +476,13 @@ static void check_notice_tween(void)
 
 /**
  * The Rumble Pak notice, screen 25, after an open menu at every size of the matrix: the menu gives way to it, one box holds
- * seven amber lines of one size, no line wears a bar, and the prompt draws the keycap of the confirm key between its words.
+ * seven amber lines of one size, no line wears a bar, and the prompt names no key.
  * @param theme the theme
  */
 static void check_rumble_notice(const MwuiTheme *theme)
 {
-    /* the glyphs of the notice, blanks left out: its five lines, PRESS THE, KEY and TO CONTINUE */
-    enum { NOTICE_GLYPHS = 16 + 14 + 16 + 14 + 20 + 8 + 3 + 10 };
-    bind_confirm("enter");
+    /* the glyphs of the notice, blanks left out: its five lines, PRESS ANY BUTTON and TO CONTINUE */
+    enum { NOTICE_GLYPHS = 16 + 14 + 16 + 14 + 20 + 14 + 10 };
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
         const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
         const float scale = fminf(w / theme->design_w, h / theme->design_h);
@@ -524,15 +511,7 @@ static void check_rumble_notice(const MwuiTheme *theme)
             Test_Check(fabsf(seen->panel_x0 + seen->panel_x1 - w) <= 1.0f + 2.0f * tol &&
                            fabsf(seen->panel_y0 + seen->panel_y1 - h) <= 1.0f + 2.0f * tol,
                        "the box stands in the middle");
-            const MoTechRect cap = seen->cap.dst;
-            Test_Check(seen->caps == 1 && fabsf(seen->cap.src.w / seen->cap.src.h - 28.0f / 13.0f) < 1e-3f,
-                       "the prompt draws the one Enter keycap");
-            Test_Check(fabsf(cap.w / cap.h - 28.0f / 13.0f) < 1e-2f && fabsf(cap.h - seen->glyph_h_max) <= 1.0f,
-                       "the cap keeps its shape and is as tall as its line");
-            Test_Check(seen->before_cap_x1 <= cap.x + 1.0f && seen->after_cap_x0 >= cap.x + cap.w - 1.0f,
-                       "the cap stands between PRESS THE and KEY and touches neither");
-            Test_Check(seen->cap.color.a == (uint8_t)(theme->color[MWUI_COLOR_ROW] >> 24u) && seen->cap.color.r == 255,
-                       "the cap has the opacity of the words and its own colors");
+            Test_Check(seen->caps == 0, "the prompt names no key");
         }
     }
     /* The box is the one of a native frame at 1920 by 1080, x 534 to 1381 and y 209 to 865. */
@@ -540,14 +519,6 @@ static void check_rumble_notice(const MwuiTheme *theme)
     Test_Check(fabsf(rec.seen.panel_x0 - 534.0f) <= 5.0f && fabsf(rec.seen.panel_x1 - 1381.0f) <= 5.0f &&
                    fabsf(rec.seen.panel_y0 - 209.0f) <= 5.0f && fabsf(rec.seen.panel_y1 - 865.0f) <= 5.0f,
                "the notice box has the native place and size");
-    /* A rebind shows at the next draw, and with no key bound the line is plain words. */
-    bind_confirm("f5");
-    draw_frame();
-    Test_Check(rec.seen.caps == 1 && fabsf(rec.seen.cap.src.w / rec.seen.cap.src.h - 28.0f / 13.0f) > 1e-3f,
-               "a rebind draws the new keycap with no rebuild");
-    motech_config_unbind_all(IN_Config());
-    draw_frame();
-    Test_Check(rec.seen.caps == 0 && rec.seen.glyphs == NOTICE_GLYPHS - 11 + 19, "NO KEY BOUND TO CONFIRM draws no cap");
 
     UI_ScreenReset();
     UI_SceneClearAll();
@@ -569,7 +540,8 @@ static const char *one_line(void *user, const char *key)
 }
 
 /**
- * A line with a broken cap mark is refused by the draw, never drawn as words, and a cap at either end of a line draws.
+ * A line with a broken cap mark is refused by the draw, never drawn as words, and a cap at either end or in the middle of a line
+ * draws in its own shape and touches no word.
  * @param theme the theme
  */
 static void check_cap_marks(const MwuiTheme *theme)
@@ -583,6 +555,7 @@ static void check_cap_marks(const MwuiTheme *theme)
     } cases[] = {
         {MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK, MOTECH_OK, 1},
         {MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY", MOTECH_OK, 1},
+        {"PRESS THE " MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY", MOTECH_OK, 1},
         {"PRESS " MWUI_CAP_MARK "cap/=XYZ" MWUI_CAP_MARK, MOTECH_OK, 1},
         {"PRESS " MWUI_CAP_MARK "cap/kb_enter", MOTECH_ERR_FORMAT, 0},
         {"PRESS " MWUI_CAP_MARK "kb_enter" MWUI_CAP_MARK, MOTECH_ERR_FORMAT, 0},
@@ -596,6 +569,13 @@ static void check_cap_marks(const MwuiTheme *theme)
         memset(&rec, 0, sizeof rec);
         Test_Check(UI_SceneEmit(g_assets, &g_api, 1920.0f, 1080.0f) == cases[i].status, "a cap mark is whole or refused");
         Test_Check(rec.seen.caps == cases[i].caps, "a whole mark draws its cap and a broken one draws none");
+        if (strncmp(cases[i].line, "PRESS THE ", 10) != 0)
+            continue;
+        const MoTechRect cap = rec.seen.cap.dst;
+        Test_Check(fabsf(cap.w / cap.h - 28.0f / 13.0f) < 1e-2f && fabsf(cap.h - rec.seen.glyph_h_max) <= 1.0f,
+                   "the cap keeps its shape and is as tall as its line");
+        Test_Check(rec.seen.before_cap_x1 <= cap.x + 1.0f && rec.seen.after_cap_x0 >= cap.x + cap.w - 1.0f,
+                   "the cap stands between its words and touches neither");
     }
     UI_SceneClearAll();
 }

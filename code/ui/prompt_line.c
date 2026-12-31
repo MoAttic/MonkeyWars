@@ -15,8 +15,6 @@
 
 enum { KEYS_READ = 8 };
 
-static const char k_unbound[] = "NO KEY BOUND TO CONFIRM";
-
 /**
  * Judges a line snprintf wrote. A line that was cut is emptied: a caller never reads half a keycap.
  * @param out the line
@@ -33,19 +31,18 @@ static int whole_line(char *out, size_t capacity, int written)
 }
 
 /**
- * Writes the inline keycap and the noun into out.
+ * Writes a cap as an inline keycap.
  * @param out the destination
  * @param capacity its size
  * @param cap the steel cap of the input
- * @param noun KEY or BUTTON
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for a cap with no key or words that do not fit
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a cap with no key or a line that does not fit
  */
-static int write_input(char *out, size_t capacity, const SteelCap *cap, const char *noun)
+static int write_cap(char *out, size_t capacity, const SteelCap *cap)
 {
     char key[STEEL_CAP_KEY_MAX];
     if (steel_cap_key(cap, key) != 0)
         return MOTECH_ERR_INVALID;
-    return whole_line(out, capacity, snprintf(out, capacity, MWUI_CAP_MARK "%s" MWUI_CAP_MARK " %s", key, noun));
+    return whole_line(out, capacity, snprintf(out, capacity, MWUI_CAP_MARK "%s" MWUI_CAP_MARK, key));
 }
 
 /**
@@ -66,40 +63,22 @@ static const char *first_keyboard_bind(int target)
 
 int prompt_confirm_cap(char *out, size_t capacity)
 {
-    char line[PROMPT_LINE_BYTES];
-    const int status = prompt_confirm_input(line, sizeof line);
-    if (!out || capacity == 0)
-        return MOTECH_ERR_INVALID;
-    out[0] = '\0';
-    if (status != MOTECH_OK)
-        return status;
-    /* The line is the keycap between its two marks and then the noun. */
-    const char *end = strrchr(line, MWUI_CAP_MARK[0]);
-    return whole_line(out, capacity, snprintf(out, capacity, "%.*s", (int)(end - line) + 1, line));
-}
-
-int prompt_confirm_input(char *out, size_t capacity)
-{
     if (!out || capacity == 0)
         return MOTECH_ERR_INVALID;
     out[0] = '\0';
     InputFamily family;
-    int status = input_menu_family(&family);
+    const int status = input_menu_family(&family);
     if (status != MOTECH_OK)
         return status;
     SteelCap cap;
     if (family != INPUT_FAMILY_KBM) {
         steel_cap_for_prompt(family, button_icon_glyph_for_layout(family, IN_SeatLayout(0), PROMPT_CONFIRM), &cap);
-        return write_input(out, capacity, &cap, "BUTTON");
+        return write_cap(out, capacity, &cap);
     }
     const char *key = first_keyboard_bind(IN_MENU_CONFIRM);
-    if (!key) {
-        status = whole_line(out, capacity, snprintf(out, capacity, "%s", k_unbound));
-        return status == MOTECH_OK ? MOTECH_ERR_NOT_FOUND : status;
-    }
-    if (steel_cap_for_key_name(key, &cap) < 0)
-        return MOTECH_ERR_INVALID;
-    return write_input(out, capacity, &cap, strncmp(key, "mouse", 5) ? "KEY" : "BUTTON");
+    if (!key)
+        return MOTECH_ERR_NOT_FOUND;
+    return steel_cap_for_key_name(key, &cap) < 0 ? MOTECH_ERR_INVALID : write_cap(out, capacity, &cap);
 }
 
 /** The pad keys that are buttons. A higher pad key number is a trigger or a stick direction. The keys count the buttons in the
@@ -194,20 +173,4 @@ int prompt_turn(int right, char *out, size_t capacity)
     if (!bound_cap(target, family, &cap))
         return whole_line(out, capacity, snprintf(out, capacity, "%s", right ? "OR RIGHT" : "PRESS LEFT"));
     return write_bound(target, family, right ? "OR" : "PRESS", out, capacity);
-}
-
-int prompt_press_confirm(char *out, size_t capacity)
-{
-    char input[PROMPT_LINE_BYTES];
-    const int status = prompt_confirm_input(input, sizeof input);
-    if (!out || capacity == 0)
-        return MOTECH_ERR_INVALID;
-    out[0] = '\0';
-    if (status == MOTECH_ERR_NOT_FOUND) {
-        const int fit = whole_line(out, capacity, snprintf(out, capacity, "%s", input));
-        return fit == MOTECH_OK ? status : fit;
-    }
-    if (status != MOTECH_OK)
-        return status;
-    return whole_line(out, capacity, snprintf(out, capacity, "PRESS THE %s", input));
 }

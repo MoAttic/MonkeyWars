@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The confirm line of a menu shows the keycap of the input Player 1 confirms with: the key the config binds on a keyboard,
+/* The confirm cap of a menu is the keycap of the input Player 1 confirms with: the key the config binds on a keyboard,
  * the button the seat layout presses on a pad of any family, read again at every call so a rebind or a new pad shows at
  * once. */
 #include "input/in_actions.h"
@@ -20,8 +20,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The line of one keycap: the image key between two marks, then the noun of its input. */
-#define PRESS(cap, noun) "PRESS THE " MWUI_CAP_MARK "cap/" cap MWUI_CAP_MARK " " noun
+/* The line of one keycap: the image key between two marks. */
+#define CAP(cap) MWUI_CAP_MARK "cap/" cap MWUI_CAP_MARK
 
 static int g_checks;
 static int g_failures;
@@ -42,7 +42,7 @@ static void bind_only(const char *key) {
 
 static void expect_line(const char *want, int want_status, const char *msg) {
     char line[PROMPT_LINE_BYTES];
-    const int status = prompt_press_confirm(line, sizeof line);
+    const int status = prompt_confirm_cap(line, sizeof line);
     check(status == want_status && !strcmp(line, want), msg);
     check(strchr(line, '\'') == nullptr, "no line quotes the name of an input");
     if (strcmp(line, want) != 0)
@@ -51,19 +51,15 @@ static void expect_line(const char *want, int want_status, const char *msg) {
 
 static void test_keyboard_rebinds_live(void) {
     bind_only("enter");
-    expect_line(PRESS("kb_enter", "KEY"), MOTECH_OK, "a keyboard bound to Enter shows the Enter keycap");
+    expect_line(CAP("kb_enter"), MOTECH_OK, "a keyboard bound to Enter shows the Enter keycap");
     bind_only("f5");
-    expect_line(PRESS("kb_f5", "KEY"), MOTECH_OK, "a keyboard shows the key bound to confirm");
+    expect_line(CAP("kb_f5"), MOTECH_OK, "a keyboard shows the key bound to confirm");
     bind_only("space");
-    expect_line(PRESS("kb_space", "KEY"), MOTECH_OK, "a rebind shows on the next read with no rebuild");
+    expect_line(CAP("kb_space"), MOTECH_OK, "a rebind shows on the next read with no rebuild");
     bind_only("mouse2");
-    expect_line(PRESS("mouse_right", "BUTTON"), MOTECH_OK, "a mouse button reads as a button");
-    char input[PROMPT_LINE_BYTES];
-    check(prompt_confirm_input(input, sizeof input) == MOTECH_OK &&
-              !strcmp(input, MWUI_CAP_MARK "cap/mouse_right" MWUI_CAP_MARK " BUTTON"),
-          "the input alone is the keycap and its noun");
+    expect_line(CAP("mouse_right"), MOTECH_OK, "a mouse button shows its own cap");
     motech_config_unbind_all(IN_Config());
-    expect_line("NO KEY BOUND TO CONFIRM", MOTECH_ERR_NOT_FOUND, "a keyboard with nothing on confirm says so, not Enter");
+    expect_line("", MOTECH_ERR_NOT_FOUND, "a keyboard with nothing on confirm shows no cap, not Enter");
 }
 
 static void test_pad_families_and_layouts(void) {
@@ -77,24 +73,24 @@ static void test_pad_families_and_layouts(void) {
         char key[STEEL_CAP_KEY_MAX], want[PROMPT_LINE_BYTES];
         steel_cap_for_prompt(pads[i], button_icon_glyph_for_layout(pads[i], IN_SeatLayout(0), PROMPT_CONFIRM), &cap);
         check(steel_cap_key(&cap, key) == 0, "the confirm button of every family has a cap");
-        check(snprintf(want, sizeof want, "PRESS THE " MWUI_CAP_MARK "%s" MWUI_CAP_MARK " BUTTON", key) < (int)sizeof want,
+        check(snprintf(want, sizeof want, MWUI_CAP_MARK "%s" MWUI_CAP_MARK, key) < (int)sizeof want,
               "the line fits the room of a prompt line");
         expect_line(want, MOTECH_OK, "a pad shows the button its family and layout press for confirm");
-        prompt_press_confirm(seen[i], sizeof seen[i]);
+        (void)prompt_confirm_cap(seen[i], sizeof seen[i]);
         check(strstr(seen[i], "kb_") == nullptr, "a pad ignores the keyboard bind");
     }
     check(strcmp(seen[0], seen[1]) != 0, "an Xbox pad and a PlayStation pad show different buttons");
     check(IN_SeatFamilySet(0, MOTECH_PROMPT_NINTENDO) == MOTECH_OK &&
               IN_SeatLayoutSet(0, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_OK,
           "Player 1 plays a Nintendo pad on the east layout");
-    expect_line(PRESS("switch_a", "BUTTON"), MOTECH_OK, "a Nintendo pad on east confirms with A");
+    expect_line(CAP("switch_a"), MOTECH_OK, "a Nintendo pad on east confirms with A");
     check(IN_SeatLayoutSet(0, MOTECH_SEAT_SOUTH_CONFIRM) == MOTECH_OK, "the seat moves to the south layout");
-    expect_line(PRESS("switch_b", "BUTTON"), MOTECH_OK, "the same pad on the south layout confirms with B");
+    expect_line(CAP("switch_b"), MOTECH_OK, "the same pad on the south layout confirms with B");
     check(IN_SeatFamilySet(1, MOTECH_PROMPT_XBOX) == MOTECH_OK, "Player 2 plays another pad");
-    expect_line(PRESS("switch_b", "BUTTON"), MOTECH_OK, "only Player 1 decides the line");
+    expect_line(CAP("switch_b"), MOTECH_OK, "only Player 1 decides the line");
     IN_SeatUnbind(0);
     IN_SeatUnbind(1);
-    expect_line(PRESS("kb_f5", "KEY"), MOTECH_OK, "unplugging the pad returns the line to the keyboard bind");
+    expect_line(CAP("kb_f5"), MOTECH_OK, "unplugging the pad returns the line to the keyboard bind");
 }
 
 /* A pad is connected and Player 1 then touches the keyboard or the mouse: the line shows the confirm key, the pad prompt
@@ -102,16 +98,16 @@ static void test_pad_families_and_layouts(void) {
 static void test_line_follows_the_last_device(void) {
     bind_only("f5");
     check(IN_SeatFamilySet(0, MOTECH_PROMPT_XBOX) == MOTECH_OK, "Player 1 has an Xbox pad");
-    expect_line(PRESS("xbox_a", "BUTTON"), MOTECH_OK, "a connected pad shows its button before any key");
+    expect_line(CAP("xbox_a"), MOTECH_OK, "a connected pad shows its button before any key");
     InTest_Key(SDL_SCANCODE_DOWN, true);
-    expect_line(PRESS("kb_f5", "KEY"), MOTECH_OK, "a key press brings the confirm key back over the pad button");
+    expect_line(CAP("kb_f5"), MOTECH_OK, "a key press brings the confirm key back over the pad button");
     IN_SeatInputPad(0);
-    expect_line(PRESS("xbox_a", "BUTTON"), MOTECH_OK, "pad input brings the pad button back");
+    expect_line(CAP("xbox_a"), MOTECH_OK, "pad input brings the pad button back");
     SDL_Event motion = {0};
     motion.type = SDL_EVENT_MOUSE_MOTION;
     motion.motion.xrel = 2.0f;
     IN_SdlEvent(&motion);
-    expect_line(PRESS("kb_f5", "KEY"), MOTECH_OK, "mouse motion brings the confirm key back over the pad button");
+    expect_line(CAP("kb_f5"), MOTECH_OK, "mouse motion brings the confirm key back over the pad button");
     IN_SeatUnbind(0);
 }
 
@@ -161,7 +157,7 @@ static void test_confirm_cap(void) {
     IN_SeatUnbind(0);
     char tiny[4];
     check(prompt_confirm_cap(tiny, sizeof tiny) == MOTECH_ERR_INVALID && tiny[0] == '\0' &&
-              prompt_confirm_cap(nullptr, sizeof cap) == MOTECH_ERR_INVALID,
+              prompt_confirm_cap(nullptr, sizeof cap) == MOTECH_ERR_INVALID && prompt_confirm_cap(cap, 0) == MOTECH_ERR_INVALID,
           "a buffer too short or missing is refused");
 }
 
@@ -197,14 +193,6 @@ static void test_turn_lines_match_the_family(void) {
 }
 
 static void test_refusals(void) {
-    char tiny[4];
-    check(prompt_press_confirm(nullptr, 8) == MOTECH_ERR_INVALID && prompt_press_confirm(tiny, 0) == MOTECH_ERR_INVALID &&
-              prompt_confirm_input(nullptr, 8) == MOTECH_ERR_INVALID,
-          "a missing buffer is refused");
-    bind_only("f5");
-    check(prompt_press_confirm(tiny, sizeof tiny) == MOTECH_ERR_INVALID && prompt_confirm_input(tiny, sizeof tiny) == MOTECH_ERR_INVALID,
-          "a buffer too short is refused, never cut");
-    check(tiny[0] == '\0', "and holds no half a keycap");
     char strap[8] = "x";
     check(prompt_strap("OPTIONS AND MORE", strap, sizeof strap) == MOTECH_ERR_INVALID && strap[0] == '\0',
           "a strap that does not fit is emptied");
@@ -212,7 +200,8 @@ static void test_refusals(void) {
     static char room[PROMPT_LINE_BYTES];
     char *volatile out = room;
     volatile size_t huge = (size_t)INT_MAX + 1u;
-    check(prompt_press_confirm(out, huge) == MOTECH_OK && !strcmp(room, PRESS("kb_f5", "KEY")),
+    bind_only("f5");
+    check(prompt_confirm_cap(out, huge) == MOTECH_OK && !strcmp(room, CAP("kb_f5")),
           "a huge capacity holds the line");
 }
 

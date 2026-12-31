@@ -1059,11 +1059,7 @@ static void fold_prompts(void) {
         char line[PROMPT_LINE_BYTES];
         memset(line, g_byte, sizeof line);
         poison_stack();
-        fold_int(prompt_confirm_input(line, capacities[i]));
-        fold_str(line);
-        memset(line, g_byte, sizeof line);
-        poison_stack();
-        fold_int(prompt_press_confirm(line, capacities[i]));
+        fold_int(prompt_confirm_cap(line, capacities[i]));
         fold_str(line);
         memset(line, g_byte, sizeof line);
         poison_stack();

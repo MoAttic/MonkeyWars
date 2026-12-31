@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The line of a menu that tells the player which input confirms, built from what Player 1 plays on. The
- * cartridge's strings name the A button in fixed words; the menu never draws them, it asks this module, so a key
- * rebind and a pad of any family read live the next time the line is drawn.
+ * @module The keycaps a menu shows for the inputs of Player 1, built from what Player 1 plays on, so a key rebind and a pad
+ * of any family read live the next time the line is drawn.
  */
 #ifndef UI_PROMPT_LINE_H
 #define UI_PROMPT_LINE_H
@@ -17,29 +16,9 @@ extern "C" {
 enum { PROMPT_LINE_BYTES = 64 };
 
 /**
- * Writes the input Player 1 confirms with as an inline keycap (MWUI_CAP_MARK around the image key of its steel cap) and
- * the noun of that input: the cap "cap/kb_enter" and KEY, "cap/mouse_left" and BUTTON or "cap/switch_b" and BUTTON. The
- * keyboard family reads the first key the config binds to the confirm menu action. A pad family reads the button its seat
- * layout presses for confirm. The steel cap pack must be loaded.
- * @param out Receives the words, PROMPT_LINE_BYTES is enough.
- * @param capacity Size of out.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND with out holding "NO KEY BOUND TO CONFIRM" when the keyboard binds nothing to
- *         confirm, MOTECH_ERR_INVALID for a missing buffer or one too short, or the status the seat family read
- *         returned.
- */
-int prompt_confirm_input(char *out, size_t capacity);
-
-/**
- * Writes "PRESS THE <input>" of prompt_confirm_input: PRESS THE, the Enter keycap and KEY for a keyboard bound to Enter.
- * @param out Receives the line, PROMPT_LINE_BYTES is enough.
- * @param capacity Size of out.
- * @return The status of prompt_confirm_input, with out holding the line the player should read for MOTECH_OK and
- *         MOTECH_ERR_NOT_FOUND.
- */
-int prompt_press_confirm(char *out, size_t capacity);
-
-/**
- * Writes the inline keycap of the input Player 1 confirms with, with no words.
+ * Writes the inline keycap of the input Player 1 confirms with, with no words: MWUI_CAP_MARK around the image key of its steel
+ * cap. The keyboard family reads the first key the config binds to the confirm menu action. A pad family reads the button its
+ * seat layout presses for confirm. The steel cap pack must be loaded.
  * @param out Receives the line, PROMPT_LINE_BYTES is enough.
  * @param capacity Size of out.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND with an empty line for a keyboard with nothing bound to confirm, MOTECH_ERR_INVALID

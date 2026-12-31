@@ -961,12 +961,9 @@ static void hostile_pack(void) {
 
 static void prompt_lines(void) {
     char line[PROMPT_LINE_BYTES];
-    check(prompt_confirm_input(nullptr, 8) == MOTECH_ERR_INVALID &&
-              prompt_confirm_input(line, 0) == MOTECH_ERR_INVALID,
+    check(prompt_confirm_cap(nullptr, 8) == MOTECH_ERR_INVALID &&
+              prompt_confirm_cap(line, 0) == MOTECH_ERR_INVALID,
           "no room to confirm");
-    check(prompt_press_confirm(nullptr, 8) == MOTECH_ERR_INVALID &&
-              prompt_press_confirm(line, 0) == MOTECH_ERR_INVALID,
-          "no room to press");
     check(prompt_strap(nullptr, line, sizeof line) == MOTECH_ERR_INVALID &&
               prompt_strap("x", nullptr, 8) == MOTECH_ERR_INVALID &&
               prompt_strap("x", line, 0) == MOTECH_ERR_INVALID,
@@ -978,12 +975,9 @@ static void prompt_lines(void) {
         char *out = malloc(capacity);
         if (!out)
             abort();
-        const int confirm = prompt_confirm_input(out, capacity);
+        const int confirm = prompt_confirm_cap(out, capacity);
         check(strlen(out) < capacity && (confirm == MOTECH_OK || confirm == MOTECH_ERR_INVALID),
               "confirm in %zu: %d", capacity, confirm);
-        const int press = prompt_press_confirm(out, capacity);
-        check(strlen(out) < capacity && (press == MOTECH_OK || press == MOTECH_ERR_INVALID),
-              "press in %zu: %d", capacity, press);
         for (size_t i = 0; i <= sizeof texts / sizeof texts[0]; ++i) {
             const char *text = i < sizeof texts / sizeof texts[0] ? texts[i] : words;
             const int strap = prompt_strap(text, out, capacity);
@@ -992,15 +986,12 @@ static void prompt_lines(void) {
         }
         free(out);
     }
-    check(prompt_press_confirm(line, sizeof line) == MOTECH_OK &&
-              strncmp(line, "PRESS THE ", 10) == 0,
-          "the whole line");
+    check(prompt_confirm_cap(line, sizeof line) == MOTECH_OK &&
+              strncmp(line, MWUI_CAP_MARK "cap/", 5) == 0,
+          "the whole cap");
     motech_config_unbind_all(IN_Config());
-    check(prompt_confirm_input(line, sizeof line) == MOTECH_ERR_NOT_FOUND &&
-              strcmp(line, "NO KEY BOUND TO CONFIRM") == 0,
+    check(prompt_confirm_cap(line, sizeof line) == MOTECH_ERR_NOT_FOUND && line[0] == '\0',
           "nothing bound");
-    check(prompt_press_confirm(line, sizeof line) == MOTECH_ERR_NOT_FOUND, "nothing to press");
-    check(prompt_press_confirm(line, 4) == MOTECH_ERR_INVALID && line[0] == '\0', "no half line");
     check(prompt_strap("OK", line, sizeof line) == MOTECH_OK && strcmp(line, "OK") == 0,
           "the words alone");
     check(UI_BindingReset(), "the factory binds return");

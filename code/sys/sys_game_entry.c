@@ -1972,7 +1972,7 @@ static void menu_poll_inputs(void) {
     const bool acted = menu_poll_actions(clicked);
     const bool accept_sent = (clicked & (1u << (unsigned)IN_MENU_CONFIRM)) != 0u || acted;
 
-    /* Press Any Button and the Netherscape intro move on at any keyboard, mouse or gamepad button press. */
+    /* Press Any Button, the Rumble Pak notice and the Netherscape intro move on at any keyboard, mouse or gamepad button press. */
     if (screen_accepts_any_button(asked, UI_ScreenTop(UI_LAYER_MENU), any_button, accept_sent))
         menu_send(MWUI_IN_ACCEPT, 0);
 }

@@ -14,7 +14,6 @@
 
 #include "../test_check.h"
 #include "../test_matrix.h"
-#include "ui/prompt_line.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
@@ -50,20 +49,6 @@ int UI_ScreenRegister(const UI_ScreenDef *def) {
  */
 void G_PauseSnapshot(PauseView *view) {
     *view = s_view;
-}
-
-static const char *s_input = MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK " KEY";
-static int s_input_status = MOTECH_OK;
-
-/**
- * The fake confirm line: the screen asks it at every read, and the test turns the input and the status between reads.
- * @param out Receives the line.
- * @param capacity Size of out.
- * @return The status the test set.
- */
-int prompt_press_confirm(char *out, size_t capacity) {
-    Test_Check(Com_Format(out, capacity, "%s%s", s_input_status == MOTECH_OK ? "PRESS THE " : "", s_input), "the text fits");
-    return s_input_status;
 }
 
 /**
@@ -156,7 +141,7 @@ static void collect_ids(const MwuiNode *node, int ids[MAX_IDS], int *count) {
  * @param node The subtree.
  */
 static void check_words(const UI_ScreenDef *def, const MwuiNode *node) {
-    if (node->text_key) {
+    if (node->text_key && node->text_key[0] != MWUI_LITERAL_PREFIX) {
         Test_Check(def->text(def->state, node->text_key) != nullptr, "every text key resolves");
     }
     if (node->value_key) {
@@ -392,8 +377,8 @@ static void rules_locked(void) {
                "the cheats page holds the four cheats and back apart from them, no code entry row");
 }
 
-/** Screen 25 is the cartridge's Rumble Pak notice in one menu panel: its five lines, a blank, its press the A button prompt
- * with the keycap of the confirm input, and no Back row. */
+/** Screen 25 is the cartridge's Rumble Pak notice in one menu panel: its five lines, a blank, the prompt of every notice and
+ * no Back row. */
 static void rumble_notice(void) {
     static const char *const lines[] = {"THIS GAME IS RUMBLE", "PAK COMPATIBLE.", "PLEASE INSERT YOUR",
                                         "RUMBLE PAK NOW IF", "YOU WISH TO PLAY WITH IT."};
@@ -416,23 +401,14 @@ static void rumble_notice(void) {
         Test_Check(root->children[i].kind == MWUI_LABEL && strcmp(def->text(def->state, root->children[i].text_key), lines[i]) == 0,
                    "a Rumble Pak line is the cartridge's own text");
     }
-    Test_Check(focus == PAUSE_ROW_NOTICE_START && find(root, PAUSE_ROW_NOTICE_START)->kind == MWUI_BUTTON &&
-                   strcmp(def->text(def->state, find(root, PAUSE_ROW_NOTICE_START)->text_key),
-                          "PRESS THE " MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK " KEY") == 0,
-               "the prompt shows the keycap of Player 1's confirm input and takes the focus");
-    const char *key = find(root, PAUSE_ROW_NOTICE_START)->text_key;
-    s_input = MWUI_CAP_MARK "cap/xbox_a" MWUI_CAP_MARK " BUTTON";
-    Test_Check(strcmp(def->text(def->state, key), "PRESS THE " MWUI_CAP_MARK "cap/xbox_a" MWUI_CAP_MARK " BUTTON") == 0,
-               "the same tree names a new input the next time it is drawn");
-    s_input = "NO KEY BOUND TO CONFIRM";
-    s_input_status = MOTECH_ERR_NOT_FOUND;
-    Test_Check(strcmp(def->text(def->state, key), "NO KEY BOUND TO CONFIRM") == 0,
-               "a keyboard with no confirm key says so");
-    s_input_status = MOTECH_ERR_INVALID;
-    Test_Check(def->text(def->state, key) == nullptr, "a failed read is a missing word, never a default");
-    s_input = MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK " KEY";
-    s_input_status = MOTECH_OK;
-    Test_Check(strcmp(def->text(def->state, root->children[7].text_key), "TO CONTINUE") == 0, "the prompt reads on to TO CONTINUE");
+    Test_Check(focus == PAUSE_ROW_NOTICE_START && root->children[6].id == PAUSE_ROW_NOTICE_START &&
+                   root->children[6].kind == MWUI_BUTTON && root->children[6].anywhere &&
+                   strcmp(root->children[6].text_key, "=PRESS ANY BUTTON") == 0,
+               "the prompt asks for any button and takes the focus");
+    Test_Check(root->children[7].kind == MWUI_LABEL && strcmp(root->children[7].text_key, "=TO CONTINUE") == 0,
+               "the prompt reads on to TO CONTINUE");
+    Test_Check(def->text(def->state, "rumble.press") == nullptr && def->text(def->state, "rumble.continue") == nullptr,
+               "no key of the prompt that named a button is left");
     Test_Check(def->text(def->state, "start.line0") == nullptr && def->text(def->state, "start.start") == nullptr,
                "the invented start notice words are gone");
 }

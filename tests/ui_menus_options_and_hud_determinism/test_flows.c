@@ -230,8 +230,8 @@ static void hash_config(Hash *h) {
 static void hash_prompts(Hash *h) {
     char line[PROMPT_LINE_BYTES];
     DET_POISON(line);
-    int status = prompt_press_confirm(line, sizeof line);
-    Test_Check(status == MOTECH_OK || status == MOTECH_ERR_NOT_FOUND, "the confirm line reads");
+    int status = prompt_confirm_cap(line, sizeof line);
+    Test_Check(status == MOTECH_OK || status == MOTECH_ERR_NOT_FOUND, "the confirm cap reads");
     hash_int(h, status);
     hash_str(h, line);
     DET_POISON(line);

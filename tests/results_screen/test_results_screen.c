@@ -198,25 +198,15 @@ int Setup_Prepare(void) {
     return MOTECH_OK;
 }
 
-/** What the fake confirm input answers. */
-static int s_input_status = MOTECH_OK;
-
 /**
- * The input Player 1 confirms with, as the arena page asks for it. A failed query writes nothing.
- * @param out Receives the keycap and its noun, or the plain words for no bound key.
+ * The fake strap, which shows its words alone.
+ * @param words The words.
+ * @param out Receives them.
  * @param capacity Room in out.
- * @return The status the test set.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for words that do not fit.
  */
 int prompt_strap(const char *words, char *out, size_t capacity) {
     return snprintf(out, capacity, "%s", words) < (int)capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
-}
-int prompt_confirm_input(char *out, size_t capacity) {
-    if (s_input_status == MOTECH_OK) {
-        Com_Text(out, capacity, "%s", MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY");
-    } else if (s_input_status == MOTECH_ERR_NOT_FOUND) {
-        Com_Text(out, capacity, "%s", "NO KEY BOUND");
-    }
-    return s_input_status;
 }
 
 /**

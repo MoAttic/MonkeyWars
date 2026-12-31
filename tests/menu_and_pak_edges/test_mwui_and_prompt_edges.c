@@ -253,9 +253,7 @@ static void audit_refuses_broken_numbers(void)
     Test_Check(mwui_theme_audit(&theme, NULL, 0) == 5, "a broken texel, pads, path and name are defects");
 }
 
-static const char k_enter_input[] = MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY";
-static const char k_enter_line[] = "PRESS THE " MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY";
-static const char k_unbound[] = "NO KEY BOUND TO CONFIRM";
+static const char k_enter_cap[] = MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK;
 
 typedef int (*LineFn)(char *out, size_t capacity);
 
@@ -284,16 +282,14 @@ static void bind_one(const char *key, int target)
     Test_Check(IN_KeymapAssignMenu(IN_Config(), key, target) == MOTECH_OK, "the key binds");
 }
 
-static void confirm_lines_fit_or_empty(void)
+static void confirm_cap_fits_or_empty(void)
 {
     bind_one("enter", IN_MENU_CONFIRM);
-    every_capacity(prompt_confirm_input, k_enter_input, MOTECH_OK);
-    every_capacity(prompt_press_confirm, k_enter_line, MOTECH_OK);
+    every_capacity(prompt_confirm_cap, k_enter_cap, MOTECH_OK);
     motech_config_unbind_all(IN_Config());
-    every_capacity(prompt_confirm_input, k_unbound, MOTECH_ERR_NOT_FOUND);
-    every_capacity(prompt_press_confirm, k_unbound, MOTECH_ERR_NOT_FOUND);
-    Test_Check(prompt_confirm_input(NULL, 0) == MOTECH_ERR_INVALID &&
-                   prompt_press_confirm(NULL, PROMPT_LINE_BYTES) == MOTECH_ERR_INVALID,
+    every_capacity(prompt_confirm_cap, "", MOTECH_ERR_NOT_FOUND);
+    Test_Check(prompt_confirm_cap(NULL, 0) == MOTECH_ERR_INVALID &&
+                   prompt_confirm_cap(NULL, PROMPT_LINE_BYTES) == MOTECH_ERR_INVALID,
                "no buffer is refused");
 }
 
@@ -307,9 +303,8 @@ static void pad_lines_fit(void)
                                MOTECH_OK,
                        "Player 1 takes a pad");
             char line[PROMPT_LINE_BYTES];
-            Test_Check(prompt_press_confirm(line, sizeof line) == MOTECH_OK, "every pad has a confirm line");
-            Test_Check(strncmp(line, "PRESS THE " MWUI_CAP_MARK "cap/", 15) == 0 && strstr(line, " BUTTON") != NULL,
-                       "a pad line names a button by its cap");
+            Test_Check(prompt_confirm_cap(line, sizeof line) == MOTECH_OK && strncmp(line, MWUI_CAP_MARK "cap/", 5) == 0,
+                       "every pad has a confirm cap");
             Test_Check(prompt_strap("OPTIONS", line, sizeof line) == MOTECH_OK &&
                            strncmp(line, "OPTIONS " MWUI_CAP_MARK "cap/", 13) == 0,
                        "every pad has a strap cap");
@@ -361,7 +356,7 @@ int main(void)
     Test_Check(InTest_Engine() != nullptr, "the test engine builds");
     const MoTechPluginInfo info = IN_Plugin();
     Test_Check(motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK, "the input plugin registers");
-    confirm_lines_fit_or_empty();
+    confirm_cap_fits_or_empty();
     pad_lines_fit();
     strap_takes_odd_words();
     IN_Shutdown();

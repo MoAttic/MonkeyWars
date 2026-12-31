@@ -13,6 +13,7 @@
 #include "ui/prompt_line.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/notice_page.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/trial_box.h"
 #include "ui/screens/trial_map.h"
@@ -417,27 +418,18 @@ static const MwuiNode *trials_build_quit(void *state, int *focus_id) {
 
 /* ---- the intro of a new climb of The Netherscape, owner 20057 ------------------------------------------------------- */
 
-/** One line of the intro, in the middle of the glass at the light of the Rumble Pak page. Its button is the prompt, which a
- * click anywhere presses. */
-#define INTRO_LINE(node_kind, row, words, y)                                                                            \
-    {.kind = (node_kind), .id = (row), .text_key = (words), .bare = 1, .caption = 1, .align = MWUI_ALIGN_CENTRE,        \
-     .anywhere = (node_kind) == MWUI_BUTTON, .cells = {98, (y), 171, 12}}
-
 /* The page the cartridge uses for its Rumble Pak notice: the console, its empty bays, the sentence and the prompt. */
 static const MwuiNode intro_left[] = {PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_CONSOLE_LEFT};
 static const MwuiNode intro_console[] = {PAGE_SETUP_CONSOLE(intro_left)};
 static const MwuiNode intro_bay[] = {PAGE_GAUNTLET_BAY};
 static const MwuiNode intro_words[] = {
     PAGE_WORDS("=THE NETHERSCAPE", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 106, 8, 160, 9),
-    INTRO_LINE(MWUI_LABEL, 0, "=FIGHT YOUR WAY TO ESCAPE", 65),
-    INTRO_LINE(MWUI_LABEL, 0, "=AN ENDLESS GAUNTLET OF", 78),
-    INTRO_LINE(MWUI_LABEL, 0, "=FRACTURED WORLDS.", 91),
-    INTRO_LINE(MWUI_BUTTON, TRIALS_ID_OK, "=PRESS ANY BUTTON", 143),
-    INTRO_LINE(MWUI_LABEL, 0, "=TO CONTINUE", 156),
+    NOTICE_LINE(0, "=A DIFFICULT CHALLENGE:"), NOTICE_LINE(1, "=AN ENDLESS CLIMB"),
+    NOTICE_LINE(2, "=THROUGH WORLDS LOST"), NOTICE_LINE(3, "=TO OBLIVION."), NOTICE_PROMPT(TRIALS_ID_OK),
 };
 static const MwuiNode intro_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(intro_console)},
                                        {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(intro_bay)},
-                                       {.kind = MWUI_PAGE, .grow = PAGE_MIDDLE_GROWS, MWUI_CHILDREN(intro_words)}};
+                                       {.kind = MWUI_PAGE, MWUI_CHILDREN(intro_words)}};
 static const MwuiNode intro_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(intro_pages));
 
 /**

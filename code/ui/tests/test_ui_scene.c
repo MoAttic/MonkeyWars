@@ -2183,17 +2183,13 @@ void G_SelectSnapshot(int owner, UI_SelectState *state)
     (void)state;
 }
 static int s_trial_fighters = 1; /* 2 for a two player trial */
+static int s_notice = PAUSE_NOTICE_TRIAL;
 
-/** The notice of a trial, with the fighters of its mission tree. */
+/** The notice before a match, which in a trial has the fighters of its mission tree. */
 void G_PauseSnapshot(PauseView *view)
 {
-    *view = (PauseView){.notice = PAUSE_NOTICE_TRIAL, .fighters = s_trial_fighters,
+    *view = (PauseView){.notice = s_notice, .fighters = s_trial_fighters,
                         .loadout = {{.badge = {205, 206}, .badges = 2}, {.badge = {207}, .badges = 1}}};
-}
-/** The words of the confirm line with no input plugin to name its key. */
-int prompt_press_confirm(char *out, size_t capacity)
-{
-    return snprintf(out, capacity, "PRESS") < (int)capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
 }
 int G_TrialsCatalog(TrialsCatalog *catalog)
 {
@@ -2621,6 +2617,71 @@ static void check_trial_bays(const UI_Assets *assets, const MoTechRendererApi *a
     }
     s_trial_fighters = 1;
     UI_SelectStateGet()->narrow_bays = false;
+    UI_ScreenReset();
+    UI_SceneClearAll();
+}
+
+/**
+ * Opens a notice, draws it in a window and finds its prompt, the one row it has.
+ * @param assets the assets
+ * @param api the renderer
+ * @param owner the screen
+ * @param id the row of its prompt
+ * @param w the width of the window
+ * @param h the height of the window
+ * @return the box of the prompt in pixels
+ */
+static MwuiRect prompt_of(const UI_Assets *assets, const MoTechRendererApi *api, int owner, int id, float w, float h)
+{
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "a notice opens");
+    for (int step = 0; step < 2 * STEPS_IN; ++step)
+        UI_SceneStep(MENU_STEP, nullptr);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "a notice draws");
+    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
+    MwuiRect prompt = {0};
+    int found = 0;
+    for (int i = 0; i < count; ++i) {
+        if (!rows[i].focusable)
+            continue;
+        prompt = (MwuiRect){rows[i].x0 * w, rows[i].y0 * h, rows[i].x1 * w, rows[i].y1 * h};
+        Test_Check(rows[i].id == id, "the prompt is the row of the notice");
+        ++found;
+    }
+    Test_Check(found == 1 && UI_SceneFocus(UI_LAYER_MENU) == id, "and the only one, with the focus on it");
+    return prompt;
+}
+
+/**
+ * Checks that the Rumble Pak notice and the intro of The Netherscape end with one prompt in one place, in the middle of the glass
+ * of every window, and that the notice of a trial keeps it in the middle of the glass its wider bays leave.
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_notice_prompts(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const float windows[][2] = {{640, 480}, {1440, 1080}, {1080, 1920}, {1920, 1080}, {3344, 2074}, {2560, 1080}};
+    for (size_t s = 0; s < sizeof windows / sizeof windows[0]; ++s) {
+        const float w = windows[s][0], h = windows[s][1];
+        const MwuiRect window = {0, 0, w, h};
+        const MwuiRect intro = prompt_of(assets, api, TRIALS_OWNER_INTRO, TRIALS_ID_OK, w, h);
+        s_notice = PAUSE_NOTICE_GAUNTLET;
+        const MwuiRect rumble = prompt_of(assets, api, PAUSE_SCREEN_START, PAUSE_ROW_NOTICE_START, w, h);
+        s_notice = PAUSE_NOTICE_TRIAL;
+        const MwuiRect trial = prompt_of(assets, api, PAUSE_SCREEN_START, PAUSE_ROW_NOTICE_START, w, h);
+        Test_Check(near(intro.x0, rumble.x0, 0.5f) && near(intro.y0, rumble.y0, 0.5f) && near(intro.x1, rumble.x1, 0.5f) &&
+                       near(intro.y1, rumble.y1, 0.5f),
+                   "both notices have their prompt in one place");
+        const float extra = (float)bay_extra_columns(w, h, &k_console_widen, k_console_widen.consoles, k_console_widen.extra);
+        const MwuiRect glass = mwui_square_box(window, &k_console_widen, (MwuiCells){90, 18, 187, 184}, MWUI_HOLD_SPAN);
+        const MwuiRect narrow = mwui_square_box(window, &k_console_widen, (MwuiCells){90 + extra, 18, 187 - extra, 184}, MWUI_HOLD_SPAN);
+        Test_Check(near(intro.x0 + intro.x1, glass.x0 + glass.x1, 1.0f), "in the middle of the glass");
+        Test_Check(near(trial.x0 + trial.x1, narrow.x0 + narrow.x1, 1.0f) && near(trial.y0, intro.y0, 0.5f),
+                   "and that of a trial in the middle of what its bays leave");
+    }
     UI_ScreenReset();
     UI_SceneClearAll();
 }
@@ -3870,6 +3931,7 @@ int main(void)
     check_registered_screens(assets, &api);
     check_strap_socket(assets, &api);
     check_trial_bays(assets, &api);
+    check_notice_prompts(assets, &api);
     check_wide_consoles(assets, &api);
     check_trial_box(assets, &api);
     check_title_prompt(assets, &api);

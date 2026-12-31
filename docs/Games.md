@@ -14,7 +14,7 @@ is no game by itself.
 | `turok3` | Turok 3: Shadow of Oblivion | save file |
 
 The Trials list holds THE ARENA, the campaign of *Turok: Rage Wars*, and THE NETHERSCAPE. No other game, mod or pack adds an
-entry. In 1.1 THE NETHERSCAPE is a greyed row that nobody can choose.
+entry. A player can choose either.
 
 A new climb of The Netherscape opens with its intro, one sentence on the page the cartridge uses for the Rumble Pak. Any
 button leads on to character select. Continue and the Trials of The Arena never show it.

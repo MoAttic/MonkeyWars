@@ -485,13 +485,14 @@ s32 Control_IsStartPressed(struct ControllerProfile *profile) {
 static bool s_flight;    /* the camera that opens a match is still in the air */
 static int s_flight_cuts; /* the times a press asked it to end */
 
-int Cinema_IsSequenceActive(void);
-int Cinema_IsSequenceActive(void) {
+/* Linker wraps: flow_stubs.c is shared with another test, which keeps its own idle flight. */
+int __wrap_Cinema_IsSequenceActive(void);
+int __wrap_Cinema_IsSequenceActive(void) {
     return s_flight ? 1 : 0;
 }
 
-void Cinema_RequestSequenceFade(void);
-void Cinema_RequestSequenceFade(void) {
+void __wrap_Cinema_RequestSequenceFade(void);
+void __wrap_Cinema_RequestSequenceFade(void) {
     s_flight_cuts++;
 }
 

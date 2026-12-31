@@ -47,6 +47,7 @@ size_t R_LevelLightWallsLeft(size_t *all) { return all ? *all = 0 : 0; }
 void R_ModelWeaponLight(void *out);
 void R_ModelWeaponLight(void *out) { (void)out; }
 QUIET(Cinema_EndSequence)
+QUIET(Cinema_RequestSequenceFade)
 QUIET(ClearDepthRect)
 QUIET(ClearFrameDirection)
 QUIET(CommitSessionInputs)
@@ -123,6 +124,7 @@ ZERO(CCinema_ProcessPendingTrack)
 ZERO(Cinema_GetPlaybackPauseState)
 ZERO(Cinema_GetSequenceRequest)
 ZERO(Cinema_HasSequenceResource)
+ZERO(Cinema_IsSequenceActive)
 ZERO(Cinema_IsSequenceInWindow)
 ZERO(Defs_ReadResourceWord)
 ZERO(G_MenuOpenCharacterSelect)

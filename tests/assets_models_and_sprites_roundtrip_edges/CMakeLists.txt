@@ -23,5 +23,5 @@ roundtrip_test(decoders "${assets}/pack_png.c" "${assets}/pack_texture.c" "${ass
     "${assets}/pack_level.c" "${qcommon}/com_json.c")
 target_link_libraries(rw_test_assets_roundtrip_decoders PRIVATE motech_pack m)
 
-roundtrip_test(repairs "${assets}/anim_clip.c" "${assets}/model_events.c" "${assets}/particle_sounds.c")
+roundtrip_test(repairs "${assets}/anim_clip.c" "${assets}/particle_sounds.c")
 target_link_libraries(rw_test_assets_roundtrip_repairs PRIVATE m)

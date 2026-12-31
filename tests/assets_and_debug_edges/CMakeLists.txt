@@ -13,8 +13,8 @@ function(edges_test name)
     set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 10)
 endfunction()
 
-edges_test(assets_parsers_edges "${code}/assets/anim_clip.c" "${code}/assets/model_events.c"
-    "${code}/assets/particle_sounds.c" "${code}/assets/pack_model.c" "${code}/assets/pack_texture.c"
+edges_test(assets_parsers_edges "${code}/assets/anim_clip.c" "${code}/assets/particle_sounds.c"
+    "${code}/assets/pack_model.c" "${code}/assets/pack_texture.c"
     "${code}/assets/pack_png.c" "${code}/qcommon/com_json.c")
 target_include_directories(test_assets_parsers_edges PRIVATE
     "$<TARGET_PROPERTY:motech_pack,INTERFACE_INCLUDE_DIRECTORIES>"

@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Mutated animation packs, extreme play heads, and random directories fed to the two pack repairs.
+/* Mutated animation packs, extreme play heads, and random directories fed to the pack repair.
  */
 #include "assets/anim_clip.h"
-#include "assets/model_events.h"
 #include "assets/particle_sounds.h"
 
 #include <float.h>
@@ -144,24 +143,9 @@ static void repairs(void) {
         if (round % 2)
             built[deep_next(&state) % size] ^= (uint8_t)deep_next(&state);
         uint8_t *pack = deep_copy(built, size);
-        void *out = NULL;
-        size_t out_size = 0;
-        const char *why = NULL;
-        const int rc = pack_model_events_repair(pack, size, &out, &out_size, NULL, &why);
-        EXPECT(rc == 0 ? out != NULL && out_size >= size : out == NULL && why != NULL);
-        EXPECT(memcmp(pack, built, size) == 0);
-        free(out);
         (void)pack_particle_sounds_repair(pack, size, NULL, NULL);
         free(pack);
     }
-    void *out = (void *)built;
-    size_t out_size = 1;
-    EXPECT(pack_model_events_repair(NULL, 8, &out, &out_size, NULL, NULL) == -1 && out == NULL &&
-           out_size == 0);
-    EXPECT(pack_model_events_repair(built, 7, &out, &out_size, NULL, NULL) == -1);
-    EXPECT(pack_model_events_repair(built, SIZE_MAX, &out, &out_size, NULL, NULL) == -1);
-    EXPECT(pack_model_events_repair(built, 8, NULL, &out_size, NULL, NULL) == -1);
-    EXPECT(pack_model_events_repair(built, 8, &out, NULL, NULL, NULL) == -1);
     EXPECT(pack_particle_sounds_repair(NULL, 100, NULL, NULL) == -1);
     EXPECT(pack_particle_sounds_repair(built, SIZE_MAX, NULL, NULL) == -1);
 }

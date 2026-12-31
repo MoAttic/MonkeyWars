@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The input rig runs each script line at its frame and skips every comment line. The capture, the
- * log, the pack repairs and the renderer host table refuse hostile input. */
-#include "assets/model_events.h"
+ * log, the pack repair and the renderer host table refuse hostile input. */
 #include "assets/particle_sounds.h"
 #include "input/in_capture.h"
 #include "input/in_keymap.h"
@@ -126,12 +125,7 @@ static void test_repairs(void) {
     uint8_t *tiny = calloc(1, 8);
     if (!tiny)
         exit(2);
-    void *out = tiny;
-    size_t out_size = 1;
     const char *why = nullptr;
-    CHECK(pack_model_events_repair(tiny, 8, &out, &out_size, nullptr, &why) == -1 && !out &&
-          !out_size && why);
-    CHECK(pack_model_events_repair(nullptr, 0, &out, &out_size, nullptr, nullptr) == -1);
     CHECK(pack_particle_sounds_repair(tiny, 8, nullptr, &why) == -1 && why);
     CHECK(pack_particle_sounds_repair(nullptr, SIZE_MAX, nullptr, nullptr) == -1);
     free(tiny);

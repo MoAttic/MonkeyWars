@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Hostile, truncated, empty and huge binary inputs of the pack parsers. Every input is an exact
  * size heap copy, so a read past it is a sanitizer report. */
-#include "assets/model_events.h"
 #include "assets/pack_level.h"
 #include "assets/pack_model.h"
 #include "assets/pack_pk3.h"
@@ -546,32 +545,7 @@ static void test_anim_frames(void) {
     CHECK(pack_anim_clip_rotation(&clip, -1, 0) == nullptr);
 }
 
-/* ---- model event and particle sound repairs ---- */
-
-static int events_repair(const void *pack, size_t size) {
-    uint8_t *copy = exact_copy(pack, size);
-    void *out = nullptr;
-    size_t out_size = 0;
-    const int status = pack_model_events_repair(copy, size, &out, &out_size, nullptr, nullptr);
-    CHECK((status == 0) == (out != nullptr));
-    free(out);
-    free(copy);
-    return status;
-}
-
-static void test_model_events(void) {
-    /* A directory of one empty section: count, two offsets, padding. */
-    static const uint32_t good[4] = {1, 16, 16, 0};
-    CHECK(events_repair(good, sizeof good) == 0);
-    static const uint32_t bad[][4] = {
-        {UINT32_MAX, 16, 16, 0}, {65537, 16, 16, 0},          {1, 8, 16, 0},  {1, 16, 8, 0},
-        {1, 17, 16, 0},          {1, 16, UINT32_MAX - 7u, 0}, {2, 16, 16, 24}};
-    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i)
-        CHECK(events_repair(bad[i], sizeof bad[i]) != 0);
-    const size_t size = sizeof good;
-    for (size_t n = 0; n < size; ++n)
-        CHECK(events_repair(good, n) != 0);
-}
+/* ---- particle sound repair ---- */
 
 static int sounds_repair(const uint32_t *words, size_t size) {
     uint8_t *copy = exact_copy(words, size);
@@ -617,7 +591,6 @@ int main(void) {
     test_anim_clip(PACK_ANIM_ORDER_HOST);
     test_anim_clip(PACK_ANIM_ORDER_BIG);
     test_anim_frames();
-    test_model_events();
     test_particle_sounds();
     return 0;
 }

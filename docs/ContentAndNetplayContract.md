@@ -1,7 +1,8 @@
 # Content and netplay contract
 
 This page fixes what lies where in the user folder, which numbers name a build, and how two players find out whether they
-can share a match. The network play that will use it comes after 1.1. A server join and a recorded match use the same check.
+can share a match. The console commands `net_host` and
+`net_connect` and the `monkeywars_server` program use it. The network beta comes after 1.1. A server join and a recorded match use the same check.
 
 ## The user folder
 

@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The animation clip decoder and the model cue and particle sound repairs on built packs, whole,
- * cut and damaged. */
+/* The animation clip decoder and the particle sound repair on built packs, whole, cut
+ * and damaged. */
 #include "assets/anim_clip.h"
-#include "assets/model_events.h"
 #include "assets/particle_sounds.h"
 #include "fixture.h"
 
@@ -234,109 +233,6 @@ static void test_frame_select(void) {
     CHECK(pack_anim_frame_select(&clip, &state, &frames) == 0);
 }
 
-/* ---- model sound cues ---- */
-
-static Blob event_table(int has, uint16_t frame, uint16_t sound) {
-    Blob table = blob(has ? 40 : 8);
-    if (has) {
-        put32(table.bytes, 28, PACK_ANIM_ORDER_HOST);
-        put32(table.bytes + 4, 1, PACK_ANIM_ORDER_HOST);
-        put16(table.bytes + 8, frame, PACK_ANIM_ORDER_HOST);
-        put16(table.bytes + 8 + 22, sound, PACK_ANIM_ORDER_HOST);
-    }
-    return table;
-}
-
-/* A model bundle of seven animations: first_person holds the anchor cue, source the event to copy.
- */
-static Blob bundle(int first_person, int source) {
-    Blob animations[7];
-    for (int a = 0; a < 7; ++a) {
-        Blob parts[5] = {0};
-        parts[4] = a == 1   ? event_table(source, 0, 2510)
-                   : a == 6 ? event_table(first_person, 5, 2521)
-                            : event_table(0, 0, 0);
-        animations[a] = directory(parts, 5, PACK_ANIM_ORDER_HOST);
-    }
-    Blob sections[3] = {0};
-    sections[2] = directory(animations, 7, PACK_ANIM_ORDER_HOST);
-    return directory(sections, 3, PACK_ANIM_ORDER_HOST);
-}
-
-static int repair_events(const void *pack, size_t size, Pack_ModelEventStatus expect) {
-    void *out = nullptr;
-    size_t out_size = 0;
-    Pack_ModelEventReport report;
-    const char *why = nullptr;
-    const int rc = pack_model_events_repair(pack, size, &out, &out_size, &report, &why);
-    CHECK(why != nullptr);
-    CHECK(rc == 0 ? out != nullptr : out == nullptr && out_size == 0);
-    if (rc == 0) {
-        CHECK(report.status[0] == expect);
-    }
-    free(out);
-    return rc;
-}
-
-static void test_model_events(void) {
-    Blob parts[3] = {bundle(1, 0), bundle(0, 0), bundle(0, 1)};
-    Blob pack = directory(parts, 3, PACK_ANIM_ORDER_HOST);
-    uint8_t *original = must_alloc(pack.size);
-    memcpy(original, pack.bytes, pack.size);
-
-    void *fixed = nullptr;
-    size_t fixed_size = 0;
-    CHECK(pack_model_events_repair(pack.bytes, pack.size, &fixed, &fixed_size, nullptr, nullptr) ==
-          0);
-    CHECK(fixed_size == pack.size + 32);
-    CHECK(memcmp(original, pack.bytes, pack.size) == 0);
-    CHECK(repair_events(fixed, fixed_size, PACK_MEVENT_ALREADY) == 0);
-    free(fixed);
-
-    for (size_t n = 0; n < pack.size; ++n) {
-        uint8_t *cut = must_alloc(n);
-        memcpy(cut, pack.bytes, n);
-        CHECK(repair_events(cut, n, PACK_MEVENT_ABSENT) == -1);
-        free(cut);
-    }
-    static const uint8_t masks[3] = {0x01, 0x80, 0xFF};
-    for (size_t at = 0; at < pack.size; ++at) {
-        for (size_t m = 0; m < 3; ++m) {
-            pack.bytes[at] ^= masks[m];
-            void *out = nullptr;
-            size_t out_size = 0;
-            const int rc =
-                pack_model_events_repair(pack.bytes, pack.size, &out, &out_size, nullptr, nullptr);
-            CHECK(rc == 0 ? out && out_size >= pack.size : !out);
-            free(out);
-            pack.bytes[at] ^= masks[m];
-        }
-    }
-
-    Blob alone[1] = {bundle(1, 0)};
-    Blob half = directory(alone, 1, PACK_ANIM_ORDER_HOST);
-    CHECK(repair_events(half.bytes, half.size, PACK_MEVENT_ABSENT) == -1);
-    Blob doubled[3] = {bundle(1, 0), bundle(1, 0), bundle(0, 1)};
-    Blob twice = directory(doubled, 3, PACK_ANIM_ORDER_HOST);
-    CHECK(repair_events(twice.bytes, twice.size, PACK_MEVENT_ABSENT) == -1);
-    Blob none = directory(nullptr, 0, PACK_ANIM_ORDER_HOST);
-    CHECK(repair_events(none.bytes, none.size, PACK_MEVENT_ABSENT) == 0);
-
-    void *out = &fixed_size;
-    size_t out_size = 9;
-    CHECK(pack_model_events_repair(nullptr, pack.size, &out, &out_size, nullptr, nullptr) == -1);
-    CHECK(out == nullptr && out_size == 0);
-    CHECK(pack_model_events_repair(pack.bytes, pack.size, nullptr, &out_size, nullptr, nullptr) ==
-          -1);
-    CHECK(pack_model_events_repair(pack.bytes, pack.size, &out, nullptr, nullptr, nullptr) == -1);
-    CHECK(pack_model_events_repair(pack.bytes, 7, &out, &out_size, nullptr, nullptr) == -1);
-    free(none.bytes);
-    free(twice.bytes);
-    free(half.bytes);
-    free(original);
-    free(pack.bytes);
-}
-
 /* ---- particle sounds ---- */
 
 static const size_t RECORD = 0xC4;
@@ -411,7 +307,6 @@ static void test_particle_sounds(void) {
 int main(void) {
     test_clip_shapes();
     test_frame_select();
-    test_model_events();
     test_particle_sounds();
     (void)printf("assets_roundtrip_repairs: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

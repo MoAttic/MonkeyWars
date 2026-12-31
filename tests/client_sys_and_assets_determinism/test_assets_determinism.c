@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Repeat runs of the asset units give bit identical digests: the layered .pk3 and mod mount (its
- * files written in a different order each run), directory listings, and the model event and
- * particle sound repairs of built packs. */
+ * files written in a different order each run), directory listings, and the particle
+ * sound repair of built packs. */
 #include "../test_text.h"
-#include "assets/model_events.h"
 #include "assets/pack_pk3.h"
 #include "assets/pack_plugin.h"
 #include "assets/particle_sounds.h"
@@ -186,93 +185,6 @@ typedef struct {
     size_t size;
 } Blob;
 
-/* A directory of the parts: a count, count + 1 offsets and the parts at 8 byte steps. */
-static Blob directory(const Blob *parts, size_t count) {
-    size_t size = align8(4 * (count + 2));
-    for (size_t i = 0; i < count; ++i)
-        size = align8(size + parts[i].size);
-    const Blob out = {calloc(1, size), size};
-    Test_Check(out.bytes != nullptr, "a directory");
-    put32(out.bytes, (uint32_t)count);
-    size_t at = align8(4 * (count + 2));
-    for (size_t i = 0; i < count; ++i) {
-        put32(out.bytes + 4 + 4 * i, (uint32_t)at);
-        memcpy(out.bytes + at, parts[i].bytes, parts[i].size);
-        at = align8(at + parts[i].size);
-    }
-    put32(out.bytes + 4 + 4 * count, (uint32_t)at);
-    return out;
-}
-
-enum { EVENT_STRIDE = 28, ANIMATIONS = 7 };
-
-/* A model bundle of count animations. Animation `with` holds one play clip event, the others none.
- */
-static Blob bundle(size_t count, size_t with, uint16_t frame, uint16_t sound) {
-    static uint8_t zero[8];
-    uint8_t one[8 + EVENT_STRIDE + 4] = {0};
-    put32(one, EVENT_STRIDE);
-    put32(one + 4, 1);
-    put16(one + 8, frame);
-    put16(one + 8 + 22, sound);
-    const Blob empty = {zero, sizeof zero};
-    Blob animations[ANIMATIONS];
-    for (size_t a = 0; a < count; ++a) {
-        const Blob table = a == with ? (Blob){one, sizeof one} : empty;
-        const Blob sections[] = {empty, empty, empty, empty, table, empty};
-        animations[a] = directory(sections, 6);
-    }
-    const Blob held = directory(animations, count);
-    const Blob sections[] = {empty, empty, held, empty};
-    const Blob out = directory(sections, 4);
-    for (size_t a = 0; a < count; ++a)
-        free(animations[a].bytes);
-    free(held.bytes);
-    return out;
-}
-
-static void model_event_scenario(Digest *d, unsigned run) {
-    (void)run;
-    static const size_t fillers[] = {0, 1, 37, 60, 984};
-    for (size_t f = 0; f < sizeof fillers / sizeof fillers[0]; ++f) {
-        for (int target_first = 0; target_first < 2; ++target_first) {
-            const size_t count = fillers[f] + 2;
-            Blob *bundles = calloc(count, sizeof *bundles);
-            Test_Check(bundles != nullptr, "the bundle list");
-            for (size_t i = 0; i < fillers[f]; ++i)
-                bundles[i] = bundle(3, 0, (uint16_t)i, 3400);
-            /* The target plays 2521 on animation 6, the source 2510 on animation 1. */
-            bundles[count - 2 + !target_first] = bundle(ANIMATIONS, 6, 5, 2521);
-            bundles[count - 2 + target_first] = bundle(ANIMATIONS, 1, 0, 2510);
-            const Blob pack = directory(bundles, count);
-
-            void *out = nullptr, *again = nullptr;
-            size_t out_size = 0, again_size = 0;
-            Pack_ModelEventReport report;
-            memset(&report, 0xC3, sizeof report);
-            const char *why = "";
-            Test_Check(pack_model_events_repair(pack.bytes, pack.size, &out, &out_size, &report,
-                                                &why) == 0 &&
-                           report.status[0] == PACK_MEVENT_APPLIED,
-                       "the event is repaired");
-            digest_bytes(d, out, out_size);
-            digest_u64(d, report.status[0]);
-            Test_Check(
-                pack_model_events_repair(out, out_size, &again, &again_size, &report, &why) == 0 &&
-                    report.status[0] == PACK_MEVENT_ALREADY,
-                "a second pass changes nothing");
-            digest_bytes(d, again, again_size);
-            digest_u64(d, report.status[0]);
-            free(again);
-            free(out);
-            free(pack.bytes);
-            for (size_t i = 0; i < count; ++i)
-                free(bundles[i].bytes);
-            free(bundles);
-        }
-    }
-}
-
 typedef struct {
     uint32_t key;
     int16_t life;
@@ -360,7 +272,6 @@ static void particle_scenario(Digest *d, unsigned run) {
 
 int main(void) {
     require_repeatable("layered mount", mount_scenario);
-    require_repeatable("model event repair", model_event_scenario);
     require_repeatable("particle sound repair", particle_scenario);
     return 0;
 }

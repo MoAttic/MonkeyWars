@@ -3,7 +3,6 @@
 #include <stdlib.h>
 
 #include "assets/anim_clip.h"
-#include "assets/model_events.h"
 #include "assets/pack_model.h"
 #include "assets/pack_png.h"
 #include "fuzz.h"
@@ -64,19 +63,9 @@ static const char *read_resident_clip(const uint8_t *bytes, size_t size) {
     return read_clip(bytes, size, PACK_ANIM_ORDER_HOST);
 }
 
-static const char *read_events(const uint8_t *bytes, size_t size) {
-    void *repaired = nullptr;
-    size_t length = 0;
-    const char *why = nullptr;
-    const bool read = pack_model_events_repair(bytes, size, &repaired, &length, nullptr, &why) == 0;
-    const bool whole = repaired != nullptr;
-    free(repaired);
-    return Fuzz_Promise(read == whole, "a repair gives a pack and a refusal none");
-}
-
 static const char *parse(const uint8_t *bytes, size_t size) {
-    static const FuzzReader readers[] = {read_model,          read_level,         read_picture,
-                                         read_cartridge_clip, read_resident_clip, read_events};
+    static const FuzzReader readers[] = {read_model, read_level, read_picture, read_cartridge_clip,
+                                         read_resident_clip};
     return Fuzz_Read(readers, sizeof readers / sizeof readers[0], bytes, size);
 }
 

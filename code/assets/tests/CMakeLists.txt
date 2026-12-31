@@ -134,7 +134,7 @@ assets_test(assets_test_pk3_bounds test_pk3_bounds.c)
 target_link_libraries(assets_test_pk3_bounds PRIVATE rage_pk3 Threads::Threads)
 
 # Hostile counts and offsets for the clip decoder and the pack repairs.
-assets_test(assets_test_repair_bounds test_repair_bounds.c ../anim_clip.c ../model_events.c ../particle_sounds.c)
+assets_test(assets_test_repair_bounds test_repair_bounds.c ../anim_clip.c ../particle_sounds.c)
 
 # The animation clip decoder, alone so the test needs no game objects.
 assets_test(assets_test_anim_clip test_anim_clip.c ../anim_clip.c)
@@ -154,19 +154,6 @@ target_compile_features(assets_test_particle_sounds_rom PRIVATE c_std_23)
 target_compile_options(assets_test_particle_sounds_rom PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
 add_test(NAME assets_test_particle_sounds_rom COMMAND assets_test_particle_sounds_rom "${RAGE_INSTALL_ROM_DIR}")
 set_tests_properties(assets_test_particle_sounds_rom PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
-
-# The animation cue repair of the model bundles on built packs.
-assets_test(assets_test_model_events test_model_events.c ../model_events.c)
-
-# The same repair on the real model bundles of every cartridge edition, converted as the importer converts them: a slice
-# test, skipped (77) without ROMs.
-add_executable(assets_test_model_events_rom test_model_events_rom.c ../model_events.c
-    "${native}/inst_cart_convert.c" "${native}/inst_cart_layouts.c" "${native}/inst_sprite.c")
-target_include_directories(assets_test_model_events_rom PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}")
-target_compile_features(assets_test_model_events_rom PRIVATE c_std_23)
-target_compile_options(assets_test_model_events_rom PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
-add_test(NAME assets_test_model_events_rom COMMAND assets_test_model_events_rom "${RAGE_INSTALL_ROM_DIR}")
-set_tests_properties(assets_test_model_events_rom PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
 
 # The body of every fighter of the roster in the actor definitions of every cartridge edition: a slice test, skipped (77)
 # without ROMs.

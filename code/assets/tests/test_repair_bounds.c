@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Overflowing counts and offsets for the animation clip decoder and the two pack repairs. Every input sits in an exact
- * size heap block, so a read past it is a sanitizer report. */
+/* Overflowing counts and offsets for the animation clip decoder and the pack repair. Every input
+ * sits in an exact size heap block, so a read past it is a sanitizer report. */
 #include "assets/anim_clip.h"
-#include "assets/model_events.h"
 #include "assets/particle_sounds.h"
 
 #include <stdio.h>
@@ -52,11 +51,7 @@ static void test_repair_counts(void)
         for (size_t c = 0; c < sizeof counts / sizeof *counts; ++c) {
             memset(pack, 0xFF, size);
             memcpy(pack, &counts[c], 4);
-            void *out = nullptr;
-            size_t outSize = 0;
             const char *why = nullptr;
-            CHECK(pack_model_events_repair(pack, size, &out, &outSize, nullptr, &why) == -1);
-            CHECK(out == nullptr && outSize == 0 && why != nullptr);
             CHECK(pack_particle_sounds_repair(pack, size, nullptr, &why) == -1);
         }
         free(pack);

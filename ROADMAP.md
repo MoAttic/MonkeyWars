@@ -53,11 +53,14 @@ The 1.1 cycle retires all remaining console hardware shims, replaces legacy bina
 - Delete boot time PNG to cartridge binary re-packing and delete all runtime cartridge texture decoding so the renderer uploads standard PNG and RGBA assets directly.
 - Retire console controller translation for direct native input while keeping console references strictly to genuine game features (Frag Tag Bug, Censored Models, Flyover Running, Controller Pak, Rumble Pak, Expansion Pak, 3 point texture filtering, Weapon Detail, and the one time ROM importer).
 
+#### Shipped in 1.1 ahead of Phase 6
+- **Real Dynamic Shadows:** Fighters, props and pickups cast shadows at three quality levels.
+- **Bot AI:** Bots spread over crowded arenas, free themselves when stuck and keep a loaded weapon.
+- **Layered Packs:** Packs and mods layer over the game files and bring characters and achievements.
+
 #### Phase 6: Pure Native Engine (Post-1.1 and Future Milestones)
 - Retire fixed 8 MiB RDRAM and TLB arena constraints, and eliminate cosmetic renames or generic `native_` filler prefixes in favor of clean subsystem boundaries (`R_`, `S_`, `IN_`, `UI_`, `Sys_`, `Com_`, `FS_`, `Pack_`).
 - Continue gradual cleanup of remaining decompilation cruft into clean, readable, unit tested C modules linked back to [RageWarsDecomp](https://github.com/MoAttic/RageWarsDecomp).
-- **Real Dynamic Shadows:** Geometric shadow maps for level lights, muzzle flashes, explosions, lava, and first person weapons with Off, Low, and High tiers.
-- **Enhanced Bot AI:** Mode aware team and arena behavior, weapon selection hysteresis, and melee reach tuning.
-- **Layered Pack VFS and Registries:** Mod override layering for maps, textures, audio, and declarative weapon, arena, character, and mode registries.
 - **Sandboxed Mod VM:** Safe runtime for custom gameplay logic, mutators, weapons, and community modes.
-- **Online Multiplayer:** UDP listen and dedicated servers with input prediction, rollback netcode, state snapshots, and an in game server browser.
+- **Online Multiplayer:** A menu, rollback netcode and an in game server browser. Console matches, input prediction, state snapshots and the dedicated server are already in the source.
+- **Full Mod Release (1.2):** Pack arenas and pack weapons.

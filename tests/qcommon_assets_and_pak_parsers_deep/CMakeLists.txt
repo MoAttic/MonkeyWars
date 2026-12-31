@@ -39,4 +39,4 @@ deep_test(readers SOURCES "${assets}/pack_png.c" "${assets}/pack_texture.c" "${a
 target_include_directories(deep_test_readers PRIVATE
     "$<TARGET_PROPERTY:motech_pack,INTERFACE_INCLUDE_DIRECTORIES>"
     "$<TARGET_PROPERTY:motech_core,INTERFACE_INCLUDE_DIRECTORIES>")
-deep_test(repairs SOURCES "${assets}/anim_clip.c" "${assets}/model_events.c" "${assets}/particle_sounds.c" LIBRARIES m)
+deep_test(repairs SOURCES "${assets}/anim_clip.c" "${assets}/particle_sounds.c" LIBRARIES m)

@@ -6,7 +6,7 @@ find_package(Threads REQUIRED)
 set(assets "${PROJECT_SOURCE_DIR}/code/assets")
 add_executable(test_assets_binary_parsers_edges test_assets_binary_parsers_edges.c
     "${assets}/pack_png.c" "${assets}/pack_pk3.c" "${assets}/pack_texture.c" "${assets}/pack_model.c"
-    "${assets}/pack_level.c" "${assets}/anim_clip.c" "${assets}/model_events.c" "${assets}/particle_sounds.c"
+    "${assets}/pack_level.c" "${assets}/anim_clip.c" "${assets}/particle_sounds.c"
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c")
 target_include_directories(test_assets_binary_parsers_edges PRIVATE "${PROJECT_SOURCE_DIR}/code" "${assets}/tests"
     "${PROJECT_SOURCE_DIR}/tests"

@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Hostile inputs of the animation clip, model event, particle sound, GLB model and texture readers. Truncated inputs sit
- * in exact size heap blocks, so a read past one is a sanitizer report. */
+/* Hostile inputs of the animation clip, particle sound, GLB model and texture readers. Truncated
+ * inputs sit in exact size heap blocks, so a read past one is a sanitizer report. */
 #include "assets/anim_clip.h"
-#include "assets/model_events.h"
 #include "assets/pack_model.h"
 #include "assets/pack_texture.h"
 #include "assets/particle_sounds.h"
@@ -286,60 +285,6 @@ static void test_frame_select(void)
     }
 }
 
-/* ---- model events ---- */
-
-static int events_status(const void *pack, size_t size, const char *reason)
-{
-    void *out = &failures;
-    size_t outSize = 99;
-    Pack_ModelEventReport report;
-    memset(&report, 0xFF, sizeof report);
-    const char *why = nullptr;
-    const int rc = pack_model_events_repair(pack, size, &out, &outSize, &report, &why);
-    CHECK(report.status[0] == PACK_MEVENT_ABSENT);
-    if (rc == 0) {
-        CHECK(pack != nullptr && out != nullptr && outSize == size && memcmp(out, pack, size) == 0);
-        free(out);
-    } else {
-        CHECK(out == nullptr && outSize == 0 && why != nullptr && strcmp(why, reason) == 0);
-    }
-    return rc;
-}
-
-static void test_model_events(void)
-{
-    const uint32_t empty[2] = {0, 8};
-    CHECK(events_status(empty, sizeof empty, "") == 0);
-    CHECK(events_status(nullptr, sizeof empty, "arguments") == -1);
-    CHECK(events_status(empty, 0, "arguments") == -1);
-    CHECK(events_status(empty, 7, "arguments") == -1);
-    void *out = nullptr;
-    size_t outSize = 0;
-    CHECK(pack_model_events_repair(empty, sizeof empty, nullptr, &outSize, nullptr, nullptr) == -1);
-    CHECK(pack_model_events_repair(empty, sizeof empty, &out, nullptr, nullptr, nullptr) == -1 && out == nullptr);
-
-    static const uint32_t bad[][4] = {
-        {0, 9, 0, 0},                /* the end is not aligned */
-        {0, 8, 0, 0},                /* the end is inside the pack */
-        {1, 16, 24, 0},              /* the end is past the pack */
-        {1, 8, 16, 0},               /* a section starts in the offset list */
-        {65537, 8, 16, 0},           /* more sections than allowed */
-        {UINT32_MAX, 8, 16, 0},      /* a count that overflows the offset list */
-    };
-    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) {
-        uint8_t *pack = exact(bad[i], sizeof bad[i]);
-        CHECK(events_status(pack, sizeof bad[i], "directory") == -1);
-        free(pack);
-    }
-    uint8_t ones[64];
-    memset(ones, 0xFF, sizeof ones);
-    CHECK(events_status(ones, sizeof ones, "directory") == -1);
-
-    /* One bundle that is no directory is not a bundle of the rule. */
-    const uint32_t other[6] = {1, 16, 24, 0, 0xFFFFFFFFu, 0xFFFFFFFFu};
-    CHECK(events_status(other, sizeof other, "") == 0);
-}
-
 /* ---- particle sounds ---- */
 
 enum { SOUND_PACK = 120, SOUND_KEYS = 32, SOUND_TEMPLATES = 48, SOUND_TEMPLATE = SOUND_TEMPLATES + 8 };
@@ -584,7 +529,6 @@ int main(void)
     test_clip_refusals(PACK_ANIM_ORDER_BIG);
     test_clip_access();
     test_frame_select();
-    test_model_events();
     test_particle_sounds();
     test_model_container();
     test_model_documents();

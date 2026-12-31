@@ -1575,6 +1575,7 @@ static void test_still_platform(void) {
     fixture_init(&f);
     f.model.part_count = 1;
     f.parts[0].index_count = 6;
+    f.model.bone_count = 0; /* a piece of a level has no bones, and a model with some is always lit as a body */
     const R_ModelHandle model = R_ModelRegister(&f.model);
     Pack_LightProfile profile = {0};
     profile.level.exposure = profile.level.ceiling = 1.0f;

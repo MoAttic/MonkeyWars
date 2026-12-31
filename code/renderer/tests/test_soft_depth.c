@@ -96,8 +96,8 @@ static void check_share(void) {
     Test_Check(fabsf(soft_share(500.0f + 0.5f * R_SOFT_SMOKE, 500.0f, per_unit) - 0.5f) < 1e-3f, "half shows half way");
     /* A slanted wall cuts a puff that faces the eye: a pixel of the picture steps a centimetre nearer to the wall. */
     float last = 1.0f;
-    for (float gap = METRE; gap > -METRE; gap -= 0.01f * METRE) {
-        const float share = soft_share(500.0f + gap, 500.0f, per_unit);
+    for (int centimetre = 100; centimetre >= -100; --centimetre) {
+        const float share = soft_share(500.0f + 0.01f * METRE * (float)centimetre, 500.0f, per_unit);
         Test_Check(share <= last && last - share < 0.025f, "no line where a wall cuts a puff");
         last = share;
     }

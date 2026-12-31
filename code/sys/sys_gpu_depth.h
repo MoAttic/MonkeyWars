@@ -66,21 +66,24 @@ static inline bool Sys_GpuBatchSolid(const R_DrawState *state) { return state->d
 /**
  * Writes the fade of a soft draw into the material block: one over its range, then what turns a stored depth into a view
  * distance. The clip depth of a perspective is bend * w + shift for every point, however the eye turns or moves, so the stored
- * depth is bend + shift / w. A projection without a perspective, or a viewport
- * of one depth, holds no view distance, and nothing fades under it.
+ * depth is bend + shift / w. A projection without a perspective, or a viewport of one depth, holds no view distance, and nothing
+ * fades under it.
  * @param out The four floats, zero before.
  * @param pass The pass.
  * @param range The range of the fade in world units, 0 for none.
  */
 static inline void Sys_GpuSoftUniforms(float *out, const R_Pass *pass, float range) {
     const float *m = pass->projection.matrix;
-    const double turned = (double)m[2] * m[3] + (double)m[6] * m[7] + (double)m[10] * m[11];
-    const double length = (double)m[3] * m[3] + (double)m[7] * m[7] + (double)m[11] * m[11];
-    const double low = pass->viewport.enabled ? pass->viewport.min_depth : 0.0;
-    const double high = pass->viewport.enabled ? pass->viewport.max_depth : 1.0;
+    double turned = 0.0, length = 0.0;
+    for (size_t k = 0; k < 12; k += 4) {
+        turned += (double)m[k + 2] * (double)m[k + 3];
+        length += (double)m[k + 3] * (double)m[k + 3];
+    }
+    const double low = pass->viewport.enabled ? (double)pass->viewport.min_depth : 0.0;
+    const double high = pass->viewport.enabled ? (double)pass->viewport.max_depth : 1.0;
     if (!(range > 0.0f) || !(length > 0.0) || !(high > low))
         return;
-    const double bend = turned / length, shift = m[14] - bend * m[15];
+    const double bend = turned / length, shift = (double)m[14] - bend * (double)m[15];
     out[0] = 1.0f / range;
     out[1] = (float)(low + (high - low) * bend);
     out[2] = (float)((high - low) * shift);

@@ -2497,7 +2497,8 @@ static MoTechVec3 way_between(MoTechVec3 from, MoTechVec3 to, float share) {
  * @return The aim between them. A sun has no distance, so the other side gives it.
  */
 static ShadowAim aim_between(const ShadowAim *from, const ShadowAim *to, float share) {
-    const float near_end = from->far > 0.0f ? from->far : to->far, far_end = to->far > 0.0f ? to->far : from->far;
+    const float near_end = from->far > 0.0f ? from->far : to->far;
+    const float far_end = to->far > 0.0f ? to->far : from->far;
     return (ShadowAim){.way = way_between(from->way, to->way, share),
                        .far = near_end + (far_end - near_end) * share,
                        .size = from->size + (to->size - from->size) * share,

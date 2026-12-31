@@ -1,6 +1,6 @@
-# The generator of The Catacombs
+# The generator of The Netherscape
 
-The Catacombs is a climb without end. `code/trials/trials_endless.c` makes its pages from a seed, and
+The Netherscape is a climb without end. `code/trials/trials_endless.c` makes its pages from a seed, and
 `code/trials/tests/endless_vectors.json` holds nine of them for the test. A change of any draw of a page raises
 `TRIALS_GENERATOR`, and a saved climb of another version ends. `trials_test_endless write` prints a new document.
 

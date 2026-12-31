@@ -1286,7 +1286,7 @@ static void check_pack_modes(void) {
 }
 
 /** The places of the two Trials in the list, which the pack of this test does not lengthen. */
-enum { TRIAL_ARENA, TRIAL_CATACOMBS, TRIALS };
+enum { TRIAL_ARENA, TRIAL_NETHERSCAPE, TRIALS };
 
 /** Chooses a Trial from the list and starts it with its players, the second of them a bot when asked. The list refuses a disabled
  * Trial, which is then taken behind its row. */
@@ -1407,15 +1407,15 @@ static void check_trials_bot(void) {
     Equip_EndSelection();
 }
 
-/** The Catacombs take any fighter, and the last confirm starts the run on its map with no loadout page between. */
-static void check_catacombs(void) {
+/** The Netherscape takes any fighter, and the last confirm starts the run on its map with no loadout page between. */
+static void check_netherscape(void) {
     for (int players = 1; players <= 2; players++) {
-        open_trial(TRIAL_CATACOMBS, players, true);
+        open_trial(TRIAL_NETHERSCAPE, players, true);
         Test_Check(s_picking == 1 && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
                    "the one human picks the player that keeps the run");
         Test_Check(g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH && Menu_PackShow(0) == TRIALS_SHOW_OPEN &&
                        (entry_of(1)->selectionState == 1) == (players == 2) && entry_of(2)->selectionState == 0,
-                   "The Catacombs seat their players and shut no fighter out");
+                   "The Netherscape seats its players and shuts no fighter out");
         Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK, "a pack fighter enters");
         if (players == 2) {
             (void)confirm_character(1, ROW_FIRST);
@@ -2038,7 +2038,7 @@ int main(void) {
     check_trials_selection();
     check_trials_back();
     check_trials_bot();
-    check_catacombs();
+    check_netherscape();
     check_trials_continue();
     check_new_game_continue();
     check_way_back();

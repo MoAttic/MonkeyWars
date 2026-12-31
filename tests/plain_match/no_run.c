@@ -9,6 +9,9 @@
 TrialsRun *TrialsFlow_Run(void) {
     return nullptr;
 }
+int TrialsFlow_NewRun(void) {
+    return MOTECH_ERR_NOT_FOUND;
+}
 int TrialsFlow_Enter(void) {
     return MOTECH_ERR_NOT_FOUND;
 }

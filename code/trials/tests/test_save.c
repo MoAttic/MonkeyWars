@@ -188,7 +188,7 @@ static void bad_runs_are_refused(void) {
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
         char text[256];
         TrialsRun run;
-        Com_Text(text, sizeof text, "{\"schema\": \"monkeywars.save/1\", \"trials\": {\"catacombs\": {\"run\": %s}}}", bad[i].run);
+        Com_Text(text, sizeof text, "{\"schema\": \"monkeywars.save/1\", \"trials\": {\"netherscape\": {\"run\": %s}}}", bad[i].run);
         set_file(text);
         PlayerSave *save = open_save();
         Test_Check(PlayerSave_GetRun(save, Trials_Endless(), &run) == bad[i].status && run.phase == TRIALS_PHASE_NONE, bad[i].run);
@@ -218,7 +218,7 @@ static void files_are_kept(void) {
 
     Test_Check(PlayerSave_Open(&k_fs, nullptr, &save) == MOTECH_OK, "a player with no card has a save");
     const int before = s_writes;
-    Test_Check(PlayerSave_BeatBoss(save, "catacombs", "syra") == MOTECH_OK && PlayerSave_Write(save) == MOTECH_OK && s_writes == before,
+    Test_Check(PlayerSave_BeatBoss(save, "netherscape", "syra") == MOTECH_OK && PlayerSave_Write(save) == MOTECH_OK && s_writes == before,
                "which writes no file");
     PlayerSave_Close(save);
 }

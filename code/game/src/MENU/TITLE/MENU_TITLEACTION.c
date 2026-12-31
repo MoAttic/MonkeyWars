@@ -213,7 +213,7 @@ static int title_leave_new_game(int (*open)(void)) {
 /**
  * Answers an action on the new game page. CONTINUE goes to the map with the character the loaded player played last, NEW GAME
  * starts the trials over from character select: a player who has finished any is asked first. For a Trials run CONTINUE goes on
- * with it and NEW GAME starts another. GO BACK leaves for Player Select.
+ * with it and NEW GAME starts another, which TrialsFlow_NewRun opens. GO BACK leaves for Player Select.
  * @param action The solved action.
  * @return MOTECH_OK or the status of the screen change.
  */
@@ -227,7 +227,10 @@ static int title_new_game(const MwuiAction *action) {
     const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
     switch (action->id) {
     case TITLE_ID_NEW_GAME:
-        return !run && Frontend_HasPlayedLevels() ? UI_ScreenOpen(TITLE_OWNER_PAIR) : title_leave_new_game(G_MenuOpenCharacterSelect);
+        if (!run && Frontend_HasPlayedLevels()) {
+            return UI_ScreenOpen(TITLE_OWNER_PAIR);
+        }
+        return title_leave_new_game(run ? TrialsFlow_NewRun : G_MenuOpenCharacterSelect);
     case TITLE_ID_NEW_CONTINUE:
         return title_leave_new_game(run ? TrialsFlow_Resume : G_MenuContinueTrials);
     case TITLE_ID_NEW_BACK:

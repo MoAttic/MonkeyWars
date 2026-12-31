@@ -28,7 +28,7 @@ typedef enum TrialsShow {
 
 /**
  * The one rule of who stands on character select of a Trial:
- * the campaign of the cartridge fades every fighter of a pack, the campaign of a pack shows its own fighters alone, and The Catacombs
+ * the campaign of the cartridge fades every fighter of a pack, the campaign of a pack shows its own fighters alone, and The Netherscape
  * show everyone who is unlocked.
  * @param roster Whose fighters the campaign is played with.
  * @param own The pack of the campaign, empty for none.

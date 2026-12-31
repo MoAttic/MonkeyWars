@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Catacombs: a climb without end, made from a seed. docs/TrialsGenerator.md states every draw.
+ * @module The Netherscape: a climb without end, made from a seed. docs/TrialsGenerator.md states every draw.
  *
  * The rooms and the links of a page come from the seed alone. What a room holds comes from the theme of its block of three
  * floors: the cartridge or one of the installed packs. So a pack that comes or goes changes what the rooms hold and never where
@@ -973,13 +973,13 @@ static int give_page(void *self, uint64_t seed, int number, const TrialsRerolls 
 }
 
 /**
- * The Catacombs, the endless climb. docs/TrialsGenerator.md states every draw and code/trials/tests/endless_vectors.json holds
+ * The Netherscape, the endless climb. docs/TrialsGenerator.md states every draw and code/trials/tests/endless_vectors.json holds
  * nine of its pages with no pack installed. Every gate of a page opens every door of the next one, so its links name rooms of
  * that page.
  * @return The provider, which lives as long as the program.
  */
 const TrialsProvider *Trials_Endless(void) {
     static const TrialsProvider provider = {
-        .key = TRIALS_ENDLESS_KEY, .title = "THE CATACOMBS", .lives = LIVES, .rerolls = true, .endless = true, .page = give_page};
+        .key = TRIALS_ENDLESS_KEY, .title = "THE NETHERSCAPE", .lives = LIVES, .rerolls = true, .endless = true, .page = give_page};
     return &provider;
 }

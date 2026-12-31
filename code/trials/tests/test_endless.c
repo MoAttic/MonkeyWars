@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Catacombs with no pack installed: every page of the golden document comes out field by field, a reroll changes its own room
+/* The Netherscape with no pack installed: every page of the golden document comes out field by field, a reroll changes its own room
  * alone, and the pages of many seeds keep every rule with each room in reach. Run with "write" it prints a new golden document. */
 #include <stdlib.h>
 

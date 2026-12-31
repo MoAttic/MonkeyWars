@@ -151,14 +151,14 @@ TrialsRoomId TrialsPage_Step(const TrialsPage *page, uint64_t open, TrialsRoomId
 
 /* ---- the endless provider, trials_endless.c ---- */
 
-/** The key of The Catacombs. A key of a pack map always has a colon. */
-#define TRIALS_ENDLESS_KEY "catacombs"
+/** The key of The Netherscape. A key of a pack map always has a colon. */
+#define TRIALS_ENDLESS_KEY "netherscape"
 
 /** The version of the generator. A change of any drawn value raises it, and a saved run of another version ends. */
 enum { TRIALS_GENERATOR = 1 };
 
 /**
- * The Catacombs, the endless climb. docs/TrialsGenerator.md states every draw and code/trials/tests/endless_vectors.json holds
+ * The Netherscape, the endless climb. docs/TrialsGenerator.md states every draw and code/trials/tests/endless_vectors.json holds
  * nine of its pages with no pack installed. Every gate of a page opens every door of the next one, so its links name rooms of that
  * page.
  * @return The provider, which lives as long as the program.

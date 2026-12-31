@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The shared count of The Catacombs. The rooms of the first pages of a climb start through the real stage start, with a second
+ * @module The shared count of The Netherscape. The rooms of the first pages of a climb start through the real stage start, with a second
  * person, with the bot chosen for Player 2 and for one person alone. The real damage unit scores the kills and the real win checks
  * end the room. Whatever its mode, the players add up to one count, each is shown that count, the results show it, and the place of
  * the arrow over each of them is kept up to date. The opponents of a room without teams go on alone.

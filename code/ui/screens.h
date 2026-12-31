@@ -37,6 +37,7 @@ enum { PAUSE_NONE, PAUSE_PAGE, PAUSE_ROOT, PAUSE_CONFIRM, PAUSE_UNATTACHED };
 #define NEEDS_RAW_BUTTONS 2u    /* the screen's own code reads the cartridge pad's L, R, C-left and C-right (the cheat code) */
 #define NEEDS_BORDER_CROP 4u    /* cartridge art whose VI overscan border is cropped in every mode */
 #define NEEDS_WIDE_RIGHT_BAR 8u /* a symmetric Machine Console Frame: the right console mirrors the left one */
+#define NEEDS_ANY_BUTTON 16u    /* any button of a keyboard, mouse or pad is its accept */
 #define NEEDS_SOLID_BACKDROP 32u /* its rock covers everything drawn before it: no 3D view shows through (the
                                     port's options pages, over the live match when opened from the pause bay) */
 #define NEEDS_DPAD_STICK 64u     /* its pickers move on the stick alone: the d-pad steers them through the stick */
@@ -83,7 +84,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {21, "Match options", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {23, "Team setup and bot config", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
         {24, "Press any button", BACKDROP_ORIGINAL, PAUSE_NONE,
-         NEEDS_TITLE_PRESS | NEEDS_BORDER_CROP, MWUI_CN, 0},
+         NEEDS_TITLE_PRESS | NEEDS_BORDER_CROP | NEEDS_ANY_BUTTON, MWUI_CN, 0},
         {25, "Options transition", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {26, "Warriors", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {30, "Trial reset confirmation", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
@@ -115,6 +116,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {20054, "Player awards", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {20055, "Career stats", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {20056, "Support", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
+        {20057, "Netherscape intro", BACKDROP_ROCK, PAUSE_NONE, NEEDS_ANY_BUTTON, CS, 0},
     };
 #undef CP
 #undef CT
@@ -124,6 +126,14 @@ static inline const MwuiScreen *screen_find(int owner)
     for (unsigned i = 0; i < sizeof screens / sizeof screens[0]; ++i)
         if (screens[i].owner == owner) return &screens[i];
     return 0;
+}
+
+/* Tells whether a press that no accept answered still has to reach the screen as one. That is so for a screen that takes any
+ * button and was on top both before and after the inputs of the tick: a press that opened or left it is spent. */
+static inline bool screen_accepts_any_button(int before, int after, bool any_button, bool accept_sent)
+{
+    const MwuiScreen *screen = screen_find(after);
+    return any_button && !accept_sent && before == after && screen != 0 && (screen->needs & NEEDS_ANY_BUTTON) != 0u;
 }
 
 #ifdef __cplusplus

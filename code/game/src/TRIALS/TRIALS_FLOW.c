@@ -257,13 +257,17 @@ bool TrialsFlow_HasRun(const TrialsCampaign *campaign) {
     return status == MOTECH_OK;
 }
 
+int TrialsFlow_NewRun(void) {
+    const bool netherscape = strcmp(UI_SelectStateGet()->trial.campaign.graph, TRIALS_ENDLESS_KEY) == 0;
+    return netherscape ? UI_ScreenOpen(TRIALS_OWNER_INTRO) : G_MenuOpenCharacterSelect();
+}
+
 /**
- * Opens the first page of a player on a Trial with a map: the choice to go on with the kept run, or character select with
- * none.
+ * Opens the first page of a player on a Trial with a map: the choice to go on with the kept run, or a new run with none.
  * @return MOTECH_OK or the refusal of the page.
  */
 int TrialsFlow_Enter(void) {
-    return TrialsFlow_HasRun(&UI_SelectStateGet()->trial.campaign) ? UI_ScreenOpen(TITLE_OWNER_NEW_GAME) : G_MenuOpenCharacterSelect();
+    return TrialsFlow_HasRun(&UI_SelectStateGet()->trial.campaign) ? UI_ScreenOpen(TITLE_OWNER_NEW_GAME) : TrialsFlow_NewRun();
 }
 
 /**

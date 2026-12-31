@@ -143,7 +143,7 @@ An entry of `characters` has `model`, `moves` (the clips it brings), the optiona
 
 A campaign is authored: its rooms play the arenas of a game in a fixed order, with the bosses and mechanisms of its story.
 A pack brings one in the form of [monkeywars.trials/1](../code/assets/schemas/monkeywars.trials.1.schema.json). The game
-checks it at the start and does not offer it: the Trials list shows The Arena and The Catacombs alone. The Catacombs is an
+checks it at the start and does not offer it: the Trials list shows The Arena and The Netherscape alone. The Netherscape is an
 endless climb that mixes the arenas, fighters and weapons of all packs at random.
 
 ## Before a pack ships

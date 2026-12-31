@@ -258,12 +258,12 @@ static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
 
 static void trees(void) {
     static const int owners[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, TRIALS_OWNER_SUBMENU,
-                                 TRIALS_OWNER_NOTICE, TRIALS_OWNER_QUIT};
+                                 TRIALS_OWNER_NOTICE, TRIALS_OWNER_QUIT, TRIALS_OWNER_INTRO};
     char why[96] = "";
     all_unlocks = 1;
     g_gameSettings.controllerMode = 1;
     UI_ScreensTrials();
-    check(def_count == 5, "five Trials screens register, and no page of their own for the players");
+    check(def_count == 6, "six Trials screens register, and no page of their own for the players");
     select_state.trial = (UI_SelectTrial){.campaign = {.title = "THE ARENA", .seats = 2}, .count = {1, 1}};
     for (int i = 0; i < def_count; ++i) {
         int focus = 0, rows = 0;
@@ -280,7 +280,7 @@ static void trees(void) {
 static void backdrops(void) {
     for (int i = 0; i < def_count; ++i) {
         const int owner = defs[i].owner;
-        const bool black = owner == TRIALS_OWNER_CATALOG || owner == TRIALS_OWNER_OPTIONS;
+        const bool black = owner == TRIALS_OWNER_CATALOG || owner == TRIALS_OWNER_OPTIONS || owner == TRIALS_OWNER_INTRO;
         const bool over = owner == TRIALS_OWNER_NOTICE || owner == TRIALS_OWNER_QUIT;
         const int want = over ? UI_BACKDROP_LIVE : black ? UI_BACKDROP_BLACK : UI_BACKDROP_ROCK;
         char line[96];
@@ -377,14 +377,14 @@ static bool prepare(int place, int humans, int bots) {
 /* The list of the Trials, who plays and where each choice leads. */
 static void choices(void) {
     const UI_SelectTrial *trial = &select_state.trial;
-    enum { ARENA, CATACOMBS, TRIALS };
+    enum { ARENA, NETHERSCAPE, TRIALS };
     select_state.trial = (UI_SelectTrial){0};
-    check(strcmp(titles(), "THE ARENA,THE CATACOMBS") == 0, "the list names The Arena and The Catacombs alone");
+    check(strcmp(titles(), "THE ARENA,THE NETHERSCAPE") == 0, "the list names The Arena and The Netherscape alone");
     choose_place(ARENA); /* the page opens on the Trial chosen last */
     int focus = 0;
     const MwuiNode *root = page_of(TRIALS_OWNER_SUBMENU, &focus);
     check(root && focus == TRIALS_ID_LIST_FIRST && root->child_count == TRIALS + 2 &&
-              root->children[ARENA].id == TRIALS_ID_LIST_FIRST && root->children[CATACOMBS].id == TRIALS_ID_LIST_FIRST + CATACOMBS &&
+              root->children[ARENA].id == TRIALS_ID_LIST_FIRST && root->children[NETHERSCAPE].id == TRIALS_ID_LIST_FIRST + NETHERSCAPE &&
               root->children[TRIALS].kind == MWUI_SPACER && root->children[TRIALS + 1].id == TRIALS_ID_BACK,
           "the page opens on The Arena and holds the two Trials and, apart from them, Go Back alone");
     stand_on(TRIALS_OWNER_SUBMENU, 0);
@@ -415,9 +415,9 @@ static void choices(void) {
           "a bot needs no controller");
     check(prepare(ARENA, 2, 0) && g_gameSettings.controllerMode == 2 && trial->count.humans == 2, "two humans play with two");
 
-    check(prepare(CATACOMBS, 1, 0) && trial->campaign.roster == TRIALS_ROSTER_ANY &&
-              strcmp(trial->campaign.graph, "catacombs") == 0 && g_gameSettings.controllerMode == 5,
-          "The Catacombs are set in the play mode of a run");
+    check(prepare(NETHERSCAPE, 1, 0) && trial->campaign.roster == TRIALS_ROSTER_ANY &&
+              strcmp(trial->campaign.graph, "netherscape") == 0 && g_gameSettings.controllerMode == 5,
+          "The Netherscape is set in the play mode of a run");
     stand_on(TRIALS_OWNER_SUBMENU, 0);
     check(act(20020, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN, "back from the list opens the main menu");
 
@@ -440,39 +440,39 @@ static MwuiAction point(MwuiNav *nav, const MwuiBox *boxes, int count, const Mwu
     return action;
 }
 
-/* The Catacombs stand greyed in the list: no key, button or pointer focuses or starts them, and The Arena starts as before. */
+/* The Netherscape stands greyed in the list: no key, button or pointer focuses or starts it, and The Arena starts as before. */
 static void disabled_trial(void) {
     static MwuiBox boxes[MWUI_HIT_MAX_BOXES];
-    enum { ARENA_ID = TRIALS_ID_LIST_FIRST, CATACOMBS_ID };
+    enum { ARENA_ID = TRIALS_ID_LIST_FIRST, NETHERSCAPE_ID };
     static const MoTechPointerEventKind clicks[] = {MOTECH_POINTER_MOVE, MOTECH_POINTER_PRESS, MOTECH_POINTER_RELEASE, MOTECH_POINTER_WHEEL};
     choose_place(0);
     stand_on(TRIALS_OWNER_SUBMENU, 0);
     int focus = 0;
     const MwuiNode *root = page_of(TRIALS_OWNER_SUBMENU, &focus);
     const int count = root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1280, 960}, 2.0f, boxes, MWUI_HIT_MAX_BOXES) : -1;
-    const MwuiBox *arena = nullptr, *catacombs = nullptr;
+    const MwuiBox *arena = nullptr, *netherscape = nullptr;
     for (int i = 0; i < count; ++i) {
         arena = boxes[i].node->id == ARENA_ID ? &boxes[i] : arena;
-        catacombs = boxes[i].node->id == CATACOMBS_ID ? &boxes[i] : catacombs;
+        netherscape = boxes[i].node->id == NETHERSCAPE_ID ? &boxes[i] : netherscape;
     }
-    assert(arena && catacombs);
-    check(focus == ARENA_ID && arena->focusable && !arena->node->disabled && catacombs->node->disabled && !catacombs->focusable &&
-              strcmp(catacombs->node->text_key + 1, "THE CATACOMBS") == 0 && catacombs->rect.y1 > catacombs->rect.y0,
-          "The Catacombs are in view as a disabled row under The Arena");
+    assert(arena && netherscape);
+    check(focus == ARENA_ID && arena->focusable && !arena->node->disabled && netherscape->node->disabled && !netherscape->focusable &&
+              strcmp(netherscape->node->text_key + 1, "THE NETHERSCAPE") == 0 && netherscape->rect.y1 > netherscape->rect.y0,
+          "The Netherscape is in view as a disabled row under The Arena");
 
     MwuiNav nav = {.focus = focus};
     MwuiAction action = mwui_nav_input(&nav, boxes, count, MWUI_IN_DOWN, 0.0f, 0.0f);
     check(action.kind == MWUI_ACT_FOCUS && nav.focus == TRIALS_ID_BACK, "a step down from The Arena passes them to Go Back");
     action = mwui_nav_input(&nav, boxes, count, MWUI_IN_UP, 0.0f, 0.0f);
     check(action.kind == MWUI_ACT_FOCUS && nav.focus == ARENA_ID, "and a step up from Go Back passes them to The Arena");
-    static const int from[] = {ARENA_ID, CATACOMBS_ID, TRIALS_ID_BACK};
-    const float x = (catacombs->rect.x0 + catacombs->rect.x1) * 0.5f, y = (catacombs->rect.y0 + catacombs->rect.y1) * 0.5f;
+    static const int from[] = {ARENA_ID, NETHERSCAPE_ID, TRIALS_ID_BACK};
+    const float x = (netherscape->rect.x0 + netherscape->rect.x1) * 0.5f, y = (netherscape->rect.y0 + netherscape->rect.y1) * 0.5f;
     bool passed = true;
     for (size_t i = 0; i < sizeof from / sizeof from[0]; ++i) {
         for (int in = MWUI_IN_UP; in <= MWUI_IN_NEXT_PAGE; ++in) {
             nav = (MwuiNav){.focus = from[i]};
             action = mwui_nav_input(&nav, boxes, count, (MwuiInput)in, x, y);
-            passed = passed && nav.focus != CATACOMBS_ID && action.id != CATACOMBS_ID;
+            passed = passed && nav.focus != NETHERSCAPE_ID && action.id != NETHERSCAPE_ID;
         }
     }
     check(passed, "no input of a keyboard or a gamepad reaches them, even from a cursor that stood there");
@@ -480,11 +480,11 @@ static void disabled_trial(void) {
     nav = (MwuiNav){.focus = ARENA_ID};
     passed = true;
     for (size_t i = 0; i < sizeof clicks / sizeof clicks[0]; ++i)
-        passed = point(&nav, boxes, count, catacombs, clicks[i]).kind == MWUI_ACT_NONE && nav.focus == ARENA_ID && passed;
+        passed = point(&nav, boxes, count, netherscape, clicks[i]).kind == MWUI_ACT_NONE && nav.focus == ARENA_ID && passed;
     check(passed, "a mouse over them, a click and a wheel do nothing and leave the cursor on The Arena");
 
     TrialsList list;
-    check(act(TRIALS_OWNER_SUBMENU, MWUI_ACT_ACTIVATE, CATACOMBS_ID, 0) == MOTECH_ERR_UNSUPPORTED && top() == TRIALS_OWNER_SUBMENU &&
+    check(act(TRIALS_OWNER_SUBMENU, MWUI_ACT_ACTIVATE, NETHERSCAPE_ID, 0) == MOTECH_ERR_UNSUPPORTED && top() == TRIALS_OWNER_SUBMENU &&
               open_count == 1 && G_TrialsList(&list) == MOTECH_OK && list.place == 0,
           "the list refuses to start them, stays open and keeps the Trial chosen last");
 
@@ -518,7 +518,7 @@ static void rosters(void) {
     check(TrialsRoster_Show(TRIALS_ROSTER_ANY, "", "yard", true) == TRIALS_SHOW_OPEN &&
               TrialsRoster_Show(TRIALS_ROSTER_ANY, "", "", true) == TRIALS_SHOW_OPEN &&
               TrialsRoster_Show(TRIALS_ROSTER_ANY, "", "yard", false) == TRIALS_SHOW_HIDDEN,
-          "The Catacombs show everyone who is unlocked");
+          "The Netherscape shows everyone who is unlocked");
 }
 
 /* The trials of a map as text, a digit for every open one and a dot for a locked one: the last digit of its number. */

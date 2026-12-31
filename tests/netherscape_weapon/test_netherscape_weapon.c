@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The weapon a climb of The Catacombs draws for a fighter is the one the map and the notice before
+/* The weapon a climb of The Netherscape draws for a fighter is the one the map and the notice before
  * the match show, the only one beside the war hammer that the fighter brings into the arena, the
  * one in hand there and one that fires at once. The run, the pages, the match start and the spawn
  * are the game's. The world and its characters are the test's own. */
@@ -287,6 +287,6 @@ int main(void) {
     the_cartridge_trial_stays();
     TrialsFlow_Shutdown();
     motech_engine_destroy(s_engine);
-    puts("catacombs_weapon: ok");
+    puts("netherscape_weapon: ok");
     return 0;
 }

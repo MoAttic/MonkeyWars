@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # What two players score, from the start of the match to its end, over the real game library: every Trial of the cartridge up to the
-# record of the win, and the rooms of The Catacombs, where the players always count together.
+# record of the win, and the rooms of The Netherscape, where the players always count together.
 if(NOT TARGET rw_engine)
     return()
 endif()
-foreach(name trial_two_player_points catacombs_shared_count)
+foreach(name trial_two_player_points netherscape_shared_count)
     set(target test_${name})
     add_executable(${target} ${target}.c)
     rw_warnings(${target})

@@ -56,7 +56,7 @@ uint32_t G_SoundFlat(uint32_t cue) { return (void)cue, 1; }
 static const char *const k_themes[] = {"alpha", "beta", ""};
 enum { THEMES = 3 };
 
-/** A page of The Catacombs, which keeps every rule of a page, with the themes of the test on its rooms in turn. The map starts with a room
+/** A page of The Netherscape, which keeps every rule of a page, with the themes of the test on its rooms in turn. The map starts with a room
  * of each theme open. */
 static int themed_page(void *self, uint64_t run_seed, int number, const TrialsRerolls *rerolls, TrialsPage *out) {
     const TrialsProvider *endless = Trials_Endless();

@@ -47,7 +47,13 @@ struct Shared_PlayerSettingsRecord *TrialsFlow_Seat(int seat);
 bool TrialsFlow_HasRun(const TrialsCampaign *campaign);
 
 /**
- * Opens the first page of a player on a Trial with a map: the choice to go on with the kept run, or character select with none.
+ * Opens the first page of a new run of the chosen Trial: the intro of The Netherscape, or character select on any other map.
+ * @return MOTECH_OK or the refusal of the page.
+ */
+int TrialsFlow_NewRun(void);
+
+/**
+ * Opens the first page of a player on a Trial with a map: the choice to go on with the kept run, or a new run with none.
  * @return MOTECH_OK or the refusal of the page.
  */
 int TrialsFlow_Enter(void);

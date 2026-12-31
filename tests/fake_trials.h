@@ -15,7 +15,7 @@ int G_TrialsList(TrialsList *list) {
 
 const char *G_TrialsListTitle(int place) {
     static const char *const titles[] = {"THE ARENA", "SECOND TRIAL", "THIRD TRIAL", "FOURTH TRIAL",
-                                         "ABCDEFGHIJKLMNOPQRSTUVWX", "SIXTH TRIAL", "SEVENTH TRIAL", "THE CATACOMBS"};
+                                         "ABCDEFGHIJKLMNOPQRSTUVWX", "SIXTH TRIAL", "SEVENTH TRIAL", "THE NETHERSCAPE"};
     return place >= 0 && place < 8 ? titles[place] : nullptr;
 }
 

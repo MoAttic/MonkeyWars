@@ -118,6 +118,7 @@
 #include "ui/menu_transition.h"
 #include "ui/mwui_theme.h"
 #include "ui/name_entry.h"
+#include "ui/screens.h"
 #include "ui/screens/content_screen.h"
 #include "ui/screens/expansions_screen.h"
 #include "ui/screens/honors_screens.h"
@@ -1925,14 +1926,14 @@ static void menu_poll_inputs(void) {
     }
 
     uint32_t clicked = menu_poll_pointers();
-    const bool on_press_any = (UI_ScreenTop(UI_LAYER_MENU) == 24);
-    if (on_press_any)
+    const int asked = UI_ScreenTop(UI_LAYER_MENU);
+    if (asked == 24)
         clicked &= ~(1u << (unsigned)IN_MENU_CONFIRM); /* a click confirms this prompt by its bind */
     const bool acted = menu_poll_actions(clicked);
     const bool accept_sent = (clicked & (1u << (unsigned)IN_MENU_CONFIRM)) != 0u || acted;
 
-    /* On Press Any Button (owner 24), any keyboard, mouse click anywhere, or gamepad button press advances the prompt. */
-    if (any_button && !accept_sent && on_press_any)
+    /* Press Any Button and the Netherscape intro move on at any keyboard, mouse or gamepad button press. */
+    if (screen_accepts_any_button(asked, UI_ScreenTop(UI_LAYER_MENU), any_button, accept_sent))
         menu_send(MWUI_IN_ACCEPT, 0);
 }
 

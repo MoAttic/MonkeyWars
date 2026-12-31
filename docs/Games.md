@@ -13,10 +13,13 @@ is no game by itself.
 | `turok2` | Turok 2: Seeds of Evil | save file |
 | `turok3` | Turok 3: Shadow of Oblivion | save file |
 
-The Trials list holds THE ARENA, the campaign of *Turok: Rage Wars*, and THE CATACOMBS. No other game, mod or pack adds an
-entry. In 1.1 THE CATACOMBS is a greyed row that nobody can choose.
+The Trials list holds THE ARENA, the campaign of *Turok: Rage Wars*, and THE NETHERSCAPE. No other game, mod or pack adds an
+entry. In 1.1 THE NETHERSCAPE is a greyed row that nobody can choose.
 
-An id with no row is a mod or a pack, and its progress goes to the save file. The Catacombs and the modes of the menus belong to
+A new climb of The Netherscape opens with its intro, one sentence on the page the cartridge uses for the Rumble Pak. Any
+button leads on to character select. Continue and the Trials of The Arena never show it.
+
+An id with no row is a mod or a pack, and its progress goes to the save file. The Netherscape and the modes of the menus belong to
 MonkeyWars and use the save file too.
 
 `code/game` is the game module of *Turok: Rage Wars*. The engine loads it through `code/game/g_public.h` as the plugin
@@ -34,7 +37,7 @@ players there. `code/game/src/PLAYERSTORE/PLAYER_STORE.c` alone decides where th
 | A match on a cartridge arena, in a cartridge match type, with a cartridge fighter and cartridge weapons | the record on the Controller Pak |
 | A match on a pack arena, or with a pack fighter or a pack weapon in the hands of the player | the counts of those packs in the save file |
 | A match in Golden Arrow, Last Stand, Color Tag or Arsenal of War | the counts of that mode in the save file |
-| A Trials run on the map of a pack or in The Catacombs | the run, the bosses and the scores in the save file |
+| A Trials run on the map of a pack or in The Netherscape | the run, the bosses and the scores in the save file |
 | Anything while a mod that changes the rules is active | a record of that mod in the save file |
 
 What decides is what the player used. A bot with a pack fighter does not move a cartridge match to the save file. A match of the

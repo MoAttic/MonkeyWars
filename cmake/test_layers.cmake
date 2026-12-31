@@ -153,7 +153,7 @@ rage_test_layer_runs("slice;sanitize" tests/client_input_to_game_tick_pipeline_d
 rage_test_layer("slice;sanitize" code/ui/tests ui_test_create_cast)
 rage_test_layer("slice;sanitize" tests/game_multi_match_and_trials_determinism game_modes_pinned)
 rage_test_layer("slice;sanitize" tests/game_camera_split_aim_and_fov_determinism camera_view_walk_look)
-rage_test_layer("slice;sanitize" tests/catacombs_weapon catacombs_weapon)
+rage_test_layer("slice;sanitize" tests/netherscape_weapon netherscape_weapon)
 rage_test_layer_runs("slice;sanitize" tests/game_character_skins_models_and_bays_determinism
     character_determinism_bays-wide character_determinism_bays-small)
 rage_test_layer_runs("slice;sanitize" tests/game_frontend_menus_saves_and_profiles_determinism

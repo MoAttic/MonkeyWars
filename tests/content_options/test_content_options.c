@@ -150,7 +150,7 @@ static void selector_turns_the_tabs(void)
     for (int tab = 0; tab < 2; ++tab) {
         UI_ScreenReset();
         TEST_CHECK(UI_ScreenOpen(CONTENT_SCREEN_OWNER) == MOTECH_OK && shows("MODS & EXPANSIONS") && shows("GO BACK"));
-        TEST_CHECK(shows("REFRESH") && !shows("THE CATACOMBS:") && !shows("THE CATACOMBS"));
+        TEST_CHECK(shows("REFRESH") && !shows("THE NETHERSCAPE:") && !shows("THE NETHERSCAPE"));
         if (tab)
             TEST_CHECK(act(MWUI_ACT_ADJUST, CONTENT_ROW_TAB, -1) == MOTECH_OK && !shows("REFRESH"));
         int at = focus();

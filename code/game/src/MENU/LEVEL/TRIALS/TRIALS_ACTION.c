@@ -359,6 +359,28 @@ static int trials_notice(const MwuiAction *action) {
 }
 
 /**
+ * Answers the intro of a new climb: accept and back alike go on to character select. The intro opens again when that page
+ * refuses.
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int trials_intro(const MwuiAction *action) {
+    if (!trials_leaves(action, TRIALS_ID_OK)) {
+        return action->kind == MWUI_ACT_FOCUS || action->kind == MWUI_ACT_NONE ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+    }
+    const int closed = UI_ScreenClose(TRIALS_OWNER_INTRO);
+    if (closed != MOTECH_OK) {
+        return closed;
+    }
+    const int opened = G_MenuOpenCharacterSelect();
+    if (opened == MOTECH_OK) {
+        return MOTECH_OK;
+    }
+    const int restored = UI_ScreenOpen(TRIALS_OWNER_INTRO);
+    return restored != MOTECH_OK ? restored : opened;
+}
+
+/**
  * Answers one action of a trials screen.
  * @param owner Screen owner id, one of the TRIALS_OWNER values.
  * @param action Solved menu action.
@@ -379,6 +401,8 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
         return trials_notice(action);
     case TRIALS_OWNER_QUIT:
         return trials_quit(action);
+    case TRIALS_OWNER_INTRO:
+        return trials_intro(action);
     case UI_SELECT_OWNER_BAG:
         return TrialsFlow_BagAction(action);
     default:

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The list of the Trials: The Arena, which is the campaign of the cartridge, and The Catacombs. An installed pack adds
+ * @module The list of the Trials: The Arena, which is the campaign of the cartridge, and The Netherscape. An installed pack adds
  * no entry. The list says who may play a campaign and how many, and nothing of how one is played.
  */
 #ifndef TRIALS_CAMPAIGN_H

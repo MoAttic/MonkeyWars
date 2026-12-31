@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The mission tree, its quit question, the list and the notice of the Trials as UI_Scene trees registered into the screen
- * registry. The mission tree is a cartridge page: every box is in cells of the menu grid, read from pages 10 and 15 of the menu
- * resource archive.
+ * @module The mission tree, its quit question, the list and the notice of the Trials, and the intro of a new climb of The
+ * Netherscape, as UI_Scene trees registered into the screen registry. The mission tree is a cartridge page: every box is in
+ * cells of the menu grid, read from pages 10 and 15 of the menu resource archive.
  */
 #include <stdbool.h>
 #include <stdio.h>
@@ -381,6 +381,43 @@ static const MwuiNode *trials_build_quit(void *state, int *focus_id) {
     return &quit_root;
 }
 
+/* ---- the intro of a new climb of The Netherscape, owner 20057 ------------------------------------------------------- */
+
+/** One line of the intro, in the middle of the glass at the light of the Rumble Pak page. Its button is the prompt, which a
+ * click anywhere presses. */
+#define INTRO_LINE(node_kind, row, words, y)                                                                            \
+    {.kind = (node_kind), .id = (row), .text_key = (words), .bare = 1, .caption = 1, .align = MWUI_ALIGN_CENTRE,        \
+     .anywhere = (node_kind) == MWUI_BUTTON, .cells = {98, (y), 171, 12}}
+
+/* The page the cartridge uses for its Rumble Pak notice: the console, its empty bays, the sentence and the prompt. */
+static const MwuiNode intro_left[] = {PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_CONSOLE_LEFT};
+static const MwuiNode intro_console[] = {PAGE_SETUP_CONSOLE(intro_left)};
+static const MwuiNode intro_bay[] = {PAGE_GAUNTLET_BAY};
+static const MwuiNode intro_words[] = {
+    PAGE_WORDS("=THE NETHERSCAPE", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 106, 8, 160, 9),
+    INTRO_LINE(MWUI_LABEL, 0, "=FIGHT YOUR WAY TO ESCAPE", 65),
+    INTRO_LINE(MWUI_LABEL, 0, "=AN ENDLESS GAUNTLET OF", 78),
+    INTRO_LINE(MWUI_LABEL, 0, "=FRACTURED WORLDS.", 91),
+    INTRO_LINE(MWUI_BUTTON, TRIALS_ID_OK, "=PRESS ANY BUTTON", 143),
+    INTRO_LINE(MWUI_LABEL, 0, "=TO CONTINUE", 156),
+};
+static const MwuiNode intro_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(intro_console)},
+                                       {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(intro_bay)},
+                                       {.kind = MWUI_PAGE, .grow = PAGE_MIDDLE_GROWS, MWUI_CHILDREN(intro_words)}};
+static const MwuiNode intro_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(intro_pages));
+
+/**
+ * Gives the intro of a new climb and focuses its prompt.
+ * @param state Unused.
+ * @param focus_id Receives the prompt.
+ * @return The constant root.
+ */
+static const MwuiNode *trials_build_intro(void *state, int *focus_id) {
+    (void)state;
+    *focus_id = TRIALS_ID_OK;
+    return &intro_root;
+}
+
 /* ---- words --------------------------------------------------------------------------------------------------------- */
 
 /** One fixed word of a key. */
@@ -443,7 +480,7 @@ static const char *trials_text(void *state, const char *key) {
     return trials_notice_text(key);
 }
 
-/** The five screens of this slice, registered in owner order. */
+/** The six screens of this slice, registered in owner order. */
 static const UI_ScreenDef trials_defs[] = {
     {.owner = TRIALS_OWNER_CATALOG, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU, .name = "Trial catalog",
      .type = &UI_SCREEN_MAP,
@@ -459,10 +496,13 @@ static const UI_ScreenDef trials_defs[] = {
      .type = &UI_SCREEN_DIALOG, .build = trials_build_notice, .text = trials_text},
     {.owner = TRIALS_OWNER_QUIT, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_NOTICE, .name = "Trial map quit",
      .type = &UI_SCREEN_DIALOG, .build = trials_build_quit, .text = trials_text},
+    /* The steel notice sounds the landing as the page appears and the sweep as it is left. */
+    {.owner = TRIALS_OWNER_INTRO, .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU, .name = "Netherscape intro",
+     .type = &UI_SCREEN_NOTICE_STEEL, .build = trials_build_intro, .text = trials_text},
 };
 
 /**
- * Registers the five trials screens.
+ * Registers the six trials screens.
  * @behavior A refused registration is reported to stderr with the screen name and the status, never skipped silently.
  */
 void UI_ScreensTrials(void) {

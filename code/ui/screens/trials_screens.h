@@ -25,7 +25,8 @@ enum {
     TRIALS_OWNER_OPTIONS = 15,
     TRIALS_OWNER_SUBMENU = 20020,
     TRIALS_OWNER_NOTICE = 20021,
-    TRIALS_OWNER_QUIT = 20047
+    TRIALS_OWNER_QUIT = 20047,
+    TRIALS_OWNER_INTRO = 20057 /* the intro of a new climb of The Netherscape */
 };
 
 /** The counts of the cartridge the pages of HONORS read for one player. */

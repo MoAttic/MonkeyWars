@@ -27,14 +27,6 @@ clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYERAI.c 4
 clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 1
 clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 4
 clean.boolean-chain code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c 8
-clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_BUILDCACHEDGEOMETRY.c 8
-clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_DRAWTRANSITIONCOLOROVERLAY.c 1
-clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_DRAWTRANSPARENTOBJECTS.c 1
-clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_FINDTRACKEDACTORS.c 1
-clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c 2
-clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 5
-clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_STEP.c 2
-clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_UNPACKIMAGESWITHHIGHBOOST.c 1
 clean.boolean-chain code/sys/sys_game_entry.c 1
 clean.boolean-chain code/ui/binding_menu.c 1
 clean.boolean-chain code/ui/button_icons.c 2
@@ -80,11 +72,6 @@ clean.function-complexity code/game/src/AI/PLAYER/PLAYER_UPDATESWIMMINGSTATE.c 2
 clean.function-complexity code/game/src/AI/PLAYERAI/PLAYERAI.c 120
 clean.function-complexity code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 89
 clean.function-complexity code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c 260
-clean.function-complexity code/game/src/ENGINE/SCENE/SCENE/SCENE_SETLEVELACTORSTATEBIT.c 2
-clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_DRAWTRANSPARENTOBJECTS.c 7
-clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c 77
-clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_REGISTERACTORINSCENELISTS.c 1
-clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 41
 clean.function-complexity code/ui/menu_rock.c 1
 clean.function-complexity code/ui/mwui_theme.c 31
 clean.function-complexity code/ui/screens/options_rows.c 60
@@ -97,7 +84,6 @@ clean.no-void-error-discard code/assets/tests/test_pack_fighter.c 3
 clean.no-void-error-discard code/game/src/AI/PLAYER/PLAYER_GIVEAMMOWITHMESSAGE_DATA.c 1
 clean.no-void-error-discard code/game/src/AI/PLAYER/PLAYER_STARTSOURCEEFFECT.c 1
 clean.no-void-error-discard code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 2
-clean.no-void-error-discard code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c 24
 clean.no-void-error-discard code/ui/portrait_key.h 2
 clean.no-void-error-discard code/ui/screens/console_frame.c 1
 clean.no-void-error-discard code/ui/screens/match_screens.c 5
@@ -107,7 +93,6 @@ clean.no-void-error-discard code/ui/tests/test_ui_text.c 4
 clean.no-void-error-discard tests/character_ready/test_character_ready.c 2
 clean.no-void-error-discard tests/results_screen/test_results_screen.c 10
 clean.no-void-error-discard tests/trials_whoosh/test_trials_whoosh.c 2
-safety.unchecked-allocation code/game/src/ENGINE/SCENE/tests/test_match_textures.c 1
 safety.unchecked-allocation code/ui/tests/test_ui_boot.c 3
 safety.unchecked-allocation code/ui/tests/test_ui_console.c 1
 safety.unchecked-allocation code/ui/tests/test_ui_fade.c 1

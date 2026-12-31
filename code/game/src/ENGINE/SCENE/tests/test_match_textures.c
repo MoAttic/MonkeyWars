@@ -289,8 +289,9 @@ float Menu_GetGlyphAdvance(int c, unsigned char next, float sx, float sy) {
 int Pack_TextureLoad(MoTechVfs *vfs, uint64_t frame_key, uint64_t palette_key, Pack_Image *out) {
     (void)vfs;
     ++images_read;
-    *out = (Pack_Image){SPRITE_SIDE, SPRITE_SIDE, calloc((size_t)SPRITE_SIDE * SPRITE_SIDE, 4u)};
-    Test_Check(out->rgba != nullptr, "memory of a picture");
+    uint8_t *pixels = calloc((size_t)SPRITE_SIDE * SPRITE_SIDE, 4u);
+    Test_Check(pixels != nullptr, "memory of a picture");
+    *out = (Pack_Image){SPRITE_SIDE, SPRITE_SIDE, pixels};
     memcpy(out->rgba, &frame_key, sizeof frame_key);
     memcpy(out->rgba + sizeof frame_key, &palette_key, sizeof palette_key);
     return MOTECH_OK;

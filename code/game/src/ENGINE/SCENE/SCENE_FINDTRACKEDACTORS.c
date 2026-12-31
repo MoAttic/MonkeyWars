@@ -298,12 +298,6 @@ void Scene_CacheBlLevelData(Shared_World *world, s32 sectionIndex) {
     (void)hold_level_record(world, sectionIndex);
 }
 
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US)
-float k_SceneFindtrackedactorsEncodedWords[3] = {
-    1.0f, 1.0f, 1.0f,
-};
-#endif
-
 /* 8028B64C_9.CPP */
 extern s32 GetPackSectionSize(s32 *table, s32 index);
 

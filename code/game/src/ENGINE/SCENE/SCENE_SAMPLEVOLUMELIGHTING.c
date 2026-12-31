@@ -1,3 +1,4 @@
+#include <stdarg.h>
 #include <math.h>
 #include <stdio.h>
 #include "PORT/GAME_FAIL.H"
@@ -27,60 +28,67 @@ extern s32 GetPackSectionSize(s32 *table, s32 index);
 #include "TRIALS/TRIALS_MATCH.H"
 #include "qcommon/com_format.h"
 
+/* Writes a line of the results screen. A line that cannot be written stops the game, a cut one stays cut. */
+[[gnu::format(printf, 3, 4)]] static void write_line(char *line, size_t size, const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    const int written = vsnprintf(line, size, format, args);
+    va_end(args);
+    if (written < 0) {
+        G_Fatal("the line \"%s\" cannot be written", format);
+    }
+}
+
+static bool axis_holds(f32 low, f32 high, f32 value) {
+    return high > value && low <= value;
+}
+
+/* The sector of the world whose x/z extent holds a point, NULL outside every one. */
+static WorldSector *sector_of(Shared_World *world, const CVector3 *point) {
+    for (s32 i = 0; i < world->sectorCount; i++) {
+        const WorldSectorExtent *extent = ((const WorldSectorExtent *)(world->sectors[i].bounds));
+        const bool outsideX = extent->maxX < point->x || point->x < extent->minX;
+        if (!outsideX && !(extent->maxZ < point->z || point->z < extent->minZ)) {
+            return &world->sectors[i];
+        }
+    }
+    return 0;
+}
+
+/* Lists up to 10 volumes of a sector that hold a point. */
+static s32 volumes_holding(const WorldSector *sector, const CVector3 *point, SceneLightVolume **volumes) {
+    /* The record block of section 2 is the stride, the count and count * stride bytes. A block that does not fit its
+     * section stops the game. */
+    void *pack = (void *)((WorldSectorModel *)(sector->resource))->pack;
+    unsigned int *block = GetPackSection(pack, 2);
+    const unsigned int blockStride = block[0];
+    const unsigned int blockCount = block[1];
+    s32 found = 0;
+
+    if ((unsigned long long)blockCount * blockStride + 8u > (unsigned long long)GetPackSectionSize(pack, 2)) {
+        G_Fatal("the light volume block of a sector holds %u records of %u bytes past its section", blockCount,
+                blockStride);
+    }
+    if (blockCount != 0 && blockStride < sizeof(SceneLightVolume)) {
+        G_Fatal("the light volume block of a sector holds records of %u bytes, too short for a volume", blockStride);
+    }
+    char *base = (char *)(block + 2);
+    for (s32 i = 0; i < (s32)blockCount && found < 10; i++) {
+        SceneLightVolume *volume = (SceneLightVolume *)(void *)(base + (size_t)i * blockStride);
+        const Box *bounds = &volume->bounds;
+        const bool across = axis_holds(bounds->min.x, bounds->max.x, point->x) && axis_holds(bounds->min.y, bounds->max.y, point->y);
+        if (across && axis_holds(bounds->min.z, bounds->max.z, point->z)) {
+            volumes[found++] = volume;
+        }
+    }
+    return found;
+}
+
 /* Collects up to 10 light volumes holding a point from the world sector whose x/z extent holds it, returning their
  * count through total (0 outside every sector). */
 void Scene_FindLightVolumes(Shared_World *world, CVector3 *point, SceneLightVolume **volumes, s32 *total) {
-    WorldSector *sector;
-    s32 i, found, sectorCount, volumeCount;
-    f32 x, z;
-    LightVolumeList *list;
-    SceneLightVolume *volume, *base;
-    sector = 0;
-    i = 0;
-    found = 0;
-    x = point->x; z = point->z;
-    sectorCount = world->sectorCount;
-    for (; i < sectorCount; i++) {
-        WorldSectorExtent *extent = ((WorldSectorExtent *)(world->sectors[i].bounds));
-#line 34
-        if (extent->maxX < x || x < extent->minX ||
-            extent->maxZ < z || z < extent->minZ) continue;
-        sector = &world->sectors[i];
-        break;
-    }
-    if (sector == 0) {
-        *total = 0;
-    } else {
-        /* The record block of section 2 is the stride, the count and count * stride bytes. A block that does not fit
-         * its section stops the game. */
-        void *pack = (void *)((WorldSectorModel *)(sector->resource))->pack;
-        unsigned int *block = GetPackSection(pack, 2);
-        const unsigned int blockStride = block[0];
-        const unsigned int blockCount = block[1];
-        (void)list;
-        if ((unsigned long long)blockCount * blockStride + 8u > (unsigned long long)GetPackSectionSize(pack, 2)) {
-            G_Fatal("the light volume block of a sector holds %u records of %u bytes past its section", blockCount,
-                    blockStride);
-        }
-        if (blockCount != 0 && blockStride < sizeof(SceneLightVolume)) {
-            G_Fatal("the light volume block of a sector holds records of %u bytes, too short for a volume", blockStride);
-        }
-        volumeCount = (s32)blockCount;
-        base = (void *)(block + 2);
-#line 45
-        for (i = 0; i < volumeCount; i++) {
-            Box *bounds;
-            volume = (SceneLightVolume *)(void *)((char *)base + (size_t)i * blockStride);
-#line 48
-            bounds = &volume->bounds;
-            if (bounds->max.x > point->x && bounds->max.y > point->y && bounds->max.z > point->z &&
-                bounds->min.x <= point->x && bounds->min.y <= point->y && bounds->min.z <= point->z) {
-                volumes[found++] = volume;
-                if (found == 10) break;
-            }
-        }
-        *total = found;
-    }
+    const WorldSector *sector = sector_of(world, point);
+    *total = sector == 0 ? 0 : volumes_holding(sector, point, volumes);
 }
 
 #include "stddef.h"
@@ -95,207 +103,155 @@ static inline f32 sampleDot(CVector3 *a, f32 *b, s32 index) { f32 *d=b+index+128
 static inline s8 directionByte(f32 axis) {
     return isfinite(axis) ? (s8)(s32)(axis * 127.0f) : (s8)0;
 }
-void Scene_SampleVolumeLighting(SceneLightVolume **volumes, s32 count, CVector3 *position, Shared_ParticleLighting *lighting) {
-    Shared_Game *settings;
-    /* The first 128 floats are weights; the remaining 384 hold XYZ directions. */
-    f32 samples[512];
-    f32 *weights;
-    f32 *directions;
-    f32 *sampleDirection;
-    CVector3 transformed;
-    CVector3 combinedDirection;
-    CVector3 color;
-    CVector3 ambient;
-    CVector3 backLight;
-    CVector3 diffuse;
-    CVector3 contribution;
-    CVector3 localDirection;
-    CVector3 translatedDirection;
-    CVector3 animationColor;
-    CVector3 animatedContribution;
-    SceneLightVolume *animatedVolume;
-    f32 zero;
-    f32 one;
-    f32 scale;
-    f32 brightness;
-    f32 level;
-    f32 pulse;
-    f32 amount;
-    f32 backScale;
-    f32 ambientRed;
-    f32 ambientGreenLevel;
-    f32 ambientBlueLevel;
-    f32 diffuseRedLevel;
-    f32 diffuseGreenLevel;
-    f32 ambientGreen;
-    f32 ambientBlue;
-    f32 diffuseRed;
-    f32 diffuseGreen;
-    f32 diffuseBlue;
-    s32 sampleIndex;
-    SceneLightVolume *volume;
+/* Sets the lighting of the cheat that blanks it. */
+static void black_lighting(Shared_ParticleLighting *lighting) {
+    for (s32 i = 0; i < 3; i++) {
+        lighting->ambientCopy[i] = 0;
+        lighting->ambient[i] = 0;
+        lighting->diffuseCopy[i] = 0;
+        lighting->diffuse[i] = 0;
+    }
+    lighting->direction[0] = 0x7F;
+    lighting->direction[1] = 0;
+    lighting->direction[2] = 0;
+}
 
-    settings = &g_gameSettings;
-    brightness = (f32)(u32)settings->lightingGamma * 0.003921568859368563f;
-    animatedVolume = NULL;
-    if ((u32)settings->flags & 0x4000u) {
-        lighting->ambientCopy[0] = 0;
-        lighting->ambient[0] = 0;
-        lighting->ambientCopy[1] = 0;
-        lighting->ambient[1] = 0;
-        lighting->ambientCopy[2] = 0;
-        lighting->ambient[2] = 0;
-        lighting->diffuseCopy[0] = 0;
-        lighting->diffuse[0] = 0;
-        lighting->diffuseCopy[1] = 0;
-        lighting->diffuse[1] = 0;
-        lighting->diffuseCopy[2] = 0;
-        lighting->diffuse[2] = 0;
-        lighting->direction[0] = 0x7F;
-        lighting->direction[1] = 0;
-        lighting->direction[2] = 0;
+/* The totals that the volumes add to. */
+typedef struct LightSums {
+    CVector3 direction;
+    CVector3 ambient;
+    CVector3 back;
+    CVector3 diffuse;
+    SceneLightVolume *animated;
+} LightSums;
+
+/* The offset of an animated volume in all three channels. */
+static CVector3 animation_color(SceneLightVolume *volume) {
+    const f32 level = Link_GetLightAnimationOffset(volume);
+    return (CVector3){level, level, level};
+}
+
+/* Scales a contribution and takes it away for a volume that darkens. */
+static void scale_contribution(const SceneLightVolume *volume, CVector3 *contribution, CVector3 *color, f32 amount) {
+    Graphu64_ScaleVector(contribution, color, amount);
+    if (volume->flagB8 != 0) {
+        Graphu64_ScaleVector(contribution, contribution, -1.0f);
+    }
+}
+
+/* Adds what one volume gives a position to the ambient light and the direction, and keeps its weight and direction. */
+static void sample_volume(SceneLightVolume *volume, CVector3 *position, f32 *weight, f32 *direction, LightSums *sums) {
+    CVector3 transformed;
+    CVector3 localDirection;
+    CVector3 translated;
+    CVector3 contribution;
+
+    Graphu64_TransformPoint(volume->inverse, position, &transformed);
+    if (Lighting_EvaluateLocalVolume(volume, transformed, &localDirection, weight) == 0) {
+        direction[0] = 0.0f;
+        direction[1] = 0.0f;
+        direction[2] = 0.0f;
+        *weight = 0.0f;
         return;
     }
-    sampleIndex = 0;
-    combinedDirection.x = combinedDirection.y = combinedDirection.z = 0.0f;
-    ambient.x = ambient.y = ambient.z = 0.0f;
-    backLight.x = backLight.y = backLight.z = 0.0f;
-    diffuse.x = diffuse.y = diffuse.z = 0.0f;
-    if (sampleIndex < count) {
-
-
-        weights = samples;
-        directions = samples + 128;
-        do {
-            sampleDirection = directions + (ptrdiff_t)sampleIndex * 3;
-            volume = volumes[sampleIndex];
-            Graphu64_TransformPoint(volume->inverse, position, &transformed);
-            if (Lighting_EvaluateLocalVolume(volume, transformed, &localDirection, &weights[sampleIndex]) != 0) {
-                Graphu64_AddVec3(&translatedDirection, &localDirection, &transformed);
-                Graphu64_ProjectPoint(volume->transform, &translatedDirection, &localDirection);
-                Graphu64_SubtractVectors((CVector3 *)(void *)sampleDirection, position, &localDirection);
-                Graphu64_NormalizeVec3(sampleDirection);
-                color = volume->direction;
-                if (volume->animatedLight != 0) {
-                    level = Link_GetLightAnimationOffset(volume);
-                    animationColor.x = level;
-                    animationColor.y = level;
-                    animationColor.z = level;
-                    Graphu64_ScaleVector(&contribution, &animationColor, weights[sampleIndex] * volume->value);
-                    animatedVolume = volume;
-                    if (volume->flagB8 != 0) {
-                        Graphu64_ScaleVector(&contribution, &contribution, -1.0f);
-                    }
-                    Graphu64_AddVec3(&ambient, &ambient, &contribution);
-                }
-                amount = volume->value * 0.5f;
-                scale = 1.0f - amount;
-                Graphu64_ScaleVector(&contribution, &color, weights[sampleIndex] * amount);
-                if (volume->flagB8 != 0) {
-                    Graphu64_ScaleVector(&contribution, &contribution, -1.0f);
-                }
-                Graphu64_AddVec3(&ambient, &ambient, &contribution);
-                weights[sampleIndex] *= scale;
-                amount = color.x; if (amount < 0.0f) amount = -amount;
-                if (color.y < 0.0f) amount = amount - color.y; else amount = amount + color.y;
-                if (color.z < 0.0f) scale = amount - color.z; else scale = amount + color.z;
-                Graphu64_ScaleVector(&contribution, (CVector3 *)(void *)sampleDirection, weights[sampleIndex]);
-                Graphu64_ScaleVector(&contribution, &contribution, scale);
-                Graphu64_AddVec3(&combinedDirection, &combinedDirection, &contribution);
-                if (volume->flagB8 != 0) {
-                    weights[sampleIndex] = -weights[sampleIndex];
-                }
-            } else {
-                sampleDirection[0] = 0.0f;
-                sampleDirection[1] = 0.0f;
-                sampleDirection[2] = 0.0f;
-                weights[sampleIndex] = 0.0f;
-            }
-
-
-            sampleIndex += 1;
-
-        } while (sampleIndex < count);
+    Graphu64_AddVec3(&translated, &localDirection, &transformed);
+    Graphu64_ProjectPoint(volume->transform, &translated, &localDirection);
+    Graphu64_SubtractVectors((CVector3 *)(void *)direction, position, &localDirection);
+    Graphu64_NormalizeVec3(direction);
+    CVector3 color = volume->direction;
+    if (volume->animatedLight != 0) {
+        CVector3 animation = animation_color(volume);
+        sums->animated = volume;
+        scale_contribution(volume, &contribution, &animation, *weight * volume->value);
+        Graphu64_AddVec3(&sums->ambient, &sums->ambient, &contribution);
     }
-    Graphu64_NormalizeVec3(&combinedDirection.x);
-    sampleIndex = 0;
-    if (sampleIndex < count) {
-        one = 1.0f;
-        zero = 0.0f;
-        do {
-            volume = volumes[sampleIndex];
-            scale = sampleDot(&combinedDirection, samples, sampleIndex * 3);
-            backScale = one - scale; if (scale < zero) backScale = one;
-            backScale *= 0.5f;
-            color = volume->direction;
-            scale = one - backScale;
-            if (volume == animatedVolume) {
-                pulse = Link_GetLightAnimationOffset(volume);
-                animationColor.x = pulse;
-                animationColor.y = pulse;
-                animationColor.z = pulse;
-                Graphu64_ScaleVector(&animatedContribution, &animationColor, scale * samples[sampleIndex]);
-                Graphu64_AddVec3(&diffuse, &diffuse, &animatedContribution);
-                Graphu64_ScaleVector(&animatedContribution, &animationColor, backScale * samples[sampleIndex]);
-                Graphu64_AddVec3(&backLight, &backLight, &animatedContribution);
-            }
-            Graphu64_ScaleVector(&contribution, &color, scale * samples[sampleIndex]);
-            Graphu64_AddVec3(&diffuse, &diffuse, &contribution);
+    const f32 amount = volume->value * 0.5f;
+    scale_contribution(volume, &contribution, &color, *weight * amount);
+    Graphu64_AddVec3(&sums->ambient, &sums->ambient, &contribution);
+    *weight *= 1.0f - amount;
+    f32 strength = color.x;
+    if (strength < 0.0f) strength = -strength;
+    strength = color.y < 0.0f ? strength - color.y : strength + color.y;
+    strength = color.z < 0.0f ? strength - color.z : strength + color.z;
+    Graphu64_ScaleVector(&contribution, (CVector3 *)(void *)direction, *weight);
+    Graphu64_ScaleVector(&contribution, &contribution, strength);
+    Graphu64_AddVec3(&sums->direction, &sums->direction, &contribution);
+    if (volume->flagB8 != 0) {
+        *weight = -*weight;
+    }
+}
 
+/* Splits the light of one volume between the diffuse and the back light by the way it faces. */
+static void split_volume(SceneLightVolume *volume, f32 facing, f32 weight, LightSums *sums) {
+    CVector3 contribution;
+    CVector3 color = volume->direction;
+    f32 backScale = 1.0f - facing;
 
-            Graphu64_ScaleVector(&contribution, &color, backScale * samples[sampleIndex]);
-            Graphu64_AddVec3(&backLight, &backLight, &contribution);
-            sampleIndex++;
-        } while (sampleIndex < count);
+    if (facing < 0.0f) backScale = 1.0f;
+    backScale *= 0.5f;
+    const f32 scale = 1.0f - backScale;
+    if (volume == sums->animated) {
+        CVector3 animation = animation_color(volume);
+        Graphu64_ScaleVector(&contribution, &animation, scale * weight);
+        Graphu64_AddVec3(&sums->diffuse, &sums->diffuse, &contribution);
+        Graphu64_ScaleVector(&contribution, &animation, backScale * weight);
+        Graphu64_AddVec3(&sums->back, &sums->back, &contribution);
     }
-    Graphu64_ScaleVector(&backLight, &backLight, 0.5f);
-    Graphu64_AddVec3(&ambient, &ambient, &backLight);
-    if (ambient.x < 0.0f) {
-        diffuse.x += ambient.x;
+    Graphu64_ScaleVector(&contribution, &color, scale * weight);
+    Graphu64_AddVec3(&sums->diffuse, &sums->diffuse, &contribution);
+    Graphu64_ScaleVector(&contribution, &color, backScale * weight);
+    Graphu64_AddVec3(&sums->back, &sums->back, &contribution);
+}
+
+/* A channel held from 5 to 255 and brought toward white by the brightness. */
+static f32 lit_level(f32 value, f32 brightness) {
+    if (!(value <= 255.0f)) value = 255.0f;
+    if (!(5.0f <= value)) value = 5.0f;
+    return value * (1.0f - brightness) + brightness * 255.0f;
+}
+
+static void store_lighting(Shared_ParticleLighting *lighting, const LightSums *sums, f32 brightness) {
+    const f32 ambient[3] = {sums->ambient.x, sums->ambient.y, sums->ambient.z};
+    const f32 diffuse[3] = {sums->diffuse.x, sums->diffuse.y, sums->diffuse.z};
+
+    for (s32 i = 0; i < 3; i++) {
+        lighting->ambient[i] = lighting->ambientCopy[i] = (u8)(u32)lit_level(ambient[i], brightness);
+        lighting->diffuse[i] = lighting->diffuseCopy[i] = (u8)(u32)lit_level(diffuse[i], brightness);
     }
-    if (ambient.y < 0.0f) {
-        diffuse.y += ambient.y;
+    lighting->direction[0] = directionByte(sums->direction.x);
+    lighting->direction[1] = directionByte(sums->direction.y);
+    lighting->direction[2] = directionByte(sums->direction.z);
+}
+
+void Scene_SampleVolumeLighting(SceneLightVolume **volumes, s32 count, CVector3 *position, Shared_ParticleLighting *lighting) {
+    /* The first 128 floats are weights; the remaining 384 hold XYZ directions. */
+    f32 samples[512];
+    LightSums sums = {0};
+    const f32 brightness = (f32)(u32)g_gameSettings.lightingGamma * 0.003921568859368563f;
+
+    if ((u32)g_gameSettings.flags & 0x4000u) {
+        black_lighting(lighting);
+        return;
     }
-    if (ambient.z < 0.0f) {
-        diffuse.z += ambient.z;
+    for (s32 i = 0; i < count; i++) {
+        sample_volume(volumes[i], position, &samples[i], samples + 128 + (ptrdiff_t)i * 3, &sums);
     }
-    ambientRed = ambient.x;
-    if (!(ambientRed <= 255.0f)) ambientRed = 255.0f;
-    if (!(5.0f <= ambientRed)) ambientRed = 5.0f;
-    ambient.x = ambientRed * (1.0f - brightness) + brightness * 255.0f;
-    ambientGreen = ambient.y;
-    if (!(ambientGreen <= 255.0f)) ambientGreen = 255.0f;
-    ambientGreenLevel = ambientGreen;
-    if (!(5.0f <= ambientGreenLevel)) ambientGreenLevel = 5.0f;
-    ambient.y = ambientGreenLevel * (1.0f - brightness) + brightness * 255.0f;
-    ambientBlue = ambient.z;
-    if (!(ambientBlue <= 255.0f)) ambientBlue = 255.0f;
-    ambientBlueLevel = ambientBlue;
-    if (!(5.0f <= ambientBlueLevel)) ambientBlueLevel = 5.0f;
-    ambient.z = ambientBlueLevel * (1.0f - brightness) + brightness * 255.0f;
-    diffuseRed = diffuse.x;
-    if (!(diffuseRed <= 255.0f)) diffuseRed = 255.0f;
-    diffuseRedLevel = diffuseRed;
-    if (!(5.0f <= diffuseRedLevel)) diffuseRedLevel = 5.0f;
-    diffuse.x = diffuseRedLevel * (1.0f - brightness) + brightness * 255.0f;
-    diffuseGreen = diffuse.y;
-    if (!(diffuseGreen <= 255.0f)) diffuseGreen = 255.0f;
-    diffuseGreenLevel = diffuseGreen;
-    if (!(5.0f <= diffuseGreenLevel)) diffuseGreenLevel = 5.0f;
-    diffuse.y = diffuseGreenLevel * (1.0f - brightness) + brightness * 255.0f;
-    diffuseBlue = diffuse.z;
-    if (!(diffuseBlue <= 255.0f)) diffuseBlue = 255.0f;
-    if (!(5.0f <= diffuseBlue)) diffuseBlue = 5.0f;
-    diffuse.z = diffuseBlue * (1.0f - brightness) + brightness * 255.0f;
-    lighting->ambient[0] = lighting->ambientCopy[0] = (u8)(u32)ambient.x;
-    lighting->ambient[1] = lighting->ambientCopy[1] = (u8)(u32)ambient.y;
-    lighting->ambient[2] = lighting->ambientCopy[2] = (u8)(u32)ambient.z;
-    lighting->diffuse[0] = lighting->diffuseCopy[0] = (u8)(u32)diffuse.x;
-    lighting->diffuse[1] = lighting->diffuseCopy[1] = (u8)(u32)diffuse.y;
-    lighting->diffuse[2] = lighting->diffuseCopy[2] = (u8)(u32)diffuse.z;
-    lighting->direction[0] = directionByte(combinedDirection.x);
-    lighting->direction[1] = directionByte(combinedDirection.y);
-    lighting->direction[2] = directionByte(combinedDirection.z);
+    Graphu64_NormalizeVec3(&sums.direction.x);
+    for (s32 i = 0; i < count; i++) {
+        split_volume(volumes[i], sampleDot(&sums.direction, samples, i * 3), samples[i], &sums);
+    }
+    Graphu64_ScaleVector(&sums.back, &sums.back, 0.5f);
+    Graphu64_AddVec3(&sums.ambient, &sums.ambient, &sums.back);
+    if (sums.ambient.x < 0.0f) {
+        sums.diffuse.x += sums.ambient.x;
+    }
+    if (sums.ambient.y < 0.0f) {
+        sums.diffuse.y += sums.ambient.y;
+    }
+    if (sums.ambient.z < 0.0f) {
+        sums.diffuse.z += sums.ambient.z;
+    }
+    store_lighting(lighting, &sums, brightness);
 }
 
 #include "COMMON/ITEMRECAT20V1.H"
@@ -312,166 +268,141 @@ typedef struct SceneTriggerDefinition {
     f32 touchRadius;
 } SceneTriggerDefinition;
 _Static_assert(sizeof(SceneTriggerDefinition) == 44, "pack record");
+/* What a trigger definition asks: the events of each way, the radii and who trips them. */
+typedef struct TriggerRule {
+    s32 enterMode;
+    s32 exitMode;
+    bool ring;
+    bool checkHeight;
+    f32 enterRadius;
+    f32 exitRadius;
+    bool enterOnB;
+    bool enterOn1;
+    bool exitOnB;
+    bool exitOn1;
+} TriggerRule;
+
+static TriggerRule trigger_rule(const SceneTriggerDefinition *definition) {
+    const u32 flags = (u32)definition->header.flags;
+    TriggerRule rule = {0};
+
+    switch (definition->header.kind) {
+    case 6:
+        rule.ring = true;
+        rule.exitMode = 1;
+        rule.enterRadius = definition->enterRadius;
+        rule.exitRadius = definition->exitRadius;
+        rule.enterOnB = (flags & 4u) != 0u;
+        rule.enterOn1 = (flags & 8u) != 0u;
+        rule.exitOnB = (flags & 0x10u) != 0u;
+        rule.exitOn1 = (flags & 0x20u) != 0u;
+        break;
+    case 10:
+        rule.enterMode = 1;
+        rule.checkHeight = true;
+        rule.enterRadius = definition->exitRadius;
+        rule.enterOnB = (flags & 4u) != 0u;
+        rule.enterOn1 = (flags & 8u) != 0u;
+        break;
+    case 7:
+        rule.enterMode = 1;
+        rule.checkHeight = true;
+        rule.enterRadius = definition->touchRadius;
+        rule.enterOnB = (flags & 8u) != 0u;
+        rule.enterOn1 = (flags & 0x10u) != 0u;
+        break;
+    default:
+        break;
+    }
+    return rule;
+}
+
+/* The height span of an actor. */
+typedef struct HeightSpan {
+    f32 bottom;
+    f32 top;
+} HeightSpan;
+
+static HeightSpan height_span(LevelActor *actor) {
+    HeightSpan span;
+    span.bottom = actor->position0.y + InstHdr_GetActorBaseOffset(actor);
+    span.top = span.bottom + Gobjinst_GetActorHeight(actor);
+    return span;
+}
+
+static f32 planar_distance(const CVector3 *from, const LevelActor *trigger) {
+    return (from->x - trigger->position0.x) * (from->x - trigger->position0.x) +
+           (from->z - trigger->position0.z) * (from->z - trigger->position0.z);
+}
+
+static void trip_enter(LevelActor *actor, LevelActor *trigger, const TriggerRule *rule, f32 before, f32 after) {
+    const f32 radius = rule->enterRadius * rule->enterRadius;
+    const bool hit = rule->ring ? radius < before && after <= radius : after <= radius;
+
+    if (!hit) {
+        return;
+    }
+    if (((struct ActorDefinitionFlagsView *)(trigger->definition))->kind == 10 && rule->enterMode == 1 &&
+        !Action_ShowTriggerMessage(trigger, &trigger->behavior.flags, actor)) {
+        return;
+    }
+    Actor_RequestActorState(trigger, &trigger->behavior.flags, rule->enterMode);
+}
+
+static void trip_exit(LevelActor *trigger, const TriggerRule *rule, f32 before, f32 after) {
+    const f32 radius = rule->exitRadius * rule->exitRadius;
+    const bool hit = rule->ring ? before <= radius && radius < after : radius < after;
+
+    if (hit) {
+        Actor_RequestActorState(trigger, &trigger->behavior.flags, rule->exitMode);
+    }
+}
+
+/* Tests one flagged actor against the path of the mover. */
+static void cross_trigger(LevelActor *actor, LevelActor *trigger, HeightSpan span, const CVector3 *before,
+                          const CVector3 *after) {
+    const s32 kind = ((struct ActorDefinitionFlagsView *)(actor->definition))->kind;
+    const HeightSpan triggerSpan = height_span(trigger);
+    const TriggerRule rule = trigger_rule((const SceneTriggerDefinition *)(trigger->definition));
+    const bool apart = span.top < triggerSpan.bottom || triggerSpan.top < span.bottom;
+
+    if (rule.checkHeight && apart) {
+        return;
+    }
+    const bool enterByB = kind == 11 && rule.enterOnB;
+    const bool enterBy1 = kind == 1 && rule.enterOn1;
+    const bool exitByB = kind == 11 && rule.exitOnB;
+    const bool exitBy1 = kind == 1 && rule.exitOn1;
+    const bool entering = enterByB || enterBy1;
+    const bool exiting = exitByB || exitBy1;
+    if (!entering && !exiting) {
+        return;
+    }
+    const f32 beforeDistance = planar_distance(before, trigger);
+    const f32 afterDistance = planar_distance(after, trigger);
+    if (entering) {
+        trip_enter(actor, trigger, &rule, beforeDistance, afterDistance);
+    }
+    if (exiting) {
+        trip_exit(trigger, &rule, beforeDistance, afterDistance);
+    }
+}
+
 /* Fires the movement triggers an actor crosses between two positions. Only kinds 0xB and 1 trip triggers. Kind 6
  * triggers are rings (enter when moving inside enterRadius from outside it, exit when moving outside exitRadius
  * from inside it); kinds 10 and 7 fire their enter event inside their radius while the two actors overlap in height,
  * and a kind 10 trigger first asks Action_ShowTriggerMessage_SceneSamplevolumelighting. Distances are measured in the xz plane. */
 void Scene_UpdateMovementTriggers(Shared_World *world, LevelActor *actor, CVector3 *before, CVector3 *after) {
-    s32 isKindB;
-    s32 isKind1;
-    f32 bottom;
-    f32 top;
-    f32 triggerBottom;
-    f32 triggerTop;
-    f32 beforeDistance;
-    f32 afterDistance;
-    f32 enterRadius;
-    f32 exitRadius;
-    f32 radius;
-    s32 kind;
-    u32 flags;
-    s32 enterOnB;
-    s32 enterOn1;
-    s32 exitOnB;
-    s32 exitOn1;
-    s32 entering;
-    s32 exiting;
-    s32 hit;
-    s32 enterMode;
-    s32 exitMode;
-    s32 ring;
-    s32 checkHeight;
-    s32 i;
-    SceneTriggerDefinition *definition;
-    LevelActor *trigger;
+    const bool still = before->x == after->x && before->y == after->y && before->z == after->z;
 
-    if (before->x == after->x && before->y == after->y && before->z == after->z) {
+    if (still) {
         return;
     }
-    kind = ((struct ActorDefinitionFlagsView *)(actor->definition))->kind;
-#line 320
-    isKindB = kind == 11;
-    isKind1 = kind == 1;
-    bottom = actor->position0.y + InstHdr_GetActorBaseOffset(actor);
-    top = bottom + Gobjinst_GetActorHeight(actor);
-    for (i = 0; i < world->flaggedCount; i++) {
-        trigger = ((LevelActor *)(world->flagged[i]));
-#line 326
-        if (trigger == actor) {
-            continue;
-        }
-        ring = 0;
-        checkHeight = 0;
-        triggerBottom = trigger->position0.y + InstHdr_GetActorBaseOffset(trigger);
-        triggerTop = triggerBottom + Gobjinst_GetActorHeight(trigger);
-        definition = ((SceneTriggerDefinition *)(trigger->definition));
-#line 334
-        switch (definition->header.kind) {
-        case 6:
-            enterMode = 0;
-            ring = 1;
-            exitMode = 1;
-            flags = (u32)definition->header.flags;
-            enterRadius = definition->enterRadius;
-            exitRadius = definition->exitRadius;
-            enterOnB = (flags & 4u) != 0u;
-            enterOn1 = (flags & 8u) != 0u;
-            exitOnB = (flags & 0x10u) != 0u;
-            exitOn1 = (flags & 0x20u) != 0u;
-            break;
-        case 10:
-            enterMode = 1;
-            exitMode = 0;
-            exitOnB = 0;
-            exitOn1 = 0;
-            checkHeight = 1;
-            flags = (u32)definition->header.flags;
-            enterRadius = definition->exitRadius;
-            exitRadius = 0.0f;
-            enterOnB = (flags & 4u) != 0u;
-            enterOn1 = (flags & 8u) != 0u;
-            break;
-        case 7:
-            enterMode = 1;
-            exitMode = 0;
-            exitOnB = 0;
-            exitOn1 = 0;
-            checkHeight = 1;
-            flags = (u32)definition->header.flags;
-            enterRadius = definition->touchRadius;
-            exitRadius = 0.0f;
-            enterOnB = (flags & 8u) != 0u;
-            enterOn1 = (flags & 0x10u) != 0u;
-            break;
-        default:
-            enterMode = 0;
-            enterRadius = 0.0f;
-            enterOnB = 0;
-            enterOn1 = 0;
-            exitMode = 0;
-            exitOnB = 0;
-            exitOn1 = 0;
-            exitRadius = 0.0f;
-            break;
-        }
-        if (checkHeight && (top < triggerBottom || triggerTop < bottom)) {
-            entering = 0;
-            exiting = 0;
-        } else {
-            entering = 0;
-            if ((isKindB && enterOnB) || (isKind1 && enterOn1)) {
-                entering = 1;
-            }
-            exiting = 0;
-            if ((isKindB && exitOnB) || (isKind1 && exitOn1)) {
-                exiting = 1;
-            }
-        }
-        if (entering || exiting) {
-            beforeDistance = (before->x - trigger->position0.x) * (before->x - trigger->position0.x) +
-                             (before->z - trigger->position0.z) * (before->z - trigger->position0.z);
-            afterDistance = (after->x - trigger->position0.x) * (after->x - trigger->position0.x) +
-                            (after->z - trigger->position0.z) * (after->z - trigger->position0.z);
-            if (entering) {
-                if (ring) {
-                    radius = enterRadius * enterRadius;
-                    hit = 0;
-                    if (radius < beforeDistance && afterDistance <= radius) {
-                        hit = 1;
-                    }
-                } else {
-                    hit = 1;
-                    if (!(afterDistance <= enterRadius * enterRadius)) {
-                        hit = 0;
-                    }
-                }
-                if (hit) {
-                    if (((struct ActorDefinitionFlagsView *)(trigger->definition))->kind == 10 && enterMode == 1) {
-#line 415
-                        hit = Action_ShowTriggerMessage(trigger, &trigger->behavior.flags, actor);
-                    }
-                    if (hit) {
-                        Actor_RequestActorState(trigger, &trigger->behavior.flags, enterMode);
-                    }
-                }
-            }
-            if (exiting) {
-                if (ring) {
-                    radius = exitRadius * exitRadius;
-                    hit = 0;
-                    if (beforeDistance <= radius && radius < afterDistance) {
-                        hit = 1;
-                    }
-                } else {
-                    hit = 1;
-                    if (!(exitRadius * exitRadius < afterDistance)) {
-                        hit = 0;
-                    }
-                }
-                if (hit) {
-                    Actor_RequestActorState(trigger, &trigger->behavior.flags, exitMode);
-                }
-            }
+    const HeightSpan span = height_span(actor);
+    for (s32 i = 0; i < world->flaggedCount; i++) {
+        LevelActor *trigger = ((LevelActor *)(world->flagged[i]));
+        if (trigger != actor) {
+            cross_trigger(actor, trigger, span, before, after);
         }
     }
 }
@@ -600,9 +531,9 @@ missing:
 static void addLives(void) {
     char line[40] = "";
     if (g_currentStagePreset->lives < 2) {
-        (void)snprintf(line, sizeof line, "with %d life", g_currentStagePreset->lives);
+        write_line(line, sizeof line, "with %d life", g_currentStagePreset->lives);
     } else {
-        (void)snprintf(line, sizeof line, "with %d lives", g_currentStagePreset->lives);
+        write_line(line, sizeof line, "with %d lives", g_currentStagePreset->lives);
     }
     Cinema_AddMessage(line);
 }
@@ -635,50 +566,50 @@ void Scene_GoalLine(const LevelGoal *levelGoal, const struct Preset *preset, s32
     switch (levelGoal->kind) {
     case 0:
         if (playMode == 2) {
-            (void)snprintf(goal, size, "acquire %d team captures", preset->rounds);
+            write_line(goal, size, "acquire %d team captures", preset->rounds);
         } else if (preset->rounds < 2) {
-            (void)snprintf(goal, size, "capture the flag %d time", preset->rounds);
+            write_line(goal, size, "capture the flag %d time", preset->rounds);
         } else {
-            (void)snprintf(goal, size, "capture the flag %d times", preset->rounds);
+            write_line(goal, size, "capture the flag %d times", preset->rounds);
         }
         break;
     case 1:
         if (playMode == 2) {
-            (void)snprintf(goal, size, "acquire %d creature tags", preset->laps);
+            write_line(goal, size, "acquire %d creature tags", preset->laps);
         } else if (preset->laps < 2) {
-            (void)snprintf(goal, size, "tag the monkey %d time", preset->laps);
+            write_line(goal, size, "tag the monkey %d time", preset->laps);
         } else {
-            (void)snprintf(goal, size, "tag the monkey %d times", preset->laps);
+            write_line(goal, size, "tag the monkey %d times", preset->laps);
         }
         break;
     case 2:
         if (preset->laps < 2) {
-            (void)snprintf(goal, size, "acquire %d frag", preset->laps);
+            write_line(goal, size, "acquire %d frag", preset->laps);
         } else {
-            (void)snprintf(goal, size, "acquire %d frags", preset->laps);
+            write_line(goal, size, "acquire %d frags", preset->laps);
         }
         break;
     case 3:
         switch (levelGoal->goal) {
         case 4:
-            (void)snprintf(goal, size, "defeat %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared2, g_characterPreviewTextReferenceShared6));
+            write_line(goal, size, "defeat %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared2, g_characterPreviewTextReferenceShared6));
             break;
         case 9:
-            (void)snprintf(goal, size, "defeat both %s and %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared3, g_characterPreviewTextReferenceEu3),
+            write_line(goal, size, "defeat both %s and %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared3, g_characterPreviewTextReferenceEu3),
                              RESULTS_TEXT(g_characterPreviewTextReferenceShared1, g_characterPreviewTextReferenceEu1));
             break;
         case 22:
-            (void)snprintf(goal, size, "defeat %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared4, g_characterPreviewTextReferenceShared7));
+            write_line(goal, size, "defeat %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared4, g_characterPreviewTextReferenceShared7));
             break;
         case 35:
-            (void)snprintf(goal, size, "defeat %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared5, g_characterPreviewTextReferenceShared8));
+            write_line(goal, size, "defeat %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared5, g_characterPreviewTextReferenceShared8));
             break;
         default:
             if (preset->targetCount < 2) {
-                (void)snprintf(goal, size, "acquire %d team frag",
+                write_line(goal, size, "acquire %d team frag",
                                  preset->targetCount);
             } else {
-                (void)snprintf(goal, size, "acquire %d team frags",
+                write_line(goal, size, "acquire %d team frags",
                                  preset->targetCount);
             }
             break;
@@ -697,7 +628,7 @@ static void add_opponent(void) {
         return;
     }
     struct ResultsHeadingCharacter *character = &RESULTS_CHARACTERS[Fighter_RosterRow(challenge->character)];
-    (void)snprintf(name, sizeof name, "%s", ((char *)(((struct ResultsHeadingName *)(character->name))[RESULTS_LANGUAGE].text)));
+    write_line(name, sizeof name, "%s", ((char *)(((struct ResultsHeadingName *)(character->name))[RESULTS_LANGUAGE].text)));
     Cinema_AddMessage(name);
 }
 
@@ -731,31 +662,31 @@ void Scene_ShowResultsGoal(void) {
         Cinema_AddMessage(goal);
         players = (s32)((u32)Player_GetLevelProgress(g_localPlayerProfiles, g_localPlayerProfiles[0].slot) >> 1u) + 1;
         if (players < 2) {
-            (void)snprintf(name, sizeof name, "with %d life", players);
+            write_line(name, sizeof name, "with %d life", players);
         } else {
-            (void)snprintf(name, sizeof name, "with %d lives", players);
+            write_line(name, sizeof name, "with %d lives", players);
         }
         Cinema_AddMessage(name);
         break;
     case 3:
         Cinema_AddMessage(goal);
         if (g_currentStagePreset->timeLimit <= 60) {
-            (void)snprintf(name, sizeof name, "in %02d seconds or less", g_currentStagePreset->timeLimit);
+            write_line(name, sizeof name, "in %02d seconds or less", g_currentStagePreset->timeLimit);
         } else {
             minutes = g_currentStagePreset->timeLimit / 60;
             if (minutes < 2) {
                 seconds = g_currentStagePreset->timeLimit % 60;
                 if (seconds == 0) {
-                    (void)snprintf(name, sizeof name, "in %d minute or less", minutes);
+                    write_line(name, sizeof name, "in %d minute or less", minutes);
                 } else {
-                    (void)snprintf(name, sizeof name, "in %d minute and %02d seconds or less", minutes, seconds);
+                    write_line(name, sizeof name, "in %d minute and %02d seconds or less", minutes, seconds);
                 }
             } else {
                 seconds = g_currentStagePreset->timeLimit % 60;
                 if (seconds == 0) {
-                    (void)snprintf(name, sizeof name, "in %d minutes or less", minutes);
+                    write_line(name, sizeof name, "in %d minutes or less", minutes);
                 } else {
-                    (void)snprintf(name, sizeof name, "in %d minutes and %02d seconds or less", minutes, seconds);
+                    write_line(name, sizeof name, "in %d minutes and %02d seconds or less", minutes, seconds);
                 }
             }
         }

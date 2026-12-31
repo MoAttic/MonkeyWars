@@ -242,102 +242,35 @@ extern s32 g_gameLoopFrameCount;                          /* const */
 
 #include "PORT/FIGHTER_FALLEN.H"
 
-/* Initializes scene resources, actors, and game mode state. */
-void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
-    Shared_World *world = table;
-    struct CacheResourceBlockView *resourceResult;
-    s32 actorCount;
-    s32 previousStageId;
-    s32 navigationPointCount;
-    s32 primaryDefinitionType;
-    s32 secondaryDefinitionType;
-    CacheSectionSet *levelSet;
-    s32 sceneDirectoryEntry;
-    s32 visibilityResourceKey;
-    s32 levelCount;
-    s32 stageIdForFlags;
-    s32 stageIdForPoolSize;
-    intptr_t actorScanCursor;
-    s32 i;
-    s32 j;
-    s32 count;
-    s32 kind_actor;
-    s32 kind_654;
-    s32 kind_653;
-    s32 kind_655;
-    s32 second_type3;
-    s32 second_type10;
-    s32 second_kind_bd6;
-    s32 second_kind_64e;
-    NavigationSearchNode *record;
-    s32 actorByteOffset;
-    s32 actorIndex;
-    s32 k;
-    s32 initializationIndex;
-    s32 finalActorByteOffset;
-    s32 transitionAllowed;
-    s32 levelSelection;
-    s32 kind_656;
-    s32 hasSelectedActorCapacity;
-    s32 primarySlotByteOffset;
-    s32 secondarySlotByteOffset;
-    s32 hasSecondaryActorCapacity;
-    s32 actorIterationIndex;
-    s32 actor_kind_bd7;
-    s32 first_actor_kind;
-    s32 actor_type3;
-    s32 kind;
-    u8 statusBarKind;
-    void **sceneResourceHandle;
-    void **levelInfoHandle;
-    void **navigationPointsHandle;
-    void **navigationLinksHandle;
-    void **navigationVisionHandle;
-    void **skyLayersHandle;
-    void **collisionHandle;
-    void **gridBoundsHandle;
-    struct ScreenMessageOwner *group;
-    NavigationBuffer *navigationPoints;
-    NavigationBuffer *navigationLinks;
-    NavigationBuffer *navigationVision;
-
-    void *levelActor;
-    struct ScenePlayerResourceView *scene_actor_ptr;
-    struct SceneResourceSixWordRecord *visibilityHeader;
-    void *skyLayerTable;
-    ActorDefinitionModelRecord *primaryActorDefinition;
-    ActorDefinitionModelRecord *secondaryActorDefinition;
-
-    void *secondaryActor;
-    SharedPlayer *playerActor;
-
-    levelSelection = target;
-    (world->resources.minimumCollisionY) = k_initialMinimumCollisionY;
-    transitionAllowed = allowTransition;
-    if ((world->level) != -1) {
-        Scene_DispatchAndRecycleQueuedTriggers(table);
+/* A level flies its camera before a match, not before a demo, unless g_introLoop asks a demo for it too. */
+static void show_level_intro(Shared_World *world, s32 allowTransition) {
+    const bool idle = (Cinema_IsSequenceActive() == 0) && (allowTransition != 0) && (world->selectionFlags != 0);
+    if (!idle) {
+        return;
     }
-    (world->resources.sceneLoadResetState) = 0;
-    /* A level flies its camera before a match, not before a demo, unless g_introLoop asks a demo for it too. */
-    if ((Cinema_IsSequenceActive() == 0) && (transitionAllowed != 0) && ((world->selectionFlags) != 0) && (g_gameSettings.counters.transitionActive == 0 || G_ShowcaseIntroAsked())) {
-        Scene_ResetTransitionViewport();
-        previousStageId = (world->selectionValues[0]);
-        if ((u32) (previousStageId - 3010) < 351U) {
-            Menu_TriggerTrackEvent(((previousStageId - 3010) / 10) + 601);
-        }
-        Scene_ShowResultsGoal();
+    if (g_gameSettings.counters.transitionActive != 0 && !G_ShowcaseIntroAsked()) {
+        return;
     }
-    Scene_UnlockActiveSectionResources(table);
+    Scene_ResetTransitionViewport();
+    const s32 previousStageId = (world->selectionValues[0]);
+    if ((u32) (previousStageId - 3010) < 351U) {
+        Menu_TriggerTrackEvent(((previousStageId - 3010) / 10) + 601);
+    }
+    Scene_ShowResultsGoal();
+}
+
+static void release_previous_level(Shared_World *world) {
+    Scene_UnlockActiveSectionResources(world);
     (world->mode) = 0;
     Cache_WaitForResourceLoads();
     Fighter_LevelLeft();
-    Scene_ReleaseCachedLevelData(table);
+    Scene_ReleaseCachedLevelData(world);
     Cache_DrainAndCompactResources(0);
     if ((world->level) != -1) {
-        Scene_FreeSceneResources(table);
+        Scene_FreeSceneResources(world);
     }
     /* A live refresh may have added pack arenas, whose rows the root tables lack until now. */
-    Scene_RefreshPackTables(table);
+    Scene_RefreshPackTables(world);
     (((g_navigationGraph.points)) = (void *)(0));
     (((g_navigationGraph.m_pusNavLinks)) = (void *)(0));
     (((g_navigationGraph.links)) = (void *)(0));
@@ -345,458 +278,311 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     (g_navigationGraph.m_nNavLinks) = 0;
     (g_navigationGraph.visionCount) = 0;
     Cache_DrainAndCompactResources(0);
+}
+
+static void reset_scene_pools(Shared_World *world) {
     g_gameLoopFrameCount = 0;
     Cache_SetResourceActivityState(8);
-    Scene_ClearSceneObjectCounts(table);
+    Scene_ClearSceneObjectCounts(world);
     Batch_InitSlotPool(&world->batchSlotPool, *(void **)(world->slotPoolDefinition));
-#line 315
-    initializationIndex = 0;
     Effect_InitEffectPool(&world->system11778);
     Ovlgame_InitializeSceneEffectPool(&world->effectPool[0]);
     Hud_InitializeWorldActorPools((struct RibbonWorld *)(void *)&g_actorParticleScene);
     CCollision_Initialize();
     Ovlgame_InitializeDynamicLightPool(&world->resources.dynamicLightPool);
     Hud_StartPanelMovers(&g_gameSession.hud);
-    do {
-        playerActor = Playerai_GetPlayerByIndex(g_gameSession.menu, (u32)initializationIndex);
-        if (playerActor != 0) {
-            if ((playerActor->record->enabled == 1) && (playerActor->record->locked == 1)) {
-                Nav_ResetPlayerState(((s32 *)(playerActor->aiController)));
-#line 329
-            }
-            if (g_matchRoundCounters.enabled != 0) {
-                statusBarKind = playerActor->record->controlMode;
-                if (statusBarKind != 0) {
-                    if (statusBarKind == 1) {
-                        OnScreen_StartFirstStatusBar(&g_gameSession.hud, playerActor, (void *)playerActor->record->name);
-                    } else if (statusBarKind == 2) {
-                        OnScreen_StartSecondStatusBar(&g_gameSession.hud, playerActor, playerActor->record->name);
-                    }
-                    if (playerActor->record->character == 11) {
-                        OnScreen_StartFirstStatusBar(&g_gameSession.hud, playerActor, g_firstStatusBarTarget);
-#line 341
-                    }
-                }
-            }
-        }
-        initializationIndex += 1;
-    } while (initializationIndex < 8);
-    levelCount = *((s32 *)((world->resourceDirectory)));
-#line 348
-    if (levelCount < levelSelection) {
-        levelSelection = levelCount - 1;
-        transitionAllowed = 0;
+}
+
+/* Shows the status bar the control mode of a player asks for. */
+static void start_status_bar(SharedPlayer *player) {
+    const u8 statusBarKind = player->record->controlMode;
+    if (statusBarKind == 0) {
+        return;
     }
-    (world->level) = levelSelection;
-    if (transitionAllowed == 0) {
-        (world->selectionFlags) = 0;
+    if (statusBarKind == 1) {
+        OnScreen_StartFirstStatusBar(&g_gameSession.hud, player, (void *)player->record->name);
+    } else if (statusBarKind == 2) {
+        OnScreen_StartSecondStatusBar(&g_gameSession.hud, player, player->record->name);
     }
-    Scene_CopyLevelName(table, levelSelection, &world->resources.levelNameBuffer, 63);
-    stageIdForFlags = (world->selectionValues[0]);
-    if (stageIdForFlags < 7402) {
-        if (stageIdForFlags < 7400) {
-            if (stageIdForFlags != 0x1BBC) {
-                if (stageIdForFlags < 7101) {
-                    if (stageIdForFlags == 0x123A) {
-                        goto scene_flag_on;
-                    }
-                    goto scene_flag_off;
-                } else if (stageIdForFlags != 0x1C20) {
-                    if (stageIdForFlags == 0x1C84) {
-                        goto scene_flag_on;
-                    }
-                    goto scene_flag_off;
-                }
-            }
+    if (player->record->character == 11) {
+        OnScreen_StartFirstStatusBar(&g_gameSession.hud, player, g_firstStatusBarTarget);
+    }
+}
+
+static void start_players(void) {
+    for (s32 i = 0; i < 8; i++) {
+        SharedPlayer *player = Playerai_GetPlayerByIndex(g_gameSession.menu, (u32)i);
+        if (player == 0) {
+            continue;
         }
-    } else {
-        if (stageIdForFlags < 7500) {
-            goto scene_flag_off;
+        if ((player->record->enabled == 1) && (player->record->locked == 1)) {
+            Nav_ResetPlayerState(((s32 *)(player->aiController)));
         }
-        if (stageIdForFlags >= 7502) {
-            if (stageIdForFlags >= 7603) {
-                goto scene_flag_off;
-            }
-            if (stageIdForFlags < 7601) {
-                goto scene_flag_off;
-            }
+        if (g_matchRoundCounters.enabled != 0) {
+            start_status_bar(player);
         }
     }
-scene_flag_on:
-    (world->visibilityEnabled) = 1;
-    goto scene_flag_done;
-scene_flag_off:
-    (world->visibilityEnabled) = 0;
-scene_flag_done:
-    stageIdForPoolSize = (world->selectionValues[0]);
-    if (stageIdForPoolSize < 7402) {
-        if (stageIdForPoolSize < 7400) {
-            if (stageIdForPoolSize != 7100) {
-                if (stageIdForPoolSize < 7101) {
-                    count = 800;
-                    if (stageIdForPoolSize == 4666) {
-                        goto scene_size_c80;
-                    }
-                    goto scene_size_done;
-                }
-                if (stageIdForPoolSize == 7200) {
-                    goto scene_size_c80;
-                }
-                count = 800;
-                if (stageIdForPoolSize == 7300) {
-                    goto scene_size_c80;
-                }
-                goto scene_size_done;
-            }
-        }
-        goto scene_size_c80;
+}
+
+/* The stages whose level shows the visibility grid. */
+static bool shows_visibility(s32 stage) {
+    switch (stage) {
+    case 4666:
+    case 7100:
+    case 7200:
+    case 7300:
+    case 7400:
+    case 7401:
+    case 7500:
+    case 7501:
+    case 7601:
+    case 7602:
+        return true;
+    default:
+        return false;
     }
-    if (stageIdForPoolSize == 7601) {
-        goto scene_size_4b0;
+}
+
+/* The matrices the pool of a stage holds: the large stages are those that show the grid, one of them smaller. */
+static s32 matrix_pool_size(s32 stage) {
+    s32 count = 800;
+    if (stage == 7601) {
+        count = 1200;
+    } else if (shows_visibility(stage)) {
+        count = 3200;
     }
-    if (stageIdForPoolSize < 7602) {
-        if (stageIdForPoolSize < 7502) {
-            count = 800;
-            if (stageIdForPoolSize < 7500) {
-                goto scene_size_done;
-            }
-            goto scene_size_c80;
-        }
-        goto scene_size_320;
-    }
-    count = 800;
-    if (stageIdForPoolSize == 7602) {
-        goto scene_size_c80;
-    }
-    goto scene_size_done;
-scene_size_c80:
-    count = 3200;
-    goto scene_size_done;
-scene_size_4b0:
-    count = 1200;
-    goto scene_size_done;
-scene_size_320:
-    count = 800;
-scene_size_done:
     if (g_gameSettings.local != 0) {
         count += 512;
     }
+    return count;
+}
+
+/* Sets the level in force. A level past the directory takes the last one, without its intro. */
+static s32 select_level(Shared_World *world, s32 target, s32 allowTransition) {
+    s32 levelSelection = target;
+    const s32 levelCount = *((s32 *)((world->resourceDirectory)));
+    if (levelCount < levelSelection) {
+        levelSelection = levelCount - 1;
+        allowTransition = 0;
+    }
+    (world->level) = levelSelection;
+    if (allowTransition == 0) {
+        (world->selectionFlags) = 0;
+    }
+    Scene_CopyLevelName(world, levelSelection, &world->resources.levelNameBuffer, 63);
+    (world->visibilityEnabled) = shows_visibility(world->selectionValues[0]);
+    return levelSelection;
+}
+
+static void load_visibility_sections(Shared_World *world, CacheSectionSet *levelSet) {
+    const s32 visibilityResourceKey = Cache_SectionKey(levelSet, LEVEL_SECTION_VISIBILITY);
+    void *tmp;
+
+    (world->visibilityResourceKey) = visibilityResourceKey;
+    (world->resources.visibilityResourceHandle) = Cache_RequestWordCountedResourcePinned(0, (void *)&tmp, visibilityResourceKey, &s_visibilityText);
+    ((world->resources.visibilityTable) = (tmp));
+    void **handle = Cache_RequestPackSection(0, (((void *)(world->resources.visibilityTable))), 0, (world->visibilityResourceKey), world, 0, &g_visibilityHeaderResourceTag);
+    *(struct SceneResourceSixWordRecord *)&world->resources.visibilityHeader[0] = *((struct SceneResourceSixWordRecord *)(*(void **)handle));
+    Cache_ReleaseResource(0, (void *)handle);
+    (world->resources.hasVisibilityPayload) = (world->resources.visibilityHeader[4]) != 0 || (world->resources.visibilityHeader[5]) != 0;
+}
+
+/* Opens the level of the pack and requests its geometry, its visibility and its texts. */
+static CacheSectionSet *open_level(Shared_World *world, s32 levelSelection) {
+    const s32 count = matrix_pool_size(world->selectionValues[0]);
     Cache_DrainAndCompactResources(0);
-    resourceResult = Cache_AllocateResource(0, count * 64, 3, &s_matricesText);
-    (((world->resources.matrixPoolResourceHandle)) = ((void *)resourceResult));
-#line 449
-    Batch_InitEntryBatch(&world->matrixPool, resourceResult->data, count);
-#line 450
+    struct CacheResourceBlockView *matrices = Cache_AllocateResource(0, count * 64, 3, &s_matricesText);
+    (((world->resources.matrixPoolResourceHandle)) = ((void *)matrices));
+    Batch_InitEntryBatch(&world->matrixPool, matrices->data, count);
     /* The level opens through Pack_LevelOpen on Sys_Jobs. Its sections are mapped and closed with the scene. */
-    levelSet = Cache_LevelOpen((uint32_t)levelSelection);
+    CacheSectionSet *levelSet = Cache_LevelOpen((uint32_t)levelSelection);
     Scene_LoadLevelRig((uint32_t)levelSelection);
     Scene_ShowLight((uint32_t)levelSelection);
     G_SoundPreload();
     (world->resources.levelIndexResourceHandle) = 0;
     ((world->sceneResources) = (levelSet));
-    collisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_COLLISION, table, (void *)&Scene_BuildCollisionGeometry, &s_collisionText);
-#line 453
+    void **collisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_COLLISION, world, (void *)&Scene_BuildCollisionGeometry, &s_collisionText);
     (((world->resources.collisionResourceHandle)) = (void *)(collisionHandle));
-#line 454
     (((world->modelSections)) = (void *)(((uintptr_t)(*(void **)collisionHandle))));
-#line 455
-    gridBoundsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_GRID_BOUNDS, table, (void *)&CResource_UnpackRequest, &g_gridBoundsAndSectionsIndexText);
-#line 456
+    void **gridBoundsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_GRID_BOUNDS, world, (void *)&CResource_UnpackRequest, &g_gridBoundsAndSectionsIndexText);
     (((world->resources.gridBoundsResourceHandle)) = (void *)(gridBoundsHandle));
-#line 457
     (((world->gridBoundsAndSections)) = (void *)(((uintptr_t)(*(void **)gridBoundsHandle))));
-#line 458
-    sceneDirectoryEntry = Cache_SectionKey(levelSet, LEVEL_SECTION_SCENE_INDEX);
-#line 459
+    const s32 sceneDirectoryEntry = Cache_SectionKey(levelSet, LEVEL_SECTION_SCENE_INDEX);
     (world->sceneDirectoryKey) = sceneDirectoryEntry;
     {
         void *tmp;
         (world->resources.sceneIndexResourceHandle) = Cache_RequestWordCountedResourcePinned(0, (void *)&tmp, sceneDirectoryEntry, &g_sceneIndexResourceTag);
         world->sceneIndexData = tmp;
     }
-#line 461
-    {
-        visibilityResourceKey = Cache_SectionKey(levelSet, LEVEL_SECTION_VISIBILITY);
-#line 463
-        (world->visibilityResourceKey) = visibilityResourceKey;
-        {
-            void *tmp;
-            (world->resources.visibilityResourceHandle) = Cache_RequestWordCountedResourcePinned(0, (void *)&tmp, visibilityResourceKey, &s_visibilityText);
-            ((world->resources.visibilityTable) = (tmp));
-        }
-#line 465
-        sceneResourceHandle = Cache_RequestPackSection(0, (((void *)(world->resources.visibilityTable))), 0, (world->visibilityResourceKey), table, 0, &g_visibilityHeaderResourceTag);
-#line 466
-        visibilityHeader = ((struct SceneResourceSixWordRecord *)(*(void **)sceneResourceHandle));
-#line 467
-        *(struct SceneResourceSixWordRecord *)&world->resources.visibilityHeader[0] = *visibilityHeader;
-        Cache_ReleaseResource(0, (void *)sceneResourceHandle);
-        if ((world->resources.visibilityHeader[4]) != 0 || (world->resources.visibilityHeader[5]) != 0) {
-            (world->resources.hasVisibilityPayload) = 1;
-        } else {
-            (world->resources.hasVisibilityPayload) = 0;
-        }
-    }
-    (((world->resources.actorLinksResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_ACTOR_LINKS, table, (void *)&Scene_UnpackVisibilityGeometry, &s_linksText)));
-#line 478
-    (((world->resources.levelPathsResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_LEVEL_PATHS, table, (void *)&Scene_ResolveFrameItemReferences, &s_levelPathsText)));
-#line 479
+    load_visibility_sections(world, levelSet);
+    (((world->resources.actorLinksResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_ACTOR_LINKS, world, (void *)&Scene_UnpackVisibilityGeometry, &s_linksText)));
+    (((world->resources.levelPathsResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_LEVEL_PATHS, world, (void *)&Scene_ResolveFrameItemReferences, &s_levelPathsText)));
     /* The level info text is served from the native heap: the node's data word is an asset handle, read through GUEST_GET. */
-    levelInfoHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_INFO, table, 0, &s_levelInfoText);
-#line 480
+    void **levelInfoHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_INFO, world, 0, &s_levelInfoText);
     (((world->resources.levelInfoResourceHandle)) = (void *)(levelInfoHandle));
-#line 481
     (((world->levelInfo)) = (void *)(((uintptr_t)(*(void **)levelInfoHandle))));
-#line 482
-    Scene_LoadSceneLight(table);
+    Scene_LoadSceneLight(world);
     g_geometryFogEffectEnabled = (s32)(((u32)(u8)((((struct CROMLevel_t *)((world->levelInfo))))->flags) >> 2U) & 1U);
-    {
-        /* The navigation sections are served from the native heap, unpacked once per node: the guest unpack entry is not run. */
-        navigationPointsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_POINTS, table, (void *)&CResource_UnpackRequest, &g_levelNavigationResourceNames);
-        (((world->resources.navPointsResourceHandle)) = (void *)(navigationPointsHandle));
-        navigationPoints = *(void **)navigationPointsHandle;
-        (((g_navigationGraph.points)) = (void *)(((uintptr_t)(*(void **)navigationPointsHandle))));
-        (g_navigationGraph.m_nNavNodes) = navigation_record_count(navigationPoints);
-        navigationLinksHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_LINKS, table, (void *)&CResource_UnpackRequest, &g_navigationLinksResourceName);
-        (((world->resources.navLinksResourceHandle)) = (void *)(navigationLinksHandle));
-        navigationLinks = *(void **)navigationLinksHandle;
-        (((g_navigationGraph.m_pusNavLinks)) = (void *)(((uintptr_t)(*(void **)navigationLinksHandle))));
-        (g_navigationGraph.m_nNavLinks) = navigation_record_count(navigationLinks);
-        List_InitializeIntrusive(&g_navigationGraph.searchNodes, offsetof(NavigationSearchNode, previous), offsetof(NavigationSearchNode, next));
-        navigationPointCount = (g_navigationGraph.m_nNavNodes);
-        if (navigationPointCount > 0) {
-            record = Cache_AllocateMemory((s32)((size_t)navigationPointCount * sizeof(NavigationSearchNode)));
-            world->resources.searchNodeStorage = record;
+    return levelSet;
+}
 
-            initializationIndex = 0;
-            if ((g_navigationGraph.m_nNavNodes) > 0) {
-                do {
-                    Portal_InitSearchNode(record, initializationIndex);
-                    List_AppendIntrusive(&g_navigationGraph.searchNodes, record);
-                    record++;
-                } while ((g_navigationGraph.m_nNavNodes) > ++initializationIndex);
-            }
-        }
+/* Gives every navigation point its search node. */
+static void init_search_nodes(Shared_World *world) {
+    const s32 navigationPointCount = (g_navigationGraph.m_nNavNodes);
+    if (navigationPointCount <= 0) {
+        return;
     }
-    navigationVisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_VISION, table, (void *)&CResource_UnpackRequest, &s_levelNavVisionText);
-    (((world->resources.navVisionResourceHandle)) = (void *)(navigationVisionHandle));
-    navigationVision = *(void **)navigationVisionHandle;
-    (((g_navigationGraph.links)) = (void *)(((uintptr_t)(*(void **)navigationVisionHandle))));
-    (g_navigationGraph.visionCount) = navigation_record_count(navigationVision);
-    skyLayersHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_SKY_LAYERS, table, (void *)&CResource_UnpackRequest, &s_skyLayersText);
-#line 519
-    (((world->resources.skyLayersResourceHandle)) = (void *)(skyLayersHandle));
-#line 520
-    skyLayerTable = ((void *)(*(void **)skyLayersHandle));
-#line 521
+    NavigationSearchNode *record = Cache_AllocateMemory((s32)((size_t)navigationPointCount * sizeof(NavigationSearchNode)));
+    world->resources.searchNodeStorage = record;
+    for (s32 i = 0; i < (g_navigationGraph.m_nNavNodes); i++, record++) {
+        Portal_InitSearchNode(record, i);
+        List_AppendIntrusive(&g_navigationGraph.searchNodes, record);
+    }
+}
+
+/* The navigation sections are served from the native heap, unpacked once per node: the guest unpack entry is not run. */
+static void load_navigation(Shared_World *world, CacheSectionSet *levelSet) {
+    void **pointsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_POINTS, world, (void *)&CResource_UnpackRequest, &g_levelNavigationResourceNames);
+    (((world->resources.navPointsResourceHandle)) = (void *)(pointsHandle));
+    NavigationBuffer *points = *(void **)pointsHandle;
+    (((g_navigationGraph.points)) = (void *)(((uintptr_t)(*(void **)pointsHandle))));
+    (g_navigationGraph.m_nNavNodes) = navigation_record_count(points);
+    void **linksHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_LINKS, world, (void *)&CResource_UnpackRequest, &g_navigationLinksResourceName);
+    (((world->resources.navLinksResourceHandle)) = (void *)(linksHandle));
+    NavigationBuffer *links = *(void **)linksHandle;
+    (((g_navigationGraph.m_pusNavLinks)) = (void *)(((uintptr_t)(*(void **)linksHandle))));
+    (g_navigationGraph.m_nNavLinks) = navigation_record_count(links);
+    List_InitializeIntrusive(&g_navigationGraph.searchNodes, offsetof(NavigationSearchNode, previous), offsetof(NavigationSearchNode, next));
+    init_search_nodes(world);
+    void **visionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_VISION, world, (void *)&CResource_UnpackRequest, &s_levelNavVisionText);
+    (((world->resources.navVisionResourceHandle)) = (void *)(visionHandle));
+    NavigationBuffer *vision = *(void **)visionHandle;
+    (((g_navigationGraph.links)) = (void *)(((uintptr_t)(*(void **)visionHandle))));
+    (g_navigationGraph.visionCount) = navigation_record_count(vision);
+}
+
+static void load_sky_and_actors(Shared_World *world, CacheSectionSet *levelSet) {
+    void **skyHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_SKY_LAYERS, world, (void *)&CResource_UnpackRequest, &s_skyLayersText);
+    (((world->resources.skyLayersResourceHandle)) = (void *)(skyHandle));
+    void *skyLayerTable = ((void *)(*(void **)skyHandle));
     (((world->resources.skyLayerEntries)) = ((void *) (((struct StridedTable *)skyLayerTable)->data)));
-#line 522
     (world->resources.skyLayerCount) = (s32) (((struct StridedTable *)(skyLayerTable))->count);
     (world->mode) = 1;
     (((world->actors)) = (void *)(0));
-#line 525
     (world->actorCount) = 0;
-    (((world->resources.animatedInstancesResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_ANIMATED_INSTANCES, table, (void *)&Scene_BuildPlacedActors, &s_animatedInstancesText)));
-#line 527
-    Scene_CollectLevelSwitches(table);
+    (((world->resources.animatedInstancesResourceHandle)) = (void *)(Cache_RequestSection(levelSet, LEVEL_SECTION_ANIMATED_INSTANCES, world, (void *)&Scene_BuildPlacedActors, &s_animatedInstancesText)));
+    Scene_CollectLevelSwitches(world);
+}
 
-    i = 0;
-    actorScanCursor = (intptr_t)world->actors;
-    world->specialActorCount = 0;
+/* The first 16 actors of definition kind 14. */
+static void collect_special_actors(Shared_World *world) {
+    LevelActor *actors = (LevelActor *)world->actors;
+    s32 found = 0;
+
     __builtin_memset((void *)world->specialActors, 0, sizeof(world->specialActors));
-    actorIterationIndex = 0;
-
-    if ((world->actorCount) > 0) {
-        first_actor_kind = 14;
-loop_81:
-        if (*((char *)((((LevelActor *)(((void *)(actorScanCursor))))->definition))) == first_actor_kind) {
-            world->specialActors[i] = (void *)actorScanCursor;
-#line 549
-            i += 1;
-            hasSelectedActorCapacity = i < 16;
-        } else {
-            hasSelectedActorCapacity = i < 16;
-        }
-        if (hasSelectedActorCapacity != 0) {
-            actorScanCursor = (intptr_t)((LevelActor *)((void *)actorScanCursor) + 1);
-#line 557
-            actorIterationIndex += 1;
-            if (actorIterationIndex < (world->actorCount)) {
-                goto loop_81;
-            }
+    for (s32 i = 0; i < (world->actorCount) && found < 16; i++) {
+        if (*((char *)(actors[i].definition)) == 14) {
+            world->specialActors[found++] = &actors[i];
         }
     }
+    world->specialActorCount = found;
+}
 
-    actorIndex = 3;
-    scene_actor_ptr = ((struct ScenePlayerResourceView *)((world->actors)));
-#line 566
-    actor_type3 = 3;
-    actor_kind_bd7 = 3031;
-    primarySlotByteOffset = 3 * sizeof(void *);
+/* Notes the actors the modes of the match look for, until the flag model ends the search. */
+static void collect_primary_actors(Shared_World *world) {
+    LevelActor *actors = (LevelActor *)world->actors;
 
-    (world->specialActorCount) = i;
     ((g_sceneSpecialActorTables.primaryModelActor) = (void *)(0));
-#line 572
-    do {
-        ((*(void **)(void *)((char *)g_sceneSpecialActorTables.primaryActors + primarySlotByteOffset)) = (void *)(0));
-        actorIndex -= 1;
-        primarySlotByteOffset -= sizeof(void *);
-    } while (actorIndex >= 0);
-    actorIndex = 0;
-    if ((world->actorCount) > 0) {
-        kind_actor = 10;
-        kind_654 = 1620;
-        kind_653 = 1619;
-        kind_655 = 1621;
-        kind_656 = 1622;
-loop_89:
-        primaryActorDefinition = ((ActorDefinitionModelRecord *)(((LevelActor *)scene_actor_ptr)->definition));
-#line 587
-        primaryDefinitionType = primaryActorDefinition->kind;
-        if (primaryDefinitionType == actor_type3) {
-            if (Scene_GetModelIdAtIndex(&g_world, primaryActorDefinition->flags) != actor_kind_bd7) {
-                goto block_108;
-            }
-            ((g_sceneSpecialActorTables.primaryModelActor) = (LevelActor *)(scene_actor_ptr));
-#line 593
-            goto block_109;
-        } else {
-            if (primaryDefinitionType == kind_actor) {
-                kind = ((LevelActor *)scene_actor_ptr)->type;
-                if (kind == kind_654) {
-                    goto actor_kind_654;
-                }
-                if (kind < 1621) {
-                    if (kind == kind_653) {
-                        goto actor_kind_653;
-                    }
-                        goto block_108;
-                }
-                if (kind == kind_655) {
-                    goto actor_kind_655;
-                }
-                if (kind == kind_656) {
-                        goto actor_kind_656;
-                }
-                goto block_108;
-actor_kind_653:
-                ((g_sceneSpecialActorTables.primaryActors[0]) = (LevelActor *)(scene_actor_ptr));
-#line 615
-                goto block_108;
-actor_kind_654:
-                ((g_sceneSpecialActorTables.primaryActors[1]) = (LevelActor *)(scene_actor_ptr));
-#line 618
-                goto block_108;
-actor_kind_655:
-                ((g_sceneSpecialActorTables.primaryActors[2]) = (LevelActor *)(scene_actor_ptr));
-#line 621
-                goto block_108;
-actor_kind_656:
-                ((g_sceneSpecialActorTables.primaryActors[3]) = (LevelActor *)(scene_actor_ptr));
-#line 624
-            }
-block_108:
-            scene_actor_ptr = (struct ScenePlayerResourceView *)((LevelActor *)(scene_actor_ptr) + 1);
-            actorIndex += 1;
-            if (actorIndex >= (world->actorCount)) {
-                goto block_109;
-            }
-            goto loop_89;
-        }
-    } else {
-block_109:
-        j = 0;
+    for (s32 k = 0; k < 4; k++) {
+        g_sceneSpecialActorTables.primaryActors[k] = 0;
     }
+    for (s32 i = 0; i < (world->actorCount); i++) {
+        const ActorDefinitionModelRecord *definition = ((const ActorDefinitionModelRecord *)(actors[i].definition));
+        if (definition->kind == 3) {
+            if (Scene_GetModelIdAtIndex(&g_world, definition->flags) == 3031) {
+                g_sceneSpecialActorTables.primaryModelActor = &actors[i];
+                return;
+            }
+        } else if (definition->kind == 10) {
+            const s32 slot = actors[i].type - 1619;
+            if (slot >= 0 && slot < 4) {
+                g_sceneSpecialActorTables.primaryActors[slot] = &actors[i];
+            }
+        }
+    }
+}
 
-    actorScanCursor = 9;
-    secondaryActor = ((void *)((world->actors)));
-#line 641
-    secondarySlotByteOffset = 9 * sizeof(void *);
+/* Notes the skin actor and up to ten platforms. A level with room left for platforms draws the frag tag skin. */
+static void collect_platform_actors(Shared_World *world) {
+    LevelActor *actors = (LevelActor *)world->actors;
+    s32 platforms = 0;
 
     ((g_sceneSpecialActorTables.secondaryModelActor) = (void *)(0));
-#line 644
-    do {
-        ((*(void **)(void *)((char *)g_sceneSpecialActorTables.platformActors + secondarySlotByteOffset)) = (void *)(0));
-        actorScanCursor -= 1;
-        secondarySlotByteOffset -= sizeof(void *);
-    } while (actorScanCursor >= 0);
-    actorScanCursor = 0;
-    if ((world->actorCount) > 0) {
-        second_type3 = 3;
-        second_kind_bd6 = 3030;
-        second_type10 = 10;
-        second_kind_64e = 1614;
-loop_114:
-        secondaryActorDefinition = ((ActorDefinitionModelRecord *)(((LevelActor *)secondaryActor)->definition));
-#line 658
-        secondaryDefinitionType = secondaryActorDefinition->kind;
-        if (secondaryDefinitionType == second_type3) {
-            if (secondaryActorDefinition->flags == second_kind_bd6) {
-                ((g_sceneSpecialActorTables.secondaryModelActor) = (secondaryActor));
-#line 662
+    for (s32 k = 0; k < 10; k++) {
+        g_sceneSpecialActorTables.platformActors[k] = 0;
+    }
+    for (s32 i = 0; i < (world->actorCount) && platforms < 10; i++) {
+        const ActorDefinitionModelRecord *definition = ((const ActorDefinitionModelRecord *)(actors[i].definition));
+        if (definition->kind == 3) {
+            if (definition->flags == 3030) {
+                g_sceneSpecialActorTables.secondaryModelActor = &actors[i];
             }
-        } else if (secondaryDefinitionType == second_type10) {
-            if (((LevelActor *)secondaryActor)->type == second_kind_64e) {
-                ((g_sceneSpecialActorTables.platformActors[j]) = (secondaryActor));
-#line 666
-                j += 1;
-            }
+        } else if (definition->kind == 10 && actors[i].type == 1614) {
+            g_sceneSpecialActorTables.platformActors[platforms++] = &actors[i];
         }
-        hasSecondaryActorCapacity = j < 10;
-        if (hasSecondaryActorCapacity != 0) {
-            secondaryActor = ((LevelActor *)(secondaryActor) + 1);
-            actorScanCursor += 1;
-            if (actorScanCursor >= (world->actorCount)) {
-                goto block_122;
-            }
-            goto loop_114;
-        }
-    } else {
-block_122:
+    }
+    if (platforms < 10) {
         MatchRules_DrawFragTagSkin(&g_gameSettings.counters);
     }
+}
+
+/* Runs the type update of every actor and player, then the first controller step of every actor. */
+static void start_actors(Shared_World *world) {
     (world->mode) = 2;
-    Scene_UpdatePendingObjects(table);
-    actorCount = (world->actorCount);
-    actorIndex = (world->actorCapacity);
+    Scene_UpdatePendingObjects(world);
     (world->mode) = 3;
-    if (actorIndex < actorCount) {
-        actorByteOffset = (s32)((size_t)actorIndex * sizeof(LevelActor));
-        do {
-            actorIndex += 1;
-            Gobjinst_DispatchActorTypeUpdate((u8 *)world->actors + actorByteOffset);
-#line 693
-            actorByteOffset += sizeof(LevelActor);
-        } while (actorIndex < actorCount);
+    for (s32 i = world->actorCapacity, count = world->actorCount; i < count; i++) {
+        Gobjinst_DispatchActorTypeUpdate((u8 *)world->actors + (size_t)i * sizeof(LevelActor));
     }
     for (SharedPlayer *player = g_gameSession.menu->m_ActiveList.head; player; player = ((SharedPlayer *)player)->next) {
-        playerActor = (SharedPlayer *)player;
         Gobjinst_DispatchActorTypeUpdate(player);
-        Gobjinst_DispatchActorTypeUpdate(&playerActor->weapon);
-        ((AiController *)playerActor->aiController)->current = Portal_FindNearestPointIndex(&g_navigationGraph, &playerActor->actor.position0);
+        Gobjinst_DispatchActorTypeUpdate(&player->weapon);
+        ((AiController *)player->aiController)->current = Portal_FindNearestPointIndex(&g_navigationGraph, &player->actor.position0);
     }
-    Scene_DispatchSelectedEntityKinds(table);
-    actorCount = (world->actorCount);
-    k = (world->actorCapacity);
-    if (k < actorCount) {
-        finalActorByteOffset = (s32)((size_t)k * sizeof(LevelActor));
-        do {
-            k += 1;
-
-            levelActor = (void *)((u8 *)world->actors + finalActorByteOffset);
-#line 720
-            /* The pace of one actor stays with it. */
-            Gobjinst_UpdateActorRootDisplacement(levelActor, Gobjinst_UpdateActorController(levelActor, g_frameElapsedTime));
-            finalActorByteOffset += sizeof(LevelActor);
-        } while (k < actorCount);
+    Scene_DispatchSelectedEntityKinds(world);
+    for (s32 i = world->actorCapacity, count = world->actorCount; i < count; i++) {
+        void *levelActor = (void *)((u8 *)world->actors + (size_t)i * sizeof(LevelActor));
+        /* The pace of one actor stays with it. */
+        Gobjinst_UpdateActorRootDisplacement(levelActor, Gobjinst_UpdateActorController(levelActor, g_frameElapsedTime));
     }
+}
 
-    levelActor = &g_navigationGraph;
-    Portal_LinkNavigationObjects(levelActor);
-    Portal_AssignPlatformEndpoints(levelActor);
+/* Initializes scene resources, actors, and game mode state. */
+void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
+    Shared_World *world = table;
+
+    (world->resources.minimumCollisionY) = k_initialMinimumCollisionY;
+    if ((world->level) != -1) {
+        Scene_DispatchAndRecycleQueuedTriggers(table);
+    }
+    (world->resources.sceneLoadResetState) = 0;
+    show_level_intro(world, allowTransition);
+    release_previous_level(world);
+    reset_scene_pools(world);
+    start_players();
+    const s32 levelSelection = select_level(world, target, allowTransition);
+    CacheSectionSet *levelSet = open_level(world, levelSelection);
+    load_navigation(world, levelSet);
+    load_sky_and_actors(world, levelSet);
+    collect_special_actors(world);
+    collect_primary_actors(world);
+    collect_platform_actors(world);
+    start_actors(world);
+    Portal_LinkNavigationObjects(&g_navigationGraph);
+    Portal_AssignPlatformEndpoints(&g_navigationGraph);
     (world->mode) = 4;
     Player_RefreshActivePlayerSceneState(g_gameSession.menu);
-    group = g_gameSession.players;
+    struct ScreenMessageOwner *group = g_gameSession.players;
     Pools_InitGroupPools(group);
     Camera_UpdateViewportLayoutAndBounds(group);
     Scene_RegisterMatchTextures(world);
@@ -1045,110 +831,75 @@ void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *
 
 #include "SCENE/SCENE_STEP.H"
 extern void Playerai_UpdatePlayerRenderResources(void *pool, void *world);
-extern s32 InstHdr_CanActorReceiveInteraction(void *actor);
-extern s32 InstHdr_HasEnabledMotionHooks(void *actor);
-extern void Gobjinst_RotatePoseMatrixBuffers(void *actor);
+extern void Scene_RegisterActorInSceneLists(Shared_World *world, LevelActor *object);
 extern void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world);
 
 
+static bool spans_meet(f32 low, f32 high, f32 otherLow, f32 otherHigh) {
+    return low < otherHigh && otherLow < high;
+}
+
 /* Whether the actor's bounding box overlaps the box. */
-#define ACTOR_OVERLAPS(actor, box) ((box)->max.x > (actor)->bounds.min.x && \
-    (box)->min.x < (actor)->bounds.max.x && \
-    (box)->max.z > (actor)->bounds.min.z && \
-    (box)->min.z < (actor)->bounds.max.z && \
-    (box)->max.y > (actor)->bounds.min.y && \
-    (box)->min.y < (actor)->bounds.max.y)
+static bool actor_overlaps(const LevelActor *actor, const Box *box) {
+    const bool across = spans_meet(actor->bounds.min.x, actor->bounds.max.x, box->min.x, box->max.x) &&
+                        spans_meet(actor->bounds.min.z, actor->bounds.max.z, box->min.z, box->max.z);
+    return across && spans_meet(actor->bounds.min.y, actor->bounds.max.y, box->min.y, box->max.y);
+}
+
+/* Whether an actor is in the step: by its definition, the step volume and a running cinema. */
+static s32 steps_now(const LevelActor *actor, const ActorDefinitionHeader *definition, u32 mask) {
+    s32 visible = 0;
+
+    if (((u32)definition->gate & mask) != 0U) {
+        visible = definition->kind == 14 ? Scene_StepVolumeHolds(&actor->position0)
+                                         : actor_overlaps(actor, &g_stepVolumeBounds);
+    }
+    if (Cinema_IsSequenceInWindow() && g_playerSequenceWindowEnabled) {
+        if (((u32)definition->gate & 0x200U) == 0U) {
+            return 0;
+        }
+    } else if (((u32)definition->gate & 0x100U) == 0U && definition->kind != 11 && definition->kind != 14) {
+        return 0;
+    }
+    return visible;
+}
+
+/* Copies the old bit 31 of the flags into bit 15. */
+static void keep_last_step(LevelActor *actor) {
+    if (actor->flags < 0) {
+        actor->flags = (__typeof__(actor->flags))((u32)actor->flags | 0x8000U);
+    } else {
+        actor->flags = (__typeof__(actor->flags))((u32)actor->flags & ~0x8000U);
+    }
+}
 
 /* Per step scan over the world's actors. Rebuilds the lists of registered, interactive, mover, flagged and per-model
  * actors from the actors in the step volume, copies each actor's old bit 31 into bit 15 of its flags, then culls the
  * scene's effects. No camera takes part, so the actors that step are the same wherever a player looks. */
-
 void Scene_UpdateActorVisibility(Shared_World *world) {
-    LevelActor *actors;
-    LevelActor *actor;
-    ActorDefinitionHeader *definition;
-    s32 end;
-    u32 mask;
-    s32 i;
-    s32 visible;
-
-    mask = g_gameSettings.sceneMask;
+    const u32 mask = g_gameSettings.sceneMask;
     world->registeredCount = 0;
     world->kind1Count = 0;
     world->flaggedCount = 0;
     Playerai_UpdatePlayerRenderResources(g_gameSession.menu, world);
-    i = world->actorCapacity;
-    end = world->actorCount;
-    actors = ((LevelActor *)(world->actors));
-#line 1025
-    for (; i < end; i++) {
-        actor = &actors[i];
+    LevelActor *actors = ((LevelActor *)(world->actors));
+    const s32 end = world->actorCount;
+    for (s32 i = world->actorCapacity; i < end; i++) {
+        LevelActor *actor = &actors[i];
         if (((u32)actor->flags & 0x100U) == 0U) {
             continue;
         }
-        definition = ((ActorDefinitionHeader *)(actor->definition));
-#line 1033
-        visible = 0;
-        if (((u32)definition->gate & mask) != 0U) {
-            visible = definition->kind == 14 ? Scene_StepVolumeHolds(&actor->position0)
-                                             : ACTOR_OVERLAPS(actor, &g_stepVolumeBounds);
-        }
-        if (Cinema_IsSequenceInWindow() && g_playerSequenceWindowEnabled) {
-            if (((u32)definition->gate & 0x200U) == 0U) {
-                visible = 0;
-            }
-        } else if (((u32)definition->gate & 0x100U) == 0U &&definition->kind != 11 && definition->kind != 14) {
-            visible = 0;
-        }
-        if (actor->flags < 0) {
-            actor->flags = (__typeof__(actor->flags))((u32)actor->flags | 0x8000U);
-        } else {
-            actor->flags = (__typeof__(actor->flags))((u32)actor->flags & ~0x8000U);
-        }
-        if (visible) {
-            actor->flags = (__typeof__(actor->flags))((u32)actor->flags | 0x80000000U);
-            if (definition->kind == 14) {
-                continue;
-            }
-            Gobjinst_RotatePoseMatrixBuffers(actor);
-            if (InstHdr_CanActorReceiveInteraction(actor) && world->interactiveCount != 512) {
-                ((world->interactive[world->interactiveCount++]) = (actor));
-#line 1081
-            }
-            if (InstHdr_HasEnabledMotionHooks(actor) && world->moverCount != 128) {
-                ((world->movers[world->moverCount++]) = (actor));
-#line 1084
-            }
-            if (world->registeredCount < WORLD_REGISTERED_MAX) {
-                ((world->registered[world->registeredCount++]) = (actor));
-#line 1087
-            }
-            if (world->kind1Count < 64 && ((struct ActorDefinitionFlagsView *)(actor->definition))->kind == 1) {
-#line 1089
-                ((world->kind1[world->kind1Count]) = (actor));
-#line 1090
-                actor->behavior.kind1Slot = (__typeof__(actor->behavior.kind1Slot))world->kind1Count++;
-            }
-            if (world->flaggedCount < 32 && ((u32)actor->flags & 2U) != 0U) {
-                ((world->flagged[world->flaggedCount++]) = (actor));
-#line 1095
-            }
-            if (world->kind5Count < 16 && ((struct ActorDefinitionFlagsView *)(actor->definition))->kind == 5) {
-#line 1097
-                ((world->kind5[world->kind5Count++]) = (actor));
-#line 1098
-            }
-            if (world->model64FCount < 32 && actor->type == 1615) {
-                ((world->model64F[world->model64FCount++]) = (actor));
-#line 1101
-            }
-            if (actor->type == 1613 && world->model64DCount < 4) {
-                ((world->model64D[world->model64DCount++]) = (actor));
-#line 1104
-            }
-        } else {
+        const ActorDefinitionHeader *definition = ((const ActorDefinitionHeader *)(actor->definition));
+        const s32 visible = steps_now(actor, definition, mask);
+        keep_last_step(actor);
+        if (!visible) {
             actor->flags = (__typeof__(actor->flags))((u32)actor->flags & 0x7FFFFFFFU);
             actor->flags = (__typeof__(actor->flags))((u32)actor->flags & ~0x200U);
+            continue;
+        }
+        actor->flags = (__typeof__(actor->flags))((u32)actor->flags | 0x80000000U);
+        if (definition->kind != 14) {
+            Scene_RegisterActorInSceneLists(world, actor);
         }
     }
     Animpool_UpdateSceneEffects((struct CAnimPool *)world->effectPool, world);
@@ -1157,7 +908,6 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
         world->kind1Cursor = 0;
     }
 }
-#undef ACTOR_OVERLAPS
 
 /* 800CA2FC.CPP */
 /* ROM-grounded data: src/g_scene_UpdateActorVisibilityConstantWords_SceneLoadlevelresources.c */

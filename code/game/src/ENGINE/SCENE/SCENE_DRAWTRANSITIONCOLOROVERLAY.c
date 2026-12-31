@@ -127,6 +127,17 @@ void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKin
     return 0;
 }
 
+/* Whether a record matches the three keys, each skipped when -1. The descriptor is read only for a key that names it. */
+static bool matches_keys(const LevelActor *rec, s32 key0, s32 key1, s32 key2) {
+    if (key0 != -1 && rec->type != key0) {
+        return false;
+    }
+    if (key1 != -1 && ((const struct SceneActorMatchDescriptor *)(rec->definition))->kindId != key1) {
+        return false;
+    }
+    return key2 == -1 || ((const struct SceneActorMatchDescriptor *)(rec->definition))->teamId == key2;
+}
+
 /* Collects up to max records of container (indices actorCursor to actorCount) whose modelId, kindDescriptor->kindId and kindDescriptor->teamId match key0, key1 and key2 (each skipped when -1) into out, returning the count. */
 s32 Scene_CollectMatchingLevelActors(Shared_World *container, s32 key0, s32 key1, s32 key2, LevelActor **out, s32 max) {
     s32 i = container->actorCapacity;
@@ -141,10 +152,7 @@ s32 Scene_CollectMatchingLevelActors(Shared_World *container, s32 key0, s32 key1
         if (count >= max) {
             return count;
         }
-        if ((key0 == -1 || rec->type == key0) && (key1 == -1 || ((struct SceneActorMatchDescriptor *)(rec->definition))->kindId == key1)
-#line 164
-            && (key2 == -1 || ((struct SceneActorMatchDescriptor *)(rec->definition))->teamId == key2)) {
-#line 165
+        if (matches_keys(rec, key0, key1, key2)) {
             *out++ = rec;
             count++;
         }

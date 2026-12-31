@@ -75,7 +75,9 @@ static void load_visibility_region(Shared_World *world, GameplayCamera *viewers,
         focusX = (s32)((viewers->position.x - world->visibilityOriginX) / world->visibilityCellX);
         focusZ = (s32)((viewers->position.z - world->visibilityOriginZ) / world->visibilityCellZ);
     }
-    if (focusX < 0 || focusX >= xCount || focusZ < 0 || focusZ >= zCount) {
+    const bool offX = focusX < 0 || focusX >= xCount;
+    const bool offZ = focusZ < 0 || focusZ >= zCount;
+    if (offX || offZ) {
         world->visibilityRegionPresent = 0;
         return;
     }
@@ -87,9 +89,16 @@ static void load_visibility_region(Shared_World *world, GameplayCamera *viewers,
 }
 
 /* Whether a grid cell with something in it reaches into a volume. */
+static bool spans_meet(f32 low, f32 high, f32 otherLow, f32 otherHigh) {
+    return low < otherHigh && otherLow < high;
+}
+
 static bool cell_is_wanted(const DraftStreamCell *cell, const Box *volume) {
-    return !cell->occupied && volume->min.x < cell->maxX && cell->minX < volume->max.x && cell->maxZ > volume->min.z &&
-           cell->minZ < volume->max.z;
+    if (cell->occupied) {
+        return false;
+    }
+    return spans_meet(volume->min.x, volume->max.x, cell->minX, cell->maxX) &&
+           spans_meet(volume->min.z, volume->max.z, cell->minZ, cell->maxZ);
 }
 
 /* Requests one cell of the grid as the given sector of the world, and tells whether the sector is filled. A cell with
@@ -124,7 +133,8 @@ void Scene_RequestVisibleGridSections(Shared_World *world)
     DraftStreamTable *xLow, *xHigh, *zLow, *zHigh;
     DraftStreamCell *cells;
     viewers = g_gameSession.players->active.head;
-    if (!world->gridBoundsAndSections || (viewers == NULL && g_gameSession.menu[0].m_ActiveList.head == NULL)) {
+    const bool nobody = viewers == NULL && g_gameSession.menu[0].m_ActiveList.head == NULL;
+    if (!world->gridBoundsAndSections || nobody) {
         return;
     }
     volume = section_volume(viewers);
@@ -346,18 +356,26 @@ static __inline__ s32 SceneFindShip(SceneModelIdTable *table) {
     return -1;
 }
 /* Whether a fighter that a person plays is near enough for an event prop to run. */
+static bool near_axis(f32 low, f32 high, f32 range, f32 at) {
+    return low - range < at && at < high + range;
+}
+
 static bool near_person(const PlacedProp *prop) {
     const f32 range = g_sceneActorVisibilityDistance;
     for (const SharedPlayer *player = (const SharedPlayer *)g_gameSession.menu[0].m_ActiveList.head; player != NULL;
          player = player->next) {
         const CVector3 at = player->actor.position0;
-        if (Player_IsHumanSeat(player) && prop->min.x - range < at.x && at.x < prop->max.x + range &&
-            prop->min.y - range < at.y && at.y < prop->max.y + range && prop->min.z - range < at.z &&
-            at.z < prop->max.z + range) {
+        const bool across = near_axis(prop->min.x, prop->max.x, range, at.x) && near_axis(prop->min.y, prop->max.y, range, at.y);
+        if (Player_IsHumanSeat(player) && across && near_axis(prop->min.z, prop->max.z, range, at.z)) {
             return true;
         }
     }
     return false;
+}
+
+/* An event prop runs everywhere when its definition says so, else near a person. */
+static bool runs_now(const ActorDefinitionHeader *definition, const PlacedProp *prop) {
+    return ((u32)definition->flags & 4u) != 0 || near_person(prop);
 }
 
 void Scene_QueueEventProps(Shared_World *world) {
@@ -373,11 +391,12 @@ void Scene_QueueEventProps(Shared_World *world) {
         for (s32 p = 0; p < section->count; p++) {
             PlacedProp *prop = &section->props[p];
             const ActorDefinitionHeader *definition = (const ActorDefinitionHeader *)prop->model;
-            if (((u32)definition->gate & (u32)g_gameSettings.sceneMask) == 0 || ((u32)prop->flags & 8u) == 0 ||
-                (prop->id == ship && g_gameSettings.local != 0)) {
+            const bool absent = ((u32)definition->gate & (u32)g_gameSettings.sceneMask) == 0 || ((u32)prop->flags & 8u) == 0;
+            const bool grounded = prop->id == ship && g_gameSettings.local != 0;
+            if (absent || grounded) {
                 continue;
             }
-            if (world->queuedCount < room && (((u32)definition->flags & 4u) != 0 || near_person(prop))) {
+            if (world->queuedCount < room && runs_now(definition, prop)) {
                 world->queued[world->queuedCount++] = prop;
             }
         }
@@ -407,14 +426,14 @@ static void Scene_DrawPackArena(const GameplayCamera *camera) {
 /* Whether a sector of the world reaches into the box a camera sees. */
 static bool sector_in_view(const WorldSector *sector, const GameplayCamera *camera) {
     const CBoundsRect_t *bounds = sector->bounds;
-    return bounds->m_MaxX > camera->clipBounds[0].x && bounds->m_MinX < camera->clipBounds[1].x &&
-           bounds->m_MaxZ > camera->clipBounds[0].z && bounds->m_MinZ < camera->clipBounds[1].z;
+    return spans_meet(bounds->m_MinX, bounds->m_MaxX, camera->clipBounds[0].x, camera->clipBounds[1].x) &&
+           spans_meet(bounds->m_MinZ, bounds->m_MaxZ, camera->clipBounds[0].z, camera->clipBounds[1].z);
 }
 /* Whether a box reaches into the box a camera sees. */
 static bool box_in_view(const CVector3 *min, const CVector3 *max, const GameplayCamera *camera) {
-    return camera->clipBounds[1].x > min->x && camera->clipBounds[0].x < max->x &&
-           camera->clipBounds[1].z > min->z && camera->clipBounds[0].z < max->z &&
-           camera->clipBounds[1].y > min->y && camera->clipBounds[0].y < max->y;
+    const bool across = spans_meet(min->x, max->x, camera->clipBounds[0].x, camera->clipBounds[1].x) &&
+                        spans_meet(min->z, max->z, camera->clipBounds[0].z, camera->clipBounds[1].z);
+    return across && spans_meet(min->y, max->y, camera->clipBounds[0].y, camera->clipBounds[1].y);
 }
 /* Keeps an instance for the pass after the opaque ones. The list drops what it has no room for. */
 static void keep_drawable(Shared_World *scene, void *instance) {

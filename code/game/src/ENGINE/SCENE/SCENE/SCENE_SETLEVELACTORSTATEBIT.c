@@ -144,6 +144,13 @@ extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadReque
 extern void Scene_UnpackImagesWithLowBoost(void *, void **);
 extern void Scene_UnpackImagesWithHighBoost(void *, void **);
 extern s32 s_graphicsetText;
+/* The effects that take the loop and priority bits 0x18: the ids 1 to 7 and 100 to 104. The others take bit 4. */
+static bool takes_priority(s32 id) {
+    const bool first = id >= 1 && id <= 7;
+    const bool second = id >= 100 && id <= 104;
+    return first || second;
+}
+
 void *Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra) {
     s32 index;
     void *behaviour;
@@ -169,25 +176,7 @@ void *Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra) 
         behaviour = (void *)&CResource_UnpackRequest;
         break;
     }
-    switch (id) {
-    case 1:
-    case 2:
-    case 3:
-    case 4:
-    case 5:
-    case 6:
-    case 7:
-    case 100:
-    case 101:
-    case 102:
-    case 103:
-    case 104:
-        flags = (s32)((u32)flags | 0x18u);
-        break;
-    default:
-        flags = (s32)((u32)flags | 4u);
-        break;
-    }
+    flags = (s32)((u32)flags | (takes_priority(id) ? 0x18u : 4u));
     handle = LocatePackSection(((void *)(world->resourceKindDirectory)), world->resourceKindBank, index, &out);
 #line 346
     return Cache_RequestResource(0, (u32)handle, (u32)handle, (u32)out, (u32)flags, (uintptr_t)world, behaviour, (const char *)&s_graphicsetText, (u32)extra);

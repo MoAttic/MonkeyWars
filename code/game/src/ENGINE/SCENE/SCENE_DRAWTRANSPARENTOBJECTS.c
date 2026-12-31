@@ -299,87 +299,100 @@ void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
 #include "stddef.h"
 f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z);
 f32 Graphu64_GetTrianglePlaneHeight(Node75 *node, f32 x, f32 z);
+/* Whether pos lies over the rectangle of a floor cell. */
+static bool cell_holds(const FloorCell *cell, const CVector3 *pos) {
+    const bool across = cell->bounds.minX <= pos->x && pos->x <= cell->bounds.maxX;
+    return across && cell->bounds.minZ <= pos->z && pos->z <= cell->bounds.maxZ;
+}
+
+/* The nearest floor found so far. */
+typedef struct FloorChoice {
+    Node75 *best;
+    f32 distance;
+} FloorChoice;
+
+/* Weighs one polygon under pos. Gives it back when it is a volume that holds pos, else keeps the nearest floor. */
+static Node75 *weigh_polygon(Node75 *poly, CVector3 *pos, FloorChoice *choice) {
+    if (Region_IsPointInTriangleXZ(poly, pos->x, pos->z) == 0) {
+        return NULL;
+    }
+    const f32 floor = Region_GetPolygonHeight(poly, pos->x, pos->z);
+    if ((u32)poly->flags & 0x40u) {
+        const f32 ceiling = Graphu64_GetTrianglePlaneHeight(poly, pos->x, pos->z);
+        return floor <= pos->y && pos->y <= ceiling ? poly : NULL;
+    }
+    f32 distance = pos->y - floor;
+    if (distance < 0.0f) {
+        distance = -distance;
+    }
+    if (choice->best == NULL || distance < choice->distance) {
+        choice->best = poly;
+        choice->distance = distance;
+    }
+    return NULL;
+}
+
 /* The floor polygon under pos: a volume polygon (flag 0x40) that holds pos, else the one nearest in height. */
 /* Finds the containing solid volume, or the nearest floor polygon, as a legacy 32-bit handle. */
 void *Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
-    Node75 *polys;
-    FloorPolygonTable *polygonTable;
-    FloorGrid *grid;
-    FloorCell *cell;
-    FloorCell *cells;
-    Node75 *poly;
-    Node75 *best;
-    f32 bestDist;
-    f32 floor;
-    f32 ceiling;
-    f32 x;
-    f32 z;
-    f32 dist;
-    s32 cellCount;
-    s32 polyCount;
-    s32 index;
-    s32 i;
-    u32 j;
     if (g_screenImageResourcesEnabled == 0) {
         return 0;
     }
-    polygonTable = GetPackSection(((void *)(world->modelSections)), 2);
-    polys = polygonTable->polygons;
-    polyCount = polygonTable->count;
-    index = 0;
-    i = 0;
-    bestDist = 0.0f;
-    best = NULL;
-    grid = GetPackSection(((void *)(world->modelSections)), 3);
-    cellCount = grid->cellCount;
-    cells = grid->cells;
-    if (cellCount > 0) {
-        do {
-            cell = &cells[i];
-            x = pos->x;
-            if (!(cell->bounds.minX <= x && x <= cell->bounds.maxX)) goto skip_cell;
-            z = pos->z;
-            if (!(cell->bounds.minZ <= z && z <= cell->bounds.maxZ)) goto skip_cell;
-            j = 0;
-            if (cell->count != 0 && index < polyCount) {
-                /* Preserve the index-first address add emitted by the original compiler. */
-                poly = polys - -index;
-                do {
-                    if (Region_IsPointInTriangleXZ(poly, pos->x, pos->z) != 0) {
-                        floor = Region_GetPolygonHeight(poly, pos->x, pos->z);
-                        if ((u32)poly->flags & 0x40u) {
-                            ceiling = Graphu64_GetTrianglePlaneHeight(poly, pos->x, pos->z);
-                            if (floor <= pos->y && pos->y <= ceiling) {
-                                return poly;
-                            }
-                        } else {
-                            dist = pos->y - floor;
-                            if (dist < 0.0f) {
-                                dist = -dist;
-                            }
-                            if (best == NULL || dist < bestDist) {
-                                best = poly;
-                                bestDist = dist;
-                            }
-                        }
-                    }
-                    poly++;
-                    index++;
-                } while (cell->count > ++j && index < polyCount);
+    FloorPolygonTable *polygonTable = GetPackSection(((void *)(world->modelSections)), 2);
+    Node75 *polys = polygonTable->polygons;
+    const s32 polyCount = polygonTable->count;
+    FloorGrid *grid = GetPackSection(((void *)(world->modelSections)), 3);
+    FloorCell *cells = grid->cells;
+    FloorChoice choice = {0};
+    s32 index = 0;
+
+    for (s32 i = 0; i < grid->cellCount; i++) {
+        const FloorCell *cell = &cells[i];
+        /* A cell list that runs past the polygon table ends at it. */
+        const s32 end = index < polyCount && cell->count < (u32)(polyCount - index) ? index + (s32)cell->count : polyCount;
+        if (!cell_holds(cell, pos)) {
+            index = end;
+            continue;
+        }
+        for (; index < end; index++) {
+            Node75 *volume = weigh_polygon(polys + index, pos, &choice);
+            if (volume != NULL) {
+                return volume;
             }
-            goto advance_cell;
-        skip_cell:
-            /* A cell list that runs past the polygon table ends at it. */
-            index = index < polyCount && cell->count < (u32)(polyCount - index) ? index + (s32)cell->count : polyCount;
-        advance_cell:
-            i++;
-        } while (i < cellCount);
+        }
     }
-    return best;
+    return choice.best;
 }
 #include "renderer/r_lava_lights.h"
 /* The region record a floor polygon names (Scene_GetModelRecordByIndexPointer, the record InstHdr_FindActorModelEntry
  * reads for the polygon an actor stands on): its flags word, whose R_LAVA_REGION_FLAG marks lava. */
+/* Adds the triangle of a polygon whose region is lava. */
+static void add_lava_polygon(Node75 *poly) {
+    const Shared_Surface *region = Scene_GetModelRecordByIndexPointer(&g_world, &poly->reservedHalf);
+
+    if (region == 0 || !((u32)region->flags & R_LAVA_REGION_FLAG)) {
+        return;
+    }
+    const CVector3 *a = ((const CVector3 *)(poly->prev));
+    const CVector3 *b = ((const CVector3 *)(poly->cur));
+    const CVector3 *c = ((const CVector3 *)(poly->next));
+    if (a != 0 && b != 0 && c != 0) {
+        const float va[3] = {a->x, a->y, a->z};
+        const float vb[3] = {b->x, b->y, b->z};
+        const float vc[3] = {c->x, c->y, c->z};
+        R_LavaAddTriangle(va, vb, vc);
+    }
+}
+
+/* Hands the lava polygons of a level to the lava glow. */
+static void scan_lava(Node75 *polys, s32 total, u32 key) {
+    R_LavaScanBegin(key);
+    for (s32 i = 0; i < total; i++) {
+        add_lava_polygon(polys + i);
+    }
+    R_LavaScanEnd();
+}
+
 /* Hands every lava floor polygon of a level that is new to the lava glow once (r_lava_lights.h), walking the
  * polygons in the order Scene_FindFloorPolygon walks them, then adds the lava lights of the camera at (x, y, z). */
 void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
@@ -422,27 +435,7 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
         key ^= (u32)polys[total - 1].reservedHalf * 2246822519u;
     }
     if (R_LavaNeedsScan(key)) {
-        R_LavaScanBegin(key);
-        for (i = 0; i < (s32)total; i++) {
-            Node75 *poly = polys + i;
-            const Shared_Surface *region = Scene_GetModelRecordByIndexPointer(&g_world, &poly->reservedHalf);
-            const CVector3 *a;
-            const CVector3 *b;
-            const CVector3 *c;
-            if (region == 0 || !((u32)region->flags & R_LAVA_REGION_FLAG)) {
-                continue;
-            }
-            a = ((const CVector3 *)(poly->prev));
-            b = ((const CVector3 *)(poly->cur));
-            c = ((const CVector3 *)(poly->next));
-            if (a != 0 && b != 0 && c != 0) {
-                const float va[3] = {a->x, a->y, a->z};
-                const float vb[3] = {b->x, b->y, b->z};
-                const float vc[3] = {c->x, c->y, c->z};
-                R_LavaAddTriangle(va, vb, vc);
-            }
-        }
-        R_LavaScanEnd();
+        scan_lava(polys, (s32)total, key);
     }
     R_LavaEmit(x, y, z, R_LavaClock());
 }
@@ -462,6 +455,11 @@ enum {
     PROP_TELEPORTERS = sizeof g_world.objects / sizeof g_world.objects[0],
     PROP_ROOM = PROP_PLATFORMS + PROP_TELEPORTERS + EFFECT_SLOTS + R_LAVA_MAX_LIGHTS
 };
+/* Whether a platform stands still, takes part in the level and is drawn. */
+static bool platform_stands(const LevelActor *platform) {
+    const bool shown = ((u32)platform->flags & ACTOR_ACTIVE) && ((u32)platform->flags & ACTOR_DRAWN);
+    return platform->behavior.state == 0 && shown;
+}
 static R_PropPlace prop_place(R_PropKind kind, const LevelActor *actor) {
     return (R_PropPlace){.kind = kind, .base = {actor->position0.x, actor->position0.y, actor->position0.z},
                          .source = (uintptr_t)actor};
@@ -514,8 +512,7 @@ void Scene_NativePropLights(f32 x, f32 y, f32 z) {
     }
     for (s32 i = 0; G_FragTagRuns() && i < PROP_PLATFORMS; i++) {
         const LevelActor *platform = g_sceneSpecialActorTables.platformActors[i];
-        if (platform != 0 && platform->behavior.state == 0 && ((u32)platform->flags & ACTOR_ACTIVE) &&
-            ((u32)platform->flags & ACTOR_DRAWN)) {
+        if (platform != 0 && platform_stands(platform)) {
             places[count++] = prop_place(R_PROP_TAG_PLATFORM, platform);
         }
     }

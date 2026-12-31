@@ -261,74 +261,45 @@ extern void Gobjinst_RotatePoseMatrixBuffers(LevelActor *object);
 extern s32 InstHdr_CanActorReceiveInteraction(LevelActor *object);
 extern s32 InstHdr_HasEnabledMotionHooks(LevelActor *object);
 
+/* Lists an actor among those that can be interacted with, moved against and drawn. */
+static void list_by_use(Shared_World *world, LevelActor *object) {
+    if (InstHdr_CanActorReceiveInteraction(object) != 0 && world->interactiveCount != 512) {
+        world->interactive[world->interactiveCount++] = object;
+    }
+    if (InstHdr_HasEnabledMotionHooks(object) != 0 && world->moverCount != 128) {
+        world->movers[world->moverCount++] = object;
+    }
+    if (world->registeredCount < WORLD_REGISTERED_MAX) {
+        world->registered[world->registeredCount++] = object;
+    }
+}
+
+/* Lists an actor among those its definition, flags and model mark out. */
+static void list_by_definition(Shared_World *world, LevelActor *object) {
+    const struct MemoryUsageStats *definition = (const struct MemoryUsageStats *)(object->definition);
+
+    if (world->kind1Count < 64 && definition->value == 1) {
+        world->kind1[world->kind1Count] = object;
+        object->behavior.kind1Slot = (s8)world->kind1Count++;
+    }
+    if (world->flaggedCount < 32 && ((u32)object->flags & 2u)) {
+        world->flagged[world->flaggedCount++] = object;
+    }
+    if (world->kind5Count < 16 && definition->value == 5) {
+        world->kind5[world->kind5Count++] = object;
+    }
+    if (world->model64FCount < 32 && object->type == 1615) {
+        world->model64F[world->model64FCount++] = object;
+    }
+    if (object->type == 1613 && world->model64DCount < 4) {
+        world->model64D[world->model64DCount++] = object;
+    }
+}
+
 void Scene_RegisterActorInSceneLists(Shared_World *world, LevelActor *object) {
     Gobjinst_RotatePoseMatrixBuffers(object);
-    if (InstHdr_CanActorReceiveInteraction(object) != 0) {
-        s32 n = world->interactiveCount;
-        if (n != 512) {
-            ((world->interactive[n]) = (object));
-#line 248
-            world->interactiveCount = n + 1;
-        }
-    }
-    if (InstHdr_HasEnabledMotionHooks(object) != 0) {
-        s32 n = world->moverCount;
-        if (n != 128) {
-            ((world->movers[n]) = (object));
-#line 255
-            world->moverCount = n + 1;
-        }
-    }
-    {
-        s32 n = world->registeredCount;
-        if (n < WORLD_REGISTERED_MAX) {
-            ((world->registered[n]) = (object));
-#line 262
-            world->registeredCount = n + 1;
-        }
-    }
-    {
-        s32 n = world->kind1Count;
-        if (n < 64 && ((struct MemoryUsageStats *)(object->definition))->value == 1) {
-#line 268
-            ((world->kind1[n]) = (object));
-#line 269
-            object->behavior.kind1Slot = (s8)world->kind1Count++;
-        }
-    }
-    {
-        s32 n = world->flaggedCount;
-        if (n < 32 && ((u32)object->flags & 2u)) {
-            ((world->flagged[n]) = (object));
-#line 277
-            world->flaggedCount = n + 1;
-        }
-    }
-    {
-        s32 n = world->kind5Count;
-        if (n < 16 && ((struct MemoryUsageStats *)(object->definition))->value == 5) {
-#line 283
-            ((world->kind5[n]) = (object));
-#line 284
-            world->kind5Count = n + 1;
-        }
-    }
-    {
-        s32 n = world->model64FCount;
-        if (n < 32 && object->type == 1615) {
-            ((world->model64F[n]) = (object));
-#line 291
-            world->model64FCount = n + 1;
-        }
-    }
-    if (object->type == 1613) {
-        s32 n = world->model64DCount;
-        if (n < 4) {
-            ((world->model64D[n]) = (object));
-#line 298
-            world->model64DCount = n + 1;
-        }
-    }
+    list_by_use(world, object);
+    list_by_definition(world, object);
 }
 
 /* Returns the nearest other object matching the optional team, kind and active filters, by squared distance. */

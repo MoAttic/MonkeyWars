@@ -82,9 +82,15 @@ void Scene_StepVolumeUpdate(void) {
     g_stepVolumeBounds.max = (CVector3){high.x + STEP_RANGE, high.y + STEP_RANGE, high.z + STEP_RANGE};
 }
 
+/* Whether a value lies from the lowest of a span up to, not with, its highest. */
+static bool axis_holds(f32 low, f32 high, f32 value) {
+    return value < high && low <= value;
+}
+
 bool Scene_StepVolumeHolds(const CVector3 *place) {
-    return place->x < g_stepVolumeBounds.max.x && place->y < g_stepVolumeBounds.max.y && place->z < g_stepVolumeBounds.max.z &&
-           g_stepVolumeBounds.min.x <= place->x && g_stepVolumeBounds.min.y <= place->y && g_stepVolumeBounds.min.z <= place->z;
+    return axis_holds(g_stepVolumeBounds.min.x, g_stepVolumeBounds.max.x, place->x) &&
+           axis_holds(g_stepVolumeBounds.min.y, g_stepVolumeBounds.max.y, place->y) &&
+           axis_holds(g_stepVolumeBounds.min.z, g_stepVolumeBounds.max.z, place->z);
 }
 
 /* Shows the parts of the team of an actor, as its drawer does. The hit test reads the same mask, so it cannot wait for a
@@ -111,8 +117,10 @@ static void pose(LevelActor *actor) {
 /* Whether the view of a player shows the weapon in the hand. */
 static bool holds_weapon_in_view(const SharedPlayer *player) {
     const GameplayCamera *view = (const GameplayCamera *)player->view;
-    return view != NULL && view->bobSuppressed == 0 && Weapon_Info(player, player->selectedWeapon) != NULL && player->runType != 0 &&
-           player->actor.type != g_fragTagModelId;
+    if (view == NULL || view->bobSuppressed != 0) {
+        return false;
+    }
+    return Weapon_Info(player, player->selectedWeapon) != NULL && player->runType != 0 && player->actor.type != g_fragTagModelId;
 }
 
 void Scene_StepActorPoses(Shared_World *world) {

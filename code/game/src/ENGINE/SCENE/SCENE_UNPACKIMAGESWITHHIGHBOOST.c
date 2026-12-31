@@ -138,9 +138,16 @@ s32 Scene_ClassifyNearbySpecialActor(SharedPlayer *player, CVector3 *rightVector
         return 0;
     }
     type = player->actor.type;
-    if (type == 1102 || type == 1107 || type == 1105 || type == 1104 ||
-        type == 1108 || type == 1109 || type == 1110) {
+    switch (type) {
+    case 1102:
+    case 1104:
+    case 1105:
+    case 1107:
+    case 1108:
+    case 1109:
+    case 1110:
         return 0xFF;
+    default:
+        return 0;
     }
-    return 0;
 }

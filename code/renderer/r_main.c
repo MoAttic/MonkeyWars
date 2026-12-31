@@ -17,7 +17,9 @@ typedef struct {
     R_Batch *batches;
     R_Material *materials;
     R_DrawState *states;
+    uint32_t *spare; /* what a grouping of the batches works in */
     size_t vertex_capacity, normal_capacity, index_capacity, batch_capacity, material_capacity, state_capacity;
+    size_t spare_capacity;
 } Joined;
 
 /* The one allocation behind list->passes: the joined arrays, then the passes. */
@@ -43,6 +45,7 @@ void R_Free(R_CommandList *list) {
         free(slot->batches);
         free(slot->materials);
         free(slot->states);
+        free(slot->spare);
     }
     if (block)
         free(block->slots);
@@ -788,6 +791,110 @@ static bool join_pass(R_CommandList *list, const R_Pass *next) {
     joined_append(slot, last, next);
     joined_point(last, slot);
     last->checked = R_CHECKED_ALL; /* its arrays are the list's own copies of checked ones */
+    return true;
+}
+
+/* True when the depth buffer alone decides what a batch leaves on the screen, so it may trade places with another such. */
+static bool any_order(const R_DrawState *state) {
+    return state->blend_mode == R_BLEND_NONE && state->depth_test && state->depth_write;
+}
+
+/* True when two batches of a joined pass draw alike, so that they can be one. */
+static bool same_draw(const Joined *slot, size_t a, size_t b) {
+    const R_Material *one = &slot->materials[a], *other = &slot->materials[b];
+    const bool sampled = one->wrap_u == other->wrap_u && one->wrap_v == other->wrap_v && one->filter == other->filter;
+    const bool cut = one->alpha_mode == other->alpha_mode && one->alpha_cutoff == other->alpha_cutoff;
+    return sampled && cut && same_images(one, other) && R_DrawStateEqual(&slot->states[a], &slot->states[b]);
+}
+
+/* Moves the batch at place from, with its material and state, down to place to. It then holds count indices from first. */
+static void batch_keep(Joined *slot, size_t to, size_t from, size_t first, size_t count) {
+    slot->materials[to] = slot->materials[from];
+    slot->states[to] = slot->states[from];
+    slot->batches[to] = (R_Batch){.first_index = (uint32_t)first,
+                                  .index_count = (uint32_t)count,
+                                  .material_index = (uint32_t)to,
+                                  .draw_state_index = (uint32_t)to};
+}
+
+/* Makes one batch of all the batches from begin to end that draw alike, which come in any order. The kinds stand in the
+ * order they first appear and the triangles of one kind keep their order. The result starts at place out, at or below
+ * begin, and the place behind it is returned. spare holds the indices of the run and three numbers a batch. */
+static size_t group_run(Joined *slot, size_t begin, size_t end, size_t out, uint32_t *spare) {
+    const size_t count = end - begin, first = slot->batches[begin].first_index;
+    size_t indices = 0;
+    for (size_t i = begin; i < end; ++i)
+        indices += slot->batches[i].index_count;
+    uint32_t *kind_of = spare + indices, *head = kind_of + count, *place = head + count;
+    size_t kinds = 0;
+    for (size_t i = 0; i < count; ++i) {
+        size_t k = 0;
+        while (k < kinds && !same_draw(slot, head[k], begin + i))
+            ++k;
+        if (k == kinds) {
+            head[kinds] = (uint32_t)(begin + i);
+            place[kinds++] = 0;
+        }
+        kind_of[i] = (uint32_t)k;
+        place[k] += slot->batches[begin + i].index_count;
+    }
+    /* place turns from the size of each kind into where its indices go. */
+    size_t at = 0;
+    for (size_t k = 0; k < kinds; ++k) {
+        const size_t size = place[k];
+        place[k] = (uint32_t)at;
+        at += size;
+    }
+    memcpy(spare, slot->indices + first, indices * sizeof(*spare));
+    for (size_t i = 0; i < count; ++i) {
+        const R_Batch *batch = &slot->batches[begin + i];
+        memcpy(slot->indices + first + place[kind_of[i]], spare + (batch->first_index - first),
+               batch->index_count * sizeof(*spare));
+        place[kind_of[i]] += batch->index_count;
+    }
+    /* Each place now stands at the end of its kind, and a kind's first batch is never below its place in the result. */
+    size_t from = 0;
+    for (size_t k = 0; k < kinds; ++k) {
+        batch_keep(slot, out++, head[k], first + from, place[k] - from);
+        from = place[k];
+    }
+    return out;
+}
+
+static bool group_pass(Joined *slot, R_Pass *pass) {
+    const size_t batches = pass->mesh.batch_count;
+    if (!reserve((void **)&slot->spare, &slot->spare_capacity, pass->mesh.index_count + batches * 3, sizeof(*slot->spare)))
+        return false;
+    size_t out = 0;
+    for (size_t begin = 0; begin < batches;) {
+        size_t end = begin, next = slot->batches[begin].first_index;
+        while (end < batches && any_order(&slot->states[end]) && slot->batches[end].first_index == next)
+            next += slot->batches[end++].index_count;
+        if (end > begin) {
+            out = group_run(slot, begin, end, out, slot->spare);
+            begin = end;
+        } else {
+            batch_keep(slot, out++, begin, slot->batches[begin].first_index, slot->batches[begin].index_count);
+            ++begin;
+        }
+    }
+    pass->mesh.batch_count = out;
+    joined_point(pass, slot);
+    return true;
+}
+
+bool R_ListGroupBatches(R_CommandList *list) {
+    const PassBlock *block = list ? block_of(list) : NULL;
+    if (!block)
+        return true;
+    size_t joined = 0;
+    for (size_t i = 0; i < list->pass_count && joined < block->used; ++i) {
+        R_Pass *pass = &list->passes[i];
+        if (!pass->has_mesh || pass->mesh.vertices != block->slots[joined].vertices)
+            continue; /* a lone pass draws from its caller's arrays, which the list does not write */
+        if (!group_pass(&block->slots[joined++], pass))
+            return false;
+    }
     return true;
 }
 

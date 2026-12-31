@@ -97,6 +97,45 @@ static void test_depth_join(void) {
     R_Free(&list);
 }
 
+/* Opaque batches that test and write depth come together by texture. A blended one stays where it was drawn. */
+static void test_group(void) {
+    static R_DrawState blended;
+    blended = R_DrawStateFromMaterial(&flat);
+    blended.blend_mode = R_BLEND_ALPHA;
+    R_CommandList list = {0};
+    const R_Pass a = pass_with(&flat), b = pass_with(&second);
+    R_Pass clear = pass_with(&flat);
+    clear.draw_states = &blended;
+    clear.draw_state_count = 1;
+    Test_Check(R_SubmitPass(&list, &a) && R_SubmitPass(&list, &b) && R_SubmitPass(&list, &a) && R_SubmitPass(&list, &b) &&
+                   R_SubmitPass(&list, &clear) && R_SubmitPass(&list, &b) && R_SubmitPass(&list, &a) &&
+                   R_SubmitPass(&list, &b),
+               "eight alike passes are submitted");
+    Test_Check(list.pass_count == 1 && list.passes[0].mesh.batch_count == 8, "each change of texture starts a batch");
+    Test_Check(R_ListGroupBatches(&list) && R_Validate(&list), "the grouped list is valid");
+    const R_Mesh *mesh = &list.passes[0].mesh;
+    Test_Check(mesh->batch_count == 5 && mesh->material_count == 5 && list.passes[0].draw_state_count == 5,
+               "each run has one batch for a texture");
+    static const uint32_t textures[5] = {0, 1, 0, 1, 0}, sizes[5] = {6, 6, 3, 6, 3};
+    static const uint32_t order[24] = {0,  1,  2,  6,  7,  8,  3,  4,  5,  9,  10, 11,
+                                       12, 13, 14, 15, 16, 17, 21, 22, 23, 18, 19, 20};
+    uint32_t next = 0;
+    for (size_t i = 0; i < 5; ++i) {
+        const R_Batch *batch = &mesh->batches[i];
+        Test_Check(batch->first_index == next && batch->index_count == sizes[i] &&
+                       mesh->materials[batch->material_index].texture_index == textures[i],
+                   "kinds stand in the order they first appear");
+        next += batch->index_count;
+    }
+    Test_Check(list.passes[0].draw_states[2].blend_mode == R_BLEND_ALPHA, "the blended batch stays between the runs");
+    Test_Check(memcmp(mesh->indices, order, sizeof order) == 0, "the triangles of a kind keep their order");
+    R_Free(&list);
+    Test_Check(R_ListGroupBatches(&list) && R_SubmitPass(&list, &a) && R_ListGroupBatches(&list) &&
+                   list.passes[0].mesh.vertices == triangle,
+               "an empty list and a lone pass are left alone");
+    R_Free(&list);
+}
+
 static void test_lit_join(void) {
     static const float up[3][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
     static const float side[3][3] = {{1, 0, 0}, {1, 0, 0}, {1, 0, 0}};
@@ -223,6 +262,7 @@ int main(void) {
     test_join_and_order();
     test_boundaries();
     test_depth_join();
+    test_group();
     test_lit_join();
     test_rewind();
     test_large_frames();

@@ -1017,6 +1017,8 @@ static int join_native(void) {
         if (!R_SubmitPass(&frame.native[pass->overlay ? 1 : 0], pass))
             return fail(MOTECH_ERR_CONTRACT, "a native pass was refused by the command list");
     }
+    if (!R_ListGroupBatches(&frame.native[0]) || !R_ListGroupBatches(&frame.native[1]))
+        return fail(MOTECH_ERR_NOMEM, "no memory to group the batches of the native passes");
     frame.native_joined = true;
     return MOTECH_OK;
 }

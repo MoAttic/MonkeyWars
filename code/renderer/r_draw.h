@@ -61,6 +61,12 @@ typedef struct {
 R_ListMark R_ListMarkGet(const R_CommandList *list);
 void R_ListRewind(R_CommandList *list, const R_ListMark *mark);
 
+/* Makes one batch of the batches of each joined pass that have one texture and draw state and come in any order: opaque
+ * ones that test and write depth. No batch moves past one of another sort. Two surfaces at exactly one depth keep the
+ * first drawn only within one kind. Call it once the list holds all its passes. False when memory ran out, with the list
+ * drawing what it drew before. */
+bool R_ListGroupBatches(R_CommandList *list);
+
 /* Drops every texture and material. Handles from before are dead. For shutdown and tests. */
 void R_RegistryClear(void);
 /* A number that moves whenever a texture is added or released or the registry is cleared. */

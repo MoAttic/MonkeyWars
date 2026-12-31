@@ -44,78 +44,88 @@ extern void MultiplyQuaternions(CQuatern *, CQuatern *, CQuatern *);
 extern void Graphu64_CrossVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 
 
+static bool is_zero_vector(const CVector3 *vector) {
+    return vector->x == 0.0f && vector->y == 0.0f && vector->z == 0.0f;
+}
+
+static CQuatern identity_turn(void) {
+    CQuatern result;
+    result.x = result.y = result.z = 0.0f;
+    result.w = 1.0f;
+    return result;
+}
+
+/* The fighter a lock holds, else the player nearest the point. */
+static char *aim_target(char *locked, CVector3 point) {
+    if (locked != 0) {
+        return locked;
+    }
+    return Playerai_FindNearestPlayer(&g_gameSession.menu[0], point);
+}
+
+/* A target straight behind gives no cross product, so turn about an axis square to the forward one. */
+static void face_behind(const CVector3 *forward, CVector3 *axis) {
+    axis->y = forward->z;
+    axis->z = -forward->y;
+    if (axis->y == 0.0f && axis->z == 0.0f) {
+        axis->y = 1.0f;
+    }
+    Graphu64_NormalizeVec3(&axis->x);
+}
+
+/* The turn from the forward direction to the direction of a target. */
+static CQuatern turn_toward(CVector3 forward, CVector3 dir) {
+    CVector3 axis;
+    CQuatern turn;
+
+    Graphu64_CrossVectors(&axis, &forward, &dir);
+    Graphu64_NormalizeVec3(&axis.x);
+    f32 angle = forward.x * dir.x + forward.y * dir.y + forward.z * dir.z;
+    /* A NaN here would index the arc cosine table out of bounds. A target on the point has no direction. */
+    if (!isfinite(angle) || is_zero_vector(&dir)) {
+        return identity_turn();
+    }
+    if (angle < 0.0f && is_zero_vector(&axis)) {
+        face_behind(&forward, &axis);
+    }
+    angle = Graphu64_ArcCos(angle) * 0.5f;
+    const f32 scale = sinf(angle);
+    turn.x = axis.x * scale;
+    turn.y = axis.y * scale;
+    turn.z = axis.z * scale;
+    g_turretAimSine = scale;
+    turn.w = cosf(angle);
+    return turn;
+}
+
 CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point) {
     CVector3 origin;
     CVector3 dir;
-    CVector3 forward;
-    CVector3 local;
-    CVector3 axis;
-    CQuatern turn;
+    CVector3 forward = {0.0f, 0.0f, 1.0f};
     CQuatern aim;
     CQuatern result;
-    f32 matrix[16];
-    char *target;
-    char *found;
-    f32 angle;
-    f32 scale;
+    char *locked = 0;
+    const bool armed = actor != 0 && *(u8 *)actor == 1;
 
-    target = 0;
-    if (actor != 0 && *(u8 *)actor == 1) {
-        target = ((char *)(((LevelActor *)(void *)(actor))->behavior.lockOn));
-#line 62
+    if (armed) {
+        f32 matrix[16];
+        CVector3 local = {0.0f, 0.0f, 1.0f};
+        locked = ((char *)(((LevelActor *)(void *)(actor))->behavior.lockOn));
         aim = Gobjinst_BuildActorAimQuaternion(actor);
         MatrixFromQuaternion(&aim.x, matrix);
-        local.x = 0.0f;
-        local.y = 0.0f;
-        local.z = 1.0f;
         Graphu64_TransformPoint(matrix, &local, &forward);
-    } else {
-        forward.x = 0.0f;
-        forward.y = 0.0f;
-        forward.z = 1.0f;
     }
+    char *target = aim_target(locked, point);
     if (target == 0) {
-        found = Playerai_FindNearestPlayer(&g_gameSession.menu[0], point);
-        if (found != 0) {
-            target = found;
-        }
-        if (target == 0) {
-            result.x = result.y = result.z = 0.0f;
-            result.w = 1.0f;
-            return result;
-        }
+        return identity_turn();
     }
     origin = ((LevelActor *)(void *)(target))->position0;
     origin.y += ((LevelActor *)(void *)(target))->eyeHeight;
     origin.y += Gobjinst_GetActorHeight(target) * 0.75f;
     Graphu64_SubtractVectors(&dir, &origin, &point);
     Graphu64_NormalizeVec3(&dir.x);
-    Graphu64_CrossVectors(&axis, &forward, &dir);
-    Graphu64_NormalizeVec3(&axis.x);
-    angle = forward.x * dir.x + forward.y * dir.y + forward.z * dir.z;
-    /* A NaN here would index the arc cosine table out of bounds. A target on the point has no direction. */
-    if (!isfinite(angle) || (dir.x == 0.0f && dir.y == 0.0f && dir.z == 0.0f)) {
-        result.x = result.y = result.z = 0.0f;
-        result.w = 1.0f;
-        return result;
-    }
-    /* A target straight behind gives no cross product, so turn about an axis square to the forward one. */
-    if (angle < 0.0f && axis.x == 0.0f && axis.y == 0.0f && axis.z == 0.0f) {
-        axis.y = forward.z;
-        axis.z = -forward.y;
-        if (axis.y == 0.0f && axis.z == 0.0f) {
-            axis.y = 1.0f;
-        }
-        Graphu64_NormalizeVec3(&axis.x);
-    }
-    angle = Graphu64_ArcCos(angle) * 0.5f;
-    scale = sinf(angle);
-    turn.x = axis.x * scale;
-    turn.y = axis.y * scale;
-    turn.z = axis.z * scale;
-    g_turretAimSine = scale;
-    turn.w = cosf(angle);
-    if (actor != 0 && *(u8 *)actor == 1) {
+    CQuatern turn = turn_toward(forward, dir);
+    if (armed) {
         MultiplyQuaternions(&result, &aim, &turn);
     } else {
         result = turn;
@@ -161,7 +171,7 @@ source_ready:
             (up.y * source.y) +
             (up.z * source.z);
     /* With no axis there is nothing to tilt about, and a NaN would index the arc cosine table out of bounds. */
-    if (!isfinite(angle) || (axis.x == 0.0f && axis.y == 0.0f && axis.z == 0.0f)) {
+    if (!isfinite(angle) || is_zero_vector(&axis)) {
         result.x = result.y = result.z = 0.0f;
         result.w = 1.0f;
         g_turretAimSine = 0.0f;

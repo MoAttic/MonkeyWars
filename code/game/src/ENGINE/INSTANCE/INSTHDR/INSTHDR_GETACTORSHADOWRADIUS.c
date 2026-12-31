@@ -26,58 +26,37 @@
 const unsigned int k_InsthdrGetactorshadowradiusTrailingBytes[1] = {
     0x00000000,
 };
-f32 InstHdr_GetActorShadowRadius(LevelActor *actor) {
-    Resource_u1 *state;
-
-    {
-        s32 state_value = ((Resource_u1 *)(((LevelActor *)actor)->definition))->kind;
-#line 31
-        s32 sw_state_value = state_value - 1;
-        if ((unsigned int)sw_state_value > 10) {
-            goto sw_state_default;
-        }
-        switch (sw_state_value) {
-        case 0: goto sw_state_1;
-        case 1: goto sw_state_2;
-        case 2: goto sw_state_default;
-        case 3: goto sw_state_default;
-        case 4: goto sw_state_5;
-        case 5: goto sw_state_default;
-        case 6: goto sw_state_default;
-        case 7: goto sw_state_8;
-        case 8: goto sw_state_default;
-        case 9: goto sw_state_default;
-        case 10: goto sw_state_11;
-        }
+static f32 box_shadow_radius(const Resource_u1 *state) {
+    if (((const CollisionShapeResource *)state)->mode == 0) {
+        return g_inactiveCollisionShapeShadowRadius;
     }
-    do {
-    sw_state_11:
-        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->valueEC;
-#line 52
-    sw_state_1:
-        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->value2C;
-#line 54
-    sw_state_2:
-        state = ((Resource_u1 *)(((LevelActor *)actor)->definition));
-#line 56
-        if (((CollisionShapeResource *)state)->mode == 0) {
-            return g_inactiveCollisionShapeShadowRadius;
-        }
-        return ((CollisionShapeResource *)state)->height;
-    sw_state_5:
-        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->radius;
-#line 62
-    sw_state_8:
-        state = ((Resource_u1 *)(((LevelActor *)actor)->definition));
-#line 64
-        if ((state->flags14 & 1) != 0) {
-            return g_hiddenStaticObjectShadowRadius;
-        }
-        return state->radius;
-    sw_state_default:
-        return g_defaultActorShadowRadius;
+    return ((const CollisionShapeResource *)state)->height;
+}
 
-    } while (0);
+static f32 object_shadow_radius(const Resource_u1 *state) {
+    if ((state->flags14 & 1) != 0) {
+        return g_hiddenStaticObjectShadowRadius;
+    }
+    return state->radius;
+}
+
+f32 InstHdr_GetActorShadowRadius(LevelActor *actor) {
+    const Resource_u1 *state = ((const Resource_u1 *)(actor->definition));
+
+    switch (state->kind) {
+    case 11:
+        return state->valueEC;
+    case 1:
+        return state->value2C;
+    case 2:
+        return box_shadow_radius(state);
+    case 5:
+        return state->radius;
+    case 8:
+        return object_shadow_radius(state);
+    default:
+        return g_defaultActorShadowRadius;
+    }
 }
 
 f32 InstHdr_GetInactiveActorHeight(LevelActor *actor) {
@@ -434,11 +413,10 @@ int InstHdr_IsDefinitionKindOne(LevelActor *actor) {
 int InstHdr_UsesDefaultDefinitionHandling(LevelActor *source) {
     switch (((struct ActorDefinitionFlagsView *)(source->definition))->kind) {
 #line 485
-        case 0: case 2: case 3: case 5: case 6: case 7: case 8: case 10: case 12: case 13: case 14:
-        default:
-            return 1;
         case 1: case 4: case 9: case 11:
             return 0;
+        default:
+            return 1;
     }
 }
 

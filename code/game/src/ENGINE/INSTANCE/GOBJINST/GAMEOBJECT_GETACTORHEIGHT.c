@@ -69,68 +69,91 @@ void GameObject_BuildLitActorResource(uintptr_t argument, struct ResourceLoadReq
 typedef struct InteractionDescriptor { s32 kind; char pad4[0x10]; s32 flags; } InteractionDescriptor;
 _Static_assert(sizeof(InteractionDescriptor) == 24, "pack record");
 
-s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {
-    s32 flags;
-    SharedPlayer *player;
-    StateEntry *entry;
-    s32 bit;
-    switch (((InteractionDescriptor *)(actor->definition))->kind) {
-    case 11:
-        if (actor->kind == 1 && (actor->flags & 0x300000) != 0) {
-            player = ((SharedPlayer *)(actor->behavior.animation));
-            if (g_gameSettings.local != 0 && player->roundResetWordA != 0) return 0;
-        }
-        [[fallthrough]];
-    case 8: return 1;
-    case 0: return ((InteractionDescriptor *)(actor->definition))->flags & 2;
-    case 2:
-        if (actor->kind != 1) return 0;
-        return actor->flags & 0x10000;
-    case 1:
-        if (actor->kind != 1 || (actor->flags & 0x2000) == 0) return 0;
-        entry = ((StateEntry *)(actor->behavior.entry));
-        if (entry == 0) return 0;
-        bit = entry->flags & 0x10000;
-        return !bit;
-    case 4: case 5: case 7: case 10:
-        if (actor->kind != 1) return 0;
-        flags = actor->flags;
-        if (!(flags & 0x2000)) return 0;
-        return flags & 0x10000;
-    case 12: return ((InteractionDescriptor *)(actor->definition))->flags & 1;
+/* A player of a local match waiting on a round reset takes no interaction. */
+static s32 awaits_round_reset(const LevelActor *actor) {
+    if (actor->kind != 1 || (actor->flags & 0x300000) == 0) {
+        return 0;
     }
-    return 0;
+    const SharedPlayer *player = ((const SharedPlayer *)(actor->behavior.animation));
+    return g_gameSettings.local != 0 && player->roundResetWordA != 0;
+}
+
+/* A fighter with a state entry is open until that entry says otherwise. */
+static s32 entry_allows(const LevelActor *actor) {
+    if (actor->kind != 1 || (actor->flags & 0x2000) == 0) {
+        return 0;
+    }
+    const StateEntry *entry = ((const StateEntry *)(actor->behavior.entry));
+    if (entry == 0) {
+        return 0;
+    }
+    return !(entry->flags & 0x10000);
+}
+
+/* A shown fighter is open while it has the interaction flag. */
+static s32 shown_and_open(const LevelActor *actor) {
+    if (actor->kind != 1 || !(actor->flags & 0x2000)) {
+        return 0;
+    }
+    return actor->flags & 0x10000;
+}
+
+s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {
+    const InteractionDescriptor *definition = (const InteractionDescriptor *)(actor->definition);
+    switch (definition->kind) {
+    case 11:
+        return !awaits_round_reset(actor);
+    case 8:
+        return 1;
+    case 0:
+        return definition->flags & 2;
+    case 2:
+        return actor->kind == 1 ? actor->flags & 0x10000 : 0;
+    case 1:
+        return entry_allows(actor);
+    case 4:
+    case 5:
+    case 7:
+    case 10:
+        return shown_and_open(actor);
+    case 12:
+        return definition->flags & 1;
+    default:
+        return 0;
+    }
+}
+
+static f32 player_height(const LevelActor *actor) {
+    if (actor->kind == 1 && (actor->flags & 0x300000)) {
+        return ((const SharedPlayer *)actor->behavior.animation)->heightDelta;
+    }
+    return ((const Resource_u1 *)(actor->definition))->valueF4;
+}
+
+static f32 object_height(const LevelActor *actor) {
+    const Resource_u1 *resource = ((const Resource_u1 *)(actor->definition));
+    if (resource->flags14 & 1) {
+        return 122.88f;
+    }
+    return resource->value1C;
 }
 
 f32 Gobjinst_GetActorHeight(LevelActor *actor) {
-    Resource_u1 *resource;
+    const Resource_u1 *resource = ((const Resource_u1 *)(actor->definition));
 
-    if (((LevelActor *)actor)->kind == 1 && ((LevelActor *)actor)->behavior.health <= 0) {
+    if (actor->kind == 1 && actor->behavior.health <= 0) {
         return InstHdr_GetInactiveActorHeight(actor);
     }
-    switch (((Resource_u1 *)(((LevelActor *)actor)->definition))->kind) {
-#line 109
+    switch (resource->kind) {
     case 11:
-        if (((LevelActor *)actor)->kind == 1 && (((LevelActor *)actor)->flags & 0x300000)) {
-            return ((SharedPlayer *)((LevelActor *)actor)->behavior.animation)->heightDelta;
-#line 112
-        }
-        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->valueF4;
-#line 114
+        return player_height(actor);
     case 1:
     case 4:
-        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->value30;
-#line 117
+        return resource->value30;
     case 8:
-        resource = ((Resource_u1 *)(((LevelActor *)actor)->definition));
-#line 119
-        if (resource->flags14 & 1) {
-            return 122.88f;
-        }
-        return resource->value1C;
+        return object_height(actor);
     case 7:
-        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->value20;
-#line 125
+        return resource->value20;
     case 6:
         return 102.399994f;
     case 0:
@@ -139,48 +162,48 @@ f32 Gobjinst_GetActorHeight(LevelActor *actor) {
     case 12:
     case 13:
     case 14:
-        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->value1C;
-#line 134
+        return resource->value1C;
+    default:
+        return 0.0f;
     }
-    return 0.0f;
 }
 
 /* 8024D018_2.CPP */
+static f32 player_radius(const LevelActor *actor) {
+    if (actor->kind == 1 && (actor->flags & 0x300000) && ((const SharedPlayer *)actor->behavior.animation)->mount) {
+        return g_activePlayerActorRadius;
+    }
+    return ((const Resource_u1 *)(actor->definition))->valueEC;
+}
+
+/* The radius of a collision shape: the widest of its sizes for a box, its radius for the others. */
+static f32 shape_radius(const LevelActor *actor) {
+    const Resource_u1 *resource = ((const Resource_u1 *)(actor->definition));
+    if (((const CollisionShapeResource *)resource)->mode != 2) {
+        return resource->value1C;
+    }
+    f32 a = resource->value20;
+    f32 b = resource->value1C;
+    if (!(b <= a)) a = b;
+    b = resource->value28;
+    if (!(a <= b)) b = a;
+    return b * g_collisionShapeRadiusScale;
+}
+
 f32 Gobjinst_GetActorRadius(LevelActor *actor)
 {
-    Resource_u1 *resource;
-    f32 a;
-    f32 b;
-    switch (((Resource_u1 *)(((LevelActor *)actor)->definition))->kind) {
-#line 145
+    const Resource_u1 *resource = ((const Resource_u1 *)(actor->definition));
+    switch (resource->kind) {
     case 11:
-        if (((LevelActor *)actor)->kind == 1 && (((LevelActor *)actor)->flags & 0x300000) && ((SharedPlayer *)((LevelActor *)actor)->behavior.animation)->mount) {
-#line 147
-            return g_activePlayerActorRadius;
-        }
-        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->valueEC;
-#line 150
+        return player_radius(actor);
     case 0: case 5: case 8: case 10: case 12: case 13: case 14:
-        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->radius;
-#line 152
+        return resource->radius;
     case 1: case 4:
-        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->value28;
-#line 154
+        return resource->value28;
     case 2:
-        resource = ((Resource_u1 *)(((LevelActor *)actor)->definition));
-#line 156
-        if (((CollisionShapeResource *)resource)->mode == 2) {
-            a = resource->value20;
-            b = resource->value1C;
-            if (!(b <= a)) a = b;
-            b = resource->value28;
-            if (!(a <= b)) b = a;
-            return b * g_collisionShapeRadiusScale;
-        }
-        return resource->value1C;
+        return shape_radius(actor);
     case 7:
-        return ((Resource_u1 *)(((LevelActor *)actor)->definition))->value1C;
-#line 167
+        return resource->value1C;
     default:
         return 0.0f;
     }

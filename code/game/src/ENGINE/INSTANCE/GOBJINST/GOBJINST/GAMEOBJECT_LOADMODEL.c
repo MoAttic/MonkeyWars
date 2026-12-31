@@ -206,7 +206,9 @@ void Gobjinst_UpdateActorGroundRotation(LevelActor *actor, f32 frameStep) {
             vec.w = g_actorGroundRotationUnitW;
         }
         if (flags) {
-            if ((!(actor->flags & 0x1000) && (rotationDestination = &actor->rotation, (rotationState != 0))) || (rotationDestination = &actor->rotation, (resetRotationFlag != 0))) {
+            rotationDestination = &actor->rotation;
+            const bool moves = !(actor->flags & 0x1000) && rotationState != 0;
+            if (moves || resetRotationFlag != 0) {
                 Graphu64_ApproachQuaternion(rotationDestination, &vec, frameStep);
             }
         } else {
@@ -225,49 +227,50 @@ void Gobjinst_UpdateActorGroundRotation(LevelActor *actor, f32 frameStep) {
     }
 }
 
-/* Moves an actor with the collision response of its state and reports the contact. A state whose row names no response
-   moves with the default one, as on the cartridge. */
-void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination, f32 frameStep) {
-    CCollisionInfo2_t *collision;
-    u16 *old_contact;
-    s32 collided;
-    f32 saved;
+/* Tells what the actor touched, and runs the links of what it walked from and onto. */
+static void dispatch_contact_links(char *actor, void *previous, s32 collided) {
+    LevelActor *view = (LevelActor *)(void *)actor;
+    const u16 *before = previous;
+    const u16 *current = view->model;
+    const s32 *definition = view->definition;
+    const bool fighter = definition && *definition == 1;
 
-    if ((((LevelActor *)(void *)(actor))->flags & 0x10000) && ((LevelActor *)(void *)(actor))->behavior.entry != 0) {
-        LevelActor *view = (LevelActor *)(void *)actor;
-        StateEntry *state = view->behavior.entry;
-        void *previous = view->model;
-        u16 *current;
-        s32 *definition;
-        collision = state->collision;
-#line 196
-        if (collision == 0) {
-            collision = &g_defaultActorCollisionInfo;
-        }
-        saved = collision->GravityAcceleration;
-        if ((u32)(((LevelActor *)(void *)(actor))->behavior.result - 11020) < 8) {
-            collision->GravityAcceleration = 0.0f;
-        }
-        old_contact = previous;
-        collided = Unicol_MoveActorWithCollision(actor, *destination, collision, frameStep);
-        if (previous != view->model) view->behavior.previousModel = previous;
-        collision->GravityAcceleration = saved;
-        current = view->model;
-        definition = view->definition;
-        if (old_contact && current && *old_contact != *current && definition && *definition == 1) {
+    if (before && current && fighter) {
+        if (*before != *current) {
             Link_DispatchObjectLinks(previous, 128, actor);
             Link_DispatchObjectLinks(((void *)(view->model)), 64, actor);
         }
-        if (collided && !(view->flags & 0x300000) && definition && *definition == 1 &&
-            ((uintptr_t)(g_currentActorInstance.actor)) && *((u8 *)(g_currentActorInstance.actor)) == 1) {
-#line 218
-            Link_DispatchActorLinks(((void *)(g_currentActorInstance.actor)), 32, actor);
-#line 219
-        }
-        if (view->behavior.updateStatus != 0) {
-            view->behavior.updateStatus(view, &view->behavior, collision);
-        }
-    } else {
-        ((LevelActor *)(void *)(actor))->position0 = *destination;
+    }
+    const bool struck = collided && !(view->flags & 0x300000) && fighter;
+    if (struck && ((uintptr_t)(g_currentActorInstance.actor)) && *((u8 *)(g_currentActorInstance.actor)) == 1) {
+        Link_DispatchActorLinks(((void *)(g_currentActorInstance.actor)), 32, actor);
+    }
+}
+
+/* Moves an actor with the collision response of its state and reports the contact. A state whose row names no response
+   moves with the default one, as on the cartridge. */
+void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination, f32 frameStep) {
+    LevelActor *view = (LevelActor *)(void *)actor;
+
+    if (!(view->flags & 0x10000) || view->behavior.entry == 0) {
+        view->position0 = *destination;
+        return;
+    }
+    const StateEntry *state = view->behavior.entry;
+    void *previous = view->model;
+    CCollisionInfo2_t *collision = state->collision;
+    if (collision == 0) {
+        collision = &g_defaultActorCollisionInfo;
+    }
+    const f32 saved = collision->GravityAcceleration;
+    if ((u32)(view->behavior.result - 11020) < 8) {
+        collision->GravityAcceleration = 0.0f;
+    }
+    const s32 collided = Unicol_MoveActorWithCollision(actor, *destination, collision, frameStep);
+    if (previous != view->model) view->behavior.previousModel = previous;
+    collision->GravityAcceleration = saved;
+    dispatch_contact_links(actor, previous, collided);
+    if (view->behavior.updateStatus != 0) {
+        view->behavior.updateStatus(view, &view->behavior, collision);
     }
 }

@@ -27,11 +27,6 @@ clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYERAI.c 4
 clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 1
 clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 4
 clean.boolean-chain code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c 8
-clean.boolean-chain code/game/src/ENGINE/INSTANCE/GOBJINST/GAMEOBJECT_MOVETOXZKEEPHEIGHT.c 1
-clean.boolean-chain code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST/GAMEOBJECT_LOADMODEL.c 3
-clean.boolean-chain code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORPOSE.c 7
-clean.boolean-chain code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORTRANSFORM.c 1
-clean.boolean-chain code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDTARGETAIMORIENTATION.c 3
 clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_BUILDCACHEDGEOMETRY.c 8
 clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_DRAWTRANSITIONCOLOROVERLAY.c 1
 clean.boolean-chain code/game/src/ENGINE/SCENE/SCENE_DRAWTRANSPARENTOBJECTS.c 1
@@ -70,7 +65,6 @@ clean.duplicate-code code/game/src/AI/PLAYER/PLAYERAI_PROBECOLLISIONADJUSTEDPOSI
 clean.duplicate-code code/game/src/AI/PLAYERAI/PLAYERAI.c 328
 clean.duplicate-code code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 224
 clean.duplicate-code code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 1614
-clean.duplicate-code code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORTRANSFORM.c 288
 clean.function-complexity code/client/cl_runner_catalog.c 4
 clean.function-complexity code/fighter/fighter_pose.c 1
 clean.function-complexity code/game/src/AI/NAV/ACTOR/ACTOR_UPDATEACTORSTATEANIMATION.c 9
@@ -93,13 +87,6 @@ clean.function-complexity code/game/src/AI/PLAYER/PLAYER_UPDATESWIMMINGSTATE.c 2
 clean.function-complexity code/game/src/AI/PLAYERAI/PLAYERAI.c 120
 clean.function-complexity code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 89
 clean.function-complexity code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c 260
-clean.function-complexity code/game/src/ENGINE/INSTANCE/GOBJINST/GAMEOBJECT_GETACTORHEIGHT.c 13
-clean.function-complexity code/game/src/ENGINE/INSTANCE/GOBJINST/GAMEOBJECT_MOVETOXZKEEPHEIGHT.c 8
-clean.function-complexity code/game/src/ENGINE/INSTANCE/GOBJINST/GASTATE_ADVANCEROOTMOTION_DATA.c 7
-clean.function-complexity code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST/GAMEOBJECT_LOADMODEL.c 3
-clean.function-complexity code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORPOSE.c 71
-clean.function-complexity code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDTARGETAIMORIENTATION.c 3
-clean.function-complexity code/game/src/ENGINE/INSTANCE/INSTHDR/INSTHDR_GETACTORSHADOWRADIUS.c 2
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE/SCENE_SETLEVELACTORSTATEBIT.c 2
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_DRAWTRANSPARENTOBJECTS.c 7
 clean.function-complexity code/game/src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c 77

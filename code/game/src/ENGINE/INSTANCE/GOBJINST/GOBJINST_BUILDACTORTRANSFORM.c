@@ -100,7 +100,8 @@ s32 Gobjinst_RequestAnimationKind(void *a, s32 c, s32 flag) {
 extern void Gobjinst_QueueAnimation(void *actor, u32 animationId);
 
 s32 Gobjinst_RequestAnimationIndex(void *levelActor, s32 animationIndex, s32 allowDuringBlend) {
-    if (animationIndex < 0 || (allowDuringBlend == 0 && ((u32)((struct LevelActor *)(levelActor))->flags & 0x400U))) {
+    const bool blending = allowDuringBlend == 0 && ((u32)((struct LevelActor *)(levelActor))->flags & 0x400U);
+    if (animationIndex < 0 || blending) {
         return 0;
     }
     Gobjinst_QueueAnimation(levelActor, (u32) animationIndex);
@@ -193,21 +194,7 @@ void Gobjinst_DrawMaskedModel(struct LevelActor *actor,
 
 
 void Gobjinst_DrawMaskedModelWithLighting(void *actor, void *unusedShadowContext, void *renderSettings, Block24 *lighting) {
-    (void)unusedShadowContext;
-    s8 index;
-
     _Static_assert(sizeof(Block24) == sizeof(Shared_ParticleLighting), "lighting block size");
     __builtin_memcpy(&((LevelActor *)actor)->lighting[g_lightingBufferIndex], lighting, sizeof(Block24));
-    index = ((struct LevelActor *)(actor))->team;
-    if (index >= 0 && index < 32) {
-        ((struct LevelActor *)(actor))->behavior.handle = (s32)(1U << (u32)index);
-        if (*(s32 *)renderSettings != 0) {
-            Geometry_DrawModelResource(((void **)(((struct ActorRenderSettings *)(renderSettings))->view)),
-#line 218
-                          ((void *)(((struct LevelActor *)(actor))->animationMatrices)), 1,
-#line 219
-                          &((LevelActor *)actor)->lighting[g_lightingBufferIndex],
-                          0, ((struct LevelActor *)(actor))->renderPass);
-        }
-    }
+    Gobjinst_DrawMaskedModel(actor, unusedShadowContext, renderSettings);
 }

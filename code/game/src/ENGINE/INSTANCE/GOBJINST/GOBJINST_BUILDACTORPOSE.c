@@ -317,7 +317,8 @@ static void *shadow_bones(const LevelActor *actor, s32 count) {
             at = i;
             break;
         }
-        if (at < 0 && (s_shadowPoses[i].actor == NULL || s_shadowPoses[i].frame != g_gameFrameCounter)) {
+        const bool unused = s_shadowPoses[i].actor == NULL || s_shadowPoses[i].frame != g_gameFrameCounter;
+        if (at < 0 && unused) {
             at = i;
         }
     }
@@ -329,352 +330,386 @@ static void *shadow_bones(const LevelActor *actor, s32 count) {
     return s_shadowPoses[at].bones[(u32)g_lightingBufferIndex & 1u];
 }
 
-s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
-    PoseMatrix mtx[129];
-    CVector3 pos;
+/** What one pose build carries from part to part. */
+typedef struct PoseBuild {
+    LevelActor *actor;
     Shared_PoseContext ctx;
     AnimInfo tracks[2];
-    Shared_PoseFlags f;
-    PoseMatrix m;
-    CVector3 trans;
+    Shared_PoseFlags flags;
+    PoseMatrix mtx[129]; /* the root of the actor, then one for each part */
+    s32 enlarged[5];     /* the part flags still to enlarge, -1 for none */
+    CVector3 scale;
+    s32 scaled;
+    SharedPlayer *fighter;
+    s32 count;
+} PoseBuild;
+
+/* A fighter keeps its place on the ground and takes the size its reserve gives it. */
+static void pose_fighter(PoseBuild *build) {
+    const LevelActor *actor = build->actor;
+    if (!(actor->flags & 0x300000)) {
+        return;
+    }
+    if (!(actor->flags & 0x100000)) {
+        build->flags.frame = 0;
+    } else {
+        build->fighter = ((SharedPlayer *)(actor->behavior.animation));
+        const f32 reserve = build->fighter->reserve;
+        if (reserve != 1.0f) {
+            build->scaled = 1;
+            build->scale.x = reserve;
+            build->scale.y = reserve;
+            if (reserve > 1.0f) {
+                build->scale.y = reserve * 1.5f;
+            } else {
+                build->scale.z = reserve;
+            }
+        }
+        build->flags.frame = 1;
+    }
+    if (Cinema_IsSequenceInWindow()) {
+        build->flags.frame = 0;
+    }
+}
+
+/* The parts the cheats of the game enlarge, and the small size. */
+static void pose_cheats(PoseBuild *build, s32 kind) {
+    static const s32 largeParts[4] = {195, 199, 194, 198};
+    for (s32 k = 0; k < 5; k++) {
+        build->enlarged[k] = -1;
+    }
+    const bool creature = kind == 1 || kind == 11;
+    if ((build->actor->flags & 0x200000) || !creature) {
+        return;
+    }
+    if (g_gameSettings.flags & 0x100) {
+        for (s32 k = 0; k < 4; k++) {
+            build->enlarged[k] = largeParts[k];
+        }
+    }
+    if (g_gameSettings.flags & 0x20) {
+        build->enlarged[4] = 1;
+    }
+    if (g_gameSettings.flags & 0x80) {
+        build->scaled = 1;
+        Graphu64_ScaleVector(&build->scale, &build->scale, 0.5f);
+    }
+}
+
+/* The matrix of the actor, which every root part hangs from. */
+static void pose_root(PoseBuild *build) {
+    const Mtx *transform = (const Mtx *)build->actor->transform;
+    PoseMatrix *root = &build->mtx[0];
+    (*root)[0][0] = transform->right.x * 65536.0f;
+    (*root)[1][0] = transform->up.x * 65536.0f;
+    (*root)[2][0] = transform->forward.x * 65536.0f;
+    (*root)[3][0] = transform->m30 * 65536.0f;
+    (*root)[0][1] = transform->right.y * 65536.0f;
+    (*root)[1][1] = transform->up.y * 65536.0f;
+    (*root)[2][1] = transform->forward.y * 65536.0f;
+    (*root)[3][1] = transform->m31 * 65536.0f;
+    (*root)[0][2] = transform->right.z * 65536.0f;
+    (*root)[1][2] = transform->up.z * 65536.0f;
+    (*root)[2][2] = transform->forward.z * 65536.0f;
+    (*root)[3][2] = transform->m32 * 65536.0f;
+    (*root)[0][3] = (*root)[1][3] = (*root)[2][3] = 0.0f;
+    (*root)[3][3] = 65536.0f;
+}
+
+/* The translation and rotation of a part, between the two clips while one blends into the other. */
+static void blend_part(PoseBuild *build, s32 i, CVector3 *trans, CQuatern *rot) {
     CVector3 posA;
     CVector3 posB;
-    CQuatern rot;
     CQuatern rotA;
     CQuatern rotB;
-    CVector3 scale;
-    SharedPlayer *world;
-    void **mem;
-    struct Anim *animA;
-    struct Anim *animB;
-    s32 id0;
-    s32 id1;
-    s32 id2;
-    s32 id3;
-    s32 id4;
-    s32 count;
-    s32 kind;
-    PoseMatrix *parent;
-    u32 *out;
-    s32 scaled;
-    s32 ret;
-    s32 skip;
-    s32 isRoot;
-    s32 isKind9;
-    s32 i;
-    PoseMatrix *cur;
-    s32 flags;
-    uint32_t modelKey;
 
-    world = 0;
-    modelKey = Geometry_ModelBlockKey(modelPack);
-    ctx.parts = Geometry_ModelHitboxes(modelKey);
-    if (ctx.parts == NULL) {
+    trackPos(&build->tracks[0], i, &posA);
+    trackRot(&build->tracks[0], i, &rotA, build->flags.mode);
+    if (!build->flags.blend) {
+        *trans = posA;
+        *rot = rotA;
+        return;
+    }
+    trackPos(&build->tracks[1], i, &posB);
+    trackRot(&build->tracks[1], i, &rotB, build->flags.mode);
+    const f32 t = build->actor->blend;
+    trans->x = posB.x + t * (posA.x - posB.x);
+    trans->y = posB.y + t * (posA.y - posB.y);
+    trans->z = posB.z + t * (posA.z - posB.z);
+    Graphu64_InterpolateQuaternionArc(rot, build->actor->blend, &rotB, &rotA);
+}
+
+/* The place of a part among the four a hit twists, strongest first, 0 for none. */
+static s32 twist_rank(const Dest *behavior, s32 i) {
+    s32 rank = 0;
+    for (s32 k = 0; k < 4; k++) {
+        if (behavior->state14[k] == i) {
+            rank = 4 - k;
+        }
+    }
+    return rank;
+}
+
+/* Twists the struck part by the hit that waits on the fighter. */
+static void twist_by_impact(PoseBuild *build, s32 i) {
+    LevelActor *actor = build->actor;
+    PoseMatrix bone;
+    const CVector3 turn = randVec();
+
+    Graphu64_ConvertMatrixToFloat(bone, ((u8 *)(actor->alternateAnimationMatrices)) + i * 64);
+    Gobjinst_ApplyImpactBoneTwist(actor, &actor->behavior, bone, actor->position0, turn, i);
+}
+
+/* Whether the fighter has a hit that waits for this part to twist. */
+static bool takes_impact(const PoseBuild *build, s32 i) {
+    const bool posed = !s_forPicture && i != 0 && build->fighter != 0;
+    if (!posed || build->fighter->impactTwistPending == 0 || build->ctx.part == 0) {
+        return false;
+    }
+    return ModelBoneFlags_AllowImpactTwist(((const Shared_PosePartEntry *)(build->ctx.part))->u.b.flags);
+}
+
+/* Applies the twists of hits to a part. They count down and draw random numbers, so they wait for a drawn pose. */
+static void twist_hit_part(PoseBuild *build, s32 i, PoseMatrix cur) {
+    LevelActor *actor = build->actor;
+    if (s_shadowOnly) {
+        return;
+    }
+    if (actor->behavior.state12) {
+        const s32 rank = twist_rank(&actor->behavior, i);
+        if (rank != 0 && ((uintptr_t)(actor->behavior.updateAngle)) != 0) {
+            twistPart(&actor->behavior, cur, rank, i, !s_forPicture && Game_AuthoredFrameDue());
+        }
+        return;
+    }
+    if (!takes_impact(build, i)) {
+        return;
+    }
+    if ((actor->flags & 0x1000000) && ((uintptr_t)(actor->alternateAnimationMatrices)) != 0) {
+        twist_by_impact(build, i);
+    }
+    build->fighter->impactTwistPending = 0;
+}
+
+/* Enlarges a part once for the first cheat that names its flags. */
+static void enlarge_part(s32 *enlarged, s32 partFlags, PoseMatrix cur) {
+    for (s32 k = 0; k < 5; k++) {
+        if (partFlags == enlarged[k]) {
+            const f32 size = k == 4 ? 3.0f : 2.0f;
+            enlarged[k] = -1;
+            ScaleMatrixLocal(cur, size, size, size);
+            return;
+        }
+    }
+}
+
+/* Packs the matrix of a part and publishes its pose. */
+static void store_part(const PoseBuild *build, s32 i, PoseMatrix *cur, u32 *out) {
+    PoseMatrix sized;
+    PoseMatrix *shown = cur;
+    const float inv_fix = 1.0f / 65536.0f;
+    float bone_f32[16];
+    int r;
+
+    if (build->scaled) {
+        CopyMatrix(sized, *cur);
+        ScaleMatrixLocal(sized, build->scale.x, build->scale.y, build->scale.z);
+        shown = &sized;
+    }
+    packMtx(out, *shown);
+    for (r = 0; r < 4; ++r) {
+        bone_f32[r * 4 + 0] = (*shown)[r][0] * inv_fix;
+        bone_f32[r * 4 + 1] = (*shown)[r][1] * inv_fix;
+        bone_f32[r * 4 + 2] = (*shown)[r][2] * inv_fix;
+        bone_f32[r * 4 + 3] = (r == 3) ? 1.0f : 0.0f;
+    }
+    R_InterpGlobalRecord((uint64_t)(uintptr_t)build->actor, R_INTERP_ACTOR_BONE, (uint32_t)i,
+                         ((uint64_t)(uint32_t)build->actor->resourceKey << 16) | (uint32_t)build->count,
+                         (uintptr_t)out, bone_f32, R_INTERP_FLAG_NONE);
+}
+
+static void pose_part(PoseBuild *build, s32 i, u32 *out) {
+    LevelActor *actor = build->actor;
+    Shared_PosePartTable *table = (Shared_PosePartTable *)(build->ctx.parts);
+    Shared_PosePartEntry *entry = (Shared_PosePartEntry *)(void *)&table->data[i * table->stride];
+    PoseMatrix *cur = &build->mtx[1 + i];
+    PoseMatrix local;
+    CVector3 trans;
+    CQuatern rot;
+
+    build->ctx.index = i;
+    build->ctx.part = entry;
+    /* Only the root (-1) and earlier parts are posed, so any other parent in the pack is the root. */
+    const bool earlier = entry->u.b.parent >= -1 && entry->u.b.parent < i;
+    PoseMatrix *parent = &build->mtx[(earlier ? entry->u.b.parent : -1) + 1];
+    const s32 partFlags = entry->u.b.flags;
+    blend_part(build, i, &trans, &rot);
+    if (build->flags.frame) {
+        build->flags.frame = 0;
+        trans.x = trans.y = 0.0f;
+    }
+    quatToMtx(local, &rot, &trans);
+    if (actor->behavior.updateAngle != 0) {
+        actor->behavior.updateAngle(local, &build->ctx);
+    }
+    Graphu64_MultiplyAffineMatrices(*cur, local, *parent);
+    twist_hit_part(build, i, *cur);
+    if (actor->flags & 0x800000) {
+        Gobjinst_ApplyTimedMatrixWobble(actor, partFlags, *cur);
+    }
+    enlarge_part(build->enlarged, partFlags, *cur);
+    store_part(build, i, cur, out);
+}
+
+/* The eye of a fighter or creature, kept above the floor it stands on. */
+static void settle_creature_eye(LevelActor *actor, PoseMatrix *first) {
+    const f32 height = Gobjinst_GetActorHeight(actor);
+
+    actor->eyeHeight = (*first)[3][1] * (1.0f / 65536.0f) - actor->position0.y - height * 0.5f;
+    if (actor->eyeHeight < 0.0f) {
+        actor->eyeHeight = 0.0f;
+    }
+    if ((actor->flags & 0x20000000) && ((uintptr_t)(actor->model)) != 0 && (((StateFlags *)(actor->model))->flags & 0x40)) {
+        const f32 ground = Graphu64_GetTrianglePlaneHeight(((StateFlags *)(actor->model)), actor->position0.x, actor->position0.z);
+        const f32 sunk = actor->position0.y + actor->eyeHeight + height - ground;
+
+        if (sunk > 0.0f) {
+            (*first)[3][1] -= sunk * 65536.0f;
+            actor->eyeHeight -= sunk;
+        }
+    }
+}
+
+static void settle_eye(LevelActor *actor, s32 kind, PoseMatrix *first) {
+    switch (kind) {
+    case 4:
+        actor->eyeHeight = ((Shared_PoseModel *)(actor->definition))->verticalOffset;
+        break;
+    case 1:
+    case 11:
+        settle_creature_eye(actor, first);
+        break;
+    default:
+        actor->eyeHeight = 0.0f;
+        break;
+    }
+}
+
+/* Sends what the attachments of the model show for the flags of the actor. */
+static void send_attachment_effects(PoseBuild *build, uint32_t modelKey) {
+    LevelActor *actor = build->actor;
+    if (actor->renderFlags == 0 || s_shadowOnly || s_forPicture) {
+        return;
+    }
+    if (!(actor->behavior.handle & (1 << actor->team))) {
+        return;
+    }
+    Shared_PosePartTable *table = Geometry_ModelAttachments(modelKey);
+    if (table != NULL && table->count != 0) {
+        Ghot_DispatchAttachmentEffects(table->data, table->count, &build->mtx[1], actor, build->ctx.parts);
+    }
+}
+
+/* What a posed actor shows: its eye, its attachments, its ribbons and the light it takes. */
+static void finish_pose(PoseBuild *build, s32 kind, uint32_t modelKey) {
+    LevelActor *actor = build->actor;
+    settle_eye(actor, kind, &build->mtx[1]);
+    send_attachment_effects(build, modelKey);
+    if (actor->state13B && !s_shadowOnly && !s_forPicture) {
+        Fx_AddActorRibbonSamples((RibbonWorld *)(void *)&g_actorParticleScene, actor, (char *)&build->mtx[1]);
+    }
+    if (!(actor->flags & 8)) {
+        CVector3 pos = actor->position0;
+        pos.y += actor->eyeHeight;
+        pos.y += Gobjinst_GetActorHeight(actor) * 0.5f;
+        Scene_SampleWorldLighting(&g_world, &pos, (void *)&actor->lighting[g_lightingBufferIndex]);
+    }
+}
+
+/* Picks the frames of the two clips and how the parts follow them. */
+static void pose_tracks(PoseBuild *build, s32 kind) {
+    LevelActor *actor = build->actor;
+    const bool root = (actor->flags & 1) != 0;
+    const bool still = actor->currentTrack.active == 0 && actor->previousTrack.active == 0;
+    const bool rests = still || kind == 1;
+
+    build->flags.frame = !root || ((Shared_PoseModel *)(actor->definition))->kind == 9;
+    Gastate_PrepareAnimationFrames(&actor->currentTrack, &build->tracks[0]);
+    Gastate_PrepareAnimationFrames(&actor->previousTrack, &build->tracks[1]);
+    pose_fighter(build);
+    build->flags.mode = 1;
+    if (!Cinema_IsSequenceInWindow() && rests) {
+        build->flags.mode = 0;
+    }
+}
+
+/* Poses every part from the clips of the resource. Tells whether the actor has a pose. */
+static bool pose_parts(PoseBuild *build, void **mem, void *modelPack, void *model, uint32_t modelKey) {
+    LevelActor *actor = build->actor;
+    struct Anim *animA = &actor->currentTrack;
+    struct Anim *animB = &actor->previousTrack;
+
+    Gastate_SwitchRequestedAnimation(animA, (uintptr_t)*mem, actor->resourceKey, 0, 0, 0);
+    if (!Gastate_IsAnimationResourceRetained(animA)) {
+        return false;
+    }
+    build->flags.blend = 0;
+    if (actor->flags & 0x400) {
+        Gastate_SwitchRequestedAnimation(animB, (uintptr_t)*mem, actor->resourceKey, 0, 0, 0);
+        build->flags.blend = Gastate_IsAnimationResourceRetained(animB);
+    }
+    build->ctx.actor = actor;
+    build->ctx.handle = actor->animationMatrices;
+    build->ctx.mtx = &build->mtx[1];
+    build->ctx.model = model;
+    build->ctx.modelPack = modelPack;
+    build->ctx.animA = animA;
+    build->ctx.animB = animB;
+    const s32 kind = ((Shared_PoseModel *)(actor->definition))->kind;
+    build->scaled = 0;
+    build->scale = (CVector3){1.0f, 1.0f, 1.0f};
+    build->fighter = 0;
+    pose_tracks(build, kind);
+    pose_cheats(build, kind);
+    pose_root(build);
+    u32 *out = ((void *)(uintptr_t)(actor->animationMatrices));
+    if (!out) {
+        return false;
+    }
+    for (s32 i = 0; i < build->count; i++, out += 16) {
+        pose_part(build, i, out);
+    }
+    if (build->flags.blend) {
+        Gastate_ReleaseAnimationResource(animB);
+    }
+    Gastate_ReleaseAnimationResource(animA);
+    finish_pose(build, kind, modelKey);
+    return true;
+}
+
+s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
+    PoseBuild build;
+    s32 ret = 0;
+    const uint32_t modelKey = Geometry_ModelBlockKey(modelPack);
+
+    build.actor = actor;
+    build.ctx.parts = Geometry_ModelHitboxes(modelKey);
+    if (build.ctx.parts == NULL) {
         actor->animationMatrices = 0;
         return 0;
     }
-    count = ((Shared_PosePartTable *)(ctx.parts))->count;
-#line 297
-    if (count < 0 || count > 128) {
+    build.count = ((Shared_PosePartTable *)(build.ctx.parts))->count;
+    if (build.count < 0 || build.count > 128) {
         actor->animationMatrices = 0;
         return 0;
     }
-#line 297
-    actor->animationMatrices = s_shadowOnly ? shadow_bones(actor, count) : Map_ReserveEntries(count);
+    actor->animationMatrices = s_shadowOnly ? shadow_bones(actor, build.count) : Map_ReserveEntries(build.count);
     if (actor->animationMatrices == 0) {
         return 0;
     }
-    ret = 0;
-    isRoot = actor->flags & 1;
-    isKind9 = ((Shared_PoseModel *)(actor->definition))->kind == 9;
-#line 304
-    mem = Cache_RequestResource(0, (u32)actor->resourceKey, (u32)actor->resourceKey, ((actor->stateE6 * 4) + 15) & ~7, 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
-    skip = ret;
+    void **mem = Cache_RequestResource(0, (u32)actor->resourceKey, (u32)actor->resourceKey, ((actor->stateE6 * 4) + 15) & ~7, 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
     if (mem != 0) {
-        animA = &actor->currentTrack;
-        animB = &actor->previousTrack;
-        Gastate_SwitchRequestedAnimation(animA, (uintptr_t)*mem, actor->resourceKey, 0, 0, 0);
-        if (Gastate_IsAnimationResourceRetained(animA)) {
-            if (actor->flags & 0x400) {
-                Gastate_SwitchRequestedAnimation(animB, (uintptr_t)*mem, actor->resourceKey, 0, 0, 0);
-                f.blend = Gastate_IsAnimationResourceRetained(animB);
-            } else {
-                f.blend = 0;
-            }
-            ((ctx.actor) = (actor));
-#line 318
-            ctx.handle = actor->animationMatrices;
-            ctx.mtx = &mtx[1];
-            ctx.model = model;
-            ((ctx.modelPack) = (modelPack));
-#line 322
-            ((ctx.animA) = (animA));
-#line 323
-            ((ctx.animB) = (animB));
-#line 324
-            f.frame = (!isRoot || isKind9) && !skip;
-            Gastate_PrepareAnimationFrames(&actor->currentTrack, &tracks[0]);
-            Gastate_PrepareAnimationFrames(&actor->previousTrack, &tracks[1]);
-            kind = ((Shared_PoseModel *)(actor->definition))->kind;
-#line 328
-            scaled = 0;
-            scale.x = 1.0f;
-            scale.y = 1.0f;
-            scale.z = 1.0f;
-            flags = actor->flags;
-            if (flags & 0x300000) {
-                if (flags & 0x100000) {
-                    world = ((SharedPlayer *)(actor->behavior.animation));
-#line 336
-                    if (world->reserve != 1.0f) {
-                        scaled = 1;
-                        if (world->reserve > 1.0f) {
-                            scale.x = world->reserve;
-                            scale.y = world->reserve * 1.5f;
-                        } else {
-                            scale.x = world->reserve;
-                            scale.y = world->reserve;
-                            scale.z = world->reserve;
-                        }
-                    }
-                    f.frame = 1;
-                } else {
-                    f.frame = 0;
-                }
-                if (Cinema_IsSequenceInWindow()) {
-                    f.frame = 0;
-                }
-            }
-            if (!Cinema_IsSequenceInWindow() && ((animA->active == 0 && animB->active == 0) || kind == 1)) {
-                f.mode = 0;
-            } else {
-                f.mode = 1;
-            }
-            if (!(actor->flags & 0x200000) && (kind == 1 || kind == 11)) {
-                if (g_gameSettings.flags & 0x100) {
-                    id0 = 195;
-                    id1 = 199;
-                    id2 = 194;
-                    id3 = 198;
-                } else {
-                    id0 = -1;
-                    id1 = -1;
-                    id2 = -1;
-                    id3 = -1;
-                }
-                id4 = -1;
-                if (g_gameSettings.flags & 0x20) {
-                    id4 = 1;
-                }
-                if (g_gameSettings.flags & 0x80) {
-                    scaled = 1;
-                    Graphu64_ScaleVector(&scale, &scale, 0.5f);
-                }
-            } else {
-                id0 = -1;
-                id1 = -1;
-                id2 = -1;
-                id3 = -1;
-                id4 = -1;
-            }
-            mtx[0][0][0] = (*(Mtx *)actor->transform).right.x * 65536.0f;
-            mtx[0][1][0] = (*(Mtx *)actor->transform).up.x * 65536.0f;
-            mtx[0][2][0] = (*(Mtx *)actor->transform).forward.x * 65536.0f;
-            mtx[0][3][0] = (*(Mtx *)actor->transform).m30 * 65536.0f;
-            mtx[0][0][1] = (*(Mtx *)actor->transform).right.y * 65536.0f;
-            mtx[0][1][1] = (*(Mtx *)actor->transform).up.y * 65536.0f;
-            mtx[0][2][1] = (*(Mtx *)actor->transform).forward.y * 65536.0f;
-            mtx[0][3][1] = (*(Mtx *)actor->transform).m31 * 65536.0f;
-            mtx[0][0][2] = (*(Mtx *)actor->transform).right.z * 65536.0f;
-            mtx[0][1][2] = (*(Mtx *)actor->transform).up.z * 65536.0f;
-            mtx[0][2][2] = (*(Mtx *)actor->transform).forward.z * 65536.0f;
-            mtx[0][3][2] = (*(Mtx *)actor->transform).m32 * 65536.0f;
-            mtx[0][0][3] = mtx[0][1][3] = mtx[0][2][3] = 0.0f;
-            mtx[0][3][3] = 65536.0f;
-            out = ((void *)(uintptr_t)(actor->animationMatrices));
-            if (!out) {
-                Cache_UnlockResource(0, (struct CacheResourceNode *)mem);
-                actor->animationMatrices = 0;
-                return 0;
-            }
-#line 402
-            i = 0;
-            cur = &mtx[1];
-            for (; i < count; cur++, out += 16, i++) {
-                Shared_PosePartEntry *entry;
-                s32 partFlags;
-
-                ctx.index = i;
-                entry = (Shared_PosePartEntry *)(void *)&((Shared_PosePartTable *)(ctx.parts))->data[i * ((Shared_PosePartTable *)(ctx.parts))->stride];
-#line 411
-                ((ctx.part) = (entry));
-#line 412
-                /* Only the root (-1) and earlier parts are posed, so any other parent in the pack is the root. */
-                parent = &mtx[(entry->u.b.parent >= -1 && entry->u.b.parent < i ? entry->u.b.parent : -1) + 1];
-                partFlags = entry->u.b.flags;
-                trackPos(&tracks[0], i, &posA);
-                trackRot(&tracks[0], i, &rotA, f.mode);
-                if (f.blend) {
-                    trackPos(&tracks[1], i, &posB);
-                    trackRot(&tracks[1], i, &rotB, f.mode);
-                    {
-                        f32 t = actor->blend;
-
-                        trans.x = posB.x + t * (posA.x - posB.x);
-                        trans.y = posB.y + t * (posA.y - posB.y);
-                        trans.z = posB.z + t * (posA.z - posB.z);
-                    }
-                    Graphu64_InterpolateQuaternionArc(&rot, actor->blend, &rotB, &rotA);
-                } else {
-                    trans = posA;
-                    rot = rotA;
-                }
-                if (f.frame) {
-                    f.frame = 0;
-                    trans.x = trans.y = 0.0f;
-                }
-                quatToMtx(m, &rot, &trans);
-                if (actor->behavior.updateAngle != 0) {
-                    actor->behavior.updateAngle(m, &ctx);
-                }
-                Graphu64_MultiplyAffineMatrices(*cur, m, *parent);
-                if (s_shadowOnly) {
-                    /* The twists of a hit count down and draw random numbers, so they wait for a drawn pose. */
-                } else if (actor->behavior.state12) {
-                    s32 n = 0;
-                    if (actor->behavior.state14[0] == i) {
-                        n = 4;
-                    }
-                    if (actor->behavior.state14[1] == i) {
-                        n = 3;
-                    }
-                    if (actor->behavior.state14[2] == i) {
-                        n = 2;
-                    }
-                    if (actor->behavior.state14[3] == i) {
-                        n = 1;
-                    }
-                    if (n != 0 && ((uintptr_t)(actor->behavior.updateAngle))!= 0) {
-#line 455
-                        twistPart(&actor->behavior, *cur, n, i, !s_forPicture && Game_AuthoredFrameDue());
-                    }
-                } else if (!s_forPicture && i != 0 && world != 0 && world->impactTwistPending != 0 && ((uintptr_t)(ctx.part))!= 0 &&
-#line 458
-                           ModelBoneFlags_AllowImpactTwist(((Shared_PosePartEntry *)(ctx.part))->u.b.flags)) {
-#line 459
-                    if ((actor->flags & 0x1000000) && ((uintptr_t)(actor->alternateAnimationMatrices))!= 0) {
-#line 460
-                        PoseMatrix bone;
-                        CVector3 r = randVec();
-
-                        Graphu64_ConvertMatrixToFloat(bone, ((u8 *)(actor->alternateAnimationMatrices))+ i * 64);
-#line 464
-                        Gobjinst_ApplyImpactBoneTwist(actor, &actor->behavior, bone, actor->position0, r, i);
-                    }
-                    world->impactTwistPending = 0;
-                }
-                if (actor->flags & 0x800000) {
-                    Gobjinst_ApplyTimedMatrixWobble(actor, partFlags, *cur);
-                }
-                if (partFlags == id0) {
-                    id0 = -1;
-                    ScaleMatrixLocal(*cur, 2.0f, 2.0f, 2.0f);
-                } else if (partFlags == id1) {
-                    id1 = -1;
-                    ScaleMatrixLocal(*cur, 2.0f, 2.0f, 2.0f);
-                } else if (partFlags == id2) {
-                    id2 = -1;
-                    ScaleMatrixLocal(*cur, 2.0f, 2.0f, 2.0f);
-                } else if (partFlags == id3) {
-                    id3 = -1;
-                    ScaleMatrixLocal(*cur, 2.0f, 2.0f, 2.0f);
-                } else if (partFlags == id4) {
-                    id4 = -1;
-                    ScaleMatrixLocal(*cur, 3.0f, 3.0f, 3.0f);
-                }
-                if (scaled) {
-                    CopyMatrix(m, *cur);
-                    ScaleMatrixLocal(m, scale.x, scale.y, scale.z);
-                    packMtx(out, m);
-                } else {
-                    packMtx(out, *cur);
-                }
-                {
-                    const PoseMatrix *src = scaled ? &m : cur;
-                    const float inv_fix = 1.0f / 65536.0f;
-                    float bone_f32[16];
-                    int r;
-                    for (r = 0; r < 4; ++r) {
-                        bone_f32[r * 4 + 0] = (*src)[r][0] * inv_fix;
-                        bone_f32[r * 4 + 1] = (*src)[r][1] * inv_fix;
-                        bone_f32[r * 4 + 2] = (*src)[r][2] * inv_fix;
-                        bone_f32[r * 4 + 3] = (r == 3) ? 1.0f : 0.0f;
-                    }
-                    R_InterpGlobalRecord((uint64_t)(uintptr_t)actor, R_INTERP_ACTOR_BONE, (uint32_t)i,
-                                         ((uint64_t)(uint32_t)actor->resourceKey << 16) | (uint32_t)count,
-                                         (uintptr_t)out, bone_f32, R_INTERP_FLAG_NONE);
-                }
-            }
-            if (f.blend) {
-                Gastate_ReleaseAnimationResource(animB);
-            }
-            Gastate_ReleaseAnimationResource(animA);
-            switch (kind) {
-                case 4:
-                    actor->eyeHeight = ((Shared_PoseModel *)(actor->definition))->verticalOffset;
-#line 516
-                    break;
-                case 1:
-                case 11: {
-                    f32 h = Gobjinst_GetActorHeight(actor);
-
-                    actor->eyeHeight = mtx[1][3][1] * (1.0f / 65536.0f) - actor->position0.y - h * 0.5f;
-                    if (actor->eyeHeight < 0.0f) {
-                        actor->eyeHeight = 0.0f;
-                    }
-                    if ((actor->flags & 0x20000000) && ((uintptr_t)(actor->model))!= 0 && (((StateFlags *)(actor->model))->flags & 0x40)) {
-#line 526
-                        f32 ground = Graphu64_GetTrianglePlaneHeight(((StateFlags *)(actor->model)), actor->position0.x, actor->position0.z);
-#line 527
-                        f32 d = actor->position0.y + actor->eyeHeight + h;
-
-                        d -= ground;
-
-                        if (d > 0.0f) {
-                            mtx[1][3][1] -= d * 65536.0f;
-                            actor->eyeHeight -= d;
-                        }
-                    }
-                    break;
-                }
-                default:
-                    actor->eyeHeight = 0.0f;
-                    break;
-            }
-            if (actor->renderFlags != 0 && !s_shadowOnly && !s_forPicture) {
-                s32 bit = 1 << actor->team;
-
-                if (actor->behavior.handle & bit) {
-                    Shared_PosePartTable *table = Geometry_ModelAttachments(modelKey);
-                    s32 n = table != NULL ? table->count : 0;
-
-                    if (n != 0) {
-                        u8 *data = table->data;
-
-                        Ghot_DispatchAttachmentEffects(data, n, &mtx[1], actor, ctx.parts);
-                    }
-                }
-            }
-            if (actor->state13B && !s_shadowOnly && !s_forPicture) {
-                Fx_AddActorRibbonSamples((RibbonWorld *)(void *)&g_actorParticleScene, actor, (char *)&mtx[1]);
-#line 558
-            }
-            if (!(actor->flags & 8)) {
-                pos = actor->position0;
-                pos.y += actor->eyeHeight;
-                pos.y += Gobjinst_GetActorHeight(actor) * 0.5f;
-                Scene_SampleWorldLighting(&g_world, &pos, (void *)&actor->lighting[g_lightingBufferIndex]);
-            }
+        if (pose_parts(&build, mem, modelPack, model, modelKey)) {
             ret = 1;
             actor->flags |= 0x200;
         }
@@ -740,7 +775,8 @@ static bool casts_into_view(const LevelActor *object, GameplayCamera *camera) {
 
     const bool platform = object->type == ACTOR_PLATFORM;
 
-    if ((kind != 1 && kind != 11 && !platform) || R_LightsShadowQuality() == R_SHADOW_OFF) {
+    const bool caster = kind == 1 || kind == 11 || platform;
+    if (!caster || R_LightsShadowQuality() == R_SHADOW_OFF) {
         return false;
     }
     reach[0].x -= SHADOW_REACH;
@@ -793,11 +829,33 @@ static void draw_shadow_only(LevelActor *object, GameplayCamera *camera, void *m
     Cache_UnlockResource(0, variant);
 }
 
+static bool span_in_view(f32 low, f32 high, f32 viewLow, f32 viewHigh) {
+    return viewHigh > low && viewLow < high;
+}
+
+/** Tells whether the bounds of an actor reach into the box of a view and its frustum. */
+static bool bounds_in_view(LevelActor *object, GameplayCamera *camera) {
+    const bool across = span_in_view(object->bounds.min.x, object->bounds.max.x, camera->clipBounds[0].x, camera->clipBounds[1].x) &&
+                        span_in_view(object->bounds.min.z, object->bounds.max.z, camera->clipBounds[0].z, camera->clipBounds[1].z);
+    return across && span_in_view(object->bounds.min.y, object->bounds.max.y, camera->clipBounds[0].y, camera->clipBounds[1].y) &&
+           Visdata_TestBoxAgainstFrustum((char *)&camera->clipPlanes, &object->bounds) != 0;
+}
+
+/** Tells whether an actor is drawn in a view. An actor of one flag is drawn in every view. */
+static bool actor_in_view(LevelActor *object, GameplayCamera *camera) {
+    if (object->flags & 0x200000) {
+        return true;
+    }
+    if (object->model != NULL && !(camera->floorSurface & ((Node75 *)(object->model))->mask)) {
+        return false;
+    }
+    return bounds_in_view(object, camera);
+}
+
 void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera) {
     void **mem;
     void *model;
     void *first;
-    s32 visible;
     ActorRenderSettings context;
 
 
@@ -819,19 +877,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
         Graphu64_TransformBoundingBox((f32 (*)[4])object->transform, model, (ModelBoundingBox *)&object->bounds);
 #line 650
     }
-    visible = 1;
-    if (!(object->flags & 0x200000)) {
-        visible = 0;
-        if (object->model == NULL || (camera->floorSurface & ((Node75 *)(object->model))->mask)) {
-            if (camera->clipBounds[1].x > object->bounds.min.x && camera->clipBounds[0].x < object->bounds.max.x &&
-                camera->clipBounds[1].z > object->bounds.min.z && camera->clipBounds[0].z < object->bounds.max.z &&
-                camera->clipBounds[1].y > object->bounds.min.y && camera->clipBounds[0].y < object->bounds.max.y &&
-                Visdata_TestBoxAgainstFrustum((char *)&((GameplayCamera *)camera)->clipPlanes, &object->bounds) != 0) {
-                visible = 1;
-            }
-        }
-    }
-    if (visible == 0) {
+    if (!actor_in_view(object, camera)) {
         if (casts_into_view(object, camera)) {
             draw_shadow_only(object, camera, model);
         }
@@ -852,7 +898,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
         Cache_UnlockResource(0, (struct CacheResourceNode *)mem);
         return;
     }
-    context.drawModel = visible;
+    context.drawModel = 1;
     ((context.camera) = (camera));
     ((context.view) = (first));
     context.pad = 0;

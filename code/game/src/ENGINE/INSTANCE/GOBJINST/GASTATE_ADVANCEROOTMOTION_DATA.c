@@ -104,175 +104,201 @@ extern void Graphu64_MultiplyAffineMatrices(f32 *, f32 *, f32 *);
 const float g_actorRootMotionCubicCoefficients[2] = {
     -2.0f, 3.0f,
 };
-void Gobjinst_AdvanceActorRootMotion(void *actor, f32 frameStep) {
-    CVector3 first;
+/* Mode four advances an actor only while it moves and is shown. */
+static bool holds_in_mode_four(LevelActor *actor) {
+    if (g_world.mode != 4) {
+        return false;
+    }
+    if ((s8)actor->currentTrack.active == 0)
+        actor->currentTrack.blending = 1;
+    if ((s8)actor->previousTrack.active == 0)
+        actor->previousTrack.blending = 1;
+    if ((s8)actor->currentTrack.active == 0 && !(actor->flags & 0x400))
+        return true;
+    return !(actor->flags & 0x2000);
+}
+
+/* Sets up the blend from the animation the actor just left, when the new one asks for one. */
+static void start_blend(LevelActor *actor, void *track) {
+    const AnimationBlendEntry *entry = (const AnimationBlendEntry *)Gastate_GetAnimationPoseSection(track);
+    if (entry->frames == 0) {
+        actor->flags &= ~0x400;
+        return;
+    }
+    actor->flags |= 0x400;
+    actor->blendTime = 0.0f;
+    actor->blendFrames = (s16)entry->frames;
+    actor->state138 = entry->start;
+    actor->state139 = entry->end;
+}
+
+/* Blends the root motion of the previous animation into the current one while the blend lasts. */
+static void blend_previous(LevelActor *actor, void **resource, f32 frameStep, CVector3 *motion, f32 *turn, CVector3 first,
+                           f32 firstTurn) {
+    void *track = &actor->previousTrack;
     CVector3 second;
-    CVector3 saved;
+    f32 secondTurn;
+
+    Gastate_SwitchRequestedAnimation(track, ((uintptr_t)(*(void **)resource)), actor->resourceKey, 0, 0, 0);
+    if (Gastate_IsAnimationResourceRetained(track) == 0) {
+        actor->flags &= ~0x400;
+        return;
+    }
+    const f32 time = actor->blendTime + frameStep;
+    const f32 end = (f32)actor->blendFrames;
+    actor->blendTime = time;
+    if (end < time) {
+        actor->flags &= ~0x400;
+    } else {
+        const f32 a = (f32)actor->state139;
+        const f32 b = (f32)actor->state138;
+        const f32 t = time / (end + frameStep);
+        actor->blend = (((a + g_actorRootMotionBlendCoefficients[0] + b) * t * t * t) +
+            (((g_actorRootMotionBlendCoefficients[1] - a) - (2.0f * b)) * t * t) + (b * t));
+        Gastate_AdvanceRootMotion(&actor->previousTrack, &second, &secondTurn, actor, frameStep);
+        Graphu64_InterpolateVector(motion, actor->blend, &second, &first);
+        *turn = Graphu64_InterpolateWrappedValue(actor->blend, secondTurn, firstTurn);
+    }
+    Gastate_ReleaseAnimationResource(track);
+}
+
+/* Moves and turns an actor by the root motion of its animation. */
+static void apply_root_motion(LevelActor *actor, CVector3 motion, f32 turn) {
     CVector3 moved;
     MatrixF matrix;
-    s32 active;
-    f32 first_value;
-    f32 second_value;
-    void **resource;
-    void *track0;
-    void *track1;
-    f32 value;
 
-    if (g_world.mode == 4) {
-        if ((s8)((LevelActor *)actor)->currentTrack.active == 0)
-            ((LevelActor *)actor)->currentTrack.blending = 1;
-        if ((s8)((LevelActor *)actor)->previousTrack.active == 0)
-            ((LevelActor *)actor)->previousTrack.blending = 1;
-        if ((s8)((LevelActor *)actor)->currentTrack.active == 0 && !(((LevelActor *)actor)->flags & 0x400))
-            return;
-        if (!(((LevelActor *)actor)->flags & 0x2000))
-            return;
+    if (actor->flags & 0x20000) {
+        actor->yaw -= turn;
+        Graphu64_WrapPeriodicValue(&actor->yaw);
+        motion.z = motion.y;
+        motion.y = 0.0f;
+        BuildYawMatrix(&matrix, actor->yaw);
+        Graphu64_TransformPoint(&matrix, &motion, &moved);
+        actor->position0.x += moved.x * actor->scale.x;
+        actor->position0.z += moved.z * actor->scale.z;
+    } else if (!(actor->flags & 0x300000) && actor->type == 311) {
+        actor->yaw -= turn;
+        Graphu64_WrapPeriodicValue(&actor->yaw);
     }
+}
 
-    resource = Cache_RequestResource(0, (u32)((LevelActor *)actor)->resourceKey, (u32)((LevelActor *)actor)->resourceKey,
-        ((((LevelActor *)actor)->stateE6 * 4) + 15) & ~7, 4, 0, 0,
+static void advance_tracks(LevelActor *actor, void **resource, f32 frameStep) {
+    CVector3 first;
+    f32 firstTurn;
+    s32 switched;
+    void *track = &actor->currentTrack;
+
+    Gastate_SwitchRequestedAnimation(track, ((uintptr_t)(*(void **)resource)), actor->resourceKey, 1, &switched, &actor->previousTrack);
+    if (Gastate_IsAnimationResourceRetained(track) == 0) {
+        return;
+    }
+    Gastate_AdvanceRootMotion(track, &first, &firstTurn, actor, frameStep);
+    f32 turn = firstTurn;
+    CVector3 motion = first;
+    if (switched != 0 && ((Anim *)&actor->previousTrack)->current != -1) {
+        start_blend(actor, track);
+    }
+    if (actor->flags & 0x400) {
+        blend_previous(actor, resource, frameStep, &motion, &turn, first, firstTurn);
+    }
+    Gastate_ReleaseAnimationResource(track);
+    apply_root_motion(actor, motion, turn);
+}
+
+void Gobjinst_AdvanceActorRootMotion(void *actor, f32 frameStep) {
+    LevelActor *mover = (LevelActor *)actor;
+
+    if (holds_in_mode_four(mover)) {
+        return;
+    }
+    void **resource = Cache_RequestResource(0, (u32)mover->resourceKey, (u32)mover->resourceKey,
+        ((mover->stateE6 * 4) + 15) & ~7, 4, 0, 0,
         &g_actorRotationBlendAndResourceTuning + 4, 0);
     if (resource == 0)
         return;
-
-    track0 = &((LevelActor *)(actor))->currentTrack;
-    track1 = &((LevelActor *)(actor))->previousTrack;
-    Gastate_SwitchRequestedAnimation(track0, ((uintptr_t)(*(void **)resource)), ((LevelActor *)actor)->resourceKey, 1, &active, track1);
-#line 134
-    if (Gastate_IsAnimationResourceRetained(track0) != 0) {
-        void *entry;
-        Gastate_AdvanceRootMotion(track0, &first, &first_value, actor, frameStep);
-        value = first_value;
-        saved = first;
-        if (active != 0 && ((Anim *)track1)->current != -1) {
-            u16 count;
-            entry = Gastate_GetAnimationPoseSection(track0);
-            if (((AnimationBlendEntry *)entry)->frames != 0) {
-                ((LevelActor *)actor)->flags |= 0x400;
-                count = ((AnimationBlendEntry *)entry)->frames;
-                ((LevelActor *)actor)->blendTime = 0.0f;
-                ((LevelActor *)actor)->blendFrames = (s16)count;
-                ((LevelActor *)actor)->state138 = ((AnimationBlendEntry *)entry)->start;
-                ((LevelActor *)actor)->state139 = ((AnimationBlendEntry *)entry)->end;
-            } else {
-                ((LevelActor *)actor)->flags &= ~0x400;
-            }
-        }
-        if (((LevelActor *)actor)->flags & 0x400) {
-            Gastate_SwitchRequestedAnimation(track1, ((uintptr_t)(*(void **)resource)), ((LevelActor *)actor)->resourceKey, 0, 0, 0);
-#line 155
-            if (Gastate_IsAnimationResourceRetained(track1) != 0) {
-                f32 time;
-                f32 end;
-                time = ((LevelActor *)actor)->blendTime + frameStep;
-                end = (f32)((LevelActor *)actor)->blendFrames;
-                ((LevelActor *)actor)->blendTime = time;
-                if (end < time) {
-                    ((LevelActor *)actor)->flags &= ~0x400;
-                } else {
-                    f32 a = (f32)((LevelActor *)actor)->state139;
-                    f32 b = (f32)((LevelActor *)actor)->state138;
-                    f32 t = time / (end + frameStep);
-                    ((LevelActor *)actor)->blend = (((a + g_actorRootMotionBlendCoefficients[0] + b) * t * t * t) +
-                        (((g_actorRootMotionBlendCoefficients[1] - a) - (2.0f * b)) * t * t) + (b * t));
-                    Gastate_AdvanceRootMotion(&((LevelActor *)(actor))->previousTrack, &second, &second_value, actor, frameStep);
-                    Graphu64_InterpolateVector(&saved, ((LevelActor *)actor)->blend, &second, &first);
-                    value = Graphu64_InterpolateWrappedValue(((LevelActor *)actor)->blend, second_value, first_value);
-                }
-                Gastate_ReleaseAnimationResource(track1);
-            } else {
-                ((LevelActor *)actor)->flags &= ~0x400;
-            }
-        }
-        Gastate_ReleaseAnimationResource(track0);
-        if (((LevelActor *)actor)->flags & 0x20000) {
-            ((LevelActor *)actor)->yaw -= value;
-            Graphu64_WrapPeriodicValue(&((LevelActor *)(actor))->yaw);
-            saved.z = saved.y;
-            saved.y = 0.0f;
-            BuildYawMatrix(&matrix, ((LevelActor *)actor)->yaw);
-            Graphu64_TransformPoint(&matrix, &saved, &moved);
-            ((LevelActor *)actor)->position0.x += moved.x * ((LevelActor *)actor)->scale.x;
-            ((LevelActor *)actor)->position0.z += moved.z * ((LevelActor *)actor)->scale.z;
-        } else if (!(((LevelActor *)actor)->flags & 0x300000) && ((LevelActor *)actor)->type == 311) {
-            ((LevelActor *)actor)->yaw -= value;
-            Graphu64_WrapPeriodicValue(&((LevelActor *)(actor))->yaw);
-        }
-    }
+    advance_tracks(mover, resource, frameStep);
     Cache_UnlockResource(0, (struct CacheResourceNode *)resource);
 }
 
-void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f32 to) {
-    CVector3 pos;
-    CVector3 local;
-    f32 matrix[16];
-    CROMEventEntry *events;
-    s32 count;
-    s32 i;
-    s32 checkMask;
-    s32 fire;
+/** The posed model of an actor, fetched once an event needs its bone masks. */
+typedef struct EventModel {
     void **resource;
     struct ActorAnimationEventTable *table;
+} EventModel;
 
-    if (!(((LevelActor *) (void *)obj)->flags & 0x4000000) && anim != &((LevelActor *)(void *)obj)->currentTrack.time) {
+/* The part of the event's bone that the drawn team of the actor shows, 0 when the event stays quiet. */
+static s32 bone_shows_event(char *obj, const CROMEventEntry *event, s32 checkMask, EventModel *model) {
+    const LevelActor *actor = (const LevelActor *)(void *)obj;
+
+    if (!checkMask || !(g_animationEventEffectDescriptors[event->effect].offset & 4)) {
+        return 1;
+    }
+    if (model->resource == 0) {
+        model->resource = Gobjinst_RequestAnimatedModelVariant(obj, actor->team);
+        if (model->resource != 0) {
+            model->table = Geometry_ModelHitboxes(Geometry_ModelBlockKey(*model->resource));
+        }
+    }
+    /* A model with no hit boxes has no bone mask to test, so its events all fire. */
+    if (model->table == 0) {
+        return 1;
+    }
+    return ((struct AnimationEventMaskView *) (void *)(((char *) model->table) + ((event->bone * model->table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & actor->behavior.handle;
+}
+
+static void bone_event_place(char *obj, CROMEventEntry *event, CVector3 *pos) {
+    const LevelActor *actor = (const LevelActor *)(void *)obj;
+    f32 matrix[16];
+
+    if (((uintptr_t)(actor->alternateAnimationMatrices)) == 0) {
+        *pos = actor->position0;
         return;
     }
-    switch (((LevelActor *) (void *)obj)->type) {
+    Graphu64_ConvertMatrixToFloat(matrix, ((char *)(actor->alternateAnimationMatrices)) + (event->bone << 6));
+    Graphu64_TransformPoint(matrix, &event->local, pos);
+}
+
+/* Effects of these types also ask the shown bones before they fire. */
+static s32 checks_bone_mask(s32 type) {
+    switch (type) {
     case 1102:
     case 1105:
     case 1107:
-        checkMask = 1;
-        break;
+        return 1;
     default:
-        checkMask = 0;
-        break;
+        return 0;
     }
-    table = 0;
-    events = Gastate_GetAnimationEventEntries(anim);
-    count = Gastate_GetAnimationEventCount(anim);
-    resource = 0;
-    for (i = 0; i < count; i++) {
-        if (from <= (f32)events[i].frame && (f32)events[i].frame < to) {
-            fire = 1;
-            if (events[i].bone == -1) {
-                local.x = events[i].local.x;
-                local.y = events[i].local.z;
-                local.z = events[i].local.y;
-                Graphu64_TransformPoint(&((LevelActor *)(void *)obj)->transform, &local, &pos);
-            } else {
-                if (checkMask && (g_animationEventEffectDescriptors[events[i].effect].offset & 4)) {
-                    if (resource == 0) {
-                        resource = Gobjinst_RequestAnimatedModelVariant(obj, ((LevelActor *) (void *)obj)->team);
-                        if (resource != 0) {
-                            table = Geometry_ModelHitboxes(Geometry_ModelBlockKey(*resource));
-                        }
-#line 241
-                    }
-                    /* A model with no hit boxes has no bone mask to test, so its events all fire. */
-                    if (table != 0) {
-                        fire = ((struct AnimationEventMaskView *) (void *)(((char *) table) + ((events[i].bone * table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & ((LevelActor *) (void *)obj)->behavior.handle;
-                    }
-                }
-                if (fire == 0) {
-                    continue;
-                }
-                if (((uintptr_t)(((LevelActor *) (void *)obj)->alternateAnimationMatrices))!= 0) {
-#line 249
-                    Graphu64_ConvertMatrixToFloat(matrix, ((char *)(((LevelActor *) (void *)obj)->alternateAnimationMatrices))+ (events[i].bone << 6));
-#line 250
-                    Graphu64_TransformPoint(matrix, &events[i].local, &pos);
-                } else {
-                    pos = ((LevelActor *) (void *)obj)->position0;
-                }
-            }
-            if (fire != 0) {
-                Events_DeliverContactEffect(obj, obj, events[i].effect, -1, pos, VALUE_BITS(ContactEffectStyle, events[i].params));
-                g_actorRootMotionSampleCount++;
-            }
+}
+
+void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f32 to) {
+    LevelActor *actor = (LevelActor *)(void *)obj;
+    EventModel model = {0};
+    CVector3 pos;
+
+    if (!(actor->flags & 0x4000000) && anim != &actor->currentTrack.time) {
+        return;
+    }
+    const s32 checkMask = checks_bone_mask(actor->type);
+    CROMEventEntry *events = Gastate_GetAnimationEventEntries(anim);
+    const s32 count = Gastate_GetAnimationEventCount(anim);
+    for (s32 i = 0; i < count; i++) {
+        if (!(from <= (f32)events[i].frame && (f32)events[i].frame < to)) {
+            continue;
         }
+        if (events[i].bone == -1) {
+            CVector3 local = {events[i].local.x, events[i].local.z, events[i].local.y};
+            Graphu64_TransformPoint(&actor->transform, &local, &pos);
+        } else {
+            if (bone_shows_event(obj, &events[i], checkMask, &model) == 0) {
+                continue;
+            }
+            bone_event_place(obj, &events[i], &pos);
+        }
+        Events_DeliverContactEffect(obj, obj, events[i].effect, -1, pos, VALUE_BITS(ContactEffectStyle, events[i].params));
+        g_actorRootMotionSampleCount++;
     }
-    if (resource != 0) {
-        Cache_UnlockResource(0, (struct CacheResourceNode *)resource);
+    if (model.resource != 0) {
+        Cache_UnlockResource(0, (struct CacheResourceNode *)model.resource);
     }
 }
 

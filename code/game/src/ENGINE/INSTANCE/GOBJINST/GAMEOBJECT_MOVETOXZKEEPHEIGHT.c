@@ -35,111 +35,113 @@ static inline s32 currentEnabled(LevelActor *actor) {
     return 0;
 }
 
+/* The turn that reaches a heading the short way round from a yaw. */
+static f32 nearest_turn(f32 from, f32 target) {
+    const f32 wrapped = from > target ? target + 6.2831855f : target - 6.2831855f;
+    if (from > target) {
+        if ((wrapped - from) < (from - target)) return wrapped;
+        return target;
+    }
+    if ((from - wrapped) < (target - from)) return wrapped;
+    return target;
+}
+
+static f32 step_toward(f32 from, f32 target, f32 step) {
+    f32 reached;
+    if (from < target) {
+        reached = from + step;
+        if (target < reached) reached = target;
+    } else {
+        reached = from - step;
+        if (reached < target) reached = target;
+    }
+    return reached;
+}
+
+/* Turns a rider toward the way a current flows. */
+static void turn_rider(LevelActor *rider, const HorizontalMovementSurfaceView *material, CVector3 flow, f32 frameStep) {
+    flow.y = 0.0f;
+    const f32 heading = Graphu64_GetHorizontalAngle(&flow);
+    f32 yaw = rider->yaw;
+    f32 target = heading;
+    if (heading != yaw) {
+        Graphu64_WrapPeriodicValue(&yaw);
+        Graphu64_WrapPeriodicValue(&target);
+        target = nearest_turn(yaw, target);
+        yaw = step_toward(yaw, target, (f32)material->strength * g_materialCurrentStrengthScales[1] * frameStep * 0.017453294f);
+        Graphu64_WrapPeriodicValue(&yaw);
+    }
+    rider->yaw = yaw;
+}
+
+/* The flow of a surface with a current, which also spins and turns a fighter that rides it. */
+static CVector3 directional_current(LevelActor *actor, const HorizontalMovementSurfaceView *material, f32 frameStep) {
+    CVector3 flow;
+    flow.x = (f32) material->x * 0.007874016f;
+    flow.y = (f32) material->y * 0.007874016f;
+    flow.z = (f32) material->z * 0.007874016f;
+    const f32 strength = (f32) material->strength;
+    f32 spin = (strength + 1.0f) * 0.00872664712369442f;
+    Graphu64_ScaleVector(&flow, &flow, strength * 3.0f);
+    const u16 flags = material->flags;
+    if (flags & 0x600) {
+        if (flags & 0x400) {
+            spin = -spin;
+        }
+        if (actor->kind == 1) {
+            actor->yaw = (f32) (actor->yaw + spin);
+        }
+    }
+    if ((material->flags & 0x2000) && (actor->kind == 1)) {
+        turn_rider(actor, material, flow, frameStep);
+    }
+    return flow;
+}
+
+/* Raises an actor on the vertical part of a current. */
+static void rise_with_current(LevelActor *actor, f32 flowHeight) {
+    if (flowHeight != 0.0f) {
+        actor->position1.y = 0.0f;
+    } else {
+        const f32 previous = actor->motionAngles.y;
+        actor->motionAngles.y = (f32) (previous + ((flowHeight - previous) * 0.2f));
+    }
+    actor->position1.y = (f32) (actor->position1.y + ((2.0f * (actor->motionAngles.y * 10.24f)) + 4.0f));
+}
+
 void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfaceView *material, CVector3 *movement, s32 applyDirectionalCurrent, f32 frameStep) {
-    LevelActor *rider;
-    f32 speed;
-    CVector3 v10,v20;
-    f32 blendedYaw;
-    f32 currentTargetYaw;
-    f32 strength;
-    f32 currentHeading;
-    f32 previousVerticalCurrent;
-    f32 actorYaw;
-    f32 currentBlend;
-    f32 currentYawStep;
-    f32 wrappedTargetYaw;
-    f32 targetAngle,oldAngle;
-    s32 riderMotionFlags;
-    s32 actorCurrentEnabled;
-    u16 flags;
-    CVector3 *actorCurrent;
+    CVector3 flow = {0.0f, 0.0f, 0.0f};
+    s32 riderMotionFlags = 0;
+    s32 actorCurrentEnabled = 0;
 
     if (actor->kind == 1) {
-        rider=actor;
-        actorCurrentEnabled=currentEnabled(actor);
-        riderMotionFlags = rider->motionState & 3;
-    } else {
-        actorCurrentEnabled = 0;
-        riderMotionFlags = 0;
+        actorCurrentEnabled = currentEnabled(actor);
+        riderMotionFlags = actor->motionState & 3;
     }
-    if ((riderMotionFlags != 0) || ((actorCurrentEnabled == 0) && !(material->flags & 0x8000))) {
+    const bool drifts = actorCurrentEnabled != 0 || (material->flags & 0x8000);
+    if (riderMotionFlags != 0 || !drifts) {
         actor->motionAngles.x = 0.0f;
         actor->motionAngles.y = 0.0f;
         actor->motionAngles.z = 0.0f;
         return;
     }
     if ((material->flags & 0x100) && (applyDirectionalCurrent != 0)) {
-        v10.x = (f32) material->x * 0.007874016f;
-        v10.y = (f32) material->y * 0.007874016f;
-        v10.z = (f32) material->z * 0.007874016f;
-        strength = (f32) material->strength;
-        speed=strength * 3.0f;
-        currentYawStep = (strength + 1.0f) * 0.00872664712369442f;
-        Graphu64_ScaleVector(&v10,&v10,speed);
-        flags = material->flags;
-        if (flags & 0x600) {
-            if (flags & 0x400) {
-                currentYawStep = -currentYawStep;
-            }
-            if (actor->kind == 1) {
-                actor->yaw = (f32) (actor->yaw + currentYawStep);
-            }
-        }
-        if ((material->flags & 0x2000) && (actor->kind == 1)) {
-            rider=actor;
-            v20=v10;
-            v20.y = 0.0f;
-            currentHeading = Graphu64_GetHorizontalAngle(&v20);
-            actorYaw = actor->yaw;
-            currentTargetYaw = currentHeading;
-            blendedYaw = actorYaw;
-            if (currentHeading != actorYaw) {
-                Graphu64_WrapPeriodicValue(&blendedYaw);
-                Graphu64_WrapPeriodicValue(&currentTargetYaw);
-                if (blendedYaw > currentTargetYaw) {
-                    wrappedTargetYaw=currentTargetYaw+6.2831855f;
-                    if ((wrappedTargetYaw-blendedYaw)<(blendedYaw-currentTargetYaw)) currentTargetYaw=wrappedTargetYaw;
-                } else {
-                    wrappedTargetYaw=currentTargetYaw-6.2831855f;
-                    if ((blendedYaw-wrappedTargetYaw)<(currentTargetYaw-blendedYaw)) currentTargetYaw=wrappedTargetYaw;
-                }
-                targetAngle=currentTargetYaw; oldAngle=blendedYaw;
-                if (oldAngle < targetAngle) {
-                    blendedYaw=oldAngle+((f32)material->strength*g_materialCurrentStrengthScales[1]*frameStep*0.017453294f);
-                    if (targetAngle<blendedYaw) blendedYaw=targetAngle;
-                } else {
-                    blendedYaw=oldAngle-((f32)material->strength*g_materialCurrentStrengthScales[1]*frameStep*0.017453294f);
-                    if (blendedYaw<targetAngle) blendedYaw=targetAngle;
-                }
-                Graphu64_WrapPeriodicValue(&blendedYaw);
-            }
-            rider->yaw = blendedYaw;
-        }
-    } else {
-        v10.x = 0.0f;
-        v10.y = 0.0f;
-        v10.z = 0.0f;
+        flow = directional_current(actor, material, frameStep);
     }
-    currentBlend = (f32) material->strength * g_materialCurrentStrengthScales[0] * frameStep;
-    if (currentBlend < 0.0f)
-        currentBlend = 0.0f;
-    else if (currentBlend > 1.0f)
-        currentBlend = 1.0f;
-    actorCurrent=&actor->motionAngles;
-    Graphu64_InterpolateVector(actorCurrent, currentBlend, actorCurrent, &v10);
+    f32 blend = (f32) material->strength * g_materialCurrentStrengthScales[0] * frameStep;
+    if (blend < 0.0f)
+        blend = 0.0f;
+    else if (blend > 1.0f)
+        blend = 1.0f;
+    CVector3 *current = &actor->motionAngles;
+    Graphu64_InterpolateVector(current, blend, current, &flow);
     movement->x = (f32) (movement->x + actor->motionAngles.x);
     movement->z = (f32) (movement->z + actor->motionAngles.z);
     if (material->flags & 0x100) {
-        if (v10.y != 0.0f) {
-            actor->position1.y = 0.0f;
-        } else {
-            previousVerticalCurrent = actor->motionAngles.y;
-            actor->motionAngles.y = (f32) (previousVerticalCurrent + ((v10.y - previousVerticalCurrent) * 0.2f));
-        }
-        actor->position1.y = (f32) (actor->position1.y + ((2.0f * (actor->motionAngles.y * 10.24f)) + 4.0f));
+        rise_with_current(actor, flow.y);
         return;
     }
-    actor->motionAngles.y += (v10.y-actor->motionAngles.y)*0.2f;
+    actor->motionAngles.y += (flow.y - actor->motionAngles.y) * 0.2f;
 }
 
 /* Resets an object through Insthdr_ResetInstanceRenderIndices, then clears its words from 0x1C to 0x38 and at 0x40, 0x44

@@ -819,6 +819,37 @@ static int folders_step(void *context) {
     return 0;
 }
 
+static uint64_t stub_level_loads, stub_models_made;
+static int stub_loads_noted;
+EDGE_STUB(uint64_t, Scene_LevelLoads, void) {
+    return stub_level_loads;
+}
+EDGE_STUB(uint64_t, R_ModelsMade, void) {
+    return stub_models_made;
+}
+EDGE_STUB(void, Sys_PlayClockLoaded, void) {
+    stub_loads_noted++;
+}
+
+/* A picture that loaded a level, as a flyover and the arena bay do, or a model, as a fighter bay does, tells the clock of
+ * the engine once. Any other picture tells it nothing. */
+static int loads_step(void *context) {
+    (void)context;
+    Test_Check(play_config().clock == Sys_PlaySeconds, "the engine runs on the clock that leaves loads out");
+    frame_picture(0);
+    Test_Check(stub_loads_noted == 0, "a picture that loaded nothing");
+    stub_level_loads = 1;
+    frame_picture(0);
+    Test_Check(stub_loads_noted == 1, "a picture that loaded a level");
+    frame_picture(1);
+    Test_Check(stub_loads_noted == 1, "the picture after it");
+    stub_models_made = 3;
+    frame_picture(0);
+    frame_picture(0);
+    Test_Check(stub_loads_noted == 2, "a picture that loaded models counts once");
+    return 0;
+}
+
 /* Refusals of the live platform calls, and the unknown live state that ends the frame loop. */
 static int live_step(void *context) {
     (void)context;
@@ -992,6 +1023,7 @@ int main(int argc, char **argv) {
         step(import_step, "import");
         step(bar_step, "bar");
         step(live_step, "live");
+        step(loads_step, "loads");
         step(folders_step, "folders");
     } else if (!strcmp(argv[1], "scripts")) {
         step(scripts_step, "scripts");

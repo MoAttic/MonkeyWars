@@ -21,7 +21,8 @@ endfunction()
 sys_edge_test(test_entry_edges LINK rage_install motech_retroachievements WRAP inst_rom_load inst_assets_extract_pk3 inst_assets_hud_font
     inst_assets_verify_pk3
     inst_assets_check Sys_TeeStderr Sys_PrepackNotice Sys_FirstRunPromptRom Sys_VideoSetStartupTask Sys_FrameOpen
-    Sys_VideoDrawLoadingBar Sys_VideoSetBootExtract Sys_VideoDrawExtract SDL_Delay SysLive_Reconcile)
+    Sys_VideoDrawLoadingBar Sys_VideoSetBootExtract Sys_VideoDrawExtract SDL_Delay SysLive_Reconcile
+    Scene_LevelLoads R_ModelsMade Sys_PlayClockLoaded)
 # The composition root is included ahead of the test unit, its main renamed, as the Android build renames it.
 target_compile_definitions(test_entry_edges PRIVATE UI_BINDING_TAKE=1 main=Test_EntryMain)
 target_compile_options(test_entry_edges PRIVATE

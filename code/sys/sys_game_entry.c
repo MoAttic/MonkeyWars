@@ -64,6 +64,7 @@
 #include "game/include/PORT/SHOWCASE.H"
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
 #include "game/include/SCENE/LEVEL_LIGHT.H"
+#include "game/include/SCENE/LEVEL_LOADS.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
 #include "game/include/PORT/PLAYER_STORE.H"
 #include "game/include/TRIALS/TRIALS_FLOW.H"
@@ -106,6 +107,7 @@
 #include "sys_engine.h"
 #include "sys_extract_paint.h"
 #include "sys_first_run.h"
+#include "sys_play_clock.h"
 #include "sys_prepack.h"
 #include "sys_frame.h"
 #include "sys_gpu.h"
@@ -2295,14 +2297,24 @@ static bool runner_last(RunnerRenderFrame *out) {
     return true;
 }
 
+/** Tells the clock of the engine when the picture just made loaded a level or a model, as the bay of a menu does. */
+static void note_loads(void) {
+    static uint64_t seen;
+    const uint64_t loads = Scene_LevelLoads() + R_ModelsMade();
+    if (loads != seen)
+        Sys_PlayClockLoaded();
+    seen = loads;
+}
+
 /**
- * Gives each picture to the scenario runner and the still capture.
+ * Notes what each picture loaded and gives it to the scenario runner and the still capture.
  *
  * @param interpolated 1 when no simulation tick ran for the picture. Neither reads it.
  */
 static void frame_picture(int interpolated) {
     (void)interpolated;
     uint32_t still = 0;
+    note_loads();
     RageRunner_Picture();
     if (RageRunner_TakeShot(&still) != 0)
         (void)CL_CaptureMenu(still); /* a refusal is named there, and the scenario goes on */
@@ -2621,6 +2633,15 @@ static void support_start(void) {
         (void)fprintf(stderr, "support: %s/" SYS_BOOT_COUNT_FILE " is refused: %s\n", config_dir, motech_status_name(status));
 }
 
+/** The settings of the engine that runs the game. */
+static MoTechEngineConfig play_config(void) {
+    return (MoTechEngineConfig){.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+                                .tick_rate = SYS_ENGINE_TICK_RATE,
+                                .max_steps_per_frame = PICTURE_TICKS_MAX,
+                                .clock = Sys_PlaySeconds,
+                                .fs = motech_fs_host()};
+}
+
 /**
  * Creates the engine, boots it, runs the frame loop and tears everything down.
  *
@@ -2630,10 +2651,7 @@ static void support_start(void) {
 static int run_engine(const SysOptions *options, const char *base) {
     int result = EXIT_RUNTIME;
     bool window = false, booted = false;
-    const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
-                                       .tick_rate = SYS_ENGINE_TICK_RATE,
-                                       .max_steps_per_frame = PICTURE_TICKS_MAX,
-                                       .fs = motech_fs_host()};
+    const MoTechEngineConfig config = play_config();
     engine = motech_engine_create(&config);
     if (!engine) {
         (void)fprintf(stderr, "engine: cannot create the MoTech engine\n");

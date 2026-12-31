@@ -119,6 +119,18 @@ foreach(symbol Sys_Nanoseconds Sys_SleepUntil Sys_Init Sys_SetRenderAspect Sys_S
     target_link_options(sys_test_frame_pace PRIVATE "LINKER:--wrap=${symbol}")
 endforeach()
 
+# The pictures after a load, over the real engine and a faked display and clock.
+add_executable(sys_test_play_clock test_sys_play_clock.c)
+target_link_libraries(sys_test_play_clock PRIVATE rw_engine)
+target_include_directories(sys_test_play_clock PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+rw_warnings(sys_test_play_clock)
+add_test(NAME sys_test_play_clock COMMAND sys_test_play_clock)
+set_tests_properties(sys_test_play_clock PROPERTIES TIMEOUT 10)
+foreach(symbol Sys_Nanoseconds Sys_SleepUntil Sys_Init Sys_SetRenderAspect Sys_Shutdown Sys_GetDisplayInfo Sys_GetTopology
+        Sys_PollInput Sys_VideoPaused Sys_WakeRequested SysLive_ReadDisplay SysLive_ReadPresentation)
+    target_link_options(sys_test_play_clock PRIVATE "LINKER:--wrap=${symbol}")
+endforeach()
+
 # A start that fails shows its cause in an error dialog, over a faked platform that refuses to start.
 add_executable(sys_test_open_alert test_sys_open_alert.c)
 target_link_libraries(sys_test_open_alert PRIVATE rw_engine)

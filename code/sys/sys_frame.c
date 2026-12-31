@@ -18,6 +18,7 @@
 #include "sys_cvars.h"
 #include "sys_live_apply.h"
 #include "sys_perf.h"
+#include "sys_play_clock.h"
 #include "sys_process.h"
 #include "sys_public.h"
 #include "qcommon/com_format.h"
@@ -438,7 +439,9 @@ static double picture_period_ns(void) {
  * @return The ticks that ran, or a negative status.
  */
 static int picture_step(MoTechEngine *engine) {
-    const int named = motech_engine_set_picture_period(engine, picture_period_ns());
+    const double period = picture_period_ns();
+    Sys_PlayClockPicture(period > 0.0 ? period : motech_engine_fixed_dt(engine) * 1e9);
+    const int named = motech_engine_set_picture_period(engine, period);
     return named == MOTECH_OK ? motech_engine_frame(engine) : named;
 }
 

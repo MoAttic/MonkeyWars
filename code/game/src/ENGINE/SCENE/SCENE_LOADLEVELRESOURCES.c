@@ -29,6 +29,7 @@ extern CNavData g_navigationGraph;
 #include "PORT/FIGHTER_SEAT.H"
 #include "assets/pack_additive.h"
 #include "qcommon/com_format.h"
+#include "SCENE/LEVEL_LOADS.H"
 #include "SCENE/SCENEFONTRESOURCES.H"
 #include "SCENE/SCENEACTORRESOURCES.H"
 #include "SCENE/SCENERESOURCES.H"
@@ -565,9 +566,16 @@ static void start_actors(Shared_World *world) {
 }
 
 /* Initializes scene resources, actors, and game mode state. */
+static uint64_t s_level_loads;
+
+uint64_t Scene_LevelLoads(void) {
+    return s_level_loads;
+}
+
 void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     Shared_World *world = table;
 
+    s_level_loads++;
     (world->resources.minimumCollisionY) = k_initialMinimumCollisionY;
     if ((world->level) != -1) {
         Scene_DispatchAndRecycleQueuedTriggers(table);

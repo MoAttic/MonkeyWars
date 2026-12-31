@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The hold after a start that extracted a ROM: the completed screen holds until a press, sounds its whoosh and leaves, and
-# a start that extracted nothing goes to the boot sequence at once. The real hold and screen run, only the draw is faked.
+# The hold after a start that extracted a ROM: the completed screen holds until a press, sounds its whoosh and sweeps to
+# black, and a start that extracted nothing goes to the boot sequence at once. The real hold, screen and sweep run, only
+# the draw and the cover screen are faked.
 if(NOT TARGET motech_core)
     return()
 endif()
 add_executable(test_unpack_hold
     test_unpack_hold.c
-    "${PROJECT_SOURCE_DIR}/code/ui/ui_unpack_hold.c")
+    "${PROJECT_SOURCE_DIR}/code/ui/ui_unpack_hold.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c")
 target_compile_features(test_unpack_hold PRIVATE c_std_23)
 target_include_directories(test_unpack_hold PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/ui")
 target_link_libraries(test_unpack_hold PRIVATE motech_core motech_pack motech_ui motech_render

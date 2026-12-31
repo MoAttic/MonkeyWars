@@ -3,22 +3,40 @@
    1. A start that extracted nothing never holds: no screen, no whoosh, and a press changes nothing.
    2. A start that did holds the completed screen for as long as no press arrives, and drops a press made before its first
       tick.
-   3. A press sounds the whoosh once and ends the hold in the same tick, so the boot sequence may run at once. */
+   3. A press sounds the whoosh once and sweeps the screen to black, and the boot sequence waits for the end of the sweep.
+   4. A cover that cannot be shown ends the hold at the press, so the start never stays behind it. */
 #include <assert.h>
 #include <stdio.h>
 
 #include "motech/status.h"
+#include "ui/menu_transition.h"
+#include "ui/screens/cover_screens.h"
 #include "ui_boot.h"
+#include "ui_screen.h"
 #include "ui_unpack_hold.h"
 
 static const MoTechExtractScreen *shown;
-static int sets, whooshes;
+static int sets, whooshes, cuts, closes;
+static int cut_status = MOTECH_OK;
 static int font_token;
+static const double tick = 1.0 / 60.0;
 
 void UI_BootExtractSet(const MoTechExtractScreen *screen, const struct SysBootFont *font) {
     assert((screen == nullptr) == (font == nullptr));
     shown = screen;
     ++sets;
+}
+
+int UI_ScreenCut(int owner, UI_CutHow how) {
+    assert(owner == COVER_OWNER_MATCH && how == UI_CUT_SETTLED);
+    ++cuts;
+    return cut_status;
+}
+
+int UI_ScreenClose(int owner) {
+    assert(owner == COVER_OWNER_MATCH);
+    ++closes;
+    return MOTECH_OK;
 }
 
 static void whoosh(void *user) {
@@ -33,7 +51,7 @@ static const struct SysBootFont *font(void) {
 static void completed(MoTechExtractScreen *screen) {
     const MoTechExtractTheme theme = {.font = 1u, .capitals_only = true};
     const MoTechExtractSummary summary = {.assets = 3u, .bytes = 4096u, .seconds = 1.0};
-    sets = whooshes = 0;
+    sets = whooshes = cuts = closes = 0;
     shown = nullptr;
     assert(motech_extract_screen_init(screen, 1u, (MoTechExtractSounds){whoosh, &whooshes}) == MOTECH_OK);
     assert(motech_extract_screen_fonts_ready(screen, &theme) == MOTECH_OK);
@@ -43,34 +61,56 @@ static void completed(MoTechExtractScreen *screen) {
 }
 
 static void no_screen_boots_at_once(void) {
-    sets = whooshes = 0;
+    sets = whooshes = cuts = 0;
     UI_UnpackHoldArm(nullptr, font());
     assert(!UI_UnpackHoldActive());
-    UI_UnpackHoldTick(true);
-    UI_UnpackHoldTick(true);
-    assert(sets == 0 && whooshes == 0);
+    UI_UnpackHoldTick(true, tick);
+    UI_UnpackHoldTick(true, tick);
+    assert(sets == 0 && whooshes == 0 && cuts == 0);
 }
 
-static void holds_until_a_press_then_leaves(void) {
+static void holds_until_a_press_then_sweeps(void) {
     static MoTechExtractScreen screen;
     completed(&screen);
     UI_UnpackHoldArm(&screen, font());
     assert(UI_UnpackHoldActive() && shown == &screen);
-    UI_UnpackHoldTick(true); /* pressed while the ROM was extracted */
+    UI_UnpackHoldTick(true, tick); /* pressed while the ROM was extracted */
     for (int i = 0; i < 600; ++i)
-        UI_UnpackHoldTick(false);
-    assert(UI_UnpackHoldActive() && screen.phase == MOTECH_EXTRACT_COMPLETE && whooshes == 0);
+        UI_UnpackHoldTick(false, tick);
+    assert(UI_UnpackHoldActive() && screen.phase == MOTECH_EXTRACT_COMPLETE && whooshes == 0 && cuts == 0);
 
-    UI_UnpackHoldTick(true);
-    assert(!UI_UnpackHoldActive() && shown == nullptr && sets == 2);
-    assert(screen.phase == MOTECH_EXTRACT_DISMISSED && whooshes == 1);
-    UI_UnpackHoldTick(true); /* a second press neither holds nor sounds again */
-    assert(!UI_UnpackHoldActive() && sets == 2 && whooshes == 1);
+    UI_UnpackHoldTick(true, tick);
+    assert(screen.phase == MOTECH_EXTRACT_DISMISSED && whooshes == 1 && cuts == 1);
+    assert(menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS);
+    /* The picture under the sweep is the screen of the press, not the black of the dismissed one. */
+    assert(shown && shown != &screen && shown->phase == MOTECH_EXTRACT_COMPLETE);
+    int ticks = 0;
+    for (; UI_UnpackHoldActive() && ticks < 600; ++ticks)
+        UI_UnpackHoldTick(true, tick); /* a press during the sweep does nothing */
+    const double swept = ticks * tick - menu_sweep_seconds(MENU_SWEEP_MATCH);
+    assert(swept > -tick && swept < tick);
+    assert(!UI_UnpackHoldActive() && shown == nullptr && closes == 1);
+    assert(menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_IDLE);
+    UI_UnpackHoldTick(true, tick); /* a later press neither holds nor sounds again */
+    assert(!UI_UnpackHoldActive() && whooshes == 1 && cuts == 1 && closes == 1);
+}
+
+static void a_refused_cover_ends_the_hold(void) {
+    static MoTechExtractScreen screen;
+    completed(&screen);
+    cut_status = MOTECH_ERR_NOT_FOUND;
+    UI_UnpackHoldArm(&screen, font());
+    UI_UnpackHoldTick(false, tick);
+    UI_UnpackHoldTick(true, tick);
+    assert(!UI_UnpackHoldActive() && shown == nullptr && whooshes == 1 && closes == 0);
+    assert(menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_IDLE);
+    cut_status = MOTECH_OK;
 }
 
 int main(void) {
     no_screen_boots_at_once();
-    holds_until_a_press_then_leaves();
+    holds_until_a_press_then_sweeps();
+    a_refused_cover_ends_the_hold();
     puts("unpack_hold: ok");
     return 0;
 }

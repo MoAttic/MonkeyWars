@@ -159,7 +159,8 @@ static Chunks find_chunks(const uint8_t *wav, size_t size) {
         size_t n = get32(wav + at + 4), room = size - at - 8;
         if (n > room)
             n = room; /* a writer that left the last length too large */
-        if (!memcmp(wav + at, "fmt ", 4) && n >= 16)
+        const bool format = !memcmp(wav + at, "fmt ", 4) && n >= 16;
+        if (format)
             found.fmt_ok = get16(chunk) == 1 && get16(chunk + 2) == 1 && get16(chunk + 14) == 16;
         else if (!memcmp(wav + at, "data", 4) && !found.data)
             found.data = chunk, found.data_size = n;

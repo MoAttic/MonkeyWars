@@ -3968,6 +3968,22 @@ static int draw_shut_windows(const MoTechRendererApi *r, const MwuiBox *boxes, i
 }
 
 /**
+ * Finds what the pointer is on in a scene as it stands.
+ * @return the row and the part of it, none for a scene the pointer did not touch last
+ * @param frame the frame
+ * @param scene the scene
+ * @param boxes the solved boxes at rest
+ * @param n the box count
+ * @param scale the scale
+ */
+static MwuiTarget find_pointed(const Frame *frame, const UI_Scene *scene, const MwuiBox *boxes, int n, float scale)
+{
+    if (!frame->pointed || doors_slide(frame))
+        return (MwuiTarget){0};
+    return mwui_target_at(boxes, n, scene->theme, scale, frame->x, frame->y);
+}
+
+/**
  * Draws one scene: the backdrop and then its parts as its run has them.
  * @return a MoTechStatus
  * @param given the paint of the scene, whose scale is not set yet
@@ -3989,8 +4005,7 @@ static int emit_scene(const Paint *given, const MoTechRendererApi *r, bool world
         return MOTECH_ERR_CONTRACT;
     drawn.focus_id = highlit_row(frame->marked, drawn.focus_id, boxes, n);
     Frame pointed = *frame;
-    if (frame->pointed && !sliding)
-        pointed.on = mwui_target_at(boxes, n, drawn.theme, paint.scale, frame->x, frame->y);
+    pointed.on = find_pointed(frame, &drawn, boxes, n, paint.scale);
     paint.frame = &pointed;
     const bool folding = !steel && !pose_rests(&frame->view.pose);
     const bool whole_page = folding && page_folds(drawn.root);

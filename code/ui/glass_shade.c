@@ -50,7 +50,9 @@ static float blot_of(float across, float down) {
     for (int i = 0; i < 4; i++) { /* the four corners round the place, each by how near it is */
         const uint32_t key[2] = {(uint32_t)(column + i % 2), (uint32_t)(row + i / 2)};
         const float high = (float)(Com_Fnv32Bytes(COM_FNV32_OFFSET, key, sizeof key) >> 16U & 0xFFU) / 255.0f;
-        blot += high * (i % 2 == 0 ? 1.0f - x : x) * (i / 2 == 0 ? 1.0f - y : y);
+        const float beside = i % 2 == 0 ? 1.0f - x : x;
+        const float level = i / 2 == 0 ? 1.0f - y : y;
+        blot += high * beside * level;
     }
     return blot;
 }

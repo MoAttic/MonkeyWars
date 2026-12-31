@@ -151,8 +151,9 @@ static int build_glass(const Layout *layout, const GlassPanelPlace *place, MwuiC
         const float x = right ? at.x + at.w - layout->arrow : at.x + layout->arrow;
         if (open) {
             const float end = right ? bar.x + bar.w - layout->arrow_end : bar.x;
-            out[count++] = (MwuiNode){.kind = MWUI_SPACER, .turns_back = right ? 0 : place->row, .turns_on = right ? place->row : 0,
-                                      .cells = {end, bar.y, layout->arrow_end, bar.h}};
+            out[count] = (MwuiNode){.kind = MWUI_SPACER, .cells = {end, bar.y, layout->arrow_end, bar.h}};
+            *(right ? &out[count].turns_on : &out[count].turns_back) = place->row;
+            count++;
         }
         out[count++] = arrow(gold[right], x, middle, layout->arrow_high);
         if (lights) {

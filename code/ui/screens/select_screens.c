@@ -950,35 +950,49 @@ bool UI_SelectSeatOnShow(int seat) {
     return seat_stands(&s_state.seat[seat]) && !(seat_window(seat, k_rack_still).cells.w < SEAT_WINDOW_LEAST);
 }
 
+/** Shuts every panel and takes every dark away, for a page that starts anew. */
+static void shut_panels(void) {
+    for (int seat = 0; seat < UI_SELECT_SEATS; seat++) {
+        s_panels[seat] = (GlassPanel){0};
+        s_dark[seat] = (Dark){0};
+    }
+    s_dark_grid = (Dark){0};
+}
+
+/**
+ * Aims the panel of a seat at what is chosen for its fighter now.
+ * @param entry The fighter.
+ * @param panel Its panel.
+ * @param alone Whether nobody else is chosen for.
+ * @return True for a panel that is asked for.
+ */
+static bool aim_panel(const UI_SelectSeat *entry, GlassPanel *panel, bool alone) {
+    const bool past = entry->step != SELECT_STEP_FIGHTER && entry->step != SELECT_STEP_DONE;
+    if (seat_stands(entry) && entry->choosing && past) {
+        GlassPanel_Show(panel, entry->step, alone);
+    } else if (entry->seated) {
+        GlassPanel_Fold(panel);
+    } else {
+        *panel = (GlassPanel){0};
+    }
+    return GlassPanel_IsOpen(panel);
+}
+
 /**
  * Aims the panels and the darks at what is chosen now. A fighter past its character has a panel, in the middle of the screen when nobody else
  * is chosen for. While one stands open every fighter who is ready is dark.
  * @param state The select state.
- * @param snaps Whether the page starts anew, with every panel shut and no dark.
  */
-static void aim_panels(const UI_SelectState *state, bool snaps) {
+static void aim_panels(const UI_SelectState *state) {
     int chosen = 0;
     bool open = false, middle = false;
     for (int seat = 0; seat < UI_SELECT_SEATS; seat++) {
         chosen += seat_stands(&state->seat[seat]) && state->seat[seat].choosing;
-        if (snaps) {
-            s_panels[seat] = (GlassPanel){0};
-            s_dark[seat] = (Dark){0};
-        }
     }
-    s_dark_grid = snaps ? (Dark){0} : s_dark_grid;
     for (int seat = 0; seat < UI_SELECT_SEATS; seat++) {
-        const UI_SelectSeat *entry = &state->seat[seat];
-        const bool past = entry->step != SELECT_STEP_FIGHTER && entry->step != SELECT_STEP_DONE;
-        if (seat_stands(entry) && entry->choosing && past) {
-            GlassPanel_Show(&s_panels[seat], entry->step, chosen == 1);
-            open = true;
-            middle = middle || s_panels[seat].large;
-        } else if (entry->seated) {
-            GlassPanel_Fold(&s_panels[seat]);
-        } else {
-            s_panels[seat] = (GlassPanel){0};
-        }
+        const bool stands = aim_panel(&state->seat[seat], &s_panels[seat], chosen == 1);
+        open = open || stands;
+        middle = middle || (stands && s_panels[seat].large);
     }
     for (int seat = 0; seat < UI_SELECT_SEATS; seat++) {
         const bool ready = seat_stands(&state->seat[seat]) && !state->seat[seat].choosing;
@@ -1199,7 +1213,10 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     s_tab_room = window_tab_room(s_sides);
     const SelectWindow window = follow_cursors(select, s_sides);
     const RackFit fit = Rack_Fit();
-    aim_panels(select, fresh);
+    if (fresh) {
+        shut_panels();
+    }
+    aim_panels(select);
     pages[0] = Rack_Glass(fit);
     pages[1] = build_grid(s_slots.shown > 0 ? s_sides : 0, ring_aside());
     pages[2] = build_ring(select, window);

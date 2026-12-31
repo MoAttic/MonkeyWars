@@ -764,6 +764,19 @@ int mwui_pointer_holder(const MwuiBox *boxes, int count)
     return -1;
 }
 
+/* The boxes whose rows the pointer may take: those of the panel that holds it, or all of them. */
+typedef struct {
+    int first, end;
+} PointerSpan;
+
+static PointerSpan pointer_span(const MwuiBox *boxes, int count)
+{
+    const int holder = mwui_pointer_holder(boxes, count);
+    if (holder < 0)
+        return (PointerSpan){0, count};
+    return (PointerSpan){holder, mwui_box_end(boxes, count, holder)};
+}
+
 /* The row that takes a point with a grace in window pixels, 0 for the boxes alone, or NULL for none. A greyed row competes as any other
  * and takes nothing, and so does one that shares its id, as a click on it could mean the other. The rows compete from the last one to
  * the first, as a later one lies over those before it. A panel that holds the pointer lets no row outside it compete. */
@@ -774,9 +787,8 @@ static const MwuiBox *row_at(const MwuiBox *boxes, int count, float x, float y, 
         return NULL;
     Contest contest = contest_at(x, y, grace);
     const MwuiBox *found = NULL;
-    const int holder = mwui_pointer_holder(boxes, count);
-    const int first = holder >= 0 ? holder : 0, end = holder >= 0 ? mwui_box_end(boxes, count, holder) : count;
-    for (int i = end - 1; i >= first; i--) {
+    const PointerSpan span = pointer_span(boxes, count);
+    for (int i = span.end - 1; i >= span.first; i--) {
         const MwuiBox *b = &boxes[i];
         if (is_control(b->node) && b->node->id > 0 && leads(&contest, taken_box(b)))
             found = b;

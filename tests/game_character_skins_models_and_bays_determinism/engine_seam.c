@@ -163,11 +163,7 @@ bool Join_PlaysTier(s32 id, s32 tier) {
     (void)tier;
     return false;
 }
-int Join_SeatBot(s32 row, s32 id, s32 tier, s32 skin) {
-    (void)row;
-    (void)skin;
-    (void)id;
-    (void)tier;
+int Join_SeatBot(s32, s32, s32, s32) {
     return MOTECH_ERR_INVALID;
 }
 

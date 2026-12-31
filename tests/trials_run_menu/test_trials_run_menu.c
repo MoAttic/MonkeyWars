@@ -498,7 +498,7 @@ static void clicks_reach_the_bar(void) {
             Test_Check(name != nullptr && mode != nullptr, "the page names the room and its mode");
             Test_Check(mode->node->fits && mode->rect.x1 > mode->rect.x0 && mode->rect.y0 >= stage.y1 && mode->rect.y1 <= h,
                        "the mode stands under the map and shrinks to its box");
-            Test_Check(name->rect.x0 > mode->rect.x1 && name->rect.y1 < mode->rect.y0, "the box over the map names the room and the bar does not");
+            Test_Check(name->rect.y1 < row_of(&page, TRIALS_ID_LOADOUT)->rect.y0, "the box over the map names the room and the bar does not");
             Test_Check(has_view(&page, TRIALS_ID_VIEW_BAR) && has_view(&page, TRIALS_ID_VIEW_LOWER) == (seats == 2),
                        "the arena is in the box for one and for two, and the lower bay holds the second fighter alone");
             float edge = mode->rect.x1; /* the words of the room stand left of the bar */

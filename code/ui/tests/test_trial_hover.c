@@ -165,7 +165,7 @@ static void check_arena(const Page *page, const struct Map *map, const float win
                "on the pixels the game draws it on");
     Test_Check((view_of(page, TRIALS_ID_VIEW_BAR) != nullptr) == map->boxed, "the tree of one has no box");
     Test_Check((view_of(page, TRIALS_ID_VIEW_LOWER) == nullptr) == (map->run && map->fighters == 1), "a run of one has no lower window");
-    Test_Check(page->root->square == PageConsoleWiden(map->boxed), "the box stands beside narrow bays");
+    Test_Check((page->root->square->extra == 0) == map->boxed, "the box stands beside bays that never widen");
 }
 
 /** The name of what is under the cursor stands on the page once, in the box where there is one. The bar of a run says the mode. */

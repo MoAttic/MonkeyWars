@@ -27,6 +27,8 @@
 #include "PORT/GAME_FAIL.H"
 #include "assets/builtin_art.h"
 #include "PORT/PACK_ARMS.H"
+#include "TRIALS/TRIALS_FLOW.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "assets/pack_additive.h"
 #include "assets/pack_arsenal.h"
 #include "assets/pack_cast.h"

@@ -48,11 +48,13 @@ bool Hud_FrameIsOpen(void);
 bool Hud_FrameReplay(void);
 
 /**
- * Finishes the open frame into a packet, stamps it with the tick and the interpolation alpha and publishes it.
+ * Finishes the open frame into a packet, stamps it with the tick and the interpolation alpha and publishes it. A frame
+ * that was opened as one no picture shows is dropped instead.
  * @param tick Tick number of the frame.
  * @param alpha Interpolation factor of the host between two ticks.
+ * @return True when the frame was published, false when it was dropped.
  */
-void Hud_FramePublish(uint64_t tick, double alpha);
+bool Hud_FramePublish(uint64_t tick, double alpha);
 
 /**
  * Drops the open frame unbuilt, for a frame the build skipped or a tick the host never drew.

@@ -31,6 +31,8 @@ enum {
 
 static bool s_frameOpen;
 static bool s_unseen;
+/* Whether the open frame was marked as one no picture shows: it holds no 3D and the renderer refuses to finish it. */
+static bool s_openUnseen;
 static bool s_passOpen;
 static int s_passPlayer;
 static uint32_t s_targetW;
@@ -147,7 +149,8 @@ void Hud_FrameOpen(void) {
                 (int)g_hudReferenceViewportHeight);
     }
     check(R_FrameBegin(targetW, targetH), "R_FrameBegin");
-    if (s_unseen) {
+    s_openUnseen = s_unseen;
+    if (s_openUnseen) {
         check(R_FrameUnseen(), "R_FrameUnseen");
     }
     s_frameOpen = true;
@@ -176,6 +179,7 @@ bool Hud_FrameReplay(void) {
         return false;
     }
     s_frameOpen = true;
+    s_openUnseen = false;
     s_passOpen = false;
     s_fitOpen = false;
     return true;
@@ -226,16 +230,24 @@ static void frameSeal(void) {
     }
 }
 
-void Hud_FramePublish(uint64_t tick, double alpha) {
+bool Hud_FramePublish(uint64_t tick, double alpha) {
     (void)tick;
     /* Every present is a picture at an alpha of the tick: a value outside 0 to 1 is a defect of the loop, never clamped. */
     if (!motech_interp_alpha_valid(alpha)) {
         G_Fatal("a picture is published at the alpha %f, outside 0 to 1", alpha);
     }
+    /* A tick is marked unseen while another is due, and that one need not build a frame: a tick of the mode switch builds
+     * none. The unseen frame is then still open at the render. It holds no 3D, so it is dropped and the picture on screen
+     * stays up until the next built frame. */
+    if (s_frameOpen && s_openUnseen) {
+        Hud_FrameDiscard();
+        return false;
+    }
     frameSeal();
     s_frameOpen = false;
     /* The renderer draws the finished frame and presents it, on its own render thread when r_smp is on. */
     check(R_RendererApi()->end_frame(nullptr), "end_frame");
+    return true;
 }
 
 void Hud_FrameDiscard(void) {

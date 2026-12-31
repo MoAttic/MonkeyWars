@@ -317,6 +317,22 @@ static void unseen_frames(void) {
     Hud_FrameDiscard();
 }
 
+extern int g_presentedFrames; /* how often the renderer finished a frame */
+
+/* A tick marked unseen is followed by one that builds no frame, as in a mode switch, and the render comes next. */
+static void unseen_frame_at_the_render(void) {
+    const int before = g_presentedFrames;
+    Hud_FramesUnseen(true);
+    Test_Frame(640, 480);
+    Hud_FrameClose();
+    Hud_FramesUnseen(false); /* the later tick is the one a picture shows, and it opens nothing */
+    Test_Check(!Hud_FramePublish(1, 0.5), "an unseen frame is not published");
+    Test_Check(g_presentedFrames == before && !Hud_FrameIsOpen(), "it is dropped and nothing is presented");
+    Test_Frame(640, 480);
+    Hud_FrameClose();
+    Test_Check(Hud_FramePublish(2, 0.5) && g_presentedFrames == before + 1, "the next built frame is published");
+}
+
 static void frame_states(void) {
     CHECK_FATAL(Hud_FramePublish(0, NAN), "a not a number alpha is fatal");
     CHECK_FATAL(Hud_FramePublish(0, -0.001), "a negative alpha is fatal");
@@ -350,6 +366,7 @@ void Test_Hud(void) {
     layout_at_sizes();
     frame_states();
     unseen_frames();
+    unseen_frame_at_the_render();
     frames_at_sizes();
     tall_panes();
     hostile_draws();

@@ -72,10 +72,11 @@ FAKE(bool, Hud_FrameIsOpen, void) {
     return true;
 }
 
-FAKE(void, Hud_FramePublish, uint64_t tick, double alpha) {
+FAKE(bool, Hud_FramePublish, uint64_t tick, double alpha) {
     (void)tick;
     (void)alpha;
     ++published;
+    return true;
 }
 
 FAKE(void, G_PictureShown, void) {

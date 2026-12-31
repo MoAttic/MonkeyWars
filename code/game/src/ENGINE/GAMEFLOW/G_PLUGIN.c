@@ -248,8 +248,9 @@ void G_Render(void *self, double alpha) {
         return;
     }
     latch_views(module);
-    Hud_FramePublish(++module->renderedFrames, window.alpha);
-    G_PictureShown();
+    if (Hud_FramePublish(++module->renderedFrames, window.alpha)) {
+        G_PictureShown();
+    }
 }
 
 void G_OnInput(void *self, const MoTechInputEvent *event) {

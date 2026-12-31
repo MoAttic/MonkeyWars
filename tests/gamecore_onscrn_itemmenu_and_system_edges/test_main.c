@@ -50,10 +50,13 @@ bool Sys_RenderTargetSize(uint32_t *width, uint32_t *height) {
 }
 
 int g_unseenFrames;
+int g_presentedFrames;
+static bool s_recordingUnseen;
 
 int R_FrameBegin(uint32_t width, uint32_t height) {
     (void)width;
     (void)height;
+    s_recordingUnseen = false;
     return MOTECH_OK;
 }
 
@@ -68,6 +71,7 @@ bool R_FrameReplayable(void) {
 }
 
 int R_FrameUnseen(void) {
+    s_recordingUnseen = true;
     ++g_unseenFrames;
     return MOTECH_OK;
 }
@@ -76,8 +80,18 @@ int R_FrameDrop(void) {
     return MOTECH_OK;
 }
 
+/* As the renderer does, the fake refuses to finish a frame that no picture shows. */
+static int end_frame(void *self) {
+    (void)self;
+    if (s_recordingUnseen) {
+        return MOTECH_ERR_CONTRACT;
+    }
+    ++g_presentedFrames;
+    return MOTECH_OK;
+}
+
 const MoTechRendererApi *R_RendererApi(void) {
-    static const MoTechRendererApi api;
+    static const MoTechRendererApi api = {.end_frame = end_frame};
     return &api;
 }
 

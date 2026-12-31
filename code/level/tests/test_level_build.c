@@ -271,6 +271,11 @@ static void test_mirror(void) {
     const Pack_CollisionMesh solid = {.verts = verts, .tris = tris, .vert_count = 3, .tri_count = 1};
     Level_TriangleToUnits(&solid, 0, corner);
     CHECK(corner[0][0] == -50 && corner[1][0] == -150 && corner[2][0] == -100);
+    static R_Rig rig = {.light_count = 1, .lights = {{.position = {5, 6, 7}, .direction = {1, 0, 0}}}};
+    Level_MirrorRig(PACK_LEVEL_FIRST - 1, &rig);
+    CHECK(rig.lights[0].position[0] == 5 && rig.lights[0].direction[0] == 1);
+    Level_MirrorRig(PACK_LEVEL_FIRST, &rig);
+    CHECK(rig.lights[0].position[0] == -5 && rig.lights[0].position[2] == 7 && rig.lights[0].direction[0] == -1);
 }
 
 /**

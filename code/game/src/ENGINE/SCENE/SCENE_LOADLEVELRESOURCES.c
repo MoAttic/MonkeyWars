@@ -68,6 +68,7 @@ extern CNavData g_navigationGraph;
 #include "SCENE/LEVEL_LIGHT.H"
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "assets/pack_overlay.h"
+#include "level/level_build.h"
 #include "renderer/r_level_light.h"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/OBJRECAT5F14.H"
@@ -138,6 +139,7 @@ static void Scene_LoadLevelRig(uint32_t id) {
     R_Rig rig;
     const int status = Pack_OverlayLoad(Scene_LevelsVfs(), id, &rig);
     if (status == MOTECH_OK) {
+        Level_MirrorRig(id, &rig);
         R_RigSet(&rig);
     } else if (status == MOTECH_ERR_NOT_FOUND) {
         R_RigClear();

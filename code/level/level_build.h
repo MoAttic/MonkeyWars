@@ -47,6 +47,14 @@ static inline void Level_TriangleToUnits(const Pack_CollisionMesh *solid, uint32
         Level_ToUnits(solid->verts[solid->tris[index][(3 - c) % 3]], corner[c]);
 }
 
+/**
+ * Turns the lamps and suns of a pack arena's rig, already in world units, into the game's space. The rig of a
+ * cartridge level is in that space and stays.
+ * @param id The level id the rig was loaded for.
+ * @param rig The rig.
+ */
+void Level_MirrorRig(uint32_t id, R_Rig *rig);
+
 /** The level sections, in the numbering of the game. */
 enum {
     LEVEL_INFO,

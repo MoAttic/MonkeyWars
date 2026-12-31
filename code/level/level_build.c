@@ -202,6 +202,18 @@ static void put_info(LevelBytes *out, const R_Rig *rig) {
 }
 
 /**
+ * Mirrors the rig of a pack arena. See level_build.h.
+ * @param id Level id.
+ * @param rig The rig.
+ */
+void Level_MirrorRig(uint32_t id, R_Rig *rig) {
+    for (uint32_t i = 0; id >= PACK_LEVEL_FIRST && i < rig->light_count; ++i) {
+        rig->lights[i].position[0] = -rig->lights[i].position[0];
+        rig->lights[i].direction[0] = -rig->lights[i].direction[0];
+    }
+}
+
+/**
  * Writes section 4: one cell over the bounds of the arena.
  * @param out The section.
  * @param source The arena.

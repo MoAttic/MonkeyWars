@@ -341,7 +341,9 @@ static bool make_targets(GpuTargets *set, uint32_t width, uint32_t height, uint3
                        .width = width,
                        .height = height,
                        .samples = msaa};
-    if (!made.color || !made.depth || (msaa > 1 && !made.msaa)) {
+    const bool base_missing = !made.color || !made.depth;
+    const bool msaa_missing = msaa > 1 && !made.msaa;
+    if (base_missing || msaa_missing) {
         release_targets(&made);
         return Sys_VideoFail("create render targets");
     }
@@ -858,8 +860,9 @@ static SDL_GPUGraphicsPipeline *get_pipeline(FragVariant variant, bool depth_tes
                                              uint32_t blend_mode, uint32_t sampler_slot) {
     const uint32_t dt = depth_test ? 1u : 0u;
     const uint32_t dw = depth_test && depth_write ? 1u : 0u;
-    if ((unsigned)variant >= FRAG_VARIANTS || cull_mode > R_CULL_BACK || blend_mode > R_BLEND_SCREEN ||
-        sampler_slot >= SYS_PIPELINE_SAMPLERS)
+    const bool unknown_shape = (unsigned)variant >= FRAG_VARIANTS || cull_mode > R_CULL_BACK;
+    const bool unknown_use = blend_mode > R_BLEND_SCREEN || sampler_slot >= SYS_PIPELINE_SAMPLERS;
+    if (unknown_shape || unknown_use)
         return NULL;
     PipelineSlot *slot = &pipelines[variant][dt][dw][cull_mode][blend_mode];
     if (!slot->pipeline) {
@@ -1050,6 +1053,165 @@ static uint32_t vulkan_edge(void) {
 }
 
 /**
+ * Creates the device for the build's shader format and the selected driver, and leaves it NULL when SDL refuses.
+ */
+static void create_device(void) {
+    SDL_PropertiesID properties = SDL_CreateProperties();
+    (void)SDL_SetBooleanProperty(properties, SHADER_FORMAT_PROPERTY, true);
+    if (selected_driver[0])
+        (void)SDL_SetStringProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, selected_driver);
+    Sys_Log("video: creating the GPU device");
+    device = SDL_CreateGPUDeviceWithProperties(properties);
+    SDL_DestroyProperties(properties);
+}
+
+/**
+ * Reads and logs the largest edge the open device makes.
+ *
+ * @return True when the edge is known.
+ */
+static bool read_size_limit(void) {
+    /* Direct3D 12 and Metal fix the edge of a 2D texture at 16384. */
+    const char *api = SDL_GetGPUDeviceDriver(device);
+    max_edge = api && !strcmp(api, "vulkan") ? vulkan_edge() : 16384u;
+    if (!max_edge)
+        return Sys_VideoFail("read the GPU size limit");
+    char limit[96];
+    if (snprintf(limit, sizeof limit, "video: the GPU makes targets up to %u pixels a side", max_edge) > 0)
+        Sys_Log(limit);
+    return true;
+}
+
+/**
+ * Claims the window for the device, unless the video driver is offscreen.
+ *
+ * @param driver The current video driver, or NULL.
+ * @return True when claimed, or when there is nothing to claim.
+ */
+static bool claim_window(const char *driver) {
+    /* An offscreen window has no presentation surface. Render and read back the same targets without asking the driver
+     * for a swapchain. */
+    if (driver && strcmp(driver, "offscreen") == 0)
+        return true;
+    Sys_Log("video: claiming the window");
+    if (!SDL_ClaimWindowForGPUDevice(device, window))
+        return Sys_VideoFail("claim GPU window");
+    claimed = true;
+    /* Two frames queued is enough to keep the GPU busy and bounds the targets a cycling pass leaves behind. */
+    (void)SDL_SetGPUAllowedFramesInFlight(device, 2);
+    return true;
+}
+
+/**
+ * Releases the mesh shaders and forgets them.
+ */
+static void release_shaders(void) {
+    if (vertex_shader) {
+        SDL_ReleaseGPUShader(device, vertex_shader);
+        vertex_shader = NULL;
+    }
+    for (size_t v = 0; v < FRAG_VARIANTS; ++v)
+        if (fragment_shaders[v]) {
+            SDL_ReleaseGPUShader(device, fragment_shaders[v]);
+            fragment_shaders[v] = NULL;
+        }
+}
+
+/**
+ * Makes one fragment body of the mesh, which reads the mesh images and two storage buffers.
+ *
+ * @param bytes The shader bytes.
+ * @param size Their byte count.
+ * @return The shader, or NULL.
+ */
+static SDL_GPUShader *create_mesh_fragment(const unsigned char *bytes, size_t size) {
+    return create_shader(bytes, size, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
+}
+
+/**
+ * Makes the vertex shader and every fragment body of the mesh, or none of them.
+ *
+ * @return True when all stand.
+ */
+static bool create_mesh_shaders(void) {
+    vertex_shader = create_shader(triangle_vert, sizeof(triangle_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1);
+    fragment_shaders[FRAG_FULL] = create_mesh_fragment(triangle_frag, sizeof(triangle_frag));
+    fragment_shaders[FRAG_PLAIN] = create_mesh_fragment(triangle_plain_frag, sizeof(triangle_plain_frag));
+    fragment_shaders[FRAG_PROGRAM] = create_mesh_fragment(triangle_program_frag, sizeof(triangle_program_frag));
+    fragment_shaders[FRAG_GLYPH] = create_mesh_fragment(triangle_glyph_frag, sizeof(triangle_glyph_frag));
+    fragment_shaders[FRAG_FXAA] = create_mesh_fragment(triangle_fxaa_frag, sizeof(triangle_fxaa_frag));
+    fragment_shaders[FRAG_LIT_LOW] = create_mesh_fragment(triangle_lit_low_frag, sizeof(triangle_lit_low_frag));
+    fragment_shaders[FRAG_LIT_MEDIUM] = create_mesh_fragment(triangle_lit_medium_frag, sizeof(triangle_lit_medium_frag));
+    fragment_shaders[FRAG_LIT_HIGH] = create_mesh_fragment(triangle_lit_high_frag, sizeof(triangle_lit_high_frag));
+    fragment_shaders[FRAG_FLAT] = create_mesh_fragment(triangle_flat_frag, sizeof(triangle_flat_frag));
+    bool shaders_ready = vertex_shader != NULL;
+    for (size_t v = 0; v < FRAG_VARIANTS; ++v)
+        shaders_ready = shaders_ready && fragment_shaders[v] != NULL;
+    if (!shaders_ready) {
+        (void)Sys_VideoFail("create mesh shaders");
+        release_shaders();
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Makes one material sampler. A linear one falls back to less anisotropy, then to none.
+ *
+ * @param u The address mode across.
+ * @param v The address mode down.
+ * @param filter An R_FILTER value.
+ * @return The sampler, or NULL.
+ */
+static SDL_GPUSampler *create_sampler(SDL_GPUSamplerAddressMode u, SDL_GPUSamplerAddressMode v, uint32_t filter) {
+    const bool linear = filter == R_FILTER_LINEAR;
+    const SDL_GPUFilter quality = linear ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST;
+    const SDL_GPUSamplerMipmapMode mipmap =
+        linear ? SDL_GPU_SAMPLERMIPMAPMODE_LINEAR : SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+    const float max_lod = linear ? 1000.0f : 0.0f;
+    SDL_GPUSamplerCreateInfo sampler_info = {.min_filter = quality,
+                                             .mag_filter = quality,
+                                             .mipmap_mode = mipmap,
+                                             .address_mode_u = u,
+                                             .address_mode_v = v,
+                                             .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+                                             .min_lod = 0.0f,
+                                             .max_lod = max_lod,
+                                             .enable_anisotropy = linear,
+                                             .max_anisotropy = linear ? 16.0f : 1.0f};
+    SDL_GPUSampler *sampler = SDL_CreateGPUSampler(device, &sampler_info);
+    if (!sampler && linear) {
+        sampler_info.max_anisotropy = 4.0f;
+        sampler = SDL_CreateGPUSampler(device, &sampler_info);
+    }
+    if (!sampler && linear) {
+        sampler_info.enable_anisotropy = false;
+        sampler_info.max_anisotropy = 1.0f;
+        sampler = SDL_CreateGPUSampler(device, &sampler_info);
+    }
+    return sampler;
+}
+
+/**
+ * Makes the sampler of every wrap and filter.
+ *
+ * @return True when all stand.
+ */
+static bool create_samplers(void) {
+    const SDL_GPUSamplerAddressMode address[3] = {SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
+                                                  SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+                                                  SDL_GPU_SAMPLERADDRESSMODE_MIRRORED_REPEAT};
+    for (uint32_t u = 0; u < 3; ++u)
+        for (uint32_t v = 0; v < 3; ++v)
+            for (uint32_t filter = 0; filter < 2; ++filter) {
+                samplers[u][v][filter] = create_sampler(address[u], address[v], filter);
+                if (!samplers[u][v][filter])
+                    return Sys_VideoFail("create material sampler");
+            }
+    return true;
+}
+
+/**
  * Makes the device, its shaders, the white texture and the samplers. Pipelines are built when first asked for.
  *
  * @param win The window the device presents to.
@@ -1065,108 +1227,47 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     if (headless)
         return true; /* Input and audio need a window, but the dummy driver has no GPU surface. */
     const char *driver = SDL_GetCurrentVideoDriver();
-    SDL_PropertiesID properties = SDL_CreateProperties();
-    (void)SDL_SetBooleanProperty(properties, SHADER_FORMAT_PROPERTY, true);
-    if (selected_driver[0])
-        (void)SDL_SetStringProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, selected_driver);
-    Sys_Log("video: creating the GPU device");
-    device = SDL_CreateGPUDeviceWithProperties(properties);
-    SDL_DestroyProperties(properties);
+    create_device();
     if (!device)
         return Sys_VideoFail("create GPU device");
-    /* Direct3D 12 and Metal fix the edge of a 2D texture at 16384. */
-    const char *api = SDL_GetGPUDeviceDriver(device);
-    max_edge = api && !strcmp(api, "vulkan") ? vulkan_edge() : 16384u;
-    if (!max_edge)
-        return Sys_VideoFail("read the GPU size limit");
-    char limit[96];
-    if (snprintf(limit, sizeof limit, "video: the GPU makes targets up to %u pixels a side", max_edge) > 0)
-        Sys_Log(limit);
-    /* An offscreen window has no presentation surface. Render and read back the same targets without asking the driver
-     * for a swapchain. */
-    if (!driver || strcmp(driver, "offscreen") != 0) {
-        Sys_Log("video: claiming the window");
-        if (!SDL_ClaimWindowForGPUDevice(device, window))
-            return Sys_VideoFail("claim GPU window");
-        claimed = true;
-        /* Two frames queued is enough to keep the GPU busy and bounds the targets a cycling pass leaves behind. */
-        (void)SDL_SetGPUAllowedFramesInFlight(device, 2);
-    }
+    if (!read_size_limit() || !claim_window(driver))
+        return false;
     depth_format = SDL_GPUTextureSupportsFormat(device, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTURETYPE_2D,
                                                 depth_usage)
                        ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT
                        : SDL_GPU_TEXTUREFORMAT_D24_UNORM;
-    vertex_shader = create_shader(triangle_vert, sizeof(triangle_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1);
-    fragment_shaders[FRAG_FULL] = create_shader(triangle_frag, sizeof(triangle_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
-    fragment_shaders[FRAG_PLAIN] =
-        create_shader(triangle_plain_frag, sizeof(triangle_plain_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
-    fragment_shaders[FRAG_PROGRAM] =
-        create_shader(triangle_program_frag, sizeof(triangle_program_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
-    fragment_shaders[FRAG_GLYPH] =
-        create_shader(triangle_glyph_frag, sizeof(triangle_glyph_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
-    fragment_shaders[FRAG_FXAA] =
-        create_shader(triangle_fxaa_frag, sizeof(triangle_fxaa_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
-    fragment_shaders[FRAG_LIT_LOW] = create_shader(triangle_lit_low_frag, sizeof(triangle_lit_low_frag),
-                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
-    fragment_shaders[FRAG_LIT_MEDIUM] = create_shader(triangle_lit_medium_frag, sizeof(triangle_lit_medium_frag),
-                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
-    fragment_shaders[FRAG_LIT_HIGH] = create_shader(triangle_lit_high_frag, sizeof(triangle_lit_high_frag),
-                                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
-    fragment_shaders[FRAG_FLAT] =
-        create_shader(triangle_flat_frag, sizeof(triangle_flat_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
-    bool shaders_ready = vertex_shader != NULL;
-    for (size_t v = 0; v < FRAG_VARIANTS; ++v)
-        shaders_ready = shaders_ready && fragment_shaders[v] != NULL;
-    if (!shaders_ready) {
-        (void)Sys_VideoFail("create mesh shaders");
-        if (vertex_shader) {
-            SDL_ReleaseGPUShader(device, vertex_shader);
-            vertex_shader = NULL;
-        }
-        for (size_t v = 0; v < FRAG_VARIANTS; ++v)
-            if (fragment_shaders[v]) {
-                SDL_ReleaseGPUShader(device, fragment_shaders[v]);
-                fragment_shaders[v] = NULL;
-            }
+    if (!create_mesh_shaders())
         return false;
-    }
     if (!create_fixed_resources() || !create_depth_pipelines())
         return false;
-    const SDL_GPUSamplerAddressMode address[3] = {SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
-                                                  SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
-                                                  SDL_GPU_SAMPLERADDRESSMODE_MIRRORED_REPEAT};
-    for (uint32_t u = 0; u < 3; ++u)
-        for (uint32_t v = 0; v < 3; ++v)
-            for (uint32_t filter = 0; filter < 2; ++filter) {
-                const bool linear = filter == R_FILTER_LINEAR;
-                const SDL_GPUFilter quality = linear ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST;
-                const SDL_GPUSamplerMipmapMode mipmap =
-                    linear ? SDL_GPU_SAMPLERMIPMAPMODE_LINEAR : SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
-                const float max_lod = linear ? 1000.0f : 0.0f;
-                SDL_GPUSamplerCreateInfo sampler_info = {
-                    .min_filter = quality,
-                    .mag_filter = quality,
-                    .mipmap_mode = mipmap,
-                    .address_mode_u = address[u],
-                    .address_mode_v = address[v],
-                    .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
-                    .min_lod = 0.0f,
-                    .max_lod = max_lod,
-                    .enable_anisotropy = linear,
-                    .max_anisotropy = linear ? 16.0f : 1.0f};
-                samplers[u][v][filter] = SDL_CreateGPUSampler(device, &sampler_info);
-                if (!samplers[u][v][filter] && linear) {
-                    sampler_info.max_anisotropy = 4.0f;
-                    samplers[u][v][filter] = SDL_CreateGPUSampler(device, &sampler_info);
-                }
-                if (!samplers[u][v][filter] && linear) {
-                    sampler_info.enable_anisotropy = false;
-                    sampler_info.max_anisotropy = 1.0f;
-                    samplers[u][v][filter] = SDL_CreateGPUSampler(device, &sampler_info);
-                }
-                if (!samplers[u][v][filter])
-                    return Sys_VideoFail("create material sampler");
-            }
+    return create_samplers();
+}
+
+/**
+ * Copies one array of every mesh pass into its transfer buffer: the indices or the vertices.
+ *
+ * @param transfer The transfer buffer of that array.
+ * @param passes The passes.
+ * @param pass_count Their count.
+ * @param offsets Each pass's byte offset in the buffer.
+ * @param indexed True for the indices, false for the vertices.
+ * @return True when copied.
+ */
+static bool stage_mesh(SDL_GPUTransferBuffer *transfer, const R_Pass *passes, size_t pass_count,
+                       const uint32_t *offsets, bool indexed) {
+    unsigned char *mapped = SDL_MapGPUTransferBuffer(device, transfer, true);
+    if (!mapped)
+        return Sys_VideoFail(indexed ? "map index upload" : "map vertex upload");
+    for (size_t p = 0; p < pass_count; ++p) {
+        if (!passes[p].has_mesh)
+            continue;
+        const R_Mesh *mesh = &passes[p].mesh;
+        const void *source = indexed ? (const void *)mesh->indices : (const void *)mesh->vertices;
+        const size_t bytes =
+            indexed ? mesh->index_count * sizeof(uint32_t) : mesh->vertex_count * sizeof(R_Vertex);
+        memcpy(mapped + offsets[p], source, bytes);
+    }
+    SDL_UnmapGPUTransferBuffer(device, transfer);
     return true;
 }
 
@@ -1202,26 +1303,10 @@ static bool upload_passes(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, si
     if (!grow_pair(&vertex_buffer, &vertex_transfer, &vertex_capacity, total_vertex_bytes, vertex_usage) ||
         !grow_pair(&index_buffer, &index_transfer, &index_capacity, total_index_bytes, index_usage))
         return false;
-    unsigned char *vertices = SDL_MapGPUTransferBuffer(device, vertex_transfer, true);
-    if (!vertices)
-        return Sys_VideoFail("map vertex upload");
-    for (size_t p = 0; p < pass_count; ++p) {
-        if (!passes[p].has_mesh)
-            continue;
-        const size_t bytes = passes[p].mesh.vertex_count * sizeof(R_Vertex);
-        memcpy(vertices + vertex_offsets[p], passes[p].mesh.vertices, bytes);
-    }
-    SDL_UnmapGPUTransferBuffer(device, vertex_transfer);
-    unsigned char *indices = SDL_MapGPUTransferBuffer(device, index_transfer, true);
-    if (!indices)
-        return Sys_VideoFail("map index upload");
-    for (size_t p = 0; p < pass_count; ++p) {
-        if (!passes[p].has_mesh)
-            continue;
-        const size_t bytes = passes[p].mesh.index_count * sizeof(uint32_t);
-        memcpy(indices + index_offsets[p], passes[p].mesh.indices, bytes);
-    }
-    SDL_UnmapGPUTransferBuffer(device, index_transfer);
+    if (!stage_mesh(vertex_transfer, passes, pass_count, vertex_offsets, false))
+        return false;
+    if (!stage_mesh(index_transfer, passes, pass_count, index_offsets, true))
+        return false;
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
     if (!copy)
         return Sys_VideoFail("begin mesh upload pass");
@@ -1233,6 +1318,134 @@ static bool upload_passes(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, si
     SDL_UploadToGPUBuffer(copy, &index_source, &index_dest, true);
     SDL_EndGPUCopyPass(copy);
     return true;
+}
+
+/* The bytes of the frame's lighting arrays. */
+typedef struct LightingBytes {
+    uint64_t normal, light, tile;
+} LightingBytes;
+
+/**
+ * Places the normals of every lit pass back to back.
+ *
+ * @param passes The passes.
+ * @param pass_count Their count.
+ * @param normal_lo Receives the low 16 bits of each pass's first normal.
+ * @param normal_hi Receives the rest.
+ * @return The floats all the normals take.
+ */
+static uint64_t place_normals(const R_Pass *passes, size_t pass_count, uint32_t *normal_lo, uint32_t *normal_hi) {
+    uint64_t normal_floats = 0;
+    for (size_t p = 0; p < pass_count; ++p) {
+        normal_lo[p] = 0;
+        normal_hi[p] = 0;
+        if (!passes[p].lit || !passes[p].has_mesh)
+            continue;
+        normal_lo[p] = (uint32_t)(normal_floats & 0xFFFFu);
+        normal_hi[p] = (uint32_t)(normal_floats >> 16u);
+        normal_floats += (uint64_t)passes[p].mesh.vertex_count * 3u;
+    }
+    return normal_floats;
+}
+
+/**
+ * Gives the size a storage buffer needs. A buffer is made even for nothing, so a pass that is not lit still has storage
+ * buffers to bind.
+ *
+ * @param bytes The bytes of its array, at most UINT32_MAX.
+ * @return The size.
+ */
+static uint32_t storage_size(uint64_t bytes) {
+    return bytes > 64u ? (uint32_t)bytes : 64u;
+}
+
+/**
+ * Grows the three lighting buffers to hold their arrays.
+ *
+ * @param bytes The bytes of the arrays.
+ * @return True when all hold them.
+ */
+static bool grow_lighting(const LightingBytes *bytes) {
+    return grow_pair(&normal_buffer, &normal_transfer, &normal_capacity, storage_size(bytes->normal), storage_usage) &&
+           grow_pair(&light_buffer, &light_transfer, &light_capacity, storage_size(bytes->light), storage_usage) &&
+           grow_pair(&tile_buffer, &tile_transfer, &tile_capacity, storage_size(bytes->tile), storage_usage);
+}
+
+/**
+ * Copies the normals of every lit pass into their transfer buffer.
+ *
+ * @param passes The passes.
+ * @param pass_count Their count.
+ * @return True when copied.
+ */
+static bool stage_normals(const R_Pass *passes, size_t pass_count) {
+    unsigned char *mapped = SDL_MapGPUTransferBuffer(device, normal_transfer, true);
+    if (!mapped)
+        return Sys_VideoFail("map normal upload");
+    for (size_t p = 0, at = 0; p < pass_count; ++p) {
+        if (!passes[p].lit || !passes[p].has_mesh)
+            continue;
+        const size_t bytes = passes[p].mesh.vertex_count * 3u * sizeof(float);
+        memcpy(mapped + at, passes[p].mesh.normals, bytes);
+        at += bytes;
+    }
+    SDL_UnmapGPUTransferBuffer(device, normal_transfer);
+    return true;
+}
+
+/**
+ * Copies one array of the light set into its transfer buffer.
+ *
+ * @param transfer The transfer buffer.
+ * @param source The array.
+ * @param bytes Its bytes.
+ * @param failure What to report when the buffer does not map.
+ * @return True when copied.
+ */
+static bool stage_rows(SDL_GPUTransferBuffer *transfer, const void *source, size_t bytes, const char *failure) {
+    unsigned char *mapped = SDL_MapGPUTransferBuffer(device, transfer, true);
+    if (!mapped)
+        return Sys_VideoFail(failure);
+    memcpy(mapped, source, bytes);
+    SDL_UnmapGPUTransferBuffer(device, transfer);
+    return true;
+}
+
+/**
+ * Copies every lighting array that has bytes into its transfer buffer.
+ *
+ * @param passes The passes.
+ * @param pass_count Their count.
+ * @param set The light set of the lit passes, or NULL.
+ * @param bytes The bytes of the arrays.
+ * @return True when copied.
+ */
+static bool stage_lighting(const R_Pass *passes, size_t pass_count, const R_LightSet *set,
+                           const LightingBytes *bytes) {
+    if (bytes->normal && !stage_normals(passes, pass_count))
+        return false;
+    if (bytes->light && !stage_rows(light_transfer, set->lights, (size_t)bytes->light, "map light upload"))
+        return false;
+    if (bytes->tile && !stage_rows(tile_transfer, set->tiles, (size_t)bytes->tile, "map shadow tile upload"))
+        return false;
+    return true;
+}
+
+/**
+ * Records the upload of one lighting array, when it has bytes.
+ *
+ * @param copy The copy pass.
+ * @param source The transfer buffer.
+ * @param target The GPU buffer.
+ * @param bytes The bytes of the array.
+ */
+static void record_upload(SDL_GPUCopyPass *copy, SDL_GPUTransferBuffer *source, SDL_GPUBuffer *target,
+                          uint64_t bytes) {
+    if (!bytes)
+        return;
+    const SDL_GPUTransferBufferLocation from = {.transfer_buffer = source};
+    const SDL_GPUBufferRegion to = {.buffer = target, .size = (uint32_t)bytes};
+    SDL_UploadToGPUBuffer(copy, &from, &to, true);
 }
 
 /**
@@ -1251,80 +1464,26 @@ static bool upload_passes(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, si
 static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, size_t pass_count, uint32_t *normal_lo,
                             uint32_t *normal_hi) {
     const R_LightSet *set = NULL;
-    uint64_t normal_floats = 0;
     if (!Sys_GpuFrameLights(passes, pass_count, &set))
         return Sys_VideoFail("the lit passes of one frame must share one light set");
-    for (size_t p = 0; p < pass_count; ++p) {
-        normal_lo[p] = 0;
-        normal_hi[p] = 0;
-        if (!passes[p].lit || !passes[p].has_mesh)
-            continue;
-        normal_lo[p] = (uint32_t)(normal_floats & 0xFFFFu);
-        normal_hi[p] = (uint32_t)(normal_floats >> 16u);
-        normal_floats += (uint64_t)passes[p].mesh.vertex_count * 3u;
-    }
-    const uint64_t normal_bytes = normal_floats * sizeof(float);
-    const uint64_t light_bytes = (uint64_t)Sys_GpuLightRows(set) * sizeof(MoTechLightRow);
-    const uint64_t tile_bytes = set ? (uint64_t)set->tile_count * sizeof(MoTechShadowTile) : 0;
-    if (normal_bytes > UINT32_MAX || light_bytes > UINT32_MAX || tile_bytes > UINT32_MAX)
+    const uint64_t normal_floats = place_normals(passes, pass_count, normal_lo, normal_hi);
+    const LightingBytes bytes = {.normal = normal_floats * sizeof(float),
+                                 .light = (uint64_t)Sys_GpuLightRows(set) * sizeof(MoTechLightRow),
+                                 .tile = set ? (uint64_t)set->tile_count * sizeof(MoTechShadowTile) : 0};
+    if (bytes.normal > UINT32_MAX || bytes.light > UINT32_MAX || bytes.tile > UINT32_MAX)
         return Sys_VideoFail("lighting upload larger than a GPU buffer");
-    /* A buffer is made even for nothing, so a pass that is not lit still has storage buffers to bind. */
-    const uint32_t normal_needed = normal_bytes > 64u ? (uint32_t)normal_bytes : 64u;
-    const uint32_t light_needed = light_bytes > 64u ? (uint32_t)light_bytes : 64u;
-    if (!grow_pair(&normal_buffer, &normal_transfer, &normal_capacity, normal_needed,
-                   storage_usage) ||
-        !grow_pair(&light_buffer, &light_transfer, &light_capacity, light_needed,
-                   storage_usage) ||
-        !grow_pair(&tile_buffer, &tile_transfer, &tile_capacity, tile_bytes > 64u ? (uint32_t)tile_bytes : 64u,
-                   storage_usage))
+    if (!grow_lighting(&bytes))
         return false;
-    if (!normal_bytes && !light_bytes && !tile_bytes)
+    if (!bytes.normal && !bytes.light && !bytes.tile)
         return true;
-    if (normal_bytes) {
-        unsigned char *mapped = SDL_MapGPUTransferBuffer(device, normal_transfer, true);
-        if (!mapped)
-            return Sys_VideoFail("map normal upload");
-        for (size_t p = 0, at = 0; p < pass_count; ++p) {
-            if (!passes[p].lit || !passes[p].has_mesh)
-                continue;
-            const size_t bytes = passes[p].mesh.vertex_count * 3u * sizeof(float);
-            memcpy(mapped + at, passes[p].mesh.normals, bytes);
-            at += bytes;
-        }
-        SDL_UnmapGPUTransferBuffer(device, normal_transfer);
-    }
-    if (light_bytes) {
-        unsigned char *mapped = SDL_MapGPUTransferBuffer(device, light_transfer, true);
-        if (!mapped)
-            return Sys_VideoFail("map light upload");
-        memcpy(mapped, set->lights, (size_t)light_bytes);
-        SDL_UnmapGPUTransferBuffer(device, light_transfer);
-    }
-    if (tile_bytes) {
-        unsigned char *mapped = SDL_MapGPUTransferBuffer(device, tile_transfer, true);
-        if (!mapped)
-            return Sys_VideoFail("map shadow tile upload");
-        memcpy(mapped, set->tiles, (size_t)tile_bytes);
-        SDL_UnmapGPUTransferBuffer(device, tile_transfer);
-    }
+    if (!stage_lighting(passes, pass_count, set, &bytes))
+        return false;
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
     if (!copy)
         return Sys_VideoFail("begin lighting upload pass");
-    if (normal_bytes) {
-        const SDL_GPUTransferBufferLocation from = {.transfer_buffer = normal_transfer};
-        const SDL_GPUBufferRegion to = {.buffer = normal_buffer, .size = (uint32_t)normal_bytes};
-        SDL_UploadToGPUBuffer(copy, &from, &to, true);
-    }
-    if (light_bytes) {
-        const SDL_GPUTransferBufferLocation from = {.transfer_buffer = light_transfer};
-        const SDL_GPUBufferRegion to = {.buffer = light_buffer, .size = (uint32_t)light_bytes};
-        SDL_UploadToGPUBuffer(copy, &from, &to, true);
-    }
-    if (tile_bytes) {
-        const SDL_GPUTransferBufferLocation from = {.transfer_buffer = tile_transfer};
-        const SDL_GPUBufferRegion to = {.buffer = tile_buffer, .size = (uint32_t)tile_bytes};
-        SDL_UploadToGPUBuffer(copy, &from, &to, true);
-    }
+    record_upload(copy, normal_transfer, normal_buffer, bytes.normal);
+    record_upload(copy, light_transfer, light_buffer, bytes.light);
+    record_upload(copy, tile_transfer, tile_buffer, bytes.tile);
     SDL_EndGPUCopyPass(copy);
     return true;
 }
@@ -1701,13 +1860,497 @@ static bool same_viewport(const SDL_GPUViewport *a, const SDL_GPUViewport *b) {
 }
 
 /**
+ * Tells whether two scissors are the same.
+ *
+ * @param a A scissor.
+ * @param b Another one.
+ * @return True when they are.
+ */
+static bool same_scissor(const SDL_Rect *a, const SDL_Rect *b) {
+    const bool placed = a->x == b->x && a->y == b->y;
+    const bool sized = a->w == b->w && a->h == b->h;
+    return placed && sized;
+}
+
+/* What every list pass of one frame reads. */
+typedef struct FramePlan {
+    const R_CommandList *commands;
+    const R_Pass *passes;
+    size_t pass_count;
+    size_t composite_at; /* the pass count when the frame has no world size */
+    const Sys_GpuPicture *picture;
+    uint32_t *vertex_offsets, *index_offsets, *normal_lo, *normal_hi, *casters;
+} FramePlan;
+
+/* What the passes of one frame have open and bound, so a repeat sets nothing. */
+typedef struct PassEncoder {
+    SDL_GPUCommandBuffer *buffer;
+    SDL_GPURenderPass *pass; /* NULL before the first list pass */
+    size_t group_end;        /* the list pass that opens the next render pass */
+    SDL_GPUGraphicsPipeline *bound_pipeline;
+    BatchImages bound_images;
+    float bound_uniforms[SYS_MATERIAL_FLOATS];
+    bool have_uniforms;
+    /* The pass state set last: a list pass that repeats it sets nothing. */
+    SDL_GPUViewport set_viewport;
+    SDL_Rect set_scissor;
+    uint32_t set_camera[40]; /* the bits of the camera block, so a repeat is told exactly */
+    bool have_viewport, have_scissor, have_camera, have_storage;
+    SysVideoFrame *counts;
+} PassEncoder;
+
+/* One list pass as it is drawn. */
+typedef struct ListPass {
+    const R_Pass *desc;
+    const R_LightSet *lights; /* NULL when it is not lit */
+    GpuTargets *set;
+    R_PassTarget target;
+} ListPass;
+
+/**
+ * Opens the render pass that serves the list passes from one that opens a group up to the next.
+ *
+ * @param encoder The encoder, with no render pass open.
+ * @param list The list pass that opens the group.
+ * @param set_end The end of the passes of its set of targets.
+ * @return True when the render pass is open.
+ */
+static bool start_render_pass(PassEncoder *encoder, const ListPass *list, size_t set_end) {
+    const GpuTargets *set = list->set;
+    const R_PassTarget *plan = &list->target;
+    const bool goes_on = encoder->group_end < set_end;
+    /* With MSAA the passes draw into the multisampled texture and resolve into full.color. A later pass loads
+     * the multisampled samples back, so every pass but the last stores them as well as resolving. */
+    const bool multisampled = set->msaa != NULL;
+    SDL_GPUStoreOp color_store = SDL_GPU_STOREOP_STORE;
+    if (multisampled)
+        color_store = goes_on ? SDL_GPU_STOREOP_RESOLVE_AND_STORE : SDL_GPU_STOREOP_RESOLVE;
+    const SDL_GPULoadOp color_load = plan->clear_color ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+    const SDL_GPULoadOp depth_load = plan->clear_depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+    SDL_GPUTexture *color_texture = multisampled ? set->msaa : set->color;
+    const SDL_GPUColorTargetInfo color = {
+        .texture = color_texture,
+        .resolve_texture = multisampled ? set->color : NULL,
+        .clear_color = {.r = plan->color[0] * sys_brightness,
+                        .g = plan->color[1] * sys_brightness,
+                        .b = plan->color[2] * sys_brightness,
+                        .a = plan->color[3]},
+        .load_op = color_load,
+        .store_op = color_store};
+    const SDL_GPUDepthStencilTargetInfo depth = {
+        .texture = set->depth,
+        .clear_depth = list->desc->clear_depth,
+        .load_op = depth_load,
+        .store_op = goes_on ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE,
+        .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
+        .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE};
+    encoder->pass = SDL_BeginGPURenderPass(encoder->buffer, &color, 1, &depth);
+    return encoder->pass != NULL;
+}
+
+/**
+ * Ends the open render pass, draws the scene depth when the list pass clears depth, and opens the next render pass.
+ *
+ * @param encoder The encoder.
+ * @param frame The frame.
+ * @param p The list pass that opens the group.
+ * @param list That pass.
+ * @return NULL, or the stage that failed.
+ */
+static const char *begin_group(PassEncoder *encoder, const FramePlan *frame, size_t p, const ListPass *list) {
+    /* The passes of one set of targets: the world's end at the composite pass. */
+    const size_t set_end = list->set == &world ? frame->composite_at : frame->pass_count;
+    if (encoder->pass) {
+        SDL_EndGPURenderPass(encoder->pass);
+        encoder->pass = NULL;
+    }
+    encoder->group_end = p + 1;
+    while (encoder->group_end < set_end &&
+           (frame->passes[encoder->group_end].clear_flags & (uint32_t)R_CLEAR_ALL) == 0)
+        ++encoder->group_end;
+    encoder->bound_pipeline = NULL;
+    encoder->bound_images = (BatchImages){0};
+    encoder->have_uniforms = false;
+    encoder->have_viewport = encoder->have_scissor = encoder->have_storage = false;
+    const PassPlaces places = {.vertices = frame->vertex_offsets, .indices = frame->index_offsets};
+    if (list->target.clear_depth &&
+        !draw_scene_depth(encoder->buffer, frame->passes, p, Sys_GpuSceneEnd(frame->passes, p, set_end), list->set,
+                          places, frame->commands->clock_passed))
+        return "draw the scene depth";
+    encoder->have_camera = false; /* the scene depth has a vertex block of its own */
+    return start_render_pass(encoder, list, set_end) ? NULL : "begin GPU render pass";
+}
+
+/**
+ * Sets the viewport and the scissor of a list pass where they differ from those set last.
+ *
+ * @param encoder The encoder, with a render pass open.
+ * @param plan Where the list pass draws.
+ */
+static void apply_view(PassEncoder *encoder, const R_PassTarget *plan) {
+    const SDL_GPUViewport vp = {.x = plan->viewport_x,
+                                .y = plan->viewport_y,
+                                .w = plan->viewport_w,
+                                .h = plan->viewport_h,
+                                .min_depth = plan->min_depth,
+                                .max_depth = plan->max_depth};
+    if (!encoder->have_viewport || !same_viewport(&vp, &encoder->set_viewport)) {
+        SDL_SetGPUViewport(encoder->pass, &vp);
+        encoder->set_viewport = vp;
+        encoder->have_viewport = true;
+        ++encoder->counts->state_sets;
+    }
+    const SDL_Rect sc = {
+        .x = plan->scissor_x, .y = plan->scissor_y, .w = (int)plan->scissor_w, .h = (int)plan->scissor_h};
+    if (!encoder->have_scissor || !same_scissor(&sc, &encoder->set_scissor)) {
+        SDL_SetGPUScissor(encoder->pass, &sc);
+        encoder->set_scissor = sc;
+        encoder->have_scissor = true;
+        ++encoder->counts->state_sets;
+    }
+}
+
+/**
+ * Pushes the camera block of a list pass and binds the storage buffers, where they are not in place already.
+ *
+ * @param encoder The encoder, with a render pass open.
+ * @param frame The frame.
+ * @param p The list pass.
+ * @param list That pass.
+ */
+static void apply_camera(PassEncoder *encoder, const FramePlan *frame, size_t p, const ListPass *list) {
+    float camera_uniforms[SYS_CAMERA_FLOATS];
+    Sys_GpuCameraUniforms(camera_uniforms, list->desc, list->lights);
+    camera_uniforms[37] = (float)frame->normal_lo[p];
+    camera_uniforms[38] = (float)frame->normal_hi[p];
+    /* Pushed uniforms stay with the command buffer, so a new render pass keeps them. Bindings do not. */
+    uint32_t camera_bits[SYS_CAMERA_FLOATS];
+    _Static_assert(sizeof(camera_bits) == sizeof(camera_uniforms), "one word for each camera float");
+    memcpy(camera_bits, camera_uniforms, sizeof(camera_bits));
+    if (!encoder->have_camera || memcmp(encoder->set_camera, camera_bits, sizeof(camera_bits)) != 0) {
+        SDL_PushGPUVertexUniformData(encoder->buffer, 0, camera_uniforms, sizeof(camera_uniforms));
+        memcpy(encoder->set_camera, camera_bits, sizeof(camera_bits));
+        encoder->have_camera = true;
+        ++encoder->counts->uniform_pushes;
+    }
+    if (!encoder->have_storage) {
+        SDL_BindGPUVertexStorageBuffers(encoder->pass, 0, &normal_buffer, 1);
+        SDL_GPUBuffer *const light_bindings[2] = {light_buffer, tile_buffer};
+        SDL_BindGPUFragmentStorageBuffers(encoder->pass, 0, light_bindings, 2);
+        encoder->have_storage = true;
+        ++encoder->counts->state_sets;
+    }
+}
+
+/**
+ * Draws one batch of a list pass, binding only what differs from the batch before.
+ *
+ * @param encoder The encoder, with a render pass open and the mesh bound.
+ * @param frame The frame.
+ * @param list The list pass.
+ * @param batch A batch of its mesh.
+ * @return False when the device refused the batch's pipeline.
+ */
+static bool draw_batch(PassEncoder *encoder, const FramePlan *frame, const ListPass *list, const R_Batch *batch) {
+    const R_Material *material = &list->desc->mesh.materials[batch->material_index];
+    Sys_GpuBatchPlan plan_of_batch;
+    SDL_GPUGraphicsPipeline *pipeline = batch_pipeline(list->desc, batch, frame->picture, &plan_of_batch);
+    if (!pipeline)
+        return false;
+    float uniforms[SYS_MATERIAL_FLOATS];
+    Sys_GpuMaterialUniforms(uniforms, list->desc, material, &plan_of_batch, list->lights, frame->picture);
+    /* A batch that repeats the last one's uniforms, pipeline, texture and sampler pushes and binds nothing,
+     * so a run of draws of one material costs the draw call alone. */
+    if (!encoder->have_uniforms || memcmp((const unsigned char *)encoder->bound_uniforms,
+                                          (const unsigned char *)uniforms, sizeof(uniforms)) != 0) {
+        SDL_PushGPUFragmentUniformData(encoder->buffer, 0, uniforms, sizeof(uniforms));
+        ++encoder->counts->uniform_pushes;
+        memcpy(encoder->bound_uniforms, uniforms, sizeof(uniforms));
+        encoder->have_uniforms = true;
+    }
+    const bool pipeline_changed = pipeline != encoder->bound_pipeline;
+    if (pipeline_changed) {
+        SDL_BindGPUGraphicsPipeline(encoder->pass, pipeline);
+        ++encoder->counts->pipeline_binds;
+        encoder->bound_pipeline = pipeline;
+    }
+    const BatchImages wanted_images = batch_images(list->desc, &plan_of_batch, list->lights, list->set);
+    if (pipeline_changed || memcmp(&wanted_images, &encoder->bound_images, sizeof wanted_images) != 0) {
+        bind_images(encoder->pass, &wanted_images);
+        ++encoder->counts->sampler_binds;
+        encoder->bound_images = wanted_images;
+    }
+    SDL_DrawGPUIndexedPrimitives(encoder->pass, batch->index_count, 1, batch->first_index, 0, 0);
+    return true;
+}
+
+/**
+ * Draws the mesh of a list pass.
+ *
+ * @param encoder The encoder, with a render pass open.
+ * @param frame The frame.
+ * @param p The list pass.
+ * @param list That pass, which has a mesh.
+ * @return NULL, or the stage that failed, with the render pass ended.
+ */
+static const char *draw_mesh(PassEncoder *encoder, const FramePlan *frame, size_t p, const ListPass *list) {
+    const R_Mesh *mesh = &list->desc->mesh;
+    encoder->counts->batches += (uint32_t)mesh->batch_count;
+    encoder->counts->upload_bytes +=
+        (uint64_t)mesh->vertex_count * sizeof(R_Vertex) + (uint64_t)mesh->index_count * sizeof(uint32_t);
+    bind_mesh(encoder->pass, frame->vertex_offsets[p], frame->index_offsets[p]);
+    for (size_t i = 0; i < mesh->batch_count; ++i)
+        if (!draw_batch(encoder, frame, list, &mesh->batches[i])) {
+            SDL_EndGPURenderPass(encoder->pass);
+            return "select material pipeline";
+        }
+    return NULL;
+}
+
+/**
+ * Draws one list pass, in the open render pass or in a new one when it asks for a clear.
+ *
+ * @param encoder The encoder.
+ * @param frame The frame.
+ * @param p The list pass.
+ * @return NULL, or the stage that failed.
+ */
+static const char *draw_list_pass(PassEncoder *encoder, const FramePlan *frame, size_t p) {
+    ListPass list = {.desc = &frame->passes[p]};
+    const bool in_world = frame->commands->world_width && p < frame->composite_at;
+    list.set = in_world ? &world : &full;
+    R_ResolvePassTarget(list.desc, p, list.set->width, list.set->height, &list.target);
+    if (!encoder->pass || list.target.clear_color || list.target.clear_depth) {
+        const char *failed = begin_group(encoder, frame, p, &list);
+        if (failed)
+            return failed;
+    }
+    apply_view(encoder, &list.target);
+    /* A lit pass: the light set it shares and how much of it shines on this pass. The weapon pass takes every light
+     * and the others the world lights. A pass that is not lit binds the same buffers and never reads them. */
+    list.lights = list.desc->lit && list.desc->has_mesh ? list.desc->lights : NULL;
+    apply_camera(encoder, frame, p, &list);
+    return list.desc->has_mesh ? draw_mesh(encoder, frame, p, &list) : NULL;
+}
+
+/**
+ * Finds the composite pass of a frame with a world size and makes the world targets that size.
+ *
+ * @param frame The frame. Receives where the composite pass is.
+ * @return NULL, or the stage that failed.
+ */
+static const char *prepare_world(FramePlan *frame) {
+    const R_CommandList *commands = frame->commands;
+    frame->composite_at = frame->pass_count;
+    if (!commands->world_width)
+        return NULL;
+    size_t at = 0;
+    while (at < frame->pass_count && !frame->passes[at].composite)
+        ++at;
+    frame->composite_at = at;
+    if (at == frame->pass_count)
+        return "a world size without a composite pass";
+    const bool resized = world.width != commands->world_width || world.height != commands->world_height;
+    const bool stale = resized || world.samples != target_msaa;
+    if (stale && !make_targets(&world, commands->world_width, commands->world_height, target_msaa))
+        return "make the world targets";
+    return NULL;
+}
+
+/**
+ * Grows the per pass arrays to a pass count. They live across frames, so a frame allocates nothing.
+ *
+ * @param pass_count The passes of the frame.
+ * @return NULL, or the stage that failed.
+ */
+static const char *reserve_pass_scratch(size_t pass_count) {
+    if (pass_count > SIZE_MAX / (5u * sizeof(uint32_t)))
+        return "pass count overflows";
+    if (pass_scratch_capacity >= pass_count)
+        return NULL;
+    size_t next = pass_scratch_capacity ? pass_scratch_capacity : 64u;
+    while (next < pass_count)
+        next *= 2u;
+    uint32_t *grown = (uint32_t *)SDL_realloc(pass_scratch, next * 5u * sizeof(uint32_t));
+    if (!grown)
+        return "allocate pass offsets";
+    pass_scratch = grown;
+    pass_scratch_capacity = next;
+    return NULL;
+}
+
+/**
+ * Uploads the meshes and the lighting of a frame and draws its shadows.
+ *
+ * @param buffer The command buffer.
+ * @param frame The frame. Receives its per pass arrays.
+ * @return NULL, or the stage that failed.
+ */
+static const char *upload_frame(SDL_GPUCommandBuffer *buffer, FramePlan *frame) {
+    const size_t pass_count = frame->pass_count;
+    const char *failed = reserve_pass_scratch(pass_count);
+    if (failed)
+        return failed;
+    uint32_t *offsets = pass_scratch;
+    memset(offsets, 0, pass_count * 4u * sizeof(uint32_t));
+    frame->vertex_offsets = offsets;
+    frame->index_offsets = offsets + pass_count;
+    frame->normal_lo = offsets + pass_count * 2;
+    frame->normal_hi = offsets + pass_count * 3;
+    frame->casters = offsets + pass_count * 4;
+    if (!upload_passes(buffer, frame->passes, pass_count, frame->vertex_offsets, frame->index_offsets))
+        return "upload mesh";
+    if (!upload_lighting(buffer, frame->passes, pass_count, frame->normal_lo, frame->normal_hi))
+        return "upload lighting";
+    const PassPlaces places = {.vertices = frame->vertex_offsets, .indices = frame->index_offsets};
+    if (!draw_shadows(buffer, frame->passes, pass_count, places, frame->casters, frame->commands->clock_passed))
+        return "draw shadows";
+    return NULL;
+}
+
+/**
+ * Records the uploads, the shadows and every list pass of a frame.
+ *
+ * @param buffer The command buffer.
+ * @param frame The frame.
+ * @param counts Receives what was set and bound.
+ * @return NULL, or the stage that failed.
+ */
+static const char *encode_frame(SDL_GPUCommandBuffer *buffer, FramePlan *frame, SysVideoFrame *counts) {
+    const char *failed = upload_frame(buffer, frame);
+    if (failed)
+        return failed;
+    /* One GPU render pass serves every list pass until one asks for a clear. Native lists make one pass per draw and only
+     * the first clears, so a frame is one GPU render pass, not one per draw. Viewport, scissor and the per pass uniforms
+     * are set for each list pass inside it. */
+    PassEncoder encoder = {.buffer = buffer, .counts = counts};
+    for (size_t p = 0; p < frame->pass_count; ++p) {
+        failed = draw_list_pass(&encoder, frame, p);
+        if (failed)
+            return failed;
+        Sys_CrashProgress();
+    }
+    if (encoder.pass)
+        SDL_EndGPURenderPass(encoder.pass);
+    return NULL;
+}
+
+/**
+ * Records the copy of the frame into a download buffer when a capture is armed, so reading it later never waits on the
+ * GPU.
+ *
+ * @param buffer The command buffer.
+ * @param width The frame's width.
+ * @param height Its height.
+ * @return The download buffer, or NULL when this frame is not captured.
+ */
+static SDL_GPUTransferBuffer *encode_capture(SDL_GPUCommandBuffer *buffer, uint32_t width, uint32_t height) {
+    if (!armed_request || armed_download)
+        return NULL;
+    armed_request = false;
+    const uint64_t bytes = (uint64_t)width * height * 4u;
+    if (bytes > UINT32_MAX)
+        return NULL;
+    const SDL_GPUTransferBufferCreateInfo download_info = {.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD,
+                                                           .size = (uint32_t)bytes};
+    SDL_GPUTransferBuffer *download = SDL_CreateGPUTransferBuffer(device, &download_info);
+    SDL_GPUCopyPass *copy = download ? SDL_BeginGPUCopyPass(buffer) : NULL;
+    if (copy) {
+        const SDL_GPUTextureRegion source = {.texture = full.color, .w = width, .h = height, .d = 1};
+        const SDL_GPUTextureTransferInfo dest = {
+            .transfer_buffer = download, .pixels_per_row = width, .rows_per_layer = height};
+        SDL_DownloadFromGPUTexture(copy, &source, &dest);
+        SDL_EndGPUCopyPass(copy);
+    } else if (download) {
+        SDL_ReleaseGPUTransferBuffer(device, download);
+        download = NULL;
+    }
+    return download;
+}
+
+/**
+ * Submits a drawn frame. A captured one keeps its fence for the read, any other hands it to the frame ring.
+ *
+ * @param buffer The command buffer.
+ * @param download The capture's download buffer, or NULL.
+ * @param width The frame's width.
+ * @param height Its height.
+ * @return True when submitted.
+ */
+static bool submit_frame(SDL_GPUCommandBuffer *buffer, SDL_GPUTransferBuffer *download, uint32_t width,
+                         uint32_t height) {
+    if (!download) {
+        SDL_GPUFence *frame_fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
+        const bool submitted = frame_fence != NULL;
+        sys_frame_ring_end(&offscreen_ring, frame_fence);
+        return submitted;
+    }
+    armed_fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
+    const bool submitted = armed_fence != NULL;
+    if (submitted) {
+        armed_download = download;
+        armed_width = width;
+        armed_height = height;
+    } else {
+        SDL_ReleaseGPUTransferBuffer(device, download);
+    }
+    sys_frame_ring_end(&offscreen_ring, NULL); /* the capture owns this frame's fence */
+    return submitted;
+}
+
+/* When a frame reached each of its stages, in nanoseconds. */
+typedef struct FrameTimes {
+    uint64_t start, waited, acquired, encoded;
+} FrameTimes;
+
+/**
+ * Keeps the stats of a submitted frame, adds it to the window report and names a slow one.
+ *
+ * @param commands The frame.
+ * @param times When it reached its stages.
+ * @param counts What was set and bound. Receives the rest of the frame's numbers.
+ */
+static void record_frame(const R_CommandList *commands, const FrameTimes *times, SysVideoFrame *counts) {
+    R_ComputeStats(commands, &last_stats);
+    const uint64_t end_ns = Sys_Nanoseconds();
+    last_stats.frame_us = end_ns >= times->start ? (end_ns - times->start) / 1000u : 0u;
+    has_stats = true;
+    ++frames_drawn;
+    /* A frame with no pass is drawn as one. */
+    const size_t pass_count = commands->pass_count ? commands->pass_count : 1;
+    const uint64_t targets_ns = times->acquired;
+    counts->passes = (uint32_t)pass_count;
+    counts->triangles = last_stats.triangle_count;
+    counts->ring_ns = times->waited - times->start;
+    counts->acquire_ns = times->acquired - times->waited;
+    counts->targets_ns = targets_ns - times->acquired;
+    counts->encode_ns = times->encoded - targets_ns;
+    counts->submit_ns = end_ns - times->encoded;
+    sys_video_window_frame(&video_window, end_ns, counts);
+    video_window_log(end_ns);
+    /* A frame that takes over a second names the stage that took it, so a driver that compiles or stalls inside one
+     * call is told from a frame that is only large. */
+    if (end_ns - times->start >= (uint64_t)1000 * 1000000u) {
+        char note[256];
+        if (snprintf(note, sizeof note,
+                     "video: slow frame %llu ms: ring wait %llu, encode %llu, submit %llu, %zu passes, %ux%u",
+                     (unsigned long long)((end_ns - times->start) / 1000000u),
+                     (unsigned long long)((times->waited - times->start) / 1000000u),
+                     (unsigned long long)((times->encoded - targets_ns) / 1000000u),
+                     (unsigned long long)((end_ns - times->encoded) / 1000000u), pass_count, full.width,
+                     full.height) > 0)
+            Sys_Log(note);
+    }
+}
+
+/**
  * Draws the frame into the target.
  *
  * @param commands The frame, validated by the caller.
  * @return True when the frame was submitted, or skipped for the prewarm.
  */
 static bool gpu_draw(const R_CommandList *commands) {
-    const uint64_t start_ns = Sys_Nanoseconds();
+    FrameTimes times = {.start = Sys_Nanoseconds()};
     R_Pass clear_pass;
     const R_Pass *passes = commands->passes;
     size_t pass_count = commands->pass_count;
@@ -1732,7 +2375,7 @@ static bool gpu_draw(const R_CommandList *commands) {
     if (!sys_frame_ring_begin(&offscreen_ring, &offscreen_ring_ops))
         return Sys_VideoFail("wait for the frame in flight");
     Sys_CrashProgress();
-    const uint64_t waited_ns = Sys_Nanoseconds();
+    times.waited = Sys_Nanoseconds();
     SysVideoFrame frame_counts = {0};
     const Sys_GpuPicture picture = {.noise_seed = (float)(Sys_NoiseSeed()),
                                     .brightness = sys_brightness,
@@ -1750,274 +2393,67 @@ static bool gpu_draw(const R_CommandList *commands) {
     if (!Sys_TextureUploadsRecord(&texture_uploads, buffer))
         return submit_after_acquire_failed(buffer, "upload textures");
     const uint32_t width = full.width, height = full.height;
-    size_t composite_at = pass_count;
-    if (commands->world_width) {
-        for (composite_at = 0; composite_at < pass_count && !passes[composite_at].composite; ++composite_at) {
-        }
-        if (composite_at == pass_count)
-            return submit_after_acquire_failed(buffer, "a world size without a composite pass");
-        if ((world.width != commands->world_width || world.height != commands->world_height ||
-             world.samples != target_msaa) &&
-            !make_targets(&world, commands->world_width, commands->world_height, target_msaa))
-            return submit_after_acquire_failed(buffer, "make the world targets");
-    }
-    const uint64_t acquired_ns = Sys_Nanoseconds();
-    const uint64_t targets_ns = acquired_ns;
+    FramePlan frame = {.commands = commands, .passes = passes, .pass_count = pass_count, .picture = &picture};
+    const char *failed = prepare_world(&frame);
+    if (failed)
+        return submit_after_acquire_failed(buffer, failed);
+    times.acquired = Sys_Nanoseconds();
     Sys_VideoStageSet("encode passes");
-    /* The pass arrays live across frames and grow, so a frame allocates nothing. */
-    if (pass_count > SIZE_MAX / (5u * sizeof(uint32_t)))
-        return submit_after_acquire_failed(buffer, "pass count overflows");
-    if (pass_scratch_capacity < pass_count) {
-        size_t next = pass_scratch_capacity ? pass_scratch_capacity : 64u;
-        while (next < pass_count)
-            next *= 2u;
-        uint32_t *grown = (uint32_t *)SDL_realloc(pass_scratch, next * 5u * sizeof(uint32_t));
-        if (!grown)
-            return submit_after_acquire_failed(buffer, "allocate pass offsets");
-        pass_scratch = grown;
-        pass_scratch_capacity = next;
-    }
-    uint32_t *offsets = pass_scratch;
-    memset(offsets, 0, pass_count * 4u * sizeof(uint32_t));
-    uint32_t *vertex_offsets = offsets;
-    uint32_t *index_offsets = offsets + pass_count;
-    uint32_t *normal_lo = offsets + pass_count * 2;
-    uint32_t *normal_hi = offsets + pass_count * 3;
-    uint32_t *casters = offsets + pass_count * 4;
-    if (!upload_passes(buffer, passes, pass_count, vertex_offsets, index_offsets))
-        return submit_after_acquire_failed(buffer, "upload mesh");
-    if (!upload_lighting(buffer, passes, pass_count, normal_lo, normal_hi))
-        return submit_after_acquire_failed(buffer, "upload lighting");
-    const PassPlaces places = {.vertices = vertex_offsets, .indices = index_offsets};
-    if (!draw_shadows(buffer, passes, pass_count, places, casters, commands->clock_passed))
-        return submit_after_acquire_failed(buffer, "draw shadows");
-    /* One GPU render pass serves every list pass until one asks for a clear. Native lists make one pass per draw and only
-     * the first clears, so a frame is one GPU render pass, not one per draw. Viewport, scissor and the per pass uniforms
-     * are set for each list pass inside it. */
-    SDL_GPURenderPass *pass = NULL;
-    size_t group_end = 0;
-    SDL_GPUGraphicsPipeline *bound_pipeline = NULL;
-    BatchImages bound_images = {0};
-    float bound_uniforms[SYS_MATERIAL_FLOATS];
-    bool have_uniforms = false;
-    /* The pass state set last: a list pass that repeats it sets nothing. */
-    SDL_GPUViewport set_viewport = {0};
-    SDL_Rect set_scissor = {0};
-    uint32_t set_camera[40] = {0}; /* the bits of the camera block, so a repeat is told exactly */
-    bool have_viewport = false, have_scissor = false, have_camera = false, have_storage = false;
-    for (size_t p = 0; p < pass_count; ++p) {
-        const R_Pass *p_desc = &passes[p];
-        const bool in_world = commands->world_width && p < composite_at;
-        GpuTargets *set = in_world ? &world : &full;
-        /* The passes of one set of targets: the world's end at the composite pass. */
-        const size_t set_end = in_world ? composite_at : pass_count;
-        R_PassTarget plan;
-        R_ResolvePassTarget(p_desc, p, set->width, set->height, &plan);
-        const bool clear_color = plan.clear_color;
-        const bool clear_depth = plan.clear_depth;
-        if (!pass || clear_color || clear_depth) {
-            if (pass) {
-                SDL_EndGPURenderPass(pass);
-                pass = NULL;
-            }
-            group_end = p + 1;
-            while (group_end < set_end && (passes[group_end].clear_flags & (uint32_t)R_CLEAR_ALL) == 0)
-                ++group_end;
-            bound_pipeline = NULL;
-            bound_images = (BatchImages){0};
-            have_uniforms = false;
-            have_viewport = have_scissor = have_storage = false;
-            if (clear_depth && !draw_scene_depth(buffer, passes, p, Sys_GpuSceneEnd(passes, p, set_end), set, places,
-                                                 commands->clock_passed))
-                return submit_after_acquire_failed(buffer, "draw the scene depth");
-            have_camera = false; /* the scene depth has a vertex block of its own */
-            /* With MSAA the passes draw into the multisampled texture and resolve into full.color. A later pass loads
-             * the multisampled samples back, so every pass but the last stores them as well as resolving. */
-            const bool multisampled = set->msaa != NULL;
-            SDL_GPUStoreOp color_store = SDL_GPU_STOREOP_STORE;
-            if (multisampled)
-                color_store = group_end < set_end ? SDL_GPU_STOREOP_RESOLVE_AND_STORE : SDL_GPU_STOREOP_RESOLVE;
-            const SDL_GPULoadOp color_load = clear_color ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
-            const SDL_GPULoadOp depth_load = clear_depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
-            SDL_GPUTexture *color_texture = multisampled ? set->msaa : set->color;
-            const SDL_GPUColorTargetInfo color = {
-                .texture = color_texture,
-                .resolve_texture = multisampled ? set->color : NULL,
-                .clear_color = {.r = plan.color[0] * sys_brightness,
-                                .g = plan.color[1] * sys_brightness,
-                                .b = plan.color[2] * sys_brightness,
-                                .a = plan.color[3]},
-                .load_op = color_load,
-                .store_op = color_store};
-            const SDL_GPUDepthStencilTargetInfo depth = {
-                .texture = set->depth,
-                .clear_depth = p_desc->clear_depth,
-                .load_op = depth_load,
-                .store_op = group_end < set_end ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE,
-                .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
-                .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE};
-            pass = SDL_BeginGPURenderPass(buffer, &color, 1, &depth);
-            if (!pass)
-                return submit_after_acquire_failed(buffer, "begin GPU render pass");
-        }
-        const SDL_GPUViewport vp = {.x = plan.viewport_x,
-                                    .y = plan.viewport_y,
-                                    .w = plan.viewport_w,
-                                    .h = plan.viewport_h,
-                                    .min_depth = plan.min_depth,
-                                    .max_depth = plan.max_depth};
-        if (!have_viewport || !same_viewport(&vp, &set_viewport)) {
-            SDL_SetGPUViewport(pass, &vp);
-            set_viewport = vp;
-            have_viewport = true;
-            ++frame_counts.state_sets;
-        }
-        const SDL_Rect sc = {.x = plan.scissor_x, .y = plan.scissor_y, .w = (int)plan.scissor_w, .h = (int)plan.scissor_h};
-        if (!have_scissor || sc.x != set_scissor.x || sc.y != set_scissor.y || sc.w != set_scissor.w ||
-            sc.h != set_scissor.h) {
-            SDL_SetGPUScissor(pass, &sc);
-            set_scissor = sc;
-            have_scissor = true;
-            ++frame_counts.state_sets;
-        }
-        /* A lit pass: the light set it shares and how much of it shines on this pass. The weapon pass takes every light
-         * and the others the world lights. A pass that is not lit binds the same buffers and never reads them. */
-        const R_LightSet *light_set = p_desc->lit && p_desc->has_mesh ? p_desc->lights : NULL;
-        float camera_uniforms[SYS_CAMERA_FLOATS];
-        Sys_GpuCameraUniforms(camera_uniforms, p_desc, light_set);
-        camera_uniforms[37] = (float)normal_lo[p];
-        camera_uniforms[38] = (float)normal_hi[p];
-        /* Pushed uniforms stay with the command buffer, so a new render pass keeps them. Bindings do not. */
-        uint32_t camera_bits[SYS_CAMERA_FLOATS];
-        _Static_assert(sizeof(camera_bits) == sizeof(camera_uniforms), "one word for each camera float");
-        memcpy(camera_bits, camera_uniforms, sizeof(camera_bits));
-        if (!have_camera || memcmp(set_camera, camera_bits, sizeof(camera_bits)) != 0) {
-            SDL_PushGPUVertexUniformData(buffer, 0, camera_uniforms, sizeof(camera_uniforms));
-            memcpy(set_camera, camera_bits, sizeof(camera_bits));
-            have_camera = true;
-            ++frame_counts.uniform_pushes;
-        }
-        if (!have_storage) {
-            SDL_BindGPUVertexStorageBuffers(pass, 0, &normal_buffer, 1);
-            SDL_GPUBuffer *const light_bindings[2] = {light_buffer, tile_buffer};
-            SDL_BindGPUFragmentStorageBuffers(pass, 0, light_bindings, 2);
-            have_storage = true;
-            ++frame_counts.state_sets;
-        }
-        if (p_desc->has_mesh) {
-            const R_Mesh *mesh = &p_desc->mesh;
-            frame_counts.batches += (uint32_t)mesh->batch_count;
-            frame_counts.upload_bytes +=
-                (uint64_t)mesh->vertex_count * sizeof(R_Vertex) + (uint64_t)mesh->index_count * sizeof(uint32_t);
-            bind_mesh(pass, vertex_offsets[p], index_offsets[p]);
-            for (size_t i = 0; i < mesh->batch_count; ++i) {
-                const R_Batch *batch = &mesh->batches[i];
-                const R_Material *material = &mesh->materials[batch->material_index];
-                Sys_GpuBatchPlan plan_of_batch;
-                SDL_GPUGraphicsPipeline *pipeline = batch_pipeline(p_desc, batch, &picture, &plan_of_batch);
-                if (!pipeline) {
-                    SDL_EndGPURenderPass(pass);
-                    return submit_after_acquire_failed(buffer, "select material pipeline");
-                }
-                float uniforms[SYS_MATERIAL_FLOATS];
-                Sys_GpuMaterialUniforms(uniforms, p_desc, material, &plan_of_batch, light_set, &picture);
-                /* A batch that repeats the last one's uniforms, pipeline, texture and sampler pushes and binds nothing,
-                 * so a run of draws of one material costs the draw call alone. */
-                if (!have_uniforms || memcmp((const unsigned char *)bound_uniforms, (const unsigned char *)uniforms, sizeof(uniforms)) != 0) {
-                    SDL_PushGPUFragmentUniformData(buffer, 0, uniforms, sizeof(uniforms));
-                    ++frame_counts.uniform_pushes;
-                    memcpy(bound_uniforms, uniforms, sizeof(uniforms));
-                    have_uniforms = true;
-                }
-                const bool pipeline_changed = pipeline != bound_pipeline;
-                if (pipeline_changed) {
-                    SDL_BindGPUGraphicsPipeline(pass, pipeline);
-                    ++frame_counts.pipeline_binds;
-                    bound_pipeline = pipeline;
-                }
-                const BatchImages wanted_images = batch_images(p_desc, &plan_of_batch, light_set, set);
-                if (pipeline_changed || memcmp(&wanted_images, &bound_images, sizeof wanted_images) != 0) {
-                    bind_images(pass, &wanted_images);
-                    ++frame_counts.sampler_binds;
-                    bound_images = wanted_images;
-                }
-                SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, batch->first_index, 0, 0);
-            }
-        }
-        Sys_CrashProgress();
-    }
-    if (pass)
-        SDL_EndGPURenderPass(pass);
-    /* An armed capture copies the frame inside this command buffer, so reading it later never waits on the GPU. */
-    SDL_GPUTransferBuffer *arm_download = NULL;
-    if (armed_request && !armed_download) {
-        const uint64_t bytes = (uint64_t)width * height * 4u;
-        if (bytes <= UINT32_MAX) {
-            const SDL_GPUTransferBufferCreateInfo download_info = {.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD,
-                                                                   .size = (uint32_t)bytes};
-            arm_download = SDL_CreateGPUTransferBuffer(device, &download_info);
-            SDL_GPUCopyPass *copy = arm_download ? SDL_BeginGPUCopyPass(buffer) : NULL;
-            if (copy) {
-                const SDL_GPUTextureRegion source = {.texture = full.color, .w = width, .h = height, .d = 1};
-                const SDL_GPUTextureTransferInfo dest = {
-                    .transfer_buffer = arm_download, .pixels_per_row = width, .rows_per_layer = height};
-                SDL_DownloadFromGPUTexture(copy, &source, &dest);
-                SDL_EndGPUCopyPass(copy);
-            } else if (arm_download) {
-                SDL_ReleaseGPUTransferBuffer(device, arm_download);
-                arm_download = NULL;
-            }
-        }
-        armed_request = false;
-    }
-    const uint64_t encoded_ns = Sys_Nanoseconds();
+    failed = encode_frame(buffer, &frame, &frame_counts);
+    if (failed)
+        return submit_after_acquire_failed(buffer, failed);
+    SDL_GPUTransferBuffer *arm_download = encode_capture(buffer, width, height);
+    times.encoded = Sys_Nanoseconds();
     Sys_VideoStageSet("submit");
-    bool submitted;
-    if (arm_download) {
-        armed_fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
-        submitted = armed_fence != NULL;
-        if (submitted) {
-            armed_download = arm_download;
-            armed_width = width;
-            armed_height = height;
-        } else {
-            SDL_ReleaseGPUTransferBuffer(device, arm_download);
-        }
-        sys_frame_ring_end(&offscreen_ring, NULL); /* the capture owns this frame's fence */
-    } else {
-        SDL_GPUFence *frame_fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
-        submitted = frame_fence != NULL;
-        sys_frame_ring_end(&offscreen_ring, frame_fence);
-    }
-    if (!submitted)
+    if (!submit_frame(buffer, arm_download, width, height))
         return Sys_VideoFail("submit rendered GPU frame");
-    R_ComputeStats(commands, &last_stats);
-    const uint64_t end_ns = Sys_Nanoseconds();
-    last_stats.frame_us = end_ns >= start_ns ? (end_ns - start_ns) / 1000u : 0u;
-    has_stats = true;
-    ++frames_drawn;
-    frame_counts.passes = (uint32_t)pass_count;
-    frame_counts.triangles = last_stats.triangle_count;
-    frame_counts.ring_ns = waited_ns - start_ns;
-    frame_counts.acquire_ns = acquired_ns - waited_ns;
-    frame_counts.targets_ns = targets_ns - acquired_ns;
-    frame_counts.encode_ns = encoded_ns - targets_ns;
-    frame_counts.submit_ns = end_ns - encoded_ns;
-    sys_video_window_frame(&video_window, end_ns, &frame_counts);
-    video_window_log(end_ns);
-    /* A frame that takes over a second names the stage that took it, so a driver that compiles or stalls inside one
-     * call is told from a frame that is only large. */
-    if (end_ns - start_ns >= (uint64_t)1000 * 1000000u) {
-        char note[256];
-        if (snprintf(note, sizeof note,
-                     "video: slow frame %llu ms: ring wait %llu, encode %llu, submit %llu, %zu passes, %ux%u",
-                     (unsigned long long)((end_ns - start_ns) / 1000000u),
-                     (unsigned long long)((waited_ns - start_ns) / 1000000u),
-                     (unsigned long long)((encoded_ns - targets_ns) / 1000000u),
-                     (unsigned long long)((end_ns - encoded_ns) / 1000000u), pass_count, width, height) > 0)
-            Sys_Log(note);
-    }
+    record_frame(commands, &times, &frame_counts);
     return true;
+}
+
+/**
+ * Copies the whole full target into a download buffer in a submit of its own.
+ *
+ * @param download The download buffer, large enough for the target.
+ * @return The submit's fence, or NULL when nothing was submitted.
+ */
+static SDL_GPUFence *submit_download(SDL_GPUTransferBuffer *download) {
+    SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
+    if (!buffer)
+        return NULL;
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
+    if (!copy) {
+        (void)SDL_CancelGPUCommandBuffer(buffer);
+        return NULL;
+    }
+    const SDL_GPUTextureRegion source = {.texture = full.color, .w = full.width, .h = full.height, .d = 1};
+    const SDL_GPUTextureTransferInfo dest = {
+        .transfer_buffer = download, .pixels_per_row = full.width, .rows_per_layer = full.height};
+    SDL_DownloadFromGPUTexture(copy, &source, &dest);
+    SDL_EndGPUCopyPass(copy);
+    return SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
+}
+
+/**
+ * Turns the RGBA pixels of a finished download into tightly packed RGB, in memory the caller frees with SDL_free.
+ *
+ * @param download The download buffer.
+ * @param pixels Its pixel count.
+ * @param out_rgb Receives the pixels, untouched on failure.
+ * @return True when read.
+ */
+static bool read_rgb(SDL_GPUTransferBuffer *download, size_t pixels, unsigned char **out_rgb) {
+    const unsigned char *rgba = SDL_MapGPUTransferBuffer(device, download, false);
+    if (!rgba)
+        return false;
+    unsigned char *rgb = SDL_malloc(pixels * 3u);
+    if (rgb) {
+        for (size_t i = 0; i < pixels; ++i)
+            memcpy(rgb + i * 3u, rgba + i * 4u, 3u);
+        *out_rgb = rgb;
+    }
+    SDL_UnmapGPUTransferBuffer(device, download);
+    return rgb != NULL;
 }
 
 /**
@@ -2030,7 +2466,9 @@ static bool gpu_draw(const R_CommandList *commands) {
  * @return True when read.
  */
 static bool gpu_read_pixels(unsigned char **out_rgb, uint32_t *out_w, uint32_t *out_h) {
-    if (!device || !full.color || !out_rgb || !out_w || !out_h)
+    const bool no_target = !device || !full.color;
+    const bool no_out = !out_rgb || !out_w || !out_h;
+    if (no_target || no_out)
         return false;
     const size_t pixels = (size_t)full.width * full.height;
     if (!pixels || pixels > UINT32_MAX / 4u)
@@ -2040,41 +2478,12 @@ static bool gpu_read_pixels(unsigned char **out_rgb, uint32_t *out_w, uint32_t *
     SDL_GPUTransferBuffer *download = SDL_CreateGPUTransferBuffer(device, &info);
     if (!download)
         return false;
-    SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
-    if (!buffer) {
-        SDL_ReleaseGPUTransferBuffer(device, download);
-        return false;
-    }
-    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
-    if (!copy) {
-        (void)SDL_CancelGPUCommandBuffer(buffer);
-        SDL_ReleaseGPUTransferBuffer(device, download);
-        return false;
-    }
-    const SDL_GPUTextureRegion source = {.texture = full.color, .w = full.width, .h = full.height, .d = 1};
-    const SDL_GPUTextureTransferInfo dest = {
-        .transfer_buffer = download, .pixels_per_row = full.width, .rows_per_layer = full.height};
-    SDL_DownloadFromGPUTexture(copy, &source, &dest);
-    SDL_EndGPUCopyPass(copy);
-    SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
-    bool ok = fence && SDL_WaitForGPUFences(device, true, &fence, 1);
+    SDL_GPUFence *fence = submit_download(download);
+    const bool finished = fence && SDL_WaitForGPUFences(device, true, &fence, 1);
+    const bool ok = finished && read_rgb(download, pixels, out_rgb);
     if (ok) {
-        const unsigned char *rgba = SDL_MapGPUTransferBuffer(device, download, false);
-        if (!rgba) {
-            ok = false;
-        } else {
-            unsigned char *rgb = SDL_malloc(pixels * 3u);
-            if (!rgb) {
-                ok = false;
-            } else {
-                for (size_t i = 0; i < pixels; ++i)
-                    memcpy(rgb + i * 3u, rgba + i * 4u, 3u);
-                *out_rgb = rgb;
-                *out_w = full.width;
-                *out_h = full.height;
-            }
-            SDL_UnmapGPUTransferBuffer(device, download);
-        }
+        *out_w = full.width;
+        *out_h = full.height;
     }
     if (fence)
         SDL_ReleaseGPUFence(device, fence);
@@ -2103,7 +2512,9 @@ static SDL_GPUPresentMode gpu_present_mode(Sys_PresentMode mode) {
  * @return True when supported.
  */
 static bool gpu_present_supported(Sys_PresentMode mode) {
-    if (mode > SYS_PRESENT_IMMEDIATE || !device || !claimed || !window)
+    const bool out_of_reach = mode > SYS_PRESENT_IMMEDIATE || !device;
+    const bool unshown = !claimed || !window;
+    if (out_of_reach || unshown)
         return false;
     const SDL_DisplayID display = SDL_GetDisplayForWindow(window);
     if (!present_modes_read || display != present_modes_display) {
@@ -2113,6 +2524,40 @@ static bool gpu_present_supported(Sys_PresentMode mode) {
         present_modes_read = true;
     }
     return present_modes[mode];
+}
+
+/**
+ * Records the blit of the full target onto a swapchain image. The target keeps its aspect: a swapchain of another aspect
+ * gets bars cleared to black, never a stretch.
+ *
+ * @param buffer The command buffer that holds the image. Cancelled on failure.
+ * @param swapchain The image.
+ * @param width Its width.
+ * @param height Its height.
+ * @return True when recorded.
+ */
+static bool blit_target(SDL_GPUCommandBuffer *buffer, SDL_GPUTexture *swapchain, uint32_t width, uint32_t height) {
+    Sys_PresentRect fit;
+    int window_w = 0, window_h = 0;
+    const bool measured = SDL_GetWindowSizeInPixels(window, &window_w, &window_h);
+    const bool empty = window_w < 1 || window_h < 1;
+    if (!measured || empty ||
+        !Sys_PresentInto(full.width, full.height, (uint32_t)window_w, (uint32_t)window_h, width, height, &fit)) {
+        (void)SDL_CancelGPUCommandBuffer(buffer);
+        return Sys_VideoFail("fit the target to the swapchain of an empty size");
+    }
+    const bool whole = fit.width == width && fit.height == height;
+    const bool exact_size = full.width == fit.width && full.height == fit.height;
+    const SDL_GPUFilter filter =
+        Sys_ScaleLinear(exact_size, sys_world_smooth) ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST;
+    const SDL_GPUBlitInfo blit = {
+        .source = {.texture = full.color, .w = full.width, .h = full.height},
+        .destination = {.texture = swapchain, .x = fit.x, .y = fit.y, .w = fit.width, .h = fit.height},
+        .load_op = whole ? SDL_GPU_LOADOP_DONT_CARE : SDL_GPU_LOADOP_CLEAR,
+        .clear_color = {0.0f, 0.0f, 0.0f, 1.0f},
+        .filter = filter};
+    SDL_BlitGPUTexture(buffer, &blit);
+    return true;
 }
 
 /**
@@ -2146,27 +2591,8 @@ static bool gpu_present(Sys_PresentMode mode) {
     Sys_CrashProgress();
     if (!swapchain && Sys_VideoPrewarming())
         Sys_VideoFrameSkipped();
-    if (swapchain) {
-        /* The target keeps its aspect: a swapchain of another aspect gets bars cleared to black, never a stretch. */
-        Sys_PresentRect fit;
-        int window_w = 0, window_h = 0;
-        if (!SDL_GetWindowSizeInPixels(window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
-            !Sys_PresentInto(full.width, full.height, (uint32_t)window_w, (uint32_t)window_h, width, height, &fit)) {
-            (void)SDL_CancelGPUCommandBuffer(buffer);
-            return Sys_VideoFail("fit the target to the swapchain of an empty size");
-        }
-        const bool whole = fit.width == width && fit.height == height;
-        const bool exact_size = full.width == fit.width && full.height == fit.height;
-        const SDL_GPUFilter filter = Sys_ScaleLinear(exact_size, sys_world_smooth) ? SDL_GPU_FILTER_LINEAR
-                                                                                  : SDL_GPU_FILTER_NEAREST;
-        const SDL_GPUBlitInfo blit = {
-            .source = {.texture = full.color, .w = full.width, .h = full.height},
-            .destination = {.texture = swapchain, .x = fit.x, .y = fit.y, .w = fit.width, .h = fit.height},
-            .load_op = whole ? SDL_GPU_LOADOP_DONT_CARE : SDL_GPU_LOADOP_CLEAR,
-            .clear_color = {0.0f, 0.0f, 0.0f, 1.0f},
-            .filter = filter};
-        SDL_BlitGPUTexture(buffer, &blit);
-    }
+    if (swapchain && !blit_target(buffer, swapchain, width, height))
+        return false;
     if (!SDL_SubmitGPUCommandBuffer(buffer))
         return Sys_VideoFail("submit present");
     const uint64_t present_end_ns = Sys_Nanoseconds();
@@ -2203,7 +2629,9 @@ static bool gpu_draws_lights(void) { return true; }
  * @return True when set.
  */
 static bool gpu_frames_in_flight(uint32_t frames) {
-    if (frames < 1 || frames > 3 || !device || !claimed)
+    const bool out_of_range = frames < 1 || frames > 3;
+    const bool no_swapchain = !device || !claimed;
+    if (out_of_range || no_swapchain)
         return false;
     return SDL_SetGPUAllowedFramesInFlight(device, frames);
 }
@@ -2244,10 +2672,10 @@ static void gpu_wait_idle(void) {
  */
 static bool gpu_select(const char *renderer, const char *adapter, char *error, size_t size) {
     (void)adapter; /* SDL_GPU 3.2 takes no adapter, so the caller checks the opened device against it. */
+    const bool wants_vulkan = !strcmp(renderer, "vulkan") || !strcmp(renderer, "software");
     if (!strcmp(renderer, "auto")) {
         selected_driver[0] = '\0';
-    } else if (shader_format == spirv_format &&
-               (!strcmp(renderer, "vulkan") || !strcmp(renderer, "software"))) {
+    } else if (shader_format == spirv_format && wants_vulkan) {
         SDL_strlcpy(selected_driver, "vulkan", sizeof selected_driver);
     } else {
         if (snprintf(error, size, "the %s renderer does not exist in the SDL_GPU backend of this build", renderer) < 0)
@@ -2288,22 +2716,15 @@ static bool gpu_capture_pending(void) {
  * @return True when read.
  */
 static bool gpu_read_armed(unsigned char **out_rgb, uint32_t *out_w, uint32_t *out_h) {
-    if (!out_rgb || !out_w || !out_h || !armed_download || !armed_fence || !SDL_QueryGPUFence(device, armed_fence))
+    const bool no_out = !out_rgb || !out_w || !out_h;
+    const bool unarmed = !armed_download || !armed_fence;
+    if (no_out || unarmed || !SDL_QueryGPUFence(device, armed_fence))
         return false;
-    const size_t pixels = (size_t)armed_width * armed_height;
-    bool ok = false;
-    const unsigned char *rgba = SDL_MapGPUTransferBuffer(device, armed_download, false);
-    unsigned char *rgb = rgba ? SDL_malloc(pixels * 3u) : NULL;
-    if (rgb) {
-        for (size_t i = 0; i < pixels; ++i)
-            memcpy(rgb + i * 3u, rgba + i * 4u, 3u);
-        *out_rgb = rgb;
+    const bool ok = read_rgb(armed_download, (size_t)armed_width * armed_height, out_rgb);
+    if (ok) {
         *out_w = armed_width;
         *out_h = armed_height;
-        ok = true;
     }
-    if (rgba)
-        SDL_UnmapGPUTransferBuffer(device, armed_download);
     SDL_ReleaseGPUFence(device, armed_fence);
     SDL_ReleaseGPUTransferBuffer(device, armed_download);
     armed_fence = NULL;
@@ -2365,67 +2786,94 @@ static void close_report(void) {
 }
 
 /**
- * Releases every GPU object and the device, and forgets every setting of the video path it held.
+ * Releases a transfer buffer that exists.
+ *
+ * @param transfer The buffer, or NULL.
  */
-static void gpu_close(void) {
-    if (device) {
-        if (armed_fence)
-            SDL_ReleaseGPUFence(device, armed_fence);
-        if (armed_download)
-            SDL_ReleaseGPUTransferBuffer(device, armed_download);
-        sys_frame_ring_clear(&offscreen_ring, &offscreen_ring_ops);
-        (void)SDL_WaitForGPUIdle(device);
-        close_report();
-        Sys_TextureUploadsClear(&texture_uploads, device);
-        release_resources(&resources);
-        if (vertex_transfer)
-            SDL_ReleaseGPUTransferBuffer(device, vertex_transfer);
-        if (index_transfer)
-            SDL_ReleaseGPUTransferBuffer(device, index_transfer);
-        if (vertex_buffer)
-            SDL_ReleaseGPUBuffer(device, vertex_buffer);
-        if (index_buffer)
-            SDL_ReleaseGPUBuffer(device, index_buffer);
-        if (normal_transfer)
-            SDL_ReleaseGPUTransferBuffer(device, normal_transfer);
-        if (light_transfer)
-            SDL_ReleaseGPUTransferBuffer(device, light_transfer);
-        if (tile_transfer)
-            SDL_ReleaseGPUTransferBuffer(device, tile_transfer);
-        if (normal_buffer)
-            SDL_ReleaseGPUBuffer(device, normal_buffer);
-        if (light_buffer)
-            SDL_ReleaseGPUBuffer(device, light_buffer);
-        if (tile_buffer)
-            SDL_ReleaseGPUBuffer(device, tile_buffer);
-        release_targets(&full);
-        release_targets(&world);
-        if (default_white)
-            SDL_ReleaseGPUTexture(device, default_white);
-        release_pipelines();
-        for (size_t cull = 0; cull < SYS_PIPELINE_CULL_MODES; ++cull)
-            if (depth_pipelines[cull])
-                SDL_ReleaseGPUGraphicsPipeline(device, depth_pipelines[cull]);
-        if (shadow_atlas)
-            SDL_ReleaseGPUTexture(device, shadow_atlas);
-        if (run_once_buffer)
-            SDL_ReleaseGPUBuffer(device, run_once_buffer);
-        if (vertex_shader)
-            SDL_ReleaseGPUShader(device, vertex_shader);
-        for (size_t v = 0; v < FRAG_VARIANTS; ++v)
-            if (fragment_shaders[v])
-                SDL_ReleaseGPUShader(device, fragment_shaders[v]);
-        for (size_t u = 0; u < 3; ++u)
-            for (size_t v = 0; v < 3; ++v)
-                for (size_t filter = 0; filter < 2; ++filter)
-                    if (samplers[u][v][filter])
-                        SDL_ReleaseGPUSampler(device, samplers[u][v][filter]);
-        if (claimed)
-            SDL_ReleaseWindowFromGPUDevice(device, window);
-        SDL_DestroyGPUDevice(device);
-    } else {
-        release_resources(&resources);
-    }
+static void release_transfer(SDL_GPUTransferBuffer *transfer) {
+    if (transfer)
+        SDL_ReleaseGPUTransferBuffer(device, transfer);
+}
+
+/**
+ * Releases a GPU buffer that exists.
+ *
+ * @param buffer The buffer, or NULL.
+ */
+static void release_buffer(SDL_GPUBuffer *buffer) {
+    if (buffer)
+        SDL_ReleaseGPUBuffer(device, buffer);
+}
+
+/**
+ * Releases the mesh and lighting buffers and their transfer buffers.
+ */
+static void release_frame_buffers(void) {
+    release_transfer(vertex_transfer);
+    release_transfer(index_transfer);
+    release_buffer(vertex_buffer);
+    release_buffer(index_buffer);
+    release_transfer(normal_transfer);
+    release_transfer(light_transfer);
+    release_transfer(tile_transfer);
+    release_buffer(normal_buffer);
+    release_buffer(light_buffer);
+    release_buffer(tile_buffer);
+}
+
+/**
+ * Releases every pipeline, the shadow atlas and the first run buffer.
+ */
+static void release_drawing_objects(void) {
+    release_pipelines();
+    for (size_t cull = 0; cull < SYS_PIPELINE_CULL_MODES; ++cull)
+        if (depth_pipelines[cull])
+            SDL_ReleaseGPUGraphicsPipeline(device, depth_pipelines[cull]);
+    if (shadow_atlas)
+        SDL_ReleaseGPUTexture(device, shadow_atlas);
+    release_buffer(run_once_buffer);
+}
+
+/**
+ * Releases every sampler.
+ */
+static void release_samplers(void) {
+    for (size_t u = 0; u < 3; ++u)
+        for (size_t v = 0; v < 3; ++v)
+            for (size_t filter = 0; filter < 2; ++filter)
+                if (samplers[u][v][filter])
+                    SDL_ReleaseGPUSampler(device, samplers[u][v][filter]);
+}
+
+/**
+ * Waits for the open device, releases every object it made and destroys it.
+ */
+static void destroy_device(void) {
+    if (armed_fence)
+        SDL_ReleaseGPUFence(device, armed_fence);
+    release_transfer(armed_download);
+    sys_frame_ring_clear(&offscreen_ring, &offscreen_ring_ops);
+    (void)SDL_WaitForGPUIdle(device);
+    close_report();
+    Sys_TextureUploadsClear(&texture_uploads, device);
+    release_resources(&resources);
+    release_frame_buffers();
+    release_targets(&full);
+    release_targets(&world);
+    if (default_white)
+        SDL_ReleaseGPUTexture(device, default_white);
+    release_drawing_objects();
+    release_shaders();
+    release_samplers();
+    if (claimed)
+        SDL_ReleaseWindowFromGPUDevice(device, window);
+    SDL_DestroyGPUDevice(device);
+}
+
+/**
+ * Forgets every object and setting of the video path.
+ */
+static void forget_device(void) {
     device = NULL;
     window = NULL;
     vertex_shader = NULL;
@@ -2462,6 +2910,17 @@ static void gpu_close(void) {
     SDL_free(pass_scratch);
     pass_scratch = NULL;
     pass_scratch_capacity = 0;
+}
+
+/**
+ * Releases every GPU object and the device, and forgets every setting of the video path it held.
+ */
+static void gpu_close(void) {
+    if (device)
+        destroy_device();
+    else
+        release_resources(&resources);
+    forget_device();
 }
 
 static const Sys_GpuDevice sdl_device = {.open = gpu_open,

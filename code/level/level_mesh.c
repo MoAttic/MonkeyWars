@@ -89,6 +89,23 @@ static void cell_range(const LevelMesh *mesh, const float low[3], const float hi
     }
 }
 
+/* Counts triangle i in each cell its box touches, or with place files it there. False for a cell outside the grid. */
+static bool file_triangle(LevelMesh *mesh, uint32_t i, bool place, size_t cells) {
+    float low[3], high[3];
+    uint32_t first[2], last[2];
+    triangle_box(&mesh->tris[i], low, high);
+    cell_range(mesh, low, high, first, last);
+    for (uint32_t z = first[1]; z <= last[1]; ++z) {
+        for (uint32_t x = first[0]; x <= last[0]; ++x) {
+            const size_t at = (size_t)z * mesh->side[0] + x;
+            if (at >= cells) return false;
+            if (place) mesh->items[--mesh->start[at]] = i;
+            else ++mesh->start[at];
+        }
+    }
+    return true;
+}
+
 static bool build_grid(LevelMesh *mesh) {
     free(mesh->start);
     free(mesh->items);
@@ -116,18 +133,7 @@ static bool build_grid(LevelMesh *mesh) {
     /* The first pass counts each cell, the second files the triangles from the end of each cell backwards. */
     for (int pass = 0; pass < 2; ++pass) {
         for (uint32_t i = mesh->count; i-- > 0;) {
-            float low[3], high[3];
-            uint32_t first[2], last[2];
-            triangle_box(&mesh->tris[i], low, high);
-            cell_range(mesh, low, high, first, last);
-            for (uint32_t z = first[1]; z <= last[1]; ++z) {
-                for (uint32_t x = first[0]; x <= last[0]; ++x) {
-                    const size_t at = (size_t)z * mesh->side[0] + x;
-                    if (at >= cells) return false;
-                    if (pass) mesh->items[--mesh->start[at]] = i;
-                    else ++mesh->start[at];
-                }
-            }
+            if (!file_triangle(mesh, i, pass != 0, cells)) return false;
         }
         if (!pass) {
             for (size_t c = 1; c <= cells; ++c) mesh->start[c] += mesh->start[c - 1];

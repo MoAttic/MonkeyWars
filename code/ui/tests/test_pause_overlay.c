@@ -18,6 +18,7 @@
 #include "../../../tests/split_combos.h"
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
+#include "../../../tests/test_text.h"
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "input/in_life.h"
 #include "input/in_plugin.h"
@@ -268,7 +269,7 @@ void G_PauseSnapshot(PauseView *view)
     memset(view, 0, sizeof *view);
     view->skip_row = s_skip_row;
     view->notice = s_notice;
-    (void)snprintf(view->place, sizeof view->place, "%s", s_place);
+    Test_Text(view->place, sizeof view->place, "%s", s_place);
     view->fighters = 1;
     view->notice_leaves = s_notice_leaves;
 }

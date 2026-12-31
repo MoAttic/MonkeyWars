@@ -13,6 +13,7 @@
 #include "motech/pointer.h"
 #include "motech/viewport.h"
 #include "test_check.h"
+#include "test_text.h"
 #include "ui/mwui_theme.h"
 #include "ui/screens/content_screen.h"
 #include "ui/screens/headcount.h"
@@ -55,7 +56,7 @@ void G_MenuClosed(int owner) {
 
 void G_PauseSnapshot(PauseView *view) {
     *view = g_pause;
-    (void)snprintf(view->place, sizeof view->place, "PROVING GROUNDS");
+    Test_Text(view->place, sizeof view->place, "PROVING GROUNDS");
 }
 
 /** No level is loaded, so every arena has one name here. */

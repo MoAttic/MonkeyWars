@@ -480,7 +480,7 @@ static void check_gauntlet_aim(const UI_Assets *assets) {
     }
 }
 
-/** The options input and a click press the strap of both pages and leave the cursor where it stands. */
+/** The options input presses the strap of both pages and leaves the cursor where it stands. */
 static void check_strap(const UI_Assets *assets) {
     static const int pages[] = {MATCH_SCREEN_MODE, MATCH_SCREEN_MAPS};
     for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {

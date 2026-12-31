@@ -276,7 +276,7 @@ static MwuiNode mode_actions(void) {
                      GLASS_MIDDLE, nodes);
     nodes[ACTION_PAIR_NODES] =
         (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_STRAP, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .say = MWUI_SAY_STRAP,
-                   .press = MWUI_PRESS_KEEPS, .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}};
+                   .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}};
     return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
 }
 
@@ -644,7 +644,7 @@ static const MwuiNode *build_maps(void *state, int *focus_id) {
     static const MwuiNode ends[] = {
         PAGE_WORDS("match.arena", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 93, 203, 180, 10),
         {.kind = MWUI_BUTTON, .id = MATCH_ROW_STRAP, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .say = MWUI_SAY_STRAP,
-         .press = MWUI_PRESS_KEEPS, .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}}};
+         .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}}};
     static MwuiNode pages[PAGE_COUNT];
     static MwuiNode root;
     (void)state;

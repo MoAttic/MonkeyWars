@@ -217,30 +217,16 @@ static MwuiNode build_items(const UI_SelectState *state) {
 
 /* ---- the straps ------------------------------------------------------------------------------------------------- */
 
-/** The words, the round socket and the pointer's reach of the DEFAULT button on each strap, left and right. */
-static const MwuiNode k_default_words[2] = {
-    PAGE_WORDS("select.default", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 16, 108, 44, 9),
-    PAGE_WORDS("select.default", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_LEFT, 224, 108, 44, 9),
-};
-static const MwuiCells k_default_cap[2] = {{65, 106, 15, 13}, {206, 106, 15, 13}};
-static const MwuiCells k_default_button[2] = {{16, 106, 64, 13}, {206, 106, 62, 13}};
-
 /**
- * Builds the DEFAULT button of a strap: the words, the keycap of the input that presses it in the round socket, and the button,
- * which belongs to the player whose turn it is.
+ * Builds the DEFAULT button of a strap, which belongs to the player whose turn it is.
  * @param side 0 for the left console, 1 for the right one.
  * @param turn The player whose turn it is, or SELECT_NOBODY.
  * @return The page.
  */
 static MwuiNode build_default(int side, int turn) {
-    static MwuiNode nodes[2][3];
-    nodes[side][0] = k_default_words[side];
-    nodes[side][1] = (MwuiNode){.kind = MWUI_LABEL, .text_key = PAGE_STRAP_CAP_KEY, .bare = 1, .thin = 1,
-                                .bank = UI_FONT_STYLE_THIN_STRAP, .align = MWUI_ALIGN_CENTRE, .cells = k_default_cap[side]};
-    nodes[side][2] = (MwuiNode){.kind = MWUI_BUTTON, .id = UI_SELECT_ID_EQUIP_DEFAULT + side, .bare = 1, .strap = 1,
-                                .say = MWUI_SAY_STRAP, .press = MWUI_PRESS_KEEPS, .seat = turn + 1, .step = &k_sheet_no_step,
-                                .cells = k_default_button[side]};
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = side == 0 ? MWUI_HOLD_LEFT : MWUI_HOLD_RIGHT, MWUI_CHILDREN(nodes[side])};
+    static MwuiNode nodes[2][RACK_STRAP_NODES];
+    const RackStrap strap = {.words = "select.default", .id = UI_SELECT_ID_EQUIP_DEFAULT, .seat = turn + 1};
+    return Rack_Strap(&strap, side, nodes[side]);
 }
 
 /* ---- the page --------------------------------------------------------------------------------------------------- */

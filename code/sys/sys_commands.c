@@ -212,7 +212,10 @@ static void apply(MoTechConsole *console, int index, int want) {
 static void cheat_switch(MoTechConsole *console, const char *verb, int argc, const char *const *argv) {
     const int want = verb[0] == 'o' ? verb[1] == 'n' : -1;
     int which = -1;
-    if (argc != 3 || (strcmp(argv[2], "all") != 0 && !Com_MatchParseInt(argv[2], 0, cheat_ops.count - 1, &which))) {
+    bool usage = argc != 3;
+    if (!usage && strcmp(argv[2], "all") != 0)
+        usage = !Com_MatchParseInt(argv[2], 0, cheat_ops.count - 1, &which);
+    if (usage) {
         say(console, "usage: cheat %s <0-%d|all>", verb, cheat_ops.count - 1);
         return;
     }
@@ -238,7 +241,8 @@ static void cheat_switch(MoTechConsole *console, const char *verb, int argc, con
 static void cheat_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
     (void)user;
     const char *verb = argc > 1 ? argv[1] : "list";
-    if (argc > 2 && (!strcmp(verb, "list") || !strcmp(verb, "unlock"))) {
+    const bool takes_no_more = !strcmp(verb, "list") || !strcmp(verb, "unlock");
+    if (argc > 2 && takes_no_more) {
         say(console, "usage: cheat %s", verb);
         return;
     }
@@ -355,8 +359,10 @@ static void net_host_command(MoTechConsole *console, void *user, int argc, const
         .max_players = net_setting(SYS_CVAR_NET_MAX_PLAYERS),
         .snapshot_rate = net_setting(SYS_CVAR_NET_RATE),
     };
-    if (argc > NET_WORDS_MAX + 1 || (argc > 1 && !Com_MatchParseInt(argv[1], 1, UINT16_MAX, &port)) ||
-        !net_host_numbers(argc, argv, &options)) {
+    bool usage = argc > NET_WORDS_MAX + 1;
+    if (!usage && argc > 1)
+        usage = !Com_MatchParseInt(argv[1], 1, UINT16_MAX, &port);
+    if (usage || !net_host_numbers(argc, argv, &options)) {
         say(console, "usage: net_host [port] [map] [local_seats 0-%d] [max_peers 1-%d] [max_players 2-%d]", NET_LOCAL_SEATS_MAX,
             NET_PEERS_MAX, NET_PLAYERS_MAX);
         return;
@@ -398,7 +404,10 @@ static void net_connect_command(MoTechConsole *console, void *user, int argc, co
         .passphrase = argc > 3 ? argv[3] : "",
         .predict = net_setting(SYS_CVAR_NET_PREDICT) != 0,
     };
-    if (argc < 2 || argc > 4 || (argc > 2 && !Com_MatchParseInt(argv[2], 1, NET_LOCAL_SEATS_MAX, &seats)) ||
+    bool usage = argc < 2 || argc > 4;
+    if (!usage && argc > 2)
+        usage = !Com_MatchParseInt(argv[2], 1, NET_LOCAL_SEATS_MAX, &seats);
+    if (usage ||
         motech_net_address_parse(argv[1], (uint16_t)net_setting(SYS_CVAR_NET_PORT), &options.address) != MOTECH_OK) {
         say(console, "usage: net_connect <addr[:port]> [local_seats 1-%d] [passphrase], with a numeric address such as 192.0.2.1:27960",
             NET_LOCAL_SEATS_MAX);
@@ -524,8 +533,9 @@ static void net_kick_command(MoTechConsole *console, void *user, int argc, const
     (void)user;
     int number = -1;
     const bool by_peer = argc == 2 && !strncmp(argv[1], "peer", 4);
-    if (argc != 2 || !Com_MatchParseInt(argv[1] + (by_peer ? 4 : 0), 0, by_peer ? MOTECH_SESSION_PEERS_MAX : NET_PLAYERS_MAX - 1,
-                                        &number)) {
+    const size_t digits = by_peer ? 4 : 0;
+    const int most = by_peer ? MOTECH_SESSION_PEERS_MAX : NET_PLAYERS_MAX - 1;
+    if (argc != 2 || !Com_MatchParseInt(argv[1] + digits, 0, most, &number)) {
         say(console, "usage: net_kick <slot of net_players | peer and its number, such as peer2>");
         return;
     }
@@ -720,7 +730,8 @@ int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks) {
     if (!engine)
         return MOTECH_ERR_CONTRACT;
     MoTechConsole *console = motech_engine_console(engine);
-    if (commands_live || !hooks || !hooks->awards || !cheats_ok(hooks->cheats))
+    const bool unwanted = commands_live || !hooks;
+    if (unwanted || !hooks->awards || !cheats_ok(hooks->cheats))
         return MOTECH_ERR_CONTRACT;
     if (!register_own(console))
         return MOTECH_ERR_EXISTS;

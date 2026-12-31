@@ -94,6 +94,8 @@ function(rage_define_slices sdl_target)
         EXCLUDE "code/sys/sys_(video|gpu|input|audio)[^/]*$" "code/sys/sys_(game_entry|profiler)\\.c$" "${qcommon_assets}"
         LINK ${sdl_target} shimmy shimmy_runtime motech_netudp Threads::Threads)
     rage_identity(rw_sys)
+    # The session log and the crash capture use GNU calls (memfd_create, pipe2 and their like).
+    set_source_files_properties(code/sys/sys_crash.c code/sys/sys_process.c PROPERTIES COMPILE_DEFINITIONS "_GNU_SOURCE=")
     rage_slice_library(rw_assets
         GLOB code/assets/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
             code/qcommon/com_json*.c

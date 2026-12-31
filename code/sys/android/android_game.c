@@ -12,6 +12,7 @@
 #include "sys/sys_engine.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_shimmy.h"
+#include "qcommon/com_format.h"
 #include <SDL3/SDL.h>
 #include <android/log.h>
 #include <pthread.h>
@@ -75,7 +76,8 @@ static void route_stderr_to_logcat(void) {
         return;
     }
     close(fds[1]);
-    (void)setvbuf(stderr, NULL, _IOLBF, 0);
+    if (setvbuf(stderr, NULL, _IOLBF, 0) != 0)
+        SDL_Log("game: stderr is not line buffered");
 }
 
 static int run_game(int argc, char **argv) {
@@ -107,15 +109,15 @@ int Android_RunGame(const char *storage) {
     (void)SDL_CreateDirectory(program_dir);
     /* Android has no console: the renderer's logger (spdlog) writes to stdout, so it goes to a file beside the game log. */
     char logs[INST_PATH + 64], logs_dir[INST_PATH + 32], session_log[INST_PATH + 64];
-    (void)snprintf(logs_dir, sizeof(logs_dir), "%s/logs", user);
-    (void)snprintf(session_log, sizeof(session_log), "%s/%s.log", logs_dir,
-                   inst_game.game ? inst_game.game : "monkeywars");
+    Com_Text(logs_dir, sizeof(logs_dir), "%s/logs", user);
+    Com_Text(session_log, sizeof(session_log), "%s/%s.log", logs_dir,
+             inst_game.game ? inst_game.game : "monkeywars");
     (void)SDL_CreateDirectory(user);
     (void)SDL_CreateDirectory(logs_dir);
     {
         /* ShimmyCrash.crashDir: native signals and Java exceptions share one folder and one report Activity. */
         char crash_dir[INST_PATH + 32];
-        (void)snprintf(crash_dir, sizeof(crash_dir), "%s/shimmy_crashes", storage);
+        Com_Text(crash_dir, sizeof(crash_dir), "%s/shimmy_crashes", storage);
         const Sys_CrashConfig crash_cfg = {
             .game = inst_shimmy_game(),
             .build_commit = inst_game.version,
@@ -129,9 +131,9 @@ int Android_RunGame(const char *storage) {
         Sys_CrashSetActivity("starting up (Android)");
         Sys_CrashRecordStep("Started MonkeyWars on Android");
     }
-    (void)snprintf(logs, sizeof(logs), "%s/stdout.log", logs_dir);
-    if (freopen(logs, "w", stdout))
-        (void)setvbuf(stdout, NULL, _IONBF, 0);
+    Com_Text(logs, sizeof(logs), "%s/stdout.log", logs_dir);
+    if (freopen(logs, "w", stdout) && setvbuf(stdout, NULL, _IONBF, 0) != 0)
+        SDL_Log("game: stdout stays buffered");
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight"); /* the game's picture is landscape */
     char program[] = "ragewars";
     char option[] = "--user-dir";

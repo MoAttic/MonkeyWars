@@ -13,6 +13,7 @@
 #include "packaging/native/inst.h"
 #include "sys/sys_prepack.h"
 #include "sys/sys_public.h"
+#include "qcommon/com_format.h"
 
 /* ---- Native OS file picker (SDL_ShowOpenFileDialog) ---- */
 
@@ -139,7 +140,7 @@ void Sys_RomSerial(const InstDump *dump, char *out, size_t cap)
     if (code == 'E') region = "USA";
     else if (code == 'P' || code == 'X') region = "EUR";
     else if (code == 'D') region = "NOE";
-    (void)snprintf(out, cap, "NUS-%s-%s", dump->cart ? dump->cart : "", region);
+    Com_Text(out, cap, "NUS-%s-%s", dump->cart ? dump->cart : "", region);
 }
 
 /* The supported versions as two columns whose lines pair up: the catalog name and which version it is. The name already
@@ -160,7 +161,9 @@ static bool version_list(const InstDump *dumps, size_t count, VersionList *out)
         const char *label = strncmp(dumps[i].label, "USA ", 4) == 0 ? dumps[i].label + 4 : dumps[i].label;
         const int n = snprintf(out->names + names, sizeof out->names - names, "%s%s", names ? "\n" : "", serial);
         const int l = snprintf(out->labels + labels, sizeof out->labels - labels, "%s%s", labels ? "\n" : "", label);
-        if (n < 0 || l < 0 || (size_t)n >= sizeof out->names - names || (size_t)l >= sizeof out->labels - labels)
+        const bool name_cut = n < 0 || (size_t)n >= sizeof out->names - names;
+        const bool label_cut = l < 0 || (size_t)l >= sizeof out->labels - labels;
+        if (name_cut || label_cut)
             return false;
         names += (size_t)n;
         labels += (size_t)l;

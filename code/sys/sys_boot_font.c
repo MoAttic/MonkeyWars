@@ -51,7 +51,11 @@ static uint32_t gutter_for(float capital) {
 }
 
 bool Sys_BootFontSet(const uint8_t *rgba, uint32_t width, uint32_t height, const uint8_t widths[SYS_BOOT_FONT_COUNT]) {
-    if (!rgba || !widths || width == 0 || height == 0 || width > 4096 || height > 4096)
+    if (!rgba || !widths)
+        return false;
+    if (width == 0 || height == 0)
+        return false;
+    if (width > 4096 || height > 4096)
         return false;
     uint8_t spaced[SYS_BOOT_FONT_COUNT];
     memcpy(spaced, widths, SYS_BOOT_FONT_COUNT);

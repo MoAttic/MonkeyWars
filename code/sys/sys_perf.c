@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "qcommon/com_format.h"
+
 enum { PERF_SAMPLES = 16384, PERF_REPORT_NS = 1000000000 };
 
 static struct {
@@ -79,8 +81,8 @@ static bool status_number(const char *status, const char *label, unsigned long l
  */
 bool Sys_PerfParseStatus(const char *status, unsigned long long *rss_kib,
                          unsigned long long *peak_kib) {
-    return status && rss_kib && peak_kib && status_number(status, "VmRSS:", rss_kib) &&
-           status_number(status, "VmHWM:", peak_kib);
+    const bool given = status && rss_kib && peak_kib;
+    return given && status_number(status, "VmRSS:", rss_kib) && status_number(status, "VmHWM:", peak_kib);
 }
 
 /**
@@ -96,7 +98,8 @@ static bool slurp(const char *path, char *text, size_t capacity) {
     if (!file)
         return false;
     const size_t got = fread(text, 1, capacity - 1, file);
-    (void)fclose(file);
+    if (fclose(file) != 0)
+        (void)fprintf(stderr, "perf: cannot close %s\n", path);
     text[got] = '\0';
     return got > 0;
 }
@@ -195,10 +198,10 @@ static void report(uint64_t span_ns) {
                              Sys_PerfParseStatus(status, &rss, &peak) && major_faults(&faults);
     char memory[96];
     if (have_memory)
-        (void)snprintf(memory, sizeof memory, "rss_mib=%.1f peak_mib=%.1f majflt=%llu",
-                       (double)rss / 1024.0, (double)peak / 1024.0, faults);
+        Com_Text(memory, sizeof memory, "rss_mib=%.1f peak_mib=%.1f majflt=%llu",
+                 (double)rss / 1024.0, (double)peak / 1024.0, faults);
     else
-        (void)snprintf(memory, sizeof memory, "rss_mib=n/a peak_mib=n/a majflt=n/a");
+        Com_Text(memory, sizeof memory, "rss_mib=n/a peak_mib=n/a majflt=n/a");
     (void)fprintf(stderr,
             "perf: t=%u pictures=%" PRIu64
             " fps=%.1f ms_avg=%.2f ms_p99=%.2f ms_max=%.2f passes=%.1f batches=%.1f "

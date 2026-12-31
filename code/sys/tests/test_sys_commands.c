@@ -5,6 +5,7 @@
 #include "sys/sys_commands.h"
 #include "sys/sys_options.h"
 #include "test_check.h"
+#include "qcommon/com_format.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,7 +40,7 @@ static void set_award(void *context, int profile, Com_AwardBank bank, int index,
 }
 static void capture(void *user, const char *text) {
     (void)user;
-    (void)snprintf(last, sizeof last, "%s", text);
+    Com_Text(last, sizeof last, "%s", text);
 }
 
 int main(void) {

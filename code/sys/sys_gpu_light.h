@@ -76,7 +76,8 @@ static inline void Sys_GpuFogUniforms(float *out, const R_Pass *pass, const R_Li
     const bool rig = set && pass->rig;
     float mode = 0.0f;
     float near_at = pass->fog.near_plane, far_at = pass->fog.far_plane;
-    if (pass->fog.enabled && (!rig || set->rig_fog_far > set->rig_fog_near)) {
+    const bool has_range = !rig || set->rig_fog_far > set->rig_fog_near;
+    if (pass->fog.enabled && has_range) {
         if (pass->fog.mode == R_FOG_VERTEX_FACTOR) {
             mode = 2.0f;
         } else if (rig) {

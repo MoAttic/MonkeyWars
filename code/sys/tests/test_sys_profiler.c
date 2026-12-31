@@ -8,6 +8,7 @@
 
 #include "sys/sys_profiler.h"
 #include "test_check.h"
+#include "qcommon/com_format.h"
 
 /**
  * Finds a text in the spans of the runs under a folder.
@@ -18,13 +19,13 @@
  */
 static bool run_holds(const char *root, const char *text) {
     char profile[2048];
-    (void)snprintf(profile, sizeof profile, "%s/profile", root);
+    Com_Text(profile, sizeof profile, "%s/profile", root);
     int count = 0;
     char **runs = SDL_GlobDirectory(profile, "*/spans.jsonl", 0, &count);
     bool found = false;
     for (int i = 0; runs && i < count; ++i) {
         char path[4096];
-        (void)snprintf(path, sizeof path, "%s/%s", profile, runs[i]);
+        Com_Text(path, sizeof path, "%s/%s", profile, runs[i]);
         size_t size = 0;
         char *spans = SDL_LoadFile(path, &size);
         found = found || (spans && strstr(spans, text));
@@ -44,7 +45,7 @@ static bool run_holds(const char *root, const char *text) {
 int main(int argc, char **argv) {
     Test_Check(argc == 3, "the test takes its work folder and its program folder");
     char root[2048];
-    (void)snprintf(root, sizeof root, "%s/run", argv[1]);
+    Com_Text(root, sizeof root, "%s/run", argv[1]);
 
     Test_Check(Sys_ProfilerStart(nullptr, "", "test") == MOTECH_ERR_INVALID, "no user folder is refused");
     Sys_ProfilerStop();

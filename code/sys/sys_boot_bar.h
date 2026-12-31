@@ -93,8 +93,10 @@ static inline void sys_boot_glyph_ink(SysBootFont *font, unsigned glyph) {
  * number of 16 by 6 cells with their gutters, no gutter, no pixels, or a width past the cell. The pixels stay borrowed. */
 static inline bool sys_boot_font_init(SysBootFont *font, const uint8_t *rgba, uint32_t width, uint32_t height,
                                       uint32_t gutter, const uint8_t widths[SYS_BOOT_FONT_COUNT], int letter_spacing) {
-    if (!font || !rgba || !widths || width == 0 || height == 0 || width % SYS_BOOT_FONT_COLUMNS != 0 ||
-        height % SYS_BOOT_FONT_ROWS != 0)
+    const bool missing = !font || !rgba || !widths;
+    if (missing || width == 0 || height == 0)
+        return false;
+    if (width % SYS_BOOT_FONT_COLUMNS != 0 || height % SYS_BOOT_FONT_ROWS != 0)
         return false;
     const uint32_t pitch_w = width / SYS_BOOT_FONT_COLUMNS, pitch_h = height / SYS_BOOT_FONT_ROWS;
     const uint32_t least = pitch_w < pitch_h ? pitch_w : pitch_h;
@@ -167,7 +169,8 @@ static inline bool sys_boot_ink_rows(const SysBootFont *font, const char *text, 
  * character and for a font that already places it. */
 static inline float sys_boot_punctuation_rows(const SysBootFont *font, char c) {
     const unsigned capital = 'H' - SYS_BOOT_FONT_FIRST, index = (unsigned char)c - SYS_BOOT_FONT_FIRST;
-    if ((c != '.' && c != ',' && c != '-') || font->ink_top[capital] >= font->ink_bottom[capital] ||
+    const bool punctuation = c == '.' || c == ',' || c == '-';
+    if (!punctuation || font->ink_top[capital] >= font->ink_bottom[capital] ||
         font->ink_top[index] > font->ink_top[capital])
         return 0.0f;
     const float rows = c == '-' ? ((float)font->ink_top[capital] + (float)font->ink_bottom[capital] -
@@ -205,7 +208,9 @@ static inline float sys_boot_ink_right(const SysBootFont *font, const char *text
  * a line with no ink, or a size that is not above zero. */
 static inline bool sys_boot_text_layout(const SysBootFont *font, const char *text, float cx, float cy, float max_w,
                                         float ink_h, SysBootText *out) {
-    if (!font || !font->rgba || !text || !out || !(ink_h > 0.0f) || !(max_w > 0.0f))
+    if (!font || !font->rgba || !text)
+        return false;
+    if (!out || !(ink_h > 0.0f) || !(max_w > 0.0f))
         return false;
     *out = (SysBootText){0};
     const size_t length = strlen(text);
@@ -252,7 +257,9 @@ static inline bool sys_boot_text_layout(const SysBootFont *font, const char *tex
 static inline bool sys_boot_capital_layout(const SysBootFont *font, const char *text, float cx, float top, float capital_h,
                                            float max_w, SysBootText *out) {
     uint32_t capital_top = 0, capital_bottom = 0, ink_top = 0, ink_bottom = 0;
-    if (!font || !text || !sys_boot_ink_rows(font, "H", &capital_top, &capital_bottom) ||
+    if (!font || !text)
+        return false;
+    if (!sys_boot_ink_rows(font, "H", &capital_top, &capital_bottom) ||
         !sys_boot_ink_rows(font, text, &ink_top, &ink_bottom))
         return false;
     float scale = capital_h / (float)(capital_bottom - capital_top);
@@ -523,7 +530,9 @@ static inline float sys_boot_capital_height(const SysBootFont *font, float rows,
  * texts under it has no text. False for a target with no track, no font, or a line the font cannot set. */
 static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint32_t height, const SysBootLog *log,
                                   SysBootScene *out) {
-    if (!font || !log || !out || log->count > SYS_BOOT_LOG_LINES)
+    if (!font || !log || !out)
+        return false;
+    if (log->count > SYS_BOOT_LOG_LINES)
         return false;
     *out = (SysBootScene){0};
     const SysBarRect track = sys_progress_boot_track(width, height);

@@ -185,7 +185,7 @@ static void tee_to(int log) {
 }
 
 static void end_run(int log) {
-    check(dup2(shown, STDERR_FILENO) >= 0, "stderr comes back");
+    check(shown >= 0 && dup2(shown, STDERR_FILENO) >= 0, "stderr comes back");
     if (fake.peer_stream >= 0)
         close(fake.peer_stream);
     if (fake.peer_control >= 0)

@@ -19,7 +19,7 @@
  * @return Always false, so a caller can return it.
  */
 static bool refuse(char *error, size_t capacity, const char *what, const char *cause) {
-    (void)snprintf(error, capacity, "%s: %s", what, cause[0] ? cause : "the platform refused without a reason");
+    Com_Text(error, capacity, "%s: %s", what, cause[0] ? cause : "the platform refused without a reason");
     return false;
 }
 
@@ -32,9 +32,12 @@ static bool refuse(char *error, size_t capacity, const char *what, const char *c
  */
 bool SysLive_ReadDisplay(const MoTechCvarRegistry *cvars, SysDisplay *out) {
     int width, height, mode, aspect;
-    if (!cvars || !out || Sys_CvarInt(cvars, SYS_CVAR_WINDOW_WIDTH, &width) ||
-        Sys_CvarInt(cvars, SYS_CVAR_WINDOW_HEIGHT, &height) || Sys_CvarInt(cvars, SYS_CVAR_FULLSCREEN, &mode) ||
-        Sys_CvarInt(cvars, SYS_CVAR_ASPECT_RATIO, &aspect) || width < 0 || height < 0 || (width == 0) != (height == 0))
+    if (!cvars || !out || Sys_CvarInt(cvars, SYS_CVAR_WINDOW_WIDTH, &width))
+        return false;
+    if (Sys_CvarInt(cvars, SYS_CVAR_WINDOW_HEIGHT, &height) || Sys_CvarInt(cvars, SYS_CVAR_FULLSCREEN, &mode) ||
+        Sys_CvarInt(cvars, SYS_CVAR_ASPECT_RATIO, &aspect))
+        return false;
+    if (width < 0 || height < 0 || (width == 0) != (height == 0))
         return false;
     *out = (SysDisplay){.width = (unsigned)width,
                         .height = (unsigned)height,
@@ -56,11 +59,12 @@ bool SysLive_ReadPresentation(const MoTechCvarRegistry *cvars, SysPresentation *
     int unlock, vsync, vrr;
     const char *cap = Sys_CvarText(cvars, SYS_CVAR_FPS_CAP);
     unsigned hz;
-    if (!cap || Sys_CvarInt(cvars, SYS_CVAR_FPS_UNLOCK, &unlock) || Sys_CvarInt(cvars, SYS_CVAR_VSYNC, &vsync) ||
-        Sys_CvarInt(cvars, SYS_CVAR_VRR, &vrr) || !Sys_FpsCapParse(cap, &hz))
+    if (!cap || Sys_CvarInt(cvars, SYS_CVAR_FPS_UNLOCK, &unlock) || Sys_CvarInt(cvars, SYS_CVAR_VSYNC, &vsync))
+        return false;
+    if (Sys_CvarInt(cvars, SYS_CVAR_VRR, &vrr) || !Sys_FpsCapParse(cap, &hz))
         return false;
     int policy = SYS_CAP_AUTO;
-    if (strcmp(cap, "auto"))
+    if (strcmp(cap, "auto") != 0)
         policy = hz ? SYS_CAP_FIXED : SYS_CAP_MAX;
     *out = (SysPresentation){.unlock = unlock != 0,
                              .vsync = vsync != 0,
@@ -88,7 +92,7 @@ static bool apply_threading(const SysLivePlatform *platform, const MoTechCvarReg
     if (platform->threading(platform->user, workers, smp != 0, cause, sizeof cause))
         return true;
     char what[96];
-    (void)snprintf(what, sizeof what, "%s %d and %s %d", SYS_CVAR_SMP, smp, SYS_CVAR_WORKER_THREADS, workers);
+    Com_Text(what, sizeof what, "%s %d and %s %d", SYS_CVAR_SMP, smp, SYS_CVAR_WORKER_THREADS, workers);
     return refuse(error, capacity, what, cause);
 }
 
@@ -114,7 +118,7 @@ static bool apply_backend(const SysLivePlatform *platform, const MoTechCvarRegis
     if (ok)
         return true;
     char what[160];
-    (void)snprintf(what, sizeof what, "%s %s and %s %s", SYS_CVAR_RENDERER, renderer, SYS_CVAR_ADAPTER, adapter);
+    Com_Text(what, sizeof what, "%s %s and %s %s", SYS_CVAR_RENDERER, renderer, SYS_CVAR_ADAPTER, adapter);
     return refuse(error, capacity, what, cause);
 }
 
@@ -137,14 +141,14 @@ static bool apply_display(const SysLivePlatform *platform, const MoTechCvarRegis
     char cause[SYS_LIVE_ERROR] = "";
     char what[128];
     if (!platform->monitor(platform->user, (unsigned)monitor, cause, sizeof cause)) {
-        (void)snprintf(what, sizeof what, "%s %d", SYS_CVAR_DISPLAY, monitor);
+        Com_Text(what, sizeof what, "%s %d", SYS_CVAR_DISPLAY, monitor);
         return refuse(error, capacity, what, cause);
     }
     if (!platform->display(platform->user, &want, &got, cause, sizeof cause)) {
         const char *mode = "windowed";
         if (want.mode != 0)
             mode = want.mode == 1 ? "borderless" : "fullscreen";
-        (void)snprintf(what, sizeof what, "display %s %ux%u", mode, want.width, want.height);
+        Com_Text(what, sizeof what, "display %s %ux%u", mode, want.width, want.height);
         return refuse(error, capacity, what, cause);
     }
     return true;
@@ -168,8 +172,8 @@ static bool apply_presentation(const SysLivePlatform *platform, const MoTechCvar
     if (platform->presentation(platform->user, &want, &got, cause, sizeof cause))
         return true;
     char what[96];
-    (void)snprintf(what, sizeof what, "%s %d, %s %d, %s %s", SYS_CVAR_VSYNC, want.vsync, SYS_CVAR_VRR, want.vrr,
-                   SYS_CVAR_FPS_CAP, Sys_CvarText(cvars, SYS_CVAR_FPS_CAP));
+    Com_Text(what, sizeof what, "%s %d, %s %d, %s %s", SYS_CVAR_VSYNC, want.vsync, SYS_CVAR_VRR, want.vrr,
+             SYS_CVAR_FPS_CAP, Sys_CvarText(cvars, SYS_CVAR_FPS_CAP));
     return refuse(error, capacity, what, cause);
 }
 
@@ -271,15 +275,15 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
     char what[64];
     const unsigned samples = msaa > 1 && !strcmp(method, "msaa") ? (unsigned)msaa : 1u;
     if (!platform->msaa(platform->user, samples, cause, sizeof cause)) {
-        (void)snprintf(what, sizeof what, "r_msaa %d", msaa);
+        Com_Text(what, sizeof what, "r_msaa %d", msaa);
         return refuse(error, capacity, what, cause);
     }
     if (!platform->texture_filter(platform->user, filter, cause, sizeof cause)) {
-        (void)snprintf(what, sizeof what, "r_textureFilter %d", filter);
+        Com_Text(what, sizeof what, "r_textureFilter %d", filter);
         return refuse(error, capacity, what, cause);
     }
     if (!platform->brightness(platform->user, brightness, cause, sizeof cause)) {
-        (void)snprintf(what, sizeof what, "r_brightness %d", brightness);
+        Com_Text(what, sizeof what, "r_brightness %d", brightness);
         return refuse(error, capacity, what, cause);
     }
     if (!apply_lighting(platform, &lighting, error, capacity))
@@ -311,7 +315,7 @@ static bool apply_mods(const SysLivePlatform *platform, const MoTechCvarRegistry
     char cause[SYS_LIVE_ERROR] = "";
     if (!platform->mods(platform->user, game, cause, sizeof cause)) {
         char what[SYS_LIVE_TEXT + 16];
-        (void)snprintf(what, sizeof what, "fs_game %s", game[0] ? game : "(base game)");
+        Com_Text(what, sizeof what, "fs_game %s", game[0] ? game : "(base game)");
         return refuse(error, capacity, what, cause);
     }
     platform->textures_dirty(platform->user);

@@ -81,6 +81,6 @@ int main(void) {
     check(strstr(log, "t=1 pictures=37 fps=37.0 ms_avg=27.03 ms_p99=27.03 ms_max=27.03 passes=") != nullptr,
           "a second at 37 Hz");
     check(strstr(log, "batches=41.0 vertices=1999 indices=2997") != nullptr, "what one picture asked");
-    (void)remove("sys_test_perf.log");
+    check(remove("sys_test_perf.log") == 0, "the log is removed");
     return failures ? 1 : 0;
 }

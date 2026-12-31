@@ -11,6 +11,7 @@
 #include <stdio.h>
 
 #include "test_check.h"
+#include "qcommon/com_format.h"
 
 typedef struct {
     const char *name;
@@ -47,7 +48,7 @@ static const uint32_t edges[] = {0, 4096, 8192, 16384, 32768};
  */
 static void check(bool condition, const Display *display, uint32_t edge, const char *what) {
     char message[200];
-    (void)snprintf(message, sizeof message, "%s with a %u pixel limit: %s", display->name, edge, what);
+    Com_Text(message, sizeof message, "%s with a %u pixel limit: %s", display->name, edge, what);
     Test_Check(condition, message);
 }
 

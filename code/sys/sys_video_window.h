@@ -69,7 +69,9 @@ static inline void sys_video_window_swap(SysVideoWindow *window, uint64_t now_ns
 /* Whether a report is due at now_ns: the stretch has run its length and drew or showed something. A clock that went back
  * is not due. */
 static inline bool sys_video_window_due(const SysVideoWindow *window, uint64_t now_ns) {
-    return window->start_ns && (window->frames || window->swaps) && now_ns >= window->start_ns &&
+    const bool worked = window->frames || window->swaps;
+    const bool started = window->start_ns && worked;
+    return started && now_ns >= window->start_ns &&
            now_ns - window->start_ns >= SYS_VIDEO_WINDOW_NS;
 }
 

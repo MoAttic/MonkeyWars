@@ -10,6 +10,7 @@
 #include "qcommon/com_seat.h"
 #include "sys_commands.h"
 #include "sys_cvars.h"
+#include "qcommon/com_format.h"
 
 /** One cvar a run line item changed: what to put back and what the item stored. */
 typedef struct SysOverride {
@@ -38,9 +39,11 @@ static bool refuse(char *error, size_t capacity, const char *program, const char
     char line[256];
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(line, sizeof line, format, args);
+    /* A cut refusal still says why, only a formatting error leaves none. */
+    if (vsnprintf(line, sizeof line, format, args) < 0)
+        line[0] = '\0';
     va_end(args);
-    (void)snprintf(error, capacity, "%s: %s", program, line);
+    Com_Text(error, capacity, "%s: %s", program, line);
     return false;
 }
 
@@ -212,7 +215,7 @@ void Sys_OptionsUsage(FILE *out, const char *program) {
 static bool set_for_run(MoTechCvarRegistry *cvars, const char *name, const char *value, char *error, size_t capacity) {
     const MoTechCvar *cvar = motech_cvar_find(cvars, name);
     if (!cvar) {
-        (void)snprintf(error, capacity, "runline: unknown cvar: %s", name);
+        Com_Text(error, capacity, "runline: unknown cvar: %s", name);
         return false;
     }
     SysOverride *slot = nullptr;
@@ -224,26 +227,26 @@ static bool set_for_run(MoTechCvarRegistry *cvars, const char *name, const char 
     if (!slot) {
         if (override_count == SYS_OVERRIDE_MAX || strlen(cvar->name) >= sizeof fresh.name ||
             strlen(cvar->string) >= sizeof fresh.prior) {
-            (void)snprintf(error, capacity, "cannot keep the archived value of %s", name);
+            Com_Text(error, capacity, "cannot keep the archived value of %s", name);
             return false;
         }
-        (void)snprintf(fresh.name, sizeof fresh.name, "%s", cvar->name);
-        (void)snprintf(fresh.prior, sizeof fresh.prior, "%s", cvar->string);
+        Com_Text(fresh.name, sizeof fresh.name, "%s", cvar->name);
+        Com_Text(fresh.prior, sizeof fresh.prior, "%s", cvar->string);
     }
     /* Release compares the whole stored text, so a value too long to remember would be archived. */
     if (strlen(value) >= sizeof fresh.applied) {
-        (void)snprintf(error, capacity, "%s refused the value \"%.64s\": too long", name, value);
+        Com_Text(error, capacity, "%s refused the value \"%.64s\": too long", name, value);
         return false;
     }
     if (motech_cvar_set(cvars, name, value) != MOTECH_OK) {
-        (void)snprintf(error, capacity, "%s refused the value \"%.64s\"", name, value);
+        Com_Text(error, capacity, "%s refused the value \"%.64s\"", name, value);
         return false;
     }
     if (!slot) {
         slot = &overrides[override_count++];
         *slot = fresh;
     }
-    (void)snprintf(slot->applied, sizeof slot->applied, "%s", motech_cvar_find(cvars, name)->string);
+    Com_Text(slot->applied, sizeof slot->applied, "%s", motech_cvar_find(cvars, name)->string);
     return true;
 }
 
@@ -265,11 +268,11 @@ bool Sys_OptionsApply(MoTechEngine *engine, const SysOptions *options, char *err
             /* A cut line would run another file, and a quote or a line break would end the name early. */
             const int length = snprintf(line, sizeof line, "exec \"%s\"", item->name);
             if (length < 0 || (size_t)length >= sizeof line || strpbrk(item->name, "\"\r\n")) {
-                (void)snprintf(error, capacity, "the script name is too long or holds a quote or line break");
+                Com_Text(error, capacity, "the script name is too long or holds a quote or line break");
                 return false;
             }
             if (motech_console_exec(motech_engine_console(engine), line) != MOTECH_OK) {
-                (void)snprintf(error, capacity, "cannot run the script %s", item->name);
+                Com_Text(error, capacity, "cannot run the script %s", item->name);
                 return false;
             }
         } else if (!set_for_run(cvars, item->name, item->value, error, capacity)) {
@@ -293,7 +296,8 @@ bool Sys_OptionsSet(MoTechEngine *engine, const SysOptions *options, char *error
     MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
     for (size_t i = 0; i < options->item_count; ++i) {
         const SysRunItem *item = &options->items[i];
-        if (!item->exec && strcmp(item->name, SYS_CVAR_TRIAL) != 0 && strcmp(item->name, SYS_CVAR_BOSS) != 0 &&
+        const bool later = strcmp(item->name, SYS_CVAR_TRIAL) == 0 || strcmp(item->name, SYS_CVAR_BOSS) == 0;
+        if (!item->exec && !later &&
             !set_for_run(cvars, item->name, item->value, error, capacity))
             return false;
     }

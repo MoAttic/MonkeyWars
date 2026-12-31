@@ -12,6 +12,7 @@
 #include "motech/status.h"
 #include "sys/sys_public.h"
 #include "sys/sys_video_policy.h"
+#include "qcommon/com_format.h"
 
 /* The widest and tallest frame drawn: pixel coordinates and the row pitch stay well inside an int. */
 enum { PREPACK_MAX_SIDE = 32768 };
@@ -42,7 +43,8 @@ void Sys_PrepackAscii(char *out, size_t cap, const char *text) {
         unsigned char c = (unsigned char)text[n];
         if (c == '\t' || c == '\r')
             c = ' ';
-        out[n] = (c == '\n' || (c >= MOTECH_FONT_FIRST && c <= MOTECH_FONT_LAST)) ? (char)c : '?';
+        const bool glyph = c >= MOTECH_FONT_FIRST && c <= MOTECH_FONT_LAST;
+        out[n] = (c == '\n' || glyph) ? (char)c : '?';
     }
     out[n] = '\0';
 }
@@ -71,7 +73,9 @@ static int clamp_index(int value, int first, int last) {
 
 /** Blends a color over one pixel with a coverage 0..1. */
 static void blend(uint8_t *rgba, uint32_t w, uint32_t h, int x, int y, Rgb c, float a) {
-    if (x < 0 || y < 0 || x >= (int)w || y >= (int)h || a <= 0.0f)
+    const bool before = x < 0 || y < 0;
+    const bool past = x >= (int)w || y >= (int)h;
+    if (before || past || a <= 0.0f)
         return;
     uint8_t *p = rgba + ((size_t)y * w + (size_t)x) * 4u;
     a = clamp01(a);
@@ -148,7 +152,9 @@ float Sys_PrepackGlyphCoverage(const MoTechFontQuad *quad, float x, float y, flo
     if (!(w > 0.0f) || !(h > 0.0f))
         return 0.0f;
     const float u = (x - quad->x0) / w, v = (y - quad->y0) / h;
-    if (u < 0.0f || u > 1.0f || v < 0.0f || v > 1.0f)
+    const bool beside = u < 0.0f || u > 1.0f;
+    const bool above = v < 0.0f || v > 1.0f;
+    if (beside || above)
         return 0.0f;
     const float ax = (quad->u0 + (quad->u1 - quad->u0) * u) * (float)MOTECH_FONT_ATLAS_W;
     const float ay = (quad->v0 + (quad->v1 - quad->v0) * v) * (float)MOTECH_FONT_ATLAS_H;
@@ -161,13 +167,13 @@ static long draw_text(uint8_t *rgba, uint32_t w, uint32_t h, const char *text, f
     const size_t cap = strlen(text) + 1u;
     MoTechFontQuad *quads = malloc(cap * sizeof *quads);
     if (!quads) {
-        (void)snprintf(err, err_cap, "out of memory laying out text");
+        Com_Text(err, err_cap, "out of memory laying out text");
         return -1;
     }
     size_t count = 0;
     const int st = motech_font_layout(text, (MoTechFontPen){.size = size, .x = x, .baseline_y = baseline}, quads, cap, &count);
     if (st != MOTECH_OK) {
-        (void)snprintf(err, err_cap, "font layout refused \"%.40s\" (status %d)", text, st);
+        Com_Text(err, err_cap, "font layout refused \"%.40s\" (status %d)", text, st);
         free(quads);
         return -1;
     }
@@ -195,7 +201,7 @@ static bool count_ink(const char *text, size_t *total, const char *what, char *e
         if (*p == '\n')
             continue;
         if (*p < MOTECH_FONT_FIRST || *p > MOTECH_FONT_LAST) {
-            (void)snprintf(err, err_cap, "%s holds byte 0x%02x with no glyph", what, (unsigned)*p);
+            Com_Text(err, err_cap, "%s holds byte 0x%02x with no glyph", what, (unsigned)*p);
             return false;
         }
         if (*p != ' ')
@@ -276,7 +282,7 @@ static bool wrap_line(const Wrap *w, size_t *at, size_t end) {
         const size_t word = word_end(w->text, next, end);
         float width = 0.0f;
         if (!measure_span(w->text, start, word, w->size, w->scratch, &width)) {
-            (void)snprintf(w->err, w->err_cap, "font measure refused a line");
+            Com_Text(w->err, w->err_cap, "font measure refused a line");
             return false;
         }
         if (!(width <= w->maxw)) {
@@ -298,12 +304,13 @@ static bool wrap_line(const Wrap *w, size_t *at, size_t end) {
  */
 static bool wrap_text(const char *text, float size, float maxw, Lines *out, char *err, size_t err_cap) {
     const size_t n = strlen(text);
-    const Wrap w = {.text = text, .size = size, .maxw = maxw, .scratch = malloc(n + 1u), .out = out, .err = err,
-                    .err_cap = err_cap};
-    if (!w.scratch) {
-        (void)snprintf(err, err_cap, "out of memory wrapping text");
+    char *scratch = malloc(n + 1u);
+    if (!scratch) {
+        Com_Text(err, err_cap, "out of memory wrapping text");
         return false;
     }
+    const Wrap w = {.text = text, .size = size, .maxw = maxw, .scratch = scratch, .out = out, .err = err,
+                    .err_cap = err_cap};
     bool ok = true;
     for (size_t pos = 0; ok; ++pos) {
         const char *newline = memchr(text + pos, '\n', n - pos);
@@ -318,7 +325,7 @@ static bool wrap_text(const char *text, float size, float maxw, Lines *out, char
             break;
     }
     if (!ok && err[0] == '\0')
-        (void)snprintf(err, err_cap, "out of memory wrapping text");
+        Com_Text(err, err_cap, "out of memory wrapping text");
     free(w.scratch);
     return ok;
 }
@@ -375,7 +382,7 @@ static bool draw_lines(uint8_t *rgba, uint32_t w, uint32_t h, const Lines *lines
         }
         char *buf = malloc(ln->len + 1u);
         if (!buf) {
-            (void)snprintf(err, err_cap, "out of memory drawing text");
+            Com_Text(err, err_cap, "out of memory drawing text");
             return false;
         }
         memcpy(buf, ln->text, ln->len);
@@ -394,7 +401,7 @@ static bool draw_lines(uint8_t *rgba, uint32_t w, uint32_t h, const Lines *lines
 static bool label_width(const char *label, float size, float *width, char *err, size_t err_cap) {
     if (motech_font_measure(label, size, width) == MOTECH_OK)
         return true;
-    (void)snprintf(err, err_cap, "font measure refused a button label");
+    Com_Text(err, err_cap, "font measure refused a button label");
     return false;
 }
 
@@ -450,7 +457,7 @@ static bool install_column(uint8_t *rgba, uint32_t w, uint32_t h, const char *te
         const size_t length = strcspn(text, "\n");
         char row[128];
         if (length >= sizeof row) {
-            (void)snprintf(err, err_cap, "a list line is too long");
+            Com_Text(err, err_cap, "a list line is too long");
             return false;
         }
         memcpy(row, text, length);
@@ -507,14 +514,16 @@ static bool render_install(uint8_t *rgba, uint32_t width, uint32_t height, const
     const bool lit = input->focus == 0 || input->hover == 0;
     fill_button(rgba, width, height, button, 12.0f * s, lit ? k_white : k_dim);
     const float wide = (float)width - 2.0f * x;
-    return draw_label(rgba, width, height, screen->primary, text, button, k_ground, frame, err, err_cap) &&
-           install_text(rgba, width, height, screen->title, 68.0f * s, x, 108.0f * s, wide, k_white, frame, err, err_cap) &&
-           install_text(rgba, width, height, screen->body, text, x, 200.0f * s, wide, k_listed, frame, err, err_cap) &&
-           install_text(rgba, width, height, screen->list_title, text, x, 440.0f * s, wide, k_white, frame, err,
-                        err_cap) &&
-           install_column(rgba, width, height, screen->detail, text, x, 520.0f * s, 64.0f * s, frame, err, err_cap) &&
-           install_column(rgba, width, height, screen->aside, text, x + 460.0f * s, 520.0f * s, 64.0f * s, frame, err,
-                          err_cap) &&
+    /* The first part that is refused stops the ones after it. */
+    bool ok = draw_label(rgba, width, height, screen->primary, text, button, k_ground, frame, err, err_cap);
+    ok = ok && install_text(rgba, width, height, screen->title, 68.0f * s, x, 108.0f * s, wide, k_white, frame, err, err_cap);
+    ok = ok && install_text(rgba, width, height, screen->body, text, x, 200.0f * s, wide, k_listed, frame, err, err_cap);
+    ok = ok && install_text(rgba, width, height, screen->list_title, text, x, 440.0f * s, wide, k_white, frame, err,
+                            err_cap);
+    ok = ok && install_column(rgba, width, height, screen->detail, text, x, 520.0f * s, 64.0f * s, frame, err, err_cap);
+    ok = ok && install_column(rgba, width, height, screen->aside, text, x + 460.0f * s, 520.0f * s, 64.0f * s, frame,
+                              err, err_cap);
+    return ok &&
            install_text(rgba, width, height, screen->notice, text, x, 870.0f * s, wide, k_notice, frame, err, err_cap);
 }
 
@@ -522,7 +531,7 @@ static bool render_install(uint8_t *rgba, uint32_t width, uint32_t height, const
 static bool all_drawn(const SysPrepackFrame *frame, char *err, size_t err_cap) {
     if (frame->glyphs_drawn == frame->glyphs_expected)
         return true;
-    (void)snprintf(err, err_cap, "drew %zu glyphs of %zu: some are missing", frame->glyphs_drawn, frame->glyphs_expected);
+    Com_Text(err, err_cap, "drew %zu glyphs of %zu: some are missing", frame->glyphs_drawn, frame->glyphs_expected);
     return false;
 }
 
@@ -730,10 +739,11 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
     }
     err[0] = '\0';
     const bool state = input && frame;
-    if (!rgba || !screen_ok(screen) || !state || !frame_size_ok(width, height)) {
-        (void)snprintf(err, err_cap,
-                       "prepack render needs a buffer of 64x64 to %ux%u, a title, a primary button and state",
-                       (unsigned)PREPACK_MAX_SIDE, (unsigned)PREPACK_MAX_SIDE);
+    const bool drawable = rgba && screen_ok(screen);
+    if (!drawable || !state || !frame_size_ok(width, height)) {
+        Com_Text(err, err_cap,
+                 "prepack render needs a buffer of 64x64 to %ux%u, a title, a primary button and state",
+                 (unsigned)PREPACK_MAX_SIDE, (unsigned)PREPACK_MAX_SIDE);
         return false;
     }
     memset(frame, 0, sizeof *frame);
@@ -754,7 +764,9 @@ int Sys_PrepackHit(const SysPrepackFrame *frame, float x, float y) {
         return -1;
     for (size_t i = 0; i < frame->button_count && i < 2u; ++i) {
         const SysPrepackRect *r = &frame->button[i];
-        if (x >= (float)r->x && x < (float)(r->x + r->w) && y >= (float)r->y && y < (float)(r->y + r->h))
+        const bool across = x >= (float)r->x && x < (float)(r->x + r->w);
+        const bool down = y >= (float)r->y && y < (float)(r->y + r->h);
+        if (across && down)
             return (int)i;
     }
     return -1;
@@ -1064,7 +1076,8 @@ static void showing_pads(Showing *show, const SDL_Event *ev) {
 static SysPrepackAction showing_events(Showing *show, uint32_t w, uint32_t h) {
     float sx = 1.0f, sy = 1.0f;
     int ww = 0, wh = 0;
-    if (show->pres.window && SDL_GetWindowSize(show->pres.window, &ww, &wh) && ww > 0 && wh > 0) {
+    const bool sized = show->pres.window && SDL_GetWindowSize(show->pres.window, &ww, &wh);
+    if (sized && ww > 0 && wh > 0) {
         sx = (float)w / (float)ww;
         sy = (float)h / (float)wh;
     }
@@ -1078,9 +1091,10 @@ static SysPrepackAction showing_events(Showing *show, uint32_t w, uint32_t h) {
                                         .x = tx, .y = ty}};
         }
         const SysPrepackAction act = Sys_PrepackEvent(&ev, &show->frame, &show->input, sx, sy);
+        const bool chosen = act != SYS_PREPACK_NONE && show->drawable;
         if (act == SYS_PREPACK_REDRAW)
             show->dirty = true;
-        else if (act == SYS_PREPACK_CANCEL || (act != SYS_PREPACK_NONE && show->drawable))
+        else if (act == SYS_PREPACK_CANCEL || chosen)
             return act; /* with nothing on the screen no button is chosen unseen */
     }
     return SYS_PREPACK_NONE;

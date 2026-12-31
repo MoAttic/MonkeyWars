@@ -78,6 +78,7 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(com_test_config_io "${sys}/tests/test_config_io.c" "${sys}/sys_file.c")
     rage_configure_slice_target(com_test_config_io)
+    set_source_files_properties("${sys}/tests/test_config_io.c" PROPERTIES COMPILE_DEFINITIONS _POSIX_C_SOURCE=200809L)
     target_include_directories(com_test_config_io PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_link_libraries(com_test_config_io PRIVATE SDL3::SDL3-static)
     target_link_options(com_test_config_io PRIVATE

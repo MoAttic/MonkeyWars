@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#define _GNU_SOURCE
 #include "sys_process.h"
 
 #include <SDL3/SDL_timer.h>
@@ -92,8 +91,9 @@ void Sys_SleepUntil(uint64_t deadline_ns) {
  * @param path Log file path.
  */
 void Sys_TeeStderr(const char *path) {
-    if (path && *path && freopen(path, "w", stderr))
-        (void)setvbuf(stderr, nullptr, _IONBF, 0);
+    const bool named = path && *path;
+    if (named && freopen(path, "w", stderr) && setvbuf(stderr, nullptr, _IONBF, 0) != 0)
+        (void)fprintf(stderr, "log: the session log stays buffered\n");
 }
 
 /**
@@ -321,7 +321,8 @@ static void tee_run(int stream, int control, int log) {
 static void finish_tee(void) {
     if (!tee_child || getpid() != tee_owner)
         return;
-    (void)fflush(stderr);
+    if (fflush(stderr) != 0)
+        (void)dprintf(original_stderr, "log: the end of the session log was not written: %s\n", strerror(errno));
     dup2(original_stderr, STDERR_FILENO);
     close(original_stderr);
     while (send(tee_control, "q", 1, MSG_NOSIGNAL) < 0 && errno == EINTR) {
@@ -341,8 +342,8 @@ static void finish_tee(void) {
 static bool stderr_reopened(const char *path) {
     if (fcntl(STDERR_FILENO, F_GETFD) >= 0 || errno != EBADF)
         return false;
-    if (freopen(path, "w", stderr))
-        (void)setvbuf(stderr, nullptr, _IONBF, 0);
+    if (freopen(path, "w", stderr) && setvbuf(stderr, nullptr, _IONBF, 0) != 0)
+        (void)fprintf(stderr, "log: the session log stays buffered\n");
     return true;
 }
 
@@ -388,10 +389,12 @@ void Sys_TeeStderr(const char *path) {
     const int log = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     original_stderr = fcntl(STDERR_FILENO, F_DUPFD_CLOEXEC, 3);
     pid_t pid = -1;
-    if (log >= 0 && original_stderr >= 0 && !pipe(stream) && !socketpair(AF_UNIX, SOCK_STREAM, 0, control) &&
-        !atexit(finish_tee)) {
+    const bool opened = log >= 0 && original_stderr >= 0;
+    const bool piped = opened && !pipe(stream) && !socketpair(AF_UNIX, SOCK_STREAM, 0, control);
+    if (piped && !atexit(finish_tee)) {
         fcntl(control[0], F_SETFD, FD_CLOEXEC);
-        (void)fflush(stderr);
+        if (fflush(stderr) != 0)
+            (void)dprintf(original_stderr, "log: stderr was not flushed: %s\n", strerror(errno));
         pid = fork();
     }
     if (!pid)
@@ -400,8 +403,8 @@ void Sys_TeeStderr(const char *path) {
         tee_child = pid;
         tee_owner = getpid();
         tee_control = control[0];
-        if (dup2(stream[1], STDERR_FILENO) >= 0)
-            (void)setvbuf(stderr, nullptr, _IONBF, 0);
+        if (dup2(stream[1], STDERR_FILENO) >= 0 && setvbuf(stderr, nullptr, _IONBF, 0) != 0)
+            (void)fprintf(stderr, "log: the session log stays buffered\n");
     } else {
         (void)fprintf(stderr, "log: cannot write the session log %s: %s\n", path, strerror(errno));
         close_open(original_stderr);

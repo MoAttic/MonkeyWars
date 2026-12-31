@@ -6,6 +6,7 @@
 
 #include "motech/status.h"
 #include "sys_cvars.h"
+#include "qcommon/com_format.h"
 
 /** The cvars each domain owns. Every cvar of the table belongs to exactly one domain. */
 static const struct {
@@ -112,7 +113,7 @@ static void snapshot(SysLive *live, SysLiveDomain domain) {
     const size_t count = SysLive_DomainCvars(domain, names);
     for (size_t i = 0; i < count; ++i) {
         const MoTechCvar *cvar = motech_cvar_find(live->cvars, names[i]);
-        (void)snprintf(live->good[domain][i], SYS_LIVE_TEXT, "%s", cvar ? cvar->string : "");
+        Com_Text(live->good[domain][i], SYS_LIVE_TEXT, "%s", cvar ? cvar->string : "");
     }
 }
 
@@ -198,7 +199,8 @@ bool SysLive_Init(SysLive *live, MoTechCvarRegistry *cvars, SysLiveApplyFn apply
  * refused.
  */
 bool SysLive_SetGood(SysLive *live, const char *name, const char *value) {
-    if (!live || !name || !value || strlen(value) >= SYS_LIVE_TEXT)
+    const bool given = live && name && value;
+    if (!given || strlen(value) >= SYS_LIVE_TEXT)
         return false;
     SysLiveDomain domain;
     if (!SysLive_DomainOf(name, &domain))
@@ -207,7 +209,7 @@ bool SysLive_SetGood(SysLive *live, const char *name, const char *value) {
     const size_t count = SysLive_DomainCvars(domain, names);
     for (size_t i = 0; i < count; ++i) {
         if (!strcmp(names[i], name)) {
-            (void)snprintf(live->good[domain][i], SYS_LIVE_TEXT, "%s", value);
+            Com_Text(live->good[domain][i], SYS_LIVE_TEXT, "%s", value);
             return true;
         }
     }
@@ -270,17 +272,17 @@ static int reconcile_one(SysLive *live, SysLiveDomain domain) {
     char error[SYS_LIVE_ERROR] = "";
     const char *long_name = oversize(live->cvars, domain);
     if (long_name) {
-        (void)snprintf(error, sizeof error, "%s is longer than %d bytes", long_name, SYS_LIVE_TEXT - 1);
+        Com_Text(error, sizeof error, "%s is longer than %d bytes", long_name, SYS_LIVE_TEXT - 1);
     } else if (live->apply(live->user, domain, live->cvars, error, sizeof error)) {
         snapshot(live, domain);
         return 0;
     }
     if (!error[0])
-        (void)snprintf(error, sizeof error, "the platform refused the change without a reason");
+        Com_Text(error, sizeof error, "the platform refused the change without a reason");
     if (live->refusal_count < SYS_LIVE_REFUSALS) {
         SysLiveRefusal *refusal = &live->refusals[live->refusal_count++];
         refusal->domain = domain;
-        (void)snprintf(refusal->error, sizeof refusal->error, "%s", error);
+        Com_Text(refusal->error, sizeof refusal->error, "%s", error);
     }
     (void)fprintf(stderr, "live: %s refused: %s\n", SysLive_DomainName(domain), error);
     const bool back = restore(live, domain);
@@ -288,7 +290,8 @@ static int reconcile_one(SysLive *live, SysLiveDomain domain) {
     if (!back || !live->apply(live->user, domain, live->cvars, again, sizeof again)) {
         (void)fprintf(stderr, "live: %s rollback refused: %s\n", SysLive_DomainName(domain), again[0] ? again : "no reason");
         /* The last settings are back in the cvars, so a window that refuses them too costs nothing but the change. */
-        if (back && (domain == SYS_LIVE_DISPLAY || domain == SYS_LIVE_PRESENTATION))
+        const bool window_domain = domain == SYS_LIVE_DISPLAY || domain == SYS_LIVE_PRESENTATION;
+        if (back && window_domain)
             return 1;
         live->failed = true;
         return -1;

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys/sys_jobs.h"
 #include "sys/sys_thread.h"
+#include "qcommon/com_format.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdint.h>
@@ -45,7 +46,8 @@ int Sys_JobsParseWorkers(const char *value) {
     char *end = NULL;
     errno = 0;
     const long parsed = strtol(value, &end, 10);
-    if (errno || end == value || *end || parsed < SYS_JOBS_AUTO || parsed > INT_MAX)
+    const bool unread = errno || end == value || *end;
+    if (unread || parsed < SYS_JOBS_AUTO || parsed > INT_MAX)
         return SYS_JOBS_AUTO;
     return (int)parsed;
 }
@@ -148,13 +150,14 @@ Sys_Jobs *Sys_JobsCreate(unsigned workers, size_t capacity) {
     jobs->mutex = Sys_MutexCreate();
     jobs->work = Sys_CondCreate();
     jobs->progress = Sys_CondCreate();
-    if (!jobs->ring || !jobs->mutex || !jobs->work || !jobs->progress) {
+    const bool synced = jobs->mutex && jobs->work && jobs->progress;
+    if (!jobs->ring || !synced) {
         Sys_JobsDestroy(jobs);
         return NULL;
     }
     for (unsigned i = 0; i < workers; ++i) {
         char name[16];
-        (void)snprintf(name, sizeof name, "jobs-%u", i);
+        Com_Text(name, sizeof name, "jobs-%u", i);
         jobs->workers[i] = Sys_ThreadStart(name, worker_main, jobs);
         if (!jobs->workers[i]) {
             Sys_JobsDestroy(jobs);
@@ -206,7 +209,8 @@ bool Sys_JobsSubmit(Sys_Jobs *jobs, Sys_JobFn run, void *context, Sys_JobFence *
         return false;
     const Job job = {run, context, fence};
     Sys_MutexLock(jobs->mutex);
-    if (jobs->stopping || (jobs->worker_count && jobs->count == jobs->capacity)) {
+    const bool full = jobs->worker_count && jobs->count == jobs->capacity;
+    if (jobs->stopping || full) {
         jobs->stats.refused++;
         Sys_MutexUnlock(jobs->mutex);
         return false;

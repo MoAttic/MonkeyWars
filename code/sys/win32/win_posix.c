@@ -36,7 +36,8 @@ static int last_error_to_errno(DWORD error) {
 int rage_win_mkdir(const char *path) {
     size_t n = strlen(path);
     /* A bare drive ("C:") exists by definition; _mkdir would fail with the wrong errno. */
-    if (n == 0 || (n == 2 && path[1] == ':')) {
+    const bool drive = n == 2 && path[1] == ':';
+    if (n == 0 || drive) {
         errno = EEXIST;
         return -1;
     }

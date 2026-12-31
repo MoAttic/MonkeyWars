@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#define _GNU_SOURCE
 #include "sys/sys_crash.h"
+#include "qcommon/com_format.h"
 
 #include <SDL3/SDL.h>
 
@@ -37,7 +37,9 @@ bool Sys_CrashDetectHeadless(void) {
 #if defined(__unix__) && !defined(__ANDROID__)
     const char *x11 = getenv("DISPLAY");
     const char *wayland = getenv("WAYLAND_DISPLAY");
-    return (!x11 || !x11[0]) && (!wayland || !wayland[0]);
+    const bool no_x11 = !x11 || !x11[0];
+    const bool no_wayland = !wayland || !wayland[0];
+    return no_x11 && no_wayland;
 #else
     return false;
 #endif
@@ -66,7 +68,8 @@ int Sys_CrashHelperMain(int argc, char **argv, const Sys_CrashConfig *config) {
 bool Sys_CrashInstall(const Sys_CrashConfig *config) {
     if (g_installed)
         return true;
-    if (!config || !config->game || !config->crash_dir || !config->crash_dir[0]) {
+    const bool named = config && config->game;
+    if (!named || !config->crash_dir || !config->crash_dir[0]) {
         (void)fprintf(stderr, "crash: no crash folder: the capture is off\n");
         return false;
     }
@@ -257,7 +260,8 @@ static void put_field(CrashField *field, const char *label, const char *value) {
     }
     /* The kept copy is cut at its size, so only that much is compared: a long value is written once, not every call. */
     if (strncmp(field->last, value, sizeof field->last - 1) != 0) {
-        (void)snprintf(field->last, sizeof field->last, "%s", value);
+        if (snprintf(field->last, sizeof field->last, "%s", value) < 0)
+            field->last[0] = '\0';
         if (!strchr(value, '\n')) {
             (void)fprintf(stderr, "crash: %s: %s\n", label, value);
         } else {
@@ -277,7 +281,7 @@ static void put_field(CrashField *field, const char *label, const char *value) {
 void Sys_CrashSetGraphics(const char *sdl_driver, const char *gpu_renderer) {
     char text[512];
     const char *driver = sdl_driver && sdl_driver[0] ? sdl_driver : "(none)";
-    (void)snprintf(text, sizeof text, "SDL=%s GPU=%s", driver,
+    Com_Text(text, sizeof text, "SDL=%s GPU=%s", driver,
              gpu_renderer && gpu_renderer[0] ? gpu_renderer : "(unknown)");
     put_field(&g_graphics, "graphics", text);
 }

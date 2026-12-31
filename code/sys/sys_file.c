@@ -5,13 +5,17 @@
 
 static char paths[2][SYS_PATH_SIZE];
 
+static bool is_separator(char c) {
+    return c == '/' || c == '\\';
+}
+
 /* Both user folders from one root. A refusal leaves no path behind. */
 static bool init_from_root(const char *root) {
     Sys_PathsShutdown();
     if (!root || !root[0])
         return false;
     size_t len = strlen(root);
-    while (len > 1 && (root[len - 1] == '/' || root[len - 1] == '\\')) {
+    while (len > 1 && is_separator(root[len - 1])) {
         if (len == 3 && root[1] == ':')
             break;
         --len;
@@ -20,8 +24,10 @@ static bool init_from_root(const char *root) {
         return false;
     int data = snprintf(paths[SYS_PATH_DATA], SYS_PATH_SIZE, "%.*s", (int)len, root);
     int config = snprintf(paths[SYS_PATH_CONFIG], SYS_PATH_SIZE, "%.*s/config", (int)len, root);
-    const bool made = data > 0 && data < SYS_PATH_SIZE && config > 0 && config < SYS_PATH_SIZE &&
-                      SDL_CreateDirectory(paths[SYS_PATH_DATA]) && SDL_CreateDirectory(paths[SYS_PATH_CONFIG]);
+    const bool data_fits = data > 0 && data < SYS_PATH_SIZE;
+    const bool config_fits = config > 0 && config < SYS_PATH_SIZE;
+    const bool fits = data_fits && config_fits;
+    const bool made = fits && SDL_CreateDirectory(paths[SYS_PATH_DATA]) && SDL_CreateDirectory(paths[SYS_PATH_CONFIG]);
     if (!made)
         Sys_PathsShutdown();
     return made;
@@ -81,7 +87,8 @@ bool Sys_ReadFile(const char *path, void *buffer, size_t capacity, size_t *size)
     if (!size)
         return false;
     *size = 0;
-    if (!path || (!buffer && capacity))
+    const bool no_room = !buffer && capacity;
+    if (!path || no_room)
         return false;
     SDL_IOStream *stream = SDL_IOFromFile(path, "rb");
     if (!stream)
@@ -127,7 +134,8 @@ bool Sys_CreateDirectory(const char *path) {
     return path && *path && SDL_CreateDirectory(path);
 }
 bool Sys_WriteFile(const char *path, const void *buffer, size_t size) {
-    if (!path || !*path || (!buffer && size))
+    const bool no_bytes = !buffer && size;
+    if (!path || !*path || no_bytes)
         return false;
     /* The caller owns this destination. Never truncate its last complete file on failure. */
     char temporary[SYS_PATH_SIZE + 5];

@@ -77,13 +77,7 @@ code/renderer/r_public.h 2
 code/renderer/tests/r_host_fake.h 4
 code/renderer/tests/test_draw_gpu.c 21
 code/renderer/tests/test_r_model.c 1
-code/sys/sys_crash.c 1
 code/sys/sys_game_entry.c 1
-code/sys/sys_live_apply.c 1
-code/sys/sys_options.c 1
-code/sys/sys_process.c 1
-code/sys/tests/test_config_io.c 9
-code/sys/tests/test_sys_process.c 1
 code/ui/binding_menu.c 11
 code/ui/screens/match_screens.c 1
 code/ui/screens/select_screens.c 3

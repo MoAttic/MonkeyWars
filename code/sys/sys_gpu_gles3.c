@@ -272,8 +272,9 @@ static bool es3_open(void) {
                                       &(SysGlStage){"", shadow_frag, sizeof shadow_frag}, attributes);
     if (!gl.program || !gl.shadow_program)
         return Sys_VideoFail("compile and link the mesh and shadow programs");
-    if (!tie_block(gl.program, "Camera", BLOCK_CAMERA) || !tie_block(gl.program, "Material", BLOCK_MATERIAL) ||
-        !tie_block(gl.shadow_program, "Tile", BLOCK_TILE) || !tie_block(gl.shadow_program, "Cut", BLOCK_CUT))
+    if (!tie_block(gl.program, "Camera", BLOCK_CAMERA) || !tie_block(gl.program, "Material", BLOCK_MATERIAL))
+        return false;
+    if (!tie_block(gl.shadow_program, "Tile", BLOCK_TILE) || !tie_block(gl.shadow_program, "Cut", BLOCK_CUT))
         return false;
     glUseProgram(gl.program);
     for (GLint unit = 0; unit < UNIT_COUNT; ++unit)
@@ -369,7 +370,8 @@ static void draw_triangles(const PassOffsets *offsets, const R_Batch *batch) {
  * @return The bytes, 0 for an array that the pass does not draw with.
  */
 static uint64_t stream_bytes(const R_Pass *pass, int stream) {
-    if (!pass->has_mesh || (stream == STREAM_NORMALS && !pass->lit))
+    const bool unlit_normals = stream == STREAM_NORMALS && !pass->lit;
+    if (!pass->has_mesh || unlit_normals)
         return 0;
     if (stream == STREAM_INDICES)
         return (uint64_t)pass->mesh.index_count * sizeof(uint32_t);

@@ -20,6 +20,7 @@
 #include "sys_perf.h"
 #include "sys_process.h"
 #include "sys_public.h"
+#include "qcommon/com_format.h"
 
 enum { SYS_PAUSED_POLL_NS = 50000000 };
 
@@ -147,11 +148,13 @@ static bool display_move(const SysDisplay *requested, char *error, size_t capaci
     SysDisplay current;
     display_realized(&current);
     uint32_t width = requested->width, height = requested->height;
-    if (requested->mode == SYS_FRAME_WINDOWED && !width && !height && !Sys_WindowAutoSize(&width, &height)) {
-        (void)snprintf(error, capacity, "settings: the display gives no size for the automatic window");
+    const bool automatic = requested->mode == SYS_FRAME_WINDOWED && !width && !height;
+    if (automatic && !Sys_WindowAutoSize(&width, &height)) {
+        Com_Text(error, capacity, "settings: the display gives no size for the automatic window");
         return false;
     }
-    const bool resize = requested->mode == SYS_FRAME_WINDOWED && (width != current.width || height != current.height);
+    const bool other_size = width != current.width || height != current.height;
+    const bool resize = requested->mode == SYS_FRAME_WINDOWED && other_size;
     if (requested->mode == current.mode && !resize)
         return true;
     const Sys_DisplayRequest change = {.mode = (Sys_WindowMode)requested->mode, .width = width, .height = height};
@@ -169,19 +172,19 @@ static bool display_move(const SysDisplay *requested, char *error, size_t capaci
  */
 bool Sys_FrameDisplayApply(const SysDisplay *requested, SysDisplay *effective, char *error, size_t capacity) {
     if (!window_open) {
-        (void)snprintf(error, capacity, "the window is not open");
+        Com_Text(error, capacity, "the window is not open");
         return false;
     }
     if (!requested || !effective) {
-        (void)snprintf(error, capacity, "settings: no display to apply");
+        Com_Text(error, capacity, "settings: no display to apply");
         return false;
     }
     if (requested->aspect_ratio < 0 || requested->aspect_ratio >= SYS_ASPECT_CHOICES) {
-        (void)snprintf(error, capacity, "settings: invalid %s", SYS_CVAR_ASPECT_RATIO);
+        Com_Text(error, capacity, "settings: invalid %s", SYS_CVAR_ASPECT_RATIO);
         return false;
     }
     if (requested->mode < SYS_FRAME_WINDOWED || requested->mode > SYS_FRAME_FULLSCREEN) {
-        (void)snprintf(error, capacity, "settings: invalid display mode");
+        Com_Text(error, capacity, "settings: invalid display mode");
         return false;
     }
     if (!display_move(requested, error, capacity))
@@ -192,8 +195,8 @@ bool Sys_FrameDisplayApply(const SysDisplay *requested, SysDisplay *effective, c
     display_realized(effective);
     char step[128];
     static const char *const modes[] = {"windowed", "borderless", "fullscreen"};
-    (void)snprintf(step, sizeof step, "Changed display (%s %ux%u)", modes[effective->mode % 3], effective->width,
-                   effective->height);
+    Com_Text(step, sizeof step, "Changed display (%s %ux%u)", modes[effective->mode % 3], effective->width,
+             effective->height);
     Sys_CrashRecordStep(step);
     return true;
 }
@@ -235,8 +238,8 @@ static bool presentation_ok(const SysPresentation *requested) {
         return false;
     if (requested->vrr && !requested->vsync)
         return false;
-    return requested->cap_policy != SYS_CAP_FIXED ||
-           (requested->cap_hz >= SYS_FPS_CAP_HZ_MIN && requested->cap_hz <= SYS_FPS_CAP_HZ_MAX);
+    const bool in_range = requested->cap_hz >= SYS_FPS_CAP_HZ_MIN && requested->cap_hz <= SYS_FPS_CAP_HZ_MAX;
+    return requested->cap_policy != SYS_CAP_FIXED || in_range;
 }
 
 /**
@@ -251,15 +254,15 @@ static bool presentation_ok(const SysPresentation *requested) {
 bool Sys_FramePresentationApply(const SysPresentation *requested, SysPresentation *effective, char *error,
                                 size_t capacity) {
     if (!window_open) {
-        (void)snprintf(error, capacity, "the window is not open");
+        Com_Text(error, capacity, "the window is not open");
         return false;
     }
     if (!requested || !effective) {
-        (void)snprintf(error, capacity, "settings: no presentation to apply");
+        Com_Text(error, capacity, "settings: no presentation to apply");
         return false;
     }
     if (!presentation_ok(requested)) {
-        (void)snprintf(error, capacity, "frame cap %d/%u or swap mode vsync %d vrr %d is not valid", requested->cap_policy,
+        Com_Text(error, capacity, "frame cap %d/%u or swap mode vsync %d vrr %d is not valid", requested->cap_policy,
                  requested->cap_hz, requested->vsync, requested->vrr);
         return false;
     }
@@ -269,7 +272,7 @@ bool Sys_FramePresentationApply(const SysPresentation *requested, SysPresentatio
         if (requested->vsync)
             mode = requested->vrr ? 2 : 1;
         if (set_swap(mode) != mode) {
-            (void)snprintf(error, capacity, "Unsupported: %s %d and %s %d on this display", SYS_CVAR_VSYNC, requested->vsync,
+            Com_Text(error, capacity, "Unsupported: %s %d and %s %d on this display", SYS_CVAR_VSYNC, requested->vsync,
                      SYS_CVAR_VRR, requested->vrr);
             return false;
         }
@@ -409,7 +412,8 @@ void Sys_FrameClose(void) {
 static unsigned cap_hz(void) {
     if (present_now.unlock && present_now.cap_policy == SYS_CAP_FIXED)
         return present_now.cap_hz;
-    if ((present_now.unlock && present_now.cap_policy == SYS_CAP_MAX) || present_now.vsync)
+    const bool uncapped = present_now.unlock && present_now.cap_policy == SYS_CAP_MAX;
+    if (uncapped || present_now.vsync)
         return 0;
     return (unsigned)lroundf(refresh_now);
 }

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys_local.h"
 #include "sys_video_policy.h"
+#include "qcommon/com_format.h"
 #ifdef __linux__
 #include <malloc.h>
 #endif
@@ -54,7 +55,8 @@ static Uint64 SDLCALL signal_tick(void *user, SDL_TimerID id, Uint64 interval) {
     return interval;
 }
 bool Sys_StartTicks(uint32_t frequency) {
-    if (!initialized || tick_ready || !frequency || frequency > 1000)
+    const bool in_range = frequency != 0 && frequency <= 1000;
+    if (!initialized || tick_ready || !in_range)
         return false;
     tick_ready = SDL_CreateSemaphore(0);
     if (!tick_ready)
@@ -83,13 +85,23 @@ static SDL_AssertState assertion_handler(const SDL_AssertData *data, void *conte
 }
 /* A character that a folder name may hold on every platform. */
 static bool id_char(unsigned char ch) {
-    const bool letter = ('a' <= ch && ch <= 'z') || ('A' <= ch && ch <= 'Z');
+    const bool lower = 'a' <= ch && ch <= 'z';
+    const bool upper = 'A' <= ch && ch <= 'Z';
+    const bool letter = lower || upper;
     const bool digit = '0' <= ch && ch <= '9';
     return letter || digit || strchr("-_.", ch) != nullptr;
 }
 
+/* "." and "..", which name a folder that is already there. */
+static bool dot_folder(const char *id) {
+    if (id[0] != '.')
+        return false;
+    const bool two = id[1] == '.' && !id[2];
+    return !id[1] || two;
+}
+
 static bool valid_application_id(const char *id) {
-    if (!id || !*id || (id[0] == '.' && (!id[1] || (id[1] == '.' && !id[2]))))
+    if (!id || !*id || dot_folder(id))
         return false;
     size_t length = 0;
     for (const unsigned char *ch = (const unsigned char *)id; *ch; ++ch) {
@@ -99,9 +111,13 @@ static bool valid_application_id(const char *id) {
     return true;
 }
 static bool valid_config(const Sys_Config *config) {
-    if (!config || !valid_application_id(config->application_id) || !config->window_title ||
-        !config->window_title[0] || config->width < 0 || config->height < 0 || (config->width == 0) != (config->height == 0) ||
-        (unsigned)config->mode > SYS_WINDOW_FULLSCREEN)
+    if (!config || !valid_application_id(config->application_id))
+        return false;
+    if (!config->window_title || !config->window_title[0])
+        return false;
+    if (config->width < 0 || config->height < 0)
+        return false;
+    if ((config->width == 0) != (config->height == 0) || (unsigned)config->mode > SYS_WINDOW_FULLSCREEN)
         return false;
     size_t length = 0;
     for (const char *ch = config->window_title; *ch; ++ch)
@@ -128,8 +144,8 @@ bool Sys_Init(const Sys_Config *config) {
     return_large_blocks();
     char message[512];
     if (!SDL_SetAppMetadata(config->window_title, NULL, config->application_id)) {
-        (void)snprintf(message, sizeof(message), "Sys_Init: SDL_SetAppMetadata failed: %s",
-                       SDL_GetError());
+        Com_Text(message, sizeof(message), "Sys_Init: SDL_SetAppMetadata failed: %s",
+                 SDL_GetError());
         Sys_Log(message);
         return false;
     }
@@ -143,48 +159,48 @@ bool Sys_Init(const Sys_Config *config) {
             (void)SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
     }
     SDL_InitFlags flags = config->headless ? 0 : SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD;
-    (void)snprintf(message, sizeof(message), "Sys_Init: SDL_Init begin headless=%s flags=0x%x",
-                   config->headless ? "true" : "false", (unsigned)flags);
+    Com_Text(message, sizeof(message), "Sys_Init: SDL_Init begin headless=%s flags=0x%x",
+             config->headless ? "true" : "false", (unsigned)flags);
     Sys_Log(message);
     if (!SDL_Init(flags)) {
-        (void)snprintf(message, sizeof(message), "Sys_Init: SDL_Init failed: %s", SDL_GetError());
+        Com_Text(message, sizeof(message), "Sys_Init: SDL_Init failed: %s", SDL_GetError());
         Sys_Log(message);
         return false;
     }
     initialized = true;
     Sys_Log("Sys_Init: SDL_Init succeeded");
-    (void)snprintf(message, sizeof(message), "Sys_Init: Sys_PathsInit begin application_id=%s",
-                   config->application_id);
+    Com_Text(message, sizeof(message), "Sys_Init: Sys_PathsInit begin application_id=%s",
+             config->application_id);
     Sys_Log(message);
     if (!Sys_PathsInit(config->application_id)) {
-        (void)snprintf(message, sizeof(message), "Sys_Init: Sys_PathsInit failed: %s",
-                       SDL_GetError());
+        Com_Text(message, sizeof(message), "Sys_Init: Sys_PathsInit failed: %s",
+                 SDL_GetError());
         Sys_Log(message);
         Sys_Shutdown();
         return false;
     }
-    (void)snprintf(message, sizeof(message), "Sys_Init: Sys_PathsInit succeeded config=%s data=%s",
-                   Sys_UserPath(SYS_PATH_CONFIG), Sys_UserPath(SYS_PATH_DATA));
+    Com_Text(message, sizeof(message), "Sys_Init: Sys_PathsInit succeeded config=%s data=%s",
+             Sys_UserPath(SYS_PATH_CONFIG), Sys_UserPath(SYS_PATH_DATA));
     Sys_Log(message);
     if (config->headless) {
         Sys_Log("Sys_Init: Sys_VideoInit skipped (headless)");
     } else {
-        (void)snprintf(message, sizeof(message),
-                       "Sys_Init: Sys_VideoInit begin title=%s size=%dx%d", config->window_title,
-                       config->width, config->height);
+        Com_Text(message, sizeof(message),
+                 "Sys_Init: Sys_VideoInit begin title=%s size=%dx%d", config->window_title,
+                 config->width, config->height);
         Sys_Log(message);
         if (!Sys_VideoInit(config->window_title, config->width, config->height, config->mode)) {
-            (void)snprintf(message, sizeof(message), "Sys_Init: Sys_VideoInit failed: %s",
-                           SDL_GetError());
+            Com_Text(message, sizeof(message), "Sys_Init: Sys_VideoInit failed: %s",
+                     SDL_GetError());
             Sys_Log(message);
             Sys_Shutdown();
             return false;
         }
         const char *driver = SDL_GetCurrentVideoDriver();
-        (void)snprintf(message, sizeof(message),
-                       "Sys_Init: Sys_VideoInit succeeded title=%s size=%dx%d backend=%s",
-                       config->window_title, config->width, config->height,
-                       driver ? driver : "unknown");
+        Com_Text(message, sizeof(message),
+                 "Sys_Init: Sys_VideoInit succeeded title=%s size=%dx%d backend=%s",
+                 config->window_title, config->width, config->height,
+                 driver ? driver : "unknown");
         Sys_Log(message);
     }
     return true;
@@ -215,7 +231,9 @@ void Sys_Log(const char *message) {
     char text[2048];
     va_list args;
     va_start(args, format);
-    (void)vsnprintf(text, sizeof(text), format, args);
+    /* A cut line still shows, only a formatting error leaves none. */
+    if (vsnprintf(text, sizeof(text), format, args) < 0)
+        text[0] = '\0';
     va_end(args);
     SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION, "%s", text);
     Sys_Shutdown();

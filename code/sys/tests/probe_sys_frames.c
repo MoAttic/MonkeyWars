@@ -12,6 +12,7 @@
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_stdinc.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -286,9 +287,10 @@ int main(int argc, char **argv) {
             }
             free(rgb);
         }
-        if (file)
-            (void)fclose(file);
-        (void)remove("sys_prewarm_bar.ppm");
+        if (file && fclose(file) != 0)
+            puts("probe: cannot close sys_prewarm_bar.ppm");
+        if (remove("sys_prewarm_bar.ppm") != 0 && errno != ENOENT)
+            puts("probe: cannot remove sys_prewarm_bar.ppm");
     }
     if (!bar_ok)
         puts("probe: FAIL, the prewarm did not leave a full bar on black");
@@ -324,7 +326,8 @@ int main(int argc, char **argv) {
         ok = R_SubmitPass(&commands, &pass) && Sys_Render(&commands);
         R_Free(&commands);
         printf("probe: frame %u render %llu ms\n", frame, (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
-        (void)fflush(stdout);
+        if (fflush(stdout) != 0)
+            (void)fputs("probe: stdout was not written\n", stderr);
     }
     /* Init drew every state once, so drawing them all again makes no pipeline. */
     Round round = {0};

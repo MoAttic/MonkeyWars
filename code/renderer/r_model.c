@@ -2608,7 +2608,7 @@ static int hang_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count)
     const MoTechShadowCaster caster = {.center = motech_vec3_scale(motech_vec3_add(low, high), 0.5f),
                                        .radius = motech_vec3_length(motech_vec3_sub(high, low)) * 0.5f,
                                        .id = turn->number};
-    const uint32_t rest = frame_lights.set.rig_count + frame_lights.set.room_count - 1u;
+    const uint32_t rest = (uint32_t)(frame_lights.set.rig_count + frame_lights.set.room_count - 1u);
     MoTechLight light = frame_lights.lights[rest];
     light.direction = air_way(caster.center);
     const float way = ((high.y - low.y) * 0.5f + b->drop) / -light.direction.y;
